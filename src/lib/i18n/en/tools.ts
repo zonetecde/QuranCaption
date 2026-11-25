@@ -57,6 +57,10 @@ const tools = {
 	hifzConfirmationMessage:
 		'This will create a new track with repeated subtitles. Existing subtitles will not be modified.',
 	shiftAllSubtitles: 'Shift All Subtitles',
+	mergeAllSubtitles: 'Merge All Subtitles',
+	mergeVerseScope: 'Merge scope',
+	mergeSameVerse: 'Same verse only',
+	mergeAcrossVerses: 'Across verses',
 	shiftDescription: 'Move all subtitles forward or backward in time',
 	shiftBody:
 		'Move all subtitles forward or backward by a specified amount. Use positive values to move right, negative to move left.',

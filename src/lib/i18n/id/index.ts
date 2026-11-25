@@ -771,6 +771,9 @@ const id = {
 	},
 	editor: {
 		...baseEn.editor,
+		mergeArabic: 'Gabungkan teks Arab',
+		mergeTranslation: 'Gabungkan terjemahan',
+		mergeBoth: 'Gabungkan keduanya',
 		importFromTxt: 'Impor dari TXT',
 		loadCustomTranslation: 'Muat terjemahan kustom',
 		importingTxt: 'Mengimpor TXT...',
@@ -1989,6 +1992,10 @@ const id = {
 		hifzConfirmationMessage:
 			'Ini akan membuat track baru dengan subtitle berulang. Subtitle yang sudah ada tidak akan diubah.',
 		shiftAllSubtitles: 'Geser semua subtitle',
+		mergeAllSubtitles: 'Gabungkan semua subtitle',
+		mergeVerseScope: 'Cakupan penggabungan',
+		mergeSameVerse: 'Hanya dalam ayat yang sama',
+		mergeAcrossVerses: 'Lintas ayat',
 		shiftDescription: 'Geser semua subtitle maju atau mundur dalam waktu',
 		shiftBody:
 			'Geser semua subtitle maju atau mundur dengan jumlah tertentu. Gunakan nilai positif untuk geser ke kanan, nilai negatif untuk geser ke kiri.',

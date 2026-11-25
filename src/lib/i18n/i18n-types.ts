@@ -10155,6 +10155,22 @@ type RootTranslation = {
 		 */
 		shiftAllSubtitles: string;
 		/**
+		 * M​e​r​g​e​ ​A​l​l​ ​S​u​b​t​i​t​l​e​s
+		 */
+		mergeAllSubtitles: string;
+		/**
+		 * M​e​r​g​e​ ​s​c​o​p​e
+		 */
+		mergeVerseScope: string;
+		/**
+		 * S​a​m​e​ ​v​e​r​s​e​ ​o​n​l​y
+		 */
+		mergeSameVerse: string;
+		/**
+		 * A​c​r​o​s​s​ ​v​e​r​s​e​s
+		 */
+		mergeAcrossVerses: string;
+		/**
 		 * M​o​v​e​ ​a​l​l​ ​s​u​b​t​i​t​l​e​s​ ​f​o​r​w​a​r​d​ ​o​r​ ​b​a​c​k​w​a​r​d​ ​i​n​ ​t​i​m​e
 		 */
 		shiftDescription: string;
@@ -22739,6 +22755,22 @@ export type TranslationFunctions = {
 		 * Shift All Subtitles
 		 */
 		shiftAllSubtitles: () => LocalizedString;
+		/**
+		 * Merge All Subtitles
+		 */
+		mergeAllSubtitles: () => LocalizedString;
+		/**
+		 * Merge scope
+		 */
+		mergeVerseScope: () => LocalizedString;
+		/**
+		 * Same verse only
+		 */
+		mergeSameVerse: () => LocalizedString;
+		/**
+		 * Across verses
+		 */
+		mergeAcrossVerses: () => LocalizedString;
 		/**
 		 * Move all subtitles forward or backward in time
 		 */

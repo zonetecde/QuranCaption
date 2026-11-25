@@ -3182,6 +3182,10 @@ const de = {
 		hifzConfirmationMessage:
 			'Dies erstellt eine neue Spur mit wiederholten Untertiteln. Vorhandene Untertitel werden nicht verändert.',
 		shiftAllSubtitles: 'Alle Untertitel verschieben',
+		mergeAllSubtitles: 'Alle Untertitel zusammenführen',
+		mergeVerseScope: 'Bereich der Zusammenführung',
+		mergeSameVerse: 'Nur innerhalb eines Verses',
+		mergeAcrossVerses: 'Versübergreifend',
 		shiftDescription: 'Alle Untertitel in der Zeit vorwärts oder rückwärts verschieben',
 		shiftBody:
 			'Verschieben Sie alle Untertitel um einen angegebenen Betrag vorwärts oder rückwärts. Verwenden Sie positive Werte für vorwärts, negative für rückwärts.',

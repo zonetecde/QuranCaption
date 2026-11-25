@@ -3170,6 +3170,10 @@ const es = {
 		hifzConfirmationMessage:
 			'Esto creará una nueva pista con subtítulos repetidos. Los subtítulos existentes no se modificarán.',
 		shiftAllSubtitles: 'Desplazar todos los subtítulos',
+		mergeAllSubtitles: 'Fusionar todos los subtítulos',
+		mergeVerseScope: 'Alcance de la fusión',
+		mergeSameVerse: 'Solo dentro del mismo versículo',
+		mergeAcrossVerses: 'Entre versículos',
 		shiftDescription: 'Mover todos los subtítulos hacia adelante o hacia atrás en el tiempo',
 		shiftBody:
 			'Desplace todos los subtítulos hacia adelante o hacia atrás en una cantidad especificada. Use valores positivos para avanzar, negativos para retroceder.',

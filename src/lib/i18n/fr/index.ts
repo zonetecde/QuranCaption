@@ -3201,6 +3201,10 @@ const fr = {
 		hifzConfirmationMessage:
 			'Cela créera une nouvelle piste avec des sous-titres répétés. Les sous-titres existants ne seront pas modifiés.',
 		shiftAllSubtitles: 'Décaler tous les sous-titres',
+		mergeAllSubtitles: 'Fusionner tous les sous-titres',
+		mergeVerseScope: 'Portée de la fusion',
+		mergeSameVerse: 'Même verset uniquement',
+		mergeAcrossVerses: 'Entre versets',
 		shiftDescription: 'Déplacer tous les sous-titres en avant ou en arrière dans le temps',
 		shiftBody:
 			'Déplacez tous les sous-titres en avant ou en arrière d\u2019un montant spécifié. Utilisez des valeurs positives pour avancer, négatives pour reculer.',

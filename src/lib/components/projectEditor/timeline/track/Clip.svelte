@@ -701,7 +701,15 @@
 	{/if}
 
 	{#if (asset.duration.ms < 45 * 60 * 1000 || clip.showWaveform) && globalState.settings?.persistentUiState.showWaveforms && track.type === TrackType.Audio}
-		<div class="h-full w-full" id={'clip-' + clip.id} bind:this={waveformContainer}></div>
+		<div
+			class="clip-waveform h-full w-full"
+			id={'clip-' + clip.id}
+			style:--waveform-gain={Math.min(
+				2,
+				Math.max(0, ((clip as AssetClip).volumePercent ?? 100) / 100)
+			)}
+			bind:this={waveformContainer}
+		></div>
 	{:else if asset.duration.ms >= 45 * 60 * 1000 && globalState.settings?.persistentUiState.showWaveforms && track.type === TrackType.Audio}
 		<div class="h-full w-full" onclick={() => (clip.showWaveform = true)}>
 			{get(LL).editor.clickToGenerateWaveform()}
@@ -868,3 +876,10 @@
 		</div></Item
 	>
 </ContextMenu>
+
+<style>
+	.clip-waveform > :global(div::part(canvases)),
+	.clip-waveform > :global(div::part(progress)) {
+		transform: scaleY(var(--waveform-gain));
+	}
+</style>

@@ -574,15 +574,9 @@ fn ceil_div(value: u128, divisor: u128) -> u128 {
     (value + divisor - 1) / divisor
 }
 
-/// Formate une duree exprimee en ticks de concat FFmpeg.
-fn format_seconds_ticks(ticks: u128, timebase: u128) -> String {
-    let mut whole = ticks / timebase;
-    let mut micros = ((ticks % timebase) * 1_000_000 + timebase / 2) / timebase;
-    if micros >= 1_000_000 {
-        whole += 1;
-        micros -= 1_000_000;
-    }
-    format!("{}.{:06}", whole, micros)
+/// Convertit un timestamp en microsecondes pour le demuxer concat de FFmpeg.
+fn ticks_to_micros(ticks: u128, timebase: u128) -> u128 {
+    (ticks * 1_000_000 + timebase / 2) / timebase
 }
 
 /// Echappe un chemin pour le demuxer concat de FFmpeg.
@@ -603,6 +597,7 @@ fn write_concat_file<W: Write>(writer: &mut W, path: &Path, timebase: u128) -> E
 fn write_concat_entry<W: Write>(
     writer: &mut W,
     path: &Path,
+    start_ticks: u128,
     duration_ticks: u128,
     timebase: u128,
 ) -> ExportResult<()> {
@@ -610,10 +605,14 @@ fn write_concat_entry<W: Write>(
         return Ok(());
     }
     write_concat_file(writer, path, timebase)?;
+    // Arrondit les deux bornes pour eviter de cumuler les erreurs sur les frames de fondu.
+    let duration_micros = ticks_to_micros(start_ticks + duration_ticks, timebase)
+        - ticks_to_micros(start_ticks, timebase);
     writeln!(
         writer,
-        "duration {}",
-        format_seconds_ticks(duration_ticks, timebase)
+        "duration {}.{:06}",
+        duration_micros / 1_000_000,
+        duration_micros % 1_000_000
     )?;
     Ok(())
 }
@@ -650,7 +649,6 @@ pub(super) fn build_overlay_concat_plan(
     let source_height = current.height;
     let mut current_visible = compose_black.then(|| compose_rgba_over_black(&current));
     let mut generated_fade_frames = 0usize;
-    let mut previous_fade_ticks = 0u128;
     let mut total_duration_ticks = 0u128;
     let mut all_frames_opaque = image_is_fully_opaque(&current);
 
@@ -696,19 +694,22 @@ pub(super) fn build_overlay_concat_plan(
         let segment_ticks = segment_ms * fps_ticks;
 
         if segment_ticks > 0 {
-            let timeline_fade_ticks = requested_fade_ticks.min(segment_ticks);
-            let contribution_ticks = segment_ticks.saturating_sub(previous_fade_ticks);
-            let visual_fade_ticks = timeline_fade_ticks.min(contribution_ticks);
-
-            if requested_fade_ticks == 0 || visual_fade_ticks == 0 || changed_regions.is_empty() {
-                write_concat_entry(&mut concat_file, &source_path, contribution_ticks, timebase)?;
-                total_duration_ticks += contribution_ticks;
+            let visual_fade_ticks = if changed_regions.is_empty() {
+                0
             } else {
-                // L'ancien xfade consomme le fade precedent au debut du segment courant.
-                let still_ticks = contribution_ticks.saturating_sub(visual_fade_ticks);
-                write_concat_entry(&mut concat_file, &source_path, still_ticks, timebase)?;
-                total_duration_ticks += still_ticks;
+                requested_fade_ticks.min(segment_ticks)
+            };
+            let still_ticks = segment_ticks - visual_fade_ticks;
+            write_concat_entry(
+                &mut concat_file,
+                &source_path,
+                total_duration_ticks,
+                still_ticks,
+                timebase,
+            )?;
+            total_duration_ticks += still_ticks;
 
+            if visual_fade_ticks > 0 {
                 let fade_frame_count = ceil_div(visual_fade_ticks, frame_ticks) as usize;
                 let ext = overlay_frame_extension(frame_format);
                 let tasks: Vec<FadeFrameTask> = (0..fade_frame_count)
@@ -777,13 +778,13 @@ pub(super) fn build_overlay_concat_plan(
                     write_concat_entry(
                         &mut concat_file,
                         &task.output_path,
+                        total_duration_ticks,
                         task.duration_ticks,
                         timebase,
                     )?;
                     total_duration_ticks += task.duration_ticks;
                 }
             }
-            previous_fade_ticks = timeline_fade_ticks;
         }
 
         current = next;
@@ -802,10 +803,11 @@ pub(super) fn build_overlay_concat_plan(
     };
     let last_ts = *timestamps_ms.last().unwrap_or(&0);
     let hold_ms = (duration_ms - last_ts).max(1) as u128;
-    let final_hold_ticks = (hold_ms * fps_ticks).saturating_sub(previous_fade_ticks);
+    let final_hold_ticks = hold_ms * fps_ticks;
     write_concat_entry(
         &mut concat_file,
         &last_source_path,
+        total_duration_ticks,
         final_hold_ticks,
         timebase,
     )?;

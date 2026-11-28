@@ -206,11 +206,11 @@ describe('buildExportCaptureJobPlan', () => {
 				kind: 'copy',
 				timing: 1_000,
 				sourceFileName: blankFileName,
-				targetFileName: 1_100,
+				targetFileName: 1_000,
 				reason: 'blank'
 			}
 		]);
-		expect(plan.blankImageIndexes).toEqual([800, 1_100]);
+		expect(plan.blankImageIndexes).toEqual([800, 1_000]);
 	});
 
 	it('runs duplicable timing copies after their capture source can exist', () => {
@@ -238,7 +238,7 @@ describe('buildExportCaptureJobPlan', () => {
 				kind: 'copy',
 				timing: 800,
 				sourceFileName: '200',
-				targetFileName: 900,
+				targetFileName: 800,
 				reason: 'duplicable'
 			}
 		]);
@@ -988,12 +988,18 @@ describe('calculateCaptureTimingsForRange', () => {
 		expect(Object.values(result.imgWithNothingShown)).not.toContain(400);
 	});
 
-	it('keeps both hidden-arabic and visible-word captures when they share the same timing', () => {
-		const result = calculateTimings([subtitle(0, 1_000, 1, null, null, [100, 400, 700], [400])]);
+	it('fits hidden-arabic fades between close word timings without moving subsequent captures', () => {
+		const result = calculateTimings(
+			[subtitle(0, 1_500, 1, null, null, [100, 400, 450, 451, 700, 1_000], [400, 450, 700])],
+			[],
+			0,
+			1_500,
+			250
+		);
 		const plan = buildExportCaptureJobPlan({
 			timings: result,
 			rangeStart: 0,
-			rangeEnd: 1_000,
+			rangeEnd: 1_500,
 			fadeDuration: 250,
 			workerCount: 1,
 			isBlankCaptureTiming: (timing) =>
@@ -1004,10 +1010,17 @@ describe('calculateCaptureTimingsForRange', () => {
 		const jobsAt400 = plan.captureJobs.filter((job) => job.timing === 400);
 
 		expect(jobsAt400).toEqual([
-			expect.objectContaining({ timing: 400, captureTiming: 400, hideArabicText: true }),
-			expect.objectContaining({ timing: 400, captureTiming: 401, hideArabicText: false })
+			expect.objectContaining({ imageIndex: 400, captureTiming: 400, hideArabicText: true }),
+			expect.objectContaining({ imageIndex: 425, captureTiming: 401, hideArabicText: false })
 		]);
-		expect(jobsAt400[1].imageIndex - jobsAt400[0].imageIndex).toBe(500);
-		expect(plan.captureJobs.find((job) => job.timing === 700)?.imageIndex).toBe(1_700);
+		expect(plan.captureJobs.filter((job) => job.timing === 450)).toEqual([
+			expect.objectContaining({ imageIndex: 450, hideArabicText: false })
+		]);
+		expect(plan.captureJobs.find((job) => job.timing === 451)?.imageIndex).toBe(451);
+		expect(plan.captureJobs.filter((job) => job.timing === 700)).toEqual([
+			expect.objectContaining({ imageIndex: 700, hideArabicText: true }),
+			expect.objectContaining({ imageIndex: 950, hideArabicText: false })
+		]);
+		expect(plan.captureJobs.find((job) => job.timing === 1_000)?.imageIndex).toBe(1_000);
 	});
 });

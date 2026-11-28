@@ -1594,6 +1594,9 @@ type RootTranslation = {
 		 * M​o​v​e​ ​a​s​ ​f​a​r​ ​l​e​f​t​ ​a​s​ ​p​o​s​s​i​b​l​e
 		 */
 		moveClipLeft: string;
+		/**
+		 * C​a​n​n​o​t​ ​a​d​d​ ​a​t​ ​t​h​e​ ​c​u​r​s​o​r​:​ ​t​h​e​ ​c​l​i​p​ ​w​o​u​l​d​ ​o​v​e​r​l​a​p​ ​a​n​ ​e​x​i​s​t​i​n​g​ ​c​l​i​p​.
+		 */
 		cannotAddAssetAtCursor: string;
 		/**
 		 * B​a​c​k​g​r​o​u​n​d​ ​I​m​a​g​e​ ​E​r​r​o​r
@@ -14348,6 +14351,9 @@ export type TranslationFunctions = {
 		 * Move as far left as possible
 		 */
 		moveClipLeft: () => LocalizedString;
+		/**
+		 * Cannot add at the cursor: the clip would overlap an existing clip.
+		 */
 		cannotAddAssetAtCursor: () => LocalizedString;
 		/**
 		 * Background Image Error

@@ -51,22 +51,6 @@ export function selectTimelineClip(track: Track, clipId: number | null): void {
 }
 
 /**
- * Vérifie si un clip est la cible des raccourcis de la timeline.
- * @param {Track} track Piste du clip.
- * @param {number | null} clipId Identifiant du clip.
- * @returns {boolean} Vrai si le clip est sélectionné.
- */
-export function isTimelineClipSelected(track: Track, clipId: number | null): boolean {
-	const selection = timelineAssetSelection.current;
-	return (
-		!!selection &&
-		selection.projectId === globalState.currentProject?.detail.id &&
-		selection.trackType === track.type &&
-		selection.clipId === clipId
-	);
-}
-
-/**
  * Vérifie si le presse-papiers contient un clip du projet et de la piste demandée.
  * @param {TrackType} [trackType] Type de piste destinataire.
  * @returns {boolean} Vrai si un clip est disponible.

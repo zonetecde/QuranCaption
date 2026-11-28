@@ -32,11 +32,7 @@
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 	import AndroidMediaService from '$lib/services/AndroidMediaService';
 	import { showContextMenuInViewport } from '$lib/services/ContextMenuService';
-	import {
-		editTimelineAsset,
-		isTimelineClipSelected,
-		selectTimelineClip
-	} from '../timelineAssetClipboard.svelte';
+	import { editTimelineAsset, selectTimelineClip } from '../timelineAssetClipboard.svelte';
 
 	let {
 		clip = $bindable(),
@@ -579,9 +575,6 @@
 		(visualMergeGroup() ? ' visual-merged ' : '') +
 		(visualMergeGroup() && isFirstClipInVisualMergeGroup() ? ' visual-merged-first ' : '') +
 		(visualMergeGroup() && isLastClipInVisualMergeGroup() ? ' visual-merged-last ' : '') +
-		(isTimelineClipSelected(track, clip.id)
-			? ' ring-2 ring-inset ring-[var(--accent-primary)]'
-			: '') +
 		fullReviewClass +
 		(globalState.currentProject!.projectEditorState.currentTab === 'Style' ||
 		globalState.currentProject!.projectEditorState.currentTab === 'Video editor'
@@ -594,7 +587,8 @@
 	onclick={handleClipClick}
 	onpointerdown={(event) => {
 		if (
-			event.isPrimary && event.button === 0 &&
+			event.isPrimary &&
+			event.button === 0 &&
 			!(event.target instanceof Element && event.target.closest('button, input, textarea'))
 		)
 			selectTimelineClip(track, clip.id);

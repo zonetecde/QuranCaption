@@ -23,7 +23,6 @@
 	import {
 		canPasteTimelineAsset,
 		editTimelineAsset,
-		isTimelineClipSelected,
 		pasteTimelineAsset,
 		selectTimelineClip
 	} from '../timelineAssetClipboard.svelte';
@@ -55,7 +54,6 @@
 
 	let canMoveLeft = $state(false);
 	let contextMenu: ContextMenu | undefined = $state(undefined); // Initialize context menu state
-	const isSelectedAsset = $derived(isTimelineClipSelected(track, clip.id));
 
 	let positionLeft = $derived(() => {
 		return (track.getVisualClipStartTime(clipIndex) / 1000) * track.getPixelPerSecond();
@@ -813,11 +811,9 @@
 		void showContextMenuInViewport(contextMenu, e);
 	}}
 >
-	{#if isSelectedAsset || isSelectedVideo()}
+	{#if isSelectedVideo()}
 		<div
-			class="pointer-events-none absolute inset-0 z-40 rounded-[inherit] border-[var(--accent-primary)] {isSelectedAsset
-				? 'border-2'
-				: 'border'}"
+			class="pointer-events-none absolute inset-0 z-40 rounded-[inherit] border border-[var(--accent-primary)]"
 			aria-hidden="true"
 		></div>
 	{/if}

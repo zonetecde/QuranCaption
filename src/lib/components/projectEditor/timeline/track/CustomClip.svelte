@@ -16,7 +16,6 @@
 	import {
 		canPasteTimelineAsset,
 		editTimelineAsset,
-		isTimelineClipSelected,
 		pasteTimelineAsset,
 		selectTimelineClip
 	} from '../timelineAssetClipboard.svelte';
@@ -247,9 +246,7 @@
 <div
 	class="absolute inset-0 z-10 touch-none border border-[var(--timeline-customtext-clip-border)] bg-[var(--timeline-customtext-clip-color)] rounded-md group overflow-hidden {clip.getAlwaysShow()
 		? ''
-		: 'cursor-move'} {isTimelineClipSelected(track, sourceId)
-		? 'ring-2 ring-inset ring-[var(--accent-primary)]'
-		: ''}"
+		: 'cursor-move'}"
 	style="width: {clip.getWidth()}px; left: {positionLeft()}px;"
 	data-timeline-selectable-clip={sourceId === null ? undefined : ''}
 	oncontextmenu={(e) => {

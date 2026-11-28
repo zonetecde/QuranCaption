@@ -714,14 +714,7 @@
 
 	// === GESTION AUDIO NATIVE AVEC FALLBACK HOWLER ===
 	type NativePreviewAudioAction =
-		| 'load'
-		| 'play'
-		| 'pause'
-		| 'seek'
-		| 'setVolume'
-		| 'setSpeed'
-		| 'status'
-		| 'unload';
+		'load' | 'play' | 'pause' | 'seek' | 'setVolume' | 'setSpeed' | 'status' | 'unload';
 	type NativePreviewAudioStatus = {
 		loaded: boolean;
 		playing: boolean;
@@ -747,7 +740,6 @@
 
 	let audioHowl: Howl | null = null; // Instance Howler pour la lecture audio
 	const overlappingAudioHowls = new Map<number, Howl>();
-	let audioBoostContext: AudioContext | null = null;
 	let isPlaying = $state(false); // État de lecture global
 	let audioUpdateInterval: ReturnType<typeof setInterval> | null = null; // Intervalle pour la mise à jour du curseur audio
 	let audioSpeed = $state(1); // Vitesse de lecture audio
@@ -792,12 +784,12 @@
 
 	/**
 	 * Retourne le volume effectif de la preview sous forme linéaire.
-	 * @param {number} volumePercent Volume du clip demandé entre 0 et 100.
-	 * @returns {number} Volume natif entre 0 et 1.
+	 * @param {number} volumePercent Volume du clip demandé entre 0 et 200.
+	 * @returns {number} Gain natif entre 0 et 2.
 	 */
 	function getNativeAudioVolume(volumePercent: number): number {
 		if (globalState.getVideoPreviewState.showVideosAndAudios) return 0;
-		return Math.min(1, Math.max(0, volumePercent / 100));
+		return Math.min(2, Math.max(0, volumePercent / 100));
 	}
 
 	/**
@@ -844,9 +836,13 @@
 					html5: !isLinux,
 					rate: audioSpeed,
 					mute: globalState.getVideoPreviewState.showVideosAndAudios,
-					volume: Math.min(1, Math.max(0, clip.volumePercent / 100))
+					volume: Math.min(1, Math.max(0, clip.volumePercent / 100)),
+					onplay: () => {
+						if (howl) applyHowlerVolume(howl, clip.volumePercent);
+					}
 				});
 				overlappingAudioHowls.set(clip.id, howl);
+				applyHowlerVolume(howl, clip.volumePercent);
 				if (isPlaying) {
 					howl.play();
 					howl.seek(positionS);
@@ -1259,16 +1255,13 @@
 
 	/**
 	 * Applique le volume de la piste au lecteur natif ou au fallback Howler.
-	 * @param {number} volumePercent Volume du clip demandé entre 0 et 100.
+	 * @param {number} volumePercent Volume du clip demandé entre 0 et 200.
 	 * @returns {void}
 	 */
 	function applyAudioVolume(volumePercent: number): void {
-		const volume = Math.min(1, Math.max(0, volumePercent / 100));
 		for (const [clipId, howl] of overlappingAudioHowls) {
 			const clip = globalState.getAudioTrack.getClipById(clipId);
-			howl.volume(
-				clip instanceof AssetClip ? Math.min(1, Math.max(0, clip.volumePercent / 100)) : 1
-			);
+			applyHowlerVolume(howl, clip instanceof AssetClip ? clip.volumePercent : 100);
 		}
 		if (nativeAudioReady) {
 			void controlNativeAudio('setVolume', {
@@ -1276,14 +1269,24 @@
 			}).catch((error) => console.error('Native audio volume error:', error));
 			return;
 		}
-		if (!audioHowl) return;
+		if (audioHowl) applyHowlerVolume(audioHowl, volumePercent);
+	}
 
-		audioHowl.volume(Math.min(1, volume));
-		const node = (
-			audioHowl as unknown as {
-				_sounds?: Array<{ _node?: GainNode | HTMLMediaElement }>;
+	/**
+	 * Applique le gain du clip au fallback Howler, dont le volume public est borné à 1.
+	 * @param {Howl} howl Lecteur audio du clip.
+	 * @param {number} volumePercent Volume du clip demandé entre 0 et 200.
+	 * @returns {void}
+	 */
+	function applyHowlerVolume(howl: Howl, volumePercent: number): void {
+		const volume = Math.min(2, Math.max(0, volumePercent / 100));
+		howl.volume(Math.min(1, volume));
+		const sound = (
+			howl as unknown as {
+				_sounds?: Array<{ _node?: GainNode | HTMLMediaElement; _volume: number }>;
 			}
-		)._sounds?.[0]?._node;
+		)._sounds?.[0];
+		const node = sound?._node;
 
 		if (node instanceof HTMLMediaElement) {
 			const mediaElement = node as BoostedMediaElement;
@@ -1308,12 +1311,18 @@
 			}
 			if (boost) {
 				boost.gain.gain.value = Math.max(1, volume);
-				audioBoostContext = boost.context;
+				if (isPlaying && boost.context.state !== 'running') void boost.context.resume();
 			}
 			return;
 		}
 
-		if (node?.gain) node.gain.value = volume;
+		if (sound && node?.gain && volume > 1) {
+			// Howler réutilise le volume du son lorsqu'il reprend ou change de position.
+			sound._volume = volume;
+			if (!globalState.getVideoPreviewState.showVideosAndAudios) {
+				node.gain.setValueAtTime(volume, node.context.currentTime);
+			}
+		}
 	}
 
 	/**
@@ -1348,8 +1357,10 @@
 			html5: !isLinux,
 			rate: audioSpeed,
 			onplay: () => {
-				void audioBoostContext?.resume();
 				seekAudio(getCurrentAudioTimeToPlay());
+				const clip = globalState.getAudioTrack.getCurrentClip();
+				if (audioHowl)
+					applyHowlerVolume(audioHowl, clip instanceof AssetClip ? clip.volumePercent : 100);
 				if (!audioUpdateInterval) {
 					audioUpdateInterval = setInterval(handleAudioTimeUpdate, 10);
 				}

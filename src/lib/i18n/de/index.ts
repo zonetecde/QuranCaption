@@ -3224,6 +3224,10 @@ const de = {
 			'Rauschen reduziert. Der ausgewählte Clip verwendet jetzt das bereinigte Audio.',
 		noiseReductionFailed: 'Audiorauschen konnte nicht reduziert werden: {error}',
 		audioEffects: 'Audioeffekte',
+		normalizeAudio: 'Alle Audioclips normalisieren',
+		normalizeAudioSuccess: 'Die Lautstärke der Audioclips wurde normalisiert.',
+		normalizeAudioFailed: 'Die Audionormalisierung ist fehlgeschlagen.',
+		normalizeAudioNoClips: 'Die Audiospur enthält keine hörbaren Clips.',
 		audioEffectsDescription: 'Sorgfältig abgestimmte FFmpeg-Effekte auf Koranrezitation anwenden',
 		audioEffectsSegmentationRecommendation:
 			'Für möglichst genaue Untertitel sollte zuerst die AI-Segmentation-Ausrichtung mit dem Originalton ausgeführt werden. Wenden Sie Audioeffekte erst danach an, da Echo, Hall und andere Bearbeitungen die Erkennungs- und Synchronisierungsgenauigkeit verringern können.',

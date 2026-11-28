@@ -1313,6 +1313,73 @@ fn run_audio_effect(
     }
 }
 
+/// Mesure la sonie et la crête vraie de la plage utilisée par un clip.
+/// `None` indique une plage sans sonie mesurable.
+#[tauri::command]
+pub async fn measure_audio_loudness(
+    source_path: String,
+    start_ms: f64,
+    duration_ms: f64,
+) -> Result<Option<[f64; 2]>, String> {
+    if !start_ms.is_finite() || start_ms < 0.0 || !duration_ms.is_finite() || duration_ms <= 0.0 {
+        return Err("Invalid audio clip range".to_string());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        if !Path::new(&source_path).is_file() {
+            return Err(format!("Source file not found: {source_path}"));
+        }
+        let ffmpeg = binaries::resolve_binary("ffmpeg")
+            .ok_or_else(|| "ffmpeg binary not found".to_string())?;
+        let mut cmd = Command::new(ffmpeg);
+        // Borne la source avant l'analyse et complète les extraits de moins de 400 ms.
+        cmd.args([
+            "-hide_banner",
+            "-nostats",
+            "-ss",
+            &format!("{:.6}", start_ms / 1000.0),
+            "-t",
+            &format!("{:.6}", duration_ms / 1000.0),
+            "-i",
+            &source_path,
+            "-map",
+            "0:a:0",
+            "-af",
+            "apad=whole_dur=0.4,loudnorm=dual_mono=true:print_format=json",
+            "-f",
+            "null",
+            "-",
+        ]);
+        configure_command_no_window(&mut cmd);
+        let output = cmd.output().map_err(|error| error.to_string())?;
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        if !output.status.success() {
+            return Err(format!("ffmpeg error: {stderr}"));
+        }
+        let stats = stderr
+            .rfind('{')
+            .and_then(|start| {
+                stderr
+                    .rfind('}')
+                    .filter(|end| *end > start)
+                    .map(|end| &stderr[start..=end])
+            })
+            .ok_or_else(|| "Missing loudness statistics".to_string())?;
+        let stats: serde_json::Value =
+            serde_json::from_str(stats).map_err(|error| error.to_string())?;
+        let read_db = |key: &str| -> Result<f64, String> {
+            stats[key]
+                .as_str()
+                .and_then(|value| value.parse().ok())
+                .ok_or_else(|| format!("Invalid loudness statistic: {key}"))
+        };
+        let loudness = read_db("input_i")?;
+        let peak = read_db("input_tp")?;
+        Ok((loudness.is_finite() && peak.is_finite()).then_some([loudness, peak]))
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 /// Applique un effet audio paramétré à la source complète.
 #[tauri::command]
 pub fn apply_audio_effect(

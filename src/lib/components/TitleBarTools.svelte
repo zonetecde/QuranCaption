@@ -7,6 +7,7 @@
 	import { VerseTranslation } from '$lib/classes/Translation.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { normalizeTimelineAudio } from '$lib/services/AudioNormalizationService';
 	import {
 		matchSrtCuesToClips,
 		parseSrtTranslation
@@ -308,6 +309,17 @@
 			>
 				<span class="material-icons text-lg text-accent">spatial_audio</span>
 				{audioEffectsLabel}
+			</button>
+			<!-- svelte-ignore node_invalid_placement_ssr -->
+			<button
+				class="w-full text-start px-4 py-2 text-sm text-secondary transition-colors flex items-center gap-3"
+				onclick={(event) => {
+					event.stopPropagation();
+					runAction(() => void normalizeTimelineAudio());
+				}}
+			>
+				<span class="material-icons text-lg text-accent">equalizer</span>
+				{Reflect.get($LL.tools, 'normalizeAudio')()}
 			</button>
 			<!-- svelte-ignore node_invalid_placement_ssr -->
 			<button

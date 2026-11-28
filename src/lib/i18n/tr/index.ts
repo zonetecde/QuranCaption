@@ -2860,6 +2860,10 @@ const tr = {
 		noiseReductionSuccess: 'Gürültü azaltıldı. Seçilen klip artık temizlenmiş sesi kullanıyor.',
 		noiseReductionFailed: 'Ses gürültüsü azaltılamadı: {error}',
 		audioEffects: 'Ses efektleri',
+		normalizeAudio: 'Tüm ses kliplerini normalleştir',
+		normalizeAudioSuccess: 'Ses kliplerinin ses yüksekliği normalleştirildi.',
+		normalizeAudioFailed: 'Ses normalleştirilemedi.',
+		normalizeAudioNoClips: 'Ses parçasında duyulabilir klip yok.',
 		audioEffectsDescription: 'Kuran okunuşuna dikkatlice ayarlanmış FFmpeg efektleri uygulayın',
 		audioEffectsSegmentationRecommendation:
 			'En doğru altyazılar için önce orijinal ses üzerinde AI Segmentasyon hizalamasını çalıştırın. Yankı, yankı ve diğer işlemler algılama ve senkronizasyon doğruluğunu azaltabileceğinden, ses efektlerini yalnızca daha sonra uygulayın.',

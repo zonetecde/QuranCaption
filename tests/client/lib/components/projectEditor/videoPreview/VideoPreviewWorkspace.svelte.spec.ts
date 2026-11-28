@@ -148,3 +148,31 @@ test('allows one notification for another project and ignores a destroyed player
 		})
 	);
 });
+
+test('passes clip gain above 100% to native preview on load and volume changes', async () => {
+	const project = createProject();
+	const clip = project.content.timeline.getFirstTrack(TrackType.Audio).clips[0] as AssetClip;
+	clip.volumePercent = 150;
+	vi.mocked(invoke).mockResolvedValue({
+		loaded: true,
+		playing: false,
+		ended: false,
+		positionMs: 0,
+		durationMs: 2000,
+		speed: 1
+	});
+	render(VideoPreviewWorkspace, { showControls: false });
+	await expect
+		.poll(() => vi.mocked(invoke).mock.calls)
+		.toContainEqual([
+			'control_preview_audio',
+			expect.objectContaining({ action: 'load', volume: 1.5 })
+		]);
+	clip.volumePercent = 200;
+	await expect
+		.poll(() => vi.mocked(invoke).mock.calls)
+		.toContainEqual([
+			'control_preview_audio',
+			expect.objectContaining({ action: 'setVolume', volume: 2 })
+		]);
+});

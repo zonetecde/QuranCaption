@@ -11,6 +11,7 @@
 	import { WaveformService } from '$lib/services/WaveformService.svelte.js';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { normalizeTimelineAudio } from '$lib/services/AudioNormalizationService';
 	import {
 		getVisibleTimelineVideoThumbnailSlots,
 		loadTimelineVideoThumbnailPaths,
@@ -779,7 +780,7 @@
 			<input
 				type="range"
 				min="0"
-				max="100"
+				max="200"
 				step="1"
 				value={clip.volumePercent}
 				class="w-44 cursor-pointer"
@@ -790,6 +791,17 @@
 			/>
 		</li>
 		<Divider />
+		<Item
+			on:click={() => {
+				currentMenu.set(null);
+				void normalizeTimelineAudio();
+			}}
+		>
+			<div class="btn-icon">
+				<span class="material-icons-outlined text-sm mr-1">equalizer</span>
+				{Reflect.get($LL.tools, 'normalizeAudio')()}
+			</div>
+		</Item>
 		<Item on:click={() => openAudioEffectFromContextMenu('denoise')}>
 			<div class="btn-icon">
 				<span class="material-icons-outlined text-sm mr-1">hearing</span>

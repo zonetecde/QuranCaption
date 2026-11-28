@@ -235,7 +235,7 @@ pub(super) fn run_fast_export(
                     / 1000.0,
                 (intersection_start_ms - export_start_ms) as f64 / 1000.0,
                 (intersection_end_ms - intersection_start_ms) as f64 / 1000.0,
-                (clip.volume_percent.unwrap_or(100.0) / 100.0).clamp(0.0, 1.0),
+                (clip.volume_percent.unwrap_or(100.0) / 100.0).clamp(0.0, 2.0),
             ))
         })
         .collect();

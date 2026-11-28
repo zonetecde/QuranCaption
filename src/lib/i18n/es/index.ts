@@ -3212,6 +3212,10 @@ const es = {
 		noiseReductionSuccess: 'Ruido reducido. El clip seleccionado ahora usa el audio limpio.',
 		noiseReductionFailed: 'No se pudo reducir el ruido del audio: {error}',
 		audioEffects: 'Efectos de audio',
+		normalizeAudio: 'Normalizar todos los clips de audio',
+		normalizeAudioSuccess: 'Se normalizó la sonoridad de los clips de audio.',
+		normalizeAudioFailed: 'No se pudo normalizar el audio.',
+		normalizeAudioNoClips: 'No hay clips audibles en la pista de audio.',
 		audioEffectsDescription:
 			'Aplica efectos FFmpeg ajustados cuidadosamente para la recitación del Corán',
 		audioEffectsSegmentationRecommendation:

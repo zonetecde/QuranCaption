@@ -10294,6 +10294,22 @@ type RootTranslation = {
 		 */
 		audioEffects: string;
 		/**
+		 * N​o​r​m​a​l​i​z​e​ ​a​l​l​ ​a​u​d​i​o​ ​c​l​i​p​s
+		 */
+		normalizeAudio: string;
+		/**
+		 * A​u​d​i​o​ ​c​l​i​p​ ​l​o​u​d​n​e​s​s​ ​n​o​r​m​a​l​i​z​e​d​.
+		 */
+		normalizeAudioSuccess: string;
+		/**
+		 * A​u​d​i​o​ ​n​o​r​m​a​l​i​z​a​t​i​o​n​ ​f​a​i​l​e​d​.
+		 */
+		normalizeAudioFailed: string;
+		/**
+		 * T​h​e​r​e​ ​a​r​e​ ​n​o​ ​a​u​d​i​b​l​e​ ​c​l​i​p​s​ ​o​n​ ​t​h​e​ ​a​u​d​i​o​ ​t​r​a​c​k​.
+		 */
+		normalizeAudioNoClips: string;
+		/**
 		 * A​p​p​l​y​ ​c​a​r​e​f​u​l​l​y​ ​t​u​n​e​d​ ​F​F​m​p​e​g​ ​e​f​f​e​c​t​s​ ​t​o​ ​Q​u​r​a​n​ ​r​e​c​i​t​a​t​i​o​n
 		 */
 		audioEffectsDescription: string;
@@ -22830,6 +22846,22 @@ export type TranslationFunctions = {
 		 * Audio effects
 		 */
 		audioEffects: () => LocalizedString;
+		/**
+		 * Normalize all audio clips
+		 */
+		normalizeAudio: () => LocalizedString;
+		/**
+		 * Audio clip loudness normalized.
+		 */
+		normalizeAudioSuccess: () => LocalizedString;
+		/**
+		 * Audio normalization failed.
+		 */
+		normalizeAudioFailed: () => LocalizedString;
+		/**
+		 * There are no audible clips on the audio track.
+		 */
+		normalizeAudioNoClips: () => LocalizedString;
 		/**
 		 * Apply carefully tuned FFmpeg effects to Quran recitation
 		 */

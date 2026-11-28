@@ -416,11 +416,11 @@ describe('Random export backgrounds', () => {
 });
 
 describe('Background media export inputs', () => {
-	it('rounds audio and video timings while preserving fractional volume', () => {
+	it('rounds audio and video timings while preserving gain above 100%', () => {
 		const previousProject = globalState.currentProject;
 		const clip = new AssetClip(1000.25, 8030.75, 10);
 		clip.sourceStartTime = 7.75;
-		clip.volumePercent = 89.5;
+		clip.volumePercent = 189.5;
 		globalState.currentProject = {
 			content: {
 				timeline: { getFirstTrack: () => ({ clips: [clip] }) },
@@ -446,7 +446,7 @@ describe('Background media export inputs', () => {
 						source_start_ms: 8,
 						timeline_start_ms: 1000,
 						duration_ms: 7031,
-						volume_percent: 89.5
+						volume_percent: 189.5
 					}
 				]
 			});

@@ -21,7 +21,12 @@ import {
 import { Quran } from '$lib/classes/Quran';
 import Settings from '$lib/classes/Settings.svelte';
 import type { AssetTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
-import { VerseTranslation } from '$lib/classes/Translation.svelte';
+import {
+	getTranslationTrimUnits,
+	getTranslationTrimUnitCount,
+	sliceTranslationTrimUnits,
+	VerseTranslation
+} from '$lib/classes/Translation.svelte';
 import ModalManager from '$lib/components/modals/ModalManager';
 import { globalState } from '$lib/runes/main.svelte';
 import { ProjectService } from '$lib/services/ProjectService';
@@ -222,6 +227,58 @@ export default class MigrationService {
 	static async HydrateStyleEditorUiMetadata(project: Project): Promise<void> {
 		ensureOverlayLayerOrder(project.content);
 		await project.content.videoStyle.hydrateStyleEditorUiMetadata();
+	}
+
+	/**
+	 * Ajoute « fait » à la traduction Hamidullah de 44:37 et recale les sélections existantes.
+	 * @param {Project} project Projet désérialisé avant son ouverture.
+	 * @returns {void}
+	 */
+	static CorrectHamidullah4437(project: Project): void {
+		const edition = 'fra-muhammadhameedu';
+		const verseKey = '44:37';
+		const verses = project.content.projectTranslation.versesTranslations[edition];
+		const original = verses?.[verseKey];
+		const typo = original?.indexOf('Nous les avons périr') ?? -1;
+		if (!original || typo < 0) return;
+
+		const insertionOffset = typo + 'Nous les avons '.length;
+		const insertionIndex = getTranslationTrimUnitCount(original.slice(0, insertionOffset));
+		for (const track of project.content.timeline.tracks) {
+			if (track.type !== TrackType.Subtitle) continue;
+			for (const clip of track.clips) {
+				if (!(clip instanceof SubtitleClip) || clip.getVerseKey() !== verseKey) continue;
+				const translation = clip.translations[edition];
+				if (!(translation instanceof VerseTranslation)) continue;
+				const { startWordIndex, endWordIndex } = translation;
+				if (endWordIndex < insertionIndex) continue;
+
+				// Si la sélection commence à « périr », elle doit aussi inclure « fait ».
+				if (startWordIndex > insertionIndex) translation.startWordIndex++;
+				translation.endWordIndex++;
+				if (
+					startWordIndex > insertionIndex ||
+					translation.isBruteForce ||
+					translation.text.trim() !==
+						sliceTranslationTrimUnits(original, startWordIndex, endWordIndex)
+				)
+					continue;
+
+				const localIndex = insertionIndex - startWordIndex;
+				const offset = getTranslationTrimUnits(translation.text)[localIndex].startIndex;
+				translation.text = `${translation.text.slice(0, offset)}fait ${translation.text.slice(offset)}`;
+				for (const run of translation.inlineStyleRuns ?? []) {
+					if (run.startWordIndex >= localIndex) run.startWordIndex++;
+					if (run.endWordIndex >= localIndex) run.endWordIndex++;
+				}
+				for (const range of translation.wbwRanges ?? []) {
+					if (range.startUnitIndex > localIndex) range.startUnitIndex++;
+					if (range.endUnitIndex >= localIndex) range.endUnitIndex++;
+				}
+			}
+		}
+		verses[verseKey] =
+			`${original.slice(0, insertionOffset)}fait ${original.slice(insertionOffset)}`;
 	}
 
 	/**

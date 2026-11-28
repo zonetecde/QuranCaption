@@ -13,6 +13,7 @@ import { get } from 'svelte/store';
 import toast from 'svelte-5-french-toast';
 import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 import { applySubtitleCreationLayout } from '$lib/classes/videoStyles/VideoStyleFactory';
+import MigrationService from '$lib/services/MigrationService';
 
 export type ProjectVideoFormat = 'landscape' | 'portrait' | 'square';
 export type ProjectVideoQuality = '720p' | '1080p' | '1440p' | '2160p';
@@ -332,6 +333,7 @@ export class ProjectService {
 
 		// Utilise la méthode fromJSON automatique pour récupérer l'instance correcte
 		const project = Project.fromJSON(projectData) as Project;
+		ProjectHistoryManager.ignore(() => MigrationService.CorrectHamidullah4437(project));
 
 		// Si le projet ne contient pas de styles vidéo, on initialise avec un style par défaut
 		// || true

@@ -59,6 +59,9 @@
 	let clipGestureScrollLeft = 0;
 	let clipGestureScrollTop = 0;
 	let clipGestureDidScroll = false;
+	let clipGestureDidMove = false;
+	let clipContextMenuOpen = false;
+	let suppressClipClickUntil = 0;
 	let clipDragStartX: number | null = null;
 	let originalStartTime = 0;
 	let originalDuration = 0;
@@ -209,6 +212,16 @@
 
 	function onClipDragging(event: PointerEvent): void {
 		if (clipDragStartX === null || event.pointerId !== clipGesturePointerId) return;
+		if (!clipGestureDidMove) {
+			if (
+				Math.hypot(event.clientX - clipGestureStartX, event.clientY - clipGestureStartY) <
+				clipGestureMoveThresholdPx
+			)
+				return;
+			clipGestureDidMove = true;
+			if (clipContextMenuOpen) currentMenu.set(null);
+			clipContextMenuOpen = false;
+		}
 		event.preventDefault();
 		const deltaPixels = event.clientX - clipDragStartX;
 		const deltaSeconds = deltaPixels / track.getPixelPerSecond();
@@ -223,11 +236,14 @@
 	function stopClipDragging(event?: PointerEvent): void {
 		if (event && event.pointerId !== clipGesturePointerId) return;
 		const didActivateDragging = clipDragStartX !== null;
+		if (clipContextMenuOpen) suppressClipClickUntil = performance.now() + 500;
+		clipContextMenuOpen = false;
 		if (clipDragHoldTimer !== null) clearTimeout(clipDragHoldTimer);
 		clipDragHoldTimer = null;
 		clipGesturePointerId = null;
 		clipGestureScrollElement = null;
 		clipGestureDidScroll = false;
+		clipGestureDidMove = false;
 		clipDragStartX = null;
 		document.removeEventListener('pointermove', handlePendingClipGesture);
 		document.removeEventListener('pointermove', onClipDragging);
@@ -249,11 +265,21 @@
 		: 'cursor-move'}"
 	style="width: {clip.getWidth()}px; left: {positionLeft()}px;"
 	data-timeline-selectable-clip={sourceId === null ? undefined : ''}
+	onclickcapture={(event) => {
+		if (performance.now() < suppressClipClickUntil) event.stopPropagation();
+	}}
 	oncontextmenu={(e) => {
-		if (clipDragStartX !== null || resizePointerId !== null) {
-			e.preventDefault();
+		e.preventDefault();
+		e.stopPropagation();
+		if (
+			clipGestureDidScroll ||
+			clipGestureDidMove ||
+			resizePointerId !== null ||
+			clipContextMenuOpen
+		) {
 			return;
 		}
+		clipContextMenuOpen = clipGesturePointerId !== null;
 		void showContextMenuInViewport(contextMenu, e);
 	}}
 	onpointerdown={startClipDragging}

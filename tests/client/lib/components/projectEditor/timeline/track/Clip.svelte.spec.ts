@@ -114,6 +114,73 @@ it.each([TrackType.Video, TrackType.Audio])(
 	}
 );
 
+it('keeps the last audio menu action reachable above the Android navigation bar', async () => {
+	await page.viewport(390, 300);
+	const asset = new Asset();
+	asset.type = AssetType.Audio;
+	globalState.currentProject!.content.assets.push(asset);
+	const track = globalState.getAudioTrack;
+	const clip = new AssetClip(0, 1000, asset.id);
+	track.clips = [clip];
+	const component = render(TimelineClip, {
+		track,
+		clip,
+		clipIndex: 0,
+		thumbnailRangeStartMs: 0,
+		thumbnailRangeEndMs: 0
+	});
+	component.container
+		.querySelector('[data-timeline-selectable-clip]')!
+		.dispatchEvent(
+			new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 100, clientY: 270 })
+		);
+
+	const removeClip = page.getByRole('button', { name: /Remove clip/ });
+	await expect.element(removeClip).toBeVisible();
+	const menu = document.querySelector<HTMLElement>('#context-menu-portal .context-menu.show');
+	if (!menu) throw new Error('Expected the audio clip context menu to be open');
+	await expect.poll(() => menu.getBoundingClientRect().bottom).toBeLessThanOrEqual(252);
+	expect(menu.scrollHeight).toBeGreaterThan(menu.clientHeight);
+	menu.scrollTop = menu.scrollHeight;
+	await removeClip.click();
+	expect(track.clips).toHaveLength(0);
+});
+
+it('opens on repeated stationary Android holds that end with pointercancel', async () => {
+	const asset = new Asset();
+	asset.type = AssetType.Audio;
+	globalState.currentProject!.content.assets.push(asset);
+	const track = globalState.getAudioTrack;
+	const clip = new AssetClip(0, 1000, asset.id);
+	track.clips = [clip];
+	const component = render(TimelineClip, {
+		track,
+		clip,
+		clipIndex: 0,
+		thumbnailRangeStartMs: 0,
+		thumbnailRangeEndMs: 0
+	});
+	const element = component.container.querySelector('[data-timeline-selectable-clip]')!;
+	const removeClip = page.getByRole('button', { name: /Remove clip/ });
+
+	for (const pointerId of [1, 2, 3]) {
+		const pointer = { bubbles: true, pointerId, pointerType: 'touch', isPrimary: true };
+		element.dispatchEvent(new PointerEvent('pointerdown', pointer));
+		await expect.poll(() => globalState.getTimelineState.showCursor).toBe(false);
+		if (pointerId < 3) {
+			element.dispatchEvent(new PointerEvent('contextmenu', { ...pointer, cancelable: true }));
+		} else {
+			await expect.element(removeClip).toBeVisible();
+		}
+		element.dispatchEvent(new PointerEvent('pointercancel', pointer));
+		element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+		await expect.element(removeClip).toBeVisible();
+		document.body.click();
+		await expect.element(removeClip).not.toBeInTheDocument();
+	}
+});
+
 it.each([TrackType.Video, TrackType.Audio])(
 	'moves a clip left from the %s context menu and disables the action at the start',
 	async (trackType) => {

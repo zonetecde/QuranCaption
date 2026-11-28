@@ -32,19 +32,24 @@ export async function showContextMenuInViewport(
 	const viewportWidth = viewport?.width ?? window.innerWidth;
 	const viewportHeight = viewport?.height ?? window.innerHeight;
 
+	menu.style.boxSizing = 'border-box';
 	menu.style.maxWidth = `${viewportWidth - margin * 2}px`;
-	menu.style.maxHeight = `${viewportHeight - margin * 2}px`;
+	// Android peut afficher sa barre de navigation par-dessus le viewport de la WebView.
+	menu.style.maxHeight = `max(0px, calc(${viewportHeight - margin * 2}px - max(40px, env(safe-area-inset-bottom, 0px))))`;
 	menu.style.overflow = 'auto';
+	menu.style.overscrollBehavior = 'contain';
 
+	const availableHeight = Number.parseFloat(getComputedStyle(menu).maxHeight);
 	const rect = menu.getBoundingClientRect();
-	let left = Number.parseFloat(menu.style.left);
-	let top = Number.parseFloat(menu.style.top);
+	const left = Math.max(
+		viewportLeft + margin,
+		Math.min(rect.left, viewportLeft + viewportWidth - margin - rect.width)
+	);
+	const top = Math.max(
+		viewportTop + margin,
+		Math.min(rect.top, viewportTop + margin + availableHeight - rect.height)
+	);
 
-	left += Math.max(viewportLeft + margin - rect.left, 0);
-	left -= Math.max(rect.right - (viewportLeft + viewportWidth - margin), 0);
-	top += Math.max(viewportTop + margin - rect.top, 0);
-	top -= Math.max(rect.bottom - (viewportTop + viewportHeight - margin), 0);
-
-	menu.style.left = `${left}px`;
-	menu.style.top = `${top}px`;
+	menu.style.left = `${Number.parseFloat(menu.style.left) + left - rect.left}px`;
+	menu.style.top = `${Number.parseFloat(menu.style.top) + top - rect.top}px`;
 }

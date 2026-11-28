@@ -98,6 +98,7 @@
 	let clipGestureScrollLeft = 0;
 	let clipGestureScrollTop = 0;
 	let clipGestureDidScroll = false;
+	let clipGestureDidMove = false;
 	let suppressClipClickUntil = 0;
 	let alignedTrimClip: AssetClip | null = null;
 	let clipDragStartX: number | null = null;
@@ -282,7 +283,7 @@
 		clipGestureScrollTop = clipGestureScrollElement?.scrollTop ?? 0;
 		clipGestureDidScroll = false;
 		clipDragHoldTimer = setTimeout(activateClipDragging, clipDragHoldDelayMs);
-		clipContextMenuTimer = setTimeout(openClipContextMenu, 650, event);
+		clipContextMenuTimer = setTimeout(handleClipContextMenu, 650, event);
 		document.addEventListener('pointermove', handlePendingClipGesture);
 		document.addEventListener('pointerup', stopClipDragging);
 		document.addEventListener('pointercancel', stopClipDragging);
@@ -290,13 +291,16 @@
 
 	/**
 	 * Opens the asset menu while keeping the held clip ready to drag.
-	 * @param {PointerEvent} event Initial pointer event used to position the menu.
+	 * @param {MouseEvent} event Native context-menu event or the initial touch event.
 	 * @returns {void}
 	 */
-	function openClipContextMenu(event: PointerEvent): void {
-		if (event.pointerId !== clipGesturePointerId || clipGestureDidScroll) return;
+	function handleClipContextMenu(event: MouseEvent): void {
+		event.preventDefault();
+		event.stopPropagation();
+		if (clipGestureDidScroll || clipGestureDidMove || clipContextMenuOpen) return;
+		if (clipContextMenuTimer !== null) clearTimeout(clipContextMenuTimer);
 		clipContextMenuTimer = null;
-		clipContextMenuOpen = true;
+		clipContextMenuOpen = clipGesturePointerId !== null;
 		canMoveLeft = track.getAssetClipLeftStart(clip.id) !== null;
 		void showContextMenuInViewport(contextMenu, event);
 	}
@@ -354,10 +358,13 @@
 	 */
 	function moveClip(event: PointerEvent): void {
 		if (clipDragStartX === null || event.pointerId !== clipGesturePointerId) return;
-		if (
-			Math.hypot(event.clientX - clipGestureStartX, event.clientY - clipGestureStartY) >=
-			clipGestureMoveThresholdPx
-		) {
+		if (!clipGestureDidMove) {
+			if (
+				Math.hypot(event.clientX - clipGestureStartX, event.clientY - clipGestureStartY) <
+				clipGestureMoveThresholdPx
+			)
+				return;
+			clipGestureDidMove = true;
 			if (clipContextMenuTimer !== null) clearTimeout(clipContextMenuTimer);
 			clipContextMenuTimer = null;
 			if (clipContextMenuOpen) currentMenu.set(null);
@@ -417,7 +424,7 @@
 		const didActivateDragging = clipDragStartX !== null;
 		if (clipDragHoldTimer !== null) clearTimeout(clipDragHoldTimer);
 		if (clipContextMenuTimer !== null) clearTimeout(clipContextMenuTimer);
-		if (clipGestureDidScroll || didActivateDragging)
+		if (clipGestureDidScroll || clipGestureDidMove || clipContextMenuOpen)
 			suppressClipClickUntil = performance.now() + 500;
 		clipDragHoldTimer = null;
 		clipContextMenuTimer = null;
@@ -425,6 +432,7 @@
 		clipGesturePointerId = null;
 		clipGestureScrollElement = null;
 		clipGestureDidScroll = false;
+		clipGestureDidMove = false;
 		clipDragStartX = null;
 		clipDragVisualStarts = null;
 		document.removeEventListener('pointermove', handlePendingClipGesture);
@@ -716,11 +724,6 @@
 	}
 
 	function handleClipClick(event: MouseEvent) {
-		if (performance.now() < suppressClipClickUntil) {
-			event.stopPropagation();
-			return;
-		}
-
 		if (globalState.getTimelineState.wasCursorDragged) {
 			globalState.getTimelineState.wasCursorDragged = false;
 			return;
@@ -799,17 +802,12 @@
 		? 'none'
 		: 'auto'};"
 	data-timeline-selectable-clip
+	onclickcapture={(event) => {
+		if (performance.now() < suppressClipClickUntil) event.stopPropagation();
+	}}
 	onclick={handleClipClick}
 	onpointerdown={startClipDragging}
-	oncontextmenu={(e) => {
-		if (clipDragStartX !== null) {
-			e.preventDefault();
-			e.stopPropagation();
-			return;
-		}
-		canMoveLeft = track.getAssetClipLeftStart(clip.id) !== null;
-		void showContextMenuInViewport(contextMenu, e);
-	}}
+	oncontextmenu={handleClipContextMenu}
 >
 	{#if isSelectedVideo()}
 		<div

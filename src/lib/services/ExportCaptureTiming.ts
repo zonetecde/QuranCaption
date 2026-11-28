@@ -763,8 +763,8 @@ export function calculateCaptureTimingsForRange({
 /**
  * Transforme les timings d'export en jobs de capture, copie et blanks partagés.
  *
- * Le calcul conserve les formules historiques d'index PNG. Les copies sont séparées des vraies
- * captures pour pouvoir attendre que toutes les sources produites par les workers existent.
+ * Les index PNG sont les timestamps relatifs à la plage exportée. Les copies attendent que les
+ * sources produites par les workers existent.
  *
  * @param {BuildExportCaptureJobPlanParams} params Données de timing et callbacks de contexte.
  * @returns {ExportCaptureJobPlan} Plan de travail prêt à exécuter.
@@ -789,17 +789,23 @@ export function buildExportCaptureJobPlan({
 		() => []
 	);
 
-	let base = -fadeDuration;
-	for (const timing of timings.uniqueSorted) {
-		let nextImageIndexOffset = 0;
+	for (let index = 0; index < timings.uniqueSorted.length; index++) {
+		const timing = timings.uniqueSorted[index];
+		const relativeTiming = Math.max(Math.round(timing - rangeStart), 0);
+		let hiddenTextDuration = 0;
 		if (timings.hiddenArabicTextTimings?.has(timing)) {
-			const imageIndex = Math.max(Math.round(timing - rangeStart + base), 0);
+			const availableDuration = (timings.uniqueSorted[index + 1] ?? timing) - timing;
+			// Réserve du temps pour le mot visible si le fondu ne tient pas dans l'intervalle.
+			hiddenTextDuration =
+				availableDuration > fadeDuration ? fadeDuration : Math.floor(availableDuration / 2);
+		}
+		if (hiddenTextDuration > 0) {
 			const job: ExportFrameCaptureJob = {
 				kind: 'capture',
 				timing,
 				captureTiming: timings.hiddenArabicTextTimingValues?.get(timing) ?? timing,
-				imageIndex,
-				fileName: `${imageIndex}`,
+				imageIndex: relativeTiming,
+				fileName: `${relativeTiming}`,
 				isBlankImage: false,
 				reusableBlankFileName: getReusableBlankFileName(timing),
 				hideArabicText: true
@@ -812,12 +818,9 @@ export function buildExportCaptureJobPlan({
 				Math.max(0, Math.floor(((timing - rangeStart) / rangeDuration) * normalizedWorkerCount))
 			);
 			workerBuckets[bucketIndex].push(job);
-			base += fadeDuration;
-			// Le backend retranche le fade precedent du segment suivant; l'offset ne vaut que pour le mot visible qui suit.
-			nextImageIndexOffset = fadeDuration;
 		}
 
-		const imageIndex = Math.max(Math.round(timing - rangeStart + base + nextImageIndexOffset), 0);
+		const imageIndex = relativeTiming + hiddenTextDuration;
 		imageIndexesByTiming.set(timing, imageIndex);
 		const blankTimingInfo = hasTiming(timings.blankImgs, timing);
 		const isVideoClipChange = timings.videoClipChangeTimings?.has(timing) ?? false;
@@ -880,8 +883,6 @@ export function buildExportCaptureJobPlan({
 			);
 			workerBuckets[bucketIndex].push(job);
 		}
-
-		base += fadeDuration;
 	}
 
 	const blankSourceJobs = Object.entries(timings.imgWithNothingShown).map(

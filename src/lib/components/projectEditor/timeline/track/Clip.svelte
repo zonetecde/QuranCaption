@@ -820,7 +820,8 @@
 	{#if (asset.duration.ms < 45 * 60 * 1000 || clip.showWaveform) && globalState.settings?.persistentUiState.showWaveforms && track.type === TrackType.Audio}
 		<div class="absolute inset-0 overflow-hidden">
 			<div
-				class="h-full will-change-transform"
+				class="clip-waveform h-full will-change-transform"
+				style:--waveform-gain={Math.min(2, Math.max(0, clip instanceof AssetClip ? clip.volumePercent / 100 : 1))}
 				style="width: {waveformWidth}px; transform: translateX(-{waveformOffset}px);"
 				id={'clip-' + clip.id}
 				bind:this={waveformElement}
@@ -996,3 +997,10 @@
 		</div></Item
 	>
 </ContextMenu>
+
+<style>
+	.clip-waveform > :global(div::part(canvases)),
+	.clip-waveform > :global(div::part(progress)) {
+		transform: scaleY(var(--waveform-gain));
+	}
+</style>

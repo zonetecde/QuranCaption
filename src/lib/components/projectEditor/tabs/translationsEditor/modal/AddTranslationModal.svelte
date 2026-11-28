@@ -7,6 +7,9 @@
 		type QdcAvailableTranslationsMap,
 		type TranslationLanguageData
 	} from '$lib/services/QdcTranslationService';
+	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { open } from '@tauri-apps/plugin-dialog';
+	import { readTextFile } from '@tauri-apps/plugin-fs';
 	import { onMount } from 'svelte';
 	import toast from 'svelte-5-french-toast';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -18,6 +21,9 @@
 	let searchQuery: string = $state('');
 	let translationPreviews: Record<string, Record<string, string>> = $state({});
 	let isLoadingPreview = $state(false);
+	let isImportingTxt = $state(false);
+	let showTxtImportHelp = $state(false);
+	let txtImportError: string | null = $state(null);
 	let activeTranslationsTab = $state<'quran-api' | 'quran-com-api'>('quran-api');
 	let qdcTranslations = $state<QdcAvailableTranslationsMap>({});
 	let isLoadingQdcTranslations = $state(false);
@@ -150,6 +156,104 @@
 		}
 	}
 
+	/**
+	 * Importe une ligne de traduction par numéro de verset pour la sourate du projet.
+	 * @returns {Promise<void>} Fin de l'import ou de sa validation.
+	 */
+	async function importTranslationFromTxt(): Promise<void> {
+		if (isImportingTxt) return;
+		showTxtImportHelp = true;
+		txtImportError = null;
+		isImportingTxt = true;
+		const project = globalState.currentProject;
+
+		try {
+			const selection = await open({
+				multiple: false,
+				directory: false,
+				filters: [{ name: 'TXT', extensions: ['txt'] }]
+			});
+			if (
+				!selection ||
+				Array.isArray(selection) ||
+				!project ||
+				project !== globalState.currentProject
+			)
+				return;
+
+			const translations = get(LL).translations;
+			const quranSubtitles = globalState.getSubtitleClips.filter(
+				(subtitle) => subtitle.surah > 0 && subtitle.verse > 0
+			);
+			if (quranSubtitles.length === 0) throw new Error(translations.txtImportNoVerses());
+
+			const surahs = new Set(quranSubtitles.map((subtitle) => subtitle.surah));
+			if (surahs.size !== 1) throw new Error(translations.txtImportSingleSurah());
+
+			const [surah] = surahs;
+			const verseNumbers = [...new Set(quranSubtitles.map((subtitle) => subtitle.verse))].sort(
+				(a, b) => a - b
+			);
+			const rawFile = await readTextFile(selection);
+			const lines = rawFile.split(/\r\n|\r|\n/);
+			const missingVerses: number[] = [];
+			const downloadedTranslations: Record<string, string> = {};
+
+			for (const verse of verseNumbers) {
+				const line = lines[verse - 1]?.trim();
+				if (line) downloadedTranslations[`${surah}:${verse}`] = line;
+				else missingVerses.push(verse);
+			}
+			if (missingVerses.length > 0) {
+				throw new Error(translations.txtImportMissingLines({ verses: missingVerses.join(', ') }));
+			}
+
+			const availableLanguages = Object.keys(globalState.availableTranslations);
+			if (availableLanguages.length === 0) {
+				throw new Error(get(LL).editor.noTranslationsAvailable());
+			}
+			const language = availableLanguages.includes('English') ? 'English' : availableLanguages[0];
+			const direction =
+				globalState.availableTranslations[language]?.translations?.[0]?.direction || 'ltr';
+			const now = new Date();
+			const editionKey = `txt-manual-${now.getTime()}`;
+			const time = now.toLocaleTimeString([], {
+				hour: '2-digit',
+				minute: '2-digit',
+				second: '2-digit'
+			});
+			const edition = new Edition(
+				editionKey,
+				editionKey,
+				translations.txtImportEdition({ surah, time }),
+				language,
+				direction,
+				'manual-txt-import',
+				'Manual txt import (one line per verse, without basmala)',
+				'',
+				''
+			);
+
+			if (project !== globalState.currentProject) return;
+			const added = await ProjectHistoryManager.trackAsync('import TXT translation', () =>
+				project.content.projectTranslation.addTranslation(edition, downloadedTranslations)
+			);
+			if (added) AnalyticsService.trackTranslationAdded('manual_txt', edition.language);
+
+			toast.success(translations.txtImportSuccess({ count: verseNumbers.length, surah }));
+			close();
+		} catch (error) {
+			txtImportError =
+				(error && typeof error === 'object' && 'message' in error
+					? String(error.message ?? '')
+					: '') || get(LL).translations.failedToImportTxt();
+			toast.error(txtImportError);
+			console.error('Error importing txt translation:', error);
+		} finally {
+			isImportingTxt = false;
+		}
+	}
+
 	let recentTranslations: Edition[] = $state([]);
 
 	onMount(async () => {
@@ -177,6 +281,46 @@
 		}
 	});
 </script>
+
+{#snippet txtImport()}
+	<div class="overflow-hidden rounded-lg border border-color bg-accent">
+		<div
+			class="flex items-center gap-2 border-b border-color bg-gradient-to-r from-bg-secondary to-bg-accent p-2"
+		>
+			<span class="material-icons text-accent-primary" aria-hidden="true">note_add</span>
+			<div>
+				<h3 class="text-sm font-semibold text-primary">{$LL.editor.importFromTxt()}</h3>
+				<p class="text-xs text-thirdly">{$LL.editor.loadCustomTranslation()}</p>
+			</div>
+		</div>
+		<div class="p-2">
+			<button
+				class="flex w-full items-center gap-2 rounded-md border border-color bg-secondary p-2.5 text-start text-sm font-medium text-primary hover:border-accent-primary disabled:opacity-50"
+				onclick={importTranslationFromTxt}
+				disabled={isImportingTxt}
+			>
+				<span class="material-icons text-thirdly" aria-hidden="true">
+					{isImportingTxt ? 'hourglass_top' : 'upload_file'}
+				</span>
+				{isImportingTxt ? $LL.editor.importingTxt() : $LL.editor.browseAndImportTxt()}
+			</button>
+			{#if showTxtImportHelp}
+				<div class="mt-2 rounded-md border border-color p-2 text-xs text-thirdly">
+					<p class="font-medium text-primary">{$LL.editor.formatExpected()}</p>
+					<p>{$LL.editor.txtFormatDescription()}</p>
+					<div class="mt-2 rounded border border-color bg-secondary p-2 font-mono">
+						<p>{$LL.editor.txtSampleLine1()}</p>
+						<p>{$LL.editor.txtSampleLine2()}</p>
+						<p>{$LL.editor.txtSampleLine3()}</p>
+					</div>
+					{#if txtImportError}
+						<p class="mt-2 font-medium text-red-400">{txtImportError}</p>
+					{/if}
+				</div>
+			{/if}
+		</div>
+	</div>
+{/snippet}
 
 <div
 	class="relative flex h-[700px] w-full flex-col overflow-hidden rounded-2xl border border-color bg-secondary shadow-2xl shadow-black"
@@ -301,6 +445,9 @@
 					</div>
 
 					<div class="space-y-3">
+						{#if activeTranslationsTab === 'quran-api'}
+							{@render txtImport()}
+						{/if}
 						{#if activeTranslationsTab === 'quran-com-api' && isLoadingQdcTranslations}
 							<div class="bg-accent border border-color rounded-lg p-6 text-center">
 								<div
@@ -556,6 +703,9 @@
 						{/if}
 					</div>
 				{:else}
+					{#if !searchQuery && activeTranslationsTab === 'quran-api'}
+						{@render txtImport()}
+					{/if}
 					{#each Object.keys(activeFilteredTranslations()) as language (language)}
 						{@const translationFlag = activeFilteredTranslations()[language].flag}
 						{@const translations = activeFilteredTranslations()[language].translations}
@@ -643,13 +793,17 @@
 			</div>
 
 			<div class="flex gap-3">
-				<button class="btn px-3 py-1.5 text-sm font-medium" onclick={close}>
+				<button
+					class="btn px-3 py-1.5 text-sm font-medium"
+					onclick={close}
+					disabled={isImportingTxt}
+				>
 					{$LL.common.cancel()}
 				</button>
 				<button
 					class="btn-accent flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
 					onclick={addTranslationButtonClick}
-					disabled={selectedTranslations.length === 0}
+					disabled={selectedTranslations.length === 0 || isImportingTxt}
 				>
 					<span class="material-icons text-base">add</span>
 					{$LL.translations.addTranslation()}

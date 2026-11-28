@@ -1,4 +1,9 @@
 const translations = {
+	txtImportNoVerses: 'لم يُعثر على آيات قرآنية في هذا المشروع.',
+	txtImportSingleSurah:
+		'يدعم استيراد TXT سورة واحدة في كل مرة. استخدم مشروعًا يحتوي على سورة واحدة.',
+	txtImportMissingLines: 'الأسطر الناقصة للآيات: {verses}',
+	txtImportEdition: 'استيراد TXT للسورة {surah} ({time})',
 	translationAdded:
 		'تمت إضافة الترجمة {author} بالفعل. هل تريد إعادة تعيينه؟ سيتم مسح ترجماتك الحالية لهذا المؤلف.',
 	translationResetConfirm:

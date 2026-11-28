@@ -2486,6 +2486,11 @@ const de = {
 		textExport: 'Textexport'
 	},
 	translations: {
+		txtImportNoVerses: 'In diesem Projekt wurden keine Koranverse gefunden.',
+		txtImportSingleSurah:
+			'Der TXT-Import unterstützt nur eine Sure gleichzeitig. Verwende ein Projekt mit einer einzigen Sure.',
+		txtImportMissingLines: 'Fehlende Zeilen für die Verse: {verses}',
+		txtImportEdition: 'TXT-Import S{surah} ({time})',
 		translationAdded:
 			'Die Übersetzung {author} ist bereits hinzugefügt. Möchten Sie sie zurücksetzen? Ihre aktuellen Übersetzungen für diesen Autor werden gelöscht.',
 		translationResetConfirm:

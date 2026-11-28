@@ -2482,6 +2482,11 @@ const es = {
 	},
 
 	translations: {
+		txtImportNoVerses: 'No se encontraron versículos del Corán en este proyecto.',
+		txtImportSingleSurah:
+			'La importación TXT solo admite una sura a la vez. Usa un proyecto que contenga una sola sura.',
+		txtImportMissingLines: 'Faltan líneas para los versículos: {verses}',
+		txtImportEdition: 'Importación TXT S{surah} ({time})',
 		translationAdded:
 			'La traducción {author} ya está agregada. ¿Desea restablecerla? Sus traducciones actuales para este autor se borrarán.',
 		translationResetConfirm:

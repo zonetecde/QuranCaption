@@ -2247,6 +2247,10 @@ const zh = {
 		textExport: '文本导出'
 	},
 	translations: {
+		txtImportNoVerses: '此项目中未找到古兰经经文。',
+		txtImportSingleSurah: 'TXT 导入一次仅支持一个苏拉。请使用只包含一个苏拉的项目。',
+		txtImportMissingLines: '缺少以下经文对应的行：{verses}',
+		txtImportEdition: 'TXT 导入 S{surah}（{time}）',
 		translationAdded: '翻译 {author} 已添加。是否要重置它？您对此作者的当前翻译将被清除。',
 		translationResetConfirm:
 			'您确定要重置 {author} 的翻译吗？这将删除您的手动编辑并从原始源重新加载。',

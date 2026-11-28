@@ -1,4 +1,9 @@
 const translations = {
+	txtImportNoVerses: 'No Quran verses found in this project.',
+	txtImportSingleSurah:
+		'TXT import supports only one surah at a time. Please use a project containing a single surah.',
+	txtImportMissingLines: 'Missing lines for verses: {verses}',
+	txtImportEdition: 'TXT Import S{surah} ({time})',
 	translationAdded:
 		'The translation {author} is already added. Do you want to reset it? Your current translations for this author will be cleared.',
 	translationResetConfirm:

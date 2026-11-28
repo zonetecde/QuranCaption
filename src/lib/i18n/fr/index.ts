@@ -2488,6 +2488,11 @@ const fr = {
 		textExport: 'Export texte'
 	},
 	translations: {
+		txtImportNoVerses: 'Aucun verset du Coran trouvé dans ce projet.',
+		txtImportSingleSurah:
+			'L’import TXT prend en charge une seule sourate à la fois. Utilisez un projet contenant une seule sourate.',
+		txtImportMissingLines: 'Lignes manquantes pour les versets : {verses}',
+		txtImportEdition: 'Import TXT S{surah} ({time})',
 		translationAdded:
 			'La traduction {author} est déjà ajoutée. Voulez-vous la réinitialiser\u00a0? Vos traductions actuelles pour cet auteur seront effacées.',
 		translationResetConfirm:

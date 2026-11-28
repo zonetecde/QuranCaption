@@ -771,6 +771,15 @@ const id = {
 	},
 	editor: {
 		...baseEn.editor,
+		importFromTxt: 'Impor dari TXT',
+		loadCustomTranslation: 'Muat terjemahan kustom',
+		importingTxt: 'Mengimpor TXT...',
+		browseAndImportTxt: 'Pilih dan impor TXT',
+		formatExpected: 'Format yang diharapkan',
+		txtFormatDescription: 'Setiap baris harus mengikuti format berikut:',
+		txtSampleLine1: '1|1|Dengan nama Allah Yang Maha Pengasih, Maha Penyayang.',
+		txtSampleLine2: '1|2|Segala puji bagi Allah, Tuhan seluruh alam.',
+		txtSampleLine3: '1|3|Yang Maha Pengasih, Maha Penyayang.',
 		recitationIntro: {
 			button: 'Tambahkan istiʿādha / basmalah',
 			title: 'Pembuka tilawah',
@@ -1406,6 +1415,13 @@ const id = {
 	},
 	translations: {
 		...baseEn.translations,
+		txtImportNoVerses: 'Tidak ada ayat Al-Qur’an dalam proyek ini.',
+		txtImportSingleSurah:
+			'Impor TXT hanya mendukung satu surah dalam satu waktu. Gunakan proyek yang hanya berisi satu surah.',
+		txtImportMissingLines: 'Baris untuk ayat berikut tidak ada: {verses}',
+		txtImportEdition: 'Impor TXT S{surah} ({time})',
+		txtImportSuccess: 'Terjemahan TXT berhasil diimpor ({count} ayat dari surah {surah}).',
+		failedToImportTxt: 'Gagal mengimpor terjemahan dari berkas TXT.',
 		aiTranslationErrors: 'Error AI Translation',
 		errorProcessingAiResponse: 'Error saat memproses respons AI',
 		configureAiKeyFirst: 'Atur kunci API AI kamu dulu di Pengaturan > Kunci AI.',

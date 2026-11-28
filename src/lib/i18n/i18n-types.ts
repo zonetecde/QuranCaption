@@ -7794,6 +7794,25 @@ type RootTranslation = {
 	};
 	translations: {
 		/**
+		 * N​o​ ​Q​u​r​a​n​ ​v​e​r​s​e​s​ ​f​o​u​n​d​ ​i​n​ ​t​h​i​s​ ​p​r​o​j​e​c​t​.
+		 */
+		txtImportNoVerses: string;
+		/**
+		 * T​X​T​ ​i​m​p​o​r​t​ ​s​u​p​p​o​r​t​s​ ​o​n​l​y​ ​o​n​e​ ​s​u​r​a​h​ ​a​t​ ​a​ ​t​i​m​e​.​ ​P​l​e​a​s​e​ ​u​s​e​ ​a​ ​p​r​o​j​e​c​t​ ​c​o​n​t​a​i​n​i​n​g​ ​a​ ​s​i​n​g​l​e​ ​s​u​r​a​h​.
+		 */
+		txtImportSingleSurah: string;
+		/**
+		 * M​i​s​s​i​n​g​ ​l​i​n​e​s​ ​f​o​r​ ​v​e​r​s​e​s​:​ ​{​v​e​r​s​e​s​}
+		 * @param {unknown} verses
+		 */
+		txtImportMissingLines: RequiredParams<'verses'>;
+		/**
+		 * T​X​T​ ​I​m​p​o​r​t​ ​S​{​s​u​r​a​h​}​ ​(​{​t​i​m​e​}​)
+		 * @param {unknown} surah
+		 * @param {unknown} time
+		 */
+		txtImportEdition: RequiredParams<'surah' | 'time'>;
+		/**
 		 * T​h​e​ ​t​r​a​n​s​l​a​t​i​o​n​ ​{​a​u​t​h​o​r​}​ ​i​s​ ​a​l​r​e​a​d​y​ ​a​d​d​e​d​.​ ​D​o​ ​y​o​u​ ​w​a​n​t​ ​t​o​ ​r​e​s​e​t​ ​i​t​?​ ​Y​o​u​r​ ​c​u​r​r​e​n​t​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​f​o​r​ ​t​h​i​s​ ​a​u​t​h​o​r​ ​w​i​l​l​ ​b​e​ ​c​l​e​a​r​e​d​.
 		 * @param {unknown} author
 		 */
@@ -20390,6 +20409,22 @@ export type TranslationFunctions = {
 		reflectionCloseLabel: () => LocalizedString;
 	};
 	translations: {
+		/**
+		 * No Quran verses found in this project.
+		 */
+		txtImportNoVerses: () => LocalizedString;
+		/**
+		 * TXT import supports only one surah at a time. Please use a project containing a single surah.
+		 */
+		txtImportSingleSurah: () => LocalizedString;
+		/**
+		 * Missing lines for verses: {verses}
+		 */
+		txtImportMissingLines: (arg: { verses: unknown }) => LocalizedString;
+		/**
+		 * TXT Import S{surah} ({time})
+		 */
+		txtImportEdition: (arg: { surah: unknown; time: unknown }) => LocalizedString;
 		/**
 		 * The translation {author} is already added. Do you want to reset it? Your current translations for this author will be cleared.
 		 */

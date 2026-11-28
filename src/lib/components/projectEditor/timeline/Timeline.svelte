@@ -139,13 +139,11 @@
 
 		const subtitleTrack = globalState.getSubtitleTrack;
 		const clip = subtitleTrack.getCurrentClip(globalState.getTimelineState.cursorPosition);
-		if (
-			!(
-				clip instanceof SubtitleClip ||
-				clip instanceof PredefinedSubtitleClip ||
-				clip instanceof SilenceClip
-			)
-		)
+		if (!(
+			clip instanceof SubtitleClip ||
+			clip instanceof PredefinedSubtitleClip ||
+			clip instanceof SilenceClip
+		))
 			return;
 
 		if (globalState.getStylesState.isSelected(clip.id)) {
@@ -1002,11 +1000,9 @@
 		const cursorPosition = timelineState().cursorPosition;
 		const clipUnderCursor = globalState.getSubtitleTrack?.getCurrentClip(cursorPosition);
 
-		if (
-			!(
-				clipUnderCursor instanceof SubtitleClip || clipUnderCursor instanceof PredefinedSubtitleClip
-			)
-		) {
+		if (!(
+			clipUnderCursor instanceof SubtitleClip || clipUnderCursor instanceof PredefinedSubtitleClip
+		)) {
 			lastVerifiedClipId = null;
 			return;
 		}
@@ -1087,6 +1083,7 @@
 	}
 
 	function handleRulerClick(event: MouseEvent) {
+		if (event.target instanceof Element && event.target.closest('.ruler-header-spacer')) return;
 		const target = event.currentTarget as HTMLElement;
 		if (!target) return;
 
@@ -1102,6 +1099,7 @@
 
 	function handleRulerDrag(event: MouseEvent) {
 		if (event.buttons !== 1) return; // Seulement si le bouton gauche est maintenu
+		if (event.target instanceof Element && event.target.closest('.ruler-header-spacer')) return;
 		globalState.getTimelineState.wasCursorDragged = true;
 
 		const target = event.currentTarget as HTMLElement;
@@ -1491,15 +1489,15 @@
 	}
 
 	.ruler-header-spacer {
-		position: absolute;
+		position: sticky;
 		left: 0;
-		top: 0;
 		width: 180px;
 		height: 100%;
 		background: var(--timeline-ruler-bg);
 		border-right: 1px solid var(--timeline-track-border);
-		z-index: 5;
+		z-index: 21;
 		pointer-events: auto;
+		cursor: default;
 	}
 
 	.ruler-zoom-controls {

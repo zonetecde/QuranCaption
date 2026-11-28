@@ -1,6 +1,9 @@
 {
 	"$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
 	"bundle": {
+		"android": {
+			"debugApplicationIdSuffix": ".debug"
+		},
 		"resources": [
 			"resources/notifications/**/*",
 			"resources/quran_caption_intro.png",

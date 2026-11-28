@@ -11,7 +11,8 @@ import compositeDefinitions from '../../../../static/styles/compositeStyles.json
 import { globalState } from '$lib/runes/main.svelte';
 import {
 	loadCustomStyleCategoryDefinition,
-	loadStyleCategoryDefinitions
+	loadStyleCategoryDefinitions,
+	type RawCategoryDefinition
 } from '$lib/services/StyleDefinitionCatalog';
 import { applyStyleMutation, coerceStyleValue } from '$lib/services/StyleMutationService';
 import { VideoStyleSchemaService } from '$lib/classes/videoStyles/VideoStyleSchemaService';
@@ -506,7 +507,7 @@ describe('style architecture modules', () => {
 
 	it('renders IndoPak right to left with the saved direction toggle disabled', () => {
 		const clip = new SubtitleClip(0, 1_000, 78, 30, 0, 4, 'text', [], true, true);
-		const arabicStyles = new StylesData('arabic', subtitleDefinitions);
+		const arabicStyles = new StylesData('arabic', subtitleDefinitions as RawCategoryDefinition[]);
 		arabicStyles.setStyle('mushaf-style', 'Indopak');
 		arabicStyles.setStyle('text-direction', false);
 		const videoStyle = new VideoStyle();

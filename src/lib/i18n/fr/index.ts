@@ -3255,6 +3255,10 @@ const fr = {
 		noiseReductionSuccess: 'Bruit réduit. Le clip sélectionné utilise maintenant l’audio nettoyé.',
 		noiseReductionFailed: 'Échec de la réduction du bruit audio\u00a0: {error}',
 		audioEffects: 'Effets audio',
+		normalizeAudio: 'Normaliser tous les clips audio',
+		normalizeAudioSuccess: 'La sonie des clips audio a été normalisée.',
+		normalizeAudioFailed: 'Impossible de normaliser le volume des clips audio.',
+		normalizeAudioNoClips: 'Aucun clip audible sur la piste audio.',
 		audioEffectsDescription: 'Appliquer des effets FFmpeg soigneusement réglés pour la récitation',
 		audioEffectsSegmentationRecommendation:
 			'Pour obtenir des sous-titres aussi précis que possible, lancez d’abord l’alignement AI Segmentation sur l’audio original. Appliquez les effets audio seulement ensuite, car l’écho, la réverbération et les autres traitements peuvent réduire la précision de la détection et de la synchronisation.',

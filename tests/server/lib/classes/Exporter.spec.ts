@@ -259,6 +259,82 @@ describe('Random export backgrounds', () => {
 });
 
 describe('Background media export inputs', () => {
+	it('rounds audio and video timings while preserving gain above 100%', () => {
+		const previousProject = globalState.currentProject;
+		const clip = new AssetClip(1000.25, 8030.75, 10);
+		clip.sourceStartTime = 7.75;
+		clip.volumePercent = 189.5;
+		globalState.currentProject = {
+			content: {
+				timeline: { getFirstTrack: () => ({ clips: [clip] }) },
+				getAssetById: () => ({ filePath: 'media.mp4', type: AssetType.Video })
+			}
+		} as unknown as Project;
+
+		try {
+			expect(ExportMediaInputBuilder.getVideoInputs()).toEqual([
+				{
+					path: 'media.mp4',
+					loop_until_audio_end: false,
+					source_start_ms: 8,
+					timeline_start_ms: 1000,
+					duration_ms: 7031
+				}
+			]);
+			expect(ExportMediaInputBuilder.getAudioInputs()).toEqual({
+				audios: ['media.mp4'],
+				audioClips: [
+					{
+						path: 'media.mp4',
+						source_start_ms: 8,
+						timeline_start_ms: 1000,
+						duration_ms: 7031,
+						volume_percent: 189.5
+					}
+				]
+			});
+		} finally {
+			globalState.currentProject = previousProject;
+		}
+	});
+
+	it.each([
+		[7030.08547008544, 7030],
+		[7030.9, 7031],
+		[0, 7030]
+	])('exports integer image zoom durations for a %s ms clip', (duration, expectedZoomDuration) => {
+		const previousProject = globalState.currentProject;
+		const imageClip = new AssetClip(0, duration, 11);
+		imageClip.animateImageZoom = true;
+		imageClip.imageZoomEnd = 1.75;
+		globalState.currentProject = {
+			content: {
+				timeline: {
+					getFirstTrack: () => ({ clips: [imageClip] }),
+					getLongestTrackDurationIgnoringLoopedVideo: () => ({ ms: 7030.08547008544 })
+				},
+				getAssetById: () => ({ filePath: 'still.png', type: AssetType.Image })
+			}
+		} as unknown as Project;
+
+		try {
+			expect(ExportMediaInputBuilder.getVideoInputs()).toEqual([
+				{
+					path: 'still.png',
+					loop_until_audio_end: false,
+					source_start_ms: 0,
+					timeline_start_ms: 0,
+					duration_ms: Math.round(duration),
+					image_zoom_duration_ms: expectedZoomDuration,
+					image_zoom_end: 1.75
+				}
+			]);
+			expect(imageClip.duration).toBe(duration);
+		} finally {
+			globalState.currentProject = previousProject;
+		}
+	});
+
 	it('exports timed image clips with their timeline duration', () => {
 		const previousProject = globalState.currentProject;
 		const videoClip = new AssetClip(0, 5_000, 10);

@@ -153,6 +153,8 @@ pub struct AudioInput {
     pub timeline_start_ms: i64,
     /// Durée visible du clip.
     pub duration_ms: i64,
+    /// Gain du clip en pourcentage, indépendant du volume général.
+    pub volume_percent: Option<f64>,
 }
 
 /// Vidéo de fond prétraitée, prête pour l'overlay final.

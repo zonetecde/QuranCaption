@@ -474,11 +474,11 @@ fn timeline_thumbnail_extraction_lock(source_path: &Path) -> Result<Arc<Mutex<()
     ))
 }
 
-/// Exécute une extraction de miniatures avec FFmpegKit sur Android ou le binaire local ailleurs.
+/// Exécute une commande avec FFmpegKit sur Android ou le binaire local ailleurs.
 ///
 /// @param arguments Arguments FFmpeg sans nom de binaire.
 /// @returns État de réussite et sortie d'erreur éventuelle du processus.
-fn run_timeline_thumbnail_ffmpeg(arguments: &[String]) -> Result<(bool, String), String> {
+fn run_media_ffmpeg(arguments: &[String]) -> Result<(bool, String), String> {
     #[cfg(target_os = "android")]
     {
         let output = super::android_media::execute_ffmpeg(arguments)?;
@@ -584,7 +584,7 @@ fn extract_timeline_video_thumbnails(
             temporary_path.clone(),
         ]);
     }
-    let (ffmpeg_succeeded, ffmpeg_error) = run_timeline_thumbnail_ffmpeg(&arguments)?;
+    let (ffmpeg_succeeded, ffmpeg_error) = run_media_ffmpeg(&arguments)?;
     for (thumbnail, temporary_path) in missing.iter().zip(&temporary_paths) {
         if !is_cached_timeline_thumbnail(temporary_path) {
             continue;
@@ -1567,8 +1567,7 @@ fn trim_alpha_codec(source_path: &str) -> Option<&'static str> {
         return None;
     }
 
-    let mut cmd = Command::new(binaries::resolve_binary("ffprobe")?);
-    cmd.args([
+    let arguments = [
         "-v",
         "error",
         "-select_streams",
@@ -1578,10 +1577,26 @@ fn trim_alpha_codec(source_path: &str) -> Option<&'static str> {
         "-of",
         "default=noprint_wrappers=1",
         source_path,
-    ]);
-    configure_command_no_window(&mut cmd);
-    let output = cmd.output().ok()?;
-    let probe = String::from_utf8_lossy(&output.stdout);
+    ];
+    #[cfg(target_os = "android")]
+    let probe = {
+        let result = super::android_media::execute_ffprobe(&arguments.map(str::to_string)).ok()?;
+        if !result.success {
+            return None;
+        }
+        result.output
+    };
+    #[cfg(not(target_os = "android"))]
+    let probe = {
+        let mut cmd = Command::new(binaries::resolve_binary("ffprobe")?);
+        cmd.args(arguments);
+        configure_command_no_window(&mut cmd);
+        let output = cmd.output().ok()?;
+        if !output.status.success() {
+            return None;
+        }
+        String::from_utf8_lossy(&output.stdout).into_owned()
+    };
     if extension == "webm"
         && probe
             .lines()
@@ -1625,34 +1640,32 @@ async fn cut_media(
         return Err("Duration must be positive".to_string());
     }
 
-    let ffmpeg_path =
-        binaries::resolve_binary("ffmpeg").ok_or_else(|| "ffmpeg binary not found".to_string())?;
     let start_secs = start_ms as f64 / 1000.0;
     let duration_secs = (end_ms - start_ms) as f64 / 1000.0;
     let source_path = source_path.to_owned();
     let output_path = output_path.to_owned();
 
-    let output = tauri::async_runtime::spawn_blocking(move || {
+    tauri::async_runtime::spawn_blocking(move || {
         let alpha_codec = if is_video {
             trim_alpha_codec(&source_path)
         } else {
             None
         };
-        let mut cmd = Command::new(ffmpeg_path);
+        let mut arguments = Vec::new();
         if let Some(codec) = alpha_codec.filter(|codec| *codec != "qtrle") {
             // Les décodeurs VP8/VP9 natifs n'exposent pas le canal alpha WebM.
-            cmd.args(["-c:v:0", codec]);
+            arguments.extend(["-c:v:0", codec].map(str::to_string));
         }
-        cmd.args([
+        arguments.extend([
             "-ss",
             &start_secs.to_string(),
             "-i",
             &source_path,
             "-t",
             &duration_secs.to_string(),
-        ]);
+        ].map(str::to_string));
         if is_video {
-            cmd.args([
+            arguments.extend([
                 "-map",
                 "0",
                 "-c:s",
@@ -1665,31 +1678,27 @@ async fn cut_media(
                 "passthrough",
                 "-enc_time_base:v",
                 "1:1000",
-            ]);
+            ].map(str::to_string));
             if let Some(codec) = alpha_codec {
                 let pixel_format = if codec == "qtrle" { "argb" } else { "yuva420p" };
-                cmd.args(["-c:v:0", codec, "-pix_fmt:v:0", pixel_format]);
+                arguments.extend(["-c:v:0", codec, "-pix_fmt:v:0", pixel_format].map(str::to_string));
                 if codec == "libvpx" {
-                    cmd.args(["-auto-alt-ref:v:0", "0"]);
+                    arguments.extend(["-auto-alt-ref:v:0", "0"].map(str::to_string));
                 }
             }
         } else {
-            cmd.args(["-map", "0:a:0"]);
+            arguments.extend(["-map", "0:a:0"].map(str::to_string));
         }
-        cmd.args(["-y", &output_path]);
-        configure_command_no_window(&mut cmd);
-        cmd.output()
+        arguments.extend(["-y", &output_path].map(str::to_string));
+        let (success, error) = run_media_ffmpeg(&arguments)?;
+        if success {
+            Ok(())
+        } else {
+            Err(format!("ffmpeg error: {error}"))
+        }
     })
     .await
-    .map_err(|error| error.to_string())?;
-    match output {
-        Ok(result) if result.status.success() => Ok(()),
-        Ok(result) => Err(format!(
-            "ffmpeg error: {}",
-            String::from_utf8_lossy(&result.stderr)
-        )),
-        Err(e) => Err(format!("Unable to execute ffmpeg: {}", e)),
-    }
+    .map_err(|error| error.to_string())?
 }
 
 /// Construit les arguments de changement de vitesse en préservant la hauteur audio.
@@ -1884,6 +1893,69 @@ fn run_audio_effect(
             Err(error) => Err(format!("Unable to execute ffmpeg: {}", error)),
         }
     }
+}
+
+/// Mesure la sonie et la crête vraie de la plage utilisée par un clip.
+/// `None` indique une plage sans sonie mesurable.
+#[tauri::command]
+pub async fn measure_audio_loudness(
+    source_path: String,
+    start_ms: f64,
+    duration_ms: f64,
+) -> Result<Option<[f64; 2]>, String> {
+    if !start_ms.is_finite() || start_ms < 0.0 || !duration_ms.is_finite() || duration_ms <= 0.0 {
+        return Err("Invalid audio clip range".to_string());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        if !Path::new(&source_path).is_file() {
+            return Err(format!("Source file not found: {source_path}"));
+        }
+        // Borne la source avant l'analyse et complète les extraits de moins de 400 ms.
+        let arguments = [
+            "-hide_banner",
+            "-nostats",
+            "-ss",
+            &format!("{:.6}", start_ms / 1000.0),
+            "-t",
+            &format!("{:.6}", duration_ms / 1000.0),
+            "-i",
+            &source_path,
+            "-map",
+            "0:a:0",
+            "-af",
+            "apad=whole_dur=0.4,loudnorm=dual_mono=true:print_format=json",
+            "-f",
+            "null",
+            "-",
+        ]
+        .map(str::to_string);
+        let (success, stderr) = run_media_ffmpeg(&arguments)?;
+        if !success {
+            return Err(format!("ffmpeg error: {stderr}"));
+        }
+        let stats = stderr
+            .rfind('{')
+            .and_then(|start| {
+                stderr
+                    .rfind('}')
+                    .filter(|end| *end > start)
+                    .map(|end| &stderr[start..=end])
+            })
+            .ok_or_else(|| "Missing loudness statistics".to_string())?;
+        let stats: serde_json::Value =
+            serde_json::from_str(stats).map_err(|error| error.to_string())?;
+        let read_db = |key: &str| -> Result<f64, String> {
+            stats[key]
+                .as_str()
+                .and_then(|value| value.parse().ok())
+                .ok_or_else(|| format!("Invalid loudness statistic: {key}"))
+        };
+        let loudness = read_db("input_i")?;
+        let peak = read_db("input_tp")?;
+        Ok((loudness.is_finite() && peak.is_finite()).then_some([loudness, peak]))
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 /// Applique un effet audio paramétré à la source complète.

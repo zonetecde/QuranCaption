@@ -21,6 +21,7 @@ export type ExportAudioClipInput = {
 	source_start_ms: number;
 	timeline_start_ms: number;
 	duration_ms: number;
+	volume_percent?: number;
 };
 
 /** Construit les entrées média attendues par les commandes d'export Tauri. */
@@ -35,7 +36,7 @@ export class ExportMediaInputBuilder {
 	} {
 		const clips = globalState.getAudioTrack.clips as AssetClip[];
 		const audios = clips.map((clip) => this.getAssetPath(clip));
-		if (!this.requiresTimedExport(clips)) return { audios };
+		if (!clips.some((clip) => clip.volumePercent !== 100) && !this.requiresTimedExport(clips)) return { audios };
 
 		return {
 			audios,
@@ -43,7 +44,8 @@ export class ExportMediaInputBuilder {
 				path: this.getAssetPath(clip),
 				source_start_ms: Math.round(clip.sourceStartTime ?? 0),
 				timeline_start_ms: Math.round(clip.startTime),
-				duration_ms: Math.round(clip.duration)
+				duration_ms: Math.round(clip.duration),
+				...(clip.volumePercent !== 100 && { volume_percent: clip.volumePercent })
 			}))
 		};
 	}

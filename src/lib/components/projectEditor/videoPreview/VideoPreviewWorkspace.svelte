@@ -175,7 +175,7 @@
 	});
 
 	$effect(() => {
-		const volumePercent = globalState.getAudioTrack.volumePercent;
+		const volumePercent = getEffectiveAudioVolume();
 		untrack(() => applyAudioVolume(volumePercent));
 	});
 
@@ -801,6 +801,13 @@
 		).crossfadePreviewNotice();
 	}
 
+	/** Calcule le gain de préécoute du clip et de la piste. @returns {number} Gain en pourcentage. */
+	function getEffectiveAudioVolume(): number {
+		const track = globalState.getAudioTrack;
+		const clip = track.getCurrentClip();
+		return track.volumePercent * (clip instanceof AssetClip ? clip.volumePercent / 100 : 1);
+	}
+
 	/**
 	 * Applique le volume de la piste à Howler, y compris au-delà de 100 %.
 	 * @param {number} volumePercent Volume demandé entre 0 et 200.
@@ -810,7 +817,7 @@
 		if (nativeAudioActive) {
 			const volume = globalState.getVideoPreviewState.showVideosAndAudios
 				? 0
-				: Math.min(1, Math.max(0, volumePercent / 100));
+				: Math.min(2, Math.max(0, volumePercent / 100));
 			void invoke('native_audio_set_volume', { volume });
 			return;
 		}
@@ -918,7 +925,7 @@
 				nativeAudioPositionMs = getCurrentAudioTimeToPlay() * 1000;
 				const volume = globalState.getVideoPreviewState.showVideosAndAudios
 					? 0
-					: Math.min(1, Math.max(0, globalState.getAudioTrack.volumePercent / 100));
+					: Math.min(2, Math.max(0, getEffectiveAudioVolume() / 100));
 				nativeAudioLoadPromise = invoke('native_audio_load', {
 					filePath: audioAsset.filePath,
 					positionMs: Math.round(nativeAudioPositionMs),
@@ -1008,7 +1015,7 @@
 					goNextAudio();
 				}
 			});
-			applyAudioVolume(globalState.getAudioTrack.volumePercent);
+			applyAudioVolume(getEffectiveAudioVolume());
 		}
 	}
 

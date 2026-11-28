@@ -13,7 +13,7 @@ pub struct NativeAudioState {
 /// @param file_path Chemin absolu du fichier audio.
 /// @param position_ms Position initiale en millisecondes.
 /// @param speed Vitesse de lecture.
-/// @param volume Volume compris entre 0 et 1.
+/// @param volume Gain compris entre 0 et 2.
 /// @returns Erreur native éventuelle.
 #[tauri::command]
 pub fn native_audio_load(
@@ -62,7 +62,7 @@ pub fn native_audio_set_speed(speed: f32) -> Result<(), String> {
 
 /// Modifie le volume de Media3.
 ///
-/// @param volume Volume compris entre 0 et 1.
+/// @param volume Gain compris entre 0 et 2.
 /// @returns Erreur native éventuelle.
 #[tauri::command]
 pub fn native_audio_set_volume(volume: f32) -> Result<(), String> {

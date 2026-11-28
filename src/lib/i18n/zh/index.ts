@@ -2920,6 +2920,10 @@ const zh = {
 		noiseReductionSuccess: '降噪完成。所选剪辑现在使用清理后的音频。',
 		noiseReductionFailed: '音频降噪失败：{error}',
 		audioEffects: '音频效果',
+		normalizeAudio: '标准化所有音频片段的响度',
+		normalizeAudioSuccess: '已标准化音频片段的响度。',
+		normalizeAudioFailed: '无法标准化音频响度。',
+		normalizeAudioNoClips: '音轨上没有可听的片段。',
 		audioEffectsDescription: '为古兰经诵读应用精心调校的 FFmpeg 效果',
 		audioEffectsSegmentationRecommendation:
 			'为了获得最准确的字幕，请先对原始音频运行 AI Segmentation 对齐，然后再应用音频效果。回声、混响和其他处理可能会降低检测与同步的准确度。',

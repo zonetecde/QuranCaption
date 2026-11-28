@@ -6,6 +6,7 @@ import android.content.res.AssetFileDescriptor
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -34,6 +35,8 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONObject
+import kotlin.math.log10
+import kotlin.math.roundToInt
 
 class MainActivity : TauriActivity() {
     private var sourceWebView: WebView? = null
@@ -618,6 +621,8 @@ private object NativeAudioPlayer {
     private var applicationContext: Context? = null
     private var player: ExoPlayer? = null
     private var loadedPath: String? = null
+    private var requestedVolume = 1f
+    private var volumeBoost: LoudnessEnhancer? = null
 
     /**
      * Initialise le contexte utilisé par le lecteur Media3.
@@ -634,13 +639,14 @@ private object NativeAudioPlayer {
      * @param path Chemin absolu du fichier audio.
      * @param positionMs Position initiale en millisecondes.
      * @param speed Vitesse de lecture.
-     * @param volume Volume compris entre 0 et 1.
+     * @param volume Gain compris entre 0 et 2.
      */
     fun load(path: String, positionMs: Long, speed: Float, volume: Float) {
         mainHandler.post {
             val currentPlayer = getOrCreatePlayer()
             currentPlayer.setPlaybackSpeed(speed)
-            currentPlayer.volume = volume.coerceIn(0f, 1f)
+            requestedVolume = volume
+            applyVolume(currentPlayer)
             if (loadedPath == path) {
                 currentPlayer.seekTo(positionMs.coerceAtLeast(0))
                 return@post
@@ -706,10 +712,36 @@ private object NativeAudioPlayer {
     /**
      * Modifie le volume du lecteur.
      *
-     * @param volume Volume compris entre 0 et 1.
+     * @param volume Gain compris entre 0 et 2.
      */
     fun setVolume(volume: Float) {
-        mainHandler.post { player?.volume = volume.coerceIn(0f, 1f) }
+        mainHandler.post {
+            requestedVolume = volume
+            player?.let(::applyVolume)
+        }
+    }
+
+    /**
+     * Applique le volume de base et amplifie la session audio au-delà de 100 %.
+     *
+     * @param currentPlayer Lecteur Media3 qui possède la session audio.
+     */
+    private fun applyVolume(currentPlayer: ExoPlayer) {
+        val volume = requestedVolume.coerceIn(0f, 2f)
+        currentPlayer.volume = volume.coerceAtMost(1f)
+        if (volume <= 1f || currentPlayer.audioSessionId <= 0) {
+            volumeBoost?.release()
+            volumeBoost = null
+            return
+        }
+        runCatching {
+            val effect = volumeBoost ?: LoudnessEnhancer(currentPlayer.audioSessionId)
+                .also { volumeBoost = it }
+            effect.setTargetGain((2000 * log10(volume)).roundToInt())
+            effect.setEnabled(true)
+        }.onFailure {
+            android.util.Log.w("NativeAudioPlayer", "Unable to amplify the audio session", it)
+        }
     }
 
     /**
@@ -731,6 +763,8 @@ private object NativeAudioPlayer {
     /** Libère le lecteur et le fichier courant. */
     fun release() {
         mainHandler.post {
+            volumeBoost?.release()
+            volumeBoost = null
             player?.release()
             player = null
             loadedPath = null
@@ -745,7 +779,17 @@ private object NativeAudioPlayer {
     private fun getOrCreatePlayer(): ExoPlayer {
         return player ?: ExoPlayer.Builder(
             requireNotNull(applicationContext) { "NativeAudioPlayer is not initialized" }
-        ).build().also { player = it }
+        ).build().also { currentPlayer ->
+            player = currentPlayer
+            currentPlayer.addListener(object : Player.Listener {
+                /** Réapplique le gain si Android recrée la session du lecteur. */
+                override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                    volumeBoost?.release()
+                    volumeBoost = null
+                    applyVolume(currentPlayer)
+                }
+            })
+        }
     }
 
     /**

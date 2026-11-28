@@ -52,6 +52,7 @@ test('reloads replaced audio without switching tabs and keeps it loaded during c
 	replacement.filePath = '/audio/speed-2x.mp3';
 	replacement.type = AssetType.Audio;
 	const clip = new AssetClip(0, 10000, original.id);
+	clip.volumePercent = 150;
 	const audioTrack = new AssetTrack(TrackType.Audio);
 	audioTrack.clips.push(clip);
 	const projectEditorState = new ProjectEditorState();
@@ -65,8 +66,11 @@ test('reloads replaced audio without switching tabs and keeps it loaded during c
 	await tick();
 	expect(invoke).toHaveBeenCalledWith(
 		'native_audio_load',
-		expect.objectContaining({ filePath: original.filePath })
+		expect.objectContaining({ filePath: original.filePath, volume: 1.5 })
 	);
+	clip.volumePercent = 200;
+	await tick();
+	expect(invoke).toHaveBeenCalledWith('native_audio_set_volume', { volume: 2 });
 	vi.mocked(invoke).mockClear();
 	const initialTab = projectEditorState.currentTab;
 	const initialSeek = projectEditorState.timeline.movePreviewTo;

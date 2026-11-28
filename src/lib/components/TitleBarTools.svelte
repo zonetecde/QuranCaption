@@ -3,6 +3,7 @@
 	import type { VisualMergeMode } from '$lib/classes/Clip.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import ModalManager from './modals/ModalManager';
+	import { normalizeTimelineAudio } from '$lib/services/AudioNormalizationService';
 	import { WaveformService } from '$lib/services/WaveformService.svelte.js';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -92,21 +93,21 @@
 <svelte:window on:click={handleClickOutside} />
 
 <div class="relative shrink-0">
-<button
-	id="tools-popover-button"
-	class="relative h-[2.0625rem] w-[2.0625rem] shrink-0 cursor-pointer rounded-lg hover:bg-gray-700"
-	type="button"
-	disabled={globalState.uiState.isTourActive}
-	aria-label={$LL.editor.advancedOptions()}
-	onclick={(event) => {
-		event.stopPropagation();
-		showToolsPopover = !showToolsPopover;
-	}}
-	aria-haspopup="dialog"
-	aria-expanded={showToolsPopover}
->
-	<span class="material-icons pt-1.5 text-[1.125rem]!">construction</span>
-</button>
+	<button
+		id="tools-popover-button"
+		class="relative h-[2.0625rem] w-[2.0625rem] shrink-0 cursor-pointer rounded-lg hover:bg-gray-700"
+		type="button"
+		disabled={globalState.uiState.isTourActive}
+		aria-label={$LL.editor.advancedOptions()}
+		onclick={(event) => {
+			event.stopPropagation();
+			showToolsPopover = !showToolsPopover;
+		}}
+		aria-haspopup="dialog"
+		aria-expanded={showToolsPopover}
+	>
+		<span class="material-icons pt-1.5 text-[1.125rem]!">construction</span>
+	</button>
 	{#if showToolsPopover}
 		<div
 			id="tools-popover"
@@ -219,6 +220,17 @@
 			>
 				<span class="material-icons text-lg text-accent">spatial_audio</span>
 				{audioEffectsLabel}
+			</button>
+			<!-- svelte-ignore node_invalid_placement_ssr -->
+			<button
+				class="w-full text-start px-4 py-2 text-sm text-secondary transition-colors flex items-center gap-3"
+				onclick={(event) => {
+					event.stopPropagation();
+					runAction(() => void normalizeTimelineAudio());
+				}}
+			>
+				<span class="material-icons text-lg text-accent">equalizer</span>
+				{Reflect.get($LL.tools, 'normalizeAudio')()}
 			</button>
 			<!-- svelte-ignore node_invalid_placement_ssr -->
 			<button

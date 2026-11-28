@@ -2040,6 +2040,10 @@ const id = {
 			'Noise berhasil dikurangi. Clip terpilih sekarang menggunakan audio yang sudah dibersihkan.',
 		noiseReductionFailed: 'Gagal mengurangi noise audio: {error}',
 		audioEffects: 'Efek audio',
+		normalizeAudio: 'Normalkan semua klip audio',
+		normalizeAudioSuccess: 'Tingkat kenyaringan klip audio telah dinormalkan.',
+		normalizeAudioFailed: 'Normalisasi audio gagal.',
+		normalizeAudioNoClips: 'Tidak ada klip yang terdengar di trek audio.',
 		audioEffectsDescription: 'Terapkan efek FFmpeg yang disesuaikan untuk lantunan Al-Qur’an',
 		audioEffectsSegmentationRecommendation:
 			'Untuk subtitle yang paling akurat, jalankan penyelarasan AI Segmentation pada audio asli terlebih dahulu. Terapkan efek audio hanya setelahnya karena gema, reverb, dan pemrosesan lain dapat mengurangi akurasi deteksi dan sinkronisasi.',

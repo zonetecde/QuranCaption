@@ -215,7 +215,7 @@ pub(super) fn run_fast_export(
         .collect();
     let export_start_ms = start_time_ms as i64;
     let export_end_ms = export_start_ms.saturating_add(full_duration_ms as i64);
-	let prepared_audio_clips: Vec<(String, f64, f64, f64)> = audio_clips
+	let prepared_audio_clips: Vec<(String, f64, f64, f64, f64)> = audio_clips
         .unwrap_or_default()
         .iter()
         .filter_map(|clip| {
@@ -231,9 +231,10 @@ pub(super) fn run_fast_export(
                 clip.path.clone(),
                 (clip.source_start_ms.max(0) + intersection_start_ms - clip_start_ms) as f64
                     / 1000.0,
-				(intersection_start_ms - export_start_ms) as f64 / 1000.0,
-				(intersection_end_ms - intersection_start_ms) as f64 / 1000.0,
-			))
+                (intersection_start_ms - export_start_ms) as f64 / 1000.0,
+                (intersection_end_ms - intersection_start_ms) as f64 / 1000.0,
+                (clip.volume_percent.unwrap_or(100.0) / 100.0).clamp(0.0, 2.0),
+            ))
         })
         .collect();
     let has_timed_audio = audio_clips.is_some();
@@ -466,7 +467,7 @@ pub(super) fn run_fast_export(
         let audio_inputs: Vec<(&str, f64)> = if has_timed_audio {
             prepared_audio_clips
                 .iter()
-                .map(|(path, source_start_s, _, clip_duration_s)| {
+                .map(|(path, source_start_s, _, clip_duration_s, _)| {
                     (path.as_str(), source_start_s + clip_duration_s)
                 })
                 .collect()
@@ -787,17 +788,18 @@ pub(super) fn run_fast_export(
                 "anullsrc=r=48000:cl=stereo,atrim=start=0:end={:.6}[asilence]",
                 duration_s
             ));
-			for (index, (_, source_start_s, timeline_offset_s, clip_duration_s)) in
+			for (index, (_, source_start_s, timeline_offset_s, clip_duration_s, clip_gain)) in
 				prepared_audio_clips.iter().enumerate()
             {
                 let timeline_delay_ms = (timeline_offset_s * 1000.0).round().max(0.0) as i64;
 
                 // amix recale les timestamps d'entrée : appliquer un délai réel préserve la position timeline.
                 filter_lines.push(format!(
-					"[{}:a]aformat=sample_rates=48000:channel_layouts=stereo,atrim=start={:.6}:end={:.6},asetpts=PTS-STARTPTS,adelay=delays={}:all=1[atrim{}]",
+					"[{}:a]aformat=sample_rates=48000:channel_layouts=stereo,atrim=start={:.6}:end={:.6},asetpts=PTS-STARTPTS,volume={:.6},adelay=delays={}:all=1[atrim{}]",
 					audio_start_idx + index,
 					source_start_s,
 					source_start_s + clip_duration_s,
+                    clip_gain,
 					timeline_delay_ms,
                     index
                 ));

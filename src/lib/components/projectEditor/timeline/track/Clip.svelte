@@ -12,6 +12,7 @@
 	import { WaveformService } from '$lib/services/WaveformService.svelte.js';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { normalizeTimelineAudio } from '$lib/services/AudioNormalizationService';
 	import {
 		getVisibleTimelineVideoThumbnailSlots,
 		loadTimelineVideoThumbnailPaths,
@@ -537,6 +538,16 @@
 	}
 
 	/**
+	 * Règle le gain du clip audio sélectionné.
+	 * @param {Event} event Modification du curseur de volume.
+	 * @returns {void}
+	 */
+	function setClipAudioVolume(event: Event): void {
+		if (!(clip instanceof AssetClip)) return;
+		clip.volumePercent = Number((event.currentTarget as HTMLInputElement).value);
+	}
+
+	/**
 	 * Libère la waveform si son fichier doit être remplacé.
 	 *
 	 * @param {Event} event Événement global contenant le chemin du fichier.
@@ -889,6 +900,36 @@
 		<Divider />
 	{/if}
 	{#if track.type === TrackType.Audio && clip instanceof AssetClip}
+		<li data-autoclose="false" class="px-2 py-1.5 text-sm text-[var(--text-primary)]">
+			<div class="mb-1 flex items-center justify-between gap-4">
+				<span>{get(LL).editor.volumeLabel()}</span>
+				<span>{clip.volumePercent}%</span>
+			</div>
+			<input
+				type="range"
+				min="0"
+				max="200"
+				step="1"
+				value={clip.volumePercent}
+				class="w-44 cursor-pointer"
+				aria-label={get(LL).editor.volumeLabel()}
+				onfocus={() => ProjectHistoryManager.begin('set audio clip volume')}
+				oninput={setClipAudioVolume}
+				onblur={() => ProjectHistoryManager.commit()}
+			/>
+		</li>
+		<Divider />
+		<Item
+			on:click={() => {
+				currentMenu.set(null);
+				void normalizeTimelineAudio();
+			}}
+		>
+			<div class="btn-icon">
+				<span class="material-icons-outlined text-sm mr-1">equalizer</span>
+				{Reflect.get($LL.tools, 'normalizeAudio')()}
+			</div>
+		</Item>
 		<Item on:click={() => openAudioEffectFromContextMenu('denoise')}>
 			<div class="btn-icon">
 				<span class="material-icons-outlined text-sm mr-1">hearing</span>

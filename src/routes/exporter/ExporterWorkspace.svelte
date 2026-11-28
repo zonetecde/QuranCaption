@@ -133,6 +133,7 @@
 		source_start_ms: number;
 		timeline_start_ms: number;
 		duration_ms: number;
+		volume_percent?: number;
 	};
 	let reusableScreenshotContext: ScreenshotContext<HTMLElement> | null = null;
 	let reusableScreenshotContextKey = '';
@@ -191,7 +192,7 @@
 		const audios = clips.map(
 			(clip) => globalState.currentProject!.content.getAssetById(clip.assetId).filePath
 		);
-		if (!requiresTimedAssetExport(clips)) return { audios };
+		if (!clips.some((clip) => clip.volumePercent !== 100) && !requiresTimedAssetExport(clips)) return { audios };
 
 		return {
 			audios,
@@ -199,7 +200,8 @@
 				path: globalState.currentProject!.content.getAssetById(clip.assetId).filePath,
 				source_start_ms: Math.round(clip.sourceStartTime ?? 0),
 				timeline_start_ms: Math.round(clip.startTime),
-				duration_ms: Math.round(clip.duration)
+				duration_ms: Math.round(clip.duration),
+				...(clip.volumePercent !== 100 && { volume_percent: clip.volumePercent })
 			}))
 		};
 	}

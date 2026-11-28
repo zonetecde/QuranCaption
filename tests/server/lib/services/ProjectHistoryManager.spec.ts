@@ -712,6 +712,36 @@ describe('ProjectHistoryManager', () => {
 		});
 	});
 
+	it('splits timed images at the cursor and keeps their zoom settings', () => {
+		const assetTrack = new AssetTrack(TrackType.Video);
+		const asset = new Asset();
+		asset.type = AssetType.Image;
+		const clip = new AssetClip(500, 2500, asset.id);
+		clip.animateImageZoom = true;
+		clip.imageZoomEnd = 2;
+		assetTrack.clips = [clip];
+		const project = createAssetSplitTestProject(assetTrack);
+		project.content.assets.push(asset);
+		globalState.currentProject = project;
+		ProjectHistoryManager.resetForCurrentProject();
+		globalState.getTimelineState.cursorPosition = 1500;
+
+		expect(assetTrack.splitAssetClip(clip.id)).toBe(true);
+		expect(assetTrack.clips).toMatchObject([
+			{ startTime: 500, endTime: 1500, animateImageZoom: true, imageZoomEnd: 2 },
+			{
+				startTime: 1500,
+				endTime: 2500,
+				assetId: asset.id,
+				sourceStartTime: 0,
+				animateImageZoom: true,
+				imageZoomEnd: 2
+			}
+		]);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(globalState.getVideoTrack.clips).toHaveLength(1);
+	});
+
 	it('restores serialized classes after undo', () => {
 		const subtitleTrack = globalState.getSubtitleTrack;
 

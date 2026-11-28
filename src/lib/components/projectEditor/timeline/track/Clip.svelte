@@ -90,7 +90,6 @@
 		clip instanceof AssetClip && !clip.loopUntilAudioEnd && !isFullVideoBackgroundImage
 	);
 	let canMove = $derived(clip instanceof AssetClip && !isFullVideoBackgroundImage);
-	let canSplit = $derived(canTrim && asset.type !== AssetType.Image);
 
 	$effect(() => {
 		if (globalState.settings?.defaultValuesSettings.showTimelineVideoThumbnails === false) {
@@ -562,7 +561,7 @@
 	}
 
 	/**
-	 * Coupe le clip audio ou vidéo courant au niveau du curseur de la timeline.
+	 * Coupe le clip multimédia courant au niveau du curseur de la timeline.
 	 * @returns {void}
 	 */
 	function splitAssetClipFromContextMenu(): void {
@@ -861,7 +860,7 @@
 		</Item>
 		<Divider />
 	{/if}
-	{#if canSplit}
+	{#if canTrim}
 		<Item on:click={splitAssetClipFromContextMenu}
 			><div class="btn-icon">
 				<span class="material-icons-outlined text-sm mr-1">call_split</span>{get(

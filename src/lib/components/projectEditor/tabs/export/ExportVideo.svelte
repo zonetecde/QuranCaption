@@ -939,13 +939,8 @@
 				{:else if exportVerses.length > 0}
 					<p class="mb-3 text-xs leading-snug text-thirdly">{rangeCopy.selectVerseRange()}</p>
 					<div class="rounded-lg border border-color bg-secondary px-3 py-4">
-						<div class="mb-3 text-center font-mono text-sm font-medium text-accent-primary">
-							{rangeCopy.selectedVerseRange({
-								start: exportVerses[verseStartIndex].key,
-								end: exportVerses[verseEndIndex].key
-							})}
-						</div>
 						<VerseRangeSlider
+							editRangeLabel
 							verses={exportVerses}
 							startIndex={verseStartIndex}
 							endIndex={verseEndIndex}

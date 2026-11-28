@@ -1,5 +1,6 @@
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { userEvent } from '@vitest/browser/context';
 import { get } from 'svelte/store';
 import ExportVideo from '$lib/components/projectEditor/tabs/export/ExportVideo.svelte';
 import { AssetClip, SubtitleClip } from '$lib/classes/Clip.svelte';
@@ -14,6 +15,7 @@ import { Style } from '$lib/classes/VideoStyle.svelte';
 import { globalState } from '$lib/runes/main.svelte';
 import LL, { setLocale } from '$lib/i18n/i18n-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
+import { appDataDir, join } from '@tauri-apps/api/path';
 import { exists, readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
 import { VersionService } from '$lib/services/VersionService.svelte';
 
@@ -58,6 +60,9 @@ function openProject(): void {
 }
 
 beforeEach(() => {
+	vi.mocked(exists).mockResolvedValue(true);
+	vi.mocked(appDataDir).mockResolvedValue('/test-settings');
+	vi.mocked(join).mockImplementation(async (...parts: string[]) => parts.join('/'));
 	loadLocale('en');
 	setLocale('en');
 	globalState.settings = new Settings();
@@ -73,6 +78,58 @@ afterEach(() => {
 	vi.clearAllMocks();
 	globalState.currentProject = null;
 	globalState.settings = undefined;
+});
+
+test('edits both verse boundaries across surahs and rejects invalid or reversed ranges', async () => {
+	const track = vi
+		.spyOn(ProjectHistoryManager, 'track')
+		.mockImplementation((_label, mutate) => mutate());
+	vi.spyOn(VerseRange.prototype, 'toString').mockReturnValue('8:75 – 9:2');
+	globalState.getSubtitleTrack.clips = [
+		new SubtitleClip(1000, 2000, 8, 75, 0, 1, 'Verse', [], true, true),
+		new SubtitleClip(2001, 3000, 9, 1, 0, 1, 'Verse', [], true, true),
+		new SubtitleClip(3001, 4000, 9, 2, 0, 1, 'Verse', [], true, true)
+	];
+	Object.assign(globalState.getExportState, {
+		exportRangeMode: 'verse',
+		videoStartTime: 1000,
+		videoEndTime: 4000
+	});
+	const component = render(ExportVideo);
+	const { fromAyah, toAyah } = get(LL).aiVideo;
+	const button = (label: string, verse: string) =>
+		component.getByRole('button', { name: `${label} ${verse}`, exact: true });
+
+	await button(fromAyah(), '8:75').click();
+	const start = component.getByRole('textbox', { name: fromAyah(), exact: true });
+	await expect.element(start).toHaveFocus();
+	await expect.element(start).toHaveValue('8:75');
+	await start.fill('9:1');
+	await userEvent.keyboard('{Enter}');
+	await expect.element(button(fromAyah(), '9:1')).toHaveFocus();
+	expect(globalState.getExportState.videoStartTime).toBe(2001);
+
+	await button(toAyah(), '9:2').click();
+	const end = component.getByRole('textbox', { name: toAyah(), exact: true });
+	for (const invalid of ['9:999', '8:75']) {
+		await end.fill(invalid);
+		await userEvent.keyboard('{Enter}');
+		await expect.element(end).toHaveAttribute('aria-invalid', 'true');
+		expect(globalState.getExportState.videoEndTime).toBe(4000);
+	}
+	await userEvent.keyboard('{Escape}');
+	await expect.element(button(toAyah(), '9:2')).toHaveFocus();
+	await button(toAyah(), '9:2').click();
+	await end.fill('9:1');
+	await userEvent.keyboard('{Enter}');
+	await expect
+		.element(component.getByRole('slider', { name: get(LL).export.endTime() }))
+		.toHaveAttribute('aria-valuetext', '9:1');
+	expect(globalState.getExportState.videoEndTime).toBe(3000);
+	expect(track.mock.calls.map(([label]) => label)).toEqual([
+		'set export verse range start',
+		'set export verse range end'
+	]);
 });
 
 test('persists promotion activation and position across projects and application restarts', async () => {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { getVerseRangeSliderIndexes, type VerseRangeSliderOption } from './VerseRangeSlider';
 
@@ -14,6 +15,8 @@
 		end: number;
 		color: string;
 	};
+	const boundaries = ['start', 'end'] as const;
+	type Boundary = (typeof boundaries)[number];
 
 	let {
 		verses,
@@ -35,7 +38,8 @@
 		totalLabel = $LL.editor.eligibleVerses(),
 		selectionLabel,
 		selectionHint = '',
-		showRangeLabel = false
+		showRangeLabel = false,
+		editRangeLabel = false
 	}: {
 		verses: VerseOption[];
 		startIndex?: number;
@@ -57,11 +61,15 @@
 		selectionLabel?: string;
 		selectionHint?: string;
 		showRangeLabel?: boolean;
+		editRangeLabel?: boolean;
 	} = $props();
 
 	let rail: HTMLDivElement;
-	let activeBoundary: 'start' | 'end' | null = null;
+	let rangeLabel = $state<HTMLDivElement>();
+	let activeBoundary: Boundary | null = null;
 	let collapsedDragIndex: number | null = null;
+	let editingBoundary = $state<Boundary | null>(null);
+	let invalidVerse = $state(false);
 	const lastIndex = $derived(Math.max(0, verses.length - 1));
 	const denominator = $derived(Math.max(1, lastIndex));
 	const startPosition = $derived((startIndex / denominator) * 100);
@@ -181,6 +189,56 @@
 	}
 
 	/**
+	 * Active la saisie et sélectionne la référence courante.
+	 * @param {Boundary} boundary Borne à modifier.
+	 * @returns {Promise<void>}
+	 */
+	async function editVerse(boundary: Boundary): Promise<void> {
+		invalidVerse = false;
+		editingBoundary = boundary;
+		await tick();
+		const input = rangeLabel?.querySelector('input');
+		input?.focus();
+		input?.select();
+	}
+
+	/**
+	 * Valide une référence disponible pour cette borne, ou annule la saisie.
+	 * @param {Boundary} boundary Borne en cours de modification.
+	 * @param {KeyboardEvent} event Événement clavier du champ.
+	 * @returns {Promise<void>}
+	 */
+	async function handleVerseInput(boundary: Boundary, event: KeyboardEvent): Promise<void> {
+		if (event.isComposing || (event.key !== 'Enter' && event.key !== 'Escape')) return;
+		event.preventDefault();
+		event.stopPropagation();
+
+		if (event.key === 'Enter') {
+			const key = (event.currentTarget as HTMLInputElement).value
+				.trim()
+				.replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (digit) => String(digit.charCodeAt(0) % 16))
+				.replace(/\s*:\s*/, ':');
+			const currentIndex = boundary === 'start' ? startIndex : endIndex;
+			if (verses[currentIndex]?.key !== key) {
+				const index =
+					boundary === 'start'
+						? verses.findIndex((verse, index) => index <= endIndex && verse.key === key)
+						: verses.findLastIndex((verse, index) => index >= startIndex && verse.key === key);
+				if (index === -1) {
+					invalidVerse = true;
+					return;
+				}
+				if (boundary === 'start') applyStartIndex(index);
+				else applyEndIndex(index);
+			}
+		}
+
+		editingBoundary = null;
+		await tick();
+		rangeLabel?.querySelector<HTMLButtonElement>(`[data-edit-boundary="${boundary}"]`)?.focus();
+	}
+
+	/**
 	 * Commence le déplacement d'une poignée ou choisit la poignée la plus proche du rail.
 	 * @param {PointerEvent} event Événement du pointeur.
 	 * @returns {void}
@@ -272,7 +330,47 @@
 				{#if selectionHint}<span class="italic"> {selectionHint}</span>{/if}
 			</p>
 		{/if}
-		{#if showRangeLabel}
+		{#if editRangeLabel && verses.length > 0}
+			<div
+				bind:this={rangeLabel}
+				class="mb-5 flex items-center justify-center gap-2 font-mono text-sm font-medium text-accent-primary"
+				dir="ltr"
+			>
+				{#each boundaries as side (side)}
+					{@const key = verses[side === 'start' ? startIndex : endIndex]?.key}
+					{@const label = side === 'start' ? $LL.aiVideo.fromAyah() : $LL.aiVideo.toAyah()}
+					{#if side === 'end'}<span aria-hidden="true">–</span>{/if}
+					{#if editingBoundary === side}
+						<input
+							class="w-[9ch] rounded border bg-primary px-1 text-center text-primary outline-none focus:ring-1 focus:ring-accent-primary"
+							class:border-red-500={invalidVerse}
+							class:border-color={!invalidVerse}
+							aria-label={label}
+							aria-invalid={invalidVerse}
+							title={$LL.common.pressEnterToConfirm()}
+							autocomplete="off"
+							enterkeyhint="done"
+							spellcheck="false"
+							value={key}
+							oninput={() => (invalidVerse = false)}
+							onblur={() => (editingBoundary = null)}
+							onkeydown={(event) => handleVerseInput(side, event)}
+						/>
+					{:else}
+						<button
+							type="button"
+							data-edit-boundary={side}
+							class="rounded border border-transparent px-1 underline decoration-dotted underline-offset-4 hover:border-color focus-visible:ring-1 focus-visible:ring-accent-primary"
+							aria-label={`${label} ${key}`}
+							title={$LL.common.edit()}
+							onclick={() => editVerse(side)}
+						>
+							{key}
+						</button>
+					{/if}
+				{/each}
+			</div>
+		{:else if showRangeLabel}
 			<div class="mb-5 text-center font-mono text-sm font-medium text-accent-primary">
 				{selectedRangeLabel}
 			</div>

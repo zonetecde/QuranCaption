@@ -504,6 +504,25 @@ describe('style architecture modules', () => {
 		expect(isWordByWordVisualEnabled((id) => values[id] ?? false)).toBe(true);
 	});
 
+	it('renders IndoPak right to left with the saved direction toggle disabled', () => {
+		const clip = new SubtitleClip(0, 1_000, 78, 30, 0, 4, 'text', [], true, true);
+		const arabicStyles = new StylesData('arabic', subtitleDefinitions);
+		arabicStyles.setStyle('mushaf-style', 'Indopak');
+		arabicStyles.setStyle('text-direction', false);
+		const videoStyle = new VideoStyle();
+		videoStyle.styles = [arabicStyles];
+		const originalProject = globalState.currentProject;
+		globalState.currentProject = {
+			content: { videoStyle, timeline: { getFirstTrack: () => ({ getClipById: () => clip }) } }
+		} as never;
+
+		try {
+			expect(arabicStyles.generateCSS(clip.id)).toContain('direction: rtl;');
+		} finally {
+			globalState.currentProject = originalProject;
+		}
+	});
+
 	it('forces the bundled riwayah font for Quran clips', () => {
 		const clip = new SubtitleClip(0, 1_000, 1, 2, 0, 3, 'text', [], true, true);
 		const arabicStyles = new StylesData('arabic', [

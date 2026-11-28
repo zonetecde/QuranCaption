@@ -143,7 +143,8 @@ export class StyleCssGenerator {
 			return `font-family: ${tajweed}, ${fallback};\n`;
 		}
 		if (mushafStyle === 'Indopak' && clip instanceof SubtitleClip) {
-			return 'font-family: IndoPak, sans-serif;\n';
+			// Le sens RTL maintient les signes d’arrêt IndoPak et le numéro à leur place.
+			return 'font-family: IndoPak, sans-serif;\ndirection: rtl;\n';
 		}
 		if (!(clip instanceof PredefinedSubtitleClip)) return null;
 		const basmalaStyle = String(

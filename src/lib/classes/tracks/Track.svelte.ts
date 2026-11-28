@@ -266,10 +266,18 @@ export class Track extends SerializableBase {
 			const originalStartTime = clip.startTime;
 			const originalEndTime = clip.endTime;
 			const originalSourceStartTime = clip.sourceStartTime ?? 0;
+			const isImage =
+				globalState.currentProject?.content.getAssetById(clip.assetId)?.type === AssetType.Image;
 			clip.setEndTime(splitTime);
 			const newClip = new AssetClip(splitTime, originalEndTime, clip.assetId);
-			newClip.sourceStartTime = originalSourceStartTime + splitTime - originalStartTime;
+			if (isImage) {
+				newClip.animateImageZoom = clip.animateImageZoom;
+				newClip.imageZoomEnd = clip.imageZoomEnd;
+			} else {
+				newClip.sourceStartTime = originalSourceStartTime + splitTime - originalStartTime;
+			}
 			newClip.showWaveform = clip.showWaveform;
+			newClip.volumePercent = clip.volumePercent;
 			this.clips.splice(clipIndex + 1, 0, newClip);
 			return true;
 		} finally {

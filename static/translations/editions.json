@@ -169,6 +169,17 @@
 		"sadaqa": "Allah Almighty has spoken the truth",
 		"translations": [
 			{
+				"key": "ara_tafsiralsaadi",
+				"name": "ara-tafsir-al-saadi",
+				"author": "تفسير السعدي",
+				"language": "Arabic",
+				"direction": "rtl",
+				"source": "https://huggingface.co/datasets/tafsircenter/tafsir-mcp-data/tree/dbbfa77518a724a10e72d8d7fd48d2d36a50fa9e",
+				"comments": "",
+				"link": "/translations/ara-tafsir-al-saadi",
+				"linkmin": "/translations/ara-tafsir-al-saadi"
+			},
+			{
 				"key": "ara_jalaladdinalmah",
 				"name": "ara-jalaladdinalmah",
 				"author": "Jalal Ad Din Al Mahalli And Jalal Ad Din As Suyuti",

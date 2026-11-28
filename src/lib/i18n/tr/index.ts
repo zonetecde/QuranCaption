@@ -17,6 +17,8 @@ const tr = {
 		loading: 'Yükleniyor...',
 		processing: 'İşleniyor...',
 		copy: 'Kopyala',
+		cut: 'Kes',
+		paste: 'Yapıştır',
 		remove: 'Kaldır',
 		error: 'Hata',
 		warning: 'Uyarı',

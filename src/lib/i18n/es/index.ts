@@ -16,6 +16,8 @@ const es = {
 		loading: 'Cargando...',
 		processing: 'Procesando...',
 		copy: 'Copiar',
+		cut: 'Cortar',
+		paste: 'Pegar',
 		remove: 'Eliminar',
 		error: 'Error',
 		warning: 'Advertencia',

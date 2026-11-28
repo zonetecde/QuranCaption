@@ -16,6 +16,8 @@ const fr = {
 		loading: 'Chargement...',
 		processing: 'Traitement...',
 		copy: 'Copier',
+		cut: 'Couper',
+		paste: 'Coller',
 		remove: 'Supprimer',
 		error: 'Erreur',
 		warning: 'Attention',

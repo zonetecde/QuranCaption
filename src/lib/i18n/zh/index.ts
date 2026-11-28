@@ -16,6 +16,8 @@ const zh = {
 		loading: '加载中...',
 		processing: '处理中...',
 		copy: '复制',
+		cut: '剪切',
+		paste: '粘贴',
 		remove: '移除',
 		error: '错误',
 		warning: '警告',

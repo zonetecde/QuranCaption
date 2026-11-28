@@ -20,6 +20,8 @@ const id = {
 		loading: 'Memuat...',
 		processing: 'Memproses...',
 		copy: 'Salin',
+		cut: 'Potong',
+		paste: 'Tempel',
 		remove: 'Hapus',
 		error: 'Error',
 		warning: 'Peringatan',

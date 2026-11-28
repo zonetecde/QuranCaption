@@ -74,6 +74,14 @@ type RootTranslation = {
 		 */
 		copy: string;
 		/**
+		 * C​u​t
+		 */
+		cut: string;
+		/**
+		 * P​a​s​t​e
+		 */
+		paste: string;
+		/**
 		 * R​e​m​o​v​e
 		 */
 		remove: string;
@@ -12783,6 +12791,14 @@ export type TranslationFunctions = {
 		 * Copy
 		 */
 		copy: () => LocalizedString;
+		/**
+		 * Cut
+		 */
+		cut: () => LocalizedString;
+		/**
+		 * Paste
+		 */
+		paste: () => LocalizedString;
 		/**
 		 * Remove
 		 */

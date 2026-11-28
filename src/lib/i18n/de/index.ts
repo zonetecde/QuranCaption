@@ -16,6 +16,8 @@ const de = {
 		loading: 'Lädt...',
 		processing: 'Verarbeitung...',
 		copy: 'Kopieren',
+		cut: 'Ausschneiden',
+		paste: 'Einfügen',
 		remove: 'Entfernen',
 		error: 'Fehler',
 		warning: 'Warnung',

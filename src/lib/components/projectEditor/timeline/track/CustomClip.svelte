@@ -12,6 +12,13 @@
 		type TimelineCustomClipLike
 	} from './timelineCustomClip';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import {
+		canPasteTimelineAsset,
+		editTimelineAsset,
+		isTimelineClipSelected,
+		pasteTimelineAsset,
+		selectTimelineClip
+	} from '../timelineAssetClipboard.svelte';
 
 	let {
 		clip = $bindable(),
@@ -31,6 +38,10 @@
 	});
 
 	let contextMenu: ContextMenu | null = null;
+	let contextTime = 0;
+	const sourceId = $derived(
+		clip instanceof GlobalTimedOverlayTimelineClip ? clip.getSourceClipId() : clip.id
+	);
 
 	/** Drag resizing state */
 	let dragStartX: number | null = null;
@@ -111,7 +122,9 @@
 	// --- Déplacement complet du clip ---
 	function startClipDragging(e: MouseEvent) {
 		// Empêche le drag si on clique sur les poignées (géré séparément) ou si always-show
-		if (e.button !== 0 || clip.getAlwaysShow()) return;
+		if (e.button !== 0) return;
+		selectTimelineClip(track, sourceId);
+		if (clip.getAlwaysShow()) return;
 		// Ignore si on a commencé sur une poignée (largeur 1px) - déjà capturé par leurs handlers.
 		ProjectHistoryManager.begin('move custom clip');
 		clipDragStartX = e.clientX;
@@ -153,10 +166,17 @@
 <div
 	class="absolute inset-0 z-10 border border-[var(--timeline-customtext-clip-border)] bg-[var(--timeline-customtext-clip-color)] rounded-md group overflow-hidden {clip.getAlwaysShow()
 		? ''
-		: 'cursor-move'}"
+		: 'cursor-move'} {isTimelineClipSelected(track, sourceId)
+		? 'ring-2 ring-inset ring-[var(--accent-primary)]'
+		: ''}"
 	style="width: {clip.getWidth()}px; left: {positionLeft()}px;"
+	data-timeline-selectable-clip={sourceId === null ? undefined : ''}
 	oncontextmenu={(e) => {
 		e.preventDefault();
+		contextTime =
+			(clip.getAlwaysShow() ? 0 : clip.startTime) +
+			((e.clientX - e.currentTarget.getBoundingClientRect().left) / track.getPixelPerSecond()) *
+				1000;
 		contextMenu!.show(e);
 	}}
 	onmousedown={startClipDragging}
@@ -190,6 +210,31 @@
 </div>
 
 <ContextMenu bind:this={contextMenu}>
+	{#if sourceId !== null}
+		<Item on:click={() => editTimelineAsset('copy', track, sourceId!)}>
+			<div class="btn-icon">
+				<span class="material-icons-outlined text-sm mr-1">content_copy</span>{$LL.common.copy()}
+			</div>
+		</Item>
+		<Item on:click={() => editTimelineAsset('cut', track, sourceId!)}>
+			<div class="btn-icon">
+				<span class="material-icons-outlined text-sm mr-1">content_cut</span>{Reflect.get(
+					$LL.common,
+					'cut'
+				)()}
+			</div>
+		</Item>
+	{/if}
+	{#if canPasteTimelineAsset(track.type)}
+		<Item on:click={() => pasteTimelineAsset(contextTime)}>
+			<div class="btn-icon">
+				<span class="material-icons-outlined text-sm mr-1">content_paste</span>{Reflect.get(
+					$LL.common,
+					'paste'
+				)()}
+			</div>
+		</Item>
+	{/if}
 	{#if !(clip instanceof GlobalTimedOverlayTimelineClip) || clip.canRemove}
 		<Item on:click={removeClip}
 			><div class="btn-icon">

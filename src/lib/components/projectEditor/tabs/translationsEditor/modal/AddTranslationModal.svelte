@@ -495,8 +495,13 @@
 										>
 											<div class="flex items-center justify-between">
 												<div class="flex items-center gap-2">
-													{#if translationDetail.comments === 'Ponctuation' || translationDetail.comments === 'Saheeh International'}
-														<span class="material-icons text-yellow-200 text-sm">star</span>
+													{#if translationDetail.link.startsWith('/translations/')}
+														<span
+															class="material-icons text-yellow-200 text-sm"
+															title={$LL.editor.offlineLabel()}
+															role="img"
+															aria-label={$LL.editor.offlineLabel()}>star</span
+														>
 													{/if}
 													<span class="text-xs font-medium text-primary"
 														>{translationDetail.author}</span
@@ -758,9 +763,13 @@
 												<h4
 													class="flex items-center text-sm font-semibold text-primary transition-colors duration-200 group-hover:text-accent-primary"
 												>
-													{#if translationDetail.comments === 'Ponctuation' || translationDetail.comments === 'Saheeh International'}
-														<!-- star icon -->
-														<span class="material-icons text-yellow-200 text-xs me-1">star</span>
+													{#if translationDetail.link.startsWith('/translations/')}
+														<span
+															class="material-icons text-yellow-200 text-xs me-1"
+															title={$LL.editor.offlineLabel()}
+															role="img"
+															aria-label={$LL.editor.offlineLabel()}>star</span
+														>
 													{/if}
 													{translationDetail.author}
 												</h4>

@@ -893,6 +893,7 @@ const id = {
 		cloudAlignerUnavailableAdvice: 'Tunggu hingga layanan pulih lalu coba lagi.',
 		cloudAlignerSpaceLink: 'Buka Space Hugging Face',
 		quranwordtimingLabel: 'Penyelarasan kata Quran Karim',
+		offlineLabel: 'Luring',
 		howItWorksDescription2:
 			'Tebal, miring, garis bawah, dan baris baru dialihkan pada rentang yang dipilih. Warna dan cahaya diterapkan dengan pilihan warna saat ini. Mengedit teks terjemahan akan menghapus gaya kata terjemahan.',
 		alignmentStage: {

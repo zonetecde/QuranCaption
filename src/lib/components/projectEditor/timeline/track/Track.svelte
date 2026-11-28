@@ -20,6 +20,7 @@
 	import ContextMenu, { Item } from 'svelte-contextmenu';
 	import { showContextMenuInViewport } from '$lib/services/ContextMenuService';
 	import LL from '$lib/i18n/i18n-svelte';
+	import { canPasteTimelineAsset, pasteTimelineAsset } from '../timelineAssetClipboard.svelte';
 	import { AssetTrack } from '$lib/classes/Track.svelte';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 
@@ -74,6 +75,8 @@
 	};
 
 	let quickMergeContextMenu: ContextMenu | undefined = $state(undefined);
+	let pasteMenu: ContextMenu | undefined = $state(undefined);
+	let pasteTime = 0;
 	let quickMergeContextTarget: QuickMergeButtonCandidate | null = $state(null);
 
 	/**
@@ -330,7 +333,18 @@
 			</div>
 		{/if}
 	</div>
-	<div class="absolute top-0 bottom-0 right-0 z-[5]" style="left: {trackLeftPartWidthPx}px;">
+	<div
+		class="absolute top-0 bottom-0 right-0 z-[5]" style="left: {trackLeftPartWidthPx}px;"
+		oncontextmenu={(event) => {
+			if (event.defaultPrevented || !canPasteTimelineAsset(track.type)) return;
+			event.preventDefault();
+			pasteTime =
+				((event.clientX - event.currentTarget.getBoundingClientRect().left) /
+					track.getPixelPerSecond()) *
+				1000;
+			void showContextMenuInViewport(pasteMenu, event);
+		}}
+	>
 		{#if track.type === TrackType.CustomClip}
 			{@const total = Math.max(customClipLayout().laneCount, 1)}
 			<!-- Container relatif pour positionner chaque lane -->
@@ -426,6 +440,17 @@
 	<Item on:click={() => applyQuickMergeWithMode('both')}
 		><div class="btn-icon">{$LL.editor.mergeBoth()}</div></Item
 	>
+</ContextMenu>
+
+<ContextMenu bind:this={pasteMenu}>
+	<Item on:click={() => pasteTimelineAsset(pasteTime)}>
+		<div class="btn-icon">
+			<span class="material-icons-outlined text-sm mr-1">content_paste</span>{Reflect.get(
+				$LL.common,
+				'paste'
+			)()}
+		</div>
+	</Item>
 </ContextMenu>
 
 <style>

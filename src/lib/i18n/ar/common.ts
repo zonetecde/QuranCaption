@@ -13,6 +13,8 @@ const common = {
 	loading: 'جار التحميل...',
 	processing: 'جارٍ المعالجة...',
 	copy: 'نسخ',
+	cut: 'قص',
+	paste: 'لصق',
 	remove: 'إزالة',
 	error: 'خطأ',
 	warning: 'تحذير',

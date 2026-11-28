@@ -1,5 +1,12 @@
 <script lang="ts">
-	import { AssetType, TrackType, AssetClip, type Clip, type Track } from '$lib/classes';
+	import {
+		AssetType,
+		TrackType,
+		AssetClip,
+		ProjectEditorTabs,
+		type Clip,
+		type Track
+	} from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { convertFileSrc } from '@tauri-apps/api/core';
 	import { onDestroy, onMount, untrack } from 'svelte';
@@ -13,6 +20,13 @@
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 	import { normalizeTimelineAudio } from '$lib/services/AudioNormalizationService';
+	import {
+		canPasteTimelineAsset,
+		editTimelineAsset,
+		isTimelineClipSelected,
+		pasteTimelineAsset,
+		selectTimelineClip
+	} from '../timelineAssetClipboard.svelte';
 	import {
 		getVisibleTimelineVideoThumbnailSlots,
 		loadTimelineVideoThumbnailPaths,
@@ -40,6 +54,7 @@
 	});
 
 	let contextMenu: ContextMenu | undefined = $state(undefined); // Initialize context menu state
+	const isSelectedAsset = $derived(isTimelineClipSelected(track, clip.id));
 
 	let positionLeft = $derived(() => {
 		return (track.getVisualClipStartTime(clipIndex) / 1000) * track.getPixelPerSecond();
@@ -56,7 +71,7 @@
 	const isSelectedVideo = $derived(() => {
 		return (
 			track.type === TrackType.Video &&
-			globalState.currentProject!.projectEditorState.currentTab === 'Style' &&
+			globalState.currentProject!.projectEditorState.currentTab === ProjectEditorTabs.Style &&
 			globalState.getStylesState.isSelectedVideo(clip.id)
 		);
 	});
@@ -711,28 +726,31 @@
 			return;
 		}
 
+		const project = globalState.currentProject;
 		if (
-			track.type !== TrackType.Video ||
-			globalState.currentProject!.projectEditorState.currentTab !== 'Style' ||
-			!(clip instanceof AssetClip)
-		) {
+			!project ||
+			event.button !== 0 ||
+			clip.type !== 'Asset' ||
+			(event.target instanceof Element && event.target.closest('button, .asset-trim-handle'))
+		)
 			return;
-		}
 
-		// click simple = sélection unique, Ctrl/Cmd+click = multi.
-		const isMultiSelect = Boolean(event.ctrlKey || event.metaKey);
-		if (isMultiSelect) {
-			globalState.getStylesState.toggleVideoSelection(clip);
-		} else {
-			const alreadyOnlySelected =
-				globalState.getStylesState.selectedVideos.length === 1 &&
-				globalState.getStylesState.isSelectedVideo(clip.id);
-			if (alreadyOnlySelected) {
-				globalState.getStylesState.clearSelection();
+		let selectedClipId: number | null = clip.id;
+		if (
+			track.type === TrackType.Video &&
+			project.projectEditorState.currentTab === ProjectEditorTabs.Style &&
+			clip instanceof AssetClip
+		) {
+			const styles = globalState.getStylesState;
+			if (event.ctrlKey || event.metaKey) {
+				styles.toggleVideoSelection(clip);
 			} else {
-				globalState.getStylesState.selectOnlyVideo(clip);
+				styles.selectOnlyVideo(clip);
 			}
+			if (!styles.isSelectedVideo(clip.id))
+				selectedClipId = styles.selectedVideos.at(-1)?.id ?? null;
 		}
+		selectTimelineClip(track, selectedClipId);
 	}
 	function loopUntilTheEndClicked(): void {
 		ProjectHistoryManager.begin('toggle looped video');
@@ -775,13 +793,12 @@
 		(track.type === TrackType.Audio
 			? 'border-[var(--timeline-audio-clip-border)] bg-[var(--timeline-audio-clip-color)]'
 			: 'border-[var(--timeline-video-clip-border)] bg-[var(--timeline-video-clip-color)]') +
-		(isSelectedVideo()
-			? ' bg-[var(--video-clip-selection)]! ring-1 ring-[var(--video-clip-selection)]/60'
-			: '') +
+		(isSelectedVideo() ? ' bg-[var(--video-clip-selection)]!' : '') +
 		(canMove ? ' cursor-move' : '')}
 	style="width: {clip.getWidth()}px; left: {positionLeft()}px; touch-action: {canMove
 		? 'none'
 		: 'auto'};"
+	data-timeline-selectable-clip
 	onclick={handleClipClick}
 	onpointerdown={startClipDragging}
 	oncontextmenu={(e) => {
@@ -793,6 +810,14 @@
 		void showContextMenuInViewport(contextMenu, e);
 	}}
 >
+	{#if isSelectedAsset || isSelectedVideo()}
+		<div
+			class="pointer-events-none absolute inset-0 z-40 rounded-[inherit] border-[var(--accent-primary)] {isSelectedAsset
+				? 'border-2'
+				: 'border'}"
+			aria-hidden="true"
+		></div>
+	{/if}
 	{#if timelineVideoThumbnails.length > 0}
 		<div class="pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-[inherit]">
 			{#each timelineVideoThumbnails as thumbnail (thumbnail.key)}
@@ -989,6 +1014,31 @@
 				).editor.splitAtCursor()}
 			</div></Item
 		>
+	{/if}
+	{#if clip.type === 'Asset'}
+		<Item on:click={() => editTimelineAsset('copy', track, clip.id)}>
+			<div class="btn-icon">
+				<span class="material-icons-outlined text-sm mr-1">content_copy</span>{$LL.common.copy()}
+			</div>
+		</Item>
+		<Item on:click={() => editTimelineAsset('cut', track, clip.id)}>
+			<div class="btn-icon">
+				<span class="material-icons-outlined text-sm mr-1">content_cut</span>{Reflect.get(
+					$LL.common,
+					'cut'
+				)()}
+			</div>
+		</Item>
+		{#if track.type === TrackType.Audio && canPasteTimelineAsset(track.type)}
+			<Item on:click={() => pasteTimelineAsset()}>
+				<div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1">content_paste</span>{Reflect.get(
+						$LL.common,
+						'paste'
+					)()}
+				</div>
+			</Item>
+		{/if}
 	{/if}
 	<Item on:click={removeClip}
 		><div class="btn-icon">

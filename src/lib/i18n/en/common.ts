@@ -15,6 +15,8 @@ const common = {
 	loading: 'Loading...',
 	processing: 'Processing...',
 	copy: 'Copy',
+	cut: 'Cut',
+	paste: 'Paste',
 	remove: 'Remove',
 	error: 'Error',
 	warning: 'Warning',

@@ -10,6 +10,11 @@
 	import StyleEditor from './tabs/styleEditor/StyleEditor.svelte';
 	import Export from './tabs/export/Export.svelte';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import {
+		editTimelineAsset,
+		pasteTimelineAsset,
+		timelineAssetSelection
+	} from './timeline/timelineAssetClipboard.svelte';
 
 	const AUTOSAVE_CHECK_INTERVAL_MS = 15000;
 	const AUTOSAVE_RETRY_DELAY_MS = 3000;
@@ -21,6 +26,7 @@
 	let isAutosaveScheduled = false;
 	let isAutosaving = false;
 	let searchOverlayVisible = $state(false);
+	const handledMediaDeleteKeys = new Set<string>();
 	let searchOverlay: { focusInput: () => Promise<void>; containsFocus: () => boolean } | null =
 		$state(null);
 
@@ -49,6 +55,42 @@
 		globalState.shared.projectSearch.openRequest = 0;
 		void openProjectSearch();
 	});
+
+	/**
+	 * Gère les raccourcis de presse-papiers et de suppression des clips multimédias.
+	 * @param {KeyboardEvent} event Événement clavier.
+	 * @returns {void}
+	 */
+	function handleTimelineAssetShortcut(event: KeyboardEvent): void {
+		if (
+			!globalState.currentProject ||
+			(event.target instanceof Element &&
+				event.target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) ||
+			document.querySelector('.modal-wrapper, [role="dialog"]')
+		)
+			return;
+		const key = event.key.toLowerCase();
+		const hasCommand = event.ctrlKey || event.metaKey;
+		if (key === 'delete' || key === 'backspace') {
+			if (!event.repeat) {
+				handledMediaDeleteKeys.delete(key);
+				if (!hasCommand && !event.shiftKey && !event.altKey && editTimelineAsset('delete')) {
+					handledMediaDeleteKeys.add(key);
+				}
+			}
+			if (handledMediaDeleteKeys.has(key)) {
+				event.preventDefault();
+				event.stopPropagation();
+			}
+			return;
+		}
+		if (!hasCommand || event.shiftKey || event.altKey || event.repeat) return;
+		if (key === 'v') {
+			if (pasteTimelineAsset()) event.preventDefault();
+		} else if ((key === 'c' || key === 'x') && window.getSelection()?.isCollapsed !== false) {
+			if (editTimelineAsset(key === 'x' ? 'cut' : 'copy')) event.preventDefault();
+		}
+	}
 
 	/**
 	 * Sérialise le projet courant pour détecter une mutation réelle.
@@ -144,9 +186,17 @@
 			if (portal && portal.contains(e.target as Node)) {
 				return;
 			}
+			if (
+				e.button === 0 &&
+				e.target instanceof Element &&
+				e.target.closest('.tracks-content') &&
+				!e.target.closest('[data-timeline-selectable-clip], .track-left-part')
+			)
+				timelineAssetSelection.current = null;
 			globalState.closeAllMenus();
 		};
-		window.addEventListener('mousedown', handleGlobalClick, true);
+		window.addEventListener('pointerdown', handleGlobalClick, true);
+		window.addEventListener('keydown', handleTimelineAssetShortcut, true);
 
 		return () => {
 			ProjectHistoryManager.clear();
@@ -154,7 +204,8 @@
 				clearInterval(saveInterval);
 			}
 			clearScheduledSave();
-			window.removeEventListener('mousedown', handleGlobalClick, true);
+			window.removeEventListener('pointerdown', handleGlobalClick, true);
+			window.removeEventListener('keydown', handleTimelineAssetShortcut, true);
 		};
 	});
 </script>

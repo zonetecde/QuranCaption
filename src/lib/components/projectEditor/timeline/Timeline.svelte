@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { canPasteTimelineAsset, pasteTimelineAsset } from './timelineAssetClipboard.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { onDestroy, onMount, tick } from 'svelte';
 	import TrackComponent from './track/Track.svelte';
@@ -445,6 +446,17 @@
 			}
 		}}
 	>
+		{#if canPasteTimelineAsset()}
+			<button
+				type="button"
+				class="absolute end-2 top-1 z-30 flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-color bg-secondary text-primary"
+				aria-label={$LL.common.paste()}
+				title={$LL.common.paste()}
+				onclick={() => pasteTimelineAsset()}
+			>
+				<span class="material-icons-outlined" aria-hidden="true">content_paste</span>
+			</button>
+		{/if}
 		<!-- Timeline Header -->
 		<div class="timeline-ruler" onscroll={syncScroll} bind:this={timelineDiv}>
 			<div

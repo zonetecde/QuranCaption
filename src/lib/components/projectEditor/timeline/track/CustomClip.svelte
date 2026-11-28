@@ -13,6 +13,13 @@
 		type TimelineCustomClipLike
 	} from './timelineCustomClip';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import {
+		canPasteTimelineAsset,
+		editTimelineAsset,
+		isTimelineClipSelected,
+		pasteTimelineAsset,
+		selectTimelineClip
+	} from '../timelineAssetClipboard.svelte';
 
 	let {
 		clip = $bindable(),
@@ -34,6 +41,9 @@
 	});
 
 	let contextMenu: ContextMenu | null = null;
+	const sourceId = $derived(
+		clip instanceof GlobalTimedOverlayTimelineClip ? clip.getSourceClipId() : clip.id
+	);
 
 	let resizePointerId: number | null = null;
 	let resizeEdge: 'left' | 'right' | null = null;
@@ -136,6 +146,7 @@
 	 * @returns {void}
 	 */
 	function startClipDragging(event: PointerEvent): void {
+		if (event.isPrimary && event.button === 0) selectTimelineClip(track, sourceId);
 		if (
 			!event.isPrimary ||
 			event.button !== 0 ||
@@ -236,8 +247,11 @@
 <div
 	class="absolute inset-0 z-10 touch-none border border-[var(--timeline-customtext-clip-border)] bg-[var(--timeline-customtext-clip-color)] rounded-md group overflow-hidden {clip.getAlwaysShow()
 		? ''
-		: 'cursor-move'}"
+		: 'cursor-move'} {isTimelineClipSelected(track, sourceId)
+		? 'ring-2 ring-inset ring-[var(--accent-primary)]'
+		: ''}"
 	style="width: {clip.getWidth()}px; left: {positionLeft()}px;"
+	data-timeline-selectable-clip={sourceId === null ? undefined : ''}
 	oncontextmenu={(e) => {
 		if (clipDragStartX !== null || resizePointerId !== null) {
 			e.preventDefault();
@@ -274,6 +288,31 @@
 </div>
 
 <ContextMenu bind:this={contextMenu}>
+	{#if sourceId !== null}
+		<Item on:click={() => editTimelineAsset('copy', track, sourceId!)}>
+			<div class="btn-icon">
+				<span class="material-icons-outlined text-sm mr-1">content_copy</span>{$LL.common.copy()}
+			</div>
+		</Item>
+		<Item on:click={() => editTimelineAsset('cut', track, sourceId!)}>
+			<div class="btn-icon">
+				<span class="material-icons-outlined text-sm mr-1">content_cut</span>{Reflect.get(
+					$LL.common,
+					'cut'
+				)()}
+			</div>
+		</Item>
+	{/if}
+	{#if canPasteTimelineAsset(track.type)}
+		<Item on:click={() => pasteTimelineAsset()}>
+			<div class="btn-icon">
+				<span class="material-icons-outlined text-sm mr-1">content_paste</span>{Reflect.get(
+					$LL.common,
+					'paste'
+				)()}
+			</div>
+		</Item>
+	{/if}
 	{#if !(clip instanceof GlobalTimedOverlayTimelineClip) || clip.canRemove}
 		<Item on:click={removeClip}
 			><div class="btn-icon">

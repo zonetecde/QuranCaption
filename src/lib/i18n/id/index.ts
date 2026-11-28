@@ -977,6 +977,7 @@ const id = {
 		clipAdditionError: 'Error penambahan clip',
 		cannotAddMoreClips:
 			'Tidak bisa menambahkan clip lagi karena clip dengan "Loop until the end" sudah ada.',
+		moveClipLeft: 'Geser klip sejauh mungkin ke kiri',
 		audioOverlapHint:
 			'Tips: seret satu klip audio ke atas klip lain di timeline untuk menumpuk dan memutar keduanya secara bersamaan.',
 		backgroundImageError: 'Error gambar latar belakang',

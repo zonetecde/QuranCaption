@@ -418,6 +418,7 @@ const tr = {
 		clipAdditionError: 'Klip Ekleme Hatası',
 		cannotAddMoreClips:
 			'"Sonuna kadar döngü" içeren bir klip zaten mevcut olduğundan daha fazla klip ekleyemezsiniz.',
+		moveClipLeft: 'Klibi olabildiğince sola taşı',
 		audioOverlapHint:
 			'İpucu: Zaman çizelgesinde bir ses klibini katmanlamak ve her ikisini de aynı anda oynatmak için diğerinin üzerine sürükleyin.',
 		backgroundImageError: 'Arka Plan Görüntüsü Hatası',

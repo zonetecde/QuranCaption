@@ -130,6 +130,7 @@ const editor = {
 	clipAdditionError: 'Clip Addition Error',
 	cannotAddMoreClips:
 		'You cannot add more clips because a clip with "Loop until the end" is already present.',
+	moveClipLeft: 'Move as far left as possible',
 	audioOverlapHint:
 		'Tip: Drag one audio clip over another in the timeline to layer them and play both at the same time.',
 	backgroundImageError: 'Background Image Error',

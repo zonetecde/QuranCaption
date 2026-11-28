@@ -733,6 +733,7 @@ const de = {
 		clipAdditionError: 'Clip-Hinzufügungsfehler',
 		cannotAddMoreClips:
 			'Sie können keine weiteren Clips hinzufügen, da bereits ein Clip mit « Bis zum Ende wiederholen » vorhanden ist.',
+		moveClipLeft: 'Clip so weit wie möglich nach links verschieben',
 		audioOverlapHint:
 			'Tipp: Ziehe einen Audioclip in der Timeline über einen anderen, um sie zu überlagern und gleichzeitig abzuspielen.',
 		backgroundImageError: 'Hintergrundbildfehler',

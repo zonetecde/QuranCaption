@@ -722,6 +722,7 @@ const es = {
 		clipAdditionError: 'Error al agregar clip',
 		cannotAddMoreClips:
 			'No se pueden agregar más clips porque ya hay un clip con \u00ab\u00a0Repetir hasta el final\u00a0\u00bb presente.',
+		moveClipLeft: 'Mover el clip lo más a la izquierda posible',
 		audioOverlapHint:
 			'Consejo: arrastra un clip de audio sobre otro en la línea de tiempo para superponerlos y reproducirlos al mismo tiempo.',
 		backgroundImageError: 'Error de imagen de fondo',

@@ -749,6 +749,40 @@ describe('ProjectHistoryManager', () => {
 		expect(globalState.getVideoTrack.clips).toHaveLength(1);
 	});
 
+	it('moves an audio clip to the first gap that fits and restores its position on undo', () => {
+		const track = new AssetTrack(TrackType.Audio);
+		const clip = new AssetClip(4000, 4399, 42);
+		clip.sourceStartTime = 750;
+		clip.volumePercent = 160;
+		const longClip = new AssetClip(0, 899, 1);
+		const overlappingClip = new AssetClip(500, 700, 2);
+		const middleClip = new AssetClip(1100, 1799, 3);
+		const lastClip = new AssetClip(3000, 3999, 4);
+		track.clips = [longClip, overlappingClip, middleClip, lastClip, clip];
+		globalState.currentProject = createAssetSplitTestProject(track);
+		ProjectHistoryManager.resetForCurrentProject();
+
+		expect(track.moveAssetClipLeft(clip.id)).toBe(true);
+		expect(track.clips.map(({ id, startTime }) => [id, startTime])).toEqual([
+			[longClip.id, 0],
+			[overlappingClip.id, 500],
+			[middleClip.id, 1100],
+			[clip.id, 1800],
+			[lastClip.id, 3000]
+		]);
+		expect(clip).toMatchObject({
+			endTime: 2199,
+			duration: 399,
+			sourceStartTime: 750,
+			volumePercent: 160
+		});
+		expect(track.moveAssetClipLeft(clip.id)).toBe(false);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(globalState.getAudioTrack.clips.at(-1)).toMatchObject({ id: clip.id, startTime: 4000 });
+		expect(ProjectHistoryManager.redo()).toBe(true);
+		expect(globalState.getAudioTrack.clips[3]).toMatchObject({ id: clip.id, startTime: 1800 });
+	});
+
 	it('copies the selected audio clip over an existing clip at the playhead', () => {
 		const track = new AssetTrack(TrackType.Audio);
 		const asset = new Asset();

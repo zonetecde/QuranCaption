@@ -54,6 +54,7 @@
 
 	let contextMenu: ContextMenu | undefined = $state(undefined); // Initialize context menu state
 	let contextTime = 0;
+	let canMoveLeft = $state(false);
 	const isSelectedAsset = $derived(isTimelineClipSelected(track, clip.id));
 
 	let positionLeft = $derived(() => {
@@ -691,6 +692,7 @@
 	onmousedown={handleClipMouseDown}
 	oncontextmenu={(e) => {
 		e.preventDefault();
+		canMoveLeft = track.getAssetClipLeftStart(clip.id) !== null;
 		contextTime =
 			track.getVisualClipStartTime(clipIndex) +
 			((e.clientX - e.currentTarget.getBoundingClientRect().left) / track.getPixelPerSecond()) *
@@ -900,6 +902,18 @@
 		>
 	{/if}
 	{#if clip.type === 'Asset'}
+		<Item
+			disabled={!canMoveLeft}
+			class="disabled:cursor-not-allowed disabled:opacity-50"
+			on:click={() => track.moveAssetClipLeft(clip.id)}
+		>
+			<div class="btn-icon">
+				<span class="material-icons-outlined text-sm mr-1" aria-hidden="true">
+					align_horizontal_left
+				</span>
+				{Reflect.get(get(LL).editor, 'moveClipLeft')()}
+			</div>
+		</Item>
 		<Item on:click={() => editTimelineAsset('copy', track, clip.id)}>
 			<div class="btn-icon">
 				<span class="material-icons-outlined text-sm mr-1">content_copy</span>{$LL.common.copy()}

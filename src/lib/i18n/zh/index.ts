@@ -675,6 +675,7 @@ const zh = {
 		cannotShiftBeforeZero: '无法移动：一个或多个字幕将在 0ms 之前开始。',
 		clipAdditionError: '剪辑添加错误',
 		cannotAddMoreClips: '无法添加更多剪辑，因为已存在一个\u300c循环至结束\u300d的剪辑。',
+		moveClipLeft: '将片段尽可能向左移动',
 		audioOverlapHint: '提示：在时间轴上将一个音频剪辑拖到另一个上，即可叠加并同时播放它们。',
 		backgroundImageError: '背景图片错误',
 		cannotAddBackgroundImage: '在此上下文中不支持背景图片时，无法将背景图片添加到时间轴。',

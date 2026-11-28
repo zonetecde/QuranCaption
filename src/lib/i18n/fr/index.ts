@@ -728,6 +728,7 @@ const fr = {
 		clipAdditionError: 'Erreur d\u2019ajout de clip',
 		cannotAddMoreClips:
 			'Impossible d\u2019ajouter plus de clips car un clip avec \u00ab\u00a0Boucler jusqu\u2019à la fin\u00a0\u00bb est déjà présent.',
+		moveClipLeft: 'Déplacer le clip au plus à gauche',
 		audioOverlapHint:
 			'Astuce\u00a0: faites glisser un clip audio sur un autre dans la timeline pour les superposer et les lire simultanément.',
 		backgroundImageError: 'Erreur d\u2019image d\u2019arrière-plan',

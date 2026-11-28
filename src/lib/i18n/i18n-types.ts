@@ -1560,6 +1560,10 @@ type RootTranslation = {
 		 */
 		cannotAddMoreClips: string;
 		/**
+		 * M​o​v​e​ ​a​s​ ​f​a​r​ ​l​e​f​t​ ​a​s​ ​p​o​s​s​i​b​l​e
+		 */
+		moveClipLeft: string;
+		/**
 		 * T​i​p​:​ ​D​r​a​g​ ​o​n​e​ ​a​u​d​i​o​ ​c​l​i​p​ ​o​v​e​r​ ​a​n​o​t​h​e​r​ ​i​n​ ​t​h​e​ ​t​i​m​e​l​i​n​e​ ​t​o​ ​l​a​y​e​r​ ​t​h​e​m​ ​a​n​d​ ​p​l​a​y​ ​b​o​t​h​ ​a​t​ ​t​h​e​ ​s​a​m​e​ ​t​i​m​e​.
 		 */
 		audioOverlapHint: string;
@@ -14245,6 +14249,10 @@ export type TranslationFunctions = {
 		 * You cannot add more clips because a clip with "Loop until the end" is already present.
 		 */
 		cannotAddMoreClips: () => LocalizedString;
+		/**
+		 * Move as far left as possible
+		 */
+		moveClipLeft: () => LocalizedString;
 		/**
 		 * Tip: Drag one audio clip over another in the timeline to layer them and play both at the same time.
 		 */

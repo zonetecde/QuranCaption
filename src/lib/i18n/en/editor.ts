@@ -134,6 +134,8 @@ const editor = {
 	clipAdditionError: 'Clip Addition Error',
 	cannotAddMoreClips:
 		'You cannot add more clips because a clip with "Loop until the end" is already present.',
+	moveClipLeft: 'Move as far left as possible',
+	cannotAddAssetAtCursor: 'Cannot add at the cursor: the clip would overlap an existing clip.',
 	backgroundImageError: 'Background Image Error',
 	cannotAddBackgroundImage:
 		'You cannot add a background image to the timeline when background images are not supported in this context.',

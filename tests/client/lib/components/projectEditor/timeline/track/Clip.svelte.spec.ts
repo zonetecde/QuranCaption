@@ -1,5 +1,6 @@
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { page } from '@vitest/browser/context';
 import {
 	Asset,
 	AssetClip,
@@ -77,7 +78,14 @@ it.each([TrackType.Video, TrackType.Audio])(
 			thumbnailRangeEndMs: 0
 		});
 		const [left, right] = Array.from(component.container.querySelectorAll('.asset-trim-handle'));
-		left.dispatchEvent(new PointerEvent('pointerdown', { isPrimary: true, pointerType: 'touch', bubbles: true, clientX: 500 }));
+		left.dispatchEvent(
+			new PointerEvent('pointerdown', {
+				isPrimary: true,
+				pointerType: 'touch',
+				bubbles: true,
+				clientX: 500
+			})
+		);
 		document.dispatchEvent(new PointerEvent('pointermove', { clientX: 300 }));
 		expect(video.startTime).toBe(500);
 		expect(audio.startTime).toBe(500);
@@ -86,7 +94,14 @@ it.each([TrackType.Video, TrackType.Audio])(
 		expect(video).toMatchObject({ startTime: 800, duration: 1700, sourceStartTime: 500 });
 		expect(audio).toMatchObject({ startTime: 800, duration: 1700, sourceStartTime: 500 });
 
-		right.dispatchEvent(new PointerEvent('pointerdown', { isPrimary: true, pointerType: 'touch', bubbles: true, clientX: 2500 }));
+		right.dispatchEvent(
+			new PointerEvent('pointerdown', {
+				isPrimary: true,
+				pointerType: 'touch',
+				bubbles: true,
+				clientX: 2500
+			})
+		);
 		document.dispatchEvent(new PointerEvent('pointermove', { clientX: 3100 }));
 		document.dispatchEvent(new PointerEvent('pointerup'));
 		expect(video).toMatchObject({ endTime: 2800, duration: 2000, sourceStartTime: 500 });
@@ -96,5 +111,37 @@ it.each([TrackType.Video, TrackType.Audio])(
 		expect(ProjectHistoryManager.undo()).toBe(true);
 		expect(globalState.getVideoTrack.clips[1].endTime).toBe(2500);
 		expect(globalState.getAudioTrack.clips[0].endTime).toBe(2500);
+	}
+);
+
+it.each([TrackType.Video, TrackType.Audio])(
+	'moves a clip left from the %s context menu and disables the action at the start',
+	async (trackType) => {
+		const asset = new Asset();
+		asset.type = trackType === TrackType.Video ? AssetType.Image : AssetType.Audio;
+		globalState.currentProject!.content.assets.push(asset);
+		const track =
+			trackType === TrackType.Video ? globalState.getVideoTrack : globalState.getAudioTrack;
+		const clip = new AssetClip(500, 1000, asset.id);
+		track.clips = [clip];
+		const component = render(TimelineClip, {
+			track,
+			clip,
+			clipIndex: 0,
+			thumbnailRangeStartMs: 0,
+			thumbnailRangeEndMs: 0
+		});
+		const element = component.container.querySelector('[data-timeline-selectable-clip]')!;
+		const action = page.getByRole('button', { name: 'Move as far left as possible' });
+		const contextMenu = { bubbles: true, cancelable: true, button: 2, clientX: 100, clientY: 100 };
+
+		element.dispatchEvent(new MouseEvent('contextmenu', contextMenu));
+		await action.click();
+		expect(clip).toMatchObject({ startTime: 0, endTime: 500, duration: 500 });
+
+		element.dispatchEvent(new MouseEvent('contextmenu', contextMenu));
+		await expect.element(action).toBeDisabled();
+		document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+		await expect.element(action).not.toBeInTheDocument();
 	}
 );

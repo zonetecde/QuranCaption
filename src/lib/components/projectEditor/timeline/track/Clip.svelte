@@ -53,6 +53,7 @@
 		if (clipGesturePointerId !== null) stopClipDragging();
 	});
 
+	let canMoveLeft = $state(false);
 	let contextMenu: ContextMenu | undefined = $state(undefined); // Initialize context menu state
 	const isSelectedAsset = $derived(isTimelineClipSelected(track, clip.id));
 
@@ -298,6 +299,7 @@
 		if (event.pointerId !== clipGesturePointerId || clipGestureDidScroll) return;
 		clipContextMenuTimer = null;
 		clipContextMenuOpen = true;
+		canMoveLeft = track.getAssetClipLeftStart(clip.id) !== null;
 		void showContextMenuInViewport(contextMenu, event);
 	}
 
@@ -807,6 +809,7 @@
 			e.stopPropagation();
 			return;
 		}
+		canMoveLeft = track.getAssetClipLeftStart(clip.id) !== null;
 		void showContextMenuInViewport(contextMenu, e);
 	}}
 >
@@ -845,7 +848,10 @@
 		<div class="absolute inset-0 overflow-hidden">
 			<div
 				class="clip-waveform h-full will-change-transform"
-				style:--waveform-gain={Math.min(2, Math.max(0, clip instanceof AssetClip ? clip.volumePercent / 100 : 1))}
+				style:--waveform-gain={Math.min(
+					2,
+					Math.max(0, clip instanceof AssetClip ? clip.volumePercent / 100 : 1)
+				)}
 				style="width: {waveformWidth}px; transform: translateX(-{waveformOffset}px);"
 				id={'clip-' + clip.id}
 				bind:this={waveformElement}
@@ -1016,6 +1022,18 @@
 		>
 	{/if}
 	{#if clip.type === 'Asset'}
+		<Item
+			disabled={!canMoveLeft}
+			class="disabled:cursor-not-allowed disabled:opacity-50"
+			on:click={() => track.moveAssetClipLeft(clip.id)}
+		>
+			<div class="btn-icon">
+				<span class="material-icons-outlined text-sm mr-1" aria-hidden="true">
+					align_horizontal_left
+				</span>
+				{Reflect.get(get(LL).editor, 'moveClipLeft')()}
+			</div>
+		</Item>
 		<Item on:click={() => editTimelineAsset('copy', track, clip.id)}>
 			<div class="btn-icon">
 				<span class="material-icons-outlined text-sm mr-1">content_copy</span>{$LL.common.copy()}

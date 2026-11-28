@@ -724,6 +724,9 @@ const de = {
 		clipAdditionError: 'Clip-Hinzufügungsfehler',
 		cannotAddMoreClips:
 			'Sie können keine weiteren Clips hinzufügen, da bereits ein Clip mit « Bis zum Ende wiederholen » vorhanden ist.',
+		moveClipLeft: 'Clip so weit wie möglich nach links verschieben',
+		cannotAddAssetAtCursor:
+			'Einfügen am Cursor nicht möglich: Der Clip würde einen vorhandenen Clip überlappen.',
 		backgroundImageError: 'Hintergrundbildfehler',
 		cannotAddBackgroundImage:
 			'Sie können kein Hintergrundbild zur Timeline hinzufügen, da Hintergrundbilder in diesem Kontext nicht unterstützt werden.',

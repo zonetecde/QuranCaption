@@ -249,6 +249,47 @@ export class Track extends SerializableBase {
 		});
 	}
 
+	/**
+	 * Cherche le premier espace libre assez long à gauche d'un clip multimédia.
+	 * @param {number} clipId Identifiant du clip à déplacer.
+	 * @returns {number | null} Début de l'espace libre, ou `null` si le clip ne peut pas avancer.
+	 */
+	getAssetClipLeftStart(clipId: number): number | null {
+		if (this.type !== TrackType.Video && this.type !== TrackType.Audio) return null;
+		const clip = this.getClipById(clipId);
+		if (!(clip instanceof AssetClip) || clip.startTime <= 0 || clip.duration <= 0) return null;
+
+		const otherClips = this.clips
+			.filter((other) => other !== clip)
+			.sort((left, right) => left.startTime - right.startTime);
+		let startTime = 0;
+		for (const other of otherClips) {
+			if (!clip.loopUntilAudioEnd && startTime + clip.duration < other.startTime) break;
+			if (other instanceof AssetClip && other.loopUntilAudioEnd) return null;
+			startTime = Math.max(startTime, other.endTime + 1);
+			if (startTime >= clip.startTime) return null;
+		}
+		return startTime;
+	}
+
+	/**
+	 * Déplace le clip dans le premier espace libre à gauche sur sa piste.
+	 * @param {number} clipId Identifiant du clip multimédia.
+	 * @returns {boolean} `true` si le clip a été déplacé.
+	 */
+	moveAssetClipLeft(clipId: number): boolean {
+		const startTime = this.getAssetClipLeftStart(clipId);
+		if (startTime === null) return false;
+		const clip = this.getClipById(clipId);
+		ProjectHistoryManager.track('move asset clip left', () => {
+			clip.startTime = startTime;
+			clip.endTime = startTime + clip.duration;
+			this.clips.sort((left, right) => left.startTime - right.startTime);
+		});
+		globalState.updateVideoPreviewUI();
+		return true;
+	}
+
 	/** Coupe un clip multimédia au curseur. @param {number} clipId Identifiant du clip. @returns {boolean} `true` si coupé. */
 	splitAssetClip(clipId: number): boolean {
 		ProjectHistoryManager.begin('split asset clip');

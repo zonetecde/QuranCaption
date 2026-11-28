@@ -719,6 +719,8 @@ const fr = {
 		clipAdditionError: 'Erreur d\u2019ajout de clip',
 		cannotAddMoreClips:
 			'Impossible d\u2019ajouter plus de clips car un clip avec \u00ab\u00a0Boucler jusqu\u2019à la fin\u00a0\u00bb est déjà présent.',
+		moveClipLeft: 'Déplacer le clip au plus à gauche',
+		cannotAddAssetAtCursor: 'Ajout au curseur impossible : le clip chevaucherait un clip existant.',
 		backgroundImageError: 'Erreur d\u2019image d\u2019arrière-plan',
 		cannotAddBackgroundImage:
 			'Impossible d\u2019ajouter une image d\u2019arrière-plan à la timeline lorsque les images d\u2019arrière-plan ne sont pas prises en charge dans ce contexte.',

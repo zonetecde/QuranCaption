@@ -998,6 +998,9 @@ const id = {
 		clipAdditionError: 'Error penambahan clip',
 		cannotAddMoreClips:
 			'Tidak bisa menambahkan clip lagi karena clip dengan "Loop until the end" sudah ada.',
+		moveClipLeft: 'Geser klip sejauh mungkin ke kiri',
+		cannotAddAssetAtCursor:
+			'Tidak dapat menambahkan di kursor: klip akan tumpang tindih dengan klip yang ada.',
 		backgroundImageError: 'Error gambar latar belakang',
 		cannotAddBackgroundImage:
 			'Tidak bisa menambahkan gambar latar belakang ke timeline saat gambar latar belakang tidak didukung dalam konteks ini.',

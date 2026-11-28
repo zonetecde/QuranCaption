@@ -1591,6 +1591,11 @@ type RootTranslation = {
 		 */
 		cannotAddMoreClips: string;
 		/**
+		 * M​o​v​e​ ​a​s​ ​f​a​r​ ​l​e​f​t​ ​a​s​ ​p​o​s​s​i​b​l​e
+		 */
+		moveClipLeft: string;
+		cannotAddAssetAtCursor: string;
+		/**
 		 * B​a​c​k​g​r​o​u​n​d​ ​I​m​a​g​e​ ​E​r​r​o​r
 		 */
 		backgroundImageError: string;
@@ -14339,6 +14344,11 @@ export type TranslationFunctions = {
 		 * You cannot add more clips because a clip with "Loop until the end" is already present.
 		 */
 		cannotAddMoreClips: () => LocalizedString;
+		/**
+		 * Move as far left as possible
+		 */
+		moveClipLeft: () => LocalizedString;
+		cannotAddAssetAtCursor: () => LocalizedString;
 		/**
 		 * Background Image Error
 		 */

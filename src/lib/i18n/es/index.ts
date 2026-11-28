@@ -714,6 +714,9 @@ const es = {
 		clipAdditionError: 'Error al agregar clip',
 		cannotAddMoreClips:
 			'No se pueden agregar más clips porque ya hay un clip con \u00ab\u00a0Repetir hasta el final\u00a0\u00bb presente.',
+		moveClipLeft: 'Mover el clip lo más a la izquierda posible',
+		cannotAddAssetAtCursor:
+			'No se puede agregar en el cursor: el clip se superpondría a uno existente.',
 		backgroundImageError: 'Error de imagen de fondo',
 		cannotAddBackgroundImage:
 			'No se puede agregar una imagen de fondo a la línea de tiempo cuando las imágenes de fondo no son compatibles en este contexto.',

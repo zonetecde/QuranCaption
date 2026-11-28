@@ -667,6 +667,8 @@ const zh = {
 		cannotShiftBeforeZero: '无法移动：一个或多个字幕将在 0ms 之前开始。',
 		clipAdditionError: '剪辑添加错误',
 		cannotAddMoreClips: '无法添加更多剪辑，因为已存在一个\u300c循环至结束\u300d的剪辑。',
+		moveClipLeft: '将片段尽可能向左移动',
+		cannotAddAssetAtCursor: '无法在光标位置添加：片段会与现有片段重叠。',
 		backgroundImageError: '背景图片错误',
 		cannotAddBackgroundImage: '在此上下文中不支持背景图片时，无法将背景图片添加到时间轴。',
 		setImageAsFullBackgroundConfirm:

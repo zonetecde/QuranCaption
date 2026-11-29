@@ -4,12 +4,9 @@ import {
 	Utilities,
 	type AssetClip,
 	type Track,
-	type StylesData,
-	type SubtitleClip,
-	type PredefinedSubtitleClip
+	type StylesData
 } from '$lib/classes';
 import type { CustomClip } from '$lib/classes/Clip.svelte';
-import type { SubtitleTrack } from '$lib/classes/Track.svelte';
 import { DEFAULT_IMAGE_CLIP_DURATION_MS } from '$lib/classes/tracks/AssetTrack.svelte';
 import LL from '$lib/i18n/i18n-svelte';
 import { globalState } from '$lib/runes/main.svelte';
@@ -37,6 +34,15 @@ export const timelineAssetSelection = $state<{ current: AssetSelection | null }>
 let clipboard = $state.raw<ClipboardEntry | null>(null);
 
 /**
+ * Vérifie si la piste accepte la sélection pour le presse-papiers de la timeline.
+ * @param {TrackType} type Type de piste à vérifier.
+ * @returns {boolean} Vrai pour les pistes vidéo, audio ou d'éléments personnalisés.
+ */
+function supportsTimelineClipboard(type: TrackType): boolean {
+	return type === TrackType.Video || type === TrackType.Audio || type === TrackType.CustomClip;
+}
+
+/**
  * Sélectionne un clip dans le projet courant pour les raccourcis de la timeline.
  * @param {Track} track Piste contenant le clip.
  * @param {number | null} clipId Identifiant du clip ou `null` pour désélectionner.
@@ -45,7 +51,7 @@ let clipboard = $state.raw<ClipboardEntry | null>(null);
 export function selectTimelineClip(track: Track, clipId: number | null): void {
 	const project = globalState.currentProject;
 	timelineAssetSelection.current =
-		project && clipId !== null
+		project && clipId !== null && supportsTimelineClipboard(track.type)
 			? { projectId: project.detail.id, trackType: track.type, clipId }
 			: null;
 }
@@ -118,7 +124,7 @@ export function editTimelineAsset(
 		(selection?.projectId === project.detail.id
 			? project.content.timeline.tracks.find((track) => track.type === selection.trackType)
 			: undefined);
-	if (!track) return false;
+	if (!track || !supportsTimelineClipboard(track.type)) return false;
 	const index = track.clips.findIndex((clip) => clip.id === (targetClipId ?? selection?.clipId));
 	const clip = track.clips[index];
 	if (!clip) return false;
@@ -147,16 +153,6 @@ export function editTimelineAsset(
 	if (action !== 'copy') {
 		ProjectHistoryManager.track(action === 'cut' ? 'cut asset clip' : 'remove asset clip', () => {
 			preserveVisualTiming(track);
-			if (track.type === TrackType.Subtitle) {
-				const mergeId = (clip as SubtitleClip).visualMergeGroupId;
-				if (mergeId) (track as SubtitleTrack).unmergeVisualGroup(mergeId, false);
-				const editor = project.projectEditorState.subtitlesEditor;
-				if (editor.editSubtitle?.id === clip.id) {
-					editor.editSubtitle = null;
-					editor.pendingSplitEditNextId = null;
-				}
-				project.projectEditorState.stylesEditor.removeSelection(clip.id);
-			}
 			track.clips.splice(index, 1);
 			for (const style of styles) {
 				delete style.overrides[clip.id];
@@ -165,7 +161,6 @@ export function editTimelineAsset(
 			if (track.type === TrackType.Video) {
 				project.projectEditorState.stylesEditor.removeVideoSelection(clip.id);
 			}
-			if (track.type === TrackType.Subtitle) project.detail.updateVideoDetailAttributes();
 		});
 		if (selection?.clipId === clip.id) timelineAssetSelection.current = null;
 		globalState.updateVideoPreviewUI();
@@ -224,7 +219,7 @@ export function pasteTimelineAsset(
 	const startTime = Math.max(0, Math.round(time));
 	const endTime = startTime + entry.duration;
 	if (
-		(track.type === TrackType.Video || track.type === TrackType.Subtitle) &&
+		track.type === TrackType.Video &&
 		(track.getClipsInRange(startTime, entry.loop ? Number.MAX_SAFE_INTEGER : endTime).length > 0 ||
 			track.clips.some(
 				(clip, index) =>
@@ -244,17 +239,6 @@ export function pasteTimelineAsset(
 	});
 	if (clip.type === 'Custom Text' || clip.type === 'Custom Image')
 		positionCustomClip(clip as CustomClip, startTime);
-	if (clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle') {
-		const subtitle = clip as SubtitleClip | PredefinedSubtitleClip;
-		if (subtitle.alignmentMetadata) {
-			subtitle.alignmentMetadata.timeFrom = startTime / 1000;
-			subtitle.alignmentMetadata.timeTo = endTime / 1000;
-		}
-		if (clip.type === 'Subtitle') {
-			(clip as SubtitleClip).visualMergeGroupId = null;
-			(clip as SubtitleClip).visualMergeMode = null;
-		}
-	}
 	ProjectHistoryManager.track('paste asset clip', () => {
 		preserveVisualTiming(track);
 		track.clips.push(clip);
@@ -276,7 +260,6 @@ export function pasteTimelineAsset(
 				);
 			}
 		}
-		if (track.type === TrackType.Subtitle) project.detail.updateVideoDetailAttributes();
 	});
 	selectTimelineClip(track, clip.id);
 	globalState.updateVideoPreviewUI();

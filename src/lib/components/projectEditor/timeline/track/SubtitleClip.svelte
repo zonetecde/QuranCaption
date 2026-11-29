@@ -30,11 +30,6 @@
 	import { getTimelineWbwWordLabel } from '$lib/services/WbwHelper';
 	import { Quran } from '$lib/classes/Quran';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-	import {
-		editTimelineAsset,
-		isTimelineClipSelected,
-		selectTimelineClip
-	} from '../timelineAssetClipboard.svelte';
 
 	let {
 		clip = $bindable(),
@@ -576,7 +571,6 @@
 
 <div
 	data-resizing-without-shift={isResizing}
-	data-timeline-selectable-clip
 	class:timeline-silence={clip.type === 'Silence'}
 	class:predefined-continuity={clip instanceof PredefinedSubtitleClip &&
 		!isSelected() &&
@@ -593,9 +587,6 @@
 		(visualMergeGroup() ? ' visual-merged ' : '') +
 		(visualMergeGroup() && isFirstClipInVisualMergeGroup() ? ' visual-merged-first ' : '') +
 		(visualMergeGroup() && isLastClipInVisualMergeGroup() ? ' visual-merged-last ' : '') +
-		(isTimelineClipSelected(track, clip.id)
-			? ' ring-2 ring-inset ring-[var(--accent-primary)]'
-			: '') +
 		fullReviewClass +
 		(globalState.currentProject!.projectEditorState.currentTab === 'Style' ||
 		globalState.currentProject!.projectEditorState.currentTab === 'Video editor'
@@ -607,13 +598,6 @@
 		contextMenu!.show(e);
 	}}
 	onclick={handleClipClick}
-	onmousedown={(event) => {
-		if (
-			event.button === 0 &&
-			!(event.target instanceof Element && event.target.closest('button, input, textarea'))
-		)
-			selectTimelineClip(track, clip.id);
-	}}
 >
 	{#if clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle'}
 		{#if !isResizing}
@@ -740,19 +724,6 @@
 </div>
 
 <ContextMenu bind:this={contextMenu}>
-	<Item on:click={() => editTimelineAsset('copy', track, clip.id)}>
-		<div class="btn-icon">
-			<span class="material-icons-outlined text-sm mr-1">content_copy</span>{$LL.common.copy()}
-		</div>
-	</Item>
-	<Item on:click={() => editTimelineAsset('cut', track, clip.id)}>
-		<div class="btn-icon">
-			<span class="material-icons-outlined text-sm mr-1">content_cut</span>{Reflect.get(
-				$LL.common,
-				'cut'
-			)()}
-		</div>
-	</Item>
 	{#if globalState.currentProject!.projectEditorState.currentTab === 'Style' && (clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle')}
 		<Item on:click={editStyle}
 			><div class="btn-icon">

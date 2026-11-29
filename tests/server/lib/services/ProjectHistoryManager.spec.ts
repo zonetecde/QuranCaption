@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 import {
+	canPasteTimelineAsset,
 	editTimelineAsset,
 	pasteTimelineAsset,
 	selectTimelineClip,
@@ -915,30 +916,33 @@ describe('ProjectHistoryManager', () => {
 		}
 	);
 
-	it('pastes subtitles into an empty span with their relative word timings', () => {
+	it('excludes subtitles from the timeline clipboard and keeps the copied media available', () => {
+		const project = globalState.currentProject!;
+		const audioTrack = new AssetTrack(TrackType.Audio);
+		const asset = new Asset();
+		const audio = new AssetClip(0, 1000, asset.id);
+		audioTrack.clips = [audio];
+		project.content.timeline.tracks.push(audioTrack);
+		project.content.assets.push(asset);
+		selectTimelineClip(audioTrack, audio.id);
+		expect(editTimelineAsset('copy')).toBe(true);
+
 		const track = globalState.getSubtitleTrack;
-		globalState.currentProject!.content.timeline.tracks.push(new AssetTrack(TrackType.Audio));
 		const source = new SubtitleClip(1000, 2000, 1, 1, 0, 0, 'word', [], false, false);
-		source.alignmentMetadata = {
-			source: 'local',
-			segment: 1,
-			refFrom: '1:1:1',
-			refTo: '1:1:1',
-			matchedText: 'word',
-			timeFrom: 1,
-			timeTo: 2,
-			words: [{ word: 'word', location: '1:1:1', start: 0, end: 1 }]
-		};
 		track.clips = [source];
 		selectTimelineClip(track, source.id);
-		expect(editTimelineAsset('copy')).toBe(true);
-		expect(pasteTimelineAsset(1500)).toBe(true);
-		expect(track.clips).toHaveLength(1);
+		expect(timelineAssetSelection.current).toBeNull();
+		expect(editTimelineAsset('copy')).toBe(false);
+		expect(editTimelineAsset('copy', track, source.id)).toBe(false);
+		expect(editTimelineAsset('cut', track, source.id)).toBe(false);
+		expect(canPasteTimelineAsset(TrackType.Subtitle)).toBe(false);
+
 		expect(pasteTimelineAsset(3000)).toBe(true);
-		expect(track.clips[1]).toMatchObject({
+		expect(track.clips).toEqual([source]);
+		expect(audioTrack.clips[1]).toMatchObject({
+			assetId: asset.id,
 			startTime: 3000,
-			endTime: 4000,
-			alignmentMetadata: { timeFrom: 3, timeTo: 4, words: source.alignmentMetadata.words }
+			endTime: 4000
 		});
 	});
 

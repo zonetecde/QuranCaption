@@ -4,6 +4,7 @@ import ModalManager from '$lib/components/modals/ModalManager';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+import type { Edition } from '../Edition';
 import type { ProjectContent } from '../ProjectContent.svelte';
 import { getCustomCompositeStyles } from '$lib/services/ProjectStyleContentService';
 import {
@@ -66,7 +67,7 @@ export class VideoStyle extends SerializableBase {
 		videoStyle.styles = await VideoStyleFactory.createDefaultCollections();
 		if (globalState.currentProject)
 			for (const translation of globalState.getProjectTranslation.addedTranslationEditions) {
-				await videoStyle.addStylesForEdition(translation.name);
+				await videoStyle.addStylesForEdition(translation);
 			}
 
 		return videoStyle;
@@ -113,11 +114,11 @@ export class VideoStyle extends SerializableBase {
 
 	/**
 	 * Ajoute les styles par défaut nécessaires à une édition de traduction.
-	 * @param {string} translationEdition Identifiant de l'édition à enregistrer.
+	 * @param {Pick<Edition, 'name' | 'direction'>} edition Identifiant et direction de l'édition.
 	 * @returns {Promise<void>} Promesse résolue une fois les styles ajoutés ou déjà présents.
 	 */
-	async addStylesForEdition(translationEdition: string) {
-		if (this.doesTargetStyleExist(translationEdition)) return;
+	async addStylesForEdition(edition: Pick<Edition, 'name' | 'direction'>) {
+		if (this.doesTargetStyleExist(edition.name)) return;
 		const dimensions = this.getStylesOfTarget('global').findStyle('video-dimension')?.value as
 			| { width?: unknown; height?: unknown }
 			| undefined;
@@ -125,7 +126,9 @@ export class VideoStyle extends SerializableBase {
 			typeof dimensions?.width === 'number' &&
 			typeof dimensions.height === 'number' &&
 			dimensions.width < dimensions.height;
-		this.styles.push(await VideoStyleFactory.createTranslationStyles(translationEdition, portrait));
+		const styles = await VideoStyleFactory.createTranslationStyles(edition.name, portrait);
+		if (edition.direction === 'rtl') styles.setStyle('text-direction', true);
+		this.styles.push(styles);
 	}
 
 	/**

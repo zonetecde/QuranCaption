@@ -109,7 +109,7 @@
 		for (const translation of globalState.getProjectTranslation.addedTranslationEditions) {
 			if (globalState.getVideoStyle.doesTargetStyleExist(translation.name)) continue;
 
-			await globalState.getVideoStyle.addStylesForEdition(translation.name);
+			await globalState.getVideoStyle.addStylesForEdition(translation);
 		}
 
 		stylesSchemaReady = true;

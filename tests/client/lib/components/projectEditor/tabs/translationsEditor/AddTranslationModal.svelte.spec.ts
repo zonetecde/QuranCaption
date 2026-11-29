@@ -79,6 +79,33 @@ afterEach(() => {
 	ProjectHistoryManager.resetForCurrentProject();
 });
 
+test('uses the catalogue RTL direction when adding a translation and restores it on redo', async () => {
+	const project = openProject([[20, 3]]);
+	vi.mocked(project.content.videoStyle.addStylesForEdition).mockRestore();
+	const { Arabic } = (await (
+		await fetch('/translations/editions.json')
+	).json()) as typeof originalTranslations;
+	const edition = Arabic.translations.find((item) => item.name === 'ara-tafsir-al-saadi')!;
+	globalState.availableTranslations = { Arabic: { ...Arabic, flag: '', translations: [edition] } };
+	const close = vi.fn();
+	const modal = render(AddTranslationModal, { close });
+
+	await modal.getByRole('button', { name: /Tafsir Al-Saadi/ }).click();
+	await expect.element(modal.getByText(/ولهذا قال/)).toBeVisible();
+	await modal.getByRole('button', { name: /Add Translation/i }).click();
+	await expect.poll(() => close.mock.calls.length).toBe(1);
+
+	expect(
+		project.content.videoStyle.getStylesOfTarget(edition.name).findStyle('text-direction')?.value
+	).toBe(true);
+	expect(ProjectHistoryManager.undo()).toBe(true);
+	expect(globalState.getVideoStyle.doesTargetStyleExist(edition.name)).toBe(false);
+	expect(ProjectHistoryManager.redo()).toBe(true);
+	expect(
+		globalState.getVideoStyle.getStylesOfTarget(edition.name).findStyle('text-direction')?.value
+	).toBe(true);
+});
+
 test('imports by line number, keeps verse prefixes, and tracks the new edition for undo', async () => {
 	const project = openProject([
 		[2, 3],

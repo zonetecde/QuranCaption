@@ -3232,7 +3232,7 @@ dependencies = [
 
 [[package]]
 name = "qurancaption"
-version = "1.2.60"
+version = "1.2.61"
 dependencies = [
  "base64 0.22.1",
  "bytes",

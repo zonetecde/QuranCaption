@@ -118,23 +118,39 @@ describe('applyProjectCreationPreset', () => {
 		);
 	});
 
-	it('uses the portrait defaults for translations added later', async () => {
-		const content = createContent();
-		content.videoStyle.styles = content.videoStyle.styles.filter(
-			(styles) => styles.target !== 'translation'
-		);
-		content.videoStyle.getStylesOfTarget('global').findStyle('video-dimension')!.value = {
-			width: 1080,
-			height: 1920
-		};
-		const createTranslationStyles = vi
-			.spyOn(VideoStyleFactory, 'createTranslationStyles')
-			.mockResolvedValue(new StylesData('new-translation'));
+	it.each(['ltr', 'rtl'])(
+		'uses the portrait and %s defaults for a newly added translation',
+		async (direction) => {
+			const content = createContent();
+			content.videoStyle.styles = content.videoStyle.styles.filter(
+				(styles) => styles.target !== 'translation'
+			);
+			content.videoStyle.getStylesOfTarget('global').findStyle('video-dimension')!.value = {
+				width: 1080,
+				height: 1920
+			};
+			const styles = new StylesData('new-translation', [
+				new Category({
+					id: 'general',
+					styles: [new Style({ id: 'text-direction', value: false, valueType: 'boolean' })]
+				})
+			]);
+			const createTranslationStyles = vi
+				.spyOn(VideoStyleFactory, 'createTranslationStyles')
+				.mockResolvedValueOnce(styles);
+			const edition = { name: 'new-translation', direction };
 
-		await content.videoStyle.addStylesForEdition('new-translation');
+			await content.videoStyle.addStylesForEdition(edition);
 
-		expect(createTranslationStyles).toHaveBeenCalledWith('new-translation', true);
-	});
+			expect(createTranslationStyles).toHaveBeenCalledWith('new-translation', true);
+			expect(styles.findStyle('text-direction')?.value).toBe(direction === 'rtl');
+			styles.setStyle('text-direction', false);
+			await content.videoStyle.addStylesForEdition(edition);
+			expect(styles.findStyle('text-direction')?.value).toBe(false);
+			expect(createTranslationStyles).toHaveBeenCalledTimes(1);
+			createTranslationStyles.mockRestore();
+		}
+	);
 });
 
 describe('getProjectVideoDimensions', () => {

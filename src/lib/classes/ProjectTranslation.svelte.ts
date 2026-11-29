@@ -362,7 +362,7 @@ export class ProjectTranslation extends SerializableBase {
 		}
 
 		// Ajoute les styles de traduction par défaut
-		await project.content.videoStyle.addStylesForEdition(edition.name);
+		await project.content.videoStyle.addStylesForEdition(edition);
 		this.updateProjectPercentage(project, edition);
 		return true;
 	}

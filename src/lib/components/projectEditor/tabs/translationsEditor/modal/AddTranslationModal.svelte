@@ -136,9 +136,11 @@
 				// Add all selected translations to the project in a single operation
 				for (const translation of selectedTranslations) {
 					const preview = translationPreviews[translation.name] || {};
-					const added = await globalState.currentProject?.content.projectTranslation.addTranslation(
-						translation,
-						preview
+					const added = await ProjectHistoryManager.trackAsync('add translation', async () =>
+						globalState.currentProject?.content.projectTranslation.addTranslation(
+							translation,
+							preview
+						)
 					);
 					if (added) {
 						AnalyticsService.trackTranslationAdded(

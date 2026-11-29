@@ -2,6 +2,7 @@
 	import { Edition } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { AnalyticsService } from '$lib/services/AnalyticsService';
+	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 	import {
 		QdcTranslationService,
 		type QdcAvailableTranslationsMap,
@@ -134,9 +135,11 @@
 				// Add all selected translations to the project in a single operation
 				for (const translation of selectedTranslations) {
 					const preview = translationPreviews[translation.name] || {};
-					const added = await globalState.currentProject?.content.projectTranslation.addTranslation(
-						translation,
-						preview
+					const added = await ProjectHistoryManager.trackAsync('add translation', async () =>
+						globalState.currentProject?.content.projectTranslation.addTranslation(
+							translation,
+							preview
+						)
 					);
 					if (added) {
 						AnalyticsService.trackTranslationAdded(

@@ -1018,7 +1018,7 @@ export default class MigrationService {
 								.replace('deu-asfbubenheimand', 'deu-frankbubenheima')
 						) {
 							// Add styles for translations
-							await projectContent.videoStyle.addStylesForEdition(tr.name);
+							await projectContent.videoStyle.addStylesForEdition(tr);
 							tr.showInTranslationsEditor = true;
 							return tr;
 						}

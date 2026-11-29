@@ -57,7 +57,7 @@ describe('ProjectTranslation project-scoped operations', () => {
 			.clips as SubtitleClip[];
 		expect(clips[0].translations.edition.status).toBe('completed by default');
 		expect(clips[1].translations.edition.status).toBe('to review');
-		expect(project.content.videoStyle.addStylesForEdition).toHaveBeenCalledWith('edition');
+		expect(project.content.videoStyle.addStylesForEdition).toHaveBeenCalledWith(edition);
 		expect(globalState.currentProject).toBe(currentProject);
 	});
 

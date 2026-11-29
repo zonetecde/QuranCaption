@@ -127,7 +127,7 @@
 					}
 				}
 
-				await project.content.videoStyle.addStylesForEdition(edition.name);
+				await project.content.videoStyle.addStylesForEdition(edition);
 				project.detail.updatePercentageTranslated(edition);
 				await project.save();
 			});

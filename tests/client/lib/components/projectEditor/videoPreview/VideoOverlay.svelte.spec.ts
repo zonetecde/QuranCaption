@@ -159,7 +159,10 @@ function createMockVideoStyle(targets: string[]): MockVideoStyle {
 				return styles.get(styleId)!;
 			},
 			generateCSS(clipId?: number) {
-				return `--mock-target: ${target}; --mock-clip-id: ${clipId ?? -1};`;
+				const direction = this.getEffectiveValue('text-direction', clipId)
+					? ' direction: rtl;'
+					: '';
+				return `--mock-target: ${target}; --mock-clip-id: ${clipId ?? -1};${direction}`;
 			},
 			generateTailwind() {
 				return '';
@@ -1966,6 +1969,40 @@ describe('Translation inline styles', () => {
 		vi.restoreAllMocks();
 		globalState.currentProject = null;
 		globalState.settings = undefined;
+	});
+
+	test('renders the bundled As-Sa’di tafsir in Arabic reading order without editorial text', async () => {
+		const edition = 'ara-tafsir-al-saadi';
+		const { chapter } = (await (await fetch(`/translations/${edition}/20.json`)).json()) as {
+			chapter: Array<{ verse: number; text: string }>;
+		};
+		const text3 = chapter.find(({ verse }) => verse === 3)!.text;
+		const text23 = chapter.find(({ verse }) => verse === 23)!.text;
+		const clips = [
+			new SubtitleClip(0, 999, 20, 3, 0, 2, 'Arabic', [], false, false, {
+				[edition]: new VerseTranslation(text3, 'completed by default')
+			}),
+			new SubtitleClip(1000, 1999, 20, 23, 0, 2, 'Arabic', [], false, false, {
+				[edition]: new VerseTranslation(text23, 'completed by default')
+			})
+		];
+		const fixture = setupVideoOverlayFixture(clips, { cursorPosition: 500 });
+		fixture.videoStyle.getStylesOfTarget(edition).setStyle('text-direction', true);
+		const { container } = render(VideoOverlay);
+		await settleOverlay();
+
+		const translation = getForegroundTranslationNode(container, edition)!;
+		expect(getComputedStyle(translation).direction).toBe('rtl');
+		expect(normalizeText(translation.textContent)).toMatch(/^ولهذا قال: .*الله تعالى/);
+		expect(normalizeText(translation.textContent)).toContain('لأجل المطالب');
+		expect(translation.textContent).not.toMatch(/إلى أجل|[¬¥]|\(3\)/);
+
+		await fixture.setCursor(1500);
+		await settleOverlay();
+
+		const renderedText = normalizeText(translation.textContent);
+		expect(renderedText).toMatch(/^قال الله: \{فذانك برهانان من ربِّك إلى فرعون وملئه/);
+		expect(renderedText).not.toContain('(23)');
 	});
 
 	test('renders translation with bold inline style', async () => {

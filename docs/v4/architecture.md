@@ -17,7 +17,7 @@ limites ci-dessous. Le [format de projet](format-projet.md) fixe les noms sur di
 | presentation           | edition, services applicatifs  | Modèles Qt sur fil GUI, notifications de changements et actions. QML ne calcule aucun timing de rendu.                                                        |
 | application            | tous                           | Construit les implémentations et les injecte. Les services n’accèdent pas à une session globale.                                                              |
 
-## Contrats de la première tranche
+## Contrats à introduire au fil des étapes
 
 - **ProjectDocument** contient schemaVersion=1, UUID, revision, canvas (dimensions, cadence
   rationnelle), assets, pistes ordonnées et clips. Asset contient UUID, chemin relatif privé,
@@ -30,7 +30,7 @@ limites ci-dessous. Le [format de projet](format-projet.md) fixe les noms sur di
   mots, éditions, groupes visuels, provenance et états de revue.
 - **EditSession.execute(command, expectedRevision)** renvoie revision et ensemble des IDs modifiés,
   ou erreur typée (référence absente, bornes invalides, conflit). ImportMedia crée ressource et clip
-  en une opération. PlaceFragment refuse un fragment vide ou hors durée en J1. MoveBoundary
+  en une opération. PlaceFragment refuse un fragment vide ou hors durée à l’étape 29. MoveBoundary
   enregistre les deux voisins et traductions affectées. Construire et valider le changement complet
   avant publication. Mémoriser les valeurs avant/après, annuler/rétablir par ID, vider la branche de
   rétablissement après une nouvelle action. Un glisser a un état transitoire et une seule commande
@@ -82,11 +82,12 @@ de la plage affectée. Composition et export consomment les mêmes valeurs réso
 corpus. L’ouverture, le seek et l’export d’un projet entièrement libre doivent réussir avec le
 fournisseur de corpus désactivé.
 
-Après J1, transcription, correction, traduction et détection renvoient des **propositions**
-(révision de départ, identités et empreintes des sources, intervalle, valeur proposée, provenance,
-éventuelle incertitude). Le fil UI permet d’écouter, de corriger, de refuser ou d’accepter par
-ligne. Revalider références, source et absence de conflit à l’application. Une seule transaction
-applique le sous-ensemble accepté ; annulation, résultat périmé ou refus laissent les clips intacts.
+À partir de l’étape 41, transcription, correction, traduction et détection renvoient des
+**propositions** (révision de départ, identités et empreintes des sources, intervalle, valeur
+proposée, provenance, éventuelle incertitude). Le fil UI permet d’écouter, de corriger, de refuser
+ou d’accepter par ligne. Revalider références, source et absence de conflit à l’application. Une
+seule transaction applique le sous-ensemble accepté ; annulation, résultat périmé ou refus laissent
+les clips intacts.
 
 ## Temps
 
@@ -123,8 +124,8 @@ version requise.
 
 ## Import V3 ultérieur
 
-Projet natif V4 dès J1. En J5, importer JSON individuel, backup historique/tableau ou version 2 avec
-lots, et paquet avec médias/images/polices (D, src/lib/services/ProjectService.ts,
+Manifeste V4 à l’étape 05. À l’étape 53, importer JSON individuel, backup historique/tableau ou
+version 2 avec lots, et paquet avec médias/images/polices (D, src/lib/services/ProjectService.ts,
 parseProjectsBackup et ProjectPackageManifest). Lire dans une zone temporaire, limiter tailles,
 refuser chemins sortants, créer de nouveaux UUID et une table de correspondance. Convertir unités,
 classes CustomText/CustomClip, index de mots, éditions et styles par ID. Pour chaque famille de

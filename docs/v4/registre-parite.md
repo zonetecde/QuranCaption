@@ -164,13 +164,14 @@ paquet iOS signé sur appareil.
 ## Affectation à la feuille de route
 
 Les identifiants de ce registre suivent les jalons décrits dans
-[la feuille de route](implementation-roadmap.md). Cette liste détaille les sous-fonctions qui
-peuvent arriver après leur première tranche.
+[la feuille de route](implementation-roadmap.md). Cette liste détaille les sous-fonctions qui sont
+vérifiées progressivement. Ce tableau regroupe les recettes par usage ; les numéros 01–60 de la
+feuille de route déterminent l’ordre de réalisation.
 
-| Livraison                           | ID et raison d’ordre                                                                                                                                                                                                                 |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Première vidéo                      | PR01, PR04, PR08, ME01, MO01, TL01, TL02, TL05, CO01, socle CO13/ST01/EX01/EX09/EX10/EX12/EX13. Coupe simple, fonte et profil MP4 de référence pour valider l’ensemble du chemin.                                                    |
-| Édition de récitation et traduction | CO02–CO12, complément CO13, TR01–TR10, TL03–TL11, MO02, PR02–PR03, PR12. D’abord l’édition hors ligne, puis l’alignement et les propositions externes avec revue.                                                                    |
-| Composition et livraison étendues   | ME02–ME03, ST02–ST08, EX02–EX07, complément ST01/EX01/EX09/EX10/EX12/EX13. Dépendent des contrats de temps, de rendu et de capacités.                                                                                                |
-| Échanges, services et exploitation  | PR05–PR06, PR09–PR10, PR13–PR16, ME04–ME06, ST09, EX08, EX11. Dépendent du format stabilisé ou de services distribués ; planifier le paquet V4 avant le convertisseur V3.                                                            |
-| Héritage / expérimentation          | PR07 après validation sur archives QC2, PR11 après confirmation d’une entrée produit et de ses services, ST10 après mesure de couverture des styles natifs. Documenter les incompatibilités restantes avant toute annonce de parité. |
+| Livraison                                        | ID et raison d’ordre                                                                                                                                                                                                                 |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Recette finale des deux premières vidéos (57–60) | PR01, PR04, PR08, ME01, MO01, TL01, TL02, TL05, CO01, socle CO13/ST01/EX01/EX09/EX10/EX12/EX13. Coupe simple, fonte et profil MP4 de référence pour valider l’ensemble du chemin.                                                    |
+| Édition de récitation et traduction              | CO02–CO12, complément CO13, TR01–TR10, TL03–TL11, MO02, PR02–PR03, PR12. D’abord l’édition hors ligne, puis l’alignement et les propositions externes avec revue.                                                                    |
+| Composition et livraison étendues                | ME02–ME03, ST02–ST08, EX02–EX07, complément ST01/EX01/EX09/EX10/EX12/EX13. Dépendent des contrats de temps, de rendu et de capacités.                                                                                                |
+| Échanges, services et exploitation               | PR05–PR06, PR09–PR10, PR13–PR16, ME04–ME06, ST09, EX08, EX11. Dépendent du format stabilisé ou de services distribués ; planifier le paquet V4 avant le convertisseur V3.                                                            |
+| Héritage / expérimentation                       | PR07 après validation sur archives QC2, PR11 après confirmation d’une entrée produit et de ses services, ST10 après mesure de couverture des styles natifs. Documenter les incompatibilités restantes avant toute annonce de parité. |

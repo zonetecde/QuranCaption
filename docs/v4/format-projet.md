@@ -1,10 +1,10 @@
 # Projet sur disque • contrat v1 proposé
 
 Contrat de conception pour le socle manuel et les premières extensions de texte et d’effets. Les
-sections distinguent les données requises dès J1 des champs facultatifs introduits aux jalons
-suivants. Avant d’ajouter une famille de capacités de parité non spécifiée ici (lots, CSS
-historique, animation, Hifz), définir sa migration ; aucun champ opaque n’est censé en assurer le
-rendu.
+sections distinguent les données requises pour le document vide à l’étape 05 des champs facultatifs
+introduits aux jalons suivants. Avant d’ajouter une famille de capacités de parité non spécifiée ici
+(lots, CSS historique, animation, Hifz), définir sa migration ; aucun champ opaque n’est censé en
+assurer le rendu.
 
 ## Propriétaires des fichiers
 
@@ -251,9 +251,9 @@ chemins → vérifier contraintes temporelles, unités et capacités → ouvrir 
 sources externes indisponibles. Sauver uniquement un état valide. Recette pour les deux exemples :
 aller-retour en conservant toutes les références et l’ordre des effets, supprimer un asset puis
 tester le diagnostic, changer une plage à une borne invalide et vérifier le refus. Pour les données
-effectivement introduites après J1, étendre les lecteurs en même temps que le schéma et les
+effectivement introduites après l’étape 05, étendre les lecteurs en même temps que le schéma et les
 fixtures. Les brouillons récupérables après redistribution des mots devront être conservés avant
-d’activer cette commande (J3) selon la règle de révision ci-dessous.
+d’activer cette commande (étape 32) selon la règle de révision ci-dessous.
 
 **Révision d’un texte remplacé.** Une traduction peut porter `previous` (facultatif), copie du
 dernier objet de traduction avant redistribution, sans champ previous imbriqué. Le texte approuvé
@@ -299,7 +299,7 @@ occurrences. Un mauvais fichier est refusé avec motif ; annuler conserve le mon
 Empêcher le rendu final d’une plage qui a besoin d’une source manquante. Annuler un import ne
 modifie aucun projet existant.
 
-## Données de montage prévues après J1
+## Données de montage prévues après l’étape 05
 
 Pour MT04, les pistes portent les booléens facultatifs locked (défaut false), muted (false, piste
 audio) et visible (true, piste vidéo/overlay). Le verrou protège les mutations temporelles ; mute et

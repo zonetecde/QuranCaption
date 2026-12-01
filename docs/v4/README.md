@@ -6,9 +6,11 @@ Vidéo à sous-titrer » ouvre le travail sur la parole, la correction et la tra
 les outils affichés au départ. La même piste peut porter une phrase libre puis une āya avec son
 extrait traduit.
 
-J1 livre les deux parcours manuels hors ligne, de l’import à la réouverture et au MP4 sur desktop et
-Android. Les assistants de transcription, traduction et détection arrivent après ce socle. Leurs
-preuves se trouvent dans [l’audit ciblé Minbar](feature-inventory.md#minbar-caption).
+La [feuille de route](implementation-roadmap.md) comporte **60 étapes**, chacune avec un résultat et
+un contrôle de fin. Commencer par l’initialisation desktop (01), vérifier le démarrage Android (02),
+puis construire l’accueil (03) et la page principale de l’éditeur (07). La recette de l’éditeur en
+aperçu arrive à 54. Les exports occupent les dernières étapes, avec le premier MP4 desktop à 57 et
+Android à 58. Les deux parcours restent testés de bout en bout à la livraison.
 
 ## Décisions à relire avant réalisation
 
@@ -20,12 +22,12 @@ preuves se trouvent dans [l’audit ciblé Minbar](feature-inventory.md#minbar-c
 | Comment distribuer un aligneur et réécouter un effet ? | Auxiliaire isolé sur desktop, capacités sondées par ID ; pile d’effets ordonnée et non destructive par occurrence. [Distribution et plan audio](moteurs-et-revue.md)                                                                           | Évaluer un backend natif mobile si deux SoC passent les essais. Comparer les queues tronquées ou prolongées sur un raccord audible avant de figer ce choix. |
 
 Les essais utilisateurs, les mesures sur appareil et l’implémentation restent à décider après revue.
-Le prompt J1 est conservé comme livrable pour une session de réalisation ultérieure.
+Le premier prompt se limite à l’étape 01.
 
 **Montage à relire.** Les [gestes A/V](organisation-editeur.md#gestes-sur-un-média-son-et-image)
 fixent la portée des coupes et déplacements de paire. Le
-[socle de montage](implementation-roadmap.md#socle-de-montage) situe les nouvelles commandes après
-J1. Le [format du paquet](format-projet.md#échange-du-projet-éditable) décrit les deux modes
+[socle de montage](implementation-roadmap.md#socle-de-montage) situe les commandes dans les étapes
+de montage. Le [format du paquet](format-projet.md#échange-du-projet-éditable) décrit les deux modes
 d’échange, qualifiés sur un second poste par E1/E2.
 
 ## Lecture
@@ -37,8 +39,8 @@ d’échange, qualifiés sur un second poste par E1/E2.
 4. [Rendu](rendering-and-export.md) — chemins V3 et composition commune.
 5. [Validation](validation.md) — corpus et portes de sortie mesurables.
 6. [Jalons](implementation-roadmap.md) — dépendances et couverture.
-7. [Première tâche](first-implementation-task.md) — mandat autonome pour construire la tranche
-   verticale.
+7. [Première tâche](first-implementation-task.md) — prompt prêt à lancer pour ouvrir une fenêtre Qt
+   Quick vide.
 
 ## Références arrêtées au 1er décembre 2026
 

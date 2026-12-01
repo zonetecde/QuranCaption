@@ -42,8 +42,8 @@ Les deux parcours entrent ici par le même snapshot de composition. La préparat
 fragments coraniques et les extraits d’éditions en amont ; une phrase libre fournit ses runs
 directement. Les bornes temporelles des sous-titres, le positionnement, les styles, le mixage, le
 raster et l’encodeur restent communs, y compris si deux clips consécutifs ont des contenus de types
-différents. J1 décode aussi l’image du court MP4 parlé dans son format 720p de référence ; les
-transformations de fond et les boucles arrivent en J2.
+différents. L’étape 15 décode aussi l’image du court MP4 parlé dans son format 720p de référence ;
+les transformations de fond et les boucles arrivent à l’étape 25.
 
 À l’ouverture de l’export, figer document, polices résolues, paramètres couleur, versions des corpus
 utilisés et références de médias. Audio et vidéo ont la même origine. Construire un index de bornes
@@ -53,15 +53,15 @@ bandes, fill = rognage autour d’une ancre normalisée). Lisser les transitions
 lisant les deux pendant leur chevauchement. Faire varier l’alpha dans le temps de projet, borner la
 durée à la portion disponible. Une boucle courte revient au même sourceIn, sans allonger l’audio.
 
-En J1 dessiner le fond et les glyphes dans une image de dimensions projet avec QTextLayout/QPainter.
-Charger la police explicitement, figer métriques et retours à la ligne dans les coordonnées du
-canevas. Afficher cette image ajustée dans QML et fournir au convertisseur vidéo la même surface.
-Ensuite ajouter fond vidéo, effets de fond (flou/teinte), calques dans l’ordre du document,
-bandeaux, décorations, arabe, traductions et éléments libres selon leur z. Calculer fusion visuelle,
-surlignage du mot actif et anticollision une seule fois. Guides et poignées appartiennent à QML.
-Proposer SDR sRGB prémultiplié en composition, conversion finale explicite BT.709, plage et tags
-cohérents en YUV420p. Pour alpha négocier format et codec compatibles. Décider HDR par essai de tone
-mapping avant toute promesse de fidélité.
+Aux étapes 28–29, dessiner le fond et les glyphes dans une image de dimensions projet avec
+QTextLayout/QPainter. Charger la police explicitement, figer métriques et retours à la ligne dans
+les coordonnées du canevas. Afficher cette image ajustée dans QML et fournir au convertisseur vidéo
+la même surface. Ensuite ajouter fond vidéo, effets de fond (flou/teinte), calques dans l’ordre du
+document, bandeaux, décorations, arabe, traductions et éléments libres selon leur z. Calculer fusion
+visuelle, surlignage du mot actif et anticollision une seule fois. Guides et poignées appartiennent
+à QML. Proposer SDR sRGB prémultiplié en composition, conversion finale explicite BT.709, plage et
+tags cohérents en YUV420p. Pour alpha négocier format et codec compatibles. Décider HDR par essai de
+tone mapping avant toute promesse de fidélité.
 
 Décoder, recadrer et redimensionner en mémoire. Garder les paquets compressés ou surfaces source le
 moins longtemps possible. Cache disque justifié pour source distante/non seekable, proxy réutilisé
@@ -114,7 +114,7 @@ sont des hypothèses d’ingénierie à confronter à la même séquence de réf
 | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Qt Multimedia seul                             | Lecture d’une source, sorties audio/vidéo, capture et enregistrement. Utile pour le périphérique et pour une vignette. | La logique multipiste, la synchronisation des mots, le mixage et les plages discontinues restent à fournir. Rejouer deux pistes superposées et comparer le seek exact avec la sortie offline. [Qt Multimedia](https://doc.qt.io/qt-6/qtmultimedia-index.html)                                                                                                                      |
 | MLT ou GStreamer Editing Services              | Graphe de montage avec sources, transitions, filtres et sortie. Pourrait réduire le développement des raccords.        | Un second modèle temporel, un filtre de texte coranique et le déploiement des plugins sur téléphone restent à qualifier. Essayer si le maintien du moteur de montage dépasse le coût de cet adaptateur. [Modèle MLT](https://www.mltframework.org/docs/framework/) · [GStreamer Editing Services](https://gstreamer.freedesktop.org/documentation/gst-editing-services/index.html) |
-| Évaluateur C++ + Qt Gui + bibliothèques FFmpeg | Contrôle du plan de chaque image et de chaque bloc audio, même composition en temps réel et hors ligne.                | **Chemin recommandé en première tranche.** Nous possédons le buffering, le seek, le drain et la publication. Comparer les glyphes par image et le mix par échantillon avant toute optimisation. [QTextLayout](https://doc.qt.io/qt-6/qtextlayout.html) · [API codec FFmpeg](https://ffmpeg.org/doxygen/trunk/group__lavc__encdec.html)                                             |
+| Évaluateur C++ + Qt Gui + bibliothèques FFmpeg | Contrôle du plan de chaque image et de chaque bloc audio, même composition en temps réel et hors ligne.                | **Chemin recommandé pour la lecture (14–15) puis l’encodage (57–58).** Nous possédons le buffering, le seek, le drain et la publication. Comparer les glyphes par image et le mix par échantillon avant toute optimisation. [QTextLayout](https://doc.qt.io/qt-6/qtextlayout.html) · [API codec FFmpeg](https://ffmpeg.org/doxygen/trunk/group__lavc__encdec.html)                 |
 | Rendu GPU hors écran + encodeur matériel       | Réutilise le plan C++, rend vers une texture, ouvre la possibilité d’éviter une recopie vers le CPU.                   | À sélectionner seulement si l’aller-retour mémoire ou le raster mesuré justifie la complexité. Tester pertes de contexte, lecture/écriture des surfaces, alpha et PTS sur chaque API. [QQuickRenderControl](https://doc.qt.io/qt-6/qquickrendercontrol.html)                                                                                                                       |
 
 **Mesure isolée sur la machine d’audit, le 1er décembre 2026.** Windows, Intel Core i7-3770, FFmpeg

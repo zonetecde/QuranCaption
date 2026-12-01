@@ -7,10 +7,12 @@ les outils affichés au départ. La même piste peut porter une phrase libre pui
 extrait traduit.
 
 La [feuille de route](implementation-roadmap.md) comporte **60 étapes**, chacune avec un résultat et
-un contrôle de fin. Commencer par l’initialisation desktop (01), vérifier le démarrage Android (02),
-puis construire l’accueil (03) et la page principale de l’éditeur (07). La recette de l’éditeur en
-aperçu arrive à 54. Les exports occupent les dernières étapes, avec le premier MP4 desktop à 57 et
-Android à 58. Les deux parcours restent testés de bout en bout à la livraison.
+un contrôle de fin. Une préparation préalable (00) conserve uniquement `README.md`, `docs/` et
+`.git` à la racine de la branche V4. Initialiser ensuite le projet C++/Qt directement à cette racine
+(01), vérifier le démarrage Android (02), puis construire l’accueil (03) et la page principale de
+l’éditeur (07). La recette de l’éditeur en aperçu arrive à 54. Les exports occupent les dernières
+étapes, avec le premier MP4 desktop à 57 et Android à 58. Les deux parcours restent testés de bout
+en bout à la livraison.
 
 ## Décisions à relire avant réalisation
 
@@ -22,7 +24,7 @@ Android à 58. Les deux parcours restent testés de bout en bout à la livraison
 | Comment distribuer un aligneur et réécouter un effet ? | Auxiliaire isolé sur desktop, capacités sondées par ID ; pile d’effets ordonnée et non destructive par occurrence. [Distribution et plan audio](moteurs-et-revue.md)                                                                           | Évaluer un backend natif mobile si deux SoC passent les essais. Comparer les queues tronquées ou prolongées sur un raccord audible avant de figer ce choix. |
 
 Les essais utilisateurs, les mesures sur appareil et l’implémentation restent à décider après revue.
-Le premier prompt se limite à l’étape 01.
+Le premier prompt couvre uniquement la préparation 00.
 
 **Montage à relire.** Les [gestes A/V](organisation-editeur.md#gestes-sur-un-média-son-et-image)
 fixent la portée des coupes et déplacements de paire. Le
@@ -39,8 +41,8 @@ d’échange, qualifiés sur un second poste par E1/E2.
 4. [Rendu](rendering-and-export.md) — chemins V3 et composition commune.
 5. [Validation](validation.md) — corpus et portes de sortie mesurables.
 6. [Jalons](implementation-roadmap.md) — dépendances et couverture.
-7. [Première tâche](first-implementation-task.md) — prompt prêt à lancer pour ouvrir une fenêtre Qt
-   Quick vide.
+7. [Première tâche](first-implementation-task.md) — prompt de nettoyage avant l’initialisation Qt à
+   la racine.
 
 ## Références arrêtées au 1er décembre 2026
 

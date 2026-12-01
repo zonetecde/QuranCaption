@@ -6,22 +6,26 @@ revue. Si un contrôle échoue, rester sur cette étape. Les identifiants de par
 périmètre produit auquel elle contribue ; le reste d’une famille de fonctionnalités garde ses
 propres critères dans le registre.
 
-**Premier résultat :** une fenêtre Qt Quick vide sur le poste de développement (01). L’accueil
-arrive à 03, l’écran principal de l’éditeur à 07, le premier texte libre à 28. Les étapes 01–54 se
-vérifient par lancement, sauvegarde, lecture et inspection du projet. Les sorties commencent à 55.
-Le premier MP4 arrive à 57 sur desktop puis à 58 sur Android. Les scénarios V1/V1b deviennent alors
-des recettes de bout en bout.
+**Préparation 00, avant les 60 étapes.** Sur la branche V4, retirer l’ancienne application et
+conserver seulement `README.md`, `docs/` et `.git` à la racine. Contrôler cet état avant de créer
+les fichiers Qt. [Prompt de préparation](first-implementation-task.md)
+
+**Premier résultat applicatif :** une fenêtre Qt Quick vide sur le poste de développement (01).
+L’accueil arrive à 03, l’écran principal de l’éditeur à 07, le premier texte libre à 28. Les étapes
+01–54 se vérifient par lancement, sauvegarde, lecture et inspection du projet. Les sorties
+commencent à 55. Le premier MP4 arrive à 57 sur desktop puis à 58 sur Android. Les scénarios V1/V1b
+deviennent alors des recettes de bout en bout.
 
 ## Lancement et accueil
 
-| Étape                        | Résultat à réaliser                                                                                                            | Contrôle de fin                                                                      | Parité / conception |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | ------------------- |
-| 01 · Initialisation          | Configurer CMake pour lancer une fenêtre Qt Quick vide sur le poste de développement.                                          | Une compilation propre ouvre la fenêtre puis se ferme normalement.                   | EX12                |
-| 02 · Démarrage Android       | Déployer cette même fenêtre avec le kit Android ARM64.                                                                         | Elle s’ouvre sur téléphone et revient au premier plan après suspension.              | EX12 EX13           |
-| 03 · Accueil vide            | Afficher la page Projets au lancement, en utilisant les ressources de langue du produit ; proposer l’entrée du parcours guidé. | Sur les deux dispositions, le titre et l’action Nouveau projet restent accessibles.  | P01 PR08            |
-| 04 · Choix du parcours       | Depuis Nouveau projet, choisir Récitation du Coran ou Vidéo à sous-titrer.                                                     | Retour annule le choix ; continuer donne un nom et un parcours au projet en mémoire. | P01 MB01            |
-| 05 · Document de projet vide | Écrire puis lire le manifeste minimal du projet créé.                                                                          | Après redémarrage, UUID, titre, orientation et parcours correspondent à la saisie.   | P01 PR04            |
-| 06 · Bibliothèque d’accueil  | Lister les projets enregistrés, ouvrir par ID, trier et filtrer leurs fiches.                                                  | Deux projets homonymes s’ouvrent séparément avec leurs réglages.                     | P02 PR02 PR03       |
+| Étape                        | Résultat à réaliser                                                                                                                   | Contrôle de fin                                                                      | Parité / conception |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------- |
+| 01 · Initialisation          | Créer le CMakeLists.txt à la racine du dépôt et configurer CMake pour lancer une fenêtre Qt Quick vide sur le poste de développement. | Une compilation propre ouvre la fenêtre puis se ferme normalement.                   | EX12                |
+| 02 · Démarrage Android       | Déployer cette même fenêtre avec le kit Android ARM64.                                                                                | Elle s’ouvre sur téléphone et revient au premier plan après suspension.              | EX12 EX13           |
+| 03 · Accueil vide            | Afficher la page Projets au lancement, en utilisant les ressources de langue du produit ; proposer l’entrée du parcours guidé.        | Sur les deux dispositions, le titre et l’action Nouveau projet restent accessibles.  | P01 PR08            |
+| 04 · Choix du parcours       | Depuis Nouveau projet, choisir Récitation du Coran ou Vidéo à sous-titrer.                                                            | Retour annule le choix ; continuer donne un nom et un parcours au projet en mémoire. | P01 MB01            |
+| 05 · Document de projet vide | Écrire puis lire le manifeste minimal du projet créé.                                                                                 | Après redémarrage, UUID, titre, orientation et parcours correspondent à la saisie.   | P01 PR04            |
+| 06 · Bibliothèque d’accueil  | Lister les projets enregistrés, ouvrir par ID, trier et filtrer leurs fiches.                                                         | Deux projets homonymes s’ouvrent séparément avec leurs réglages.                     | P02 PR02 PR03       |
 
 ## Espace de travail et projet
 

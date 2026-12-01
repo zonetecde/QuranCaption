@@ -1,15 +1,19 @@
-# Étape 01 sur 60 · Initialiser l’application desktop
+# Préparation 00 · Libérer la racine pour la V4
 
-> Dans le dépôt Quran Caption, réalise uniquement l’étape 01 de la feuille de route. Crée dans `v4/`
-> un projet CMake minimal qui démarre une application C++ avec une fenêtre Qt Quick/QML vide sur le
-> poste de développement. Respecte les règles du dépôt et utilise le kit Qt 6 disponible.
+> Sur la branche de travail V4 du dépôt Quran Caption, prépare uniquement la racine pour la
+> réécriture. Conserve le fichier `README.md`, tout le dossier `docs/` et les métadonnées Git
+> `.git`. Retire de l’arbre de travail les autres éléments de la V3, y compris sources, tests,
+> ressources, scripts, configurations, dépendances installées et anciens dossiers de build.
+> L’historique Git reste la référence pour consulter la V3.
 >
-> **Vérification :** depuis un répertoire de build neuf, configure le projet, compile-le, lance
-> l’exécutable et vérifie que la fenêtre s’ouvre puis se ferme normalement. Si le kit manque,
-> indique le composant précis qui empêche ce contrôle.
+> Avant toute suppression, vérifie la racine et la branche actives, puis inventorie les cibles, y
+> compris les éléments cachés. Si une cible contient du travail local inédit ou des données
+> personnelles, signale le chemin avant de l’effacer. Vérifie que chaque cible résolue appartient à
+> cette racine et se trouve hors des trois entrées conservées.
 >
-> **Remise :** indique les fichiers créés, le kit utilisé, les commandes reproductibles et le
-> résultat observé. Arrête-toi là pour revue.
+> **Contrôle de fin.** La racine contient uniquement `README.md`, `docs/` et `.git`. Vérifie que le
+> README et les fichiers de documentation ont gardé leur contenu, puis présente le statut Git et
+> arrête-toi pour revue.
 
-L’étape 02 lancera cette même fenêtre sur Android. La page d’accueil aura sa propre tâche à
-l’étape 03. [Feuille de route](implementation-roadmap.md)
+Après cette revue, l’étape 01 créera le projet Qt avec son `CMakeLists.txt` directement à la racine.
+[Feuille de route](implementation-roadmap.md)

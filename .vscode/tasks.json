@@ -1,0 +1,15 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Compiler Quran Caption (Windows)",
+            "type": "process",
+            "command": "cmd.exe",
+            "args": ["/d", "/c", ".vscode\\build-windows.cmd"],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "problemMatcher": "$msCompile"
+        }
+    ]
+}

@@ -1,0 +1,23 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Lancer Quran Caption",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/windows-debug/qurancaption.exe",
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "Compiler Quran Caption (Windows)",
+            "environment": [
+                {
+                    "name": "Path",
+                    "value": "${env:LOCALAPPDATA}/QuranCaptionDev/Qt/6.10.3/msvc2022_64/bin;${env:Path}"
+                },
+                {
+                    "name": "QURANCAPTION_QML_DIR",
+                    "value": "${workspaceFolder}"
+                }
+            ]
+        }
+    ]
+}

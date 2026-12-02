@@ -2,10 +2,10 @@ cmake_minimum_required(VERSION 3.21)
 
 project(QuranCaption VERSION 4.0.0 LANGUAGES CXX)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Quick QuickControls2 LinguistTools)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Quick QuickControls2 Multimedia LinguistTools)
 qt_standard_project_setup(REQUIRES 6.8)
 
-qt_add_executable(qurancaption main.cpp ProjectStore.cpp ProjectStore.h)
+qt_add_executable(qurancaption main.cpp ProjectStore.cpp ProjectStore.h MediaImport.cpp MediaPreview.cpp MediaPreview.h)
 set_target_properties(qurancaption PROPERTIES
     WIN32_EXECUTABLE TRUE
     MACOSX_BUNDLE TRUE
@@ -17,11 +17,16 @@ if(ANDROID)
     )
 endif()
 target_compile_features(qurancaption PRIVATE cxx_std_17)
-target_link_libraries(qurancaption PRIVATE Qt6::Quick Qt6::QuickControls2)
+target_link_libraries(qurancaption PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Multimedia)
 
 qt_add_qml_module(qurancaption
     URI QuranCaption
-    QML_FILES AppTheme.qml Main.qml EditorView.qml
+    QML_FILES
+        AppTheme.qml Main.qml EditorView.qml
+        EditorPanel.qml EditorPanelHeading.qml
+        MediaBin.qml ProgramMonitor.qml ProjectInspector.qml
+        TimelineView.qml TimelineClip.qml
+    DEPENDENCIES QtMultimedia
     RESOURCES
         assets/quran-caption.png
         assets/MaterialSymbolsOutlined-Regular.ttf
@@ -46,9 +51,9 @@ qt_add_resources(qurancaption "ui_catalogs"
 include(CTest)
 if(BUILD_TESTING AND NOT ANDROID)
     find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
-    qt_add_executable(projectstore_test tests/projectstore_test.cpp ProjectStore.cpp ProjectStore.h)
+    qt_add_executable(projectstore_test tests/projectstore_test.cpp ProjectStore.cpp ProjectStore.h MediaImport.cpp)
     target_compile_features(projectstore_test PRIVATE cxx_std_17)
     target_include_directories(projectstore_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-    target_link_libraries(projectstore_test PRIVATE Qt6::Test)
+    target_link_libraries(projectstore_test PRIVATE Qt6::Test Qt6::Multimedia)
     add_test(NAME projectstore COMMAND projectstore_test)
 endif()

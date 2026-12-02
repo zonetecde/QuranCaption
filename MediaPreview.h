@@ -1,0 +1,75 @@
+#pragma once
+
+#include <QElapsedTimer>
+#include <QHash>
+#include <QPointer>
+#include <QTimer>
+#include <QVariant>
+
+class ProjectStore;
+class QMediaPlayer;
+class QVideoSink;
+
+/** Evaluates active clips for the editor monitor and mixes their playback outputs. */
+class MediaPreview : public QObject
+{
+    Q_OBJECT
+    Q_PROPERTY(qint64 positionUs READ positionUs NOTIFY positionChanged)
+    Q_PROPERTY(qint64 durationUs READ durationUs NOTIFY durationChanged)
+    Q_PROPERTY(bool playing READ playing NOTIFY playingChanged)
+    Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY errorMessageChanged)
+
+public:
+    /** Follows edits and project changes without depending on the lifetime of the QML window. */
+    explicit MediaPreview(ProjectStore &store, QObject *parent = nullptr);
+
+    /** Returns the current project time in microseconds. */
+    qint64 positionUs() const { return m_positionUs; }
+    /** Returns the last clip end, or zero for an empty timeline. */
+    qint64 durationUs() const { return m_durationUs; }
+    /** Reports whether the timeline clock is advancing. */
+    bool playing() const { return m_tick.isActive(); }
+    /** Returns the latest playback error. */
+    QString errorMessage() const { return m_errorMessage; }
+
+    /** Routes the selected video to the current QML monitor. */
+    Q_INVOKABLE void setVideoSink(QObject *sink);
+    /** Moves the playhead to a project time and updates the monitor. */
+    Q_INVOKABLE void seek(qint64 positionUs);
+    /** Starts or pauses the timeline clock. */
+    Q_INVOKABLE void togglePlayback();
+
+signals:
+    /** Notifies views when the playhead moves. */
+    void positionChanged();
+    /** Notifies views when the timeline end changes. */
+    void durationChanged();
+    /** Notifies views when transport starts or pauses. */
+    void playingChanged();
+    /** Notifies views when a playback error appears or clears. */
+    void errorMessageChanged();
+
+private:
+    /** Recalculates playback after the open project changes. */
+    void projectChanged();
+    /** Updates time, active sources and the monitor for the supplied position. */
+    void synchronize(qint64 positionUs, bool seek = false);
+    /** Brings a loaded player to the clip's current source time. */
+    void synchronizePlayer(QMediaPlayer &player, bool seek);
+    /** Creates or reuses the player for one occurrence and configures its outputs. */
+    void activate(const QVariantMap &clip, bool video, bool audio);
+    /** Updates the reported playback error. */
+    void setErrorMessage(const QString &message);
+
+    ProjectStore &m_store;
+    QVariantMap m_project;
+    QHash<QString, QMediaPlayer *> m_players;
+    QPointer<QVideoSink> m_sink;
+    QPointer<QMediaPlayer> m_videoPlayer;
+    QTimer m_tick;
+    QElapsedTimer m_clock;
+    qint64 m_clockOriginUs = 0;
+    qint64 m_positionUs = 0;
+    qint64 m_durationUs = 0;
+    QString m_errorMessage;
+};

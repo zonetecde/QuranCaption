@@ -13,6 +13,9 @@ Rules:
 - Avoid adding dependencies unless absolutely required.
 - Preserve current behavior outside the requested feature.
 - Follow the existing code style and architecture of the repository.
+- Keep QML views focused. Give each editor panel (timeline, media bin, inspector, and program
+  monitor) its own component file. Extract reusable controls or coherent delegates as views grow.
+  Keep the editor shell focused on layout and coordination, and pass data through properties and signals.
 - Always read and write files as UTF-8.
 - English is the only supported UI language for now. Keep user-facing text in `i18n/QuranCaption_en.ts` and use stable IDs with `qsTrId()` in QML and `qtTrId()` in C++.
 - Use the bundled Material Symbols Outlined font for new UI icons. Refer to symbols by name and reuse the Qt Quick font integration.

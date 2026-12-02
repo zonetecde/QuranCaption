@@ -39,9 +39,37 @@
             <source />
             <translation>Inspector</translation>
         </message>
+        <message id="editor.mediaBin.allFilter">
+            <source />
+            <translation>All files (*)</translation>
+        </message>
+        <message id="editor.mediaBin.copyError">
+            <source />
+            <translation>The media could not be copied into the project.</translation>
+        </message>
         <message id="editor.mediaBin.empty">
             <source />
             <translation>No media imported</translation>
+        </message>
+        <message id="editor.mediaBin.import">
+            <source />
+            <translation>Import media</translation>
+        </message>
+        <message id="editor.mediaBin.importing">
+            <source />
+            <translation>Importing…</translation>
+        </message>
+        <message id="editor.mediaBin.insert">
+            <source />
+            <translation>Insert at playhead</translation>
+        </message>
+        <message id="editor.mediaBin.invalidMedia">
+            <source />
+            <translation>This file has no readable video or audio.</translation>
+        </message>
+        <message id="editor.mediaBin.mediaFilter">
+            <source />
+            <translation>Video and audio (*.mp4 *.m4a *.mp3 *.wav *.aac *.flac *.ogg *.mov *.webm *.mkv)</translation>
         </message>
         <message id="editor.mediaBin.title">
             <source />
@@ -50,6 +78,22 @@
         <message id="editor.monitor.empty">
             <source />
             <translation>No clips to preview</translation>
+        </message>
+        <message id="editor.monitor.error">
+            <source />
+            <translation>A clip could not be played.</translation>
+        </message>
+        <message id="editor.monitor.pause">
+            <source />
+            <translation>Pause</translation>
+        </message>
+        <message id="editor.monitor.play">
+            <source />
+            <translation>Play</translation>
+        </message>
+        <message id="editor.monitor.position">
+            <source />
+            <translation>Playback position</translation>
         </message>
         <message id="editor.monitor.title">
             <source />
@@ -63,6 +107,10 @@
             <source />
             <translation>No clips on the timeline</translation>
         </message>
+        <message id="editor.timeline.error">
+            <source />
+            <translation>This timeline edit could not be applied.</translation>
+        </message>
         <message id="editor.timeline.subtitles">
             <source />
             <translation>Subtitles</translation>
@@ -70,6 +118,10 @@
         <message id="editor.timeline.title">
             <source />
             <translation>Timeline</translation>
+        </message>
+        <message id="editor.timeline.unlink">
+            <source />
+            <translation>Unlink</translation>
         </message>
         <message id="editor.timeline.video">
             <source />

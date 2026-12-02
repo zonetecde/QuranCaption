@@ -8,6 +8,7 @@ ApplicationWindow {
     id: window
 
     required property var store
+    required property var preview
     readonly property bool compact: width < 800
     readonly property bool mobile: Qt.platform.os === "android" || Qt.platform.os === "ios"
     readonly property bool customTitleBar: Qt.platform.os === "windows"
@@ -124,7 +125,6 @@ ApplicationWindow {
 
         required property string symbol
         visible: window.projectOpen
-        enabled: false
         width: window.mobile ? 44 : 34
         height: window.titleBarHeight
         background: null
@@ -133,7 +133,7 @@ ApplicationWindow {
             text: materialSymbols.status === FontLoader.Ready ? history.symbol : ""
             font.family: materialSymbols.name
             font.pixelSize: window.mobile ? 20 : 18
-            color: window.theme.muted
+            color: history.enabled ? window.theme.text : window.theme.muted
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
@@ -243,6 +243,18 @@ ApplicationWindow {
         onActivated: openProjectLibrary.trigger()
     }
 
+    Shortcut {
+        sequences: [StandardKey.Undo]
+        enabled: window.projectOpen && window.store.canUndo && !creation.visible
+        onActivated: window.store.undo()
+    }
+
+    Shortcut {
+        sequences: [StandardKey.Redo]
+        enabled: window.projectOpen && window.store.canRedo && !creation.visible
+        onActivated: window.store.redo()
+    }
+
     menuBar: MenuBar {
         id: titleBar
         objectName: "projectTitleBar"
@@ -291,12 +303,16 @@ ApplicationWindow {
                 HistoryButton {
                     objectName: "undoButton"
                     symbol: "undo"
+                    enabled: window.store.canUndo
                     Accessible.name: qsTrId("edit.undo")
+                    onClicked: window.store.undo()
                 }
                 HistoryButton {
                     objectName: "redoButton"
                     symbol: "redo"
+                    enabled: window.store.canRedo
                     Accessible.name: qsTrId("edit.redo")
+                    onClicked: window.store.redo()
                 }
             }
 
@@ -371,6 +387,7 @@ ApplicationWindow {
         }
 
         Menu {
+            id: projectMenu
             objectName: "projectMenu"
             title: qsTrId("project.menu.title")
             popupType: Popup.Item
@@ -522,6 +539,9 @@ ApplicationWindow {
         active: window.projectOpen
         sourceComponent: EditorView {
             project: window.store.currentProject
+            store: window.store
+            preview: window.preview
+            shortcutsEnabled: !creation.visible && !projectMenu.visible
             theme: window.theme
         }
     }

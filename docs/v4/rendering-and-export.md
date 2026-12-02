@@ -155,6 +155,17 @@ sur V3, ni la performance Android.
 ffmpeg -nostdin -hide_banner -benchmark -nostats -f lavfi -i testsrc2=size=1280x720:rate=30 -i tests/fixtures/audio-retime/sample-recitation.m4a -map 0:v -map 1:a -t 10 -c:v libx264 -threads:v 4 -preset veryfast -crf 20 -c:a aac -ar 48000 -f null -
 ```
 
+**Première preuve V1b sous Windows, le 2 décembre 2026.** Qt 6.10.3, backend FFmpeg 7.1.3,
+MP4 parlé de 8 s, AVC 1280 × 720 à 30 i/s et AAC mono à 48 kHz. Les recherches à 1,75 s et
+5,75 s donnent une première image à 1,733 s et 5,733 s. Le décodage retrouve les flashs à 2 s
+et 6 s avec le signal audio dans le bloc AAC correspondant, à 21,3 ms près. Un prototype
+autonome a produit 240 images avec texte latin et arabe dessiné par QPainter sur [1 s, 6 s),
+via Qt Multimedia, h264_mf et AAC. La relecture a retrouvé les repères A/V.
+
+L’éditeur utilise Qt Multimedia pour l’aperçu de la timeline. Le montage a été testé sous
+Windows et le paquet Android ARM64 a été compilé avec Qt 6.10.3, NDK r27c et SDK 36.
+La recette sur Android physique et l’export depuis l’éditeur restent à effectuer.
+
 **Corpus vérifiable sans projet privé.** D, tests/fixtures/audio-retime/sample-recitation.m4a et
 sample-alignment.json. ffprobe lit AAC stéréo 44 100 Hz, 3 610,341995 s ; le JSON annonce 3 608,19
 s, 461 segments et 3 868 entrées de mots. Les deux premières plages d’ayat se recouvrent en mots

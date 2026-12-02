@@ -1,5 +1,6 @@
 #include "MediaPreview.h"
 #include "ProjectStore.h"
+#include "TimelineMedia.h"
 
 #include <QDir>
 #include <QGuiApplication>
@@ -79,10 +80,13 @@ private:
 #endif
 
 /** Supplies the project store and attaches the native frame to the loaded window. */
-static void configureEngine(QQmlApplicationEngine &engine, ProjectStore &projects, MediaPreview &preview)
+static void configureEngine(QQmlApplicationEngine &engine, ProjectStore &projects,
+                            MediaPreview &preview, TimelineMedia &timelineMedia)
 {
     engine.setInitialProperties({{"store", QVariant::fromValue(&projects)},
-                                 {"preview", QVariant::fromValue(&preview)}});
+                                 {"preview", QVariant::fromValue(&preview)},
+                                 {"timelineMedia", QVariant::fromValue(&timelineMedia)}});
+    timelineMedia.installImageProvider(engine);
 #ifdef Q_OS_WIN
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreated, &engine, [](QObject *root) {
         if (auto *window = qobject_cast<QWindow *>(root)) {
@@ -101,7 +105,7 @@ static void configureEngine(QQmlApplicationEngine &engine, ProjectStore &project
 
 /** Watches local QML sources and swaps the preview after a successful reload. */
 static int runLivePreview(QGuiApplication &application, const QDir &source, ProjectStore &projects,
-                          MediaPreview &preview)
+                          MediaPreview &preview, TimelineMedia &timelineMedia)
 {
     std::unique_ptr<QQmlApplicationEngine> engine;
     QFileSystemWatcher watcher;
@@ -125,7 +129,7 @@ static int runLivePreview(QGuiApplication &application, const QDir &source, Proj
     const auto refresh = [&] {
         watchSources();
         auto candidate = std::make_unique<QQmlApplicationEngine>();
-        configureEngine(*candidate, projects, preview);
+        configureEngine(*candidate, projects, preview, timelineMedia);
         candidate->load(QUrl::fromLocalFile(source.absoluteFilePath("Main.qml")));
         if (candidate->rootObjects().isEmpty())
             return;
@@ -172,17 +176,19 @@ int main(int argc, char *argv[])
     const QDir appData(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation));
     ProjectStore projects(appData.filePath("projects"));
     MediaPreview preview(projects);
+    TimelineMedia timelineMedia(projects);
     QQmlEngine::setObjectOwnership(&projects, QQmlEngine::CppOwnership);
     QQmlEngine::setObjectOwnership(&preview, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(&timelineMedia, QQmlEngine::CppOwnership);
 
 #ifndef NDEBUG
     const QString qmlDirectory = qEnvironmentVariable("QURANCAPTION_QML_DIR");
     if (!qmlDirectory.isEmpty())
-        return runLivePreview(application, QDir(qmlDirectory), projects, preview);
+        return runLivePreview(application, QDir(qmlDirectory), projects, preview, timelineMedia);
 #endif
 
     QQmlApplicationEngine engine;
-    configureEngine(engine, projects, preview);
+    configureEngine(engine, projects, preview, timelineMedia);
     engine.loadFromModule("QuranCaption", "Main");
 
     if (engine.rootObjects().isEmpty())

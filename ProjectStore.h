@@ -47,13 +47,43 @@ public:
     Q_INVOKABLE QUrl assetUrl(const QString &assetId) const;
     /** Places the asset's primary streams at the timeline cursor. */
     Q_INVOKABLE bool insertAsset(const QString &assetId, qint64 atUs);
-    /** Moves an occurrence and any linked companion, optionally to a different lane. */
+    /** Projects a bin or clip drop, including any new destination lane, without saving. */
+    Q_INVOKABLE QVariantMap previewDrop(const QString &sourceId, bool fromBin, qint64 atUs,
+                                         const QString &trackId, const QString &newTrack,
+                                         const QVariantList &selection = {}) const;
+    /** Commits the same drop projection as a single undoable timeline edit. */
+    Q_INVOKABLE bool dropOnTimeline(const QString &sourceId, bool fromBin, qint64 atUs,
+                                     const QString &trackId, const QString &newTrack,
+                                     const QVariantList &selection = {});
+    /** Projects an overwrite move without changing the saved timeline. */
+    Q_INVOKABLE QVariantList previewMove(const QString &clipId, qint64 inUs, const QString &trackId) const;
+    /** Moves an occurrence and its linked companion, overwriting only the destination ranges. */
     Q_INVOKABLE bool moveClip(const QString &clipId, qint64 inUs, const QString &trackId = {});
-    /** Returns the legal timeline positions for an edge, or an empty map for a missing clip. */
-    Q_INVOKABLE QVariantMap trimBounds(const QString &clipId, bool fromStart) const;
-    /** Trims one edge of an occurrence and any linked companion. */
-    Q_INVOKABLE bool trimClip(const QString &clipId, bool fromStart, qint64 timeUs);
-    /** Removes the occurrence's link while retaining both clips. */
+    /** Appends an empty track for the given media kind. */
+    Q_INVOKABLE bool addTrack(const QString &kind);
+    /** Moves a track one visible row within its media group. */
+    Q_INVOKABLE bool moveTrack(const QString &trackId, int direction);
+    /** Deletes a track, its own occurrences, and any links to them. */
+    Q_INVOKABLE bool removeTrack(const QString &trackId);
+    /** Saves a nonempty name that differs from every other displayed track name. */
+    Q_INVOKABLE bool renameTrack(const QString &trackId, const QString &name);
+    /** Returns the custom or numbered display name of a track. */
+    Q_INVOKABLE QString trackName(const QString &trackId) const;
+    /** Returns the legal positions and affected clips for an edge. */
+    Q_INVOKABLE QVariantMap trimBounds(const QString &clipId, bool fromStart,
+                                       const QVariantList &selection = {}) const;
+    /** Trims an edge, applying the same delta to any companion sharing the edit. */
+    Q_INVOKABLE bool trimClip(const QString &clipId, bool fromStart, qint64 timeUs,
+                              const QVariantList &selection = {});
+    /** Deletes an occurrence and its linked companion, if any. */
+    Q_INVOKABLE bool removeClip(const QString &clipId);
+    /** Deletes the selected occurrences and all of their linked companions. */
+    Q_INVOKABLE bool removeClips(const QVariantList &selection);
+    /** Returns the available link action for a selection, or an empty string. */
+    Q_INVOKABLE QString clipLinkAction(const QVariantList &selection) const;
+    /** Links the selection together or removes its existing common link. */
+    Q_INVOKABLE bool toggleClipLink(const QVariantList &selection);
+    /** Removes the occurrence's link while retaining its clips. */
     Q_INVOKABLE bool unlinkClip(const QString &clipId);
     /** Saves the previous state of the open project as a new revision. */
     Q_INVOKABLE bool undo();

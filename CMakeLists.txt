@@ -5,7 +5,10 @@ project(QuranCaption VERSION 4.0.0 LANGUAGES CXX)
 find_package(Qt6 6.8 REQUIRED COMPONENTS Quick QuickControls2 Multimedia LinguistTools)
 qt_standard_project_setup(REQUIRES 6.8)
 
-qt_add_executable(qurancaption main.cpp ProjectStore.cpp ProjectStore.h MediaImport.cpp MediaPreview.cpp MediaPreview.h)
+qt_add_executable(qurancaption main.cpp
+    ProjectStore.cpp ProjectStore.h MediaImport.cpp
+    MediaPreview.cpp MediaPreview.h TimelineMedia.cpp TimelineMedia.h
+)
 set_target_properties(qurancaption PROPERTIES
     WIN32_EXECUTABLE TRUE
     MACOSX_BUNDLE TRUE
@@ -25,7 +28,8 @@ qt_add_qml_module(qurancaption
         AppTheme.qml Main.qml EditorView.qml
         EditorPanel.qml EditorPanelHeading.qml
         MediaBin.qml ProgramMonitor.qml ProjectInspector.qml
-        TimelineView.qml TimelineClip.qml
+        TimelineView.qml TimelineClip.qml TimelineClipMedia.qml
+        TimelineTrackHeader.qml TimelineMovePreview.qml TimelineContextMenus.qml TimelineSelection.qml
     DEPENDENCIES QtMultimedia
     RESOURCES
         assets/quran-caption.png

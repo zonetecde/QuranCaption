@@ -99,6 +99,50 @@
             <source />
             <translation>Program monitor</translation>
         </message>
+        <message id="editor.timeline.addAudioTrack">
+            <source />
+            <translation>Add Audio Track</translation>
+        </message>
+        <message id="editor.timeline.addVideoTrack">
+            <source />
+            <translation>Add Video Track</translation>
+        </message>
+        <message id="editor.timeline.audioNumbered">
+            <source />
+            <translation>Audio %1</translation>
+        </message>
+        <message id="editor.timeline.deleteClip">
+            <source />
+            <translation>Delete Clip</translation>
+        </message>
+        <message id="editor.timeline.deleteTrack">
+            <source />
+            <translation>Delete Track</translation>
+        </message>
+        <message id="editor.timeline.moveTrackUp">
+            <source />
+            <translation>Move Track Up</translation>
+        </message>
+        <message id="editor.timeline.moveTrackDown">
+            <source />
+            <translation>Move Track Down</translation>
+        </message>
+        <message id="editor.timeline.newTrack">
+            <source />
+            <translation>New %1</translation>
+        </message>
+        <message id="editor.timeline.renameTrack">
+            <source />
+            <translation>Rename Track</translation>
+        </message>
+        <message id="editor.timeline.tracks">
+            <source />
+            <translation>Tracks</translation>
+        </message>
+        <message id="editor.timeline.videoNumbered">
+            <source />
+            <translation>Video %1</translation>
+        </message>
         <message id="editor.timeline.audio">
             <source />
             <translation>Audio</translation>
@@ -118,6 +162,14 @@
         <message id="editor.timeline.title">
             <source />
             <translation>Timeline</translation>
+        </message>
+        <message id="editor.timeline.link">
+            <source />
+            <translation>Link</translation>
+        </message>
+        <message id="editor.timeline.deleteSelectedClips">
+            <source />
+            <translation>Delete Clips</translation>
         </message>
         <message id="editor.timeline.unlink">
             <source />

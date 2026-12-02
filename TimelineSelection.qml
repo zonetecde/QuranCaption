@@ -1,0 +1,75 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+
+QtObject {
+    id: selection
+
+    required property var store
+    required property var clipsById
+    required property var links
+
+    property var explicitIds: []
+    readonly property var clipIds: explicitIds.filter(id => Boolean(clipsById[id]))
+    readonly property var groupsByClip: {
+        const byClip = Object.create(null)
+        for (const link of links) {
+            const members = Array.from(link.clipIds || [link.audioClipId, link.videoClipId])
+            for (const id of members)
+                byClip[id] = members
+        }
+        return byClip
+    }
+    readonly property var selectedById: {
+        const selected = Object.create(null)
+        for (const id of clipIds) {
+            for (const member of membersOf(id))
+                selected[member] = true
+        }
+        return selected
+    }
+    readonly property string linkAction: links && clipIds.length ? store.clipLinkAction(clipIds) : ""
+
+    /**
+     * Finds the linked selection unit for a clip.
+     * @param {string} clipId The clip occurrence.
+     * @returns {Array<string>} All included members, including the clip itself.
+     */
+    function membersOf(clipId) {
+        return groupsByClip[clipId] || [clipId]
+    }
+
+    /**
+     * Selects a clip or toggles its linked group with a modifier.
+     * @param {string} clipId The clip occurrence.
+     * @param {boolean} additive Whether the selection should be toggled.
+     * @param {boolean} preserve Whether pressing an existing selection should retain it.
+     */
+    function select(clipId, additive, preserve) {
+        if (additive) {
+            const group = membersOf(clipId)
+            explicitIds = selectedById[clipId]
+                ? clipIds.filter(id => !group.includes(id)) : clipIds.concat(clipId)
+        } else if (!preserve || !selectedById[clipId]) {
+            explicitIds = [clipId]
+        }
+    }
+
+    /** Clears the selection without changing project history. */
+    function clear() {
+        explicitIds = []
+    }
+
+    /** Deletes the current selection and its linked clips in one operation. */
+    function remove() {
+        if (clipIds.length && store.removeClips(clipIds))
+            clear()
+    }
+
+    /** Toggles the shared link and keeps the selected clips available for the next command. */
+    function toggleLink() {
+        const retained = Object.keys(selectedById)
+        if (linkAction && store.toggleClipLink(clipIds))
+            explicitIds = retained
+    }
+}

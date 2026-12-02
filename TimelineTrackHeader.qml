@@ -1,0 +1,84 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Controls
+
+Rectangle {
+    id: header
+    required property var theme
+    required property var store
+    required property string trackId
+    required property string trackName
+    required property bool dropTarget
+
+    readonly property bool editing: nameInput.visible
+    signal renameRequested()
+    signal renameStarted()
+
+    objectName: "timelineTrack-" + trackId
+    color: dropTarget ? theme.elevated : theme.surface
+    border.color: dropTarget ? theme.accent : theme.line
+    clip: true
+    Accessible.role: trackId ? Accessible.Button : Accessible.StaticText
+    Accessible.name: trackName
+    Accessible.onPressAction: header.renameRequested()
+
+    /** Opens the inline track-name editor and selects the existing label. */
+    function beginRename() {
+        if (!trackId)
+            return
+        renameStarted()
+        nameInput.text = trackName
+        nameInput.visible = true
+        nameInput.forceActiveFocus()
+        nameInput.selectAll()
+    }
+
+    Label {
+        anchors.fill: parent
+        leftPadding: 8
+        rightPadding: 5
+        verticalAlignment: Text.AlignVCenter
+        color: header.dropTarget ? header.theme.text : header.theme.muted
+        elide: Text.ElideRight
+        text: header.trackName
+        visible: !nameInput.visible
+
+        MouseArea {
+            anchors.fill: parent
+            enabled: Boolean(header.trackId)
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
+            onDoubleClicked: mouse => {
+                if (mouse.button === Qt.LeftButton)
+                    header.beginRename()
+            }
+            onClicked: mouse => {
+                if (mouse.button === Qt.RightButton)
+                    header.renameRequested()
+            }
+            onPressAndHold: mouse => {
+                if (mouse.button === Qt.LeftButton)
+                    header.renameRequested()
+            }
+        }
+    }
+
+    TextField {
+        id: nameInput
+        objectName: "timelineTrackName-" + header.trackId
+        anchors.fill: parent
+        anchors.margins: 1
+        visible: false
+        selectByMouse: true
+        Accessible.name: qsTrId("editor.timeline.renameTrack")
+        onAccepted: {
+            if (header.store.renameTrack(header.trackId, text))
+                visible = false
+        }
+        onActiveFocusChanged: {
+            if (!activeFocus)
+                visible = false
+        }
+        Keys.onEscapePressed: visible = false
+    }
+}

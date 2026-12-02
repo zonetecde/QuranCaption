@@ -11,6 +11,7 @@ Item {
     required property var store
     required property var preview
     required property var theme
+    property var timelineMedia: null
 
     readonly property bool compact: width < 800 || height < 420
     readonly property bool sideBySide: compact && width >= 600 && width > height * 1.35
@@ -36,6 +37,30 @@ Item {
         enabled: editor.shortcutsAvailable && Boolean(mediaBin.selectedAsset)
         autoRepeat: false
         onActivated: mediaBin.insertAtPlayhead()
+    }
+
+    Shortcut {
+        id: deleteShortcut
+        sequence: "Delete"
+        enabled: editor.shortcutsAvailable && timeline.hasClipSelection
+        autoRepeat: false
+        onActivated: timeline.deleteSelectedClip()
+    }
+
+    Shortcut {
+        id: backspaceShortcut
+        sequence: "Backspace"
+        enabled: deleteShortcut.enabled
+        autoRepeat: false
+        onActivated: timeline.deleteSelectedClip()
+    }
+
+    Shortcut {
+        id: linkShortcut
+        sequence: "U"
+        enabled: editor.shortcutsAvailable && Boolean(timeline.clipLinkAction)
+        autoRepeat: false
+        onActivated: timeline.toggleClipLink()
     }
 
     component WorkspaceTab: TabButton {
@@ -101,12 +126,16 @@ Item {
                 onAssetDragged: (asset, scenePosition) => {
                     editor.draggedAsset = asset
                     editor.dragPosition = editor.mapFromItem(null, scenePosition.x, scenePosition.y)
+                    timeline.previewAssetDrop(asset, scenePosition)
                 }
                 onAssetDropped: (assetId, scenePosition) => {
                     editor.draggedAsset = null
                     timeline.dropAsset(assetId, scenePosition)
                 }
-                onAssetDragCanceled: editor.draggedAsset = null
+                onAssetDragCanceled: {
+                    editor.draggedAsset = null
+                    timeline.cancelAssetDrop()
+                }
             }
 
             ProgramMonitor {
@@ -138,6 +167,12 @@ Item {
 
             TimelineView {
                 id: timeline
+                linkSequence: linkShortcut.sequence
+                deleteSequence: deleteShortcut.sequence
+                backspaceSequence: backspaceShortcut.sequence
+                linkShortcutText: linkShortcut.nativeText
+                deleteShortcutText: deleteShortcut.nativeText + " / " + backspaceShortcut.nativeText
+                timelineMedia: editor.timelineMedia
                 Layout.row: editor.sideBySide ? 0 : 1
                 Layout.column: editor.sideBySide ? 1 : 0
                 Layout.columnSpan: editor.compact ? 1 : 3

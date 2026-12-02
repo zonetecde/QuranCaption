@@ -13,17 +13,24 @@ Rectangle {
     required property var store
     required property bool compact
     required property bool selected
+    required property var selectionIds
     required property int editEdge
     required property real offsetUs
     required property Item pointerRegion
     required property real pointerBoundaryX
     required property int gutterWidth
     required property real pixelsPerSecond
+    required property var timelineMedia
+    required property real sourceDurationUs
+    required property real viewportStartUs
+    required property real viewportEndUs
+    required property bool inViewport
 
-    signal selectedByUser()
+    signal selectedByUser(bool additive, bool preserve)
     signal contextRequested(point scenePosition)
-    signal draftChanged(int edge, real deltaUs)
-    signal editCommitted(int edge, real deltaUs, real contentY)
+    signal draftChanged(int edge, real deltaUs, point contentPosition, bool movedVertically, var clipIds)
+    signal draftFinished()
+    signal editCommitted(int edge, real deltaUs, point contentPosition, bool movedVertically)
 
     readonly property real startUs: editEdge <= 0 ? Math.max(0, clipData.inUs + offsetUs) : clipData.inUs
     readonly property real endUs: editEdge >= 0 ? clipData.outUs + offsetUs : clipData.outUs
@@ -40,7 +47,7 @@ Rectangle {
     border.width: selected ? 2 : 1
     Accessible.role: Accessible.Button
     Accessible.name: clipText.text
-    Accessible.onPressAction: clipView.selectedByUser()
+    Accessible.onPressAction: clipView.selectedByUser(false, false)
 
     component ClipGesture: MouseArea {
         id: gesture
@@ -50,6 +57,8 @@ Rectangle {
         property real dragScale: 1
         property var bounds
         property bool moved: false
+        property bool toggling: false
+        property bool holdingMenu: false
 
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         preventStealing: true
@@ -74,25 +83,29 @@ Rectangle {
                 mouse.accepted = false
                 return
             }
-            clipView.selectedByUser()
+            toggling = mouse.button === Qt.LeftButton && Boolean(mouse.modifiers & Qt.ControlModifier)
+            clipView.selectedByUser(toggling, true)
             moved = false
-            if (mouse.button !== Qt.LeftButton)
+            holdingMenu = false
+            if (mouse.button !== Qt.LeftButton || toggling)
                 return
             if (edge !== 0)
-                bounds = clipView.store.trimBounds(clipView.clipData.id, edge < 0)
+                bounds = clipView.store.trimBounds(clipView.clipData.id, edge < 0, clipView.selectionIds)
             pressPoint = point
             dragScale = clipView.pixelsPerSecond
         }
 
         onPositionChanged: mouse => {
-            if (!(pressedButtons & Qt.LeftButton))
+            if (toggling || !(pressedButtons & Qt.LeftButton))
                 return
             const point = mapToItem(clipView.pointerRegion, mouse.x, mouse.y)
             const delta = point.x - pressPoint.x
             const distance = edge === 0 ? Math.hypot(delta, point.y - pressPoint.y) : Math.abs(delta)
             moved = moved || distance >= 6
-            if (moved)
-                clipView.draftChanged(edge, deltaAt(point.x))
+            if (moved) {
+                const clipIds = edge === 0 ? [] : (bounds?.clipIds || [clipView.clipData.id])
+                clipView.draftChanged(edge, deltaAt(point.x), point, Math.abs(point.y - pressPoint.y) >= 6, clipIds)
+            }
         }
 
         onReleased: mouse => {
@@ -100,31 +113,61 @@ Rectangle {
                 return
             const point = mapToItem(clipView.pointerRegion, mouse.x, mouse.y)
             const deltaUs = deltaAt(point.x)
-            clipView.draftChanged(edge, 0)
-            if (edge === 0 || deltaUs !== 0)
-                clipView.editCommitted(edge, deltaUs, point.y)
+            if (edge === 0) {
+                clipView.editCommitted(edge, deltaUs, point, Math.abs(point.y - pressPoint.y) >= 6)
+            } else {
+                clipView.draftFinished()
+                if (deltaUs !== 0)
+                    clipView.editCommitted(edge, deltaUs, point, false)
+            }
         }
-        onCanceled: clipView.draftChanged(edge, 0)
+        onCanceled: clipView.draftFinished()
 
         onClicked: mouse => {
             if (mouse.button === Qt.RightButton)
                 clipView.contextRequested(mapToItem(null, mouse.x, mouse.y))
+            else if (!toggling && !moved && !holdingMenu)
+                clipView.selectedByUser(false, false)
         }
         onPressAndHold: mouse => {
-            if (mouse.button === Qt.LeftButton && !moved)
+            if (mouse.button === Qt.LeftButton && !moved && !toggling) {
+                holdingMenu = true
                 clipView.contextRequested(mapToItem(null, mouse.x, mouse.y))
+            }
         }
+    }
+
+    TimelineClipMedia {
+        anchors.fill: parent
+        anchors.margins: 2
+        media: clipView.timelineMedia
+        kind: clipView.kind
+        assetId: clipView.clipData.assetId
+        sourceDurationUs: clipView.sourceDurationUs
+        sourceStartUs: (clipView.clipData.sourceInUs || 0) + clipView.startUs - clipView.clipData.inUs
+        clipStartUs: clipView.startUs
+        clipEndUs: clipView.endUs
+        viewportStartUs: clipView.viewportStartUs
+        viewportEndUs: clipView.viewportEndUs
+        pixelsPerSecond: clipView.pixelsPerSecond
+        waveformColor: clipView.theme.accent
+        inViewport: clipView.inViewport && clipView.opacity > 0
     }
 
     Label {
         id: clipText
-        anchors.fill: parent
+        anchors.top: parent.top
+        anchors.topMargin: 1
+        anchors.left: parent.left
         anchors.leftMargin: clipView.handleWidth + 2
-        anchors.rightMargin: clipView.handleWidth + 2
+        width: Math.max(0, Math.min(implicitWidth, clipView.width - 2 * anchors.leftMargin))
+        leftPadding: 3
+        rightPadding: 3
         text: clipView.assetName
-        verticalAlignment: Text.AlignVCenter
+        font.pixelSize: 11
         color: clipView.theme.text
         elide: Text.ElideRight
+        background: Rectangle { color: Qt.rgba(0.04, 0.06, 0.08, 0.7); radius: 2 }
     }
 
     ClipGesture {

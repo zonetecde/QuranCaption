@@ -9,6 +9,7 @@ ApplicationWindow {
 
     required property var store
     required property var preview
+    property var timelineMedia: null
     readonly property bool compact: width < 800
     readonly property bool mobile: Qt.platform.os === "android" || Qt.platform.os === "ios"
     readonly property bool customTitleBar: Qt.platform.os === "windows"
@@ -541,6 +542,7 @@ ApplicationWindow {
             project: window.store.currentProject
             store: window.store
             preview: window.preview
+            timelineMedia: window.timelineMedia
             shortcutsEnabled: !creation.visible && !projectMenu.visible
             theme: window.theme
         }

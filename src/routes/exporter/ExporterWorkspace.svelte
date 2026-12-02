@@ -63,6 +63,7 @@
 		rasterizeAndroidOverlay,
 		runAndroidCapturePipeline
 	} from './AndroidExport';
+	import { ExportMediaInputBuilder } from './ExportMediaInputBuilder';
 	import {
 		ClipWithTranslation,
 		CustomClip,
@@ -121,13 +122,6 @@
 	let notificationUpdateRunning = false;
 	let notificationCancellationCheckRunning = false;
 	let pendingNotificationUpdate: { progress: number; state: ExportState } | null = null;
-	type ExportVideoInput = {
-		path: string;
-		loop_until_audio_end: boolean;
-		source_start_ms?: number;
-		timeline_start_ms?: number;
-		duration_ms?: number;
-	};
 	type ExportAudioClipInput = {
 		path: string;
 		source_start_ms: number;
@@ -204,28 +198,6 @@
 				...(clip.volumePercent !== 100 && { volume_percent: clip.volumePercent })
 			}))
 		};
-	}
-
-	/**
-	 * Construit les entrées vidéo avec les offsets nécessaires aux clips trimés.
-	 * @returns {ExportVideoInput[]} Entrées vidéo pour Tauri.
-	 */
-	function getVideoExportInputs(): ExportVideoInput[] {
-		const clips = globalState.getVideoTrack.clips as AssetClip[];
-		const requiresTiming = requiresTimedAssetExport(clips);
-
-		return clips.map((clip) => {
-			const input: ExportVideoInput = {
-				path: globalState.currentProject!.content.getAssetById(clip.assetId).filePath,
-				loop_until_audio_end: clip.loopUntilAudioEnd
-			};
-			if (requiresTiming) {
-				input.source_start_ms = Math.round(clip.sourceStartTime ?? 0);
-				input.timeline_start_ms = Math.round(clip.startTime);
-				input.duration_ms = Math.round(clip.duration);
-			}
-			return input;
-		});
 	}
 
 	/**
@@ -1939,7 +1911,7 @@
 			globalState.getStyle('global', 'fade-duration')!.value as number
 		);
 		const { audios, audioClips } = getAudioExportInputs();
-		const videos = getVideoExportInputs();
+		const videos = ExportMediaInputBuilder.getVideoInputs();
 		const extension = globalState.getExportState.exportWithoutBackground
 			? globalState.getExportState.transparentExportFormat === 'webm_vp9_alpha'
 				? 'webm'
@@ -2379,7 +2351,7 @@
 		const exportFadeSettings = getExportFadeSettings();
 
 		const { audios, audioClips } = getAudioExportInputs();
-		const videos = getVideoExportInputs();
+		const videos = ExportMediaInputBuilder.getVideoInputs();
 
 		console.log(exportData!.finalFilePath);
 

@@ -5,134 +5,174 @@ limites ci-dessous. Le [format de projet](format-projet.md) fixe les noms sur di
 
 ## Dépendances et propriétaires
 
-| Module CMake proposé   | Dépend de                      | Responsabilité, sortie                                                                                                                                        |
+Ces frontières décrivent les responsabilités du code. Au jalon 01, créer les cibles de build
+nécessaires au démarrage et aux tests du socle, puis extraire une cible quand un appelant ou un test
+a besoin de cette frontière.
+
+| Responsabilité         | Dépend de                      | Propriété, sortie                                                                                                                                             |
 | ---------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | document               | STL                            | Valeurs de projet, identifiants stables, validation des références et des intervalles. Aucune fenêtre ni lecture disque.                                      |
 | edition                | document                       | Session propriétaire du document courant, commandes et révisions. Un seul écrivain, sur le fil UI.                                                            |
 | corpus                 | document                       | Résout une référence dans une lecture, fournit mots, glyphes, référence de traduction et provenance. Le téléchargement appartient à l’adaptateur fournisseur. |
 | media                  | document                       | Sonde les flux et résout un AssetId en lecteur seekable. Vignettes et enveloppes audio sont régénérables.                                                     |
-| composition            | document résolu, media         | Évalue un instant dans un instantané immuable. Produit géométrie, glyphes, ordre, opacités et positions source.                                               |
-| sortie                 | composition, media             | Horloge d’export, mixage, rasterisation, encodage, multiplexage.                                                                                              |
+| composition            | document résolu, media         | Évalue l’instantané immuable, produit les plans d’image et audio, puis rasterise et mixe pour le moniteur ou l’export.                                        |
+| sortie                 | composition                    | Horloge d’export, encodage, multiplexage et cycle de vie du fichier produit.                                                                                  |
 | stockage / plateformes | document, contrats applicatifs | JSON versionné, fichiers privés, sélection de sources, publication et partage.                                                                                |
 | presentation           | edition, services applicatifs  | Modèles Qt sur fil GUI, notifications de changements et actions. QML ne calcule aucun timing de rendu.                                                        |
 | application            | tous                           | Construit les implémentations et les injecte. Les services n’accèdent pas à une session globale.                                                              |
 
-## Contrats à introduire au fil des étapes
+## Contrats par jalon
 
-- **ProjectDocument** contient schemaVersion=1, UUID, revision, canvas (dimensions, cadence
-  rationnelle), assets, pistes ordonnées et clips. Asset contient UUID, chemin relatif privé,
-  empreinte du contenu, flux et durée. Clip contient UUID, trackId, position projet [in,out),
-  sourceIn et payload typé (audio ou vidéo avec assetId, ou sous-titre). Les deux parcours partagent
-  pistes, styles, sauvegarde et historique.
+- **ProjectDocument** démarre en 01 Socle avec `schemaVersion = 1`, UUID, révision, titre, parcours
+  d’ouverture, canevas et collections vides. En 02 Preuve média, `Asset` contient UUID, chemin
+  relatif privé, empreinte et flux. Un clip porte son UUID, sa piste, son intervalle projet
+  `[inUs,outUs)` et, selon son type, la position source et le flux média ou le texte libre. Les
+  jalons suivants activent les formes du [contrat v1](format-projet.md#vocabulaire-json) au moment
+  où chaque capacité est livrée.
 - **Fragment** contient lecture, sourate et aya (numérotation du corpus), indices de mots 0-based
   inclusifs et version de corpus. Les glyphes d’une police paginée ne servent jamais d’identifiant
-  de mot. Distinguer fragment, texte libre, formule prédéfinie et silence. Étendre par timings de
-  mots, éditions, groupes visuels, provenance et états de revue.
-- **EditSession.execute(command, expectedRevision)** renvoie revision et ensemble des IDs modifiés,
-  ou erreur typée (référence absente, bornes invalides, conflit). ImportMedia crée ressource et clip
-  en une opération. PlaceFragment refuse un fragment vide ou hors durée à l’étape 29. MoveBoundary
-  enregistre les deux voisins et traductions affectées. Construire et valider le changement complet
-  avant publication. Mémoriser les valeurs avant/après, annuler/rétablir par ID, vider la branche de
-  rétablissement après une nouvelle action. Un glisser a un état transitoire et une seule commande
-  au relâchement. Undo/redo publient eux aussi une nouvelle révision monotone.
+  de mot. Distinguer fragment, texte libre et formule prédéfinie. Étendre par timings de mots,
+  éditions, groupes visuels, provenance et états de revue.
+- **EditSession.execute(command, expectedRevision)** retourne la révision et les IDs modifiés ou une
+  erreur typée (référence absente, bornes invalides, conflit). `ImportMedia` inscrit la source
+  préparée au chutier. `PlaceMedia` crée les occurrences sélectionnées et, si les deux flux A/V sont
+  placés ensemble, leur lien dans la même transaction. Hifz prépare une seule commande pour répéter
+  les occurrences audio et textuelles sur les pistes ciblées. `PlaceFragment` refuse un fragment
+  vide ou hors durée en 03 Récitation. `MoveBoundary` enregistre les deux voisins et traductions
+  affectées. Construire et valider le changement complet avant publication. Mémoriser les valeurs
+  avant/après, annuler/rétablir par ID, vider la branche de rétablissement après une nouvelle
+  action. Un glisser a un état transitoire et une seule commande au relâchement. Undo/redo publient
+  eux aussi une nouvelle révision monotone.
 - **Session de lecture** possède position, lecture/pause, sélection, zoom et espace actif. Ce sont
-  des états de vue. Une réponse d’aligneur porte revision et IDs sources. Après modification
-  concurrente, proposer revue/recalcul avant application en une commande.
-- **AssetImporter.import(source, stop)** sonde une copie temporaire, vérifie le flux audio
-  décodable, renvoie ressource préparée. Annulation ou rejet supprime le temporaire. Promouvoir la
-  ressource avant de référencer son fichier dans un document durable. Garder les blobs encore
-  nécessaires à undo et aux exports actifs.
+  des états de vue. Les bornes Entrée/Sortie de séquence et le début du prochain sous-titre par
+  piste ont aussi cette portée. Les bornes d’un clip ajouté et la plage capturée lors de la mise en
+  file d’un rendu sont des valeurs distinctes. Une réponse d’aligneur porte revision et IDs sources.
+  Après modification concurrente, proposer revue/recalcul avant application en une commande.
+- **AssetImporter.import(source, stop)** copie en privé, calcule l’empreinte, sonde la copie et
+  vérifie la lecture d’au moins un flux pris en charge. La vérification décode un bloc PCM pour
+  l’audio, une image de présentation pour la vidéo et le raster pour une image fixe. Un autre flux
+  illisible est signalé et reste exclu des flux montables. Accepter une photo, une vidéo muette ou
+  un fichier audio seul. Annulation ou rejet supprime le temporaire. Promouvoir la ressource avant
+  de référencer son fichier dans un document durable. Garder les blobs encore nécessaires à
+  l’historique, aux exports actifs et à la génération précédente.
 - **Composition.evaluate(snapshot,t)** renvoie un FramePlan ordonné.
   **Rasterizer.draw(plan,target)** emploie la même composition pour le moniteur et le job.
   **Encoder** accepte format, cadence et PTS négociés, consomme image ou surface, retourne paquets
   ou erreur et possède une phase de drain. Cette frontière sépare logiciel de matériel. Les
   implémentations de **FileAccess** offrent sélection, ouverture en lecture et publication avec
-  résultat (localisateur durable ou échec). Android peut fournir un descripteur non seekable. Copier
-  une fois dans l’espace privé puis utiliser les mêmes lecteurs.
-- **ProjetRepository.load(id)/save(snapshot)** valide puis rend une valeur ou une erreur structurée
-  incluant le champ en cause. **ExportJob.start(snapshot,range,preset,destination)** possède les
-  ressources jusqu’à un seul résultat final. Interroger les capacités avant d’accepter le job. QML
-  appelle des méthodes de contrôleur, observe ClipListModel (id, piste, in/out, référence, état),
-  AssetListModel et JobModel (phase, fraction facultative, erreur, destination). Les workers passent
-  des valeurs immuables par signaux en file. Aucun QObject graphique partagé entre threads.
+  résultat (localisateur durable ou échec). Android peut fournir un descripteur sans accès direct à
+  une position. L’import en fait une copie privée et le moteur lit cette copie avec les mêmes
+  lecteurs sur chaque plateforme.
+- **ProjectRepository.load(id)/save(snapshot)** valide puis rend une valeur ou une erreur structurée
+  incluant le champ en cause. Dès 02 Preuve média,
+  **ExportJob.start(snapshot,range,preset,destination)** possède les ressources jusqu’à un seul
+  résultat final. Interroger les capacités avant d’accepter le job. QML appelle des méthodes de
+  contrôleur, observe ClipListModel (id, piste, in/out, référence, état), AssetListModel et JobModel
+  (phase, fraction facultative, erreur, destination). Les workers passent des valeurs immuables par
+  signaux en file. Aucun QObject graphique partagé entre threads.
 
 ## Un document pour la récitation et la parole
 
 Le manifeste v1 enregistre `initialWorkflow = recitation | captionVideo` comme préférence
 d’ouverture. Un preset facultatif (khutba, cours, poème) initialise des réglages. La validation
-autorise toujours les deux types de sous-titres dans un projet. Pour un manifeste sans préférence,
-ouvrir sur les outils de récitation historiques et conserver tous les clips.
+autorise les deux types de sous-titres dans un projet dès 03 Récitation. Pour un manifeste sans
+préférence, ouvrir sur les outils de récitation historiques et conserver tous les clips.
 
 `SubtitleClip {id, inUs, outUs, styleId, content, translations[]}` partage sélection, rognage,
 styles et commandes. Son contenu est une union discriminée : `FreeText {text, language}` accepte la
 saisie Unicode ; `QuranFragment {reading, surah, ayah, firstWord, lastWord, corpusVersion}` désigne
-la plage canonique. Pour un extrait publié, conserver édition, version, aya de correspondance et
-bornes dans les unités de cette édition ; pour une traduction libre, conserver texte, langue et
-provenance. Changer la police ou les bornes temporelles ne modifie aucun contenu. Après scission,
-rattacher uniquement le clip sélectionné ; conserver son ID, ses temps et son style. L’inverse de la
-commande restaure le texte libre original et ses traductions. Une citation ordinaire peut annoter
-une plage de texte libre sans acquérir de référence coranique.
+la plage canonique. Une interruption d’affichage est un intervalle sans clip sur la piste. La revue
+peut signaler une absence à vérifier ou un silence déjà confirmé. `presetFormula` résout une formule
+versionnée sans référence d’āya. L’introduction audio utilise des occurrences média ordinaires et
+décale les éléments concernés par une commande réversible. Pour un extrait publié, conserver
+édition, version, aya de correspondance et bornes dans les unités de cette édition ; pour une
+traduction libre, conserver texte, langue et provenance. Changer la police ou les bornes temporelles
+ne modifie aucun contenu. Après scission, rattacher uniquement le clip sélectionné ; conserver son
+ID, ses temps et son style. L’inverse de la commande restaure le texte libre original et ses
+traductions. Une citation ordinaire peut annoter une plage de texte libre sans acquérir de référence
+coranique.
 
 En amont du rendu, le constructeur de snapshot transforme les clips en **ResolvedSubtitle** (temps,
 runs de texte, direction, police et style). Pour FreeText il utilise directement le texte. Il ouvre
 le fournisseur de corpus à la première référence coranique seulement, résout mots et traduction puis
-fige les runs et leurs versions pour le job. Invalider les résultats affectés par une modification
-d’édition, de lecture ou de plage. Un fragment non résolu indique l’ID concerné et bloque la sortie
-de la plage affectée. Composition et export consomment les mêmes valeurs résolues sans dépendance au
-corpus. L’ouverture, le seek et l’export d’un projet entièrement libre doivent réussir avec le
-fournisseur de corpus désactivé.
+fige les runs et leurs versions pour le job. Le paquet d’installation du jalon 03 fournit au moins
+les données et polices versionnées nécessaires à la recette hors ligne, avec les droits de
+redistribution vérifiés. Le manifeste du corpus ou de l’édition expose sa version et le résolveur
+vérifie celle que le projet a épinglée. Invalider les résultats affectés par une modification
+d’édition, de lecture ou de plage. Une référence requise encore non résolue indique l’ID du clip et
+bloque la sortie de la plage affectée. Composition et export consomment les mêmes valeurs résolues
+sans dépendance au corpus. L’ouverture, le seek et l’export d’un projet dont tous les sous-titres
+sont libres doivent réussir avec le fournisseur de corpus désactivé.
 
-À partir de l’étape 41, transcription, correction, traduction et détection renvoient des
-**propositions** (révision de départ, identités et empreintes des sources, intervalle, valeur
-proposée, provenance, éventuelle incertitude). Le fil UI permet d’écouter, de corriger, de refuser
-ou d’accepter par ligne. Revalider références, source et absence de conflit à l’application. Une
-seule transaction applique le sous-ensemble accepté ; annulation, résultat périmé ou refus laissent
-les clips intacts.
+La continuité visuelle est une règle de composition persistée par projet, indépendante pour l’arabe
+et chaque édition de traduction. Par défaut, le moteur prolonge l’affichage du même contenu sur deux
+clips adjacents compatibles. Comparer le texte logique résolu, la cible et la présentation
+effective. Une rupture temporelle ou un changement visible de style clôt le groupe. Le mode « Même
+passage continu » peut assembler les unités contiguës, non dupliquées et compatibles d’une même
+occurrence de verset. Une exception de groupe explicite suit les mêmes contraintes de cohérence.
+L’évaluation conserve le clip, le mot actif et ses temps à chaque PTS. Les sorties de texte standard
+restent fondées sur les clips éditables.
+
+Pour Hifz, construire un plan unique de répétitions, groupes, pauses et décalage d’aval. À chaque
+répétition correspondent des occurrences audio et textuelles avec de nouveaux IDs et les mêmes
+références, corrections, éditions et temps de mots relatifs aux portions répétées. Réutiliser les
+sources, laisser les pauses vides et valider avant tout changement les pistes verrouillées,
+collisions et liens A/V concernés. Prévisualiser l’ordre et la durée totale. Après application, les
+clips restent éditables et l’annulation rétablit l’ensemble en une transaction.
+
+**Garder uniquement la sélection** conserve la plage `[entrée,sortie)` sur toutes les pistes de la
+séquence. Appliquer les règles de coupe existantes aux clips qui traversent les bornes, retirer les
+clips et repères extérieurs et recaler les temps conservés en soustrayant l’entrée. Les vides
+intérieurs, les écarts entre pistes et les décalages source de la partie gardée restent cohérents.
+Les médias source restent dans le chutier. Valider le plan complet avant de modifier le projet. Si
+une piste verrouillée est affectée ou qu’un fragment coranique demande une décision sur sa frontière
+de mots, afficher la cause et garder le montage intact jusqu’à résolution. Une commande d’historique
+couvre toute l’opération.
+
+En 05 Assistance, transcription, correction, traduction et détection renvoient des **propositions**
+(révision de départ, identités et empreintes des sources, intervalle, valeur proposée, provenance,
+éventuelle incertitude). Le fil UI permet d’écouter, de corriger ou de refuser par ligne.
+L’acceptation regroupe les lignes interdépendantes. Revalider références, source et absence de
+conflit à l’application. Une seule transaction applique le sous-ensemble accepté. Une annulation, un
+résultat périmé ou un refus laissent les clips intacts.
 
 ## Temps
 
-Proposition : int64 signé en microsecondes, intervalles [début,fin), aucune durée négative.
-Conversion depuis PTS et timebase rationnelle par multiplication/division entière élargie. Pour
-l’image n à cadence p/q évaluer floor(n × q × 1 000 000 / p), en partant du début de plage. Émettre
-tant que cet instant précède la fin. Index audio de frontière = ceil(t × fréquence / 1 000 000),
-plages d’échantillons adjacentes disjointes. Retime source par rapport à sourceIn et vitesse
-rationnelle, boucle modulo durée positive après trim. Sélection vidéo VFR par PTS de présentation
-englobant cet instant, seek à l’image clé antérieure puis décodage. En aperçu, position issue des
-échantillons effectivement joués, compteur monotone sans audio. Seek vide les files et incrémente
-une génération pour ignorer les retours périmés. L’export avance par indices absolus, indépendamment
-du temps mural. À la jonction exacte le nouveau clip est actif. Les étiquettes de timecode arrondies
-sont uniquement affichées.
+Le moteur représente le temps en microsecondes sur un `int64` signé et les intervalles en
+`[début,fin)`. Les positions projet et les décalages source persistés sont non négatifs. Pour
+l’image `n` à cadence `p/q`, évaluer l’instant projet `début + floor(n × q × 1 000 000 / p)`.
+Émettre tant que cet instant précède la fin. Pour une frontière audio `t` mesurée depuis l’origine
+de la grille audio utilisée, prendre `ceil(t × fréquence / 1 000 000)`. Utiliser la même grille pour
+les plages adjacentes et affecter l’échantillon de frontière à droite. En export discontinu, la
+grille de sortie est commune à toutes les plages. Appliquer la vitesse rationnelle au décalage
+depuis le début du clip puis ajouter `sourceInUs`. Une boucle utilise le modulo de la durée source
+positive disponible après trim. La vidéo VFR choisit l’image dont l’intervalle de présentation
+contient l’instant source, après recherche de l’image clé antérieure et décodage. En aperçu, les
+échantillons effectivement joués déterminent la position. Sans audio, utiliser un compteur monotone.
+Un seek vide les files et incrémente une génération pour ignorer les retours périmés. L’export
+avance par indices absolus, indépendamment du temps mural. À la jonction exacte le nouveau clip est
+actif. Les étiquettes de timecode arrondies sont uniquement affichées.
 
 ## Stockage et reprise
 
 Répertoire privé par UUID, document JSON UTF-8, sous-dossier assets, cache évictable externe. Le
-[contrat v1](format-projet.md) fixe les clés persistées, les références de flux, leurs valeurs par
-défaut et deux manifestes complets. Séparer préférences, clés fournisseur et état du projet. À
-l’ouverture, prendre un verrou d’écriture, valider version, liens et unicité des IDs. Ouvrir une
-seconde instance en lecture seule. Ressource manquante : emplacement réservé, relier par empreinte,
-bloquer les exports affectés.
+[contrat v1](format-projet.md) fixe le manifeste minimal et les clés activées par les jalons
+suivants. Séparer préférences, clés fournisseur et état du projet. À l’ouverture, prendre un verrou
+d’écriture, valider version, liens et unicité des IDs. Ouvrir une seconde instance en lecture seule.
+Ressource manquante : emplacement réservé, relier par empreinte, bloquer les exports affectés.
 
-Sauvegarde manuelle et automatique après commande validée, regroupement court (cible 1 s), immédiate
-à la suspension si possible. Un écrivain sérialise les snapshots en ordre de révision. Écrire dans
-le même volume, synchroniser puis remplacer atomiquement le manifeste, garder la précédente version
-valide. Marquer enregistré seulement après succès pour la révision écrite. Une panne peut perdre les
-gestes depuis le dernier checkpoint. Au redémarrage comparer manifeste et sauvegarde validés,
-proposer date et révision récupérables, ignorer le temporaire incomplet. Échec disque plein conserve
-l’état sale. Ne nettoyer les orphelins qu’après validation d’un manifeste récupérable. Une migration
-N→N+1 produit une copie, relue avant bascule. Version future : préserver le fichier et expliquer la
-version requise.
-
-## Import V3 ultérieur
-
-Manifeste V4 à l’étape 05. À l’étape 53, importer JSON individuel, backup historique/tableau ou
-version 2 avec lots, et paquet avec médias/images/polices (D, src/lib/services/ProjectService.ts,
-parseProjectsBackup et ProjectPackageManifest). Lire dans une zone temporaire, limiter tailles,
-refuser chemins sortants, créer de nouveaux UUID et une table de correspondance. Convertir unités,
-classes CustomText/CustomClip, index de mots, éditions et styles par ID. Pour chaque famille de
-clips confronter les tests de frontière à l’aperçu V3 avant de décider l’ajout d’une milliseconde à
-une fin inclusive. Traduire la sentinelle image de durée zéro en fond de projet. Préserver les
-données inconnues en métadonnées et produire un rapport par élément non représentable. Ouvrir la
-copie seulement après contrôle des références. Jamais d’écriture dans la source.
+Le jalon 01 Socle vérifie la sauvegarde atomique et la récupération après interruption. Le jalon 02
+Preuve média vérifie la réouverture du montage avant le premier export. Le jalon 06 Échange de
+projets V4 couvre la relocalisation des ressources et la copie entre appareils. Sauvegarder
+manuellement ou automatiquement après commande validée, avec un regroupement court (cible 1 s), ou
+immédiatement à la suspension si possible. Un écrivain sérialise les instantanés en ordre de
+révision. Écrire dans le même volume, synchroniser puis remplacer atomiquement le manifeste en
+gardant la précédente version valide. Marquer enregistré seulement après succès pour la révision
+écrite. Une panne peut perdre les gestes depuis le dernier checkpoint. Au redémarrage comparer
+manifeste et sauvegarde validés, proposer date et révision récupérables, ignorer le temporaire
+incomplet. Échec disque plein conserve l’état sale. Ne nettoyer les orphelins qu’après validation
+d’un manifeste récupérable. Si la version est inconnue, préserver le fichier et expliquer la version
+requise.
 
 ## Plateformes
 
@@ -146,12 +186,15 @@ projet durable, job interrompu à relancer.
 
 ## Cas de frontière qui engagent les implémentations
 
-**Horloge.** Conserver la timebase rationnelle et les PTS originaux du média, ainsi que l’écart
-d’origine de ses flux audio et vidéo. Pour une saisie ou un PTS converti en microsecondes, arrondir
-au plus proche et résoudre l’égalité vers l’instant ultérieur. Une durée provient de la différence
-de deux positions absolues arrondies. Au montage l’aimantation reste une opération explicite de la
-session. À l’export CFR le plancher spécifié plus haut s’applique à l’évaluation de chaque image.
-Utiliser un intermédiaire élargi ou une routine de changement de base qui signale les dépassements.
+**Horloge.** La sonde conserve la base de temps rationnelle et les PTS originaux du média, ainsi que
+l’écart d’origine de ses flux audio et vidéo. `sourceInUs` est relatif au début présentable du flux
+choisi. Au premier dépôt A/V, le flux sélectionné qui commence le plus tôt s’aligne au curseur, puis
+les autres occurrences conservent leur décalage de présentation d’origine. Pour une saisie ou un PTS
+converti en microsecondes, arrondir au plus proche et résoudre l’égalité vers l’instant ultérieur.
+Une durée provient de la différence de deux positions absolues arrondies. Au montage l’aimantation
+reste une opération explicite de la session. À l’export CFR le plancher spécifié plus haut
+s’applique à l’évaluation de chaque image. Utiliser un intermédiaire élargi ou une routine de
+changement de base qui signale les dépassements.
 
 Exemple à 30000/1001 : les instants des images 0, 1, 2 valent 0, 33 366 et 66 733 µs. L’image 30 000
 commence à 1 001 000 000 µs. Ajouter 33 366 µs à chaque pas introduirait 20 ms de dérive sur cette
@@ -172,12 +215,14 @@ strictement locale peut rendre « mots non alignés » ; l’enrichissement exte
 distinct. Cette interface existe parce que deux fournisseurs peuvent réellement se substituer. Le
 document, les calculs de temps et les règles de coupe restent des types concrets.
 
-**Édition ou simple recalage.** MoveBoundary temporel préserve la traduction validée et les plages
-de mots. RepartitionWords exige deux segments adjacents de la même aya et des timings cohérents.
-Afficher l’effet par édition, conserver le texte corrigé d’origine comme brouillon et recalculer la
-plage. SplitFragment crée deux enfants, chacun reçoit sa copie indépendante à revoir. Une
-transaction couvre aussi runs de style, liens mot à mot, sélection et surcharges. Sur sélection
-multiple, ne proposer que les propriétés applicables à toutes les cibles.
+**Édition ou simple recalage.** `MoveBoundary` temporel préserve la traduction validée et les
+indices de mots. Si le début est rogné, recalculer la position relative des mots restés en place.
+Signaler les temps de mots qui sortent du clip et retirer ces temps de l’alignement actif dans la
+même commande. L’annulation les restaure. `RepartitionWords` exige deux segments adjacents de la
+même āya et des temps cohérents. Afficher l’effet par édition, conserver le texte corrigé d’origine
+comme brouillon et recalculer la plage. SplitFragment crée deux enfants, chacun reçoit sa copie
+indépendante à revoir. Une transaction couvre aussi runs de style, liens mot à mot, sélection et
+surcharges. Sur sélection multiple, ne proposer que les propriétés applicables à toutes les cibles.
 
 **Reprise durable.** Identifier chaque génération par UUID du projet, révision, version de schéma et
 empreinte du manifeste. Le worker prend un instantané immuable avant l’écriture et acquitte
@@ -189,14 +234,6 @@ au passage d’une coupure de courant est à éprouver sur chaque système de fi
 stockage privé pour l’écriture atomique, y conserver la sortie finale si une copie vers un
 fournisseur de documents échoue. [QSaveFile](https://doc.qt.io/qt-6/qsavefile.html) ·
 [Stockage partagé Android](https://developer.android.com/training/data-storage/shared/documents-files)
-
-**Import historique.** Un JSON sans assets peut rester consultable avec médias hors ligne. Pour
-relier un fichier, comparer au moins nom, flux, durée et empreinte si disponible. Une réinstallation
-Android peut révoquer un accès URI conservé. Ne transformer un chemin externe en ressource gérée
-qu’après sélection/autorisation. Rendre un rapport avec source, type reconnu, ressource manquante,
-champ ignoré, effet sur le rendu et choix de remplacement. Cas de recette : ouvrir trois variantes
-(JSON, backup/lot, .qc), interrompre avant validation, réimporter deux fois, vérifier le hachage des
-entrées avant/après et retrouver les IDs remappés dans chaque relation.
 
 ## Relation entre occurrences audio et vidéo
 

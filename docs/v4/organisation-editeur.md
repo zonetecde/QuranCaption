@@ -1,16 +1,15 @@
 # Organisation du travail et décisions de navigation
 
-Proposition pour revue. D désigne fbc2e77f, A e5326d6a, M ffa8654d. Le code V3 de main n’a pas
-changé entre D et la tête locale add72fa5 dans src et src-tauri. Sur M,
-.github/workflows/build-android.yml, étape « Checkout mobile branch », récupère mobile-qc. Cette
-procédure ne qualifie pas les écrans de transcription Minbar sur téléphone. Les adaptations mobiles
-ci-dessous sont des décisions V4 à éprouver.
+Les repères D (desktop), A (Android) et M (Minbar) désignent les commits de [l’audit](README.md).
+Dans M, l’étape « Checkout mobile branch » de `.github/workflows/build-android.yml` récupère
+`mobile-qc`. Ce workflow documente la provenance du paquet Android. La disponibilité des écrans
+Minbar reste à éprouver sur téléphone, comme les adaptations V4 décrites ici.
 
 ## Navigation logique
 
 ```mermaid
 flowchart TD
-  Accueil[Projets et lots] --> Nouveau[Choisir le parcours initial]
+  Accueil[Projets et statuts] --> Nouveau[Choisir le parcours du projet]
   Nouveau -->|Récitation| Corpus[Sous-titres • sélectionner les mots]
   Nouveau -->|Vidéo à sous-titrer| Parole[Sous-titres • saisir une phrase]
   Accueil -->|Reprendre| Montage
@@ -19,7 +18,7 @@ flowchart TD
   ProjetEditable --> Avec[Projet avec médias]
   Corpus <--> Montage[Montage • chutier, moniteur et timeline]
   Parole <--> Montage
-  Montage <--> Traductions[Traductions • édition et extraits]
+  Montage <--> Traductions[Texte • éditeur de traduction contextuel]
   Traductions <--> Revue[Revue des propositions]
   Parole <--> Revue
   Corpus <--> Revue
@@ -33,18 +32,24 @@ espace change la liste et les contrôles présentés. Changer d’espace conserv
 propositions non encore appliquées dans la session. Retour depuis une tâche restaure l’édition, le
 filtre et le clip d’origine s’il existe encore.
 
-| Capacité et contexte          | Entrée desktop                                                                                                                                                                                                                                                             | Entrée mobile et portée                                                                                                                                                                                            |
-| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| PR01–PR16, I01, lots          | Accueil pour créer/classer ; menu Projet pour sauvegarder, exporter le projet avec ou sans médias, importer une copie. Espace Lots pour CSV et suivi par projet. Compte, clés, langues, modèles, mises à jour dans Préférences.                                            | Accueil pour choisir le projet ou le lot. Menu projet pour échanges, réglages globaux depuis le menu de l’application. Modalité réservée au sélecteur système, au choix de parcours et aux opérations à confirmer. |
-| ME01–ME06, TL02, TL11         | Chutier pour importer, chercher un stock ou une récitation et relier une source. Inspecteur du clip pour trim, vitesse, gain, effets. Distinguer « retirer du montage » et « retirer du chutier et de ses occurrences ».                                                   | Médias ouvre la bibliothèque, toucher une ressource propose « insérer au curseur ». Toucher son occurrence ouvre la feuille du clip ; source et occurrence ont deux libellés distincts.                            |
-| MO01–02, TL01–10              | Transport et recherche toujours accessibles. Couper, déplacer, aimanter et annuler sont des actions directes. Hifz, décalage global et recadrage par versets passent par le menu Montage, avec résumé des pistes affectées.                                                | Transport persistant ; appui long pour actions, pincement pour zoom, saisie numérique pour bornes. Menu Outils pour opérations multi-pistes.                                                                       |
-| CO01–13, MB01–04              | Espace Sous-titres : écouter, saisir et corriger en ligne ; inspecteur des mots au clic sur une āya. Commandes « scinder au temps », « transférer des mots », « fusionner à l’affichage » explicitent trois effets distincts. Générer/réaligner depuis la sélection audio. | Liste synchronisée avec la timeline, feuille Texte ou Mots selon la ligne. Le bouton Ajouter offre toujours libre/āya. Sur texte libre, isoler le passage puis rattacher ; annuler restaure la phrase originale.   |
-| TR01–10, MB05                 | Traductions pour ajouter une édition, comparer les fragments voisins, éditer les unités, importer TXT/SRT ou demander une proposition. Le menu d’un verset y mène directement sur la bonne édition.                                                                        | Choix de langue dans l’en-tête du même espace ; afficher source et extrait ensemble, autres éditions à la demande. Les commandes de revue restent accessibles depuis la ligne.                                     |
-| ST01–10                       | Inspecteur Aspect pour cible sélectionnée, sélecteur de portée « clip / édition / projet ». Style inline sur la sélection de mots. Bibliothèque de presets depuis Aspect ; commandes de calques dans moniteur et timeline.                                                 | Feuille Aspect, choix de portée avant modification globale. Ordre des calques en liste déplaçable avec boutons monter/descendre.                                                                                   |
-| EX01–13                       | Livrer regroupe vidéo, alpha, texte, chapitres, images et données de segmentation. File commune pour progression et résultats, publier/partager depuis le résultat. Options incompatibles expliquées par capacités du périphérique.                                        | Exporter ouvre le résumé de la plage et du format ; réglages avancés en feuille, puis destination système. Revenir au projet pendant le traitement.                                                                |
-| Signe-page et réflexion, PR15 | Menu de la référence pour signet, résultat d’export pour note privée/publication. Disponibles avec contexte et compte adéquats.                                                                                                                                            | Même action dans la feuille d’āya ou de résultat, authentification au besoin.                                                                                                                                      |
+| Capacité et contexte          | Entrée desktop                                                                                                                                                               | Entrée mobile et portée                                                                                                                                                   |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PR01–PR16, I01, lots          | Accueil → choisir un parcours et retrouver les projets par recherche, tri et statut. Menu Projet pour réglages, sauvegardes et échange éditable V4.                          | Accueil et filtre de statut. Menu Projet pour les échanges. Compte, clés et moteurs dans les réglages de l’application.                                                   |
+| ME01–ME06, TL02, TL11         | Chutier → fichiers, QUA et Stock. Pinterest par défaut, Pexels/Pixabay via réglages. Le moniteur source prépare le dépôt. Inspecteur pour vitesse, gain, fondus et effets.   | Médias → insérer au curseur. Feuille du clip pour ses réglages et en-tête de piste pour le volume et le muet. Retirer du montage et retirer du chutier restent distincts. |
+| MO01–02, TL01–10              | Moniteur → Guides. Timeline → I/O, sélection des clips suivants, déplacement et coupe. Montage → Hifz prépare et applique une transformation automatique.                    | Menu Plage sur la règle, appui long et poignées. Hifz ouvre la configuration des répétitions, pauses et pistes affectées.                                                 |
+| CO01–13, MB01–04              | Texte → Sous-titres de récitation ou transcription selon le contexte. Le raccourci de début du prochain clip mémorise le curseur. Assistance sur la sélection.               | Feuille Texte ou Mots selon la ligne. Le bouton Ajouter expose la commande de début. Le rattachement à une āya utilise le sélecteur de verset.                            |
+| TR01–10, MB05                 | Texte → Traductions : éditeur d’unités et découpage assisté en récitation, édition de phrases et annotations en parole. Import SRT puis association explicite à une édition. | Feuille de traduction avec édition active, unités sélectionnables et commandes d’écoute. Passer d’une ligne à l’autre sans changer la tête de lecture.                    |
+| ST01–10                       | Inspecteur → style de piste ou d’édition, réglages du clip et copie d’attributs. Bibliothèque → modèles de titre, styles locaux et Communauté.                               | Feuille Aspect. La bibliothèque expose Mes styles et Communauté depuis la même entrée.                                                                                    |
+| EX01–13                       | Livrer → file de rendus de plages, sous-titres Unicode/QPC, chapitres par repères. Avancé → PNG par sous-titre. Lien discret vers l’éditeur externe de miniature.            | Résumé de la plage, du format et de la destination système. Ouvrir ou partager le fichier depuis le résultat.                                                             |
+| Signe-page et réflexion, PR15 | Menu Compte pour Quran ID. Actions de verset pour signet, notes privées et publication explicite de réflexion après relecture.                                               | Mêmes commandes dans la feuille d’āya, avec authentification au besoin.                                                                                                   |
 
 ## Un atelier de texte, deux autorités sur la source
+
+Le parcours Parole suit Minbar M. Les commandes de transcription, correction, réarrangement et
+détection de références sont exposées dans `SubtitlesEditorSettings.svelte`. Le service
+`AIProjectTranslationService` et ses brouillons structurés servent les phrases et citations. Le
+parcours Récitation reprend la sélection des unités publiées et le découpage assisté de Quran
+Caption D.
 
 Une ligne possède une durée, un contenu, une langue, un sens de paragraphe, des annotations et des
 cibles de style. Une occurrence libre accepte clavier, composition IME, collage et correction. Dans
@@ -87,11 +92,12 @@ temps de recherche de la commande et besoin d’aide, sur desktop puis sur tél�
 
 ## Gestes sur un média son et image
 
-Un dépôt standard depuis le chutier crée une occurrence sur la piste vidéo et une sur la piste
-audio, avec une paire enregistrée dans avLinks. Si plusieurs flux sont disponibles, utiliser les
-flux par défaut sélectionnés dans le chutier ; l’option explicite « audio seul » ou « vidéo seule »
-crée une occurrence indépendante. Une source muette ou purement audio reste mono-occurrence. La
-lecture exploite les PTS de chaque flux. Le lien sert aux gestes de montage.
+L’import ajoute une source compatible au chutier. La timeline change au dépôt ou à l’insertion au
+curseur. Un dépôt audio et vidéo crée les deux occurrences sur leurs pistes et la paire dans
+`avLinks`. Utiliser les flux par défaut sélectionnés dans le chutier. Les options « audio seul » et
+« vidéo seule » créent une occurrence indépendante, comme le dépôt d’une source audio seule, d’une
+vidéo muette ou d’une image. La lecture exploite les PTS de chaque flux temporel. Le lien sert aux
+gestes de montage.
 
 | Geste               | Paire liée                                                                                                                                                                                                                                                                                                                                           | Après « Délier l’audio et la vidéo »                                                                                                                                                                                             |
 | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

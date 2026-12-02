@@ -2,7 +2,7 @@
 
 ## Chemins réellement présents en V3
 
-D = main fbc2e77f, A = origin/mobile-qc e5326d6a. Sur D,
+D = fbc2e77f, A = e5326d6a. Sur D,
 src/lib/components/projectEditor/videoPreview/VideoPreviewWorkspace.svelte synchronise le média avec
 le curseur (getCurrentVideoTimeToPlay, syncOverlappingAudioPlaybackAtCursor, repli Howler).
 VideoOverlay.svelte superpose texte arabe, traductions, noms, images, fonds et décorations.
@@ -38,12 +38,18 @@ aux deux commits ne révèle aucun contrôle de détourage par couleur.
 
 ## Plan V4
 
-Les deux parcours entrent ici par le même snapshot de composition. La préparation résout les
-fragments coraniques et les extraits d’éditions en amont ; une phrase libre fournit ses runs
-directement. Les bornes temporelles des sous-titres, le positionnement, les styles, le mixage, le
-raster et l’encodeur restent communs, y compris si deux clips consécutifs ont des contenus de types
-différents. L’étape 15 décode aussi l’image du court MP4 parlé dans son format 720p de référence ;
-les transformations de fond et les boucles arrivent à l’étape 25.
+Le jalon 02 commence par une preuve de faisabilité sur desktop et Android physique. Une fixture
+courte combine une image en mouvement, une impulsion audio avec repère visuel et du texte libre
+incluant du RTL. Vérifier le décodage, le seek, la composition à quelques PTS connus, le MP4 AVC/AAC
+et l’ouverture du fichier publié. Relever mémoire, codec, temps et configuration du paquet. Le
+profil minimal de cette preuve sert au premier montage parlé après intégration à l’éditeur.
+[Feuille de route](implementation-roadmap.md) ·
+[Recettes V1b, V2 et V3](validation.md#recettes-par-jalon)
+
+Les deux parcours entrent par le même snapshot de composition. Dès le montage parlé, les bornes des
+sous-titres, le positionnement, les styles, le mixage, le raster et l’encodeur sont communs. Au
+jalon 03, le résolveur prépare les fragments coraniques et les extraits d’éditions en amont. Ajouter
+transformations de fond et boucles avec les outils de montage du jalon 04.
 
 À l’ouverture de l’export, figer document, polices résolues, paramètres couleur, versions des corpus
 utilisés et références de médias. Audio et vidéo ont la même origine. Construire un index de bornes
@@ -53,15 +59,18 @@ bandes, fill = rognage autour d’une ancre normalisée). Lisser les transitions
 lisant les deux pendant leur chevauchement. Faire varier l’alpha dans le temps de projet, borner la
 durée à la portion disponible. Une boucle courte revient au même sourceIn, sans allonger l’audio.
 
-Aux étapes 28–29, dessiner le fond et les glyphes dans une image de dimensions projet avec
-QTextLayout/QPainter. Charger la police explicitement, figer métriques et retours à la ligne dans
-les coordonnées du canevas. Afficher cette image ajustée dans QML et fournir au convertisseur vidéo
-la même surface. Ensuite ajouter fond vidéo, effets de fond (flou/teinte), calques dans l’ordre du
-document, bandeaux, décorations, arabe, traductions et éléments libres selon leur z. Calculer fusion
-visuelle, surlignage du mot actif et anticollision une seule fois. Guides et poignées appartiennent
-à QML. Proposer SDR sRGB prémultiplié en composition, conversion finale explicite BT.709, plage et
-tags cohérents en YUV420p. Pour alpha négocier format et codec compatibles. Décider HDR par essai de
-tone mapping avant toute promesse de fidélité.
+Pour la référence logicielle, dessiner les fonds et les glyphes dans une image de dimensions projet
+avec QTextLayout/QPainter. Charger la police explicitement, figer métriques et retours à la ligne
+dans les coordonnées du canevas. QML affiche l’image ajustée au moniteur et le convertisseur vidéo
+reçoit la même composition. Étendre ensuite le plan selon les capacités disponibles. Les effets de
+fond, calques, bandeaux, décorations, arabe, traductions et éléments libres suivent l’ordre Z du
+document. Fusion visuelle, surlignage du mot actif et anticollision se calculent dans le moteur.
+Évaluer la continuité d’affichage séparément par cible d’arabe et par édition traduite. Un groupe
+peut rester affiché à une frontière où un autre change. Déterminer le mot actif à partir du clip
+réel au PTS. Un vide de piste interrompt tout groupe concerné. Guides et poignées appartiennent à
+QML. Pour le premier profil, proposer SDR sRGB prémultiplié en composition avec conversion finale
+explicite vers BT.709 et plage et tags cohérents en YUV420p. L’alpha requiert un profil compatible.
+Tester le tone mapping avant de qualifier le HDR.
 
 Décoder, recadrer et redimensionner en mémoire. Garder les paquets compressés ou surfaces source le
 moins longtemps possible. Cache disque justifié pour source distante/non seekable, proxy réutilisé
@@ -71,6 +80,20 @@ LRU, éviction des éléments inutilisés, invalider sur changement de source. L
 uniquement le fichier de sortie temporaire. Chroma key (extension) : détourage sur la source avant
 composition, couleur cible, tolérance et douceur ; vérifier bord semi-transparent sur deux fonds et
 conserver l’original.
+
+## Plages et sorties
+
+La timeline fournit le montage et les plages à rendre. Les points Entrée/Sortie délimitent un
+extrait visible avant mise en file. Des références ou suggestions par sens peuvent préparer ces
+bornes. Le job capture ses bornes et le document au moment de l’ajout. Les variantes de fond,
+intros, fins et coupes de silence sont représentées sur la timeline avant rendu. Une suppression de
+temps agit sur les pistes ciblées avec aperçu des conséquences.
+
+**Exporter l’image au curseur** produit une image du moniteur. **PNG par sous-titre** reste dans les
+exports avancés et exporte les clips dans la plage demandée. Les chapitres texte proviennent des
+repères de séquence, éventuellement créés depuis les références. SRT/VTT propose Unicode lisible par
+défaut et un mode **Glyphes QPC** explicite quand les glyphes et la police du contenu exporté sont
+disponibles. Indiquer dans le dialogue la police ou la version requise pour relire ces glyphes.
 
 ## Pression mémoire et exécution
 
@@ -88,8 +111,11 @@ l’affamement et les paquets accumulés au mux.
 Avec libavformat/libavcodec, vider receive jusqu’à EAGAIN avant de réalimenter send ; à EOF drainer
 codec et resampler puis écrire le trailer. À l’annulation réveiller toutes les files, interrompre
 les E/S, arrêter l’apport, joindre les workers, fermer les handles, retirer le partiel privé.
-Publier seulement après fermeture et relecture valides. Une erreur de publication garde le
-temporaire complet pour une nouvelle tentative. Utiliser un identifiant unique par job et distinguer
+Publier seulement après fermeture et relecture valides. Sur une destination locale compatible, le
+fichier complet peut être promu atomiquement. Avec un fournisseur de documents, attendre le succès
+de la copie et de la fermeture avant d’annoncer la sortie. En cas d’échec, demander la suppression
+de l’entrée incomplète si le fournisseur le permet, signaler son état et conserver le fichier privé
+complet pour réessayer la publication. Utiliser un identifiant unique par job et distinguer
 annulation, erreur et interruption du processus.
 [Contrat FFmpeg](https://ffmpeg.org/doxygen/trunk/group__lavc__encdec.html)
 
@@ -110,12 +136,12 @@ redistribution par paquet. [Qt hors écran](https://doc.qt.io/qt-6/qquickrenderc
 Le choix porte sur qui possède la timeline, les glyphes et l’horloge. Les appréciations qui suivent
 sont des hypothèses d’ingénierie à confronter à la même séquence de référence.
 
-| Option                                         | Ce qu’elle prend en charge                                                                                             | Coût et essai qui départage                                                                                                                                                                                                                                                                                                                                                        |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Qt Multimedia seul                             | Lecture d’une source, sorties audio/vidéo, capture et enregistrement. Utile pour le périphérique et pour une vignette. | La logique multipiste, la synchronisation des mots, le mixage et les plages discontinues restent à fournir. Rejouer deux pistes superposées et comparer le seek exact avec la sortie offline. [Qt Multimedia](https://doc.qt.io/qt-6/qtmultimedia-index.html)                                                                                                                      |
-| MLT ou GStreamer Editing Services              | Graphe de montage avec sources, transitions, filtres et sortie. Pourrait réduire le développement des raccords.        | Un second modèle temporel, un filtre de texte coranique et le déploiement des plugins sur téléphone restent à qualifier. Essayer si le maintien du moteur de montage dépasse le coût de cet adaptateur. [Modèle MLT](https://www.mltframework.org/docs/framework/) · [GStreamer Editing Services](https://gstreamer.freedesktop.org/documentation/gst-editing-services/index.html) |
-| Évaluateur C++ + Qt Gui + bibliothèques FFmpeg | Contrôle du plan de chaque image et de chaque bloc audio, même composition en temps réel et hors ligne.                | **Chemin recommandé pour la lecture (14–15) puis l’encodage (57–58).** Nous possédons le buffering, le seek, le drain et la publication. Comparer les glyphes par image et le mix par échantillon avant toute optimisation. [QTextLayout](https://doc.qt.io/qt-6/qtextlayout.html) · [API codec FFmpeg](https://ffmpeg.org/doxygen/trunk/group__lavc__encdec.html)                 |
-| Rendu GPU hors écran + encodeur matériel       | Réutilise le plan C++, rend vers une texture, ouvre la possibilité d’éviter une recopie vers le CPU.                   | À sélectionner seulement si l’aller-retour mémoire ou le raster mesuré justifie la complexité. Tester pertes de contexte, lecture/écriture des surfaces, alpha et PTS sur chaque API. [QQuickRenderControl](https://doc.qt.io/qt-6/qquickrendercontrol.html)                                                                                                                       |
+| Option                                         | Ce qu’elle prend en charge                                                                                             | Coût et essai qui départage                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Qt Multimedia seul                             | Lecture d’une source, sorties audio/vidéo, capture et enregistrement. Utile pour le périphérique et pour une vignette. | La logique multipiste, la synchronisation des mots, le mixage et les plages discontinues restent à fournir. Rejouer deux pistes superposées et comparer le seek exact avec la sortie offline. [Qt Multimedia](https://doc.qt.io/qt-6/qtmultimedia-index.html)                                                                                                                                                                               |
+| MLT ou GStreamer Editing Services              | Graphe de montage avec sources, transitions, filtres et sortie. Pourrait réduire le développement des raccords.        | Un second modèle temporel, un filtre de texte coranique et le déploiement des plugins sur téléphone restent à qualifier. Essayer si le maintien du moteur de montage dépasse le coût de cet adaptateur. [Modèle MLT](https://www.mltframework.org/docs/framework/) · [GStreamer Editing Services](https://gstreamer.freedesktop.org/documentation/gst-editing-services/index.html)                                                          |
+| Évaluateur C++ + Qt Gui + bibliothèques FFmpeg | Contrôle du plan de chaque image et de chaque bloc audio, même composition en temps réel et hors ligne.                | **Référence proposée pour la preuve du jalon 02.** Le moteur gère le buffering, le seek, le drain et la publication. Vérifier une construction compatible avec les distributions visées avant d’étendre le chemin, puis comparer les glyphes par image et le mix par échantillon avant optimisation. [QTextLayout](https://doc.qt.io/qt-6/qtextlayout.html) · [API codec FFmpeg](https://ffmpeg.org/doxygen/trunk/group__lavc__encdec.html) |
+| Rendu GPU hors écran + encodeur matériel       | Réutilise le plan C++, rend vers une texture, ouvre la possibilité d’éviter une recopie vers le CPU.                   | À sélectionner seulement si l’aller-retour mémoire ou le raster mesuré justifie la complexité. Tester pertes de contexte, lecture/écriture des surfaces, alpha et PTS sur chaque API. [QQuickRenderControl](https://doc.qt.io/qt-6/qquickrendercontrol.html)                                                                                                                                                                                |
 
 **Mesure isolée sur la machine d’audit, le 1er décembre 2026.** Windows, Intel Core i7-3770, FFmpeg
 8.0 full_build Gyan, libx264 à quatre threads. Trois encodages de 300 images synthétiques 1280×720 à

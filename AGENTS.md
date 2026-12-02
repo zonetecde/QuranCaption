@@ -14,8 +14,8 @@ Rules:
 - Preserve current behavior outside the requested feature.
 - Follow the existing code style and architecture of the repository.
 - Always read and write files as UTF-8.
-- Always localize new or changed user-facing text in all supported languages before finishing.
-- Use Qt translation functions (tr() or qsTr()) for user-facing strings.
+- English is the only supported UI language for now. Keep user-facing text in `i18n/QuranCaption_en.ts` and use stable IDs with `qsTrId()` in QML and `qtTrId()` in C++.
+- Use the bundled Material Symbols Outlined font for new UI icons. Refer to symbols by name and reuse the Qt Quick font integration.
 - When implementing a feature that mutates project state, use the project history so that
   undo and redo cover the complete operation.
 - Stop at the requested scope. Do not add extra improvements.

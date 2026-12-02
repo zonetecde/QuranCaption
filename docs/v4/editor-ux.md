@@ -17,8 +17,8 @@ dans la bibliothèque après réouverture. Le montage est commun, et chaque parc
 de segmentation, d’ajout manuel et de traduction. Importer une source remplit le chutier. La déposer
 ou l’insérer au curseur crée les occurrences sur la timeline. Le premier parcours ouvre le sélecteur
 d’āya et les mots, le second donne accès au texte libre. Après le rattachement manuel de la phase
-03, le menu Ajouter propose les deux contenus dans les deux parcours. Les préréglages Khutba, Cours
-et Poème sont accessibles dans les réglages du projet. Les assistants arrivent en phase 05.
+03, le menu Ajouter propose les deux contenus dans les deux parcours. Les assistants arrivent en
+phase 05.
 
 Pour illustrer un sous-titre, glisser une image du chutier vers une piste vidéo ou l’insérer au
 curseur sur téléphone. Ajuster sa durée avec les poignées de la timeline. Chaque bord peut

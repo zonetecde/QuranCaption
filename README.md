@@ -19,5 +19,12 @@ cmake --build build
 .\build\qurancaption.exe
 ```
 
+## Langues de l’interface
+
+L’anglais est la seule langue de l’interface pour l’instant. Utiliser des identifiants stables,
+par exemple `project.new` avec `qsTrId()` en QML et `qtTrId()` en C++. Le texte anglais se modifie
+dans la balise `<translation>` de `i18n/QuranCaption_en.ts`. Un identifiant peut être réutilisé
+si le sens est le même. Recompiler le projet après une modification du catalogue.
+
 Le dossier [docs/v4](docs/v4/README.md) contient les décisions de conception et la
 feuille de route. Les références Git de la V3 et de Minbar y sont consignées.

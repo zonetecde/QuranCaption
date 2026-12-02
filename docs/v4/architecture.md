@@ -74,9 +74,8 @@ a besoin de cette frontière.
 ## Un document pour la récitation et la parole
 
 Le manifeste v1 enregistre `initialWorkflow = recitation | captionVideo` comme préférence
-d’ouverture. Un preset facultatif (khutba, cours, poème) initialise des réglages. La validation
-autorise les deux types de sous-titres dans un projet dès 03 Récitation. Pour un manifeste sans
-préférence, ouvrir sur les outils de récitation historiques et conserver tous les clips.
+d’ouverture. La validation autorise les deux types de sous-titres dans un projet dès 03
+Récitation. En l’absence de ce champ, ouvrir les outils de récitation et conserver tous les clips.
 
 `SubtitleClip {id, inUs, outUs, styleId, content, translations[]}` partage sélection, rognage,
 styles et commandes. Son contenu est une union discriminée : `FreeText {text, language}` accepte la

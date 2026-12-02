@@ -1,5 +1,0 @@
-numpy
-onnxruntime
-numba
-miniaudio
-scipy

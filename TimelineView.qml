@@ -164,6 +164,7 @@ EditorPanel {
     TimelineContextMenus {
         id: contextMenus
         anchors.fill: parent
+        theme: view.theme
         store: view.store
         lanes: view.lanes
         clipSelected: view.hasClipSelection
@@ -355,8 +356,7 @@ EditorPanel {
                                 ? qsTrId("editor.timeline.audio") : qsTrId("editor.timeline.subtitles"))
                             dropTarget: Boolean(trackId) && movingClips.trackId === trackId
                             onRenameStarted: view.activeTrackHeader = trackHeader
-                            onRenameRequested: contextMenus.openTrack(trackHeader,
-                                trackHeader.mapToItem(view, 0, trackHeader.height))
+                            onContextRequested: scenePosition => contextMenus.openTrack(trackHeader, scenePosition)
                         }
 
                         Repeater {
@@ -390,8 +390,7 @@ EditorPanel {
                                     selection.select(modelData.id, additive, preserve)
                                     view.forceActiveFocus(Qt.MouseFocusReason)
                                 }
-                                onContextRequested: scenePosition => contextMenus.openClip(
-                                    view.mapFromItem(null, scenePosition.x, scenePosition.y))
+                                onContextRequested: scenePosition => contextMenus.openClip(scenePosition)
                                 onDraftChanged: (edge, deltaUs, contentPosition, movedVertically, clipIds) => {
                                     if (edge === 0)
                                         movingClips.updateDraft(movingClips.request(modelData.id, [kind], false,

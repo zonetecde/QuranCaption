@@ -1,12 +1,11 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Layouts
 
 Item {
     id: menus
 
+    required property AppTheme theme
     required property var store
     required property var lanes
     required property bool clipSelected
@@ -30,23 +29,19 @@ Item {
     /**
      * Opens the menu for the requested lane heading.
      * @param {Item} header The track heading receiving the context request.
-     * @param {point} position The menu position in timeline coordinates.
+     * @param {point} position The pointer position in window coordinates.
      */
     function openTrack(header, position) {
         trackHeader = header
-        trackMenu.x = position.x
-        trackMenu.y = position.y
-        trackMenu.open()
+        trackMenu.popup(menus, menus.mapFromItem(null, position.x, position.y))
     }
 
     /**
      * Opens the menu for the current selection.
-     * @param {point} position The menu position in timeline coordinates.
+     * @param {point} position The pointer position in window coordinates.
      */
     function openClip(position) {
-        clipMenu.x = position.x
-        clipMenu.y = position.y
-        clipMenu.open()
+        clipMenu.popup(menus, menus.mapFromItem(null, position.x, position.y))
     }
 
     /** Closes the selection menu before a shortcut modifies the selection. */
@@ -55,34 +50,9 @@ Item {
             clipMenu.close()
     }
 
-    component MenuCommand: MenuItem {
-        id: command
-        required property string shortcutText
-        Accessible.description: shortcutText
-
-        contentItem: RowLayout {
-            spacing: 16
-            Label {
-                Layout.fillWidth: true
-                text: command.text
-                font: command.font
-                elide: Text.ElideRight
-                color: command.highlighted ? command.palette.highlightedText : command.palette.text
-            }
-            Label {
-                objectName: command.objectName + "-shortcut"
-                text: command.shortcutText
-                font: command.font
-                horizontalAlignment: Text.AlignRight
-                color: command.highlighted ? command.palette.highlightedText : command.palette.placeholderText
-            }
-        }
-    }
-
-    Menu {
+    EditorMenu {
         id: trackMenu
-        popupType: Popup.Item
-        implicitWidth: 248
+        theme: menus.theme
 
         Shortcut {
             id: renameKey
@@ -113,7 +83,7 @@ Item {
             onActivated: deleteTrackItem.click()
         }
 
-        MenuCommand {
+        EditorMenu.Command {
             id: renameItem
             objectName: "renameTrackMenuItem"
             text: qsTrId("editor.timeline.renameTrack")
@@ -121,7 +91,7 @@ Item {
             enabled: menus.trackRow >= 0
             onTriggered: menus.trackHeader?.beginRename()
         }
-        MenuCommand {
+        EditorMenu.Command {
             id: upItem
             objectName: "moveTrackUpMenuItem"
             text: qsTrId("editor.timeline.moveTrackUp")
@@ -129,7 +99,7 @@ Item {
             enabled: menus.trackRow > 0 && menus.lanes[menus.trackRow - 1]?.kind === menus.trackKind
             onTriggered: menus.store.moveTrack(menus.trackHeader.trackId, -1)
         }
-        MenuCommand {
+        EditorMenu.Command {
             id: downItem
             objectName: "moveTrackDownMenuItem"
             text: qsTrId("editor.timeline.moveTrackDown")
@@ -137,7 +107,7 @@ Item {
             enabled: menus.trackRow >= 0 && menus.lanes[menus.trackRow + 1]?.kind === menus.trackKind
             onTriggered: menus.store.moveTrack(menus.trackHeader.trackId, 1)
         }
-        MenuCommand {
+        EditorMenu.Command {
             id: deleteTrackItem
             objectName: "deleteTrackMenuItem"
             text: qsTrId("editor.timeline.deleteTrack")
@@ -147,14 +117,13 @@ Item {
         }
     }
 
-    Menu {
+    EditorMenu {
         id: clipMenu
-        popupType: Popup.Item
-        implicitWidth: 248
+        theme: menus.theme
 
         Shortcut {
             sequence: menus.linkSequence
-            enabled: clipMenu.visible && Boolean(menus.clipLinkAction)
+            enabled: clipMenu.visible && linkItem.enabled
             autoRepeat: false
             onActivated: menus.toggleClipLinkRequested()
         }
@@ -165,14 +134,15 @@ Item {
             onActivated: menus.deleteClipRequested()
         }
 
-        MenuCommand {
-            objectName: menus.clipLinkAction === "unlink" ? "unlinkClipMenuItem" : "linkClipMenuItem"
-            text: menus.clipLinkAction === "unlink" ? qsTrId("editor.timeline.unlink") : qsTrId("editor.timeline.link")
+        EditorMenu.Command {
+            id: linkItem
+            objectName: menus.clipLinkAction === "link" ? "linkClipMenuItem" : "unlinkClipMenuItem"
+            text: menus.clipLinkAction === "link" ? qsTrId("editor.timeline.link") : qsTrId("editor.timeline.unlink")
             shortcutText: menus.linkShortcutText
-            visible: Boolean(menus.clipLinkAction)
+            enabled: Boolean(menus.clipLinkAction)
             onTriggered: menus.toggleClipLinkRequested()
         }
-        MenuCommand {
+        EditorMenu.Command {
             objectName: "deleteClipMenuItem"
             text: menus.clipCount > 1 ? qsTrId("editor.timeline.deleteSelectedClips") : qsTrId("editor.timeline.deleteClip")
             shortcutText: menus.deleteShortcutText

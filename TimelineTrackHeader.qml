@@ -12,7 +12,7 @@ Rectangle {
     required property bool dropTarget
 
     readonly property bool editing: nameInput.visible
-    signal renameRequested()
+    signal contextRequested(point scenePosition)
     signal renameStarted()
 
     objectName: "timelineTrack-" + trackId
@@ -21,7 +21,7 @@ Rectangle {
     clip: true
     Accessible.role: trackId ? Accessible.Button : Accessible.StaticText
     Accessible.name: trackName
-    Accessible.onPressAction: header.renameRequested()
+    Accessible.onPressAction: header.contextRequested(header.mapToItem(null, 0, header.height))
 
     /** Opens the inline track-name editor and selects the existing label. */
     function beginRename() {
@@ -54,11 +54,11 @@ Rectangle {
             }
             onClicked: mouse => {
                 if (mouse.button === Qt.RightButton)
-                    header.renameRequested()
+                    header.contextRequested(mapToItem(null, mouse.x, mouse.y))
             }
             onPressAndHold: mouse => {
                 if (mouse.button === Qt.LeftButton)
-                    header.renameRequested()
+                    header.contextRequested(mapToItem(null, mouse.x, mouse.y))
             }
         }
     }

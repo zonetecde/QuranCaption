@@ -26,7 +26,7 @@ qt_add_qml_module(qurancaption
     URI QuranCaption
     QML_FILES
         AppTheme.qml Main.qml EditorView.qml
-        EditorPanel.qml EditorPanelHeading.qml
+        EditorPanel.qml EditorPanelHeading.qml EditorMenu.qml
         MediaBin.qml ProgramMonitor.qml ProjectInspector.qml
         TimelineView.qml TimelineClip.qml TimelineClipMedia.qml
         TimelineTrackHeader.qml TimelineMovePreview.qml TimelineContextMenus.qml TimelineSelection.qml

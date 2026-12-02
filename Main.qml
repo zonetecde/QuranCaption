@@ -89,38 +89,6 @@ ApplicationWindow {
         source: "assets/MaterialSymbolsOutlined-Regular.ttf"
     }
 
-    component ProjectMenuItem: MenuItem {
-        id: entry
-        property string shortcutText
-        implicitHeight: window.mobile ? 48 : 26
-        leftPadding: 14
-        rightPadding: 14
-        hoverEnabled: true
-
-        contentItem: RowLayout {
-            spacing: 16
-
-            Label {
-                text: entry.text
-                font: entry.font
-                color: entry.enabled ? window.theme.text : window.theme.muted
-                elide: Text.ElideRight
-                Layout.fillWidth: true
-            }
-
-            Label {
-                visible: !window.mobile && text.length > 0
-                text: entry.shortcutText
-                font: entry.font
-                color: entry.enabled ? window.theme.secondaryText : window.theme.muted
-            }
-        }
-
-        background: Rectangle {
-            color: entry.enabled && (entry.highlighted || entry.hovered) ? window.theme.line : "transparent"
-        }
-    }
-
     component HistoryButton: ToolButton {
         id: history
 
@@ -387,25 +355,17 @@ ApplicationWindow {
             }
         }
 
-        Menu {
+        EditorMenu {
             id: projectMenu
             objectName: "projectMenu"
             title: qsTrId("project.menu.title")
-            popupType: Popup.Item
-            width: Math.min(window.width - 12, window.mobile ? 280 : 248)
-            padding: window.mobile ? 5 : 2
-            margins: window.mobile ? 6 : 1
+            theme: window.theme
 
-            background: Rectangle {
-                color: window.theme.surface
-                border.color: window.theme.line
-            }
-
-            ProjectMenuItem {
+            EditorMenu.Command {
                 action: newProject
                 shortcutText: newProjectShortcut.nativeText
             }
-            ProjectMenuItem {
+            EditorMenu.Command {
                 action: openProjectLibrary
                 shortcutText: projectLibraryShortcut.nativeText
             }

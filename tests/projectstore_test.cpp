@@ -1,4 +1,4 @@
-#include "ProjectStore.h"
+#include "project/ProjectStore.h"
 
 #include <QDir>
 #include <QFile>
@@ -57,6 +57,15 @@ QString writeManifest(const QTemporaryDir &directory, const QByteArray &contents
     return manifest.fileName();
 }
 
+/** Calls the public editor command through the same Qt interface as QML. */
+QString saveSubtitle(ProjectStore &store, const QString &id, const QString &text, qint64 in, qint64 out)
+{
+    QString savedId;
+    QMetaObject::invokeMethod(&store, "saveSubtitle", Q_RETURN_ARG(QString, savedId),
+                              Q_ARG(QString, id), Q_ARG(QString, text), Q_ARG(qint64, in), Q_ARG(qint64, out));
+    return savedId;
+}
+
 }
 
 class ProjectStoreTest : public QObject
@@ -64,6 +73,423 @@ class ProjectStoreTest : public QObject
     Q_OBJECT
 
 private slots:
+    /** Adds a free-text subtitle to an older project, edits it and persists the revision. */
+    void savesAndReopensFreeTextSubtitle()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        QVERIFY(!writeManifest(directory, QJsonDocument(mediaManifest()).toJson()).isEmpty());
+        ProjectStore store(directory.path());
+        QVERIFY(store.openProject(fixtureId));
+        QVERIFY(store.insertAsset(assetId, 0));
+        const auto initial = store.currentProject();
+        const QString first = QStringLiteral("Bonjor \u0627\u0644\u0633\u0644\u0627\u0645");
+        const QString corrected = QStringLiteral("Bonjour \u0627\u0644\u0633\u0644\u0627\u0645");
+        const QString id = saveSubtitle(store, {}, first, 1000000, 6000000);
+        QVERIFY2(!id.isEmpty(), qPrintable(store.errorMessage()));
+        const auto created = store.currentProject();
+        const auto track = created.value("tracks").toList().last().toMap();
+        const auto clip = created.value("clips").toList().last().toMap();
+        QCOMPARE(track.value("kind").toString(), QStringLiteral("subtitle"));
+        QCOMPARE(clip.value("trackId"), track.value("id"));
+        QCOMPARE(clip.value("id").toString(), id);
+        QCOMPARE(clip.value("inUs").toLongLong(), 1000000);
+        QCOMPARE(clip.value("outUs").toLongLong(), 6000000);
+        QVERIFY(!clip.contains("assetId") && !clip.contains("sourceInUs"));
+        const QVariantMap expected{{"kind", "freeText"}, {"text", first}, {"language", "und"}};
+        QCOMPARE(clip.value("content").toMap(), expected);
+        QCOMPARE(created.value("avLinks"), initial.value("avLinks"));
+        QVERIFY(store.undo());
+        QCOMPARE(store.currentProject().value("tracks"), initial.value("tracks"));
+        QCOMPARE(store.currentProject().value("clips"), initial.value("clips"));
+        QVERIFY(store.redo());
+        QCOMPARE(saveSubtitle(store, id, corrected, 1000000, 6000000), id);
+        const auto revised = store.currentProject();
+        QCOMPARE(saveSubtitle(store, id, corrected, 1000000, 6000000), id);
+        QCOMPARE(store.currentProject().value("revision"), revised.value("revision"));
+        QVERIFY(store.undo());
+        QCOMPARE(store.currentProject().value("clips"), created.value("clips"));
+        QVERIFY(store.redo());
+
+        ProjectStore reopened(directory.path());
+        QVERIFY(reopened.openProject(fixtureId));
+        const auto reopenedClips = reopened.currentProject().value("clips").toList();
+        QCOMPARE(reopenedClips.last().toMap().value("content").toMap().value("text").toString(), corrected);
+        QCOMPARE(reopenedClips.last().toMap().value("id").toString(), id);
+        QVERIFY(reopened.removeTrack(track.value("id").toString()));
+        QCOMPARE(reopened.currentProject().value("clips"), initial.value("clips"));
+        QVERIFY(reopened.undo());
+        QCOMPARE(reopened.currentProject().value("clips").toList(), reopenedClips);
+    }
+
+    /** Rejects invalid edits atomically and clamps a trim to its neighbouring subtitle. */
+    void editsSubtitleEdgesWithoutSourceOffsets()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        QVERIFY(!writeManifest(directory, QJsonDocument(mediaManifest()).toJson()).isEmpty());
+        ProjectStore store(directory.path());
+        QVERIFY(store.openProject(fixtureId));
+        QVERIFY(store.insertAsset(assetId, 0));
+        const auto picture = store.currentProject().value("clips").toList().first().toMap();
+        const QString id = saveSubtitle(store, {}, QStringLiteral("First"), 1000000, 2000000);
+        QVERIFY(!id.isEmpty());
+        const QString second = saveSubtitle(store, {}, QStringLiteral("Second"), 3000000, 4000000);
+        QVERIFY(!second.isEmpty());
+        const auto before = store.currentProject();
+        const QString track = before.value("clips").toList().last().toMap().value("trackId").toString();
+        QVERIFY(saveSubtitle(store, id, QStringLiteral(" "), 1000000, 2000000).isEmpty());
+        QVERIFY(saveSubtitle(store, id, QStringLiteral("First"), 3000000, 3500000).isEmpty());
+        QVERIFY(saveSubtitle(store, id, QStringLiteral("First"), -1, 1500000).isEmpty());
+        QVERIFY(saveSubtitle(store, id, QStringLiteral("First"), 1500000, 1500000).isEmpty());
+        QVERIFY(saveSubtitle(store, picture.value("id").toString(), QStringLiteral("First"), 1, 2).isEmpty());
+        QVERIFY(!store.moveClip(id, 2500000));
+        QVERIFY(!store.moveClip(id, 500000, picture.value("trackId").toString()));
+        QVERIFY(store.clipLinkAction({id, picture.value("id")}).isEmpty());
+        QVERIFY(!store.toggleClipLink({id, second}));
+        QCOMPARE(store.currentProject(), before);
+
+        QCOMPARE(store.trimBounds(id, false).value("maxUs").toLongLong(), 3000000);
+        QCOMPARE(store.trimBounds(second, true).value("minUs").toLongLong(), 2000000);
+        QVERIFY(store.dropOnTimeline(id, false, 1500000, track, {}));
+        QVERIFY(store.trimClip(id, true, 500000));
+        QVERIFY(store.trimClip(id, false, 3500000));
+        const auto finalClips = store.currentProject().value("clips").toList();
+        const auto finalClip = finalClips[finalClips.size() - 2].toMap();
+        QCOMPARE(finalClip.value("id").toString(), id);
+        QCOMPARE(finalClip.value("inUs").toLongLong(), 500000);
+        QCOMPARE(finalClip.value("outUs").toLongLong(), 3000000);
+        QCOMPARE(finalClip.value("trackId").toString(), track);
+        QCOMPARE(finalClip.value("content").toMap().value("text").toString(), QStringLiteral("First"));
+        QVERIFY(!finalClip.contains("sourceInUs"));
+        QVERIFY(store.removeClip(second));
+        QVERIFY(store.undo());
+        QCOMPARE(store.currentProject().value("clips").toList(), finalClips);
+    }
+
+    /** Covers both answers to the one-time offer for a mismatched first video. */
+    void offersFirstVideoFormat_data()
+    {
+        QTest::addColumn<bool>("match");
+        QTest::newRow("keep-project") << false;
+        QTest::newRow("match-source") << true;
+    }
+
+    /** Offers only after placement and keeps the answer when the project is reopened. */
+    void offersFirstVideoFormat()
+    {
+        QFETCH(bool, match);
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QJsonObject format{{"width", 1280}, {"height", 720}, {"fpsNum", 30000}, {"fpsDen", 1001}};
+        auto fixture = mediaManifest();
+        auto assets = fixture["assets"].toArray();
+        auto asset = assets.at(0).toObject();
+        auto streams = asset["streams"].toArray();
+        auto stream = streams.at(0).toObject();
+        stream["canvas"] = format;
+        streams.replace(0, stream);
+        asset["streams"] = streams;
+        assets.replace(0, asset);
+        fixture["assets"] = assets;
+        QVERIFY(!writeManifest(directory, QJsonDocument(fixture).toJson()).isEmpty());
+
+        ProjectStore store(directory.path());
+        QVERIFY(store.openProject(fixtureId));
+        QVERIFY(store.property("canvasOffer").toMap().isEmpty());
+        const auto initial = store.currentProject().value("canvas");
+        QVERIFY(store.insertAsset(assetId, 0));
+        QCOMPARE(store.property("canvasOffer").toMap(), format.toVariantMap());
+        bool answered = false;
+        QVERIFY(QMetaObject::invokeMethod(&store, "answerCanvasOffer", Q_RETURN_ARG(bool, answered), Q_ARG(bool, match)));
+        QVERIFY(answered);
+        QCOMPARE(store.currentProject().value("canvas").toMap(), match ? format.toVariantMap() : initial.toMap());
+        QVERIFY(store.property("canvasOffer").toMap().isEmpty());
+
+        ProjectStore reopened(directory.path());
+        QVERIFY(reopened.openProject(fixtureId));
+        QCOMPARE(reopened.currentProject().value("canvas"), store.currentProject().value("canvas"));
+        QVERIFY(reopened.property("canvasOffer").toMap().isEmpty());
+
+        QVERIFY(store.undo());
+        QCOMPARE(store.currentProject().value("canvas"), initial);
+        QVERIFY(store.property("canvasOffer").toMap().isEmpty());
+        QVERIFY(store.redo());
+        QVERIFY(store.property("canvasOffer").toMap().isEmpty());
+    }
+
+    /** Round-trips an offline verse reference and an unnumbered formula beside free text. */
+    void savesOfflineVerseAndFormula()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        ProjectStore store(directory.path());
+        QVERIFY(store.createProject("Offline recitation", "recitation", "landscape", "notSet"));
+        const QString projectId = store.currentProject().value("id").toString();
+        QVariantMap verse;
+        QVERIFY(QMetaObject::invokeMethod(&store, "quranVerse", Q_RETURN_ARG(QVariantMap, verse),
+                                          Q_ARG(int, 1), Q_ARG(int, 1)));
+        QCOMPARE(verse.value("ayahCount").toInt(), 7);
+        QVERIFY(verse.value("wordCount").toInt() > 2);
+        const QVariantMap formula{{"kind", "presetFormula"}, {"formulaId", "istiadha"}, {"formulaVersion", 1}};
+        const QVariantMap fragment{{"kind", "quranFragment"}, {"reading", verse.value("reading")},
+                                  {"corpusVersion", verse.value("corpusVersion")}, {"surah", 1}, {"ayah", 1},
+                                  {"firstWord", 0}, {"lastWord", 1}};
+
+        /** Runs the same content command as the subtitle inspector. */
+        const auto save = [&store](const QString &id, const QVariantMap &content, qint64 in, qint64 out) {
+            QString result;
+            QMetaObject::invokeMethod(&store, "saveSubtitleContent", Q_RETURN_ARG(QString, result),
+                                      Q_ARG(QString, id), Q_ARG(QVariantMap, content), Q_ARG(qint64, in), Q_ARG(qint64, out));
+            return result;
+        };
+        QVERIFY(!save({}, formula, 0, 1000000).isEmpty());
+        const QString cue = save({}, formula, 1000000, 3000000);
+        QVERIFY(!cue.isEmpty());
+        const auto original = store.currentProject().value("clips");
+        QCOMPARE(save(cue, fragment, 1000000, 3000000), cue);
+        const auto revised = store.currentProject().value("clips");
+        QVariantMap invalid = fragment;
+        invalid["lastWord"] = verse.value("wordCount");
+        QVERIFY(save(cue, invalid, 1000000, 3000000).isEmpty());
+        QCOMPARE(store.currentProject().value("clips"), revised);
+        QVERIFY(store.undo());
+        QCOMPARE(store.currentProject().value("clips"), original);
+        QVERIFY(store.redo());
+        store.closeProject();
+        QVERIFY(store.openProject(projectId));
+        const auto reopened = store.currentProject().value("clips").toList();
+        QCOMPARE(reopened.first().toMap().value("content").toMap(), formula);
+        QCOMPARE(reopened.last().toMap().value("content").toMap(), fragment);
+        QString text;
+        QVERIFY(QMetaObject::invokeMethod(&store, "subtitleText", Q_RETURN_ARG(QString, text),
+                                          Q_ARG(QVariantMap, fragment)));
+        QCOMPARE(text, verse.value("text").toString().section(' ', 0, 1));
+    }
+
+    /** Places recitation cues at the playhead and preserves the exact end of the preceding cue. */
+    void authorsRecitationCuesAtPlayhead()
+    {
+        QTemporaryDir directory;
+        ProjectStore store(directory.path());
+        QVERIFY(store.createProject("Recitation", "recitation", "landscape", "notSet"));
+        const QVariantMap formula{{"kind", "presetFormula"}, {"formulaId", "basmala"}, {"formulaVersion", 1}};
+        QString id;
+        QVERIFY(QMetaObject::invokeMethod(&store, "appendSubtitleContent", Q_RETURN_ARG(QString, id),
+                                          Q_ARG(QVariantMap, formula), Q_ARG(qint64, 2300001), Q_ARG(qint64, -1)));
+        QVERIFY(!id.isEmpty());
+        QVERIFY(QMetaObject::invokeMethod(&store, "appendSubtitleContent", Q_RETURN_ARG(QString, id),
+                                          Q_ARG(QVariantMap, formula), Q_ARG(qint64, 4500003), Q_ARG(qint64, -1)));
+        QVERIFY(!id.isEmpty());
+        const auto cues = store.currentProject().value("clips").toList();
+        QCOMPARE(cues.first().toMap().value("inUs").toLongLong(), 0);
+        QCOMPARE(cues.last().toMap().value("inUs").toLongLong(), 2300001);
+        QCOMPARE(cues.last().toMap().value("outUs").toLongLong(), 4500003);
+        QVERIFY(saveSubtitle(store, {}, "Manual text", 4500003, 5000000).isEmpty());
+        QVERIFY(!store.importSubtitles({QVariantMap{{"text", "Imported text"}, {"inUs", 0}, {"outUs", 1}}}));
+        QCOMPARE(store.currentProject().value("clips").toList(), cues);
+        const QVariantMap silence{{"kind", "presetFormula"}, {"formulaId", "silence"}, {"formulaVersion", 1}};
+        QVERIFY(!store.appendSubtitleContent(silence, 5500000, -1).isEmpty());
+        QCOMPARE(store.subtitleAppendStart(), 5500000);
+        QVERIFY(store.undo());
+        QVERIFY(store.undo());
+        QCOMPARE(store.currentProject().value("clips").toList().size(), 1);
+    }
+
+    /** Keeps Minbar blocks ordered and editable after reopening, and rejects broken references. */
+    void roundTripsTranscriptBlocks()
+    {
+        QTemporaryDir directory;
+        ProjectStore store(directory.path());
+        QVERIFY(store.createProject("Caption", "captionVideo", "landscape", "notSet"));
+        const QVariantMap verse = store.quranPickerVerse(1, 1);
+        const QVariantMap fragment{{"kind", "quranFragment"}, {"reading", verse.value("reading")},
+                                   {"corpusVersion", verse.value("corpusVersion")}, {"surah", 1},
+                                   {"ayah", 1}, {"firstWord", 0}, {"lastWord", 0}};
+        const QVariantMap transcript{{"kind", "structuredTranscript"}, {"blocks", QVariantList{
+            QVariantMap{{"kind", "freeText"}, {"text", "Opening"}},
+            QVariantMap{{"kind", "quotation"}, {"text", "Spoken"}},
+            fragment,
+            QVariantMap{{"kind", "freeText"}, {"text", "Closing"}}
+        }}};
+        const QString id = store.saveSubtitleContent({}, transcript, 0, 1000000);
+        QVERIFY2(!id.isEmpty(), qPrintable(store.errorMessage()));
+        const QString rendered = store.subtitleText(transcript);
+        QVERIFY(rendered.startsWith("Opening"));
+        QVERIFY(rendered.endsWith("Closing"));
+        QVERIFY(rendered.indexOf("Spoken") < rendered.indexOf(store.subtitleText(fragment)));
+        QVariantMap invalidFragment = fragment;
+        invalidFragment["lastWord"] = 100;
+        const QVariantMap broken{{"kind", "structuredTranscript"}, {"blocks", QVariantList{
+            QVariantMap{{"kind", "freeText"}, {"text", "Visible"}}, invalidFragment}}};
+        QVERIFY(store.saveSubtitleContent(id, broken, 0, 1000000).isEmpty());
+        const QString projectId = store.currentProject().value("id").toString();
+        store.closeProject();
+        QVERIFY(store.openProject(projectId));
+        const auto clip = store.currentProject().value("clips").toList().first().toMap();
+        QCOMPARE(clip.value("content").toMap(), transcript);
+    }
+
+    /** Cuts a selected linked pair and a subtitle in one undoable operation. */
+    void splitsLinkedMediaAndSubtitle()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        QVERIFY(!writeManifest(directory, QJsonDocument(mediaManifest()).toJson()).isEmpty());
+        ProjectStore store(directory.path());
+        QVERIFY(store.openProject(fixtureId));
+        QVERIFY(store.insertAsset(assetId, 0));
+        const auto initialLink = store.currentProject().value("avLinks").toList().first().toMap();
+        const QString subtitle = saveSubtitle(store, {}, "A cue", 500000, 6000000);
+        QVERIFY(!subtitle.isEmpty());
+        const auto initial = store.currentProject();
+        const QVariantList selection{initialLink.value("videoClipId"), subtitle};
+
+        /** Invokes the model entry point used by the timeline and its keyboard shortcut. */
+        const auto split = [&store, &selection](qint64 time) {
+            bool result = false;
+            QMetaObject::invokeMethod(&store, "splitClips", Q_RETURN_ARG(bool, result),
+                                      Q_ARG(QVariantList, selection), Q_ARG(qint64, time));
+            return result;
+        };
+        QVERIFY(!split(0));
+        QCOMPARE(store.currentProject(), initial);
+        QVERIFY(split(4000000));
+        const auto revised = store.currentProject();
+        const auto clips = revised.value("clips").toList();
+        const auto links = revised.value("avLinks").toList();
+        QCOMPARE(clips.size(), 6);
+        QCOMPARE(links.size(), 2);
+        QCOMPARE(links.first().toMap(), initialLink);
+        const auto rightLink = links.last().toMap();
+        QVERIFY(rightLink.value("id") != initialLink.value("id"));
+        QVERIFY(rightLink.value("videoClipId") != initialLink.value("videoClipId"));
+        QVERIFY(rightLink.value("audioClipId") != initialLink.value("audioClipId"));
+        for (const QVariant &entry : clips) {
+            const auto part = entry.toMap();
+            if (part.value("inUs").toLongLong() < 4000000)
+                QCOMPARE(part.value("outUs").toLongLong(), 4000000);
+            else if (part.contains("assetId"))
+                QCOMPARE(part.value("sourceInUs").toLongLong(), 4000000);
+            else
+                QVERIFY(!part.contains("sourceInUs"));
+        }
+        QVERIFY(store.undo());
+        QCOMPARE(store.currentProject().value("clips"), initial.value("clips"));
+        QCOMPARE(store.currentProject().value("avLinks"), initial.value("avLinks"));
+        QVERIFY(store.redo());
+        QCOMPARE(store.currentProject().value("clips"), revised.value("clips"));
+        QCOMPARE(store.currentProject().value("avLinks"), revised.value("avLinks"));
+    }
+
+    /** Keeps linked occurrences on a locked track intact through direct and indirect edits. */
+    void protectsLockedTracks()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        QVERIFY(!writeManifest(directory, QJsonDocument(mediaManifest()).toJson()).isEmpty());
+        ProjectStore store(directory.path());
+        QVERIFY(store.openProject(fixtureId));
+        QVERIFY(store.insertAsset(assetId, 0));
+        const auto initial = store.currentProject();
+        const auto clips = initial.value("clips").toList();
+        const auto link = initial.value("avLinks").toList().first().toMap();
+        const QString audio = link.value("audioClipId").toString();
+        const QString video = link.value("videoClipId").toString();
+        /** Finds the original track of an imported occurrence. */
+        const auto track = [&clips](const QString &id) {
+            for (const QVariant &entry : clips) {
+                const auto clip = entry.toMap();
+                if (clip.value("id").toString() == id)
+                    return clip.value("trackId").toString();
+            }
+            return QString{};
+        };
+        const QString audioTrack = track(audio);
+        const QString videoTrack = track(video);
+        bool changed = false;
+        QVERIFY(QMetaObject::invokeMethod(&store, "setTrackLocked", Q_RETURN_ARG(bool, changed),
+                                          Q_ARG(QString, audioTrack), Q_ARG(bool, true)));
+        QVERIFY(changed);
+        const auto locked = store.currentProject();
+        QVERIFY(store.trimBounds(video, false).isEmpty());
+        QVERIFY(!store.trimClip(video, false, 6000000));
+        QVERIFY(!store.trimClip(video, true, 1000000));
+        QVERIFY(!store.moveClip(video, 1000000));
+        QVERIFY(!store.splitClips({video}, 3000000));
+        QVERIFY(!store.removeClip(video));
+        QVERIFY(!store.unlinkClip(video));
+        QVERIFY(!store.removeTrack(videoTrack));
+        QVERIFY(!store.dropOnTimeline(assetId, true, 1000000, videoTrack, {}));
+        QCOMPARE(store.currentProject(), locked);
+
+        QVERIFY(store.undo());
+        QCOMPARE(store.currentProject().value("tracks"), initial.value("tracks"));
+        QVERIFY(store.trimClip(video, false, 6000000));
+    }
+
+    /** Preserves a short, locked caption when editing a different track. */
+    void preservesShortSubtitleDuringMediaMove()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        QVERIFY(!writeManifest(directory, QJsonDocument(mediaManifest()).toJson()).isEmpty());
+        ProjectStore store(directory.path());
+        QVERIFY(store.openProject(fixtureId));
+        QVERIFY(store.insertAsset(assetId, 0));
+        const QString subtitleId = saveSubtitle(store, {}, "A cue", 1000000, 1000001);
+        QVERIFY(!subtitleId.isEmpty());
+        const auto initial = store.currentProject();
+        const auto caption = initial.value("clips").toList().constLast().toMap();
+        const auto videoId = initial.value("avLinks").toList().first().toMap().value("videoClipId").toString();
+        QCOMPARE(caption.value("id").toString(), subtitleId);
+        QVERIFY(store.setTrackLocked(caption.value("trackId").toString(), true));
+
+        QVERIFY(store.moveClip(videoId, 2000000));
+        const auto edited = store.currentProject().value("clips").toList();
+        QVERIFY(edited.contains(caption));
+    }
+
+    /** Duplicates a linked pair at the playhead without overwriting existing clips. */
+    void duplicatesLinkedMedia()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        QVERIFY(!writeManifest(directory, QJsonDocument(mediaManifest()).toJson()).isEmpty());
+        ProjectStore store(directory.path());
+        QVERIFY(store.openProject(fixtureId));
+        QVERIFY(store.insertAsset(assetId, 0));
+        const auto initial = store.currentProject();
+        const auto originals = initial.value("clips").toList();
+        const auto oldLink = initial.value("avLinks").toList().first().toMap();
+        const QVariantList selection{oldLink.value("videoClipId")};
+        QVariantList copied;
+        QVERIFY(QMetaObject::invokeMethod(&store, "duplicateClips", Q_RETURN_ARG(QVariantList, copied),
+                                          Q_ARG(QVariantList, selection), Q_ARG(qint64, 2000000)));
+        QCOMPARE(copied.size(), 2);
+        const auto saved = store.currentProject();
+        const auto result = saved.value("clips").toList();
+        const auto links = saved.value("avLinks").toList();
+        QCOMPARE(result.size(), 4);
+        QCOMPARE(result.mid(0, 2), originals);
+        QCOMPARE(links.size(), 2);
+        QCOMPARE(links.first().toMap(), oldLink);
+        const auto newLink = links.last().toMap();
+        QVERIFY(newLink.value("id") != oldLink.value("id"));
+        QVERIFY(copied.contains(newLink.value("videoClipId")) && copied.contains(newLink.value("audioClipId")));
+        for (const QVariant &entry : result.mid(2)) {
+            const auto part = entry.toMap();
+            QCOMPARE(part.value("inUs").toLongLong(), 2000000);
+            QCOMPARE(part.value("outUs").toLongLong(), 10000000);
+            QCOMPARE(part.value("sourceInUs").toLongLong(), 0);
+        }
+        QVERIFY(store.undo());
+        QCOMPARE(store.currentProject().value("clips"), initial.value("clips"));
+        QCOMPARE(store.currentProject().value("tracks"), initial.value("tracks"));
+        QVERIFY(store.redo());
+        QCOMPARE(store.currentProject().value("avLinks"), saved.value("avLinks"));
+    }
+
     /** Covers each orientation and both creation workflows. */
     void createsAndReopens_data()
     {

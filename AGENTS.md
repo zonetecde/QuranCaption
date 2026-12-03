@@ -13,9 +13,14 @@ Rules:
 - Avoid adding dependencies unless absolutely required.
 - Preserve current behavior outside the requested feature.
 - Follow the existing code style and architecture of the repository.
+- Store native application sources under `src/` and QML under `qml/`, grouped by responsibility.
 - Keep QML views focused. Give each editor panel (timeline, media bin, inspector, and program
   monitor) its own component file. Extract reusable controls or coherent delegates as views grow.
   Keep the editor shell focused on layout and coordination, and pass data through properties and signals.
+- Use the shared `EditorMenu` and `EditorMenu.Command` for all application-defined QML menus,
+  including toolbar drop-downs and right-click menus. Anchor toolbar menus to their trigger
+  and right-click menus to the pointer. Set `shortcutText` to the shortcut's `nativeText` when
+  the action has a shortcut.
 - Always read and write files as UTF-8.
 - English is the only supported UI language for now. Keep user-facing text in `i18n/QuranCaption_en.ts` and use stable IDs with `qsTrId()` in QML and `qtTrId()` in C++.
 - Use the bundled Material Symbols Outlined font for new UI icons. Refer to symbols by name and reuse the Qt Quick font integration.

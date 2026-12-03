@@ -131,6 +131,26 @@ redistribution par paquet. [Qt hors écran](https://doc.qt.io/qt-6/qquickrenderc
 [MediaCodec](https://developer.android.com/reference/android/media/MediaCodec) ·
 [Configuration et licence FFmpeg](https://ffmpeg.org/legal.html)
 
+## Sources des prototypes d’export
+
+Le banc d’essai autonome exporte un MP4 H.264/AAC à partir d’un montage synthétique vertical
+avec deux sources vidéo, deux pistes audio et des sous-titres prérendus.
+
+- **Windows** — Le script Python construit le graphe FFmpeg, compose les calques, mixe l’audio et
+  encode le MP4. L’essai utilise Quick Sync (`h264_qsv`). L’option `--compare-fades` mesure le coût
+  des fondus d’entrée et de sortie de 250 ms sur les sous-titres. [benchmark.py](examples/export-benchmark/windows/benchmark.py)
+- **Android** — Le prototype compose les calques avec OpenGL ES sur la surface d’entrée de
+  `MediaCodec`. Il mélange les sources audio, encode l’AAC et assemble le MP4 avec `MediaMuxer`.
+  [BenchmarkExport.java](examples/export-benchmark/android/src/org/qurancaption/exportbench/BenchmarkExport.java) ·
+  [VideoRenderer.java](examples/export-benchmark/android/src/org/qurancaption/exportbench/VideoRenderer.java) ·
+  [AudioMix.java](examples/export-benchmark/android/src/org/qurancaption/exportbench/AudioMix.java)
+
+Pour rejouer les essais, copier le dossier `examples/export-benchmark` dans un espace temporaire.
+Générer les médias avec Python, Pillow et FFmpeg compilé avec libx264 et libass. Le script Windows
+accepte `--durations 60 600`. Le script Android utilise le SDK et les outils de compilation 36,
+ainsi que le JDK indiqué par `JAVA_HOME`. [Générateur de médias](examples/export-benchmark/assets/make_fixture.py) ·
+[Construction de l’APK de test](examples/export-benchmark/android/build-apk.ps1)
+
 ## Comparaison des chemins d’implémentation
 
 Le choix porte sur qui possède la timeline, les glyphes et l’horloge. Les appréciations qui suivent

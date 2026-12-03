@@ -3,6 +3,12 @@
 Quran Caption est un éditeur vidéo pour la récitation et les sous-titres.
 La V4 démarre avec une fenêtre Qt Quick en C++ et QML.
 
+## Organisation du code
+
+- `src/` contient le code C++ du projet, des médias, des sous-titres et de l’export.
+- `qml/` contient la fenêtre principale et les composants de l’éditeur, de la timeline, des
+  sous-titres et de l’export. Les composants partagés sont dans `qml/components/`.
+
 ## Compilation sur Windows
 
 Dans VS Code, ouvrir le dossier QuranCaption et sélectionner **Lancer Quran Caption** dans
@@ -19,14 +25,54 @@ cmake --build build
 .\build\qurancaption.exe
 ```
 
+## Vérifications avant un commit
+
+Pour activer le hook versionné dans un nouveau clone, lancez
+`git config --local core.hooksPath .githooks` depuis le dépôt.
+
+Le hook vérifie les espaces et les marqueurs de conflit du diff indexé. Il compile ensuite
+l’application avec les fichiers locaux et exécute toute la suite CTest. Sous Windows, il
+réutilise le script de compilation de VS Code. Sur les autres postes, `qt-cmake`, Ninja et
+CTest doivent être disponibles dans le `PATH`.
+
 ## Premiers montages
 
 Dans un projet, ouvrir **Media Bin → Import media**. Sélectionner un média, puis utiliser
 **Insert at playhead** ou le déposer sur la timeline à la souris. Glisser le corps du clip
 pour le déplacer et ses bords pour le rogner. Sur un clip lié, le clic droit ou l’appui long
-ouvre le menu **Unlink**. Espace lance ou met en pause la lecture. Entrée insère le média sélectionné.
+ouvre le menu **Unlink**. Espace lance ou met en pause la lecture. Entrée insère le média sélectionné dans **Video Editor**.
 
-Le kit Qt Android ARM64 doit aussi inclure Qt Multimedia.
+Dans **Subtitles Editor**, placez le curseur à la fin de la phrase. Pour une récitation,
+choisissez une sourate et un verset, puis utilisez ↑ et ↓ pour ajuster la sélection de mots.
+Entrée ajoute le sous-titre. **Presets** propose entre autres la basmala (B), l’istiʿādha (A)
+et le silence (S). Dans un projet vidéo à sous-titrer, composez un sous-titre avec du texte,
+des citations et des passages coraniques. **Import SRT** ajoute une piste éditable.
+
+Les nouveaux sous-titres commencent à la fin du précédent. Maj+I mémorise un début différent.
+Dans **Translations**, sélectionnez un sous-titre dans la timeline pour éditer ses traductions.
+Dans **Navigation**, M ouvre les repères et Alt+← ou Alt+→ saute au repère ou à la coupe voisine.
+I et O marquent une plage temporaire.
+
+**Export** publie le MP4 complet ou la plage marquée et exporte aussi les sous-titres ou
+les chapitres. Dans **Video Editor → Program Monitor**, **Export Frame** enregistre l’image
+et le texte du curseur en PNG à la résolution du projet.
+
+## Compilation sur Android ARM64
+
+Configurer les variables `$QtAndroid` et `$QtHost` avec les chemins des deux kits Qt de même
+version et définir `ANDROID_SDK_ROOT`. Installer Qt Multimedia pour Android et rendre CMake,
+Ninja et un JDK disponibles.
+Le build ARM64 a été vérifié avec Qt 6.10.3 et le NDK 27.2.12479018.
+
+```powershell
+$Ndk = Join-Path $env:ANDROID_SDK_ROOT 'ndk/27.2.12479018'
+& "$QtAndroid/bin/qt-cmake.bat" -S . -B build/android -G Ninja `
+    "-DQT_HOST_PATH=$QtHost" "-DANDROID_SDK_ROOT=$env:ANDROID_SDK_ROOT" `
+    "-DANDROID_NDK_ROOT=$Ndk" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28
+cmake --build build/android --target apk
+```
+
+L’APK de débogage se trouve dans `build/android/android-build/build/outputs/apk/debug/`.
 
 ## Langues de l’interface
 

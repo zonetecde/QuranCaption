@@ -15,7 +15,7 @@
                 },
                 {
                     "name": "QURANCAPTION_QML_DIR",
-                    "value": "${workspaceFolder}"
+                    "value": "${workspaceFolder}/qml"
                 }
             ]
         }

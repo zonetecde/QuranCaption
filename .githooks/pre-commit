@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+
+printf '%s\n' 'Checking staged whitespace and conflict markers...'
+git diff --cached --check
+
+printf '%s\n' 'Building Quran Caption and running the CTest suite...'
+case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*)
+        exec cmd.exe //d //c .vscode\\build-windows.cmd --test
+        ;;
+esac
+
+build_dir=build/pre-commit
+qt-cmake -S . -B "$build_dir" -G Ninja -DBUILD_TESTING=ON
+cmake --build "$build_dir"
+ctest --test-dir "$build_dir" --output-on-failure --no-tests=error

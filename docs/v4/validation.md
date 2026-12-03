@@ -36,6 +36,23 @@ recréer le même montage synthétique dans chaque éditeur et relever les borne
 Au jalon 07, rejouer V1 à V6, V1b, V-mixte et E1/E2 sur les builds destinés à la distribution.
 Consigner ce qui est automatisé et les contrôles sur appareils ou auprès d’utilisateurs.
 
+## Première passe Windows
+
+La passe utilise Qt 6.10.3 et le backend Qt Multimedia FFmpeg 7.1.3 sous Windows 11.
+Le montage parlé a été rouvert et publié avec le corpus indisponible. FFprobe et la
+relecture des images et de l’audio ont donné les résultats suivants.
+
+| Sortie | Mesure |
+| ------ | ------ |
+| V1b complet | AVC 1280 × 720, 30 i/s, 240 images en 8 s, AAC à 48 kHz. Texte présent de l’image 30 à l’image 179. |
+| Extrait marqué de V1b | La plage [2 s, 6 s) donne 120 images en 4 s. Le texte [2,5 s, 5,5 s) sur la séquence apparaît de l’image 15 à l’image 104 dans l’extrait. Corrélation PCM avec la source de 0,9998. |
+| V-mixte | 480 images en 16 s. Le second extrait retrouve la source audio à la jointure avec une corrélation PCM de 1,0000. |
+| Superposition et vides | La piste vidéo supérieure et la somme des deux pistes audio sont retrouvées dans le MP4. Aux trois points mesurés dans les vides, le pic PCM est nul. |
+| PNG du moniteur | 1280 × 720. À 1 s, l’image 30 de la source est la plus proche sur la zone hors sous-titre. |
+
+L’APK de débogage ARM64 a été compilé et sa signature vérifiée. La recette de lecture et de
+publication via le sélecteur système reste à exécuter sur un appareil Android physique.
+
 ## Mesures et décisions techniques
 
 Figer build, OS, pilote, codec effectivement sélectionné, RAM, température initiale, dimensions,

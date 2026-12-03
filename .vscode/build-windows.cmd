@@ -16,9 +16,14 @@ if not defined VS_DIR (
 call "%VS_DIR%\VC\Auxiliary\Build\vcvars64.bat"
 if errorlevel 1 exit /b 1
 
+set "PATH=%QT_DIR%\bin;%PATH%"
 set "CMAKE_DIR=%VS_DIR%\Common7\IDE\CommonExtensions\Microsoft\CMake"
 set "BUILD_DIR=%PROJECT_DIR%\build\windows-debug"
-"%CMAKE_DIR%\CMake\bin\cmake.exe" -S "%PROJECT_DIR%" -B "%BUILD_DIR%" -G Ninja "-DCMAKE_MAKE_PROGRAM=%CMAKE_DIR%\Ninja\ninja.exe" "-DCMAKE_PREFIX_PATH=%QT_DIR%" -DCMAKE_BUILD_TYPE=Debug
+"%CMAKE_DIR%\CMake\bin\cmake.exe" -S "%PROJECT_DIR%" -B "%BUILD_DIR%" -G Ninja "-DCMAKE_MAKE_PROGRAM=%CMAKE_DIR%\Ninja\ninja.exe" "-DCMAKE_PREFIX_PATH=%QT_DIR%" -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON
 if errorlevel 1 exit /b 1
 "%CMAKE_DIR%\CMake\bin\cmake.exe" --build "%BUILD_DIR%"
+if errorlevel 1 exit /b %errorlevel%
+if /I not "%~1"=="--test" exit /b 0
+
+"%CMAKE_DIR%\CMake\bin\ctest.exe" --test-dir "%BUILD_DIR%" --output-on-failure --no-tests=error
 exit /b %errorlevel%

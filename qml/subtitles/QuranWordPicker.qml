@@ -152,6 +152,34 @@ ColumnLayout {
             textRole: "name"
             valueRole: "id"
             currentIndex: picker.surah - 1
+
+            popup: Popup {
+                y: chapterPicker.height
+                width: chapterPicker.width
+                height: visible ? Math.min(contentItem.implicitHeight, 240,
+                    Math.max(chapterPicker.height,
+                        chapterPicker.Window.height - chapterPicker.mapToItem(null, 0, y).y - bottomMargin)) : 0
+                margins: 6
+                padding: 0
+
+                contentItem: ListView {
+                    clip: true
+                    implicitHeight: contentHeight
+                    model: chapterPicker.delegateModel
+                    currentIndex: chapterPicker.highlightedIndex
+                    highlightMoveDuration: 0
+
+                    ScrollBar.vertical: ScrollBar {
+                        policy: size < 1 ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
+                    }
+                }
+
+                background: Rectangle {
+                    color: chapterPicker.palette.window
+                    border.color: chapterPicker.palette.mid
+                }
+            }
+
             onActivated: {
                 if (picker.surah !== currentValue)
                     picker.setVerse(currentValue, 1, false)

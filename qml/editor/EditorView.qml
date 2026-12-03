@@ -36,8 +36,9 @@ Item {
     readonly property var assets: Array.from(project.assets || [])
     readonly property var exportRange: timeline.exportRange
     readonly property bool subtitleInputActive: subtitleEditor.inputActive || translationEditor.inputActive
-    readonly property bool frameNavigationAvailable: shortcutsAvailable && preview.durationUs > 0
-        && typeof preview.stepFrames === "function"
+    readonly property int seekStepUs: 3000000
+    readonly property bool seekShortcutsAvailable: shortcutsAvailable && preview.durationUs > 0
+        && typeof preview.seek === "function"
     readonly property bool shortcutsAvailable: shortcutsEnabled && !exportWorkspace && !mediaBin.choosingFile
         && !timeline.contextMenuOpen && !subtitleInputActive && !canvasOffer.visible && !programMonitor.exportingFrame
     property bool shortcutsEnabled: true
@@ -57,14 +58,14 @@ Item {
 
     Shortcut {
         sequence: "Left"
-        enabled: editor.frameNavigationAvailable
-        onActivated: editor.preview.stepFrames(-1)
+        enabled: editor.seekShortcutsAvailable
+        onActivated: editor.preview.seek(Math.max(0, editor.preview.positionUs - editor.seekStepUs))
     }
 
     Shortcut {
         sequence: "Right"
-        enabled: editor.frameNavigationAvailable
-        onActivated: editor.preview.stepFrames(1)
+        enabled: editor.seekShortcutsAvailable
+        onActivated: editor.preview.seek(Math.min(editor.preview.durationUs, editor.preview.positionUs + editor.seekStepUs))
     }
 
     Shortcut {

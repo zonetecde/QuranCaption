@@ -16,6 +16,7 @@ Rectangle {
     required property real pixelsPerSecond
     required property var markers
     required property var formatTime
+    property real nextSubtitleStartUs: -1
     property real rangeInUs: -1
     property real rangeOutUs: -1
     readonly property real firstTick: Math.max(0, Math.floor(scrollX / (pixelsPerSecond * 5)))
@@ -24,6 +25,34 @@ Rectangle {
 
     height: compact ? 26 : 22
     color: theme.elevated
+
+    component RulerMarker: Item {
+        id: marker
+        required property real timeUs
+        required property string name
+        property color markerColor: ruler.theme.accent
+        width: 14
+        height: ruler.height
+        x: ruler.gutterWidth + timeUs * ruler.pixelsPerSecond / 1000000 - width / 2
+        visible: timeUs >= 0 && x + width / 2 >= ruler.scrollX + ruler.gutterWidth
+        Accessible.role: Accessible.StaticText
+        Accessible.name: name
+
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 2
+            width: 7
+            height: width
+            rotation: 45
+            color: marker.markerColor
+        }
+
+        TapHandler { onTapped: ruler.markerActivated(marker.timeUs) }
+        HoverHandler { id: markerHover }
+        ToolTip.visible: markerHover.hovered
+        ToolTip.text: name
+    }
 
     Rectangle {
         objectName: "timelineRangeHighlight"
@@ -66,29 +95,19 @@ Rectangle {
     Repeater {
         model: ruler.markers
 
-        Item {
-            id: marker
+        RulerMarker {
             required property var modelData
             objectName: "timelineMarker-" + modelData.id
-            width: 14
-            height: ruler.height
-            x: ruler.gutterWidth + modelData.timeUs * ruler.pixelsPerSecond / 1000000 - width / 2
-            visible: x + width / 2 >= ruler.scrollX + ruler.gutterWidth
-
-            Rectangle {
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 2
-                width: 7
-                height: width
-                rotation: 45
-                color: ruler.theme.accent
-            }
-            TapHandler { onTapped: ruler.markerActivated(marker.modelData.timeUs) }
-            HoverHandler { id: markerHover }
-            ToolTip.visible: markerHover.hovered
-            ToolTip.text: modelData.name
+            timeUs: modelData.timeUs
+            name: modelData.name
         }
+    }
+
+    RulerMarker {
+        objectName: "nextSubtitleStartMarker"
+        timeUs: ruler.nextSubtitleStartUs
+        name: qsTrId("editor.subtitle.nextStartMarker")
+        markerColor: ruler.theme.subtitleStart
     }
 
     Rectangle {

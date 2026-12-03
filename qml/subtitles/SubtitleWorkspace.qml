@@ -20,6 +20,7 @@ EditorPanel {
     property var editing: null
     property var editingFormula: null
     property real markedStartUs: -1
+    property string lastPlacedCueId
 
     readonly property string projectId: project.id || ""
     readonly property bool recitation: project.initialWorkflow === "recitation"
@@ -28,19 +29,24 @@ EditorPanel {
     readonly property bool keyboardActive: visible && shortcutsEnabled && !inputActive
     readonly property bool canSave: Boolean(draft && store?.appendSubtitleContent)
     readonly property real nextStartUs: {
+        if (markedStartUs >= 0)
+            return markedStartUs
         const clips = project.clips
         const tracks = project.tracks
-        return markedStartUs >= 0 ? markedStartUs : clips && tracks ? store.subtitleAppendStart?.() ?? 0 : 0
+        const lastPlaced = lastPlacedCueId && Array.from(clips || []).find(clip => clip.id === lastPlacedCueId)
+        return lastPlaced ? lastPlaced.outUs : clips && tracks ? store.subtitleAppendStart?.() ?? 0 : 0
     }
 
     signal saved(string clipId)
     signal importRequested()
+    signal placementRejected(string message)
 
     onProjectIdChanged: Qt.callLater(resetDraft)
 
     /** Clears any cue draft and returns to the first word for a new project. */
     function resetDraft() {
         markedStartUs = -1
+        lastPlacedCueId = ""
         editing = null
         editingFormula = null
         words.corpusVersion = ""
@@ -85,12 +91,20 @@ EditorPanel {
             return
         }
         const clipId = current ? store.saveSubtitleContent(current.id, content, current.inUs, current.outUs)
-            : store.appendSubtitleContent(content, Math.round(positionUs), markedStartUs)
-        if (!clipId)
+            : store.appendSubtitleContent(content, Math.round(positionUs), nextStartUs)
+        if (!clipId) {
+            const message = store.errorMessage
+            if (message === qsTrId("editor.subtitle.playheadAfterStart")
+                    || message === qsTrId("editor.subtitle.overlap")
+                    || message === qsTrId("editor.timeline.trackLocked"))
+                placementRejected(message)
             return
+        }
 
-        if (!edited)
+        if (!edited) {
+            lastPlacedCueId = clipId
             markedStartUs = -1
+        }
         cancelEdit()
         if (recitation && content.kind === "quranFragment")
             words.advanceAfterSave()
@@ -276,7 +290,7 @@ EditorPanel {
         RowLayout {
             Button {
                 objectName: "saveSubtitleButton"
-                text: qsTrId("editor.subtitle.save")
+                text: workspace.editing ? qsTrId("editor.subtitle.save") : qsTrId("editor.subtitle.place")
                 enabled: workspace.canSave
                 onClicked: workspace.submit(workspace.draft)
             }

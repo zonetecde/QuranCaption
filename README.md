@@ -57,6 +57,10 @@ I et O marquent une plage temporaire.
 les chapitres. Dans **Video Editor → Program Monitor**, **Export Frame** enregistre l’image
 et le texte du curseur en PNG à la résolution du projet.
 
+Pour accélérer l’export MP4 sur Windows, installez FFmpeg à côté de l’exécutable ou dans le
+PATH. L’export hors ligne essaie Quick Sync puis libx264. Le chemin Qt reste disponible
+comme repli et sur Android.
+
 ## Compilation sur Android ARM64
 
 Configurer les variables `$QtAndroid` et `$QtHost` avec les chemins des deux kits Qt de même

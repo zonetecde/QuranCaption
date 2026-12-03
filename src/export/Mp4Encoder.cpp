@@ -2,6 +2,10 @@
 #include "Mp4AudioMix.h"
 #include "subtitles/SubtitleRender.h"
 
+#ifdef Q_OS_WIN
+#include "Mp4OfflineExport.h"
+#endif
+
 #include <QAudioBufferInput>
 #include <QAudioBufferOutput>
 #include <QDebug>
@@ -333,7 +337,8 @@ private:
                 const QVideoFrame frame = m_sourceFrames.dequeue();
                 m_picture = frame.toImage();
                 if (m_picture.isNull()) {
-                    fail(QStringLiteral("editor.export.readError"));
+                    fail(QStringLiteral("editor.export.readError"),
+                         QStringLiteral("A decoded video frame could not be read in system memory."));
                     return;
                 }
                 m_lastPicturePts = pts;
@@ -562,12 +567,20 @@ void Mp4Encoder::start(const QList<Mp4Segment> &segments, const QUrl &temporaryO
 
     const auto result = std::make_shared<QString>();
     m_thread = QThread::create([this, result, segments, temporaryOutput, clips, canvas, fps, background] {
-        EncodeJob job(temporaryOutput, segments, clips, canvas, fps, background, [this](double progress) {
+        /** Posts worker progress back to the editor thread. */
+        const auto reportProgress = [this](double progress) {
             QMetaObject::invokeMethod(this, [this, progress] {
                 if (!m_cancelled)
                     emit progressChanged(progress);
             }, Qt::QueuedConnection);
-        });
+        };
+#ifdef Q_OS_WIN
+        if (encodeOfflineMp4(segments, temporaryOutput, clips, canvas, fps, background, reportProgress)
+            || QThread::currentThread()->isInterruptionRequested())
+            return;
+        reportProgress(0);
+#endif
+        EncodeJob job(temporaryOutput, segments, clips, canvas, fps, background, reportProgress);
         *result = job.encode();
     });
     m_thread->setParent(this);

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "../components"
 import "../export"
 import "../subtitles"
 import "../timeline"
@@ -36,18 +37,35 @@ Item {
     readonly property var assets: Array.from(project.assets || [])
     readonly property var exportRange: timeline.exportRange
     readonly property bool subtitleInputActive: subtitleEditor.inputActive || translationEditor.inputActive
-    readonly property int seekStepUs: 3000000
-    readonly property bool seekShortcutsAvailable: shortcutsAvailable && preview.durationUs > 0
-        && typeof preview.seek === "function"
+    readonly property bool seekShortcutsAvailable: shortcutsAvailable && programMonitor.canSeek
     readonly property bool shortcutsAvailable: shortcutsEnabled && !exportWorkspace && !mediaBin.choosingFile
         && !timeline.contextMenuOpen && !subtitleInputActive && !canvasOffer.visible && !programMonitor.exportingFrame
     property bool shortcutsEnabled: true
     property bool subtitleImportAvailable: false
     property var draggedAsset: null
     property point dragPosition
+    property string toastedPlacementError
 
     signal srtImportRequested()
     signal exportRequested(string format)
+
+    Connections {
+        target: editor.store
+        /** Lets subsequent model errors show in the editor banner. */
+        function onErrorMessageChanged() {
+            editor.toastedPlacementError = ""
+        }
+    }
+
+    Toast {
+        id: placementToast
+        objectName: "subtitlePlacementToast"
+        theme: editor.theme
+        symbolFont: editor.symbolFont
+        icon: "error"
+        accentColor: editor.theme.error
+        bottomOffset: editor.subtitleWorkspace ? timeline.height + 10 : 0
+    }
 
     Shortcut {
         sequence: "Space"
@@ -59,13 +77,13 @@ Item {
     Shortcut {
         sequence: "Left"
         enabled: editor.seekShortcutsAvailable
-        onActivated: editor.preview.seek(Math.max(0, editor.preview.positionUs - editor.seekStepUs))
+        onActivated: programMonitor.seekRelative(-1)
     }
 
     Shortcut {
         sequence: "Right"
         enabled: editor.seekShortcutsAvailable
-        onActivated: editor.preview.seek(Math.min(editor.preview.durationUs, editor.preview.positionUs + editor.seekStepUs))
+        onActivated: programMonitor.seekRelative(1)
     }
 
     Shortcut {
@@ -158,7 +176,8 @@ Item {
             objectName: "editorError"
             Layout.fillWidth: true
             visible: text.length > 0
-            text: editor.store.errorMessage || editor.preview.errorMessage
+            text: (editor.store.errorMessage === editor.toastedPlacementError
+                ? "" : editor.store.errorMessage) || editor.preview.errorMessage
             color: editor.theme.error
             wrapMode: Text.Wrap
         }
@@ -269,6 +288,10 @@ Item {
                 importAvailable: editor.subtitleImportAvailable
                 quranFont: editor.quranFont
                 onSaved: clipId => timeline.selectSubtitle(clipId)
+                onPlacementRejected: message => {
+                    editor.toastedPlacementError = message
+                    placementToast.show(message)
+                }
                 onImportRequested: editor.srtImportRequested()
             }
 
@@ -300,6 +323,7 @@ Item {
 
             TimelineView {
                 id: timeline
+                nextSubtitleStartUs: editor.subtitleWorkspace ? subtitleEditor.nextStartUs : -1
                 linkSequence: linkShortcut.sequence
                 splitSequence: splitShortcut.sequence
                 splitShortcutText: splitShortcut.nativeText

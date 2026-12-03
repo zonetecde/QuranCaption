@@ -45,6 +45,7 @@ bool Mp4AudioMix::append(qsizetype input, const QAudioBuffer &buffer, QString &e
         return true;
     const QAudioFormat pcm = format();
     qint64 skip = 0;
+    qint64 silence = 0;
     qint64 take = m_frameCount - track.received;
     if (buffer.isValid()) {
         if (buffer.format() != pcm) {
@@ -57,16 +58,17 @@ bool Mp4AudioMix::append(qsizetype input, const QAudioBuffer &buffer, QString &e
         const int frames = buffer.frameCount();
         if (start + frames <= next)
             return true;
-        if (start > next + 1) {
-            error = QStringLiteral("Gap in decoded audio at the export interval.");
-            return false;
-        }
-
+        // A delayed or discontinuous stream leaves an empty interval before this packet.
+        if (start > next + 1)
+            silence = qMin(start - next, take);
         skip = qMax(0LL, next - start);
-        take = qMin(frames - skip, take);
+        take = qMin(frames - skip, take - silence);
     } else if (track.received == 0 || take > maxResamplerTail) {
-        // Qt does not flush its resampler at EOF. Larger gaps still fail the caller's coverage check.
+        // Qt does not flush its resampler at EOF. Larger tails still fail the caller's coverage check.
         return true;
+    } else {
+        silence = take;
+        take = 0;
     }
     const int stride = pcm.bytesPerFrame();
     const qint64 bytes = take * stride;
@@ -75,11 +77,14 @@ bool Mp4AudioMix::append(qsizetype input, const QAudioBuffer &buffer, QString &e
         return false;
     }
 
-    const QByteArray samples = buffer.isValid()
-        ? QByteArray(buffer.constData<char>() + skip * stride, bytes) : QByteArray(bytes, '\0');
-    track.buffers.enqueue(QAudioBuffer(samples, pcm));
-    track.received += take;
-    m_queuedBytes += bytes;
+    if (silence > 0)
+        track.buffers.enqueue({{}, silence});
+    if (take > 0) {
+        const QByteArray samples(buffer.constData<char>() + skip * stride, bytes);
+        track.buffers.enqueue({QAudioBuffer(samples, pcm), take});
+        m_queuedBytes += bytes;
+    }
+    track.received += silence + take;
     return true;
 }
 
@@ -89,7 +94,7 @@ QAudioBuffer Mp4AudioMix::take(int frameLimit)
     for (const auto &track : std::as_const(m_tracks)) {
         if (track.buffers.isEmpty())
             return {};
-        count = qMin(count, qint64(track.buffers.head().frameCount() - track.consumed));
+        count = qMin(count, track.buffers.head().frames - track.consumed);
     }
     if (count <= 0)
         return {};
@@ -98,13 +103,15 @@ QAudioBuffer Mp4AudioMix::take(int frameLimit)
     m_mixed += count;
     QVector<float> pcm(count * channels, 0.0f);
     for (auto &track : m_tracks) {
-        const auto &buffer = track.buffers.head();
-        const float *samples = buffer.constData<float>() + track.consumed * channels;
-        for (qsizetype index = 0; index < pcm.size(); ++index)
-            pcm[index] += samples[index];
-        track.consumed += int(count);
-        if (track.consumed == buffer.frameCount()) {
-            m_queuedBytes -= track.buffers.dequeue().byteCount();
+        const auto &block = track.buffers.head();
+        if (block.pcm.isValid()) {
+            const float *samples = block.pcm.constData<float>() + track.consumed * channels;
+            for (qsizetype index = 0; index < pcm.size(); ++index)
+                pcm[index] += samples[index];
+        }
+        track.consumed += count;
+        if (track.consumed == block.frames) {
+            m_queuedBytes -= track.buffers.dequeue().pcm.byteCount();
             track.consumed = 0;
         }
     }

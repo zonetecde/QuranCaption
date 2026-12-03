@@ -355,6 +355,10 @@
             <source />
             <translation>Mark Next Subtitle Start</translation>
         </message>
+        <message id="editor.subtitle.nextStartMarker">
+            <source />
+            <translation>Next Subtitle Start</translation>
+        </message>
         <message id="editor.subtitle.markedStart">
             <source />
             <translation>Next subtitle starts at %1 s</translation>
@@ -386,6 +390,10 @@
         <message id="editor.subtitle.save">
             <source />
             <translation>Save Subtitle</translation>
+        </message>
+        <message id="editor.subtitle.place">
+            <source />
+            <translation>Place Subtitle</translation>
         </message>
         <message id="editor.subtitle.invalid">
             <source />
@@ -679,9 +687,9 @@
             <source />
             <translation>Move the playhead inside every selected clip to split them.</translation>
         </message>
-        <message id="editor.monitor.previousFrame">
+        <message id="editor.monitor.seekBackward">
             <source />
-            <translation>Previous Frame</translation>
+            <translation>Jump back %1 seconds</translation>
         </message>
         <message id="editor.monitor.exportFrame">
             <source />
@@ -695,9 +703,9 @@
             <source />
             <translation>Unable to export the current frame.</translation>
         </message>
-        <message id="editor.monitor.nextFrame">
+        <message id="editor.monitor.seekForward">
             <source />
-            <translation>Next Frame</translation>
+            <translation>Jump forward %1 seconds</translation>
         </message>
         <message id="editor.timeline.snap">
             <source />

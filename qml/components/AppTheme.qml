@@ -13,6 +13,7 @@ QtObject {
     readonly property color accent: "#58a6ff"
     readonly property color accentText: "#000000"
     readonly property color error: "#f85149"
+    readonly property color subtitleStart: "#f2cc60"
     readonly property color shadow: "#000000"
     readonly property color monitorCanvas: "#090b0d"
     readonly property color playhead: error

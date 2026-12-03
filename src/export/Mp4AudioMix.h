@@ -26,11 +26,16 @@ public:
     bool silent() const { return m_tracks.isEmpty(); }
 
 private:
+    struct Block {
+        QAudioBuffer pcm;
+        qint64 frames = 0;
+    };
+
     struct Track {
         qint64 firstSample = 0;
         qint64 received = 0;
-        int consumed = 0;
-        QQueue<QAudioBuffer> buffers;
+        qint64 consumed = 0;
+        QQueue<Block> buffers;
     };
 
     QList<Track> m_tracks;

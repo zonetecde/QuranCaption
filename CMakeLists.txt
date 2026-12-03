@@ -19,6 +19,9 @@ qt_add_executable(qurancaption src/main.cpp
     src/export/Mp4Encoder.cpp src/export/Mp4Encoder.h
     src/export/Mp4Export.cpp src/export/Mp4Export.h
 )
+if(WIN32)
+    target_sources(qurancaption PRIVATE src/export/Mp4OfflineExport.cpp src/export/Mp4OfflineExport.h)
+endif()
 set_target_properties(qurancaption PROPERTIES
     WIN32_EXECUTABLE TRUE
     MACOSX_BUNDLE TRUE
@@ -35,7 +38,7 @@ target_link_libraries(qurancaption PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::M
 
 set(editor_qml
     qml/Main.qml
-    qml/components/AppTheme.qml qml/components/EditorMenu.qml
+    qml/components/AppTheme.qml qml/components/EditorMenu.qml qml/components/Toast.qml
     qml/components/EditorPanel.qml qml/components/EditorPanelHeading.qml
     qml/editor/EditorView.qml qml/editor/CanvasOfferDialog.qml
     qml/editor/MediaBin.qml qml/editor/ProgramMonitor.qml qml/editor/ProjectInspector.qml
@@ -108,4 +111,9 @@ if(BUILD_TESTING AND NOT ANDROID)
     target_include_directories(projectstore_test PRIVATE src)
     target_link_libraries(projectstore_test PRIVATE Qt6::Test Qt6::Multimedia)
     add_test(NAME projectstore COMMAND projectstore_test)
+    qt_add_executable(mp4audiomix_test tests/mp4audiomix_test.cpp src/export/Mp4AudioMix.cpp)
+    target_compile_features(mp4audiomix_test PRIVATE cxx_std_17)
+    target_include_directories(mp4audiomix_test PRIVATE src)
+    target_link_libraries(mp4audiomix_test PRIVATE Qt6::Test Qt6::Multimedia)
+    add_test(NAME mp4audiomix COMMAND mp4audiomix_test)
 endif()

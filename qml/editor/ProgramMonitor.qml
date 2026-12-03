@@ -20,8 +20,19 @@ EditorPanel {
     required property string canvasSize
     property string symbolFont
     property bool smallPreview: false
+    readonly property int seekStepSeconds: 3
+    readonly property bool canSeek: preview.durationUs > 0 && typeof preview.seek === "function"
     readonly property int transportHeight: compact && !smallPreview ? 48 : 32
     readonly property bool exportingFrame: frameDestination.visible || frameError.visible
+
+    /**
+     * Moves the playhead by one seek step within the sequence.
+     * @param {number} direction The direction, -1 for backward or 1 for forward.
+     */
+    function seekRelative(direction) {
+        const targetUs = preview.positionUs + direction * seekStepSeconds * 1000000
+        preview.seek(Math.max(0, Math.min(preview.durationUs, targetUs)))
+    }
 
     /** Captures the program composition at project resolution before choosing a destination. */
     function exportFrame() {
@@ -61,16 +72,18 @@ EditorPanel {
         buttons: MessageDialog.Ok
     }
 
-    component FrameStepButton: Button {
+    component SeekButton: Button {
         id: step
-        required property int frames
+        required property int direction
         Layout.minimumHeight: monitor.transportHeight
-        visible: typeof monitor.preview.stepFrames === "function" && (!monitor.smallPreview || monitor.width >= 240)
-        text: frames < 0 ? "−1" : "+1"
-        Accessible.name: frames < 0 ? qsTrId("editor.monitor.previousFrame") : qsTrId("editor.monitor.nextFrame")
+        visible: !monitor.smallPreview || monitor.width >= 240
+        enabled: monitor.canSeek
+        text: (direction < 0 ? "−" : "+") + monitor.seekStepSeconds
+        Accessible.name: (direction < 0 ? qsTrId("editor.monitor.seekBackward")
+            : qsTrId("editor.monitor.seekForward")).arg(monitor.seekStepSeconds)
         ToolTip.visible: hovered
         ToolTip.text: Accessible.name
-        onClicked: monitor.preview.stepFrames(frames)
+        onClicked: monitor.seekRelative(direction)
     }
 
     ColumnLayout {
@@ -153,7 +166,7 @@ EditorPanel {
             Layout.rightMargin: 8
             visible: monitor.clipCount > 0
 
-            FrameStepButton { objectName: "previousFrameButton"; frames: -1 }
+            SeekButton { objectName: "previousFrameButton"; direction: -1 }
 
             Button {
                 objectName: "playbackButton"
@@ -162,7 +175,7 @@ EditorPanel {
                 onClicked: monitor.preview.togglePlayback()
             }
 
-            FrameStepButton { objectName: "nextFrameButton"; frames: 1 }
+            SeekButton { objectName: "nextFrameButton"; direction: 1 }
 
             Slider {
                 objectName: "playbackPosition"

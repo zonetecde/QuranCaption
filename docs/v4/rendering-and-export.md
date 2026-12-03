@@ -182,9 +182,11 @@ et 6 s avec le signal audio dans le bloc AAC correspondant, à 21,3 ms près. Un
 autonome a produit 240 images avec texte latin et arabe dessiné par QPainter sur [1 s, 6 s),
 via Qt Multimedia, h264_mf et AAC. La relecture a retrouvé les repères A/V.
 
-L’éditeur utilise Qt Multimedia pour l’aperçu de la timeline. Le montage a été testé sous
-Windows et le paquet Android ARM64 a été compilé avec Qt 6.10.3, NDK r27c et SDK 36.
-La recette sur Android physique et l’export depuis l’éditeur restent à effectuer.
+L’éditeur utilise Qt Multimedia pour l’aperçu de la timeline. Sur Windows, l’export MP4
+emploie le graphe FFmpeg hors ligne lorsqu’un FFmpeg compatible est disponible. Il compose
+les sous-titres prérendus par Qt, essaie Quick Sync puis libx264 et conserve la vérification
+et la publication communes. Le moteur Qt sert de repli sur Windows et reste le moteur
+d’export Android. La recette Android sur appareil physique reste à effectuer.
 
 **Corpus vérifiable sans projet privé.** D, tests/fixtures/audio-retime/sample-recitation.m4a et
 sample-alignment.json. ffprobe lit AAC stéréo 44 100 Hz, 3 610,341995 s ; le JSON annonce 3 608,19

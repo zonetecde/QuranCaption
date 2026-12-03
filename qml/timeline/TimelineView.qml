@@ -29,6 +29,7 @@ EditorPanel {
     property bool snapEnabled: true
     property real zoomLevel: 1
     property bool navigationShortcutsEnabled: true
+    property real nextSubtitleStartUs: -1
     property real rangeInUs: -1
     property real rangeOutUs: -1
     readonly property string projectId: project.id || ""
@@ -539,6 +540,7 @@ EditorPanel {
                     pixelsPerSecond: timeline.pixelsPerSecond
                     markers: view.markers
                     formatTime: view.timeLabel
+                    nextSubtitleStartUs: view.nextSubtitleStartUs
                     rangeInUs: view.rangeInUs
                     rangeOutUs: view.rangeOutUs
                     onMarkerActivated: timeUs => view.jumpToPoint(timeUs)

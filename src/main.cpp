@@ -166,6 +166,10 @@ static int runLivePreview(QGuiApplication &application, const QDir &source, Proj
 /** Loads the main window and returns the application exit status. */
 int main(int argc, char *argv[])
 {
+#ifdef Q_OS_ANDROID
+    // MediaCodec decoder surfaces cannot be mapped by Qt's CPU export compositor.
+    qputenv("QT_FFMPEG_DECODING_HW_DEVICE_TYPES", "");
+#endif
     QGuiApplication application(argc, argv);
     application.setApplicationName("QuranCaption");
     QQuickStyle::setStyle("Basic");

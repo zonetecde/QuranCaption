@@ -2,21 +2,21 @@ export const DONATION_WALLETS = [
 	{
 		label: 'USDT',
 		network: 'BNB Smart Chain / BEP20',
-		address: '0xa7eb4aaaf3ab2087ecd3e16b401b0e053b064932'
+		address: '0x198Fa29a8d27Bcd2562F6f3C290d0e62e25a7ca2'
 	},
 	{
 		label: 'ETH',
 		network: 'Ethereum',
-		address: '0xa7eb4aaaf3ab2087ecd3e16b401b0e053b064932'
+		address: '0x2e605DdffDD101Ca05AC4DE282070cB1dEb6cd16'
 	},
 	{
 		label: 'BTC',
 		network: 'Bitcoin',
-		address: '15NG4shwtM9tdBryPRMovmyG549LFWRdgy'
+		address: 'bc1qrfkg65ng4mwnvv4hane5h296cz77kn96z88vjs'
 	},
 	{
 		label: 'SOL',
 		network: 'Solana',
-		address: '7yM8o7ZmPK8XRvxPiSijHdpeLyBFn6g25Rsq28kWwkd3'
+		address: '9Hjb3VKNoGxEwUMcPQSHqGoTRgicafRLdRJS7pLuEybu'
 	}
 ] as const;

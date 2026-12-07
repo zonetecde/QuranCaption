@@ -1,0 +1,5 @@
+{
+    "C_Cpp.default.compileCommands": "${workspaceFolder}/build/windows-debug/compile_commands.json",
+    "C_Cpp.debugShortcut": false,
+    "java.server.launchMode": "LightWeight"
+}

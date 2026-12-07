@@ -23,6 +23,9 @@ Item {
     property bool clipCanDuplicate: false
     property var duplicateSequence: "Ctrl+D"
     property string duplicateShortcutText: "Ctrl+D"
+    property bool clipboardShortcutsEnabled
+    property bool clipCanCopy
+    property bool clipCanPaste
 
     readonly property bool clipOpened: clipMenu.visible
     readonly property bool opened: trackMenu.visible || clipOpened
@@ -35,6 +38,8 @@ Item {
     signal deleteClipRequested()
     signal splitClipRequested()
     signal duplicateClipRequested()
+    signal copyClipRequested(bool cut)
+    signal pasteClipRequested()
     signal toggleClipLinkRequested()
 
     /**
@@ -59,6 +64,25 @@ Item {
     function closeClip() {
         if (clipOpened)
             clipMenu.close()
+    }
+
+    Shortcut {
+        sequence: copyShortcut.sequence
+        enabled: menus.clipboardShortcutsEnabled && !menus.opened && copyItem.enabled
+        autoRepeat: false
+        onActivated: menus.copyClipRequested(false)
+    }
+    Shortcut {
+        sequence: cutShortcut.sequence
+        enabled: menus.clipboardShortcutsEnabled && !menus.opened && cutItem.enabled
+        autoRepeat: false
+        onActivated: menus.copyClipRequested(true)
+    }
+    Shortcut {
+        sequence: pasteShortcut.sequence
+        enabled: menus.clipboardShortcutsEnabled && !menus.opened && pasteItem.enabled
+        autoRepeat: false
+        onActivated: menus.pasteClipRequested()
     }
 
     EditorMenu {
@@ -172,6 +196,27 @@ Item {
             autoRepeat: false
             onActivated: menus.deleteClipRequested()
         }
+        Shortcut {
+            id: copyShortcut
+            sequence: StandardKey.Copy
+            enabled: clipMenu.visible && copyItem.enabled
+            autoRepeat: false
+            onActivated: menus.copyClipRequested(false)
+        }
+        Shortcut {
+            id: cutShortcut
+            sequence: StandardKey.Cut
+            enabled: clipMenu.visible && cutItem.enabled
+            autoRepeat: false
+            onActivated: menus.copyClipRequested(true)
+        }
+        Shortcut {
+            id: pasteShortcut
+            sequence: StandardKey.Paste
+            enabled: clipMenu.visible && pasteItem.enabled
+            autoRepeat: false
+            onActivated: menus.pasteClipRequested()
+        }
 
         EditorMenu.Command {
             id: linkItem
@@ -194,6 +239,30 @@ Item {
             shortcutText: menus.duplicateShortcutText
             enabled: menus.clipCanDuplicate
             onTriggered: menus.duplicateClipRequested()
+        }
+        EditorMenu.Command {
+            id: copyItem
+            objectName: "copyClipMenuItem"
+            text: qsTrId("editor.timeline.copyClip")
+            shortcutText: copyShortcut.nativeText
+            enabled: menus.clipCanCopy
+            onTriggered: menus.copyClipRequested(false)
+        }
+        EditorMenu.Command {
+            id: cutItem
+            objectName: "cutClipMenuItem"
+            text: qsTrId("editor.timeline.cutClip")
+            shortcutText: cutShortcut.nativeText
+            enabled: menus.clipCanCopy && menus.clipSelected
+            onTriggered: menus.copyClipRequested(true)
+        }
+        EditorMenu.Command {
+            id: pasteItem
+            objectName: "pasteClipMenuItem"
+            text: qsTrId("editor.timeline.pasteClip")
+            shortcutText: pasteShortcut.nativeText
+            enabled: menus.clipCanPaste
+            onTriggered: menus.pasteClipRequested()
         }
         EditorMenu.Command {
             objectName: "deleteClipMenuItem"

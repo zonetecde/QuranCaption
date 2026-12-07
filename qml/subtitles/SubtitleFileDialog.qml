@@ -11,9 +11,10 @@ Item {
     readonly property bool available: Boolean(writer?.available(project))
     readonly property bool chaptersAvailable: typeof writer?.saveChapters === "function"
         && Boolean(project.markers?.length)
-    readonly property bool opened: destination.visible || source.visible || failure.visible
+    readonly property bool opened: destination.visible || source.visible
 
     signal imported(var cues)
+    signal errorRequested(string message)
 
     /**
      * Opens the native destination picker for a fixed copy of this project.
@@ -45,18 +46,6 @@ Item {
         source.open()
     }
 
-    /**
-     * Presents a timed-text read or write failure.
-     * @param {string} title The action that failed.
-     * @param {string} message The translated diagnostic.
-     * @returns {void}
-     */
-    function showError(title, message) {
-        failure.title = title
-        failure.text = message
-        failure.open()
-    }
-
     FileDialog {
         id: source
         objectName: "subtitleImportSource"
@@ -70,7 +59,7 @@ Item {
                 return
             const result = dialog.writer.readSrt(selectedFile)
             if (result.error)
-                dialog.showError(title, result.error)
+                dialog.errorRequested(result.error)
             else
                 dialog.imported(result.cues)
         }
@@ -94,13 +83,8 @@ Item {
                 : dialog.writer.save(snapshot, selectedFile, webVtt)
             snapshot = null
             if (error)
-                dialog.showError(title, error)
+                dialog.errorRequested(error)
         }
         onRejected: snapshot = null
-    }
-
-    MessageDialog {
-        id: failure
-        buttons: MessageDialog.Ok
     }
 }

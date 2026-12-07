@@ -170,7 +170,6 @@ ToolButton {
 
         property string markerId
         property real timeUs
-        property bool editFailed: false
 
         onOpened: {
             nameField.forceActiveFocus()
@@ -187,7 +186,6 @@ ToolButton {
             markerId = id
             timeUs = time
             nameField.text = name
-            editFailed = false
         }
 
         /** Saves the draft and keeps the editor open if persistence fails. */
@@ -196,8 +194,6 @@ ToolButton {
                 return
             if (navigation.store.saveMarker(markerId, timeUs, nameField.text))
                 close()
-            else
-                editFailed = true
         }
 
         contentItem: ColumnLayout {
@@ -241,14 +237,6 @@ ToolButton {
                 selectByMouse: true
                 onAccepted: editor.save()
             }
-            Label {
-                visible: editor.editFailed
-                text: navigation.store.errorMessage || ""
-                color: navigation.theme.error
-                Layout.fillWidth: true
-                wrapMode: Text.Wrap
-            }
-
             Flow {
                 Layout.fillWidth: true
                 spacing: 6
@@ -259,8 +247,6 @@ ToolButton {
                     onClicked: {
                         if (navigation.store.removeMarker(editor.markerId))
                             editor.close()
-                        else
-                            editor.editFailed = true
                     }
                 }
                 Button {

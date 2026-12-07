@@ -39,7 +39,6 @@ EditorPanel {
 
     signal saved(string clipId)
     signal importRequested()
-    signal placementRejected(string message)
 
     onProjectIdChanged: Qt.callLater(resetDraft)
 
@@ -92,14 +91,8 @@ EditorPanel {
         }
         const clipId = current ? store.saveSubtitleContent(current.id, content, current.inUs, current.outUs)
             : store.appendSubtitleContent(content, Math.round(positionUs), nextStartUs)
-        if (!clipId) {
-            const message = store.errorMessage
-            if (message === qsTrId("editor.subtitle.playheadAfterStart")
-                    || message === qsTrId("editor.subtitle.overlap")
-                    || message === qsTrId("editor.timeline.trackLocked"))
-                placementRejected(message)
+        if (!clipId)
             return
-        }
 
         if (!edited) {
             lastPlacedCueId = clipId

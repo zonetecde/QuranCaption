@@ -304,10 +304,10 @@ QVariantList linkMembers(const QVariantMap &link)
     return {link.value("audioClipId"), link.value("videoClipId")};
 }
 
-/** Preserves existing links and creates equivalent links for a complete set of copies. */
-QVariantList linksWithCopies(const QVariantList &originalLinks, const QHash<QString, QString> &copies)
+/** Adds equivalent links for a complete set of copies to the destination links. */
+QVariantList linksWithCopies(const QVariantList &originalLinks, const QHash<QString, QString> &copies,
+                            QVariantList links)
 {
-    auto links = originalLinks;
     for (const auto &entry : originalLinks) {
         auto link = entry.toMap();
         const auto members = linkMembers(link);
@@ -557,7 +557,9 @@ QString availableTrack(QVariantList &tracks, const QVariantList &clips, const QS
             && in < clip.value("outUs").toLongLong())
             occupied.insert(clip.value("trackId").toString());
     }
-    if (!preferred.isEmpty() && !occupied.contains(preferred) && !isLocked(tracks, preferred))
+    const auto preferredTrack = byId(tracks, preferred);
+    if (!preferredTrack.isEmpty() && preferredTrack.value("kind").toString() == kind
+        && !occupied.contains(preferred) && !preferredTrack.value("locked").toBool())
         return preferred;
     for (const auto &entry : std::as_const(tracks)) {
         const auto track = entry.toMap();
@@ -617,7 +619,7 @@ bool canOverwrite(const QVariantMap &project, const QHash<QString, QVariantMap> 
     return true;
 }
 
-/** Removes covered portions while preserving the original offsets of surviving media. */
+/** Removes covered portions and keeps the timing of the surviving media and subtitle fragments. */
 MovePlan overwriteClips(const QVariantMap &project, const QHash<QString, QVariantMap> &moved,
                         OverwriteSpans overwritten)
 {
@@ -646,6 +648,8 @@ MovePlan overwriteClips(const QVariantMap &project, const QHash<QString, QVarian
             keptIds.insert(id);
             continue;
         }
+        const bool media = clip.contains("assetId");
+        const qint64 minimum = media ? minimumClipUs : 1;
         QList<Span> remaining;
         qint64 cursor = in;
         for (const auto &[start, end] : spans) {
@@ -653,11 +657,11 @@ MovePlan overwriteClips(const QVariantMap &project, const QHash<QString, QVarian
                 continue;
             if (start >= out)
                 break;
-            if (start - cursor >= minimumClipUs)
+            if (start - cursor >= minimum)
                 remaining.append({cursor, start});
             cursor = end;
         }
-        if (out - cursor >= minimumClipUs)
+        if (out - cursor >= minimum)
             remaining.append({cursor, out});
 
         for (const auto &[start, end] : remaining) {
@@ -669,8 +673,16 @@ MovePlan overwriteClips(const QVariantMap &project, const QHash<QString, QVarian
             auto piece = clip;
             piece["inUs"] = start;
             piece["outUs"] = end;
-            if (start != in)
-                piece["sourceInUs"] = clip.value("sourceInUs").toLongLong() + start - in;
+            if (media) {
+                if (start != in)
+                    piece["sourceInUs"] = clip.value("sourceInUs").toLongLong() + start - in;
+            } else if (clip.contains("words")) {
+                auto discarded = clip;
+                if (start != in)
+                    splitWordTimes(discarded, piece, start - in);
+                if (end != out)
+                    splitWordTimes(piece, discarded, end - start);
+            }
             if (keptIds.contains(id)) {
                 auto &parts = rightParts[id];
                 piece["id"] = timelineId(id, parts.isEmpty() ? revision : revision + ':' + QByteArray::number(parts.size()));
@@ -763,38 +775,42 @@ MovePlan planMove(const QVariantMap &project, const QString &clipId, qint64 inUs
     if (delta == 0 && (trackId.isEmpty() || trackId == currentTrack))
         return {clips, project.value("avLinks").toList()};
 
+    QStringList sameKindTracks;
+    qsizetype trackDelta = 0;
+    if (!trackId.isEmpty() && trackId != currentTrack) {
+        for (const auto &entry : tracks) {
+            const auto track = entry.toMap();
+            if (track.value("kind") == kind)
+                sameKindTracks.append(track.value("id").toString());
+        }
+        trackDelta = sameKindTracks.indexOf(trackId) - sameKindTracks.indexOf(currentTrack);
+    }
+
     QHash<QString, QVariantMap> moved;
     OverwriteSpans overwritten;
-    bool movesSubtitles = false;
     for (const qsizetype i : targets) {
         auto clip = clips[i].toMap();
         const QString previous = clip.value("trackId").toString();
-        const QString destination = previous == currentTrack && !trackId.isEmpty() ? trackId : previous;
+        QString destination = previous;
+        const qsizetype row = sameKindTracks.indexOf(previous);
+        if (row >= 0) {
+            const qsizetype targetRow = row + trackDelta;
+            if (targetRow < 0 || targetRow >= sameKindTracks.size())
+                return {};
+            destination = sameKindTracks[targetRow];
+            if (isLocked(tracks, destination))
+                return {};
+        }
         const qint64 in = clip.value("inUs").toLongLong() + delta;
         const qint64 out = clip.value("outUs").toLongLong() + delta;
         clip["inUs"] = in;
         clip["outUs"] = out;
         clip["trackId"] = destination;
         moved.insert(clip.value("id").toString(), clip);
-        if (!clip.contains("assetId"))
-            movesSubtitles = true;
-        else if (delta != 0 || destination != previous)
+        if (delta != 0 || destination != previous)
             overwritten[destination].append({in, out});
     }
 
-    if (movesSubtitles) {
-        QHash<QString, QList<Span>> subtitleSpans;
-        for (const auto &entry : clips) {
-            const auto original = entry.toMap();
-            if (original.contains("assetId"))
-                continue;
-            const auto clip = moved.value(original.value("id").toString(), original);
-            subtitleSpans[clip.value("trackId").toString()].append({clip.value("inUs").toLongLong(),
-                                                                    clip.value("outUs").toLongLong()});
-        }
-        if (!validSubtitleSpacing(std::move(subtitleSpans)))
-            return {};
-    }
     return canOverwrite(project, moved, overwritten) ? overwriteClips(project, moved, overwritten) : MovePlan{};
 }
 
@@ -1536,36 +1552,57 @@ bool ProjectStore::splitClips(const QVariantList &selection, qint64 atUs)
     }
 
     project["clips"] = std::move(clips);
-    if (project.contains("avLinks"))
-        project["avLinks"] = linksWithCopies(project.value("avLinks").toList(), rightIds);
+    if (project.contains("avLinks")) {
+        const auto links = project.value("avLinks").toList();
+        project["avLinks"] = linksWithCopies(links, rightIds, links);
+    }
     return commitEdit(std::move(project));
 }
 
-QVariantList ProjectStore::duplicateClips(const QVariantList &selection, qint64 atUs)
+QVariantMap ProjectStore::copyClips(const QVariantList &selection) const
+{
+    const auto targets = editTargets(m_currentProject, selection.value(0).toString(), selection);
+    if (targets.isEmpty())
+        return {};
+
+    const auto clips = m_currentProject.value("clips").toList();
+    QVariantList copied;
+    for (const qsizetype index : targets)
+        copied.append(clips[index]);
+    return {{"projectId", m_currentProject.value("id")}, {"clips", copied},
+            {"tracks", m_currentProject.value("tracks")}, {"avLinks", m_currentProject.value("avLinks")}};
+}
+
+QVariantList ProjectStore::pasteClips(const QVariantMap &clipboard, qint64 atUs)
 {
     auto project = m_currentProject;
-    const auto targets = editableTargets(project, selection.value(0).toString(), selection);
-    if (targets.isEmpty()) {
-        setErrorMessage(qtTrId("editor.timeline.error"));
+    const auto originals = clipboard.value("clips").toList();
+    if (originals.isEmpty() || project.isEmpty() || clipboard.value("projectId") != project.value("id"))
         return {};
-    }
 
     auto clips = project.value("clips").toList();
     auto tracks = project.value("tracks").toList();
+    const auto sourceTracks = clipboard.value("tracks").toList();
     qint64 firstUs = maxJsonInteger;
     qint64 lastUs = 0;
-    for (const qsizetype index : targets) {
-        const auto clip = clips[index].toMap();
-        firstUs = qMin(firstUs, clip.value("inUs").toLongLong());
-        lastUs = qMax(lastUs, clip.value("outUs").toLongLong());
+    for (const auto &entry : originals) {
+        const auto clip = entry.toMap();
+        const qint64 in = clip.value("inUs").toLongLong();
+        const qint64 out = clip.value("outUs").toLongLong();
+        if (in < 0 || out <= in || out > maxJsonInteger) {
+            setErrorMessage(qtTrId("editor.timeline.error"));
+            return {};
+        }
+        firstUs = qMin(firstUs, in);
+        lastUs = qMax(lastUs, out);
     }
     const qint64 delta = std::clamp(atUs, qint64{0}, maxJsonInteger - (lastUs - firstUs)) - firstUs;
     QHash<QString, QString> copies;
     QVariantList ids;
-    for (const qsizetype index : targets) {
-        auto clip = clips[index].toMap();
+    for (const auto &entry : originals) {
+        auto clip = entry.toMap();
         const QString track = clip.value("trackId").toString();
-        const QString kind = byId(tracks, track).value("kind").toString();
+        const QString kind = byId(sourceTracks, track).value("kind").toString();
         const qint64 start = clip.value("inUs").toLongLong() + delta;
         const qint64 end = clip.value("outUs").toLongLong() + delta;
         const QString id = newId();
@@ -1579,9 +1616,19 @@ QVariantList ProjectStore::duplicateClips(const QVariantList &selection, qint64 
     }
     project["clips"] = std::move(clips);
     project["tracks"] = std::move(tracks);
-    if (project.contains("avLinks"))
-        project["avLinks"] = linksWithCopies(project.value("avLinks").toList(), copies);
+    const auto sourceLinks = clipboard.value("avLinks").toList();
+    if (!sourceLinks.isEmpty())
+        project["avLinks"] = linksWithCopies(sourceLinks, copies, project.value("avLinks").toList());
     return commitEdit(std::move(project)) ? ids : QVariantList{};
+}
+
+QVariantList ProjectStore::duplicateClips(const QVariantList &selection, qint64 atUs)
+{
+    if (!canEditClips(selection)) {
+        setErrorMessage(qtTrId("editor.timeline.error"));
+        return {};
+    }
+    return pasteClips(copyClips(selection), atUs);
 }
 
 bool ProjectStore::removeClip(const QString &clipId)
@@ -1815,7 +1862,7 @@ bool ProjectStore::fail(const QString &message)
 
 void ProjectStore::setErrorMessage(const QString &message)
 {
-    if (m_errorMessage == message)
+    if (m_errorMessage == message && message.isEmpty())
         return;
     m_errorMessage = message;
     emit errorMessageChanged();

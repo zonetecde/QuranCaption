@@ -29,6 +29,8 @@ EditorPanel {
     property bool snapEnabled: true
     property real zoomLevel: 1
     property bool navigationShortcutsEnabled: true
+    property bool clipboardShortcutsEnabled: true
+    property var clipClipboard: null
     property real nextSubtitleStartUs: -1
     property real rangeInUs: -1
     property real rangeOutUs: -1
@@ -36,7 +38,10 @@ EditorPanel {
     readonly property var exportRange: rangeInUs >= 0 && rangeOutUs > rangeInUs && rangeOutUs <= preview.durationUs
         ? { inUs: rangeInUs, outUs: rangeOutUs } : null
 
-    onProjectIdChanged: clearRange()
+    onProjectIdChanged: {
+        clearRange()
+        clipClipboard = null
+    }
 
     readonly property var clips: Array.from(project.clips || [])
     readonly property var links: Array.from(project.avLinks || [])
@@ -148,6 +153,28 @@ EditorPanel {
     function duplicateSelectedClips() {
         contextMenus.closeClip()
         const copies = Array.from(store.duplicateClips(selection.clipIds, Math.round(preview.positionUs)))
+        if (copies.length)
+            selection.explicitIds = copies
+    }
+
+    /**
+     * Captures the selected clips and optionally removes them in one history operation.
+     * @param {boolean} cut Whether to remove the originals after capturing them.
+     */
+    function copySelectedClips(cut) {
+        contextMenus.closeClip()
+        const snapshot = store.copyClips(selection.clipIds)
+        if (!snapshot.projectId || (cut && !store.removeClips(selection.clipIds)))
+            return
+        clipClipboard = snapshot
+        if (cut)
+            selection.clear()
+    }
+
+    /** Inserts the captured clips at the playhead and selects the new occurrences. */
+    function pasteClipsAtPlayhead() {
+        contextMenus.closeClip()
+        const copies = Array.from(store.pasteClips(clipClipboard, Math.round(preview.positionUs)))
         if (copies.length)
             selection.explicitIds = copies
     }
@@ -332,6 +359,11 @@ EditorPanel {
         duplicateSequence: view.duplicateSequence
         duplicateShortcutText: view.duplicateShortcutText
         onDuplicateClipRequested: view.duplicateSelectedClips()
+        clipboardShortcutsEnabled: view.clipboardShortcutsEnabled
+        clipCanCopy: view.hasClipSelection && typeof view.store.copyClips === "function"
+        clipCanPaste: Boolean(view.clipClipboard) && typeof view.store.pasteClips === "function"
+        onCopyClipRequested: cut => view.copySelectedClips(cut)
+        onPasteClipRequested: view.pasteClipsAtPlayhead()
         linkSequence: view.linkSequence
         deleteSequence: view.deleteSequence
         backspaceSequence: view.backspaceSequence

@@ -96,6 +96,35 @@ ApplicationWindow {
         source: "qrc:/QuranCaption/assets/MaterialSymbolsOutlined-Regular.ttf"
     }
 
+    Toast {
+        id: errorToast
+        objectName: "applicationErrorToast"
+        theme: window.theme
+        symbolFont: materialSymbols.status === FontLoader.Ready ? materialSymbols.name : ""
+        icon: "error"
+        accentColor: window.theme.error
+        bottomOffset: creation.visible || exportDialog.visible ? 0
+            : (editorLoader.item as EditorView)?.errorToastBottomOffset ?? 0
+    }
+
+    Connections {
+        target: window.store
+
+        /** Shows a failed project or timeline operation. */
+        function onErrorMessageChanged() {
+            errorToast.show(window.store.errorMessage)
+        }
+    }
+
+    Connections {
+        target: window.preview
+
+        /** Shows a playback error without moving the editor layout. */
+        function onErrorMessageChanged() {
+            errorToast.show(window.preview.errorMessage)
+        }
+    }
+
     FontLoader {
         id: hafs
         objectName: "quranHafsFont"
@@ -186,7 +215,6 @@ ApplicationWindow {
         workflow.currentIndex = 0
         frame.currentIndex = 0
         projectStatus.currentIndex = 0
-        creationError.text = ""
         creation.open()
     }
 
@@ -391,6 +419,7 @@ ApplicationWindow {
         exporter: window.videoExport
         markedRange: (editorLoader.item as EditorView)?.exportRange ?? null
         theme: window.theme
+        onErrorRequested: message => errorToast.show(message)
     }
 
     SubtitleFileDialog {
@@ -398,6 +427,7 @@ ApplicationWindow {
         writer: window.subtitleFiles
         project: window.store.currentProject
         onImported: cues => window.store.importSubtitles(cues)
+        onErrorRequested: message => errorToast.show(message)
     }
 
     ColumnLayout {
@@ -448,14 +478,6 @@ ApplicationWindow {
             }
         }
 
-        Label {
-            id: openError
-            visible: text.length > 0
-            color: window.theme.error
-            Layout.fillWidth: true
-            wrapMode: Text.Wrap
-        }
-
         GridView {
             id: library
             objectName: "projectsView"
@@ -475,11 +497,7 @@ ApplicationWindow {
                 height: library.cellHeight - 10
                 padding: 14
                 Accessible.name: modelData.title
-                onClicked: {
-                    openError.text = ""
-                    if (!window.store.openProject(modelData.id))
-                        openError.text = window.store.errorMessage
-                }
+                onClicked: window.store.openProject(modelData.id)
 
                 background: Rectangle {
                     color: card.hovered || card.activeFocus ? window.theme.elevated : window.theme.surface
@@ -541,6 +559,7 @@ ApplicationWindow {
             chapterExportAvailable: subtitleFileDialog.chaptersAvailable
             quranFont: hafs.status === FontLoader.Ready ? hafs.name : ""
             onSrtImportRequested: subtitleFileDialog.openImport()
+            onErrorRequested: message => errorToast.show(message)
             onExportRequested: format => {
                 if (format === "video")
                     exportDialog.open()
@@ -623,13 +642,6 @@ ApplicationWindow {
                     valueRole: "value"
                 }
 
-                Label {
-                    id: creationError
-                    visible: text.length > 0
-                    color: window.theme.error
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                }
             }
         }
 
@@ -647,11 +659,8 @@ ApplicationWindow {
                 enabled: projectTitle.text.trim().length > 0
                 onClicked: {
                     if (window.store.createProject(projectTitle.text, workflow.currentValue,
-                            frame.currentValue, projectStatus.currentValue)) {
+                            frame.currentValue, projectStatus.currentValue))
                         creation.accept()
-                    } else {
-                        creationError.text = window.store.errorMessage
-                    }
                 }
             }
         }

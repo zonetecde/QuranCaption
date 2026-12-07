@@ -23,7 +23,9 @@ EditorPanel {
     readonly property int seekStepSeconds: 3
     readonly property bool canSeek: preview.durationUs > 0 && typeof preview.seek === "function"
     readonly property int transportHeight: compact && !smallPreview ? 48 : 32
-    readonly property bool exportingFrame: frameDestination.visible || frameError.visible
+    readonly property bool exportingFrame: frameDestination.visible
+
+    signal errorRequested(string message)
 
     /**
      * Moves the playhead by one seek step within the sequence.
@@ -39,12 +41,10 @@ EditorPanel {
         if (preview.playing)
             preview.togglePlayback()
         frameDestination.frame = preview.captureFrame()
-        if (frameDestination.frame) {
+        if (frameDestination.frame)
             frameDestination.open()
-        } else {
-            frameError.text = qsTrId("editor.monitor.frameSaveError")
-            frameError.open()
-        }
+        else
+            errorRequested(qsTrId("editor.monitor.frameSaveError"))
     }
 
     FileDialog {
@@ -58,18 +58,10 @@ EditorPanel {
         onAccepted: {
             const error = monitor.preview.saveFrame(frame, selectedFile)
             frame = null
-            if (error) {
-                frameError.text = error
-                frameError.open()
-            }
+            if (error)
+                monitor.errorRequested(error)
         }
         onRejected: frame = null
-    }
-
-    MessageDialog {
-        id: frameError
-        title: qsTrId("editor.monitor.exportFrame")
-        buttons: MessageDialog.Ok
     }
 
     component SeekButton: Button {

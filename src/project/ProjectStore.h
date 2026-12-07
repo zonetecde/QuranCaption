@@ -120,6 +120,10 @@ public:
     Q_INVOKABLE bool canSplitClips(const QVariantList &selection, qint64 atUs) const;
     /** Cuts the selected occurrences and creates new links between their right halves. */
     Q_INVOKABLE bool splitClips(const QVariantList &selection, qint64 atUs);
+    /** Captures the selected occurrences and linked companions for later pasting. */
+    Q_INVOKABLE QVariantMap copyClips(const QVariantList &selection) const;
+    /** Inserts copied occurrences at the playhead in their original project. */
+    Q_INVOKABLE QVariantList pasteClips(const QVariantMap &clipboard, qint64 atUs);
     /** Copies selected and linked clips to the playhead without overwriting existing clips. */
     Q_INVOKABLE QVariantList duplicateClips(const QVariantList &selection, qint64 atUs);
     /** Deletes an occurrence and its linked companion, if any. */
@@ -144,7 +148,7 @@ signals:
     void canvasOfferChanged();
     /** Notifies views when the open project changes. */
     void currentProjectChanged();
-    /** Notifies views when an error appears or clears. */
+    /** Reports each failed operation or a cleared error. */
     void errorMessageChanged();
     /** Notifies views when importing starts or ends. */
     void importingChanged();

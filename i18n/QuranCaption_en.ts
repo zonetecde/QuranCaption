@@ -803,6 +803,18 @@
             <source />
             <translation>Duplicate at Playhead</translation>
         </message>
+        <message id="editor.timeline.copyClip">
+            <source />
+            <translation>Copy</translation>
+        </message>
+        <message id="editor.timeline.cutClip">
+            <source />
+            <translation>Cut</translation>
+        </message>
+        <message id="editor.timeline.pasteClip">
+            <source />
+            <translation>Paste at Playhead</translation>
+        </message>
         <message id="editor.workspace.videoEditor">
             <source />
             <translation>Video Editor</translation>

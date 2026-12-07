@@ -17,6 +17,7 @@ Popup {
     property real bottomOffset: 0
 
     popupType: Popup.Item
+    z: 100
     modal: false
     focus: false
     closePolicy: Popup.NoAutoClose
@@ -34,6 +35,8 @@ Popup {
      * @param {string} text The message to display.
      */
     function show(text) {
+        if (!text)
+            return
         message = text
         open()
         dismissal.restart()

@@ -36,6 +36,7 @@ Item {
         ? qsTrId("editor.canvas.dimensions").arg(canvas.width).arg(canvas.height) : "—"
     readonly property var assets: Array.from(project.assets || [])
     readonly property var exportRange: timeline.exportRange
+    readonly property real errorToastBottomOffset: subtitleWorkspace ? timeline.height + 10 : 0
     readonly property bool subtitleInputActive: subtitleEditor.inputActive || translationEditor.inputActive
     readonly property bool seekShortcutsAvailable: shortcutsAvailable && programMonitor.canSeek
     readonly property bool shortcutsAvailable: shortcutsEnabled && !exportWorkspace && !mediaBin.choosingFile
@@ -44,28 +45,10 @@ Item {
     property bool subtitleImportAvailable: false
     property var draggedAsset: null
     property point dragPosition
-    property string toastedPlacementError
 
     signal srtImportRequested()
     signal exportRequested(string format)
-
-    Connections {
-        target: editor.store
-        /** Lets subsequent model errors show in the editor banner. */
-        function onErrorMessageChanged() {
-            editor.toastedPlacementError = ""
-        }
-    }
-
-    Toast {
-        id: placementToast
-        objectName: "subtitlePlacementToast"
-        theme: editor.theme
-        symbolFont: editor.symbolFont
-        icon: "error"
-        accentColor: editor.theme.error
-        bottomOffset: editor.subtitleWorkspace ? timeline.height + 10 : 0
-    }
+    signal errorRequested(string message)
 
     Shortcut {
         sequence: "Space"
@@ -172,16 +155,6 @@ Item {
             elide: Text.ElideRight
         }
 
-        Label {
-            objectName: "editorError"
-            Layout.fillWidth: true
-            visible: text.length > 0
-            text: (editor.store.errorMessage === editor.toastedPlacementError
-                ? "" : editor.store.errorMessage) || editor.preview.errorMessage
-            color: editor.theme.error
-            wrapMode: Text.Wrap
-        }
-
         TabBar {
             id: workflowTabs
             objectName: "editorWorkflowTabs"
@@ -235,6 +208,7 @@ Item {
             ProgramMonitor {
                 id: programMonitor
                 symbolFont: editor.symbolFont
+                onErrorRequested: message => editor.errorRequested(message)
                 visible: editor.subtitleWorkspace || (editor.videoWorkspace
                     && (!editor.compact || workspaceTabs.currentIndex === 1))
                 smallPreview: editor.subtitleWorkspace
@@ -288,10 +262,6 @@ Item {
                 importAvailable: editor.subtitleImportAvailable
                 quranFont: editor.quranFont
                 onSaved: clipId => timeline.selectSubtitle(clipId)
-                onPlacementRejected: message => {
-                    editor.toastedPlacementError = message
-                    placementToast.show(message)
-                }
                 onImportRequested: editor.srtImportRequested()
             }
 
@@ -336,6 +306,9 @@ Item {
                 timelineMedia: editor.timelineMedia
                 symbolFont: editor.symbolFont
                 navigationShortcutsEnabled: editor.shortcutsAvailable
+                clipboardShortcutsEnabled: editor.shortcutsAvailable
+                    && !(editor.Window.activeFocusItem instanceof TextInput)
+                    && !(editor.Window.activeFocusItem instanceof TextEdit)
                 visible: !editor.exportWorkspace
                 Layout.row: editor.sideBySide ? 0 : editor.subtitleWorkspace && !editor.subtitleMonitorBeside ? 2 : 1
                 Layout.column: editor.sideBySide ? 1 : 0

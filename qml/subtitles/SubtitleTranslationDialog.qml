@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "../components"
 
 Dialog {
     id: dialog
@@ -24,6 +25,21 @@ Dialog {
     modal: true
     closePolicy: Popup.CloseOnEscape
     onOpened: translationText.forceActiveFocus()
+    onDuplicateChanged: {
+        if (duplicate && visible)
+            duplicateToast.show(qsTrId("editor.subtitle.translationExists"))
+        else
+            duplicateToast.close()
+    }
+    onClosed: duplicateToast.close()
+
+    Toast {
+        id: duplicateToast
+        objectName: "duplicateTranslationToast"
+        parent: Overlay.overlay
+        theme: dialog.theme
+        accentColor: dialog.theme.error
+    }
 
     /**
      * Opens the translation editor for the selected subtitle.
@@ -79,14 +95,6 @@ Dialog {
             textFormat: TextEdit.PlainText
             wrapMode: TextEdit.Wrap
             selectByMouse: true
-        }
-
-        Label {
-            visible: dialog.duplicate
-            Layout.fillWidth: true
-            color: dialog.theme.error
-            text: qsTrId("editor.subtitle.translationExists")
-            wrapMode: Text.Wrap
         }
 
         Flow {

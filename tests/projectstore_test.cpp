@@ -143,7 +143,6 @@ private slots:
         QVERIFY(saveSubtitle(store, id, QStringLiteral("First"), -1, 1500000).isEmpty());
         QVERIFY(saveSubtitle(store, id, QStringLiteral("First"), 1500000, 1500000).isEmpty());
         QVERIFY(saveSubtitle(store, picture.value("id").toString(), QStringLiteral("First"), 1, 2).isEmpty());
-        QVERIFY(!store.moveClip(id, 2500000));
         QVERIFY(!store.moveClip(id, 500000, picture.value("trackId").toString()));
         QVERIFY(store.clipLinkAction({id, picture.value("id")}).isEmpty());
         QVERIFY(!store.toggleClipLink({id, second}));
@@ -488,6 +487,60 @@ private slots:
         QCOMPARE(store.currentProject().value("tracks"), initial.value("tracks"));
         QVERIFY(store.redo());
         QCOMPARE(store.currentProject().value("avLinks"), saved.value("avLinks"));
+    }
+
+    /** Keeps copied clips, offsets and links after a cut and across repeated pastes. */
+    void pastesMixedSelectionAfterCut()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        QVERIFY(!writeManifest(directory, QJsonDocument(mediaManifest()).toJson()).isEmpty());
+        ProjectStore store(directory.path());
+        QVERIFY(store.openProject(fixtureId));
+        QVERIFY(store.insertAsset(assetId, 0));
+        const auto subtitle = store.saveSubtitle({}, "Caption", 1000000, 2000000);
+        QVERIFY(!subtitle.isEmpty());
+        QVERIFY(store.setSubtitleTranslation(subtitle, "fr", "Traduction"));
+        const auto original = store.currentProject();
+        const auto originalLink = original.value("avLinks").toList().constFirst().toMap();
+        const QVariantList selection{originalLink.value("videoClipId"), subtitle};
+        const auto clipboard = store.copyClips(selection);
+        QCOMPARE(clipboard.value("clips").toList().size(), 3);
+        QCOMPARE(store.currentProject(), original);
+
+        QVERIFY(store.removeClips(selection));
+        const auto cut = store.currentProject();
+        QVERIFY(cut.value("clips").toList().isEmpty());
+        QVERIFY(cut.value("avLinks").toList().isEmpty());
+
+        const auto pasted = store.pasteClips(clipboard, 5000000);
+        QCOMPARE(pasted.size(), 3);
+        const auto project = store.currentProject();
+        const auto clips = project.value("clips").toList();
+        const auto link = project.value("avLinks").toList().constFirst().toMap();
+        QVERIFY(pasted.contains(link.value("videoClipId")));
+        QVERIFY(pasted.contains(link.value("audioClipId")));
+        QVERIFY(link.value("id") != originalLink.value("id"));
+        for (const QVariant &entry : clips) {
+            const auto clip = entry.toMap();
+            if (clip.contains("assetId")) {
+                QCOMPARE(clip.value("inUs").toLongLong(), 5000000);
+                QCOMPARE(clip.value("sourceInUs").toLongLong(), 0);
+            } else {
+                QCOMPARE(clip.value("inUs").toLongLong(), 6000000);
+                QCOMPARE(clip.value("outUs").toLongLong(), 7000000);
+                QCOMPARE(clip.value("translations").toList().constFirst().toMap().value("text").toString(),
+                         QStringLiteral("Traduction"));
+            }
+        }
+        QVERIFY(store.undo());
+        QCOMPARE(store.currentProject().value("clips"), cut.value("clips"));
+        QVERIFY(store.undo());
+        QCOMPARE(store.currentProject().value("clips"), original.value("clips"));
+        QCOMPARE(store.pasteClips(clipboard, 12000000).size(), 3);
+        QVERIFY(store.createProject("Other", "captionVideo", "portrait", "notSet"));
+        QVERIFY(store.pasteClips(clipboard, 0).isEmpty());
+        QVERIFY(store.currentProject().value("clips").toList().isEmpty());
     }
 
     /** Covers each orientation and both creation workflows. */
@@ -1085,6 +1138,120 @@ private slots:
         QCOMPARE(store.currentProject().value("clips"), initial.value("clips"));
     }
 
+    /** Keeps the vertical order and spacing of subtitles in the preview and committed move. */
+    void movesSelectionWithItsTrackOffsets()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        QVERIFY(!writeManifest(directory, QJsonDocument(minimalManifest()).toJson()).isEmpty());
+        ProjectStore store(directory.path());
+        QVERIFY(store.openProject(fixtureId));
+        for (int i = 0; i < 6; ++i) {
+            const auto start = (i + 1) * 1000000;
+            QVERIFY(store.importSubtitles({QVariantMap{{"inUs", start}, {"outUs", start + 500000},
+                                                      {"text", "Caption"}}}));
+        }
+
+        const auto initial = store.currentProject();
+        const auto tracks = initial.value("tracks").toList();
+        const auto clips = initial.value("clips").toList();
+        const QString lower = clips[1].toMap().value("id").toString();
+        const QString upper = clips[3].toMap().value("id").toString();
+        const QVariantList selection{lower, upper};
+        const QString below = tracks[0].toMap().value("id").toString();
+        const QString middle = tracks[2].toMap().value("id").toString();
+        const QString above = tracks[4].toMap().value("id").toString();
+        const QString top = tracks[5].toMap().value("id").toString();
+
+        const auto down = store.previewDrop(lower, false, 20000000, below, {}, selection)
+                              .value("clips").toList();
+        QCOMPARE(down.size(), clips.size());
+        QCOMPARE(down[1].toMap().value("trackId").toString(), below);
+        QCOMPARE(down[3].toMap().value("trackId").toString(), middle);
+        QVERIFY(store.previewDrop(lower, false, 20000000, top, {}, selection).isEmpty());
+
+        QVERIFY(store.setTrackLocked(middle, true));
+        const auto locked = store.currentProject();
+        QVERIFY(store.previewDrop(upper, false, 20000000, above, {}, selection).isEmpty());
+        QVERIFY(!store.dropOnTimeline(upper, false, 20000000, above, {}, selection));
+        QCOMPARE(store.currentProject(), locked);
+        QVERIFY(store.undo());
+
+        const auto up = store.previewDrop(upper, false, 20000000, above, {}, selection)
+                            .value("clips").toList();
+        QCOMPARE(up.size(), clips.size());
+        QCOMPARE(up[1].toMap().value("trackId").toString(), middle);
+        QCOMPARE(up[3].toMap().value("trackId").toString(), above);
+        QCOMPARE(up[1].toMap().value("inUs").toLongLong(), 18000000);
+        QCOMPARE(up[3].toMap().value("inUs").toLongLong(), 20000000);
+        QVERIFY(store.dropOnTimeline(upper, false, 20000000, above, {}, selection));
+        QCOMPARE(store.currentProject().value("clips").toList(), up);
+        QVERIFY(store.undo());
+        QCOMPARE(store.currentProject().value("clips").toList(), clips);
+    }
+
+    /** Overwrites covered subtitle ranges across tracks and keeps text and rebased word times. */
+    void overwritesSubtitlesDuringGroupDrop()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        const QString track = QStringLiteral("00000000-0000-4000-8000-000000000301");
+        const QString covered = QStringLiteral("00000000-0000-4000-8000-000000000302");
+        const auto text = QJsonObject{{"kind", "freeText"}, {"language", "en"}, {"text", "Long caption"}};
+        const QJsonArray translations{QJsonObject{{"kind", "freeText"}, {"language", "fr"}, {"text", "Traduction"}}};
+        const QJsonArray words{QJsonObject{{"startUs", 0}, {"endUs", 4000000}},
+                               QJsonObject{{"startUs", 4000000}, {"endUs", 6000000}},
+                               QJsonObject{{"startUs", 6000000}, {"endUs", 8000000}}};
+        auto manifest = minimalManifest();
+        manifest["tracks"] = QJsonArray{QJsonObject{{"id", track}, {"kind", "subtitle"}}};
+        manifest["clips"] = QJsonArray{
+            QJsonObject{{"id", covered}, {"trackId", track}, {"inUs", 1000000}, {"outUs", 9000000},
+                        {"content", text}, {"translations", translations}, {"words", words}},
+            QJsonObject{{"id", "00000000-0000-4000-8000-000000000303"}, {"trackId", track},
+                        {"inUs", 9000000}, {"outUs", 9000500}, {"content", text}}
+        };
+        QVERIFY(!writeManifest(directory, QJsonDocument(manifest).toJson()).isEmpty());
+        ProjectStore store(directory.path());
+        QVERIFY(store.openProject(fixtureId));
+        for (const int in : {5000000, 15000000, 16000000})
+            QVERIFY(store.importSubtitles({QVariantMap{{"inUs", in}, {"outUs", in + 2000000}, {"text", "Cue"}}}));
+
+        const auto initial = store.currentProject();
+        const auto clips = initial.value("clips").toList();
+        const QString lower = clips[3].toMap().value("id").toString();
+        const QVariantList selection{lower, clips[4].toMap().value("id")};
+        const auto preview = store.previewDrop(lower, false, 4000000, track, {}, selection)
+                                 .value("clips").toList();
+        QCOMPARE(preview.size(), 5);
+        const auto left = preview[0].toMap();
+        const auto right = preview[1].toMap();
+        QCOMPARE(left.value("id").toString(), covered);
+        QVERIFY(right.value("id").toString() != covered);
+        QCOMPARE(left.value("inUs").toLongLong(), 1000000);
+        QCOMPARE(left.value("outUs").toLongLong(), 4000000);
+        QCOMPARE(right.value("inUs").toLongLong(), 6000000);
+        QCOMPARE(right.value("outUs").toLongLong(), 9000000);
+        QVERIFY(!left.contains("sourceInUs") && !right.contains("sourceInUs"));
+        QCOMPARE(left.value("content"), clips[0].toMap().value("content"));
+        QCOMPARE(right.value("translations"), clips[0].toMap().value("translations"));
+        const QVariantList leftWords{QVariantMap{{"startUs", 0}, {"endUs", 3000000}}};
+        const QVariantList rightWords{QVariantMap{{"startUs", 0}, {"endUs", 1000000}},
+                                      QVariantMap{{"startUs", 1000000}, {"endUs", 3000000}}};
+        QCOMPARE(left.value("words").toList(), leftWords);
+        QCOMPARE(right.value("words").toList(), rightWords);
+        QCOMPARE(preview[2], clips[1]);
+        QCOMPARE(preview[3].toMap().value("trackId").toString(), track);
+        QCOMPARE(preview[4].toMap().value("trackId"), clips[2].toMap().value("trackId"));
+        QVERIFY(std::none_of(preview.cbegin(), preview.cend(), [&clips](const QVariant &entry) {
+            return entry.toMap().value("id") == clips[2].toMap().value("id");
+        }));
+        QCOMPARE(store.currentProject(), initial);
+        QVERIFY(store.dropOnTimeline(lower, false, 4000000, track, {}, selection));
+        QCOMPARE(store.currentProject().value("clips").toList(), preview);
+        QVERIFY(store.undo());
+        QCOMPARE(store.currentProject().value("clips").toList(), clips);
+    }
+
     /** Opens an earlier V4 project and ignores its former preset without rewriting it. */
     void ignoresLegacyProjectPreset()
     {
@@ -1151,6 +1318,21 @@ private slots:
         QFile file(path);
         QVERIFY(file.open(QIODevice::ReadOnly));
         QCOMPARE(file.readAll(), contents);
+    }
+
+    /** Reports two failures separately even when they have the same diagnostic. */
+    void reportsRepeatedProjectErrors()
+    {
+        QTemporaryDir directory;
+        QVERIFY(directory.isValid());
+        ProjectStore store(directory.path());
+        QSignalSpy failure(&store, &ProjectStore::errorMessageChanged);
+        QVERIFY(!store.openProject(fixtureId));
+        const QString message = store.errorMessage();
+        QVERIFY(!message.isEmpty());
+        QVERIFY(!store.openProject(fixtureId));
+        QCOMPARE(store.errorMessage(), message);
+        QCOMPARE(failure.size(), 2);
     }
 
     /** Checks that rejected creation inputs never write a project or replace the active selection. */

@@ -19,16 +19,23 @@ Dialog {
         && (typeof exporter.isPreparedRange === "function"
             ? exporter.isPreparedRange(selectedRange?.inUs ?? -1, selectedRange?.outUs ?? -1) : !selectedRange)
     readonly property bool needsPreparation: prepareBeforeDestination && !candidateReady
-    property bool openFailed: false
+    signal errorRequested(string message)
 
     anchors.centerIn: parent
     width: Math.min(420, parent.width - 24)
     title: qsTrId("editor.export.video")
     modal: true
     closePolicy: running ? Popup.NoAutoClose : Popup.CloseOnEscape | Popup.CloseOnPressOutside
-    onOpened: {
-        openFailed = false
-        rangeChoice.checked = false
+    onOpened: rangeChoice.checked = false
+
+    Connections {
+        target: dialog.exporter
+
+        /** Forwards a finished export error to the application toast. */
+        function onStateChanged() {
+            if (!dialog.running && dialog.exporter?.errorMessage)
+                dialog.errorRequested(dialog.exporter.errorMessage)
+        }
     }
 
     FileDialog {
@@ -60,11 +67,10 @@ Dialog {
 
         Label {
             Layout.fillWidth: true
-            visible: !dialog.running && ((!dialog.exporter?.available && !dialog.selectedRange) || Boolean(dialog.exporter?.errorMessage)
+            visible: !dialog.running && ((!dialog.exporter?.available && !dialog.selectedRange)
                 || Boolean(String(dialog.exporter?.output || "")))
-            text: dialog.exporter?.errorMessage || (String(dialog.exporter?.output || "")
-                ? qsTrId("editor.export.success") : qsTrId("editor.export.profile"))
-            color: dialog.exporter?.errorMessage ? dialog.theme.error : dialog.theme.text
+            text: String(dialog.exporter?.output || "") ? qsTrId("editor.export.success") : qsTrId("editor.export.profile")
+            color: dialog.theme.text
             wrapMode: Text.Wrap
         }
 
@@ -82,14 +88,6 @@ Dialog {
             indeterminate: Boolean(dialog.exporter?.publishing) || value >= 0.99
         }
 
-        Label {
-            Layout.fillWidth: true
-            visible: dialog.openFailed
-            text: qsTrId("editor.export.openError")
-            color: dialog.theme.error
-            wrapMode: Text.Wrap
-        }
-
         Flow {
             Layout.fillWidth: true
             spacing: 6
@@ -101,7 +99,6 @@ Dialog {
                     : dialog.candidateReady && dialog.exporter?.errorMessage
                         ? qsTrId("editor.export.retry") : qsTrId("editor.export.chooseDestination")
                 onClicked: {
-                    dialog.openFailed = false
                     if (!dialog.needsPreparation) {
                         destination.open()
                         return
@@ -117,7 +114,10 @@ Dialog {
                 objectName: "openExportButton"
                 visible: !dialog.running && Boolean(String(dialog.exporter?.output || ""))
                 text: qsTrId("editor.export.open")
-                onClicked: dialog.openFailed = !Qt.openUrlExternally(dialog.exporter.output)
+                onClicked: {
+                    if (!Qt.openUrlExternally(dialog.exporter.output))
+                        dialog.errorRequested(qsTrId("editor.export.openError"))
+                }
             }
             Button {
                 enabled: !dialog.running || Boolean(dialog.exporter?.cancelAvailable)

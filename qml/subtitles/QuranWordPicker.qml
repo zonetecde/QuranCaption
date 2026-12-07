@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "../components"
 
 ColumnLayout {
     id: picker
@@ -14,6 +15,7 @@ ColumnLayout {
     readonly property var chapters: visible ? Array.from(store?.quranChapters?.() || []) : []
     readonly property var verse: visible ? store?.quranPickerVerse?.(surah, ayah, corpusVersion) || ({}) : ({})
     readonly property var words: Array.from(verse.words || [])
+    readonly property bool unavailable: visible && words.length === 0
     readonly property var content: words.length > lastWord && verse.corpusVersion ? ({
         kind: "quranFragment",
         reading: verse.reading,
@@ -132,6 +134,23 @@ ColumnLayout {
     }
 
     onLastWordChanged: Qt.callLater(ensureSelectionVisible)
+    onUnavailableChanged: Qt.callLater(reportUnavailable)
+
+    /** Reports missing text after the surah and ayah bindings have settled. */
+    function reportUnavailable() {
+        if (unavailable)
+            unavailableToast.show(qsTrId("editor.subtitle.unavailable"))
+        else
+            unavailableToast.close()
+    }
+
+    Toast {
+        id: unavailableToast
+        objectName: "quranUnavailableToast"
+        parent: Overlay.overlay
+        theme: picker.theme
+        accentColor: picker.theme.error
+    }
 
     GridLayout {
         Layout.fillWidth: true
@@ -206,14 +225,6 @@ ColumnLayout {
                 picker.forceActiveFocus(Qt.OtherFocusReason)
             }
         }
-    }
-
-    Label {
-        visible: picker.words.length === 0
-        Layout.fillWidth: true
-        text: qsTrId("editor.subtitle.unavailable")
-        color: picker.theme.error
-        wrapMode: Text.Wrap
     }
 
     Flickable {

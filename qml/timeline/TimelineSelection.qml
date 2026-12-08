@@ -10,6 +10,7 @@ QtObject {
     required property var links
 
     property var explicitIds: []
+    property string lastSelectedId
     readonly property var clipIds: explicitIds.filter(id => Boolean(clipsById[id]))
     readonly property var groupsByClip: {
         const byClip = Object.create(null)
@@ -53,6 +54,8 @@ QtObject {
         } else if (!preserve || !selectedById[clipId]) {
             explicitIds = [clipId]
         }
+        if (selectedById[clipId])
+            lastSelectedId = clipId
     }
 
     /** Clears the selection without changing project history. */
@@ -66,10 +69,13 @@ QtObject {
             clear()
     }
 
-    /** Toggles the shared link and keeps the selected clips available for the next command. */
+    /** Keeps only the active clip selected after a successful unlink. */
     function toggleLink() {
-        const retained = Object.keys(selectedById)
-        if (linkAction && store.toggleClipLink(clipIds))
+        if (!linkAction)
+            return
+        const activeId = selectedById[lastSelectedId] ? lastSelectedId : clipIds[0]
+        const retained = linkAction === "unlink" ? [activeId] : Object.keys(selectedById)
+        if (store.toggleClipLink(clipIds))
             explicitIds = retained
     }
 }

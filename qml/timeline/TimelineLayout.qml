@@ -21,6 +21,8 @@ ColumnLayout {
     anchors.fill: parent
     anchors.margins: 1
     spacing: 0
+    readonly property real starterHeight: timeline.starterHeight > 0
+        ? toolbar.implicitHeight + timeline.starterHeight + 2 * anchors.margins : 0
 
     TimelineToolbar {
         id: toolbar

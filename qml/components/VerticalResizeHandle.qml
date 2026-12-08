@@ -5,6 +5,7 @@ import QtQuick
 MouseArea {
     id: grip
     required property color accent
+    property real referenceHeight: parent.height
     signal resizeTo(real height)
     property real pressY
     property real pressHeight
@@ -18,7 +19,7 @@ MouseArea {
     cursorShape: Qt.SizeVerCursor
     onPressed: mouse => {
         pressY = mapToItem(null, mouse.x, mouse.y).y
-        pressHeight = parent.height
+        pressHeight = referenceHeight
     }
     onPositionChanged: mouse => {
         if (pressed)

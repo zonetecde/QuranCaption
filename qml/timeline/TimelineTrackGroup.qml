@@ -8,7 +8,7 @@ Flickable {
     id: group
     required property var timeline
     required property bool audio
-    readonly property int bottomPadding: 10
+    readonly property int bottomPadding: timeline.fitStarterTracks ? 0 : 10
     readonly property real topInTimeline: timeline.rulerHeight + y
     readonly property var tracks: timeline.dataModel.lanes.filter(lane => (lane.kind === "audio") === audio)
     readonly property var lanes: timeline.laneGeometry.lanes.filter(lane => (lane.kind === "audio") === audio)
@@ -50,19 +50,6 @@ Flickable {
         contextMenus: group.timeline.contextMenus
         onRenameStarted: header => group.timeline.renameStarted(header)
         onFocusRequested: group.timeline.focusRequested()
-    }
-
-    Label {
-        visible: !group.audio && group.timeline.dataModel.clips.length === 0 && !group.timeline.dropGesture.placement
-        x: group.timeline.gutterWidth
-        y: group.contentY
-        width: Math.max(0, group.width - x)
-        height: group.height
-        text: qsTrId("editor.timeline.empty")
-        color: group.timeline.theme.muted
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideRight
     }
 
     TimelineMovePreview {

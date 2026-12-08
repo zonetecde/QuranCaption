@@ -26,12 +26,17 @@ Flickable {
     property real zoomLevel: 1
     readonly property var visualLanes: laneGeometry.visualLanes
     readonly property int rulerHeight: ruler.height
+    readonly property string projectId: dataModel.project.id || ""
+    property string starterProjectId
+    readonly property bool fitStarterTracks: Boolean(starterProjectId)
+    onProjectIdChanged: starterProjectId = dataModel.project.revision === 0 && !dataModel.project.tracks?.length ? projectId : ""
+    readonly property real starterHeight: fitStarterTracks ? rulerHeight + trackGroups.starterHeight + timeScroll.height : 0
     signal renameStarted(TimelineTrackHeader header)
     signal focusRequested()
 
     objectName: "timelineScroll"
     readonly property int gutterWidth: compact ? 118 : 184
-    readonly property int trackHeight: compact ? 44 : 52
+    readonly property int trackHeight: fitStarterTracks ? (compact ? 60 : 75) : (compact ? 44 : 52)
     readonly property real pixelsPerSecond: Math.max(30, (width - gutterWidth) / 20) * timeline.zoomLevel
     readonly property real durationSeconds: Math.max(20,
         Math.max(preview.durationUs, dataModel.lastMarkerUs) / 1000000 + 10)
@@ -74,7 +79,7 @@ Flickable {
         interaction: timeline.interaction
     }
     readonly property TimelineLaneGeometry laneGeometry: TimelineLaneGeometry {
-        projectId: timeline.dataModel.project.id || ""
+        projectId: timeline.projectId
         defaultHeight: timeline.trackHeight
         committedLanes: timeline.dataModel.lanes
         previewLanes: timeline.dropGesture.placement

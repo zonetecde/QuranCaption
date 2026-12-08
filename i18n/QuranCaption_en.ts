@@ -158,10 +158,6 @@
             <source />
             <translation>Audio</translation>
         </message>
-        <message id="editor.timeline.empty">
-            <source />
-            <translation>No clips on the timeline</translation>
-        </message>
         <message id="editor.timeline.error">
             <source />
             <translation>This timeline edit could not be applied.</translation>

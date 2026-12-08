@@ -6,6 +6,7 @@ import "../components"
 EditorPanel {
     id: view
     objectName: "timeline"
+    implicitHeight: layout.starterHeight
     required property var store
     required property var preview
     required property var project
@@ -34,6 +35,7 @@ EditorPanel {
     property alias rangeInUs: layout.rangeInUs
     property alias rangeOutUs: layout.rangeOutUs
     readonly property string projectId: project.id || ""
+    readonly property string starterProjectId: timeline.starterProjectId
     readonly property var exportRange: rangeInUs >= 0 && rangeOutUs > rangeInUs && rangeOutUs <= preview.durationUs
         ? { inUs: rangeInUs, outUs: rangeOutUs } : null
     onProjectIdChanged: {

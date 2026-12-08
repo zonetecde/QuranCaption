@@ -13,10 +13,10 @@ ColumnLayout {
 
     readonly property alias workflowIndex: workflowTabs.currentIndex
     readonly property alias timeline: timeline
-    readonly property alias mediaBin: panelGrid.mediaBin
-    readonly property alias programMonitor: panelGrid.programMonitor
-    readonly property alias subtitleEditor: panelGrid.subtitleEditor
-    readonly property alias translationEditor: panelGrid.translationEditor
+    readonly property alias mediaBin: panels.mediaBin
+    readonly property alias programMonitor: panels.programMonitor
+    readonly property alias subtitleEditor: panels.subtitleEditor
+    readonly property alias translationEditor: panels.translationEditor
 
     component WorkspaceTab: TabButton {
         id: tab
@@ -63,7 +63,7 @@ ColumnLayout {
     }
 
     EditorWorkspacePanels {
-        id: panelGrid
+        id: panels
         editor: workspace.editor
         workspaceIndex: workspaceTabs.currentIndex
         timeline: workspace.timeline
@@ -71,8 +71,9 @@ ColumnLayout {
 
     TimelineView {
         id: timeline
-        parent: panelGrid
-        nextSubtitleStartUs: workspace.editor.subtitleWorkspace ? panelGrid.subtitleEditor.nextStartUs : -1
+        parent: panels.timelinePane
+        anchors.fill: parent
+        nextSubtitleStartUs: workspace.editor.subtitleWorkspace ? panels.subtitleEditor.nextStartUs : -1
         linkSequence: workspace.shortcuts.link.sequence
         splitSequence: workspace.shortcuts.split.sequence
         splitShortcutText: workspace.shortcuts.split.nativeText
@@ -89,13 +90,6 @@ ColumnLayout {
             && !(workspace.Window.activeFocusItem instanceof TextInput)
             && !(workspace.Window.activeFocusItem instanceof TextEdit)
         visible: !workspace.editor.exportWorkspace
-        Layout.row: workspace.editor.sideBySide ? 0 : workspace.editor.subtitleWorkspace && !workspace.editor.subtitleMonitorBeside ? 2 : 1
-        Layout.column: workspace.editor.sideBySide ? 1 : 0
-        Layout.columnSpan: workspace.editor.videoWorkspace && !workspace.editor.compact ? 3 : workspace.editor.subtitleMonitorBeside ? 2 : 1
-        Layout.fillWidth: true
-        Layout.fillHeight: workspace.editor.sideBySide
-        Layout.minimumHeight: workspace.editor.subtitleWorkspace && workspace.editor.height < 500 ? 94 : workspace.editor.compact ? 142 : 130
-        Layout.preferredHeight: Math.min(workspace.editor.compact ? 190 : 236, workspace.editor.height * (workspace.editor.subtitleWorkspace ? 0.28 : 0.32))
         theme: workspace.editor.theme
         store: workspace.editor.store
         preview: workspace.editor.preview
@@ -107,7 +101,7 @@ ColumnLayout {
 
     TabBar {
         id: workspaceTabs
-        visible: workspace.editor.videoWorkspace && workspace.editor.compact
+        visible: workspace.editor.videoWorkspace && !panels.wideVideo
         Layout.fillWidth: true
         currentIndex: 1
         spacing: 2

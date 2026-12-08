@@ -1,7 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import "gestures"
+import "../components"
 Column {
     id: rows
     required property Flickable group
@@ -79,7 +79,7 @@ Column {
                 }
                 onRenameStarted: rows.renameStarted(trackHeader)
                 onContextRequested: scenePosition => rows.contextMenus.openTrack(trackHeader, scenePosition)
-                TimelineTrackResize {
+                VerticalResizeHandle {
                     objectName: "trackResize-" + trackHeader.trackId
                     enabled: Boolean(trackHeader.trackId) && !trackHeader.editing
                     accent: rows.theme.accent

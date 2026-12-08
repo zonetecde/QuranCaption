@@ -21,10 +21,8 @@ Item {
     readonly property bool subtitleWorkspace: workspace.workflowIndex === 1
     readonly property bool translationWorkspace: workspace.workflowIndex === 2
     readonly property bool exportWorkspace: workspace.workflowIndex === 3
-    readonly property bool subtitleMonitorBeside: subtitleWorkspace && (width >= 600 || height < 460)
 
     readonly property bool compact: width < 800 || height < 420
-    readonly property bool sideBySide: videoWorkspace && compact && width >= 600 && width > height * 1.35
     readonly property var canvas: project && project.canvas ? project.canvas : ({})
     readonly property real canvasRatio: canvas.width && canvas.height ? canvas.width / canvas.height : 16 / 9
     readonly property string canvasSize: canvas.width && canvas.height

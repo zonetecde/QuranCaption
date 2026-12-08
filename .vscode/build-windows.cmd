@@ -22,9 +22,14 @@ set "BUILD_DIR=%PROJECT_DIR%\build\windows-debug"
 if /I "%~1"=="--test" set "BUILD_DIR=%PROJECT_DIR%\build\windows-pre-commit"
 "%CMAKE_DIR%\CMake\bin\cmake.exe" -S "%PROJECT_DIR%" -B "%BUILD_DIR%" -G Ninja "-DCMAKE_MAKE_PROGRAM=%CMAKE_DIR%\Ninja\ninja.exe" "-DCMAKE_PREFIX_PATH=%QT_DIR%" -DCMAKE_BUILD_TYPE=Debug -DBUILD_TESTING=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
 if errorlevel 1 exit /b 1
+if /I "%~1"=="--test" goto tests
+
+"%CMAKE_DIR%\CMake\bin\cmake.exe" --build "%BUILD_DIR%" --target qurancaption
+exit /b %errorlevel%
+
+:tests
 "%CMAKE_DIR%\CMake\bin\cmake.exe" --build "%BUILD_DIR%"
 if errorlevel 1 exit /b %errorlevel%
-if /I not "%~1"=="--test" exit /b 0
 
 "%CMAKE_DIR%\CMake\bin\ctest.exe" --test-dir "%BUILD_DIR%" --output-on-failure --no-tests=error
 exit /b %errorlevel%

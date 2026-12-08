@@ -12,10 +12,12 @@ set(editor_qml
     qml/components/EditorMenu.qml
     qml/components/EditorPanel.qml
     qml/components/EditorPanelHeading.qml
+    qml/components/VerticalResizeHandle.qml
     qml/components/Toast.qml
     qml/editor/CanvasOfferDialog.qml
     qml/editor/EditorShortcuts.qml
     qml/editor/EditorView.qml
+    qml/editor/EditorWorkspaceDock.qml
     qml/editor/EditorWorkspaceLayout.qml
     qml/editor/EditorWorkspacePanels.qml
     qml/editor/MediaBin.qml
@@ -72,7 +74,6 @@ set(editor_qml
     qml/timeline/TimelineTrackHeader.qml
     qml/timeline/TimelineTrackMenu.qml
     qml/timeline/TimelineTrackNameEditor.qml
-    qml/timeline/gestures/TimelineTrackResize.qml
     qml/timeline/TimelineView.qml
     qml/timeline/TimelineViewport.qml
     qml/timeline/navigation/TimelineViewportNavigation.qml

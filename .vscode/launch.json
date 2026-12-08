@@ -2,7 +2,16 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Lancer Quran Caption",
+            "name": "Quran Caption — QML direct",
+            "type": "cppvsdbg",
+            "request": "launch",
+            "program": "${env:SystemRoot}/System32/cmd.exe",
+            "args": ["/d", "/c", ".vscode\\run-windows.cmd"],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Quran Caption — Compiler et déboguer",
             "type": "cppvsdbg",
             "request": "launch",
             "program": "${workspaceFolder}/build/windows-debug/qurancaption.exe",

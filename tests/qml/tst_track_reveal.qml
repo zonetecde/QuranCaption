@@ -71,16 +71,17 @@ Item {
         function test_revealTrack(row) {
             storeStub.currentProject = { id: "p", tracks: storeStub.initialTracks }
             const scroll = findChild(timeline, "timelineScroll")
-            const ruler = findChild(timeline, "timelineRuler")
+            const group = scroll.groupFor(row.kind)
+            const other = scroll.groupFor(row.kind === "audio" ? "video" : "audio")
             const tracksButton = findChild(timeline, "timelineTracksButton")
             const rowIndex = row.kind === "subtitle" ? 0
-                : row.kind === "video" ? storeStub.subtitleCount : storeStub.initialTracks.length
-            const top = ruler.height + rowIndex * scroll.trackHeight
+                : row.kind === "video" ? storeStub.subtitleCount : group.lanes.length
+            const top = rowIndex * scroll.trackHeight
             const bottom = top + scroll.trackHeight
-            const initialY = row.alreadyVisible ? top - 2 * scroll.trackHeight
+            const initialY = row.alreadyVisible ? bottom - group.height + 5
                 : row.kind === "audio" ? scroll.trackHeight : top + scroll.trackHeight
-            const expectedY = row.alreadyVisible ? initialY : row.kind === "audio" ? bottom - scroll.height : top
-            scroll.contentY = initialY
+            group.contentY = initialY
+            other.contentY = 30
             mouseClick(tracksButton)
             const item = findChild(timeline, "add" + row.kind[0].toUpperCase() + row.kind.slice(1) + "TrackMenuItem")
             tryVerify(() => item?.visible)
@@ -91,7 +92,9 @@ Item {
             let settled = false
             Qt.callLater(() => { settled = true })
             tryVerify(() => settled)
-            tryCompare(scroll, "contentY", expectedY, 1000)
+            const expectedY = row.alreadyVisible ? initialY : row.kind === "audio" ? bottom - group.height : top
+            tryCompare(group, "contentY", expectedY, 1000)
+            compare(other.contentY, 30)
         }
     }
 }

@@ -67,6 +67,8 @@ set(editor_qml
     qml/timeline/gestures/TimelineScrubber.qml
     qml/timeline/TimelineSelection.qml
     qml/timeline/TimelineToolbar.qml
+    qml/timeline/TimelineTrackGroup.qml
+    qml/timeline/TimelineTrackGroups.qml
     qml/timeline/TimelineTrackHeader.qml
     qml/timeline/TimelineTrackMenu.qml
     qml/timeline/TimelineTrackNameEditor.qml

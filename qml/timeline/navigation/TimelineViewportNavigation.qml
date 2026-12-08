@@ -101,7 +101,8 @@ QtObject {
         const lane = timeline.laneGeometry.lanes.find(lane => lane.id === id)
         if (!lane)
             return
-        const visibleY = Math.min(lane.top, Math.max(timeline.contentY, lane.bottom - timeline.height))
-        timeline.contentY = Math.max(0, Math.min(visibleY, timeline.contentHeight - timeline.height))
+        const group = timeline.groupFor(lane.kind)
+        const visibleY = Math.min(lane.top, Math.max(group.contentY, lane.bottom - group.height))
+        group.contentY = Math.max(0, Math.min(visibleY, group.contentHeight - group.height))
     }
 }

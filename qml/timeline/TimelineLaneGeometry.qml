@@ -5,7 +5,6 @@ import QtQuick
 QtObject {
     required property string projectId
     required property int defaultHeight
-    required property int rulerHeight
     required property var committedLanes
     required property var previewLanes
     property var customHeights: Object.create(null)
@@ -13,8 +12,6 @@ QtObject {
 
     readonly property var lanes: layout(committedLanes)
     readonly property var visualLanes: previewLanes === committedLanes ? lanes : layout(previewLanes)
-    readonly property real bottom: Math.max(lanes[lanes.length - 1]?.bottom ?? rulerHeight,
-        visualLanes[visualLanes.length - 1]?.bottom ?? rulerHeight)
 
     /**
      * Resolves the height by track ID so it follows reordering and drop previews.
@@ -28,14 +25,20 @@ QtObject {
     /**
      * Assigns the bounds used by painting, targeting and scrolling.
      * @param {Array<Object>} source Lanes in timeline order.
-     * @returns {Array<Object>} Lanes with their vertical bounds in content coordinates.
+     * @returns {Array<Object>} Lanes with their vertical bounds inside their scroll group.
      */
     function layout(source) {
-        let top = rulerHeight
+        let pictureTop = 0
+        let audioTop = 0
         return source.map(lane => {
             const height = heightFor(lane.id)
+            const audio = lane.kind === "audio"
+            const top = audio ? audioTop : pictureTop
             const row = Object.assign({}, lane, { top, height, bottom: top + height })
-            top = row.bottom
+            if (audio)
+                audioTop = row.bottom
+            else
+                pictureTop = row.bottom
             return row
         })
     }

@@ -95,15 +95,16 @@ Item {
             tryVerify(() => Boolean(findChild(timeline, objectName)))
             const clip = findChild(timeline, objectName)
             const scroll = findChild(timeline, "timelineScroll")
-            const ruler = findChild(timeline, "timelineRuler")
+            const audio = row.source.startsWith("audio")
+            const group = scroll.groupFor(audio ? "audio" : "video")
+            group.contentY = 0
             tryVerify(() => clip && clip.width > 0 && clip.height > 0)
             const x = scroll.gutterWidth + 150
             const extraHeight = row.resize || 0
             if (extraHeight) {
                 const lane = findChild(timeline, "timelineLane-" + row.source)
-                const neighbor = findChild(timeline, "timelineLane-audioUpper")
-                const originalBottom = neighbor.y
-                const originalContentHeight = scroll.contentHeight
+                const neighbor = findChild(timeline, "timelineLane-videoUpper")
+                const originalContentHeight = group.contentHeight
                 const grip = findChild(timeline, "trackResize-" + row.source)
                 verify(grip)
                 const press = grip.mapToItem(scroll, 25, grip.height / 2)
@@ -111,14 +112,16 @@ Item {
                 mouseMove(scroll, press.x, press.y + extraHeight, 25, Qt.LeftButton)
                 mouseRelease(scroll, press.x, press.y + extraHeight)
                 tryCompare(lane, "height", scroll.trackHeight + extraHeight)
-                tryCompare(neighbor, "y", originalBottom + extraHeight)
                 compare(neighbor.height, scroll.trackHeight)
                 compare(clip.height, lane.height - 6)
-                compare(scroll.contentHeight, originalContentHeight + extraHeight)
-                compare(scroll.dropGesture.destinationAt(Qt.point(x, neighbor.y - 20), ["video"], false, true),
-                    { trackId: row.source, edge: "" })
+                compare(group.contentHeight, originalContentHeight + extraHeight)
             }
-            const y = row.row < 0 ? 2 : ruler.height + row.row * scroll.trackHeight + extraHeight + 3
+            const localY = (row.row - (audio ? 4 : 0)) * scroll.trackHeight + extraHeight + 3
+            group.contentY = Math.max(0, Math.min(localY + 27 - group.height, group.contentHeight - group.height))
+            const y = row.row < 0 ? 2 : group.topInTimeline + localY - group.contentY
+            if (extraHeight)
+                compare(scroll.dropGesture.destinationAt(Qt.point(x, y - 25), ["video"], false, true),
+                    { trackId: row.source, edge: "" })
             mousePress(clip, clip.width / 2, clip.height / 2)
             mouseMove(scroll, x, y, 25, Qt.LeftButton)
             const hasGhost = Boolean(findChild(timeline, "dropPreviewTrack-new")?.visible)
@@ -130,7 +133,7 @@ Item {
             compare(store.lastPreview[3], "")
             verify(hasGhost)
             compare(newRow, Math.max(0, row.row))
-            compare(ghostY, ruler.height + newRow * scroll.trackHeight + extraHeight + 3)
+            compare(ghostY, (newRow - (audio ? 4 : 0)) * scroll.trackHeight + extraHeight + 3)
             compare(store.lastDrop, store.lastPreview)
             tryVerify(() => !findChild(timeline, "dropPreviewTrack-new"))
             if (extraHeight) {

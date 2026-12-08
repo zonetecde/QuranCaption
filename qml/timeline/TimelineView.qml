@@ -94,7 +94,7 @@ EditorPanel {
      */
     function selectSubtitle(clipId) {
         selection.select(clipId, false, false)
-        timeline.contentY = 0
+        Qt.callLater(timeline.navigation.revealTrack, dataModel.clipsById[clipId]?.trackId)
     }
     TimelineData {
         id: dataModel

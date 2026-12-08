@@ -6,10 +6,6 @@ QtObject {
 
     required property Flickable viewport
     required property var store
-    required property var lanes
-    required property int rulerHeight
-    required property int trackHeight
-    required property int gutterWidth
     readonly property string trackId: placement?.targetTrackId || ""
     property var draft: null
     property var placement: null
@@ -17,21 +13,24 @@ QtObject {
     /**
      * Finds the insertion edge of any compatible track group.
      * @param {number} contentY Pointer height in the timeline content.
+     * @param {Array<Object>} lanes Committed lanes inside the targeted scroll pane.
      * @param {Array<string>} kinds Compatible track kinds.
      * @param {boolean} fromBin Whether to use the media bin's insertion zones.
      * @returns {string} A track kind and edge, or an empty string.
      */
-    function edgeAt(contentY, kinds, fromBin) {
-        const edgeSize = Math.min(10, trackHeight / 3)
+    function edgeAt(contentY, lanes, kinds, fromBin) {
+        const edgeSize = Math.min(10, viewport.trackHeight / 3)
         for (const kind of ["subtitle", "video", "audio"]) {
             if (!kinds.includes(kind))
                 continue
             const first = lanes.findIndex(lane => lane.kind === kind)
+            if (first < 0)
+                continue
             const end = first + lanes.filter(lane => lane.kind === kind).length
             const top = lanes[first].top
             const bottom = lanes[end - 1].bottom
-            const aboveStart = fromBin ? (kind === "video" ? rulerHeight : top)
-                : (first === 0 ? 0 : top - edgeSize)
+            const aboveStart = fromBin ? (kind === "video" ? 0 : top)
+                : (first === 0 ? -viewport.rulerHeight : top - edgeSize)
             if (contentY >= aboveStart && contentY < top + edgeSize)
                 return kind + "Above"
             if ((!fromBin || kind === "audio") && contentY >= bottom - edgeSize
@@ -50,15 +49,19 @@ QtObject {
      * @returns {?Object} The drop track and optional edge, or null outside the timeline.
      */
     function destinationAt(point, kinds, fromBin, allowNewTrack) {
-        if (point.x < gutterWidth || point.x >= viewport.width || point.y < 0 || point.y >= viewport.height)
+        if (point.x < viewport.gutterWidth || point.x >= viewport.width || point.y < 0 || point.y >= viewport.height)
             return null
-        const contentY = point.y + viewport.contentY
-        if (fromBin && contentY < rulerHeight)
+        const overRuler = point.y < viewport.rulerHeight
+        if (overRuler && fromBin)
             return { trackId: "", edge: "" }
-        const edge = allowNewTrack ? edgeAt(contentY, kinds, fromBin) : ""
+        const group = overRuler ? viewport.groupFor("video") : viewport.groupAt(point.y)
+        if (!group || (overRuler && group.contentY > 0))
+            return null
+        const contentY = point.y - group.topInTimeline + group.contentY
+        const edge = allowNewTrack ? edgeAt(contentY, group.lanes, kinds, fromBin) : ""
         if (edge)
             return { trackId: "", edge }
-        const lane = lanes.find(lane => contentY >= lane.top && contentY < lane.bottom)
+        const lane = group.lanes.find(lane => contentY >= lane.top && contentY < lane.bottom)
         if (!lane || lane.locked || !kinds.includes(lane.kind))
             return null
         if (lane.id)
@@ -79,7 +82,7 @@ QtObject {
      */
     function request(sourceId, kinds, fromBin, positionUs, contentPosition, allowNewTrack, selection = []) {
         return { sourceId, kinds, fromBin, positionUs, allowNewTrack, selection,
-            point: Qt.point(contentPosition.x - viewport.contentX, contentPosition.y - viewport.contentY) }
+            point: Qt.point(contentPosition.x - viewport.contentX, contentPosition.y) }
     }
 
     /**
@@ -103,7 +106,8 @@ QtObject {
     function clearDraft() {
         draft = null
         placement = null
-        viewport.returnToBounds()
+        viewport.groupFor("video").returnToBounds()
+        viewport.groupFor("audio").returnToBounds()
     }
 
     /**
@@ -122,17 +126,19 @@ QtObject {
         running: dropGesture.draft !== null
         repeat: true
         onTriggered: {
-            const edge = Math.min(dropGesture.trackHeight / 2, 20)
             const view = dropGesture.viewport
-            const pointerY = dropGesture.draft.point.y
-            const step = pointerY < edge ? -5 : pointerY > view.height - edge ? 5 : 0
-            if (!step || pointerY < 0 || pointerY >= view.height
-                || dropGesture.draft.point.x < dropGesture.gutterWidth
-                || dropGesture.draft.point.x >= view.width)
+            const draft = dropGesture.draft
+            const point = draft.point
+            const group = view.groupAt(point.y)
+            if (!group || point.x < view.gutterWidth || point.x >= view.width
+                || !group.lanes.some(lane => draft.kinds.includes(lane.kind)))
                 return
-            const nextY = Math.max(0, Math.min(view.contentHeight - view.height, view.contentY + step))
-            if (nextY !== view.contentY) {
-                view.contentY = nextY
+            const edge = Math.min(group.height / 2, 20)
+            const y = point.y - group.topInTimeline
+            const step = y < edge ? -5 : y > group.height - edge ? 5 : 0
+            const nextY = Math.max(0, Math.min(group.contentHeight - group.height, group.contentY + step))
+            if (nextY !== group.contentY) {
+                group.contentY = nextY
                 dropGesture.refreshDraft()
             }
         }

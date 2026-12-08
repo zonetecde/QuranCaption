@@ -4,6 +4,7 @@ import QtQuick
 import "gestures"
 Column {
     id: rows
+    required property Flickable group
     required property var timeline
     required property var store
     required property var theme
@@ -11,10 +12,6 @@ Column {
     required property string symbolFont
     required property var timelineMedia
     required property var visualLanes
-    readonly property int rulerHeight: ruler.height
-    required property real nextSubtitleStartUs
-    required property real rangeInUs
-    required property real rangeOutUs
     required property TimelineData dataModel
     required property TimelineSelection selection
     required property TimelineInteraction interaction
@@ -26,28 +23,12 @@ Column {
     width: timeline.contentWidth
     /** @returns {?TimelineTrackHeader} The current delegate for the selected track. */
     function selectedTrackHeader() {
-        const index = dataModel.lanes.findIndex(lane => lane.id === selection.trackId)
+        const index = group.tracks.findIndex(lane => lane.id === selection.trackId)
         return trackRows.itemAt(index)?.header
-    }
-    TimelineRuler {
-        id: ruler
-        width: rows.timeline.contentWidth
-        theme: rows.theme
-        compact: rows.compact
-        scrollX: rows.timeline.contentX
-        viewportWidth: rows.timeline.width
-        gutterWidth: rows.timeline.gutterWidth
-        pixelsPerSecond: rows.timeline.pixelsPerSecond
-        markers: rows.dataModel.markers
-        formatTime: rows.dataModel.timeLabel
-        nextSubtitleStartUs: rows.nextSubtitleStartUs
-        rangeInUs: rows.rangeInUs
-        rangeOutUs: rows.rangeOutUs
-        onMarkerActivated: timeUs => rows.timeline.navigation.jumpToPoint(timeUs)
     }
     Repeater {
         id: trackRows
-        model: rows.dataModel.lanes
+        model: rows.group.tracks
         Rectangle {
             id: lane
             required property int index
@@ -103,7 +84,7 @@ Column {
                     enabled: Boolean(trackHeader.trackId) && !trackHeader.editing
                     accent: rows.theme.accent
                     onResizeTo: height => rows.timeline.laneGeometry.resize(trackHeader.trackId, height)
-                    onReleased: rows.timeline.returnToBounds()
+                    onReleased: rows.group.returnToBounds()
                 }
             }
             Repeater {
@@ -116,8 +97,8 @@ Column {
                     sourceDurationUs: rows.dataModel.sourceDuration(modelData)
                     viewportStartUs: rows.timeline.viewportStartUs
                     viewportEndUs: rows.timeline.viewportEndUs
-                    inViewport: lane.visualY < rows.timeline.contentY + rows.timeline.height
-                        && lane.visualY + lane.height > rows.timeline.contentY
+                    inViewport: lane.visualY < rows.group.contentY + rows.group.height
+                        && lane.visualY + lane.height > rows.group.contentY
                     opacity: rows.movePreview.hides(modelData) ? 0 : lane?.modelData.outputEnabled === false ? 0.42 : 1
                     kind: lane.modelData.kind
                     theme: rows.theme

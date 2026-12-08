@@ -25,7 +25,7 @@ Flickable {
     required property TimelineContextMenus contextMenus
     property real zoomLevel: 1
     readonly property var visualLanes: laneGeometry.visualLanes
-    readonly property var selectedTrackHeader: rows.selectedTrackHeader
+    readonly property int rulerHeight: ruler.height
     signal renameStarted(TimelineTrackHeader header)
     signal focusRequested()
 
@@ -38,13 +38,13 @@ Flickable {
     Layout.fillWidth: true
     Layout.fillHeight: true
     clip: true
+    flickableDirection: Flickable.HorizontalFlick
     boundsBehavior: Flickable.StopAtBounds
     contentWidth: gutterWidth + durationSeconds * pixelsPerSecond
-    contentHeight: laneGeometry.bottom + 10
+    contentHeight: height
     readonly property real viewportStartUs: timeAt(contentX + gutterWidth)
     readonly property real viewportEndUs: timeAt(contentX + width)
-    ScrollBar.horizontal: ScrollBar { }
-    ScrollBar.vertical: ScrollBar { }
+    ScrollBar.horizontal: ScrollBar { id: timeScroll }
     TimelinePinchHandler {
         timeline: timeline
     }
@@ -60,13 +60,13 @@ Flickable {
     function timeAt(contentX) {
         return Math.max(0, Math.round(TimelineGeometry.pixelsToTime(contentX - gutterWidth, pixelsPerSecond)))
     }
+    readonly property var groupFor: trackGroups.groupFor
+    readonly property var groupAt: trackGroups.groupAt
+    /** @returns {?TimelineTrackHeader} The current delegate for the selected track. */
+    function selectedTrackHeader() { return groupFor(selection.selectedTrack?.kind).selectedTrackHeader() }
     readonly property TimelineDropGesture dropGesture: TimelineDropGesture {
         viewport: timeline
         store: timeline.store
-        lanes: timeline.laneGeometry.lanes
-        rulerHeight: rows.rulerHeight
-        trackHeight: timeline.trackHeight
-        gutterWidth: timeline.gutterWidth
     }
     readonly property TimelineViewportNavigation navigation: TimelineViewportNavigation {
         timeline: timeline
@@ -76,7 +76,6 @@ Flickable {
     readonly property TimelineLaneGeometry laneGeometry: TimelineLaneGeometry {
         projectId: timeline.dataModel.project.id || ""
         defaultHeight: timeline.trackHeight
-        rulerHeight: rows.rulerHeight
         committedLanes: timeline.dataModel.lanes
         previewLanes: timeline.dropGesture.placement
             ? timeline.dataModel.makeLanes(timeline.dropGesture.placement.tracks, timeline.dropGesture.placement.trackNames)
@@ -86,55 +85,32 @@ Flickable {
         timeline: timeline
         preview: timeline.preview
         selection: timeline.selection
-        rulerHeight: rows.rulerHeight
+        height: ruler.height
+        rulerHeight: ruler.height
     }
-    TimelineRows {
-        id: rows
-        timeline: timeline
-        store: timeline.store
+    TimelineRuler {
+        id: ruler
+        width: timeline.contentWidth
         theme: timeline.theme
         compact: timeline.compact
-        symbolFont: timeline.symbolFont
-        timelineMedia: timeline.timelineMedia
-        visualLanes: timeline.visualLanes
+        scrollX: timeline.contentX
+        viewportWidth: timeline.width
+        gutterWidth: timeline.gutterWidth
+        pixelsPerSecond: timeline.pixelsPerSecond
+        markers: timeline.dataModel.markers
+        formatTime: timeline.dataModel.timeLabel
         nextSubtitleStartUs: timeline.nextSubtitleStartUs
         rangeInUs: timeline.rangeInUs
         rangeOutUs: timeline.rangeOutUs
-        dataModel: timeline.dataModel
-        selection: timeline.selection
-        interaction: timeline.interaction
-        movePreview: movingClips
-        contextMenus: timeline.contextMenus
-        onRenameStarted: header => timeline.renameStarted(header)
-        onFocusRequested: timeline.focusRequested()
+        onMarkerActivated: timeUs => timeline.navigation.jumpToPoint(timeUs)
     }
-    Label {
-        visible: timeline.dataModel.clips.length === 0 && !timeline.dropGesture.placement
-        x: timeline.contentX + timeline.gutterWidth
-        y: rows.rulerHeight
-        width: Math.max(0, timeline.width - timeline.gutterWidth)
-        height: Math.max(0, timeline.height - y)
-        text: qsTrId("editor.timeline.empty")
-        color: timeline.theme.muted
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideRight
-    }
-    TimelineMovePreview {
-        id: movingClips
+    TimelineTrackGroups {
+        id: trackGroups
+        timeline: timeline
         x: timeline.contentX
+        y: ruler.height
         width: timeline.width
-        height: timeline.contentHeight
-        clip: true
-        z: 1
-        viewport: timeline
-        gesture: timeline.dropGesture
-        dataModel: timeline.dataModel
-        theme: timeline.theme
-        visualLanes: timeline.visualLanes
-        media: timeline.timelineMedia
-        gutterWidth: timeline.gutterWidth
-        pixelsPerSecond: timeline.pixelsPerSecond
+        height: Math.max(0, timeline.height - y - timeScroll.height)
     }
     Rectangle {
         z: 2
@@ -144,7 +120,7 @@ Flickable {
         visible: positionX >= timeline.contentX + timeline.gutterWidth
         x: positionX
         width: 1
-        height: Math.max(timeline.contentHeight, timeline.height)
+        height: timeline.height
         color: timeline.theme.playhead
     }
 }

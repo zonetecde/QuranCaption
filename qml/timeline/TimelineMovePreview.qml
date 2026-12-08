@@ -80,7 +80,8 @@ Item {
         clip: true
 
         Repeater {
-            model: movePreview.projected.filter(clip => movePreview.changed(movePreview.dataModel.clipsById[clip.id], clip))
+            model: movePreview.projected.filter(clip => movePreview.visualLanes.some(lane => lane.id === clip.trackId)
+                && movePreview.changed(movePreview.dataModel.clipsById[clip.id], clip))
             ClipVisual {
                 id: ghost
                 required property var modelData

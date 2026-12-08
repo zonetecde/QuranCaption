@@ -12,6 +12,8 @@ EditorPanel {
     required property var project
     required property var assets
     required property bool compact
+    property bool phonePortrait: false
+    property bool phoneCaptions: false
     required property var canvas
     property var timelineMedia: null
     property string symbolFont
@@ -69,7 +71,6 @@ EditorPanel {
     property alias editOffsetUs: interaction.editOffsetUs
     property alias trimClipIds: interaction.trimClipIds
 
-    // Keep the callable view API while the extracted components own the implementation.
     readonly property var makeLanes: dataModel.makeLanes
     readonly property var timeLabel: dataModel.timeLabel
     readonly property var splitSelectedClips: actions.splitSelectedClips
@@ -105,7 +106,6 @@ EditorPanel {
         assets: view.assets
         canvas: view.canvas
     }
-
     TimelineInteraction {
         id: interaction
         store: view.store

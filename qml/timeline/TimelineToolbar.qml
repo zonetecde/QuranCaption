@@ -14,6 +14,9 @@ RowLayout {
     required property bool navigationShortcutsEnabled
     required property var viewport
     property string symbolFont
+    property bool phonePortrait: false
+    property bool phoneCaptions: false
+    property bool showCaptionVideo: false
     property bool snapEnabled
     property real rangeInUs: -1
     property real rangeOutUs: -1
@@ -21,15 +24,27 @@ RowLayout {
     Layout.fillWidth: true
     spacing: 0
 
-    EditorPanelHeading { theme: toolbar.timelineTheme; text: qsTrId("editor.timeline.title") }
-    ToolButton {
+    component TimelineTool: ToolButton {
+        Layout.minimumWidth: toolbar.phonePortrait ? 44 : 0
+        Layout.preferredHeight: toolbar.phonePortrait ? 48 : implicitHeight
+        topInset: toolbar.phonePortrait ? 7 : 0
+        bottomInset: topInset
+    }
+
+    EditorPanelHeading {
+        visible: !toolbar.phonePortrait
+        theme: toolbar.timelineTheme
+        text: qsTrId("editor.timeline.title")
+    }
+    Item { visible: toolbar.phonePortrait; Layout.fillWidth: true }
+    TimelineTool {
         objectName: "timelineSnapButton"
         text: qsTrId("editor.timeline.snap")
         checkable: true
         checked: toolbar.snapEnabled
         onToggled: toolbar.snapEnabled = checked
     }
-    ToolButton {
+    TimelineTool {
         id: tracksButton
         objectName: "timelineTracksButton"
         text: qsTrId("editor.timeline.tracks")
@@ -44,7 +59,11 @@ RowLayout {
             EditorMenu.Command {
                 objectName: "addVideoTrackMenuItem"
                 text: qsTrId("editor.timeline.addVideoTrack")
-                onTriggered: toolbar.viewport.navigation.addTrack("video")
+                onTriggered: {
+                    if (toolbar.phoneCaptions)
+                        toolbar.showCaptionVideo = true
+                    toolbar.viewport.navigation.addTrack("video")
+                }
             }
             EditorMenu.Command {
                 objectName: "addAudioTrackMenuItem"
@@ -55,6 +74,17 @@ RowLayout {
                 objectName: "addSubtitleTrackMenuItem"
                 text: qsTrId("editor.timeline.addSubtitleTrack")
                 onTriggered: toolbar.viewport.navigation.addTrack("subtitle")
+            }
+            Instantiator {
+                model: toolbar.phoneCaptions ? 1 : 0
+                delegate: EditorMenu.Command {
+                    objectName: "toggleCaptionVideoTracks"
+                    text: toolbar.showCaptionVideo ? qsTrId("editor.timeline.hideVideoLanes")
+                        : qsTrId("editor.timeline.showVideoLanes")
+                    onTriggered: toolbar.showCaptionVideo = !toolbar.showCaptionVideo
+                }
+                onObjectAdded: (index, item) => tracksMenu.addItem(item)
+                onObjectRemoved: (index, item) => tracksMenu.removeItem(item)
             }
         }
     }
@@ -67,6 +97,10 @@ RowLayout {
         positionUs: toolbar.preview.positionUs
         formatTime: toolbar.dataModel.timeLabel
         symbolFont: toolbar.symbolFont
+        Layout.minimumWidth: toolbar.phonePortrait ? 44 : 0
+        Layout.preferredHeight: toolbar.phonePortrait ? 48 : implicitHeight
+        topInset: toolbar.phonePortrait ? 7 : 0
+        bottomInset: topInset
         shortcutsEnabled: toolbar.navigationShortcutsEnabled
         onSeekRequested: timeUs => toolbar.viewport.navigation.jumpToPoint(timeUs)
         durationUs: toolbar.preview.durationUs
@@ -74,14 +108,14 @@ RowLayout {
         onRangeMarkRequested: fromStart => toolbar.markRange(fromStart)
         onRangeClearRequested: toolbar.clearRange()
     }
-    ToolButton {
+    TimelineTool {
         objectName: "timelineZoomOutButton"
         text: "−"
         Accessible.name: qsTrId("editor.timeline.zoomOut")
         enabled: toolbar.viewport.zoomLevel > 0.25
         onClicked: toolbar.viewport.navigation.zoomTimeline(0.8, toolbar.viewport.navigation.zoomAnchor())
     }
-    ToolButton {
+    TimelineTool {
         objectName: "timelineZoomInButton"
         text: "+"
         Accessible.name: qsTrId("editor.timeline.zoomIn")
@@ -89,15 +123,13 @@ RowLayout {
         onClicked: toolbar.viewport.navigation.zoomTimeline(1.25, toolbar.viewport.navigation.zoomAnchor())
     }
     Label {
-        Layout.rightMargin: 12
+        Layout.rightMargin: toolbar.phonePortrait ? 4 : 12
+        font.pixelSize: toolbar.phonePortrait ? 11 : Qt.application.font.pixelSize
         text: toolbar.dataModel.timeLabel(toolbar.preview.positionUs, true)
         color: toolbar.timelineTheme.text
         font.family: "monospace"
     }
-    /**
-     * Marks a sequence boundary at the playhead for this editing session.
-     * @param {boolean} fromStart Whether to set the start boundary.
-     */
+    /** @param {boolean} fromStart Whether to mark the start of the active range at the playhead. */
     function markRange(fromStart) {
         const timeUs = Math.max(0, Math.min(preview.durationUs, Math.round(preview.positionUs)))
         if (fromStart) {
@@ -110,7 +142,6 @@ RowLayout {
                 rangeInUs = -1
         }
     }
-
     /** Clears both temporary sequence marks. */
     function clearRange() {
         rangeInUs = -1

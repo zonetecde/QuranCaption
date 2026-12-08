@@ -13,6 +13,7 @@ Item {
     property var timelineMedia: null
     property string symbolFont
     property string quranFont
+    property bool mobile: false
     property bool videoExportAvailable: false
     property bool subtitleExportAvailable: false
     property bool chapterExportAvailable: false
@@ -23,6 +24,7 @@ Item {
     readonly property bool exportWorkspace: workspace.workflowIndex === 3
 
     readonly property bool compact: width < 800 || height < 420
+    readonly property bool phonePortrait: mobile && width < 600 && height > width
     readonly property var canvas: project && project.canvas ? project.canvas : ({})
     readonly property real canvasRatio: canvas.width && canvas.height ? canvas.width / canvas.height : 16 / 9
     readonly property string canvasSize: canvas.width && canvas.height

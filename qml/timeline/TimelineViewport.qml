@@ -24,6 +24,17 @@ Flickable {
     required property TimelineInteraction interaction
     required property TimelineContextMenus contextMenus
     property real zoomLevel: 1
+    property bool phonePortrait: false
+    property bool hideVideoTracks: false
+    onHideVideoTracksChanged: {
+        if (hideVideoTracks) {
+            const videoIds = new Set(dataModel.lanes.filter(lane => lane.kind === "video").map(lane => lane.id))
+            if (videoIds.has(selection.trackId) || selection.clipIds.some(id => videoIds.has(dataModel.clipsById[id]?.trackId)))
+                selection.clear()
+        }
+    }
+    readonly property var displayedLanes: hideVideoTracks
+        ? dataModel.lanes.filter(lane => lane.kind !== "video") : dataModel.lanes
     readonly property var visualLanes: laneGeometry.visualLanes
     readonly property int rulerHeight: ruler.height
     readonly property string projectId: dataModel.project.id || ""
@@ -35,7 +46,7 @@ Flickable {
     signal focusRequested()
 
     objectName: "timelineScroll"
-    readonly property int gutterWidth: compact ? 118 : 184
+    readonly property int gutterWidth: phonePortrait ? 48 : compact ? 118 : 184
     readonly property int trackHeight: fitStarterTracks ? (compact ? 60 : 75) : (compact ? 44 : 52)
     readonly property real pixelsPerSecond: Math.max(30, (width - gutterWidth) / 20) * timeline.zoomLevel
     readonly property real durationSeconds: Math.max(20,
@@ -84,10 +95,13 @@ Flickable {
         pictureAvailable: trackGroups.pictureAvailable
         audioAvailable: trackGroups.audioAvailable
         autoSplit: trackGroups.audioShare < 0
-        committedLanes: timeline.dataModel.lanes
+        committedLanes: timeline.displayedLanes
         previewLanes: {
             const layout = timeline.dropGesture.trackLayout
-            return layout ? timeline.dataModel.makeLanes(layout.tracks, layout.trackNames) : committedLanes
+            if (!layout)
+                return committedLanes
+            const lanes = timeline.dataModel.makeLanes(layout.tracks, layout.trackNames)
+            return timeline.hideVideoTracks ? lanes.filter(lane => lane.kind !== "video") : lanes
         }
     }
     TimelineScrubber {

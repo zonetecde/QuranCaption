@@ -12,6 +12,7 @@ RowLayout {
     required property bool showSeekButtons
     required property bool canSeek
     required property int seekStepSeconds
+    property bool phoneCaptions: false
 
     signal seekRequested(int direction)
 
@@ -19,6 +20,10 @@ RowLayout {
         id: step
         required property int direction
         Layout.minimumHeight: transport.transportHeight
+        Layout.fillWidth: transport.phoneCaptions
+        flat: transport.phoneCaptions
+        implicitWidth: transport.phoneCaptions ? 48 : Math.max(implicitBackgroundWidth + leftInset + rightInset,
+            implicitContentWidth + leftPadding + rightPadding)
         visible: transport.showSeekButtons
         enabled: transport.canSeek
         text: (direction < 0 ? "−" : "+") + transport.seekStepSeconds
@@ -38,6 +43,11 @@ RowLayout {
     Button {
         objectName: "playbackButton"
         Layout.minimumHeight: transport.transportHeight
+        Layout.fillWidth: transport.phoneCaptions
+        implicitHeight: transport.phoneCaptions ? transport.transportHeight : Math.max(
+            implicitBackgroundHeight + topInset + bottomInset, implicitContentHeight + topPadding + bottomPadding)
+        topInset: transport.phoneCaptions ? 7 : 0
+        bottomInset: topInset
         text: transport.preview.playing ? qsTrId("editor.monitor.pause") : qsTrId("editor.monitor.play")
         onClicked: transport.preview.togglePlayback()
     }
@@ -46,6 +56,7 @@ RowLayout {
 
     Slider {
         objectName: "playbackPosition"
+        visible: !transport.phoneCaptions
         Layout.fillWidth: true
         Layout.minimumHeight: transport.transportHeight
         from: 0

@@ -9,7 +9,7 @@ Flickable {
     required property var timeline
     required property bool audio
     readonly property real topInTimeline: timeline.rulerHeight + y
-    readonly property var tracks: timeline.dataModel.lanes.filter(lane => (lane.kind === "audio") === audio)
+    readonly property var tracks: timeline.displayedLanes.filter(lane => (lane.kind === "audio") === audio)
     readonly property var lanes: timeline.laneGeometry.lanes.filter(lane => (lane.kind === "audio") === audio)
     readonly property var visualLanes: timeline.visualLanes.filter(lane => (lane.kind === "audio") === audio)
     readonly property real committedHeight: lanes[lanes.length - 1]?.bottom ?? 0

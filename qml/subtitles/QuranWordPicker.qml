@@ -12,6 +12,8 @@ ColumnLayout {
     required property var store
     required property var theme
     property string quranFont
+    property bool phoneCaptions: false
+    readonly property alias previewSlot: previewSlot
 
     readonly property var chapters: visible ? Array.from(store?.quranChapters?.() || []) : []
     readonly property var verse: visible ? store?.quranPickerVerse?.(surah, ayah, corpusVersion) || ({}) : ({})
@@ -33,8 +35,7 @@ ColumnLayout {
     property alias ayah: selection.ayah
     property alias firstWord: selection.firstWord
     property alias lastWord: selection.lastWord
-
-    spacing: 8
+    spacing: phoneCaptions ? 4 : 8
 
     /**
      * Loads a saved range using its original edition.
@@ -83,7 +84,6 @@ ColumnLayout {
         selection.selectWord(index)
         forceActiveFocus(Qt.OtherFocusReason)
     }
-
     /** Scrolls the logical end of the range into view. */
     function ensureSelectionVisible() {
         wordGrid.ensureSelectionVisible()
@@ -91,7 +91,6 @@ ColumnLayout {
 
     onLastWordChanged: Qt.callLater(ensureSelectionVisible)
     onUnavailableChanged: Qt.callLater(reportUnavailable)
-
     /** Reports missing text after the surah and ayah bindings have settled. */
     function reportUnavailable() {
         if (unavailable)
@@ -124,17 +123,28 @@ ColumnLayout {
         surah: picker.surah
         ayah: picker.ayah
         ayahCount: Math.max(1, picker.verse.ayahCount || 1)
+        phoneCaptions: picker.phoneCaptions
         onVerseRequested: (chapter, number) => picker.setVerse(chapter, number, false)
         onFocusRequested: picker.forceActiveFocus(Qt.OtherFocusReason)
     }
-
-    WordGrid {
-        id: wordGrid
-        theme: picker.theme
-        words: picker.words
-        quranFont: picker.quranFont
-        firstWord: picker.firstWord
-        lastWord: picker.lastWord
-        onWordSelected: index => picker.selectWord(index)
+    RowLayout {
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        WordGrid {
+            id: wordGrid
+            theme: picker.theme
+            words: picker.words
+            quranFont: picker.quranFont
+            firstWord: picker.firstWord
+            lastWord: picker.lastWord
+            phoneCaptions: picker.phoneCaptions
+            onWordSelected: index => picker.selectWord(index)
+        }
+        Item {
+            id: previewSlot
+            visible: picker.phoneCaptions
+            Layout.preferredWidth: 76
+            Layout.fillHeight: true
+        }
     }
 }

@@ -12,6 +12,7 @@ Flickable {
     required property string quranFont
     required property int firstWord
     required property int lastWord
+    property bool phoneCaptions: false
 
     signal wordSelected(int index)
 
@@ -42,6 +43,7 @@ Flickable {
     Flow {
         id: wordFlow
         width: Math.max(0, wordsView.width - 12)
+        y: wordsView.phoneCaptions ? Math.max(0, (wordsView.height - height) / 2) : 0
         height: implicitHeight
         spacing: 4
         layoutDirection: Qt.RightToLeft
@@ -60,6 +62,7 @@ Flickable {
                 width: Math.min(implicitWidth, wordFlow.width)
                 text: modelData
                 padding: 8
+                height: wordsView.phoneCaptions ? Math.max(48, implicitHeight) : implicitHeight
                 focusPolicy: Qt.NoFocus
                 onClicked: wordsView.wordSelected(index)
 
@@ -77,7 +80,8 @@ Flickable {
                 background: Rectangle {
                     radius: 5
                     color: word.selected ? wordsView.theme.accent : word.hovered ? wordsView.theme.elevated : "transparent"
-                    border.color: word.selected ? wordsView.theme.accent : wordsView.theme.line
+                    border.color: word.selected ? wordsView.theme.accent
+                        : wordsView.phoneCaptions ? "transparent" : wordsView.theme.line
                 }
             }
         }

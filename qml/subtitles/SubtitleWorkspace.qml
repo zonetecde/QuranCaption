@@ -17,6 +17,9 @@ EditorPanel {
     required property bool shortcutsEnabled
     required property bool importAvailable
     property string quranFont
+    property Item footer
+    readonly property Item previewSlot: wordPicker.previewSlot
+    readonly property real footerHeight: footer ? actions.implicitHeight : 0
     property alias editing: subtitleDraft.editing
     property alias editingFormula: subtitleDraft.editingFormula
     property alias markedStartUs: subtitleDraft.markedStartUs
@@ -78,9 +81,10 @@ EditorPanel {
     }
 
     ColumnLayout {
+        id: workspaceContent
         anchors.fill: parent
-        anchors.margins: 8
-        spacing: 6
+        anchors.margins: workspace.footer ? 5 : 8
+        spacing: workspace.footer ? 3 : 6
 
         ScrollView {
             id: contentScroll
@@ -90,12 +94,19 @@ EditorPanel {
             clip: true
 
             ColumnLayout {
+                id: editorContent
                 width: contentScroll.availableWidth
                 height: Math.max(implicitHeight, contentScroll.availableHeight)
                 spacing: 6
 
                 SubtitleActions {
                     id: actions
+                    parent: workspace.footer ?? editorContent
+                    anchors.top: workspace.footer ? parent.top : undefined
+                    anchors.left: workspace.footer ? parent.left : undefined
+                    width: parent.width
+                    phoneCaptions: Boolean(workspace.footer)
+                    submitDock: workspaceContent
                     draftState: subtitleDraft
                     theme: workspace.theme
                     words: wordPicker
@@ -113,6 +124,7 @@ EditorPanel {
                     Layout.fillHeight: true
                     Layout.preferredHeight: 150
                     visible: workspace.recitation
+                    phoneCaptions: Boolean(workspace.footer)
                     store: workspace.store
                     theme: workspace.theme
                     quranFont: workspace.quranFont
@@ -132,6 +144,7 @@ EditorPanel {
                 }
 
                 Label {
+                    visible: !workspace.footer || Boolean(workspace.editing)
                     Layout.fillWidth: true
                     text: workspace.editingFormula
                         ? workspace.store.subtitleText(workspace.editingFormula)
@@ -143,6 +156,5 @@ EditorPanel {
             }
         }
 
-        SubtitleSubmitActions { draftState: subtitleDraft }
     }
 }

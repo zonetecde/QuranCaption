@@ -16,6 +16,7 @@ Rectangle {
     property bool outputEnabled: true
     property bool locked: false
     property string symbolFont
+    property bool phonePortrait: false
 
     readonly property bool editing: nameInput.visible
     readonly property color kindColor: kind === "video" ? theme.timelineVideo
@@ -73,14 +74,17 @@ Rectangle {
         opacity: header.outputEnabled ? 1 : 0.56
         Label {
             width: parent.width
-            text: header.trackName
+            text: header.phonePortrait && header.symbolFont
+                ? (header.kind === "subtitle" ? "subtitles" : header.kind === "audio" ? "graphic_eq" : "movie")
+                : header.trackName
+            font.family: header.phonePortrait && header.symbolFont ? header.symbolFont : Qt.application.font.family
             color: header.trackId ? header.theme.text : header.theme.muted
             font.weight: Font.DemiBold
             elide: Text.ElideRight
         }
         Label {
             text: qsTrId("editor.timeline.trackClipCount", header.clipCount)
-            visible: Boolean(header.trackId)
+            visible: Boolean(header.trackId) && !header.phonePortrait
             color: header.theme.muted
             font.pixelSize: 10
         }
@@ -125,7 +129,7 @@ Rectangle {
         width: 30
         height: 30
         padding: 0
-        visible: Boolean(header.trackId) && !header.editing
+        visible: Boolean(header.trackId) && !header.editing && !header.phonePortrait
         enabled: header.canToggleOutput
         focusPolicy: Qt.TabFocus
         text: header.symbolFont ? (header.outputEnabled ? "visibility" : "visibility_off")

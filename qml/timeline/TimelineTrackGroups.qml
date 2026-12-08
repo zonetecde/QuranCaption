@@ -7,7 +7,7 @@ SplitView {
     id: trackGroups
     required property var timeline
     readonly property int dividerHeight: 6
-    readonly property int starterHeight: timeline.trackHeight * 3 + dividerHeight
+    readonly property int starterHeight: timeline.trackHeight * (timeline.hideVideoTracks ? 2 : 3) + dividerHeight
     readonly property real panesHeight: Math.max(0, height - dividerHeight)
     readonly property real minimumGroupHeight: Math.min(timeline.trackHeight, panesHeight / 2)
     readonly property real pictureAvailable: pictureGroup.height

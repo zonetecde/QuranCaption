@@ -17,10 +17,11 @@ ColumnLayout {
     readonly property alias programMonitor: panels.programMonitor
     readonly property alias subtitleEditor: panels.subtitleEditor
     readonly property alias translationEditor: panels.translationEditor
+    readonly property bool phoneCaptions: editor.phonePortrait && editor.subtitleWorkspace
 
     component WorkspaceTab: TabButton {
         id: tab
-        implicitHeight: workspace.editor.compact ? 42 : 38
+        implicitHeight: workspace.editor.phonePortrait ? 48 : workspace.editor.compact ? 42 : 38
         contentItem: Label {
             text: tab.text
             color: tab.checked ? workspace.editor.theme.accent : workspace.editor.theme.muted
@@ -31,15 +32,20 @@ ColumnLayout {
             elide: Text.ElideRight
         }
         background: Rectangle {
-            color: tab.checked || tab.hovered ? workspace.editor.theme.elevated : workspace.editor.theme.surface
-            border.color: tab.visualFocus ? workspace.editor.theme.accent : workspace.editor.theme.line
+            anchors.centerIn: tab
+            width: tab.width
+            height: workspace.editor.phonePortrait ? 34 : tab.height
+            radius: workspace.editor.phonePortrait ? 5 : 0
+            color: tab.checked || tab.hovered ? workspace.editor.theme.elevated
+                : workspace.editor.phonePortrait ? "transparent" : workspace.editor.theme.surface
+            border.color: tab.visualFocus ? workspace.editor.theme.accent
+                : workspace.editor.phonePortrait ? "transparent" : workspace.editor.theme.line
         }
     }
 
     anchors.fill: parent
     anchors.margins: workspace.editor.compact ? 6 : 10
-    spacing: 6
-
+    spacing: editor.phonePortrait ? 3 : 6
     Label {
         Layout.fillWidth: true
         text: workspace.editor.project ? workspace.editor.project.title : ""
@@ -49,15 +55,28 @@ ColumnLayout {
         elide: Text.ElideRight
     }
 
+    Item {
+        id: topTabs
+        visible: !workspace.editor.phonePortrait
+        Layout.fillWidth: true
+        Layout.preferredHeight: workflowTabs.implicitHeight
+    }
+
     TabBar {
         id: workflowTabs
         objectName: "editorWorkflowTabs"
-        Layout.fillWidth: true
+        parent: workspace.editor.phonePortrait ? bottomTabs : topTabs
+        anchors.fill: parent
+        Component.onCompleted: currentIndex = workspace.editor.phonePortrait ? 1 : 0
         spacing: 2
         background: Rectangle { color: workspace.editor.theme.bg }
 
-        WorkspaceTab { objectName: "videoEditorTab"; text: qsTrId("editor.workspace.videoEditor") }
-        WorkspaceTab { objectName: "subtitlesEditorTab"; text: qsTrId("editor.workspace.subtitlesEditor") }
+        WorkspaceTab { objectName: "videoEditorTab"
+            text: workspace.editor.phonePortrait ? qsTrId("editor.workspace.edit") : qsTrId("editor.workspace.videoEditor")
+        }
+        WorkspaceTab { objectName: "subtitlesEditorTab"
+            text: workspace.editor.phonePortrait ? qsTrId("editor.timeline.subtitles") : qsTrId("editor.workspace.subtitlesEditor")
+        }
         WorkspaceTab { objectName: "translationsTab"; text: qsTrId("editor.workspace.translations") }
         WorkspaceTab { objectName: "exportTab"; text: qsTrId("editor.workspace.export") }
     }
@@ -67,6 +86,7 @@ ColumnLayout {
         editor: workspace.editor
         workspaceIndex: workspaceTabs.currentIndex
         timeline: workspace.timeline
+        captionFooter: workspace.phoneCaptions ? captionFooter : null
     }
 
     TimelineView {
@@ -97,6 +117,15 @@ ColumnLayout {
         canvas: workspace.editor.canvas
         assets: workspace.editor.assets
         compact: workspace.editor.compact
+        phonePortrait: workspace.editor.phonePortrait
+        phoneCaptions: workspace.phoneCaptions
+    }
+
+    Item {
+        id: captionFooter
+        visible: workspace.phoneCaptions
+        Layout.fillWidth: true
+        Layout.preferredHeight: panels.subtitleEditor.footerHeight
     }
 
     TabBar {
@@ -110,5 +139,12 @@ ColumnLayout {
         WorkspaceTab { objectName: "mediaTab"; text: qsTrId("editor.workspace.media") }
         WorkspaceTab { objectName: "workspaceTab"; text: qsTrId("editor.workspace.edit") }
         WorkspaceTab { objectName: "inspectorTab"; text: qsTrId("editor.inspector.title") }
+    }
+
+    Item {
+        id: bottomTabs
+        visible: workspace.editor.phonePortrait
+        Layout.fillWidth: true
+        Layout.preferredHeight: workflowTabs.implicitHeight
     }
 }

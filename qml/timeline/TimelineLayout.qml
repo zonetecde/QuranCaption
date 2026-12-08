@@ -33,6 +33,8 @@ ColumnLayout {
         navigationShortcutsEnabled: layout.view.navigationShortcutsEnabled
         viewport: timeline
         symbolFont: layout.view.symbolFont
+        phonePortrait: layout.view.phonePortrait
+        phoneCaptions: layout.view.phoneCaptions
         snapEnabled: true
     }
 
@@ -42,6 +44,8 @@ ColumnLayout {
         preview: layout.view.preview
         theme: layout.view.theme
         compact: layout.view.compact
+        phonePortrait: layout.view.phonePortrait
+        hideVideoTracks: layout.view.phoneCaptions && !toolbar.showCaptionVideo
         symbolFont: layout.view.symbolFont
         timelineMedia: layout.view.timelineMedia
         nextSubtitleStartUs: layout.view.nextSubtitleStartUs

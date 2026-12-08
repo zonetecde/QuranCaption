@@ -20,9 +20,11 @@ EditorPanel {
     required property string canvasSize
     property string symbolFont
     property bool smallPreview: false
+    property bool phoneCaptions: false
+    property Item previewSlot
     readonly property int seekStepSeconds: 3
     readonly property bool canSeek: preview.durationUs > 0 && typeof preview.seek === "function"
-    readonly property int transportHeight: compact && !smallPreview ? 48 : 32
+    readonly property int transportHeight: phoneCaptions || (compact && !smallPreview) ? 48 : 32
     readonly property bool exportingFrame: frameDestination.visible
 
     signal errorRequested(string message)
@@ -70,6 +72,7 @@ EditorPanel {
         spacing: 0
 
         RowLayout {
+            visible: !monitor.phoneCaptions
             Layout.fillWidth: true
             spacing: 0
 
@@ -93,7 +96,16 @@ EditorPanel {
             }
         }
 
+        Item {
+            id: canvasPane
+            visible: !monitor.phoneCaptions
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+        }
+
         ProgramCanvas {
+            parent: monitor.previewSlot ?? canvasPane
+            anchors.fill: parent
             theme: monitor.theme
             preview: monitor.preview
             smallPreview: monitor.smallPreview
@@ -119,6 +131,7 @@ EditorPanel {
             showSeekButtons: !monitor.smallPreview || monitor.width >= 240
             canSeek: monitor.canSeek
             seekStepSeconds: monitor.seekStepSeconds
+            phoneCaptions: monitor.phoneCaptions
             onSeekRequested: direction => monitor.seekRelative(direction)
         }
     }

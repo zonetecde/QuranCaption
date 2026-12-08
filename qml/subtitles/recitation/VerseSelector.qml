@@ -12,6 +12,7 @@ GridLayout {
     required property int surah
     required property int ayah
     required property int ayahCount
+    property bool phoneCaptions: false
 
     readonly property bool inputActive: chapterPicker.popup.visible || chapterPicker.activeFocus || versePicker.activeFocus
     readonly property int windowHeight: Window.height
@@ -20,9 +21,10 @@ GridLayout {
     signal focusRequested()
 
     Layout.fillWidth: true
-    columns: selector.width < 330 ? 2 : 4
+    columns: selector.phoneCaptions || selector.width < 330 ? 2 : 4
 
     Label {
+        visible: !selector.phoneCaptions
         text: qsTrId("editor.subtitle.surah")
         color: selector.theme.muted
     }
@@ -32,6 +34,10 @@ GridLayout {
         objectName: "quranSurah"
         Layout.fillWidth: true
         Layout.minimumWidth: 0
+        implicitHeight: selector.phoneCaptions ? 48 : Math.max(implicitBackgroundHeight + topInset + bottomInset,
+            implicitContentHeight + topPadding + bottomPadding)
+        topInset: selector.phoneCaptions ? 7 : 0
+        bottomInset: topInset
         Accessible.name: qsTrId("editor.subtitle.surah")
         model: selector.chapters
         textRole: "name"
@@ -73,6 +79,7 @@ GridLayout {
     }
 
     Label {
+        visible: !selector.phoneCaptions
         text: qsTrId("editor.subtitle.ayah")
         color: selector.theme.muted
     }
@@ -80,7 +87,11 @@ GridLayout {
     SpinBox {
         id: versePicker
         objectName: "quranAyah"
-        Layout.preferredWidth: 108
+        Layout.preferredWidth: selector.phoneCaptions ? 124 : 108
+        implicitHeight: selector.phoneCaptions ? 48 : Math.max(implicitBackgroundHeight + topInset + bottomInset,
+            implicitContentHeight + topPadding + bottomPadding)
+        topInset: selector.phoneCaptions ? 7 : 0
+        bottomInset: topInset
         Accessible.name: qsTrId("editor.subtitle.ayah")
         editable: true
         from: 1

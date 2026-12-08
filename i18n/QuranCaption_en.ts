@@ -362,6 +362,10 @@
             <source />
             <translation>Mark Next Subtitle Start</translation>
         </message>
+        <message id="editor.subtitle.markStartShort">
+            <source />
+            <translation>Mark start</translation>
+        </message>
         <message id="editor.subtitle.nextStartMarker">
             <source />
             <translation>Next Subtitle Start</translation>
@@ -733,6 +737,14 @@
         <message id="editor.timeline.showTrack">
             <source />
             <translation>Show Track</translation>
+        </message>
+        <message id="editor.timeline.showVideoLanes">
+            <source />
+            <translation>Show video tracks in timeline</translation>
+        </message>
+        <message id="editor.timeline.hideVideoLanes">
+            <source />
+            <translation>Hide video tracks in timeline</translation>
         </message>
         <message id="editor.timeline.outputDisabled">
             <source />

@@ -46,6 +46,7 @@ Item {
         anchors.fill: parent
         active: host.projectOpen
         sourceComponent: EditorView {
+            mobile: Qt.platform.os === "android" || Qt.platform.os === "ios"
             project: host.store.currentProject
             store: host.store
             preview: host.preview

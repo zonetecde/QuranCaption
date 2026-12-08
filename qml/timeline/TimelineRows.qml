@@ -68,6 +68,7 @@ Column {
                 selected: lane.selected
                 locked: Boolean(lane.modelData.locked)
                 symbolFont: rows.symbolFont
+                phonePortrait: rows.timeline.phonePortrait
                 outputEnabled: lane.modelData.outputEnabled !== false
                 trackName: rows.visualLanes[lane.visualRow]?.label || lane.modelData.label || (lane.modelData.kind === "video"
                     ? qsTrId("editor.timeline.video") : lane.modelData.kind === "audio"

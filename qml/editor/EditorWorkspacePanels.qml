@@ -12,6 +12,7 @@ Item {
     required property var editor
     required property int workspaceIndex
     required property var timeline
+    property Item captionFooter
 
     readonly property alias mediaBin: mediaBin
     readonly property alias programMonitor: programMonitor
@@ -31,10 +32,10 @@ Item {
         theme: panels.editor.theme
         leadingVisible: (panels.wideVideo && !panels.editor.exportWorkspace) || panels.captionsBeside
         leadingPreferredWidth: panels.captionsBeside ? Math.min(450, width * 0.39) : Math.min(250, width * 0.24)
-        detailsBelow: panels.captionWorkspace && !panels.captionsBeside
+        detailsBelow: panels.captionWorkspace && !panels.captionsBeside && !programMonitor.phoneCaptions
         detailsVisible: (panels.editor.videoWorkspace && panels.wideVideo) || detailsBelow
         timelineVisible: !panels.editor.exportWorkspace
-        initialTimelineHeight: panels.timeline.implicitHeight
+        initialTimelineHeight: panels.captionFooter ? 190 : panels.timeline.implicitHeight
         starterProjectId: panels.timeline.starterProjectId
     }
 
@@ -73,10 +74,14 @@ Item {
     ProgramMonitor {
         id: programMonitor
         parent: dock.centerPane
-        anchors.fill: parent
+        width: parent.width
+        height: phoneCaptions ? transportHeight + 2 : parent.height
+        y: parent.height - height
         visible: !panels.editor.exportWorkspace && (!panels.editor.videoWorkspace || panels.wideVideo || panels.workspaceIndex === 1)
         symbolFont: panels.editor.symbolFont
         smallPreview: panels.captionWorkspace
+        phoneCaptions: Boolean(panels.captionFooter) && subtitleEditor.recitation
+        previewSlot: phoneCaptions ? subtitleEditor.previewSlot : null
         theme: panels.editor.theme
         preview: panels.editor.preview
         compact: panels.editor.compact
@@ -102,8 +107,9 @@ Item {
 
     SubtitleWorkspace {
         id: subtitleEditor
-        parent: panels.captionsBeside ? dock.leadingPane : dock.detailsPane
-        anchors.fill: parent
+        parent: programMonitor.phoneCaptions ? dock.centerPane : panels.captionsBeside ? dock.leadingPane : dock.detailsPane
+        width: parent.width
+        height: programMonitor.phoneCaptions ? programMonitor.y : parent.height
         visible: panels.editor.subtitleWorkspace
         theme: panels.editor.theme
         store: panels.editor.store
@@ -114,6 +120,7 @@ Item {
         shortcutsEnabled: panels.editor.shortcutsAvailable
         importAvailable: panels.editor.subtitleImportAvailable
         quranFont: panels.editor.quranFont
+        footer: panels.captionFooter
         onSaved: clipId => panels.timeline.selectSubtitle(clipId)
         onImportRequested: panels.editor.srtImportRequested()
     }

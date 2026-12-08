@@ -15,6 +15,8 @@ Flow {
     required property bool selectionEditable
     required property bool importAvailable
     required property bool keyboardActive
+    property bool phoneCaptions: false
+    required property Item submitDock
 
     readonly property alias menuVisible: presets.visible
 
@@ -72,9 +74,17 @@ Flow {
     }
 
     Layout.fillWidth: true
-    spacing: 6
+    spacing: phoneCaptions ? 2 : 6
 
-    Button {
+    component CaptionAction: Button {
+        implicitHeight: actions.phoneCaptions ? 48 : Math.max(implicitBackgroundHeight + topInset + bottomInset,
+            implicitContentHeight + topPadding + bottomPadding)
+        implicitWidth: actions.phoneCaptions ? Math.max(48, implicitContentWidth + leftPadding + rightPadding)
+            : Math.max(implicitBackgroundWidth + leftInset + rightInset, implicitContentWidth + leftPadding + rightPadding)
+        flat: actions.phoneCaptions
+    }
+
+    CaptionAction {
         id: presetButton
         objectName: "subtitlePresetButton"
         visible: actions.draftState.recitation
@@ -102,17 +112,17 @@ Flow {
         }
     }
 
-    Button {
+    CaptionAction {
         id: markStart
         objectName: "markSubtitleStartButton"
         enabled: !actions.draftState.editing
-        text: qsTrId("editor.subtitle.markNextStart")
+        text: actions.phoneCaptions ? qsTrId("editor.subtitle.markStartShort") : qsTrId("editor.subtitle.markNextStart")
         ToolTip.visible: hovered
         ToolTip.text: markStartShortcut.nativeText
         onClicked: actions.draftState.markedStartUs = Math.max(0, Math.round(actions.draftState.positionUs))
     }
 
-    Button {
+    CaptionAction {
         objectName: "editSelectedSubtitleButton"
         visible: actions.selectionEditable && Boolean(actions.subtitle)
             && (actions.draftState.recitation
@@ -123,10 +133,17 @@ Flow {
         onClicked: actions.draftState.editCue(actions.subtitle)
     }
 
-    Button {
+    CaptionAction {
         objectName: "importSrtButton"
         visible: !actions.draftState.recitation && actions.importAvailable
         text: qsTrId("editor.subtitle.importSrt")
         onClicked: actions.importRequested()
+    }
+
+    SubtitleSubmitActions {
+        parent: actions.phoneCaptions ? actions : actions.submitDock
+        draftState: actions.draftState
+        theme: actions.theme
+        phoneCaptions: actions.phoneCaptions
     }
 }

@@ -33,12 +33,13 @@ RowLayout {
         id: tracksButton
         objectName: "timelineTracksButton"
         text: qsTrId("editor.timeline.tracks")
-        onClicked: tracksMenu.open()
+        onClicked: tracksMenu.visible ? tracksMenu.close() : tracksMenu.open()
 
         EditorMenu {
             id: tracksMenu
             y: tracksButton.height
             theme: toolbar.timelineTheme
+            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
 
             EditorMenu.Command {
                 objectName: "addVideoTrackMenuItem"

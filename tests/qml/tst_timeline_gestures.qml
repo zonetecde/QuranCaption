@@ -71,6 +71,20 @@ Item {
         name: "TimelineGestureAndNavigation"
         when: windowShown
 
+        /** Checks that the Tracks button toggles its menu and outside clicks dismiss it. */
+        function test_tracksMenuToggle() {
+            const button = findChild(timeline, "timelineTracksButton")
+            verify(button)
+            mouseClick(button)
+            tryCompare(timeline, "contextMenuOpen", true)
+            mouseClick(button)
+            tryCompare(timeline, "contextMenuOpen", false, 1000)
+            mouseClick(button)
+            tryCompare(timeline, "contextMenuOpen", true)
+            mouseClick(timeline, 5, timeline.height - 5)
+            tryCompare(timeline, "contextMenuOpen", false)
+        }
+
         /** The available empty lane retains its visible name from the English catalog. */
         function test_placeholderLaneName() {
             const placeholder = findChild(timeline, "timelineTrack-")

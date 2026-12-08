@@ -5,23 +5,9 @@ project(QuranCaption VERSION 4.0.0 LANGUAGES CXX)
 find_package(Qt6 6.8 REQUIRED COMPONENTS Quick QuickControls2 Multimedia LinguistTools)
 qt_standard_project_setup(REQUIRES 6.8)
 
-set(projectstore_sources
-    src/project/ProjectStore.cpp src/project/ProjectStore.h src/project/ProjectCanvas.cpp
-    src/media/MediaImport.cpp
-    src/subtitles/QuranText.cpp src/subtitles/QuranText.h
-)
-qt_add_executable(qurancaption src/main.cpp
-    ${projectstore_sources}
-    src/media/MediaPreview.cpp src/media/MediaPreview.h src/media/TimelineMedia.cpp src/media/TimelineMedia.h
-    src/subtitles/SubtitleRender.cpp src/subtitles/SubtitleRender.h
-    src/subtitles/SubtitleFile.cpp src/subtitles/SubtitleFile.h
-    src/export/Mp4AudioMix.cpp src/export/Mp4AudioMix.h
-    src/export/Mp4Encoder.cpp src/export/Mp4Encoder.h
-    src/export/Mp4Export.cpp src/export/Mp4Export.h
-)
-if(WIN32)
-    target_sources(qurancaption PRIVATE src/export/Mp4OfflineExport.cpp src/export/Mp4OfflineExport.h)
-endif()
+
+include(cmake/NativeSources.cmake)
+qt_add_executable(qurancaption ${editor_native_sources})
 set_target_properties(qurancaption PROPERTIES
     WIN32_EXECUTABLE TRUE
     MACOSX_BUNDLE TRUE
@@ -34,23 +20,9 @@ if(ANDROID)
 endif()
 target_compile_features(qurancaption PRIVATE cxx_std_17)
 target_include_directories(qurancaption PRIVATE src)
-target_link_libraries(qurancaption PRIVATE Qt6::Quick Qt6::QuickControls2 Qt6::Multimedia)
+target_link_libraries(qurancaption PRIVATE media_engines Qt6::QuickControls2)
 
-set(editor_qml
-    qml/Main.qml
-    qml/components/AppTheme.qml qml/components/EditorMenu.qml qml/components/Toast.qml
-    qml/components/EditorPanel.qml qml/components/EditorPanelHeading.qml
-    qml/editor/EditorView.qml qml/editor/CanvasOfferDialog.qml
-    qml/editor/MediaBin.qml qml/editor/ProgramMonitor.qml qml/editor/ProjectInspector.qml
-    qml/timeline/TimelineView.qml qml/timeline/TimelineClip.qml qml/timeline/TimelineClipMedia.qml
-    qml/timeline/TimelineTrackHeader.qml qml/timeline/TimelineMovePreview.qml
-    qml/timeline/TimelineContextMenus.qml qml/timeline/TimelineSelection.qml
-    qml/timeline/TimelineNavigation.qml qml/timeline/TimelineRuler.qml
-    qml/subtitles/SubtitleWorkspace.qml qml/subtitles/QuranWordPicker.qml
-    qml/subtitles/TranscriptComposer.qml qml/subtitles/SubtitleFileDialog.qml
-    qml/subtitles/TranslationWorkspace.qml qml/subtitles/SubtitleTranslationDialog.qml
-    qml/export/ExportWorkspace.qml qml/export/ExportDialog.qml
-)
+include(cmake/EditorQml.cmake)
 # Keep relative imports the same from the local QML directory and the embedded module.
 foreach(qml_file IN LISTS editor_qml)
     string(REGEX REPLACE "^qml/" "" qml_alias "${qml_file}")
@@ -104,16 +76,5 @@ qt_add_resources(qurancaption "ui_catalogs"
 
 include(CTest)
 if(BUILD_TESTING AND NOT ANDROID)
-    find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
-    qt_add_executable(projectstore_test tests/projectstore_test.cpp ${projectstore_sources})
-    qt_add_resources(projectstore_test "subtitle_catalogs" PREFIX "/QuranCaption" FILES ${subtitle_catalogs})
-    target_compile_features(projectstore_test PRIVATE cxx_std_17)
-    target_include_directories(projectstore_test PRIVATE src)
-    target_link_libraries(projectstore_test PRIVATE Qt6::Test Qt6::Multimedia)
-    add_test(NAME projectstore COMMAND projectstore_test)
-    qt_add_executable(mp4audiomix_test tests/mp4audiomix_test.cpp src/export/Mp4AudioMix.cpp)
-    target_compile_features(mp4audiomix_test PRIVATE cxx_std_17)
-    target_include_directories(mp4audiomix_test PRIVATE src)
-    target_link_libraries(mp4audiomix_test PRIVATE Qt6::Test Qt6::Multimedia)
-    add_test(NAME mp4audiomix COMMAND mp4audiomix_test)
+    include(cmake/ProjectTests.cmake)
 endif()

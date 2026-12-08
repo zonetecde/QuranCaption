@@ -30,6 +30,27 @@ Rules:
 - Never create a Git commit unless the user explicitly asks for it.
 - When several solutions are possible, choose the most minimal one that is correct and maintainable.
 
+## Architecture and file-size guardrails
+
+- Read the relevant contracts in `docs/v4/architecture.md` before changing behavior. Identify
+  the owner of the state or rule, its callers, and any persisted or QML-facing contract.
+  Put the change in the module that owns the responsibility.
+- Keep handwritten C++ source, headers, QML, and test files at or below **150 physical lines**,
+  including comments and blank lines. If a change would exceed the limit, extract a cohesive
+  responsibility as part of the same change. A boundary that would make the code harder to read
+  or verify can justify an exception. State the reason in the change summary.
+- For an existing file above the limit, extract a responsibility when the task adds one.
+  Keep narrow fixes local. Justify any necessary growth before handing off the change.
+- Organize files under named domain folders and use subfolders when a domain has distinct
+  responsibilities. Name files for their role and keep related tests discoverable by domain.
+- Give each rule and mutable state a single owner. Search for the existing rule before adding
+  code. Share the same plan between timeline preview and commit, and keep project validation,
+  persistence, and history behind one transaction boundary. Keep QML responsible for view state
+  and route platform-specific behavior through its existing adapter boundary.
+- Before handoff, check the full length of every new or modified source file, review the diff
+  for new duplicate logic or misplaced responsibilities, and verify the affected paths against
+  the current QML, persistence, and undo/redo contracts where applicable.
+
 Before coding:
 
 - Briefly identify the smallest viable approach.

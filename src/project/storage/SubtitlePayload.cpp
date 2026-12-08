@@ -1,0 +1,65 @@
+#include "SubtitlePayload.h"
+#include "project/storage/ManifestV1.h"
+
+namespace ProjectData {
+
+/** Checks the coordinates of a versioned Quran word range without loading its edition. */
+bool validQuranFragment(const QJsonObject &content)
+{
+    const qint64 surah = manifestInteger(content.value("surah"));
+    const qint64 ayah = manifestInteger(content.value("ayah"));
+    const qint64 first = manifestInteger(content.value("firstWord"));
+    const qint64 last = manifestInteger(content.value("lastWord"));
+    return !content.value("reading").toString().isEmpty() && !content.value("corpusVersion").toString().isEmpty()
+        && surah >= 1 && surah <= 114 && ayah >= 1 && ayah <= 286 && first >= 0 && last >= first;
+}
+
+bool validSubtitleSpacing(QHash<QString, QList<Span>> tracks)
+{
+    for (auto &spans : tracks) {
+        std::sort(spans.begin(), spans.end());
+        for (qsizetype index = 1; index < spans.size(); ++index) {
+            if (spans[index].first < spans[index - 1].second)
+                return false;
+        }
+    }
+    return true;
+}
+
+bool validLanguage(const QString &tag)
+{
+    static const QRegularExpression language(QStringLiteral("\\A[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*\\z"));
+    return language.match(tag).hasMatch();
+}
+
+bool validSubtitle(const QJsonObject &clip)
+{
+    const auto content = clip.value("content").toObject();
+    if (clip.contains("assetId") || clip.contains("streamIndex") || clip.contains("sourceInUs"))
+        return false;
+
+    const QString kind = content.value("kind").toString();
+    if (kind == "quranFragment")
+        return validQuranFragment(content);
+    if (kind == "structuredTranscript") {
+        const auto blocks = content.value("blocks").toArray();
+        return !blocks.isEmpty() && std::all_of(blocks.cbegin(), blocks.cend(), [](const QJsonValue &entry) {
+            const auto block = entry.toObject();
+            const auto kind = block.value("kind").toString();
+            if (kind == "quranFragment")
+                return validQuranFragment(block);
+            return (kind == "freeText" || kind == "quotation") && !block.value("text").toString().trimmed().isEmpty();
+        });
+    }
+    if (kind == "presetFormula") {
+        return !content.value("formulaId").toString().isEmpty()
+            && manifestInteger(content.value("formulaVersion")) > 0;
+    }
+
+    const auto direction = content.value("direction");
+    return kind == "freeText" && !content.value("text").toString().trimmed().isEmpty()
+        && validLanguage(content.value("language").toString())
+        && (direction.isUndefined() || direction == "auto" || direction == "ltr" || direction == "rtl");
+}
+
+}

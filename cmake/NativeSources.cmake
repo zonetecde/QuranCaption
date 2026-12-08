@@ -1,0 +1,142 @@
+qt_add_library(project_editing STATIC
+    src/media/import/MediaImportJob.cpp
+    src/media/import/MediaImportJob.h
+    src/media/import/MediaImportProbe.cpp
+    src/media/import/MediaProbe.cpp
+    src/media/import/MediaProbe.h
+    src/project/canvas/CanvasPolicy.cpp
+    src/project/canvas/CanvasPolicy.h
+    src/project/document/ProjectDocument.h
+    src/project/document/TimelineQueries.cpp
+    src/project/document/TimelineQueries.h
+    src/project/document/TimelineTypes.h
+    src/project/session/EditSession.cpp
+    src/project/session/EditSession.h
+    src/project/session/ProjectHistory.cpp
+    src/project/session/ProjectHistory.h
+    src/project/storage/ManifestTimeline.cpp
+    src/project/storage/ManifestTimeline.h
+    src/project/storage/ManifestV1.cpp
+    src/project/storage/ManifestV1.h
+    src/project/storage/ProjectRepository.cpp
+    src/project/storage/ProjectRepository.h
+    src/project/storage/SubtitlePayload.cpp
+    src/project/storage/SubtitlePayload.h
+    src/subtitles/corpus/QuranCatalog.cpp
+    src/subtitles/corpus/QuranCatalog.h
+    src/subtitles/corpus/QuranText.cpp
+    src/subtitles/corpus/QuranText.h
+    src/subtitles/edit/SubtitleCommands.cpp
+    src/subtitles/edit/SubtitleCommands.h
+    src/subtitles/edit/SubtitleImport.cpp
+    src/subtitles/edit/SubtitleImport.h
+    src/subtitles/edit/SubtitleTranslations.cpp
+    src/subtitles/edit/SubtitleTranslations.h
+    src/timeline/edit/BinDropPlanner.cpp
+    src/timeline/edit/ClipClipboard.cpp
+    src/timeline/edit/ClipClipboard.h
+    src/timeline/edit/ClipCommands.cpp
+    src/timeline/edit/ClipCommands.h
+    src/timeline/edit/ClipLinks.cpp
+    src/timeline/edit/ClipLinks.h
+    src/timeline/edit/ClipSelection.cpp
+    src/timeline/edit/ClipSelection.h
+    src/timeline/edit/ClipSlice.cpp
+    src/timeline/edit/ClipSlice.h
+    src/timeline/edit/ClipSplit.cpp
+    src/timeline/edit/ClipSplit.h
+    src/timeline/edit/ClipTrim.cpp
+    src/timeline/edit/ClipTrim.h
+    src/timeline/edit/DropCommands.cpp
+    src/timeline/edit/DropCommands.h
+    src/timeline/edit/DropPlanner.cpp
+    src/timeline/edit/DropPlanner.h
+    src/timeline/edit/LinkCommands.cpp
+    src/timeline/edit/LinkCommands.h
+    src/timeline/edit/Overwrite.cpp
+    src/timeline/edit/Overwrite.h
+    src/timeline/edit/OverwriteProtection.cpp
+    src/timeline/edit/TrackPlacement.cpp
+    src/timeline/edit/TrackPlacement.h
+    src/timeline/markers/MarkerCommands.cpp
+    src/timeline/markers/MarkerCommands.h
+    src/timeline/tracks/TrackCommands.cpp
+    src/timeline/tracks/TrackCommands.h
+    src/timeline/tracks/TrackNames.cpp
+    src/timeline/tracks/TrackNames.h
+    src/ui/project/ProjectCorpus.cpp
+    src/ui/project/ProjectStore.cpp
+    src/ui/project/ProjectStore.h
+    src/ui/project/ProjectTimelineActions.cpp
+)
+target_include_directories(project_editing PUBLIC src)
+target_compile_features(project_editing PUBLIC cxx_std_17)
+target_link_libraries(project_editing PUBLIC Qt6::Core Qt6::Gui Qt6::Multimedia)
+
+set(editor_native_sources
+    src/app/ConfigureEngine.cpp
+    src/app/ConfigureEngine.h
+    src/app/dev/LivePreview.cpp
+    src/app/dev/LivePreview.h
+    src/app/main.cpp
+)
+
+qt_add_library(media_engines STATIC
+    src/export/OutputFile.cpp
+    src/export/OutputFile.h
+    src/composition/CompositionAt.cpp
+    src/composition/CompositionPlan.h
+    src/composition/CompositionPlanner.cpp
+    src/composition/CompositionPlanner.h
+    src/composition/CompositionTracks.cpp
+    src/composition/CompositionTracks.h
+    src/export/audio/Mp4AudioMix.cpp
+    src/export/audio/Mp4AudioMix.h
+    src/export/mp4/ExportJob.cpp
+    src/export/mp4/ExportJob.h
+    src/export/mp4/ExportPublisher.cpp
+    src/export/mp4/ExportVerifier.cpp
+    src/export/mp4/Mp4Encoder.cpp
+    src/export/mp4/Mp4Encoder.h
+    src/export/mp4/Mp4Export.cpp
+    src/export/mp4/Mp4Export.h
+    src/export/mp4/qt/QtEncodeJob.cpp
+    src/export/mp4/qt/QtEncodeJob.h
+    src/export/mp4/qt/QtFrameComposition.cpp
+    src/export/mp4/qt/RecorderFeed.cpp
+    src/export/mp4/qt/SegmentDecoder.cpp
+    src/media/preview/FrameCapture.cpp
+    src/media/preview/MediaPreview.cpp
+    src/media/preview/MediaPreview.h
+    src/media/preview/PreviewPlayers.cpp
+    src/media/thumbnails/ThumbnailImages.cpp
+    src/media/thumbnails/ThumbnailImages.h
+    src/media/thumbnails/ThumbnailQueue.cpp
+    src/media/thumbnails/ThumbnailQueue.h
+    src/media/thumbnails/TimelineMedia.cpp
+    src/media/thumbnails/TimelineMedia.h
+    src/media/thumbnails/WaveformExtractor.cpp
+    src/media/thumbnails/WaveformExtractor.h
+    src/subtitles/io/SrtCodec.cpp
+    src/subtitles/io/SrtCodec.h
+    src/subtitles/io/SubtitleFile.cpp
+    src/subtitles/io/SubtitleFile.h
+    src/subtitles/io/TimedTextWriter.cpp
+    src/subtitles/io/TimedTextWriter.h
+    src/subtitles/render/SubtitleRender.cpp
+    src/subtitles/render/SubtitleRender.h
+)
+
+if(WIN32)
+    target_sources(media_engines PRIVATE
+    src/export/mp4/ffmpeg/FfmpegCaptions.cpp
+    src/export/mp4/ffmpeg/FfmpegGraph.cpp
+    src/export/mp4/ffmpeg/FfmpegGraph.h
+    src/export/mp4/ffmpeg/FfmpegProcess.cpp
+    src/export/mp4/ffmpeg/FfmpegProcess.h
+    src/export/mp4/ffmpeg/Mp4OfflineExport.cpp
+    src/export/mp4/ffmpeg/Mp4OfflineExport.h
+    )
+    list(APPEND editor_native_sources src/platform/windows/WindowsTitleBar.cpp src/platform/windows/WindowsTitleBar.h)
+endif()
+target_link_libraries(media_engines PUBLIC project_editing Qt6::Quick)

@@ -2,13 +2,13 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 import "../components"
+import "TimelineGeometry.js" as TimelineGeometry
+import "navigation"
 
 ToolButton {
     id: navigation
     objectName: "timelineNavigationButton"
-
     required property var store
     required property AppTheme theme
     required property var markers
@@ -26,7 +26,6 @@ ToolButton {
     signal seekRequested(real timeUs)
     signal rangeMarkRequested(bool fromStart)
     signal rangeClearRequested()
-
     visible: supported
     text: symbolFont ? "bookmark" : "◆"
     font.family: symbolFont
@@ -36,29 +35,12 @@ ToolButton {
     ToolTip.text: Accessible.name
     onClicked: menu.open()
 
-    /**
-     * Finds the closest marker or clip edge in the requested direction.
-     * @param {boolean} forward Whether to look after the playhead.
-     * @returns {number} Project time in microseconds, or -1 at the end of the sequence.
-     */
+    /** Finds the nearest marker or clip edge, or returns -1 when absent. */
     function neighboringPoint(forward) {
-        const time = Math.round(positionUs)
-        const candidates = markers.map(marker => marker.timeUs)
-        for (const clip of clips)
-            candidates.push(clip.inUs, clip.outUs)
-        return candidates.reduce((nearest, point) => {
-            if (forward ? point <= time : point >= time)
-                return nearest
-            if (nearest < 0 || (forward ? point < nearest : point > nearest))
-                return point
-            return nearest
-        }, -1)
+        return TimelineGeometry.neighboringPoint(markers, clips, positionUs, forward)
     }
 
-    /**
-     * Moves to the nearest navigation point when one exists.
-     * @param {boolean} forward Whether to move after the playhead.
-     */
+    /** Moves to the nearest point in the requested direction, when present. */
     function jump(forward) {
         const point = neighboringPoint(forward)
         if (point >= 0)
@@ -67,10 +49,7 @@ ToolButton {
 
     /** Opens the marker list and prepares the name field for the playhead position. */
     function openMarkers() {
-        const time = Math.round(positionUs)
-        const current = markers.find(marker => marker.timeUs === time)
-        editor.setDraft(current?.id || "", time, current?.name || "")
-        editor.open()
+        editor.openAt(positionUs)
     }
 
     Shortcut {
@@ -92,7 +71,6 @@ ToolButton {
         enabled: markerShortcut.enabled
         onActivated: navigation.jump(true)
     }
-
     Shortcut {
         id: inShortcut
         sequence: "I"
@@ -159,108 +137,13 @@ ToolButton {
             onTriggered: navigation.rangeClearRequested()
         }
     }
-
-    Dialog {
+    MarkerEditorDialog {
         id: editor
-        parent: Overlay.overlay
-        anchors.centerIn: parent
-        modal: true
-        width: Math.min(390, parent.width - 24)
-        title: qsTrId("editor.timeline.markers")
-
-        property string markerId
-        property real timeUs
-
-        onOpened: {
-            nameField.forceActiveFocus()
-            nameField.selectAll()
-        }
-
-        /**
-         * Opens an existing marker or starts a draft for an unmarked time.
-         * @param {string} id Existing marker ID, or an empty string.
-         * @param {number} time Project time in microseconds.
-         * @param {string} name Existing label, or an empty string.
-         */
-        function setDraft(id, time, name) {
-            markerId = id
-            timeUs = time
-            nameField.text = name
-        }
-
-        /** Saves the draft and keeps the editor open if persistence fails. */
-        function save() {
-            if (!saveButton.enabled)
-                return
-            if (navigation.store.saveMarker(markerId, timeUs, nameField.text))
-                close()
-        }
-
-        contentItem: ColumnLayout {
-            spacing: 8
-
-            ListView {
-                id: markerList
-                readonly property int rowHeight: menu.mobile ? 46 : 34
-                visible: count > 0
-                Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(count * rowHeight, 160)
-                clip: true
-                model: navigation.sortedMarkers
-                ScrollBar.vertical: ScrollBar { }
-
-                delegate: ItemDelegate {
-                    id: markerRow
-                    required property var modelData
-                    width: markerList.width
-                    height: markerList.rowHeight
-                    text: navigation.formatTime(modelData.timeUs, true) + "  " + modelData.name
-                    highlighted: modelData.id === editor.markerId
-                    onClicked: {
-                        navigation.seekRequested(modelData.timeUs)
-                        editor.setDraft(modelData.id, modelData.timeUs, modelData.name)
-                    }
-                }
-            }
-
-            Label {
-                text: navigation.formatTime(editor.timeUs, true)
-                color: navigation.theme.muted
-                font.family: "monospace"
-            }
-            TextField {
-                id: nameField
-                objectName: "timelineMarkerName"
-                Layout.fillWidth: true
-                placeholderText: qsTrId("editor.timeline.markerName")
-                Accessible.name: placeholderText
-                selectByMouse: true
-                onAccepted: editor.save()
-            }
-            Flow {
-                Layout.fillWidth: true
-                spacing: 6
-                Button {
-                    objectName: "timelineMarkerRemove"
-                    visible: Boolean(editor.markerId)
-                    text: qsTrId("editor.timeline.removeMarker")
-                    onClicked: {
-                        if (navigation.store.removeMarker(editor.markerId))
-                            editor.close()
-                    }
-                }
-                Button {
-                    text: qsTrId("common.cancel")
-                    onClicked: editor.close()
-                }
-                Button {
-                    id: saveButton
-                    objectName: "timelineMarkerSave"
-                    text: qsTrId("editor.timeline.saveMarker")
-                    enabled: nameField.text.trim().length > 0
-                    onClicked: editor.save()
-                }
-            }
-        }
+        store: navigation.store
+        theme: navigation.theme
+        markers: navigation.sortedMarkers
+        formatTime: navigation.formatTime
+        mobile: menu.mobile
+        onSeekRequested: timeUs => navigation.seekRequested(timeUs)
     }
 }

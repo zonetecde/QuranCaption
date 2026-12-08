@@ -4,8 +4,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
-import QtMultimedia
 import "../components"
+import "monitor"
 
 EditorPanel {
     id: monitor
@@ -64,20 +64,6 @@ EditorPanel {
         onRejected: frame = null
     }
 
-    component SeekButton: Button {
-        id: step
-        required property int direction
-        Layout.minimumHeight: monitor.transportHeight
-        visible: !monitor.smallPreview || monitor.width >= 240
-        enabled: monitor.canSeek
-        text: (direction < 0 ? "−" : "+") + monitor.seekStepSeconds
-        Accessible.name: (direction < 0 ? qsTrId("editor.monitor.seekBackward")
-            : qsTrId("editor.monitor.seekForward")).arg(monitor.seekStepSeconds)
-        ToolTip.visible: hovered
-        ToolTip.text: Accessible.name
-        onClicked: monitor.seekRelative(direction)
-    }
-
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 1
@@ -107,39 +93,13 @@ EditorPanel {
             }
         }
 
-        Rectangle {
-            id: monitorArea
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            color: monitor.theme.bg
-
-            Rectangle {
-                objectName: "programCanvas"
-                anchors.centerIn: parent
-                width: Math.max(0, Math.min(monitorArea.width - (monitor.smallPreview ? 8 : 24),
-                    (monitorArea.height - (monitor.smallPreview ? 6 : 20)) * monitor.canvasRatio))
-                height: width / monitor.canvasRatio
-                color: monitor.canvasBackground
-                border.color: monitor.theme.line
-
-                VideoOutput {
-                    objectName: "programVideo"
-                    anchors.fill: parent
-                    anchors.margins: 1
-                    fillMode: VideoOutput.PreserveAspectFit
-                    Component.onCompleted: monitor.preview.setVideoSink(videoSink)
-                }
-
-                Image {
-                    objectName: "programSubtitle"
-                    anchors.fill: parent
-                    anchors.margins: 1
-                    source: monitor.preview.subtitleSource || ""
-                    sourceSize: monitor.canvasResolution
-                    cache: false
-                    fillMode: Image.PreserveAspectFit
-                }
-            }
+        ProgramCanvas {
+            theme: monitor.theme
+            preview: monitor.preview
+            smallPreview: monitor.smallPreview
+            canvasRatio: monitor.canvasRatio
+            canvasResolution: monitor.canvasResolution
+            canvasBackground: monitor.canvasBackground
         }
 
         Label {
@@ -152,33 +112,14 @@ EditorPanel {
             verticalAlignment: Text.AlignVCenter
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.leftMargin: 8
-            Layout.rightMargin: 8
+        MonitorTransport {
             visible: monitor.clipCount > 0
-
-            SeekButton { objectName: "previousFrameButton"; direction: -1 }
-
-            Button {
-                objectName: "playbackButton"
-                Layout.minimumHeight: monitor.transportHeight
-                text: monitor.preview.playing ? qsTrId("editor.monitor.pause") : qsTrId("editor.monitor.play")
-                onClicked: monitor.preview.togglePlayback()
-            }
-
-            SeekButton { objectName: "nextFrameButton"; direction: 1 }
-
-            Slider {
-                objectName: "playbackPosition"
-                Layout.fillWidth: true
-                Layout.minimumHeight: monitor.transportHeight
-                from: 0
-                to: monitor.preview.durationUs
-                value: monitor.preview.positionUs
-                Accessible.name: qsTrId("editor.monitor.position")
-                onMoved: monitor.preview.seek(Math.round(value))
-            }
+            preview: monitor.preview
+            transportHeight: monitor.transportHeight
+            showSeekButtons: !monitor.smallPreview || monitor.width >= 240
+            canSeek: monitor.canSeek
+            seekStepSeconds: monitor.seekStepSeconds
+            onSeekRequested: direction => monitor.seekRelative(direction)
         }
     }
 }

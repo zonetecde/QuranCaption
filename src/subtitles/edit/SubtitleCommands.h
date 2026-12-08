@@ -1,0 +1,21 @@
+#pragma once
+
+#include <QVariant>
+
+class EditSession;
+
+namespace ProjectData {
+
+/** Adds or updates a free-text subtitle and returns its ID after saving. */
+QString saveSubtitle(EditSession &session, const QString &clipId, const QString &text, qint64 inUs, qint64 outUs);
+
+/** Returns the first subtitle track's end, or zero when it has no cues. */
+qint64 subtitleAppendStart(const EditSession &session);
+
+/** Ends a new cue at the playhead, starting at the previous end or an explicit mark. */
+QString appendSubtitleContent(EditSession &session, const QVariantMap &content, qint64 endUs, qint64 markedStartUs);
+
+/** Saves an existing or new text cue with validated content and timing. */
+QString saveSubtitleContent(EditSession &session, const QString &clipId, const QVariantMap &content, qint64 inUs, qint64 outUs);
+
+}

@@ -8,6 +8,7 @@ QtObject {
     required property var timeline
     required property var preview
     required property TimelineInteraction interaction
+    required property int rulerHeight
     /**
      * Scales the timeline while keeping the time under the pointer in place.
      * @param {number} factor The multiplier for the current scale.
@@ -53,14 +54,22 @@ QtObject {
     }
 
     /**
-     * Adds a track and scrolls the viewport to the new lane.
+     * Adds a track and scrolls only far enough to reveal its lane.
      * @param {string} kind Media kind of the new track.
      */
     function addTrack(kind) {
-        if (timeline.store.addTrack(kind)) {
-            Qt.callLater(() => {
-                timeline.contentY = kind === "video" ? 0 : Math.max(0, timeline.contentHeight - timeline.height)
-            })
-        }
+        if (!timeline.store.addTrack(kind))
+            return
+        const tracks = timeline.store.currentProject.tracks
+        const trackId = tracks[tracks.length - 1].id
+        Qt.callLater(() => {
+            const row = timeline.dataModel.lanes.findIndex(lane => lane.id === trackId)
+            if (row < 0)
+                return
+            const top = rulerHeight + row * timeline.trackHeight
+            const bottom = top + timeline.trackHeight
+            const visibleY = Math.min(top, Math.max(timeline.contentY, bottom - timeline.height))
+            timeline.contentY = Math.max(0, Math.min(visibleY, timeline.contentHeight - timeline.height))
+        })
     }
 }

@@ -66,3 +66,24 @@ void EditSessionTest::changesTrackOrderAndDeletesOnlyThatTrack()
     QCOMPARE(store.currentProject().value("clips"), initial.value("clips"));
     QCOMPARE(store.currentProject().value("avLinks"), initial.value("avLinks"));
 }
+
+void EditSessionTest::addsEmptySubtitleTrack()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    QVERIFY(!writeManifest(directory, QJsonDocument(minimalManifest()).toJson()).isEmpty());
+    ProjectStore store(directory.path());
+    QVERIFY(store.openProject(fixtureId));
+    const auto initial = store.currentProject();
+    QVERIFY(store.addTrack("subtitle"));
+    const auto added = store.currentProject();
+    const auto tracks = added.value("tracks").toList();
+    QCOMPARE(tracks.size(), 1);
+    QCOMPARE(tracks.first().toMap().value("kind").toString(), QStringLiteral("subtitle"));
+    QVERIFY(!tracks.first().toMap().value("id").toString().isEmpty());
+    QCOMPARE(added.value("clips"), initial.value("clips"));
+    QVERIFY(store.undo());
+    QCOMPARE(store.currentProject().value("tracks"), initial.value("tracks"));
+    QVERIFY(store.redo());
+    QCOMPARE(store.currentProject().value("tracks"), added.value("tracks"));
+}

@@ -31,7 +31,7 @@ static bool setTrackFlag(EditSession &session, const QString &trackId, const QSt
 
 bool addTrack(EditSession &session, const QString &kind)
 {
-    if (session.currentProject().isEmpty() || (kind != "video" && kind != "audio"))
+    if (session.currentProject().isEmpty() || (kind != "video" && kind != "audio" && kind != "subtitle"))
         return session.fail(qtTrId("editor.timeline.error"));
     auto project = session.currentProject();
     auto tracks = project.value("tracks").toList();

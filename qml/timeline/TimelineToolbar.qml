@@ -51,6 +51,11 @@ RowLayout {
                 text: qsTrId("editor.timeline.addAudioTrack")
                 onTriggered: toolbar.viewport.navigation.addTrack("audio")
             }
+            EditorMenu.Command {
+                objectName: "addSubtitleTrackMenuItem"
+                text: qsTrId("editor.timeline.addSubtitleTrack")
+                onTriggered: toolbar.viewport.navigation.addTrack("subtitle")
+            }
         }
     }
     TimelineNavigation {

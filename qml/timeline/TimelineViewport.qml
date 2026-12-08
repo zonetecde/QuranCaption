@@ -49,7 +49,6 @@ Flickable {
     TimelinePinchHandler {
         timeline: timeline
     }
-
     TimelineZoomWheel {
         timeline: timeline
     }
@@ -75,6 +74,7 @@ Flickable {
         timeline: timeline
         preview: timeline.preview
         interaction: timeline.interaction
+        rulerHeight: rows.rulerHeight
     }
 
     TimelineScrubber {

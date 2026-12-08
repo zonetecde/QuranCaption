@@ -103,6 +103,10 @@
             <source />
             <translation>Add Audio Track</translation>
         </message>
+        <message id="editor.timeline.addSubtitleTrack">
+            <source />
+            <translation>Add Subtitle Track</translation>
+        </message>
         <message id="editor.timeline.addVideoTrack">
             <source />
             <translation>Add Video Track</translation>

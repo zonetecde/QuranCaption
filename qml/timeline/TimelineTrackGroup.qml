@@ -8,19 +8,24 @@ Flickable {
     id: group
     required property var timeline
     required property bool audio
-    readonly property int bottomPadding: timeline.fitStarterTracks ? 0 : 10
     readonly property real topInTimeline: timeline.rulerHeight + y
     readonly property var tracks: timeline.dataModel.lanes.filter(lane => (lane.kind === "audio") === audio)
     readonly property var lanes: timeline.laneGeometry.lanes.filter(lane => (lane.kind === "audio") === audio)
     readonly property var visualLanes: timeline.visualLanes.filter(lane => (lane.kind === "audio") === audio)
-    readonly property real committedHeight: (lanes[lanes.length - 1]?.bottom ?? 0) + bottomPadding
+    readonly property real committedHeight: lanes[lanes.length - 1]?.bottom ?? 0
+    readonly property real dropPadding: {
+        const gesture = timeline.dropGesture
+        const draft = gesture.draft
+        return draft?.allowNewTrack && gesture.edgeAt(committedHeight, lanes, draft.kinds, draft.fromBin)
+            ? gesture.edgeSize : 0
+    }
     readonly property var selectedTrackHeader: rows.selectedTrackHeader
 
     clip: true
     flickableDirection: Flickable.VerticalFlick
     boundsBehavior: Flickable.StopAtBounds
     contentWidth: width
-    contentHeight: Math.max(committedHeight, (visualLanes[visualLanes.length - 1]?.bottom ?? 0) + bottomPadding)
+    contentHeight: Math.max(committedHeight, visualLanes[visualLanes.length - 1]?.bottom ?? 0) + dropPadding
     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
     TimelineScrubber {

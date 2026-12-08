@@ -35,7 +35,7 @@ Column {
             required property var modelData
             property alias header: trackHeader
             width: rows.timeline.contentWidth
-            height: rows.timeline.laneGeometry.heightFor(modelData.id)
+            height: rows.visualLanes[visualRow]?.height ?? rows.group.lanes[index]?.height ?? 0
             readonly property int visualRow: rows.visualLanes.findIndex(row => row.id === modelData.id
                 && row.kind === modelData.kind)
             readonly property real visualY: rows.visualLanes[visualRow]?.top ?? y
@@ -83,7 +83,7 @@ Column {
                     objectName: "trackResize-" + trackHeader.trackId
                     enabled: Boolean(trackHeader.trackId) && !trackHeader.editing
                     accent: rows.theme.accent
-                    onResizeTo: height => rows.timeline.laneGeometry.resize(trackHeader.trackId, height)
+                    onResizeTo: height => rows.timeline.laneGeometry.resize(trackHeader.trackId, trackHeader.kind, height)
                     onReleased: rows.group.returnToBounds()
                 }
             }
@@ -97,7 +97,7 @@ Column {
                     sourceDurationUs: rows.dataModel.sourceDuration(modelData)
                     viewportStartUs: rows.timeline.viewportStartUs
                     viewportEndUs: rows.timeline.viewportEndUs
-                    inViewport: lane.visualY < rows.group.contentY + rows.group.height
+                    inViewport: Boolean(lane) && lane.visualY < rows.group.contentY + rows.group.height
                         && lane.visualY + lane.height > rows.group.contentY
                     opacity: rows.movePreview.hides(modelData) ? 0 : lane?.modelData.outputEnabled === false ? 0.42 : 1
                     kind: lane.modelData.kind

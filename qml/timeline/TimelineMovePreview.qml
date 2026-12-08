@@ -20,7 +20,7 @@ Item {
 
     readonly property var placement: gesture.placement
     readonly property var projected: Array.from(placement?.clips || [])
-    readonly property var addedLanes: placement ? visualLanes.filter(
+    readonly property var addedLanes: gesture.trackLayout ? visualLanes.filter(
         lane => lane.id && !dataModel.lanes.some(existing => existing.id === lane.id)) : []
     readonly property var projectedById: {
         const byId = Object.create(null)

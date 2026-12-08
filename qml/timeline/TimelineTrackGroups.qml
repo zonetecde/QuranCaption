@@ -10,7 +10,28 @@ SplitView {
     readonly property int starterHeight: timeline.trackHeight * 3 + dividerHeight
     readonly property real panesHeight: Math.max(0, height - dividerHeight)
     readonly property real minimumGroupHeight: Math.min(timeline.trackHeight, panesHeight / 2)
+    readonly property real pictureAvailable: pictureGroup.height
+    readonly property real audioAvailable: audioGroup.height
+    property real audioShare: -1
+    readonly property real preferredAudioHeight: {
+        if (audioShare >= 0)
+            return Math.round(panesHeight * audioShare)
+        const base = timeline.laneGeometry.baseHeights
+        const total = base.picture + base.audio
+        if (panesHeight >= total && total > 0)
+            return Math.round(panesHeight * base.audio / total)
+        return Math.round(Math.min(base.audio, Math.max(panesHeight * 0.42, panesHeight - base.picture)))
+    }
     orientation: Qt.Vertical
+
+    onResizingChanged: {
+        if (!resizing && panesHeight > 0) {
+            const preferred = audioGroup.SplitView.preferredHeight
+            if (preferred !== preferredAudioHeight)
+                audioShare = preferred / panesHeight
+            audioGroup.SplitView.preferredHeight = Qt.binding(() => trackGroups.preferredAudioHeight)
+        }
+    }
 
     /**
      * Resolves the scroll pane for a track kind.
@@ -48,7 +69,6 @@ SplitView {
         timeline: trackGroups.timeline
         audio: true
         SplitView.minimumHeight: trackGroups.minimumGroupHeight
-        SplitView.preferredHeight: Math.round(Math.min(committedHeight, Math.max(trackGroups.panesHeight * 0.42,
-            trackGroups.panesHeight - pictureGroup.committedHeight)))
+        SplitView.preferredHeight: trackGroups.preferredAudioHeight
     }
 }

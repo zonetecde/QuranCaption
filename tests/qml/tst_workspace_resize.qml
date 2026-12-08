@@ -118,6 +118,9 @@ Item {
             compare(timeline.height, fittedHeight)
             resize("editorTransitionDivider", 0, -40)
             tryVerify(() => timeline.height > fittedHeight)
+            tryVerify(() => picture.lanes[0].height > 75 && audio.lanes[0].height > 75)
+            compare(picture.contentHeight, picture.height)
+            compare(audio.contentHeight, audio.height)
             suite.project = previousProject
         }
 

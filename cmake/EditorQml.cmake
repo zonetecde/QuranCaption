@@ -56,6 +56,7 @@ set(editor_qml
     qml/timeline/TimelineContextMenus.qml
     qml/timeline/TimelineData.qml
     qml/timeline/gestures/TimelineDropGesture.qml
+    qml/timeline/gestures/TimelineDropTarget.qml
     qml/timeline/TimelineEditorMenus.qml
     qml/timeline/TimelineGeometry.js
     qml/timeline/TimelineInteraction.qml

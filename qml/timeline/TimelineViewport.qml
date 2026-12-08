@@ -81,10 +81,14 @@ Flickable {
     readonly property TimelineLaneGeometry laneGeometry: TimelineLaneGeometry {
         projectId: timeline.projectId
         defaultHeight: timeline.trackHeight
+        pictureAvailable: trackGroups.pictureAvailable
+        audioAvailable: trackGroups.audioAvailable
+        autoSplit: trackGroups.audioShare < 0
         committedLanes: timeline.dataModel.lanes
-        previewLanes: timeline.dropGesture.placement
-            ? timeline.dataModel.makeLanes(timeline.dropGesture.placement.tracks, timeline.dropGesture.placement.trackNames)
-            : committedLanes
+        previewLanes: {
+            const layout = timeline.dropGesture.trackLayout
+            return layout ? timeline.dataModel.makeLanes(layout.tracks, layout.trackNames) : committedLanes
+        }
     }
     TimelineScrubber {
         timeline: timeline

@@ -6,7 +6,6 @@ import "../components"
 EditorPanel {
     id: view
     objectName: "timeline"
-
     required property var store
     required property var preview
     required property var project
@@ -37,12 +36,11 @@ EditorPanel {
     readonly property string projectId: project.id || ""
     readonly property var exportRange: rangeInUs >= 0 && rangeOutUs > rangeInUs && rangeOutUs <= preview.durationUs
         ? { inUs: rangeInUs, outUs: rangeOutUs } : null
-
     onProjectIdChanged: {
         toolbar.clearRange()
         clipClipboard = null
+        selection.clear()
     }
-
     readonly property bool hasClipSelection: selection.clipIds.length > 0
     readonly property bool selectionEditable: hasClipSelection && (typeof store.canEditClips !== "function"
         || store.canEditClips(selection.clipIds))
@@ -54,7 +52,8 @@ EditorPanel {
     readonly property bool contextMenuOpen: contextMenus.opened || toolbar.popupOpen
         || Boolean(activeTrackHeader?.editing)
     property TimelineTrackHeader activeTrackHeader
-
+    Keys.enabled: navigationShortcutsEnabled && !contextMenuOpen && Boolean(selection.selectedTrack)
+    Keys.onPressed: event => timeline.navigation.handleTrackKey(event)
     readonly property var clips: dataModel.clips
     readonly property var links: dataModel.links
     readonly property var markers: dataModel.markers
@@ -128,6 +127,7 @@ EditorPanel {
         store: view.store
         links: dataModel.links
         clipsById: dataModel.clipsById
+        lanes: dataModel.lanes
     }
     TimelineEditorMenus {
         id: contextMenus

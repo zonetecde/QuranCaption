@@ -26,6 +26,8 @@ Item {
     property bool clipboardShortcutsEnabled
     property bool clipCanCopy
     property bool clipCanPaste
+    required property bool selectedTrackShortcutsEnabled
+    required property var selectedTrackHeader
     readonly property int copySequence: StandardKey.Copy
     readonly property int cutSequence: StandardKey.Cut
     readonly property int pasteSequence: StandardKey.Paste
@@ -92,6 +94,8 @@ Item {
         theme: menus.theme
         store: menus.store
         lanes: menus.lanes
+        selectedTrackShortcutsEnabled: menus.selectedTrackShortcutsEnabled
+        selectedTrackHeader: menus.selectedTrackHeader
     }
 
     TimelineClipMenu {

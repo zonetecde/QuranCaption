@@ -19,12 +19,20 @@ Rectangle {
     property real nextSubtitleStartUs: -1
     property real rangeInUs: -1
     property real rangeOutUs: -1
-    readonly property real firstTick: Math.max(0, Math.floor(scrollX / (pixelsPerSecond * 5)))
+    readonly property real targetStep: Math.max(1, 84 / Math.max(1, pixelsPerSecond))
+    readonly property real stepBase: Math.pow(10, Math.floor(Math.log10(targetStep)))
+    readonly property real majorSeconds: stepBase * (targetStep <= stepBase ? 1
+        : targetStep <= stepBase * 2 ? 2 : targetStep <= stepBase * 5 ? 5 : 10)
+    readonly property real majorSpacing: majorSeconds * pixelsPerSecond
+    readonly property int subdivisions: majorSpacing >= 600 ? 50 : majorSpacing >= 240 ? 20
+        : majorSpacing >= 120 ? 10 : 5
+    readonly property real tickSpacing: majorSpacing / subdivisions
+    readonly property real firstTick: tickSpacing > 0 ? Math.max(0, Math.floor(scrollX / tickSpacing)) : 0
 
     signal markerActivated(real timeUs)
 
-    height: compact ? 26 : 22
-    color: theme.elevated
+    height: compact ? 28 : 26
+    color: theme.surface
 
     component RulerMarker: Item {
         id: marker
@@ -78,17 +86,28 @@ Rectangle {
     }
 
     Repeater {
-        model: Math.ceil(ruler.viewportWidth / (ruler.pixelsPerSecond * 5)) + 1
-        Label {
+        model: ruler.tickSpacing > 0 ? Math.ceil(Math.max(0, ruler.viewportWidth - ruler.gutterWidth)
+            / ruler.tickSpacing) + 2 : 0
+        Rectangle {
             id: tick
             required property int index
-            readonly property int seconds: (ruler.firstTick + index) * 5
-            x: ruler.gutterWidth + 5 + seconds * ruler.pixelsPerSecond
-            y: (ruler.height - height) / 2
-            text: ruler.formatTime(seconds * 1000000, false)
-            color: ruler.theme.muted
-            font.family: "monospace"
-            font.pixelSize: 11
+            readonly property real tickIndex: ruler.firstTick + index
+            readonly property bool major: tickIndex % ruler.subdivisions === 0
+            x: Math.round(ruler.gutterWidth + tickIndex * ruler.tickSpacing)
+            y: ruler.height - height
+            width: 1
+            height: major ? 9 : 4
+            color: major ? ruler.theme.muted : Qt.lighter(ruler.theme.line, 1.25)
+
+            Label {
+                x: 4
+                y: 1 - tick.y
+                visible: tick.major
+                text: visible ? ruler.formatTime(tick.tickIndex / ruler.subdivisions * ruler.majorSeconds * 1000000, false) : ""
+                color: ruler.theme.secondaryText
+                font.family: "monospace"
+                font.pixelSize: 11
+            }
         }
     }
 

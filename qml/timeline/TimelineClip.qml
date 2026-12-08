@@ -36,9 +36,7 @@ ClipVisual {
     sourceStartUs: (clipData.sourceInUs || 0) + startUs - clipData.inUs
     mediaInViewport: kind !== "subtitle" && inViewport && opacity > 0
     labelMargin: handleWidth + 2
-    color: kind === "video" ? Qt.darker(theme.accent, 2.45) : kind === "subtitle" ? theme.panel : theme.elevated
-    border.color: selected ? theme.accent : theme.muted
-    border.width: selected ? 2 : 1
+    highlighted: selected
     Accessible.role: Accessible.Button
     Accessible.name: assetName
     Accessible.onPressAction: clip.selectedByUser(false, false)
@@ -55,19 +53,30 @@ ClipVisual {
     Repeater {
         model: [-1, 1]
         ClipGesture {
+            id: trimEdge
             clipView: clip
             required property int modelData
+            readonly property bool activeTrim: Boolean(pressedButtons & Qt.LeftButton) && !toggling && !holdingMenu
             objectName: (edge < 0 ? "trimStart-" : "trimEnd-") + clip.clipData.id
             x: edge < 0 ? 0 : clip.width - width
             height: clip.height
             width: clip.handleWidth
             edge: modelData
 
+            HoverHandler {
+                id: trimHover
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus
+            }
+
             Rectangle {
-                anchors.centerIn: parent
-                width: 2
-                height: parent.height / 3
-                color: clip.theme.secondaryText
+                objectName: "trimIndicator"
+                visible: trimHover.hovered || trimEdge.activeTrim
+                x: trimEdge.edge < 0 ? 0 : trimEdge.width - width
+                anchors.verticalCenter: parent.verticalCenter
+                width: Math.min(trimEdge.width, trimEdge.activeTrim ? 3 : 2)
+                height: Math.max(0, trimEdge.height - 6)
+                color: clip.theme.text
+                opacity: trimEdge.activeTrim ? 1 : 0.8
             }
         }
     }

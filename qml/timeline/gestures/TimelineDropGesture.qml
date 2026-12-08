@@ -28,8 +28,8 @@ QtObject {
                 continue
             const first = lanes.findIndex(lane => lane.kind === kind)
             const end = first + lanes.filter(lane => lane.kind === kind).length
-            const top = rulerHeight + first * trackHeight
-            const bottom = rulerHeight + end * trackHeight
+            const top = lanes[first].top
+            const bottom = lanes[end - 1].bottom
             const aboveStart = fromBin ? (kind === "video" ? rulerHeight : top)
                 : (first === 0 ? 0 : top - edgeSize)
             if (contentY >= aboveStart && contentY < top + edgeSize)
@@ -58,7 +58,7 @@ QtObject {
         const edge = allowNewTrack ? edgeAt(contentY, kinds, fromBin) : ""
         if (edge)
             return { trackId: "", edge }
-        const lane = lanes[Math.floor((contentY - rulerHeight) / trackHeight)]
+        const lane = lanes.find(lane => contentY >= lane.top && contentY < lane.bottom)
         if (!lane || lane.locked || !kinds.includes(lane.kind))
             return null
         if (lane.id)

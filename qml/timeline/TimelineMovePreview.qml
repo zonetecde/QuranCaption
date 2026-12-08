@@ -15,8 +15,6 @@ Item {
     required property var theme
     required property var visualLanes
     required property var media
-    required property int rulerHeight
-    required property int trackHeight
     required property int gutterWidth
     required property real pixelsPerSecond
 
@@ -56,11 +54,10 @@ Item {
         Rectangle {
             id: addedTrack
             required property var modelData
-            readonly property int row: movePreview.visualLanes.findIndex(lane => lane.id === modelData.id)
             objectName: "dropPreviewTrack-" + modelData.id
-            y: movePreview.rulerHeight + row * movePreview.trackHeight
+            y: modelData.top
             width: movePreview.width
-            height: movePreview.trackHeight
+            height: modelData.height
             color: movePreview.theme.surface
             border.color: movePreview.theme.accent
 
@@ -87,19 +84,18 @@ Item {
             ClipVisual {
                 id: ghost
                 required property var modelData
-                readonly property int row: movePreview.visualLanes.findIndex(lane => lane.id === modelData.trackId)
+                readonly property var row: movePreview.visualLanes.find(lane => lane.id === modelData.trackId)
                 readonly property bool moving: Array.from(movePreview.placement?.movingIds || []).includes(modelData.id)
                 objectName: "movePreview-" + modelData.id
-                visible: row >= 0
+                visible: Boolean(row)
+                opacity: row?.outputEnabled === false ? 0.42 : 1
                 x: -movePreview.viewport.contentX + TimelineGeometry.timeToPixels(modelData.inUs, pixelsPerSecond)
-                y: movePreview.rulerHeight + row * movePreview.trackHeight + 3
-                height: movePreview.trackHeight - 6
-                color: moving ? Qt.darker(movePreview.theme.accent, 2.45) : movePreview.theme.elevated
-                border.color: moving ? movePreview.theme.accent : movePreview.theme.muted
-                border.width: moving ? 2 : 1
+                y: (row?.top ?? 0) + 3
+                height: row ? row.height - 6 : 0
+                highlighted: moving
 
                 clipData: modelData
-                kind: movePreview.visualLanes[row]?.kind || ""
+                kind: row?.kind || ""
                 theme: movePreview.theme
                 assetName: movePreview.dataModel.clipName(modelData)
                 sourceDurationUs: movePreview.dataModel.sourceDuration(modelData)

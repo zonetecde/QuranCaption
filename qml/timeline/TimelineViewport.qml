@@ -24,14 +24,14 @@ Flickable {
     required property TimelineInteraction interaction
     required property TimelineContextMenus contextMenus
     property real zoomLevel: 1
-    readonly property var visualLanes: dropGesture.placement
-        ? dataModel.makeLanes(dropGesture.placement.tracks, dropGesture.placement.trackNames) : dataModel.lanes
+    readonly property var visualLanes: laneGeometry.visualLanes
+    readonly property var selectedTrackHeader: rows.selectedTrackHeader
     signal renameStarted(TimelineTrackHeader header)
     signal focusRequested()
 
     objectName: "timelineScroll"
-    readonly property int gutterWidth: compact ? 78 : 132
-    readonly property int trackHeight: compact ? 42 : 34
+    readonly property int gutterWidth: compact ? 118 : 184
+    readonly property int trackHeight: compact ? 44 : 52
     readonly property real pixelsPerSecond: Math.max(30, (width - gutterWidth) / 20) * timeline.zoomLevel
     readonly property real durationSeconds: Math.max(20,
         Math.max(preview.durationUs, dataModel.lastMarkerUs) / 1000000 + 10)
@@ -40,12 +40,11 @@ Flickable {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     contentWidth: gutterWidth + durationSeconds * pixelsPerSecond
-    contentHeight: rows.rulerHeight + Math.max(dataModel.lanes.length, visualLanes.length) * trackHeight + 10
+    contentHeight: laneGeometry.bottom + 10
     readonly property real viewportStartUs: timeAt(contentX + gutterWidth)
     readonly property real viewportEndUs: timeAt(contentX + width)
     ScrollBar.horizontal: ScrollBar { }
     ScrollBar.vertical: ScrollBar { }
-
     TimelinePinchHandler {
         timeline: timeline
     }
@@ -64,26 +63,31 @@ Flickable {
     readonly property TimelineDropGesture dropGesture: TimelineDropGesture {
         viewport: timeline
         store: timeline.store
-        lanes: timeline.dataModel.lanes
+        lanes: timeline.laneGeometry.lanes
         rulerHeight: rows.rulerHeight
         trackHeight: timeline.trackHeight
         gutterWidth: timeline.gutterWidth
     }
-
     readonly property TimelineViewportNavigation navigation: TimelineViewportNavigation {
         timeline: timeline
         preview: timeline.preview
         interaction: timeline.interaction
-        rulerHeight: rows.rulerHeight
     }
-
+    readonly property TimelineLaneGeometry laneGeometry: TimelineLaneGeometry {
+        projectId: timeline.dataModel.project.id || ""
+        defaultHeight: timeline.trackHeight
+        rulerHeight: rows.rulerHeight
+        committedLanes: timeline.dataModel.lanes
+        previewLanes: timeline.dropGesture.placement
+            ? timeline.dataModel.makeLanes(timeline.dropGesture.placement.tracks, timeline.dropGesture.placement.trackNames)
+            : committedLanes
+    }
     TimelineScrubber {
         timeline: timeline
         preview: timeline.preview
         selection: timeline.selection
         rulerHeight: rows.rulerHeight
     }
-
     TimelineRows {
         id: rows
         timeline: timeline
@@ -116,7 +120,6 @@ Flickable {
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
     }
-
     TimelineMovePreview {
         id: movingClips
         x: timeline.contentX
@@ -130,12 +133,9 @@ Flickable {
         theme: timeline.theme
         visualLanes: timeline.visualLanes
         media: timeline.timelineMedia
-        rulerHeight: rows.rulerHeight
-        trackHeight: timeline.trackHeight
         gutterWidth: timeline.gutterWidth
         pixelsPerSecond: timeline.pixelsPerSecond
     }
-
     Rectangle {
         z: 2
         objectName: "timelinePlayhead"

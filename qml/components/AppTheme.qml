@@ -11,6 +11,9 @@ QtObject {
     readonly property color secondaryText: "#c9d1d9"
     readonly property color muted: "#8b949e"
     readonly property color accent: "#58a6ff"
+    readonly property color timelineVideo: accent
+    readonly property color timelineAudio: "#83cdb3"
+    readonly property color timelineSubtitle: "#c7a6df"
     readonly property color accentText: "#000000"
     readonly property color error: "#f85149"
     readonly property color subtitleStart: "#f2cc60"

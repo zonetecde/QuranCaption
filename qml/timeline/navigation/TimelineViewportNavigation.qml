@@ -8,7 +8,6 @@ QtObject {
     required property var timeline
     required property var preview
     required property TimelineInteraction interaction
-    required property int rulerHeight
     /**
      * Scales the timeline while keeping the time under the pointer in place.
      * @param {number} factor The multiplier for the current scale.
@@ -18,6 +17,26 @@ QtObject {
         const anchor = Math.max(timeline.gutterWidth, Math.min(timeline.width, viewportX))
         const timeUs = timeline.timeAt(timeline.contentX + anchor)
         setZoomAt(timeline.zoomLevel * factor, timeUs, anchor)
+    }
+
+    /**
+     * Routes unmodified keys while a track has timeline focus.
+     * @param {KeyEvent} event The key press from the timeline.
+     */
+    function handleTrackKey(event) {
+        if (event.modifiers !== Qt.NoModifier)
+            return
+        switch (event.key) {
+        case Qt.Key_Up:
+            moveSelectedTrack(-1)
+            break
+        case Qt.Key_Down:
+            moveSelectedTrack(1)
+            break
+        default:
+            return
+        }
+        event.accepted = true
     }
 
     /**
@@ -61,15 +80,28 @@ QtObject {
         if (!timeline.store.addTrack(kind))
             return
         const tracks = timeline.store.currentProject.tracks
-        const trackId = tracks[tracks.length - 1].id
-        Qt.callLater(() => {
-            const row = timeline.dataModel.lanes.findIndex(lane => lane.id === trackId)
-            if (row < 0)
-                return
-            const top = rulerHeight + row * timeline.trackHeight
-            const bottom = top + timeline.trackHeight
-            const visibleY = Math.min(top, Math.max(timeline.contentY, bottom - timeline.height))
-            timeline.contentY = Math.max(0, Math.min(visibleY, timeline.contentHeight - timeline.height))
-        })
+        Qt.callLater(revealTrack, tracks[tracks.length - 1].id)
+    }
+
+    /**
+     * Moves the selected lane within its group and keeps it in view.
+     * @param {number} direction The visual lane offset, -1 or 1.
+     */
+    function moveSelectedTrack(direction) {
+        const track = timeline.selection.selectedTrack
+        if (track && !track.locked && timeline.store.moveTrack(track.id, direction))
+            Qt.callLater(revealTrack, track.id)
+    }
+
+    /**
+     * Scrolls only enough to reveal a committed lane.
+     * @param {string} id The track to reveal after layout.
+     */
+    function revealTrack(id) {
+        const lane = timeline.laneGeometry.lanes.find(lane => lane.id === id)
+        if (!lane)
+            return
+        const visibleY = Math.min(lane.top, Math.max(timeline.contentY, lane.bottom - timeline.height))
+        timeline.contentY = Math.max(0, Math.min(visibleY, timeline.contentHeight - timeline.height))
     }
 }

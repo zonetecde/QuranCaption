@@ -22,13 +22,26 @@ Rectangle {
     required property bool mediaInViewport
     required property real labelMargin
     property bool allowMediaRequests: true
+    property bool highlighted: false
+    readonly property color typeColor: kind === "audio" ? theme.timelineAudio
+        : kind === "subtitle" ? theme.timelineSubtitle : theme.timelineVideo
+    readonly property color titleColor: Qt.darker(typeColor, 2.5)
 
     width: Math.max(3, TimelineGeometry.timeToPixels(clipEndUs - clipStartUs, pixelsPerSecond))
-    radius: 4
+    radius: 3
     clip: true
+    color: kind === "subtitle" ? titleColor : Qt.darker(titleColor, 1.35)
+    border.color: highlighted ? theme.accent : Qt.darker(typeColor, 1.8)
+    border.width: highlighted ? 2 : 1
+
     TimelineClipMedia {
-        anchors.fill: parent
-        anchors.margins: 2
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: clipText.top
+        anchors.topMargin: 2
+        anchors.leftMargin: clipText.anchors.leftMargin
+        anchors.rightMargin: anchors.leftMargin
         media: visual.timelineMedia
         kind: visual.kind
         assetId: visual.clipData.assetId || ""
@@ -39,25 +52,29 @@ Rectangle {
         viewportStartUs: visual.viewportStartUs
         viewportEndUs: visual.viewportEndUs
         pixelsPerSecond: visual.pixelsPerSecond
-        waveformColor: visual.theme.accent
+        waveformColor: visual.typeColor
         inViewport: visual.mediaInViewport
         allowRequests: visual.allowMediaRequests
     }
 
     Label {
         id: clipText
-        anchors.top: parent.top
-        anchors.topMargin: 1
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 2
         anchors.left: parent.left
-        anchors.leftMargin: visual.labelMargin
-        width: Math.max(0, Math.min(implicitWidth, visual.width - 2 * anchors.leftMargin))
-        leftPadding: 3
-        rightPadding: 3
+        anchors.right: parent.right
+        anchors.leftMargin: Math.min(2, visual.width / 2)
+        anchors.rightMargin: anchors.leftMargin
+        height: visual.kind === "subtitle" ? Math.max(0, visual.height - 4) : Math.min(17, visual.height)
+        leftPadding: Math.min(width / 4, visual.labelMargin)
+        rightPadding: leftPadding
         text: visual.assetName
         textFormat: Text.PlainText
         font.pixelSize: 11
+        font.weight: Font.Medium
         color: visual.theme.text
+        verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
-        background: Rectangle { color: Qt.rgba(0.04, 0.06, 0.08, 0.7); radius: 2 }
+        background: Rectangle { color: visual.titleColor }
     }
 }

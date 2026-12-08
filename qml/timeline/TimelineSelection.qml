@@ -8,9 +8,12 @@ QtObject {
     required property var store
     required property var clipsById
     required property var links
+    required property var lanes
 
     property var explicitIds: []
     property string lastSelectedId
+    property string trackId
+    readonly property var selectedTrack: trackId ? lanes.find(lane => lane.id === trackId) : null
     readonly property var clipIds: explicitIds.filter(id => Boolean(clipsById[id]))
     readonly property var groupsByClip: {
         const byClip = Object.create(null)
@@ -47,6 +50,7 @@ QtObject {
      * @param {boolean} preserve Whether pressing an existing selection should retain it.
      */
     function select(clipId, additive, preserve) {
+        trackId = ""
         if (additive) {
             const group = membersOf(clipId)
             explicitIds = selectedById[clipId]
@@ -58,14 +62,25 @@ QtObject {
             lastSelectedId = clipId
     }
 
+    /**
+     * Selects a lane independently of the clip and linked-clip selection.
+     * @param {string} id The committed track ID.
+     */
+    function selectTrack(id) {
+        explicitIds = []
+        trackId = id
+    }
+
     /** Clears the selection without changing project history. */
     function clear() {
         explicitIds = []
+        trackId = ""
     }
 
-    /** Deletes the current selection and its linked clips in one operation. */
+    /** Deletes the selected track or clips through the project history. */
     function remove() {
-        if (clipIds.length && store.removeClips(clipIds))
+        if (selectedTrack ? !selectedTrack.locked && store.removeTrack(trackId)
+                          : clipIds.length && store.removeClips(clipIds))
             clear()
     }
 

@@ -111,6 +111,13 @@
             <source />
             <translation>Add Video Track</translation>
         </message>
+        <message id="editor.timeline.trackClipCount" numerus="yes">
+            <source />
+            <translation>
+                <numerusform>%n clip</numerusform>
+                <numerusform>%n clips</numerusform>
+            </translation>
+        </message>
         <message id="editor.timeline.audioNumbered">
             <source />
             <translation>Audio %1</translation>

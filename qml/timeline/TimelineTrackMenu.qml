@@ -8,6 +8,8 @@ EditorMenu {
 
     required property var store
     required property var lanes
+    required property bool selectedTrackShortcutsEnabled
+    required property var selectedTrackHeader
     property TimelineTrackHeader trackHeader
 
     readonly property int trackRow: lanes.findIndex(lane => lane.id === trackHeader?.trackId)
@@ -18,20 +20,28 @@ EditorMenu {
     Shortcut {
         id: renameKey
         sequence: "F2"
-        enabled: trackMenu.visible && renameItem.enabled
+        enabled: trackMenu.visible ? renameItem.enabled : trackMenu.selectedTrackShortcutsEnabled
         autoRepeat: false
-        onActivated: renameItem.click()
+        onActivated: trackMenu.visible ? renameItem.click() : trackMenu.selectedTrackHeader?.()?.beginRename()
+    }
+    Shortcut {
+        id: outputKey
+        sequence: "H"
+        enabled: trackMenu.visible ? outputItem.enabled : trackMenu.selectedTrackShortcutsEnabled
+            && typeof trackMenu.store.setTrackOutputEnabled === "function"
+        autoRepeat: false
+        onActivated: trackMenu.visible ? outputItem.click() : trackMenu.selectedTrackHeader?.()?.toggleOutput()
     }
     Shortcut {
         id: upKey
-        sequence: "Ctrl+Up"
+        sequence: "Up"
         enabled: trackMenu.visible && upItem.enabled
         autoRepeat: false
         onActivated: upItem.click()
     }
     Shortcut {
         id: downKey
-        sequence: "Ctrl+Down"
+        sequence: "Down"
         enabled: trackMenu.visible && downItem.enabled
         autoRepeat: false
         onActivated: downItem.click()
@@ -71,12 +81,12 @@ EditorMenu {
         onTriggered: trackMenu.store.moveTrack(trackMenu.trackHeader.trackId, 1)
     }
     EditorMenu.Command {
+        id: outputItem
         objectName: "trackOutputMenuItem"
-        text: trackMenu.trackKind === "audio"
-            ? (trackMenu.trackOutputEnabled ? qsTrId("editor.timeline.muteTrack") : qsTrId("editor.timeline.unmuteTrack"))
-            : (trackMenu.trackOutputEnabled ? qsTrId("editor.timeline.hideTrack") : qsTrId("editor.timeline.showTrack"))
-        enabled: trackMenu.trackRow >= 0 && typeof trackMenu.store.setTrackOutputEnabled === "function"
-        onTriggered: trackMenu.store.setTrackOutputEnabled(trackMenu.trackHeader.trackId, !trackMenu.trackOutputEnabled)
+        text: trackMenu.trackHeader?.outputActionText ?? ""
+        shortcutText: outputKey.nativeText
+        enabled: trackMenu.trackRow >= 0 && Boolean(trackMenu.trackHeader?.canToggleOutput)
+        onTriggered: trackMenu.trackHeader.toggleOutput()
     }
     EditorMenu.Command {
         objectName: "trackLockMenuItem"

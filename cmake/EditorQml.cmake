@@ -57,6 +57,7 @@ set(editor_qml
     qml/timeline/TimelineEditorMenus.qml
     qml/timeline/TimelineGeometry.js
     qml/timeline/TimelineInteraction.qml
+    qml/timeline/TimelineLaneGeometry.qml
     qml/timeline/TimelineLayout.qml
     qml/timeline/TimelineMovePreview.qml
     qml/timeline/TimelineNavigation.qml
@@ -68,6 +69,8 @@ set(editor_qml
     qml/timeline/TimelineToolbar.qml
     qml/timeline/TimelineTrackHeader.qml
     qml/timeline/TimelineTrackMenu.qml
+    qml/timeline/TimelineTrackNameEditor.qml
+    qml/timeline/gestures/TimelineTrackResize.qml
     qml/timeline/TimelineView.qml
     qml/timeline/TimelineViewport.qml
     qml/timeline/navigation/TimelineViewportNavigation.qml

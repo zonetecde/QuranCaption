@@ -9,24 +9,40 @@ Rectangle {
     required property var store
     required property string trackId
     required property string trackName
+    required property string kind
+    required property int clipCount
+    required property bool selected
     required property bool dropTarget
     property bool outputEnabled: true
     property bool locked: false
     property string symbolFont
 
     readonly property bool editing: nameInput.visible
+    readonly property color kindColor: kind === "video" ? theme.timelineVideo
+        : kind === "audio" ? theme.timelineAudio : theme.timelineSubtitle
+    readonly property bool canToggleOutput: Boolean(trackId) && typeof store.setTrackOutputEnabled === "function"
+    readonly property string outputActionText: kind === "audio"
+        ? (outputEnabled ? qsTrId("editor.timeline.muteTrack") : qsTrId("editor.timeline.unmuteTrack"))
+        : (outputEnabled ? qsTrId("editor.timeline.hideTrack") : qsTrId("editor.timeline.showTrack"))
+    signal selectedByUser()
     signal contextRequested(point scenePosition)
     signal renameStarted()
 
     objectName: "timelineTrack-" + trackId
-    color: dropTarget ? theme.elevated : theme.surface
-    border.color: dropTarget ? theme.accent : theme.line
+    color: selected || dropTarget ? theme.elevated : theme.panel
+    border.color: selected || dropTarget ? theme.accent : theme.line
     clip: true
     Accessible.role: trackId ? Accessible.Button : Accessible.StaticText
     Accessible.name: trackName
     Accessible.description: locked ? qsTrId("editor.timeline.lockedStatus")
         : outputEnabled ? "" : qsTrId("editor.timeline.outputDisabled")
-    Accessible.onPressAction: header.contextRequested(header.mapToItem(null, 0, header.height))
+    Accessible.onPressAction: header.selectedByUser()
+
+    /** Toggles whether this track contributes to the monitor and export. */
+    function toggleOutput() {
+        if (canToggleOutput)
+            store.setTrackOutputEnabled(trackId, !outputEnabled)
+    }
 
     /** Opens the inline track-name editor and selects the existing label. */
     function beginRename() {
@@ -39,40 +55,59 @@ Rectangle {
         nameInput.selectAll()
     }
 
-    Label {
-        anchors.fill: parent
-        leftPadding: 8
-        rightPadding: lockIcon.visible ? lockIcon.width + 9 : 5
-        verticalAlignment: Text.AlignVCenter
-        color: header.dropTarget ? header.theme.text : header.theme.muted
-        elide: Text.ElideRight
-        text: header.trackName
-        opacity: header.outputEnabled ? 1 : 0.55
-        visible: !nameInput.visible
-
-        MouseArea {
-            anchors.fill: parent
-            enabled: Boolean(header.trackId)
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            onDoubleClicked: mouse => {
-                if (mouse.button === Qt.LeftButton)
-                    header.beginRename()
-            }
-            onClicked: mouse => {
-                if (mouse.button === Qt.RightButton)
-                    header.contextRequested(mapToItem(null, mouse.x, mouse.y))
-            }
-            onPressAndHold: mouse => {
-                if (mouse.button === Qt.LeftButton)
-                    header.contextRequested(mapToItem(null, mouse.x, mouse.y))
-            }
+    Rectangle {
+        x: 1
+        y: 1
+        width: 3
+        height: parent.height - 2
+        color: header.selected ? header.theme.accent : header.kindColor
+        opacity: !header.trackId || !header.outputEnabled ? 0.36 : 1
+    }
+    Column {
+        anchors.left: parent.left
+        anchors.leftMargin: 10
+        anchors.right: lockIcon.visible ? lockIcon.left : visibilityButton.visible ? visibilityButton.left : parent.right
+        anchors.rightMargin: 4
+        anchors.verticalCenter: parent.verticalCenter
+        visible: !header.editing
+        opacity: header.outputEnabled ? 1 : 0.56
+        Label {
+            width: parent.width
+            text: header.trackName
+            color: header.trackId ? header.theme.text : header.theme.muted
+            font.weight: Font.DemiBold
+            elide: Text.ElideRight
+        }
+        Label {
+            text: qsTrId("editor.timeline.trackClipCount", header.clipCount)
+            visible: Boolean(header.trackId)
+            color: header.theme.muted
+            font.pixelSize: 10
         }
     }
-
+    MouseArea {
+        anchors.fill: parent
+        enabled: Boolean(header.trackId) && !header.editing
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onDoubleClicked: mouse => {
+            if (mouse.button === Qt.LeftButton)
+                header.beginRename()
+        }
+        onClicked: mouse => {
+            if (mouse.button === Qt.RightButton)
+                header.contextRequested(mapToItem(null, mouse.x, mouse.y))
+            else
+                header.selectedByUser()
+        }
+        onPressAndHold: mouse => {
+            if (mouse.button === Qt.LeftButton)
+                header.contextRequested(mapToItem(null, mouse.x, mouse.y))
+        }
+    }
     Label {
         id: lockIcon
-        anchors.right: parent.right
-        anchors.rightMargin: 5
+        anchors.right: visibilityButton.left
+        anchors.rightMargin: 4
         anchors.verticalCenter: parent.verticalCenter
         visible: header.locked && header.symbolFont.length > 0 && !nameInput.visible
         enabled: false
@@ -81,23 +116,31 @@ Rectangle {
         font.pixelSize: 13
         color: header.theme.muted
     }
+    ToolButton {
+        id: visibilityButton
+        objectName: "trackVisibility-" + header.trackId
+        anchors.right: parent.right
+        anchors.rightMargin: 4
+        anchors.verticalCenter: parent.verticalCenter
+        width: 30
+        height: 30
+        padding: 0
+        visible: Boolean(header.trackId) && !header.editing
+        enabled: header.canToggleOutput
+        focusPolicy: Qt.TabFocus
+        text: header.symbolFont ? (header.outputEnabled ? "visibility" : "visibility_off")
+            : (header.outputEnabled ? "◉" : "⊘")
+        font.family: header.symbolFont
+        font.pixelSize: 16
+        Accessible.name: header.outputActionText
+        ToolTip.visible: hovered
+        ToolTip.text: header.outputActionText
+        onClicked: header.toggleOutput()
+    }
 
-    TextField {
+    TimelineTrackNameEditor {
         id: nameInput
-        objectName: "timelineTrackName-" + header.trackId
-        anchors.fill: parent
-        anchors.margins: 1
-        visible: false
-        selectByMouse: true
-        Accessible.name: qsTrId("editor.timeline.renameTrack")
-        onAccepted: {
-            if (header.store.renameTrack(header.trackId, text))
-                visible = false
-        }
-        onActiveFocusChanged: {
-            if (!activeFocus)
-                visible = false
-        }
-        Keys.onEscapePressed: visible = false
+        store: header.store
+        trackId: header.trackId
     }
 }

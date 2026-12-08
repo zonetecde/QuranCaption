@@ -7,7 +7,7 @@ import "../../qml/timeline"
 
 Item {
     width: 900
-    height: 360
+    height: 440
     QtObject {
         id: playback
         property real positionUs: 3000000
@@ -52,7 +52,8 @@ Item {
         anchors.fill: parent
         store: store
         preview: playback
-        project: ({ id: "p", tracks: store.tracks, clips: [store.clip] })
+        project: ({ id: fixtureProjectId, tracks: store.tracks, clips: [store.clip] })
+        property string fixtureProjectId: "p"
         assets: []
         compact: false
         canvas: ({ fpsNum: 30, fpsDen: 1 })
@@ -75,7 +76,7 @@ Item {
                 { tag: "subtitleBelow", source: "subtitleLower", row: 2, edge: "subtitleBelow" },
                 { tag: "topOfRuler", source: "subtitleLower", row: -1, edge: "subtitleAbove" },
                 { tag: "videoAbove", source: "videoUpper", row: 2, edge: "videoAbove" },
-                { tag: "videoBelow", source: "videoLower", row: 4, edge: "videoBelow" },
+                { tag: "videoBelow", source: "videoLower", row: 4, edge: "videoBelow", resize: 100 },
                 { tag: "audioAbove", source: "audioUpper", row: 4, edge: "audioAbove" },
                 { tag: "audioBelow", source: "audioLower", row: 6, edge: "audioBelow" }
             ]
@@ -97,10 +98,31 @@ Item {
             const ruler = findChild(timeline, "timelineRuler")
             tryVerify(() => clip && clip.width > 0 && clip.height > 0)
             const x = scroll.gutterWidth + 150
-            const y = row.row < 0 ? 2 : ruler.height + row.row * scroll.trackHeight + 3
+            const extraHeight = row.resize || 0
+            if (extraHeight) {
+                const lane = findChild(timeline, "timelineLane-" + row.source)
+                const neighbor = findChild(timeline, "timelineLane-audioUpper")
+                const originalBottom = neighbor.y
+                const originalContentHeight = scroll.contentHeight
+                const grip = findChild(timeline, "trackResize-" + row.source)
+                verify(grip)
+                const press = grip.mapToItem(scroll, 25, grip.height / 2)
+                mousePress(grip, 25, grip.height / 2)
+                mouseMove(scroll, press.x, press.y + extraHeight, 25, Qt.LeftButton)
+                mouseRelease(scroll, press.x, press.y + extraHeight)
+                tryCompare(lane, "height", scroll.trackHeight + extraHeight)
+                tryCompare(neighbor, "y", originalBottom + extraHeight)
+                compare(neighbor.height, scroll.trackHeight)
+                compare(clip.height, lane.height - 6)
+                compare(scroll.contentHeight, originalContentHeight + extraHeight)
+                compare(scroll.dropGesture.destinationAt(Qt.point(x, neighbor.y - 20), ["video"], false, true),
+                    { trackId: row.source, edge: "" })
+            }
+            const y = row.row < 0 ? 2 : ruler.height + row.row * scroll.trackHeight + extraHeight + 3
             mousePress(clip, clip.width / 2, clip.height / 2)
             mouseMove(scroll, x, y, 25, Qt.LeftButton)
             const hasGhost = Boolean(findChild(timeline, "dropPreviewTrack-new")?.visible)
+            const ghostY = findChild(timeline, "movePreview-" + clipId)?.y
             const newRow = timeline.visualLanes.findIndex(lane => lane.id === "new")
             mouseRelease(scroll, x, y)
             tryVerify(() => store.lastPreview[4] === row.edge, 1000)
@@ -108,8 +130,13 @@ Item {
             compare(store.lastPreview[3], "")
             verify(hasGhost)
             compare(newRow, Math.max(0, row.row))
+            compare(ghostY, ruler.height + newRow * scroll.trackHeight + extraHeight + 3)
             compare(store.lastDrop, store.lastPreview)
             tryVerify(() => !findChild(timeline, "dropPreviewTrack-new"))
+            if (extraHeight) {
+                timeline.fixtureProjectId = "another"
+                tryVerify(() => findChild(timeline, objectName)?.height === scroll.trackHeight - 6)
+            }
         }
     }
 }

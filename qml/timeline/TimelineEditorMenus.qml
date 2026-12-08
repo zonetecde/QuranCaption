@@ -35,4 +35,14 @@ TimelineContextMenus {
     deleteShortcutText: menus.view.deleteShortcutText
     onDeleteClipRequested: menus.actions.deleteSelectedClip()
     onToggleClipLinkRequested: menus.actions.toggleClipLink()
+    selectedTrackHeader: menus.view.timeline?.selectedTrackHeader
+    selectedTrackShortcutsEnabled: menus.view.visible && menus.view.navigationShortcutsEnabled
+        && !menus.view.contextMenuOpen && Boolean(menus.selection.selectedTrack)
+        && !(menus.Window.activeFocusItem instanceof TextInput) && !(menus.Window.activeFocusItem instanceof TextEdit)
+    Shortcut {
+        sequence: menus.deleteSequence
+        enabled: menus.selectedTrackShortcutsEnabled && !menus.selection.selectedTrack?.locked
+        autoRepeat: false
+        onActivated: menus.selection.remove()
+    }
 }

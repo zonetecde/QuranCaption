@@ -15,12 +15,15 @@ set(editor_qml
     qml/components/VerticalResizeHandle.qml
     qml/components/Toast.qml
     qml/editor/CanvasOfferDialog.qml
+    qml/editor/DesktopEditorLayout.qml
     qml/editor/EditorShortcuts.qml
     qml/editor/EditorView.qml
     qml/editor/EditorWorkspaceDock.qml
     qml/editor/EditorWorkspaceLayout.qml
     qml/editor/EditorWorkspacePanels.qml
+    qml/editor/EditorWorkspaceTabs.qml
     qml/editor/MediaBin.qml
+    qml/editor/MobileEditorLayout.qml
     qml/editor/monitor/MonitorTransport.qml
     qml/editor/monitor/ProgramCanvas.qml
     qml/editor/ProgramMonitor.qml

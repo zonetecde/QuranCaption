@@ -8,6 +8,42 @@ QtObject {
     required property var timeline
     required property var preview
     required property TimelineInteraction interaction
+    readonly property real playheadUs: preview.positionUs
+    property real previousPlayheadUs: NaN
+    property bool seekingInTimeline: false
+
+    Component.onCompleted: previousPlayheadUs = playheadUs
+    onPlayheadUsChanged: {
+        const previousUs = previousPlayheadUs
+        previousPlayheadUs = playheadUs
+        if (!Number.isFinite(previousUs) || seekingInTimeline || !timeline.visible || timeline.moving
+                || timeline.dropGesture.draft || interaction.trimClipIds.length || timeline.width <= timeline.gutterWidth)
+            return
+        const anchor = zoomAnchor(previousUs) - timeline.gutterWidth
+        scrollTo(TimelineGeometry.timeToPixels(playheadUs, timeline.pixelsPerSecond) - anchor)
+    }
+
+    /**
+     * Keeps a scroll offset within the horizontal extent.
+     * @param {number} origin The requested horizontal offset in pixels.
+     */
+    function scrollTo(origin) {
+        timeline.contentX = Math.max(0, Math.min(timeline.contentWidth - timeline.width, origin))
+    }
+
+    /**
+     * Seeks from timeline coordinates while keeping the clicked content under the pointer.
+     * @param {number} timeUs The project time in microseconds.
+     */
+    function seekInTimeline(timeUs) {
+        seekingInTimeline = true
+        try {
+            preview.seek(timeUs)
+        } finally {
+            seekingInTimeline = false
+        }
+    }
+
     /**
      * Scales the timeline while keeping the time under the pointer in place.
      * @param {number} factor The multiplier for the current scale.
@@ -51,7 +87,7 @@ QtObject {
         const anchor = Math.max(timeline.gutterWidth, Math.min(timeline.width, viewportX))
         timeline.zoomLevel = Math.max(0.25, Math.min(16, zoom))
         const origin = TimelineGeometry.timeToPixels(timeUs, timeline.pixelsPerSecond) - (anchor - timeline.gutterWidth)
-        timeline.contentX = Math.max(0, Math.min(timeline.contentWidth - timeline.width, origin))
+        scrollTo(origin)
     }
 
     /**
@@ -59,17 +95,22 @@ QtObject {
      * @param {number} timeUs The project time in microseconds.
      */
     function jumpToPoint(timeUs) {
-        preview.seek(timeUs)
+        seekInTimeline(timeUs)
         const x = TimelineGeometry.timeToPixels(timeUs, timeline.pixelsPerSecond)
         const width = timeline.width - timeline.gutterWidth
         if (x < timeline.contentX || x > timeline.contentX + width)
-            timeline.contentX = Math.max(0, Math.min(timeline.contentWidth - timeline.width, x - width / 2))
+            scrollTo(x - width / 2)
     }
 
-    /** Returns the visible playhead position, or the center of the editable viewport. */
-    function zoomAnchor() {
-        const x = timeline.gutterWidth + TimelineGeometry.timeToPixels(preview.positionUs, timeline.pixelsPerSecond) - timeline.contentX
-        return x >= timeline.gutterWidth && x <= timeline.width ? x : (timeline.gutterWidth + timeline.width) / 2
+    /**
+     * Returns the playhead's viewport coordinate, or the editable viewport center if it is out of view.
+     * @param {number} timeUs The playhead time in microseconds, defaulting to its current position.
+     * @returns {number} The horizontal anchor in pixels.
+     */
+    function zoomAnchor(timeUs = playheadUs) {
+        const offset = TimelineGeometry.timeToPixels(timeUs, timeline.pixelsPerSecond) - timeline.contentX
+        const width = timeline.width - timeline.gutterWidth
+        return timeline.gutterWidth + (offset >= 0 && offset < width ? offset : width / 2)
     }
 
     /**

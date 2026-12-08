@@ -106,7 +106,6 @@ Flickable {
     }
     TimelineScrubber {
         timeline: timeline
-        preview: timeline.preview
         selection: timeline.selection
         height: ruler.height
         rulerHeight: ruler.height

@@ -32,7 +32,6 @@ Flickable {
         x: -group.timeline.contentX
         height: Math.max(group.contentHeight, group.height)
         timeline: group.timeline
-        preview: group.timeline.preview
         selection: group.timeline.selection
         rulerHeight: 0
     }

@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Layouts
 import "../components"
 import "../export"
 import "../subtitles"
@@ -10,47 +9,28 @@ Item {
     id: panels
 
     required property var editor
-    required property int workspaceIndex
     required property var timeline
-    property Item captionFooter
+    required property var presentation
 
     readonly property alias mediaBin: mediaBin
     readonly property alias programMonitor: programMonitor
     readonly property alias subtitleEditor: subtitleEditor
     readonly property alias translationEditor: translationEditor
-    readonly property alias timelinePane: dock.timelinePane
-    readonly property bool wideVideo: editor.width >= 800
-    readonly property bool captionWorkspace: editor.subtitleWorkspace || editor.translationWorkspace
-    readonly property bool captionsBeside: captionWorkspace && editor.width >= 600
-
-    Layout.fillWidth: true
-    Layout.fillHeight: true
-
-    EditorWorkspaceDock {
-        id: dock
-        anchors.fill: parent
-        theme: panels.editor.theme
-        leadingVisible: (panels.wideVideo && !panels.editor.exportWorkspace) || panels.captionsBeside
-        leadingPreferredWidth: panels.captionsBeside ? Math.min(450, width * 0.39) : Math.min(250, width * 0.24)
-        detailsBelow: panels.captionWorkspace && !panels.captionsBeside && !programMonitor.phoneCaptions
-        detailsVisible: (panels.editor.videoWorkspace && panels.wideVideo) || detailsBelow
-        timelineVisible: !panels.editor.exportWorkspace
-        initialTimelineHeight: panels.captionFooter ? 190 : panels.timeline.implicitHeight
-        starterProjectId: panels.timeline.starterProjectId
-    }
+    readonly property Item captionFooter: presentation?.captionFooter ?? null
 
     EditorPanel {
         objectName: "editorTransitionPane"
-        parent: dock.transitionPane
+        parent: panels.presentation?.transitionPane ?? panels
         anchors.fill: parent
+        visible: parent !== panels
         theme: panels.editor.theme
     }
 
     MediaBin {
         id: mediaBin
-        parent: panels.wideVideo ? dock.leadingPane : dock.centerPane
+        parent: panels.presentation?.mediaPane ?? panels
         anchors.fill: parent
-        visible: panels.editor.videoWorkspace && (panels.wideVideo || panels.workspaceIndex === 0)
+        visible: parent !== panels
         theme: panels.editor.theme
         store: panels.editor.store
         preview: panels.editor.preview
@@ -73,14 +53,14 @@ Item {
 
     ProgramMonitor {
         id: programMonitor
-        parent: dock.centerPane
+        parent: panels.presentation?.monitorPane ?? panels
         width: parent.width
         height: phoneCaptions ? transportHeight + 2 : parent.height
         y: parent.height - height
-        visible: !panels.editor.exportWorkspace && (!panels.editor.videoWorkspace || panels.wideVideo || panels.workspaceIndex === 1)
+        visible: parent !== panels
         symbolFont: panels.editor.symbolFont
-        smallPreview: panels.captionWorkspace
-        phoneCaptions: Boolean(panels.captionFooter) && subtitleEditor.recitation
+        smallPreview: panels.editor.subtitleWorkspace || panels.editor.translationWorkspace
+        phoneCaptions: panels.presentation?.inlineCaptionPreview ?? false
         previewSlot: phoneCaptions ? subtitleEditor.previewSlot : null
         theme: panels.editor.theme
         preview: panels.editor.preview
@@ -95,9 +75,9 @@ Item {
 
     ProjectInspector {
         id: inspector
-        parent: panels.wideVideo ? dock.detailsPane : dock.centerPane
+        parent: panels.presentation?.inspectorPane ?? panels
         anchors.fill: parent
-        visible: panels.editor.videoWorkspace && (panels.wideVideo || panels.workspaceIndex === 2)
+        visible: parent !== panels
         theme: panels.editor.theme
         project: panels.editor.project
         canvas: panels.editor.canvas
@@ -107,10 +87,10 @@ Item {
 
     SubtitleWorkspace {
         id: subtitleEditor
-        parent: programMonitor.phoneCaptions ? dock.centerPane : panels.captionsBeside ? dock.leadingPane : dock.detailsPane
+        parent: panels.presentation?.subtitlePane ?? panels
         width: parent.width
         height: programMonitor.phoneCaptions ? programMonitor.y : parent.height
-        visible: panels.editor.subtitleWorkspace
+        visible: parent !== panels
         theme: panels.editor.theme
         store: panels.editor.store
         project: panels.editor.project
@@ -127,9 +107,9 @@ Item {
 
     TranslationWorkspace {
         id: translationEditor
-        parent: panels.captionsBeside ? dock.leadingPane : dock.detailsPane
+        parent: panels.presentation?.translationPane ?? panels
         anchors.fill: parent
-        visible: panels.editor.translationWorkspace
+        visible: parent !== panels
         theme: panels.editor.theme
         store: panels.editor.store
         subtitle: panels.timeline.selectedSubtitle
@@ -137,9 +117,9 @@ Item {
     }
 
     ExportWorkspace {
-        parent: dock.centerPane
+        parent: panels.presentation?.exportPane ?? panels
         anchors.fill: parent
-        visible: panels.editor.exportWorkspace
+        visible: parent !== panels
         theme: panels.editor.theme
         videoAvailable: panels.editor.videoExportAvailable
         subtitleAvailable: panels.editor.subtitleExportAvailable

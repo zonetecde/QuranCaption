@@ -73,5 +73,5 @@ if(TARGET Qt6::qmltestrunner)
     add_test(NAME editor_qml COMMAND Qt6::qmltestrunner
         -input "${CMAKE_CURRENT_SOURCE_DIR}/tests/qml" -translation ${ui_catalogs})
     set_tests_properties(editor_qml PROPERTIES
-        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+        ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_QUICK_CONTROLS_STYLE=Basic")
 endif()

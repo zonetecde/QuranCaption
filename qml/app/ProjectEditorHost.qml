@@ -15,6 +15,7 @@ Item {
     required property var videoExport
     required property var subtitleFiles
     required property bool projectOpen
+    required property bool mobile
     required property bool shortcutsEnabled
     required property string symbolFont
     required property string quranFont
@@ -46,7 +47,7 @@ Item {
         anchors.fill: parent
         active: host.projectOpen
         sourceComponent: EditorView {
-            mobile: Qt.platform.os === "android" || Qt.platform.os === "ios"
+            mobile: host.mobile
             project: host.store.currentProject
             store: host.store
             preview: host.preview

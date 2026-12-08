@@ -31,6 +31,8 @@ Item {
         theme: AppTheme {}
         store: ({
             trackName: id => id,
+            clipLinkAction: () => "",
+            subtitleText: content => content.text,
             quranChapters: () => [{ id: 1, name: "Al-Fatihah" }],
             quranPickerVerse: () => ({ corpusVersion: "fixture", ayahCount: 7, words: ["بِسْمِ", "اللَّهِ"] }),
             appendSubtitleContent: (content, end, start) => {
@@ -43,7 +45,10 @@ Item {
             id: "phone", title: "Test", initialWorkflow: "recitation",
             canvas: { width: 1080, height: 1920 },
             tracks: [{ id: "s", kind: "subtitle" }, { id: "v", kind: "video" }, { id: "a", kind: "audio" }],
-            clips: [{ id: "image", trackId: "v", inUs: 0, outUs: 8000000 }]
+            clips: [
+                { id: "image", trackId: "v", inUs: 0, outUs: 8000000 },
+                { id: "caption", trackId: "s", inUs: 0, outUs: 2000000, content: { kind: "freeText", text: "Test" } }
+            ]
         })
     }
 
@@ -106,6 +111,40 @@ Item {
                 && submit.mapToItem(editor, 0, submit.height).y <= tabs.mapToItem(editor, 0, 0).y)
             verify(submit.mapToItem(editor, submit.width, 0).x <= editor.width)
             verify(findChild(editor, "markSubtitleStartButton").height >= 48)
+        }
+
+        /** Keeps the mobile layout and editing session while rotating and switching tabs. */
+        function test_rotationAndTabState() {
+            const layout = findChild(editor, "mobileEditorLayout")
+            verify(layout)
+            const subtitles = findChild(editor, "subtitlesWorkspace")
+            const monitor = findChild(editor, "monitor")
+            const timeline = findChild(editor, "timeline")
+            const tabs = findChild(editor, "editorWorkflowTabs")
+            playback.seek(4000000)
+            timeline.markRange(true)
+            playback.seek(7000000)
+            timeline.markRange(false)
+            timeline.selectSubtitle("caption")
+            subtitles.markedStartUs = 7000000
+
+            screen.height = 390
+            screen.width = 820
+            tryVerify(() => tabs.mapToItem(editor, 0, 0).y < subtitles.mapToItem(editor, 0, 0).y)
+            mouseClick(findChild(editor, "videoEditorTab"))
+            tryVerify(() => monitor.visible && !subtitles.visible)
+            mouseClick(findChild(editor, "subtitlesEditorTab"))
+            screen.height = 780
+            screen.width = 390
+            tryVerify(() => subtitles.visible && tabs.mapToItem(editor, 0, 0).y > timeline.mapToItem(editor, 0, 0).y)
+            compare(findChild(editor, "mobileEditorLayout"), layout)
+            compare(findChild(editor, "timeline"), timeline)
+            compare(findChild(editor, "monitor"), monitor)
+            compare(findChild(editor, "subtitlesWorkspace"), subtitles)
+            compare(timeline.selectedSubtitle.id, "caption")
+            compare(timeline.exportRange, { inUs: 4000000, outUs: 7000000 })
+            compare(subtitles.markedStartUs, 7000000)
+            compare(playback.positionUs, 7000000)
         }
     }
 }

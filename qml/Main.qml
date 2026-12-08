@@ -48,7 +48,6 @@ ApplicationWindow {
     visible: true
     title: projectOpen ? qsTrId("app.projectWindowTitle").arg(store.currentProject.title) : qsTrId("app.name")
     color: theme.bg
-
     palette.window: theme.panel
     palette.base: theme.bg
     palette.alternateBase: theme.surface
@@ -131,6 +130,7 @@ ApplicationWindow {
         videoExport: window.videoExport
         subtitleFiles: window.subtitleFiles
         projectOpen: window.projectOpen
+        mobile: window.mobile
         shortcutsEnabled: !creation.visible && !chrome.projectMenuVisible
         symbolFont: chrome.symbolFont
         quranFont: hafs.status === FontLoader.Ready ? hafs.name : ""

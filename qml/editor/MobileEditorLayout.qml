@@ -1,0 +1,92 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import QtQuick.Layouts
+import "../subtitles"
+
+ColumnLayout {
+    id: layout
+    objectName: "mobileEditorLayout"
+    required property var editor
+    required property var timeline
+    required property SubtitleWorkspace subtitleEditor
+
+    readonly property alias workflowIndex: workflowTabs.currentIndex
+    readonly property alias timelinePane: dock.timelinePane
+    readonly property alias transitionPane: dock.transitionPane
+    readonly property bool touchLayout: editor.width < 600 && editor.height > editor.width
+    readonly property bool wideVideo: editor.width >= 800
+    readonly property bool captionWorkspace: editor.subtitleWorkspace || editor.translationWorkspace
+    readonly property bool captionsBeside: captionWorkspace && editor.width >= 600
+    readonly property Item captionFooter: touchLayout && editor.subtitleWorkspace ? footer : null
+    readonly property bool inlineCaptionPreview: Boolean(captionFooter) && subtitleEditor.recitation
+
+    readonly property Item mediaPane: editor.videoWorkspace && (wideVideo || videoTabs.currentIndex === 0)
+        ? (wideVideo ? dock.leadingPane : dock.centerPane) : null
+    readonly property Item monitorPane: captionWorkspace
+        || (editor.videoWorkspace && (wideVideo || videoTabs.currentIndex === 1)) ? dock.centerPane : null
+    readonly property Item inspectorPane: editor.videoWorkspace && (wideVideo || videoTabs.currentIndex === 2)
+        ? (wideVideo ? dock.detailsPane : dock.centerPane) : null
+    readonly property Item subtitlePane: editor.subtitleWorkspace
+        ? (captionsBeside ? dock.leadingPane : dock.detailsBelow ? dock.detailsPane : dock.centerPane) : null
+    readonly property Item translationPane: editor.translationWorkspace
+        ? (captionsBeside ? dock.leadingPane : dock.detailsPane) : null
+    readonly property Item exportPane: editor.exportWorkspace ? dock.centerPane : null
+
+    spacing: touchLayout ? 3 : 6
+
+    Item {
+        id: topTabs
+        visible: !layout.touchLayout
+        Layout.fillWidth: true
+        Layout.preferredHeight: workflowTabs.implicitHeight
+    }
+
+    EditorWorkspaceTabs {
+        id: workflowTabs
+        parent: layout.touchLayout ? bottomTabs : topTabs
+        anchors.fill: parent
+        theme: layout.editor.theme
+        compact: layout.editor.compact
+        touchLayout: layout.touchLayout
+        initialIndex: touchLayout ? 1 : 0
+    }
+
+    EditorWorkspaceDock {
+        id: dock
+        Layout.fillWidth: true
+        Layout.fillHeight: true
+        theme: layout.editor.theme
+        leadingVisible: (layout.wideVideo && !layout.editor.exportWorkspace) || layout.captionsBeside
+        detailsBelow: layout.captionWorkspace && !layout.captionsBeside && !layout.inlineCaptionPreview
+        detailsVisible: detailsBelow || (layout.editor.videoWorkspace && layout.wideVideo)
+        leadingPreferredWidth: layout.captionsBeside ? Math.min(450, width * 0.39) : Math.min(250, width * 0.24)
+        timelineVisible: !layout.editor.exportWorkspace
+        initialTimelineHeight: layout.captionFooter ? 190 : layout.timeline.implicitHeight
+        starterProjectId: layout.timeline.starterProjectId
+    }
+
+    Item {
+        id: footer
+        visible: Boolean(layout.captionFooter)
+        Layout.fillWidth: true
+        Layout.preferredHeight: layout.subtitleEditor.footerHeight
+    }
+
+    EditorWorkspaceTabs {
+        id: videoTabs
+        visible: layout.editor.videoWorkspace && !layout.wideVideo
+        Layout.fillWidth: true
+        theme: layout.editor.theme
+        compact: layout.editor.compact
+        touchLayout: layout.touchLayout
+        videoPanels: true
+    }
+
+    Item {
+        id: bottomTabs
+        visible: layout.touchLayout
+        Layout.fillWidth: true
+        Layout.preferredHeight: workflowTabs.implicitHeight
+    }
+}

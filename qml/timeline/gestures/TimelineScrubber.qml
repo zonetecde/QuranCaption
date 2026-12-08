@@ -7,7 +7,6 @@ MouseArea {
     id: scrubArea
 
     required property var timeline
-    required property var preview
     required property TimelineSelection selection
     required property real rulerHeight
     objectName: "timelineScrubArea"
@@ -23,7 +22,7 @@ MouseArea {
      */
     function scrub(contentX) {
         if (contentX >= scrubArea.timeline.contentX + scrubArea.timeline.gutterWidth)
-            preview.seek(scrubArea.timeline.timeAt(contentX))
+            timeline.navigation.seekInTimeline(timeline.timeAt(contentX))
     }
 
     onPressed: mouse => {

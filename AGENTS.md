@@ -17,6 +17,11 @@ Rules:
 - Keep QML views focused. Give each editor panel (timeline, media bin, inspector, and program
   monitor) its own component file. Extract reusable controls or coherent delegates as views grow.
   Keep the editor shell focused on layout and coordination, and pass data through properties and signals.
+- Split desktop and mobile QML views when they need different panel structures, navigation,
+  or primary input flows. Keep a single responsive view when only size, spacing, labels, or
+  styling changes. Choose the platform layout at the editor entry point, then adapt it to
+  available space and orientation. Reuse shared controls and commands, and keep editing
+  state, playback, and project rules in one place across layout changes.
 - Use the shared `EditorMenu` and `EditorMenu.Command` for all application-defined QML menus,
   including toolbar drop-downs and right-click menus. Anchor toolbar menus to their trigger
   and right-click menus to the pointer. Set `shortcutText` to the shortcut's `nativeText` when

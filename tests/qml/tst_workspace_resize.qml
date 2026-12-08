@@ -83,11 +83,18 @@ Item {
 
             openTab("subtitlesEditorTab")
             const subtitles = findChild(editor, "subtitlesWorkspace")
-            tryVerify(() => subtitles.visible && monitor.visible)
+            const left = findChild(editor, "subtitlesLeftPane")
+            const right = findChild(editor, "subtitlesRightPane")
+            tryVerify(() => subtitles.visible && !monitor.visible && left?.visible && right?.visible)
+            verify(!findChild(monitor, "programCanvas").visible)
+            compare(subtitles.mapToItem(editor, 0, 0).x, timeline.mapToItem(editor, 0, 0).x)
             compare(timeline.height, resizedTimelineHeight)
             const subtitleWidth = subtitles.width
             resize("editorLeadingDivider", 38, 0)
-            tryVerify(() => subtitles.width > subtitleWidth)
+            tryVerify(() => subtitles.width < subtitleWidth)
+            const rightWidth = right.width
+            resize("editorTrailingDivider", -30, 0)
+            tryVerify(() => right.width > rightWidth)
             resize("editorTimelineDivider", 0, 45)
             tryVerify(() => timeline.height < resizedTimelineHeight)
             openTab("translationsTab")
@@ -124,20 +131,17 @@ Item {
             suite.project = previousProject
         }
 
-        /** Keeps the monitor, caption editor and timeline adjustable in a narrow window. */
-        function test_portraitSubtitles() {
+        /** Keeps the caption selector and both side panels visible in a narrow desktop window. */
+        function test_narrowDesktopSubtitles() {
             suite.width = 460
             suite.height = 780
             openTab("subtitlesEditorTab")
             const monitor = findChild(editor, "monitor")
             const subtitles = findChild(editor, "subtitlesWorkspace")
             const timeline = findChild(editor, "timeline")
-            tryVerify(() => subtitles.visible && monitor.visible && timeline.visible)
-            tryVerify(() => monitor.mapToItem(editor, 0, 0).y < subtitles.mapToItem(editor, 0, 0).y)
-            verify(!findChild(editor, "editorTransitionPane").visible)
-            const monitorHeight = monitor.height
-            resize("editorTrailingDivider", 0, 30)
-            tryVerify(() => monitor.height > monitorHeight)
+            tryVerify(() => subtitles.visible && !monitor.visible && timeline.visible)
+            verify(findChild(editor, "desktopEditorLayout") && findChild(editor, "subtitlesLeftPane")?.visible)
+            verify(findChild(editor, "subtitlesRightPane")?.visible)
             const timelineHeight = timeline.height
             resize("editorTimelineDivider", 0, -30)
             tryVerify(() => timeline.height > timelineHeight)

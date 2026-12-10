@@ -79,7 +79,7 @@ QtObject {
 
     /** Deletes the selected track or clips through the project history. */
     function remove() {
-        if (selectedTrack ? !selectedTrack.locked && store.removeTrack(trackId)
+        if (selectedTrack ? !selectedTrack.locked && !selectedTrack.quran && store.removeTrack(trackId)
                           : clipIds.length && store.removeClips(clipIds))
             clear()
     }

@@ -25,7 +25,8 @@ Item {
         anchors.fill: parent
         preview: playback
         theme: AppTheme {}
-        project: ({ id: "reading-test", title: "Test", initialWorkflow: "recitation", tracks: [], clips: [] })
+        project: ({ id: "reading-test", title: "Test", initialWorkflow: "recitation", quranTrackId: "subs",
+                    tracks: [{id: "subs", kind: "subtitle"}], clips: [] })
         store: ({
             appendSubtitleContent: (content, end, start) => {
                 editor.project = Object.assign({}, editor.project, {tracks: [{id: "subs", kind: "subtitle"}],
@@ -35,7 +36,7 @@ Item {
             trackName: () => "Subtitles",
             clipLinkAction: () => "",
             subtitleText: content => content.lastWord === 0 ? "one" : "one two",
-            previewSubtitleTrack: () => "draft-subtitle-track",
+            previewSubtitleTrack: () => editor.project.quranTrackId,
             quranChapters: () => [{ id: 1, name: "Chapter" }],
             quranPickerVerse: () => ({ corpusVersion: "fixture", ayahCount: 1, words: ["one", "two"],
                 annotations: [{ translation: "gloss", transliteration: "sound" }, {}] })
@@ -58,6 +59,8 @@ Item {
             playback.positionUs = 1200000
             const ghost = () => findChild(editor, "subtitleDraftPreview")
             tryVerify(() => ghost()?.visible)
+            compare(ghost().row.id, "subs")
+            compare(findChild(editor, "timelineTrack-subs").draftTarget, false)
             compare(ghost().clipStartUs, 400000)
             compare(ghost().clipEndUs, 1200000)
             compare(ghost().assetName, "one")

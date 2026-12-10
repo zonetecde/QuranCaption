@@ -46,7 +46,7 @@ QtObject {
     function makeLanes(tracks, names) {
         const named = Array.from(tracks || [], track => ({
             id: track.id, kind: track.kind, label: names?.[track.id] || store.trackName(track.id),
-            outputEnabled: track.outputEnabled !== false, locked: Boolean(track.locked)
+            outputEnabled: track.outputEnabled !== false, locked: Boolean(track.locked), quran: track.id === project.quranTrackId
         }))
         const subtitles = named.filter(track => track.kind === "subtitle").reverse()
         const video = named.filter(track => track.kind === "video").reverse()

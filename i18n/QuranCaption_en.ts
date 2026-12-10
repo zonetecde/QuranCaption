@@ -422,6 +422,18 @@
             <source />
             <translation>Cannot place a subtitle on the selected track. The track is locked.</translation>
         </message>
+        <message id="editor.timeline.quranTrack">
+            <source />
+            <translation>Qur'an</translation>
+        </message>
+        <message id="editor.subtitle.quranTrackRequired">
+            <source />
+            <translation>A recitation project must keep its Qur'an track.</translation>
+        </message>
+        <message id="editor.subtitle.quranTrackUnavailable">
+            <source />
+            <translation>Cannot place this cue. The Qur'an track is locked or already has a cue in this time range.</translation>
+        </message>
         <message id="editor.subtitle.selectedTrackOccupied">
             <source />
             <translation>Cannot place a subtitle on the selected track. Another subtitle overlaps this time range.</translation>

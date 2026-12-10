@@ -12,9 +12,9 @@ QStringList tracksForMove(const QVariantList &tracks, const QString &source, con
 QString offsetTrack(const QVariantList &tracks, const QStringList &sameKindTracks, const QString &previous,
                     qsizetype offset);
 
-/** Finds a lane for the occurrence, adding a new lane when its interval is occupied. */
+/** Finds or creates a free lane. A reserved lane may only be used explicitly and cannot overflow. */
 QString availableTrack(QVariantList &tracks, const QVariantList &clips, const QString &kind,
                        qint64 in, qint64 out, const QString &preferred = {}, const QString &editing = {},
-                       const QString &newTrackId = {});
+                       const QString &newTrackId = {}, const QString &reservedTrackId = {});
 
 }

@@ -66,6 +66,8 @@ bool moveTrack(EditSession &session, const QString &trackId, int direction)
 bool removeTrack(EditSession &session, const QString &trackId)
 {
     auto project = session.currentProject();
+    if (!trackId.isEmpty() && project.value("quranTrackId") == trackId)
+        return session.fail(qtTrId("editor.subtitle.quranTrackRequired"));
     auto tracks = project.value("tracks").toList();
     const qsizetype index = indexOfId(tracks, trackId);
     if (index < 0 || isLocked(tracks, trackId))

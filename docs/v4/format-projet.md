@@ -65,6 +65,11 @@ vides donnent leur forme définitive aux collections.
 
 ## Vocabulaire JSON
 
+Un projet de récitation crée une piste de sous-titres nommée `Qur'an`. Le champ
+`quranTrackId` enregistre son UUID et reste stable lors du renommage ou du déplacement de la piste.
+Les fragments coraniques et les formules de récitation appartiennent exclusivement à cette piste.
+Les autres pistes de sous-titres peuvent accueillir les traductions et les textes indépendants.
+
 Le JSON est encodé en UTF-8. Les objets ont des clés uniques et les tableaux préservent l’ordre. Les
 entiers sur disque sont exacts, avec une valeur absolue au plus égale à 2⁵³−1. Le moteur contrôle
 les calculs en `int64`. Les UUID suivent la forme canonique avec tirets. Toute clé qui ne possède ni

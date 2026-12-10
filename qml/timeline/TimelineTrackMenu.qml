@@ -99,7 +99,7 @@ EditorMenu {
         objectName: "deleteTrackMenuItem"
         text: qsTrId("editor.timeline.deleteTrack")
         shortcutText: trackDeleteKey.nativeText
-        enabled: trackMenu.trackRow >= 0 && !trackMenu.trackLocked
+        enabled: trackMenu.trackRow >= 0 && !trackMenu.trackLocked && !trackMenu.lanes[trackMenu.trackRow].quran
         onTriggered: trackMenu.store.removeTrack(trackMenu.trackHeader.trackId)
     }
 }

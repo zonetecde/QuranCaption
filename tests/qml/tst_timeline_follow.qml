@@ -63,7 +63,6 @@ Item {
             const playhead = findChild(editor, "timelinePlayhead")
             tryVerify(() => slider.visible && slider.width > 0)
             const scale = scroll.pixelsPerSecond
-
             keyClick(Qt.Key_Right)
             compare(playback.positionUs, 3000000)
             fuzzyCompare(scroll.contentX, 3 * scale, 0.5)
@@ -79,12 +78,31 @@ Item {
 
             mouseClick(findChild(editor, "playbackButton"))
             tryVerify(() => playback.positionUs >= 411000)
-            fuzzyCompare(scroll.contentX, playback.positionUs / 1000000 * scale, 0.5)
+            compare(scroll.contentX, 0)
             verify(playhead.visible)
             mouseClick(findChild(editor, "playbackButton"))
+            const pausedPosition = playback.positionUs
             mouseClick(slider, Math.round(slider.width * 0.6), Math.round(slider.height / 2))
             verify(playback.positionUs > 1000000)
-            fuzzyCompare(scroll.contentX, playback.positionUs / 1000000 * scale, 0.5)
+            fuzzyCompare(scroll.contentX, (playback.positionUs - pausedPosition) / 1000000 * scale, 0.5)
+        }
+
+        /** Checks the playback threshold and subsequent pixel-for-pixel follow at two zoom levels. */
+        function test_playbackThreshold() {
+            const scroll = findChild(editor, "timelineScroll")
+            const width = scroll.width - scroll.gutterWidth
+            const anchor = Math.min(width - 1, Math.max(width / 4, scroll.Window.window.width / 2 - 300 - scroll.gutterWidth))
+            for (const zoom of [1, 2]) {
+                scroll.zoomLevel = zoom
+                scroll.contentX = 0
+                playback.playing = true
+                playback.seek((anchor - 2) * 1000000 / scroll.pixelsPerSecond)
+                compare(scroll.contentX, 0)
+                playback.seek((anchor + 32) * 1000000 / scroll.pixelsPerSecond)
+                fuzzyCompare(scroll.contentX, 32, 0.5)
+                playback.playing = false
+            }
+            scroll.zoomLevel = 1
         }
 
         /** Ctrl+wheel preserves the time under the pointer even when the tracks can scroll both ways. */

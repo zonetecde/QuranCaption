@@ -41,7 +41,7 @@ TimelineContextMenus {
         && !(menus.Window.activeFocusItem instanceof TextInput) && !(menus.Window.activeFocusItem instanceof TextEdit)
     Shortcut {
         sequence: menus.deleteSequence
-        enabled: menus.selectedTrackShortcutsEnabled && !menus.selection.selectedTrack?.locked
+        enabled: menus.selectedTrackShortcutsEnabled && !menus.selection.selectedTrack?.locked && !menus.selection.selectedTrack?.quran
         autoRepeat: false
         onActivated: menus.selection.remove()
     }

@@ -11,6 +11,8 @@ private slots:
     void editsSubtitleEdgesWithoutSourceOffsets();
     /** Places recitation cues at the playhead and preserves the exact end of the preceding cue. */
     void authorsRecitationCuesAtPlayhead();
+    /** Keeps recitation cues on the unique Quran lane across authoring and timeline edits. */
+    void reservesQuranTrack();
     /** Reuses an available subtitle track and undoes an automatically created track with its cue. */
     void placesOverlappingSubtitlesOnAvailableTracks();
     /** Places only on the requested track and leaves the project intact on rejection. */

@@ -55,7 +55,13 @@ void ManifestTest::createsAndReopens()
     QCOMPARE(canvas.value("height").toInt(), height);
     QCOMPARE(canvas.value("fpsNum").toInt(), 30);
     QCOMPARE(canvas.value("fpsDen").toInt(), 1);
-    for (const QString &field : {QString("assets"), QString("tracks"), QString("clips")}) {
+    const auto tracks = manifest.value("tracks").toArray();
+    QCOMPARE(tracks.size(), workflow == "recitation" ? 1 : 0);
+    if (workflow == "recitation") {
+        QCOMPARE(tracks.first().toObject().value("id"), manifest.value("quranTrackId"));
+        QCOMPARE(tracks.first().toObject().value("kind").toString(), "subtitle");
+    }
+    for (const QString &field : {QString("assets"), QString("clips")}) {
         QVERIFY(manifest.value(field).isArray());
         QVERIFY(manifest.value(field).toArray().isEmpty());
     }

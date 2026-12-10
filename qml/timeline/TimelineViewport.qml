@@ -39,7 +39,7 @@ Flickable {
     readonly property string projectId: dataModel.project.id || ""
     property string starterProjectId
     readonly property bool fitStarterTracks: Boolean(starterProjectId)
-    onProjectIdChanged: starterProjectId = dataModel.project.revision === 0 && !dataModel.project.tracks?.length ? projectId : ""
+    onProjectIdChanged: starterProjectId = dataModel.project.revision === 0 ? projectId : ""
     readonly property real starterHeight: fitStarterTracks ? rulerHeight + trackGroups.starterHeight + timeScroll.height : 0
     signal renameStarted(TimelineTrackHeader header)
     signal focusRequested()

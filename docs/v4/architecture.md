@@ -24,7 +24,8 @@ a besoin de cette frontière.
 ## Contrats par jalon
 
 - **ProjectDocument** démarre en 01 Socle avec `schemaVersion = 1`, UUID, révision, titre, parcours
-  d’ouverture, canevas et collections vides. En 02 Preuve média, `Asset` contient UUID, chemin
+  d’ouverture et canevas. En récitation, `quranTrackId` désigne la piste réservée créée avec le projet.
+  En 02 Preuve média, `Asset` contient UUID, chemin
   relatif privé, empreinte et flux. Un clip porte son UUID, sa piste, son intervalle projet
   `[inUs,outUs)` et, selon son type, la position source et le flux média ou le texte libre. Les
   jalons suivants activent les formes du [contrat v1](format-projet.md#vocabulaire-json) au moment

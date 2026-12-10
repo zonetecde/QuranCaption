@@ -65,6 +65,11 @@ bool validTimeline(const QJsonObject &project)
         trackKinds.insert(id, kind);
     }
 
+    const bool isRecitation = project.value("initialWorkflow") == recitation;
+    const QString quranTrack = project.value("quranTrackId").toString();
+    if (isRecitation ? trackKinds.value(quranTrack) != "subtitle" : project.contains("quranTrackId"))
+        return false;
+
     QHash<QString, QList<Span>> subtitleSpans;
     QHash<QString, QJsonObject> clips;
     for (const auto &entry : project.value("clips").toArray()) {
@@ -77,7 +82,7 @@ bool validTimeline(const QJsonObject &project)
         if (!registerId(id, ids) || in < 0 || out <= in)
             return false;
         if (kind == "subtitle") {
-            if (!validSubtitle(clip))
+            if (!validSubtitle(clip) || (isRecitation && !fitsRecitationTrack(clip.value("content").toObject(), track == quranTrack)))
                 return false;
             subtitleSpans[track].append({in, out});
         } else {

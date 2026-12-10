@@ -82,7 +82,7 @@ void SubtitleCommandsTest::placesOverlappingSubtitlesOnAvailableTracks()
 {
     QTemporaryDir directory;
     ProjectStore store(directory.path());
-    QVERIFY(store.createProject("Placement", "recitation", "portrait", "notSet"));
+    QVERIFY(store.createProject("Placement", "captionVideo", "portrait", "notSet"));
     const QVariantMap formula{{"kind", "presetFormula"}, {"formulaId", "basmala"}, {"formulaVersion", 1}};
     QVERIFY(!store.appendSubtitleContent(formula, 1000000, 0).isEmpty());
     QVERIFY(store.addTrack("subtitle"));
@@ -120,7 +120,7 @@ void SubtitleCommandsTest::respectsSelectedSubtitleTrack()
 {
     QTemporaryDir directory;
     ProjectStore store(directory.path());
-    QVERIFY(store.createProject("Target", "recitation", "portrait", "notSet"));
+    QVERIFY(store.createProject("Target", "captionVideo", "portrait", "notSet"));
     QVERIFY(store.addTrack("subtitle"));
     QVERIFY(store.addTrack("audio"));
     const auto audio = store.currentProject().value("tracks").toList().last().toMap().value("id").toString();

@@ -59,7 +59,7 @@ QVariantMap readV1Manifest(const QByteArray &contents, const QString &id, QStrin
     // Drop the retired creation field from the in-memory manifest of earlier v1 projects.
     manifest.remove("presetId");
     static const QSet<QString> supportedKeys{"schemaVersion", "id", "revision", "title", "initialWorkflow",
-                                             "projectStatus", "canvas", "assets", "tracks", "clips", "avLinks", "markers"};
+                                             "projectStatus", "canvas", "assets", "tracks", "clips", "avLinks", "markers", "quranTrackId"};
     for (auto entry = manifest.constBegin(); entry != manifest.constEnd(); ++entry) {
         if (!supportedKeys.contains(entry.key())) {
             error = qtTrId("project.error.unsupportedFeatures");
@@ -78,12 +78,12 @@ QVariantMap readV1Manifest(const QByteArray &contents, const QString &id, QStrin
         return {};
     }
 
+    manifest["initialWorkflow"] = workflowId;
     if (!validTimeline(manifest)) {
         error = qtTrId("project.error.invalidManifest");
         return {};
     }
 
-    manifest["initialWorkflow"] = workflowId;
     manifest["projectStatus"] = statusId;
     return manifest.toVariantMap();
 }

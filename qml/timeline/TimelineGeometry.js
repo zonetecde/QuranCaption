@@ -21,6 +21,20 @@ function pixelsToTime(pixels, pixelsPerSecond) {
 }
 
 /**
+ * Follows playback at the V3 reading position once the playhead reaches it.
+ * @param {number} x Playhead position in pixels from time zero.
+ * @param {Object} viewport Timeline viewport with a fixed track header.
+ * @param {number} windowWidth Width of the editor window in logical pixels.
+ * @returns {number} Requested horizontal scroll offset.
+ */
+function playbackScrollX(x, viewport, windowWidth) {
+    const width = viewport.width - viewport.gutterWidth
+    const anchor = Math.min(width - 1, Math.max(width / 4, windowWidth / 2 - 300 - viewport.gutterWidth))
+    const offset = x - viewport.contentX
+    return offset >= 0 && offset <= anchor ? viewport.contentX : x - anchor
+}
+
+/**
  * Finds the nearest marker or clip edge in the requested direction.
  * @param {Array<Object>} markers Markers in the project.
  * @param {Array<Object>} clips Clips in the project.

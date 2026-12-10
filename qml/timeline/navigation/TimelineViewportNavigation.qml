@@ -19,8 +19,9 @@ QtObject {
         if (!Number.isFinite(previousUs) || seekingInTimeline || !timeline.visible || timeline.moving
                 || timeline.dropGesture.draft || interaction.trimClipIds.length || timeline.width <= timeline.gutterWidth)
             return
-        const anchor = zoomAnchor(previousUs) - timeline.gutterWidth
-        scrollTo(TimelineGeometry.timeToPixels(playheadUs, timeline.pixelsPerSecond) - anchor)
+        const x = TimelineGeometry.timeToPixels(playheadUs, timeline.pixelsPerSecond)
+        scrollTo(preview.playing ? TimelineGeometry.playbackScrollX(x, timeline, timeline.Window.window?.width ?? timeline.width)
+                                 : x - (zoomAnchor(previousUs) - timeline.gutterWidth))
     }
 
     /**

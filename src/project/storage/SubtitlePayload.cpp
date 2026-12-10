@@ -32,6 +32,17 @@ bool validLanguage(const QString &tag)
     return language.match(tag).hasMatch();
 }
 
+bool fitsRecitationTrack(const QJsonObject &content, bool quranTrack)
+{
+    const auto kind = content.value("kind").toString();
+    if (quranTrack || kind != "structuredTranscript")
+        return isRecitationContent(kind) == quranTrack;
+    const auto blocks = content.value("blocks").toArray();
+    return std::none_of(blocks.begin(), blocks.end(), [](const QJsonValue &block) {
+        return isRecitationContent(block.toObject().value("kind").toString());
+    });
+}
+
 bool validSubtitle(const QJsonObject &clip)
 {
     const auto content = clip.value("content").toObject();

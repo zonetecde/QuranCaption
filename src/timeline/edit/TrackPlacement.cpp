@@ -29,7 +29,7 @@ QString offsetTrack(const QVariantList &tracks, const QStringList &sameKindTrack
 
 QString availableTrack(QVariantList &tracks, const QVariantList &clips, const QString &kind,
                        qint64 in, qint64 out, const QString &preferred, const QString &editing,
-                       const QString &newTrackId)
+                       const QString &newTrackId, const QString &reservedTrackId)
 {
     QSet<QString> occupied;
     for (const auto &entry : clips) {
@@ -42,10 +42,12 @@ QString availableTrack(QVariantList &tracks, const QVariantList &clips, const QS
     if (!preferredTrack.isEmpty() && preferredTrack.value("kind").toString() == kind
         && !occupied.contains(preferred) && !preferredTrack.value("locked").toBool())
         return preferred;
+    if (!reservedTrackId.isEmpty() && preferred == reservedTrackId)
+        return {};
     for (const auto &entry : std::as_const(tracks)) {
         const auto track = entry.toMap();
         const QString id = track.value("id").toString();
-        if (track.value("kind").toString() == kind && !occupied.contains(id) && !track.value("locked").toBool())
+        if (id != reservedTrackId && track.value("kind").toString() == kind && !occupied.contains(id) && !track.value("locked").toBool())
             return id;
     }
     const QString id = newTrackId.isEmpty() ? newId() : newTrackId;

@@ -60,7 +60,12 @@ QVariantList pasteClips(EditSession &session, const QVariantMap &clipboard, qint
         clip["id"] = id;
         clip["inUs"] = start;
         clip["outUs"] = end;
-        clip["trackId"] = availableTrack(tracks, clips, kind, start, end, track);
+        const auto destination = availableTrack(tracks, clips, kind, start, end, track, {}, {}, project.value("quranTrackId").toString());
+        if (destination.isEmpty()) {
+            session.setErrorMessage(qtTrId("editor.subtitle.quranTrackUnavailable"));
+            return {};
+        }
+        clip["trackId"] = destination;
         clips.append(clip);
         ids.append(id);
     }

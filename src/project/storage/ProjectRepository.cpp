@@ -55,11 +55,18 @@ QVariantMap ProjectRepository::create(const QString &title, const QString &workf
     const QString id = newId();
     const QJsonObject canvas{{"width", orientation == "landscape" ? 1920 : 1080},
                              {"height", orientation == "portrait" ? 1920 : 1080}, {"fpsNum", 30}, {"fpsDen", 1}};
-    const QJsonObject manifest{
+    QJsonObject manifest{
         {"schemaVersion", 1}, {"id", id}, {"revision", 0}, {"title", name}, {"initialWorkflow", workflow},
         {"projectStatus", status}, {"canvas", canvas},
         {"assets", QJsonArray{}}, {"tracks", QJsonArray{}}, {"clips", QJsonArray{}},
     };
+
+    if (workflow == recitation) {
+        const QString trackId = newId();
+        manifest["quranTrackId"] = trackId;
+        manifest["tracks"] = QJsonArray{QJsonObject{{"id", trackId}, {"kind", "subtitle"},
+                                                   {"name", qtTrId("editor.timeline.quranTrack")}}};
+    }
 
     if (!m_directory.mkpath(QStringLiteral(".")) || !m_directory.mkdir(id))
         return creationError(error, qtTrId("project.error.createFolder"));

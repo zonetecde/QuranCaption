@@ -1,6 +1,5 @@
 #include "ProjectStore.h"
 #include "timeline/edit/DropCommands.h"
-#include "timeline/edit/TrackPlacement.h"
 #include "timeline/tracks/TrackCommands.h"
 #include "timeline/markers/MarkerCommands.h"
 #include "timeline/edit/ClipTrim.h"
@@ -71,12 +70,8 @@ qint64 ProjectStore::subtitleAppendStart() const
 QString ProjectStore::previewSubtitleTrack(qint64 inUs, qint64 outUs, const QString &selectedTrackId) const
 {
     const auto project = currentProject();
-    if (project.isEmpty() || inUs < 0 || outUs <= inUs)
-        return {};
     auto tracks = project.value("tracks").toList();
-    const auto id = ProjectData::availableTrack(tracks, project.value("clips").toList(), "subtitle",
-                                                inUs, outUs, selectedTrackId, {}, "draft-subtitle-track");
-    return selectedTrackId.isEmpty() || id == selectedTrackId ? id : QString{};
+    return ProjectData::subtitlePlacement(project, tracks, inUs, outUs, selectedTrackId, {}, "draft-subtitle-track");
 }
 
 QString ProjectStore::appendSubtitleContent(const QVariantMap &content, qint64 endUs, qint64 markedStartUs, const QString &selectedTrackId)

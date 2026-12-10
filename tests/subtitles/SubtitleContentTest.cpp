@@ -60,6 +60,40 @@ void SubtitleCommandsTest::savesOfflineVerseAndFormula()
     QCOMPARE(text, verse.value("text").toString().section(' ', 0, 1));
 }
 
+void SubtitleCommandsTest::reservesQuranTrack()
+{
+    QTemporaryDir directory;
+    ProjectStore store(directory.path());
+    QVERIFY(store.createProject("Quran", "recitation", "portrait", "notSet"));
+    const auto quran = store.currentProject().value("quranTrackId").toString();
+    QVERIFY(!quran.isEmpty());
+    QCOMPARE(store.trackName(quran), qtTrId("editor.timeline.quranTrack"));
+    QVERIFY(store.addTrack("subtitle"));
+    const auto other = store.currentProject().value("tracks").toList().last().toMap().value("id").toString();
+    QVERIFY(store.moveTrack(quran, -1));
+    QCOMPARE(store.previewSubtitleTrack(0, 1000000, other), quran);
+    const QVariantMap formula{{"kind", "presetFormula"}, {"formulaId", "basmala"}, {"formulaVersion", 1}};
+    const auto id = store.appendSubtitleContent(formula, 1000000, 0, other);
+    QVERIFY(!id.isEmpty());
+    const auto before = store.currentProject();
+    QCOMPARE(before.value("clips").toList().first().toMap().value("trackId").toString(), quran);
+    QCOMPARE(store.subtitleAppendStart(), 1000000);
+    QVERIFY(store.previewSubtitleTrack(0, 1000000, other).isEmpty());
+    QVERIFY(store.appendSubtitleContent(formula, 1000000, 0, other).isEmpty());
+    QVERIFY(store.previewDrop(id, false, 0, other, {}).isEmpty());
+    QVERIFY(store.previewDrop(id, false, 0, {}, "subtitleAbove").isEmpty());
+    QVERIFY(!store.moveClip(id, 0, other));
+    QVERIFY(store.duplicateClips({id}, 0).isEmpty());
+    QVERIFY(!store.removeTrack(quran));
+    QCOMPARE(store.currentProject(), before);
+    QVERIFY(!store.duplicateClips({id}, 1000000).isEmpty());
+    QVERIFY(store.undo());
+    QCOMPARE(store.currentProject().value("clips"), before.value("clips"));
+    QVERIFY(store.setTrackLocked(quran, true));
+    QVERIFY(store.previewSubtitleTrack(1000000, 2000000, other).isEmpty());
+    QVERIFY(store.appendSubtitleContent(formula, 2000000, 1000000, other).isEmpty());
+}
+
 void SubtitleCommandsTest::roundTripsTranscriptBlocks()
 {
     QTemporaryDir directory;

@@ -39,11 +39,12 @@ MovePlan planMove(const QVariantMap &project, const QString &clipId, qint64 inUs
 
     QHash<QString, QVariantMap> moved;
     OverwriteSpans overwritten;
+    const auto quranTrack = project.value("quranTrackId").toString();
     for (const qsizetype i : targets) {
         auto clip = clips[i].toMap();
         const QString previous = clip.value("trackId").toString();
         const QString destination = offsetTrack(tracks, sameKindTracks, previous, trackDelta);
-        if (destination.isEmpty())
+        if (destination.isEmpty() || (previous == quranTrack) != (destination == quranTrack))
             return {};
         const auto interval = ClipInterval::fromClip(clip);
         const qint64 in = interval.in + delta;

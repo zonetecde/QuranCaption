@@ -20,7 +20,7 @@ Item {
 
     readonly property var placement: gesture.placement
     readonly property var projected: Array.from(placement?.clips || [])
-    readonly property var addedLanes: gesture.trackLayout ? visualLanes.filter(
+    readonly property var addedLanes: gesture.trackLayout || dataModel.draftNeedsLane ? visualLanes.filter(
         lane => lane.id && !dataModel.lanes.some(existing => existing.id === lane.id)) : []
     readonly property var projectedById: {
         const byId = Object.create(null)
@@ -59,7 +59,8 @@ Item {
             width: movePreview.width
             height: modelData.height
             color: movePreview.theme.surface
-            border.color: movePreview.theme.accent
+            border.color: !movePreview.gesture.draft && modelData.id === movePreview.dataModel.draftTrackId
+                ? movePreview.theme.subtitleTarget : movePreview.theme.accent
 
             Label {
                 anchors.verticalCenter: parent.verticalCenter
@@ -67,7 +68,7 @@ Item {
                 rightPadding: 4
                 width: movePreview.gutterWidth
                 elide: Text.ElideRight
-                color: movePreview.theme.accent
+                color: addedTrack.border.color
                 text: qsTrId("editor.timeline.newTrack").arg(addedTrack.modelData.label)
             }
         }
@@ -82,36 +83,54 @@ Item {
         Repeater {
             model: movePreview.projected.filter(clip => movePreview.visualLanes.some(lane => lane.id === clip.trackId)
                 && movePreview.changed(movePreview.dataModel.clipsById[clip.id], clip))
-            ClipVisual {
-                id: ghost
-                required property var modelData
-                readonly property var row: movePreview.visualLanes.find(lane => lane.id === modelData.trackId)
-                readonly property bool moving: Array.from(movePreview.placement?.movingIds || []).includes(modelData.id)
-                objectName: "movePreview-" + modelData.id
-                visible: Boolean(row)
-                opacity: row?.outputEnabled === false ? 0.42 : 1
-                x: -movePreview.viewport.contentX + TimelineGeometry.timeToPixels(modelData.inUs, pixelsPerSecond)
-                y: (row?.top ?? 0) + 3
-                height: row ? row.height - 6 : 0
-                highlighted: moving
-
-                clipData: modelData
-                kind: row?.kind || ""
-                theme: movePreview.theme
-                assetName: movePreview.dataModel.clipName(modelData)
-                sourceDurationUs: movePreview.dataModel.sourceDuration(modelData)
-                timelineMedia: movePreview.media
-                clipStartUs: modelData.inUs
-                clipEndUs: modelData.outUs
-                sourceStartUs: modelData.sourceInUs || 0
-                viewportStartUs: TimelineGeometry.pixelsToTime(movePreview.viewport.contentX, pixelsPerSecond)
-                viewportEndUs: TimelineGeometry.pixelsToTime(movePreview.viewport.contentX
-                    + movePreview.width - movePreview.gutterWidth, pixelsPerSecond)
-                pixelsPerSecond: movePreview.pixelsPerSecond
-                mediaInViewport: kind !== "subtitle" && visible
-                allowMediaRequests: Boolean(movePreview.gesture.draft?.fromBin) && moving
-                labelMargin: 6
+            ProjectedClip {}
+        }
+        Loader {
+            active: !movePreview.gesture.draft && Boolean(movePreview.dataModel.draftTrackId)
+                && movePreview.visualLanes.some(lane => lane.id === movePreview.dataModel.draftTrackId)
+            sourceComponent: ProjectedClip {
+                objectName: "subtitleDraftPreview"
+                readonly property string targetTrackId: movePreview.dataModel.draftTrackId
+                onTargetTrackIdChanged: Qt.callLater(revealTarget)
+                /** Reveals the current target after its projected lane has been laid out. */
+                function revealTarget() {
+                    if (visible && row && targetTrackId)
+                        movePreview.viewport.navigation.revealTrack(targetTrackId)
+                }
+                modelData: ({ trackId: movePreview.dataModel.draftTrackId, inUs: movePreview.viewport.nextSubtitleStartUs,
+                    outUs: Math.round(movePreview.viewport.preview.positionUs) })
+                opacity: 0.55
+                assetName: movePreview.dataModel.draftText
             }
+        }
+        component ProjectedClip: ClipVisual {
+            required property var modelData
+            readonly property var row: movePreview.visualLanes.find(lane => lane.id === modelData.trackId)
+            readonly property bool moving: Array.from(movePreview.placement?.movingIds || []).includes(modelData.id)
+            objectName: "movePreview-" + modelData.id
+            visible: Boolean(row)
+            opacity: row?.outputEnabled === false ? 0.42 : 1
+            x: -movePreview.viewport.contentX + TimelineGeometry.timeToPixels(modelData.inUs, pixelsPerSecond)
+            y: (row?.top ?? 0) + 3
+            height: row ? row.height - 6 : 0
+            highlighted: moving
+
+            clipData: modelData
+            kind: row?.kind || ""
+            theme: movePreview.theme
+            assetName: movePreview.dataModel.clipName(modelData)
+            sourceDurationUs: movePreview.dataModel.sourceDuration(modelData)
+            timelineMedia: movePreview.media
+            clipStartUs: modelData.inUs
+            clipEndUs: modelData.outUs
+            sourceStartUs: modelData.sourceInUs || 0
+            viewportStartUs: TimelineGeometry.pixelsToTime(movePreview.viewport.contentX, pixelsPerSecond)
+            viewportEndUs: TimelineGeometry.pixelsToTime(movePreview.viewport.contentX
+                + movePreview.width - movePreview.gutterWidth, pixelsPerSecond)
+            pixelsPerSecond: movePreview.pixelsPerSecond
+            mediaInViewport: kind !== "subtitle" && visible
+            allowMediaRequests: Boolean(movePreview.gesture.draft?.fromBin) && moving
+            labelMargin: 6
         }
     }
 }

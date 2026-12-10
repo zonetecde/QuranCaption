@@ -93,6 +93,21 @@ QStringList verseWords(int surah, int ayah, const QString &corpusVersion)
     return words;
 }
 
+QVariantList wordAnnotations(int surah, int ayah, qsizetype wordCount)
+{
+    QVariantList annotations;
+    const auto units = historicalChapter(surah).value(QString::number(ayah)).toObject().value("w").toArray();
+    if (units.size() != wordCount)
+        return {};
+    annotations.reserve(units.size());
+    for (const auto &unit : units) {
+        const auto word = unit.toObject();
+        annotations.append(QVariantMap{{"translation", word.value("e").toString()},
+                                       {"transliteration", word.value("d").toString()}});
+    }
+    return annotations;
+}
+
 QVariantList chapters()
 {
     /** Maps the original chapter metadata to the fields consumed by the editor. */

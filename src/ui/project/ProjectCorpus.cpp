@@ -19,5 +19,5 @@ QVariantList ProjectStore::subtitleFormulas() const
 }
 QString ProjectStore::subtitleText(const QVariantMap &content) const
 {
-    return QuranText::isSilence(content) ? qtTrId("editor.subtitle.formula.silence") : QuranText::resolve(content);
+    return QuranText::resolve(content);
 }

@@ -55,7 +55,6 @@ EditorPanel {
             Button {
                 objectName: "editSubtitleTranslationButton"
                 enabled: workspace.selectionEditable && Boolean(workspace.subtitle)
-                    && workspace.subtitle?.content?.formulaId !== "silence"
                 text: qsTrId("editor.subtitle.translation")
                 onClicked: dialog.openFor(workspace.subtitle)
             }

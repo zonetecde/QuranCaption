@@ -12,6 +12,7 @@ La V4 démarre avec une fenêtre Qt Quick en C++ et QML.
 ## Compilation sur Windows
 
 Dans VS Code, ouvrir le dossier QuranCaption et choisir un profil dans **Exécuter et déboguer**.
+Les deux profils ferment d’abord l’instance de développement de ce dossier pour libérer son exécutable.
 
 - **Quran Caption — QML direct** avec **Ctrl+F5** compile les changements puis lance
   l’application sans débogueur. Laisser la fenêtre ouverte et enregistrer les fichiers QML ou
@@ -49,11 +50,12 @@ ouvre le menu **Unlink**. Espace lance ou met en pause la lecture. Entrée insè
 
 Dans **Subtitles Editor**, placez le curseur à la fin de la phrase. Pour une récitation,
 choisissez une sourate et un verset, puis utilisez ↑ et ↓ pour ajuster la sélection de mots.
-Entrée ajoute le sous-titre. **Presets** propose entre autres la basmala (B), l’istiʿādha (A)
-et le silence (S). Dans un projet vidéo à sous-titrer, composez un sous-titre avec du texte,
+Entrée ajoute le sous-titre. **Presets** propose entre autres la basmala (B) et l’istiʿādha (A).
+Dans un projet vidéo à sous-titrer, composez un sous-titre avec du texte,
 des citations et des passages coraniques. **Import SRT** ajoute une piste éditable.
 
-Les nouveaux sous-titres commencent à la fin du précédent. Maj+I mémorise un début différent.
+Les nouveaux sous-titres commencent à la fin du précédent. Après une pause, appuyez sur **S**
+(**Mark Next Subtitle Start**) pour marquer le début du prochain sous-titre au curseur et laisser un vide.
 Dans **Translations**, sélectionnez un sous-titre dans la timeline pour éditer ses traductions.
 Dans **Navigation**, M ouvre les repères et Alt+← ou Alt+→ saute au repère ou à la coupe voisine.
 I et O marquent une plage temporaire.

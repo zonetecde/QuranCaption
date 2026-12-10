@@ -18,23 +18,12 @@ Flow {
     property bool phoneCaptions: false
     required property Item submitDock
 
-    readonly property alias menuVisible: presets.visible
+    readonly property bool menuVisible: presets.visible || actionMenu.visible
 
     signal importRequested()
 
     Shortcut {
-        sequence: "Up"
-        enabled: actions.keyboardActive && actions.draftState.recitation
-        onActivated: actions.words.selectNextWord()
-    }
-
-    Shortcut {
-        sequence: "Down"
-        enabled: actions.keyboardActive && actions.draftState.recitation
-        onActivated: actions.words.selectPreviousWord()
-    }
-
-    Shortcut {
+        id: submitShortcut
         sequences: ["Return", "Enter"]
         enabled: actions.keyboardActive && actions.draftState.canSave
         autoRepeat: false
@@ -43,37 +32,14 @@ Flow {
 
     Shortcut {
         id: markStartShortcut
-        sequence: "Shift+I"
+        sequence: "S"
         enabled: actions.keyboardActive && !actions.draftState.editing
         autoRepeat: false
         onActivated: markStart.clicked()
     }
 
-    Shortcut {
-        id: silence
-        sequence: "S"
-        enabled: actions.keyboardActive && actions.draftState.recitation
-        autoRepeat: false
-        onActivated: actions.draftState.submitPreset("silence")
-    }
-
-    Shortcut {
-        id: basmala
-        sequence: "B"
-        enabled: actions.keyboardActive && actions.draftState.recitation
-        autoRepeat: false
-        onActivated: actions.draftState.submitPreset("basmala")
-    }
-
-    Shortcut {
-        id: istiadha
-        sequence: "A"
-        enabled: actions.keyboardActive && actions.draftState.recitation
-        autoRepeat: false
-        onActivated: actions.draftState.submitPreset("istiadha")
-    }
-
     Layout.fillWidth: true
+    Layout.minimumWidth: 0
     spacing: phoneCaptions ? 2 : 6
 
     component CaptionAction: Button {
@@ -89,26 +55,57 @@ Flow {
         objectName: "subtitlePresetButton"
         visible: actions.draftState.recitation
         text: qsTrId("editor.subtitle.presets")
-        onClicked: presets.open()
+        onClicked: presets.visible ? presets.close() : presets.open()
 
         EditorMenu {
             id: presets
             y: presetButton.height
             theme: actions.theme
+            showShortcuts: true
+            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
 
             Instantiator {
                 model: actions.draftState.recitation ? actions.draftState.store.subtitleFormulas?.() || [] : []
                 delegate: EditorMenu.Command {
                     required property var modelData
+                    id: preset
                     text: modelData.name
-                    shortcutText: modelData.id === "silence" ? silence.nativeText
-                        : modelData.id === "basmala" ? basmala.nativeText
-                            : modelData.id === "istiadha" ? istiadha.nativeText : ""
+                    shortcutText: presetKey.nativeText
+                    Shortcut {
+                        id: presetKey
+                        sequence: ({ basmala: "B", istiadha: "A" })[preset.modelData.id] ?? ""
+                        enabled: actions.keyboardActive && actions.draftState.recitation
+                        autoRepeat: false
+                        onActivated: preset.triggered()
+                    }
                     onTriggered: actions.draftState.submitPreset(modelData.id)
                 }
                 onObjectAdded: (index, item) => presets.insertItem(index, item)
                 onObjectRemoved: (index, item) => presets.removeItem(item)
             }
+        }
+    }
+
+    CaptionAction {
+        id: actionButton
+        objectName: "subtitleActionsButton"
+        visible: actions.draftState.recitation
+        text: qsTrId("editor.subtitle.actions")
+        onClicked: actionMenu.visible ? actionMenu.close() : actionMenu.open()
+
+        SubtitleActionsMenu {
+            id: actionMenu
+            objectName: "subtitleActionsMenu"
+            y: actionButton.height
+            theme: actions.theme
+            selection: actions.words.wordSelection
+            keyboardActive: actions.keyboardActive && actions.draftState.recitation
+            markButton: markStart
+            markKey: markStartShortcut.nativeText
+            submitKey: submitShortcut.nativeText
+            submitButton: submitActions.submitButton
+            cancelButton: submitActions.cancelButton
+            editButton: editSelected
         }
     }
 
@@ -123,6 +120,7 @@ Flow {
     }
 
     CaptionAction {
+        id: editSelected
         objectName: "editSelectedSubtitleButton"
         visible: actions.selectionEditable && Boolean(actions.subtitle)
             && (actions.draftState.recitation
@@ -141,7 +139,10 @@ Flow {
     }
 
     SubtitleSubmitActions {
+        id: submitActions
         parent: actions.phoneCaptions ? actions : actions.submitDock
+        Layout.alignment: Qt.AlignRight | Qt.AlignTop
+        layoutDirection: phoneCaptions ? Qt.LeftToRight : Qt.RightToLeft
         draftState: actions.draftState
         theme: actions.theme
         phoneCaptions: actions.phoneCaptions

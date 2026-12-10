@@ -23,7 +23,7 @@ QList<QVariantMap> outputCues(const QVariantMap &project)
     const auto projectClips = project.value("clips").toList();
     for (const QVariant &entry : projectClips) {
         const auto clip = entry.toMap();
-        if (tracks.contains(clip.value("trackId").toString()) && !QuranText::isSilence(clip.value("content").toMap()))
+        if (tracks.contains(clip.value("trackId").toString()))
             cues.append(clip);
     }
     return cues;

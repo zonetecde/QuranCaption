@@ -32,10 +32,15 @@ set(editor_qml
     qml/export/ExportWorkspace.qml
     qml/Main.qml
     qml/subtitles/QuranWordPicker.qml
+    qml/subtitles/SubtitleReadingSession.qml
+    qml/subtitles/SubtitleReadingSettings.qml
+    qml/subtitles/recitation/WordTile.qml
     qml/subtitles/recitation/VerseSelector.qml
+    qml/subtitles/recitation/SurahPicker.qml
     qml/subtitles/recitation/WordGrid.qml
     qml/subtitles/recitation/WordSelection.qml
     qml/subtitles/SubtitleActions.qml
+    qml/subtitles/SubtitleActionsMenu.qml
     qml/subtitles/SubtitleDraft.qml
     qml/subtitles/SubtitleFileDialog.qml
     qml/subtitles/SubtitleSubmitActions.qml

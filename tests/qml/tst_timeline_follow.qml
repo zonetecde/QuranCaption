@@ -38,7 +38,8 @@ Item {
         preview: playback
         project: ({
             id: "p", title: "Test", canvas: { width: 1280, height: 720 },
-            tracks: [{ id: "v", kind: "video" }],
+            tracks: [{ id: "v", kind: "video" },
+                ...Array.from({ length: 10 }, (_, i) => ({ id: "a" + i, kind: "audio" }))],
             clips: [{ id: "c", trackId: "v", inUs: 0, outUs: 120000000 }]
         })
     }
@@ -84,6 +85,26 @@ Item {
             mouseClick(slider, Math.round(slider.width * 0.6), Math.round(slider.height / 2))
             verify(playback.positionUs > 1000000)
             fuzzyCompare(scroll.contentX, playback.positionUs / 1000000 * scale, 0.5)
+        }
+
+        /** Ctrl+wheel preserves the time under the pointer even when the tracks can scroll both ways. */
+        function test_zoomOverScrollableTracks() {
+            const scroll = findChild(editor, "timelineScroll")
+            const audio = scroll.groupFor("audio")
+            const x = Math.round(scroll.gutterWidth + (scroll.width - scroll.gutterWidth) * 0.7)
+            const y = Math.floor(audio.height / 2)
+            scroll.contentX = 120
+            audio.contentY = 50
+            verify(audio.contentHeight - audio.height > audio.contentY)
+            const anchorUs = scroll.timeAt(scroll.contentX + x)
+            const initialZoom = scroll.zoomLevel
+            for (const [delta, factor] of [[-120, 0.8], [120, 1]]) {
+                mouseWheel(audio, x, y, 0, delta, Qt.NoButton, Qt.ControlModifier)
+                fuzzyCompare(scroll.zoomLevel, initialZoom * factor, 0.001)
+                fuzzyCompare(scroll.timeAt(scroll.contentX + x), anchorUs, 500000 / scroll.pixelsPerSecond)
+                compare(audio.contentY, 50)
+                verify(!audio.moving)
+            }
         }
 
         /** Keeps the local ruler drag stable and recenters after browsing away. */

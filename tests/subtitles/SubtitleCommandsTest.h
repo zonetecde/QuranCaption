@@ -11,6 +11,10 @@ private slots:
     void editsSubtitleEdgesWithoutSourceOffsets();
     /** Places recitation cues at the playhead and preserves the exact end of the preceding cue. */
     void authorsRecitationCuesAtPlayhead();
+    /** Reuses an available subtitle track and undoes an automatically created track with its cue. */
+    void placesOverlappingSubtitlesOnAvailableTracks();
+    /** Places only on the requested track and leaves the project intact on rejection. */
+    void respectsSelectedSubtitleTrack();
     /** Round-trips an offline verse reference and an unnumbered formula beside free text. */
     void savesOfflineVerseAndFormula();
     /** Keeps Minbar blocks ordered and editable after reopening, and rejects broken references. */

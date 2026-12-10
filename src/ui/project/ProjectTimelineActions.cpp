@@ -1,5 +1,6 @@
 #include "ProjectStore.h"
 #include "timeline/edit/DropCommands.h"
+#include "timeline/edit/TrackPlacement.h"
 #include "timeline/tracks/TrackCommands.h"
 #include "timeline/markers/MarkerCommands.h"
 #include "timeline/edit/ClipTrim.h"
@@ -67,8 +68,19 @@ QString ProjectStore::saveSubtitle(const QString &clipId, const QString &text, q
 qint64 ProjectStore::subtitleAppendStart() const
 { return ProjectData::subtitleAppendStart(m_session); }
 
-QString ProjectStore::appendSubtitleContent(const QVariantMap &content, qint64 endUs, qint64 markedStartUs)
-{ return ProjectData::appendSubtitleContent(m_session, content, endUs, markedStartUs); }
+QString ProjectStore::previewSubtitleTrack(qint64 inUs, qint64 outUs, const QString &selectedTrackId) const
+{
+    const auto project = currentProject();
+    if (project.isEmpty() || inUs < 0 || outUs <= inUs)
+        return {};
+    auto tracks = project.value("tracks").toList();
+    const auto id = ProjectData::availableTrack(tracks, project.value("clips").toList(), "subtitle",
+                                                inUs, outUs, selectedTrackId, {}, "draft-subtitle-track");
+    return selectedTrackId.isEmpty() || id == selectedTrackId ? id : QString{};
+}
+
+QString ProjectStore::appendSubtitleContent(const QVariantMap &content, qint64 endUs, qint64 markedStartUs, const QString &selectedTrackId)
+{ return ProjectData::appendSubtitleContent(m_session, content, endUs, markedStartUs, selectedTrackId); }
 
 QString ProjectStore::saveSubtitleContent(const QString &clipId, const QVariantMap &content, qint64 inUs, qint64 outUs)
 { return ProjectData::saveSubtitleContent(m_session, clipId, content, inUs, outUs); }

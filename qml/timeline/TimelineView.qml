@@ -34,6 +34,7 @@ EditorPanel {
     property bool clipboardShortcutsEnabled: true
     property alias clipClipboard: actions.clipClipboard
     property real nextSubtitleStartUs: -1
+    property alias subtitleDraft: dataModel.subtitleDraft
     property alias rangeInUs: layout.rangeInUs
     property alias rangeOutUs: layout.rangeOutUs
     readonly property string projectId: project.id || ""
@@ -46,6 +47,7 @@ EditorPanel {
         selection.clear()
     }
     readonly property bool hasClipSelection: selection.clipIds.length > 0
+    readonly property string selectedTrackId: selection.selectedTrack?.id ?? ""
     readonly property bool selectionEditable: hasClipSelection && (typeof store.canEditClips !== "function"
         || store.canEditClips(selection.clipIds))
     readonly property string clipLinkAction: selection.linkAction
@@ -91,10 +93,7 @@ EditorPanel {
     readonly property var dropAsset: interaction.dropAsset
     readonly property var cancelAssetDrop: interaction.cancelAssetDrop
     readonly property var addTrack: timeline.navigation.addTrack
-    /**
-     * Selects the cue just saved by the subtitles workspace.
-     * @param {string} clipId The saved occurrence ID.
-     */
+    /** @param {string} clipId The newly saved cue to select and reveal. */
     function selectSubtitle(clipId) {
         selection.select(clipId, false, false)
         Qt.callLater(timeline.navigation.revealTrack, dataModel.clipsById[clipId]?.trackId)
@@ -103,6 +102,8 @@ EditorPanel {
         id: dataModel
         store: view.store
         project: view.project
+        draftTrackId: subtitleDraft && project && view.nextSubtitleStartUs >= 0 && view.preview.positionUs > view.nextSubtitleStartUs
+            ? store.previewSubtitleTrack?.(view.nextSubtitleStartUs, Math.round(view.preview.positionUs), view.selectedTrackId) ?? "" : ""
         assets: view.assets
         canvas: view.canvas
     }
@@ -116,7 +117,6 @@ EditorPanel {
         dataModel: dataModel
         selection: selection
     }
-
     TimelineClipActions {
         id: actions
         store: view.store

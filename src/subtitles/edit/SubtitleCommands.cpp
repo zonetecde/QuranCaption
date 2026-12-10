@@ -3,12 +3,13 @@
 #include "project/document/TimelineQueries.h"
 #include "project/storage/SubtitlePayload.h"
 #include "subtitles/corpus/QuranText.h"
+#include "timeline/edit/TrackPlacement.h"
 
 #include <QJsonObject>
 
 namespace ProjectData {
 
-/** Finds the track used by both authoring workflows for new cues. */
+/** Finds the reference track for the default start of an unmarked cue. */
 static QString primarySubtitleTrack(const QVariantList &tracks)
 {
     for (const QVariant &entry : tracks) {
@@ -40,17 +41,19 @@ qint64 subtitleAppendStart(const EditSession &session)
     return endUs;
 }
 
-QString appendSubtitleContent(EditSession &session, const QVariantMap &content, qint64 endUs, qint64 markedStartUs)
+QString appendSubtitleContent(EditSession &session, const QVariantMap &content, qint64 endUs, qint64 markedStartUs,
+                              const QString &selectedTrackId)
 {
     const qint64 startUs = markedStartUs >= 0 ? markedStartUs : subtitleAppendStart(session);
     if (endUs <= startUs) {
         session.setErrorMessage(qtTrId("editor.subtitle.playheadAfterStart"));
         return {};
     }
-    return saveSubtitleContent(session, {}, content, startUs, endUs);
+    return saveSubtitleContent(session, {}, content, startUs, endUs, selectedTrackId);
 }
 
-QString saveSubtitleContent(EditSession &session, const QString &clipId, const QVariantMap &content, qint64 inUs, qint64 outUs)
+QString saveSubtitleContent(EditSession &session, const QString &clipId, const QVariantMap &content, qint64 inUs, qint64 outUs,
+                            const QString &selectedTrackId)
 {
     auto project = session.currentProject();
     auto clips = project.value("clips").toList();
@@ -70,37 +73,34 @@ QString saveSubtitleContent(EditSession &session, const QString &clipId, const Q
         return {};
     }
 
-    if (!QuranText::isSilence(content) && QuranText::resolve(content).trimmed().isEmpty()) {
+    if (QuranText::resolve(content).trimmed().isEmpty()) {
         session.setErrorMessage(qtTrId("editor.subtitle.unavailable"));
         return {};
     }
 
-    if (index < 0) {
-        auto tracks = project.value("tracks").toList();
-        QString trackId = primarySubtitleTrack(tracks);
-        if (trackId.isEmpty()) {
-            trackId = newId();
-            tracks.append(QVariantMap{{"id", trackId}, {"kind", "subtitle"}});
-            project["tracks"] = std::move(tracks);
+    auto tracks = project.value("tracks").toList();
+    QString trackId = index < 0 ? selectedTrackId : clip.value("trackId").toString();
+    if (trackId.isEmpty()) {
+        trackId = availableTrack(tracks, clips, "subtitle", inUs, outUs);
+        project["tracks"] = std::move(tracks);
+    } else {
+        const auto track = byId(tracks, trackId);
+        if (track.value("kind").toString() != "subtitle") {
+            session.setErrorMessage(qtTrId("editor.subtitle.selectSubtitleTrack"));
+            return {};
         }
+        if (track.value("locked").toBool()) {
+            session.setErrorMessage(index < 0 ? qtTrId("editor.subtitle.selectedTrackLocked") : qtTrId("editor.timeline.trackLocked"));
+            return {};
+        }
+        if (availableTrack(tracks, clips, "subtitle", inUs, outUs, trackId, clipId) != trackId) {
+            session.setErrorMessage(index < 0 ? qtTrId("editor.subtitle.selectedTrackOccupied") : qtTrId("editor.subtitle.overlap"));
+            return {};
+        }
+    }
+
+    if (index < 0)
         clip = {{"id", newId()}, {"trackId", trackId}};
-    }
-
-    if (isLocked(project.value("tracks").toList(), clip.value("trackId").toString())) {
-        session.setErrorMessage(qtTrId("editor.timeline.trackLocked"));
-        return {};
-    }
-
-    const bool overlaps = std::any_of(clips.cbegin(), clips.cend(), [&](const QVariant &entry) {
-        const auto other = entry.toMap();
-        return other.value("id").toString() != clipId && other.value("trackId") == clip.value("trackId")
-            && inUs < other.value("outUs").toLongLong() && other.value("inUs").toLongLong() < outUs;
-    });
-    if (overlaps) {
-        session.setErrorMessage(qtTrId("editor.subtitle.overlap"));
-        return {};
-    }
-
     clip["content"] = content;
     clip["inUs"] = inUs;
     clip["outUs"] = outUs;

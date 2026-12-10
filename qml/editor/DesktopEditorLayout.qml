@@ -2,6 +2,8 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls
+import "../subtitles"
 import "../components"
 
 ColumnLayout {
@@ -60,6 +62,19 @@ ColumnLayout {
         anchors.fill: parent
         visible: layout.editor.subtitleWorkspace
         theme: layout.editor.theme
+        ScrollView {
+            id: settingsScroll
+            anchors.fill: parent
+            anchors.margins: 10
+            contentWidth: availableWidth
+            clip: true
+            SubtitleReadingSettings {
+                width: settingsScroll.availableWidth
+                theme: layout.editor.theme
+                reading: layout.editor.reading
+                recitation: layout.editor.project.initialWorkflow === "recitation"
+            }
+        }
     }
     EditorPanel {
         objectName: "subtitlesRightPane"

@@ -27,6 +27,9 @@ Flickable {
     contentWidth: width
     contentHeight: Math.max(committedHeight, visualLanes[visualLanes.length - 1]?.bottom ?? 0) + dropPadding
     ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+    TimelineZoomWheel {
+        timeline: group.timeline
+    }
 
     TimelineScrubber {
         x: -group.timeline.contentX

@@ -13,11 +13,11 @@ Rectangle {
     required property int clipCount
     required property bool selected
     required property bool dropTarget
+    property bool draftTarget: false
     property bool outputEnabled: true
     property bool locked: false
     property string symbolFont
     property bool phonePortrait: false
-
     readonly property bool editing: nameInput.visible
     readonly property color kindColor: kind === "video" ? theme.timelineVideo
         : kind === "audio" ? theme.timelineAudio : theme.timelineSubtitle
@@ -31,7 +31,7 @@ Rectangle {
 
     objectName: "timelineTrack-" + trackId
     color: selected || dropTarget ? theme.elevated : theme.panel
-    border.color: selected || dropTarget ? theme.accent : theme.line
+    border.color: selected || dropTarget ? theme.accent : draftTarget ? theme.subtitleTarget : theme.line
     clip: true
     Accessible.role: trackId ? Accessible.Button : Accessible.StaticText
     Accessible.name: trackName
@@ -61,7 +61,7 @@ Rectangle {
         y: 1
         width: 3
         height: parent.height - 2
-        color: header.selected ? header.theme.accent : header.kindColor
+        color: header.selected || header.draftTarget ? header.border.color : header.kindColor
         opacity: !header.trackId || !header.outputEnabled ? 0.36 : 1
     }
     Column {

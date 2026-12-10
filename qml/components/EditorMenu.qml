@@ -7,6 +7,7 @@ Menu {
 
     required property AppTheme theme
     readonly property bool mobile: Qt.platform.os === "android" || Qt.platform.os === "ios"
+    property bool showShortcuts: !mobile
 
     popupType: Popup.Item
     width: Math.min((parent?.Window.window?.width ?? 320) - 12, mobile ? 280 : 248)
@@ -41,7 +42,7 @@ Menu {
 
             Label {
                 objectName: entry.objectName ? entry.objectName + "-shortcut" : ""
-                visible: !entry.editorMenu?.mobile && text.length > 0
+                visible: entry.editorMenu?.showShortcuts === true && text.length > 0
                 text: entry.shortcutText
                 font: entry.font
                 color: (entry.enabled ? entry.editorMenu?.theme.secondaryText : entry.editorMenu?.theme.muted) ?? "transparent"

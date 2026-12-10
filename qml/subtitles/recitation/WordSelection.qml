@@ -91,6 +91,30 @@ QtObject {
     }
 
     /**
+     * Selects an inclusive range regardless of the RTL drag direction.
+     * @param {number} anchor First word touched.
+     * @param {number} end Current word under the pointer.
+     */
+    function selectRange(anchor, end) {
+        firstWord = Math.min(anchor, end)
+        lastWord = Math.max(anchor, end)
+    }
+
+    /**
+     * Moves the endpoint to the next V3 stop sign, falling back to the verse boundary.
+     * @param {number} step Search direction, either -1 or 1.
+     */
+    function moveToStop(step) {
+        if (!words.length)
+            return
+        let end = lastWord + step
+        while (end >= 0 && end < words.length && !/[\u06d6-\u06dc\u06e9]/.test(words[end]))
+            end += step
+        lastWord = Math.max(0, Math.min(end, words.length - 1))
+        firstWord = Math.min(firstWord, lastWord)
+    }
+
+    /**
      * Updates the range endpoint when a word button is activated.
      * @param {number} index The logical, zero-based word index.
      */

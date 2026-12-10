@@ -24,6 +24,10 @@ Item {
             ...Array.from({ length: 5 }, (_, index) => ({ id: "a" + index, kind: "audio" }))
         ]
         property var currentProject: ({ id: "p", tracks: initialTracks })
+        property string target: "s0"
+        /** @param {number} start Cue start. @param {number} end Cue end. @param {string} selected Explicit track.
+         * @returns {string} The selected lane or the fixture's automatic placement. */
+        function previewSubtitleTrack(start, end, selected) { return selected || target }
         /** Uses the track ID as the visible mock label. */
         function trackName(id) { return id }
         /** Appends the new track in manifest order, as the project store does. */
@@ -53,6 +57,38 @@ Item {
     TestCase {
         name: "TrackReveal"
         when: windowShown
+
+        /** Checks automatic reveal, manual scrolling and selection color on a crowded timeline. */
+        function test_draftTarget() {
+            const group = timeline.timeline.groupFor("subtitle")
+            const audio = timeline.timeline.groupFor("audio")
+            group.contentY = 0
+            audio.contentY = 30
+            timeline.nextSubtitleStartUs = 0
+            timeline.subtitleDraft = {kind: "freeText", text: "Draft"}
+            const header = findChild(timeline, "timelineTrack-s0")
+            tryCompare(header.border, "color", timeline.theme.subtitleTarget)
+            const lane = group.visualLanes.find(row => row.id === "s0")
+            tryCompare(group, "contentY", lane.bottom - group.height)
+            mouseClick(header, 10, 10)
+            tryCompare(header.border, "color", timeline.theme.accent)
+            group.contentY = 0
+            playback.positionUs += 100000
+            wait(30)
+            compare(group.contentY, 0)
+            timeline.timeline.selection.clear()
+            group.contentY = lane.top
+            storeStub.target = "draft-subtitle-track"
+            const newLane = () => findChild(timeline, "dropPreviewTrack-draft-subtitle-track")
+            tryVerify(() => newLane()?.visible)
+            tryCompare(group, "contentY", 0)
+            compare(newLane().border.color, timeline.theme.subtitleTarget)
+            compare(header.border.color, timeline.theme.line)
+            compare(audio.contentY, 30)
+            timeline.subtitleDraft = null
+            timeline.nextSubtitleStartUs = -1
+            tryVerify(() => !newLane())
+        }
 
         /** @returns {Array<Object>} Rows above, within or below the visible viewport. */
         function test_revealTrack_data() {

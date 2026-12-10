@@ -6,6 +6,10 @@ QtObject {
     required property var project
     required property var assets
     required property var canvas
+    property var subtitleDraft: null
+    property string draftTrackId
+    readonly property string draftText: subtitleDraft ? store.subtitleText?.(subtitleDraft) ?? "" : ""
+    readonly property bool draftNeedsLane: Boolean(draftTrackId) && !lanes.some(lane => lane.id === draftTrackId)
     readonly property var clips: Array.from(project.clips || [])
     readonly property var links: Array.from(project.avLinks || [])
     readonly property var markers: Array.from(project.markers || [])

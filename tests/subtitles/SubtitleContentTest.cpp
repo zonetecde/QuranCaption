@@ -18,6 +18,12 @@ void SubtitleCommandsTest::savesOfflineVerseAndFormula()
                                       Q_ARG(int, 1), Q_ARG(int, 1)));
     QCOMPARE(verse.value("ayahCount").toInt(), 7);
     QVERIFY(verse.value("wordCount").toInt() > 2);
+    const auto picker = store.quranPickerVerse(1, 1);
+    const auto annotations = picker.value("annotations").toList();
+    QCOMPARE(annotations.size(), picker.value("words").toStringList().size());
+    QCOMPARE(annotations.first().toMap().value("translation").toString(), QStringLiteral("In (the) name"));
+    QCOMPARE(annotations.first().toMap().value("transliteration").toString(), QStringLiteral("bis'mi"));
+    QCOMPARE(store.quranPickerVerse(1, 1, verse.value("corpusVersion").toString()).value("annotations").toList(), annotations);
     const QVariantMap formula{{"kind", "presetFormula"}, {"formulaId", "istiadha"}, {"formulaVersion", 1}};
     const QVariantMap fragment{{"kind", "quranFragment"}, {"reading", verse.value("reading")},
                               {"corpusVersion", verse.value("corpusVersion")}, {"surah", 1}, {"ayah", 1},

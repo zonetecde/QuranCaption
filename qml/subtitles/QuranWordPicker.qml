@@ -12,6 +12,8 @@ ColumnLayout {
     required property var store
     required property var theme
     property string quranFont
+    property bool showTranslation: true
+    property bool showTransliteration: false
     property bool phoneCaptions: false
     readonly property alias previewSlot: previewSlot
 
@@ -35,6 +37,7 @@ ColumnLayout {
     property alias ayah: selection.ayah
     property alias firstWord: selection.firstWord
     property alias lastWord: selection.lastWord
+    readonly property alias wordSelection: selection
     spacing: phoneCaptions ? 4 : 8
 
     /**
@@ -66,15 +69,8 @@ ColumnLayout {
         selection.selectPreviousWord()
     }
 
-    /** Collapses the range to the word after the saved fragment. */
-    function advanceAfterSave() {
-        selection.advanceAfterSave()
-    }
-
-    /** Selects every word in the current verse. */
-    function selectAllWords() {
-        selection.selectAllWords()
-    }
+    readonly property var advanceAfterSave: selection.advanceAfterSave
+    readonly property var selectAllWords: selection.selectAllWords
 
     /**
      * Updates the range endpoint and moves focus back to the picker.
@@ -84,12 +80,7 @@ ColumnLayout {
         selection.selectWord(index)
         forceActiveFocus(Qt.OtherFocusReason)
     }
-    /** Scrolls the logical end of the range into view. */
-    function ensureSelectionVisible() {
-        wordGrid.ensureSelectionVisible()
-    }
-
-    onLastWordChanged: Qt.callLater(ensureSelectionVisible)
+    onLastWordChanged: Qt.callLater(wordGrid.ensureSelectionVisible)
     onUnavailableChanged: Qt.callLater(reportUnavailable)
     /** Reports missing text after the surah and ayah bindings have settled. */
     function reportUnavailable() {
@@ -113,7 +104,7 @@ ColumnLayout {
         chapters: picker.chapters
         verse: picker.verse
         words: picker.words
-        onEnsureSelectionRequested: Qt.callLater(picker.ensureSelectionVisible)
+        onEnsureSelectionRequested: Qt.callLater(wordGrid.ensureSelectionVisible)
     }
 
     VerseSelector {
@@ -134,11 +125,18 @@ ColumnLayout {
             id: wordGrid
             theme: picker.theme
             words: picker.words
+            annotations: picker.verse.annotations ?? []
+            showTranslation: picker.showTranslation
+            showTransliteration: picker.showTransliteration
             quranFont: picker.quranFont
             firstWord: picker.firstWord
             lastWord: picker.lastWord
             phoneCaptions: picker.phoneCaptions
             onWordSelected: index => picker.selectWord(index)
+            onRangeSelected: (anchor, end) => {
+                selection.selectRange(anchor, end)
+                picker.forceActiveFocus(Qt.OtherFocusReason)
+            }
         }
         Item {
             id: previewSlot

@@ -414,6 +414,18 @@
             <source />
             <translation>A subtitle already occupies part of this time range.</translation>
         </message>
+        <message id="editor.subtitle.selectSubtitleTrack">
+            <source />
+            <translation>Cannot place a subtitle on the selected track. Select a subtitle track.</translation>
+        </message>
+        <message id="editor.subtitle.selectedTrackLocked">
+            <source />
+            <translation>Cannot place a subtitle on the selected track. The track is locked.</translation>
+        </message>
+        <message id="editor.subtitle.selectedTrackOccupied">
+            <source />
+            <translation>Cannot place a subtitle on the selected track. Another subtitle overlaps this time range.</translation>
+        </message>
         <message id="editor.export.deliver">
             <source />
             <translation>Deliver</translation>
@@ -613,6 +625,14 @@
         <message id="editor.subtitle.surah">
             <source />
             <translation>Surah</translation>
+        </message>
+        <message id="editor.subtitle.searchSurah">
+            <source />
+            <translation>Search surah</translation>
+        </message>
+        <message id="editor.subtitle.noMatchingSurah">
+            <source />
+            <translation>No matching surah</translation>
         </message>
         <message id="editor.subtitle.ayah">
             <source />
@@ -850,9 +870,57 @@
             <source />
             <translation>Export</translation>
         </message>
-        <message id="editor.subtitle.formula.silence">
+        <message id="editor.subtitle.actions">
             <source />
-            <translation>Silence</translation>
+            <translation>Actions</translation>
+        </message>
+        <message id="editor.reading.settings">
+            <source />
+            <translation>Subtitle settings</translation>
+        </message>
+        <message id="editor.reading.playbackSpeed">
+            <source />
+            <translation>Playback speed</translation>
+        </message>
+        <message id="editor.reading.displayOptions">
+            <source />
+            <translation>Display options</translation>
+        </message>
+        <message id="editor.reading.holdSpeed">
+            <source />
+            <translation>Hold Page Up or Page Down for double speed.</translation>
+        </message>
+        <message id="editor.reading.wordTranslation">
+            <source />
+            <translation>Word translation</translation>
+        </message>
+        <message id="editor.reading.wordTransliteration">
+            <source />
+            <translation>Word transliteration</translation>
+        </message>
+        <message id="editor.words.next">
+            <source />
+            <translation>Select next word</translation>
+        </message>
+        <message id="editor.words.previous">
+            <source />
+            <translation>Select previous word</translation>
+        </message>
+        <message id="editor.words.keepLast">
+            <source />
+            <translation>Keep last word only</translation>
+        </message>
+        <message id="editor.words.wholeVerse">
+            <source />
+            <translation>Select whole verse</translation>
+        </message>
+        <message id="editor.words.nextStop">
+            <source />
+            <translation>Select to next stop</translation>
+        </message>
+        <message id="editor.words.previousStop">
+            <source />
+            <translation>Select to previous stop</translation>
         </message>
         <message id="editor.subtitle.presets">
             <source />
@@ -865,10 +933,6 @@
         <message id="editor.subtitle.editingSelection">
             <source />
             <translation>Editing the selected subtitle</translation>
-        </message>
-        <message id="editor.subtitle.cueAtPlayhead">
-            <source />
-            <translation>Starts at %1 s and ends at the playhead</translation>
         </message>
         <message id="editor.subtitle.playheadAfterStart">
             <source />

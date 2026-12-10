@@ -110,8 +110,10 @@ public:
     Q_INVOKABLE QString subtitleText(const QVariantMap &content) const;
     /** Returns the first subtitle track's end, or zero when it has no cues. */
     Q_INVOKABLE qint64 subtitleAppendStart() const;
+    /** Returns the prospective track ID, a draft ID for a new lane, or empty for an invalid placement. */
+    Q_INVOKABLE QString previewSubtitleTrack(qint64 inUs, qint64 outUs, const QString &selectedTrackId) const;
     /** Ends a new cue at the playhead, starting at the previous end or an explicit mark. */
-    Q_INVOKABLE QString appendSubtitleContent(const QVariantMap &content, qint64 endUs, qint64 markedStartUs);
+    Q_INVOKABLE QString appendSubtitleContent(const QVariantMap &content, qint64 endUs, qint64 markedStartUs, const QString &selectedTrackId = {});
     /** Saves an existing or new text cue with validated content and timing. */
     Q_INVOKABLE QString saveSubtitleContent(const QString &clipId, const QVariantMap &content,
                                             qint64 inUs, qint64 outUs);

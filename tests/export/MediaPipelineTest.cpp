@@ -1,4 +1,6 @@
 #include "MediaPipelineTest.h"
+#include "media/preview/MediaPreview.h"
+#include "ui/project/ProjectStore.h"
 
 #include "composition/CompositionPlanner.h"
 #include "export/OutputFile.h"
@@ -7,6 +9,29 @@
 #include <QFile>
 #include <QTemporaryDir>
 #include <QtTest>
+
+void MediaPipelineTest::changesPreviewSpeedDuringPlayback()
+{
+    QTemporaryDir directory;
+    ProjectStore store(directory.path());
+    QVERIFY(store.createProject("Rate", "captionVideo", "portrait", "notSet"));
+    QVERIFY(!store.saveSubtitle({}, "Clock", 0, 10000000).isEmpty());
+    MediaPreview preview(store);
+    preview.setPlaybackRate(2);
+    preview.togglePlayback();
+    QElapsedTimer elapsed;
+    elapsed.start();
+    QTest::qWait(200);
+    preview.setPlaybackRate(0.75);
+    const auto changeUs = preview.positionUs();
+    QVERIFY(qAbs(changeUs - elapsed.elapsed() * 2000) < 40000);
+    elapsed.restart();
+    QTest::qWait(200);
+    preview.setPlaybackRate(1);
+    QVERIFY(qAbs(preview.positionUs() - changeUs - elapsed.elapsed() * 750) < 40000);
+    QVERIFY(preview.playing());
+    QCOMPARE(preview.durationUs(), 10000000);
+}
 
 void MediaPipelineTest::compositionAgreesAtLayerBoundaries()
 {

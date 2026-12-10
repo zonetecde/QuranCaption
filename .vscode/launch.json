@@ -7,7 +7,7 @@
             "request": "launch",
             "program": "${env:SystemRoot}/System32/cmd.exe",
             "args": ["/d", "/c", ".vscode\\run-windows.cmd"],
-            "preLaunchTask": "Compiler Quran Caption (Windows)",
+            "preLaunchTask": "Préparer le lancement de Quran Caption (Windows)",
             "cwd": "${workspaceFolder}",
             "console": "integratedTerminal"
         },
@@ -17,7 +17,7 @@
             "request": "launch",
             "program": "${workspaceFolder}/build/windows-debug/qurancaption.exe",
             "cwd": "${workspaceFolder}",
-            "preLaunchTask": "Compiler Quran Caption (Windows)",
+            "preLaunchTask": "Préparer le lancement de Quran Caption (Windows)",
             "environment": [
                 {
                     "name": "Path",

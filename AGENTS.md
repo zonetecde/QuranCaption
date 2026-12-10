@@ -31,6 +31,7 @@ Rules:
 - Use the bundled Material Symbols Outlined font for new UI icons. Refer to symbols by name and reuse the Qt Quick font integration.
 - When implementing a feature that mutates project state, use the project history so that
   undo and redo cover the complete operation.
+- During active V4 development, target only the current project format. Do not add migrations, legacy readers, fallbacks, or tests to support projects created by earlier development versions.
 - Stop at the requested scope. Do not add extra improvements.
 - Never create a Git commit unless the user explicitly asks for it.
 - When several solutions are possible, choose the most minimal one that is correct and maintainable.

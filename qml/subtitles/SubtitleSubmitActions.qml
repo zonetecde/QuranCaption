@@ -8,6 +8,8 @@ Row {
 
     required property SubtitleDraft draftState
     required property var theme
+    readonly property alias submitButton: submit
+    readonly property alias cancelButton: cancel
     property bool phoneCaptions: false
     spacing: phoneCaptions ? 2 : 5
 
@@ -33,6 +35,7 @@ Row {
     }
 
     SubmitButton {
+        id: cancel
         objectName: "cancelSubtitleButton"
         visible: Boolean(actions.draftState.editing) || actions.draftState.markedStartUs >= 0
         flat: actions.phoneCaptions

@@ -9,7 +9,7 @@ Item {
     id: screen
     width: 390
     height: 780
-    property bool placedSubtitle: false
+    property string placedTrack
 
     QtObject {
         id: playback
@@ -35,8 +35,8 @@ Item {
             subtitleText: content => content.text,
             quranChapters: () => [{ id: 1, name: "Al-Fatihah" }],
             quranPickerVerse: () => ({ corpusVersion: "fixture", ayahCount: 7, words: ["بِسْمِ", "اللَّهِ"] }),
-            appendSubtitleContent: (content, end, start) => {
-                screen.placedSubtitle = content.kind === "quranFragment" && end - start === 3000000
+            appendSubtitleContent: (content, end, start, trackId) => {
+                screen.placedTrack = content.kind === "quranFragment" && end - start === 3000000 ? trackId : ""
                 return "new-subtitle"
             }
         })
@@ -89,6 +89,7 @@ Item {
             mouseClick(toggleVideo)
             tryVerify(() => timeline.visualLanes.some(lane => lane.kind === "video"))
 
+            mouseClick(findChild(editor, "timelineTrack-s"), 8, 8)
             mouseClick(findChild(editor, "nextFrameButton"))
             compare(playback.positionUs, 6600000)
             mouseClick(findChild(editor, "markSubtitleStartButton"))
@@ -97,7 +98,8 @@ Item {
             tryVerify(() => cancel.visible && cancel.x >= submit.x + submit.width)
             mouseClick(findChild(editor, "nextFrameButton"))
             mouseClick(submit)
-            tryCompare(screen, "placedSubtitle", true)
+            tryCompare(screen, "placedTrack", "s")
+            compare(timeline.selectedTrackId, "s")
             compare(subtitles.markedStartUs, -1)
             mouseClick(findChild(editor, "videoEditorTab"))
             tryVerify(() => !subtitles.visible && preview.width > 0)

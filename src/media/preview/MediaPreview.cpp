@@ -13,7 +13,7 @@ MediaPreview::MediaPreview(ProjectStore &store, QObject *parent)
     m_tick.setTimerType(Qt::PreciseTimer);
     connect(&store, &ProjectStore::currentProjectChanged, this, &MediaPreview::projectChanged);
     connect(&m_tick, &QTimer::timeout, this, [this] {
-        synchronize(qMin(m_clockOriginUs + m_clock.nsecsElapsed() / 1000, m_durationUs));
+        synchronize(clockPositionUs());
         if (m_positionUs == m_durationUs) {
             m_tick.stop();
             emit playingChanged();
@@ -25,6 +25,23 @@ MediaPreview::MediaPreview(ProjectStore &store, QObject *parent)
 QUrl MediaPreview::subtitleSource() const
 {
     return SubtitleRender::previewSource(m_subtitleTexts);
+}
+
+qint64 MediaPreview::clockPositionUs() const
+{
+    return qMin(m_clockOriginUs + qRound64(m_clock.nsecsElapsed() * m_playbackRate / 1000.0), m_durationUs);
+}
+
+void MediaPreview::setPlaybackRate(double rate)
+{
+    if (!std::isfinite(rate) || rate <= 0 || rate > 4 || rate == m_playbackRate)
+        return;
+    const auto position = playing() ? clockPositionUs() : m_positionUs;
+    m_playbackRate = rate;
+    m_clockOriginUs = position;
+    m_clock.restart();
+    synchronize(position);
+    emit playbackRateChanged();
 }
 
 void MediaPreview::seek(qint64 positionUs)

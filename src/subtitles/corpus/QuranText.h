@@ -16,9 +16,6 @@ QVariantMap pickerVerse(int surah, int ayah, const QString &corpusVersion = {});
 /** Lists the known unnumbered formulas in display order. */
 QVariantList formulas();
 
-/** Distinguishes an intentional silent cue from content that failed to resolve. */
-bool isSilence(const QVariantMap &content);
-
 /** Resolves a subtitle payload to its displayed text. */
 QString resolve(const QVariantMap &content);
 /** Resolves a clip as displayed, followed by its manual translations. */

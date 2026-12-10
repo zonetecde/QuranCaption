@@ -66,6 +66,7 @@ Column {
                 kind: lane.modelData.kind
                 clipCount: lane.clips.length
                 selected: lane.selected
+                draftTarget: Boolean(trackId) && !rows.timeline.dropGesture.draft && trackId === rows.dataModel.draftTrackId
                 locked: Boolean(lane.modelData.locked)
                 symbolFont: rows.symbolFont
                 phonePortrait: rows.timeline.phonePortrait

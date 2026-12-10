@@ -9,7 +9,6 @@ import "navigation"
 
 Flickable {
     id: timeline
-
     required property var store
     required property var preview
     required property var theme
@@ -98,6 +97,9 @@ Flickable {
         committedLanes: timeline.displayedLanes
         previewLanes: {
             const layout = timeline.dropGesture.trackLayout
+            if (!timeline.dropGesture.draft && timeline.dataModel.draftNeedsLane)
+                return [{ id: timeline.dataModel.draftTrackId, kind: "subtitle", label: qsTrId("editor.timeline.subtitles") }]
+                    .concat(committedLanes.filter(lane => lane.kind !== "subtitle" || lane.id))
             if (!layout)
                 return committedLanes
             const lanes = timeline.dataModel.makeLanes(layout.tracks, layout.trackNames)

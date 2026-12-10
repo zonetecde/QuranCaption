@@ -7,6 +7,10 @@ class MediaPipelineTest : public QObject
     Q_OBJECT
 
 private slots:
+    /** Checks elapsed project time and continuity when the monitor rate changes. */
+    void changesPreviewSpeedDuringPlayback();
+    /** Checks that accelerated preview decodes one audio clip without dropping intervals. */
+    void playsContinuousAudioAtDoubleSpeed();
     /** Compares the selected video and source offsets on either side of a cut. */
     void compositionAgreesAtLayerBoundaries();
     /** Checks that active tracks overlay independently at their default position. */

@@ -21,6 +21,7 @@ class MediaPreview : public QObject
     Q_PROPERTY(qint64 positionUs READ positionUs NOTIFY positionChanged)
     Q_PROPERTY(qint64 durationUs READ durationUs NOTIFY durationChanged)
     Q_PROPERTY(bool playing READ playing NOTIFY playingChanged)
+    Q_PROPERTY(double playbackRate READ playbackRate WRITE setPlaybackRate NOTIFY playbackRateChanged)
     Q_PROPERTY(QUrl subtitleSource READ subtitleSource NOTIFY subtitleChanged)
     Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY errorMessageChanged)
 
@@ -34,6 +35,10 @@ public:
     qint64 durationUs() const { return m_durationUs; }
     /** Reports whether the timeline clock is advancing. */
     bool playing() const { return m_tick.isActive(); }
+    /** Returns the monitor transport speed relative to project time. */
+    double playbackRate() const { return m_playbackRate; }
+    /** Changes the preview clock and active decoders at the current playhead. */
+    void setPlaybackRate(double rate);
     /** Returns the source for the visible subtitle stack. */
     QUrl subtitleSource() const;
     /** Returns the latest playback error. */
@@ -59,6 +64,8 @@ signals:
     void durationChanged();
     /** Notifies views when transport starts or pauses. */
     void playingChanged();
+    /** Notifies transport controls when the effective speed changes. */
+    void playbackRateChanged();
     /** Notifies the monitor when the visible subtitle stack changes. */
     void subtitleChanged();
     /** Notifies views when a playback error appears or clears. */
@@ -86,6 +93,9 @@ private:
     QTimer m_tick;
     QElapsedTimer m_clock;
     qint64 m_clockOriginUs = 0;
+    double m_playbackRate = 1.0;
+    /** Samples the running clock using the rate active since its last restart. */
+    qint64 clockPositionUs() const;
     qint64 m_positionUs = 0;
     qint64 m_durationUs = 0;
     QVariantList m_subtitleClips;

@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls
 import "../subtitles"
 
 ColumnLayout {
@@ -40,6 +41,26 @@ ColumnLayout {
         visible: !layout.touchLayout
         Layout.fillWidth: true
         Layout.preferredHeight: workflowTabs.implicitHeight
+    }
+
+    ToolButton {
+        objectName: "subtitleReadingSettingsButton"
+        visible: layout.editor.subtitleWorkspace
+        text: qsTrId("editor.reading.settings")
+        onClicked: settingsPopup.open()
+        Popup {
+            id: settingsPopup
+            objectName: "subtitleReadingSettingsPopup"
+            y: parent.height
+            width: Math.min(290, layout.width)
+            margins: 6
+            focus: true
+            contentItem: SubtitleReadingSettings {
+                theme: layout.editor.theme
+                reading: layout.editor.reading
+                recitation: layout.subtitleEditor.recitation
+            }
+        }
     }
 
     EditorWorkspaceTabs {

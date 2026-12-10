@@ -65,9 +65,15 @@ void MediaPreview::activate(const QVariantMap &clip, bool video, bool audio)
     if (newPlayer) {
         player = new QMediaPlayer(this);
         player->setAudioOutput(new QAudioOutput(player));
-        connect(player, &QMediaPlayer::mediaStatusChanged, this, [this, player, id](QMediaPlayer::MediaStatus status) {
-            if (status == QMediaPlayer::LoadedMedia && m_players.value(id) == player)
+        connect(player, &QMediaPlayer::mediaStatusChanged, this,
+                [this, player, id, needsAlignment = true](QMediaPlayer::MediaStatus status) mutable {
+            if (status == QMediaPlayer::StalledMedia)
+                needsAlignment = true;
+            if (needsAlignment && (status == QMediaPlayer::LoadedMedia || status == QMediaPlayer::BufferedMedia)
+                && m_players.value(id) == player) {
+                needsAlignment = false;
                 synchronizePlayer(*player, true);
+            }
         });
         connect(player, &QMediaPlayer::errorOccurred, this, [this, player, id] {
             if (m_players.value(id) == player)
@@ -94,6 +100,8 @@ void MediaPreview::synchronizePlayer(QMediaPlayer &player, bool seek)
         || status == QMediaPlayer::InvalidMedia)
         return;
     const int videoTrack = player.property("video").toBool() ? 0 : -1;
+    if (player.playbackRate() != m_playbackRate)
+        player.setPlaybackRate(m_playbackRate);
     const int audioTrack = player.property("audio").toBool() ? 0 : -1;
     if (player.activeAudioTrack() != audioTrack)
         player.setActiveAudioTrack(audioTrack);
@@ -102,12 +110,12 @@ void MediaPreview::synchronizePlayer(QMediaPlayer &player, bool seek)
     player.audioOutput()->setMuted(audioTrack < 0);
 
     const qint64 target = (m_positionUs + player.property("sourceOffsetUs").toLongLong()) / 1000;
-    const bool atEnd = status == QMediaPlayer::EndOfMedia;
-    if (atEnd && !seek && target >= player.duration() - 1)
+    if (status == QMediaPlayer::EndOfMedia && !seek)
         return;
-    if (seek || (playing() && qAbs(player.position() - target) > 160)) {
+    // Position notifications arrive in batches. Seeking on ordinary ticks flushes queued audio.
+    if (seek) {
         // Qt seeks in milliseconds and can return the previous frame at an exact boundary.
-        const bool pausedPicture = seek && !playing() && videoTrack >= 0 && target > 0;
+        const bool pausedPicture = !playing() && videoTrack >= 0 && target > 0;
         const qint64 position = pausedPicture ? qMin(target + 1, qMax(0LL, player.duration() - 1)) : target;
         player.setPosition(position);
     }

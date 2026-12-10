@@ -31,26 +31,20 @@ QVariantMap QuranText::pickerVerse(int surah, int ayah, const QString &corpusVer
         return {};
     const auto chapter = chapters().value(surah - 1).toMap();
     return {{"text", words.join(' ')}, {"words", words}, {"wordCount", words.size()},
+            {"annotations", QuranCatalog::wordAnnotations(surah, ayah, words.size())},
             {"ayahCount", chapter.value("ayahCount")},
             {"reading", reading}, {"corpusVersion", selectedEdition}};
 }
 
 QVariantList QuranText::formulas()
 {
-    return {QVariantMap{{"id", "silence"}, {"name", qtTrId("editor.subtitle.formula.silence")}},
-            QVariantMap{{"id", "basmala"}, {"name", qtTrId("editor.subtitle.formula.basmala")}},
+    return {QVariantMap{{"id", "basmala"}, {"name", qtTrId("editor.subtitle.formula.basmala")}},
             QVariantMap{{"id", "istiadha"}, {"name", qtTrId("editor.subtitle.formula.istiadha")}},
             QVariantMap{{"id", "amin"}, {"name", qtTrId("editor.subtitle.formula.amin")}},
             QVariantMap{{"id", "takbir"}, {"name", qtTrId("editor.subtitle.formula.takbir")}},
             QVariantMap{{"id", "tahmeed"}, {"name", qtTrId("editor.subtitle.formula.tahmeed")}},
             QVariantMap{{"id", "tasleem"}, {"name", qtTrId("editor.subtitle.formula.tasleem")}},
             QVariantMap{{"id", "sadaqa"}, {"name", qtTrId("editor.subtitle.formula.sadaqa")}}};
-}
-
-bool QuranText::isSilence(const QVariantMap &content)
-{
-    return content.value("kind").toString() == "presetFormula"
-        && content.value("formulaId").toString() == "silence" && content.value("formulaVersion").toLongLong() == 1;
 }
 
 QString QuranText::resolve(const QVariantMap &content)

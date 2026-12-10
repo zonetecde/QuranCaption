@@ -87,6 +87,8 @@ Item {
 
     SubtitleWorkspace {
         id: subtitleEditor
+        showTranslation: panels.editor.reading.showTranslation
+        showTransliteration: panels.editor.reading.showTransliteration
         parent: panels.presentation?.subtitlePane ?? panels
         width: parent.width
         height: programMonitor.phoneCaptions ? programMonitor.y : parent.height
@@ -96,12 +98,16 @@ Item {
         project: panels.editor.project
         positionUs: panels.editor.preview.positionUs
         subtitle: panels.timeline.selectedSubtitle
+        selectedTrackId: panels.timeline.selectedTrackId
         selectionEditable: panels.timeline.selectionEditable
         shortcutsEnabled: panels.editor.shortcutsAvailable
         importAvailable: panels.editor.subtitleImportAvailable
         quranFont: panels.editor.quranFont
         footer: panels.captionFooter
-        onSaved: clipId => panels.timeline.selectSubtitle(clipId)
+        onSaved: clipId => {
+            if (!selectedTrackId)
+                panels.timeline.selectSubtitle(clipId)
+        }
         onImportRequested: panels.editor.srtImportRequested()
     }
 

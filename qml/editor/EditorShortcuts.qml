@@ -38,7 +38,7 @@ Item {
 
     Shortcut {
         sequence: "S"
-        enabled: shortcuts.editor.shortcutsAvailable && !(shortcuts.editor.subtitleWorkspace && shortcuts.subtitleEditor.recitation)
+        enabled: shortcuts.editor.shortcutsAvailable && !shortcuts.subtitleEditor.visible
         autoRepeat: false
         onActivated: shortcuts.timeline.snapEnabled = !shortcuts.timeline.snapEnabled
     }

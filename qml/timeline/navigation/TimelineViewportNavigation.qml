@@ -135,11 +135,11 @@ QtObject {
     }
 
     /**
-     * Scrolls only enough to reveal a committed lane.
+     * Scrolls only enough to reveal a lane in the displayed layout, including draft tracks.
      * @param {string} id The track to reveal after layout.
      */
     function revealTrack(id) {
-        const lane = timeline.laneGeometry.lanes.find(lane => lane.id === id)
+        const lane = timeline.visualLanes.find(lane => lane.id === id)
         if (!lane)
             return
         const group = timeline.groupFor(lane.kind)

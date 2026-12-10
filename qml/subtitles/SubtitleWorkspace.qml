@@ -17,10 +17,13 @@ EditorPanel {
     required property bool shortcutsEnabled
     required property bool importAvailable
     property string quranFont
+    property alias showTranslation: wordPicker.showTranslation
+    property alias showTransliteration: wordPicker.showTransliteration
     property Item footer
     readonly property Item previewSlot: wordPicker.previewSlot
     readonly property real footerHeight: footer ? actions.implicitHeight : 0
     property alias editing: subtitleDraft.editing
+    property alias selectedTrackId: subtitleDraft.selectedTrackId
     property alias editingFormula: subtitleDraft.editingFormula
     property alias markedStartUs: subtitleDraft.markedStartUs
     property alias lastPlacedCueId: subtitleDraft.lastPlacedCueId
@@ -37,38 +40,19 @@ EditorPanel {
     signal importRequested()
 
     /** Clears the cue draft and resets both input workflows. */
-    function resetDraft() {
-        subtitleDraft.resetDraft()
-    }
+    readonly property var resetDraft: subtitleDraft.resetDraft
 
-    /**
-     * Opens the selected cue for editing.
-     * @param {Object} clip The timeline cue to edit.
-     */
-    function editCue(clip) {
-        subtitleDraft.editCue(clip)
-    }
+    /** Opens the selected timeline cue for editing. */
+    readonly property var editCue: subtitleDraft.editCue
 
     /** Finishes editing the selected cue. */
-    function cancelEdit() {
-        subtitleDraft.cancelEdit()
-    }
+    readonly property var cancelEdit: subtitleDraft.cancelEdit
 
-    /**
-     * Saves the requested subtitle content.
-     * @param {Object} content The Quran range, preset, or transcript.
-     */
-    function submit(content) {
-        subtitleDraft.submit(content)
-    }
+    /** @param {Object} content The Quran range, preset, or transcript to save. */
+    readonly property var submit: subtitleDraft.submit
 
-    /**
-     * Saves a recitation formula as a subtitle.
-     * @param {string} id The formula's stable identifier.
-     */
-    function submitPreset(id) {
-        subtitleDraft.submitPreset(id)
-    }
+    /** @param {string} id The stable identifier of the recitation formula to save. */
+    readonly property var submitPreset: subtitleDraft.submitPreset
 
     SubtitleDraft {
         id: subtitleDraft
@@ -99,14 +83,20 @@ EditorPanel {
                 height: Math.max(implicitHeight, contentScroll.availableHeight)
                 spacing: 6
 
+                GridLayout {
+                    id: actionHeader
+                    visible: !workspace.footer
+                    Layout.fillWidth: true
+                    columns: width < 360 ? 1 : 2
+                }
                 SubtitleActions {
                     id: actions
-                    parent: workspace.footer ?? editorContent
+                    parent: workspace.footer ?? actionHeader
                     anchors.top: workspace.footer ? parent.top : undefined
                     anchors.left: workspace.footer ? parent.left : undefined
-                    width: parent.width
+                    anchors.right: workspace.footer ? parent.right : undefined
                     phoneCaptions: Boolean(workspace.footer)
-                    submitDock: workspaceContent
+                    submitDock: actionHeader
                     draftState: subtitleDraft
                     theme: workspace.theme
                     words: wordPicker
@@ -144,12 +134,11 @@ EditorPanel {
                 }
 
                 Label {
-                    visible: !workspace.footer || Boolean(workspace.editing)
+                    visible: Boolean(workspace.editing)
                     Layout.fillWidth: true
                     text: workspace.editingFormula
                         ? workspace.store.subtitleText(workspace.editingFormula)
-                        : workspace.editing ? qsTrId("editor.subtitle.editingSelection")
-                            : qsTrId("editor.subtitle.cueAtPlayhead").arg(workspace.nextStartUs / 1000000)
+                        : qsTrId("editor.subtitle.editingSelection")
                     color: workspace.theme.muted
                     wrapMode: Text.Wrap
                 }

@@ -5,7 +5,12 @@
 #include "media/thumbnails/TimelineMedia.h"
 #include "ui/project/ProjectStore.h"
 
+#include <QAudioBuffer>
+#include <QAudioBufferOutput>
+#include <QAudioOutput>
+#include <QDataStream>
 #include <QFile>
+#include <QMediaPlayer>
 #include <QTemporaryDir>
 #include <QVideoSink>
 #include <QtTest>
@@ -19,6 +24,55 @@ QColor centerColor(const QVariant &frame)
     return image.isNull() ? QColor{} : image.pixelColor(image.width() / 2, image.height() / 2);
 }
 
+}
+
+void MediaPipelineTest::playsContinuousAudioAtDoubleSpeed()
+{
+    QTemporaryDir directory;
+    constexpr quint32 sampleRate = 48000;
+    const QByteArray pcm = (QByteArray(48, char(144)) + QByteArray(48, char(112))).repeated(sampleRate * 8 / 96);
+    QFile wave(directory.filePath("tone.wav"));
+    QVERIFY(wave.open(QIODevice::WriteOnly));
+    QDataStream header(&wave);
+    header.setByteOrder(QDataStream::LittleEndian);
+    header.writeRawData("RIFF", 4);
+    header << quint32(36 + pcm.size());
+    header.writeRawData("WAVEfmt ", 8);
+    header << quint32(16) << quint16(1) << quint16(1) << sampleRate << sampleRate << quint16(1) << quint16(8);
+    header.writeRawData("data", 4);
+    header << quint32(pcm.size());
+    QCOMPARE(wave.write(pcm), pcm.size());
+    wave.close();
+    ProjectStore store(directory.path());
+    QVERIFY(store.createProject("Rate", "captionVideo", "portrait", "notSet"));
+    store.importMedia(QUrl::fromLocalFile(wave.fileName()));
+    QTRY_VERIFY_WITH_TIMEOUT(!store.importing(), 16000);
+    const auto assets = store.currentProject().value("assets").toList();
+    QCOMPARE(assets.size(), 1);
+    QVERIFY(store.insertAsset(assets.first().toMap().value("id").toString(), 0));
+    qint64 endUs = -1;
+    qint64 largestJumpUs = 0;
+    QAudioBufferOutput output;
+    MediaPreview preview(store);
+    auto *player = preview.findChild<QMediaPlayer *>();
+    QVERIFY(player);
+    player->audioOutput()->setVolume(0);
+    player->setAudioBufferOutput(&output);
+    QTRY_COMPARE(player->mediaStatus(), QMediaPlayer::LoadedMedia);
+    connect(&output, &QAudioBufferOutput::audioBufferReceived, &preview, [&](const QAudioBuffer &buffer) {
+        if (buffer.isValid() && buffer.startTime() >= 0) {
+            if (endUs >= 0)
+                largestJumpUs = qMax(largestJumpUs, qAbs(buffer.startTime() - endUs));
+            endUs = buffer.startTime() + buffer.duration();
+        }
+    });
+    preview.togglePlayback();
+    QTRY_VERIFY(endUs >= 250000);
+    preview.setPlaybackRate(2);
+    QTRY_VERIFY_WITH_TIMEOUT(endUs >= 4500000, 4000);
+    QVERIFY2(largestJumpUs < 1000, qPrintable(QString::number(largestJumpUs)));
+    preview.seek(750000);
+    QTRY_VERIFY(endUs >= 750000 && endUs < 2000000);
 }
 
 void MediaPipelineTest::importsPreviewsAndExportsMedia()

@@ -70,6 +70,8 @@ Item {
         parent: layoutLoader.item?.timelinePane ?? workspace
         anchors.fill: parent
         nextSubtitleStartUs: workspace.editor.subtitleWorkspace ? panels.subtitleEditor.nextStartUs : -1
+        subtitleDraft: workspace.editor.subtitleWorkspace && panels.subtitleEditor.canSave && !panels.subtitleEditor.editing
+            ? panels.subtitleEditor.draft : null
         linkSequence: workspace.shortcuts.link.sequence
         splitSequence: workspace.shortcuts.split.sequence
         splitShortcutText: workspace.shortcuts.split.nativeText

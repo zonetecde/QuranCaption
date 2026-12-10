@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
+import "../subtitles"
 
 Item {
     id: editorView
@@ -13,6 +14,9 @@ Item {
     property var timelineMedia: null
     property string symbolFont
     property string quranFont
+    readonly property alias reading: reading
+    Keys.forwardTo: [reading]
+    SubtitleReadingSession { id: reading; editor: editorView }
     property bool mobile: false
     property bool videoExportAvailable: false
     property bool subtitleExportAvailable: false

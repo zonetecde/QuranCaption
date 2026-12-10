@@ -102,7 +102,7 @@ verset permet de sauter à une occurrence précise, puis de poser les bornes au 
 ## Ajouter manuellement après une pause
 
 Dans Sous-titres, écouter jusqu’au véritable début (X) du prochain fragment, puis cliquer sur
-**Début du prochain sous-titre ici**, à côté des commandes de lecture, ou presser **Maj+I**
+**Début du prochain sous-titre ici**, à côté des commandes de lecture, ou presser **S**
 (raccourci par défaut, remappable). Une petite balise apparaît sur la piste active avec le temps
 mémorisé. Écouter jusqu’à (Y), puis valider le verset, les mots choisis ou la phrase. La commande
 ajoute le clip sur `[X,Y)` et consomme la balise. Le temps entre la fin du clip précédent et (X)

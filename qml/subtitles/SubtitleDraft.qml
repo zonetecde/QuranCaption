@@ -8,6 +8,7 @@ QtObject {
     required property var store
     required property var project
     required property real positionUs
+    property string selectedTrackId
     required property var words
     required property var transcript
 
@@ -81,7 +82,7 @@ QtObject {
             return
         }
         const clipId = current ? store.saveSubtitleContent(current.id, content, current.inUs, current.outUs)
-            : store.appendSubtitleContent(content, Math.round(positionUs), nextStartUs)
+            : store.appendSubtitleContent(content, Math.round(positionUs), nextStartUs, selectedTrackId)
         if (!clipId)
             return
 

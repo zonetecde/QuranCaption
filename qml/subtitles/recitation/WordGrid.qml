@@ -9,12 +9,16 @@ Flickable {
 
     required property var theme
     required property var words
+    property var annotations: []
+    property bool showTranslation: true
+    property bool showTransliteration: false
     required property string quranFont
     required property int firstWord
     required property int lastWord
     property bool phoneCaptions: false
 
     signal wordSelected(int index)
+    signal rangeSelected(int anchor, int end)
 
     /** Scrolls the logical end of the range into view after the word layout updates. */
     function ensureSelectionVisible() {
@@ -22,12 +26,12 @@ Flickable {
         const word = wordRepeater.itemAt(lastWord)
         if (!word)
             return
-        if (word.y < wordsView.contentY)
-            wordsView.contentY = word.y
-        else if (word.y + word.height > wordsView.contentY + wordsView.height)
-            wordsView.contentY = Math.min(word.y, word.y + word.height - wordsView.height)
+        const top = wordFlow.y + word.y
+        if (top < wordsView.contentY)
+            wordsView.contentY = top
+        else if (top + word.height > wordsView.contentY + wordsView.height)
+            wordsView.contentY = Math.min(top, top + word.height - wordsView.height)
     }
-
 
     Layout.fillWidth: true
     Layout.fillHeight: true
@@ -35,6 +39,7 @@ Flickable {
     clip: true
     boundsBehavior: Flickable.StopAtBounds
     flickableDirection: Flickable.VerticalFlick
+    interactive: contentHeight > height
     contentWidth: width
     contentHeight: wordFlow.height
 
@@ -43,47 +48,79 @@ Flickable {
     Flow {
         id: wordFlow
         width: Math.max(0, wordsView.width - 12)
-        y: wordsView.phoneCaptions ? Math.max(0, (wordsView.height - height) / 2) : 0
+        x: (wordsView.width - childrenRect.width) / 2 - childrenRect.x
+        y: Math.max(0, (wordsView.height - height) / 2)
         height: implicitHeight
-        spacing: 4
+        spacing: 0
         layoutDirection: Qt.RightToLeft
 
         Repeater {
             id: wordRepeater
             model: wordsView.words
 
-            delegate: Button {
+            delegate: WordTile {
                 id: word
                 required property int index
                 required property string modelData
-                readonly property bool selected: index >= wordsView.firstWord && index <= wordsView.lastWord
+                readonly property var annotation: wordsView.annotations[index]
+                selected: index >= wordsView.firstWord && index <= wordsView.lastWord
+                selectionSize: {
+                    const tiles = wordFlow.children
+                    if (!selected || (index > wordsView.firstWord && tiles[index - 1]?.y === y))
+                        return Qt.size(0, 0)
+                    // The rightmost selected word paints one outline for the whole RTL row.
+                    let left = x
+                    let tallest = height
+                    for (let i = index + 1; i <= wordsView.lastWord && tiles[i]?.y === y; ++i) {
+                        left = tiles[i].x
+                        tallest = Math.max(tallest, tiles[i].height)
+                    }
+                    return Qt.size(x + width - left, tallest)
+                }
+                theme: wordsView.theme
+                quranFont: wordsView.quranFont
+                translation: wordsView.showTranslation ? annotation?.translation ?? "" : ""
+                transliteration: wordsView.showTransliteration ? annotation?.transliteration ?? "" : ""
+                compact: wordsView.phoneCaptions
 
                 objectName: "quranWord" + index
                 width: Math.min(implicitWidth, wordFlow.width)
                 text: modelData
-                padding: 8
                 height: wordsView.phoneCaptions ? Math.max(48, implicitHeight) : implicitHeight
-                focusPolicy: Qt.NoFocus
-                onClicked: wordsView.wordSelected(index)
-
-                contentItem: Label {
-                    text: word.text
-                    textFormat: Text.PlainText
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    wrapMode: Text.Wrap
-                    font.family: wordsView.quranFont
-                    font.pixelSize: 26
-                    color: word.selected ? wordsView.theme.accentText : wordsView.theme.text
-                }
-
-                background: Rectangle {
-                    radius: 5
-                    color: word.selected ? wordsView.theme.accent : word.hovered ? wordsView.theme.elevated : "transparent"
-                    border.color: word.selected ? wordsView.theme.accent
-                        : wordsView.phoneCaptions ? "transparent" : wordsView.theme.line
-                }
+                Accessible.onPressAction: wordsView.wordSelected(index)
             }
+        }
+    }
+    Item {
+        anchors.fill: wordFlow
+        z: 1
+        TapHandler {
+            onTapped: point => {
+                const word = wordFlow.childAt(point.position.x, point.position.y)
+                if (word?.index !== undefined)
+                    wordsView.wordSelected(word.index)
+            }
+        }
+        component RangeDrag: DragHandler {
+            target: null
+            readonly property int anchorIndex: wordFlow.childAt(centroid.pressPosition.x, centroid.pressPosition.y)?.index ?? -1
+
+            /** Extends the range only while the pointer is over a word. */
+            function updateRange() {
+                if (!active || anchorIndex < 0)
+                    return
+                const index = wordFlow.childAt(centroid.position.x, centroid.position.y)?.index
+                if (index !== undefined)
+                    wordsView.rangeSelected(anchorIndex, index)
+            }
+            onActiveChanged: updateRange()
+            onCentroidChanged: updateRange()
+        }
+
+        RangeDrag { acceptedDevices: PointerDevice.Mouse | PointerDevice.Stylus | PointerDevice.TouchPad }
+        RangeDrag {
+            acceptedDevices: PointerDevice.TouchScreen
+            yAxis.enabled: false
         }
     }
 }

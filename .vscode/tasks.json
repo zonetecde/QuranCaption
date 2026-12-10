@@ -2,6 +2,19 @@
     "version": "2.0.0",
     "tasks": [
         {
+            "label": "Préparer le lancement de Quran Caption (Windows)",
+            "dependsOrder": "sequence",
+            "dependsOn": ["Fermer Quran Caption (développement)", "Compiler Quran Caption (Windows)"],
+            "problemMatcher": []
+        },
+        {
+            "label": "Fermer Quran Caption (développement)",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "RemoteSigned", "-File", "${workspaceFolder}/.vscode/stop-windows.ps1"],
+            "problemMatcher": []
+        },
+        {
             "label": "Compiler Quran Caption (Windows)",
             "type": "process",
             "command": "cmd.exe",

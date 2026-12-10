@@ -14,13 +14,14 @@ GridLayout {
     required property int ayahCount
     property bool phoneCaptions: false
 
-    readonly property bool inputActive: chapterPicker.popup.visible || chapterPicker.activeFocus || versePicker.activeFocus
-    readonly property int windowHeight: Window.height
+    readonly property bool inputActive: chapterPicker.searching || chapterPicker.activeFocus || versePicker.activeFocus
 
     signal verseRequested(int chapter, int number)
     signal focusRequested()
 
     Layout.fillWidth: true
+    Layout.maximumWidth: selector.phoneCaptions ? Infinity : 430
+    Layout.alignment: Qt.AlignLeft
     columns: selector.phoneCaptions || selector.width < 330 ? 2 : 4
 
     Label {
@@ -29,51 +30,18 @@ GridLayout {
         color: selector.theme.muted
     }
 
-    ComboBox {
+    SurahPicker {
         id: chapterPicker
-        objectName: "quranSurah"
+        theme: selector.theme
+        chapters: selector.chapters
+        surah: selector.surah
         Layout.fillWidth: true
         Layout.minimumWidth: 0
-        implicitHeight: selector.phoneCaptions ? 48 : Math.max(implicitBackgroundHeight + topInset + bottomInset,
-            implicitContentHeight + topPadding + bottomPadding)
-        topInset: selector.phoneCaptions ? 7 : 0
-        bottomInset: topInset
-        Accessible.name: qsTrId("editor.subtitle.surah")
-        model: selector.chapters
-        textRole: "name"
-        valueRole: "id"
-        currentIndex: selector.surah - 1
-
-        popup: Popup {
-            y: chapterPicker.height
-            width: chapterPicker.width
-            height: visible ? Math.min(contentItem.implicitHeight, 240,
-                Math.max(chapterPicker.height,
-                    selector.windowHeight - chapterPicker.mapToItem(null, 0, y).y - bottomMargin)) : 0
-            margins: 6
-            padding: 0
-
-            contentItem: ListView {
-                clip: true
-                implicitHeight: contentHeight
-                model: chapterPicker.delegateModel
-                currentIndex: chapterPicker.highlightedIndex
-                highlightMoveDuration: 0
-
-                ScrollBar.vertical: ScrollBar {
-                    policy: size < 1 ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff
-                }
-            }
-
-            background: Rectangle {
-                color: chapterPicker.palette.window
-                border.color: chapterPicker.palette.mid
-            }
-        }
-
-        onActivated: {
-            if (selector.surah !== currentValue)
-                selector.verseRequested(currentValue, 1)
+        Layout.preferredWidth: 200
+        implicitHeight: selector.phoneCaptions ? 48 : 40
+        onChosen: chapter => {
+            if (selector.surah !== chapter)
+                selector.verseRequested(chapter, 1)
             selector.focusRequested()
         }
     }

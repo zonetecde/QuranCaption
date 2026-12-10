@@ -24,7 +24,7 @@ MediaPreview::MediaPreview(ProjectStore &store, QObject *parent)
 
 QUrl MediaPreview::subtitleSource() const
 {
-    return SubtitleRender::previewSource(m_subtitleText);
+    return SubtitleRender::previewSource(m_subtitleTexts);
 }
 
 void MediaPreview::seek(qint64 positionUs)
@@ -108,9 +108,9 @@ void MediaPreview::synchronize(qint64 positionUs, bool seek)
 {
     const bool moved = m_positionUs != positionUs;
     m_positionUs = positionUs;
-    const QString subtitleText = SubtitleRender::textAt(m_subtitleClips, positionUs);
-    if (subtitleText != m_subtitleText) {
-        m_subtitleText = subtitleText;
+    const QStringList subtitleTexts = SubtitleRender::textsAt(m_subtitleClips, positionUs);
+    if (subtitleTexts != m_subtitleTexts) {
+        m_subtitleTexts = subtitleTexts;
         emit subtitleChanged();
     }
     synchronizePlayers(CompositionPlanner::at(m_project, positionUs), seek);

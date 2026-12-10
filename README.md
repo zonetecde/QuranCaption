@@ -13,13 +13,12 @@ La V4 démarre avec une fenêtre Qt Quick en C++ et QML.
 
 Dans VS Code, ouvrir le dossier QuranCaption et choisir un profil dans **Exécuter et déboguer**.
 
-- **Quran Caption — QML direct** avec **Ctrl+F5** lance l’exécutable de développement déjà compilé,
-  sans compilation ni débogueur. Laisser la fenêtre ouverte et enregistrer les fichiers QML ou
+- **Quran Caption — QML direct** avec **Ctrl+F5** compile les changements puis lance
+  l’application sans débogueur. Laisser la fenêtre ouverte et enregistrer les fichiers QML ou
   JavaScript sous `qml/` pour recharger l’interface. Le rechargement recrée la fenêtre et garde
   le projet ouvert.
-- **Quran Caption — Compiler et déboguer** avec **F5** compile l’application avant de la lancer.
-  Utiliser ce profil si l’exécutable est absent ou après une modification du C++, des ressources
-  embarquées ou du catalogue de traduction.
+- **Quran Caption — Compiler et déboguer** avec **F5** compile les changements puis lance
+  l’application avec le débogueur.
 
 Utiliser Qt 6.8 ou une version Qt 6 compatible plus récente avec le kit MSVC x64 et le module Qt Multimedia,
 CMake 3.21 ou plus récent et Ninja. Ouvrir un terminal développeur Visual Studio

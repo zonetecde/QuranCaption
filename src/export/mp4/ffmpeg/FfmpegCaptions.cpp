@@ -12,7 +12,7 @@
 
 namespace FfmpegGraph {
 
-/** Bakes a transparent caption once per distinct visible string and reuses it on the frame grid. */
+/** Bakes each distinct visible caption stack once and reuses it on the frame grid. */
 QString captionOutput(Graph &graph, const QVariantList &clips, const QSize &canvas,
                       qint64 duration, const QDir &scratch)
 {
@@ -27,14 +27,14 @@ QString captionOutput(Graph &graph, const QVariantList &clips, const QSize &canv
     std::sort(cuts.begin(), cuts.end());
     cuts.erase(std::unique(cuts.begin(), cuts.end()), cuts.end());
 
-    QHash<QString, QString> images;
+    QHash<QStringList, QString> images;
     QByteArray playlist("ffconcat version 1.0\n");
     for (qsizetype i = 1; i < cuts.size(); ++i) {
         if (FfmpegProcess::canceled())
             return {};
         const qint64 start = graph.timestamp(cuts.at(i - 1));
-        const QString caption = SubtitleRender::textAt(clips, start);
-        if (!images.contains(caption)) {
+        const auto captions = SubtitleRender::textsAt(clips, start);
+        if (!images.contains(captions)) {
             const QString name = QStringLiteral("caption-%1.png").arg(images.size());
             QImage image(canvas, QImage::Format_ARGB32_Premultiplied);
             if (image.isNull())
@@ -42,14 +42,14 @@ QString captionOutput(Graph &graph, const QVariantList &clips, const QSize &canv
             image.fill(Qt::transparent);
             {
                 QPainter painter(&image);
-                SubtitleRender::paint(painter, QRectF(QPointF(), QSizeF(canvas)), caption);
+                SubtitleRender::paint(painter, QRectF(QPointF(), QSizeF(canvas)), captions);
             }
             if (!image.save(scratch.filePath(name)))
                 return {};
-            images.insert(caption, name);
+            images.insert(captions, name);
         }
         // Absolute frame times avoid accumulating fractional-frame rounding across cues.
-        playlist += "file '" + images.value(caption).toLatin1() + "'\noption framerate 1000000\nduration "
+        playlist += "file '" + images.value(captions).toLatin1() + "'\noption framerate 1000000\nduration "
             + seconds(graph.timestamp(cuts.at(i)) - start).toLatin1() + '\n';
     }
     const QString path = scratch.filePath("captions.ffconcat");

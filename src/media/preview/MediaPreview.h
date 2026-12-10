@@ -4,6 +4,7 @@
 #include <QHash>
 #include <QImage>
 #include <QPointer>
+#include <QStringList>
 #include <QTimer>
 #include <QUrl>
 #include <QVariant>
@@ -33,7 +34,7 @@ public:
     qint64 durationUs() const { return m_durationUs; }
     /** Reports whether the timeline clock is advancing. */
     bool playing() const { return m_tick.isActive(); }
-    /** Returns the source for the caption visible in the monitor. */
+    /** Returns the source for the visible subtitle stack. */
     QUrl subtitleSource() const;
     /** Returns the latest playback error. */
     QString errorMessage() const { return m_errorMessage; }
@@ -58,7 +59,7 @@ signals:
     void durationChanged();
     /** Notifies views when transport starts or pauses. */
     void playingChanged();
-    /** Notifies the monitor when the visible caption changes. */
+    /** Notifies the monitor when the visible subtitle stack changes. */
     void subtitleChanged();
     /** Notifies views when a playback error appears or clears. */
     void errorMessageChanged();
@@ -88,6 +89,6 @@ private:
     qint64 m_positionUs = 0;
     qint64 m_durationUs = 0;
     QVariantList m_subtitleClips;
-    QString m_subtitleText;
+    QStringList m_subtitleTexts;
     QString m_errorMessage;
 };

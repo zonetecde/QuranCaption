@@ -21,7 +21,7 @@ QVariant MediaPreview::captureFrame() const
     if (frame.isNull())
         return {};
     const QColor background(canvas.value("background", "#090b0d").toString());
-    SubtitleRender::composeFrame(frame, picture, background, m_subtitleText);
+    SubtitleRender::composeFrame(frame, picture, background, m_subtitleTexts);
     return QVariant::fromValue(frame);
 }
 

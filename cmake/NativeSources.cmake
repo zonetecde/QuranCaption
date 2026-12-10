@@ -123,6 +123,7 @@ qt_add_library(media_engines STATIC
     src/subtitles/io/SubtitleFile.h
     src/subtitles/io/TimedTextWriter.cpp
     src/subtitles/io/TimedTextWriter.h
+    src/subtitles/render/SubtitlePaint.cpp
     src/subtitles/render/SubtitleRender.cpp
     src/subtitles/render/SubtitleRender.h
 )

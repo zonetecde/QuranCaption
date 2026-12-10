@@ -12,6 +12,7 @@
 #include <QMediaRecorder>
 #include <QObject>
 #include <QQueue>
+#include <QStringList>
 #include <QTimer>
 #include <QVideoFrame>
 #include <QVideoFrameInput>
@@ -90,7 +91,7 @@ private:
     QString m_error;
     QImage m_picture;
     QImage m_rendered;
-    QString m_renderedText;
+    QStringList m_renderedCaptions;
     QQueue<QVideoFrame> m_videoFrames;
     QQueue<QVideoFrame> m_sourceFrames;
     QAudioBuffer m_pendingAudio;

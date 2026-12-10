@@ -1,9 +1,10 @@
 #include "SubtitleRender.h"
 #include "subtitles/corpus/QuranText.h"
 
-#include <QFont>
 #include <QHash>
 #include <QImage>
+#include <QJsonArray>
+#include <QJsonDocument>
 #include <QPainter>
 #include <QQmlEngine>
 #include <QQuickImageProvider>
@@ -29,8 +30,12 @@ public:
         QImage layer(canvas, QImage::Format_ARGB32_Premultiplied);
         layer.fill(Qt::transparent);
         QPainter painter(&layer);
-        const QString text = QString::fromUtf8(QByteArray::fromBase64(id.toLatin1(), QByteArray::Base64UrlEncoding));
-        SubtitleRender::paint(painter, QRectF(QPointF(), QSizeF(canvas)), text);
+        const QByteArray payload = QByteArray::fromBase64(id.toLatin1(), QByteArray::Base64UrlEncoding);
+        const auto entries = QJsonDocument::fromJson(payload).array();
+        QStringList captions;
+        for (const auto &entry : entries)
+            captions.append(entry.toString());
+        SubtitleRender::paint(painter, QRectF(QPointF(), QSizeF(canvas)), captions);
         painter.end();
         return layer;
     }
@@ -62,45 +67,22 @@ QVariantList SubtitleRender::clipsInTrackOrder(const QVariantList &tracks, const
     return ordered;
 }
 
-QString SubtitleRender::textAt(const QVariantList &clips, qint64 positionUs)
+QStringList SubtitleRender::textsAt(const QVariantList &clips, qint64 positionUs)
 {
+    QStringList captions;
     for (auto it = clips.crbegin(); it != clips.crend(); ++it) {
         const QVariantMap clip = it->toMap();
         if (positionUs < clip.value("inUs").toLongLong() || positionUs >= clip.value("outUs").toLongLong())
             continue;
-        if (!clip.value("content").toMap().isEmpty())
-            return QuranText::clipText(clip);
+        const QString text = QuranText::clipText(clip);
+        if (!text.isEmpty())
+            captions.append(text);
     }
-    return {};
+    return captions;
 }
 
-void SubtitleRender::paint(QPainter &painter, const QRectF &canvas, const QString &text)
-{
-    if (text.isEmpty() || canvas.isEmpty())
-        return;
-
-    QFont font;
-    font.setPixelSize(qMax(1, qRound(canvas.height() * 0.05)));
-    const qreal padding = font.pixelSize() / 3.0;
-    const qreal side = canvas.width() * 0.08 + padding;
-    const qreal bottom = canvas.height() * 0.08 + padding;
-    const QRectF area = canvas.adjusted(side, bottom, -side, -bottom);
-    if (area.isEmpty())
-        return;
-
-    constexpr int flags = Qt::AlignBottom | Qt::AlignHCenter | Qt::TextWordWrap;
-    painter.save();
-    painter.setRenderHint(QPainter::TextAntialiasing);
-    painter.setFont(font);
-    painter.setClipRect(canvas, Qt::IntersectClip);
-    const QRectF bounds = painter.boundingRect(area, flags, text).intersected(area);
-    painter.fillRect(bounds.adjusted(-padding, -padding, padding, padding), QColor(0, 0, 0, 205));
-    painter.setPen(Qt::white);
-    painter.drawText(area, flags, text);
-    painter.restore();
-}
-
-void SubtitleRender::composeFrame(QImage &canvas, const QImage &picture, const QColor &background, const QString &text)
+void SubtitleRender::composeFrame(QImage &canvas, const QImage &picture, const QColor &background,
+                                  const QStringList &captions)
 {
     canvas.fill(background);
     QPainter painter(&canvas);
@@ -110,14 +92,15 @@ void SubtitleRender::composeFrame(QImage &canvas, const QImage &picture, const Q
         painter.setRenderHint(QPainter::SmoothPixmapTransform);
         painter.drawImage(target, picture);
     }
-    paint(painter, QRectF(canvas.rect()), text);
+    paint(painter, QRectF(canvas.rect()), captions);
 }
 
-QUrl SubtitleRender::previewSource(const QString &text)
+QUrl SubtitleRender::previewSource(const QStringList &captions)
 {
-    if (text.isEmpty())
+    if (captions.isEmpty())
         return {};
-    const QByteArray id = text.toUtf8().toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
+    const QByteArray payload = QJsonDocument(QJsonArray::fromStringList(captions)).toJson(QJsonDocument::Compact);
+    const QByteArray id = payload.toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals);
     return QUrl::fromEncoded("image://subtitles/" + id);
 }
 

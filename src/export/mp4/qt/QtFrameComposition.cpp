@@ -86,15 +86,15 @@ bool QtEncodeJob::renderBefore(qint64 limitUs)
     for (qint64 pts = nextFrameUs(); pts < segment().outUs && pts < limitUs; pts = nextFrameUs()) {
         if (m_videoFrames.size() >= m_frameLimit)
             return false;
-        const QString text = SubtitleRender::textAt(m_clips, pts);
-        if (m_rendered.isNull() || text != m_renderedText) {
+        const auto captions = SubtitleRender::textsAt(m_clips, pts);
+        if (m_rendered.isNull() || captions != m_renderedCaptions) {
             m_rendered = QImage(m_canvas, QImage::Format_ARGB32);
             if (m_rendered.isNull()) {
                 fail(QStringLiteral("editor.export.encodeError"));
                 return false;
             }
-            SubtitleRender::composeFrame(m_rendered, m_picture, m_background, text);
-            m_renderedText = text;
+            SubtitleRender::composeFrame(m_rendered, m_picture, m_background, captions);
+            m_renderedCaptions = captions;
         }
         QVideoFrame frame(m_rendered);
         frame.setStartTime(pts);

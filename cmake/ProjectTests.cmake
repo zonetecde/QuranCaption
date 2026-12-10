@@ -64,6 +64,7 @@ add_test(NAME mp4audiomix COMMAND mp4audiomix_test)
 add_executable(media_pipeline_test
     tests/export/MediaPipelineTest.h tests/export/MediaPipelineTest.cpp
     tests/export/RealMediaPipelineTest.cpp
+    tests/export/SubtitleRenderTest.cpp
 )
 target_link_libraries(media_pipeline_test PRIVATE media_engines Qt6::Test)
 add_test(NAME media_pipeline COMMAND media_pipeline_test)

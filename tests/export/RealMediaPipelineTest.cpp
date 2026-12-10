@@ -44,6 +44,11 @@ void MediaPipelineTest::importsPreviewsAndExportsMedia()
     const QString top = sources.last().toMap().value("id").toString();
     QVERIFY(store.insertAsset(top, 1000000));
     QVERIFY(!store.saveSubtitle({}, "Caption example", 200000, 700000).isEmpty());
+    const QString translation = store.saveSubtitle({}, "Translation example", 700000, 1200000);
+    QVERIFY(!translation.isEmpty());
+    QVERIFY(store.addTrack("subtitle"));
+    const auto topTrack = store.currentProject().value("tracks").toList().constLast().toMap();
+    QVERIFY(store.moveClip(translation, 250000, topTrack.value("id").toString()));
 
     QVideoSink sink;
     MediaPreview preview(store);

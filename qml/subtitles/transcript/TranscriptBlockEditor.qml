@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "../../components"
 import QtQuick.Controls
 import QtQuick.Layouts
 
@@ -65,7 +66,7 @@ RowLayout {
         }
     }
 
-    Button {
+    AppButton {
         objectName: "transcriptEditPassage" + blockEditor.index
         Layout.fillWidth: true
         visible: blockEditor.quran
@@ -76,7 +77,7 @@ RowLayout {
         onClicked: blockEditor.passageRequested()
     }
 
-    Button {
+    AppButton {
         objectName: "transcriptRemove" + blockEditor.index
         visible: blockEditor.quotation || blockEditor.quran
         text: qsTrId("editor.subtitle.removeBlock")

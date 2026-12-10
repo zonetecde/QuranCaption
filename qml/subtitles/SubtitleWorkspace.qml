@@ -16,12 +16,14 @@ EditorPanel {
     required property bool selectionEditable
     required property bool shortcutsEnabled
     required property bool importAvailable
+    property bool manual: true
+    property real tabHeight: 0
     property string quranFont
     property alias showTranslation: wordPicker.showTranslation
     property alias showTransliteration: wordPicker.showTransliteration
     property Item footer
     readonly property Item previewSlot: wordPicker.previewSlot
-    readonly property real footerHeight: footer ? actions.implicitHeight : 0
+    readonly property real footerHeight: manual && footer ? actions.implicitHeight : 0
     property alias editing: subtitleDraft.editing
     property alias selectedTrackId: subtitleDraft.selectedTrackId
     property alias editingFormula: subtitleDraft.editingFormula
@@ -32,7 +34,7 @@ EditorPanel {
     readonly property alias recitation: subtitleDraft.recitation
     readonly property alias draft: subtitleDraft.draft
     readonly property bool inputActive: visible && (wordPicker.inputActive || transcriptComposer.inputActive || actions.menuVisible)
-    readonly property bool keyboardActive: visible && shortcutsEnabled && !inputActive
+    readonly property bool keyboardActive: visible && manual && shortcutsEnabled && !inputActive
     readonly property alias canSave: subtitleDraft.canSave
     readonly property alias nextStartUs: subtitleDraft.nextStartUs
 
@@ -41,16 +43,12 @@ EditorPanel {
 
     /** Clears the cue draft and resets both input workflows. */
     readonly property var resetDraft: subtitleDraft.resetDraft
-
     /** Opens the selected timeline cue for editing. */
     readonly property var editCue: subtitleDraft.editCue
-
     /** Finishes editing the selected cue. */
     readonly property var cancelEdit: subtitleDraft.cancelEdit
-
     /** @param {Object} content The Quran range, preset, or transcript to save. */
     readonly property var submit: subtitleDraft.submit
-
     /** @param {string} id The stable identifier of the recitation formula to save. */
     readonly property var submitPreset: subtitleDraft.submitPreset
 
@@ -66,8 +64,10 @@ EditorPanel {
 
     ColumnLayout {
         id: workspaceContent
+        visible: workspace.manual
         anchors.fill: parent
         anchors.margins: workspace.footer ? 5 : 8
+        anchors.topMargin: anchors.margins + workspace.tabHeight
         spacing: workspace.footer ? 3 : 6
 
         ScrollView {
@@ -91,6 +91,7 @@ EditorPanel {
                 }
                 SubtitleActions {
                     id: actions
+                    visible: workspace.manual
                     parent: workspace.footer ?? actionHeader
                     anchors.top: workspace.footer ? parent.top : undefined
                     anchors.left: workspace.footer ? parent.left : undefined
@@ -144,6 +145,5 @@ EditorPanel {
                 }
             }
         }
-
     }
 }

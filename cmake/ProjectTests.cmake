@@ -30,6 +30,8 @@ add_project_test(projectstore
     tests/project/ProjectStoreTest.h
 )
 add_project_test(subtitle_commands
+    tests/subtitles/AlignmentReviewTest.cpp
+    tests/subtitles/AlignmentProposalTest.cpp
     tests/subtitles/subtitle_commands_test.cpp
     tests/subtitles/SubtitleCommandsTest.h
     tests/subtitles/SubtitleContentTest.cpp
@@ -61,6 +63,20 @@ target_include_directories(mp4audiomix_test PRIVATE src)
 target_link_libraries(mp4audiomix_test PRIVATE Qt6::Test Qt6::Multimedia)
 add_test(NAME mp4audiomix COMMAND mp4audiomix_test)
 
+add_project_test(cloud_alignment tests/segmentation/CloudAlignmentTest.cpp src/segmentation/cloud/CloudAlignment.cpp)
+add_project_test(local_alignment tests/segmentation/local/local_cues_test.cpp src/segmentation/local/LocalCues.cpp)
+qt_add_executable(timelinewav_test tests/segmentation/timelinewav_test.cpp)
+target_link_libraries(timelinewav_test PRIVATE media_engines Qt6::Test)
+add_test(NAME timelinewav COMMAND timelinewav_test)
+
+qt_add_executable(segmentation_job_test tests/segmentation/SegmentationJobTest.cpp)
+target_link_libraries(segmentation_job_test PRIVATE media_engines Qt6::Test)
+qt_add_resources(segmentation_job_test "test_alignment_catalogs" PREFIX "/QuranCaption" FILES ${subtitle_catalogs})
+qt_add_resources(segmentation_job_test "test_local_alignment_setup" PREFIX "/QuranCaption" FILES
+    src/segmentation/local/setup_engine.py)
+add_test(NAME segmentation_job COMMAND segmentation_job_test)
+set_tests_properties(segmentation_job PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 add_executable(media_pipeline_test
     tests/export/MediaPipelineTest.h tests/export/MediaPipelineTest.cpp
     tests/export/RealMediaPipelineTest.cpp
@@ -75,4 +91,7 @@ if(TARGET Qt6::qmltestrunner)
         -input "${CMAKE_CURRENT_SOURCE_DIR}/tests/qml" -translation ${ui_catalogs})
     set_tests_properties(editor_qml PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software;QT_QUICK_CONTROLS_STYLE=Basic")
+    if(WIN32)
+        set_property(TEST editor_qml APPEND PROPERTY ENVIRONMENT "QT_QPA_FONTDIR=$ENV{WINDIR}/Fonts")
+    endif()
 endif()

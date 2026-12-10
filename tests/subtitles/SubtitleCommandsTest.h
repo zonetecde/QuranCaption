@@ -7,6 +7,12 @@ class SubtitleCommandsTest : public QObject
     Q_OBJECT
 
 private slots:
+    /** Reviews, applies and undoes an entire alignment, rejecting stale and conflicting batches. */
+    void appliesReviewedAlignment();
+    /** Checks model confidence and coverage across repeated or deliberately excerpted passages. */
+    void flagsAlignmentPassages();
+    /** Round-trips clip-relative word times and reviews or retimes the cue through editor commands. */
+    void preservesAlignmentMetadata();
     /** Rejects invalid edits atomically and clamps a trim to its neighbouring subtitle. */
     void editsSubtitleEdgesWithoutSourceOffsets();
     /** Places recitation cues at the playhead and preserves the exact end of the preceding cue. */

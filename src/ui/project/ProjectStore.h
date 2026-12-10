@@ -8,6 +8,8 @@
 #include <QUrl>
 #include <QVariant>
 
+struct AlignmentProposal;
+
 /** Exposes the edit session and project services to Qt Quick. */
 class ProjectStore : public QObject
 {
@@ -17,7 +19,7 @@ class ProjectStore : public QObject
     Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY errorMessageChanged)
     Q_PROPERTY(bool importing READ importing NOTIFY importingChanged)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY historyChanged)
-    Q_PROPERTY(QVariantMap canvasOffer READ canvasOffer NOTIFY canvasOfferChanged)
+    Q_PROPERTY(QVariantMap canvasOffer READ canvasOffer NOTIFY currentProjectChanged)
     Q_PROPERTY(bool canRedo READ canRedo NOTIFY historyChanged)
 
 public:
@@ -62,6 +64,8 @@ public:
                                      const QVariantList &selection = {});
     /** Projects an overwrite move without changing the saved timeline. */
     Q_INVOKABLE QVariantList previewMove(const QString &clipId, qint64 inUs, const QString &trackId) const;
+    /** Marks a flagged Qur'an clip as visited in the open project. */
+    Q_INVOKABLE bool markSubtitleReviewed(const QString &clipId);
     /** Records the format answer and optionally matches the canvas through project history. */
     Q_INVOKABLE bool answerCanvasOffer(bool match);
     /** Saves an opaque solid canvas color as one undoable edit. */
@@ -98,6 +102,10 @@ public:
     Q_INVOKABLE QString saveSubtitle(const QString &clipId, const QString &text, qint64 inUs, qint64 outUs);
     /** Adds parsed subtitle cues to a new track in one history operation. */
     Q_INVOKABLE bool importSubtitles(const QVariantList &cues);
+    /** Saves the selected segmentation tab for the current recitation project. */
+    Q_INVOKABLE bool setSegmentationMode(const QString &mode);
+    /** Commits a reviewed segmentation to its original revision. */
+    bool applyAlignment(const AlignmentProposal &proposal, bool replaceConflicts = false);
     /** Returns the word spans and stable edition for a Quran verse. */
     Q_INVOKABLE QVariantMap quranVerse(int surah, int ayah) const;
     /** Lists the chapter labels and lengths used by the Quran picker. */
@@ -147,8 +155,6 @@ public:
 signals:
     /** Notifies views when the project library changes. */
     void projectsChanged();
-    /** Notifies the editor when the first video format proposal changes. */
-    void canvasOfferChanged();
     /** Notifies views when the open project changes. */
     void currentProjectChanged();
     /** Reports each failed operation or a cleared error. */

@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "../components"
 import QtQuick.Controls
 import QtQuick.Layouts
 
@@ -100,7 +101,7 @@ Dialog {
     }
 
     footer: DialogButtonBox {
-        Button {
+        AppButton {
             objectName: "cancelProjectButton"
             text: qsTrId("common.cancel")
             DialogButtonBox.buttonRole: DialogButtonBox.RejectRole

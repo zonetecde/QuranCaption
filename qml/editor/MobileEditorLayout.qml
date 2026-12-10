@@ -11,6 +11,8 @@ ColumnLayout {
     required property var editor
     required property var timeline
     required property SubtitleWorkspace subtitleEditor
+    required property int reviewCount
+    readonly property var reviewPopup: captionsBeside ? null : reviewButton.popup
 
     readonly property alias workflowIndex: workflowTabs.currentIndex
     readonly property alias timelinePane: dock.timelinePane
@@ -43,22 +45,32 @@ ColumnLayout {
         Layout.preferredHeight: workflowTabs.implicitHeight
     }
 
-    ToolButton {
-        objectName: "subtitleReadingSettingsButton"
+    RowLayout {
+        id: captionTools
+        Layout.fillWidth: true
         visible: layout.editor.subtitleWorkspace
-        text: qsTrId("editor.reading.settings")
-        onClicked: settingsPopup.open()
-        Popup {
-            id: settingsPopup
-            objectName: "subtitleReadingSettingsPopup"
-            y: parent.height
-            width: Math.min(290, layout.width)
-            margins: 6
-            focus: true
-            contentItem: SubtitleReadingSettings {
-                theme: layout.editor.theme
-                reading: layout.editor.reading
-                recitation: layout.subtitleEditor.recitation
+        SubtitleReviewButton {
+            id: reviewButton
+            visible: !layout.captionsBeside && count > 0
+            count: layout.reviewCount
+            symbolFont: layout.editor.symbolFont
+        }
+        ToolButton {
+            objectName: "subtitleReadingSettingsButton"
+            text: qsTrId("editor.reading.settings")
+            onClicked: settingsPopup.open()
+            Popup {
+                id: settingsPopup
+                objectName: "subtitleReadingSettingsPopup"
+                y: parent.height
+                width: Math.min(290, layout.width)
+                margins: 6
+                focus: true
+                contentItem: SubtitleReadingSettings {
+                    theme: layout.editor.theme
+                    reading: layout.editor.reading
+                    recitation: layout.subtitleEditor.recitation
+                }
             }
         }
     }

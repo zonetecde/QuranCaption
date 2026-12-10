@@ -11,6 +11,7 @@ Label {
     Layout.preferredHeight: 38
     verticalAlignment: Text.AlignVCenter
     color: theme.text
+    font.pixelSize: theme.sectionSize
     font.weight: Font.DemiBold
     elide: Text.ElideRight
 }

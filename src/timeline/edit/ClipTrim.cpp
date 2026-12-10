@@ -112,13 +112,9 @@ bool trimClip(EditSession &session, const QString &clipId, bool fromStart, qint6
     for (const qsizetype index : targets) {
         auto clip = clips[index].toMap();
         const bool media = clip.contains("assetId");
-        if (media) {
-            auto interval = ClipInterval::fromClip(clip);
-            (fromStart ? interval.in : interval.out) += delta;
-            clip = retimeMediaClip(std::move(clip), interval);
-        } else {
-            clip[edge] = clip.value(edge).toLongLong() + delta;
-        }
+        auto interval = ClipInterval::fromClip(clip);
+        (fromStart ? interval.in : interval.out) += delta;
+        clip = sliceClip(std::move(clip), interval);
         if (media && (fromStart ? delta < 0 : delta > 0)) {
             const QString current = clip.value("trackId").toString();
             const QString kind = byId(tracks, current).value("kind").toString();

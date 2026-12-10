@@ -16,7 +16,10 @@ QtObject {
     onPlayheadUsChanged: {
         const previousUs = previousPlayheadUs
         previousPlayheadUs = playheadUs
-        if (!Number.isFinite(previousUs) || seekingInTimeline || !timeline.visible || timeline.moving
+        if (!Number.isFinite(previousUs) || !timeline.visible || seekingInTimeline)
+            return
+        timeline.dataModel.review.visit(playheadUs)
+        if (timeline.moving
                 || timeline.dropGesture.draft || interaction.trimClipIds.length || timeline.width <= timeline.gutterWidth)
             return
         const x = TimelineGeometry.timeToPixels(playheadUs, timeline.pixelsPerSecond)
@@ -24,29 +27,27 @@ QtObject {
                                  : x - (zoomAnchor(previousUs) - timeline.gutterWidth))
     }
 
-    /**
-     * Keeps a scroll offset within the horizontal extent.
-     * @param {number} origin The requested horizontal offset in pixels.
-     */
+    /** @param {number} origin Horizontal offset to clamp to the scrollable range. */
     function scrollTo(origin) {
         timeline.contentX = Math.max(0, Math.min(timeline.contentWidth - timeline.width, origin))
     }
 
-    /**
-     * Seeks from timeline coordinates while keeping the clicked content under the pointer.
+    /** Seeks without scrolling and counts an intentional visit even at the current position.
      * @param {number} timeUs The project time in microseconds.
+     * @param {boolean} markReviewed Whether the seek should resolve a flagged subtitle.
      */
-    function seekInTimeline(timeUs) {
+    function seekInTimeline(timeUs, markReviewed = true) {
         seekingInTimeline = true
         try {
             preview.seek(timeUs)
+            if (markReviewed && timeline.visible)
+                timeline.dataModel.review.visit(preview.positionUs)
         } finally {
             seekingInTimeline = false
         }
     }
 
-    /**
-     * Scales the timeline while keeping the time under the pointer in place.
+    /** Scales the timeline while keeping the time under the pointer in place.
      * @param {number} factor The multiplier for the current scale.
      * @param {number} viewportX The horizontal anchor inside the timeline viewport.
      */
@@ -56,8 +57,7 @@ QtObject {
         setZoomAt(timeline.zoomLevel * factor, timeUs, anchor)
     }
 
-    /**
-     * Routes unmodified keys while a track has timeline focus.
+    /** Routes unmodified keys while a track has timeline focus.
      * @param {KeyEvent} event The key press from the timeline.
      */
     function handleTrackKey(event) {
@@ -91,12 +91,12 @@ QtObject {
         scrollTo(origin)
     }
 
-    /**
-     * Seeks to a navigation point and brings it into the editable viewport.
+    /** Reveals a navigation point in the editable viewport.
      * @param {number} timeUs The project time in microseconds.
+     * @param {boolean} markReviewed Whether the jump counts as a review.
      */
-    function jumpToPoint(timeUs) {
-        seekInTimeline(timeUs)
+    function jumpToPoint(timeUs, markReviewed = true) {
+        seekInTimeline(timeUs, markReviewed)
         const x = TimelineGeometry.timeToPixels(timeUs, timeline.pixelsPerSecond)
         const width = timeline.width - timeline.gutterWidth
         if (x < timeline.contentX || x > timeline.contentX + width)

@@ -35,7 +35,9 @@ Item {
     readonly property var assets: Array.from(project.assets || [])
     readonly property var exportRange: workspace.timeline.exportRange
     readonly property real errorToastBottomOffset: subtitleWorkspace ? workspace.timeline.height + 10 : 0
-    readonly property bool subtitleInputActive: workspace.subtitleEditor.inputActive || workspace.translationEditor.inputActive
+    readonly property bool subtitleInputActive: workspace.reviewing || workspace.subtitleEditor.inputActive || workspace.translationEditor.inputActive
+        || (subtitleWorkspace && !manualSegmentation && (Window.activeFocusItem instanceof TextInput
+            || Window.activeFocusItem instanceof TextEdit))
     readonly property bool seekShortcutsAvailable: shortcutsAvailable && workspace.programMonitor.canSeek
     readonly property bool shortcutsAvailable: shortcutsEnabled && !exportWorkspace && !workspace.mediaBin.choosingFile
         && !workspace.timeline.contextMenuOpen && !subtitleInputActive && !canvasOffer.visible && !workspace.programMonitor.exportingFrame
@@ -45,6 +47,10 @@ Item {
     property point dragPosition
 
     signal srtImportRequested()
+    property var userSettings: null
+    property var segmentation
+    readonly property bool manualSegmentation: project.initialWorkflow !== "recitation"
+        || project.segmentationMode === "manual"
     signal exportRequested(string format)
     signal errorRequested(string message)
 

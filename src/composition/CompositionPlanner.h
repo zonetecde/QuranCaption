@@ -21,6 +21,6 @@ struct ActiveMedia {
 ActiveMedia at(const QVariantMap &project, qint64 positionUs);
 /** Resolves the video and audio spans and captions on the requested output range. */
 CompositionPlan forExport(const QVariantMap &project, const std::function<QUrl(const QString &)> &assetUrl,
-                          qint64 inUs, qint64 outUs);
+                          qint64 inUs, qint64 outUs, bool audioOnly = false);
 
 }

@@ -1,10 +1,28 @@
 #include "ProjectStoreTest.h"
+#include "app/UserSettings.h"
 
 #include "fixtures/ProjectFixtures.h"
 
 #include <QtTest>
 
 using namespace ProjectFixtures;
+
+void ProjectStoreTest::excludesSegmentationModeFromUserPreferences()
+{
+    QTemporaryDir directory;
+    QFile file(directory.filePath("preferences.json"));
+    QVERIFY(file.open(QIODevice::WriteOnly));
+    const QByteArray prefs = R"({"huggingFaceToken":"fixture","subtitleEditor":{"rate":1.5,"segmentationMode":"manual"}})";
+    QCOMPARE(file.write(prefs), prefs.size());
+    file.close();
+    UserSettings settings(file.fileName());
+    QVERIFY(!settings.setReadingOption("segmentationMode", "manual"));
+    QCOMPARE(settings.readingOptions(), QVariantMap({{"rate", 1.5}}));
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    const auto saved = QJsonDocument::fromJson(file.readAll()).object();
+    QCOMPARE(saved.value("huggingFaceToken").toString(), "fixture");
+    QCOMPARE(saved.value("subtitleEditor").toObject().toVariantMap(), settings.readingOptions());
+}
 
 void ProjectStoreTest::savesAndReopensFreeTextSubtitle()
 {

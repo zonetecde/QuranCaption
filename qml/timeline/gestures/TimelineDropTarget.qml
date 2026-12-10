@@ -7,6 +7,21 @@ QtObject {
     property var trackPreview
     readonly property real edgeSize: Math.min(10, viewport.trackHeight / 3)
 
+    /** @param {Object} lane Candidate track. @param {Array<string>} kinds Source kinds. @returns {boolean} */
+    function acceptsLane(lane, kinds) {
+        return !lane.locked && kinds.includes(lane.kind)
+    }
+
+    /** @param {Object} lane Track or placeholder. @returns {string} Creation edge for a placeholder lane. */
+    function creationEdge(lane) {
+        return lane.id ? "" : lane.kind + (lane.kind === "audio" ? "Below" : "Above")
+    }
+
+    /** @param {point} point Viewport coordinates. @returns {boolean} Whether the pointer is over the timeline. */
+    function containsPoint(point) {
+        return point.x >= 0 && point.x < viewport.width && point.y >= 0 && point.y < viewport.height
+    }
+
     /**
      * Finds the insertion edge of any compatible track group.
      * @param {number} contentY Pointer height in the timeline content.
@@ -45,26 +60,27 @@ QtObject {
      * @returns {?Object} The drop track and optional edge, or null outside the timeline.
      */
     function destinationAt(point, kinds, fromBin, allowNewTrack) {
-        if (point.x < viewport.gutterWidth || point.x >= viewport.width || point.y < 0 || point.y >= viewport.height)
+        if (!containsPoint(point))
             return null
         const overRuler = point.y < viewport.rulerHeight
+        const overHeader = point.x < viewport.gutterWidth
+        if (overRuler && overHeader)
+            return null
         if (overRuler && fromBin)
             return { trackId: "", edge: "" }
         const group = overRuler ? viewport.groupFor("video") : viewport.groupAt(point.y)
         if (!group || (overRuler && group.contentY > 0))
             return null
         const contentY = point.y - group.topInTimeline + group.contentY
-        const edge = allowNewTrack ? edgeAt(contentY, group.lanes, kinds, fromBin) : ""
+        const edge = allowNewTrack && !overHeader ? edgeAt(contentY, group.lanes, kinds, fromBin) : ""
         if (edge && (!trackPreview || edge === trackPreview.edge))
             return { trackId: "", edge }
         const lanes = trackPreview ? group.visualLanes : group.lanes
         const lane = lanes.find(lane => contentY >= lane.top && contentY < lane.bottom)
-        if (!lane || lane.locked || !kinds.includes(lane.kind))
+        if (!lane || !acceptsLane(lane, kinds))
             return null
         if (lane.id === trackPreview?.targetTrackId)
             return { trackId: "", edge: trackPreview.edge }
-        if (lane.id)
-            return { trackId: lane.id, edge: "" }
-        return { trackId: "", edge: lane.kind + (lane.kind === "audio" ? "Below" : "Above") }
+        return { trackId: lane.id || "", edge: creationEdge(lane) }
     }
 }

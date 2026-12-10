@@ -60,6 +60,7 @@ Item {
 
         /** Restores the track data before each shortcut check. */
         function init() {
+            timeline.timeline.selection.clear()
             storeStub.tracks = storeStub.initialTracks
             storeStub.rename = []
             storeStub.output = []

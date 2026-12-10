@@ -63,12 +63,12 @@ QtObject {
     }
 
     /**
-     * Selects a lane independently of the clip and linked-clip selection.
+     * Toggles a lane and clears any clip selection.
      * @param {string} id The committed track ID.
      */
-    function selectTrack(id) {
+    function toggleTrack(id) {
         explicitIds = []
-        trackId = id
+        trackId = trackId === id ? "" : id
     }
 
     /** Clears the selection without changing project history. */

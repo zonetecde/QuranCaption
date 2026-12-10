@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "../../components"
 import QtQuick.Controls
 import QtQuick.Layouts
 import ".."
@@ -72,18 +73,18 @@ Dialog {
             Layout.fillWidth: true
             spacing: 6
 
-            Button {
+            AppButton {
                 objectName: "transcriptWholeVerse"
                 text: qsTrId("editor.subtitle.wholeVerse")
                 onClicked: passagePicker.selectAllWords()
             }
-            Button {
+            AppButton {
                 objectName: "transcriptApplyPassage"
                 text: qsTrId("editor.subtitle.usePassage")
                 enabled: Boolean(passagePicker.content)
                 onClicked: passage.accept()
             }
-            Button {
+            AppButton {
                 text: qsTrId("common.cancel")
                 onClicked: passage.reject()
             }

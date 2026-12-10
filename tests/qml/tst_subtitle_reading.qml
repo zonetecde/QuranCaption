@@ -28,6 +28,7 @@ Item {
         project: ({ id: "reading-test", title: "Test", initialWorkflow: "recitation", quranTrackId: "subs",
                     tracks: [{id: "subs", kind: "subtitle"}], clips: [] })
         store: ({
+            setSegmentationMode: mode => editor.project = Object.assign({}, editor.project, {segmentationMode: mode}),
             appendSubtitleContent: (content, end, start) => {
                 editor.project = Object.assign({}, editor.project, {tracks: [{id: "subs", kind: "subtitle"}],
                     clips: [{id: "placed", trackId: "subs", content, inUs: start, outUs: end}]})
@@ -42,14 +43,13 @@ Item {
                 annotations: [{ translation: "gloss", transliteration: "sound" }, {}] })
         })
     }
-
     TestCase {
         name: "SubtitleReading"
         when: windowShown
-
         /** Checks the placement toolbar and the uncommitted cue on a projected track. */
         function test_draftPreview() {
             mouseClick(findChild(editor, "subtitlesEditorTab"))
+            mouseClick(findChild(editor, "manualSegmentationTab"))
             const mark = findChild(editor, "markSubtitleStartButton")
             const place = findChild(editor, "saveSubtitleButton")
             tryVerify(() => place.mapToItem(editor, 0, 0).x >= mark.mapToItem(editor, mark.width, 0).x)
@@ -102,6 +102,7 @@ Item {
         /** Checks the sidebar controls, overlapping held keys and transport scope. */
         function test_readingControls() {
             mouseClick(findChild(editor, "subtitlesEditorTab"))
+            mouseClick(findChild(editor, "manualSegmentationTab"))
             editor.reading.setOption("translation", true)
             editor.reading.setOption("transliteration", false)
             const word = findChild(editor, "quranWord0")
@@ -120,7 +121,6 @@ Item {
             }
             mouseClick(slider)
             compare(playback.playbackRate, 1.5)
-            editor.reading.reload()
             compare(editor.reading.showTranslation, false)
             compare(editor.reading.showTransliteration, true)
             compare(editor.reading.rate, 1.5)

@@ -81,6 +81,7 @@ Item {
 
         /** Resets the fixture before each test method. */
         function init() {
+            timeline.timeline.selection.clear()
             storeStub.tracks = storeStub.initialTracks
             storeStub.clips = storeStub.initialClips
             storeStub.moves = []

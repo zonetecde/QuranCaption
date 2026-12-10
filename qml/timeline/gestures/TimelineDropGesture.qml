@@ -14,6 +14,7 @@ QtObject {
     property var draft: null
     property var placement: null
     property var trackPreview: null
+    readonly property TimelineDropHints hints: TimelineDropHints { gesture: dropGesture }
     readonly property TimelineDropTarget target: TimelineDropTarget {
         viewport: dropGesture.viewport
         trackPreview: dropGesture.trackPreview
@@ -31,8 +32,9 @@ QtObject {
      * @returns {Object} The drop request used for both planning and commit.
      */
     function request(sourceId, kinds, fromBin, positionUs, contentPosition, allowNewTrack, selection = []) {
-        return { sourceId, kinds, fromBin, positionUs, allowNewTrack, selection,
-            point: Qt.point(contentPosition.x - viewport.contentX, contentPosition.y) }
+        const point = Qt.point(contentPosition.x - viewport.contentX, contentPosition.y)
+        return { sourceId, kinds, fromBin, positionUs: point.x < viewport.gutterWidth ? 0 : positionUs,
+            allowNewTrack, selection, point }
     }
 
     /**
@@ -84,7 +86,7 @@ QtObject {
             const draft = dropGesture.draft
             const point = draft.point
             const group = view.groupAt(point.y)
-            if (!group || point.x < view.gutterWidth || point.x >= view.width
+            if (!group || point.x < 0 || point.x >= view.width
                 || !group.lanes.some(lane => draft.kinds.includes(lane.kind)))
                 return
             const edge = Math.min(group.height / 2, 20)

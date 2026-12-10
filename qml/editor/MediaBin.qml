@@ -45,7 +45,7 @@ EditorPanel {
 
         EditorPanelHeading { theme: mediaBin.theme; text: qsTrId("editor.mediaBin.title") }
 
-        Button {
+        AppButton {
             objectName: "importMediaButton"
             Layout.fillWidth: true
             Layout.leftMargin: 8
@@ -79,7 +79,8 @@ EditorPanel {
             model: mediaBin.assets
             ScrollBar.vertical: ScrollBar { }
 
-            delegate: ItemDelegate {
+            delegate: AppItemDelegate {
+                theme: mediaBin.theme
                 id: assetRow
                 required property var modelData
                 objectName: "mediaAsset-" + modelData.id
@@ -111,7 +112,7 @@ EditorPanel {
             }
         }
 
-        Button {
+        AppButton {
             objectName: "insertMediaButton"
             Layout.fillWidth: true
             Layout.margins: 8

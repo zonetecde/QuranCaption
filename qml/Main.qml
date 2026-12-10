@@ -1,18 +1,17 @@
 pragma ComponentBehavior: Bound
-
 import QtQuick
 import QtQuick.Controls
 import "app"
 import "components"
-
 ApplicationWindow {
     id: window
-
     required property var store
     required property var preview
     property var timelineMedia: null
     property var videoExport: null
     property var subtitleFiles: null
+    property var userSettings: null
+    property var segmentation: null
     readonly property bool compact: width < 800
     readonly property bool mobile: Qt.platform.os === "android" || Qt.platform.os === "ios"
     readonly property bool customTitleBar: Qt.platform.os === "windows"
@@ -55,6 +54,7 @@ ApplicationWindow {
     palette.text: theme.text
     palette.button: theme.surface
     palette.buttonText: theme.text
+    palette.brightText: theme.text
     palette.highlight: theme.accent
     palette.highlightedText: theme.accentText
     palette.light: theme.elevated
@@ -63,7 +63,6 @@ ApplicationWindow {
     palette.dark: theme.line
     palette.shadow: theme.shadow
     palette.placeholderText: theme.muted
-
     Component.onCompleted: {
         if (customTitleBar)
             Qt.styleHints.colorScheme = Qt.ColorScheme.Dark
@@ -129,6 +128,8 @@ ApplicationWindow {
         timelineMedia: window.timelineMedia
         videoExport: window.videoExport
         subtitleFiles: window.subtitleFiles
+        userSettings: window.userSettings
+        segmentation: window.segmentation
         projectOpen: window.projectOpen
         mobile: window.mobile
         shortcutsEnabled: !creation.visible && !chrome.projectMenuVisible
@@ -136,7 +137,6 @@ ApplicationWindow {
         quranFont: hafs.status === FontLoader.Ready ? hafs.name : ""
         onErrorRequested: message => errorToast.show(message)
     }
-
     ProjectCreationDialog {
         id: creation
         store: window.store

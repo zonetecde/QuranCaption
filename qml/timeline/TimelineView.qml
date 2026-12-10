@@ -60,6 +60,7 @@ EditorPanel {
     property TimelineTrackHeader activeTrackHeader
     Keys.enabled: navigationShortcutsEnabled && !contextMenuOpen && Boolean(selection.selectedTrack)
     Keys.onPressed: event => timeline.navigation.handleTrackKey(event)
+    readonly property alias subtitleReview: dataModel.review
     readonly property var clips: dataModel.clips
     readonly property var links: dataModel.links
     readonly property var markers: dataModel.markers
@@ -72,7 +73,6 @@ EditorPanel {
     property alias editEdge: interaction.editEdge
     property alias editOffsetUs: interaction.editOffsetUs
     property alias trimClipIds: interaction.trimClipIds
-
     readonly property var makeLanes: dataModel.makeLanes
     readonly property var timeLabel: dataModel.timeLabel
     readonly property var splitSelectedClips: actions.splitSelectedClips

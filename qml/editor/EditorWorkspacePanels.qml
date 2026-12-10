@@ -17,13 +17,28 @@ Item {
     readonly property alias subtitleEditor: subtitleEditor
     readonly property alias translationEditor: translationEditor
     readonly property Item captionFooter: presentation?.captionFooter ?? null
+    readonly property int reviewCount: review.clips.length
+    readonly property bool reviewing: review.activeFocus || Boolean(presentation?.reviewPopup?.opened)
 
     EditorPanel {
+        id: transitionPane
         objectName: "editorTransitionPane"
         parent: panels.presentation?.transitionPane ?? panels
         anchors.fill: parent
         visible: parent !== panels
         theme: panels.editor.theme
+    }
+
+    SubtitleReviewPanel {
+        id: review
+        parent: panels.presentation?.reviewPopup?.contentItem ?? transitionPane
+        anchors.fill: parent
+        visible: panels.editor.subtitleWorkspace && clips.length > 0
+            && (panels.presentation?.reviewPopup?.opened ?? true)
+        editor: panels.editor
+        timeline: panels.timeline
+        subtitleEditor: subtitleEditor
+        onChosen: panels.presentation?.reviewPopup?.close()
     }
 
     MediaBin {
@@ -57,7 +72,7 @@ Item {
         width: parent.width
         height: phoneCaptions ? transportHeight + 2 : parent.height
         y: parent.height - height
-        visible: parent !== panels
+        visible: parent !== panels && (!phoneCaptions || panels.editor.manualSegmentation)
         symbolFont: panels.editor.symbolFont
         smallPreview: panels.editor.subtitleWorkspace || panels.editor.translationWorkspace
         phoneCaptions: panels.presentation?.inlineCaptionPreview ?? false
@@ -85,24 +100,18 @@ Item {
         store: panels.editor.store
     }
 
-    SubtitleWorkspace {
+    SubtitleEditorPanel {
         id: subtitleEditor
-        showTranslation: panels.editor.reading.showTranslation
-        showTransliteration: panels.editor.reading.showTransliteration
+        editor: panels.editor
         parent: panels.presentation?.subtitlePane ?? panels
         width: parent.width
-        height: programMonitor.phoneCaptions ? programMonitor.y : parent.height
+        height: programMonitor.phoneCaptions && manual ? programMonitor.y : parent.height
         visible: parent !== panels
-        theme: panels.editor.theme
-        store: panels.editor.store
-        project: panels.editor.project
-        positionUs: panels.editor.preview.positionUs
         subtitle: panels.timeline.selectedSubtitle
         selectedTrackId: panels.timeline.selectedTrackId
         selectionEditable: panels.timeline.selectionEditable
         shortcutsEnabled: panels.editor.shortcutsAvailable
         importAvailable: panels.editor.subtitleImportAvailable
-        quranFont: panels.editor.quranFont
         footer: panels.captionFooter
         onSaved: clipId => {
             if (!selectedTrackId)

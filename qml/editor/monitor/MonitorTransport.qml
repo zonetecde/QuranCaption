@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "../../components"
 import QtQuick.Controls
 import QtQuick.Layouts
 
@@ -16,7 +17,7 @@ RowLayout {
 
     signal seekRequested(int direction)
 
-    component SeekButton: Button {
+    component SeekButton: AppButton {
         id: step
         required property int direction
         Layout.minimumHeight: transport.transportHeight
@@ -40,7 +41,7 @@ RowLayout {
 
     SeekButton { objectName: "previousFrameButton"; direction: -1 }
 
-    Button {
+    AppButton {
         objectName: "playbackButton"
         Layout.minimumHeight: transport.transportHeight
         Layout.fillWidth: transport.phoneCaptions

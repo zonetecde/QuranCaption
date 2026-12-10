@@ -6,6 +6,7 @@
 #include "ui/project/ProjectStore.h"
 
 #include <QDir>
+#include <QFontDatabase>
 #include <QGuiApplication>
 #include <QLocale>
 #include <QQmlApplicationEngine>
@@ -19,11 +20,18 @@
 int main(int argc, char *argv[])
 {
 #ifdef Q_OS_ANDROID
+    // Load the OpenSSL libraries shipped with the Android package.
+    qputenv("ANDROID_OPENSSL_SUFFIX", "_python");
     // MediaCodec decoder surfaces cannot be mapped by Qt's CPU export compositor.
     qputenv("QT_FFMPEG_DECODING_HW_DEVICE_TYPES", "");
 #endif
     QGuiApplication application(argc, argv);
     application.setApplicationName("QuranCaption");
+    if (QFontDatabase::addApplicationFont(":/QuranCaption/assets/ui/Inter.ttf") >= 0) {
+        auto font = application.font();
+        font.setFamily(QStringLiteral("Inter"));
+        application.setFont(font);
+    }
     QQuickStyle::setStyle("Basic");
 
     QTranslator english;

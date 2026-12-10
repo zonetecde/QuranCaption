@@ -3,6 +3,7 @@
 #include "project/document/TimelineQueries.h"
 #include "project/storage/SubtitlePayload.h"
 #include "subtitles/corpus/QuranText.h"
+#include "timeline/edit/ClipSlice.h"
 #include "timeline/edit/TrackPlacement.h"
 
 #include <QJsonObject>
@@ -111,6 +112,11 @@ QString saveSubtitleContent(EditSession &session, const QString &clipId, const Q
 
     if (index < 0)
         clip = {{"id", newId()}, {"trackId", trackId}};
+    else {
+        reviewSubtitleContent(clip, content);
+        if (outUs - inUs != clip.value("outUs").toLongLong() - clip.value("inUs").toLongLong())
+            clip = sliceClip(std::move(clip), {inUs, outUs});
+    }
     clip["content"] = content;
     clip["inUs"] = inUs;
     clip["outUs"] = outUs;

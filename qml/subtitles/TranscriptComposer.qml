@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "../components"
 import QtQuick.Controls
 import QtQuick.Layouts
 import "transcript"
@@ -98,13 +99,13 @@ Item {
             Layout.fillWidth: true
             spacing: 6
 
-            Button {
+            AppButton {
                 objectName: "transcriptAddPassage"
                 text: qsTrId("editor.subtitle.addPassage")
                 onClicked: composer.choosePassage(-1)
             }
 
-            Button {
+            AppButton {
                 objectName: "transcriptAddQuotation"
                 text: qsTrId("editor.subtitle.addQuotation")
                 onClicked: composer.appendAnchor({kind: "quotation", text: ""})

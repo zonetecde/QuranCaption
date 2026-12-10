@@ -62,6 +62,7 @@ QVariantMap ProjectRepository::create(const QString &title, const QString &workf
     };
 
     if (workflow == recitation) {
+        manifest["segmentationMode"] = "ai";
         const QString trackId = newId();
         manifest["quranTrackId"] = trackId;
         manifest["tracks"] = QJsonArray{QJsonObject{{"id", trackId}, {"kind", "subtitle"},

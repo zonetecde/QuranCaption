@@ -826,6 +826,46 @@
             <source />
             <translation>Markers</translation>
         </message>
+        <message id="segmentation.issue.reviewed">
+            <source />
+            <translation>Reviewed: %1</translation>
+        </message>
+        <message id="segmentation.issue.lowConfidence">
+            <source />
+            <translation>Low confidence</translation>
+        </message>
+        <message id="segmentation.issue.missingWords">
+            <source />
+            <translation>Missing words</translation>
+        </message>
+        <message id="segmentation.issue.unexpectedPassage">
+            <source />
+            <translation>Unexpected passage</translation>
+        </message>
+        <message id="segmentation.issue.checkPassage">
+            <source />
+            <translation>Check passage</translation>
+        </message>
+        <message id="segmentation.reviewCount">
+            <source />
+            <translation>Subtitles to review (%1)</translation>
+        </message>
+        <message id="segmentation.reviewNext">
+            <source />
+            <translation>Next</translation>
+        </message>
+        <message id="segmentation.reviewPrevious">
+            <source />
+            <translation>Previous</translation>
+        </message>
+        <message id="segmentation.reviewShort">
+            <source />
+            <translation>Review</translation>
+        </message>
+        <message id="segmentation.wordTime">
+            <source />
+            <translation>%1, %2 to %3 seconds from the start of the subtitle</translation>
+        </message>
         <message id="editor.timeline.previousPoint">
             <source />
             <translation>Previous Marker or Edit</translation>
@@ -985,6 +1025,253 @@
         <message id="editor.subtitle.usePassage">
             <source />
             <translation>Use passage</translation>
+        </message>
+        <message id="segmentation.manual"><source /><translation>Manual segmentation</translation></message>
+        <message id="segmentation.title">
+            <source />
+            <translation>AI segmentation</translation>
+        </message>
+        <message id="segmentation.add">
+            <source />
+            <translation>Add subtitles with AI</translation>
+        </message>
+        <message id="segmentation.cloud">
+            <source />
+            <translation>Cloud</translation>
+        </message>
+        <message id="segmentation.local">
+            <source />
+            <translation>On device</translation>
+        </message>
+        <message id="segmentation.info">
+            <source />
+            <translation>About the %1 aligner</translation>
+        </message>
+        <message id="segmentation.localNotice">
+            <source />
+            <translation>On first use, Quran Caption downloads the engine and its models. The timeline audio is processed on this device.</translation>
+        </message>
+        <message id="segmentation.cloudNotice">
+            <source />
+            <translation>Recommended. The mixed timeline audio is sent to QUD Technologies. The service logs uploads and results and may use them to improve its models.</translation>
+        </message>
+        <message id="segmentation.cloudCredit">
+            <source />
+            <translation>Quranic Universal Aligner by &lt;a href="https://aligner.qud.dev/"&gt;QUD Technologies – Quranic Universal Audio&lt;/a&gt;. Maintained by &lt;a href="https://huggingface.co/hetchyy"&gt;Ahmed Ibrahim (@Hetchy)&lt;/a&gt;. &lt;a href="https://huggingface.co/spaces/QUD-Technologies/quranic-universal-aligner/discussions"&gt;Give feedback or help improve the aligner&lt;/a&gt;.</translation>
+        </message>
+        <message id="segmentation.localCredit">
+            <source />
+            <translation>&lt;a href="https://github.com/Iam-Muslim/QuranReciteToText"&gt;QuranReciteToText&lt;/a&gt; by AbdAllah Muhammed.</translation>
+        </message>
+        <message id="segmentation.androidCredit">
+            <source />
+            <translation>QuranReciteToText by AbdAllah Muhammed. &lt;a href="https://github.com/hussein12347/qrtt-rust"&gt;Rust port by Hussein (hussein12347)&lt;/a&gt;.</translation>
+        </message>
+        <message id="segmentation.review" numerus="yes">
+            <source />
+            <translation>
+                <numerusform>Review %n subtitle before adding it to the Qur'an track.</numerusform>
+                <numerusform>Review %n subtitles before adding them to the Qur'an track.</numerusform>
+            </translation>
+        </message>
+        <message id="segmentation.detected" numerus="yes">
+            <source />
+            <translation>
+                <numerusform>%n subtitle detected</numerusform>
+                <numerusform>%n subtitles detected</numerusform>
+            </translation>
+        </message>
+        <message id="segmentation.range">
+            <source />
+            <translation>Surah %1 · Ayah %2 · Words %3–%4</translation>
+        </message>
+        <message id="segmentation.empty">
+            <source />
+            <translation>The aligner found no Qur'an subtitles in the audio.</translation>
+        </message>
+        <message id="segmentation.apply">
+            <source />
+            <translation>Add subtitles</translation>
+        </message>
+        <message id="segmentation.cloudEngine"><source /><translation>Quranic Universal Aligner</translation></message>
+        <message id="segmentation.localEngine"><source /><translation>Quran ReciteToText</translation></message>
+        <message id="segmentation.alignment"><source /><translation>Alignment</translation></message>
+        <message id="segmentation.model">
+            <source />
+            <translation>Model</translation>
+        </message>
+        <message id="segmentation.device">
+            <source />
+            <translation>Device</translation>
+        </message>
+        <message id="segmentation.base">
+            <source />
+            <translation>Base</translation>
+        </message>
+        <message id="segmentation.large">
+            <source />
+            <translation>Large</translation>
+        </message>
+        <message id="segmentation.cpu">
+            <source />
+            <translation>CPU</translation>
+        </message>
+        <message id="segmentation.gpu">
+            <source />
+            <translation>GPU</translation>
+        </message>
+        <message id="segmentation.addToken"><source /><translation>Add Hugging Face token</translation></message>
+        <message id="segmentation.replaceToken"><source /><translation>Replace Hugging Face token</translation></message>
+        <message id="segmentation.savedToken"><source /><translation>Hugging Face token saved for all your projects on this device.</translation></message>
+        <message id="segmentation.tokenReadError"><source /><translation>Could not read the token from preferences.json.</translation></message>
+        <message id="settings.writeError"><source /><translation>Could not save your subtitle editor preferences to preferences.json.</translation></message>
+        <message id="segmentation.tokenWriteError"><source /><translation>Could not save the token. Check that preferences.json is writable and try again.</translation></message>
+        <message id="segmentation.hfBrand"><source /><translation>Hugging Face</translation></message>
+        <message id="segmentation.tokenGuide"><source /><translation>1. Sign in and &lt;a href="%1"&gt;open the Hugging Face token form&lt;/a&gt;.&lt;br/&gt;2. Choose &lt;b&gt;Fine-grained&lt;/b&gt; and the &lt;b&gt;Read-Only&lt;/b&gt; preset, then create the token.&lt;br/&gt;3. Copy the token, paste it below, then select Save.</translation></message>
+        <message id="common.save"><source /><translation>Save</translation></message>
+        <message id="segmentation.hfToken">
+            <source />
+            <translation>Hugging Face token</translation>
+        </message>
+        <message id="segmentation.tokenHelp">
+            <source />
+            <translation>Add a token to use your Hugging Face account’s daily GPU allowance. You can also continue as a guest.</translation>
+        </message>
+        <message id="segmentation.tokenHint">
+            <source />
+            <translation>Paste your Hugging Face token</translation>
+        </message>
+        <message id="segmentation.boundaries">
+            <source />
+            <translation>Segment boundaries</translation>
+        </message>
+        <message id="segmentation.earlier">
+            <source />
+            <translation>Start earlier (ms)</translation>
+        </message>
+        <message id="segmentation.later">
+            <source />
+            <translation>End later (ms)</translation>
+        </message>
+        <message id="segmentation.keepGaps">
+            <source />
+            <translation>Keep silent gaps</translation>
+        </message>
+        <message id="segmentation.hold">
+            <source />
+            <translation>Keep subtitles visible between segments</translation>
+        </message>
+        <message id="segmentation.startLocal">
+            <source />
+            <translation>Run on device</translation>
+        </message>
+        <message id="segmentation.startCloud">
+            <source />
+            <translation>Send audio</translation>
+        </message>
+        <message id="segmentation.mixing">
+            <source />
+            <translation>Mixing timeline audio…</translation>
+        </message>
+        <message id="segmentation.aligning">
+            <source />
+            <translation>Recognizing the recitation…</translation>
+        </message>
+        <message id="segmentation.stale">
+            <source />
+            <translation>The project changed. Run segmentation again to use the current timeline.</translation>
+        </message>
+        <message id="segmentation.noAudio">
+            <source />
+            <translation>There is no enabled audio to process on the timeline.</translation>
+        </message>
+        <message id="segmentation.stop">
+            <source />
+            <translation>Cancel</translation>
+        </message>
+        <message id="segmentation.cloud.audioError">
+            <source />
+            <translation>Could not read the prepared audio.</translation>
+        </message>
+        <message id="segmentation.cloud.uploading">
+            <source />
+            <translation>Uploading audio to Quranic Universal Aligner…</translation>
+        </message>
+        <message id="segmentation.cloud.progress">
+            <source />
+            <translation>Aligning audio (step %1 of %2)…</translation>
+        </message>
+        <message id="segmentation.cloud.failed">
+            <source />
+            <translation>Cloud alignment failed: %1</translation>
+        </message>
+        <message id="segmentation.cloud.noResult">
+            <source />
+            <translation>The service returned no usable Qur’an timings.</translation>
+        </message>
+        <message id="editor.alignment.local.checksum">
+            <source />
+            <translation>The downloaded file failed its integrity check.</translation>
+        </message>
+        <message id="editor.alignment.local.percent">
+            <source />
+            <translation>Aligning recitation locally… %1%</translation>
+        </message>
+        <message id="editor.alignment.local.processFailed">
+            <source />
+            <translation>The local alignment process exited with code %1.</translation>
+        </message>
+        <message id="editor.alignment.local.installFailed">
+            <source />
+            <translation>Could not install the local alignment engine.</translation>
+        </message>
+        <message id="editor.alignment.local.installBusy">
+            <source />
+            <translation>Another window is installing the local alignment engine.</translation>
+        </message>
+        <message id="editor.alignment.local.models">
+            <source />
+            <translation>Downloading the alignment engine and speech models…</translation>
+        </message>
+        <message id="editor.alignment.local.dependencies">
+            <source />
+            <translation>Installing local alignment dependencies…</translation>
+        </message>
+        <message id="editor.alignment.local.python">
+            <source />
+            <translation>Preparing private Python for local alignment…</translation>
+        </message>
+        <message id="editor.alignment.local.unsupported">
+            <source />
+            <translation>This device needs a 64-bit Python 3.11 or 3.12 installation.</translation>
+        </message>
+        <message id="editor.alignment.local.noMatches">
+            <source />
+            <translation>No Qur’an passages were matched in this audio.</translation>
+        </message>
+        <message id="segmentation.replace">
+            <source />
+            <translation>Replace overlapping Qur’an clips (%1)</translation>
+        </message>
+        <message id="segmentation.wavError">
+            <source />
+            <translation>Could not write the temporary alignment audio.</translation>
+        </message>
+        <message id="segmentation.audioReadError">
+            <source />
+            <translation>Could not decode the audio used by the timeline.</translation>
+        </message>
+        <message id="segmentation.android.runtimeError">
+            <source />
+            <translation>Could not load the on-device alignment engine.</translation>
+        </message>
+        <message id="segmentation.android.running">
+            <source />
+            <translation>Aligning audio on this device…</translation>
+        </message>
+        <message id="segmentation.unsupported">
+            <source />
+            <translation>On-device segmentation is unavailable on this platform.</translation>
         </message>
     </context>
 </TS>

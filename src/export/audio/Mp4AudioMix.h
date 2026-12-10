@@ -8,6 +8,8 @@
 class Mp4AudioMix
 {
 public:
+    /** Uses the supplied floating-point PCM format for both decoding and mixing. */
+    explicit Mp4AudioMix(QAudioFormat pcm = format()) : m_pcm(pcm) {}
     /** Returns the PCM format requested from every decoder. */
     static QAudioFormat format();
     /** Prepares one interval using source offsets for each active audio occurrence. */
@@ -22,6 +24,8 @@ public:
     bool complete() const { return m_mixed == m_frameCount; }
     /** Returns whether the decoder supplied the complete requested interval. */
     bool receivedAll(qsizetype input) const;
+    /** Indicates that this track must supply another block before mixing can advance. */
+    bool needsInput(qsizetype input) const { return !receivedAll(input) && m_tracks.at(input).buffers.isEmpty(); }
     /** Returns whether this interval is generated silence. */
     bool silent() const { return m_tracks.isEmpty(); }
 
@@ -38,6 +42,7 @@ private:
         QQueue<Block> buffers;
     };
 
+    QAudioFormat m_pcm;
     QList<Track> m_tracks;
     qint64 m_beginSample = 0;
     qint64 m_endUs = 0;

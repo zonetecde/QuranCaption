@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "../components"
 import QtQuick.Controls
 import QtQuick.Layouts
 
@@ -45,7 +46,7 @@ Dialog {
             Layout.fillWidth: true
             spacing: 8
 
-            Button {
+            AppButton {
                 objectName: "keepCanvasButton"
                 text: qsTrId("editor.canvas.keep")
                 onClicked: {
@@ -53,7 +54,7 @@ Dialog {
                         dialog.close()
                 }
             }
-            Button {
+            AppButton {
                 objectName: "matchCanvasButton"
                 text: qsTrId("editor.canvas.match")
                 onClicked: {

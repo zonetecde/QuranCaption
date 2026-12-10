@@ -9,11 +9,8 @@
 
 namespace {
 
-constexpr int channels = 2;
 constexpr int sampleRate = 48000;
 constexpr int pendingBytes = 4 * 1024 * 1024;
-constexpr int maxResamplerTail = sampleRate / 200;
-constexpr double samplesPerUs = sampleRate / 1000000.0;
 
 }
 
@@ -28,6 +25,7 @@ QAudioFormat Mp4AudioMix::format()
 
 void Mp4AudioMix::begin(qint64 inUs, qint64 outUs, const QList<qint64> &sourceOffsets)
 {
+    const double samplesPerUs = m_pcm.sampleRate() / 1000000.0;
     m_beginSample = qRound64(inUs * samplesPerUs);
     m_frameCount = qRound64(outUs * samplesPerUs) - m_beginSample;
     m_endUs = outUs;
@@ -43,7 +41,7 @@ bool Mp4AudioMix::append(qsizetype input, const QAudioBuffer &buffer, QString &e
     auto &track = m_tracks[input];
     if (track.received == m_frameCount)
         return true;
-    const QAudioFormat pcm = format();
+    const QAudioFormat &pcm = m_pcm;
     qint64 skip = 0;
     qint64 silence = 0;
     qint64 take = m_frameCount - track.received;
@@ -54,7 +52,7 @@ bool Mp4AudioMix::append(qsizetype input, const QAudioBuffer &buffer, QString &e
         }
 
         const qint64 next = track.firstSample + track.received;
-        const qint64 start = qRound64(buffer.startTime() * samplesPerUs);
+        const qint64 start = qRound64(buffer.startTime() * (pcm.sampleRate() / 1000000.0));
         const int frames = buffer.frameCount();
         if (start + frames <= next)
             return true;
@@ -63,7 +61,7 @@ bool Mp4AudioMix::append(qsizetype input, const QAudioBuffer &buffer, QString &e
             silence = qMin(start - next, take);
         skip = qMax(0LL, next - start);
         take = qMin(frames - skip, take - silence);
-    } else if (track.received == 0 || take > maxResamplerTail) {
+    } else if (track.received == 0 || take > pcm.sampleRate() / 200) {
         // Qt does not flush its resampler at EOF. Larger tails still fail the caller's coverage check.
         return true;
     } else {
@@ -101,6 +99,7 @@ QAudioBuffer Mp4AudioMix::take(int frameLimit)
 
     const qint64 pts = positionUs();
     m_mixed += count;
+    const int channels = m_pcm.channelCount();
     QVector<float> pcm(count * channels, 0.0f);
     for (auto &track : m_tracks) {
         const auto &block = track.buffers.head();
@@ -118,12 +117,12 @@ QAudioBuffer Mp4AudioMix::take(int frameLimit)
     for (float &sample : pcm)
         sample = std::clamp(sample, -1.0f, 1.0f);
     const QByteArray bytes(reinterpret_cast<const char *>(pcm.constData()), pcm.size() * sizeof(float));
-    return QAudioBuffer(bytes, format(), pts);
+    return QAudioBuffer(bytes, m_pcm, pts);
 }
 
 qint64 Mp4AudioMix::positionUs() const
 {
-    return complete() ? m_endUs : qRound64((m_beginSample + m_mixed) / samplesPerUs);
+    return complete() ? m_endUs : qRound64((m_beginSample + m_mixed) * (1000000.0 / m_pcm.sampleRate()));
 }
 
 bool Mp4AudioMix::receivedAll(qsizetype input) const

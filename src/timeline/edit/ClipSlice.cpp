@@ -2,6 +2,34 @@
 
 namespace ProjectData {
 
+void reviewSubtitleContent(QVariantMap &clip, const QVariantMap &content)
+{
+    clip.remove("reviewIssue");
+    clip.remove("reviewed");
+    const auto original = clip.value("content").toMap();
+    if (original == content)
+        return;
+    clip.remove("confidence");
+    const auto timings = clip.take("words").toList();
+    if (timings.isEmpty() || content.value("kind") != "quranFragment")
+        return;
+    for (const auto key : {"kind", "corpusVersion", "reading", "surah", "ayah"})
+        if (original.value(key) != content.value(key))
+            return;
+    const int first = content.value("firstWord").toInt(), last = content.value("lastWord").toInt();
+    QVariantList retained;
+    for (const auto &entry : timings) {
+        auto timing = entry.toMap();
+        const int word = original.value("firstWord").toInt() + timing.value("unit").toInt();
+        if (first <= word && word <= last) {
+            timing["unit"] = word - first;
+            retained.append(timing);
+        }
+    }
+    if (!retained.isEmpty())
+        clip.insert("words", retained);
+}
+
 static void splitWordTimes(QVariantMap &left, QVariantMap &right, qint64 delta)
 {
     if (!left.contains("words"))

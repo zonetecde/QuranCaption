@@ -97,7 +97,8 @@ Item {
                     if (visible && row && targetTrackId)
                         movePreview.viewport.navigation.revealTrack(targetTrackId)
                 }
-                modelData: ({ trackId: movePreview.dataModel.draftTrackId, inUs: movePreview.viewport.nextSubtitleStartUs,
+                modelData: ({ trackId: movePreview.dataModel.draftTrackId, content: movePreview.dataModel.subtitleDraft,
+                    inUs: movePreview.viewport.nextSubtitleStartUs,
                     outUs: Math.round(movePreview.viewport.preview.positionUs) })
                 opacity: 0.55
                 assetName: movePreview.dataModel.draftText
@@ -116,6 +117,8 @@ Item {
             highlighted: moving
 
             clipData: modelData
+            quranFont: movePreview.viewport.quranFont
+            reviewResolved: Boolean(modelData.reviewed)
             kind: row?.kind || ""
             theme: movePreview.theme
             assetName: movePreview.dataModel.clipName(modelData)

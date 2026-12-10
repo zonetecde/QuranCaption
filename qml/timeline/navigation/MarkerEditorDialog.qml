@@ -63,6 +63,7 @@ Dialog {
         spacing: 8
 
         MarkerList {
+            theme: editor.theme
             mobile: editor.mobile
             model: editor.markers
             formatTime: editor.formatTime
@@ -90,7 +91,7 @@ Dialog {
         Flow {
             Layout.fillWidth: true
             spacing: 6
-            Button {
+            AppButton {
                 objectName: "timelineMarkerRemove"
                 visible: Boolean(editor.markerId)
                 text: qsTrId("editor.timeline.removeMarker")
@@ -99,11 +100,11 @@ Dialog {
                         editor.close()
                 }
             }
-            Button {
+            AppButton {
                 text: qsTrId("common.cancel")
                 onClicked: editor.close()
             }
-            Button {
+            AppButton {
                 id: saveButton
                 objectName: "timelineMarkerSave"
                 text: qsTrId("editor.timeline.saveMarker")

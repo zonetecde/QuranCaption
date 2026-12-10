@@ -17,9 +17,7 @@ Flow {
     required property bool keyboardActive
     property bool phoneCaptions: false
     required property Item submitDock
-
     readonly property bool menuVisible: presets.visible || actionMenu.visible
-
     signal importRequested()
 
     Shortcut {

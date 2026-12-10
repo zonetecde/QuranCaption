@@ -207,13 +207,46 @@ démultiplexage.
 
 **Lecture et lots asynchrones.** Émettre les échantillons mixés et rééchantillonnés à la fréquence
 du périphérique, corriger la latence de sortie mesurable. Un underrun suspend/recalibre la lecture.
-Un seek incrémente sa génération avant de purger son et image. L’aligneur local et le fournisseur
-distant implémentent la même opération IAligner.submit(audioId, empreinte, plage, lecture, options,
-revision, stop) → proposition ou erreur. Elle retourne timings, couverture, confiance, provenance et
-unités. La session valide à nouveau révision et corpus lors de l’application. Une demande
-strictement locale peut rendre « mots non alignés » ; l’enrichissement externe est un choix
-distinct. Cette interface existe parce que deux fournisseurs peuvent réellement se substituer. Le
-document, les calculs de temps et les règles de coupe restent des types concrets.
+Un seek incrémente sa génération avant de purger son et image. Pour la segmentation,
+`AlignmentProvider::start` reçoit le chemin du mix WAV. Chaque fournisseur publie sa progression,
+puis une erreur ou une liste de références avec leurs bornes en microsecondes. Le choix du moteur
+appartient à l’utilisateur. Le projet, les calculs de temps et les règles de coupe restent des types concrets.
+
+**Segmentation de la piste Qur’an.** L’éditeur fige le projet au lancement. Le mix temporaire
+commence à zéro sur la timeline pour conserver les décalages et les intervalles vides. Les
+fournisseurs rendent des références de mots ou de formules. Le texte présenté à la relecture
+provient du corpus embarqué. Une piste verrouillée ou une révision devenue obsolète empêche
+l’application du lot entier. En cas de chevauchement, la relecture indique combien de clips
+existants seront remplacés et demande un accord explicite. L’historique enregistre une seule opération.
+
+Les indices de mots fournis par un moteur sont convertis en unités du fragment. Chaque
+entrée de `words` conserve son début et sa fin en microsecondes à partir du début du clip.
+Un temps absent reste inconnu. Le texte arabe provient toujours du corpus ou du catalogue
+de formules, y compris pour les mots affichés au survol. Le score facultatif `confidence`
+est conservé. Un score inférieur ou égal à 0,75 déclenche `lowConfidence` (jaune).
+Une couverture incomplète ou un verset isolé incohérent a priorité (rouge). Deux passages
+suivis et distincts peuvent provenir d’extraits intentionnels. Le passage de la tête de lecture
+sur un clip signalé le retire de la liste de relecture et laisse un liseré de sa couleur.
+Les IDs visités sont mémorisés localement par projet, hors de l’historique de montage. Valider un clip retire son
+motif de relecture dans la même opération d’historique que sa correction.
+
+```mermaid
+classDiagram
+    SegmentationPanel --> SegmentationJob
+    SegmentationJob --> TimelineWav : mixage
+    SegmentationJob --> AlignmentProvider : reconnaissance
+    AlignmentProvider <|-- CloudAligner
+    AlignmentProvider <|-- LocalAligner
+    AlignmentProvider <|-- AndroidAligner
+    SegmentationJob --> AlignmentProposal : relecture
+    AlignmentProposal --> EditSession : application
+```
+
+Le service de QUD Technologies reçoit le mix après l’action explicite de l’utilisateur.
+Le moteur local de bureau installe son environnement privé au premier usage. Les modèles
+restent dans le cache de l’appareil, hors du projet et de la distribution de Quran Caption.
+Sur Android ARM64 et x86_64, le port Rust de Hussein charge le moteur natif à la demande et télécharge
+ses modèles lors de la première utilisation locale.
 
 **Édition ou simple recalage.** `MoveBoundary` temporel préserve la traduction validée et les
 indices de mots. Si le début est rogné, recalculer la position relative des mots restés en place.

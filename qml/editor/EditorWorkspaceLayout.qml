@@ -16,6 +16,7 @@ Item {
     readonly property alias mediaBin: panels.mediaBin
     readonly property alias programMonitor: panels.programMonitor
     readonly property alias subtitleEditor: panels.subtitleEditor
+    readonly property alias reviewing: panels.reviewing
     readonly property alias translationEditor: panels.translationEditor
 
     anchors.fill: parent
@@ -52,6 +53,7 @@ Item {
     Component {
         id: mobileLayout
         MobileEditorLayout {
+            reviewCount: panels.reviewCount
             editor: workspace.editor
             timeline: workspace.timeline
             subtitleEditor: workspace.subtitleEditor
@@ -69,8 +71,8 @@ Item {
         id: timeline
         parent: layoutLoader.item?.timelinePane ?? workspace
         anchors.fill: parent
-        nextSubtitleStartUs: workspace.editor.subtitleWorkspace ? panels.subtitleEditor.nextStartUs : -1
-        subtitleDraft: workspace.editor.subtitleWorkspace && panels.subtitleEditor.canSave && !panels.subtitleEditor.editing
+        nextSubtitleStartUs: workspace.editor.subtitleWorkspace && panels.subtitleEditor.manual ? panels.subtitleEditor.nextStartUs : -1
+        subtitleDraft: workspace.editor.subtitleWorkspace && panels.subtitleEditor.manual && panels.subtitleEditor.canSave && !panels.subtitleEditor.editing
             ? panels.subtitleEditor.draft : null
         linkSequence: workspace.shortcuts.link.sequence
         splitSequence: workspace.shortcuts.split.sequence
@@ -82,6 +84,7 @@ Item {
         linkShortcutText: workspace.shortcuts.link.nativeText
         deleteShortcutText: workspace.shortcuts.deleteClip.nativeText + " / " + workspace.shortcuts.backspace.nativeText
         timelineMedia: workspace.editor.timelineMedia
+        timeline.quranFont: workspace.editor.quranFont
         symbolFont: workspace.editor.symbolFont
         navigationShortcutsEnabled: workspace.editor.shortcutsAvailable
         clipboardShortcutsEnabled: workspace.editor.shortcutsAvailable

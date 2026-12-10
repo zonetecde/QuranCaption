@@ -51,7 +51,7 @@ EditorPanel {
 
                 EditorPanelHeading { theme: inspector.theme; text: qsTrId("editor.inspector.project") }
 
-                Button {
+                AppButton {
                     objectName: "canvasBackgroundButton"
                     visible: Boolean(inspector.store?.setCanvasBackground)
                     Layout.leftMargin: 12

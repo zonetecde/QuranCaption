@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "../components"
 import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
@@ -92,7 +93,7 @@ Dialog {
             Layout.fillWidth: true
             spacing: 6
 
-            Button {
+            AppButton {
                 objectName: "chooseExportDestinationButton"
                 visible: !dialog.running && Boolean(dialog.exporter?.available || dialog.selectedRange)
                 text: dialog.needsPreparation ? qsTrId("editor.export.prepare")
@@ -110,7 +111,7 @@ Dialog {
                         dialog.exporter.prepare()
                 }
             }
-            Button {
+            AppButton {
                 objectName: "openExportButton"
                 visible: !dialog.running && Boolean(String(dialog.exporter?.output || ""))
                 text: qsTrId("editor.export.open")
@@ -119,7 +120,7 @@ Dialog {
                         dialog.errorRequested(qsTrId("editor.export.openError"))
                 }
             }
-            Button {
+            AppButton {
                 enabled: !dialog.running || Boolean(dialog.exporter?.cancelAvailable)
                 text: dialog.running ? qsTrId("common.cancel") : qsTrId("editor.export.close")
                 onClicked: {

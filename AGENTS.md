@@ -27,6 +27,10 @@ Rules:
   and right-click menus to the pointer. Set `shortcutText` to the shortcut's `nativeText` when
   the action has a shortcut.
 - Always read and write files as UTF-8.
+- Before persisting a setting, decide whether it follows the user or the project. Store shared reading
+  preferences and account credentials in `preferences.json`. Store the selected segmentation tab,
+  subtitle review progress and canvas decisions in that project's `project.json`. Verify project-scoped
+  choices by switching between two projects and reopening them.
 - English is the only supported UI language for now. Keep user-facing text in `i18n/QuranCaption_en.ts` and use stable IDs with `qsTrId()` in QML and `qtTrId()` in C++.
 - Use the bundled Material Symbols Outlined font for new UI icons. Refer to symbols by name and reuse the Qt Quick font integration.
 - When implementing a feature that mutates project state, use the project history so that

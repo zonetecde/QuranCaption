@@ -1,0 +1,21 @@
+Dedicated for the sake of Allah alone (لوجه الله تعالى).
+
+This Rust engine is a derivative of the QuranReciteToText project
+(https://github.com/Iam-Muslim/QuranReciteToText) and inherits its covenant. The
+upstream licence is not an OSI licence: it is a set of conditions that pass through to
+every fork and derivative work. By using, modifying or distributing this code you agree
+to all of them.
+
+1. 100% free to end users. You may use, study and redistribute this software, or its
+   logic, only in applications and services that are completely free of charge to all
+   end users, forever.
+2. No commercialisation or profit. You may not sell this software, put it behind a
+   paywall, subscription or in-app purchase, charge download fees, monetise it with
+   ads, or extract any financial revenue from this codebase, its models or its output.
+3. Pass-through. These terms are immutable and apply to every fork, derivative work and
+   redistributed component.
+
+Alhamdulillah. Guidance and success are from Allah alone.
+
+The acoustic model (zipformer_p-arabic-v3, from Quran-Lab) and the Silero VAD model
+carry their own upstream terms and are downloaded, not redistributed here.

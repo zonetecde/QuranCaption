@@ -31,7 +31,7 @@ bool continues(const Mp4Segment &previous, const Mp4Segment &next)
 
 CompositionPlan CompositionPlanner::forExport(const QVariantMap &project,
                                               const std::function<QUrl(const QString &)> &assetUrl,
-                                              qint64 inUs, qint64 outUs)
+                                              qint64 inUs, qint64 outUs, bool audioOnly)
 {
     const bool markedRange = inUs != -1 || outUs != -1;
     if (markedRange && (inUs < 0 || outUs <= inUs))
@@ -42,12 +42,12 @@ CompositionPlan CompositionPlanner::forExport(const QVariantMap &project,
     const int height = canvas.value("height").toInt();
     const int fpsNum = canvas.value("fpsNum").toInt();
     const int fpsDen = canvas.value("fpsDen").toInt();
-    if (width <= 0 || height <= 0 || width % 2 || height % 2 || width > 4096 || height > 4096
-        || fpsNum <= 0 || fpsDen <= 0)
+    if (!audioOnly && (width <= 0 || height <= 0 || width % 2 || height % 2 || width > 4096 || height > 4096
+        || fpsNum <= 0 || fpsDen <= 0))
         return {};
 
-    const double fps = double(fpsNum) / fpsDen;
-    if (fps < 1 || fps > 60)
+    const double fps = fpsDen > 0 ? double(fpsNum) / fpsDen : 0;
+    if (!audioOnly && (fps < 1 || fps > 60))
         return {};
 
     const auto tracks = project.value("tracks").toList();
@@ -61,12 +61,15 @@ CompositionPlan CompositionPlanner::forExport(const QVariantMap &project,
         QVariantMap clip = entry.toMap();
         const QString track = clip.value("trackId").toString();
         const QString kind = layout.kind(track);
+        const bool enabled = layout.enabled(track);
+        if (audioOnly && (!enabled || kind != "audio"))
+            continue;
         const qint64 originalStart = clip.value("inUs").toLongLong();
         const qint64 originalEnd = clip.value("outUs").toLongLong();
         end = qMax(end, originalEnd);
         const qint64 start = qMax(originalStart, origin);
         const qint64 out = markedRange ? qMin(originalEnd, outUs) : originalEnd;
-        if (!layout.enabled(track) || start >= out)
+        if (!enabled || start >= out)
             continue;
         if (kind == "subtitle") {
             const QVariantList translations = clip.value("translations").toList();

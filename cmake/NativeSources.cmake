@@ -1,4 +1,6 @@
 qt_add_library(project_editing STATIC
+    src/app/UserSettings.cpp
+    src/app/UserSettings.h
     src/media/import/MediaImportJob.cpp
     src/media/import/MediaImportJob.h
     src/media/import/MediaImportProbe.cpp
@@ -27,6 +29,8 @@ qt_add_library(project_editing STATIC
     src/subtitles/corpus/QuranText.cpp
     src/subtitles/corpus/QuranText.h
     src/subtitles/edit/SubtitleCommands.cpp
+    src/subtitles/edit/AlignmentProposal.cpp
+    src/subtitles/edit/AlignmentCoverage.cpp
     src/subtitles/edit/SubtitleCommands.h
     src/subtitles/edit/SubtitleImport.cpp
     src/subtitles/edit/SubtitleImport.h

@@ -14,6 +14,8 @@ Item {
     required property var timelineMedia
     required property var videoExport
     required property var subtitleFiles
+    property var userSettings: null
+    property var segmentation
     required property bool projectOpen
     required property bool mobile
     required property bool shortcutsEnabled
@@ -61,6 +63,8 @@ Item {
             chapterExportAvailable: subtitleFileDialog.chaptersAvailable
             quranFont: host.quranFont
             onSrtImportRequested: subtitleFileDialog.openImport()
+            userSettings: host.userSettings
+            segmentation: host.segmentation
             onErrorRequested: message => host.errorRequested(message)
             onExportRequested: format => {
                 if (format === "video")

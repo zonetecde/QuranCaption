@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
-
 Rectangle {
     id: header
     required property var theme
@@ -13,6 +12,7 @@ Rectangle {
     required property int clipCount
     required property bool selected
     required property bool dropTarget
+    property bool acceptsSource: false
     property bool draftTarget: false
     property bool outputEnabled: true
     property bool locked: false
@@ -21,6 +21,7 @@ Rectangle {
     readonly property bool editing: nameInput.visible
     readonly property color kindColor: kind === "video" ? theme.timelineVideo
         : kind === "audio" ? theme.timelineAudio : theme.timelineSubtitle
+    readonly property color hintColor: Qt.tint(theme.panel, Qt.rgba(kindColor.r, kindColor.g, kindColor.b, 0.18))
     readonly property bool canToggleOutput: Boolean(trackId) && typeof store.setTrackOutputEnabled === "function"
     readonly property string outputActionText: kind === "audio"
         ? (outputEnabled ? qsTrId("editor.timeline.muteTrack") : qsTrId("editor.timeline.unmuteTrack"))
@@ -28,10 +29,9 @@ Rectangle {
     signal selectedByUser()
     signal contextRequested(point scenePosition)
     signal renameStarted()
-
     objectName: "timelineTrack-" + trackId
-    color: selected || dropTarget ? theme.elevated : theme.panel
-    border.color: selected || dropTarget ? theme.accent : draftTarget ? theme.subtitleTarget : theme.line
+    color: acceptsSource ? hintColor : selected || dropTarget ? theme.elevated : theme.panel
+    border.color: selected || dropTarget ? theme.accent : draftTarget ? theme.subtitleTarget : acceptsSource ? kindColor : theme.line
     clip: true
     Accessible.role: trackId ? Accessible.Button : Accessible.StaticText
     Accessible.name: trackName
@@ -62,7 +62,7 @@ Rectangle {
         width: 3
         height: parent.height - 2
         color: header.selected || header.draftTarget ? header.border.color : header.kindColor
-        opacity: !header.trackId || !header.outputEnabled ? 0.36 : 1
+        opacity: !header.acceptsSource && (!header.trackId || !header.outputEnabled) ? 0.36 : 1
     }
     Column {
         anchors.left: parent.left

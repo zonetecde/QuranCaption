@@ -14,6 +14,7 @@ Flickable {
     required property var theme
     required property bool compact
     required property string symbolFont
+    property string quranFont
     required property var timelineMedia
     required property real nextSubtitleStartUs
     required property real rangeInUs
@@ -43,7 +44,6 @@ Flickable {
     readonly property real starterHeight: fitStarterTracks ? rulerHeight + trackGroups.starterHeight + timeScroll.height : 0
     signal renameStarted(TimelineTrackHeader header)
     signal focusRequested()
-
     objectName: "timelineScroll"
     readonly property int gutterWidth: phonePortrait ? 48 : compact ? 118 : 184
     readonly property int trackHeight: fitStarterTracks ? (compact ? 60 : 75) : (compact ? 44 : 52)
@@ -59,7 +59,7 @@ Flickable {
     contentHeight: height
     readonly property real viewportStartUs: timeAt(contentX + gutterWidth)
     readonly property real viewportEndUs: timeAt(contentX + width)
-    ScrollBar.horizontal: ScrollBar { id: timeScroll }
+    ScrollBar.horizontal: ScrollBar { id: timeScroll; policy: ScrollBar.AlwaysOn }
     TimelinePinchHandler {
         timeline: timeline
     }

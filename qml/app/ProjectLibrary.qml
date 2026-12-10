@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
+import "../components"
 import QtQuick.Layouts
 
 ColumnLayout {
@@ -85,7 +86,8 @@ ColumnLayout {
         model: projects.matchingProjects
         ScrollBar.vertical: ScrollBar { }
 
-        delegate: ItemDelegate {
+        delegate: AppItemDelegate {
+            theme: projects.theme
             id: card
             required property var modelData
             objectName: "projectCard-" + modelData.id

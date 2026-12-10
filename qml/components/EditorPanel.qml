@@ -5,6 +5,6 @@ Rectangle {
 
     color: theme.panel
     border.color: theme.line
-    radius: 5
+    radius: theme.panelRadius
     clip: true
 }

@@ -1,4 +1,9 @@
 set(editor_qml
+    qml/segmentation/SegmentationPanel.qml
+    qml/segmentation/AlignmentSettingsPanel.qml
+    qml/segmentation/AlignmentTokenEditor.qml
+    qml/segmentation/AlignmentCueList.qml
+    qml/segmentation/AlignmentProviderChoice.qml
     qml/app/ApplicationErrorToast.qml
     qml/app/ProjectComboBox.qml
     qml/app/ProjectCreationDialog.qml
@@ -8,10 +13,15 @@ set(editor_qml
     qml/app/WindowCaptionButton.qml
     qml/app/WindowChrome.qml
     qml/app/WindowChromeContent.qml
+    qml/components/AppSpinBox.qml
+    qml/components/DialogHeading.qml
+    qml/components/AppItemDelegate.qml
+    qml/components/AppButton.qml
     qml/components/AppTheme.qml
     qml/components/EditorMenu.qml
     qml/components/EditorPanel.qml
     qml/components/EditorPanelHeading.qml
+    qml/components/InfoButton.qml
     qml/components/VerticalResizeHandle.qml
     qml/components/Toast.qml
     qml/editor/CanvasOfferDialog.qml
@@ -43,8 +53,13 @@ set(editor_qml
     qml/subtitles/SubtitleActionsMenu.qml
     qml/subtitles/SubtitleDraft.qml
     qml/subtitles/SubtitleFileDialog.qml
+    qml/subtitles/SubtitleReview.js
+    qml/subtitles/SubtitleReviewButton.qml
+    qml/subtitles/SubtitleReviewPanel.qml
+    qml/subtitles/SubtitleReviewSession.qml
     qml/subtitles/SubtitleSubmitActions.qml
     qml/subtitles/SubtitleTranslationDialog.qml
+    qml/subtitles/SubtitleEditorPanel.qml
     qml/subtitles/SubtitleWorkspace.qml
     qml/subtitles/transcript/PassageDialog.qml
     qml/subtitles/transcript/TranscriptBlockEditor.qml
@@ -55,6 +70,7 @@ set(editor_qml
     qml/timeline/clips/ClipThumbnails.qml
     qml/timeline/clips/ClipVisual.qml
     qml/timeline/clips/ClipWaveform.qml
+    qml/timeline/clips/ClipWordTimings.qml
     qml/timeline/navigation/MarkerEditorDialog.qml
     qml/timeline/navigation/MarkerList.qml
     qml/timeline/TimelineClip.qml
@@ -64,6 +80,7 @@ set(editor_qml
     qml/timeline/TimelineContextMenus.qml
     qml/timeline/TimelineData.qml
     qml/timeline/gestures/TimelineDropGesture.qml
+    qml/timeline/gestures/TimelineDropHints.qml
     qml/timeline/gestures/TimelineDropTarget.qml
     qml/timeline/TimelineEditorMenus.qml
     qml/timeline/TimelineGeometry.js

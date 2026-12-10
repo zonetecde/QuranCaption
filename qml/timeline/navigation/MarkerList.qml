@@ -2,11 +2,13 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
+import "../../components"
 import QtQuick.Layouts
 
 ListView {
     id: markerList
 
+    required property AppTheme theme
     required property bool mobile
     required property var formatTime
     required property string markerId
@@ -19,7 +21,8 @@ ListView {
     clip: true
     ScrollBar.vertical: ScrollBar { }
 
-    delegate: ItemDelegate {
+    delegate: AppItemDelegate {
+        theme: markerList.theme
         id: markerRow
         required property var modelData
         width: markerList.width

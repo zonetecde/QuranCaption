@@ -17,14 +17,15 @@ données privées de l’application/
     project.lock             verrou d’écriture, non portable
     assets/                  sources immuables propres au projet
     fonts/                   fontes projet autorisées à la redistribution
-  preferences.json           langue UI, raccourcis, périphérique, fournisseur préféré
+  preferences.json              préférences de l’éditeur de sous-titres et jeton Hugging Face
   engines/<engineId>/<version>/<platform>/    auxiliaire et runtime installés
   models/<engineId>/<modelVersion>/           poids vérifiés, réutilisables
   libraries/                 corpus, graphies et éditions publiées versionnées
 cache de l’application/<project-uuid>/        enveloppes, proxies, rasters régénérables
-coffre du système/                            clés API et jetons par compte
 destination choisie/                         fichiers publiés ; URI possible sur mobile
 ```
+
+Le manifeste conserve la réponse à la proposition de canevas (`canvasOfferAnswered`) et l’état de relecture de chaque clip signalé (`reviewed`). Pour un projet de récitation, `segmentationMode` mémorise l’onglet actif (`ai` à la création, `manual` après l’ajout des sous-titres par IA).
 
 Les deux exports de projet transportent le même manifeste. Le mode choisi détermine si les fichiers
 médias sont inclus (voir ci-dessous). Pour corpus/éditions externes, indiquer les versions requises
@@ -103,6 +104,7 @@ L’ouverture d’un ancien manifeste V4 ignore le champ `presetId` et laisse le
 | transcription structurée | `kind = structuredTranscript`, `blocks` tableau non vide de blocs ordonnés. Chaque bloc porte `kind = freeText` ou `kind = quotation` et un `text`, ou porte les champs de `quranFragment`. | Les blocs constituent un seul clip temporel. Les références coraniques gardent leur propre lecture, version et plage de mots. |
 | traduction               | kind = freeText avec text,language ; ou published avec edition,version,language chaînes, surah,ayah ≥1, firstUnit,lastUnit ≥0 inclusifs. direction auto/ltr/rtl défaut auto ; state draft/review/approved défaut draft ; runs et mappings défaut [].                                                                               | Pour published vérifier l’édition et la correspondance avec le fragment dans sa lecture. Séparer édition et lecture source en cas de numérotation différente. Une seule entrée par couple édition/version ou langue libre sur le clip. Conserver le texte source publié intact.                                                                                    |
 | mots, styles locaux      | words contient {unit,startUs,endUs} ; unit entier ≥0, bornes µs **relatives au début du clip**. runs contient {firstUnit,lastUnit,bold?,underline?,color?} ; booléens par défaut false, couleur facultative #RRGGBB. mappings contient {sourceUnit,firstUnit,lastUnit} entiers ≥0.                                                 | Indices logiques 0-based relatifs au contenu affiché ; unités de traduction publiée identifiées par la version de sa table, firstUnit/lastUnit de la traduction elle-même absolus sur l’aya publiée. Runs dans les limites, triés et non chevauchants ; au moins un attribut effectif. Mots ordonnés et contenus dans la durée. Mappings multiples par mot permis. |
+| relecture IA | `confidence` est un score facultatif entre 0 et 1 inclus. `reviewIssue` vaut `lowConfidence`, `missingWords` ou `unexpectedPassage` si une relecture est nécessaire. | Valider le sous-titre retire le motif de relecture. Modifier sa référence retire le score de la reconnaissance initiale. |
 | style, fonte             | styles contient {id,fontId,sizePx,color} ; id chaîne unique hors préfixe builtin., sizePx nombre >0, color #RRGGBB, fontId référence. fonts contient {id,path,sha256}, chemin sous fonts/.                                                                                                                                         | builtin.default fournit taille 48 px projet, blanc et face embarquée adaptée au script. fontId peut nommer une face builtin. ou une entrée fonts. Pour QPC, le résolveur choisit la face de page du corpus. Les dimensions de l’UI ne modifient pas les métriques du canevas.                                                                                      |
 | effet                    | `{id, type, version, enabled, params}` avec `id` UUID, `type` chaîne, `version` entier positif, `enabled` booléen (défaut `true`), `params` objet. Clés et unités spécifiques à type/version.                                                                                                                                      | Ordre visuel et ordre d’exécution identiques. Paramètre inconnu ou hors plage pour un type reconnu produit une erreur contextualisée au clip. Une instance d’effet d’un type ou d’une version indisponible est préservée entière. Si l’effet est actif, le rendu des plages affectées reste bloqué jusqu’à résolution ou désactivation explicite.                  |
 

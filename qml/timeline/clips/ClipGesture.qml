@@ -85,8 +85,10 @@ MouseArea {
     onClicked: mouse => {
         if (mouse.button === Qt.RightButton)
             clipView.contextRequested(mapToItem(null, mouse.x, mouse.y))
-        else if (!toggling && !moved && !holdingMenu)
+        else if (!toggling && !moved && !holdingMenu) {
             clipView.selectedByUser(false, false)
+            clipView.inspectSelection = mouse.source !== Qt.MouseEventNotSynthesized
+        }
     }
     onPressAndHold: mouse => {
         if (mouse.button === Qt.LeftButton && !moved && !toggling) {

@@ -52,7 +52,7 @@ EditorPanel {
                 }
             }
 
-            Button {
+            AppButton {
                 objectName: "editSubtitleTranslationButton"
                 enabled: workspace.selectionEditable && Boolean(workspace.subtitle)
                 text: qsTrId("editor.subtitle.translation")

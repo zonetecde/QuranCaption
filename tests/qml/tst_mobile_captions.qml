@@ -42,7 +42,7 @@ Item {
         })
         preview: playback
         project: ({
-            id: "phone", title: "Test", initialWorkflow: "recitation",
+            id: "phone", title: "Test", initialWorkflow: "recitation", segmentationMode: "manual",
             canvas: { width: 1080, height: 1920 },
             tracks: [{ id: "s", kind: "subtitle" }, { id: "v", kind: "video" }, { id: "a", kind: "audio" }],
             clips: [

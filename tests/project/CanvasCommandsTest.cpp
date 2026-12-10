@@ -48,9 +48,10 @@ void EditSessionTest::offersFirstVideoFormat()
     QCOMPARE(reopened.currentProject().value("canvas"), store.currentProject().value("canvas"));
     QVERIFY(reopened.property("canvasOffer").toMap().isEmpty());
 
+    QVERIFY(reopened.currentProject().value("canvasOfferAnswered").toBool());
     QVERIFY(store.undo());
     QCOMPARE(store.currentProject().value("canvas"), initial);
-    QVERIFY(store.property("canvasOffer").toMap().isEmpty());
+    QCOMPARE(store.canvasOffer(), format.toVariantMap());
     QVERIFY(store.redo());
     QVERIFY(store.property("canvasOffer").toMap().isEmpty());
 }

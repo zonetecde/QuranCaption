@@ -2,12 +2,13 @@ cmake_minimum_required(VERSION 3.21)
 
 project(QuranCaption VERSION 4.0.0 LANGUAGES CXX)
 
-find_package(Qt6 6.8 REQUIRED COMPONENTS Quick QuickControls2 Multimedia LinguistTools)
+find_package(Qt6 6.8 REQUIRED COMPONENTS Quick QuickControls2 Multimedia LinguistTools Concurrent Network)
 qt_standard_project_setup(REQUIRES 6.8)
 
 
 include(cmake/NativeSources.cmake)
 qt_add_executable(qurancaption ${editor_native_sources})
+include(cmake/Segmentation.cmake)
 set_target_properties(qurancaption PROPERTIES
     WIN32_EXECUTABLE TRUE
     MACOSX_BUNDLE TRUE
@@ -35,6 +36,7 @@ qt_add_qml_module(qurancaption
 )
 qt_add_resources(qurancaption "ui_assets" PREFIX "/QuranCaption" FILES
     assets/quran-caption.png
+    assets/ui/Inter.ttf assets/ui/Inter-OFL.txt
     assets/MaterialSymbolsOutlined-Regular.ttf
     assets/material-symbols-LICENSE.txt
 )

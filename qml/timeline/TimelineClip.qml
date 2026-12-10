@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import "TimelineGeometry.js" as TimelineGeometry
+import "../subtitles/SubtitleReview.js" as SubtitleReview
 import "clips"
 
 ClipVisual {
@@ -17,6 +18,12 @@ ClipVisual {
     required property int gutterWidth
     required property bool inViewport
     property var snapEdge: null
+    property bool inspectSelection: false
+    property bool quranTrack: false
+    readonly property bool hovered: hover.hovered && inViewport && opacity > 0
+        && mapToItem(pointerRegion, hover.point.position.x, hover.point.position.y).x >= pointerBoundaryX
+    readonly property bool singlySelected: selectionIds.length === 1 && selectionIds[0] === clipData.id
+    onSinglySelectedChanged: if (!singlySelected) inspectSelection = false
 
     signal selectedByUser(bool additive, bool preserve)
     signal contextRequested(point scenePosition)
@@ -37,9 +44,41 @@ ClipVisual {
     mediaInViewport: kind !== "subtitle" && inViewport && opacity > 0
     labelMargin: handleWidth + 2
     highlighted: selected
+    wordStripSpace: wordStrip.height
     Accessible.role: Accessible.Button
     Accessible.name: assetName
-    Accessible.onPressAction: clip.selectedByUser(false, false)
+    Accessible.description: reviewResolved && clipData.reviewIssue
+        ? qsTrId("segmentation.issue.reviewed").arg(SubtitleReview.issueLabel(clipData.reviewIssue))
+        : SubtitleReview.issueLabel(clipData.reviewIssue)
+    Accessible.onPressAction: {
+        clip.selectedByUser(false, false)
+        clip.inspectSelection = true
+    }
+
+    HoverHandler {
+        id: hover
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad | PointerDevice.Stylus
+    }
+    Loader {
+        id: wordStrip
+        objectName: "clipWordStrip"
+        y: 2
+        width: clip.width
+        readonly property bool hasTimedWords: clip.quranTrack && Boolean(clip.clipData.words?.length)
+        height: hasTimedWords ? Math.min(20, Math.max(0, Math.floor((clip.height - 4) / 4))) : 0
+        readonly property bool inspecting: hasTimedWords && !clip.offsetUs && clip.inViewport
+            && (clip.hovered || (clip.singlySelected && clip.inspectSelection))
+        opacity: inspecting ? 1 : 0
+        active: inspecting || opacity > 0
+        Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutQuad } }
+        sourceComponent: ClipWordTimings {
+            clipData: clip.clipData
+            store: clip.store
+            theme: clip.theme
+            quranFont: clip.quranFont
+            pixelsPerSecond: clip.pixelsPerSecond
+        }
+    }
 
     ClipGesture {
         clipView: clip

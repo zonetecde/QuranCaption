@@ -11,11 +11,15 @@ QtObject {
     readonly property color secondaryText: "#c9d1d9"
     readonly property color muted: "#8b949e"
     readonly property color accent: "#58a6ff"
-    readonly property color timelineVideo: accent
-    readonly property color timelineAudio: "#83cdb3"
-    readonly property color timelineSubtitle: "#c7a6df"
+    readonly property color timelineVideo: "#3d7c59"
+    readonly property color timelineAudio: "#8b5cf6"
+    readonly property color timelineSubtitle: accent
     readonly property color accentText: "#000000"
+    readonly property int panelRadius: 12
+    readonly property int headingSize: 20
+    readonly property int sectionSize: 14
     readonly property color error: "#f85149"
+    readonly property color success: "#7ee2a8"
     readonly property color subtitleStart: "#f2cc60"
     readonly property color subtitleTarget: "#e5a056"
     readonly property color shadow: "#000000"

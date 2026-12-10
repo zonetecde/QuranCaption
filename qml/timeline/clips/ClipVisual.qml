@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import "../TimelineGeometry.js" as TimelineGeometry
+import "../../subtitles/SubtitleReview.js" as SubtitleReview
 import ".."
 Rectangle {
     id: visual
@@ -23,15 +24,28 @@ Rectangle {
     required property real labelMargin
     property bool allowMediaRequests: true
     property bool highlighted: false
+    property string quranFont
+    property real wordStripSpace: 0
+    property bool reviewResolved: false
+    readonly property bool quranContent: clipData.content?.kind === "quranFragment" || clipData.content?.kind === "presetFormula"
+    readonly property string pendingIssue: reviewResolved ? "" : clipData.reviewIssue ?? ""
     readonly property color typeColor: kind === "audio" ? theme.timelineAudio
-        : kind === "subtitle" ? theme.timelineSubtitle : theme.timelineVideo
-    readonly property color titleColor: Qt.darker(typeColor, 2.5)
+        : kind === "subtitle" ? SubtitleReview.issueColor(pendingIssue, theme) : theme.timelineVideo
+    property color titleColor: pendingIssue ? Qt.darker(typeColor, 2.5) : Qt.tint(theme.panel, Qt.alpha(typeColor, kind === "video" ? 0.6 : 0.4))
+    property color outlineColor: pendingIssue ? typeColor : Qt.tint(theme.panel, Qt.alpha(typeColor, kind === "video" ? 0.8 : 0.7))
+
+    component ReviewFade: Behavior {
+        enabled: visual.kind === "subtitle"
+        ColorAnimation { duration: 200; easing.type: Easing.InOutQuad }
+    }
+    ReviewFade on titleColor {}
+    ReviewFade on outlineColor {}
 
     width: Math.max(3, TimelineGeometry.timeToPixels(clipEndUs - clipStartUs, pixelsPerSecond))
     radius: 3
     clip: true
     color: kind === "subtitle" ? titleColor : Qt.darker(titleColor, 1.35)
-    border.color: highlighted ? theme.accent : Qt.darker(typeColor, 1.8)
+    border.color: highlighted ? theme.accent : outlineColor
     border.width: highlighted ? 2 : 1
 
     TimelineClipMedia {
@@ -59,22 +73,43 @@ Rectangle {
 
     Label {
         id: clipText
+        objectName: "clipTitle"
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 2
+        anchors.bottomMargin: 2 + Math.max(visual.wordStripSpace, historyBand.visible ? historyBand.height : 0)
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.leftMargin: Math.min(2, visual.width / 2)
         anchors.rightMargin: anchors.leftMargin
-        height: visual.kind === "subtitle" ? Math.max(0, visual.height - 4) : Math.min(17, visual.height)
+        height: visual.kind === "subtitle" ? Math.max(0, visual.height - 2 * anchors.bottomMargin)
+            : Math.min(17, visual.height)
         leftPadding: Math.min(width / 4, visual.labelMargin)
         rightPadding: leftPadding
         text: visual.assetName
         textFormat: Text.PlainText
-        font.pixelSize: 11
-        font.weight: Font.Medium
+        font.family: visual.kind === "subtitle" && visual.quranFont ? visual.quranFont : Qt.application.font.family
+        font.pixelSize: visual.quranContent ? 19 : 11
+        font.weight: visual.quranContent ? Font.Normal : Font.Medium
+        fontSizeMode: visual.quranContent ? Text.VerticalFit : Text.FixedSize
+        minimumPixelSize: 8
         color: visual.theme.text
+        Binding on horizontalAlignment {
+            when: visual.kind === "subtitle" && (visual.quranContent || /[\u0600-\u06ff\u0750-\u077f\u0870-\u08ff\ufb50-\ufdff\ufe70-\ufefc]/.test(clipText.text))
+            value: Text.AlignHCenter
+        }
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
         background: Rectangle { color: visual.titleColor }
+    }
+    Rectangle {
+        id: historyBand
+        objectName: "reviewHistoryBand"
+        visible: visual.reviewResolved && Boolean(visual.clipData.reviewIssue)
+        anchors.bottom: parent.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.margins: visual.border.width
+        height: 4
+        color: SubtitleReview.issueColor(visual.clipData.reviewIssue, visual.theme)
+        opacity: 0.88
     }
 }

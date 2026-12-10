@@ -101,7 +101,7 @@ Dialog {
             Layout.fillWidth: true
             spacing: 6
 
-            Button {
+            AppButton {
                 objectName: "saveSubtitleTranslationButton"
                 text: qsTrId("editor.subtitle.saveTranslation")
                 enabled: dialog.changed && !dialog.duplicate && (!dialog.adding || languageInput.acceptableInput)
@@ -111,7 +111,7 @@ Dialog {
                         dialog.close()
                 }
             }
-            Button {
+            AppButton {
                 objectName: "removeSubtitleTranslationButton"
                 visible: !dialog.adding
                 text: qsTrId("editor.subtitle.removeTranslation")
@@ -120,7 +120,7 @@ Dialog {
                         dialog.close()
                 }
             }
-            Button {
+            AppButton {
                 text: qsTrId("common.cancel")
                 onClicked: dialog.close()
             }

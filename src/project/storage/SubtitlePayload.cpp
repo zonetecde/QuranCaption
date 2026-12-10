@@ -43,10 +43,43 @@ bool fitsRecitationTrack(const QJsonObject &content, bool quranTrack)
     });
 }
 
+/** Checks observed word positions against the clip's reference and relative time interval. */
+static bool validAlignment(const QJsonObject &clip, const QJsonObject &content)
+{
+    const auto score = clip.value("confidence");
+    if (!score.isUndefined() && (!score.isDouble() || score.toDouble() < 0 || score.toDouble() > 1))
+        return false;
+    const auto issue = clip.value("reviewIssue");
+    if (clip.contains("reviewed") && (!clip.value("reviewed").isBool() || issue.isUndefined()))
+        return false;
+    if (!issue.isUndefined() && issue != "lowConfidence" && issue != "missingWords" && issue != "unexpectedPassage")
+        return false;
+    const auto words = clip.value("words");
+    if (words.isUndefined())
+        return true;
+    if (!words.isArray())
+        return false;
+    const bool fragment = content.value("kind") == "quranFragment";
+    const bool recitation = fragment || content.value("kind") == "presetFormula";
+    const qint64 duration = manifestInteger(clip.value("outUs")) - manifestInteger(clip.value("inUs"));
+    qint64 previousStart = -1;
+    for (const auto &entry : words.toArray()) {
+        const auto word = entry.toObject();
+        const qint64 start = manifestInteger(word.value("startUs")), end = manifestInteger(word.value("endUs"));
+        const qint64 unit = manifestInteger(word.value("unit"));
+        if (start < 0 || start < previousStart || end <= start || end > duration || (recitation && unit < 0)
+            || (fragment && unit > content.value("lastWord").toInteger() - content.value("firstWord").toInteger()))
+            return false;
+        previousStart = start;
+    }
+    return true;
+}
+
 bool validSubtitle(const QJsonObject &clip)
 {
     const auto content = clip.value("content").toObject();
-    if (clip.contains("assetId") || clip.contains("streamIndex") || clip.contains("sourceInUs"))
+    if (clip.contains("assetId") || clip.contains("streamIndex") || clip.contains("sourceInUs")
+        || !validAlignment(clip, content))
         return false;
 
     const QString kind = content.value("kind").toString();

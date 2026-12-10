@@ -62,17 +62,23 @@ ColumnLayout {
         anchors.fill: parent
         visible: layout.editor.subtitleWorkspace
         theme: layout.editor.theme
-        ScrollView {
-            id: settingsScroll
+        ColumnLayout {
             anchors.fill: parent
             anchors.margins: 10
-            contentWidth: availableWidth
-            clip: true
-            SubtitleReadingSettings {
-                width: settingsScroll.availableWidth
-                theme: layout.editor.theme
-                reading: layout.editor.reading
-                recitation: layout.editor.project.initialWorkflow === "recitation"
+            spacing: 10
+            ScrollView {
+                id: settingsScroll
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                contentWidth: availableWidth
+                clip: true
+                SubtitleReadingSettings {
+                    id: settings
+                    width: settingsScroll.availableWidth
+                    theme: layout.editor.theme
+                    reading: layout.editor.reading
+                    recitation: layout.editor.project.initialWorkflow === "recitation"
+                }
             }
         }
     }

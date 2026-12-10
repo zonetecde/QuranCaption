@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
+import "../../components"
 
 Button {
     id: picker
@@ -95,7 +96,8 @@ Button {
                 onModelChanged: currentIndex = count ? 0 : -1
                 highlightMoveDuration: 0
                 ScrollBar.vertical: ScrollBar { policy: size < 1 ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
-                delegate: ItemDelegate {
+                delegate: AppItemDelegate {
+                    theme: picker.theme
                     required property int index
                     required property var modelData
                     width: results.width
@@ -104,7 +106,6 @@ Button {
                     text: picker.label(modelData)
                     highlighted: hovered || ListView.isCurrentItem
                     palette.text: picker.theme.text
-                    palette.highlightedText: picker.theme.text
                     onClicked: picker.choose(index)
                 }
                 Label {

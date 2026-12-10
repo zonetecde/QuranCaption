@@ -118,14 +118,14 @@ Item {
             tryCompare(scroll.dropGesture, "trackId", "upper")
             compare(findChild(timeline, name), reserved)
             compare(upper.mapToItem(scroll, 0, 0).y, shiftedY)
-            mouseMove(scroll, 10, existingY, 25, Qt.LeftButton)
+            mouseMove(scroll, -5, existingY, 25, Qt.LeftButton)
             tryCompare(scroll.dropGesture, "trackId", "")
             compare(findChild(timeline, name), reserved)
             compare(upper.mapToItem(scroll, 0, 0).y, shiftedY)
             if (row.tag === "newTrack")
                 mouseRelease(scroll, x, reserved.mapToItem(scroll, 0, reserved.height / 2).y)
             else
-                mouseRelease(scroll, row.tag === "existing" ? x : 10, existingY)
+                mouseRelease(scroll, row.tag === "existing" ? x : -5, existingY)
             compare(storeStub.lastDrop, row.target)
             tryVerify(() => !findChild(timeline, name))
         }

@@ -30,7 +30,7 @@ EditorPanel {
                     {id: "chapters", text: qsTrId("editor.export.chapters"), available: workspace.chaptersAvailable}
                 ]
 
-                Button {
+                AppButton {
                     required property var modelData
                     objectName: "export-" + modelData.id
                     text: modelData.text

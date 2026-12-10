@@ -1,13 +1,11 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtCore
 
 Item {
     id: session
     required property var editor
-    readonly property string projectKey: editor.project?.id ?? ""
-    property var options: ({})
+    property var options: editor.userSettings?.readingOptions ?? ({})
     readonly property real rate: options.rate ?? 1
     readonly property bool showTranslation: options.translation ?? true
     readonly property bool showTransliteration: options.transliteration ?? false
@@ -16,26 +14,14 @@ Item {
     readonly property real effectiveRate: !editor.subtitleWorkspace ? 1
         : rate * (up.held || down.held ? 2 : 1)
 
-    Settings {
-        id: storage
-        location: StandardPaths.writableLocation(StandardPaths.AppConfigLocation) + "/subtitle-editor.ini"
-    }
-    /** Loads local reading preferences for the open project. */
-    function reload() {
-        options = projectKey ? {
-            rate: storage.value(projectKey + "/rate", 1),
-            translation: storage.value(projectKey + "/translation", true),
-            transliteration: storage.value(projectKey + "/transliteration", false)
-        } : ({})
-    }
-    Component.onCompleted: reload()
-    onProjectKeyChanged: if (storage) reload()
-
-    /** @param {string} key Reading option. @param {var} value New value for this project. */
+    /** @param {string} key Reading option. @param {var} value New value shared across projects. */
     function setOption(key, value) {
-        options = Object.assign({}, options, { [key]: value })
-        if (projectKey)
-            storage.setValue(projectKey + "/" + key, value)
+        if (editor.userSettings) {
+            if (!editor.userSettings.setReadingOption(key, value))
+                editor.errorRequested(qsTrId("settings.writeError"))
+        } else {
+            options = Object.assign({}, options, { [key]: value })
+        }
     }
 
     Binding {

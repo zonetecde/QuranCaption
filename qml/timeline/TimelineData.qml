@@ -1,7 +1,10 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "../subtitles"
+
 QtObject {
+    id: data
     required property var store
     required property var project
     required property var assets
@@ -36,6 +39,10 @@ QtObject {
         return byTrack
     }
     readonly property var lanes: makeLanes(project.tracks, null)
+    readonly property SubtitleReviewSession review: SubtitleReviewSession {
+        onVisited: clipId => data.store.markSubtitleReviewed(clipId)
+        trackClips: data.clipsByTrack[data.project.quranTrackId] ?? []
+    }
 
     /**
      * Uses the same track layout for the persisted timeline and a drop projection.

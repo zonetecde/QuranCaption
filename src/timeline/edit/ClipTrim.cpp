@@ -67,12 +67,13 @@ std::pair<qint64, qint64> trimDeltas(const QVariantMap &project, const QVariantL
             continue;
         }
         const qint64 source = clip.value("sourceInUs").toLongLong();
+        const bool still = isStillImage(project, clip.value("assetId").toString());
         if (fromStart) {
-            lower = std::max(lower, -std::min(in, source));
+            lower = std::max(lower, still ? -in : -std::min(in, source));
             upper = std::min(upper, duration - minimumClipUs);
         } else {
             lower = std::max(lower, minimumClipUs - duration);
-            const qint64 remaining = sourceDuration(project, clip) - source - duration;
+            const qint64 remaining = still ? maxJsonInteger - out : sourceDuration(project, clip) - source - duration;
             upper = std::min(upper, std::min(remaining, maxJsonInteger - out));
         }
     }
@@ -118,6 +119,7 @@ bool trimClip(EditSession &session, const QString &clipId, bool fromStart, qint6
         auto interval = original;
         (fromStart ? interval.in : interval.out) += delta;
         clip = sliceClip(std::move(clip), interval);
+        if (media && isStillImage(project, clip.value("assetId").toString())) clip["sourceInUs"] = 0;
         if (media && (fromStart ? delta < 0 : delta > 0)) {
             const QString current = clip.value("trackId").toString();
             const QString kind = byId(tracks, current).value("kind").toString();

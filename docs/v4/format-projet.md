@@ -402,6 +402,18 @@ Pour MT08, `markers` à la racine (défaut `[]`) contient `{id UUID, timeUs enti
 Les marques In et Out de la timeline, les marques de prélèvement du moniteur source et le choix
 d’aimantation sont des états de session.
 
+La bibliothèque visuelle enregistre ses filtres dans `mediaFilters` à la racine du projet.
+Par défaut, `type` vaut `video`, `orientation` vaut `auto`, `duration` vaut `all` et
+`resolution` vaut zéro. Auto suit le rapport largeur/hauteur du canevas. Une orientation
+explicite, y compris `all`, reste active à la réouverture. Le seuil de résolution mesure
+le côté court du média en pixels.
+
+Un asset importé conserve sa copie privée et sa provenance dans `source` (fournisseur,
+identifiant, lien, auteur et variante disponibles). Un asset photo porte `stillImage: true`
+et un flux vidéo de cinq secondes pour la pose initiale. La durée d’une occurrence de photo
+peut ensuite être prolongée. Les clés personnelles Pixabay et Pexels résident dans la section
+`mediaSources` du fichier utilisateur `preferences.json`.
+
 Pour TL11, `gain` est facultatif sur une occurrence audio et sur sa piste. Le nombre fini compris
 entre 0 et 2 est un multiplicateur linéaire du signal, avec 1 par défaut, 0 pour le silence et 2
 pour le doublement d’amplitude. Le gain du clip intervient après ses effets, celui de la piste après

@@ -1,6 +1,7 @@
 #include "MediaImportJob.h"
 
 #include "MediaProbe.h"
+#include "StillImage.h"
 #include "project/document/TimelineQueries.h"
 #include "project/session/EditSession.h"
 
@@ -51,7 +52,7 @@ QVariant MediaImportJob::projectId() const
     return m_session.currentProject().value("id");
 }
 
-void MediaImportJob::start(const QUrl &source, const QString &relocateId)
+void MediaImportJob::start(const QUrl &source, const QString &relocateId, Publish publish)
 {
     const QDir &directory = m_session.repository().directory();
     const QString projectId = this->projectId().toString();
@@ -78,13 +79,17 @@ void MediaImportJob::start(const QUrl &source, const QString &relocateId)
         return;
     }
     m_running = true;
+    m_publish = std::move(publish);
     emit runningChanged();
     m_session.setErrorMessage({});
 
     const auto digest = std::make_shared<QByteArray>();
-    auto *writer = QThread::create([original, destination, digest] {
+    const auto stillSize = std::make_shared<QSize>();
+    auto *writer = QThread::create([original, destination, digest, stillSize, relocateId] {
         QFile sourceFile(original);
         *digest = copyMedia(sourceFile, destination);
+        if (!digest->isEmpty() && relocateId.isEmpty())
+            *stillSize = StillImage::read(destination).size();
     });
     m_unpublishedFile = destination;
     m_writer = writer;
@@ -93,13 +98,13 @@ void MediaImportJob::start(const QUrl &source, const QString &relocateId)
         if (this->projectId() != projectId)
             writer->requestInterruption();
     });
-    connect(writer, &QThread::finished, this, [this, writer, digest, projectId, destination, assetId, relativePath, name, relocateId] {
+    connect(writer, &QThread::finished, this, [this, writer, digest, stillSize, projectId, destination, assetId, relativePath, name, relocateId] {
         m_writer = nullptr;
         writer->deleteLater();
         const bool sameProject = this->projectId() == projectId && !writer->isInterruptionRequested();
         if (sameProject && !digest->isEmpty() && relocateId.isEmpty()) {
             probeMedia(projectId, destination, {{"id", assetId}, {"path", relativePath},
-                       {"name", name}, {"sha256", QString::fromLatin1(*digest)}});
+                       {"name", name}, {"sha256", QString::fromLatin1(*digest)}}, *stillSize);
             return;
         }
         bool saved = false;

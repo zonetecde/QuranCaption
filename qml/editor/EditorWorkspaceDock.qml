@@ -9,6 +9,8 @@ SplitView {
 
     required property var theme
     property bool leadingVisible: false
+    property bool mediaSourcesVisible: false
+    property real mediaFraction: 0.5
     property bool detailsVisible: false
     property bool detailsBelow: false
     property bool timelineVisible: false
@@ -59,7 +61,8 @@ SplitView {
             id: leading
             anchors.left: parent.left
             anchors.right: parent.right
-            height: transitions.visible ? upper.height : parent.height
+            height: dock.mediaSourcesVisible ? Math.round((parent.height - dock.dividerSize) * dock.mediaFraction)
+                : transitions.visible ? upper.height : parent.height
             clip: true
         }
         Item {
@@ -67,18 +70,23 @@ SplitView {
             visible: dock.timelineVisible
             anchors.left: parent.left
             anchors.right: parent.right
-            y: timeline.y
-            height: timeline.height
+            y: dock.mediaSourcesVisible ? leading.height + dock.dividerSize : timeline.y
+            height: parent.height - y
             clip: true
         }
         VerticalResizeHandle {
             objectName: "editorTransitionDivider"
             anchors.bottom: transitions.top
-            height: Math.max(0, transitions.y - upper.height)
+            height: dock.mediaSourcesVisible ? dock.dividerSize : Math.max(0, transitions.y - upper.height)
             visible: transitions.visible
-            referenceHeight: upper.height
+            referenceHeight: leading.height
             accent: dock.theme.accent
-            onResizeTo: topHeight => dock.resizeRows(topHeight)
+            onResizeTo: topHeight => {
+                if (dock.mediaSourcesVisible)
+                    dock.mediaFraction = Math.max(0.18, Math.min(0.82, topHeight / Math.max(1, parent.height - height)))
+                else
+                    dock.resizeRows(topHeight)
+            }
         }
     }
 
@@ -108,7 +116,8 @@ SplitView {
                 id: details
                 visible: dock.detailsVisible
                 SplitView.minimumWidth: Math.min(152, upper.width * 0.27)
-                SplitView.preferredWidth: Math.min(280, dock.width * 0.25)
+                SplitView.preferredWidth: dock.mediaSourcesVisible ? Math.min(440, dock.width * 0.31)
+                    : Math.min(280, dock.width * 0.25)
                 SplitView.minimumHeight: Math.min(110, upper.height * 0.36)
                 SplitView.preferredHeight: Math.round(upper.height * 0.59)
                 clip: true

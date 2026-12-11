@@ -1,4 +1,5 @@
 #include "QtEncodeJob.h"
+#include "media/import/StillImage.h"
 
 #include <algorithm>
 #include <utility>
@@ -35,7 +36,13 @@ void QtEncodeJob::readNext()
             shared = i;
     }
     m_mix.begin(current.inUs, current.outUs, offsets);
-    if (!current.picture.url.isEmpty())
+    if (current.picture.still) {
+        m_picture = StillImage::read(current.picture.url.toLocalFile());
+        if (m_picture.isNull()) {
+            fail(QStringLiteral("editor.export.readError"));
+            return;
+        }
+    } else if (!current.picture.url.isEmpty())
         addDecoder(current.picture, true, shared);
     for (qsizetype i = 0; i < current.audio.size(); ++i) {
         if (i != shared)

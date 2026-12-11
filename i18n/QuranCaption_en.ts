@@ -3,6 +3,379 @@
 <TS version="2.1" language="en" sourcelanguage="en">
     <context>
         <name />
+        <message id="media.source.image"><source /><translation>Image</translation></message>
+        <message id="media.source.busy">
+            <source />
+            <translation>An import is already in progress.</translation>
+        </message>
+        <message id="media.source.downloadFailed">
+            <source />
+            <translation>Could not download this media. Check the connection and try again.</translation>
+        </message>
+        <message id="media.source.title">
+            <source />
+            <translation>Media sources</translation>
+        </message>
+        <message id="media.source.properties">
+            <source />
+            <translation>Project properties</translation>
+        </message>
+        <message id="prefs.support"><source /><translation>Support</translation></message>
+        <message id="prefs.shortcuts"><source /><translation>Keyboard shortcuts</translation></message>
+        <message id="prefs.backEditor"><source /><translation>Back to editor</translation></message>
+        <message id="prefs.backLibrary"><source /><translation>Back to projects</translation></message>
+        <message id="prefs.donationHelp"><source /><translation>Donations help maintain and improve Quran Caption.</translation></message>
+        <message id="prefs.paypal"><source /><translation>Donate with PayPal</translation></message>
+        <message id="prefs.kofi"><source /><translation>Donate with Ko-fi</translation></message>
+        <message id="prefs.wallets"><source /><translation>Cryptocurrency wallets</translation></message>
+        <message id="prefs.copied"><source /><translation>Copied</translation></message>
+        <message id="prefs.copy"><source /><translation>Copy</translation></message>
+        <message id="prefs.copyWallet"><source /><translation>Copy %1 wallet address</translation></message>
+        <message id="prefs.discord"><source /><translation>Join the Discord community</translation></message>
+        <message id="prefs.hfName"><source /><translation>Hugging Face · Alignment</translation></message>
+        <message id="prefs.disconnected"><source /><translation>Not connected</translation></message>
+        <message id="prefs.verifying"><source /><translation>Checking…</translation></message>
+        <message id="prefs.hfGuide"><source /><translation>1. Sign in and &lt;a href="%1"&gt;open the Hugging Face token form&lt;/a&gt;.&lt;br/&gt;2. Choose &lt;b&gt;Fine-grained&lt;/b&gt; with the &lt;b&gt;Read-Only&lt;/b&gt; preset and create the token.&lt;br/&gt;3. Paste the token below and select Test &amp; save.</translation></message>
+        <message id="media.source.preferences">
+            <source />
+            <translation>Preferences</translation>
+        </message>
+        <message id="media.source.visual">
+            <source />
+            <translation>Visual library</translation>
+        </message>
+        <message id="media.source.recitations">
+            <source />
+            <translation>Recitations</translation>
+        </message>
+        <message id="media.source.link">
+            <source />
+            <translation>Import from link</translation>
+        </message>
+        <message id="media.source.importing">
+            <source />
+            <translation>Importing media</translation>
+        </message>
+        <message id="media.source.downloadPercent">
+            <source />
+            <translation>Downloading · %1%</translation>
+        </message>
+        <message id="media.source.dropChanged">
+            <source />
+            <translation>The timeline changed during the download. Drop the item again.</translation>
+        </message>
+        <message id="media.source.review">
+            <source />
+            <translation>Review recitation</translation>
+        </message>
+        <message id="media.source.reviewCount">
+            <source />
+            <translation>Add the recording and %1 subtitles at %2 s?</translation>
+        </message>
+        <message id="media.source.conflicts">
+            <source />
+            <translation>This will replace %1 overlapping Qur’an clips.</translation>
+        </message>
+        <message id="media.source.replace">
+            <source />
+            <translation>Replace and add</translation>
+        </message>
+        <message id="media.source.add">
+            <source />
+            <translation>Add to timeline</translation>
+        </message>
+        <message id="media.source.invalidKey">
+            <source />
+            <translation>The provider did not accept this API key.</translation>
+        </message>
+        <message id="media.source.verificationFailed">
+            <source />
+            <translation>Could not verify the key. Check your connection or provider quota and try again.</translation>
+        </message>
+        <message id="media.source.integrations">
+            <source />
+            <translation>Integrations</translation>
+        </message>
+        <message id="media.source.connected">
+            <source />
+            <translation>Connected</translation>
+        </message>
+        <message id="media.source.manage">
+            <source />
+            <translation>Manage</translation>
+        </message>
+        <message id="media.source.connect">
+            <source />
+            <translation>Connect</translation>
+        </message>
+        <message id="media.source.key">
+            <source />
+            <translation>API key</translation>
+        </message>
+        <message id="media.source.getKey">
+            <source />
+            <translation>Get a key ↗</translation>
+        </message>
+        <message id="media.source.remove">
+            <source />
+            <translation>Remove</translation>
+        </message>
+        <message id="media.source.verify">
+            <source />
+            <translation>Test &amp; save</translation>
+        </message>
+        <message id="media.link.invalidUrl">
+            <source />
+            <translation>Enter a valid HTTP or HTTPS media link.</translation>
+        </message>
+        <message id="media.link.invalidOptions">
+            <source />
+            <translation>Check the format, quality and time range. The end must be later than the start.</translation>
+        </message>
+        <message id="media.link.processFailed">
+            <source />
+            <translation>%1 could not complete the download.</translation>
+        </message>
+        <message id="media.link.unsupported">
+            <source />
+            <translation>Install %1 for this processor and try again.</translation>
+        </message>
+        <message id="media.link.installFailed">
+            <source />
+            <translation>Could not install or start %1.</translation>
+        </message>
+        <message id="media.link.installBusy">
+            <source />
+            <translation>Another window is installing %1. Try again when it finishes.</translation>
+        </message>
+        <message id="media.link.installing">
+            <source />
+            <translation>Installing %1…</translation>
+        </message>
+        <message id="media.link.noOutput">
+            <source />
+            <translation>The download did not produce the requested media file.</translation>
+        </message>
+        <message id="media.link.downloading">
+            <source />
+            <translation>Downloading media…</translation>
+        </message>
+        <message id="media.link.finishing">
+            <source />
+            <translation>Removing the audio track…</translation>
+        </message>
+        <message id="media.link.preparing">
+            <source />
+            <translation>Checking download tools…</translation>
+        </message>
+        <message id="media.link.canceling">
+            <source />
+            <translation>Canceling…</translation>
+        </message>
+        <message id="media.link.url">
+            <source />
+            <translation>Media URL</translation>
+        </message>
+        <message id="media.link.example">
+            <source />
+            <translation>https://www.youtube.com/watch?v=…</translation>
+        </message>
+        <message id="media.link.sources">
+            <source />
+            <translation>Paste a public video or track from YouTube, Vimeo, SoundCloud or another site supported by yt-dlp.</translation>
+        </message>
+        <message id="media.link.format">
+            <source />
+            <translation>Format</translation>
+        </message>
+        <message id="media.link.audio">
+            <source />
+            <translation>Audio (MP3)</translation>
+        </message>
+        <message id="media.link.video">
+            <source />
+            <translation>Video with audio (MP4)</translation>
+        </message>
+        <message id="media.link.videoOnly">
+            <source />
+            <translation>Video only (MP4)</translation>
+        </message>
+        <message id="media.link.quality">
+            <source />
+            <translation>Quality</translation>
+        </message>
+        <message id="media.link.defaultQuality">
+            <source />
+            <translation>Default</translation>
+        </message>
+        <message id="media.link.bitrate">
+            <source />
+            <translation>%1 kbps</translation>
+        </message>
+        <message id="media.link.height">
+            <source />
+            <translation>Up to %1p</translation>
+        </message>
+        <message id="media.link.advanced">
+            <source />
+            <translation>Advanced settings</translation>
+        </message>
+        <message id="media.link.advancedWithRange">
+            <source />
+            <translation>Advanced settings · Time range set</translation>
+        </message>
+        <message id="media.link.range">
+            <source />
+            <translation>Enter a time in seconds or HH:MM:SS. Leave both fields empty to import the whole file.</translation>
+        </message>
+        <message id="media.link.start">
+            <source />
+            <translation>Start</translation>
+        </message>
+        <message id="media.link.end">
+            <source />
+            <translation>End</translation>
+        </message>
+        <message id="media.link.precise">
+            <source />
+            <translation>Cut at the exact times (slower)</translation>
+        </message>
+        <message id="media.link.download">
+            <source />
+            <translation>Download and import</translation>
+        </message>
+
+        <message id="visual.type"><source /><translation>Media type</translation></message>
+        <message id="visual.videos"><source /><translation>Videos</translation></message>
+        <message id="visual.images"><source /><translation>Images</translation></message>
+        <message id="visual.allMedia"><source /><translation>All media</translation></message>
+        <message id="visual.orientation"><source /><translation>Orientation</translation></message>
+        <message id="visual.auto"><source /><translation>Auto</translation></message>
+        <message id="visual.autoFormat"><source /><translation>Auto · %1</translation></message>
+        <message id="visual.allFormats"><source /><translation>All formats</translation></message>
+        <message id="visual.portrait"><source /><translation>Portrait</translation></message>
+        <message id="visual.landscape"><source /><translation>Landscape</translation></message>
+        <message id="visual.square"><source /><translation>Square</translation></message>
+        <message id="visual.duration"><source /><translation>Duration</translation></message>
+        <message id="visual.anyDuration"><source /><translation>Any duration</translation></message>
+        <message id="visual.short"><source /><translation>Under 15 s</translation></message>
+        <message id="visual.medium"><source /><translation>15 to under 30 s</translation></message>
+        <message id="visual.long"><source /><translation>30 s or longer</translation></message>
+        <message id="visual.resolution"><source /><translation>Minimum resolution</translation></message>
+        <message id="visual.anySize"><source /><translation>Any resolution</translation></message>
+        <message id="visual.atLeast"><source /><translation>At least %1p</translation></message>
+        <message id="visual.reset"><source /><translation>Reset filters</translation></message>
+        <message id="visual.pinterest"><source /><translation>Pinterest</translation></message>
+        <message id="visual.pexels"><source /><translation>Pexels</translation></message>
+        <message id="visual.pixabay"><source /><translation>Pixabay</translation></message>
+        <message id="visual.filters"><source /><translation>Filters</translation></message>
+        <message id="visual.search"><source /><translation>Search %1</translation></message>
+        <message id="visual.connect"><source /><translation>Connect %1 in Preferences to start browsing.</translation></message>
+        <message id="visual.quota"><source /><translation>%1’s request limit has been reached. Try again later.</translation></message>
+        <message id="visual.key"><source /><translation>%1 rejected your API key. Check it in Preferences.</translation></message>
+        <message id="visual.network"><source /><translation>Couldn’t reach %1. Check your connection and retry.</translation></message>
+        <message id="visual.service"><source /><translation>%1 couldn’t load this page. Retry or select another source.</translation></message>
+        <message id="visual.cancelled"><source /><translation>The %1 search was cancelled.</translation></message>
+        <message id="visual.empty"><source /><translation>No results match these filters.</translation></message>
+        <message id="visual.configure"><source /><translation>Open preferences</translation></message>
+        <message id="visual.retry"><source /><translation>Retry</translation></message>
+        <message id="visual.seconds"><source /><translation>%1 s</translation></message>
+        <message id="visual.openOn"><source /><translation>Open on %1</translation></message>
+        <message id="visual.previewError"><source /><translation>This preview couldn’t be played.</translation></message>
+        <message id="visual.previewLoading"><source /><translation>Loading video preview</translation></message>
+        <message id="visual.dimensions"><source /><translation>%1 × %2</translation></message>
+        <message id="visual.original"><source /><translation>Open original</translation></message>
+        <message id="visual.rights"><source /><translation>Check the original pin and make sure you have permission to reuse this media.</translation></message>
+        <message id="visual.add"><source /><translation>Add to project</translation></message>
+        <message id="visual.hlsFormat"><source /><translation>This Pinterest video uses an unsupported playlist format.</translation></message>
+        <message id="visual.hlsFailed"><source /><translation>Couldn’t download the complete Pinterest video.</translation></message>
+        <message id="visual.hlsCancelled"><source /><translation>Pinterest download cancelled.</translation></message>
+        <message id="visual.hlsMux"><source /><translation>Couldn’t combine the Pinterest video and audio tracks.</translation></message>
+        <message id="visual.hlsFfmpeg"><source /><translation>FFmpeg is required to combine this video and its audio.</translation></message>
+
+        <message id="recitations.qua">
+            <source />
+            <translation>QUA</translation>
+        </message>
+        <message id="recitations.listen">
+            <source />
+            <translation>Listen2Quran</translation>
+        </message>
+        <message id="recitations.provider">
+            <source />
+            <translation>Recitation source</translation>
+        </message>
+        <message id="recitations.timed">
+            <source />
+            <translation>Include timed subtitles</translation>
+        </message>
+        <message id="recitations.search">
+            <source />
+            <translation>Search reciters</translation>
+        </message>
+        <message id="recitations.choose">
+            <source />
+            <translation>Choose a reciter</translation>
+        </message>
+        <message id="recitations.recording"><source /><translation>Reciter</translation></message>
+        <message id="recitations.noMatches"><source /><translation>No matching reciters</translation></message>
+        <message id="recitations.timedChapters"><source /><translation>Includes timed chapters</translation></message>
+        <message id="recitations.timedAvailable"><source /><translation>Timed subtitles</translation></message>
+        <message id="recitations.audioOnly"><source /><translation>Audio only</translation></message>
+        <message id="recitations.atStart"><source /><translation>Add at timeline start</translation></message>
+        <message id="recitations.atCursor"><source /><translation>Add at cursor</translation></message>
+        <message id="recitations.lossless">
+            <source />
+            <translation>Lossless FLAC · 48 kHz</translation>
+        </message>
+        <message id="recitations.from">
+            <source />
+            <translation>First verse</translation>
+        </message>
+        <message id="recitations.to">
+            <source />
+            <translation>Last verse</translation>
+        </message>
+        <message id="recitations.review">
+            <source />
+            <translation>Download and review subtitles</translation>
+        </message>
+        <message id="recitations.addAudio">
+            <source />
+            <translation>Add audio to project</translation>
+        </message>
+        <message id="recitations.credit">
+            <source />
+            <translation>Timing data from QUD Technologies · Quranic Universal Audio</translation>
+        </message>
+        <message id="recitations.changed">
+            <source />
+            <translation>This recording is unavailable in this catalog. Choose another recording.</translation>
+        </message>
+        <message id="recitations.retry">
+            <source />
+            <translation>Retry</translation>
+        </message>
+        <message id="recitations.requestError">
+            <source />
+            <translation>Could not load recitation data. %1</translation>
+        </message>
+        <message id="recitations.unavailable">
+            <source />
+            <translation>This recording or catalog is unavailable.</translation>
+        </message>
+        <message id="recitations.reading">
+            <source />
+            <translation>This reading differs from the project’s Hafs corpus. You can import the audio.</translation>
+        </message>
+        <message id="recitations.noTiming">
+            <source />
+            <translation>There are no word timings for this recording. You can import the audio.</translation>
+        </message>
+        <message id="recitations.incompatible">
+            <source />
+            <translation>These word timings do not match the project corpus or selected verses. You can import the audio.</translation>
+        </message>
         <message id="app.name">
             <source />
             <translation>Quran Caption</translation>
@@ -69,7 +442,7 @@
         </message>
         <message id="editor.mediaBin.mediaFilter">
             <source />
-            <translation>Video and audio (*.mp4 *.m4a *.mp3 *.wav *.aac *.flac *.ogg *.mov *.webm *.mkv)</translation>
+            <translation>Media files (*.mp4 *.m4a *.mp3 *.wav *.aac *.flac *.ogg *.mov *.webm *.mkv *.jpg *.jpeg *.png *.webp *.bmp)</translation>
         </message>
         <message id="editor.mediaBin.relocate">
             <source />
@@ -89,7 +462,7 @@
         </message>
         <message id="editor.mediaBin.title">
             <source />
-            <translation>Media bin</translation>
+            <translation>Project media</translation>
         </message>
         <message id="editor.monitor.empty">
             <source />

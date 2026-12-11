@@ -52,12 +52,15 @@ QtObject {
      * Converts a bin drag into the same request used for a clip move.
      * @param {Object} asset Bin media and stream metadata.
      * @param {point} scenePosition Pointer position in the window.
+     * @param {?Object} transfer Acquisition service for a gallery item.
      * @returns {Object} The drop request.
      */
-    function assetRequest(asset, scenePosition) {
+    function assetRequest(asset, scenePosition, transfer = null) {
         const position = timeline.contentItem.mapFromItem(null, scenePosition.x, scenePosition.y)
-        const kinds = Array.from(asset.streams || [], stream => stream.kind)
-        return movingClips.request(asset.id, kinds, true, snapTime(timeline.timeAt(position.x), []), position, true)
+        const kinds = transfer ? ["video"] : Array.from(asset.streams || [], stream => stream.kind)
+        const request = movingClips.request(transfer ? asset.sourceId : asset.id, kinds, true,
+            snapTime(timeline.timeAt(position.x), []), position, true)
+        return transfer ? Object.assign(request, { source: asset, transfer }) : request
     }
 
     /**
@@ -65,28 +68,25 @@ QtObject {
      * @param {Object} asset Bin media and stream metadata.
      * @param {point} scenePosition Pointer position in the window.
      */
-    function previewAssetDrop(asset, scenePosition) {
-        movingClips.updateDraft(assetRequest(asset, scenePosition))
+    function previewAssetDrop(asset, scenePosition, transfer = null) {
+        movingClips.updateDraft(assetRequest(asset, scenePosition, transfer))
     }
 
     /**
      * Commits the asset drop if the release is inside the timeline.
-     * @param {string} assetId Bin asset ID.
+     * @param {string|Object} source Bin asset ID or gallery item.
      * @param {point} scenePosition Release position in the window.
      */
-    function dropAsset(assetId, scenePosition) {
-        const asset = dataModel.assetsById[assetId]
+    function dropAsset(source, scenePosition, transfer = null) {
+        const asset = transfer ? source : dataModel.assetsById[source]
         if (asset)
-            movingClips.commit(assetRequest(asset, scenePosition))
+            movingClips.commit(assetRequest(asset, scenePosition, transfer))
         else
             movingClips.clearDraft()
     }
 
     /** Clears the timeline overlay when the bin drag is canceled. */
-    function cancelAssetDrop() {
-        movingClips.clearDraft()
-    }
-
+    function cancelAssetDrop() { movingClips.clearDraft() }
 
     /**
      * Uses the same snapped start and selection for move preview and release.

@@ -1,5 +1,4 @@
 pragma ComponentBehavior: Bound
-
 import QtQuick
 import QtQuick.Controls
 
@@ -7,27 +6,25 @@ Item {
     id: controls
     required property var chrome
 
-    component HistoryButton: ToolButton {
-        id: history
-
+    component ChromeButton: ToolButton {
+        id: button
         required property string symbol
-        visible: controls.chrome.host.projectOpen
+        visible: controls.chrome.host.projectOpen && !controls.chrome.preferences.visible
         width: controls.chrome.host.mobile ? 44 : 34
         height: controls.chrome.host.titleBarHeight
         background: null
-
         contentItem: Label {
-            text: controls.chrome.symbolFont ? history.symbol : ""
+            text: controls.chrome.symbolFont ? button.symbol : button.symbol === "settings" ? "⚙" : ""
             font.family: controls.chrome.symbolFont
             font.pixelSize: controls.chrome.host.mobile ? 20 : 18
-            color: history.enabled ? controls.chrome.host.theme.text : controls.chrome.host.theme.muted
+            color: button.enabled ? controls.chrome.host.theme.text : controls.chrome.host.theme.muted
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
         }
     }
 
-    readonly property real titleSpace: width - 2 * (Math.max(titleActions.x + titleActions.width,
-        captionControls.visible ? captionControls.width : 0) + 8)
+    readonly property real rightControlsWidth: preferencesButton.width + (captionControls.visible ? captionControls.width : 0)
+    readonly property real titleSpace: width - 2 * (Math.max(titleActions.x + titleActions.width, rightControlsWidth) + 8)
     readonly property bool stackedTitle: chrome.host.projectOpen && titleSpace < 80
     implicitHeight: chrome.host.titleBarHeight + (stackedTitle ? projectTitle.implicitHeight + 6 : 0)
 
@@ -53,7 +50,7 @@ Item {
         action: controls.chrome.libraryAction
         text: qsTrId("app.name")
         width: Math.min(implicitWidth, Math.max(0, controls.chrome.width - titleActions.width - controls.chrome.spacing
-            - (captionControls.visible ? captionControls.width : 0)))
+            - controls.rightControlsWidth))
         height: controls.chrome.host.titleBarHeight
         clip: true
         hoverEnabled: true
@@ -63,7 +60,6 @@ Item {
         icon.width: controls.chrome.host.mobile ? 24 : 20
         icon.height: controls.chrome.host.mobile ? 24 : 20
         icon.color: "transparent"
-
         background: Rectangle {
             anchors.fill: parent
             anchors.margins: 3
@@ -79,14 +75,14 @@ Item {
         anchors.leftMargin: controls.chrome.spacing
         spacing: controls.chrome.spacing
         Repeater { model: controls.chrome.contentModel }
-        HistoryButton {
+        ChromeButton {
             objectName: "undoButton"
             symbol: "undo"
             enabled: controls.chrome.host.store.canUndo
             Accessible.name: qsTrId("edit.undo")
             onClicked: controls.chrome.host.store.undo()
         }
-        HistoryButton {
+        ChromeButton {
             objectName: "redoButton"
             symbol: "redo"
             enabled: controls.chrome.host.store.canRedo
@@ -97,10 +93,9 @@ Item {
 
     Item {
         anchors.left: titleActions.right
-        anchors.right: captionControls.left
+        anchors.right: preferencesButton.left
         height: controls.chrome.host.titleBarHeight
         visible: controls.chrome.host.customTitleBar
-
         DragHandler {
             target: null
             acceptedButtons: Qt.LeftButton
@@ -109,37 +104,43 @@ Item {
                     controls.chrome.host.startSystemMove()
             }
         }
-
         TapHandler {
             acceptedButtons: Qt.LeftButton
             onDoubleTapped: controls.chrome.host.toggleMaximized()
         }
     }
-
+    ChromeButton {
+        id: preferencesButton
+        objectName: "preferencesButton"
+        anchors.right: captionControls.visible ? captionControls.left : parent.right
+        visible: true
+        symbol: "settings"
+        action: controls.chrome.preferencesAction
+        Accessible.name: action.text
+        ToolTip.text: action.text
+        ToolTip.visible: hovered || visualFocus
+    }
+    component Caption: WindowCaptionButton {
+        theme: controls.chrome.host.theme
+        titleBarHeight: controls.chrome.host.titleBarHeight
+    }
     Row {
         id: captionControls
         anchors.right: parent.right
         visible: controls.chrome.host.customTitleBar
-
-        WindowCaptionButton {
-            theme: controls.chrome.host.theme
-            titleBarHeight: controls.chrome.host.titleBarHeight
+        Caption {
             objectName: "minimizeButton"
             symbol: "minimize"
             Accessible.name: qsTrId("window.minimize")
             onClicked: controls.chrome.host.showMinimized()
         }
-        WindowCaptionButton {
-            theme: controls.chrome.host.theme
-            titleBarHeight: controls.chrome.host.titleBarHeight
+        Caption {
             objectName: "maximizeButton"
             symbol: controls.chrome.host.visibility === Window.Maximized ? "restore" : "maximize"
             Accessible.name: symbol === "restore" ? qsTrId("window.restore") : qsTrId("window.maximize")
             onClicked: controls.chrome.host.toggleMaximized()
         }
-        WindowCaptionButton {
-            theme: controls.chrome.host.theme
-            titleBarHeight: controls.chrome.host.titleBarHeight
+        Caption {
             objectName: "closeButton"
             symbol: "close"
             Accessible.name: qsTrId("window.close")

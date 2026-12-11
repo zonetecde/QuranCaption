@@ -1,5 +1,6 @@
 #include "CompositionPlanner.h"
 #include "CompositionTracks.h"
+#include "project/document/TimelineQueries.h"
 #include "subtitles/corpus/QuranText.h"
 #include "subtitles/render/SubtitleRender.h"
 
@@ -87,7 +88,8 @@ CompositionPlan CompositionPlanner::forExport(const QVariantMap &project,
         if ((kind != "video" && kind != "audio") || !source.isLocalFile())
             return {};
         const qint64 sourceStart = clip.value("sourceInUs").toLongLong() + start - originalStart;
-        media.append({start - origin, out - origin, {source, sourceStart}, layout.videoOrder(track)});
+        const bool still = kind == "video" && ProjectData::isStillImage(project, clip.value("assetId").toString());
+        media.append({start - origin, out - origin, {source, sourceStart, still}, layout.videoOrder(track)});
         cuts.append(start - origin);
         cuts.append(out - origin);
     }
@@ -105,7 +107,7 @@ CompositionPlan CompositionPlanner::forExport(const QVariantMap &project,
         for (const auto &span : std::as_const(media)) {
             if (span.start > part.inUs || span.end < part.outUs)
                 continue;
-            const Mp4Source source{span.source.url, span.source.inUs + part.inUs - span.start};
+            const Mp4Source source{span.source.url, span.source.inUs + part.inUs - span.start, span.source.still};
             if (span.videoOrder < 0) {
                 part.audio.append(source);
             } else if (CompositionTracks::covers(span.videoOrder, top)) {

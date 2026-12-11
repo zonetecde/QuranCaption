@@ -96,6 +96,8 @@ ColumnLayout {
         detailsVisible: detailsBelow || (layout.editor.videoWorkspace && layout.wideVideo)
         leadingPreferredWidth: layout.captionsBeside ? Math.min(450, width * 0.39) : Math.min(250, width * 0.24)
         timelineVisible: !layout.editor.exportWorkspace
+            && (Boolean(layout.editor.draggedAsset) || !(layout.editor.videoWorkspace && !layout.wideVideo && videoTabs.currentIndex === 2))
+        mediaSourcesVisible: layout.editor.videoWorkspace && layout.wideVideo
         initialTimelineHeight: layout.captionFooter ? 190 : layout.timeline.implicitHeight
         starterProjectId: layout.timeline.starterProjectId
     }

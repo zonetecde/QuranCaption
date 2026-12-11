@@ -10,6 +10,8 @@ EditorMenu {
     objectName: "mediaAssetMenu"
     theme: bin.theme
     property string assetId
+    readonly property var origin: bin.assets.find(asset => asset.id === assetId)?.source
+    readonly property string originalPage: origin?.pageUrl || origin?.sourceUrl || ""
     EditorMenu.Command {
         text: qsTrId("editor.mediaBin.insert")
         shortcutText: bin.insertShortcutText
@@ -19,6 +21,12 @@ EditorMenu {
         text: qsTrId("editor.mediaBin.relocate")
         enabled: !bin.store.importing
         onTriggered: commands.relocateRequested(commands.assetId)
+    }
+    EditorMenu.Command {
+        visible: /^https?:\/\//i.test(commands.originalPage)
+        height: visible ? implicitHeight : 0
+        text: qsTrId("visual.original")
+        onTriggered: Qt.openUrlExternally(commands.originalPage)
     }
     MenuSeparator {}
     EditorMenu.Command {

@@ -26,8 +26,7 @@ QtObject {
         for (const lane of viewport.displayedLanes) {
             if (!gesture.target.acceptsLane(lane, kinds))
                 continue
-            if (!checkPlan || gesture.store.previewDrop?.(sourceId, fromBin, checkTime, lane.id,
-                    gesture.target.creationEdge(lane), ids)?.tracks)
+            if (!checkPlan || gesture.planAt(draft, {trackId: lane.id, edge: gesture.target.creationEdge(lane)}, checkTime)?.tracks)
                 result.add(lane.id || lane.kind)
         }
         return result

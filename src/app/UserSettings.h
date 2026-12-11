@@ -20,10 +20,19 @@ public:
     QString cloudToken() const;
     /** Replaces the cloud credential after a successful disk write. */
     bool saveCloudToken(const QString &value);
+    /** Returns the credential for the named stock provider to native clients. */
+    QString mediaKey(const QString &provider) const;
+    /** Reports whether a stock provider is connected without exposing its key. */
+    Q_INVOKABLE bool hasMediaKey(const QString &provider) const;
+    /** Replaces or clears one stock provider's credential. */
+    Q_INVOKABLE bool saveMediaKey(const QString &provider, const QString &value);
     /** Reports whether the settings document could be read. */
     bool readable() const { return m_readable; }
 
 signals:
+    /** Refreshes all alignment-token views after a successful save or removal. */
+    void cloudTokenChanged();
+    void mediaKeysChanged();
     /** Refreshes editor controls after a preference changes. */
     void readingOptionsChanged();
 

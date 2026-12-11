@@ -6,6 +6,12 @@ class EditSession;
 
 namespace ProjectData {
 
+struct DropPlan;
+/** Exposes the projected lanes and clips without changing the saved timeline. */
+QVariantMap describeDrop(const DropPlan &plan);
+/** Applies a planned drop to the caller's pending project transaction. */
+bool applyDrop(QVariantMap &project, DropPlan plan);
+
 /** Places the asset's primary streams at the timeline cursor. */
 bool insertAsset(EditSession &session, const QString &assetId, qint64 atUs);
 

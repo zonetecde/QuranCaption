@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../components"
+import "../media"
 import "../timeline"
 
 AppItemDelegate {
@@ -47,7 +48,7 @@ AppItemDelegate {
             Label {
                 anchors.centerIn: parent
                 visible: Boolean(assetRow.bin.symbolFont) && !preview.peaks.length
-                text: assetRow.video ? "movie" : "graphic_eq"
+                text: assetRow.modelData.stillImage ? "image" : assetRow.video ? "movie" : "graphic_eq"
                 font.family: assetRow.bin.symbolFont
                 font.pixelSize: 20
                 color: assetRow.theme.muted
@@ -86,31 +87,20 @@ AppItemDelegate {
             Label {
                 id: metadata
                 Layout.fillWidth: true
-                text: (assetRow.video ? qsTrId("editor.timeline.video") : qsTrId("editor.timeline.audio"))
-                    + " · " + assetRow.bin.timeLabel(assetRow.durationUs, false)
+                text: assetRow.modelData.stillImage ? qsTrId("media.source.image")
+                    : (assetRow.video ? qsTrId("editor.timeline.video") : qsTrId("editor.timeline.audio"))
+                        + " · " + assetRow.bin.timeLabel(assetRow.durationUs, false)
                 font.pixelSize: 12
                 color: assetRow.theme.secondaryText
                 elide: Text.ElideRight
             }
         }
     }
-    DragHandler {
+    MediaDragHandler {
         acceptedDevices: PointerDevice.Mouse
-        target: null
-        cursorShape: Qt.ClosedHandCursor
-        onCentroidChanged: {
-            if (active)
-                assetRow.bin.assetDragged(assetRow.modelData, centroid.scenePosition)
-        }
-        onGrabChanged: (transition, eventPoint) => {
-            if (transition === PointerDevice.GrabExclusive) {
-                assetRow.bin.selectedAssetId = assetRow.modelData.id
-                assetRow.bin.assetDragged(assetRow.modelData, eventPoint.scenePosition)
-            } else if (transition === PointerDevice.UngrabExclusive) {
-                assetRow.bin.assetDropped(assetRow.modelData.id, eventPoint.scenePosition)
-            } else if (transition === PointerDevice.CancelGrabExclusive) {
-                assetRow.bin.assetDragCanceled()
-            }
-        }
+        onActiveChanged: { if (active) assetRow.bin.selectedAssetId = assetRow.modelData.id }
+        onMoved: position => assetRow.bin.assetDragged(assetRow.modelData, position)
+        onDropped: position => assetRow.bin.assetDropped(assetRow.modelData.id, position)
+        onDragCanceled: assetRow.bin.assetDragCanceled()
     }
 }

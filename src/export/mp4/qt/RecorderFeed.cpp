@@ -40,7 +40,7 @@ void QtEncodeJob::pumpSilence()
     if (!m_pendingAudio.isValid() && !m_mix.complete()) {
         const int rate = Mp4AudioMix::format().sampleRate();
         int limit = qMin(1024, qMax(1, int(rate * 0.8 / m_fps)));
-        if (!segment().picture.url.isEmpty() && nextFrameUs() < segment().outUs) {
+        if (!segment().picture.url.isEmpty() && !segment().picture.still && nextFrameUs() < segment().outUs) {
             const double ready = (nextFrameUs() - m_mix.positionUs()) * (rate / 1000000.0);
             limit = qMin(limit, qMax(0, int(ready)));
         }

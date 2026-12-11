@@ -35,6 +35,11 @@ qint64 sourceDuration(const QVariantMap &project, const QVariantMap &clip)
     return 0;
 }
 
+bool isStillImage(const QVariantMap &project, const QString &assetId)
+{
+    return byId(project.value("assets").toList(), assetId).value("stillImage").toBool();
+}
+
 QString newId()
 {
     return QUuid::createUuid().toString(QUuid::WithoutBraces);

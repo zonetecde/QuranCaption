@@ -12,6 +12,7 @@ ApplicationWindow {
     property var subtitleFiles: null
     property var userSettings: null
     property var segmentation: null
+    property var mediaSources: null
     readonly property bool compact: width < 800
     readonly property bool mobile: Qt.platform.os === "android" || Qt.platform.os === "ios"
     readonly property bool customTitleBar: Qt.platform.os === "windows"
@@ -87,12 +88,8 @@ ApplicationWindow {
         objectName: "quranHafsFont"
         source: "qrc:/QuranCaption/assets/quran/Hafs.ttf"
     }
-
     /** Opens the creation form with the default recitation workflow. */
-    function beginProject() {
-        creation.begin()
-    }
-
+    function beginProject() { creation.begin() }
     /** Toggles between the normal window bounds and the maximized desktop state. */
     function toggleMaximized() {
         if (visibility === Window.Maximized)
@@ -110,7 +107,7 @@ ApplicationWindow {
     }
 
     ProjectLibrary {
-        visible: !window.projectOpen
+        visible: !window.projectOpen && !chrome.preferences.visible
         store: window.store
         theme: window.theme
         compact: window.compact
@@ -119,8 +116,8 @@ ApplicationWindow {
         newProjectAction: chrome.newProjectAction
     }
 
-    ProjectEditorHost {
-        id: editorHost
+    ProjectEditorHost { id: editorHost
+        visible: !chrome.preferences.visible
         anchors.fill: parent
         store: window.store
         preview: window.preview
@@ -130,9 +127,12 @@ ApplicationWindow {
         subtitleFiles: window.subtitleFiles
         userSettings: window.userSettings
         segmentation: window.segmentation
+        mediaSources: window.mediaSources
+        onPreferencesRequested: provider => chrome.preferences.show(provider)
+        onPropertiesRequested: chrome.properties.open()
         projectOpen: window.projectOpen
         mobile: window.mobile
-        shortcutsEnabled: !creation.visible && !chrome.projectMenuVisible
+        shortcutsEnabled: !creation.visible && !chrome.projectMenuVisible && !chrome.dialogOpen
         symbolFont: chrome.symbolFont
         quranFont: hafs.status === FontLoader.Ready ? hafs.name : ""
         onErrorRequested: message => errorToast.show(message)

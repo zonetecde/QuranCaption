@@ -27,8 +27,8 @@ Item {
         /** Filters by normalized name or number, commits by key or pointer, and dismisses without editing. */
         function test_searchAndSelect() {
             const picker = findChild(selector, "quranSurah")
-            const search = findChild(picker, "surahSearch")
-            const results = findChild(picker, "surahResults")
+            const search = findChild(picker, "quranSurahSearch")
+            const results = findChild(picker, "quranSurahResults")
             compare(picker.text, "2. Al-Baqarah")
             mouseClick(picker)
             tryVerify(() => search.activeFocus)

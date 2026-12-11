@@ -1,4 +1,5 @@
-set(editor_qml
+file(GLOB media_source_qml CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" qml/media/*.qml)
+set(editor_qml ${media_source_qml}
     qml/segmentation/SegmentationPanel.qml
     qml/segmentation/AlignmentSettingsPanel.qml
     qml/segmentation/AlignmentTokenEditor.qml
@@ -14,6 +15,8 @@ set(editor_qml
     qml/app/WindowChrome.qml
     qml/app/WindowChromeContent.qml
     qml/components/AppSpinBox.qml
+    qml/components/SearchPicker.qml
+    qml/components/SearchPickerLabel.qml
     qml/components/DialogHeading.qml
     qml/components/AppItemDelegate.qml
     qml/components/AppButton.qml

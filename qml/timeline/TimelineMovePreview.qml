@@ -121,7 +121,8 @@ Item {
             reviewResolved: Boolean(modelData.reviewed)
             kind: row?.kind || ""
             theme: movePreview.theme
-            assetName: movePreview.dataModel.clipName(modelData)
+            assetName: moving && movePreview.gesture.draft?.source ? movePreview.gesture.draft.source.title
+                || movePreview.gesture.draft.source.name : movePreview.dataModel.clipName(modelData)
             sourceDurationUs: movePreview.dataModel.sourceDuration(modelData)
             timelineMedia: movePreview.media
             clipStartUs: modelData.inUs
@@ -132,7 +133,7 @@ Item {
                 + movePreview.width - movePreview.gutterWidth, pixelsPerSecond)
             pixelsPerSecond: movePreview.pixelsPerSecond
             mediaInViewport: kind !== "subtitle" && visible
-            allowMediaRequests: Boolean(movePreview.gesture.draft?.fromBin) && moving
+            allowMediaRequests: Boolean(movePreview.gesture.draft?.fromBin) && !movePreview.gesture.draft?.source && moving
             labelMargin: 6
         }
     }

@@ -21,11 +21,17 @@ void MediaPreview::setVideoSink(QObject *sink)
     if (m_videoPlayer) {
         m_videoPlayer->setVideoSink(m_sink);
         synchronizePlayer(*m_videoPlayer, true);
-    }
+    } else if (m_sink && !m_stillFrame.isNull()) m_sink->setVideoFrame(QVideoFrame(m_stillFrame));
 }
 
 void MediaPreview::refreshPlayerSources()
 {
+    m_stillSources.clear();
+    for (const auto &entry : m_store.currentProject().value("assets").toList()) {
+        const auto asset = entry.toMap();
+        const auto id = asset.value("id").toString();
+        if (asset.value("stillImage").toBool()) m_stillSources.insert(id, m_store.assetUrl(id));
+    }
     const bool stale = std::any_of(m_players.cbegin(), m_players.cend(), [this](QMediaPlayer *player) {
         return player->source() != m_store.assetUrl(player->property("assetId").toString());
     });
@@ -54,7 +60,8 @@ void MediaPreview::synchronizePlayers(const CompositionPlanner::ActiveMedia &act
     }
     for (const QString &id : std::as_const(pairedVideo))
         activate(video.value(id), true, true);
-    if (!topVideoId.isEmpty() && !pairedVideo.contains(topVideoId))
+    const bool still = displayStill(video.value(topVideoId).value("assetId").toString());
+    if (!topVideoId.isEmpty() && !pairedVideo.contains(topVideoId) && !still)
         activate(video.value(topVideoId), true, false);
     for (const QVariantMap &clip : std::as_const(audio))
         activate(clip, false, true);

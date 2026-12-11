@@ -10,6 +10,7 @@
 struct Mp4Source {
     QUrl url;
     qint64 inUs = 0;
+    bool still = false;
 };
 
 /** Describes the picture and sound sources active in one project interval. */

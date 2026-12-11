@@ -1,8 +1,30 @@
 find_package(Qt6 6.8 REQUIRED COMPONENTS Test)
 
+foreach(source_test RecitationSources LinkDownload VisualProvider)
+    if(IOS AND source_test STREQUAL "LinkDownload")
+        continue()
+    elseif(source_test STREQUAL "VisualProvider")
+        set(test_files tests/media/visual_provider_test.cpp tests/media/VisualProviderTest.h tests/media/VisualPagingTest.cpp)
+    else()
+        set(test_files tests/media/${source_test}Test.cpp)
+    endif()
+    qt_add_executable(${source_test}_test ${test_files})
+    target_link_libraries(${source_test}_test PRIVATE media_engines Qt6::Test)
+    add_test(NAME ${source_test} COMMAND ${source_test}_test)
+endforeach()
+qt_add_resources(RecitationSources_test "recitation_catalogs" PREFIX "/QuranCaption" FILES ${subtitle_catalogs})
+
 qt_add_library(project_test_fixtures STATIC tests/fixtures/ProjectFixtures.cpp)
 target_include_directories(project_test_fixtures PUBLIC tests)
 target_link_libraries(project_test_fixtures PUBLIC project_editing Qt6::Test)
+
+qt_add_executable(media_acquisition_test tests/media/MediaAcquisitionTest.cpp)
+target_link_libraries(media_acquisition_test PRIVATE media_engines project_test_fixtures)
+qt_add_resources(media_acquisition_test "source_catalogs" PREFIX "/QuranCaption" FILES ${subtitle_catalogs})
+add_test(NAME media_acquisition COMMAND media_acquisition_test)
+qt_add_executable(visual_drop_test tests/media/VisualDropTest.cpp)
+target_link_libraries(visual_drop_test PRIVATE media_engines project_test_fixtures)
+add_test(NAME visual_drop COMMAND visual_drop_test)
 
 function(add_project_test name)
     qt_add_executable(${name}_test ${ARGN})
@@ -82,6 +104,7 @@ add_executable(media_pipeline_test
     tests/export/MediaPipelineTest.h tests/export/MediaPipelineTest.cpp
     tests/export/RealMediaPipelineTest.cpp
     tests/export/SubtitleRenderTest.cpp
+    tests/export/StillImageTest.cpp
 )
 target_link_libraries(media_pipeline_test PRIVATE media_engines Qt6::Test)
 add_test(NAME media_pipeline COMMAND media_pipeline_test)

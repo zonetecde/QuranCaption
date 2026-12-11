@@ -5,6 +5,7 @@ import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
 import "../components"
+import "../media"
 import "monitor"
 
 EditorPanel {
@@ -28,6 +29,7 @@ EditorPanel {
     readonly property bool exportingFrame: frameDestination.visible
 
     signal errorRequested(string message)
+    signal propertiesRequested()
 
     /**
      * Moves the playhead by one seek step within the sequence.
@@ -71,29 +73,18 @@ EditorPanel {
         anchors.margins: 1
         spacing: 0
 
-        RowLayout {
+        SourcePanelHeader {
             visible: !monitor.phoneCaptions
-            Layout.fillWidth: true
-            spacing: 0
-
-            EditorPanelHeading { theme: monitor.theme; text: qsTrId("editor.monitor.title") }
-            ToolButton {
-                objectName: "exportFrameButton"
-                visible: !monitor.smallPreview && typeof monitor.preview.saveFrame === "function"
-                enabled: monitor.clipCount > 0 && !monitor.exportingFrame
-                text: monitor.symbolFont ? "photo_camera" : qsTrId("editor.monitor.exportFrame")
-                font.family: monitor.symbolFont
-                Accessible.name: qsTrId("editor.monitor.exportFrame")
-                ToolTip.visible: hovered
-                ToolTip.text: Accessible.name
-                onClicked: monitor.exportFrame()
-            }
-            Label {
-                Layout.rightMargin: 12
-                visible: !monitor.smallPreview
-                text: monitor.canvasSize
-                color: monitor.theme.muted
-            }
+            theme: monitor.theme
+            title: qsTrId("editor.monitor.title")
+            currentText: monitor.smallPreview ? "" : monitor.canvasSize
+            symbolFont: monitor.symbolFont
+            options: [
+                {value: "properties", text: qsTrId("media.source.properties")},
+                {value: "frame", text: qsTrId("editor.monitor.exportFrame"),
+                    enabled: monitor.clipCount > 0 && !monitor.exportingFrame && typeof monitor.preview.saveFrame === "function"}
+            ]
+            onChosen: value => value === "frame" ? monitor.exportFrame() : monitor.propertiesRequested()
         }
 
         Item {

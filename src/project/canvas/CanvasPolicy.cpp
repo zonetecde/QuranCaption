@@ -13,10 +13,17 @@ QVariantMap firstVideoCanvas(const QVariantMap &project)
         if (track.value("kind").toString() == "video")
             videoTracks.insert(track.value("id").toString());
     }
+    QSet<QString> stillImages;
+    for (const QVariant &entry : project.value("assets").toList()) {
+        const auto asset = entry.toMap();
+        if (asset.value("stillImage").toBool())
+            stillImages.insert(asset.value("id").toString());
+    }
     QVariantMap first;
     for (const QVariant &entry : project.value("clips").toList()) {
         const auto clip = entry.toMap();
         if (videoTracks.contains(clip.value("trackId").toString())
+            && !stillImages.contains(clip.value("assetId").toString())
             && (first.isEmpty() || clip.value("inUs").toLongLong() < first.value("inUs").toLongLong()))
             first = clip;
     }

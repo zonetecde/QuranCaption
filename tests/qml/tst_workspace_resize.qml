@@ -1,5 +1,4 @@
 pragma ComponentBehavior: Bound
-
 import QtQuick
 import QtTest
 import "../../qml/components"
@@ -32,17 +31,12 @@ Item {
     TestCase {
         name: "WorkspaceResize"
         when: windowShown
-
         /** @param {string} name Object name of the workflow tab to activate. */
-        function openTab(name) {
-            mouseClick(findChild(editor, name))
-        }
+        function openTab(name) { mouseClick(findChild(editor, name)) }
 
-        /**
-         * @param {string} name Object name of the splitter handle.
+        /** @param {string} name Object name of the splitter handle.
          * @param {number} dx Horizontal drag distance.
-         * @param {number} dy Vertical drag distance.
-         */
+         * @param {number} dy Vertical drag distance. */
         function resize(name, dx, dy) {
             const handle = findChild(editor, name)
             verify(handle?.visible)
@@ -57,14 +51,14 @@ Item {
             const timeline = findChild(editor, "timeline")
             const monitor = findChild(editor, "monitor")
             const media = findChild(editor, "mediaBin")
-            const inspector = findChild(editor, "inspector")
+            const inspector = findChild(editor, "mediaSourceWorkspace")
             const transitions = findChild(editor, "editorTransitionPane")
             const monitorPane = monitor.parent
             const timelinePane = timeline.parent
             tryVerify(() => timeline.height >= suite.height * 0.39)
             verify(transitions?.visible)
             compare(timeline.mapToItem(editor, 0, 0).x, monitor.mapToItem(editor, 0, 0).x)
-            compare(transitions.mapToItem(editor, 0, 0).y, timeline.mapToItem(editor, 0, 0).y)
+            verify(Math.abs(media.height - transitions.height) <= 1)
             const mediaWidth = media.width
             const inspectorWidth = inspector.width
             const rightEdge = inspector.mapToItem(editor, inspector.width, 0).x
@@ -77,23 +71,22 @@ Item {
             tryVerify(() => inspector.width > inspectorWidth)
             const timelineHeight = timeline.height
             const monitorHeight = monitor.height
+            const mediaHeight = media.height
             resize("editorTransitionDivider", 0, -55)
-            tryVerify(() => timeline.height > timelineHeight && monitor.height < monitorHeight)
-            compare(transitions.height, timeline.height)
-            compare(media.height, monitor.height)
-            const resizedTimelineHeight = timeline.height
-
+            tryVerify(() => media.height < mediaHeight && transitions.height > media.height)
+            compare(timeline.height, timelineHeight)
+            compare(monitor.height, monitorHeight)
             openTab("subtitlesEditorTab")
             const subtitles = findChild(editor, "subtitlesWorkspace")
-            const left = findChild(editor, "subtitlesLeftPane")
             const right = findChild(editor, "subtitlesRightPane")
-            tryVerify(() => subtitles.visible && !monitor.visible && left?.visible && right?.visible)
+            tryVerify(() => subtitles.visible && !monitor.visible && findChild(editor, "subtitlesLeftPane")?.visible && right?.visible)
             compare(monitor.parent, monitorPane)
             compare(timeline.parent, timelinePane)
             compare(subtitles.parent, monitorPane)
             verify(!findChild(monitor, "programCanvas").visible)
             compare(subtitles.mapToItem(editor, 0, 0).x, timeline.mapToItem(editor, 0, 0).x)
-            compare(timeline.height, resizedTimelineHeight)
+            compare(timeline.height, timelineHeight)
+            waitForRendering(subtitles)
             const subtitleWidth = subtitles.width
             resize("editorLeadingDivider", 38, 0)
             tryVerify(() => subtitles.width < subtitleWidth)
@@ -101,7 +94,7 @@ Item {
             resize("editorTrailingDivider", -30, 0)
             tryVerify(() => right.width > rightWidth)
             resize("editorTimelineDivider", 0, 45)
-            tryVerify(() => timeline.height < resizedTimelineHeight)
+            tryVerify(() => timeline.height < timelineHeight)
             openTab("translationsTab")
             tryVerify(() => timeline.visible && monitor.visible)
             compare(subtitles.parent, monitorPane)
@@ -130,7 +123,7 @@ Item {
             tryVerify(() => Boolean(findChild(timeline, "timelineLane-video")))
             compare(findChild(timeline, "timelineLane-video").height, 75)
             compare(timeline.height, fittedHeight)
-            resize("editorTransitionDivider", 0, -40)
+            resize("editorTimelineDivider", 0, -40)
             tryVerify(() => timeline.height > fittedHeight)
             tryVerify(() => picture.lanes[0].height > 75 && audio.lanes[0].height > 75)
             compare(picture.contentHeight, picture.height)

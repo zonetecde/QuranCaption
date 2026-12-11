@@ -13,6 +13,10 @@
 SegmentationJob::SegmentationJob(ProjectStore &store, UserSettings &settings, QObject *parent)
     : QObject(parent), m_store(store), m_settings(settings)
 {
+    connect(&settings, &UserSettings::cloudTokenChanged, this, [this] {
+        m_cloudTokenError.clear();
+        emit cloudTokenChanged();
+    });
     connect(&store, &ProjectStore::currentProjectChanged, this, [this] {
         if (!m_run)
             return;

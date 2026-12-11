@@ -1,4 +1,5 @@
 #include "MediaPreview.h"
+#include "media/import/StillImage.h"
 #include "export/OutputFile.h"
 #include "subtitles/render/SubtitleRender.h"
 
@@ -7,6 +8,19 @@
 #include <QVideoFrame>
 #include <QVideoSink>
 
+bool MediaPreview::displayStill(const QString &assetId)
+{
+    const auto url = m_stillSources.value(assetId);
+    if (m_stillUrl != url) {
+        m_stillUrl = url;
+        m_stillFrame = url.isEmpty() ? QImage{} : StillImage::read(url.toLocalFile());
+        if (m_sink) m_sink->setVideoFrame(m_stillFrame.isNull() ? QVideoFrame{} : QVideoFrame(m_stillFrame));
+    }
+    const bool still = m_stillSources.contains(assetId);
+    if (still && m_stillFrame.isNull()) setErrorMessage(qtTrId("editor.monitor.error"));
+    return still;
+}
+
 QVariant MediaPreview::captureFrame() const
 {
     const auto canvas = m_project.value("canvas").toMap();
@@ -14,7 +28,7 @@ QVariant MediaPreview::captureFrame() const
     if (size.isEmpty() || size.width() > 4096 || size.height() > 4096)
         return {};
 
-    const QImage picture = m_sink ? m_sink->videoFrame().toImage() : QImage{};
+    const QImage picture = !m_stillFrame.isNull() ? m_stillFrame : m_sink ? m_sink->videoFrame().toImage() : QImage{};
     if (m_videoPlayer && picture.isNull())
         return {};
     QImage frame(size, QImage::Format_RGB32);

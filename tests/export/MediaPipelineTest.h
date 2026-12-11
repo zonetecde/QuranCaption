@@ -21,4 +21,6 @@ private slots:
     void preservesLocalOutputOnAbort();
     /** Exercises the real import, playback, thumbnails, and MP4 publication paths. */
     void importsPreviewsAndExportsMedia();
+    /** Imports a PNG and checks extended stills in the preview, filmstrip and both MP4 encoders. */
+    void importsAndExportsStillImage();
 };

@@ -2,6 +2,7 @@
 #include "ThumbnailQueue.h"
 #include "WaveformExtractor.h"
 #include "ui/project/ProjectStore.h"
+#include "project/document/TimelineQueries.h"
 
 #include <limits>
 
@@ -21,6 +22,7 @@ void TimelineMedia::installImageProvider(QQmlEngine &engine)
 
 void TimelineMedia::requestThumbnails(const QString &assetId, const QVariantList &timesUs)
 {
+    if (ProjectData::isStillImage(m_store.currentProject(), assetId)) return;
     const qint64 durationUs = streamDuration(assetId, QStringLiteral("video"));
     const QUrl source = m_store.assetUrl(assetId);
     if (!m_projectId.isEmpty() && durationUs > 0 && !source.isEmpty())
@@ -29,6 +31,7 @@ void TimelineMedia::requestThumbnails(const QString &assetId, const QVariantList
 
 QUrl TimelineMedia::thumbnail(const QString &assetId, qint64 sourceUs) const
 {
+    if (ProjectData::isStillImage(m_store.currentProject(), assetId)) return m_store.assetUrl(assetId);
     return m_thumbnails->thumbnail(assetId, sourceUs);
 }
 

@@ -29,7 +29,7 @@ void QtEncodeJob::pumpVideo()
     if (!m_started || m_advancePending)
         return;
 
-    if (segment().picture.url.isEmpty()) {
+    if (segment().picture.url.isEmpty() || segment().picture.still) {
         renderBefore(m_mix.positionUs() + 1);
     } else {
         const qint64 offset = segment().inUs - segment().picture.inUs;

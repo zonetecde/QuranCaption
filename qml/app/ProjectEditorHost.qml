@@ -16,6 +16,9 @@ Item {
     required property var subtitleFiles
     property var userSettings: null
     property var segmentation
+    property var mediaSources
+    signal preferencesRequested(string provider)
+    signal propertiesRequested()
     required property bool projectOpen
     required property bool mobile
     required property bool shortcutsEnabled
@@ -66,6 +69,9 @@ Item {
             onSrtImportRequested: subtitleFileDialog.openImport()
             userSettings: host.userSettings
             segmentation: host.segmentation
+            mediaSources: host.mediaSources
+            onPreferencesRequested: provider => host.preferencesRequested(provider)
+            onPropertiesRequested: host.propertiesRequested()
             onErrorRequested: message => host.errorRequested(message)
             onExportRequested: format => {
                 if (format === "video")

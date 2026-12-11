@@ -4,6 +4,7 @@ import QtQuick
 import "../components"
 import "../export"
 import "../subtitles"
+import "../media"
 
 Item {
     id: panels
@@ -19,6 +20,11 @@ Item {
     readonly property Item captionFooter: presentation?.captionFooter ?? null
     readonly property int reviewCount: review.clips.length
     readonly property bool reviewing: review.activeFocus || Boolean(presentation?.reviewPopup?.opened)
+    MediaDragController {
+        id: dragController
+        editor: panels.editor
+        timeline: panels.timeline
+    }
 
     EditorPanel {
         id: transitionPane
@@ -50,25 +56,16 @@ Item {
         store: panels.editor.store
         preview: panels.editor.preview
         media: panels.editor.timelineMedia
+        transfer: panels.editor.mediaSources?.transfer ?? null
         clips: panels.editor.project.clips ?? []
         timeLabel: panels.timeline.timeLabel
         insertShortcutText: panels.insertShortcutText
         symbolFont: panels.editor.symbolFont
         assets: panels.editor.assets
         compact: panels.editor.compact
-        onAssetDragged: (asset, scenePosition) => {
-            panels.editor.draggedAsset = asset
-            panels.editor.dragPosition = panels.editor.mapFromItem(null, scenePosition.x, scenePosition.y)
-            panels.timeline.previewAssetDrop(asset, scenePosition)
-        }
-        onAssetDropped: (assetId, scenePosition) => {
-            panels.editor.draggedAsset = null
-            panels.timeline.dropAsset(assetId, scenePosition)
-        }
-        onAssetDragCanceled: {
-            panels.editor.draggedAsset = null
-            panels.timeline.cancelAssetDrop()
-        }
+        onAssetDragged: (asset, point) => dragController.update(asset, point)
+        onAssetDropped: (assetId, point) => dragController.drop(assetId, point)
+        onAssetDragCanceled: dragController.cancel()
     }
 
     ProgramMonitor {
@@ -90,19 +87,17 @@ Item {
         canvasResolution: Qt.size(panels.editor.canvas.width || 1280, panels.editor.canvas.height || 720)
         canvasBackground: panels.editor.canvas.background || panels.editor.theme.monitorCanvas
         canvasSize: panels.editor.canvasSize
+        onPropertiesRequested: panels.editor.propertiesRequested()
         onErrorRequested: message => panels.editor.errorRequested(message)
     }
 
-    ProjectInspector {
-        id: inspector
+    MediaSourceWorkspace {
+        mediaDrag: dragController
         parent: panels.presentation?.inspectorPane ?? panels
         anchors.fill: parent
         visible: panels.presentation?.inspectorVisible === true
-        theme: panels.editor.theme
-        project: panels.editor.project
-        canvas: panels.editor.canvas
-        canvasSize: panels.editor.canvasSize
-        store: panels.editor.store
+        editor: panels.editor
+        shortcutsPane: panels.presentation?.wideVideo && panels.editor.videoWorkspace ? transitionPane : null
     }
 
     SubtitleEditorPanel {

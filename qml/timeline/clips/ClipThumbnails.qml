@@ -59,6 +59,8 @@ Item {
             height: mediaView.height
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
+            autoTransform: true
+            sourceSize: Qt.size(160, 90)
             readonly property url cachedSource: {
                 const backend = mediaView.media
                 if (!backend)

@@ -38,6 +38,7 @@ Rules:
 - During active V4 development, target only the current project format. Do not add migrations, legacy readers, fallbacks, or tests to support projects created by earlier development versions.
 - Stop at the requested scope. Do not add extra improvements.
 - Never create a Git commit unless the user explicitly asks for it.
+- Use the desktop build for routine verification. Build the Android APK only when the user explicitly requests it.
 - When several solutions are possible, choose the most minimal one that is correct and maintainable.
 
 ## Architecture and file-size guardrails

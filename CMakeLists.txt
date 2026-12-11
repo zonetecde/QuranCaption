@@ -9,6 +9,7 @@ qt_standard_project_setup(REQUIRES 6.8)
 include(cmake/NativeSources.cmake)
 qt_add_executable(qurancaption ${editor_native_sources})
 include(cmake/Segmentation.cmake)
+include(cmake/MediaSources.cmake)
 set_target_properties(qurancaption PROPERTIES
     WIN32_EXECUTABLE TRUE
     MACOSX_BUNDLE TRUE

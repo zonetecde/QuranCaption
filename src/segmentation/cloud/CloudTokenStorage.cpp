@@ -14,9 +14,10 @@ void SegmentationJob::saveCloudToken(const QString &token)
     const auto value = token.trimmed();
     if (value.isEmpty())
         return;
-    const bool saved = m_settings.saveCloudToken(value);
-    m_cloudTokenError = saved ? QString{} : qtTrId("segmentation.tokenWriteError");
-    emit cloudTokenChanged();
-    if (saved)
+    if (m_settings.saveCloudToken(value)) {
         emit cloudTokenSaved();
+    } else {
+        m_cloudTokenError = qtTrId("segmentation.tokenWriteError");
+        emit cloudTokenChanged();
+    }
 }

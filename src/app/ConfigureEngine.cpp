@@ -1,5 +1,6 @@
 #include "app/ConfigureEngine.h"
 #include "app/UserSettings.h"
+#include "media/sources/MediaServices.h"
 #include <QStandardPaths>
 #include "segmentation/SegmentationJob.h"
 #include "export/mp4/Mp4Export.h"
@@ -22,6 +23,7 @@ void configureEngine(QQmlApplicationEngine &engine, ProjectStore &projects,
     auto *settings = new UserSettings(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + "/preferences.json", &engine);
     engine.setInitialProperties({{"store", QVariant::fromValue(&projects)},
                                  {"userSettings", QVariant::fromValue(settings)},
+                                 {"mediaSources", mediaServices(projects, *settings, &engine)},
                                  {"preview", QVariant::fromValue(&preview)},
                                  {"segmentation", QVariant::fromValue(new SegmentationJob(projects, *settings, &engine))},
                                  {"timelineMedia", QVariant::fromValue(&timelineMedia)},

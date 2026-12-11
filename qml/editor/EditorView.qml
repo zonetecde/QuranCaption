@@ -36,7 +36,7 @@ Item {
     readonly property var exportRange: workspace.timeline.exportRange
     readonly property real errorToastBottomOffset: subtitleWorkspace ? workspace.timeline.height + 10 : 0
     readonly property bool subtitleInputActive: workspace.reviewing || workspace.subtitleEditor.inputActive || workspace.translationEditor.inputActive
-        || (subtitleWorkspace && !manualSegmentation && (Window.activeFocusItem instanceof TextInput
+        || ((videoWorkspace || subtitleWorkspace && !manualSegmentation) && (Window.activeFocusItem instanceof TextInput
             || Window.activeFocusItem instanceof TextEdit))
     readonly property bool seekShortcutsAvailable: shortcutsAvailable && workspace.programMonitor.canSeek
     readonly property bool shortcutsAvailable: shortcutsEnabled && !exportWorkspace && !workspace.mediaBin.choosingFile
@@ -49,6 +49,9 @@ Item {
     signal srtImportRequested()
     property var userSettings: null
     property var segmentation
+    property var mediaSources
+    signal preferencesRequested(string provider)
+    signal propertiesRequested()
     property string segmentationMode: project.segmentationMode ?? "ai"
     readonly property bool manualSegmentation: project.initialWorkflow !== "recitation"
         || segmentationMode === "manual"
@@ -96,7 +99,7 @@ Item {
             elide: Text.ElideRight
             verticalAlignment: Text.AlignVCenter
             color: editorView.theme.text
-            text: editorView.draggedAsset?.name || ""
+            text: editorView.draggedAsset?.title || editorView.draggedAsset?.name || ""
         }
     }
 }

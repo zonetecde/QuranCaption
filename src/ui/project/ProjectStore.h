@@ -181,6 +181,7 @@ signals:
     void historyChanged();
 
 private:
+    friend class MediaAcquisition;
     EditSession m_session;
     MediaImportJob m_import;
 };

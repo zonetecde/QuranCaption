@@ -13,7 +13,11 @@ bool insertAsset(EditSession &session, const QString &assetId, qint64 atUs)
 QVariantMap previewDrop(const EditSession &session, const QString &sourceId, bool fromBin, qint64 atUs,
                                       const QString &trackId, const QString &newTrack, const QVariantList &selection)
 {
-    const auto result = planDrop(session.currentProject(), sourceId, fromBin, atUs, trackId, newTrack, selection);
+    return describeDrop(planDrop(session.currentProject(), sourceId, fromBin, atUs, trackId, newTrack, selection));
+}
+
+QVariantMap describeDrop(const DropPlan &result)
+{
     if (result.move.clips.isEmpty())
         return {};
     return {{"clips", result.move.clips}, {"tracks", result.tracks},
@@ -25,17 +29,23 @@ bool dropOnTimeline(EditSession &session, const QString &sourceId, bool fromBin,
                                   const QString &trackId, const QString &newTrack, const QVariantList &selection)
 {
     auto result = planDrop(session.currentProject(), sourceId, fromBin, atUs, trackId, newTrack, selection);
-    if (result.move.clips.isEmpty())
-        return session.fail(qtTrId("editor.timeline.error"));
-
     auto project = session.currentProject();
+    if (!applyDrop(project, std::move(result)))
+        return session.fail(qtTrId("editor.timeline.error"));
+    return session.commitEdit(project);
+}
+
+bool applyDrop(QVariantMap &project, DropPlan result)
+{
+    if (result.move.clips.isEmpty())
+        return false;
     if (result.tracks != project.value("tracks").toList())
         project["tracks"] = std::move(result.tracks);
     if (result.move.clips != project.value("clips").toList()) {
         project["clips"] = std::move(result.move.clips);
         project["avLinks"] = std::move(result.move.links);
     }
-    return session.commitEdit(project);
+    return true;
 }
 
 QVariantList previewMove(const EditSession &session, const QString &clipId, qint64 inUs, const QString &trackId)

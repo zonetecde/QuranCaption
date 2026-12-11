@@ -283,5 +283,30 @@ les pistes utilisées dans son mix. Les déplacements suivent l’occurrence aud
 les découpes affectent les sous-titres concernés et réaffectent les parties conservées au bon
 fragment audio dans la même opération d’historique.
 
+## Acquisition de médias
+
+Les panneaux Projet et Sources partagent la colonne gauche. Leur séparateur a sa propre
+position, à mi-hauteur au départ. Sur téléphone, Sources utilise la hauteur disponible
+pour parcourir le catalogue, et le retour au montage restaure la timeline.
+Les catalogues sous `src/media/sources` gèrent la recherche, la pagination et les variantes
+de leur fournisseur. La galerie applique les filtres aux fichiers importables. Le service
+de liens recherche les exécutables installés sur ordinateur puis acquiert les outils manquants
+à la première utilisation. La galerie affiche dix résultats correspondant aux filtres par lot.
+Elle complète la vue au démarrage puis demande un lot à chaque arrivée en bas. Le catalogue
+partage son cache de pages entre projets et conserve les résultats excédentaires pour le lot suivant.
+Changer de fournisseur efface la recherche et conserve les filtres du projet.
+
+`MediaAcquisition` capture le projet et la position demandée. Il dispose d’un accès ami à
+`ProjectStore` pour réutiliser sa session et son importeur sans élargir l’API publique QML.
+Lors d’un dépôt depuis la galerie, le chutier affiche la miniature et l’avancement du transfert.
+Le planificateur de la timeline utilise la piste et le temps du lâcher, puis les flux mesurés du
+fichier. L’import et le placement forment une seule opération annulable. Une modification des
+pistes ou des clips pendant le transfert invalide la destination capturée.
+Après téléchargement, il confie la copie privée et l’analyse du fichier à `MediaImportJob`. Pour une récitation minutée,
+`RecitationLibrary` vérifie les minutages du chapitre avant de les proposer dans le formulaire.
+Le formulaire capture le début de la timeline ou la position du curseur au clic, y compris pour
+l’audio seul. `SourcePlacement` réutilise le placement audio et la résolution du corpus. L’asset,
+l’occurrence audio et les sous-titres liés sont publiés dans une seule opération annulable.
+
 [Contrat de disque et paquet](format-projet.md) ·
 [Règles de sélection et d’édition](organisation-editeur.md#gestes-sur-un-média-son-et-image)

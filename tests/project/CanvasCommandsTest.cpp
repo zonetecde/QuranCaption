@@ -28,6 +28,14 @@ void EditSessionTest::offersFirstVideoFormat()
     streams.replace(0, stream);
     asset["streams"] = streams;
     assets.replace(0, asset);
+    const QString photoId = QStringLiteral("00000000-0000-4000-8000-000000000202");
+    auto photo = asset;
+    photo["id"] = photoId;
+    photo["path"] = "assets/" + photoId + ".png";
+    photo["stillImage"] = true;
+    stream["canvas"] = QJsonObject{{"width", 640}, {"height", 360}};
+    photo["streams"] = QJsonArray{stream};
+    assets.append(photo);
     fixture["assets"] = assets;
     QVERIFY(!writeManifest(directory, QJsonDocument(fixture).toJson()).isEmpty());
 
@@ -35,7 +43,9 @@ void EditSessionTest::offersFirstVideoFormat()
     QVERIFY(store.openProject(fixtureId));
     QVERIFY(store.property("canvasOffer").toMap().isEmpty());
     const auto initial = store.currentProject().value("canvas");
-    QVERIFY(store.insertAsset(assetId, 0));
+    QVERIFY(store.insertAsset(photoId, 0));
+    QVERIFY(store.canvasOffer().isEmpty());
+    QVERIFY(store.insertAsset(assetId, 8000000));
     QCOMPARE(store.property("canvasOffer").toMap(), format.toVariantMap());
     bool answered = false;
     QVERIFY(QMetaObject::invokeMethod(&store, "answerCanvasOffer", Q_RETURN_ARG(bool, answered), Q_ARG(bool, match)));

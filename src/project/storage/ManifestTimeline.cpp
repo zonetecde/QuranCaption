@@ -30,7 +30,7 @@ bool validTimeline(const QJsonObject &project)
     if (project.contains("avLinks") && !project.value("avLinks").isArray())
         return false;
 
-    QSet<QString> ids{project.value("id").toString().toLower()};
+    QSet<QString> ids{project.value("id").toString().toLower()}, stillImages;
     QHash<QString, QHash<qint64, QJsonObject>> streamsByAsset;
     static const QRegularExpression sha256(QStringLiteral("\\A[0-9a-fA-F]{64}\\z"));
     for (const auto &entry : project.value("assets").toArray()) {
@@ -38,9 +38,14 @@ bool validTimeline(const QJsonObject &project)
         const QString id = asset.value("id").toString();
         const auto streams = asset.value("streams").toArray();
         if (!registerId(id, ids) || !validAssetPath(asset.value("path").toString())
-            || !sha256.match(asset.value("sha256").toString()).hasMatch() || streams.isEmpty())
+            || !sha256.match(asset.value("sha256").toString()).hasMatch() || streams.isEmpty()
+            || (asset.contains("stillImage") && !asset.value("stillImage").isBool()))
             return false;
         auto &byIndex = streamsByAsset[id];
+        if (asset.value("stillImage").toBool()) {
+            if (streams.size() != 1 || streams.first().toObject().value("kind") != "video") return false;
+            stillImages.insert(id);
+        }
         for (const auto &value : streams) {
             const auto stream = value.toObject();
             const qint64 index = manifestInteger(stream.value("index"));
@@ -91,7 +96,8 @@ bool validTimeline(const QJsonObject &project)
             const qint64 source = clip.contains("sourceInUs") ? manifestInteger(clip.value("sourceInUs")) : 0;
             if (clip.contains("audioClipId") || stream.isEmpty() || stream.value("kind").toString() != kind
                 || out - in < minimumClipUs || source < 0
-                || out - in > manifestInteger(stream.value("durationUs")) - source)
+                || (!stillImages.contains(clip.value("assetId").toString())
+                    && out - in > manifestInteger(stream.value("durationUs")) - source))
                 return false;
         }
         clips.insert(id, clip);

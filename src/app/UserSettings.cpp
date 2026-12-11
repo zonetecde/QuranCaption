@@ -49,7 +49,31 @@ bool UserSettings::setReadingOption(const QString &key, const QVariant &value)
 
 QString UserSettings::cloudToken() const { return m_data.value("huggingFaceToken").toString(); }
 
-bool UserSettings::saveCloudToken(const QString &value) { return update({}, "huggingFaceToken", value); }
+bool UserSettings::saveCloudToken(const QString &value)
+{
+    if (!update({}, "huggingFaceToken", value.isEmpty() ? QJsonValue(QJsonValue::Undefined) : QJsonValue(value)))
+        return false;
+    emit cloudTokenChanged();
+    return true;
+}
+
+QString UserSettings::mediaKey(const QString &provider) const
+{
+    return m_data.value("mediaSources").toObject().value(provider.toLower()).toString();
+}
+
+bool UserSettings::hasMediaKey(const QString &provider) const { return !mediaKey(provider).isEmpty(); }
+
+bool UserSettings::saveMediaKey(const QString &provider, const QString &value)
+{
+    const auto id = provider.toLower();
+    const auto key = value.trimmed();
+    if ((id != "pexels" && id != "pixabay")
+        || !update("mediaSources", id, key.isEmpty() ? QJsonValue(QJsonValue::Undefined) : QJsonValue(key)))
+        return false;
+    emit mediaKeysChanged();
+    return true;
+}
 
 bool UserSettings::update(const QString &group, const QString &key, const QJsonValue &value)
 {

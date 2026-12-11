@@ -30,7 +30,7 @@ TabBar {
         model: tabs.videoPanels ? [
             { name: "mediaTab", symbol: "video_library", label: qsTrId("editor.workspace.media") },
             { name: "workspaceTab", symbol: "movie", label: qsTrId("editor.workspace.edit") },
-            { name: "inspectorTab", symbol: "tune", label: qsTrId("editor.inspector.title") }
+            { name: "inspectorTab", symbol: "travel_explore", label: qsTrId("media.source.title") }
         ] : [
             { name: "videoEditorTab", symbol: "movie", label: qsTrId("editor.workspace.videoEditor"),
                 touchLabel: qsTrId("editor.workspace.edit") },

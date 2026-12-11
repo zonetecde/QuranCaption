@@ -44,7 +44,7 @@ bool encodeOfflineMp4(const QList<Mp4Segment> &segments, const QUrl &output, con
     const qint64 expectedFrames = graph.frameAt(duration);
     if (expectedFrames == 0)
         return false;
-    addPicture(graph, pictures, canvas, background);
+    if (!addPicture(graph, pictures, canvas, background, QDir(scratch.path()))) return false;
     addSound(graph, sounds, duration);
     const QString video = captionOutput(graph, clips, canvas, duration, QDir(scratch.path()));
     if (video.isEmpty() || canceled())

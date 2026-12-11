@@ -17,6 +17,9 @@ bool isLocked(const QVariantList &tracks, const QString &id);
 /** Returns the duration of the media stream backing this occurrence. */
 qint64 sourceDuration(const QVariantMap &project, const QVariantMap &clip);
 
+/** Returns whether the managed asset represents one timeless picture. */
+bool isStillImage(const QVariantMap &project, const QString &assetId);
+
 /** Returns a new UUID in the project manifest's format. */
 QString newId();
 

@@ -78,6 +78,8 @@ private:
     void synchronize(qint64 positionUs, bool seek = false);
     /** Releases active decoders whose private file changed during an asset edit. */
     void refreshPlayerSources();
+    /** Displays the selected photograph until a different source becomes visible. */
+    bool displayStill(const QString &assetId);
     /** Updates decoder sources for the current transport position. */
     void synchronizePlayers(const CompositionPlanner::ActiveMedia &active, bool seek);
     /** Brings a loaded player to the clip's current source time. */
@@ -92,6 +94,9 @@ private:
     QHash<QString, QMediaPlayer *> m_players;
     QPointer<QVideoSink> m_sink;
     QPointer<QMediaPlayer> m_videoPlayer;
+    QHash<QString, QUrl> m_stillSources;
+    QUrl m_stillUrl;
+    QImage m_stillFrame;
     QTimer m_tick;
     QElapsedTimer m_clock;
     qint64 m_clockOriginUs = 0;

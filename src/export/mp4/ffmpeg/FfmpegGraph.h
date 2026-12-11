@@ -47,7 +47,8 @@ struct Graph {
 };
 
 /** Builds the composite picture stream for the selected canvas. */
-void addPicture(Graph &graph, const QList<Span> &pictures, const QSize &canvas, const QColor &background);
+bool addPicture(Graph &graph, const QList<Span> &pictures, const QSize &canvas, const QColor &background,
+                const QDir &scratch);
 /** Builds the mixed soundtrack with a full-length silent reference. */
 void addSound(Graph &graph, const QList<Span> &sounds, qint64 duration);
 /** Prepares caption images and returns the final picture label. */

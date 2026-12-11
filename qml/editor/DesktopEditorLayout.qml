@@ -54,6 +54,7 @@ ColumnLayout {
         detailsVisible: layout.editor.subtitleWorkspace || detailsBelow || (layout.editor.videoWorkspace && layout.wideVideo)
         leadingPreferredWidth: layout.translationsBeside ? Math.min(450, width * 0.39) : Math.min(layout.editor.subtitleWorkspace ? 220 : 250, width * 0.24)
         timelineVisible: !layout.editor.exportWorkspace
+        mediaSourcesVisible: layout.editor.videoWorkspace && layout.wideVideo
         initialTimelineHeight: layout.timeline.implicitHeight
         starterProjectId: layout.timeline.starterProjectId
     }

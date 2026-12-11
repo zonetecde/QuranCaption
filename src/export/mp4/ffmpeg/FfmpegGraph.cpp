@@ -1,4 +1,8 @@
 #include "FfmpegGraph.h"
+#include "media/import/StillImage.h"
+#include "subtitles/render/SubtitleRender.h"
+
+#include <QDir>
 
 #include <algorithm>
 #include <utility>
@@ -51,7 +55,8 @@ QString seconds(qint64 us)
 }
 
 /** Builds a single picture stream from the visible runs and the canvas background. */
-void addPicture(Graph &graph, const QList<Span> &pictures, const QSize &canvas, const QColor &background)
+bool addPicture(Graph &graph, const QList<Span> &pictures, const QSize &canvas, const QColor &background,
+                const QDir &scratch)
 {
     const QString rate = QString::number(graph.fps, 'g', 14);
     const QString color = "0x" + background.name().mid(1);
@@ -66,6 +71,15 @@ void addPicture(Graph &graph, const QList<Span> &pictures, const QSize &canvas, 
         if (span.source.url.isEmpty()) {
             filter = QStringLiteral("color=c=%1:s=%2x%3:r=%4").arg(color)
                          .arg(canvas.width()).arg(canvas.height()).arg(rate);
+        } else if (span.source.still) {
+            const auto still = StillImage::read(span.source.url.toLocalFile());
+            QImage frame(canvas, QImage::Format_RGB32);
+            if (still.isNull() || frame.isNull()) return false;
+            SubtitleRender::composeFrame(frame, still, background, {});
+            const auto path = scratch.filePath(QStringLiteral("still-%1.png").arg(graph.inputCount));
+            if (!frame.save(path)) return false;
+            graph.inputs << "-loop" << "1" << "-framerate" << rate << "-i" << path;
+            filter = QStringLiteral("[%1:v:0]setsar=1").arg(graph.inputCount++);
         } else {
             const qint64 seekUs = qMax(0LL, span.source.inUs - 500000);
             const qint64 offset = span.source.inUs - seekUs + graph.timestamp(first) - span.in;
@@ -75,7 +89,7 @@ void addPicture(Graph &graph, const QList<Span> &pictures, const QSize &canvas, 
                          .arg(input).arg(seconds(offset), rate);
         }
         filter += QStringLiteral(",trim=end_frame=%1").arg(count);
-        if (!span.source.url.isEmpty()) {
+        if (!span.source.url.isEmpty() && !span.source.still) {
             filter += QStringLiteral(",scale=%1:%2:force_original_aspect_ratio=decrease:force_divisible_by=2,"
                                      "pad=%1:%2:(ow-iw)/2:(oh-ih)/2:%3,setsar=1")
                           .arg(canvas.width()).arg(canvas.height()).arg(color);
@@ -85,6 +99,7 @@ void addPicture(Graph &graph, const QList<Span> &pictures, const QSize &canvas, 
     }
     graph.filters << labels.join(QString{}) + QStringLiteral("concat=n=%1:v=1:a=0,setpts=round(N/(%2*TB))[picture]")
                                                    .arg(labels.size()).arg(rate);
+    return true;
 }
 
 /** Aligns and sums the stereo PCM inputs over a silent full-length reference stream. */

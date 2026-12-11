@@ -39,6 +39,7 @@ Item {
         function test_overlapHover() {
             mouseClick(findChild(editor, "subtitlesEditorTab"))
             const button = findChild(editor, "saveSubtitleButton")
+            waitForRendering(button)
             const tip = findChild(editor, "subtitlePlacementTooltip")
             verify(tip)
             verify(!button.enabled)

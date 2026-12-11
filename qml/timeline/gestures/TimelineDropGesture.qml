@@ -46,11 +46,18 @@ QtObject {
         refreshDraft()
     }
 
+    /** @param {Object} request Drag metadata. @param {Object} destination Target lane or insertion edge.
+     * @param {number} time Requested start. @returns {?Object} The projected tracks and occurrences. */
+    function planAt(request, destination, time) {
+        return request.transfer
+            ? request.transfer.previewDrop(request.source, time, destination.trackId, destination.edge)
+            : store.previewDrop(request.sourceId, request.fromBin, time, destination.trackId, destination.edge, request.selection)
+    }
+
     /** Recalculates the projection after pointer movement or edge scrolling. */
     function refreshDraft() {
         const destination = destinationAt(draft.point, draft.kinds, draft.fromBin, draft.allowNewTrack)
-        const plan = destination ? store.previewDrop(draft.sourceId, draft.fromBin, draft.positionUs,
-            destination.trackId, destination.edge, draft.selection) : null
+        const plan = destination ? planAt(draft, destination, draft.positionUs) : null
         if (!trackPreview && !draft.fromBin && destination?.edge && plan?.tracks)
             trackPreview = { tracks: plan.tracks, trackNames: plan.trackNames,
                 targetTrackId: plan.targetTrackId, edge: destination.edge }
@@ -72,7 +79,9 @@ QtObject {
      */
     function commit(release) {
         const destination = destinationAt(release.point, release.kinds, release.fromBin, release.allowNewTrack)
-        if (destination)
+        if (destination && release.transfer)
+            release.transfer.acquireForDrop(release.source, release.positionUs, destination.trackId, destination.edge)
+        else if (destination)
             store.dropOnTimeline(release.sourceId, release.fromBin, release.positionUs,
                 destination.trackId, destination.edge, release.selection)
         clearDraft()

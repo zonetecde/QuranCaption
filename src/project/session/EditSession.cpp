@@ -5,14 +5,17 @@
 
 using namespace ProjectData;
 
-/** Determines whether the only change other than the revision is the active segmentation tab. */
-static bool segmentationTabOnly(QVariantMap before, QVariantMap after)
+/** Keeps editor presentation changes from rebuilding the composition and timeline. */
+static bool presentationOnly(QVariantMap before, QVariantMap after)
 {
-    if (before.value("segmentationMode") == after.value("segmentationMode")
+    if ((before.value("segmentationMode") == after.value("segmentationMode")
+         && before.value("mediaFilters") == after.value("mediaFilters"))
         || before.value("id") != after.value("id"))
         return false;
-    before.remove("segmentationMode");
-    after.remove("segmentationMode");
+    for (const auto key : {"segmentationMode", "mediaFilters"}) {
+        before.remove(key);
+        after.remove(key);
+    }
     before.insert("revision", after.value("revision"));
     return before == after;
 }
@@ -46,7 +49,6 @@ bool EditSession::openProject(const QString &id)
     const QVariantMap project = m_repository.load(id, error);
     if (project.isEmpty())
         return fail(error);
-
     setErrorMessage({});
     if (currentProject() != project) {
         const qsizetype index = indexOfId(m_projects, id);
@@ -118,7 +120,7 @@ bool EditSession::restoreHistory(bool forward)
 
 void EditSession::publishEdit(const QVariantMap &project)
 {
-    const bool tabOnly = segmentationTabOnly(currentProject(), project);
+    const bool presentationChange = presentationOnly(currentProject(), project);
     const qsizetype index = indexOfId(m_projects, project.value("id").toString());
     if (index < 0)
         m_projects.prepend(project);
@@ -128,7 +130,7 @@ void EditSession::publishEdit(const QVariantMap &project)
     setErrorMessage({});
     emit projectsChanged();
     emit currentProjectChanged();
-    if (!tabOnly)
+    if (!presentationChange)
         emit projectContentChanged();
     emit historyChanged();
 }

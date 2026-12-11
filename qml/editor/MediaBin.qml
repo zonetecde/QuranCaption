@@ -6,6 +6,7 @@ import QtQuick.Layouts
 import QtQuick.Dialogs
 import "../components"
 import "../app"
+import "../media"
 
 EditorPanel {
     id: mediaBin
@@ -17,6 +18,7 @@ EditorPanel {
     required property bool compact
 
     required property var media
+    property var transfer: null
     required property var clips
     required property var timeLabel
     required property string symbolFont
@@ -92,8 +94,18 @@ EditorPanel {
                 onClicked: { mediaBin.dialogAssetId = ""; mediaPicker.open() }
             }
         }
+        PendingMediaRow {
+            id: pending
+            Layout.fillWidth: true
+            Layout.leftMargin: 8
+            Layout.rightMargin: 8
+            transfer: mediaBin.transfer
+            theme: mediaBin.theme
+            importing: mediaBin.store.importing ?? false
+            symbolFont: mediaBin.symbolFont
+        }
         Label {
-            visible: bin.count === 0
+            visible: bin.count === 0 && !pending.visible
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.margins: 12
@@ -107,7 +119,7 @@ EditorPanel {
         ListView {
             id: bin
             objectName: "mediaAssets"
-            visible: count > 0
+            visible: count > 0 || pending.visible
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.margins: 8

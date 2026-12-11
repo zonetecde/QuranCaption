@@ -56,7 +56,8 @@ bool ProjectStore::removeAsset(const QString &assetId)
             return m_session.fail(qtTrId("editor.timeline.trackLocked"));
         removed.insert(id);
     }
-    ProjectData::eraseClips(project, removed);
+    if (!ProjectData::eraseClips(project, removed))
+        return m_session.fail(qtTrId("editor.timeline.trackLocked"));
     assets.removeAt(index);
     project["assets"] = assets;
     return m_session.commitEdit(std::move(project));

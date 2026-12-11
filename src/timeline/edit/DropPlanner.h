@@ -8,6 +8,7 @@ namespace ProjectData {
 struct MovePlan {
     QVariantList clips;
     QVariantList links;
+    bool blocked = false;
 };
 
 struct DropPlan {

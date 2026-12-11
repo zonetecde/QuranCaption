@@ -40,13 +40,14 @@ bool dropOnTimeline(EditSession &session, const QString &sourceId, bool fromBin,
 
 QVariantList previewMove(const EditSession &session, const QString &clipId, qint64 inUs, const QString &trackId)
 {
-    return planMove(session.currentProject(), clipId, inUs, trackId).clips;
+    const auto plan = planMove(session.currentProject(), clipId, inUs, trackId);
+    return plan.blocked ? QVariantList{} : plan.clips;
 }
 
 bool moveClip(EditSession &session, const QString &clipId, qint64 inUs, const QString &trackId)
 {
     auto plan = planMove(session.currentProject(), clipId, inUs, trackId);
-    if (plan.clips.isEmpty())
+    if (plan.blocked || plan.clips.isEmpty())
         return session.fail(qtTrId("editor.timeline.error"));
 
     auto project = session.currentProject();

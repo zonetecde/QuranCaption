@@ -316,6 +316,13 @@ Le fragment se termine à 6 s. De 6 à 8 s, la piste de sous-titres ne contient 
 }
 ```
 
+Un sous-titre peut porter `audioClipId`, l’identifiant d’un clip d’une piste audio du même projet.
+La commande Bind lie les sous-titres libres d’une sélection à l’audio sélectionné, y compris si
+d’autres sous-titres lui sont déjà liés.
+La dissociation retire ce champ de tous les sous-titres de cette occurrence. La suppression de
+l’audio retire aussi ses sous-titres liés. La duplication d’un groupe fait pointer le champ vers
+l’occurrence audio copiée.
+
 La liaison manuelle enregistre les occurrences sélectionnées dans `clipIds`. Elle peut réunir des
 pistes et des médias distincts. Délier retire le groupe et conserve les occurrences. Le chargement
 des paires existantes conserve leur représentation `audioClipId` / `videoClipId`.

@@ -28,7 +28,8 @@ bool removeClips(EditSession &session, const QVariantList &selection)
     QSet<QString> removed;
     for (const qsizetype index : targets)
         removed.insert(clips[index].toMap().value("id").toString());
-    eraseClips(project, removed);
+    if (!eraseClips(project, removed))
+        return session.fail(qtTrId("editor.timeline.trackLocked"));
     return session.commitEdit(project);
 }
 

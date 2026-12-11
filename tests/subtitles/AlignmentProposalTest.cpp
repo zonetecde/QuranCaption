@@ -4,6 +4,30 @@
 
 #include <QtTest>
 
+void SubtitleCommandsTest::bindsAlignmentToAudio()
+{
+    using namespace ProjectFixtures;
+    QTemporaryDir directory;
+    auto manifest = mediaManifest();
+    const auto track = QStringLiteral("00000000-0000-4000-8000-000000000250");
+    manifest["initialWorkflow"] = "recitation";
+    manifest["quranTrackId"] = track;
+    manifest["tracks"] = QJsonArray{QJsonObject{{"id", track}, {"kind", "subtitle"}}};
+    QVERIFY(!writeManifest(directory, QJsonDocument(manifest).toJson()).isEmpty());
+    ProjectStore store(directory.path());
+    QVERIFY(store.openProject(fixtureId));
+    QVERIFY(store.insertAsset(assetId, 0));
+    const auto before = store.currentProject();
+    const auto audio = before.value("avLinks").toList().first().toMap().value("audioClipId");
+    const QVariantMap cue{{"formulaId", "istiadha"}, {"inUs", 0}, {"outUs", 500000}};
+    QString error;
+    const auto proposal = AlignmentProposal::prepare(before, {cue}, error);
+    QVERIFY2(error.isEmpty(), qPrintable(error));
+    QCOMPARE(proposal.clips.first().toMap().value("audioClipId"), audio);
+    QVERIFY(store.applyAlignment(proposal));
+    QCOMPARE(store.currentProject().value("clips").toList().last().toMap().value("audioClipId"), audio);
+}
+
 void SubtitleCommandsTest::appliesReviewedAlignment()
 {
     QTemporaryDir directory;

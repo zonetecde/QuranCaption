@@ -8,6 +8,7 @@
 #include "subtitles/corpus/QuranText.h"
 #include "timeline/edit/ClipLinks.h"
 #include "timeline/edit/ClipSelection.h"
+#include "timeline/edit/SubtitleAudio.h"
 
 #include <QMultiMap>
 
@@ -88,6 +89,7 @@ AlignmentProposal AlignmentProposal::prepare(const QVariantMap &project, const Q
         lastEnd = end;
     }
     AlignmentCoverage::markIssues(proposal.clips);
+    ProjectData::bindNewSubtitles(proposal.clips, project.value("clips").toList(), tracks, true);
     return proposal;
 }
 
@@ -104,7 +106,8 @@ bool AlignmentProposal::apply(EditSession &session, bool replaceConflicts) const
             selection.append(id);
         if (ProjectData::editableTargets(project, selection.first().toString(), selection).isEmpty())
             return session.fail(qtTrId("editor.timeline.trackLocked"));
-        ProjectData::eraseClips(project, conflicts);
+        if (!ProjectData::eraseClips(project, conflicts))
+            return session.fail(qtTrId("editor.timeline.trackLocked"));
     }
     project["clips"] = project.value("clips").toList() + clips;
     project["segmentationMode"] = "manual";

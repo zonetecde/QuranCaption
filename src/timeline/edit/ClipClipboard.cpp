@@ -11,11 +11,11 @@ namespace ProjectData {
 
 QVariantMap copyClips(const EditSession &session, const QVariantList &selection)
 {
-    const auto targets = editTargets(session.currentProject(), selection.value(0).toString(), selection);
+    const auto clips = session.currentProject().value("clips").toList();
+    const auto targets = withBoundSubtitles(clips, editTargets(session.currentProject(), selection.value(0).toString(), selection));
     if (targets.isEmpty())
         return {};
 
-    const auto clips = session.currentProject().value("clips").toList();
     QVariantList copied;
     for (const qsizetype index : targets)
         copied.append(clips[index]);
@@ -48,6 +48,8 @@ QVariantList pasteClips(EditSession &session, const QVariantMap &clipboard, qint
     }
     const qint64 delta = std::clamp(atUs, qint64{0}, maxJsonInteger - (lastUs - firstUs)) - firstUs;
     QHash<QString, QString> copies;
+    for (const auto &entry : originals)
+        copies.insert(entry.toMap().value("id").toString(), newId());
     QVariantList ids;
     for (const auto &entry : originals) {
         auto clip = entry.toMap();
@@ -55,8 +57,10 @@ QVariantList pasteClips(EditSession &session, const QVariantMap &clipboard, qint
         const QString kind = byId(sourceTracks, track).value("kind").toString();
         const qint64 start = clip.value("inUs").toLongLong() + delta;
         const qint64 end = clip.value("outUs").toLongLong() + delta;
-        const QString id = newId();
-        copies.insert(clip.value("id").toString(), id);
+        const QString id = copies.value(clip.value("id").toString());
+        const auto audioId = copies.value(clip.take("audioClipId").toString());
+        if (!audioId.isEmpty())
+            clip["audioClipId"] = audioId;
         clip["id"] = id;
         clip["inUs"] = start;
         clip["outUs"] = end;

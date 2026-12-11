@@ -8,6 +8,7 @@ Item {
 
     required property AppTheme theme
     required property var store
+    property var selectedClipIds: []
     required property var lanes
     required property bool clipSelected
     required property string clipLinkAction
@@ -57,10 +58,12 @@ Item {
     }
 
     /**
-     * Opens the menu for the current selection.
+     * Opens the menu for the clip under the pointer.
      * @param {point} position The pointer position in window coordinates.
+     * @param {string} clipId The clip receiving the context request.
      */
-    function openClip(position) {
+    function openClip(position, clipId) {
+        clipMenu.contextClipId = clipId
         clipMenu.popup(menus, menus.mapFromItem(null, position.x, position.y))
     }
 
@@ -101,6 +104,8 @@ Item {
     TimelineClipMenu {
         id: clipMenu
         theme: menus.theme
+        store: menus.store
+        selectedClipIds: menus.selectedClipIds
         clipSelected: menus.clipSelected
         clipLinkAction: menus.clipLinkAction
         clipCount: menus.clipCount

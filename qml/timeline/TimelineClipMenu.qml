@@ -5,7 +5,9 @@ import "../components"
 
 EditorMenu {
     id: clipMenu
-
+    required property var store
+    required property var selectedClipIds
+    property string contextClipId
     required property bool clipSelected
     required property string clipLinkAction
     required property int clipCount
@@ -25,7 +27,6 @@ EditorMenu {
     required property int copySequence
     required property int cutSequence
     required property int pasteSequence
-
     signal deleteClipRequested()
     signal splitClipRequested()
     signal duplicateClipRequested()
@@ -78,7 +79,6 @@ EditorMenu {
         autoRepeat: false
         onActivated: clipMenu.pasteClipRequested()
     }
-
     EditorMenu.Command {
         id: linkItem
         objectName: clipMenu.clipLinkAction === "link" ? "linkClipMenuItem" : "unlinkClipMenuItem"
@@ -86,6 +86,18 @@ EditorMenu {
         shortcutText: clipMenu.linkShortcutText
         enabled: Boolean(clipMenu.clipLinkAction)
         onTriggered: clipMenu.toggleClipLinkRequested()
+    }
+    EditorMenu.Command {
+        readonly property bool canBind: clipMenu.visible && Boolean(clipMenu.store.canBindSubtitles?.(clipMenu.selectedClipIds))
+        objectName: canBind ? "bindSubtitlesMenuItem" : "unbindAllSubtitlesMenuItem"
+        text: canBind ? qsTrId("editor.timeline.bindSubtitles") : qsTrId("editor.timeline.unbindAllSubtitles")
+        enabled: canBind || (clipMenu.visible && Boolean(clipMenu.store.canUnbindSubtitles?.(clipMenu.contextClipId)))
+        onTriggered: {
+            if (canBind)
+                clipMenu.store.bindSubtitles(clipMenu.selectedClipIds)
+            else
+                clipMenu.store.unbindSubtitles(clipMenu.contextClipId)
+        }
     }
     EditorMenu.Command {
         objectName: "splitClipMenuItem"

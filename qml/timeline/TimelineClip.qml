@@ -20,6 +20,7 @@ ClipVisual {
     property var snapEdge: null
     property bool inspectSelection: false
     property bool quranTrack: false
+    property var trimAudio: null
     readonly property bool hovered: hover.hovered && inViewport && opacity > 0
         && mapToItem(pointerRegion, hover.point.position.x, hover.point.position.y).x >= pointerBoundaryX
     readonly property bool singlySelected: selectionIds.length === 1 && selectionIds[0] === clipData.id
@@ -31,8 +32,12 @@ ClipVisual {
     signal draftFinished()
     signal editCommitted(int edge, real deltaUs, point contentPosition, bool movedVertically)
 
-    readonly property real startUs: editEdge <= 0 ? Math.max(0, clipData.inUs + offsetUs) : clipData.inUs
-    readonly property real endUs: editEdge >= 0 ? clipData.outUs + offsetUs : clipData.outUs
+    readonly property real startUs: editEdge > 0 ? clipData.inUs : trimAudio
+        ? (offsetUs > 0 ? Math.max(clipData.inUs, trimAudio.inUs + offsetUs) : clipData.inUs)
+        : Math.max(0, clipData.inUs + offsetUs)
+    readonly property real endUs: editEdge < 0 ? clipData.outUs : trimAudio
+        ? (offsetUs < 0 ? Math.min(clipData.outUs, trimAudio.outUs + offsetUs) : clipData.outUs)
+        : clipData.outUs + offsetUs
     readonly property real handleWidth: Math.min(width * 0.24, compact ? 20 : 10)
 
     objectName: "timelineClip-" + clipData.id

@@ -746,6 +746,14 @@
             <source />
             <translation>Split at Playhead</translation>
         </message>
+        <message id="editor.timeline.unbindAllSubtitles">
+            <source />
+            <translation>Unbind All Subtitle Clips</translation>
+        </message>
+        <message id="editor.timeline.bindSubtitles">
+            <source />
+            <translation>Bind Subtitles to Audio</translation>
+        </message>
         <message id="editor.timeline.splitUnavailable">
             <source />
             <translation>Move the playhead inside every selected clip to split them.</translation>

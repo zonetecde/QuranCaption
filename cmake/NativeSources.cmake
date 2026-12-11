@@ -60,6 +60,8 @@ qt_add_library(project_editing STATIC
     src/timeline/edit/Overwrite.cpp
     src/timeline/edit/Overwrite.h
     src/timeline/edit/OverwriteProtection.cpp
+    src/timeline/edit/SubtitleAudio.cpp
+    src/timeline/edit/SubtitleAudio.h
     src/timeline/edit/TrackPlacement.cpp
     src/timeline/edit/TrackPlacement.h
     src/timeline/markers/MarkerCommands.cpp
@@ -71,6 +73,7 @@ qt_add_library(project_editing STATIC
     src/ui/project/ProjectCorpus.cpp
     src/ui/project/ProjectStore.cpp
     src/ui/project/ProjectStore.h
+    src/ui/project/ProjectSubtitleBindings.cpp
     src/ui/project/ProjectTimelineActions.cpp
 )
 target_include_directories(project_editing PUBLIC src)

@@ -1,5 +1,6 @@
 #include "ClipLinks.h"
 #include "project/document/TimelineQueries.h"
+#include "timeline/edit/SubtitleAudio.h"
 
 namespace ProjectData {
 
@@ -44,14 +45,19 @@ qsizetype linkIndex(const QVariantList &links, const QString &clipId)
     return -1;
 }
 
-void eraseClips(QVariantMap &project, const QSet<QString> &removed)
+bool eraseClips(QVariantMap &project, const QSet<QString> &removed)
 {
     if (removed.isEmpty())
-        return;
+        return true;
     auto clips = project.value("clips").toList();
     clips.removeIf([&removed](const QVariant &entry) {
         return removed.contains(entry.toMap().value("id").toString());
     });
+    AudioCuts cuts;
+    for (const auto &id : removed)
+        cuts.insert(id, {{0, 0}, {}});
+    if (!applyAudioCuts(project, clips, cuts))
+        return false;
     QVariantList links;
     const auto originalLinks = project.value("avLinks").toList();
     for (const auto &entry : originalLinks) {
@@ -67,6 +73,7 @@ void eraseClips(QVariantMap &project, const QSet<QString> &removed)
     project["clips"] = std::move(clips);
     if (project.contains("avLinks"))
         project["avLinks"] = std::move(links);
+    return true;
 }
 
 }

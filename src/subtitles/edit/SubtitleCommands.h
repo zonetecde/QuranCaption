@@ -22,6 +22,6 @@ QString appendSubtitleContent(EditSession &session, const QVariantMap &content, 
 
 /** Saves an existing or new text cue with validated content and timing. */
 QString saveSubtitleContent(EditSession &session, const QString &clipId, const QVariantMap &content, qint64 inUs, qint64 outUs,
-                            const QString &selectedTrackId = {});
+                            const QString &selectedTrackId = {}, bool bindAudio = false);
 
 }

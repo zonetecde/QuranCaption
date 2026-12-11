@@ -10,6 +10,7 @@ TimelineContextMenus {
 
     theme: menus.view.theme
     store: menus.view.store
+    selectedClipIds: menus.selection.clipIds
     lanes: menus.view.lanes
     clipSelected: menus.view.selectionEditable
     clipLinkAction: menus.view.clipLinkAction

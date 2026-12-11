@@ -38,6 +38,7 @@ add_project_test(subtitle_commands
     tests/subtitles/SubtitleTimingTest.cpp
 )
 add_project_test(timeline_clip
+    tests/timeline/SubtitleAudioTest.cpp
     tests/timeline/ClipClipboardTest.cpp
     tests/timeline/ClipLinksTest.cpp
     tests/timeline/ClipSelectionTest.cpp

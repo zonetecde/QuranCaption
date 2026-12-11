@@ -13,6 +13,8 @@ private slots:
     void pastesMixedSelectionAfterCut();
     /** Cuts a selected linked pair and a subtitle in one undoable operation. */
     void splitsLinkedMediaAndSubtitle();
+    /** Follows audio through moves, trims and splits, and removes bindings in one undoable edit. */
+    void editsAudioWithBoundSubtitles();
     /** Recovers the unused video after an overwrite with a longer, fully used linked audio clip. */
     void extendsASeparatelyCutRightEdge();
     /** Keeps two overlapping pairs selectable and makes linked and independent edits durable. */

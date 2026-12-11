@@ -56,6 +56,8 @@ DropPlan planBinDrop(const QVariantMap &project, const QString &assetId, qint64 
         return {};
     result.move = overwritten.isEmpty()
         ? MovePlan{clips, project.value("avLinks").toList()} : overwriteClips(project, {}, overwritten);
+    if (result.move.blocked)
+        return {};
     result.move.clips.append(insertedClips);
     if (inserted.size() == 2) {
         result.move.links.append(QVariantMap{{"id", timelineId(assetId, "drop-link:" + revision)},

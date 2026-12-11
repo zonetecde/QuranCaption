@@ -4,6 +4,7 @@
 #include "project/storage/SubtitlePayload.h"
 #include "subtitles/corpus/QuranText.h"
 #include "timeline/edit/ClipSlice.h"
+#include "timeline/edit/SubtitleAudio.h"
 #include "timeline/edit/TrackPlacement.h"
 
 #include <QJsonObject>
@@ -64,11 +65,11 @@ QString appendSubtitleContent(EditSession &session, const QVariantMap &content, 
         session.setErrorMessage(qtTrId("editor.subtitle.playheadAfterStart"));
         return {};
     }
-    return saveSubtitleContent(session, {}, content, startUs, endUs, selectedTrackId);
+    return saveSubtitleContent(session, {}, content, startUs, endUs, selectedTrackId, true);
 }
 
 QString saveSubtitleContent(EditSession &session, const QString &clipId, const QVariantMap &content, qint64 inUs, qint64 outUs,
-                            const QString &selectedTrackId)
+                            const QString &selectedTrackId, bool bindAudio)
 {
     auto project = session.currentProject();
     auto clips = project.value("clips").toList();
@@ -120,10 +121,14 @@ QString saveSubtitleContent(EditSession &session, const QString &clipId, const Q
     clip["content"] = content;
     clip["inUs"] = inUs;
     clip["outUs"] = outUs;
-    if (index < 0)
-        clips.append(clip);
-    else
+    if (index < 0) {
+        QVariantList added{clip};
+        if (bindAudio)
+            bindNewSubtitles(added, clips, project.value("tracks").toList());
+        clips.append(added);
+    } else {
         clips[index] = clip;
+    }
     project["clips"] = std::move(clips);
     return session.commitEdit(std::move(project)) ? clip.value("id").toString() : QString{};
 }

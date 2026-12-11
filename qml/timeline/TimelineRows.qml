@@ -113,18 +113,20 @@ Column {
                         viewportEndUs: rows.timeline.viewportEndUs
                         inViewport: Boolean(lane) && lane.visualY < rows.group.contentY + rows.group.height
                             && lane.visualY + lane.height > rows.group.contentY
-                        opacity: rows.movePreview.hides(clipData) ? 0 : lane?.modelData.outputEnabled === false ? 0.42 : 1
+                        opacity: endUs <= startUs || rows.movePreview.hides(clipData) ? 0 : lane?.modelData.outputEnabled === false ? 0.42 : 1
                         kind: lane.modelData.kind
                         quranTrack: Boolean(lane.modelData.quran)
                         quranFont: rows.timeline.quranFont
                         theme: rows.theme
                         store: rows.store
                         compact: rows.compact
-                        selected: Boolean(lane?.selected || rows.selection.selectedById[clipData.id])
+                        selected: Boolean(lane?.selected || rows.selection.selectedById[clipData.id]
+                            || rows.selection.selectedById[clipData.audioClipId])
                         selectionIds: rows.selection.clipIds
                         snapEdge: rows.interaction.snapTime
                         editEdge: rows.interaction.editEdge
-                        offsetUs: rows.interaction.trimClipIds.includes(clipData.id) ? rows.interaction.editOffsetUs : 0
+                        trimAudio: rows.interaction.trimClipIds.includes(clipData.audioClipId) ? rows.dataModel.clipsById[clipData.audioClipId] : null
+                        offsetUs: trimAudio || rows.interaction.trimClipIds.includes(clipData.id) ? rows.interaction.editOffsetUs : 0
                         pointerRegion: rows.timeline.contentItem
                         pointerBoundaryX: rows.timeline.contentX + rows.timeline.gutterWidth
                         gutterWidth: rows.timeline.gutterWidth
@@ -134,7 +136,7 @@ Column {
                             rows.selection.select(clipData.id, additive, preserve)
                             rows.focusRequested()
                         }
-                        onContextRequested: scenePosition => rows.contextMenus.openClip(scenePosition)
+                        onContextRequested: scenePosition => rows.contextMenus.openClip(scenePosition, clipData.id)
                         onDraftChanged: (edge, deltaUs, contentPosition, movedVertically, clipIds) =>
                             rows.interaction.updateClip(clipData, kind, edge, deltaUs, contentPosition, movedVertically, clipIds)
                         onDraftFinished: rows.interaction.finishClip()

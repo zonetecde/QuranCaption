@@ -4,6 +4,7 @@
 #include "timeline/edit/ClipSelection.h"
 #include "timeline/edit/ClipSlice.h"
 #include "timeline/edit/DropPlanner.h"
+#include "timeline/edit/SubtitleAudio.h"
 
 namespace ProjectData {
 
@@ -18,6 +19,7 @@ MovePlan overwriteClips(const QVariantMap &project, const QHash<QString, QVarian
     const QByteArray revision = "overwrite:" + project.value("revision").toByteArray();
     QSet<QString> keptIds;
     QHash<QString, QList<QVariantMap>> rightParts;
+    AudioCuts cuts;
     for (const auto &entry : clips) {
         const auto clip = entry.toMap();
         const QString id = clip.value("id").toString();
@@ -51,6 +53,9 @@ MovePlan overwriteClips(const QVariantMap &project, const QHash<QString, QVarian
         if (out - cursor >= minimum)
             remaining.append({cursor, out});
 
+        const bool changedAudioBounds = media && (remaining.size() != 1 || remaining.first() != Span{in, out});
+        if (changedAudioBounds)
+            cuts.insert(id, {{in, out}, {}});
         for (const auto &[start, end] : remaining) {
             if (start == in && end == out) {
                 result.clips.append(entry);
@@ -65,10 +70,16 @@ MovePlan overwriteClips(const QVariantMap &project, const QHash<QString, QVarian
             } else {
                 keptIds.insert(id);
             }
+            if (changedAudioBounds)
+                cuts[id].pieces.append(piece);
             result.clips.append(piece);
         }
     }
 
+    if (!applyAudioCuts(project, result.clips, cuts)) {
+        result.blocked = true;
+        return result;
+    }
     for (const auto &entry : links) {
         auto link = entry.toMap();
         if (link.contains("clipIds")) {

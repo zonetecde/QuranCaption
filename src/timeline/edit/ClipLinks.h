@@ -16,6 +16,6 @@ QVariantList linksWithCopies(const QVariantList &originalLinks, const QHash<QStr
 qsizetype linkIndex(const QVariantList &links, const QString &clipId);
 
 /** Removes the requested clips and their link memberships; assets stay in the bin. */
-void eraseClips(QVariantMap &project, const QSet<QString> &removed);
+bool eraseClips(QVariantMap &project, const QSet<QString> &removed);
 
 }

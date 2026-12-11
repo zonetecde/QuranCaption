@@ -89,7 +89,7 @@ bool validTimeline(const QJsonObject &project)
             const auto stream = streamsByAsset.value(clip.value("assetId").toString())
                                     .value(manifestInteger(clip.value("streamIndex")));
             const qint64 source = clip.contains("sourceInUs") ? manifestInteger(clip.value("sourceInUs")) : 0;
-            if (stream.isEmpty() || stream.value("kind").toString() != kind
+            if (clip.contains("audioClipId") || stream.isEmpty() || stream.value("kind").toString() != kind
                 || out - in < minimumClipUs || source < 0
                 || out - in > manifestInteger(stream.value("durationUs")) - source)
                 return false;
@@ -98,6 +98,11 @@ bool validTimeline(const QJsonObject &project)
     }
     if (!validSubtitleSpacing(std::move(subtitleSpans)))
         return false;
+    for (const auto &clip : clips) {
+        if (clip.contains("audioClipId")
+            && trackKinds.value(clips.value(clip.value("audioClipId").toString()).value("trackId").toString()) != "audio")
+            return false;
+    }
 
     QSet<QString> linked;
     for (const auto &entry : project.value("avLinks").toArray()) {

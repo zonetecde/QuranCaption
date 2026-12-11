@@ -153,6 +153,14 @@ public:
     Q_INVOKABLE bool toggleClipLink(const QVariantList &selection);
     /** Removes the occurrence's link while retaining its clips. */
     Q_INVOKABLE bool unlinkClip(const QString &clipId);
+    /** Reports whether the clicked clip has editable subtitle bindings to remove. */
+    Q_INVOKABLE bool canUnbindSubtitles(const QString &clipId) const;
+    /** Detaches all subtitles of the clicked audio occurrence in one edit. */
+    Q_INVOKABLE bool unbindSubtitles(const QString &clipId);
+    /** Reports whether one selected audio clip can accept the selected subtitles. */
+    Q_INVOKABLE bool canBindSubtitles(const QVariantList &selection) const;
+    /** Attaches the selected subtitles to the selected audio clip in one edit. */
+    Q_INVOKABLE bool bindSubtitles(const QVariantList &selection);
     /** Saves the previous state of the open project as a new revision. */
     Q_INVOKABLE bool undo();
     /** Saves the next previously undone state as a new revision. */

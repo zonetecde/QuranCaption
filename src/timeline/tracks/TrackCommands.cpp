@@ -84,7 +84,8 @@ bool removeTrack(EditSession &session, const QString &trackId)
             return session.fail(qtTrId("editor.timeline.trackLocked"));
         removed.insert(id);
     }
-    eraseClips(project, removed);
+    if (!eraseClips(project, removed))
+        return session.fail(qtTrId("editor.timeline.trackLocked"));
     tracks.removeAt(index);
     project["tracks"] = std::move(tracks);
     return session.commitEdit(project);

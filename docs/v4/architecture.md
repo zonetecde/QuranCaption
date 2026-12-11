@@ -276,5 +276,12 @@ ensemble à partir des IDs persistés, valide tous les bords, pistes et réserve
 delta réversible. L’aperçu et le rendu lisent les positions résultantes. « Délier l’audio et la
 vidéo » enlève la relation sans modifier les ressources. À l’import éditable, le résolveur retrouve
 les médias au niveau des assets ; il ne reconstruit jamais de lien à partir d’un fichier commun.
+Les sous-titres créés manuellement ou par segmentation IA peuvent référencer une occurrence audio
+par `audioClipId`. La création choisit le plus grand chevauchement temporel, puis la première
+piste audio dans l’ordre de la timeline en cas d’égalité. La segmentation IA ne considère que
+les pistes utilisées dans son mix. Les déplacements suivent l’occurrence audio. Les rognages et
+les découpes affectent les sous-titres concernés et réaffectent les parties conservées au bon
+fragment audio dans la même opération d’historique.
+
 [Contrat de disque et paquet](format-projet.md) ·
 [Règles de sélection et d’édition](organisation-editeur.md#gestes-sur-un-média-son-et-image)

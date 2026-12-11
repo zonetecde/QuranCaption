@@ -5,6 +5,7 @@
 #include "timeline/edit/TrackPlacement.h"
 #include "project/document/TimelineTypes.h"
 #include "timeline/edit/ClipSlice.h"
+#include "timeline/edit/SubtitleAudio.h"
 
 #include <QSet>
 
@@ -16,7 +17,7 @@ QList<qsizetype> trimTargets(const QVariantMap &project, const QVariantList &cli
 {
     const auto editable = editableTargets(project, clipId, selection);
     if (fromStart || editable.isEmpty())
-        return editable;
+        return independentCutTargets(clips, editable, true);
 
     QList<qsizetype> targets;
     QSet<qsizetype> seen;
@@ -35,7 +36,7 @@ QList<qsizetype> trimTargets(const QVariantMap &project, const QVariantList &cli
                 targets.append(index);
         }
     }
-    return targets;
+    return independentCutTargets(clips, targets, true);
 }
 
 /** Returns the common range of legal edge deltas for a clip and its linked companion. */
@@ -109,10 +110,12 @@ bool trimClip(EditSession &session, const QString &clipId, bool fromStart, qint6
     const qint64 delta = std::clamp(requested, lower, upper);
     if (delta == 0)
         return session.commitEdit(project);
+    AudioCuts cuts;
     for (const qsizetype index : targets) {
         auto clip = clips[index].toMap();
         const bool media = clip.contains("assetId");
-        auto interval = ClipInterval::fromClip(clip);
+        const auto original = ClipInterval::fromClip(clip);
+        auto interval = original;
         (fromStart ? interval.in : interval.out) += delta;
         clip = sliceClip(std::move(clip), interval);
         if (media && (fromStart ? delta < 0 : delta > 0)) {
@@ -121,8 +124,12 @@ bool trimClip(EditSession &session, const QString &clipId, bool fromStart, qint6
             clip["trackId"] = availableTrack(tracks, clips, kind, clip.value("inUs").toLongLong(),
                                              clip.value("outUs").toLongLong(), current, clip.value("id").toString());
         }
+        if (media)
+            cuts.insert(clip.value("id").toString(), {original, {clip}});
         clips[index] = clip;
     }
+    if (!applyAudioCuts(project, clips, cuts))
+        return session.fail(qtTrId("editor.timeline.trackLocked"));
     project["tracks"] = tracks;
     project["clips"] = clips;
     return session.commitEdit(project);

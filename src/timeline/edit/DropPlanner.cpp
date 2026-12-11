@@ -11,7 +11,7 @@ MovePlan planMove(const QVariantMap &project, const QString &clipId, qint64 inUs
 {
     const auto tracks = project.value("tracks").toList();
     const auto clips = project.value("clips").toList();
-    const auto targets = editableTargets(project, clipId, selection);
+    const auto targets = moveTargets(project, clipId, selection);
     if (targets.isEmpty())
         return {};
 
@@ -93,11 +93,11 @@ DropPlan planDrop(QVariantMap project, const QString &sourceId, bool fromBin, qi
     if (destination.isEmpty())
         return {};
     auto move = planMove(project, sourceId, atUs, destination, selection);
-    if (move.clips.isEmpty())
+    if (move.blocked || move.clips.isEmpty())
         return {};
     QVariantList movingIds;
     const auto clips = project.value("clips").toList();
-    for (const qsizetype index : editTargets(project, sourceId, selection))
+    for (const qsizetype index : moveTargets(project, sourceId, selection))
         movingIds.append(clips[index].toMap().value("id"));
     return {std::move(move), tracks, movingIds, destination};
 }

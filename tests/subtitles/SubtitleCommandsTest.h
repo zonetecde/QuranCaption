@@ -9,6 +9,8 @@ class SubtitleCommandsTest : public QObject
 private slots:
     /** Reviews, applies and undoes an entire alignment, rejecting stale and conflicting batches. */
     void appliesReviewedAlignment();
+    /** Persists AI cues bound to their overlapping timeline audio. */
+    void bindsAlignmentToAudio();
     /** Checks model confidence and coverage across repeated or deliberately excerpted passages. */
     void flagsAlignmentPassages();
     /** Round-trips clip-relative word times and reviews or retimes the cue through editor commands. */

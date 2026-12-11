@@ -10,7 +10,7 @@ Item {
         height: 900
         store: QtObject {
             property var currentProject: ({id: "contrast", title: "Test", initialWorkflow: "recitation",
-                assets: [{id: "sound", name: "Untitled.mp3"}], tracks: [], clips: []})
+                assets: [{id: "sound", name: "Untitled.mp3"}, {id: "other", name: "audio_quran.mp3"}], tracks: [], clips: []})
             property var projects: []
             property string errorMessage
             property bool canUndo: false
@@ -34,14 +34,36 @@ Item {
     TestCase {
         name: "ControlContrast"
         when: windowShown
+        /** Checks the centered project title and equal tab widths at desktop size. @returns {void} */
+        function test_workspaceChrome() {
+            const title = findChild(window, "chromeProjectTitle")
+            verify(title.visible)
+            compare(title.text, window.store.currentProject.title)
+            verify(Math.abs(title.mapToItem(null, title.width / 2, 0).x - window.width / 2) <= 1)
+            const tabs = findChild(window, "editorWorkflowTabs")
+            const first = tabs.itemAt(0), last = tabs.itemAt(3)
+            verify(tabs.width >= window.width - 24)
+            compare(first.width, last.width)
+            verify(Math.abs(last.x + last.width - first.x - tabs.availableWidth) <= 1)
+        }
+
         /** Verifies rendered label colors on selected rows, choices and primary actions. @returns {void} */
         function test_darkControls() {
             const root = window.contentItem
             tryVerify(() => findChild(root, "mediaAsset-sound")?.highlighted)
             const row = findChild(root, "mediaAsset-sound")
-            compare(row.contentItem.color, window.theme.text)
+            compare(findChild(row, "mediaAssetName").color, window.theme.text)
             row.forceActiveFocus(Qt.TabFocusReason)
-            compare(row.contentItem.color, window.theme.text)
+            compare(findChild(row, "mediaAssetName").color, window.theme.text)
+            const insert = findChild(root, "insertMediaButton")
+            compare(insert.background.color, window.theme.accent)
+            compare(insert.contentItem.color, window.theme.accentText)
+            mouseClick(findChild(root, "mediaAsset-other"), 10, 10, Qt.RightButton)
+            const menu = findChild(findChild(root, "mediaBin"), "mediaAssetMenu")
+            tryCompare(menu, "opened", true)
+            compare(menu.assetId, "other")
+            verify(!row.highlighted)
+            menu.close()
             findChild(root, "subtitlesEditorTab").click()
             findChild(root, "aiSegmentationTab").click()
             findChild(root, "segmentationNext").click()

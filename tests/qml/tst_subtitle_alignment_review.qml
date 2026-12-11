@@ -20,7 +20,6 @@ Item {
                                              {unit: 1, startUs: 1200000, endUs: 3500000}]})
     property var missing: ({id: "missing", trackId: "q", inUs: 8000000, outUs: 9000000,
                             content: fragment, reviewIssue: "missingWords"})
-
     QtObject {
         id: playback
         property real positionUs: 0
@@ -70,7 +69,7 @@ Item {
         function test_reviewNavigation() {
             const panel = findChild(editor, "subtitleReviewPanel")
             verify(panel && panel.visible)
-            compare(panel.clips.length, 2)
+            compare(panel.clips.map(clip => clip.id), ["missing", "low"])
             const timeline = findChild(editor, "timeline")
             const bar = timeline.timeline.ScrollBar.horizontal
             verify(!bar.hovered && bar.policy === ScrollBar.AlwaysOn && bar.contentItem.opacity > 0)
@@ -79,27 +78,28 @@ Item {
             const group = timeline.timeline.groupFor("subtitle")
             const quranLane = group.visualLanes.find(lane => lane.id === "q")
             group.contentY = 0
+            verify(!findChild(panel, "reviewClip-low").enabled)
             verify(quranLane.top > group.height)
             mouseClick(findChild(panel, "reviewNextClip"))
-            compare(timeline.selectedSubtitle.id, "low")
-            compare(subtitles.editing.id, "low")
-            compare(playback.positionUs, screen.low.inUs)
-            compare(findChild(editor, "timelineClip-low").typeColor, editor.theme.subtitleStart)
+            compare(timeline.selectedSubtitle.id, "missing")
+            compare(subtitles.editing.id, "missing")
+            compare(playback.positionUs, screen.missing.inUs)
+            compare(findChild(editor, "timelineClip-missing").typeColor, editor.theme.error)
             findChild(timeline, "timelineScrubArea").scrub(timeline.timeline.gutterWidth
                 + playback.positionUs / 1000000 * timeline.timeline.pixelsPerSecond)
             compare(panel.clips.length, 1)
             tryVerify(() => group.contentY > 0 && quranLane.top >= group.contentY
                 && quranLane.top + quranLane.height / 2 < group.contentY + group.height)
             mouseClick(findChild(panel, "reviewPreviousClip"))
-            compare(timeline.selectedSubtitle.id, "missing")
-            compare(playback.positionUs, screen.missing.inUs)
-            compare(findChild(editor, "timelineClip-missing").typeColor, editor.theme.error)
+            compare(timeline.selectedSubtitle.id, "low")
+            compare(playback.positionUs, screen.low.inUs)
+            compare(findChild(editor, "timelineClip-low").typeColor, editor.theme.subtitleStart)
             playback.playing = true
             playback.positionUs += 1000
             playback.playing = false
             compare(panel.clips.length, 0)
             keyClick(Qt.Key_Return)
-            tryCompare(screen, "savedId", "missing")
+            tryCompare(screen, "savedId", "low")
         }
 
         /** Hover and touch reveal only the timed words, using the original edition and clip-local offsets. @returns {void} */

@@ -3,12 +3,15 @@
 #include "project/canvas/CanvasPolicy.h"
 
 #include "project/document/TimelineQueries.h"
+#include "timeline/edit/ClipLinks.h"
+#include "timeline/edit/ClipSelection.h"
 
 ProjectStore::ProjectStore(const QString &projectsDirectory, QObject *parent)
     : QObject(parent), m_session(projectsDirectory), m_import(m_session)
 {
     connect(&m_session, &EditSession::projectsChanged, this, &ProjectStore::projectsChanged);
     connect(&m_session, &EditSession::currentProjectChanged, this, &ProjectStore::currentProjectChanged);
+    connect(&m_session, &EditSession::projectContentChanged, this, &ProjectStore::projectContentChanged);
     connect(&m_session, &EditSession::historyChanged, this, &ProjectStore::historyChanged);
     connect(&m_session, &EditSession::errorMessageChanged, this, &ProjectStore::errorMessageChanged);
     connect(&m_import, &MediaImportJob::runningChanged, this, &ProjectStore::importingChanged);
@@ -30,9 +33,33 @@ void ProjectStore::closeProject()
     m_session.closeProject();
 }
 
-void ProjectStore::importMedia(const QUrl &source)
+void ProjectStore::importMedia(const QUrl &source, const QString &relocateId)
 {
-    m_import.start(source);
+    m_import.start(source, relocateId);
+}
+
+bool ProjectStore::removeAsset(const QString &assetId)
+{
+    auto project = m_session.currentProject();
+    auto assets = project.value("assets").toList();
+    const auto index = ProjectData::indexOfId(assets, assetId);
+    if (index < 0)
+        return false;
+    QSet<QString> removed;
+    const auto clips = project.value("clips").toList();
+    for (const auto &entry : clips) {
+        const auto clip = entry.toMap();
+        if (clip.value("assetId") != assetId)
+            continue;
+        const QString id = clip.value("id").toString();
+        if (ProjectData::editableTargets(project, id).isEmpty())
+            return m_session.fail(qtTrId("editor.timeline.trackLocked"));
+        removed.insert(id);
+    }
+    ProjectData::eraseClips(project, removed);
+    assets.removeAt(index);
+    project["assets"] = assets;
+    return m_session.commitEdit(std::move(project));
 }
 
 QUrl ProjectStore::assetUrl(const QString &assetId) const

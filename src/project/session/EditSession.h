@@ -43,6 +43,8 @@ public:
 signals:
     void projectsChanged();
     void currentProjectChanged();
+    /** Notifies consumers of the editor snapshot when the change affects more than tab navigation. */
+    void projectContentChanged();
     void historyChanged();
     void errorMessageChanged();
 

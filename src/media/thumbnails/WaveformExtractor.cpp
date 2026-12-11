@@ -99,13 +99,13 @@ void WaveformExtractor::finishWaveform(bool complete)
     m_waveform = {};
     m_audioTimeout.stop();
     m_audio->stop();
-    auto *result = new QVariantList;
     if (complete && m_audioEndUs > 0) {
+        auto *result = new QVariantList;
         result->reserve(m_peaks.size());
         for (const float peak : std::as_const(m_peaks))
             result->append(peak);
+        m_waveformCache.insert(id, result);
     }
-    m_waveformCache.insert(id, result);
     m_pendingWaveforms.remove(id);
     m_peaks.clear();
     m_changed();

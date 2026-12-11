@@ -24,17 +24,17 @@ ColumnLayout {
     readonly property Item captionFooter: touchLayout && editor.subtitleWorkspace ? footer : null
     readonly property bool inlineCaptionPreview: Boolean(captionFooter) && subtitleEditor.recitation
 
-    readonly property Item mediaPane: editor.videoWorkspace && (wideVideo || videoTabs.currentIndex === 0)
-        ? (wideVideo ? dock.leadingPane : dock.centerPane) : null
-    readonly property Item monitorPane: captionWorkspace
-        || (editor.videoWorkspace && (wideVideo || videoTabs.currentIndex === 1)) ? dock.centerPane : null
-    readonly property Item inspectorPane: editor.videoWorkspace && (wideVideo || videoTabs.currentIndex === 2)
-        ? (wideVideo ? dock.detailsPane : dock.centerPane) : null
-    readonly property Item subtitlePane: editor.subtitleWorkspace
-        ? (captionsBeside ? dock.leadingPane : dock.detailsBelow ? dock.detailsPane : dock.centerPane) : null
-    readonly property Item translationPane: editor.translationWorkspace
-        ? (captionsBeside ? dock.leadingPane : dock.detailsPane) : null
-    readonly property Item exportPane: editor.exportWorkspace ? dock.centerPane : null
+    readonly property bool mediaVisible: editor.videoWorkspace && (wideVideo || videoTabs.currentIndex === 0)
+    readonly property bool monitorVisible: captionWorkspace
+        || (editor.videoWorkspace && (wideVideo || videoTabs.currentIndex === 1))
+    readonly property bool inspectorVisible: editor.videoWorkspace && (wideVideo || videoTabs.currentIndex === 2)
+    readonly property Item mediaPane: wideVideo ? dock.leadingPane : dock.centerPane
+    readonly property alias monitorPane: dock.centerPane
+    readonly property Item inspectorPane: wideVideo ? dock.detailsPane : dock.centerPane
+    readonly property Item subtitlePane: editor.width >= 600 ? dock.leadingPane
+        : touchLayout && subtitleEditor.recitation ? dock.centerPane : dock.detailsPane
+    readonly property Item translationPane: editor.width >= 600 ? dock.leadingPane : dock.detailsPane
+    readonly property alias exportPane: dock.centerPane
 
     spacing: touchLayout ? 3 : 6
 
@@ -76,6 +76,7 @@ ColumnLayout {
     }
 
     EditorWorkspaceTabs {
+        symbolFont: layout.editor.symbolFont
         id: workflowTabs
         parent: layout.touchLayout ? bottomTabs : topTabs
         anchors.fill: parent
@@ -107,6 +108,7 @@ ColumnLayout {
     }
 
     EditorWorkspaceTabs {
+        symbolFont: layout.editor.symbolFont
         id: videoTabs
         visible: layout.editor.videoWorkspace && !layout.wideVideo
         Layout.fillWidth: true

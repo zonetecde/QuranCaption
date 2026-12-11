@@ -21,20 +21,22 @@ ColumnLayout {
     readonly property bool wideVideo: editor.width >= 800
     readonly property bool translationsBeside: editor.translationWorkspace && editor.width >= 600
 
-    readonly property Item mediaPane: editor.videoWorkspace && (wideVideo || videoTabs.currentIndex === 0)
-        ? (wideVideo ? dock.leadingPane : dock.centerPane) : null
-    readonly property Item monitorPane: editor.translationWorkspace
-        || (editor.videoWorkspace && (wideVideo || videoTabs.currentIndex === 1)) ? dock.centerPane : null
-    readonly property Item inspectorPane: editor.videoWorkspace && (wideVideo || videoTabs.currentIndex === 2)
-        ? (wideVideo ? dock.detailsPane : dock.centerPane) : null
-    readonly property Item subtitlePane: editor.subtitleWorkspace ? dock.centerPane : null
-    readonly property Item translationPane: editor.translationWorkspace
-        ? (translationsBeside ? dock.leadingPane : dock.detailsPane) : null
-    readonly property Item exportPane: editor.exportWorkspace ? dock.centerPane : null
+    // Keep panel geometry independent of which workspace is visible.
+    readonly property bool mediaVisible: editor.videoWorkspace && (wideVideo || videoTabs.currentIndex === 0)
+    readonly property bool monitorVisible: editor.translationWorkspace
+        || (editor.videoWorkspace && (wideVideo || videoTabs.currentIndex === 1))
+    readonly property bool inspectorVisible: editor.videoWorkspace && (wideVideo || videoTabs.currentIndex === 2)
+    readonly property Item mediaPane: wideVideo ? dock.leadingPane : dock.centerPane
+    readonly property alias monitorPane: dock.centerPane
+    readonly property Item inspectorPane: wideVideo ? dock.detailsPane : dock.centerPane
+    readonly property alias subtitlePane: dock.centerPane
+    readonly property Item translationPane: editor.width >= 600 ? dock.leadingPane : dock.detailsPane
+    readonly property alias exportPane: dock.centerPane
 
     spacing: 6
 
     EditorWorkspaceTabs {
+        symbolFont: layout.editor.symbolFont
         id: workflowTabs
         Layout.fillWidth: true
         theme: layout.editor.theme
@@ -50,7 +52,7 @@ ColumnLayout {
             || (layout.editor.videoWorkspace && layout.wideVideo)
         detailsBelow: layout.editor.translationWorkspace && !layout.translationsBeside
         detailsVisible: layout.editor.subtitleWorkspace || detailsBelow || (layout.editor.videoWorkspace && layout.wideVideo)
-        leadingPreferredWidth: layout.translationsBeside ? Math.min(450, width * 0.39) : Math.min(250, width * 0.24)
+        leadingPreferredWidth: layout.translationsBeside ? Math.min(450, width * 0.39) : Math.min(layout.editor.subtitleWorkspace ? 220 : 250, width * 0.24)
         timelineVisible: !layout.editor.exportWorkspace
         initialTimelineHeight: layout.timeline.implicitHeight
         starterProjectId: layout.timeline.starterProjectId
@@ -62,23 +64,17 @@ ColumnLayout {
         anchors.fill: parent
         visible: layout.editor.subtitleWorkspace
         theme: layout.editor.theme
-        ColumnLayout {
+        ScrollView {
+            id: settingsScroll
             anchors.fill: parent
             anchors.margins: 10
-            spacing: 10
-            ScrollView {
-                id: settingsScroll
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                contentWidth: availableWidth
-                clip: true
-                SubtitleReadingSettings {
-                    id: settings
-                    width: settingsScroll.availableWidth
-                    theme: layout.editor.theme
-                    reading: layout.editor.reading
-                    recitation: layout.editor.project.initialWorkflow === "recitation"
-                }
+            contentWidth: availableWidth
+            clip: true
+            SubtitleReadingSettings {
+                width: settingsScroll.availableWidth
+                theme: layout.editor.theme
+                reading: layout.editor.reading
+                recitation: layout.editor.project.initialWorkflow === "recitation"
             }
         }
     }
@@ -91,6 +87,7 @@ ColumnLayout {
     }
 
     EditorWorkspaceTabs {
+        symbolFont: layout.editor.symbolFont
         id: videoTabs
         visible: layout.editor.videoWorkspace && !layout.wideVideo
         Layout.fillWidth: true

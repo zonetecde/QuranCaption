@@ -51,7 +51,7 @@ QVariant MediaImportJob::projectId() const
     return m_session.currentProject().value("id");
 }
 
-void MediaImportJob::start(const QUrl &source)
+void MediaImportJob::start(const QUrl &source, const QString &relocateId)
 {
     const QDir &directory = m_session.repository().directory();
     const QString projectId = this->projectId().toString();
@@ -93,19 +93,35 @@ void MediaImportJob::start(const QUrl &source)
         if (this->projectId() != projectId)
             writer->requestInterruption();
     });
-    connect(writer, &QThread::finished, this, [this, writer, digest, projectId, destination, assetId, relativePath, name] {
+    connect(writer, &QThread::finished, this, [this, writer, digest, projectId, destination, assetId, relativePath, name, relocateId] {
         m_writer = nullptr;
         writer->deleteLater();
         const bool sameProject = this->projectId() == projectId && !writer->isInterruptionRequested();
-        if (sameProject && !digest->isEmpty()) {
+        if (sameProject && !digest->isEmpty() && relocateId.isEmpty()) {
             probeMedia(projectId, destination, {{"id", assetId}, {"path", relativePath},
                        {"name", name}, {"sha256", QString::fromLatin1(*digest)}});
             return;
         }
-        if (!digest->isEmpty())
-            QFile::remove(destination);
-        if (sameProject)
+        bool saved = false;
+        if (sameProject && !digest->isEmpty()) {
+            auto project = m_session.currentProject();
+            auto assets = project.value("assets").toList();
+            const auto index = ProjectData::indexOfId(assets, relocateId);
+            auto asset = assets.value(index).toMap();
+            if (index >= 0 && asset.value("sha256").toByteArray().toLower() == *digest) {
+                asset["path"] = relativePath;
+                asset["name"] = name;
+                assets[index] = asset;
+                project["assets"] = assets;
+                saved = m_session.commitEdit(std::move(project));
+            } else {
+                m_session.fail(qtTrId("editor.mediaBin.relocateMismatch"));
+            }
+        } else if (sameProject) {
             m_session.fail(qtTrId("editor.mediaBin.copyError"));
+        }
+        if (!saved && !digest->isEmpty())
+            QFile::remove(destination);
         m_unpublishedFile.clear();
         m_running = false;
         emit runningChanged();

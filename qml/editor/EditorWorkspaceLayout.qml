@@ -1,8 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtQuick.Controls
-import QtQuick.Layouts
 import "../timeline"
 
 Item {
@@ -22,24 +20,10 @@ Item {
     anchors.fill: parent
     anchors.margins: workspace.editor.compact ? 6 : 10
 
-    ColumnLayout {
+    Loader {
+        id: layoutLoader
         anchors.fill: parent
-        spacing: layoutLoader.item?.spacing ?? 6
-
-        Label {
-            Layout.fillWidth: true
-            text: workspace.editor.project ? workspace.editor.project.title : ""
-            color: workspace.editor.theme.text
-            font.pixelSize: workspace.editor.compact ? 17 : 20
-            font.weight: Font.DemiBold
-            elide: Text.ElideRight
-        }
-        Loader {
-            id: layoutLoader
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            sourceComponent: workspace.editor.mobile ? mobileLayout : desktopLayout
-        }
+        sourceComponent: workspace.editor.mobile ? mobileLayout : desktopLayout
     }
 
     Component {
@@ -62,6 +46,7 @@ Item {
 
     EditorWorkspacePanels {
         id: panels
+        insertShortcutText: workspace.shortcuts.insert.nativeText
         editor: workspace.editor
         timeline: workspace.timeline
         presentation: layoutLoader.item
@@ -72,7 +57,7 @@ Item {
         parent: layoutLoader.item?.timelinePane ?? workspace
         anchors.fill: parent
         nextSubtitleStartUs: workspace.editor.subtitleWorkspace && panels.subtitleEditor.manual ? panels.subtitleEditor.nextStartUs : -1
-        subtitleDraft: workspace.editor.subtitleWorkspace && panels.subtitleEditor.manual && panels.subtitleEditor.canSave && !panels.subtitleEditor.editing
+        subtitleDraft: workspace.editor.subtitleWorkspace && panels.subtitleEditor.manual && !panels.subtitleEditor.editing
             ? panels.subtitleEditor.draft : null
         linkSequence: workspace.shortcuts.link.sequence
         splitSequence: workspace.shortcuts.split.sequence

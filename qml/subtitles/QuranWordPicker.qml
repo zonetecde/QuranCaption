@@ -6,7 +6,7 @@ import QtQuick.Layouts
 import "../components"
 import "recitation"
 
-ColumnLayout {
+GridLayout {
     id: picker
 
     required property var store
@@ -15,6 +15,7 @@ ColumnLayout {
     property bool showTranslation: true
     property bool showTransliteration: false
     property bool phoneCaptions: false
+    property GridLayout verseDock
     readonly property alias previewSlot: previewSlot
 
     readonly property var chapters: visible ? Array.from(store?.quranChapters?.() || []) : []
@@ -38,7 +39,8 @@ ColumnLayout {
     property alias firstWord: selection.firstWord
     property alias lastWord: selection.lastWord
     readonly property alias wordSelection: selection
-    spacing: phoneCaptions ? 4 : 8
+    columns: 1
+    rowSpacing: phoneCaptions ? 4 : 8
 
     /**
      * Loads a saved range using its original edition.
@@ -60,18 +62,11 @@ ColumnLayout {
     }
 
     /** Extends the range or moves to the next verse. */
-    function selectNextWord() {
-        selection.selectNextWord()
-    }
-
+    readonly property var selectNextWord: selection.selectNextWord
     /** Contracts the range or moves to the preceding word. */
-    function selectPreviousWord() {
-        selection.selectPreviousWord()
-    }
-
+    readonly property var selectPreviousWord: selection.selectPreviousWord
     readonly property var advanceAfterSave: selection.advanceAfterSave
     readonly property var selectAllWords: selection.selectAllWords
-
     /**
      * Updates the range endpoint and moves focus back to the picker.
      * @param {number} index The logical, zero-based word index.
@@ -109,16 +104,23 @@ ColumnLayout {
 
     VerseSelector {
         id: verseSelector
+        parent: picker.verseDock ?? picker
+        Layout.row: 0
+        Layout.column: picker.verseDock ? 1 : 0
+        Layout.alignment: picker.verseDock ? Qt.AlignRight | Qt.AlignVCenter : Qt.AlignLeft
         theme: picker.theme
         chapters: picker.chapters
         surah: picker.surah
         ayah: picker.ayah
         ayahCount: Math.max(1, picker.verse.ayahCount || 1)
         phoneCaptions: picker.phoneCaptions
+        inlineControls: Boolean(picker.verseDock)
         onVerseRequested: (chapter, number) => picker.setVerse(chapter, number, false)
         onFocusRequested: picker.forceActiveFocus(Qt.OtherFocusReason)
     }
     RowLayout {
+        Layout.row: 1
+        Layout.column: 0
         Layout.fillWidth: true
         Layout.fillHeight: true
         WordGrid {

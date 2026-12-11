@@ -76,6 +76,8 @@ private:
     void projectChanged();
     /** Updates time, active sources and the monitor for the supplied position. */
     void synchronize(qint64 positionUs, bool seek = false);
+    /** Releases active decoders whose private file changed during an asset edit. */
+    void refreshPlayerSources();
     /** Updates decoder sources for the current transport position. */
     void synchronizePlayers(const CompositionPlanner::ActiveMedia &active, bool seek);
     /** Brings a loaded player to the clip's current source time. */

@@ -13,6 +13,7 @@ GridLayout {
     required property int ayah
     required property int ayahCount
     property bool phoneCaptions: false
+    property bool inlineControls: false
 
     readonly property bool inputActive: chapterPicker.searching || chapterPicker.activeFocus || versePicker.activeFocus
 
@@ -22,7 +23,7 @@ GridLayout {
     Layout.fillWidth: true
     Layout.maximumWidth: selector.phoneCaptions ? Infinity : 430
     Layout.alignment: Qt.AlignLeft
-    columns: selector.phoneCaptions || selector.width < 330 ? 2 : 4
+    columns: selector.phoneCaptions || (!selector.inlineControls && selector.width < 330) ? 2 : 4
 
     Label {
         visible: !selector.phoneCaptions
@@ -55,7 +56,8 @@ GridLayout {
     SpinBox {
         id: versePicker
         objectName: "quranAyah"
-        Layout.preferredWidth: selector.phoneCaptions ? 124 : 108
+        Layout.preferredWidth: selector.phoneCaptions ? 124 : 120
+        Layout.minimumWidth: selector.inlineControls ? Layout.preferredWidth : 0
         implicitHeight: selector.phoneCaptions ? 48 : Math.max(implicitBackgroundHeight + topInset + bottomInset,
             implicitContentHeight + topPadding + bottomPadding)
         topInset: selector.phoneCaptions ? 7 : 0

@@ -5,6 +5,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs
 import "../components"
+import "../app"
 
 EditorPanel {
     id: mediaBin
@@ -15,8 +16,14 @@ EditorPanel {
     required property var assets
     required property bool compact
 
+    required property var media
+    required property var clips
+    required property var timeLabel
+    required property string symbolFont
+    required property string insertShortcutText
+    property string dialogAssetId
     readonly property var selectedAsset: assets.find(asset => asset.id === selectedAssetId) || assets[0]
-    readonly property bool choosingFile: mediaPicker.visible
+    readonly property bool choosingFile: mediaPicker.visible || commands.visible
     property string selectedAssetId: ""
 
     signal assetDragged(var asset, point scenePosition)
@@ -32,10 +39,21 @@ EditorPanel {
     FileDialog {
         id: mediaPicker
         objectName: "mediaFileDialog"
-        title: qsTrId("editor.mediaBin.import")
+        title: mediaBin.dialogAssetId ? qsTrId("editor.mediaBin.relocate") : qsTrId("editor.mediaBin.import")
         fileMode: FileDialog.OpenFile
         nameFilters: [qsTrId("editor.mediaBin.mediaFilter"), qsTrId("editor.mediaBin.allFilter")]
-        onAccepted: mediaBin.store.importMedia(selectedFile)
+        onAccepted: {
+            if (mediaBin.dialogAssetId)
+                mediaBin.store.importMedia(selectedFile, mediaBin.dialogAssetId)
+            else
+                mediaBin.store.importMedia(selectedFile)
+        }
+    }
+
+    MediaAssetMenu {
+        id: commands
+        bin: mediaBin
+        onRelocateRequested: assetId => { mediaBin.dialogAssetId = assetId; mediaPicker.open() }
     }
 
     ColumnLayout {
@@ -43,19 +61,36 @@ EditorPanel {
         anchors.margins: 1
         spacing: 0
 
-        EditorPanelHeading { theme: mediaBin.theme; text: qsTrId("editor.mediaBin.title") }
-
-        AppButton {
-            objectName: "importMediaButton"
+        RowLayout {
             Layout.fillWidth: true
-            Layout.leftMargin: 8
-            Layout.rightMargin: 8
-            Layout.minimumHeight: mediaBin.compact ? 48 : 32
-            text: mediaBin.store.importing ? qsTrId("editor.mediaBin.importing") : qsTrId("editor.mediaBin.import")
-            enabled: !mediaBin.store.importing
-            onClicked: mediaPicker.open()
+            Layout.margins: 8
+            spacing: 4
+            Label {
+                Layout.fillWidth: true
+                text: qsTrId("editor.mediaBin.title")
+                font.pixelSize: mediaBin.theme.sectionSize
+                font.weight: Font.DemiBold
+                color: mediaBin.theme.text
+                elide: Text.ElideRight
+            }
+            AppButton {
+                objectName: "importMediaButton"
+                readonly property string label: mediaBin.store.importing
+                    ? qsTrId("editor.mediaBin.importing") : qsTrId("editor.mediaBin.import")
+                Accessible.name: label
+                ToolTip.visible: hovered || visualFocus
+                ToolTip.text: label
+                implicitWidth: mediaBin.symbolFont ? implicitHeight : contentItem.implicitWidth + 12
+                implicitHeight: mediaBin.compact ? 48 : 32
+                horizontalPadding: 4
+                verticalPadding: 2
+                text: mediaBin.symbolFont ? "add" : label
+                font.family: mediaBin.symbolFont || Qt.application.font.family
+                font.pixelSize: mediaBin.symbolFont ? 22 : 12
+                enabled: !mediaBin.store.importing
+                onClicked: { mediaBin.dialogAssetId = ""; mediaPicker.open() }
+            }
         }
-
         Label {
             visible: bin.count === 0
             Layout.fillWidth: true
@@ -79,40 +114,21 @@ EditorPanel {
             model: mediaBin.assets
             ScrollBar.vertical: ScrollBar { }
 
-            delegate: AppItemDelegate {
-                theme: mediaBin.theme
+            spacing: 4
+            delegate: MediaAssetRow {
                 id: assetRow
-                required property var modelData
-                objectName: "mediaAsset-" + modelData.id
-                width: bin.width
-                height: mediaBin.compact ? 48 : 34
-                text: modelData.name
-                highlighted: Boolean(mediaBin.selectedAsset) && modelData.id === mediaBin.selectedAsset.id
-                onClicked: mediaBin.selectedAssetId = modelData.id
-
-                DragHandler {
-                    acceptedDevices: PointerDevice.Mouse
-                    target: null
-                    cursorShape: Qt.ClosedHandCursor
-                    onCentroidChanged: {
-                        if (active)
-                            mediaBin.assetDragged(assetRow.modelData, centroid.scenePosition)
-                    }
-                    onGrabChanged: (transition, eventPoint) => {
-                        if (transition === PointerDevice.GrabExclusive) {
-                            mediaBin.selectedAssetId = assetRow.modelData.id
-                            mediaBin.assetDragged(assetRow.modelData, eventPoint.scenePosition)
-                        } else if (transition === PointerDevice.UngrabExclusive) {
-                            mediaBin.assetDropped(assetRow.modelData.id, eventPoint.scenePosition)
-                        } else if (transition === PointerDevice.CancelGrabExclusive) {
-                            mediaBin.assetDragCanceled()
-                        }
-                    }
+                bin: mediaBin
+                width: ListView.view.width
+                onMenuRequested: position => {
+                    mediaBin.selectedAssetId = modelData.id
+                    commands.assetId = modelData.id
+                    commands.popup(mediaBin, assetRow.mapToItem(mediaBin, position))
                 }
             }
         }
 
-        AppButton {
+        ProjectPrimaryButton {
+            theme: mediaBin.theme
             objectName: "insertMediaButton"
             Layout.fillWidth: true
             Layout.margins: 8

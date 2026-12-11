@@ -11,6 +11,7 @@ Item {
     required property var mediaBin
     required property var subtitleEditor
 
+    readonly property alias insert: insertShortcut
     readonly property alias split: splitShortcut
     readonly property alias duplicate: duplicateShortcut
     readonly property alias deleteClip: deleteShortcut
@@ -44,6 +45,7 @@ Item {
     }
 
     Shortcut {
+        id: insertShortcut
         sequences: ["Return", "Enter"]
         enabled: shortcuts.editor.videoWorkspace && shortcuts.editor.shortcutsAvailable && Boolean(shortcuts.mediaBin.selectedAsset)
         autoRepeat: false

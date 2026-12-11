@@ -26,7 +26,26 @@ Item {
         }
     }
 
-    implicitHeight: controls.chrome.host.titleBarHeight
+    readonly property real titleSpace: width - 2 * (Math.max(titleActions.x + titleActions.width,
+        captionControls.visible ? captionControls.width : 0) + 8)
+    readonly property bool stackedTitle: chrome.host.projectOpen && titleSpace < 80
+    implicitHeight: chrome.host.titleBarHeight + (stackedTitle ? projectTitle.implicitHeight + 6 : 0)
+
+    Label {
+        id: projectTitle
+        objectName: "chromeProjectTitle"
+        visible: controls.chrome.host.projectOpen
+        text: controls.chrome.host.store.currentProject.title ?? ""
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: controls.stackedTitle ? controls.chrome.host.titleBarHeight : 0
+        height: controls.stackedTitle ? implicitHeight : controls.chrome.host.titleBarHeight
+        width: Math.max(0, controls.stackedTitle ? parent.width - 16 : controls.titleSpace)
+        horizontalAlignment: Text.AlignHCenter
+        verticalAlignment: Text.AlignVCenter
+        font.weight: Font.DemiBold
+        color: controls.chrome.host.theme.secondaryText
+        elide: Text.ElideMiddle
+    }
 
     ToolButton {
         id: libraryHome

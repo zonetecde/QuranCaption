@@ -50,7 +50,8 @@ Item {
         active: host.projectOpen
         sourceComponent: EditorView {
             mobile: host.mobile
-            project: host.store.currentProject
+            project: host.store.editorProject ?? host.store.currentProject
+            segmentationMode: host.store.segmentationMode ?? project.segmentationMode ?? "ai"
             store: host.store
             preview: host.preview
             timelineMedia: host.timelineMedia

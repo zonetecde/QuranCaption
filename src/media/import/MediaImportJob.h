@@ -18,7 +18,7 @@ public:
     /** Waits for the copy worker to release its private file before teardown. */
     ~MediaImportJob() override;
     /** Starts an import for the active project if no import is running. */
-    void start(const QUrl &source);
+    void start(const QUrl &source, const QString &relocateId = {});
     /** Reports whether a file is being copied or probed. */
     bool isRunning() const { return m_running; }
 

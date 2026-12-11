@@ -11,7 +11,7 @@ MediaPreview::MediaPreview(ProjectStore &store, QObject *parent)
 {
     m_tick.setInterval(15);
     m_tick.setTimerType(Qt::PreciseTimer);
-    connect(&store, &ProjectStore::currentProjectChanged, this, &MediaPreview::projectChanged);
+    connect(&store, &ProjectStore::projectContentChanged, this, &MediaPreview::projectChanged);
     connect(&m_tick, &QTimer::timeout, this, [this] {
         synchronize(clockPositionUs());
         if (m_positionUs == m_durationUs) {
@@ -102,6 +102,8 @@ void MediaPreview::projectChanged()
     const bool wasPlaying = playing();
     if (switched)
         m_tick.stop();
+    if (project.value("assets") != m_project.value("assets"))
+        refreshPlayerSources();
     m_project = project;
     setErrorMessage({});
 

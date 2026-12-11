@@ -85,3 +85,31 @@ void ProjectStoreTest::reportsRepeatedProjectErrors()
     QCOMPARE(store.errorMessage(), message);
     QCOMPARE(failure.size(), 2);
 }
+
+void ProjectStoreTest::segmentationTabKeepsEditorSnapshot()
+{
+    QTemporaryDir directory;
+    QVERIFY(directory.isValid());
+    ProjectStore store(directory.path());
+    QVERIFY(store.createProject("First", "recitation", "portrait", "notSet"));
+    const auto firstId = store.currentProject().value("id").toString();
+    QSignalSpy current(&store, &ProjectStore::currentProjectChanged);
+    QSignalSpy editor(&store, &ProjectStore::projectContentChanged);
+    QVERIFY(store.setSegmentationMode("manual"));
+    QCOMPARE(store.segmentationMode(), QStringLiteral("manual"));
+    QCOMPARE(current.size(), 1);
+    QVERIFY(editor.isEmpty());
+    QVERIFY(store.undo());
+    QCOMPARE(store.segmentationMode(), QStringLiteral("ai"));
+    QVERIFY(editor.isEmpty());
+    QVERIFY(store.redo());
+    QVERIFY(editor.isEmpty());
+    QVERIFY(store.createProject("Second", "recitation", "portrait", "notSet"));
+    QCOMPARE(editor.size(), 1);
+    QCOMPARE(store.segmentationMode(), QStringLiteral("ai"));
+    QVERIFY(store.openProject(firstId));
+    QCOMPARE(editor.size(), 2);
+    QCOMPARE(store.segmentationMode(), QStringLiteral("manual"));
+    QVERIFY(store.addTrack("audio"));
+    QCOMPARE(editor.size(), 3);
+}

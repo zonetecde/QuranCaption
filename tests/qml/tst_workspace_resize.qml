@@ -59,6 +59,8 @@ Item {
             const media = findChild(editor, "mediaBin")
             const inspector = findChild(editor, "inspector")
             const transitions = findChild(editor, "editorTransitionPane")
+            const monitorPane = monitor.parent
+            const timelinePane = timeline.parent
             tryVerify(() => timeline.height >= suite.height * 0.39)
             verify(transitions?.visible)
             compare(timeline.mapToItem(editor, 0, 0).x, monitor.mapToItem(editor, 0, 0).x)
@@ -86,6 +88,9 @@ Item {
             const left = findChild(editor, "subtitlesLeftPane")
             const right = findChild(editor, "subtitlesRightPane")
             tryVerify(() => subtitles.visible && !monitor.visible && left?.visible && right?.visible)
+            compare(monitor.parent, monitorPane)
+            compare(timeline.parent, timelinePane)
+            compare(subtitles.parent, monitorPane)
             verify(!findChild(monitor, "programCanvas").visible)
             compare(subtitles.mapToItem(editor, 0, 0).x, timeline.mapToItem(editor, 0, 0).x)
             compare(timeline.height, resizedTimelineHeight)
@@ -99,6 +104,8 @@ Item {
             tryVerify(() => timeline.height < resizedTimelineHeight)
             openTab("translationsTab")
             tryVerify(() => timeline.visible && monitor.visible)
+            compare(subtitles.parent, monitorPane)
+            verify(!subtitles.visible)
             openTab("exportTab")
             tryVerify(() => !timeline.visible && findChild(editor, "export-video").visible)
             openTab("videoEditorTab")

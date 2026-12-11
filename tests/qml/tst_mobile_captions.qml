@@ -33,6 +33,7 @@ Item {
             trackName: id => id,
             clipLinkAction: () => "",
             subtitleText: content => content.text,
+            previewSubtitleTrack: (start, end, trackId) => trackId || "s",
             quranChapters: () => [{ id: 1, name: "Al-Fatihah" }],
             quranPickerVerse: () => ({ corpusVersion: "fixture", ayahCount: 7, words: ["بِسْمِ", "اللَّهِ"] }),
             appendSubtitleContent: (content, end, start, trackId) => {
@@ -107,6 +108,7 @@ Item {
 
             screen.width = 320
             screen.height = 640
+            waitForRendering(tabs)
             mouseClick(findChild(editor, "subtitlesEditorTab"))
             tryVerify(() => subtitles.visible && preview.width > 0 && submit.visible)
             tryVerify(() => submit.mapToItem(editor, 0, 0).y >= timeline.mapToItem(editor, 0, timeline.height).y
@@ -132,6 +134,7 @@ Item {
 
             screen.height = 390
             screen.width = 820
+            waitForRendering(tabs)
             tryVerify(() => tabs.mapToItem(editor, 0, 0).y < subtitles.mapToItem(editor, 0, 0).y)
             mouseClick(findChild(editor, "videoEditorTab"))
             tryVerify(() => monitor.visible && !subtitles.visible)

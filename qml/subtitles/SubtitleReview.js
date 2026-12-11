@@ -14,10 +14,18 @@ function issueLabel(issue) {
 }
 
 /**
+ * @param {string} issue The saved alignment warning.
+ * @returns {boolean} Whether this cue takes precedence over low-confidence matches.
+ */
+function isHighPriority(issue) {
+    return Boolean(issue) && issue !== "lowConfidence"
+}
+
+/**
  * @param {string} issue The saved warning, if any.
  * @param {Object} theme The active editor palette.
  * @returns {color} The color used by the clip and its review entry.
  */
 function issueColor(issue, theme) {
-    return issue === "lowConfidence" ? theme.subtitleStart : issue ? theme.error : theme.timelineSubtitle
+    return isHighPriority(issue) ? theme.error : issue ? theme.subtitleStart : theme.timelineSubtitle
 }

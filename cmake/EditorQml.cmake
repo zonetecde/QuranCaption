@@ -32,6 +32,8 @@ set(editor_qml
     qml/editor/EditorWorkspaceLayout.qml
     qml/editor/EditorWorkspacePanels.qml
     qml/editor/EditorWorkspaceTabs.qml
+    qml/editor/MediaAssetMenu.qml
+    qml/editor/MediaAssetRow.qml
     qml/editor/MediaBin.qml
     qml/editor/MobileEditorLayout.qml
     qml/editor/monitor/MonitorTransport.qml
@@ -43,6 +45,7 @@ set(editor_qml
     qml/Main.qml
     qml/subtitles/QuranWordPicker.qml
     qml/subtitles/SubtitleReadingSession.qml
+    qml/subtitles/SubtitlePlaybackSettings.qml
     qml/subtitles/SubtitleReadingSettings.qml
     qml/subtitles/recitation/WordTile.qml
     qml/subtitles/recitation/VerseSelector.qml
@@ -55,6 +58,7 @@ set(editor_qml
     qml/subtitles/SubtitleFileDialog.qml
     qml/subtitles/SubtitleReview.js
     qml/subtitles/SubtitleReviewButton.qml
+    qml/subtitles/SubtitleReviewRow.qml
     qml/subtitles/SubtitleReviewPanel.qml
     qml/subtitles/SubtitleReviewSession.qml
     qml/subtitles/SubtitleSubmitActions.qml

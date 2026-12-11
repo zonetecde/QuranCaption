@@ -52,6 +52,7 @@ SubtitleWorkspace {
             background: Rectangle {
                 radius: 6
                 color: tab.checked ? modes.theme.surface : tab.hovered ? modes.theme.panel : "transparent"
+                border.width: tab.visualFocus ? 2 : 0
                 border.color: tab.visualFocus ? modes.theme.accent : "transparent"
             }
         }

@@ -71,6 +71,22 @@
             <source />
             <translation>Video and audio (*.mp4 *.m4a *.mp3 *.wav *.aac *.flac *.ogg *.mov *.webm *.mkv)</translation>
         </message>
+        <message id="editor.mediaBin.relocate">
+            <source />
+            <translation>Relocate file…</translation>
+        </message>
+        <message id="editor.mediaBin.remove">
+            <source />
+            <translation>Remove from bin</translation>
+        </message>
+        <message id="editor.mediaBin.removeClips">
+            <source />
+            <translation>Remove from bin and timeline</translation>
+        </message>
+        <message id="editor.mediaBin.relocateMismatch">
+            <source />
+            <translation>Choose a copy of the original media file to reconnect its clips.</translation>
+        </message>
         <message id="editor.mediaBin.title">
             <source />
             <translation>Media bin</translation>
@@ -413,6 +429,10 @@
         <message id="editor.subtitle.overlap">
             <source />
             <translation>A subtitle already occupies part of this time range.</translation>
+        </message>
+        <message id="editor.subtitle.placementOverlapTooltip">
+            <source />
+            <translation>Cannot place a subtitle between the subtitle start and the playhead because another subtitle overlaps this range.</translation>
         </message>
         <message id="editor.subtitle.selectSubtitleTrack">
             <source />
@@ -845,6 +865,10 @@
         <message id="segmentation.issue.checkPassage">
             <source />
             <translation>Check passage</translation>
+        </message>
+        <message id="segmentation.reviewPriority">
+            <source />
+            <translation>Review red issues to unlock low-confidence cues.</translation>
         </message>
         <message id="segmentation.reviewCount">
             <source />

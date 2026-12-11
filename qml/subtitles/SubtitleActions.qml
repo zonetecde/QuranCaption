@@ -7,7 +7,6 @@ import "../components"
 
 Flow {
     id: actions
-
     required property SubtitleDraft draftState
     required property var theme
     required property var words
@@ -16,10 +15,9 @@ Flow {
     required property bool importAvailable
     required property bool keyboardActive
     property bool phoneCaptions: false
-    required property Item submitDock
+    required property GridLayout submitDock
     readonly property bool menuVisible: presets.visible || actionMenu.visible
     signal importRequested()
-
     Shortcut {
         id: submitShortcut
         sequences: ["Return", "Enter"]
@@ -27,7 +25,6 @@ Flow {
         autoRepeat: false
         onActivated: actions.draftState.submit(actions.draftState.draft)
     }
-
     Shortcut {
         id: markStartShortcut
         sequence: "S"
@@ -37,7 +34,10 @@ Flow {
     }
 
     Layout.fillWidth: true
-    Layout.minimumWidth: 0
+    Layout.minimumWidth: !phoneCaptions && submitDock.columns === 3
+        ? presetButton.implicitWidth + actionButton.implicitWidth + markStart.implicitWidth + 2 * spacing : 0
+    Layout.row: 0
+    Layout.column: 0
     spacing: phoneCaptions ? 2 : 6
 
     component CaptionAction: Button {
@@ -139,6 +139,8 @@ Flow {
     SubtitleSubmitActions {
         id: submitActions
         parent: actions.phoneCaptions ? actions : actions.submitDock
+        Layout.row: actions.submitDock.columns === 1 ? 1 : 0
+        Layout.column: actions.submitDock.columns - 1
         Layout.alignment: Qt.AlignRight | Qt.AlignTop
         layoutDirection: phoneCaptions ? Qt.LeftToRight : Qt.RightToLeft
         draftState: actions.draftState

@@ -49,8 +49,9 @@ Item {
     signal srtImportRequested()
     property var userSettings: null
     property var segmentation
+    property string segmentationMode: project.segmentationMode ?? "ai"
     readonly property bool manualSegmentation: project.initialWorkflow !== "recitation"
-        || project.segmentationMode === "manual"
+        || segmentationMode === "manual"
     signal exportRequested(string format)
     signal errorRequested(string message)
 

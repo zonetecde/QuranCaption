@@ -16,6 +16,8 @@ class ProjectStore : public QObject
     Q_OBJECT
     Q_PROPERTY(QVariantList projects READ projects NOTIFY projectsChanged)
     Q_PROPERTY(QVariantMap currentProject READ currentProject NOTIFY currentProjectChanged)
+    Q_PROPERTY(QVariantMap editorProject READ currentProject NOTIFY projectContentChanged)
+    Q_PROPERTY(QString segmentationMode READ segmentationMode NOTIFY currentProjectChanged)
     Q_PROPERTY(QString errorMessage READ errorMessage NOTIFY errorMessageChanged)
     Q_PROPERTY(bool importing READ importing NOTIFY importingChanged)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY historyChanged)
@@ -30,6 +32,8 @@ public:
     QVariantList projects() const { return m_session.projects(); }
     /** Returns the open manifest, or an empty map when no project is open. */
     QVariantMap currentProject() const { return m_session.currentProject(); }
+    /** Returns the active segmentation tab saved in the project. */
+    QString segmentationMode() const { return m_session.currentProject().value("segmentationMode").toString(); }
     /** Returns the latest failed operation's diagnostic. */
     QString errorMessage() const { return m_session.errorMessage(); }
     /** Reports whether a file is being copied or probed. */
@@ -49,7 +53,9 @@ public:
     /** Closes the current project. */
     Q_INVOKABLE void closeProject();
     /** Copies and probes a source before adding it to the media bin. */
-    Q_INVOKABLE void importMedia(const QUrl &source);
+    Q_INVOKABLE void importMedia(const QUrl &source, const QString &relocateId = {});
+    /** Removes the bin entry and its editable occurrences as one history operation. */
+    Q_INVOKABLE bool removeAsset(const QString &assetId);
     /** Resolves a bin asset to its private file when it is available. */
     Q_INVOKABLE QUrl assetUrl(const QString &assetId) const;
     /** Places the asset's primary streams at the timeline cursor. */
@@ -157,6 +163,8 @@ signals:
     void projectsChanged();
     /** Notifies views when the open project changes. */
     void currentProjectChanged();
+    /** Notifies timeline and preview consumers when their project snapshot needs updating. */
+    void projectContentChanged();
     /** Reports each failed operation or a cleared error. */
     void errorMessageChanged();
     /** Notifies views when importing starts or ends. */

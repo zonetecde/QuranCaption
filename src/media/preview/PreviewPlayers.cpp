@@ -7,6 +7,7 @@
 #include <QVideoFrame>
 #include <QVideoSink>
 
+#include <algorithm>
 #include <utility>
 
 void MediaPreview::setVideoSink(QObject *sink)
@@ -21,6 +22,15 @@ void MediaPreview::setVideoSink(QObject *sink)
         m_videoPlayer->setVideoSink(m_sink);
         synchronizePlayer(*m_videoPlayer, true);
     }
+}
+
+void MediaPreview::refreshPlayerSources()
+{
+    const bool stale = std::any_of(m_players.cbegin(), m_players.cend(), [this](QMediaPlayer *player) {
+        return player->source() != m_store.assetUrl(player->property("assetId").toString());
+    });
+    if (stale)
+        synchronizePlayers({}, false);
 }
 
 void MediaPreview::synchronizePlayers(const CompositionPlanner::ActiveMedia &active, bool seek)
@@ -64,6 +74,7 @@ void MediaPreview::activate(const QVariantMap &clip, bool video, bool audio)
     const bool newPlayer = !player;
     if (newPlayer) {
         player = new QMediaPlayer(this);
+        player->setProperty("assetId", clip.value("assetId"));
         player->setAudioOutput(new QAudioOutput(player));
         connect(player, &QMediaPlayer::mediaStatusChanged, this,
                 [this, player, id, needsAlignment = true](QMediaPlayer::MediaStatus status) mutable {

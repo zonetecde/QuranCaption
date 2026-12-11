@@ -5,6 +5,18 @@
 
 using namespace ProjectData;
 
+/** Determines whether the only change other than the revision is the active segmentation tab. */
+static bool segmentationTabOnly(QVariantMap before, QVariantMap after)
+{
+    if (before.value("segmentationMode") == after.value("segmentationMode")
+        || before.value("id") != after.value("id"))
+        return false;
+    before.remove("segmentationMode");
+    after.remove("segmentationMode");
+    before.insert("revision", after.value("revision"));
+    return before == after;
+}
+
 EditSession::EditSession(const QString &directory) : m_repository(directory)
 {
     for (const QString &id : m_repository.projectIds()) {
@@ -45,6 +57,7 @@ bool EditSession::openProject(const QString &id)
         }
         m_document.replace(project);
         emit currentProjectChanged();
+        emit projectContentChanged();
         emit historyChanged();
     }
     return true;
@@ -57,6 +70,7 @@ void EditSession::closeProject()
         return;
     m_document.replace({});
     emit currentProjectChanged();
+    emit projectContentChanged();
     emit historyChanged();
 }
 
@@ -104,6 +118,7 @@ bool EditSession::restoreHistory(bool forward)
 
 void EditSession::publishEdit(const QVariantMap &project)
 {
+    const bool tabOnly = segmentationTabOnly(currentProject(), project);
     const qsizetype index = indexOfId(m_projects, project.value("id").toString());
     if (index < 0)
         m_projects.prepend(project);
@@ -113,6 +128,8 @@ void EditSession::publishEdit(const QVariantMap &project)
     setErrorMessage({});
     emit projectsChanged();
     emit currentProjectChanged();
+    if (!tabOnly)
+        emit projectContentChanged();
     emit historyChanged();
 }
 

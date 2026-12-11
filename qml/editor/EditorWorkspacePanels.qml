@@ -7,9 +7,9 @@ import "../subtitles"
 
 Item {
     id: panels
-
     required property var editor
     required property var timeline
+    required property string insertShortcutText
     required property var presentation
 
     readonly property alias mediaBin: mediaBin
@@ -45,10 +45,15 @@ Item {
         id: mediaBin
         parent: panels.presentation?.mediaPane ?? panels
         anchors.fill: parent
-        visible: parent !== panels
+        visible: panels.presentation?.mediaVisible === true
         theme: panels.editor.theme
         store: panels.editor.store
         preview: panels.editor.preview
+        media: panels.editor.timelineMedia
+        clips: panels.editor.project.clips ?? []
+        timeLabel: panels.timeline.timeLabel
+        insertShortcutText: panels.insertShortcutText
+        symbolFont: panels.editor.symbolFont
         assets: panels.editor.assets
         compact: panels.editor.compact
         onAssetDragged: (asset, scenePosition) => {
@@ -72,7 +77,7 @@ Item {
         width: parent.width
         height: phoneCaptions ? transportHeight + 2 : parent.height
         y: parent.height - height
-        visible: parent !== panels && (!phoneCaptions || panels.editor.manualSegmentation)
+        visible: panels.presentation?.monitorVisible === true && (!phoneCaptions || panels.editor.manualSegmentation)
         symbolFont: panels.editor.symbolFont
         smallPreview: panels.editor.subtitleWorkspace || panels.editor.translationWorkspace
         phoneCaptions: panels.presentation?.inlineCaptionPreview ?? false
@@ -92,7 +97,7 @@ Item {
         id: inspector
         parent: panels.presentation?.inspectorPane ?? panels
         anchors.fill: parent
-        visible: parent !== panels
+        visible: panels.presentation?.inspectorVisible === true
         theme: panels.editor.theme
         project: panels.editor.project
         canvas: panels.editor.canvas
@@ -106,9 +111,10 @@ Item {
         parent: panels.presentation?.subtitlePane ?? panels
         width: parent.width
         height: programMonitor.phoneCaptions && manual ? programMonitor.y : parent.height
-        visible: parent !== panels
+        visible: panels.editor.subtitleWorkspace
         subtitle: panels.timeline.selectedSubtitle
         selectedTrackId: panels.timeline.selectedTrackId
+        placementAvailable: Boolean(panels.timeline.subtitleDraftTrackId)
         selectionEditable: panels.timeline.selectionEditable
         shortcutsEnabled: panels.editor.shortcutsAvailable
         importAvailable: panels.editor.subtitleImportAvailable
@@ -124,7 +130,7 @@ Item {
         id: translationEditor
         parent: panels.presentation?.translationPane ?? panels
         anchors.fill: parent
-        visible: parent !== panels
+        visible: panels.editor.translationWorkspace
         theme: panels.editor.theme
         store: panels.editor.store
         subtitle: panels.timeline.selectedSubtitle
@@ -134,7 +140,7 @@ Item {
     ExportWorkspace {
         parent: panels.presentation?.exportPane ?? panels
         anchors.fill: parent
-        visible: parent !== panels
+        visible: panels.editor.exportWorkspace
         theme: panels.editor.theme
         videoAvailable: panels.editor.videoExportAvailable
         subtitleAvailable: panels.editor.subtitleExportAvailable

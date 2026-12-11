@@ -7,8 +7,9 @@ import "../../qml/editor"
 
 Item {
     id: screen
-    width: 1100
+    width: 1380
     height: 700
+    property bool placementAllowed: true
 
     QtObject {
         id: playback
@@ -37,7 +38,7 @@ Item {
             trackName: () => "Subtitles",
             clipLinkAction: () => "",
             subtitleText: content => content.lastWord === 0 ? "one" : "one two",
-            previewSubtitleTrack: () => editor.project.quranTrackId,
+            previewSubtitleTrack: () => screen.placementAllowed ? editor.project.quranTrackId : "",
             quranChapters: () => [{ id: 1, name: "Chapter" }],
             quranPickerVerse: () => ({ corpusVersion: "fixture", ayahCount: 1, words: ["one", "two"],
                 annotations: [{ translation: "gloss", transliteration: "sound" }, {}] })
@@ -52,11 +53,20 @@ Item {
             mouseClick(findChild(editor, "manualSegmentationTab"))
             const mark = findChild(editor, "markSubtitleStartButton")
             const place = findChild(editor, "saveSubtitleButton")
-            tryVerify(() => place.mapToItem(editor, 0, 0).x >= mark.mapToItem(editor, mark.width, 0).x)
+            const surah = findChild(editor, "quranSurah")
+            const ayah = findChild(editor, "quranAyah")
+            tryCompare(mark, "y", findChild(editor, "subtitlePresetButton").y)
+            tryVerify(() => surah.mapToItem(editor, 0, 0).x >= mark.mapToItem(editor, mark.width, 0).x)
+            verify(place.mapToItem(editor, 0, 0).x >= ayah.mapToItem(editor, ayah.width, 0).x)
             compare(place.mapToItem(editor, 0, 0).y, mark.mapToItem(editor, 0, 0).y)
             playback.positionUs = 400000
             mouseClick(mark)
+            verify(!place.enabled && !place.highlighted)
+            screen.placementAllowed = false
             playback.positionUs = 1200000
+            verify(!place.enabled && !place.highlighted)
+            screen.placementAllowed = true
+            tryVerify(() => place.enabled && place.highlighted)
             const ghost = () => findChild(editor, "subtitleDraftPreview")
             tryVerify(() => ghost()?.visible)
             compare(ghost().row.id, "subs")

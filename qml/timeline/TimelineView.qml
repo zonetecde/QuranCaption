@@ -35,6 +35,7 @@ EditorPanel {
     property alias clipClipboard: actions.clipClipboard
     property real nextSubtitleStartUs: -1
     property alias subtitleDraft: dataModel.subtitleDraft
+    readonly property alias subtitleDraftTrackId: dataModel.draftTrackId
     property alias rangeInUs: layout.rangeInUs
     property alias rangeOutUs: layout.rangeOutUs
     readonly property string projectId: project.id || ""

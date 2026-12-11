@@ -17,6 +17,7 @@ EditorPanel {
     required property bool shortcutsEnabled
     required property bool importAvailable
     property bool manual: true
+    property bool placementAvailable: true
     property real tabHeight: 0
     property string quranFont
     property alias showTranslation: wordPicker.showTranslation
@@ -35,12 +36,10 @@ EditorPanel {
     readonly property alias draft: subtitleDraft.draft
     readonly property bool inputActive: visible && (wordPicker.inputActive || transcriptComposer.inputActive || actions.menuVisible)
     readonly property bool keyboardActive: visible && manual && shortcutsEnabled && !inputActive
-    readonly property alias canSave: subtitleDraft.canSave
     readonly property alias nextStartUs: subtitleDraft.nextStartUs
 
     signal saved(string clipId)
     signal importRequested()
-
     /** Clears the cue draft and resets both input workflows. */
     readonly property var resetDraft: subtitleDraft.resetDraft
     /** Opens the selected timeline cue for editing. */
@@ -57,6 +56,7 @@ EditorPanel {
         store: workspace.store
         project: workspace.project
         positionUs: workspace.positionUs
+        placementAvailable: workspace.placementAvailable
         words: wordPicker
         transcript: transcriptComposer
         onSaved: clipId => workspace.saved(clipId)
@@ -87,7 +87,7 @@ EditorPanel {
                     id: actionHeader
                     visible: !workspace.footer
                     Layout.fillWidth: true
-                    columns: width < 360 ? 1 : 2
+                    columns: workspace.recitation && width >= 780 ? 3 : width < 360 ? 1 : 2
                 }
                 SubtitleActions {
                     id: actions
@@ -115,6 +115,7 @@ EditorPanel {
                     Layout.fillHeight: true
                     Layout.preferredHeight: 150
                     visible: workspace.recitation
+                    verseDock: !workspace.footer && actionHeader.columns === 3 ? actionHeader : null
                     phoneCaptions: Boolean(workspace.footer)
                     store: workspace.store
                     theme: workspace.theme

@@ -23,6 +23,7 @@ AppItemDelegate {
     height: 58
     padding: 6
     onClicked: bin.selectedAssetId = modelData.id
+    onDoubleClicked: bin.insertAtPlayhead(modelData.id)
     onPressAndHold: menuRequested(Qt.point(width / 2, height / 2))
     Keys.onMenuPressed: menuRequested(Qt.point(width / 2, height / 2))
     TapHandler {

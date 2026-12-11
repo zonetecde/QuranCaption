@@ -13,7 +13,7 @@ EditorMenu {
     EditorMenu.Command {
         text: qsTrId("editor.mediaBin.insert")
         shortcutText: bin.insertShortcutText
-        onTriggered: bin.store.insertAsset(commands.assetId, bin.preview.positionUs)
+        onTriggered: bin.insertAtPlayhead(commands.assetId)
     }
     EditorMenu.Command {
         text: qsTrId("editor.mediaBin.relocate")

@@ -15,6 +15,9 @@ Item {
             property string errorMessage
             property bool canUndo: false
             property bool canRedo: false
+            property var insertions: []
+            /** Records the asset and position passed to the timeline insertion command. */
+            function insertAsset(id, positionUs) { insertions = insertions.concat([[id, positionUs]]) }
         }
         preview: QtObject {
             property string errorMessage
@@ -55,9 +58,10 @@ Item {
             compare(findChild(row, "mediaAssetName").color, window.theme.text)
             row.forceActiveFocus(Qt.TabFocusReason)
             compare(findChild(row, "mediaAssetName").color, window.theme.text)
-            const insert = findChild(root, "insertMediaButton")
-            compare(insert.background.color, window.theme.accent)
-            compare(insert.contentItem.color, window.theme.accentText)
+            const add = findChild(root, "importMediaButton")
+            compare(add.background.color, window.theme.accent)
+            compare(add.contentItem.color, window.theme.accentText)
+            verify(!findChild(root, "insertMediaButton"))
             mouseClick(findChild(root, "mediaAsset-other"), 10, 10, Qt.RightButton)
             const menu = findChild(findChild(root, "mediaBin"), "mediaAssetMenu")
             tryCompare(menu, "opened", true)
@@ -77,6 +81,18 @@ Item {
             const primary = findChild(root, "alignmentSubmit")
             compare(primary.background.color, window.theme.accent)
             compare(primary.contentItem.color, window.theme.accentText)
+        }
+
+        /** Inserts the double-clicked asset once at the program playhead. */
+        function test_mediaBinDoubleClick() {
+            const root = window.contentItem
+            mouseClick(findChild(root, "videoEditorTab"))
+            const row = findChild(root, "mediaAsset-other")
+            window.preview.positionUs = 2350000
+            mouseClick(findChild(root, "mediaAsset-sound"))
+            compare(window.store.insertions, [])
+            mouseDoubleClickSequence(row)
+            tryCompare(window.store, "insertions", [["other", 2350000]])
         }
     }
 }

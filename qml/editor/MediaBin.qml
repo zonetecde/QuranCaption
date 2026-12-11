@@ -30,10 +30,10 @@ EditorPanel {
     signal assetDropped(string assetId, point scenePosition)
     signal assetDragCanceled()
 
-    /** Inserts the current bin selection at the program playhead. */
-    function insertAtPlayhead() {
-        if (selectedAsset)
-            store.insertAsset(selectedAsset.id, preview.positionUs)
+    /** @param {string} [assetId] The bin item to insert at the playhead, defaulting to the selection. */
+    function insertAtPlayhead(assetId = selectedAsset?.id) {
+        if (assetId)
+            store.insertAsset(assetId, preview.positionUs)
     }
 
     FileDialog {
@@ -73,8 +73,9 @@ EditorPanel {
                 color: mediaBin.theme.text
                 elide: Text.ElideRight
             }
-            AppButton {
+            ProjectPrimaryButton {
                 objectName: "importMediaButton"
+                theme: mediaBin.theme
                 readonly property string label: mediaBin.store.importing
                     ? qsTrId("editor.mediaBin.importing") : qsTrId("editor.mediaBin.import")
                 Accessible.name: label
@@ -127,16 +128,5 @@ EditorPanel {
             }
         }
 
-        ProjectPrimaryButton {
-            theme: mediaBin.theme
-            objectName: "insertMediaButton"
-            Layout.fillWidth: true
-            Layout.margins: 8
-            Layout.minimumHeight: mediaBin.compact ? 48 : 32
-            visible: bin.count > 0
-            enabled: Boolean(mediaBin.selectedAsset)
-            text: qsTrId("editor.mediaBin.insert")
-            onClicked: mediaBin.insertAtPlayhead()
-        }
     }
 }

@@ -3,3 +3,4 @@
 /.env
 /tmp/
 *.pdb
+__pycache__/

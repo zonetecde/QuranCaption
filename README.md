@@ -1,79 +1,54 @@
 # Quran Caption V4
 
-Quran Caption est un éditeur vidéo pour la récitation et les sous-titres.
-La V4 démarre avec une fenêtre Qt Quick en C++ et QML.
+Éditeur vidéo en C++ et Qt Quick qui réunit Quran Caption et Minbar Caption. Les parcours
+**Récitation du Coran** et **Vidéo à sous-titrer** utilisent le même projet et la même
+timeline. La disposition des panneaux s’adapte au bureau et au tactile.
 
-## Organisation du code
+## Repères de développement
 
-- `src/` contient le code C++ du projet, des médias, des sous-titres et de l’export.
-- `qml/` contient la fenêtre principale et les composants de l’éditeur, de la timeline, des
-  sous-titres et de l’export. Les composants partagés sont dans `qml/components/`.
+- Le format effectivement lu et écrit se trouve dans [le stockage du projet](src/project/storage/).
+  Les temps des clips sont des microsecondes entières, début inclus et fin exclue.
+  Les liens audio/vidéo relient les occurrences de la timeline.
+- L’aperçu et l’export s’appuient sur [la composition](src/composition/).
+  Sur Windows, l’export MP4 peut utiliser FFmpeg placé près de l’exécutable ou dans le
+  `PATH`. Il essaie Quick Sync puis libx264. Qt Multimedia prend le relais si nécessaire
+  et assure l’encodage sur Android.
+- Pour les fonctionnalités historiques, suivre la démarche décrite dans [AGENTS.md](AGENTS.md).
+  Pour un comportement propre à l’ancienne application Android, le repère Git est
+  `e5326d6adbe18e7417b060c5e919121e7624e8ab`. Pour Minbar Caption, le repère dans
+  son dépôt est `ffa8654daa1ce1281262acf8aab4691e32bf1bec`.
 
-## Compilation sur Windows
+Parmi les objectifs produit figurent le montage Hifz (répétitions et pauses), l’échange
+de projets avec médias embarqués ou relocalisables, une galerie de styles propre à la V4
+et Quran ID pour les signets, notes privées et réflexions publiées sur demande. Pour les
+longs montages sur mobile, dimensionner le traitement pour les appareils à 4 Go de RAM
+et vérifier la cohérence des sous-titres et des effets entre aperçu et export.
 
-Dans VS Code, ouvrir le dossier QuranCaption et choisir un profil dans **Exécuter et déboguer**.
-Les deux profils ferment d’abord l’instance de développement de ce dossier pour libérer son exécutable.
+## Compiler et tester sur Windows
 
-- **Quran Caption — QML direct** avec **Ctrl+F5** compile les changements puis lance
-  l’application sans débogueur. Laisser la fenêtre ouverte et enregistrer les fichiers QML ou
-  JavaScript sous `qml/` pour recharger l’interface. Le rechargement recrée la fenêtre et garde
-  le projet ouvert.
-- **Quran Caption — Compiler et déboguer** avec **F5** compile les changements puis lance
-  l’application avec le débogueur.
-
-Utiliser Qt 6.8 ou une version Qt 6 compatible plus récente avec le kit MSVC x64 et le module Qt Multimedia,
-CMake 3.21 ou plus récent et Ninja. Ouvrir un terminal développeur Visual Studio
-x64 et ajouter le dossier `bin` du kit Qt au `PATH`.
+Utiliser un terminal développeur Visual Studio x64, CMake 3.21+, Ninja et un kit Qt
+MSVC x64 6.8+ avec Quick, Quick Controls 2, Multimedia (en-têtes privés inclus),
+Linguist Tools, Concurrent, Network et Qt Test pour les tests. Ajouter le `bin` du kit au `PATH`.
 
 ```powershell
-qt-cmake -S . -B build -G Ninja
+qt-cmake -S . -B build -G Ninja -DBUILD_TESTING=ON
 cmake --build build
+ctest --test-dir build --output-on-failure
 .\build\qurancaption.exe
 ```
 
-## Vérifications avant un commit
+Dans VS Code, **Quran Caption — QML direct** (Ctrl+F5) recharge l’interface à
+l’enregistrement et **Quran Caption — Compiler et déboguer** (F5) lance le débogueur.
+Les scripts utilisent Qt 6.10.3 dans `%LOCALAPPDATA%\QuranCaptionDev\Qt\6.10.3\msvc2022_64`.
+Pour activer le hook qui vérifie le diff indexé, compile et lance CTest, exécuter
+`git config --local core.hooksPath .githooks`.
 
-Pour activer le hook versionné dans un nouveau clone, lancez
-`git config --local core.hooksPath .githooks` depuis le dépôt.
+## Compiler pour Android ARM64
 
-Le hook vérifie les espaces et les marqueurs de conflit du diff indexé. Il compile ensuite
-l’application avec les fichiers locaux et exécute toute la suite CTest. Sous Windows, il
-réutilise le script de compilation de VS Code. Sur les autres postes, `qt-cmake`, Ninja et
-CTest doivent être disponibles dans le `PATH`.
-
-## Premiers montages
-
-Dans un projet, ouvrir **Media Bin → Import media**. Sélectionner un média, puis utiliser
-**Insert at playhead** ou le déposer sur la timeline à la souris. Glisser le corps du clip
-pour le déplacer et ses bords pour le rogner. Sur un clip lié, le clic droit ou l’appui long
-ouvre le menu **Unlink**. Espace lance ou met en pause la lecture. Entrée insère le média sélectionné dans **Video Editor**.
-
-Dans **Subtitles Editor**, placez le curseur à la fin de la phrase. Pour une récitation,
-choisissez une sourate et un verset, puis utilisez ↑ et ↓ pour ajuster la sélection de mots.
-Entrée ajoute le sous-titre. **Presets** propose entre autres la basmala (B) et l’istiʿādha (A).
-Dans un projet vidéo à sous-titrer, composez un sous-titre avec du texte,
-des citations et des passages coraniques. **Import SRT** ajoute une piste éditable.
-
-Les nouveaux sous-titres commencent à la fin du précédent. Après une pause, appuyez sur **S**
-(**Mark Next Subtitle Start**) pour marquer le début du prochain sous-titre au curseur et laisser un vide.
-Dans **Translations**, sélectionnez un sous-titre dans la timeline pour éditer ses traductions.
-Dans **Navigation**, M ouvre les repères et Alt+← ou Alt+→ saute au repère ou à la coupe voisine.
-I et O marquent une plage temporaire.
-
-**Export** publie le MP4 complet ou la plage marquée et exporte aussi les sous-titres ou
-les chapitres. Dans **Video Editor → Program Monitor**, **Export Frame** enregistre l’image
-et le texte du curseur en PNG à la résolution du projet.
-
-Pour accélérer l’export MP4 sur Windows, installez FFmpeg à côté de l’exécutable ou dans le
-PATH. L’export hors ligne essaie Quick Sync puis libx264. Le chemin Qt reste disponible
-comme repli et sur Android.
-
-## Compilation sur Android ARM64
-
-Configurer les variables `$QtAndroid` et `$QtHost` avec les chemins des deux kits Qt de même
-version et définir `ANDROID_SDK_ROOT`. Installer Qt Multimedia pour Android et rendre CMake,
-Ninja et un JDK disponibles.
-Le build ARM64 a été vérifié avec Qt 6.10.3 et le NDK 27.2.12479018.
+Définir `$QtAndroid` et `$QtHost` avec les chemins des kits Qt Android et hôte de même
+version, et `ANDROID_SDK_ROOT` avec le chemin du SDK. Installer les modules Qt nécessaires,
+Ninja, CMake et un JDK. La configuration télécharge des dépendances natives et leurs notices.
+La configuration ARM64 de référence utilise Qt 6.10.3 et le NDK 27.2.12479018.
 
 ```powershell
 $Ndk = Join-Path $env:ANDROID_SDK_ROOT 'ndk/27.2.12479018'
@@ -84,13 +59,24 @@ cmake --build build/android --target apk
 ```
 
 L’APK de débogage se trouve dans `build/android/android-build/build/outputs/apk/debug/`.
+Le guide de [l’alignement local Android](src/segmentation/android/README.md) décrit les
+ABI prises en charge, les modèles téléchargés et la reconstruction du moteur natif.
 
-## Langues de l’interface
+## Banc d’essai d’export
 
-L’anglais est la seule langue de l’interface pour l’instant. Utiliser des identifiants stables,
-par exemple `project.new` avec `qsTrId()` en QML et `qtTrId()` en C++. Le texte anglais se modifie
-dans la balise `<translation>` de `i18n/QuranCaption_en.ts`. Un identifiant peut être réutilisé
-si le sens est le même. Recompiler le projet après une modification du catalogue.
+Copier [le banc d’essai](docs/v4/examples/export-benchmark/) dans un dossier temporaire.
+Depuis cette copie, générer les médias avec `python assets/make_fixture.py` (Pillow et FFmpeg
+avec libx264 et libass). Sur Windows, placer aussi ffprobe dans le `PATH` et lancer
+`python windows/benchmark.py --durations 60 600`. Pour construire le prototype Android,
+définir `JAVA_HOME` et `ANDROID_HOME` (SDK 36, Build Tools 36.0.0), puis lancer
+`.\android\build-apk.ps1`.
 
-Le dossier [docs/v4](docs/v4/README.md) contient les décisions de conception et la
-feuille de route. Les références Git de la V3 et de Minbar y sont consignées.
+## Licences et attributions
+
+[Licence du projet](LICENCE) · [Conditions d’utilisation de la marque](BRANDING.md) ·
+[Polices coraniques](assets/quran/FONT-NOTICES.md) · [Inter](assets/ui/Inter-OFL.txt) ·
+[Material Symbols](assets/material-symbols-LICENSE.txt).
+Le texte Simple Minimal 1.1 provient du [Tanzil Project](https://tanzil.net).
+Son attribution accompagne le [corpus distribué](assets/tanzil-simple-minimal-1.1.json).
+Pour une distribution, vérifier les licences de la configuration Qt, des codecs et des
+ressources effectivement embarqués.

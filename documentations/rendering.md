@@ -151,6 +151,20 @@ et les catégories afin de laisser l'espace nécessaire aux réglages avec le cl
 La liste de polices ne force pas l'ouverture du clavier tactile. Une interruption
 du geste sur un curseur termine la transaction d'historique en cours.
 
+### Pipette et vignettes de styles
+
+`platform/styleCapture.ts` garde les commandes desktop existantes. Sur Android,
+`capture_android_preview` demande à `AndroidMediaPlugin` une copie ponctuelle par
+`PixelCopy` de la `SurfaceView` du projet. Elle exclut les panneaux, les barres
+système et les applications externes. Le PNG sert à la pipette et le JPEG au
+formulaire communautaire. L'encodage se fait hors du fil d'interface et ne crée
+aucun fichier. L'ouverture du formulaire ne publie rien.
+
+Pendant la génération d'une vignette, `NativePreview` filtre les calques personnalisés
+selon l'inclusion dans le préréglage. Masquer un élément HTML ne suffit pas pour un
+calque rendu par wgpu. Cette sélection temporaire ne modifie ni les données du projet
+ni les légendes envoyées à l'export. Le lecteur retrouve ensuite sa position initiale.
+
 ## Du projet aux pixels
 
 Le format reste celui de V3. Les objets Svelte portent les modifications et l'historique
@@ -222,6 +236,13 @@ pour Android.
 | Windows ou macOS natif | `npm run tauri -- build --debug --no-bundle --ci` |
 | Android depuis Windows | `npm run android:build -- --debug --apk --target aarch64 --ci` |
 | Android depuis Linux | `npm run tauri -- android build --debug --apk --target aarch64 --ci` |
+
+Pour les retouches Svelte et CSS depuis Windows, `npm run android:dev` lance
+Tauri avec Vite et configure `adb reverse` sur le port 5173. Vérifier que le port est
+libre avant de démarrer la session Android. Le serveur desktop peut déjà l'occuper
+avec ses propres alias de plateforme. Le rechargement à chaud concerne l'interface.
+Après une modification Rust ou Kotlin, recompiler la partie native. Utiliser l'APK
+autonome pour les essais sans serveur.
 
 Android utilise Java 17, le SDK 36, `NDK_HOME` (27.2.12479018 sur le poste Xiaomi) et la
 cible Rust `aarch64-linux-android`. Conserver le même suffixe debug `.unified` dans

@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { invoke } from '@tauri-apps/api/core';
+	import { androidBackButton } from '$lib/platform/android/back';
+	import { captureStyleImage } from '$lib/platform/styleCapture';
 	import { onDestroy } from 'svelte';
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
@@ -136,8 +137,7 @@
 		isCapturingScreen = true;
 		const loadingToast = toast.loading(get(LL).common.loading(), { position: 'bottom-left' });
 		try {
-			const bytes = new Uint8Array(await invoke<number[]>('capture_screen_for_color_picker'));
-			screenCaptureUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
+			screenCaptureUrl = URL.createObjectURL(await captureStyleImage('color'));
 		} catch (error) {
 			console.error('Could not capture the screen for color selection.', error);
 		} finally {
@@ -197,12 +197,23 @@
 {#if screenCaptureUrl}
 	<button
 		use:portal
+		use:androidBackButton={closeScreenColorPicker}
 		type="button"
-		class="screen-color-picker fixed inset-0 z-1000 flex cursor-crosshair items-center justify-center bg-black"
+		class="screen-color-picker touch-none fixed inset-0 z-1000 flex cursor-crosshair items-center justify-center bg-black"
 		title={$LL.style.groupColors()}
 		aria-label={$LL.style.groupColors()}
 		onclick={applyCapturedColor}
 		onmousemove={updateMagnifier}
+		onpointermove={(event) => {
+			if (event.pointerType !== 'mouse') updateMagnifier(event);
+		}}
+		onpointerdown={(event) => {
+			if (event.pointerType === 'touch') updateMagnifier(event);
+		}}
+		onpointerup={(event) => {
+			if (event.pointerType === 'touch') applyCapturedColor(event);
+		}}
+		onpointercancel={() => (magnifier = undefined)}
 		onmouseleave={() => (magnifier = undefined)}
 	>
 		<img
@@ -210,6 +221,7 @@
 			src={screenCaptureUrl}
 			alt=""
 			class="max-h-full max-w-full object-contain"
+			draggable="false"
 		/>
 		{#if magnifier}
 			<div
@@ -230,6 +242,14 @@
 			</div>
 		{/if}
 	</button>
+	<button
+		type="button"
+		class="material-icons fixed end-3 z-[1001] size-11 rounded-full bg-black/70 text-white"
+		style:top="calc(env(safe-area-inset-top) + 0.75rem)"
+		aria-label={$LL.common.close()}
+		use:portal
+		onclick={closeScreenColorPicker}>close</button
+	>
 {/if}
 
 <style>

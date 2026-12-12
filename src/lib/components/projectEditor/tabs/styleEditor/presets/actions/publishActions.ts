@@ -1,5 +1,5 @@
 import { tick } from 'svelte';
-import { invoke } from '@tauri-apps/api/core';
+import { captureStyleImage } from '$lib/platform/styleCapture';
 import { globalState } from '$lib/runes/main.svelte';
 import { publishCommunityPreset } from '$lib/services/StylePresetLibraryService';
 import { loadPopularTags } from './communityActions';
@@ -8,7 +8,6 @@ import {
 	getCurrentResolution,
 	getDefaultPresetName,
 	getPublishTags,
-	setsEqual,
 	wait
 } from './presetUtils';
 import LL from '$lib/i18n/i18n-svelte';
@@ -29,8 +28,7 @@ export function openPublishForm(): void {
 	state.includedCustomClipIds = new Set();
 	state.lastCapturedInclusion = null;
 
-	// Génère une preview automatiquement si aucune n'existe déjà
-	if (!state.publishPreviewBlob) void generatePublishPreview();
+	void generatePublishPreview();
 }
 
 /**
@@ -41,6 +39,9 @@ export function openPublishForm(): void {
 export function closePublishForm(): void {
 	const state = globalState.presetLibrary;
 	state.publishMode = false;
+	if (state.publishPreviewUrl) URL.revokeObjectURL(state.publishPreviewUrl);
+	state.publishPreviewUrl = '';
+	state.publishPreviewBlob = null;
 	state.publishError = null;
 	state.lastPreviewClipId = null;
 	state.includedCustomClipIds = new Set();
@@ -93,16 +94,8 @@ export function setPublishPreviewBlob(blob: Blob): void {
 }
 
 /**
- * Génère une capture d'écran de la preview vidéo pour la publication communautaire.
- *
- * Process:
- * 1. Sélectionne un sous-titre aléatoire
- * 2. Cache les overlays customs non inclus dans le preset
- * 3. Passe en plein écran si nécessaire
- * 4. Capture l'écran via l'API native
- * 5. Restaure l'état initial
- *
- * @returns {Promise<void>}
+ * Cadre un verset pour le formulaire de publication puis rétablit le lecteur.
+ * @returns {Promise<void>} Capture terminée ou erreur signalée dans le formulaire.
  */
 export async function generatePublishPreview(): Promise<void> {
 	const state = globalState.presetLibrary;
@@ -119,48 +112,34 @@ export async function generatePublishPreview(): Promise<void> {
 			return;
 		}
 
-		const wasFullscreen = globalState.getVideoPreviewState.isFullscreen;
+		const player = globalState.getVideoPreviewState;
+		const wasFullscreen = player.isFullscreen;
+		const wasPlaying = player.isPlaying;
 
-		// Seeks vers le timing choisi
-		globalState.getTimelineState.cursorPosition = timing;
-		globalState.getTimelineState.movePreviewTo = timing;
-		globalState.updateVideoPreviewUI();
-
-		// Cache les overlays customs exclus pour qu'ils n'apparaissent pas dans la capture
-		const overlays = document.querySelectorAll<HTMLElement>('#preview .customtext');
-		const saved = new Map<HTMLElement, string>();
-		overlays.forEach((el) => {
-			const clipId = Number(el.dataset.clipId);
-			if (!state.includedCustomClipIds.has(clipId)) {
-				saved.set(el, el.style.opacity);
-				el.style.opacity = '0';
-			}
-		});
-
-		await tick();
-		await wait(350); // Laisser le temps au rendu après le seek
-
-		if (!wasFullscreen) {
-			await globalState.getVideoPreviewState.toggleFullScreen();
-			await wait(500); // Laisser le temps au plein écran de s'activer
-		}
-
+		const timeline = globalState.getTimelineState;
+		const initialTime = timeline.cursorPosition;
+		if (wasPlaying) player.togglePlayPause();
+		const included = new Set(state.includedCustomClipIds);
 		try {
-			const bytes = new Uint8Array(await invoke<number[]>('capture_window_screenshot'));
-			const blob = new Blob([bytes], { type: 'image/jpeg' });
-			setPublishPreviewBlob(blob);
-
-			// Enregistre la sélection courante pour détecter les changements ultérieurs
-			state.lastCapturedInclusion = new Set(state.includedCustomClipIds);
+			timeline.cursorPosition = timing;
+			timeline.movePreviewTo = timing;
+			globalState.updateVideoPreviewUI();
+			await tick();
+			await wait(350);
+			if (!wasFullscreen && state.publishMode) {
+				await player.toggleFullScreen();
+				await wait(500);
+			}
+			if (!state.publishMode || !player.isFullscreen) return;
+			const image = await captureStyleImage('preset');
+			if (!state.publishMode) return;
+			setPublishPreviewBlob(image);
+			state.lastCapturedInclusion = included;
 		} finally {
-			// Restaure l'opacité des overlays masqués
-			saved.forEach((opacity, element) => {
-				element.style.opacity = opacity;
-			});
-		}
-
-		if (!wasFullscreen) {
-			await globalState.getVideoPreviewState.toggleFullScreen();
+			timeline.cursorPosition = initialTime;
+			timeline.movePreviewTo = initialTime;
+			if (!wasFullscreen && player.isFullscreen) await player.toggleFullScreen();
+			if (wasPlaying) player.playFrom(initialTime);
 		}
 	} catch (error) {
 		state.publishError = error instanceof Error ? error.message : String(error);

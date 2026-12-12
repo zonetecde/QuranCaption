@@ -28,6 +28,8 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         #[cfg(desktop)]
         commands::downloads::download_from_youtube,
         #[cfg(target_os = "android")]
+        commands::android_export::capture_android_preview,
+        #[cfg(target_os = "android")]
         commands::android_export::resolve_android_directory,
         #[cfg(target_os = "android")]
         commands::android_export::save_android_download_file,

@@ -51,7 +51,7 @@ describe('screen color picker', () => {
 		expect(mocks.toastDismiss).toHaveBeenCalledWith('capture-toast');
 	});
 
-	test('applies the pixel clicked in the native window capture', async () => {
+	test.each(['mouse', 'touch'])('samples the captured pixel with %s', async (pointer) => {
 		mocks.invoke.mockResolvedValue([255, 216, 255, 224]);
 		vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:window-capture');
 		vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
@@ -86,7 +86,12 @@ describe('screen color picker', () => {
 			y: 20,
 			toJSON: () => ({})
 		});
-		picker.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, clientX: 110, clientY: 70 }));
+		const position = { bubbles: true, clientX: 110, clientY: 70, pointerType: pointer };
+		picker.dispatchEvent(
+			pointer === 'mouse'
+				? new MouseEvent('mousemove', position)
+				: new PointerEvent('pointermove', position)
+		);
 
 		const magnifier = await vi.waitFor(() => {
 			const preview = document.body.querySelector<HTMLElement>('.screen-color-magnifier');
@@ -96,7 +101,11 @@ describe('screen color picker', () => {
 		expect(magnifier.textContent).toContain('#123456');
 		expect(magnifier.style.backgroundSize).toBe('1600px 800px');
 
-		picker.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 110, clientY: 70 }));
+		picker.dispatchEvent(
+			pointer === 'mouse'
+				? new MouseEvent('click', position)
+				: new PointerEvent('pointerup', position)
+		);
 
 		await vi.waitFor(() => expect(onChange).toHaveBeenCalledWith('#123456'));
 		expect(mocks.invoke).toHaveBeenCalledWith('capture_screen_for_color_picker');

@@ -20,11 +20,20 @@
 	let page = $state<number>();
 	let submitted = '';
 	// Prépare la suite avant la fin du passage pour garder une lecture continue.
-	let captionData = $derived(
-		page === undefined
-			? ''
-			: JSON.stringify(nativeCaptions(30, [page - 3000, page + PAGE_MS + 3000]))
-	);
+	let captionData = $derived.by(() => {
+		if (page === undefined) return '';
+		const captions = nativeCaptions(30, [page - 3000, page + PAGE_MS + 3000]);
+		// Les éléments personnalisés sont rendus dans la surface, hors du DOM.
+		const library = globalState.presetLibrary;
+		if (library?.isGeneratingPreview) {
+			for (const caption of captions) {
+				caption.rows = caption.rows.filter(({ id }) =>
+					!id.startsWith('custom:') || library.includedCustomClipIds.has(Number(id.slice(7)))
+				);
+			}
+		}
+		return JSON.stringify(captions);
+	});
 	let projectMedia = $derived(JSON.stringify(nativeMedia()));
 	let settings = $derived(nativeSettings());
 

@@ -42,6 +42,25 @@ impl<R: Runtime> AndroidMedia<R> {
         self.0.run_mobile_plugin("positionPreview", Rect{x,y,width,height}).map_err(Into::into)
     }
 
+    /// Copie la surface de prévisualisation du projet.
+    ///
+    /// @param jpeg Sélectionne le format de la vignette ou le PNG sans perte.
+    /// @returns Image encodée par le plugin Android.
+    pub fn capture_preview(&self, jpeg: bool) -> Result<String> {
+        #[derive(serde::Serialize)]
+        struct Request {
+            jpeg: bool,
+        }
+        #[derive(serde::Deserialize)]
+        struct Capture {
+            image: String,
+        }
+        self.0
+            .run_mobile_plugin::<Capture>("capturePreview", Request { jpeg })
+            .map(|capture| capture.image)
+            .map_err(Into::into)
+    }
+
     /// Retourne le cache privé des deux vidéos embarquées.
     pub fn preview_pipe(&self) -> Result<String> {
         self.0.run_mobile_plugin::<ImportUriResponse>("previewPipe", ())

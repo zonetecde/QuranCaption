@@ -12,7 +12,7 @@
 	<div class="aspect-video bg-black/40">
 		{#if publishPreviewUrl}
 			<img
-				class="h-full w-full object-cover"
+				class="h-full w-full object-contain"
 				src={publishPreviewUrl}
 				alt={$LL.style.communityPresetPreviewAlt()}
 			/>

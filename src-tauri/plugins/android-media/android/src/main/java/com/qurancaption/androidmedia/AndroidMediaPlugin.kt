@@ -17,6 +17,9 @@ import android.provider.OpenableColumns
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.graphics.Bitmap
+import android.view.PixelCopy
+import java.io.ByteArrayOutputStream
 import android.view.Gravity
 import android.view.Surface
 import android.view.SurfaceHolder
@@ -149,6 +152,11 @@ class SecureKeyArgs {
     lateinit var key: String
 }
 
+@InvokeArg
+class CapturePreviewArgs {
+    var jpeg: Boolean = false
+}
+
 @TauriPlugin(permissions = [
     Permission(strings = [Manifest.permission.WRITE_EXTERNAL_STORAGE], alias = "downloads")
 ])
@@ -180,6 +188,44 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
         /** Attend la libération synchrone de la swapchain avant de rendre la main. */
         override fun surfaceDestroyed(holder: SurfaceHolder) {
             nativeSurface(null)
+        }
+    }
+
+    /**
+     * Copie uniquement la surface vidéo, sans inclure les panneaux ni les autres applications.
+     * @param invoke Demande de capture JPEG pour un preset ou PNG pour la pipette.
+     */
+    @Command
+    fun capturePreview(invoke: Invoke) {
+        val jpeg = invoke.parseArgs(CapturePreviewArgs::class.java).jpeg
+        hostActivity.runOnUiThread {
+            try {
+                val view = requireNotNull(previewView)
+                check(view.holder.surface.isValid && view.width > 0 && view.height > 0)
+                val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+                PixelCopy.request(view, image, { status ->
+                    if (status != PixelCopy.SUCCESS) {
+                        image.recycle()
+                        invoke.reject("PixelCopy: $status")
+                    } else {
+                        kotlin.concurrent.thread(name = "qc-preview-image") {
+                            try {
+                                val format = if (jpeg) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG
+                                val data = ByteArrayOutputStream()
+                                check(image.compress(format, 92, data))
+                                val encoded = Base64.encodeToString(data.toByteArray(), Base64.NO_WRAP)
+                                invoke.resolve(JSObject().apply { put("image", encoded) })
+                            } catch (error: Exception) {
+                                reject(invoke, "capturePreview", error)
+                            } finally {
+                                image.recycle()
+                            }
+                        }
+                    }
+                }, view.handler)
+            } catch (error: Exception) {
+                reject(invoke, "capturePreview", error)
+            }
         }
     }
 

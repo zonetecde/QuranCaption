@@ -36,8 +36,10 @@ vi.mock(
 	})
 );
 
+const captionLayers = vi.hoisted(() => [] as string[]);
 vi.mock('$lib/components/projectEditor/videoPreview/nativeCaptions', () => ({
-	nativeCaptions: () => []
+	nativeCaptions: () =>
+		captionLayers.length ? [{ rows: captionLayers.map((id) => ({ id })) }] : []
 }));
 vi.mock('@tauri-apps/api/core', () => ({
 	invoke: vi.fn(),
@@ -267,4 +269,43 @@ test('replays the same passage from its first millisecond without pausing anothe
 		'native_preview',
 		{ request: expect.objectContaining({ action: 'seek', time: 0 }) }
 	]);
+});
+
+test('includes only requested custom layers while capturing a preset and restores the preview', async () => {
+	createProject();
+	const library = globalState.presetLibrary;
+	const originalSelection = library.includedCustomClipIds;
+	captionLayers.push('arabic', 'custom:3', 'custom:42');
+	try {
+		library.includedCustomClipIds = new Set([42]);
+		library.isGeneratingPreview = true;
+		render(VideoPreviewWorkspace, { showControls: false });
+		await expect
+			.poll(() => vi.mocked(invoke).mock.calls)
+			.toContainEqual([
+				'native_preview',
+				{
+					request: expect.objectContaining({
+						action: 'load',
+						captions: [{ rows: [{ id: 'arabic' }, { id: 'custom:42' }] }]
+					})
+				}
+			]);
+		library.isGeneratingPreview = false;
+		await expect
+			.poll(() => vi.mocked(invoke).mock.calls)
+			.toContainEqual([
+				'native_preview',
+				{
+					request: expect.objectContaining({
+						action: 'captions',
+						captions: [{ rows: captionLayers.map((id) => ({ id })) }]
+					})
+				}
+			]);
+	} finally {
+		captionLayers.length = 0;
+		library.isGeneratingPreview = false;
+		library.includedCustomClipIds = originalSelection;
+	}
 });

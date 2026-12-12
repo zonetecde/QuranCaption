@@ -15,7 +15,6 @@
 	let { onBack }: { onBack: () => void } = $props();
 
 	let publishMode = $derived(globalState.presetLibrary.publishMode);
-	let publishPreviewUrl = $derived(globalState.presetLibrary.publishPreviewUrl);
 	let modalMode = $derived(globalState.presetLibrary.modalMode);
 
 	// Lorsque les paramètres de recherche communauté changent, recharge avec debounce
@@ -26,11 +25,10 @@
 
 	onMount(() => {
 		void loadPopularTags();
-		void loadCommunity();
 	});
 
 	onDestroy(() => {
-		if (publishPreviewUrl) URL.revokeObjectURL(publishPreviewUrl);
+		if (publishMode) closePublishForm();
 	});
 
 	$effect(() => {

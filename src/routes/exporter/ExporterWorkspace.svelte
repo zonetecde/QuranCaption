@@ -3,7 +3,8 @@
 	import * as notifications from '$lib/platform/android/exportNotifications';
 	import { onMount } from 'svelte';
 	import { invoke } from '@tauri-apps/api/core';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { TrackType } from '$lib/classes/enums';
+	import IndopakQuranProvider from '$lib/services/IndopakQuranProvider';
 	import ExportService, { type ExportProgress } from '$lib/services/ExportService';
 	import type Exportation from '$lib/classes/Exportation.svelte';
 	import { ExportState } from '$lib/classes/Exportation.svelte';
@@ -11,11 +12,8 @@
 		excludeTimeRanges,
 		getRecitationRangesForExport
 	} from '$lib/services/OverlayBlurSegmentation';
-	import { nativeCaptions } from '$lib/components/projectEditor/videoPreview/nativeCaptions';
-	import {
-		nativeMedia,
-		nativeSettings
-	} from '$lib/components/projectEditor/videoPreview/nativeProject';
+	import { nativeCaptions } from '$lib/render/nativeCaptions';
+	import { nativeMedia, nativeSettings } from '$lib/render/nativeProject';
 	import QPCFontProvider from '$lib/services/FontProvider';
 	import RiwayahProvider, { isNonHafsRiwayah } from '$lib/services/RiwayahProvider';
 	import MinimalQuranProvider from '$lib/services/MinimalQuranProvider';
@@ -58,32 +56,55 @@
 			]);
 			exportData = ExportService.findExportById(id);
 			if (!exportData) throw new Error('EXPORT_MISSING');
-			globalState.currentProject = await ExportService.loadProject(id);
-			const arabicStyles = globalState.getVideoStyle.getStylesOfTarget('arabic');
-			const riwayat = new Set([
-				arabicStyles.findStyle('riwayah')?.value,
-				...Object.values(arabicStyles.overrides).map((override) => override.riwayah)
-			]);
+			const project = await ExportService.loadProject(id);
+			const state = project.projectEditorState.export;
+			const subtitles = project.content.timeline.getFirstTrack(TrackType.Subtitle);
+			const arabicStyles = project.content.videoStyle.getStylesOfTarget('arabic');
+			/**
+			 * Inclut les variantes activées après le début du rendu.
+			 * @param {'riwayah'|'mushaf-style'} id Style à précharger.
+			 * @returns {Set<unknown>} Valeurs de base, locales et animées.
+			 */
+			function variants(id: 'riwayah' | 'mushaf-style'): Set<unknown> {
+				const style = arabicStyles.findStyle(id);
+				return new Set([
+					style?.value,
+					...(style?.keyframes ?? []).map((frame) => frame.value),
+					...Object.values(arabicStyles.overrides).map((override) => override[id]),
+					...Object.values(arabicStyles.overrideKeyframes).flatMap((values) =>
+						(values[id] ?? []).map((frame) => frame.value)
+					)
+				]);
+			}
+			const riwayat = variants('riwayah');
 			await Promise.all(
 				[...riwayat].filter(isNonHafsRiwayah).map((riwayah) => RiwayahProvider.prefetch(riwayah))
 			);
-			if (globalState.getStyle('arabic', 'mushaf-style')?.value === 'Minimal Quran') {
+			const mushafs = variants('mushaf-style');
+			if (mushafs.has('Indopak')) {
+				await IndopakQuranProvider.prefetch(
+					subtitles.clips
+						.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip)
+						.map((clip) => clip.surah)
+				);
+			}
+			if (mushafs.has('Minimal Quran')) {
 				await MinimalQuranProvider.prefetch();
 			}
 
 			if (isAndroid) await notifications.start(exportId, exportData.finalFileName);
-			const media = nativeMedia();
+			const media = nativeMedia(project);
 			const exportStart = Math.round(exportData.videoStartTime || 0);
 			const exportEnd = Math.round(
 				exportData.videoEndTime > exportStart ? exportData.videoEndTime : media.duration * 1000
 			);
-			const recitationRanges = globalState.getExportState.exportOnlyRecitation
+			const recitationRanges = state.exportOnlyRecitation
 				? getRecitationRangesForExport(
-						globalState.getSubtitleTrack.clips,
+						subtitles.clips,
 						exportStart,
 						exportEnd,
-						globalState.getExportState.recitationMinimumSilenceMs ?? 3000,
-						globalState.getExportState.recitationCutMarginMs ?? 350
+						state.recitationMinimumSilenceMs ?? 3000,
+						state.recitationCutMarginMs ?? 350
 					)
 				: [{ start: exportStart, end: exportEnd }];
 			if (recitationRanges.length === 0) {
@@ -91,7 +112,7 @@
 			}
 			const exportRanges = excludeTimeRanges(
 				recitationRanges,
-				(globalState.getExportState.skipRanges ?? []).map((range) => ({
+				(state.skipRanges ?? []).map((range) => ({
 					start: range.startTime,
 					end: range.endTime
 				}))
@@ -106,13 +127,13 @@
 			);
 
 			const fps = Math.round(exportData.fps || 30);
-			const preferences = globalState.settings?.exportSettings;
-			const settings = nativeSettings();
-			const captions = nativeCaptions(fps);
+			const preferences = exportData.preferences;
+			const settings = nativeSettings(project);
+			const captions = nativeCaptions(project, fps);
 			const images =
 				params.get('mode') === 'images'
 					? getSubtitleImageCaptureTimings(
-							globalState.getSubtitleTrack.clips.filter(
+							subtitles.clips.filter(
 								(c) => c instanceof SubtitleClip || c instanceof PredefinedSubtitleClip
 							),
 							exportStart,
@@ -126,12 +147,10 @@
 				fps,
 				ranges: exportRanges,
 				images,
-				alpha: !images && globalState.getExportState.exportWithoutBackground,
+				alpha: !images && state.exportWithoutBackground,
 				overwrite: exportData.allowOverwrite ?? false,
 				promotion:
-					!images &&
-					!globalState.getExportState.exportWithoutBackground &&
-					preferences?.includeQuranCaptionPromotion
+					!images && !state.exportWithoutBackground && preferences?.includeQuranCaptionPromotion
 						? preferences.quranCaptionPromotionPosition
 						: null,
 				profile: preferences?.performanceProfile ?? 'balanced',

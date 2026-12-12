@@ -1,12 +1,19 @@
 import { SerializableBase } from '../misc/SerializableBase';
 import { globalState } from '$lib/runes/main.svelte';
 import type { TimedOverlayRange } from '$lib/services/TimedOverlayRanges';
-import {
-	getPreviewKeyframeFadeDuration,
-	resolveKeyframeVisibilityOpacity,
-	resolvePreviewKeyframeValue
-} from './styleRuntime';
+import { resolveKeyframeVisibilityOpacity, resolvePreviewKeyframeValue } from './styleRuntime';
 import type { StyleKeyframe, StyleName, StyleValueType } from './types';
+
+/**
+ * Lit le fondu de l'éditeur quand aucun temps de fondu explicite n'est fourni.
+ * @returns {number} Durée du fondu en millisecondes.
+ */
+export function getPreviewKeyframeFadeDuration(): number {
+	const fadeStyle = globalState.currentProject?.content?.videoStyle
+		?.getStylesOfTarget('global')
+		.findStyle?.('fade-duration');
+	return Math.max(0, Number(fadeStyle?.value ?? 0));
+}
 
 export class Style extends SerializableBase {
 	id: string = $state('');

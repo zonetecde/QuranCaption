@@ -188,13 +188,15 @@ export class ProjectDetail extends SerializableBase {
 	 * Génère, en fonction des paramètres d'export actuels, le nom du fichier d'export.
 	 * @param {Pick<ExportState, 'customFileName' | 'videoStartTime' | 'videoEndTime'>} exportState Paramètres d'export à utiliser.
 	 * @param {SubtitleClip[] | undefined} subtitleClips Sous-titres du projet à utiliser pour calculer la plage.
+	 * @param {string} [fileNameFormat] Modèle fixé à la soumission du lot.
 	 */
 	generateExportFileName(
 		exportState: Pick<
 			ExportState,
 			'customFileName' | 'videoStartTime' | 'videoEndTime'
 		> = globalState.getExportState,
-		subtitleClips?: SubtitleClip[]
+		subtitleClips?: SubtitleClip[],
+		fileNameFormat = globalState.settings?.defaultValuesSettings.exportFileNameFormat ?? ''
 	): string {
 		// Si un nom de fichier personnalisé est défini, l'utiliser
 		const customFileName = exportState.customFileName.trim();
@@ -221,9 +223,7 @@ export class ProjectDetail extends SerializableBase {
 				.join(', '),
 			surah_number: surahNumbers.join(', ')
 		};
-		const format =
-			globalState.settings?.defaultValuesSettings.exportFileNameFormat.trim() ||
-			DEFAULT_EXPORT_FILE_NAME_FORMAT;
+		const format = fileNameFormat.trim() || DEFAULT_EXPORT_FILE_NAME_FORMAT;
 		const finalFileName = Object.entries(values).reduce(
 			(fileName, [placeholder, value]) => fileName.replaceAll(`{${placeholder}}`, value),
 			format

@@ -12,7 +12,6 @@ import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import toast from 'svelte-5-french-toast';
 import { AnalyticsService } from '$lib/services/AnalyticsService';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 
 /**
  * Insère ou remplace un preset local dans les paramètres.
@@ -65,11 +64,10 @@ export async function storeLocalPreset(
  * @returns {Promise<void>}
  */
 export async function savePreset(name: string, includedClipIds: Set<number>): Promise<void> {
+	const project = globalState.currentProject;
 	const stored = await storeLocalPreset(buildLocalPreset(name.trim(), includedClipIds));
-	if (!stored) return;
-	ProjectHistoryManager.track('select style preset', () => {
-		globalState.getStylesState.activeLocalPresetId = stored.id;
-	});
+	if (!stored || !project || project !== globalState.currentProject) return;
+	project.projectEditorState.stylesEditor.activeLocalPresetId = stored.id;
 	AnalyticsService.trackStylePresetSaved({
 		source: 'local',
 		resolution: getCurrentResolution(),
@@ -125,16 +123,15 @@ export async function exportJson(name: string, includedClipIds: Set<number>): Pr
  * @returns {Promise<void>}
  */
 export async function applyPreset(preset: SavedVideoStylePreset): Promise<void> {
+	const project = globalState.currentProject;
 	const confirmed = await ModalManager.confirmModal(
 		get(LL).editor.overwriteStylesConfirm({ name: preset.name }),
 		false
 	);
-	if (!confirmed) return;
+	if (!confirmed || !project || project !== globalState.currentProject) return;
 
-	await ProjectHistoryManager.trackAsync('apply style preset', async () => {
-		await globalState.getVideoStyle.importStyles(preset.data);
-		globalState.getStylesState.activeLocalPresetId = preset.id;
-	});
+	await project.content.videoStyle.importStyles(preset.data, undefined, preset.id);
+	if (project !== globalState.currentProject) return;
 	AnalyticsService.trackStylePresetApplied({
 		source: preset.communityPresetId ? 'community_cached' : 'local',
 		resolution: getCurrentResolution()

@@ -2,6 +2,7 @@
 	import { invoke } from '@tauri-apps/api/core';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import Exporter from '$lib/classes/Exporter';
+	import { getProjectSession } from '$lib/editor/projectSession';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import type { ManualAiCopy } from '$lib/services/ManualAiSession.svelte';
 	import Settings, { type PerformanceProfile } from '$lib/classes/Settings.svelte';
@@ -107,7 +108,7 @@
 		quranCaptionPromotionAtEnd: () => string;
 	};
 	let promotionCopy = $derived($LL.export as unknown as QuranCaptionPromotionCopy);
-	let meaningRanges = $state<MeaningExportRange[]>(globalState.getExportState.meaningRanges);
+	let meaningRanges = $derived(globalState.getExportState.meaningRanges);
 	let selectedMeaningRangeId = $state<string | null>(null);
 	let selectedMeaningRangeIds = $state<string[]>([]);
 	let meaningSkippedRangeCount = $state(0);
@@ -264,11 +265,12 @@
 		const manualCopy = (get(LL).editor as unknown as { manualAi: ManualAiCopy }).manualAi;
 		const aiSettings = globalState.settings?.aiTranslationSettings;
 		const sourceProject = globalState.currentProject;
-		const sourceSnapshot = JSON.stringify(sourceProject?.content.toJSON());
+		if (!sourceProject) return;
+		const { history } = getProjectSession(sourceProject);
+		const sourceMutation = history.mutation;
 		const maxDuration = globalState.getExportState.meaningMaxDurationSeconds;
 		const includeAll = globalState.getExportState.includeAllMeaningVerses;
 		isGeneratingMeaningRanges = true;
-		meaningRanges = [];
 		selectedMeaningRangeId = null;
 		selectedMeaningRangeIds = [];
 		meaningSkippedRangeCount = 0;
@@ -292,16 +294,21 @@
 			 * @returns {MeaningExportRangeValidationResult} Plages et avertissements validés.
 			 */
 			function validateResponse(parsed: unknown): MeaningExportRangeValidationResult {
+				assertSourceUnchanged();
+				const validation = validateMeaningExportRanges(parsed, verses, maxDuration, includeAll);
+				if (!validation.ranges.length) throw new Error(exportCopy.meaningRangesEmpty());
+				return validation;
+			}
+
+			/** Refuse toute réponse arrivée après une modification de la source. @returns {void} */
+			function assertSourceUnchanged(): void {
 				if (
 					globalState.currentProject !== sourceProject ||
-					JSON.stringify(sourceProject?.content.toJSON()) !== sourceSnapshot ||
+					history.mutation !== sourceMutation ||
 					globalState.getExportState.meaningMaxDurationSeconds !== maxDuration ||
 					globalState.getExportState.includeAllMeaningVerses !== includeAll
 				)
 					throw new Error(manualCopy.sourceChanged());
-				const validation = validateMeaningExportRanges(parsed, verses, maxDuration, includeAll);
-				if (!validation.ranges.length) throw new Error(exportCopy.meaningRangesEmpty());
-				return validation;
 			}
 
 			let validation: MeaningExportRangeValidationResult | undefined;
@@ -330,6 +337,7 @@
 					validation = validateResponse(parseAiJsonResponse<unknown>(text));
 				} catch (error) {
 					console.error('[ExportVideo] Failed to generate meaning ranges via API:', error);
+					assertSourceUnchanged();
 					apiError = exportCopy.meaningRangesGenerationFailed();
 				}
 			}
@@ -341,10 +349,10 @@
 					apiError
 				);
 			}
-			ProjectHistoryManager.track('generate meaning export ranges', () => {
-				globalState.getExportState.meaningRanges = validation.ranges;
+			assertSourceUnchanged();
+			history.track('generate meaning export ranges', () => {
+				history.assign(sourceProject.projectEditorState.export, 'meaningRanges', validation.ranges);
 			});
-			meaningRanges = validation.ranges;
 			meaningSkippedRangeCount = validation.skippedCount;
 			meaningMissingVerseCount = validation.missingVerseKeys.length;
 		} catch (error) {

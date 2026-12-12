@@ -14,25 +14,35 @@ import {
 	AssetType,
 	Batch,
 	Category,
+	Edition,
 	Style,
 	StylesData,
 	SubtitleClip,
 	TrackType,
-	type Project
+	Project,
+	ProjectDetail,
+	ProjectContent
 } from '$lib/classes';
+import * as fs from '@tauri-apps/plugin-fs';
+import * as path from '@tauri-apps/api/path';
+import { VerseTranslation } from '$lib/classes/Translation.svelte';
+import { AnalyticsService } from '$lib/services/AnalyticsService';
+import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
+import Settings from '$lib/classes/Settings.svelte';
+import { decodeProject, encodeProject } from '$lib/editor/projectFile';
 import { BatchService } from '$lib/services/BatchService';
 import { ProjectService } from '$lib/services/ProjectService';
 import ExportFileService from '$lib/services/ExportFileService';
 import { ExportMediaInputBuilder } from '../../../fixtures/v3/ExportMediaInputBuilder';
-import { AssetTrack } from '$lib/classes/Track.svelte';
+import { AssetTrack, SubtitleTrack, CustomTextTrack } from '$lib/classes/Track.svelte';
 import { Timeline } from '$lib/classes';
-import {
-	nativeMedia,
-	nativeSettings
-} from '$lib/components/projectEditor/videoPreview/nativeProject';
+import { nativeMedia, nativeSettings } from '$lib/render/nativeProject';
 import { globalState } from '$lib/runes/main.svelte';
 import ExportService from '$lib/services/ExportService';
 import Exportation, { ExportKind, ExportState } from '$lib/classes/Exportation.svelte';
+
+vi.mock('@tauri-apps/api/path', { spy: true });
+vi.mock('@tauri-apps/plugin-fs', { spy: true });
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -50,6 +60,136 @@ const baseValues: YouTubeChapterFormatValues = {
 };
 
 describe('Native project rendering', () => {
+	it.each([false, true])(
+		'honors explicit SRT verse numbers (%s) over local preview styles',
+		async (enabled) => {
+			initializeClassRegistry();
+			const previous = globalState.currentProject;
+			const priorSettings = globalState.settings;
+			const track = new SubtitleTrack();
+			const clip = new SubtitleClip(0, 1000, 1, 1, 0, 0, 'بسم', [], true, true, {});
+			clip.translations.fr = new VerseTranslation('Au nom', 'reviewed');
+			track.clips = [clip];
+			const project = new Project(
+				new ProjectDetail('A', ''),
+				new ProjectContent(new Timeline([track]))
+			);
+			project.content.projectTranslation.addedTranslationEditions.push(
+				new Edition('fr', 'fr', '', 'fr', 'ltr', '', '', '', '')
+			);
+			const french = new StylesData('fr', [
+				new Category({
+					id: 'text',
+					styles: [
+						new Style({ id: 'show-verse-number', value: true }),
+						new Style({ id: 'verse-number-position', value: 'before' }),
+						new Style({ id: 'verse-number-format', value: '[<number>]' })
+					]
+				})
+			]);
+			french.overrides[clip.id] = { 'show-verse-number': !enabled };
+			project.content.videoStyle.styles.push(new StylesData('arabic', []), french);
+			const save = vi.spyOn(ExportFileService, 'saveTextFile').mockResolvedValue('test.srt');
+			vi.spyOn(AnalyticsService, 'trackSubtitlesExport').mockImplementation(() => {});
+			try {
+				globalState.currentProject = project;
+				globalState.settings = new Settings();
+				globalState.settings.subtitleExportSettings.includedTarget = { fr: true };
+				globalState.settings.subtitleExportSettings.exportVerseNumbers = { fr: enabled };
+				const request = Exporter.exportSubtitles();
+				globalState.currentProject = null;
+				await request;
+				expect(save.mock.calls[0][1]).toContain('Au nom');
+				expect(save.mock.calls[0][1].includes('[1]')).toBe(enabled);
+				expect(french.overrides[clip.id]['show-verse-number']).toBe(!enabled);
+			} finally {
+				globalState.currentProject = previous;
+				globalState.settings = priorSettings;
+			}
+		}
+	);
+
+	it('persists and queues the requested revision even if the editor and preferences change before I/O', async () => {
+		initializeClassRegistry();
+		const previous = globalState.currentProject;
+		const priorSettings = globalState.settings;
+		const priorExports = globalState.exportations;
+		const project = new Project(
+			new ProjectDetail('A', ''),
+			new ProjectContent(
+				new Timeline([
+					new AssetTrack(TrackType.Video),
+					new AssetTrack(TrackType.Audio),
+					new SubtitleTrack(),
+					new CustomTextTrack()
+				])
+			)
+		);
+		project.projectEditorState.export.customFileName = 'Requested';
+		project.content.videoStyle.styles.push(
+			new StylesData('global', [
+				new Category({
+					id: 'general',
+					styles: [new Style({ id: 'video-dimension', value: { width: 1280, height: 720 } })]
+				})
+			])
+		);
+		globalState.currentProject = project;
+		globalState.settings = new Settings();
+		globalState.settings.exportSettings.videoCodec = 'h265';
+		globalState.exportations = [];
+		const monitor = globalState.uiState.showExportMonitor;
+		const worker = Exporter as unknown as {
+			ensureBackgroundWorkersStarted: () => void;
+			openExportWindow: (id: string) => Promise<void>;
+		};
+		const open = vi.spyOn(worker, 'openExportWindow').mockResolvedValue();
+		vi.spyOn(worker, 'ensureBackgroundWorkersStarted').mockImplementation(() => {});
+		vi.spyOn(ExportService, 'getExportFolder').mockResolvedValue('test');
+		vi.spyOn(ProjectService, 'ensureFolder').mockResolvedValue('test');
+		vi.spyOn(Exportation.prototype, 'startAnalytics').mockImplementation(() => {});
+		vi.spyOn(ExportService, 'saveExports').mockResolvedValue();
+		vi.spyOn(path, 'join').mockImplementation(async (...parts) => parts.join('/'));
+		const files = new Map<string, string>();
+		vi.spyOn(fs, 'exists').mockImplementation(async (path) => files.has(String(path)));
+		vi.spyOn(fs, 'writeTextFile').mockImplementation(async (path, text) => {
+			files.set(String(path), text);
+		});
+		vi.spyOn(fs, 'readTextFile').mockImplementation(async (path) => files.get(String(path))!);
+		try {
+			const request = Exporter.exportVideo();
+			project.detail.name = 'Edited';
+			globalState.settings.exportSettings.videoCodec = 'h264';
+			globalState.currentProject = new Project(new ProjectDetail('B', ''));
+			await request;
+			const job = globalState.exportations[0];
+			expect(job.finalFilePath).toBe('test/Requested.mp4');
+			expect(job.preferences?.videoCodec).toBe('h265');
+			expect(job.sourceProjectId).toBe(project.detail.id);
+			expect(open).toHaveBeenCalledExactlyOnceWith(String(job.exportId));
+			const frozen = await ExportService.loadProject(job.exportId);
+			expect(frozen.detail.name).toBe('A');
+			expect(frozen.content.timeline.getFirstTrack(TrackType.Subtitle)).toBeInstanceOf(
+				SubtitleTrack
+			);
+		} finally {
+			globalState.uiState.showExportMonitor = monitor;
+			globalState.currentProject = previous;
+			globalState.settings = priorSettings;
+			globalState.exportations = priorExports;
+		}
+	});
+
+	it('refuses to drop a second populated video track', () => {
+		const extra = new AssetTrack(TrackType.Video);
+		extra.clips = [new AssetClip(0, 1000, 1)];
+		const project = new Project(
+			new ProjectDetail('Two plans', ''),
+			new ProjectContent(new Timeline([new AssetTrack(TrackType.Video), extra]))
+		);
+		expect(() => nativeMedia(project)).toThrow(RangeError);
+	});
+
 	it.each([
 		[ExportState.WaitingForRecord, false],
 		[ExportState.Initializing, true],
@@ -135,10 +275,12 @@ describe('Native project rendering', () => {
 				}
 			} as unknown as Project;
 			try {
-				const data = nativeMedia();
+				const project = globalState.currentProject;
+				globalState.currentProject = null;
+				const data = nativeMedia(project);
 				expect(data.audios[0]).toMatchObject({ start: 1, end: 6, offset: 0.8, volume: 1.7 });
 				expect(data.front).toMatchObject({ path: 'clip.mp4', repeat: true, end: 6 });
-				expect(nativeSettings().values[0]).toEqual([0, 1, 0, 0.33]);
+				expect(nativeSettings(project).values[0]).toEqual([0, 1, 0, 0.33]);
 				if (still) expect(data.videos[0]).toMatchObject({ start: 0, end: 6, image: true });
 				else expect(data.videos[1].start).toBe(2.501);
 			} finally {
@@ -585,7 +727,19 @@ describe('Batch backup', () => {
 			projects: [{ order: 1, projectId: 456 }]
 		}) as Batch;
 		vi.spyOn(BatchService, 'load').mockResolvedValue(batch);
-		vi.spyOn(ProjectService, 'load').mockResolvedValue({ detail: { id: 456 } } as Project);
+		const project = new Project(
+			new ProjectDetail('Backup', ''),
+			new ProjectContent(
+				new Timeline([
+					new AssetTrack(TrackType.Video),
+					new AssetTrack(TrackType.Audio),
+					new SubtitleTrack(),
+					new CustomTextTrack()
+				])
+			)
+		);
+		project.detail.id = 456;
+		vi.spyOn(ProjectService, 'load').mockResolvedValue(project);
 		const saveBackup = vi
 			.spyOn(ExportFileService, 'saveTextFile')
 			.mockResolvedValue('/backup.json');
@@ -594,7 +748,8 @@ describe('Batch backup', () => {
 
 		const backup = JSON.parse(saveBackup.mock.calls[0][1]);
 		expect(backup.version).toBe(2);
-		expect(backup.projects.map((project: Project) => project.detail.id)).toEqual([456]);
+		expect(backup.projects).toEqual([JSON.parse(JSON.stringify(encodeProject(project)))]);
+		expect(decodeProject(backup.projects[0]).detail.id).toBe(456);
 		expect(backup.batches.map((savedBatch: Batch) => savedBatch.id)).toEqual([123]);
 	});
 });

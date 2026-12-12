@@ -167,11 +167,15 @@ ni les légendes envoyées à l'export. Le lecteur retrouve ensuite sa position 
 
 ## Du projet aux pixels
 
-Le format reste celui de V3. Les objets Svelte portent les modifications et l'historique
-(`ProjectHistoryManager`). Les commandes Tauri transportent une description de la scène.
+Les trois entrées `nativeMedia(project)`, `nativeSettings(project)` et
+`nativeCaptions(project, fps, range?)` consomment une révision explicite. L'aperçu utilise
+le projet de la session et dépend du jeton de rafraîchissement dans `NativePreview.svelte`.
+L'export recharge son propre fichier V4. Les deux utilisent les mêmes résolveurs de styles,
+le même ordre de calques et les mêmes règles pour les transitions vidéo. Les commandes
+Tauri transportent une description de la scène.
 Les types sérialisés dans `src-tauri/src/native_preview/` font foi à la réception.
 
-1. Dans `src/lib/components/projectEditor/videoPreview/`, `nativeProject.ts` transforme la
+1. Dans `src/lib/render/`, `nativeProject.ts` transforme la
    timeline en `ProjectMedia` et `Settings`. Les clips utilisent les **secondes** pour `start`,
    `end` et `offset`. Tenir compte du début visuel des clips en transition. Le paramètre facultatif
    `ProjectContent.foreground` référence un asset et stocke la couleur, le seuil, la douceur,
@@ -179,6 +183,10 @@ Les types sérialisés dans `src-tauri/src/native_preview/` font foi à la réce
 2. `nativeCaptions.ts` et `nativeDecorations.ts` résolvent les cibles, surcharges, segments,
    traductions, WBW, éléments personnalisés et images clés en `Caption`, `Row` et `Run`.
    Leurs temps, les plages d'export et les durées des transitions sont en **millisecondes**.
+   Chaque page prépare l'ordre des calques, la plage de versets et les positions visuelles
+   des plans une seule fois. La mise en forme par mot passe par les indices de mots locaux,
+   avec la même origine temporelle que les plages WBW. `nativeCss.ts` traduit les déclarations
+   prises en charge sur les calques résolus et sert au diagnostic de l'éditeur.
    `size` désigne le repère logique des styles et `output` la résolution des images produites.
 3. `NativePreview.svelte` transmet la zone visible en pixels physiques (`devicePixelRatio`),
    puis les actions `view`, `load`, `captions`, `settings`, `toggle`, `seek`, `status` et `stop`
@@ -277,8 +285,10 @@ changements avant de compiler. Prévoir une passe complète à la fin de l'unifi
 
 ## Limites
 
-Le premier plan est une incrustation globale. Une timeline vidéo multipiste arbitraire reste à
-concevoir. wgpu compose les images, mais le décodage et le transfert des pixels à l'encodeur
+Le premier plan est une incrustation globale. `assertRenderableTracks` protège les entrées
+de rendu contre les montages que l'éditeur actuel ne sait pas présenter. Ajouter une deuxième
+piste non vide d'un même type nécessite de définir sa composition et sa lecture avant de
+lever cette restriction. Les traductions partagent toujours les limites de leur segment source. wgpu compose les images, mais le décodage et le transfert des pixels à l'encodeur
 impliquent encore la mémoire CPU. L'interface dépend du WebView de chaque système. Vérifier
 les gros projets, la mémoire et la reprise après interruption sur matériel réel. Linux ne
 dispose pas des commandes natives V4 dans `src-tauri/src/lib.rs` et `src-tauri/src/app/invoke.rs`.

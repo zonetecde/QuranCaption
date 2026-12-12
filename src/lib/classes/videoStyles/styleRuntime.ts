@@ -1,4 +1,3 @@
-import { globalState } from '$lib/runes/main.svelte';
 import { Utilities } from '../misc/Utilities';
 import type { RawCategoryDefinition } from '$lib/services/StyleDefinitionCatalog';
 import type { Style } from './Style.svelte.js';
@@ -71,18 +70,6 @@ export function resolveKeyframeValue(
 		value = keyframe.value;
 	}
 	return value;
-}
-
-/**
- * Retourne la durée de fondu des images clés uniquement dans la preview interactive.
- * @returns {number} Durée du fondu en millisecondes, ou zéro pendant l'export.
- */
-export function getPreviewKeyframeFadeDuration(): number {
-	if (typeof window === 'undefined' || window.location.pathname.includes('/exporter')) return 0;
-	const fadeStyle = globalState.currentProject?.content?.videoStyle
-		?.getStylesOfTarget('global')
-		.findStyle('fade-duration');
-	return Math.max(0, Number(fadeStyle?.value ?? 0));
 }
 
 /**

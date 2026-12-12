@@ -147,7 +147,7 @@ describe('BatchExportService', () => {
 			saveProject: async () => undefined,
 			saveBatch: async () => undefined,
 			pathExists: async (path) => path === '/out/Same.mp4',
-			queueProject: async (project, _fileName, outputPath) => {
+			queueProject: async (project, outputPath) => {
 				queued.push({ id: project.detail.id, path: outputPath });
 				return project.detail.id;
 			},
@@ -173,19 +173,27 @@ describe('BatchExportService', () => {
 		expect(items.find((item) => item.projectId === 3)?.export.status).toBe('completed');
 	});
 
-	it('uses the configured default video file name format', async () => {
+	it('captures the default file name, codec and background folder before saving the batch', async () => {
 		const previousSettings = globalState.settings;
 		globalState.settings = new Settings();
 		globalState.settings.defaultValuesSettings.exportFileNameFormat =
 			'{project_name} - {surah} {verse_range}';
+		globalState.settings.exportSettings.videoCodec = 'h265';
+		globalState.settings.exportSettings.randomBackgroundFolder = '/source';
 		const item = createItem(1, 'Project name');
 		const project = createProject(item);
 		const queued: string[] = [];
 		const service = new BatchExportService({
 			saveProject: async () => undefined,
-			saveBatch: async () => undefined,
+			saveBatch: async () => {
+				globalState.settings!.defaultValuesSettings.exportFileNameFormat = '{surah}';
+				globalState.settings!.exportSettings.videoCodec = 'h264';
+				globalState.settings!.exportSettings.randomBackgroundFolder = '/edited';
+			},
 			pathExists: async () => false,
-			queueProject: async (_project, _fileName, outputPath) => {
+			queueProject: async (_project, outputPath, options) => {
+				expect(options?.preferences?.videoCodec).toBe('h265');
+				expect(options?.randomBackgroundFolder).toBe('/source');
 				queued.push(outputPath);
 				return 1;
 			},

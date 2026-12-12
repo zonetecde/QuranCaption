@@ -20,7 +20,7 @@
 	 * - `helpers/antiCollision.ts` : résolution des collisions entre sous-titres.
 	 * - `helpers/reactiveFontSize.ts` : ajustement réactif de la taille de police.
 	 * - `helpers/overlayCss.ts` : CSS des effets d'overlay et padding de fond.
-	 * - `helpers/decorativeBrackets.ts` : glyphes décoratifs.
+	 * - `$lib/render/decorativeBrackets.ts` : glyphes décoratifs.
 	 */
 
 	import {
@@ -52,7 +52,7 @@
 		getReferenceClipForTarget as getReferenceClipForTargetUtil,
 		getMergedClipsWithoutWordOverlap,
 		isVisualMergeTargetMerged
-	} from './visualMergeOverlayUtils';
+	} from '$lib/render/visualMergeOverlayUtils';
 
 	// Sous-composants
 	import ArabicSubtitle from './ArabicSubtitle.svelte';

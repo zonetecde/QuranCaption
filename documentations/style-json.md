@@ -24,6 +24,25 @@ suivre pour ajouter ou modifier un style sans casser l’éditeur, les anciens p
 Ne recréez pas ces mappings dans un composant Svelte. L’éditeur doit dériver sa structure des
 métadonnées `ui` des JSON.
 
+### Résolution des valeurs
+
+Les catalogues JSON permettent de partager les valeurs par défaut et les identifiants avec
+les préréglages sans recopier la disposition dans les composants. Les contrôles existants
+exploitent les types de `classes/videoStyles/types.ts`. Un changement d'ordre des groupes
+ne modifie pas le montage.
+
+À un temps absolu donné, `StyleOverrideService` lit la valeur de base et ses images clés,
+puis applique la surcharge du clip si la cible l'autorise, puis ses images clés locales.
+Une valeur locale fausse ou nulle au sens numérique reste une valeur explicite. Revenir
+à la valeur de base retire la surcharge statique. Les styles globaux personnalisables par
+plan sont listés dans `styleRuntime.ts`.
+
+Le même module échantillonne les transitions de couleur et d'opacité. La visibilité animée
+est convertie en opacité et les autres valeurs progressent par paliers. Le rendu fournit
+le temps et le fondu du projet explicitement, même dans la fenêtre d'export. Les segments
+WBW et les styles de mots sont résolus dans `src/lib/render/nativeCaptions.ts`. La conversion
+CSS et son diagnostic partagent `src/lib/render/nativeCss.ts`.
+
 ## Structure d’une catégorie
 
 ```json
@@ -209,7 +228,7 @@ existant vers une autre catégorie uniquement pour modifier sa position visuelle
 L’identifiant ne doit pas entrer en collision avec un autre style de la même cible. Un renommage
 ultérieur exige une migration explicite, car les projets enregistrent les valeurs par identifiant.
 
-Ajoutez également l’identifiant à l’union appropriée dans `src/lib/classes/VideoStyle.svelte.ts`,
+Ajoutez également l’identifiant à l’union appropriée dans `src/lib/classes/videoStyles/styleNames.ts`,
 puis à l’union globale `StyleName` si une nouvelle union est créée.
 
 ### 3. Définir le contrôle et le rendu
@@ -251,12 +270,10 @@ Ne lancez pas manuellement la génération des types i18n : le hook pre-commit s
 
 ### 6. Déclarer les dépendances
 
-Les dépendances contextuelles restent gérées dans `StyleEditorSettings.svelte`, principalement dans
-:
-
-- `isStyleUnsupported()` pour les contrôles impossibles dans une cible ou une sélection ;
-- `isStyleInactiveByDependency()` pour masquer un contrôle inutile tant que son prérequis est
-  désactivé.
+Le composant `StyleEditorSettings.svelte` résout la sélection et exclut les contrôles
+impossibles avec `isStyleUnsupported()`. La fonction `isStyleInactive()` dans
+`styleEditor/styleDependencies.ts` reçoit les valeurs de cette sélection et applique les
+prérequis. Une sélection mixte garde accessibles les contrôles utiles à au moins un clip.
 
 Lorsqu’un style enfant dépend d’un toggle ou d’un mode, ajoutez la règle correspondante. En mode
 recherche, le contrôle peut rester visible mais doit être désactivé si son prérequis est inactif.
@@ -278,7 +295,7 @@ Pour un simple ajout :
   modifier les valeurs, overrides ou images clés enregistrés ;
 - aucune migration dédiée n’est normalement nécessaire.
 
-Une migration dans `src/lib/services/MigrationService.ts` est nécessaire pour :
+Prévoir une évolution explicite du format V4 et des contrats de préréglages pour :
 
 - renommer ou supprimer un identifiant existant ;
 - déplacer réellement un style vers une autre catégorie technique ;
@@ -288,7 +305,7 @@ Une migration dans `src/lib/services/MigrationService.ts` est nécessaire pour :
 
 Les métadonnées `ui` ne sont pas enregistrées dans les projets. Elles sont non énumérables et sont
 réhydratées depuis les JSON par `MigrationService.HydrateStyleEditorUiMetadata()` avant l’affichage
-d’un projet existant. L’undo/redo les recopie également lors de la restauration d’un snapshot.
+d’un projet existant. L’historique conserve les objets touchés et leurs métadonnées.
 
 Changer uniquement `ui.panel`, `ui.groups` ou `ui.headerStyle` ne nécessite donc aucune migration
 persistante.
@@ -332,7 +349,7 @@ L'export macOS partage ce rendu avec les autres plateformes.
 - Le type TypeScript de l’identifiant a été mis à jour.
 - Les dépendances et le rendu CSS/export ont été vérifiés.
 - Les modifications de valeur supportent toujours l’undo/redo.
-- Les anciens projets ont été pris en compte ; une migration a été ajoutée si le stockage change.
+- Les identifiants des préréglages restent compatibles. Les fichiers V3 restent isolés.
 - `git diff --check` ne signale aucune erreur.
 
 ## Erreurs fréquentes

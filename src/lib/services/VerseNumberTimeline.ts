@@ -8,10 +8,15 @@ import { isNonHafsRiwayah, RiwayahProvider } from '$lib/services/RiwayahProvider
  * @param {number} [time] Temps média en millisecondes, ou curseur courant.
  * @returns {number | string} Numéro affiché, ou une chaîne vide sans numéro disponible.
  */
-export function getDisplayedVerseNumber(subtitle: SubtitleClip, time?: number): number | string {
-	const riwayah = globalState.getVideoStyle
+export function getDisplayedVerseNumber(
+	subtitle: SubtitleClip,
+	time?: number,
+	video = globalState.getVideoStyle,
+	fade?: number
+): number | string {
+	const riwayah = video
 		.getStylesOfTarget('arabic')
-		.getEffectiveValue('riwayah', subtitle.id, time);
+		.getEffectiveValue('riwayah', subtitle.id, time, fade);
 	if (isNonHafsRiwayah(riwayah)) {
 		const slice = RiwayahProvider.getVerseSlice(
 			riwayah,

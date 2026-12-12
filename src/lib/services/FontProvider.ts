@@ -1,4 +1,3 @@
-import { globalState } from '$lib/runes/main.svelte';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { appDataDir, basename, extname, join } from '@tauri-apps/api/path';
 import { copyFile, exists, mkdir, readDir, remove } from '@tauri-apps/plugin-fs';
@@ -292,7 +291,7 @@ export class QPCFontProvider {
 		verse: number,
 		startWord: number,
 		endWord: number,
-		isLastWords: boolean,
+		includeVerseNumber: boolean,
 		qpcVersion: '1' | '2' = '2'
 	): string {
 		const glyphs = qpcVersion === '1' ? QPCFontProvider.qpc1Glyphs : QPCFontProvider.qpc2Glyphs;
@@ -310,7 +309,7 @@ export class QPCFontProvider {
 		).join(' ');
 
 		// Si on veut inclure le numéro de verset
-		if (isLastWords && globalState.getStyle('arabic', 'show-verse-number')!.value) {
+		if (includeVerseNumber) {
 			const verseNumberGlyphIndex = getQpcVerseNumberGlyphIndex(surah, verse, endWord);
 			const key = `${surah}:${verse}:${verseNumberGlyphIndex + 1}`;
 			const glyph = glyphs[key];
@@ -478,7 +477,6 @@ export class QPCFontProvider {
 
 		return result;
 	}
-
 }
 
 export default QPCFontProvider;

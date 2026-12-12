@@ -1,3 +1,4 @@
+import type { ExportSettings } from './Settings.svelte';
 import { globalState } from '$lib/runes/main.svelte';
 import { isAndroid } from '$lib/platform/capabilities';
 import { getAllWindows } from '@tauri-apps/api/window';
@@ -57,6 +58,13 @@ const ANALYTICS_EXPORT_STAGES: Record<ExportState, string> = {
 export default class Exportation extends SerializableBase {
 	exportId: number;
 	allowOverwrite = false;
+	preferences?: Pick<
+		ExportSettings,
+		| 'videoCodec'
+		| 'performanceProfile'
+		| 'includeQuranCaptionPromotion'
+		| 'quranCaptionPromotionPosition'
+	>;
 	finalFileName: string;
 	finalFilePath: string;
 	exportKind: ExportKind;

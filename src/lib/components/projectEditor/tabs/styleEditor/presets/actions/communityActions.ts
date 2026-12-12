@@ -66,7 +66,8 @@ export async function downloadAndApply(preset: CommunityStylePreset): Promise<vo
 	const state = globalState.presetLibrary;
 
 	// Empêche les téléchargements simultanés
-	if (state.downloadingPresetId) return;
+	const project = globalState.currentProject;
+	if (!project || state.downloadingPresetId) return;
 
 	const confirmed = await ModalManager.confirmModal(
 		get(LL).editor.overwriteStylesConfirm({ name: preset.name }),
@@ -78,9 +79,10 @@ export async function downloadAndApply(preset: CommunityStylePreset): Promise<vo
 	try {
 		const styleData = await getCommunityPresetStyle(preset.id);
 		const stored = await storeLocalPreset(buildCommunityPresetData(preset, styleData));
-		if (!stored) return;
+		if (!stored || project !== globalState.currentProject) return;
 
-		await globalState.getVideoStyle.importStyles(styleData);
+		await project.content.videoStyle.importStyles(styleData);
+		if (project !== globalState.currentProject) return;
 		AnalyticsService.trackStylePresetApplied({
 			source: 'community',
 			resolution: getCurrentResolution()

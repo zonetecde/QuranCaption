@@ -3,8 +3,8 @@ import { SerializableBase } from '../misc/SerializableBase';
 import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 import type { RawCategoryDefinition } from '$lib/services/StyleDefinitionCatalog';
 import { Category } from './Category.svelte';
-import { Style } from './Style.svelte';
-import { getPreviewKeyframeFadeDuration, styleLookupCache } from './styleRuntime';
+import { getPreviewKeyframeFadeDuration, Style } from './Style.svelte';
+import { styleLookupCache } from './styleRuntime';
 import type { StyleKeyframe, StyleName, StyleOverrideValue } from './types';
 import { StyleCssGenerator } from './StyleCssGenerator';
 import { StyleOverrideService, type StyleOverrideContext } from './StyleOverrideService';
@@ -169,7 +169,7 @@ export class StylesData extends SerializableBase {
 			this.getOverrideContext(),
 			styleId,
 			clipId,
-			time,
+			time ?? globalState.currentProject?.projectEditorState?.timeline.cursorPosition ?? 0,
 			fadeDuration
 		);
 	}
@@ -185,7 +185,7 @@ export class StylesData extends SerializableBase {
 			this.getOverrideContext(),
 			styleId,
 			clipId,
-			time,
+			time ?? globalState.currentProject?.projectEditorState?.timeline.cursorPosition ?? 0,
 			fadeDuration
 		);
 	}

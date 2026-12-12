@@ -20,21 +20,4 @@ export class VideoStyleMetadataService {
 			}
 		}
 	}
-
-	/**
-	 * Recopie les métadonnées UI depuis un autre ensemble de styles.
-	 * @param {StylesData[]} target Collections qui reçoivent les métadonnées.
-	 * @param {StylesData[]} source Collections de référence.
-	 * @returns {void}
-	 */
-	static copy(target: StylesData[], source: StylesData[]): void {
-		for (const stylesData of target) {
-			const sourceStyles = source.find((candidate) => candidate.target === stylesData.target);
-			for (const category of stylesData.categories) {
-				category.setUiMetadata(
-					sourceStyles?.categories.find((candidate) => candidate.id === category.id)?.ui
-				);
-			}
-		}
-	}
 }

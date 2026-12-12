@@ -1,9 +1,12 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { Project, ProjectContent, ProjectDetail, Timeline, TrackType } from '$lib/classes';
+import { Edition, Project, ProjectContent, ProjectDetail, Timeline, TrackType } from '$lib/classes';
 import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
 import { SubtitleClip } from '$lib/classes/Clip.svelte';
 import { Category, Style, StylesData } from '$lib/classes/VideoStyle.svelte';
-import { nativeCaptions } from '$lib/components/projectEditor/videoPreview/nativeCaptions';
+import { nativeCaptions } from '$lib/render/nativeCaptions';
+import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
+import { encodeProject, decodeProject } from '$lib/editor/projectFile';
+import { VerseTranslation } from '$lib/classes/Translation.svelte';
 import { globalState } from '$lib/runes/main.svelte';
 
 afterEach(() => {
@@ -79,7 +82,10 @@ test.each([
 	'fade-vignette'
 ])('passes the %s overlay, color and blur to preview and export', (mode) => {
 	setup(mode);
-	for (const [scene] of [nativeCaptions(30, [100, 120]), nativeCaptions(60)]) {
+	for (const [scene] of [
+		nativeCaptions(globalState.currentProject!, 30, [100, 120]),
+		nativeCaptions(globalState.currentProject!, 60)
+	]) {
 		expect(scene.rows.find((row) => row.id === 'global')).toMatchObject({
 			z: -1,
 			styles: {
@@ -97,7 +103,9 @@ test.each([
 
 test('disables the overlay even if the project retains a blur radius', () => {
 	setup('uniform', false);
-	expect(nativeCaptions()[0].rows.find((row) => row.id === 'global')?.styles).toMatchObject({
+	expect(
+		nativeCaptions(globalState.currentProject!)[0].rows.find((row) => row.id === 'global')?.styles
+	).toMatchObject({
 		'overlay-enable': 0,
 		'overlay-blur': 5
 	});
@@ -111,7 +119,7 @@ test.each([
 	(pair, right, left) => {
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
 		setup('uniform', true, pair);
-		const scenes = nativeCaptions(60);
+		const scenes = nativeCaptions(globalState.currentProject!, 60);
 		for (const [i, text] of ['بسم', 'الحمد'].entries()) {
 			const start = 150 * i;
 			expect(scenes[i]).toMatchObject({
@@ -131,7 +139,65 @@ test.each([
 					{ text: left, font: 'QPC2BSML' }
 				]
 			});
-			expect(nativeCaptions(60, [start, start + 1])).toEqual([scenes[i]]);
+			expect(nativeCaptions(globalState.currentProject!, 60, [start, start + 1])).toEqual([
+				scenes[i]
+			]);
 		}
 	}
 );
+
+test('uses the frozen Arabic and translated word timings and interpolates overrides without an active project', () => {
+	setup('uniform');
+	const project = globalState.currentProject!;
+	const clip = globalState.getSubtitleTrack.clips[0] as SubtitleClip;
+	clip.alignmentMetadata = {
+		source: 'import',
+		segment: 1,
+		refFrom: '1:1:1',
+		refTo: '1:1:1',
+		matchedText: clip.text,
+		timeFrom: 0,
+		timeTo: 0.15,
+		words: [{ location: '1:1:1', start: 0.01, end: 0.12 }]
+	};
+	const fr = new VerseTranslation('Au nom', 'reviewed');
+	fr.setWbwRange(0, 0, 1);
+	clip.translations.fr = fr;
+	project.content.projectTranslation.addedTranslationEditions.push(
+		new Edition('fr', 'fr', '', 'fr', 'ltr', '', '', '', '')
+	);
+	const styles = project.content.videoStyle;
+	styles.styles.push(
+		new StylesData('fr', [
+			new Category({ id: 'text', styles: [new Style({ id: 'enable-wbw-highlight', value: true })] })
+		])
+	);
+	const arabic = styles.getStylesOfTarget('arabic');
+	arabic.categories[0].styles.push(
+		new Style({ id: 'enable-wbw-highlight', value: true }),
+		new Style({ id: 'opacity', value: 1 })
+	);
+	arabic.overrides[clip.id] = { opacity: 0.2 };
+	arabic.setKeyframe('opacity', 100, 1, [clip.id]);
+	styles
+		.getStylesOfTarget('global')
+		.categories[0].styles.push(new Style({ id: 'fade-duration', value: 100 }));
+	initializeClassRegistry();
+	const snapshot = decodeProject(JSON.parse(JSON.stringify(encodeProject(project.clone()))));
+	const [preview] = nativeCaptions(project, 20, [0, 80]);
+	fr.text = 'changed';
+	clip.alignmentMetadata.words[0].end = 0.15;
+	globalState.currentProject = null;
+	const [exported] = nativeCaptions(snapshot, 20);
+	expect(exported).toEqual(preview);
+	const translation = exported.rows.find((row) => row.id === 'fr');
+	expect(translation?.times).toEqual([[10, 120]]);
+	expect(translation?.runs.filter((run) => run.words?.includes(0)).map((run) => run.text)).toEqual([
+		'Au',
+		'nom'
+	]);
+	const original = exported.rows.find((row) => row.id === 'arabic');
+	expect(original?.times).toEqual([[10, 120]]);
+	expect(original?.styles.opacity).toBe(0.2);
+	expect(original?.changes?.opacity[1]).toBeCloseTo(0.6);
+});

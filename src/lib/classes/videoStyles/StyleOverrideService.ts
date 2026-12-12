@@ -1,4 +1,3 @@
-import { globalState } from '$lib/runes/main.svelte.js';
 import type { Category } from './Category.svelte.js';
 import type { Style } from './Style.svelte.js';
 import {
@@ -50,7 +49,10 @@ export class StyleOverrideService {
 		const normalizedTime = Math.max(0, Math.floor(time));
 		for (const clipId of clipIds) {
 			context.overrideKeyframes[clipId] ??= {};
-			const keyframes = (context.overrideKeyframes[clipId][styleId] ??= []);
+			// Relire le tableau réactif après affectation pour conserver la première image clé.
+			const local = context.overrideKeyframes[clipId];
+			local[styleId] ??= [];
+			const keyframes = local[styleId];
 			const existing = keyframes.find((keyframe) => keyframe.time === normalizedTime);
 			if (existing) existing.value = value;
 			else keyframes.push({ time: normalizedTime, value });
@@ -143,10 +145,10 @@ export class StyleOverrideService {
 			Array.isArray(baseValue) && Array.isArray(value)
 				? JSON.stringify(baseValue) === JSON.stringify(value)
 				: baseValue === value;
+		if (matchesBase) return this.clearStyleForClips(context, clipIds, styleId);
 		for (const clipId of clipIds) {
 			context.overrides[clipId] ??= {};
-			if (matchesBase) delete context.overrides[clipId][styleId];
-			else context.overrides[clipId][styleId] = value;
+			context.overrides[clipId][styleId] = value;
 		}
 	}
 
@@ -176,7 +178,7 @@ export class StyleOverrideService {
 	 * @param {StyleOverrideContext} context État des overrides.
 	 * @param {StyleName} styleId Style à résoudre.
 	 * @param {number | undefined} clipId Clip courant.
-	 * @param {number | undefined} time Position absolue.
+	 * @param {number} currentTime Position absolue.
 	 * @param {number} fadeDuration Durée du fondu.
 	 * @returns {string | number | boolean} Valeur effective.
 	 */
@@ -184,19 +186,19 @@ export class StyleOverrideService {
 		context: StyleOverrideContext,
 		styleId: StyleName,
 		clipId: number | undefined,
-		time: number | undefined,
+		currentTime: number,
 		fadeDuration: number
 	): string | number | boolean {
 		const style = context.findStyle(styleId);
-		const currentTime =
-			time ?? globalState.currentProject?.projectEditorState?.timeline.cursorPosition ?? 0;
 		const canOverride = context.target !== 'global' || isGlobalClipStyleId(styleId);
 		let value = style ? style.getValueAt(currentTime, fadeDuration) : '';
 		if (canOverride && clipId !== undefined && context.overrides[clipId]?.[styleId] !== undefined) {
 			value = context.overrides[clipId][styleId]!;
 		}
 		const keyframes =
-			clipId === undefined ? undefined : context.overrideKeyframes[clipId]?.[styleId];
+			!canOverride || clipId === undefined
+				? undefined
+				: context.overrideKeyframes[clipId]?.[styleId];
 		return (
 			keyframes && style
 				? resolvePreviewKeyframeValue(style, keyframes, currentTime, value, fadeDuration)
@@ -209,7 +211,7 @@ export class StyleOverrideService {
 	 * @param {StyleOverrideContext} context État des overrides.
 	 * @param {StyleName} styleId Style à résoudre.
 	 * @param {number | undefined} clipId Clip courant.
-	 * @param {number | undefined} time Position absolue.
+	 * @param {number} currentTime Position absolue.
 	 * @param {number} fadeDuration Durée du fondu.
 	 * @returns {number} Opacité comprise entre zéro et un.
 	 */
@@ -217,16 +219,18 @@ export class StyleOverrideService {
 		context: StyleOverrideContext,
 		styleId: StyleName,
 		clipId: number | undefined,
-		time: number | undefined,
+		currentTime: number,
 		fadeDuration: number
 	): number {
 		const style = context.findStyle(styleId);
 		if (!style) return 0;
-		const currentTime =
-			time ?? globalState.currentProject?.projectEditorState?.timeline.cursorPosition ?? 0;
-		const override = clipId === undefined ? undefined : context.overrides[clipId]?.[styleId];
+		const canOverride = context.target !== 'global' || isGlobalClipStyleId(styleId);
+		const override =
+			!canOverride || clipId === undefined ? undefined : context.overrides[clipId]?.[styleId];
 		const keyframes =
-			clipId === undefined ? undefined : context.overrideKeyframes[clipId]?.[styleId];
+			!canOverride || clipId === undefined
+				? undefined
+				: context.overrideKeyframes[clipId]?.[styleId];
 		if (!keyframes) {
 			return override === undefined
 				? style.getVisibilityOpacityAt(currentTime, fadeDuration)

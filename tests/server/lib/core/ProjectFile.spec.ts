@@ -1,0 +1,196 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+import { rename, writeTextFile } from '@tauri-apps/plugin-fs';
+import { invoke } from '@tauri-apps/api/core';
+import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
+import { Project, ProjectDetail, ProjectEditorTabs, SubtitleClip, TrackType } from '$lib/classes';
+import { Quran, Verse, Word } from '$lib/classes/Quran';
+import { VerseTranslation } from '$lib/classes/Translation.svelte';
+import { SubtitleTrack } from '$lib/classes/Track.svelte';
+import { getProjectSession } from '$lib/editor/projectSession';
+import { decodeProject, encodeProject } from '$lib/editor/projectFile';
+import { ProjectService } from '$lib/services/ProjectService';
+import { globalState } from '$lib/runes/main.svelte';
+import { nativeMedia } from '$lib/render/nativeProject';
+import QPCFontProvider from '$lib/services/FontProvider';
+import tutorial from '../../../../static/tutorial/1774428451900961.json';
+
+const disk = vi.hoisted(() => new Map<string, string>());
+vi.mock('@tauri-apps/plugin-fs', async (load) => ({
+	...(await load<typeof import('@tauri-apps/plugin-fs')>()),
+	exists: async (path: string) => disk.has(path),
+	mkdir: async (path: string) => disk.set(path, ''),
+	readDir: async (path: string) =>
+		[...disk.keys()]
+			.filter((k) => k.startsWith(path + '/'))
+			.map((k) => ({ name: k.slice(path.length + 1), isFile: true })),
+	copyFile: async (from: string, to: string) => disk.set(to, disk.get(from)!),
+	readTextFile: async (path: string) => disk.get(path),
+	remove: async (path: string) => disk.delete(path),
+	writeTextFile: vi.fn(async (path: string, value: string) => {
+		disk.set(path, value);
+	}),
+	rename: vi.fn(async (from: string, to: string) => {
+		disk.set(to, disk.get(from)!);
+		disk.delete(from);
+	})
+}));
+vi.mock('@tauri-apps/api/path', async (load) => ({
+	...(await load<typeof import('@tauri-apps/api/path')>()),
+	appDataDir: async () => '/test',
+	join: async (...parts: string[]) => parts.join('/').replaceAll('//', '/')
+}));
+vi.mock('@tauri-apps/api/core', async (load) => ({
+	...(await load<typeof import('@tauri-apps/api/core')>()),
+	invoke: vi.fn()
+}));
+
+beforeEach(() => {
+	initializeClassRegistry();
+	disk.clear();
+	vi.restoreAllMocks();
+	globalState.userProjectsDetails = [];
+	globalState.currentProject = null;
+});
+
+it('preserves both halves, WBW, translations and editor preferences after undo, redo, save and reopen', async () => {
+	const project = decodeProject(tutorial);
+	globalState.currentProject = project;
+	const { history } = getProjectSession(project);
+	const track = project.content.timeline.getFirstTrack(TrackType.Subtitle) as SubtitleTrack;
+	const clip = track.clips[1] as SubtitleClip;
+	const verse = new Verse(
+		1,
+		['بسم', 'الله', 'الرحمن', 'الرحيم'].map((w) => new Word(w, w, w))
+	);
+	vi.spyOn(Quran, 'getVerse').mockResolvedValue(verse);
+	vi.spyOn(project.content.projectTranslation, 'downloadVerseTranslation').mockResolvedValue(
+		'In the name of Allah'
+	);
+	const before = encodeProject(project);
+	project.projectEditorState.timeline.cursorPosition = 1410;
+	expect(await track.splitSubtitle(clip.id)).toBe(true);
+	const split = encodeProject(project);
+	expect(track.clips.length).toBe(16);
+	expect(history.undo()).toBe(true);
+	expect(encodeProject(project).content).toEqual(before.content);
+	expect(history.redo()).toBe(true);
+	expect(encodeProject(project).content).toEqual(split.content);
+	project.projectEditorState.stylesEditor.selectedSubtitles = [clip];
+	project.projectEditorState.timeline.zoom = 123;
+	for (const tab of Object.values(ProjectEditorTabs)) project.projectEditorState.currentTab = tab;
+	await project.save();
+	expect(history.dirty).toBe(false);
+	const data = disk.get('/test/v4/projects/' + project.detail.id + '.json')!;
+	expect(data).not.toContain('__className');
+	expect(data).not.toContain('selectedSubtitles');
+	globalState.currentProject = null;
+	const loaded = await ProjectService.load(project.detail.id);
+	const subtitles = loaded.content.timeline.getFirstTrack(TrackType.Subtitle);
+	expect(subtitles).toBeInstanceOf(SubtitleTrack);
+	expect(loaded.projectEditorState.timeline.zoom).toBe(123);
+	expect(loaded.projectEditorState.currentTab).toBe(ProjectEditorTabs.Export);
+	for (const index of [1, 2]) {
+		const part = subtitles.clips[index] as SubtitleClip;
+		expect(part.id).toBe(track.clips[index].id);
+		expect(part.alignmentMetadata?.words.length).toBeGreaterThan(0);
+		expect(Object.values(part.translations)[0]).toBeInstanceOf(VerseTranslation);
+	}
+	expect(nativeMedia(loaded).audios).toHaveLength(1);
+});
+
+it('leaves the previous file usable when staging or publication fails', async () => {
+	const project = decodeProject(tutorial);
+	await project.save();
+	const { history } = getProjectSession(project);
+	history.track('rename', () => (project.detail.name = 'changed'));
+	for (const operation of [writeTextFile, rename]) {
+		vi.mocked(operation).mockRejectedValueOnce(new Error('disk'));
+		await expect(project.save()).rejects.toThrow('disk');
+		expect((await ProjectService.load(project.detail.id)).detail.name).toBe(tutorial.detail.name);
+		expect(history.dirty).toBe(true);
+		expect([...disk.keys()].some((path) => path.endsWith('.tmp'))).toBe(false);
+	}
+	await project.save();
+	expect((await ProjectService.load(project.detail.id)).detail.name).toBe('changed');
+});
+
+it('keeps private media with the duplicate and reopens a simulated archive under a fresh id', async () => {
+	const project = decodeProject(tutorial);
+	const folder = await ProjectService.getAssetFolderForProject(project.detail.id);
+	disk.set(folder, '');
+	disk.set(folder + '/audio.mp3', 'audio');
+	project.content.assets[0].filePath = folder + '/audio.mp3';
+	await project.save();
+	const copy = await ProjectService.duplicate(project.detail.id);
+	expect(copy.detail.id).not.toBe(project.detail.id);
+	expect(copy.content.assets[0].filePath).toBe(
+		(await ProjectService.getAssetFolderForProject(copy.detail.id)) + '/audio.mp3'
+	);
+	expect(disk.get(copy.content.assets[0].filePath)).toBe('audio');
+	vi.spyOn(QPCFontProvider, 'loadImportedFonts').mockResolvedValue([]);
+	vi.mocked(invoke).mockResolvedValueOnce(undefined);
+	await ProjectService.exportProjectPackage(copy, 'test.qc');
+	const manifest = vi.mocked(invoke).mock.calls.at(-1)![1] as {
+		projectJson: string;
+		assets: unknown[];
+	};
+	vi.mocked(invoke).mockResolvedValueOnce({
+		project: JSON.parse(manifest.projectJson),
+		assets: manifest.assets
+	});
+	vi.spyOn(
+		copy.content.videoStyle.constructor.prototype,
+		'ensureStylesSchemaUpToDate'
+	).mockResolvedValue(undefined);
+	await ProjectService.importProjectPackage('test.qc');
+	const latest = globalState.userProjectsDetails[0];
+	expect(latest.id).not.toBe(copy.detail.id);
+	expect((await ProjectService.load(latest.id)).content.assets[0].filePath).toContain(
+		String(latest.id)
+	);
+});
+
+it('refuses unversioned projects before overwriting or importing anything', async () => {
+	const legacy = new Project(new ProjectDetail('Legacy', '')).toJSON();
+	expect(() => decodeProject(legacy)).toThrow();
+	await expect(
+		ProjectService.importProjectsBackup([legacy as { detail: { id: number } }])
+	).rejects.toThrow();
+	expect(disk.size).toBe(0);
+});
+
+it('rejects a stale batch write after an editor save of the same id', async () => {
+	const project = decodeProject(tutorial);
+	await project.save();
+	const batch = await ProjectService.load(project.detail.id);
+	project.detail.name = 'Edited';
+	await project.save();
+	await expect(batch.save()).rejects.toThrow('Stale project revision');
+	expect((await ProjectService.load(project.detail.id)).detail.name).toBe('Edited');
+});
+
+it('keeps ISO text literal and rejects malformed recitation tracks', () => {
+	const data = structuredClone(tutorial);
+	const iso = '2026-01-02T03:04:05.000Z';
+	data.detail.name = iso;
+	const clip = data.content.timeline.tracks[1].clips[1];
+	Object.assign(clip, { text: iso });
+	const project = decodeProject(data);
+	expect(project.detail.name).toBe(iso);
+	expect(project.detail.createdAt).toBeInstanceOf(Date);
+	expect((project.content.timeline.tracks[1].clips[1] as SubtitleClip).text).toBe(iso);
+	clip.type = 'Asset';
+	expect(() => decodeProject(data)).toThrow();
+});
+
+it('includes pending edits when saving metadata from the editor', async () => {
+	const project = decodeProject(tutorial);
+	globalState.currentProject = project;
+	await project.save();
+	project.detail.reciter = 'Updated';
+	project.content.assets[0].filePath = 'edited.mp3';
+	await ProjectService.saveDetail(project.detail);
+	const loaded = await ProjectService.load(project.detail.id);
+	expect(loaded.detail.reciter).toBe('Updated');
+	expect(loaded.content.assets[0].filePath).toBe('edited.mp3');
+});

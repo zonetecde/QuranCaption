@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PredefinedSubtitleClip, SilenceClip, SubtitleClip } from '$lib/classes/Clip.svelte';
 import { SubtitleTrack } from '$lib/classes/Track.svelte';
 import { VerseTranslation } from '$lib/classes/Translation.svelte';
-import { getMergedClipsWithoutWordOverlap } from '$lib/components/projectEditor/videoPreview/visualMergeOverlayUtils';
+import { getMergedClipsWithoutWordOverlap } from '$lib/render/visualMergeOverlayUtils';
 import { globalState } from '$lib/runes/main.svelte';
 
 describe('subtitle visual merge helpers', () => {

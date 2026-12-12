@@ -268,9 +268,9 @@ test('launches image export on an isolated clone with the selected range and bac
 	expect(saveProject).toHaveBeenCalledWith(project);
 	expect(addExport).toHaveBeenCalledWith(
 		project,
-		'stable',
 		expect.objectContaining({
 			exportKind: ExportKind.Image,
+			preferences: expect.objectContaining({ videoCodec: 'h264', performanceProfile: 'balanced' }),
 			finalFilePath: expect.stringMatching(/^\/images\/Image project_images_\d+$/)
 		})
 	);

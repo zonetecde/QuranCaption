@@ -1,6 +1,7 @@
 import { ProjectTranslation } from '$lib/classes';
 import { Quran } from '$lib/classes/Quran';
 import RecitersManager from '$lib/classes/Reciter';
+import { loadSurahNameTranslations } from '$lib/services/QuranTextTagResolver.svelte';
 import Settings from '$lib/classes/Settings.svelte';
 import ModalManager from '$lib/components/modals/ModalManager';
 import ExportService from '$lib/services/ExportService';
@@ -24,7 +25,8 @@ export const load = async () => {
 		void AnalyticsService.init();
 		AnalyticsService.trackAppOpened();
 	}
-	await Settings.load();
+	// Les deux surfaces de rendu doivent résoudre les mêmes noms dès la première image.
+	await Promise.all([Settings.load(), RecitersManager.loadReciters(), loadSurahNameTranslations()]);
 };
 
 // Load all i18n locales at startup
@@ -32,9 +34,6 @@ loadAllLocales();
 
 // Load le Qur'an au démarrage de l'application
 Quran.load();
-
-// Load les réciteurs au démarrage de l'application
-RecitersManager.loadReciters();
 
 // Load la police d'écriture du Mushaf
 QPCFontProvider.loadQPC2Data();

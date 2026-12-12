@@ -1,4 +1,4 @@
-import {timeToPixels} from '$lib/classes/timelineGeometry';
+import { timeToPixels } from '$lib/classes/timelineGeometry';
 import { globalState } from '$lib/runes/main.svelte';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
@@ -15,7 +15,7 @@ import {
 } from './Translation.svelte';
 import { SerializableBase } from './misc/SerializableBase';
 import { Utilities } from './misc/Utilities';
-import type { Category, Style, StyleName } from './VideoStyle.svelte';
+import type { Category, Style, StyleName, StylesData } from './VideoStyle.svelte';
 import QPCFontProvider from '$lib/services/FontProvider';
 import MinimalQuranProvider from '$lib/services/MinimalQuranProvider';
 import IndopakQuranProvider from '$lib/services/IndopakQuranProvider';
@@ -442,8 +442,8 @@ export class SubtitleClip extends ClipWithTranslation {
 		if (!this.alignmentMetadata) return;
 
 		this.alignmentMetadata = null;
-		const currentContext = globalState.getSubtitlesEditorState.segmentationContext;
-		globalState.getSubtitlesEditorState.segmentationContext = {
+		const currentContext = globalState.currentProject!.content.segmentationContext;
+		globalState.currentProject!.content.segmentationContext = {
 			...currentContext,
 			audioId: null,
 			alignedSegments: []
@@ -491,7 +491,10 @@ export class SubtitleClip extends ClipWithTranslation {
 	 * @param {StyleName} styleId Identifiant du style à résoudre.
 	 * @returns {string | number | boolean} Valeur locale ou globale du style.
 	 */
-	private getEffectiveArabicStyleValue(styleId: StyleName, time?: number): string | number | boolean {
+	private getEffectiveArabicStyleValue(
+		styleId: StyleName,
+		time?: number
+	): string | number | boolean {
 		return (globalState.currentProject?.content.videoStyle
 			.getStylesOfTarget('arabic')
 			.getEffectiveValue(styleId, this.id, time) ??
@@ -504,16 +507,21 @@ export class SubtitleClip extends ClipWithTranslation {
 	 * @param {'before' | 'after'} position Position configurée du numéro.
 	 * @returns {number | string | null | undefined} Numéro ou plage à afficher, ou aucune valeur quand il doit être masqué ou chargé.
 	 */
-	getTranslationVerseNumber(position: 'before' | 'after', time?: number): number | string | null | undefined {
-		const riwayah = this.getEffectiveArabicStyleValue('riwayah', time);
+	getTranslationVerseNumber(
+		position: 'before' | 'after',
+		time?: number,
+		riwayah = this.getEffectiveArabicStyleValue('riwayah', time)
+	): number | string | null | undefined {
 		return isNonHafsRiwayah(riwayah)
 			? RiwayahProvider.getTranslationVerseNumber(riwayah, this.surah, this.verse, position)
 			: this.verse;
 	}
 
-	getTextWithVerseNumber(text: string = this.text): string {
+	getTextWithVerseNumber(
+		text: string = this.text,
+		mushafStyle = globalState.getStyle('arabic', 'mushaf-style')?.value
+	): string {
 		if (this.isLastWordsOfVerse) {
-			const mushafStyle = globalState.getStyle('arabic', 'mushaf-style')?.value;
 			// Indopak may lack the ornamental verse-number glyph,
 			// so the number is rendered with Hafs in a nested span.
 			if (mushafStyle === 'Indopak')
@@ -537,8 +545,17 @@ export class SubtitleClip extends ClipWithTranslation {
 	 *
 	 * Le numéro de verset est renvoyé à part pour éviter de lui appliquer les styles inline.
 	 */
-	getArabicRenderParts(mode: 'editor' | 'preview' = 'editor', time?: number): ArabicRenderParts {
-		const verseNumbersEnabled = Boolean((time === undefined ? globalState.getStyle('arabic', 'show-verse-number').value : globalState.getVideoStyle.getStylesOfTarget('arabic').getEffectiveValue('show-verse-number', this.id, time)));
+	getArabicRenderParts(
+		mode: 'editor' | 'preview' = 'editor',
+		time?: number,
+		styles = globalState.currentProject?.content.videoStyle.getStylesOfTarget('arabic'),
+		fade?: number
+	): ArabicRenderParts {
+		const verseNumbersEnabled = Boolean(
+			time === undefined
+				? globalState.getStyle('arabic', 'show-verse-number')?.value
+				: styles?.getEffectiveValue('show-verse-number', this.id, time, fade)
+		);
 		const showVerseNumber = this.isLastWordsOfVerse && verseNumbersEnabled;
 
 		if (mode === 'editor') {
@@ -550,14 +567,18 @@ export class SubtitleClip extends ClipWithTranslation {
 		}
 
 		const fontFamily = String(
-			globalState.currentProject?.content.videoStyle
-				.getStylesOfTarget('arabic')
-				.getEffectiveValue('font-family', this.id, time) ??
-				globalState.getStyle('arabic', 'font-family')?.value ??
-				''
+			styles
+				? styles.getEffectiveValue('font-family', this.id, time, fade)
+				: globalState.getStyle('arabic', 'font-family')?.value
 		);
-		const mushafStyle = String((time === undefined ? globalState.getStyle('arabic', 'mushaf-style')?.value : globalState.getVideoStyle.getStylesOfTarget('arabic').getEffectiveValue('mushaf-style', this.id, time)) ?? 'Uthmani');
-		const riwayah = this.getEffectiveArabicStyleValue('riwayah', time);
+		const mushafStyle = String(
+			(time === undefined
+				? globalState.getStyle('arabic', 'mushaf-style')?.value
+				: styles?.getEffectiveValue('mushaf-style', this.id, time, fade)) ?? 'Uthmani'
+		);
+		const riwayah = styles
+			? styles.getEffectiveValue('riwayah', this.id, time, fade)
+			: globalState.getStyle('arabic', 'riwayah')?.value;
 		if (isNonHafsRiwayah(riwayah)) {
 			const riwayahSlice = RiwayahProvider.getVerseSlice(
 				riwayah,
@@ -645,19 +666,16 @@ export class SubtitleClip extends ClipWithTranslation {
 		};
 	}
 
-	override getText(): string {
-		// En fonction de la police d'écriture, renvoie le bon texte
-		const fontFamily = String(
-			globalState.currentProject?.content.videoStyle
-				.getStylesOfTarget('arabic')
-				.getEffectiveValue('font-family', this.id) ??
-				globalState.getStyle('arabic', 'font-family')?.value ??
-				''
-		);
-		const mushafStyle = String(globalState.getStyle('arabic', 'mushaf-style')?.value ?? 'Uthmani');
-		const riwayah = this.getEffectiveArabicStyleValue('riwayah');
+	override getText(
+		time?: number,
+		styles = globalState.currentProject?.content.videoStyle.getStylesOfTarget('arabic'),
+		fade?: number
+	): string {
+		const fontFamily = String(styles?.getEffectiveValue('font-family', this.id, time, fade));
+		const mushafStyle = String(styles?.findStyle('mushaf-style')?.value ?? 'Uthmani');
+		const riwayah = styles?.getEffectiveValue('riwayah', this.id, time, fade);
 		if (isNonHafsRiwayah(riwayah)) {
-			const showVerseNumbers = Boolean(globalState.getStyle('arabic', 'show-verse-number').value);
+			const showVerseNumbers = Boolean(styles?.findStyle('show-verse-number')?.value);
 			const riwayahSlice = RiwayahProvider.getVerseSlice(
 				riwayah,
 				this.surah,
@@ -667,7 +685,7 @@ export class SubtitleClip extends ClipWithTranslation {
 				showVerseNumbers
 			);
 			if (riwayahSlice) return riwayahSlice.text + riwayahSlice.suffix;
-			return showVerseNumbers ? this.getTextWithVerseNumber(this.text) : this.text;
+			return showVerseNumbers ? this.getTextWithVerseNumber(this.text, mushafStyle) : this.text;
 		}
 
 		if (mushafStyle === 'Minimal Quran') {
@@ -678,8 +696,8 @@ export class SubtitleClip extends ClipWithTranslation {
 					this.startWordIndex,
 					this.endWordIndex
 				) ?? this.text;
-			return globalState.getStyle('arabic', 'show-verse-number').value
-				? this.getTextWithVerseNumber(minimalText)
+			return styles?.findStyle('show-verse-number')?.value
+				? this.getTextWithVerseNumber(minimalText, mushafStyle)
 				: minimalText;
 		}
 
@@ -698,8 +716,8 @@ export class SubtitleClip extends ClipWithTranslation {
 						) ?? this.text)
 					: this.text;
 
-			if (globalState.getStyle('arabic', 'show-verse-number').value)
-				return this.getTextWithVerseNumber(baseText);
+			if (styles?.findStyle('show-verse-number')?.value)
+				return this.getTextWithVerseNumber(baseText, mushafStyle);
 			else return baseText;
 		}
 
@@ -712,7 +730,7 @@ export class SubtitleClip extends ClipWithTranslation {
 			this.verse,
 			this.startWordIndex,
 			this.endWordIndex,
-			this.isLastWordsOfVerse,
+			this.isLastWordsOfVerse && Boolean(styles?.findStyle('show-verse-number')?.value),
 			qpcVersion
 		);
 	}
@@ -1015,34 +1033,25 @@ export class PredefinedSubtitleClip extends ClipWithTranslation {
 	 * Retourne le texte du clip en fonction de la police d'ecriture
 	 * @returns Le texte du clip
 	 */
-	override getText(time?: number): string {
+	override getText(
+		time?: number,
+		styles:
+			| StylesData
+			| undefined = globalState.currentProject?.content.videoStyle.getStylesOfTarget('arabic'),
+		fade?: number
+	): string {
 		const canonicalType = this.getCanonicalType();
 		const basmalaStyle = String(
-			globalState.currentProject?.content.videoStyle
-				.getStylesOfTarget('arabic')
-				.getEffectiveValue('basmala-style', this.id, time) ?? 'current-font'
+			styles?.getEffectiveValue('basmala-style', this.id, time, fade) ?? 'current-font'
 		);
+		if (canonicalType === 'Basmala' && basmalaStyle !== 'current-font') return basmalaStyle;
 
-		if (canonicalType === 'Basmala' && basmalaStyle !== 'current-font') {
-			return basmalaStyle;
-		}
 		const istiadhaStyle = String(
-			globalState.currentProject?.content.videoStyle
-				.getStylesOfTarget('arabic')
-				.getEffectiveValue('istiadha-style', this.id, time) ?? 'current-font'
+			styles?.getEffectiveValue('istiadha-style', this.id, time, fade) ?? 'current-font'
 		);
-		if (canonicalType === "Isti'adha" && istiadhaStyle !== 'current-font') {
-			return istiadhaStyle;
-		}
+		if (canonicalType === "Isti'adha" && istiadhaStyle !== 'current-font') return istiadhaStyle;
 
-		// En fonction de la police d'ecriture, renvoie le bon texte
-		const fontFamily = String(
-			globalState.currentProject?.content.videoStyle
-				.getStylesOfTarget('arabic')
-				.getEffectiveValue('font-family', this.id, time) ??
-				globalState.getStyle('arabic', 'font-family')?.value ??
-				''
-		);
+		const fontFamily = String(styles?.getEffectiveValue('font-family', this.id, time, fade) ?? '');
 		const qpcVersion = fontFamily === 'QPC1' ? '1' : fontFamily === 'QPC2' ? '2' : null;
 
 		if (canonicalType === 'Sadaqa') {

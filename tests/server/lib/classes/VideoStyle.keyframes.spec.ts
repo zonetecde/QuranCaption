@@ -1,9 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
 import { Category, Style, StylesData, VideoStyle } from '$lib/classes/VideoStyle.svelte';
+import { isStyleInactive } from '$lib/components/projectEditor/tabs/styleEditor/styleDependencies';
 import { applyStyleMutation } from '$lib/services/StyleMutationService';
 
 describe('Style keyframes', () => {
+	it('keeps global-only controls independent of stale local overrides and keyframes', () => {
+		const visible = new Style({ id: 'show-surah-name', value: true });
+		const styles = new StylesData('global', [
+			new Category({ id: 'surah-name', styles: [visible] })
+		]);
+		styles.overrides[5] = { 'show-surah-name': false };
+		styles.overrideKeyframes[5] = { 'show-surah-name': [{ time: 100, value: false }] };
+		expect(styles.getEffectiveValue('show-surah-name', 5, 200, 0)).toBe(true);
+		expect(styles.getEffectiveVisibilityOpacity('show-surah-name', 5, 200, 0)).toBe(1);
+	});
+
 	it('keeps the base value until the first keyframe is reached', () => {
 		const style = new Style({ id: 'vertical-position', value: 10 });
 
@@ -146,5 +158,17 @@ describe('Style keyframes', () => {
 
 		expect(reopenedStyles.getEffectiveValue('font-size', undefined, 1500)).toBe(60);
 		expect(reopenedStyles.getEffectiveValue('font-size', 101, 2500)).toBe(70);
+	});
+});
+
+describe('Style control dependencies', () => {
+	it('preserves mixed selections and requires a WBW mapping for word controls', () => {
+		expect(isStyleInactive('global', 'overlay', 'overlay-color', () => [false, true], false)).toBe(
+			false
+		);
+		expect(isStyleInactive('global', 'overlay', 'overlay-color', () => [false], false)).toBe(true);
+		expect(isStyleInactive('fr', 'word-by-word-highlight', 'wbw-color', () => [true], true)).toBe(
+			true
+		);
 	});
 });

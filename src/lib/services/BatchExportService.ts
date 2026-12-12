@@ -11,6 +11,7 @@ import { globalState } from '$lib/runes/main.svelte';
 import { join } from '@tauri-apps/api/path';
 import { exists } from '@tauri-apps/plugin-fs';
 import Exporter, {
+	captureVideoOptions,
 	resolveProjectVideoExportRange,
 	type YouTubeChaptersChoice
 } from '$lib/classes/Exporter';
@@ -77,7 +78,7 @@ export interface BatchExportServiceOptions {
 	loadProject?: (projectId: number) => Promise<Project>;
 	saveProject?: (project: Project) => Promise<void>;
 	saveBatch?: (batch: Batch) => Promise<void>;
-	queueProject?: (project: Project, fileName: string, outputPath: string) => Promise<number>;
+	queueProject?: typeof Exporter.queueProjectVideo;
 	waitForExport?: (exportId: number, onProgress: (progress: number) => void) => Promise<void>;
 	pathExists?: (path: string) => Promise<boolean>;
 	saveTextFile?: (
@@ -364,6 +365,7 @@ export class BatchExportService {
 		includeNotReady: boolean = false,
 		exportOnlyRecitation: boolean = false
 	): Promise<BatchExportProgress> {
+		const options = captureVideoOptions();
 		const eligible = inspection
 			.filter(
 				(result) =>
@@ -414,12 +416,15 @@ export class BatchExportService {
 				const outputPath = await this.reserveOutputPath(
 					outputFolder,
 					sanitizeBatchExportFileName(
-						project.detail.generateExportFileName(project.projectEditorState.export, subtitleClips)
+						project.detail.generateExportFileName(
+							project.projectEditorState.export,
+							subtitleClips,
+							options.fileNameFormat
+						)
 					),
 					extension,
 					reservedPaths
 				);
-				const fileName = outputPath.split(/[/\\]/).at(-1)!;
 				item.export.outputPath = outputPath;
 				const exportProject = exportOnlyRecitation ? project.clone() : project;
 				if (exportOnlyRecitation) {
@@ -429,7 +434,7 @@ export class BatchExportService {
 					exportProject.projectEditorState.export.recitationMinimumSilenceMs =
 						DEFAULT_RECITATION_MINIMUM_SILENCE_MS;
 				}
-				const exportId = await this.queueProject(exportProject, fileName, outputPath);
+				const exportId = await this.queueProject(exportProject, outputPath, options);
 				await this.waitForExport(exportId, (progress) => {
 					item.export.progress = progress;
 					void this.persist(batch);

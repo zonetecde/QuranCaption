@@ -1,0 +1,256 @@
+/**
+ * Évalue les prérequis du contrôle sur toutes les cibles de la sélection.
+ * @param {string} target Cible des styles.
+ * @param {string} category Catégorie affichée.
+ * @param {string} id Identifiant du contrôle.
+ * @param {(key:string)=>unknown[]} values Valeurs effectives des clips sélectionnés.
+ * @param {boolean} missingWordTimings Le mode mot à mot manque de données.
+ * @returns {boolean} Vrai si le contrôle doit être masqué ou désactivé.
+ */
+export function isStyleInactive(
+	target: string,
+	category: string,
+	id: string,
+	values: (key: string) => unknown[],
+	missingWordTimings: boolean
+): boolean {
+	/** Une sélection mixte doit garder ses contrôles.
+	 * @param {string} key Identifiant du prérequis.
+	 * @returns {boolean} Au moins un clip l'active.
+	 */
+	const isFeatureEnabled = (key: string) => values(key).some(Boolean);
+	if (target !== 'global' && id !== 'show-subtitles' && !isFeatureEnabled('show-subtitles')) {
+		return true;
+	}
+
+	if (
+		target !== 'global' &&
+		[
+			'verse-number-color',
+			'verse-number-new-line',
+			'verse-number-format',
+			'verse-number-position',
+			'verse-number-numeral-system'
+		].includes(id) &&
+		!isFeatureEnabled('show-verse-number')
+	)
+		return true;
+
+	if (category === 'general') {
+		if (id === 'video-clip-transition-duration') {
+			return (
+				!isFeatureEnabled('video-clip-transition') ||
+				values('video-clip-transition').every((value) => value === 'none')
+			);
+		}
+		if (id === 'spacing') return !isFeatureEnabled('anti-collision');
+	}
+
+	if (category === 'overlay') {
+		if (
+			[
+				'video-frame-enable',
+				'video-frame-content-above',
+				'video-frame-color',
+				'video-frame-vertical-size',
+				'video-frame-horizontal-size',
+				'video-frame-radius',
+				'video-frame-softness'
+			].includes(id)
+		) {
+			return id !== 'video-frame-enable' && !isFeatureEnabled('video-frame-enable');
+		}
+		if (id !== 'overlay-enable' && !isFeatureEnabled('overlay-enable')) return true;
+		const overlayModes = values('background-overlay-mode').map(String);
+		if (
+			[
+				'background-overlay-fade-intensity',
+				'background-overlay-fade-coverage',
+				'background-overlay-fade-softness',
+				'background-overlay-fade-curve',
+				'background-overlay-fade-invert',
+				'background-overlay-fade-position-x',
+				'background-overlay-fade-position-y',
+				'background-overlay-fade-width',
+				'background-overlay-fade-height'
+			].includes(id) &&
+			overlayModes.every((value) => value === 'uniform')
+		)
+			return true;
+		if (
+			['background-overlay-fade-position-x', 'background-overlay-fade-position-y'].includes(id) &&
+			overlayModes.every((value) => value !== 'fade-vignette')
+		)
+			return true;
+		if (
+			['background-overlay-fade-width', 'background-overlay-fade-height'].includes(id) &&
+			overlayModes.every(
+				(value) =>
+					value !== 'fade-vignette' &&
+					value !== 'fade-four-corners' &&
+					!['fade-top-left', 'fade-top-right', 'fade-bottom-left', 'fade-bottom-right'].includes(
+						value
+					)
+			)
+		)
+			return true;
+	}
+
+	if (category === 'surah-name') {
+		if (id !== 'show-surah-name' && !isFeatureEnabled('show-surah-name')) return true;
+		if (
+			[
+				'surah-name-time-ranges',
+				'surah-name-time-appearance',
+				'surah-name-time-disappearance'
+			].includes(id) &&
+			isFeatureEnabled('surah-name-always-show')
+		)
+			return true;
+		if (
+			['surah-calligraphy-style', 'surah-size'].includes(id) &&
+			!isFeatureEnabled('surah-show-arabic')
+		)
+			return true;
+		if (
+			['surah-name-format', 'surah-latin-spacing'].includes(id) &&
+			!isFeatureEnabled('surah-show-latin')
+		)
+			return true;
+		if (
+			id === 'surah-latin-text-style' &&
+			!isFeatureEnabled('surah-show-arabic') &&
+			!isFeatureEnabled('surah-show-latin')
+		)
+			return true;
+	}
+
+	if (category === 'reciter-name') {
+		if (
+			id !== 'show-reciter-name' &&
+			id !== 'reciter-name' &&
+			!isFeatureEnabled('show-reciter-name')
+		)
+			return true;
+		if (
+			[
+				'reciter-name-time-ranges',
+				'reciter-name-time-appearance',
+				'reciter-name-time-disappearance'
+			].includes(id) &&
+			isFeatureEnabled('reciter-name-always-show')
+		)
+			return true;
+		if (id === 'reciter-size' && !isFeatureEnabled('reciter-show-arabic')) return true;
+		if (
+			['reciter-name-format', 'reciter-latin-spacing'].includes(id) &&
+			!isFeatureEnabled('reciter-show-latin')
+		)
+			return true;
+		if (
+			id === 'reciter-latin-text-style' &&
+			!isFeatureEnabled('reciter-show-arabic') &&
+			!isFeatureEnabled('reciter-show-latin')
+		)
+			return true;
+	}
+
+	if (category === 'ayah-container') {
+		if (id !== 'ayah-container-image' && !isFeatureEnabled('ayah-container-image')) return true;
+		if (
+			['ayah-container-time-ranges', 'time-appearance', 'time-disappearance'].includes(id) &&
+			isFeatureEnabled('always-show')
+		)
+			return true;
+	}
+
+	if (category === 'verse-number') {
+		return id !== 'show-verse-number' && !isFeatureEnabled('show-verse-number');
+	}
+
+	if (category === 'background') {
+		if (
+			!['background-enable', 'max-height', 'width'].includes(id) &&
+			!isFeatureEnabled('background-enable')
+		)
+			return true;
+		if (
+			['time-ranges', 'time-appearance', 'time-disappearance'].includes(id) &&
+			isFeatureEnabled('always-show')
+		)
+			return true;
+	}
+
+	const categoryEnablers: Record<string, string> = {
+		border: 'border-enable',
+		shadow: 'shadow-enable',
+		outline: 'outline-enable',
+		'text-glow': 'text-glow-enable',
+		'text-neon': 'text-neon-enable',
+		'line-background': 'line-background-enable'
+	};
+	const enabler = categoryEnablers[category];
+	if (enabler && id !== enabler && !isFeatureEnabled(enabler)) return true;
+
+	if (category === 'word-by-word-highlight') {
+		if (missingWordTimings) return true;
+
+		if (
+			isFeatureEnabled('wbw-show-current-word-only') &&
+			![
+				'wbw-show-current-word-only',
+				'wbw-current-word-custom-css',
+				'enable-wbw-current-word-opacity',
+				'wbw-current-word-opacity',
+				'enable-wbw-line-background',
+				'wbw-line-background-color',
+				'wbw-line-background-position',
+				'wbw-line-background-height',
+				'wbw-line-background-padding'
+			].includes(id)
+		)
+			return true;
+
+		if (id === 'wbw-current-word-opacity') {
+			return !isFeatureEnabled('enable-wbw-current-word-opacity');
+		}
+		if (id === 'wbw-color') {
+			return !isFeatureEnabled('enable-wbw-highlight');
+		}
+		if (id === 'wbw-persist-color') {
+			return ![
+				'enable-wbw-highlight',
+				'enable-wbw-underline',
+				'enable-wbw-glow',
+				'enable-wbw-background',
+				'enable-wbw-line-background',
+				'enable-wbw-current-word-opacity'
+			].some((styleId) => isFeatureEnabled(styleId));
+		}
+		if (id === 'wbw-bg-color') return !isFeatureEnabled('enable-wbw-background');
+		if (
+			[
+				'wbw-line-background-color',
+				'wbw-line-background-position',
+				'wbw-line-background-height',
+				'wbw-line-background-padding'
+			].includes(id)
+		) {
+			return !isFeatureEnabled('enable-wbw-line-background');
+		}
+		if (id === 'wbw-underline-thickness') {
+			return !isFeatureEnabled('enable-wbw-underline');
+		}
+		if (['wbw-glow-color', 'wbw-glow-blur'].includes(id)) {
+			return !isFeatureEnabled('enable-wbw-glow');
+		}
+		if (id === 'wbw-always-show-verse-number') {
+			return !isFeatureEnabled('wbw-reveal-on-recitation');
+		}
+		if (id === 'wbw-keep-specific-word-style') {
+			return !isFeatureEnabled('wbw-reveal-specific-word-style');
+		}
+	}
+
+	return false;
+}

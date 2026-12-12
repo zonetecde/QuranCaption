@@ -6,9 +6,15 @@ prévisualisation. Le code historique des captures DOM, PNG et plans TGA est dé
 
 ## De l'interface au fichier
 
-1. `src/lib/classes/Exporter.ts` prépare l'export. `src/lib/services/ExportService.ts` conserve une copie du
-   projet et les informations du travail. `src/routes/exporter/ExporterWorkspace.svelte`
-   les recharge, prépare les polices et construit `media`, `settings`, `captions` et `output`.
+1. `src/lib/classes/Exporter.ts` capture la révision demandée avant les attentes asynchrones.
+   Le nom et le chemin validés restent liés à cette demande. Les plages d'un même export
+   partent de la même copie. Le lot appelle `queueProjectVideo` avec le projet et le chemin
+   réservés pour chaque entrée. `ExportService` écrit la copie V4 dans le dossier des exports
+   et conserve les préférences d'encodage avec le travail. `ExporterWorkspace.svelte` recharge
+   cette copie sans installer de projet actif. Il précharge les variantes arabes des valeurs
+   de base, des surcharges et des images clés, puis construit `media`, `settings`, `captions`
+   et `output`. Les fichiers média restent référencés par chemin. Modifier ou retirer un fichier
+   source sur disque pendant le traitement peut donc affecter le résultat.
    Vérifier cette entrée aussi pour les lots. Les tests sous `tests/fixtures/v3/` documentent
    des comportements historiques.
 2. `output.ranges` contient les plages retenues après sélection, découpe des récitations et
@@ -57,7 +63,10 @@ Le moteur publie le fichier du cache privé via `publishFile`. La forme d'onde a
 
 ### Coordination des exports
 
-La file FIFO et le projet sérialisé sont communs. Sur desktop, la fenêtre d'export
+Toute vidéo passe par `processExportQueue` après inscription. Ce point d'entrée commun
+réserve le travail avant toute attente et vérifie de nouveau son état après l'écriture du
+moniteur. Il évite que deux demandes concurrentes remplacent le même coordinateur Android.
+Sur desktop, la fenêtre d'export
 transmet sa progression à la fenêtre propriétaire. Sur Android, `ExportHost.svelte`
 monte une iframe de même origine par travail pour isoler sa copie du projet. Le pont
 `platform/android/core.ts` utilise le canal Tauri de la WebView principale. L'hôte
@@ -70,6 +79,18 @@ intermédiaires de la liste sont regroupées sur 750 ms. Les états terminaux so
 immédiatement avec l'URI publiée pour l'ouverture et le partage. L'annulation système est
 vérifiée même quand la progression reste fixe. L'export d'images vers un dossier et la
 publication YouTube restent disponibles sur desktop.
+
+## Vérification de la préparation V4
+
+- Le test Node de `Exporter.spec.ts` simule le stockage Tauri et le lancement du coordinateur.
+  Il change le projet actif, le nom et le codec pendant l'attente, puis recharge le travail.
+  Il vérifie aussi la lecture d'un projet V4 dans une sauvegarde de lot au format externe 2.
+- Le test Chromium de `nativeCaptions.spec.ts` compare une page d'aperçu avec la scène
+  reconstruite après sérialisation JSON, édition de la source et fermeture du projet.
+  Il couvre l'arabe, la traduction française, leurs indices et temps WBW, une surcharge
+  locale et le fondu d'une image clé.
+- Ces essais s'arrêtent aux entrées de la commande de rendu. Ils ne mesurent ni la vitesse
+  du GPU ni les flux encodés sur appareil.
 
 ## État vérifié le 12 décembre 2026
 

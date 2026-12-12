@@ -19,7 +19,7 @@
 		getVisibleArabicSegments as getVisibleArabicSegmentsUtil,
 		isVisualMergeTargetMerged,
 		type OverlayTextSegment
-	} from './visualMergeOverlayUtils';
+	} from '$lib/render/visualMergeOverlayUtils';
 	import {
 		type WordByWordHighlightState,
 		getWordByWordHighlightState as computeWordByWordHighlightState,
@@ -32,7 +32,7 @@
 	import {
 		getDecorativeBracketCss,
 		getDecorativeBracketGlyphs
-	} from './helpers/decorativeBrackets';
+	} from '$lib/render/decorativeBrackets';
 	import {
 		getBackgroundHorizontalPaddingCss,
 		getExportCaptureLayoutCss

@@ -15,6 +15,7 @@
 	import StyleCategoryBlock from './StyleCategoryBlock.svelte';
 	import StyleEditorHeader from './StyleEditorHeader.svelte';
 	import { getVisibleCustomStyles } from './customContentStyleUtils';
+	import { isStyleInactive } from './styleDependencies';
 	import { isGlobalClipStyleId } from '$lib/classes/videoStyles/styleRuntime';
 	import type {
 		StyleControlGroup,
@@ -90,16 +91,14 @@
 	});
 
 	onMount(async () => {
-		// Assure la présence des nouveaux styles ajoutés par les updates.
-		await ProjectHistoryManager.ignoreAsync(() =>
-			globalState.getVideoStyle.ensureStylesSchemaUpToDate()
-		);
-
-		// S'il manque des styles à une traduction, on les ajoute.
-		for (const translation of globalState.getProjectTranslation.addedTranslationEditions) {
-			if (globalState.getVideoStyle.doesTargetStyleExist(translation.name)) continue;
-
-			await globalState.getVideoStyle.addStylesForEdition(translation);
+		const project = globalState.currentProject;
+		if (!project) return;
+		const { videoStyle, projectTranslation } = project.content;
+		await videoStyle.ensureStylesSchemaUpToDate(project.content);
+		for (const translation of projectTranslation.addedTranslationEditions) {
+			if (globalState.currentProject !== project) return;
+			if (!videoStyle.doesTargetStyleExist(translation.name))
+				await videoStyle.addStylesForEdition(translation);
 		}
 	});
 
@@ -522,246 +521,13 @@
 	 * @returns {boolean} `true` si le style dépend d'une fonctionnalité inactive.
 	 */
 	function isStyleInactiveByDependency(category: Category, style: Style): boolean {
-		const id = style.id;
-		const target = currentStyleTarget();
-
-		if (target !== 'global' && id !== 'show-subtitles' && !isFeatureEnabled('show-subtitles')) {
-			return true;
-		}
-
-		if (
-			target !== 'global' &&
-			[
-				'verse-number-color',
-				'verse-number-new-line',
-				'verse-number-format',
-				'verse-number-position',
-				'verse-number-numeral-system'
-			].includes(id) &&
-			!isFeatureEnabled('show-verse-number')
-		)
-			return true;
-
-		if (category.id === 'general') {
-			if (id === 'video-clip-transition-duration') {
-				return (
-					!isFeatureEnabled('video-clip-transition', category) ||
-					getEffectiveStyleValues('video-clip-transition', category).every(
-						(value) => value === 'none'
-					)
-				);
-			}
-			if (id === 'spacing') return !isFeatureEnabled('anti-collision', category);
-		}
-
-		if (category.id === 'overlay') {
-			if (
-				[
-					'video-frame-enable',
-					'video-frame-content-above',
-					'video-frame-color',
-					'video-frame-vertical-size',
-					'video-frame-horizontal-size',
-					'video-frame-radius',
-					'video-frame-softness'
-				].includes(id)
-			) {
-				return id !== 'video-frame-enable' && !isFeatureEnabled('video-frame-enable', category);
-			}
-			if (id !== 'overlay-enable' && !isFeatureEnabled('overlay-enable', category)) return true;
-			const overlayModes = getEffectiveStyleValues('background-overlay-mode', category).map(String);
-			if (
-				[
-					'background-overlay-fade-intensity',
-					'background-overlay-fade-coverage',
-					'background-overlay-fade-softness',
-					'background-overlay-fade-curve',
-					'background-overlay-fade-invert',
-					'background-overlay-fade-position-x',
-					'background-overlay-fade-position-y',
-					'background-overlay-fade-width',
-					'background-overlay-fade-height'
-				].includes(id) &&
-				overlayModes.every((value) => value === 'uniform')
-			)
-				return true;
-			if (
-				['background-overlay-fade-position-x', 'background-overlay-fade-position-y'].includes(id) &&
-				overlayModes.every((value) => value !== 'fade-vignette')
-			)
-				return true;
-			if (
-				['background-overlay-fade-width', 'background-overlay-fade-height'].includes(id) &&
-				overlayModes.every(
-					(value) =>
-						value !== 'fade-vignette' &&
-						value !== 'fade-four-corners' &&
-						!['fade-top-left', 'fade-top-right', 'fade-bottom-left', 'fade-bottom-right'].includes(
-							value
-						)
-				)
-			)
-				return true;
-		}
-
-		if (category.id === 'surah-name') {
-			if (id !== 'show-surah-name' && !isFeatureEnabled('show-surah-name', category)) return true;
-			if (
-				[
-					'surah-name-time-ranges',
-					'surah-name-time-appearance',
-					'surah-name-time-disappearance'
-				].includes(id) &&
-				isFeatureEnabled('surah-name-always-show', category)
-			)
-				return true;
-			if (
-				['surah-calligraphy-style', 'surah-size'].includes(id) &&
-				!isFeatureEnabled('surah-show-arabic', category)
-			)
-				return true;
-			if (
-				['surah-name-format', 'surah-latin-spacing'].includes(id) &&
-				!isFeatureEnabled('surah-show-latin', category)
-			)
-				return true;
-			if (
-				id === 'surah-latin-text-style' &&
-				!isFeatureEnabled('surah-show-arabic', category) &&
-				!isFeatureEnabled('surah-show-latin', category)
-			)
-				return true;
-		}
-
-		if (category.id === 'reciter-name') {
-			if (
-				id !== 'show-reciter-name' &&
-				id !== 'reciter-name' &&
-				!isFeatureEnabled('show-reciter-name', category)
-			)
-				return true;
-			if (
-				[
-					'reciter-name-time-ranges',
-					'reciter-name-time-appearance',
-					'reciter-name-time-disappearance'
-				].includes(id) &&
-				isFeatureEnabled('reciter-name-always-show', category)
-			)
-				return true;
-			if (id === 'reciter-size' && !isFeatureEnabled('reciter-show-arabic', category)) return true;
-			if (
-				['reciter-name-format', 'reciter-latin-spacing'].includes(id) &&
-				!isFeatureEnabled('reciter-show-latin', category)
-			)
-				return true;
-			if (
-				id === 'reciter-latin-text-style' &&
-				!isFeatureEnabled('reciter-show-arabic', category) &&
-				!isFeatureEnabled('reciter-show-latin', category)
-			)
-				return true;
-		}
-
-		if (category.id === 'ayah-container') {
-			if (id !== 'ayah-container-image' && !isFeatureEnabled('ayah-container-image', category))
-				return true;
-			if (
-				['ayah-container-time-ranges', 'time-appearance', 'time-disappearance'].includes(id) &&
-				isFeatureEnabled('always-show', category)
-			)
-				return true;
-		}
-
-		if (category.id === 'verse-number') {
-			return id !== 'show-verse-number' && !isFeatureEnabled('show-verse-number', category);
-		}
-
-		if (category.id === 'background') {
-			if (
-				!['background-enable', 'max-height', 'width'].includes(id) &&
-				!isFeatureEnabled('background-enable', category)
-			)
-				return true;
-			if (
-				['time-ranges', 'time-appearance', 'time-disappearance'].includes(id) &&
-				isFeatureEnabled('always-show', category)
-			)
-				return true;
-		}
-
-		const categoryEnablers: Record<string, string> = {
-			border: 'border-enable',
-			shadow: 'shadow-enable',
-			outline: 'outline-enable',
-			'text-glow': 'text-glow-enable',
-			'text-neon': 'text-neon-enable',
-			'line-background': 'line-background-enable'
-		};
-		const enabler = categoryEnablers[category.id];
-		if (enabler && id !== enabler && !isFeatureEnabled(enabler, category)) return true;
-
-		if (category.id === 'word-by-word-highlight') {
-			if (getWordByWordHintTarget()) return true;
-
-			if (
-				isFeatureEnabled('wbw-show-current-word-only', category) &&
-				![
-					'wbw-show-current-word-only',
-					'wbw-current-word-custom-css',
-					'enable-wbw-current-word-opacity',
-					'wbw-current-word-opacity',
-					'enable-wbw-line-background',
-					'wbw-line-background-color',
-					'wbw-line-background-position',
-					'wbw-line-background-height',
-					'wbw-line-background-padding'
-				].includes(id)
-			)
-				return true;
-
-			if (id === 'wbw-current-word-opacity') {
-				return !isFeatureEnabled('enable-wbw-current-word-opacity', category);
-			}
-			if (id === 'wbw-color') {
-				return !isFeatureEnabled('enable-wbw-highlight', category);
-			}
-			if (id === 'wbw-persist-color') {
-				return ![
-					'enable-wbw-highlight',
-					'enable-wbw-underline',
-					'enable-wbw-glow',
-					'enable-wbw-background',
-					'enable-wbw-line-background',
-					'enable-wbw-current-word-opacity'
-				].some((styleId) => isFeatureEnabled(styleId, category));
-			}
-			if (id === 'wbw-bg-color') return !isFeatureEnabled('enable-wbw-background', category);
-			if (
-				[
-					'wbw-line-background-color',
-					'wbw-line-background-position',
-					'wbw-line-background-height',
-					'wbw-line-background-padding'
-				].includes(id)
-			) {
-				return !isFeatureEnabled('enable-wbw-line-background', category);
-			}
-			if (id === 'wbw-underline-thickness') {
-				return !isFeatureEnabled('enable-wbw-underline', category);
-			}
-			if (['wbw-glow-color', 'wbw-glow-blur'].includes(id)) {
-				return !isFeatureEnabled('enable-wbw-glow', category);
-			}
-			if (id === 'wbw-always-show-verse-number') {
-				return !isFeatureEnabled('wbw-reveal-on-recitation', category);
-			}
-			if (id === 'wbw-keep-specific-word-style') {
-				return !isFeatureEnabled('wbw-reveal-specific-word-style', category);
-			}
-		}
-
-		return false;
+		return isStyleInactive(
+			currentStyleTarget(),
+			category.id,
+			style.id,
+			(key) => getEffectiveStyleValues(key, category),
+			category.id === 'word-by-word-highlight' && getWordByWordHintTarget() !== null
+		);
 	}
 
 	/**
@@ -961,11 +727,7 @@
 	{#if presetLibraryOpen}
 		<PresetLibrary onBack={closePresetLibrary} />
 	{:else}
-		<div
-			class="settings-content"
-			bind:this={compactContainer}
-			onscroll={rememberPosition}
-		>
+		<div class="settings-content" bind:this={compactContainer} onscroll={rememberPosition}>
 			<StyleEditorHeader panels={stylePanels()} {openPresetLibrary} {getPanelLabel} {selectPanel} />
 			<div
 				class="style-settings-scroll flex-1 min-h-0 overflow-y-auto px-3 py-3 max-lg:px-2"

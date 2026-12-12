@@ -7,8 +7,8 @@
 
 <script lang="ts">
 	import { invoke } from '@tauri-apps/api/core';
-	import { nativeCaptions } from './nativeCaptions';
-	import { nativeMedia, nativeSettings } from './nativeProject';
+	import { nativeCaptions } from '$lib/render/nativeCaptions';
+	import { nativeMedia, nativeSettings } from '$lib/render/nativeProject';
 	import { onMount, untrack } from 'svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	let { speed }: { speed: number } = $props();
@@ -22,20 +22,25 @@
 	// Prépare la suite avant la fin du passage pour garder une lecture continue.
 	let captionData = $derived.by(() => {
 		if (page === undefined) return '';
-		const captions = nativeCaptions(30, [page - 3000, page + PAGE_MS + 3000]);
+		void globalState.getTimelineState.previewRefreshToken;
+		const captions = nativeCaptions(globalState.currentProject!, 30, [
+			page - 3000,
+			page + PAGE_MS + 3000
+		]);
 		// Les éléments personnalisés sont rendus dans la surface, hors du DOM.
 		const library = globalState.presetLibrary;
 		if (library?.isGeneratingPreview) {
 			for (const caption of captions) {
-				caption.rows = caption.rows.filter(({ id }) =>
-					!id.startsWith('custom:') || library.includedCustomClipIds.has(Number(id.slice(7)))
+				caption.rows = caption.rows.filter(
+					({ id }) =>
+						!id.startsWith('custom:') || library.includedCustomClipIds.has(Number(id.slice(7)))
 				);
 			}
 		}
 		return JSON.stringify(captions);
 	});
-	let projectMedia = $derived(JSON.stringify(nativeMedia()));
-	let settings = $derived(nativeSettings());
+	let projectMedia = $derived(JSON.stringify(nativeMedia(globalState.currentProject!)));
+	let settings = $derived(nativeSettings(globalState.currentProject!));
 
 	$effect(() => {
 		const media = JSON.parse(projectMedia);

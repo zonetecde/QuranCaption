@@ -37,7 +37,7 @@ vi.mock(
 );
 
 const captionLayers = vi.hoisted(() => [] as string[]);
-vi.mock('$lib/components/projectEditor/videoPreview/nativeCaptions', () => ({
+vi.mock('$lib/render/nativeCaptions', () => ({
 	nativeCaptions: () =>
 		captionLayers.length ? [{ rows: captionLayers.map((id) => ({ id })) }] : []
 }));

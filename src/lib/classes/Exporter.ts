@@ -21,6 +21,8 @@ import IndopakQuranProvider from '$lib/services/IndopakQuranProvider';
 import type { BackgroundThrottlingPolicy } from '@tauri-apps/api/window';
 import Exportation, { ExportKind, ExportState } from './Exportation.svelte';
 import type { Project } from './Project';
+import { encodeProject } from '$lib/editor/projectFile';
+import { VerseTranslation } from './Translation.svelte';
 import { ProjectService } from '$lib/services/ProjectService';
 import ModalManager from '$lib/components/modals/ModalManager';
 import { BatchService } from '$lib/services/BatchService';
@@ -287,6 +289,38 @@ export function resolveProjectVideoExportRange(
 	return [0, audioDuration];
 }
 
+/**
+ * Capture uniquement les préférences utilisées par l'encodeur.
+ * @returns {Exportation['preferences']} Options indépendantes des réglages futurs.
+ */
+function capturePreferences(): Exportation['preferences'] {
+	const settings = globalState.settings?.exportSettings;
+	if (!settings) return;
+	const {
+		videoCodec,
+		performanceProfile,
+		includeQuranCaptionPromotion,
+		quranCaptionPromotionPosition
+	} = settings;
+	return {
+		videoCodec,
+		performanceProfile,
+		includeQuranCaptionPromotion,
+		quranCaptionPromotionPosition
+	};
+}
+
+/** Fige les options communes à toutes les vidéos de la demande.
+ * @returns {object} Réglages d'encodage, arrière-plans et modèle de nommage.
+ */
+export function captureVideoOptions() {
+	return {
+		preferences: capturePreferences(),
+		randomBackgroundFolder: globalState.settings?.exportSettings.randomBackgroundFolder ?? '',
+		fileNameFormat: globalState.settings?.defaultValuesSettings.exportFileNameFormat ?? ''
+	};
+}
+
 export default class Exporter {
 	/** Demande au premier export le droit de publier la progression Android.
 	 * @returns {Promise<void>} Fin de la demande.
@@ -369,7 +403,8 @@ export default class Exporter {
 			nextExport.totalCaptureFrames = null;
 			await ExportService.saveExports();
 
-			await Exporter.openExportWindow(nextExport.exportId.toString());
+			if (nextExport.currentState === ExportState.Initializing)
+				await Exporter.openExportWindow(nextExport.exportId.toString());
 		} catch (error) {
 			console.error('Unable to start next pending export:', error);
 			if (nextExport && nextExport.currentState === ExportState.Initializing) {
@@ -422,10 +457,13 @@ export default class Exporter {
 	 * Exporte le projet sous forme de sous-titres
 	 */
 	static async exportSubtitles() {
-		const es = globalState.settings!.subtitleExportSettings;
+		const project = globalState.currentProject!.clone();
+		const { videoStyle, timeline, projectTranslation } = project.content;
+		const clips = timeline.getFirstTrack(TrackType.Subtitle).clips;
+		const es = { ...globalState.settings!.subtitleExportSettings };
 		const projectTargets = new Set([
 			'arabic',
-			...globalState.getProjectTranslation.addedTranslationEditions.map((edition) => edition.name)
+			...projectTranslation.addedTranslationEditions.map((edition) => edition.name)
 		]);
 
 		const settings = {
@@ -433,11 +471,11 @@ export default class Exporter {
 			includedTargets: Object.entries(es.includedTarget)
 				.filter(([target, included]) => included && projectTargets.has(target))
 				.map(([target]) => target),
-			exportVerseNumbers: es.exportVerseNumbers
+			exportVerseNumbers: { ...es.exportVerseNumbers }
 		};
 
-		const mushafStyle = globalState.getStyle('arabic', 'mushaf-style')?.value;
-		const arabicStyles = globalState.getVideoStyle.getStylesOfTarget('arabic');
+		const mushafStyle = videoStyle.getStylesOfTarget('arabic').findStyle('mushaf-style')?.value;
+		const arabicStyles = videoStyle.getStylesOfTarget('arabic');
 		const riwayat = new Set([
 			arabicStyles.findStyle('riwayah')?.value,
 			...Object.values(arabicStyles.overrides).map((override) => override.riwayah)
@@ -449,7 +487,7 @@ export default class Exporter {
 			if (mushafStyle === 'Minimal Quran') await MinimalQuranProvider.prefetch();
 			if (mushafStyle === 'Indopak') {
 				await IndopakQuranProvider.prefetch(
-					globalState.getSubtitleTrack.clips
+					clips
 						.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip)
 						.map((clip) => clip.surah)
 				);
@@ -462,15 +500,9 @@ export default class Exporter {
 			text: string;
 		}[] = [];
 
-		// Sauvegarde les styles pour les restaurer après l'export
-		let originalFontFamily: string | null = null;
-		const originalShowVerseNumbers: { target: string; value: boolean }[] = [];
-
-		// Synchronise les styles avec les paramètres d'export avant la boucle,
-		// car getText() se base sur les styles (font-family, show-verse-number)
-		// qui peuvent être désynchronisés des paramètres d'export.
+		// Seule la copie exportée reçoit les réglages SRT/VTT.
 		if (settings.includedTargets.includes('arabic')) {
-			const fontStyle = globalState.getStyle('arabic', 'font-family')!;
+			const fontStyle = arabicStyles.findStyle('font-family')!;
 			const exportFontFamily =
 				es.arabicTextFormat === 'Plain' &&
 				(fontStyle.value === 'QPC1' || fontStyle.value === 'QPC2')
@@ -478,22 +510,12 @@ export default class Exporter {
 					: es.arabicTextFormat === 'Plain'
 						? (fontStyle.value as string)
 						: `QPC${es.arabicTextFormat[1]}`;
-			if (fontStyle.value !== exportFontFamily) {
-				originalFontFamily = fontStyle.value as string;
-				fontStyle.value = exportFontFamily;
-			}
+			fontStyle.value = exportFontFamily;
+			const showVerseStyle = arabicStyles.findStyle('show-verse-number');
+			if (showVerseStyle) showVerseStyle.value = Boolean(settings.exportVerseNumbers.arabic);
 		}
 
-		for (const target of settings.includedTargets) {
-			const showVerseStyle = globalState.getStyle(target, 'show-verse-number');
-			const desiredShowVerse = Boolean(es.exportVerseNumbers[target]);
-			if (showVerseStyle && showVerseStyle.value !== desiredShowVerse) {
-				originalShowVerseNumbers.push({ target, value: showVerseStyle.value as boolean });
-				showVerseStyle.value = desiredShowVerse;
-			}
-		}
-
-		for (const subtitle of globalState.getSubtitleTrack.clips) {
+		for (const subtitle of clips) {
 			// Skip les clips silencieux ou sans texte
 			if (!(subtitle instanceof SubtitleClip || subtitle instanceof PredefinedSubtitleClip))
 				continue;
@@ -505,12 +527,24 @@ export default class Exporter {
 
 			for (const target of settings.includedTargets) {
 				if (target === 'arabic') {
-					text += subtitle.getText();
+					text += subtitle.getText(startTime, arabicStyles, 0);
 				} else {
-					if (subtitle instanceof SubtitleClip)
-						text += subtitle.getTranslation(target).getText(target, subtitle);
-					else if (subtitle instanceof PredefinedSubtitleClip)
-						text += subtitle.getTranslation(target).getText(); // Pas de numéro de verset, donc getText() suffit
+					const translation = subtitle.getTranslation(target);
+					if (subtitle instanceof SubtitleClip && translation instanceof VerseTranslation) {
+						const {
+							prefix,
+							text: translated,
+							suffix
+						} = translation.getFormattedTextParts(
+							target,
+							subtitle,
+							startTime,
+							videoStyle,
+							0,
+							Boolean(settings.exportVerseNumbers[target])
+						);
+						text += prefix + translated + suffix;
+					} else text += translation?.getText() ?? '';
 				}
 
 				text += '\n';
@@ -523,20 +557,12 @@ export default class Exporter {
 			});
 		}
 
-		// Restaure les styles modifiés
-		if (originalFontFamily !== null) {
-			globalState.getStyle('arabic', 'font-family')!.value = originalFontFamily;
-		}
-		for (const { target, value } of originalShowVerseNumbers) {
-			globalState.getStyle(target, 'show-verse-number')!.value = value;
-		}
-
 		const fileContent = SubtitleFileContentGenerator.generateSubtitleFile(
 			subtitles,
 			settings.format
 		);
 
-		const projectName = ExportFileService.getProjectNameForFile();
+		const projectName = ExportFileService.getProjectNameForFile(project);
 		const extension = settings.format.toLowerCase();
 		const customFileName = es.customFileName.trim().replace(/[/\\:*?"<>|]/g, '_');
 		const fileName = customFileName
@@ -558,8 +584,8 @@ export default class Exporter {
 			return;
 		}
 
-		const json = JSON.stringify(projectData, null, 2);
-		const projectName = ExportFileService.getProjectNameForFile();
+		const json = JSON.stringify(encodeProject(projectData), null, 2);
+		const projectName = ExportFileService.getProjectNameForFile(projectData);
 		const fileName = `qurancaption_project_${projectName}.json`;
 		await ExportFileService.saveTextFile(fileName, json, 'Project data');
 	}
@@ -570,7 +596,7 @@ export default class Exporter {
 	 * @returns {Promise<void>} Promesse résolue lorsque le paquet est enregistré.
 	 */
 	static async exportProjectPackage(project?: Project | null): Promise<void> {
-		const projectData = project || globalState.currentProject;
+		const projectData = (project ?? globalState.currentProject)?.clone();
 
 		if (!projectData) {
 			console.error('No project data available for package export.');
@@ -643,7 +669,11 @@ export default class Exporter {
 					endWordIndex: clip.endWordIndex,
 					wordCount: Math.max(0, clip.endWordIndex - clip.startWordIndex + 1),
 					arabicText: clip.text,
-					displayText: clip.getText(),
+					displayText: clip.getText(
+						clip.startTime,
+						projectData.content.videoStyle?.getStylesOfTarget('arabic'),
+						0
+					),
 					isFullVerse: clip.isFullVerse,
 					isLastWordsOfVerse: clip.isLastWordsOfVerse,
 					confidence: clip.confidence,
@@ -768,7 +798,7 @@ export default class Exporter {
 			`qurancaption_backup_${Date.now()}.json`,
 			JSON.stringify({
 				version: 2,
-				projects,
+				projects: projects.map(encodeProject),
 				batches: batches.map((batch) => batch.toJSON())
 			}),
 			get(LL).settings.projectBackup()
@@ -787,7 +817,11 @@ export default class Exporter {
 		);
 		await ExportFileService.saveTextFile(
 			`qurancaption_batch_${batch.id}_${Date.now()}.json`,
-			JSON.stringify({ version: 2, projects, batches: [batch.toJSON()] }),
+			JSON.stringify({
+				version: 2,
+				projects: projects.map(encodeProject),
+				batches: [batch.toJSON()]
+			}),
 			get(LL).settings.projectBackup()
 		);
 	}
@@ -925,21 +959,21 @@ export default class Exporter {
 	 * @returns {Promise<void>} Promesse résolue après l'écriture du fichier.
 	 */
 	static async exportYtbChapters(): Promise<void> {
-		const choice = globalState.getExportState.ytbChaptersChoice;
+		const project = globalState.currentProject!.clone();
+		const state = project.projectEditorState.export;
+		const choice = state.ytbChaptersChoice;
 		const result = await Exporter.generateYouTubeChapters(
-			globalState.currentProject!,
+			project,
 			choice,
-			globalState.getExportState.exportOnlyRecitation
+			state.exportOnlyRecitation
 		);
 		if (result.chapterCount === 0) {
 			console.error('No subtitle clips available for export.');
 			return;
 		}
 
-		const projectName = ExportFileService.getProjectNameForFile();
-		const customFileName = globalState.getExportState.customFileName
-			.trim()
-			.replace(/[/\\:*?"<>|]/g, '_');
+		const projectName = ExportFileService.getProjectNameForFile(project);
+		const customFileName = state.customFileName.trim().replace(/[/\\:*?"<>|]/g, '_');
 		const fileName = customFileName
 			? `${customFileName}.txt`
 			: `qurancaption_chapters_${projectName}.txt`;
@@ -1024,18 +1058,19 @@ export default class Exporter {
 	static async exportImages(): Promise<void> {
 		const sourceProject = globalState.currentProject!;
 		const project = sourceProject.clone();
+		const preferences = capturePreferences();
 		const exportId = Utilities.randomId().toString();
 		project.detail.id = Number(exportId);
 		const folderName = `${ExportFileService.getProjectNameForFile(project)}_images_${exportId}`;
 		const folderPath = await join(await ExportService.getExportFolder(), folderName);
 		await ExportService.saveProject(project);
-		await ExportService.addExport(project, 'stable', {
-			finalFileName: folderName,
+		await ExportService.addExport(project, {
 			finalFilePath: folderPath,
 			exportKind: ExportKind.Image,
 			exportLabel: (
 				get(LL).export as unknown as { imageExportOption: () => string }
 			).imageExportOption(),
+			preferences,
 			sourceProjectId: sourceProject.detail.id
 		});
 		globalState.uiState.showExportMonitor = true;
@@ -1047,6 +1082,9 @@ export default class Exporter {
 	 * Exporte le projet sous forme de vidéo.
 	 */
 	static async exportVideo() {
+		const sourceProject = globalState.currentProject!;
+		const project = sourceProject.clone();
+		const options = captureVideoOptions();
 		const videoExtension = globalState.getExportState.exportWithoutBackground
 			? globalState.getExportState.transparentExportFormat === 'webm_vp9_alpha'
 				? 'webm'
@@ -1054,7 +1092,9 @@ export default class Exporter {
 			: 'mp4';
 		const exportFileName =
 			globalState.currentProject!.detail.generateExportFileName() + '.' + videoExtension;
-		const exportFilePath = await join(await ExportService.getExportFolder(), exportFileName);
+		const exportFilePath = await ExportService.constrainFilePathLength(
+			await join(await ExportService.getExportFolder(), exportFileName)
+		);
 		const allowOverwrite = !isAndroid && (await exists(exportFilePath));
 		if (allowOverwrite) {
 			const confirmOverwrite = await ModalManager.confirmModal(
@@ -1069,24 +1109,18 @@ export default class Exporter {
 		// Génère un ID d'export unique.
 		const exportId = Utilities.randomId().toString();
 		if (isAndroid) await Exporter.requestExportNotificationPermission();
-		const shouldQueue =
-			Exporter.hasActiveVideoExport() || Exporter.getNextPendingVideoExport() !== undefined;
 
-		// Fait une copie du projet à l'état actuelle
-		const sourceProject = globalState.currentProject!;
-		const project = sourceProject.clone();
-		await prepareRandomBackgroundProject(
-			project,
-			globalState.settings?.exportSettings.randomBackgroundFolder ?? ''
-		);
+		await prepareRandomBackgroundProject(project, options.randomBackgroundFolder);
 		project.detail.id = Number(exportId); // L'ID du projet est l'ID d'export
 
 		// Créer le fichier du projet dans le dossier Export afin que l'Exporter le récupère
 		await ExportService.saveProject(project);
 
 		// Ajoute à la liste des exports en cours
-		await ExportService.addExport(project, shouldQueue ? 'recording' : 'stable', {
+		await ExportService.addExport(project, {
+			finalFilePath: exportFilePath,
 			allowOverwrite,
+			preferences: options.preferences,
 			sourceProjectId: sourceProject.detail.id
 		});
 
@@ -1097,9 +1131,7 @@ export default class Exporter {
 		// le progrès des projets en cours d'exportation
 		Exporter.ensureBackgroundWorkersStarted();
 
-		if (!shouldQueue) {
-			await Exporter.openExportWindow(exportId);
-		}
+		await Exporter.processExportQueue();
 	}
 
 	/**
@@ -1112,16 +1144,19 @@ export default class Exporter {
 		sourceProject: Project,
 		ranges: ReadonlyArray<{ startTime: number; endTime: number }>
 	): Promise<void> {
-		const videoExtension = sourceProject.projectEditorState.export.exportWithoutBackground
-			? sourceProject.projectEditorState.export.transparentExportFormat === 'webm_vp9_alpha'
+		const revision = sourceProject.clone();
+		const options = captureVideoOptions();
+		const requestedRanges = ranges.map(({ startTime, endTime }) => ({ startTime, endTime }));
+		const videoExtension = revision.projectEditorState.export.exportWithoutBackground
+			? revision.projectEditorState.export.transparentExportFormat === 'webm_vp9_alpha'
 				? 'webm'
 				: 'mov'
 			: 'mp4';
 		const exportFolder = await ExportService.getExportFolder();
 		const reservedPaths = new Set<string>();
 
-		for (const range of ranges) {
-			const project = sourceProject.clone();
+		for (const range of requestedRanges) {
+			const project = revision.clone();
 			project.projectEditorState.export.videoStartTime = range.startTime;
 			project.projectEditorState.export.videoEndTime = range.endTime;
 			const subtitleClips = project.content.timeline
@@ -1129,7 +1164,8 @@ export default class Exporter {
 				.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip);
 			const baseFileName = project.detail.generateExportFileName(
 				project.projectEditorState.export,
-				subtitleClips
+				subtitleClips,
+				options.fileNameFormat
 			);
 
 			let collisionSuffix = 0;
@@ -1143,31 +1179,27 @@ export default class Exporter {
 			} while (reservedPaths.has(filePath) || (await exists(filePath)));
 			reservedPaths.add(filePath);
 
-			await Exporter.queueProjectVideo(project, fileName, filePath);
+			await Exporter.queueProjectVideo(project, filePath, options);
 		}
 	}
 
 	/**
 	 * Ajoute un projet explicite à la queue vidéo existante sans modifier le projet courant.
 	 * @param {Project} sourceProject Projet sauvegardé contenant ses propres réglages d'export.
-	 * @param {string} finalFileName Nom final déjà sécurisé.
 	 * @param {string} finalFilePath Chemin final réservé sans écrasement.
+	 * @param {ReturnType<typeof captureVideoOptions>} options Paramètres fixés lors de la demande.
 	 * @returns {Promise<number>} Identifiant runtime visible dans l'Export Monitor.
 	 */
 	static async queueProjectVideo(
 		sourceProject: Project,
-		finalFileName: string,
-		finalFilePath: string
+		finalFilePath: string,
+		options = captureVideoOptions()
 	): Promise<number> {
+		const project = sourceProject.clone();
+		const exportLabel = project.detail.name;
 		const exportId = Utilities.randomId();
 		if (isAndroid) await Exporter.requestExportNotificationPermission();
-		const shouldQueue =
-			Exporter.hasActiveVideoExport() || Exporter.getNextPendingVideoExport() !== undefined;
-		const project = sourceProject.clone();
-		await prepareRandomBackgroundProject(
-			project,
-			globalState.settings?.exportSettings.randomBackgroundFolder ?? ''
-		);
+		await prepareRandomBackgroundProject(project, options.randomBackgroundFolder);
 		const exportSettings = project.projectEditorState.export;
 		const [videoStartTime, videoEndTime] = resolveProjectVideoExportRange(
 			exportSettings.videoStartTime,
@@ -1178,15 +1210,15 @@ export default class Exporter {
 		exportSettings.videoEndTime = videoEndTime;
 		project.detail.id = exportId;
 		await ExportService.saveProject(project);
-		await ExportService.addExport(project, shouldQueue ? 'recording' : 'stable', {
-			finalFileName,
+		await ExportService.addExport(project, {
 			finalFilePath,
-			exportLabel: sourceProject.detail.name,
+			exportLabel,
+			preferences: options.preferences,
 			sourceProjectId: sourceProject.detail.id
 		});
 		globalState.uiState.showExportMonitor = true;
 		Exporter.ensureBackgroundWorkersStarted();
-		if (!shouldQueue) await Exporter.openExportWindow(exportId.toString());
+		await Exporter.processExportQueue();
 		return exportId;
 	}
 }

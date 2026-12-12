@@ -21,7 +21,7 @@
 		hasSharedMergedTranslation,
 		isVisualMergeTargetMerged,
 		type OverlayTextSegment
-	} from './visualMergeOverlayUtils';
+	} from '$lib/render/visualMergeOverlayUtils';
 	import { getBackgroundHorizontalPaddingCss } from './helpers/overlayCss';
 	import type { SegmentationWordTimestamp } from '$lib/services/AutoSegmentation';
 	import {

@@ -5,13 +5,15 @@ import {
 	SilenceClip,
 	type Style,
 	SubtitleClip,
-	VerseRange
+	type VerseRange,
+	type Project
 } from '$lib/classes';
 import type { StyleName } from '$lib/classes/videoStyles/types';
 import { Quran } from '$lib/classes/Quran';
 import RecitersManager from '$lib/classes/Reciter';
-import { globalState } from '$lib/runes/main.svelte';
-import { getOverlayLayerZIndex } from '$lib/services/OverlayLayerService';
+import type { SubtitleTrack } from '$lib/classes/Track.svelte';
+import type { CustomClip } from '$lib/classes/Clip.svelte';
+
 import { getTimedOverlayRanges } from '$lib/services/TimedOverlayRanges';
 import { getDisplayedVerseNumber } from '$lib/services/VerseNumberTimeline';
 import {
@@ -21,6 +23,15 @@ import {
 	resolveQuranTextTags
 } from '$lib/services/QuranTextTagResolver.svelte';
 
+/** Références de la scène, calculées une fois par page ou par export. */
+export type SceneSource = {
+	project: Project;
+	subtitles: SubtitleTrack;
+	custom: CustomClip[];
+	bounds: VerseRange;
+	fade: number;
+	z: (id: string) => number;
+};
 type Decoration = {
 	id: string;
 	z: number;
@@ -31,28 +42,30 @@ type Decoration = {
 
 /**
  * Résout les sous-styles sans lire le curseur de la prévisualisation.
+ * @param {number} fade Durée de fondu des images clés.
  * @param {Style | undefined} style Composite du projet.
  * @param {number} time Temps absolu en millisecondes.
  * @returns {Record<string, unknown>} Valeurs effectives du composite.
  */
-function composite(style: Style | undefined, time: number): Record<string, unknown> {
+function composite(style: Style | undefined, time: number, fade: number): Record<string, unknown> {
 	const values: Record<string, unknown> = {
 		'line-height': 1.5,
 		'horizontal-text-alignment': 'center'
 	};
 	if (Array.isArray(style?.value)) {
-		for (const child of style.value as Style[]) values[child.id] = child.getValueAt(time);
+		for (const child of style.value as Style[]) values[child.id] = child.getValueAt(time, fade);
 	}
 	return values;
 }
 
 /**
  * Regroupe les parties contiguës du même verset et leurs silences, comme VerseNumber.svelte.
+ * @param {SceneSource} source Révision de la scène.
  * @param {number} time Temps absolu en millisecondes.
  * @returns {{surah:number,verse:number|string,ranges:number[][]} | undefined} Numéro et plage du fondu.
  */
-function verseRange(time: number) {
-	const track = globalState.getSubtitleTrack;
+function verseRange(source: SceneSource, time: number) {
+	const track = source.subtitles;
 	const clips = track.clips;
 	const current = track.getCurrentClip(time);
 	if (!current) return;
@@ -61,7 +74,12 @@ function verseRange(time: number) {
 	while (clips[pivot] instanceof SilenceClip) pivot--;
 	const anchor = clips[pivot];
 	if (!(anchor instanceof SubtitleClip) || anchor.surah <= 0 || anchor.verse <= 0) return;
-	const verse = getDisplayedVerseNumber(anchor, time);
+	const verse = getDisplayedVerseNumber(
+		anchor,
+		time,
+		source.project.content.videoStyle,
+		source.fade
+	);
 	if (verse === '') return;
 	const ranges = [[anchor.startTime, anchor.endTime]];
 	for (const direction of [-1, 1]) {
@@ -77,7 +95,8 @@ function verseRange(time: number) {
 			if (
 				!(candidate instanceof SubtitleClip) ||
 				candidate.surah !== anchor.surah ||
-				getDisplayedVerseNumber(candidate, time) !== verse
+				getDisplayedVerseNumber(candidate, time, source.project.content.videoStyle, source.fade) !==
+					verse
 			)
 				break;
 			if (direction > 0) ranges[0][1] = candidate.endTime;
@@ -90,6 +109,7 @@ function verseRange(time: number) {
 
 /**
  * Traduit les décorations V3 en calques natifs dans le repère logique du projet.
+ * @param {SceneSource} source Révision de la scène.
  * @param {number} time Temps absolu en millisecondes.
  * @param {SubtitleClip | PredefinedSubtitleClip | undefined} clip Sous-titre affiché.
  * @param {number} width Largeur logique en pixels.
@@ -97,16 +117,19 @@ function verseRange(time: number) {
  * @returns {Decoration[]} Calques avec leurs plages de visibilité et leur ordre V3.
  */
 export function nativeDecorations(
+	source: SceneSource,
 	time: number,
 	clip: SubtitleClip | PredefinedSubtitleClip | undefined,
 	width: number,
 	_height: number
 ): Decoration[] {
-	const global = globalState.getVideoStyle.getStylesOfTarget('global');
+	const { project, fade } = source;
+	const global = project.content.videoStyle.getStylesOfTarget('global');
 	/** Lit un réglage global. @param {StyleName} id Identifiant. @returns {string | number | boolean} Valeur au temps demandé. */
-	const value = (id: StyleName) => global.getEffectiveValue(id, undefined, time);
+	const value = (id: StyleName) => global.getEffectiveValue(id, undefined, time, fade);
 	/** Lit une visibilité animée. @param {StyleName} id Identifiant. @returns {number} Opacité de la bascule. */
-	const visible = (id: StyleName) => global.getEffectiveVisibilityOpacity(id, undefined, time);
+	const visible = (id: StyleName) =>
+		global.getEffectiveVisibilityOpacity(id, undefined, time, fade);
 	const rows: Decoration[] = [];
 	const linked = clip?.getAssociatedImagePath();
 	if (linked && clip)
@@ -143,8 +166,8 @@ export function nativeDecorations(
 			});
 	}
 
-	const reciter = RecitersManager.getReciterObject(globalState.currentProject!.detail.reciter);
-	const custom = (globalState.getCustomClipTrack?.clips ?? []).filter(
+	const reciter = RecitersManager.getReciterObject(project.detail.reciter);
+	const custom = source.custom.filter(
 		(c): c is CustomTextClip | CustomImageClip =>
 			c instanceof CustomTextClip || c instanceof CustomImageClip
 	);
@@ -156,9 +179,9 @@ export function nativeDecorations(
 		? 0
 		: clip instanceof SubtitleClip
 			? clip.surah
-			: globalState.getSubtitleTrack.getCurrentSurah(time);
+			: source.subtitles.getCurrentSurah(time);
 	const hasSurah = surah > 0 && surah <= 114;
-	const range = hasSurah ? VerseRange.getExportVerseRange().getRangeForSurah(surah) : undefined;
+	const range = hasSurah ? source.bounds.getRangeForSurah(surah) : undefined;
 	const tags = range
 		? {
 				surah,
@@ -168,7 +191,7 @@ export function nativeDecorations(
 				translation: getSurahTranslatedName(
 					surah,
 					getPreferredSurahTranslationLanguage(
-						globalState.getProjectTranslation.addedTranslationEditions
+						project.content.projectTranslation.addedTranslationEditions
 					)
 				),
 				translations: getSurahTranslationTagValues(surah)
@@ -179,7 +202,7 @@ export function nativeDecorations(
 		const show = visible(`show-${id}`);
 		if (!show && !global.findStyle(`show-${id}`)?.keyframes.length) continue;
 		if (kind === 'surah' ? !hasSurah : reciter.latin === 'not set') continue;
-		const z = getOverlayLayerZIndex(id);
+		const z = source.z(id);
 		const ranges = value(`${id}-always-show`)
 			? undefined
 			: getTimedOverlayRanges(
@@ -188,7 +211,7 @@ export function nativeDecorations(
 					value(`${id}-time-disappearance`)
 				).map((r) => [r.startTime, r.endTime]);
 		if (ranges?.length === 0) continue;
-		const styles = composite(global.findStyle(`${kind}-latin-text-style`), time);
+		const styles = composite(global.findStyle(`${kind}-latin-text-style`), time, fade);
 		const format = String(value(`${id}-format`));
 		const text =
 			kind === 'surah'
@@ -255,11 +278,11 @@ export function nativeDecorations(
 	const showNumber = visible('show-verse-number');
 	const number =
 		showNumber || global.findStyle('show-verse-number')?.keyframes.length
-			? verseRange(time)
+			? verseRange(source, time)
 			: undefined;
 	if (number) {
 		const id = 'verse-number';
-		const bounds = VerseRange.getExportVerseRange().getRangeForSurah(number.surah);
+		const bounds = source.bounds.getRangeForSurah(number.surah);
 		const format = String(value('verse-number-format'));
 		const text = resolveQuranTextTags(format, {
 			number: number.verse,
@@ -268,10 +291,10 @@ export function nativeDecorations(
 			minRange: bounds.verseStart,
 			maxRange: bounds.verseEnd
 		});
-		const styles = composite(global.findStyle('verse-number-text-style'), time);
+		const styles = composite(global.findStyle('verse-number-text-style'), time, fade);
 		rows.push({
 			id,
-			z: getOverlayLayerZIndex(id),
+			z: source.z(id),
 			runs: [{ text }],
 			ranges: number.ranges,
 			styles: {
@@ -288,48 +311,48 @@ export function nativeDecorations(
 		const category = item.category;
 		if (!category) continue;
 		const id = `custom:${item.id}`;
-		const ranges = category.getStyle('always-show')?.getValueAt(time)
+		const ranges = category.getStyle('always-show')?.getValueAt(time, fade)
 			? undefined
 			: item.getTimedOverlayRanges().map((r) => [r.startTime, r.endTime]);
 		if (ranges?.length === 0) continue;
 		if (item instanceof CustomImageClip) {
-			const bitmap = category.getStyle('filepath')?.getValueAt(time);
-			const under = !category.getStyle('above-overlay')?.getValueAt(time);
+			const bitmap = category.getStyle('filepath')?.getValueAt(time, fade);
+			const under = !category.getStyle('above-overlay')?.getValueAt(time, fade);
 			if (bitmap)
 				rows.push({
 					id,
-					z: under ? -2 : getOverlayLayerZIndex(id),
+					z: under ? -2 : source.z(id),
 					ranges,
 					runs: [],
 					styles: {
 						bitmap,
 						under,
-						'image-scale': category.getStyle('scale')?.getValueAt(time) ?? 1,
-						opacity: category.getStyle('opacity')?.getValueAt(time) ?? 1,
-						'horizontal-position': category.getStyle('horizontal-position')?.getValueAt(time),
-						'vertical-position': category.getStyle('vertical-position')?.getValueAt(time)
+						'image-scale': category.getStyle('scale')?.getValueAt(time, fade) ?? 1,
+						opacity: category.getStyle('opacity')?.getValueAt(time, fade) ?? 1,
+						'horizontal-position': category.getStyle('horizontal-position')?.getValueAt(time, fade),
+						'vertical-position': category.getStyle('vertical-position')?.getValueAt(time, fade)
 					}
 				});
 			continue;
 		}
-		const raw = String(category.getStyle('text')?.getValueAt(time) ?? '');
+		const raw = String(category.getStyle('text')?.getValueAt(time, fade) ?? '');
 		const text = resolveQuranTextTags(raw, {
 			...tags,
 			verse: clip instanceof SubtitleClip ? clip.verse : undefined,
 			number: clip instanceof SubtitleClip ? clip.verse : undefined,
 			arabic: reciter.arabic
 		});
-		const styles = composite(category.getCompositeStyle(), time);
+		const styles = composite(category.getCompositeStyle(), time, fade);
 		rows.push({
 			id,
-			z: getOverlayLayerZIndex(id),
+			z: source.z(id),
 			runs: [{ text }],
 			ranges,
 			styles: {
 				...styles,
-				width: category.getStyle('width')?.getValueAt(time) ?? 80,
-				'horizontal-position': category.getStyle('horizontal-position')?.getValueAt(time),
-				'vertical-position': category.getStyle('vertical-position')?.getValueAt(time)
+				width: category.getStyle('width')?.getValueAt(time, fade) ?? 80,
+				'horizontal-position': category.getStyle('horizontal-position')?.getValueAt(time, fade),
+				'vertical-position': category.getStyle('vertical-position')?.getValueAt(time, fade)
 			}
 		});
 	}

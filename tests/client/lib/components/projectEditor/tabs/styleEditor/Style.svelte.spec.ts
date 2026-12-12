@@ -46,7 +46,7 @@ describe('direct style controls', () => {
 			style: rotation,
 			disabled: false,
 			showControl: true,
-			applyValueSimple: (value) => {
+			applyValueSimple: (value: Style['value']) => {
 				rotation.value = value;
 			}
 		});

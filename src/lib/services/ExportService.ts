@@ -11,6 +11,7 @@ import Exportation, {
 	ExportState,
 	type ExportLogEntry
 } from '$lib/classes/Exportation.svelte';
+import { encodeProject } from '$lib/editor/projectFile';
 import { ProjectService } from './ProjectService';
 import { listen, type Event as TauriEvent } from '@tauri-apps/api/event';
 import { deriveQuranReflectionContext } from './QuranReflectionService';
@@ -53,10 +54,10 @@ export function getExportStateLabels(): Record<ExportState, string> {
 export interface AddExportOptions {
 	exportKind?: ExportKind;
 	allowOverwrite?: boolean;
-	finalFileName?: string;
-	finalFilePath?: string;
+	finalFilePath: string;
 	exportLabel?: string;
 	sourceProjectId?: number;
+	preferences?: Exportation['preferences'];
 }
 
 export default class ExportService {
@@ -85,13 +86,12 @@ export default class ExportService {
 	 * @param project Le projet à exporter
 	 */
 	static async saveProject(project: Project) {
+		const id = project.detail.id;
+		const revision = JSON.stringify(encodeProject(project));
 		const folder: string = await ProjectService.ensureFolder(this.exportFolder);
 
 		// Enregistre le projet dans le dossier d'export
-		await writeTextFile(
-			await join(folder, project.detail.id.toString() + '.json'),
-			JSON.stringify(project.toJSON(), null, 2)
-		);
+		await writeTextFile(await join(folder, id.toString() + '.json'), revision);
 	}
 
 	/**
@@ -120,31 +120,13 @@ export default class ExportService {
 	/**
 	 * Ajoute un projet à la liste des exports en cours.
 	 * @param {Project} project Projet à ajouter.
-	 * @param {'recording' | 'stable'} mode État initial dans la queue existante.
-	 * @param {AddExportOptions} options Nom, chemin et métadonnées Batch éventuels.
-	 * @returns {Promise<void>} Promesse résolue après la persistance du monitor.
+	 * @param {AddExportOptions} options Destination validée, préférences et métadonnées.
+	 * @returns {Promise<void>} Inscription dans le moniteur.
 	 */
-	static async addExport(
-		project: Project,
-		mode: 'recording' | 'stable' = 'stable',
-		options: AddExportOptions = {}
-	) {
-		// Ajoute le projet à la liste des exports en cours
-
-		const videoExtension = project.projectEditorState.export.exportWithoutBackground
-			? project.projectEditorState.export.transparentExportFormat === 'webm_vp9_alpha'
-				? 'webm'
-				: 'mov'
-			: 'mp4';
-		let fileName =
-			options.finalFileName ?? project.detail.generateExportFileName() + '.' + videoExtension;
-		let filePath = options.finalFilePath ?? (await join(await this.getExportFolder(), fileName));
-
-		filePath = await this.constrainFilePathLength(filePath);
-		fileName = filePath.split(/[/\\]/).at(-1)!;
-		if (options.finalFilePath && (await exists(filePath))) throw new Error('EXPORT_FILE_EXISTS');
-
-		console.log('Final export file path:', filePath);
+	static async addExport(project: Project, options: AddExportOptions): Promise<void> {
+		const filePath = await this.constrainFilePathLength(options.finalFilePath);
+		const fileName = filePath.split(/[/\\]/).at(-1)!;
+		if (!options.allowOverwrite && (await exists(filePath))) throw new Error('EXPORT_FILE_EXISTS');
 
 		const subtitleClips = project.content.timeline
 			.getFirstTrack(TrackType.Subtitle)
@@ -165,6 +147,7 @@ export default class ExportService {
 			width: number;
 			height: number;
 		}) ?? { width: 1920, height: 1080 };
+		const video = (options.exportKind ?? ExportKind.Video) === ExportKind.Video;
 		const exportation = new Exportation(
 			project.detail.id,
 			fileName,
@@ -173,13 +156,11 @@ export default class ExportService {
 			project.projectEditorState.export.videoStartTime,
 			project.projectEditorState.export.videoEndTime,
 			VerseRange.getVerseRangeFromClips(
-				project.content.timeline
-					.getFirstTrack(TrackType.Subtitle)
-					.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip),
+				subtitleClips,
 				project.projectEditorState.export.videoStartTime,
 				project.projectEditorState.export.videoEndTime
 			).toString(),
-			mode === 'recording' ? ExportState.WaitingForRecord : ExportState.Initializing,
+			video ? ExportState.WaitingForRecord : ExportState.Initializing,
 			project.projectEditorState.export.fps,
 			0,
 			0,
@@ -200,12 +181,17 @@ export default class ExportService {
 				: undefined,
 			export_only_recitation: project.projectEditorState.export.exportOnlyRecitation,
 			skipped_range_count: project.projectEditorState.export.skipRanges.length,
-			queued: mode === 'recording',
+			queued:
+				video &&
+				globalState.exportations.some(
+					(exp) => exp.exportKind === ExportKind.Video && exp.isOnGoing()
+				),
 			is_batch_export: Boolean(options.exportLabel)
 		});
 
 		this.ownedExportIds.add(exportation.exportId);
 		exportation.allowOverwrite = options.allowOverwrite ?? false;
+		exportation.preferences = options.preferences;
 		globalState.exportations.unshift(exportation);
 
 		// Sauvegarde les exports en cours

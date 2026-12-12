@@ -4,7 +4,7 @@ Le [lecteur](rendering.md) et l'[export](video-export.md) résolvent les polices
 `src-tauri/src/native_preview/fonts.rs`. La description du sous-ensemble HarfBuzz utilisé par
 les captures DOM de V3 reste disponible via `git show 57963379:documentations/system-font-export.md`.
 
-- Les segments construits par `nativeCaptions.ts` associent texte, direction, famille et styles.
+- Les segments construits par `src/lib/render/nativeCaptions.ts` associent texte, direction, famille et styles.
   Préserver la correspondance entre le texte encodé, la riwaya et la bonne page QPC.
   Pour les pages QPC V1/V2, `resolve` charge les ressources WOFF2 embarquées. Les pages
   Tajweed V4 en couleur viennent du cache ou du CDN, avec repli QPC V2 en cas d'échec.
@@ -20,7 +20,7 @@ les captures DOM de V3 reste disponible via `git show 57963379:documentations/sy
   via tiny-skia. `gpu.rs` et `text.wgsl` composent le résultat. Les éléments Svelte servent
   aussi aux interactions et aux mesures de l'éditeur.
 - Le CSS personnalisé est traduit en propriétés connues. Le moteur n'exécute pas de feuille
-  de style générale. Sur desktop, `unsupportedNativeCss` dans `nativeCaptions.ts` alimente
+  de style générale. Sur desktop, `unsupportedNativeCss` dans `src/lib/render/nativeCss.ts` alimente
   l'avertissement de `Style.svelte`. Pour un ajout, suivre [les règles de style](style-json.md)
   et aligner la conversion, le validateur et la lecture Rust. Contrôler séparément le mot
   courant WBW, les surcharges de clip et les valeurs animées.

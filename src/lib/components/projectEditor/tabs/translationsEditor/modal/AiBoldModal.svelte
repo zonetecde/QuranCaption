@@ -316,7 +316,6 @@
 		);
 
 		const reportLines: string[] = [];
-		let blockingFailure = false;
 
 		for (let batchIndex = 0; batchIndex < batches.length; batchIndex++) {
 			if (!isCurrent()) break;
@@ -398,7 +397,6 @@
 				addActivity('failed', message, 'error', batch.batchId);
 
 				if (isBlockingError(message)) {
-					blockingFailure = true;
 					completedBatches = batchIndex + 1;
 					break;
 				}

@@ -23,7 +23,7 @@
 	import ReciterControl from './controls/ReciterControl.svelte';
 	import SelectControl from './controls/SelectControl.svelte';
 	import TextControl from './controls/TextControl.svelte';
-	import { unsupportedNativeCss } from '../../videoPreview/nativeCaptions';
+	import { unsupportedNativeCss } from '$lib/render/nativeCss';
 	import TimeControl from './controls/TimeControl.svelte';
 	import TimedRangesControl from './controls/TimedRangesControl.svelte';
 	import KeyframeControls from './KeyframeControls.svelte';

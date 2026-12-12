@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import {
 	getDecorativeBracketCss,
 	getDecorativeBracketGlyphs
-} from '$lib/components/projectEditor/videoPreview/helpers/decorativeBrackets';
+} from '$lib/render/decorativeBrackets';
 
 describe('decorativeBrackets', () => {
 	describe('getDecorativeBracketCss', () => {

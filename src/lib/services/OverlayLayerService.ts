@@ -54,12 +54,15 @@ export function ensureOverlayLayerOrder(content: ProjectContent): boolean {
 /**
  * Calcule une profondeur au-dessus des fonds et sous le cadre vidéo.
  * @param {string} id Identifiant du calque.
+ * @param {string[]} [order] Ordre des calques de la révision à afficher.
  * @returns {number} Profondeur CSS du calque.
  */
-export function getOverlayLayerZIndex(id: string): number {
-	const content = globalState.currentProject?.content;
-	if (!content) return 2;
-	const order = getOverlayLayerOrder(content);
+export function getOverlayLayerZIndex(id: string, order?: string[]): number {
+	if (!order) {
+		const content = globalState.currentProject?.content;
+		if (!content) return 2;
+		order = getOverlayLayerOrder(content);
+	}
 	const index = order.indexOf(id);
 	return 2 + (index < 0 ? order.length : index);
 }

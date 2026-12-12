@@ -1,11 +1,41 @@
-import { AssetClip, AssetType } from '$lib/classes';
-import { globalState } from '$lib/runes/main.svelte';
+import { AssetClip, AssetType, TrackType, type Project } from '$lib/classes';
+import { VideoTrackTiming } from '$lib/core/VideoTrackTiming';
+import { assertRenderableTracks } from '$lib/core/tracks';
+
+/**
+ * Résout le même calendrier visuel pour les médias et les calques du projet.
+ * @param {Project} project Révision à afficher.
+ * @returns {Array<{clip:AssetClip,start:number,end:number}>} Plans en millisecondes.
+ */
+export function videoSchedule(project: Project) {
+	const { timeline, videoStyle } = project.content;
+	assertRenderableTracks(timeline.tracks);
+	const clips = timeline
+		.getFirstTrack(TrackType.Video)
+		.clips.filter((clip): clip is AssetClip => clip instanceof AssetClip);
+	const styles = videoStyle.getStylesOfTarget('global');
+	const transition = String(styles.findStyle('video-clip-transition')?.value ?? 'none');
+	const fade = Math.max(0, Number(styles.findStyle('video-clip-transition-duration')?.value ?? 0));
+	const crossfade = VideoTrackTiming.shouldUseCrossfade(clips, TrackType.Video, transition, fade);
+	const explicit = VideoTrackTiming.hasExplicitTiming(clips, TrackType.Video);
+	return clips.map((clip, i) => {
+		const offset = VideoTrackTiming.getCrossfadeOffsetBeforeClip(
+			clips,
+			i,
+			crossfade,
+			explicit,
+			fade
+		);
+		return { clip, start: clip.startTime - offset, end: clip.endTime - offset };
+	});
+}
 
 /** Résout le réglage de la couche importée dans le projet sans muter les anciens fichiers.
+ * @param {Project} project Révision à afficher.
  * @returns {object} Couleur de découpe et paramètres de composition.
  */
-export function nativeSettings() {
-	const front = globalState.currentProject!.content.foreground;
+export function nativeSettings(project: Project) {
+	const front = project.content.foreground;
 	const rgb = [1, 3, 5].map((i) => parseInt((front?.color ?? '#00ff00').slice(i, i + 2), 16) / 255);
 	const [tolerance, softness, spill, opacity, scale, x, y] = front?.values ?? [0, 0, 0, 1, 1, 0, 0];
 	return {
@@ -19,16 +49,18 @@ export function nativeSettings() {
 }
 
 /** Décrit les médias dans le repère absolu de la timeline. Les chemins restent locaux.
+ * @param {Project} project Révision à afficher.
  * @returns {object} Clips ordonnés et durées en secondes.
  */
-export function nativeMedia() {
-	const content = globalState.currentProject!.content;
+export function nativeMedia(project: Project) {
+	const content = project.content;
 	const duration = Math.max(
 		1 / 30,
 		content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms / 1000
 	);
-	const styles = globalState.getVideoStyle.getStylesOfTarget('global');
-	/** Extrait les bornes et le volume des clips V3.
+	const styles = content.videoStyle.getStylesOfTarget('global');
+	const schedule = videoSchedule(project);
+	/** Extrait les bornes et le volume des clips.
 	 * @param {readonly unknown[]} clips Éléments de piste. @param {boolean} video Utiliser les bornes visuelles des transitions.
 	 * @returns {object[]} Descriptions de décodage.
 	 */
@@ -38,9 +70,7 @@ export function nativeMedia() {
 			.map((clip, index) => {
 				const asset = content.getAssetById(clip.assetId);
 				const image = asset.type === AssetType.Image;
-				const start = video
-					? globalState.getVideoTrack.getVisualClipStartTime(index)
-					: clip.startTime;
+				const start = video ? schedule[index].start : clip.startTime;
 				// En V3 deux clips contigus sont souvent séparés d’une milliseconde.
 				const next = clips[index + 1];
 				const end =
@@ -67,8 +97,11 @@ export function nativeMedia() {
 	const front = content.assets.find((asset) => asset.id === content.foreground?.assetId);
 	return {
 		duration,
-		videos: sources(globalState.getVideoTrack.clips, true),
-		audios: sources(globalState.getAudioTrack.clips),
+		videos: sources(
+			schedule.map(({ clip }) => clip),
+			true
+		),
+		audios: sources(content.timeline.getFirstTrack(TrackType.Audio).clips),
 		front: front
 			? {
 					path: front.filePath,

@@ -1,6 +1,8 @@
 import { CustomTextClip } from '../Clip.svelte.js';
 import { TrackType } from '../enums.js';
 import { CustomTextTrack } from '../Track.svelte.js';
+import { pickImageFile } from '$lib/platform/files';
+import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 import { globalState } from '$lib/runes/main.svelte.js';
 import type { Style } from './Style.svelte.js';
 import type { StyleCategoryName, StyleName } from './types.js';
@@ -40,13 +42,23 @@ export class VideoStyleCustomClipService {
 		endTime?: number,
 		initialText?: string
 	): Promise<void> {
-		if (!globalState.currentProject!.content.timeline.doesTrackExist(TrackType.CustomClip)) {
-			globalState.currentProject!.content.timeline.addTrack(new CustomTextTrack());
-		}
+		const project = globalState.currentProject;
+		if (!project) return;
 		const category = await VideoStyleFactory.createCustomCategory(clipType);
-		if (clipType === 'text' && initialText !== undefined)
-			category.getStyle('text')!.value = initialText;
-		globalState.getCustomClipTrack.addCustomClip(category, clipType, startTime, endTime);
-		setTimeout(() => globalState.updateVideoPreviewUI(), 10);
+		if (project !== globalState.currentProject) return;
+		if (clipType === 'image') {
+			const imagePath = await pickImageFile(project.detail.id);
+			if (!imagePath || project !== globalState.currentProject) return;
+			category.getStyle('filepath')!.value = imagePath;
+		} else if (initialText !== undefined) category.getStyle('text')!.value = initialText;
+		ProjectHistoryManager.track('add custom clip', () => {
+			if (!project.content.timeline.doesTrackExist(TrackType.CustomClip)) {
+				project.content.timeline.addTrack(new CustomTextTrack());
+			}
+			globalState.getCustomClipTrack.addCustomClip(category, clipType, startTime, endTime);
+		});
+		setTimeout(() => {
+			if (project === globalState.currentProject) globalState.updateVideoPreviewUI();
+		}, 10);
 	}
 }

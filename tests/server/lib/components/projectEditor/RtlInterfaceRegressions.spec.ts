@@ -39,12 +39,14 @@ describe('RTL interface regressions', () => {
 
 	test('uses direction-independent spacing in the editor navigation', () => {
 		expect(navigator).toContain('flex items-center gap-2');
-		expect(navigator).toContain('<span class="material-icons">{tab.icon}</span>');
+		expect(navigator).toContain('max-lg:flex-col max-lg:justify-center max-lg:gap-1');
+		expect(navigator).toContain('<span class="material-icons tab-icon">{tab.icon}</span>');
 	});
 
 	test('keeps the export monitor anchored below its physical title bar button', () => {
-		expect(exportMonitor).toContain('class="absolute top-12 right-4');
-		expect(exportMonitor).not.toContain('class="absolute top-12 end-4');
+		expect(exportMonitor).toContain('lg:absolute lg:top-12 lg:right-4');
+		expect(exportMonitor).not.toContain('lg:end-4');
+		expect(exportMonitor).toContain('max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0');
 	});
 
 	test('keeps the existing word selector ordering from being reversed twice', () => {

@@ -1,3 +1,4 @@
+import { withSelectedFile } from '$lib/platform/files';
 import { open } from '@tauri-apps/plugin-dialog';
 import { readTextFile } from '@tauri-apps/plugin-fs';
 import ModalManager from '$lib/components/modals/ModalManager';
@@ -15,7 +16,9 @@ export class VideoStylePresetFileService {
 		const file = await open({ multiple: false, directory: false });
 		if (!file) return null;
 		try {
-			return JSON.parse((await readTextFile(file)).toString()) as VideoStyleFileData;
+			return JSON.parse(
+				(await withSelectedFile(file, readTextFile)).toString()
+			) as VideoStyleFileData;
 		} catch (error) {
 			ModalManager.errorModal(
 				get(LL).settings.errorImportingStyles(),

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { withSelectedFile } from '$lib/platform/files';
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
 	import { readTextFile } from '@tauri-apps/plugin-fs';
 	import { open } from '@tauri-apps/plugin-dialog';
@@ -19,7 +20,7 @@
 
 	/** Reads a dropped JSON file path and stores its content in the wizard state. */
 	async function loadJsonFilePath(filePath: string): Promise<void> {
-		const rawContent = await readTextFile(filePath);
+		const rawContent = await withSelectedFile(filePath, readTextFile);
 		await wizard.loadImportedJsonPath(filePath, rawContent);
 	}
 

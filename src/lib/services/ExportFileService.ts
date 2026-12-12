@@ -1,3 +1,4 @@
+import { isAndroid } from '$lib/platform/capabilities';
 import { invoke } from '@tauri-apps/api/core';
 import { join } from '@tauri-apps/api/path';
 import ExportService from './ExportService';
@@ -21,10 +22,15 @@ export default class ExportFileService {
 	 * Enregistre un fichier exporté dans le moniteur d'exports.
 	 * @param {string} filePath Chemin du fichier exporté.
 	 * @param {string} exportLabel Libellé affiché dans le moniteur d'exports.
+	 * @param {string | undefined} displayFileName Nom affiché lorsque le chemin est une URI Android.
 	 * @returns {Promise<string>} Chemin du fichier enregistré.
 	 */
-	static async trackExportedFile(filePath: string, exportLabel: string = ''): Promise<string> {
-		const fileName = filePath.split(/[/\\]/).at(-1)!;
+	static async trackExportedFile(
+		filePath: string,
+		exportLabel: string = '',
+		displayFileName?: string
+	): Promise<string> {
+		const fileName = displayFileName ?? filePath.split(/[/\\]/).at(-1)!;
 		const exportId = Utilities.randomId();
 		globalState.exportations.unshift(
 			new Exportation(
@@ -54,7 +60,7 @@ export default class ExportFileService {
 		content: string,
 		exportLabel: string = ''
 	): Promise<string> {
-		const exportFolder = await ExportService.getExportFolder();
+		const exportFolder = isAndroid ? '' : await ExportService.getExportFolder();
 		return this.saveTextFileToFolder(fileName, content, exportFolder, exportLabel);
 	}
 
@@ -74,6 +80,11 @@ export default class ExportFileService {
 		exportLabel: string = '',
 		trackInExportMonitor: boolean = true
 	): Promise<string> {
+		if (isAndroid) {
+			const uri = await invoke<string>('save_android_download_file', { fileName, content });
+			return trackInExportMonitor ? this.trackExportedFile(uri, exportLabel, fileName) : uri;
+		}
+
 		const filePath = await ExportService.constrainFilePathLength(
 			await join(exportFolder, fileName)
 		);

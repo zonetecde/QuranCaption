@@ -1,4 +1,5 @@
-import { open } from '@tauri-apps/plugin-dialog';
+import { pickImageFile as pickProjectImage } from '$lib/platform/files';
+import { globalState } from '$lib/runes/main.svelte';
 import type { FadeValue } from '$lib/components/projectEditor/tabs/subtitlesEditor/modal/autoSegmentation/types';
 export { asDimensionValue, asFadeValue } from '$lib/services/StyleMutationService';
 
@@ -34,10 +35,5 @@ export function msToTimeValue(value: number): string {
  * @returns {Promise<string | null>} Chemin sélectionné ou `null` après annulation.
  */
 export async function pickImageFile(): Promise<string | null> {
-	const result = await open({
-		multiple: false,
-		directory: false,
-		filters: [{ name: 'Image Files', extensions: ['png', 'jpg', 'jpeg', 'gif'] }]
-	});
-	return result ? String(result) : null;
+	return pickProjectImage(globalState.currentProject!.detail.id);
 }

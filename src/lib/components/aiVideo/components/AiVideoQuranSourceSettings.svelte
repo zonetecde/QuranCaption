@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { materializeSelectedFile } from '$lib/platform/files';
 	import { Quran } from '$lib/classes/Quran';
 	import { globalState } from '$lib/runes/main.svelte';
 	import SearchableSelect from '$lib/components/misc/SearchableSelect.svelte';
@@ -81,7 +82,7 @@
 			filters: [{ name: 'Audio', extensions: ['mp3', 'wav', 'ogg', 'flac', 'm4a', 'aac'] }]
 		});
 		if (file) {
-			aiv.audio.localPath = file;
+			aiv.audio.localPath = await materializeSelectedFile(file, 0);
 			aiv.audio.useLocal = true;
 		}
 	}

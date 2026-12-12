@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { materializeSelectedFile } from '$lib/platform/files';
 	import {
 		AssetClip,
 		AssetType,
@@ -366,7 +367,7 @@
 	async function setSelectedProjectsBackground(
 		type: AssetType.Image | AssetType.Video
 	): Promise<void> {
-		const filePath = await open({
+		const selection = await open({
 			multiple: false,
 			filters: [
 				{
@@ -378,7 +379,8 @@
 				}
 			]
 		});
-		if (typeof filePath !== 'string') return;
+		if (typeof selection !== 'string') return;
+		const filePath = await materializeSelectedFile(selection, 0);
 
 		showBackgroundModal = false;
 		if (!workflow.begin('background')) return;

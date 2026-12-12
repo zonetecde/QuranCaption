@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { withSelectedFile } from '$lib/platform/files';
 	import { Batch } from '$lib/classes';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
@@ -129,7 +130,7 @@
 		try {
 			const filePath = Array.isArray(selected) ? selected[0] : selected;
 			fileName = filePath.split(/[\\/]/).at(-1) ?? filePath;
-			const parsed = parseBatchCsv(await readTextFile(filePath));
+			const parsed = parseBatchCsv(await withSelectedFile(filePath, readTextFile));
 			const validated = await validateBatchRows(parsed.rows);
 			rows = validated.rows;
 			errors = [...parsed.errors, ...validated.errors];

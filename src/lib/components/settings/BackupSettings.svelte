@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { materializeSelectedFile } from '$lib/platform/files';
+	import { withSelectedFile } from '$lib/platform/files';
 	import Exporter from '$lib/classes/Exporter';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { ProjectService, parseProjectsBackup } from '$lib/services/ProjectService';
@@ -49,7 +49,7 @@
 		importSummary = '';
 
 		try {
-			const rawContent = await readTextFile(await materializeSelectedFile(file, 0));
+			const rawContent = await withSelectedFile(file, readTextFile);
 			const backup = parseProjectsBackup(JSON.parse(rawContent.toString()));
 			const projectResult = await ProjectService.importProjectsBackup(backup.projects);
 			const batchResult = await BatchService.importBatchesBackup(backup.batches);

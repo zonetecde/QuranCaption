@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { withSelectedFile } from '$lib/platform/files';
 	import { slide } from 'svelte/transition';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import { readTextFile } from '@tauri-apps/plugin-fs';
@@ -77,7 +78,7 @@
 			if (!selection || Array.isArray(selection)) return;
 
 			const fileName = selection.split(/[\\/]/).pop() || 'SRT';
-			const cues = parseSrtTranslation(await readTextFile(selection));
+			const cues = parseSrtTranslation(await withSelectedFile(selection, readTextFile));
 			const subtitles = globalState.getSubtitleClips;
 			if (subtitles.length === 0) {
 				toast.error(get(LL).tools.srtNoSubtitles());

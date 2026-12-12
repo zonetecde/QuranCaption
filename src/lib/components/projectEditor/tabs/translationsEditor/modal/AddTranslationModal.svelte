@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { withSelectedFile } from '$lib/platform/files';
 	import { Edition } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { AnalyticsService } from '$lib/services/AnalyticsService';
@@ -199,7 +200,7 @@
 				new Set<number>(quranSubtitles.map((subtitle) => subtitle.verse))
 			).sort((a, b) => a - b);
 
-			const rawFile = await readTextFile(selection);
+			const rawFile = await withSelectedFile(selection, readTextFile);
 			const normalized = rawFile.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
 			const lines = normalized.split('\n');
 			if (lines.length > 0 && lines[lines.length - 1].trim() === '') {

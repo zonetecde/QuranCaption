@@ -1,3 +1,5 @@
+import { isAndroid } from '$lib/platform/capabilities';
+import { invoke } from '@tauri-apps/api/core';
 import { globalState } from '$lib/runes/main.svelte';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -9,7 +11,7 @@ import ExportService from '$lib/services/ExportService';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { join } from '@tauri-apps/api/path';
-import { exists, readDir, type DirEntry } from '@tauri-apps/plugin-fs';
+import { exists, remove, readDir, type DirEntry } from '@tauri-apps/plugin-fs';
 import { AnalyticsService } from '$lib/services/AnalyticsService';
 import ExportFileService from '$lib/services/ExportFileService';
 import RiwayahProvider, { isNonHafsRiwayah } from '$lib/services/RiwayahProvider';
@@ -560,6 +562,23 @@ export default class Exporter {
 
 		const projectName = ExportFileService.getProjectNameForFile(projectData);
 		const fileName = `qurancaption_project_${projectName}.qc`;
+		if (isAndroid) {
+			const temporary = await join(
+				await ProjectService.ensureFolder(ExportService.exportFolder),
+				'project-package-' + Utilities.randomId() + '.qc'
+			);
+			try {
+				await ProjectService.exportProjectPackage(projectData, temporary);
+				const uri = await invoke<string>('publish_android_export', {
+					sourcePath: temporary,
+					destinationUri: fileName
+				});
+				await ExportFileService.trackExportedFile(uri, get(LL).home.exportProject(), fileName);
+			} finally {
+				if (await exists(temporary)) await remove(temporary);
+			}
+			return;
+		}
 		const exportFolder = await ExportService.getExportFolder();
 		const filePath = await ExportService.constrainFilePathLength(
 			await join(exportFolder, fileName)

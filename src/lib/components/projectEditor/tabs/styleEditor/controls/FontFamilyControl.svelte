@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { withSelectedFile } from '$lib/platform/files';
 	import { invoke } from '@tauri-apps/api/core';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import { tick } from 'svelte';
@@ -195,7 +196,9 @@
 
 		isImporting = true;
 		try {
-			const font = await QPCFontProvider.importFontFromFile(sourcePath);
+			const font = await withSelectedFile(sourcePath, (path) =>
+				QPCFontProvider.importFontFromFile(path)
+			);
 			importedFonts = [...importedFonts, font].sort((a, b) => a.label.localeCompare(b.label));
 			selectFont(font.family);
 		} catch (error) {

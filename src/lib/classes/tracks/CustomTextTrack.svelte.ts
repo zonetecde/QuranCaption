@@ -2,7 +2,7 @@ import { TrackType } from '../enums.js';
 import { CustomClip, CustomImageClip, CustomTextClip } from '../Clip.svelte.js';
 import { globalState } from '$lib/runes/main.svelte.js';
 import type { Category } from '../VideoStyle.svelte.js';
-import { open } from '@tauri-apps/plugin-dialog';
+import { pickImageFile } from '$lib/platform/files';
 import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 import { Track } from './Track.svelte.js';
 
@@ -39,29 +39,9 @@ export class CustomTextTrack extends Track {
 
 			let clip: CustomImageClip | CustomTextClip;
 			if (clipType === 'image') {
-				// Ajoute un clip image
-
-				// Ouvre la modale de sélection d'image
-				let imagePath = '';
-
-				const result = await open({
-					multiple: false,
-					directory: false,
-					filters: [
-						{
-							name: 'Image Files',
-							extensions: ['png', 'jpg', 'jpeg', 'gif']
-						}
-					]
-				});
-
-				if (result) {
-					imagePath = result as string;
-					customClipCategory.getStyle('filepath')!.value = imagePath;
-				} else {
-					return; // Annule l'ajout du clip si aucun fichier n'est sélectionné
-				}
-
+				const imagePath = await pickImageFile(globalState.currentProject!.detail.id);
+				if (!imagePath) return;
+				customClipCategory.getStyle('filepath')!.value = imagePath;
 				clip = new CustomImageClip(customClipCategory);
 			} else {
 				clip = new CustomTextClip(customClipCategory);

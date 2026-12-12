@@ -1,6 +1,6 @@
 ﻿<script lang="ts">
 	import { isAndroid } from '$lib/platform/capabilities';
-	import { materializeSelectedFile } from '$lib/platform/files';
+	import { withSelectedFile } from '$lib/platform/files';
 	import { fade } from 'svelte/transition';
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
@@ -559,26 +559,27 @@
 
 		for (let index = 0; index < files.length; index++) {
 			try {
-				const filePath = await materializeSelectedFile(files[index], 0);
-				// Certains fournisseurs Android placent le numéro du doublon après l'extension.
-				if (/\.qc(?:\s+\(\d+\))*$/i.test(filePath)) {
-					await ProjectService.importProjectPackage(filePath);
-				} else {
-					const json = JSON.parse((await readTextFile(filePath)).toString());
-					if (
-						json &&
-						typeof json === 'object' &&
-						!Array.isArray(json) &&
-						'projects' in json &&
-						'batches' in json
-					) {
-						const backup = parseProjectsBackup(json);
-						await ProjectService.importProjectsBackup(backup.projects);
-						await BatchService.importBatchesBackup(backup.batches);
+				await withSelectedFile(files[index], async (filePath) => {
+					// Certains fournisseurs Android placent le numéro du doublon après l'extension.
+					if (/\.qc(?:\s+\(\d+\))*$/i.test(filePath)) {
+						await ProjectService.importProjectPackage(filePath);
 					} else {
-						await ProjectService.importProject(json);
+						const json = JSON.parse((await readTextFile(filePath)).toString());
+						if (
+							json &&
+							typeof json === 'object' &&
+							!Array.isArray(json) &&
+							'projects' in json &&
+							'batches' in json
+						) {
+							const backup = parseProjectsBackup(json);
+							await ProjectService.importProjectsBackup(backup.projects);
+							await BatchService.importBatchesBackup(backup.batches);
+						} else {
+							await ProjectService.importProject(json);
+						}
 					}
-				}
+				});
 				AnalyticsService.trackProjectImported();
 			} catch (error) {
 				ModalManager.errorModal(

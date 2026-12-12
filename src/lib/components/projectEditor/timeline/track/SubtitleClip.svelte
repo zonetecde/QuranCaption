@@ -17,7 +17,7 @@
 	import { currentMenu } from 'svelte-contextmenu/stores';
 	import { SubtitleTrack } from '$lib/classes/Track.svelte';
 	import { flushSync, onDestroy, tick } from 'svelte';
-	import { open } from '@tauri-apps/plugin-dialog';
+	import { pickImageFile } from '$lib/platform/files';
 	import toast from 'svelte-5-french-toast';
 	import {
 		computeWbwTimestampsForClips,
@@ -348,18 +348,8 @@
 			event.stopPropagation();
 		}
 
-		const result = await open({
-			multiple: false,
-			directory: false,
-			filters: [
-				{
-					name: 'Image Files',
-					extensions: ['png', 'jpg', 'jpeg', 'gif']
-				}
-			]
-		});
-
-		if (!result || Array.isArray(result)) return;
+		const result = await pickImageFile(globalState.currentProject!.detail.id);
+		if (!result) return;
 
 		clip.setAssociatedImagePath(result);
 		globalState.updateVideoPreviewUI();

@@ -813,6 +813,7 @@ const id = {
 			addAtCursor: "Tambahkan di kursor",
 			gestureHint: "Tekan lama klip untuk melihat tindakan. Ketuk klip media lalu seret untuk memindahkannya. Cubit untuk mengubah skala.",
 			selectMedia: "Pilih media",
+			stampWord: "Tandai kata",
 			closeMedia: "Tutup media"
 		},
 		zoomIn: 'Perbesar',

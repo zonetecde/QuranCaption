@@ -118,6 +118,60 @@
 			)
 	);
 
+	/** Déplace la fin de la sélection sans inverser ses bornes.
+	 * @param {boolean} previous Chercher le signe d'arrêt précédent.
+	 * @returns {Promise<void>} Mise à jour une fois le verset chargé.
+	 */
+	async function selectPunctuation(previous: boolean): Promise<void> {
+		const verse = await selectedVerse();
+		if (!verse) return;
+		const state = subtitlesEditorState();
+		state.endWordIndex = previous
+			? verse.getPreviousPunctuationMarkIndex(state.endWordIndex)
+			: verse.getNextPunctuationMarkIndex(state.endWordIndex);
+		state.startWordIndex = Math.min(state.startWordIndex, state.endWordIndex);
+	}
+
+	// Les boutons d'édition rapide et les raccourcis utilisent les mêmes commandes.
+	const selectionCommands = [
+		[
+			'RESET_START_CURSOR',
+			() => {
+				subtitlesEditorState().startWordIndex = subtitlesEditorState().endWordIndex;
+			}
+		],
+		[
+			'SELECT_ALL_WORDS',
+			async () => {
+				const verse = await selectedVerse();
+				if (!verse) return;
+				subtitlesEditorState().startWordIndex = 0;
+				subtitlesEditorState().endWordIndex = verse.words.length - 1;
+			}
+		],
+		['SET_END_TO_LAST', () => selectPunctuation(false)],
+		['SET_END_TO_PREVIOUS', () => selectPunctuation(true)],
+		['ADD_SILENCE', addSilence],
+		['ADD_CUSTOM_TEXT_CLIP', addCustomTextClip],
+		['REMOVE_LAST_SUBTITLE', removeLastSubtitle]
+	] as const;
+	const wordCommands = [
+		['SELECT_NEXT_WORD', selectNextWord],
+		['SELECT_PREVIOUS_WORD', selectPreviousWord],
+		['ADD_SUBTITLE', addSubtitle],
+		...selectionCommands
+	] as const;
+	const predefinedCommands = [
+		['ADD_BASMALA', () => addPredefinedSubtitle('Basmala')],
+		['ADD_ISTIADHAH', () => addPredefinedSubtitle("Isti'adha")],
+		['ADD_AMIN', () => addPredefinedSubtitle('Amin')],
+		['ADD_TAKBIR', () => addPredefinedSubtitle('Takbir')],
+		['ADD_TAHMEED', () => addPredefinedSubtitle('Tahmeed')],
+		['ADD_TASLEEM', () => addPredefinedSubtitle('Tasleem')],
+		['ADD_SADAQA', () => addPredefinedSubtitle('Sadaqa')]
+	] as const;
+	export const quickCommands = [...selectionCommands, ...predefinedCommands];
+
 	onMount(() => {
 		document.addEventListener('mouseup', handleGlobalWordMouseUp);
 		// L'overlay réutilise les raccourcis du sélecteur déjà monté dans l'éditeur.
@@ -129,73 +183,13 @@
 			return;
 		didRegisterShortcuts = true;
 
-		// Set up les shortcuts pour sélectionner les mots
-		ShortcutService.registerShortcut({
-			key: globalState.settings!.shortcuts.SUBTITLES_EDITOR.SELECT_NEXT_WORD,
-			onKeyDown: selectNextWord
-		});
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings!.shortcuts.SUBTITLES_EDITOR.SELECT_PREVIOUS_WORD,
-			onKeyDown: selectPreviousWord
-		});
-
-		// Set up les shortcuts divers
-		ShortcutService.registerShortcut({
-			key: globalState.settings!.shortcuts.SUBTITLES_EDITOR.RESET_START_CURSOR,
-			onKeyDown: () => {
-				subtitlesEditorState().startWordIndex = subtitlesEditorState().endWordIndex;
-			}
-		});
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings!.shortcuts.SUBTITLES_EDITOR.SELECT_ALL_WORDS,
-			onKeyDown: async () => {
-				subtitlesEditorState().startWordIndex = 0;
-				subtitlesEditorState().endWordIndex = (await selectedVerse())!.words.length - 1;
-			}
-		});
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings!.shortcuts.SUBTITLES_EDITOR.SET_END_TO_LAST,
-			onKeyDown: async () => {
-				subtitlesEditorState().endWordIndex = (await selectedVerse())!.getNextPunctuationMarkIndex(
-					subtitlesEditorState().endWordIndex
-				);
-			}
-		});
-		ShortcutService.registerShortcut({
-			key: globalState.settings!.shortcuts.SUBTITLES_EDITOR.SET_END_TO_PREVIOUS,
-			onKeyDown: async () => {
-				const verse = await selectedVerse();
-				if (!verse) return; // Sans verset actif, on ne peut pas chercher de ponctuation
-
-				const previousEndIndex = verse.getPreviousPunctuationMarkIndex(
-					subtitlesEditorState().endWordIndex
-				);
-
-				if (previousEndIndex === subtitlesEditorState().endWordIndex) {
-					return; // Déjà sur un signe d'arrêt, on ne bouge pas
-				}
-
-				subtitlesEditorState().endWordIndex = previousEndIndex;
-				if (subtitlesEditorState().startWordIndex > subtitlesEditorState().endWordIndex) {
-					// Garde une sélection valide en ramenant le début sur la fin
-					subtitlesEditorState().startWordIndex = subtitlesEditorState().endWordIndex;
-				}
-			}
-		});
-
-		// Set up les shortcuts d'action
-		ShortcutService.registerShortcut({
-			key: globalState.settings!.shortcuts.SUBTITLES_EDITOR.ADD_SUBTITLE,
-			onKeyDown: addSubtitle
-		});
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings!.shortcuts.SUBTITLES_EDITOR.REMOVE_LAST_SUBTITLE,
-			onKeyDown: removeLastSubtitle
-		});
+		const { SUBTITLES_EDITOR, PREDEFINED_SUBTITLES } = globalState.settings!.shortcuts;
+		for (const [action, onKeyDown] of wordCommands) {
+			ShortcutService.registerShortcut({ key: SUBTITLES_EDITOR[action], onKeyDown });
+		}
+		for (const [action, onKeyDown] of predefinedCommands) {
+			ShortcutService.registerShortcut({ key: PREDEFINED_SUBTITLES[action], onKeyDown });
+		}
 
 		// N'enregistre pas le raccourci E quand WordsSelector est rendu dans l'overlay rapide de la timeline
 		// pour éviter d'écraser le gestionnaire du Timeline.svelte.
@@ -207,51 +201,6 @@
 			});
 			didRegisterEditLastSubtitleShortcut = true;
 		}
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings!.shortcuts.SUBTITLES_EDITOR.ADD_SILENCE,
-			onKeyDown: addSilence
-		});
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings!.shortcuts.PREDEFINED_SUBTITLES.ADD_BASMALA,
-			onKeyDown: () => addPredefinedSubtitle('Basmala')
-		});
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings!.shortcuts.PREDEFINED_SUBTITLES.ADD_ISTIADHAH,
-			onKeyDown: () => addPredefinedSubtitle("Isti'adha")
-		});
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings!.shortcuts.PREDEFINED_SUBTITLES.ADD_AMIN,
-			onKeyDown: () => addPredefinedSubtitle('Amin')
-		});
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings!.shortcuts.PREDEFINED_SUBTITLES.ADD_TAKBIR,
-			onKeyDown: () => addPredefinedSubtitle('Takbir')
-		});
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings!.shortcuts.PREDEFINED_SUBTITLES.ADD_TAHMEED,
-			onKeyDown: () => addPredefinedSubtitle('Tahmeed')
-		});
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings!.shortcuts.PREDEFINED_SUBTITLES.ADD_TASLEEM,
-			onKeyDown: () => addPredefinedSubtitle('Tasleem')
-		});
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings!.shortcuts.PREDEFINED_SUBTITLES.ADD_SADAQA,
-			onKeyDown: () => addPredefinedSubtitle('Sadaqa')
-		});
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings!.shortcuts.SUBTITLES_EDITOR.ADD_CUSTOM_TEXT_CLIP,
-			onKeyDown: () => addCustomTextClip()
-		});
 
 		ShortcutService.registerShortcut({
 			key: { keys: ['Escape'], description: get(LL).editor.exitSubtitleEditing() },
@@ -276,64 +225,16 @@
 		}
 		if (!didRegisterShortcuts) return;
 
-		// Clean up les shortcuts
-		ShortcutService.unregisterShortcut(
-			globalState.settings!.shortcuts.SUBTITLES_EDITOR.SELECT_NEXT_WORD
-		);
-		ShortcutService.unregisterShortcut(
-			globalState.settings!.shortcuts.SUBTITLES_EDITOR.SELECT_PREVIOUS_WORD
-		);
-		ShortcutService.unregisterShortcut(
-			globalState.settings!.shortcuts.SUBTITLES_EDITOR.RESET_START_CURSOR
-		);
-		ShortcutService.unregisterShortcut(
-			globalState.settings!.shortcuts.SUBTITLES_EDITOR.SELECT_ALL_WORDS
-		);
-		ShortcutService.unregisterShortcut(
-			globalState.settings!.shortcuts.SUBTITLES_EDITOR.SET_END_TO_LAST
-		);
-		ShortcutService.unregisterShortcut(
-			globalState.settings!.shortcuts.SUBTITLES_EDITOR.SET_END_TO_PREVIOUS
-		);
-		ShortcutService.unregisterShortcut(
-			globalState.settings!.shortcuts.SUBTITLES_EDITOR.ADD_SUBTITLE
-		);
-		ShortcutService.unregisterShortcut(
-			globalState.settings!.shortcuts.SUBTITLES_EDITOR.REMOVE_LAST_SUBTITLE
-		);
+		const { SUBTITLES_EDITOR, PREDEFINED_SUBTITLES } = globalState.settings!.shortcuts;
+		for (const [action] of wordCommands)
+			ShortcutService.unregisterShortcut(SUBTITLES_EDITOR[action]);
+		for (const [action] of predefinedCommands)
+			ShortcutService.unregisterShortcut(PREDEFINED_SUBTITLES[action]);
 		if (didRegisterEditLastSubtitleShortcut) {
 			ShortcutService.unregisterShortcut(
 				globalState.settings!.shortcuts.SUBTITLES_EDITOR.EDIT_LAST_SUBTITLE
 			);
 		}
-		ShortcutService.unregisterShortcut(
-			globalState.settings!.shortcuts.SUBTITLES_EDITOR.ADD_SILENCE
-		);
-
-		ShortcutService.unregisterShortcut(
-			globalState.settings!.shortcuts.PREDEFINED_SUBTITLES.ADD_BASMALA
-		);
-		ShortcutService.unregisterShortcut(
-			globalState.settings!.shortcuts.PREDEFINED_SUBTITLES.ADD_ISTIADHAH
-		);
-		ShortcutService.unregisterShortcut(
-			globalState.settings!.shortcuts.PREDEFINED_SUBTITLES.ADD_AMIN
-		);
-		ShortcutService.unregisterShortcut(
-			globalState.settings!.shortcuts.PREDEFINED_SUBTITLES.ADD_TAKBIR
-		);
-		ShortcutService.unregisterShortcut(
-			globalState.settings!.shortcuts.PREDEFINED_SUBTITLES.ADD_TAHMEED
-		);
-		ShortcutService.unregisterShortcut(
-			globalState.settings!.shortcuts.PREDEFINED_SUBTITLES.ADD_TASLEEM
-		);
-		ShortcutService.unregisterShortcut(
-			globalState.settings!.shortcuts.PREDEFINED_SUBTITLES.ADD_SADAQA
-		);
-		ShortcutService.unregisterShortcut(
-			globalState.settings!.shortcuts.SUBTITLES_EDITOR.ADD_CUSTOM_TEXT_CLIP
-		);
 		ShortcutService.unregisterShortcut({
 			keys: ['Escape'],
 			description: get(LL).editor.exitSubtitleEditing()
@@ -357,7 +258,9 @@
 			if (nextClip) {
 				// Modifie le sous-titre
 				globalState.getSubtitlesEditorState.editSubtitle = nextClip as
-					SubtitleClip | PredefinedSubtitleClip | ClipWithTranslation;
+					| SubtitleClip
+					| PredefinedSubtitleClip
+					| ClipWithTranslation;
 				return true;
 			}
 		}
@@ -790,6 +693,7 @@
 						onmousedown={(event) => handleWordMouseDown(index, event)}
 						onmouseenter={() => handleWordMouseEnter(index)}
 						onclick={() => handleWordClick(index)}
+						data-timeline-menu={globalState.shared.quickTimelineEditor.active ? '' : undefined}
 						oncontextmenu={(event) => handleWordContextMenu(index, event)}
 						ondragstart={(event) => event.preventDefault()}
 					>

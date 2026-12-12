@@ -601,6 +601,7 @@ const de = {
 			addAtCursor: "Am Abspielkopf hinzufügen",
 			gestureHint: "Clip gedrückt halten, um Aktionen zu sehen. Zum Verschieben den Medienclip antippen und dann ziehen. Mit zwei Fingern zoomen.",
 			selectMedia: "Medium auswählen",
+			stampWord: "Wort timen",
 			closeMedia: "Medien schließen"
 		},
 		nativePreview: {

@@ -1,4 +1,8 @@
 <script lang="ts">
+	import { androidBackButton } from '$lib/platform/android/back';
+	import { display } from '$lib/runes/display.svelte';
+	import { touchTimeline } from '$lib/i18n/touchTimeline';
+	import { moveCursorByFrame, setSubtitleBoundary } from './timelineActions';
 	import { SubtitleClip } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { enterManualWordByWordEdit, exitManualWordByWordEdit } from '$lib/services/WbwHelper';
@@ -50,6 +54,9 @@
 	const isSubtitleMode = $derived(() => quickTimelineEditor().mode === 'subtitle');
 	const isWbwTimestampMode = $derived(() => quickTimelineEditor().mode === 'wbwTimestamp');
 
+	let words: ReturnType<typeof WordsSelector> | undefined = $state();
+	let showCommands = $state(false);
+	const commands = $derived($LL.settings.shortcutAction);
 	let isOpeningQuickWbwTimestampMode = $state(false);
 
 	$effect(() => {
@@ -159,28 +166,27 @@
 
 		event.preventDefault();
 		event.stopPropagation();
+		navigate(event.key === 'ArrowLeft');
+	}
+
+	/** Ouvre le sous-titre voisin en conservant l'outil actif.
+	 * @param {boolean} previous Aller vers le sous-titre précédent.
+	 * @returns {void}
+	 */
+	function navigate(previous: boolean): void {
+		const mode = quickTimelineEditor().mode;
+		if (!mode || mode === 'wbwTimestamp') return;
+		showCommands = false;
 		const index = clipIndex();
 		if (index < 0) return;
 
-		const targetClip =
-			event.key === 'ArrowLeft'
-				? globalState.getSubtitleTrack.getSubtitleBefore(index)
-				: globalState.getSubtitleTrack.getSubtitleAfter(index);
+		const targetClip = previous
+			? globalState.getSubtitleTrack.getSubtitleBefore(index)
+			: globalState.getSubtitleTrack.getSubtitleAfter(index);
 		if (!targetClip) return;
 
 		goToSubtitleClip(targetClip);
 		globalState.openQuickTimelineEditor(targetClip.id, mode);
-	}
-
-	/**
-	 * Retourne le label lisible d'un raccourci configuré.
-	 * @param {string[] | undefined} keys Liste des touches configurées.
-	 * @param {string} fallback Texte de repli si aucune touche n'est définie.
-	 * @returns {string} Raccourci formaté pour l'UI.
-	 */
-	function formatShortcutLabel(keys: string[] | undefined, fallback: string): string {
-		if (!keys || keys.length === 0) return fallback;
-		return keys.map((key) => key.toUpperCase()).join(' / ');
 	}
 
 	onMount(() => {
@@ -200,25 +206,106 @@
 	});
 </script>
 
+{#snippet tool(icon: string, label: string, action: () => void)}
+	<button
+		type="button"
+		class="material-icons-outlined shrink-0 size-10 text-lg!"
+		aria-label={label}
+		title={label}
+		onclick={action}>{icon}</button
+	>
+{/snippet}
+
 {#if clip()}
 	<div
 		class="absolute inset-0 z-[160] overflow-hidden border-t border-color bg-primary/95 backdrop-blur-sm"
+		data-quick-editor
 		onwheel={stopTimelineWheelPropagation}
 	>
 		<div class="flex h-full min-h-0 flex-col">
-			<button
-				type="button"
-				class="absolute top-0 left-0 h-6 w-6 shrink-0 items-center justify-center rounded-br-lg border border-color bg-accent text-secondary transition hover:text-primary"
-				onclick={closeQuickTimelineEditorOverlay}
-				aria-label={$LL.editor.closeButton()}
-				title={$LL.editor.closeButton()}
-			>
-				<span class="material-icons-outlined text-[13px]!">close</span>
-			</button>
+			{#if display.touchControls}
+				<div
+					class="flex shrink-0 items-center bg-secondary text-primary border-b border-color"
+					use:androidBackButton={() =>
+						showCommands ? (showCommands = false) : closeQuickTimelineEditorOverlay()}
+				>
+					{@render tool('close', $LL.editor.closeButton(), closeQuickTimelineEditorOverlay)}
+					<div class="flex flex-1 items-center overflow-x-auto justify-between">
+						{#if isWbwTimestampMode()}
+							{@render tool('navigate_before', commands.FRAME_BACKWARD(), () =>
+								moveCursorByFrame(-1)
+							)}
+							{@render tool('navigate_next', commands.FRAME_FORWARD(), () => moveCursorByFrame(1))}
+							{@render tool('first_page', commands.SET_LAST_SUBTITLE_START(), () =>
+								setSubtitleBoundary('start', false)
+							)}
+							{@render tool('last_page', commands.SET_LAST_SUBTITLE_END(), () =>
+								setSubtitleBoundary('end', false)
+							)}
+						{:else}
+							{@render tool('skip_previous', $touchTimeline.previousSubtitle(), () =>
+								navigate(true)
+							)}
+							{@render tool('skip_next', $touchTimeline.nextSubtitle(), () => navigate(false))}
+						{/if}
+						{#if isSubtitleMode() || isWbwTimestampMode()}
+							{@render tool('chevron_left', commands.SELECT_PREVIOUS_WORD(), () =>
+								words?.selectPreviousWord()
+							)}
+							{@render tool('chevron_right', commands.SELECT_NEXT_WORD(), () =>
+								words?.selectNextWord()
+							)}
+						{/if}
+						{#if isSubtitleMode()}
+							{@render tool(
+								'more_horiz',
+								$LL.common.actions(),
+								() => (showCommands = !showCommands)
+							)}
+						{/if}
+					</div>
+					{#if isSubtitleMode() || isWbwTimestampMode()}
+						<button
+							type="button"
+							class="flex items-center px-2 min-h-10 shrink-0 text-accent text-sm font-bold"
+							onclick={() => words?.addSubtitle()}
+							disabled={isWbwTimestampMode() && !globalState.shared.wbwEdit.active}
+						>
+							{isWbwTimestampMode() ? $touchTimeline.stampWord() : $LL.common.apply()}
+						</button>
+					{/if}
+				</div>
+				{#if showCommands && isSubtitleMode()}
+					<div class="absolute inset-0 top-10 z-10 grid grid-cols-2 overflow-auto bg-secondary">
+						{#each words?.quickCommands ?? [] as [action, run]}
+							<button
+								type="button"
+								class="min-h-12 border-b border-color text-start p-2 text-sm text-primary"
+								onclick={() => {
+									showCommands = false;
+									void run();
+								}}>{commands[action]()}</button
+							>
+						{/each}
+					</div>
+				{/if}
+			{:else}
+				<button
+					type="button"
+					class="absolute top-0 left-0 h-6 w-6 shrink-0 items-center justify-center rounded-br-lg border border-color bg-accent text-secondary transition hover:text-primary"
+					onclick={closeQuickTimelineEditorOverlay}
+					aria-label={$LL.editor.closeButton()}
+					title={$LL.editor.closeButton()}
+				>
+					<span class="material-icons-outlined text-[13px]!">close</span>
+				</button>
+			{/if}
 
 			<div
 				class={`min-h-0 flex-1 ${
-					isWbwMode() ? 'grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px]' : 'flex flex-col'
+					isWbwMode()
+						? 'grid grid-cols-1 grid-rows-2 lg:grid-rows-1 lg:grid-cols-[minmax(0,1fr)_340px]'
+						: 'flex flex-col'
 				}`}
 			>
 				{#if isWbwTimestampMode()}
@@ -226,11 +313,9 @@
 						<section
 							class="flex flex-col gap-3 rounded-xl border border-yellow-400/30 bg-secondary p-3"
 						>
-							<p>
-								{$LL.editor.wbwTimestampGuide()}
-							</p>
+							{#if !display.touchControls}<p>{$LL.editor.wbwTimestampGuide()}</p>{/if}
 							<div class="min-h-0">
-								<WordsSelector />
+								<WordsSelector bind:this={words} />
 							</div>
 						</section>
 					</div>
@@ -240,7 +325,7 @@
 					>
 						<VersePicker />
 						<div class="min-h-0 flex-1">
-							<WordsSelector />
+							<WordsSelector bind:this={words} />
 						</div>
 					</div>
 				{:else}

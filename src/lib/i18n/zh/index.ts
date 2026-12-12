@@ -566,6 +566,7 @@ const zh = {
 			addAtCursor: "在播放头位置添加",
 			gestureHint: "长按片段可查看操作。轻触媒体片段后拖动即可移动，双指捏合可缩放。",
 			selectMedia: "选择媒体",
+			stampWord: "标记词时间",
 			closeMedia: "关闭媒体"
 		},
 		nativePreview: {

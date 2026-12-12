@@ -66,8 +66,9 @@ export function timelineGestures(
 		(event) => {
 			clearPress();
 			const { tracks, view, header } = read();
-			if (!tracks) return;
-			if (event.touches.length === 2) {
+			if (!tracks || !(event.target instanceof Element)) return;
+			if (event.target.closest('.timeline-toolbar, [role=dialog]')) return;
+			if (event.touches.length === 2 && !event.target.closest('[data-quick-editor]')) {
 				event.preventDefault();
 				const { distance, offset } = measure(event.touches, tracks, header);
 				pinch = {
@@ -78,7 +79,7 @@ export function timelineGestures(
 				return;
 			}
 			menuOpened = false;
-			if (event.touches.length !== 1 || !(event.target instanceof Element)) return;
+			if (event.touches.length !== 1) return;
 			const target = event.target.closest<HTMLElement>('[data-timeline-menu]');
 			if (!target || event.target.closest('input,button:not([data-timeline-menu])')) return;
 			const { clientX: x, clientY: y } = event.touches[0];
@@ -104,7 +105,12 @@ export function timelineGestures(
 	node.addEventListener(
 		'contextmenu',
 		(event) => {
-			if (event instanceof PointerEvent && event.pointerType === 'touch') {
+			if (
+				event instanceof PointerEvent &&
+				event.pointerType === 'touch' &&
+				event.target instanceof Element &&
+				event.target.closest('[data-timeline-menu]')
+			) {
 				event.preventDefault();
 				event.stopPropagation();
 			}

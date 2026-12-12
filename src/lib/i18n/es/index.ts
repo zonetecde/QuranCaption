@@ -593,6 +593,7 @@ const es = {
 			addAtCursor: "Añadir en el cursor",
 			gestureHint: "Mantén pulsado un clip para ver las acciones. Toca un clip multimedia y arrástralo para moverlo. Pellizca para ampliar.",
 			selectMedia: "Seleccionar archivo",
+			stampWord: "Marcar palabra",
 			closeMedia: "Cerrar medios"
 		},
 		nativePreview: {

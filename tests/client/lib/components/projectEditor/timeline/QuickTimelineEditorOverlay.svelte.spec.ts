@@ -1,3 +1,6 @@
+import { page } from '@vitest/browser/context';
+import { loadLocale } from '$lib/i18n/i18n-util.sync';
+import { setLocale } from '$lib/i18n/i18n-svelte';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
@@ -51,6 +54,10 @@ const mocks = vi.hoisted(() => {
 	};
 });
 
+vi.mock('$lib/components/projectEditor/timeline/timelineActions', () => ({
+	moveCursorByFrame: vi.fn(),
+	setSubtitleBoundary: vi.fn()
+}));
 vi.mock('$lib/classes', () => ({ SubtitleClip: mocks.SubtitleClip }));
 vi.mock('$lib/runes/main.svelte', () => ({ globalState: mocks.globalState }));
 vi.mock('$lib/services/SubtitleNavigation', () => ({
@@ -103,6 +110,16 @@ describe('quick timeline editor subtitle navigation', () => {
 			expect(mocks.openQuickTimelineEditor).toHaveBeenCalledWith(3, mode);
 		}
 	);
+
+	test('navigates by touch without switching tools after a rotation', async () => {
+		loadLocale('en');
+		setLocale('en');
+		await page.viewport(390, 844);
+		const component = render(QuickTimelineEditorOverlay);
+		await page.viewport(844, 390);
+		await component.getByRole('button', { name: 'Next subtitle' }).click();
+		expect(mocks.openQuickTimelineEditor).toHaveBeenCalledWith(3, 'translation');
+	});
 
 	test('ArrowLeft opens the previous subtitle', () => {
 		render(QuickTimelineEditorOverlay);

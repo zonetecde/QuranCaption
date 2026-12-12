@@ -295,6 +295,7 @@ const tr = {
 			addAtCursor: "İmleç konumuna ekle",
 			gestureHint: "İşlemler için klibe basılı tutun. Taşımak için medya klibine dokunup sürükleyin. İki parmakla yakınlaştırın.",
 			selectMedia: "Medyayı seç",
+			stampWord: "Kelimeyi zamanla",
 			closeMedia: "Medyayı kapat"
 		},
 		nativePreview: {

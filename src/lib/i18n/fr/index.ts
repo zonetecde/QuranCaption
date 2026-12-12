@@ -598,6 +598,7 @@ const fr = {
 			addAtCursor: "Ajouter au curseur",
 			gestureHint: "Maintiens un clip pour voir ses actions. Touche un média puis fais-le glisser pour le déplacer. Pince pour zoomer.",
 			selectMedia: "Sélectionner le média",
+			stampWord: "Caler le mot",
 			closeMedia: "Fermer les médias"
 		},
 		nativePreview: {

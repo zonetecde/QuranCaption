@@ -9,6 +9,7 @@ const editor = {
 		addAtCursor: "Add at playhead",
 		gestureHint: "Hold a clip for actions. Tap a media clip, then drag to move it. Pinch to zoom.",
 		selectMedia: "Select media",
+		stampWord: "Stamp word",
 		closeMedia: "Close media"
 	},
 	nativePreview: {

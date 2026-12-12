@@ -70,7 +70,12 @@
 		if (event.button !== 0) return;
 		event.stopPropagation();
 		if (!edge) {
-			if (event.pointerType === 'touch' && !isTimelineClipSelected(track, sourceId)) return;
+			if (
+				event.pointerType === 'touch' &&
+				sourceId !== null &&
+				!isTimelineClipSelected(track, sourceId)
+			)
+				return;
 			selectTimelineClip(track, sourceId);
 		}
 		if (clip.getAlwaysShow()) return;
@@ -127,7 +132,8 @@
 	}}
 	data-active-item={isTimelineClipSelected(track, sourceId) || undefined}
 	data-timeline-menu
-	class:touch-none={isTimelineClipSelected(track, sourceId) && !clip.getAlwaysShow()}
+	class:touch-none={(sourceId === null || isTimelineClipSelected(track, sourceId)) &&
+		!clip.getAlwaysShow()}
 	onpointerdown={(event) => startDrag(event)}
 	onclick={(event) => {
 		if (event instanceof PointerEvent && event.pointerType === 'touch')

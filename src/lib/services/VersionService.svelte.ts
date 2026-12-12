@@ -1,4 +1,4 @@
-import { capabilities } from '$lib/platform/capabilities';
+import { capabilities, isAndroid } from '$lib/platform/capabilities';
 import { getVersion } from '@tauri-apps/api/app';
 import { invoke } from '@tauri-apps/api/core';
 import { relaunch } from '@tauri-apps/plugin-process';
@@ -53,7 +53,9 @@ class VersionService {
 	}
 
 	async getAppVersion(): Promise<string> {
-		return (await getVersion()) || '0.0.0';
+		// Dans l'iframe Android, getVersion utilise directement le canal IPC de la WebView.
+		const version = isAndroid ? await invoke<string>('plugin:app|version') : await getVersion();
+		return version || '0.0.0';
 	}
 
 	// normalise "v1.2.3" -> "1.2.3", garde 3 segments

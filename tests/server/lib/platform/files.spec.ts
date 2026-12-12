@@ -47,3 +47,26 @@ it('never removes a selected local file', async () => {
 	await withSelectedFile('/projects/original.qc', vi.fn().mockResolvedValue('ok'));
 	expect(remove).not.toHaveBeenCalled();
 });
+
+it('routes path operations through the same IPC bridge as Android exports', async () => {
+	const { join, basename, extname } = await import('$lib/platform/android/path');
+	await join('/data', 'exports', '7.json');
+	await basename('/data/7.json', '.json');
+	await extname('/data/7.json');
+	expect(invoke).toHaveBeenCalledWith('plugin:path|join', {
+		paths: ['/data', 'exports', '7.json']
+	});
+	expect(invoke).toHaveBeenCalledWith('plugin:path|basename', {
+		path: '/data/7.json',
+		ext: '.json'
+	});
+	expect(invoke).toHaveBeenCalledWith('plugin:path|extname', { path: '/data/7.json' });
+});
+
+it('loads the Android version through the export frame bridge', async () => {
+	vi.stubEnv('TAURI_ENV_PLATFORM', 'android');
+	vi.mocked(invoke).mockResolvedValue('1.2.62');
+	const { VersionService } = await import('$lib/services/VersionService.svelte');
+	expect(await VersionService.getAppVersion()).toBe('1.2.62');
+	expect(invoke).toHaveBeenCalledWith('plugin:app|version');
+});

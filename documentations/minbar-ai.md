@@ -15,9 +15,15 @@ du projet ne change aucun de ces traitements.
 | Traduction | Lots contextualisés, choix des traductions à reprendre, termes islamiques et salawat, textes libres et citations, conservation des éditions et découpe des versets partiels, filtre des passages à relire | `AIProjectTranslationService` |
 | Extraits | Proposition de passages autonomes avec titre et contexte, vérification de leur durée, choix multiple au toucher ou avec Ctrl/Cmd, envoi à la file d'export vidéo V4 | `SpeechMeaningExportService` |
 
-La réorganisation peut réinitialiser les traductions des segments redécoupés. L'ajout d'une
-référence conserve la traduction affichée comme texte libre si son ancienne structure ne convient
-plus. Les boîtes de dialogue l'indiquent avant application et l'annulation restaure les données.
+La traduction utilise des identifiants courts pour les échanges avec le fournisseur.
+Chaque réponse est reliée aux identifiants des portions du lot d'origine avant application.
+Les textes transcrits sont littéraux. L'annotation d'une portion entière conserve son identité.
+Si une annotation divise un texte traduit, sa traduction reste sur le premier texte libre
+non vide, ou sur la première annotation en l'absence de texte libre. Cette répartition doit être
+relue. Les styles et liens mot à mot existants protègent la portion contre une détection automatique.
+
+La réorganisation réutilise les règles de [coupe et de fusion](minbar-subtitles.md).
+Les portions déplacées entières emportent leurs traductions. L'annulation restaure les données.
 
 ## Fournisseurs et confidentialité
 

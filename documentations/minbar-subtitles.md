@@ -15,29 +15,47 @@
 
 ## Modèle et intégrité des modifications
 
-La piste de parole contient des `SpeechClip` et des silences. Un même segment peut contenir
-`Introduction {{citation}} puis {{2:255:3-6}} et {{1:1}}`. Chaque occurrence a sa place dans le
-brouillon structuré. Deux occurrences du même verset peuvent avoir des plages de traduction
-différentes. Le document V4 utilise le discriminant `speech-segment`. Le projet de récitation
-conserve ses clips de versets, son sélecteur de mots et son alignement dédié.
+La piste contient des `SpeechClip` et des silences. Un `speech-segment` stocke des portions
+`SpeechPart` ordonnées. Un texte et une citation contiennent leur texte littéral. Un passage
+contient `surah`, `verse` et deux bornes de mots inclusives, toutes deux nulles pour un verset
+complet. Les accolades et les nombres séparés par des deux-points n'ont aucune fonction de saisie.
+
+Une nouvelle occurrence reçoit un UUID. Une édition ou un déplacement conserve cet identifiant.
+La copie vers un autre clip en reçoit un nouveau. La suppression retire uniquement les données
+de la portion ciblée. Les zones de texte vides sont conservées car une autre langue peut y
+insérer une phrase. Deux zones devenues voisines restent indépendantes.
+
+| Donnée | Emplacement |
+| --- | --- |
+| Texte ou référence source et styles locaux | `parts` et `inlineStyleRuns` sur chaque portion |
+| Texte traduit libre ou cité | `partTexts[id]` dans chaque langue |
+| Sélection officielle et remplacement manuel | `quranSegments[id]`, indépendant des autres occurrences du verset |
+| Styles traduits et associations mot à mot | `partStyles[id]` et `partWbwRanges[id]` avec indices locaux |
+
+Le codec refuse les identifiants dupliqués, les liens orphelins et les traductions incompatibles
+avec leur portion. La récitation conserve son modèle de verset et son alignement dédié.
 
 Les commandes de coupe et de transfert préparent les éventuels chargements de versets en dehors de
 la transaction. Avant d'appliquer le résultat, elles vérifient la session, la révision et les clips
 concernés. Une correction indépendante, un changement de projet ou une annulation invalide le
 résultat en attente. L'ouverture du sélecteur de verset ne sauvegarde aucune référence provisoire.
 
-Un changement de balisage conserve le calage si chaque mot affiché reste identique après
-normalisation Unicode NFC. Pour cette comparaison, les références sont résolues dans le corpus déjà
-chargé. Une référence non chargée ne peut correspondre qu'à la même référence. Une modification du
-texte prononcé invalide les horodatages du segment. La bande et le calage manuel permettent de les
-rétablir.
+Une conversion conserve le calage si les mots affichés restent identiques après normalisation
+Unicode NFC. Une suppression de portions complètes conserve les mesures des occurrences restantes
+lorsque leurs bornes sont connues. Le premier et le dernier mot couvrent les nouvelles marges.
+Une chronologie ambiguë, par exemple après permutation de deux occurrences identiques, exige un
+recalage. Les styles et les liens de traduction des portions intactes restent disponibles.
 
 ## Cas à relire
 
-- Une coupe à l'intérieur d'une zone traduite répartit les unités de traduction au prorata des mots
-  source. Les traductions redécoupées sont marquées à relire. Pour une coupe dans un verset, chacune
-  des deux parties conserve les réglages de la traduction initiale. L'éditeur de traduction permet
-  d'ajuster les deux plages sans déduire une correspondance religieuse à partir du nombre de mots.
+- À la coupe, les portions intactes gardent leur identité. Le fragment gauche garde l'identifiant
+  d'origine et le droit en reçoit un nouveau. Une fusion définitive conserve les deux identités.
+  Annuler et rétablir restituent les mêmes identifiants et les mêmes choix de traduction.
+- Les correspondances mot à mot permettent de répartir une traduction. À défaut, le texte libre
+  ou saisi manuellement est réparti au prorata et doit être relu. Pour une édition coranique
+  officielle sans frontière fiable, les deux fragments gardent la sélection à ajuster dans
+  l'éditeur. Modifier les bornes d'un même verset conserve le remplacement manuel. Remplacer
+  le verset enlève la sélection et la traduction devenues inapplicables.
 - En l'absence de frontière utilisable, une coupe conserve deux copies du texte pour correction
   manuelle. Si une frontière connue ne permet pas de reconstruire les références, la coupe est
   refusée. La fusion définitive conserve l'identifiant et l'image du premier clip.
@@ -46,7 +64,7 @@ rétablir.
 
 ## Vérification ciblée
 
-`SpeechTrack.spec.ts` et `TranscriptBandService.spec.ts` couvrent le modèle, les références
+`SpeechParts.spec.ts`, `SpeechTrack.spec.ts` et `TranscriptBandService.spec.ts` couvrent le modèle, les références
 répétées, les traductions, les styles, les horodatages et l'historique.
 `TranscriptComposer.svelte.spec.ts` exerce le compositeur et les volets dans Chromium aux largeurs
 390 et 1280 pixels, avec une rotation intermédiaire. Les tests de ce composant isolent le lecteur

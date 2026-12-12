@@ -15,7 +15,7 @@ ci-dessous permettent de retrouver les implémentations et les tests.
 | Fichier et session | Le codec conserve `kind` et les métadonnées propres au projet, y compris lors de l'import. Un segment incompatible avec la nature du projet ou privé de sa traduction structurée est refusé. | `core/document.ts`, `editor/projectFile.ts`, `ProjectFile.spec.ts` |
 | Média et timeline | Import, transport, vitesse, décalage, recherche et menu contextuel V4. Le menu dirige la saisie, les transferts de mots, les coupes, les silences et les fusions vers la piste concernée. | [Édition de la parole](minbar-subtitles.md) |
 | Sous-titres | Bande des mots bruts, compositeur, blocs de texte, citations, sélecteur de versets et de mots, transformations, calage, écoute, correction, filtres et raccourcis. Le sélecteur de récitation reste dans son onglet habituel. | [Édition de la parole](minbar-subtitles.md) |
-| Traductions | Ajout, visibilité, réinitialisation et suppression par langue. Texte libre, citations, choix d'édition, sélection partielle, remplacement manuel, styles par mot, synchronisation, relecture et filtres. | `speechTranslations`, `StructuredTranslationService`, `SpeechTrack.spec.ts` |
+| Traductions | Ajout, visibilité, réinitialisation et suppression par langue. Texte libre, citations, choix d'édition, sélection partielle, remplacement manuel, styles par mot, synchronisation, relecture et filtres. | `speechTranslations`, `core/speechParts.ts`, `SpeechTrack.spec.ts` |
 | IA | Transcription Groq et ElevenLabs, traitement par lots, correction, réorganisation, détection de versets et citations, traduction structurée et proposition d'extraits. Les préférences de transcription et les clés de l'IA texte sont séparées. | [Fournisseurs, modèles, traitements et annulation](minbar-ai.md) |
 | Styles et scène | Trois sélecteurs pour la source et chaque langue. Surcharges, préréglages, polices coraniques, effets, nom de l'intervenant et calligraphies. Les groupes de fusion visuelle peuvent viser la source, les traductions ou les deux. | [Styles et composition native](minbar-styles.md) |
 | Sorties | MP4 et extraits dans la file native, SRT et VTT avec langues, numéros et ornements, JSON des segments et fichier projet V4. Les outils de chapitrage coranique et de miniature dédiés à la récitation sont masqués pour la parole. | `Exporter`, `ExporterWorkspace`, `SpeechMeaningExportService` |
@@ -30,12 +30,16 @@ les médias, les sessions, l'historique, le stockage et le moteur graphique de Q
 L'interface conserve le vocabulaire du discours même quand une clé historique de style
 s'appelle `arabic` ou `reciter-name`.
 
-Un segment peut contenir `Avant {{une citation}} puis {{1:1:1-2}} et {{1:1}}`.
-Les marqueurs restent dans le document. Le compositeur et les traductions les présentent
-comme des blocs. Le brouillon sépare les zones libres des ancres ordonnées. Chaque occurrence
-coranique conserve sa référence, sa plage et son éventuelle saisie manuelle. Changer les mots
-autour d'une ancre conserve sa sélection. Modifier les mots prononcés peut demander un
-recalage. Le détail des coupes et des répétitions figure dans l'inventaire des sous-titres.
+Chaque segment de discours contient un tableau ordonné `parts`. Chaque portion possède un
+identifiant stable et un type `text`, `citation` ou `quran`. Une citation `10:30` reste une citation.
+La référence d'un passage et ses éventuelles bornes de mots figurent uniquement sur sa portion.
+Chaque langue associe ses textes, sélections, saisies manuelles, styles et liens mot à mot à
+ces identifiants. Le compositeur, les assistants et la scène utilisent les mêmes portions.
+
+**Compatibilité du fichier de développement.** Les premiers fichiers V4 de discours qui
+stockaient des segments sous forme de chaînes à marqueurs sont refusés à l'ouverture.
+Aucune migration automatique n'est effectuée. Le format de récitation reste inchangé.
+Le détail des coupes et des répétitions figure dans [l'inventaire des sous-titres](minbar-subtitles.md).
 
 Les références ajoutées après une langue sont résolues dans l'éditeur et avant les traitements
 qui utilisent les traductions. Le cache ne remplace ni la saisie ni l'historique de l'utilisateur.
@@ -43,7 +47,29 @@ Si l'édition manque, le champ manuel reste accessible. Une occurrence entièrem
 n'exige aucun téléchargement de son verset pour exporter la traduction. Une traduction
 officielle requise et indisponible est signalée avant de produire un résultat incomplet.
 
-## Vérifications et limites
+## Vérification du modèle par occurrence
+
+Les trois régressions ont été reproduites dans le compositeur sous Chromium et par des tests
+TypeScript. Les tests vérifient la suppression de la première de deux citations traduites,
+la suppression du premier de deux passages identiques avec une surcharge sur le second,
+et l'aller-retour d'une citation numérique. Le parcours `V4Flow` couvre aussi le changement
+de projet, l'import, la duplication, la réouverture et l'export SRT.
+
+Le contrôle d'architecture et Svelte passent. Les vérifications ciblées sur ordinateur
+couvrent 360 tests serveur et 36 tests Chromium, avec les accès natifs et les fournisseurs
+simulés. Les essais natifs ci-dessous concernent la version antérieure à ce changement de format.
+
+## Points de vigilance hérités de Minbar
+
+- `VerseTranslation` héberge encore les états de saisie du discours et de la récitation.
+  Distinguer ces états par le type si un nouvel éditeur doit manipuler des plages différentes.
+- Les temps bruts absolus et les temps de mots relatifs sont en secondes, les bornes du
+  montage en millisecondes. Les transferts et les coupes doivent convertir à leur frontière.
+- `SpeechClip.text` sert à la recherche et aux libellés. Toute commande d'édition doit
+  conserver les identifiants via `parts`. Deux projections identiques peuvent décrire des
+  portions différentes, notamment lors d'une réponse IA différée.
+
+## Vérifications du port initial à `e8566282` et limites
 
 - Le contrôle d'architecture et Svelte passent. La suite serveur compte 1 243 tests réussis
   et un benchmark ignoré. Chromium compte 482 tests réussis. La comparaison ESLint des 179

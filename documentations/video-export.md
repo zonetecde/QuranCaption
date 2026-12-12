@@ -62,10 +62,10 @@ sont celles des références avant unification. Elles ne valident pas encore l'A
 
 ## État vérifié le 12 décembre 2026
 
-Sur `qc/v4` à `8d816cc8`, compilation debug du paquet `com.qurancaption.unified`,
-signature v2 et ABI unique `arm64-v8a` vérifiées avec les outils Android. Le test Chromium
-simule la recréation de la surface. Le lancement sur appareil et les débits du moteur
-unifié restent à vérifier.
+Sur `qc/v4`, l'APK debug `com.qurancaption.unified` (signature v2, ARM64 uniquement)
+a été installé et testé sur Xiaomi 12. Voir les [contrôles de prévisualisation](rendering.md#première-validation-sur-xiaomi-12-android-15).
+Les débits du moteur unifié et le parcours d'export Android restent à vérifier après
+raccordement du coordinateur mobile.
 
 ### Références de performance avant unification
 

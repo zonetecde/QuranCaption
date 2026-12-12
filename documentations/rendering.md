@@ -92,9 +92,25 @@ cible Rust `aarch64-linux-android`. Conserver le même suffixe debug `.unified` 
 reconnaît ce champ. L'APK `com.qurancaption.unified` possède son propre stockage, distinct
 de `com.qurancaption`, `com.qurancaption.v4test` et `com.qurancaption.wgputest`.
 
-Sur Xiaomi, vérifier l'accueil et la langue, importer une **copie** d'un projet avec médias,
-contrôler l'audio, les glyphes et le déplacement du curseur, passer en plein écran paysage
-puis revenir, tester annulation/rétablissement et rouvrir le projet après sauvegarde.
+### Première validation sur Xiaomi 12, Android 15
+
+Le 12 décembre 2026, l'APK isolé de `8d816cc8` a permis de choisir le français, d'importer
+deux archives via le sélecteur Android, de lire et mettre en pause Al-Jumu'ah, de sauter
+de 10 s et de vérifier une modification du premier plan, son annulation, son rétablissement
+et sa persistance après réouverture. Android a signalé une piste AudioTrack active et non
+muette. Les deux projets sont restés disponibles après mise à jour de l'APK.
+
+Avec `3b21e3ae`, le plein écran utilise la prévisualisation intégrée sur Android.
+L'appel Tauri `setFullscreen` est réservé aux plateformes disposant des contrôles de fenêtre.
+La page et les commandes tiennent compte des marges `safe-area-inset-*` de la WebView.
+Le projet horizontal a conservé le curseur à 15,054 s après rotation et retour, avec texte
+arabe et traduction française visibles. Le projet vertical est resté à 13,85 s.
+Le téléphone était hors ligne. Les polices Bodoni MT et Futura PT étaient absentes.
+
+Pour les changements suivants, privilégier les tests unitaires et Chromium à différentes
+dimensions. Reprendre sur appareil uniquement les scénarios affectés par une modification
+des intégrations natives, des gestes, du clavier ou des performances. Regrouper les
+changements avant de compiler. Prévoir une passe complète à la fin de l'unification.
 
 ## Limites
 

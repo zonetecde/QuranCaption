@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { inputHistory } from '../../inputHistory';
 	import { createTimelineDrag, timelineTools } from '../timelineDrag';
 	const drag = createTimelineDrag();
 	const tools = timelineTools();
@@ -560,11 +561,8 @@
 	 */
 	function setImageZoomEnd(event: Event): void {
 		if (!(clip instanceof AssetClip)) return;
-		const imageClip = clip;
 		const value = Number((event.currentTarget as HTMLInputElement).value);
-		ProjectHistoryManager.track('set image zoom end', () => {
-			imageClip.imageZoomEnd = Math.min(3, Math.max(1, value));
-		});
+		clip.imageZoomEnd = Math.min(3, Math.max(1, value));
 	}
 
 	function removeClip() {
@@ -762,7 +760,9 @@
 		</div>
 	{/if}
 
-	<section class="absolute bottom-0.5 left-0.5 z-5 max-lg:hidden [@media(any-pointer:coarse)]:hidden">
+	<section
+		class="absolute bottom-0.5 left-0.5 z-5 max-lg:hidden [@media(any-pointer:coarse)]:hidden"
+	>
 		<!-- delete clip -->
 		<button
 			class="text-[var(--text-secondary)] text-sm cursor-pointer opacity-0 group-hover:opacity-100"
@@ -813,9 +813,8 @@
 					step="0.1"
 					value={clip.imageZoomEnd}
 					class="w-44 cursor-pointer"
-					onfocus={() => ProjectHistoryManager.begin('set image zoom end')}
+					use:inputHistory={'set image zoom end'}
 					oninput={setImageZoomEnd}
-					onblur={() => ProjectHistoryManager.commit()}
 				/>
 			</li>
 		{/if}
@@ -835,9 +834,8 @@
 				value={clip.volumePercent}
 				class="w-44 cursor-pointer"
 				aria-label={get(LL).editor.volumeLabel()}
-				onfocus={() => ProjectHistoryManager.begin('set audio clip volume')}
+				use:inputHistory={'set audio clip volume'}
 				oninput={setClipAudioVolume}
-				onblur={() => ProjectHistoryManager.commit()}
 			/>
 		</li>
 		<Divider />

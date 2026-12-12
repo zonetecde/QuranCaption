@@ -13,6 +13,8 @@ import {
 	TrackType
 } from '$lib/classes';
 import { AssetTrack, SubtitleTrack, CustomTextTrack } from '$lib/classes/Track.svelte';
+import Foreground from '$lib/components/projectEditor/videoPreview/Foreground.svelte';
+import { getProjectSession } from '$lib/editor/projectSession';
 import TimelineClip from '$lib/components/projectEditor/timeline/track/Clip.svelte';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
@@ -249,4 +251,121 @@ it('keeps the mounted timeline, the zoom anchor, playhead and selection across l
 		expect(state.zoom).toBe(40);
 		expect(timelineAssetSelection.current?.clipId).toBe(clip.id);
 	}
+});
+
+/**
+ * Simule les valeurs intermédiaires produites par un contrôle natif.
+ * @param {HTMLInputElement} control Champ de réglage.
+ * @param {string[]} values Valeurs d'un geste.
+ * @returns {void}
+ */
+function adjust(control: HTMLInputElement, ...values: string[]): void {
+	for (const value of values) {
+		control.value = value;
+		control.dispatchEvent(new Event('input', { bubbles: true }));
+	}
+}
+
+it.each([TrackType.Video, TrackType.Audio])(
+	'groups %s slider changes by gesture and supports shortcuts without blur',
+	async (type) => {
+		const image = type === TrackType.Video;
+		const asset = new Asset();
+		asset.type = image ? AssetType.Image : AssetType.Audio;
+		const project = globalState.currentProject!;
+		project.content.assets.push(asset);
+		const track = image ? globalState.getVideoTrack : globalState.getAudioTrack;
+		const clip = new AssetClip(0, 1000, asset.id);
+		clip.animateImageZoom = image;
+		track.clips = [clip];
+		ProjectHistoryManager.resetForCurrentProject();
+		const { history } = getProjectSession(project);
+		const { container } = render(TimelineClip, {
+			track,
+			clip,
+			clipIndex: 0,
+			thumbnailRangeStartMs: 0,
+			thumbnailRangeEndMs: 0
+		});
+		container.querySelector('[data-timeline-selectable-clip]')!.dispatchEvent(
+			new MouseEvent('contextmenu', {
+				bubbles: true,
+				cancelable: true,
+				button: 2,
+				clientX: 100,
+				clientY: 100
+			})
+		);
+		const slider = await vi.waitFor(() => {
+			const control = document.querySelector<HTMLInputElement>(
+				'#context-menu-portal .show input[type=range]'
+			);
+			expect(control).not.toBeNull();
+			return control!;
+		});
+		const key = image ? 'imageZoomEnd' : 'volumePercent';
+		const initial = clip[key];
+		slider.focus();
+		expect(history.inTransaction).toBe(false);
+		slider.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+		adjust(slider, '2', '3');
+		slider.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+		expect(clip[key]).toBe(3);
+		expect(history.inTransaction).toBe(false);
+		slider.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+		adjust(slider, '2', '1');
+		slider.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true }));
+		expect(clip[key]).toBe(1);
+		slider.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ctrlKey: true, key: 'z' }));
+		expect(clip[key]).toBe(3);
+		slider.dispatchEvent(
+			new KeyboardEvent('keydown', { bubbles: true, metaKey: true, shiftKey: true, key: 'z' })
+		);
+		expect(clip[key]).toBe(1);
+		adjust(slider, '2');
+		slider.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }));
+		expect(clip[key]).toBe(1);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(clip[key]).toBe(3);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(clip[key]).toBe(initial);
+		expect(ProjectHistoryManager.undo()).toBe(false);
+		slider.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ctrlKey: true, key: 'y' }));
+		expect(clip[key]).toBe(3);
+	}
+);
+
+it('groups foreground color changes and restores the foreground when undoing media removal', async () => {
+	const asset = new Asset();
+	asset.type = AssetType.Image;
+	const project = globalState.currentProject!;
+	const { content } = project;
+	content.assets.push(asset);
+	content.foreground = {
+		assetId: asset.id,
+		enabled: true,
+		color: '#00ff00',
+		values: [0.28, 0.12, 0.6, 1, 1, 0, 0]
+	};
+	ProjectHistoryManager.resetForCurrentProject();
+	const { container, unmount } = render(Foreground);
+	const color = container.querySelector<HTMLInputElement>('input[type=color]')!;
+	adjust(color, '#111111', '#222222');
+	color.dispatchEvent(new Event('change', { bubbles: true }));
+	expect(content.foreground?.color).toBe('#222222');
+	expect(ProjectHistoryManager.undo()).toBe(true);
+	expect(content.foreground?.color).toBe('#00ff00');
+	expect(ProjectHistoryManager.undo()).toBe(false);
+	expect(ProjectHistoryManager.redo()).toBe(true);
+	adjust(color, '#333333');
+	await unmount();
+	expect(getProjectSession(project).history.inTransaction).toBe(false);
+	content.removeAsset(asset);
+	expect(content.foreground).toBeUndefined();
+	expect(content.assets).toHaveLength(0);
+	expect(ProjectHistoryManager.undo()).toBe(true);
+	expect(content.assets[0]).toBe(asset);
+	expect(content.foreground).toMatchObject({ assetId: asset.id, color: '#333333' });
+	expect(ProjectHistoryManager.redo()).toBe(true);
+	expect(content.foreground).toBeUndefined();
 });

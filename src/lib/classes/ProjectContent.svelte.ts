@@ -121,6 +121,7 @@ export class ProjectContent extends SerializableBase {
 			const index = this.assets.indexOf(asset);
 			if (index !== -1) {
 				this.assets.splice(index, 1);
+				if (this.foreground?.assetId === asset.id) this.foreground = undefined;
 
 				// Maintenant, supprime l'asset de la timeline
 				this.timeline.removeAssetFromTracks(asset);

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { inputHistory } from '../inputHistory';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { AssetType } from '$lib/classes';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
@@ -63,7 +64,8 @@
 				onchange={(e) => select(e.currentTarget.value)}
 			>
 				<option value="">—</option>
-				{#each candidates as asset}<option value={asset.id}>{asset.fileName}</option>{/each}
+				{#each candidates as asset (asset.id)}<option value={asset.id}>{asset.fileName}</option
+					>{/each}
 			</select></label
 		>
 		{#if front}
@@ -82,15 +84,13 @@
 					type="color"
 					aria-label={copy.key()}
 					value={front.color}
+					use:inputHistory={'chroma color'}
 					oninput={(e) => {
-						const v = e.currentTarget.value;
-						ProjectHistoryManager.track('chroma color', () => {
-							front.color = v;
-						});
+						front.color = e.currentTarget.value;
 					}}
 				/>
 			{/if}
-			{#each labels as name, i}
+			{#each labels as name, i (i)}
 				{#if front.enabled || i >= 3}
 					<label
 						>{name}<input
@@ -99,14 +99,9 @@
 							max={i === 4 ? 3 : 1}
 							step="0.01"
 							value={front.values[i]}
-							onpointerdown={() => ProjectHistoryManager.begin('foreground')}
-							onpointerup={() => ProjectHistoryManager.commit()}
-							onpointercancel={() => ProjectHistoryManager.commit()}
+							use:inputHistory={'foreground'}
 							oninput={(e) => {
-								const v = e.currentTarget.valueAsNumber;
-								ProjectHistoryManager.track('foreground', () => {
-									front.values[i] = v;
-								});
+								front.values[i] = e.currentTarget.valueAsNumber;
 							}}
 						/>{front.values[i].toFixed(2)}</label
 					>

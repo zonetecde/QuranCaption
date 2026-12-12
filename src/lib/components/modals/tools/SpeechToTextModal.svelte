@@ -242,7 +242,7 @@
 						>
 							{#each languages as [code, name] (code)}
 								<option value={code}
-									>{code === 'ar' ? $LL.editor.arabic() : Reflect.get($LL.common, name)()} ({code})</option
+									>{code === 'ar' ? $LL.editor.arabic() : $LL.common[name]()} ({code})</option
 								>
 							{/each}
 							<option value="custom">{$LL.common.custom()}</option>

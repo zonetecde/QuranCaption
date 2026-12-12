@@ -1,7 +1,7 @@
 import SpeakersManager from '$lib/classes/Speaker';
 import type { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 import type { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
-import { CustomImageClip } from '$lib/classes/Clip.svelte';
+import { CustomImageClip, type CustomClip } from '$lib/classes/Clip.svelte';
 import {
 	CustomTextClip,
 	type PredefinedSubtitleClip,
@@ -15,7 +15,6 @@ import type { StyleName } from '$lib/classes/videoStyles/types';
 import { Quran } from '$lib/classes/Quran';
 import RecitersManager from '$lib/classes/Reciter';
 import type { SubtitleTrack } from '$lib/classes/Track.svelte';
-import type { CustomClip } from '$lib/classes/Clip.svelte';
 
 import { getTimedOverlayRanges } from '$lib/services/TimedOverlayRanges';
 import { getDisplayedVerseNumber } from '$lib/services/VerseNumberTimeline';

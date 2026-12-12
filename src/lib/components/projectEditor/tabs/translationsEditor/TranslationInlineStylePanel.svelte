@@ -5,8 +5,6 @@
 	import { VerseTranslation } from '$lib/classes/Translation.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import Settings from '$lib/classes/Settings.svelte';
-	import { WBW_TRANSLATION_LANGUAGES } from '$lib/services/WbwTranslationService';
 
 	const translationsEditorState = $derived(
 		() => globalState.currentProject!.projectEditorState.translationsEditor

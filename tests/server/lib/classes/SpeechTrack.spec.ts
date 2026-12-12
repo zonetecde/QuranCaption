@@ -1,3 +1,4 @@
+import { Edition } from '$lib/classes/Edition';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Project, ProjectContent, ProjectDetail, Timeline, TrackType } from '$lib/classes';
 import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
@@ -81,6 +82,26 @@ describe('SpeechTrack', () => {
 		expect(
 			(saved.translations.en as VerseTranslation).quranSegments['quran-1'].startUnitIndex
 		).toBe(2);
+	});
+
+	it('distinguishes repeated references when only the second has a custom translation', () => {
+		const clip = segment(0, 'start {{2:255:3-3}} {{2:255:3-3}}');
+		const en = new VerseTranslation('début {{2:255:3-3}} {{2:255:3-3}}', 'reviewed');
+		en.isStructuredTranslation = true;
+		en.quranSegments['quran-1'] = {
+			reference: '2:255:3-3',
+			startUnitIndex: 3,
+			endUnitIndex: 4,
+			isBruteForce: true,
+			manualText: 'second only'
+		};
+		clip.translations.en = en;
+		expect(track.editTranscript(clip, 'other ' + clip.text)).toBe(true);
+		expect(en.quranSegments['quran-0']).toBeUndefined();
+		expect(en.quranSegments['quran-1'].manualText).toBe('second only');
+		expect(track.editTranscript(clip, '{{quote}} ' + clip.text)).toBe(true);
+		expect(en.quranSegments['quran-1']).toBeUndefined();
+		expect(en.quranSegments['quran-2'].manualText).toBe('second only');
 	});
 
 	it('splits inside citations and verse ranges without inventing a Quran verse for ordinary words', async () => {
@@ -210,5 +231,54 @@ describe('SpeechTrack', () => {
 		const words = await buildManualWordByWordDraftWords(clip);
 		expect(words.map((w) => w.word)).toEqual(['word', 'quoted', 'phrase']);
 		expect(words[1].start).toBe(1);
+	});
+
+	it('prepares passages inserted after adding a language without changing manual text or user history', async () => {
+		const catalog = project.content.projectTranslation;
+		const source = new Edition('en', 'en', 'Author', 'English', 'ltr', 'test', '', '', '');
+		const edition = new Edition(
+			'lang',
+			'lang',
+			'English',
+			'English',
+			'ltr',
+			'project-language',
+			'',
+			'',
+			'',
+			true,
+			source
+		);
+		catalog.addedTranslationEditions = [edition];
+		const text = 'First {{1:1:1-2}} then {{1:1:3-4}}';
+		const clip = new SpeechClip(0, 2000, text, catalog.createTranslationsForSubtitleText(text));
+		track.clips = [clip];
+		const { history } = getProjectSession(project);
+		const fetchVerse = vi
+			.spyOn(catalog, 'downloadVerseTranslation')
+			.mockResolvedValue('In the name of Allah');
+		const pending = catalog.prepareSpeechReferences(project, [edition]);
+		history.track('edit translation', () => {
+			clip.translations.lang.text = 'Edit {{1:1:1-2}} {{1:1:3-4}}';
+		});
+		await pending;
+		expect(fetchVerse).toHaveBeenCalledTimes(1);
+		expect(catalog.versesTranslations.lang['1:1']).toBe('In the name of Allah');
+		expect(clip.translations.lang.text).toContain('Edit');
+		expect(history.undo()).toBe(true);
+		expect(clip.translations.lang.text).not.toContain('Edit');
+		expect(catalog.versesTranslations.lang['1:1']).toBe('In the name of Allah');
+		delete catalog.versesTranslations.lang;
+		const old = catalog.prepareSpeechReferences(project, [edition]);
+		catalog.addedTranslationEditions = [];
+		await old;
+		expect(catalog.versesTranslations.lang).toBeUndefined();
+		catalog.addedTranslationEditions = [edition];
+		const translation = clip.translations.lang as VerseTranslation;
+		translation.getOrCreateQuranSegment('quran-0', '1:1:1-2', 0).isBruteForce = true;
+		translation.getOrCreateQuranSegment('quran-1', '1:1:3-4', 0).isBruteForce = true;
+		fetchVerse.mockClear();
+		await catalog.prepareSpeechReferences(project, [edition]);
+		expect(fetchVerse).not.toHaveBeenCalled();
 	});
 });

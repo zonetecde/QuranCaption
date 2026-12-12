@@ -458,7 +458,9 @@
 					onclick={(event) =>
 						button.action === 'split'
 							? splitQuickMerge(button.leftClip, button.rightClip, event)
-							: applyQuickMerge(button.subtitlesToMerge, event)}
+							: compact && track instanceof SpeechTrack && event.detail > 0
+								? openQuickMergeContextMenu(event, button)
+								: applyQuickMerge(button.subtitlesToMerge, event)}
 					oncontextmenu={(event) => openQuickMergeContextMenu(event, button)}
 				>
 					<span class="material-icons-outlined text-[12px]! leading-none"

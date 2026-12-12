@@ -38,6 +38,7 @@ function createClip(
  */
 function createProject(id: number, clips: SubtitleClip[]): Project {
 	return {
+		kind: 'recitation',
 		detail: { id, translations: {} },
 		content: {
 			timeline: { getRecitationTrack: () => ({ clips }) },

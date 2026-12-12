@@ -577,6 +577,73 @@ export class ProjectTranslation extends SerializableBase {
 	}
 
 	/**
+	 * Charge les traductions des passages insérés après l'ajout d'une langue.
+	 * Les textes officiels constituent un cache indépendant des choix de plage et du texte manuel.
+	 * @param {Project} project Document propriétaire, y compris une copie destinée à l'export.
+	 * @param {Edition[]} editions Langues nécessaires à l'opération.
+	 * @param {RequestOptions} options Annulation ou remplacement de la session.
+	 * @returns {Promise<void>} Résolution terminée pour les références non remplacées manuellement.
+	 */
+	async prepareSpeechReferences(
+		project: Project,
+		editions: Edition[],
+		options: RequestOptions = {}
+	): Promise<void> {
+		if (
+			project.kind !== 'speech' ||
+			project.content.projectTranslation !== this ||
+			!editions.length
+		)
+			return;
+		const clips = getSpeechTrack(project).clips.filter(
+			(clip): clip is SpeechClip => clip.type === 'Subtitle'
+		);
+		const drafts = clips.map((clip) => ({
+			clip,
+			anchors: getStructuredTranslationDraft(clip.text, '').anchors
+		}));
+		const history = getProjectSession(project).history;
+		let missing = false;
+		for (const edition of editions) {
+			const source = edition.quranEdition;
+			if (!source) continue;
+			const references = new Map<string, { surah: number; verse: number }>();
+			for (const { clip, anchors } of drafts) {
+				const translation = clip.translations[edition.name];
+				if (!(translation instanceof VerseTranslation)) continue;
+				for (const anchor of anchors) {
+					const ref = anchor.quranReference;
+					if (!ref || translation.getQuranSegment(anchor.id, anchor.sourceValue, 0).isBruteForce)
+						continue;
+					references.set(ref.surah + ':' + ref.verse, ref);
+				}
+			}
+			for (const { surah, verse } of references.values()) {
+				const key = surah + ':' + verse;
+				if (this.versesTranslations[edition.name]?.[key]) continue;
+				checkRequest(options);
+				const text = await this.downloadVerseTranslation(source, surah, verse, fetchSurah, options);
+				checkRequest(options);
+				if (
+					!this.addedTranslationEditions.includes(edition) ||
+					edition.quranEdition !== source ||
+					this.versesTranslations[edition.name]?.[key]
+				)
+					continue;
+				if (!text || text === this.TEXT_NO_TRANSLATION_AVAILABLE) {
+					missing = true;
+					continue;
+				}
+				history.ignore(() => {
+					this.versesTranslations[edition.name] ??= {};
+					this.versesTranslations[edition.name][key] = text;
+				});
+			}
+		}
+		if (missing) throw new Error(get(LL).translations.quranTranslationMissing());
+	}
+
+	/**
 	 * Résout les ancres Quran et citations d'une traduction pour son affichage final.
 	 * @param {Edition} language Langue du projet.
 	 * @param {SpeechClip} subtitle Sous-titre source.

@@ -7,12 +7,6 @@
 	const project = globalState.currentProject!;
 	const { history } = getProjectSession(project);
 
-	type TranslationCopy = {
-		quranEdition: () => string;
-		translateVideoWithAi: () => string;
-		percentageTranslated: () => string;
-	};
-
 	let {
 		edition,
 		onTranslateWithAi
@@ -20,10 +14,10 @@
 		edition: Edition;
 		onTranslateWithAi: () => void;
 	} = $props();
-	const copy = $derived($LL.translations as unknown as TranslationCopy);
+	const copy = $derived($LL.translations);
 	const translationMetadata = $derived(() => globalState.getTranslationMetadata(edition.language));
 	const percentageTranslated = $derived(
-		Math.round(globalState.currentProject!.detail.translations[edition.author] ?? 0)
+		Math.round(project.detail.translations[edition.author] ?? 0)
 	);
 
 	/**
@@ -31,7 +25,7 @@
 	 * @returns {Promise<void>} Promesse résolue après la réinitialisation.
 	 */
 	async function resetLanguage(): Promise<void> {
-		await globalState.getProjectTranslation.resetTranslation(edition);
+		await project.content.projectTranslation.resetTranslation(edition);
 	}
 
 	/**
@@ -39,7 +33,7 @@
 	 * @returns {Promise<void>} Promesse résolue après la suppression.
 	 */
 	async function removeLanguage(): Promise<void> {
-		await globalState.getProjectTranslation.removeTranslation(edition);
+		await project.content.projectTranslation.removeTranslation(edition);
 	}
 </script>
 

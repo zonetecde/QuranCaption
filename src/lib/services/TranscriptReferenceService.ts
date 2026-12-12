@@ -89,20 +89,19 @@ export async function loadReferencedVerse(surah: number, verse: number): Promise
 export async function validateTranscriptQuranReferences(text: string): Promise<string | null> {
 	const textWithoutCompleteMarkers = text.replace(MARKER_REGEX, '');
 	if (textWithoutCompleteMarkers.includes('{{') || textWithoutCompleteMarkers.includes('}}')) {
-		return Reflect.get(get(LL).editor, 'referenceMarkersInvalid')();
+		return get(LL).editor.referenceMarkersInvalid();
 	}
 	for (const match of text.matchAll(MARKER_REGEX)) {
 		const value = match[1].trim();
 		const reference = parseQuranTranscriptReference(value);
 		if (!reference) {
 			if (/^\d+\s*:\s*\d+/.test(value))
-				return Reflect.get(get(LL).editor, 'quranReferenceInvalid')({ reference: `{{${value}}}` });
+				return get(LL).editor.quranReferenceInvalid({ reference: `{{${value}}}` });
 			continue;
 		}
 
 		const verse = await loadReferencedVerse(reference.surah, reference.verse);
-		if (!verse)
-			return Reflect.get(get(LL).editor, 'quranReferenceMissing')({ reference: `{{${value}}}` });
+		if (!verse) return get(LL).editor.quranReferenceMissing({ reference: `{{${value}}}` });
 		if (reference.startWord === null && reference.endWord === null) continue;
 		if (
 			reference.startWord === null ||
@@ -111,7 +110,7 @@ export async function validateTranscriptQuranReferences(text: string): Promise<s
 			reference.endWord < reference.startWord ||
 			reference.endWord > verse.words.length
 		) {
-			return Reflect.get(get(LL).editor, 'quranWordRangeMissing')({ reference: `{{${value}}}` });
+			return get(LL).editor.quranWordRangeMissing({ reference: `{{${value}}}` });
 		}
 	}
 	return null;

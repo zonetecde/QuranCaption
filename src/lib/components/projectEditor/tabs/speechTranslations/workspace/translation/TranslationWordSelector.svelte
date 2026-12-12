@@ -13,7 +13,7 @@
 		onSelection
 	}: {
 		words: TranslationWordSelectorItem[];
-		direction?: 'ltr' | 'rtl';
+		direction?: 'ltr' | 'rtl' | 'auto';
 		isWordSelected?: (wordIndex: number) => boolean;
 		onSelection: (startWordIndex: number, endWordIndex: number) => void;
 	} = $props();
@@ -112,7 +112,9 @@
 			}`}
 			style={word.style ?? ''}
 			onpointerdown={(event) => handleMouseDown(word.wordIndex, event)}
-			onpointerenter={() => handleMouseEnter(word.wordIndex)}
+			onpointerenter={(event) => {
+				if (event.isPrimary) handleMouseEnter(word.wordIndex);
+			}}
 			ondragstart={(event) => event.preventDefault()}
 		>
 			{word.text}

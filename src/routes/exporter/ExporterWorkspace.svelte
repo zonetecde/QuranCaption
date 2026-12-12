@@ -68,7 +68,12 @@
 				const texts = subtitles.clips
 					.filter((clip): clip is SpeechClip => clip instanceof SpeechClip)
 					.map((clip) => clip.text);
-				await Promise.all([SpeakersManager.loadSpeakers(), prefetchTranscriptReferences(texts)]);
+				const catalog = project.content.projectTranslation;
+				await Promise.all([
+					SpeakersManager.loadSpeakers(),
+					prefetchTranscriptReferences(texts),
+					catalog.prepareSpeechReferences(project, catalog.addedTranslationEditions)
+				]);
 				// Un corpus manquant ne doit jamais laisser de marqueurs bruts dans le MP4.
 				for (const text of texts) {
 					const error = await validateTranscriptQuranReferences(text);

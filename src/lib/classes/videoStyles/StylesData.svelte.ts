@@ -75,7 +75,7 @@ export class StylesData extends SerializableBase {
 				clip:
 					clipId === undefined
 						? undefined
-						: project?.content.timeline.getRecitationTrack().getClipById(clipId),
+						: project?.content.timeline.getSubtitleTrack().getClipById(clipId),
 				getEffectiveValue: (id, clip) => this.getEffectiveValue(id, clip, time, fade)
 			},
 			clipId,

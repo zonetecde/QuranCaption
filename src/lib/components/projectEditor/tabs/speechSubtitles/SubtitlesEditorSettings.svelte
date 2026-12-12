@@ -4,24 +4,15 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import type { SpeechToTextCopy } from '$lib/services/SpeechToTextService';
-	import type { ReferenceDetectionCopy } from '$lib/services/ReferenceDetectionService';
-	import type { SubtitleCorrectionCopy } from '$lib/services/SubtitleCorrectionService';
 	import SegmentsToReview from './SegmentsToReview.svelte';
 
-	const speechCopy = $derived(
-		($LL.editor as unknown as { speechToText: SpeechToTextCopy }).speechToText
-	);
+	const speechCopy = $derived($LL.editor.speechToText);
 
 	const transcriptCount = $derived(
 		globalState.getSpeechTrack.clips.filter((clip) => clip instanceof SpeechClip).length
 	);
-	const referenceCopy = $derived(
-		($LL.editor as unknown as { referenceDetection: ReferenceDetectionCopy }).referenceDetection
-	);
-	const correctionCopy = $derived(
-		($LL.editor as unknown as { subtitleCorrection: SubtitleCorrectionCopy }).subtitleCorrection
-	);
+	const referenceCopy = $derived($LL.editor.referenceDetection);
+	const correctionCopy = $derived($LL.editor.subtitleCorrection);
 	const completedSteps = $derived(globalState.getSubtitlesEditorState.completedAiSteps);
 	let { onPick }: { onPick?: () => void } = $props();
 </script>
@@ -80,7 +71,7 @@
 	<SegmentsToReview {onPick} />
 	<div class="space-y-2">
 		<p class="text-xs leading-relaxed text-secondary">
-			{Reflect.get($LL.editor, 'transcriptionWorkflowHint')()}
+			{$LL.editor.transcriptionWorkflowHint()}
 		</p>
 		<button
 			type="button"

@@ -121,8 +121,17 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 				)
 					throw new TypeError('Invalid recitation clip');
 				if (kind === 'speech' && track.type === 'Subtitle' && clip.type !== 'Silence') {
-					if (clip.type !== 'speech-segment' || typeof clip.text !== 'string')
+					if (
+						clip.type !== 'speech-segment' ||
+						typeof clip.text !== 'string' ||
+						!record(clip.translations)
+					)
 						throw new TypeError('Invalid speech segment');
+					for (const name of editions) {
+						const translation = clip.translations[name];
+						if (translation?.type !== 'verse' || translation.isStructuredTranslation !== true)
+							throw new TypeError('Invalid speech translation');
+					}
 					const alignment = clip.alignmentMetadata;
 					if (
 						alignment != null &&

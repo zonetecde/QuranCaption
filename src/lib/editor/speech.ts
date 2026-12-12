@@ -7,5 +7,7 @@ import type { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
  */
 export function getSpeechTrack(project: Project): SpeechTrack {
 	if (project.kind !== 'speech') throw new TypeError('Expected speech project');
-	return project.content.timeline.getSubtitleTrack() as SpeechTrack;
+	const track = project.content.timeline.getSubtitleTrack();
+	if (!('rawTranscription' in track)) throw new TypeError('Expected speech track');
+	return track;
 }

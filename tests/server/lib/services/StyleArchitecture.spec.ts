@@ -514,7 +514,7 @@ describe('style architecture modules', () => {
 		videoStyle.styles = [arabicStyles];
 		const originalProject = globalState.currentProject;
 		globalState.currentProject = {
-			content: { videoStyle, timeline: { getRecitationTrack: () => ({ getClipById: () => clip }) } }
+			content: { videoStyle, timeline: { getSubtitleTrack: () => ({ getClipById: () => clip }) } }
 		} as never;
 
 		try {
@@ -552,7 +552,7 @@ describe('style architecture modules', () => {
 		globalState.currentProject = {
 			content: {
 				videoStyle,
-				timeline: { getRecitationTrack: () => ({ getClipById: () => clip }) }
+				timeline: { getSubtitleTrack: () => ({ getClipById: () => clip }) }
 			}
 		} as never;
 
@@ -592,7 +592,7 @@ describe('style architecture modules', () => {
 		globalState.currentProject = {
 			content: {
 				videoStyle,
-				timeline: { getRecitationTrack: () => ({ getClipById: () => clip }) }
+				timeline: { getSubtitleTrack: () => ({ getClipById: () => clip }) }
 			}
 		} as never;
 
@@ -645,7 +645,7 @@ describe('style architecture modules', () => {
 		globalState.currentProject = {
 			content: {
 				videoStyle,
-				timeline: { getRecitationTrack: () => ({ getClipById: () => clip }) }
+				timeline: { getSubtitleTrack: () => ({ getClipById: () => clip }) }
 			}
 		} as never;
 
@@ -702,7 +702,7 @@ describe('style architecture modules', () => {
 		globalState.currentProject = {
 			content: {
 				videoStyle,
-				timeline: { getRecitationTrack: () => ({ getClipById: () => clip }) }
+				timeline: { getSubtitleTrack: () => ({ getClipById: () => clip }) }
 			}
 		} as never;
 

@@ -5,7 +5,6 @@
 	import { globalState } from '$lib/runes/main.svelte';
 	import { ProjectService } from '$lib/services/ProjectService';
 	import { getProjectSession } from '$lib/editor/projectSession';
-	const project = globalState.currentProject!;
 	import { onDestroy, onMount } from 'svelte';
 	import ArabicText from './ArabicText.svelte';
 	import NoTranslationsToShow from './NoTranslationsToShow.svelte';
@@ -18,6 +17,7 @@
 		setAddTranslationModalVisibility: (visible: boolean) => void;
 	} = $props();
 
+	const project = globalState.currentProject!;
 	const PAGE_SIZE = 10;
 	let playbackClipId = $state<number | null>(null);
 
@@ -216,7 +216,7 @@
 			</button>
 		</div>
 	{:else}
-		<div class="flex min-h-full p-4 flex-col bg-secondary gap-y-4">
+		<div class="flex min-h-full p-1 sm:p-4 flex-col bg-secondary gap-y-4">
 			{#if translationsEditorState().isInlineStyleMode}
 				<div
 					class="sticky top-0 z-20 flex items-start justify-between gap-3 rounded-xl border border-[var(--accent-primary)]/45 bg-[color-mix(in_srgb,var(--accent-primary)_14%,var(--bg-secondary))] px-4 py-3 text-primary shadow-lg backdrop-blur"
@@ -244,7 +244,7 @@
 			{:else}
 				{#each subtitlesToShow().slice(0, visibleCount) as clip (clip.id)}
 					<section
-						class="relative rounded-xl border border-color bg-primary/25 p-4 text-primary transition-all duration-300 {lastRead.highlightedClipId ===
+						class="relative rounded-xl border border-color bg-primary/25 p-2 sm:p-4 text-primary transition-all duration-300 {lastRead.highlightedClipId ===
 						clip.id
 							? 'ring-1 ring-[var(--accent-primary)]/50'
 							: ''}"

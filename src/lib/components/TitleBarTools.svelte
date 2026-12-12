@@ -155,7 +155,9 @@
 		const project = globalState.currentProject;
 		if (!project) return;
 
-		const subtitleCount = globalState.getSubtitleTrack.clips.length;
+		const track = globalState.getSubtitleTrack;
+		const current = getProjectSession(project).history.checkpoint();
+		const subtitleCount = track.clips.length;
 		if (subtitleCount === 0) {
 			await ModalManager.errorModal(
 				get(LL).editor.noSubtitlesToRemove(),
@@ -169,10 +171,15 @@
 			true
 		);
 
-		if (!confirmed || globalState.currentProject !== project) return;
+		if (!confirmed || globalState.currentProject !== project || !current()) return;
 
 		ProjectHistoryManager.track('remove all subtitles', () => {
-			globalState.getSubtitleTrack.clips = [];
+			track.clips = [];
+			if (project.kind === 'speech') {
+				globalState.getSpeechTrack.rawTranscription = null;
+				project.detail.transcriptionProgress = 0;
+				project.detail.translations = {};
+			}
 		});
 		globalState.getStylesState.clearSelection();
 		globalState.getSubtitlesEditorState.editSubtitle = null;

@@ -20,42 +20,22 @@
 		type StructuredTranslationDraft
 	} from '$lib/services/StructuredTranslationService';
 	import { getProjectSession } from '$lib/editor/projectSession';
-	const project = globalState.currentProject!;
 	import { onDestroy } from 'svelte';
-	const { history } = getProjectSession(project);
-	const controller = new AbortController();
-	onDestroy(() => {
-		controller.abort();
-		finishQuranRangeDrag();
-	});
 	import {
 		WbwTranslationService,
 		type WbwTranslationLanguageCode
 	} from '$lib/services/WbwTranslationService';
 	import TranslationWordSelector from './TranslationWordSelector.svelte';
 
+	const project = globalState.currentProject!;
+	const { history } = getProjectSession(project);
+	onDestroy(finishQuranRangeDrag);
+
 	type StyledTranslationWord = {
 		text: string;
 		wordIndex: number;
 		flags: TranslationInlineStyleFlags;
 		style: string;
-	};
-
-	type TranslationCopy = {
-		structuredTranslationHint: () => string;
-		freeTextBefore: () => string;
-		freeTextBetween: () => string;
-		freeTextAfter: () => string;
-		quranPassage: () => string;
-		quotationBlock: () => string;
-		protectedBlock: () => string;
-		manualTranslation: () => string;
-		editQuranRange: () => string;
-		fullVerse: () => string;
-		wordsRange: (args: { start: number; end: number }) => string;
-		quranTranslationMissing: () => string;
-		aiTranslatedStatus: () => string;
-		manuallyTranslatedStatus: () => string;
 	};
 
 	let {
@@ -67,21 +47,19 @@
 		previousSubtitle?: SpeechClip;
 	} = $props();
 
-	const copy = $derived($LL.translations as unknown as TranslationCopy);
-	const translationsEditorState = $derived(
-		() => globalState.currentProject!.projectEditorState.translationsEditor
-	);
+	const copy = $derived($LL.translations);
+	const translationsEditorState = $derived(() => project.projectEditorState.translationsEditor);
 	const translation = $derived(() => subtitle.getTranslation(edition) as VerseTranslation);
 	const direction = $derived(() => (edition.direction === 'rtl' ? 'rtl' : 'ltr'));
 	const draft = $derived(() => getStructuredTranslationDraft(subtitle.text, translation().text));
 	const resolvedText = $derived(() =>
-		globalState.getProjectTranslation.resolveStructuredTranslationText(
+		project.content.projectTranslation.resolveStructuredTranslationText(
 			edition,
 			subtitle,
 			translation()
 		)
 	);
-	const requestedQuranVerses = new Set<string>();
+
 	const requestedQuranWbwRanges = new Set<string>();
 	let quranWbwWordsByKey = $state<Record<string, string[]>>({});
 	let visibleOptionalFreeTextIndexes = $state<number[]>([]);
@@ -195,9 +173,7 @@
 		history.track('edit structured translation', () => {
 			translation().setTextAndClearInlineStyles(serializeStructuredTranslation(nextDraft));
 			translation().clearWbwRanges();
-			translation().status = 'reviewed';
-			translation().reviewReason = '';
-			project.content.projectTranslation.updateProjectPercentage(project, edition);
+			translation().updateStatus('reviewed', edition, project);
 			globalState.updateVideoPreviewUI();
 		});
 	}
@@ -235,52 +211,10 @@
 		const reference = anchor.quranReference;
 		if (!reference) return '';
 		return (
-			globalState.getProjectTranslation.versesTranslations[edition.name]?.[
+			project.content.projectTranslation.versesTranslations[edition.name]?.[
 				`${reference.surah}:${reference.verse}`
 			] ?? ''
 		);
-	}
-
-	/**
-	 * Charge à la demande une traduction Quran ajoutée après la création de la langue.
-	 * @param {StructuredTranslationAnchor} anchor Ancre Quran à charger.
-	 * @returns {void}
-	 */
-	function ensureQuranOriginal(anchor: StructuredTranslationAnchor): void {
-		const reference = anchor.quranReference;
-		const quranEdition = edition.quranEdition;
-		if (!reference || !quranEdition || getQuranOriginal(anchor)) return;
-		const verseKey = `${reference.surah}:${reference.verse}`;
-		if (requestedQuranVerses.has(verseKey)) return;
-		requestedQuranVerses.add(verseKey);
-
-		const catalog = project.content.projectTranslation;
-		const { signal } = controller;
-		void catalog
-			.downloadVerseTranslation(quranEdition, reference.surah, reference.verse, undefined, {
-				signal
-			})
-			.then((text) => {
-				if (
-					!text ||
-					signal.aborted ||
-					globalState.currentProject !== project ||
-					!catalog.addedTranslationEditions.includes(edition) ||
-					edition.quranEdition !== quranEdition ||
-					!draft().anchors.some((item) => item.sourceValue === anchor.sourceValue) ||
-					getQuranOriginal(anchor)
-				)
-					return;
-				history.ignore(() => {
-					catalog.versesTranslations[edition.name] ??= {};
-					catalog.versesTranslations[edition.name][verseKey] = text;
-				});
-				globalState.updateVideoPreviewUI();
-			})
-			.catch((error) => {
-				requestedQuranVerses.delete(verseKey);
-				if (!signal.aborted) console.warn('Translation unavailable', error);
-			});
 	}
 
 	/**
@@ -361,10 +295,11 @@
 	 */
 	function getMutableQuranSettings(anchor: StructuredTranslationAnchor): QuranTranslationSegment {
 		const units = getTranslationTrimUnits(getQuranOriginal(anchor));
+		// Hors ligne, conserver la plage enregistrée jusqu'au retour du texte officiel.
 		return translation().getOrCreateQuranSegment(
 			anchor.id,
 			anchor.sourceValue,
-			Math.max(0, units.length - 1)
+			units.length ? units.length - 1 : Number.MAX_SAFE_INTEGER
 		);
 	}
 
@@ -475,7 +410,7 @@
 			settings.isBruteForce = manual;
 			translation().clearInlineStyles();
 			translation().clearWbwRanges();
-			translation().updateStatus('to translate', edition);
+			translation().updateStatus('to translate', edition, project);
 		});
 		globalState.updateVideoPreviewUI();
 	}
@@ -492,7 +427,7 @@
 			settings.manualText = value;
 			translation().clearInlineStyles();
 			translation().clearWbwRanges();
-			translation().updateStatus('reviewed', edition);
+			translation().updateStatus('reviewed', edition, project);
 			globalState.updateVideoPreviewUI();
 		});
 	}
@@ -552,7 +487,7 @@
 	$effect(() => {
 		for (const anchor of draft().anchors) {
 			if (anchor.type !== 'quran') continue;
-			ensureQuranOriginal(anchor);
+
 			ensureQuranWbwWords(anchor);
 		}
 	});
@@ -564,8 +499,8 @@
 	onblur={finishQuranRangeDrag}
 />
 
-<div class="rounded-xl border border-color bg-accent p-4 transition-colors">
-	<div class="flex items-center gap-3 border-b border-color pb-3">
+<div class="rounded-xl border border-color bg-accent p-2 sm:p-4 transition-colors">
+	<div class="flex flex-wrap items-center gap-3 border-b border-color pb-3">
 		{#if globalState.getTranslationMetadata(edition.language)?.flag}
 			<img
 				src={globalState.getTranslationMetadata(edition.language)!.flag}
@@ -609,7 +544,7 @@
 				disabled={!resolvedText().trim()}
 				onclick={() =>
 					history.track('review translation', () =>
-						translation().updateStatus('reviewed', edition)
+						translation().updateStatus('reviewed', edition, project)
 					)}>{$LL.translations.markAsReviewed()}</button
 			>
 		</div>
@@ -640,7 +575,7 @@
 								onkeydown={(event) =>
 									handleBlessingShortcut(event, (value) => updateFreeText(anchorIndex, value))}
 								rows="2"
-								class="w-full resize-y rounded-lg border border-dashed border-color bg-secondary px-3 py-2 text-sm text-primary"
+								class="w-full scroll-my-4 resize-y rounded-lg border border-dashed border-color bg-secondary px-3 py-2 text-sm text-primary"
 								placeholder={$LL.translations.enterTranslationHere()}
 							></textarea>
 						</label>
@@ -683,7 +618,7 @@
 							onkeydown={(event) =>
 								handleBlessingShortcut(event, (value) => updateCitation(anchorIndex, value))}
 							rows="3"
-							class="w-full resize-y rounded-lg border border-amber-500/25 bg-secondary px-3 py-2 text-sm text-primary"
+							class="w-full scroll-my-4 resize-y rounded-lg border border-amber-500/25 bg-secondary px-3 py-2 text-sm text-primary"
 							placeholder={$LL.translations.enterTranslationHere()}
 						></textarea>
 					</div>
@@ -753,10 +688,11 @@
 							</div>
 						</div>
 
-						{#if !quranOriginal}
+						{#if !quranOriginal && !settings.isBruteForce}
 							<p class="mt-3 text-sm text-thirdly">{copy.quranTranslationMissing()}</p>
 						{:else if settings.isBruteForce}
 							<textarea
+								aria-label={copy.manualTranslation()}
 								value={settings.manualText}
 								oninput={(event) => updateQuranManualText(anchor, event.currentTarget.value)}
 								onkeydown={(event) =>
@@ -799,7 +735,7 @@
 														: 'translation-word-middle-selected'}
 										<button
 											type="button"
-											class="translation-word touch-none cursor-pointer border-2 border-transparent px-1 py-1 text-sm transition-all duration-200 {isSelected
+											class="translation-word max-sm:min-h-10 touch-none cursor-pointer border-2 border-transparent px-1 py-1 text-sm transition-all duration-200 {isSelected
 												? `translation-word-selected text-[var(--text-on-selected-word)] ${
 														isSingleSelected
 															? 'translation-word-first-selected translation-word-last-selected'
@@ -807,7 +743,9 @@
 													}`
 												: 'translation-word-not-selected rounded-md text-secondary'}"
 											onpointerdown={(event) => beginQuranRangeDrag(anchor, unitIndex, event)}
-											onpointerenter={() => extendQuranRangeDrag(anchor, unitIndex)}
+											onpointerenter={(event) => {
+												if (event.isPrimary) extendQuranRangeDrag(anchor, unitIndex);
+											}}
 											onkeydown={(event) => {
 												if (event.key === 'Enter' || event.key === ' ') {
 													event.preventDefault();
@@ -845,7 +783,7 @@
 									updateFreeText(draft().anchors.length, value)
 								)}
 							rows={draft().anchors.length === 0 ? 4 : 2}
-							class="w-full resize-y rounded-lg border border-dashed border-color bg-secondary px-3 py-2 text-sm text-primary"
+							class="w-full scroll-my-4 resize-y rounded-lg border border-dashed border-color bg-secondary px-3 py-2 text-sm text-primary"
 							placeholder={$LL.translations.enterTranslationHere()}
 						></textarea>
 					</label>
@@ -876,6 +814,15 @@
 </div>
 
 <style>
+	textarea,
+	.translation-word {
+		font-size: calc(0.875rem * var(--reading-scale, 1));
+	}
+	@media (max-width: 640px) {
+		textarea {
+			font-size: max(1rem, calc(1rem * var(--reading-scale, 1)));
+		}
+	}
 	.translation-word {
 		border-left: 0 solid var(--accent-primary);
 		border-right: 0 solid var(--accent-primary);

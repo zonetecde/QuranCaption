@@ -1,6 +1,7 @@
 ﻿import { globalState } from '$lib/runes/main.svelte';
 import type { SubtitleClip } from './Clip.svelte';
 import type { Edition } from './Edition';
+import type { Project } from './Project';
 import { SerializableBase } from './misc/SerializableBase';
 import { resolveQuranTextTags } from '$lib/services/QuranTextTagResolver.svelte';
 import { getWordGlowCss } from '$lib/services/TextEffects';
@@ -708,11 +709,17 @@ export class Translation extends SerializableBase {
 		this.text = text;
 	}
 
-	updateStatus(status: TranslationStatus, edition: Edition) {
+	/**
+	 * Met à jour la progression du projet propriétaire du sous-titre.
+	 * @param {TranslationStatus} status Nouvel état de relecture.
+	 * @param {Edition} edition Langue ou édition modifiée.
+	 * @param {Project} project Projet qui contient la traduction.
+	 * @returns {void}
+	 */
+	updateStatus(status: TranslationStatus, edition: Edition, project: Project): void {
 		this.status = status;
 		if (status !== 'to review') this.reviewReason = '';
 
-		const project = globalState.currentProject!;
 		project.content.projectTranslation.updateProjectPercentage(project, edition);
 	}
 }
@@ -821,7 +828,7 @@ export class VerseTranslation extends Translation {
 		}
 
 		this.quranSegments = { ...(this.quranSegments ?? {}), [occurrenceId]: normalized };
-		return normalized;
+		return this.quranSegments[occurrenceId];
 	}
 
 	/**

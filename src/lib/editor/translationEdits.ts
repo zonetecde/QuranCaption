@@ -9,6 +9,7 @@ import { getProjectSession } from './projectSession';
  * @returns {SubtitleClip[]} Clips Quran dans l'ordre de la piste.
  */
 export function getProjectSubtitleClips(project: Project): SubtitleClip[] {
+	if (project.kind !== 'recitation') return [];
 	return project.content.timeline
 		.getRecitationTrack()
 		.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip);

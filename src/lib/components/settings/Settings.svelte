@@ -14,7 +14,6 @@
 	import QuranIntegrationSettings from './QuranIntegrationSettings.svelte';
 	import DefaultValuesSettings from './DefaultValuesSettings.svelte';
 	import ThemeButton, { type ThemeConfig } from './ThemeButton.svelte';
-	import Section from '$lib/components/projectEditor/Section.svelte';
 	import { DONATION_WALLETS } from '$lib/constants/donation';
 
 	import SupportFeedbackModal from '$lib/components/home/modals/SupportFeedbackModal.svelte';

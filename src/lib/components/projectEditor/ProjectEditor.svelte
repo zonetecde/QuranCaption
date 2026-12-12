@@ -2,7 +2,7 @@
 	import { ProjectService } from '$lib/services/ProjectService';
 	import { getProjectSession } from '$lib/editor/projectSession';
 	import { preferences } from '$lib/editor/projectFile';
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import Navigator from './Navigator.svelte';
 	import ProjectSearchOverlay from './ProjectSearchOverlay.svelte';
@@ -24,6 +24,28 @@
 		timelineAssetSelection
 	} from './timeline/timelineAssetClipboard.svelte';
 
+	// Les références peuvent être ajoutées depuis la transcription ou un outil IA, même hors de l'onglet traductions.
+	$effect(() => {
+		const project = globalState.currentProject;
+		if (project?.kind !== 'speech') return;
+		const catalog = project.content.projectTranslation;
+		const editions = [...catalog.addedTranslationEditions];
+		const references = globalState.getSpeechClips.map((clip) => clip.text);
+		if (!editions.length || !references.some((text) => text.includes('{{'))) return;
+		const controller = new AbortController();
+		untrack(
+			() =>
+				void catalog
+					.prepareSpeechReferences(project, editions, {
+						signal: controller.signal,
+						isCurrent: () => globalState.currentProject === project
+					})
+					.catch((error) => {
+						if (!controller.signal.aborted) console.warn(error);
+					})
+		);
+		return () => controller.abort();
+	});
 	const AUTOSAVE_CHECK_INTERVAL_MS = 15000;
 	const AUTOSAVE_RETRY_DELAY_MS = 3000;
 

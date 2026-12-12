@@ -47,7 +47,8 @@ export class SubtitleTrack extends SubtitleSplitTrack {
 			return null;
 
 		const project = globalState.currentProject;
-		if (!project || project.content.timeline.getRecitationTrack() !== this) return null;
+		if (project?.kind !== 'recitation' || project.content.timeline.getRecitationTrack() !== this)
+			return null;
 		// Les instantanés permettent de revenir en arrière sans dégrader les timestamps.
 		const originals = [left, right].map((clip) =>
 			clip.cloneWithTimes(clip.startTime, clip.endTime)

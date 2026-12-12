@@ -97,12 +97,16 @@
 	});
 </script>
 
-<div class="relative rounded-xl border border-color bg-accent/70 p-4">
-	<div class="noto-sans-arabic text-right text-2xl leading-[1.9] text-primary" dir="rtl">
+<div class="relative rounded-xl border border-color bg-accent/70 p-2 sm:p-4">
+	<div
+		class="noto-sans-arabic text-start leading-[1.9] text-primary"
+		dir="auto"
+		style="font-size:calc(1.5rem * var(--reading-scale,1));padding-inline:2.25rem"
+	>
 		{#if translationsEditorState().isInlineStyleMode}
 			<TranslationWordSelector
 				words={styledWords()}
-				direction="rtl"
+				direction="auto"
 				onSelection={applyInlineStyles}
 			/>
 		{:else}
@@ -114,9 +118,9 @@
 							? 'rounded-md bg-amber-500/10 px-1 text-amber-100'
 							: ''}
 					style={part.extraCss}
-					dir="rtl"
+					dir={part.isQuran ? 'rtl' : 'auto'}
 				>
-					{#each getTranscriptReferenceInlineStyledSegments(subtitle.text, part, subtitle.arabicInlineStyleRuns) as segment}
+					{#each getTranscriptReferenceInlineStyledSegments(subtitle.text, part, subtitle.arabicInlineStyleRuns) as segment, segmentIndex (segmentIndex)}
 						<span style={getInlineStyleCss(segment)}>{segment.text}</span>
 					{/each}
 				</span>
@@ -126,7 +130,7 @@
 	{#if onPlaybackToggle}
 		<button
 			type="button"
-			class="absolute left-3 top-3 flex h-7 w-7 items-center justify-center rounded-full bg-accent text-primary opacity-70 transition-opacity hover:opacity-100"
+			class="absolute end-1 top-1 flex size-10 items-center justify-center rounded-full bg-accent text-primary opacity-70 transition-opacity hover:opacity-100"
 			aria-label={$LL.settings.shortcutAction.PLAY_PAUSE()}
 			data-translation-playback-clip-id={subtitle.id}
 			onclick={onPlaybackToggle}

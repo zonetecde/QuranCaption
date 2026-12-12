@@ -10,27 +10,15 @@
 	} from '$lib/services/QdcTranslationService';
 	import { ProjectService } from '$lib/services/ProjectService';
 	import { projectTask } from '$lib/services/providers/projectTask';
-	import { onDestroy } from 'svelte';
+	import { onMount, onDestroy } from 'svelte';
+	import { get } from 'svelte/store';
+	import toast from 'svelte-5-french-toast';
+
 	const project = globalState.currentProject!;
 	const controller = new AbortController();
 	onDestroy(() => controller.abort());
-	import { get } from 'svelte/store';
-	import { onMount } from 'svelte';
-	import toast from 'svelte-5-french-toast';
-
-	type TranslationCopy = {
-		addLanguageHeading: () => string;
-		projectLanguage: () => string;
-		quranEdition: () => string;
-		quranEditionDescription: () => string;
-		selectQuranEdition: () => string;
-		languageAlreadyAdded: () => string;
-		noQuranEditionAvailable: () => string;
-		addingLanguage: () => string;
-	};
-
 	let { close }: { close: () => void } = $props();
-	const copy = $derived($LL.translations as unknown as TranslationCopy);
+	const copy = $derived($LL.translations);
 
 	let catalog = $state<TranslationMetadataMap>({});
 	let selectedLanguage = $state('');

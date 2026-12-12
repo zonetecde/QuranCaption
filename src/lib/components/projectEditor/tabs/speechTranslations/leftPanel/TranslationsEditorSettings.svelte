@@ -7,13 +7,8 @@
 	import { onDestroy } from 'svelte';
 	import EditionViewer from './EditionViewer.svelte';
 
-	type TranslationCopy = {
-		aiTranslatedStatus: () => string;
-		manuallyTranslatedStatus: () => string;
-	};
-
 	const SEARCH_DEBOUNCE_MS = 250;
-	const copy = $derived($LL.translations as unknown as TranslationCopy);
+	const copy = $derived($LL.translations);
 	let {
 		setAddTranslationModalVisibility,
 		setAiTranslationEdition

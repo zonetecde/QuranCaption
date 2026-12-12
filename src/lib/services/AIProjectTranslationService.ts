@@ -3,13 +3,15 @@ import type { RequestOptions } from './providers/request';
 import type { Project } from '$lib/classes/Project';
 import { getSpeechTrack } from '$lib/editor/speech';
 import { getProjectSession } from '$lib/editor/projectSession';
-import type { AITranslationSettings } from '$lib/classes/Settings.svelte';
+import type {
+	AITranslationSettings,
+	IslamicTermTranslationMode
+} from '$lib/classes/Settings.svelte';
 import { get } from 'svelte/store';
 import LL, { locale } from '$lib/i18n/i18n-svelte';
 
 import type { Edition } from '$lib/classes/Edition';
 import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
-import type { IslamicTermTranslationMode } from '$lib/classes/Settings.svelte';
 import {
 	getTranslationTrimUnits,
 	sliceTranslationTrimUnits,
@@ -423,16 +425,21 @@ async function buildCandidate(
  * @param {AITranslationSettings} providerSettings Paramètres IA au lancement.
  * @param {Edition} edition Langue cible.
  * @param {AIProjectTranslationOptions} options Options du workflow.
+ * @param {RequestOptions} task Annulation ou révision périmée pendant la préparation des versets.
  * @returns {Promise<AIProjectTranslationBatch[]>} Batches séquentiels prêts à être envoyés.
  */
 export async function buildAIProjectTranslationBatches(
 	project: Project,
 	providerSettings: AITranslationSettings,
 	edition: Edition,
-	options: AIProjectTranslationOptions
+	options: AIProjectTranslationOptions,
+	task: RequestOptions = {}
 ): Promise<AIProjectTranslationBatch[]> {
 	const limits = getAiBatchLimits(providerSettings, true);
-	await MinimalQuranProvider.prefetch();
+	await Promise.all([
+		MinimalQuranProvider.prefetch(),
+		project.content.projectTranslation.prepareSpeechReferences(project, [edition], task)
+	]);
 	const subtitles = getEligibleAIProjectTranslationSubtitles(project, edition, options);
 	const candidates = await Promise.all(
 		subtitles.map((subtitle) => buildCandidate(project, subtitle, edition, options))

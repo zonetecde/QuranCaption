@@ -63,7 +63,7 @@
 		</div>
 
 		<div class="grid gap-2 grid-cols-2 sm:grid-cols-3">
-			{#each TEXT_AI_PRESETS as preset}
+			{#each TEXT_AI_PRESETS as preset (preset)}
 				<button
 					type="button"
 					class="flex min-h-14 flex-col items-start justify-between rounded-lg border border-color bg-secondary px-2 py-2 text-start transition-colors hover:border-[var(--accent-primary)]/50 hover:bg-tertiary"

@@ -182,7 +182,7 @@
 	<!-- Content -->
 	<div class="min-h-0 flex-1 p-4 lg:p-8 space-y-5 lg:space-y-6 overflow-y-auto">
 		<div class="grid grid-cols-2 gap-2" role="group" aria-label={$LL.home.projectKind()}>
-			{#each kinds as value}
+			{#each kinds as value (value)}
 				<button
 					type="button"
 					class="rounded-xl border p-3 text-start flex flex-col gap-1 {kind === value

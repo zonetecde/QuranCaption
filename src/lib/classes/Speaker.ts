@@ -26,15 +26,16 @@ function isSpeakerData(value: unknown): value is { arabic: string; latin: string
 		typeof value === 'object' &&
 		value !== null &&
 		'arabic' in value &&
+		typeof value.arabic === 'string' &&
 		'latin' in value &&
-		'number' in value
+		typeof value.latin === 'string' &&
+		'number' in value &&
+		Number.isInteger(value.number)
 	);
 }
 
 export default class SpeakersManager {
 	static speakers: Speaker[] = [];
-
-	constructor() {}
 
 	/**
 	 * Charge les noms et calligraphies embarqués.

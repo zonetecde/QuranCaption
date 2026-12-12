@@ -5,7 +5,7 @@ import { AssetClip } from './Clip.svelte';
 import { Duration } from './Duration';
 import { TrackType } from './enums';
 import { SerializableBase } from './misc/SerializableBase.js';
-import { Track, type AssetTrack, type SubtitleTrack } from './Track.svelte.js';
+import { Track, type AssetTrack, SubtitleTrack } from './Track.svelte.js';
 
 export class Timeline extends SerializableBase {
 	tracks: Track[] = $state([]);
@@ -58,7 +58,9 @@ export class Timeline extends SerializableBase {
 
 	/** @returns {SubtitleTrack} Source unique de la récitation et des traductions. */
 	getRecitationTrack(): SubtitleTrack {
-		return this.getSubtitleTrack() as SubtitleTrack;
+		const track = this.getSubtitleTrack();
+		if (!(track instanceof SubtitleTrack)) throw new TypeError('Expected recitation track');
+		return track;
 	}
 
 	/**

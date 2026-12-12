@@ -147,7 +147,8 @@
 				project,
 				provider,
 				edition,
-				manualOptions
+				manualOptions,
+				{ signal: controller.signal, isCurrent: manualValid }
 			);
 			if (!batches.length) throw new Error(copy.aiTranslationNoEligible());
 			totalBatches = batches.length;
@@ -281,7 +282,8 @@
 				project,
 				provider,
 				edition,
-				runOptions
+				runOptions,
+				{ signal: controller.signal, isCurrent }
 			);
 			if (disposed) return;
 			if (!isCurrent()) throw new Error(copy.aiTranslationSourceChanged());

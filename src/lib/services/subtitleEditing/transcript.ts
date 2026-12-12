@@ -124,12 +124,26 @@ export function alignSpeechTranslations(clip: SpeechClip, nextSource: string): v
 		const draft =
 			unwrapConvertedTranslationQuotations(clip.text, nextSource, translation.text) ??
 			getStructuredTranslationDraft(nextSource, translation.text);
-		const old = Object.values(translation.quranSegments);
+		const old = getStructuredTranslationDraft(clip.text, translation.text);
+		// Un changement de texte libre ne modifie ni les blocs, ni les réglages optionnels des occurrences répétées.
+		if (
+			old.anchors.length === draft.anchors.length &&
+			old.anchors.every(
+				(anchor, index) =>
+					anchor.type === draft.anchors[index].type &&
+					(anchor.type === 'citation' || anchor.sourceValue === draft.anchors[index].sourceValue)
+			)
+		)
+			continue;
+		const unmatched = old.anchors.filter((anchor) => anchor.type === 'quran');
 		const segments: typeof translation.quranSegments = {};
 		for (const [index, anchor] of draft.anchors.entries()) {
 			if (anchor.type !== 'quran') continue;
-			const found = old.findIndex((segment) => segment.reference === anchor.sourceValue);
-			if (found >= 0) segments['quran-' + index] = old.splice(found, 1)[0];
+			const found = unmatched.findIndex((previous) => previous.sourceValue === anchor.sourceValue);
+			if (found < 0) continue;
+			const previous = unmatched.splice(found, 1)[0];
+			const settings = translation.quranSegments[previous.id];
+			if (settings?.reference === anchor.sourceValue) segments['quran-' + index] = settings;
 		}
 		translation.text = serializeStructuredTranslation(draft);
 		translation.quranSegments = segments;

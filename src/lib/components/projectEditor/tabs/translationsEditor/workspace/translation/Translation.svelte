@@ -23,6 +23,7 @@
 	import TranslationWordSelector from './TranslationWordSelector.svelte';
 
 	const LL_ = get(LL);
+	const project = globalState.currentProject!;
 
 	let {
 		edition,
@@ -38,9 +39,7 @@
 		return subtitle.getTranslation(edition) as VerseTranslation;
 	});
 
-	let translationsEditorState = $derived(
-		() => globalState.currentProject!.projectEditorState.translationsEditor
-	);
+	let translationsEditorState = $derived(() => project.projectEditorState.translationsEditor);
 	let isInlineStyleMode = $derived(() => translationsEditorState().isInlineStyleMode);
 	let isTranslationWbwMappingMode = $derived(
 		() =>
@@ -137,9 +136,9 @@
 					// donc on met le status à 'automatically trimmed'
 					// sinon on le met à 'to review' car il faut encore trim la fin de la traduction
 					if (subtitle.isLastWordsOfVerse) {
-						translation().updateStatus('automatically trimmed', edition);
+						translation().updateStatus('automatically trimmed', edition, project);
 					} else {
-						translation().updateStatus('to review', edition);
+						translation().updateStatus('to review', edition, project);
 					}
 				}
 			} else if (
@@ -154,7 +153,7 @@
 				translation().isBruteForce = previousSubtitleTranslation.isBruteForce;
 				translation().text = previousSubtitleTranslation.text;
 				translation().copyInlineStylesFrom(previousSubtitleTranslation);
-				translation().updateStatus('reviewed', edition);
+				translation().updateStatus('reviewed', edition, project);
 			}
 		}
 	});
@@ -435,7 +434,7 @@
 			lastClickedWordIndex = i;
 
 			updateTranslationText();
-			translation().updateStatus('reviewed', edition);
+			translation().updateStatus('reviewed', edition, project);
 		}
 	}
 
@@ -515,7 +514,7 @@
 	function setManualEdit(enabled: boolean): void {
 		ProjectHistoryManager.track('toggle manual translation edit', () => {
 			translation().isBruteForce = enabled;
-			if (enabled) translation().updateStatus('reviewed', edition);
+			if (enabled) translation().updateStatus('reviewed', edition, project);
 			else updateTranslationText();
 		});
 		if (enabled) void tick().then(() => translationInput?.focus());

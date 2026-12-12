@@ -89,6 +89,7 @@ function createItem(id: number, order: number): BatchProjectItem {
  */
 function createProject(id: number, batchId: number): Project {
 	return {
+		kind: 'recitation',
 		detail: { id, batchId, name: `Project ${id}` },
 		projectEditorState: { currentTab: ProjectEditorTabs.VideoEditor },
 		save: vi.fn(async () => undefined)

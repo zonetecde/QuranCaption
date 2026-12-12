@@ -1,5 +1,4 @@
-import type { Component } from 'svelte';
-import { mount, unmount } from 'svelte';
+import { type Component, mount, unmount } from 'svelte';
 import { get } from 'svelte/store';
 import Confirm from './Confirm.svelte';
 import Input from './Input.svelte';

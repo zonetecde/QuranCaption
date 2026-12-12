@@ -3,7 +3,6 @@ import { Edition } from '$lib/classes/Edition';
 import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 import { VerseTranslation } from '$lib/classes/Translation.svelte';
 import Exporter from '$lib/classes/Exporter';
-import { encodeProject } from '$lib/editor/projectFile';
 import CreateProjectModal from '$lib/components/home/modals/CreateProjectModal.svelte';
 import { page } from '@vitest/browser/context';
 import { cleanup, render } from 'vitest-browser-svelte';
@@ -15,7 +14,7 @@ import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
 import { Quran } from '$lib/classes/Quran';
 import Settings from '$lib/classes/Settings.svelte';
 import ProjectEditor from '$lib/components/projectEditor/ProjectEditor.svelte';
-import { decodeProject } from '$lib/editor/projectFile';
+import { decodeProject, encodeProject } from '$lib/editor/projectFile';
 import { getProjectSession } from '$lib/editor/projectSession';
 import LL, { setLocale } from '$lib/i18n/i18n-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
@@ -212,6 +211,9 @@ it.each([
 		await modal.unmount();
 		const project = globalState.currentProject!;
 		expect(project.kind).toBe('speech');
+		expect(() => project.content.timeline.getRecitationTrack()).toThrow(
+			'Expected recitation track'
+		);
 		expect(project.detail.speaker).toBe('Guest');
 		const initial = encodeProject(project);
 		expect(initial.detail).not.toHaveProperty('reciter');
@@ -258,6 +260,26 @@ it.each([
 		expect(catalog.resolveStructuredTranslationText(lang, clip, translation)).toContain(
 			'In the name'
 		);
+		const savedVerse = catalog.versesTranslations[lang.name]['1:1'];
+		delete catalog.versesTranslations[lang.name]['1:1'];
+		await tick();
+		const manual = editor.container.querySelector<HTMLInputElement>(
+			'[data-translation-clip-id] label input[type="checkbox"]'
+		)!;
+		manual.click();
+		await tick();
+		const override = editor.container.querySelector<HTMLTextAreaElement>(
+			`[data-translation-clip-id] textarea[aria-label="${ll.translations.manualTranslation()}"]`
+		)!;
+		override.value = 'Offline';
+		override.dispatchEvent(new Event('input', { bubbles: true }));
+		await tick();
+		expect(catalog.resolveStructuredTranslationText(lang, clip, translation)).toContain(
+			'Opening a quotationOffline'
+		);
+		manual.click();
+		catalog.versesTranslations[lang.name]['1:1'] = savedVerse;
+		await tick();
 		buttons[3].click();
 		await tick();
 		expect(project.content.videoStyle.styles.map((item) => item.target)).toEqual(
@@ -279,7 +301,25 @@ it.each([
 		await ProjectService.saveAndIndex(project);
 		const file = encodeProject(project);
 		expect(() => decodeProject({ ...file, kind: 'recitation' })).toThrow();
+		const incomplete = structuredClone(file);
+		const segment = incomplete.content.timeline.tracks.find((track) => track.type === 'Subtitle')!
+			.clips[0];
+		delete segment.translations![lang.name];
+		expect(() => decodeProject(incomplete)).toThrow('Invalid speech translation');
 		const saved = await ProjectService.load(project.detail.id);
+		const summary = await ProjectService.load(saved.detail.id, true);
+		expect(summary.kind).toBe('speech');
+		expect(summary.detail.speaker).toBe('Guest');
+		await ProjectService.importProject(file);
+		const imported = globalState.userProjectsDetails.find(
+			(item) => item.id !== saved.detail.id && item.name === 'Friday'
+		)!;
+		expect(imported.kind).toBe('speech');
+		const importedProject = await ProjectService.load(imported.id);
+		expect(importedProject.content.timeline.getSubtitleTrack().clips[0]).toBeInstanceOf(SpeechClip);
+		expect(
+			importedProject.content.projectTranslation.addedTranslationEditions[0].quranEdition?.name
+		).toBe('en-test');
 		const copy = await ProjectService.duplicate(saved.detail.id);
 		expect(copy.kind).toBe('speech');
 		expect(copy.detail.projectType).toBe(project.detail.projectType);

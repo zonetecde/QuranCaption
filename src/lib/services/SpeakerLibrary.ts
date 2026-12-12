@@ -7,6 +7,6 @@ import { get } from 'svelte/store';
  * @returns {string} Nom à afficher dans l'interface.
  */
 export function getSpeakerDisplayName(speaker: string): string {
-	if (speaker === 'Unknown speaker') return Reflect.get(get(LL).editor, 'unknownSpeaker')();
+	if (speaker === 'Unknown speaker') return get(LL).editor.unknownSpeaker();
 	return speaker;
 }

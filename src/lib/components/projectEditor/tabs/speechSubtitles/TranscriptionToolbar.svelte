@@ -51,31 +51,31 @@
 				<div class="flex items-center justify-between gap-4">
 					<span>{$LL.editor.newLineShortcut()}</span>
 					<kbd class="rounded bg-accent px-2 py-1 font-mono"
-						>{Reflect.get($LL.editor, 'transcriptShortcutKeys').newLine()}</kbd
+						>{$LL.editor.transcriptShortcutKeys.newLine()}</kbd
 					>
 				</div>
 				<div class="flex items-center justify-between gap-4">
 					<span>{$LL.editor.playPauseShortcut()}</span>
 					<kbd class="rounded bg-accent px-2 py-1 text-right font-mono"
-						>{Reflect.get($LL.editor, 'transcriptShortcutKeys').playPause()}</kbd
+						>{$LL.editor.transcriptShortcutKeys.playPause()}</kbd
 					>
 				</div>
 				<div class="flex items-center justify-between gap-4">
 					<span>{$LL.editor.seekBackwardShortcut()}</span>
 					<kbd class="rounded bg-accent px-2 py-1 text-right font-mono"
-						>{Reflect.get($LL.editor, 'transcriptShortcutKeys').seekBackward()}</kbd
+						>{$LL.editor.transcriptShortcutKeys.seekBackward()}</kbd
 					>
 				</div>
 				<div class="flex items-center justify-between gap-4">
 					<span>{$LL.editor.seekForwardShortcut()}</span>
 					<kbd class="rounded bg-accent px-2 py-1 text-right font-mono"
-						>{Reflect.get($LL.editor, 'transcriptShortcutKeys').seekForward()}</kbd
+						>{$LL.editor.transcriptShortcutKeys.seekForward()}</kbd
 					>
 				</div>
 				<div class="flex items-center justify-between gap-4">
 					<span>{$LL.editor.temporarySpeedShortcut()}</span>
 					<kbd class="rounded bg-accent px-2 py-1 text-right font-mono"
-						>{Reflect.get($LL.editor, 'transcriptShortcutKeys').temporarySpeed()}</kbd
+						>{$LL.editor.transcriptShortcutKeys.temporarySpeed()}</kbd
 					>
 				</div>
 			</div>

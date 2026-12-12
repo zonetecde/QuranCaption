@@ -476,6 +476,12 @@ export default class Exporter {
 			exportVerseNumbers: { ...es.exportVerseNumbers }
 		};
 
+		await projectTranslation.prepareSpeechReferences(
+			project,
+			projectTranslation.addedTranslationEditions.filter((edition) =>
+				settings.includedTargets.includes(edition.name)
+			)
+		);
 		const mushafStyle = videoStyle.getStylesOfTarget('arabic').findStyle('mushaf-style')?.value;
 		const arabicStyles = videoStyle.getStylesOfTarget('arabic');
 		const riwayat = new Set([

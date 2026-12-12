@@ -27,17 +27,6 @@
 		onConvertToSilence?: () => void;
 	};
 
-	type TranscriptionCopy = {
-		insertVerse: () => string;
-		insertQuotation: () => string;
-		convertToQuotation: () => string;
-		convertQuotationToText: () => string;
-		selectQuranPassage: () => string;
-		decreaseTranscriptTextSize: () => string;
-		increaseTranscriptTextSize: () => string;
-		exitEditing: () => string;
-	};
-
 	const INSERT_BUTTON_CLASS =
 		'flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold text-primary transition';
 	const FONT_SIZE_BUTTON_CLASS =
@@ -64,7 +53,7 @@
 	let verseSelectorIsNew = $state(false);
 	let nextAnchorId = 0;
 
-	const copy = $derived($LL.editor as unknown as TranscriptionCopy);
+	const copy = $derived($LL.editor);
 	const transcriptDirection = $derived(() => getTranscriptDirection());
 	const transcriptInputHeight = $derived(
 		48 + Math.ceil(Math.max(0, transcriptFontSize - 16) * 1.5)

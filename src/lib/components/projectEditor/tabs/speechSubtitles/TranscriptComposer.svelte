@@ -11,7 +11,7 @@
 	import StructuredTranscriptEditor from './transcriptComposer/StructuredTranscriptEditor.svelte';
 	import TranscriptBand from './TranscriptBand.svelte';
 	import type { TranscriptBandSelection } from '$lib/services/TranscriptBandService';
-	import { finishSubtitleEdit } from '$lib/services/SubtitleActions';
+	import { addSubtitlePreset, finishSubtitleEdit } from '$lib/services/SubtitleActions';
 	import ShortcutService from '$lib/services/ShortcutService';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 	import {
@@ -107,9 +107,6 @@
 		}
 		if (text !== clip.text) {
 			if (!globalState.getSpeechTrack.editTranscript(clip, text)) return;
-			globalState.currentProject!.detail.updateVideoDetailAttributes(
-				globalState.currentProject!.content.timeline
-			);
 			globalState.updateVideoPreviewUI();
 		}
 		if (!(await enterManualWordByWordEdit(clip))) {
@@ -235,7 +232,7 @@
 			if (clip instanceof SilenceClip) {
 				return ProjectHistoryManager.track('convert silence to subtitle', () => {
 					const track = globalState.getSpeechTrack;
-					const index = track.clips.findIndex((candidate) => candidate.id === clip.id);
+					const index = track.clips.indexOf(clip);
 					if (index === -1) return false;
 					track.clips[index] = new SpeechClip(
 						clip.startTime,
@@ -261,9 +258,6 @@
 		if (!success) return;
 
 		lastSavedText = normalizedText;
-		globalState.currentProject!.detail.updateVideoDetailAttributes(
-			globalState.currentProject!.content.timeline
-		);
 		globalState.updateVideoPreviewUI();
 		if (keepEditing) return;
 		toast.success(clip ? get(LL).editor.transcriptUpdated() : get(LL).editor.transcriptAdded());
@@ -329,11 +323,7 @@
 			event.stopPropagation();
 			if (editedTranscript()) {
 				replaceEditedSubtitleWithSilence();
-			} else if (!event.repeat && globalState.getSpeechTrack.addSilence()) {
-				globalState.currentProject!.detail.updateVideoDetailAttributes(
-					globalState.currentProject!.content.timeline
-				);
-			}
+			} else if (!event.repeat) addSubtitlePreset('Silence');
 			return;
 		}
 
@@ -409,9 +399,6 @@
 		ProjectHistoryManager.track('replace subtitle with silence', () => {
 			globalState.getSpeechTrack.editSubtitleToSpecial(clip, 'Silence');
 		});
-		globalState.currentProject!.detail.updateVideoDetailAttributes(
-			globalState.currentProject!.content.timeline
-		);
 		globalState.updateVideoPreviewUI();
 		toast.success(get(LL).editor.subtitleUpdated());
 		cancelEditing();

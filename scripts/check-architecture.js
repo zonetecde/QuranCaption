@@ -65,7 +65,13 @@ for (const file of files) {
 		/videoStyles\/(styleRuntime|StyleOverrideService)\.ts$/.test(file);
 	if (/\bglobalState\b/.test(text)) globals++;
 	firstTracks += text.match(/\bgetFirstTrack\(/g)?.length ?? 0;
-	if ((core || render) && /\bglobalState\b/.test(text)) failures.push(file + ' reads globalState');
+	const ai = /^src\/lib\/(services\/(Ai\w+|AdvancedAITrimming)|editor\/translationEdits)\.ts$/.test(
+		file
+	);
+	if ((core || render || ai) && /\bglobalState\b/.test(text))
+		failures.push(file + ' reads globalState');
+	if (ai && /\bProjectHistoryManager\b/.test(text))
+		failures.push(file + ' uses active editor history');
 	if (core && /\b(window|document\.createElement|HTMLElement|localStorage|navigator)\b/.test(text))
 		failures.push(file + ' requires a browser');
 	const links = [];

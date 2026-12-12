@@ -176,7 +176,7 @@ it('refuses a stale track and a pending boundary during a user gesture', async (
 	globalState.currentProject = decodeProject(tutorial);
 	expect(await track.splitSubtitle(clip.id)).toBe(false);
 	globalState.currentProject = null;
-	expect(await splitSubtitleClipLocally(clip, 1)).toBeNull();
+	expect(await splitSubtitleClipLocally(clip, 1, globalState.currentProject)).toBeNull();
 	expect(history.canUndo).toBe(false);
 });
 

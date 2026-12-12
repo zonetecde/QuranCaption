@@ -48,20 +48,19 @@ async function prepareSplit(
  * Applique la même coupe WBW que l'éditeur tout en conservant les indicateurs de revue.
  * @param {SubtitleClip} clip Clip source.
  * @param {number} splitWordIndex Dernier mot de la partie gauche.
- * @param {Project} [project] Projet explicite, y compris en traitement par lot.
+ * @param {Project | null} project Projet destinataire de la coupe.
  * @param {() => void} [onSplit] Effets à enregistrer dans la même commande.
  * @returns {Promise<SubtitleClip | null>} Partie droite ou absence de modification.
  */
 export async function splitSubtitleClipLocally(
 	clip: SubtitleClip,
 	splitWordIndex: number,
-	project?: Project,
+	project: Project | null,
 	onSplit?: () => void
 ): Promise<SubtitleClip | null> {
-	const destination = project ?? globalState.currentProject;
-	if (!destination) return null;
-	const track = destination.content.timeline.getRecitationTrack();
-	const edit = track.prepareEdit('automatic split subtitle', destination);
+	if (!project) return null;
+	const track = project.content.timeline.getRecitationTrack();
+	const edit = track.prepareEdit('automatic split subtitle', project);
 	const index = track.clips.indexOf(clip);
 	if (index < 0 || !edit.isCurrent()) return null;
 	const parts = await prepareSplit(clip, splitWordIndex, edit.resolveProperties);

@@ -58,7 +58,9 @@
 	let activeBatchIds = new Set<string>();
 	const chunkBuffer = new AiStreamChunkBuffer(applyBufferedChunks);
 
-	const candidates = $derived(buildAiTranslationReviewCandidates());
+	const candidates = $derived(
+		globalState.currentProject ? buildAiTranslationReviewCandidates(globalState.currentProject) : []
+	);
 	const batches = $derived(buildAiTranslationReviewBatches(candidates, maxBatchWords));
 	const totalSegments = $derived(
 		candidates.reduce((total, candidate) => total + candidate.segments.length, 0)
@@ -321,7 +323,7 @@
 
 		try {
 			if (!isCurrent()) return;
-			markedSegments = applyAiTranslationReviewIssues(issues);
+			markedSegments = applyAiTranslationReviewIssues(sourceProject, issues);
 			globalState.getTranslationsState.checkOnlyFilters(['to review']);
 			await ProjectService.saveAndIndex(sourceProject, false);
 		} catch (error) {

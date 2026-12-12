@@ -1,7 +1,7 @@
 import { nativeAi, type AiInput } from './providers/ai';
 import { request, type Provider, type RequestOptions } from './providers/request';
 
-import type { Edition, SubtitleClip } from '$lib/classes';
+import type { Edition, SubtitleClip, Project } from '$lib/classes';
 import {
 	getTranslationWordCount,
 	replaceBoldWordIndexesInInlineStyleRuns,
@@ -9,7 +9,7 @@ import {
 	type TranslationInlineStyleRun,
 	type VerseTranslation
 } from '$lib/classes/Translation.svelte';
-import { globalState } from '$lib/runes/main.svelte';
+import { getProjectSubtitleClips, editTranslations } from '$lib/editor/translationEdits';
 import type {
 	AdvancedTrimModel,
 	AdvancedTrimReasoningEffort,
@@ -184,11 +184,18 @@ function estimateBatchCost(
 	};
 }
 
+/**
+ * @param {Project} project Projet source.
+ * @param {Edition} edition Traduction ciblée.
+ * @param {boolean} includeAlreadyBolded Inclure les passages déjà en gras.
+ * @returns {AiBoldCandidate[]} Candidats au formatage.
+ */
 export function buildAiBoldCandidates(
+	project: Project,
 	edition: Edition,
 	includeAlreadyBolded: boolean
 ): AiBoldCandidate[] {
-	return globalState.getSubtitleClips
+	return getProjectSubtitleClips(project)
 		.map((subtitle, segmentIndex) => {
 			const translation = subtitle.translations[edition.name] as VerseTranslation | undefined;
 			const translationText = String(translation?.text ?? '').trim();
@@ -417,42 +424,61 @@ export function validateAiBoldBatchResult(
 	};
 }
 
+/**
+ * @param {Project} project Projet ayant fourni les candidats.
+ * @param {Edition} edition Traduction ciblée.
+ * @param {AiBoldValidationSuccess[]} validSegments Segments validés.
+ * @returns {AiBoldApplyReport} Bilan du formatage.
+ */
 export function applyAiBoldValidationSuccess(
+	project: Project,
 	edition: Edition,
 	validSegments: AiBoldValidationSuccess[]
 ): AiBoldApplyReport {
-	const errors: string[] = [];
-	let appliedSegments = 0;
-	let erroredSegments = 0;
+	return editTranslations(
+		project,
+		'apply ai bold',
+		validSegments.map((s) => s.candidate.subtitle),
+		() => {
+			const errors: string[] = [];
+			let appliedSegments = 0;
+			let erroredSegments = 0;
 
-	for (const success of validSegments) {
-		const translation = success.candidate.subtitle.translations[edition.name] as
-			| VerseTranslation
-			| undefined;
-		if (!translation) {
-			errors.push(`Segment ${success.candidate.segmentIndex}: translation not found.`);
-			erroredSegments++;
-			continue;
+			for (const success of validSegments) {
+				const translation = success.candidate.subtitle.translations[edition.name] as
+					| VerseTranslation
+					| undefined;
+				if (!translation) {
+					errors.push(`Segment ${success.candidate.segmentIndex}: translation not found.`);
+					erroredSegments++;
+					continue;
+				}
+
+				if (
+					translation.text.trim() !== success.candidate.translationText ||
+					success.candidate.subtitle.text !== success.candidate.segmentArabic
+				)
+					throw new Error('Stale translation');
+				try {
+					translation.replaceBoldWordIndexes(success.boldWordIndexes);
+					appliedSegments++;
+				} catch (error) {
+					erroredSegments++;
+					errors.push(
+						`Segment ${success.candidate.segmentIndex}: ${
+							error instanceof Error ? error.message : String(error)
+						}`
+					);
+				}
+			}
+
+			return {
+				appliedSegments,
+				erroredSegments,
+				errors
+			};
 		}
-
-		try {
-			translation.replaceBoldWordIndexes(success.boldWordIndexes);
-			appliedSegments++;
-		} catch (error) {
-			erroredSegments++;
-			errors.push(
-				`Segment ${success.candidate.segmentIndex}: ${
-					error instanceof Error ? error.message : String(error)
-				}`
-			);
-		}
-	}
-
-	return {
-		appliedSegments,
-		erroredSegments,
-		errors
-	};
+	);
 }
 
 export function previewAiBoldInlineRuns(

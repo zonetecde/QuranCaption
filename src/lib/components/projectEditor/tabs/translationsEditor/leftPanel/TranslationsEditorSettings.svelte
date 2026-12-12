@@ -140,7 +140,7 @@
 			let erroredVerses = 0;
 
 			for (const edition of project.content.projectTranslation.addedTranslationEditions) {
-				const report = markInvalidAdvancedTrimTranslations(edition);
+				const report = markInvalidAdvancedTrimTranslations(edition, { project });
 				checkedSegments += report.checkedSegments;
 				markedSegments += report.markedSegments;
 				erroredVerses += report.erroredVerses;

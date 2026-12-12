@@ -1,9 +1,10 @@
+import { getProjectSubtitleClips } from '$lib/editor/translationEdits';
 import { translationTracks } from '$lib/core/tracks';
 import { getProjectSession } from '$lib/editor/projectSession';
 import { checkRequest } from './providers/request';
 import { projectTask } from './providers/projectTask';
 import {
-	SubtitleClip,
+	type SubtitleClip,
 	type BatchTranslationReviewCounts,
 	type Edition,
 	type Project,
@@ -16,6 +17,8 @@ import {
 } from '$lib/classes/Translation.svelte';
 import { markInvalidAdvancedTrimTranslations } from './AdvancedAITrimming';
 import { ProjectService } from './ProjectService';
+
+export { getProjectSubtitleClips };
 
 const QC1_RELEASE_DATE = new Date('2025-08-29');
 const SOURCE_LOAD_CONCURRENCY = 8;
@@ -39,17 +42,6 @@ export interface FetchTranslationsOptions {
 export interface FetchTranslationResult {
 	fetched: number;
 	review: BatchTranslationReviewCounts;
-}
-
-/**
- * Retourne les clips Quran d'un projet explicite.
- * @param {Project} project Projet à inspecter.
- * @returns {SubtitleClip[]} Clips Quran dans l'ordre de la piste.
- */
-export function getProjectSubtitleClips(project: Project): SubtitleClip[] {
-	return project.content.timeline
-		.getRecitationTrack()
-		.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip);
 }
 
 /**

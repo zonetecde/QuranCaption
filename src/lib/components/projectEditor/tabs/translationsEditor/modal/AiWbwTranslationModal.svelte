@@ -483,6 +483,7 @@
 					const validation = validateAiWbwTranslationBatchResult(batch, response.parsed);
 					if (!isCurrent()) return;
 					const applyReport = applyAiWbwTranslationValidationSuccess(
+						sourceProject,
 						edition,
 						validation.validSegments
 					);
@@ -627,20 +628,22 @@
 		const edition = selectedAiWbwTranslationEdition();
 		const helperLanguage = globalState.settings?.persistentUiState.wbwTranslationLanguage ?? 'en';
 		const requestId = ++candidatesRequestId;
-
-		if (!edition) {
-			aiWbwTranslationCandidates = [];
+		const project = globalState.currentProject;
+		aiWbwTranslationCandidates = [];
+		if (!edition || !project) {
+			isLoadingCandidates = false;
 			return;
 		}
 
 		isLoadingCandidates = true;
-		void buildAiWbwTranslationCandidates(edition, helperLanguage)
+		const valid = projectTask(project);
+		void buildAiWbwTranslationCandidates(project, edition, helperLanguage)
 			.then((candidates) => {
-				if (requestId !== candidatesRequestId) return;
+				if (requestId !== candidatesRequestId || !valid()) return;
 				aiWbwTranslationCandidates = candidates;
 			})
 			.catch((error) => {
-				if (requestId !== candidatesRequestId) return;
+				if (requestId !== candidatesRequestId || !valid()) return;
 				aiWbwTranslationCandidates = [];
 				addActivity(
 					'failed',

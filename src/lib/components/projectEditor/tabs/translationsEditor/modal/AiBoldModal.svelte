@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { ManualAiSession } from '$lib/services/ManualAiSession.svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 	import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 	import Settings from '$lib/classes/Settings.svelte';
 	import AiBatchOverviewCard from './shared/AiBatchOverviewCard.svelte';
@@ -68,8 +67,13 @@
 
 	const aiBoldCandidates = $derived(() => {
 		const edition = selectedAiBoldEdition();
-		if (!edition) return [];
-		return buildAiBoldCandidates(edition, translationsEditorState().aiBoldIncludeAlreadyBolded);
+		const project = globalState.currentProject;
+		if (!edition || !project) return [];
+		return buildAiBoldCandidates(
+			project,
+			edition,
+			translationsEditorState().aiBoldIncludeAlreadyBolded
+		);
 	});
 
 	const totalDurationMs = $derived(
@@ -350,10 +354,10 @@
 
 				const validation = validateAiBoldBatchResult(batch, response.parsed);
 				if (!isCurrent()) break;
-				const applyReport = ProjectHistoryManager.track(
-					'apply ai bold',
-					/** Applique le gras validé avec undo/redo. @returns {ReturnType<typeof applyAiBoldValidationSuccess>} Bilan. */
-					() => applyAiBoldValidationSuccess(edition, validation.validSegments)
+				const applyReport = applyAiBoldValidationSuccess(
+					sourceProject,
+					edition,
+					validation.validSegments
 				);
 				isCurrent = projectTask(sourceProject);
 				const validationFailedSegments = batch.segments.length - validation.validSegments.length;

@@ -1,5 +1,4 @@
 import { projectTask } from '$lib/services/providers/projectTask';
-import { getProjectSession } from '$lib/editor/projectSession';
 import {
 	Project,
 	ProjectContent,
@@ -463,8 +462,10 @@ async function addTranslationAndTrim(
 				});
 
 				if (!canApply()) return;
-				const applyReport = getProjectSession(project).history.track('trim translations', () =>
-					applyAdvancedTrimValidationSuccess(translation, validation.validVerses, project)
+				const applyReport = applyAdvancedTrimValidationSuccess(
+					translation,
+					validation.validVerses,
+					project
 				);
 				console.log(`[AiVideo] Trim batch ${i + 1} applied:`, applyReport);
 

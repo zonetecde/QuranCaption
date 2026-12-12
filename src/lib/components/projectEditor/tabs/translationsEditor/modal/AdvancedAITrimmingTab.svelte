@@ -188,7 +188,7 @@
 		);
 	}
 
-	function refreshCandidates(resetRange: boolean = false, project?: Project): void {
+	function refreshCandidates(resetRange: boolean, project: Project): void {
 		advancedCandidates = buildAdvancedTrimVerseCandidates(
 			edition,
 			aiSettings().advancedAlsoAskReviewed,
@@ -377,7 +377,11 @@
 
 					const validation = validateAdvancedTrimBatchResult(batch, response.parsed);
 					if (!isCurrent()) return;
-					const applyReport = applyAdvancedTrimValidationSuccess(edition, validation.validVerses);
+					const applyReport = applyAdvancedTrimValidationSuccess(
+						edition,
+						validation.validVerses,
+						sourceProject
+					);
 					isCurrent = projectTask(sourceProject);
 					const validationFailedVerses = batch.verses.length - validation.validVerses.length;
 

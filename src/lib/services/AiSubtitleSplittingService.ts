@@ -2,11 +2,11 @@ import { nativeAi, type AiInput } from './providers/ai';
 import { request, type Provider, type RequestOptions } from './providers/request';
 
 import { Quran } from '$lib/classes/Quran';
-import { SubtitleClip, type Project } from '$lib/classes';
-import { globalState } from '$lib/runes/main.svelte';
+import type { SubtitleClip, Project } from '$lib/classes';
+import { getProjectSubtitleClips } from '$lib/editor/translationEdits';
 import { getSubtitleClipWordCount } from './autoSegmentation/review';
 import { subdivideSubtitleClips } from './autoSegmentation/split';
-import { projectTask } from './providers/projectTask';
+import { getProjectSession } from '$lib/editor/projectSession';
 import type { AdvancedTrimUsage } from '$lib/services/AdvancedAITrimming';
 
 export type AiSubtitleSplitWord = {
@@ -70,21 +70,17 @@ const MAX_BATCH_WORDS = 500;
  * Construit les candidats dépassant la limite de mots avec leurs mots arabes indexés.
  *
  * @param {number} maxWords Nombre maximal de mots par chunk.
- * @param {Project} [project] Projet explicite à inspecter hors éditeur.
+ * @param {Project} project Projet à inspecter.
  * @returns {Promise<AiSubtitleSplitCandidate[]>} Candidats triés dans l'ordre de la timeline.
  */
 export async function buildAiSubtitleSplitCandidates(
 	maxWords: number,
-	project?: Project
+	project: Project
 ): Promise<AiSubtitleSplitCandidate[]> {
 	const candidates: AiSubtitleSplitCandidate[] = [];
 	const verses = new Map<string, Awaited<ReturnType<typeof Quran.getVerse>>>();
-	const source = project ?? globalState.currentProject;
-	if (!source) return [];
-	const valid = projectTask(source, source !== globalState.currentProject);
-	const subtitles = source.content.timeline
-		.getRecitationTrack()
-		.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip);
+	const valid = getProjectSession(project).history.checkpoint();
+	const subtitles = getProjectSubtitleClips(project);
 
 	for (const subtitle of [...subtitles].sort((left, right) => left.startTime - right.startTime)) {
 		const wordCount = getSubtitleClipWordCount(subtitle);
@@ -308,13 +304,13 @@ function validateSplitTimings(success: AiSubtitleSplitValidationSuccess): string
  * Applique les coupes IA valides dans une seule transaction undo/redo.
  *
  * @param {AiSubtitleSplitValidationSuccess[]} validSegments Propositions à appliquer.
- * @param {Project} [project] Projet explicite à modifier hors éditeur.
+ * @param {Project} project Projet destinataire.
  * @param {() => boolean} [isActive] Validité de la modale ayant lancé la demande.
  * @returns {Promise<AiSubtitleSplitApplyReport>} Résultat détaillé de l'application.
  */
 export async function applyAiSubtitleSplitValidationSuccess(
 	validSegments: AiSubtitleSplitValidationSuccess[],
-	project?: Project,
+	project: Project,
 	isActive?: () => boolean
 ): Promise<AiSubtitleSplitApplyReport> {
 	const errors: string[] = [];
@@ -322,9 +318,7 @@ export async function applyAiSubtitleSplitValidationSuccess(
 	let appliedSplits = 0;
 	let erroredSegments = 0;
 
-	const destination = project ?? globalState.currentProject;
-	if (!destination) return { appliedSegments, appliedSplits, erroredSegments, errors };
-	const clips = destination.content.timeline.getRecitationTrack().clips;
+	const clips = project.content.timeline.getRecitationTrack().clips;
 	const requests = new Map<
 		SubtitleClip,
 		{ segmentIndex: number; clip: SubtitleClip; boundaries: number[] }
@@ -358,7 +352,7 @@ export async function applyAiSubtitleSplitValidationSuccess(
 		});
 	}
 	const counts = await subdivideSubtitleClips(
-		destination,
+		project,
 		'AI split long subtitles',
 		[...requests.values()],
 		undefined,

@@ -1,10 +1,9 @@
 import { nativeAi, type AiInput } from './providers/ai';
 import { request, type Provider, type RequestOptions } from './providers/request';
 
-import { SubtitleClip, type Edition, type Project } from '$lib/classes';
+import type { SubtitleClip, Edition, Project } from '$lib/classes';
 import { getTranslationTrimUnits, type VerseTranslation } from '$lib/classes/Translation.svelte';
-import { globalState } from '$lib/runes/main.svelte';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+import { getProjectSubtitleClips, editTranslations } from '$lib/editor/translationEdits';
 import type { AdvancedTrimUsage } from './AdvancedAITrimming';
 
 export type AiTranslationReviewReason =
@@ -111,11 +110,9 @@ function buildIndexedTranslation(text: string): string {
  * @returns {AiTranslationReviewVerseCandidate[]} Candidats groupés par édition et verset.
  */
 export function buildAiTranslationReviewCandidates(
-	project: Project = globalState.currentProject!
+	project: Project
 ): AiTranslationReviewVerseCandidate[] {
-	const subtitles = project.content.timeline
-		.getRecitationTrack()
-		.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip);
+	const subtitles = getProjectSubtitleClips(project);
 	const projectTranslation = project.content.projectTranslation;
 	const candidates: AiTranslationReviewVerseCandidate[] = [];
 	let segmentId = 0;
@@ -300,20 +297,38 @@ export function validateAiTranslationReviewBatchResult(
 /**
  * Marque les traductions signalées dans une seule entrée d'historique undo/redo.
  *
+ * @param {Project} project Projet de la revue.
  * @param {AiTranslationReviewIssue[]} issues Signalements validés à appliquer.
  * @returns {number} Nombre de traductions nouvellement marquées.
  */
-export function applyAiTranslationReviewIssues(issues: AiTranslationReviewIssue[]): number {
-	const uniqueIssues = [...new Map(issues.map((issue) => [issue.candidate.id, issue])).values()];
-	return ProjectHistoryManager.track('Mark AI translation issues for review', () => {
-		let marked = 0;
-		for (const issue of uniqueIssues) {
-			if (issue.candidate.translation.status === 'to review') continue;
-			issue.candidate.translation.updateStatus('to review', issue.candidate.edition);
-			marked++;
+export function applyAiTranslationReviewIssues(
+	project: Project,
+	issues: AiTranslationReviewIssue[]
+): number {
+	return editTranslations(
+		project,
+		'Mark AI translation issues for review',
+		issues.map((issue) => issue.candidate.subtitle),
+		() => {
+			const changed = new Set<Edition>();
+			let marked = 0;
+			for (const issue of issues) {
+				const { subtitle, edition, translation, selectedTranslation } = issue.candidate;
+				if (
+					subtitle.translations[edition.name] !== translation ||
+					translation.text !== selectedTranslation
+				)
+					throw new Error('Stale translation');
+				if (translation.status === 'to review') continue;
+				translation.status = 'to review';
+				changed.add(edition);
+				marked++;
+			}
+			for (const edition of changed)
+				project.content.projectTranslation.updateProjectPercentage(project, edition);
+			return marked;
 		}
-		return marked;
-	});
+	);
 }
 
 /**

@@ -1,10 +1,10 @@
+import { getProjectSession } from '$lib/editor/projectSession';
 import { nativeAi, type AiInput } from './providers/ai';
 import { request, type Provider, type RequestOptions } from './providers/request';
 
-import { SubtitleClip, type Edition, type Project } from '$lib/classes';
+import type { SubtitleClip, Edition, Project } from '$lib/classes';
 import { getTranslationTrimUnits, type VerseTranslation } from '$lib/classes/Translation.svelte';
-import { globalState } from '$lib/runes/main.svelte';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+import { getProjectSubtitleClips, editTranslations } from '$lib/editor/translationEdits';
 
 export type AdvancedTrimModel = string;
 export type AdvancedTrimReasoningEffort = 'none' | 'low' | 'medium' | 'high';
@@ -113,7 +113,7 @@ export type AdvancedTrimErrorMarkReport = {
 
 export type AdvancedTrimErrorMarkOptions = {
 	shouldCheckTranslation?: (translation: VerseTranslation, subtitle: SubtitleClip) => boolean;
-	project?: Project;
+	project: Project;
 };
 
 export type AdvancedTrimCostEstimate = {
@@ -460,15 +460,10 @@ function isVerseAlreadyReviewed(subtitles: SubtitleClip[], edition: Edition): bo
 export function buildAdvancedTrimVerseCandidates(
 	edition: Edition,
 	includeReviewed: boolean,
-	project?: Project
+	project: Project
 ): AdvancedTrimVerseCandidate[] {
-	const projectTranslation =
-		project?.content.projectTranslation ?? globalState.getProjectTranslation;
-	const subtitleClips = project
-		? project.content.timeline
-				.getRecitationTrack()
-				.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip)
-		: globalState.getSubtitleClips;
+	const projectTranslation = project.content.projectTranslation;
+	const subtitleClips = getProjectSubtitleClips(project);
 	const allSubtitlesByVerse = new Map<string, SubtitleClip[]>();
 	const grouped = new Map<
 		string,
@@ -805,17 +800,24 @@ function getAiSegmentText(segment: Record<string, unknown>): string {
  *
  * @param {Edition} edition Edition de traduction a modifier.
  * @param {AdvancedTrimValidationSuccess[]} validVerses Versets valides renvoyes par la validation.
- * @param {Project} [project] Projet explicite à modifier hors éditeur.
+ * @param {Project} project Projet destinataire.
  * @returns {AdvancedTrimApplyReport} Rapport d'application des trims.
  */
 export function applyAdvancedTrimValidationSuccess(
 	edition: Edition,
 	validVerses: AdvancedTrimValidationSuccess[],
-	project?: Project
+	project: Project
 ): AdvancedTrimApplyReport {
-	if (project) return applyAdvancedTrimValidationSuccessInternal(edition, validVerses, project);
-	return ProjectHistoryManager.track('apply advanced translation trim', () =>
-		applyAdvancedTrimValidationSuccessInternal(edition, validVerses)
+	return editTranslations(
+		project,
+		'apply advanced translation trim',
+		validVerses.flatMap((v) => v.candidate.subtitles),
+		() => {
+			const report = applyAdvancedTrimValidationSuccessInternal(edition, validVerses);
+			if (report.appliedSegments)
+				project.content.projectTranslation.updateProjectPercentage(project, edition);
+			return report;
+		}
 	);
 }
 
@@ -824,13 +826,11 @@ export function applyAdvancedTrimValidationSuccess(
  *
  * @param {Edition} edition Edition de traduction a modifier.
  * @param {AdvancedTrimValidationSuccess[]} validVerses Versets valides renvoyes par la validation.
- * @param {Project} [project] Projet explicite à modifier hors éditeur.
  * @returns {AdvancedTrimApplyReport} Rapport d'application des trims.
  */
 function applyAdvancedTrimValidationSuccessInternal(
 	edition: Edition,
-	validVerses: AdvancedTrimValidationSuccess[],
-	project?: Project
+	validVerses: AdvancedTrimValidationSuccess[]
 ): AdvancedTrimApplyReport {
 	let appliedSegments = 0;
 	let alignedSegments = 0;
@@ -840,6 +840,15 @@ function applyAdvancedTrimValidationSuccessInternal(
 	const errors: string[] = [];
 
 	for (const success of validVerses) {
+		// Les candidats peuvent avoir été préparés bien avant le lancement du traitement.
+		for (const segment of success.candidate.segments) {
+			const subtitle = success.candidate.subtitles[segment.i];
+			if (
+				subtitle !== segment.subtitle ||
+				(subtitle.translations[edition.name]?.text ?? '') !== segment.existingText
+			)
+				throw new Error('Stale translation');
+		}
 		const verseTranslations: Array<VerseTranslation | null> = [];
 		const aiSegmentIndexes = new Set(
 			success.candidate.segments.filter((segment) => segment.needsAi).map((segment) => segment.i)
@@ -884,12 +893,10 @@ function applyAdvancedTrimValidationSuccessInternal(
 
 			if (erroredIndexes.has(index)) {
 				verseTranslation.isBruteForce = remapFailedIndexes.has(index);
-				if (project) verseTranslation.status = 'ai error';
-				else verseTranslation.updateStatus('ai error', edition);
+				verseTranslation.status = 'ai error';
 				erroredSegments++;
 			} else {
-				if (project) verseTranslation.status = 'ai trimmed';
-				else verseTranslation.updateStatus('ai trimmed', edition);
+				verseTranslation.status = 'ai trimmed';
 				alignedSegments++;
 			}
 		}
@@ -922,12 +929,15 @@ function applyAdvancedTrimValidationSuccessInternal(
  */
 export function markInvalidAdvancedTrimTranslations(
 	edition: Edition,
-	options: AdvancedTrimErrorMarkOptions = {}
+	options: AdvancedTrimErrorMarkOptions
 ): AdvancedTrimErrorMarkReport {
-	if (options.project) return markInvalidAdvancedTrimTranslationsInternal(edition, options);
-	return ProjectHistoryManager.track('mark invalid translation trims', () =>
-		markInvalidAdvancedTrimTranslationsInternal(edition, options)
-	);
+	const { project } = options;
+	return getProjectSession(project).history.track('mark invalid translation trims', () => {
+		const report = markInvalidAdvancedTrimTranslationsInternal(edition, options);
+		if (report.markedSegments)
+			project.content.projectTranslation.updateProjectPercentage(project, edition);
+		return report;
+	});
 }
 
 /**
@@ -939,7 +949,7 @@ export function markInvalidAdvancedTrimTranslations(
  */
 function markInvalidAdvancedTrimTranslationsInternal(
 	edition: Edition,
-	options: AdvancedTrimErrorMarkOptions = {}
+	options: AdvancedTrimErrorMarkOptions
 ): AdvancedTrimErrorMarkReport {
 	const candidates = buildAdvancedTrimVerseCandidates(edition, true, options.project);
 	let checkedSegments = 0;
@@ -984,8 +994,7 @@ function markInvalidAdvancedTrimTranslationsInternal(
 			if (!verseTranslation || !checkedIndexes.has(index)) continue;
 
 			verseTranslation.isBruteForce = ruleReport.remapFailedIndexes.has(index);
-			if (options.project) verseTranslation.status = 'error';
-			else verseTranslation.updateStatus('error', edition);
+			verseTranslation.status = 'error';
 			markedSegments++;
 		}
 

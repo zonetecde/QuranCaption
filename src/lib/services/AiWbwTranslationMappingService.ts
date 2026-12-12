@@ -1,14 +1,13 @@
 import { nativeAi, type AiInput } from './providers/ai';
 import { request, type Provider, type RequestOptions } from './providers/request';
 
-import type { Edition } from '$lib/classes';
+import type { Edition, Project } from '$lib/classes';
 import {
 	tokenizeTranslationText,
 	type TranslationWbwRange,
 	type VerseTranslation
 } from '$lib/classes/Translation.svelte';
-import { globalState } from '$lib/runes/main.svelte';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+import { getProjectSubtitleClips, editTranslations } from '$lib/editor/translationEdits';
 import {
 	WbwTranslationService,
 	type WbwTranslationLanguageCode
@@ -227,16 +226,18 @@ function estimateBatchCost(
 /**
  * Construit les segments éligibles au mapping WBW translation IA.
  *
+ * @param {Project} project Projet source.
  * @param {Edition} edition Édition de traduction ciblée.
  * @param {WbwTranslationLanguageCode} helperLanguage Langue du helper WBW.
  * @returns {Promise<AiWbwTranslationCandidate[]>} Segments utilisables par l'IA.
  */
 export async function buildAiWbwTranslationCandidates(
+	project: Project,
 	edition: Edition,
 	helperLanguage: WbwTranslationLanguageCode
 ): Promise<AiWbwTranslationCandidate[]> {
 	const candidates = await Promise.all(
-		globalState.getSubtitleClips.map(async (subtitle, segmentIndex) => {
+		getProjectSubtitleClips(project).map(async (subtitle, segmentIndex) => {
 			const translation = subtitle.translations[edition.name] as VerseTranslation | undefined;
 			const translationText = String(translation?.text ?? '').trim();
 			if (!translation || translationText.length === 0) return null;
@@ -245,7 +246,7 @@ export async function buildAiWbwTranslationCandidates(
 			const wordCount = translationUnits.length;
 			if (wordCount <= 0) return null;
 
-			const arabicWords = subtitle.getArabicRenderParts().text.split(' ').filter(Boolean);
+			const arabicWords = subtitle.text.split(' ').filter(Boolean);
 			if (arabicWords.length === 0) return null;
 
 			const helperWords = await WbwTranslationService.getWordsForRange(
@@ -584,48 +585,60 @@ export function validateAiWbwTranslationBatchResult(
 /**
  * Applique les mappings WBW translation validés avec une entrée undo/redo.
  *
+ * @param {Project} project Projet destinataire.
  * @param {Edition} edition Édition ciblée.
  * @param {AiWbwTranslationValidationSuccess[]} validSegments Segments validés.
  * @returns {AiWbwTranslationApplyReport} Résumé d'application.
  */
 export function applyAiWbwTranslationValidationSuccess(
+	project: Project,
 	edition: Edition,
 	validSegments: AiWbwTranslationValidationSuccess[]
 ): AiWbwTranslationApplyReport {
-	return ProjectHistoryManager.track('apply ai wbw translation mappings', () => {
-		const errors: string[] = [];
-		let appliedSegments = 0;
-		let erroredSegments = 0;
+	return editTranslations(
+		project,
+		'apply ai wbw translation mappings',
+		validSegments.map((s) => s.candidate.subtitle),
+		() => {
+			const errors: string[] = [];
+			let appliedSegments = 0;
+			let erroredSegments = 0;
 
-		for (const success of validSegments) {
-			const translation = success.candidate.subtitle.translations[edition.name] as
-				| VerseTranslation
-				| undefined;
-			if (!translation) {
-				errors.push(`Segment ${success.candidate.segmentIndex}: translation not found.`);
-				erroredSegments++;
-				continue;
+			for (const success of validSegments) {
+				const translation = success.candidate.subtitle.translations[edition.name] as
+					| VerseTranslation
+					| undefined;
+				if (!translation) {
+					errors.push(`Segment ${success.candidate.segmentIndex}: translation not found.`);
+					erroredSegments++;
+					continue;
+				}
+
+				if (
+					translation.text.trim() !== success.candidate.translationText ||
+					success.candidate.subtitle.text !== success.candidate.segmentArabic
+				)
+					throw new Error('Stale translation');
+				try {
+					translation.wbwRanges = success.ranges;
+					appliedSegments++;
+				} catch (error) {
+					erroredSegments++;
+					errors.push(
+						`Segment ${success.candidate.segmentIndex}: ${
+							error instanceof Error ? error.message : String(error)
+						}`
+					);
+				}
 			}
 
-			try {
-				translation.wbwRanges = success.ranges;
-				appliedSegments++;
-			} catch (error) {
-				erroredSegments++;
-				errors.push(
-					`Segment ${success.candidate.segmentIndex}: ${
-						error instanceof Error ? error.message : String(error)
-					}`
-				);
-			}
+			return {
+				appliedSegments,
+				erroredSegments,
+				errors
+			};
 		}
-
-		return {
-			appliedSegments,
-			erroredSegments,
-			errors
-		};
-	});
+	);
 }
 
 /**

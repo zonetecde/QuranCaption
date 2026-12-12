@@ -186,7 +186,7 @@
 		applying = true;
 		try {
 			assertSourceUnchanged();
-			const report = applyAdvancedTrimValidationSuccess(edition, results);
+			const report = applyAdvancedTrimValidationSuccess(edition, results, sourceProject!);
 			await ProjectService.saveAndIndex(sourceProject!, false);
 			toast.success($LL.translations.aiTrimmedSegments({ count: report.appliedSegments }));
 			close();

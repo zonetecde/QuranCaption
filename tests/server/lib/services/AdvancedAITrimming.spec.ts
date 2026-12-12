@@ -7,8 +7,41 @@ import {
 	type AdvancedTrimVerseCandidate,
 	validateAdvancedTrimBatchResult
 } from '$lib/services/AdvancedAITrimming';
-import { Edition, SubtitleClip, type Project } from '$lib/classes';
+import {
+	Edition,
+	SubtitleClip,
+	Project,
+	ProjectContent,
+	ProjectDetail,
+	Timeline
+} from '$lib/classes';
+import { SubtitleTrack } from '$lib/classes/Track.svelte';
+import { getProjectSession } from '$lib/editor/projectSession';
+import { globalState } from '$lib/runes/main.svelte';
+import {
+	applyAiBoldValidationSuccess,
+	buildAiBoldCandidates
+} from '$lib/services/AiTranslationBoldingService';
 import { VerseTranslation } from '$lib/classes/Translation.svelte';
+
+/**
+ * Construit une session réelle et indépendante contenant la traduction à annoter.
+ * @param {Edition} edition Édition de la traduction.
+ * @param {VerseTranslation} translation Texte initial.
+ * @returns {Project} Projet dont la piste est déjà observée.
+ */
+function projectWithTranslation(edition: Edition, translation: VerseTranslation): Project {
+	const track = new SubtitleTrack();
+	track.clips = [
+		new SubtitleClip(0, 1000, 1, 1, 0, 1, 'النص', [], false, true, { [edition.name]: translation })
+	];
+	const project = new Project(
+		new ProjectDetail('Test', 'test'),
+		new ProjectContent(new Timeline([track]))
+	);
+	getProjectSession(project);
+	return project;
+}
 
 /**
  * Crée un candidat minimal avec un nombre de mots contrôlé.
@@ -34,6 +67,41 @@ function createCandidate(index: number, wordCount: number): AdvancedTrimVerseCan
 }
 
 describe('AdvancedAITrimming batches', () => {
+	it('edits the supplied session and refuses a mixed batch even when another editor is active', () => {
+		const edition = new Edition('key', 'edition', 'Author', 'English', 'ltr', '', '', '', '');
+		const text = new VerseTranslation('Source words', 'to review');
+		const project = projectWithTranslation(edition, text);
+		const other = projectWithTranslation(edition, new VerseTranslation('Other text', 'to review'));
+		const previous = globalState.currentProject;
+		globalState.currentProject = other;
+		try {
+			const [candidate] = buildAiBoldCandidates(project, edition, true);
+			const [foreign] = buildAiBoldCandidates(other, edition, true);
+			expect(candidate.translationText).toBe('Source words');
+			const edit = { candidate, boldWordIndexes: [0] };
+			expect(() =>
+				applyAiBoldValidationSuccess(project, edition, [edit, { ...edit, candidate: foreign }])
+			).toThrow('Stale subtitle selection');
+			expect(text.inlineStyleRuns).toEqual([]);
+			expect(getProjectSession(project).history.canUndo).toBe(false);
+			expect(applyAiBoldValidationSuccess(project, edition, [edit]).appliedSegments).toBe(1);
+			expect(text.inlineStyleRuns.length).toBeGreaterThan(0);
+			expect(getProjectSession(other).history.canUndo).toBe(false);
+			const { history } = getProjectSession(project);
+			expect(history.undo()).toBe(true);
+			expect(text.inlineStyleRuns).toEqual([]);
+			history.track('manual edit', () => text.setTextAndClearInlineStyles('Edited'));
+			expect(() => applyAiBoldValidationSuccess(project, edition, [edit])).toThrow(
+				'Stale translation'
+			);
+			expect(text.text).toBe('Edited');
+			expect(history.undo()).toBe(true);
+			expect(text.text).toBe('Source words');
+		} finally {
+			globalState.currentProject = previous;
+		}
+	});
+
 	it('uses the selected maximum word count for each batch', () => {
 		const candidates = [createCandidate(0, 100), createCandidate(1, 100), createCandidate(2, 100)];
 
@@ -48,11 +116,8 @@ describe('AdvancedAITrimming batches', () => {
 		const recalculate = vi
 			.spyOn(translation, 'tryRecalculateTranslationIndexes')
 			.mockImplementation(() => undefined);
-		const subtitle = {
-			translations: { [edition.name]: translation },
-			startWordIndex: 0,
-			endWordIndex: 1
-		} as unknown as SubtitleClip;
+		const project = projectWithTranslation(edition, translation);
+		const subtitle = project.content.timeline.getRecitationTrack().clips[0] as SubtitleClip;
 		const candidate = {
 			...createCandidate(0, 2),
 			verseKey: '1:1',
@@ -66,7 +131,7 @@ describe('AdvancedAITrimming batches', () => {
 					wordByWordEnglish: [],
 					needsAi: true,
 					lockedRange: null,
-					existingText: '',
+					existingText: 'Source words',
 					subtitle
 				}
 			]
@@ -76,7 +141,7 @@ describe('AdvancedAITrimming batches', () => {
 			result: { verseKey: '1:1', segments: [{ i: 0, text: 'Source words' }] }
 		} satisfies AdvancedTrimValidationSuccess;
 
-		applyAdvancedTrimValidationSuccess(edition, [validVerse], {} as Project);
+		applyAdvancedTrimValidationSuccess(edition, [validVerse], project);
 
 		expect(recalculate).toHaveBeenCalledWith(edition, '1:1', 'Source words');
 	});
@@ -184,11 +249,8 @@ describe('AdvancedAITrimming batches', () => {
 		(text) => {
 			const edition = new Edition('key', 'edition', 'Author', 'English', 'ltr', '', '', '', '');
 			const translation = new VerseTranslation('Source words', 'to review');
-			const subtitle = {
-				startWordIndex: 0,
-				endWordIndex: 1,
-				translations: { [edition.name]: translation }
-			} as unknown as SubtitleClip;
+			const project = projectWithTranslation(edition, translation);
+			const subtitle = project.content.timeline.getRecitationTrack().clips[0] as SubtitleClip;
 			const candidate = {
 				...createCandidate(0, 2),
 				sourceTranslation: 'Source words',
@@ -212,13 +274,11 @@ describe('AdvancedAITrimming batches', () => {
 			});
 			expect(validation.errors).toEqual([]);
 			expect(translation.toJSON()).toEqual(before);
-			const report = applyAdvancedTrimValidationSuccess(
-				edition,
-				validation.validVerses,
-				{} as Project
-			);
+			const report = applyAdvancedTrimValidationSuccess(edition, validation.validVerses, project);
 			expect(translation.status).toBe(text === 'Source words' ? 'ai trimmed' : 'ai error');
 			expect(report.erroredSegments).toBe(text === 'Source words' ? 0 : 1);
+			expect(getProjectSession(project).history.undo()).toBe(true);
+			expect(translation.toJSON()).toEqual(before);
 		}
 	);
 });

@@ -17,6 +17,11 @@ import android.provider.OpenableColumns
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.view.Gravity
+import android.view.Surface
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import android.widget.FrameLayout
 import android.view.WindowManager
 import android.webkit.MimeTypeMap
 import androidx.activity.result.ActivityResult
@@ -54,6 +59,14 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 import org.json.JSONObject
+
+@InvokeArg
+class PreviewRect {
+    var x: Int = 0
+    var y: Int = 0
+    var width: Int = 0
+    var height: Int = 0
+}
 
 @InvokeArg
 class StartFfmpegArgs {
@@ -141,7 +154,112 @@ class SecureKeyArgs {
 ])
 class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
     private val hostActivity = activity
-    private val ffmpegLogOffsets = ConcurrentHashMap<Long, Int>()
+    private var previewWebView: android.webkit.WebView? = null
+    private var previewView: SurfaceView? = null
+    private var previousBackground: android.graphics.drawable.Drawable? = null
+
+    /** Garde la WebView créée par Tauri dans la même Activity. */
+    override fun load(webView: android.webkit.WebView) {
+        previewWebView = webView
+    }
+
+    /** Le retour de l'appel avec null garantit la fin des accès à l'ancienne cible. */
+    private external fun nativeSurface(surface: Surface?)
+
+    private val callbacks = object : SurfaceHolder.Callback {
+        /** Transmet la référence uniquement pendant la durée de vie du holder. */
+        override fun surfaceCreated(holder: SurfaceHolder) {
+            nativeSurface(holder.surface)
+        }
+
+        /** Recalcule la zone visible après rotation ou changement de densité. */
+        override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+            previewWebView?.evaluateJavascript("window.dispatchEvent(new Event('qc-surface'))", null)
+        }
+
+        /** Attend la libération synchrone de la swapchain avant de rendre la main. */
+        override fun surfaceDestroyed(holder: SurfaceHolder) {
+            nativeSurface(null)
+        }
+    }
+
+    /** Place la surface sous la WebView en pixels physiques relatifs à la vue de contenu. */
+    @Command
+    fun positionPreview(invoke: Invoke) {
+        val rect = invoke.parseArgs(PreviewRect::class.java)
+        hostActivity.runOnUiThread {
+            try {
+                val web = requireNotNull(previewWebView)
+                val root = hostActivity.findViewById<FrameLayout>(android.R.id.content)
+                if (rect.width == 0 || rect.height == 0) {
+                    removePreview()
+                } else {
+                    val origin = IntArray(2)
+                    val content = IntArray(2)
+                    web.getLocationInWindow(origin)
+                    root.getLocationInWindow(content)
+                    val layout = FrameLayout.LayoutParams(rect.width, rect.height, Gravity.TOP or Gravity.LEFT)
+                    layout.leftMargin = origin[0] - content[0] + rect.x
+                    layout.topMargin = origin[1] - content[1] + rect.y
+                    val current = previewView
+                    if (current == null) {
+                        previousBackground = web.background
+                        web.setBackgroundColor(Color.TRANSPARENT)
+                        val view = SurfaceView(hostActivity)
+                        view.setZOrderOnTop(false)
+                        view.holder.addCallback(callbacks)
+                        previewView = view
+                        root.addView(view, 0, layout)
+                    } else {
+                        current.layoutParams = layout
+                    }
+                }
+                invoke.resolve()
+            } catch (error: Exception) {
+                reject(invoke, "SurfaceView", error)
+            }
+        }
+    }
+
+    /** Libère la vue sur le thread principal. */
+    private fun removePreview() {
+        val view = previewView ?: return
+        (view.parent as? android.view.ViewGroup)?.removeView(view)
+        view.holder.removeCallback(callbacks)
+        nativeSurface(null)
+        previewView = null
+        previewWebView?.background = previousBackground
+        previousBackground = null
+    }
+
+    /** Suspend la présentation en arrière-plan. */
+    override fun onPause() {
+        previewView?.visibility = android.view.View.INVISIBLE
+    }
+
+    /** Le holder recréé réactive la présentation. */
+    override fun onResume() {
+        previewView?.visibility = android.view.View.VISIBLE
+    }
+
+    /** Ne conserve pas de vue d'une Activity détruite. */
+    override fun onDestroy() {
+        removePreview()
+        previewWebView = null
+    }
+
+    /** Copie les deux sources de test du paquet dans le cache privé de cette application. */
+    @Command
+    fun previewPipe(invoke: Invoke) {
+        val name = FFmpegKitConfig.registerNewFFmpegPipe(hostActivity)
+        if (name == null) invoke.reject("FFmpegKit FIFO")
+        else invoke.resolve(JSObject().apply { put("path", name) })
+    }
+
+
+
+    // Les sondes et décodages successifs peuvent évincer un export actif de l'historique FFmpegKit.
+    private val ffmpegSessions = ConcurrentHashMap<Long, Pair<FFmpegSession, Int>>()
     private val securePreferences by lazy {
         hostActivity.getSharedPreferences(SECURE_PREFERENCES_NAME, Activity.MODE_PRIVATE)
     }
@@ -167,7 +285,7 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
                 args.arguments,
                 FFmpegSessionCompleteCallback { }
             )
-            ffmpegLogOffsets[session.sessionId] = 0
+            ffmpegSessions[session.sessionId] = session to 0
             invoke.resolve(
                 JSObject().apply {
                     put("sessionId", session.sessionId)
@@ -189,28 +307,29 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
     fun pollFfmpeg(invoke: Invoke) {
         try {
             val args = invoke.parseArgs(FfmpegSessionArgs::class.java)
-            val session = FFmpegKitConfig.getSession(args.sessionId) as? FFmpegSession
+            val active = ffmpegSessions[args.sessionId]
+            val session = active?.first ?: (FFmpegKitConfig.getSession(args.sessionId) as? FFmpegSession)
             if (session == null) {
                 invoke.reject("Unknown FFmpeg session: ${args.sessionId}")
                 return
             }
 
-            val isTerminal = session.state == SessionState.COMPLETED ||
-                session.state == SessionState.FAILED
+            val state = session.state
+            val isTerminal = state == SessionState.COMPLETED || state == SessionState.FAILED
             val returnCode = session.returnCode?.value
             val fullOutput = session.output.orEmpty()
-            val outputOffset = (ffmpegLogOffsets[session.sessionId] ?: 0)
+            val outputOffset = (active?.second ?: 0)
                 .coerceAtMost(fullOutput.length)
             val output = fullOutput.substring(outputOffset)
             if (isTerminal) {
-                ffmpegLogOffsets.remove(session.sessionId)
+                ffmpegSessions.remove(session.sessionId)
             } else {
-                ffmpegLogOffsets[session.sessionId] = fullOutput.length
+                ffmpegSessions.replace(session.sessionId, session to fullOutput.length)
             }
             invoke.resolve(
                 JSObject().apply {
                     put("sessionId", session.sessionId)
-                    put("state", session.state.name)
+                    put("state", state.name)
                     put("returnCode", returnCode ?: JSONObject.NULL)
                     put("output", output)
                     put(
@@ -226,7 +345,7 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
     }
 
     /**
-     * Annule une session FFmpegKit encore connue de l'historique natif.
+     * Annule une session FFmpegKit encore suivie par l'application.
      *
      * @param invoke Appel Tauri contenant l'identifiant de session.
      */
@@ -234,7 +353,7 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
     fun cancelFfmpeg(invoke: Invoke) {
         try {
             val args = invoke.parseArgs(FfmpegSessionArgs::class.java)
-            val sessionExists = FFmpegKitConfig.getSession(args.sessionId) is FFmpegSession
+            val sessionExists = ffmpegSessions.remove(args.sessionId) != null
             if (sessionExists) {
                 FFmpegKit.cancel(args.sessionId)
             }

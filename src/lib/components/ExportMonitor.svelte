@@ -271,7 +271,7 @@
 			const confirmed = await ModalManager.confirmModal(
 				get(LL).exporterMonitor.cancelExportConfirm()
 			);
-			if (!confirmed) return;
+			if (!confirmed || !exportation.isOnGoing()) return;
 			await exportation.cancelExport();
 		} else {
 			globalState.exportations = globalState.exportations.filter(

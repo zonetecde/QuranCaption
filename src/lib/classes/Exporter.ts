@@ -363,7 +363,7 @@ export default class Exporter {
 			nextExport = Exporter.getNextPendingVideoExport();
 			if (!nextExport) return;
 
-			nextExport.currentState = ExportState.CapturingFrames;
+			nextExport.currentState = ExportState.Initializing;
 			nextExport.percentageProgress = 0;
 			nextExport.currentTreatedTime = 0;
 			nextExport.capturedFrames = 0;
@@ -373,7 +373,7 @@ export default class Exporter {
 			Exporter.startExportRenderer(nextExport.exportId.toString());
 		} catch (error) {
 			console.error('Unable to start next pending export:', error);
-			if (nextExport && nextExport.currentState === ExportState.CapturingFrames) {
+			if (nextExport && nextExport.currentState === ExportState.Initializing) {
 				nextExport.currentState = ExportState.Error;
 				nextExport.percentageProgress = 100;
 				nextExport.errorLog = String(error);

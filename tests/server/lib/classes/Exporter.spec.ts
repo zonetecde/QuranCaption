@@ -19,7 +19,7 @@ import {
 	TrackType,
 	type Project
 } from '$lib/classes';
-import { ExportMediaInputBuilder } from '../../../../src/routes/exporter/ExportMediaInputBuilder';
+import { ExportMediaInputBuilder } from '../../../fixtures/v3/ExportMediaInputBuilder';
 import { globalState } from '$lib/runes/main.svelte';
 
 afterEach(() => vi.restoreAllMocks());

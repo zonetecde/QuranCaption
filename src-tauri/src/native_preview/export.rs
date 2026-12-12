@@ -1,0 +1,457 @@
+use super::*;
+use std::io::Write;
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
+use wgpu::{BufferUsages, TexelCopyBufferLayout, TextureFormat, TextureUsages};
+
+struct Temp(PathBuf);
+impl Drop for Temp {
+    /// Retire la sortie privée en cas d'erreur, d'annulation ou après publication.
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+use std::collections::HashMap;
+use std::sync::{atomic::AtomicU32, LazyLock};
+
+#[derive(Default)]
+struct Job {
+    cancel: AtomicBool,
+    done: AtomicU32,
+}
+static JOBS: LazyLock<Mutex<HashMap<String, Arc<Job>>>> = LazyLock::new(Default::default);
+
+#[derive(Deserialize)]
+struct Range {
+    start: f64,
+    end: f64,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Output {
+    path: String,
+    fps: u32,
+    ranges: Vec<Range>,
+    codec: String,
+    profile: String,
+    promotion: Option<String>,
+    alpha: bool,
+    images: Option<Vec<f64>>,
+    overwrite: bool,
+}
+
+/// Annule uniquement le traitement identifié dans le moniteur V3.
+#[tauri::command]
+pub fn cancel_export(export_id: String) -> bool {
+    if let Some(job) = JOBS.lock().unwrap().get(&export_id) {
+        job.cancel.store(true, Ordering::Release);
+        return true;
+    }
+    false
+}
+
+/// Renvoie l'avancement en millièmes sans transférer d'images à l'interface.
+#[tauri::command]
+pub fn render_progress(export_id: String) -> u32 {
+    JOBS.lock()
+        .unwrap()
+        .get(&export_id)
+        .map_or(0, |j| j.done.load(Ordering::Acquire))
+}
+
+/// Isole la composition demandée du projet en cours de modification.
+#[tauri::command]
+pub async fn render_project(
+    app: tauri::AppHandle,
+    export_id: String,
+    mut media: media::ProjectMedia,
+    settings: Settings,
+    captions: Vec<text::Caption>,
+    output: Output,
+) -> Result<String, String> {
+    fonts::init(&app);
+    let job = Arc::new(Job::default());
+    {
+        let mut jobs = JOBS.lock().unwrap();
+        if jobs.contains_key(&export_id) {
+            return Err("duplicate export".into());
+        }
+        jobs.insert(export_id.clone(), job.clone());
+    }
+    let result = tauri::async_runtime::spawn_blocking(move || {
+        media.resolve(false)?;
+        let atlas = text::Atlas::default().prepare(captions)?;
+        run(media, settings, Arc::new(atlas), output, &job)
+    })
+    .await;
+    JOBS.lock().unwrap().remove(&export_id);
+    result.map_err(err)?
+}
+
+/// Découpe chaque piste aux bornes d'export puis la place sur l'horloge de sortie.
+/// Les silences et les superpositions ne nécessitent aucun fichier intermédiaire.
+fn audio(
+    args: &mut Vec<String>,
+    media: &media::ProjectMedia,
+    out: &Output,
+    total: f64,
+    lead: f64,
+    extra: f64,
+    transition: f64,
+) {
+    let mut parts = Vec::new();
+    let mut elapsed = 0.;
+    let mut labels = String::new();
+    for r in &out.ranges {
+        let start = r.start / 1000.;
+        let end = r.end / 1000.;
+        for c in &media.audios {
+            let a = start.max(c.start);
+            let b = end.min(c.end);
+            if b <= a {
+                continue;
+            }
+            args.extend([
+                "-ss".into(),
+                format!("{:.8}", a - c.start + c.offset),
+                "-t".into(),
+                format!("{:.8}", b - a),
+                "-i".into(),
+                c.path.clone(),
+            ]);
+            let idx = parts.len() + 1;
+            let delay = ((elapsed + a - start) * 48000.).round() as u64;
+            parts.push(format!("[{idx}:a:0]aresample=48000,asetpts=PTS-STARTPTS,atrim=duration={:.8},volume={},adelay={delay}S:all=1[a{idx}]",b-a,c.volume));
+            labels.push_str(&format!("[a{idx}]"));
+        }
+        elapsed += end - start;
+    }
+    if parts.is_empty() {
+        args.extend(["-map", "0:v:0", "-an"].map(String::from));
+        return;
+    }
+    let mut mix = format!(
+        "{labels}amix=inputs={}:normalize=0:dropout_transition=0,apad,atrim=duration={total:.8}",
+        parts.len()
+    );
+    let fade = &media.fade;
+    let d = (fade.fade_duration_ms / 1000.).min(total);
+    if d > 0. && fade.audio_fade_in_enabled {
+        mix += &format!(",afade=t=in:d={d:.6}");
+    }
+    if d > 0. && fade.audio_fade_out_enabled {
+        mix += &format!(",afade=t=out:st={:.6}:d={d:.6}", total - d);
+    }
+    if extra > 0. {
+        if lead > 0. {
+            mix += &format!(
+                ",afade=t=in:d={transition:.6},adelay={}S:all=1",
+                (lead * 48000.).round() as u64
+            );
+        } else {
+            mix += &format!(
+                ",afade=t=out:st={:.6}:d={transition:.6},apad=pad_dur={extra:.6}",
+                total - transition
+            );
+        }
+    }
+    parts.push(mix + "[sound]");
+    let codec = if out.path.ends_with(".webm") {
+        "libopus"
+    } else {
+        "aac"
+    };
+    args.extend(
+        [
+            "-filter_complex",
+            &parts.join(";"),
+            "-map",
+            "0:v:0",
+            "-map",
+            "[sound]",
+            "-c:a",
+            codec,
+            "-b:a",
+            "256k",
+            "-ar",
+            "48000",
+        ]
+        .map(String::from),
+    );
+}
+
+/// Produit les trames vidéo ou les images finales demandées par l'onglet Images.
+fn run(
+    media: media::ProjectMedia,
+    settings: Settings,
+    atlas: Arc<text::Atlas>,
+    out: Output,
+    job: &Job,
+) -> Result<String, String> {
+    let fps = out.fps;
+    if !(1..=120).contains(&fps) || out.ranges.iter().any(|r| r.start < 0. || r.start >= r.end) {
+        return Err("fps / range".into());
+    }
+    let total = out
+        .ranges
+        .iter()
+        .map(|r| (r.end - r.start) / 1000.)
+        .sum::<f64>();
+    let transition = 0.4f64.min(total / 2.);
+    let extra = if out.promotion.is_some() && !out.alpha && out.images.is_none() {
+        3.5 - transition
+    } else {
+        0.
+    };
+    let lead = if out.promotion.as_deref() == Some("start") {
+        extra
+    } else {
+        0.
+    };
+    let duration = total + extra;
+    let count = out.images.as_ref().map_or_else(
+        || (duration * fps as f64 - 1e-8).ceil() as u64,
+        |v| v.len() as u64,
+    );
+    if count == 0 {
+        return Err("range".into());
+    }
+    #[cfg(windows)]
+    let base = PathBuf::from(&out.path);
+    #[cfg(target_os = "android")]
+    let base = PathBuf::from(platform::cache()?).join(if out.alpha {
+        if out.path.ends_with(".mov") {
+            "export.mov"
+        } else {
+            "export.webm"
+        }
+    } else {
+        "export.mp4"
+    });
+    if out.images.is_none() && base.exists() && !out.overwrite {
+        return Err(format!("EEXIST {}", out.path));
+    }
+    let ext = base.extension().and_then(|e| e.to_str()).unwrap_or("mp4");
+    let temp = Temp(base.with_file_name(format!(".qc-{:016x}.{ext}", rand::random::<u64>())));
+    let [width, height] = atlas.output([1920, 1080]);
+    let view = View {
+        size: [width, height],
+        rect: [0., 0., width as f32, height as f32],
+        clip: [0., 0., width as f32, height as f32],
+    };
+    let mut gpu = gpu::Gpu::new(None, &view)?;
+    gpu.captions(atlas);
+    gpu.alpha = out.alpha;
+    let image = gpu.device.create_texture(&wgpu::TextureDescriptor {
+        label: None,
+        size: wgpu::Extent3d {
+            width,
+            height,
+            depth_or_array_layers: 1,
+        },
+        dimension: wgpu::TextureDimension::D2,
+        format: TextureFormat::Rgba8Unorm,
+        usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+        mip_level_count: 1,
+        sample_count: 1,
+        view_formats: &[],
+    });
+    let target = image.create_view(&Default::default());
+    let stride = (width * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
+    let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+        label: None,
+        size: u64::from(stride) * u64::from(height),
+        usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let mut pipe = if out.images.is_none() {
+        let mut args = [
+            "-v",
+            "error",
+            "-nostdin",
+            "-n",
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "rgba",
+            "-video_size",
+            &format!("{width}x{height}"),
+            "-framerate",
+            &fps.to_string(),
+            "-i",
+            "pipe:0",
+        ]
+        .map(String::from)
+        .to_vec();
+        audio(&mut args, &media, &out, total, lead, extra, transition);
+        let mut filters = Vec::<String>::new();
+        if out.alpha {
+            if ext == "mov" {
+                args.extend(
+                    [
+                        "-c:v",
+                        "prores_ks",
+                        "-profile:v",
+                        "4",
+                        "-pix_fmt",
+                        "yuva444p10le",
+                    ]
+                    .map(String::from),
+                );
+            } else if ext == "webm" {
+                args.extend(
+                    [
+                        "-c:v",
+                        "libvpx-vp9",
+                        "-auto-alt-ref",
+                        "0",
+                        "-pix_fmt",
+                        "yuva420p",
+                        "-b:v",
+                        "0",
+                        "-crf",
+                        "17",
+                    ]
+                    .map(String::from),
+                );
+            } else {
+                return Err("alpha".into());
+            }
+            filters.push("unpremultiply=inplace=1".into());
+        } else {
+            args.extend(platform::encoder(
+                &out.codec,
+                &out.profile,
+                width,
+                height,
+                fps,
+            )?);
+            filters.push("scale=out_color_matrix=bt709:out_range=tv,format=yuv420p".into());
+            args.extend(
+                [
+                    "-colorspace",
+                    "bt709",
+                    "-color_primaries",
+                    "bt709",
+                    "-color_trc",
+                    "bt709",
+                    "-movflags",
+                    "+faststart",
+                ]
+                .map(String::from),
+            );
+        }
+        args.extend(
+            [
+                "-vf",
+                &filters.join(","),
+                "-t",
+                &format!("{duration:.8}"),
+                temp.0.to_str().ok_or("UTF-8")?,
+            ]
+            .map(String::from),
+        );
+        Some(platform::Pipe::writer(args)?)
+    } else {
+        std::fs::create_dir_all(&base).map_err(err)?;
+        None
+    };
+    let mut layers = media::Layers::default();
+    let mut segment = 0;
+    let mut elapsed = 0.;
+    for n in 0..count {
+        if job.cancel.load(Ordering::Acquire) {
+            return Err("EXPORT_CANCELLED".into());
+        }
+        let t = n as f64 / fps as f64 - lead;
+        let card = if extra == 0. {
+            0.
+        } else if lead > 0. {
+            1. - t / transition
+        } else {
+            1. + (t - total) / transition
+        }
+        .clamp(0., 1.) as f32;
+        let time_ms = if let Some(times) = &out.images {
+            layers = media::Layers::default();
+            times[n as usize]
+        } else {
+            let time = t.clamp(0., (total - 0.00001).max(0.)) * 1000.;
+            while segment + 1 < out.ranges.len()
+                && time >= elapsed + out.ranges[segment].end - out.ranges[segment].start
+            {
+                elapsed += out.ranges[segment].end - out.ranges[segment].start;
+                segment += 1;
+                layers = media::Layers::default();
+            }
+            out.ranges[segment].start + time - elapsed
+        };
+        if !out.alpha && card < 1. {
+            layers.upload(&mut gpu, &media, time_ms / 1000., n, fps)?;
+        }
+        let fade = if out.images.is_some() {
+            1.
+        } else {
+            media.fade.level(t, total, false)
+        };
+        let mut commands = gpu.draw(&target, &view, &settings, layers.mix, time_ms, card, fade)?;
+        commands.copy_texture_to_buffer(
+            image.as_image_copy(),
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(stride),
+                    rows_per_image: None,
+                },
+            },
+            image.size(),
+        );
+        gpu.queue.submit([commands.finish()]);
+        let slice = buffer.slice(..);
+        let (tx, rx) = mpsc::channel();
+        slice.map_async(wgpu::MapMode::Read, move |r| {
+            let _ = tx.send(r);
+        });
+        gpu.device.poll(wgpu::PollType::Wait).map_err(err)?;
+        rx.recv().map_err(err)?.map_err(err)?;
+        let bytes = slice.get_mapped_range();
+        let row = (width * 4) as usize;
+        let packed;
+        let pixels: &[u8] = if stride == width * 4 {
+            &bytes
+        } else {
+            packed = bytes
+                .chunks_exact(stride as usize)
+                .flat_map(|line| line[..row].iter().copied())
+                .collect::<Vec<_>>();
+            &packed
+        };
+        if let Some((_, input)) = &mut pipe {
+            input.write_all(pixels).map_err(err)?;
+        } else {
+            let target = base.join(format!("{:04}_{:.0}ms.png", n + 1, time_ms));
+            image::save_buffer(target, pixels, width, height, image::ColorType::Rgba8)
+                .map_err(err)?;
+        }
+        drop(bytes);
+        buffer.unmap();
+        job.done
+            .store(((n + 1) * 990 / count) as u32, Ordering::Release);
+    }
+    if let Some((mut encoder, input)) = pipe {
+        drop(input);
+        encoder.finish()?;
+        if job.cancel.load(Ordering::Acquire) {
+            return Err("EXPORT_CANCELLED".into());
+        }
+        #[cfg(windows)]
+        if out.overwrite {
+            std::fs::rename(&temp.0, &base).map_err(err)?;
+            return Ok(out.path);
+        }
+        return platform::publish(&temp.0, &out.path);
+    }
+    Ok(out.path)
+}

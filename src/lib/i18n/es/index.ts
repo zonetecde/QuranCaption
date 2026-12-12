@@ -573,6 +573,16 @@ const es = {
 			'¿Seguro que desea eliminar el lote «{name}»? Sus {count} proyectos también se eliminarán permanentemente.'
 	},
 	editor: {
+		nativePreview: {
+			back: 'Fondo',
+			front: 'Primer plano',
+			key: 'Croma',
+			tolerance: 'Tolerancia',
+			softness: 'Suavidad',
+			spill: 'Reflejo verde',
+			opacity: 'Opacidad',
+			scale: 'Escala',
+		},
 		recitationIntro: {
 			button: 'Añadir istiʿādha / basmala',
 			title: 'Introducción de la recitación',

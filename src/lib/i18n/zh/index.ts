@@ -545,6 +545,16 @@ const zh = {
 		deleteBatchConfirm: '确定要删除批次“{name}”吗？其中的 {count} 个项目也将被永久删除。'
 	},
 	editor: {
+		nativePreview: {
+			back: '背景',
+			front: '前景',
+			key: '色度键',
+			tolerance: '容差',
+			softness: '柔化',
+			spill: '去绿边',
+			opacity: '不透明度',
+			scale: '缩放',
+		},
 		recitationIntro: {
 			button: '添加求护词 / 奉主名词',
 			title: '诵读开场',

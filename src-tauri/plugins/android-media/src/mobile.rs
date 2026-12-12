@@ -35,6 +35,19 @@ pub(crate) fn init<R: Runtime, C: DeserializeOwned>(
 pub struct AndroidMedia<R: Runtime>(PluginHandle<R>);
 
 impl<R: Runtime> AndroidMedia<R> {
+    /// Applique le rectangle visible de la surface en pixels physiques.
+    pub fn position_preview(&self, x:i32,y:i32,width:i32,height:i32) -> Result<()> {
+        #[derive(serde::Serialize)]
+        struct Rect { x:i32,y:i32,width:i32,height:i32 }
+        self.0.run_mobile_plugin("positionPreview", Rect{x,y,width,height}).map_err(Into::into)
+    }
+
+    /// Retourne le cache privé des deux vidéos embarquées.
+    pub fn preview_pipe(&self) -> Result<String> {
+        self.0.run_mobile_plugin::<ImportUriResponse>("previewPipe", ())
+            .map(|r| r.path).map_err(Into::into)
+    }
+
     /// Démarre une session FFmpegKit sans bloquer le thread appelant.
     pub fn start_ffmpeg(&self, arguments: Vec<String>) -> Result<i64> {
         self.0

@@ -1,8 +1,4 @@
-use std::process::Command;
-
-use crate::binaries;
 use crate::path_utils;
-use crate::utils::process::configure_command_no_window;
 
 /// Extrait une forme d'onde simplifiée (pics normalisés) d'un fichier audio.
 #[tauri::command]
@@ -12,12 +8,10 @@ pub async fn get_audio_waveform(file_path: String) -> Result<Vec<f32>, String> {
         return Err(format!("File not found: {}", path_buf.to_string_lossy()));
     }
 
-    let ffmpeg_path =
-        binaries::resolve_binary("ffmpeg").ok_or_else(|| "ffmpeg binary not found".to_string())?;
-    let mut cmd = Command::new(&ffmpeg_path);
-    cmd.args([
+    let source = path_buf.to_string_lossy();
+    let args = [
         "-i",
-        &path_buf.to_string_lossy(),
+        &source,
         "-ac",
         "1",
         "-filter:a",
@@ -28,19 +22,45 @@ pub async fn get_audio_waveform(file_path: String) -> Result<Vec<f32>, String> {
         "pcm_s16le",
         "-f",
         "s16le",
-        "-",
-    ]);
-    configure_command_no_window(&mut cmd);
-    let output = cmd
-        .output()
-        .map_err(|e| format!("Unable to execute ffmpeg: {}", e))?;
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        return Err(format!("ffmpeg error: {}", stderr));
-    }
+    ];
+    #[cfg(target_os = "android")]
+    let raw_data = {
+        use crate::utils::temp_file::{app_temp_dir, TempFileGuard};
+        // FFmpegKit ne transmet pas les octets PCM dans le journal de session.
+        let app = super::android_media::ANDROID_APP_HANDLE
+            .get()
+            .ok_or("Android")?;
+        let temp = TempFileGuard(
+            app_temp_dir(app)?.join(format!("waveform-{:016x}.pcm", rand::random::<u64>())),
+        );
+        let mut arguments = args.map(String::from).to_vec();
+        arguments.push(temp.0.to_string_lossy().into_owned());
+        let output = super::android_media::execute_ffmpeg(&arguments)?;
+        if !output.success {
+            return Err(format!("ffmpeg error: {}", output.output));
+        }
+        std::fs::read(&temp.0).map_err(|e| e.to_string())?
+    };
+    #[cfg(not(target_os = "android"))]
+    let raw_data = {
+        let ffmpeg_path =
+            crate::binaries::resolve_binary("ffmpeg").ok_or("ffmpeg binary not found")?;
+        let mut cmd = std::process::Command::new(ffmpeg_path);
+        cmd.args(args).arg("-");
+        crate::utils::process::configure_command_no_window(&mut cmd);
+        let output = cmd
+            .output()
+            .map_err(|e| format!("Unable to execute ffmpeg: {}", e))?;
+        if !output.status.success() {
+            return Err(format!(
+                "ffmpeg error: {}",
+                String::from_utf8_lossy(&output.stderr)
+            ));
+        }
+        output.stdout
+    };
 
     // Agrégation des pics: 100 pics/s sur signal downsamplé 4kHz.
-    let raw_data = output.stdout;
     let mut peaks = Vec::new();
     let samples_per_peak = 40;
     let mut chunk_max = 0.0;

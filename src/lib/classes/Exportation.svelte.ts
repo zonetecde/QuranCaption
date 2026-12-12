@@ -35,6 +35,7 @@ export type ExportLogEntry = {
 
 export default class Exportation extends SerializableBase {
 	exportId: number;
+	allowOverwrite = false;
 	finalFileName: string;
 	finalFilePath: string;
 	destinationUri: string | null;
@@ -102,7 +103,7 @@ export default class Exportation extends SerializableBase {
 		this.videoDimensions = videoDimensions ?? { width: 0, height: 0 };
 		this.videoStartTime = safeStartTime;
 		this.videoEndTime = safeEndTime;
-		this.videoLength = safeEndTime - safeStartTime;
+		this.videoLength = $state(safeEndTime - safeStartTime);
 		this.verseRange = verseRange;
 		this.fps = fps ?? 0;
 		this.currentState = $state(currentState);

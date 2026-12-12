@@ -5,12 +5,13 @@ import { isNonHafsRiwayah, RiwayahProvider } from '$lib/services/RiwayahProvider
 /**
  * Résout le numéro ou la plage de versets selon la riwayah effective du clip.
  * @param {SubtitleClip} subtitle Sous-titre à résoudre.
+ * @param {number} [time] Temps média en millisecondes, ou curseur courant.
  * @returns {number | string} Numéro affiché, ou une chaîne vide sans numéro disponible.
  */
-export function getDisplayedVerseNumber(subtitle: SubtitleClip): number | string {
+export function getDisplayedVerseNumber(subtitle: SubtitleClip, time?: number): number | string {
 	const riwayah = globalState.getVideoStyle
 		.getStylesOfTarget('arabic')
-		.getEffectiveValue('riwayah', subtitle.id);
+		.getEffectiveValue('riwayah', subtitle.id, time);
 	if (isNonHafsRiwayah(riwayah)) {
 		const slice = RiwayahProvider.getVerseSlice(
 			riwayah,

@@ -1,9 +1,18 @@
 use crate::commands;
-use crate::exporter;
+
 
 /// Enregistre la liste unique des commandes IPC exposÃ©es au frontend.
 pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
     builder.invoke_handler(tauri::generate_handler![
+        #[cfg(all(feature = "native-preview", target_os = "android"))]
+        crate::native_preview::native_preview,
+        #[cfg(all(feature = "native-preview", target_os = "android"))]
+        crate::native_preview::export::render_project,
+        #[cfg(all(feature = "native-preview", target_os = "android"))]
+        crate::native_preview::export::cancel_export,
+        #[cfg(all(feature = "native-preview", target_os = "android"))]
+        crate::native_preview::export::render_progress,
+
         commands::ai_translation::trim::run_advanced_ai_trim_batch_streaming,
         commands::ai_translation::trim::prepare_manual_ai_prompt,
         commands::ai_translation::bold::run_advanced_ai_bold_batch_streaming,
@@ -17,10 +26,6 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         commands::auth::hugging_face_account_status,
         commands::auth::hugging_face_account_disconnect,
         commands::android_export::resolve_android_directory,
-        #[cfg(target_os = "android")]
-        commands::android_export::capture_android_export_overlay,
-        #[cfg(target_os = "android")]
-        commands::android_export::release_android_export_overlay,
         commands::android_export::save_android_download_file,
         commands::android_export::publish_android_export,
         commands::android_export::open_android_export,
@@ -64,11 +69,6 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         commands::native_audio::native_audio_release,
         commands::media::get_video_timeline_thumbnails,
         commands::media::is_constant_bitrate,
-        exporter::commands::export_video,
-        exporter::commands::export_segmented_video,
-        exporter::commands::cancel_export,
-        exporter::commands::is_export_cancelled,
-        exporter::concat_command::concat_videos,
         commands::media::convert_audio_to_cbr,
         commands::media::audio_timestamp_stretch_ms,
         commands::media::normalize_audio_timestamps,

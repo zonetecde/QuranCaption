@@ -36,32 +36,7 @@
 	let unlistenRendererFinished: (() => void) | undefined;
 	let unlistenExportNativeEvents: Array<() => void> = [];
 	let exportRenderer = $state<HTMLIFrameElement | undefined>(undefined);
-	let captureRendererExportId = $state<string | null>(null);
-	let captureRendererIds = $state<number[]>([]);
-	let captureRendererElements = $state<Array<HTMLIFrameElement | undefined>>([]);
 	let visibleViewportHeight = $state(0);
-
-	/**
-	 * Retourne l'identifiant du renderer de capture correspondant à une source de message.
-	 * @param {MessageEventSource | null} source Source du message reçu.
-	 * @returns {number | null} Identifiant du worker, ou null si la source est inconnue.
-	 */
-	function getCaptureRendererWorkerId(source: MessageEventSource | null): number | null {
-		for (let workerId = 0; workerId < captureRendererElements.length; workerId++) {
-			if (source === captureRendererElements[workerId]?.contentWindow) return workerId;
-		}
-		return null;
-	}
-
-	/**
-	 * Démonte tous les renderers de capture de l'export courant.
-	 * @returns {void}
-	 */
-	function clearCaptureRenderers(): void {
-		captureRendererExportId = null;
-		captureRendererIds = [];
-		captureRendererElements = [];
-	}
 
 	/**
 	 * Synchronise l'orientation Android courante dans l'etat global partage.
@@ -87,32 +62,11 @@
 	 */
 	function handleExportRendererMessage(event: MessageEvent): void {
 		const isCoordinator = event.source === exportRenderer?.contentWindow;
-		const sourceWorkerId = getCaptureRendererWorkerId(event.source);
-		if (!isCoordinator && sourceWorkerId === null) return;
+		if (!isCoordinator) return;
 		const data = event.data as
 			| { type?: 'export-renderer-finished-main'; exportId?: string }
 			| { type?: 'export-renderer-progress-main'; payload?: ExportProgress }
 			| { type?: 'export-renderer-log-main'; payload?: ExportLogPayload }
-			| {
-					type?: 'export-renderer-workers-create-main';
-					exportId?: string;
-					count?: number;
-			  }
-			| { type?: 'export-renderer-workers-close-main'; exportId?: string }
-			| {
-					type?: 'export-renderer-worker-event-main';
-					exportId?: string;
-					workerId?: number;
-					eventName?: string;
-					payload?: unknown;
-			  }
-			| {
-					type?: 'export-renderer-worker-command-main';
-					exportId?: string;
-					workerId?: number;
-					eventName?: string;
-					payload?: unknown;
-			  }
 			| {
 					type?: 'export-renderer-invoke-main';
 					requestId?: string;
@@ -132,10 +86,7 @@
 			const source = event.source as WindowProxy;
 			const startedAt = performance.now();
 			const diagnosticExportId = Number(data.exportId);
-			const diagnosticSource =
-				sourceWorkerId === null
-					? 'android-ipc-parent'
-					: `android-ipc-parent-worker-${sourceWorkerId}`;
+			const diagnosticSource = 'android-ipc-parent';
 			void invoke(data.command, data.args, data.options).then(
 				(result) => {
 					source.postMessage(
@@ -178,63 +129,10 @@
 			return;
 		}
 		if (
-			data?.type === 'export-renderer-workers-create-main' &&
-			isCoordinator &&
-			data.exportId === globalState.uiState.activeExportId
-		) {
-			const count = Math.max(1, Math.min(4, Math.round(data.count ?? 1)));
-			captureRendererExportId = data.exportId;
-			captureRendererIds = Array.from({ length: count }, (_, workerId) => workerId);
-			return;
-		}
-		if (
-			data?.type === 'export-renderer-workers-close-main' &&
-			isCoordinator &&
-			data.exportId === captureRendererExportId
-		) {
-			clearCaptureRenderers();
-			return;
-		}
-		if (
-			data?.type === 'export-renderer-worker-event-main' &&
-			sourceWorkerId !== null &&
-			data.exportId === globalState.uiState.activeExportId &&
-			data.workerId === sourceWorkerId &&
-			data.eventName
-		) {
-			exportRenderer?.contentWindow?.postMessage(
-				{
-					type: 'export-renderer-worker-event-renderer',
-					eventName: data.eventName,
-					payload: data.payload
-				},
-				'*'
-			);
-			return;
-		}
-		if (
-			data?.type === 'export-renderer-worker-command-main' &&
-			isCoordinator &&
-			data.exportId === captureRendererExportId &&
-			typeof data.workerId === 'number' &&
-			data.eventName
-		) {
-			captureRendererElements[data.workerId]?.contentWindow?.postMessage(
-				{
-					type: 'export-renderer-worker-command-renderer',
-					eventName: data.eventName,
-					payload: data.payload
-				},
-				'*'
-			);
-			return;
-		}
-		if (
 			data?.type === 'export-renderer-finished-main' &&
 			isCoordinator &&
 			data.exportId === globalState.uiState.activeExportId
 		) {
-			clearCaptureRenderers();
 			globalState.uiState.activeExportId = null;
 		}
 	}
@@ -341,7 +239,6 @@
 			'export-renderer-finished-main',
 			(event) => {
 				if (globalState.uiState.activeExportId === event.payload.exportId) {
-					clearCaptureRenderers();
 					globalState.uiState.activeExportId = null;
 				}
 			}
@@ -360,11 +257,6 @@
 						payload: event.payload
 					};
 					exportRenderer?.contentWindow?.postMessage(message, '*');
-					if (eventName === 'cancel-export-renderer') {
-						for (const renderer of captureRendererElements) {
-							renderer?.contentWindow?.postMessage(message, '*');
-						}
-					}
 				})
 			);
 		}
@@ -457,23 +349,6 @@
 			aria-hidden="true"
 			tabindex="-1"
 		></iframe>
-		{#if captureRendererExportId === globalState.uiState.activeExportId}
-			{#each captureRendererIds as workerId (workerId)}
-				<iframe
-					bind:this={captureRendererElements[workerId]}
-					class="export-renderer"
-					src={`/exporter?${new URLSearchParams({
-						id: globalState.uiState.activeExportId,
-						embedded: '1',
-						mode: 'capture-worker',
-						worker: String(workerId)
-					})}`}
-					title={`${$LL.export.parallelCaptureWorkers()} ${workerId + 1}`}
-					aria-hidden="true"
-					tabindex="-1"
-				></iframe>
-			{/each}
-		{/if}
 	{/if}
 </div>
 

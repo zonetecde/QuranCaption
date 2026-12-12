@@ -1,4 +1,14 @@
 const editor = {
+	nativePreview: {
+		back: 'Background',
+		front: 'Foreground',
+		key: 'Chroma key',
+		tolerance: 'Tolerance',
+		softness: 'Softness',
+		spill: 'Despill',
+		opacity: 'Opacity',
+		scale: 'Scale',
+	},
 	recitationIntro: {
 		button: 'Add istiʿādha / basmala',
 		title: 'Recitation introduction',

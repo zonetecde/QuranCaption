@@ -1,5 +1,5 @@
 import { domToCanvas, domToForeignObjectSvg, type Context } from 'modern-screenshot';
-import { releaseExportScreenshotResources } from '$lib/services/ExportScreenshotResources';
+import { releaseExportScreenshotResources } from './ExportScreenshotResources';
 import { refreshRoundedTextOutlines } from '$lib/services/RoundedTextOutline';
 
 const cssUrl = /url\(\s*(['"]?)(.*?)\1\s*\)/g;

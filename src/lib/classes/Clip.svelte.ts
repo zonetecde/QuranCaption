@@ -586,8 +586,8 @@ export class SubtitleClip extends ClipWithTranslation {
 	 *
 	 * Le numéro de verset est renvoyé à part pour éviter de lui appliquer les styles inline.
 	 */
-	getArabicRenderParts(mode: 'editor' | 'preview' = 'editor'): ArabicRenderParts {
-		const verseNumbersEnabled = Boolean(globalState.getStyle('arabic', 'show-verse-number').value);
+	getArabicRenderParts(mode: 'editor' | 'preview' = 'editor', time?: number): ArabicRenderParts {
+		const verseNumbersEnabled = Boolean((time === undefined ? globalState.getStyle('arabic', 'show-verse-number').value : globalState.getVideoStyle.getStylesOfTarget('arabic').getEffectiveValue('show-verse-number', this.id, time)));
 		const showVerseNumber = this.isLastWordsOfVerse && verseNumbersEnabled;
 
 		if (mode === 'editor') {
@@ -601,12 +601,12 @@ export class SubtitleClip extends ClipWithTranslation {
 		const fontFamily = String(
 			globalState.currentProject?.content.videoStyle
 				.getStylesOfTarget('arabic')
-				.getEffectiveValue('font-family', this.id) ??
+				.getEffectiveValue('font-family', this.id, time) ??
 				globalState.getStyle('arabic', 'font-family')?.value ??
 				''
 		);
-		const mushafStyle = String(globalState.getStyle('arabic', 'mushaf-style')?.value ?? 'Uthmani');
-		const riwayah = globalState.getStyle('arabic', 'riwayah')?.value;
+		const mushafStyle = String((time === undefined ? globalState.getStyle('arabic', 'mushaf-style')?.value : globalState.getVideoStyle.getStylesOfTarget('arabic').getEffectiveValue('mushaf-style', this.id, time)) ?? 'Uthmani');
+		const riwayah = time === undefined ? globalState.getStyle('arabic', 'riwayah')?.value : globalState.getVideoStyle.getStylesOfTarget('arabic').getEffectiveValue('riwayah', this.id, time);
 		if (isNonHafsRiwayah(riwayah)) {
 			const riwayahSlice = RiwayahProvider.getVerseSlice(
 				riwayah,
@@ -1064,12 +1064,12 @@ export class PredefinedSubtitleClip extends ClipWithTranslation {
 	 * Retourne le texte du clip en fonction de la police d'ecriture
 	 * @returns Le texte du clip
 	 */
-	override getText(): string {
+	override getText(time?: number): string {
 		const canonicalType = this.getCanonicalType();
 		const basmalaStyle = String(
 			globalState.currentProject?.content.videoStyle
 				.getStylesOfTarget('arabic')
-				.getEffectiveValue('basmala-style', this.id) ?? 'current-font'
+				.getEffectiveValue('basmala-style', this.id, time) ?? 'current-font'
 		);
 
 		if (canonicalType === 'Basmala' && basmalaStyle !== 'current-font') {
@@ -1078,7 +1078,7 @@ export class PredefinedSubtitleClip extends ClipWithTranslation {
 		const istiadhaStyle = String(
 			globalState.currentProject?.content.videoStyle
 				.getStylesOfTarget('arabic')
-				.getEffectiveValue('istiadha-style', this.id) ?? 'current-font'
+				.getEffectiveValue('istiadha-style', this.id, time) ?? 'current-font'
 		);
 		if (canonicalType === "Isti'adha" && istiadhaStyle !== 'current-font') {
 			return istiadhaStyle;
@@ -1088,7 +1088,7 @@ export class PredefinedSubtitleClip extends ClipWithTranslation {
 		const fontFamily = String(
 			globalState.currentProject?.content.videoStyle
 				.getStylesOfTarget('arabic')
-				.getEffectiveValue('font-family', this.id) ??
+				.getEffectiveValue('font-family', this.id, time) ??
 				globalState.getStyle('arabic', 'font-family')?.value ??
 				''
 		);

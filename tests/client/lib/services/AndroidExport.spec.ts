@@ -5,7 +5,7 @@ import {
 	prepareAndroidOverlay,
 	rasterizeAndroidOverlay,
 	runAndroidCapturePipeline
-} from '../../../../src/routes/exporter/AndroidExport';
+} from '../../../fixtures/v3/AndroidExport';
 
 const elements: HTMLElement[] = [];
 const contexts: Context<HTMLElement>[] = [];

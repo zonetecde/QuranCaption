@@ -773,6 +773,16 @@ const id = {
 	},
 	editor: {
 		...baseEn.editor,
+		nativePreview: {
+			back: 'Latar',
+			front: 'Depan',
+			key: 'Kunci kroma',
+			tolerance: 'Toleransi',
+			softness: 'Kelembutan',
+			spill: 'Bias hijau',
+			opacity: 'Opasitas',
+			scale: 'Skala',
+		},
 		mergeArabic: 'Gabungkan teks Arab',
 		mergeTranslation: 'Gabungkan terjemahan',
 		mergeBoth: 'Gabungkan keduanya',

@@ -186,7 +186,7 @@ export default class ExportService {
 				project.projectEditorState.export.videoStartTime,
 				project.projectEditorState.export.videoEndTime
 			).toString(),
-			mode === 'recording' ? ExportState.WaitingForRecord : ExportState.CapturingFrames,
+			mode === 'recording' ? ExportState.WaitingForRecord : ExportState.Initializing,
 			project.projectEditorState.export.fps,
 			0,
 			0,
@@ -198,6 +198,7 @@ export default class ExportService {
 			projectUsesWordByWordStyles(project),
 			reflectionContext
 		);
+
 		globalState.exportations.unshift(exportation);
 		AnalyticsService.trackVideoExportStarted(exportation.analyticsWorkflowId, {
 			videoDurationSeconds: exportation.videoLength / 1000,
@@ -449,6 +450,7 @@ export function applyExportProgress(data: ExportProgress): void {
 		exportation.percentageProgress = data.progress;
 		exportation.currentState = data.currentState;
 		exportation.currentTreatedTime = data.currentTime;
+		if (typeof data.videoLength === 'number') exportation.videoLength = data.videoLength;
 		if (typeof data.capturedFrames === 'number') exportation.capturedFrames = data.capturedFrames;
 		if (typeof data.totalCaptureFrames === 'number') {
 			exportation.totalCaptureFrames = data.totalCaptureFrames;
@@ -543,6 +545,7 @@ export function applyExportProgress(data: ExportProgress): void {
 }
 
 export interface ExportProgress {
+	videoLength?: number;
 	exportId: number;
 	progress: number;
 	currentState: ExportState;

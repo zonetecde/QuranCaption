@@ -577,6 +577,16 @@ const fr = {
 			'Êtes-vous sûr de vouloir supprimer le batch « {name} » ? Ses {count} projet(s) seront également supprimés définitivement.'
 	},
 	editor: {
+		nativePreview: {
+			back: 'Fond',
+			front: 'Premier plan',
+			key: 'Incrustation',
+			tolerance: 'Tolérance',
+			softness: 'Douceur',
+			spill: 'Reflets verts',
+			opacity: 'Opacité',
+			scale: 'Échelle',
+		},
 		recitationIntro: {
 			button: 'Ajouter istiʿādha / basmala',
 			title: 'Introduction de la récitation',

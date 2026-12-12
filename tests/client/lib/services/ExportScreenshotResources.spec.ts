@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { releaseExportScreenshotResources } from '$lib/services/ExportScreenshotResources';
+import { releaseExportScreenshotResources } from '../../../fixtures/v3/ExportScreenshotResources';
 
 describe('releaseExportScreenshotResources', () => {
 	it('libère les pixels et évite que le cache d’images grandisse au fil des captures', () => {

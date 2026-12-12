@@ -57,17 +57,10 @@
 		/** Classes CSS d'aide visuelle (ex: surbrillance de la zone éditée). */
 		helperStyles: string;
 		/** Indique si on est en mode capture d'export. */
-		isExportCapturePreview: boolean;
 	}
 
-	let {
-		subtitleOpacity,
-		css,
-		runtimeLayoutCss,
-		tailwind,
-		helperStyles,
-		isExportCapturePreview
-	}: ArabicSubtitleProps = $props();
+	let { subtitleOpacity, css, runtimeLayoutCss, tailwind, helperStyles }: ArabicSubtitleProps =
+		$props();
 
 	// =========================================================================
 	// Dérivations réactives depuis globalState
@@ -101,7 +94,7 @@
 
 	/** Durée de fondu pour la preview WBW (0 en mode export pour éviter les artefacts). */
 	let wbwPreviewFadeDuration = $derived(() => {
-		return isExportCapturePreview ? 0 : fadeDuration();
+		return fadeDuration();
 	});
 
 	/** Affiche-t-on les crochets décoratifs ? */
@@ -767,9 +760,7 @@
 			? 1
 			: subtitleOpacity}; {css}; {runtimeLayoutCss}; {backgroundHorizontalPaddingCss} white-space: pre-line; {exportCaptureLayoutCss()}"
 	>
-		{#if !isExportCapturePreview}
-			<SubtitleResizeHandles target="arabic" />
-		{/if}
+		<SubtitleResizeHandles target="arabic" />
 		<NativeTextEffects {css}>
 			{#if currentSubtitle() instanceof SubtitleClip || currentSubtitle() instanceof PredefinedSubtitleClip}
 				{@const subtitle = currentSubtitle()}

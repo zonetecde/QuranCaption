@@ -49,4 +49,58 @@ tauri-plugin-android-media = { path = "plugins/android-media" }
 [target.'cfg(target_os = "android")'.dependencies]
 jni = "0.21"
 ndk-context = "0.1"
+libc = { version = "0.2", optional = true }
 ttf-parser = "0.25.1"
+
+[features]
+default = ["native-preview"]
+native-preview = ["dep:flate2", "dep:rustybuzz", "dep:tiny-skia", "dep:woff2-patched", "dep:wgpu", "dep:pollster", "dep:bytemuck", "dep:raw-window-handle", "dep:ndk-sys", "dep:libc"]
+
+[dependencies.wgpu]
+version = "26.0.1"
+optional = true
+default-features = false
+features = ["std", "wgsl", "vulkan"]
+
+[dependencies.pollster]
+version = "0.4"
+optional = true
+
+[dependencies.flate2]
+version = "1"
+optional = true
+
+[dependencies.rustybuzz]
+version = "0.20"
+optional = true
+
+[dependencies.tiny-skia]
+version = "0.11"
+default-features = false
+features = ["std", "simd"]
+optional = true
+
+[dependencies.woff2-patched]
+version = "0.4"
+optional = true
+
+[dependencies.bytemuck]
+version = "1"
+optional = true
+
+[dependencies.raw-window-handle]
+version = "0.6"
+optional = true
+
+[dependencies.ndk-sys]
+version = "0.6"
+optional = true
+
+[profile.dev.package.tiny-skia]
+opt-level = 3
+
+[profile.dev.package.rustybuzz]
+opt-level = 3
+
+[profile.dev.package.woff2-patched]
+opt-level = 3

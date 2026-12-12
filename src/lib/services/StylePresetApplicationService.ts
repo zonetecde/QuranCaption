@@ -29,7 +29,12 @@ export function getPresetTranslationTargets(data: VideoStyleFileData): string[] 
 	return styles.flatMap((candidate) => {
 		if (!candidate || typeof candidate !== 'object') return [];
 		const target = (candidate as { target?: unknown }).target;
-		return typeof target === 'string' && target !== 'arabic' && target !== 'global' ? [target] : [];
+		return typeof target === 'string' &&
+			target !== 'arabic' &&
+			target !== 'global' &&
+			!/-(quran|citation)$/.test(target)
+			? [target]
+			: [];
 	});
 }
 
@@ -55,7 +60,22 @@ export function applyStylePresetToProject(options: ApplyStylePresetOptions): voi
 	const imported = videoStyleConstructor.fromJSON(options.data.videoStyle);
 	const projectTranslations = options.projectContent.projectTranslation.addedTranslationEditions;
 
+	const speech = videoStyle.styles.some(({ target }) => target === 'arabic-quran');
 	for (const importedStyles of imported.styles) {
+		if (
+			speech &&
+			/-(quran|citation)$/.test(importedStyles.target) &&
+			videoStyle.styles.some(({ target }) => target === importedStyles.target)
+		) {
+			replaceTargetStyles(videoStyle, importedStyles.target, importedStyles);
+			continue;
+		}
+		if (
+			speech &&
+			importedStyles.target === 'arabic' &&
+			/^QPC/.test(String(importedStyles.findStyle('font-family')?.value))
+		)
+			importedStyles.setStyle('font-family', 'Scheherazade New');
 		if (importedStyles.target === 'arabic' || importedStyles.target === 'global') {
 			replaceTargetStyles(videoStyle, importedStyles.target, importedStyles);
 			continue;
@@ -65,17 +85,21 @@ export function applyStylePresetToProject(options: ApplyStylePresetOptions): voi
 		}
 	}
 
-	for (const [target, source] of Object.entries(options.translationAssignments ?? {})) {
-		const sourceStyles = imported.styles.find((styles) => styles.target === source);
-		if (!sourceStyles) continue;
-		const stylesConstructor = sourceStyles.constructor as unknown as {
-			fromJSON(data: Record<string, unknown>): StylesData;
-		};
-		const copied = stylesConstructor.fromJSON(
-			JSON.parse(JSON.stringify(sourceStyles)) as Record<string, unknown>
-		);
-		copied.target = target;
-		replaceTargetStyles(videoStyle, target, copied);
+	for (const [destination, origin] of Object.entries(options.translationAssignments ?? {})) {
+		for (const suffix of speech ? ['', '-quran', '-citation'] : ['']) {
+			const target = destination + suffix;
+			const source = origin + suffix;
+			const sourceStyles = imported.styles.find((styles) => styles.target === source);
+			if (!sourceStyles) continue;
+			const stylesConstructor = sourceStyles.constructor as unknown as {
+				fromJSON(data: Record<string, unknown>): StylesData;
+			};
+			const copied = stylesConstructor.fromJSON(
+				JSON.parse(JSON.stringify(sourceStyles)) as Record<string, unknown>
+			);
+			copied.target = target;
+			replaceTargetStyles(videoStyle, target, copied);
+		}
 	}
 
 	const customClips = options.data.customClips?.length

@@ -1,3 +1,4 @@
+import type { Component } from 'svelte';
 import { mount, unmount } from 'svelte';
 import { get } from 'svelte/store';
 import Confirm from './Confirm.svelte';
@@ -21,6 +22,62 @@ type YouTubePublicationUpdate = {
 type AudioEffectId = 'denoise' | 'clarity' | 'echo' | 'reverb';
 
 export default class ModalManager {
+	/**
+	 * Charge à la demande les outils de la piste de discours et conserve leur projet d'origine.
+	 * @param {() => Promise<{default: Component<{close: () => void}>}>} load Chargement de l'outil.
+	 * @returns {Promise<void>} Résolution à la fermeture ou après changement de projet.
+	 */
+	private static async speechTool(
+		load: () => Promise<{ default: Component<{ close: () => void }> }>
+	): Promise<void> {
+		const { globalState } = await import('$lib/runes/main.svelte');
+		const project = globalState.currentProject;
+		if (project?.kind !== 'speech') return;
+		const tool = await load();
+		if (globalState.currentProject !== project) return;
+		return new Promise<void>((resolve) => {
+			const container = document.createElement('div');
+			container.classList.add('modal-wrapper');
+			document.body.appendChild(container);
+			const modal = mount(tool.default, {
+				target: container,
+				props: {
+					/** Ferme l'outil et libère son écouteur d'annulation. @returns {void} */
+					close: () => {
+						void unmount(modal);
+						container.remove();
+						resolve();
+					}
+				}
+			});
+		});
+	}
+
+	/** Ouvre la transcription audio. @returns {Promise<void>} Résolution après fermeture. */
+	static speechToTextModal(): Promise<void> {
+		return ModalManager.speechTool(() => import('./tools/SpeechToTextModal.svelte'));
+	}
+
+	/** Ouvre la réorganisation des mots. @returns {Promise<void>} Résolution après fermeture. */
+	static rearrangeSubtitlesModal(): Promise<void> {
+		return ModalManager.speechTool(() => import('./tools/RearrangeSubtitlesModal.svelte'));
+	}
+
+	/** Ouvre la détection des références. @returns {Promise<void>} Résolution après fermeture. */
+	static detectReferencesModal(): Promise<void> {
+		return ModalManager.speechTool(() => import('./tools/DetectReferencesModal.svelte'));
+	}
+
+	/** Ouvre la correction des sous-titres. @returns {Promise<void>} Résolution après fermeture. */
+	static correctTranscriptionModal(): Promise<void> {
+		return ModalManager.speechTool(() => import('./tools/CorrectTranscriptionModal.svelte'));
+	}
+
+	/** Ouvre le sélecteur d’extraits. @returns {Promise<void>} Résolution après fermeture. */
+	static meaningExportModal(): Promise<void> {
+		return ModalManager.speechTool(() => import('./tools/MeaningExportModal.svelte'));
+	}
+
 	/**
 	 * Attend une réponse manuelle au prompt API et nettoie la fenêtre après validation ou annulation.
 	 * @param {string} title Titre localisé de la fonctionnalité.
@@ -145,7 +202,7 @@ export default class ModalManager {
 		defaultText: string = '',
 		maxlength: number = 100,
 		placeholder: string = get(LL).common.enterTextHere(),
-		inputType: 'text' | 'reciters' | 'multiline' = 'text'
+		inputType: 'text' | 'reciters' | 'speakers' | 'multiline' = 'text'
 	): Promise<string> {
 		return new Promise<string>((resolve) => {
 			// Créer un conteneur pour le modal
@@ -517,9 +574,17 @@ export default class ModalManager {
 	 * @returns {Promise<void>} Résolution après fermeture de la modale.
 	 */
 	static async askTranslationModal(edition: Edition): Promise<void> {
-		const { default: AskIAModal } = await import(
-			'$lib/components/projectEditor/tabs/translationsEditor/modal/AskIAModal.svelte'
-		);
+		const { globalState } = await import('$lib/runes/main.svelte');
+		const project = globalState.currentProject;
+		const { default: AskIAModal } =
+			project?.kind === 'speech'
+				? await import(
+						'$lib/components/projectEditor/tabs/speechTranslations/modal/AskIAModal.svelte'
+					)
+				: await import(
+						'$lib/components/projectEditor/tabs/translationsEditor/modal/AskIAModal.svelte'
+					);
+		if (globalState.currentProject !== project) return;
 		return new Promise<void>((resolve) => {
 			const container = document.createElement('div');
 			container.classList.add('modal-wrapper');

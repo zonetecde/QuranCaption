@@ -15,7 +15,7 @@
 	import StyleCategoryBlock from './StyleCategoryBlock.svelte';
 	import StyleEditorHeader from './StyleEditorHeader.svelte';
 	import { getVisibleCustomStyles } from './custom/customContentStyleUtils';
-	import { isStyleInactive } from './styleDependencies';
+	import { styleLabelId, isStyleInactive } from './styleDependencies';
 	import { isGlobalClipStyleId } from '$lib/classes/videoStyles/styleRuntime';
 	import type {
 		StyleControlGroup,
@@ -123,6 +123,19 @@
 	function getCategoriesToDisplay(): Category[] {
 		const target = currentStyleTarget();
 		const categories = globalState.getVideoStyle.getStylesOfTarget(target).categories;
+
+		if (globalState.currentProject?.kind === 'speech') {
+			if (target === 'global' && !globalState.getStylesState.selectedVideos.length)
+				return categories.filter(
+					(category) => !['surah-name', 'verse-number', 'ayah-container'].includes(category.id)
+				);
+			if (/-(quran|citation)$/.test(target))
+				return categories.filter(
+					(category) =>
+						['text', 'text-glow', 'text-neon', 'effects'].includes(category.id) ||
+						(target.endsWith('-quran') && category.id === 'general')
+				);
+		}
 
 		// Une sélection média expose uniquement les réglages personnalisables par clip.
 		if (target === 'global' && globalState.getStylesState.selectedVideos.length > 0) {
@@ -349,9 +362,13 @@
 		const LL_ = get(LL);
 		return (
 			style.name.toLowerCase().includes(query) ||
-			getStyleName(style.id, LL_).toLowerCase().includes(query) ||
+			getStyleName(styleLabelId(style.id, globalState.currentProject?.kind === 'speech'), LL_)
+				.toLowerCase()
+				.includes(query) ||
 			category.name.toLowerCase().includes(query) ||
-			getStyleName(category.id, LL_).toLowerCase().includes(query)
+			getStyleName(styleLabelId(category.id, globalState.currentProject?.kind === 'speech'), LL_)
+				.toLowerCase()
+				.includes(query)
 		);
 	}
 
@@ -393,6 +410,40 @@
 		const selection = globalState.getStylesState.currentSelection;
 		const selectedSubtitles = globalState.getStylesState.selectedSubtitles.length > 0;
 		const selectedVideos = globalState.getStylesState.selectedVideos.length > 0;
+
+		const speech = globalState.currentProject?.kind === 'speech';
+		const target = currentStyleTarget();
+		if (['salawat-as-symbol', 'text-orientation'].includes(style.id))
+			return !speech || target !== 'arabic';
+		if (speech && selection !== 'global') {
+			const quran = target.endsWith('-quran');
+			const reference = quran || target.endsWith('-citation');
+			if (
+				[
+					'riwayah',
+					'verse-number-new-line',
+					'basmala-style',
+					'basmala-scale',
+					'istiadha-style',
+					'istiadha-scale'
+				].includes(style.id)
+			)
+				return true;
+			if (
+				reference &&
+				['show-subtitles', 'line-height', 'max-height', 'max-line', 'text-direction'].includes(
+					style.id
+				)
+			)
+				return true;
+			if (
+				!quran &&
+				(style.id.includes('verse-number') ||
+					style.id.includes('decorative-brackets') ||
+					style.id === 'mushaf-style')
+			)
+				return true;
+		}
 
 		if (selectedVideos && !isGlobalClipStyleId(style.id as StyleName)) return true;
 
@@ -504,6 +555,8 @@
 	 * @returns {boolean} `true` si la police ne peut pas être modifiée manuellement.
 	 */
 	function isMushafFontLocked(): boolean {
+		if (globalState.currentProject?.kind === 'speech' && currentStyleTarget() !== 'arabic-quran')
+			return false;
 		return (
 			globalState.getStylesState.currentSelection === 'arabic' &&
 			(getEffectiveStyleValues('riwayah').some((value) => String(value ?? 'Hafs') !== 'Hafs') ||
@@ -800,7 +853,10 @@
 								{#if panel.categoryNavigation && styleSearchQuery() === ''}
 									<div class="style-category-tabs" aria-label={getPanelLabel(panel)}>
 										{#each getPanelCategories(panel) as category (category.id)}
-											{@const categoryLabel = getStyleName(category.id, get(LL))}
+											{@const categoryLabel = getStyleName(
+												styleLabelId(category.id, globalState.currentProject?.kind === 'speech'),
+												get(LL)
+											)}
 											<button
 												type="button"
 												aria-pressed={getActivePanelCategoryId(panel) === category.id}

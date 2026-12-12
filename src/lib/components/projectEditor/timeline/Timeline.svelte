@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { isTimedSubtitle } from '$lib/classes/SpeechClip.svelte';
+
 	import TimelineToolbar from './TimelineToolbar.svelte';
 	import { timelineGestures, zoomAt } from './timelineGestures';
 	import { createTimelineDrag, type TimelineTools } from './timelineDrag';
@@ -13,7 +15,6 @@
 		TrackType,
 		ProjectEditorTabs,
 		AssetClip,
-		SubtitleClip,
 		PredefinedSubtitleClip,
 		type Track
 	} from '$lib/classes';
@@ -184,15 +185,12 @@
 		const cursorPosition = timelineState().cursorPosition;
 		const clipUnderCursor = globalState.getSubtitleTrack?.getCurrentClip(cursorPosition);
 
-		if (
-			!(
-				clipUnderCursor instanceof SubtitleClip || clipUnderCursor instanceof PredefinedSubtitleClip
-			)
-		) {
+		if (!(isTimedSubtitle(clipUnderCursor) || clipUnderCursor instanceof PredefinedSubtitleClip)) {
 			return;
 		}
 
-		markClipAsVerified(clipUnderCursor);
+		// La lecture d'un avertissement ne change pas la source des analyses en attente.
+		ProjectHistoryManager.ignore(() => markClipAsVerified(clipUnderCursor));
 	});
 
 	const cursorPixelPosition = $derived(position(timelineState().cursorPosition));
@@ -568,7 +566,7 @@
 							class="export-range-border export-end"
 							style="left: {position(globalState.getExportState.videoEndTime)}px;"
 						></div>
-						{#each globalState.getExportState.skipRanges ?? [] as range}
+						{#each globalState.getExportState.skipRanges ?? [] as range (range)}
 							<div
 								class="skip-range-overlay"
 								style="left: {position(range.startTime)}px;

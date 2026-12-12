@@ -10,6 +10,7 @@
 	import { ProjectEditorTabs } from '$lib/classes';
 	import { goToAdjacentSubtitleFromCursor } from '$lib/services/SubtitleNavigation';
 	import VideoEditor from './tabs/videoEditor/VideoEditor.svelte';
+	import SpeechSubtitlesEditor from './tabs/speechSubtitles/SubtitlesEditor.svelte';
 	import SubtitlesEditor from './tabs/subtitlesEditor/SubtitlesEditor.svelte';
 	import TranslationsEditor from './tabs/translationsEditor/TranslationsEditor.svelte';
 	import StyleEditor from './tabs/styleEditor/StyleEditor.svelte';
@@ -337,7 +338,8 @@
 		};
 	});
 	const showGuide = $derived(
-		!globalState.currentProject!.projectEditorState.onboardingGuideDismissed &&
+		globalState.currentProject!.kind !== 'speech' &&
+			!globalState.currentProject!.projectEditorState.onboardingGuideDismissed &&
 			globalState.settings?.persistentUiState.showFirstVideoGuide !== false
 	);
 </script>
@@ -355,9 +357,15 @@
 	{#if globalState.currentProject!.projectEditorState.currentTab === ProjectEditorTabs.VideoEditor}
 		<VideoEditor />
 	{:else if globalState.currentProject!.projectEditorState.currentTab === ProjectEditorTabs.SubtitlesEditor}
-		<SubtitlesEditor />
+		{#key globalState.currentProject}
+			{#if globalState.currentProject!.kind === 'speech'}
+				<SpeechSubtitlesEditor />
+			{:else}
+				<SubtitlesEditor />
+			{/if}
+		{/key}
 	{:else if globalState.currentProject!.projectEditorState.currentTab === ProjectEditorTabs.Translations}
-		{#key globalState.currentProject!.detail.id}
+		{#key globalState.currentProject}
 			<TranslationsEditor />
 		{/key}
 	{:else if globalState.currentProject!.projectEditorState.currentTab === ProjectEditorTabs.Style}

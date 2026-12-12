@@ -265,7 +265,7 @@
 
 	export function editCurrentOrLastSubtitle(): void {
 		ProjectHistoryManager.track('edit subtitle shortcut', () => {
-			const subtitleTrack = globalState.getSubtitleTrack;
+			const subtitleTrack = globalState.getRecitationTrack;
 			if (subtitleTrack.clips.length <= 0) return;
 
 			const cursorPosition = globalState.getTimelineState.cursorPosition;
@@ -354,7 +354,7 @@
 			const verse = await selectedVerse();
 			if (!verse || !project || project !== globalState.currentProject) return;
 
-			const subtitleTrack = globalState.getSubtitleTrack;
+			const subtitleTrack = globalState.getRecitationTrack;
 
 			const currentEdited = subtitlesEditorState().editSubtitle;
 			if (currentEdited) {
@@ -411,7 +411,7 @@
 	export function removeLastSubtitle(): void {
 		const target =
 			globalState.getSubtitlesEditorState.editSubtitle ??
-			globalState.getSubtitleTrack.getLastClip();
+			globalState.getRecitationTrack.getLastClip();
 		if (target) removeSubtitles(target.id);
 	}
 
@@ -612,7 +612,7 @@
 	 */
 	async function addCustomTextClip(): Promise<void> {
 		const cursorPosition = globalState.getTimelineState.cursorPosition;
-		const lastSubtitleEndTime = globalState.getSubtitleTrack.getLastClip()?.endTime;
+		const lastSubtitleEndTime = globalState.getRecitationTrack.getLastClip()?.endTime;
 		const threeSecondsInMs = 3000;
 
 		let startTime = lastSubtitleEndTime ?? Math.max(0, cursorPosition - threeSecondsInMs);

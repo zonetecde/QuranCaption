@@ -1,6 +1,8 @@
+import LL from '$lib/i18n/i18n-svelte';
+import { get } from 'svelte/store';
 import { timeToPixels, pixelsToTime } from '$lib/editor/timelineGeometry';
 import type { CustomClip, CustomImageClip } from '$lib/classes/Clip.svelte';
-import { CustomTextClip, PredefinedSubtitleClip, SubtitleClip } from '$lib/classes';
+import { CustomTextClip } from '$lib/classes';
 import type { Category, StyleName } from '$lib/classes/VideoStyle.svelte';
 import { globalState } from '$lib/runes/main.svelte';
 import {
@@ -310,9 +312,11 @@ export function getTimelineCustomClips(): TimelineCustomClipLike[] {
 		(globalState.getCustomClipTrack?.clips || []) as CustomClip[]
 	).flatMap(createCustomTimelineClips);
 
+	const speech = globalState.currentProject?.kind === 'speech';
 	// Surah Name: présent dans la timeline seulement s'il est visible
 	// et qu'il n'est pas en always-show.
 	if (
+		!speech &&
 		globalState.getStyle('global', 'show-surah-name')?.value === true &&
 		globalState.getStyle('global', 'surah-name-always-show')?.value !== true
 	) {
@@ -323,12 +327,20 @@ export function getTimelineCustomClips(): TimelineCustomClipLike[] {
 	if (
 		globalState.getStyle('global', 'show-reciter-name')?.value === true &&
 		globalState.currentProject?.detail.reciter !== 'not set' &&
+		(!speech || globalState.currentProject?.detail.speaker !== 'Unknown speaker') &&
 		globalState.getStyle('global', 'reciter-name-always-show')?.value !== true
 	) {
-		clips.push(...createTimedOverlayTimelineClips(GLOBAL_RECITER_NAME_TIMELINE_CONFIG));
+		clips.push(
+			...createTimedOverlayTimelineClips(
+				speech
+					? { ...GLOBAL_RECITER_NAME_TIMELINE_CONFIG, label: get(LL).editor.speaker() }
+					: GLOBAL_RECITER_NAME_TIMELINE_CONFIG
+			)
+		);
 	}
 
 	if (
+		!speech &&
 		Boolean(globalState.getStyle('global', 'ayah-container-image')?.value) &&
 		globalState.getStyle('global', 'always-show')?.value !== true
 	) {
@@ -336,7 +348,8 @@ export function getTimelineCustomClips(): TimelineCustomClipLike[] {
 	}
 
 	for (const stylesData of globalState.getVideoStyle.styles) {
-		if (stylesData.target === 'global') continue;
+		if (stylesData.target === 'global' || (speech && /-(quran|citation)$/.test(stylesData.target)))
+			continue;
 		if (stylesData.findStyle('background-enable')?.value !== true) continue;
 		if (stylesData.findStyle('always-show')?.value === true) continue;
 
@@ -388,7 +401,7 @@ function getTimelineCustomClipSnapPoints(currentClipId: string, clipDuration = 0
 	}
 
 	for (const clip of globalState.getSubtitleTrack?.clips ?? []) {
-		if (clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip) {
+		if (clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle') {
 			// Le besoin métier ici est d'aligner les custom clips sur le début des sous-titres.
 			points.push(clip.startTime);
 		}

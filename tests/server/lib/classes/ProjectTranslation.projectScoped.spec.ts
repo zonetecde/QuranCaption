@@ -26,7 +26,7 @@ function createProject(projectTranslation: ProjectTranslation): Project {
 	return {
 		detail: { translations: {} },
 		content: {
-			timeline: { getRecitationTrack: () => ({ clips }) },
+			timeline: { getRecitationTrack: () => ({ clips }), getSubtitleTrack: () => ({ clips }) },
 			projectTranslation,
 			videoStyle: { addStylesForEdition: vi.fn(async () => undefined) }
 		}
@@ -156,7 +156,10 @@ describe('ProjectTranslation project-scoped operations', () => {
 		globalState.currentProject = {
 			detail: { translations: {} },
 			content: {
-				timeline: { getRecitationTrack: () => ({ clips: [quranSubtitle, predefinedSubtitle] }) },
+				timeline: {
+					getRecitationTrack: () => ({ clips: [quranSubtitle, predefinedSubtitle] }),
+					getSubtitleTrack: () => ({ clips: [quranSubtitle, predefinedSubtitle] })
+				},
 				projectTranslation
 			}
 		} as unknown as Project;

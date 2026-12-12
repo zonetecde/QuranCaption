@@ -23,12 +23,12 @@ export function translationTracks<T>(clips: TranslationSource<T>[], editions: st
 type SelectableTrack = Exclude<TrackType, 'Subtitle'>;
 
 /**
- * @param {readonly T[]} tracks Pistes du montage de récitation.
- * @returns {T} Source unique des versets et de leurs traductions.
+ * @param {readonly T[]} tracks Pistes du montage.
+ * @returns {T} Source des segments et de leurs traductions.
  */
-export function recitationTrack<T extends { type: string }>(tracks: readonly T[]): T {
+export function subtitleTrack<T extends { type: string }>(tracks: readonly T[]): T {
 	const sources = tracks.filter((track) => track.type === 'Subtitle');
-	if (sources.length !== 1) throw new RangeError('Expected one recitation track');
+	if (sources.length !== 1) throw new RangeError('Expected one subtitle track');
 	return sources[0];
 }
 
@@ -76,7 +76,7 @@ export function assertRenderableTracks(
 	tracks: readonly { type: string; clips: readonly unknown[] }[]
 ): void {
 	for (const type of new Set(tracks.map((track) => track.type))) {
-		if (type === 'Subtitle') recitationTrack(tracks);
+		if (type === 'Subtitle') subtitleTrack(tracks);
 		else renderTrack(tracks, type);
 	}
 }
@@ -100,7 +100,7 @@ export function validateTracks(
 		)
 			throw new TypeError('Invalid track');
 		if (track.type === 'Subtitle') {
-			if (recitation) throw new TypeError('Duplicate recitation track');
+			if (recitation) throw new TypeError('Duplicate subtitle track');
 			recitation = true;
 		}
 		ids.add(track.id);

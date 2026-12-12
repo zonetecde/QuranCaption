@@ -4,6 +4,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 	import AutocompleteInput from '../misc/AutocompleteInput.svelte';
+	import SpeakersManager from '$lib/classes/Speaker';
 	import RecitersManager from '$lib/classes/Reciter';
 	import { ProjectDetail } from '$lib/classes/ProjectDetail.svelte';
 
@@ -28,7 +29,7 @@
 		defaultText?: string;
 		maxlength?: number;
 		placeholder?: string;
-		inputType?: 'text' | 'reciters' | 'multiline';
+		inputType?: 'text' | 'reciters' | 'speakers' | 'multiline';
 		resolve: (result: string) => void;
 	} = $props();
 
@@ -96,15 +97,19 @@
 					placeholder={placeholder || $LL.common.enterTextHere()}
 					onkeydown={handleKeydown}
 				></textarea>
-			{:else if inputType === 'reciters'}
+			{:else if inputType === 'reciters' || inputType === 'speakers'}
 				<AutocompleteInput
 					bind:value={inputValue}
-					suggestions={RecitersManager.reciters.map((r) => r.latin)}
-					placeholder={$LL.home.searchReciters()}
+					suggestions={inputType === 'speakers'
+						? SpeakersManager.getSpeakersWithCustomOnes().map((r) => r.label)
+						: RecitersManager.reciters.map((r) => r.latin)}
+					placeholder={inputType === 'speakers'
+						? $LL.home.searchSpeakers()
+						: $LL.home.searchReciters()}
 					maxlength={ProjectDetail.RECITER_MAX_LENGTH}
 					icon="person"
 					labelIcon="record_voice_over"
-					label={$LL.home.reciter()}
+					label={inputType === 'speakers' ? $LL.editor.speaker() : $LL.home.reciter()}
 					onEnterPress={handleConfirm}
 					focusOnMount={true}
 				/>

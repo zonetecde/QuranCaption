@@ -1,3 +1,5 @@
+import type { SpeechClip } from '$lib/classes/SpeechClip.svelte';
+import { getSpeechTrack } from '$lib/editor/speech';
 import { TrackType } from '$lib/classes/enums';
 import type {
 	SubtitleClip,
@@ -179,6 +181,8 @@ class GlobalState {
 			| 'theme'
 			| 'notifications'
 			| 'ai-key'
+			| 'ai-batches'
+			| 'transcript-key'
 			| 'quran-foundation'
 			| 'default-values'
 			| 'backup'
@@ -236,8 +240,23 @@ class GlobalState {
 		);
 	}
 
-	get getSubtitleTrack() {
+	/** @returns {import('$lib/classes/Track.svelte').SubtitleTrack} Piste réservée aux outils de récitation. */
+	get getRecitationTrack() {
 		return this.currentProject!.content.timeline.getRecitationTrack();
+	}
+
+	get getSubtitleTrack() {
+		return this.currentProject!.content.timeline.getSubtitleTrack();
+	}
+
+	/** @returns {import('$lib/classes/tracks/SpeechTrack.svelte').SpeechTrack} Piste de l'éditeur de transcription. */
+	get getSpeechTrack() {
+		return getSpeechTrack(this.currentProject!);
+	}
+
+	/** @returns {SpeechClip[]} Segments parlés sans les silences. */
+	get getSpeechClips(): SpeechClip[] {
+		return this.getSpeechTrack.clips.filter((clip): clip is SpeechClip => clip.type === 'Subtitle');
 	}
 
 	get getAudioTrack() {
@@ -255,6 +274,7 @@ class GlobalState {
 	}
 
 	get getSubtitleClips(): SubtitleClip[] {
+		if (this.currentProject?.kind === 'speech') return [];
 		const clips = this.getSubtitleTrack.clips;
 		return clips.filter((clip) => clip.type === 'Subtitle') as SubtitleClip[];
 	}

@@ -25,7 +25,7 @@ export type OverlayTextSegment = {
  * @returns {boolean} `true` si la cible est fusionnée.
  */
 export function isVisualMergeTargetMerged(
-	mergedGroup: VisualMergeGroup | null,
+	mergedGroup: Pick<VisualMergeGroup, 'mode'> | null,
 	target: string
 ): boolean {
 	if (!mergedGroup) return false;

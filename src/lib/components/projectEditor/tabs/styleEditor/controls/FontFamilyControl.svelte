@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { globalState } from '$lib/runes/main.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { withSelectedFile } from '$lib/platform/files';
@@ -27,6 +28,7 @@
 	const LATIN_PREVIEW = 'In the name of Allah, the Most Gracious, the Most Merciful';
 	const ARABIC_PREVIEW = 'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ';
 	const BUILTIN_FONTS: FontOption[] = [
+		{ value: 'Scheherazade New', label: 'Scheherazade', preview: 'arabic' },
 		{ value: 'QPC2', label: 'Uthamic Mushaf QPC2', preview: 'qpc2' },
 		{ value: 'QPC1', label: 'Uthamic Mushaf QPC1', preview: 'qpc1' },
 		{ value: 'Hafs', label: 'Hafs', preview: 'arabic' },
@@ -95,7 +97,12 @@
 				label: font.label,
 				preview: 'imported' as const
 			})),
-			...BUILTIN_FONTS,
+			...BUILTIN_FONTS.filter(
+				(font) =>
+					globalState.currentProject?.kind !== 'speech' ||
+					!(font.preview === 'qpc1' || font.preview === 'qpc2') ||
+					globalState.getStylesState.getCurrentSelection() === 'arabic-quran'
+			),
 			...systemFonts
 				.filter((font) => !BUILTIN_FONT_VALUES.has(font))
 				.map((font) => ({ value: font, label: font, preview: 'latin' as const }))

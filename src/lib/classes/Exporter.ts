@@ -1,3 +1,5 @@
+import { SpeechClip, isTimedSubtitle } from './SpeechClip.svelte';
+import { formatTranscriptReferencesForExport } from '$lib/services/TranscriptReferenceService';
 import { renderTrack } from '$lib/core/tracks';
 import { isPermissionGranted, requestPermission } from '@tauri-apps/plugin-notification';
 import { isAndroid } from '$lib/platform/capabilities';
@@ -459,7 +461,7 @@ export default class Exporter {
 	static async exportSubtitles() {
 		const project = globalState.currentProject!.clone();
 		const { videoStyle, timeline, projectTranslation } = project.content;
-		const clips = timeline.getRecitationTrack().clips;
+		const clips = timeline.getSubtitleTrack().clips;
 		const es = { ...globalState.settings!.subtitleExportSettings };
 		const projectTargets = new Set([
 			'arabic',
@@ -483,7 +485,7 @@ export default class Exporter {
 		await Promise.all(
 			[...riwayat].filter(isNonHafsRiwayah).map((value) => RiwayahProvider.prefetch(value))
 		);
-		if (settings.includedTargets.includes('arabic')) {
+		if (project.kind === 'recitation' && settings.includedTargets.includes('arabic')) {
 			if (mushafStyle === 'Minimal Quran') await MinimalQuranProvider.prefetch();
 			if (mushafStyle === 'Indopak') {
 				await IndopakQuranProvider.prefetch(
@@ -501,7 +503,7 @@ export default class Exporter {
 		}[] = [];
 
 		// Seule la copie exportée reçoit les réglages SRT/VTT.
-		if (settings.includedTargets.includes('arabic')) {
+		if (project.kind === 'recitation' && settings.includedTargets.includes('arabic')) {
 			const fontStyle = arabicStyles.findStyle('font-family')!;
 			const exportFontFamily =
 				es.arabicTextFormat === 'Plain' &&
@@ -517,8 +519,7 @@ export default class Exporter {
 
 		for (const subtitle of clips) {
 			// Skip les clips silencieux ou sans texte
-			if (!(subtitle instanceof SubtitleClip || subtitle instanceof PredefinedSubtitleClip))
-				continue;
+			if (!(isTimedSubtitle(subtitle) || subtitle instanceof PredefinedSubtitleClip)) continue;
 
 			const startTime = subtitle.startTime;
 			const endTime = subtitle.endTime;
@@ -527,10 +528,32 @@ export default class Exporter {
 
 			for (const target of settings.includedTargets) {
 				if (target === 'arabic') {
-					text += subtitle.getText(startTime, arabicStyles, 0);
+					text +=
+						subtitle instanceof SpeechClip
+							? await formatTranscriptReferencesForExport(
+									subtitle.text,
+									es.arabicTextFormat,
+									Boolean(settings.exportVerseNumbers.arabic),
+									Boolean(es.exportArabicAyahParentheses)
+								)
+							: subtitle.getText(startTime, arabicStyles, 0);
 				} else {
 					const translation = subtitle.getTranslation(target);
-					if (subtitle instanceof SubtitleClip && translation instanceof VerseTranslation) {
+					if (subtitle instanceof SpeechClip && translation instanceof VerseTranslation) {
+						const language = projectTranslation.addedTranslationEditions.find(
+							(entry) => entry.name === target
+						)!;
+						text += projectTranslation.resolveStructuredTranslationText(
+							language,
+							subtitle,
+							translation,
+							false,
+							{
+								numbers: Boolean(settings.exportVerseNumbers[target]),
+								brackets: Boolean(es.exportArabicAyahParentheses)
+							}
+						);
+					} else if (subtitle instanceof SubtitleClip && translation instanceof VerseTranslation) {
 						const {
 							prefix,
 							text: translated,
@@ -638,23 +661,26 @@ export default class Exporter {
 	 */
 	static generateSubtitlesJson(projectData: Project): { content: string; segmentCount: number } {
 		const segments = projectData.content.timeline
-			.getRecitationTrack()
-			.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip)
+			.getSubtitleTrack()
+			.clips.filter(isTimedSubtitle)
 			.map((clip, index) => {
+				const verse = clip instanceof SubtitleClip ? clip : null;
 				const alignmentBaseTimeS = clip.alignmentMetadata?.timeFrom ?? clip.startTime / 1000;
 				const arabicWords = clip.text.trim().split(/\s+/).filter(Boolean);
-				const fallbackWords = Array.from(
-					{ length: Math.max(0, clip.endWordIndex - clip.startWordIndex + 1) },
-					(_, wordIndex) => ({
-						location: `${clip.surah}:${clip.verse}:${clip.startWordIndex + wordIndex + 1}`,
-						word: arabicWords[wordIndex] ?? null,
-						translation: clip.wbwTranslation[wordIndex] ?? null,
-						relativeStartMs: null,
-						relativeEndMs: null,
-						startTimeMs: null,
-						endTimeMs: null
-					})
-				);
+				const wordCount = verse
+					? Math.max(0, verse.endWordIndex - verse.startWordIndex + 1)
+					: clip.alignmentMetadata?.words.length || arabicWords.length;
+				const fallbackWords = Array.from({ length: wordCount }, (_, wordIndex) => ({
+					location: verse
+						? `${verse.surah}:${verse.verse}:${verse.startWordIndex + wordIndex + 1}`
+						: undefined,
+					word: arabicWords[wordIndex] ?? null,
+					translation: verse?.wbwTranslation[wordIndex] ?? null,
+					relativeStartMs: null,
+					relativeEndMs: null,
+					startTimeMs: null,
+					endTimeMs: null
+				}));
 
 				return {
 					index,
@@ -662,20 +688,22 @@ export default class Exporter {
 					startTimeMs: clip.startTime,
 					endTimeMs: clip.endTime,
 					durationMs: clip.duration,
-					surah: clip.surah,
-					verse: clip.verse,
-					verseKey: clip.getVerseKey(),
-					startWordIndex: clip.startWordIndex,
-					endWordIndex: clip.endWordIndex,
-					wordCount: Math.max(0, clip.endWordIndex - clip.startWordIndex + 1),
+					surah: verse?.surah,
+					verse: verse?.verse,
+					verseKey: verse?.getVerseKey(),
+					startWordIndex: verse?.startWordIndex,
+					endWordIndex: verse?.endWordIndex,
+					wordCount,
 					arabicText: clip.text,
-					displayText: clip.getText(
-						clip.startTime,
-						projectData.content.videoStyle?.getStylesOfTarget('arabic'),
-						0
-					),
-					isFullVerse: clip.isFullVerse,
-					isLastWordsOfVerse: clip.isLastWordsOfVerse,
+					displayText: !verse
+						? clip.text
+						: verse.getText(
+								clip.startTime,
+								projectData.content.videoStyle?.getStylesOfTarget('arabic'),
+								0
+							),
+					isFullVerse: verse?.isFullVerse,
+					isLastWordsOfVerse: verse?.isLastWordsOfVerse,
 					confidence: clip.confidence,
 					review: {
 						hasBeenVerified: clip.hasBeenVerified,
@@ -700,7 +728,7 @@ export default class Exporter {
 						clip.alignmentMetadata?.words.map((word, wordIndex) => ({
 							location: word.location,
 							word: word.word ?? arabicWords[wordIndex] ?? null,
-							translation: clip.wbwTranslation[wordIndex] ?? null,
+							translation: verse?.wbwTranslation[wordIndex] ?? null,
 							relativeStartMs: Math.round(word.start * 1000),
 							relativeEndMs: Math.round(word.end * 1000),
 							startTimeMs: Math.round((alignmentBaseTimeS + word.start) * 1000),
@@ -715,6 +743,12 @@ export default class Exporter {
 								editionName,
 								{
 									text: translationData ? translationData.text : String(translation ?? ''),
+									...(clip instanceof SpeechClip && translationData instanceof VerseTranslation
+										? {
+												quranSegments: translationData.quranSegments,
+												isStructuredTranslation: translationData.isStructuredTranslation
+											}
+										: {}),
 									status: translationData?.status ?? null,
 									type: translationData?.type ?? null,
 									startWordIndex:
@@ -746,7 +780,13 @@ export default class Exporter {
 					project: {
 						id: projectData.detail.id,
 						name: projectData.detail.name,
-						reciter: projectData.detail.reciter
+						...(projectData.kind === 'speech'
+							? {
+									kind: projectData.kind,
+									speaker: projectData.detail.speaker,
+									audioLanguage: projectData.detail.audioLanguage
+								}
+							: { reciter: projectData.detail.reciter })
 					},
 					exportedAt: new Date().toISOString(),
 					segmentCount: segments.length,
@@ -840,7 +880,7 @@ export default class Exporter {
 		formatOverride: string | null = null
 	): Promise<{ content: string; chapterCount: number; exportStart: number; exportEnd: number }> {
 		const exportSettings = project.projectEditorState.export;
-		const subtitleTrack = project.content.timeline.getRecitationTrack();
+		const subtitleTrack = project.content.timeline.getSubtitleTrack();
 		const subtitlesClips = subtitleTrack.clips.filter(
 			(clip): clip is SubtitleClip => clip instanceof SubtitleClip
 		);
@@ -1159,7 +1199,7 @@ export default class Exporter {
 			project.projectEditorState.export.videoStartTime = range.startTime;
 			project.projectEditorState.export.videoEndTime = range.endTime;
 			const subtitleClips = project.content.timeline
-				.getRecitationTrack()
+				.getSubtitleTrack()
 				.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip);
 			const baseFileName = project.detail.generateExportFileName(
 				project.projectEditorState.export,

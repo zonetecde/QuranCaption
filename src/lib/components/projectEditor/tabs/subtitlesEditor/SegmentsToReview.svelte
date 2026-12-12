@@ -8,7 +8,7 @@
 
 	// Compte le nombre de segments à revue
 	let segmentsNeedingReview = $derived(
-		(globalState.getSubtitleTrack?.clips || []).filter(
+		(globalState.getRecitationTrack?.clips || []).filter(
 			(clip): clip is SubtitleClip | PredefinedSubtitleClip =>
 				(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip) &&
 				isClipPendingVerification(clip)
@@ -16,7 +16,7 @@
 	);
 	// Compte le nombre de segments initialement à review
 	let initialLowConfidenceCount = $derived(
-		(globalState.getSubtitleTrack?.clips || []).filter(
+		(globalState.getRecitationTrack?.clips || []).filter(
 			(clip): clip is SubtitleClip | PredefinedSubtitleClip =>
 				(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip) &&
 				hasClipReviewIssue(clip)
@@ -24,7 +24,7 @@
 	);
 	// Compte le nombre de segments revus
 	let reviewedCount = $derived(
-		(globalState.getSubtitleTrack?.clips || []).filter(
+		(globalState.getRecitationTrack?.clips || []).filter(
 			(clip): clip is SubtitleClip | PredefinedSubtitleClip =>
 				(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip) &&
 				hasClipReviewIssue(clip) &&
@@ -32,7 +32,7 @@
 		).length
 	);
 	let lowConfidenceSegmentsNeedingReview = $derived(
-		(globalState.getSubtitleTrack?.clips || []).filter(
+		(globalState.getRecitationTrack?.clips || []).filter(
 			(clip): clip is SubtitleClip | PredefinedSubtitleClip =>
 				(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip) &&
 				isClipPendingVerification(clip) &&
@@ -40,7 +40,7 @@
 		).length
 	);
 	let coverageSegmentsNeedingReview = $derived(
-		(globalState.getSubtitleTrack?.clips || []).filter(
+		(globalState.getRecitationTrack?.clips || []).filter(
 			(clip): clip is SubtitleClip | PredefinedSubtitleClip =>
 				(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip) &&
 				isClipPendingVerification(clip) &&
@@ -48,7 +48,7 @@
 		).length
 	);
 	let longSegmentsNeedingReview = $derived(
-		(globalState.getSubtitleTrack?.clips || []).filter(
+		(globalState.getRecitationTrack?.clips || []).filter(
 			(clip): clip is SubtitleClip | PredefinedSubtitleClip =>
 				(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip) &&
 				isClipPendingVerification(clip) &&
@@ -56,7 +56,7 @@
 		).length
 	);
 	let missingWbwTimestampsCount = $derived(
-		(globalState.getSubtitleTrack?.clips || []).filter(
+		(globalState.getRecitationTrack?.clips || []).filter(
 			(clip): clip is SubtitleClip | PredefinedSubtitleClip =>
 				(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip) &&
 				isClipPendingVerification(clip) &&
@@ -77,7 +77,7 @@
 
 	// Navigation vers le prochain segment à review
 	function goToNextSegmentToReview() {
-		const clips = (globalState.getSubtitleTrack?.clips || [])
+		const clips = (globalState.getRecitationTrack?.clips || [])
 			.filter(
 				(clip): clip is SubtitleClip | PredefinedSubtitleClip =>
 					(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip) &&

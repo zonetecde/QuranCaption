@@ -14,6 +14,15 @@
 	import VideoPreview from '../../videoPreview/VideoPreview.svelte';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 
+	import type { Edition } from '$lib/classes/Edition';
+	import SpeechSettings from '../speechTranslations/leftPanel/TranslationsEditorSettings.svelte';
+	import SpeechWorkspace from '../speechTranslations/workspace/Workspace.svelte';
+	import AddLanguage from '../speechTranslations/modal/AddTranslationModal.svelte';
+	import AskIAModal from '../speechTranslations/modal/AskIAModal.svelte';
+	const speech = globalState.currentProject!.kind === 'speech';
+	const EditorWorkspace = speech ? SpeechWorkspace : Workspace;
+	const AddModal = speech ? AddLanguage : AddTranslationModal;
+	let aiTranslationEdition = $state<Edition | null>(null);
 	let addTranslationModalVisibility = $state(false);
 	const pinnedStyles = new MediaQuery('(width >= 96rem)');
 	let panel = $state<'settings' | 'styles' | null>(null);
@@ -87,10 +96,21 @@
 		style={`width: ${globalState.settings!.persistentUiState.projectEditorLayout.translationsEditorLeftPanelWidth}px;`}
 	>
 		{#if drawer && panel === 'settings'}{@render drawerHeader($LL.editor.translations())}{/if}
-		<TranslationsEditorSettings
-			setAddTranslationModalVisibility={(visible: boolean) =>
-				(addTranslationModalVisibility = visible)}
-		/>
+		{#if speech}
+			<SpeechSettings
+				setAddTranslationModalVisibility={(visible: boolean) =>
+					(addTranslationModalVisibility = visible)}
+				setAiTranslationEdition={(edition: Edition) => {
+					panel = null;
+					aiTranslationEdition = edition;
+				}}
+			/>
+		{:else}
+			<TranslationsEditorSettings
+				setAddTranslationModalVisibility={(visible: boolean) =>
+					(addTranslationModalVisibility = visible)}
+			/>
+		{/if}
 	</section>
 	<DiviseurRedimensionnable
 		orientation="vertical"
@@ -157,7 +177,7 @@
 					>
 				</nav>
 			{/if}
-			{#if globalState.settings?.persistentUiState.showFirstVideoGuide !== false && globalState.getProjectTranslation.addedTranslationEditions.length > 0 && !globalState.currentProject!.projectEditorState.translationGuideDismissed}
+			{#if !speech && globalState.settings?.persistentUiState.showFirstVideoGuide !== false && globalState.getProjectTranslation.addedTranslationEditions.length > 0 && !globalState.currentProject!.projectEditorState.translationGuideDismissed}
 				<div class="translation-context-guide">
 					<div class="translation-guide-icon" aria-hidden="true">
 						<span class="material-icons-outlined">drag_indicator</span>
@@ -171,7 +191,7 @@
 					</button>
 				</div>
 			{/if}
-			<Workspace
+			<EditorWorkspace
 				setAddTranslationModalVisibility={(visible: boolean) =>
 					(addTranslationModalVisibility = visible)}
 			/>
@@ -211,7 +231,13 @@
 
 {#if addTranslationModalVisibility}
 	<div class="modal-wrapper" transition:fade>
-		<AddTranslationModal close={() => (addTranslationModalVisibility = false)} />
+		<AddModal close={() => (addTranslationModalVisibility = false)} />
+	</div>
+{/if}
+
+{#if aiTranslationEdition}
+	<div class="modal-wrapper" transition:fade>
+		<AskIAModal edition={aiTranslationEdition} close={() => (aiTranslationEdition = null)} />
 	</div>
 {/if}
 

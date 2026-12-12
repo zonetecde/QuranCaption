@@ -19,7 +19,10 @@
 		{ key: 'updatedAt' as HomeSortProperty, label: get(LL).home.lastUpdated() },
 		{ key: 'createdAt' as HomeSortProperty, label: get(LL).home.createdAt() },
 		{ key: 'name' as HomeSortProperty, label: get(LL).common.name() },
-		{ key: 'reciter' as HomeSortProperty, label: get(LL).home.reciter() },
+		{
+			key: 'reciter' as HomeSortProperty,
+			label: [get(LL).home.reciter(), get(LL).home.speaker()].join(' / ')
+		},
 		{ key: 'duration' as HomeSortProperty, label: get(LL).home.duration() },
 		{ key: 'surah' as HomeSortProperty, label: get(LL).editor.surah() }
 	]);

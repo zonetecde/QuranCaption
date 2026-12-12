@@ -5,7 +5,7 @@ import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { getProjectSession } from '$lib/editor/projectSession';
 import { projectTask } from '$lib/services/providers/projectTask';
-import type { Project } from '../Project';
+import type { Project, ProjectKind } from '../Project';
 import type { Edition } from '../Edition';
 import type { ProjectContent } from '../ProjectContent.svelte';
 import { getCustomCompositeStyles } from '$lib/services/ProjectStyleContentService';
@@ -60,11 +60,15 @@ export class VideoStyle extends SerializableBase {
 	/**
 	 * Retourne les styles par défaut d'un projet.
 	 * @param {readonly Edition[]} editions Éditions du projet à initialiser.
+	 * @param {ProjectKind} kind Nature du projet.
 	 * @returns {Promise<VideoStyle>} Styles par défaut d'une vidéo.
 	 */
-	static async getDefaultVideoStyle(editions: readonly Edition[] = []): Promise<VideoStyle> {
+	static async getDefaultVideoStyle(
+		editions: readonly Edition[] = [],
+		kind: ProjectKind = 'recitation'
+	): Promise<VideoStyle> {
 		const videoStyle = new VideoStyle();
-		videoStyle.styles = await VideoStyleFactory.createDefaultCollections();
+		videoStyle.styles = await VideoStyleFactory.createDefaultCollections(kind);
 		for (const edition of editions) await videoStyle.addStylesForEdition(edition);
 
 		return videoStyle;
@@ -116,9 +120,38 @@ export class VideoStyle extends SerializableBase {
 	async addStylesForEdition(edition: Pick<Edition, 'name' | 'direction'>) {
 		const project = this.editorProject();
 		const current = project && projectTask(project);
-		const styles = await this.prepareStylesForEdition(edition);
-		if (styles && (!current || current()) && !this.doesTargetStyleExist(edition.name))
-			this.styles.push(styles);
+		const collections = this.doesTargetStyleExist('arabic-quran')
+			? await this.prepareSpeechStylesForEdition(edition)
+			: [await this.prepareStylesForEdition(edition)];
+		if (current && !current()) return;
+		for (const styles of collections)
+			if (styles && !this.doesTargetStyleExist(styles.target)) this.styles.push(styles);
+	}
+
+	/** @returns {boolean} Orientation des styles à créer. */
+	private isPortrait(): boolean {
+		const dimensions = this.getStylesOfTarget('global').findStyle('video-dimension')?.value as
+			| { width?: unknown; height?: unknown }
+			| undefined;
+		return (
+			typeof dimensions?.width === 'number' &&
+			typeof dimensions.height === 'number' &&
+			dimensions.width < dimensions.height
+		);
+	}
+
+	/**
+	 * Charge les styles de traduction d'un discours sans publier de résultat intermédiaire.
+	 * @param {Pick<Edition, 'name' | 'direction'>} edition Édition cible.
+	 * @returns {Promise<StylesData[]>} Collections manquantes à valider ensemble.
+	 */
+	async prepareSpeechStylesForEdition(
+		edition: Pick<Edition, 'name' | 'direction'>
+	): Promise<StylesData[]> {
+		const collections = await VideoStyleFactory.speechStyles(edition.name, this.isPortrait());
+		if (edition.direction === 'rtl')
+			for (const styles of collections) styles.setStyle('text-direction', true);
+		return collections.filter((styles) => !this.doesTargetStyleExist(styles.target));
 	}
 
 	/**
@@ -130,14 +163,7 @@ export class VideoStyle extends SerializableBase {
 		edition: Pick<Edition, 'name' | 'direction'>
 	): Promise<StylesData | undefined> {
 		if (this.doesTargetStyleExist(edition.name)) return;
-		const dimensions = this.getStylesOfTarget('global').findStyle('video-dimension')?.value as
-			| { width?: unknown; height?: unknown }
-			| undefined;
-		const portrait =
-			typeof dimensions?.width === 'number' &&
-			typeof dimensions.height === 'number' &&
-			dimensions.width < dimensions.height;
-		const styles = await VideoStyleFactory.createTranslationStyles(edition.name, portrait);
+		const styles = await VideoStyleFactory.createTranslationStyles(edition.name, this.isPortrait());
 		if (edition.direction === 'rtl') styles.setStyle('text-direction', true);
 		return styles;
 	}
@@ -317,7 +343,8 @@ export class VideoStyle extends SerializableBase {
 		);
 		if (!confirmation || !current()) return;
 		const styles = await VideoStyle.getDefaultVideoStyle(
-			project.content.projectTranslation.addedTranslationEditions
+			project.content.projectTranslation.addedTranslationEditions,
+			project.kind
 		);
 		if (!current() || project.content.videoStyle !== this) return;
 		const { history } = getProjectSession(project);

@@ -9,7 +9,7 @@
 	const LL_ = get(LL);
 
 	let hasWbwTimestamps = $derived(
-		globalState.currentProject ? globalState.getSubtitleTrack.hasWordByWordTimestamps() : false
+		globalState.currentProject ? globalState.getRecitationTrack.hasWordByWordTimestamps() : false
 	);
 
 	const SUBDIVIDE_MIN_LIMIT = 1;

@@ -19,7 +19,7 @@
 	} from '$lib/services/QuranTextTagResolver.svelte';
 
 	const currentSurah = $derived(() => {
-		return globalState.getSubtitleTrack.getCurrentSurah();
+		return globalState.getRecitationTrack.getCurrentSurah();
 	});
 
 	const fadeDuration = $derived(() => {

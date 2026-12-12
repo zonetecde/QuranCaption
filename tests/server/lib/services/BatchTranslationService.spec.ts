@@ -85,6 +85,10 @@ const secondEdition = new Edition(
 	''
 );
 const aiSettings = {
+	analysisBatchSize: 100,
+	projectTranslationBatchWords: 650,
+	projectTranslationIslamicTerms: 'both' as const,
+	projectTranslationReasoningMode: 'auto' as const,
 	openAiApiKey: 'key',
 	textAiApiEndpoint: 'https://example.com',
 	advancedTrimModel: 'model',

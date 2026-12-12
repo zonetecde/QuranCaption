@@ -10,6 +10,12 @@
 		excludeTimeRanges,
 		getRecitationRangesForExport
 	} from '$lib/services/OverlayBlurSegmentation';
+	import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
+	import SpeakersManager from '$lib/classes/Speaker';
+	import {
+		prefetchTranscriptReferences,
+		validateTranscriptQuranReferences
+	} from '$lib/services/TranscriptReferenceService';
 	import { nativeCaptions } from '$lib/render/nativeCaptions';
 	import { nativeMedia, nativeSettings } from '$lib/render/nativeProject';
 	import QPCFontProvider from '$lib/services/FontProvider';
@@ -56,8 +62,22 @@
 			if (!exportData) throw new Error('EXPORT_MISSING');
 			const project = await ExportService.loadProject(id);
 			const state = project.projectEditorState.export;
-			const subtitles = project.content.timeline.getRecitationTrack();
-			const arabicStyles = project.content.videoStyle.getStylesOfTarget('arabic');
+			const speech = project.kind === 'speech';
+			const subtitles = project.content.timeline.getSubtitleTrack();
+			if (speech) {
+				const texts = subtitles.clips
+					.filter((clip): clip is SpeechClip => clip instanceof SpeechClip)
+					.map((clip) => clip.text);
+				await Promise.all([SpeakersManager.loadSpeakers(), prefetchTranscriptReferences(texts)]);
+				// Un corpus manquant ne doit jamais laisser de marqueurs bruts dans le MP4.
+				for (const text of texts) {
+					const error = await validateTranscriptQuranReferences(text);
+					if (error) throw new Error(error);
+				}
+			}
+			const arabicStyles = project.content.videoStyle.getStylesOfTarget(
+				speech ? 'arabic-quran' : 'arabic'
+			);
 			/**
 			 * Inclut les variantes activées après le début du rendu.
 			 * @param {'riwayah'|'mushaf-style'} id Style à précharger.
@@ -132,7 +152,10 @@
 				params.get('mode') === 'images'
 					? getSubtitleImageCaptureTimings(
 							subtitles.clips.filter(
-								(c) => c instanceof SubtitleClip || c instanceof PredefinedSubtitleClip
+								(c) =>
+									c instanceof SpeechClip ||
+									c instanceof SubtitleClip ||
+									c instanceof PredefinedSubtitleClip
 							),
 							exportStart,
 							exportEnd

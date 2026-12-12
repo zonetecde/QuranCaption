@@ -19,7 +19,7 @@ export class ExportOverlayInspector {
 		timing: number,
 		timedOverlays: ExportTimedOverlayCaptureClip[]
 	): string | null {
-		const currentSurah = globalState.getSubtitleTrack.getCurrentSurah(timing);
+		const currentSurah = globalState.getRecitationTrack.getCurrentSurah(timing);
 		const key = getBlankVisualStateKey(currentSurah, timing, timedOverlays);
 		return blankFrames[key] !== undefined ? getBlankImageFileName(key) : null;
 	}

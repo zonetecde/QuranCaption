@@ -7,6 +7,7 @@
 
 <script lang="ts">
 	import { invoke } from '@tauri-apps/api/core';
+	import { prefetchTranscriptReferences } from '$lib/services/TranscriptReferenceService';
 	import { nativeCaptions } from '$lib/render/nativeCaptions';
 	import { nativeMedia, nativeSettings } from '$lib/render/nativeProject';
 	import { onMount, untrack } from 'svelte';
@@ -19,6 +20,14 @@
 	let revision = 0;
 	let page = $state<number>();
 	let submitted = '';
+	$effect(() => {
+		if (globalState.currentProject?.kind !== 'speech') return;
+		const texts = globalState.getSpeechClips.map((clip) => clip.text);
+		// Le cache réactif des versets invalide la scène quand les références sont disponibles.
+		untrack(
+			() => void prefetchTranscriptReferences(texts).catch((reason) => console.error(reason))
+		);
+	});
 	// Prépare la suite avant la fin du passage pour garder une lecture continue.
 	let captionData = $derived.by(() => {
 		if (page === undefined) return '';

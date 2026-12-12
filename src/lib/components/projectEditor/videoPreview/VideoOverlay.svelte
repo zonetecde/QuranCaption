@@ -29,6 +29,7 @@
 		ProjectEditorTabs,
 		SubtitleClip
 	} from '$lib/classes';
+	import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 	import { CustomImageClip } from '$lib/classes/Clip.svelte';
 	import { Translation, VerseTranslation } from '$lib/classes/Translation.svelte';
 	import type { StyleName } from '$lib/classes/VideoStyle.svelte';
@@ -130,7 +131,7 @@
 	let currentVisualMergeGroup = $derived(() => {
 		const subtitle = currentSubtitle();
 		if (!(subtitle instanceof SubtitleClip)) return null;
-		return globalState.getSubtitleTrack.getVisualMergeGroupForClipId(subtitle.id);
+		return globalState.getRecitationTrack.getVisualMergeGroupForClipId(subtitle.id);
 	});
 
 	/**
@@ -181,7 +182,13 @@
 	let currentSubtitleTranslations = $derived(() => {
 		const subtitle = currentSubtitle();
 		if (!subtitle) return {} as Record<string, Translation>;
-		if (!(subtitle instanceof SubtitleClip || subtitle instanceof PredefinedSubtitleClip))
+		if (
+			!(
+				subtitle instanceof SpeechClip ||
+				subtitle instanceof SubtitleClip ||
+				subtitle instanceof PredefinedSubtitleClip
+			)
+		)
 			return {} as Record<string, Translation>;
 		return subtitle.translations;
 	});
@@ -395,6 +402,11 @@
 	 * @param excludedCategories - Catégories CSS à exclure.
 	 */
 	let getCss = $derived((target: string, clipId?: number, excludedCategories: string[] = []) => {
+		const speech = globalState.currentProject?.kind === 'speech' ? currentSubtitle() : null;
+		if (speech instanceof SpeechClip) {
+			const group = globalState.getSpeechTrack.getVisualMergeGroupForClipId(speech.id);
+			clipId = group && isVisualMergeTargetMerged(group, target) ? group.firstClip.id : speech.id;
+		}
 		return globalState.getVideoStyle
 			.getStylesOfTarget(target)
 			.generateCSS(clipId, excludedCategories);
@@ -1067,7 +1079,7 @@
 	{/if}
 
 	<!-- Couche 3.5 : Ayah Container (au-dessus de l'overlay, en-dessous des sous-titres) -->
-	<AyahContainer />
+	{#if globalState.currentProject?.kind !== 'speech'}<AyahContainer />{/if}
 
 	<!-- Couche 4 : Fonds des sous-titres -->
 	<div
@@ -1141,10 +1153,10 @@
 		{/if}
 
 		<!-- Couche 7 : Décorations fixes -->
-		<SurahName />
+		{#if globalState.currentProject?.kind !== 'speech'}<SurahName />{/if}
 		<ReciterName />
 
-		<VerseNumber />
+		{#if globalState.currentProject?.kind !== 'speech'}<VerseNumber />{/if}
 
 		<!-- Couche 8 : Clips custom (texte / images) -->
 		{#each currentCustomClips() as customText (customText.id)}

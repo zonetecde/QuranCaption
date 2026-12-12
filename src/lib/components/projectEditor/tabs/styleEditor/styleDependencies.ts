@@ -254,3 +254,14 @@ export function isStyleInactive(
 
 	return false;
 }
+
+/**
+ * Affiche le vocabulaire du discours pour les contrôles du calque de nom partagé.
+ * @param {string} id Identifiant du contrôle ou de la catégorie.
+ * @param {boolean} speech Indique que le projet est un discours.
+ * @returns {string} Clé du catalogue de langue.
+ */
+export function styleLabelId(id: string, speech: boolean): string {
+	if (!speech) return id;
+	return id === 'reciter-name-time-ranges' ? 'time-ranges' : id.replace('reciter-', 'speaker-');
+}

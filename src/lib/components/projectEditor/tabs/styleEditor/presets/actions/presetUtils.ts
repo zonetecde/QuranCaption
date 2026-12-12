@@ -230,7 +230,17 @@ export async function checkMissingFonts(styleData: VideoStyleFileData): Promise<
 	}
 
 	// Polices toujours disponibles (embarquées dans l'app)
-	const builtin = ['Hafs', 'IndoPak', 'Reciters', 'Surahs', 'Surahs2', 'QPC1BSML', 'QPC2BSML'];
+	const builtin = [
+		'Scheherazade New',
+		'Speakers',
+		'Hafs',
+		'IndoPak',
+		'Reciters',
+		'Surahs',
+		'Surahs2',
+		'QPC1BSML',
+		'QPC2BSML'
+	];
 	const isBuiltin = (font: string) =>
 		builtin.includes(font) ||
 		font.startsWith('QPC1') ||

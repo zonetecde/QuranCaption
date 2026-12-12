@@ -31,16 +31,17 @@ function record(value: unknown): value is Data {
 /**
  * Contrôle le contrat commun avant toute hydratation ou écriture.
  * @param {unknown} value Fichier V4 décodé.
- * @param {string} kind Nature prise en charge par le consommateur.
+ * @param {string | readonly string[]} kinds Natures prises en charge par le consommateur.
  * @returns {ProjectFile} Données validées sans copie.
  */
-export function readProjectFile(value: unknown, kind: string): ProjectFile {
+export function readProjectFile(value: unknown, kinds: string | readonly string[]): ProjectFile {
 	const file = value as ProjectFile;
 	const content = file?.content;
+	const kind = file?.kind;
 	if (
 		file?.version !== 4 ||
 		!kind ||
-		file.kind !== kind ||
+		(typeof kinds === 'string' ? kind !== kinds : !kinds.includes(kind)) ||
 		!record(file.detail) ||
 		!Number.isSafeInteger(file.detail.id) ||
 		typeof file.detail.name !== 'string' ||
@@ -57,7 +58,7 @@ export function readProjectFile(value: unknown, kind: string): ProjectFile {
 	for (const key of ['__className', '__proto__', 'constructor', 'prototype']) {
 		if (Object.hasOwn(file.detail, key)) throw new TypeError('Invalid data key');
 	}
-	if (kind === 'recitation') {
+	if (kind === 'recitation' || kind === 'speech') {
 		for (const key of ['createdAt', 'updatedAt']) {
 			const date = file.detail[key];
 			if (
@@ -112,12 +113,31 @@ export function readProjectFile(value: unknown, kind: string): ProjectFile {
 			)
 				throw new TypeError('Invalid clip');
 			ids.add(clip.id);
-			if (kind === 'recitation') {
+			if (kind === 'recitation' || kind === 'speech') {
 				if (
+					kind === 'recitation' &&
 					track.type === 'Subtitle' &&
 					!['quran-verse', 'Silence', 'Pre-defined Subtitle'].includes(clip.type)
 				)
 					throw new TypeError('Invalid recitation clip');
+				if (kind === 'speech' && track.type === 'Subtitle' && clip.type !== 'Silence') {
+					if (clip.type !== 'speech-segment' || typeof clip.text !== 'string')
+						throw new TypeError('Invalid speech segment');
+					const alignment = clip.alignmentMetadata;
+					if (
+						alignment != null &&
+						(!record(alignment) ||
+							!Array.isArray(alignment.words) ||
+							alignment.words.some(
+								(w: unknown) =>
+									!record(w) ||
+									!Number.isFinite(w.start) ||
+									!Number.isFinite(w.end) ||
+									Number(w.end) < Number(w.start)
+							))
+					)
+						throw new TypeError('Invalid speech timing');
+				}
 				if (track.type === 'CustomClip' && !['Custom Text', 'Custom Image'].includes(clip.type))
 					throw new TypeError('Invalid overlay');
 			}

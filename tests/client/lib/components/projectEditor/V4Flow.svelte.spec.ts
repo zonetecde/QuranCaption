@@ -1,3 +1,10 @@
+import '../../../../../src/app.css';
+import { Edition } from '$lib/classes/Edition';
+import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
+import { VerseTranslation } from '$lib/classes/Translation.svelte';
+import Exporter from '$lib/classes/Exporter';
+import { encodeProject } from '$lib/editor/projectFile';
+import CreateProjectModal from '$lib/components/home/modals/CreateProjectModal.svelte';
 import { page } from '@vitest/browser/context';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -56,9 +63,13 @@ vi.mock('@tauri-apps/api/webview', async (load) => ({
 	...(await load<typeof import('@tauri-apps/api/webview')>()),
 	getCurrentWebview: () => ({ onDragDropEvent: async () => vi.fn() })
 }));
+vi.mock('$lib/services/DiscordService', () => ({
+	discordService: { setEditingState: vi.fn(), setIdleState: vi.fn() }
+}));
 vi.mock('$lib/services/AnalyticsService', () => ({
 	AnalyticsService: {
 		trackProjectOpened: vi.fn(),
+		trackProjectCreated: vi.fn(),
 		trackEditorSectionViewed: vi.fn(),
 		trackProjectEditingSessionCompleted: vi.fn(),
 		trackSubtitlesExport: vi.fn()
@@ -78,8 +89,8 @@ afterEach(() => {
 	vi.unstubAllGlobals();
 });
 
-it('edits one V4 project across five tabs, reopens it and exports Arabic and translated SRT', async () => {
-	await page.viewport(1440, 900);
+/** Configure les ressources locales et bloque tout trafic externe. @returns {Promise<ReturnType<typeof vi.spyOn>>} Espion de sortie des sous-titres. */
+async function prepareEditor() {
 	const localFetch = window.fetch.bind(window);
 	vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
 		const url = new URL(input instanceof Request ? input.url : String(input), location.href);
@@ -95,6 +106,11 @@ it('edits one V4 project across five tabs, reopens it and exports Arabic and tra
 	vi.spyOn(Settings, 'save').mockResolvedValue();
 	vi.spyOn(ExportService, 'getExportFolder').mockResolvedValue('/test');
 	const output = vi.spyOn(ExportFileService, 'saveTextFile').mockResolvedValue('/test/output.srt');
+	return output;
+}
+it('edits one V4 project across five tabs, reopens it and exports Arabic and translated SRT', async () => {
+	await page.viewport(1440, 900);
+	const output = await prepareEditor();
 	const tutorial = await fetch('/tutorial/1774428451900961.json');
 	const project = decodeProject(await tutorial.json());
 	globalState.currentProject = project;
@@ -120,7 +136,7 @@ it('edits one V4 project across five tabs, reopens it and exports Arabic and tra
 		[ProjectEditorTabs.Style, 'style'],
 		[ProjectEditorTabs.Export, 'export']
 	] as const;
-	const track = globalState.getSubtitleTrack;
+	const track = globalState.getRecitationTrack;
 	const clip = track.clips[1] as SubtitleClip;
 	const count = track.clips.length;
 	for (const [index, [tab, panel]] of tabs.entries()) {
@@ -162,7 +178,7 @@ it('edits one V4 project across five tabs, reopens it and exports Arabic and tra
 	const include = restored.container.querySelector<HTMLInputElement>('#include-' + edition)!;
 	if (!include.checked) include.click();
 	await tick();
-	expect(globalState.settings.subtitleExportSettings.includedTarget[edition]).toBe(true);
+	expect(globalState.settings!.subtitleExportSettings.includedTarget[edition]).toBe(true);
 	expect(
 		(globalState.getSubtitleTrack.clips[1] as SubtitleClip).getTranslation(edition).text
 	).toContain('In the Name');
@@ -176,3 +192,128 @@ it('edits one V4 project across five tabs, reopens it and exports Arabic and tra
 	expect(srt).toContain('In the Name');
 	expect(srt).toMatch(/00:00:01,410/);
 }, 20000);
+
+it.each([
+	[390, 844],
+	[1440, 900]
+])(
+	'keeps speech passages editable at %i × %i, reopens and exports without leaking them into a recitation',
+	async (width, height) => {
+		await page.viewport(width, height);
+		const output = await prepareEditor();
+		const close = vi.fn();
+		const modal = render(CreateProjectModal, { close });
+		const ll = get(LL);
+		await modal.getByRole('button', { name: new RegExp(ll.home.speech()) }).click();
+		await modal.getByPlaceholder(ll.home.speechExample()).fill('Friday');
+		await modal.getByPlaceholder(ll.home.searchSpeakers()).fill('Guest');
+		await modal.getByRole('button', { name: new RegExp(ll.home.createProject()) }).click();
+		await expect.poll(() => close.mock.calls.length).toBe(1);
+		await modal.unmount();
+		const project = globalState.currentProject!;
+		expect(project.kind).toBe('speech');
+		expect(project.detail.speaker).toBe('Guest');
+		const initial = encodeProject(project);
+		expect(initial.detail).not.toHaveProperty('reciter');
+		expect(initial.detail).toHaveProperty('speaker', 'Guest');
+		project.projectEditorState.export.selectedChoice = 'subtitles';
+		const editor = render(ProjectEditor);
+		const buttons = editor.container.querySelectorAll<HTMLButtonElement>('.tab-button');
+		buttons[1].click();
+		await tick();
+		expect(editor.container.querySelector('textarea')).toBeTruthy();
+		const catalog = project.content.projectTranslation;
+		const { history } = getProjectSession(project);
+		globalState.getTimelineState.cursorPosition = 3000;
+		const source = 'Intro {{quote}} then {{1:1:1-2}} end';
+		expect(globalState.getSpeechTrack.addTranscript(source)).toBe(true);
+		expect(history.undo()).toBe(true);
+		expect(globalState.getSpeechClips).toHaveLength(0);
+		expect(history.redo()).toBe(true);
+		buttons[2].click();
+		await tick();
+		const clip = globalState.getSpeechClips[0];
+		const edition = new Edition('en-test', 'en-test', 'Test', 'English', 'ltr', 'test', '', '', '');
+		vi.spyOn(catalog, 'downloadVerseTranslation').mockResolvedValue('In the name of Allah');
+		const lang = (await catalog.addLanguage(project, 'English', edition))!;
+		expect(lang?.quranEdition?.name).toBe('en-test');
+		expect(clip.translations[lang.name]).toBeInstanceOf(VerseTranslation);
+		await tick();
+		const fields = editor.container.querySelectorAll<HTMLTextAreaElement>(
+			'[data-translation-clip-id] textarea'
+		);
+		expect(fields.length).toBeGreaterThanOrEqual(4);
+		fields[0].value = 'Opening ';
+		fields[0].dispatchEvent(new Event('input', { bubbles: true }));
+		await tick();
+		fields[1].value = 'a quotation';
+		fields[1].dispatchEvent(new Event('input', { bubbles: true }));
+		await tick();
+		const translation = clip.translations[lang.name] as VerseTranslation;
+		expect(translation.text).toContain('{{a quotation}}');
+		expect(translation.text).toContain('{{1:1:1-2}}');
+		history.track('partial translation', () => {
+			translation.getOrCreateQuranSegment('quran-1', '1:1:1-2', 4).endUnitIndex = 2;
+		});
+		expect(catalog.resolveStructuredTranslationText(lang, clip, translation)).toContain(
+			'In the name'
+		);
+		buttons[3].click();
+		await tick();
+		expect(project.content.videoStyle.styles.map((item) => item.target)).toEqual(
+			expect.arrayContaining(['arabic', 'arabic-quran', 'arabic-citation', lang.name])
+		);
+		buttons[4].click();
+		await tick();
+		expect(globalState.currentProject?.projectEditorState.currentTab).toBe(
+			ProjectEditorTabs.Export
+		);
+		expect(globalState.getExportState.selectedChoice).toBe('subtitles');
+		const include = editor.container.querySelector<HTMLInputElement>('#include-' + lang.name);
+		expect(include).toBeTruthy();
+		if (!include!.checked) include!.click();
+		await tick();
+		expect(globalState.settings!.subtitleExportSettings.includedTarget[lang.name]).toBe(true);
+
+		await editor.unmount();
+		await ProjectService.saveAndIndex(project);
+		const file = encodeProject(project);
+		expect(() => decodeProject({ ...file, kind: 'recitation' })).toThrow();
+		const saved = await ProjectService.load(project.detail.id);
+		const copy = await ProjectService.duplicate(saved.detail.id);
+		expect(copy.kind).toBe('speech');
+		expect(copy.detail.projectType).toBe(project.detail.projectType);
+		expect(copy.detail.id).not.toBe(project.detail.id);
+		globalState.currentProject = copy;
+		const restored = globalState.getSpeechClips[0];
+		expect(restored).toBeInstanceOf(SpeechClip);
+		expect(restored.text).toBe(source);
+		expect(restored.translations[lang.name]).toBeInstanceOf(VerseTranslation);
+		expect(restored.translations[lang.name].text).toBe(translation.text);
+		expect(JSON.parse(Exporter.generateSubtitlesJson(copy).content).project.speaker).toBe('Guest');
+		expect(copy.content.projectTranslation.addedTranslationEditions[0].name).toBe(lang.name);
+		const snap = copy.clone();
+		expect(snap.content.projectTranslation.addedTranslationEditions[0].name).toBe(lang.name);
+		expect(
+			(snap.content.timeline.getSubtitleTrack().clips[0] as SpeechClip).getTranslation(lang.name)
+		).toBeInstanceOf(VerseTranslation);
+		await Exporter.exportSubtitles();
+		const srt = output.mock.calls[0][1];
+		expect(srt).toContain('Intro quote');
+		expect(srt).toContain('Opening a quotation');
+		expect(srt).toContain('In the name');
+		expect(srt).not.toContain('{{');
+		globalState.currentProject = decodeProject(
+			await (await fetch('/tutorial/1774428451900961.json')).json()
+		);
+		expect(globalState.currentProject.kind).toBe('recitation');
+		expect(globalState.getSubtitleClips[0]).toBeInstanceOf(SubtitleClip);
+		expect(
+			globalState.getProjectTranslation.addedTranslationEditions.some(
+				(entry) => entry.name === lang.name
+			)
+		).toBe(false);
+		expect(() => globalState.getSpeechTrack).toThrow();
+	},
+	20000
+);

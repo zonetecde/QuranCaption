@@ -81,7 +81,7 @@ describe('getTimelineCustomClipLayout', () => {
 			content: {
 				videoStyle,
 				timeline: {
-					getRecitationTrack: () => subtitleTrack,
+					getSubtitleTrack: () => subtitleTrack,
 					getFirstTrack: (trackType: TrackType) =>
 						trackType === TrackType.CustomClip ? customTrack : subtitleTrack
 				}

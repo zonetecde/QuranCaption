@@ -11,7 +11,7 @@ export interface ProjectFiles {
 
 /** L'adaptateur de chaque éditeur choisit son modèle et lui associe une session. */
 export interface ProjectCodec<P extends object> {
-	kind: string;
+	kind: string | readonly string[];
 	encode(project: P): ProjectFile;
 	decode(file: ProjectFile): P;
 	session(project: P): ProjectSession<object>;
@@ -28,7 +28,10 @@ const directories = new WeakMap<ProjectFiles, Directory>();
 /** Une file par fichier, partagée par les sessions ouvertes sur ce répertoire. */
 export class ProjectStore<P extends object> {
 	private readonly directory: Directory;
-	private readonly loaded = new WeakMap<P, { id: number; version: number; persisted: boolean }>();
+	private readonly loaded = new WeakMap<
+		P,
+		{ id: number; version: number; persisted: boolean; kind: string }
+	>();
 
 	/**
 	 * @param {ProjectFiles} files Lecture et publication des fichiers.
@@ -78,7 +81,10 @@ export class ProjectStore<P extends object> {
 	 * @returns {Promise<ProjectFile['detail']>} Résumé sans instancier l'éditeur.
 	 */
 	detail(id: number): Promise<ProjectFile['detail']> {
-		return this.enqueue(id, async () => (await this.read(id)).detail);
+		return this.enqueue(id, async () => {
+			const { detail, kind } = await this.read(id);
+			return { ...detail, kind };
+		});
 	}
 
 	/**
@@ -87,10 +93,12 @@ export class ProjectStore<P extends object> {
 	 */
 	load(id: number): Promise<P> {
 		return this.enqueue(id, async () => {
-			const project = this.codec.decode(await this.read(id));
+			const file = await this.read(id);
+			const project = this.codec.decode(file);
 			this.loaded.set(project, {
 				id,
 				version: this.directory.versions.get(id) ?? 0,
+				kind: file.kind,
 				persisted: true
 			});
 			return project;
@@ -113,11 +121,16 @@ export class ProjectStore<P extends object> {
 		const source = this.loaded.get(project) ?? {
 			id,
 			version: this.directory.versions.get(id) ?? 0,
+			kind: file.kind,
 			persisted: false
 		};
 		this.loaded.set(project, source);
 		await this.enqueue(id, async () => {
-			if (id !== source.id || source.version !== (this.directory.versions.get(id) ?? 0))
+			if (
+				id !== source.id ||
+				source.kind !== file.kind ||
+				source.version !== (this.directory.versions.get(id) ?? 0)
+			)
 				throw new Error('Stale project revision');
 			// Seules les instances chargées ici ou déjà publiées peuvent remplacer le fichier.
 			if (!source.persisted && (await this.files.exists(id)))

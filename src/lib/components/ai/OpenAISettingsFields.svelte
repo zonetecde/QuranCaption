@@ -1,15 +1,10 @@
 <script lang="ts">
+	import AIReasoningControls from './AIReasoningControls.svelte';
+	import { TEXT_AI_PRESETS as speechPresets, type TextAIPreset } from '$lib/services/AIReasoning';
+
 	import { globalState } from '$lib/runes/main.svelte';
 	import { maskApiKey } from '$lib/services/AdvancedAITrimming';
 	import LL from '$lib/i18n/i18n-svelte';
-
-	type TextAiPreset = {
-		id: string;
-		label: string;
-		endpoint: string;
-		model: string;
-		description: string;
-	};
 
 	let {
 		showAdvancedTrimToggle = false,
@@ -23,50 +18,36 @@
 		onCandidatesChanged?: () => void;
 	} = $props();
 
-	const TEXT_AI_PRESETS: TextAiPreset[] = [
+	const TEXT_AI_PRESETS: TextAIPreset[] = [
 		{
 			id: 'openai',
 			label: 'OpenAI',
 			endpoint: 'https://api.openai.com/v1/responses',
-			model: 'gpt-5.4',
-			description: 'Responses API'
+			model: 'gpt-5.4'
 		},
-		{
-			id: 'gemini',
-			label: 'Gemini',
-			endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions',
-			model: 'gemini-3.1-flash-lite',
-			description: 'Google OpenAI-compatible'
-		},
+		...speechPresets.map((preset) => ({
+			...preset,
+			label: preset.id === 'openai' ? 'OpenAI Chat' : preset.label
+		})),
 		{
 			id: 'openrouter',
 			label: 'OpenRouter',
 			endpoint: 'https://openrouter.ai/api/v1/chat/completions',
-			model: 'z-ai/glm-4.5-air:free',
-			description: 'Free GLM preset'
+			model: 'z-ai/glm-4.5-air:free'
 		},
 		{
 			id: 'groq',
 			label: 'Groq',
 			endpoint: 'https://api.groq.com/openai/v1/chat/completions',
-			model: 'llama-3.3-70b-versatile',
-			description: 'Fast chat completions'
-		},
-		{
-			id: 'deepseek',
-			label: 'DeepSeek',
-			endpoint: 'https://api.deepseek.com/chat/completions',
-			model: 'deepseek-v4-flash',
-			description: 'DeepSeek chat preset'
+			model: 'llama-3.3-70b-versatile'
 		}
 	];
-
 	/**
 	 * Applique un preset rapide sans modifier la cle API.
-	 * @param {TextAiPreset} preset Preset a copier dans les champs endpoint et model.
+	 * @param {TextAIPreset} preset Preset a copier dans les champs endpoint et model.
 	 * @returns {void}
 	 */
-	function applyTextAiPreset(preset: TextAiPreset): void {
+	function applyTextAiPreset(preset: TextAIPreset): void {
 		globalState.settings!.aiTranslationSettings.textAiApiEndpoint = preset.endpoint;
 		globalState.settings!.aiTranslationSettings.advancedTrimModel = preset.model;
 		onSettingsChanged();
@@ -81,7 +62,7 @@
 			<span class="text-xs text-thirdly">{$LL.aiVideo.loadsEndpointModel()}</span>
 		</div>
 
-		<div class="grid gap-2 grid-cols-3">
+		<div class="grid gap-2 grid-cols-2 sm:grid-cols-3">
 			{#each TEXT_AI_PRESETS as preset}
 				<button
 					type="button"
@@ -136,6 +117,8 @@
 		/>
 		<datalist id="text-ai-model-suggestions">
 			<option value="gpt-5.4"></option>
+			<option value="z-ai/glm-4.7-flash"></option>
+			<option value="openai/gpt-oss-120b"></option>
 			<option value="gpt-5.4-mini"></option>
 			<option value="gpt-5.4-nano"></option>
 			<option value="gemini-3.1-flash-lite"></option>
@@ -159,6 +142,16 @@
 			<option value="high">high</option>
 		</select>
 	</label>
+	<div class="md:col-span-2">
+		<p class="mb-2 text-xs text-thirdly">{$LL.aiVideo.translationReasoning()}</p>
+		<AIReasoningControls
+			id="settings-translation-reasoning-mode"
+			endpoint={globalState.settings!.aiTranslationSettings.textAiApiEndpoint}
+			model={globalState.settings!.aiTranslationSettings.advancedTrimModel}
+			bind:mode={globalState.settings!.aiTranslationSettings.projectTranslationReasoningMode}
+			onchange={onBatchSettingsChanged}
+		/>
+	</div>
 </div>
 
 {#if showAdvancedTrimToggle}

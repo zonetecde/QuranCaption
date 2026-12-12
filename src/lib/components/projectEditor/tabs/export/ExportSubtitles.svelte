@@ -9,6 +9,7 @@
 	import { get } from 'svelte/store';
 
 	const LL_ = get(LL);
+	const speech = globalState.currentProject!.kind === 'speech';
 
 	const arabicFormatDescriptions: Record<'Plain' | 'V1' | 'V2', () => string> = {
 		Plain: () => LL_.export.simpleText(),
@@ -110,7 +111,9 @@
 								<label for="include-{target}" class="cursor-pointer">
 									<span class="text-secondary font-medium capitalize">
 										{target === 'arabic'
-											? $LL.export.arabicText()
+											? speech
+												? $LL.editor.transcription()
+												: $LL.export.arabicText()
 											: $LL.export.translationAuthor({
 													author:
 														globalState.getProjectTranslation.getEditionFromName(target).author
@@ -118,7 +121,9 @@
 									</span>
 									<p class="text-thirdly text-xs mt-1">
 										{target === 'arabic'
-											? $LL.export.arabicTextDescription()
+											? speech
+												? $LL.editor.transcriptionHelpText()
+												: $LL.export.arabicTextDescription()
 											: $LL.export.translationByAuthor({
 													author:
 														globalState.getProjectTranslation.getEditionFromName(target).author
@@ -156,6 +161,18 @@
 							</div>
 						</div>
 
+						{#if speech && target === 'arabic'}
+							<label class="flex items-center gap-3 text-secondary text-sm cursor-pointer">
+								<input
+									type="checkbox"
+									bind:checked={
+										globalState.settings!.subtitleExportSettings.exportArabicAyahParentheses
+									}
+									onchange={() => void Settings.save()}
+								/>
+								{$LL.editor.styleName['show-decorative-brackets']()} ﴿ ﴾
+							</label>
+						{/if}
 						<!-- Arabic text format option (only for Arabic) -->
 						{#if target === 'arabic'}
 							<div class="mt-4 {!included ? 'opacity-50 pointer-events-none' : ''}">

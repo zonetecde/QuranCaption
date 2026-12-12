@@ -228,6 +228,11 @@
 		}
 
 		if (selection.kind === 'reciter') {
+			const people = statusFilteredProjects.filter(
+				(project) => project.reciter === selection.reciter
+			);
+			if (people.length && people.every((project) => project.kind === 'speech'))
+				return get(LL).home.projectsForSpeaker({ count });
 			return get(LL).home.projectsForReciter({ count });
 		}
 

@@ -3,9 +3,18 @@
 	import { display } from '$lib/runes/display.svelte';
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import { moveCursorByFrame, setSubtitleBoundary } from './timelineActions';
+	import { isTimedSubtitle, SpeechClip } from '$lib/classes/SpeechClip.svelte';
+	import TranscriptComposer from '../tabs/speechSubtitles/TranscriptComposer.svelte';
+	import SpeechArabicText from '../tabs/speechTranslations/workspace/ArabicText.svelte';
+	import SpeechTranslation from '../tabs/speechTranslations/workspace/translation/Translation.svelte';
 	import { SubtitleClip } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
-	import { enterManualWordByWordEdit, exitManualWordByWordEdit } from '$lib/services/WbwHelper';
+	import {
+		enterManualWordByWordEdit,
+		exitManualWordByWordEdit,
+		moveManualWordByWordSelection,
+		stampManualWordByWordCurrentWordAtCursor
+	} from '$lib/services/WbwHelper';
 	import { goToSubtitleClip } from '$lib/services/SubtitleNavigation';
 	import VersePicker from '../selection/VersePicker.svelte';
 	import WordsSelector from '../selection/WordsSelector.svelte';
@@ -18,16 +27,12 @@
 	import toast from 'svelte-5-french-toast';
 
 	const quickTimelineEditor = $derived(() => globalState.shared.quickTimelineEditor);
-	const translationsEditorState = $derived(
-		() => globalState.currentProject!.projectEditorState.translationsEditor
-	);
-
 	const clip = $derived(() => {
 		const clipId = quickTimelineEditor().clipId;
 		if (clipId === null) return null;
 
 		const foundClip = globalState.getSubtitleTrack.getClipById(clipId);
-		return foundClip instanceof SubtitleClip ? foundClip : null;
+		return isTimedSubtitle(foundClip) ? foundClip : null;
 	});
 
 	const clipIndex = $derived(() => {
@@ -50,6 +55,7 @@
 		return visibleEditions.length > 0 ? visibleEditions : editions;
 	});
 
+	const speech = $derived(clip() instanceof SpeechClip);
 	const isWbwMode = $derived(() => quickTimelineEditor().mode === 'wbw');
 	const isSubtitleMode = $derived(() => quickTimelineEditor().mode === 'subtitle');
 	const isWbwTimestampMode = $derived(() => quickTimelineEditor().mode === 'wbwTimestamp');
@@ -69,7 +75,7 @@
 		if (!quickTimelineEditor().active || !isSubtitleMode()) return;
 
 		const editedSubtitle = globalState.getSubtitlesEditorState.editSubtitle;
-		if (!(editedSubtitle instanceof SubtitleClip) || editedSubtitle.id !== clip()!.id) {
+		if (!isTimedSubtitle(editedSubtitle) || editedSubtitle.id !== clip()?.id) {
 			globalState.closeQuickTimelineEditor();
 		}
 	});
@@ -81,14 +87,16 @@
 		const editedSubtitle = globalState.getSubtitlesEditorState.editSubtitle;
 		// Évite de ré-entrer en mode WBW quand exitManualWordByWordEdit(true) a déjà
 		// terminé l'édition et réinitialisé editSubtitle à null.
-		if (!(editedSubtitle instanceof SubtitleClip)) return;
+		if (!isTimedSubtitle(editedSubtitle)) return;
 
 		isOpeningQuickWbwTimestampMode = true;
 		void (async () => {
-			const success = await enterManualWordByWordEdit(clip()!);
+			const requested = clip()!;
+			const success = await enterManualWordByWordEdit(requested);
 			isOpeningQuickWbwTimestampMode = false;
 
-			if (success) return;
+			if (success || !quickTimelineEditor().active || !isWbwTimestampMode() || clip() !== requested)
+				return;
 
 			toast.error(get(LL).editor.cannotEnterWordEditMode());
 			globalState.closeQuickTimelineEditor();
@@ -99,7 +107,7 @@
 		if (!quickTimelineEditor().active || !isWbwTimestampMode()) return;
 
 		const editedSubtitle = globalState.getSubtitlesEditorState.editSubtitle;
-		if (!(editedSubtitle instanceof SubtitleClip) || editedSubtitle.id !== clip()!.id) {
+		if (!isTimedSubtitle(editedSubtitle) || editedSubtitle.id !== clip()?.id) {
 			globalState.closeQuickTimelineEditor();
 		}
 	});
@@ -139,7 +147,12 @@
 	 * @returns {void}
 	 */
 	function handleQuickTimelineEditorEscape(event: KeyboardEvent): void {
-		if (event.key !== 'Escape' || !quickTimelineEditor().active) return;
+		if (
+			event.key !== 'Escape' ||
+			!quickTimelineEditor().active ||
+			document.querySelector('[data-quran-passage-selector]')
+		)
+			return;
 
 		event.preventDefault();
 		event.stopPropagation();
@@ -153,6 +166,11 @@
 	 */
 	function handleQuickTimelineEditorNavigation(event: KeyboardEvent): void {
 		const mode = quickTimelineEditor().mode;
+		if (
+			globalState.shared.wbwEdit.active ||
+			document.querySelector('[data-quran-passage-selector]')
+		)
+			return;
 		if (mode !== 'translation' && mode !== 'subtitle' && mode !== 'wbw') return;
 		if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
 		if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
@@ -217,6 +235,8 @@
 {/snippet}
 
 {#if clip()}
+	{@const current = clip()!}
+	{@const previous = previousSubtitle()}
 	<div
 		class="absolute inset-0 z-[160] overflow-hidden border-t border-color bg-primary/95 backdrop-blur-sm"
 		data-quick-editor
@@ -248,15 +268,15 @@
 							)}
 							{@render tool('skip_next', $touchTimeline.nextSubtitle(), () => navigate(false))}
 						{/if}
-						{#if isSubtitleMode() || isWbwTimestampMode()}
+						{#if (!speech && isSubtitleMode()) || isWbwTimestampMode()}
 							{@render tool('chevron_left', commands.SELECT_PREVIOUS_WORD(), () =>
-								words?.selectPreviousWord()
+								speech ? moveManualWordByWordSelection(-1) : words?.selectPreviousWord()
 							)}
 							{@render tool('chevron_right', commands.SELECT_NEXT_WORD(), () =>
-								words?.selectNextWord()
+								speech ? moveManualWordByWordSelection(1) : words?.selectNextWord()
 							)}
 						{/if}
-						{#if isSubtitleMode()}
+						{#if !speech && isSubtitleMode()}
 							{@render tool(
 								'more_horiz',
 								$LL.common.actions(),
@@ -264,11 +284,12 @@
 							)}
 						{/if}
 					</div>
-					{#if isSubtitleMode() || isWbwTimestampMode()}
+					{#if (!speech && isSubtitleMode()) || isWbwTimestampMode()}
 						<button
 							type="button"
 							class="flex items-center px-2 min-h-10 shrink-0 text-accent text-sm font-bold"
-							onclick={() => words?.addSubtitle()}
+							onclick={() =>
+								speech ? stampManualWordByWordCurrentWordAtCursor() : words?.addSubtitle()}
 							disabled={isWbwTimestampMode() && !globalState.shared.wbwEdit.active}
 						>
 							{isWbwTimestampMode() ? $touchTimeline.stampWord() : $LL.common.apply()}
@@ -277,7 +298,7 @@
 				</div>
 				{#if showCommands && isSubtitleMode()}
 					<div class="absolute inset-0 top-10 z-10 grid grid-cols-2 overflow-auto bg-secondary">
-						{#each words?.quickCommands ?? [] as [action, run]}
+						{#each words?.quickCommands ?? [] as [action, run] (action)}
 							<button
 								type="button"
 								class="min-h-12 border-b border-color text-start p-2 text-sm text-primary"
@@ -308,7 +329,9 @@
 						: 'flex flex-col'
 				}`}
 			>
-				{#if isWbwTimestampMode()}
+				{#if speech && (isSubtitleMode() || isWbwTimestampMode())}
+					<TranscriptComposer />
+				{:else if isWbwTimestampMode()}
 					<div class="min-h-0 overflow-y-auto">
 						<section
 							class="flex flex-col gap-3 rounded-xl border border-yellow-400/30 bg-secondary p-3"
@@ -333,7 +356,11 @@
 						<section
 							class="rounded-xl border border-color bg-secondary p-2 pt-4 text-primary space-y-6 flex-1"
 						>
-							<ArabicText subtitle={clip()!} />
+							{#if current instanceof SpeechClip}
+								<SpeechArabicText subtitle={current} />
+							{:else}
+								<ArabicText subtitle={current} />
+							{/if}
 
 							{#if editionsToShow().length === 0}
 								<p class="text-sm text-thirdly">
@@ -341,7 +368,19 @@
 								</p>
 							{:else}
 								{#each editionsToShow() as edition (edition.name)}
-									<Translation {edition} subtitle={clip()!} previousSubtitle={previousSubtitle()} />
+									{#if current instanceof SpeechClip}
+										<SpeechTranslation
+											{edition}
+											subtitle={current}
+											previousSubtitle={previous instanceof SpeechClip ? previous : undefined}
+										/>
+									{:else}
+										<Translation
+											{edition}
+											subtitle={current}
+											previousSubtitle={previous instanceof SubtitleClip ? previous : undefined}
+										/>
+									{/if}
 								{/each}
 							{/if}
 						</section>

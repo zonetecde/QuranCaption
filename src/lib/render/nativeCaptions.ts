@@ -1,3 +1,5 @@
+import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
+import { speechContent, speechReferences } from './speechCaptions';
 import {
 	CustomClip,
 	PredefinedSubtitleClip,
@@ -27,11 +29,15 @@ import {
 } from './visualMergeOverlayUtils';
 import { nativeDecorations, type SceneSource } from './nativeDecorations';
 
-type CaptionSource = SceneSource & { schedule: ReturnType<typeof videoSchedule> };
+type CaptionSource = SceneSource & {
+	references?: ReturnType<typeof speechReferences>;
+	schedule: ReturnType<typeof videoSchedule>;
+};
 
 type Subtitle = SubtitleClip | PredefinedSubtitleClip;
 export type Values = Record<string, unknown>;
-type Run = Partial<TranslationInlineStyleFlags> & {
+export type Run = Partial<TranslationInlineStyleFlags> & {
+	part?: string;
 	text: string;
 	font?: string;
 	verse?: boolean;
@@ -247,13 +253,13 @@ function values(
 function layers(
 	source: CaptionSource,
 	time: number,
-	active: Subtitle | undefined,
-	bg: Subtitle | undefined,
+	active: Subtitle | SpeechClip | undefined,
+	bg: Subtitle | SpeechClip | undefined,
 	targets: string[],
 	size: number[]
 ): Layer[] {
 	const group =
-		active instanceof SubtitleClip && active.visualMergeGroupId
+		(active instanceof SubtitleClip || active instanceof SpeechClip) && active.visualMergeGroupId
 			? source.subtitles.getVisualMergeGroupForClipId(active.id)
 			: null;
 	const rows: Layer[] = nativeDecorations(source, time, active, size[0], size[1]);
@@ -280,13 +286,26 @@ function layers(
 		if (ref && (id === 'arabic' || ref.translations[id])) {
 			const range = merged ?? ref;
 			row.ranges = [[range.startTime, range.endTime]];
-			let clips: Subtitle[] = [ref];
-			const shared = !!merged && id !== 'arabic' && hasSharedMergedTranslation(merged.clips, id);
-			if (merged) {
-				const sources = getMergedClipsWithoutWordOverlap(merged.clips);
-				clips = shared ? sources.slice(-1) : sources;
+			if (ref instanceof SpeechClip && source.references) {
+				const clips = merged?.clips.filter(
+					(clip): clip is SpeechClip => clip instanceof SpeechClip
+				) ?? [ref];
+				speechContent(source, row, clips, source.references, time);
+			} else if (!(ref instanceof SpeechClip)) {
+				const sources = merged
+					? getMergedClipsWithoutWordOverlap(
+							merged.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip)
+						)
+					: undefined;
+				const shared = !!sources && id !== 'arabic' && hasSharedMergedTranslation(sources, id);
+				content(
+					source,
+					row,
+					sources ? (shared ? sources.slice(-1) : sources) : [ref],
+					time,
+					shared
+				);
 			}
-			content(source, row, clips, time, shared);
 		}
 		if (row.runs.length || row.background) rows.push(row);
 	}
@@ -337,7 +356,7 @@ function layers(
 export function nativeCaptions(project: Project, fps = 30, range?: [number, number]) {
 	const { videoStyle: video, timeline, projectTranslation } = project.content;
 	const schedule = videoSchedule(project);
-	const subtitles = timeline.getRecitationTrack();
+	const subtitles = timeline.getSubtitleTrack();
 	const global = video.getStylesOfTarget('global');
 	const dim = global.findStyle('video-dimension')!.value as { width: number; height: number };
 	const ratio = dim.width / dim.height;
@@ -354,7 +373,10 @@ export function nativeCaptions(project: Project, fps = 30, range?: [number, numb
 			.filter((id) => video.doesTargetStyleExist(id))
 	];
 	const subs = (subtitles.clips as import('$lib/classes/Clip.svelte').Clip[])
-		.filter((c): c is Subtitle => c instanceof SubtitleClip || c instanceof PredefinedSubtitleClip)
+		.filter(
+			(c): c is Subtitle | SpeechClip =>
+				c instanceof SpeechClip || c instanceof SubtitleClip || c instanceof PredefinedSubtitleClip
+		)
 		.sort((a, b) => a.startTime - b.startTime);
 	const custom = timeline.tracks
 		.filter((t) => t.type === TrackType.CustomClip)
@@ -364,6 +386,10 @@ export function nativeCaptions(project: Project, fps = 30, range?: [number, numb
 	const { videoStartTime, videoEndTime } = project.projectEditorState.export;
 	const source: CaptionSource = {
 		project,
+		references:
+			project.kind === 'speech'
+				? speechReferences(subs.filter((clip): clip is SpeechClip => clip instanceof SpeechClip))
+				: undefined,
 		subtitles,
 		schedule,
 		custom,
@@ -383,7 +409,12 @@ export function nativeCaptions(project: Project, fps = 30, range?: [number, numb
 	};
 	const frames = [
 		...new Set(
-			[...targets, 'global']
+			[
+				...(project.kind === 'speech'
+					? targets.flatMap((id) => [id, id + '-quran', id + '-citation'])
+					: targets),
+				'global'
+			]
 				.flatMap((id) => video.getStylesOfTarget(id).getAllKeyframeTimes())
 				.concat(
 					custom.flatMap((c) =>

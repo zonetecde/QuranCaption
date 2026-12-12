@@ -435,10 +435,10 @@ it('publishes the second project kind through the same file adapter and orders s
 	expect(session.history.dirty).toBe(false);
 	expect(restored.document).toEqual(session.document);
 	expect(restored.document.content.timeline.tracks).toHaveLength(6);
-	expect(await store.detail(42)).toEqual(session.document.detail);
+	expect(await store.detail(42)).toEqual({...session.document.detail,kind:'test-talk'});
 	const otherKind = new ProjectStore(files, { ...talkCodec, kind: 'other' });
 	await expect(otherKind.delete(42)).rejects.toThrow('Invalid V4 project');
-	expect(await store.detail(42)).toEqual(session.document.detail);
+	expect(await store.detail(42)).toEqual({...session.document.detail,kind:'test-talk'});
 	const path = '/test/v4/talk/42.json';
 	expect(rename).toHaveBeenCalledWith(expect.stringMatching(/42\.json\..+\.tmp$/), path);
 	expect(JSON.parse(disk.get(path)!)).toEqual(restored.document);

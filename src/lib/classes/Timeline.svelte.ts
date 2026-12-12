@@ -1,4 +1,5 @@
-import { renderTrack, recitationTrack, selectTrack, validateTracks } from '$lib/core/tracks';
+import type { SpeechTrack } from './tracks/SpeechTrack.svelte';
+import { renderTrack, subtitleTrack, selectTrack, validateTracks } from '$lib/core/tracks';
 import type { Asset } from './Asset.svelte';
 import { AssetClip } from './Clip.svelte';
 import { Duration } from './Duration';
@@ -50,9 +51,14 @@ export class Timeline extends SerializableBase {
 		});
 	}
 
+	/** @returns {SubtitleTrack | SpeechTrack} Piste source des deux éditeurs. */
+	getSubtitleTrack(): SubtitleTrack | SpeechTrack {
+		return subtitleTrack(this.tracks) as SubtitleTrack | SpeechTrack;
+	}
+
 	/** @returns {SubtitleTrack} Source unique de la récitation et des traductions. */
 	getRecitationTrack(): SubtitleTrack {
-		return recitationTrack(this.tracks) as SubtitleTrack;
+		return this.getSubtitleTrack() as SubtitleTrack;
 	}
 
 	/**
@@ -82,7 +88,7 @@ export class Timeline extends SerializableBase {
 	 * @returns La première piste trouvée du type spécifié
 	 */
 	getFirstTrack(trackType: TrackType) {
-		if (trackType === TrackType.Subtitle) return this.getRecitationTrack();
+		if (trackType === TrackType.Subtitle) return this.getSubtitleTrack();
 		const track = this.tracks.find((t) => t.type === trackType);
 		if (!track) throw new Error('Track not found.');
 		return track;

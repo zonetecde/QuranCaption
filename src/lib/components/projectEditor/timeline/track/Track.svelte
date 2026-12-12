@@ -1,11 +1,15 @@
 <script lang="ts">
+	import type { TimedSubtitle } from '$lib/classes/tracks/subtitles/SubtitleVisualMergeService';
+	import { isTimedSubtitle, SpeechClip } from '$lib/classes/SpeechClip.svelte';
+	import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
+	import type { SubtitleVisualMergeTrack } from '$lib/classes/tracks/SubtitleVisualMergeTrack.svelte';
+
 	import { timeToPixels, pixelsToTime } from '$lib/editor/timelineGeometry';
 	import {
 		TrackType,
 		PredefinedSubtitleClip,
 		SubtitleClip as SubtitleClipModel,
-		type Track,
-		type SubtitleClip as SubtitleClipType
+		type Track
 	} from '$lib/classes';
 	import type { VisualMergeMode } from '$lib/classes/Clip.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
@@ -48,7 +52,7 @@
 	const showImageIconOnAllSubtitleClips = $derived(
 		track.clips.some(
 			(clip) =>
-				(clip instanceof SubtitleClipModel || clip instanceof PredefinedSubtitleClip) &&
+				(isTimedSubtitle(clip) || clip instanceof PredefinedSubtitleClip) &&
 				clip.hasAssociatedImage()
 		)
 	);
@@ -94,9 +98,9 @@
 		key: string;
 		leftPx: number;
 		action: 'merge' | 'split';
-		leftClip: SubtitleClipModel;
-		rightClip: SubtitleClipModel;
-		subtitlesToMerge: SubtitleClipModel[];
+		leftClip: TimedSubtitle;
+		rightClip: TimedSubtitle;
+		subtitlesToMerge: TimedSubtitle[];
 	};
 
 	let quickMergeContextMenu: ContextMenu | undefined = $state(undefined);
@@ -113,7 +117,7 @@
 			return [];
 		}
 
-		const subtitleTrack = track as SubtitleTrack;
+		const subtitleTrack = track as SubtitleVisualMergeTrack<TimedSubtitle>;
 		const pixelPerSecond = track.getPixelPerSecond();
 		const buttons: QuickMergeButtonCandidate[] = [];
 		const candidateIndexes = new Set<number>();
@@ -127,7 +131,7 @@
 			const leftClip = subtitleTrack.clips[clipIndex];
 			const rightClip = subtitleTrack.clips[clipIndex + 1];
 
-			if (!(leftClip instanceof SubtitleClipModel) || !(rightClip instanceof SubtitleClipModel)) {
+			if (!isTimedSubtitle(leftClip) || !isTimedSubtitle(rightClip)) {
 				continue;
 			}
 
@@ -181,31 +185,31 @@
 
 	/**
 	 * Applique un merge rapide entre clips adjacents depuis la couche portal.
-	 * @param {SubtitleClipModel[]} subtitlesToMerge Clips a merger.
+	 * @param {TimedSubtitle[]} subtitlesToMerge Clips a merger.
 	 * @param {MouseEvent} event Evenement du bouton.
 	 * @returns {void}
 	 */
-	function applyQuickMerge(subtitlesToMerge: SubtitleClipModel[], event: MouseEvent): void {
+	function applyQuickMerge(subtitlesToMerge: TimedSubtitle[], event: MouseEvent): void {
 		event.preventDefault();
 		event.stopPropagation();
-		(track as SubtitleTrack).applyVisualMerge(subtitlesToMerge, 'both');
+		(track as SubtitleVisualMergeTrack<TimedSubtitle>).applyVisualMerge(subtitlesToMerge, 'both');
 	}
 
 	/**
 	 * Coupe le merge visuel entre deux clips adjacents depuis la couche portal.
-	 * @param {SubtitleClipModel} leftClip Clip a gauche de la coupure.
-	 * @param {SubtitleClipModel} rightClip Clip a droite de la coupure.
+	 * @param {TimedSubtitle} leftClip Clip a gauche de la coupure.
+	 * @param {TimedSubtitle} rightClip Clip a droite de la coupure.
 	 * @param {MouseEvent} event Evenement du bouton.
 	 * @returns {void}
 	 */
 	function splitQuickMerge(
-		leftClip: SubtitleClipModel,
-		rightClip: SubtitleClipModel,
+		leftClip: TimedSubtitle,
+		rightClip: TimedSubtitle,
 		event: MouseEvent
 	): void {
 		event.preventDefault();
 		event.stopPropagation();
-		(track as SubtitleTrack).splitVisualMergeBetween(leftClip, rightClip);
+		(track as SubtitleVisualMergeTrack<TimedSubtitle>).splitVisualMergeBetween(leftClip, rightClip);
 	}
 
 	/**
@@ -229,7 +233,10 @@
 	 */
 	function applyQuickMergeWithMode(mode: VisualMergeMode): void {
 		if (!quickMergeContextTarget) return;
-		(track as SubtitleTrack).applyVisualMerge(quickMergeContextTarget.subtitlesToMerge, mode);
+		(track as SubtitleVisualMergeTrack<TimedSubtitle>).applyVisualMerge(
+			quickMergeContextTarget.subtitlesToMerge,
+			mode
+		);
 		quickMergeContextTarget = null;
 	}
 
@@ -252,6 +259,14 @@
 		event.stopPropagation();
 		onMoveDown();
 	}
+	/** Réunit les segments contigus dans la piste de discours. @returns {void} */
+	function applyPermanentQuickMerge(): void {
+		if (!quickMergeContextTarget || !(track instanceof SpeechTrack)) return;
+		const { leftClip, rightClip } = quickMergeContextTarget;
+		if (leftClip instanceof SpeechClip && rightClip instanceof SpeechClip)
+			track.mergeSubtitlesPermanently([leftClip, rightClip]);
+		quickMergeContextTarget = null;
+	}
 </script>
 
 <div
@@ -269,7 +284,9 @@
 		{#if !compact}<span class="text-[var(--text-secondary)] text-xs font-medium truncate"
 				>{track.getName()}</span
 			>{/if}
-		<div class="track-order-buttons ml-auto flex flex-col gap-0.5 opacity-0 [@media(any-pointer:coarse)]:opacity-100 transition-opacity">
+		<div
+			class="track-order-buttons ml-auto flex flex-col gap-0.5 opacity-0 [@media(any-pointer:coarse)]:opacity-100 transition-opacity"
+		>
 			{#if canMoveUp}
 				<button
 					class="track-order-button"
@@ -384,21 +401,21 @@
 				{#each visibleClips as { clip, clipIndex } (clip.id)}
 					{#if track.type === TrackType.Subtitle}
 						{@const nextIsSameVerse =
-							(track as SubtitleTrack).getSubtitleAfter(clipIndex)?.verse ===
-							(clip as SubtitleClipType).verse}
+							clip instanceof SubtitleClipModel &&
+							(track as SubtitleTrack).getSubtitleAfter(clipIndex)?.verse === clip.verse}
 						{@const previousIsSameVerse =
-							(track as SubtitleTrack).getSubtitleBefore(clipIndex)?.verse ===
-							(clip as SubtitleClipType).verse}
+							clip instanceof SubtitleClipModel &&
+							(track as SubtitleTrack).getSubtitleBefore(clipIndex)?.verse === clip.verse}
 						{@const isManualWbwClip =
 							globalState.shared.wbwEdit.active &&
-							clip instanceof SubtitleClipModel &&
+							isTimedSubtitle(clip) &&
 							globalState.shared.wbwEdit.clipId === clip.id}
 
 						{#if isManualWbwClip}
-							<WbwSubtitleClipEditor clip={track.clips[clipIndex] as SubtitleClipType} {track} />
+							<WbwSubtitleClipEditor clip={track.clips[clipIndex] as TimedSubtitle} {track} />
 						{:else}
 							<SubtitleClipComponent
-								bind:clip={track.clips[clipIndex] as SubtitleClipType}
+								bind:clip={track.clips[clipIndex] as TimedSubtitle}
 								{track}
 								{nextIsSameVerse}
 								{previousIsSameVerse}
@@ -463,6 +480,11 @@
 	<Item on:click={() => applyQuickMergeWithMode('both')}
 		><div class="btn-icon">{$LL.editor.mergeBoth()}</div></Item
 	>
+	{#if track instanceof SpeechTrack}
+		<Item on:click={applyPermanentQuickMerge}
+			><div class="btn-icon">{$LL.editor.mergePermanently()}</div></Item
+		>
+	{/if}
 </ContextMenu>
 
 <ContextMenu bind:this={pasteMenu}>

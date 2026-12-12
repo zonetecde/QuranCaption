@@ -2,6 +2,7 @@ import { WordTiming } from '$lib/core/WordTiming';
 import { canSplit, splitClip } from '$lib/core/tracks';
 import { getProjectSession } from '$lib/editor/projectSession';
 import {
+	type Clip,
 	ClipWithTranslation,
 	PredefinedSubtitleClip,
 	SilenceClip,
@@ -15,7 +16,7 @@ import { get } from 'svelte/store';
 import { scheduleWbwRealign } from '$lib/services/autoSegmentation/auto-realign.svelte';
 import type { Project } from '../Project.js';
 import { ProjectTranslation } from '../ProjectTranslation.svelte.js';
-import { Track } from './Track.svelte.js';
+import { SubtitleVisualMergeTrack } from './SubtitleVisualMergeTrack.svelte.js';
 import {
 	SubtitleContentFactory,
 	type SubtitleContentProperties
@@ -27,18 +28,10 @@ type SubtitleSplitOptions = {
 };
 
 /** Piste capable d'éditer, créer et découper les sous-titres. */
-export abstract class SubtitleSplitTrack extends Track {
-	/**
-	 * Dissocie un groupe dans la transaction de la piste, même hors éditeur.
-	 * @param {string} groupId Identifiant du groupe.
-	 * @returns {void}
-	 */
-	clearVisualGroup(groupId: string): void {
-		for (const clip of this.clips) {
-			if (clip instanceof SubtitleClip && clip.visualMergeGroupId === groupId) {
-				clip.clearVisualMerge();
-			}
-		}
+export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<SubtitleClip> {
+	/** @param {Clip} clip Segment candidat. @returns {boolean} Appartenance au modèle de récitation. */
+	protected isSegment(clip: Clip): clip is SubtitleClip {
+		return clip instanceof SubtitleClip;
 	}
 
 	/**

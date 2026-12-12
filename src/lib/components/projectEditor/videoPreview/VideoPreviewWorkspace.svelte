@@ -327,10 +327,13 @@
 
 		const player = globalState.getVideoPreviewState;
 		player.togglePlayPause = togglePlayPause;
+		player.setTemporaryPlaybackSpeed = setBoost;
 		player.playFrom = (positionMs) => nativePlayer?.playFrom(positionMs);
 		return () => {
 			player.playFrom = () => {};
 			player.togglePlayPause = () => {};
+			if (player.setTemporaryPlaybackSpeed === setBoost)
+				player.setTemporaryPlaybackSpeed = () => {};
 		};
 	});
 </script>

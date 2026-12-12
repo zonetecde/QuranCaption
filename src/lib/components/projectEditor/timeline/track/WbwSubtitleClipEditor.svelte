@@ -1,7 +1,8 @@
 <script lang="ts">
 	import LL from '$lib/i18n/i18n-svelte';
 	import { timeToPixels } from '$lib/editor/timelineGeometry';
-	import type { SubtitleClip, Track } from '$lib/classes';
+	import type { TimedSubtitle } from '$lib/classes/tracks/subtitles/SubtitleVisualMergeService';
+	import type { Track } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
 	import {
 		getSubtitleClipDurationSeconds,
@@ -11,7 +12,7 @@
 	import { createTimelineDrag } from '../timelineDrag';
 	const drag = createTimelineDrag();
 
-	let { clip, track }: { clip: SubtitleClip; track: Track } = $props();
+	let { clip, track }: { clip: TimedSubtitle; track: Track } = $props();
 
 	let clipElement: HTMLDivElement | null = $state(null);
 	let activeDragBoundaryIndex: number | null = $state(null);

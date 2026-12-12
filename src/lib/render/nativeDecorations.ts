@@ -1,3 +1,6 @@
+import SpeakersManager from '$lib/classes/Speaker';
+import type { SpeechClip } from '$lib/classes/SpeechClip.svelte';
+import type { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
 import { CustomImageClip } from '$lib/classes/Clip.svelte';
 import {
 	CustomTextClip,
@@ -26,7 +29,7 @@ import {
 /** Références de la scène, calculées une fois par page ou par export. */
 export type SceneSource = {
 	project: Project;
-	subtitles: SubtitleTrack;
+	subtitles: SubtitleTrack | SpeechTrack;
 	custom: CustomClip[];
 	bounds: VerseRange;
 	fade: number;
@@ -111,7 +114,7 @@ function verseRange(source: SceneSource, time: number) {
  * Traduit les décorations V3 en calques natifs dans le repère logique du projet.
  * @param {SceneSource} source Révision de la scène.
  * @param {number} time Temps absolu en millisecondes.
- * @param {SubtitleClip | PredefinedSubtitleClip | undefined} clip Sous-titre affiché.
+ * @param {SubtitleClip | PredefinedSubtitleClip | SpeechClip | undefined} clip Sous-titre affiché.
  * @param {number} width Largeur logique en pixels.
  * @param {number} _height Hauteur logique en pixels. Les ordonnées partent du centre.
  * @returns {Decoration[]} Calques avec leurs plages de visibilité et leur ordre V3.
@@ -119,7 +122,7 @@ function verseRange(source: SceneSource, time: number) {
 export function nativeDecorations(
 	source: SceneSource,
 	time: number,
-	clip: SubtitleClip | PredefinedSubtitleClip | undefined,
+	clip: SubtitleClip | PredefinedSubtitleClip | SpeechClip | undefined,
 	width: number,
 	_height: number
 ): Decoration[] {
@@ -166,7 +169,10 @@ export function nativeDecorations(
 			});
 	}
 
-	const reciter = RecitersManager.getReciterObject(project.detail.reciter);
+	const speech = project.kind === 'speech';
+	const reciter = speech
+		? SpeakersManager.getSpeakerObject(project.detail.speaker)
+		: RecitersManager.getReciterObject(project.detail.reciter);
 	const custom = source.custom.filter(
 		(c): c is CustomTextClip | CustomImageClip =>
 			c instanceof CustomTextClip || c instanceof CustomImageClip
@@ -179,7 +185,9 @@ export function nativeDecorations(
 		? 0
 		: clip instanceof SubtitleClip
 			? clip.surah
-			: source.subtitles.getCurrentSurah(time);
+			: 'getCurrentSurah' in source.subtitles
+				? source.subtitles.getCurrentSurah(time)
+				: 0;
 	const hasSurah = surah > 0 && surah <= 114;
 	const range = hasSurah ? source.bounds.getRangeForSurah(surah) : undefined;
 	const tags = range
@@ -201,7 +209,12 @@ export function nativeDecorations(
 		const id = `${kind}-name` as const;
 		const show = visible(`show-${id}`);
 		if (!show && !global.findStyle(`show-${id}`)?.keyframes.length) continue;
-		if (kind === 'surah' ? !hasSurah : reciter.latin === 'not set') continue;
+		if (
+			kind === 'surah'
+				? !hasSurah
+				: !reciter.latin || reciter.latin === 'not set' || reciter.latin === 'Unknown speaker'
+		)
+			continue;
 		const z = source.z(id);
 		const ranges = value(`${id}-always-show`)
 			? undefined
@@ -237,7 +250,9 @@ export function nativeDecorations(
 					: 'Surahs'
 				: fallback
 					? 'Hafs'
-					: 'Reciters';
+					: speech
+						? 'Speakers'
+						: 'Reciters';
 		const glyph =
 			kind === 'surah'
 				? String(surah).padStart(3, '0')

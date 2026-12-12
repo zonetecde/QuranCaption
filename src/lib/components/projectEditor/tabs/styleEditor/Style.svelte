@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { styleLabelId } from './styleDependencies';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { slide } from 'svelte/transition';
@@ -613,12 +614,18 @@
 		{/if}
 		<label
 			class="inline-flex origin-right scale-75 cursor-pointer select-none items-center"
-			title={getStyleName(style.id, get(LL))}
+			title={getStyleName(
+				styleLabelId(style.id, globalState.currentProject?.kind === 'speech'),
+				get(LL)
+			)}
 		>
 			<input
 				type="checkbox"
 				class="peer sr-only"
-				aria-label={getStyleName(style.id, get(LL))}
+				aria-label={getStyleName(
+					styleLabelId(style.id, globalState.currentProject?.kind === 'speech'),
+					get(LL)
+				)}
 				checked={Boolean(inputValue)}
 				indeterminate={isMixed()}
 				{disabled}
@@ -693,7 +700,12 @@
 					class={'material-icons-outlined text-secondary ' +
 						(showControl ? 'text-[18px]!' : 'text-[20px]!')}>{style.icon}</span
 				>
-				<span class="text-sm text-primary font-medium">{getStyleName(style.id, get(LL))}</span>
+				<span class="text-sm text-primary font-medium"
+					>{getStyleName(
+						styleLabelId(style.id, globalState.currentProject?.kind === 'speech'),
+						get(LL)
+					)}</span
+				>
 				<button
 					type="button"
 					class="style-info-trigger"
@@ -701,7 +713,10 @@
 						event.stopPropagation();
 						showStyleTooltip(event.currentTarget);
 					}}
-					aria-label={getStyleDescription(descriptionId ?? style.id, get(LL))}
+					aria-label={getStyleDescription(
+						styleLabelId(descriptionId ?? style.id, globalState.currentProject?.kind === 'speech'),
+						get(LL)
+					)}
 					onpointerenter={(event) => {
 						if (event.pointerType === 'mouse') showStyleTooltip(event.currentTarget);
 					}}
@@ -719,7 +734,10 @@
 					class="style-description-tooltip"
 					role="tooltip"
 				>
-					{getStyleDescription(descriptionId ?? style.id, get(LL))}
+					{getStyleDescription(
+						styleLabelId(descriptionId ?? style.id, globalState.currentProject?.kind === 'speech'),
+						get(LL)
+					)}
 				</div>
 			</div>
 			{#key selectedClipIds().length + JSON.stringify(inputValue)}
@@ -813,7 +831,13 @@
 				{#if !showControl || ['dimension', 'fade', 'composite', 'ayah-image', 'file', 'reciter', 'time-ranges'].includes(style.valueType) || style.id === 'video-clip-transition-duration'}
 					<p class="text-xs text-secondary mb-2 flex items-center gap-1">
 						<span class="material-icons-outlined text-[12px]">info</span>
-						{getStyleDescription(descriptionId ?? style.id, get(LL))}
+						{getStyleDescription(
+							styleLabelId(
+								descriptionId ?? style.id,
+								globalState.currentProject?.kind === 'speech'
+							),
+							get(LL)
+						)}
 					</p>
 				{/if}
 

@@ -1,3 +1,5 @@
+import type { TimedSubtitle } from '$lib/classes/tracks/subtitles/SubtitleVisualMergeService';
+import { isTimedSubtitle } from '$lib/classes/SpeechClip.svelte';
 import { globalState, type QuickTimelineEditorMode } from '$lib/runes/main.svelte';
 import { ProjectEditorTabs, SubtitleClip } from '$lib/classes';
 import { removeSubtitles, splitSubtitle } from '$lib/services/SubtitleActions';
@@ -31,7 +33,8 @@ export async function handleSplitSubtitle(forceExactCursor: boolean): Promise<vo
 	const selected = globalState.getStylesState.selectedSubtitles;
 	const clip = selected.length === 1 ? selected[0] : globalState.getSubtitleTrack.getCurrentClip();
 	await splitSubtitle(clip, {
-		forceExactCursor,
+		forceExactCursor: project.kind === 'speech' || forceExactCursor,
+		duplicateText: project.kind === 'speech' && forceExactCursor,
 		clearSelection: true,
 		editParts: project.projectEditorState.currentTab === ProjectEditorTabs.SubtitlesEditor
 	});
@@ -89,23 +92,23 @@ export function handleRefetchWbwTimestamps(): void {
 }
 
 /** Privilégie la sélection puis le curseur puis le dernier sous-titre.
- * @returns {SubtitleClip | null}
+ * @returns {TimedSubtitle | null}
  */
-function resolveQuickEditableSubtitleClip(): SubtitleClip | null {
+function resolveQuickEditableSubtitleClip(): TimedSubtitle | null {
 	if (!globalState.currentProject) return null;
 
 	const selectedSubtitles = globalState.getStylesState.selectedSubtitles;
-	if (selectedSubtitles.length === 1 && selectedSubtitles[0] instanceof SubtitleClip) {
+	if (selectedSubtitles.length === 1 && isTimedSubtitle(selectedSubtitles[0])) {
 		return selectedSubtitles[0];
 	}
 
 	const cursorPosition = globalState.getTimelineState.cursorPosition;
 	const clipUnderCursor = globalState.getSubtitleTrack.getCurrentClip(cursorPosition);
-	if (clipUnderCursor instanceof SubtitleClip) {
+	if (isTimedSubtitle(clipUnderCursor)) {
 		return clipUnderCursor;
 	}
 
-	return globalState.getSubtitleClips.at(-1) ?? null;
+	return globalState.getSubtitleTrack.clips.findLast(isTimedSubtitle) ?? null;
 }
 
 /** Ouvre la modification rapide du sous-titre.
@@ -134,7 +137,7 @@ export function handleOpenQuickWbwTimestampEditor(): void {
 export function openQuickEditorForSubtitleAtCursor(mode: QuickTimelineEditorMode): void {
 	const cursorPosition = globalState.getTimelineState.cursorPosition;
 	const clip = globalState.getSubtitleTrack.getCurrentClip(cursorPosition);
-	if (!(clip instanceof SubtitleClip)) return;
+	if (!isTimedSubtitle(clip)) return;
 
 	if (mode === 'translation') {
 		globalState.getTranslationsState.isTranslationWbwMappingMode = false;
@@ -152,7 +155,7 @@ export function handleQuickMergeAtCursor(timelineTracksDiv: HTMLElement | null):
 
 	const cursorPosition = globalState.getTimelineState.cursorPosition;
 	const currentClip = globalState.getSubtitleTrack.getCurrentClip(cursorPosition);
-	if (!(currentClip instanceof SubtitleClip)) return;
+	if (!isTimedSubtitle(currentClip)) return;
 
 	const buttons = Array.from(
 		timelineTracksDiv.querySelectorAll<HTMLButtonElement>('.timeline-quick-merge-button')

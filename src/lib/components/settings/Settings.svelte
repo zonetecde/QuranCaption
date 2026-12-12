@@ -1,4 +1,6 @@
 <script lang="ts">
+	import AiBatchSettings from './AiBatchSettings.svelte';
+	import TranscriptKeySettings from './TranscriptKeySettings.svelte';
 	import { modalSheet } from '$lib/services/modalSheet.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { isAndroid } from '$lib/platform/capabilities';
@@ -182,6 +184,12 @@
 			{ name: $LL.settings.notifications(), tab: SettingsTab.NOTIFICATIONS, icon: 'notifications' },
 			{ name: apiKeysCopy.apiKeys(), tab: SettingsTab.AI_KEY, icon: 'key' },
 			{
+				name: $LL.settings.transcriptKey(),
+				tab: SettingsTab.TRANSCRIPT_KEY,
+				icon: 'record_voice_over'
+			},
+			{ name: $LL.settings.aiBatches.title(), tab: SettingsTab.AI_BATCHES, icon: 'tune' },
+			{
 				name: quranFoundationCopy.quranFoundationIntegration(),
 				tab: SettingsTab.QURAN_FOUNDATION,
 				icon: 'menu_book'
@@ -269,7 +277,11 @@
 		</div>
 
 		<!-- Content -->
-		<div class:hidden={compact && menuOpen} class="min-h-0 p-4 lg:p-6 overflow-auto">
+		<div
+			data-settings-content
+			class:hidden={compact && menuOpen}
+			class="min-h-0 p-4 lg:p-6 overflow-auto"
+		>
 			{#if globalState.uiState.settingsTab === SettingsTab.USER_INTERFACE}
 				<div class="space-y-4">
 					<h3 class="text-lg font-medium text-primary">{interfaceCopy.userInterface()}</h3>
@@ -392,6 +404,10 @@
 				</div>
 			{:else if globalState.uiState.settingsTab === SettingsTab.AI_KEY}
 				<AiKeySettings />
+			{:else if globalState.uiState.settingsTab === SettingsTab.TRANSCRIPT_KEY}
+				<TranscriptKeySettings />
+			{:else if globalState.uiState.settingsTab === SettingsTab.AI_BATCHES}
+				<AiBatchSettings />
 			{:else if globalState.uiState.settingsTab === SettingsTab.QURAN_FOUNDATION}
 				<QuranIntegrationSettings />
 			{:else if globalState.uiState.settingsTab === SettingsTab.NOTIFICATIONS}

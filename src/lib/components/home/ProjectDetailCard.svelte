@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getSpeakerDisplayName } from '$lib/services/SpeakerLibrary';
 	import { ProjectDetail } from '$lib/classes';
 	import { ProjectService } from '$lib/services/ProjectService';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -223,7 +224,9 @@
 							dir="auto"
 							class="absolute bottom-3 start-1/2 max-w-[70%] -translate-x-1/2 truncate text-center text-sm font-semibold drop-shadow-[0_1px_3px_rgba(0,0,0,0.9)]"
 						>
-							{projectDetail.reciter}
+							{projectDetail.kind === 'speech'
+								? getSpeakerDisplayName(projectDetail.speaker)
+								: projectDetail.reciter}
 						</span>
 					{/if}
 					<span
@@ -291,17 +294,21 @@
 				</div>
 			</div>
 			<div class="flex items-center gap-x-1 text-xs text-[var(--text-secondary)] -mb-1.5">
-				{$LL.home.reciterLabel()}
+				{projectDetail.kind === 'speech' ? $LL.home.speakerLabel() : $LL.home.reciterLabel()}
 				<EditableText
-					text={$LL.home.projectReciterPlaceholder()}
+					text={projectDetail.kind === 'speech'
+						? $LL.home.projectSpeakerPlaceholder()
+						: $LL.home.projectReciterPlaceholder()}
 					bind:value={projectDetail.reciter}
-					maxLength={ProjectDetail.RECITER_MAX_LENGTH}
+					maxLength={projectDetail.kind === 'speech'
+						? ProjectDetail.SPEAKER_MAX_LENGTH
+						: ProjectDetail.RECITER_MAX_LENGTH}
 					placeholder={projectDetail.reciter}
 					textClasses="font-semibold"
 					action={async () => {
 						await ProjectService.saveDetail(projectDetail); // Sauvegarde le projet
 					}}
-					inputType="reciters"
+					inputType={projectDetail.kind === 'speech' ? 'speakers' : 'reciters'}
 				/>
 			</div>
 			{#if globalState.settings!.persistentUiState.projectCardView === 'list'}
@@ -313,10 +320,10 @@
 				{projectDetail.duration.getFormattedTime(false)}
 			</p>
 			<p class="text-xs text-[var(--text-secondary)] mb-3 verserange">
-				{$LL.home.versesLabel()}
-				<span class="font-medium text-[var(--text-primary)]"
-					>{projectDetail.verseRange.toString()}</span
-				>
+				{#if projectDetail.kind === 'speech'}{$LL.home.speech()}{:else}{$LL.home.versesLabel()}
+					<span class="font-medium text-[var(--text-primary)]"
+						>{projectDetail.verseRange.toString()}</span
+					>{/if}
 			</p>
 
 			<!-- Bouton discret pour basculer les détails -->
@@ -342,7 +349,11 @@
 				>
 					<div>
 						<div class="flex justify-between text-xs text-[var(--text-secondary)] mb-1">
-							<span>{$LL.home.captioning()}</span>
+							<span
+								>{projectDetail.kind === 'speech'
+									? $LL.editor.transcriptionProgress()
+									: $LL.home.captioning()}</span
+							>
 							<span class="font-medium text-[var(--text-primary)]"
 								>{projectDetail.percentageCaptioned}%</span
 							>

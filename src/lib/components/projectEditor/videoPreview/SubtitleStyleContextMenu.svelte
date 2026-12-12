@@ -49,7 +49,14 @@
 			const style = targetStyles.findStyle(styleId);
 			return style ? [style] : [];
 		});
-		const styleIds = target === 'arabic' ? [...sharedStyleIds, ...arabicStyleIds] : sharedStyleIds;
+		const styleIds: StyleName[] =
+			globalState.currentProject?.kind === 'speech'
+				? sharedStyleIds
+						.filter((id): boolean => id !== 'show-verse-number')
+						.concat(target === 'arabic' ? ['text-orientation', 'salawat-as-symbol'] : [])
+				: target === 'arabic'
+					? [...sharedStyleIds, ...arabicStyleIds]
+					: sharedStyleIds;
 		const styleEntries = styleIds.flatMap((styleId) => {
 			const style = targetStyles.findStyle(styleId);
 			if (!style) return [];

@@ -14,6 +14,7 @@ const trackAdapters = {
 const clipAdapters = new Map([
 	['Asset', 'AssetClip'],
 	['quran-verse', 'SubtitleClip'],
+	['speech-segment', 'SpeechClip'],
 	['Silence', 'SilenceClip'],
 	['Pre-defined Subtitle', 'PredefinedSubtitleClip'],
 	['Custom Text', 'CustomTextClip'],
@@ -64,13 +65,21 @@ function toProjectFile(project: Project): ProjectFile {
 	for (const track of content.timeline.tracks) {
 		for (const clip of track.clips) {
 			clip.duration = clip.endTime - clip.startTime;
-			if (clip.type === 'Subtitle') clip.type = 'quran-verse';
+			if (clip.type === 'Subtitle')
+				clip.type = project.kind === 'speech' ? 'speech-segment' : 'quran-verse';
 		}
 	}
 	return {
 		version: 4,
 		kind: project.kind,
-		detail: SerializableBase.data(project.detail) as ProjectFile['detail'],
+		detail: SerializableBase.data(
+			project.detail,
+			new Set(
+				project.kind === 'speech'
+					? ['kind', 'reciter', 'transcriptionProgress']
+					: ['kind', 'speaker', 'transcriptionProgress', 'audioLanguage']
+			)
+		) as ProjectFile['detail'],
 		content,
 		preferences: preferences(project.projectEditorState)
 	};
@@ -104,12 +113,17 @@ function hydrateProject(value: ProjectFile): Project {
 	const file = structuredClone(value);
 	prepareData(file);
 	for (const track of file.content.timeline.tracks) {
-		Object.assign(track, { __className: trackAdapters[track.type] });
+		Object.assign(track, {
+			__className:
+				file.kind === 'speech' && track.type === 'Subtitle'
+					? 'SpeechTrack'
+					: trackAdapters[track.type]
+		});
 		for (const clip of track.clips) {
 			const adapter = clipAdapters.get(clip.type);
 			if (!adapter) throw new TypeError('Unknown clip');
 			clip.__className = adapter;
-			if (clip.type === 'quran-verse') clip.type = 'Subtitle';
+			if (clip.type === 'quran-verse' || clip.type === 'speech-segment') clip.type = 'Subtitle';
 			if (clip.category) Object.assign(clip.category, { __className: 'Category' });
 			for (const translation of Object.values(clip.translations ?? {})) {
 				translation.__className =
@@ -122,7 +136,7 @@ function hydrateProject(value: ProjectFile): Project {
 		}
 	}
 	const project = Project.fromJSON<Project>({
-		detail: file.detail,
+		detail: { ...file.detail, kind: file.kind },
 		content: file.content,
 		projectEditorState: file.preferences
 	});
@@ -130,8 +144,8 @@ function hydrateProject(value: ProjectFile): Project {
 	return project;
 }
 
-export const recitationCodec: ProjectCodec<Project> = {
-	kind: 'recitation',
+export const editorCodec: ProjectCodec<Project> = {
+	kind: ['recitation', 'speech'],
 	encode: toProjectFile,
 	decode: hydrateProject,
 	session: getProjectSession
@@ -142,7 +156,7 @@ export const recitationCodec: ProjectCodec<Project> = {
  * @returns {ProjectFile} Document V4 validé.
  */
 export function encodeProject(project: Project): ProjectFile {
-	return readProjectFile(toProjectFile(project), recitationCodec.kind);
+	return readProjectFile(toProjectFile(project), editorCodec.kind);
 }
 
 /**
@@ -150,5 +164,5 @@ export function encodeProject(project: Project): ProjectFile {
  * @returns {Project} Projet indépendant après validation.
  */
 export function decodeProject(value: unknown): Project {
-	return hydrateProject(readProjectFile(value, recitationCodec.kind));
+	return hydrateProject(readProjectFile(value, editorCodec.kind));
 }

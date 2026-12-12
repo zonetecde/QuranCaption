@@ -7,7 +7,7 @@ import { readProjectFile } from '$lib/core/document';
 import {
 	assertRenderableTracks,
 	canSplit,
-	recitationTrack,
+	subtitleTrack,
 	selectTrack,
 	splitClip,
 	translationTracks
@@ -20,7 +20,7 @@ it('shares media, undo, persistence and translation links with a different proje
 	const tracks = a.document.content.timeline.tracks;
 	const text = selectTrack(tracks, 'CustomClip', 5).clips;
 	const citation = selectTrack(tracks, 'CustomClip', 6).clips;
-	expect(() => recitationTrack(tracks)).toThrow('Expected one recitation track');
+	expect(() => subtitleTrack(tracks)).toThrow('Expected one subtitle track');
 	expect(() => selectTrack(tracks, 'Audio')).toThrow('Ambiguous track');
 	expect(() => selectTrack(tracks, 'Video', 3)).toThrow('Track not found');
 	const voice = selectTrack(tracks, 'Audio', 4);

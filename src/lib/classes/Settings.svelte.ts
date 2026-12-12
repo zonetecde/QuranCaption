@@ -1,3 +1,9 @@
+import {
+	ANALYSIS_BATCH_SIZES,
+	TRANSLATION_BATCH_SIZES,
+	normalizeAiBatchSize
+} from '$lib/services/AiBatchSettings';
+import { isAIReasoningMode, type AIReasoningMode } from '$lib/services/AIReasoning';
 import { SerializableBase } from './misc/SerializableBase';
 import { writeTextFile, readTextFile, exists, copyFile, mkdir } from '@tauri-apps/plugin-fs';
 import { appDataDir, join } from '@tauri-apps/api/path';
@@ -43,9 +49,31 @@ export type StockMediaSettings = {
 	pixabayApiKey: string;
 };
 
+export type SpeechToTextSettings = {
+	provider: 'groq' | 'elevenlabs';
+	groqApiKey: string;
+	elevenLabsApiKey: string;
+	groqModel: string;
+	elevenLabsModel: string;
+	language: string;
+	containsArabicTerms: boolean;
+	transcribeInBatches: boolean;
+	transcriptionBatchSeconds: number;
+	maxWords: number;
+	maxDuration: number;
+	paddingBeforeMs: number;
+	paddingAfterMs: number;
+};
+
 export type PerformanceProfile = 'balanced' | 'max_quality';
 
+export type IslamicTermTranslationMode = 'translated' | 'both' | 'transliterated';
+
 export type AITranslationSettings = {
+	analysisBatchSize: number;
+	projectTranslationReasoningMode: AIReasoningMode;
+	projectTranslationBatchWords: number;
+	projectTranslationIslamicTerms: IslamicTermTranslationMode;
 	openAiApiKey: string;
 	textAiApiEndpoint: string;
 	advancedTrimModel: string;
@@ -79,6 +107,7 @@ export type SubtitleExportSettings = {
 	subtitleFormat: 'SRT' | 'VTT';
 	includedTarget: Record<string, boolean>;
 	exportVerseNumbers: Record<string, boolean>;
+	exportArabicAyahParentheses?: boolean;
 	arabicTextFormat: 'Plain' | 'V1' | 'V2';
 	customFileName: string;
 };
@@ -118,6 +147,7 @@ export default class Settings extends SerializableBase {
 		homeExplorerSelection: DEFAULT_HOME_EXPLORER_SELECTION as ExplorerSelection,
 		homeExplorerVisible: true,
 		showWaveforms: true,
+		transcriptFontSize: 16,
 		lastClosedUpdateModal: new Date(0).toISOString(),
 		lastClosedDonationPromptModal: new Date(0).toISOString(),
 		lastClosedDonationBanner: new Date(0).toISOString(),
@@ -182,6 +212,10 @@ export default class Settings extends SerializableBase {
 		textAiApiEndpoint: DEFAULT_TEXT_AI_ENDPOINT,
 		advancedTrimModel: 'gpt-5.4',
 		advancedTrimReasoningEffort: 'none',
+		projectTranslationReasoningMode: 'auto',
+		analysisBatchSize: 100,
+		projectTranslationBatchWords: 650,
+		projectTranslationIslamicTerms: 'both',
 		advancedAlsoAskReviewed: false,
 		aiBoldCustomNote: '',
 		aiWbwTranslationCustomNote: '',
@@ -191,6 +225,22 @@ export default class Settings extends SerializableBase {
 	stockMediaSettings = $state<StockMediaSettings>({
 		pexelsApiKey: '',
 		pixabayApiKey: ''
+	});
+
+	speechToTextSettings = $state<SpeechToTextSettings>({
+		provider: 'groq',
+		groqApiKey: '',
+		elevenLabsApiKey: '',
+		groqModel: 'whisper-large-v3',
+		elevenLabsModel: 'scribe_v2',
+		language: 'ar',
+		containsArabicTerms: false,
+		transcribeInBatches: false,
+		transcriptionBatchSeconds: 300,
+		maxWords: 8,
+		maxDuration: 6,
+		paddingBeforeMs: 500,
+		paddingAfterMs: 500
 	});
 
 	exportSettings = $state<ExportSettings>({ ...Settings.DEFAULT_EXPORT_SETTINGS });
@@ -716,6 +766,49 @@ export default class Settings extends SerializableBase {
 			settings.persistentUiState.language = 'en';
 			shouldSave = true;
 		}
+		const speechDefaults = new Settings().speechToTextSettings;
+		settings.speechToTextSettings = { ...speechDefaults, ...settings.speechToTextSettings };
+		for (const key of ['paddingBeforeMs', 'paddingAfterMs'] as const) {
+			if (
+				!Number.isSafeInteger(settings.speechToTextSettings[key]) ||
+				settings.speechToTextSettings[key] < 0
+			) {
+				settings.speechToTextSettings[key] = speechDefaults[key];
+				shouldSave = true;
+			}
+		}
+		const { transcriptFontSize } = settings.persistentUiState;
+		if (
+			!Number.isFinite(transcriptFontSize) ||
+			transcriptFontSize < 12 ||
+			transcriptFontSize > 32
+		) {
+			settings.persistentUiState.transcriptFontSize = 16;
+			shouldSave = true;
+		}
+		if (!isAIReasoningMode(settings.aiTranslationSettings.projectTranslationReasoningMode)) {
+			settings.aiTranslationSettings.projectTranslationReasoningMode = 'auto';
+			shouldSave = true;
+		}
+		for (const [key, sizes, fallback] of [
+			['analysisBatchSize', ANALYSIS_BATCH_SIZES, 100],
+			['projectTranslationBatchWords', TRANSLATION_BATCH_SIZES, 650]
+		] as const) {
+			const value = settings.aiTranslationSettings[key];
+			const normalized = normalizeAiBatchSize(value, sizes, fallback);
+			if (value !== normalized) {
+				settings.aiTranslationSettings[key] = normalized;
+				shouldSave = true;
+			}
+		}
+		if (
+			!['translated', 'both', 'transliterated'].includes(
+				settings.aiTranslationSettings.projectTranslationIslamicTerms
+			)
+		) {
+			settings.aiTranslationSettings.projectTranslationIslamicTerms = 'both';
+			shouldSave = true;
+		}
 		if (!settings.aiTranslationSettings.textAiApiEndpoint?.trim()) {
 			settings.aiTranslationSettings.textAiApiEndpoint = DEFAULT_TEXT_AI_ENDPOINT;
 			shouldSave = true;
@@ -893,6 +986,8 @@ export enum SettingsTab {
 	THEME = 'theme',
 	NOTIFICATIONS = 'notifications',
 	AI_KEY = 'ai-key',
+	AI_BATCHES = 'ai-batches',
+	TRANSCRIPT_KEY = 'transcript-key',
 	QURAN_FOUNDATION = 'quran-foundation',
 	DEFAULT_VALUES = 'default-values',
 	BACKUP = 'backup',

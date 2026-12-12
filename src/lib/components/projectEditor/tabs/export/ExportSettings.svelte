@@ -90,8 +90,15 @@
 		}
 	];
 
+	const availableChoices = $derived(
+		choices.filter(
+			({ id }) =>
+				(!isAndroid || id !== 'images') &&
+				(globalState.currentProject?.kind !== 'speech' || (id !== 'chapters' && id !== 'thumbnail'))
+		)
+	);
 	const selectedChoice = $derived(
-		isAndroid && globalState.getExportState.selectedChoice === 'images'
+		!availableChoices.some((choice) => choice.id === globalState.getExportState.selectedChoice)
 			? 'video'
 			: globalState.getExportState.selectedChoice
 	);
@@ -100,10 +107,7 @@
 	}
 
 	$effect(() => {
-		if (
-			globalState.getExportState.selectedChoice === 'thumbnail' &&
-			thumbnailTemplatesStatus === 'idle'
-		) {
+		if (selectedChoice === 'thumbnail' && thumbnailTemplatesStatus === 'idle') {
 			void loadThumbnailTemplates();
 		}
 	});
@@ -156,7 +160,7 @@
 			aria-label={$LL.export.exportType()}
 			tabindex="0"
 		>
-			{#each choices.filter((choice) => !isAndroid || choice.id !== 'images') as c (c.id)}
+			{#each availableChoices as c (c.id)}
 				<button
 					type="button"
 					role="radio"

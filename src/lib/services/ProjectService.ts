@@ -1,6 +1,7 @@
+import type { ProjectKind } from '$lib/classes/Project';
 import { getProjectSession } from '$lib/editor/projectSession';
 import { readProjectFile } from '$lib/core/document';
-import { decodeProject, encodeProject, recitationCodec } from '$lib/editor/projectFile';
+import { decodeProject, encodeProject, editorCodec } from '$lib/editor/projectFile';
 import { ProjectStore } from '$lib/core/ProjectStore';
 import { projectFiles } from '$lib/platform/atomicWrite';
 import { Project, ProjectContent, ProjectDetail, Utilities, VideoStyle } from '$lib/classes';
@@ -44,7 +45,9 @@ export function getProjectVideoDimensions(
 
 export interface CreateEmptyProjectOptions {
 	name: string;
-	reciter: string;
+	kind?: ProjectKind;
+	speaker?: string;
+	reciter?: string;
 	projectType?: ProjectType;
 	batchId?: number | null;
 	batchOrder?: number | null;
@@ -59,7 +62,8 @@ export interface CreateEmptyProjectOptions {
  */
 export function applyProjectCreationPreset(
 	content: ProjectContent,
-	videoDimensions: { width: number; height: number }
+	videoDimensions: { width: number; height: number },
+	kind: ProjectKind = 'recitation'
 ): void {
 	const dimensionStyle = content.videoStyle
 		.getStylesOfTarget('global')
@@ -69,9 +73,14 @@ export function applyProjectCreationPreset(
 	if (antiCollision) antiCollision.value = false;
 	const portrait = videoDimensions.width < videoDimensions.height;
 	for (const styles of content.videoStyle.styles) {
-		if (styles.target === 'arabic') applySubtitleCreationLayout(styles, 'arabic', portrait);
+		if (
+			styles.target === 'arabic' ||
+			(kind === 'speech' &&
+				(styles.target === 'arabic-quran' || styles.target === 'arabic-citation'))
+		)
+			applySubtitleCreationLayout(styles, 'arabic', portrait, kind);
 		else if (styles.target !== 'global')
-			applySubtitleCreationLayout(styles, 'translation', portrait);
+			applySubtitleCreationLayout(styles, 'translation', portrait, kind);
 	}
 }
 
@@ -168,7 +177,7 @@ export class ProjectService {
 	private static detailsLoadConcurrency = 16;
 	private static readonly store = new ProjectStore(
 		projectFiles(() => this.getProjectsFolderPath()),
-		recitationCodec
+		editorCodec
 	);
 
 	private static async mapWithConcurrency<T, R>(
@@ -238,18 +247,20 @@ export class ProjectService {
 		const project = new Project(
 			new ProjectDetail(
 				options.name.trim(),
-				options.reciter.trim(),
+				(options.kind === 'speech' ? options.speaker : options.reciter)?.trim() ?? '',
 				undefined,
 				undefined,
 				options.projectType ?? DEFAULT_PROJECT_TYPE,
 				options.batchId ?? null,
-				options.batchOrder ?? null
+				options.batchOrder ?? null,
+				options.kind
 			),
-			await ProjectContent.getDefaultProjectContent()
+			await ProjectContent.getDefaultProjectContent(options.kind)
 		);
 		applyProjectCreationPreset(
 			project.content,
-			options.videoDimensions ?? { width: 1920, height: 1080 }
+			options.videoDimensions ?? { width: 1920, height: 1080 },
+			project.kind
 		);
 		const projectsPath = await this.ensureFolder(this.projectsFolder);
 		while (await exists(await join(projectsPath, `${project.detail.id}.json`))) {
@@ -314,20 +325,22 @@ export class ProjectService {
 		const store = customFolder
 			? new ProjectStore(
 					projectFiles(() => this.ensureFolder(customFolder)),
-					recitationCodec
+					editorCodec
 				)
 			: this.store;
 		if (onlyDetail)
 			return new Project(ProjectDetail.fromJSON<ProjectDetail>(await store.detail(projectId)));
 		const project = await store.load(projectId);
 		if (customFolder) return project;
-		project.content.projectTranslation.correctHamidullah4437(project);
+		if (project.kind === 'recitation')
+			project.content.projectTranslation.correctHamidullah4437(project);
 
 		// Si le projet ne contient pas de styles vidéo, on initialise avec un style par défaut
 		if (Object.keys(project.content.videoStyle.styles).length === 0) {
 			// Si les styles ne sont pas définis, on initialise avec un style par défaut
 			project.content.videoStyle = await VideoStyle.getDefaultVideoStyle(
-				project.content.projectTranslation.addedTranslationEditions
+				project.content.projectTranslation.addedTranslationEditions,
+				project.kind
 			);
 		}
 
@@ -636,7 +649,7 @@ export class ProjectService {
 				source: filePath,
 				destination: assetsPath
 			});
-			const rawProject = readProjectFile(packageData?.project, recitationCodec.kind);
+			const rawProject = readProjectFile(packageData?.project, editorCodec.kind);
 			if (
 				!rawProject ||
 				typeof rawProject !== 'object' ||
@@ -918,7 +931,7 @@ export class ProjectService {
 		}
 
 		// Valider la version de toute l'archive avant d'importer ses lots.
-		for (const project of projects) readProjectFile(project, recitationCodec.kind);
+		for (const project of projects) readProjectFile(project, editorCodec.kind);
 		const projectsPath = await this.ensureFolder(this.projectsFolder);
 		const existingEntries = await readDir(projectsPath);
 		const existingIds = new Set<number>(

@@ -17,7 +17,9 @@
 						"basmala-scale",
 						"istiadha-style",
 						"istiadha-scale",
-						"text-direction"
+						"text-direction",
+						"salawat-as-symbol",
+						"text-orientation"
 					]
 				},
 				{
@@ -66,6 +68,27 @@
 				"css": "",
 				"tailwind": false,
 				"icon": "keyboard_return"
+			},
+			{
+				"id": "salawat-as-symbol",
+				"name": "Display salawat as ﷺ",
+				"description": "Display complete Arabic prayers on the Prophet as ﷺ without changing the source text or word timings.",
+				"value": false,
+				"valueType": "boolean",
+				"css": "",
+				"tailwind": false,
+				"icon": "text_format"
+			},
+			{
+				"id": "text-orientation",
+				"name": "Orientation",
+				"description": "Choose left-to-right (LTR) or right-to-left (RTL) subtitle text.",
+				"value": "rtl",
+				"valueType": "select",
+				"options": ["ltr", "rtl"],
+				"css": "",
+				"tailwind": false,
+				"icon": "format_textdirection_r_to_l"
 			},
 			{
 				"id": "text-direction",

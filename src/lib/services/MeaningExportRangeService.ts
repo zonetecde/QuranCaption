@@ -13,13 +13,11 @@ export type MeaningExportVerse = {
 
 export type MeaningExportRange = {
 	id: string;
-	startKey: string;
-	endKey: string;
 	startTime: number;
 	endTime: number;
 	durationMs: number;
 	exceedsMaxDuration: boolean;
-};
+} & ({ startKey: string; endKey: string } | { title: string; context: string });
 
 export type MeaningExportRangeValidationResult = {
 	ranges: MeaningExportRange[];

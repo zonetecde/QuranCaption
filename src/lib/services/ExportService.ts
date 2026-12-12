@@ -129,9 +129,12 @@ export default class ExportService {
 		const fileName = filePath.split(/[/\\]/).at(-1)!;
 		if (!options.allowOverwrite && (await exists(filePath))) throw new Error('EXPORT_FILE_EXISTS');
 
-		const subtitleClips = project.content.timeline
-			.getRecitationTrack()
-			.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip);
+		const subtitleClips =
+			project.kind === 'speech'
+				? []
+				: project.content.timeline
+						.getRecitationTrack()
+						.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip);
 		const verseCounts = Object.fromEntries(
 			Quran.surahs.map((surah) => [surah.id, surah.totalAyah])
 		);

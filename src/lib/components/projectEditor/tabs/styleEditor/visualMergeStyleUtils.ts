@@ -1,3 +1,5 @@
+import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
+import type { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
 import {
 	PredefinedSubtitleClip,
 	SubtitleClip,
@@ -7,17 +9,21 @@ import type { SubtitleTrack, VisualMergeSelection } from '$lib/classes/Track.sve
 
 /**
  * Retourne le mode merge actif si la selection correspond exactement a un groupe.
- * @param {Array<SubtitleClip | PredefinedSubtitleClip>} selectedSubtitles Selection courante.
+ * @param {Array<SubtitleClip | SpeechClip | PredefinedSubtitleClip>} selectedSubtitles Selection courante.
  * @param {SubtitleTrack} subtitleTrack Piste de sous-titres.
  * @returns {VisualMergeMode | null} Mode actif, sinon `null`.
  */
 export function getActiveVisualMergeMode(
-	selectedSubtitles: Array<SubtitleClip | PredefinedSubtitleClip>,
-	subtitleTrack: SubtitleTrack
+	selectedSubtitles: Array<SubtitleClip | SpeechClip | PredefinedSubtitleClip>,
+	subtitleTrack: SubtitleTrack | SpeechTrack
 ): VisualMergeMode | null {
 	if (selectedSubtitles.length === 0) return null;
 	const firstSelected = selectedSubtitles[0];
-	if (!(firstSelected instanceof SubtitleClip) || !firstSelected.visualMergeGroupId) return null;
+	if (
+		!(firstSelected instanceof SubtitleClip || firstSelected instanceof SpeechClip) ||
+		!firstSelected.visualMergeGroupId
+	)
+		return null;
 
 	const mergeGroup = subtitleTrack.getVisualMergeGroupForClipId(firstSelected.id);
 	if (!mergeGroup) return null;
@@ -32,17 +38,21 @@ export function getActiveVisualMergeMode(
 
 /**
  * Retourne l'identifiant du groupe merge actif.
- * @param {Array<SubtitleClip | PredefinedSubtitleClip>} selectedSubtitles Selection courante.
+ * @param {Array<SubtitleClip | SpeechClip | PredefinedSubtitleClip>} selectedSubtitles Selection courante.
  * @param {VisualMergeMode | null} activeMode Mode merge actif.
  * @returns {string | null} Id du groupe actif, sinon `null`.
  */
 export function getActiveVisualMergeGroupId(
-	selectedSubtitles: Array<SubtitleClip | PredefinedSubtitleClip>,
+	selectedSubtitles: Array<SubtitleClip | SpeechClip | PredefinedSubtitleClip>,
 	activeMode: VisualMergeMode | null
 ): string | null {
 	if (!activeMode || selectedSubtitles.length === 0) return null;
 	const firstSelected = selectedSubtitles[0];
-	if (!(firstSelected instanceof SubtitleClip) || !firstSelected.visualMergeGroupId) return null;
+	if (
+		!(firstSelected instanceof SubtitleClip || firstSelected instanceof SpeechClip) ||
+		!firstSelected.visualMergeGroupId
+	)
+		return null;
 	return firstSelected.visualMergeGroupId;
 }
 
@@ -53,8 +63,8 @@ export function getActiveVisualMergeGroupId(
  * @returns {boolean} `true` si l'arabe est mergeable.
  */
 export function canMergeArabicVisualModes(
-	mergeSelection: VisualMergeSelection | null,
-	subtitleTrack: SubtitleTrack
+	mergeSelection: VisualMergeSelection | VisualMergeSelection<SpeechClip> | null,
+	subtitleTrack: SubtitleTrack | SpeechTrack
 ): boolean {
 	if (!mergeSelection) return false;
 	return subtitleTrack.canUseArabicVisualMerge(mergeSelection.clips);

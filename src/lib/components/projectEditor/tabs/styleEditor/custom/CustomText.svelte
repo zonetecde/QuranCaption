@@ -4,6 +4,7 @@
 	import { SubtitleClip } from '$lib/classes/Clip.svelte';
 	import { Quran } from '$lib/classes/Quran';
 	import { VerseRange } from '$lib/classes/VerseRange.svelte';
+	import SpeakersManager from '$lib/classes/Speaker';
 	import RecitersManager from '$lib/classes/Reciter';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { onMount } from 'svelte';
@@ -53,7 +54,8 @@
 	 * @returns {string} Texte prêt à être affiché dans l'overlay.
 	 */
 	function formatCustomText(text: string): string {
-		const currentSurah = globalState.getSubtitleTrack.getCurrentSurah();
+		const speech = globalState.currentProject?.kind === 'speech';
+		const currentSurah = speech ? 0 : globalState.getRecitationTrack.getCurrentSurah();
 		const currentSubtitle = globalState.getSubtitleTrack.getCurrentSubtitleToDisplay();
 		const currentVerse =
 			currentSubtitle instanceof SubtitleClip ? currentSubtitle.verse : undefined;
@@ -62,9 +64,9 @@
 				? VerseRange.getExportVerseRange().getRangeForSurah(currentSurah)
 				: undefined;
 		const surah = Quran.surahs[currentSurah - 1];
-		const reciter = RecitersManager.getReciterObject(
-			globalState.currentProject?.detail.reciter ?? ''
-		);
+		const reciter = speech
+			? SpeakersManager.getSpeakerObject(globalState.currentProject!.detail.speaker)
+			: RecitersManager.getReciterObject(globalState.currentProject?.detail.reciter ?? '');
 		const editions =
 			globalState.currentProject?.content.projectTranslation.addedTranslationEditions ?? [];
 		const preferredTranslationLanguage = getPreferredSurahTranslationLanguage(editions);

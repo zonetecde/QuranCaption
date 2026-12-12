@@ -9,6 +9,8 @@ export type TranslationStatus =
 	| 'completed by default'
 	| 'automatically trimmed'
 	| 'ai trimmed'
+	| 'to translate'
+	| 'ai translated'
 	| 'to review'
 	| 'reviewed'
 	| 'ai error'
@@ -55,6 +57,16 @@ export type TranslationWbwRange = {
 	startUnitIndex: number;
 	endUnitIndex: number;
 };
+
+export type QuranTranslationSegment = {
+	reference: string;
+	startUnitIndex: number;
+	endUnitIndex: number;
+	isBruteForce: boolean;
+	manualText: string;
+};
+
+export type QuranTranslationSegments = Record<string, QuranTranslationSegment>;
 
 type TranslationTextToken = {
 	text: string;
@@ -143,7 +155,7 @@ const OPENING_PUNCTUATION_ONLY_TEXT_REGEX = /^[「『“‘（([【《〈]+$/u;
  * @param {string} system Système de chiffres cible.
  * @returns {string} Nombre avec les chiffres convertis.
  */
-function formatVerseNumberNumerals(value: number | string, system: string): string {
+export function formatVerseNumberNumerals(value: number | string, system: string): string {
 	const digits =
 		VERSE_NUMBER_NUMERAL_SYSTEMS[system] ?? VERSE_NUMBER_NUMERAL_SYSTEMS['Western Arabic'];
 	return value.toString().replace(/\d/g, (digit) => digits[Number(digit)] ?? digit);
@@ -659,6 +671,7 @@ export class Translation extends SerializableBase {
 
 	// Status
 	status: TranslationStatus = $state('undefined');
+	reviewReason = $state('');
 
 	// Type de la traduction
 	type: 'verse' | 'predefined' | 'other' = 'other';
@@ -671,6 +684,16 @@ export class Translation extends SerializableBase {
 
 	isStatusComplete(): boolean {
 		return COMPLETE_TRANSLATION_STATUSES.includes(this.status);
+	}
+
+	/**
+	 * Regroupe les statuts historiques dans les filtres de traduction.
+	 * @returns {'to translate' | 'to review' | 'ai translated' | 'reviewed'} Catégorie visible dans l'éditeur.
+	 */
+	getFilterStatus(): 'to translate' | 'to review' | 'ai translated' | 'reviewed' {
+		if (this.status === 'to review') return 'to review';
+		if (this.status === 'ai translated') return 'ai translated';
+		return this.isStatusComplete() ? 'reviewed' : 'to translate';
 	}
 
 	getText(_edition?: string, _subtitle?: SubtitleClip): string {
@@ -687,6 +710,7 @@ export class Translation extends SerializableBase {
 
 	updateStatus(status: TranslationStatus, edition: Edition) {
 		this.status = status;
+		if (status !== 'to review') this.reviewReason = '';
 
 		const project = globalState.currentProject!;
 		project.content.projectTranslation.updateProjectPercentage(project, edition);
@@ -708,6 +732,8 @@ export class VerseTranslation extends Translation {
 
 	// Ranges associant les mots arabes aux unités de traduction trim.
 	wbwRanges: TranslationWbwRange[] = $state([]);
+	quranSegments = $state<QuranTranslationSegments>({});
+	isStructuredTranslation = $state(false);
 
 	constructor(text: string, status: TranslationStatus) {
 		super(text, status);
@@ -736,6 +762,66 @@ export class VerseTranslation extends Translation {
 	 */
 	clearWbwRanges(): void {
 		this.wbwRanges = [];
+	}
+
+	/**
+	 * Retourne les réglages normalisés d'une occurrence Quran sans modifier l'état.
+	 * @param {string} occurrenceId Identifiant stable de l'ancre dans le sous-titre.
+	 * @param {string} reference Référence Quran sérialisée.
+	 * @param {number} lastUnitIndex Dernier index disponible dans la traduction de l'édition.
+	 * @returns {QuranTranslationSegment} Réglages normalisés de l'occurrence.
+	 */
+	getQuranSegment(
+		occurrenceId: string,
+		reference: string,
+		lastUnitIndex: number
+	): QuranTranslationSegment {
+		const maxUnitIndex = Math.max(0, lastUnitIndex);
+		const existing = this.quranSegments?.[occurrenceId];
+		if (existing && existing.reference === reference) {
+			const startUnitIndex = Math.max(0, Math.min(existing.startUnitIndex, maxUnitIndex));
+			return {
+				...existing,
+				startUnitIndex,
+				endUnitIndex: Math.max(startUnitIndex, Math.min(existing.endUnitIndex, maxUnitIndex))
+			};
+		}
+
+		return {
+			reference,
+			startUnitIndex: 0,
+			endUnitIndex: maxUnitIndex,
+			isBruteForce: false,
+			manualText: ''
+		};
+	}
+
+	/**
+	 * Retourne ou initialise les réglages d'une occurrence Quran structurée.
+	 * @param {string} occurrenceId Identifiant stable de l'ancre dans le sous-titre.
+	 * @param {string} reference Référence Quran sérialisée.
+	 * @param {number} lastUnitIndex Dernier index disponible dans la traduction de l'édition.
+	 * @returns {QuranTranslationSegment} Réglages persistants de l'occurrence.
+	 */
+	getOrCreateQuranSegment(
+		occurrenceId: string,
+		reference: string,
+		lastUnitIndex: number
+	): QuranTranslationSegment {
+		const normalized = this.getQuranSegment(occurrenceId, reference, lastUnitIndex);
+		const existing = this.quranSegments?.[occurrenceId];
+		if (existing && existing.reference === reference) {
+			if (existing.startUnitIndex !== normalized.startUnitIndex) {
+				existing.startUnitIndex = normalized.startUnitIndex;
+			}
+			if (existing.endUnitIndex !== normalized.endUnitIndex) {
+				existing.endUnitIndex = normalized.endUnitIndex;
+			}
+			return existing;
+		}
+
+		this.quranSegments = { ...(this.quranSegments ?? {}), [occurrenceId]: normalized };
+		return normalized;
 	}
 
 	/**

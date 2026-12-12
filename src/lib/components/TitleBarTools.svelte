@@ -237,59 +237,101 @@
 				<span class="material-icons text-lg text-accent">move_down</span>
 				{$LL.editor.shiftAllSubtitles()}
 			</button>
-			<details>
-				<summary
-					class="flex cursor-pointer items-center gap-3 px-4 py-2 text-start text-sm text-secondary"
+			{#if globalState.currentProject?.kind === 'speech'}
+				<button
+					class="w-full text-start px-4 py-2 text-sm text-secondary transition-colors flex items-center gap-3"
+					onclick={(event) => {
+						event.stopPropagation();
+						runAction(() => ModalManager.speechToTextModal());
+					}}
 				>
-					<span class="material-icons text-lg text-accent" aria-hidden="true">merge_type</span>
-					{$LL.tools.mergeAllSubtitles()}
-					<span class="material-icons ms-auto text-base" aria-hidden="true">expand_more</span>
-				</summary>
-				<div class="space-y-1 px-4 pb-2">
-					<select
-						class="w-full rounded border border-color bg-secondary px-2 py-1 text-xs text-secondary"
-						aria-label={$LL.tools.mergeVerseScope()}
-						bind:value={mergeAcrossVerses}
+					<span class="material-icons text-lg text-accent">mic</span>
+					{$LL.editor.speechToText.title()}
+				</button>
+				<button
+					class="w-full text-start px-4 py-2 text-sm text-secondary transition-colors flex items-center gap-3"
+					onclick={(event) => {
+						event.stopPropagation();
+						runAction(() => ModalManager.correctTranscriptionModal());
+					}}
+				>
+					<span class="material-icons text-lg text-accent">spellcheck</span>
+					{$LL.editor.subtitleCorrection.title()}
+				</button>
+				<button
+					class="w-full text-start px-4 py-2 text-sm text-secondary transition-colors flex items-center gap-3"
+					onclick={(event) => {
+						event.stopPropagation();
+						runAction(() => ModalManager.rearrangeSubtitlesModal());
+					}}
+				>
+					<span class="material-icons text-lg text-accent">reorder</span>
+					{$LL.editor.speechToText.rearrangeTitle()}
+				</button>
+				<button
+					class="w-full text-start px-4 py-2 text-sm text-secondary transition-colors flex items-center gap-3"
+					onclick={(event) => {
+						event.stopPropagation();
+						runAction(() => ModalManager.detectReferencesModal());
+					}}
+				>
+					<span class="material-icons text-lg text-accent">format_quote</span>
+					{$LL.editor.referenceDetection.title()}
+				</button>
+			{:else}
+				<details>
+					<summary
+						class="flex cursor-pointer items-center gap-3 px-4 py-2 text-start text-sm text-secondary"
 					>
-						<option value={false}>{$LL.tools.mergeSameVerse()}</option>
-						<option value={true}>{$LL.tools.mergeAcrossVerses()}</option>
-					</select>
-					{#each mergeModes as mode (mode)}
-						<button
-							type="button"
-							class="w-full rounded px-2 py-1 text-start text-sm text-secondary hover:bg-accent"
-							onclick={() => mergeAllSubtitles(mode)}
+						<span class="material-icons text-lg text-accent" aria-hidden="true">merge_type</span>
+						{$LL.tools.mergeAllSubtitles()}
+						<span class="material-icons ms-auto text-base" aria-hidden="true">expand_more</span>
+					</summary>
+					<div class="space-y-1 px-4 pb-2">
+						<select
+							class="w-full rounded border border-color bg-secondary px-2 py-1 text-xs text-secondary"
+							aria-label={$LL.tools.mergeVerseScope()}
+							bind:value={mergeAcrossVerses}
 						>
-							{mergeLabels[mode]}
-						</button>
-					{/each}
-				</div>
-			</details>
+							<option value={false}>{$LL.tools.mergeSameVerse()}</option>
+							<option value={true}>{$LL.tools.mergeAcrossVerses()}</option>
+						</select>
+						{#each mergeModes as mode (mode)}
+							<button
+								type="button"
+								class="w-full rounded px-2 py-1 text-start text-sm text-secondary hover:bg-accent"
+								onclick={() => mergeAllSubtitles(mode)}
+							>
+								{mergeLabels[mode]}
+							</button>
+						{/each}
+					</div>
+				</details>
 
-			<button
-				class="w-full text-start px-4 py-2 text-sm text-secondary transition-colors flex items-center gap-3"
-				onclick={(event) => {
-					event.stopPropagation();
-					runAction(() => {
-						void importSrtTranslation();
-					});
-				}}
-			>
-				<span class="material-icons text-lg text-accent">subtitles</span>
-				{$LL.tools.importSrtTranslation()}
-			</button>
+				<button
+					class="w-full text-start px-4 py-2 text-sm text-secondary transition-colors flex items-center gap-3"
+					onclick={(event) => {
+						event.stopPropagation();
+						runAction(() => {
+							void importSrtTranslation();
+						});
+					}}
+				>
+					<span class="material-icons text-lg text-accent">subtitles</span>
+					{$LL.tools.importSrtTranslation()}
+				</button>
 
-			<button
-				class="w-full text-start px-4 py-2 text-sm text-secondary transition-colors flex items-center gap-3"
-				onclick={(event) => {
-					event.stopPropagation();
-					runAction(() => ModalManager.hifzRepetitionModal());
-				}}
-			>
-				<span class="material-icons text-lg text-accent">repeat</span>
-				{$LL.editor.hifzRepetition()}
-			</button>
-
+				<button
+					class="w-full text-start px-4 py-2 text-sm text-secondary transition-colors flex items-center gap-3"
+					onclick={(event) => {
+						event.stopPropagation();
+						runAction(() => ModalManager.hifzRepetitionModal());
+					}}
+				>
+					<span class="material-icons text-lg text-accent">repeat</span>
+					{$LL.editor.hifzRepetition()}
+				</button>
+			{/if}
 			<button
 				class="w-full text-start px-4 py-2 text-sm text-secondary transition-colors flex items-center gap-3"
 				onclick={(event) => {
@@ -334,17 +376,18 @@
 				{Reflect.get($LL.tools, 'normalizeAudio')()}
 			</button>
 
-			<button
-				class="w-full text-start px-4 py-2 text-sm text-secondary transition-colors flex items-center gap-3"
-				onclick={(event) => {
-					event.stopPropagation();
-					runAction(() => ModalManager.verseRangeCropModal());
-				}}
-			>
-				<span class="material-icons text-lg text-accent">crop</span>
-				{$LL.tools.selectAyahRange()}
-			</button>
-
+			{#if globalState.currentProject?.kind === 'recitation'}
+				<button
+					class="w-full text-start px-4 py-2 text-sm text-secondary transition-colors flex items-center gap-3"
+					onclick={(event) => {
+						event.stopPropagation();
+						runAction(() => ModalManager.verseRangeCropModal());
+					}}
+				>
+					<span class="material-icons text-lg text-accent">crop</span>
+					{$LL.tools.selectAyahRange()}
+				</button>
+			{/if}
 			<button
 				class="w-full text-start px-4 py-2 text-sm text-secondary transition-colors flex items-center gap-3"
 				onclick={(event) => {

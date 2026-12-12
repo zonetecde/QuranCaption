@@ -1,9 +1,12 @@
+import type { TimedSubtitle } from '$lib/classes/tracks/subtitles/SubtitleVisualMergeService';
+import { isTimedSubtitle, SpeechClip } from '$lib/classes/SpeechClip.svelte';
 import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes';
 import { globalState } from '$lib/runes/main.svelte';
 
 export type SubtitleNavigationDirection = 'previous' | 'next';
 
-function getSubtitlePreviewStart(clip: SubtitleClip | PredefinedSubtitleClip): number {
+/** @param {TimedSubtitle | PredefinedSubtitleClip} clip Sous-titre cible. @returns {number} Instant après le fondu, en millisecondes. */
+function getSubtitlePreviewStart(clip: TimedSubtitle | PredefinedSubtitleClip): number {
 	const fadeDuration = globalState.getStyle('global', 'fade-duration').value as number;
 	const targetTime = clip.startTime + fadeDuration;
 	return Math.min(clip.endTime, Math.max(1, targetTime));
@@ -11,10 +14,10 @@ function getSubtitlePreviewStart(clip: SubtitleClip | PredefinedSubtitleClip): n
 
 /**
  * Déplace le curseur et la preview vers un sous-titre donné.
- * @param {SubtitleClip | PredefinedSubtitleClip} clip Sous-titre cible.
+ * @param {TimedSubtitle | PredefinedSubtitleClip} clip Sous-titre cible.
  * @returns {void}
  */
-export function goToSubtitleClip(clip: SubtitleClip | PredefinedSubtitleClip): void {
+export function goToSubtitleClip(clip: TimedSubtitle | PredefinedSubtitleClip): void {
 	const previewStart = getSubtitlePreviewStart(clip);
 	globalState.getTimelineState.cursorPosition = previewStart;
 	globalState.getTimelineState.movePreviewTo = previewStart;
@@ -27,6 +30,7 @@ export function goToSubtitleClip(clip: SubtitleClip | PredefinedSubtitleClip): v
  * @returns {SubtitleClip | null} Premier sous-titre correspondant, ou `null`.
  */
 export function findFirstSubtitleByVerseKey(verseKey: string): SubtitleClip | null {
+	if (globalState.currentProject?.kind === 'speech') return null;
 	const [surahRaw, verseRaw] = verseKey.split(':').map((part) => part.trim());
 	const surah = Number(surahRaw);
 	const verse = Number(verseRaw);
@@ -40,10 +44,11 @@ export function findFirstSubtitleByVerseKey(verseKey: string): SubtitleClip | nu
 
 /**
  * Retourne la clé lisible d'un sous-titre Quran.
- * @param {SubtitleClip} clip Sous-titre Quran.
- * @returns {string} Clé au format `sourate:verset`.
+ * @param {TimedSubtitle} clip Sous-titre à identifier.
+ * @returns {string} Texte du discours ou clé au format `sourate:verset`.
  */
-export function getSubtitleVerseKeyLabel(clip: SubtitleClip): string {
+export function getSubtitleVerseKeyLabel(clip: TimedSubtitle): string {
+	if (clip instanceof SpeechClip) return clip.text;
 	return clip.getVerseKey();
 }
 
@@ -56,7 +61,7 @@ export function goToAdjacentSubtitleFromCursor(direction: SubtitleNavigationDire
 	if (!subtitleTrack || subtitleTrack.clips.length === 0) return;
 
 	const clipUnderCursor = subtitleTrack.getCurrentClip(cursorPosition);
-	let targetClip: SubtitleClip | PredefinedSubtitleClip | null = null;
+	let targetClip: TimedSubtitle | PredefinedSubtitleClip | null = null;
 
 	if (clipUnderCursor) {
 		const currentIndex = subtitleTrack.clips.indexOf(clipUnderCursor);
@@ -66,8 +71,8 @@ export function goToAdjacentSubtitleFromCursor(direction: SubtitleNavigationDire
 				: subtitleTrack.getSubtitleAfter(currentIndex, true);
 	} else {
 		const subtitles = subtitleTrack.clips.filter(
-			(clip) => clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip
-		) as (SubtitleClip | PredefinedSubtitleClip)[];
+			(clip) => isTimedSubtitle(clip) || clip instanceof PredefinedSubtitleClip
+		) as (TimedSubtitle | PredefinedSubtitleClip)[];
 		const isPrevious = direction === 'previous';
 		const targetList = subtitles
 			.filter((clip) =>

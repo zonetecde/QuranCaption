@@ -5,7 +5,8 @@
 
 	const LL_ = get(LL);
 	import { ProjectEditorTabs } from '$lib/classes';
-	import type { SubtitleClip } from '$lib/classes';
+	import type { TimedSubtitle } from '$lib/classes/tracks/subtitles/SubtitleVisualMergeService';
+
 	import { globalState } from '$lib/runes/main.svelte';
 	import {
 		findFirstSubtitleByVerseKey,
@@ -26,7 +27,10 @@
 
 	const currentTab = $derived(() => globalState.currentProject?.projectEditorState.currentTab);
 	const isTranslationsTab = $derived(() => currentTab() === ProjectEditorTabs.Translations);
-	const subtitles = $derived(() => globalState.getSubtitleClips);
+	const speech = $derived(globalState.currentProject?.kind === 'speech');
+	const subtitles = $derived(() =>
+		speech ? globalState.getSpeechClips : globalState.getSubtitleClips
+	);
 	const currentSliderClip = $derived(() => subtitles()[sliderIndex] ?? null);
 	const versePlaceholder = $derived(() => `Verse key (${getProjectVerseBoundsPlaceholder()})`);
 
@@ -51,10 +55,10 @@
 
 	/**
 	 * Déplace le curseur vers un sous-titre et met à jour l'état UI associé.
-	 * @param {SubtitleClip} clip Sous-titre cible.
+	 * @param {TimedSubtitle} clip Sous-titre cible.
 	 * @returns {void}
 	 */
-	function jumpToSubtitle(clip: SubtitleClip): void {
+	function jumpToSubtitle(clip: TimedSubtitle): void {
 		goToSubtitleClip(clip);
 		sliderIndex = Math.max(
 			0,
@@ -96,10 +100,10 @@
 
 	/**
 	 * Demande au workspace de traductions de scroller vers un sous-titre.
-	 * @param {SubtitleClip} clip Sous-titre cible.
+	 * @param {TimedSubtitle} clip Sous-titre cible.
 	 * @returns {void}
 	 */
-	function scrollTranslationWorkspaceToSubtitle(clip: SubtitleClip): void {
+	function scrollTranslationWorkspaceToSubtitle(clip: TimedSubtitle): void {
 		showAllTranslationFilters();
 		globalState.getTranslationsState.searchQuery = '';
 		globalState.shared.translationScrollTargetClipId = clip.id;
@@ -126,7 +130,7 @@
 
 		if (isTranslationsTab()) {
 			showAllTranslationFilters();
-			if (searchMode === 'verse' && !isVerseKeySearch(trimmedQuery)) {
+			if (speech || (searchMode === 'verse' && !isVerseKeySearch(trimmedQuery))) {
 				searchMode = 'translation';
 			}
 			globalState.getTranslationsState.searchQuery = trimmedQuery;
@@ -140,7 +144,11 @@
 			return;
 		}
 
-		const targetClip = findFirstSubtitleByVerseKey(trimmedQuery);
+		const targetClip = speech
+			? subtitles().find((clip) =>
+					clip.text.toLocaleLowerCase().includes(trimmedQuery.toLocaleLowerCase())
+				)
+			: findFirstSubtitleByVerseKey(trimmedQuery);
 		if (!targetClip) {
 			resultMessage = LL_.editor.noSubtitleFallback();
 			return;
@@ -205,7 +213,9 @@
 				<div class="text-sm font-semibold text-primary">
 					{isTranslationsTab()
 						? $LL.editor.searchTranslationsLabel()
-						: $LL.editor.searchVerseLabel()}
+						: speech
+							? $LL.editor.transcriptText()
+							: $LL.editor.searchVerseLabel()}
 				</div>
 				{#if resultMessage}
 					<div class="truncate text-xs text-thirdly">{resultMessage}</div>
@@ -221,7 +231,7 @@
 			</button>
 		</div>
 
-		{#if isTranslationsTab()}
+		{#if isTranslationsTab() && !speech}
 			<div class="grid grid-cols-2 gap-1 rounded-lg border border-color bg-primary p-1">
 				<button
 					type="button"
@@ -256,9 +266,11 @@
 					class="w-full rounded-lg border border-color bg-primary py-2 ps-3 text-sm text-primary outline-none focus:border-[var(--accent-primary)] {query
 						? 'pe-9'
 						: 'pe-3'}"
-					placeholder={isTranslationsTab() && searchMode === 'translation'
+					placeholder={isTranslationsTab() && (speech || searchMode === 'translation')
 						? $LL.editor.searchTranslations()
-						: versePlaceholder()}
+						: speech
+							? $LL.editor.transcriptText()
+							: versePlaceholder()}
 				/>
 				{#if query}
 					<button

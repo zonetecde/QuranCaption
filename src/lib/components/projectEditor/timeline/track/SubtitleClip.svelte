@@ -1,4 +1,8 @@
 <script lang="ts">
+	import type { TimedSubtitle } from '$lib/classes/tracks/subtitles/SubtitleVisualMergeService';
+	import { isTimedSubtitle, SpeechClip } from '$lib/classes/SpeechClip.svelte';
+	import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
+
 	import { addSubtitlePreset, removeSubtitles, splitSubtitle } from '$lib/services/SubtitleActions';
 	import { createTimelineDrag, timelineTools } from '../timelineDrag';
 	const drag = createTimelineDrag();
@@ -33,6 +37,14 @@
 	} from '$lib/services/AutoSegmentation';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { getTimelineWbwWordLabel } from '$lib/services/WbwHelper';
+	import {
+		getTranscriptReferenceRenderParts,
+		translatedParts,
+		type TranscriptReferenceRenderPart
+	} from '$lib/render/transcriptReferences';
+	import { spaceStructuredTranslationMarkers } from '$lib/services/StructuredTranslationService';
+	import { prefetchTranscriptReferences } from '$lib/services/TranscriptReferenceService';
+	import { VerseTranslation } from '$lib/classes/Translation.svelte';
 	import { Quran } from '$lib/classes/Quran';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 
@@ -43,7 +55,7 @@
 		previousIsSameVerse = false,
 		showImageIconOnAllSubtitleClips = false
 	}: {
-		clip: SubtitleClip | PredefinedSubtitleClip;
+		clip: TimedSubtitle | PredefinedSubtitleClip;
 		track: Track;
 		nextIsSameVerse?: boolean;
 		previousIsSameVerse?: boolean;
@@ -68,7 +80,7 @@
 	});
 
 	const visualMergeGroup = $derived.by(() => {
-		if (!(clip instanceof SubtitleClip) || !clip.isVisuallyMerged()) return null;
+		if (!isTimedSubtitle(clip) || !clip.isVisuallyMerged()) return null;
 		return (track as SubtitleTrack).getVisualMergeGroupForClipId(clip.id);
 	});
 
@@ -107,7 +119,7 @@
 	});
 
 	const primaryReviewIssueCategory = $derived(
-		clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip
+		isTimedSubtitle(clip) || clip instanceof PredefinedSubtitleClip
 			? getClipPrimaryReviewIssueCategory(clip)
 			: null
 	);
@@ -166,8 +178,26 @@
 		};
 	});
 
+	// Les références ne sont jamais remplacées par leur texte dans le document.
+	let resolvedReferences = $state.raw<TranscriptReferenceRenderPart[] | null>(null);
+	$effect(() => {
+		resolvedReferences = null;
+		if (!(clip instanceof SpeechClip) || !clip.text.includes('{{')) return;
+		const text = spaceStructuredTranslationMarkers(clip.text);
+		let active = true;
+		/** Actualise la vue après chargement tant que ce segment reste affiché. @returns {void} */
+		const resolve = () => {
+			if (active) resolvedReferences = getTranscriptReferenceRenderParts(text, 'Uthmani', 'Hafs');
+		};
+		resolve();
+		void prefetchTranscriptReferences([text]).then(resolve, resolve);
+		return () => {
+			active = false;
+		};
+	});
+
 	const wordBoundaryMarkers = $derived(() => {
-		if (!isWbwTimestampClip(clip)) return [];
+		if (!(clip instanceof SpeechClip) && !isWbwTimestampClip(clip)) return [];
 		if ((clip.alignmentMetadata?.words.length ?? 0) === 0) return [];
 
 		const clipDurationMs = Math.max(1, clip.endTime - clip.startTime);
@@ -213,19 +243,21 @@
 					)
 				);
 				const words = point.shiftKey || tools?.transferWords;
-				isResizing = clip instanceof SubtitleClip && !words;
-				if (words && track instanceof SubtitleTrack) {
+				isResizing = isTimedSubtitle(clip) && !words;
+				if (words && (track instanceof SubtitleTrack || track instanceof SpeechTrack)) {
 					transfer ??= track.createWordBoundaryResize(clip.id, edge);
 					void transfer?.(time);
 				} else {
 					void transfer?.(null);
 					transfer = null;
-					if (track instanceof SubtitleTrack) track.resizeBoundary(clip, edge, time, 'drag');
+					if (track instanceof SubtitleTrack || track instanceof SpeechTrack)
+						track.resizeBoundary(clip, edge, time, 'drag');
 				}
 			},
 			end: () => {
 				isResizing = false;
 				void transfer?.(null);
+				if (track instanceof SpeechTrack) return;
 				if (clip.type !== 'Silence' && !(clip instanceof SubtitleClip)) {
 					clip.markAsManualEdit();
 					return;
@@ -248,8 +280,11 @@
 
 	function removeSubtitle(): void {
 		// Laisser le menu contextuel se fermer avant de retirer son élément.
+		const project = globalState.currentProject;
 		const id = clip.id;
-		setTimeout(() => removeSubtitles(id), 0);
+		setTimeout(() => {
+			if (project === globalState.currentProject) removeSubtitles(id);
+		}, 0);
 	}
 
 	function editStyle(): void {
@@ -285,7 +320,7 @@
 	function clipClicked(event?: MouseEvent) {
 		// Sélectionne le clip si on est dans la page de style
 		if (globalState.currentProject!.projectEditorState.currentTab !== 'Style') return;
-		if (!(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip)) return;
+		if (!(isTimedSubtitle(clip) || clip instanceof PredefinedSubtitleClip)) return;
 
 		ProjectHistoryManager.track('select subtitle style clip', () => {
 			const isMultiSelect = Boolean(event?.ctrlKey || event?.metaKey || tools?.multiple);
@@ -346,7 +381,7 @@
 	async function openQuickTimelineEditorFromContextMenu(
 		mode: QuickTimelineEditorMode
 	): Promise<void> {
-		if (!(clip instanceof SubtitleClip)) return;
+		if (!isTimedSubtitle(clip)) return;
 
 		// Ferme le menu avant d'afficher l'overlay pour éviter de garder le context menu ouvert.
 		currentMenu.set(null);
@@ -432,7 +467,7 @@
 	 * @returns {Promise<void>}
 	 */
 	async function unmergeVisualGroupFromContextMenu(): Promise<void> {
-		if (!(clip instanceof SubtitleClip) || !clip.visualMergeGroupId) return;
+		if (!isTimedSubtitle(clip) || !clip.visualMergeGroupId) return;
 
 		currentMenu.set(null);
 		await tick();
@@ -448,7 +483,7 @@
 	 * @returns {Promise<void>}
 	 */
 	async function splitSubtitleFromContextMenu(event: MouseEvent): Promise<void> {
-		if (!(clip instanceof SubtitleClip)) return;
+		if (!isTimedSubtitle(clip)) return;
 
 		await splitSubtitle(clip, { forceExactCursor: event.ctrlKey || event.metaKey });
 	}
@@ -457,6 +492,20 @@
 		currentMenu.set(null);
 	});
 </script>
+
+{#snippet transcriptParts(parts: TranscriptReferenceRenderPart[], original = false)}
+	{#each parts as part, index (index)}
+		<span
+			class:timeline-quran-reference={part.isQuran && !isSelected()}
+			class:timeline-quote-reference={part.isCitation && !isSelected()}
+			style={part.extraCss}
+		>
+			{original && part.isQuran
+				? part.text.replace('۝', '').replace(/\d/g, (digit) => '٠١٢٣٤٥٦٧٨٩'[Number(digit)])
+				: part.text}</span
+		>
+	{/each}
+{/snippet}
 
 <div
 	data-subtitle-id={clip.id}
@@ -556,25 +605,35 @@
 		<div class="absolute inset-0 z-5 flex px-2 py-2">
 			<div class="w-full h-full flex flex-col justify-center items-center gap-1">
 				<p
+					class:timeline-speech={clip instanceof SpeechClip}
 					class="arabic truncate leading-tight text-center min-h-5 max-w-full overflow-hidden mt-1"
 					class:text-[var(--text-primary)]={!isSelected()}
 					class:text-[var(--text-on-selection)]={isSelected()}
-					dir="rtl"
+					dir={clip instanceof SpeechClip ? 'auto' : 'rtl'}
 				>
-					{clip.text}
+					{#if resolvedReferences}{@render transcriptParts(
+							resolvedReferences,
+							true
+						)}{:else}{clip.text}{/if}
 				</p>
 
 				{#if Object.keys(clip.translations).length > 0}
 					<div class="w-full flex flex-col items-center gap-0.5 -mt-1">
 						{#each Object.entries(clip.translations) as [lang, translation] (lang)}
+							{@const parts =
+								clip instanceof SpeechClip &&
+								translation instanceof VerseTranslation &&
+								translation.isStructuredTranslation
+									? translatedParts(globalState.getProjectTranslation, clip, lang, translation)
+									: null}
 							<p
 								dir="auto"
 								class="text-[11px] sm:text-[12px] truncate w-full font-medium mx-auto my-auto text-center italic"
 								class:text-[var(--text-secondary)]={!isSelected()}
 								class:text-[var(--text-on-selection)]={isSelected()}
-								title={translation.text}
+								title={parts ? parts.map((part) => part.text).join(' ') : translation.text}
 							>
-								{translation.text}
+								{#if parts}{@render transcriptParts(parts)}{:else}{translation.text}{/if}
 							</p>
 						{/each}
 					</div>
@@ -685,7 +744,7 @@
 				>{$LL.editor.removeSubtitleContext()}
 			</div></Item
 		>
-		{#if clip.type === 'Subtitle' && canBookmarkWithQuran()}
+		{#if clip instanceof SubtitleClip && canBookmarkWithQuran()}
 			<Divider />
 			<Item
 				on:click={bookmarkVerseFromContextMenu}
@@ -739,6 +798,17 @@
 {/if}
 
 <style>
+	.timeline-speech {
+		font-family: 'Noto Sans Arabic', sans-serif;
+	}
+	.timeline-quran-reference {
+		color: #5eead4;
+		font-family: 'Hafs', sans-serif;
+	}
+	.timeline-quote-reference {
+		color: #fcd34d;
+	}
+
 	[data-predefined-type] {
 		--predefined-clip-tint: #70a7d6;
 		background-color: color-mix(in srgb, var(--predefined-clip-tint) 24%, transparent);

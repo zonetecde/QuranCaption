@@ -86,7 +86,7 @@
 	let currentVisualMergeGroup = $derived(() => {
 		const subtitle = currentSubtitle();
 		if (!(subtitle instanceof SubtitleClip)) return null;
-		return globalState.getSubtitleTrack.getVisualMergeGroupForClipId(subtitle.id);
+		return globalState.getRecitationTrack.getVisualMergeGroupForClipId(subtitle.id);
 	});
 
 	/** Durée de fondu configurée. */

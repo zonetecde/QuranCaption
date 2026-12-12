@@ -1,22 +1,19 @@
-import {
-	Clip,
-	PredefinedSubtitleClip,
-	SubtitleClip,
-	type VisualMergeMode
-} from '../../Clip.svelte.js';
+import { Clip, SubtitleClip, type VisualMergeMode } from '../../Clip.svelte.js';
 
-export type VisualMergeSelection = {
-	clips: SubtitleClip[];
+import type { SpeechClip } from '../../SpeechClip.svelte';
+export type TimedSubtitle = SubtitleClip | SpeechClip;
+export type VisualMergeSelection<T extends TimedSubtitle = SubtitleClip> = {
+	clips: T[];
 	startIndex: number;
 	endIndex: number;
 };
 
-export type VisualMergeGroup = {
+export type VisualMergeGroup<T extends TimedSubtitle = SubtitleClip> = {
 	groupId: string;
 	mode: VisualMergeMode;
-	clips: SubtitleClip[];
-	firstClip: SubtitleClip;
-	lastClip: SubtitleClip;
+	clips: T[];
+	firstClip: T;
+	lastClip: T;
 	startTime: number;
 	endTime: number;
 };
@@ -26,21 +23,21 @@ export class SubtitleVisualMergeService {
 	/**
 	 * Normalise une sélection selon l'ordre de la timeline et vérifie sa continuité.
 	 * @param {Clip[]} trackClips Clips présents sur la piste.
-	 * @param {Array<SubtitleClip | PredefinedSubtitleClip>} selection Sélection à contrôler.
+	 * @param {T[]} selection Sélection à contrôler.
 	 * @returns {VisualMergeSelection | null} Sélection normalisée ou `null` lorsqu'elle est invalide.
 	 */
-	static getSelection(
+	static getSelection<T extends TimedSubtitle>(
 		trackClips: Clip[],
-		selection: Array<SubtitleClip | PredefinedSubtitleClip>
-	): VisualMergeSelection | null {
-		if (selection.length <= 1 || !selection.every((clip) => clip instanceof SubtitleClip)) {
+		selection: T[]
+	): VisualMergeSelection<T> | null {
+		if (selection.length <= 1) {
 			return null;
 		}
 
 		const clipsWithIndexes = selection
 			.map((clip) => ({
 				clip,
-				index: trackClips.findIndex((trackClip) => trackClip.id === clip.id)
+				index: trackClips.indexOf(clip)
 			}))
 			.sort((left, right) => left.index - right.index);
 
@@ -71,19 +68,24 @@ export class SubtitleVisualMergeService {
 	 * Reconstruit le groupe de fusion visuelle auquel appartient un clip.
 	 * @param {Clip[]} trackClips Clips présents sur la piste.
 	 * @param {number} clipId Identifiant du clip recherché.
-	 * @returns {VisualMergeGroup | null} Groupe valide et contigu, ou `null`.
+	 * @param {(clip: Clip) => boolean} accepts Type de segment accepté sur cette piste.
+	 * @returns {VisualMergeGroup<T> | null} Groupe valide et contigu, ou `null`.
 	 */
-	static getGroupForClipId(trackClips: Clip[], clipId: number): VisualMergeGroup | null {
+	static getGroupForClipId<T extends TimedSubtitle>(
+		trackClips: Clip[],
+		clipId: number,
+		accepts: (clip: Clip) => clip is T
+	): VisualMergeGroup<T> | null {
 		const clip = trackClips.find((trackClip) => trackClip.id === clipId);
-		if (!(clip instanceof SubtitleClip) || !clip.visualMergeGroupId || !clip.visualMergeMode) {
+		if (!clip || !accepts(clip) || !clip.visualMergeGroupId || !clip.visualMergeMode) {
 			return null;
 		}
 
 		const mergedClips = trackClips
 			.map((trackClip, index) => ({ clip: trackClip, index }))
 			.filter(
-				(entry): entry is { clip: SubtitleClip; index: number } =>
-					entry.clip instanceof SubtitleClip &&
+				(entry): entry is { clip: T; index: number } =>
+					accepts(entry.clip) &&
 					entry.clip.visualMergeGroupId === clip.visualMergeGroupId &&
 					entry.clip.visualMergeMode === clip.visualMergeMode
 			);

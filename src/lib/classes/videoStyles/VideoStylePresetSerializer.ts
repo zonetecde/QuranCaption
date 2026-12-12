@@ -18,9 +18,15 @@ export class VideoStylePresetSerializer {
 		projectContent?: ProjectContent
 	): VideoStyleFileData {
 		const serialized = JSON.parse(JSON.stringify(videoStyle)) as Record<string, unknown> & {
-			styles: Array<{ overrides: Record<string, unknown> }>;
+			styles: Array<{
+				overrides: Record<string, unknown>;
+				overrideKeyframes?: Record<string, unknown>;
+			}>;
 		};
-		for (const style of serialized.styles) style.overrides = {};
+		for (const style of serialized.styles) {
+			style.overrides = {};
+			if (style.overrideKeyframes) style.overrideKeyframes = {};
+		}
 		return {
 			videoStyle: serialized,
 			overlayLayerOrder: projectContent

@@ -173,7 +173,7 @@ describe('Quran subtitle word boundary resizing', () => {
 				}))
 			};
 		}
-		track = globalState.getSubtitleTrack;
+		track = globalState.getRecitationTrack;
 		track.clips = [left, right];
 		ProjectHistoryManager.resetForCurrentProject();
 	});

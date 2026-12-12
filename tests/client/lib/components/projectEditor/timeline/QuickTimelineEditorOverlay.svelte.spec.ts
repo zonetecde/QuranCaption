@@ -64,10 +64,34 @@ vi.mock('$lib/services/SubtitleNavigation', () => ({
 	goToSubtitleClip: mocks.goToSubtitleClip
 }));
 vi.mock('$lib/services/WbwHelper', () => ({
+	moveManualWordByWordSelection: vi.fn(),
+	stampManualWordByWordCurrentWordAtCursor: vi.fn(),
 	enterManualWordByWordEdit: vi.fn(),
 	exitManualWordByWordEdit: vi.fn()
 }));
 
+vi.mock('$lib/classes/SpeechClip.svelte', () => ({
+	SpeechClip: class {},
+	isTimedSubtitle: (value: unknown) => value instanceof mocks.SubtitleClip
+}));
+vi.mock(
+	'$lib/components/projectEditor/tabs/speechSubtitles/TranscriptComposer.svelte',
+	async () => ({
+		default: (await import('../../../../stubs/EmptyComponent.svelte')).default
+	})
+);
+vi.mock(
+	'$lib/components/projectEditor/tabs/speechTranslations/workspace/ArabicText.svelte',
+	async () => ({
+		default: (await import('../../../../stubs/EmptyComponent.svelte')).default
+	})
+);
+vi.mock(
+	'$lib/components/projectEditor/tabs/speechTranslations/workspace/translation/Translation.svelte',
+	async () => ({
+		default: (await import('../../../../stubs/EmptyComponent.svelte')).default
+	})
+);
 vi.mock('$lib/components/projectEditor/selection/VersePicker.svelte', async () => ({
 	default: (await import('../../../../stubs/EmptyComponent.svelte')).default
 }));

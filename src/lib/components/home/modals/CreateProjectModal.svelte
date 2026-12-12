@@ -12,6 +12,8 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 	import AutocompleteInput from '$lib/components/misc/AutocompleteInput.svelte';
+	import SpeakersManager from '$lib/classes/Speaker';
+	import type { ProjectKind } from '$lib/classes/Project';
 	import RecitersManager from '$lib/classes/Reciter';
 	import { discordService } from '$lib/services/DiscordService';
 	import { AnalyticsService } from '$lib/services/AnalyticsService';
@@ -28,6 +30,9 @@
 
 	let name: string = $state('');
 	let reciter: string = $state('');
+	let speaker = $state('');
+	let kind = $state<ProjectKind>('recitation');
+	const kinds = ['recitation', 'speech'] as const;
 	let selectedVideoFormat = $state<VideoFormat>('landscape');
 	let selectedVideoQuality = $state<ProjectVideoQuality>('1080p');
 	let customVideoDimensions = $state({ width: 1920, height: 1080 });
@@ -111,18 +116,26 @@
 
 		// Vérifie que ni le nom ni le récitateur contiennent des chars interdit
 		// par windows pour les noms de fichiers
-		if (Utilities.isPathNotSafe(name) || Utilities.isPathNotSafe(reciter)) {
+		if (
+			Utilities.isPathNotSafe(name) ||
+			Utilities.isPathNotSafe(kind === 'speech' ? speaker : reciter)
+		) {
 			toast.error(get(LL).home.projectNameInvalidCharacters());
 			return;
 		}
 
 		const project = await ProjectService.createEmptyProject({
 			name,
+			kind,
+			speaker,
 			reciter,
 			projectType,
 			videoDimensions
 		});
-		AnalyticsService.trackProjectCreated(projectType, reciter.trim().length > 0);
+		AnalyticsService.trackProjectCreated(
+			projectType,
+			(kind === 'speech' ? speaker : reciter).trim().length > 0
+		);
 
 		// Ouvre le projet
 		globalState.currentProject = project;
@@ -137,7 +150,7 @@
 <div
 	use:modalSheet={close}
 	data-tour-id="create-project-modal"
-	class="bg-secondary border-color border rounded-2xl w-[700px] max-h-[90vh] shadow-2xl shadow-black flex flex-col relative"
+	class="bg-secondary border-color border rounded-2xl w-[700px] max-w-full max-h-[90dvh] shadow-2xl shadow-black flex flex-col relative"
 >
 	<div
 		class="bg-gradient-to-r from-accent to-bg-accent rounded-t-2xl p-4 lg:p-6 border-b border-color"
@@ -168,6 +181,26 @@
 	</div>
 	<!-- Content -->
 	<div class="min-h-0 flex-1 p-4 lg:p-8 space-y-5 lg:space-y-6 overflow-y-auto">
+		<div class="grid grid-cols-2 gap-2" role="group" aria-label={$LL.home.projectKind()}>
+			{#each kinds as value}
+				<button
+					type="button"
+					class="rounded-xl border p-3 text-start flex flex-col gap-1 {kind === value
+						? 'border-accent-primary bg-accent'
+						: 'border-color bg-bg-secondary'}"
+					aria-pressed={kind === value}
+					onclick={() => (kind = value)}
+				>
+					<span class="material-icons text-accent-primary"
+						>{value === 'speech' ? 'record_voice_over' : 'menu_book'}</span
+					>
+					<span class="text-sm font-semibold text-primary">{$LL.home[value]()}</span>
+					<span class="text-xs text-thirdly"
+						>{value === 'speech' ? $LL.home.speechHint() : $LL.home.recitationHint()}</span
+					>
+				</button>
+			{/each}
+		</div>
 		<!-- Project Name Field -->
 		<div class="space-y-2">
 			<label for="name" class="flex items-center gap-2 text-sm font-semibold text-primary">
@@ -181,7 +214,7 @@
 					type="text"
 					maxlength={ProjectDetail.NAME_MAX_LENGTH}
 					class="w-full pe-20"
-					placeholder={$LL.home.taraweehExample()}
+					placeholder={kind === 'speech' ? $LL.home.speechExample() : $LL.home.taraweehExample()}
 					autocomplete="off"
 					onkeydown={(event) => {
 						if (event.key === 'Enter') {
@@ -198,17 +231,31 @@
 		</div>
 		<!-- Reciter Field with Autocomplete -->
 		<div data-tour-hide-tooltip-on-focus style="position: relative; z-index: 1000;">
-			<AutocompleteInput
-				bind:value={reciter}
-				showEverything={display.compact}
-				suggestions={RecitersManager.getRecitersWithCustomOnes()}
-				placeholder={$LL.home.searchReciters()}
-				maxlength={ProjectDetail.RECITER_MAX_LENGTH}
-				icon="person"
-				labelIcon="record_voice_over"
-				label={$LL.home.reciter()}
-				onEnterPress={createProjectButtonClick}
-			/>
+			{#if kind === 'speech'}
+				<AutocompleteInput
+					bind:value={speaker}
+					showEverything={display.compact}
+					suggestions={SpeakersManager.getSpeakersWithCustomOnes()}
+					placeholder={$LL.home.searchSpeakers()}
+					maxlength={ProjectDetail.SPEAKER_MAX_LENGTH}
+					icon="person"
+					labelIcon="record_voice_over"
+					label={$LL.home.speaker()}
+					onEnterPress={createProjectButtonClick}
+				/>
+			{:else}
+				<AutocompleteInput
+					bind:value={reciter}
+					showEverything={display.compact}
+					suggestions={RecitersManager.getRecitersWithCustomOnes()}
+					placeholder={$LL.home.searchReciters()}
+					maxlength={ProjectDetail.RECITER_MAX_LENGTH}
+					icon="person"
+					labelIcon="record_voice_over"
+					label={$LL.home.reciter()}
+					onEnterPress={createProjectButtonClick}
+				/>
+			{/if}
 		</div>
 		<div data-tour-id="create-project-tour-anchor" aria-hidden="true"></div>
 
@@ -284,7 +331,7 @@
 		<div class="space-y-2">
 			<label for="project-type" class="flex items-center gap-2 text-sm font-semibold text-primary">
 				<span class="material-icons text-accent-primary text-base">folder_special</span>
-				{$LL.home.type()}
+				{$LL.home.projectCategory()}
 			</label>
 			<div class="relative">
 				<select

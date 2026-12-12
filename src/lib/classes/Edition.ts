@@ -9,6 +9,7 @@ export class Edition {
 		public comments: string,
 		public link: string,
 		public linkmin: string,
-		public showInTranslationsEditor: boolean = true
+		public showInTranslationsEditor: boolean = true,
+		public quranEdition?: Edition | null
 	) {}
 }

@@ -3,8 +3,16 @@ import { ProjectDetail } from './ProjectDetail.svelte';
 import { ProjectEditorState } from './ProjectEditorState.svelte';
 import { SerializableBase } from './misc/SerializableBase';
 
+export type ProjectKind = 'recitation' | 'speech';
+
 export class Project extends SerializableBase {
-	readonly kind = 'recitation';
+	static override __ignoredProperties = ['kind'] as const;
+
+	/** @returns {ProjectKind} Nature indépendante de la catégorie choisie par l'utilisateur. */
+	get kind(): ProjectKind {
+		return this.detail.kind;
+	}
+
 	detail: ProjectDetail;
 	content: ProjectContent;
 	projectEditorState: ProjectEditorState; // État de l'éditeur de projet
@@ -19,6 +27,13 @@ export class Project extends SerializableBase {
 		this.detail = detail;
 		this.content = content;
 		this.projectEditorState = new ProjectEditorState();
+		if (detail?.kind === 'speech')
+			this.projectEditorState.translationsEditor.filters = {
+				'to translate': true,
+				'to review': true,
+				'ai translated': true,
+				reviewed: true
+			};
 	}
 }
 

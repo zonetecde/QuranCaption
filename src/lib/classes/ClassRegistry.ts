@@ -1,3 +1,5 @@
+import { SpeechClip } from './SpeechClip.svelte';
+import { SpeechTrack } from './tracks/SpeechTrack.svelte';
 import { SerializableBase } from './misc/SerializableBase';
 import { Asset, Batch, Category, Style, StylesData, VerseRange, VideoStyle } from '.';
 import {
@@ -58,6 +60,8 @@ export function initializeClassRegistry() {
 	SerializableBase.registerClass('AssetTrack', AssetTrack);
 	SerializableBase.registerClass('SubtitleTrack', SubtitleTrack);
 	SerializableBase.registerClass('CustomTextTrack', CustomTextTrack);
+	SerializableBase.registerClass('SpeechTrack', SpeechTrack);
+	SerializableBase.registerClass('SpeechClip', SpeechClip);
 	SerializableBase.registerClass('SubtitleClip', SubtitleClip);
 	SerializableBase.registerClass('CustomClip', CustomClip);
 	SerializableBase.registerClass('CustomTextClip', CustomTextClip);

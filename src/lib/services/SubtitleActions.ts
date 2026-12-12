@@ -1,3 +1,4 @@
+import { isTimedSubtitle } from '$lib/classes/SpeechClip.svelte';
 import {
 	type Clip,
 	type PredefinedSubtitleType,
@@ -50,17 +51,19 @@ export async function setSubtitleBoundary(
 /**
  * Coupe le segment visé et, si demandé, prépare l'édition de ses deux parties.
  * @param {Clip | null} clip Segment choisi par la commande.
- * @param {{forceExactCursor: boolean, clearSelection?: boolean, editParts?: boolean}} options Comportement de la coupe.
+ * @param {{forceExactCursor: boolean, duplicateText?: boolean, clearSelection?: boolean, editParts?: boolean}} options Comportement de la coupe.
  * @returns {Promise<void>} Fin de la coupe et de l'actualisation de l'éditeur.
  */
 export async function splitSubtitle(
 	clip: Clip | null,
 	{
 		forceExactCursor,
+		duplicateText,
 		clearSelection,
 		editParts
 	}: {
 		forceExactCursor: boolean;
+		duplicateText?: boolean;
 		clearSelection?: boolean;
 		editParts?: boolean;
 	}
@@ -69,18 +72,19 @@ export async function splitSubtitle(
 	if (
 		!project ||
 		!(
-			clip instanceof SubtitleClip ||
+			isTimedSubtitle(clip) ||
 			clip instanceof PredefinedSubtitleClip ||
 			clip instanceof SilenceClip
 		)
 	)
 		return;
 	const track = globalState.getSubtitleTrack;
-	if (
-		!(await track.splitSubtitle(clip.id, { forceExactCursor })) ||
-		globalState.currentProject !== project
-	)
-		return;
+	if (!track.clips.includes(clip)) return;
+	const success =
+		project.kind === 'speech'
+			? await globalState.getSpeechTrack.splitSubtitle(clip.id, { forceExactCursor, duplicateText })
+			: await globalState.getRecitationTrack.splitSubtitle(clip.id, { forceExactCursor });
+	if (!success || globalState.currentProject !== project) return;
 
 	project.detail.updateVideoDetailAttributes(project.content.timeline);
 	if (clearSelection) globalState.getStylesState.clearSelection();
@@ -123,10 +127,12 @@ export function addSubtitlePreset(
 	beforeClipId?: number
 ): boolean {
 	const project = globalState.currentProject;
-	if (!project) return false;
+	if (!project || (project.kind === 'speech' && preset !== 'Silence')) return false;
 	const track = globalState.getSubtitleTrack;
 	const added =
-		preset === 'Silence' ? track.addSilence(beforeClipId) : track.addPredefinedSubtitle(preset);
+		preset === 'Silence'
+			? track.addSilence(beforeClipId)
+			: globalState.getRecitationTrack.addPredefinedSubtitle(preset);
 	if (added) project.detail.updateVideoDetailAttributes(project.content.timeline);
 	return added;
 }
@@ -145,9 +151,7 @@ export function finishSubtitleEdit(currentId: number): boolean {
 			? globalState.getSubtitleTrack.getClipById(pending)
 			: null;
 	editor.editSubtitle =
-		next instanceof SubtitleClip ||
-		next instanceof SilenceClip ||
-		next instanceof PredefinedSubtitleClip
+		isTimedSubtitle(next) || next instanceof SilenceClip || next instanceof PredefinedSubtitleClip
 			? next
 			: null;
 	return pending != null;
@@ -164,7 +168,7 @@ export function applySubtitlePreset(
 	preset: Exclude<PredefinedSubtitleType, 'Other'> | 'Silence'
 ): void {
 	ProjectHistoryManager.track('edit subtitle type', () => {
-		globalState.getSubtitleTrack.editSubtitleToSpecial(clip, preset);
+		globalState.getRecitationTrack.editSubtitleToSpecial(clip, preset);
 		finishSubtitleEdit(clip.id);
 	});
 }

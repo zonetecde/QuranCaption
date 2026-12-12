@@ -1,3 +1,4 @@
+import SpeakersManager from '$lib/classes/Speaker';
 import { ProjectTranslation } from '$lib/classes';
 import { Quran } from '$lib/classes/Quran';
 import RecitersManager from '$lib/classes/Reciter';
@@ -26,7 +27,12 @@ export const load = async () => {
 		AnalyticsService.trackAppOpened();
 	}
 	// Les deux surfaces de rendu doivent résoudre les mêmes noms dès la première image.
-	await Promise.all([Settings.load(), RecitersManager.loadReciters(), loadSurahNameTranslations()]);
+	await Promise.all([
+		Settings.load(),
+		RecitersManager.loadReciters(),
+		SpeakersManager.loadSpeakers(),
+		loadSurahNameTranslations()
+	]);
 };
 
 // Load all i18n locales at startup

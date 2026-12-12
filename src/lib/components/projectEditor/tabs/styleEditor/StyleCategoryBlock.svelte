@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { globalState } from '$lib/runes/main.svelte';
+	import { styleLabelId } from './styleDependencies';
 	import type { Category, Style } from '$lib/classes/VideoStyle.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
@@ -42,7 +44,12 @@
 >
 	<div class="style-category-heading">
 		<span class="material-icons-outlined text-[18px]! text-accent">{category.icon}</span>
-		<h4>{getStyleName(category.id, get(LL)) || category.name}</h4>
+		<h4>
+			{getStyleName(
+				styleLabelId(category.id, globalState.currentProject?.kind === 'speech'),
+				get(LL)
+			) || category.name}
+		</h4>
 		{#if headerStyle}
 			<div class="style-category-header-control">
 				<StyleComponent

@@ -119,54 +119,55 @@
 		</div>
 	</button>
 
-	<button
-		class={`w-full rounded-xl border px-3 py-3 text-start transition-all duration-200 ${
-			translationsEditorState().isTranslationWbwMappingMode
-				? 'border-[var(--accent-primary)] bg-[color-mix(in_srgb,var(--accent-primary)_12%,var(--bg-secondary))] text-primary'
-				: 'border-color bg-accent text-secondary hover:border-[var(--accent-primary)]/45 hover:text-primary'
-		}`}
-		onclick={() => toggleExclusiveMode('wbw')}
-	>
-		<div class="flex items-center justify-between gap-3">
-			<div>
-				<p class="text-sm font-semibold">{$LL.editor.translationWbwMapping()}</p>
-				<p class="text-xs mt-1 opacity-80">
-					{translationsEditorState().isTranslationWbwMappingMode
-						? $LL.common.enabled()
-						: $LL.common.disabled()}
-				</p>
-			</div>
-			<span class="material-icons text-lg">
-				{translationsEditorState().isTranslationWbwMappingMode ? 'link' : 'add_link'}
-			</span>
-		</div>
-	</button>
-
-	{#if translationsEditorState().isTranslationWbwMappingMode}
-		<div
-			class="rounded-xl border border-color bg-accent px-3 py-3 text-xs text-secondary leading-relaxed"
+	{#if globalState.currentProject?.kind === 'recitation'}
+		<button
+			class={`w-full rounded-xl border px-3 py-3 text-start transition-all duration-200 ${
+				translationsEditorState().isTranslationWbwMappingMode
+					? 'border-[var(--accent-primary)] bg-[color-mix(in_srgb,var(--accent-primary)_12%,var(--bg-secondary))] text-primary'
+					: 'border-color bg-accent text-secondary hover:border-[var(--accent-primary)]/45 hover:text-primary'
+			}`}
+			onclick={() => toggleExclusiveMode('wbw')}
 		>
-			{$LL.editor.translationWbwMappingDescription()}
-		</div>
+			<div class="flex items-center justify-between gap-3">
+				<div>
+					<p class="text-sm font-semibold">{$LL.editor.translationWbwMapping()}</p>
+					<p class="text-xs mt-1 opacity-80">
+						{translationsEditorState().isTranslationWbwMappingMode
+							? $LL.common.enabled()
+							: $LL.common.disabled()}
+					</p>
+				</div>
+				<span class="material-icons text-lg">
+					{translationsEditorState().isTranslationWbwMappingMode ? 'link' : 'add_link'}
+				</span>
+			</div>
+		</button>
 
-		<div class="rounded-xl border border-color bg-accent overflow-hidden">
-			<div class="px-4 py-4 border-b border-color bg-primary/40">
-				<div class="text-sm font-semibold text-primary">
-					{$LL.editor.aiWbwTranslationAssistant()}
+		{#if translationsEditorState().isTranslationWbwMappingMode}
+			<div
+				class="rounded-xl border border-color bg-accent px-3 py-3 text-xs text-secondary leading-relaxed"
+			>
+				{$LL.editor.translationWbwMappingDescription()}
+			</div>
+
+			<div class="rounded-xl border border-color bg-accent overflow-hidden">
+				<div class="px-4 py-4 border-b border-color bg-primary/40">
+					<div class="text-sm font-semibold text-primary">
+						{$LL.editor.aiWbwTranslationAssistant()}
+					</div>
+				</div>
+
+				<div class="space-y-4 p-4">
+					<button
+						class="w-full rounded-lg bg-[var(--accent-primary)] px-4 py-3 text-sm font-semibold text-black transition-all duration-200 hover:brightness-110"
+						onclick={() => void ModalManager.aiWbwTranslationModal()}
+					>
+						{$LL.editor.openAiWbwTranslationAssistant()}
+					</button>
 				</div>
 			</div>
-
-			<div class="space-y-4 p-4">
-				<button
-					class="w-full rounded-lg bg-[var(--accent-primary)] px-4 py-3 text-sm font-semibold text-black transition-all duration-200 hover:brightness-110"
-					onclick={() => void ModalManager.aiWbwTranslationModal()}
-				>
-					{$LL.editor.openAiWbwTranslationAssistant()}
-				</button>
-			</div>
-		</div>
+		{/if}
 	{/if}
-
 	{#if translationsEditorState().isInlineStyleMode}
 		<div class="space-y-2">
 			<p class="text-[11px] font-semibold uppercase tracking-[0.18em] text-thirdly">

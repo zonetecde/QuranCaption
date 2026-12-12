@@ -4,14 +4,18 @@
 	import { globalState } from '$lib/runes/main.svelte';
 	import { mouseDrag } from '$lib/services/verticalDrag';
 	import CompositeText from './CompositeText.svelte';
+	import SpeakersManager from '$lib/classes/Speaker';
 	import RecitersManager from '$lib/classes/Reciter';
 	import { getTimedOverlayOpacity } from '$lib/services/TimedOverlayVisibility';
 	import { getTimedOverlayRanges } from '$lib/services/TimedOverlayRanges';
 	import { resolveQuranTextTags } from '$lib/services/QuranTextTagResolver.svelte';
 	import { resolveStyleVisibilityOpacity } from '$lib/services/StyleVisualResolver';
 
+	const speech = $derived(globalState.currentProject?.kind === 'speech');
 	const reciter = $derived(() => {
-		return RecitersManager.getReciterObject(globalState.currentProject!.detail.reciter);
+		return speech
+			? SpeakersManager.getSpeakerObject(globalState.currentProject!.detail.speaker)
+			: RecitersManager.getReciterObject(globalState.currentProject!.detail.reciter);
 	});
 
 	const fadeDuration = $derived(() => {
@@ -78,7 +82,7 @@
 	});
 </script>
 
-{#if reciterNameSettings().show && reciter().latin !== 'not set' && timedReciterOpacity() > 0}
+{#if reciterNameSettings().show && reciter().latin !== 'not set' && reciter().latin !== 'Unknown speaker' && timedReciterOpacity() > 0}
 	<div
 		ondblclick={() => {
 			globalState.getVideoStyle.highlightCategory('global', 'reciter-name');
@@ -96,8 +100,9 @@
 	>
 		{#if reciter().number !== -1}
 			<p
-				class="reciters-font"
-				style={`opacity: ${reciter().number !== -1 ? reciterNameSettings().showArabic : 0} !important; font-size: ${reciterNameSettings().size}rem !important; ${globalState.getStyle('global', 'reciter-latin-text-style')!.generateCSSForComposite(globalState.getTimelineState.cursorPosition, fadeDuration())}; font-family: 'Reciters' !important;`}
+				class:speakers-font={speech}
+				class:reciters-font={!speech}
+				style={`opacity: ${reciter().number !== -1 ? reciterNameSettings().showArabic : 0} !important; font-size: ${reciterNameSettings().size}rem !important; ${globalState.getStyle('global', 'reciter-latin-text-style')!.generateCSSForComposite(globalState.getTimelineState.cursorPosition, fadeDuration())}; font-family: '${speech ? 'Speakers' : 'Reciters'}' !important;`}
 			>
 				<NativeTextEffects
 					css={globalState

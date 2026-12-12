@@ -76,7 +76,9 @@
 		[shortcuts.SPLIT_SUBTITLE(), () => actions.handleSplitSubtitle(false)],
 		[$labels.exactSplit(), () => actions.handleSplitSubtitle(true)],
 		[shortcuts.QUICK_MERGE_AT_CURSOR(), () => actions.handleQuickMergeAtCursor(tracks)],
-		[shortcuts.REFETCH_WBW_TIMESTAMPS(), actions.handleRefetchWbwTimestamps],
+		...(globalState.currentProject?.kind === 'speech'
+			? []
+			: [[shortcuts.REFETCH_WBW_TIMESTAMPS(), actions.handleRefetchWbwTimestamps] as const]),
 		[
 			shortcuts.EDIT_SUBTITLE_AT_CURSOR(),
 			() => actions.openQuickEditorForSubtitleAtCursor('subtitle')
@@ -165,7 +167,7 @@
 				/>{$labels.transferWords()}</label
 			>
 			<div class="grid grid-cols-2 text-sm">
-				{#each commands as [label, run]}
+				{#each commands as [label, run] (run)}
 					<button
 						class="min-h-12 text-start border-t border-color px-4 py-2"
 						onclick={() => {

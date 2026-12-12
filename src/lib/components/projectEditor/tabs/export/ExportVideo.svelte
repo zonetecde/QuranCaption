@@ -34,6 +34,10 @@
 		parseAiJsonResponse
 	} from '$lib/services/TextAIRequest';
 
+	import { display } from '$lib/runes/display.svelte';
+
+	const speech = $derived(globalState.currentProject?.kind === 'speech');
+	const speechCopy = $derived($LL.export.meaning);
 	type VideoCodec = 'h264' | 'h265';
 	type ExportRangeMode = 'time' | 'verse' | 'meaning';
 	type ExportVerseOption = {
@@ -111,13 +115,23 @@
 	let meaningRanges = $derived(globalState.getExportState.meaningRanges);
 	let selectedMeaningRangeId = $state<string | null>(null);
 	let selectedMeaningRangeIds = $state<string[]>([]);
+	const selectedRanges = $derived(
+		meaningRanges.filter((range) => selectedMeaningRangeIds.includes(range.id))
+	);
 	let meaningSkippedRangeCount = $state(0);
 	let meaningMissingVerseCount = $state(0);
 	let isGeneratingMeaningRanges = $state(false);
 	let exportReviewAcknowledged = $state(false);
 	let exportReviewCounts = $derived.by(() => {
-		const rangeStart = globalState.getExportState.videoStartTime;
-		const rangeEnd = globalState.getExportState.videoEndTime;
+		const intervals =
+			speech && globalState.getExportState.exportRangeMode === 'meaning'
+				? selectedRanges
+				: [
+						{
+							startTime: globalState.getExportState.videoStartTime,
+							endTime: globalState.getExportState.videoEndTime
+						}
+					];
 		const counts = { lowConfidence: 0, missingWords: 0, translations: 0 };
 		const visibleTranslationEditions = new Set(
 			globalState.getProjectTranslation.addedTranslationEditions
@@ -132,8 +146,9 @@
 		for (const clip of globalState.getSubtitleTrack.clips) {
 			if (
 				!(clip instanceof ClipWithTranslation) ||
-				clip.endTime <= rangeStart ||
-				clip.startTime >= rangeEnd
+				!intervals.some(
+					({ startTime, endTime }) => clip.endTime > startTime && clip.startTime < endTime
+				)
 			)
 				continue;
 
@@ -158,6 +173,7 @@
 	);
 	const exportVerses = $derived.by(() => {
 		const verses: ExportVerseOption[] = [];
+		if (speech) return verses;
 		const clips = [...globalState.getSubtitleClips].sort((a, b) => a.startTime - b.startTime);
 
 		for (const clip of clips) {
@@ -260,6 +276,16 @@
 	 */
 	async function generateMeaningRanges(): Promise<void> {
 		if (isGeneratingMeaningRanges) return;
+		if (speech) {
+			const previous = meaningRanges;
+			const sourceProject = globalState.currentProject;
+			await ModalManager.meaningExportModal();
+			if (sourceProject === globalState.currentProject && previous !== meaningRanges) {
+				selectedMeaningRangeId = null;
+				selectedMeaningRangeIds = [];
+			}
+			return;
+		}
 
 		const exportCopy = get(LL).export as unknown as MeaningExportCopy;
 		const manualCopy = (get(LL).editor as unknown as { manualAi: ManualAiCopy }).manualAi;
@@ -372,7 +398,7 @@
 	 * @returns {void}
 	 */
 	function selectMeaningRange(range: MeaningExportRange, event: MouseEvent): void {
-		const isMultiSelect = event.ctrlKey || event.metaKey;
+		const isMultiSelect = event.ctrlKey || event.metaKey || (speech && display.compact);
 		const isSelected = selectedMeaningRangeIds.includes(range.id);
 		let nextSelectedIds: string[];
 		let activeRange: MeaningExportRange | undefined;
@@ -409,24 +435,13 @@
 	 * @returns {Promise<void>} Promesse résolue après la mise en file des exports.
 	 */
 	async function startVideoExport(): Promise<void> {
-		if (
-			globalState.getExportState.exportRangeMode !== 'meaning' ||
-			selectedMeaningRangeIds.length < 2
-		) {
+		if (globalState.getExportState.exportRangeMode !== 'meaning' || selectedRanges.length < 2) {
 			await Exporter.exportVideo();
 			return;
 		}
 
 		const sourceProject = globalState.currentProject;
 		if (!sourceProject) return;
-
-		const selectedRanges = meaningRanges.filter((range) =>
-			selectedMeaningRangeIds.includes(range.id)
-		);
-		if (selectedRanges.length < 2) {
-			await Exporter.exportVideo();
-			return;
-		}
 
 		await Exporter.queueVideoRanges(sourceProject, selectedRanges);
 	}
@@ -679,6 +694,7 @@
 	 * @returns {string} Libellé de plage accompagné de sa durée en secondes.
 	 */
 	function formatMeaningRangeLabel(range: MeaningExportRange): string {
+		if ('title' in range) return range.title + ' (' + (range.durationMs / 1000).toFixed(1) + 's)';
 		const [startSurah] = range.startKey.split(':');
 		const [endSurah, endVerse] = range.endKey.split(':');
 		const rangeLabel =
@@ -710,7 +726,11 @@
 			<h4 class="text-base font-medium text-secondary mb-3">{$LL.export.exportRange()}</h4>
 
 			<div class="bg-accent rounded-lg p-4 border border-color">
-				<div class="mb-4 grid grid-cols-3 gap-1 rounded-lg border border-color bg-primary p-1">
+				<div
+					class="mb-4 grid {speech
+						? 'grid-cols-2'
+						: 'grid-cols-3'} gap-1 rounded-lg border border-color bg-primary p-1"
+				>
 					<button
 						type="button"
 						class="rounded-md px-3 py-2 text-sm font-semibold transition-colors {globalState
@@ -721,16 +741,16 @@
 					>
 						{rangeCopy.timeRangeMode()}
 					</button>
-					<button
-						type="button"
-						class="rounded-md px-3 py-2 text-sm font-semibold transition-colors {globalState
-							.getExportState.exportRangeMode === 'verse'
-							? 'bg-accent-primary text-[var(--text-on-accent)]'
-							: 'text-secondary hover:bg-accent hover:text-primary'}"
-						onclick={() => setExportRangeMode('verse')}
-					>
-						{rangeCopy.verseRangeMode()}
-					</button>
+					{#if !speech}<button
+							type="button"
+							class="rounded-md px-3 py-2 text-sm font-semibold transition-colors {globalState
+								.getExportState.exportRangeMode === 'verse'
+								? 'bg-accent-primary text-[var(--text-on-accent)]'
+								: 'text-secondary hover:bg-accent hover:text-primary'}"
+							onclick={() => setExportRangeMode('verse')}
+						>
+							{rangeCopy.verseRangeMode()}
+						</button>{/if}
 					<button
 						type="button"
 						class="rounded-md px-3 py-2 text-sm font-semibold transition-colors {globalState
@@ -739,7 +759,7 @@
 							: 'text-secondary hover:bg-accent hover:text-primary'}"
 						onclick={() => setExportRangeMode('meaning')}
 					>
-						{meaningCopy.meaningRangeMode()}
+						{speech ? speechCopy.mode() : meaningCopy.meaningRangeMode()}
 					</button>
 				</div>
 
@@ -756,58 +776,70 @@
 						/>
 					</div>
 				{:else if globalState.getExportState.exportRangeMode === 'meaning'}
-					<p class="text-thirdly mb-4 text-sm">{meaningCopy.meaningRangeDescription()}</p>
-					<div class="space-y-3">
-						<div class="flex items-center justify-between gap-3">
-							<label for="meaning-max-duration" class="text-sm text-secondary">
-								{meaningCopy.maxDuration()}
-							</label>
-							<input
-								id="meaning-max-duration"
-								type="number"
-								min="1"
-								step="1"
-								class="input h-10 w-28"
-								value={globalState.getExportState.meaningMaxDurationSeconds}
-								disabled={isGeneratingMeaningRanges}
-								onchange={(event) =>
-									setMeaningMaxDuration((event.currentTarget as HTMLInputElement).valueAsNumber)}
-							/>
-						</div>
-						<p class="text-thirdly text-xs">{meaningCopy.maxDurationDescription()}</p>
-						<label class="flex cursor-pointer items-start gap-2 text-sm text-secondary">
-							<input
-								type="checkbox"
-								class="mt-0.5"
-								checked={globalState.getExportState.includeAllMeaningVerses}
-								disabled={isGeneratingMeaningRanges}
-								onchange={(event) =>
-									setIncludeAllMeaningVerses((event.currentTarget as HTMLInputElement).checked)}
-							/>
-							<span>
-								<span class="block font-medium">{meaningCopy.includeAllMeaningVerses()}</span>
-								<span class="mt-0.5 block text-xs text-thirdly">
-									{meaningCopy.includeAllMeaningVersesDescription()}
-									<strong class="font-semibold text-secondary">
-										{meaningCopy.includeAllMeaningVersesRecommendation()}
-									</strong>
-								</span>
-							</span>
-						</label>
+					{#if speech}
+						<p class="mb-4 text-sm text-thirdly">{speechCopy.description()}</p>
 						<button
 							type="button"
-							class="inline-flex w-full items-center justify-center gap-2 rounded-md bg-accent-primary px-3 py-2 text-sm font-semibold text-[var(--text-on-accent)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-							disabled={isGeneratingMeaningRanges || globalState.getSubtitleClips.length === 0}
-							onclick={() => void generateMeaningRanges()}
+							class="btn-accent w-full px-4 py-2.5"
+							disabled={!globalState.getSpeechClips.length}
+							onclick={() => void generateMeaningRanges()}>{speechCopy.generate()}</button
 						>
-							{isGeneratingMeaningRanges
-								? meaningCopy.generatingMeaningRanges()
-								: meaningCopy.generateMeaningRanges()}
-						</button>
-					</div>
-
+						{#if meaningRanges.length && !display.compact}<p class="mt-2 text-xs text-thirdly">
+								{speechCopy.selectionHint()}
+							</p>{/if}
+					{:else}
+						<p class="text-thirdly mb-4 text-sm">{meaningCopy.meaningRangeDescription()}</p>
+						<div class="space-y-3">
+							<div class="flex items-center justify-between gap-3">
+								<label for="meaning-max-duration" class="text-sm text-secondary">
+									{meaningCopy.maxDuration()}
+								</label>
+								<input
+									id="meaning-max-duration"
+									type="number"
+									min="1"
+									step="1"
+									class="input h-10 w-28"
+									value={globalState.getExportState.meaningMaxDurationSeconds}
+									disabled={isGeneratingMeaningRanges}
+									onchange={(event) =>
+										setMeaningMaxDuration((event.currentTarget as HTMLInputElement).valueAsNumber)}
+								/>
+							</div>
+							<p class="text-thirdly text-xs">{meaningCopy.maxDurationDescription()}</p>
+							<label class="flex cursor-pointer items-start gap-2 text-sm text-secondary">
+								<input
+									type="checkbox"
+									class="mt-0.5"
+									checked={globalState.getExportState.includeAllMeaningVerses}
+									disabled={isGeneratingMeaningRanges}
+									onchange={(event) =>
+										setIncludeAllMeaningVerses((event.currentTarget as HTMLInputElement).checked)}
+								/>
+								<span>
+									<span class="block font-medium">{meaningCopy.includeAllMeaningVerses()}</span>
+									<span class="mt-0.5 block text-xs text-thirdly">
+										{meaningCopy.includeAllMeaningVersesDescription()}
+										<strong class="font-semibold text-secondary">
+											{meaningCopy.includeAllMeaningVersesRecommendation()}
+										</strong>
+									</span>
+								</span>
+							</label>
+							<button
+								type="button"
+								class="inline-flex w-full items-center justify-center gap-2 rounded-md bg-accent-primary px-3 py-2 text-sm font-semibold text-[var(--text-on-accent)] transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+								disabled={isGeneratingMeaningRanges || globalState.getSubtitleClips.length === 0}
+								onclick={() => void generateMeaningRanges()}
+							>
+								{isGeneratingMeaningRanges
+									? meaningCopy.generatingMeaningRanges()
+									: meaningCopy.generateMeaningRanges()}
+							</button>
+						</div>
+					{/if}
 					{#if meaningRanges.length > 0}
-						<div class="mt-4 grid grid-cols-3 gap-2">
+						<div class="mt-4 grid {speech ? 'grid-cols-1' : 'grid-cols-3'} gap-2">
 							{#each meaningRanges as range (range.id)}
 								<button
 									type="button"
@@ -822,11 +854,15 @@
 									onclick={(event) => selectMeaningRange(range, event)}
 								>
 									{formatMeaningRangeLabel(range)}
+									{#if 'context' in range}<span class="block text-thirdly">{range.context}</span
+										>{/if}
 								</button>
 							{/each}
 						</div>
 					{:else if !isGeneratingMeaningRanges}
-						<p class="mt-4 text-thirdly text-sm">{meaningCopy.meaningRangesEmpty()}</p>
+						<p class="mt-4 text-thirdly text-sm">
+							{speech ? speechCopy.empty() : meaningCopy.meaningRangesEmpty()}
+						</p>
 					{/if}
 
 					{#if meaningSkippedRangeCount > 0}
@@ -1378,12 +1414,16 @@
 		{/if}
 		<button
 			class="btn-accent px-6 py-1.5 lg:py-3 font-medium disabled:cursor-not-allowed disabled:opacity-50"
-			disabled={hasExportReviewIssues && !exportReviewAcknowledged}
+			disabled={(hasExportReviewIssues && !exportReviewAcknowledged) ||
+				(speech &&
+					globalState.getExportState.exportRangeMode === 'meaning' &&
+					!selectedRanges.length)}
 			onclick={() => void startVideoExport()}
 		>
-			{globalState.getExportState.exportRangeMode === 'meaning' &&
-			selectedMeaningRangeIds.length > 1
-				? meaningCopy.exportAll()
+			{globalState.getExportState.exportRangeMode === 'meaning' && selectedRanges.length > 1
+				? speech
+					? speechCopy.exportSelected()
+					: meaningCopy.exportAll()
 				: $LL.export.exportButton()}
 		</button>
 		<p class="hidden lg:block text-thirdly text-xs mt-2 text-center">

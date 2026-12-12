@@ -1,3 +1,5 @@
+import type { SpeechTrack } from './tracks/SpeechTrack.svelte';
+import type { ProjectKind } from './Project';
 import { SerializableBase } from './misc/SerializableBase';
 
 import type { Timeline } from './Timeline.svelte';
@@ -20,6 +22,27 @@ import { DEFAULT_EXPORT_FILE_NAME_FORMAT } from '$lib/constants/export';
 export class ProjectDetail extends SerializableBase {
 	static NAME_MAX_LENGTH: number = 150;
 	static RECITER_MAX_LENGTH: number = 35;
+	static SPEAKER_MAX_LENGTH = 50;
+	readonly kind: ProjectKind;
+	audioLanguage = $state('ar');
+
+	/** @returns {string} Nom de l'intervenant, partagé avec le classement par personne de la bibliothèque. */
+	get speaker(): string {
+		return this.reciter;
+	}
+	/** @param {string} value Nom affiché. @returns {void} */
+	set speaker(value: string) {
+		this.reciter = value;
+	}
+
+	/** @returns {number} Avancement de la transcription sur la piste de sous-titres. */
+	get transcriptionProgress(): number {
+		return this.percentageCaptioned;
+	}
+	/** @param {number} value Pourcentage à restaurer. @returns {void} */
+	set transcriptionProgress(value: number) {
+		this.percentageCaptioned = value;
+	}
 
 	id: number;
 
@@ -48,6 +71,7 @@ export class ProjectDetail extends SerializableBase {
 	 * @param projectType Type du projet
 	 * @param batchId Identifiant éventuel du batch parent
 	 * @param batchOrder Position éventuelle dans le batch parent
+	 * @param {ProjectKind} kind Nature indépendante de la catégorie du projet
 	 */
 	constructor(
 		name: string,
@@ -56,14 +80,16 @@ export class ProjectDetail extends SerializableBase {
 		updatedAt?: Date,
 		projectType: ProjectType = DEFAULT_PROJECT_TYPE,
 		batchId: number | null = null,
-		batchOrder: number | null = null
+		batchOrder: number | null = null,
+		kind: ProjectKind = 'recitation'
 	) {
 		super();
 
+		this.kind = kind;
 		this.id = Utilities.randomId();
 
 		this.name = $state(name);
-		this.reciter = $state(reciter || 'not set');
+		this.reciter = $state(reciter || (kind === 'speech' ? 'Unknown speaker' : 'not set'));
 		this.projectType = $state(normalizeProjectType(projectType));
 		this.createdAt = $state(createdAt || new Date());
 		this.updatedAt = $state(updatedAt || new Date());
@@ -93,7 +119,7 @@ export class ProjectDetail extends SerializableBase {
 	public updateVideoDetailAttributes(timeline: Timeline): void {
 		this.updateVideoDetailAttributesForTracks(
 			timeline.getMediaTrack(TrackType.Audio),
-			timeline.getRecitationTrack()
+			timeline.getSubtitleTrack()
 		);
 	}
 
@@ -110,12 +136,12 @@ export class ProjectDetail extends SerializableBase {
 	/**
 	 * Met à jour les détails vidéo depuis les pistes explicites d'un projet.
 	 * @param {AssetTrack} audioTrack Piste audio du projet.
-	 * @param {SubtitleTrack} subtitleTrack Piste de sous-titres du projet.
+	 * @param {SubtitleTrack | SpeechTrack} subtitleTrack Piste de sous-titres du projet.
 	 * @returns {void}
 	 */
 	public updateVideoDetailAttributesForTracks(
 		audioTrack: AssetTrack,
-		subtitleTrack: SubtitleTrack
+		subtitleTrack: SubtitleTrack | SpeechTrack
 	): void {
 		const totalDuration = audioTrack.getDuration().ms || 0;
 		const captionedDuration = subtitleTrack.getDuration().ms || 0;
@@ -123,6 +149,7 @@ export class ProjectDetail extends SerializableBase {
 		if (percentage >= 97) percentage = 100;
 		this.duration = new Duration(totalDuration);
 		this.percentageCaptioned = Math.floor(percentage);
+		if (this.kind === 'speech') return;
 		this.verseRange = VerseRange.getVerseRangeFromClips(
 			subtitleTrack.clips.filter((clip) => clip.type === 'Subtitle') as SubtitleClip[],
 			0,
@@ -174,6 +201,11 @@ export class ProjectDetail extends SerializableBase {
 			return sanitized;
 		}
 
+		if (this.kind === 'speech')
+			return (
+				this.name +
+				(this.speaker && this.speaker !== 'Unknown speaker' ? ' (' + this.speaker + ')' : '')
+			).replace(/[/\\:*?"<>|]/g, '_');
 		const verseRange = VerseRange.getVerseRangeFromClips(
 			subtitleClips,
 			exportState.videoStartTime,

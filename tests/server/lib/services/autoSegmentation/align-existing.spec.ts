@@ -335,7 +335,7 @@ describe('alignExistingSubtitles', () => {
 
 		ProjectHistoryManager.track('align existing subtitles', () =>
 			alignExistingSubtitles({
-				subtitleTrack: globalState.getSubtitleTrack,
+				subtitleTrack: globalState.getRecitationTrack,
 				segments: [makeSegment(1, 1, 5, [1, 2, 3, 4])],
 				segmentationSource: 'api',
 				projectTranslation: globalState.currentProject!.content.projectTranslation

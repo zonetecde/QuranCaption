@@ -183,11 +183,14 @@ function applyArabicStyleInvariants(
 	options: StyleMutationOptions,
 	value: Style['value']
 ): { handled: boolean; refreshPreview: boolean; showTajweedWarning: boolean } {
-	if (options.target !== 'arabic' || typeof value !== 'string') {
+	if (
+		(options.target !== 'arabic' && options.target !== 'arabic-quran') ||
+		typeof value !== 'string'
+	) {
 		return { handled: false, refreshPreview: false, showTajweedWarning: false };
 	}
 
-	const arabicStyles = options.videoStyle.getStylesOfTarget('arabic');
+	const arabicStyles = options.videoStyle.getStylesOfTarget(options.target);
 	if (options.style.id === 'riwayah') {
 		if (options.clipIds.length > 0) {
 			arabicStyles.setStyleForClips(options.clipIds, 'riwayah', value);

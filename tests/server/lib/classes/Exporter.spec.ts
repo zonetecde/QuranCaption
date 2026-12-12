@@ -728,7 +728,7 @@ describe('Subtitle JSON export', () => {
 		const clip = new SubtitleClip(250, 1250, 1, 2, 0, 1, 'verse', [], true, true);
 		const project = {
 			detail: { id: 42, name: 'Al-Fatiha', reciter: 'Reciter' },
-			content: { timeline: { getRecitationTrack: () => ({ clips: [clip] }) } }
+			content: { timeline: { getSubtitleTrack: () => ({ clips: [clip] }) } }
 		} as unknown as Project;
 
 		const generated = Exporter.generateSubtitlesJson(project);

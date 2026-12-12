@@ -1,8 +1,20 @@
+import { getSpeechTrack } from '$lib/editor/speech';
+import type { SpeechClip } from './SpeechClip.svelte';
+import {
+	type StructuredTranslationAnchor,
+	createStructuredTranslationSkeleton,
+	getStructuredTranslationDraft,
+	getUniqueQuranReferences,
+	spaceStructuredTranslationMarkers,
+	isCompleteQuranOnlySubtitle
+} from '$lib/services/StructuredTranslationService';
+
 import { globalState } from '$lib/runes/main.svelte';
-import type { Edition } from './Edition';
+import { Edition } from './Edition';
 import type { Project } from './Project';
 import {
 	canonicalizePredefinedSubtitleType,
+	ClipWithTranslation,
 	PredefinedSubtitleClip,
 	SubtitleClip
 } from './Clip.svelte';
@@ -411,12 +423,12 @@ export class ProjectTranslation extends SerializableBase {
 	updateProjectPercentage(project: Project, edition: Edition): void {
 		let total = 0;
 		let completed = 0;
-		for (const clip of project.content.timeline.getRecitationTrack().clips) {
-			if (!(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip)) continue;
+		for (const clip of project.content.timeline.getSubtitleTrack().clips) {
+			if (!(clip instanceof ClipWithTranslation)) continue;
 			const translation = clip.translations[edition.name];
 			if (!(translation instanceof VerseTranslation)) continue;
 			total++;
-			if (translation.isStatusComplete()) completed++;
+			if (translation.isStatusComplete() || translation.status === 'ai translated') completed++;
 		}
 		project.detail.translations[edition.author] = Math.floor(
 			total > 0 ? (completed / total) * 100 : 0
@@ -450,6 +462,192 @@ export class ProjectTranslation extends SerializableBase {
 		}
 	}
 
+	/**
+	 * Construit la clé stable utilisée pour une langue du projet.
+	 * @param {string} language Nom de la langue affichée.
+	 * @returns {string} Clé compatible avec les traductions et les styles vidéo.
+	 */
+	private getLanguageKey(language: string): string {
+		return `language-${language
+			.normalize('NFKD')
+			.replace(/\p{M}/gu, '')
+			.toLowerCase()
+			.replace(/[^\p{L}\p{N}]+/gu, '-')
+			.replace(/^-|-$/g, '')}`;
+	}
+
+	/**
+	 * Crée une traduction libre initiale pour un texte de sous-titre.
+	 * @param {string} sourceText Texte arabe contenant éventuellement des ancres.
+	 * @returns {VerseTranslation} Traduction structurée prête à être éditée.
+	 */
+	createTranslationForText(sourceText: string): VerseTranslation {
+		const translation = new VerseTranslation(
+			createStructuredTranslationSkeleton(sourceText),
+			isCompleteQuranOnlySubtitle(sourceText) ? 'completed by default' : 'to translate'
+		);
+		translation.isStructuredTranslation = true;
+		translation.isBruteForce = true;
+		return translation;
+	}
+
+	/**
+	 * Crée les traductions manquantes d'un nouveau sous-titre pour toutes les langues du projet.
+	 * @param {string} sourceText Texte du nouveau sous-titre.
+	 * @returns {{ [key: string]: VerseTranslation }} Traductions indexées par langue.
+	 */
+	createTranslationsForSubtitleText(sourceText: string): { [key: string]: VerseTranslation } {
+		return Object.fromEntries(
+			this.addedTranslationEditions.map((language) => [
+				language.name,
+				this.createTranslationForText(sourceText)
+			])
+		);
+	}
+
+	/**
+	 * Charge les versets de la langue avant de toucher aux segments ou à leurs styles.
+	 * @param {Project} project Projet de transcription.
+	 * @param {string} language Nom de la langue.
+	 * @param {Edition} quranEdition Édition choisie pour les citations.
+	 * @param {RequestOptions} options Annulation et validité de l'éditeur.
+	 * @param {boolean} reset Réinitialiser une langue déjà présente.
+	 * @returns {Promise<Edition | null>} Langue installée ou résultat périmé.
+	 */
+	async addLanguage(
+		project: Project,
+		language: string,
+		quranEdition: Edition,
+		options: RequestOptions = {},
+		reset = false
+	): Promise<Edition | null> {
+		if (project.content.projectTranslation !== this || project.kind !== 'speech') return null;
+		const existing = this.addedTranslationEditions.find((entry) => entry.language === language);
+		if (existing && !reset) return existing;
+		const { history } = getProjectSession(project);
+		const valid = history.checkpoint();
+		const name = existing?.name ?? this.getLanguageKey(language);
+		const edition =
+			existing ??
+			new Edition(
+				name,
+				name,
+				language,
+				language,
+				quranEdition.direction,
+				'project-language',
+				'',
+				'',
+				'',
+				true,
+				quranEdition
+			);
+		const clips = getSpeechTrack(project).clips.filter(
+			(clip): clip is SpeechClip => clip.type === 'Subtitle'
+		);
+		const downloaded: Record<string, string> = {};
+		for (const reference of getUniqueQuranReferences(clips.map((clip) => clip.text))) {
+			if (!valid()) return null;
+			checkRequest(options);
+			const { surah, verse } = reference;
+			const translation = await this.downloadVerseTranslation(
+				quranEdition,
+				surah,
+				verse,
+				fetchSurah,
+				options
+			);
+			if (translation && translation !== this.TEXT_NO_TRANSLATION_AVAILABLE)
+				downloaded[surah + ':' + verse] = translation;
+		}
+		const styles = existing
+			? []
+			: await project.content.videoStyle.prepareSpeechStylesForEdition(edition);
+		checkRequest(options);
+		if (!valid()) return null;
+		return history.track(reset ? 'reset translation language' : 'add translation language', () => {
+			this.versesTranslations[name] = { ...this.versesTranslations[name], ...downloaded };
+			for (const subtitle of clips)
+				subtitle.translations[name] = this.createTranslationForText(subtitle.text);
+			if (!existing) this.addedTranslationEditions.push(edition);
+			project.content.videoStyle.styles.push(...styles);
+			this.updateProjectPercentage(project, edition);
+			return edition;
+		});
+	}
+
+	/**
+	 * Résout les ancres Quran et citations d'une traduction pour son affichage final.
+	 * @param {Edition} language Langue du projet.
+	 * @param {SpeechClip} subtitle Sous-titre source.
+	 * @param {VerseTranslation} translation Traduction structurée.
+	 * @param {boolean} wrapQuranReferences Encadre les passages Quran avec des accolades simples.
+	 * @param {object} exportOptions Numéros et ornements du fichier de sous-titres.
+	 * @returns {string} Texte final sans doubles accolades visibles.
+	 */
+	resolveStructuredTranslationText(
+		language: Edition,
+		subtitle: SpeechClip,
+		translation: VerseTranslation,
+		wrapQuranReferences = false,
+		exportOptions?: { numbers: boolean; brackets: boolean }
+	): string {
+		if (!translation.isStructuredTranslation) return translation.text;
+
+		const draft = getStructuredTranslationDraft(
+			subtitle.text,
+			wrapQuranReferences ? spaceStructuredTranslationMarkers(translation.text) : translation.text
+		);
+		let resolved = '';
+
+		for (let index = 0; index < draft.anchors.length; index++) {
+			const anchor = draft.anchors[index];
+			resolved += draft.freeTexts[index] ?? '';
+			if (wrapQuranReferences && resolved && !/\s$/.test(resolved)) resolved += ' ';
+			if (anchor.type === 'citation') {
+				resolved += anchor.value;
+				continue;
+			}
+
+			const text = this.resolveSpeechQuranText(language.name, translation, anchor);
+			const ref = anchor.quranReference;
+			const numbered =
+				exportOptions?.numbers && ref ? ref.surah + ':' + ref.verse + '. ' + text : text;
+			resolved += exportOptions?.brackets
+				? '\uFD3F' + numbered + '\uFD3E'
+				: wrapQuranReferences
+					? '{' + text + '}'
+					: numbered;
+		}
+
+		return resolved + (draft.freeTexts[draft.anchors.length] ?? '');
+	}
+
+	/**
+	 * Résout le passage choisi pour cette occurrence, commun à l'éditeur et aux sorties.
+	 * @param {string} editionName Identifiant de la langue.
+	 * @param {VerseTranslation} translation Texte comportant l'ancre.
+	 * @param {StructuredTranslationAnchor} anchor Référence à résoudre.
+	 * @returns {string} Extrait officiel ou saisie manuelle.
+	 */
+	resolveSpeechQuranText(
+		editionName: string,
+		translation: VerseTranslation,
+		anchor: StructuredTranslationAnchor
+	): string {
+		const reference = anchor.quranReference;
+		if (!reference) return '';
+		const original =
+			this.versesTranslations[editionName]?.[reference.surah + ':' + reference.verse] ?? '';
+		const settings = translation.getQuranSegment(
+			anchor.id,
+			anchor.sourceValue,
+			Math.max(0, getTranslationTrimUnits(original).length - 1)
+		);
+		if (settings.isBruteForce) return settings.manualText;
+		return sliceTranslationTrimUnits(original, settings.startUnitIndex, settings.endUnitIndex);
+	}
+
 	async resetTranslation(edition: Edition) {
 		const project = globalState.currentProject;
 		if (!project || project.content.projectTranslation !== this) return;
@@ -458,6 +656,17 @@ export class ProjectTranslation extends SerializableBase {
 			get(LL).translations.translationResetConfirm({ author: edition.author })
 		);
 		if (!response || !isCurrent()) return;
+		if (project.kind === 'speech') {
+			if (edition.quranEdition)
+				await this.addLanguage(
+					project,
+					edition.language,
+					edition.quranEdition,
+					{ isCurrent },
+					true
+				);
+			return;
+		}
 		const translations = await this.getAllProjectSubtitlesTranslationsForProject(
 			project,
 			edition,
@@ -485,15 +694,25 @@ export class ProjectTranslation extends SerializableBase {
 			);
 
 			// Supprime les traductions de l'édition dans tous les clips traduisibles.
-			for (const subtitle of project.content.timeline.getRecitationTrack().clips) {
-				if (!(subtitle instanceof SubtitleClip || subtitle instanceof PredefinedSubtitleClip))
-					continue;
+			for (const subtitle of project.content.timeline.getSubtitleTrack().clips) {
+				if (!(subtitle instanceof ClipWithTranslation)) continue;
 				if (subtitle.translations[edition.name]) {
 					delete subtitle.translations[edition.name];
 				}
 			}
 
-			this.updateProjectPercentage(project, edition);
+			if (project.kind === 'speech') {
+				delete this.versesTranslations[edition.name];
+				delete project.detail.translations[edition.author];
+				const targets = new Set([
+					edition.name,
+					edition.name + '-quran',
+					edition.name + '-citation'
+				]);
+				project.content.videoStyle.styles = project.content.videoStyle.styles.filter(
+					(s) => !targets.has(s.target)
+				);
+			} else this.updateProjectPercentage(project, edition);
 		});
 	}
 

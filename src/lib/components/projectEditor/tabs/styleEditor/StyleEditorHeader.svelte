@@ -22,6 +22,26 @@
 		selectPanel: (panelId: string) => void;
 	} = $props();
 
+	const speech = $derived(globalState.currentProject?.kind === 'speech');
+	const audioLanguage = $derived(
+		speech ? globalState.currentProject?.detail.audioLanguage || 'ar' : 'ar'
+	);
+	const audioLanguageLabel = $derived.by(() => {
+		if (!/^[a-z]{2,3}(-[a-zA-Z0-9]{2,8})*$/.test(audioLanguage)) return audioLanguage;
+		return audioLanguage === 'ar'
+			? $LL.editor.arabic()
+			: (new Intl.DisplayNames(undefined, { type: 'language' }).of(audioLanguage) ?? audioLanguage);
+	});
+	const contentTabs = [
+		{ arabic: 'arabic', translation: 'normal', label: 'normalText', icon: 'text_fields' },
+		{ arabic: 'arabic-quran', translation: 'quran', label: 'quranPassages', icon: 'menu_book' },
+		{
+			arabic: 'arabic-citation',
+			translation: 'citation',
+			label: 'citations',
+			icon: 'format_quote'
+		}
+	] as const;
 	const visualMergeSelection = $derived(
 		globalState.getSubtitleTrack.getVisualMergeSelection(
 			globalState.getStylesState.selectedSubtitles
@@ -122,7 +142,7 @@
 						? 'style-target-tab-active'
 						: '')}
 				title={selection === 'arabic'
-					? $LL.editor.arabic()
+					? audioLanguageLabel
 					: selection === 'translation'
 						? $LL.editor.translation()
 						: $LL.status.video()}
@@ -132,7 +152,7 @@
 				</span>
 				<span class="truncate">
 					{selection === 'arabic'
-						? $LL.editor.arabic()
+						? audioLanguageLabel
 						: selection === 'translation'
 							? $LL.editor.translation()
 							: $LL.status.video()}
@@ -160,6 +180,41 @@
 		{/if}
 	{/if}
 
+	{#if speech}
+		{#if globalState.getStylesState.currentSelection === 'arabic' || (globalState.getStylesState.currentSelection === 'translation' && globalState.getProjectTranslation.addedTranslationEditions.length > 0)}
+			<div
+				class="grid grid-cols-3 gap-1.5"
+				aria-label={globalState.getStylesState.currentSelection === 'arabic'
+					? $LL.editor.selectArabicContent()
+					: $LL.editor.selectTranslation()}
+			>
+				{#each contentTabs as tab (tab.translation)}
+					{@const active =
+						globalState.getStylesState.currentSelection === 'arabic'
+							? globalState.getStylesState.currentSelectionArabic === tab.arabic
+							: globalState.getStylesState.currentSelectionTranslationContent === tab.translation}
+					<button
+						type="button"
+						class="style-panel-tab"
+						style:min-height={display.compact ? '44px' : undefined}
+						class:style-panel-tab-active={active}
+						aria-pressed={active}
+						title={$LL.editor[tab.label]()}
+						onclick={() => {
+							if (globalState.getStylesState.currentSelection === 'arabic') {
+								globalState.getStylesState.currentSelectionArabic = tab.arabic;
+							} else {
+								globalState.getStylesState.currentSelectionTranslationContent = tab.translation;
+							}
+						}}
+					>
+						<span class="material-icons-outlined text-[16px]!">{tab.icon}</span>
+						<span>{$LL.editor[tab.label]()}</span>
+					</button>
+				{/each}
+			</div>
+		{/if}
+	{/if}
 	<div class="relative">
 		<span
 			class="material-icons-outlined absolute top-1/2 start-2.5 -translate-y-1/2 text-sm text-secondary"
@@ -224,7 +279,7 @@
 						class={getMergeButtonClass('arabic')}
 						onclick={() => applyVisualMerge('arabic')}
 					>
-						{$LL.editor.arabic()}
+						{audioLanguageLabel}
 					</button>
 					<button
 						type="button"

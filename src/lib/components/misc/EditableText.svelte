@@ -25,7 +25,7 @@
 		parentClasses?: string;
 		textClasses?: string;
 		historyLabel?: string;
-		inputType?: 'text' | 'reciters';
+		inputType?: 'text' | 'reciters' | 'speakers';
 		disabled?: boolean;
 	} = $props();
 

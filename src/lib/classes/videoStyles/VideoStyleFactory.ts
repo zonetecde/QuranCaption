@@ -1,3 +1,4 @@
+import type { ProjectKind } from '../Project';
 import { Utilities } from '../misc/Utilities.js';
 import {
 	loadCustomStyleCategoryDefinition,
@@ -12,14 +13,25 @@ import { getNonArabicSubtitleCategories } from './styleRuntime.js';
  * @param {StylesData} styles Styles du sous-titre à initialiser.
  * @param {'arabic' | 'translation'} target Type de sous-titre.
  * @param {boolean} portrait Indique si la vidéo est en portrait.
+ * @param {ProjectKind} kind Nature du projet.
  * @returns {void}
  */
 export function applySubtitleCreationLayout(
 	styles: StylesData,
 	target: 'arabic' | 'translation',
-	portrait: boolean
+	portrait: boolean,
+	kind: ProjectKind = 'recitation'
 ): void {
 	styles.setStyle('font-size', target === 'arabic' ? (portrait ? 60 : 90) : portrait ? 40 : 60);
+	if (kind === 'speech') {
+		const original = target === 'arabic';
+		styles.setStyle('vertical-position', original ? (portrait ? 260 : 231) : portrait ? 403 : 413);
+		styles.setStyle('vertical-text-alignment', original ? 'bottom' : 'top');
+		styles.setStyle('max-height', original ? (portrait ? 135 : 176) : portrait ? 140 : 179);
+		styles.setStyle('outline-enable', true);
+		styles.setStyle('text-outline', 5);
+		return;
+	}
 	styles.setStyle('vertical-position', target === 'arabic' ? -70 : portrait ? 100 : 175);
 	styles.setStyle('vertical-text-alignment', target === 'arabic' ? 'bottom' : 'top');
 	if (target === 'translation') styles.setStyle('max-height', portrait ? 175 : 265);
@@ -29,17 +41,56 @@ export function applySubtitleCreationLayout(
 /** Construit les collections et catégories de styles par défaut. */
 export class VideoStyleFactory {
 	/**
+	 * Prépare les trois sélecteurs d'une langue parlée ou traduite.
+	 * @param {string} language Cible du texte courant.
+	 * @param {boolean} portrait Orientation de la scène.
+	 * @returns {Promise<StylesData[]>} Collections indépendantes du paragraphe, du Coran et des citations.
+	 */
+	static async speechStyles(language: string, portrait: boolean): Promise<StylesData[]> {
+		const definitions = await loadStyleCategoryDefinitions('subtitle');
+		const original = language === 'arabic';
+		return ['', '-quran', '-citation'].map((suffix) => {
+			const styles = new StylesData(
+				language + suffix,
+				definitions.map((category) => new Category(category))
+			);
+			styles.setStyle(
+				'font-family',
+				original ? (suffix === '-quran' ? 'QPC2' : 'Scheherazade New') : 'Georgia'
+			);
+			if (original) styles.setStyle('line-height', 1.6);
+			if (suffix === '-quran') {
+				styles.setStyle('text-glow-enable', true);
+				styles.setStyle('text-glow-color', '#ffffff');
+				styles.setStyle('text-glow-blur', 50);
+			}
+			if (suffix === '-citation') styles.setStyle('text-color', '#f7ff8a');
+			applySubtitleCreationLayout(styles, original ? 'arabic' : 'translation', portrait, 'speech');
+			return styles;
+		});
+	}
+
+	/**
 	 * Construit les styles globaux et arabes d'un nouveau projet.
+	 * @param {ProjectKind} kind Nature du projet.
 	 * @returns {Promise<StylesData[]>} Collections initialisées avec leurs composites.
 	 */
-	static async createDefaultCollections(): Promise<StylesData[]> {
+	static async createDefaultCollections(kind: ProjectKind = 'recitation'): Promise<StylesData[]> {
 		const globalStyles = new StylesData('global', await loadStyleCategoryDefinitions('global'));
+		await globalStyles.loadCompositeStyles();
+		if (kind === 'speech') {
+			globalStyles.setStyle('reciter-name-vertical-position', -425);
+			globalStyles.setStyle('overlay-opacity', 0.86);
+			globalStyles.setStyle('background-overlay-mode', 'fade-up');
+			globalStyles.setStyle('background-overlay-fade-coverage', 0.96);
+			globalStyles.setStyle('background-overlay-fade-softness', 0.43);
+			return [globalStyles, ...(await this.speechStyles('arabic', false))];
+		}
 		const arabicStyles = new StylesData('arabic', await loadStyleCategoryDefinitions('subtitle'));
 		arabicStyles.setStyle('font-family', 'QPC2');
 		arabicStyles.setStyle('line-height', 1.6);
 		arabicStyles.setStyle('font-size', 90);
 		arabicStyles.setStyle('vertical-position', -110);
-		await globalStyles.loadCompositeStyles();
 		return [globalStyles, arabicStyles];
 	}
 

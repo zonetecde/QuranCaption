@@ -1,3 +1,5 @@
+import type { ProjectKind } from './Project';
+import { SpeechTrack } from './tracks/SpeechTrack.svelte';
 import type { StoredSegmentationContext } from '$lib/services/AutoSegmentation';
 import { Timeline } from './Timeline.svelte.js';
 import { Asset } from './Asset.svelte.js';
@@ -61,17 +63,17 @@ export class ProjectContent extends SerializableBase {
 	 * une piste de sous-titres, une piste vidéo et une piste audio.
 	 * @returns Le contenu par défaut d'un projet
 	 */
-	static async getDefaultProjectContent(): Promise<ProjectContent> {
+	static async getDefaultProjectContent(kind: ProjectKind = 'recitation'): Promise<ProjectContent> {
 		return new ProjectContent(
 			new Timeline([
 				new CustomTextTrack(),
-				new SubtitleTrack(),
+				kind === 'speech' ? new SpeechTrack() : new SubtitleTrack(),
 				new AssetTrack(TrackType.Video),
 				new AssetTrack(TrackType.Audio)
 			]),
 			[],
 			new ProjectTranslation(),
-			await VideoStyle.getDefaultVideoStyle()
+			await VideoStyle.getDefaultVideoStyle([], kind)
 		);
 	}
 

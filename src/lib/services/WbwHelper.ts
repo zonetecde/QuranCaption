@@ -1,3 +1,6 @@
+import { SpeechClip, isTimedSubtitle } from '$lib/classes/SpeechClip.svelte';
+import { formatTranscriptReferencesForExport } from './TranscriptReferenceService';
+import { spaceStructuredTranslationMarkers } from './StructuredTranslationService';
 import { SubtitleClip, type PredefinedSubtitleClip } from '$lib/classes';
 import { Quran } from '$lib/classes/Quran';
 import { globalState } from '$lib/runes/main.svelte';
@@ -41,19 +44,19 @@ export function stripWbwDisplayMarkers(text: string): string {
 
 /**
  * Résout le texte d'un mot WBW sans afficher sa référence à la place du mot arabe.
- * @param {SubtitleClip | PredefinedSubtitleClip} clip Sous-titre portant le mot.
+ * @param {SubtitleClip | SpeechClip | PredefinedSubtitleClip} clip Sous-titre portant le mot.
  * @param {{ location: string; word?: string }} word Mot WBW source.
  * @param {number} index Position du mot dans le segment, pour les sous-titres prédéfinis.
  * @returns {string} Texte arabe disponible, sans marqueurs d'affichage ni référence technique.
  */
 export function getTimelineWbwWordLabel(
-	clip: SubtitleClip | PredefinedSubtitleClip,
-	word: { location: string; word?: string },
+	clip: SubtitleClip | SpeechClip | PredefinedSubtitleClip,
+	word: { location?: string; word?: string },
 	index = 0
 ): string {
 	const directLabel = stripWbwDisplayMarkers(String(word.word ?? '').trim());
 	if (directLabel && !parseVerseRef(directLabel)) return directLabel;
-	const ref = parseVerseRef(word.location);
+	const ref = parseVerseRef(word.location ?? '');
 	const canonicalWord = ref
 		? Quran.getSurahs()
 				.find((surah) => surah.id === ref.surah)
@@ -81,17 +84,17 @@ export type ManualWbwShortcutHandlers = {
 };
 
 /**
- * Retourne le clip Quran sous le curseur pour ouvrir l'édition WBW.
+ * Retourne le segment sous le curseur pour ouvrir l'édition WBW.
  *
- * @returns {SubtitleClip | null} Clip Quran cible, sinon `null`.
+ * @returns {SubtitleClip | SpeechClip | null} Segment cible, sinon `null`.
  */
-export function resolveManualWordByWordTargetClip(): SubtitleClip | null {
+export function resolveManualWordByWordTargetClip(): SubtitleClip | SpeechClip | null {
 	const subtitleTrack = globalState.getSubtitleTrack;
 	if (subtitleTrack.clips.length <= 0) return null;
 
 	const cursorPosition = globalState.getTimelineState.cursorPosition;
 	const clipUnderCursor = subtitleTrack.getCurrentClip(cursorPosition);
-	if (clipUnderCursor instanceof SubtitleClip) {
+	if (isTimedSubtitle(clipUnderCursor)) {
 		return clipUnderCursor;
 	}
 
@@ -100,12 +103,12 @@ export function resolveManualWordByWordTargetClip(): SubtitleClip | null {
 
 /**
  * Ouvre le calage manuel du sous-titre édité ou de celui sous le curseur.
- * @param {SubtitleClip | null} clip Sous-titre cible.
+ * @param {SubtitleClip | SpeechClip | null} clip Sous-titre cible.
  *
  * @returns {Promise<void>}
  */
 export async function openManualWordByWordEdit(
-	clip: SubtitleClip | null = resolveManualWordByWordTargetClip()
+	clip: SubtitleClip | SpeechClip | null = resolveManualWordByWordTargetClip()
 ): Promise<void> {
 	if (!clip) return;
 
@@ -208,18 +211,18 @@ export function syncVerseSelectionWithManualWordByWordIndex(
 }
 
 /**
- * Retourne le clip Quran actuellement édité en mode WBW manuel.
+ * Retourne le segment actuellement édité en mode WBW manuel.
  *
- * @returns {SubtitleClip | null} Clip cible, sinon `null`.
+ * @returns {SubtitleClip | SpeechClip | null} Clip cible, sinon `null`.
  */
-export function getActiveManualWordByWordClip(): SubtitleClip | null {
+export function getActiveManualWordByWordClip(): SubtitleClip | SpeechClip | null {
 	const wbwEdit = globalState.shared.wbwEdit;
 	if (!wbwEdit.active || wbwEdit.clipId === null || !globalState.currentProject) return null;
 
 	const clip = globalState.getSubtitleTrack.clips.find(
-		(trackClip) => trackClip instanceof SubtitleClip && trackClip.id === wbwEdit.clipId
+		(trackClip) => isTimedSubtitle(trackClip) && trackClip.id === wbwEdit.clipId
 	);
-	return clip instanceof SubtitleClip ? clip : null;
+	return isTimedSubtitle(clip) ? clip : null;
 }
 
 /**
@@ -257,25 +260,34 @@ export function ensureManualWordByWordEditStateIsValid(): void {
 
 	const clip = getActiveManualWordByWordClip();
 	const editSubtitle = globalState.getSubtitlesEditorState.editSubtitle;
-	if (!(clip instanceof SubtitleClip) || !(editSubtitle instanceof SubtitleClip)) {
+	if (!isTimedSubtitle(clip) || clip !== editSubtitle) {
 		exitManualWordByWordEdit();
 		return;
-	}
-
-	if (clip.id !== editSubtitle.id) {
-		exitManualWordByWordEdit();
 	}
 }
 
 /**
- * Ouvre le mode WBW manuel pour un clip Quran cible.
+ * Ouvre le mode WBW manuel pour un segment cible.
  *
- * @param {SubtitleClip} clip Clip Quran à éditer.
+ * @param {SubtitleClip | SpeechClip} clip Segment à éditer.
  * @returns {Promise<boolean>} `true` si le mode a été ouvert.
  */
-export async function enterManualWordByWordEdit(clip: SubtitleClip): Promise<boolean> {
+export async function enterManualWordByWordEdit(clip: SubtitleClip | SpeechClip): Promise<boolean> {
+	const project = globalState.currentProject;
+	const text = clip.text;
+	const alignment = clip.alignmentMetadata;
+	const previous = globalState.getSubtitlesEditorState.editSubtitle;
 	const draftWords = await buildManualWordByWordDraftWords(clip);
-	if (draftWords.length === 0) return false;
+	if (
+		!project ||
+		project !== globalState.currentProject ||
+		!globalState.getSubtitleTrack.clips.includes(clip) ||
+		clip.text !== text ||
+		alignment !== clip.alignmentMetadata ||
+		previous !== globalState.getSubtitlesEditorState.editSubtitle ||
+		draftWords.length === 0
+	)
+		return false;
 	const hasExistingWordByWordTimestamps = (clip.alignmentMetadata?.words.length ?? 0) > 0;
 	const timelineState = globalState.getTimelineState;
 	if (!globalState.shared.wbwEdit.active) {
@@ -429,7 +441,8 @@ export function stampManualWordByWordCurrentWordAtCursor(): void {
 			clip,
 			normalizeManualWordByWordDraftWords(draftWords, clipDurationS)
 		);
-		refreshSegmentationContextFromTrack(false, globalState.currentProject);
+		if (clip instanceof SubtitleClip)
+			refreshSegmentationContextFromTrack(false, globalState.currentProject);
 		exitManualWordByWordEdit(true);
 		return;
 	}
@@ -449,35 +462,56 @@ export function stampManualWordByWordCurrentWordAtCursor(): void {
 		clip,
 		normalizeManualWordByWordDraftWords(draftWords, clipDurationS)
 	);
-	refreshSegmentationContextFromTrack(false, globalState.currentProject);
+	if (clip instanceof SubtitleClip)
+		refreshSegmentationContextFromTrack(false, globalState.currentProject);
 	exitManualWordByWordEdit(true);
 }
 
 /**
- * Construit le brouillon WBW depuis la vraie plage Quran du clip.
+ * Construit le brouillon WBW depuis le texte du segment.
  *
- * @param {SubtitleClip} clip Clip Quran à transformer en brouillon éditable.
+ * @param {SubtitleClip | SpeechClip} clip Segment à transformer en brouillon éditable.
  * @returns {Promise<ManualWordByWordDraftWord[]>} Liste des mots à éditer.
  */
 export async function buildManualWordByWordDraftWords(
-	clip: SubtitleClip
+	clip: SubtitleClip | SpeechClip
 ): Promise<ManualWordByWordDraftWord[]> {
-	const verse = await Quran.getVerse(clip.surah, clip.verse);
-	if (!verse) return [];
-
-	const expectedWords = verse.words
-		.slice(clip.startWordIndex, clip.endWordIndex + 1)
-		.map((word, index) => ({
-			location: `${clip.surah}:${clip.verse}:${clip.startWordIndex + index + 1}`,
-			word: word.arabic,
-			start: index === 0 ? 0 : 0,
-			end: 0
-		}));
+	let expectedWords: ManualWordByWordDraftWord[];
+	if (clip instanceof SubtitleClip) {
+		const verse = await Quran.getVerse(clip.surah, clip.verse);
+		if (!verse) return [];
+		expectedWords = verse.words
+			.slice(clip.startWordIndex, clip.endWordIndex + 1)
+			.map((word, index) => ({
+				location: `${clip.surah}:${clip.verse}:${clip.startWordIndex + index + 1}`,
+				word: word.arabic,
+				start: 0,
+				end: 0
+			}));
+	} else {
+		const text = await formatTranscriptReferencesForExport(
+			spaceStructuredTranslationMarkers(clip.text),
+			'Plain',
+			false,
+			false
+		);
+		expectedWords = text
+			.trim()
+			.split(/\s+/u)
+			.filter(Boolean)
+			.map((word, index) => ({
+				location: clip.alignmentMetadata?.words[index]?.location ?? '',
+				word,
+				start: 0,
+				end: 0
+			}));
+	}
 
 	const existingWords = clip.alignmentMetadata?.words ?? [];
 	if (existingWords.length !== expectedWords.length) {
 		const clipDurationS = getSubtitleClipDurationSeconds(clip);
 		return expectedWords.map((word, index) => ({
+			...existingWords[index],
 			...word,
 			// Le premier mot couvre tout le segment au depart, les suivants restent parques a la fin
 			// pour un rendu visuel progressif lors de la creation manuelle.
@@ -488,6 +522,7 @@ export async function buildManualWordByWordDraftWords(
 
 	return normalizeManualWordByWordDraftWords(
 		expectedWords.map((word, index) => ({
+			...existingWords[index],
 			...word,
 			start: existingWords[index]?.start ?? word.start,
 			end: existingWords[index]?.end ?? word.end
@@ -497,22 +532,22 @@ export async function buildManualWordByWordDraftWords(
 }
 
 /**
- * Retourne la durée d'un clip Quran en secondes.
+ * Retourne la durée d'un segment en secondes.
  *
- * @param {SubtitleClip} clip Clip cible.
+ * @param {SubtitleClip | SpeechClip} clip Clip cible.
  * @returns {number} Durée positive du clip.
  */
-export function getSubtitleClipDurationSeconds(clip: SubtitleClip): number {
+export function getSubtitleClipDurationSeconds(clip: SubtitleClip | SpeechClip): number {
 	return Math.max(0, (clip.endTime - clip.startTime) / 1000);
 }
 
 /**
- * Retourne la position relative du curseur dans un clip Quran.
+ * Retourne la position relative du curseur dans un segment.
  *
- * @param {SubtitleClip} clip Clip cible.
+ * @param {SubtitleClip | SpeechClip} clip Clip cible.
  * @returns {number} Temps relatif au clip, en secondes.
  */
-export function getCursorRelativeTimeForSubtitleClip(clip: SubtitleClip): number {
+export function getCursorRelativeTimeForSubtitleClip(clip: SubtitleClip | SpeechClip): number {
 	return clampWordTime(
 		(globalState.getTimelineState.cursorPosition - clip.startTime) / 1000,
 		0,
@@ -523,12 +558,12 @@ export function getCursorRelativeTimeForSubtitleClip(clip: SubtitleClip): number
 /**
  * Retourne l'index du mot WBW actuellement sous le curseur timeline.
  *
- * @param {SubtitleClip} clip Clip Quran cible.
+ * @param {SubtitleClip | SpeechClip} clip Segment cible.
  * @param {ManualWordByWordDraftWord[]} draftWords Brouillon source.
  * @returns {number} Index du mot courant sous le curseur.
  */
 function getManualWordByWordWordIndexAtCursor(
-	clip: SubtitleClip,
+	clip: SubtitleClip | SpeechClip,
 	draftWords: ManualWordByWordDraftWord[] = globalState.shared.wbwEdit.draftWords
 ): number {
 	if (draftWords.length === 0) return 0;
@@ -547,10 +582,13 @@ function getManualWordByWordWordIndexAtCursor(
 /**
  * Recale le sélecteur de mots sur le mot WBW actuellement actif.
  *
- * @param {SubtitleClip} clip Clip Quran cible.
+ * @param {SubtitleClip | SpeechClip} clip Segment cible.
  * @returns {void}
  */
-function syncSubtitlesEditorSelectionToManualWordByWordIndex(clip: SubtitleClip): void {
+function syncSubtitlesEditorSelectionToManualWordByWordIndex(
+	clip: SubtitleClip | SpeechClip
+): void {
+	if (clip instanceof SpeechClip) return;
 	const selectedWordIndex = clip.startWordIndex + globalState.shared.wbwEdit.currentWordIndex;
 	globalState.getSubtitlesEditorState.selectedSurah = clip.surah;
 	globalState.getSubtitlesEditorState.selectedVerse = clip.verse;
@@ -586,12 +624,12 @@ function normalizeManualWordByWordDraftWords(
 /**
  * Répercute le brouillon WBW courant sur le clip cible et sur l'état runtime.
  *
- * @param {SubtitleClip} clip Clip Quran cible.
+ * @param {SubtitleClip | SpeechClip} clip Segment cible.
  * @param {ManualWordByWordDraftWord[]} draftWords Brouillon à appliquer.
  * @returns {void}
  */
 function applyManualWordByWordDraftUpdate(
-	clip: SubtitleClip,
+	clip: SubtitleClip | SpeechClip,
 	draftWords: ManualWordByWordDraftWord[]
 ): void {
 	ProjectHistoryManager.track('edit wbw timestamps', () => {
@@ -603,40 +641,50 @@ function applyManualWordByWordDraftUpdate(
 /**
  * Synchronise le brouillon WBW dans `alignmentMetadata.words`.
  *
- * @param {SubtitleClip} clip Clip Quran cible.
+ * @param {SubtitleClip | SpeechClip} clip Segment cible.
  * @param {ManualWordByWordDraftWord[]} draftWords Brouillon à persister.
  * @returns {void}
  */
 function syncManualWordByWordDraftToClip(
-	clip: SubtitleClip,
+	clip: SubtitleClip | SpeechClip,
 	draftWords: ManualWordByWordDraftWord[]
 ): void {
-	const segment: SegmentationSegment = {
-		segment: clip.alignmentMetadata?.segment ?? 0,
-		ref_from: `${clip.surah}:${clip.verse}:${clip.startWordIndex + 1}`,
-		ref_to: `${clip.surah}:${clip.verse}:${clip.endWordIndex + 1}`,
-		matched_text: clip.text,
-		time_from: clip.startTime / 1000,
-		time_to: clip.endTime / 1000
-	};
-
 	markWordByWordEditAsManual(clip);
 	clip.needsWbwTimestampReview = false;
-	clip.alignmentMetadata = buildSubtitleAlignmentMetadata(
-		clip.alignmentMetadata?.source ?? 'local',
-		segment,
-		draftWords
-	) ?? {
-		source: clip.alignmentMetadata?.source ?? 'local',
-		segment: segment.segment ?? 0,
-		refFrom: segment.ref_from ?? '',
-		refTo: segment.ref_to ?? '',
-		matchedText: segment.matched_text ?? '',
-		timeFrom: segment.time_from ?? 0,
-		timeTo: segment.time_to ?? 0,
-		words: draftWords
-	};
+	if (clip instanceof SpeechClip) {
+		clip.alignmentMetadata = {
+			...clip.alignmentMetadata,
+			source: 'manual',
+			matchedText: clip.text,
+			timeFrom: clip.startTime / 1000,
+			timeTo: clip.endTime / 1000,
+			words: draftWords
+		};
+	} else {
+		const segment: SegmentationSegment = {
+			segment: clip.alignmentMetadata?.segment ?? 0,
+			ref_from: `${clip.surah}:${clip.verse}:${clip.startWordIndex + 1}`,
+			ref_to: `${clip.surah}:${clip.verse}:${clip.endWordIndex + 1}`,
+			matched_text: clip.text,
+			time_from: clip.startTime / 1000,
+			time_to: clip.endTime / 1000
+		};
 
+		clip.alignmentMetadata = buildSubtitleAlignmentMetadata(
+			clip.alignmentMetadata?.source ?? 'local',
+			segment,
+			draftWords
+		) ?? {
+			source: clip.alignmentMetadata?.source ?? 'local',
+			segment: segment.segment ?? 0,
+			refFrom: segment.ref_from ?? '',
+			refTo: segment.ref_to ?? '',
+			matchedText: segment.matched_text ?? '',
+			timeFrom: segment.time_from ?? 0,
+			timeTo: segment.time_to ?? 0,
+			words: draftWords
+		};
+	}
 	globalState.currentProject?.detail.updateVideoDetailAttributes(
 		globalState.currentProject.content.timeline
 	);
@@ -646,10 +694,10 @@ function syncManualWordByWordDraftToClip(
 /**
  * Applique les flags "manuel" du clip sans effacer ses mots WBW.
  *
- * @param {SubtitleClip} clip Clip Quran édité manuellement.
+ * @param {SubtitleClip | SpeechClip} clip Segment édité manuellement.
  * @returns {void}
  */
-function markWordByWordEditAsManual(clip: SubtitleClip): void {
+function markWordByWordEditAsManual(clip: SubtitleClip | SpeechClip): void {
 	clip.comeFromIA = false;
 	clip.confidence = null;
 	clip.needsReview = false;
@@ -663,11 +711,14 @@ function markWordByWordEditAsManual(clip: SubtitleClip): void {
 /**
  * Définit la fin du dernier mot du brouillon WBW.
  *
- * @param {SubtitleClip} clip Clip Quran actif.
+ * @param {SubtitleClip | SpeechClip} clip Segment actif.
  * @param {number} newEndTimeS Nouvelle fin relative.
  * @returns {void}
  */
-function setManualWordByWordLastWordEnd(clip: SubtitleClip, newEndTimeS: number): void {
+function setManualWordByWordLastWordEnd(
+	clip: SubtitleClip | SpeechClip,
+	newEndTimeS: number
+): void {
 	const wbwEdit = globalState.shared.wbwEdit;
 	if (wbwEdit.draftWords.length === 0) return;
 	void newEndTimeS;

@@ -31,7 +31,7 @@ historiques. Aucun checkout secondaire n'est nécessaire pour compiler.
   Les réglages affichent une liste puis une rubrique. La taille des panneaux compacts
   utilise `editorPanelScalePercent`, sans modifier le format de la vidéo.
 - L'action `services/modalSheet.svelte.ts` active la feuille et le geste de fermeture
-  selon `display.mode`. `platform/android/back.ts` traite le retour système par ordre
+  selon `display.mode`. `platform/android/back.ts` reçoit `onBackButtonPress` de Tauri et traite les retours par ordre
   d'ouverture des panneaux. Redimensionner la fenêtre ne détruit ni la modale ni son
   formulaire. La hauteur visible du clavier est partagée avec les modales hors de la page.
 - Les éditeurs vidéo, sous-titres et styles partagent la timeline et le lecteur.

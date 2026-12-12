@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { androidBackButton } from '$lib/platform/android/back';
 	import { movePlayhead } from '../timeline/timelineActions';
 	import { invoke } from '@tauri-apps/api/core';
 	import { isAndroid } from '$lib/platform/capabilities';
@@ -372,6 +373,10 @@
 {#if globalState.getVideoPreviewState.isFullscreen}
 	<div
 		class="fullscreen-controls"
+		use:androidBackButton={() => {
+			if (!globalState.presetLibrary.isGeneratingPreview)
+				void globalState.getVideoPreviewState.toggleFullScreen();
+		}}
 		hidden={globalState.presetLibrary.isGeneratingPreview}
 		class:controls-hidden={!fullscreenControlsVisible}
 		inert={!fullscreenControlsVisible}

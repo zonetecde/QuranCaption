@@ -1,3 +1,4 @@
+import { onBackButtonPress } from '@tauri-apps/api/app';
 import { get } from 'svelte/store';
 import { currentMenu } from 'svelte-contextmenu/stores';
 import { isAndroid } from '$lib/platform/capabilities';
@@ -5,19 +6,15 @@ import { isAndroid } from '$lib/platform/capabilities';
 const overlays: Array<() => void> = [];
 
 /**
- * Conserve une seule entrée de garde pour la WebView, même avec des dialogues imbriqués.
+ * Reçoit le retour système même si la WebView traite encore le retour précédent.
  * @returns {() => void} Désinstallation à la fermeture de la page principale.
  */
 export function setupAndroidBackGuard(): () => void {
-	/** Ferme uniquement le panneau supérieur et réarme le retour système. @returns {void} */
-	function back(): void {
-		history.pushState(history.state, '');
+	const listener = onBackButtonPress(() => {
 		if (get(currentMenu)) currentMenu.set(null);
 		else overlays.at(-1)?.();
-	}
-	history.pushState(history.state, '');
-	window.addEventListener('popstate', back);
-	return () => window.removeEventListener('popstate', back);
+	});
+	return () => void listener.then((subscription) => subscription.unregister());
 }
 
 /**

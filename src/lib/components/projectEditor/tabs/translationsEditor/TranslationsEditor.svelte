@@ -68,6 +68,10 @@
 {/snippet}
 
 <div class="relative flex-grow w-full max-w-full flex overflow-hidden h-full min-h-0">
+	<!-- La lecture d'un verset requiert une surface mesurable pour le lecteur natif. -->
+	<div class="audio-player invisible absolute inset-0 pointer-events-none overflow-hidden" inert>
+		<VideoPreview showControls={false} />
+	</div>
 	{#if drawer}
 		<button
 			type="button"
@@ -205,11 +209,6 @@
 	</button>
 </div>
 
-<!-- La lecture d'un verset requiert une surface mesurable pour le lecteur natif. -->
-<div class="invisible absolute inset-0 h-28 w-20 pointer-events-none overflow-hidden" inert>
-	<VideoPreview showControls={false} />
-</div>
-
 {#if addTranslationModalVisibility}
 	<div class="modal-wrapper" transition:fade>
 		<AddTranslationModal close={() => (addTranslationModalVisibility = false)} />
@@ -217,6 +216,14 @@
 {/if}
 
 <style>
+	.audio-player {
+		width: 5rem;
+		height: 7rem;
+	}
+	.audio-player :global(#video-preview-section) {
+		height: 100%;
+	}
+
 	.drawer {
 		position: absolute;
 		top: 0;

@@ -124,7 +124,10 @@ desktop. Le clavier utilise la hauteur visible de la WebView pour les feuilles e
 la barre donne accès aux éditions et filtres, à l'ajout, à la taille du texte et aux
 styles. Le volet des styles se fixe à partir de `2xl`. La taille de lecture est
 locale à l'interface et n'affecte ni le projet ni le rendu. Le lecteur audio reste
-mesurable même masqué pour ne pas déclencher l'arrêt de `NativePreview`.
+mesurable sous le panneau de lecture pour ne pas déclencher l'arrêt de `NativePreview`.
+`playFrom` envoie un saut explicite pour chaque écoute, même au même instant.
+La carte attend la confirmation de lecture de cette révision avant de surveiller sa
+borne de fin. Un ancien statut de pause ne doit pas annuler cette surveillance.
 
 Les cartes conservent leurs clés lors de la pagination. Les mots arabes et traduits
 partagent `touchWordSelection` avec l'éditeur rapide. La saisie libre et la sélection

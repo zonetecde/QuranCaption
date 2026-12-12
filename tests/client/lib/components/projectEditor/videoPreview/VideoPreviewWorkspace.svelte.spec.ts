@@ -230,3 +230,41 @@ test('a coarse pointer enables touch controls without switching the desktop layo
 		await page.viewport(...initial);
 	}
 });
+
+test('replays the same passage from its first millisecond without pausing another seek', async () => {
+	createProject();
+	render(VideoPreviewWorkspace, { showControls: false });
+	const calls = vi.mocked(invoke).mock.calls;
+	await expect
+		.poll(() => calls)
+		.toContainEqual([
+			'native_preview',
+			{
+				request: expect.objectContaining({ action: 'load' })
+			}
+		]);
+	const player = globalState.getVideoPreviewState;
+	player.playFrom(0);
+	await expect
+		.poll(() => calls)
+		.toContainEqual(['native_preview', { request: { action: 'toggle' } }]);
+	player.isPlaying = true;
+	player.playFrom(0);
+	await expect
+		.poll(() =>
+			calls.filter(
+				([, args]) =>
+					(args as { request?: { action: string; time: number } })?.request?.action === 'seek'
+			)
+		)
+		.toHaveLength(2);
+	expect(
+		calls.filter(
+			([, args]) => (args as { request?: { action: string } })?.request?.action === 'toggle'
+		)
+	).toHaveLength(1);
+	expect(calls).toContainEqual([
+		'native_preview',
+		{ request: expect.objectContaining({ action: 'seek', time: 0 }) }
+	]);
+});

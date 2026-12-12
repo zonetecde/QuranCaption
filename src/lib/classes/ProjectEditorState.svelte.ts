@@ -293,6 +293,8 @@ export class VideoPreviewState extends SerializableBase {
 
 	// Fonction pour toggle play/pause, sera définie par le composant VideoPreview
 	togglePlayPause: () => void = () => {};
+	// Une commande explicite permet de réécouter deux fois le même passage.
+	playFrom: (positionMs: number) => void = () => {};
 
 	// Fonction pour scroll la timeline à la position du curseur, sera définie par le composant Timeline
 	scrollTimelineToCursor: () => void = () => {};

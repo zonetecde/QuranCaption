@@ -23,7 +23,7 @@
 		setAddTranslationModalVisibility: (visible: boolean) => void;
 	} = $props();
 	const project = globalState.currentProject!;
-	let playbackClipId = $state<number | null>(null);
+	let playback = $state<{ clipId: number; started: boolean } | null>(null);
 
 	/**
 	 * Lance ou met en pause la lecture du sous-titre sélectionné.
@@ -32,16 +32,15 @@
 	 */
 	function toggleSubtitlePlayback(clip: SubtitleClip | PredefinedSubtitleClip): void {
 		const videoPreview = globalState.getVideoPreviewState;
-		if (playbackClipId === clip.id && videoPreview.isPlaying) {
+		if (playback?.clipId === clip.id && videoPreview.isPlaying) {
 			videoPreview.togglePlayPause();
-			playbackClipId = null;
+			playback = null;
 			return;
 		}
 
 		globalState.getTimelineState.cursorPosition = clip.startTime;
-		globalState.getTimelineState.movePreviewTo = clip.startTime;
-		playbackClipId = clip.id;
-		if (!videoPreview.isPlaying) videoPreview.togglePlayPause();
+		playback = { clipId: clip.id, started: false };
+		videoPreview.playFrom(clip.startTime);
 	}
 
 	/**
@@ -50,7 +49,7 @@
 	 * @returns {boolean} `true` si ce sous-titre est en cours de lecture.
 	 */
 	function isSubtitlePlaying(clipId: number): boolean {
-		return playbackClipId === clipId && globalState.getVideoPreviewState.isPlaying;
+		return playback?.clipId === clipId;
 	}
 
 	let isWbwEditingMode = $derived(
@@ -59,24 +58,26 @@
 	);
 
 	$effect(() => {
-		if (playbackClipId === null) return;
+		if (!playback) return;
 
 		const videoPreview = globalState.getVideoPreviewState;
+		// Le lecteur confirme le démarrage après avoir présenté la révision du seek.
 		if (!videoPreview.isPlaying) {
-			playbackClipId = null;
+			if (playback.started) playback = null;
 			return;
 		}
+		playback.started = true;
 
-		const clip = globalState.getSubtitleTrack.getClipById(playbackClipId);
+		const clip = globalState.getSubtitleTrack.getClipById(playback.clipId);
 		if (!clip) {
-			playbackClipId = null;
+			playback = null;
 			return;
 		}
 
 		const cursorPosition = globalState.getTimelineState.cursorPosition;
 		if (cursorPosition < clip.startTime || cursorPosition >= clip.endTime) {
 			videoPreview.togglePlayPause();
-			playbackClipId = null;
+			playback = null;
 		}
 	});
 

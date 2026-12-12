@@ -126,6 +126,19 @@
 		return Math.round(status.duration * 1000);
 	}
 
+	/**
+	 * Démarre un passage sans attendre le délai de regroupement des gestes de défilement.
+	 * @param {number} positionMs Début du passage en millisecondes.
+	 * @returns {void}
+	 */
+	export function playFrom(positionMs: number): void {
+		if (!mounted) return;
+		clearTimeout(queued);
+		seeking = false;
+		void positionPlayer('seek', positionMs / 1000);
+		if (!globalState.getVideoPreviewState.isPlaying) void send('toggle');
+	}
+
 	/** Bascule la lecture depuis la barre V3. @returns {void} */
 	export function toggle(): void {
 		if (!mounted) return;

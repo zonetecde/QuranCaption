@@ -325,7 +325,13 @@
 			globalState.getVideoPreviewState.toggleFullScreen();
 		}
 
-		globalState.getVideoPreviewState.togglePlayPause = togglePlayPause;
+		const player = globalState.getVideoPreviewState;
+		player.togglePlayPause = togglePlayPause;
+		player.playFrom = (positionMs) => nativePlayer?.playFrom(positionMs);
+		return () => {
+			player.playFrom = () => {};
+			player.togglePlayPause = () => {};
+		};
 	});
 </script>
 

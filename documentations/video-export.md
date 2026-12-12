@@ -1,382 +1,70 @@
-# Exportation video
-
-Cette documentation decrit le pipeline d'export video actuel. Elle se concentre sur le chemin rapide
-utilise par defaut dans `src-tauri/src/exporter/commands.rs`.
-
-## Fichiers principaux
-
-- `src/routes/exporter/+page.svelte`: fenetre d'export, calcul des timings frontend, capture des
-  PNG, duplication des PNG, appel Tauri `export_video`.
-- `src/lib/services/ExportCaptureTiming.ts`: logique pure qui decide quels instants doivent etre
-  materialises en captures.
-- `src/lib/services/SystemFontSubset.ts`: reduction et cache des polices systeme lourdes avant les
-  captures `modern-screenshot` sous Windows et Linux.
-- `src-tauri/src/exporter/commands.rs`: scan des PNG, generation du plan TGA, graphe FFmpeg final,
-  mux audio/video.
-- `src-tauri/src/exporter/codec.rs`: detection et selection des codecs (NVENC, QSV, AMF,
-  VideoToolbox).
-- `src-tauri/src/exporter/preprocess.rs`: pretraitement des videos de fond, cache.
-- `src-tauri/src/exporter/filter_graph.rs`: ancien graphe de fallback, conserve pour les cas qui ne
-  passent pas par le chemin rapide.
-
-## Vue generale
-
-L'export ne capture pas chaque frame depuis le DOM. Le frontend capture seulement les etats visuels
-importants de l'overlay, puis Rust reconstruit la video finale.
-
-Pipeline actuel:
-
-```text
-captures PNG timestampees -> plan overlay TGA -> FFmpeg -> fichier final
-```
-
-Les PNG sont nommes avec leur timestamp en millisecondes dans la timeline compensee, par exemple:
-
-```text
-0.png
-280.png
-1000.png
-1781.png
-```
-
-Rust trie les fichiers par stem numerique. La premiere image doit etre `0.png`.
-
-### Polices systeme pendant la capture
-
-Sous Windows et Linux, la capture reste effectuee avec le DOM et `domToBlob()`. Avant chaque
-capture, les faces systeme utilisees sont temporairement reduites aux caracteres visibles avec
-HarfBuzz. Cela evite que `modern-screenshot` integre une collection de plusieurs dizaines de
-megaoctets dans chaque SVG, sans modifier le layout CSS. Les regles `@font-face` originales sont
-restaurees dans un `finally`.
-
-Le chemin canvas macOS reste separe. Pour le diagnostic, les contraintes et le detail des caches,
-voir [Polices système et capture d'export](system-font-export.md).
-
-## Timeline et fondus
-
-Le frontend compense deja les timestamps des captures pour tenir compte des fondus. Cote Rust, le
-plan TGA respecte cette timeline et consomme le fade precedent comme l'ancien `xfade`, afin d'eviter
-un decalage progressif entre l'audio et la video.
-
-Le log utile est:
-
-```text
-[fast_export] fade timeline effectif=<n>ms
-```
-
-La duree du fondu est limitee par la duree disponible du segment. Un segment trop court ne doit pas
-forcer une transition plus longue que son espace temporel.
-
-## Generation du plan overlay TGA
-
-L'etape `Initializing...` cote UI correspond a:
-
-```text
-[fast_export] Initialisation: generation du plan overlay TGA...
-```
-
-Cette etape transforme les PNG timestampes en un concat FFmpeg de frames TGA:
-
-- les images fixes sont referencees directement;
-- les frames intermediaires de fondu sont generees en TGA;
-- la taille d'origine des frames est conservee;
-- l'alpha est preserve pour les exports transparents ou les exports avec video de fond;
-- en export visible sans video de fond, les frames peuvent etre composees sur noir pour accelerer le
-  chemin direct.
-
-Les fondus sont calcules cote Rust pour eviter de creer un enorme filtergraph `xfade` dans FFmpeg.
-
-## Optimisation par tuiles
-
-Pendant les fondus, Rust ne blend pas toujours toute l'image. Il detecte les zones modifiees entre
-deux PNG et regroupe les pixels changes en tuiles de `16x16`.
-
-But:
-
-- eviter de recalculer les grands aplats transparents ou statiques;
-- reutiliser les lignes TGA deja compressees quand aucun pixel de la ligne ne change;
-- accelerer les captions qui occupent seulement une petite partie du 1920x1080;
-- conserver la meme timeline, meme quand deux images sont visuellement identiques.
-
-Important: cette optimisation reduit le cout du blend, mais FFmpeg doit quand meme encoder une video
-complete a la resolution finale.
-
-## Chemin direct visible
-
-Le chemin le plus rapide est utilise quand:
-
-- l'export n'est pas transparent;
-- il n'y a pas de video de fond;
-- les frames sont opaques ou composees sur noir;
-- il n'y a pas de fade video global;
-- l'audio est absent ou simple.
-
-Dans ce cas, FFmpeg lit directement le concat TGA et encode la video sans filtre overlay:
-
-```text
-[fast_export] chemin direct eligible: export_visible=true, fond_video=false, ...
-[fast_export] voie directe visible sans filtre overlay
-```
-
-Si un seul fichier audio compatible est fourni (`mp3`, `aac`, `m4a` vers `mp4`, `mov` ou `m4v`),
-l'audio est copie sans reencodage:
-
-```text
-[fast_export] audio direct: copie sans reencodage
-```
-
-Sinon, l'audio repasse en AAC.
-
-## Video de fond
-
-Quand une video de fond existe, le chemin direct est ignore. Rust preprocess la video de fond si
-necessaire, puis FFmpeg compose:
-
-```text
-fond normalise + overlay alpha straight -> video finale
-```
-
-L'overlay garde son alpha. Le graphe applique:
-
-```text
-format yuva444p -> overlay alpha=straight
-```
-
-### Pretraitement
-
-Le pretraitement (`preprocess.rs`) produit une video normalisee:
-
-- resolution finale exacte (scale + pad contain);
-- bon aspect ratio (pad black bars);
-- bon FPS;
-- `setsar=1`;
-- blur optionnel (`gblur`);
-- encodage dans un fichier MP4 intermediaire.
-
-Le resultat est mis en cache dans `%TEMP%/qurancaption-preproc`.
-
-### Voie directe single-pass
-
-Quand une seule video de fond est fournie sans blur ni boucle, et que le cache n'existe pas encore,
-le pretraitement est saute. La video source est lue directement dans la commande FFmpeg finale avec:
-
-- `-ss` (seek rapide avant l'entree);
-- `scale`, `pad`, `fps`, `setsar` appliques dans le graphe de filtres.
-
-Cela evite un double encodage et la creation d'un fichier intermediaire.
-
-Log correspondant:
-
-```text
-[background] path=direct-single-pass src=<chemin> duration=<s>
-```
-
-### Fond normalise (cache)
-
-Quand le cache est disponible, la video prenormalisee est utilisee directement. Le graphe final ne
-reapplique **pas** `scale` ni `pad` puisque la video est deja aux bonnes dimensions. Seuls `trim` et
-`setpts` sont appliques.
-
-Logs correspondants:
-
-```text
-[background] path=preprocessed-cache
-[background] path=preprocessed-generated
-[background] normalized=true
-[background] redundant_scale_skipped=true
-```
-
-### Fallback
-
-En cas d'echec du pretraitement, la video originale est utilisee comme fallback. Dans ce cas, elle
-n'est pas normalisee et le graphe final applique la chaine complete (`scale`, `pad`, `fps`,
-`setsar`).
-
-Log correspondant:
-
-```text
-[background] path=fallback-original normalized=false
-[background] normalized=false (full filter chain)
-```
-
-### Fond noir (background trop court)
-
-Si la video de fond est plus courte que la duree exportee, elle n'est pas prolongee en clonant sa
-derniere frame. Le reste de la video est rempli avec un fond noir, puis concatene au fond existant.
-
-### Plusieurs backgrounds
-
-Lorsque plusieurs videos de fond sont fournies, elles sont toutes pretraitees individuellement
-(normalisees). Le graphe final les concatene sans appliquer `scale`/`pad` supplementaire.
-
-Log:
-
-```text
-[background] normalized=true redundant_scale_skipped=true idx=0
-```
-
-### Video bouclee
-
-Les videos bouclees (`loop_until_audio_end=true`) passent **toujours** par le pretraitement complet
-(pas de voie directe). Le cache est utilise quand il est valide.
-
-## Selection des codecs
-
-La selection des codecs (`codec.rs`) prend en compte:
-
-- le profil de performance (`Balanced`, `MaxQuality`);
-- la resolution (standard ou haute resolution);
-- le contexte d'utilisation (`Intermediate` pour le pretraitement, `Final` pour l'export).
-
-### Comportement en haute resolution
-
-| Profil     | Resolution >= 2560x1440                                       |
-| ---------- | ------------------------------------------------------------- |
-| Balanced   | Encodeurs materiels autorises, fallback libx264 haute qualite |
-| MaxQuality | libx264 force sans encodage materiel                          |
-
-En profil `Balanced`, NVENC, QSV et AMF peuvent etre utilises meme en 1440p ou 4K. Le test reel de
-disponibilite NVENC reste utilise avant toute selection. Si l'encodeur materiel n'est pas
-utilisable, l'export revient a libx264 haute qualite. `MaxQuality` utilise toujours libx264 pour
-H.264 ou libx265 pour H.265, y compris pendant le pretraitement des fonds.
-
-### Parametres par encodeur
-
-- **NVENC**: `Balanced` utilise `-preset fast -rc constqp -qp 14`
-- **VideoToolbox**: bitrate variable selon la resolution, `-allow_sw 1`
-- **QSV/AMF**: parametres par defaut
-- **libx264**: `-crf 16 -preset veryfast` (finale), `-crf 14 -preset veryfast` (intermediaire) pour
-  `MaxQuality` et les fallbacks haute resolution
-
-### Log de selection
-
-```text
-[codec] usage=Final profile=Balanced resolution=2560x1440 selected=h264_nvenc
-[codec] usage=Intermediate profile=MaxQuality resolution=2560x1440 selected=libx264
-```
-
-### Fallback
-
-Quand aucun encodeur materiel n'est disponible, `libx264` est utilise avec:
-
-- `-preset ultrafast -crf 22 -tune zerolatency -bf 0`
-
-## Cache de pretraitement
-
-Le cache est stocke dans `%TEMP%/qurancaption-preproc`.
-
-La cle de cache inclut:
-
-- le chemin source;
-- la date de modification du fichier source (pour detecter un fichier remplace au meme chemin);
-- la taille de sortie;
-- le FPS;
-- le blur;
-- le start offset;
-- la duree;
-- le mode loop;
-- la version du pipeline de pretraitement (`fit-v10-nvenc-quality`).
-
-Le contenu complet du fichier source n'est **pas** hashe a chaque export. La cle est construite avec
-`md5` d'une chaine representative.
-
-## Export transparent
-
-Quand `export_without_background=true`, l'overlay n'est pas compose sur un fond noir.
-
-Formats principaux:
-
-- MOV alpha: sortie en `argb`;
-- WebM alpha: sortie en `yuva420p`.
-
-Dans ce mode, les fades video globaux utilisent `alpha=1` pour agir sur l'alpha de l'overlay.
-
-## Audio
-
-L'audio est ajoute dans le graphe final.
-
-Cas rapide:
-
-- un seul fichier audio;
-- pas de fade audio;
-- conteneur compatible;
-- codec audio compatible avec le conteneur.
-
-Dans ce cas, l'audio est stream-copy. Cela evite que l'ajout d'un MP3 double le temps d'export.
-
-Cas complexe:
-
-- plusieurs audios;
-- fade audio in/out;
-- codec ou conteneur incompatible.
-
-Dans ce cas, FFmpeg concatene ou filtre l'audio puis encode en AAC.
-
-## Progression
-
-Le frontend gere la progression pendant la capture des PNG. Rust emet ensuite la progression via
-`run_ffmpeg_command()` et `-progress pipe:2`.
-
-Etapes visibles importantes:
-
-- capture des frames;
-- `Initializing...`, pendant la generation du plan TGA;
-- creation de la video finale, pendant FFmpeg.
-
-## Logs utiles
-
-Logs frontend:
-
-```text
-Normal export - Timings detectes: [...]
-Waiting for frame at <timing>ms...
-Screenshot saved to: ...
-Normal export: Screenshot taken at timing <timing> -> image <imageIndex>
-```
-
-Logs Rust:
-
-```text
-[scan] <n> image(s) trouvee(s)
-[timeline] Premiers timestamps: [...]
-[fast_export] Initialisation: generation du plan overlay TGA...
-[fast_export] fade timeline effectif=<n>ms
-[fast_export] Plan overlay genere en <n>s: frames source=<n> fades=<n> taille_source=<w>x<h> opaque=<bool> compose_noir=<bool>
-[fast_export] chemin direct eligible: ...
-[fast_export] chemin direct ignore: ...
-[fast_export] audio direct: copie sans reencodage
-[background] path=direct-single-pass
-[background] path=preprocessed-cache
-[background] path=preprocessed-generated
-[background] normalized=true
-[background] redundant_scale_skipped=true
-[codec] usage=Final profile=Balanced resolution=2560x1440 selected=h264_nvenc
-[codec] usage=Intermediate profile=MaxQuality resolution=2560x1440 selected=libx264
-```
-
-## Pieges connus
-
-- Ne pas confondre timing de capture DOM et nom du PNG. Le nom du PNG est la timeline compensee pour
-  les fondus.
-- Ne pas supprimer la consommation du fade precedent dans le plan TGA, sinon l'audio se decale.
-- Ne pas opacifier les frames quand une video de fond existe: l'overlay doit garder son alpha.
-- Ne pas prolonger une video de fond courte avec `tpad=clone`, sinon la derniere frame reste figee
-  jusqu'a la fin.
-- Ne pas reencoder l'audio simple quand un stream-copy suffit.
-- Ne pas supposer que les tuiles reduisent le cout d'encodage FFmpeg: elles optimisent surtout la
-  generation des frames de fondu.
-- Ne pas supprimer la reduction des polices systeme autour de `domToBlob()`: le cache du fichier
-  seul n'evite pas sa serialisation dans chaque SVG.
-- La voie directe single-pass est uniquement disponible pour une seule video sans blur ni boucle.
-- Ne pas appliquer `scale`+`pad` aux backgrounds deja normalises (cache ou pretraites).
-
-## Checklist avant modification
-
-1. Verifier si le changement concerne les captures frontend, le plan TGA ou le graphe FFmpeg.
-2. Si le bug est visuel, inspecter le PNG source avant d'accuser FFmpeg.
-3. Si l'audio se decale, verifier la consommation des fades dans le plan TGA.
-4. Si l'export est lent avec audio simple, verifier que le stream-copy est pris.
-5. Si une video de fond courte fige, verifier que la queue noire est bien generee.
-6. Relancer au minimum `cargo check --manifest-path src-tauri/Cargo.toml` apres modification Rust.
-7. Verifier le log `[codec]` pour confirmer la selection de l'encodeur en haute resolution.
-8. Verifier le log `[background] normalized=true` pour confirmer que `scale`/`pad` sont sautes.
+# Export vidéo natif V4
+
+Voir [Moteur vidéo V4](rendering.md) pour les branches, les unités de temps et le parcours de
+prévisualisation. Le code historique des captures DOM, PNG et plans TGA est décrit dans
+`git show 57963379:documentations/video-export.md`. Il n'intervient plus dans la création du MP4.
+
+## De l'interface au fichier
+
+1. `src/lib/classes/Exporter.ts` prépare l'export. `src/lib/services/ExportService.ts` conserve une copie du
+   projet et les informations du travail. `src/routes/exporter/ExporterWorkspace.svelte`
+   les recharge, prépare les polices et construit `media`, `settings`, `captions` et `output`.
+   Vérifier cette entrée aussi pour les lots. Les tests sous `tests/fixtures/v3/` documentent
+   des comportements historiques.
+2. `output.ranges` contient les plages retenues après sélection, découpe des récitations et
+   exclusions. Le rendu avance à la cadence de sortie et retrouve, pour chaque image, le temps
+   dans le projet. Un saut de plage réinitialise les décodeurs. La durée ajoutée par une carte
+   promotionnelle éventuelle est prise en compte séparément.
+3. `src-tauri/src/native_preview/export.rs` reçoit `render_project`, enregistre le travail par
+   `exportId` et lance la composition hors écran. `Gpu::draw` dessine chaque image, puis le CPU
+   lit le tampon GPU, retire le remplissage des lignes et transmet du RGBA brut à FFmpeg.
+   Les PNG du mode explicite « images » desktop sont des sorties finales.
+4. `audio` retrouve l'offset de chaque clip dans chaque plage, rééchantillonne à 48 kHz, décale,
+   règle les volumes, mixe et applique les fondus. Le MP4 utilise AAC. L'export est terminé
+   seulement après fermeture du flux, validation de l'encodeur et publication du fichier.
+5. `render_progress` retourne des millièmes, convertis en pourcentage par le coordinateur.
+   `cancel_export` pose le drapeau du travail. Le moniteur reçoit le résultat final ou l'erreur.
+   Un fichier temporaire privé est supprimé en sortie de portée.
+
+## Différences entre les intégrations
+
+**Desktop.** `platform.rs` résout FFmpeg/FFprobe et utilise les pipes du processus.
+`src-tauri/src/exporter/codec.rs` conserve le choix des encodeurs selon le profil et la résolution.
+Sur macOS, une sonde VideoToolbox à la taille et à la cadence demandées impose `-allow_sw 0`.
+Si elle échoue, l'export sélectionne un encodeur logiciel. Pour le diagnostic, lire le dernier
+`encoder:` plutôt que la première sélection candidate. Les modes alpha MOV/ProRes et WebM/VP9
+suivent un chemin distinct. La publication sans écrasement passe par un lien physique.
+
+**Android.** L'iframe de coordination appelle `TauriCoreBridge.ts`, `src/app.html` et
+`src/routes/+page.svelte`. Transmettre un `$state.snapshot` à `render_project`, car les proxies
+réactifs ne sont pas clonables par `postMessage`. Préserver le service au premier plan, la
+progression, l'annulation et le traitement de l'URI retournée. Le plugin Kotlin conserve les
+sessions actives jusqu'au résultat terminal ou à l'annulation. L'historique partagé de FFmpegKit
+peut évincer l'encodeur dès que des sondes et des changements de clips s'accumulent.
+`platform.rs` teste les encodeurs MediaCodec puis les alternatives présentes dans FFmpegKit.
+Les FIFO remplacent stdin/stdout. Le fichier du cache privé est publié via `publishFile`
+dans Téléchargements ou vers l'URI demandée. `images` vaut `null` dans le coordinateur mobile.
+La forme d'onde audio de la timeline utilise aussi FFmpegKit, avec un fichier PCM temporaire.
+
+## État vérifié le 12 décembre 2026
+
+| Cible | Observations |
+| --- | --- |
+| Windows | Ouverture d'une copie V3, modification, sauvegarde et réouverture, prévisualisation et exports ciblés depuis l'application. Les comparaisons de styles du prototype restent une référence séparée. |
+| Xiaomi, prototype | Paquet `com.qurancaption.wgputest`, clips de démonstration, export 720p de 12 s avec audio, chroma key et sous-titres. |
+| Xiaomi, application | `ad2df9ff`, APK ARM64 debug isolé `com.qurancaption.v4test` sur 2201123G. Copie V3 ouverte depuis l'accueil, lecture, pause, seek, forme d'onde, style, annulation/rétablissement et réouverture. Bouton Export, progression et publication MediaStore. H.264 MediaCodec, 1280 × 720, 25 i/s, 145 images, AAC stéréo 48 kHz. De 750 à 6 800 ms avec exclusion de 2 750 à 3 000 ms, soit 5,8 s mesurées sur les deux flux. Export en 9,55 s en debug. Deux clips de fond, incrustation sur vert, arabe, français et WBW. |
+| macOS 15.8.3 | [DMG testés sur les deux architectures](https://github.com/zonetecde/QuranCaption/actions/runs/48964473031) au commit `2e96c5d1`. Lancement de l'app montée, WKWebView, IPC, pixels visibles dans la fenêtre, lecture CoreAudio et Metal, pause et seek. MP4 H.264/AAC de 48 images à 640 × 360, 24 i/s, double source, chroma key, Hafs et français. VideoToolbox sur ARM, repli libx264 sur Intel. |
+
+Le workflow `.github/workflows/macos-v4.yml` publie des artefacts de test sans release.
+`tests/macos/smoke.py` et `preview.js` utilisent des médias synthétiques et pilotent les commandes
+depuis la WebView. La sonde de fenêtre sert uniquement à contrôler la visibilité. Le matériel
+graphique est virtualisé. Restent à vérifier sur Mac physique la signature à la distribution
+(DMG ad hoc sans notarisation), l'éditeur avec de vrais projets, Retina, les performances
+1080p/4K, HEVC et l'écoute sur la durée. Le journal de test est
+`~/Library/Logs/com.qurancaption.v4test/video.log`.
+
+La [vérification automatique mobile](https://github.com/zonetecde/QuranCaption/actions/runs/48970154017) a validé 621 tests sur le commit publié.
+Sur Android, filtrer Logcat par PID du paquet testé, puis chercher `Tauri/Console`,
+`native_preview`, `wgpu encoder` et `ffmpeg-kit`. Vérifier la durée vidéo et audio, les plages
+et le fichier publié avant de conclure. Les longues sessions, changements d'activité,
+exports en arrière-plan, lots et formats autres que le MP4 H.264 restent à qualifier sur mobile.

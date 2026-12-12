@@ -54,7 +54,7 @@ capabilities:
 │   ├── src/                # Rust backend modules
 │   │   ├── commands/       # IPC Commands callable from frontend
 │   │   ├── segmentation/   # Logic for audio/video cutting
-│   │   └── exporter/       # Frame extraction and video generation
+│   │   └── native_preview/ # Rust/wgpu preview, composition and export
 │   ├── python/             # Python-based AI logic (Sidecars)
 │   ├── binaries/           # External executables (ffmpeg, yt-dlp)
 │   └── tauri.conf.json     # Main configuration for Tauri
@@ -145,13 +145,11 @@ returns a JSON with timestamps used to create `Clip` objects.
 
 ### 3. Video Rendering
 
-Exporting is handled by combining:
-
-- **Frontend**: `modern-screenshot` for capturing styled verses as high-quality images. On Windows
-  and Linux, URL-backed system fonts are subset with HarfBuzz before capture so large font files are
-  not embedded in every SVG. See `documentations/system-font-export.md`.
-- **Backend (Rust)**: `ffmpeg` commands to assemble frames, audio, and background videos into the
-  final output.
+Start with the [V4 rendering guide](documentations/rendering.md) for branch locations,
+the Xiaomi prototype, the Svelte/Rust data contract and platform differences. See
+[native export](documentations/video-export.md) for the MP4 pipeline, device validation
+and diagnostics. The [font guide](documentations/system-font-export.md) covers typefaces
+and the supported CSS subset. The native engine is enabled by default on this branch.
 
 ---
 

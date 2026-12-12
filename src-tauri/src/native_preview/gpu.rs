@@ -35,6 +35,9 @@ impl Gpu {
         for backend in [
             #[cfg(windows)]
             Backends::DX12,
+            #[cfg(target_os = "macos")]
+            Backends::METAL,
+            #[cfg(not(target_os = "macos"))]
             Backends::VULKAN,
         ] {
             let instance = Instance::new(&InstanceDescriptor {
@@ -71,7 +74,15 @@ impl Gpu {
                 };
             let info = adapter.get_info();
             let name = format!("{} · {:?}", info.name, info.backend);
+            #[cfg(windows)]
             eprintln!("wgpu: {name}");
+            log::info!(
+                "GPU {name}, type={:?}, driver={}, output={:?}, preview={}",
+                info.device_type,
+                info.driver_info,
+                view.size,
+                surface.is_some()
+            );
             let mut format = TextureFormat::Rgba8Unorm;
             let target = if let Some(s) = surface {
                 let mut config = s
@@ -84,6 +95,11 @@ impl Gpu {
                     .find(|f| !f.is_srgb())
                     .unwrap_or(config.format);
                 config.format = format;
+                log::info!(
+                    "surface {format:?}, mode={:?}, alpha={:?}",
+                    config.present_mode,
+                    config.alpha_mode
+                );
                 s.configure(&device, &config);
                 Some((s, config))
             } else {

@@ -1,0 +1,130 @@
+name: QC V4 macOS
+
+on:
+  push:
+    branches: [qc/v4]
+    paths:
+      - '.github/workflows/macos-v4.yml'
+      - 'src-tauri/**'
+      - 'src/**'
+      - 'tests/macos/**'
+      - 'package*.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-v4-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    if: github.ref == 'refs/heads/qc/v4'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            target: aarch64-apple-darwin
+            arch: arm64
+            ffmpeg: arm64
+            sha: 7d22a2893ccd761c3b4214165975e306d6c85c1de188f79f7e2723070c0006e4
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
+            arch: x86_64
+            ffmpeg: x64
+            sha: e1938c2df4024c13eeef068f5561e7782ec4003b3f40b428065147e40b92e9a0
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      CARGO_NET_GIT_FETCH_WITH_CLI: 'true'
+      CARGO_BUILD_JOBS: '3'
+      CARGO_PROFILE_RELEASE_DEBUG: '0'
+      TARGET: ${{ matrix.target }}
+      ARCH: ${{ matrix.arch }}
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          shared-key: mac-v4-${{ matrix.arch }}
+          cache-on-failure: true
+      - name: Install dependencies
+        run: npm ci
+      - name: Install standalone media tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd src-tauri/binaries
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/ffmpeg.zip" \
+            https://github.com/Tyrrrz/FFmpegBin/releases/download/9.0.2/ffmpeg-osx-${{ matrix.ffmpeg }}.zip
+          echo "${{ matrix.sha }}  $RUNNER_TEMP/ffmpeg.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/ffmpeg.zip" ffmpeg ffprobe
+          curl -fsSL --retry 3 -o yt-dlp https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.06/yt-dlp_macos
+          echo "4cc85940e10e5d7f8705d1461dba87fda6d9f703fc3ea3de978349c4492c1417  yt-dlp" | shasum -a 256 -c -
+          chmod +x ffmpeg ffprobe yt-dlp
+          for bin in ffmpeg ffprobe; do
+            lipo "$bin" -verify_arch "$ARCH"
+            otool -L "$bin"
+            if otool -L "$bin" | grep -E '/(opt/homebrew|usr/local)/'; then exit 1; fi
+            ./"$bin" -version
+          done
+          ./ffmpeg -hide_banner -filters > "$RUNNER_TEMP/filters"
+          grep -w afftdn "$RUNNER_TEMP/filters"
+          ./ffmpeg -hide_banner -encoders | grep -E 'libx264|videotoolbox|aac'
+      - name: Build isolated V4 app
+        run: |
+          npm run tauri build -- --target "$TARGET" --bundles app --features macos-ci \
+            --config '{"identifier":"com.qurancaption.v4test","productName":"Quran Caption V4 Test","bundle":{"createUpdaterArtifacts":false,"macOS":{"minimumSystemVersion":"12.0"}}}'
+      - name: Check fonts and Metal shader generation
+        run: |
+          cargo test --manifest-path src-tauri/Cargo.toml --release --target "$TARGET" --locked --lib native_preview:: -- --nocapture
+      - name: Sign locally and package DMG
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/disk" artifacts
+          cp -R "src-tauri/target/$TARGET/release/bundle/macos/"*.app "$RUNNER_TEMP/disk/"
+          apps=("$RUNNER_TEMP/disk/"*.app)
+          app="${apps[0]}"
+          ln -s /Applications "$RUNNER_TEMP/disk/Applications"
+          for bin in ffmpeg ffprobe; do
+            codesign --force --sign - --timestamp=none "$app/Contents/Resources/binaries/$bin"
+          done
+          codesign --force --deep --sign - --timestamp=none "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          dmg="artifacts/QuranCaption-V4-$ARCH.dmg"
+          hdiutil create -quiet -volname "Quran Caption V4 Test" -srcfolder "$RUNNER_TEMP/disk" -format UDZO "$dmg"
+          hdiutil verify "$dmg"
+          shasum -a 256 "$dmg"
+      - name: Launch app from DMG and test native media
+        run: python3 tests/macos/smoke.py "artifacts/QuranCaption-V4-$ARCH.dmg"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: macOS-diagnostics-${{ matrix.arch }}
+          path: |
+            artifacts/*.log
+            artifacts/*.json
+            artifacts/*.mp4
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QuranCaption-V4-macOS-${{ matrix.arch }}
+          path: artifacts/*.dmg
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14

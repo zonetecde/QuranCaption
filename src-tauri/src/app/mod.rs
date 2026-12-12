@@ -26,7 +26,7 @@ fn open_additional_window(app: &tauri::AppHandle) {
 
         if let Ok(builder) = tauri::WebviewWindowBuilder::from_config(&app, &config) {
             if let Ok(window) = builder.build() {
-                #[cfg(all(feature = "native-preview", windows))]
+                #[cfg(all(feature = "native-preview", any(windows, target_os = "macos")))]
                 let _ = crate::native_preview::prepare(&window);
             }
         }
@@ -57,9 +57,14 @@ pub fn run() {
         .plugin(tauri_plugin_process::init());
     let builder = invoke::register_invoke_handler(builder);
 
-    #[cfg(all(feature = "native-preview", windows))]
+    #[cfg(all(feature = "native-preview", any(windows, target_os = "macos")))]
     let builder = builder
         .on_page_load(|view, payload| {
+            #[cfg(all(target_os = "macos", feature = "macos-ci"))]
+            if payload.event() == tauri::webview::PageLoadEvent::Finished && view.label() == "main"
+            {
+                crate::native_preview::macos::check_bundle(view);
+            }
             // Un rechargement complet de la WebView peut contourner le démontage Svelte.
             if payload.event() == tauri::webview::PageLoadEvent::Started
                 && view.label().starts_with("main")
@@ -77,7 +82,7 @@ pub fn run() {
         });
     builder
         .setup(|app| {
-            #[cfg(all(feature = "native-preview", windows))]
+            #[cfg(all(feature = "native-preview", any(windows, target_os = "macos")))]
             if let Some(window) = app.get_webview_window("main") {
                 crate::native_preview::prepare(&window)?;
             }
@@ -92,6 +97,42 @@ pub fn run() {
                 .plugin(tauri_plugin_updater::Builder::new().build())?;
 
             // Activation du logging Tauri en debug pour faciliter le diagnostic local.
+            #[cfg(target_os = "macos")]
+            if !cfg!(debug_assertions) {
+                use tauri_plugin_log::{RotationStrategy, Target, TargetKind};
+                let start = std::time::Instant::now();
+                // Les erreurs des décodeurs peuvent contenir des chemins de projets personnels.
+                let paths = regex::Regex::new(r"/(?:Users|Volumes|private|var)/[^\r\n]+")?;
+                app.handle().plugin(
+                    tauri_plugin_log::Builder::default()
+                        .level(log::LevelFilter::Info)
+                        .filter(|m| {
+                            m.target().contains("native_preview")
+                                || (m.target().starts_with("wgpu") && m.level() <= log::Level::Warn)
+                        })
+                        .format(move |out, message, record| {
+                            let text = message.to_string();
+                            out.finish(format_args!(
+                                "[+{:.3}s] [{}] [{}] {}",
+                                start.elapsed().as_secs_f64(),
+                                record.level(),
+                                record.target(),
+                                paths.replace_all(&text, "<path>")
+                            ));
+                        })
+                        .max_file_size(2_000_000)
+                        .rotation_strategy(RotationStrategy::KeepOne)
+                        .targets([Target::new(TargetKind::LogDir {
+                            file_name: Some("video".into()),
+                        })])
+                        .build(),
+                )?;
+                log::info!(target: "native_preview", "Quran Caption {} macOS {} {} ({}) build={}",
+                    env!("CARGO_PKG_VERSION"), std::env::consts::ARCH,
+                    std::process::Command::new("/usr/bin/sw_vers").arg("-productVersion").output()
+                        .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned()).unwrap_or_default(),
+                    app.config().identifier, option_env!("GITHUB_SHA").unwrap_or("local"));
+            }
             if cfg!(debug_assertions) {
                 app.handle().plugin(
                     tauri_plugin_log::Builder::default()

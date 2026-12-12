@@ -71,6 +71,9 @@ pub fn load(name: &str, weight: u16, italic: bool) -> Result<Arc<Font>, String> 
         // Les lectures disque et réseau ne bloquent pas les autres utilisateurs du cache.
         drop(cache);
         let result = resolve(family, weight, italic).map(Arc::new);
+        if let Err(e) = &result {
+            log::warn!("font family={family}, weight={weight}, italic={italic}: {e}");
+        }
         let mut cache = CACHE.lock().map_err(err)?;
         cache.push_back((family.to_string(), weight, italic, result.clone()));
         // Évite de conserver toutes les pages du mushaf ou plusieurs gros TTC sur mobile.
@@ -256,7 +259,7 @@ fn resolve(name: &str, weight: u16, italic: bool) -> Result<Font, String> {
 }
 
 /// Utilise DirectWrite via font-kit pour éviter de parcourir tout le dossier Fonts à chaque famille.
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "macos"))]
 fn system(name: &str, weight: u16, italic: bool) -> Result<(Vec<u8>, u32), String> {
     use font_kit::{
         family_name::FamilyName,
@@ -267,7 +270,13 @@ fn system(name: &str, weight: u16, italic: bool) -> Result<(Vec<u8>, u32), Strin
     let family = match name {
         "sans-serif" => "Arial",
         "serif" => "Times New Roman",
+        #[cfg(target_os = "macos")]
+        "monospace" | "Consolas" => "Menlo",
+        #[cfg(target_os = "macos")]
+        "system-ui" | "Segoe UI" | "Candara" => "Helvetica Neue",
+        #[cfg(windows)]
         "monospace" => "Consolas",
+        #[cfg(windows)]
         "system-ui" => "Segoe UI",
         other => other,
     };
@@ -286,7 +295,7 @@ fn system(name: &str, weight: u16, italic: bool) -> Result<(Vec<u8>, u32), Strin
 }
 
 /// Indexe une fois les métadonnées des polices Android via les commandes V3.
-#[cfg(not(windows))]
+#[cfg(target_os = "android")]
 fn system(name: &str, weight: u16, italic: bool) -> Result<(Vec<u8>, u32), String> {
     use crate::commands::media::{get_system_font_sources, get_system_fonts, SystemFontSource};
     static SOURCES: OnceLock<Result<Vec<SystemFontSource>, String>> = OnceLock::new();

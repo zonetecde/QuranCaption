@@ -1,0 +1,137 @@
+//! Laisse WKWebView gérer les contrôles et les événements au-dessus de la vidéo Metal.
+
+use super::{err, Window};
+use objc2::{rc::Retained, MainThreadMarker, MainThreadOnly};
+use objc2_app_kit::{NSAutoresizingMaskOptions, NSView, NSWindowOrderingMode};
+use std::sync::mpsc;
+use wgpu::rwh::{
+    AppKitWindowHandle, DisplayHandle, HandleError, HasDisplayHandle, HasWindowHandle, WindowHandle,
+};
+
+/// La surface wgpu conserve ce propriétaire jusqu'à la libération de la couche Metal.
+/// Seul le thread AppKit manipule la référence forte à NSView.
+struct VideoView {
+    window: Window,
+    address: usize,
+}
+
+impl HasWindowHandle for VideoView {
+    /// Emprunte la vue tant que la surface est propriétaire de sa référence forte.
+    fn window_handle(&self) -> Result<WindowHandle<'_>, HandleError> {
+        MainThreadMarker::new().ok_or(HandleError::Unavailable)?;
+        let ptr = std::ptr::NonNull::new(self.address as *mut _).ok_or(HandleError::Unavailable)?;
+        // La référence issue de into_raw n'est libérée que dans Drop.
+        Ok(unsafe { WindowHandle::borrow_raw(AppKitWindowHandle::new(ptr).into()) })
+    }
+}
+
+impl HasDisplayHandle for VideoView {
+    /// Décrit l'affichage AppKit sans transporter de pointeur d'écran.
+    fn display_handle(&self) -> Result<DisplayHandle<'_>, HandleError> {
+        Ok(DisplayHandle::appkit())
+    }
+}
+
+impl Drop for VideoView {
+    /// Retire la vue du projet précédent même lors d'un changement d'onglet.
+    fn drop(&mut self) {
+        let address = self.address;
+        let _ = self.window.run_on_main_thread(move || unsafe {
+            // Le propriétaire est unique, cette opération équilibre exactement into_raw.
+            if let Some(view) = Retained::from_raw(address as *mut NSView) {
+                view.removeFromSuperview();
+            }
+        });
+    }
+}
+
+/// Construit la surface sur le thread AppKit. La demande d'adaptateur et le rendu
+/// restent sur le thread du lecteur pour ne pas bloquer les interactions Svelte.
+pub(super) fn surface(
+    instance: &wgpu::Instance,
+    window: &Window,
+) -> Result<wgpu::Surface<'static>, String> {
+    let (tx, rx) = mpsc::channel();
+    let instance = instance.clone();
+    let owner = window.clone();
+    window
+        .with_webview(move |webview| {
+            let result = (|| {
+                let mtm = MainThreadMarker::new().ok_or("AppKit thread")?;
+                // Tauri fournit un WKWebView valide (sous-classe de NSView) pendant ce rappel.
+                let view = unsafe {
+                    let web = &*webview.inner().cast::<NSView>();
+                    let parent = web.superview().ok_or("WKWebView parent")?;
+                    let view = NSView::initWithFrame(NSView::alloc(mtm), web.frame());
+                    view.setAutoresizingMask(
+                        NSAutoresizingMaskOptions::ViewWidthSizable
+                            | NSAutoresizingMaskOptions::ViewHeightSizable,
+                    );
+                    parent.addSubview_positioned_relativeTo(
+                        &view,
+                        NSWindowOrderingMode::Below,
+                        Some(web),
+                    );
+                    view
+                };
+                let target = VideoView {
+                    window: owner,
+                    address: Retained::into_raw(view) as usize,
+                };
+                instance.create_surface(target).map_err(err)
+            })();
+            let _ = tx.send(result);
+        })
+        .map_err(err)?;
+    rx.recv_timeout(super::Duration::from_secs(10))
+        .map_err(err)?
+}
+
+/// Pilote les commandes IPC du DMG de test dans sa vraie WKWebView, uniquement dans Actions.
+#[cfg(feature = "macos-ci")]
+pub(crate) fn check_bundle(view: &tauri::Webview) {
+    use tauri::{Listener, Manager};
+    let Ok(dir) = std::env::var("QC_V4_SMOKE") else {
+        return;
+    };
+    let app = view.app_handle().clone();
+    app.clone().once("qc-macos-result", move |event| {
+        let report = event.payload();
+        println!("QC_MAC_RESULT {report}");
+        let result = serde_json::from_str::<serde_json::Value>(report).unwrap_or_default();
+        app.exit(if result["error"] == "" { 0 } else { 1 });
+    });
+    let args = serde_json::json!({
+        "dir": dir,
+        "metal": std::env::var("QC_METAL").as_deref() == Ok("1"),
+        "audio": std::env::var("QC_AUDIO").as_deref() == Ok("1"),
+    });
+    let script = include_str!("../../../tests/macos/preview.js")
+        .trim()
+        .trim_end_matches(';');
+    if let Err(e) = view.eval(format!("({script})({args});")) {
+        eprintln!("WKWebView: {e}");
+        view.app_handle().exit(1);
+    }
+}
+
+/// Vérifie aussi la génération Metal sur les VM dépourvues de périphérique graphique.
+#[test]
+fn translate_shaders_to_metal() {
+    for source in [include_str!("scene.wgsl"), include_str!("text.wgsl")] {
+        let shader = naga::front::wgsl::parse_str(source).unwrap();
+        let info = naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::empty(),
+        )
+        .validate(&shader)
+        .unwrap();
+        let (_, translated) =
+            naga::back::msl::write_string(&shader, &info, &Default::default(), &Default::default())
+                .unwrap();
+        assert_eq!(translated.entry_point_names.len(), 2);
+        for function in translated.entry_point_names {
+            function.unwrap();
+        }
+    }
+}

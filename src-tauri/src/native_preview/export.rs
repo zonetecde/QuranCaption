@@ -79,6 +79,15 @@ pub async fn render_project(
         }
         jobs.insert(export_id.clone(), job.clone());
     }
+    let started = Instant::now();
+    log::info!(
+        "export: {} fps, codec={}, profile={}, ranges={}, captions={}",
+        output.fps,
+        output.codec,
+        output.profile,
+        output.ranges.len(),
+        captions.len()
+    );
     let result = tauri::async_runtime::spawn_blocking(move || {
         media.resolve(false)?;
         let atlas = text::Atlas::default().prepare(captions)?;
@@ -86,7 +95,15 @@ pub async fn render_project(
     })
     .await;
     JOBS.lock().unwrap().remove(&export_id);
-    result.map_err(err)?
+    let result = result.map_err(err).and_then(|r| r);
+    match &result {
+        Ok(_) => log::info!("export complete in {:.2}s", started.elapsed().as_secs_f64()),
+        Err(e) => log::error!(
+            "export failed after {:.2}s: {e}",
+            started.elapsed().as_secs_f64()
+        ),
+    }
+    result
 }
 
 /// Découpe chaque piste aux bornes d'export puis la place sur l'horloge de sortie.
@@ -217,7 +234,7 @@ fn run(
     if count == 0 {
         return Err("range".into());
     }
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     let base = PathBuf::from(&out.path);
     #[cfg(target_os = "android")]
     let base = PathBuf::from(platform::cache()?).join("export.mp4");
@@ -438,7 +455,7 @@ fn run(
         if job.cancel.load(Ordering::Acquire) {
             return Err("EXPORT_CANCELLED".into());
         }
-        #[cfg(windows)]
+        #[cfg(any(windows, target_os = "macos"))]
         if out.overwrite {
             std::fs::rename(&temp.0, &base).map_err(err)?;
             return Ok(out.path);

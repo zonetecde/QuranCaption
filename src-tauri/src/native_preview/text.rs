@@ -422,6 +422,21 @@ impl OutlineBuilder for Outline {
 }
 
 /// Un mot garde ses glyphes liés et ses éventuelles couches CPAL dans le même repère.
+/// Exerce le façonnage même sur les VM sans périphérique Metal.
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+fn macos_glyphs() {
+    let mut cache = Cache::default();
+    for (font, text, rtl) in [
+        ("Hafs", "الْحَمْدُ", true),
+        ("Helvetica Neue", "Français", false),
+    ] {
+        fonts::load(font, 400, false).unwrap();
+        let (_, word) = cache.shape(text, font, 400, false, rtl, 0.).unwrap();
+        assert!(word.advance > 0. && !word.paths.is_empty(), "{font}");
+    }
+}
+
 struct Shaped {
     advance: f32,
     baseline: f32,

@@ -72,11 +72,11 @@ pub fn run(
     rx: mpsc::Receiver<Request>,
     status: &Shared,
 ) -> Result<(), String> {
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "macos"))]
     let mut gpu = gpu::Gpu::new(Some(window), &view)?;
     #[cfg(target_os = "android")]
     let mut gpu = platform::display(window, &view)?;
-    log::info!("wgpu: {}", gpu.name);
+    log::info!("preview ready: {}", gpu.name);
     let mut sources = None;
     let mut p = Playback::default();
     let mut dirty = false;
@@ -115,12 +115,19 @@ pub fn run(
                             dirty = true;
                         }
                         Err(e) => {
+                            log::error!("captions: {e}");
                             status.lock().unwrap().error = e;
                             continue;
                         }
                     }
                 }
                 if let Some(mut media) = r.media {
+                    log::info!(
+                        "load: {:.2}s, video={}, audio={}",
+                        media.duration,
+                        media.videos.len(),
+                        media.audios.len()
+                    );
                     p.seek(r.time.unwrap_or(0.).clamp(0., media.duration));
                     if let Err(e) = media.resolve(true) {
                         playing = false;
@@ -161,6 +168,7 @@ pub fn run(
                                 p.seek(0.)
                             }
                             playing = !playing;
+                            log::info!("playback active={playing} at {:.3}s", p.base);
                         }
                         _ => {}
                     }
@@ -217,6 +225,7 @@ pub fn run(
         })();
         let mut s = status.lock().unwrap();
         if let Err(e) = result {
+            log::error!("playback at {now:.3}s: {e}");
             s.error = e;
             playing = false;
             dirty = false;
@@ -224,6 +233,9 @@ pub fn run(
         } else {
             s.error.clear();
             if !dirty {
+                if s.presented == 0 && revision != 0 {
+                    log::info!("first frame presented at {now:.3}s");
+                }
                 s.presented = revision;
             }
         }

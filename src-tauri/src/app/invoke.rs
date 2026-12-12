@@ -4,13 +4,13 @@ use crate::commands;
 /// Enregistre la liste unique des commandes IPC exposÃ©es au frontend.
 pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
     builder.invoke_handler(tauri::generate_handler![
-        #[cfg(all(feature = "native-preview", windows))]
+        #[cfg(all(feature = "native-preview", any(windows, target_os = "macos")))]
         crate::native_preview::native_preview,
-        #[cfg(all(feature = "native-preview", windows))]
+        #[cfg(all(feature = "native-preview", any(windows, target_os = "macos")))]
         crate::native_preview::export::render_project,
-        #[cfg(all(feature = "native-preview", windows))]
+        #[cfg(all(feature = "native-preview", any(windows, target_os = "macos")))]
         crate::native_preview::export::cancel_export,
-        #[cfg(all(feature = "native-preview", windows))]
+        #[cfg(all(feature = "native-preview", any(windows, target_os = "macos")))]
         crate::native_preview::export::render_progress,
 
         commands::ai_translation::trim::run_advanced_ai_trim_batch_streaming,

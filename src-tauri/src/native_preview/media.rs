@@ -343,3 +343,39 @@ impl Layers {
         Ok(())
     }
 }
+
+/// Contrôle le décodage V4 des deux sources même sans périphérique Metal.
+#[cfg(all(test, target_os = "macos"))]
+#[test]
+#[ignore = "Sources créées par tests/macos/smoke.py"]
+fn macos_media() {
+    let dir = std::path::PathBuf::from(std::env::var_os("QC_V4_SMOKE").unwrap());
+    for (name, channel) in [("fond.mp4", 2), ("incrustation.mp4", 1)] {
+        let clip = Clip {
+            path: dir.join(name).to_str().unwrap().to_owned(),
+            start: 0.,
+            end: 3.,
+            offset: 0.,
+            image: false,
+            repeat: false,
+            volume: 1.,
+            zoom: 1.,
+        };
+        let mut decoder = Decoder::new(&clip, 0, 0.25, 0, 24).unwrap();
+        let rgba = decoder.at(0).unwrap();
+        assert_eq!(rgba.len(), 640 * 360 * 4);
+        assert!(rgba[channel] > 170);
+        if channel == 2 && std::env::var("QC_AUDIO").as_deref() == Ok("1") {
+            let sound = platform::Audio::new(&clip.path, 0.25).unwrap();
+            sound.play(true).unwrap();
+            for _ in 0..50 {
+                if sound.time().unwrap() > 0.35 {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(40));
+            }
+            sound.play(false).unwrap();
+            assert!(sound.time().unwrap() > 0.35);
+        }
+    }
+}

@@ -1,6 +1,10 @@
 pub mod export;
 mod fonts;
 mod gpu;
+#[cfg(target_os = "macos")]
+pub(crate) mod macos;
+#[cfg(target_os = "macos")]
+use macos::surface;
 mod media;
 mod platform;
 mod player;
@@ -54,7 +58,6 @@ struct Worker {
 use std::{collections::HashMap, sync::LazyLock};
 static ACTIVE: LazyLock<Mutex<HashMap<String, Worker>>> = LazyLock::new(Default::default);
 
-#[cfg(windows)]
 type Window = tauri::WebviewWindow;
 
 /// Utilise le HWND Tao, derrière le contrôle WebView2 de la même fenêtre.
@@ -66,11 +69,11 @@ fn surface(instance: &wgpu::Instance, window: &Window) -> Result<wgpu::Surface<'
 }
 
 /// Rend la WebView transparente pour présenter la vidéo sous les contrôles V3.
-#[cfg(windows)]
 pub fn prepare(window: &Window) -> tauri::Result<()> {
-    use windows_sys::Win32::UI::WindowsAndMessaging::*;
     window.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)))?;
+    #[cfg(windows)]
     unsafe {
+        use windows_sys::Win32::UI::WindowsAndMessaging::*;
         let hwnd = window.hwnd()?.0;
         let style = GetWindowLongW(hwnd, GWL_STYLE);
         SetWindowLongW(hwnd, GWL_STYLE, style & !(WS_CLIPCHILDREN as i32));
@@ -99,6 +102,9 @@ pub async fn native_preview(
     }
     use tauri::Manager;
     fonts::init(window.app_handle());
+    if let Some(view) = &request.view {
+        log::info!("preview {label}: {view:?}");
+    }
     if request.action == "stop" {
         // La libération du périphérique peut attendre le thread graphique Windows.
         tauri::async_runtime::spawn_blocking(move || stop(&label))
@@ -125,7 +131,9 @@ pub async fn native_preview(
                 player::run(window, view, settings, rx, &data)
             }));
             if let Err(e) = result.unwrap_or_else(|_| Err("wgpu panic".into())) {
+                #[cfg(windows)]
                 eprintln!("wgpu: {e}");
+                log::error!("preview init: {e}");
                 data.lock().unwrap().error = e;
             }
         });

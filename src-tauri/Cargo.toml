@@ -22,7 +22,7 @@ serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 zip = { version = "2.2", default-features = false }
 log = "0.4"
-tauri = { version = "2.6.0", features = ["protocol-asset", "devtools"] }
+tauri = { version = "2.6.0", features = ["protocol-asset", "devtools", "macos-private-api"] }
 tauri-plugin-log = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-fs = "2"
@@ -59,13 +59,14 @@ tauri-plugin-updater = "2"
 
 [features]
 default = ["native-preview"]
+macos-ci = ["native-preview"]
 native-preview = ["dep:flate2", "dep:rustybuzz", "dep:tiny-skia", "dep:resvg", "dep:woff2-patched", "dep:wgpu", "dep:pollster", "dep:bytemuck", "dep:windows-sys"]
 
 [dependencies.wgpu]
 version = "26.0.1"
 optional = true
 default-features = false
-features = ["std", "wgsl", "vulkan", "dx12"]
+features = ["std", "wgsl", "vulkan", "dx12", "metal"]
 
 [dependencies.pollster]
 version = "0.4"
@@ -97,6 +98,13 @@ optional = true
 [dependencies.bytemuck]
 version = "1"
 optional = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSGraphics", "NSResponder", "NSView"] }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+naga = { version = "26", features = ["wgsl-in", "msl-out"] }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", optional = true, features = ["Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi"] }

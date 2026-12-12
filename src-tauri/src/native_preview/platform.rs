@@ -93,6 +93,42 @@ impl Drop for Pipe {
     }
 }
 
+/// Vérifie que le Mac peut ouvrir une session VideoToolbox pour ce format réel.
+#[cfg(target_os = "macos")]
+fn videotoolbox_available(name: &str, width: u32, height: u32, fps: u32) -> Result<bool, String> {
+    let source = format!("color=size={width}x{height}:rate={fps}");
+    let test = command("ffmpeg")?
+        .args([
+            "-v",
+            "error",
+            "-nostdin",
+            "-f",
+            "lavfi",
+            "-i",
+            &source,
+            "-frames:v",
+            "1",
+            "-c:v",
+            name,
+            "-pix_fmt",
+            "yuv420p",
+            "-allow_sw",
+            "0",
+            "-f",
+            "null",
+            "-",
+        ])
+        .output()
+        .map_err(err)?;
+    if !test.status.success() {
+        log::warn!(
+            "{name} unavailable: {}",
+            crate::utils::process::sanitize_cmd_error(&test)
+        );
+    }
+    Ok(test.status.success())
+}
+
 /// Sélectionne un encodeur effectivement disponible dans ce binaire.
 pub fn encoder(
     codec: &str,
@@ -107,11 +143,24 @@ pub fn encoder(
     } else {
         ExportPerformanceProfile::Balanced
     };
-    let (name, options, extra) = if codec == "h265" {
-        codec::choose_h265_codec(true, width as i32, height as i32, profile)
-    } else {
-        codec::choose_best_codec(true, width as i32, height as i32, profile)
+    let choose = |hardware| {
+        if codec == "h265" {
+            codec::choose_h265_codec(hardware, width as i32, height as i32, profile)
+        } else {
+            codec::choose_best_codec(hardware, width as i32, height as i32, profile)
+        }
     };
+    let selected = choose(true);
+    #[cfg(target_os = "macos")]
+    let selected = if selected.0.ends_with("_videotoolbox")
+        && !videotoolbox_available(&selected.0, width, height, fps)?
+    {
+        choose(false)
+    } else {
+        selected
+    };
+    let (name, options, extra) = selected;
+    log::info!("encoder: {name}, {width}x{height} at {fps} fps");
     let mut args = vec!["-c:v".into(), name];
     if let Some(Some(preset)) = extra.get("preset") {
         args.extend(["-preset".into(), preset.clone()]);
@@ -123,6 +172,7 @@ pub fn encoder(
     args.extend(["-g".into(), (fps * 2).to_string()]);
     Ok(args)
 }
+
 /// Publie sans écraser un autre export apparu pendant la composition.
 pub fn publish(path: &std::path::Path, out: &str) -> Result<String, String> {
     std::fs::hard_link(path, out).map_err(err)?;
@@ -167,7 +217,8 @@ pub struct Audio {
 impl Audio {
     /// Prépare le son en pause pour démarrer à la première paire d'images.
     pub fn new(path: &str, offset: f64) -> Result<Self, String> {
-        let (stream, handle) = OutputStream::try_default().map_err(err)?;
+        let (stream, handle) =
+            OutputStream::try_default().map_err(|e| format!("audio output: {e}"))?;
         let sink = Sink::try_new(&handle).map_err(err)?;
         sink.pause();
         let (pipe, input) = Pipe::reader(
@@ -196,6 +247,7 @@ impl Audio {
             .to_vec(),
         )?;
         sink.append(Pcm(BufReader::new(input)));
+        log::info!("audio ready: 48000 Hz, stereo, offset={offset:.3}s");
         Ok(Self {
             _pipe: pipe,
             sink,

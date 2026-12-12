@@ -42,3 +42,35 @@ export function localDataDir(): Promise<string> {
 export function resolveResource(resourcePath: string): Promise<string> {
 	return resolveDirectory(BaseDirectory.Resource, resourcePath);
 }
+
+// Les fonctions originales importent ./core.js et contournent le relais de l’iframe.
+/**
+ * Assemble plusieurs segments de chemin.
+ *
+ * @param {string[]} paths Segments de chemin à assembler.
+ * @returns {Promise<string>} Le chemin assemblé.
+ */
+export function join(...paths: string[]): Promise<string> {
+	return invoke<string>('plugin:path|join', { paths });
+}
+
+/**
+ * Retourne l'extension d'un chemin.
+ *
+ * @param {string} path Chemin à analyser.
+ * @returns {Promise<string>} L'extension du chemin.
+ */
+export function extname(path: string): Promise<string> {
+	return invoke<string>('plugin:path|extname', { path });
+}
+
+/**
+ * Retourne le dernier composant d'un chemin.
+ *
+ * @param {string} path Chemin à analyser.
+ * @param {string} [ext] Extension optionnelle à retirer.
+ * @returns {Promise<string>} Le nom de base du chemin.
+ */
+export function basename(path: string, ext?: string): Promise<string> {
+	return invoke<string>('plugin:path|basename', { path, ext });
+}

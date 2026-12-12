@@ -14,7 +14,7 @@
 	import { get } from 'svelte/store';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import { getFfmpegUpdateCommands } from '$lib/services/FfmpegUpdateHelp';
-	import ExportService from '$lib/services/ExportService';
+	import ExportService, { getExportStateLabels } from '$lib/services/ExportService';
 
 	type ExportTimingSnapshot = {
 		exportStartMs: number;
@@ -36,6 +36,10 @@
 	let currentTime = $state(Date.now());
 	let intervalId: ReturnType<typeof setInterval> | undefined;
 	let youtubePublications = $state<Record<number, YouTubePublicationState>>({});
+	const stateLabels = $derived.by(() => {
+		$LL;
+		return getExportStateLabels();
+	});
 	let exportFolderSize = $state<number | null>(null);
 	let clearingExportCache = $state(false);
 	let lastExportFolderSizeRefresh = 0;
@@ -578,6 +582,7 @@
 									globalState.exportations = globalState.exportations.filter(
 										(e) => e.exportId !== exportation.exportId
 									);
+									void ExportService.saveExports();
 								}
 							}}
 							title={exportation.isOnGoing()
@@ -608,7 +613,7 @@
 											{getStateIcon(exportation.currentState)}
 										</span>
 										<span class={getStateColor(exportation.currentState)}>
-											{exportation.currentState}
+											{stateLabels[exportation.currentState]}
 										</span>
 									</div>
 									{#if exportation.currentState === ExportState.Exported && getStoredTotalExportMs(exportation) !== null}

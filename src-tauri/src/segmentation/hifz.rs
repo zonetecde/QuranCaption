@@ -44,6 +44,7 @@ fn emit_hifz_progress(
     );
 }
 
+#[cfg(any(not(target_os = "android"), test))]
 fn parse_progress_time_s(line: &str) -> Option<f64> {
     if let Some(value) = line.strip_prefix("out_time_ms=") {
         return value.trim().parse::<f64>().ok().map(|ms| ms / 1_000_000.0);
@@ -57,6 +58,7 @@ fn parse_progress_time_s(line: &str) -> Option<f64> {
     None
 }
 
+#[cfg(any(not(target_os = "android"), test))]
 fn parse_ffmpeg_time(value: &str) -> Option<f64> {
     let parts: Vec<&str> = value.split(':').collect();
     if parts.len() != 3 {

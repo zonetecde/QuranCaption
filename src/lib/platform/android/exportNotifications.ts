@@ -1,3 +1,4 @@
+import { getExportStateLabels } from '$lib/services/ExportService';
 // Le coordinateur Android possède une instance isolée de ce module par export.
 import { invoke } from '@tauri-apps/api/core';
 import { ExportState } from '$lib/classes/Exportation.svelte';
@@ -11,33 +12,6 @@ let notificationCancellationCheckRunning = false;
 let pendingNotificationUpdate: { progress: number; state: ExportState } | null = null;
 let cancellationPoll: number | undefined;
 let exportId: string;
-/**
- * Retourne les textes localisés transmis une seule fois au service Android.
- * @returns {Record<string, string>} Libellés de notification et des états d'export.
- */
-function getAndroidExportNotificationCopy(): Record<string, string> {
-	const monitor = get(LL).exporterMonitor as unknown as Record<string, () => string>;
-	return {
-		channelName: monitor.exportNotificationChannel(),
-		capturingHint: monitor.exportKeepOpenCapturing(),
-		backgroundHint: monitor.exportCanRunInBackground(),
-		completionHint: monitor.exportCompletedTapToView(),
-		cancelLabel: monitor.cancelExport(),
-		cancellingLabel: monitor.exportCancelling(),
-		[ExportState.WaitingForRecord]: monitor.statePending(),
-		[ExportState.Recording]: monitor.stateRecording(),
-		[ExportState.AddingAudio]: monitor.stateAddingAudio(),
-		[ExportState.ProcessingBackground]: monitor.stateProcessingBackground(),
-		[ExportState.AddingSubtitles]: monitor.stateRendering(),
-		[ExportState.CreatingVideo]: monitor.stateRendering(),
-		[ExportState.MergingFiles]: monitor.stateMerging(),
-		[ExportState.CapturingFrames]: monitor.stateCapturing(),
-		[ExportState.Initializing]: monitor.stateInitializing(),
-		[ExportState.Exported]: monitor.stateExported(),
-		[ExportState.Error]: monitor.stateError(),
-		[ExportState.Canceled]: monitor.stateCanceled()
-	};
-}
 
 /**
  * Démarre le service au premier plan avant la préparation de la composition.
@@ -48,22 +22,19 @@ function getAndroidExportNotificationCopy(): Record<string, string> {
 export async function start(id: string, fileName: string): Promise<void> {
 	if (exportForegroundServiceStarted) return;
 	exportId = id;
-	const copy = getAndroidExportNotificationCopy();
-	const stateLabels = Object.fromEntries(
-		Object.values(ExportState).map((state) => [state, copy[state]])
-	);
+	const monitor = get(LL).exporterMonitor as unknown as Record<string, () => string>;
 	try {
 		await invoke('start_android_export_foreground_service', {
 			exportId,
 			fileName,
 			state: ExportState.Initializing,
-			stateLabels: JSON.stringify(stateLabels),
-			capturingHint: copy.capturingHint,
-			backgroundHint: copy.backgroundHint,
-			completionHint: copy.completionHint,
-			cancelLabel: copy.cancelLabel,
-			cancellingLabel: copy.cancellingLabel,
-			channelName: copy.channelName
+			stateLabels: JSON.stringify(getExportStateLabels()),
+			capturingHint: monitor.exportKeepOpenCapturing(),
+			backgroundHint: monitor.exportCanRunInBackground(),
+			completionHint: monitor.exportCompletedTapToView(),
+			cancelLabel: monitor.cancelExport(),
+			cancellingLabel: monitor.exportCancelling(),
+			channelName: monitor.exportNotificationChannel()
 		});
 		exportForegroundServiceStarted = true;
 		cancellationPoll = window.setInterval(() => {

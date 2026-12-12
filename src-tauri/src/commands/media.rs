@@ -18,13 +18,17 @@ use font_kit::source::SystemSource;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
+#[cfg(not(target_os = "android"))]
 use crate::binaries;
 use crate::path_utils;
+#[cfg(not(target_os = "android"))]
 use crate::utils::process::configure_command_no_window;
 #[cfg(desktop)]
 use crate::utils::temp_file::unique_temp_path;
 
-use super::diagnostics::{format_ffprobe_exec_failed, map_ffprobe_resolve_error};
+use super::diagnostics::format_ffprobe_exec_failed;
+#[cfg(not(target_os = "android"))]
+use super::diagnostics::map_ffprobe_resolve_error;
 
 const TIMELINE_THUMBNAIL_CACHE_VERSION: &str = "v1";
 const MAX_TIMELINE_THUMBNAILS_PER_REQUEST: usize = 32;

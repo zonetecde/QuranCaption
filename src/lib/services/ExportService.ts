@@ -28,6 +28,28 @@ function parseIsoDateMs(value: string): number | null {
 	return Number.isFinite(parsed) ? parsed : null;
 }
 
+/**
+ * Partage les libellés entre le moniteur et la notification sans modifier les états sérialisés.
+ * @returns {Record<ExportState, string>} Libellés traduits.
+ */
+export function getExportStateLabels(): Record<ExportState, string> {
+	const monitor = get(LL).exporterMonitor as unknown as Record<string, () => string>;
+	return {
+		[ExportState.WaitingForRecord]: monitor.statePending(),
+		[ExportState.Recording]: monitor.stateRecording(),
+		[ExportState.AddingAudio]: monitor.stateAddingAudio(),
+		[ExportState.ProcessingBackground]: monitor.stateProcessingBackground(),
+		[ExportState.AddingSubtitles]: monitor.stateRendering(),
+		[ExportState.CreatingVideo]: monitor.stateRendering(),
+		[ExportState.MergingFiles]: monitor.stateMerging(),
+		[ExportState.CapturingFrames]: monitor.stateCapturing(),
+		[ExportState.Initializing]: monitor.stateInitializing(),
+		[ExportState.Exported]: monitor.stateExported(),
+		[ExportState.Error]: monitor.stateError(),
+		[ExportState.Canceled]: monitor.stateCanceled()
+	};
+}
+
 export interface AddExportOptions {
 	exportKind?: ExportKind;
 	allowOverwrite?: boolean;

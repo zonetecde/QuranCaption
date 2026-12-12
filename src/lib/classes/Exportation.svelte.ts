@@ -242,8 +242,12 @@ export default class Exportation extends SerializableBase {
 		this.currentState = ExportState.Canceled;
 		this.trackAnalyticsTerminal(ExportState.Canceled, { cancelSource: source });
 		// Un projet encore en file ou en initialisation n’a pas de rendu à interrompre.
-		if (!active && (!isAndroid || globalState.uiState.activeExportId !== exportId)) {
-			if (!isAndroid) {
+		if (!active) {
+			if (isAndroid && globalState.uiState.activeExportId === exportId) {
+				// Une iframe encore en chargement ne peut pas exécuter son bloc de nettoyage.
+				globalState.uiState.activeExportId = null;
+				await invoke('stop_android_export_foreground_service', { exportId }).catch(console.warn);
+			} else if (!isAndroid) {
 				const worker = (await getAllWindows()).find((win) => win.label === exportId);
 				await worker?.close();
 			}

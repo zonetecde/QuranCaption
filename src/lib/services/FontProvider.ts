@@ -1,27 +1,8 @@
 import { globalState } from '$lib/runes/main.svelte';
-import { convertFileSrc, invoke } from '@tauri-apps/api/core';
+import { convertFileSrc } from '@tauri-apps/api/core';
 import { appDataDir, basename, extname, join } from '@tauri-apps/api/path';
 import { copyFile, exists, mkdir, readDir, remove } from '@tauri-apps/plugin-fs';
 import { getQpcGlyphIndexesForWord, getQpcVerseNumberGlyphIndex } from './QpcGlyphWordOverrides';
-import { getSystemFontSubsetDataUrl } from './SystemFontSubset';
-
-type SystemFontSource = {
-	family: string;
-	sourceFamily: string;
-	fullName: string;
-	postscriptName: string | null;
-	path: string;
-	fontIndex: number;
-	format: string | null;
-	fontWeight: number;
-	fontWeightRange: string | null;
-	fontStyle: string;
-};
-
-type RegisteredSystemFontFace = {
-	source: SystemFontSource;
-	style: HTMLStyleElement;
-};
 
 export type ImportedFont = {
 	family: string;
@@ -37,9 +18,6 @@ export class QPCFontProvider {
 	static verseMappingV1: Record<string, string> | undefined = undefined;
 	static loadedFonts: Set<string> = new Set();
 	static fontLoadPromises: Map<string, Promise<void>> = new Map();
-	static resolvedSystemFontFamilies: Set<string> = new Set();
-	static registeredSystemFontFaces: Set<string> = new Set();
-	static registeredSystemFontFaceRules: Map<string, RegisteredSystemFontFace> = new Map();
 	static importedFontsPromise: Promise<ImportedFont[]> | null = null;
 	private static readonly FONT_WAIT_TIMEOUT_MS = 1200;
 	private static readonly IMPORTED_FONTS_FOLDER = 'imported-fonts';
@@ -278,95 +256,6 @@ export class QPCFontProvider {
 		return this.waitForFontFamily(fontName);
 	}
 
-	static async waitForFontsInElement(element: Element | null | undefined): Promise<void> {
-		if (!element || typeof document === 'undefined' || !('fonts' in document)) return;
-		await QPCFontProvider.loadImportedFonts();
-
-		const fontFamilies = new Set<string>();
-		const nodes = [element, ...Array.from(element.querySelectorAll('*'))];
-
-		for (const node of nodes) {
-			const familyValue = window.getComputedStyle(node).fontFamily;
-			// Pour l'export, seule la famille principale compte: les fallbacks système n'ont
-			// pas besoin d'être sérialisés.
-			const primaryFamily = familyValue
-				.split(',')[0]
-				?.trim()
-				.replace(/^['"]|['"]$/g, '');
-			if (
-				!primaryFamily ||
-				this.isGenericFontFamily(primaryFamily) ||
-				!this.shouldWaitForFontFamily(primaryFamily)
-			) {
-				continue;
-			}
-			fontFamilies.add(primaryFamily);
-		}
-
-		if (fontFamilies.size === 0) return;
-
-		await this.registerSystemFontFacesIfNeeded(Array.from(fontFamilies));
-		await Promise.all(
-			Array.from(fontFamilies).map((fontFamily) => this.waitForFontFamily(fontFamily))
-		);
-		await this.waitForNextPaint();
-	}
-
-	/**
-	 * Remplace temporairement les polices système par des sous-ensembles adaptés à la capture.
-	 * @param {Element | null | undefined} element Élément dont le texte sera capturé.
-	 * @returns {Promise<() => void>} Fonction restaurant les règles de police originales.
-	 */
-	static async applySystemFontSubsetsForScreenshot(
-		element: Element | null | undefined
-	): Promise<() => void> {
-		if (!element || typeof document === 'undefined') return () => {};
-
-		const textsByFamily = new Map<string, string>();
-		const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-		let textNode = walker.nextNode();
-		while (textNode) {
-			const text = textNode.textContent ?? '';
-			const parent = textNode.parentElement;
-			if (text.trim() && parent) {
-				const family = window
-					.getComputedStyle(parent)
-					.fontFamily.split(',')[0]
-					?.trim()
-					.replace(/^['"]|['"]$/g, '')
-					.toLowerCase();
-				if (family) textsByFamily.set(family, (textsByFamily.get(family) ?? '') + text);
-			}
-			textNode = walker.nextNode();
-		}
-
-		const originalRules = new Map<HTMLStyleElement, string>();
-		await Promise.all(
-			Array.from(this.registeredSystemFontFaceRules.values()).map(async ({ source, style }) => {
-				const text = textsByFamily.get(source.family.toLowerCase());
-				if (!text) return;
-
-				try {
-					const fontUrl = convertFileSrc(source.path);
-					const subsetUrl = await getSystemFontSubsetDataUrl(fontUrl, source.fontIndex, text);
-					originalRules.set(style, style.textContent ?? '');
-					style.textContent = this.getSystemFontFaceCss(source, subsetUrl, null);
-				} catch (error) {
-					console.warn('Could not subset system font before export capture.', error);
-				}
-			})
-		);
-
-		if (originalRules.size) {
-			await document.fonts.ready;
-			await this.waitForNextPaint();
-		}
-
-		return () => {
-			for (const [style, cssText] of originalRules) style.textContent = cssText;
-		};
-	}
-
 	static getFontNameForVerse(surah: number, verse: number, qpcVersion: '1' | '2'): string {
 		// Get the font name for the verse
 		const verseKey = `${surah}:${verse}`;
@@ -548,10 +437,10 @@ export class QPCFontProvider {
 			try {
 				const didLoad = await this.waitWithTimeout(document.fonts.load(fontSpec));
 				if (!didLoad) {
-					console.warn(`Timed out while waiting for font "${fontFamily}" before export capture.`);
+					console.warn(`Timed out while waiting for font "${fontFamily}".`);
 				}
 			} catch (error) {
-				console.warn(`Could not finish loading font "${fontFamily}" before capture.`, error);
+				console.warn(`Could not finish loading font "${fontFamily}".`, error);
 			}
 		})();
 
@@ -577,134 +466,6 @@ export class QPCFontProvider {
 		);
 	}
 
-	private static shouldWaitForFontFamily(fontFamily: string): boolean {
-		const normalized = fontFamily.trim().toLowerCase();
-		if (!normalized) return false;
-		if (normalized === 'inherit' || normalized === 'initial' || normalized === 'unset')
-			return false;
-
-		return true;
-	}
-
-	private static async registerSystemFontFacesIfNeeded(fontFamilies: string[]): Promise<void> {
-		if (typeof document === 'undefined') return;
-
-		const familiesToResolve = Array.from(new Set(fontFamilies)).filter((fontFamily) =>
-			this.shouldResolveSystemFontFamily(fontFamily)
-		);
-		if (familiesToResolve.length === 0) return;
-
-		for (const fontFamily of familiesToResolve) {
-			this.resolvedSystemFontFamilies.add(fontFamily);
-		}
-
-		try {
-			const sources = await invoke<SystemFontSource[]>('get_system_font_sources', {
-				fontFamilies: familiesToResolve
-			});
-
-			for (const source of sources) {
-				this.registerSystemFontFace(source);
-			}
-		} catch (error) {
-			console.warn('Could not resolve system font files before export capture.', error);
-		}
-	}
-
-	private static shouldResolveSystemFontFamily(fontFamily: string): boolean {
-		if (!fontFamily) return false;
-		if (this.loadedFonts.has(fontFamily)) return false;
-		if (this.resolvedSystemFontFamilies.has(fontFamily)) return false;
-		if (this.isGenericFontFamily(fontFamily)) return false;
-		if (this.isAppProvidedFontFamily(fontFamily)) return false;
-		return true;
-	}
-
-	private static registerSystemFontFace(source: SystemFontSource): void {
-		if (typeof document === 'undefined') return;
-		if (!source.family || !source.path) return;
-
-		const key = [
-			source.family,
-			source.path,
-			source.fontIndex,
-			source.fontWeight,
-			source.fontWeightRange ?? '',
-			source.fontStyle
-		].join('|');
-		if (this.registeredSystemFontFaces.has(key)) return;
-
-		const style = document.createElement('style');
-		style.textContent = this.getSystemFontFaceCss(source, convertFileSrc(source.path));
-		document.head.appendChild(style);
-		this.registeredSystemFontFaces.add(key);
-		this.registeredSystemFontFaceRules.set(key, { source, style });
-	}
-
-	/**
-	 * Construit une règle CSS pour une face de police système.
-	 * @param {SystemFontSource} source Métadonnées de la face.
-	 * @param {string} fontUrl URL du fichier ou du sous-ensemble.
-	 * @param {string | null | undefined} format Format CSS, ou `null` pour l'omettre.
-	 * @returns {string} Règle `@font-face` complète.
-	 */
-	private static getSystemFontFaceCss(
-		source: SystemFontSource,
-		fontUrl: string,
-		format: string | null | undefined = source.format
-	): string {
-		const formatHint = format ? ` format("${this.escapeCssString(format)}")` : '';
-		const fontWeight = this.normalizeCssFontWeight(source.fontWeight, source.fontWeightRange);
-		const fontStyle = this.normalizeCssFontStyle(source.fontStyle);
-		return `
-			@font-face {
-				font-family: "${this.escapeCssString(source.family)}";
-				src: url("${this.escapeCssString(fontUrl)}")${formatHint};
-				font-weight: ${fontWeight};
-				font-style: ${fontStyle};
-			}
-		`;
-	}
-
-	private static isAppProvidedFontFamily(fontFamily: string): boolean {
-		return (
-			fontFamily.startsWith('QCImported-') ||
-			fontFamily === 'Hafs' ||
-			fontFamily === 'IndoPak' ||
-			fontFamily === 'warsh10' ||
-			fontFamily === 'qaloon10' ||
-			fontFamily === 'shouba8' ||
-			fontFamily === 'doori9' ||
-			fontFamily === 'soosi9' ||
-			fontFamily === 'bazzi7' ||
-			fontFamily === 'qumbul7' ||
-			fontFamily === 'Reciters' ||
-			fontFamily === 'Surahs' ||
-			fontFamily === 'Surahs2' ||
-			fontFamily === 'Basmalah' ||
-			fontFamily === 'Elgharib-istieadha' ||
-			fontFamily === 'QPC1BSML' ||
-			fontFamily === 'QPC2BSML' ||
-			fontFamily.startsWith('QPC1') ||
-			fontFamily.startsWith('QPC2') ||
-			/^p\d+-v4$/.test(fontFamily)
-		);
-	}
-
-	private static normalizeCssFontWeight(
-		fontWeight: number,
-		fontWeightRange: string | null
-	): string {
-		if (fontWeightRange && /^\d+\s+\d+$/.test(fontWeightRange)) return fontWeightRange;
-		if (!Number.isFinite(fontWeight)) return '400';
-		return String(Math.max(1, Math.min(1000, Math.round(fontWeight))));
-	}
-
-	private static normalizeCssFontStyle(fontStyle: string): string {
-		if (fontStyle === 'italic' || fontStyle === 'oblique') return fontStyle;
-		return 'normal';
-	}
-
 	private static escapeCssString(value: string): string {
 		return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\A ');
 	}
@@ -718,27 +479,6 @@ export class QPCFontProvider {
 		return result;
 	}
 
-	private static async waitForNextPaint(): Promise<void> {
-		const rafOrTimeout = () =>
-			new Promise<void>((resolve) => {
-				let handled = false;
-				const id = requestAnimationFrame(() => {
-					if (!handled) {
-						handled = true;
-						resolve();
-					}
-				});
-				setTimeout(() => {
-					if (!handled) {
-						handled = true;
-						cancelAnimationFrame(id);
-						resolve();
-					}
-				}, 50);
-			});
-		await rafOrTimeout();
-		await rafOrTimeout();
-	}
 }
 
 export default QPCFontProvider;

@@ -6,7 +6,7 @@ import {
 } from '../../../fixtures/v3/ExportScreenshot';
 import { captureMacOsOverlayPngBytes } from '../../../fixtures/v3/MacOSExport';
 import { ExportOverlayInspector } from '../../../fixtures/v3/ExportOverlayInspector';
-import { getSystemFontSubsetDataUrl } from '$lib/services/SystemFontSubset';
+import { getSystemFontSubsetDataUrl } from '../../../fixtures/v3/SystemFontSubset';
 import {
 	getRiwayahFontFamily,
 	isNonHafsRiwayah,

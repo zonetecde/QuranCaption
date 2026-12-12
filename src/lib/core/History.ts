@@ -162,7 +162,7 @@ export class History {
 			const field = Object.getOwnPropertyDescriptor(target, key);
 			if (!field?.configurable || !field.writable) continue;
 			values[key] = field.value;
-			if (!this.fields.has(key)) this.fields.set(key, this.descriptor(key));
+			if (!this.fields.has(key)) this.fields.set(key, History.descriptor(this, key));
 			Object.defineProperty(target, key, this.fields.get(key)!);
 		}
 		let accessors = this.accessors.get(prototype);
@@ -174,7 +174,8 @@ export class History {
 				proto = Object.getPrototypeOf(proto)
 			) {
 				for (const [key, field] of Object.entries(Object.getOwnPropertyDescriptors(proto))) {
-					if (field.get && field.set && !fields[key]) fields[key] = this.descriptor(key, field);
+					if (field.get && field.set && !fields[key])
+						fields[key] = History.descriptor(this, key, field);
 				}
 			}
 			this.accessors.set(prototype, fields);
@@ -185,12 +186,16 @@ export class History {
 
 	/**
 	 * Relie une écriture de propriété au journal de son propriétaire.
+	 * @param {History} owner Journal propriétaire de l'instance.
 	 * @param {string} key Propriété à observer.
 	 * @param {PropertyDescriptor} [field] Accesseur du prototype.
 	 * @returns {PropertyDescriptor} Accesseur commun aux instances de cette session.
 	 */
-	private descriptor(key: string, field?: PropertyDescriptor): PropertyDescriptor {
-		const owner = this;
+	private static descriptor(
+		owner: History,
+		key: string,
+		field?: PropertyDescriptor
+	): PropertyDescriptor {
 		return {
 			enumerable: !field,
 			configurable: true,

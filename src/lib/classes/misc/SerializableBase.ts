@@ -30,7 +30,7 @@ export class SerializableBase {
 	static __ignoredProperties: readonly string[] = [];
 
 	// Metadonnees pour la deserialisation des objets enfants.
-	private static __childClasses = new Map<string, Map<string, RegisteredSerializableClass>>();
+	private static __childClasses = new WeakMap<object, Map<string, RegisteredSerializableClass>>();
 
 	// Registre global des classes pour la deserialisation automatique.
 	private static __classRegistry = new Map<string, RegisteredSerializableClass>();
@@ -51,11 +51,11 @@ export class SerializableBase {
 		propertyKey: string,
 		childClass: RegisteredSerializableClass
 	): void {
-		const className = targetClass.name;
-		if (!this.__childClasses.has(className)) {
-			this.__childClasses.set(className, new Map());
+		// Deux constructeurs distincts peuvent porter le même nom après minification.
+		if (!this.__childClasses.has(targetClass)) {
+			this.__childClasses.set(targetClass, new Map());
 		}
-		this.__childClasses.get(className)?.set(propertyKey, childClass);
+		this.__childClasses.get(targetClass)?.set(propertyKey, childClass);
 	}
 
 	/**
@@ -201,7 +201,7 @@ export class SerializableBase {
 			instance = Object.create(targetClass.prototype) as T;
 		}
 		const writableInstance = instance as unknown as SerializableDictionary;
-		const childClasses = SerializableBase.__childClasses.get(targetClass.name);
+		const childClasses = SerializableBase.__childClasses.get(targetClass);
 		const ignoredProperties = new Set(targetClass.__ignoredProperties ?? []);
 
 		for (const key in data) {

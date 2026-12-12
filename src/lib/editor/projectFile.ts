@@ -1,5 +1,4 @@
-import type { ProjectFile } from '$lib/core/document';
-import { readProjectFile } from '$lib/core/document';
+import { readProjectFile, type ProjectFile } from '$lib/core/document';
 import { Project } from '$lib/classes';
 import type { ProjectEditorState } from '$lib/classes/ProjectEditorState.svelte';
 import { SerializableBase } from '$lib/classes/misc/SerializableBase';

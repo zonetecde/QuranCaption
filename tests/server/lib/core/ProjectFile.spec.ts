@@ -1,3 +1,4 @@
+import { SerializableBase } from '$lib/classes/misc/SerializableBase';
 import { saveBeforeLeave } from '$lib/editor/saveBeforeLeave';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { rename, writeTextFile } from '@tauri-apps/plugin-fs';
@@ -289,4 +290,13 @@ it('keeps unsaved changes in the editor when an edit overlaps navigation', async
 	expect(globalState.userProjectsDetails[0].name).toBe(tutorial.detail.name);
 	expect(await saveBeforeLeave(project)).toBe(true);
 	expect((await ProjectService.load(project.detail.id)).detail.name).toBe('Edited later');
+});
+
+it('keeps distinct child types for constructors with the same runtime name', () => {
+	const First = class Container extends SerializableBase {};
+	const Second = class Container extends SerializableBase {};
+	SerializableBase.registerChildClass(First, 'child', ProjectDetail);
+	SerializableBase.registerChildClass(Second, 'child', VerseTranslation);
+	expect(First.fromJSON({ child: {} })).toMatchObject({ child: expect.any(ProjectDetail) });
+	expect(Second.fromJSON({ child: {} })).toMatchObject({ child: expect.any(VerseTranslation) });
 });

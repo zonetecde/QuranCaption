@@ -135,11 +135,11 @@ describe('session history', () => {
 	it('treats a dictionary and its observed reference as the same value', () => {
 		const history = new History();
 		const data = history.observe({ style: { size: 10 } });
+		const original = data.style;
 		history.track('self', () => {
-			data.style = data.style;
+			data.style = original;
 		});
 		expect(history.mutation).toBe(0);
-		const original = data.style;
 		history.track('restore', () => {
 			data.style = { size: 12 };
 			data.style = original;

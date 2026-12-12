@@ -55,17 +55,37 @@ Le plugin Kotlin garde les sessions actives jusqu'au résultat terminal ou à l'
 Le moteur publie le fichier du cache privé via `publishFile`. La forme d'onde audio utilise
 également FFmpegKit. La progression Android évite la transition de largeur de 300 ms.
 
-**Étape suivante.** La coordination par iframe de `84a05b3f` reste à raccorder au frontend
-commun. Conserver le pont IPC, le snapshot des données Svelte avant `postMessage`, le service
-au premier plan, l'annulation et le traitement de l'URI retournée. Les mesures ci-dessous
-sont celles des références avant unification. Elles ne valident pas encore l'APK commun.
+### Coordination des exports
+
+La file FIFO et le projet sérialisé sont communs. Sur desktop, la fenêtre d'export
+transmet sa progression à la fenêtre propriétaire. Sur Android, `ExportHost.svelte`
+monte une iframe de même origine par travail pour isoler sa copie du projet. Le pont
+`platform/android/core.ts` utilise le canal Tauri de la WebView principale. L'hôte
+vérifie l'origine et la fenêtre émettrice. Le coordinateur transmet un instantané Svelte
+à `render_project` et garde la file occupée jusqu'au nettoyage du service au premier plan.
+
+La progression du moteur est interrogée toutes les 300 ms, sans requêtes concurrentes. Le moniteur reçoit
+la progression immédiatement et sans transition de largeur sur Android. Les écritures
+intermédiaires de la liste sont regroupées sur 750 ms. Les états terminaux sont enregistrés
+immédiatement avec l'URI publiée pour l'ouverture et le partage. L'annulation système est
+vérifiée même quand la progression reste fixe. L'export d'images vers un dossier et la
+publication YouTube restent disponibles sur desktop.
 
 ## État vérifié le 12 décembre 2026
 
 Sur `qc/v4`, l'APK debug `com.qurancaption.unified` (signature v2, ARM64 uniquement)
 a été installé et testé sur Xiaomi 12. Voir les [contrôles de prévisualisation](rendering.md#première-validation-sur-xiaomi-12-android-15).
-Les débits du moteur unifié et le parcours d'export Android restent à vérifier après
-raccordement du coordinateur mobile.
+Avec `fa458af0`, une copie d'Al-Jumu'ah a été exportée depuis le formulaire compact.
+Le moniteur a reçu la progression de 0 à 100 % et le service Android a publié la
+notification de fin. MediaStore a renvoyé une URI dans Téléchargements. FFprobe a
+confirmé 150 images H.264 en 1080 × 1920 à 30 i/s et deux pistes de 5 s (vidéo et AAC).
+La copie de travail a été retirée. L'annulation au chargement a aussi été vérifiée.
+Cet essai fonctionnel court en debug ne mesure pas le débit en release.
+
+Les appels attendus dans l'iframe doivent passer par le relais IPC. Les fonctions
+Tauri qui importent directement `./core.js` renvoient leurs callbacks à la WebView
+principale. Utiliser les adaptateurs de chemins et `VersionService.getAppVersion`
+pour éviter une attente indéfinie pendant l'initialisation.
 
 ### Références de performance avant unification
 

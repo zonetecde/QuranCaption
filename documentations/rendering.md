@@ -16,8 +16,26 @@ historiques. Aucun checkout secondaire n'est nécessaire pour compiler.
   et la disposition de l'éditeur vidéo utilisent les classes responsives. La clé de
   l'éditeur reste l'identifiant du projet. Les proportions mobiles et les largeurs desktop
   coexistent dans les préférences et ne changent pas le format des projets.
-- Le premier APK conserve les écrans communs. Les interactions tactiles spécifiques,
-  les autres dispositions d'éditeur et la coordination de l'export mobile restent à porter.
+- L'import d'un média durable passe par `materializeSelectedFile` avec l'identifiant du
+  projet. `withSelectedFile` limite la vie des copies Android aux opérations de lecture
+  des archives et documents. Seules les copies réalisées par cette opération sont effacées,
+  y compris après un échec. La sauvegarde versionnée conserve aussi les lots.
+- Le gestionnaire de médias Android diffuse les vidéos par plages HTTP sur l'interface
+  locale. Le lecteur de la timeline utilise toujours la surface native. Les traitements
+  de durée, correction audio, concaténation, préparation de la segmentation et répétition
+  passent par les adaptateurs FFmpegKit ou les binaires desktop. Le téléchargement HLS
+  sur Android prépare une playlist locale avant le remuxage.
+- Les cinq onglets de navigation restent liés à la même session. Sur écran compact,
+  la barre passe sous le contenu, le guide reste indépendant des onglets et l'explorateur
+  de projets s'ouvre à la demande. La préférence de visibilité desktop est conservée.
+  Les réglages affichent une liste puis une rubrique. La taille des panneaux compacts
+  utilise `editorPanelScalePercent`, sans modifier le format de la vidéo.
+- L'action `services/modalSheet.svelte.ts` active la feuille et le geste de fermeture
+  selon `display.mode`. `platform/android/back.ts` traite le retour système par ordre
+  d'ouverture des panneaux. Redimensionner la fenêtre ne détruit ni la modale ni son
+  formulaire. La hauteur visible du clavier est partagée avec les modales hors de la page.
+- Les interactions propres à chaque éditeur et à la timeline restent à adapter.
+  Voir [Export vidéo](video-export.md) pour le coordinateur Android.
 
 ## Du projet aux pixels
 
@@ -75,6 +93,11 @@ quatre runners. Il compile en debug Windows x64, macOS Apple Silicon et Intel sa
 et conserve l'APK Android ARM64 sept jours. Aucun secret de publication, tag ou export vidéo.
 Le workflow macOS autonome reste disponible pour les tests du DMG, de Metal et des codecs.
 
+Le déclenchement manuel sur GitHub nécessite que le workflow existe sur la branche
+par défaut. En attendant, un push de code sur `qc/v4` lance les deux compilations macOS.
+Sous Windows, ajouter `--target x86_64-pc-windows-msvc` à la commande desktop ci-dessous
+pour isoler la sortie quand une session de développement verrouille l'exécutable.
+
 Pour une validation locale, utiliser le même commit sur chaque machine et installer les
 dépendances avec `npm ci`. Lancer la CLI Tauri depuis la racine pour qu'elle fournisse la
 plateforme lors de la génération du frontend. Ne pas réutiliser un dossier `build/` desktop
@@ -106,6 +129,11 @@ La page et les commandes tiennent compte des marges `safe-area-inset-*` de la We
 Le projet horizontal a conservé le curseur à 15,054 s après rotation et retour, avec texte
 arabe et traduction française visibles. Le projet vertical est resté à 13,85 s.
 Le téléphone était hors ligne. Les polices Bodoni MT et Futura PT étaient absentes.
+
+Le contrôle suivant a couvert la saisie dans le formulaire de création avec le clavier
+virtuel, le retour Android et la fermeture des réglages par glissement. Le test Chromium
+du formulaire conserve le nom et le format sélectionné en passant du bureau au portrait,
+au paysage puis au bureau. Les deux projets ont été conservés jusqu'à l'APK de `fa458af0`.
 
 Pour les changements suivants, privilégier les tests unitaires et Chromium à différentes
 dimensions. Reprendre sur appareil uniquement les scénarios affectés par une modification

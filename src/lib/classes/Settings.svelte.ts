@@ -4,7 +4,6 @@ import { appDataDir, join } from '@tauri-apps/api/path';
 import { globalState } from '$lib/runes/main.svelte';
 import { AnalyticsService } from '$lib/services/AnalyticsService';
 import { VersionService } from '$lib/services/VersionService.svelte';
-import MigrationService from '$lib/services/MigrationService';
 import type { VideoStyleFileData } from './VideoStyle.svelte';
 import { DEFAULT_EXPORT_FILE_NAME_FORMAT } from '$lib/constants/export';
 import type { ExplorerSelection, HomeSortProperty } from '$lib/components/home/homeExplorer';
@@ -751,6 +750,7 @@ export default class Settings extends SerializableBase {
 		}
 
 		// Migration des paramètres si besoin
+		const { default: MigrationService } = await import('$lib/services/MigrationService');
 		MigrationService.FromQC310ToQC311();
 		MigrationService.FromQC315ToQC316();
 		MigrationService.FromQC327ToQC328();

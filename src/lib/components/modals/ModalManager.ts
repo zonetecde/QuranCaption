@@ -3,24 +3,10 @@ import { get } from 'svelte/store';
 import Confirm from './Confirm.svelte';
 import Input from './Input.svelte';
 import Error from './Error.svelte';
-import NewUpdateModal from '../home/modals/NewUpdateModal.svelte';
 import DeleteConfirmation from './DeleteConfirmation.svelte';
-import ShiftSubtitlesModal from './tools/ShiftSubtitlesModal.svelte';
-import HifzRepetitionModal from './tools/HifzRepetitionModal.svelte';
-import AudioCutterModal from './tools/AudioCutterModal.svelte';
-import AudioEffectsModal from './tools/AudioEffectsModal.svelte';
-import MediaSpeedModal from './tools/MediaSpeedModal.svelte';
-import VerseRangeCropModal from './tools/VerseRangeCropModal.svelte';
-import BookmarkVerseModal from './BookmarkVerseModal.svelte';
-import AiBoldModal from '$lib/components/projectEditor/tabs/translationsEditor/modal/AiBoldModal.svelte';
-import AiWbwTranslationModal from '$lib/components/projectEditor/tabs/translationsEditor/modal/AiWbwTranslationModal.svelte';
-import AiTranslationReviewModal from '$lib/components/projectEditor/tabs/translationsEditor/modal/AiTranslationReviewModal.svelte';
-import AiSubtitleSplitModal from '$lib/components/projectEditor/tabs/subtitlesEditor/modal/AiSubtitleSplitModal.svelte';
-import AskIAModal from '$lib/components/projectEditor/tabs/translationsEditor/modal/AskIAModal.svelte';
 import type { Edition } from '$lib/classes';
 import { type UpdateInfo } from '$lib/services/VersionService.svelte';
 import LL from '$lib/i18n/i18n-svelte';
-import YouTubeUploadModal from '../YouTubeUploadModal.svelte';
 import type Exportation from '$lib/classes/Exportation.svelte';
 import { ManualAiSession } from '$lib/services/ManualAiSession.svelte';
 import ManualAiPromptModal from './ManualAiPromptModal.svelte';
@@ -188,6 +174,7 @@ export default class ModalManager {
 	}
 
 	static async newUpdateModal(update: UpdateInfo): Promise<void> {
+		const { default: NewUpdateModal } = await import('../home/modals/NewUpdateModal.svelte');
 		return new Promise<void>((resolve) => {
 			// Créer un conteneur pour le modal
 			const container = document.createElement('div');
@@ -211,6 +198,7 @@ export default class ModalManager {
 	}
 
 	static async shiftSubtitlesModal(): Promise<void> {
+		const { default: ShiftSubtitlesModal } = await import('./tools/ShiftSubtitlesModal.svelte');
 		return new Promise<void>((resolve) => {
 			// Create a container for the modal
 			const container = document.createElement('div');
@@ -237,6 +225,7 @@ export default class ModalManager {
 	 * @returns {Promise<void>} Résolution après fermeture de la modale.
 	 */
 	static async hifzRepetitionModal(): Promise<void> {
+		const { default: HifzRepetitionModal } = await import('./tools/HifzRepetitionModal.svelte');
 		return new Promise<void>((resolve) => {
 			// Crée un conteneur pour la modale du tool Hifz.
 			const container = document.createElement('div');
@@ -262,6 +251,7 @@ export default class ModalManager {
 	 * @returns {Promise<void>} Résolution après fermeture de la modale.
 	 */
 	static async verseRangeCropModal(): Promise<void> {
+		const { default: VerseRangeCropModal } = await import('./tools/VerseRangeCropModal.svelte');
 		return new Promise<void>((resolve) => {
 			const container = document.createElement('div');
 			container.classList.add('modal-wrapper');
@@ -286,6 +276,7 @@ export default class ModalManager {
 	 * @returns {Promise<void>} Résolution après fermeture.
 	 */
 	static async mediaSpeedModal(initialClipId?: number): Promise<void> {
+		const { default: MediaSpeedModal } = await import('./tools/MediaSpeedModal.svelte');
 		return new Promise<void>((resolve) => {
 			const container = document.createElement('div');
 			container.classList.add('modal-wrapper');
@@ -305,6 +296,7 @@ export default class ModalManager {
 	}
 
 	static async audioCutterModal(initialAssetId?: number): Promise<void> {
+		const { default: AudioCutterModal } = await import('./tools/AudioCutterModal.svelte');
 		return new Promise<void>((resolve) => {
 			// Create a container for the modal
 			const container = document.createElement('div');
@@ -336,6 +328,7 @@ export default class ModalManager {
 		initialClipId?: number,
 		initialEffectId?: AudioEffectId
 	): Promise<void> {
+		const { default: AudioEffectsModal } = await import('./tools/AudioEffectsModal.svelte');
 		return new Promise<void>((resolve) => {
 			const container = document.createElement('div');
 			container.classList.add('modal-wrapper');
@@ -367,6 +360,7 @@ export default class ModalManager {
 		exportation: Exportation,
 		onUpdate: (update: YouTubePublicationUpdate) => void
 	): Promise<void> {
+		const { default: YouTubeUploadModal } = await import('../YouTubeUploadModal.svelte');
 		return new Promise<void>((resolve) => {
 			const container = document.createElement('div');
 			container.classList.add('modal-wrapper');
@@ -388,6 +382,7 @@ export default class ModalManager {
 	}
 
 	static async bookmarkVerseModal(surah: number, verse: number): Promise<void> {
+		const { default: BookmarkVerseModal } = await import('./BookmarkVerseModal.svelte');
 		return new Promise<void>((resolve) => {
 			const container = document.createElement('div');
 			container.classList.add('modal-wrapper');
@@ -414,6 +409,9 @@ export default class ModalManager {
 	 * @returns {Promise<void>} Résolution après fermeture de la modale.
 	 */
 	static async aiBoldModal(): Promise<void> {
+		const { default: AiBoldModal } = await import(
+			'$lib/components/projectEditor/tabs/translationsEditor/modal/AiBoldModal.svelte'
+		);
 		return new Promise<void>((resolve) => {
 			const container = document.createElement('div');
 			container.classList.add('modal-wrapper');
@@ -438,6 +436,9 @@ export default class ModalManager {
 	 * @returns {Promise<void>} Résolution après fermeture de la modale.
 	 */
 	static async aiSubtitleSplitModal(): Promise<void> {
+		const { default: AiSubtitleSplitModal } = await import(
+			'$lib/components/projectEditor/tabs/subtitlesEditor/modal/AiSubtitleSplitModal.svelte'
+		);
 		return new Promise<void>((resolve) => {
 			const container = document.createElement('div');
 			container.classList.add('modal-wrapper');
@@ -462,6 +463,9 @@ export default class ModalManager {
 	 * @returns {Promise<void>} Résolution après fermeture de la modale.
 	 */
 	static async aiWbwTranslationModal(): Promise<void> {
+		const { default: AiWbwTranslationModal } = await import(
+			'$lib/components/projectEditor/tabs/translationsEditor/modal/AiWbwTranslationModal.svelte'
+		);
 		return new Promise<void>((resolve) => {
 			const container = document.createElement('div');
 			container.classList.add('modal-wrapper');
@@ -486,6 +490,9 @@ export default class ModalManager {
 	 * @returns {Promise<void>} Résolution après fermeture de la modale.
 	 */
 	static async aiTranslationReviewModal(): Promise<void> {
+		const { default: AiTranslationReviewModal } = await import(
+			'$lib/components/projectEditor/tabs/translationsEditor/modal/AiTranslationReviewModal.svelte'
+		);
 		return new Promise<void>((resolve) => {
 			const container = document.createElement('div');
 			container.classList.add('modal-wrapper');
@@ -510,6 +517,9 @@ export default class ModalManager {
 	 * @returns {Promise<void>} Résolution après fermeture de la modale.
 	 */
 	static async askTranslationModal(edition: Edition): Promise<void> {
+		const { default: AskIAModal } = await import(
+			'$lib/components/projectEditor/tabs/translationsEditor/modal/AskIAModal.svelte'
+		);
 		return new Promise<void>((resolve) => {
 			const container = document.createElement('div');
 			container.classList.add('modal-wrapper');

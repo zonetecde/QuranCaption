@@ -1,6 +1,6 @@
 import { projectTask } from '../providers/projectTask';
 import { globalState } from '$lib/runes/main.svelte';
-import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes';
+import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/Clip.svelte';
 import type { RealignWindow, SegmentationSegment } from './types';
 import { enrichSegmentationResponseWithWordTimestamps } from './enrichment';
 import { buildSubtitleAlignmentMetadata, refreshSegmentationContextFromTrack } from './context';

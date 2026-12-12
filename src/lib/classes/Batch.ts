@@ -1,4 +1,4 @@
-import { Utilities } from '.';
+import { Utilities } from './misc/Utilities';
 import { SerializableBase } from './misc/SerializableBase';
 import { Status } from './Status';
 
@@ -227,7 +227,7 @@ export interface BatchDetail {
 export class Batch extends SerializableBase {
 	static NAME_MAX_LENGTH = 80;
 
-	version: 1 = 1;
+	version = 1 as const;
 	id: number;
 	name: string;
 	createdAt: Date;

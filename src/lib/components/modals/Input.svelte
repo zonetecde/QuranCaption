@@ -5,7 +5,7 @@
 	import { fade } from 'svelte/transition';
 	import AutocompleteInput from '../misc/AutocompleteInput.svelte';
 	import RecitersManager from '$lib/classes/Reciter';
-	import { ProjectDetail } from '$lib/classes';
+	import { ProjectDetail } from '$lib/classes/ProjectDetail.svelte';
 
 	let input: HTMLInputElement | HTMLTextAreaElement | undefined = $state(undefined);
 

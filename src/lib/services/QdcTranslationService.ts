@@ -1,4 +1,4 @@
-import { Edition } from '$lib/classes';
+import { Edition } from '$lib/classes/Edition';
 import { getChineseMetadataLanguage } from '$lib/services/ChineseTranslationHelper';
 
 const QURAN_CAPTION_WEBSITE_BASE_URL = 'https://qurancaption.com';

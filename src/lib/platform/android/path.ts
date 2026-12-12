@@ -7,9 +7,9 @@ export * from '../../../../node_modules/@tauri-apps/api/path.js';
 /**
  * Résout un chemin depuis un répertoire système Tauri.
  *
- * @param directory - Répertoire système à résoudre.
- * @param path - Chemin relatif optionnel dans ce répertoire.
- * @returns Le chemin absolu résolu.
+ * @param {BaseDirectory} directory Répertoire système à résoudre.
+ * @param {string} [path] Chemin relatif optionnel dans ce répertoire.
+ * @returns {Promise<string>} Le chemin absolu résolu.
  */
 function resolveDirectory(directory: BaseDirectory, path?: string): Promise<string> {
 	return invoke<string>('resolve_android_directory', { directory, path });
@@ -18,7 +18,7 @@ function resolveDirectory(directory: BaseDirectory, path?: string): Promise<stri
 /**
  * Retourne le répertoire de données de l'application.
  *
- * @returns Le chemin absolu du répertoire.
+ * @returns {Promise<string>} Le chemin absolu du répertoire.
  */
 export function appDataDir(): Promise<string> {
 	return resolveDirectory(BaseDirectory.AppData);
@@ -27,7 +27,7 @@ export function appDataDir(): Promise<string> {
 /**
  * Retourne le répertoire local de données de l'application.
  *
- * @returns Le chemin absolu du répertoire.
+ * @returns {Promise<string>} Le chemin absolu du répertoire.
  */
 export function localDataDir(): Promise<string> {
 	return resolveDirectory(BaseDirectory.LocalData);
@@ -36,8 +36,8 @@ export function localDataDir(): Promise<string> {
 /**
  * Résout un chemin relatif aux ressources intégrées.
  *
- * @param resourcePath - Chemin relatif de la ressource.
- * @returns Le chemin absolu de la ressource.
+ * @param {string} resourcePath Chemin relatif de la ressource.
+ * @returns {Promise<string>} Le chemin absolu de la ressource.
  */
 export function resolveResource(resourcePath: string): Promise<string> {
 	return resolveDirectory(BaseDirectory.Resource, resourcePath);

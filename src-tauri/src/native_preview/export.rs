@@ -241,8 +241,17 @@ fn run(
         clip: [0., 0., width as f32, height as f32],
     };
     let mut gpu = gpu::Gpu::new(None, &view)?;
+    gpu.single_background = media.front.is_none() && out.images.is_none();
     gpu.captions(atlas);
     gpu.alpha = out.alpha;
+    // Quatre octets par mot, soit huit pixels par groupe de quatre échantillons de chrominance.
+    let yuv_size = u64::from(width) * u64::from(height) * 3 / 2;
+    let gpu_yuv = !out.alpha
+        && out.images.is_none()
+        && width % 8 == 0
+        && height >= 8
+        && height % 2 == 0
+        && yuv_size <= u64::from(gpu.device.limits().max_storage_buffer_binding_size);
     let image = gpu.device.create_texture(&wgpu::TextureDescriptor {
         label: None,
         size: wgpu::Extent3d {
@@ -252,19 +261,62 @@ fn run(
         },
         dimension: wgpu::TextureDimension::D2,
         format: TextureFormat::Rgba8Unorm,
-        usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+        usage: TextureUsages::RENDER_ATTACHMENT
+            | if gpu_yuv {
+                TextureUsages::TEXTURE_BINDING
+            } else {
+                TextureUsages::COPY_SRC
+            },
         mip_level_count: 1,
         sample_count: 1,
         view_formats: &[],
     });
     let target = image.create_view(&Default::default());
+    // Le GPU convertit la trame suivante pendant que FFmpegKit lit la précédente.
+    let converter = gpu_yuv.then(|| {
+        let device = &gpu.device;
+        let pixels = device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: yuv_size,
+            usage: BufferUsages::STORAGE | BufferUsages::COPY_SRC,
+            mapped_at_creation: false,
+        });
+        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: None,
+            layout: None,
+            module: &device.create_shader_module(wgpu::include_wgsl!("yuv.wgsl")),
+            entry_point: None,
+            compilation_options: Default::default(),
+            cache: None,
+        });
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &pipeline.get_bind_group_layout(0),
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&target),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: pixels.as_entire_binding(),
+                },
+            ],
+        });
+        (pixels, pipeline, group)
+    });
     let stride = (width * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
     let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
         label: None,
-        size: u64::from(stride) * u64::from(height),
+        size: if gpu_yuv {
+            yuv_size
+        } else {
+            u64::from(stride) * u64::from(height)
+        },
         usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
+    let input_width = if gpu_yuv { width } else { stride / 4 };
     let mut pending = None;
     let mut pipe = if out.images.is_none() {
         let mut args = [
@@ -275,9 +327,9 @@ fn run(
             "-f",
             "rawvideo",
             "-pix_fmt",
-            "rgba",
+            if gpu_yuv { "yuv420p" } else { "rgba" },
             "-video_size",
-            &format!("{}x{height}", stride / 4),
+            &format!("{input_width}x{height}"),
             "-framerate",
             &fps.to_string(),
             "-i",
@@ -288,7 +340,7 @@ fn run(
         audio(&mut args, &media, &out, total, lead, extra, transition);
         let mut filters = Vec::<String>::new();
         // La trame RGBA inclut l'alignement wgpu. Rogner à droite sans recopier ses pixels en Rust.
-        if stride != width * 4 {
+        if input_width != width {
             filters.push(format!("crop={width}:{height}:0:0"));
         }
         if out.alpha {
@@ -332,7 +384,9 @@ fn run(
                 height,
                 fps,
             )?);
-            filters.push("scale=out_color_matrix=bt709:out_range=tv,format=yuv420p".into());
+            if !gpu_yuv {
+                filters.push("scale=out_color_matrix=bt709:out_range=tv,format=yuv420p".into());
+            }
             args.extend(
                 [
                     "-colorspace",
@@ -347,10 +401,11 @@ fn run(
                 .map(String::from),
             );
         }
+        if !filters.is_empty() {
+            args.extend(["-vf".into(), filters.join(",")]);
+        }
         args.extend(
             [
-                "-vf",
-                &filters.join(","),
                 "-t",
                 &format!("{duration:.8}"),
                 temp.0.to_str().ok_or("UTF-8")?,
@@ -438,24 +493,34 @@ fn run(
             media.fade.level(t, total, false)
         };
         let mut commands = gpu.draw(&target, &view, &settings, layers.mix, time_ms, card, fade)?;
+        if let Some((_, pipeline, group)) = &converter {
+            let mut pass = commands.begin_compute_pass(&Default::default());
+            pass.set_pipeline(pipeline);
+            pass.set_bind_group(0, group, &[]);
+            pass.dispatch_workgroups(width.div_ceil(32), height.div_ceil(16), 1);
+        }
         // Sur mobile, superposer le dessin à l'écriture FIFO avec un seul tampon de lecture.
         if let Some((frame, time, submission, rx)) = pending.take() {
             gpu.queue.submit([commands.finish()]);
             write_frame(frame, time, submission, rx)?;
             commands = gpu.device.create_command_encoder(&Default::default());
         }
-        commands.copy_texture_to_buffer(
-            image.as_image_copy(),
-            wgpu::TexelCopyBufferInfo {
-                buffer: &buffer,
-                layout: TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(stride),
-                    rows_per_image: None,
+        if let Some((pixels, _, _)) = &converter {
+            commands.copy_buffer_to_buffer(pixels, 0, &buffer, 0, yuv_size);
+        } else {
+            commands.copy_texture_to_buffer(
+                image.as_image_copy(),
+                wgpu::TexelCopyBufferInfo {
+                    buffer: &buffer,
+                    layout: TexelCopyBufferLayout {
+                        offset: 0,
+                        bytes_per_row: Some(stride),
+                        rows_per_image: None,
+                    },
                 },
-            },
-            image.size(),
-        );
+                image.size(),
+            );
+        }
         let submission = gpu.queue.submit([commands.finish()]);
         let slice = buffer.slice(..);
         let (tx, rx) = mpsc::channel();

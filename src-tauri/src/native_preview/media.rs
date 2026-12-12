@@ -33,7 +33,7 @@ pub struct Fade {
 pub struct ProjectMedia {
     pub videos: Vec<Clip>,
     pub audios: Vec<Clip>,
-    front: Option<Clip>,
+    pub(super) front: Option<Clip>,
     pub duration: f64,
     transition: String,
     transition_ms: f64,

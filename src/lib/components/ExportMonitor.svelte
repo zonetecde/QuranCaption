@@ -722,7 +722,6 @@
 		height: 100%;
 		border-radius: inherit;
 		background: linear-gradient(90deg, var(--accent-primary), #a78bfa);
-		transition: width 220ms ease-out;
 	}
 
 	.export-guidance {

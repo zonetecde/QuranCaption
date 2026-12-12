@@ -268,12 +268,21 @@ fn run(
     });
     let target = image.create_view(&Default::default());
     let stride = (width * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
-    let buffer = gpu.device.create_buffer(&wgpu::BufferDescriptor {
+    let descriptor = wgpu::BufferDescriptor {
         label: None,
         size: u64::from(stride) * u64::from(height),
         usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
         mapped_at_creation: false,
-    });
+    };
+    let depth = if out.images.is_none() && count > 1 {
+        2
+    } else {
+        1
+    };
+    let buffers: Vec<_> = (0..depth)
+        .map(|_| gpu.device.create_buffer(&descriptor))
+        .collect();
+    let mut pending = Vec::with_capacity(depth);
     let mut pipe = if out.images.is_none() {
         let mut args = [
             "-v",
@@ -285,7 +294,7 @@ fn run(
             "-pix_fmt",
             "rgba",
             "-video_size",
-            &format!("{width}x{height}"),
+            &format!("{}x{height}", stride / 4),
             "-framerate",
             &fps.to_string(),
             "-i",
@@ -295,6 +304,10 @@ fn run(
         .to_vec();
         audio(&mut args, &media, &out, total, lead, extra, transition);
         let mut filters = Vec::<String>::new();
+        // La trame RGBA inclut l'alignement wgpu. Rogner à droite sans recopier ses pixels en Rust.
+        if stride != width * 4 {
+            filters.push(format!("crop={width}:{height}:0:0"));
+        }
         if out.alpha {
             if ext == "mov" {
                 args.extend(
@@ -405,10 +418,11 @@ fn run(
             media.fade.level(t, total, false)
         };
         let mut commands = gpu.draw(&target, &view, &settings, layers.mix, time_ms, card, fade)?;
+        let buffer = &buffers[n as usize % depth];
         commands.copy_texture_to_buffer(
             image.as_image_copy(),
             wgpu::TexelCopyBufferInfo {
-                buffer: &buffer,
+                buffer,
                 layout: TexelCopyBufferLayout {
                     offset: 0,
                     bytes_per_row: Some(stride),
@@ -417,37 +431,49 @@ fn run(
             },
             image.size(),
         );
-        gpu.queue.submit([commands.finish()]);
+        let submission = gpu.queue.submit([commands.finish()]);
         let slice = buffer.slice(..);
         let (tx, rx) = mpsc::channel();
         slice.map_async(wgpu::MapMode::Read, move |r| {
             let _ = tx.send(r);
         });
-        gpu.device.poll(wgpu::PollType::Wait).map_err(err)?;
-        rx.recv().map_err(err)?.map_err(err)?;
-        let bytes = slice.get_mapped_range();
-        let row = (width * 4) as usize;
-        let packed;
-        let pixels: &[u8] = if stride == width * 4 {
-            &bytes
+        // Pendant l'écriture d'une trame, le GPU prépare la suivante. Vider la file en fin d'export.
+        pending.push((n, time_ms, buffer, submission, rx));
+        let ready = if n + 1 == count {
+            pending.len()
         } else {
-            packed = bytes
-                .chunks_exact(stride as usize)
-                .flat_map(|line| line[..row].iter().copied())
-                .collect::<Vec<_>>();
-            &packed
+            usize::from(pending.len() == depth)
         };
-        if let Some((_, input)) = &mut pipe {
-            input.write_all(pixels).map_err(err)?;
-        } else {
-            let target = base.join(format!("{:04}_{:.0}ms.png", n + 1, time_ms));
-            image::save_buffer(target, pixels, width, height, image::ColorType::Rgba8)
+        for (n, time_ms, buffer, submission, rx) in pending.drain(..ready) {
+            gpu.device
+                .poll(wgpu::PollType::WaitForSubmissionIndex(submission))
                 .map_err(err)?;
+            rx.recv().map_err(err)?.map_err(err)?;
+            let bytes = buffer.slice(..).get_mapped_range();
+            if let Some((_, input)) = &mut pipe {
+                input.write_all(&bytes).map_err(err)?;
+            } else {
+                // Seule la sortie PNG exige des lignes contiguës sans les octets d'alignement.
+                let mut packed;
+                let pixels: &[u8] = if stride == width * 4 {
+                    &bytes
+                } else {
+                    let row = (width * 4) as usize;
+                    packed = Vec::with_capacity(row * height as usize);
+                    for line in bytes.chunks_exact(stride as usize) {
+                        packed.extend_from_slice(&line[..row]);
+                    }
+                    &packed
+                };
+                let target = base.join(format!("{:04}_{:.0}ms.png", n + 1, time_ms));
+                image::save_buffer(target, pixels, width, height, image::ColorType::Rgba8)
+                    .map_err(err)?;
+            }
+            drop(bytes);
+            buffer.unmap();
+            job.done
+                .store(((n + 1) * 990 / count) as u32, Ordering::Release);
         }
-        drop(bytes);
-        buffer.unmap();
-        job.done
-            .store(((n + 1) * 990 / count) as u32, Ordering::Release);
     }
     if let Some((mut encoder, input)) = pipe {
         drop(input);

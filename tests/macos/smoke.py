@@ -22,15 +22,15 @@ def capability(code):
     return run("swift", "-e", code, capture_output=True, text=True).stdout.strip() == "1"
 
 
-def check_mp4(ffmpeg, probe, movie):
+def check_mp4(ffmpeg, probe, movie, width, height, frames):
     """Contrôle le conteneur, le son et les pixels significatifs de la composition."""
     data = json.loads(run(probe, "-v", "error", "-show_streams", "-show_format",
                           "-of", "json", movie, capture_output=True).stdout)
     streams = {s["codec_type"]: s for s in data["streams"]}
     video = streams["video"]
     assert video["codec_name"] == "h264" and streams["audio"]["codec_name"] == "aac", data
-    assert (video["width"], video["height"], int(video["nb_frames"])) == (640, 360, 48)
-    assert abs(float(data["format"]["duration"]) - 2) < 0.08
+    assert (video["width"], video["height"], int(video["nb_frames"])) == (width, height, frames)
+    assert abs(float(data["format"]["duration"]) - frames / 24) < 0.04
     assert abs(float(video["duration"]) - float(streams["audio"]["duration"])) < 0.08
     pcm = array.array("h", run(ffmpeg, "-v", "error", "-i", movie, "-vn", "-ac", "1",
                                "-ar", "8000", "-f", "s16le", "-", capture_output=True).stdout)
@@ -38,24 +38,24 @@ def check_mp4(ffmpeg, probe, movie):
     # La source contient une sinusoïde à 440 Hz. Vérifie aussi sa fréquence.
     rises = sum(a <= 0 < b for a, b in zip(pcm[2000:9999], pcm[2001:10000]))
     assert 430 <= rises <= 450, rises
-    for time in ("0.5", "1.7"):
+    for time in ("0.5", "1.7", str((frames - 1) / 24)):
         rgb = run(ffmpeg, "-v", "error", "-ss", time, "-i", movie, "-frames:v", "1",
                   "-f", "rawvideo", "-pix_fmt", "rgb24", "-", capture_output=True).stdout
-        assert len(rgb) == 640 * 360 * 3
+        assert len(rgb) == width * height * 3
 
         def pixel(x, y):
             """Retourne la couleur décodée dans la vidéo exportée."""
-            i = (640 * y + x) * 3
+            i = (width * (y * height // 360) + x * width // 640) * 3
             return rgb[i:i + 3]
 
-        red, green, blue = pixel(580, 40)
+        red, green, blue = pixel(638, 40)
         assert blue > 160 and green < 80 and red < 80, "Le vert masque le fond bleu"
         red, green, blue = pixel(65, 65)
         assert red > 160 and green < 80 and blue < 80, "Premier plan rouge absent"
         for y in (90, 184):
             white = sum(min(pixel(x, yy)) > 170 for yy in range(y, y + 85) for x in range(125, 515))
             assert white > 80 if time == "0.5" else white == 0, (time, y, white)
-    shutil.copyfile(movie, OUT / "sample.mp4")
+    shutil.copyfile(movie, OUT / ("sample.mp4" if width == 640 else "padded.mp4"))
 
 
 def smoke(app, directory):
@@ -104,7 +104,9 @@ print(status == 0 && device != 0 ? 1 : 0)
     assert not report["error"] and "WKWebView" in report["checks"] and "IPC" in report["checks"]
     if metal:
         assert "MP4" in report["checks"] and "pause/seek" in report["checks"]
-        check_mp4(ffmpeg, probe, directory / "résultat.mp4")
+        check_mp4(ffmpeg, probe, directory / "résultat.mp4", 640, 360, 48)
+        check_mp4(ffmpeg, probe, directory / "padded.mp4", 1080, 608, 49)
+        report["checks"].append("MP4 1080×608 / 49 frames")
         # CoreGraphics retourne les pixels de la fenêtre en BGRA, sans le cadre.
         red, blue = json.loads(next(line.removeprefix("QC_MAC_FRAME ") for line in log.splitlines()
                                     if line.startswith("QC_MAC_FRAME ")))

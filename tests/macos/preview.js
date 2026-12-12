@@ -116,21 +116,27 @@ async ({ dir, metal, audio }) => {
 			await waitFor((s) => s.presented === 2 && Math.abs(s.time - 1.75) < 0.01);
 			checks.push('pause/seek');
 			await preview('stop');
-			await invoke('render_project', {
-				media,
-				captions,
-				settings,
-				exportId: 'mac-test',
-				output: {
-					path: dir + '/résultat.mp4',
-					fps: 24,
-					ranges: [{ start: 250, end: 2250 }],
-					codec: 'h264',
-					profile: 'balanced',
-					overwrite: false,
-					alpha: false
-				}
-			});
+			// Même témoin que le premier DMG, puis lignes RGBA rembourrées et dernière trame impaire.
+			for (const [file, width, height, frames] of [
+				['résultat.mp4', 640, 360, 48],
+				['padded.mp4', 1080, 608, 49]
+			]) {
+				await invoke('render_project', {
+					media,
+					captions: [{ ...captions[0], output: [width, height] }],
+					settings,
+					exportId: 'mac-test',
+					output: {
+						path: dir + '/' + file,
+						fps: 24,
+						ranges: [{ start: 250, end: 250 + (frames * 1000) / 24 }],
+						codec: 'h264',
+						profile: 'balanced',
+						overwrite: false,
+						alpha: false
+					}
+				});
+			}
 			checks.push('MP4');
 		}
 	} catch (e) {

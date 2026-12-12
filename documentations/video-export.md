@@ -16,9 +16,12 @@ prévisualisation. Le code historique des captures DOM, PNG et plans TGA est dé
    dans le projet. Un saut de plage réinitialise les décodeurs. La durée ajoutée par une carte
    promotionnelle éventuelle est prise en compte séparément.
 3. `src-tauri/src/native_preview/export.rs` reçoit `render_project`, enregistre le travail par
-   `exportId` et lance la composition hors écran. `Gpu::draw` dessine chaque image, puis le CPU
-   lit le tampon GPU, retire le remplissage des lignes et transmet du RGBA brut à FFmpeg.
-   Les PNG du mode explicite « images » desktop sont des sorties finales.
+   `exportId` et lance la composition hors écran. Deux tampons de lecture alternent entre
+   `Gpu::draw` et FFmpeg. On attend uniquement la soumission de la trame à écrire, puis on
+   vide la file dans l'ordre en fin de vidéo. Les lignes RGBA sont alignées sur 256 octets.
+   FFmpeg reçoit la largeur `stride / 4` et un `crop` à l'origine avant les autres filtres si
+   nécessaire (1088 → 1080 pixels en portrait). Seules les sorties PNG du mode « images »
+   exigent une copie des lignes compactes côté CPU. Une image seule utilise un seul tampon.
 4. `audio` retrouve l'offset de chaque clip dans chaque plage, rééchantillonne à 48 kHz, décale,
    règle les volumes, mixe et applique les fondus. Le MP4 utilise AAC. L'export est terminé
    seulement après fermeture du flux, validation de l'encodeur et publication du fichier.
@@ -50,12 +53,14 @@ La forme d'onde audio de la timeline utilise aussi FFmpegKit, avec un fichier PC
 
 | Cible | Observations |
 | --- | --- |
-| Windows | Ouverture d'une copie V3, modification, sauvegarde et réouverture, prévisualisation et exports ciblés depuis l'application. Les comparaisons de styles du prototype restent une référence séparée. |
+| Windows | Ouverture d'une copie V3, modification, sauvegarde et réouverture, prévisualisation et exports ciblés depuis l'application. Sur RTX 3060, projet V3 de 216,738 s avec vidéo en boucle et QPC2, H.264 CRF 16 à 30 i/s. V4 release 1080 × 1920 en 29,51 s contre 58,07 s pour la V3 (1080 × 1918). Sur les extraits de 12 et 16 s, les MP4 V4 sont identiques octet par octet avant et après optimisation. |
 | Xiaomi, prototype | Paquet `com.qurancaption.wgputest`, clips de démonstration, export 720p de 12 s avec audio, chroma key et sous-titres. |
 | Xiaomi, application | `ad2df9ff`, APK ARM64 debug isolé `com.qurancaption.v4test` sur 2201123G. Copie V3 ouverte depuis l'accueil, lecture, pause, seek, forme d'onde, style, annulation/rétablissement et réouverture. Bouton Export, progression et publication MediaStore. H.264 MediaCodec, 1280 × 720, 25 i/s, 145 images, AAC stéréo 48 kHz. De 750 à 6 800 ms avec exclusion de 2 750 à 3 000 ms, soit 5,8 s mesurées sur les deux flux. Export en 9,55 s en debug. Deux clips de fond, incrustation sur vert, arabe, français et WBW. |
 | macOS 15.8.3 | [DMG testés sur les deux architectures](https://github.com/zonetecde/QuranCaption/actions/runs/48964473031) au commit `2e96c5d1`. Lancement de l'app montée, WKWebView, IPC, pixels visibles dans la fenêtre, lecture CoreAudio et Metal, pause et seek. MP4 H.264/AAC de 48 images à 640 × 360, 24 i/s, double source, chroma key, Hafs et français. VideoToolbox sur ARM, repli libx264 sur Intel. |
 
 Le workflow `.github/workflows/macos-v4.yml` publie des artefacts de test sans release.
+Il conserve le témoin 640 × 360 et vérifie aussi un export de 49 images en 1080 × 608
+pour couvrir les lignes rembourrées, le bord droit et la vidange du dernier tampon.
 `tests/macos/smoke.py` et `preview.js` utilisent des médias synthétiques et pilotent les commandes
 depuis la WebView. La sonde de fenêtre sert uniquement à contrôler la visibilité. Le matériel
 graphique est virtualisé. Restent à vérifier sur Mac physique la signature à la distribution

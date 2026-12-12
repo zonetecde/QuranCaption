@@ -269,7 +269,7 @@
 		{#if !compact}<span class="text-[var(--text-secondary)] text-xs font-medium truncate"
 				>{track.getName()}</span
 			>{/if}
-		<div class="track-order-buttons ml-auto flex flex-col gap-0.5 opacity-0 transition-opacity">
+		<div class="track-order-buttons ml-auto flex flex-col gap-0.5 opacity-0 [@media(pointer:coarse)]:opacity-100 transition-opacity">
 			{#if canMoveUp}
 				<button
 					class="track-order-button"
@@ -301,6 +301,7 @@
 						type="checkbox"
 						bind:checked={globalState.settings!.persistentUiState.showWaveforms}
 						class="cursor-pointer scale-75"
+						aria-label={$LL.editor.showWaveformsLabel()}
 						title={$LL.editor.showWaveformsLabel()}
 						id="show-waveforms-checkbox"
 					/>
@@ -502,8 +503,8 @@
 		right: 3px;
 	}
 	.compact input {
-		min-width: 20px;
-		min-height: 20px;
+		min-width: 24px;
+		min-height: 24px;
 	}
 	.compact .track-left-part :is(label, .cursor-help) {
 		display: none;

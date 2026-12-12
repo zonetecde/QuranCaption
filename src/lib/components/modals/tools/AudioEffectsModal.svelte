@@ -288,7 +288,7 @@
 		</button>
 	</div>
 
-	<div class="p-8 space-y-6 overflow-y-auto max-h-[65vh]">
+	<div class="p-4 sm:p-8 space-y-6 overflow-y-auto max-h-[65vh]">
 		{#if globalState.getSubtitleTrack.clips.length === 0}
 			<div class="flex gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-4">
 				<span class="material-icons text-amber-400">tips_and_updates</span>
@@ -325,7 +325,7 @@
 			<legend class="text-sm font-semibold text-secondary">
 				{toolsCopy.chooseAudioEffect()}
 			</legend>
-			<div class="grid grid-cols-2 gap-3">
+			<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 				{#each effects as effect (effect.id)}
 					<button
 						type="button"
@@ -388,7 +388,7 @@
 		{/if}
 	</div>
 
-	<div class="bg-accent/30 p-6 flex flex-wrap items-center gap-4 border-t border-color">
+	<div class="bg-accent/30 p-4 sm:p-6 flex flex-wrap items-center gap-4 border-t border-color">
 		<button
 			class="btn px-5 py-2.5 text-sm font-medium flex items-center gap-2 me-auto"
 			onclick={isPreviewing ? stopPreview : previewAudioEffect}

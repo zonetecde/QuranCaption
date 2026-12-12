@@ -115,7 +115,7 @@
 
 <div
 	use:modalSheet={close}
-	class="bg-secondary w-[500px] rounded-xl shadow-2xl overflow-hidden border border-color animate-in fade-in zoom-in duration-200"
+	class="bg-secondary w-[500px] max-w-full rounded-xl shadow-2xl overflow-hidden border border-color animate-in fade-in zoom-in duration-200"
 >
 	<!-- Header -->
 	<div
@@ -141,7 +141,7 @@
 	</div>
 
 	<!-- Body -->
-	<div class="p-8 space-y-8">
+	<div class="p-4 sm:p-8 space-y-5 sm:space-y-8">
 		<!-- Asset Selection -->
 		<div class="space-y-3">
 			<label
@@ -164,7 +164,7 @@
 		</div>
 
 		{#if selectedAsset}
-			<div class="grid grid-cols-2 gap-8 animate-in slide-in-from-top-4 duration-300">
+			<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-8 animate-in slide-in-from-top-4 duration-300">
 				<!-- Start Time -->
 				<div class="space-y-4">
 					<span class="text-sm font-semibold text-secondary flex items-center gap-2">
@@ -291,7 +291,7 @@
 	</div>
 
 	<!-- Footer -->
-	<div class="bg-accent/30 p-6 flex justify-end items-center gap-4 border-t border-color">
+	<div class="bg-accent/30 p-4 sm:p-6 flex flex-wrap justify-end items-center gap-4 border-t border-color">
 		<button
 			class="btn px-6 py-2.5 text-sm font-medium hover:bg-accent transition-colors"
 			onclick={close}

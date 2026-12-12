@@ -1,3 +1,5 @@
+import { get } from 'svelte/store';
+import { currentMenu } from 'svelte-contextmenu/stores';
 import { isAndroid } from '$lib/platform/capabilities';
 
 const overlays: Array<() => void> = [];
@@ -10,7 +12,8 @@ export function setupAndroidBackGuard(): () => void {
 	/** Ferme uniquement le panneau supérieur et réarme le retour système. @returns {void} */
 	function back(): void {
 		history.pushState(history.state, '');
-		overlays.at(-1)?.();
+		if (get(currentMenu)) currentMenu.set(null);
+		else overlays.at(-1)?.();
 	}
 	history.pushState(history.state, '');
 	window.addEventListener('popstate', back);

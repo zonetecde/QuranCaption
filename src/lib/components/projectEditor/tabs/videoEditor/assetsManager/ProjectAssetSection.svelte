@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { display } from '$lib/runes/display.svelte';
 	import { capabilities } from '$lib/platform/capabilities';
 	import { materializeSelectedFile } from '$lib/platform/files';
 	import { globalState } from '$lib/runes/main.svelte';
@@ -24,6 +25,7 @@
 	let selectedTimelineContextMenuElement: HTMLElement | null = null;
 	let wasSelectedTimelineContextMenuOpenOnPointerDown = false;
 	let selectedAssetIds: number[] = $state([]);
+	const compactSelection = $derived(display.mode === 'compact' && selectedAssetIds.length > 0);
 	let selectedAssets = $derived(
 		globalState.currentProject!.content.assets.filter((asset) =>
 			selectedAssetIds.includes(asset.id)
@@ -168,6 +170,15 @@
 		}
 	}
 
+	/** Mémorise le menu avant que le clic global ne le ferme.
+	 * @returns {void}
+	 */
+	function rememberSelectionMenu(): void {
+		wasSelectedTimelineContextMenuOpenOnPointerDown =
+			selectedTimelineContextMenuElement !== null &&
+			get(currentMenu) === selectedTimelineContextMenuElement;
+	}
+
 	/**
 	 * Ouvre ou ferme les modes d'ajout à la timeline pour la sélection courante.
 	 * @param {MouseEvent} event Événement utilisé pour positionner le menu.
@@ -251,13 +262,34 @@
 			</div>
 		{:else}
 			<div class="mt-1 flex gap-1.5 max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:bg-secondary">
-				<button
-					class="btn-accent flex min-w-0 flex-1 items-center justify-center rounded-md px-2.5 py-1.5 text-sm"
-					type="button"
-					onclick={addAssetButtonClick}
-				>
-					<span class="material-icons me-1.5 text-base">add</span>{get(LL).editor.addAssetLabel()}
-				</button>
+				{#if compactSelection}
+					<button
+						class="btn-accent flex flex-1 items-center justify-center gap-1 min-w-0 rounded-md px-2 text-sm"
+						type="button"
+						aria-label={$LL.editor.addToTimelineLabel()}
+						onpointerdown={rememberSelectionMenu}
+						onclick={openSelectedTimelineContextMenu}
+					>
+						<span class="material-icons text-lg!">add_to_queue</span>
+						<span class="truncate"
+							>{$LL.editor.selectedCount({ count: selectedAssets.length })}</span
+						>
+					</button>
+					<button
+						type="button"
+						class="btn size-10 shrink-0 rounded-md material-icons"
+						aria-label={$LL.editor.clearSelection()}
+						onclick={() => (selectedAssetIds = [])}>close</button
+					>
+				{:else}
+					<button
+						class="btn-accent flex min-w-0 flex-1 items-center justify-center rounded-md px-2.5 py-1.5 text-sm"
+						type="button"
+						onclick={addAssetButtonClick}
+					>
+						<span class="material-icons me-1.5 text-base">add</span>{get(LL).editor.addAssetLabel()}
+					</button>
+				{/if}
 				<button
 					class={`btn flex h-10 w-10 shrink-0 items-center justify-center rounded-md ${areAllAssetsSelected ? 'text-accent' : ''}`}
 					type="button"
@@ -279,7 +311,7 @@
 				</button>
 			</div>
 
-			{#if selectedAssets.length > 0}
+			{#if !compactSelection && selectedAssets.length > 0}
 				<div
 					class="mt-2 rounded-md border border-[var(--accent-primary)]/40 bg-[var(--accent-primary)]/5 p-2"
 				>
@@ -299,10 +331,7 @@
 					<button
 						class="btn mt-2 flex h-8 w-full items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium"
 						type="button"
-						onpointerdown={() =>
-							(wasSelectedTimelineContextMenuOpenOnPointerDown =
-								selectedTimelineContextMenuElement !== null &&
-								get(currentMenu) === selectedTimelineContextMenuElement)}
+						onpointerdown={rememberSelectionMenu}
 						onclick={openSelectedTimelineContextMenu}
 					>
 						<span class="material-icons text-lg!">add_to_queue</span>

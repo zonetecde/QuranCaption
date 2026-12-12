@@ -1,3 +1,6 @@
+import VideoEditor from '$lib/components/projectEditor/tabs/videoEditor/VideoEditor.svelte';
+import { CustomTextTrack } from '$lib/classes/Track.svelte';
+import '../../../../../../src/app.css';
 import { page } from '@vitest/browser/context';
 import { display } from '$lib/runes/display.svelte';
 import { cleanup, render } from 'vitest-browser-svelte';
@@ -21,6 +24,17 @@ import { globalState } from '$lib/runes/main.svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import VideoPreviewWorkspace from '$lib/components/projectEditor/videoPreview/VideoPreviewWorkspace.svelte';
+
+vi.mock('@tauri-apps/api/event', () => ({ listen: async () => vi.fn() }));
+vi.mock('@tauri-apps/api/webview', () => ({
+	getCurrentWebview: () => ({ onDragDropEvent: async () => vi.fn() })
+}));
+vi.mock(
+	'$lib/components/projectEditor/tabs/videoEditor/assetsManager/DownloadFromQuranicUniversalAudioSection.svelte',
+	async () => ({
+		default: (await import('../../../../stubs/EmptyComponent.svelte')).default
+	})
+);
 
 vi.mock('$lib/components/projectEditor/videoPreview/nativeCaptions', () => ({
 	nativeCaptions: () => []
@@ -150,7 +164,14 @@ test('keeps the editor and reloads the cursor and captions when Android replaces
 		const project = createProject();
 		const editor = project.projectEditorState;
 		editor.timeline.cursorPosition = 1250;
-		render(VideoPreviewWorkspace, { showControls: false });
+		editor.timeline.zoom = 35;
+		project.content.timeline.tracks.unshift(new CustomTextTrack());
+		vi.spyOn(project.content.assets[0], 'checkExistence').mockResolvedValue(undefined);
+		const component = render(VideoEditor);
+		const tracks = component.container.querySelector('#timeline');
+		const preview = component.container.querySelector('#preview');
+		expect(tracks).toBeTruthy();
+		expect(preview).toBeTruthy();
 		await expect.poll(() => display.mode).toBe('expanded');
 		await expect
 			.poll(() => vi.mocked(invoke).mock.calls)
@@ -160,8 +181,21 @@ test('keeps the editor and reloads the cursor and captions when Android replaces
 		await page.viewport(390, 844);
 		await expect.poll(() => display.mode).toBe('compact');
 		expect(display.orientation).toBe('portrait');
+		const drawer = component.container.querySelector<HTMLButtonElement>('.asset-switch')!;
+		drawer.click();
+		await expect.poll(() => drawer.getAttribute('aria-expanded')).toBe('true');
+		const select = component.container.querySelector<HTMLButtonElement>(
+			'[aria-label="Select media"]'
+		)!;
+		select.click();
+		await expect.poll(() => select.getAttribute('aria-pressed')).toBe('true');
 		await page.viewport(844, 390);
 		await expect.poll(() => display.orientation).toBe('landscape');
+		expect(component.container.querySelector('#timeline')).toBe(tracks);
+		expect(component.container.querySelector('#preview')).toBe(preview);
+		expect(drawer.getAttribute('aria-expanded')).toBe('true');
+		expect(select.getAttribute('aria-pressed')).toBe('true');
+		expect(globalState.getTimelineState.zoom).toBe(35);
 		expect(vi.mocked(invoke).mock.calls).not.toContainEqual([
 			'native_preview',
 			{ request: { action: 'stop' } }

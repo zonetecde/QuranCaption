@@ -207,6 +207,8 @@
 <style>
 	.touch-controls {
 		container-type: inline-size;
+		overflow-x: auto;
+		scrollbar-width: none;
 	}
 	@container (width < 380px) {
 		.monospaced:last-of-type {
@@ -218,6 +220,10 @@
 			display: none;
 		}
 	}
+	.touch-controls .preview-progress {
+		min-width: 52px;
+	}
+
 	.touch-controls button {
 		min-width: 32px;
 		min-height: 36px;

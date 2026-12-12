@@ -1,9 +1,9 @@
 import { encodeProject } from '$lib/editor/projectFile';
 import { readTextFile } from '@tauri-apps/plugin-fs';
 import { expect, it, vi } from 'vitest';
-import { Project, ProjectDetail, StylesData, SubtitleClip } from '$lib/classes';
+import { Project, ProjectDetail, StylesData, SubtitleClip, TrackType } from '$lib/classes';
 import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
-import { SubtitleTrack } from '$lib/classes/Track.svelte';
+import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
 import { sliceTranslationTrimUnits, VerseTranslation } from '$lib/classes/Translation.svelte';
 import { ProjectService } from '$lib/services/ProjectService';
 import frenchChapter from '../../../../static/translations/fr/44.json';
@@ -27,7 +27,12 @@ it('migrates the saved Hamidullah source and its clip selections once on load', 
 	const original = corrected.replace('avons fait périr', 'avons périr');
 	const track = new SubtitleTrack();
 	const project = new Project(new ProjectDetail('Ad-Dukhan', ''));
-	project.content.timeline.tracks.push(track);
+	project.content.timeline.tracks.push(
+		track,
+		new CustomTextTrack(),
+		new AssetTrack(TrackType.Video),
+		new AssetTrack(TrackType.Audio)
+	);
 	project.content.videoStyle.styles.push(new StylesData('arabic'));
 	project.content.projectTranslation.versesTranslations[edition] = { '44:37': original };
 	for (const [start, end, verse] of [

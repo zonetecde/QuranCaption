@@ -1226,6 +1226,7 @@ pub async fn manage_export_cache(
         .path()
         .app_data_dir()
         .map_err(|error| error.to_string())?
+        .join("v4")
         .join("exports");
 
     tauri::async_runtime::spawn_blocking(move || {

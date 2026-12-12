@@ -46,6 +46,23 @@ export function readProjectFile(value: unknown, kind: string): ProjectFile {
 	)
 		throw new TypeError('Invalid V4 project');
 	validateTracks(content.timeline.tracks);
+	if (kind === 'recitation') {
+		const types = new Set<string>(content.timeline.tracks.map((track) => track.type));
+		if (['Audio', 'Video', 'Subtitle', 'CustomClip'].some((type) => !types.has(type)))
+			throw new TypeError('Missing editor track');
+		for (const key of [
+			'timeline',
+			'videoPreview',
+			'subtitlesEditor',
+			'translationsEditor',
+			'stylesEditor',
+			'export',
+			'sections'
+		]) {
+			if (key in file.preferences && !record(file.preferences[key]))
+				throw new TypeError('Invalid editor preferences');
+		}
+	}
 	const editions = new Set<string>();
 	for (const { name } of content.projectTranslation.addedTranslationEditions) {
 		if (!name || typeof name !== 'string' || editions.has(name))

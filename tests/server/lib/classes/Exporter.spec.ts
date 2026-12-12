@@ -155,6 +155,10 @@ describe('Native project rendering', () => {
 		vi.spyOn(fs, 'writeTextFile').mockImplementation(async (path, text) => {
 			files.set(String(path), text);
 		});
+		vi.spyOn(fs, 'rename').mockImplementation(async (from, to) => {
+			files.set(String(to), files.get(String(from))!);
+			files.delete(String(from));
+		});
 		vi.spyOn(fs, 'readTextFile').mockImplementation(async (path) => files.get(String(path))!);
 		try {
 			const request = Exporter.exportVideo();

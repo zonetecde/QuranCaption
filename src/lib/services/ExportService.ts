@@ -11,6 +11,7 @@ import Exportation, {
 	ExportState,
 	type ExportLogEntry
 } from '$lib/classes/Exportation.svelte';
+import { atomicWrite } from '$lib/platform/atomicWrite';
 import { encodeProject } from '$lib/editor/projectFile';
 import { ProjectService } from './ProjectService';
 import { listen, type Event as TauriEvent } from '@tauri-apps/api/event';
@@ -62,7 +63,7 @@ export interface AddExportOptions {
 
 export default class ExportService {
 	private static progressSaveTimer: ReturnType<typeof setTimeout> | null = null;
-	static exportFolder: string = 'exports/';
+	static exportFolder: string = 'v4/exports/';
 	private static loadedExportIds = new Set<number>();
 	private static ownedExportIds = new Set<number>();
 	private static exportLogBuffers = new Map<number, string[]>();
@@ -91,7 +92,7 @@ export default class ExportService {
 		const folder: string = await ProjectService.ensureFolder(this.exportFolder);
 
 		// Enregistre le projet dans le dossier d'export
-		await writeTextFile(await join(folder, id.toString() + '.json'), revision);
+		await atomicWrite(await join(folder, id.toString() + '.json'), revision);
 	}
 
 	/**
@@ -273,7 +274,7 @@ export default class ExportService {
 	 * @returns {Promise<void>} Promesse résolue lorsque l'état local est hydraté.
 	 */
 	static async loadExports(): Promise<void> {
-		const filePath = await join(await appDataDir(), `exports.json`);
+		const filePath = await join(await appDataDir(), 'v4', 'exports.json');
 
 		if ((await exists(filePath)) === false) {
 			// Aucun export trouvé

@@ -8,6 +8,7 @@ import { VerseTranslation } from '$lib/classes/Translation.svelte';
 import { SubtitleTrack } from '$lib/classes/Track.svelte';
 import { getProjectSession } from '$lib/editor/projectSession';
 import { decodeProject, encodeProject } from '$lib/editor/projectFile';
+import ExportService from '$lib/services/ExportService';
 import { ProjectService } from '$lib/services/ProjectService';
 import { globalState } from '$lib/runes/main.svelte';
 import { nativeMedia } from '$lib/render/nativeProject';
@@ -251,3 +252,27 @@ it.each(['switch', 'edit', 'failure'])(
 		expect(history.canUndo).toBe(mode === 'edit');
 	}
 );
+
+it('refuses missing editor tracks and null preferences before import', async () => {
+	for (const track of tutorial.content.timeline.tracks) {
+		const file = structuredClone(tutorial);
+		file.content.timeline.tracks = file.content.timeline.tracks.filter((t) => t.id !== track.id);
+		await expect(ProjectService.importProject(file)).rejects.toThrow('Missing editor track');
+	}
+	const file = structuredClone(tutorial);
+	Object.assign(file.preferences, { timeline: null });
+	await expect(ProjectService.importProject(file)).rejects.toThrow('Invalid editor preferences');
+	expect(disk.size).toBe(0);
+});
+
+it('keeps the submitted revision and leaves the previous export queue untouched', async () => {
+	const project = decodeProject(tutorial);
+	const id = project.detail.id;
+	disk.set('/test/exports/' + id + '.json', 'previous');
+	const saving = ExportService.saveProject(project);
+	project.detail.name = 'Edited later';
+	await saving;
+	expect(disk.get('/test/exports/' + id + '.json')).toBe('previous');
+	expect(disk.has('/test/v4/exports/' + id + '.json')).toBe(true);
+	expect((await ExportService.loadProject(id)).detail.name).toBe(tutorial.detail.name);
+});

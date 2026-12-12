@@ -27,7 +27,8 @@ pub fn merge_export_entries(
     let app_data_dir = app_handle
         .path()
         .app_data_dir()
-        .map_err(|error| error.to_string())?;
+        .map_err(|error| error.to_string())?
+        .join("v4");
     fs::create_dir_all(&app_data_dir).map_err(|error| error.to_string())?;
     let file_path = app_data_dir.join("exports.json");
 

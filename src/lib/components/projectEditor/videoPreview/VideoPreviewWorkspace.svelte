@@ -391,7 +391,8 @@
 		position: fixed;
 		inset: auto 0 0;
 		z-index: 10000;
-		padding: 1.5rem;
+		padding: 1.5rem max(1.5rem, env(safe-area-inset-right))
+			max(1.5rem, env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
 		background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));
 		transition: opacity 200ms ease;
 	}

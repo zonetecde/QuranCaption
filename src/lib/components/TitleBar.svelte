@@ -84,11 +84,11 @@
 <header
 	data-tauri-drag-region
 	dir="ltr"
-	class="bg-titlebar shadow-md p-2 flex items-center justify-between fixed top-0 left-0 right-0 z-50 max-h-10"
+	class="bg-titlebar shadow-md p-2 flex items-center justify-between relative shrink-0 z-50 h-10"
 >
-	<div class="flex items-center space-x-5">
+	<div class="flex items-center min-w-0 space-x-1 lg:space-x-5">
 		<button
-			class="flex space-x-2 cursor-pointer"
+			class="flex shrink-0 space-x-2 cursor-pointer"
 			disabled={globalState.uiState.isTourActive}
 			onclick={async () => {
 				if (isBatchReviewActive()) {
@@ -110,7 +110,14 @@
 			}}
 		>
 			<img class="text-indigo-400 w-8 pb-0.25" alt="Logo" src="favicon.png" />
-			<h1 class="text-lg font-semibold text-primary pt-0.75">Quran Caption</h1>
+			<h1
+				class={[
+					'text-lg font-semibold text-primary pt-0.75',
+					globalState.currentProject && 'max-lg:sr-only'
+				]}
+			>
+				Quran Caption
+			</h1>
 		</button>
 
 		{#if VersionService.latestUpdate?.hasUpdate}
@@ -155,12 +162,13 @@
 					text={$LL.home.projectName()}
 					maxLength={ProjectDetail.NAME_MAX_LENGTH}
 					disabled={globalState.uiState.isTourActive}
-					parentClasses="absolute left-1/2 -translate-x-1/2 pr-[18px]"
+					parentClasses="min-w-0 max-lg:[&>span]:hidden lg:absolute lg:left-1/2 lg:-translate-x-1/2 lg:pr-[18px]"
+					textClasses="max-lg:truncate"
 				></EditableText>
 			{/if}
 		{/if}
 	</div>
-	<div class="flex items-center space-x-2">
+	<div class="flex items-center shrink-0 max-lg:[&>button]:w-9 lg:space-x-2">
 		<button
 			class="w-10 cursor-pointer rounded-full hover:bg-accent"
 			type="button"

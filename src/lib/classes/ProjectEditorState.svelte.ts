@@ -1,4 +1,5 @@
 import { getCurrentWindow } from '@tauri-apps/api/window';
+import { capabilities } from '$lib/platform/capabilities';
 import {
 	AssetClip,
 	ClipWithTranslation,
@@ -297,14 +298,12 @@ export class VideoPreviewState extends SerializableBase {
 	scrollTimelineToCursor: () => void = () => {};
 
 	async toggleFullScreen() {
-		const appWindow = getCurrentWindow();
+		const preview = globalState.getVideoPreviewState;
+		preview.isFullscreen = !preview.isFullscreen;
+		if (!capabilities.windowControls) return;
 
 		try {
-			globalState.currentProject!.projectEditorState.videoPreview.isFullscreen =
-				!globalState.currentProject!.projectEditorState.videoPreview.isFullscreen;
-			await appWindow.setFullscreen(
-				globalState.currentProject!.projectEditorState.videoPreview.isFullscreen
-			);
+			await getCurrentWindow().setFullscreen(preview.isFullscreen);
 		} catch (err: unknown) {
 			ModalManager.errorModal(
 				get(LL).common.error(),

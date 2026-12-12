@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isAndroid } from '$lib/platform/capabilities';
 	import { globalState } from '$lib/runes/main.svelte';
 	import ExportProjectData from './ExportProjectData.svelte';
 	import ExportSubtitles from './ExportSubtitles.svelte';
@@ -89,6 +90,11 @@
 		}
 	];
 
+	const selectedChoice = $derived(
+		isAndroid && globalState.getExportState.selectedChoice === 'images'
+			? 'video'
+			: globalState.getExportState.selectedChoice
+	);
 	function select(id: ExportChoiceId) {
 		globalState.getExportState.selectedChoice = id;
 	}
@@ -150,15 +156,15 @@
 			aria-label={$LL.export.exportType()}
 			tabindex="0"
 		>
-			{#each choices as c (c.id)}
+			{#each choices.filter((choice) => !isAndroid || choice.id !== 'images') as c (c.id)}
 				<button
 					type="button"
 					role="radio"
 					data-choice={c.id}
-					aria-checked={globalState.getExportState.selectedChoice === c.id}
+					aria-checked={selectedChoice === c.id}
 					onclick={() => select(c.id)}
 					class="group relative flex flex-col items-start rounded-xl border border-white/10 bg-white/5 px-4 py-4 text-start transition focus-visible:outline-none focus-visible:ring-2 ring-accent/70 hover:bg-white/10 hover:border-white/20 [&.selected]:border-accent/60 [&.selected]:bg-accent/10 cursor-pointer group"
-					class:selected={globalState.getExportState.selectedChoice === c.id}
+					class:selected={selectedChoice === c.id}
 					title={`${c.label()} — ${c.hint()}`}
 				>
 					<div class="flex flex-row items-center gap-x-2">
@@ -180,7 +186,7 @@
 						>{c.hint()}</span
 					>
 
-					{#if globalState.getExportState.selectedChoice === c.id}
+					{#if selectedChoice === c.id}
 						<span
 							aria-hidden="true"
 							class="export-choice-check absolute top-2 right-2 rtl:right-auto rtl:left-2 material-icons-outlined text-accent text-sm"
@@ -193,17 +199,17 @@
 
 		<!-- Dynamic panel depending on selection -->
 		<div class="min-h-0 flex-1 overflow-hidden">
-			{#if globalState.getExportState.selectedChoice === 'video'}
+			{#if selectedChoice === 'video'}
 				<ExportVideo />
-			{:else if globalState.getExportState.selectedChoice === 'subtitles'}
+			{:else if selectedChoice === 'subtitles'}
 				<ExportSubtitles />
-			{:else if globalState.getExportState.selectedChoice === 'chapters'}
+			{:else if selectedChoice === 'chapters'}
 				<ExportYtbChapters />
-			{:else if globalState.getExportState.selectedChoice === 'project'}
+			{:else if selectedChoice === 'project'}
 				<ExportProjectData />
-			{:else if globalState.getExportState.selectedChoice === 'images'}
+			{:else if selectedChoice === 'images'}
 				<ExportImages />
-			{:else if globalState.getExportState.selectedChoice === 'thumbnail'}
+			{:else if selectedChoice === 'thumbnail'}
 				<div class="flex h-full min-h-0 flex-col rounded-lg border border-color bg-secondary p-6">
 					<div class="min-h-0 flex-1 overflow-y-auto">
 						<h3 class="mb-2 text-lg font-semibold text-primary">

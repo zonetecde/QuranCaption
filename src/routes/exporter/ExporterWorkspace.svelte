@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { isAndroid } from '$lib/platform/capabilities';
+	import * as notifications from '$lib/platform/android/exportNotifications';
 	import { onMount } from 'svelte';
 	import { invoke } from '@tauri-apps/api/core';
 	import { globalState } from '$lib/runes/main.svelte';
@@ -34,6 +36,11 @@
 	 * @returns {Promise<void>} Transmission au moniteur.
 	 */
 	async function report(payload: ExportProgress): Promise<void> {
+		if (isAndroid) {
+			notifications.update(payload.progress, payload.currentState);
+			window.parent.postMessage({ type: 'export-progress', payload }, location.origin);
+			return;
+		}
 		await emitTo(params.get('owner') ?? 'main', 'export-progress-main', payload);
 	}
 	/** Charge une copie sérialisée avec ses polices et ses surcharges, sans monter l'éditeur.
@@ -64,6 +71,7 @@
 				await MinimalQuranProvider.prefetch();
 			}
 
+			if (isAndroid) await notifications.start(exportId, exportData.finalFileName);
 			const media = nativeMedia();
 			const exportStart = Math.round(exportData.videoStartTime || 0);
 			const exportEnd = Math.round(
@@ -114,7 +122,7 @@
 			if (images && !images.length) throw new Error(get(LL).editor.noSubtitlesInTimeline());
 
 			const output = {
-				path: exportData.finalFilePath,
+				path: isAndroid ? exportData.finalFileName : exportData.finalFilePath,
 				fps,
 				ranges: exportRanges,
 				images,
@@ -131,6 +139,10 @@
 			};
 			if (output.promotion) totalDuration += 3500 - Math.min(400, totalDuration / 2);
 
+			if (isAndroid) {
+				await notifications.backgroundReady();
+				if (notifications.cancellationRequested) throw new Error('EXPORT_CANCELLED');
+			}
 			const currentState = ExportState.CreatingVideo;
 			await report({
 				exportId: id,
@@ -156,21 +168,28 @@
 					polling = false;
 				}
 			}, 300);
-			await invoke<string>('render_project', { exportId, media, settings, captions, output });
+			const request = { exportId, media, settings, captions, output };
+			// Le canal postMessage ne peut pas cloner les proxies Svelte.
+			const result = await invoke<string>(
+				'render_project',
+				isAndroid ? $state.snapshot(request) : request
+			);
 			finished = true;
 			await report({
 				exportId: id,
 				currentState: ExportState.Exported,
 				progress: 100,
-				currentTime: totalDuration
+				currentTime: totalDuration,
+				...(isAndroid && { finalFilePath: result })
 			});
 		} catch (e) {
 			finished = true;
 			await report({
 				exportId: id,
-				currentState: String(e).includes('EXPORT_CANCELLED')
-					? ExportState.Canceled
-					: ExportState.Error,
+				currentState:
+					notifications.cancellationRequested || String(e).includes('EXPORT_CANCELLED')
+						? ExportState.Canceled
+						: ExportState.Error,
 				progress: 100,
 				currentTime: 0,
 				errorLog: String(e)
@@ -178,7 +197,10 @@
 		} finally {
 			window.clearInterval(timer);
 			await ExportService.deleteProjectFile(id).catch(console.error);
-			await getCurrentWebviewWindow().destroy();
+			if (isAndroid) {
+				await notifications.stop();
+				window.parent.postMessage({ type: 'export-finished', exportId }, location.origin);
+			} else await getCurrentWebviewWindow().destroy();
 		}
 	}
 	onMount(() => {

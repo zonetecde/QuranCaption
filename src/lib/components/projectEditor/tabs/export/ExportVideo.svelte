@@ -1,4 +1,6 @@
 ﻿<script lang="ts">
+	import { invoke } from '@tauri-apps/api/core';
+	import { isAndroid } from '$lib/platform/capabilities';
 	import Exporter from '$lib/classes/Exporter';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import type { ManualAiCopy } from '$lib/services/ManualAiSession.svelte';
@@ -545,11 +547,13 @@
 	async function selectRandomBackgroundFolder(): Promise<void> {
 		if (!globalState.settings) return;
 
-		const selected = await open({
-			directory: true,
-			multiple: false,
-			defaultPath: globalState.settings.exportSettings.randomBackgroundFolder || undefined
-		});
+		const selected = isAndroid
+			? await invoke<string>('pick_android_background_folder')
+			: await open({
+					directory: true,
+					multiple: false,
+					defaultPath: globalState.settings.exportSettings.randomBackgroundFolder || undefined
+				});
 		if (typeof selected !== 'string' || !selected.trim()) return;
 
 		globalState.settings.exportSettings.randomBackgroundFolder = selected;

@@ -3528,6 +3528,26 @@ const fr = {
 		monthlyGoal: 'Objectif mensuel'
 	},
 	exporterMonitor: {
+		downloadsHint: 'Tous les exports sont enregistrés dans Téléchargements.',
+		exportNotificationChannel: 'Exports vidéo',
+		exportKeepOpenCapturing: 'Gardez Quran Caption ouvert pendant la capture des frames.',
+		exportCanRunInBackground:
+			'Vous pouvez maintenant quitter Quran Caption\u00a0; l\u2019export continuera.',
+		exportCompletedTapToView: 'Export terminé. Appuyez pour le consulter.',
+		exportCancelling: 'Annulation de l\u2019export',
+		openFile: 'Ouvrir le fichier',
+		shareFile: 'Partager le fichier',
+		statePending: 'En attente',
+		stateRecording: 'Enregistrement',
+		stateAddingAudio: 'Ajout de l\u2019audio',
+		stateProcessingBackground: 'Préparation du fond',
+		stateRendering: 'Rendu de la vidéo',
+		stateMerging: 'Fusion des fichiers',
+		stateCapturing: 'Capture des frames',
+		stateInitializing: 'Initialisation',
+		stateExported: 'Exporté',
+		stateError: 'Échec',
+		stateCanceled: 'Annulé',
 		openExportLogs: 'Ouvrir le fichier de logs d’export',
 		failedToOpenExportLogs:
 			'Impossible d’ouvrir le fichier de logs d’export. Il n’existe peut-être pas encore.',

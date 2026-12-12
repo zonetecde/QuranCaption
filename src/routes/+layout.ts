@@ -16,10 +16,14 @@ export const ssr = false;
 
 initializeClassRegistry();
 
+const embedded = typeof window !== 'undefined' && window.parent !== window;
+
 // Initialize PostHog on the main application surface
 export const load = async () => {
-	void AnalyticsService.init();
-	AnalyticsService.trackAppOpened();
+	if (!embedded) {
+		void AnalyticsService.init();
+		AnalyticsService.trackAppOpened();
+	}
 	await Settings.load();
 };
 
@@ -37,7 +41,7 @@ QPCFontProvider.loadQPC2Data();
 QPCFontProvider.loadImportedFonts();
 
 // Charge les exports
-ExportService.loadExports();
+if (!embedded) ExportService.loadExports();
 
 // Charge les traductions si pas déjà fait
 ProjectTranslation.loadAvailableTranslations();

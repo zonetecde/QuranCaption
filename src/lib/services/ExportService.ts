@@ -1,3 +1,4 @@
+import { isAndroid } from '$lib/platform/capabilities';
 import { SubtitleClip, TrackType, VerseRange, type Project } from '$lib/classes';
 import { exists, readTextFile, remove, writeTextFile } from '@tauri-apps/plugin-fs';
 import { appDataDir, join } from '@tauri-apps/api/path';
@@ -37,6 +38,7 @@ export interface AddExportOptions {
 }
 
 export default class ExportService {
+	private static progressSaveTimer: ReturnType<typeof setTimeout> | null = null;
 	static exportFolder: string = 'exports/';
 	private static loadedExportIds = new Set<number>();
 	private static ownedExportIds = new Set<number>();
@@ -75,7 +77,7 @@ export default class ExportService {
 	 * @returns Le chemin du dossier d'export
 	 */
 	static async getExportFolder(): Promise<string> {
-		if (globalState.settings?.persistentUiState.videoExportFolder) {
+		if (!isAndroid && globalState.settings?.persistentUiState.videoExportFolder) {
 			return globalState.settings.persistentUiState.videoExportFolder;
 		}
 
@@ -232,6 +234,10 @@ export default class ExportService {
 	 * @returns {Promise<void>} Promesse résolue après la fusion côté Rust.
 	 */
 	static async saveExports(): Promise<void> {
+		if (this.progressSaveTimer !== null) {
+			clearTimeout(this.progressSaveTimer);
+			this.progressSaveTimer = null;
+		}
 		await ProjectService.ensureFolder(this.exportFolder);
 
 		const currentIds = new Set(globalState.exportations.map((exp) => exp.exportId));
@@ -288,7 +294,7 @@ export default class ExportService {
 		this.loadedExportIds = new Set(globalState.exportations.map((exp) => exp.exportId));
 
 		// Seule la fenêtre initiale correspond à un vrai redémarrage du processus.
-		if (getCurrentWindow().label !== 'main') return;
+		if (isAndroid ? window.parent !== window : getCurrentWindow().label !== 'main') return;
 
 		const interruptedExportIds: number[] = [];
 		globalState.exportations.forEach((exp) => {
@@ -323,6 +329,17 @@ export default class ExportService {
 
 	static findExportById(id: number) {
 		return globalState.exportations.find((exp) => exp.exportId === id);
+	}
+
+	/** Regroupe les écritures de progression intermédiaires sur le stockage Android.
+	 * @returns {void}
+	 */
+	static scheduleProgressSave(): void {
+		if (this.progressSaveTimer !== null) return;
+		this.progressSaveTimer = setTimeout(() => {
+			this.progressSaveTimer = null;
+			void this.saveExports();
+		}, 750);
 	}
 
 	static setupListener() {
@@ -382,7 +399,9 @@ export default class ExportService {
 	 */
 	static async openExportLogs(exportId: number): Promise<void> {
 		await this.flushExportLogs();
-		await openPath(await join(await appDataDir(), 'logs', `export_${exportId}.txt`));
+		const uri = await join(await appDataDir(), 'logs', `export_${exportId}.txt`);
+		if (isAndroid) await invoke('share_android_export', { uri, mimeType: 'text/plain' });
+		else await openPath(uri);
 	}
 
 	static currentlyExportingProjects() {
@@ -402,8 +421,15 @@ function exportLog(event: TauriEvent<ExportLogPayload>): void {
 }
 
 function exportProgress(event: TauriEvent<ExportProgress>): void {
-	const data = event.payload as ExportProgress;
+	applyExportProgress(event.payload);
+}
 
+/**
+ * Applique la progression reçue de la fenêtre desktop ou du coordinateur Android.
+ * @param {ExportProgress} data État du rendu natif.
+ * @returns {void}
+ */
+export function applyExportProgress(data: ExportProgress): void {
 	const exportation = globalState.exportations.find((exp) => exp.exportId === data.exportId);
 	if (exportation) {
 		const previousState = exportation.currentState;
@@ -414,6 +440,7 @@ function exportProgress(event: TauriEvent<ExportProgress>): void {
 			return;
 		}
 
+		if (data.finalFilePath) exportation.finalFilePath = data.finalFilePath;
 		exportation.percentageProgress = data.progress;
 		exportation.currentState = data.currentState;
 		exportation.currentTreatedTime = data.currentTime;
@@ -443,11 +470,12 @@ function exportProgress(event: TauriEvent<ExportProgress>): void {
 			}
 
 			if (exportation.exportKind === ExportKind.Video) {
-				void notifyLongTaskCompletion({
-					title: get(LL).settings.videoExportFinished(),
-					body: exportation.finalFileName,
-					level: 'success'
-				});
+				if (!isAndroid)
+					void notifyLongTaskCompletion({
+						title: get(LL).settings.videoExportFinished(),
+						body: exportation.finalFileName,
+						level: 'success'
+					});
 			}
 			exportation.trackAnalyticsTerminal(ExportState.Exported);
 		}
@@ -464,11 +492,12 @@ function exportProgress(event: TauriEvent<ExportProgress>): void {
 			exportation.trackAnalyticsTerminal(ExportState.Error, {
 				failureStage: previousState
 			});
-			void notifyLongTaskCompletion({
-				title: get(LL).settings.videoExportFailed(),
-				body: exportation.finalFileName,
-				level: 'error'
-			});
+			if (!isAndroid)
+				void notifyLongTaskCompletion({
+					title: get(LL).settings.videoExportFailed(),
+					body: exportation.finalFileName,
+					level: 'error'
+				});
 		}
 	}
 
@@ -480,11 +509,15 @@ function exportProgress(event: TauriEvent<ExportProgress>): void {
 		void ExportService.flushExportLogs().catch((error) =>
 			console.error('Unable to write export logs:', error)
 		);
+	} else if (isAndroid) {
+		ExportService.scheduleProgressSave();
+		return;
 	}
-	ExportService.saveExports();
+	void ExportService.saveExports();
 }
 
 export interface ExportProgress {
+	finalFilePath?: string;
 	videoLength?: number;
 	exportId: number;
 	progress: number;

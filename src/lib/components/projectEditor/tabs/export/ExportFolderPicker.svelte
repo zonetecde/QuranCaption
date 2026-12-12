@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isAndroid } from '$lib/platform/capabilities';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { onMount } from 'svelte';
 	import { open } from '@tauri-apps/plugin-dialog';
@@ -14,7 +15,7 @@
 	let currentExportFolder = $state('');
 
 	onMount(async () => {
-		currentExportFolder = await ExportService.getExportFolder();
+		if (!isAndroid) currentExportFolder = await ExportService.getExportFolder();
 	});
 
 	function setCustomExportFolder(value: string) {
@@ -60,35 +61,41 @@
 	}
 </script>
 
-{#if description}
-	<p class="text-thirdly text-sm mb-4">{description}</p>
-{/if}
-
-<div class="flex flex-col gap-2 w-full">
-	<div class="flex items-center gap-2 w-full">
-		<input
-			type="text"
-			class="flex-1 min-w-0 bg-secondary border border-color rounded p-2 text-sm text-secondary"
-			title={currentExportFolder}
-			bind:value={currentExportFolder}
-			oninput={(event) => setCustomExportFolder((event.currentTarget as HTMLInputElement).value)}
-			onblur={persistCustomExportFolder}
-			onkeydown={(event) => {
-				if (event.key === 'Enter') {
-					(event.currentTarget as HTMLInputElement).blur();
-				}
-			}}
-		/>
-		<button class="btn-accent px-3 py-2 text-sm cursor-pointer" onclick={changeExportFolder}>
-			{$LL.export.browse()}
-		</button>
-	</div>
-	{#if globalState.settings?.persistentUiState.videoExportFolder}
-		<button
-			class="text-accent-primary text-xs self-start cursor-pointer ms-auto opacity-50 hover:underline underline-offset-2"
-			onclick={resetExportFolder}
-		>
-			{$LL.export.resetToDefault()}
-		</button>
+{#if isAndroid}
+	<p class="text-thirdly text-sm mb-4">
+		{(get(LL).exporterMonitor as unknown as { downloadsHint: () => string }).downloadsHint()}
+	</p>
+{:else}
+	{#if description}
+		<p class="text-thirdly text-sm mb-4">{description}</p>
 	{/if}
-</div>
+
+	<div class="flex flex-col gap-2 w-full">
+		<div class="flex items-center gap-2 w-full">
+			<input
+				type="text"
+				class="flex-1 min-w-0 bg-secondary border border-color rounded p-2 text-sm text-secondary"
+				title={currentExportFolder}
+				bind:value={currentExportFolder}
+				oninput={(event) => setCustomExportFolder((event.currentTarget as HTMLInputElement).value)}
+				onblur={persistCustomExportFolder}
+				onkeydown={(event) => {
+					if (event.key === 'Enter') {
+						(event.currentTarget as HTMLInputElement).blur();
+					}
+				}}
+			/>
+			<button class="btn-accent px-3 py-2 text-sm cursor-pointer" onclick={changeExportFolder}>
+				{$LL.export.browse()}
+			</button>
+		</div>
+		{#if globalState.settings?.persistentUiState.videoExportFolder}
+			<button
+				class="text-accent-primary text-xs self-start cursor-pointer ms-auto opacity-50 hover:underline underline-offset-2"
+				onclick={resetExportFolder}
+			>
+				{$LL.export.resetToDefault()}
+			</button>
+		{/if}
+	</div>
+{/if}

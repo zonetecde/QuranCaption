@@ -3510,6 +3510,26 @@ const de = {
 		monthlyGoal: 'Monatsziel'
 	},
 	exporterMonitor: {
+		downloadsHint: 'Alle Exporte werden im Downloads-Ordner gespeichert.',
+		exportNotificationChannel: 'Videoexporte',
+		exportKeepOpenCapturing: 'Lassen Sie Quran Caption während der Frame-Erfassung geöffnet.',
+		exportCanRunInBackground:
+			'Sie können Quran Caption jetzt verlassen; der Export wird fortgesetzt.',
+		exportCompletedTapToView: 'Export abgeschlossen. Zum Anzeigen tippen.',
+		exportCancelling: 'Export wird abgebrochen',
+		openFile: 'Datei öffnen',
+		shareFile: 'Datei teilen',
+		statePending: 'Wartend',
+		stateRecording: 'Aufnahme',
+		stateAddingAudio: 'Audio wird hinzugefügt',
+		stateProcessingBackground: 'Hintergrund wird vorbereitet',
+		stateRendering: 'Video wird gerendert',
+		stateMerging: 'Dateien werden zusammengeführt',
+		stateCapturing: 'Frames werden erfasst',
+		stateInitializing: 'Initialisierung',
+		stateExported: 'Exportiert',
+		stateError: 'Fehlgeschlagen',
+		stateCanceled: 'Abgebrochen',
 		openExportLogs: 'Exportprotokolldatei öffnen',
 		failedToOpenExportLogs:
 			'Die Exportprotokolldatei konnte nicht geöffnet werden. Möglicherweise existiert sie noch nicht.',

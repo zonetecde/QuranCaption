@@ -389,16 +389,49 @@
 		}
 	}
 
-	// Fonction pour ouvrir le fichier exporté
-	async function openExportedFile(filePath: string) {
-		if (await exists(filePath)) {
-			await invoke('open_explorer_with_file_selected', { filePath });
-		} else {
-			ModalManager.errorModal(
-				get(LL).exporterMonitor.fileNotFound(),
-				get(LL).exporterMonitor.exportedFileNotFound()
-			);
+	/** Détermine le type transmis au sélecteur d'application Android.
+	 * @param {string} fileName Nom du document.
+	 * @returns {string} Type MIME.
+	 */
+	function getMimeType(fileName: string): string {
+		const extension = fileName.split('.').pop()?.toLowerCase();
+		if (extension === 'webm') return 'video/webm';
+		if (extension === 'mov') return 'video/quicktime';
+		if (extension === 'mp4') return 'video/mp4';
+		if (extension === 'json') return 'application/json';
+		if (extension === 'qc') return 'application/zip';
+		if (extension === 'srt') return 'application/x-subrip';
+		if (extension === 'vtt') return 'text/vtt';
+		return 'text/plain';
+	}
+
+	/** Ouvre le fichier avec le gestionnaire du système ou la feuille de partage Android.
+	 * @param {Exportation} item Entrée du moniteur.
+	 * @param {boolean} [share] Propose de partager le document.
+	 * @returns {Promise<void>} Fin de la demande.
+	 */
+	async function openExportedFile(item: Exportation, share = false): Promise<void> {
+		const filePath = item.finalFilePath;
+		try {
+			if (isAndroid) {
+				if (
+					await invoke<boolean>(share ? 'share_android_export' : 'open_android_export', {
+						uri: filePath,
+						mimeType: getMimeType(item.finalFileName)
+					})
+				)
+					return;
+			} else if (await exists(filePath)) {
+				await invoke('open_explorer_with_file_selected', { filePath });
+				return;
+			}
+		} catch (error) {
+			console.error('Unable to open exported file:', error);
 		}
+		ModalManager.errorModal(
+			get(LL).exporterMonitor.fileNotFound(),
+			get(LL).exporterMonitor.exportedFileNotFound()
+		);
 	}
 
 	async function copyErrorLog(errorLog: string) {
@@ -446,7 +479,7 @@
 	}
 
 	onMount(() => {
-		void refreshExportFolderSize();
+		if (!isAndroid) void refreshExportFolderSize();
 		// Mettre à jour le temps actuel toutes les secondes
 		intervalId = setInterval(() => {
 			currentTime = Date.now();
@@ -455,7 +488,7 @@
 				!clearingExportCache &&
 				currentTime - lastExportFolderSizeRefresh >= 10_000
 			) {
-				void refreshExportFolderSize();
+				if (!isAndroid) void refreshExportFolderSize();
 			}
 		}, 1000);
 	});
@@ -470,10 +503,10 @@
 
 {#if globalState.uiState.showExportMonitor}
 	<div
-		class="absolute top-12 right-4 w-[650px] max-h-[500px] bg-gray-900 border border-gray-700 rounded-lg shadow-2xl z-[999] overflow-hidden"
+		class="flex flex-col max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:max-h-[90dvh] lg:absolute lg:top-12 lg:right-4 lg:w-[650px] lg:max-h-[500px] bg-gray-900 border border-gray-700 rounded-lg shadow-2xl z-[999] overflow-hidden"
 		role="dialog"
 		aria-labelledby="export-monitor-title"
-		transition:slide
+		transition:slide={{ duration: isAndroid ? 0 : 400 }}
 	>
 		<!-- Header -->
 		<div class="flex items-center justify-between p-4 border-b border-gray-700">
@@ -487,21 +520,22 @@
 				</div>
 			</div>
 			<div class="flex items-center gap-2">
-				<div class="flex items-center gap-1 text-xs text-gray-300 whitespace-nowrap">
-					<span class="material-icons text-sm text-blue-300">storage</span>
-					<span>{$LL.exporterMonitor.exportFolderSizeLabel()}</span>
-					<span class="font-medium text-white">
-						{exportFolderSize === null ? '—' : formatStorageSize(exportFolderSize)}
-					</span>
-				</div>
-				<button
-					class="flex text-gray-400 hover:text-white transition-colors cursor-pointer"
-					onclick={openExportFolder}
-					title={$LL.exporterMonitor.openExportFolder()}
-					aria-label={$LL.exporterMonitor.openExportFolder()}
-				>
-					<span class="material-icons text-xl">folder_open</span>
-				</button>
+				{#if !isAndroid}
+					<div class="flex items-center gap-1 text-xs text-gray-300 whitespace-nowrap">
+						<span class="material-icons text-sm text-blue-300">storage</span>
+						<span>{$LL.exporterMonitor.exportFolderSizeLabel()}</span>
+						<span class="font-medium text-white">
+							{exportFolderSize === null ? '—' : formatStorageSize(exportFolderSize)}
+						</span>
+					</div>
+					<button
+						class="flex text-gray-400 hover:text-white transition-colors cursor-pointer"
+						onclick={openExportFolder}
+						title={$LL.exporterMonitor.openExportFolder()}
+						aria-label={$LL.exporterMonitor.openExportFolder()}
+					>
+						<span class="material-icons text-xl">folder_open</span>
+					</button>{/if}
 				<button
 					class="flex text-gray-400 hover:text-white transition-colors cursor-pointer"
 					onclick={() => (globalState.uiState.showExportMonitor = false)}
@@ -513,9 +547,12 @@
 		</div>
 
 		{#if globalState.exportations.length > 0}
+			{#if isAndroid}<p class="px-4 pt-2 text-xs text-gray-300">
+					{monitorMessage('downloadsHint')}
+				</p>{/if}
 			<!-- Exports List -->
 			<div
-				class="max-h-[400px] overflow-y-auto scrollbar-thin scrollbar-track-gray-800 scrollbar-thumb-gray-600"
+				class="min-h-0 lg:max-h-[400px] overflow-y-auto scrollbar-thin scrollbar-track-gray-800 scrollbar-thumb-gray-600"
 			>
 				{#each globalState.exportations as exportation (exportation.exportId)}
 					<div class="p-2 border-b border-gray-800 last:border-b-0 relative">
@@ -823,7 +860,7 @@
 								<div class="flex items-center gap-2 text-green-200 text-sm mb-1">
 									<span class="material-icons text-sm">check_circle</span>
 									<span class="font-medium">{get(LL).export.exportCompleted()}</span>
-									{#if exportation.exportKind === ExportKind.Video}
+									{#if !isAndroid && exportation.exportKind === ExportKind.Video}
 										{#if publication?.status === 'uploading'}
 											<span class="ms-auto text-[11px] text-green-100/60">
 												{monitorMessage('youtubePublishing')} · {publication.progress}%
@@ -854,12 +891,30 @@
 									class="text-green-100/80 text-xs flex gap-x-2"
 									title={exportation.finalFilePath}
 								>
-									📁<button
-										class="select-text! truncate cursor-pointer"
-										onclick={() => openExportedFile(exportation.finalFilePath)}
-									>
-										{exportation.finalFilePath}</button
-									>
+									{#if isAndroid}
+										<button
+											class="flex items-center gap-1 py-2"
+											onclick={() => openExportedFile(exportation)}
+										>
+											<span class="material-icons text-base">open_in_new</span>{monitorMessage(
+												'openFile'
+											)}
+										</button>
+										<button
+											class="flex items-center gap-1 py-2"
+											onclick={() => openExportedFile(exportation, true)}
+										>
+											<span class="material-icons text-base">share</span>{monitorMessage(
+												'shareFile'
+											)}
+										</button>
+									{:else}
+										📁<button
+											class="select-text! truncate cursor-pointer"
+											onclick={() => openExportedFile(exportation)}
+										>
+											{exportation.finalFilePath}</button
+										>{/if}
 								</div>
 								{#if publication?.error}
 									<p
@@ -891,19 +946,20 @@
 					})}
 				</div>
 				<div class="flex items-center gap-4">
-					<button
-						class="text-xs text-gray-400 hover:text-white transition-colors cursor-pointer disabled:cursor-default disabled:opacity-50"
-						onclick={clearExportCache}
-						disabled={clearingExportCache}
-					>
-						{$LL.exporterMonitor.clearExportCache()}
-					</button>
+					{#if !isAndroid}<button
+							class="text-xs text-gray-400 hover:text-white transition-colors cursor-pointer disabled:cursor-default disabled:opacity-50"
+							onclick={clearExportCache}
+							disabled={clearingExportCache}
+						>
+							{$LL.exporterMonitor.clearExportCache()}
+						</button>{/if}
 					{#if globalState.exportations.some((e) => !e.isOnGoing())}
 						<button
 							class="text-xs text-gray-400 hover:text-white transition-colors cursor-pointer"
 							onclick={() => {
 								// Remove completed/error/canceled exports
 								globalState.exportations = globalState.exportations.filter((e) => e.isOnGoing());
+								void ExportService.saveExports();
 							}}
 						>
 							{get(LL).export.clearCompleted()}

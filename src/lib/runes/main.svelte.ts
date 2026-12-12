@@ -164,6 +164,7 @@ class GlobalState {
 		showVideoPreview: true,
 		// Indique si on affiche le moniteur d'exportation
 		showExportMonitor: false,
+        activeExportId: null as string | null,
 		showReflectionPrompt: false,
 		isSettingsOpen: false,
 		selectedStatuses: Status.getAllStatuses(),

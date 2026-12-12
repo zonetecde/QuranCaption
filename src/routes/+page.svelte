@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { display } from '$lib/runes/display.svelte';
 	import { isAndroid } from '$lib/platform/capabilities';
+	import ExportHost from '$lib/platform/android/ExportHost.svelte';
 	import Home from '$lib/components/home/Home.svelte';
 	import AiVideoPage from '$lib/components/aiVideo/AiVideoPage.svelte';
 	import BatchImportPage from '$lib/components/batch/BatchImportPage.svelte';
@@ -142,7 +143,8 @@
 				console.error('Failed to initialize Discord Rich Presence:', err);
 			});
 
-		unlistenCloseRequest = await getCurrentWindow().onCloseRequested(handleMainWindowClose);
+		if (!isAndroid)
+			unlistenCloseRequest = await getCurrentWindow().onCloseRequested(handleMainWindowClose);
 	});
 
 	onDestroy(() => {
@@ -150,6 +152,7 @@
 	});
 </script>
 
+{#if isAndroid}<ExportHost />{/if}
 <Toaster />
 <QuranReflectionPrompt />
 

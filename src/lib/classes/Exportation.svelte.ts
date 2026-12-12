@@ -1,3 +1,5 @@
+import { globalState } from '$lib/runes/main.svelte';
+import { isAndroid } from '$lib/platform/capabilities';
 import { getAllWindows } from '@tauri-apps/api/window';
 import { SerializableBase } from './misc/SerializableBase';
 import { invoke } from '@tauri-apps/api/core';
@@ -240,9 +242,11 @@ export default class Exportation extends SerializableBase {
 		this.currentState = ExportState.Canceled;
 		this.trackAnalyticsTerminal(ExportState.Canceled, { cancelSource: source });
 		// Un projet encore en file ou en initialisation n’a pas de rendu à interrompre.
-		if (!active) {
-			const worker = (await getAllWindows()).find((win) => win.label === exportId);
-			await worker?.close();
+		if (!active && (!isAndroid || globalState.uiState.activeExportId !== exportId)) {
+			if (!isAndroid) {
+				const worker = (await getAllWindows()).find((win) => win.label === exportId);
+				await worker?.close();
+			}
 			const { default: ExportService } = await import('$lib/services/ExportService');
 			await ExportService.deleteProjectFile(this.exportId);
 		}

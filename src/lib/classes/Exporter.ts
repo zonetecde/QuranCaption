@@ -1,3 +1,4 @@
+import { isPermissionGranted, requestPermission } from '@tauri-apps/plugin-notification';
 import { isAndroid } from '$lib/platform/capabilities';
 import { invoke } from '@tauri-apps/api/core';
 import { globalState } from '$lib/runes/main.svelte';
@@ -287,6 +288,17 @@ export function resolveProjectVideoExportRange(
 }
 
 export default class Exporter {
+	/** Demande au premier export le droit de publier la progression Android.
+	 * @returns {Promise<void>} Fin de la demande.
+	 */
+	private static async requestExportNotificationPermission(): Promise<void> {
+		try {
+			if (!(await isPermissionGranted())) await requestPermission();
+		} catch (error) {
+			console.warn('Unable to request export notification permission:', error);
+		}
+	}
+
 	private static queueIntervalId: number | null = null;
 	private static isQueueTickRunning = false;
 	private static isExportListenerSetup = false;
@@ -309,6 +321,7 @@ export default class Exporter {
 	 * @returns {boolean}
 	 */
 	private static hasActiveVideoExport(): boolean {
+		if (isAndroid && globalState.uiState.activeExportId) return true;
 		return globalState.exportations.some((exp) => {
 			if (exp.exportKind !== ExportKind.Video) return false;
 			return (
@@ -374,6 +387,10 @@ export default class Exporter {
 	}
 
 	private static async openExportWindow(exportId: string, mode?: 'images') {
+		if (isAndroid) {
+			globalState.uiState.activeExportId = exportId;
+			return;
+		}
 		const w = new WebviewWindow(exportId, {
 			visible: false,
 			focus: false,
@@ -1038,7 +1055,7 @@ export default class Exporter {
 		const exportFileName =
 			globalState.currentProject!.detail.generateExportFileName() + '.' + videoExtension;
 		const exportFilePath = await join(await ExportService.getExportFolder(), exportFileName);
-		const allowOverwrite = await exists(exportFilePath);
+		const allowOverwrite = !isAndroid && (await exists(exportFilePath));
 		if (allowOverwrite) {
 			const confirmOverwrite = await ModalManager.confirmModal(
 				get(LL).export.overwriteExistingVideo(),
@@ -1051,6 +1068,7 @@ export default class Exporter {
 
 		// Génère un ID d'export unique.
 		const exportId = Utilities.randomId().toString();
+		if (isAndroid) await Exporter.requestExportNotificationPermission();
 		const shouldQueue =
 			Exporter.hasActiveVideoExport() || Exporter.getNextPendingVideoExport() !== undefined;
 
@@ -1142,6 +1160,7 @@ export default class Exporter {
 		finalFilePath: string
 	): Promise<number> {
 		const exportId = Utilities.randomId();
+		if (isAndroid) await Exporter.requestExportNotificationPermission();
 		const shouldQueue =
 			Exporter.hasActiveVideoExport() || Exporter.getNextPendingVideoExport() !== undefined;
 		const project = sourceProject.clone();

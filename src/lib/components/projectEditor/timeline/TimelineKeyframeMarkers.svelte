@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { timeToPixels } from '$lib/classes/timelineGeometry';
 	let { times, zoom, offset }: { times: number[]; zoom: number; offset: number } = $props();
 </script>
 
@@ -6,7 +7,7 @@
 	<span
 		class="keyframe-marker"
 		data-keyframe-marker
-		style:left={`${(time / 1000) * zoom + offset}px`}
+		style:left={`${timeToPixels(time, zoom, offset)}px`}
 		aria-hidden="true"
 	></span>
 {/each}

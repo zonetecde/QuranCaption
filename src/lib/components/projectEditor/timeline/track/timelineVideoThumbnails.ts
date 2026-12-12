@@ -1,3 +1,4 @@
+import { timeToPixels, pixelsToTime } from '$lib/classes/timelineGeometry';
 import { invoke } from '@tauri-apps/api/core';
 
 const TIMELINE_THUMBNAIL_WIDTH_PX = 120;
@@ -58,7 +59,7 @@ export function getVisibleTimelineVideoThumbnailSlots(
 	if (visibleEndMs <= visibleStartMs || options.sourceDurationMs <= 0) return [];
 
 	const zoom = Math.max(options.zoom, 0.0001);
-	const intervalMs = getStableThumbnailIntervalMs((TIMELINE_THUMBNAIL_WIDTH_PX / zoom) * 1000);
+	const intervalMs = getStableThumbnailIntervalMs(pixelsToTime(TIMELINE_THUMBNAIL_WIDTH_PX, zoom));
 	const firstIndex = Math.max(0, Math.floor((visibleStartMs - options.clipStartMs) / intervalMs));
 	const lastIndex = Math.min(
 		Math.ceil((visibleEndMs - options.clipStartMs) / intervalMs) - 1,
@@ -83,8 +84,8 @@ export function getVisibleTimelineVideoThumbnailSlots(
 		slots.push({
 			key: `${index}-${timestampMs}`,
 			timestampMs,
-			leftPx: ((cellStartMs - options.clipStartMs) / 1000) * zoom,
-			widthPx: Math.max(1, (cellDurationMs / 1000) * zoom + 1)
+			leftPx: timeToPixels(cellStartMs - options.clipStartMs, zoom),
+			widthPx: Math.max(1, timeToPixels(cellDurationMs, zoom) + 1)
 		});
 	}
 

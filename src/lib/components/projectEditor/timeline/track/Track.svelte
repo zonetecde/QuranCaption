@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { timeToPixels, pixelsToTime } from '$lib/classes/timelineGeometry';
 	import {
 		TrackType,
 		PredefinedSubtitleClip,
@@ -21,6 +22,7 @@
 
 	let {
 		track = $bindable(),
+		compact = false,
 		visibleRangeStartMs = 0,
 		visibleRangeEndMs = Number.POSITIVE_INFINITY,
 		thumbnailRangeStartMs = 0,
@@ -31,6 +33,7 @@
 		onMoveDown = () => {}
 	}: {
 		track: Track;
+		compact?: boolean;
 		visibleRangeStartMs: number;
 		visibleRangeEndMs: number;
 		thumbnailRangeStartMs: number;
@@ -55,28 +58,32 @@
 			videoPreviewHelp: () => string;
 		}
 	);
-	let audioClipLayout = $derived(() =>
-		getTimelineClipLayout(
-			track.type === TrackType.Audio ? track.clips : [],
+	// Les sous-pistes ne dépendent pas du défilement. Indexer une fois par changement de clips.
+	const audioClipLayout = $derived.by(() => {
+		const clips = track.type === TrackType.Audio ? track.clips : [];
+		const indices = new Map(clips.map((clip, index) => [clip, index]));
+		const layout = getTimelineClipLayout(
+			clips,
 			(clip) => clip.startTime,
 			(clip) => clip.endTime
-		)
-	);
-	let visibleAudioClips = $derived(() =>
-		audioClipLayout()
-			.clips.map(({ clip, laneIndex }) => ({
+		);
+		return {
+			laneCount: layout.laneCount,
+			clips: layout.clips.map(({ clip, laneIndex }) => ({
 				clip,
 				laneIndex,
-				clipIndex: track.clips.indexOf(clip)
+				clipIndex: indices.get(clip)!
 			}))
-			.filter(
-				({ clip }) => clip.endTime >= visibleRangeStartMs && clip.startTime <= visibleRangeEndMs
-			)
+		};
+	});
+	const visibleAudioClips = $derived(
+		audioClipLayout.clips.filter(
+			({ clip }) => clip.endTime >= visibleRangeStartMs && clip.startTime <= visibleRangeEndMs
+		)
 	);
-
-	let customClipLayout = $derived(() => getTimelineCustomClipLayout(getTimelineCustomClips()));
-	let visibleCustomClips = $derived(() =>
-		customClipLayout().clips.filter(
+	const customClipLayout = $derived(getTimelineCustomClipLayout(getTimelineCustomClips()));
+	const visibleCustomClips = $derived(
+		customClipLayout.clips.filter(
 			({ clip }) =>
 				clip.getAlwaysShow?.() === true ||
 				(clip.endTime >= visibleRangeStartMs && clip.startTime <= visibleRangeEndMs)
@@ -101,7 +108,7 @@
 	 * Liste des boutons de fusion rapide pour les clips de sous-titres.
 	 * Calcul leur position et les clips à fusionner.
 	 */
-	let quickMergeButtons = $derived((): QuickMergeButtonCandidate[] => {
+	const quickMergeButtons = $derived.by((): QuickMergeButtonCandidate[] => {
 		if (track.type !== TrackType.Subtitle) {
 			return [];
 		}
@@ -131,7 +138,7 @@
 			) {
 				buttons.push({
 					key: `${leftClip.id}-${rightClip.id}`,
-					leftPx: (leftClip.endTime / 1000) * pixelPerSecond - 11,
+					leftPx: timeToPixels(leftClip.endTime, pixelPerSecond) - 11,
 					action: 'split',
 					leftClip,
 					rightClip,
@@ -161,7 +168,7 @@
 
 			buttons.push({
 				key: `${leftClip.id}-${rightClip.id}`,
-				leftPx: (leftClip.endTime / 1000) * pixelPerSecond - 11,
+				leftPx: timeToPixels(leftClip.endTime, pixelPerSecond) - 11,
 				action: 'merge',
 				leftClip,
 				rightClip,
@@ -248,15 +255,20 @@
 </script>
 
 <div
+	class:compact
 	class="flex-1 min-h-[75px] border-b border-[var(--timeline-track-border)] relative select-none"
 	style="background: linear-gradient(90deg, var(--timeline-bg-accent) 0%, transparent 200px);"
 >
 	<div
-		class="left-0 top-0 bottom-0 w-[180px] h-full border-r border-[var(--timeline-track-border)] flex items-center px-3 gap-2 z-20 track-left-part sticky"
+		class="left-0 top-0 bottom-0 w-[var(--timeline-header)] h-full border-r border-[var(--timeline-track-border)] flex items-center px-3 gap-2 z-20 track-left-part sticky"
 		style="background: linear-gradient(135deg, var(--timeline-bg-accent) 0%, var(--timeline-bg-secondary) 100%);"
 	>
-		<span class="material-icons text-base opacity-80">{track.getIcon()}</span>
-		<span class="text-[var(--text-secondary)] text-xs font-medium truncate">{track.getName()}</span>
+		<span class="material-icons text-base opacity-80" title={track.getName()}
+			>{track.getIcon()}</span
+		>
+		{#if !compact}<span class="text-[var(--text-secondary)] text-xs font-medium truncate"
+				>{track.getName()}</span
+			>{/if}
 		<div class="track-order-buttons ml-auto flex flex-col gap-0.5 opacity-0 transition-opacity">
 			{#if canMoveUp}
 				<button
@@ -319,22 +331,22 @@
 		{/if}
 	</div>
 	<div
-		class="absolute left-[180px] top-0 bottom-0 right-0 z-[5]"
+		class="absolute left-[var(--timeline-header)] top-0 bottom-0 right-0 z-[5]"
 		oncontextmenu={(event) => {
 			if (event.defaultPrevented || !canPasteTimelineAsset(track.type)) return;
 			event.preventDefault();
-			pasteTime =
-				((event.clientX - event.currentTarget.getBoundingClientRect().left) /
-					track.getPixelPerSecond()) *
-				1000;
+			pasteTime = pixelsToTime(
+				event.clientX - event.currentTarget.getBoundingClientRect().left,
+				track.getPixelPerSecond()
+			);
 			pasteMenu?.show(event);
 		}}
 	>
 		{#if track.type === TrackType.CustomClip}
-			{@const total = Math.max(customClipLayout().laneCount, 1)}
+			{@const total = Math.max(customClipLayout.laneCount, 1)}
 			<!-- Container relatif pour positionner chaque lane -->
 			<div class="absolute inset-0">
-				{#each visibleCustomClips() as { clip, laneIndex } (clip.id)}
+				{#each visibleCustomClips as { clip, laneIndex } (clip.id)}
 					<div
 						class="absolute left-0 right-0"
 						style="top: {((total - 1 - laneIndex) * 100) / total}%; height: {100 / total}%;"
@@ -346,9 +358,9 @@
 				{/each}
 			</div>
 		{:else if track.type === TrackType.Audio}
-			{@const total = Math.max(audioClipLayout().laneCount, 1)}
+			{@const total = Math.max(audioClipLayout.laneCount, 1)}
 			<div class="absolute inset-0">
-				{#each visibleAudioClips() as { clip, laneIndex, clipIndex } (clip.id)}
+				{#each visibleAudioClips as { clip, laneIndex, clipIndex } (clip.id)}
 					<div
 						class="absolute left-0 right-0"
 						style="top: {(laneIndex * 100) / total}%; height: {100 / total}%;"
@@ -406,8 +418,10 @@
 	</div>
 
 	{#if track.type === TrackType.Subtitle}
-		<div class="absolute left-[180px] top-0 bottom-0 right-0 z-10 pointer-events-none">
-			{#each quickMergeButtons() as button (button.key)}
+		<div
+			class="absolute left-[var(--timeline-header)] top-0 bottom-0 right-0 z-10 pointer-events-none"
+		>
+			{#each quickMergeButtons as button (button.key)}
 				<button
 					class="timeline-quick-merge-button"
 					class:timeline-quick-split-button={button.action === 'split'}
@@ -460,6 +474,39 @@
 </ContextMenu>
 
 <style>
+	.compact {
+		min-height: 62px;
+	}
+	.compact .track-left-part {
+		padding: 2px 4px;
+		gap: 2px;
+	}
+	.compact .track-order-buttons {
+		opacity: 1;
+		margin: 0;
+		order: -1;
+	}
+	.compact .track-order-button {
+		height: 28px;
+		width: 30px;
+	}
+	.compact .track-left-part > span {
+		align-self: flex-start;
+		margin: 4px auto;
+	}
+	.compact .track-left-part > div.absolute {
+		opacity: 1;
+		bottom: 3px;
+		right: 3px;
+	}
+	.compact input {
+		min-width: 20px;
+		min-height: 20px;
+	}
+	.compact .track-left-part :is(label, .cursor-help) {
+		display: none;
+	}
+
 	.flex-1:hover {
 		background: linear-gradient(90deg, rgba(88, 166, 255, 0.05) 0%, transparent 200px);
 	}

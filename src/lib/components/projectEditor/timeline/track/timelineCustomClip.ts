@@ -1,3 +1,4 @@
+import { timeToPixels, pixelsToTime } from '$lib/classes/timelineGeometry';
 import type { CustomClip, CustomImageClip } from '$lib/classes/Clip.svelte';
 import { CustomTextClip, PredefinedSubtitleClip, SubtitleClip } from '$lib/classes';
 import type { Category, StyleName } from '$lib/classes/VideoStyle.svelte';
@@ -190,7 +191,7 @@ export class GlobalTimedOverlayTimelineClip {
 				globalState.currentProject?.content.timeline.getLongestTrackDuration().toSeconds() ?? 0;
 			return longestTrackDuration * timelineZoom;
 		}
-		return (this.duration / 1000) * timelineZoom;
+		return timeToPixels(this.duration, timelineZoom);
 	}
 
 	getDisplayLabel(): string {
@@ -359,7 +360,7 @@ export function getTimelineCustomClips(): TimelineCustomClipLike[] {
 function getCustomClipSnapThresholdMs(): number {
 	const zoom = Math.max(globalState.currentProject?.projectEditorState.timeline.zoom ?? 0, 0.0001);
 	// Convertit une tolérance visuelle fixe (en px) en durée selon le zoom courant.
-	return (CUSTOM_CLIP_SNAP_DISTANCE_PX / zoom) * 1000;
+	return pixelsToTime(CUSTOM_CLIP_SNAP_DISTANCE_PX, zoom);
 }
 
 /**

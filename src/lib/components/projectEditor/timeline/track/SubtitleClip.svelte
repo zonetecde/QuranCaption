@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { timeToPixels } from '$lib/classes/timelineGeometry';
 	import {
 		PredefinedSubtitleClip,
 		SubtitleClip,
@@ -54,7 +55,7 @@
 	);
 
 	let positionLeft = $derived(() => {
-		return (clip.startTime / 1000) * track.getPixelPerSecond();
+		return timeToPixels(clip.startTime, track.getPixelPerSecond());
 	});
 
 	// Détecte s'il existe des overrides de style pour ce clip (utilise VideoStyle)

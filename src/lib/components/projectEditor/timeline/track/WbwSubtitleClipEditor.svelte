@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { timeToPixels } from '$lib/classes/timelineGeometry';
 	import type { SubtitleClip, Track } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
 	import {
@@ -13,7 +14,7 @@
 	let clipElement: HTMLDivElement | null = $state(null);
 	let activeDragBoundaryIndex: number | null = $state(null);
 
-	let positionLeft = $derived(() => (clip.startTime / 1000) * track.getPixelPerSecond());
+	let positionLeft = $derived(() => timeToPixels(clip.startTime, track.getPixelPerSecond()));
 	let clipDurationS = $derived(() => Math.max(0.001, getSubtitleClipDurationSeconds(clip)));
 
 	type DisplayWord = {

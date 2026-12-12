@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { timeToPixels, pixelsToTime } from '$lib/classes/timelineGeometry';
 	import type { Track } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
 	import ContextMenu, { Item } from 'svelte-contextmenu';
@@ -34,7 +35,7 @@
 
 	let positionLeft = $derived(() => {
 		// Si le custom text est visible sur toute la vidéo, on force le début à 0.
-		return clip.getAlwaysShow() ? 0 : (clip.startTime / 1000) * track.getPixelPerSecond();
+		return clip.getAlwaysShow() ? 0 : timeToPixels(clip.startTime, track.getPixelPerSecond());
 	});
 
 	let contextMenu: ContextMenu | null = null;
@@ -138,8 +139,7 @@
 	function onClipDragging(e: MouseEvent) {
 		if (clipDragStartX === null) return;
 		const deltaPixels = e.clientX - clipDragStartX;
-		const deltaSeconds = deltaPixels / track.getPixelPerSecond();
-		const deltaMs = deltaSeconds * 1000;
+		const deltaMs = pixelsToTime(deltaPixels, track.getPixelPerSecond());
 		const rawStart = Math.max(0, Math.round(originalStartTime + deltaMs));
 		const newStart = getSnappedTimelineCustomClipTime(rawStart, String(clip.id), originalDuration);
 		const newEnd = newStart + originalDuration;
@@ -175,8 +175,10 @@
 		e.preventDefault();
 		contextTime =
 			(clip.getAlwaysShow() ? 0 : clip.startTime) +
-			((e.clientX - e.currentTarget.getBoundingClientRect().left) / track.getPixelPerSecond()) *
-				1000;
+			pixelsToTime(
+				e.clientX - e.currentTarget.getBoundingClientRect().left,
+				track.getPixelPerSecond()
+			);
 		contextMenu!.show(e);
 	}}
 	onmousedown={startClipDragging}

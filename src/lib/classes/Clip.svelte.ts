@@ -1,3 +1,4 @@
+import {timeToPixels} from '$lib/classes/timelineGeometry';
 import { globalState } from '$lib/runes/main.svelte';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
@@ -81,7 +82,7 @@ export class Clip extends SerializableBase {
 			return longestTrackDuration * timelineZoom;
 		}
 
-		return (this.duration / 1000) * timelineZoom;
+		return timeToPixels(this.duration, timelineZoom);
 	}
 
 	/**

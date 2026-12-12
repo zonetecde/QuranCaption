@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { timeToPixels, pixelsToTime } from '$lib/classes/timelineGeometry';
 	import {
 		AssetType,
 		TrackType,
@@ -58,7 +59,7 @@
 	const isSelectedAsset = $derived(isTimelineClipSelected(track, clip.id));
 
 	let positionLeft = $derived(() => {
-		return (track.getVisualClipStartTime(clipIndex) / 1000) * track.getPixelPerSecond();
+		return timeToPixels(track.getVisualClipStartTime(clipIndex), track.getPixelPerSecond());
 	});
 
 	let asset = $derived.by(() => {
@@ -190,8 +191,7 @@
 		) {
 			return time;
 		}
-		const thresholdMs =
-			(VIDEO_CLIP_SNAP_DISTANCE_PX / Math.max(track.getPixelPerSecond(), 0.0001)) * 1000;
+		const thresholdMs = pixelsToTime(VIDEO_CLIP_SNAP_DISTANCE_PX, track.getPixelPerSecond());
 		let snappedTime = time;
 		let closestDistance = thresholdMs + 1;
 		const oppositeTrackType = track.type === TrackType.Video ? TrackType.Audio : TrackType.Video;
@@ -280,7 +280,7 @@
 	function moveClip(event: MouseEvent): void {
 		if (clipDragStartX === null) return;
 		const deltaMs = Math.round(
-			((event.clientX - clipDragStartX) / track.getPixelPerSecond()) * 1000
+			pixelsToTime(event.clientX - clipDragStartX, track.getPixelPerSecond())
 		);
 		const visualStarts = clipDragVisualStarts;
 		if (visualStarts) {
@@ -372,7 +372,7 @@
 	function trimLeft(event: MouseEvent): void {
 		if (trimDragStartX === null || !(clip instanceof AssetClip)) return;
 		const deltaMs = Math.round(
-			((event.clientX - trimDragStartX) / track.getPixelPerSecond()) * 1000
+			pixelsToTime(event.clientX - trimDragStartX, track.getPixelPerSecond())
 		);
 		const previousClip =
 			track.type === TrackType.Audio
@@ -405,7 +405,7 @@
 	function trimRight(event: MouseEvent): void {
 		if (trimDragStartX === null || !(clip instanceof AssetClip)) return;
 		const deltaMs = Math.round(
-			((event.clientX - trimDragStartX) / track.getPixelPerSecond()) * 1000
+			pixelsToTime(event.clientX - trimDragStartX, track.getPixelPerSecond())
 		);
 		const nextClip =
 			track.type === TrackType.Audio
@@ -695,8 +695,10 @@
 		canMoveLeft = track.getAssetClipLeftStart(clip.id) !== null;
 		contextTime =
 			track.getVisualClipStartTime(clipIndex) +
-			((e.clientX - e.currentTarget.getBoundingClientRect().left) / track.getPixelPerSecond()) *
-				1000;
+			pixelsToTime(
+				e.clientX - e.currentTarget.getBoundingClientRect().left,
+				track.getPixelPerSecond()
+			);
 		contextMenu!.show(e);
 	}}
 >

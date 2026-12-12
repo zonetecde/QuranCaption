@@ -104,7 +104,6 @@ describe('speech transcript composer', () => {
 				tr.partTexts[second.id] = 'Deux';
 			} else
 				tr.quranSegments[second.id] = {
-					reference: '1:1',
 					isBruteForce: true,
 					manualText: 'second only',
 					startUnitIndex: 0,

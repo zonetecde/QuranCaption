@@ -4,7 +4,6 @@ import {
 	isCompleteQuranOnlySubtitle,
 	type SpeechPart,
 	type QuranPart,
-	referenceKey,
 	speechSeparator
 } from '$lib/core/speechParts';
 
@@ -693,7 +692,6 @@ export class ProjectTranslation extends SerializableBase {
 			this.versesTranslations[editionName]?.[reference.surah + ':' + reference.verse] ?? '';
 		const settings = translation.getQuranSegment(
 			anchor.id,
-			referenceKey(anchor.reference),
 			Math.max(0, getTranslationTrimUnits(original).length - 1)
 		);
 		if (settings.isBruteForce) return settings.manualText;

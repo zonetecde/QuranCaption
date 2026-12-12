@@ -218,11 +218,7 @@
 	 */
 	function getQuranSettings(anchor: QuranPart): QuranTranslationSegment {
 		const units = getTranslationTrimUnits(getQuranOriginal(anchor));
-		return translation().getQuranSegment(
-			anchor.id,
-			referenceKey(anchor.reference),
-			Math.max(0, units.length - 1)
-		);
+		return translation().getQuranSegment(anchor.id, Math.max(0, units.length - 1));
 	}
 
 	/**
@@ -235,7 +231,6 @@
 		// Hors ligne, conserver la plage enregistrée jusqu'au retour du texte officiel.
 		return translation().getOrCreateQuranSegment(
 			anchor.id,
-			referenceKey(anchor.reference),
 			units.length ? units.length - 1 : Number.MAX_SAFE_INTEGER
 		);
 	}

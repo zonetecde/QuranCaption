@@ -1,3 +1,5 @@
+import type { TranscriptWordTiming } from '$lib/types/transcription';
+import { normalizeTranscriptWordTimings } from '$lib/services/TranscriptTiming';
 import { Quran } from '$lib/classes/Quran';
 import {
 	type SpeechPart,
@@ -165,37 +167,43 @@ function divideOccurrence(
 	const sourceCut = wordCount(first)!;
 	const ratio = sourceCut / (sourceCut + wordCount(second)!);
 	const ranges = tr.partWbwRanges[id] ?? [];
-	const knownRange =
-		segment && !segment.isBruteForce && segment.endUnitIndex < Number.MAX_SAFE_INTEGER;
-	const length = knownRange ? segment.endUnitIndex - segment.startUnitIndex + 1 : units.length;
 	const aligned = ranges.find((r) => r.arabicWordIndex === sourceCut)?.startUnitIndex;
-	const cut = Math.min(length, aligned ?? Math.round(length * ratio));
+	// Sans correspondance explicite, garder la sélection officielle entière des deux côtés.
+	// Une proportion de mots ne suffit pas pour déduire le sens d'un fragment de verset.
+	const official =
+		first.type === 'quran' && !segment?.isBruteForce
+			? (segment ?? tr.getQuranSegment(id, Number.MAX_SAFE_INTEGER))
+			: undefined;
+	const length = official ? official.endUnitIndex - official.startUnitIndex + 1 : units.length;
+	const cut = Math.min(length, aligned ?? (official ? 0 : Math.round(length * ratio)));
+	const keepSelection = official && (cut === 0 || cut === length);
 	const at = units[cut]?.startIndex ?? value.length;
 	for (const [side, part] of [first, second].entries()) {
 		const target = targets[side];
 		const text = side ? value.slice(at) : value.slice(0, at).trimEnd();
 		if (part.type !== 'quran') target.partTexts[part.id] = text;
-		else if (segment) {
-			const next = { ...segment, reference: referenceKey(part.reference) };
-			if (next.isBruteForce) next.manualText = text;
-			else if (knownRange && cut > 0 && cut < length) {
-				if (side) next.startUnitIndex += cut;
-				else next.endUnitIndex = next.startUnitIndex + cut - 1;
-			}
-			target.quranSegments[part.id] = next;
+		else if (official && !keepSelection) {
+			const boundary = official.startUnitIndex + cut;
+			target.quranSegments[part.id] = side
+				? { ...official, startUnitIndex: boundary }
+				: { ...official, endUnitIndex: boundary - 1 };
+		} else if (segment) {
+			target.quranSegments[part.id] = segment.isBruteForce
+				? { ...segment, manualText: text }
+				: { ...segment };
 		}
 		if (tr.partStyles[id])
 			target.partStyles[part.id] = sliceSpeechRuns(
 				tr.partStyles[id],
-				side ? cut : 0,
-				side ? Infinity : cut
+				side && !keepSelection ? cut : 0,
+				side || keepSelection ? Infinity : cut
 			);
-		const start = side ? cut : 0;
+		const start = side && !keepSelection ? cut : 0;
 		const mapped = ranges
 			.filter((range) =>
 				side
-					? range.arabicWordIndex >= sourceCut && range.startUnitIndex >= cut
-					: range.arabicWordIndex < sourceCut && range.endUnitIndex < cut
+					? range.arabicWordIndex >= sourceCut && range.startUnitIndex >= start
+					: range.arabicWordIndex < sourceCut && (keepSelection || range.endUnitIndex < cut)
 			)
 			.map((range) => ({
 				arabicWordIndex: range.arabicWordIndex - (side ? sourceCut : 0),
@@ -292,31 +300,71 @@ export function duplicateSpeechContent(clip: SpeechContent): SpeechContent {
 	return joinSpeechContent([clip], true);
 }
 
-/** @param {readonly SpeechPart[]} parts Portions à comparer. @returns {string[]} Mots du corpus ou référence non résolue. */
-function displayedWords(parts: readonly SpeechPart[]): string[] {
-	return parts.flatMap((part) => {
-		if (part.type !== 'quran') return part.text.trim().split(/\s+/u).filter(Boolean);
-		const ref = part.reference;
-		const verse = Quran.getSurahs()
-			.find((surah) => surah.id === ref.surah)
-			?.verses.find((verse) => verse.id === ref.verse);
-		const first = (ref.startWord ?? 1) - 1;
-		const last = ref.endWord ?? verse?.words.length ?? 0;
-		if (!verse || first < 0 || last <= first || last > verse.words.length)
-			return ['\0' + referenceKey(ref)];
-		return verse.words.slice(first, last).map((word) => word.arabic);
-	});
+/** @param {SpeechPart} part Portion à comparer. @returns {string[]} Mots du corpus ou référence non résolue. */
+function displayedWords(part: SpeechPart): string[] {
+	if (part.type !== 'quran') return part.text.trim().split(/\s+/u).filter(Boolean);
+	const ref = part.reference;
+	const verse = Quran.getSurahs()
+		.find((surah) => surah.id === ref.surah)
+		?.verses.find((verse) => verse.id === ref.verse);
+	const first = (ref.startWord ?? 1) - 1;
+	const last = ref.endWord ?? verse?.words.length ?? 0;
+	if (!verse || first < 0 || last <= first || last > verse.words.length)
+		return ['\0' + referenceKey(ref)];
+	return verse.words.slice(first, last).map((word) => word.arabic);
 }
 
-/** @param {readonly SpeechPart[]} before Contenu initial. @param {readonly SpeechPart[]} after Contenu proposé. @returns {boolean} Calage réutilisable. */
-export function hasSameSpeechWords(
-	before: readonly SpeechPart[],
+/**
+ * Conserve les mesures si les mots restent identiques ou si des portions entières disparaissent.
+ * Une insertion ou un déplacement ne doit pas attribuer les mesures à une autre occurrence.
+ * @param {SpeechClip} clip Segment avant édition.
+ * @param {readonly SpeechPart[]} after Portions proposées.
+ * @returns {TranscriptWordTiming[]} Calage continu des mots conservés ou liste vide si ambigu.
+ */
+export function retainedSpeechTimings(
+	clip: SpeechClip,
 	after: readonly SpeechPart[]
-): boolean {
-	const previous = displayedWords(before),
-		next = displayedWords(after);
-	return (
-		previous.length === next.length &&
-		previous.every((word, i) => word.normalize('NFC') === next[i].normalize('NFC'))
-	);
+): TranscriptWordTiming[] {
+	const words = clip.alignmentMetadata?.words;
+	if (!words?.length) return [];
+	const original = clip.parts.map(displayedWords);
+	const next = after.map(displayedWords);
+	const positions = new Map(clip.parts.map((part, i) => [part.id, i]));
+	const indices = after.map((part, i) => (next[i].length ? positions.get(part.id) : undefined));
+	let last = -1;
+	for (const index of indices) {
+		if (index === undefined) continue;
+		if (index <= last) return [];
+		last = index;
+	}
+	const previous = original.flat(),
+		current = next.flat();
+	if (
+		previous.length === current.length &&
+		previous.every((word, i) => word.normalize('NFC') === current[i].normalize('NFC'))
+	)
+		return words;
+
+	let offset = 0;
+	const byPart = original.map((tokens, i) => {
+		const length = wordCount(clip.parts[i]) ?? (tokens[0]?.startsWith('\0') ? NaN : tokens.length);
+		const group = words.slice(offset, offset + length);
+		offset += length;
+		return group;
+	});
+	if (offset !== words.length) return [];
+	const retained: TranscriptWordTiming[] = [];
+	for (const [i, tokens] of next.entries()) {
+		if (!tokens.length) continue;
+		const old = indices[i];
+		if (
+			old === undefined ||
+			!byPart[old].length ||
+			tokens.length !== original[old].length ||
+			tokens.some((word, j) => word.normalize('NFC') !== original[old][j].normalize('NFC'))
+		)
+			return [];
+		retained.push(...byPart[old]);
+	}
+	return normalizeTranscriptWordTimings(retained, clip.duration / 1000);
 }

@@ -60,7 +60,6 @@ export class SpeechClip extends ClipWithTranslation {
 					const text = translation.partTexts[id];
 					if (text)
 						translation.quranSegments[id] = {
-							reference: referenceKey(part.reference),
 							isBruteForce: true,
 							manualText: text,
 							startUnitIndex: 0,
@@ -70,16 +69,12 @@ export class SpeechClip extends ClipWithTranslation {
 				} else if (
 					old.type === 'quran' &&
 					part.type === 'quran' &&
-					referenceKey(old.reference) !== referenceKey(part.reference)
+					(old.reference.surah !== part.reference.surah ||
+						old.reference.verse !== part.reference.verse)
 				) {
 					// Les bornes d'une édition ne s'appliquent pas à un autre verset.
-					if (
-						old.reference.surah !== part.reference.surah ||
-						old.reference.verse !== part.reference.verse
-					) {
-						delete translation.quranSegments[id];
-						delete translation.partStyles[id];
-					} else if (segment) segment.reference = referenceKey(part.reference);
+					delete translation.quranSegments[id];
+					delete translation.partStyles[id];
 				}
 				if (
 					old.type === 'quran'

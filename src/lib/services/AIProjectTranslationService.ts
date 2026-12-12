@@ -269,11 +269,7 @@ function getQuranSettings(
 	anchor: QuranPart,
 	unitCount: number
 ): QuranTranslationSegment {
-	return translation.getQuranSegment(
-		anchor.id,
-		referenceKey(anchor.reference),
-		Math.max(0, unitCount - 1)
-	);
+	return translation.getQuranSegment(anchor.id, Math.max(0, unitCount - 1));
 }
 
 /**
@@ -771,7 +767,7 @@ function updateTranslatedParts(
 		delete translation.partWbwRanges[id];
 	}
 	for (const expectation of success.candidate.quranExpectations) {
-		const { id, reference } = expectation.anchor;
+		const { id } = expectation.anchor;
 		if (expectation.resetToFullVerse) {
 			if (translation.quranSegments[id]) {
 				delete translation.quranSegments[id];
@@ -784,7 +780,6 @@ function updateTranslatedParts(
 		if (!range) continue;
 		const settings = translation.getOrCreateQuranSegment(
 			id,
-			referenceKey(reference),
 			Math.max(0, expectation.unitCount - 1)
 		);
 		if (

@@ -8,7 +8,7 @@ import type { WordBoundarySplitCandidate } from '$lib/core/WordTiming';
 import type { AITranscriptionResult } from '$lib/types/transcription';
 import { normalizeTranscriptWordTimings } from '$lib/services/TranscriptTiming';
 import {
-	hasSameSpeechWords,
+	retainedSpeechTimings,
 	splitTranscriptTextAtWordBoundary,
 	splitSpeechContent,
 	joinSpeechContent,
@@ -76,18 +76,18 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 		if (JSON.stringify(next) === JSON.stringify(clip.parts)) return true;
 		getProjectSession(project).history.track('edit transcript', () => {
 			if (clip.visualMergeGroupId) this.clearVisualGroup(clip.visualMergeGroupId);
-			const preserved = hasSameSpeechWords(clip.parts, next);
+			const words = retainedSpeechTimings(clip, next);
 			clip.setParts(next, (edition, tr, part) =>
 				project.content.projectTranslation.resolveSpeechQuranText(edition, tr, part)
 			);
-			if (!preserved) {
+			if (!words.length) {
 				clip.wbwTimestampsManuallyEdited = false;
 			}
 			if (clip.alignmentMetadata)
 				clip.alignmentMetadata = {
 					...clip.alignmentMetadata,
 					matchedText: clip.text,
-					words: preserved ? clip.alignmentMetadata.words : []
+					words
 				};
 			clip.markAsManualEdit();
 		});

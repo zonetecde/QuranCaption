@@ -52,7 +52,6 @@ export type TranslationWbwRange = {
 };
 
 export type QuranTranslationSegment = {
-	reference: string;
 	startUnitIndex: number;
 	endUnitIndex: number;
 	isBruteForce: boolean;
@@ -772,18 +771,13 @@ export class VerseTranslation extends Translation {
 	/**
 	 * Retourne les réglages normalisés d'une occurrence Quran sans modifier l'état.
 	 * @param {string} occurrenceId Identifiant stable de l'ancre dans le sous-titre.
-	 * @param {string} reference Référence Quran sérialisée.
 	 * @param {number} lastUnitIndex Dernier index disponible dans la traduction de l'édition.
 	 * @returns {QuranTranslationSegment} Réglages normalisés de l'occurrence.
 	 */
-	getQuranSegment(
-		occurrenceId: string,
-		reference: string,
-		lastUnitIndex: number
-	): QuranTranslationSegment {
+	getQuranSegment(occurrenceId: string, lastUnitIndex: number): QuranTranslationSegment {
 		const maxUnitIndex = Math.max(0, lastUnitIndex);
 		const existing = this.quranSegments?.[occurrenceId];
-		if (existing && existing.reference === reference) {
+		if (existing) {
 			const startUnitIndex = Math.max(0, Math.min(existing.startUnitIndex, maxUnitIndex));
 			return {
 				...existing,
@@ -793,7 +787,6 @@ export class VerseTranslation extends Translation {
 		}
 
 		return {
-			reference,
 			startUnitIndex: 0,
 			endUnitIndex: maxUnitIndex,
 			isBruteForce: false,
@@ -804,18 +797,13 @@ export class VerseTranslation extends Translation {
 	/**
 	 * Retourne ou initialise les réglages d'une occurrence Quran structurée.
 	 * @param {string} occurrenceId Identifiant stable de l'ancre dans le sous-titre.
-	 * @param {string} reference Référence Quran sérialisée.
 	 * @param {number} lastUnitIndex Dernier index disponible dans la traduction de l'édition.
 	 * @returns {QuranTranslationSegment} Réglages persistants de l'occurrence.
 	 */
-	getOrCreateQuranSegment(
-		occurrenceId: string,
-		reference: string,
-		lastUnitIndex: number
-	): QuranTranslationSegment {
-		const normalized = this.getQuranSegment(occurrenceId, reference, lastUnitIndex);
+	getOrCreateQuranSegment(occurrenceId: string, lastUnitIndex: number): QuranTranslationSegment {
+		const normalized = this.getQuranSegment(occurrenceId, lastUnitIndex);
 		const existing = this.quranSegments?.[occurrenceId];
-		if (existing && existing.reference === reference) {
+		if (existing) {
 			if (existing.startUnitIndex !== normalized.startUnitIndex) {
 				existing.startUnitIndex = normalized.startUnitIndex;
 			}

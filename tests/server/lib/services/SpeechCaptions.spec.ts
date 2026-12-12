@@ -20,7 +20,7 @@ import {
 	toggleSpeechInlineStyles,
 	translatedParts
 } from '$lib/render/transcriptReferences';
-import { textPart, citationPart, quranPart, referenceKey } from '$lib/core/speechParts';
+import { textPart, citationPart, quranPart } from '$lib/core/speechParts';
 import Exporter from '$lib/classes/Exporter';
 import ExportFileService from '$lib/services/ExportFileService';
 import { nativeCaptions } from '$lib/render/nativeCaptions';
@@ -73,7 +73,6 @@ it('composes a mixed speech paragraph and a trimmed translation identically afte
 	tr.partWbwRanges[verse.id] = [{ arabicWordIndex: 1, startUnitIndex: 0, endUnitIndex: 1 }];
 	tr.partWbwRanges[last.id] = [{ arabicWordIndex: 0, startUnitIndex: 0, endUnitIndex: 0 }];
 	tr.quranSegments[verse.id] = {
-		reference: '1:1:1-2',
 		startUnitIndex: 1,
 		endUnitIndex: 2,
 		isBruteForce: false,
@@ -276,7 +275,6 @@ it('keeps literal text, citations and manual editions separate when duplicate po
 		[literal.id]: '{{literal}}'
 	};
 	tr.quranSegments[second.id] = {
-		reference: referenceKey(second.reference),
 		startUnitIndex: 0,
 		endUnitIndex: 0,
 		isBruteForce: true,

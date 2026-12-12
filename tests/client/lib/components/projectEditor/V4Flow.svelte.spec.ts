@@ -258,7 +258,7 @@ it.each([
 		expect(translation.partTexts[quote.id]).toBe('a quotation');
 		expect(clip.parts[3]).toEqual(verse);
 		history.track('partial translation', () => {
-			translation.getOrCreateQuranSegment(verse.id, '1:1:1-2', 4).endUnitIndex = 2;
+			translation.getOrCreateQuranSegment(verse.id, 4).endUnitIndex = 2;
 		});
 		expect(catalog.resolveStructuredTranslationText(lang, clip, translation)).toContain(
 			'In the name'

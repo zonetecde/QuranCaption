@@ -305,11 +305,7 @@ describe('AIProjectTranslationService', () => {
 			expect(candidate.subtitle.text).toBe(originalSource);
 			expect(globalState.getTranslationsState.filters['to review']).toBe(true);
 			if (kind === 'structured') {
-				const segment = candidate.translation.getQuranSegment(
-					candidate.anchors[0].i,
-					'2:255:1-2',
-					4
-				);
+				const segment = candidate.translation.getQuranSegment(candidate.anchors[0].i, 4);
 				expect(segment.startUnitIndex).toBe(0);
 				expect(segment.endUnitIndex).toBe(1);
 			}
@@ -388,7 +384,7 @@ describe('AIProjectTranslationService', () => {
 		const full = quranPart({ surah: 2, verse: 255, startWord: null, endWord: null });
 		candidate.subtitle.setParts([textPart('Speech '), full]);
 		candidate.translation.partTexts[candidate.subtitle.parts[0].id] = 'Existing ';
-		const segment = candidate.translation.getOrCreateQuranSegment(full.id, '2:255', 4);
+		const segment = candidate.translation.getOrCreateQuranSegment(full.id, 4);
 		segment.isBruteForce = true;
 		segment.manualText = 'My manual verse translation';
 		const originalSegments = JSON.stringify(candidate.translation.quranSegments);
@@ -910,7 +906,6 @@ describe('AIProjectTranslationService', () => {
 		);
 		expect(translation.partTexts[batch.candidates[0].textIds[1]]).toBe(' then he recalled ');
 		expect(translation.quranSegments[batch.candidates[0].anchors[0].i]).toMatchObject({
-			reference: '2:255:1-2',
 			startUnitIndex: 1,
 			endUnitIndex: 3,
 			isBruteForce: false
@@ -969,7 +964,6 @@ describe('AIProjectTranslationService', () => {
 		const fullOnlyTranslation = new VerseTranslation('', 'reviewed');
 		fullOnlyTranslation.isStructuredTranslation = true;
 		fullOnlyTranslation.quranSegments[fullOnly.parts[1].id] = {
-			reference: '2:255',
 			startUnitIndex: 2,
 			endUnitIndex: 3,
 			isBruteForce: true,

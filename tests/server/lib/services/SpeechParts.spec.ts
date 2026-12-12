@@ -88,10 +88,9 @@ describe('Speech part identity', () => {
 	test('reads Quran occurrence defaults without mutating translation state', () => {
 		const translation = new VerseTranslation('', 'to review');
 
-		const settings = translation.getQuranSegment(id, '2:255', 4);
+		const settings = translation.getQuranSegment(id, 4);
 
 		expect(settings).toEqual({
-			reference: '2:255',
 			startUnitIndex: 0,
 			endUnitIndex: 4,
 			isBruteForce: false,
@@ -103,7 +102,7 @@ describe('Speech part identity', () => {
 	test('persists Quran occurrence settings only when explicitly initialized', () => {
 		const translation = new VerseTranslation('', 'to review');
 
-		const settings = translation.getOrCreateQuranSegment(id, '2:255', 4);
+		const settings = translation.getOrCreateQuranSegment(id, 4);
 
 		expect(translation.quranSegments[id]).toBe(settings);
 		expect(translation.quranSegments[id].endUnitIndex).toBe(4);
@@ -113,7 +112,6 @@ describe('Speech part identity', () => {
 		const translation = new VerseTranslation('', 'to review');
 		translation.isStructuredTranslation = true;
 		translation.quranSegments[id] = {
-			reference: '2:255',
 			startUnitIndex: 2,
 			endUnitIndex: 5,
 			isBruteForce: true,
@@ -173,7 +171,6 @@ describe('Speech part identity', () => {
 			[parts[3].id]: 'a narration'
 		};
 		translation.quranSegments[id] = {
-			reference: '2:255:1-2',
 			startUnitIndex: 1,
 			endUnitIndex: 4,
 			isBruteForce: false,

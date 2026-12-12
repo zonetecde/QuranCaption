@@ -16,12 +16,12 @@
 </script>
 
 <section class="space-y-3">
-	<div class="flex items-center justify-between gap-3">
+	<div class="flex max-lg:flex-wrap items-center justify-between gap-3 max-lg:gap-1">
 		<div>
 			<h3 class="text-sm font-semibold text-primary">{$LL.style.localPresetsHeading()}</h3>
 			<p class="text-xs text-secondary">{presets().length} {$LL.style.localPresets()}</p>
 		</div>
-		<div class="flex items-center gap-3 text-[11px]">
+		<div class="flex items-center gap-3 text-[11px] max-lg:w-full max-lg:justify-between max-lg:[&>button]:min-h-10 max-lg:text-xs">
 			<button
 				class="text-thirdly underline underline-offset-2 transition-colors hover:text-primary"
 				type="button"

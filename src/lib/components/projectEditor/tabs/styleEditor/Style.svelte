@@ -437,11 +437,19 @@
 		}
 	});
 
-	onDestroy(() => {
-		if (globalState.hoveredStylePreviewHelper === style.id) {
+	/** Affiche la limite de texte au survol ou pendant le geste tactile. @returns {void} */
+	function showSizeGuide(): void {
+		if (style.id === 'width' || style.id === 'max-height')
+			globalState.hoveredStylePreviewHelper = style.id as StyleName;
+	}
+
+	/** Masque le guide à la fin de l'interaction. @returns {void} */
+	function hideSizeGuide(): void {
+		if (globalState.hoveredStylePreviewHelper === style.id)
 			globalState.hoveredStylePreviewHelper = null;
-		}
-	});
+	}
+
+	onDestroy(hideSizeGuide);
 
 	function getStyleValue() {
 		if (style.valueType === 'composite') {
@@ -662,20 +670,13 @@
 						: ' border border-transparent') +
 			(showControl && style.valueType === 'number' ? ' style-control-number' : '') +
 			(disabled ? ' opacity-50 pointer-events-none' : '')}
-		onmouseenter={() => {
-			if (style.id === 'width' || style.id === 'max-height') {
-				globalState.hoveredStylePreviewHelper = style.id as StyleName;
-			}
-		}}
-		onmouseleave={() => {
-			if (globalState.hoveredStylePreviewHelper === style.id) {
-				globalState.hoveredStylePreviewHelper = null;
-			}
-		}}
+		onpointerenter={showSizeGuide}
+		onpointerleave={hideSizeGuide}
+		onpointercancel={hideSizeGuide}
 	>
 		<!-- Header -->
 		<div
-			class={'flex items-center justify-between select-none ' +
+			class={'style-heading flex items-center justify-between select-none ' +
 				(showControl
 					? 'style-control-direct-header '
 					: 'py-1.25 px-2 ' + (extended ? 'border-b border-color ' : '')) +
@@ -956,11 +957,29 @@
 			font-size: 18px;
 		}
 	}
+	@media (width < 64rem) {
+		.style-heading,
+		.style-heading > div {
+			flex-wrap: wrap;
+			min-width: 0;
+			max-width: 100%;
+			row-gap: 0.25rem;
+		}
+		.style-heading > div + div {
+			margin-inline-start: auto;
+		}
+		.style-heading span {
+			overflow-wrap: anywhere;
+			min-width: 0;
+		}
+	}
 	.style-info-trigger:hover {
 		color: var(--accent-primary);
 	}
 
 	.style-info-trigger .material-icons-outlined {
+		width: 1em;
+		text-align: start;
 		font-size: 14px;
 		line-height: 1;
 		pointer-events: none;

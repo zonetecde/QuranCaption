@@ -102,6 +102,13 @@
 			transform 120ms ease;
 	}
 
+	@media (width < 64rem), (any-pointer: coarse) {
+		.keyframe-controls button {
+			width: 2.25rem;
+			height: 2.25rem;
+		}
+	}
+
 	.keyframe-controls button:not(:disabled):hover {
 		background: var(--bg-accent);
 		color: var(--text-primary);

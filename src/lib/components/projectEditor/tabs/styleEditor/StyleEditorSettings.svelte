@@ -962,7 +962,10 @@
 		<PresetLibrary onBack={closePresetLibrary} />
 	{:else}
 		<div
-			class="settings-content" bind:this={compactContainer} onscroll={rememberPosition}>
+			class="settings-content"
+			bind:this={compactContainer}
+			onscroll={rememberPosition}
+		>
 			<StyleEditorHeader panels={stylePanels()} {openPresetLibrary} {getPanelLabel} {selectPanel} />
 			<div
 				class="style-settings-scroll flex-1 min-h-0 overflow-y-auto px-3 py-3 max-lg:px-2"

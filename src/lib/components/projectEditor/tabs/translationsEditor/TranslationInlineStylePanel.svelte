@@ -87,7 +87,7 @@
 <div class="px-4 py-4 border-b border-color bg-primary/70">
 	<div class="flex items-start gap-3">
 		<div class="min-w-0">
-			<h3 class="text-sm font-semibold text-primary">{$LL.editor.wordStyles()}</h3>
+			<h3 class="max-2xl:hidden text-sm font-semibold text-primary">{$LL.editor.wordStyles()}</h3>
 			<p class="text-xs text-thirdly mt-1 leading-relaxed">
 				{$LL.editor.wordStylesDescription()}
 			</p>

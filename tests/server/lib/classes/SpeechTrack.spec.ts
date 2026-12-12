@@ -232,6 +232,23 @@ describe('SpeechTrack', () => {
 		expect(merged.partStyles[verse.id]).toEqual([style]);
 	});
 
+	it('does not reuse another clip’s IDs on insert or paste', () => {
+		const quote = citationPart('quoted phrase');
+		quote.inlineStyleRuns = [style];
+		const original = segment(0, [textPart('word'), quote]);
+		project.projectEditorState.timeline.cursorPosition = 6000;
+		expect(track.addTranscript(original.parts)).toBe(true);
+		const pasted = track.clips[1] as SpeechClip;
+		const ids = original.parts.map((part) => part.id);
+		expect(pasted.parts.some((part) => ids.includes(part.id))).toBe(false);
+		const retained = pasted.parts[0];
+		expect(track.editTranscript(pasted, [retained, original.parts[1]])).toBe(true);
+		expect(pasted.parts[0].id).toBe(retained.id);
+		expect(pasted.parts[1].id).not.toBe(quote.id);
+		pasted.parts[1].inlineStyleRuns![0].bold = false;
+		expect(original.parts[1].inlineStyleRuns![0].bold).toBe(true);
+	});
+
 	it('creates new independent identities on explicit duplication and preserves them on redo', async () => {
 		const clip = segment();
 		const tr = project.content.projectTranslation.createTranslationForText(clip.parts);

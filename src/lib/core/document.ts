@@ -1,4 +1,4 @@
-import { validReference, type SpeechPart, type QuranPart } from './speechParts';
+import { validReference, validSpeechPartId, type SpeechPart, type QuranPart } from './speechParts';
 import { validateTracks, type Interval, type Track } from './tracks';
 
 type Data = Record<string, unknown>;
@@ -82,11 +82,7 @@ function checkSpeechContent(clip: ClipData, editions: ReadonlySet<string>, ids: 
 	for (const part of clip.parts) {
 		if (
 			!record(part) ||
-			typeof part.id !== 'string' ||
-			!/^[a-zA-Z0-9_-]+$/.test(part.id) ||
-			part.id in Object.prototype ||
-			part.id === 'prototype' ||
-			part.id === '__className' ||
+			!validSpeechPartId(part.id) ||
 			ids.has(part.id) ||
 			(part.inlineStyleRuns !== undefined && !validStyles(part.inlineStyleRuns)) ||
 			(part.type === 'quran'

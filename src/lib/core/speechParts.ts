@@ -65,6 +65,21 @@ export function validReference(ref: QuranTranscriptReference): boolean {
 }
 
 /**
+ * Écarte les clés réservées du dictionnaire et du registre de sérialisation.
+ * @param {unknown} id Identifiant reçu du document ou de l'éditeur.
+ * @returns {boolean} Identifiant utilisable dans toutes les tables de traduction.
+ */
+export function validSpeechPartId(id: unknown): id is string {
+	return (
+		typeof id === 'string' &&
+		/^[a-zA-Z0-9_-]+$/.test(id) &&
+		!(id in Object.prototype) &&
+		id !== 'prototype' &&
+		id !== '__className'
+	);
+}
+
+/**
  * Conserve les zones de texte même vides car une langue peut y ajouter une phrase.
  * Deux zones devenues voisines gardent chacune leur identité et leurs traductions.
  * @param {readonly SpeechPart[]} parts Contenu en ordre de lecture.
@@ -74,7 +89,8 @@ export function withTextSlots(parts: readonly SpeechPart[]): SpeechPart[] {
 	const result: SpeechPart[] = [];
 	const ids = new Set<string>();
 	for (const part of parts) {
-		if (!part.id || ids.has(part.id)) throw new TypeError('Duplicate or missing speech part id');
+		if (!validSpeechPartId(part.id) || ids.has(part.id))
+			throw new TypeError('Invalid or duplicate speech part id');
 		ids.add(part.id);
 		if (part.type !== 'text' && result.at(-1)?.type !== 'text') result.push(textPart());
 		result.push(part);

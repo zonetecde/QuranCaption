@@ -41,9 +41,31 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 		return project?.kind === 'speech' && getSpeechTrack(project) === this ? project : null;
 	}
 
+	/**
+	 * Une portion collée depuis un autre segment doit devenir une copie indépendante.
+	 * @param {readonly SpeechPart[]} parts Brouillon fourni par le compositeur.
+	 * @param {SpeechClip} [target] Segment dont les identités sont conservées.
+	 * @returns {SpeechPart[]} Contenu sans identité partagée avec un voisin.
+	 */
+	private prepareParts(parts: readonly SpeechPart[], target?: SpeechClip): SpeechPart[] {
+		const next = withTextSlots(parts);
+		const incoming = new Map(next.map((part, i) => [part.id, i]));
+		for (const part of target?.parts ?? []) incoming.delete(part.id);
+		if (!incoming.size) return next;
+		for (const clip of this.clips) {
+			if (!(clip instanceof SpeechClip) || clip === target) continue;
+			for (const part of clip.parts) {
+				const index = incoming.get(part.id);
+				if (index !== undefined)
+					next[index] = { ...$state.snapshot(next[index]), id: crypto.randomUUID() };
+			}
+		}
+		return next;
+	}
+
 	/** @param {string | readonly SpeechPart[]} text Texte littéral ou portions du compositeur. @returns {boolean} Segment inséré. */
 	addTranscript(text: string | readonly SpeechPart[]): boolean {
-		const parts = typeof text === 'string' ? [textPart(text.trim())] : withTextSlots(text);
+		const parts = typeof text === 'string' ? [textPart(text.trim())] : this.prepareParts(text);
 		const project = this.editorProject();
 		if (!project || !speechText(parts).trim()) return false;
 		const start = this.getDuration().ms + 1;
@@ -71,7 +93,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 		const next =
 			typeof text === 'string'
 				? [{ ...clip.parts[0], type: 'text' as const, text: text.trim() }]
-				: withTextSlots(text);
+				: this.prepareParts(text, clip);
 		if (!speechText(next).trim()) return false;
 		if (JSON.stringify(next) === JSON.stringify(clip.parts)) return true;
 		getProjectSession(project).history.track('edit transcript', () => {

@@ -57,6 +57,8 @@ describe('Speech part identity', () => {
 		expect(new Set(parts.map((p) => p.id)).size).toBe(parts.length);
 		expect(withTextSlots(parts)).toEqual(parts);
 		expect(() => withTextSlots([first, first])).toThrow();
+		for (const id of ['__className', '__proto__', 'constructor', 'prototype', ''])
+			expect(() => withTextSlots([{ ...first, id }])).toThrow();
 		expect(speechText(parts)).toBe('10:30 10:30');
 	});
 	test('associates an optional translated phrase with its own stable text occurrence', () => {

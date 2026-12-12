@@ -3,6 +3,7 @@ import { normalizeTranscriptWordTimings } from '$lib/services/TranscriptTiming';
 import { Quran } from '$lib/classes/Quran';
 import {
 	type SpeechPart,
+	type QuranTranscriptReference,
 	type TranslationInlineStyleRun,
 	referenceKey,
 	withTextSlots
@@ -300,8 +301,8 @@ export function duplicateSpeechContent(clip: SpeechContent): SpeechContent {
 	return joinSpeechContent([clip], true);
 }
 
-/** @param {SpeechPart} part Portion à comparer. @returns {string[]} Mots du corpus ou référence non résolue. */
-function displayedWords(part: SpeechPart): string[] {
+/** @param {SpeechPart} part Portion à comparer. @returns {(string|QuranTranscriptReference)[]} Mots du corpus ou référence non résolue. */
+function displayedWords(part: SpeechPart): (string | QuranTranscriptReference)[] {
 	if (part.type !== 'quran') return part.text.trim().split(/\s+/u).filter(Boolean);
 	const ref = part.reference;
 	const verse = Quran.getSurahs()
@@ -309,9 +310,28 @@ function displayedWords(part: SpeechPart): string[] {
 		?.verses.find((verse) => verse.id === ref.verse);
 	const first = (ref.startWord ?? 1) - 1;
 	const last = ref.endWord ?? verse?.words.length ?? 0;
-	if (!verse || first < 0 || last <= first || last > verse.words.length)
-		return ['\0' + referenceKey(ref)];
+	if (!verse || first < 0 || last <= first || last > verse.words.length) return [ref];
 	return verse.words.slice(first, last).map((word) => word.arabic);
+}
+
+/**
+ * @param {(string|QuranTranscriptReference)[]} before Mots ou références avant édition.
+ * @param {(string|QuranTranscriptReference)[]} after Contenu proposé.
+ * @returns {boolean} Correspondance sans confondre un texte littéral et un passage non chargé.
+ */
+function sameWords(
+	before: (string | QuranTranscriptReference)[],
+	after: (string | QuranTranscriptReference)[]
+): boolean {
+	return (
+		before.length === after.length &&
+		before.every((word, i) => {
+			const next = after[i];
+			return typeof word === 'string'
+				? typeof next === 'string' && word.normalize('NFC') === next.normalize('NFC')
+				: typeof next !== 'string' && referenceKey(word) === referenceKey(next);
+		})
+	);
 }
 
 /**
@@ -337,33 +357,23 @@ export function retainedSpeechTimings(
 		if (index <= last) return [];
 		last = index;
 	}
-	const previous = original.flat(),
-		current = next.flat();
-	if (
-		previous.length === current.length &&
-		previous.every((word, i) => word.normalize('NFC') === current[i].normalize('NFC'))
-	)
-		return words;
+	if (sameWords(original.flat(), next.flat())) return words;
 
 	let offset = 0;
-	const byPart = original.map((tokens, i) => {
-		const length = wordCount(clip.parts[i]) ?? (tokens[0]?.startsWith('\0') ? NaN : tokens.length);
-		const group = words.slice(offset, offset + length);
+	const byPart: TranscriptWordTiming[][] = [];
+	for (const [i, tokens] of original.entries()) {
+		const length =
+			wordCount(clip.parts[i]) ?? (typeof tokens[0] === 'string' ? tokens.length : null);
+		if (length === null) return [];
+		byPart.push(words.slice(offset, offset + length));
 		offset += length;
-		return group;
-	});
+	}
 	if (offset !== words.length) return [];
 	const retained: TranscriptWordTiming[] = [];
 	for (const [i, tokens] of next.entries()) {
 		if (!tokens.length) continue;
 		const old = indices[i];
-		if (
-			old === undefined ||
-			!byPart[old].length ||
-			tokens.length !== original[old].length ||
-			tokens.some((word, j) => word.normalize('NFC') !== original[old][j].normalize('NFC'))
-		)
-			return [];
+		if (old === undefined || !byPart[old].length || !sameWords(original[old], tokens)) return [];
 		retained.push(...byPart[old]);
 	}
 	return normalizeTranscriptWordTimings(retained, clip.duration / 1000);

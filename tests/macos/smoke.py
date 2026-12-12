@@ -105,6 +105,12 @@ print(status == 0 && device != 0 ? 1 : 0)
     if metal:
         assert "MP4" in report["checks"] and "pause/seek" in report["checks"]
         check_mp4(ffmpeg, probe, directory / "résultat.mp4")
+        # CoreGraphics retourne les pixels de la fenêtre en BGRA, sans le cadre.
+        red, blue = json.loads(next(line.removeprefix("QC_MAC_FRAME ") for line in log.splitlines()
+                                    if line.startswith("QC_MAC_FRAME ")))
+        assert red[2] > 160 and max(red[:2]) < 90, ("Premier plan masqué", red)
+        assert blue[0] > 160 and max(blue[1:3]) < 90, ("Fond masqué", blue)
+        report["checks"].append("AppKit pixels")
     else:
         print("::warning::Metal indisponible. Prévisualisation et export GPU non validés.")
     if not audio:

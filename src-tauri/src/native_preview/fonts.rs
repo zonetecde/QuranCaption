@@ -52,11 +52,10 @@ pub fn load(name: &str, weight: u16, italic: bool) -> Result<Arc<Font>, String> 
     static CACHE: Mutex<VecDeque<Entry>> = Mutex::new(VecDeque::new());
     let mut error = String::new();
     for family in name.split(',').map(|s| s.trim().trim_matches(['\'', '"'])) {
+        let matches =
+            |(n, w, i, _): &Entry| n.eq_ignore_ascii_case(family) && *w == weight && *i == italic;
         let mut cache = CACHE.lock().map_err(err)?;
-        if let Some(i) = cache
-            .iter()
-            .position(|(n, w, i, _)| n.eq_ignore_ascii_case(family) && *w == weight && *i == italic)
-        {
+        if let Some(i) = cache.iter().position(matches) {
             let item = cache.remove(i).unwrap();
             let result = item.3.clone();
             cache.push_back(item);
@@ -70,11 +69,15 @@ pub fn load(name: &str, weight: u16, italic: bool) -> Result<Arc<Font>, String> 
         }
         // Les lectures disque et réseau ne bloquent pas les autres utilisateurs du cache.
         drop(cache);
-        let result = resolve(family, weight, italic).map(Arc::new);
+        let mut result = resolve(family, weight, italic).map(Arc::new);
         if let Err(e) = &result {
             log::warn!("font family={family}, weight={weight}, italic={italic}: {e}");
         }
         let mut cache = CACHE.lock().map_err(err)?;
+        // Un autre lecteur a pu charger la même police pendant la résolution.
+        if let Some(i) = cache.iter().position(matches) {
+            result = cache.remove(i).unwrap().3.or(result);
+        }
         cache.push_back((family.to_string(), weight, italic, result.clone()));
         // Évite de conserver toutes les pages du mushaf ou plusieurs gros TTC sur mobile.
         let mut size = 0;

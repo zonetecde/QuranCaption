@@ -95,6 +95,37 @@ pub(crate) fn check_bundle(view: &tauri::Webview) {
         return;
     };
     let app = view.app_handle().clone();
+    let main = view.clone();
+    app.once("qc-macos-frame", move |_| {
+        // Échantillonne uniquement notre fenêtre, après composition AppKit et WKWebView.
+        let _ = main.with_webview(|web| {
+            use core_graphics::{display::CGRectNull, window::*};
+            // Le pointeur de Tauri est valide pendant ce rappel sur le thread AppKit.
+            let (id, bounds) = unsafe {
+                let Some(window) = web.ns_window().cast::<objc2_app_kit::NSWindow>().as_ref()
+                else {
+                    return;
+                };
+                (window.windowNumber() as u32, CGRectNull)
+            };
+            let Some(frame) = create_image(
+                bounds,
+                kCGWindowListOptionIncludingWindow,
+                id,
+                kCGWindowImageBoundsIgnoreFraming | kCGWindowImageNominalResolution,
+            ) else {
+                return;
+            };
+            if frame.bits_per_pixel() == 32 && frame.width() >= 640 && frame.height() >= 360 {
+                let data = frame.data();
+                let samples = [(65, 65), (580, 40)].map(|(x, y)| {
+                    let i = y * frame.bytes_per_row() + x * 4;
+                    &data.bytes()[i..i + 4]
+                });
+                println!("QC_MAC_FRAME {samples:?}");
+            }
+        });
+    });
     app.clone().once("qc-macos-result", move |event| {
         let report = event.payload();
         println!("QC_MAC_RESULT {report}");

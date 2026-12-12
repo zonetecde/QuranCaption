@@ -4,13 +4,15 @@
  * @returns {Promise<void>} Transmission du résultat à Tauri.
  */
 async ({ dir, metal, audio }) => {
-	const { invoke } = window.__TAURI_INTERNALS__;
+	/** @type {typeof import('@tauri-apps/api/core').invoke} */
+	const invoke = Reflect.get(window, '__TAURI_INTERNALS__').invoke;
+	/** @typedef {{error: string, presented: number, playing: boolean, time: number}} PreviewStatus */
 	const checks = [];
 	/** Patiente entre deux lectures IPC. @param {number} ms Délai. @returns {Promise<void>} */
 	const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-	/** Pilote le lecteur V4. @param {string} action Commande. @param {object} data Charge utile. @returns {Promise<object>} */
+	/** Pilote le lecteur V4. @param {string} action Commande. @param {object} data Charge utile. @returns {Promise<PreviewStatus>} */
 	const preview = (action, data = {}) => invoke('native_preview', { request: { action, ...data } });
-	/** Attend un état effectif du lecteur. @param {Function} ready Critère. @returns {Promise<object>} État reçu. */
+	/** Attend un état effectif du lecteur. @param {(state: PreviewStatus) => boolean} ready Critère. @returns {Promise<PreviewStatus>} État reçu. */
 	async function waitFor(ready) {
 		for (let i = 0; i < 300; i++) {
 			const state = await preview('status');
@@ -87,6 +89,10 @@ async ({ dir, metal, audio }) => {
 		if ((await invoke('render_progress', { exportId: 'mac-test' })) !== 0) throw new Error('IPC');
 		checks.push('IPC');
 		if (metal) {
+			// Dégage la surface sous la page d'accueil, comme dans la zone vidéo de l'éditeur.
+			document.documentElement.style.setProperty('background', 'transparent', 'important');
+			document.body.style.setProperty('background', 'transparent', 'important');
+			document.body.style.opacity = '0';
 			const d = devicePixelRatio;
 			const size = [innerWidth, innerHeight].map((x) => Math.round(x * d));
 			const rect = [0, 0, 640 * d, 360 * d];
@@ -99,6 +105,8 @@ async ({ dir, metal, audio }) => {
 			});
 			await waitFor((s) => s.presented === 1);
 			checks.push('Metal/preview');
+			await sleep(500);
+			await invoke('plugin:event|emit', { event: 'qc-macos-frame', payload: null });
 			await preview('toggle');
 			await waitFor((s) => s.playing && s.time > 0.25);
 			await preview('toggle');

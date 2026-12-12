@@ -560,7 +560,8 @@
 		for (let index = 0; index < files.length; index++) {
 			try {
 				const filePath = await materializeSelectedFile(files[index], 0);
-				if (filePath.toLowerCase().endsWith('.qc')) {
+				// Certains fournisseurs Android placent le numéro du doublon après l'extension.
+				if (/\.qc(?:\s+\(\d+\))*$/i.test(filePath)) {
 					await ProjectService.importProjectPackage(filePath);
 				} else {
 					const json = JSON.parse((await readTextFile(filePath)).toString());

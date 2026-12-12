@@ -1,6 +1,7 @@
 <script lang="ts">
 	import {
 		TrackType,
+		PredefinedSubtitleClip,
 		SubtitleClip as SubtitleClipModel,
 		type Track,
 		type SubtitleClip as SubtitleClipType
@@ -40,7 +41,14 @@
 		onMoveDown?: () => void;
 	} = $props();
 
-	let visibleClips = $derived(() => track.getClipsInRange(visibleRangeStartMs, visibleRangeEndMs));
+	const visibleClips = $derived(track.getClipsInRange(visibleRangeStartMs, visibleRangeEndMs));
+	const showImageIconOnAllSubtitleClips = $derived(
+		track.clips.some(
+			(clip) =>
+				(clip instanceof SubtitleClipModel || clip instanceof PredefinedSubtitleClip) &&
+				clip.hasAssociatedImage()
+		)
+	);
 	let videoPreviewCopy = $derived(
 		$LL.editor as unknown as {
 			showVideoPreview: () => string;
@@ -103,10 +111,7 @@
 		const buttons: QuickMergeButtonCandidate[] = [];
 		const candidateIndexes = new Set<number>();
 
-		for (const { clipIndex } of subtitleTrack.getClipsInRange(
-			visibleRangeStartMs,
-			visibleRangeEndMs
-		)) {
+		for (const { clipIndex } of visibleClips) {
 			if (clipIndex > 0) candidateIndexes.add(clipIndex - 1);
 			if (clipIndex < subtitleTrack.clips.length - 1) candidateIndexes.add(clipIndex);
 		}
@@ -135,19 +140,24 @@
 				continue;
 			}
 
-			const leftGroup = subtitleTrack.getVisualMergeGroupForClipId(leftClip.id);
-			const rightGroup = subtitleTrack.getVisualMergeGroupForClipId(rightClip.id);
-			const rawSelection = [
-				...(leftGroup?.clips ?? [leftClip]),
-				...(rightGroup?.clips ?? [rightClip])
-			];
-			const uniqueSelection = Array.from(
-				new Map(rawSelection.map((subtitle) => [subtitle.id, subtitle])).values()
-			);
-			const mergeSelection = subtitleTrack.getVisualMergeSelection(uniqueSelection);
+			// Les deux clips sont déjà consécutifs. Seuls les groupes nécessitent d'étendre la sélection.
+			let subtitlesToMerge = [leftClip, rightClip];
+			if (leftClip.isVisuallyMerged() || rightClip.isVisuallyMerged()) {
+				const leftGroup = subtitleTrack.getVisualMergeGroupForClipId(leftClip.id);
+				const rightGroup = subtitleTrack.getVisualMergeGroupForClipId(rightClip.id);
+				const rawSelection = [
+					...(leftGroup?.clips ?? [leftClip]),
+					...(rightGroup?.clips ?? [rightClip])
+				];
+				const uniqueSelection = Array.from(
+					new Map(rawSelection.map((subtitle) => [subtitle.id, subtitle])).values()
+				);
+				const mergeSelection = subtitleTrack.getVisualMergeSelection(uniqueSelection);
 
-			if (!mergeSelection) continue;
-			if (!subtitleTrack.canUseArabicVisualMerge(mergeSelection.clips)) continue;
+				if (!mergeSelection) continue;
+				subtitlesToMerge = mergeSelection.clips;
+			}
+			if (!subtitleTrack.canUseArabicVisualMerge(subtitlesToMerge)) continue;
 
 			buttons.push({
 				key: `${leftClip.id}-${rightClip.id}`,
@@ -155,7 +165,7 @@
 				action: 'merge',
 				leftClip,
 				rightClip,
-				subtitlesToMerge: mergeSelection.clips
+				subtitlesToMerge
 			});
 		}
 
@@ -357,7 +367,7 @@
 			</div>
 		{:else}
 			<div class="flex items-center h-full px-3 gap-2">
-				{#each visibleClips() as { clip, clipIndex } (clip.id)}
+				{#each visibleClips as { clip, clipIndex } (clip.id)}
 					{#if track.type === TrackType.Subtitle}
 						{@const nextIsSameVerse =
 							(track as SubtitleTrack).getSubtitleAfter(clipIndex)?.verse ===
@@ -378,6 +388,7 @@
 								{track}
 								{nextIsSameVerse}
 								{previousIsSameVerse}
+								{showImageIconOnAllSubtitleClips}
 							/>
 						{/if}
 					{:else}

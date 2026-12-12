@@ -28,20 +28,15 @@
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 	import { scheduleWbwRealign } from '$lib/services/AutoSegmentation';
 
-	let totalDuration = $derived(() => {
-		// Récupère la fin du clip le plus loin dans la timeline
+	const longestClipEnd = $derived(
+		globalState.currentProject?.content.timeline.getLongestTrackDuration() ?? new Duration(0)
+	);
+	// Conserve deux minutes libres après le dernier clip.
+	const totalDuration = $derived(new Duration(longestClipEnd.ms + 120000));
+
+	$effect(() => {
 		const project = globalState.currentProject;
-		const longestClipEnd = project?.content.timeline.getLongestTrackDuration() ?? new Duration(0);
-
-		// Pas de projet ouvert (fermeture/rechargement HMR) : ne pas déréférencer null.
 		if (project) project.detail.duration = longestClipEnd;
-
-		if (!longestClipEnd.isNull())
-			return new Duration(
-				// Ajoute 2 minutes pour pas que la timeline soit au ras bord
-				longestClipEnd.ms + 120000
-			);
-		else return new Duration(120000); // 2 minutes par défaut
 	});
 
 	let timelineState = $derived(
@@ -58,7 +53,9 @@
 	);
 
 	const TIMELINE_LEFT_HEADER_WIDTH_PX = 180;
-	const OVERSCAN_MS = 120000;
+	const timelineWidth = $derived(
+		totalDuration.toSeconds() * timelineState().zoom + TIMELINE_LEFT_HEADER_WIDTH_PX
+	);
 	const quickEditorShortcutModes = {
 		EDIT_SUBTITLE_AT_CURSOR: 'subtitle',
 		EDIT_TRANSLATION_AT_CURSOR: 'translation',
@@ -68,15 +65,16 @@
 
 	let timelineDiv: HTMLDivElement | null = null;
 	let timelineTracksDiv: HTMLDivElement | null = null;
+	let tracksViewport: HTMLDivElement | null = null;
 	let tracksResizeObserver: ResizeObserver | null = null;
 	let tracksViewportWidth = $state(0);
 	let visibleRangeStartMs = $state(0);
 	let visibleRangeEndMs = $state(0);
 	let thumbnailRangeStartMs = $state(0);
 	let thumbnailRangeEndMs = $state(0);
-	let visibleSeconds = $derived(() => {
+	const visibleSeconds = $derived.by(() => {
 		const startSecond = Math.max(0, Math.floor(visibleRangeStartMs / 1000));
-		const endSecond = Math.min(totalDuration().toSeconds(), Math.ceil(visibleRangeEndMs / 1000));
+		const endSecond = Math.min(totalDuration.toSeconds(), Math.ceil(visibleRangeEndMs / 1000));
 		const count = Math.max(0, endSecond - startSecond + 1);
 		return Array.from({ length: count }, (_, index) => startSecond + index);
 	});
@@ -949,11 +947,9 @@
 
 	onMount(() => {
 		// Restitue le scroll
-		if (timelineDiv) {
-			timelineDiv.scrollLeft = timelineState().scrollX;
-		}
 		if (timelineTracksDiv) {
 			timelineTracksDiv.scrollLeft = timelineState().scrollX;
+			syncScroll();
 			tracksViewportWidth = timelineTracksDiv.clientWidth;
 
 			tracksResizeObserver = new ResizeObserver((entries) => {
@@ -979,7 +975,7 @@
 		const scrollX = timelineState().scrollX;
 		const safeZoom = Math.max(timelineState().zoom, 0.0001);
 		const viewportWidthPx = tracksViewportWidth;
-		const totalDurationMs = totalDuration().ms;
+		const totalDurationMs = totalDuration.ms;
 
 		const viewportStartMs = Math.max(
 			0,
@@ -992,8 +988,13 @@
 
 		thumbnailRangeStartMs = viewportStartMs;
 		thumbnailRangeEndMs = Math.min(totalDurationMs, viewportEndMs);
-		visibleRangeStartMs = Math.max(0, viewportStartMs - OVERSCAN_MS);
-		visibleRangeEndMs = Math.min(totalDurationMs, viewportEndMs + OVERSCAN_MS);
+
+		// Décale les clips et la grille par demi-écran, avec une marge de chaque côté.
+		const viewportMs = (viewportWidthPx / safeZoom) * 1000;
+		const stepMs = Math.max(1000, Math.min(60000, Math.ceil(viewportMs / 2)));
+		const startMs = Math.floor(viewportStartMs / stepMs) * stepMs;
+		visibleRangeStartMs = Math.max(0, startMs - stepMs);
+		visibleRangeEndMs = Math.min(totalDurationMs, startMs + viewportMs + 2 * stepMs);
 	});
 
 	$effect(() => {
@@ -1011,17 +1012,39 @@
 		markClipAsVerified(clipUnderCursor);
 	});
 
+	const cursorPixelPosition = $derived(
+		(timelineState().cursorPosition / 1000) * timelineState().zoom + TIMELINE_LEFT_HEADER_WIDTH_PX
+	);
+	let lastPlaybackScroll: number | undefined;
+
+	$effect(() => {
+		if (
+			!timelineTracksDiv ||
+			!globalState.currentProject?.projectEditorState.videoPreview.isPlaying
+		) {
+			lastPlaybackScroll = undefined;
+			return;
+		}
+
+		const left = cursorPixelPosition - window.innerWidth / 2 + 300;
+		// Un défilement manuel suspend le suivi jusqu'à la reprise ou au recentrage explicite.
+		if (
+			lastPlaybackScroll !== undefined &&
+			Math.abs(timelineTracksDiv.scrollLeft - lastPlaybackScroll) > 1
+		)
+			return;
+		timelineTracksDiv.scrollLeft = left;
+		lastPlaybackScroll = timelineTracksDiv.scrollLeft;
+	});
+
 	/**
-	 * Scroll la timeline a la position du curseur
+	 * Centre les pistes sur le curseur et réactive le suivi de lecture.
+	 * @returns {void}
 	 */
-	function scrollTimelineToCursor() {
-		if (!timelineDiv) return;
-		// Calcule la position du curseur en pixels (même formule que le playhead)
-		const cursorPixelPosition =
-			(globalState.getTimelineState.cursorPosition / 1000) * timelineState().zoom + 180;
-		// Centre le curseur dans la vue (soustrait la moitié de la largeur visible)
-		const viewportWidth = timelineDiv.clientWidth;
-		timelineDiv.scrollLeft = Math.max(0, cursorPixelPosition - viewportWidth / 2);
+	function scrollTimelineToCursor(): void {
+		if (!timelineTracksDiv) return;
+		lastPlaybackScroll = undefined;
+		timelineTracksDiv.scrollLeft = cursorPixelPosition - timelineTracksDiv.clientWidth / 2;
 	}
 
 	// Fonction pour déterminer l'intervalle d'affichage des timestamps selon le zoom
@@ -1113,22 +1136,16 @@
 		timelineState().movePreviewTo = newPosition;
 	}
 
-	// Synchronise le scroll entre la règle et les pistes
-	function syncScroll(event: Event) {
-		const source = event.target as HTMLElement;
-		const isRuler = source.classList.contains('timeline-ruler');
-		const isTrack = source.classList.contains('timeline-tracks');
-
-		if (isRuler) {
-			const tracks = source.parentElement?.querySelector('.timeline-tracks') as HTMLElement;
-			if (tracks) tracks.scrollLeft = source.scrollLeft;
-		} else if (isTrack) {
-			const ruler = source.parentElement?.querySelector('.timeline-ruler') as HTMLElement;
-			if (ruler) ruler.scrollLeft = source.scrollLeft;
-		}
-
-		// Sauvegarde le scroll dans les paramètres de la timeline
-		timelineState().scrollX = source.scrollLeft;
+	/**
+	 * Aligne la règle et les clips sur la barre des pistes, seule source du défilement horizontal.
+	 * @returns {void}
+	 */
+	function syncScroll(): void {
+		if (!timelineTracksDiv) return;
+		const left = timelineTracksDiv.scrollLeft;
+		if (timelineDiv) timelineDiv.scrollLeft = left;
+		if (tracksViewport) tracksViewport.scrollLeft = left;
+		timelineState().scrollX = left;
 	}
 
 	/**
@@ -1165,19 +1182,10 @@
 			(event.deltaX !== 0 && Math.abs(event.deltaX) > Math.abs(event.deltaY)) ||
 			isTimelineWheelAction('HORIZONTAL_SCROLL', event)
 		) {
-			const eventTarget = event.target;
-			if (!(eventTarget instanceof Element)) return;
-
-			const scrollTarget = eventTarget.closest('.timeline-ruler')
-				? timelineDiv
-				: eventTarget.closest('.timeline-tracks')
-					? timelineTracksDiv
-					: (timelineTracksDiv ?? timelineDiv);
-
-			if (!scrollTarget) return;
+			if (!timelineTracksDiv) return;
 
 			event.preventDefault();
-			scrollTarget.scrollLeft += event.deltaX || event.deltaY;
+			timelineTracksDiv.scrollLeft += event.deltaX || event.deltaY;
 			return;
 		}
 
@@ -1265,10 +1273,14 @@
 >
 	<div class="timeline-container select-none" onwheel={handleMouseWheelWheeling}>
 		<!-- Timeline Header -->
-		<div class="timeline-ruler" onscroll={syncScroll} bind:this={timelineDiv}>
+		<div
+			class="timeline-ruler"
+			bind:this={timelineDiv}
+			style:width={tracksViewportWidth + 'px'}
+		>
 			<div
 				class="ruler-content"
-				style="width: {totalDuration().toSeconds() * timelineState().zoom + 180}px;"
+				style="width: {timelineWidth}px;"
 				onclick={handleRulerClick}
 				onmousemove={handleRulerDrag}
 				role="button"
@@ -1305,7 +1317,7 @@
 				</div>
 
 				<!-- Time markers -->
-				{#each visibleSeconds() as i (i)}
+				{#each visibleSeconds as i (i)}
 					{#if shouldShowTimestamp(i, timelineState().zoom)}
 						<div
 							class="time-marker"
@@ -1330,8 +1342,7 @@
 				<!-- Playhead cursor in ruler -->
 				<div
 					class="playhead-ruler"
-					style="left: {(timelineState().cursorPosition / 1000) * timelineState().zoom +
-						180}px; opacity: {timelineState().showCursor ? 1 : 0};"
+					style="left: {cursorPixelPosition}px; opacity: {timelineState().showCursor ? 1 : 0};"
 				>
 					<div class="playhead-handle"></div>
 				</div>
@@ -1339,89 +1350,100 @@
 		</div>
 
 		<!-- Timeline Tracks Area -->
-		<div class="timeline-tracks" onscroll={syncScroll} id="timeline" bind:this={timelineTracksDiv}>
+		<div
+			class="timeline-tracks"
+			onscroll={syncScroll}
+			id="timeline"
+			bind:this={timelineTracksDiv}
+			style:--timeline-width={timelineWidth + 'px'}
+		>
 			<div
-				class="tracks-content grid outline-none"
-				style="width: {totalDuration().toSeconds() * timelineState().zoom + 180}px;"
-				onclick={handleTimelineClick}
-				onmousemove={handleTimelineDrag}
-				role="button"
-				tabindex="0"
+				class="tracks-viewport"
+				bind:this={tracksViewport}
+				style:width={tracksViewportWidth + 'px'}
 			>
-				<!-- Background grid -->
-				<div class="timeline-grid">
-					{#each visibleSeconds() as i (i)}
-						<div
-							class="grid-line"
-							class:major={shouldShowTimestamp(i, timelineState().zoom)}
-							style="left: {i * timelineState().zoom + 180}px;"
-						></div>
-					{/each}
-				</div>
-
-				<!-- Track lanes -->
-				<div class="track-lanes">
-					{#each orderedTrackItems() as { track, index }, displayIndex (track.type)}
-						<TrackComponent
-							bind:track={globalState.currentProject!.content.timeline.tracks[index]}
-							{visibleRangeStartMs}
-							{visibleRangeEndMs}
-							{thumbnailRangeStartMs}
-							{thumbnailRangeEndMs}
-							canMoveUp={displayIndex > 0}
-							canMoveDown={displayIndex < orderedTrackItems().length - 1}
-							onMoveUp={() => void moveTimelineTrack(track, -1)}
-							onMoveDown={() => void moveTimelineTrack(track, 1)}
-						/>
-					{/each}
-				</div>
-
-				<!-- Main playhead cursor -->
 				<div
-					class="playhead-cursor"
-					id="cursor"
-					style="left: {(timelineState().cursorPosition / 1000) * timelineState().zoom +
-						180}px; opacity: {timelineState().showCursor ? 1 : 0};"
-				></div>
+					class="tracks-content grid outline-none"
+					onclick={handleTimelineClick}
+					onmousemove={handleTimelineDrag}
+					role="button"
+					tabindex="0"
+				>
+					<!-- Background grid -->
+					<div class="timeline-grid">
+						{#each visibleSeconds as i (i)}
+							<div
+								class="grid-line"
+								class:major={shouldShowTimestamp(i, timelineState().zoom)}
+								style="left: {i * timelineState().zoom + 180}px;"
+							></div>
+						{/each}
+					</div>
 
-				<!-- Export range overlay when in Export tab -->
-				{#if globalState.currentProject!.projectEditorState.currentTab === ProjectEditorTabs.Export}
+					<!-- Track lanes -->
+					<div class="track-lanes">
+						{#each orderedTrackItems() as { track, index }, displayIndex (track.type)}
+							<TrackComponent
+								bind:track={globalState.currentProject!.content.timeline.tracks[index]}
+								{visibleRangeStartMs}
+								{visibleRangeEndMs}
+								{thumbnailRangeStartMs}
+								{thumbnailRangeEndMs}
+								canMoveUp={displayIndex > 0}
+								canMoveDown={displayIndex < orderedTrackItems().length - 1}
+								onMoveUp={() => void moveTimelineTrack(track, -1)}
+								onMoveDown={() => void moveTimelineTrack(track, 1)}
+							/>
+						{/each}
+					</div>
+
+					<!-- Main playhead cursor -->
 					<div
-						class="export-range-overlay"
-						style="left: {(globalState.getExportState.videoStartTime / 1000) *
-							timelineState().zoom +
-							180}px; 
+						class="playhead-cursor"
+						id="cursor"
+						style="left: {cursorPixelPosition}px; opacity: {timelineState().showCursor ? 1 : 0};"
+					></div>
+
+					<!-- Export range overlay when in Export tab -->
+					{#if globalState.currentProject!.projectEditorState.currentTab === ProjectEditorTabs.Export}
+						<div
+							class="export-range-overlay"
+							style="left: {(globalState.getExportState.videoStartTime / 1000) *
+								timelineState().zoom +
+								180}px;
 							   width: {((globalState.getExportState.videoEndTime - globalState.getExportState.videoStartTime) /
-							1000) *
-							timelineState().zoom}px;"
-					></div>
-					<div
-						class="export-range-border export-start"
-						style="left: {(globalState.getExportState.videoStartTime / 1000) *
-							timelineState().zoom +
-							180}px;"
-					></div>
-					<div
-						class="export-range-border export-end"
-						style="left: {(globalState.getExportState.videoEndTime / 1000) * timelineState().zoom +
-							180}px;"
-					></div>
-					{#each globalState.getExportState.skipRanges ?? [] as range}
+								1000) *
+								timelineState().zoom}px;"
+						></div>
 						<div
-							class="skip-range-overlay"
-							style="left: {(range.startTime / 1000) * timelineState().zoom + 180}px;
+							class="export-range-border export-start"
+							style="left: {(globalState.getExportState.videoStartTime / 1000) *
+								timelineState().zoom +
+								180}px;"
+						></div>
+						<div
+							class="export-range-border export-end"
+							style="left: {(globalState.getExportState.videoEndTime / 1000) *
+								timelineState().zoom +
+								180}px;"
+						></div>
+						{#each globalState.getExportState.skipRanges ?? [] as range}
+							<div
+								class="skip-range-overlay"
+								style="left: {(range.startTime / 1000) * timelineState().zoom + 180}px;
 								width: {(Math.max(0, range.endTime - range.startTime) / 1000) * timelineState().zoom}px;"
-						></div>
-						<div
-							class="skip-range-border skip-start"
-							style="left: {(range.startTime / 1000) * timelineState().zoom + 180}px;"
-						></div>
-						<div
-							class="skip-range-border skip-end"
-							style="left: {(range.endTime / 1000) * timelineState().zoom + 180}px;"
-						></div>
-					{/each}
-				{/if}
+							></div>
+							<div
+								class="skip-range-border skip-start"
+								style="left: {(range.startTime / 1000) * timelineState().zoom + 180}px;"
+							></div>
+							<div
+								class="skip-range-border skip-end"
+								style="left: {(range.endTime / 1000) * timelineState().zoom + 180}px;"
+							></div>
+						{/each}
+					{/if}
+				</div>
 			</div>
 		</div>
 
@@ -1475,8 +1497,7 @@
 		height: 20px;
 		background: var(--timeline-ruler-bg);
 		border-bottom: 1px solid var(--timeline-track-border);
-		overflow-x: auto;
-		overflow-y: hidden;
+		overflow: hidden;
 		position: relative;
 		z-index: 10;
 	}
@@ -1600,12 +1621,23 @@
 	/* Timeline Tracks */
 	.timeline-tracks {
 		flex: 1;
+		display: grid;
+		grid-template-columns: var(--timeline-width);
+		grid-template-rows: minmax(min-content, 1fr);
 		overflow-x: auto;
 		overflow-y: auto;
 		background: var(--timeline-bg-secondary);
 	}
 
+	/* Le contenu reste fixe entre le déplacement de la barre et le rendu des nouveaux clips. */
+	.tracks-viewport {
+		position: sticky;
+		left: 0;
+		overflow: hidden;
+	}
+
 	.tracks-content {
+		width: var(--timeline-width);
 		min-height: calc(100% - 4px);
 		position: relative;
 		cursor: crosshair;
@@ -1667,11 +1699,6 @@
 		background: var(--timeline-cursor);
 		clip-path: polygon(50% 0, 0 100%, 100% 100%);
 		box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
-	}
-
-	/* Synchronize scroll between ruler and tracks */
-	.timeline-ruler::-webkit-scrollbar {
-		display: none;
 	}
 
 	/* Export Range Visualization */

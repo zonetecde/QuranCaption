@@ -16,7 +16,7 @@
 	import ContextMenu, { Divider, Item } from 'svelte-contextmenu';
 	import { currentMenu } from 'svelte-contextmenu/stores';
 	import { SubtitleTrack } from '$lib/classes/Track.svelte';
-	import { onDestroy, tick } from 'svelte';
+	import { flushSync, onDestroy, tick } from 'svelte';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import toast from 'svelte-5-french-toast';
 	import {
@@ -35,15 +35,18 @@
 		clip = $bindable(),
 		track = $bindable(),
 		nextIsSameVerse = false,
-		previousIsSameVerse = false
+		previousIsSameVerse = false,
+		showImageIconOnAllSubtitleClips = false
 	}: {
 		clip: SubtitleClip | PredefinedSubtitleClip;
 		track: Track;
 		nextIsSameVerse?: boolean;
 		previousIsSameVerse?: boolean;
+		showImageIconOnAllSubtitleClips?: boolean;
 	} = $props();
 
-	let contextMenu: ContextMenu | undefined = $state(undefined); // Initialize context menu state
+	let contextMenu: ContextMenu | undefined = $state(undefined);
+	let menuRequested = $state(false);
 
 	// Vrai si ce sous-titre Quran n'a pas encore de timestamps mot à mot.
 	let isMissingWbwTimestamps = $derived(
@@ -59,46 +62,35 @@
 		return globalState.getVideoStyle.hasAnyOverrideForClip(clip.id);
 	});
 
-	const visualMergeGroup = $derived(() => {
-		if (!(clip instanceof SubtitleClip)) return null;
+	const visualMergeGroup = $derived.by(() => {
+		if (!(clip instanceof SubtitleClip) || !clip.isVisuallyMerged()) return null;
 		return (track as SubtitleTrack).getVisualMergeGroupForClipId(clip.id);
 	});
 
 	const visualMergeLabel = $derived(() => {
-		if (!visualMergeGroup()) return '';
-		if (visualMergeGroup()!.mode === 'arabic') return $LL.editor.mergeGroupArabic();
-		if (visualMergeGroup()!.mode === 'translation') return $LL.editor.mergeGroupTranslation();
+		if (!visualMergeGroup) return '';
+		if (visualMergeGroup.mode === 'arabic') return $LL.editor.mergeGroupArabic();
+		if (visualMergeGroup.mode === 'translation') return $LL.editor.mergeGroupTranslation();
 		return $LL.editor.mergeGroupBoth();
 	});
 
 	const isFirstClipInVisualMergeGroup = $derived(() => {
-		const group = visualMergeGroup();
+		const group = visualMergeGroup;
 		if (!group) return false;
 		return group.clips[0]?.id === clip.id;
 	});
 
 	const isLastClipInVisualMergeGroup = $derived(() => {
-		const group = visualMergeGroup();
+		const group = visualMergeGroup;
 		if (!group) return false;
 		return group.clips[group.clips.length - 1]?.id === clip.id;
 	});
 
 	const hasVisualMergeOverrides = $derived(() => {
-		const group = visualMergeGroup();
+		const group = visualMergeGroup;
 		if (!group) return false;
 		return group.clips.some((groupClip) =>
 			globalState.getVideoStyle.hasAnyOverrideForClip(groupClip.id)
-		);
-	});
-
-	/**
-	 * Affiche l'icône d'image sur les clips de sous-titres s'il en existe au moins un qui a une image associée
-	 */
-	const showImageIconOnAllSubtitleClips = $derived(() => {
-		const clips = globalState.getSubtitleTrack?.clips ?? [];
-		return clips.some(
-			(c) =>
-				(c instanceof SubtitleClip || c instanceof PredefinedSubtitleClip) && c.hasAssociatedImage()
 		);
 	});
 
@@ -580,13 +572,13 @@
 		: undefined}
 	class={'absolute inset-0 z-10 border border-[var(--timeline-subtitle-clip-border)] bg-[var(--timeline-subtitle-clip-color)] rounded-md group overflow-visible duration-200 ' +
 		(isSelected()
-			? visualMergeGroup()
+			? visualMergeGroup
 				? ' bg-[var(--subtitle-selection-bg)]! '
 				: ' bg-[var(--subtitle-selection-bg)]! border-[var(--subtitle-selection-border)]! '
 			: '') +
-		(visualMergeGroup() ? ' visual-merged ' : '') +
-		(visualMergeGroup() && isFirstClipInVisualMergeGroup() ? ' visual-merged-first ' : '') +
-		(visualMergeGroup() && isLastClipInVisualMergeGroup() ? ' visual-merged-last ' : '') +
+		(visualMergeGroup ? ' visual-merged ' : '') +
+		(visualMergeGroup && isFirstClipInVisualMergeGroup() ? ' visual-merged-first ' : '') +
+		(visualMergeGroup && isLastClipInVisualMergeGroup() ? ' visual-merged-last ' : '') +
 		fullReviewClass +
 		(globalState.currentProject!.projectEditorState.currentTab === 'Style' ||
 		globalState.currentProject!.projectEditorState.currentTab === 'Video editor'
@@ -595,7 +587,12 @@
 	style="width: {clip.getWidth()}px; left: {positionLeft()}px;"
 	oncontextmenu={(e) => {
 		e.preventDefault();
-		contextMenu!.show(e);
+		// Évite de monter tous les menus invisibles à chaque défilement.
+		if (!menuRequested) {
+			menuRequested = true;
+			flushSync();
+		}
+		contextMenu?.show(e);
 	}}
 	onclick={handleClipClick}
 >
@@ -625,7 +622,7 @@
 		{/if}
 
 		<div class="absolute top-0.5 left-0.5 z-20 flex items-center gap-1">
-			{#if (visualMergeGroup() && isFirstClipInVisualMergeGroup() && hasVisualMergeOverrides()) || (!visualMergeGroup() && hasOverrides())}
+			{#if (visualMergeGroup && isFirstClipInVisualMergeGroup() && hasVisualMergeOverrides()) || (!visualMergeGroup && hasOverrides())}
 				<span
 					class="material-icons-outlined text-[10px] opacity-80"
 					title={$LL.editor.subtitleIndividualStyles()}
@@ -634,7 +631,7 @@
 				</span>
 			{/if}
 
-			{#if visualMergeGroup() && isFirstClipInVisualMergeGroup()}
+			{#if visualMergeGroup && isFirstClipInVisualMergeGroup()}
 				<span
 					class="material-icons-outlined text-[13px] opacity-90 text-emerald-100"
 					title={visualMergeLabel()}
@@ -643,7 +640,7 @@
 				</span>
 			{/if}
 
-			{#if showImageIconOnAllSubtitleClips()}
+			{#if showImageIconOnAllSubtitleClips}
 				<span
 					class={'material-icons-outlined text-[17px]! cursor-pointer transition-opacity ' +
 						(clip.hasAssociatedImage() ? 'opacity-90' : 'opacity-20 hover:opacity-90')}
@@ -723,122 +720,124 @@
 	</div>
 </div>
 
-<ContextMenu bind:this={contextMenu}>
-	{#if globalState.currentProject!.projectEditorState.currentTab === 'Style' && (clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle')}
-		<Item on:click={editStyle}
+{#if menuRequested}
+	<ContextMenu bind:this={contextMenu}>
+		{#if globalState.currentProject!.projectEditorState.currentTab === 'Style' && (clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle')}
+			<Item on:click={editStyle}
+				><div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1">auto_fix_high</span
+					>{$LL.editor.editStyleContext()}
+				</div></Item
+			>
+		{/if}
+		{#if globalState.currentProject!.projectEditorState.currentTab === 'Subtitles editor' && clip.type !== 'Subtitle'}
+			<Item on:click={editSubtitle}
+				><div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1">edit</span
+					>{$LL.editor.editSubtitleContext()}
+				</div></Item
+			>
+		{/if}
+		<Item on:click={addSilence}
 			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">auto_fix_high</span
-				>{$LL.editor.editStyleContext()}
+				<span class="material-icons-outlined text-sm mr-1">space_bar</span
+				>{$LL.editor.addSilenceLeft()}
 			</div></Item
 		>
-	{/if}
-	{#if globalState.currentProject!.projectEditorState.currentTab === 'Subtitles editor' && clip.type !== 'Subtitle'}
-		<Item on:click={editSubtitle}
+		{#if clip.type === 'Subtitle'}
+			<Item
+				on:click={(event) => {
+					void splitSubtitleFromContextMenu(event as MouseEvent);
+				}}
+				><div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1">call_split</span
+					>{$LL.editor.splitSubtitleContext()}
+				</div></Item
+			>
+		{/if}
+		{#if clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle'}
+			<Item on:click={selectLinkedImageFromContextMenu}
+				><div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1">image</span>{clip.hasAssociatedImage()
+						? $LL.editor.changeLinkedImage()
+						: $LL.editor.linkImage()}
+				</div></Item
+			>
+		{/if}
+		{#if (clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle') && clip.hasAssociatedImage()}
+			<Item on:click={removeLinkedImage}
+				><div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1">image_not_supported</span
+					>{$LL.editor.removeLinkedImage()}
+				</div></Item
+			>
+		{/if}
+		{#if clip.type === 'Subtitle' && visualMergeGroup}
+			<Item on:click={unmergeVisualGroupFromContextMenu}
+				><div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1">link_off</span
+					>{$LL.editor.unmergeGroup()}
+				</div></Item
+			>
+		{/if}
+		<Item on:click={removeSubtitle}
 			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">edit</span
-				>{$LL.editor.editSubtitleContext()}
+				<span class="material-icons-outlined text-sm mr-1">remove</span
+				>{$LL.editor.removeSubtitleContext()}
 			</div></Item
 		>
-	{/if}
-	<Item on:click={addSilence}
-		><div class="btn-icon">
-			<span class="material-icons-outlined text-sm mr-1">space_bar</span
-			>{$LL.editor.addSilenceLeft()}
-		</div></Item
-	>
-	{#if clip.type === 'Subtitle'}
-		<Item
-			on:click={(event) => {
-				void splitSubtitleFromContextMenu(event as MouseEvent);
-			}}
-			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">call_split</span
-				>{$LL.editor.splitSubtitleContext()}
-			</div></Item
-		>
-	{/if}
-	{#if clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle'}
-		<Item on:click={selectLinkedImageFromContextMenu}
-			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">image</span>{clip.hasAssociatedImage()
-					? $LL.editor.changeLinkedImage()
-					: $LL.editor.linkImage()}
-			</div></Item
-		>
-	{/if}
-	{#if (clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle') && clip.hasAssociatedImage()}
-		<Item on:click={removeLinkedImage}
-			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">image_not_supported</span
-				>{$LL.editor.removeLinkedImage()}
-			</div></Item
-		>
-	{/if}
-	{#if clip.type === 'Subtitle' && visualMergeGroup()}
-		<Item on:click={unmergeVisualGroupFromContextMenu}
-			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">link_off</span
-				>{$LL.editor.unmergeGroup()}
-			</div></Item
-		>
-	{/if}
-	<Item on:click={removeSubtitle}
-		><div class="btn-icon">
-			<span class="material-icons-outlined text-sm mr-1">remove</span
-			>{$LL.editor.removeSubtitleContext()}
-		</div></Item
-	>
-	{#if clip.type === 'Subtitle' && canBookmarkWithQuran()}
-		<Divider />
-		<Item
-			on:click={bookmarkVerseFromContextMenu}
-			disabled={!canBookmarkWithQuran()}
-			title={!canBookmarkWithQuran()
-				? $LL.editor.connectQuranComFirst()
-				: $LL.editor.addVerseToCollection()}
-			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">bookmark_add</span
-				>{$LL.editor.bookmarkContext()}
-			</div></Item
-		>
-	{/if}
-	{#if isMissingWbwTimestamps}
-		<Divider />
-		<Item on:click={generateWbwTimestampsFromContextMenu}
-			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">auto_awesome</span>Generate WBW
-				timestamps
-			</div></Item
-		>
-	{/if}
-	{#if clip.type === 'Subtitle'}
-		<Divider />
-		<Item on:click={editSubtitleFromQuickEditorContextMenu}
-			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">subtitles</span
-				>{$LL.editor.editSubtitleContext()}
-			</div></Item
-		>
-		<Item on:click={editTranslationFromContextMenu}
-			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">translate</span
-				>{$LL.editor.editTranslationContext()}
-			</div></Item
-		>
-		<Item on:click={editWbwTimestampFromContextMenu}
-			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">timeline</span
-				>{$LL.editor.editWbwTimestampContext()}
-			</div></Item
-		>
-		<Item on:click={editWbwStyleFromContextMenu}
-			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">format_color_text</span
-				>{$LL.editor.editWbwStyleContext()}
-			</div></Item
-		>
-	{/if}
-</ContextMenu>
+		{#if clip.type === 'Subtitle' && canBookmarkWithQuran()}
+			<Divider />
+			<Item
+				on:click={bookmarkVerseFromContextMenu}
+				disabled={!canBookmarkWithQuran()}
+				title={!canBookmarkWithQuran()
+					? $LL.editor.connectQuranComFirst()
+					: $LL.editor.addVerseToCollection()}
+				><div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1">bookmark_add</span
+					>{$LL.editor.bookmarkContext()}
+				</div></Item
+			>
+		{/if}
+		{#if isMissingWbwTimestamps}
+			<Divider />
+			<Item on:click={generateWbwTimestampsFromContextMenu}
+				><div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1">auto_awesome</span>Generate WBW
+					timestamps
+				</div></Item
+			>
+		{/if}
+		{#if clip.type === 'Subtitle'}
+			<Divider />
+			<Item on:click={editSubtitleFromQuickEditorContextMenu}
+				><div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1">subtitles</span
+					>{$LL.editor.editSubtitleContext()}
+				</div></Item
+			>
+			<Item on:click={editTranslationFromContextMenu}
+				><div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1">translate</span
+					>{$LL.editor.editTranslationContext()}
+				</div></Item
+			>
+			<Item on:click={editWbwTimestampFromContextMenu}
+				><div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1">timeline</span
+					>{$LL.editor.editWbwTimestampContext()}
+				</div></Item
+			>
+			<Item on:click={editWbwStyleFromContextMenu}
+				><div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1">format_color_text</span
+					>{$LL.editor.editWbwStyleContext()}
+				</div></Item
+			>
+		{/if}
+	</ContextMenu>
+{/if}
 
 <style>
 	[data-predefined-type] {

@@ -1,4 +1,5 @@
-import { invoke } from '@tauri-apps/api/core';
+import { nativeAi, type AiInput } from './providers/ai';
+import { request, type Provider, type RequestOptions } from './providers/request';
 
 import type { Edition, SubtitleClip } from '$lib/classes';
 import {
@@ -466,26 +467,17 @@ export function previewAiBoldInlineRuns(
 	);
 }
 
-export async function runAiBoldBatchStreaming(params: {
-	apiKey: string;
-	endpoint: string;
-	model: AdvancedTrimModel;
-	reasoningEffort: AdvancedTrimReasoningEffort;
-	batchId: string;
-	customPromptNote: string;
-	batch: AiBoldBatch['request'];
-}): Promise<AiBoldBatchResponse> {
-	const result = await invoke('run_advanced_ai_bold_batch_streaming', {
-		request: {
-			apiKey: params.apiKey,
-			endpoint: params.endpoint,
-			model: params.model,
-			reasoningEffort: params.reasoningEffort,
-			batchId: params.batchId,
-			customPromptNote: params.customPromptNote,
-			batch: params.batch
-		}
-	});
-
-	return result as AiBoldBatchResponse;
+/**
+ * Traite un lot IA au moyen du fournisseur choisi.
+ * @param {AiInput} params Configuration et contenu du lot.
+ * @param {Provider} provider Moteur de traitement du lot.
+ * @param {RequestOptions} options Progression et annulation.
+ * @returns {Promise<AiBoldBatchResponse>} Résultat structuré.
+ */
+export async function runAiBoldBatchStreaming(
+	params: AiInput<AiBoldBatch['request']>,
+	provider: Provider<AiInput<AiBoldBatch['request']>, AiBoldBatchResponse> = nativeAi('bold'),
+	options: RequestOptions = {}
+): Promise<AiBoldBatchResponse> {
+	return request(provider, params, options);
 }

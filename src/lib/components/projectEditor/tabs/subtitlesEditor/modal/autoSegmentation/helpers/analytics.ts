@@ -129,7 +129,7 @@ export function trackSegmentationRun(
 	AnalyticsService.trackSegmentationUsage(workflow, status, {
 		...buildSegmentationAnalyticsProperties(params),
 		effective_mode: completed?.effectiveMode ?? params.requestedMode,
-		fallback_to_cloud: completed?.fallbackToCloud ?? false,
+		fallback_to_cloud: false,
 		cloud_warning_present: !!completed?.warning,
 		segments_applied: completed?.segmentsApplied,
 		low_confidence_segments: completed?.lowConfidenceSegments,

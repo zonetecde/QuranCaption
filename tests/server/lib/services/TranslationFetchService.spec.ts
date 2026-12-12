@@ -66,6 +66,25 @@ function createDetail(id: number, createdAt: string): ProjectDetail {
 describe('TranslationFetchService', () => {
 	beforeEach(() => projectMocks.load.mockReset());
 
+	it('never writes pending matches after cancellation', async () => {
+		const targetClip = createClip('Pending', 'to review');
+		const target = createProject(1, [targetClip]);
+		const controller = new AbortController();
+		projectMocks.load.mockImplementation(async () => {
+			controller.abort();
+			return createProject(2, [createClip('Fetched', 'reviewed')]);
+		});
+		await expect(
+			fetchTranslationsFromOtherProjects({
+				targetProject: target,
+				edition,
+				signal: controller.signal,
+				sourceProjectDetails: [createDetail(2, '2026-01-02')]
+			})
+		).rejects.toMatchObject({ name: 'AbortError' });
+		expect(targetClip.translations[edition.name].text).toBe('Pending');
+	});
+
 	it('uses status priority before recency without copying word styles', async () => {
 		const targetClip = createClip('Pending', 'to review');
 		const recentLow = createClip('Recent low', 'fetched');

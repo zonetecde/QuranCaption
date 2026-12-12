@@ -1,3 +1,5 @@
+import { projectTask } from '$lib/services/providers/projectTask';
+import { getProjectSession } from '$lib/editor/projectSession';
 import {
 	Project,
 	ProjectContent,
@@ -177,7 +179,8 @@ export async function createAiVideoProject(): Promise<void> {
 
 			if (backgroundVideoAsset) {
 				await backgroundVideoAsset.ensureDurationLoaded();
-				await backgroundVideoAsset.addToTimeline(true, false, true);
+				if (globalState.currentProject !== project) return;
+				await backgroundVideoAsset.addToProjectTimeline(project, true, false);
 			}
 		}
 
@@ -215,9 +218,11 @@ export async function createAiVideoProject(): Promise<void> {
 
 		if (addedAsset) {
 			await addedAsset.ensureDurationLoaded();
-			await addedAsset.addToTimeline(false, true);
+			if (globalState.currentProject !== project) return;
+			await addedAsset.addToProjectTimeline(project, false, true);
 		}
 
+		if (globalState.currentProject !== project) return;
 		const backgroundVideoClip = globalState.getVideoTrack.clips.find(
 			(clip) => (clip as AssetClip).assetId === backgroundVideoAssetId
 		) as AssetClip | undefined;
@@ -225,7 +230,7 @@ export async function createAiVideoProject(): Promise<void> {
 		if (backgroundVideoClip) {
 			backgroundVideoClip.loopUntilAudioEnd = true;
 			backgroundVideoClip.setEndTime(
-				globalState.currentProject!.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms
+				project.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms
 			);
 		}
 
@@ -235,45 +240,16 @@ export async function createAiVideoProject(): Promise<void> {
 		analyticsStage = 'segmentation';
 		setStatus(get(LL).aiVideo.generatingSubtitles());
 		const segmentationSettings = globalState.settings?.autoSegmentationSettings;
-		const useLocalUniversalAligner =
-			segmentationSettings?.mode === 'local' &&
-			segmentationSettings.localAsrMode === 'multi_aligner';
+		if (globalState.currentProject !== project) return;
 		const segResult = await runAutoSegmentation(
-			useLocalUniversalAligner
-				? {
-						minSilenceMs: segmentationSettings.minSilenceMs,
-						minSpeechMs: segmentationSettings.minSpeechMs,
-						padMs: segmentationSettings.padMs,
-						localAsrMode: segmentationSettings.localAsrMode,
-						multiAlignerModel: segmentationSettings.multiAlignerModel,
-						cloudModel: segmentationSettings.cloudModel,
-						device: segmentationSettings.device,
-						riwayah: segmentationSettings.riwayah,
-						hfToken: segmentationSettings.hfToken,
-						allowCloudFallback: false,
-						includeWbwTimestamps: segmentationSettings.includeWbwTimestamps,
-						fillBySilence: segmentationSettings.fillBySilence,
-						extendBeforeSilence: segmentationSettings.extendBeforeSilence,
-						extendBeforeSilenceMs: segmentationSettings.extendBeforeSilenceMs
-					}
-				: {
-						minSilenceMs: segmentationSettings?.minSilenceMs,
-						minSpeechMs: segmentationSettings?.minSpeechMs,
-						padMs: segmentationSettings?.padMs,
-						localAsrMode: 'multi_aligner',
-						cloudModel: segmentationSettings?.cloudModel,
-						device: segmentationSettings?.device,
-						riwayah: segmentationSettings?.riwayah,
-						includeWbwTimestamps: segmentationSettings?.includeWbwTimestamps,
-						fillBySilence: segmentationSettings?.fillBySilence,
-						extendBeforeSilence: segmentationSettings?.extendBeforeSilence,
-						extendBeforeSilenceMs: segmentationSettings?.extendBeforeSilenceMs
-					},
-			useLocalUniversalAligner ? 'local' : 'api'
+			segmentationSettings ?? {},
+			segmentationSettings?.mode ?? 'api'
 		);
+		if (!segResult || segResult.status === 'cancelled' || globalState.currentProject !== project)
+			return;
 		console.log('[AiVideo] Segmentation result:', segResult);
 
-		if (segResult && segResult.status === 'failed') {
+		if (segResult.status === 'failed') {
 			toast.error(get(LL).aiVideo.subtitlesFailed({ message: segResult.message }));
 			await project.save();
 			return;
@@ -283,6 +259,7 @@ export async function createAiVideoProject(): Promise<void> {
 
 		// ── 5. Translation + AI Trimming ──
 		analyticsStage = 'translation';
+		if (globalState.currentProject !== project) return;
 		if (snapshot.translation) {
 			await addTranslationAndTrim(project, content, snapshot.translation, setStatus);
 		} else {
@@ -290,6 +267,7 @@ export async function createAiVideoProject(): Promise<void> {
 		}
 
 		analyticsStage = 'finalization';
+		if (globalState.currentProject !== project) return;
 		setStatus(get(LL).aiVideo.finalizingProject());
 		toast.success(get(LL).aiVideo.projectReady());
 		analyticsCompleted = true;
@@ -411,15 +389,20 @@ async function addTranslationAndTrim(
 	console.log('[AiVideo] Adding translation:', translation.name, translation.author);
 
 	const pt = content.projectTranslation;
-	const downloadedTranslations = await pt.getAllProjectSubtitlesTranslations(translation);
+	const isCurrent = projectTask(project);
+	const downloadedTranslations = await pt.getAllProjectSubtitlesTranslationsForProject(
+		project,
+		translation
+	);
 	console.log(
 		'[AiVideo] Downloaded translations count:',
 		Object.keys(downloadedTranslations).length
 	);
 
-	await pt.addTranslation(translation, downloadedTranslations);
+	if (!isCurrent() || !(await pt.addTranslation(translation, downloadedTranslations))) return;
 	await project.save();
 
+	if (globalState.currentProject !== project) return;
 	const aiSettings = globalState.settings?.aiTranslationSettings;
 	console.log(
 		'[AiVideo] AI settings available:',
@@ -434,7 +417,7 @@ async function addTranslationAndTrim(
 
 	setStatus(get(LL).aiVideo.trimmingWithAI());
 	try {
-		const candidates = buildAdvancedTrimVerseCandidates(translation, false);
+		const candidates = buildAdvancedTrimVerseCandidates(translation, false, project);
 		console.log('[AiVideo] Trim candidates:', candidates.length);
 
 		if (candidates.length === 0) {
@@ -452,6 +435,8 @@ async function addTranslationAndTrim(
 
 		for (let i = 0; i < batches.length; i++) {
 			const batch = batches[i];
+			const canApply = projectTask(project);
+			if (!canApply()) return;
 			setStatus(`Trimming translations with AI... (batch ${i + 1}/${batches.length})`);
 
 			console.log(
@@ -477,7 +462,10 @@ async function addTranslationAndTrim(
 					errors: validation.errors
 				});
 
-				const applyReport = applyAdvancedTrimValidationSuccess(translation, validation.validVerses);
+				if (!canApply()) return;
+				const applyReport = getProjectSession(project).history.track('trim translations', () =>
+					applyAdvancedTrimValidationSuccess(translation, validation.validVerses, project)
+				);
 				console.log(`[AiVideo] Trim batch ${i + 1} applied:`, applyReport);
 
 				trimmedSegments += applyReport.appliedSegments;

@@ -1,6 +1,8 @@
+import type { Project } from '$lib/classes/Project';
 import { invoke } from '@tauri-apps/api/core';
 import type {
 	RealignWindow,
+	SegmentationInput,
 	SegmentationResponse,
 	SegmentationRiwayah,
 	SegmentationSegment
@@ -9,6 +11,8 @@ import { getAutoSegmentationAudioInfo, getAutoSegmentationAudioClips } from './a
 import { normalizeMfaSegments } from './parsing';
 import { Quran } from '$lib/classes/Quran';
 import { parseVerseRef } from './verse-ref';
+
+type AudioSource = Project | Pick<SegmentationInput, 'audioPath' | 'audioClips'>;
 
 /**
  * Récupère les timestamps MFA pour une session cloud existante.
@@ -34,28 +38,35 @@ export async function getSegmentationMfaTimestampsSession(
  * @param {SegmentationSegment[]} segments Segments à enrichir.
  * @param {RealignWindow} [window] Fenêtre temporelle à traiter.
  * @param {number} [audioLaneIndex=0] Index de la sous-piste audio sélectionnée.
+ * @param {SegmentationRiwayah} [riwayah] Lecture sélectionnée.
+ * @param {AudioSource} [source] Projet ou sélection audio capturée.
  * @returns {Promise<SegmentationResponse>} Réponse MFA normalisée.
  */
 export async function getSegmentationMfaTimestampsDirect(
 	segments: SegmentationSegment[],
 	window?: RealignWindow,
 	audioLaneIndex: number = 0,
-	riwayah?: SegmentationRiwayah
+	riwayah?: SegmentationRiwayah,
+	source?: AudioSource
 ): Promise<SegmentationResponse> {
-	const audioInfo = getAutoSegmentationAudioInfo(undefined, audioLaneIndex);
-	const audioClips = getAutoSegmentationAudioClips(undefined, audioLaneIndex);
-	if (!audioInfo || audioClips.length === 0) {
+	const audio =
+		source && 'audioPath' in source
+			? source
+			: {
+					audioPath: getAutoSegmentationAudioInfo(source, audioLaneIndex)?.filePath,
+					audioClips: getAutoSegmentationAudioClips(source, audioLaneIndex).map((clip) => ({
+						path: clip.filePath,
+						startMs: clip.startMs,
+						endMs: clip.endMs,
+						sourceStartMs: clip.sourceStartMs
+					}))
+				};
+	if (!audio.audioPath || !audio.audioClips.length) {
 		throw new Error('No audio clip found in the project.');
 	}
-
 	return (await invoke('get_segmentation_mfa_timestamps_direct', {
-		audioPath: audioInfo.filePath,
-		audioClips: audioClips.map((clip) => ({
-			path: clip.filePath,
-			startMs: clip.startMs,
-			endMs: clip.endMs,
-			sourceStartMs: clip.sourceStartMs
-		})),
+		audioPath: audio.audioPath,
+		audioClips: audio.audioClips,
 		segments,
 		granularity: 'words',
 		riwayah,
@@ -70,13 +81,18 @@ export async function getSegmentationMfaTimestampsDirect(
  * @param {SegmentationResponse} response Réponse brute ou partiellement enrichie.
  * @param {RealignWindow} [window] Fenêtre temporelle à traiter.
  * @param {number} [audioLaneIndex=0] Index de la sous-piste audio sélectionnée.
+ * @param {SegmentationRiwayah} [riwayah] Lecture sélectionnée.
+ * @param {AudioSource} [source] Projet ou sélection audio capturée.
+ * @param {() => boolean} [isCurrent] Validité de la tâche en cas de réessai.
  * @returns {Promise<SegmentationResponse>} Réponse avec mots MFA si disponibles.
  */
 export async function enrichSegmentationResponseWithWordTimestamps(
 	response: SegmentationResponse,
 	window?: RealignWindow,
 	audioLaneIndex: number = 0,
-	riwayah?: SegmentationRiwayah
+	riwayah?: SegmentationRiwayah,
+	source?: AudioSource,
+	isCurrent?: () => boolean
 ): Promise<SegmentationResponse> {
 	const segments = response.segments ?? [];
 	if (segments.length === 0) return response;
@@ -94,21 +110,25 @@ export async function enrichSegmentationResponseWithWordTimestamps(
 					'[AutoSegmentation] MFA session enrichment failed, falling back to direct MFA:',
 					error
 				);
+				if (isCurrent && !isCurrent()) return response;
 				mfaSource = 'direct';
 				mfaResponse = await getSegmentationMfaTimestampsDirect(
 					segments,
 					window,
 					audioLaneIndex,
-					riwayah
+					riwayah,
+					source
 				);
 			}
 		} else {
+			if (isCurrent && !isCurrent()) return response;
 			mfaSource = 'direct';
 			mfaResponse = await getSegmentationMfaTimestampsDirect(
 				segments,
 				window,
 				audioLaneIndex,
-				riwayah
+				riwayah,
+				source
 			);
 		}
 

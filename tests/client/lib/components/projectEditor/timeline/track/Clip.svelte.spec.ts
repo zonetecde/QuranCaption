@@ -178,6 +178,14 @@ it('groups touch movement into one undo and ignores unrelated pointers and taps'
 	expect(ProjectHistoryManager.undo()).toBe(false);
 	expect(ProjectHistoryManager.redo()).toBe(true);
 	expect(globalState.getVideoTrack.clips[0].startTime).toBe(1150);
+
+	element.dispatchEvent(new PointerEvent('pointerdown', { ...touch, clientX: 100 }));
+	document.dispatchEvent(new PointerEvent('pointermove', { ...touch, clientX: 180 }));
+	expect(clip.startTime).toBe(1230);
+	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+	expect(clip.startTime).toBe(1150);
+	expect(ProjectHistoryManager.undo()).toBe(true);
+	expect(clip.startTime).toBe(1000);
 });
 
 it('keeps the mounted timeline, the zoom anchor, playhead and selection across layouts', async () => {

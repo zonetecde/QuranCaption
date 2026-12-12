@@ -1,3 +1,4 @@
+import { projectTask } from '../providers/projectTask';
 import { globalState } from '$lib/runes/main.svelte';
 import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes';
 import type { RealignWindow, SegmentationSegment } from './types';
@@ -232,6 +233,9 @@ export async function computeWbwTimestampsForClipsSliced(
 ): Promise<{ enriched: number; total: number }> {
 	if (clips.length === 0) return { enriched: 0, total: 0 };
 
+	const project = globalState.currentProject;
+	if (!project) return { enriched: 0, total: clips.length };
+	const isCurrent = projectTask(project);
 	const window = opts.window && opts.window.endMs > opts.window.startMs ? opts.window : undefined;
 	const baseS = window ? window.startMs / 1000 : 0;
 
@@ -286,8 +290,11 @@ export async function computeWbwTimestampsForClipsSliced(
 		{ segments: requestSegments },
 		window,
 		0,
-		globalState.getSubtitlesEditorState.segmentationContext.riwayah ?? undefined
+		project.content.segmentationContext.riwayah ?? undefined,
+		project,
+		isCurrent
 	);
+	if (!isCurrent()) return { enriched: 0, total: clips.length };
 	const enrichedSegments = response.segments ?? [];
 
 	let enriched = 0;
@@ -338,8 +345,7 @@ export async function computeWbwTimestampsForClipsSliced(
 				enriched += 1;
 			}
 		});
+		if (enriched > 0) refreshSegmentationContextFromTrack(true, project);
 	});
-
-	if (enriched > 0) refreshSegmentationContextFromTrack(true);
 	return { enriched, total: clips.length };
 }

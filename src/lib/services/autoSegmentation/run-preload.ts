@@ -1,3 +1,4 @@
+import { projectTask } from '../providers/projectTask';
 import { parseImportedSegmentationJson } from './parsing';
 import { applySegmentationResponseToProject } from './apply-segmentation';
 import {
@@ -68,6 +69,9 @@ async function applyPreloadSegmentsToProjectCore(
 	payload: string | unknown,
 	options: ApplyPreloadOptions = {}
 ): Promise<AutoSegmentationResult | null> {
+	const project = globalState.currentProject;
+	if (!project) return { status: 'cancelled' };
+	const isCurrent = projectTask(project);
 	const fillBySilence: boolean = options.fillBySilence ?? true;
 	const extendBeforeSilence: boolean = options.extendBeforeSilence ?? false;
 	const extendBeforeSilenceMs: number = options.extendBeforeSilenceMs ?? 0;
@@ -88,7 +92,7 @@ async function applyPreloadSegmentsToProjectCore(
 			'There are already subtitles in this project. This process will override them. Continue?',
 			true
 		);
-		if (!confirmOverwrite) return { status: 'cancelled' };
+		if (!confirmOverwrite || !isCurrent()) return { status: 'cancelled' };
 	}
 
 	try {
@@ -106,7 +110,6 @@ async function applyPreloadSegmentsToProjectCore(
 			fillBySilence,
 			extendBeforeSilence,
 			extendBeforeSilenceMs,
-			fallbackToCloud: false,
 			cloudGpuFallbackToCpu: false,
 			requestedMode: 'api',
 			effectiveMode: 'api',
@@ -116,7 +119,8 @@ async function applyPreloadSegmentsToProjectCore(
 			),
 			modelName: null,
 			device: null,
-			payloadForLog: payload
+			project,
+			isCurrent
 		});
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);

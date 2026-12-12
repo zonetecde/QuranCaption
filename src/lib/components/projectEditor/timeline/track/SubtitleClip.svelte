@@ -262,8 +262,10 @@
 			event.stopPropagation();
 		}
 
-		const result = await pickImageFile(globalState.currentProject!.detail.id);
-		if (!result) return;
+		const project = globalState.currentProject;
+		if (!project) return;
+		const result = await pickImageFile(project.detail.id);
+		if (!result || project !== globalState.currentProject) return;
 
 		clip.setAssociatedImagePath(result);
 		globalState.updateVideoPreviewUI();

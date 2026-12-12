@@ -4,7 +4,7 @@
 	import { Edition } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { AnalyticsService } from '$lib/services/AnalyticsService';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { projectTask } from '$lib/services/providers/projectTask';
 	import {
 		QdcTranslationService,
 		type QdcAvailableTranslationsMap,
@@ -18,6 +18,8 @@
 	import { get } from 'svelte/store';
 
 	let { close } = $props();
+	const project = globalState.currentProject!;
+	const isCurrent = projectTask(project);
 	let selectedTranslations: Edition[] = $state([]);
 	let searchQuery: string = $state('');
 	let translationPreviews: Record<string, Record<string, string>> = $state({});
@@ -58,12 +60,15 @@
 		isLoadingPreview = true;
 		try {
 			const preview =
-				await globalState.currentProject!.content.projectTranslation.getAllProjectSubtitlesTranslations(
-					translation
+				await project.content.projectTranslation.getAllProjectSubtitlesTranslationsForProject(
+					project,
+					translation,
+					undefined,
+					{ isCurrent }
 				);
 			translationPreviews[translation.name] = preview;
 		} catch (_error) {
-			translationPreviews[translation.name] = {};
+			delete translationPreviews[translation.name];
 		}
 		isLoadingPreview = false;
 	}
@@ -134,22 +139,23 @@
 	async function addTranslationButtonClick() {
 		if (selectedTranslations.length > 0) {
 			try {
-				// Add all selected translations to the project in a single operation
-				for (const translation of selectedTranslations) {
-					const preview = translationPreviews[translation.name] || {};
-					const added = await ProjectHistoryManager.trackAsync('add translation', async () =>
-						globalState.currentProject?.content.projectTranslation.addTranslation(
-							translation,
-							preview
-						)
+				if (
+					!isCurrent() ||
+					selectedTranslations.some((translation) => !translationPreviews[translation.name])
+				) {
+					toast.error(get(LL).translations.failedToAddTranslations());
+					return;
+				}
+				const added = await project.content.projectTranslation.addEditions(
+					selectedTranslations,
+					translationPreviews
+				);
+				for (const translation of added) {
+					AnalyticsService.trackTranslationAdded(
+						activeTranslationsTab === 'quran-api' ? 'quran_api' : 'qdc',
+						translation.language,
+						translation.key
 					);
-					if (added) {
-						AnalyticsService.trackTranslationAdded(
-							activeTranslationsTab === 'quran-api' ? 'quran_api' : 'qdc',
-							translation.language,
-							translation.key
-						);
-					}
 				}
 				close();
 			} catch (error) {
@@ -179,7 +185,7 @@
 				filters: [{ name: 'Text', extensions: ['txt'] }]
 			});
 
-			if (!selection || Array.isArray(selection)) return;
+			if (!selection || Array.isArray(selection) || !isCurrent()) return;
 
 			const quranSubtitles = globalState.getSubtitleClips.filter(
 				(subtitle) => subtitle.surah > 0 && subtitle.verse > 0
@@ -253,7 +259,8 @@
 				''
 			);
 
-			const added = await globalState.currentProject?.content.projectTranslation.addTranslation(
+			if (!isCurrent()) return;
+			const added = await project.content.projectTranslation.addTranslation(
 				edition,
 				downloadedTranslations
 			);
@@ -310,18 +317,24 @@
 </script>
 
 <div
-	use:androidBackButton={() => { if (!isImportingTxt) close(); }}
+	use:androidBackButton={() => {
+		if (!isImportingTxt) close();
+	}}
 	class="add-translation bg-secondary border-color border rounded-2xl w-[800px] h-[700px] max-w-full max-h-full shadow-2xl shadow-black flex flex-col relative overflow-hidden"
 >
 	<!-- Header with gradient background -->
-	<div class="bg-gradient-to-r from-accent to-bg-accent px-6 py-4 max-lg:px-3 max-lg:py-2 border-b border-color">
+	<div
+		class="bg-gradient-to-r from-accent to-bg-accent px-6 py-4 max-lg:px-3 max-lg:py-2 border-b border-color"
+	>
 		<div class="flex items-center justify-between">
 			<div class="flex items-center gap-3">
 				<div class="w-8 h-8 bg-accent-primary rounded-full flex items-center justify-center">
 					<span class="material-icons text-black text-lg">translate</span>
 				</div>
 				<div>
-					<h2 class="text-xl max-lg:text-base font-bold text-primary">{$LL.translations.addTranslationHeading()}</h2>
+					<h2 class="text-xl max-lg:text-base font-bold text-primary">
+						{$LL.translations.addTranslationHeading()}
+					</h2>
 					<p class="text-sm text-thirdly max-lg:hidden">
 						{$LL.editor.chooseLanguageAndTranslation()}
 					</p>
@@ -383,9 +396,13 @@
 			<div class="recent mt-3 flex items-start gap-3 max-lg:mt-1 max-lg:items-center">
 				<div class="flex shrink-0 items-center gap-2 pt-1">
 					<span class="material-icons text-accent-primary text-sm">history</span>
-					<span class="text-sm font-medium text-primary max-lg:sr-only">{$LL.editor.recentTranslations()}</span>
+					<span class="text-sm font-medium text-primary max-lg:sr-only"
+						>{$LL.editor.recentTranslations()}</span
+					>
 				</div>
-				<div class="flex flex-1 flex-wrap justify-end gap-2 max-lg:flex-nowrap max-lg:justify-start max-lg:overflow-x-auto max-lg:whitespace-nowrap">
+				<div
+					class="flex flex-1 flex-wrap justify-end gap-2 max-lg:flex-nowrap max-lg:justify-start max-lg:overflow-x-auto max-lg:whitespace-nowrap"
+				>
 					{#each recentTranslations.slice(0, 8) as translation (translation.key)}
 						{@const isSelected = isTranslationSelected(translation)}
 						{@const isQdcTranslation = QdcTranslationService.isQdcEdition(translation)}
@@ -424,7 +441,9 @@
 			<!-- Two column layout: Selection + Preview -->
 			<div class="h-full flex max-lg:flex-col max-lg:overflow-y-auto">
 				<!-- Left column: Selection -->
-				<div class="w-1/2 max-lg:w-full max-lg:overflow-visible max-lg:shrink-0 border-e border-color overflow-y-auto px-6 py-4 max-lg:px-3 max-lg:py-2">
+				<div
+					class="w-1/2 max-lg:w-full max-lg:overflow-visible max-lg:shrink-0 border-e border-color overflow-y-auto px-6 py-4 max-lg:px-3 max-lg:py-2"
+				>
 					<div class="mb-4">
 						<h3 class="text-lg font-semibold text-primary mb-2">
 							{$LL.translations.availableTranslations()}
@@ -579,7 +598,9 @@
 				</div>
 
 				<!-- Right column: Preview -->
-				<div class="w-1/2 max-lg:w-full max-lg:overflow-visible max-lg:shrink-0 overflow-y-auto px-6 py-4 max-lg:px-3 max-lg:py-2">
+				<div
+					class="w-1/2 max-lg:w-full max-lg:overflow-visible max-lg:shrink-0 overflow-y-auto px-6 py-4 max-lg:px-3 max-lg:py-2"
+				>
 					<div class="mb-4">
 						<h3 class="text-lg font-semibold text-primary mb-2">
 							{$LL.editor.translationPreviews()}
@@ -923,7 +944,11 @@
 			</div>
 
 			<div class="flex gap-3">
-				<button class="btn px-6 max-lg:px-3 py-2.5 font-medium" onclick={close} disabled={isImportingTxt}>
+				<button
+					class="btn px-6 max-lg:px-3 py-2.5 font-medium"
+					onclick={close}
+					disabled={isImportingTxt}
+				>
 					{$LL.common.cancel()}
 				</button>
 				<button
@@ -945,7 +970,8 @@
 			container-type: size;
 		}
 		@container (height < 32rem) {
-			.recent, .selection-summary {
+			.recent,
+			.selection-summary {
 				display: none;
 			}
 		}

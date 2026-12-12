@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { projectTask } from '$lib/services/providers/projectTask';
 	import { ManualAiSession } from '$lib/services/ManualAiSession.svelte';
 	import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -218,24 +219,20 @@
 		let blockingFailure = false;
 		let successfullyCheckedSegments = 0;
 		resetRunState();
+		const sourceProject = globalState.currentProject;
+		if (!sourceProject) return;
+		const isCurrent = projectTask(sourceProject);
 		isRunning = true;
 
 		let manualResponses: Awaited<ReturnType<ManualAiSession['prepareBatches']>> | undefined;
 		if (manualMode) {
-			const sourceProject = globalState.currentProject;
 			try {
 				manualResponses = await session.prepareBatches(
 					'translation_review',
 					runBatches,
 					validateAiTranslationReviewBatchResult,
-					/**
-					 * Capture le contenu source sans les états de lecture ou de configuration.
-					 * @returns {string} Contenu sérialisé, ou chaîne vide si le projet a changé.
-					 */
-					() =>
-						globalState.currentProject === sourceProject
-							? JSON.stringify(sourceProject?.content.toJSON())
-							: ''
+					/** @returns {string} Validité de la révision de départ. */
+					() => String(isCurrent())
 				);
 			} catch (error) {
 				isRunning = false;
@@ -318,13 +315,14 @@
 					completedBatches++;
 				}
 			},
-			() => blockingFailure
+			() => blockingFailure || !isCurrent()
 		);
 
 		try {
+			if (!isCurrent()) return;
 			markedSegments = applyAiTranslationReviewIssues(issues);
 			globalState.getTranslationsState.checkOnlyFilters(['to review']);
-			await globalState.currentProject?.save(false);
+			await sourceProject.save(false);
 		} catch (error) {
 			reportLines.push(error instanceof Error ? error.message : String(error));
 		} finally {

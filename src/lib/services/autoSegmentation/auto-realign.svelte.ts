@@ -83,12 +83,12 @@ function resolveLiveClips(clips: SubtitleClip[]): SubtitleClip[] {
 	if (!globalState.currentProject) return [];
 	const track = globalState.getSubtitleTrack;
 	if (!track) return [];
-	const present = new Set(track.clips.map((clip) => clip.id));
+	const present = new Set(track.clips);
 	const seen = new Set<number>();
 	const out: SubtitleClip[] = [];
 	for (const clip of clips) {
 		if (!(clip instanceof SubtitleClip)) continue;
-		if (!present.has(clip.id) || seen.has(clip.id)) continue;
+		if (!present.has(clip) || seen.has(clip.id)) continue;
 		seen.add(clip.id);
 		out.push(clip);
 	}
@@ -153,7 +153,12 @@ export function scheduleWbwRealign(
 ): void {
 	void opts.reason; // Conservé pour un éventuel réglage par origine ; même comportement aujourd'hui.
 
-	const eligible = resolveLiveClips(clips).filter((clip) => !clip.wbwTimestampsManuallyEdited);
+	const project = globalState.currentProject;
+	// Un ajustement de bord ne vaut pas consentement à un envoi après une segmentation locale.
+	if (!project || project.content.segmentationContext.source === 'local') return;
+	const eligible = resolveLiveClips(clips).filter(
+		(clip) => !clip.wbwTimestampsManuallyEdited && clip.alignmentMetadata?.source !== 'local'
+	);
 	if (eligible.length === 0) return;
 	// Rien à aligner s'il n'y a pas d'audio sur la timeline.
 	if (getAutoSegmentationAudioClips().length === 0) return;
@@ -174,6 +179,11 @@ export function scheduleWbwRealign(
 
 	const key = [...clipIds].sort((left, right) => left - right).join(',');
 	const timer = setTimeout(() => {
+		if (globalState.currentProject !== project) {
+			pendingGroups.delete(key);
+			for (const id of clipIds) delete statusByClipId[id];
+			return;
+		}
 		void runRealign(key, clipIds);
 	}, AUTO_REALIGN_DEBOUNCE_MS);
 	pendingGroups.set(key, { timer, clipIds });
@@ -200,6 +210,7 @@ async function runRealign(key: string, clipIds: Set<number>): Promise<void> {
 
 	const window = computeRealignWindow(clips);
 
+	let running = true;
 	let watchdog: ReturnType<typeof setTimeout> | undefined;
 	try {
 		// Garde-fou : si l'appel MFA ne se résout jamais (serveur bloqué), on abandonne le passage
@@ -214,7 +225,7 @@ async function runRealign(key: string, clipIds: Set<number>): Promise<void> {
 			computeWbwTimestampsForClipsSliced(clips, {
 				window,
 				// « Dernier gagne » par clip : on n'écrit pas un clip réédité depuis le début du passage.
-				shouldCommit: (clip) => clipGeneration.get(clip.id) === genAtStart.get(clip.id)
+				shouldCommit: (clip) => running && clipGeneration.get(clip.id) === genAtStart.get(clip.id)
 			}),
 			timeout
 		]);
@@ -222,6 +233,7 @@ async function runRealign(key: string, clipIds: Set<number>): Promise<void> {
 		// Repli silencieux : pas de toast, le clip garde son état post-édition.
 		console.warn('[AutoRealign] re-MFA failed (silent fallback):', error);
 	} finally {
+		running = false;
 		if (watchdog !== undefined) clearTimeout(watchdog);
 		clearStatusIfUnchanged(clipIds, genAtStart);
 	}

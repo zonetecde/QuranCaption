@@ -1,3 +1,4 @@
+import { runAutoSegmentationForProject } from '$lib/services/autoSegmentation/run-segmentation';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	Category,
@@ -121,6 +122,59 @@ describe('importing consecutive aligner JSON files', () => {
 		vi.restoreAllMocks();
 	});
 
+	it('applies a fake local provider without remote enrichment and restores the original on undo', async () => {
+		const project = globalState.currentProject!;
+		const original = globalState.getSubtitleTrack.clips[0];
+		const onProgress = vi.fn();
+		const api = vi.fn();
+		const local = vi.fn(async () => ({ segments: [{ ...payload.segments[0], words: [] }] }));
+		const result = await runAutoSegmentationForProject(
+			project,
+			{ includeWbwTimestamps: true },
+			'local',
+			{
+				providers: { local, api },
+				onProgress
+			}
+		);
+		expect(result?.status).toBe('completed');
+		expect(local).toHaveBeenCalledOnce();
+		expect(api).not.toHaveBeenCalled();
+		expect(onProgress.mock.calls.flat()).toEqual([0, 100]);
+		expect(project.content.segmentationContext.source).toBe('local');
+		expect(globalState.getSubtitleTrack.clips).not.toContain(original);
+		await ProjectHistoryManager.undo();
+		expect(globalState.getSubtitleTrack.clips).toEqual([original]);
+		expect(project.content.segmentationContext.source).not.toBe('local');
+	});
+
+	it.each(['abort', 'edit', 'switch'])(
+		'discards late provider responses after %s',
+		async (action) => {
+			const project = globalState.currentProject!;
+			const track = globalState.getSubtitleTrack;
+			const original = track.clips[0];
+			const controller = new AbortController();
+			const local = vi.fn(async () => {
+				if (action === 'abort') controller.abort();
+				else if (action === 'edit')
+					ProjectHistoryManager.track('edit', () => {
+						original.endTime -= 50;
+					});
+				else globalState.currentProject = createProject();
+				return payload;
+			});
+			const result = await runAutoSegmentationForProject(project, {}, 'local', {
+				providers: { local },
+				signal: controller.signal
+			});
+			expect(local).toHaveBeenCalledOnce();
+			expect(result?.status).toBe('cancelled');
+			expect(track.clips).toEqual([original]);
+			expect(globalState.getSubtitleTrack.clips).toHaveLength(1);
+		}
+	);
+
 	it('keeps existing clips and shifts new clips, initial silence and WBW metadata together', async () => {
 		const project = globalState.currentProject!;
 		const original = globalState.getSubtitleTrack.clips[0];
@@ -140,7 +194,7 @@ describe('importing consecutive aligner JSON files', () => {
 			endTime: 8000,
 			alignmentMetadata: { timeFrom: 6, timeTo: 8, words: payload.segments[0].words }
 		});
-		expect(project.projectEditorState.subtitlesEditor.segmentationContext).toMatchObject({
+		expect(project.content.segmentationContext).toMatchObject({
 			audioId: null,
 			alignedSegments: [
 				expect.objectContaining({ clipId: original.id, startMs: 0, endMs: 4999 }),

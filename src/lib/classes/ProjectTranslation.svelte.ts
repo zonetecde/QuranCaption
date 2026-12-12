@@ -1,23 +1,24 @@
 import { globalState } from '$lib/runes/main.svelte';
-import { canonicalizePredefinedSubtitleType } from './Clip.svelte';
 import type { Edition } from './Edition';
 import type { Project } from './Project';
 import { TrackType } from './enums';
-import { PredefinedSubtitleClip, SubtitleClip } from './Clip.svelte';
+import {
+	canonicalizePredefinedSubtitleType,
+	PredefinedSubtitleClip,
+	SubtitleClip
+} from './Clip.svelte';
 import { SerializableBase } from './misc/SerializableBase';
 import { PredefinedSubtitleTranslation, VerseTranslation } from './Translation.svelte';
 import ModalManager from '$lib/components/modals/ModalManager';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
-import { QdcTranslationService } from '$lib/services/QdcTranslationService';
+import { fetchSurah } from '$lib/services/providers/translations';
+import { request, checkRequest, type RequestOptions } from '$lib/services/providers/request';
+import { projectTask } from '$lib/services/providers/projectTask';
+import { getProjectSession } from '$lib/editor/projectSession';
+import type { StylesData } from './videoStyles/StylesData.svelte';
 
 type TranslationEditionsResponse = Record<string, unknown>;
-type PunctuationVerseItem = [number, string];
-type SaheehVerseItem = { surah: number; ayah: number; verse: string };
-type SaheehResponse = { quran?: { 'en.sahih'?: Record<string, SaheehVerseItem> } };
-type StandardSurahVerse = { verse: number; text: string };
-type StandardSurahResponse = { chapter?: StandardSurahVerse[] };
-
 export class ProjectTranslation extends SerializableBase {
 	private TEXT_NO_TRANSLATION_AVAILABLE = 'No translation found';
 
@@ -61,9 +62,18 @@ export class ProjectTranslation extends SerializableBase {
 	 * @param surah Le numéro de la sourate
 	 * @param verse Le numéro du verset
 	 * @param edition L'édition de traduction à utiliser
+	 * @param {typeof fetchSurah} provider Adaptateur de téléchargement.
+	 * @param {RequestOptions} options Progression et validité de la demande.
 	 * @returns La traduction ou 'No translation found' si non trouvée
 	 */
-	async downloadVerseTranslation(edition: Edition, surah: number, verse: number): Promise<string> {
+	async downloadVerseTranslation(
+		edition: Edition,
+		surah: number,
+		verse: number,
+		provider = fetchSurah,
+		options: RequestOptions = {}
+	): Promise<string> {
+		checkRequest(options);
 		// Regarde si la traduction est déjà dans le cache
 		const cacheKey = `${edition.name}_${surah}_${verse}`;
 		const cached = globalState.caches.get(cacheKey);
@@ -73,7 +83,7 @@ export class ProjectTranslation extends SerializableBase {
 		if (!edition) return this.TEXT_NO_TRANSLATION_AVAILABLE;
 
 		// Load les traductions de toute la sourate si pas déjà chargée
-		await this.loadSurahTranslation(edition, surah);
+		await this.loadSurahTranslation(edition, surah, provider, options);
 
 		// Construit l'URL de la traduction
 		const cachedAfterLoad = globalState.caches.get(cacheKey);
@@ -83,7 +93,12 @@ export class ProjectTranslation extends SerializableBase {
 	/**
 	 * Load la traduction de tout les versets d'une sourate pour une édition donnée
 	 */
-	private async loadSurahTranslation(edition: Edition, surah: number): Promise<void> {
+	private async loadSurahTranslation(
+		edition: Edition,
+		surah: number,
+		provider: typeof fetchSurah,
+		options: RequestOptions
+	): Promise<void> {
 		// Check if we already have some verses from this surah cached
 		const surahCacheKey = `${edition.name}_${surah}_loaded`;
 		if (globalState.caches.has(surahCacheKey)) {
@@ -91,10 +106,8 @@ export class ProjectTranslation extends SerializableBase {
 		}
 
 		try {
-			const verses = QdcTranslationService.isQdcEdition(edition)
-				? await QdcTranslationService.getSurahTranslationVerses(edition, surah)
-				: await this.loadLegacySurahTranslation(edition, surah);
-
+			const verses = await request(provider, { edition, surah }, options);
+			if (!verses.length) return;
 			// Cache all verses from the surah
 			for (const verseData of verses) {
 				const cacheKey = `${edition.name}_${surah}_${verseData.verse}`;
@@ -105,90 +118,8 @@ export class ProjectTranslation extends SerializableBase {
 			// Mark this surah as loaded
 			globalState.caches.set(surahCacheKey, 'loaded');
 		} catch (error) {
+			if (error instanceof Error && error.name === 'AbortError') throw error;
 			console.error('Error loading surah translation:', error);
-		}
-	}
-
-	/**
-	 * Charge la traduction d'une sourate
-	 */
-	private async loadLegacySurahTranslation(
-		edition: Edition,
-		surah: number
-	): Promise<Array<{ verse: number; text: string }>> {
-		// Build URL for the entire surah
-		const url = this.buildSurahUrl(edition, surah);
-		const response = await fetch(url);
-
-		if (!response.ok) {
-			return [];
-		}
-
-		const data = await response.json();
-		return this.extractSurahFromResponse(data, surah, edition);
-	}
-
-	/**
-	 * Build URL for entire surah translation
-	 */
-	private buildSurahUrl(edition: Edition, surah: number): string {
-		// Si l'édition fait partie des 5 traductions prises via une autre API (pour les poncutations en fin de verset)
-		if (edition.comments === 'Ponctuation') {
-			return edition.link.replace('{chapter}', surah.toString());
-		}
-
-		// Si l'édition fait partie d'une demande spéciale (saheeh international)
-		if (edition.comments === 'Saheeh International') {
-			return edition.link;
-		}
-
-		// Pour les éditions normales, on prend juste la sourate complète
-		const baseUrl = edition.link.replace('.json', '');
-		return `${baseUrl}/${surah}.json`;
-	}
-
-	/**
-	 * Extract all verses from a surah response
-	 */
-	private extractSurahFromResponse(
-		data: unknown,
-		surah: number,
-		edition: Edition
-	): Array<{ verse: number; text: string }> {
-		if (edition.comments === 'Ponctuation') {
-			// Format: array with verse index as key
-			const verses = [];
-			const punctuationData = Array.isArray(data)
-				? (data as Array<PunctuationVerseItem | undefined>)
-				: [];
-			for (let i = 1; i < punctuationData.length; i++) {
-				const item = punctuationData[i];
-				if (item && typeof item[1] === 'string') {
-					verses.push({ verse: i, text: item[1] });
-				}
-			}
-			return verses;
-		} else if (edition.comments === 'Saheeh International') {
-			// Format: nested object structure
-			const verses = [];
-			const saheehData = (data as SaheehResponse).quran?.['en.sahih'] ?? {};
-			for (const key in saheehData) {
-				const item = saheehData[key];
-				if (item.surah === surah) {
-					verses.push({ verse: item.ayah, text: item.verse });
-				}
-			}
-			return verses;
-		} else {
-			// Format standard: { "chapter": [{"chapter": 1, "verse": 1, "text": "..."}, ...] }
-			const standardData = data as StandardSurahResponse;
-			if (standardData.chapter && Array.isArray(standardData.chapter)) {
-				return standardData.chapter.map((item) => ({
-					verse: item.verse,
-					text: item.text
-				}));
-			}
-			return [];
 		}
 	}
 
@@ -216,23 +147,18 @@ export class ProjectTranslation extends SerializableBase {
 	}
 
 	/**
-	 * Récupère toutes les traductions des sous-titres du projet pour une édition donnée
-	 * @param edition L'édition de traduction à utiliser
-	 * @returns Un objet contenant les traductions des sous-titres
-	 */
-	async getAllProjectSubtitlesTranslations(edition: Edition) {
-		return this.getAllProjectSubtitlesTranslationsForProject(globalState.currentProject!, edition);
-	}
-
-	/**
 	 * Récupère les textes requis par une édition pour un projet explicitement fourni.
 	 * @param {Project} project Projet dont les pistes doivent être inspectées.
 	 * @param {Edition} edition Édition à télécharger.
+	 * @param {typeof fetchSurah} provider Source des versets.
+	 * @param {RequestOptions} options Progression et annulation de la tâche.
 	 * @returns {Promise<Record<string, string>>} Textes indexés par verset ou type prédéfini.
 	 */
 	async getAllProjectSubtitlesTranslationsForProject(
 		project: Project,
-		edition: Edition
+		edition: Edition,
+		provider = fetchSurah,
+		options: RequestOptions = {}
 	): Promise<Record<string, string>> {
 		// Récupère toutes les traductions des sous-titres du projet pour une traduction donnée
 		const translations: { [key: string]: string } = {};
@@ -273,9 +199,19 @@ export class ProjectTranslation extends SerializableBase {
 		}
 
 		// Télécharge les traductions pour chaque verset
+		let completed = 0;
+		const { onProgress, ...task } = options;
 		for (const verseKey of versesInProject) {
 			const [surah, verse] = verseKey.split(':').map(Number);
-			const translationText = await this.downloadVerseTranslation(edition, surah, verse);
+			const translationText = await this.downloadVerseTranslation(
+				edition,
+				surah,
+				verse,
+				provider,
+				task
+			);
+			checkRequest(task);
+			onProgress?.(Math.round((++completed * 100) / versesInProject.size));
 			translations[verseKey] = translationText;
 		}
 
@@ -292,19 +228,50 @@ export class ProjectTranslation extends SerializableBase {
 		edition: Edition,
 		downloadedTranslations: Record<string, string>
 	): Promise<boolean> {
-		// Vérifie si l'édition est déjà ajoutée
-		if (this.addedTranslationEditions.some((e) => e.name === edition.name)) {
-			const response = await ModalManager.confirmModal(
-				get(LL).translations.translationAdded({ author: edition.author })
-			);
-			if (!response) return false;
-		}
-		return this.addTranslationToProject(
-			globalState.currentProject!,
-			edition,
-			downloadedTranslations,
-			{ replaceExisting: true }
+		return (
+			(await this.addEditions([edition], { [edition.name]: downloadedTranslations })).length > 0
 		);
+	}
+
+	/**
+	 * Prépare chaque édition, puis applique la sélection en une seule annulation.
+	 * @param {Edition[]} editions Éditions demandées.
+	 * @param {Record<string, Record<string, string>>} texts Traductions par édition et verset.
+	 * @param {boolean} confirmed Remplacement déjà confirmé.
+	 * @returns {Promise<Edition[]>} Éditions effectivement ajoutées.
+	 */
+	async addEditions(
+		editions: Edition[],
+		texts: Record<string, Record<string, string>>,
+		confirmed = false
+	): Promise<Edition[]> {
+		const project = globalState.currentProject;
+		if (!project || project.content.projectTranslation !== this) return [];
+		const isCurrent = projectTask(project);
+		const prepared: { edition: Edition; styles?: StylesData }[] = [];
+		for (const edition of editions) {
+			if (
+				!confirmed &&
+				this.addedTranslationEditions.some((e) => e.name === edition.name) &&
+				!(await ModalManager.confirmModal(
+					get(LL).translations.translationAdded({ author: edition.author })
+				))
+			)
+				continue;
+			if (!isCurrent()) return [];
+			prepared.push({
+				edition,
+				styles: await project.content.videoStyle.prepareStylesForEdition(edition)
+			});
+		}
+		if (!isCurrent()) return [];
+		return getProjectSession(project).history.track('add translations', () => {
+			for (const { edition, styles } of prepared) {
+				if (styles) project.content.videoStyle.styles.push(styles);
+				this.applyEdition(project, edition, texts[edition.name]);
+			}
+			return prepared.map(({ edition }) => edition);
+		});
 	}
 
 	/**
@@ -323,9 +290,26 @@ export class ProjectTranslation extends SerializableBase {
 	): Promise<boolean> {
 		const alreadyAdded = this.addedTranslationEditions.some((item) => item.name === edition.name);
 		if (alreadyAdded && !options.replaceExisting) return false;
+		await project.content.videoStyle.addStylesForEdition(edition);
+		this.applyEdition(project, edition, downloadedTranslations);
+		return true;
+	}
+
+	/**
+	 * Affecte les textes aux clips du projet cible.
+	 * @param {Project} project Projet explicite.
+	 * @param {Edition} edition Édition sélectionnée.
+	 * @param {Record<string,string>} downloadedTranslations Textes indexés par verset.
+	 * @returns {void}
+	 */
+	private applyEdition(
+		project: Project,
+		edition: Edition,
+		downloadedTranslations: Record<string, string>
+	): void {
+		const alreadyAdded = this.addedTranslationEditions.some((item) => item.name === edition.name);
 		if (!alreadyAdded) {
-			edition.showInTranslationsEditor = true;
-			this.addedTranslationEditions.push(edition);
+			this.addedTranslationEditions.push({ ...edition, showInTranslationsEditor: true });
 		}
 		const clips = project.content.timeline.getFirstTrack(TrackType.Subtitle).clips;
 
@@ -361,10 +345,7 @@ export class ProjectTranslation extends SerializableBase {
 			);
 		}
 
-		// Ajoute les styles de traduction par défaut
-		await project.content.videoStyle.addStylesForEdition(edition);
 		this.updateProjectPercentage(project, edition);
-		return true;
 	}
 
 	/**
@@ -416,47 +397,51 @@ export class ProjectTranslation extends SerializableBase {
 	}
 
 	async resetTranslation(edition: Edition) {
+		const project = globalState.currentProject;
+		if (!project || project.content.projectTranslation !== this) return;
+		const isCurrent = projectTask(project);
 		const response = await ModalManager.confirmModal(
 			get(LL).translations.translationResetConfirm({ author: edition.author })
 		);
-
-		if (!response) return;
-
-		// Réinitialise la traduction pour l'édition donnée
-		const translations = await this.getAllProjectSubtitlesTranslations(edition);
-
-		// Supprime l'édition de la liste des traductions ajoutées
-		await this.removeTranslation(edition, true);
-
-		await this.addTranslation(edition, translations);
-
-		globalState.currentProject!.detail.updatePercentageTranslated(edition);
+		if (!response || !isCurrent()) return;
+		const translations = await this.getAllProjectSubtitlesTranslationsForProject(
+			project,
+			edition,
+			fetchSurah,
+			{ isCurrent }
+		);
+		if (isCurrent()) await this.addEditions([edition], { [edition.name]: translations }, true);
 	}
 
 	async removeTranslation(edition: Edition, force: boolean = false) {
-		if (!force) {
-			const response = await ModalManager.confirmModal(
+		const project = globalState.currentProject;
+		if (!project || project.content.projectTranslation !== this) return;
+		const isCurrent = projectTask(project);
+		if (
+			!force &&
+			!(await ModalManager.confirmModal(
 				get(LL).translations.translationRemoveConfirm({ author: edition.author })
+			))
+		)
+			return;
+		if (!isCurrent()) return;
+		getProjectSession(project).history.track('remove translation', () => {
+			this.addedTranslationEditions = this.addedTranslationEditions.filter(
+				(e) => e.name !== edition.name
 			);
 
-			if (!response) return;
-		}
-
-		this.addedTranslationEditions = this.addedTranslationEditions.filter(
-			(e) => e.name !== edition.name
-		);
-
-		// Supprime les traductions de l'édition dans tous les clips traduisibles.
-		for (const subtitle of [
-			...globalState.getSubtitleClips,
-			...globalState.getPredefinedSubtitleClips
-		]) {
-			if (subtitle.translations[edition.name]) {
-				delete subtitle.translations[edition.name];
+			// Supprime les traductions de l'édition dans tous les clips traduisibles.
+			for (const subtitle of [
+				...globalState.getSubtitleClips,
+				...globalState.getPredefinedSubtitleClips
+			]) {
+				if (subtitle.translations[edition.name]) {
+					delete subtitle.translations[edition.name];
+				}
 			}
-		}
 
-		globalState.currentProject!.detail.updatePercentageTranslated(edition);
+			project.detail.updatePercentageTranslated(edition);
+		});
 	}
 
 	/**
@@ -494,14 +479,29 @@ export class ProjectTranslation extends SerializableBase {
 	}
 
 	/**
+	 * Intègre les seuls textes préparés par la segmentation avec les clips correspondants.
+	 * @param {Project} project Projet dont la révision vient d'être vérifiée.
+	 * @returns {void}
+	 */
+	applyDownloadedVerses(project: Project): void {
+		const target = project.content.projectTranslation;
+		for (const edition of this.addedTranslationEditions) {
+			const texts = this.versesTranslations[edition.name];
+			if (texts) {
+				target.versesTranslations[edition.name] ??= {};
+				Object.assign(target.versesTranslations[edition.name], texts);
+			}
+			target.updateProjectPercentage(project, edition);
+		}
+	}
+
+	/**
 	 * Récupère une édition par son nom.
 	 * @param name Le nom de l'édition
 	 * @returns L'édition correspondante ou une erreur
 	 */
 	getEditionFromName(name: string): Edition {
-		const edition = globalState.getProjectTranslation.addedTranslationEditions.find(
-			(e) => e.name === name
-		);
+		const edition = this.addedTranslationEditions.find((e) => e.name === name);
 		if (!edition) {
 			throw new Error(`Edition not found with name: ${name}`);
 		}

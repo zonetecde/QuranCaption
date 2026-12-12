@@ -15,7 +15,9 @@ import {
 import type { VisualMergeMode } from '$lib/classes/Clip.svelte';
 import { globalState } from '$lib/runes/main.svelte';
 import { ProjectService } from '$lib/services/ProjectService';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+import { getProjectSession } from '$lib/editor/projectSession';
+import { get } from 'svelte/store';
+import LL from '$lib/i18n/i18n-svelte';
 import {
 	createEmptySegmentationContext,
 	getAutoSegmentationAudioClips,
@@ -760,7 +762,6 @@ async function generateHifzAudioAsset(
 	asset.duration = new Duration(result.durationMs);
 	asset.durationLoadState = 'success';
 	asset.durationLoadError = null;
-	project.content.assets.unshift(asset);
 
 	return { asset, durationMs: result.durationMs };
 }
@@ -955,65 +956,75 @@ export async function applyHifzRepetitionToProject(
 	sequenceOptions: HifzSequenceOptions = {},
 	repeatedSourceIds?: number[]
 ): Promise<HifzToolResult> {
-	return ProjectHistoryManager.trackAsync('generate Hifz repetition', async () => {
-		try {
-			// Les mutations projet ne commencent qu'apres validation du contexte courant.
-			const project = globalState.currentProject;
-			if (!project) return { status: 'failed', message: 'No active project found.' };
+	try {
+		// Les mutations projet ne commencent qu'apres validation du contexte courant.
+		const project = globalState.currentProject;
+		if (!project) return { status: 'failed', message: 'No active project found.' };
 
-			const sourceClips = getHifzSourceSubtitleClips();
-			if (sourceClips.length === 0) {
-				return { status: 'failed', message: 'No subtitle clips found in the project.' };
-			}
+		const sourceClips = getHifzSourceSubtitleClips();
+		if (sourceClips.length === 0) {
+			return { status: 'failed', message: 'No subtitle clips found in the project.' };
+		}
 
-			const minimumRepeatCount = sequenceOptions.mode === 'linked' ? 1 : 2;
-			const safeRepeatCount = Math.max(
-				minimumRepeatCount,
-				Math.round(repeatCount || minimumRepeatCount)
-			);
-			const templates = buildHifzPlanTemplatesFromClips(
-				sourceClips,
-				repeatedSourceIds ? new Set(repeatedSourceIds) : null
-			);
-			const repetitionPlan = buildHifzRepetitionPlan(
-				templates,
-				safeRepeatCount,
-				repeatTarget,
-				preserveVisualMerges,
-				silenceBetweenRepetitionsMultiplier,
-				showSubtitlesDuringPause,
-				extendCompleteSubtitlesAcrossRepetitions,
-				sequenceOptions
-			);
-			if (repetitionPlan.placements.length === 0) {
-				return { status: 'failed', message: 'No Hifz repetition plan could be generated.' };
-			}
+		const minimumRepeatCount = sequenceOptions.mode === 'linked' ? 1 : 2;
+		const safeRepeatCount = Math.max(
+			minimumRepeatCount,
+			Math.round(repeatCount || minimumRepeatCount)
+		);
+		const templates = buildHifzPlanTemplatesFromClips(
+			sourceClips,
+			repeatedSourceIds ? new Set(repeatedSourceIds) : null
+		);
+		const repetitionPlan = buildHifzRepetitionPlan(
+			templates,
+			safeRepeatCount,
+			repeatTarget,
+			preserveVisualMerges,
+			silenceBetweenRepetitionsMultiplier,
+			showSubtitlesDuringPause,
+			extendCompleteSubtitlesAcrossRepetitions,
+			sequenceOptions
+		);
+		if (repetitionPlan.placements.length === 0) {
+			return { status: 'failed', message: 'No Hifz repetition plan could be generated.' };
+		}
 
-			// On genere l'audio avant de modifier la timeline pour garder le projet intact en cas d'erreur.
-			const generatedAudio = await generateHifzAudioAsset(
-				repetitionPlan.audioSegments,
-				safeRepeatCount,
-				repeatTarget,
-				silenceBetweenRepetitionsMultiplier
-			);
-			const repeatedClips = repetitionPlan.placements
-				.map((placement) => {
-					const sourceClip = sourceClips[placement.sourceIndex];
-					if (!sourceClip) return null;
-					return cloneHifzSubtitleClip(
-						sourceClip,
-						placement.startMs,
-						placement.endMs,
-						placement.visualMergeGroupId,
-						placement.visualMergeMode
-					);
-				})
-				.filter((clip): clip is HifzSourceSubtitleClip => !!clip)
-				.sort((left, right) => left.startTime - right.startTime);
-			const silenceClips = repetitionPlan.silencePlacements.map(
-				(placement) => new SilenceClip(placement.startMs, placement.endMs)
-			);
+		// On genere l'audio avant de modifier la timeline pour garder le projet intact en cas d'erreur.
+		const { history } = getProjectSession(project);
+		const revision = history.revision;
+		const generatedAudio = await generateHifzAudioAsset(
+			repetitionPlan.audioSegments,
+			safeRepeatCount,
+			repeatTarget,
+			silenceBetweenRepetitionsMultiplier
+		);
+		if (
+			project !== globalState.currentProject ||
+			history.revision !== revision ||
+			history.inTransaction
+		) {
+			return { status: 'failed', message: get(LL).editor.recitationIntro.projectChanged() };
+		}
+		const repeatedClips = repetitionPlan.placements
+			.map((placement) => {
+				const sourceClip = sourceClips[placement.sourceIndex];
+				if (!sourceClip) return null;
+				return cloneHifzSubtitleClip(
+					sourceClip,
+					placement.startMs,
+					placement.endMs,
+					placement.visualMergeGroupId,
+					placement.visualMergeMode
+				);
+			})
+			.filter((clip): clip is HifzSourceSubtitleClip => !!clip)
+			.sort((left, right) => left.startTime - right.startTime);
+		const silenceClips = repetitionPlan.silencePlacements.map(
+			(placement) => new SilenceClip(placement.startMs, placement.endMs)
+		);
 
+		history.track('generate Hifz repetition', () => {
+			project.content.assets.unshift(generatedAudio.asset);
 			globalState.getSubtitleTrack.clips = insertSilenceClips(
 				[...repeatedClips, ...silenceClips],
 				1
@@ -1023,18 +1034,18 @@ export async function applyHifzRepetitionToProject(
 			];
 			globalState.getStylesState.clearSelection();
 			globalState.getSubtitlesEditorState.editSubtitle = null;
-			globalState.getSubtitlesEditorState.segmentationContext = createEmptySegmentationContext();
-			globalState.currentProject?.detail.updateVideoDetailAttributes();
-			globalState.updateVideoPreviewUI();
+			project.content.segmentationContext = createEmptySegmentationContext();
+			project.detail.updateVideoDetailAttributes();
+		});
+		globalState.updateVideoPreviewUI();
 
-			return {
-				status: 'completed',
-				subtitleCount: repeatedClips.length,
-				durationMs: generatedAudio.durationMs,
-				audioFileName: generatedAudio.asset.fileName
-			};
-		} catch (error) {
-			return { status: 'failed', message: error instanceof Error ? error.message : String(error) };
-		}
-	});
+		return {
+			status: 'completed',
+			subtitleCount: repeatedClips.length,
+			durationMs: generatedAudio.durationMs,
+			audioFileName: generatedAudio.asset.fileName
+		};
+	} catch (error) {
+		return { status: 'failed', message: error instanceof Error ? error.message : String(error) };
+	}
 }

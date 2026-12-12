@@ -1,3 +1,4 @@
+import { getProjectSession } from '$lib/editor/projectSession';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -75,6 +76,61 @@ describe('ProjectTranslation project-scoped operations', () => {
 			)
 		).toBe(false);
 		expect(project.content.videoStyle.addStylesForEdition).not.toHaveBeenCalled();
+	});
+
+	it('consumes an injected translation source and reuses the loaded chapter', async () => {
+		const translations = new ProjectTranslation();
+		const provider = vi.fn(async () => [
+			{ verse: 1, text: 'one' },
+			{ verse: 2, text: 'two' }
+		]);
+		const result = await translations.getAllProjectSubtitlesTranslationsForProject(
+			createProject(translations),
+			{ ...edition, name: 'synthetic-provider' },
+			provider
+		);
+		expect(provider).toHaveBeenCalledOnce();
+		expect(result).toEqual({ '1:1': 'one', '1:2': 'two' });
+	});
+
+	it('undoes a selection of two editions with their prepared styles as one operation', async () => {
+		const translations = new ProjectTranslation();
+		const project = createProject(translations);
+		project.content.videoStyle.styles = [];
+		project.content.videoStyle.prepareStylesForEdition = vi.fn(
+			async ({ name }) => ({ target: name }) as never
+		);
+		globalState.currentProject = project;
+		const history = getProjectSession(project).history;
+		const selected = [edition, { ...edition, name: 'another', author: 'Another' }];
+		await translations.addEditions(selected, {
+			edition: { '1:1': 'one' },
+			another: { '1:1': 'un' }
+		});
+		expect(translations.addedTranslationEditions).toHaveLength(2);
+		expect(project.content.videoStyle.styles).toHaveLength(2);
+		history.undo();
+		expect(translations.addedTranslationEditions).toHaveLength(0);
+		expect(project.content.videoStyle.styles).toEqual([]);
+		expect(translations.versesTranslations).toEqual({});
+		history.redo();
+		expect(translations.getVerseTranslation(selected[1], '1:1')).toBe('un');
+		expect(project.content.videoStyle.styles).toHaveLength(2);
+	});
+
+	it('prepares styles before editing and discards a selection for a closed project', async () => {
+		const translations = new ProjectTranslation();
+		const project = createProject(translations);
+		globalState.currentProject = project;
+		project.content.videoStyle.prepareStylesForEdition = vi.fn(async () => {
+			globalState.currentProject = createProject(new ProjectTranslation());
+			return undefined;
+		});
+		expect(await translations.addTranslation(edition, { '1:1': 'one' })).toBe(false);
+		expect(translations.addedTranslationEditions).toHaveLength(0);
+		expect(
+			globalState.currentProject!.content.projectTranslation.addedTranslationEditions
+		).toHaveLength(0);
 	});
 
 	it('removes an edition from predefined subtitle translations too', async () => {

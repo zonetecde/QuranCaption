@@ -7,7 +7,7 @@
 	import { onDestroy } from 'svelte';
 	import StockMediaCard from './StockMediaCard.svelte';
 	import type { StockMediaResult, StockMediaSource } from './stockMediaTypes';
-	import { SourceType } from '$lib/classes';
+	import { Asset, SourceType } from '$lib/classes';
 	import toast from 'svelte-5-french-toast';
 	import {
 		downloadFileWithProgress,
@@ -234,20 +234,17 @@
 			}
 
 			if (globalState.currentProject !== project) return;
-			const importedAsset = await ProjectHistoryManager.trackAsync(
-				'import stock media',
-				async () => {
-					const asset = project.content.addAsset(fullPath, result.pageUrl, sourceType, {
-						authorName: result.authorName,
-						authorUrl: result.authorUrl
-					});
-					if (asset && result.type === 'video') {
-						await asset.ensureDurationLoaded();
-						if (globalState.currentProject === project) globalState.getVideoTrack.addAsset(asset);
-					}
-					return asset;
-				}
-			);
+			const prepared = new Asset(fullPath, result.pageUrl, sourceType, {
+				authorName: result.authorName,
+				authorUrl: result.authorUrl
+			});
+			if (result.type === 'video') await prepared.ensureDurationLoaded();
+			if (globalState.currentProject !== project) return;
+			const importedAsset = ProjectHistoryManager.track('import stock media', () => {
+				const asset = project.content.addAsset(prepared);
+				if (asset && result.type === 'video') globalState.getVideoTrack.addAsset(asset);
+				return asset;
+			});
 
 			toast.success(get(LL).editor.downloadSuccessful());
 			if (importedAsset && sourceType === SourceType.Pinterest) {

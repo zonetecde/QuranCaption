@@ -1,4 +1,5 @@
-import { invoke } from '@tauri-apps/api/core';
+import { nativeAi, type AiInput } from './providers/ai';
+import { request, type Provider, type RequestOptions } from './providers/request';
 
 import { Quran } from '$lib/classes/Quran';
 import { SubtitleClip, TrackType, type Project } from '$lib/classes';
@@ -8,12 +9,8 @@ import {
 	refreshSegmentationContextFromTrack,
 	splitSubtitleClipLocally
 } from '$lib/services/AutoSegmentation';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-import type {
-	AdvancedTrimModel,
-	AdvancedTrimReasoningEffort,
-	AdvancedTrimUsage
-} from '$lib/services/AdvancedAITrimming';
+import { getProjectSession } from '$lib/editor/projectSession';
+import type { AdvancedTrimUsage } from '$lib/services/AdvancedAITrimming';
 
 export type AiSubtitleSplitWord = {
 	index: number;
@@ -324,8 +321,9 @@ export async function applyAiSubtitleSplitValidationSuccess(
 	let appliedSplits = 0;
 	let erroredSegments = 0;
 
-	if (!project) ProjectHistoryManager.begin('AI split long subtitles');
-	try {
+	const destination = project ?? globalState.currentProject;
+	if (!destination) return { appliedSegments, appliedSplits, erroredSegments, errors };
+	return getProjectSession(destination).history.trackAsync('AI split long subtitles', async () => {
 		for (const success of validSegments) {
 			const timingError = validateSplitTimings(success);
 			if (timingError) {
@@ -339,7 +337,7 @@ export async function applyAiSubtitleSplitValidationSuccess(
 				const rightClip = await splitSubtitleClipLocally(
 					success.candidate.subtitle,
 					splitWordIndex,
-					project
+					destination
 				);
 				if (!rightClip) break;
 				segmentSplits++;
@@ -356,49 +354,30 @@ export async function applyAiSubtitleSplitValidationSuccess(
 		}
 
 		if (appliedSplits > 0) {
-			refreshSegmentationContextFromTrack(false, project);
-			if (!project) {
+			refreshSegmentationContextFromTrack(false, destination);
+			if (destination === globalState.currentProject) {
 				globalState.currentProject?.detail.updateVideoDetailAttributes();
 				globalState.updateVideoPreviewUI();
 			}
 		}
-	} finally {
-		if (!project) ProjectHistoryManager.commit();
-	}
-
-	return { appliedSegments, appliedSplits, erroredSegments, errors };
+		return { appliedSegments, appliedSplits, erroredSegments, errors };
+	});
 }
 
 /**
- * Lance un lot de découpage sémantique via la configuration IA existante.
- *
- * @param {object} params Paramètres d'appel du fournisseur IA.
- * @param {string} params.apiKey Clé API.
- * @param {string} params.endpoint Endpoint texte.
- * @param {AdvancedTrimModel} params.model Modèle texte.
- * @param {AdvancedTrimReasoningEffort} params.reasoningEffort Effort de raisonnement.
- * @param {string} params.batchId Identifiant du lot.
- * @param {AiSubtitleSplitBatch['request']} params.batch Payload du lot.
- * @returns {Promise<AiSubtitleSplitBatchResponse>} Réponse JSON et métriques d'usage.
+ * Traite un lot IA au moyen du fournisseur choisi.
+ * @param {AiInput} params Configuration et contenu du lot.
+ * @param {Provider} provider Moteur de traitement du lot.
+ * @param {RequestOptions} options Progression et annulation.
+ * @returns {Promise<AiSubtitleSplitBatchResponse>} Résultat structuré.
  */
-export async function runAiSubtitleSplitBatchStreaming(params: {
-	apiKey: string;
-	endpoint: string;
-	model: AdvancedTrimModel;
-	reasoningEffort: AdvancedTrimReasoningEffort;
-	batchId: string;
-	batch: AiSubtitleSplitBatch['request'];
-}): Promise<AiSubtitleSplitBatchResponse> {
-	const result = await invoke('run_advanced_ai_subtitle_split_batch_streaming', {
-		request: {
-			apiKey: params.apiKey,
-			endpoint: params.endpoint,
-			model: params.model,
-			reasoningEffort: params.reasoningEffort,
-			batchId: params.batchId,
-			batch: params.batch
-		}
-	});
-
-	return result as AiSubtitleSplitBatchResponse;
+export async function runAiSubtitleSplitBatchStreaming(
+	params: AiInput<AiSubtitleSplitBatch['request']>,
+	provider: Provider<
+		AiInput<AiSubtitleSplitBatch['request']>,
+		AiSubtitleSplitBatchResponse
+	> = nativeAi('split'),
+	options: RequestOptions = {}
+): Promise<AiSubtitleSplitBatchResponse> {
+	return request(provider, params, options);
 }

@@ -1,14 +1,11 @@
-import { invoke } from '@tauri-apps/api/core';
+import { nativeAi, type AiInput } from './providers/ai';
+import { request, type Provider, type RequestOptions } from './providers/request';
 
 import { SubtitleClip, TrackType, type Edition, type Project } from '$lib/classes';
 import { getTranslationTrimUnits, type VerseTranslation } from '$lib/classes/Translation.svelte';
 import { globalState } from '$lib/runes/main.svelte';
 import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-import type {
-	AdvancedTrimModel,
-	AdvancedTrimReasoningEffort,
-	AdvancedTrimUsage
-} from './AdvancedAITrimming';
+import type { AdvancedTrimUsage } from './AdvancedAITrimming';
 
 export type AiTranslationReviewReason =
 	| 'out_of_bounds'
@@ -320,29 +317,19 @@ export function applyAiTranslationReviewIssues(issues: AiTranslationReviewIssue[
 }
 
 /**
- * Envoie un lot de vérification au fournisseur IA configuré.
- *
- * @param {{ apiKey: string; endpoint: string; model: AdvancedTrimModel; reasoningEffort: AdvancedTrimReasoningEffort; batchId: string; batch: AiTranslationReviewBatch['request'] }} params Paramètres du fournisseur et contenu du lot.
- * @returns {Promise<AiTranslationReviewBatchResponse>} Réponse structurée du backend.
+ * Traite un lot IA au moyen du fournisseur choisi.
+ * @param {AiInput} params Configuration et contenu du lot.
+ * @param {Provider} provider Moteur de traitement du lot.
+ * @param {RequestOptions} options Progression et annulation.
+ * @returns {Promise<AiTranslationReviewBatchResponse>} Résultat structuré.
  */
-export async function runAiTranslationReviewBatch(params: {
-	apiKey: string;
-	endpoint: string;
-	model: AdvancedTrimModel;
-	reasoningEffort: AdvancedTrimReasoningEffort;
-	batchId: string;
-	batch: AiTranslationReviewBatch['request'];
-}): Promise<AiTranslationReviewBatchResponse> {
-	const result = await invoke('run_ai_translation_review_batch_streaming', {
-		request: {
-			apiKey: params.apiKey,
-			endpoint: params.endpoint,
-			model: params.model,
-			reasoningEffort: params.reasoningEffort,
-			batchId: params.batchId,
-			batch: params.batch
-		}
-	});
-
-	return result as AiTranslationReviewBatchResponse;
+export async function runAiTranslationReviewBatch(
+	params: AiInput<AiTranslationReviewBatch['request']>,
+	provider: Provider<
+		AiInput<AiTranslationReviewBatch['request']>,
+		AiTranslationReviewBatchResponse
+	> = nativeAi('review'),
+	options: RequestOptions = {}
+): Promise<AiTranslationReviewBatchResponse> {
+	return request(provider, params, options);
 }

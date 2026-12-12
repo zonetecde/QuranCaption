@@ -146,7 +146,6 @@ export type AutoSegmentationOptions = {
 	device?: SegmentationDevice;
 	riwayah?: SegmentationRiwayah;
 	hfToken?: string;
-	allowCloudFallback?: boolean;
 	includeWbwTimestamps?: boolean;
 	subtitleApplicationMode?: SubtitleApplicationMode;
 	/** Si true, insère des SilenceClip dans les gaps. Sinon, étend la fin du sous-titre précédent. */
@@ -166,7 +165,6 @@ export type AutoSegmentationResult =
 			lowConfidenceSegments: number;
 			coverageGapSegments: number;
 			verseRange: VerseRange;
-			fallbackToCloud?: boolean;
 			cloudGpuFallbackToCpu?: boolean;
 			warning?: string;
 			requestedMode?: SegmentationMode;
@@ -244,7 +242,6 @@ export type ApplySegmentationResponseParams = {
 	fillBySilence: boolean;
 	extendBeforeSilence: boolean;
 	extendBeforeSilenceMs: number;
-	fallbackToCloud: boolean;
 	cloudGpuFallbackToCpu: boolean;
 	requestedMode: SegmentationMode;
 	effectiveMode: SegmentationMode;
@@ -255,13 +252,39 @@ export type ApplySegmentationResponseParams = {
 	device?: SegmentationDevice | null;
 	riwayah?: SegmentationRiwayah | null;
 	warningOverride?: string;
-	payloadForLog?: unknown;
-	project?: import('$lib/classes/Project').Project;
+	isCurrent: () => boolean;
+	project: import('$lib/classes/Project').Project;
 	headless?: boolean;
 	audioNormalizationPromise?: Promise<void>;
 };
 
+export type SegmentationInput = {
+	audioPath: string;
+	audioClips: Array<{ path: string; startMs: number; endMs: number; sourceStartMs: number }>;
+	minSilenceMs: number;
+	minSpeechMs: number;
+	padMs: number;
+	modelName: string;
+	localAsrMode: LocalAsrMode;
+	device: SegmentationDevice;
+	riwayah: SegmentationRiwayah;
+	padLeftMs: number;
+	padRightMs: number;
+	hfToken: string;
+	cloudBatch?: { batchId: string; itemId: string };
+};
+
+export type SegmentationProviders = Partial<
+	Record<
+		SegmentationMode,
+		import('../providers/request').Provider<SegmentationInput, SegmentationResponse>
+	>
+>;
+
 export type AutoSegmentationExecutionOptions = {
+	providers?: SegmentationProviders;
+	signal?: AbortSignal;
+	onProgress?: (progress: number) => void;
 	overwriteExistingSubtitles?: boolean;
 	headless?: boolean;
 	onApplying?: () => void;

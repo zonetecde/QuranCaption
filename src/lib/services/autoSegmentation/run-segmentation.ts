@@ -1,6 +1,7 @@
 import { capabilities } from '$lib/platform/capabilities';
-import { invoke } from '@tauri-apps/api/core';
-import toast from 'svelte-5-french-toast';
+import { request } from '../providers/request';
+import { projectTask } from '../providers/projectTask';
+import { segmentationProviders } from './providers';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { globalState } from '$lib/runes/main.svelte';
@@ -12,7 +13,6 @@ import type {
 	LocalAsrMode,
 	SegmentationDevice,
 	SegmentationMode,
-	SegmentationResponse,
 	SubtitleApplicationMode
 } from './types';
 import {
@@ -20,10 +20,8 @@ import {
 	getAutoSegmentationAudioClips,
 	getPreferredSegmentationMode
 } from './audio';
-import { parseSegmentationResponseFromThrownError } from './parsing';
-import { enrichSegmentationResponseWithWordTimestamps } from './enrichment';
 import { applySegmentationResponseToProject } from './apply-segmentation';
-import { applySegmentationRiwayahToProject, normalizeRiwayahSegmentationResponse } from './riwayah';
+import { normalizeRiwayahSegmentationResponse } from './riwayah';
 import {
 	beginAudioNormalizationIfNeeded,
 	normalizeAudioForProject
@@ -95,6 +93,7 @@ function resolveContextModelName(
 ): string {
 	if (effectiveMode === 'api') return cloudModel;
 	if (localAsrMode === 'multi_aligner') return multiAlignerModel;
+	if (localAsrMode === 'quran_word_timing') return localAsrMode;
 	return legacyWhisperModel;
 }
 
@@ -131,38 +130,27 @@ export async function runAutoSegmentationForProject(
 	const device: SegmentationDevice = options.device ?? 'GPU';
 	const riwayah = options.riwayah ?? 'hafs';
 	const hfToken: string = (options.hfToken ?? '').trim();
-	const allowCloudFallback: boolean = options.allowCloudFallback ?? true;
 	const fillBySilence: boolean = options.fillBySilence ?? true;
 	const extendBeforeSilence: boolean = options.extendBeforeSilence ?? false;
 	const extendBeforeSilenceMs: number = options.extendBeforeSilenceMs ?? 0;
 	const onRunConfirmed = options.onRunConfirmed ?? null;
 	const audioLaneIndex = options.audioLaneIndex ?? 0;
 
-	const requestedMode: SegmentationMode = mode ?? (await getPreferredSegmentationMode());
-	// Une demande locale explicite ne doit jamais provoquer un envoi au cloud.
-	if (requestedMode === 'local' && !capabilities.localSegmentation) {
+	const valid = projectTask(project, executionOptions.headless);
+	/** @returns {boolean} La session accepte encore cette réponse. */
+	const isCurrent = () => !executionOptions.signal?.aborted && valid();
+	const requestedMode = mode ?? (await getPreferredSegmentationMode());
+	const provider = (executionOptions.providers ?? segmentationProviders)[requestedMode];
+	if (!provider || (requestedMode === 'local' && !capabilities.localSegmentation)) {
 		return { status: 'failed', message: get(LL).editor.segmentationFailed() };
 	}
-	const allowCloudFallbackEffective: boolean = allowCloudFallback && requestedMode !== 'local';
-	let effectiveMode: SegmentationMode = requestedMode;
-	let fallbackToCloud = false;
-	let cloudGpuFallbackToCpu = false;
-
-	console.log(
-		`[AutoSegmentation] requestedMode=${requestedMode} localAsrMode=${localAsrMode} device=${device} allowCloudFallback=${allowCloudFallbackEffective}`
-	);
+	if (!isCurrent()) return { status: 'cancelled' };
 
 	const audioInfo = getAutoSegmentationAudioInfo(project, audioLaneIndex);
 	const audioClips = getAutoSegmentationAudioClips(project, audioLaneIndex);
 	if (!audioInfo || audioClips.length === 0) {
 		return { status: 'failed', message: 'No audio clip found in the project.' };
 	}
-
-	// Re-timing audio en parallèle de la segmentation (point d'attente : apply).
-	const audioNormalizationPromise = executionOptions.headless
-		? normalizeAudioForProject(project)
-		: undefined;
-	if (!executionOptions.headless) beginAudioNormalizationIfNeeded();
 
 	const subtitleTrack = project.content.timeline.getFirstTrack(TrackType.Subtitle) as SubtitleTrack;
 	if (subtitleTrack.clips.length > 0) {
@@ -175,6 +163,13 @@ export async function runAutoSegmentationForProject(
 		await onRunConfirmed();
 	}
 
+	if (!isCurrent()) return { status: 'cancelled' };
+	// Re-timing audio en parallèle de la segmentation (point d'attente : apply).
+	const audioNormalizationPromise = executionOptions.headless
+		? normalizeAudioForProject(project)
+		: undefined;
+	if (!executionOptions.headless) beginAudioNormalizationIfNeeded();
+
 	try {
 		const basePayload = buildBasePayload(audioInfo, audioClips, {
 			minSilenceMs,
@@ -182,163 +177,56 @@ export async function runAutoSegmentationForProject(
 			padMs
 		});
 
-		// Fonctions d'invocation
-		let cloudTokenChecked = false;
-		const invokeCloud = async (): Promise<unknown> => {
-			if (!cloudTokenChecked) {
-				cloudTokenChecked = true;
-				try {
-					const status = await invoke<{ configured: boolean; valid: boolean }>(
-						'hugging_face_account_status'
-					);
-					if (status.configured && !status.valid) {
-						const warning = Reflect.get(
-							get(LL).settings,
-							'huggingFaceInvalidTokenFallback'
-						) as () => string;
-						toast(warning(), { icon: '⚠️', duration: 10000 });
-					}
-				} catch {
-					// Une panne réseau ne signifie pas que le token est invalide.
-				}
-			}
-			return executionOptions.cloudBatch
-				? await invoke('segment_quran_audio_batch', {
-						...basePayload,
-						batchId: executionOptions.cloudBatch.batchId,
-						itemId: executionOptions.cloudBatch.itemId
-					})
-				: await invoke('segment_quran_audio', {
-						...basePayload,
-						modelName: cloudModel,
-						device,
-						riwayah,
-						padLeftMs,
-						padRightMs
-					});
-		};
-
-		const invokeLocalWithDevice = async (targetDevice: SegmentationDevice): Promise<unknown> => {
-			if (localAsrMode === 'legacy_whisper') {
-				return await invoke('segment_quran_audio_local', {
-					...basePayload,
-					whisperModel: legacyWhisperModel
-				});
-			}
-
-			if (localAsrMode === 'quran_word_timing') {
-				return await invoke('segment_quran_audio_local_word_timing', {
-					...basePayload
-				});
-			}
-
-			return await invoke('segment_quran_audio_local_multi', {
-				...basePayload,
-				modelName: multiAlignerModel,
-				device: targetDevice,
-				hfToken
-			});
-		};
-
-		const invokeLocal = async (): Promise<unknown> => await invokeLocalWithDevice(device);
-
-		let fallbackWarning: string | undefined;
-		let payload: unknown;
-
-		// Exécution du mode choisi
-		if (effectiveMode === 'api') {
-			payload = await invokeCloud();
-		} else {
-			// Mode local
-			try {
-				payload = await invokeLocal();
-			} catch (localError) {
-				const localMessage = localError instanceof Error ? localError.message : String(localError);
-				if (!allowCloudFallbackEffective) {
-					const recoveredResponse = parseSegmentationResponseFromThrownError(localError);
-					if ((recoveredResponse?.segments?.length ?? 0) > 0) {
-						console.warn(
-							'[AutoSegmentation] Local mode returned partial payload via thrown error; continuing with recovered segments.'
-						);
-						payload = recoveredResponse;
-					} else {
-						console.warn('[AutoSegmentation] Local mode failed (no cloud fallback):', localError);
-						throw localError;
-					}
-				} else {
-					console.warn(
-						'[AutoSegmentation] Local mode failed, falling back to cloud:',
-						localMessage
-					);
-					fallbackWarning = `Local mode failed and was switched to Cloud: ${localMessage}`;
-					fallbackToCloud = true;
-					effectiveMode = 'api';
-					payload = await invokeCloud();
-				}
-			}
-		}
-
-		if (effectiveMode === 'local') {
-			console.log('[AutoSegmentation] Local segmentation raw response:', payload);
-		}
-
-		const rawResponse: SegmentationResponse = payload as SegmentationResponse;
-
-		cloudGpuFallbackToCpu =
-			effectiveMode === 'api' && device === 'GPU' && rawResponse.device === 'CPU';
-		const finalRawResponseBase: SegmentationResponse = rawResponse;
-		// The cloud aligner always returns word timings with each segment.
-		const includeWbwTimestampsEffective = includeWbwTimestamps || effectiveMode === 'api';
-		let response = finalRawResponseBase;
-		if (!executionOptions.cloudBatch && includeWbwTimestampsEffective) {
-			// Fills words only for segments that came back without them (local engines).
-			response = await enrichSegmentationResponseWithWordTimestamps(
-				finalRawResponseBase,
-				undefined,
-				audioLaneIndex,
-				riwayah
-			);
-		}
-		if (effectiveMode === 'api') {
-			// MFA uses native reading references; project clips use internal Hafs references.
-			response = await normalizeRiwayahSegmentationResponse(response, riwayah);
-		}
-
-		const contextModelName = resolveContextModelName(
-			effectiveMode,
+		const modelName = resolveContextModelName(
+			requestedMode,
 			localAsrMode,
 			cloudModel,
 			multiAlignerModel,
 			legacyWhisperModel
 		);
-
+		const rawResponse = await request(
+			provider,
+			{
+				...basePayload,
+				modelName,
+				localAsrMode,
+				device,
+				riwayah,
+				padLeftMs,
+				padRightMs,
+				hfToken: requestedMode === 'local' ? hfToken : '',
+				cloudBatch: executionOptions.cloudBatch
+			},
+			{ isCurrent, signal: executionOptions.signal, onProgress: executionOptions.onProgress }
+		);
+		const cloud = requestedMode === 'api';
+		const response = cloud
+			? await normalizeRiwayahSegmentationResponse(rawResponse, riwayah)
+			: rawResponse;
+		if (!isCurrent()) return { status: 'cancelled' };
 		executionOptions.onApplying?.();
-		const result = await applySegmentationResponseToProject({
+		return await applySegmentationResponseToProject({
 			response,
 			fillBySilence,
 			extendBeforeSilence,
 			extendBeforeSilenceMs,
-			fallbackToCloud,
-			cloudGpuFallbackToCpu,
+			cloudGpuFallbackToCpu: cloud && device === 'GPU' && rawResponse.device === 'CPU',
 			requestedMode,
-			effectiveMode,
-			segmentationSource: effectiveMode === 'api' ? 'api' : 'local',
-			includeWbwTimestamps: includeWbwTimestampsEffective,
+			effectiveMode: requestedMode,
+			segmentationSource: requestedMode,
+			includeWbwTimestamps: cloud || includeWbwTimestamps,
 			subtitleApplicationMode,
-			modelName: contextModelName,
+			modelName,
 			device: rawResponse.device ?? device,
 			riwayah,
-			warningOverride: fallbackWarning,
-			payloadForLog: payload,
+			isCurrent,
 			project,
 			headless: executionOptions.headless,
 			audioNormalizationPromise
 		});
-		if (result.status === 'completed' && effectiveMode === 'api') {
-			await applySegmentationRiwayahToProject(project, riwayah);
-		}
-		return result;
 	} catch (error) {
+		if (!isCurrent() || (error instanceof Error && error.name === 'AbortError'))
+			return { status: 'cancelled' };
 		console.error('Segmentation request failed:', error);
 		let errorMessage = error instanceof Error ? error.message : String(error);
 		try {

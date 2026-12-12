@@ -1,3 +1,7 @@
+import { translationTracks } from '$lib/core/tracks';
+import { getProjectSession } from '$lib/editor/projectSession';
+import { checkRequest } from './providers/request';
+import { projectTask } from './providers/projectTask';
 import {
 	SubtitleClip,
 	TrackType,
@@ -28,6 +32,8 @@ export interface FetchTranslationsOptions {
 	edition: Edition;
 	sourceProjectDetails: ProjectDetail[];
 	skipQC1Projects?: boolean;
+	editor?: boolean;
+	signal?: AbortSignal;
 	onProgress?: (progress: number) => void;
 }
 
@@ -74,9 +80,8 @@ export function getProjectTranslationReviewCounts(
 		toReview: 0,
 		errors: 0
 	};
-	for (const subtitle of getProjectSubtitleClips(project)) {
-		const translation = subtitle.translations[editionName] as VerseTranslation | undefined;
-		if (!translation) continue;
+	const [track] = translationTracks(getProjectSubtitleClips(project), [editionName]);
+	for (const { translation } of track.clips) {
 		review.total++;
 		if (translation.isStatusComplete()) review.complete++;
 		else review.pending++;
@@ -107,6 +112,13 @@ export async function fetchTranslationsFromOtherProjects(
 		skipQC1Projects = false,
 		onProgress
 	} = options;
+	const task = { isCurrent: projectTask(targetProject, !options.editor), signal: options.signal };
+	checkRequest(task);
+	const updates: {
+		targetClip: SubtitleClip;
+		sourceClip: SubtitleClip;
+		source: VerseTranslation;
+	}[] = [];
 	const pendingByKey = new Map<string, SubtitleClip[]>();
 	const fetchedIds = new Set<number>();
 	const changedIds = new Set<number>();
@@ -153,6 +165,7 @@ export async function fetchTranslationsFromOtherProjects(
 			sourceIndex += SOURCE_LOAD_CONCURRENCY
 		) {
 			if (pendingByKey.size === 0) break;
+			checkRequest(task);
 			const sourceBatch = sources.slice(sourceIndex, sourceIndex + SOURCE_LOAD_CONCURRENCY);
 			await Promise.all(
 				sourceBatch.map(async (detail) => {
@@ -180,25 +193,7 @@ export async function fetchTranslationsFromOtherProjects(
 					if (!targetClip || !matches) continue;
 					if (matches.length === 0) pendingByKey.delete(getTranslationFetchKey(sourceClip));
 
-					const target = targetClip.translations[edition.name] as VerseTranslation;
-					const fullVerse = targetProject.content.projectTranslation.getVerseTranslation(
-						edition,
-						sourceClip.getVerseKey()
-					);
-					target.setTextAndClearInlineStyles(
-						(source.isBruteForce
-							? source.text
-							: sliceTranslationTrimUnits(fullVerse, source.startWordIndex, source.endWordIndex)) ||
-							source.text
-					);
-					target.startWordIndex = source.startWordIndex;
-					target.endWordIndex = source.endWordIndex;
-					target.isBruteForce = source.isBruteForce;
-					target.status = 'fetched';
-					if (source.isBruteForce) {
-						target.tryRecalculateTranslationIndexes(edition, sourceClip.getVerseKey(), fullVerse);
-					}
-					changedIds.add(targetClip.id);
+					updates.push({ targetClip, sourceClip, source });
 				}
 			}
 		}
@@ -212,15 +207,39 @@ export async function fetchTranslationsFromOtherProjects(
 	}
 	if (reportedProgress < 100) onProgress?.(100);
 
-	if (changedIds.size > 0) {
-		markInvalidAdvancedTrimTranslations(edition, {
-			project: targetProject,
-			shouldCheckTranslation: (_translation, subtitle) => changedIds.has(subtitle.id)
-		});
-	}
-	targetProject.content.projectTranslation.updateProjectPercentage(targetProject, edition);
-	return {
-		fetched: changedIds.size,
-		review: getProjectTranslationReviewCounts(targetProject, edition.name)
-	};
+	checkRequest(task);
+	return getProjectSession(targetProject).history.track('fetch translations', () => {
+		for (const { targetClip, sourceClip, source } of updates) {
+			const target = targetClip.translations[edition.name] as VerseTranslation;
+			const fullVerse = targetProject.content.projectTranslation.getVerseTranslation(
+				edition,
+				sourceClip.getVerseKey()
+			);
+			target.setTextAndClearInlineStyles(
+				(source.isBruteForce
+					? source.text
+					: sliceTranslationTrimUnits(fullVerse, source.startWordIndex, source.endWordIndex)) ||
+					source.text
+			);
+			target.startWordIndex = source.startWordIndex;
+			target.endWordIndex = source.endWordIndex;
+			target.isBruteForce = source.isBruteForce;
+			target.status = 'fetched';
+			if (source.isBruteForce) {
+				target.tryRecalculateTranslationIndexes(edition, sourceClip.getVerseKey(), fullVerse);
+			}
+			changedIds.add(targetClip.id);
+		}
+		if (changedIds.size > 0) {
+			markInvalidAdvancedTrimTranslations(edition, {
+				project: targetProject,
+				shouldCheckTranslation: (_translation, subtitle) => changedIds.has(subtitle.id)
+			});
+		}
+		targetProject.content.projectTranslation.updateProjectPercentage(targetProject, edition);
+		return {
+			fetched: changedIds.size,
+			review: getProjectTranslationReviewCounts(targetProject, edition.name)
+		};
+	});
 }

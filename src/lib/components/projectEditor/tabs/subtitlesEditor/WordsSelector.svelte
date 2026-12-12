@@ -550,7 +550,7 @@
 	export async function splitAtWord(wordIndex: number | null): Promise<void> {
 		if (wordIndex === null || !canShowAutomaticSplitForWord(wordIndex)) return;
 		const editSubtitle = subtitlesEditorState().editSubtitle;
-		const segmentationContext = globalState.getSubtitlesEditorState.segmentationContext;
+		const segmentationContext = globalState.currentProject!.content.segmentationContext;
 		contextMenuWordIndex = null;
 		currentMenu.set(null);
 		await tick();

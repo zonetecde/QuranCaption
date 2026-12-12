@@ -1,3 +1,4 @@
+import { projectTask } from '../providers/projectTask';
 import { parseImportedSegmentationJson } from './parsing';
 import { enrichSegmentationResponseWithWordTimestamps } from './enrichment';
 import { applySegmentationResponseToProject } from './apply-segmentation';
@@ -10,7 +11,6 @@ import {
 	getAutoSegmentationBusyMessage
 } from '$lib/services/AutoSegmentationExecutionCoordinator';
 import type { Project } from '$lib/classes/Project';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 import { normalizeRiwayahSegmentationResponse } from './riwayah';
 
 /**
@@ -35,6 +35,8 @@ async function runAutoSegmentationFromImportedJsonCore(
 	project: Project | null = globalState.currentProject,
 	headless: boolean = false
 ): Promise<AutoSegmentationResult | null> {
+	if (!project) return { status: 'cancelled' };
+	const isCurrent = projectTask(project, headless);
 	const fillBySilence: boolean = options.fillBySilence ?? true;
 	const extendBeforeSilence: boolean = options.extendBeforeSilence ?? false;
 	const extendBeforeSilenceMs: number = options.extendBeforeSilenceMs ?? 0;
@@ -58,7 +60,9 @@ async function runAutoSegmentationFromImportedJsonCore(
 						parsed.response,
 						undefined,
 						audioLaneIndex,
-						riwayah
+						riwayah,
+						project,
+						isCurrent
 					)
 				: parsed.response;
 		const response = await normalizeRiwayahSegmentationResponse(enrichedResponse, riwayah);
@@ -67,7 +71,6 @@ async function runAutoSegmentationFromImportedJsonCore(
 			fillBySilence,
 			extendBeforeSilence,
 			extendBeforeSilenceMs,
-			fallbackToCloud: false,
 			cloudGpuFallbackToCpu: false,
 			requestedMode: 'api',
 			effectiveMode: 'api',
@@ -79,8 +82,8 @@ async function runAutoSegmentationFromImportedJsonCore(
 			modelName: null,
 			device: null,
 			riwayah: riwayah ?? null,
-			payloadForLog: importedPayload,
-			project: project ?? undefined,
+			isCurrent,
+			project,
 			headless,
 			audioNormalizationPromise: headless ? Promise.resolve() : undefined
 		});
@@ -134,9 +137,7 @@ export async function runAutoSegmentationFromImportedJson(
 		return { status: 'failed', message: getAutoSegmentationBusyMessage() };
 	}
 	try {
-		return await ProjectHistoryManager.trackAsync('import subtitles', () =>
-			runAutoSegmentationFromImportedJsonCore(importedPayload, options)
-		);
+		return await runAutoSegmentationFromImportedJsonCore(importedPayload, options);
 	} finally {
 		release();
 	}

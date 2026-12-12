@@ -1,4 +1,5 @@
-import { invoke } from '@tauri-apps/api/core';
+import { nativeAi, type AiInput } from './providers/ai';
+import { request, type Provider, type RequestOptions } from './providers/request';
 
 import { SubtitleClip, TrackType, type Edition, type Project } from '$lib/classes';
 import { getTranslationTrimUnits, type VerseTranslation } from '$lib/classes/Translation.svelte';
@@ -1013,24 +1014,19 @@ export function maskApiKey(value: string): string {
 	return `${value.slice(0, 6)}...${value.slice(-4)}`;
 }
 
-export async function runAdvancedTrimBatchStreaming(params: {
-	apiKey: string;
-	endpoint: string;
-	model: AdvancedTrimModel;
-	reasoningEffort: AdvancedTrimReasoningEffort;
-	batchId: string;
-	batch: AdvancedTrimBatch['request'];
-}): Promise<AdvancedTrimBatchResponse> {
-	const result = await invoke('run_advanced_ai_trim_batch_streaming', {
-		request: {
-			apiKey: params.apiKey,
-			endpoint: params.endpoint,
-			model: params.model,
-			reasoningEffort: params.reasoningEffort,
-			batchId: params.batchId,
-			batch: params.batch
-		}
-	});
-
-	return result as AdvancedTrimBatchResponse;
+/**
+ * Traite un lot IA au moyen du fournisseur choisi.
+ * @param {AiInput} params Configuration et contenu du lot.
+ * @param {Provider} provider Moteur de traitement du lot.
+ * @param {RequestOptions} options Progression et annulation.
+ * @returns {Promise<AdvancedTrimBatchResponse>} Résultat structuré.
+ */
+export async function runAdvancedTrimBatchStreaming(
+	params: AiInput<AdvancedTrimBatch['request']>,
+	provider: Provider<AiInput<AdvancedTrimBatch['request']>, AdvancedTrimBatchResponse> = nativeAi(
+		'trim'
+	),
+	options: RequestOptions = {}
+): Promise<AdvancedTrimBatchResponse> {
+	return request(provider, params, options);
 }

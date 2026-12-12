@@ -278,8 +278,8 @@
 
 			const keptSubtitleIds = new Set(retainedQuranClips.map((clip) => clip.id));
 			const subtitlesState = globalState.getSubtitlesEditorState;
-			const context = subtitlesState.segmentationContext;
-			subtitlesState.segmentationContext = {
+			const context = project.content.segmentationContext;
+			project.content.segmentationContext = {
 				...context,
 				alignedSegments: context.alignedSegments
 					.filter((segment) => keptSubtitleIds.has(segment.clipId))

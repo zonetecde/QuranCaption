@@ -1,9 +1,9 @@
 <script lang="ts">
+	import { projectTask } from '$lib/services/providers/projectTask';
 	import { ManualAiSession } from '$lib/services/ManualAiSession.svelte';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 	import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 	import Settings from '$lib/classes/Settings.svelte';
-	import type { AdvancedTrimUsage } from '$lib/services/AdvancedAITrimming';
 	import AiBatchOverviewCard from './shared/AiBatchOverviewCard.svelte';
 	import TranslationsEditorModalShell from './shared/TranslationsEditorModalShell.svelte';
 	import VerseRangeSlider from '$lib/components/projectEditor/tabs/export/VerseRangeSlider.svelte';
@@ -16,7 +16,7 @@
 		validateAiBoldBatchResult,
 		applyAiBoldValidationSuccess
 	} from '$lib/services/AiTranslationBoldingService';
-	import { formatUsd } from '$lib/services/AdvancedAITrimming';
+	import { formatUsd, type AdvancedTrimUsage } from '$lib/services/AdvancedAITrimming';
 	import { AnalyticsService } from '$lib/services/AnalyticsService';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { onDestroy, onMount } from 'svelte';
@@ -118,7 +118,6 @@
 	let successfulSegments = $state(0);
 	let failedSegments = $state(0);
 	let currentBatchId = $state('');
-	let currentBatchStep = $state('idle');
 	let currentBatchLabel = $state('');
 	let streamedResponse = $state('');
 	let latestSummary = $state('');
@@ -191,7 +190,6 @@
 		successfulSegments = 0;
 		failedSegments = 0;
 		currentBatchId = '';
-		currentBatchStep = 'idle';
 		currentBatchLabel = '';
 		streamedResponse = '';
 		latestSummary = '';
@@ -204,7 +202,6 @@
 		const payload = event.payload;
 		if (!activeBatchIds.has(payload.batchId)) return;
 		currentBatchId = payload.batchId;
-		currentBatchStep = payload.step;
 		addActivity(
 			payload.step,
 			payload.message,
@@ -288,24 +285,20 @@
 		});
 
 		resetRunState();
+		const sourceProject = globalState.currentProject;
+		if (!sourceProject) return;
+		let isCurrent = projectTask(sourceProject);
 		isRunning = true;
 
 		let manualResponses: Awaited<ReturnType<ManualAiSession['prepareBatches']>> | undefined;
 		if (manualMode) {
-			const sourceProject = globalState.currentProject;
 			try {
 				manualResponses = await session.prepareBatches(
 					'translation_bold',
 					batches,
 					validateAiBoldBatchResult,
-					/**
-					 * Capture le contenu source sans les états de lecture ou de configuration.
-					 * @returns {string} Contenu sérialisé, ou chaîne vide si le projet a changé.
-					 */
-					() =>
-						globalState.currentProject === sourceProject
-							? JSON.stringify(sourceProject?.content.toJSON())
-							: '',
+					/** @returns {string} Validité de la révision de départ. */
+					() => String(isCurrent()),
 					globalState.settings!.aiTranslationSettings.aiBoldCustomNote
 				);
 			} catch (error) {
@@ -326,6 +319,7 @@
 		let blockingFailure = false;
 
 		for (let batchIndex = 0; batchIndex < batches.length; batchIndex++) {
+			if (!isCurrent()) break;
 			const batch = batches[batchIndex];
 			currentBatchId = batch.batchId;
 			currentBatchLabel = `Batch ${batchIndex + 1} / ${batches.length}`;
@@ -356,11 +350,13 @@
 				addActivity('validating', `Validating ${currentBatchLabel}...`, 'info', batch.batchId);
 
 				const validation = validateAiBoldBatchResult(batch, response.parsed);
+				if (!isCurrent()) break;
 				const applyReport = ProjectHistoryManager.track(
 					'apply ai bold',
 					/** Applique le gras validé avec undo/redo. @returns {ReturnType<typeof applyAiBoldValidationSuccess>} Bilan. */
 					() => applyAiBoldValidationSuccess(edition, validation.validSegments)
 				);
+				isCurrent = projectTask(sourceProject);
 				const validationFailedSegments = batch.segments.length - validation.validSegments.length;
 
 				if (validationFailedSegments === 0 && applyReport.erroredSegments === 0) {
@@ -413,7 +409,7 @@
 
 		isRunning = false;
 		activeBatchIds = new Set<string>();
-		currentBatchStep = blockingFailure ? 'failed' : 'idle';
+		if (!isCurrent()) return;
 		latestSummary = `${successfulSegments}/${estimate.totalSegments} segment(s) updated. ${failedSegments} segment(s) had issues.`;
 
 		AnalyticsService.trackAiBoldUsage(

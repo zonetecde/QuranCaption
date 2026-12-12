@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { projectTask } from '$lib/services/providers/projectTask';
 	import { ManualAiSession } from '$lib/services/ManualAiSession.svelte';
 	import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 	import { onDestroy, onMount } from 'svelte';
@@ -252,24 +253,20 @@
 
 		const runBatches = [...batches];
 		resetRunState();
+		const sourceProject = globalState.currentProject;
+		if (!sourceProject) return;
+		let isCurrent = projectTask(sourceProject);
 		isRunning = true;
 
 		let manualResponses: Awaited<ReturnType<ManualAiSession['prepareBatches']>> | undefined;
 		if (manualMode) {
-			const sourceProject = globalState.currentProject;
 			try {
 				manualResponses = await session.prepareBatches(
 					'subtitle_split',
 					runBatches,
 					validateAiSubtitleSplitBatchResult,
-					/**
-					 * Capture le contenu source sans les états de lecture ou de configuration.
-					 * @returns {string} Contenu sérialisé, ou chaîne vide si le projet a changé.
-					 */
-					() =>
-						globalState.currentProject === sourceProject
-							? JSON.stringify(sourceProject?.content.toJSON())
-							: ''
+					/** @returns {string} Validité de la révision de départ. */
+					() => String(isCurrent())
 				);
 			} catch (error) {
 				isRunning = false;
@@ -289,6 +286,7 @@
 		);
 
 		for (let batchIndex = 0; batchIndex < runBatches.length; batchIndex++) {
+			if (!isCurrent()) break;
 			const batch = runBatches[batchIndex];
 			currentBatchId = batch.batchId;
 			streamedResponse = '';
@@ -321,7 +319,9 @@
 				addActivity('validating', get(LL).editor.validatingBatch({ label }));
 
 				const validation = validateAiSubtitleSplitBatchResult(batch, response.parsed);
+				if (!isCurrent()) break;
 				const applyReport = await applyAiSubtitleSplitValidationSuccess(validation.validSegments);
+				isCurrent = projectTask(sourceProject);
 				const validationFailures = batch.segments.length - validation.validSegments.length;
 				const batchFailures = validationFailures + applyReport.erroredSegments;
 				successfulSegments += applyReport.appliedSegments;
@@ -351,6 +351,7 @@
 
 		isRunning = false;
 		activeBatchIds = new Set<string>();
+		if (!isCurrent()) return;
 		latestSummary = get(LL).editor.aiSemanticSplitRunSummary({
 			successful: successfulSegments,
 			total: candidates.length,

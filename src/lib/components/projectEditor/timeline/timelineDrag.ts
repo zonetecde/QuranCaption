@@ -1,6 +1,6 @@
 import { getContext, onDestroy } from 'svelte';
 import { globalState } from '$lib/runes/main.svelte';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+import { getProjectSession } from '$lib/editor/projectSession';
 
 export interface TimelineTools {
 	multiple: boolean;
@@ -34,7 +34,11 @@ export function createTimelineDrag() {
 		if (down.button !== 0 || (down.pointerType === 'touch' && !down.isPrimary) || release) return;
 		const listeners = new AbortController();
 		const options = { signal: listeners.signal, capture: true };
+		const project = globalState.currentProject;
+		if (!project) return;
+		const { history } = getProjectSession(project);
 		let active = false;
+		let cancelled = false;
 		const state = globalState.getTimelineState;
 		/** Termine le geste une seule fois, même si le clip disparaît.
 		 * @returns {void}
@@ -47,7 +51,10 @@ export function createTimelineDrag() {
 				drag.end?.();
 			} finally {
 				state.showCursor = true;
-				if (drag.label) ProjectHistoryManager.commit();
+				if (drag.label) {
+					if (cancelled) history.cancel();
+					else history.commit();
+				}
 			}
 		}
 		release = finish;
@@ -59,7 +66,7 @@ export function createTimelineDrag() {
 					if (Math.abs(event.clientX - down.clientX) < (down.pointerType === 'touch' ? 6 : 1))
 						return;
 					active = true;
-					if (drag.label) ProjectHistoryManager.begin(drag.label);
+					if (drag.label) history.begin(drag.label);
 					if (!drag.keepCursor) state.showCursor = false;
 					drag.start?.();
 				}
@@ -83,6 +90,17 @@ export function createTimelineDrag() {
 			'pointerdown',
 			(event) => {
 				if (event.pointerId !== down.pointerId) finish();
+			},
+			options
+		);
+		window.addEventListener(
+			'keydown',
+			(event) => {
+				if (event.key !== 'Escape' || !active || !drag.label) return;
+				event.preventDefault();
+				event.stopPropagation();
+				cancelled = true;
+				finish();
 			},
 			options
 		);

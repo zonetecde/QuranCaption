@@ -1,3 +1,5 @@
+import LL from '$lib/i18n/i18n-svelte';
+import { get } from 'svelte/store';
 import toast from 'svelte-5-french-toast';
 import { Quran } from '$lib/classes/Quran';
 import { PredefinedSubtitleClip, SilenceClip, SubtitleClip, type Translation } from '$lib/classes';
@@ -29,11 +31,12 @@ import {
 	insertSilenceClips
 } from './timeline';
 import { awaitAudioNormalization } from './audio-normalize.svelte';
-import type { Project } from '$lib/classes/Project';
+import { ProjectTranslation } from '$lib/classes/ProjectTranslation.svelte';
 import { TrackType } from '$lib/classes/enums';
 import type { AssetTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
 import { alignExistingSubtitles } from './align-existing';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+import { getProjectSession } from '$lib/editor/projectSession';
+import { applyLoadedRiwayah } from './riwayah';
 
 /**
  * Rend la main au moteur de rendu toutes les {@link UI_YIELD_INTERVAL} itérations.
@@ -51,15 +54,13 @@ const yieldToUi = (): Promise<void> => new Promise((resolve) => setTimeout(resol
  *
  * @param {SubtitleClip} clip Clip dont les traductions doivent être marquées.
  */
-function markClipTranslationsForReview(clip: SubtitleClip, project: Project): void {
-	const addedEditions = project.content.projectTranslation.addedTranslationEditions;
+function markClipTranslationsForReview(clip: SubtitleClip, translations: ProjectTranslation): void {
+	const addedEditions = translations.addedTranslationEditions;
 	if (!addedEditions) return;
 
 	for (const edition of addedEditions) {
 		const translation = clip.translations[edition.name];
-		if (translation && typeof translation.updateStatus === 'function') {
-			translation.updateStatus('to review', edition);
-		}
+		if (translation) translation.status = 'to review';
 	}
 }
 
@@ -174,7 +175,7 @@ async function pushSubtitleTemplate(
  * @param {StoredAlignedSegment[]} storedAlignedSegments Tableau de segments alignés (muté).
  */
 async function materializeTemplate(
-	project: Project,
+	translations: ProjectTranslation,
 	subtitleTrack: SubtitleTrack,
 	template: SegmentationClipTemplate,
 	startMs: number,
@@ -207,7 +208,7 @@ async function materializeTemplate(
 			undefined,
 			true,
 			template.confidence,
-			project.content.projectTranslation
+			translations
 		);
 		targetClips.push(clip);
 		const storedAlignedSegment = buildStoredAlignedSegment(
@@ -246,7 +247,7 @@ async function materializeTemplate(
 		template.startIndex,
 		template.endIndex,
 		template.surah,
-		project.content.projectTranslation
+		translations
 	);
 
 	const clip: SubtitleClip = new SubtitleClip(
@@ -292,7 +293,7 @@ async function materializeTemplate(
 	if (template.needsReview || template.needsCoverageReview) {
 		clip.needsReview = true;
 		if (template.needsCoverageReview) clip.needsCoverageReview = true;
-		markClipTranslationsForReview(clip, project);
+		markClipTranslationsForReview(clip, translations);
 	}
 
 	targetClips.push(clip);
@@ -515,15 +516,14 @@ async function processCrossVerseSegment(
 export async function applySegmentationResponseToProject(
 	params: ApplySegmentationResponseParams
 ): Promise<AutoSegmentationResult> {
-	const project = params.project ?? globalState.currentProject;
-	if (!project) return { status: 'failed', message: 'No project is currently open.' };
+	const { project, isCurrent } = params;
+	if (!isCurrent()) return { status: 'cancelled' };
 	const headless = params.headless ?? false;
 	const {
 		response,
 		fillBySilence,
 		extendBeforeSilence,
 		extendBeforeSilenceMs,
-		fallbackToCloud,
 		cloudGpuFallbackToCpu,
 		requestedMode,
 		effectiveMode,
@@ -532,8 +532,7 @@ export async function applySegmentationResponseToProject(
 		modelName,
 		device,
 		riwayah,
-		warningOverride,
-		payloadForLog
+		warningOverride
 	} = params;
 
 	if (response.warning && !headless) {
@@ -555,9 +554,12 @@ export async function applySegmentationResponseToProject(
 	if (params.audioNormalizationPromise) await params.audioNormalizationPromise;
 	else await awaitAudioNormalization();
 
+	if (!isCurrent()) return { status: 'cancelled' };
+	const { history } = getProjectSession(project);
 	const subtitleTrack = project.content.timeline.getFirstTrack(TrackType.Subtitle) as SubtitleTrack;
 	if (params.subtitleApplicationMode === 'align') {
-		return ProjectHistoryManager.track('align existing subtitles', () => {
+		return history.track('align existing subtitles', (): AutoSegmentationResult => {
+			if (segmentationSource === 'api' && riwayah) applyLoadedRiwayah(project, riwayah);
 			const alignedResult = alignExistingSubtitles({
 				subtitleTrack,
 				segments: [...segments].sort(
@@ -586,7 +588,7 @@ export async function applySegmentationResponseToProject(
 			if (!headless) globalState.updateVideoPreviewUI();
 			project.projectEditorState.subtitlesEditor.initialLowConfidenceCount =
 				alignedResult.lowConfidenceSegments;
-			project.projectEditorState.subtitlesEditor.segmentationContext = {
+			project.content.segmentationContext = {
 				audioId: response.audio_id ?? null,
 				source: segmentationSource,
 				effectiveMode,
@@ -605,7 +607,6 @@ export async function applySegmentationResponseToProject(
 					(clip) => clip instanceof SubtitleClip && clip.needsCoverageReview
 				).length,
 				verseRange,
-				fallbackToCloud,
 				cloudGpuFallbackToCpu,
 				warning: response.warning ?? warningOverride,
 				requestedMode,
@@ -616,8 +617,7 @@ export async function applySegmentationResponseToProject(
 	const append = params.subtitleApplicationMode === 'append';
 	const existingClips = append ? [...subtitleTrack.clips] : [];
 	const appendOffsetMs = existingClips.length > 0 ? subtitleTrack.getDuration().ms + 1 : 0;
-	const previousContext = project.projectEditorState.subtitlesEditor.segmentationContext;
-	if (!append) subtitleTrack.clips = [];
+	const previousContext = project.content.segmentationContext;
 	await Quran.load();
 
 	const segmentsApplied = { value: 0 };
@@ -791,11 +791,16 @@ export async function applySegmentationResponseToProject(
 
 	// Matérialisation dans un tableau plat (non réactif) — voir materializeTemplate.
 	const builtClips: Array<SubtitleClip | PredefinedSubtitleClip> = [];
+	const translations = new ProjectTranslation();
+	translations.addedTranslationEditions = [
+		...project.content.projectTranslation.addedTranslationEditions
+	];
 	for (let templateIndex = 0; templateIndex < clipTemplates.length; templateIndex += 1) {
 		if (templateIndex > 0 && templateIndex % UI_YIELD_INTERVAL === 0) await yieldToUi();
 		const template = clipTemplates[templateIndex];
+		if (!isCurrent()) return { status: 'cancelled' };
 		await materializeTemplate(
-			project,
+			translations,
 			subtitleTrack,
 			template,
 			template.originalStartMs,
@@ -846,66 +851,71 @@ export async function applySegmentationResponseToProject(
 			}
 		}
 	}
-	subtitleTrack.clips = [...existingClips, ...finalClips];
+	if (!isCurrent()) return { status: 'cancelled' };
+	if (!builtClips.length) return { status: 'failed', message: get(LL).editor.segmentationFailed() };
+	return history.track('apply subtitles', (): AutoSegmentationResult => {
+		if (segmentationSource === 'api' && riwayah) applyLoadedRiwayah(project, riwayah);
+		subtitleTrack.clips = [...existingClips, ...finalClips];
+		translations.applyDownloadedVerses(project);
 
-	// Mise à jour des timestamps dans les segments alignés.
-	// Index clip-par-id construit une seule fois : `getClipById` fait un scan
-	// linéaire, donc le rappeler par segment donnait un coût O(n²) qui bloquait
-	// le thread après l'affichage des cartes sur une longue sourate.
-	const clipsById = new Map<number, (typeof subtitleTrack.clips)[number]>();
-	for (const clip of subtitleTrack.clips) clipsById.set(clip.id, clip);
-	for (const storedAlignedSegment of storedAlignedSegments) {
-		const clip = clipsById.get(storedAlignedSegment.clipId);
-		if (!clip) continue;
-		storedAlignedSegment.startMs = clip.startTime;
-		storedAlignedSegment.endMs = clip.endTime;
-	}
-
-	// Mise à jour de l'UI et du contexte
-	const verseRange: VerseRange = VerseRange.getVerseRangeFromClips(
-		subtitleTrack.clips.filter((clip) => clip.type === 'Subtitle') as SubtitleClip[],
-		0,
-		subtitleTrack.getDuration().ms
-	);
-	const audioTrack = project.content.timeline.getFirstTrack(TrackType.Audio) as AssetTrack;
-	project.detail.updateVideoDetailAttributesForTracks(audioTrack, subtitleTrack);
-	if (!headless) globalState.updateVideoPreviewUI();
-	project.projectEditorState.subtitlesEditor.initialLowConfidenceCount =
-		(append ? project.projectEditorState.subtitlesEditor.initialLowConfidenceCount : 0) +
-		reviewSegments.value;
-	project.projectEditorState.subtitlesEditor.segmentationContext = {
-		audioId: append && existingClips.length > 0 ? null : (response.audio_id ?? null),
-		source: segmentationSource,
-		effectiveMode,
-		modelName: modelName ?? null,
-		device: device ?? null,
-		riwayah: riwayah ?? null,
-		includeWbwTimestamps: includeWbwTimestamps || (append && previousContext.includeWbwTimestamps),
-		alignedSegments: [...(append ? previousContext.alignedSegments : []), ...storedAlignedSegments]
-	};
-
-	if (payloadForLog !== undefined) {
-		console.log('Quran segmentation payload:', payloadForLog);
-	}
-
-	// Compter les coverage gaps
-	let coverageGapSegmentsResult = 0;
-	for (const clip of subtitleTrack.clips) {
-		if (clip instanceof SubtitleClip && clip.needsCoverageReview) {
-			coverageGapSegmentsResult += 1;
+		// Mise à jour des timestamps dans les segments alignés.
+		// Index clip-par-id construit une seule fois : `getClipById` fait un scan
+		// linéaire, donc le rappeler par segment donnait un coût O(n²) qui bloquait
+		// le thread après l'affichage des cartes sur une longue sourate.
+		const clipsById = new Map<number, (typeof subtitleTrack.clips)[number]>();
+		for (const clip of subtitleTrack.clips) clipsById.set(clip.id, clip);
+		for (const storedAlignedSegment of storedAlignedSegments) {
+			const clip = clipsById.get(storedAlignedSegment.clipId);
+			if (!clip) continue;
+			storedAlignedSegment.startMs = clip.startTime;
+			storedAlignedSegment.endMs = clip.endTime;
 		}
-	}
 
-	return {
-		status: 'completed',
-		segmentsApplied: segmentsApplied.value,
-		lowConfidenceSegments: lowConfidenceSegments.value,
-		coverageGapSegments: coverageGapSegmentsResult,
-		verseRange,
-		fallbackToCloud,
-		cloudGpuFallbackToCpu,
-		warning: response.warning ?? warningOverride,
-		requestedMode,
-		effectiveMode
-	};
+		// Mise à jour de l'UI et du contexte
+		const verseRange: VerseRange = VerseRange.getVerseRangeFromClips(
+			subtitleTrack.clips.filter((clip) => clip.type === 'Subtitle') as SubtitleClip[],
+			0,
+			subtitleTrack.getDuration().ms
+		);
+		const audioTrack = project.content.timeline.getFirstTrack(TrackType.Audio) as AssetTrack;
+		project.detail.updateVideoDetailAttributesForTracks(audioTrack, subtitleTrack);
+		if (!headless) globalState.updateVideoPreviewUI();
+		project.projectEditorState.subtitlesEditor.initialLowConfidenceCount =
+			(append ? project.projectEditorState.subtitlesEditor.initialLowConfidenceCount : 0) +
+			reviewSegments.value;
+		project.content.segmentationContext = {
+			audioId: append && existingClips.length > 0 ? null : (response.audio_id ?? null),
+			source: segmentationSource,
+			effectiveMode,
+			modelName: modelName ?? null,
+			device: device ?? null,
+			riwayah: riwayah ?? null,
+			includeWbwTimestamps:
+				includeWbwTimestamps || (append && previousContext.includeWbwTimestamps),
+			alignedSegments: [
+				...(append ? previousContext.alignedSegments : []),
+				...storedAlignedSegments
+			]
+		};
+
+		// Compter les coverage gaps
+		let coverageGapSegmentsResult = 0;
+		for (const clip of subtitleTrack.clips) {
+			if (clip instanceof SubtitleClip && clip.needsCoverageReview) {
+				coverageGapSegmentsResult += 1;
+			}
+		}
+
+		return {
+			status: 'completed',
+			segmentsApplied: segmentsApplied.value,
+			lowConfidenceSegments: lowConfidenceSegments.value,
+			coverageGapSegments: coverageGapSegmentsResult,
+			verseRange,
+			cloudGpuFallbackToCpu,
+			warning: response.warning ?? warningOverride,
+			requestedMode,
+			effectiveMode
+		};
+	});
 }

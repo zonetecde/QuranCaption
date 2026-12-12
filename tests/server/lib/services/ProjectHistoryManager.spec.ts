@@ -183,6 +183,13 @@ describe('Quran subtitle word boundary resizing', () => {
 		ProjectHistoryManager.clear();
 	});
 
+	it('does not send a local clip to cloud MFA after resizing', () => {
+		const audio = vi.spyOn(segmentationAudio, 'getAutoSegmentationAudioClips');
+		scheduleWbwRealign([left, right], { reason: 'drag' });
+		expect(audio).not.toHaveBeenCalled();
+		expect(getAutoRealignStatus(left.id)).toBe('idle');
+	});
+
 	it.each([false, true])(
 		'cancels an older automatic realignment before word transfer (already running: %s)',
 		async (running) => {
@@ -203,6 +210,8 @@ describe('Quran subtitle word boundary resizing', () => {
 			const compute = vi
 				.spyOn(segmentationReview, 'computeWbwTimestampsForClipsSliced')
 				.mockReturnValue(calculation);
+			left.alignmentMetadata!.source = 'api';
+			right.alignmentMetadata!.source = 'api';
 			scheduleWbwRealign([left, right], { reason: 'drag' });
 			expect(getAutoRealignStatus(left.id)).toBe('computing');
 			if (running) await vi.advanceTimersByTimeAsync(300);
@@ -253,7 +262,7 @@ describe('Quran subtitle word boundary resizing', () => {
 			expect(await resize(100000)).toBe(true);
 			expect([left.text, right.text]).toEqual(['one two three four', 'five']);
 			expect(
-				globalState.getSubtitlesEditorState.segmentationContext.alignedSegments[1]
+				globalState.currentProject!.content.segmentationContext.alignedSegments[1]
 			).toMatchObject({
 				clipId: right.id,
 				refFrom: '1:1:5',

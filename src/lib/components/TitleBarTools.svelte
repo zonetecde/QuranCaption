@@ -7,6 +7,7 @@
 	import type { VisualMergeMode } from '$lib/classes/Clip.svelte';
 	import { VerseTranslation } from '$lib/classes/Translation.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
+	import { getProjectSession } from '$lib/editor/projectSession';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 	import { normalizeTimelineAudio } from '$lib/services/AudioNormalizationService';
 	import {
@@ -79,6 +80,7 @@
 
 			const fileName = selection.split(/[\\/]/).pop() || 'SRT';
 			const cues = parseSrtTranslation(await withSelectedFile(selection, readTextFile));
+			if (project !== globalState.currentProject) return;
 			const subtitles = globalState.getSubtitleClips;
 			if (subtitles.length === 0) {
 				toast.error(get(LL).tools.srtNoSubtitles());
@@ -119,7 +121,11 @@
 				''
 			);
 
-			await ProjectHistoryManager.trackAsync(get(LL).tools.importSrtTranslation(), async () => {
+			const { history } = getProjectSession(project);
+			const revision = history.revision;
+			const styles = await project.content.videoStyle.prepareStylesForEdition(edition);
+			if (project !== globalState.currentProject || history.revision !== revision) return;
+			history.track(get(LL).tools.importSrtTranslation(), () => {
 				projectTranslation.addedTranslationEditions.push(edition);
 				for (const match of matches) {
 					const subtitle = subtitles.find((item) => item.id === match.clipId);
@@ -128,10 +134,11 @@
 					}
 				}
 
-				await project.content.videoStyle.addStylesForEdition(edition);
+				if (styles) project.content.videoStyle.styles.push(styles);
 				project.detail.updatePercentageTranslated(edition);
-				await project.save();
 			});
+			await project.save();
+			if (project !== globalState.currentProject) return;
 
 			globalState.updateVideoPreviewUI();
 			toast.success(
@@ -144,7 +151,8 @@
 	}
 
 	async function removeAllSubtitles() {
-		if (!globalState.currentProject) return;
+		const project = globalState.currentProject;
+		if (!project) return;
 
 		const subtitleCount = globalState.getSubtitleTrack.clips.length;
 		if (subtitleCount === 0) {
@@ -160,9 +168,11 @@
 			true
 		);
 
-		if (!confirmed) return;
+		if (!confirmed || globalState.currentProject !== project) return;
 
-		globalState.getSubtitleTrack.clips = [];
+		ProjectHistoryManager.track('remove all subtitles', () => {
+			globalState.getSubtitleTrack.clips = [];
+		});
 		globalState.getStylesState.clearSelection();
 		globalState.getSubtitlesEditorState.editSubtitle = null;
 		globalState.updateVideoPreviewUI();

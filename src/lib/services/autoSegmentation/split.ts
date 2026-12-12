@@ -5,7 +5,7 @@ import { SubtitleSplitService } from '$lib/classes/tracks/subtitles/SubtitleSpli
 import { SUBDIVIDE_MAX_WORDS_DISABLED, SUBDIVIDE_MAX_DURATION_DISABLED } from './types';
 import { refreshSegmentationContextFromTrack } from './context';
 import { getSubtitleClipWordCount } from './review';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+import { getProjectSession } from '$lib/editor/projectSession';
 
 /**
  * Applique silencieusement une nouvelle plage de mots à un clip Quran existant.
@@ -309,8 +309,9 @@ export async function automaticSplitSubtitleAtWord(
 	clip: SubtitleClip,
 	splitWordIndex: number
 ): Promise<boolean> {
-	ProjectHistoryManager.begin('automatic split subtitle');
-	try {
+	const project = globalState.currentProject;
+	if (!project) return false;
+	return getProjectSession(project).history.trackAsync('automatic split subtitle', async () => {
 		const metadata = clip.alignmentMetadata;
 		if (!metadata) {
 			console.warn('[AutoSegmentation] Automatic split aborted: missing alignment metadata.', {
@@ -366,7 +367,7 @@ export async function automaticSplitSubtitleAtWord(
 			return false;
 		}
 
-		const rightClip = await splitSubtitleClipLocally(clip, splitWordIndex);
+		const rightClip = await splitSubtitleClipLocally(clip, splitWordIndex, project);
 		if (!rightClip) {
 			console.warn('[AutoSegmentation] Local split failed.', {
 				clipId: clip.id,
@@ -376,14 +377,13 @@ export async function automaticSplitSubtitleAtWord(
 			return false;
 		}
 
-		refreshSegmentationContextFromTrack(false);
-		globalState.currentProject?.detail.updateVideoDetailAttributes();
+		refreshSegmentationContextFromTrack(false, project);
+		if (globalState.currentProject !== project) return true;
+		project.detail.updateVideoDetailAttributes();
 		globalState.updateVideoPreviewUI();
 		globalState.getSubtitlesEditorState.editSubtitle = rightClip;
 		return true;
-	} finally {
-		ProjectHistoryManager.commit();
-	}
+	});
 }
 
 /**
@@ -402,8 +402,9 @@ export async function subdivideLongSubtitleSegments(
 		minWordsPerSegment?: number;
 	} = {}
 ): Promise<number> {
-	ProjectHistoryManager.begin('subdivide subtitles');
-	try {
+	const project = globalState.currentProject;
+	if (!project) return 0;
+	return getProjectSession(project).history.trackAsync('subdivide subtitles', async () => {
 		const state = globalState.getSubtitlesEditorState;
 		const maxWords =
 			state.subdivideMaxWordsPerSegment > SUBDIVIDE_MAX_WORDS_DISABLED
@@ -417,7 +418,7 @@ export async function subdivideLongSubtitleSegments(
 
 		let splitCount = 0;
 		let madeProgress = true;
-		while (madeProgress) {
+		while (madeProgress && globalState.currentProject === project) {
 			madeProgress = false;
 			const clips = [...globalState.getSubtitleClips].sort(
 				(left, right) => left.startTime - right.startTime
@@ -432,11 +433,12 @@ export async function subdivideLongSubtitleSegments(
 					maxDurationSeconds,
 					state.subdivideOnlySplitAtStopSigns
 				);
+				if (globalState.currentProject !== project) break;
 				if (splitWordIndex === null) continue;
 
-				const rightClip = await splitSubtitleClipLocally(clip, splitWordIndex);
+				const rightClip = await splitSubtitleClipLocally(clip, splitWordIndex, project);
 				if (!rightClip) continue;
-				options.onSplit?.(clip, rightClip);
+				if (globalState.currentProject === project) options.onSplit?.(clip, rightClip);
 
 				splitCount += 1;
 				madeProgress = true;
@@ -445,13 +447,12 @@ export async function subdivideLongSubtitleSegments(
 		}
 
 		if (splitCount > 0) {
-			refreshSegmentationContextFromTrack(false);
-			globalState.currentProject?.detail.updateVideoDetailAttributes();
+			refreshSegmentationContextFromTrack(false, project);
+			if (globalState.currentProject !== project) return splitCount;
+			project.detail.updateVideoDetailAttributes();
 			globalState.updateVideoPreviewUI();
 		}
 
 		return splitCount;
-	} finally {
-		ProjectHistoryManager.commit();
-	}
+	});
 }

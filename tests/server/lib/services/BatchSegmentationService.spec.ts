@@ -330,7 +330,7 @@ describe('BatchSegmentationService', () => {
 		const visibleProject = { detail: { id: 999 } } as Project;
 		const childProject = {
 			detail: { updateTimestamp: vi.fn() },
-			projectEditorState: { subtitlesEditor: { segmentationContext: null } }
+			content: { segmentationContext: null }
 		} as unknown as Project;
 		const savedProjects: Project[] = [];
 		globalState.currentProject = visibleProject;
@@ -347,7 +347,7 @@ describe('BatchSegmentationService', () => {
 				expect(receivedConfiguration).toBe(configuration);
 				expect(overwrite).toBe(false);
 				onApplying();
-				project.projectEditorState.subtitlesEditor.segmentationContext = {
+				project.content.segmentationContext = {
 					audioId: 'child',
 					source: 'api',
 					effectiveMode: 'api',
@@ -382,7 +382,7 @@ describe('BatchSegmentationService', () => {
 			await service.run(new Batch('Batch', [item]), [item], configuration, false);
 			expect(globalState.currentProject).toBe(visibleProject);
 			expect(savedProjects).toEqual([childProject]);
-			expect(childProject.projectEditorState.subtitlesEditor.segmentationContext?.audioId).toBe(
+			expect(childProject.content.segmentationContext?.audioId).toBe(
 				'child'
 			);
 		} finally {

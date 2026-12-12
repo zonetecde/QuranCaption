@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { projectTask } from '$lib/services/providers/projectTask';
 	import { ManualAiSession } from '$lib/services/ManualAiSession.svelte';
 	import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 	import Settings from '$lib/classes/Settings.svelte';
@@ -10,7 +11,6 @@
 		WbwTranslationCompleteEventPayload,
 		WbwTranslationStatusEventPayload
 	} from '$lib/services/AiWbwTranslationMappingTypes';
-	import type { AdvancedTrimUsage } from '$lib/services/AdvancedAITrimming';
 	import AiBatchOverviewCard from './shared/AiBatchOverviewCard.svelte';
 	import AiStreamingWorkerGrid from './shared/AiStreamingWorkerGrid.svelte';
 	import TranslationsEditorModalShell from './shared/TranslationsEditorModalShell.svelte';
@@ -24,7 +24,7 @@
 		runAiWbwTranslationBatchStreaming,
 		validateAiWbwTranslationBatchResult
 	} from '$lib/services/AiWbwTranslationMappingService';
-	import { formatUsd } from '$lib/services/AdvancedAITrimming';
+	import { formatUsd, type AdvancedTrimUsage } from '$lib/services/AdvancedAITrimming';
 	import { AnalyticsService } from '$lib/services/AnalyticsService';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { onDestroy, onMount } from 'svelte';
@@ -393,24 +393,20 @@
 		});
 
 		resetRunState();
+		const sourceProject = globalState.currentProject;
+		if (!sourceProject) return;
+		let isCurrent = projectTask(sourceProject);
 		isRunning = true;
 
 		let manualResponses: Awaited<ReturnType<ManualAiSession['prepareBatches']>> | undefined;
 		if (manualMode) {
-			const sourceProject = globalState.currentProject;
 			try {
 				manualResponses = await session.prepareBatches(
 					'translation_wbw',
 					batches,
 					validateAiWbwTranslationBatchResult,
-					/**
-					 * Capture le contenu source sans les états de lecture ou de configuration.
-					 * @returns {string} Contenu sérialisé, ou chaîne vide si le projet a changé.
-					 */
-					() =>
-						globalState.currentProject === sourceProject
-							? JSON.stringify(sourceProject?.content.toJSON())
-							: '',
+					/** @returns {string} Validité de la révision de départ. */
+					() => String(isCurrent()),
 					globalState.settings!.aiTranslationSettings.aiWbwTranslationCustomNote
 				);
 			} catch (error) {
@@ -485,10 +481,12 @@
 					);
 
 					const validation = validateAiWbwTranslationBatchResult(batch, response.parsed);
+					if (!isCurrent()) return;
 					const applyReport = applyAiWbwTranslationValidationSuccess(
 						edition,
 						validation.validSegments
 					);
+					isCurrent = projectTask(sourceProject);
 					const validationFailedSegments = batch.segments.length - validation.validSegments.length;
 
 					if (validationFailedSegments === 0 && applyReport.erroredSegments === 0) {
@@ -543,11 +541,12 @@
 					completedBatches++;
 				}
 			},
-			() => blockingFailure
+			() => blockingFailure || !isCurrent()
 		);
 
 		isRunning = false;
 		activeBatchIds = new Set<string>();
+		if (!isCurrent()) return;
 		latestSummary = get(LL).editor.aiWbwTranslationRunSummary({
 			successful: successfulSegments,
 			total: aiWbwTranslationEstimate().totalSegments,

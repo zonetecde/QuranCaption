@@ -1,3 +1,4 @@
+import { projectTask } from '$lib/services/providers/projectTask';
 import { capabilities } from '$lib/platform/capabilities';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type { AutoSegmentationSettings } from '$lib/classes/Settings.svelte';
@@ -83,7 +84,6 @@ export function useAutoSegmentationWizard() {
 	let currentStatusProgress = $state<number | null>(null);
 	let errorMessage = $state<string | null>(null);
 	let warningMessage = $state<string | null>(null);
-	let fallbackMessage = $state<string | null>(null);
 	let cloudCpuFallbackMessage = $state<string | null>(null);
 	let importedJsonRaw = $state('');
 	let importedJsonFileName = $state('');
@@ -427,9 +427,6 @@ export function useAutoSegmentationWizard() {
 		else if (response.status === 'cancelled') errorMessage = 'Segmentation cancelled.';
 		else {
 			result = response;
-			fallbackMessage = response.fallbackToCloud
-				? 'Local mode failed and automatically switched to cloud v2.'
-				: null;
 			cloudCpuFallbackMessage = response.cloudGpuFallbackToCpu
 				? 'GPU was unavailable for this run, so processing continued on Cloud CPU automatically.'
 				: null;
@@ -491,7 +488,6 @@ export function useAutoSegmentationWizard() {
 		result = null;
 		errorMessage = null;
 		warningMessage = null;
-		fallbackMessage = null;
 		cloudCpuFallbackMessage = null;
 		currentStatus = '';
 		currentStatusProgress = null;
@@ -526,7 +522,9 @@ export function useAutoSegmentationWizard() {
 
 	/** Executes segmentation while preserving fallback and analytics behavior. */
 	async function startSegmentation(): Promise<void> {
-		if (!canStart()) return;
+		const sourceProject = globalState.currentProject;
+		if (!canStart() || !sourceProject) return;
+		const isCurrent = projectTask(sourceProject);
 		if (
 			selection.mode === 'local' &&
 			selection.localAsrMode === 'multi_aligner' &&
@@ -562,13 +560,13 @@ export function useAutoSegmentationWizard() {
 		result = null;
 		errorMessage = null;
 		warningMessage = null;
-		fallbackMessage = null;
 		cloudCpuFallbackMessage = null;
 		currentStatus = '';
 		currentStatusProgress = null;
 		const unlisten = await listenSegmentationStatus();
 		let response: AutoSegmentationResult | null = null;
 		try {
+			if (!isCurrent()) return;
 			response = await runAutoSegmentation(
 				{
 					audioLaneIndex: selectedAudioLaneIndex,
@@ -584,7 +582,6 @@ export function useAutoSegmentationWizard() {
 					device: selection.device,
 					riwayah: selection.riwayah,
 					hfToken: selection.hfToken,
-					allowCloudFallback: selection.mode !== 'local',
 					includeWbwTimestamps: includeWbwTimestampsEffective,
 					subtitleApplicationMode: showExistingSubtitlesStep()
 						? (subtitleApplicationMode ?? 'replace')
@@ -827,9 +824,6 @@ export function useAutoSegmentationWizard() {
 		},
 		get warningMessage() {
 			return warningMessage;
-		},
-		get fallbackMessage() {
-			return fallbackMessage;
 		},
 		get cloudCpuFallbackMessage() {
 			return cloudCpuFallbackMessage;

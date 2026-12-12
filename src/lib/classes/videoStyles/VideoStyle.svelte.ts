@@ -3,6 +3,7 @@ import { SerializableBase } from '../misc/SerializableBase';
 import ModalManager from '$lib/components/modals/ModalManager';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
+import { getProjectSession } from '$lib/editor/projectSession';
 import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 import type { Edition } from '../Edition';
 import type { ProjectContent } from '../ProjectContent.svelte';
@@ -47,15 +48,6 @@ export class VideoStyle extends SerializableBase {
 	 */
 	async hydrateStyleEditorUiMetadata(): Promise<void> {
 		await VideoStyleMetadataService.hydrate(this.styles);
-	}
-
-	/**
-	 * Recopie les métadonnées UI non persistées lors d'une restauration undo/redo.
-	 * @param {VideoStyle} source Styles du projet actuellement chargé.
-	 * @returns {void}
-	 */
-	copyStyleEditorUiMetadataFrom(source: VideoStyle): void {
-		VideoStyleMetadataService.copy(this.styles, source.styles);
 	}
 
 	/**
@@ -118,16 +110,29 @@ export class VideoStyle extends SerializableBase {
 	 * @returns {Promise<void>} Promesse résolue une fois les styles ajoutés ou déjà présents.
 	 */
 	async addStylesForEdition(edition: Pick<Edition, 'name' | 'direction'>) {
+		const styles = await this.prepareStylesForEdition(edition);
+		if (styles) this.styles.push(styles);
+	}
+
+	/**
+	 * Charge les valeurs par défaut sans modifier le projet pendant le téléchargement.
+	 * @param {Pick<Edition, 'name' | 'direction'>} edition Édition cible.
+	 * @returns {Promise<StylesData | undefined>} Styles absents à ajouter lors de la validation.
+	 */
+	async prepareStylesForEdition(
+		edition: Pick<Edition, 'name' | 'direction'>
+	): Promise<StylesData | undefined> {
 		if (this.doesTargetStyleExist(edition.name)) return;
 		const dimensions = this.getStylesOfTarget('global').findStyle('video-dimension')?.value as
-			{ width?: unknown; height?: unknown } | undefined;
+			| { width?: unknown; height?: unknown }
+			| undefined;
 		const portrait =
 			typeof dimensions?.width === 'number' &&
 			typeof dimensions.height === 'number' &&
 			dimensions.width < dimensions.height;
 		const styles = await VideoStyleFactory.createTranslationStyles(edition.name, portrait);
 		if (edition.direction === 'rtl') styles.setStyle('text-direction', true);
-		this.styles.push(styles);
+		return styles;
 	}
 
 	/**
@@ -155,12 +160,7 @@ export class VideoStyle extends SerializableBase {
 		endTime?: number,
 		initialText?: string
 	): Promise<void> {
-		ProjectHistoryManager.begin('add custom clip');
-		try {
-			await VideoStyleCustomClipService.add(clipType, startTime, endTime, initialText);
-		} finally {
-			ProjectHistoryManager.commit();
-		}
+		await VideoStyleCustomClipService.add(clipType, startTime, endTime, initialText);
 	}
 
 	/**
@@ -224,19 +224,25 @@ export class VideoStyle extends SerializableBase {
 	 */
 	async importStylesFromFile() {
 		const preset = await VideoStylePresetFileService.select();
-		if (preset) await globalState.getVideoStyle.importStyles(preset);
+		if (preset && globalState.currentProject?.content.videoStyle === this)
+			await this.importStyles(preset);
 	}
 
 	/**
 	 * Importe un preset dans le style courant, éventuellement pour un projet chargé hors interface.
 	 * @param {VideoStyleFileData} json Données du preset.
 	 * @param {ProjectContent | undefined} projectContent Contenu explicite à modifier sans état global.
+	 * @param {number | null} [presetId] Identifiant du preset local à associer à la commande.
 	 * @returns {Promise<void>} Promesse résolue après la mise à jour du schéma.
 	 */
-	async importStyles(json: VideoStyleFileData, projectContent?: ProjectContent): Promise<void> {
-		const stylesState = projectContent ? undefined : globalState.getStylesState;
+	async importStyles(
+		json: VideoStyleFileData,
+		projectContent?: ProjectContent,
+		presetId: number | null = null
+	): Promise<void> {
+		const project = projectContent ? undefined : globalState.currentProject;
+		const stylesState = project?.projectEditorState.stylesEditor;
 		const currentPanel = stylesState?.currentPanel;
-		if (!projectContent) ProjectHistoryManager.begin('import styles');
 		try {
 			const content = projectContent ?? globalState.currentProject?.content;
 			if (!content) throw new Error('Cannot import styles without a project');
@@ -257,16 +263,27 @@ export class VideoStyle extends SerializableBase {
 				}
 			}
 
-			await applyStylePresetToProject({
+			if (
+				project &&
+				(globalState.currentProject !== project || project.content.videoStyle !== this)
+			)
+				return;
+			const options = {
 				videoStyle: this,
 				projectContent: content,
 				data: json,
 				translationAssignments
-			});
-			if (stylesState) stylesState.activeLocalPresetId = null;
+			};
+			if (!project || !stylesState) await applyStylePresetToProject(options);
+			else {
+				const { history } = getProjectSession(project);
+				await history.trackAsync('import styles', async () => {
+					await applyStylePresetToProject(options);
+					history.assign(stylesState, 'activeLocalPresetId', presetId);
+				});
+			}
 		} finally {
 			if (stylesState && currentPanel !== undefined) stylesState.currentPanel = currentPanel;
-			if (!projectContent) ProjectHistoryManager.commit();
 		}
 	}
 
@@ -285,19 +302,22 @@ export class VideoStyle extends SerializableBase {
 	 * @returns {Promise<void>} Promesse résolue après la réinitialisation ou son annulation.
 	 */
 	async resetStyles() {
-		ProjectHistoryManager.begin('reset styles');
-		try {
-			const confirmation = await ModalManager.confirmModal(
-				get(LL).translations.resetAllStylesConfirm(),
-				false
+		const project = globalState.currentProject;
+		if (!project || project.content.videoStyle !== this) return;
+		const confirmation = await ModalManager.confirmModal(
+			get(LL).translations.resetAllStylesConfirm(),
+			false
+		);
+		if (!confirmation || globalState.currentProject !== project) return;
+		const styles = await VideoStyle.getDefaultVideoStyle();
+		if (project !== globalState.currentProject || project.content.videoStyle !== this) return;
+		ProjectHistoryManager.track('reset styles', () => {
+			project.content.videoStyle = styles;
+			getProjectSession(project).history.assign(
+				globalState.getStylesState,
+				'activeLocalPresetId',
+				null
 			);
-			if (!confirmation) return;
-
-			// Réinitialise les styles
-			globalState.currentProject!.content.videoStyle = await VideoStyle.getDefaultVideoStyle();
-			globalState.getStylesState.activeLocalPresetId = null;
-		} finally {
-			ProjectHistoryManager.commit();
-		}
+		});
 	}
 }

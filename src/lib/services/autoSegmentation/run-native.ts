@@ -1,3 +1,6 @@
+import { ProjectTranslation } from '$lib/classes/ProjectTranslation.svelte';
+import { projectTask } from '../providers/projectTask';
+import { getProjectSession } from '$lib/editor/projectSession';
 import toast from 'svelte-5-french-toast';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
@@ -26,6 +29,9 @@ import {
 async function runNativeSegmentationCore(
 	targetAssetId?: number
 ): Promise<AutoSegmentationResult | null> {
+	const project = globalState.currentProject;
+	if (!project) return { status: 'cancelled' };
+	const isCurrent = projectTask(project);
 	const audioTrack = globalState.getAudioTrack;
 	let targetClip: AssetClip | null = null;
 	let nativeTimingMeta:
@@ -122,7 +128,7 @@ async function runNativeSegmentationCore(
 			get(LL).editor.subtitlesAlreadyExistNative(),
 			true
 		);
-		if (!confirmOverwrite) return { status: 'cancelled' };
+		if (!confirmOverwrite || !isCurrent()) return { status: 'cancelled' };
 	}
 
 	// Re-timing audio en parallèle de la récupération du timing (point d'attente
@@ -166,7 +172,11 @@ async function runNativeSegmentationCore(
 		await awaitAudioNormalization();
 
 		// 5. Construction des clips
-		subtitleTrack.clips = [];
+		const built: SubtitleClip[] = [];
+		const translations = new ProjectTranslation();
+		translations.addedTranslationEditions = [
+			...project.content.projectTranslation.addedTranslationEditions
+		];
 		let segmentsApplied = 0;
 
 		for (const verseTiming of timingData) {
@@ -194,7 +204,8 @@ async function runNativeSegmentationCore(
 				verse,
 				startIndex,
 				endIndex,
-				surahId
+				surahId,
+				translations
 			);
 
 			const clip = new SubtitleClip(
@@ -213,41 +224,57 @@ async function runNativeSegmentationCore(
 				1.0 // Confiance 100%, timing manuel/officiel
 			);
 
-			subtitleTrack.clips.push(clip);
+			built.push(clip);
 			segmentsApplied++;
 		}
 
-		// 6. Post-processing
-		subtitleTrack.clips.sort((a, b) => a.startTime - b.startTime);
-		closeSmallSubtitleGaps(subtitleTrack.clips as Array<SubtitleClip | PredefinedSubtitleClip>);
-		subtitleTrack.clips = insertSilenceClips(
-			subtitleTrack.clips as Array<SubtitleClip | PredefinedSubtitleClip | SilenceClip>
-		);
+		if (!isCurrent()) {
+			toast.dismiss(toastId);
+			return { status: 'cancelled' };
+		}
+		if (!built.length) throw new Error(get(LL).editor.segmentationFailed());
+		built.sort((a, b) => a.startTime - b.startTime);
+		closeSmallSubtitleGaps(built);
+		const clips = insertSilenceClips(built);
 
 		// 7. Gestion du silence final
 		const audioDuration = audioTrack.getDuration().ms;
-		const lastClip = subtitleTrack.clips[subtitleTrack.clips.length - 1];
+		const lastClip = clips[clips.length - 1];
 		if (lastClip && lastClip.endTime < audioDuration - 200) {
 			const silenceStart = lastClip.endTime + 1;
 			const silenceEnd = audioDuration;
 			if (silenceEnd > silenceStart) {
-				subtitleTrack.clips.push(new SilenceClip(silenceStart, silenceEnd));
+				clips.push(new SilenceClip(silenceStart, silenceEnd));
 			}
 		}
 
 		// 8. Remplacer le premier silence par une basmala si pertinent
-		const firstClip = subtitleTrack.clips[0];
-		const secondClip = subtitleTrack.clips[1];
+		const firstClip = clips[0];
+		const secondClip = clips[1];
 		if (firstClip && firstClip instanceof SilenceClip && secondClip instanceof SubtitleClip) {
 			const basmalaClip = new PredefinedSubtitleClip(
 				firstClip.startTime,
 				firstClip.endTime,
 				secondClip.surah !== 9 ? 'Basmala' : "Isti'adha"
 			);
-			subtitleTrack.clips[0] = basmalaClip;
+			clips[0] = basmalaClip;
 		}
 
-		globalState.currentProject?.detail.updateVideoDetailAttributes();
+		getProjectSession(project).history.track('apply native subtitles', () => {
+			subtitleTrack.clips = clips;
+			translations.applyDownloadedVerses(project);
+			project.content.segmentationContext = {
+				audioId: null,
+				source: null,
+				effectiveMode: null,
+				modelName: null,
+				device: null,
+				riwayah: null,
+				includeWbwTimestamps: false,
+				alignedSegments: []
+			};
+			project.detail.updateVideoDetailAttributes();
+		});
 		globalState.updateVideoPreviewUI();
 		globalState.getSubtitlesEditorState.initialLowConfidenceCount = 0;
 

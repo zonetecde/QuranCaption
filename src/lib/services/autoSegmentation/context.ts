@@ -184,13 +184,10 @@ export function refreshSegmentationContextFromTrack(
 	preserveAudioId: boolean,
 	project?: Project
 ): void {
-	const subtitlesEditorState = project
-		? project.projectEditorState.subtitlesEditor
-		: globalState.getSubtitlesEditorState;
-	const clips = project
-		? project.content.timeline.getFirstTrack(TrackType.Subtitle).clips
-		: globalState.getSubtitleTrack.clips;
-	const currentContext = subtitlesEditorState.segmentationContext;
+	const content = (project ?? globalState.currentProject)?.content;
+	if (!content) return;
+	const clips = content.timeline.getFirstTrack(TrackType.Subtitle).clips;
+	const currentContext = content.segmentationContext;
 	const existingById = new Map(
 		currentContext.alignedSegments.map((segment) => [segment.clipId, segment])
 	);
@@ -243,7 +240,7 @@ export function refreshSegmentationContextFromTrack(
 		}
 	}
 
-	subtitlesEditorState.segmentationContext = {
+	content.segmentationContext = {
 		...currentContext,
 		audioId: preserveAudioId ? currentContext.audioId : null,
 		includeWbwTimestamps: currentContext.includeWbwTimestamps,

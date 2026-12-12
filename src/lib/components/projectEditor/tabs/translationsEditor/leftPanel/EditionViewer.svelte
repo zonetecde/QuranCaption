@@ -22,19 +22,17 @@
 	async function fetchFromOtherProjects(event: MouseEvent): Promise<void> {
 		const project = globalState.currentProject!;
 		const skipQC1Projects = event.ctrlKey || event.metaKey || skipLegacy;
-		const fetchPromise = ProjectHistoryManager.trackAsync('fetch translations', async () => {
-			const result = await fetchTranslationsFromOtherProjects({
-				targetProject: project,
-				edition,
-				sourceProjectDetails: globalState.userProjectsDetails,
-				skipQC1Projects
-			});
-			return result.fetched;
+		const fetchPromise = fetchTranslationsFromOtherProjects({
+			editor: true,
+			targetProject: project,
+			edition,
+			sourceProjectDetails: globalState.userProjectsDetails,
+			skipQC1Projects
 		});
 
 		toast.promise(fetchPromise, {
 			loading: LL_.editor.fetchingTranslations() + (skipQC1Projects ? ' · ' + skipLabel() : ''),
-			success: (count) => LL_.editor.successfullyFetched(),
+			success: () => LL_.editor.successfullyFetched(),
 			error: LL_.editor.failedToFetchTranslations()
 		});
 	}

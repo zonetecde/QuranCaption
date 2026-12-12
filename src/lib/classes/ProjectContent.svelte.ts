@@ -1,3 +1,4 @@
+import type { StoredSegmentationContext } from '$lib/services/AutoSegmentation';
 import { Timeline } from './Timeline.svelte.js';
 import { Asset } from './Asset.svelte.js';
 import { AssetTrack, CustomTextTrack, SubtitleTrack } from './Track.svelte.js';
@@ -16,10 +17,24 @@ export class ProjectContent extends SerializableBase {
 	assets: Asset[];
 	projectTranslation: ProjectTranslation;
 
+	// Contexte courant permettant de rejouer des réajustements depuis la segmentation.
+	segmentationContext: StoredSegmentationContext = $state({
+		audioId: null,
+		source: null,
+		effectiveMode: null,
+		modelName: null,
+		device: null,
+		riwayah: null,
+		includeWbwTimestamps: true,
+		alignedSegments: []
+	});
+
 	// Style
 	videoStyle: VideoStyle;
 	overlayLayerOrder: string[] = $state([]);
-	foreground = $state<{assetId:number; enabled:boolean; color:string; values:number[]} | undefined>();
+	foreground = $state<
+		{ assetId: number; enabled: boolean; color: string; values: number[] } | undefined
+	>();
 
 	/**
 	 * Crée une instance de ProjectContent.
@@ -60,7 +75,7 @@ export class ProjectContent extends SerializableBase {
 	}
 
 	addAsset(
-		filePath: string,
+		filePath: string | Asset,
 		sourceUrl?: string,
 		sourceType: SourceType = SourceType.Local,
 		metadata: UnknownRecord = {}
@@ -78,19 +93,22 @@ export class ProjectContent extends SerializableBase {
 
 	/**
 	 * Crée un asset sans historique ni effet d'interface.
-	 * @param {string} filePath Chemin du média.
+	 * @param {string | Asset} filePath Chemin du média ou ressource déjà préparée.
 	 * @param {string | undefined} sourceUrl URL d'origine éventuelle.
 	 * @param {SourceType} sourceType Type de source.
 	 * @param {UnknownRecord} metadata Métadonnées de l'asset.
 	 * @returns {Asset | undefined} Asset ajouté, ou `undefined` si son format est inconnu.
 	 */
 	addAssetHeadless(
-		filePath: string,
+		filePath: string | Asset,
 		sourceUrl?: string,
 		sourceType: SourceType = SourceType.Local,
 		metadata: UnknownRecord = {}
 	): Asset | undefined {
-		const asset = new Asset(filePath, sourceUrl, sourceType, metadata);
+		const asset =
+			typeof filePath === 'string'
+				? new Asset(filePath, sourceUrl, sourceType, metadata)
+				: filePath;
 		if (asset.type === AssetType.Unknown) {
 			return undefined;
 		}

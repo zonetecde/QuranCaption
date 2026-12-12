@@ -1,6 +1,7 @@
-import { invoke } from '@tauri-apps/api/core';
+import { nativeAi, type AiInput } from './providers/ai';
+import { request, type Provider, type RequestOptions } from './providers/request';
 
-import type { Edition, SubtitleClip } from '$lib/classes';
+import type { Edition } from '$lib/classes';
 import {
 	tokenizeTranslationText,
 	type TranslationWbwRange,
@@ -12,17 +13,12 @@ import {
 	WbwTranslationService,
 	type WbwTranslationLanguageCode
 } from '$lib/services/WbwTranslationService';
-import type {
-	AdvancedTrimModel,
-	AdvancedTrimReasoningEffort,
-	AdvancedTrimUsage
-} from './AdvancedAITrimming';
+import type { AdvancedTrimModel, AdvancedTrimReasoningEffort } from './AdvancedAITrimming';
 import type {
 	AiWbwTranslationApplyReport,
 	AiWbwTranslationBatch,
 	AiWbwTranslationBatchResponse,
 	AiWbwTranslationBatchResultSegment,
-	AiWbwTranslationBatchSegmentPayload,
 	AiWbwTranslationCandidate,
 	AiWbwTranslationCostEstimate,
 	AiWbwTranslationValidationReport,
@@ -633,31 +629,19 @@ export function applyAiWbwTranslationValidationSuccess(
 }
 
 /**
- * Lance un batch IA streaming pour le mapping WBW translation.
- *
- * @param {{ apiKey: string; endpoint: string; model: AdvancedTrimModel; reasoningEffort: AdvancedTrimReasoningEffort; batchId: string; customPromptNote: string; batch: AiWbwTranslationBatch['request'] }} params Paramètres d'appel.
- * @returns {Promise<AiWbwTranslationBatchResponse>} Réponse IA.
+ * Traite un lot IA au moyen du fournisseur choisi.
+ * @param {AiInput} params Configuration et contenu du lot.
+ * @param {Provider} provider Moteur de traitement du lot.
+ * @param {RequestOptions} options Progression et annulation.
+ * @returns {Promise<AiWbwTranslationBatchResponse>} Résultat structuré.
  */
-export async function runAiWbwTranslationBatchStreaming(params: {
-	apiKey: string;
-	endpoint: string;
-	model: AdvancedTrimModel;
-	reasoningEffort: AdvancedTrimReasoningEffort;
-	batchId: string;
-	customPromptNote: string;
-	batch: AiWbwTranslationBatch['request'];
-}): Promise<AiWbwTranslationBatchResponse> {
-	const result = await invoke('run_advanced_ai_wbw_translation_batch_streaming', {
-		request: {
-			apiKey: params.apiKey,
-			endpoint: params.endpoint,
-			model: params.model,
-			reasoningEffort: params.reasoningEffort,
-			batchId: params.batchId,
-			customPromptNote: params.customPromptNote,
-			batch: params.batch
-		}
-	});
-
-	return result as AiWbwTranslationBatchResponse;
+export async function runAiWbwTranslationBatchStreaming(
+	params: AiInput<AiWbwTranslationBatch['request']>,
+	provider: Provider<
+		AiInput<AiWbwTranslationBatch['request']>,
+		AiWbwTranslationBatchResponse
+	> = nativeAi('wbw'),
+	options: RequestOptions = {}
+): Promise<AiWbwTranslationBatchResponse> {
+	return request(provider, params, options);
 }

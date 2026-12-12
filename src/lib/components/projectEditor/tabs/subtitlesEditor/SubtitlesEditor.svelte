@@ -23,7 +23,6 @@
 	} from '$lib/constants/projectEditor';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { runAutoSegmentationFromImportedJson } from '$lib/services/AutoSegmentation';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 	import AutoSegmentationModal from './modal/AutoSegmentationModal.svelte';
 	import { fade } from 'svelte/transition';
 
@@ -73,14 +72,14 @@
 
 		try {
 			const settings = globalState.settings!.autoSegmentationSettings;
+			const project = globalState.currentProject;
 			const payload = await readTextFile(filePath);
-			const response = await ProjectHistoryManager.trackAsync('import subtitle segmentation', () =>
-				runAutoSegmentationFromImportedJson(payload, {
-					fillBySilence: settings.fillBySilence,
-					extendBeforeSilence: settings.extendBeforeSilence,
-					extendBeforeSilenceMs: settings.extendBeforeSilenceMs
-				})
-			);
+			if (!project || project !== globalState.currentProject) return;
+			const response = await runAutoSegmentationFromImportedJson(payload, {
+				fillBySilence: settings.fillBySilence,
+				extendBeforeSilence: settings.extendBeforeSilence,
+				extendBeforeSilenceMs: settings.extendBeforeSilenceMs
+			});
 			if (response?.status === 'completed') {
 				toast.success(get(LL).editor.aiSegmentationFinished());
 			} else if (response?.status === 'failed') {
@@ -213,7 +212,9 @@
 			class:resting={compact && panel !== 'settings'}
 			style={`width: ${layout.subtitlesEditorLeftPanelWidth}px;`}
 		>
-			{#if compact && panel === 'settings' && !fullscreen}{@render panelHeader($LL.settings.settings())}{/if}
+			{#if compact && panel === 'settings' && !fullscreen}{@render panelHeader(
+					$LL.settings.settings()
+				)}{/if}
 			<SubtitlesEditorSettings {compact} onDone={closePanel} />
 		</section>
 		{#if !compact}<DiviseurRedimensionnable

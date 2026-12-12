@@ -1,12 +1,12 @@
 import type { BatchSegmentationSettingsSnapshot } from '$lib/classes';
 import type { AutoSegmentationSettings } from '$lib/classes/Settings.svelte';
-import type {
-	AutoSegmentationOptions,
-	LocalEngineStatus,
-	LocalSegmentationStatus,
-	SegmentationMode
+import {
+	checkLocalSegmentationStatus,
+	type AutoSegmentationOptions,
+	type LocalEngineStatus,
+	type LocalSegmentationStatus,
+	type SegmentationMode
 } from './AutoSegmentation';
-import { checkLocalSegmentationStatus } from './AutoSegmentation';
 
 export interface BatchSegmentationRunConfiguration {
 	snapshot: Readonly<BatchSegmentationSettingsSnapshot>;
@@ -61,7 +61,6 @@ export function buildBatchSegmentationRunConfiguration(
 		device: settings.device,
 		riwayah: settings.riwayah ?? 'hafs',
 		hfToken: settings.hfToken,
-		allowCloudFallback: settings.mode !== 'local',
 		includeWbwTimestamps,
 		fillBySilence: settings.fillBySilence,
 		extendBeforeSilence: settings.extendBeforeSilence,

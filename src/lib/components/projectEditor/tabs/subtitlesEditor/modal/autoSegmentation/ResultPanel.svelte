@@ -66,11 +66,6 @@
 			<span class="material-icons text-accent-primary leading-none">check_circle</span>
 			{$LL.editor.aiSegmentationFinished()}
 		</div>
-		{#if wizard.fallbackMessage}<div
-				class="rounded-lg border border-yellow-500/30 bg-yellow-500/10 px-3 py-2 text-xs text-yellow-300"
-			>
-				{wizard.fallbackMessage}
-			</div>{/if}
 		{#if wizard.warningMessage}<div
 				class="rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-2 text-xs text-blue-300"
 			>

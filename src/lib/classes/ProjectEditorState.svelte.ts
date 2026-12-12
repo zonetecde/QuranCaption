@@ -13,7 +13,6 @@ import { globalState } from '$lib/runes/main.svelte';
 import ModalManager from '$lib/components/modals/ModalManager';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
-import type { StoredSegmentationContext } from '$lib/services/AutoSegmentation';
 import type { MeaningExportRange } from '$lib/services/MeaningExportRangeService';
 
 /**
@@ -358,18 +357,6 @@ export class SubtitlesEditorState extends SerializableBase {
 	// Seuil utilisé pour marquer les segments trop longs.
 	longSegmentMinWords: number = $state(12);
 	longSegmentMaxWords: number = $state(999);
-
-	// Contexte courant permettant de rejouer des réajustements depuis la segmentation.
-	segmentationContext: StoredSegmentationContext = $state({
-		audioId: null,
-		source: null,
-		effectiveMode: null,
-		modelName: null,
-		device: null,
-		riwayah: null,
-		includeWbwTimestamps: true,
-		alignedSegments: []
-	});
 
 	// Paramètres du panneau de subdivision des segments longs.
 	subdivideMaxVersesPerSegment: number = $state(1);

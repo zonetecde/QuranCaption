@@ -132,6 +132,19 @@ describe('runAutoSegmentation exports', () => {
 		}
 	});
 
+	it('never requests cloud MFA for missing words in a local response', async () => {
+		vi.resetAllMocks();
+		const project = {
+			content: { timeline: { getFirstTrack: () => ({ clips: [] }) } }
+		} as unknown as Project;
+		vi.mocked(invoke).mockResolvedValueOnce({ segments: [{ words: [] }] });
+		vi.mocked(applySegmentationResponseToProject).mockResolvedValueOnce({ status: 'cancelled' });
+		await runAutoSegmentationForProject(project, { includeWbwTimestamps: true }, 'local', {
+			headless: true
+		});
+		expect(invoke).toHaveBeenCalledExactlyOnceWith('segment_quran_audio_local', expect.any(Object));
+	});
+
 	it('is a function', () => {
 		expect(typeof runAutoSegmentation).toBe('function');
 	});

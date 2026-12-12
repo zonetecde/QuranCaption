@@ -106,8 +106,19 @@ export async function applySegmentationRiwayahToProject(
 	project: Project,
 	riwayah: SegmentationRiwayah
 ): Promise<void> {
+	const reading = PROJECT_RIWAYAH[riwayah];
+	if (isNonHafsRiwayah(reading)) await RiwayahProvider.prefetch(reading);
+	applyLoadedRiwayah(project, riwayah);
+}
+
+/**
+ * Applies an already loaded reading in the same transaction as the resulting clips.
+ * @param {Project} project Destination project.
+ * @param {SegmentationRiwayah} riwayah Reading used to normalize the response.
+ * @returns {void}
+ */
+export function applyLoadedRiwayah(project: Project, riwayah: SegmentationRiwayah): void {
 	const projectRiwayah = PROJECT_RIWAYAH[riwayah];
-	if (isNonHafsRiwayah(projectRiwayah)) await RiwayahProvider.prefetch(projectRiwayah);
 
 	const arabicStyles = project.content.videoStyle.getStylesOfTarget('arabic');
 	const style = arabicStyles.findStyle('riwayah');
@@ -122,7 +133,7 @@ export async function applySegmentationRiwayahToProject(
 			style.value = value;
 		}
 	});
-	if (result.refreshPreview && globalState.currentProject?.detail.id === project.detail.id) {
+	if (result.refreshPreview && globalState.currentProject === project) {
 		globalState.updateVideoPreviewUI();
 	}
 }

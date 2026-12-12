@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { projectTask } from '$lib/services/providers/projectTask';
 	import type { Edition, Project } from '$lib/classes';
 	import AiActivityLogCard from './shared/AiActivityLogCard.svelte';
 	import AiBatchOverviewCard from './shared/AiBatchOverviewCard.svelte';
@@ -318,6 +319,9 @@
 		});
 
 		resetRunState();
+		const sourceProject = globalState.currentProject;
+		if (!sourceProject) return;
+		let isCurrent = projectTask(sourceProject);
 		isRunning = true;
 		activeBatchIds = new Set<string>(batches.map((batch) => batch.batchId));
 		addActivity(
@@ -372,7 +376,9 @@
 					addActivity('validating', `Validating ${batchLabel}...`, 'info', batch.batchId);
 
 					const validation = validateAdvancedTrimBatchResult(batch, response.parsed);
+					if (!isCurrent()) return;
 					const applyReport = applyAdvancedTrimValidationSuccess(edition, validation.validVerses);
+					isCurrent = projectTask(sourceProject);
 					const validationFailedVerses = batch.verses.length - validation.validVerses.length;
 
 					if (validationFailedVerses === 0 && applyReport.erroredVerses === 0) {
@@ -445,11 +451,12 @@
 					completedBatches++;
 				}
 			},
-			() => blockingFailure
+			() => blockingFailure || !isCurrent()
 		);
 
 		isRunning = false;
 		activeBatchIds = new Set<string>();
+		if (!isCurrent()) return;
 		latestRunStats = {
 			totalBatches: batches.length,
 			successfulBatches,

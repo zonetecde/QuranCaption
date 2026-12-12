@@ -15,6 +15,12 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
 
         commands::ai_translation::trim::run_advanced_ai_trim_batch_streaming,
         commands::ai_translation::trim::prepare_manual_ai_prompt,
+        commands::ai_translation::translate::run_ai_project_translation_batch_streaming,
+        commands::speech_to_text::transcribe_audio_chunk,
+        commands::speech_to_text::rearrange_subtitle_words,
+        commands::speech_to_text::detect_subtitle_references,
+        commands::speech_to_text::detect_subtitle_corrections,
+        commands::speech_to_text::suggest_meaning_export_ranges,
         commands::ai_translation::bold::run_advanced_ai_bold_batch_streaming,
         commands::ai_translation::subtitle_split::run_advanced_ai_subtitle_split_batch_streaming,
         commands::ai_translation::wbw_translation::run_advanced_ai_wbw_translation_batch_streaming,

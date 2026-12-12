@@ -8,6 +8,7 @@ use std::collections::{hash_map::DefaultHasher, HashMap};
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 use tiny_skia::{BlendMode, FillRule, LineJoin, Paint, PathBuilder, Pixmap, Stroke, Transform};
+use unicode_bidi::{BidiInfo, Level};
 
 type Color = [f32; 4];
 type Point = [f32; 2];
@@ -30,6 +31,7 @@ pub struct Caption {
 #[derive(Deserialize, Default)]
 #[serde(default, rename_all = "camelCase")]
 struct Run {
+    part: String,
     text: String,
     font: Option<String>,
     words: Vec<usize>,
@@ -78,6 +80,7 @@ impl Atlas {
                 for run in &r.runs {
                     (
                         &run.text,
+                        &run.part,
                         &run.font,
                         run.bold,
                         run.italic,
@@ -88,6 +91,7 @@ impl Atlas {
                         .hash(&mut h);
                 }
                 for k in [
+                    "speech",
                     "font-family",
                     "font-size",
                     "font-weight",
@@ -114,6 +118,20 @@ impl Atlas {
                     "wbw-reveal-specific-word-style",
                 ] {
                     r.styles.get(k).hash(&mut h);
+                }
+                // Les couleurs des citations changent sans invalider la géométrie des glyphes.
+                let mut parts = r
+                    .runs
+                    .iter()
+                    .map(|run| &run.part)
+                    .filter(|p| !p.is_empty())
+                    .collect::<Vec<_>>();
+                parts.sort_unstable();
+                parts.dedup();
+                for part in parts {
+                    for k in INLINE_GEOMETRY {
+                        r.styles.get(&format!("{part}{k}")).hash(&mut h);
+                    }
                 }
                 r.styles
                     .get("custom-css")
@@ -233,8 +251,20 @@ fn short_overlay_range() {
     assert_eq!(fade(&[[100., 200.], [250., 800.]], 400., 500., false), 0.6);
 }
 
+const INLINE_GEOMETRY: [&str; 7] = [
+    "font-size",
+    "font-family",
+    "font-weight",
+    "enable-italic",
+    "letter-spacing",
+    "word-spacing",
+    "text-transform",
+];
+
 /// Lit les valeurs déjà résolues, sans recréer un second catalogue de styles.
+#[derive(Clone, Copy)]
 struct State<'a> {
+    part: &'a str,
     r: &'a Row,
     n: usize,
     time: f32,
@@ -250,6 +280,7 @@ impl<'a> State<'a> {
             .position(|&[a, b]| time + 0.5 >= a && time <= b + 0.5)
             .unwrap_or_else(|| r.times.partition_point(|p| time >= p[1] - 0.5));
         Self {
+            part: "",
             r,
             n,
             time,
@@ -257,8 +288,26 @@ impl<'a> State<'a> {
             active,
         }
     }
+    /// Les propriétés non redéfinies par la citation restent celles du paragraphe.
+    fn inline(&self, run: &'a Run) -> Self {
+        Self {
+            part: &run.part,
+            ..*self
+        }
+    }
     /// Réutilise les valeurs constantes en dehors des transitions échantillonnées.
     fn get(&self, key: &str) -> &Value {
+        let prefixed;
+        let key = if self.part.is_empty() {
+            key
+        } else {
+            prefixed = format!("{}{key}", self.part);
+            if self.r.styles.contains_key(&prefixed) {
+                &prefixed
+            } else {
+                key
+            }
+        };
         self.r
             .changes
             .get(key)
@@ -457,6 +506,8 @@ struct Word {
     height: f32,
     x: f32,
     width: f32,
+    level: Level,
+    gap_level: Level,
 }
 #[derive(Default)]
 struct Line {
@@ -464,6 +515,64 @@ struct Line {
     width: f32,
     y: f32,
 }
+impl Line {
+    /// Réordonne les mots et les espaces après la césure. Les indices restent ceux des timings.
+    fn reorder(&mut self, start: f32) {
+        let mut levels = Vec::new();
+        let mut widths = Vec::new();
+        let mut previous = 0.;
+        for (i, word) in self.words.iter().enumerate() {
+            if i > 0 {
+                levels.push(word.gap_level);
+                widths.push(word.x - previous);
+            }
+            levels.push(word.level);
+            widths.push(word.width);
+            previous = word.x + word.width;
+        }
+        let mut x = start;
+        for i in BidiInfo::reorder_visual(&levels) {
+            if i % 2 == 0 {
+                self.words[i / 2].x = x;
+            }
+            x += widths[i];
+        }
+        self.words.sort_by(|a, b| a.x.total_cmp(&b.x));
+    }
+}
+
+/// Résout les niveaux sur le paragraphe entier. Les glyphes QPC privés ont la direction de l'arabe.
+fn speech_levels(runs: &[Run], rtl: bool) -> (Vec<usize>, Vec<Level>) {
+    let mut text = String::new();
+    let mut offsets = Vec::new();
+    let mut byte_map = Vec::new();
+    for run in runs {
+        offsets.push(byte_map.len());
+        // Les codes ASCII QPC1 et les crochets ne sont pas du texte latin.
+        // On préserve la longueur UTF-8 pour retrouver le niveau de chaque octet après résolution.
+        let qpc = run
+            .font
+            .as_deref()
+            .is_some_and(|name| name.starts_with("QPC"));
+        for c in run.text.chars() {
+            byte_map.extend(std::iter::repeat_n(text.len(), c.len_utf8()));
+            if (qpc && !c.is_whitespace()) || matches!(c, '\u{e000}'..='\u{f8ff}') {
+                text.push('ا');
+            } else {
+                text.push(c);
+            }
+        }
+        if run.line_break {
+            text.push('\n');
+        }
+    }
+    let bidi = BidiInfo::new(&text, Some(if rtl { Level::rtl() } else { Level::ltr() }));
+    (
+        offsets,
+        byte_map.into_iter().map(|i| bidi.levels[i]).collect(),
+    )
+}
+
 struct Layout {
     mask_scale: f32,
     lines: Vec<Line>,
@@ -626,7 +735,10 @@ impl Cache {
             .map_or(0.25, |v| v as f32 * em);
         // Les polices système Microsoft réservent l'interligne dans leurs métriques Windows.
         let mut baseline = (face.ascender() as f32 + face.descender() as f32) * em * 0.5;
-        if face.line_gap() > 0 && !rtl && !matches!(name, "Surahs" | "Surahs2" | "Reciters") {
+        if face.line_gap() > 0
+            && !rtl
+            && !matches!(name, "Surahs" | "Surahs2" | "Reciters" | "Speakers")
+        {
             if let Some(os2) = face.tables().os2 {
                 baseline =
                     (os2.windows_ascender() as f32 + os2.windows_descender() as f32) * em * 0.5;
@@ -931,8 +1043,24 @@ impl Cache {
         } else {
             1.
         };
+        let speech = s.on("speech");
+        let dynamic = speech
+            && s.r
+                .changes
+                .keys()
+                .any(|k| INLINE_GEOMETRY.iter().any(|name| k.ends_with(name)));
         let id = key((
             s.r.geometry,
+            if dynamic {
+                Some(INLINE_GEOMETRY.map(|k| {
+                    s.r.runs
+                        .iter()
+                        .map(|r| s.inline(r).get(k).clone())
+                        .collect::<Vec<_>>()
+                }))
+            } else {
+                None
+            },
             factor.to_bits(),
             reveal,
             if varying { s.active + 1 } else { 0 },
@@ -941,16 +1069,12 @@ impl Cache {
         if let Some(prev) = self.layouts.get(&id) {
             return Ok(prev.clone());
         }
-        let rtl = s.on("text-direction") || s.r.id == "arabic";
-        let weight = match s.string("font-weight") {
-            "bold" | "bolder" => 700,
-            "lighter" => 100,
-            _ => s.num("font-weight", 400.) as u16,
-        };
+        let rtl = s.on("text-direction") || s.r.id == "arabic" && !speech;
+        let levels = speech.then(|| speech_levels(&s.r.runs, rtl));
+        let base_level = if rtl { Level::rtl() } else { Level::ltr() };
+        let mut gap_level = base_level;
         let font_size = s.num("font-size", 60.).clamp(1., 1200.);
-        let leading = s.num("line-height", 1.2).max(0.01);
-        let extra = s.num("letter-spacing", 0.);
-        let gap = s.num("word-spacing", 0.);
+        let mut leading = s.num("line-height", 1.2).max(0.01);
         let mut parts = Vec::new();
         let mut space = false;
         let mut trailing = None;
@@ -967,61 +1091,93 @@ impl Cache {
             }
             let (index, progress) = s.highlight(r);
             let show = s.reveal(r, index, progress) > 0.;
-            let weight = if r.bold && show { 700 } else { weight };
-            let italic = s.on("enable-italic") || r.italic && show;
-            let name = r.font.as_deref().unwrap_or_else(|| s.string("font-family"));
-            let text = match s.string("text-transform") {
-                "uppercase" => r.text.to_uppercase(),
-                "lowercase" => r.text.to_lowercase(),
-                "capitalize" => r
-                    .text
-                    .split_inclusive(|c: char| {
-                        c.is_whitespace()
-                            || matches!(c, '-' | '–' | '—' | '«' | '“' | '"' | '(' | '[' | '/')
-                    })
-                    .map(|w| {
-                        let mut chars = w.chars();
-                        chars
-                            .next()
-                            .map(|c| c.to_uppercase().collect::<String>() + chars.as_str())
-                            .unwrap_or_default()
-                    })
-                    .collect(),
-                _ => r.text.clone(),
+            let inline = s.inline(r);
+            let run_size = inline.num("font-size", font_size).clamp(1., 1200.);
+            let ratio = run_size / font_size;
+            let extra = inline.num("letter-spacing", 0.);
+            let gap = inline.num("word-spacing", 0.);
+            let weight = match inline.string("font-weight") {
+                "bold" | "bolder" => 700,
+                "lighter" => 100,
+                _ => inline.num("font-weight", 400.) as u16,
             };
-            // La coupure après un tiret conserve le signe, sans insérer d'espace.
-            for part in
-                text.split_inclusive(|c| matches!(c, ' ' | '\n' | '\t') || (!rtl && c == '-'))
-            {
-                let t = part.trim_end_matches([' ', '\n', '\t', '\r']);
-                if !t.is_empty() {
-                    let (id, shaped) =
-                        self.shape(t, name, weight, italic, rtl, extra / font_size)?;
-                    has_break |= newline;
-                    // Les crochets sont deux spans inline séparés du flux par une espace HTML.
-                    let bracket =
-                        s.on("show-decorative-brackets") && (i == 1 || i + 1 == s.r.runs.len());
-                    parts.push((
-                        i,
-                        id,
-                        shaped,
-                        space || bracket,
-                        newline,
-                        trailing.take(),
-                        hyphen,
-                    ));
-                    hyphen = t.ends_with('-');
-                    space = false;
-                    newline = false;
-                }
-                if part.ends_with('\n') {
-                    newline = true;
-                }
-                if part.ends_with([' ', '\t']) {
-                    if !t.is_empty() {
-                        trailing = parts.last().map(|p| p.2.space);
+            let weight = if r.bold && show { 700 } else { weight };
+            let italic = inline.on("enable-italic") || r.italic && show;
+            let name = r
+                .font
+                .as_deref()
+                .unwrap_or_else(|| inline.string("font-family"));
+            // Une adresse ou un nombre peut changer de direction au milieu d'un mot.
+            let mut cursor = 0;
+            while cursor < r.text.len() {
+                let mut end = r.text.len();
+                let mut level = base_level;
+                if let Some((offsets, levels)) = &levels {
+                    let bytes = &levels[offsets[i]..offsets[i] + end];
+                    level = bytes[cursor];
+                    if let Some(change) = bytes[cursor..].iter().position(|v| *v != level) {
+                        end = cursor + change;
                     }
-                    space = true;
+                }
+                let slice = &r.text[cursor..end];
+                cursor = end;
+                let text = match inline.string("text-transform") {
+                    "uppercase" => slice.to_uppercase(),
+                    "lowercase" => slice.to_lowercase(),
+                    "capitalize" => slice
+                        .split_inclusive(|c: char| {
+                            c.is_whitespace()
+                                || matches!(c, '-' | '–' | '—' | '«' | '“' | '"' | '(' | '[' | '/')
+                        })
+                        .map(|w| {
+                            let mut chars = w.chars();
+                            chars
+                                .next()
+                                .map(|c| c.to_uppercase().collect::<String>() + chars.as_str())
+                                .unwrap_or_default()
+                        })
+                        .collect(),
+                    _ => slice.to_owned(),
+                };
+                for part in text.split_inclusive(|c| {
+                    matches!(c, ' ' | '\n' | '\t') || (!level.is_rtl() && c == '-')
+                }) {
+                    let t = part.trim_end_matches([' ', '\n', '\t', '\r']);
+                    if !t.is_empty() {
+                        let (id, shaped) =
+                            self.shape(t, name, weight, italic, level.is_rtl(), extra / run_size)?;
+                        leading = leading.max(s.num("line-height", 1.2) * ratio);
+                        has_break |= newline;
+                        // Les crochets sont deux spans inline séparés du flux par une espace HTML.
+                        let bracket =
+                            s.on("show-decorative-brackets") && (i == 1 || i + 1 == s.r.runs.len());
+                        parts.push((
+                            i,
+                            id,
+                            shaped,
+                            space || bracket,
+                            newline,
+                            trailing.take(),
+                            hyphen,
+                            ratio,
+                            gap + extra,
+                            level,
+                            if space { gap_level } else { level },
+                        ));
+                        hyphen = t.ends_with('-');
+                        space = false;
+                        newline = false;
+                    }
+                    if part.ends_with('\n') {
+                        newline = true;
+                    }
+                    if part.ends_with([' ', '\t']) {
+                        if !t.is_empty() {
+                            trailing = parts.last().map(|p| p.2.space);
+                        }
+                        space = true;
+                        gap_level = level;
+                    }
                 }
             }
             newline |= r.line_break;
@@ -1057,8 +1213,13 @@ impl Cache {
         };
         let wrap = |size: f32, limit: f32| {
             let mut lines = vec![Line::default()];
-            for (index, (_, _, v, sp, nl, trailing, after_hyphen)) in parts.iter().enumerate() {
+            for (
+                index,
+                (_, _, v, sp, nl, trailing, after_hyphen, ratio, spacing, level, gap_level),
+            ) in parts.iter().enumerate()
+            {
                 let mut line = lines.last_mut().unwrap();
+                let size = size * ratio;
                 let width = v.advance * size;
                 let gap = if *sp {
                     {
@@ -1086,7 +1247,7 @@ impl Cache {
                         } else {
                             trailing.unwrap_or(v.space)
                         };
-                        em * size + gap + extra
+                        em * size + spacing
                     }
                 } else {
                     0.
@@ -1102,6 +1263,8 @@ impl Cache {
                 }
                 line.words.push(Word {
                     tiles: vec![],
+                    level: *level,
+                    gap_level: *gap_level,
                     index,
                     height: (v.height * size).round(),
                     x: line.width,
@@ -1206,7 +1369,8 @@ impl Cache {
             };
             let mut offset = 0.;
             for (j, word) in line.words.iter_mut().enumerate() {
-                let (run, k, shaped, separated, _, _, _) = &parts[word.index];
+                let (run, k, shaped, separated, _, _, _, ratio, ..) = &parts[word.index];
+                let size = size * ratio;
                 if j > 0 && *separated {
                     offset += space;
                 }
@@ -1248,11 +1412,16 @@ impl Cache {
                 }
                 word.index = *run;
                 word.x += offset;
-                word.x = x + if rtl {
-                    line.width - word.x - word.width
-                } else {
-                    word.x
-                };
+                if !speech {
+                    word.x = x + if rtl {
+                        line.width - word.x - word.width
+                    } else {
+                        word.x
+                    };
+                }
+            }
+            if speech {
+                line.reorder(x);
             }
         }
         let result = Arc::new(Layout {
@@ -1401,11 +1570,6 @@ impl PaintRow<'_, '_> {
         } else {
             None
         };
-        let blur = s.num("blur", 0.).max(0.);
-        let mut normal = s.ink("text-color");
-        if s.on("text-neon-enable") {
-            normal = mix([1.; 4], s.ink("text-neon-color"), 0.2);
-        }
         if s.r.background.is_none() {
             self.box_shadow(
                 out,
@@ -1449,8 +1613,25 @@ impl PaintRow<'_, '_> {
                 } else {
                     progress
                 };
+                let inline = s.inline(r);
+                let blur = inline.num("blur", 0.).max(0.);
+                let filter = if r.part.is_empty() {
+                    self.filter
+                } else {
+                    [
+                        inline.num("brightness", 100.) / 100.,
+                        inline.num("contrast", 100.) / 100.,
+                        0.,
+                        0.,
+                    ]
+                };
+                let normal = if inline.on("text-neon-enable") {
+                    mix([1.; 4], inline.ink("text-neon-color"), 0.2)
+                } else {
+                    inline.ink("text-color")
+                };
                 let mut fill = if r.verse {
-                    s.ink("verse-number-color")
+                    inline.ink("verse-number-color")
                 } else {
                     normal
                 };
@@ -1462,8 +1643,13 @@ impl PaintRow<'_, '_> {
                         fill = mix(normal, color(c), reveal);
                     }
                 }
-                let mut word_alpha = opacity;
-                let mut underline = r.underline && reveal > 0. || s.on("underline");
+                let mut word_alpha = opacity
+                    * if r.part.is_empty() {
+                        1.
+                    } else {
+                        inline.num("opacity", 1.)
+                    };
+                let mut underline = r.underline && reveal > 0. || inline.on("underline");
                 let mut background = if p > 0. && s.on("enable-wbw-background") {
                     alpha(s.ink("wbw-bg-color"), p)
                 } else {
@@ -1523,11 +1709,12 @@ impl PaintRow<'_, '_> {
                     } else {
                         adjacent(j + 1) > 0.
                     };
-                    let (left, right) = if s.r.id == "arabic" || s.on("text-direction") {
-                        (next, previous)
-                    } else {
-                        (previous, next)
-                    };
+                    let (left, right) =
+                        if !s.on("speech") && (s.r.id == "arabic" || s.on("text-direction")) {
+                            (next, previous)
+                        } else {
+                            (previous, next)
+                        };
                     let inset =
                         [left, right].map(|joined| if joined { l.size * 0.15 } else { pad });
                     self.bar(
@@ -1595,7 +1782,7 @@ impl PaintRow<'_, '_> {
                                 self.transform,
                                 alpha(ink, word_alpha),
                                 [channel, sigma, l.mask_scale, 0.],
-                                self.filter,
+                                filter,
                             ]);
                         }
                     };
@@ -1609,13 +1796,13 @@ impl PaintRow<'_, '_> {
                             1.,
                         );
                     }
-                    if s.on("text-neon-enable") {
+                    if inline.on("text-neon-enable") {
                         for f in [1.5, 0.75, 0.375, 0.125] {
                             paint(
                                 &mut glyphs,
-                                s.ink("text-neon-color"),
+                                inline.ink("text-neon-color"),
                                 [0.; 2],
-                                s.num("text-intensity", 0.) * f + blur,
+                                inline.num("text-intensity", 0.) * f + blur,
                                 1.,
                             );
                         }
@@ -1625,12 +1812,15 @@ impl PaintRow<'_, '_> {
                             paint(&mut glyphs, ink, [0.; 2], radius * f + blur, 1.);
                         }
                     };
-                    if s.on("text-glow-enable") {
-                        halo(s.ink("text-glow-color"), s.num("text-glow-blur", 0.));
+                    if inline.on("text-glow-enable") {
+                        halo(
+                            inline.ink("text-glow-color"),
+                            inline.num("text-glow-blur", 0.),
+                        );
                     }
                     if let Some(glow) = &r.glow {
                         if reveal > 0. {
-                            halo(color(glow), s.num("text-glow-blur", 10.));
+                            halo(color(glow), inline.num("text-glow-blur", 10.));
                         }
                     }
                     if p > 0. && s.on("enable-wbw-glow") {
@@ -1997,22 +2187,35 @@ mod tests {
         }
     }
 
+    /// Les mots arabes et les glyphes QPC changent d’ordre au milieu d’une phrase latine.
+    #[test]
+    fn speech_bidi_levels_and_order() {
+        let runs = ["Hello ", "ﺍ ", "\u{e00f}", " world"].map(|v| Run {
+            text: v.into(),
+            ..Run::default()
+        });
+        let (offsets, levels) = speech_levels(&runs, false);
+        assert_eq!(
+            BidiInfo::reorder_visual(&offsets.iter().map(|&i| levels[i]).collect::<Vec<_>>()),
+            vec![0, 2, 1, 3]
+        );
+    }
+
     /// Une coupe change la géométrie dès la première image du nouvel intervalle.
     #[test]
     fn caption_timing_and_geometry() {
-        let captions = [(0, 150, 2), (150, 300, 1), (300, 450, 2)]
-            .map(|(start, end, lines)| {
-                serde_json::from_value(json!({
-                    "start": start, "end": end, "fps": 60,
-                    "size": [1920, 1080], "output": [1280, 720],
-                    "rows": [{
-                        "id": "arabic", "subtitle": true,
-                        "styles": {"max-line": lines},
-                        "runs": [{"text": "الْحَمْدُ", "font": "Hafs"}]
-                    }]
-                }))
-                .unwrap()
-            });
+        let captions = [(0, 150, 2), (150, 300, 1), (300, 450, 2)].map(|(start, end, lines)| {
+            serde_json::from_value(json!({
+                "start": start, "end": end, "fps": 60,
+                "size": [1920, 1080], "output": [1280, 720],
+                "rows": [{
+                    "id": "arabic", "subtitle": true,
+                    "styles": {"max-line": lines},
+                    "runs": [{"text": "الْحَمْدُ", "font": "Hafs"}]
+                }]
+            }))
+            .unwrap()
+        });
         let atlas = Atlas::default().prepare(captions.into()).unwrap();
         let first = &atlas.at(100.).unwrap().rows[0];
         let second = &atlas.at(150.).unwrap().rows[0];
@@ -2022,7 +2225,14 @@ mod tests {
         assert!(atlas.at(450.).is_none());
         let run = &second.runs[0];
         let (_, word) = Cache::default()
-            .shape(&run.text, run.font.as_deref().unwrap(), 400, false, true, 0.)
+            .shape(
+                &run.text,
+                run.font.as_deref().unwrap(),
+                400,
+                false,
+                true,
+                0.,
+            )
             .unwrap();
         assert!(word.advance > 0. && word.height > 0. && !word.paths.is_empty());
     }

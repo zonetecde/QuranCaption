@@ -196,11 +196,13 @@ fn resolve(name: &str, weight: u16, italic: bool) -> Result<Font, String> {
     let lower = name.to_ascii_lowercase();
     let mut index = 0;
     let data = match lower.as_str() {
+        "scheherazade new" => asset("ScheherazadeNew-Regular.ttf")?,
         "hafs" => asset("Hafs.ttf")?,
         "indopak" => asset("IndoPak.ttf")?,
         "basmalah" => asset("Basmalah-1-to-122.ttf")?,
         "elgharib-istieadha" => asset("Elgharib-istieadha.ttf")?,
         "reciters" => asset("reciters/reciters.ttf")?,
+        "speakers" => asset("speakers/speakers.ttf")?,
         "surahs" => asset("Surahs.ttf")?,
         "surahs2" => asset("Surahs2.ttf")?,
         "qpc1bsml" => asset("QPC1/fonts/QPC1BSML.ttf")?,

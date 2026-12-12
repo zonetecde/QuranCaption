@@ -190,3 +190,21 @@ pub struct AdvancedWbwTranslationSegmentPayload {
     #[serde(rename = "t", alias = "translationIndexed")]
     pub translation_indexed: String,
 }
+
+/// Requête pour la traduction structurée d'un batch de sous-titres.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProjectTranslationCommandRequest {
+    pub api_key: String,
+    pub endpoint: String,
+    pub model: String,
+    pub reasoning_effort: String,
+    pub thinking_enabled: Option<bool>,
+    pub batch_id: String,
+    pub target_language: String,
+    pub islamic_term_mode: String,
+    #[serde(default)]
+    pub additional_preferences: String,
+    pub use_salawat_symbol: Option<bool>,
+    pub batch: serde_json::Value,
+}

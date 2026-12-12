@@ -1,5 +1,7 @@
 /// Commandes IA de trimming/traduction.
 pub mod ai_translation;
+/// Transcription et analyses des discours.
+pub mod speech_to_text;
 /// Commandes d'authentification sécurisée Quran.com.
 pub mod auth;
 /// Commandes de diagnostic des binaires.

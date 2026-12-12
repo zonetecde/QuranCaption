@@ -1,3 +1,4 @@
+import { capabilities } from '$lib/platform/capabilities';
 import { invoke } from '@tauri-apps/api/core';
 import { globalState } from '$lib/runes/main.svelte';
 import type { Project } from '$lib/classes/Project';
@@ -198,6 +199,7 @@ export async function installLocalSegmentationDeps(
  * @returns {Promise<SegmentationMode>} Mode de segmentation préféré.
  */
 export async function getPreferredSegmentationMode(): Promise<SegmentationMode> {
+	if (!capabilities.localSegmentation) return 'api';
 	const status = await checkLocalSegmentationStatus();
 	return status.ready ? 'local' : 'api';
 }

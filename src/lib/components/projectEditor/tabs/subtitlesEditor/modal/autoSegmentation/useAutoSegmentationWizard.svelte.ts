@@ -1,3 +1,4 @@
+import { capabilities } from '$lib/platform/capabilities';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import type { AutoSegmentationSettings } from '$lib/classes/Settings.svelte';
 import ModalManager from '$lib/components/modals/ModalManager';
@@ -218,6 +219,7 @@ export function useAutoSegmentationWizard() {
 
 	/** Loads local engine readiness without blocking run action. */
 	async function refreshLocalStatus(): Promise<void> {
+		if (!capabilities.localSegmentation) return;
 		isCheckingStatus = true;
 		const promise = (async () => {
 			try {
@@ -243,6 +245,7 @@ export function useAutoSegmentationWizard() {
 
 	/** Changes AI family and applies runtime constraints. */
 	function onVersionChange(aiVersion: AiVersion): void {
+		if (!capabilities.localSegmentation && aiVersion !== 'multi_v2') return;
 		selection.aiVersion = aiVersion;
 		if (aiVersion === 'legacy_v1') {
 			selection.mode = 'local';
@@ -284,6 +287,7 @@ export function useAutoSegmentationWizard() {
 
 	/** Updates runtime while preserving legacy local-only behavior. */
 	function onModeChange(mode: SegmentationMode): void {
+		if (!capabilities.localSegmentation && mode === 'local') return;
 		selection.mode = selection.aiVersion === 'multi_v2' ? mode : 'local';
 		selection.runtime = selection.mode === 'local' ? 'local' : 'cloud';
 		if (selection.mode === 'local' && selection.aiVersion === 'multi_v2')

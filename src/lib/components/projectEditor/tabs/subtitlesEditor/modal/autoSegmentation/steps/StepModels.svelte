@@ -17,7 +17,7 @@
 </script>
 
 <section class="space-y-4">
-	<div class="flex items-start justify-between gap-4">
+	<div class="flex max-lg:flex-wrap items-start justify-between gap-4">
 		<div>
 			<h3 class="text-lg font-semibold text-primary">
 				{isCloud() ? $LL.editor.alignmentSettings() : $LL.editor.chooseModelAndPerformance()}

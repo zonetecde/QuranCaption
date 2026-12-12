@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { capabilities } from '$lib/platform/capabilities';
 	import { onMount } from 'svelte';
 	import { getSharedWizard } from '../sharedWizard';
 	import { ALIGNER_DISCUSSIONS_URL, ALIGNER_SITE_URL } from '../constants';
@@ -52,7 +53,7 @@
 				if (event.key === 'Enter' || event.key === ' ') wizard.onVersionChange('multi_v2');
 			}}
 		>
-			<div class="mb-3 flex items-start justify-between gap-3">
+			<div class="mb-3 flex flex-wrap items-start justify-between gap-3">
 				<div class="flex items-center gap-2 text-primary">
 					<span class="material-icons">auto_awesome</span>
 					<button
@@ -89,65 +90,67 @@
 			</div>
 		</div>
 
-		<button
-			type="button"
-			class="rounded-xl border p-4 text-start transition-colors"
-			class:border-accent-primary={wizard.selection.aiVersion === 'quran_word_timing'}
-			class:bg-accent={wizard.selection.aiVersion === 'quran_word_timing'}
-			class:border-color={wizard.selection.aiVersion !== 'quran_word_timing'}
-			onclick={() => wizard.onVersionChange('quran_word_timing')}
-		>
-			<div class="mb-3 flex items-start justify-between gap-3">
-				<div class="flex items-center gap-2 text-primary">
-					<span class="material-icons">offline_bolt</span>{$LL.editor.quranwordtimingLabel()}
+		{#if capabilities.localSegmentation}
+			<button
+				type="button"
+				class="rounded-xl border p-4 text-start transition-colors"
+				class:border-accent-primary={wizard.selection.aiVersion === 'quran_word_timing'}
+				class:bg-accent={wizard.selection.aiVersion === 'quran_word_timing'}
+				class:border-color={wizard.selection.aiVersion !== 'quran_word_timing'}
+				onclick={() => wizard.onVersionChange('quran_word_timing')}
+			>
+				<div class="mb-3 flex flex-wrap items-start justify-between gap-3">
+					<div class="flex items-center gap-2 text-primary">
+						<span class="material-icons">offline_bolt</span>{$LL.editor.quranwordtimingLabel()}
+					</div>
+					<span
+						class="inline-flex items-center rounded-full border border-accent-primary bg-accent-primary px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--bg-primary)] text-center opacity-40"
+					>
+						{`${$LL.editor.offlineLabel()} ${$LL.editor.recommendedLabel()}`}
+					</span>
 				</div>
-				<span
-					class="inline-flex items-center rounded-full border border-accent-primary bg-accent-primary px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--bg-primary)] text-center opacity-40"
+				<p class="text-sm font-medium text-primary">
+					{$LL.editor.quranwordtimingDesc()}
+				</p>
+				<p class="mt-3 text-xs text-thirdly">
+					{$LL.editor.quranwordtimingDetail()}
+				</p>
+				<div
+					class="mt-3 inline-flex items-center rounded-full border border-color px-2 py-1 text-[11px] text-thirdly"
 				>
-					{`${$LL.editor.offlineLabel()} ${$LL.editor.recommendedLabel()}`}
-				</span>
-			</div>
-			<p class="text-sm font-medium text-primary">
-				{$LL.editor.quranwordtimingDesc()}
-			</p>
-			<p class="mt-3 text-xs text-thirdly">
-				{$LL.editor.quranwordtimingDetail()}
-			</p>
-			<div
-				class="mt-3 inline-flex items-center rounded-full border border-color px-2 py-1 text-[11px] text-thirdly"
-			>
-				{$LL.editor.offlineLabel()}
-			</div>
-		</button>
+					{$LL.editor.offlineLabel()}
+				</div>
+			</button>
 
-		<button
-			type="button"
-			class="rounded-xl border p-4 text-start transition-colors"
-			class:border-accent-primary={wizard.selection.aiVersion === 'multi_v2_local'}
-			class:bg-accent={wizard.selection.aiVersion === 'multi_v2_local'}
-			class:border-color={wizard.selection.aiVersion !== 'multi_v2_local'}
-			onclick={() => wizard.onVersionChange('multi_v2_local')}
-		>
-			<div class="mb-1 flex items-center gap-2 text-primary">
-				<span class="material-icons">computer</span>{$LL.editor.privateLocalQuranicAlignerLabel()}
-			</div>
-			<p class="text-sm font-medium text-primary">{$LL.editor.bestLocalAccuracy()}</p>
-			<p class="mt-3 text-xs text-thirdly">
-				{$LL.editor.privateLocalQuranicAlignerDetail()}
-			</p>
-			<div
-				class="mt-3 inline-flex items-center rounded-full border border-color px-2 py-1 text-[11px] text-thirdly"
+			<button
+				type="button"
+				class="rounded-xl border p-4 text-start transition-colors"
+				class:border-accent-primary={wizard.selection.aiVersion === 'multi_v2_local'}
+				class:bg-accent={wizard.selection.aiVersion === 'multi_v2_local'}
+				class:border-color={wizard.selection.aiVersion !== 'multi_v2_local'}
+				onclick={() => wizard.onVersionChange('multi_v2_local')}
 			>
-				{$LL.editor.advancedLabel()}
-			</div>
-		</button>
+				<div class="mb-1 flex items-center gap-2 text-primary">
+					<span class="material-icons">computer</span>{$LL.editor.privateLocalQuranicAlignerLabel()}
+				</div>
+				<p class="text-sm font-medium text-primary">{$LL.editor.bestLocalAccuracy()}</p>
+				<p class="mt-3 text-xs text-thirdly">
+					{$LL.editor.privateLocalQuranicAlignerDetail()}
+				</p>
+				<div
+					class="mt-3 inline-flex items-center rounded-full border border-color px-2 py-1 text-[11px] text-thirdly"
+				>
+					{$LL.editor.advancedLabel()}
+				</div>
+			</button>
+		{/if}
 
-		<p
-			class="text-xs underline text-center text-secondary mt-3 cursor-pointer h-fit xl:col-span-2"
+		<button type="button"
+			class="min-h-11 text-sm underline text-center text-secondary mt-3 cursor-pointer h-fit xl:col-span-2"
 			onclick={() => (activeView = 'import')}
 		>
 			{$LL.editor.importHuggingFaceJson()}
-		</p>
+		</button>
 	</div>
 
 	<section class="rounded-xl border border-[var(--border-color)]/60 bg-accent/20 p-4 xl:mt-auto">

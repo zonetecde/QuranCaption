@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { capabilities } from '$lib/platform/capabilities';
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
 	import { readTextFile } from '@tauri-apps/plugin-fs';
 	import { globalState } from '$lib/runes/main.svelte';
@@ -105,7 +106,9 @@
 		}
 	}
 
-	onMount(() => void setupDragDrop());
+	onMount(() => {
+		if (capabilities.fileDrop) void setupDragDrop();
+	});
 	onDestroy(cleanupDragDrop);
 
 	$effect(() => {

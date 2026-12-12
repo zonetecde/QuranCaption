@@ -1,10 +1,11 @@
+import { capabilities } from '$lib/platform/capabilities';
 import Settings, { type AutoSegmentationSettings } from '$lib/classes/Settings.svelte';
 import { globalState } from '$lib/runes/main.svelte';
 import type { AiVersion, WizardSelectionState } from '../types';
 
 /** Builds the wizard AI version from persisted settings. */
 export function deriveAiVersion(settings?: AutoSegmentationSettings): AiVersion {
-	if (!settings) return 'multi_v2';
+	if (!capabilities.localSegmentation || !settings) return 'multi_v2';
 	if (settings.mode === 'local') {
 		if (settings.localAsrMode === 'legacy_whisper') return 'quran_word_timing';
 		if (settings.localAsrMode === 'quran_word_timing') return 'quran_word_timing';
@@ -18,16 +19,8 @@ export function deriveSelectionState(settings?: AutoSegmentationSettings): Wizar
 	const aiVersion = deriveAiVersion(settings);
 	return {
 		aiVersion,
-		mode:
-			aiVersion === 'multi_v2_local' || aiVersion === 'quran_word_timing'
-				? 'local'
-				: (settings?.mode ?? 'api'),
-		runtime:
-			aiVersion === 'multi_v2_local' || aiVersion === 'quran_word_timing'
-				? 'local'
-				: settings?.mode === 'local'
-					? 'cloud'
-					: 'cloud',
+		mode: aiVersion === 'multi_v2' ? 'api' : 'local',
+		runtime: aiVersion === 'multi_v2' ? 'cloud' : 'local',
 		localAsrMode: aiVersion === 'quran_word_timing' ? 'quran_word_timing' : 'multi_aligner',
 		legacyModel: settings?.legacyWhisperModel ?? 'base',
 		multiModel: settings?.multiAlignerModel ?? 'Base',

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { capabilities } from '$lib/platform/capabilities';
 	import { withSelectedFile } from '$lib/platform/files';
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
 	import { readTextFile } from '@tauri-apps/plugin-fs';
@@ -58,7 +59,9 @@
 		unlistenDrop = null;
 	}
 
-	onMount(() => void setupDragDrop());
+	onMount(() => {
+		if (capabilities.fileDrop) void setupDragDrop();
+	});
 	onDestroy(cleanupDragDrop);
 </script>
 
@@ -89,7 +92,7 @@
 			class:bg-accent={isDragOver}
 			class:border-color={!isDragOver}
 		>
-			<p class="text-secondary">{$LL.editor.dragAndDropJsonFile()}</p>
+			{#if capabilities.fileDrop}<p class="text-secondary">{$LL.editor.dragAndDropJsonFile()}</p>{/if}
 			<button
 				type="button"
 				class="btn mt-3 px-3 py-1.5 text-xs"

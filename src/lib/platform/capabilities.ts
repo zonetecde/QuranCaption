@@ -4,6 +4,7 @@ export const isAndroid = import.meta.env.TAURI_ENV_PLATFORM === 'android';
 export const capabilities = {
 	windowControls: !isAndroid,
 	fileDrop: !isAndroid,
+	localSegmentation: !isAndroid,
 	desktopFileManager: !isAndroid,
 	youtubeDownload: !isAndroid,
 	discord: !isAndroid,

@@ -18,7 +18,7 @@
 </script>
 
 <aside
-	class="w-[320px] min-w-[280px] min-h-0 overflow-y-auto border-e border-color bg-primary/80 p-5 space-y-4"
+	class="max-lg:hidden w-[320px] min-w-[280px] min-h-0 overflow-y-auto border-e border-color bg-primary/80 p-5 space-y-4"
 >
 	<div class="space-y-1">
 		<div class="text-xs uppercase tracking-wide text-thirdly">
@@ -59,3 +59,23 @@
 		{/each}
 	</nav>
 </aside>
+
+<nav class="flex shrink-0 items-center gap-1 border-b border-color px-3 text-xs lg:hidden">
+	<span class="min-w-0 flex-1 truncate text-secondary">
+		{wizard.hasAudio() ? wizard.audioLabel() : $LL.editor.noAudioClip()}
+	</span>
+	{#each wizard.steps as step, index (step.key)}
+		<button
+			type="button"
+			class="grid size-10 shrink-0 place-items-center rounded-lg"
+			class:bg-accent={wizard.currentStep === index}
+			class:text-accent-primary={wizard.currentStep === index}
+			aria-current={wizard.currentStep === index ? 'step' : undefined}
+			aria-label={$LL.editor.guideStep({ current: index + 1, total: wizard.steps.length })}
+			disabled={wizard.isRunning}
+			onclick={() => wizard.goToStep(index)}
+		>
+			<span class="material-icons-outlined text-xl!">{step.icon}</span>
+		</button>
+	{/each}
+</nav>

@@ -1,3 +1,4 @@
+import { capabilities } from '$lib/platform/capabilities';
 import { invoke } from '@tauri-apps/api/core';
 import toast from 'svelte-5-french-toast';
 import LL from '$lib/i18n/i18n-svelte';
@@ -138,6 +139,10 @@ export async function runAutoSegmentationForProject(
 	const audioLaneIndex = options.audioLaneIndex ?? 0;
 
 	const requestedMode: SegmentationMode = mode ?? (await getPreferredSegmentationMode());
+	// Une demande locale explicite ne doit jamais provoquer un envoi au cloud.
+	if (requestedMode === 'local' && !capabilities.localSegmentation) {
+		return { status: 'failed', message: get(LL).editor.segmentationFailed() };
+	}
 	const allowCloudFallbackEffective: boolean = allowCloudFallback && requestedMode !== 'local';
 	let effectiveMode: SegmentationMode = requestedMode;
 	let fallbackToCloud = false;

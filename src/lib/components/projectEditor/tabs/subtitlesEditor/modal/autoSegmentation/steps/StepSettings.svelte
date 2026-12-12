@@ -108,7 +108,7 @@
 		{#if wizard.selection.aiVersion === 'multi_v2'}
 			<div class="mb-3 space-y-2 border-b border-color pb-3">
 				<div class="text-xs uppercase text-thirdly">{$LL.editor.segmentBoundaries()}</div>
-				<div class="grid grid-cols-2 gap-3">
+				<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
 					<label class="space-y-1 text-xs text-thirdly">
 						<span>{$LL.editor.startEarlier()}</span>
 						<div class="flex items-center gap-2">

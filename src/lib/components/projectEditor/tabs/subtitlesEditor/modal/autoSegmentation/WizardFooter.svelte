@@ -13,10 +13,10 @@
 	const isLastStep = $derived(() => wizard.currentStep >= wizard.maxStep);
 </script>
 
-<footer class="border-t border-color bg-primary px-6 py-4">
+<footer class="shrink-0 border-t border-color bg-primary p-2 lg:px-6 lg:py-4">
 	<div class="flex items-center justify-between gap-4">
-		<p class="text-xs text-thirdly">{wizard.helperText()}</p>
-		<div class="flex items-center gap-2">
+		<p class="max-lg:hidden text-xs text-thirdly">{wizard.helperText()}</p>
+		<div class="flex items-center gap-2 max-lg:w-full max-lg:flex-wrap max-lg:justify-end">
 			{#if wizard.result?.status === 'completed'}
 				<button
 					type="button"
@@ -29,10 +29,11 @@
 				<button class="btn-accent px-4 py-2 text-sm" onclick={onClose}>{$LL.common.finish()}</button
 				>
 			{:else}
-				<button class="btn px-4 py-2 text-sm" onclick={onClose}>{$LL.common.close()}</button>
+				<button class="btn px-4 py-2 text-sm max-lg:hidden" onclick={onClose}>{$LL.common.close()}</button>
 				<button
 					type="button"
 					class="btn inline-flex items-center px-4 py-2 text-sm"
+					aria-label={$LL.common.back()}
 					onclick={wizard.goBack}
 					disabled={wizard.currentStep === 0 || wizard.isRunning}
 				>

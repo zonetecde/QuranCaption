@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { androidBackButton } from '$lib/platform/android/back';
 	import { onDestroy, onMount, tick } from 'svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
@@ -20,6 +21,20 @@
 	const wizard = useAutoSegmentationWizard();
 	let activeView = $state<'wizard' | 'import'>('wizard');
 	let importResultVisible = $state(false);
+	let stepBody: HTMLDivElement | undefined = $state();
+
+	/** Return to the current step before dismissing the assistant. @returns {void} */
+	function goBack(): void {
+		if (wizard.isRunning) return;
+		if (activeView === 'import') returnToWizard();
+		else if (wizard.currentStep && !wizard.result) wizard.goBack();
+		else close();
+	}
+
+	$effect(() => {
+		void wizard.currentStepKey;
+		if (stepBody) stepBody.scrollTop = 0;
+	});
 	setSharedWizard(wizard);
 
 	/** Runs the separate JSON import flow and keeps its feedback visible in the import view. */
@@ -59,16 +74,17 @@
 </script>
 
 <div
-	class="flex h-[92vh] xl:h-[80vh] w-[clamp(1200px,96vw,1700px)] max-w-[90vw] xl:max-w-[66vw] flex-col overflow-hidden rounded-2xl border border-color bg-secondary shadow-2xl shadow-black"
+	use:androidBackButton={goBack}
+	class="segmentation-wizard flex max-lg:h-full max-lg:w-full max-lg:max-w-full max-lg:rounded-none h-[92vh] xl:h-[80vh] w-[clamp(1200px,96vw,1700px)] max-w-[90vw] xl:max-w-[66vw] flex-col overflow-hidden rounded-2xl border border-color bg-secondary shadow-2xl shadow-black"
 >
 	<WizardHeader onClose={close} />
 
-	<div class="flex min-h-0 flex-1">
+	<div class="flex min-h-0 flex-1 max-lg:flex-col">
 		{#if activeView === 'wizard'}
 			<WizardSidebar />
-			<section class="flex min-w-0 flex-1 flex-col">
-				<div class="flex-1 overflow-y-auto p-6">
-					<div class="mx-auto flex h-full min-h-0 max-w-4xl flex-col gap-6">
+			<section class="flex min-h-0 min-w-0 flex-1 flex-col">
+				<div bind:this={stepBody} class="min-h-0 flex-1 overflow-y-auto p-3 lg:p-6">
+					<div class="mx-auto flex lg:h-full min-h-0 max-w-4xl flex-col gap-3 lg:gap-6">
 						{#if wizard.currentStepKey === 'version'}
 							<StepVersion bind:activeView />
 						{:else if wizard.currentStepKey === 'setup'}
@@ -88,8 +104,8 @@
 				<WizardFooter onClose={close} onOpenVerseRangeCrop={openVerseRangeCrop} />
 			</section>
 		{:else}
-			<section class="flex min-w-0 flex-1 flex-col">
-				<div class="flex-1 overflow-y-auto p-6">
+			<section class="flex min-h-0 min-w-0 flex-1 flex-col">
+				<div class="min-h-0 flex-1 overflow-y-auto p-3 lg:p-6">
 					<div class="mx-auto max-w-4xl space-y-6">
 						{#if wizard.hasExistingSubtitles}
 							<StepExistingSubtitles isImport />
@@ -100,12 +116,12 @@
 						{/if}
 					</div>
 				</div>
-				<footer class="border-t border-color bg-primary px-6 py-4">
+				<footer class="shrink-0 border-t border-color bg-primary p-2 lg:px-6 lg:py-4">
 					<div class="flex items-center justify-between gap-4">
-						<p class="text-xs text-thirdly">
+						<p class="max-lg:hidden text-xs text-thirdly">
 							{$LL.editor.importJsonDescription()}
 						</p>
-						<div class="flex items-center gap-2">
+						<div class="flex items-center gap-2 max-lg:w-full max-lg:flex-wrap max-lg:justify-end">
 							{#if wizard.result?.status === 'completed'}
 								<button class="btn px-4 py-2 text-sm" onclick={returnToWizard}
 									>{$LL.common.back()}</button
@@ -122,7 +138,7 @@
 									>{$LL.common.finish()}</button
 								>
 							{:else}
-								<button class="btn px-4 py-2 text-sm" onclick={close}>{$LL.common.close()}</button>
+								<button class="btn px-4 py-2 text-sm max-lg:hidden" onclick={close}>{$LL.common.close()}</button>
 								<button class="btn px-4 py-2 text-sm" onclick={returnToWizard}
 									>{$LL.common.back()}</button
 								>

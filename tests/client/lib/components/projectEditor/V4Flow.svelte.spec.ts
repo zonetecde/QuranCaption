@@ -101,6 +101,15 @@ it('edits one V4 project across five tabs, reopens it and exports Arabic and tra
 	project.projectEditorState.onboardingGuideDismissed = true;
 	project.projectEditorState.export.selectedChoice = 'subtitles';
 	const session = getProjectSession(project);
+	const created = await ProjectService.createEmptyProject({ name: 'New project', reciter: 'Test' });
+	const empty = await ProjectService.load(created.detail.id);
+	expect(empty.content.videoStyle.styles.map((styles) => styles.target)).toEqual([
+		'global',
+		'arabic'
+	]);
+	expect(empty.content.timeline.tracks).toHaveLength(4);
+	expect(globalState.currentProject).toBe(project);
+	expect(session.history.canUndo).toBe(false);
 	const editor = render(ProjectEditor);
 	const buttons = editor.container.querySelectorAll<HTMLButtonElement>('.tab-button');
 	expect(buttons.length).toBe(5);

@@ -144,25 +144,21 @@ export function useAutoSegmentationWizard() {
 		return idx >= 0 ? idx : Math.max(0, list.length - 1);
 	});
 	const currentStepKey = $derived(() => steps()[currentStep()]?.key ?? 'review');
-	const supportsWbwTimestamps = $derived(
-		() =>
-			selection.aiVersion === 'multi_v2' ||
-			selection.aiVersion === 'multi_v2_local' ||
-			selection.aiVersion === 'quran_word_timing'
-	);
-
-	const audioLaneCount = $derived(() => getAutoSegmentationAudioLaneCount());
-	const audioInfo = $derived(() => getAutoSegmentationAudioInfo(undefined, selectedAudioLaneIndex));
-	const hasAudio = $derived(() => !!audioInfo());
-	const audioLabel = $derived(() => buildAudioLabel(audioInfo()?.fileName, audioInfo()?.clipCount));
-	const runtimeLabel = $derived(() =>
+	const supportsWbwTimestamps = () =>
+		selection.aiVersion === 'multi_v2' ||
+		selection.aiVersion === 'multi_v2_local' ||
+		selection.aiVersion === 'quran_word_timing';
+	const audioLaneCount = () => getAutoSegmentationAudioLaneCount();
+	const audioInfo = () => getAutoSegmentationAudioInfo(undefined, selectedAudioLaneIndex);
+	const hasAudio = () => !!audioInfo();
+	const audioLabel = () => buildAudioLabel(audioInfo()?.fileName, audioInfo()?.clipCount);
+	const runtimeLabel = () =>
 		selection.runtime === 'cloud'
 			? 'Cloud'
 			: selection.runtime === 'local'
 				? 'Local'
-				: 'Hugging Face JSON import'
-	);
-	const selectedModel = $derived(() =>
+				: 'Hugging Face JSON import';
+	const selectedModel = () =>
 		selection.runtime === 'hf_json'
 			? 'From imported JSON'
 			: getSelectedModelLabel(
@@ -171,36 +167,34 @@ export function useAutoSegmentationWizard() {
 					selection.legacyModel,
 					selection.multiModel,
 					selection.cloudModel
-				)
-	);
-	const selectedDevice = $derived(() =>
+				);
+	const selectedDevice = () =>
 		selection.runtime === 'hf_json'
 			? 'N/A'
-			: getDeviceLabel(selection.aiVersion, selection.mode, selection.device)
-	);
-	const effectiveDeviceLabel = $derived(() => {
+			: getDeviceLabel(selection.aiVersion, selection.mode, selection.device);
+	const effectiveDeviceLabel = () => {
 		if (selection.runtime === 'hf_json') return 'N/A';
 		if (result?.status === 'completed' && result.cloudGpuFallbackToCpu) return 'CPU';
 		return selectedDevice();
-	});
-	const verseRange = $derived(() => formatVerseRange(result));
-	const canStart = $derived(() => {
+	};
+	const verseRange = () => formatVerseRange(result);
+	const canStart = () => {
 		if (showExistingSubtitlesStep() && subtitleApplicationMode === null) return false;
 		if (selection.runtime === 'hf_json')
 			return hasAudio() && importedJsonRaw.trim().length > 0 && !isRunning;
 		if (selection.aiVersion === 'quran_word_timing' && !selectedLocalEngineStatus()?.usable)
 			return false;
 		return hasAudio() && !isRunning;
-	});
-	const canGoNext = $derived(() => {
+	};
+	const canGoNext = () => {
 		if (isRunning) return false;
 		if (currentStepKey() === 'setup' && selection.mode === 'local') {
 			return Boolean(selectedLocalEngineStatus()?.usable);
 		}
 		if (currentStepKey() === 'existing-subtitles') return subtitleApplicationMode !== null;
 		return true;
-	});
-	const helperText = $derived(() =>
+	};
+	const helperText = () =>
 		result?.status === 'completed'
 			? 'Segmentation completed. You can close and review the subtitles.'
 			: currentStepKey() === 'setup' &&
@@ -209,9 +203,7 @@ export function useAutoSegmentationWizard() {
 				? 'Install the required local packages first.'
 				: selection.mode === 'local'
 					? "Local mode uses your computer's resources."
-					: 'Cloud mode uses the Quranic Universal Aligner.'
-	);
-
+					: 'Cloud mode uses the Quranic Universal Aligner.';
 	/** Persists a partial settings update. */
 	function persistPatch(patch: Partial<AutoSegmentationSettings>): void {
 		void persistSettingsPatch(patch);

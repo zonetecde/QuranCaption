@@ -51,16 +51,14 @@ export class VideoStyle extends SerializableBase {
 	}
 
 	/**
-	 * Retourne les styles par défaut d'un projet
+	 * Retourne les styles par défaut d'un projet.
+	 * @param {readonly Edition[]} editions Éditions du projet à initialiser.
 	 * @returns {Promise<VideoStyle>} Styles par défaut d'une vidéo.
 	 */
-	static async getDefaultVideoStyle(): Promise<VideoStyle> {
+	static async getDefaultVideoStyle(editions: readonly Edition[] = []): Promise<VideoStyle> {
 		const videoStyle = new VideoStyle();
 		videoStyle.styles = await VideoStyleFactory.createDefaultCollections();
-		if (globalState.currentProject)
-			for (const translation of globalState.getProjectTranslation.addedTranslationEditions) {
-				await videoStyle.addStylesForEdition(translation);
-			}
+		for (const edition of editions) await videoStyle.addStylesForEdition(edition);
 
 		return videoStyle;
 	}
@@ -309,7 +307,9 @@ export class VideoStyle extends SerializableBase {
 			false
 		);
 		if (!confirmation || globalState.currentProject !== project) return;
-		const styles = await VideoStyle.getDefaultVideoStyle();
+		const styles = await VideoStyle.getDefaultVideoStyle(
+			project.content.projectTranslation.addedTranslationEditions
+		);
 		if (project !== globalState.currentProject || project.content.videoStyle !== this) return;
 		ProjectHistoryManager.track('reset styles', () => {
 			project.content.videoStyle = styles;

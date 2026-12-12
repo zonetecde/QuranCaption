@@ -9,7 +9,8 @@ import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
 import { Project, ProjectDetail, ProjectEditorTabs, SubtitleClip, TrackType } from '$lib/classes';
 import { Quran, Verse, Word } from '$lib/classes/Quran';
 import { VerseTranslation } from '$lib/classes/Translation.svelte';
-import { SubtitleTrack } from '$lib/classes/Track.svelte';
+import { AssetClip, CustomTextClip } from '$lib/classes/Clip.svelte';
+import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
 import { getProjectSession } from '$lib/editor/projectSession';
 import { decodeProject, encodeProject } from '$lib/editor/projectFile';
 import ExportService from '$lib/services/ExportService';
@@ -370,4 +371,21 @@ it('rolls back the first automatic boundary if another boundary of the same segm
 	expect(encodeProject(project).content).toEqual(before.content);
 	expect(history.canUndo).toBe(false);
 	expect(history.inTransaction).toBe(false);
+});
+
+it('round trips every extra track and blocks incomplete native playback', async () => {
+	const project = decodeProject(tutorial);
+	const { timeline, assets } = project.content;
+	const secondAudio = new AssetTrack(TrackType.Audio);
+	secondAudio.clips.push(new AssetClip(0, 1000, assets[0].id));
+	const secondVideo = new AssetTrack(TrackType.Video);
+	const secondText = new CustomTextTrack();
+	secondText.clips.push(new CustomTextClip());
+	timeline.tracks.push(secondAudio, secondVideo, secondText);
+	const before = encodeProject(project).content.timeline.tracks;
+	await project.save();
+	const restored = await ProjectService.load(project.detail.id);
+	expect(encodeProject(restored).content.timeline.tracks).toEqual(before);
+	expect(restored.content.timeline.tracks.at(-1)).toBeInstanceOf(CustomTextTrack);
+	expect(() => nativeMedia(restored)).toThrow('Unsupported additional track: Audio');
 });

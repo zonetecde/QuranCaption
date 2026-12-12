@@ -1,3 +1,4 @@
+import { canSplit } from '$lib/core/tracks';
 import { Quran } from '$lib/classes/Quran';
 import { globalState } from '$lib/runes/main.svelte';
 import { SubtitleClip, TrackType, type Project } from '$lib/classes';
@@ -8,165 +9,54 @@ import { getSubtitleClipWordCount } from './review';
 import { getProjectSession } from '$lib/editor/projectSession';
 
 /**
- * Applique silencieusement une nouvelle plage de mots à un clip Quran existant.
- *
- * @param {SubtitleClip} clip Clip à mettre à jour.
- * @param {Awaited<ReturnType<typeof Quran.getVerse>>} verse Verset source.
- * @param {number} startWordIndex Index du premier mot.
- * @param {number} endWordIndex Index du dernier mot.
- * @param {Project} [project] Projet explicite à modifier hors éditeur.
- */
-export async function hydrateSubtitleClipRange(
-	clip: SubtitleClip,
-	verse: Awaited<ReturnType<typeof Quran.getVerse>>,
-	startWordIndex: number,
-	endWordIndex: number,
-	project?: Project
-): Promise<void> {
-	if (!verse) return;
-	const subtitleTrack = (
-		project
-			? project.content.timeline.getFirstTrack(TrackType.Subtitle)
-			: globalState.getSubtitleTrack
-	) as typeof globalState.getSubtitleTrack;
-
-	clip.startWordIndex = startWordIndex;
-	clip.endWordIndex = endWordIndex;
-	clip.text = verse.getArabicTextBetweenTwoIndexes(startWordIndex, endWordIndex);
-	clip.wbwTranslation = verse.getWordByWordTranslationBetweenTwoIndexes(
-		startWordIndex,
-		endWordIndex
-	);
-	const subtitlesProperties = await subtitleTrack.getSubtitlesProperties(
-		verse,
-		startWordIndex,
-		endWordIndex,
-		clip.surah,
-		project?.content.projectTranslation
-	);
-	clip.isFullVerse = subtitlesProperties.isFullVerse;
-	clip.isLastWordsOfVerse = subtitlesProperties.isLastWordsOfVerse;
-	clip.translations = subtitlesProperties.translations;
-	clip.clearArabicInlineStyles();
-}
-
-/**
- * Découpe localement les métadonnées d'alignement d'un clip Quran autour d'un mot.
- *
+ * Applique la même coupe WBW que l'éditeur tout en conservant les indicateurs de revue.
  * @param {SubtitleClip} clip Clip source.
- * @param {number} splitWordIndex Index du dernier mot de la partie gauche.
- * @param {Project} [project] Projet explicite à modifier hors éditeur.
- * @returns {Promise<SubtitleClip | null>} Nouveau clip droit créé, ou null si impossible.
+ * @param {number} splitWordIndex Dernier mot de la partie gauche.
+ * @param {Project} [project] Projet explicite, y compris en traitement par lot.
+ * @param {() => void} [onSplit] Effets à enregistrer dans la même commande.
+ * @returns {Promise<SubtitleClip | null>} Partie droite ou absence de modification.
  */
 export async function splitSubtitleClipLocally(
 	clip: SubtitleClip,
 	splitWordIndex: number,
-	project?: Project
+	project?: Project,
+	onSplit?: () => void
 ): Promise<SubtitleClip | null> {
 	const metadata = clip.alignmentMetadata;
-	if (!metadata) return null;
-	if (splitWordIndex < clip.startWordIndex || splitWordIndex >= clip.endWordIndex) return null;
-
-	const splitLocation = `${clip.surah}:${clip.verse}:${splitWordIndex + 1}`;
-	const splitWord = metadata.words.find((word) => word.location === splitLocation);
-	if (!splitWord) return null;
-
-	const splitAbsoluteMs = Math.round((metadata.timeFrom + splitWord.end) * 1000);
-	if (splitAbsoluteMs - clip.startTime < 100 || clip.endTime - splitAbsoluteMs < 100) {
+	if (!metadata || splitWordIndex < clip.startWordIndex || splitWordIndex >= clip.endWordIndex)
 		return null;
-	}
-
-	const verse = await Quran.getVerse(clip.surah, clip.verse);
-	if (!verse) return null;
-
-	const originalEndTime = clip.endTime;
-	const originalStartWordIndex = clip.startWordIndex;
-	const originalEndWordIndex = clip.endWordIndex;
-	const originalTranslations = clip.translations;
-	const originalMetadata = metadata;
-	const originalNeedsReview = clip.needsReview;
-	const originalNeedsCoverageReview = clip.needsCoverageReview;
-	const originalNeedsLongReview = clip.needsLongReview;
-	const originalHasBeenVerified = clip.hasBeenVerified;
-	const originalComeFromIA = clip.comeFromIA;
-	const originalConfidence = clip.confidence;
-
-	clip.setEndTimeSilently(splitAbsoluteMs);
-	await hydrateSubtitleClipRange(clip, verse, originalStartWordIndex, splitWordIndex, project);
-
-	const rightClip = clip.cloneWithTimes(splitAbsoluteMs, originalEndTime);
-	rightClip.comeFromIA = originalComeFromIA;
-	rightClip.confidence = originalConfidence;
-	rightClip.needsReview = originalNeedsReview;
-	rightClip.needsCoverageReview = originalNeedsCoverageReview;
-	rightClip.needsLongReview = originalNeedsLongReview;
-	rightClip.hasBeenVerified = originalHasBeenVerified;
-	await hydrateSubtitleClipRange(
-		rightClip,
-		verse,
-		splitWordIndex + 1,
-		originalEndWordIndex,
+	const location = `${clip.surah}:${clip.verse}:${splitWordIndex + 1}`;
+	const word = metadata.words.find((candidate) => candidate.location === location);
+	if (!word) return null;
+	const splitTimeMs = Math.round((metadata.timeFrom + word.end) * 1000);
+	if (!canSplit(clip, splitTimeMs)) return null;
+	const track = (
 		project
-	);
-	SubtitleSplitService.inheritTranslations(originalTranslations, [clip, rightClip]);
-
-	const splitOffsetS = splitWord.end;
-	const leftWords = originalMetadata.words
-		.filter((word) => {
-			const wordIndex = Number(word.location.split(':')[2]);
-			return Number.isFinite(wordIndex) && wordIndex <= splitWordIndex + 1;
-		})
-		.map((word) => ({ ...word }));
-	const rightWords = originalMetadata.words
-		.filter((word) => {
-			const wordIndex = Number(word.location.split(':')[2]);
-			return Number.isFinite(wordIndex) && wordIndex > splitWordIndex + 1;
-		})
-		.map((word) => ({
-			...word,
-			start: Math.max(0, word.start - splitOffsetS),
-			end: Math.max(0, word.end - splitOffsetS)
-		}));
-
-	clip.alignmentMetadata = {
-		...originalMetadata,
-		refFrom: `${clip.surah}:${clip.verse}:${originalStartWordIndex + 1}`,
-		refTo: `${clip.surah}:${clip.verse}:${splitWordIndex + 1}`,
-		matchedText: verse.getArabicTextBetweenTwoIndexes(originalStartWordIndex, splitWordIndex),
-		timeTo: splitAbsoluteMs / 1000,
-		words: leftWords
-	};
-	rightClip.alignmentMetadata = {
-		...originalMetadata,
-		refFrom: `${rightClip.surah}:${rightClip.verse}:${rightClip.startWordIndex + 1}`,
-		refTo: `${rightClip.surah}:${rightClip.verse}:${rightClip.endWordIndex + 1}`,
-		matchedText: verse.getArabicTextBetweenTwoIndexes(
-			rightClip.startWordIndex,
-			rightClip.endWordIndex
-		),
-		timeFrom: splitAbsoluteMs / 1000,
-		words: rightWords
-	};
-
-	const clips = project
-		? project.content.timeline.getFirstTrack(TrackType.Subtitle).clips
-		: globalState.getSubtitleTrack.clips;
-	const clipIndex = clips.findIndex((candidate) => candidate.id === clip.id);
+			? project.content.timeline.getFirstTrack(TrackType.Subtitle)
+			: globalState.getSubtitleTrack
+	) as typeof globalState.getSubtitleTrack;
+	const clips = track.clips;
+	const clipIndex = clips.indexOf(clip);
 	if (clipIndex === -1) return null;
-	clips.splice(clipIndex + 1, 0, rightClip);
-	return rightClip;
-}
-
-/**
- * Extrait l'index de mot Quran (0-based) à partir d'une location MFA.
- *
- * @param {string} location Clé de mot au format `surah:verse:word`.
- * @returns {number | null} Index 0-based, ou null si invalide.
- */
-function _getWordIndexFromLocation(location: string): number | null {
-	const wordIndex = Number(location.split(':')[2]);
-	if (!Number.isFinite(wordIndex) || wordIndex <= 0) return null;
-	return wordIndex - 1;
+	const edit = track.prepareEdit('automatic split subtitle', project);
+	const applied = await SubtitleSplitService.splitAtWordBoundary({
+		clips,
+		clipIndex,
+		clip,
+		splitTimeMs,
+		leftEndWordIndex: splitWordIndex,
+		preserveReview: true,
+		resolveProperties: edit.resolveProperties,
+		apply: (commit) =>
+			track.clips === clips &&
+			clips[clipIndex] === clip &&
+			edit.apply(() => {
+				if (clip.visualMergeGroupId) track.unmergeVisualGroup(clip.visualMergeGroupId, false);
+				commit();
+				onSplit?.();
+			})
+	});
+	return applied ? (clips[clipIndex + 1] as SubtitleClip) : null;
 }
 
 /**
@@ -311,79 +201,16 @@ export async function automaticSplitSubtitleAtWord(
 ): Promise<boolean> {
 	const project = globalState.currentProject;
 	if (!project) return false;
-	return getProjectSession(project).history.trackAsync('automatic split subtitle', async () => {
-		const metadata = clip.alignmentMetadata;
-		if (!metadata) {
-			console.warn('[AutoSegmentation] Automatic split aborted: missing alignment metadata.', {
-				clipId: clip.id,
-				surah: clip.surah,
-				verse: clip.verse,
-				splitWordIndex
-			});
-			return false;
-		}
-
-		if (metadata.words.length === 0) {
-			console.warn(
-				'[AutoSegmentation] Automatic split aborted: no MFA word timestamps are available for this clip.',
-				{
-					clipId: clip.id,
-					surah: clip.surah,
-					verse: clip.verse,
-					splitWordIndex,
-					segment: metadata.segment
-				}
-			);
-			return false;
-		}
-
-		const splitLocation = `${clip.surah}:${clip.verse}:${splitWordIndex + 1}`;
-		const splitWord = metadata.words.find((word) => word.location === splitLocation);
-		if (!splitWord) {
-			console.warn(
-				'[AutoSegmentation] Automatic split aborted: selected word timestamp was not found in alignment metadata.',
-				{
-					clipId: clip.id,
-					splitWordIndex,
-					splitLocation,
-					availableLocations: metadata.words.map((word) => word.location)
-				}
-			);
-			return false;
-		}
-
-		const splitTimeMs = Math.round((metadata.timeFrom + splitWord.end) * 1000);
-		if (splitTimeMs - clip.startTime < 100 || clip.endTime - splitTimeMs < 100) {
-			console.warn(
-				'[AutoSegmentation] Automatic split aborted: computed split point would create a segment shorter than 100ms.',
-				{
-					clipId: clip.id,
-					splitWordIndex,
-					splitTimeMs,
-					clipStartTime: clip.startTime,
-					clipEndTime: clip.endTime
-				}
-			);
-			return false;
-		}
-
-		const rightClip = await splitSubtitleClipLocally(clip, splitWordIndex, project);
-		if (!rightClip) {
-			console.warn('[AutoSegmentation] Local split failed.', {
-				clipId: clip.id,
-				splitWordIndex,
-				splitLocation
-			});
-			return false;
-		}
-
+	const rightClip = await splitSubtitleClipLocally(clip, splitWordIndex, project, () => {
 		refreshSegmentationContextFromTrack(false, project);
-		if (globalState.currentProject !== project) return true;
 		project.detail.updateVideoDetailAttributes();
+	});
+	if (!rightClip) return false;
+	if (globalState.currentProject === project) {
 		globalState.updateVideoPreviewUI();
 		globalState.getSubtitlesEditorState.editSubtitle = rightClip;
-		return true;
-	});
+	}
+	return true;
 }
 
 /**

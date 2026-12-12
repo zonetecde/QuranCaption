@@ -39,10 +39,11 @@ export abstract class SubtitleSplitTrack extends Track {
 	/**
 	 * Isole les téléchargements et lie la commande à la révision de départ.
 	 * @param {string} label Libellé de la commande.
+	 * @param {Project | null} project Destinataire de la commande, y compris dans un lot.
 	 * @returns {object} Résolveur de texte et validation synchrone.
 	 */
-	private prepareEdit(label: string) {
-		const project = globalState.currentProject;
+	prepareEdit(label: string, project = globalState.currentProject) {
+		const interactive = project === globalState.currentProject;
 		const history = project && getProjectSession(project).history;
 		const mutation = history?.mutation;
 		const revision = history?.revision;
@@ -68,12 +69,12 @@ export abstract class SubtitleSplitTrack extends Track {
 			 */
 			apply: (commit: () => void): boolean => {
 				if (
-					project !== globalState.currentProject ||
+					(interactive && project !== globalState.currentProject) ||
 					history?.mutation !== mutation ||
 					history?.revision !== revision
 				)
 					return false;
-				ProjectHistoryManager.track(label, () => {
+				(history || ProjectHistoryManager).track(label, () => {
 					if (source) {
 						for (const [edition, verses] of Object.entries(prepared.versesTranslations)) {
 							source.versesTranslations[edition] ??= {};

@@ -1,3 +1,5 @@
+import { applyAiSubtitleSplitValidationSuccess } from '$lib/services/AiSubtitleSplittingService';
+import { splitSubtitleClipLocally } from '$lib/services/autoSegmentation/split';
 import { SerializableBase } from '$lib/classes/misc/SerializableBase';
 import { saveBeforeLeave } from '$lib/editor/saveBeforeLeave';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -299,4 +301,73 @@ it('keeps distinct child types for constructors with the same runtime name', () 
 	SerializableBase.registerChildClass(Second, 'child', VerseTranslation);
 	expect(First.fromJSON({ child: {} })).toMatchObject({ child: expect.any(ProjectDetail) });
 	expect(Second.fromJSON({ child: {} })).toMatchObject({ child: expect.any(VerseTranslation) });
+});
+
+it('shares automatic WBW cuts with the editor without losing review flags or touching a different project', async () => {
+	const project = decodeProject(tutorial);
+	const other = decodeProject(tutorial);
+	globalState.currentProject = other;
+	const otherBefore = encodeProject(other);
+	const { history } = getProjectSession(project);
+	const track = project.content.timeline.getFirstTrack(TrackType.Subtitle) as SubtitleTrack;
+	const clip = track.clips[1] as SubtitleClip;
+	clip.comeFromIA = true;
+	clip.needsReview = true;
+	const verse = new Verse(
+		1,
+		['a', 'b', 'c', 'd'].map((w) => new Word(w, w, w))
+	);
+	vi.spyOn(Quran, 'getVerse').mockResolvedValue(verse);
+	const download = vi.spyOn(project.content.projectTranslation, 'downloadVerseTranslation');
+	const before = encodeProject(project);
+	download.mockRejectedValueOnce(new Error('offline'));
+	await expect(splitSubtitleClipLocally(clip, 1, project)).rejects.toThrow('offline');
+	expect(encodeProject(project).content).toEqual(before.content);
+	expect(history.canUndo).toBe(false);
+	download.mockResolvedValue('prepared');
+	const right = await splitSubtitleClipLocally(clip, 1, project);
+	expect(right).toMatchObject({ startWordIndex: 2, comeFromIA: true, needsReview: true });
+	expect(right!.alignmentMetadata?.words[0].start).toBe(0);
+	expect(history.undo()).toBe(true);
+	expect(encodeProject(project).content).toEqual(before.content);
+	expect(encodeProject(other)).toEqual(otherBefore);
+	expect(getProjectSession(other).history.canUndo).toBe(false);
+});
+
+it('rolls back the first automatic boundary if another boundary of the same segment fails', async () => {
+	const project = decodeProject(tutorial);
+	const { history } = getProjectSession(project);
+	const clip = project.content.timeline.getFirstTrack(TrackType.Subtitle).clips[1] as SubtitleClip;
+	const verse = new Verse(
+		1,
+		['a', 'b', 'c', 'd'].map((w) => new Word(w, w, w))
+	);
+	vi.spyOn(Quran, 'getVerse').mockResolvedValueOnce(verse).mockResolvedValueOnce(undefined);
+	vi.spyOn(project.content.projectTranslation, 'downloadVerseTranslation').mockResolvedValue(
+		'prepared'
+	);
+	const before = encodeProject(project);
+	const result = await applyAiSubtitleSplitValidationSuccess(
+		[
+			{
+				candidate: {
+					subtitle: clip,
+					segmentIndex: 1,
+					verseKey: '1:1',
+					startTime: clip.startTime,
+					endTime: clip.endTime,
+					wordCount: 4,
+					maxWords: 2,
+					words: ['a', 'b', 'c', 'd'].map((arabic, index) => ({ index, arabic }))
+				},
+				chunkEndWordIndexes: [0, 1, 3]
+			}
+		],
+		project
+	);
+	expect(result.erroredSegments).toBe(1);
+	expect(result.appliedSplits).toBe(0);
+	expect(encodeProject(project).content).toEqual(before.content);
+	expect(history.canUndo).toBe(false);
+	expect(history.inTransaction).toBe(false);
 });

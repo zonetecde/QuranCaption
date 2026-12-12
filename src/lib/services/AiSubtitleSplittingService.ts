@@ -323,8 +323,11 @@ export async function applyAiSubtitleSplitValidationSuccess(
 
 	const destination = project ?? globalState.currentProject;
 	if (!destination) return { appliedSegments, appliedSplits, erroredSegments, errors };
-	return getProjectSession(destination).history.trackAsync('AI split long subtitles', async () => {
+	const { history } = getProjectSession(destination);
+	const interactive = destination === globalState.currentProject;
+	return history.trackAsync('AI split long subtitles', async () => {
 		for (const success of validSegments) {
+			if (interactive && globalState.currentProject !== destination) break;
 			const timingError = validateSplitTimings(success);
 			if (timingError) {
 				errors.push(timingError);
@@ -332,18 +335,26 @@ export async function applyAiSubtitleSplitValidationSuccess(
 				continue;
 			}
 
+			const expectedSplits = success.chunkEndWordIndexes.length - 1;
 			let segmentSplits = 0;
-			for (const splitWordIndex of success.chunkEndWordIndexes.slice(0, -1).reverse()) {
-				const rightClip = await splitSubtitleClipLocally(
-					success.candidate.subtitle,
-					splitWordIndex,
-					destination
-				);
-				if (!rightClip) break;
-				segmentSplits++;
+			// Une proposition incomplète doit laisser le segment entier.
+			history.begin('split segment');
+			try {
+				for (const splitWordIndex of success.chunkEndWordIndexes.slice(0, -1).reverse()) {
+					if (interactive && globalState.currentProject !== destination) break;
+					const rightClip = await splitSubtitleClipLocally(
+						success.candidate.subtitle,
+						splitWordIndex,
+						destination
+					);
+					if (!rightClip) break;
+					segmentSplits++;
+				}
+			} finally {
+				if (segmentSplits === expectedSplits) history.commit();
+				else history.cancel();
 			}
 
-			const expectedSplits = success.chunkEndWordIndexes.length - 1;
 			if (segmentSplits !== expectedSplits) {
 				errors.push(`Segment ${success.candidate.segmentIndex}: unable to apply every boundary.`);
 				erroredSegments++;

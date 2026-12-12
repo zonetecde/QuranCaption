@@ -1,3 +1,4 @@
+import type { fetchSurah } from '$lib/services/providers/translations';
 import { expect, it, vi } from 'vitest';
 import { ProjectSession } from '$lib/core/ProjectSession';
 import { readProjectFile, type ProjectFile } from '$lib/core/document';
@@ -58,17 +59,38 @@ it('shares media, undo, persistence and translation links with a different proje
 	const tracks = a.document.content.timeline.tracks;
 	const text = tracks[4].clips;
 	const citation = tracks[5].clips;
-	const transcript = await request(async (input: string) => input.toUpperCase(), 'mots', {});
+	/** @param {object} input Sourate demandée. @returns {Promise<Array>} Versets de test. */
+	const provider: typeof fetchSurah = async ({ surah }) =>
+		surah === 1 ? [{ verse: 1, text: 'Au nom de Dieu' }] : [];
+	const [translated] = await request(provider, {
+		surah: 1,
+		edition: {
+			name: 'fr',
+			language: 'French',
+			author: 'Example',
+			key: 'fr',
+			direction: 'ltr',
+			source: '',
+			comments: '',
+			link: '',
+			linkmin: '',
+			showInTranslationsEditor: true
+		}
+	});
+	const [french] = translationTracks(citation, ['fr']);
 	a.history.track('cut', () => {
-		splitClip(text, 0, { ...text[0], id: 7, startTime: 1000, duration: 1000, text: transcript });
+		splitClip(text, 0, { ...text[0], id: 7, startTime: 1000, duration: 1000, text: 'mots' });
 		text[0].text = 'Quelques';
+		french.clips[0].translation.text = translated.text;
 	});
 	b.history.track('edit', () => (b.document.content.assets[0].filePath = 'other'));
 	expect(b.document.content.timeline.tracks[4].clips).toHaveLength(1);
 	expect(a.history.undo()).toBe(true);
 	expect(text[0].duration).toBe(2000);
+	expect(french.clips[0].translation.text).toBe('Au nom');
 	expect(a.history.redo()).toBe(true);
-	expect(text[1].text).toBe('MOTS');
+	expect(text[1].text).toBe('mots');
+	expect(french.clips[0].translation.text).toBe('Au nom de Dieu');
 	expect(a.document.content.assets[0].filePath).toBe('media');
 	const linked = translationTracks(citation, ['fr', 'en']);
 	expect(linked.map((t) => t.id)).toEqual(['translation:fr', 'translation:en']);

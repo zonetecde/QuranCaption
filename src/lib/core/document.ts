@@ -1,7 +1,12 @@
 import { validateTracks, type Interval, type Track } from './tracks';
 
 type Data = Record<string, unknown>;
-export type ClipData = Interval & Data & { id: number; type: string; duration: number };
+export type ClipData = Interval & Data & {
+	id: number;
+	type: string;
+	duration: number;
+	translations?: Record<string, Data & { text: string }>;
+};
 export type ProjectDocument = {
 	kind: string;
 	detail: Data & { id: number; name: string };

@@ -21,6 +21,7 @@ type WordBoundarySplitRequest = {
 	splitTimeMs: number;
 	leftEndWordIndex: number;
 	resolveProperties: SubtitlePropertiesResolver;
+	preserveReview?: boolean;
 	apply: (commit: () => void) => boolean;
 };
 
@@ -114,8 +115,10 @@ export class SubtitleSplitService {
 			clip.alignmentMetadata = left.alignmentMetadata;
 			rightClip.visualMergeGroupId = null;
 			rightClip.visualMergeMode = null;
-			this.markAsManualEdit(clip);
-			this.markAsManualEdit(rightClip);
+			if (!request.preserveReview) {
+				this.markAsManualEdit(clip);
+				this.markAsManualEdit(rightClip);
+			}
 		});
 	}
 

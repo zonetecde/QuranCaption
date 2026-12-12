@@ -60,7 +60,6 @@ export {
 } from './autoSegmentation/review';
 export { scheduleWbwRealign, getAutoRealignStatus } from './autoSegmentation/auto-realign.svelte';
 export {
-	hydrateSubtitleClipRange,
 	splitSubtitleClipLocally,
 	automaticSplitSubtitleAtWord,
 	subdivideLongSubtitleSegments

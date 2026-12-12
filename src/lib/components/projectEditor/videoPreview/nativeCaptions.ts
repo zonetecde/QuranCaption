@@ -664,7 +664,7 @@ function layers(
  * @param {[number, number]} [range] Fenêtre de prévisualisation en millisecondes.
  * @returns {object[]} Intervalles et valeurs des propriétés animées à la cadence du moteur.
  */
-export function nativeCaptions(fps = 30, range?: [number, number]): object[] {
+export function nativeCaptions(fps = 30, range?: [number, number]) {
 	const video = globalState.getVideoStyle;
 	const global = video.getStylesOfTarget('global');
 	void globalState.getTimelineState.previewRefreshToken;

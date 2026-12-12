@@ -1957,3 +1957,73 @@ impl State<'_> {
         ]
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// Contrôle les paramètres réellement envoyés au shader de composition.
+    #[test]
+    fn overlay_uniforms() {
+        for (mode, code) in [
+            ("uniform", 0.),
+            ("fade-up", 1.),
+            ("fade-left", 4.),
+            ("fade-four-corners", 8.),
+            ("fade-four-sides", 9.),
+            ("fade-vignette", 10.),
+        ] {
+            let mut row: Row = serde_json::from_value(json!({
+                "id": "global",
+                "styles": {
+                    "overlay-enable": 1, "overlay-blur": 5,
+                    "overlay-color": "#ff0000", "overlay-opacity": 0.5,
+                    "background-overlay-mode": mode,
+                    "background-overlay-fade-intensity": 0.75,
+                    "background-overlay-fade-coverage": 0.625
+                }
+            }))
+            .unwrap();
+            let params = State::new(&row, 0, 0., 0.).overlay();
+            assert_eq!(params[0], [1., 0., 0., 0.5], "{mode}");
+            assert_eq!(params[1], [code, 5., 1., 0.25], "{mode}");
+            assert_eq!(params[2][0], 0.625, "{mode}");
+
+            row.styles.insert("overlay-enable".into(), json!(0));
+            let off = State::new(&row, 0, 0., 0.).overlay();
+            assert_eq!(off[0][3], 0.);
+            assert_eq!(off[1][1], 0.);
+        }
+    }
+
+    /// Une coupe change la géométrie dès la première image du nouvel intervalle.
+    #[test]
+    fn caption_timing_and_geometry() {
+        let captions = [(0, 150, 2), (150, 300, 1), (300, 450, 2)]
+            .map(|(start, end, lines)| {
+                serde_json::from_value(json!({
+                    "start": start, "end": end, "fps": 60,
+                    "size": [1920, 1080], "output": [1280, 720],
+                    "rows": [{
+                        "id": "arabic", "subtitle": true,
+                        "styles": {"max-line": lines},
+                        "runs": [{"text": "الْحَمْدُ", "font": "Hafs"}]
+                    }]
+                }))
+                .unwrap()
+            });
+        let atlas = Atlas::default().prepare(captions.into()).unwrap();
+        let first = &atlas.at(100.).unwrap().rows[0];
+        let second = &atlas.at(150.).unwrap().rows[0];
+        assert_ne!(first.geometry, second.geometry);
+        assert_eq!(first.geometry, atlas.at(300.).unwrap().rows[0].geometry);
+        assert_eq!(first.geometry, atlas.at(149.99).unwrap().rows[0].geometry);
+        assert!(atlas.at(450.).is_none());
+        let run = &second.runs[0];
+        let (_, word) = Cache::default()
+            .shape(&run.text, run.font.as_deref().unwrap(), 400, false, true, 0.)
+            .unwrap();
+        assert!(word.advance > 0. && word.height > 0. && !word.paths.is_empty());
+    }
+}

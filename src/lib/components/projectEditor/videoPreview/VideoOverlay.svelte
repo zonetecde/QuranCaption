@@ -34,7 +34,7 @@
 	import type { StyleName } from '$lib/classes/VideoStyle.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { tick, untrack } from 'svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
 	import ContextMenu from 'svelte-contextmenu';
 	import OverlayLayerActions from './OverlayLayerActions.svelte';
 
@@ -813,26 +813,7 @@
 	/** Contrôleur d'annulation pour les opérations asynchrones de layout. */
 	let currentAbortController: AbortController | null = null;
 
-	/**
-	 * Retourne le timing courant sous une forme stable pour la capture export.
-	 * @returns {string} Timing courant arrondi en millisecondes.
-	 */
-	function getExportLayoutTimingKey(): string {
-		return String(Math.round(getTimelineSettings().cursorPosition));
-	}
-
-	/**
-	 * Marque l'etat du layout de sous-titres consomme par l'export.
-	 * @param {HTMLElement | null} element Conteneur des sous-titres.
-	 * @param {'pending' | 'ready'} state Etat courant du layout.
-	 * @returns {void}
-	 */
-	function markExportLayoutState(element: HTMLElement | null, state: 'pending' | 'ready'): void {
-		const target = element ?? document.getElementById('subtitles-container');
-		if (!(target instanceof HTMLElement)) return;
-		target.dataset.exportLayoutTiming = getExportLayoutTimingKey();
-		target.dataset.exportLayoutState = state;
-	}
+	onDestroy(() => currentAbortController?.abort());
 
 	/**
 	 * Fonction utilitaire qui consomme des dépendances réactives
@@ -841,7 +822,7 @@
 	function consumeReactiveDependencies(..._deps: unknown[]): void {}
 
 	/**
-	 * Attend la mise à jour DOM en export, ou 1ms dans l'éditeur, avec annulation.
+	 * Attend la mise à jour du DOM dans l'éditeur, avec annulation.
 	 * @param {AbortSignal} abortSignal Signal d'annulation du layout.
 	 * @returns {Promise<void>} Résolution après application de l'ajustement DOM.
 	 */
@@ -889,11 +870,8 @@
 				lastSubtitleId = 0;
 				lastVisualMergeGroupId = null;
 				lastLayoutKey = '';
-				if (subtitlesContainer) {
-					// En export, l'attente peut observer ce noeud avant que Svelte le retire.
-					subtitlesContainer.style.opacity = '0';
-					markExportLayoutState(subtitlesContainer, 'ready');
-				}
+				currentAbortController?.abort();
+				if (subtitlesContainer) subtitlesContainer.style.opacity = '0';
 				return;
 			}
 
@@ -901,7 +879,6 @@
 				currentAbortController?.abort();
 				lastLayoutKey = '';
 				subtitlesContainer.style.opacity = '1';
-				markExportLayoutState(subtitlesContainer, 'ready');
 				return;
 			}
 
@@ -932,12 +909,7 @@
 			const layoutKey = getLayoutCacheKey(targets);
 			if (!isPositionDragCommit && layoutKey === lastLayoutKey) {
 				// Une clé identique peut encore être en cours de calcul dans l'effet précédent.
-				if (subtitlesContainer?.dataset.exportLayoutState === 'pending') return;
-				// Le layout est réutilisé, mais l'export attend un timing à jour pour chaque frame.
-				if (subtitlesContainer) {
-					subtitlesContainer.style.opacity = '1';
-					markExportLayoutState(subtitlesContainer, 'ready');
-				}
+				if (!currentAbortController && subtitlesContainer) subtitlesContainer.style.opacity = '1';
 				return;
 			}
 			lastLayoutKey = layoutKey;
@@ -955,37 +927,29 @@
 
 			const cachedLayout =
 				isResizing || isPositionDragCommit ? null : getCachedRuntimeLayout(layoutKey);
+			currentAbortController?.abort();
+			currentAbortController = new AbortController();
+			const { signal: abortSignal } = currentAbortController;
 			if (cachedLayout) {
-				if (currentAbortController) {
-					currentAbortController.abort();
-				}
 				applyRuntimeLayout(cachedLayout);
 				await tick();
+				if (abortSignal.aborted) return;
+				currentAbortController = null;
 				const currentSubtitlesContainer = document.getElementById('subtitles-container');
 				if (currentSubtitlesContainer instanceof HTMLElement) {
 					currentSubtitlesContainer.style.opacity = '1';
-					markExportLayoutState(currentSubtitlesContainer, 'ready');
 				}
 				return;
 			}
 
 			// Cache les sous-titres pendant le recalcul
 			if (subtitlesContainer && !isResizing && !isPositionDragCommit) {
-				markExportLayoutState(subtitlesContainer, 'pending');
 				subtitlesContainer.style.opacity = '0';
 			}
 
 			let layoutCompleted = false;
 
 			await untrack(async () => {
-				// Annule l'exécution précédente
-				if (currentAbortController) {
-					currentAbortController.abort();
-				}
-
-				currentAbortController = new AbortController();
-				const abortSignal = currentAbortController.signal;
-
 				try {
 					// Étape 1 : Réinitialise les positions Y réactives
 					if (!isResizing) resetRuntimeYOffsets(targets);
@@ -1065,7 +1029,12 @@
 				}
 			});
 
-			if (!layoutCompleted) return;
+			if (abortSignal.aborted) return;
+			currentAbortController = null;
+			if (!layoutCompleted) {
+				lastLayoutKey = '';
+				return;
+			}
 			if (!isResizing && !isPositionDragCommit) cacheRuntimeLayout(layoutKey, targets);
 
 			// Réaffiche les sous-titres
@@ -1073,7 +1042,6 @@
 			if (currentSubtitlesContainer instanceof HTMLElement) {
 				if (isPositionDragCommit) delete currentSubtitlesContainer.dataset.positionDragCommit;
 				currentSubtitlesContainer.style.opacity = '1';
-				markExportLayoutState(currentSubtitlesContainer, 'ready');
 			}
 		})();
 	});

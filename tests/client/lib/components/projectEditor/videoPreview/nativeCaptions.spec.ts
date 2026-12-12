@@ -1,0 +1,137 @@
+import { afterEach, expect, test, vi } from 'vitest';
+import { Project, ProjectContent, ProjectDetail, Timeline, TrackType } from '$lib/classes';
+import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
+import { SubtitleClip } from '$lib/classes/Clip.svelte';
+import { Category, Style, StylesData } from '$lib/classes/VideoStyle.svelte';
+import { nativeCaptions } from '$lib/components/projectEditor/videoPreview/nativeCaptions';
+import { globalState } from '$lib/runes/main.svelte';
+
+afterEach(() => {
+	vi.useRealTimers();
+	globalState.currentProject = null;
+});
+
+/**
+ * Prépare deux plans contigus avec les résolveurs de style de l'application.
+ * @param {string} mode Mode de superposition.
+ * @param {boolean} enabled Visibilité de la superposition.
+ * @param {string} pair Paire décorative, vide pour la valeur par défaut.
+ * @returns {void}
+ */
+function setup(mode: string, enabled = true, pair = ''): void {
+	const track = new SubtitleTrack();
+	track.clips = [
+		new SubtitleClip(0, 150, 1, 1, 0, 0, 'بسم', [], false, false, {}),
+		new SubtitleClip(150, 300, 1, 2, 0, 0, 'الحمد', [], false, false, {})
+	];
+	const project = new Project(
+		new ProjectDetail('Native captions', ''),
+		new ProjectContent(
+			new Timeline([
+				new AssetTrack(TrackType.Video),
+				new AssetTrack(TrackType.Audio),
+				track,
+				new CustomTextTrack()
+			])
+		)
+	);
+	const arabic = new StylesData('arabic', [
+		new Category({
+			id: 'text',
+			styles: [
+				new Style({ id: 'font-family', value: 'Hafs' }),
+				new Style({ id: 'font-size', value: 96 }),
+				new Style({ id: 'max-line', value: 2 }),
+				new Style({ id: 'max-height', value: 245 }),
+				new Style({ id: 'show-decorative-brackets', value: true }),
+				new Style({ id: 'decorative-brackets-font-family', value: pair })
+			]
+		})
+	]);
+	arabic.overrides[track.clips[1].id] = { 'max-line': 1 };
+	project.content.videoStyle.styles.push(
+		arabic,
+		new StylesData('global', [
+			new Category({
+				id: 'video',
+				styles: [
+					new Style({ id: 'video-dimension', value: { width: 1280, height: 720 } }),
+					new Style({ id: 'overlay-enable', value: enabled }),
+					new Style({ id: 'overlay-color', value: '#ff0000' }),
+					new Style({ id: 'overlay-opacity', value: 0.5 }),
+					new Style({ id: 'overlay-blur', value: 5 }),
+					new Style({ id: 'background-overlay-mode', value: mode }),
+					new Style({ id: 'background-overlay-fade-intensity', value: 0.75 }),
+					new Style({ id: 'background-overlay-fade-coverage', value: 0.625 })
+				]
+			})
+		])
+	);
+	globalState.currentProject = project;
+}
+
+test.each([
+	'uniform',
+	'fade-up',
+	'fade-left',
+	'fade-four-corners',
+	'fade-four-sides',
+	'fade-vignette'
+])('passes the %s overlay, color and blur to preview and export', (mode) => {
+	setup(mode);
+	for (const [scene] of [nativeCaptions(30, [100, 120]), nativeCaptions(60)]) {
+		expect(scene.rows.find((row) => row.id === 'global')).toMatchObject({
+			z: -1,
+			styles: {
+				'overlay-enable': 1,
+				'overlay-color': '#ff0000',
+				'overlay-opacity': 0.5,
+				'overlay-blur': 5,
+				'background-overlay-mode': mode,
+				'background-overlay-fade-intensity': 0.75,
+				'background-overlay-fade-coverage': 0.625
+			}
+		});
+	}
+});
+
+test('disables the overlay even if the project retains a blur radius', () => {
+	setup('uniform', false);
+	expect(nativeCaptions()[0].rows.find((row) => row.id === 'global')?.styles).toMatchObject({
+		'overlay-enable': 0,
+		'overlay-blur': 5
+	});
+});
+
+test.each([
+	['NO', 'O', 'N'],
+	['', 'M', 'L']
+])(
+	'exports the correct timed runs and %s glyphs with browser timers suspended',
+	(pair, right, left) => {
+		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+		setup('uniform', true, pair);
+		const scenes = nativeCaptions(60);
+		for (const [i, text] of ['بسم', 'الحمد'].entries()) {
+			const start = 150 * i;
+			expect(scenes[i]).toMatchObject({
+				start,
+				end: start + 150,
+				fps: 60,
+				size: [1920, 1080],
+				output: [1280, 720]
+			});
+			const arabic = scenes[i].rows.find((row) => row.id === 'arabic');
+			expect(arabic).toMatchObject({
+				ranges: [[start, start + 150]],
+				styles: { 'font-size': 96, 'max-height': 245, 'max-line': 2 - i },
+				runs: [
+					{ text: right, font: 'QPC2BSML' },
+					{ text, font: 'Hafs' },
+					{ text: left, font: 'QPC2BSML' }
+				]
+			});
+			expect(nativeCaptions(60, [start, start + 1])).toEqual([scenes[i]]);
+		}
+	}
+);

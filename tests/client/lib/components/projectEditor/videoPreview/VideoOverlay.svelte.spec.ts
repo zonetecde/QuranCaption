@@ -470,37 +470,30 @@ describe('Video overlay subtitle preview', () => {
 		QPCFontProvider.verseMappingV2 = undefined;
 	});
 
-	test('finishes export layout only after fonts and fitting, even when timers are suspended', async () => {
-		const originalUrl = window.location.href;
-		let releaseFonts!: () => void;
-		const fontsReady = new Promise<void>((resolve) => {
-			releaseFonts = resolve;
-		});
-		vi.spyOn(QPCFontProvider, 'waitForFontsInElement').mockReturnValue(fontsReady);
+	test('keeps the editor hidden until the current layout fits, even after a seek', async () => {
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-		window.history.replaceState(null, '', '/exporter?id=layout-test');
 		try {
 			const fixture = setupVideoOverlayFixture(
-				[createVerseSubtitle(0, 999, 'Arabic '.repeat(30), 'Translation '.repeat(30))],
+				[createVerseSubtitle(0, 999, 'سبحان الله '.repeat(4), 'Translation')],
 				{ cursorPosition: 100 }
 			);
-			fixture.videoStyle.getStylesOfTarget('arabic').setStyle('max-line', 1);
+			const styles = fixture.videoStyle.getStylesOfTarget('arabic');
+			styles.setStyle('max-line', 1);
+			styles.setStyle('font-size', 96);
+			styles.generateCSS = () => 'width: 600px; font-size: 96px;';
 			const component = render(VideoOverlay);
 			await tick();
 			const container = getSubtitlesContainer(component.container)!;
-			expect(container.dataset.exportLayoutState).toBe('pending');
+			expect(container.style.opacity).toBe('0');
 			await fixture.setCursor(150);
-			expect(container.dataset.exportLayoutState).toBe('pending');
-			releaseFonts();
-			// Flush Svelte updates without running any background-window timer callbacks.
-			for (let update = 0; update < 100; update++) await tick();
-			expect(container.dataset.exportLayoutState).toBe('ready');
-			expect(container.dataset.exportLayoutTiming).toBe('150');
+			expect(container.style.opacity).toBe('0');
+			await vi.runAllTimersAsync();
+			const arabic = getForegroundArabicNode(component.container)!;
+			expect(getRenderedLineCount(arabic)).toBe(1);
+			expect(parseFloat(getComputedStyle(arabic).fontSize)).toBeLessThan(96);
 			expect(container.style.opacity).toBe('1');
 		} finally {
-			releaseFonts();
 			vi.useRealTimers();
-			window.history.replaceState(null, '', originalUrl);
 		}
 	});
 
@@ -1370,141 +1363,35 @@ describe('Decorative brackets', () => {
 		expect(bracketSpans.length).toBe(0);
 	});
 
-	test('shows configured bracket glyph pair (NO)', async () => {
-		const fixture = setupVideoOverlayFixture(
-			[createVerseSubtitle(0, 999, 'Test Arabic', 'Test translation')],
-			{ cursorPosition: 500 }
-		);
-		fixture.videoStyle.getStylesOfTarget('arabic').setStyle('show-decorative-brackets', true);
-		fixture.videoStyle
-			.getStylesOfTarget('arabic')
-			.setStyle('decorative-brackets-font-family', 'NO');
-
-		const component = render(VideoOverlay);
-		await settleOverlay();
-
-		const arabicNode = getForegroundArabicNode(component.container);
-		expect(arabicNode).not.toBeNull();
-		const text = normalizeText(arabicNode!.textContent);
-		expect(text).toMatch(/^N\s.*\sO$/);
-	});
-
-	test('falls back to LM pair when bracket style is not explicitly set', async () => {
-		const fixture = setupVideoOverlayFixture(
-			[createVerseSubtitle(0, 999, 'Test Arabic', 'Test translation')],
-			{ cursorPosition: 500 }
-		);
-		fixture.videoStyle.getStylesOfTarget('arabic').setStyle('show-decorative-brackets', true);
-
-		const component = render(VideoOverlay);
-		await settleOverlay();
-
-		const arabicNode = getForegroundArabicNode(component.container);
-		const text = normalizeText(arabicNode!.textContent);
-		expect(text).toMatch(/^L\s.*\sM$/);
-	});
-});
-
-describe('Overlay effect', () => {
-	afterEach(() => {
-		cleanup();
-		vi.restoreAllMocks();
-		globalState.currentProject = null;
-		globalState.settings = undefined;
-	});
-
-	test('shows overlay layer when enabled', async () => {
-		const fixture = setupVideoOverlayFixture(
-			[createVerseSubtitle(0, 999, 'Arabic', 'Translation')],
-			{ cursorPosition: 500 }
-		);
-		const globalStyles = fixture.videoStyle.getStylesOfTarget('global');
-		globalStyles.setStyle('overlay-enable', true);
-		globalStyles.setStyle('overlay-opacity', 0.5);
-		globalStyles.setStyle('overlay-color', '#FF0000');
-
-		const component = render(VideoOverlay);
-		await settleOverlay();
-
-		// La couche d'overlay est le premier div avec backdrop-filter ou background-color
-		const overlayEl = component.container.querySelector(
-			'#overlay > div[style*="background-color"]'
-		);
-		expect(overlayEl).not.toBeNull();
-	});
-
-	test('does not show overlay when disabled', async () => {
-		const fixture = setupVideoOverlayFixture(
-			[createVerseSubtitle(0, 999, 'Arabic', 'Translation')],
-			{ cursorPosition: 500 }
-		);
-		fixture.videoStyle.getStylesOfTarget('global').setStyle('overlay-enable', false);
-
-		const component = render(VideoOverlay);
-		await settleOverlay();
-
-		const blurEls = component.container.querySelectorAll('[style*="backdrop-filter"]');
-		expect(blurEls.length).toBe(0);
-	});
-
-	test('applies blur when overlay is enabled', async () => {
-		const fixture = setupVideoOverlayFixture(
-			[createVerseSubtitle(0, 999, 'Arabic', 'Translation')],
-			{ cursorPosition: 500 }
-		);
-		const globalStyles = fixture.videoStyle.getStylesOfTarget('global');
-		globalStyles.setStyle('overlay-enable', true);
-		globalStyles.setStyle('overlay-blur', 5);
-
-		const component = render(VideoOverlay);
-		await settleOverlay();
-
-		const blurEl = component.container.querySelector('[style*="backdrop-filter"]');
-		expect(blurEl).not.toBeNull();
-		expect(blurEl!.getAttribute('style')).toContain('blur(5px)');
-	});
-
-	test('applies gradient overlay for fade-up mode', async () => {
-		const fixture = setupVideoOverlayFixture(
-			[createVerseSubtitle(0, 999, 'Arabic', 'Translation')],
-			{ cursorPosition: 500 }
-		);
-		const globalStyles = fixture.videoStyle.getStylesOfTarget('global');
-		globalStyles.setStyle('overlay-enable', true);
-		globalStyles.setStyle('background-overlay-mode', 'fade-up');
-		globalStyles.setStyle('overlay-opacity', 1);
-
-		const component = render(VideoOverlay);
-		await settleOverlay();
-
-		const overlayEl = component.container.querySelector('#overlay > div[style*="linear-gradient"]');
-		expect(overlayEl).not.toBeNull();
-	});
-
 	test.each([
-		['fade-left', 'linear-gradient'],
-		['fade-four-corners', 'radial-gradient'],
-		['fade-four-sides', 'linear-gradient'],
-		['fade-vignette', 'radial-gradient']
-	])('applies the shared overlay renderer for %s mode', async (mode, gradientType) => {
-		const fixture = setupVideoOverlayFixture(
-			[createVerseSubtitle(0, 999, 'Arabic', 'Translation')],
-			{ cursorPosition: 500 }
-		);
-		const globalStyles = fixture.videoStyle.getStylesOfTarget('global');
-		globalStyles.setStyle('overlay-enable', true);
-		globalStyles.setStyle('background-overlay-mode', mode);
-		globalStyles.setStyle('overlay-opacity', 1);
-		globalStyles.setStyle('background-overlay-fade-intensity', 1);
-		globalStyles.setStyle('background-overlay-fade-coverage', 0.75);
+		['NO', 'N', 'O'],
+		[null, 'L', 'M']
+	] as const)(
+		'places the %s bracket pair on the correct sides in RTL',
+		async (pair, left, right) => {
+			const fixture = setupVideoOverlayFixture(
+				[createVerseSubtitle(0, 999, 'سبحان الله', 'Test translation')],
+				{ cursorPosition: 500 }
+			);
+			const styles = fixture.videoStyle.getStylesOfTarget('arabic');
+			styles.setStyle('show-decorative-brackets', true);
+			styles.setStyle('decorative-brackets-font-family', pair);
+			styles.generateCSS = () => 'width: 600px; font-size: 36px;';
+			const component = render(VideoOverlay);
+			await settleOverlay();
 
-		const component = render(VideoOverlay);
-		await settleOverlay();
-
-		expect(
-			component.container.querySelector(`#overlay > div[style*="${gradientType}"]`)
-		).not.toBeNull();
-	});
+			const arabic = getForegroundArabicNode(component.container)!;
+			expect(getComputedStyle(arabic).direction).toBe('rtl');
+			const glyphs = arabic.querySelectorAll('span[style*="QPC2BSML"]');
+			expect(glyphs).toHaveLength(2);
+			expect(normalizeText(arabic.textContent)).toBe(`${right} سبحان الله ${left}`);
+			expect(glyphs[0].textContent).toBe(right);
+			expect(glyphs[1].textContent).toBe(left);
+			expect(glyphs[1].getBoundingClientRect().right).toBeLessThan(
+				glyphs[0].getBoundingClientRect().left
+			);
+		}
+	);
 });
 
 describe('Subtitle opacity / fade', () => {

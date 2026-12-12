@@ -1,9 +1,6 @@
 import { globalState, type QuickTimelineEditorMode } from '$lib/runes/main.svelte';
 import { ProjectEditorTabs, SubtitleClip, PredefinedSubtitleClip, SilenceClip } from '$lib/classes';
-import {
-	moveManualWordByWordSelectedWordEndToCursor,
-	moveManualWordByWordSelectedWordStartToCursor
-} from '$lib/services/WbwHelper';
+export { setSubtitleBoundary } from '$lib/services/SubtitleActions';
 import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 import { scheduleWbwRealign } from '$lib/services/AutoSegmentation';
 
@@ -253,45 +250,6 @@ export function handleQuickMergeAtCursor(timelineTracksDiv: HTMLElement | null):
 	) {
 		closestButton.click();
 	}
-}
-
-/**
- * Déplace une borne et son voisin au curseur, ou transfère les mots de part et d'autre.
- * @param {'start'|'end'} edge Borne à modifier.
- * @param {boolean} transferWords Répartit aussi les mots lors du déplacement.
- * @returns {Promise<void>} Fin du recalage.
- */
-export async function setSubtitleBoundary(
-	edge: 'start' | 'end',
-	transferWords: boolean
-): Promise<void> {
-	const start = edge === 'start';
-	if (globalState.shared.wbwEdit.active) {
-		if (start) moveManualWordByWordSelectedWordStartToCursor();
-		else moveManualWordByWordSelectedWordEndToCursor();
-		return;
-	}
-	const track = globalState.getSubtitleTrack;
-	const time = globalState.getTimelineState.cursorPosition;
-	const current = track.getCurrentClip(time);
-	if (transferWords) {
-		const resize = current && track.createWordBoundaryResize(current.id, edge);
-		if (await resize?.(time)) globalState.currentProject?.detail.updateVideoDetailAttributes();
-		return;
-	}
-	const clip = current ?? (start ? track.clips[0] : track.getLastClip());
-	if (!clip || (start ? time >= clip.endTime - 50 : time <= clip.startTime + 50)) return;
-	ProjectHistoryManager.track('move subtitle boundary', () => {
-		if (start) {
-			clip.setStartTime(time);
-			if (current) track.getClipBefore(clip.id)?.setEndTime(time - 1);
-		} else {
-			clip.setEndTime(time);
-			if (current) track.getClipAfter(clip.id)?.setStartTime(time + 1);
-		}
-		globalState.currentProject?.detail.updateVideoDetailAttributes();
-		globalState.updateVideoPreviewUI();
-	});
 }
 
 /**

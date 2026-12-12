@@ -1,3 +1,5 @@
+import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+import { registerTimelineShortcuts } from '$lib/components/projectEditor/timeline/timelineShortcuts';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { tick } from 'svelte';
@@ -140,6 +142,34 @@ describe('Subtitles editor workflow', () => {
 		expect(selectedWords).toHaveLength(2);
 		expect(selectedWords.join(' ')).toContain('W2V2-2');
 		expect(selectedWords.join(' ')).toContain('W2V2-3');
+	});
+
+	test('uses the same boundaries from the playback controls and the timeline keyboard', async () => {
+		const { workspace, clips, spies } = createRenderedFixture(1, 1, true);
+		await waitForEditorReady(workspace, 1);
+		globalState.settings!.shortcuts.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_START.keys = ['J'];
+		const unregister = registerTimelineShortcuts(() => null);
+		try {
+			// Le projet léger de cette vue ne sérialise pas les snapshots d'historique.
+			ProjectHistoryManager.ignore(() => {
+				globalState.getTimelineState.cursorPosition = 1200;
+				workspace.container
+					.querySelector<HTMLButtonElement>('.playback-control-button-set-start')!
+					.click();
+				expect([clips[0].endTime, clips[1].startTime]).toEqual([1199, 1200]);
+				globalState.getTimelineState.cursorPosition = 1400;
+				document.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', bubbles: true }));
+				expect([clips[0].endTime, clips[1].startTime]).toEqual([1399, 1400]);
+				globalState.getTimelineState.cursorPosition = 3400;
+				workspace.container
+					.querySelector<HTMLButtonElement>('.playback-control-button-set-end')!
+					.click();
+				expect(clips[2].endTime).toBe(3400);
+				expect(spies.updateVideoDetailAttributes).toHaveBeenCalledTimes(3);
+			});
+		} finally {
+			unregister?.();
+		}
 	});
 
 	test('adds subtitles from the player controls and persists their collapsed state', async () => {

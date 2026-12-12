@@ -1,3 +1,5 @@
+import { enterManualWordByWordEdit, exitManualWordByWordEdit } from '$lib/services/WbwHelper';
+import { setSubtitleBoundary } from '$lib/services/SubtitleActions';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
@@ -263,6 +265,97 @@ describe('Quran subtitle word boundary resizing', () => {
 			});
 		}
 	);
+
+	it.each(['start', 'end'] as const)(
+		'retimes both clips and restores translations at the %s edge',
+		async (edge) => {
+			left.translations.en = new VerseTranslation('original translation', 'reviewed');
+			const end = edge === 'start' ? 3499 : 2499;
+			globalState.getTimelineState.cursorPosition = edge === 'start' ? end + 1 : end;
+			await setSubtitleBoundary(edge);
+			expect(left.endTime).toBe(end);
+			expect(right.startTime).toBe(end + 1);
+			expect(left.alignmentMetadata?.timeTo).toBe(end / 1000);
+			expect(left.alignmentMetadata?.words.at(-1)?.end).toBeCloseTo(left.duration / 1000);
+			expect(right.alignmentMetadata?.timeFrom).toBe((end + 1) / 1000);
+			expect(right.alignmentMetadata?.words[1].start).toBeCloseTo((4000 - end - 1) / 1000);
+			expect(left.translations.en.text).toBe('original translation');
+			expect(ProjectHistoryManager.undo()).toBe(true);
+			expect(globalState.getSubtitleTrack.clips[0]).toMatchObject({
+				endTime: 2999,
+				alignmentMetadata: { timeTo: 2.999 },
+				translations: { en: { text: 'original translation' } }
+			});
+			expect(globalState.getSubtitleTrack.clips[1].startTime).toBe(3000);
+			expect(ProjectHistoryManager.undo()).toBe(false);
+			expect(ProjectHistoryManager.redo()).toBe(true);
+			expect(globalState.getSubtitleTrack.clips[1]).toMatchObject({
+				startTime: end + 1,
+				alignmentMetadata: { timeFrom: (end + 1) / 1000 }
+			});
+		}
+	);
+
+	it('extends only the corresponding outer edge and leaves internal gaps intact', async () => {
+		right.setStartTimeSilently(3500);
+		ProjectHistoryManager.resetForCurrentProject();
+		globalState.getTimelineState.cursorPosition = 3200;
+		await setSubtitleBoundary('start');
+		await setSubtitleBoundary('end');
+		globalState.getTimelineState.cursorPosition = 500;
+		await setSubtitleBoundary('end');
+		await setSubtitleBoundary('start', true);
+		expect(ProjectHistoryManager.undo()).toBe(false);
+		await setSubtitleBoundary('start');
+		globalState.getTimelineState.cursorPosition = 6500;
+		await setSubtitleBoundary('start');
+		await setSubtitleBoundary('end');
+		expect([left.startTime, left.endTime, right.startTime, right.endTime]).toEqual([
+			500, 2999, 3500, 6500
+		]);
+	});
+
+	it('keeps strict cursor and drag limits without partial edits', async () => {
+		globalState.getTimelineState.cursorPosition = 1050;
+		await setSubtitleBoundary('end');
+		globalState.getTimelineState.cursorPosition = 5949;
+		await setSubtitleBoundary('start');
+		expect(track.resizeBoundary(right, 'start', 1100, 'drag')).toBe(false);
+		expect(track.resizeBoundary(left, 'end', 1099, 'drag')).toBe(false);
+		expect(track.resizeBoundary(left, 'end', 5899, 'drag')).toBe(false);
+		expect(track.resizeBoundary(left, 'end', 2999, 'drag')).toBe(false);
+		expect(ProjectHistoryManager.undo()).toBe(false);
+		expect(track.resizeBoundary(right, 'start', 1101, 'drag')).toBe(true);
+		expect(left.duration).toBe(100);
+		expect(left.alignmentMetadata?.timeTo).toBe(1.1);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		globalState.getTimelineState.cursorPosition = 1051;
+		await setSubtitleBoundary('end');
+		expect(globalState.getSubtitleTrack.clips[0].duration).toBe(51);
+	});
+
+	it('edits only the word boundary during manual WBW editing', async () => {
+		try {
+			expect(await enterManualWordByWordEdit(left)).toBe(true);
+			globalState.getTimelineState.cursorPosition = 1700;
+			await setSubtitleBoundary('end', true);
+			expect(globalState.shared.wbwEdit.draftWords[0].end).toBeCloseTo(0.7);
+			expect(globalState.shared.wbwEdit.draftWords[1].start).toBeCloseTo(0.7);
+			expect([left.endTime, right.startTime]).toEqual([2999, 3000]);
+		} finally {
+			exitManualWordByWordEdit(true);
+		}
+	});
+
+	it('routes a transfer to the word boundary without a plain resize fallback', async () => {
+		globalState.getTimelineState.cursorPosition = 2000;
+		await setSubtitleBoundary('start', true);
+		expect(ProjectHistoryManager.undo()).toBe(false);
+		await setSubtitleBoundary('end', true);
+		expect([left.text, right.text]).toEqual(['one', 'two three four five']);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(ProjectHistoryManager.undo()).toBe(false);
+	});
 
 	it('tracks a single shortcut transfer without an outer drag transaction', async () => {
 		expect(await track.createWordBoundaryResize(left.id, 'end')!(2000)).toBe(true);

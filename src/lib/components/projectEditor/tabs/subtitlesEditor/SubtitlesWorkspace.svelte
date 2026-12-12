@@ -3,11 +3,7 @@
 	import Settings from '$lib/classes/Settings.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
-	import {
-		moveManualWordByWordSelectedWordEndToCursor,
-		moveManualWordByWordSelectedWordStartToCursor
-	} from '$lib/services/WbwHelper';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { setSubtitleBoundary } from '$lib/services/SubtitleActions';
 	import { get } from 'svelte/store';
 	import { fade } from 'svelte/transition';
 	import AutoSegmentationModal from './modal/AutoSegmentationModal.svelte';
@@ -57,60 +53,6 @@
 		globalState.getTimelineState.cursorPosition = newPosition;
 		globalState.getTimelineState.movePreviewTo = newPosition;
 		globalState.getVideoPreviewState.scrollTimelineToCursor();
-	}
-
-	/**
-	 * Définit la fin du sous-titre sous le curseur, ou celle du dernier sous-titre.
-	 *
-	 * @returns {void}
-	 */
-	function setSubtitleEndTime(): void {
-		if (isWbwEditActive) {
-			moveManualWordByWordSelectedWordEndToCursor();
-			return;
-		}
-
-		const subtitleTrack = globalState.getSubtitleTrack;
-		const cursorPosition = globalState.getTimelineState.cursorPosition;
-		const currentClip = subtitleTrack.getCurrentClip(cursorPosition);
-
-		ProjectHistoryManager.track('set subtitle end', () => {
-			if (currentClip) {
-				if (cursorPosition <= currentClip.startTime + 50) return;
-				currentClip.setEndTime(cursorPosition);
-				subtitleTrack.getClipAfter(currentClip.id)?.setStartTime(cursorPosition + 1);
-			} else {
-				subtitleTrack.getLastClip()?.setEndTime(cursorPosition);
-			}
-		});
-
-		globalState.currentProject?.detail.updateVideoDetailAttributes();
-		globalState.updateVideoPreviewUI();
-	}
-
-	/**
-	 * Définit le début du sous-titre sous le curseur et recale le sous-titre précédent.
-	 *
-	 * @returns {void}
-	 */
-	function setSubtitleStartTime(): void {
-		if (isWbwEditActive) {
-			moveManualWordByWordSelectedWordStartToCursor();
-			return;
-		}
-
-		const subtitleTrack = globalState.getSubtitleTrack;
-		const cursorPosition = globalState.getTimelineState.cursorPosition;
-		const currentClip = subtitleTrack.getCurrentClip(cursorPosition);
-		if (!currentClip || cursorPosition >= currentClip.endTime - 50) return;
-
-		ProjectHistoryManager.track('set subtitle start', () => {
-			currentClip.setStartTime(cursorPosition);
-			subtitleTrack.getClipBefore(currentClip.id)?.setEndTime(cursorPosition - 1);
-		});
-
-		globalState.currentProject?.detail.updateVideoDetailAttributes();
-		globalState.updateVideoPreviewUI();
 	}
 
 	/**
@@ -443,7 +385,7 @@
 										$LL.settings.shortcutActionDesc.SET_LAST_SUBTITLE_END(),
 										globalState.settings!.shortcuts.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_END.keys
 									)}
-									onclick={setSubtitleEndTime}
+									onclick={() => void setSubtitleBoundary('end')}
 								>
 									<span class="material-icons">vertical_align_bottom</span>
 								</button>
@@ -457,7 +399,7 @@
 										$LL.settings.shortcutActionDesc.SET_LAST_SUBTITLE_START(),
 										globalState.settings!.shortcuts.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_START.keys
 									)}
-									onclick={setSubtitleStartTime}
+									onclick={() => void setSubtitleBoundary('start')}
 								>
 									<span class="material-icons">vertical_align_top</span>
 								</button>

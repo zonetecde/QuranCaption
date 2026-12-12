@@ -15,7 +15,6 @@ import {
 } from './Translation.svelte';
 import { SerializableBase } from './misc/SerializableBase';
 import { Utilities } from './misc/Utilities';
-import type { Track } from './Track.svelte';
 import type { Category, Style, StyleName } from './VideoStyle.svelte';
 import QPCFontProvider from '$lib/services/FontProvider';
 import MinimalQuranProvider from '$lib/services/MinimalQuranProvider';
@@ -83,68 +82,6 @@ export class Clip extends SerializableBase {
 		}
 
 		return timeToPixels(this.duration, timelineZoom);
-	}
-
-	/**
-	 * Met à jour l'heure de début du clip tout en modifiant l'heure de fin du clip précédent pour éviter les chevauchements.
-	 * @param newStartTime La nouvelle heure de début.
-	 */
-	updateStartTime(newStartTime: number) {
-		// Vérification 1: Le clip actuel doit avoir au minimum 100ms de durée
-		const newCurrentClipDuration = this.endTime - newStartTime;
-		if (newCurrentClipDuration < 100) {
-			return;
-		}
-
-		// Met à jour la endTime du clip à sa gauche pour éviter les chevauchements
-		const track: Track = globalState.getSubtitleTrack;
-
-		const previousClip = track.getClipBefore(this.id);
-
-		if (previousClip && previousClip.id !== this.id) {
-			// Vérification 2: Le clip précédent doit avoir au minimum 100ms de durée
-			const newPreviousClipDuration = newStartTime - 1 - previousClip.startTime;
-
-			if (newPreviousClipDuration < 100) {
-				return;
-			}
-
-			previousClip.endTime = newStartTime - 1;
-			previousClip.duration = previousClip.endTime - previousClip.startTime;
-		}
-
-		this.setStartTime(newStartTime);
-	}
-
-	/**
-	 * Met à jour l'heure de fin du clip tout en modifiant l'heure de début du clip suivant pour éviter les chevauchements.
-	 * @param newEndTime La nouvelle heure de fin.
-	 */
-	updateEndTime(newEndTime: number) {
-		// Vérification 1: Le clip actuel doit avoir au minimum 100ms de durée
-		const newCurrentClipDuration = newEndTime - this.startTime;
-		if (newCurrentClipDuration < 100) {
-			return;
-		}
-
-		// Met à jour la startTime du clip à sa droite pour éviter les chevauchements
-		const track: Track = globalState.getSubtitleTrack;
-
-		const nextClip = track.getClipAfter(this.id);
-
-		if (nextClip && nextClip.id !== this.id) {
-			// Vérification 2: Le clip suivant doit avoir au minimum 100ms de durée
-			const newNextClipDuration = nextClip.endTime - (newEndTime + 1);
-
-			if (newNextClipDuration < 100) {
-				return;
-			}
-
-			// Met à jour le startTime du clip suivant
-			nextClip.setStartTime(newEndTime + 1);
-		}
-
-		this.setEndTime(newEndTime);
 	}
 
 	/**

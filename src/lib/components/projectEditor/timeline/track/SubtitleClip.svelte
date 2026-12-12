@@ -219,8 +219,7 @@
 				} else {
 					void transfer?.(null);
 					transfer = null;
-					if (left) clip.updateStartTime(time);
-					else clip.updateEndTime(time);
+					if (track instanceof SubtitleTrack) track.resizeBoundary(clip, edge, time, 'drag');
 				}
 			},
 			end: () => {

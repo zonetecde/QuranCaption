@@ -25,6 +25,54 @@ export class SubtitleTrack extends SubtitleVisualMergeTrack {
 	}
 
 	/**
+	 * Déplace une borne et recale le voisin dans la même transaction, timings WBW inclus.
+	 * @param {Clip} clip Segment de cette piste.
+	 * @param {'start' | 'end'} edge Borne déplacée.
+	 * @param {number} time Position en millisecondes.
+	 * @param {'cursor' | 'drag'} source Le glissement réserve 100 ms de chaque côté.
+	 * @returns {boolean} Vrai si une borne a changé.
+	 */
+	resizeBoundary(
+		clip: Clip,
+		edge: 'start' | 'end',
+		time: number,
+		source: 'cursor' | 'drag'
+	): boolean {
+		if (!Number.isFinite(time) || time < 0) return false;
+		const start = edge === 'start';
+		const duration = start ? clip.endTime - time : time - clip.startTime;
+		if (source === 'drag' ? duration < 100 : duration <= 50) return false;
+
+		const neighbor = start ? this.getClipBefore(clip.id) : this.getClipAfter(clip.id);
+		const adjacent = start ? time - 1 : time + 1;
+		if (neighbor) {
+			const remaining = start ? adjacent - neighbor.startTime : neighbor.endTime - adjacent;
+			// Au curseur, le voisin s'allonge normalement, même si sa durée initiale est courte.
+			if (source === 'drag' && remaining < 100) return false;
+			if (remaining < neighbor.duration && remaining <= 50) return false;
+		}
+		const moveClip = time !== (start ? clip.startTime : clip.endTime);
+		const moveNeighbor = neighbor && adjacent !== (start ? neighbor.endTime : neighbor.startTime);
+		if (!moveClip && !moveNeighbor) return false;
+
+		return ProjectHistoryManager.track('move subtitle boundary', () => {
+			cancelWbwRealign(
+				[clip, neighbor].filter((item): item is SubtitleClip => item instanceof SubtitleClip)
+			);
+			if (moveClip) {
+				if (start) clip.setStartTime(time);
+				else clip.setEndTime(time);
+			}
+			if (moveNeighbor) {
+				if (start) neighbor.setEndTime(adjacent);
+				else neighbor.setStartTime(adjacent);
+			}
+			if (source === 'cursor') globalState.currentProject?.detail.updateVideoDetailAttributes();
+			return true;
+		});
+	}
+
+	/**
 	 * Prépare un transfert de mots entre deux segments consécutifs du même verset.
 	 * @param {number} clipId Sous-titre dont le bord est déplacé.
 	 * @param {'start' | 'end'} edge Bord manipulé.

@@ -1,12 +1,13 @@
 import { validateTracks, type Interval, type Track } from './tracks';
 
 type Data = Record<string, unknown>;
-export type ClipData = Interval & Data & {
-	id: number;
-	type: string;
-	duration: number;
-	translations?: Record<string, Data & { text: string }>;
-};
+export type ClipData = Interval &
+	Data & {
+		id: number;
+		type: string;
+		duration: number;
+		translations?: Record<string, Data & { text: string }>;
+	};
 export type ProjectDocument = {
 	kind: string;
 	detail: Data & { id: number; name: string };
@@ -40,7 +41,8 @@ export function readProjectFile(value: unknown, kind: string): ProjectFile {
 		file?.version !== 4 ||
 		!kind ||
 		file.kind !== kind ||
-		!Number.isSafeInteger(file.detail?.id) ||
+		!record(file.detail) ||
+		!Number.isSafeInteger(file.detail.id) ||
 		typeof file.detail.name !== 'string' ||
 		!Array.isArray(content?.timeline?.tracks) ||
 		!Array.isArray(content.assets) ||
@@ -51,7 +53,21 @@ export function readProjectFile(value: unknown, kind: string): ProjectFile {
 	)
 		throw new TypeError('Invalid V4 project');
 	validateTracks(content.timeline.tracks);
+	// Le résumé peut être désérialisé indépendamment du montage lors de l'indexation.
+	for (const key of ['__className', '__proto__', 'constructor', 'prototype']) {
+		if (Object.hasOwn(file.detail, key)) throw new TypeError('Invalid data key');
+	}
 	if (kind === 'recitation') {
+		for (const key of ['createdAt', 'updatedAt']) {
+			const date = file.detail[key];
+			if (
+				date !== undefined &&
+				(typeof date !== 'string' ||
+					!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z?$/.test(date) ||
+					!Number.isFinite(Date.parse(date)))
+			)
+				throw new TypeError('Invalid project date');
+		}
 		const types = new Set<string>(content.timeline.tracks.map((track) => track.type));
 		if (['Audio', 'Video', 'Subtitle', 'CustomClip'].some((type) => !types.has(type)))
 			throw new TypeError('Missing editor track');

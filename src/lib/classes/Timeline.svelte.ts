@@ -1,7 +1,10 @@
-import { validateTracks } from '$lib/core/tracks';
-import { Asset, AssetClip, Duration, TrackType } from './index.js';
+import { renderTrack, recitationTrack, selectTrack, validateTracks } from '$lib/core/tracks';
+import type { Asset } from './Asset.svelte';
+import { AssetClip } from './Clip.svelte';
+import { Duration } from './Duration';
+import { TrackType } from './enums';
 import { SerializableBase } from './misc/SerializableBase.js';
-import { Track } from './Track.svelte.js';
+import { Track, type AssetTrack, type SubtitleTrack } from './Track.svelte.js';
 
 export class Timeline extends SerializableBase {
 	tracks: Track[] = $state([]);
@@ -47,12 +50,39 @@ export class Timeline extends SerializableBase {
 		});
 	}
 
+	/** @returns {SubtitleTrack} Source unique de la récitation et des traductions. */
+	getRecitationTrack(): SubtitleTrack {
+		return recitationTrack(this.tracks) as SubtitleTrack;
+	}
+
+	/**
+	 * @param {TrackType.Audio | TrackType.Video | TrackType.CustomClip} type Type sélectionné.
+	 * @param {number} [id] Identifiant si le montage contient plusieurs pistes de ce type.
+	 * @returns {Track} Piste ciblée par la commande.
+	 */
+	getTrack(type: TrackType.Audio | TrackType.Video | TrackType.CustomClip, id?: number): Track {
+		return selectTrack(this.tracks, type, id);
+	}
+
+	/**
+	 * Lit les médias utilisés par le rendu, ou une source désignée pour l'analyse.
+	 * @param {TrackType.Audio | TrackType.Video} type Type de média.
+	 * @param {number} [id] Identifiant de la source choisie.
+	 * @returns {AssetTrack} Piste à lire.
+	 */
+	getMediaTrack(type: TrackType.Audio | TrackType.Video, id?: number): AssetTrack {
+		return (
+			id === undefined ? renderTrack(this.tracks, type) : this.getTrack(type, id)
+		) as AssetTrack;
+	}
+
 	/**
 	 * Retourne la première piste de la timeline du type spécifié.
 	 * @param trackType Le type de piste à rechercher (Audio, Video, etc.)
 	 * @returns La première piste trouvée du type spécifié
 	 */
 	getFirstTrack(trackType: TrackType) {
+		if (trackType === TrackType.Subtitle) return this.getRecitationTrack();
 		const track = this.tracks.find((t) => t.type === trackType);
 		if (!track) throw new Error('Track not found.');
 		return track;

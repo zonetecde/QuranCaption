@@ -20,19 +20,64 @@ export function translationTracks<T>(clips: TranslationSource<T>[], editions: st
 	}));
 }
 
+type SelectableTrack = Exclude<TrackType, 'Subtitle'>;
+
 /**
- * Le moteur actuel ne lit que la première piste de chaque type.
+ * @param {readonly T[]} tracks Pistes du montage de récitation.
+ * @returns {T} Source unique des versets et de leurs traductions.
+ */
+export function recitationTrack<T extends { type: string }>(tracks: readonly T[]): T {
+	const sources = tracks.filter((track) => track.type === 'Subtitle');
+	if (sources.length !== 1) throw new RangeError('Expected one recitation track');
+	return sources[0];
+}
+
+/**
+ * Une édition ne doit jamais changer de cible à la suite d'un réordonnancement.
+ * @param {readonly T[]} tracks Pistes du montage.
+ * @param {SelectableTrack} type Type de piste recherché.
+ * @param {number} [id] Identifiant obligatoire si plusieurs pistes correspondent.
+ * @returns {T} Piste à éditer.
+ */
+export function selectTrack<T extends { type: string; id: number }>(
+	tracks: readonly T[],
+	type: SelectableTrack,
+	id?: number
+): T {
+	const matches = tracks.filter((t) => t.type === type && (id === undefined || t.id === id));
+	if (!matches.length) throw new RangeError(`Track not found: ${type}`);
+	if (matches.length > 1) throw new RangeError(`Ambiguous track: ${type}`);
+	return matches[0];
+}
+
+/**
+ * Le moteur peut lire une seule piste alimentée par type. Une piste vide ne masque
+ * pas la suivante et n'a aucune incidence sur la sélection d'édition.
+ * @param {readonly T[]} tracks Pistes du montage.
+ * @param {string} type Type à rendre.
+ * @returns {T} Unique piste occupée ou piste vide quand tout le groupe est vide.
+ */
+export function renderTrack<T extends { type: string; clips: readonly unknown[] }>(
+	tracks: readonly T[],
+	type: string
+): T {
+	const matches = tracks.filter((t) => t.type === type);
+	if (!matches.length) throw new RangeError(`Track not found: ${type}`);
+	const populated = matches.filter((t) => t.clips.length);
+	if (populated.length > 1) throw new RangeError(`Unsupported additional track: ${type}`);
+	return populated[0] ?? matches[0];
+}
+
+/**
  * @param {readonly object[]} tracks Pistes ordonnées.
  * @returns {void} Lève une erreur avant tout rendu incomplet.
  */
 export function assertRenderableTracks(
 	tracks: readonly { type: string; clips: readonly unknown[] }[]
 ): void {
-	const seen = new Set<string>();
-	for (const { type, clips } of tracks) {
-		if (seen.has(type) && clips.length)
-			throw new RangeError(`Unsupported additional track: ${type}`);
-		seen.add(type);
+	for (const type of new Set(tracks.map((track) => track.type))) {
+		if (type === 'Subtitle') recitationTrack(tracks);
+		else renderTrack(tracks, type);
 	}
 }
 

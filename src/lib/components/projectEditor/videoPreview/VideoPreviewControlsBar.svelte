@@ -1,12 +1,15 @@
 <script lang="ts">
+	import Foreground from './Foreground.svelte';
 	import { Duration, ProjectEditorTabs } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 
 	let {
+		nativeDuration,
 		togglePlayPause
 	}: {
+		nativeDuration?: number;
 		togglePlayPause: () => void;
 	} = $props();
 
@@ -20,7 +23,8 @@
 		}
 	);
 	let durationMs = $derived(
-		() => globalState.currentProject!.content.timeline.getLongestTrackDuration().ms
+		() =>
+			nativeDuration ?? globalState.currentProject!.content.timeline.getLongestTrackDuration().ms
 	);
 	let cursorMs = $derived(() => globalState.getTimelineState.cursorPosition);
 
@@ -165,6 +169,7 @@
 				</button>
 			{/if}
 		{/if}
+		<Foreground />
 		<button
 			type="button"
 			onclick={globalState.getVideoPreviewState.toggleFullScreen}

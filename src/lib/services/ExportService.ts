@@ -29,6 +29,7 @@ function parseIsoDateMs(value: string): number | null {
 
 export interface AddExportOptions {
 	exportKind?: ExportKind;
+	allowOverwrite?: boolean;
 	finalFileName?: string;
 	finalFilePath?: string;
 	exportLabel?: string;
@@ -154,7 +155,7 @@ export default class ExportService {
 				project.projectEditorState.export.videoStartTime,
 				project.projectEditorState.export.videoEndTime
 			).toString(),
-			mode === 'recording' ? ExportState.WaitingForRecord : ExportState.CapturingFrames,
+			mode === 'recording' ? ExportState.WaitingForRecord : ExportState.Initializing,
 			project.projectEditorState.export.fps,
 			0,
 			0,
@@ -180,6 +181,7 @@ export default class ExportService {
 		});
 
 		this.ownedExportIds.add(exportation.exportId);
+		exportation.allowOverwrite = options.allowOverwrite ?? false;
 		globalState.exportations.unshift(exportation);
 
 		// Sauvegarde les exports en cours
@@ -415,6 +417,7 @@ function exportProgress(event: TauriEvent<ExportProgress>): void {
 		exportation.percentageProgress = data.progress;
 		exportation.currentState = data.currentState;
 		exportation.currentTreatedTime = data.currentTime;
+		if (typeof data.videoLength === 'number') exportation.videoLength = data.videoLength;
 		if (typeof data.capturedFrames === 'number') exportation.capturedFrames = data.capturedFrames;
 		if (typeof data.totalCaptureFrames === 'number')
 			exportation.totalCaptureFrames = data.totalCaptureFrames;
@@ -482,6 +485,7 @@ function exportProgress(event: TauriEvent<ExportProgress>): void {
 }
 
 export interface ExportProgress {
+	videoLength?: number;
 	exportId: number;
 	progress: number;
 	currentState: ExportState;

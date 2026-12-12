@@ -37,7 +37,6 @@
 	import { tick, untrack } from 'svelte';
 	import ContextMenu from 'svelte-contextmenu';
 	import OverlayLayerActions from './OverlayLayerActions.svelte';
-	import { getOverlayLayerZIndex } from '$lib/services/OverlayLayerService';
 
 	import ReciterName from '../tabs/styleEditor/ReciterName.svelte';
 	import SurahName from '../tabs/styleEditor/SurahName.svelte';
@@ -45,9 +44,9 @@
 	import AyahContainer from '../tabs/styleEditor/AyahContainer.svelte';
 	import CustomText from '../tabs/styleEditor/CustomText.svelte';
 	import CustomImage from '../tabs/styleEditor/CustomImage.svelte';
-	import { convertFileSrc } from '@tauri-apps/api/core';
+
 	import { getTimedOverlayOpacity } from '$lib/services/TimedOverlayVisibility';
-	import QPCFontProvider from '$lib/services/FontProvider';
+
 	import {
 		getBackgroundClipIdForTarget as getBackgroundClipIdForTargetUtil,
 		getReferenceClipForTarget as getReferenceClipForTargetUtil,
@@ -61,9 +60,8 @@
 	import TikTokOverlay from './TikTokOverlay.svelte';
 
 	// Helpers extraits
-	import { getOverlayLayerCss } from './helpers/overlayCss';
+
 	import {
-		resolveOverlayVisualState,
 		resolveStyleVisibilityOpacity,
 		resolveTimedVisualState
 	} from '$lib/services/StyleVisualResolver';
@@ -79,7 +77,7 @@
 	 * @returns {void}
 	 */
 	function showLayerMenu(event: MouseEvent): void {
-		if (event.defaultPrevented || isExportCapturePreview()) return;
+		if (event.defaultPrevented) return;
 		const element = (event.target as Element).closest<HTMLElement>('[data-overlay-layer]');
 		if (!element?.dataset.overlayLayer) return;
 		selectedLayerId = element.dataset.overlayLayer;
@@ -103,19 +101,6 @@
 	/** Durée de fondu configurée au niveau global (en ms). */
 	let fadeDuration = $derived(() => {
 		return globalState.getStyleValue('global', 'fade-duration') as number;
-	});
-
-	/**
-	 * Indique si on est en mode capture d'export.
-	 * Dans ce mode, on applique des ajustements spécifiques pour les renderers
-	 * de screenshot (ex: pas de fade, display: block forcé).
-	 */
-	let isExportCapturePreview = $derived(() => {
-		if (typeof window === 'undefined') return false;
-		return (
-			window.location.pathname.includes('/exporter') &&
-			new URLSearchParams(window.location.search).has('id')
-		);
 	});
 
 	/** Raccourci vers les paramètres de la timeline. */
@@ -257,93 +242,6 @@
 		});
 	});
 
-	/** Chemin de l'image associée au sous-titre courant. */
-	let currentSubtitleImagePath = $derived(() => {
-		const subtitle = currentSubtitle();
-		if (!subtitle) return null;
-		if (!(subtitle instanceof SubtitleClip || subtitle instanceof PredefinedSubtitleClip))
-			return null;
-
-		return subtitle.getAssociatedImagePath();
-	});
-
-	/** Flag indiquant si l'image associée a échoué à charger. */
-	let subtitleImageFailedToLoad = $state(false);
-
-	// Réinitialise le flag d'erreur quand l'image change
-	$effect(() => {
-		currentSubtitleImagePath();
-		subtitleImageFailedToLoad = false;
-	});
-
-	// =========================================================================
-	// Paramètres de l'overlay d'effet (flou, couleur, dégradé)
-	// =========================================================================
-
-	/**
-	 * Paramètres de l'overlay d'arrière-plan lus depuis les styles globaux.
-	 * Utilisé par la couche de flou et de couleur/dégradé derrière les sous-titres.
-	 */
-	let overlaySettings = $derived(() => {
-		const clipId = currentVideoClip()?.id;
-		const globalStyles = globalState.getVideoStyle.getStylesOfTarget('global');
-		return resolveOverlayVisualState(globalStyles, clipId);
-	});
-
-	let videoFrameSettings = $derived.by(() => {
-		const clipId = currentVideoClip()?.id;
-		const globalStyles = globalState.getVideoStyle.getStylesOfTarget('global');
-		const visibilityOpacity = resolveStyleVisibilityOpacity(
-			globalStyles,
-			'video-frame-enable',
-			clipId
-		);
-		const verticalSize = Math.min(
-			45,
-			Math.max(0, Number(globalStyles.getEffectiveValue('video-frame-vertical-size', clipId) ?? 8))
-		);
-		const horizontalSize = Math.min(
-			45,
-			Math.max(
-				0,
-				Number(globalStyles.getEffectiveValue('video-frame-horizontal-size', clipId) ?? 8)
-			)
-		);
-		const radius = Math.min(
-			50,
-			Math.max(0, Number(globalStyles.getEffectiveValue('video-frame-radius', clipId) ?? 4))
-		);
-		const softness = Math.min(
-			5,
-			Math.max(0, Number(globalStyles.getEffectiveValue('video-frame-softness', clipId) ?? 0))
-		);
-		const dimensions = globalState.getStyle('global', 'video-dimension')?.value as
-			{ width: number; height: number } | undefined;
-		const width = Math.max(1, Number(dimensions?.width ?? 1920));
-		const height = Math.max(1, Number(dimensions?.height ?? 1080));
-		const innerWidth = width * (1 - horizontalSize / 50);
-		const innerHeight = height * (1 - verticalSize / 50);
-		const radiusPixels = (radius / 100) * Math.min(innerWidth, innerHeight);
-		const radiusX = (radiusPixels / width) * 100;
-		const radiusY = (radiusPixels / height) * 100;
-		const softnessPixels = (softness / 100) * Math.min(width, height);
-		const softnessX = (softnessPixels / width) * 100;
-		const softnessY = (softnessPixels / height) * 100;
-		const left = horizontalSize;
-		const top = verticalSize;
-		const right = 100 - horizontalSize;
-		const bottom = 100 - verticalSize;
-
-		return {
-			enable: visibilityOpacity > 0,
-			opacity: visibilityOpacity,
-			contentAbove: Boolean(globalStyles.getEffectiveValue('video-frame-content-above', clipId)),
-			color: String(globalStyles.getEffectiveValue('video-frame-color', clipId) ?? '#000000'),
-			softness: `${softnessX} ${softnessY}`,
-			path: `M -100 -100 H 200 V 200 H -100 Z M ${left + radiusX} ${top} H ${right - radiusX} A ${radiusX} ${radiusY} 0 0 1 ${right} ${top + radiusY} V ${bottom - radiusY} A ${radiusX} ${radiusY} 0 0 1 ${right - radiusX} ${bottom} H ${left + radiusX} A ${radiusX} ${radiusY} 0 0 1 ${left} ${bottom - radiusY} V ${top + radiusY} A ${radiusX} ${radiusY} 0 0 1 ${left + radiusX} ${top} Z`
-		};
-	});
-
 	// =========================================================================
 	// Grille d'alignement
 	// =========================================================================
@@ -365,15 +263,11 @@
 		const isStyleTab =
 			globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.Style;
 		const dimensions = globalState.getStyle('global', 'video-dimension')?.value as
-			{ width?: number; height?: number } | undefined;
+			| { width?: number; height?: number }
+			| undefined;
 		const isPortrait = Number(dimensions?.width) < Number(dimensions?.height);
 
-		return (
-			isStyleTab &&
-			isPortrait &&
-			!isExportCapturePreview() &&
-			globalState.getVideoPreviewState.showTikTokOverlay
-		);
+		return isStyleTab && isPortrait && globalState.getVideoPreviewState.showTikTokOverlay;
 	});
 
 	// =========================================================================
@@ -438,13 +332,6 @@
 			'show-subtitles',
 			clipId
 		);
-
-		if (
-			isExportCapturePreview() &&
-			new URLSearchParams(window.location.search).get('mode') === 'images'
-		) {
-			return maxOpacity;
-		}
 
 		const currentTime = getTimelineSettings().cursorPosition;
 		const activeRange = isTargetMerged(target)
@@ -959,12 +846,6 @@
 	 * @returns {Promise<void>} Résolution après application de l'ajustement DOM.
 	 */
 	async function wait(abortSignal: AbortSignal) {
-		if (isExportCapturePreview()) {
-			// Les timers des WebViews hors écran peuvent retarder chaque étape du fit.
-			await tick();
-			if (abortSignal.aborted) throw new Error('Aborted');
-			return;
-		}
 		await new Promise((resolve, reject) => {
 			if (abortSignal.aborted) {
 				reject(new Error('Aborted'));
@@ -1106,15 +987,6 @@
 				const abortSignal = currentAbortController.signal;
 
 				try {
-					if (isExportCapturePreview()) {
-						await QPCFontProvider.waitForFontsInElement(
-							document.getElementById('subtitles-container')
-						);
-						if (abortSignal.aborted) return;
-						await tick();
-						await wait(abortSignal);
-					}
-
 					// Étape 1 : Réinitialise les positions Y réactives
 					if (!isResizing) resetRuntimeYOffsets(targets);
 
@@ -1226,27 +1098,6 @@
 		</div>
 	{/if}
 
-	<!-- Couche 2 : Image associée au sous-titre courant -->
-	{#if currentSubtitleImagePath() && !subtitleImageFailedToLoad}
-		<div
-			class="absolute inset-0 z-0 pointer-events-none select-none"
-			style={`opacity: ${subtitleOpacity('arabic')}; background-image: url('${convertFileSrc(currentSubtitleImagePath()!)}'); background-size: contain; background-position: center; background-repeat: no-repeat;`}
-		></div>
-	{/if}
-
-	<!-- Couche 3 : Overlay d'effet (flou + couleur/dégradé) -->
-	{#if overlaySettings().enable}
-		<div
-			class="absolute inset-0 z-0"
-			style="{getOverlayLayerCss(overlaySettings())} {overlaySettings().customCSS};"
-		></div>
-
-		<div
-			class="absolute inset-0 z-0"
-			style="backdrop-filter: blur({overlaySettings().blur}px);"
-		></div>
-	{/if}
-
 	<!-- Couche 3.5 : Ayah Container (au-dessus de l'overlay, en-dessous des sous-titres) -->
 	<AyahContainer />
 
@@ -1301,7 +1152,6 @@
 						runtimeLayoutCss={getRuntimeLayoutCss('arabic')}
 						tailwind={getTailwind('arabic')}
 						helperStyles={helperStyles('arabic')}
-						isExportCapturePreview={isExportCapturePreview()}
 					/>
 				{/if}
 
@@ -1316,7 +1166,6 @@
 							runtimeLayoutCss={getRuntimeLayoutCss(edition)}
 							tailwind={getTailwind(edition)}
 							helperStyles={helperStyles(edition)}
-							isExportCapturePreview={isExportCapturePreview()}
 						/>
 					{/if}
 				{/each}
@@ -1345,39 +1194,6 @@
 	<!-- Couche 9 : Maquette de l'interface TikTok, uniquement pour la preview portrait -->
 	{#if canShowTikTokOverlay()}
 		<TikTokOverlay />
-	{/if}
-
-	{#if videoFrameSettings.enable}
-		<!-- À z-0, l'overlay déclaré avant reste dessous et les contenus à partir de z-1 passent dessus. -->
-		<svg
-			class={`pointer-events-none absolute inset-0 h-full w-full ${videoFrameSettings.contentAbove ? 'z-0' : 'z-20'}`}
-			style:z-index={videoFrameSettings.contentAbove ? 0 : getOverlayLayerZIndex('video-frame')}
-			style:opacity={videoFrameSettings.opacity}
-			viewBox="0 0 100 100"
-			preserveAspectRatio="none"
-			aria-hidden="true"
-		>
-			<defs>
-				<filter
-					id="video-frame-softness-filter"
-					filterUnits="userSpaceOnUse"
-					x="-200"
-					y="-200"
-					width="500"
-					height="500"
-					color-interpolation-filters="sRGB"
-				>
-					<feGaussianBlur stdDeviation={videoFrameSettings.softness}></feGaussianBlur>
-				</filter>
-			</defs>
-			<path
-				d={videoFrameSettings.path}
-				fill={videoFrameSettings.color}
-				filter="url(#video-frame-softness-filter)"
-				fill-rule="evenodd"
-				clip-rule="evenodd"
-			></path>
-		</svg>
 	{/if}
 </div>
 

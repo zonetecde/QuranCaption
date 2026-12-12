@@ -285,6 +285,16 @@ const tr = {
 		continue: 'Devam et'
 	},
 	editor: {
+		nativePreview: {
+			back: 'Arka plan',
+			front: 'Ön plan',
+			key: 'Renk anahtarı',
+			tolerance: 'Tolerans',
+			softness: 'Yumuşaklık',
+			spill: 'Yeşil yansıma',
+			opacity: 'Opaklık',
+			scale: 'Ölçek',
+		},
 		recitationIntro: {
 			button: 'İstiâze / besmele ekle',
 			title: 'Tilavet girişi',
@@ -2310,6 +2320,7 @@ const tr = {
 		deletePresetTitle: 'Ön ayarı sil',
 		wbwMissingInfo:
 			'Kelime kelime stiller, en az bir altyazıda WBW zaman damgalarına ihtiyaç duyar.',
+		unsupportedCss: 'Bu alanda bazı CSS stilleri desteklenmiyor.',
 		translationWbwMissingMappingInfo:
 			'Kelime kelime çeviri stilleri, çeviri düzenleyicisinde en az bir WBW çeviri eşlemesine ihtiyaç duyar.',
 		wbwStep1:

@@ -3,6 +3,8 @@
 //! Cette unité reste volontairement mince: elle déclare les modules de domaine
 //! puis délègue l'exécution à `app::run()`.
 
+#[cfg(all(feature = "native-preview", windows))]
+mod native_preview;
 mod app;
 mod binaries;
 mod commands;

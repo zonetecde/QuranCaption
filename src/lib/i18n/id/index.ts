@@ -793,6 +793,16 @@ const id = {
 	},
 	editor: {
 		...baseEn.editor,
+		nativePreview: {
+			back: 'Latar',
+			front: 'Depan',
+			key: 'Kunci kroma',
+			tolerance: 'Toleransi',
+			softness: 'Kelembutan',
+			spill: 'Bias hijau',
+			opacity: 'Opasitas',
+			scale: 'Skala',
+		},
 		mergeArabic: 'Gabungkan teks Arab',
 		mergeTranslation: 'Gabungkan terjemahan',
 		mergeBoth: 'Gabungkan keduanya',
@@ -1897,6 +1907,7 @@ const id = {
 		noCustomClipsInProject: 'Tidak ada clip kustom di project',
 		deletePresetTitle: 'Hapus preset',
 		wbwMissingInfo: 'Style word-by-word butuh timestamp WBW pada minimal satu subtitle.',
+		unsupportedCss: 'Beberapa gaya CSS tidak didukung di kolom ini.',
 		translationWbwMissingMappingInfo:
 			'Style word-by-word terjemahan butuh minimal satu mapping terjemahan WBW di editor terjemahan.',
 		wbwStep1:

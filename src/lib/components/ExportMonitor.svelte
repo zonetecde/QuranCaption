@@ -276,15 +276,10 @@
 
 	function getStepInfo(state: ExportState): { current: number; total: number } | null {
 		switch (state) {
-			case ExportState.CapturingFrames:
-				return { current: 1, total: 3 };
 			case ExportState.Initializing:
-			case ExportState.ProcessingBackground:
-				return { current: 2, total: 3 };
-			case ExportState.AddingSubtitles:
+				return { current: 1, total: 2 };
 			case ExportState.CreatingVideo:
-			case ExportState.MergingFiles:
-				return { current: 3, total: 3 };
+				return { current: 2, total: 2 };
 			default:
 				return null;
 		}
@@ -534,8 +529,9 @@
 										get(LL).exporterMonitor.cancelExportConfirm()
 									);
 
-									if (resp) {
+									if (resp && exportation.isOnGoing()) {
 										await exportation.cancelExport();
+										await ExportService.saveExports();
 									}
 								} else {
 									// Remove from the list if not ongoing

@@ -107,6 +107,7 @@ const style = {
 	noCustomClipsInProject: 'لا توجد مقاطع مخصصة في المشروع',
 	deletePresetTitle: 'حذف الإعداد المسبق',
 	wbwMissingInfo: 'تحتاج أنماط الكلمة بكلمة إلى طوابع زمنية WBW على عنوان فرعي واحد على الأقل.',
+	unsupportedCss: 'بعض أنماط CSS غير مدعومة في هذا الحقل.',
 	translationWbwMissingMappingInfo:
 		'تحتاج أنماط الترجمة كلمة بكلمة إلى تعيين ترجمة WBW واحد على الأقل في محرر الترجمات.',
 	wbwStep1:

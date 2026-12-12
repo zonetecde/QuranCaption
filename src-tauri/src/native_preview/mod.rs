@@ -1,0 +1,143 @@
+pub mod export;
+mod fonts;
+mod gpu;
+mod media;
+mod platform;
+mod player;
+mod text;
+
+/// Convertit les diagnostics des bibliothèques en erreur IPC.
+fn err(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+use serde::{Deserialize, Serialize};
+use std::sync::{mpsc, Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+#[derive(Clone, Copy, Deserialize, Debug)]
+pub struct View {
+    size: [u32; 2],
+    rect: [f32; 4],
+    clip: [f32; 4],
+}
+#[derive(Clone, Copy, Deserialize)]
+pub struct Settings {
+    values: [[f32; 4]; 3],
+    enabled: bool,
+}
+#[derive(Deserialize)]
+pub struct Request {
+    action: String,
+    revision: Option<u32>,
+    media: Option<media::ProjectMedia>,
+    speed: Option<f64>,
+    time: Option<f64>,
+    view: Option<View>,
+    settings: Option<Settings>,
+    captions: Option<Vec<text::Caption>>,
+}
+#[derive(Serialize, Clone, Default)]
+pub struct Status {
+    error: String,
+    time: f64,
+    duration: f64,
+    playing: bool,
+    presented: u32,
+}
+type Shared = Arc<Mutex<Status>>;
+struct Worker {
+    tx: mpsc::Sender<Request>,
+    thread: thread::JoinHandle<()>,
+    status: Shared,
+}
+use std::{collections::HashMap, sync::LazyLock};
+static ACTIVE: LazyLock<Mutex<HashMap<String, Worker>>> = LazyLock::new(Default::default);
+
+#[cfg(windows)]
+type Window = tauri::WebviewWindow;
+
+/// Utilise le HWND Tao, derrière le contrôle WebView2 de la même fenêtre.
+#[cfg(windows)]
+fn surface(instance: &wgpu::Instance, window: &Window) -> Result<wgpu::Surface<'static>, String> {
+    instance
+        .create_surface(window.clone())
+        .map_err(|e| e.to_string())
+}
+
+/// Rend la WebView transparente pour présenter la vidéo sous les contrôles V3.
+#[cfg(windows)]
+pub fn prepare(window: &Window) -> tauri::Result<()> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::*;
+    window.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)))?;
+    unsafe {
+        let hwnd = window.hwnd()?.0;
+        let style = GetWindowLongW(hwnd, GWL_STYLE);
+        SetWindowLongW(hwnd, GWL_STYLE, style & !(WS_CLIPCHILDREN as i32));
+    }
+    Ok(())
+}
+
+/// Arrête la présentation avant de libérer la cible native.
+pub fn stop(label: &str) {
+    let worker = ACTIVE.lock().unwrap().remove(label);
+    if let Some(worker) = worker {
+        drop(worker.tx);
+        let _ = worker.thread.join();
+    }
+}
+
+/// Transporte uniquement les commandes, les références et les statistiques.
+#[tauri::command]
+pub async fn native_preview(
+    window: tauri::WebviewWindow,
+    request: Request,
+) -> Result<Status, String> {
+    let label = window.label().to_owned();
+    if !label.starts_with("main") {
+        return Err("window".into());
+    }
+    use tauri::Manager;
+    fonts::init(window.app_handle());
+    if request.action == "stop" {
+        // La libération du périphérique peut attendre le thread graphique Windows.
+        tauri::async_runtime::spawn_blocking(move || stop(&label))
+            .await
+            .map_err(err)?;
+        return Ok(Status::default());
+    }
+    let mut slot = ACTIVE.lock().unwrap();
+    if slot
+        .get(&label)
+        .is_some_and(|worker| worker.thread.is_finished())
+        && request.view.is_some()
+    {
+        slot.remove(&label);
+    }
+    if !slot.contains_key(&label) {
+        let view = request.view.ok_or("viewport")?;
+        let settings = request.settings.ok_or("settings")?;
+        let status = Shared::default();
+        let data = status.clone();
+        let (tx, rx) = mpsc::channel();
+        let thread = thread::spawn(move || {
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                player::run(window, view, settings, rx, &data)
+            }));
+            if let Err(e) = result.unwrap_or_else(|_| Err("wgpu panic".into())) {
+                eprintln!("wgpu: {e}");
+                data.lock().unwrap().error = e;
+            }
+        });
+        slot.insert(label.clone(), Worker { tx, thread, status });
+    }
+    let worker = &slot[&label];
+    if request.action != "status" {
+        worker
+            .tx
+            .send(request)
+            .map_err(|_| worker.status.lock().unwrap().error.clone())?;
+    }
+    let result = worker.status.lock().unwrap().clone();
+    Ok(result)
+}

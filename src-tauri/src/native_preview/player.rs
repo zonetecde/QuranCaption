@@ -1,0 +1,233 @@
+use super::*;
+use media::{Layers, ProjectMedia};
+
+/// Horloge de lecture, indépendante des notifications de l'éditeur.
+#[derive(Default)]
+struct Playback {
+    level: f32,
+    layers: Layers,
+    audio: Vec<(usize, platform::Audio)>,
+    frame: Option<u64>,
+    base: f64,
+    started: Option<Instant>,
+}
+impl Playback {
+    /// L'audio réellement consommé est prioritaire, y compris au démarrage différé de Media3.
+    fn time(&mut self, media: &ProjectMedia, speed: f64) -> Result<f64, String> {
+        let Some(start) = self.started else {
+            return Ok(self.base);
+        };
+        let mut time = self.base + start.elapsed().as_secs_f64() * speed;
+        if let Some((id, sound)) = self.audio.first() {
+            let clip = &media.audios[*id];
+            if time < clip.end {
+                // Un flux audio écourté ne doit pas interrompre le reste de la timeline.
+                let Ok(position) = sound.time() else {
+                    return Ok(time);
+                };
+                time = (position + clip.start - clip.offset).max(clip.start);
+                if time > self.base {
+                    self.base = time;
+                    self.started = Some(Instant::now());
+                }
+            }
+        }
+        Ok(time)
+    }
+
+    /// Ne conserve que les pistes audibles à cette position, y compris lors des chevauchements.
+    fn sync_audio(&mut self, media: &ProjectMedia, time: f64, speed: f64) -> Result<(), String> {
+        self.audio.retain(|(id, _)| media.audios[*id].active(time));
+        for (i, c) in media.audios.iter().enumerate() {
+            if !c.active(time) || self.audio.iter().any(|(id, _)| *id == i) {
+                continue;
+            }
+            let sound = platform::Audio::new(&c.path, c.offset + time - c.start)?;
+            sound.settings(
+                speed as f32,
+                c.volume * media.fade.level(time, media.duration, true),
+            )?;
+            sound.play(true)?;
+            self.audio.push((i, sound));
+            self.base = time;
+            self.started = Some(Instant::now());
+        }
+        Ok(())
+    }
+
+    /// Invalide les décodeurs à chaque saut, sans perturber le cache des glyphes.
+    fn seek(&mut self, t: f64) {
+        self.audio.clear();
+        self.layers = Layers::default();
+        self.frame = None;
+        self.base = t;
+        self.started = None;
+    }
+}
+/// Présente la composition du projet et coalesce les changements de surface ou de styles.
+pub fn run(
+    window: Window,
+    mut view: View,
+    mut settings: Settings,
+    rx: mpsc::Receiver<Request>,
+    status: &Shared,
+) -> Result<(), String> {
+    #[cfg(windows)]
+    let mut gpu = gpu::Gpu::new(Some(window), &view)?;
+    #[cfg(target_os = "android")]
+    let mut gpu = platform::display(window, &view)?;
+    log::info!("wgpu: {}", gpu.name);
+    let mut sources = None;
+    let mut p = Playback::default();
+    let mut dirty = false;
+    let mut revision = 0;
+    let mut playing = false;
+    let mut speed = 1.;
+    loop {
+        #[cfg(target_os = "android")]
+        if platform::RETIRED.load(std::sync::atomic::Ordering::Acquire) {
+            return Ok(());
+        }
+        match rx.recv_timeout(Duration::from_millis(if playing || dirty {
+            5
+        } else {
+            250
+        })) {
+            Err(mpsc::RecvTimeoutError::Disconnected) => return Ok(()),
+            Err(mpsc::RecvTimeoutError::Timeout) if !playing && !dirty => continue,
+            Err(mpsc::RecvTimeoutError::Timeout) => {}
+            Ok(r) => {
+                if let Some(v) = r.view {
+                    if v.size != view.size {
+                        gpu.resize(v.size)
+                    }
+                    view = v;
+                    dirty = true;
+                }
+                if let Some(s) = r.settings {
+                    settings = s;
+                    dirty = true;
+                }
+                if let Some(captions) = r.captions {
+                    match gpu.atlas.prepare(captions) {
+                        Ok(atlas) => {
+                            gpu.captions(Arc::new(atlas));
+                            dirty = true;
+                        }
+                        Err(e) => {
+                            status.lock().unwrap().error = e;
+                            continue;
+                        }
+                    }
+                }
+                if let Some(mut media) = r.media {
+                    p.seek(r.time.unwrap_or(0.).clamp(0., media.duration));
+                    if let Err(e) = media.resolve(true) {
+                        playing = false;
+                        sources = None;
+                        let mut st = status.lock().unwrap();
+                        st.error = e;
+                        st.playing = false;
+                        continue;
+                    }
+                    status.lock().unwrap().duration = media.duration;
+                    sources = Some(media);
+                    dirty = true;
+                }
+                if let Some(id) = r.revision {
+                    revision = id;
+                }
+                if let Some(next) = r.speed {
+                    if let Some(media) = &sources {
+                        let t = p.time(media, speed)?;
+                        p.audio.clear();
+                        p.base = t;
+                        p.started = playing.then(Instant::now);
+                    }
+                    speed = next.clamp(0.1, 5.);
+                }
+                if let Some(media) = &sources {
+                    match r.action.as_str() {
+                        "seek" => {
+                            p.seek(r.time.unwrap_or(0.).clamp(0., media.duration));
+                            dirty = true;
+                        }
+                        "toggle" => {
+                            if playing {
+                                p.base = p.time(media, speed)?;
+                                p.started = None;
+                                p.audio.clear();
+                            } else if p.base >= media.duration - 0.001 {
+                                p.seek(0.)
+                            }
+                            playing = !playing;
+                        }
+                        _ => {}
+                    }
+                }
+            }
+        }
+        let Some(media) = &sources else {
+            dirty = false;
+            continue;
+        };
+        let now = p.time(media, speed)?.min(media.duration);
+        if now >= media.duration {
+            playing = false;
+            p.audio.clear();
+            p.started = None;
+            p.base = media.duration;
+        }
+        let frame = ((now * 30.).floor() as u64)
+            .min(((media.duration * 30.).ceil() as u64).saturating_sub(1));
+        let sample = if playing {
+            frame as f64 / 30.
+        } else {
+            now.min((media.duration - 0.00001).max(0.))
+        };
+        let result = (|| -> Result<(), String> {
+            if p.frame != Some(frame) {
+                p.layers.upload(&mut gpu, media, sample, frame, 30)?;
+                p.frame = Some(frame);
+                dirty = true;
+            }
+            if dirty {
+                dirty = !gpu.present(
+                    &view,
+                    &settings,
+                    p.layers.mix,
+                    sample * 1000.,
+                    media.fade.level(now, media.duration, false),
+                )?;
+            }
+            if playing {
+                p.sync_audio(media, now, speed)?;
+                let level = media.fade.level(now, media.duration, true);
+                if (level - p.level).abs() > 0.002
+                    || (p.level != level && (level == 1. || level == 0.))
+                {
+                    for (id, sound) in &p.audio {
+                        sound.settings(speed as f32, media.audios[*id].volume * level)?;
+                    }
+                    p.level = level;
+                }
+                p.started.get_or_insert_with(Instant::now);
+            }
+            Ok(())
+        })();
+        let mut s = status.lock().unwrap();
+        if let Err(e) = result {
+            s.error = e;
+            playing = false;
+            dirty = false;
+            p.seek(now);
+        } else {
+            s.error.clear();
+            if !dirty {
+                s.presented = revision;
+            }
+        }
+        s.playing = playing;
+        s.time = now;
+    }
+}

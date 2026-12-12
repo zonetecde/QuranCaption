@@ -54,6 +54,7 @@ const ANALYTICS_EXPORT_STAGES: Record<ExportState, string> = {
 
 export default class Exportation extends SerializableBase {
 	exportId: number;
+	allowOverwrite = false;
 	finalFileName: string;
 	finalFilePath: string;
 	exportKind: ExportKind;
@@ -115,7 +116,7 @@ export default class Exportation extends SerializableBase {
 		this.videoDimensions = videoDimensions ?? { width: 0, height: 0 };
 		this.videoStartTime = safeStartTime;
 		this.videoEndTime = safeEndTime;
-		this.videoLength = safeEndTime - safeStartTime;
+		this.videoLength = $state(safeEndTime - safeStartTime);
 		this.verseRange = verseRange;
 		this.fps = fps ?? 0;
 		this.currentState = $state(currentState);
@@ -227,52 +228,23 @@ export default class Exportation extends SerializableBase {
 	}
 
 	/**
-	 * Annule l'export et attend la destruction des fenêtres avant une éventuelle relance.
+	 * Annule le rendu et laisse le coordinateur libérer ses ressources dans son bloc final.
 	 * @param {ExportCancelSource} source Origine de l'annulation.
-	 * @param {boolean} forRetry Attend le nettoyage sans terminer le workflow analytique.
-	 * @returns {Promise<void>} Promesse résolue après l'annulation.
+	 * @returns {Promise<void>} Fin de la demande d'annulation.
 	 */
-	async cancelExport(source: ExportCancelSource = 'export_monitor', forRetry = false) {
-		const wasOnGoing = this.isOnGoing();
-		if (
-			this.currentState === ExportState.Initializing ||
-			this.currentState === ExportState.ProcessingBackground ||
-			this.currentState === ExportState.AddingSubtitles ||
-			this.currentState === ExportState.CreatingVideo ||
-			this.currentState === ExportState.MergingFiles
-		) {
-			console.log('Canceling export', this.exportId);
-			// Envoie à rust de tuer le processus ffmpeg pour cette exportation
-			await invoke('cancel_export', { exportId: this.exportId.toString() });
-		}
-
-		// Ferme la fenêtre d'exportation si elle est ouverte
-		await Promise.all(
-			(await getAllWindows()).map(async (win) => {
-				console.log(win.label, this.exportId.toString());
-				if (
-					win.label === this.exportId.toString() ||
-					win.label.startsWith(`${this.exportId.toString()}-capture-`)
-				) {
-					if (forRetry) {
-						await new Promise<void>((resolve, reject) => {
-							void win
-								.once('tauri://destroyed', () => resolve())
-								.then(() => win.close())
-								.catch(reject);
-						});
-					} else {
-						await win.close();
-					}
-					// La fenêtre d'exportation va supprimer le dossier temporaire des images à sa fermeture
-				}
-			})
-		);
-
-		// Set state to canceled
+	async cancelExport(source: ExportCancelSource = 'export_monitor') {
+		if (!this.isOnGoing()) return;
+		const exportId = this.exportId.toString();
+		const active = await invoke<boolean>('cancel_export', { exportId });
+		if (!this.isOnGoing()) return;
 		this.currentState = ExportState.Canceled;
-		if (wasOnGoing && !forRetry) {
-			this.trackAnalyticsTerminal(ExportState.Canceled, { cancelSource: source });
+		this.trackAnalyticsTerminal(ExportState.Canceled, { cancelSource: source });
+		// Un projet encore en file ou en initialisation n’a pas de rendu à interrompre.
+		if (!active) {
+			const worker = (await getAllWindows()).find((win) => win.label === exportId);
+			await worker?.close();
+			const { default: ExportService } = await import('$lib/services/ExportService');
+			await ExportService.deleteProjectFile(this.exportId);
 		}
 	}
 }

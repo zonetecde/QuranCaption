@@ -1,0 +1,228 @@
+use super::*;
+use rodio::{OutputStream, Sink, Source};
+use std::io::{BufReader, Read};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::sync::OnceLock;
+
+/// Résout les exécutables une seule fois, y compris pour les déplacements rapides.
+fn command(name: &str) -> Result<Command, String> {
+    static FFMPEG: OnceLock<Option<String>> = OnceLock::new();
+    static PROBE: OnceLock<Option<String>> = OnceLock::new();
+    let binary = if name == "ffmpeg" { &FFMPEG } else { &PROBE };
+    let path = binary
+        .get_or_init(|| crate::binaries::resolve_binary(name))
+        .as_ref()
+        .ok_or(name)?;
+    let mut cmd = Command::new(path);
+    crate::utils::process::configure_command_no_window(&mut cmd);
+    Ok(cmd)
+}
+
+/// Sonde la source locale avec le résolveur de la V3.
+pub fn probe(args: Vec<String>) -> Result<String, String> {
+    let out = command("ffprobe")?.args(args).output().map_err(err)?;
+    if !out.status.success() {
+        return Err(crate::utils::process::sanitize_cmd_error(&out));
+    }
+    String::from_utf8(out.stdout).map_err(err)
+}
+
+/// Ne laisse pas FFmpeg interpréter une référence réseau ou une option comme un fichier.
+pub fn local(path: String) -> Result<String, String> {
+    if !std::path::Path::new(&path).is_file() {
+        return Err(path);
+    }
+    Ok(path)
+}
+
+pub struct Pipe {
+    child: Child,
+    errors: Option<thread::JoinHandle<String>>,
+}
+impl Pipe {
+    /// Draine stderr dès le lancement pour que la pression ne bloque jamais le codec.
+    fn open(args: Vec<String>, input: bool) -> Result<Self, String> {
+        let mut child = command("ffmpeg")?
+            .args(args)
+            .stdin(if input { Stdio::piped() } else { Stdio::null() })
+            .stdout(if input { Stdio::null() } else { Stdio::piped() })
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(err)?;
+        let mut stderr = child.stderr.take().unwrap();
+        let errors = Some(thread::spawn(move || {
+            let mut s = String::new();
+            let _ = stderr.read_to_string(&mut s);
+            s
+        }));
+        Ok(Self { child, errors })
+    }
+
+    /// Lit les octets décodés depuis la sortie standard.
+    pub fn reader(args: Vec<String>) -> Result<(Self, ChildStdout), String> {
+        let mut p = Self::open(args, false)?;
+        let file = p.child.stdout.take().unwrap();
+        Ok((p, file))
+    }
+
+    /// Alimente l'encodeur sans fichier intermédiaire d'images.
+    pub fn writer(args: Vec<String>) -> Result<(Self, ChildStdin), String> {
+        let mut p = Self::open(args, true)?;
+        let file = p.child.stdin.take().unwrap();
+        Ok((p, file))
+    }
+
+    /// Attend la finalisation du conteneur après fermeture de stdin.
+    pub fn finish(&mut self) -> Result<(), String> {
+        let exit = self.child.wait().map_err(err)?;
+        let errors = self.errors.take().unwrap().join().unwrap_or_default();
+        if exit.success() {
+            Ok(())
+        } else {
+            Err(format!("ffmpeg {exit} {errors}"))
+        }
+    }
+}
+impl Drop for Pipe {
+    /// Interrompt aussi les lectures bloquées lorsque le lecteur est en pause.
+    fn drop(&mut self) {
+        if self.errors.is_some() {
+            let _ = self.child.kill();
+            let _ = self.finish();
+        }
+    }
+}
+
+/// Sélectionne un encodeur effectivement disponible dans ce binaire.
+pub fn encoder(
+    codec: &str,
+    profile: &str,
+    width: u32,
+    height: u32,
+    fps: u32,
+) -> Result<Vec<String>, String> {
+    use crate::exporter::{codec, types::ExportPerformanceProfile};
+    let profile = if profile == "max_quality" {
+        ExportPerformanceProfile::MaxQuality
+    } else {
+        ExportPerformanceProfile::Balanced
+    };
+    let (name, options, extra) = if codec == "h265" {
+        codec::choose_h265_codec(true, width as i32, height as i32, profile)
+    } else {
+        codec::choose_best_codec(true, width as i32, height as i32, profile)
+    };
+    let mut args = vec!["-c:v".into(), name];
+    if let Some(Some(preset)) = extra.get("preset") {
+        args.extend(["-preset".into(), preset.clone()]);
+    }
+    args.extend(options);
+    if let Some(cap) = codec::compute_ffmpeg_thread_cap(profile) {
+        args.extend(["-threads".into(), cap.to_string()]);
+    }
+    args.extend(["-g".into(), (fps * 2).to_string()]);
+    Ok(args)
+}
+/// Publie sans écraser un autre export apparu pendant la composition.
+pub fn publish(path: &std::path::Path, out: &str) -> Result<String, String> {
+    std::fs::hard_link(path, out).map_err(err)?;
+    Ok(out.to_owned())
+}
+
+struct Pcm(BufReader<ChildStdout>);
+impl Iterator for Pcm {
+    type Item = i16;
+    /// Lit un échantillon stéréo entrelacé.
+    fn next(&mut self) -> Option<i16> {
+        let mut bytes = [0; 2];
+        self.0.read_exact(&mut bytes).ok()?;
+        Some(i16::from_le_bytes(bytes))
+    }
+}
+impl Source for Pcm {
+    /// Le format reste constant pendant la lecture.
+    fn current_frame_len(&self) -> Option<usize> {
+        None
+    }
+    /// Les deux canaux proviennent exclusivement du fond.
+    fn channels(&self) -> u16 {
+        2
+    }
+    /// Cadence de sortie PCM.
+    fn sample_rate(&self) -> u32 {
+        48000
+    }
+    /// La durée est déterminée par la sonde vidéo.
+    fn total_duration(&self) -> Option<Duration> {
+        None
+    }
+}
+
+pub struct Audio {
+    _pipe: Pipe,
+    sink: Sink,
+    _stream: OutputStream,
+    offset: f64,
+}
+impl Audio {
+    /// Prépare le son en pause pour démarrer à la première paire d'images.
+    pub fn new(path: &str, offset: f64) -> Result<Self, String> {
+        let (stream, handle) = OutputStream::try_default().map_err(err)?;
+        let sink = Sink::try_new(&handle).map_err(err)?;
+        sink.pause();
+        let (pipe, input) = Pipe::reader(
+            [
+                "-v",
+                "error",
+                "-nostdin",
+                "-ss",
+                &offset.to_string(),
+                "-i",
+                path,
+                "-map",
+                "0:a:0",
+                "-vn",
+                "-ac",
+                "2",
+                "-ar",
+                "48000",
+                "-f",
+                "s16le",
+                "-af",
+                "apad",
+                "pipe:1",
+            ]
+            .map(String::from)
+            .to_vec(),
+        )?;
+        sink.append(Pcm(BufReader::new(input)));
+        Ok(Self {
+            _pipe: pipe,
+            sink,
+            _stream: stream,
+            offset,
+        })
+    }
+    /// Renvoie la position consommée par le mixeur, avant latence matérielle.
+    pub fn time(&self) -> Result<f64, String> {
+        if self.sink.empty() {
+            return Err("PCM".into());
+        }
+        Ok(self.offset + self.sink.get_pos().as_secs_f64())
+    }
+    /// Applique la vitesse de lecture et le volume du clip.
+    pub fn settings(&self, speed: f32, volume: f32) -> Result<(), String> {
+        self.sink.set_speed(speed);
+        self.sink.set_volume(volume);
+        Ok(())
+    }
+    /// Pilote la seule horloge du lecteur.
+    pub fn play(&self, active: bool) -> Result<(), String> {
+        if active {
+            self.sink.play()
+        } else {
+            self.sink.pause()
+        }
+        Ok(())
+    }
+}

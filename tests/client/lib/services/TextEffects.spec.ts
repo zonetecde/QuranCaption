@@ -10,11 +10,11 @@ import type {
 	RawCategoryDefinition,
 	RawStyleDefinition
 } from '$lib/services/StyleDefinitionCatalog';
-import { captureMacOsOverlayPngBytes } from '../../../../src/routes/exporter/MacOSExport';
+import { captureMacOsOverlayPngBytes } from '../../../fixtures/v3/MacOSExport';
 import {
 	captureExportOverlayBlob,
 	releaseExportScreenshotContext
-} from '../../../../src/routes/exporter/ExportScreenshot';
+} from '../../../fixtures/v3/ExportScreenshot';
 
 vi.mock('$lib/runes/main.svelte', () => ({ globalState: {} }));
 vi.mock('$lib/classes/Clip.svelte', () => ({

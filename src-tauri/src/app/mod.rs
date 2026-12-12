@@ -25,7 +25,10 @@ fn open_additional_window(app: &tauri::AppHandle) {
         config.label = format!("main{}", NEXT_WINDOW_ID.fetch_add(1, Ordering::Relaxed));
 
         if let Ok(builder) = tauri::WebviewWindowBuilder::from_config(&app, &config) {
-            let _ = builder.build();
+            if let Ok(window) = builder.build() {
+                #[cfg(all(feature = "native-preview", windows))]
+                let _ = crate::native_preview::prepare(&window);
+            }
         }
     });
 }
@@ -54,8 +57,30 @@ pub fn run() {
         .plugin(tauri_plugin_process::init());
     let builder = invoke::register_invoke_handler(builder);
 
+    #[cfg(all(feature = "native-preview", windows))]
+    let builder = builder
+        .on_page_load(|view, payload| {
+            // Un rechargement complet de la WebView peut contourner le démontage Svelte.
+            if payload.event() == tauri::webview::PageLoadEvent::Started
+                && view.label().starts_with("main")
+            {
+                let label = view.label().to_owned();
+                std::thread::spawn(move || crate::native_preview::stop(&label));
+            }
+        })
+        .on_window_event(|window, event| {
+            if matches!(event, tauri::WindowEvent::Destroyed) && window.label().starts_with("main")
+            {
+                let label = window.label().to_owned();
+                std::thread::spawn(move || crate::native_preview::stop(&label));
+            }
+        });
     builder
         .setup(|app| {
+            #[cfg(all(feature = "native-preview", windows))]
+            if let Some(window) = app.get_webview_window("main") {
+                crate::native_preview::prepare(&window)?;
+            }
             // Initialisation de la résolution des binaires embarqués.
             if let Ok(resource_dir) = app.path().resource_dir() {
                 binaries::init_resource_dir(resource_dir);
@@ -71,6 +96,7 @@ pub fn run() {
                 app.handle().plugin(
                     tauri_plugin_log::Builder::default()
                         .level(log::LevelFilter::Info)
+                        .level_for("wgpu_hal", log::LevelFilter::Warn)
                         .build(),
                 )?;
             }

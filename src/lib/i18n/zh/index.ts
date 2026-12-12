@@ -556,6 +556,16 @@ const zh = {
 		deleteBatchConfirm: '确定要删除批次“{name}”吗？其中的 {count} 个项目也将被永久删除。'
 	},
 	editor: {
+		nativePreview: {
+			back: '背景',
+			front: '前景',
+			key: '色度键',
+			tolerance: '容差',
+			softness: '柔化',
+			spill: '去绿边',
+			opacity: '不透明度',
+			scale: '缩放',
+		},
 		recitationIntro: {
 			button: '添加求护词 / 奉主名词',
 			title: '诵读开场',
@@ -2410,6 +2420,7 @@ const zh = {
 		customClipsLabel: '自定义片段',
 		noCustomClipsInProject: '项目中无自定义片段',
 		deletePresetTitle: '删除预设',
+		unsupportedCss: '此字段不支持部分 CSS 样式。',
 		translationWbwMissingMappingInfo: '翻译逐词样式需要在翻译编辑器中至少设置一个 WBW 翻译映射。',
 		wbwMissingInfo: '逐词样式需要至少一个字幕上具有 WBW 时间戳。',
 		wbwStep1: '1. 通过 AI 分段添加它们，并确保启用包含逐词时间戳。',

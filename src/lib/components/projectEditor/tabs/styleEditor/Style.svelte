@@ -23,6 +23,7 @@
 	import ReciterControl from './controls/ReciterControl.svelte';
 	import SelectControl from './controls/SelectControl.svelte';
 	import TextControl from './controls/TextControl.svelte';
+	import { unsupportedNativeCss } from '../../videoPreview/nativeCaptions';
 	import TimeControl from './controls/TimeControl.svelte';
 	import TimedRangesControl from './controls/TimedRangesControl.svelte';
 	import KeyframeControls from './KeyframeControls.svelte';
@@ -829,6 +830,20 @@
 					<BracketsFontControl {style} value={inputValue} onChange={applyValue} />
 				{:else if style.valueType === 'text'}
 					<TextControl {style} value={inputValue} onChange={applyValue} />
+					{#if style.id.includes('css')}
+						{@const ignored = unsupportedNativeCss(
+							style.id,
+							String(inputValue),
+							getManagedStylesData(),
+							selectedClipIds()[0]
+						)}
+						{#if ignored.length}
+							<p class="mt-1 text-xs text-red-400 break-words" role="status">
+								{($LL.style as unknown as { unsupportedCss: () => string }).unsupportedCss()}
+								<bdi dir="ltr" class="font-mono">{ignored.join(', ')}</bdi>
+							</p>
+						{/if}
+					{/if}
 				{:else if style.valueType === 'time'}
 					<TimeControl
 						value={inputValue}

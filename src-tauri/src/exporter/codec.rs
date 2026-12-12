@@ -3,7 +3,7 @@ use std::process::Command;
 
 use super::constants;
 use super::ffmpeg_utils;
-use super::types::{CodecUsage, ExportPerformanceProfile};
+use super::types::ExportPerformanceProfile;
 
 // ---------------------------------------------------------------------------
 // Détection de la résolution
@@ -39,17 +39,6 @@ pub fn compute_ffmpeg_thread_cap(profile: ExportPerformanceProfile) -> Option<us
         ExportPerformanceProfile::MaxQuality => None,
     }
 }
-
-/// Ajoute l'argument `-threads` à une commande FFmpeg si le profil le demande.
-pub fn append_thread_cap(cmd: &mut Command, profile: ExportPerformanceProfile) {
-    if let Some(thread_cap) = compute_ffmpeg_thread_cap(profile) {
-        cmd.arg("-threads").arg(thread_cap.to_string());
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Détection des encodeurs hardware
-// ---------------------------------------------------------------------------
 
 /// Interroge `ffmpeg -encoders` et retourne la liste des encodeurs hardware supportés.
 ///
@@ -265,7 +254,6 @@ pub fn choose_best_codec(
     prefer_hw: bool,
     width: i32,
     height: i32,
-    usage: CodecUsage,
     performance_profile: ExportPerformanceProfile,
 ) -> (String, Vec<String>, HashMap<String, Option<String>>) {
     let high_resolution = is_high_resolution_export(width, height);
@@ -280,15 +268,12 @@ pub fn choose_best_codec(
     // MaxQuality reprend le chemin libx264 haute qualité historique, sans encodeur matériel.
     if max_quality {
         println!(
-            "[codec] usage={:?} profile={:?} resolution={}x{} selected=libx264",
-            usage, performance_profile, width, height
+            "[codec] profile={:?} resolution={}x{} selected=libx264",
+            performance_profile, width, height
         );
 
         let mut extra = HashMap::new();
-        let (preset, crf) = match usage {
-            CodecUsage::Intermediate => ("veryfast", "14"),
-            CodecUsage::Final => ("veryfast", "16"),
-        };
+        let (preset, crf) = ("veryfast", "16");
         extra.insert("preset".to_string(), Some(preset.to_string()));
 
         return (
@@ -315,8 +300,8 @@ pub fn choose_best_codec(
             } else if test_nvenc_availability(ffmpeg_exe.as_deref()) {
                 let codec = hw[0].clone();
                 println!(
-                    "[codec] usage={:?} profile={:?} resolution={}x{} selected={}",
-                    usage, performance_profile, width, height, codec
+                    "[codec] profile={:?} resolution={}x{} selected={}",
+                    performance_profile, width, height, codec
                 );
                 let mut params = vec!["-pix_fmt".to_string(), "yuv420p".to_string()];
                 // Le débit NVENC par défaut est insuffisant pour les fonds animés en Balanced.
@@ -339,19 +324,13 @@ pub fn choose_best_codec(
         else if hw[0] == "h264_videotoolbox" {
             let codec = hw[0].clone();
             println!(
-                "[codec] usage={:?} profile={:?} resolution={}x{} selected={}",
-                usage, performance_profile, width, height, codec
+                "[codec] profile={:?} resolution={}x{} selected={}",
+                performance_profile, width, height, codec
             );
             let (bitrate, maxrate, bufsize) = if high_resolution {
-                match usage {
-                    CodecUsage::Intermediate => ("45M", "60M", "90M"),
-                    CodecUsage::Final => ("35M", "50M", "70M"),
-                }
+                ("35M", "50M", "70M")
             } else {
-                match usage {
-                    CodecUsage::Intermediate => ("20M", "30M", "40M"),
-                    CodecUsage::Final => ("16M", "24M", "32M"),
-                }
+                ("16M", "24M", "32M")
             };
             let params = vec![
                 "-pix_fmt".to_string(),
@@ -373,8 +352,8 @@ pub fn choose_best_codec(
         else {
             let codec = hw[0].clone();
             println!(
-                "[codec] usage={:?} profile={:?} resolution={}x{} selected={}",
-                usage, performance_profile, width, height, codec
+                "[codec] profile={:?} resolution={}x{} selected={}",
+                performance_profile, width, height, codec
             );
             let params = vec!["-pix_fmt".to_string(), "yuv420p".to_string()];
             let mut extra = HashMap::new();
@@ -390,16 +369,13 @@ pub fn choose_best_codec(
             width, height
         );
         println!(
-            "[codec] usage={:?} profile={:?} resolution={}x{} selected=libx264",
-            usage, performance_profile, width, height
+            "[codec] profile={:?} resolution={}x{} selected=libx264",
+            performance_profile, width, height
         );
 
         let codec = "libx264".to_string();
         let mut extra = HashMap::new();
-        let (preset, crf) = match usage {
-            CodecUsage::Intermediate => ("veryfast", "14"),
-            CodecUsage::Final => ("veryfast", "16"),
-        };
+        let (preset, crf) = ("veryfast", "16");
         extra.insert("preset".to_string(), Some(preset.to_string()));
 
         return (
@@ -417,8 +393,8 @@ pub fn choose_best_codec(
     // Fallback : libx264 logiciel
     let codec = "libx264".to_string();
     println!(
-        "[codec] usage={:?} profile={:?} resolution={}x{} selected={}",
-        usage, performance_profile, width, height, codec
+        "[codec] profile={:?} resolution={}x{} selected={}",
+        performance_profile, width, height, codec
     );
     let mut extra = HashMap::new();
     let params = {
@@ -580,38 +556,5 @@ mod tests {
         let cap = compute_ffmpeg_thread_cap(ExportPerformanceProfile::Balanced);
         assert!(cap.is_some());
         assert!(cap.unwrap() >= 2);
-    }
-
-    // -----------------------------------------------------------------------
-    // PreparedBackgroundVideo (types.rs)
-    // -----------------------------------------------------------------------
-
-    use crate::exporter::types::PreparedBackgroundVideo;
-
-    #[test]
-    fn test_prepared_background_normalized() {
-        let bg = PreparedBackgroundVideo {
-            path: "/tmp/cached.mp4".to_string(),
-            is_normalized: true,
-            duration_s: 30.0,
-            timeline_offset_s: None,
-            source_start_s: None,
-        };
-        assert!(bg.is_normalized);
-        assert_eq!(bg.duration_s, 30.0);
-        assert_eq!(bg.path, "/tmp/cached.mp4");
-    }
-
-    #[test]
-    fn test_prepared_background_not_normalized() {
-        let bg = PreparedBackgroundVideo {
-            path: "/videos/source.mp4".to_string(),
-            is_normalized: false,
-            duration_s: 25.5,
-            timeline_offset_s: None,
-            source_start_s: None,
-        };
-        assert!(!bg.is_normalized);
-        assert_eq!(bg.duration_s, 25.5);
     }
 }

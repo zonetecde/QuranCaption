@@ -19,6 +19,7 @@ export class ProjectContent extends SerializableBase {
 	// Style
 	videoStyle: VideoStyle;
 	overlayLayerOrder: string[] = $state([]);
+	foreground = $state<{assetId:number; enabled:boolean; color:string; values:number[]} | undefined>();
 
 	/**
 	 * Crée une instance de ProjectContent.

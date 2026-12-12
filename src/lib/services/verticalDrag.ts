@@ -265,8 +265,10 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 		globalState.getVideoPreviewState.showAlignmentGridWhileDragging = true;
 
 		// Gestion du drag vertical
-		const deltaY = e.clientY - startY;
-		const deltaX = e.clientX - startX;
+		// Le moteur natif reçoit des coordonnées de projet, le pointeur des pixels du viewport.
+		const native = location.pathname !== '/exporter';
+		const deltaY = (e.clientY - startY) / (native ? previewScaleY : 1);
+		const deltaX = (e.clientX - startX) / (native ? previewScaleX : 1);
 		let snappedDeltaY = deltaY;
 		let snappedDeltaX = deltaX;
 		let snappedGuideY: number | null = null;

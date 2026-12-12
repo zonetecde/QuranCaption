@@ -583,6 +583,16 @@ const es = {
 			'¿Seguro que desea eliminar el lote «{name}»? Sus {count} proyectos también se eliminarán permanentemente.'
 	},
 	editor: {
+		nativePreview: {
+			back: 'Fondo',
+			front: 'Primer plano',
+			key: 'Croma',
+			tolerance: 'Tolerancia',
+			softness: 'Suavidad',
+			spill: 'Reflejo verde',
+			opacity: 'Opacidad',
+			scale: 'Escala',
+		},
 		recitationIntro: {
 			button: 'Añadir istiʿādha / basmala',
 			title: 'Introducción de la recitación',
@@ -2656,6 +2666,7 @@ const es = {
 		customClipsLabel: 'Clips personalizados',
 		noCustomClipsInProject: 'No hay clips personalizados en el proyecto',
 		deletePresetTitle: 'Eliminar preset',
+		unsupportedCss: 'Algunos estilos CSS no son compatibles con este campo.',
 		translationWbwMissingMappingInfo:
 			'Los estilos palabra por palabra de traducción necesitan al menos un mapeo WBW en el editor de traducciones.',
 		wbwMissingInfo:

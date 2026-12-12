@@ -1,4 +1,14 @@
 const editor = {
+	nativePreview: {
+		back: 'الخلفية',
+		front: 'المقدمة',
+		key: 'مفتاح اللون',
+		tolerance: 'التسامح',
+		softness: 'النعومة',
+		spill: 'إزالة الانعكاس',
+		opacity: 'العتامة',
+		scale: 'الحجم',
+	},
 	recitationIntro: {
 		button: 'إضافة الاستعاذة / البسملة',
 		title: 'مقدمة التلاوة',

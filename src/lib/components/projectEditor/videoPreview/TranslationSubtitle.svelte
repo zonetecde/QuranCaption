@@ -53,7 +53,6 @@
 		tailwind: string;
 		/** Classes CSS d'aide visuelle (ex: surbrillance de la zone éditée). */
 		helperStyles: string;
-		isExportCapturePreview: boolean;
 	}
 
 	let {
@@ -62,8 +61,7 @@
 		css,
 		runtimeLayoutCss,
 		tailwind,
-		helperStyles,
-		isExportCapturePreview
+		helperStyles
 	}: TranslationSubtitleProps = $props();
 	let styleContextMenu: SubtitleStyleContextMenu | undefined = $state();
 
@@ -117,7 +115,7 @@
 	});
 
 	let wbwPreviewFadeDuration = $derived(() => {
-		return isExportCapturePreview ? 0 : fadeDuration();
+		return fadeDuration();
 	});
 
 	// =========================================================================
@@ -768,10 +766,8 @@
 	data-subtitle-target={edition}
 	style={`opacity: ${wbwState().enabled ? 1 : subtitleOpacity}; ${css}; ${runtimeLayoutCss}; ${backgroundHorizontalPaddingCss} white-space: pre-line;`}
 >
-	{#if !isExportCapturePreview}
-		<SubtitleResizeHandles target={edition} />
-		<SubtitleStyleContextMenu bind:this={styleContextMenu} target={edition} />
-	{/if}
+	<SubtitleResizeHandles target={edition} />
+	<SubtitleStyleContextMenu bind:this={styleContextMenu} target={edition} />
 	<!-- Le wrapper externe porte le layout flex, le fond interne reste fragmentable par ligne. -->
 	<NativeTextEffects {css}>
 		<span class="translation-inline-flow">

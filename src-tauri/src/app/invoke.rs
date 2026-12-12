@@ -1,9 +1,18 @@
 use crate::commands;
-use crate::exporter;
+
 
 /// Enregistre la liste unique des commandes IPC exposÃ©es au frontend.
 pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wry> {
     builder.invoke_handler(tauri::generate_handler![
+        #[cfg(all(feature = "native-preview", windows))]
+        crate::native_preview::native_preview,
+        #[cfg(all(feature = "native-preview", windows))]
+        crate::native_preview::export::render_project,
+        #[cfg(all(feature = "native-preview", windows))]
+        crate::native_preview::export::cancel_export,
+        #[cfg(all(feature = "native-preview", windows))]
+        crate::native_preview::export::render_progress,
+
         commands::ai_translation::trim::run_advanced_ai_trim_batch_streaming,
         commands::ai_translation::trim::prepare_manual_ai_prompt,
         commands::ai_translation::bold::run_advanced_ai_bold_batch_streaming,
@@ -39,9 +48,6 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         commands::media::open_explorer_with_file_selected,
         commands::media::get_video_dimensions,
         commands::media::get_video_timeline_thumbnails,
-        exporter::commands::export_video,
-        exporter::commands::cancel_export,
-        exporter::concat_command::concat_videos,
         commands::media::audio_timestamp_stretch_ms,
         commands::media::normalize_audio_timestamps,
         commands::media::cut_audio,
@@ -51,7 +57,6 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         commands::media::preview_audio_effect,
         commands::media::cut_video,
         commands::media::concat_audio,
-        commands::preview_audio::control_preview_audio,
         commands::segmentation::segment_quran_audio,
         commands::segmentation::create_quran_alignment_batch,
         commands::segmentation::segment_quran_audio_batch,

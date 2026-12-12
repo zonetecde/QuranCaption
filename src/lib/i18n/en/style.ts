@@ -107,6 +107,7 @@ const style = {
 	noCustomClipsInProject: 'No custom clips in project',
 	deletePresetTitle: 'Delete preset',
 	wbwMissingInfo: 'Word-by-word styles need WBW timestamps on at least one subtitle.',
+	unsupportedCss: 'Some CSS styles are not supported in this field.',
 	translationWbwMissingMappingInfo:
 		'Translation word-by-word styles need at least one WBW translation mapping in the translations editor.',
 	wbwStep1:

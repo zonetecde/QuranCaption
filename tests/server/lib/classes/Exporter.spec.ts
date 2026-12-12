@@ -23,7 +23,13 @@ import {
 import { BatchService } from '$lib/services/BatchService';
 import { ProjectService } from '$lib/services/ProjectService';
 import ExportFileService from '$lib/services/ExportFileService';
-import { ExportMediaInputBuilder } from '../../../../src/routes/exporter/ExportMediaInputBuilder';
+import { ExportMediaInputBuilder } from '../../../fixtures/v3/ExportMediaInputBuilder';
+import { AssetTrack } from '$lib/classes/Track.svelte';
+import { Timeline } from '$lib/classes';
+import {
+	nativeMedia,
+	nativeSettings
+} from '$lib/components/projectEditor/videoPreview/nativeProject';
 import { globalState } from '$lib/runes/main.svelte';
 import ExportService from '$lib/services/ExportService';
 import Exportation, { ExportKind, ExportState } from '$lib/classes/Exportation.svelte';
@@ -43,155 +49,103 @@ const baseValues: YouTubeChapterFormatValues = {
 	verseTranslation: 'We have not sent down to you the Quran that you be distressed'
 };
 
-describe('Stalled capture guard', () => {
+describe('Native project rendering', () => {
 	it.each([
-		[ExportKind.Video, ExportState.CapturingFrames, 0, true],
-		[ExportKind.Video, ExportState.CapturingFrames, 1, false],
-		[ExportKind.Video, ExportState.WaitingForRecord, 0, false],
-		[ExportKind.Video, ExportState.Initializing, 0, false],
-		[ExportKind.Video, ExportState.CreatingVideo, 0, false],
-		[ExportKind.Image, ExportState.CapturingFrames, 0, false]
-	])('guards %s / %s / %i frames', async (exportKind, currentState, capturedFrames, cancels) => {
-		Reflect.get(Exporter, 'zeroFrameCaptureStartedAt').clear();
-		Reflect.get(Exporter, 'retriedCaptureIds').clear();
-		const exp = {
-			exportId: 123,
-			exportKind,
-			currentState,
-			capturedFrames,
-			totalCaptureFrames: 10,
-			cancelExport: vi.fn()
-		};
-		vi.spyOn(ExportService, 'currentlyExportingProjects').mockReturnValue([
-			exp as unknown as Exportation
-		]);
-		const save = vi.spyOn(ExportService, 'saveExports').mockResolvedValue(undefined);
-		const now = vi.spyOn(performance, 'now').mockReturnValue(0);
-
-		await Reflect.get(Exporter, 'cancelStalledCaptures')();
-		now.mockReturnValue(29_999);
-		await Reflect.get(Exporter, 'cancelStalledCaptures')();
-		expect(exp.cancelExport).not.toHaveBeenCalled();
-		now.mockReturnValue(30_000);
-		await Reflect.get(Exporter, 'cancelStalledCaptures')();
-		expect(exp.cancelExport).toHaveBeenCalledTimes(cancels ? 1 : 0);
-		expect(save).toHaveBeenCalledTimes(cancels ? 1 : 0);
-		if (cancels) {
-			expect(exp.cancelExport).toHaveBeenCalledWith('export_monitor', true);
-			expect(exp.currentState).toBe(ExportState.WaitingForRecord);
-		}
-	});
-
-	it('starts the timeout only after a long capture plan calculation finishes', async () => {
-		Reflect.get(Exporter, 'zeroFrameCaptureStartedAt').clear();
-		Reflect.get(Exporter, 'retriedCaptureIds').clear();
-		const exp = {
-			exportId: 123,
-			exportKind: ExportKind.Video,
-			currentState: ExportState.CapturingFrames,
-			capturedFrames: 0,
-			totalCaptureFrames: null as number | null,
-			cancelExport: vi.fn()
-		};
-		vi.spyOn(ExportService, 'currentlyExportingProjects').mockReturnValue([
-			exp as unknown as Exportation
-		]);
-		vi.spyOn(ExportService, 'saveExports').mockResolvedValue(undefined);
-		const now = vi.spyOn(performance, 'now').mockReturnValue(0);
-
-		await Reflect.get(Exporter, 'cancelStalledCaptures')();
-		now.mockReturnValue(120_000);
-		await Reflect.get(Exporter, 'cancelStalledCaptures')();
-		expect(exp.cancelExport).not.toHaveBeenCalled();
-		expect(Reflect.get(Exporter, 'zeroFrameCaptureStartedAt').size).toBe(0);
-
-		exp.totalCaptureFrames = 10;
-		await Reflect.get(Exporter, 'cancelStalledCaptures')();
-		now.mockReturnValue(149_999);
-		await Reflect.get(Exporter, 'cancelStalledCaptures')();
-		expect(exp.cancelExport).not.toHaveBeenCalled();
-		now.mockReturnValue(150_000);
-		await Reflect.get(Exporter, 'cancelStalledCaptures')();
-		expect(exp.cancelExport).toHaveBeenCalledExactlyOnceWith('export_monitor', true);
-	});
-
-	it('reopens a stalled export once through the queue and cancels a second stall', async () => {
-		Reflect.get(Exporter, 'zeroFrameCaptureStartedAt').clear();
-		Reflect.get(Exporter, 'retriedCaptureIds').clear();
-		const exp = {
-			exportId: 123,
-			exportKind: ExportKind.Video,
-			currentState: ExportState.CapturingFrames,
-			capturedFrames: 0,
-			totalCaptureFrames: 10 as number | null,
-			cancelExport: vi.fn(async () => {
-				exp.currentState = ExportState.Canceled;
-			})
-		};
-		vi.spyOn(ExportService, 'currentlyExportingProjects').mockReturnValue([
-			exp as unknown as Exportation
-		]);
-		vi.spyOn(ExportService, 'saveExports').mockResolvedValue(undefined);
-		const open = vi.spyOn(Exporter as never, 'openExportWindow').mockResolvedValue(undefined);
-		const now = vi.spyOn(performance, 'now').mockReturnValue(0);
-		const previousExports = globalState.exportations;
-		globalState.exportations = [exp as unknown as Exportation];
+		[ExportState.WaitingForRecord, false],
+		[ExportState.Initializing, true],
+		[ExportState.CreatingVideo, true],
+		[ExportState.Canceled, false],
+		[ExportState.Exported, false],
+		[ExportState.Error, false]
+	] as const)('reserves the video queue for %s only while active', (currentState, busy) => {
+		const prior = globalState.exportations;
 		try {
-			await Reflect.get(Exporter, 'processExportQueue')();
-			now.mockReturnValue(30_000);
-			await Reflect.get(Exporter, 'processExportQueue')();
-			expect(open).toHaveBeenCalledExactlyOnceWith('123');
-			expect(exp.currentState).toBe(ExportState.CapturingFrames);
-			expect(exp.totalCaptureFrames).toBeNull();
-			now.mockReturnValue(30_750);
-			await Reflect.get(Exporter, 'processExportQueue')();
-			now.mockReturnValue(150_000);
-			await Reflect.get(Exporter, 'processExportQueue')();
-			expect(exp.cancelExport).toHaveBeenCalledTimes(1);
-			exp.totalCaptureFrames = 10;
-			await Reflect.get(Exporter, 'processExportQueue')();
-			now.mockReturnValue(180_000);
-			await Reflect.get(Exporter, 'processExportQueue')();
-			expect(exp.cancelExport.mock.calls).toEqual([
-				['export_monitor', true],
-				['export_monitor', false]
-			]);
-			expect(exp.currentState).toBe(ExportState.Canceled);
-			expect(open).toHaveBeenCalledTimes(1);
+			globalState.exportations = [
+				{ exportId: 13, exportKind: ExportKind.Video, currentState } as Exportation
+			];
+			expect(Reflect.get(Exporter, 'hasActiveVideoExport')()).toBe(busy);
 		} finally {
-			globalState.exportations = previousExports;
+			globalState.exportations = prior;
 		}
 	});
 
-	it('resets the timeout when capture ends and ignores exports no longer owned', async () => {
-		Reflect.get(Exporter, 'zeroFrameCaptureStartedAt').clear();
-		const exp = {
-			exportId: 123,
+	it('advances to the next project without a capture window', async () => {
+		const prior = globalState.exportations;
+		const item = {
+			exportId: 17,
 			exportKind: ExportKind.Video,
-			currentState: ExportState.CapturingFrames,
-			capturedFrames: 0,
-			totalCaptureFrames: 10,
-			cancelExport: vi.fn()
-		};
-		const owned = vi
-			.spyOn(ExportService, 'currentlyExportingProjects')
-			.mockReturnValue([exp as unknown as Exportation]);
-		const now = vi.spyOn(performance, 'now').mockReturnValue(0);
-		await Reflect.get(Exporter, 'cancelStalledCaptures')();
-		now.mockReturnValue(20_000);
-		exp.currentState = ExportState.CreatingVideo;
-		await Reflect.get(Exporter, 'cancelStalledCaptures')();
-		exp.currentState = ExportState.CapturingFrames;
-		await Reflect.get(Exporter, 'cancelStalledCaptures')();
-		now.mockReturnValue(30_000);
-		await Reflect.get(Exporter, 'cancelStalledCaptures')();
-		expect(exp.cancelExport).not.toHaveBeenCalled();
-		owned.mockReturnValue([]);
-		now.mockReturnValue(60_000);
-		await Reflect.get(Exporter, 'cancelStalledCaptures')();
-		expect(exp.cancelExport).not.toHaveBeenCalled();
-		expect(Reflect.get(Exporter, 'zeroFrameCaptureStartedAt').size).toBe(0);
+			currentState: ExportState.WaitingForRecord
+		} as Exportation;
+		const open = vi
+			.spyOn(
+				Exporter as unknown as { openExportWindow: (id: string) => Promise<void> },
+				'openExportWindow'
+			)
+			.mockResolvedValue();
+		vi.spyOn(ExportService, 'saveExports').mockResolvedValue(undefined);
+		try {
+			globalState.exportations = [item];
+			await Reflect.get(Exporter, 'processExportQueue')();
+			await Reflect.get(Exporter, 'processExportQueue')();
+			expect(open).toHaveBeenCalledExactlyOnceWith('17');
+			expect(globalState.exportations[0].currentState).toBe(ExportState.Initializing);
+		} finally {
+			globalState.exportations = prior;
+		}
 	});
+
+	it.each([true, false])(
+		'keeps offsets, clip gain, chroma settings and the V3 visual schedule (still %s)',
+		(still) => {
+			const prior = globalState.currentProject;
+			const video = new AssetTrack(TrackType.Video);
+			const audio = new AssetTrack(TrackType.Audio);
+			const voice = new AssetClip(1000, 6000, 1);
+			voice.volumePercent = 170;
+			voice.sourceStartTime = 800;
+			audio.clips = [voice];
+			video.clips = still
+				? [new AssetClip(0, 0, 2)]
+				: [new AssetClip(0, 3000, 1), new AssetClip(3001, 6000, 1)];
+			const styles = new StylesData('global', [
+				new Category({
+					id: 'general',
+					styles: [
+						new Style({ id: 'video-clip-transition', value: 'crossfade' }),
+						new Style({ id: 'video-clip-transition-duration', value: 500 })
+					]
+				})
+			]);
+			const assets = [
+				{ id: 1, filePath: 'clip.mp4', type: AssetType.Video },
+				{ id: 2, filePath: 'image.png', type: AssetType.Image }
+			];
+			globalState.currentProject = {
+				content: {
+					timeline: new Timeline([video, audio]),
+					assets,
+					foreground: {
+						assetId: 1,
+						enabled: true,
+						color: '#00ff00',
+						values: [0.33, 0.12, 0.5, 1, 1, 0, 0]
+					},
+					getAssetById: (id: number) => assets[id - 1],
+					videoStyle: { getStylesOfTarget: () => styles }
+				}
+			} as unknown as Project;
+			try {
+				const data = nativeMedia();
+				expect(data.audios[0]).toMatchObject({ start: 1, end: 6, offset: 0.8, volume: 1.7 });
+				expect(data.front).toMatchObject({ path: 'clip.mp4', repeat: true, end: 6 });
+				expect(nativeSettings().values[0]).toEqual([0, 1, 0, 0.33]);
+				if (still) expect(data.videos[0]).toMatchObject({ start: 0, end: 6, image: true });
+				else expect(data.videos[1].start).toBe(2.501);
+			} finally {
+				globalState.currentProject = prior;
+			}
+		}
+	);
 });
 
 describe('YouTube chapter formatting', () => {

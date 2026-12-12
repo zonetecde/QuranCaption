@@ -588,6 +588,16 @@ const fr = {
 			'Êtes-vous sûr de vouloir supprimer le batch « {name} » ? Ses {count} projet(s) seront également supprimés définitivement.'
 	},
 	editor: {
+		nativePreview: {
+			back: 'Fond',
+			front: 'Premier plan',
+			key: 'Incrustation',
+			tolerance: 'Tolérance',
+			softness: 'Douceur',
+			spill: 'Reflets verts',
+			opacity: 'Opacité',
+			scale: 'Échelle',
+		},
 		recitationIntro: {
 			button: 'Ajouter istiʿādha / basmala',
 			title: 'Introduction de la récitation',
@@ -2682,6 +2692,7 @@ const fr = {
 		customClipsLabel: 'Clips personnalisés',
 		noCustomClipsInProject: 'Aucun clip personnalisé dans le projet',
 		deletePresetTitle: 'Supprimer le preset',
+		unsupportedCss: 'Certains styles CSS ne sont pas pris en charge dans ce champ.',
 		translationWbwMissingMappingInfo:
 			'Les styles mot par mot des traductions nécessitent au moins un mapping WBW dans l’éditeur de traductions.',
 		wbwMissingInfo:

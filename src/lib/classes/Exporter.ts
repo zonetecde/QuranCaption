@@ -1,6 +1,6 @@
 import { globalState } from '$lib/runes/main.svelte';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { LogicalPosition } from '@tauri-apps/api/dpi';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { AssetClip, PredefinedSubtitleClip, SubtitleClip } from './Clip.svelte';
 import SubtitleFileContentGenerator from './misc/SubtitleFileContentGenerator';
 import { Quran } from './Quran';
@@ -8,8 +8,8 @@ import { Utilities } from './misc/Utilities';
 import ExportService from '$lib/services/ExportService';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
-import { dirname, join } from '@tauri-apps/api/path';
-import { exists, readDir, remove, type DirEntry } from '@tauri-apps/plugin-fs';
+import { join } from '@tauri-apps/api/path';
+import { exists, readDir, type DirEntry } from '@tauri-apps/plugin-fs';
 import { AnalyticsService } from '$lib/services/AnalyticsService';
 import ExportFileService from '$lib/services/ExportFileService';
 import RiwayahProvider, { isNonHafsRiwayah } from '$lib/services/RiwayahProvider';
@@ -289,47 +289,7 @@ export default class Exporter {
 	private static isQueueTickRunning = false;
 	private static isExportListenerSetup = false;
 	private static readonly QUEUE_POLL_INTERVAL_MS = 750;
-	private static zeroFrameCaptureStartedAt = new Map<number, number>();
-	private static retriedCaptureIds = new Set<number>();
-
-	/**
-	 * Retries stalled captures once after planning, then cancels after another 30 seconds without frames.
-	 * @returns {Promise<void>} Resolves after stalled exports are requeued or canceled and saved.
-	 */
-	private static async cancelStalledCaptures(): Promise<void> {
-		const stalledCandidates = ExportService.currentlyExportingProjects().filter(
-			(exp) =>
-				exp.exportKind === ExportKind.Video &&
-				exp.currentState === ExportState.CapturingFrames &&
-				(exp.totalCaptureFrames ?? 0) > 0 &&
-				exp.capturedFrames === 0
-		);
-		for (const exportId of Exporter.zeroFrameCaptureStartedAt.keys()) {
-			if (!stalledCandidates.some((exp) => exp.exportId === exportId)) {
-				Exporter.zeroFrameCaptureStartedAt.delete(exportId);
-			}
-		}
-		for (const exp of stalledCandidates) {
-			const startedAt = Exporter.zeroFrameCaptureStartedAt.get(exp.exportId);
-			if (startedAt === undefined) {
-				Exporter.zeroFrameCaptureStartedAt.set(exp.exportId, performance.now());
-			} else if (performance.now() - startedAt >= 30_000) {
-				const shouldRetry = !Exporter.retriedCaptureIds.has(exp.exportId);
-				await exp.cancelExport('export_monitor', shouldRetry);
-				Exporter.zeroFrameCaptureStartedAt.delete(exp.exportId);
-				if (shouldRetry) {
-					Exporter.retriedCaptureIds.add(exp.exportId);
-					exp.currentState = ExportState.WaitingForRecord;
-				}
-				await ExportService.saveExports();
-			}
-		}
-	}
-
-	/**
-	 * Ensure that background workers are started for exporting.
-	 * @returns {void}
-	 */
+	/** Lance la file de composition partagée par les exports unitaires et par lots. @returns {void} */
 	private static ensureBackgroundWorkersStarted() {
 		if (!Exporter.isExportListenerSetup) {
 			ExportService.setupListener();
@@ -382,13 +342,12 @@ export default class Exporter {
 		let nextExport: Exportation | undefined;
 
 		try {
-			await Exporter.cancelStalledCaptures();
 			if (Exporter.hasActiveVideoExport()) return;
 
 			nextExport = Exporter.getNextPendingVideoExport();
 			if (!nextExport) return;
 
-			nextExport.currentState = ExportState.CapturingFrames;
+			nextExport.currentState = ExportState.Initializing;
 			nextExport.percentageProgress = 0;
 			nextExport.currentTreatedTime = 0;
 			nextExport.capturedFrames = 0;
@@ -398,12 +357,12 @@ export default class Exporter {
 			await Exporter.openExportWindow(nextExport.exportId.toString());
 		} catch (error) {
 			console.error('Unable to start next pending export:', error);
-			if (nextExport && nextExport.currentState === ExportState.CapturingFrames) {
+			if (nextExport && nextExport.currentState === ExportState.Initializing) {
 				nextExport.currentState = ExportState.Error;
 				nextExport.percentageProgress = 100;
 				nextExport.errorLog = String(error);
 				nextExport.trackAnalyticsTerminal(ExportState.Error, {
-					failureStage: ExportState.CapturingFrames
+					failureStage: ExportState.Initializing
 				});
 				await ExportService.saveExports();
 			}
@@ -413,51 +372,29 @@ export default class Exporter {
 	}
 
 	private static async openExportWindow(exportId: string, mode?: 'images') {
-		const exportation = ExportService.findExportById(Number(exportId));
-		const cacheFolder =
-			mode !== 'images' && exportation
-				? await ExportService.getVideoCacheFolder(
-						await dirname(exportation.finalFilePath),
-						exportId
-					)
-				: undefined;
-		// Créer une fenêtre Tauri avec la bonne taille
 		const w = new WebviewWindow(exportId, {
-			center: false,
-			decorations: false,
-			visible: true,
+			visible: false,
 			focus: false,
 			skipTaskbar: true,
-			preventOverflow: false,
-			x: -10000,
-			y: -10000,
 			backgroundThrottling: 'disabled' as BackgroundThrottlingPolicy,
 			alwaysOnTop: false,
 			alwaysOnBottom: true,
 			title: 'QC - ' + exportId,
-			url: '/exporter?' + new URLSearchParams({ id: exportId, ...(mode ? { mode } : {}) }) // Met en paramètre l'ID de l'export pour que l'exportateur puisse le récupérer
+			url:
+				'/exporter?' +
+				new URLSearchParams({
+					owner: getCurrentWindow().label,
+					id: exportId,
+					...(mode ? { mode } : {})
+				}) // Met en paramètre l'ID de l'export pour que l'exportateur puisse le récupérer
 		});
 
-		w.once('tauri://created', async () => {
-			try {
-				await w.setPosition(new LogicalPosition(-10000, -10000));
-			} catch (error) {
-				console.warn('Unable to move export window off-screen:', error);
-			}
-		});
-
-		// listen  to close
-		w.listen('tauri://close-requested', async () => {
-			try {
-				// Supprime le dossier temporaire des images
-				if (cacheFolder && (await exists(cacheFolder))) {
-					await remove(cacheFolder, { recursive: true });
-				}
-			} catch (error) {
-				console.error('Error removing temporary images folder:', error);
-			} finally {
-				// ferme la fenêtre
-				await w.destroy();
+		w.once('tauri://error', async (e) => {
+			const item = ExportService.findExportById(Number(exportId));
+			if (item) {
+				item.currentState = ExportState.Error;
+				item.errorLog = String(e.payload);
+				await ExportService.saveExports();
 			}
 		});
 	}
@@ -1082,7 +1019,8 @@ export default class Exporter {
 		const exportFileName =
 			globalState.currentProject!.detail.generateExportFileName() + '.' + videoExtension;
 		const exportFilePath = await join(await ExportService.getExportFolder(), exportFileName);
-		if (await exists(exportFilePath)) {
+		const allowOverwrite = await exists(exportFilePath);
+		if (allowOverwrite) {
 			const confirmOverwrite = await ModalManager.confirmModal(
 				get(LL).export.overwriteExistingVideo(),
 				true
@@ -1111,6 +1049,7 @@ export default class Exporter {
 
 		// Ajoute à la liste des exports en cours
 		await ExportService.addExport(project, shouldQueue ? 'recording' : 'stable', {
+			allowOverwrite,
 			sourceProjectId: sourceProject.detail.id
 		});
 

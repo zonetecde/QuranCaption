@@ -591,6 +591,16 @@ const de = {
 			'Möchten Sie den Batch „{name}“ wirklich löschen? Seine {count} Projekte werden ebenfalls dauerhaft gelöscht.'
 	},
 	editor: {
+		nativePreview: {
+			back: 'Hintergrund',
+			front: 'Vordergrund',
+			key: 'Farbschlüssel',
+			tolerance: 'Toleranz',
+			softness: 'Weichheit',
+			spill: 'Grünstich',
+			opacity: 'Deckkraft',
+			scale: 'Größe',
+		},
 		recitationIntro: {
 			button: 'Istiʿādha / Basmala hinzufügen',
 			title: 'Einleitung der Rezitation',
@@ -2661,6 +2671,7 @@ const de = {
 		customClipsLabel: 'Benutzerdefinierte Clips',
 		noCustomClipsInProject: 'Keine benutzerdefinierten Clips im Projekt',
 		deletePresetTitle: 'Voreinstellung löschen',
+		unsupportedCss: 'Einige CSS-Stile werden in diesem Feld nicht unterstützt.',
 		translationWbwMissingMappingInfo:
 			'Wort-für-Wort-Stile für Übersetzungen benötigen mindestens eine WBW-Zuordnung im Übersetzungseditor.',
 		wbwMissingInfo:

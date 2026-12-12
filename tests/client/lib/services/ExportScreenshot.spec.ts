@@ -3,9 +3,9 @@ import { domToBlob } from 'modern-screenshot';
 import {
 	captureExportOverlayBlob,
 	releaseExportScreenshotContext
-} from '../../../../src/routes/exporter/ExportScreenshot';
-import { captureMacOsOverlayPngBytes } from '../../../../src/routes/exporter/MacOSExport';
-import { ExportOverlayInspector } from '../../../../src/routes/exporter/ExportOverlayInspector';
+} from '../../../fixtures/v3/ExportScreenshot';
+import { captureMacOsOverlayPngBytes } from '../../../fixtures/v3/MacOSExport';
+import { ExportOverlayInspector } from '../../../fixtures/v3/ExportOverlayInspector';
 import { getSystemFontSubsetDataUrl } from '$lib/services/SystemFontSubset';
 import {
 	getRiwayahFontFamily,

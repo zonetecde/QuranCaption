@@ -990,28 +990,32 @@ export class VerseTranslation extends Translation {
 
 	getFormattedTextParts(
 		edition: string,
-		subtitle: SubtitleClip
+		subtitle: SubtitleClip,
+		time?: number
 	): { prefix: string; text: string; suffix: string } {
 		const text = super.getText();
-		const position = globalState.getStyle(edition, 'verse-number-position').value;
+		const styles = globalState.getVideoStyle.getStylesOfTarget(edition);
+        /** Résout les numéros à l'instant de la vidéo. @param {Parameters<typeof styles.getEffectiveValue>[0]} id Propriété. @returns {unknown} Valeur V3. */
+        const value = (id: Parameters<typeof styles.getEffectiveValue>[0]) => time === undefined ? globalState.getStyle(edition, id).value : styles.getEffectiveValue(id, subtitle.id, time);
+        const position = value('verse-number-position');
 
 		if (
 			((subtitle.startWordIndex === 0 && position === 'before') ||
 				(subtitle.isLastWordsOfVerse && position === 'after')) &&
-			globalState.getStyle(edition, 'show-verse-number').value
+			value('show-verse-number')
 		) {
 			const numeralSystem = String(
-				globalState.getStyle(edition, 'verse-number-numeral-system')?.value ?? 'Western Arabic'
+				value('verse-number-numeral-system') ?? 'Western Arabic'
 			);
 			const displayVerseNumber = subtitle.getTranslationVerseNumber(
-				position === 'after' ? 'after' : 'before'
+				position === 'after' ? 'after' : 'before', time
 			);
 			if (displayVerseNumber === null || displayVerseNumber === undefined) {
 				return { prefix: '', text, suffix: '' };
 			}
 			const verseNumber = formatVerseNumberNumerals(displayVerseNumber, numeralSystem);
 			const format = resolveQuranTextTags(
-				String(globalState.getStyle(edition, 'verse-number-format').value),
+				String(value('verse-number-format')),
 				{ number: verseNumber }
 			);
 

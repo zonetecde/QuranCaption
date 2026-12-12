@@ -515,19 +515,6 @@
 	}
 
 	/**
-	 * Normalise et sauvegarde le nombre de WebViews utilisees pour capturer les frames.
-	 * @returns {Promise<void>}
-	 */
-	async function saveParallelCaptureWorkers(): Promise<void> {
-		if (!globalState.settings) return;
-		globalState.settings.exportSettings.parallelCaptureWorkers = Math.max(
-			1,
-			Math.min(8, Math.round(globalState.settings.exportSettings.parallelCaptureWorkers || 4))
-		);
-		await Settings.save();
-	}
-
-	/**
 	 * Sauvegarde le profil de performance global de l'export video.
 	 * @param {PerformanceProfile} profile Profil selectionne.
 	 * @returns {Promise<void>}
@@ -1207,28 +1194,6 @@
 					</div>
 
 					{#if globalState.settings}
-						<div class="mb-4 rounded-lg border border-color bg-secondary p-4">
-							<label
-								class="block text-sm font-medium text-primary mb-2"
-								for="parallel-capture-workers"
-							>
-								{$LL.export.parallelCaptureWorkers()}
-							</label>
-							<input
-								id="parallel-capture-workers"
-								type="number"
-								min="1"
-								max="8"
-								step="1"
-								class="input w-full h-10"
-								bind:value={globalState.settings.exportSettings.parallelCaptureWorkers}
-								onchange={saveParallelCaptureWorkers}
-							/>
-							<p class="text-xs text-thirdly mt-2">
-								{$LL.export.parallelCaptureWorkersDescription()}
-							</p>
-						</div>
-
 						<div class="mb-4 rounded-lg border border-color bg-secondary p-4">
 							<label class="block text-sm font-medium text-primary mb-2" for="video-codec">
 								{$LL.export.videoCodec()}

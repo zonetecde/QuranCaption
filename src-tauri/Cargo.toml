@@ -56,3 +56,56 @@ sysinfo = "0.30"
 
 [target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
 tauri-plugin-updater = "2"
+
+[features]
+default = ["native-preview"]
+native-preview = ["dep:flate2", "dep:rustybuzz", "dep:tiny-skia", "dep:resvg", "dep:woff2-patched", "dep:wgpu", "dep:pollster", "dep:bytemuck", "dep:windows-sys"]
+
+[dependencies.wgpu]
+version = "26.0.1"
+optional = true
+default-features = false
+features = ["std", "wgsl", "vulkan", "dx12"]
+
+[dependencies.pollster]
+version = "0.4"
+optional = true
+
+[dependencies.flate2]
+version = "1"
+optional = true
+
+[dependencies.rustybuzz]
+version = "0.20"
+optional = true
+
+[dependencies.tiny-skia]
+version = "0.11"
+default-features = false
+features = ["std", "simd"]
+optional = true
+
+[dependencies.resvg]
+version = "0.45"
+default-features = false
+optional = true
+
+[dependencies.woff2-patched]
+version = "0.4"
+optional = true
+
+[dependencies.bytemuck]
+version = "1"
+optional = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", optional = true, features = ["Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi"] }
+
+[profile.dev.package.tiny-skia]
+opt-level = 3
+
+[profile.dev.package.rustybuzz]
+opt-level = 3
+
+[profile.dev.package.woff2-patched]
+opt-level = 3

@@ -3,10 +3,9 @@ import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import Settings from '$lib/classes/Settings.svelte';
 
-const timeline = readFileSync(
-	resolve('src/lib/components/projectEditor/timeline/Timeline.svelte'),
-	'utf8'
-);
+const timeline = ['timelineActions.ts', 'timelineShortcuts.ts']
+	.map((name) => readFileSync(resolve('src/lib/components/projectEditor/timeline', name), 'utf8'))
+	.join('\n');
 
 describe('quick timeline editor shortcuts', () => {
 	test('provides four disabled shortcuts by default', () => {

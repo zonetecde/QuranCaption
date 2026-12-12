@@ -756,6 +756,16 @@
 		max-width: 100%;
 	}
 
+	@media (orientation: landscape) and (height < 470px) {
+		.compact .words-content {
+			font-size: 1.55rem;
+			line-height: 1.65;
+		}
+		.compact .words-content .word-button {
+			padding-block: 0;
+			border-width: 1px;
+		}
+	}
 	.words-content.playback-controls-expanded {
 		padding-bottom: 9rem;
 	}

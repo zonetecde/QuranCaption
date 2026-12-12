@@ -123,7 +123,7 @@
 		? undefined
 		: globalState.settings!.persistentUiState.projectEditorLayout.upperSectionHeight + '%'}
 >
-	<div class="w-full h-full flex flex-col" class:p-4={!compact} class:p-1={compact}>
+	<div class="w-full h-full flex flex-col" class:compact class:p-4={!compact} class:p-1={compact}>
 		<div class="flex shrink-0 items-center" class:mb-4={!compact} class:mb-1={compact}>
 			{#if compact}
 				<button
@@ -446,7 +446,7 @@
 {#if compact && presetPickerOpen}
 	<div class="modal-wrapper">
 		<div
-			class="h-80 w-full pt-2 bg-primary rounded-t-xl"
+			class="preset-sheet w-full pt-2 bg-primary rounded-t-xl"
 			use:modalSheet={() => (presetPickerOpen = false)}
 		>
 			{@render presetPicker()}
@@ -461,6 +461,23 @@
 {/if}
 
 <style>
+	.preset-sheet {
+		height: min(100%, 22rem) !important;
+	}
+	/* En paysage court, les outils occupent le côté pour laisser au moins une ligne de texte. */
+	@media (orientation: landscape) and (height < 470px) {
+		.compact {
+			--tools-width: 88px;
+			position: relative;
+			padding-inline-end: calc(var(--tools-width) + 8px);
+		}
+	}
+	@media (orientation: landscape) and (height < 470px) and (width < 768px) {
+		.compact {
+			--tools-width: 44px;
+		}
+	}
+
 	.words-selector-container {
 		position: relative;
 	}

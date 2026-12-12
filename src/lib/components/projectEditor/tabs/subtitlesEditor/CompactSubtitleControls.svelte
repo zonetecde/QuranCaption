@@ -59,8 +59,8 @@
 	>
 {/snippet}
 
-<div class="commands shrink-0" dir="ltr">
-	<div class="status text-xs text-secondary justify-between px-1 border-b border-color">
+<div class="commands shrink-0">
+	<div dir="ltr" class="status text-xs text-secondary justify-between px-1 border-b border-color">
 		<span class="monospaced text-primary">{time}</span>
 		{#if wbw.active}
 			<span class="text-accent font-bold"
@@ -80,7 +80,7 @@
 			{#each speeds as speed}<option value={speed}>{speed}×</option>{/each}
 		</select>
 	</div>
-	<div class="tools">
+	<div class="tools" dir="ltr">
 		{#if wbw.active}
 			{@render tool('close', $LL.editor.exit(), () => words?.exitEditing())}
 			{@render tool('first_page', labels.SET_LAST_SUBTITLE_START(), () =>
@@ -117,7 +117,7 @@
 		{/if}
 		{@render tool('more_horiz', $LL.common.actions(), () => (more = true))}
 	</div>
-	<div class="transport">
+	<div dir="ltr" class="transport">
 		<button type="button" aria-label={labels.MOVE_BACKWARD()} onclick={() => movePlayhead(-2000)}
 			>−2s</button
 		>
@@ -282,5 +282,28 @@
 	button:active {
 		filter: brightness(1.3);
 		background: var(--bg-accent);
+	}
+	@media (orientation: landscape) and (height < 470px) {
+		.commands .tools {
+			position: absolute;
+			inset-block: 4px;
+			right: 4px;
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(42px, 1fr));
+			width: var(--tools-width);
+			overflow-y: auto;
+			gap: 0;
+			align-content: space-evenly;
+			background: var(--bg-secondary);
+			border-radius: 0.5rem;
+		}
+		.commands:dir(rtl) .tools {
+			right: auto;
+			left: 4px;
+		}
+		.commands .tools button {
+			min-height: 42px;
+			width: 100%;
+		}
 	}
 </style>

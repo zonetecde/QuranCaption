@@ -137,6 +137,9 @@ describe('Subtitles editor workflow', () => {
 		editor.pendingSplitEditNextId = clips[1].id;
 		await tick();
 		await workspace.getByText('dashboard_customize', { exact: true }).click();
+		const presets = workspace.container.querySelectorAll('.preset-button span:last-child');
+		expect(presets.length).toBe(9);
+		for (const preset of presets) expect(preset.textContent?.trim()).toBeTruthy();
 		await workspace.getByText('SILENCE', { exact: true }).click();
 		ProjectHistoryManager.ignore(() => {
 			workspace.container

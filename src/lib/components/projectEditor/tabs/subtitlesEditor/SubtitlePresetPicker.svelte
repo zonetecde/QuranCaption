@@ -25,7 +25,8 @@
 			editedSubtitle instanceof SilenceClip
 	);
 
-	const presets: Array<{ label: SpecialPreset; icon: string; action: string }> = [
+	const actions = $derived($LL.settings.shortcutAction);
+	const presets: Array<{ label: SpecialPreset; icon: string; action: keyof typeof actions }> = [
 		{ label: 'Silence', icon: 'volume_off', action: 'ADD_SILENCE' },
 		{ label: "Isti'adha", icon: 'self_improvement', action: 'ADD_ISTIADHAH' },
 		{ label: 'Basmala', icon: 'spa', action: 'ADD_BASMALA' },
@@ -158,11 +159,7 @@
 			>
 				<span class="material-icons">{preset.icon}</span>
 				<span>
-					{preset.label === 'Silence'
-						? $LL.editor.silenceLabel()
-						: ($LL.settings.shortcutAction as unknown as Record<string, () => string>)[
-								preset.action
-							]?.()}
+					{preset.label === 'Silence' ? $LL.editor.silenceLabel() : actions[preset.action]()}
 				</span>
 			</button>
 		{/each}

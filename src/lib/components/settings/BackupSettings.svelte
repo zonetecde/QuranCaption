@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isAndroid } from '$lib/platform/capabilities';
 	import { withSelectedFile } from '$lib/platform/files';
 	import Exporter from '$lib/classes/Exporter';
 	import ModalManager from '$lib/components/modals/ModalManager';
@@ -99,11 +100,12 @@
 		<p class="text-sm text-thirdly">
 			{$LL.settings.backupDescription()}
 		</p>
-		<div class="pt-1">
-			<button class="btn px-4 py-2 text-sm" onclick={() => void openProjectsDirectory()}>
-				{$LL.settings.openProjectsFolder()}
-			</button>
-		</div>
+		{#if !isAndroid}
+			<div class="pt-1">
+				<button class="btn px-4 py-2 text-sm" onclick={() => void openProjectsDirectory()}>
+					{$LL.settings.openProjectsFolder()}
+				</button>
+			</div>{/if}
 	</div>
 
 	<div class="grid gap-4 xl:grid-rows-2">

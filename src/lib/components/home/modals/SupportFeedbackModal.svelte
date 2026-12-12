@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { modalSheet } from '$lib/services/modalSheet.svelte';
 	import { AnalyticsService } from '$lib/services/AnalyticsService';
 	import { invoke } from '@tauri-apps/api/core';
 	import { openUrl } from '@tauri-apps/plugin-opener';
@@ -117,6 +118,7 @@
 	transition:fade
 >
 	<div
+		use:modalSheet={closeModal}
 		class="bg-secondary border-color border rounded-2xl w-[680px] max-w-full max-h-[90vh] overflow-auto shadow-2xl shadow-black flex flex-col relative"
 	>
 		<!-- Header with gradient background -->

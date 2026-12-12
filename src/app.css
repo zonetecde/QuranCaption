@@ -729,6 +729,70 @@ html[dir='rtl'] .rtl-mirror {
 	align-items: center;
 }
 
+@media (width < 64rem) {
+	.modal-wrapper {
+		top: 0;
+		height: var(--visible-height, 100dvh);
+		padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+	}
+	.modal-wrapper > :not(.compact-sheet-content) {
+		max-height: 100%;
+		overflow-y: auto;
+	}
+	.compact-scale {
+		zoom: var(--compact-scale, 1);
+	}
+}
+
+.compact-sheet-wrapper {
+	align-items: flex-end !important;
+	padding: 28px 0 0 !important;
+	background: rgb(0 0 0 / 45%);
+	height: var(--visible-height, 100dvh) !important;
+	inset-block-start: 0 !important;
+	z-index: 999 !important;
+}
+
+.compact-sheet-content {
+	display: contents;
+}
+
+.compact-sheet-panel {
+	position: relative !important;
+	inset: auto !important;
+	width: 100% !important;
+	height: 100% !important;
+	max-width: 100% !important;
+	max-height: 100% !important;
+	margin: 0 !important;
+	border-radius: 1rem 1rem 0 0 !important;
+	overflow: auto;
+	padding-bottom: env(safe-area-inset-bottom);
+	transition: transform 180ms ease-out;
+}
+
+.compact-sheet-panel::before {
+	position: absolute;
+	top: 7px;
+	left: 50%;
+	z-index: 10;
+	width: 42px;
+	height: 4px;
+	border-radius: 999px;
+	background: var(--border-color);
+	content: '';
+	transform: translateX(-50%);
+	pointer-events: none;
+}
+
+.compact-sheet-panel > :first-child {
+	touch-action: pan-x;
+}
+
+.compact-sheet-panel.is-dragging {
+	transition: none;
+}
+
 body.dimmed-modal-backdrop .modal-wrapper {
 	backdrop-filter: none;
 	background-color: rgba(0, 0, 0, 0.65);

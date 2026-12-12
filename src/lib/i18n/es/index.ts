@@ -2706,6 +2706,10 @@ const es = {
 		groupTransitions: 'Transiciones'
 	},
 	settings: {
+		userInterface: 'Interfaz de usuario',
+		editorPanelScale: 'Tamaño de la interfaz',
+		editorPanelScaleDescription:
+			'Ajusta el tamaño de los elementos de interfaz compatibles en toda la aplicación.',
 		settings: 'Configuración',
 		customizeExperience: 'Personalice su experiencia, atajos y copias de seguridad',
 		shortcuts: 'Atajos',

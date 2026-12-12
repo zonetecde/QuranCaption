@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { modalSheet } from '$lib/services/modalSheet.svelte';
 	import { AssetClip, Clip, SilenceClip, SubtitleClip } from '$lib/classes';
 	import { CustomClip } from '$lib/classes/Clip.svelte';
 	import VerseRangeSlider from '$lib/components/projectEditor/tabs/export/VerseRangeSlider.svelte';
@@ -308,6 +309,7 @@
 </script>
 
 <div
+	use:modalSheet={close}
 	class="bg-secondary border-color border rounded-2xl w-[720px] max-w-[94vw] max-h-[85vh] shadow-2xl shadow-black flex flex-col relative overflow-hidden"
 	transition:slide
 >

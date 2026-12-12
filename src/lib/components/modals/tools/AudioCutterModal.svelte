@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { modalSheet } from '$lib/services/modalSheet.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { Asset } from '$lib/classes';
 	import { AssetType } from '$lib/classes/enums';
@@ -113,6 +114,7 @@
 </script>
 
 <div
+	use:modalSheet={close}
 	class="bg-secondary w-[500px] rounded-xl shadow-2xl overflow-hidden border border-color animate-in fade-in zoom-in duration-200"
 >
 	<!-- Header -->

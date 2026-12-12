@@ -60,7 +60,7 @@
 
 {#if isVisible}
 	<div
-		class="sort-menu absolute top-full end-0 mt-2 w-[370px] bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-lg shadow-xl z-50 p-4"
+		class="sort-menu max-lg:fixed max-lg:inset-x-3 max-lg:bottom-3 max-lg:w-auto! max-lg:max-h-[70dvh] max-lg:overflow-auto lg:absolute lg:top-full lg:end-0 mt-2 w-[370px] bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-lg shadow-xl z-50 p-4"
 		transition:slide={{ duration: 200 }}
 	>
 		<!-- En-tête -->

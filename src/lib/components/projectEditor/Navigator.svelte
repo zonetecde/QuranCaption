@@ -2,7 +2,6 @@
 	import { ProjectEditorTabs } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { get } from 'svelte/store';
 	import { onMount } from 'svelte';
 	import { AnalyticsService } from '$lib/services/AnalyticsService';
 
@@ -18,20 +17,20 @@
 	let analyticsSectionActiveStartedAt: number | null = null;
 	let analyticsSectionDurationMs = 0;
 
-	let tabs = $state([
-		{ name: get(LL).status.videoEditor(), icon: 'edit', value: ProjectEditorTabs.VideoEditor },
+	const tabs = $derived([
+		{ name: $LL.status.videoEditor(), icon: 'edit', value: ProjectEditorTabs.VideoEditor },
 		{
-			name: get(LL).status.subtitlesEditor(),
+			name: $LL.status.subtitlesEditor(),
 			icon: 'subtitles',
 			value: ProjectEditorTabs.SubtitlesEditor
 		},
 		{
-			name: get(LL).status.translations(),
+			name: $LL.status.translations(),
 			icon: 'translate',
 			value: ProjectEditorTabs.Translations
 		},
-		{ name: get(LL).status.style(), icon: 'auto_fix_high', value: ProjectEditorTabs.Style },
-		{ name: get(LL).status.export(), icon: 'upload_file', value: ProjectEditorTabs.Export }
+		{ name: $LL.status.style(), icon: 'auto_fix_high', value: ProjectEditorTabs.Style },
+		{ name: $LL.status.export(), icon: 'upload_file', value: ProjectEditorTabs.Export }
 	]);
 
 	$effect(() => {
@@ -101,11 +100,13 @@
 	});
 </script>
 
-<div class="w-full h-11 flex items-center justify-center space-x-1 border-color flex-shrink-0">
+<div
+	class="w-full grid grid-cols-5 gap-1 px-2 py-1 lg:h-11 lg:flex lg:items-center lg:justify-center lg:p-0 border-color flex-shrink-0"
+>
 	{#each tabs as tab (tab.value)}
 		<button
-			class="tab-button ring-0 outline-none flex items-center gap-2 {globalState.currentProject!
-				.projectEditorState.currentTab === tab.value
+			class="tab-button ring-0 outline-none flex items-center gap-2 max-lg:flex-col max-lg:justify-center max-lg:gap-1 {globalState
+				.currentProject!.projectEditorState.currentTab === tab.value
 				? 'active'
 				: ''}"
 			type="button"
@@ -120,7 +121,9 @@
 							? 'nav-tab-export'
 							: undefined}
 		>
-			<span class="material-icons">{tab.icon}</span>{tab.name}
+			<span class="material-icons tab-icon">{tab.icon}</span><span class="tab-label"
+				>{tab.name}</span
+			>
 		</button>
 	{/each}
 </div>
@@ -146,5 +149,34 @@
 	.tab-button.active {
 		border-bottom-color: var(--accent-primary);
 		color: var(--accent-primary);
+	}
+	@media (width < 64rem) {
+		.tab-button {
+			min-width: 0;
+			min-height: 44px;
+			padding: 0.25rem 0.1rem;
+			border: 1px solid transparent;
+			border-radius: 0.85rem;
+		}
+		.tab-label {
+			overflow-wrap: anywhere;
+			max-width: 100%;
+		}
+		.tab-icon {
+			font-size: 1.2rem;
+			line-height: 1;
+		}
+
+		.tab-label {
+			font-size: 0.68rem;
+			line-height: 1.1;
+			text-align: center;
+		}
+
+		.tab-button.active {
+			border-color: color-mix(in srgb, var(--accent-primary) 30%, transparent);
+			background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
+			color: var(--accent-primary);
+		}
 	}
 </style>

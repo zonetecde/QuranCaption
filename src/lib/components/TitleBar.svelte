@@ -51,7 +51,7 @@
 	function handleClickOutside(event: Event) {
 		if (globalState.uiState.showExportMonitor) {
 			const exportButton = document.getElementById('export-button');
-			const exportMonitor = document.querySelector('[role="dialog"]');
+			const exportMonitor = document.querySelector('[aria-labelledby="export-monitor-title"]');
 
 			if (
 				exportButton &&
@@ -84,11 +84,11 @@
 <header
 	data-tauri-drag-region
 	dir="ltr"
-	class="bg-titlebar shadow-md p-2 flex items-center justify-between relative shrink-0 z-50 h-10"
+	class="bg-titlebar shadow-md p-2 flex items-center justify-between relative shrink-0 z-50 h-12 lg:h-10"
 >
 	<div class="flex items-center min-w-0 space-x-1 lg:space-x-5">
 		<button
-			class="flex shrink-0 space-x-2 cursor-pointer"
+			class="flex min-w-0 items-center space-x-2 cursor-pointer lg:shrink-0"
 			disabled={globalState.uiState.isTourActive}
 			onclick={async () => {
 				if (isBatchReviewActive()) {
@@ -109,10 +109,15 @@
 				discordService.setIdleState();
 			}}
 		>
-			<img class="text-indigo-400 w-8 pb-0.25" alt="Logo" src="favicon.png" />
+			{#if globalState.currentProject}<span class="material-icons lg:hidden!">home</span>{/if}
+			<img
+				class={['text-indigo-400 w-8 pb-0.25', globalState.currentProject && 'max-lg:hidden']}
+				alt="Logo"
+				src="favicon.png"
+			/>
 			<h1
 				class={[
-					'text-lg font-semibold text-primary pt-0.75',
+					'text-lg font-semibold text-primary pt-0.75 truncate',
 					globalState.currentProject && 'max-lg:sr-only'
 				]}
 			>

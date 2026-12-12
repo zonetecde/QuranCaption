@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { modalSheet } from '$lib/services/modalSheet.svelte';
 	import {
 		Asset,
 		AssetClip,
@@ -169,6 +170,7 @@
 </script>
 
 <div
+	use:modalSheet={close}
 	class="bg-secondary w-[560px] max-w-[calc(100vw-2rem)] rounded-xl shadow-2xl overflow-hidden border border-color"
 >
 	<div class="bg-accent-primary/10 p-6 border-b border-color flex items-start gap-3">

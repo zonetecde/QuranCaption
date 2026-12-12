@@ -1,4 +1,8 @@
 const settings = {
+	userInterface: 'User interface',
+	editorPanelScale: 'Interface size',
+	editorPanelScaleDescription:
+		'Adjust the size of supported interface elements throughout the app.',
 	settings: 'Settings',
 	customizeExperience: 'Customize your experience, shortcuts, and backups',
 	shortcuts: 'Shortcuts',

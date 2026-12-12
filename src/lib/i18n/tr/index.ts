@@ -2358,6 +2358,9 @@ const tr = {
 		groupTransitions: 'Geçişler'
 	},
 	settings: {
+		userInterface: 'Kullanıcı arayüzü',
+		editorPanelScale: 'Arayüz boyutu',
+		editorPanelScaleDescription: 'Uygulamadaki desteklenen arayüz öğelerinin boyutunu ayarlayın.',
 		settings: 'Ayarlar',
 		customizeExperience: 'Deneyiminizi, kısayollarınızı ve yedeklemelerinizi özelleştirin',
 		shortcuts: 'Kısayollar',

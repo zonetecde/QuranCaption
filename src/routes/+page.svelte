@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { display } from '$lib/runes/display.svelte';
 	import { isAndroid } from '$lib/platform/capabilities';
+	import { setupAndroidBackGuard } from '$lib/platform/android/back';
 	import ExportHost from '$lib/platform/android/ExportHost.svelte';
 	import Home from '$lib/components/home/Home.svelte';
 	import AiVideoPage from '$lib/components/aiVideo/AiVideoPage.svelte';
@@ -125,6 +126,21 @@
 	}
 
 	onMount(() => display.observeViewport());
+	onMount(() => {
+		if (isAndroid) return setupAndroidBackGuard();
+	});
+	$effect(() => {
+		const styles = document.documentElement.style;
+		styles.setProperty(
+			'--compact-scale',
+			String(1 + (globalState.settings?.persistentUiState.editorPanelScalePercent ?? -15) / 100)
+		);
+		if (display.visibleHeight) styles.setProperty('--visible-height', display.visibleHeight + 'px');
+		return () => {
+			styles.removeProperty('--compact-scale');
+			styles.removeProperty('--visible-height');
+		};
+	});
 
 	onMount(async () => {
 		// Init le gestionnaire de shortcuts

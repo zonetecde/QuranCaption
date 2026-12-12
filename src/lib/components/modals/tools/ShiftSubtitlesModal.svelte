@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { modalSheet } from '$lib/services/modalSheet.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { slide } from 'svelte/transition';
 	import toast from 'svelte-5-french-toast';
@@ -47,13 +48,16 @@
 		const success = globalState.getSubtitleTrack.shiftAllClips(offsetMs, fromMs);
 		if (success) {
 			const scope = fromMs > 0 ? ` (from ${fromMs / 1000}s onward)` : '';
-			toast.success(get(LL).tools.subtitlesShifted({ amount: shiftAmount, unit, direction, scope }));
+			toast.success(
+				get(LL).tools.subtitlesShifted({ amount: shiftAmount, unit, direction, scope })
+			);
 			close();
 		}
 	}
 </script>
 
 <div
+	use:modalSheet={close}
 	class="bg-secondary border-color border rounded-2xl w-[500px] max-w-[90vw] shadow-2xl shadow-black flex flex-col relative overflow-hidden"
 	transition:slide
 >
@@ -111,7 +115,9 @@
 
 		<!-- Amount Input -->
 		<div class="space-y-2">
-			<label for="shift-amount" class="text-sm font-medium text-primary block">{$LL.tools.shiftAmount()}</label>
+			<label for="shift-amount" class="text-sm font-medium text-primary block"
+				>{$LL.tools.shiftAmount()}</label
+			>
 			<div class="flex gap-2">
 				<input
 					id="shift-amount"

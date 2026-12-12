@@ -2712,6 +2712,10 @@ const de = {
 		groupTransitions: 'Übergänge'
 	},
 	settings: {
+		userInterface: 'Benutzeroberfläche',
+		editorPanelScale: 'Größe der Benutzeroberfläche',
+		editorPanelScaleDescription:
+			'Passt die Größe unterstützter Oberflächenelemente in der gesamten App an.',
 		settings: 'Einstellungen',
 		customizeExperience: 'Passen Sie Ihr Erlebnis, Tastenkürzel und Backups an',
 		shortcuts: 'Tastenkürzel',

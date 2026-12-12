@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { androidBackButton } from '$lib/platform/android/back';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import { globalState } from '$lib/runes/main.svelte';
 	import Exportation, { ExportKind, ExportState } from '$lib/classes/Exportation.svelte';
@@ -503,7 +504,8 @@
 
 {#if globalState.uiState.showExportMonitor}
 	<div
-		class="flex flex-col max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:max-h-[90dvh] lg:absolute lg:top-12 lg:right-4 lg:w-[650px] lg:max-h-[500px] bg-gray-900 border border-gray-700 rounded-lg shadow-2xl z-[999] overflow-hidden"
+		use:androidBackButton={() => (globalState.uiState.showExportMonitor = false)}
+		class="compact-scale flex flex-col max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:max-h-[90dvh] max-lg:pb-[env(safe-area-inset-bottom)] lg:absolute lg:top-12 lg:right-4 lg:w-[650px] lg:max-h-[500px] bg-gray-900 border border-gray-700 rounded-lg shadow-2xl z-[999] overflow-hidden"
 		role="dialog"
 		aria-labelledby="export-monitor-title"
 		transition:slide={{ duration: isAndroid ? 0 : 400 }}

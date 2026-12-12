@@ -1,4 +1,7 @@
 const settings = {
+	userInterface: 'واجهة المستخدم',
+	editorPanelScale: 'حجم الواجهة',
+	editorPanelScaleDescription: 'اضبط حجم عناصر الواجهة المدعومة في التطبيق.',
 	settings: 'الإعدادات',
 	customizeExperience: 'قم بتخصيص تجربتك، والاختصارات، والنسخ الاحتياطية',
 	shortcuts: 'الاختصارات',

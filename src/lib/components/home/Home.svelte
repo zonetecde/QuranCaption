@@ -1,4 +1,5 @@
 ﻿<script lang="ts">
+	import { display } from '$lib/runes/display.svelte';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import { withSelectedFile } from '$lib/platform/files';
 	import { fade } from 'svelte/transition';
@@ -65,11 +66,13 @@
 
 	// Pagination locale de la liste visible
 	let currentPage = $state(1);
-	let windowWidth = $state(typeof window === 'undefined' ? 1536 : window.innerWidth);
+	const compact = $derived(display.mode === 'compact');
 	let explorerSelection = $state<ExplorerSelection>(ALL_PROJECTS_SELECTION);
 	let currentSortProperty = $state<HomeSortProperty>('updatedAt');
 	let isSortAscending = $state(false);
 	let isExplorerVisible = $state(true);
+	let compactExplorerOpen = $state(false);
+	const explorerOpen = $derived(compact ? compactExplorerOpen : isExplorerVisible);
 	let homePreferencesInitialized = $state(false);
 
 	let promise: Promise<void | ProjectDetail[]> | undefined = $state(undefined);
@@ -116,7 +119,8 @@
 	 * Bascule l'affichage de l'explorateur de projets.
 	 */
 	function toggleExplorerVisibility() {
-		isExplorerVisible = !isExplorerVisible;
+		if (compact) compactExplorerOpen = !compactExplorerOpen;
+		else isExplorerVisible = !isExplorerVisible;
 	}
 
 	/**
@@ -278,6 +282,7 @@
 	 */
 	function selectExplorerNode(selection: ExplorerSelection) {
 		explorerSelection = selection;
+		compactExplorerOpen = false;
 		currentPage = 1;
 	}
 
@@ -289,9 +294,10 @@
 			return 5;
 		}
 
-		if (windowWidth >= 1536) return isExplorerVisible ? 16 : 20;
-		if (windowWidth >= 1280) return isExplorerVisible ? 15 : 20;
-		if (windowWidth >= 768) return isExplorerVisible ? 8 : 12;
+		if (compact) return 5;
+		if (display.width >= 1536) return isExplorerVisible ? 16 : 20;
+		if (display.width >= 1280) return isExplorerVisible ? 15 : 20;
+		if (display.width >= 768) return isExplorerVisible ? 8 : 12;
 		return isExplorerVisible ? 5 : 10;
 	}
 
@@ -467,19 +473,12 @@
 	});
 
 	onMount(() => {
-		function handleResize() {
-			windowWidth = window.innerWidth;
-		}
-
-		handleResize();
 		window.addEventListener('pointermove', handlePointerMove);
 		window.addEventListener('pointerup', handlePointerUp);
-		window.addEventListener('resize', handleResize);
 
 		return () => {
 			window.removeEventListener('pointermove', handlePointerMove);
 			window.removeEventListener('pointerup', handlePointerUp);
-			window.removeEventListener('resize', handleResize);
 		};
 	});
 
@@ -604,14 +603,16 @@
 	/>
 {/if}
 
-<div class="flex min-h-full flex-col overflow-auto overflow-x-hidden">
-	<div class="mb-8 mt-8 flex-grow px-4 xl:px-12 xl:mt-14">
+<div class="compact-scale flex min-h-full flex-col overflow-auto overflow-x-hidden">
+	<div class="my-5 lg:my-8 flex-grow px-4 xl:px-12 xl:mt-14">
 		<div placeholder="Upper section" class="flex gap-4 flex-wrap items-center">
 			<section>
-				<h2 class="text-4xl font-bold">{$LL.home.welcomeBack()}</h2>
+				<h2 class="text-3xl sm:text-4xl font-bold">{$LL.home.welcomeBack()}</h2>
 				<h4 class="text-secondary">{$LL.home.letsCreate()}</h4>
 			</section>
-			<section class="ms-auto flex flex-wrap gap-3 xl:gap-x-4">
+			<section
+				class="ms-auto flex flex-wrap gap-3 xl:gap-x-4 max-lg:w-full max-lg:[&>button:first-child]:flex-1"
+			>
 				<button
 					data-tour-id="new-project-button"
 					class="btn-accent btn-icon h-12 px-4 xl:px-7"
@@ -623,26 +624,34 @@
 				<!-- <button class="btn btn-icon h-12 px-4 xl:px-7">
 					<span class="material-icons-outlined me-2">auto_awesome</span> {$LL.home.aiVideo()}
 				</button> -->
-				<button class="btn btn-icon h-12 px-4 xl:px-7" onclick={importProject}>
-					<span class="material-icons-outlined me-2">file_upload</span>
-					{$LL.home.importProject()}
+				<button
+					class="btn btn-icon h-12 px-4 xl:px-7"
+					aria-label={$LL.home.importProject()}
+					onclick={importProject}
+				>
+					<span class="material-icons-outlined lg:me-2">file_upload</span>
+					<span class="max-lg:sr-only">{$LL.home.importProject()}</span>
 				</button>
-				<button class="btn btn-icon h-12 px-4 xl:px-7" onclick={newBatchButtonClick}>
-					<span class="material-icons me-2">dynamic_feed</span>
-					{$LL.batch.newBatch()}
+				<button
+					class="btn btn-icon h-12 px-4 xl:px-7"
+					aria-label={$LL.batch.newBatch()}
+					onclick={newBatchButtonClick}
+				>
+					<span class="material-icons lg:me-2">dynamic_feed</span>
+					<span class="max-lg:sr-only">{$LL.batch.newBatch()}</span>
 				</button>
 			</section>
 		</div>
 
 		<div
 			class={`mt-8 grid items-start gap-6 lg:gap-8 ${
-				isExplorerVisible
-					? 'grid-cols-1 sm:grid-cols-[minmax(150px,220px)_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)]'
+				explorerOpen
+					? 'grid-cols-1 lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)]'
 					: 'grid-cols-1'
 			}`}
 		>
-			{#if isExplorerVisible}
-				<div>
+			{#if explorerOpen}
+				<div class="max-lg:max-h-[40dvh] max-lg:overflow-auto">
 					<ProjectExplorerSidebar
 						tree={explorerTree}
 						selection={explorerSelection}
@@ -658,7 +667,7 @@
 					class="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between"
 				>
 					<div>
-						<h3 class="flex items-center gap-2 text-2xl font-semibold text-primary">
+						<h3 class="flex flex-wrap items-center gap-2 text-2xl font-semibold text-primary">
 							{#each selectionBreadcrumb as item, index (item.label + index)}
 								{#if item.target}
 									<button
@@ -687,7 +696,7 @@
 						{/if}
 					</div>
 
-					<div class="flex flex-wrap items-center gap-3 xl:justify-end">
+					<div class="flex flex-wrap items-center gap-2 lg:gap-3 xl:justify-end">
 						{#if totalPages > 1}
 							<div
 								class="flex h-10 items-center gap-1 rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] px-2 text-sm text-[var(--text-secondary)]"
@@ -719,7 +728,7 @@
 						<InputWithIcon
 							icon="search"
 							placeholder={$LL.home.searchProjects()}
-							classes="w-full md:w-64"
+							classes="max-lg:min-w-0 max-lg:flex-1 lg:w-64"
 							bind:value={globalState.uiState.searchQuery}
 						/>
 
@@ -752,11 +761,11 @@
 							class="btn btn-icon p-2 text-sm"
 							type="button"
 							onclick={toggleExplorerVisibility}
-							title={isExplorerVisible ? $LL.home.collapse() : $LL.home.expand()}
-							aria-label={isExplorerVisible ? $LL.home.collapse() : $LL.home.expand()}
+							title={explorerOpen ? $LL.home.collapse() : $LL.home.expand()}
+							aria-label={explorerOpen ? $LL.home.collapse() : $LL.home.expand()}
 						>
 							<span class="material-icons-outlined">
-								{isExplorerVisible ? 'menu_open' : 'menu'}
+								{explorerOpen ? 'menu_open' : 'menu'}
 							</span>
 						</button>
 
@@ -825,7 +834,7 @@
 							class={'mt-4 ' +
 								((globalState.settings?.persistentUiState.projectCardView ?? 'grid') === 'list'
 									? 'grid grid-cols-1 gap-3'
-									: isExplorerVisible
+									: explorerOpen
 										? 'grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4'
 										: 'grid grid-cols-1 sm:grid-cols-2 gap-5 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5')}
 						>
@@ -835,7 +844,7 @@
 								{:else}
 									<ProjectDetailCard
 										projectDetail={card.detail}
-										draggable={true}
+										draggable={explorerOpen}
 										isActiveDrag={draggingProjectId === card.detail.id}
 										onProjectDragStart={startProjectDrag}
 										onProjectDragEnd={clearDragState}

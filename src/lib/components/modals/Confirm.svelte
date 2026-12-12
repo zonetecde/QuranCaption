@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { androidBackButton } from '$lib/platform/android/back';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { slide } from 'svelte/transition';
 
@@ -14,6 +15,7 @@
 </script>
 
 <div
+	use:androidBackButton={() => resolve(false)}
 	class="bg-secondary border border-color rounded-2xl w-[500px] max-w-[90vw] p-6 shadow-2xl shadow-black/50
 	       flex flex-col relative backdrop-blur-sm"
 	transition:slide
@@ -23,7 +25,9 @@
 		<div class="flex items-center justify-center w-10 h-10 bg-accent rounded-full">
 			<span class="material-icons text-lg text-accent">help_outline</span>
 		</div>
-		<h2 class="text-lg font-semibold text-primary">{!yesNo ? $LL.common.confirmation() : $LL.common.question()}</h2>
+		<h2 class="text-lg font-semibold text-primary">
+			{!yesNo ? $LL.common.confirmation() : $LL.common.question()}
+		</h2>
 	</div>
 
 	<!-- Divider -->

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { display } from '$lib/runes/display.svelte';
+	import { modalSheet } from '$lib/services/modalSheet.svelte';
 	import { ProjectDetail, Utilities } from '$lib/classes';
 	import {
 		getProjectVideoDimensions,
@@ -93,6 +95,7 @@
 		if (value === ADD_CATEGORY_VALUE) {
 			(event.currentTarget as HTMLSelectElement).value = projectType;
 			globalState.uiState.settingsTab = SettingsTab.DEFAULT_VALUES;
+			globalState.uiState.openSettingsSectionDirectly = true;
 			globalState.uiState.isSettingsOpen = true;
 			return;
 		}
@@ -132,21 +135,22 @@
 </script>
 
 <div
+	use:modalSheet={close}
 	data-tour-id="create-project-modal"
 	class="bg-secondary border-color border rounded-2xl w-[700px] max-h-[90vh] shadow-2xl shadow-black flex flex-col relative"
 >
 	<div
-		class="bg-gradient-to-r from-accent to-bg-accent rounded-t-2xl px-6 py-6 border-b border-color"
+		class="bg-gradient-to-r from-accent to-bg-accent rounded-t-2xl p-4 lg:p-6 border-b border-color"
 	>
 		<div class="flex items-center justify-between">
 			<div class="flex items-center gap-4">
 				<div
-					class="w-12 h-12 bg-accent-primary rounded-full flex items-center justify-center shadow-lg"
+					class="shrink-0 size-10 lg:size-12 bg-accent-primary rounded-full flex items-center justify-center shadow-lg"
 				>
 					<span class="material-icons text-black text-xl">add_circle</span>
 				</div>
 				<div>
-					<h2 class="text-2xl font-bold text-primary">{$LL.home.createNewProject()}</h2>
+					<h2 class="text-xl lg:text-2xl font-bold text-primary">{$LL.home.createNewProject()}</h2>
 					<p class="text-sm text-thirdly">{$LL.home.startYourProject()}</p>
 				</div>
 			</div>
@@ -163,7 +167,7 @@
 		</div>
 	</div>
 	<!-- Content -->
-	<div class="p-8 space-y-6 overflow-y-auto">
+	<div class="min-h-0 flex-1 p-4 lg:p-8 space-y-5 lg:space-y-6 overflow-y-auto">
 		<!-- Project Name Field -->
 		<div class="space-y-2">
 			<label for="name" class="flex items-center gap-2 text-sm font-semibold text-primary">
@@ -176,7 +180,7 @@
 					name="name"
 					type="text"
 					maxlength={ProjectDetail.NAME_MAX_LENGTH}
-					class="w-full"
+					class="w-full pe-20"
 					placeholder={$LL.home.taraweehExample()}
 					autocomplete="off"
 					onkeydown={(event) => {
@@ -196,6 +200,7 @@
 		<div data-tour-hide-tooltip-on-focus style="position: relative; z-index: 1000;">
 			<AutocompleteInput
 				bind:value={reciter}
+				showEverything={display.mode === 'compact'}
 				suggestions={RecitersManager.getRecitersWithCustomOnes()}
 				placeholder={$LL.home.searchReciters()}
 				maxlength={ProjectDetail.RECITER_MAX_LENGTH}
@@ -208,7 +213,7 @@
 		<div data-tour-id="create-project-tour-anchor" aria-hidden="true"></div>
 
 		<div class="space-y-3 rounded-xl border border-color bg-bg-secondary p-3">
-			<div class="flex items-center justify-between gap-3">
+			<div class="flex flex-wrap items-center justify-between gap-3">
 				<div class="flex items-center gap-2 text-sm font-semibold text-primary">
 					<span class="material-icons text-accent-primary text-base">screen_rotation</span>
 					{$LL.export.videoQualityOrientation()}
@@ -218,7 +223,7 @@
 				</p>
 			</div>
 
-			<div class="grid grid-cols-4 gap-2">
+			<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
 				{#each videoFormats as format (format.value)}
 					<button
 						type="button"
@@ -243,7 +248,7 @@
 						bind:value={customVideoDimensions.width}
 						min="256"
 						max="7680"
-						class="w-full"
+						class="w-full pe-20"
 					/>
 					<span class="text-thirdly">×</span>
 					<input
@@ -251,13 +256,13 @@
 						bind:value={customVideoDimensions.height}
 						min="144"
 						max="4320"
-						class="w-full"
+						class="w-full pe-20"
 					/>
 				</div>
 			{:else}
 				<div class="space-y-1.5">
 					<p class="text-xs font-medium text-thirdly">{$LL.export.quality()}</p>
-					<div class="grid grid-cols-4 gap-2">
+					<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
 						{#each videoQualities as quality (quality.value)}
 							<button
 								type="button"
@@ -303,14 +308,14 @@
 	</div>
 
 	<!-- Footer -->
-	<div class="border-t border-color bg-primary px-8 py-6 rounded-b-2xl">
+	<div class="border-t border-color bg-primary px-4 py-3 lg:px-8 lg:py-6 rounded-b-2xl">
 		<div class="flex items-center justify-between">
-			<div class="flex items-center gap-2 text-sm text-thirdly">
+			<div class="hidden lg:flex items-center gap-2 text-sm text-thirdly">
 				<span class="material-icons text-accent-secondary">info</span>
 				<span>{$LL.home.fillInDetails()}</span>
 			</div>
 
-			<div class="flex gap-3">
+			<div class="flex flex-wrap gap-2 lg:gap-3 max-lg:[&>button]:px-3">
 				<button
 					class="px-6 py-2.5 font-medium text-primary border border-color rounded-lg hover:bg-accent hover:border-accent-primary transition-all duration-200 cursor-pointer"
 					onclick={close}
@@ -358,11 +363,11 @@
 		backdrop-filter: blur(4px);
 	}
 
-	/* Modal entrance animation */
-	div[class*='bg-secondary border-color'] {
-		animation: modalSlideIn 0.3s ease-out;
+	@media (width >= 64rem) {
+		div[class*='bg-secondary border-color'] {
+			animation: modalSlideIn 0.3s ease-out;
+		}
 	}
-
 	@keyframes modalSlideIn {
 		from {
 			opacity: 0;

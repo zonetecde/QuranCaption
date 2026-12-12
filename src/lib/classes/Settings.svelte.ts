@@ -888,6 +888,7 @@ export default class Settings extends SerializableBase {
 }
 
 export enum SettingsTab {
+	USER_INTERFACE = 'user-interface',
 	SHORTCUTS = 'shortcuts',
 	THEME = 'theme',
 	NOTIFICATIONS = 'notifications',

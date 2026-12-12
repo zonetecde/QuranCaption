@@ -1,4 +1,5 @@
 ﻿<script lang="ts">
+	import { modalSheet } from '$lib/services/modalSheet.svelte';
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
 	import MarkdownIt from 'markdown-it';
@@ -6,7 +7,11 @@
 	import { slide } from 'svelte/transition';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import { capabilities } from '$lib/platform/capabilities';
-	import { VersionService, releasePrefix, type UpdateInfo } from '$lib/services/VersionService.svelte';
+	import {
+		VersionService,
+		releasePrefix,
+		type UpdateInfo
+	} from '$lib/services/VersionService.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 
@@ -243,6 +248,9 @@
 </script>
 
 <div
+	use:modalSheet={() => {
+		if (!isUpdating) dismissModal();
+	}}
 	class="bg-secondary border-color border rounded-2xl w-[600px] max-w-[90vw] h-[500px] shadow-2xl shadow-black flex flex-col relative"
 	transition:slide
 >

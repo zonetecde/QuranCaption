@@ -496,6 +496,10 @@ const id = {
 	},
 	settings: {
 		...baseEn.settings,
+		userInterface: 'Antarmuka pengguna',
+		editorPanelScale: 'Ukuran antarmuka',
+		editorPanelScaleDescription:
+			'Sesuaikan ukuran elemen antarmuka yang didukung di seluruh aplikasi.',
 		settings: 'Pengaturan',
 		customizeExperience: 'Atur pengalaman, shortcut, dan backup kamu',
 		shortcuts: 'Pintasan',

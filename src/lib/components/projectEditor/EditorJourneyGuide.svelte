@@ -319,4 +319,35 @@
 			display: none;
 		}
 	}
+	@media (width < 64rem) {
+		.journey-guide {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 0.25rem;
+			padding: 0.5rem 2.5rem 0.5rem 0.75rem;
+		}
+		.journey-steps,
+		.journey-icon {
+			display: none;
+		}
+		.journey-intro > div:last-child {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 0.5rem;
+			align-items: center;
+		}
+		.journey-current {
+			display: flex;
+		}
+		.current-label {
+			display: none;
+		}
+		.current-description {
+			white-space: normal;
+		}
+	}
+	@media (width < 64rem) and (height < 32rem) {
+		.journey-intro {
+			display: none;
+		}
+	}
 </style>

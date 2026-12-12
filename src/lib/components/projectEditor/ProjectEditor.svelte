@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import { display } from '$lib/runes/display.svelte';
 	import Navigator from './Navigator.svelte';
 	import ProjectSearchOverlay from './ProjectSearchOverlay.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
@@ -326,14 +327,21 @@
 			document.removeEventListener('visibilitychange', handleEditingSessionVisibilityChange);
 		};
 	});
+	const showGuide = $derived(
+		!globalState.currentProject!.projectEditorState.onboardingGuideDismissed &&
+			globalState.settings?.persistentUiState.showFirstVideoGuide !== false
+	);
 </script>
 
 <div class="flex flex-col h-full bg-secondary min-h-0 overflow-hidden">
-	{#if !globalState.currentProject!.projectEditorState.onboardingGuideDismissed && globalState.settings?.persistentUiState.showFirstVideoGuide !== false}
-		<EditorJourneyGuide />
-	{:else}
-		<Navigator />
-	{/if}
+	<div class="shrink-0 max-lg:order-last max-lg:border-t max-lg:border-color max-lg:bg-primary">
+		{#if showGuide}
+			<EditorJourneyGuide />
+		{/if}
+		{#if !showGuide || display.mode === 'compact'}
+			<Navigator />
+		{/if}
+	</div>
 
 	{#if globalState.currentProject!.projectEditorState.currentTab === ProjectEditorTabs.VideoEditor}
 		<VideoEditor />

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { modalSheet } from '$lib/services/modalSheet.svelte';
 	import { Asset, AssetClip, AssetType } from '$lib/classes';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
@@ -260,6 +261,7 @@
 </script>
 
 <div
+	use:modalSheet={close}
 	class="bg-secondary w-[620px] max-w-[calc(100vw-2rem)] max-h-[90vh] rounded-xl shadow-2xl overflow-hidden border border-color animate-in fade-in zoom-in duration-200"
 >
 	<div

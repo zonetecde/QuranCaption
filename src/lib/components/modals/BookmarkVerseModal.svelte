@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { modalSheet } from '$lib/services/modalSheet.svelte';
 	import type { QuranCollection } from '$lib/types/quranAuth';
 	import { quranAuthService } from '$lib/services/QuranAuthService.svelte';
 	import toast from 'svelte-5-french-toast';
@@ -225,7 +226,10 @@
 </script>
 
 <div class="fixed inset-0 z-[120] flex items-center justify-center bg-black/55 px-4">
-	<div class="w-full max-w-2xl rounded-2xl border border-color bg-primary shadow-2xl">
+	<div
+		use:modalSheet={resolve}
+		class="w-full max-w-2xl rounded-2xl border border-color bg-primary shadow-2xl"
+	>
 		<div class="flex items-start justify-between gap-4 border-b border-color px-6 py-5">
 			<div class="space-y-1">
 				<div class="flex items-center gap-3">

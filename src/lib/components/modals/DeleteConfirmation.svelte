@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { androidBackButton } from '$lib/platform/android/back';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { slide } from 'svelte/transition';
 
@@ -16,6 +17,7 @@
 </script>
 
 <div
+	use:androidBackButton={() => resolve({ confirmed: false, deleteFile: false })}
 	class="bg-secondary border border-color rounded-2xl w-[500px] max-w-[90vw] p-6 shadow-2xl shadow-black/50
 	       flex flex-col relative backdrop-blur-sm"
 	transition:slide

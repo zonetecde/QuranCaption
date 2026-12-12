@@ -164,7 +164,7 @@ class GlobalState {
 		showVideoPreview: true,
 		// Indique si on affiche le moniteur d'exportation
 		showExportMonitor: false,
-        activeExportId: null as string | null,
+		activeExportId: null as string | null,
 		showReflectionPrompt: false,
 		isSettingsOpen: false,
 		selectedStatuses: Status.getAllStatuses(),
@@ -172,7 +172,9 @@ class GlobalState {
 		showBatches: true,
 		filteredProjects: [] as ProjectDetail[],
 		searchQuery: '',
+		openSettingsSectionDirectly: false,
 		settingsTab: 'support' as
+			| 'user-interface'
 			| 'shortcuts'
 			| 'theme'
 			| 'notifications'
@@ -305,7 +307,8 @@ class GlobalState {
 		if (!content) return [];
 		const videoStyleTimes = content.videoStyle.getAllKeyframeTimes();
 		const customTrack = content.timeline.getFirstTrack(TrackType.CustomClip) as
-			CustomTextTrack | undefined;
+			| CustomTextTrack
+			| undefined;
 		const customTimes = (customTrack?.clips as CustomClip[] | undefined)?.flatMap(
 			(clip) => clip.category?.getAllKeyframeTimes() ?? []
 		);
@@ -368,7 +371,9 @@ class GlobalState {
 
 		if (mode === 'subtitle' || mode === 'wbwTimestamp') {
 			subtitlesEditorState.editSubtitle = this.getSubtitleTrack.getClipById(clipId) as
-				SubtitleClip | PredefinedSubtitleClip | null;
+				| SubtitleClip
+				| PredefinedSubtitleClip
+				| null;
 			subtitlesEditorState.pendingSplitEditNextId = null;
 		}
 	}

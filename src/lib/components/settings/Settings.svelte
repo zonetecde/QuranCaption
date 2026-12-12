@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { modalSheet } from '$lib/services/modalSheet.svelte';
+	import { display } from '$lib/runes/display.svelte';
+	import { isAndroid } from '$lib/platform/capabilities';
 	import Settings, { SettingsTab } from '$lib/classes/Settings.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { slide } from 'svelte/transition';
@@ -157,23 +160,71 @@
 			mockText: 'rgba(255,255,255,0.1)'
 		}
 	];
+	let interfaceCopy = $derived(
+		$LL.settings as unknown as {
+			userInterface: () => string;
+			editorPanelScale: () => string;
+			editorPanelScaleDescription: () => string;
+		}
+	);
+	let menuOpen = $state(!globalState.uiState.openSettingsSectionDirectly);
+	const compact = $derived(display.mode === 'compact');
+	const sections = $derived(
+		[
+			{ name: $LL.settings.support(), tab: SettingsTab.SUPPORT, icon: 'volunteer_activism' },
+			{
+				name: interfaceCopy.userInterface(),
+				tab: SettingsTab.USER_INTERFACE,
+				icon: 'display_settings'
+			},
+			{ name: $LL.settings.shortcuts(), tab: SettingsTab.SHORTCUTS, icon: 'keyboard' },
+			{ name: $LL.settings.theme(), tab: SettingsTab.THEME, icon: 'light_mode' },
+			{ name: $LL.settings.notifications(), tab: SettingsTab.NOTIFICATIONS, icon: 'notifications' },
+			{ name: apiKeysCopy.apiKeys(), tab: SettingsTab.AI_KEY, icon: 'key' },
+			{
+				name: quranFoundationCopy.quranFoundationIntegration(),
+				tab: SettingsTab.QURAN_FOUNDATION,
+				icon: 'menu_book'
+			},
+			{ name: defaultValuesCopy.defaultValues(), tab: SettingsTab.DEFAULT_VALUES, icon: 'tune' },
+			{ name: $LL.settings.backup(), tab: SettingsTab.BACKUP, icon: 'archive' },
+			{ name: $LL.settings.contact(), tab: SettingsTab.CONTACT, icon: 'mail' },
+			{ name: $LL.settings.about(), tab: SettingsTab.ABOUT, icon: 'info' }
+		].filter(({ tab }) => {
+			if (tab === SettingsTab.USER_INTERFACE) return compact;
+			if (isAndroid && tab === SettingsTab.NOTIFICATIONS) return false;
+			return true;
+		})
+	);
 </script>
 
 <div
+	use:modalSheet={() => resolve(false)}
 	class="bg-secondary border border-color rounded-2xl w-[800px] max-w-[94vw] h-[640px] p-0 shadow-2xl shadow-black/50 flex flex-col relative overflow-hidden"
 	transition:slide
 >
 	<!-- Header -->
-	<div class="bg-secondary px-6 py-5 border-b border-color flex items-center justify-between gap-4">
+	<div
+		class="bg-secondary px-4 py-3 lg:px-6 lg:py-5 border-b border-color flex items-center justify-between gap-4"
+	>
 		<div class="flex items-center gap-4">
-			<div
-				class="w-12 h-12 bg-accent-primary rounded-full flex items-center justify-center shadow-md"
-			>
-				<span class="material-icons text-black text-xl">settings</span>
-			</div>
+			{#if compact && !menuOpen}
+				<button
+					class="flex items-center justify-center size-10 rounded-full"
+					aria-label={$LL.common.back()}
+					onclick={() => (menuOpen = true)}
+				>
+					<span class="material-icons rtl-mirror">arrow_back</span>
+				</button>
+			{:else}
+				<div
+					class="w-12 h-12 bg-accent-primary rounded-full flex items-center justify-center shadow-md"
+				>
+					<span class="material-icons text-black text-xl">settings</span>
+				</div>{/if}
 			<div>
 				<h2 class="text-xl font-semibold text-primary">{$LL.settings.settings()}</h2>
-				<p class="text-sm text-thirdly">{$LL.settings.customizeExperience()}</p>
+				<p class="hidden lg:block text-sm text-thirdly">{$LL.settings.customizeExperience()}</p>
 			</div>
 		</div>
 
@@ -187,18 +238,28 @@
 	</div>
 
 	<!-- Body -->
-	<div class="grid grid-cols-[220px_1fr] gap-0 flex-1 min-h-0">
+	<div
+		class="compact-scale grid grid-cols-1 lg:grid-cols-[220px_minmax(0,1fr)] gap-0 flex-1 min-h-0"
+	>
 		<!-- Sidebar -->
-		<div class="bg-primary border-e border-color p-3 overflow-auto flex flex-col">
+		<div
+			class:hidden={compact && !menuOpen}
+			class:flex={!compact || menuOpen}
+			class="min-h-0 bg-primary border-e border-color p-3 overflow-auto flex-col"
+		>
 			<div class="flex flex-col gap-2">
-				{#each [{ name: $LL.settings.support(), tab: SettingsTab.SUPPORT, icon: 'volunteer_activism' }, { name: $LL.settings.shortcuts(), tab: SettingsTab.SHORTCUTS, icon: 'keyboard' }, { name: $LL.settings.theme(), tab: SettingsTab.THEME, icon: 'light_mode' }, { name: $LL.settings.notifications(), tab: SettingsTab.NOTIFICATIONS, icon: 'notifications' }, { name: apiKeysCopy.apiKeys(), tab: SettingsTab.AI_KEY, icon: 'key' }, { name: quranFoundationCopy.quranFoundationIntegration(), tab: SettingsTab.QURAN_FOUNDATION, icon: 'menu_book' }, { name: defaultValuesCopy.defaultValues(), tab: SettingsTab.DEFAULT_VALUES, icon: 'tune' }, { name: $LL.settings.backup(), tab: SettingsTab.BACKUP, icon: 'archive' }, { name: $LL.settings.contact(), tab: SettingsTab.CONTACT, icon: 'mail' }, { name: $LL.settings.about(), tab: SettingsTab.ABOUT, icon: 'info' }] as setting (setting.tab)}
+				{#each sections as setting (setting.tab)}
 					<button
-						class="flex items-center gap-3 text-sm px-3 py-2 rounded-lg w-full transition-colors duration-150 justify-start"
+						class="flex items-center gap-3 text-sm px-3 py-2 max-lg:min-h-12 rounded-lg w-full transition-colors duration-150 justify-start"
 						class:selected={globalState.uiState.settingsTab === setting.tab}
-						onclick={() => (globalState.uiState.settingsTab = setting.tab)}
+						onclick={() => {
+							globalState.uiState.settingsTab = setting.tab;
+							menuOpen = false;
+						}}
 					>
 						<span class="material-icons text-accent-secondary">{setting.icon}</span>
-						<span class="text-start leading-tight">{setting.name}</span>
+						<span class="flex-1 text-start leading-tight">{setting.name}</span>
+						<span class="material-icons rtl-mirror lg:hidden! text-thirdly">chevron_right</span>
 					</button>
 				{/each}
 			</div>
@@ -208,8 +269,38 @@
 		</div>
 
 		<!-- Content -->
-		<div class="p-6 overflow-auto">
-			{#if globalState.uiState.settingsTab === SettingsTab.SHORTCUTS}
+		<div class:hidden={compact && menuOpen} class="min-h-0 p-4 lg:p-6 overflow-auto">
+			{#if globalState.uiState.settingsTab === SettingsTab.USER_INTERFACE}
+				<div class="space-y-4">
+					<h3 class="text-lg font-medium text-primary">{interfaceCopy.userInterface()}</h3>
+					<p class="text-sm text-thirdly">{interfaceCopy.editorPanelScaleDescription()}</p>
+
+					{#if globalState.settings}
+						<div class="rounded-xl border border-color bg-primary p-4 space-y-3">
+							<div class="flex items-center justify-between gap-3">
+								<label for="editor-panel-scale" class="text-sm font-medium text-primary">
+									{interfaceCopy.editorPanelScale()}
+								</label>
+								<span class="w-12 text-right font-mono text-sm text-accent-primary">
+									{globalState.settings.persistentUiState.editorPanelScalePercent > 0
+										? '+'
+										: ''}{globalState.settings.persistentUiState.editorPanelScalePercent}%
+								</span>
+							</div>
+							<input
+								id="editor-panel-scale"
+								type="range"
+								min="-60"
+								max="0"
+								step="5"
+								class="w-full accent-accent-primary"
+								bind:value={globalState.settings.persistentUiState.editorPanelScalePercent}
+								onchange={() => void Settings.save()}
+							/>
+						</div>
+					{/if}
+				</div>
+			{:else if globalState.uiState.settingsTab === SettingsTab.SHORTCUTS}
 				<ShortcutsManager />
 			{:else if globalState.uiState.settingsTab === SettingsTab.THEME}
 				<!-- Theme Selection -->
@@ -269,7 +360,7 @@
 							<p class="text-xs font-semibold uppercase tracking-wider text-thirdly">
 								{$LL.settings.dark()}
 							</p>
-							<div class="grid grid-cols-3 gap-4">
+							<div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
 								{#each darkThemes as theme (theme.id)}
 									<ThemeButton {theme} />
 								{/each}
@@ -280,7 +371,7 @@
 							<p class="text-xs font-semibold uppercase tracking-wider text-thirdly">
 								{$LL.settings.light()}
 							</p>
-							<div class="grid grid-cols-3 gap-4">
+							<div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
 								{#each lightThemes as theme (theme.id)}
 									<ThemeButton {theme} />
 								{/each}
@@ -291,7 +382,7 @@
 							<p class="text-xs font-semibold uppercase tracking-wider text-thirdly">
 								{$LL.settings.sepia()}
 							</p>
-							<div class="grid grid-cols-3 gap-4">
+							<div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
 								{#each sepiaThemes as theme (theme.id)}
 									<ThemeButton {theme} />
 								{/each}

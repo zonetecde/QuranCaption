@@ -2456,6 +2456,9 @@ const zh = {
 		groupTransitions: '过渡'
 	},
 	settings: {
+		userInterface: '用户界面',
+		editorPanelScale: '界面大小',
+		editorPanelScaleDescription: '调整整个应用中受支持界面元素的大小。',
 		settings: '设置',
 		customizeExperience: '自定义您的体验、快捷键和备份',
 		shortcuts: '快捷键',

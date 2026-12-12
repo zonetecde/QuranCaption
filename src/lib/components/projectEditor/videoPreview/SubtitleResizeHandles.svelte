@@ -26,6 +26,7 @@
 
 	let { target }: { target: string } = $props();
 
+	let pointerId: number | undefined;
 	let resizeDirection: ResizeDirection | null = $state(null);
 	let resizingContainer: HTMLElement | null = null;
 	let startX = 0;
@@ -68,7 +69,12 @@
 	 * @returns {void}
 	 */
 	function startResize(event: PointerEvent, direction: ResizeDirection): void {
-		if (event.button !== 0) return;
+		if (
+			event.button !== 0 ||
+			resizeDirection ||
+			(event.pointerType === 'touch' && !event.isPrimary)
+		)
+			return;
 		const handle = event.currentTarget as HTMLElement;
 		const subtitle = handle.closest<HTMLElement>('.subtitle');
 		const overlay = handle.closest<HTMLElement>('#overlay');
@@ -78,6 +84,7 @@
 		event.preventDefault();
 		event.stopPropagation();
 		handle.setPointerCapture(event.pointerId);
+		pointerId = event.pointerId;
 		ProjectHistoryManager.begin('resize subtitle');
 
 		const styles = globalState.getVideoStyle.getStylesOfTarget(target);
@@ -102,7 +109,7 @@
 	 * @returns {void}
 	 */
 	function resize(event: PointerEvent): void {
-		if (!resizeDirection) return;
+		if (!resizeDirection || event.pointerId !== pointerId) return;
 		if (resizeDirection.x !== 0) {
 			const width =
 				initialWidth +
@@ -123,11 +130,12 @@
 	 * @returns {void}
 	 */
 	function finishResize(event: PointerEvent): void {
-		if (!resizeDirection) return;
+		if (!resizeDirection || event.pointerId !== pointerId) return;
 		const handle = event.currentTarget as HTMLElement;
 		if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
 		if (resizingContainer) delete resizingContainer.dataset.resizingTarget;
 		resizeDirection = null;
+		pointerId = undefined;
 		resizingContainer = null;
 		ProjectHistoryManager.commit();
 		globalState.updateVideoPreviewUI();
@@ -136,7 +144,7 @@
 	onDestroy(() => {
 		if (!resizeDirection) return;
 		if (resizingContainer) delete resizingContainer.dataset.resizingTarget;
-		ProjectHistoryManager.cancel();
+		ProjectHistoryManager.commit();
 	});
 </script>
 
@@ -175,6 +183,7 @@
 		pointer-events: none;
 	}
 
+	:global(.subtitle[data-touch-selected]) .subtitle-resize-frame,
 	:global(.subtitle:hover) .subtitle-resize-frame,
 	.subtitle-resize-frame.resizing {
 		visibility: visible;

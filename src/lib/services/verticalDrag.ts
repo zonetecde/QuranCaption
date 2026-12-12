@@ -69,6 +69,12 @@ function getVisibleContentRect(element: HTMLElement): DOMRect {
 	return new DOMRect(left, top, right - left, bottom - top);
 }
 
+/**
+ * Déplace un élément de l'aperçu à la souris ou au toucher.
+ * @param {HTMLElement} node Élément rendu dans l'aperçu.
+ * @param {VerticalDragOptions} options Propriétés de position à modifier.
+ * @returns {{update:(options:VerticalDragOptions)=>void,destroy:()=>void}} Cycle de vie de l'action.
+ */
 export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 	let startY = 0;
 	let startX = 0;
@@ -168,9 +174,95 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 		} else styles.setStyle(opts.verticalStyleId, value);
 	}
 
-	function mousedown(e: MouseEvent) {
-		if (e.button !== 0) return;
-		e.preventDefault();
+	let down: PointerEvent | undefined;
+	let hold: ReturnType<typeof setTimeout> | undefined;
+	let lastTap: PointerEvent | undefined;
+	const originalTouchAction = node.style.touchAction;
+
+	/** Distingue l'appui long du déplacement et laisse la priorité aux poignées.
+	 * @param {PointerEvent} event Appui initial.
+	 * @returns {void}
+	 */
+	function press(event: PointerEvent): void {
+		if (
+			event.button !== 0 ||
+			(event.pointerType === 'touch' && !event.isPrimary) ||
+			down ||
+			(event.target instanceof Element &&
+				event.target.closest('.subtitle-resize-handle, .subtitle-resize-edge'))
+		)
+			return;
+		down = event;
+		document.addEventListener('pointermove', move);
+		document.addEventListener('pointerup', release);
+		document.addEventListener('pointercancel', release);
+		window.addEventListener('blur', finish);
+		if (event.pointerType !== 'touch') {
+			event.preventDefault();
+			begin(event);
+			return;
+		}
+		hold = setTimeout(() => {
+			finish();
+			lastTap = undefined;
+			node.dispatchEvent(
+				new MouseEvent('contextmenu', {
+					bubbles: true,
+					cancelable: true,
+					clientX: event.clientX,
+					clientY: event.clientY
+				})
+			);
+		}, 450);
+	}
+
+	/** Évite de rouvrir le menu quand Android émet son propre clic droit.
+	 * @param {MouseEvent} event Menu natif.
+	 * @returns {void}
+	 */
+	function preventNativeHold(event: MouseEvent): void {
+		if (event instanceof PointerEvent && event.pointerType === 'touch') {
+			event.preventDefault();
+			event.stopImmediatePropagation();
+		}
+	}
+
+	/** Termine le geste propriétaire ou affiche les poignées si le texte a été touché.
+	 * @param {PointerEvent} event Fin ou annulation du contact.
+	 * @returns {void}
+	 */
+	function release(event: PointerEvent): void {
+		if (event.pointerId !== down?.pointerId) return;
+		if (!dragging && event.type === 'pointerup' && event.pointerType === 'touch') {
+			node.dataset.touchSelected = 'true';
+			document.addEventListener('pointerdown', deselect, true);
+			if (
+				lastTap &&
+				event.timeStamp - lastTap.timeStamp < 350 &&
+				Math.hypot(event.clientX - lastTap.clientX, event.clientY - lastTap.clientY) < 24
+			) {
+				lastTap = undefined;
+				node.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+			} else lastTap = event;
+		} else lastTap = undefined;
+		finish();
+	}
+
+	/** Garde les poignées visibles jusqu'à un appui hors de la sélection.
+	 * @param {PointerEvent} event Nouvel appui.
+	 * @returns {void}
+	 */
+	function deselect(event: PointerEvent): void {
+		if (node.contains(event.target as Node)) return;
+		delete node.dataset.touchSelected;
+		document.removeEventListener('pointerdown', deselect, true);
+	}
+
+	/** Démarre une seule transaction à partir des coordonnées de l'appui.
+	 * @param {PointerEvent} e Appui initial.
+	 * @returns {void}
+	 */
+	function begin(e: PointerEvent): void {
 		ProjectHistoryManager.begin('drag style position');
 		startY = e.clientY;
 		startX = e.clientX;
@@ -254,14 +346,21 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 			}
 		}
 		globalState.getVideoPreviewState.showAlignmentGridWhileDragging = true;
-		document.addEventListener('mousemove', mousemove);
-		document.addEventListener('mouseup', mouseup);
 		const cls = opts.classWhileDragging || 'dragging-vertical';
 		node.classList.add(cls);
 	}
 
-	function mousemove(e: MouseEvent) {
-		if (!dragging) return;
+	/** Applique la position du pointeur dans le repère du projet.
+	 * @param {PointerEvent} e Déplacement courant.
+	 * @returns {void}
+	 */
+	function move(e: PointerEvent): void {
+		if (!down || down.pointerId !== e.pointerId) return;
+		if (!dragging) {
+			if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 6) return;
+			clearTimeout(hold);
+			begin(down);
+		}
 		globalState.getVideoPreviewState.showAlignmentGridWhileDragging = true;
 
 		// Gestion du drag vertical
@@ -395,7 +494,16 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 		scheduleSubtitleCollisionPreview();
 	}
 
-	function mouseup() {
+	/** Termine l'édition même en cas de perte du pointeur ou de changement de clip.
+	 * @returns {void}
+	 */
+	function finish(): void {
+		down = undefined;
+		clearTimeout(hold);
+		document.removeEventListener('pointermove', move);
+		document.removeEventListener('pointerup', release);
+		document.removeEventListener('pointercancel', release);
+		window.removeEventListener('blur', finish);
 		if (!dragging) return;
 		dragging = false;
 		if (
@@ -420,8 +528,6 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 		}
 		globalState.getVideoPreviewState.showAlignmentGridWhileDragging = false;
 		updateSnapGuides(null, null);
-		document.removeEventListener('mousemove', mousemove);
-		document.removeEventListener('mouseup', mouseup);
 		const cls = opts.classWhileDragging || 'dragging-vertical';
 		node.classList.remove(cls);
 		clearSubtitleCollisionPreview();
@@ -435,7 +541,9 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 	}
 
 	node.dataset.previewDraggable = 'true';
-	node.addEventListener('mousedown', mousedown);
+	node.style.touchAction = 'none';
+	node.addEventListener('pointerdown', press);
+	node.addEventListener('contextmenu', preventNativeHold, true);
 	if (!node.style.cursor) node.style.cursor = 'move';
 
 	return {
@@ -443,18 +551,13 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 			opts = newOptions;
 		},
 		destroy() {
-			globalState.getVideoPreviewState.showAlignmentGridWhileDragging = false;
-			updateSnapGuides(null, null);
+			finish();
 			delete node.dataset.previewDraggable;
-			clearSubtitleCollisionPreview();
-			if (subtitlePositionDragContainer) {
-				delete subtitlePositionDragContainer.dataset.positionDragTarget;
-				delete subtitlePositionDragContainer.dataset.positionDragCommit;
-			}
-			node.removeEventListener('mousedown', mousedown);
-			document.removeEventListener('mousemove', mousemove);
-			document.removeEventListener('mouseup', mouseup);
-			ProjectHistoryManager.cancel();
+			delete node.dataset.touchSelected;
+			node.style.touchAction = originalTouchAction;
+			document.removeEventListener('pointerdown', deselect, true);
+			node.removeEventListener('pointerdown', press);
+			node.removeEventListener('contextmenu', preventNativeHold, true);
 		}
 	};
 }

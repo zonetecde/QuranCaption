@@ -1080,10 +1080,10 @@ describe('Video overlay subtitle preview', () => {
 		});
 
 		arabicNode.dispatchEvent(
-			new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 100, clientY: 100 })
+			new PointerEvent('pointerdown', { pointerType: 'mouse', pointerId: 1, bubbles: true, button: 0, clientX: 100, clientY: 100 })
 		);
 		document.dispatchEvent(
-			new MouseEvent('mousemove', { bubbles: true, clientX: 120, clientY: 120 })
+			new PointerEvent('pointermove', { pointerType: 'mouse', pointerId: 1, bubbles: true, clientX: 120, clientY: 120 })
 		);
 		expect(subtitlesContainer.dataset.positionDragTarget).toBe('arabic');
 		expect(refreshPreview).not.toHaveBeenCalled();
@@ -1091,7 +1091,7 @@ describe('Video overlay subtitle preview', () => {
 		await tick();
 		expect(subtitlesContainer.style.opacity).toBe('1');
 
-		document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+		document.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'mouse', pointerId: 1, bubbles: true }));
 		expect(refreshPreview).toHaveBeenCalledOnce();
 		expect(subtitlesContainer.dataset.positionDragTarget).toBeUndefined();
 		await settleOverlay();
@@ -1146,12 +1146,12 @@ describe('Video overlay subtitle preview', () => {
 		});
 
 		arabicNode.dispatchEvent(
-			new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 100, clientY: 100 })
+			new PointerEvent('pointerdown', { pointerType: 'mouse', pointerId: 1, bubbles: true, button: 0, clientX: 100, clientY: 100 })
 		);
 		document.dispatchEvent(
-			new MouseEvent('mousemove', { bubbles: true, clientX: 100, clientY: 120 })
+			new PointerEvent('pointermove', { pointerType: 'mouse', pointerId: 1, bubbles: true, clientX: 100, clientY: 120 })
 		);
-		document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+		document.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'mouse', pointerId: 1, bubbles: true }));
 
 		expect(
 			fixture.videoStyle.getStylesOfTarget('arabic').findStyle('vertical-position').value
@@ -1182,10 +1182,10 @@ describe('Video overlay subtitle preview', () => {
 		});
 
 		arabicNode.dispatchEvent(
-			new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 100, clientY: 100 })
+			new PointerEvent('pointerdown', { pointerType: 'mouse', pointerId: 1, bubbles: true, button: 0, clientX: 100, clientY: 100 })
 		);
 		document.dispatchEvent(
-			new MouseEvent('mousemove', { bubbles: true, clientX: 120, clientY: 120 })
+			new PointerEvent('pointermove', { pointerType: 'mouse', pointerId: 1, bubbles: true, clientX: 120, clientY: 120 })
 		);
 		await new Promise(requestAnimationFrame);
 
@@ -1196,7 +1196,7 @@ describe('Video overlay subtitle preview', () => {
 		expect(notice.getAttribute('role')).toBe('status');
 		expect(getComputedStyle(notice).display).toBe('block');
 
-		document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+		document.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'mouse', pointerId: 1, bubbles: true }));
 		expect(arabicNode.classList.contains('position-drag-collision')).toBe(false);
 		expect(translationNode.classList.contains('position-drag-collision')).toBe(false);
 		expect(subtitlesContainer.dataset.positionDragCollision).toBeUndefined();

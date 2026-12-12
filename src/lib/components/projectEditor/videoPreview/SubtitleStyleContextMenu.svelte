@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { display } from '$lib/runes/display.svelte';
 	import type { Style, StyleName } from '$lib/classes/VideoStyle.svelte';
 	import StyleComponent from '$lib/components/projectEditor/tabs/styleEditor/Style.svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
@@ -100,6 +101,10 @@
 		activeEntryId = entryId;
 		await tick();
 		if (!menuElement || !controlElement) return;
+		if (display.touchControls) {
+			controlElement.scrollIntoView({ block: 'nearest' });
+			return;
+		}
 		const menuRect = menuElement.getBoundingClientRect();
 		const triggerRect = trigger.getBoundingClientRect();
 		const viewportTop = Math.min(
@@ -129,16 +134,21 @@
 	<li
 		bind:this={menuElement}
 		data-autoclose="false"
-		class="relative w-64 whitespace-normal p-1"
-		onmouseleave={() => (activeEntryId = null)}
+		class="relative whitespace-normal p-1"
+		class:w-64={!display.touchControls}
+		onmouseleave={() => {
+			if (!display.touchControls) activeEntryId = null;
+		}}
 	>
 		{#each entries as entry (entry.id)}
 			<button
 				type="button"
 				class="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-primary transition-colors hover:bg-[var(--bg-accent)] focus:bg-[var(--bg-accent)] focus:outline-none"
 				class:bg-[var(--bg-accent)]={activeEntryId === entry.id}
-				onmouseenter={(event) => void activateEntry(entry.id, event.currentTarget)}
-				onfocus={(event) => void activateEntry(entry.id, event.currentTarget)}
+				onmouseenter={(event) =>
+					!display.touchControls && void activateEntry(entry.id, event.currentTarget)}
+				onfocus={(event) =>
+					!display.touchControls && void activateEntry(entry.id, event.currentTarget)}
 				onclick={(event) => void activateEntry(entry.id, event.currentTarget)}
 			>
 				<span class="material-icons-outlined text-[18px]! text-secondary">{entry.icon}</span>
@@ -150,10 +160,12 @@
 		{#if activeEntry}
 			<div
 				bind:this={controlElement}
-				class="absolute z-1 w-88 rounded-md border border-color bg-[var(--ctx-menu-background)] px-3 py-1 shadow-xl"
-				style:top="{controlTop}px"
-				class:left-full={!openControlToLeft}
-				class:right-full={openControlToLeft}
+				class="z-1 rounded-md border border-color bg-[var(--ctx-menu-background)] px-3 py-1 shadow-xl"
+				class:absolute={!display.touchControls}
+				class:w-88={!display.touchControls}
+				style:top={display.touchControls ? undefined : `${controlTop}px`}
+				class:left-full={!display.touchControls && !openControlToLeft}
+				class:right-full={!display.touchControls && openControlToLeft}
 			>
 				{#each activeEntry.styles as style (style.id)}
 					<StyleComponent

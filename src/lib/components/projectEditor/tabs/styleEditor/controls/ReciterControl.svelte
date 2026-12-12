@@ -14,6 +14,7 @@
 <div class="flex flex-col gap-x-2">
 	<EditableText
 		text="Enter project reciter"
+		historyLabel="change reciter"
 		bind:value={globalState.currentProject!.detail.reciter}
 		maxLength={ProjectDetail.RECITER_MAX_LENGTH}
 		placeholder={globalState.currentProject!.detail.reciter}

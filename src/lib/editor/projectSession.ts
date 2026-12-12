@@ -19,6 +19,8 @@ export function getProjectSession(project: Project): ProjectSession<Document> {
 		});
 		project.detail = session.document.detail;
 		project.content = session.document.content;
+		// Les plages d'export sont annulables, le zoom et la sélection restent indépendants.
+		session.history.observe(project.projectEditorState?.export);
 		sessions.set(project, session);
 	}
 	return session;

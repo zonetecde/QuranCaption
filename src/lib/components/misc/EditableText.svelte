@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { globalState } from '$lib/runes/main.svelte';
+	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 	import ModalManager from '../modals/ModalManager';
@@ -11,6 +13,7 @@
 		action = () => {},
 		parentClasses = '',
 		textClasses = '',
+		historyLabel = '',
 		inputType = 'text',
 		disabled = false
 	}: {
@@ -21,14 +24,19 @@
 		action?: () => void;
 		parentClasses?: string;
 		textClasses?: string;
+		historyLabel?: string;
 		inputType?: 'text' | 'reciters';
 		disabled?: boolean;
 	} = $props();
 
 	async function textClicked() {
+		const project = globalState.currentProject;
 		const newName = await ModalManager.inputModal(text, value, maxLength, placeholder, inputType);
 		if (newName && newName.trim() !== '') {
-			value = newName.trim();
+			if (historyLabel) {
+				if (project !== globalState.currentProject) return;
+				ProjectHistoryManager.track(historyLabel, () => (value = newName.trim()));
+			} else value = newName.trim();
 			action();
 		}
 	}

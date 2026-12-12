@@ -183,6 +183,23 @@ describe('Quran subtitle word boundary resizing', () => {
 		ProjectHistoryManager.clear();
 	});
 
+	it('undoes export ranges separately from the last edit and keeps the editor zoom', () => {
+		const settings = globalState.getExportState;
+		ProjectHistoryManager.track('edit', () => (left.text = 'updated'));
+		ProjectHistoryManager.track('range', () => {
+			settings.skipRanges.push({ startTime: 50, endTime: 150 });
+			settings.videoStartTime = 100;
+		});
+		globalState.getTimelineState.zoom = 120;
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(settings.skipRanges).toHaveLength(0);
+		expect(settings.videoStartTime).toBe(0);
+		expect(left.text).toBe('updated');
+		expect(globalState.getTimelineState.zoom).toBe(120);
+		expect(ProjectHistoryManager.redo()).toBe(true);
+		expect(settings.skipRanges[0].endTime).toBe(150);
+	});
+
 	it('does not send a local clip to cloud MFA after resizing', () => {
 		const audio = vi.spyOn(segmentationAudio, 'getAutoSegmentationAudioClips');
 		scheduleWbwRealign([left, right], { reason: 'drag' });

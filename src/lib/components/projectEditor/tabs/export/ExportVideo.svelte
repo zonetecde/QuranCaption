@@ -351,7 +351,7 @@
 			}
 			assertSourceUnchanged();
 			history.track('generate meaning export ranges', () => {
-				history.assign(sourceProject.projectEditorState.export, 'meaningRanges', validation.ranges);
+				sourceProject.projectEditorState.export.meaningRanges = validation.ranges;
 			});
 			meaningSkippedRangeCount = validation.skippedCount;
 			meaningMissingVerseCount = validation.missingVerseKeys.length;
@@ -637,7 +637,7 @@
 				audioTrack.clips.length ? audioTrack : globalState.getSubtitleTrack
 			).getDuration().ms;
 			if (!endTime) return;
-			ProjectHistoryManager.track('initialize video export range', () => {
+			ProjectHistoryManager.ignore(() => {
 				globalState.getExportState.videoEndTime = endTime;
 			});
 		}

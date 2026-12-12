@@ -4,7 +4,7 @@
 	import Section from '$lib/components/projectEditor/Section.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { fetchTranslationsFromOtherProjects } from '$lib/services/TranslationFetchService';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { getProjectSession } from '$lib/editor/projectSession';
 	import { synchronizeBatchTranslationEditorVisibility } from '$lib/services/batch/BatchTranslationService';
 	import toast from 'svelte-5-french-toast';
 	import ModalManager from '$lib/components/modals/ModalManager';
@@ -44,19 +44,20 @@
 	 */
 	async function setShowInTranslationsEditor(visible: boolean): Promise<void> {
 		const project = globalState.currentProject!;
-		await ProjectHistoryManager.trackAsync('show translation in editor', async () => {
-			if (project.detail.batchId !== null) {
-				await synchronizeBatchTranslationEditorVisibility(
-					project.detail.batchId,
-					edition.name,
-					visible,
-					false,
-					project
-				);
-			} else {
-				edition.showInTranslationsEditor = visible;
-			}
-		});
+		if (project.detail.batchId !== null) {
+			await synchronizeBatchTranslationEditorVisibility(
+				project.detail.batchId,
+				edition.name,
+				visible,
+				false,
+				project
+			);
+		} else {
+			const { history } = getProjectSession(project);
+			history.track('show translation in editor', () =>
+				history.assign(edition, 'showInTranslationsEditor', visible)
+			);
+		}
 	}
 </script>
 

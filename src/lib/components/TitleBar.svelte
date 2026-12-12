@@ -164,6 +164,7 @@
 				<BatchReviewNavigation />
 			{:else}
 				<EditableText
+					historyLabel="rename project"
 					bind:value={globalState.currentProject.detail.name}
 					text={$LL.home.projectName()}
 					maxLength={ProjectDetail.NAME_MAX_LENGTH}

@@ -1,3 +1,4 @@
+import { getProjectSession } from '$lib/editor/projectSession';
 import {
 	Edition,
 	createDefaultBatchTranslationState,
@@ -108,7 +109,12 @@ export async function synchronizeBatchTranslationEditorVisibility(
 			if (!exclusive && edition.name !== editionName) continue;
 			const nextVisible = edition.name === editionName ? visible : false;
 			if (edition.showInTranslationsEditor === nextVisible) continue;
-			edition.showInTranslationsEditor = nextVisible;
+			if (project === currentProject) {
+				const { history } = getProjectSession(project);
+				history.track('show translation in editor', () =>
+					history.assign(edition, 'showInTranslationsEditor', nextVisible)
+				);
+			} else edition.showInTranslationsEditor = nextVisible;
 			changed = true;
 		}
 		if (changed) await ProjectService.save(project);

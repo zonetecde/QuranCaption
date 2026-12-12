@@ -19,7 +19,6 @@
 	import toast from 'svelte-5-french-toast';
 	import { Project, Utilities } from '$lib/classes';
 	import { AnalyticsService } from '$lib/services/AnalyticsService';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 
 	let contextMenu: ContextMenu | undefined = $state(undefined); // Initialize context menu state
 
@@ -110,9 +109,7 @@
 	async function openProjectButtonClick() {
 		// Ouvre le projet
 		const project = await ProjectService.load(projectDetail.id);
-		await ProjectHistoryManager.ignoreAsync(() =>
-			project.content.videoStyle.ensureStylesSchemaUpToDate(project.content)
-		);
+		await project.content.videoStyle.ensureStylesSchemaUpToDate(project.content);
 		await MigrationService.HydrateStyleEditorUiMetadata(project);
 		globalState.currentProject = project;
 

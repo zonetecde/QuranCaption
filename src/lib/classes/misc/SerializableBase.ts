@@ -67,9 +67,22 @@ export class SerializableBase {
 	}
 
 	/**
+	 * Extrait les valeurs réactives sans exposer le registre des classes.
+	 * @param {SerializableBase} object Racine à exporter.
+	 * @param {ReadonlySet<string>} excluded Champs transitoires.
+	 * @returns {SerializableDictionary} Données indépendantes.
+	 */
+	static data(
+		object: SerializableBase,
+		excluded: ReadonlySet<string> = new Set()
+	): SerializableDictionary {
+		return this.serializeObject(object, excluded) as SerializableDictionary;
+	}
+
+	/**
 	 * Serialise recursivement un objet, en ajoutant __className pour tous les objets SerializableBase.
 	 */
-	private static serializeObject(obj: unknown): unknown {
+	private static serializeObject(obj: unknown, excluded?: ReadonlySet<string>): unknown {
 		if (obj === null || obj === undefined) {
 			return obj;
 		}
@@ -79,7 +92,7 @@ export class SerializableBase {
 		}
 
 		if (Array.isArray(obj)) {
-			return obj.map((item) => SerializableBase.serializeObject(item));
+			return obj.map((item) => SerializableBase.serializeObject(item, excluded));
 		}
 
 		if (obj instanceof Date) {
@@ -91,7 +104,7 @@ export class SerializableBase {
 			obj instanceof SerializableBase
 				? new Set((obj.constructor as typeof SerializableBase).__ignoredProperties ?? [])
 				: null;
-		if (obj instanceof SerializableBase) {
+		if (!excluded && obj instanceof SerializableBase) {
 			let className: string | null = null;
 
 			for (const [registeredName, registeredClass] of SerializableBase.__classRegistry.entries()) {
@@ -119,10 +132,11 @@ export class SerializableBase {
 		const instance = obj as SerializableDictionary;
 		for (const key in instance) {
 			if (Object.prototype.hasOwnProperty.call(instance, key)) {
-				if (ignoredProperties?.has(key)) continue;
+				if (ignoredProperties?.has(key) || (obj instanceof SerializableBase && excluded?.has(key)))
+					continue;
 				const value = instance[key];
 				if (typeof value !== 'function') {
-					result[key] = SerializableBase.serializeObject(value);
+					result[key] = SerializableBase.serializeObject(value, excluded);
 				}
 			}
 		}
@@ -136,15 +150,20 @@ export class SerializableBase {
 					if (key === 'constructor' || typeof descriptor.value === 'function') {
 						continue;
 					}
-					if (ignoredProperties?.has(key)) continue;
+					if (
+						ignoredProperties?.has(key) ||
+						(obj instanceof SerializableBase && excluded?.has(key))
+					)
+						continue;
 
 					if (descriptor.get && !Object.prototype.hasOwnProperty.call(result, key)) {
 						try {
 							const value = descriptor.get.call(instance);
 							if (value !== undefined && typeof value !== 'function') {
-								result[key] = SerializableBase.serializeObject(value);
+								result[key] = SerializableBase.serializeObject(value, excluded);
 							}
 						} catch (_error) {
+							if (excluded) throw _error;
 							// Ignore getter access errors.
 						}
 					}
@@ -205,8 +224,6 @@ export class SerializableBase {
 								if (hasFromJSON(itemClass)) return itemClass.fromJSON(item);
 							}
 							if (childClass && hasFromJSON(childClass)) return childClass.fromJSON(item);
-						} else if (typeof item === 'string' && SerializableBase.isDateString(item)) {
-							return new Date(item);
 						}
 						return item;
 					});
@@ -219,7 +236,11 @@ export class SerializableBase {
 					} else {
 						writableInstance[key] = value;
 					}
-				} else if (typeof value === 'string' && SerializableBase.isDateString(value)) {
+				} else if (
+					typeof value === 'string' &&
+					['createdAt', 'updatedAt', 'lastUpdated'].includes(key) &&
+					SerializableBase.isDateString(value)
+				) {
 					writableInstance[key] = new Date(value);
 				} else {
 					writableInstance[key] = value;
@@ -243,8 +264,6 @@ export class SerializableBase {
 								return itemClass.fromJSON(item);
 							}
 						}
-					} else if (typeof item === 'string' && SerializableBase.isDateString(item)) {
-						return new Date(item);
 					}
 					return item;
 				});
@@ -263,15 +282,17 @@ export class SerializableBase {
 							deserializedDict[dictKey] = hasFromJSON(itemClass)
 								? itemClass.fromJSON(dictValue)
 								: dictValue;
-						} else if (typeof dictValue === 'string' && SerializableBase.isDateString(dictValue)) {
-							deserializedDict[dictKey] = new Date(dictValue);
 						} else {
 							deserializedDict[dictKey] = dictValue;
 						}
 					}
 				}
 				writableInstance[key] = deserializedDict;
-			} else if (typeof value === 'string' && SerializableBase.isDateString(value)) {
+			} else if (
+				typeof value === 'string' &&
+				['createdAt', 'updatedAt', 'lastUpdated'].includes(key) &&
+				SerializableBase.isDateString(value)
+			) {
 				writableInstance[key] = new Date(value);
 			} else {
 				writableInstance[key] = value;

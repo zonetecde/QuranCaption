@@ -132,6 +132,22 @@ describe('session history', () => {
 		expect(history.mutation).toBeGreaterThan(edited);
 	});
 
+	it('treats a dictionary and its observed reference as the same value', () => {
+		const history = new History();
+		const data = history.observe({ style: { size: 10 } });
+		history.track('self', () => {
+			data.style = data.style;
+		});
+		expect(history.mutation).toBe(0);
+		const original = data.style;
+		history.track('restore', () => {
+			data.style = { size: 12 };
+			data.style = original;
+		});
+		expect(history.canUndo).toBe(false);
+		expect(history.dirty).toBe(false);
+	});
+
 	it('does not close a new transaction when an old task completes', async () => {
 		const history = new History();
 		const data = history.observe({ text: 'a' });

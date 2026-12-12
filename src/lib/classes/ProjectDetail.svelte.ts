@@ -88,10 +88,12 @@ export class ProjectDetail extends SerializableBase {
 	 * Met à jour le pourcentage de sous-titres captionnés par rapport
 	 * à la durée total de la vidéo du projet
 	 */
-	public updateVideoDetailAttributes() {
-		this.duration = new Duration(globalState.getAudioTrack.getDuration().ms || 0);
-		this.updateVideoPercentageCaptioned();
-		this.updateVerseRange();
+	public updateVideoDetailAttributes(): void {
+		if (globalState.currentProject?.detail !== this) return;
+		this.updateVideoDetailAttributesForTracks(
+			globalState.getAudioTrack,
+			globalState.getSubtitleTrack
+		);
 	}
 
 	/**
@@ -125,24 +127,6 @@ export class ProjectDetail extends SerializableBase {
 			0,
 			captionedDuration
 		);
-	}
-
-	private updateVideoPercentageCaptioned() {
-		const captionedDuration = globalState.getSubtitleTrack.getDuration().ms || 0;
-
-		const totalDuration = globalState.getAudioTrack.getDuration().ms || 0;
-
-		let percentage = (captionedDuration / totalDuration) * 100;
-		if (percentage >= 97) {
-			percentage = 100;
-		}
-
-		globalState.currentProject!.detail.percentageCaptioned = Math.floor(percentage);
-	}
-
-	private updateVerseRange() {
-		// Update la verse range pour toute la vidéo
-		this.verseRange = VerseRange.getVerseRange(0, globalState.getSubtitleTrack.getDuration().ms);
 	}
 
 	/**
@@ -188,9 +172,7 @@ export class ProjectDetail extends SerializableBase {
 			}
 		}
 
-		globalState.currentProject!.detail.translations[edition.author] = Math.floor(
-			total > 0 ? (completed / total) * 100 : 0
-		);
+		this.translations[edition.author] = Math.floor(total > 0 ? (completed / total) * 100 : 0);
 	}
 
 	matchSearchQuery(searchQuery: string): boolean {

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { getProjectSession } from '$lib/editor/projectSession';
+	import { preferences } from '$lib/editor/projectFile';
 	import { onMount, tick } from 'svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import Navigator from './Navigator.svelte';
@@ -26,7 +28,8 @@
 	let saveInterval: ReturnType<typeof setInterval> | undefined;
 	let saveRetryTimeout: ReturnType<typeof setTimeout> | undefined;
 	let saveIdleHandle: number | undefined;
-	let lastSavedSnapshot = '';
+	let savedPreferences = '';
+	let savedMutation = 0;
 	let isAutosaveScheduled = false;
 	let isAutosaving = false;
 	let searchOverlayVisible = $state(false);
@@ -171,14 +174,6 @@
 	}
 
 	/**
-	 * Sérialise le projet courant pour détecter une mutation réelle.
-	 * @returns {string} Snapshot JSON compact du projet.
-	 */
-	function getProjectAutosaveSnapshot(): string {
-		return JSON.stringify(globalState.currentProject?.toJSON() ?? null);
-	}
-
-	/**
 	 * Marque le projet comme potentiellement modifié et planifie une sauvegarde idle.
 	 * @returns {void}
 	 */
@@ -238,18 +233,25 @@
 		const isModalOpen =
 			typeof document !== 'undefined' &&
 			document.querySelector('.modal-wrapper, [role="dialog"]') !== null;
-		if (globalState.getVideoPreviewState.isPlaying || isModalOpen) {
+		const { history } = getProjectSession(project);
+		if (history.inTransaction || globalState.getVideoPreviewState.isPlaying || isModalOpen) {
 			saveRetryTimeout = setTimeout(markDirty, AUTOSAVE_RETRY_DELAY_MS);
 			return;
 		}
 
-		const snapshot = getProjectAutosaveSnapshot();
-		if (snapshot === lastSavedSnapshot) return;
+		const snapshot = JSON.stringify(preferences(project.projectEditorState));
+		if (history.mutation === savedMutation && snapshot === savedPreferences) return;
 
 		isAutosaving = true;
 		try {
-			await project.save();
-			lastSavedSnapshot = getProjectAutosaveSnapshot();
+			const saving = project.save();
+			const mutation = history.mutation;
+			await saving;
+			savedMutation = mutation;
+			savedPreferences = snapshot;
+		} catch (error) {
+			console.error('Autosave failed', error);
+			saveRetryTimeout = setTimeout(markDirty, AUTOSAVE_RETRY_DELAY_MS);
 		} finally {
 			isAutosaving = false;
 		}
@@ -278,7 +280,8 @@
 			project.detail.batchId !== null
 		);
 		ProjectHistoryManager.resetForCurrentProject();
-		lastSavedSnapshot = getProjectAutosaveSnapshot();
+		savedPreferences = JSON.stringify(preferences(project.projectEditorState));
+		savedMutation = getProjectSession(project).history.mutation;
 
 		// Sauvegarde automatique espacée et différée hors lecture.
 		saveInterval = setInterval(markDirty, AUTOSAVE_CHECK_INTERVAL_MS);
@@ -314,7 +317,7 @@
 				is_batch_project: project.detail.batchId !== null,
 				asset_count: project.content.assets.length
 			});
-			ProjectHistoryManager.clear();
+			ProjectHistoryManager.clear(project);
 			if (saveInterval !== undefined) {
 				clearInterval(saveInterval);
 			}

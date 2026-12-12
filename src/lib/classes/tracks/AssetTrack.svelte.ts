@@ -45,8 +45,9 @@ export class AssetTrack extends Track {
 			}
 
 			// Trigger la réactivité dans la videopreview pour afficher le clip ajouté (si le curseur est dessus)
+			const project = globalState.currentProject;
 			setTimeout(() => {
-				if (!globalState.currentProject) return;
+				if (!project || globalState.currentProject !== project) return;
 
 				globalState.getTimelineState.movePreviewTo =
 					globalState.getTimelineState.cursorPosition + 1;

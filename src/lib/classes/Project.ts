@@ -4,6 +4,7 @@ import { ProjectContent, ProjectDetail, ProjectEditorState } from '.';
 import { SerializableBase } from './misc/SerializableBase';
 
 export class Project extends SerializableBase {
+	readonly kind = 'recitation';
 	detail: ProjectDetail;
 	content: ProjectContent;
 	projectEditorState: ProjectEditorState; // État de l'éditeur de projet
@@ -24,21 +25,12 @@ export class Project extends SerializableBase {
 	 * Sauvegarde le projet sur l'ordinateur
 	 */
 	async save(updateUpdateAt: boolean = true): Promise<void> {
-		const projectsDetail = globalState.userProjectsDetails.find((p) => p.id === this.detail.id);
-
-		if (projectsDetail) {
-			if (updateUpdateAt) {
-				this.detail.updateTimestamp();
-				projectsDetail.updatedAt = this.detail.updatedAt;
-			}
-		} else {
-			if (updateUpdateAt) {
-				this.detail.updateTimestamp();
-			}
-			globalState.userProjectsDetails.unshift(this.detail);
-		}
-
+		if (updateUpdateAt) this.detail.updateTimestamp();
 		await ProjectService.save(this);
+		const index = globalState.userProjectsDetails.findIndex((p) => p.id === this.detail.id);
+		const summary = this.detail.clone();
+		if (index < 0) globalState.userProjectsDetails.unshift(summary);
+		else globalState.userProjectsDetails[index] = summary;
 	}
 }
 

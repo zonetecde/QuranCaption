@@ -1,13 +1,13 @@
+import { WordTiming } from '$lib/core/WordTiming';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Clip, SubtitleClip } from '$lib/classes/Clip.svelte';
 import { Category } from '$lib/classes/videoStyles/Category.svelte';
 import { Style } from '$lib/classes/videoStyles/Style.svelte';
 import { StylesData } from '$lib/classes/videoStyles/StylesData.svelte';
-import { SubtitleSplitService } from '$lib/classes/tracks/subtitles/SubtitleSplitService';
 import { SubtitleVisualMergeService } from '$lib/classes/tracks/subtitles/SubtitleVisualMergeService';
-import { TrackClipQueries } from '$lib/classes/tracks/TrackClipQueries';
-import { VideoTrackTiming } from '$lib/classes/tracks/VideoTrackTiming';
+import { TrackClipQueries } from '$lib/core/TrackClipQueries';
+import { VideoTrackTiming } from '$lib/core/VideoTrackTiming';
 import { VideoStyleSchemaService } from '$lib/classes/videoStyles/VideoStyleSchemaService';
 import subtitleDefaults from '../../../../static/styles/styles.json';
 import compositeDefaults from '../../../../static/styles/compositeStyles.json';
@@ -100,7 +100,7 @@ describe('refactored architecture services', () => {
 			]
 		};
 
-		expect(SubtitleSplitService.getNearestWordBoundarySplitCandidate(clip, 2_150)).toEqual({
+		expect(WordTiming.getNearestWordBoundarySplitCandidate(clip, 2_150)).toEqual({
 			leftEndWordIndex: 1,
 			splitTimeMs: 2_200
 		});

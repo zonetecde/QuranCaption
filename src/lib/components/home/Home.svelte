@@ -52,7 +52,6 @@
 
 	let migrationFromV2ModalVisibility = $state(false);
 	let createNewProjectModalVisible = $state(false);
-	const LEGACY_TUTORIAL_PROJECT_ID = 1774428451900961;
 
 	// Etats pour les menus de filtrage et tri
 	let filterMenuVisible = $state(false);
@@ -531,13 +530,6 @@
 		}
 
 		if (promise) await promise;
-		const legacyTutorialProject = globalState.userProjectsDetails.find(
-			(project) => project.id === LEGACY_TUTORIAL_PROJECT_ID && project.name === 'Tutorial Project'
-		);
-		if (legacyTutorialProject) {
-			await ProjectService.delete(legacyTutorialProject.id, { sweepQuaCache: false });
-		}
-
 		if (globalState.settings && !globalState.settings.persistentUiState.hasSeenTour) {
 			if (isAndroid && !globalState.settings.persistentUiState.hasSelectedLanguage) {
 				firstLaunchLanguageModalVisible = true;

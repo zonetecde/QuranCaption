@@ -15,7 +15,7 @@ async function downloadTutorialAudio(): Promise<string> {
 		throw new Error('Yasser Al-Dosari (ID 92) not found on mp3quran');
 	}
 	const url = `${yasser.moshaf[0].server}001.mp3`;
-	const destPath = await join(await appDataDir(), 'assets', 'tutorial', TUTORIAL_AUDIO_FILENAME);
+	const destPath = await join(await appDataDir(), 'v4', 'assets', 'tutorial', TUTORIAL_AUDIO_FILENAME);
 	await invoke('download_file', { url, path: destPath });
 	return destPath;
 }

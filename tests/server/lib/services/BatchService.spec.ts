@@ -16,6 +16,10 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
 	readTextFile: vi.fn(async (path: string) => storage.get(path)!),
 	remove: vi.fn(async (path: string) => storage.delete(path)),
 	writeTextFile: vi.fn(async (path: string, content: string) => storage.set(path, content)),
+	rename: vi.fn(async (from: string, to: string) => {
+		storage.set(to, storage.get(from)!);
+		storage.delete(from);
+	}),
 	mkdir: vi.fn()
 }));
 

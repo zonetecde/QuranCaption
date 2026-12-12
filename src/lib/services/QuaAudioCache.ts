@@ -16,8 +16,8 @@ import { exists, mkdir, readDir, readTextFile, remove } from '@tauri-apps/plugin
  * projet ne référence (voir ProjectService.delete / BatchService).
  */
 
-export const QUA_CACHE_FOLDER = 'qua-audio-cache';
-const PROJECTS_FOLDER = 'projects/';
+export const QUA_CACHE_FOLDER = 'v4/qua-audio-cache';
+const PROJECTS_FOLDER = 'v4/projects/';
 
 /** Normalise un chemin pour comparaison : `/` uniforme, doublons réduits, minuscule (Windows). */
 function normalizeForCompare(filePath: string): string {
@@ -93,7 +93,7 @@ export async function isQuaCachePath(filePath: string): Promise<boolean> {
 
 /** Test rapide (sans parse) : un JSON de projet référence-t-il le cache QUA ? */
 export function projectJsonReferencesQuaCache(jsonText: string): boolean {
-	return jsonText.includes(QUA_CACHE_FOLDER);
+	return jsonText.includes('qua-audio-cache');
 }
 
 /**

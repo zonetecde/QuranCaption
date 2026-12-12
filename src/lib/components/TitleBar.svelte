@@ -101,6 +101,7 @@
 				const batchId = project?.detail.batchId ?? null;
 				if (project) {
 					await project.save();
+					if (globalState.currentProject !== project) return;
 					globalState.currentProject = null;
 				}
 				globalState.currentBatchId = batchId;

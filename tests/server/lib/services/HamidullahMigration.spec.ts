@@ -1,3 +1,4 @@
+import { encodeProject } from '$lib/editor/projectFile';
 import { readTextFile } from '@tauri-apps/plugin-fs';
 import { expect, it, vi } from 'vitest';
 import { Project, ProjectDetail, StylesData, SubtitleClip } from '$lib/classes';
@@ -58,7 +59,7 @@ it('migrates the saved Hamidullah source and its clip selections once on load', 
 	manual.text = 'Texte personnalisé';
 	originalClips[1].translations.other = new VerseTranslation(styled.text, 'reviewed');
 
-	vi.mocked(readTextFile).mockResolvedValueOnce(JSON.stringify(project.toJSON()));
+	vi.mocked(readTextFile).mockResolvedValueOnce(JSON.stringify(encodeProject(project)));
 	const loaded = await ProjectService.load(project.detail.id);
 	const clips = loaded.content.timeline.tracks[0].clips.filter(
 		(clip) => clip instanceof SubtitleClip
@@ -81,7 +82,7 @@ it('migrates the saved Hamidullah source and its clip selections once on load', 
 	]);
 	expect(clips[1].translations.other.text).toBe('Nous les avons périr');
 
-	vi.mocked(readTextFile).mockResolvedValueOnce(JSON.stringify(loaded.toJSON()));
+	vi.mocked(readTextFile).mockResolvedValueOnce(JSON.stringify(encodeProject(loaded)));
 	const reloaded = await ProjectService.load(loaded.detail.id);
 	expect(reloaded.toJSON()).toEqual(loaded.toJSON());
 });

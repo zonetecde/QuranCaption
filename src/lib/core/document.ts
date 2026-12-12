@@ -1,0 +1,112 @@
+import { validateTracks, type Interval, type Track } from './tracks';
+
+type Data = Record<string, unknown>;
+export type ClipData = Interval & Data & { id: number; type: string; duration: number };
+export type ProjectDocument = {
+	kind: string;
+	detail: Data & { id: number; name: string };
+	content: Data & {
+		timeline: { tracks: Track<ClipData>[] };
+		assets: (Data & { id: number; filePath: string })[];
+		projectTranslation: { addedTranslationEditions: { name: string }[]; versesTranslations: Data };
+		videoStyle: { styles: Data[] };
+	};
+};
+export type ProjectFile = ProjectDocument & { version: 4; preferences: Data };
+
+/**
+ * @param {unknown} value Valeur à vérifier.
+ * @returns {boolean} Objet JSON hors tableau.
+ */
+function record(value: unknown): value is Data {
+	return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/**
+ * Contrôle le contrat commun avant toute hydratation ou écriture.
+ * @param {unknown} value Fichier V4 décodé.
+ * @param {string} kind Nature prise en charge par le consommateur.
+ * @returns {ProjectFile} Données validées sans copie.
+ */
+export function readProjectFile(value: unknown, kind: string): ProjectFile {
+	const file = value as ProjectFile;
+	const content = file?.content;
+	if (
+		file?.version !== 4 ||
+		!kind ||
+		file.kind !== kind ||
+		!Number.isSafeInteger(file.detail?.id) ||
+		typeof file.detail.name !== 'string' ||
+		!Array.isArray(content?.timeline?.tracks) ||
+		!Array.isArray(content.assets) ||
+		!Array.isArray(content.videoStyle?.styles) ||
+		!Array.isArray(content.projectTranslation?.addedTranslationEditions) ||
+		!record(content.projectTranslation.versesTranslations) ||
+		!record(file.preferences)
+	)
+		throw new TypeError('Invalid V4 project');
+	validateTracks(content.timeline.tracks);
+	const editions = new Set<string>();
+	for (const { name } of content.projectTranslation.addedTranslationEditions) {
+		if (!name || typeof name !== 'string' || editions.has(name))
+			throw new TypeError('Invalid edition');
+		editions.add(name);
+	}
+	const assets = new Set<number>();
+	for (const { id, filePath } of content.assets) {
+		if (!Number.isSafeInteger(id) || assets.has(id) || typeof filePath !== 'string')
+			throw new TypeError('Invalid asset');
+		assets.add(id);
+	}
+	const ids = new Set<number>();
+	for (const track of content.timeline.tracks) {
+		for (const clip of track.clips) {
+			if (
+				!Number.isSafeInteger(clip.id) ||
+				ids.has(clip.id) ||
+				!Number.isFinite(clip.startTime) ||
+				!Number.isFinite(clip.endTime) ||
+				clip.endTime < clip.startTime ||
+				!Number.isFinite(clip.duration) ||
+				Math.abs(clip.duration - (clip.endTime - clip.startTime)) > 0.001 ||
+				typeof clip.type !== 'string' ||
+				!clip.type
+			)
+				throw new TypeError('Invalid clip');
+			ids.add(clip.id);
+			if (kind === 'recitation') {
+				if (
+					track.type === 'Subtitle' &&
+					!['quran-verse', 'Silence', 'Pre-defined Subtitle'].includes(clip.type)
+				)
+					throw new TypeError('Invalid recitation clip');
+				if (track.type === 'CustomClip' && !['Custom Text', 'Custom Image'].includes(clip.type))
+					throw new TypeError('Invalid overlay');
+			}
+			if (
+				clip.translations !== undefined &&
+				(!record(clip.translations) ||
+					Object.values(clip.translations).some((t) => !record(t) || typeof t.text !== 'string'))
+			)
+				throw new TypeError('Invalid translation');
+			if (track.type === 'Audio' || track.type === 'Video') {
+				if (clip.type !== 'Asset' || !assets.has(clip.assetId as number))
+					throw new TypeError('Invalid media reference');
+			}
+			if (
+				clip.type === 'quran-verse' &&
+				(!Number.isInteger(clip.surah) ||
+					!Number.isInteger(clip.verse) ||
+					!Number.isInteger(clip.startWordIndex) ||
+					!Number.isInteger(clip.endWordIndex) ||
+					Number(clip.surah) < 1 ||
+					Number(clip.surah) > 114 ||
+					Number(clip.verse) < 1 ||
+					Number(clip.startWordIndex) < 0 ||
+					Number(clip.startWordIndex) > Number(clip.endWordIndex))
+			)
+				throw new TypeError('Invalid verse');
+		}
+	}
+	return file;
+}

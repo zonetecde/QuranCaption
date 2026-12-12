@@ -1,3 +1,4 @@
+import { Utilities } from '../misc/Utilities';
 import { AssetType, TrackType } from '../enums.js';
 import { AssetClip, Clip } from '../Clip.svelte.js';
 import { SerializableBase } from '../misc/SerializableBase.js';
@@ -7,8 +8,8 @@ import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryMana
 import toast from 'svelte-5-french-toast';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
-import { TrackClipQueries } from './TrackClipQueries.js';
-import { VideoTrackTiming } from './VideoTrackTiming.js';
+import { TrackClipQueries } from '$lib/core/TrackClipQueries';
+import { VideoTrackTiming } from '$lib/core/VideoTrackTiming';
 
 /**
  * Retourne l'index d'un clip par identifiant.
@@ -22,6 +23,7 @@ export function getClipIndexById(track: Track, clipId: number): number {
 
 /** Représente une piste générique et orchestre ses mutations. */
 export class Track extends SerializableBase {
+	id = Utilities.randomId();
 	type: TrackType = $state(TrackType.Unknown);
 	clips: Clip[] = $state([]);
 

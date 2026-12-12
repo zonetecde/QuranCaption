@@ -1,3 +1,4 @@
+import { validateTracks } from '$lib/core/tracks';
 import { Asset, AssetClip, Clip, Duration, TrackType } from './index.js';
 import { SerializableBase } from './misc/SerializableBase.js';
 import { Track } from './Track.svelte.js';
@@ -12,12 +13,13 @@ export class Timeline extends SerializableBase {
 	}
 
 	getLongestTrackDuration(): Duration {
-		return new Duration(Math.max(...this.tracks.map((track) => track.getDuration().ms)));
+		return new Duration(Math.max(0, ...this.tracks.map((track) => track.getDuration().ms)));
 	}
 
 	getLongestTrackDurationIgnoringLoopedVideo(): Duration {
 		return new Duration(
 			Math.max(
+				0,
 				...this.tracks.map((track) => {
 					if (track.type === TrackType.Video) {
 						const nonLoopedClips = track.clips.filter(
@@ -114,6 +116,7 @@ export class Timeline extends SerializableBase {
 	 * @param track La piste à ajouter
 	 */
 	addTrack(track: Track) {
+		validateTracks([track, ...this.tracks]);
 		this.tracks.unshift(track);
 	}
 }

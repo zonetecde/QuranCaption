@@ -1,6 +1,10 @@
+import { readProjectFile } from '$lib/core/document';
+import { decodeProject, encodeProject } from '$lib/editor/projectFile';
+import { getProjectSession } from '$lib/editor/projectSession';
+import { atomicWrite } from '$lib/platform/atomicWrite';
 import { Project, ProjectContent, ProjectDetail, Utilities, VideoStyle } from '$lib/classes';
 import { ClipWithTranslation, CustomImageClip } from '$lib/classes/Clip.svelte';
-import { readDir, remove, writeTextFile, readTextFile, exists, mkdir } from '@tauri-apps/plugin-fs';
+import { readDir, remove, copyFile, readTextFile, exists, mkdir } from '@tauri-apps/plugin-fs';
 import { appDataDir, join } from '@tauri-apps/api/path';
 import { invoke } from '@tauri-apps/api/core';
 import { globalState } from '$lib/runes/main.svelte';
@@ -161,12 +165,15 @@ export function parseProjectsBackup(payload: unknown): ParsedProjectsBackup {
 
 /**
  * Service pour gérer les projets.
- * Utilise JSONProjectStorage pour la persistance des données.
+ * Gère le stockage privé des projets V4.
  */
 export class ProjectService {
-	private static projectsFolder: string = 'projects/';
-	private static assetsFolder: string = 'assets/';
+	private static projectsFolder: string = 'v4/projects/';
+	private static assetsFolder: string = 'v4/assets/';
 	private static detailsLoadConcurrency = 16;
+	private static versions = new Map<number, number>();
+	private static loadedVersions = new WeakMap<Project, number>();
+	private static writes = new Map<number, Promise<void>>();
 
 	private static async mapWithConcurrency<T, R>(
 		items: T[],
@@ -210,8 +217,8 @@ export class ProjectService {
 		try {
 			const filePath = await join(projectsPath, fileName);
 			const fileContent = await readTextFile(filePath);
-			const projectData = JSON.parse(fileContent);
-			if (!projectData?.detail) {
+			const projectData = readProjectFile(JSON.parse(fileContent), 'recitation');
+			if (projectData.detail.id !== projectId) {
 				throw new Error('Missing detail object in project file');
 			}
 			// Charge uniquement les détails du projet pour accélérer la homepage.
@@ -274,13 +281,30 @@ export class ProjectService {
 	 * @param project Le projet à sauver
 	 */
 	static async save(project: Project) {
-		// S'assure que le dossier existe
-		const projectsPath = await this.ensureFolder(this.projectsFolder);
-
-		// Construis le chemin d'accès vers le projet
-		const filePath = await join(projectsPath, `${project.detail.id}.json`);
-
-		await writeTextFile(filePath, JSON.stringify(project.toJSON(), null, 2));
+		const session = getProjectSession(project);
+		const file = encodeProject(project);
+		const id = file.detail.id;
+		if (!this.loadedVersions.has(project))
+			this.loadedVersions.set(project, this.versions.get(id) ?? 0);
+		await session.save(JSON.stringify(file), async (snapshot) => {
+			// Deux instances (éditeur et lot) peuvent viser le même fichier.
+			const previous = this.writes.get(id) ?? Promise.resolve();
+			const write = previous.then(async () => {
+				const version = this.versions.get(id) ?? 0;
+				if (version !== this.loadedVersions.get(project)) throw new Error('Stale project revision');
+				const folder = await this.getProjectsFolderPath();
+				await atomicWrite(await join(folder, id + '.json'), snapshot);
+				this.versions.set(id, version + 1);
+				this.loadedVersions.set(project, version + 1);
+			});
+			const tail = write.catch(() => {});
+			this.writes.set(id, tail);
+			try {
+				await write;
+			} finally {
+				if (this.writes.get(id) === tail) this.writes.delete(id);
+			}
+		});
 	}
 
 	/**
@@ -288,11 +312,12 @@ export class ProjectService {
 	 * @param detail Les détails du projet à sauvegarder
 	 */
 	static async saveDetail(detail: ProjectDetail, updateUpdateAt: boolean = true): Promise<void> {
-		// Récupère le projet complet
+		const active = globalState.currentProject;
+		if (active?.detail === detail) return active.save(updateUpdateAt);
 		const project = await this.load(detail.id);
 
 		// Met à jour les détails du projet
-		project.detail = detail;
+		project.detail = detail.clone();
 
 		// Sauvegarde le projet complet
 		await project.save(updateUpdateAt);
@@ -322,21 +347,24 @@ export class ProjectService {
 			throw new Error(`Project with ID ${projectId} not found.`);
 		}
 
+		if (!customFolder) await this.writes.get(projectId);
+		const version = this.versions.get(projectId) ?? 0;
 		// Lit le fichier JSON
 		const fileContent = await readTextFile(filePath);
-		const projectData = JSON.parse(fileContent);
+		const projectData = readProjectFile(JSON.parse(fileContent), 'recitation');
 
+		if (projectData.detail.id !== projectId) throw new TypeError('Project ID mismatch');
 		if (onlyDetail) {
 			// Évite de charger le contenu du projet si on ne veut que les détails
 			return new Project(ProjectDetail.fromJSON(projectData.detail) as ProjectDetail);
 		}
 
-		// Utilise la méthode fromJSON automatique pour récupérer l'instance correcte
-		const project = Project.fromJSON(projectData) as Project;
-		ProjectHistoryManager.ignore(() => MigrationService.CorrectHamidullah4437(project));
+		const project = decodeProject(projectData);
+		if (customFolder) return project;
+		this.loadedVersions.set(project, version);
+		MigrationService.CorrectHamidullah4437(project);
 
 		// Si le projet ne contient pas de styles vidéo, on initialise avec un style par défaut
-		// || true
 		if (Object.keys(project.content.videoStyle.styles).length === 0) {
 			// Si les styles ne sont pas définis, on initialise avec un style par défaut
 			project.content.videoStyle = await VideoStyle.getDefaultVideoStyle();
@@ -442,55 +470,60 @@ export class ProjectService {
 	}
 
 	/**
+	 * Réserve un identifiant sans collision avec un projet ou son dossier de médias.
+	 * @returns {Promise<number>} Identifiant disponible.
+	 */
+	private static async freshId(): Promise<number> {
+		const projects = await this.getProjectsFolderPath();
+		let id = Utilities.randomId();
+		while (
+			(await exists(await join(projects, id + '.json'))) ||
+			(await exists(await this.getAssetFolderForProject(id)))
+		) {
+			id = Utilities.randomId();
+		}
+		return id;
+	}
+
+	/**
 	 * Duplicate a project completely (JSON files and asset folder) with a new ID.
 	 * @param projectId The ID of the project to duplicate
 	 * @returns The exact duplicated project instance
 	 */
 	static async duplicate(projectId: number): Promise<Project> {
-		// Load the full project
-		const project = await this.load(projectId);
-
-		// Clone JSON
-		const duplicatedJson = JSON.parse(JSON.stringify(project.toJSON()));
-
-		// Set new identifiers and details
-		const newId = Utilities.randomId();
-		duplicatedJson.detail._id = undefined;
-		duplicatedJson.detail.id = newId;
-		duplicatedJson.detail.name = `${duplicatedJson.detail.name} (Copy)`.substring(
-			0,
-			ProjectDetail.NAME_MAX_LENGTH
-		);
-		duplicatedJson.detail.createdAt = new Date().toISOString();
-		duplicatedJson.detail.updatedAt = new Date().toISOString();
-
-		// Instantiate and save
-		const duplicatedProject = Project.fromJSON(duplicatedJson) as Project;
-		await this.save(duplicatedProject);
-
-		// Copy assets directory if one exists
+		const file = encodeProject(await this.load(projectId));
+		const id = await this.freshId();
+		Object.assign(file.detail, {
+			id,
+			name: (file.detail.name + ' (Copy)').slice(0, ProjectDetail.NAME_MAX_LENGTH),
+			createdAt: new Date().toISOString(),
+			updatedAt: new Date().toISOString()
+		});
+		const source = await this.getAssetFolderForProject(projectId);
+		const destination = await this.getAssetFolderForProject(id);
+		const copies = new Map<string, string>();
 		try {
-			const oldAssetDir = await this.getAssetFolderForProject(projectId);
-			const newAssetDir = await this.getAssetFolderForProject(newId);
-			if (await exists(oldAssetDir)) {
-				await mkdir(newAssetDir, { recursive: true });
-				const entries = await readDir(oldAssetDir);
-				for (const entry of entries) {
-					if (entry.isFile) {
-						try {
-							const { copyFile } = await import('@tauri-apps/plugin-fs');
-							await copyFile(`${oldAssetDir}/${entry.name}`, `${newAssetDir}/${entry.name}`);
-						} catch (e) {
-							console.warn('Could not copy a specific project asset:', e);
-						}
-					}
+			if (await exists(source)) {
+				await mkdir(destination, { recursive: true });
+				for (const entry of await readDir(source)) {
+					if (!entry.isFile) continue;
+					const from = await join(source, entry.name);
+					const to = await join(destination, entry.name);
+					await copyFile(from, to);
+					copies.set(from.replaceAll('\\', '/'), to.replaceAll('\\', '/'));
 				}
 			}
-		} catch (e) {
-			console.warn('Could not fully copy project assets folder:', e);
+			// Les images de style et de sous-titres peuvent aussi référencer un fichier privé.
+			const data = JSON.stringify(file, (_, value) =>
+				typeof value === 'string' ? (copies.get(value.replaceAll('\\', '/')) ?? value) : value
+			);
+			const duplicate = decodeProject(JSON.parse(data));
+			await this.save(duplicate);
+			return duplicate;
+		} catch (error) {
+			if (await exists(destination)) await remove(destination, { recursive: true });
+			throw error;
 		}
-
-		return duplicatedProject;
 	}
 
 	/**
@@ -553,7 +586,7 @@ export class ProjectService {
 	 * @returns {Promise<void>} Promesse résolue lorsque le paquet est écrit.
 	 */
 	static async exportProjectPackage(project: Project, destination: string): Promise<void> {
-		const projectPayload = project.toJSON();
+		const projectPayload = encodeProject(project);
 		const assets: ProjectPackageAssetDescriptor[] = project.content.assets.map((asset, index) => ({
 			id: asset.id,
 			sourcePath: asset.filePath,
@@ -654,25 +687,15 @@ export class ProjectService {
 	 * @returns {Promise<void>} Promesse résolue lorsque le projet est enregistré.
 	 */
 	static async importProjectPackage(filePath: string): Promise<void> {
-		const projectsPath = await this.getProjectsFolderPath();
-		let projectId = Utilities.randomId();
-		let assetsPath = await this.getAssetFolderForProject(projectId);
-
-		while (
-			(await exists(await join(projectsPath, `${projectId}.json`))) ||
-			(await exists(assetsPath))
-		) {
-			projectId = Utilities.randomId();
-			assetsPath = await this.getAssetFolderForProject(projectId);
-		}
-
+		const projectId = await this.freshId();
+		const assetsPath = await this.getAssetFolderForProject(projectId);
 		const assetsPathExisted = await exists(assetsPath);
 		try {
 			const packageData = await invoke<ProjectPackageManifest>('unpack_project_archive', {
 				source: filePath,
 				destination: assetsPath
 			});
-			const rawProject = packageData?.project;
+			const rawProject = readProjectFile(packageData?.project, 'recitation');
 			if (
 				!rawProject ||
 				typeof rawProject !== 'object' ||
@@ -918,10 +941,8 @@ export class ProjectService {
 			}
 
 			rawProject.detail.id = projectId;
-			const projectObject = Project.fromJSON(rawProject) as Project;
-			await ProjectHistoryManager.ignoreAsync(() =>
-				projectObject.content.videoStyle.ensureStylesSchemaUpToDate(projectObject.content)
-			);
+			const projectObject = decodeProject(rawProject);
+			await projectObject.content.videoStyle.ensureStylesSchemaUpToDate(projectObject.content);
 			await projectObject.save();
 		} catch (error) {
 			if (!assetsPathExisted && (await exists(assetsPath))) {
@@ -936,9 +957,8 @@ export class ProjectService {
 	 * @param json Le contenu JSON du projet
 	 */
 	static async importProject(json: ImportedProjectPayload) {
-		json.detail.id = Utilities.randomId(); // Applique un nouvel ID unique au projet
-
-		const projectObject = Project.fromJSON(json) as Project;
+		const projectObject = decodeProject(json);
+		projectObject.detail.id = await this.freshId();
 		await projectObject.save(); // Enregistre le projet importé sur le disque
 	}
 
@@ -956,6 +976,8 @@ export class ProjectService {
 			throw new Error('Backup file must contain an array of projects.');
 		}
 
+		// Valider la version de toute l'archive avant d'importer ses lots.
+		for (const project of projects) readProjectFile(project, 'recitation');
 		const projectsPath = await this.ensureFolder(this.projectsFolder);
 		const existingEntries = await readDir(projectsPath);
 		const existingIds = new Set<number>(
@@ -984,7 +1006,7 @@ export class ProjectService {
 			}
 
 			try {
-				const projectObject = Project.fromJSON(rawProject) as Project;
+				const projectObject = decodeProject(rawProject);
 				await this.save(projectObject);
 				existingIds.add(projectId);
 				seenBackupIds.add(projectId);

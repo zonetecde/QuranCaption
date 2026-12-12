@@ -1,10 +1,9 @@
 {
-  "__className": "Project",
+  "version": 4,
+  "kind": "recitation",
   "detail": {
-    "__className": "ProjectDetail",
     "id": 1774428451900961,
     "verseRange": {
-      "__className": "VerseRange",
       "parts": [
         {
           "surah": 1,
@@ -14,7 +13,6 @@
       ]
     },
     "duration": {
-      "__className": "Duration",
       "ms": 48013
     },
     "name": "Tutorial Project",
@@ -23,7 +21,6 @@
     "updatedAt": "2026-08-03T11:52:43.308Z",
     "percentageCaptioned": 100,
     "status": {
-      "__className": "Status",
       "status": "Not Set",
       "color": "#ffffff"
     },
@@ -32,21 +29,17 @@
     }
   },
   "content": {
-    "__className": "ProjectContent",
     "timeline": {
-      "__className": "Timeline",
       "tracks": [
         {
-          "__className": "CustomTextTrack",
           "type": "CustomClip",
-          "clips": []
+          "clips": [],
+          "id": 1
         },
         {
-          "__className": "SubtitleTrack",
           "type": "Subtitle",
           "clips": [
             {
-              "__className": "SilenceClip",
               "id": 1785757033065212,
               "type": "Silence",
               "startTime": 0,
@@ -55,15 +48,12 @@
               "showWaveform": false
             },
             {
-              "__className": "SubtitleClip",
               "id": 1785757616952739,
-              "type": "Subtitle",
-              "isHydratingIndopakText": false,
+              "type": "quran-verse",
               "surah": 1,
               "verse": 1,
               "startWordIndex": 0,
               "endWordIndex": 3,
-              "indopakText": "بِسۡمِ اللهِ الرَّحۡمٰنِ الرَّحِيۡمِ",
               "wbwTranslation": [
                 "In (the) name",
                 "(of) Allah",
@@ -108,10 +98,7 @@
               "visualMergeMode": null,
               "hasBeenVerified": false,
               "translations": {
-                "__className": "Translation",
-                "type": "other",
                 "eng-mustafakhattaba": {
-                  "__className": "VerseTranslation",
                   "type": "verse",
                   "startWordIndex": 0,
                   "endWordIndex": 9,
@@ -167,7 +154,6 @@
               "showWaveform": false
             },
             {
-              "__className": "SilenceClip",
               "id": 1785757033065816,
               "type": "Silence",
               "startTime": 3221,
@@ -176,15 +162,12 @@
               "showWaveform": false
             },
             {
-              "__className": "SubtitleClip",
               "id": 1785757033064579,
-              "type": "Subtitle",
-              "isHydratingIndopakText": false,
+              "type": "quran-verse",
               "surah": 1,
               "verse": 2,
               "startWordIndex": 0,
               "endWordIndex": 3,
-              "indopakText": "اَلۡحَمۡدُ لِلّٰهِ رَبِّ الۡعٰلَمِيۡنَۙ",
               "wbwTranslation": [
                 "All praises and thanks",
                 "(be) to Allah",
@@ -229,10 +212,7 @@
               "visualMergeMode": null,
               "hasBeenVerified": false,
               "translations": {
-                "__className": "Translation",
-                "type": "other",
                 "eng-mustafakhattaba": {
-                  "__className": "VerseTranslation",
                   "type": "verse",
                   "startWordIndex": 0,
                   "endWordIndex": 8,
@@ -288,7 +268,6 @@
               "showWaveform": false
             },
             {
-              "__className": "SilenceClip",
               "id": 1785757033065817,
               "type": "Silence",
               "startTime": 9101,
@@ -297,15 +276,12 @@
               "showWaveform": false
             },
             {
-              "__className": "SubtitleClip",
               "id": 1785757033064580,
-              "type": "Subtitle",
-              "isHydratingIndopakText": false,
+              "type": "quran-verse",
               "surah": 1,
               "verse": 3,
               "startWordIndex": 0,
               "endWordIndex": 1,
-              "indopakText": "الرَّحۡمٰنِ الرَّحِيۡمِۙ",
               "wbwTranslation": [
                 "The Most Gracious",
                 "the Most Merciful"
@@ -338,10 +314,7 @@
               "visualMergeMode": null,
               "hasBeenVerified": false,
               "translations": {
-                "__className": "Translation",
-                "type": "other",
                 "eng-mustafakhattaba": {
-                  "__className": "VerseTranslation",
                   "type": "verse",
                   "startWordIndex": 0,
                   "endWordIndex": 4,
@@ -387,7 +360,6 @@
               "showWaveform": false
             },
             {
-              "__className": "SilenceClip",
               "id": 1785757033065818,
               "type": "Silence",
               "startTime": 15761,
@@ -396,15 +368,12 @@
               "showWaveform": false
             },
             {
-              "__className": "SubtitleClip",
               "id": 1785757033064581,
-              "type": "Subtitle",
-              "isHydratingIndopakText": false,
+              "type": "quran-verse",
               "surah": 1,
               "verse": 4,
               "startWordIndex": 0,
               "endWordIndex": 2,
-              "indopakText": "مٰلِكِ يَوۡمِ الدِّيۡنِؕ",
               "wbwTranslation": [
                 "Master",
                 "(of the) Day",
@@ -443,10 +412,7 @@
               "visualMergeMode": null,
               "hasBeenVerified": false,
               "translations": {
-                "__className": "Translation",
-                "type": "other",
                 "eng-mustafakhattaba": {
-                  "__className": "VerseTranslation",
                   "type": "verse",
                   "startWordIndex": 0,
                   "endWordIndex": 5,
@@ -505,7 +471,6 @@
               "showWaveform": false
             },
             {
-              "__className": "SilenceClip",
               "id": 1785757033065819,
               "type": "Silence",
               "startTime": 22236,
@@ -514,15 +479,12 @@
               "showWaveform": false
             },
             {
-              "__className": "SubtitleClip",
               "id": 1785757033064709,
-              "type": "Subtitle",
-              "isHydratingIndopakText": false,
+              "type": "quran-verse",
               "surah": 1,
               "verse": 5,
               "startWordIndex": 0,
               "endWordIndex": 3,
-              "indopakText": "اِيَّاكَ نَعۡبُدُ وَاِيَّاكَ نَسۡتَعِيۡنُؕ",
               "wbwTranslation": [
                 "You Alone",
                 "we worship",
@@ -567,10 +529,7 @@
               "visualMergeMode": null,
               "hasBeenVerified": false,
               "translations": {
-                "__className": "Translation",
-                "type": "other",
                 "eng-mustafakhattaba": {
-                  "__className": "VerseTranslation",
                   "type": "verse",
                   "startWordIndex": 0,
                   "endWordIndex": 10,
@@ -634,7 +593,6 @@
               "showWaveform": false
             },
             {
-              "__className": "SilenceClip",
               "id": 1785757033065820,
               "type": "Silence",
               "startTime": 29096,
@@ -643,15 +601,12 @@
               "showWaveform": false
             },
             {
-              "__className": "SubtitleClip",
               "id": 1785757033064710,
-              "type": "Subtitle",
-              "isHydratingIndopakText": false,
+              "type": "quran-verse",
               "surah": 1,
               "verse": 6,
               "startWordIndex": 0,
               "endWordIndex": 2,
-              "indopakText": "اِهۡدِنَا الصِّرَاطَ الۡمُسۡتَقِيۡمَۙ",
               "wbwTranslation": [
                 "Guide us",
                 "(to) the path",
@@ -690,10 +645,7 @@
               "visualMergeMode": null,
               "hasBeenVerified": false,
               "translations": {
-                "__className": "Translation",
-                "type": "other",
                 "eng-mustafakhattaba": {
-                  "__className": "VerseTranslation",
                   "type": "verse",
                   "startWordIndex": 0,
                   "endWordIndex": 5,
@@ -752,15 +704,12 @@
               "showWaveform": false
             },
             {
-              "__className": "SubtitleClip",
               "id": 1785757033064805,
-              "type": "Subtitle",
-              "isHydratingIndopakText": false,
+              "type": "quran-verse",
               "surah": 1,
               "verse": 7,
               "startWordIndex": 0,
               "endWordIndex": 3,
-              "indopakText": "صِرَاطَ الَّذِيۡنَ اَنۡعَمۡتَ عَلَيۡهِمۡ ۙ",
               "wbwTranslation": [
                 "(The) path",
                 "(of) those",
@@ -805,10 +754,7 @@
               "visualMergeMode": null,
               "hasBeenVerified": false,
               "translations": {
-                "__className": "Translation",
-                "type": "other",
                 "eng-mustafakhattaba": {
-                  "__className": "VerseTranslation",
                   "type": "verse",
                   "startWordIndex": 0,
                   "endWordIndex": 6,
@@ -864,7 +810,6 @@
               "showWaveform": false
             },
             {
-              "__className": "SilenceClip",
               "id": 1785757033065821,
               "type": "Silence",
               "startTime": 35956,
@@ -873,15 +818,12 @@
               "showWaveform": false
             },
             {
-              "__className": "SubtitleClip",
               "id": 1785757033064806,
-              "type": "Subtitle",
-              "isHydratingIndopakText": false,
+              "type": "quran-verse",
               "surah": 1,
               "verse": 7,
               "startWordIndex": 4,
               "endWordIndex": 8,
-              "indopakText": "غَيۡرِ الۡمَغۡضُوۡبِ عَلَيۡهِمۡ وَلَا الضَّآلِّيۡنَ",
               "wbwTranslation": [
                 "not (of)",
                 "those who earned (Your) wrath",
@@ -932,10 +874,7 @@
               "visualMergeMode": null,
               "hasBeenVerified": false,
               "translations": {
-                "__className": "Translation",
-                "type": "other",
                 "eng-mustafakhattaba": {
-                  "__className": "VerseTranslation",
                   "type": "verse",
                   "startWordIndex": 7,
                   "endWordIndex": 17,
@@ -1003,19 +942,18 @@
               "duration": 10295,
               "showWaveform": false
             }
-          ]
+          ],
+          "id": 2
         },
         {
-          "__className": "AssetTrack",
           "type": "Video",
-          "clips": []
+          "clips": [],
+          "id": 3
         },
         {
-          "__className": "AssetTrack",
           "type": "Audio",
           "clips": [
             {
-              "__className": "AssetClip",
               "id": 1774428492308336,
               "type": "Asset",
               "assetId": 1774428486358819,
@@ -1025,19 +963,18 @@
               "duration": 48013,
               "showWaveform": false
             }
-          ]
+          ],
+          "id": 4
         }
       ]
     },
     "assets": [
       {
-        "__className": "Asset",
         "id": 1774428486358819,
         "fileName": "Yasser Al-Dosari - 1. Al-Fatihah.mp3",
         "filePath": "{{tutorial_audio}}",
         "type": "audio",
         "duration": {
-          "__className": "Duration",
           "ms": 48013
         },
         "exists": true,
@@ -1049,14 +986,10 @@
             "moshafId": 92,
             "surahId": 1
           }
-        },
-        "durationLoadState": "success",
-        "durationLoadError": null
+        }
       }
     ],
     "projectTranslation": {
-      "__className": "ProjectTranslation",
-      "TEXT_NO_TRANSLATION_AVAILABLE": "No translation found",
       "addedTranslationEditions": [
         {
           "key": "eng_mustafakhattaba",
@@ -1083,20 +1016,16 @@
       }
     },
     "videoStyle": {
-      "__className": "VideoStyle",
       "styles": [
         {
-          "__className": "StylesData",
           "categories": [
             {
-              "__className": "Category",
               "name": "General Settings",
               "description": "Configure general settings for the video",
               "icon": "animation",
               "id": "general",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Video Quality & Orientation",
                   "description": "Quality and orientation of the video",
                   "valueType": "dimension",
@@ -1112,7 +1041,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Fade Duration",
                   "description": "Duration of fade in/out effect in milliseconds",
                   "valueType": "number",
@@ -1126,7 +1054,6 @@
                   "valueMax": 4000
                 },
                 {
-                  "__className": "Style",
                   "name": "Subtitles Anti-Collision",
                   "description": "Prevent subtitle overlap",
                   "valueType": "boolean",
@@ -1139,7 +1066,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Subtitle Spacing",
                   "description": "Minimum spacing between subtitles (in pixels)",
                   "valueType": "number",
@@ -1153,7 +1079,6 @@
                   "valueMax": 200
                 },
                 {
-                  "__className": "Style",
                   "name": "Fill Frame",
                   "description": "Crop background videos and images to fill the entire frame",
                   "valueType": "boolean",
@@ -1166,7 +1091,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Zoom",
                   "description": "Zoom the background media",
                   "valueType": "number",
@@ -1180,7 +1104,6 @@
                   "valueMax": 300
                 },
                 {
-                  "__className": "Style",
                   "name": "Horizontal Position",
                   "description": "Move the background media horizontally relative to the center",
                   "valueType": "number",
@@ -1194,7 +1117,6 @@
                   "valueMax": 100
                 },
                 {
-                  "__className": "Style",
                   "name": "Vertical Position",
                   "description": "Move the background media vertically relative to the center",
                   "valueType": "number",
@@ -1208,7 +1130,6 @@
                   "valueMax": 100
                 },
                 {
-                  "__className": "Style",
                   "name": "Video & Audio Fade",
                   "description": "Configure export fade in/out for video and audio.",
                   "valueType": "fade",
@@ -1227,7 +1148,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Video Clip Transition",
                   "description": "Transition between timeline video clips.",
                   "valueType": "select",
@@ -1245,7 +1165,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Video Clip Transition Duration",
                   "description": "Duration of video clip transitions in milliseconds.",
                   "valueType": "number",
@@ -1261,14 +1180,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Overlay",
               "description": "Add a color overlay on top of the video",
               "icon": "layers",
               "id": "overlay",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Enable Overlay",
                   "description": "Enable or disable the overlay",
                   "valueType": "boolean",
@@ -1281,7 +1198,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Overlay Color",
                   "description": "Color of the overlay",
                   "valueType": "color",
@@ -1294,7 +1210,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Overlay Opacity",
                   "description": "Opacity of the overlay",
                   "valueType": "number",
@@ -1308,7 +1223,6 @@
                   "valueMax": 1
                 },
                 {
-                  "__className": "Style",
                   "name": "Overlay Mode",
                   "description": "Uniform or vertical fade (up, down, or center)",
                   "valueType": "select",
@@ -1338,7 +1252,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Fade Intensity",
                   "description": "Controls fade strength when overlay mode is not uniform",
                   "valueType": "number",
@@ -1352,7 +1265,6 @@
                   "valueMax": 1
                 },
                 {
-                  "__className": "Style",
                   "name": "Fade Coverage",
                   "description": "Controls how much vertical area is used by fade versus non-fade zones",
                   "valueType": "number",
@@ -1366,7 +1278,6 @@
                   "valueMax": 1
                 },
                 {
-                  "__className": "Style",
                   "name": "Overlay Blur",
                   "description": "Blur level of the overlay",
                   "valueType": "number",
@@ -1380,7 +1291,6 @@
                   "valueMax": 30
                 },
                 {
-                  "__className": "Style",
                   "name": "Custom CSS",
                   "description": "Add custom CSS to the overlay (e.g., animations)",
                   "valueType": "text",
@@ -1393,7 +1303,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Fade Softness",
                   "description": "Control how gradually the fade transitions between its light and strong areas",
                   "valueType": "number",
@@ -1407,7 +1316,6 @@
                   "valueMax": 1
                 },
                 {
-                  "__className": "Style",
                   "name": "Fade Curve",
                   "description": "Choose how the fade opacity progresses through its transition",
                   "valueType": "select",
@@ -1426,7 +1334,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Invert Fade",
                   "description": "Swap the strong and light areas of the fade",
                   "valueType": "boolean",
@@ -1439,7 +1346,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Fade Horizontal Position",
                   "description": "Move the center of the fade horizontally",
                   "valueType": "number",
@@ -1453,7 +1359,6 @@
                   "valueMax": 1
                 },
                 {
-                  "__className": "Style",
                   "name": "Fade Vertical Position",
                   "description": "Move the center of the fade vertically",
                   "valueType": "number",
@@ -1467,7 +1372,6 @@
                   "valueMax": 1
                 },
                 {
-                  "__className": "Style",
                   "name": "Fade Width",
                   "description": "Control the horizontal size of radial and corner fades",
                   "valueType": "number",
@@ -1481,7 +1385,6 @@
                   "valueMax": 2
                 },
                 {
-                  "__className": "Style",
                   "name": "Fade Height",
                   "description": "Control the vertical size of radial and corner fades",
                   "valueType": "number",
@@ -1495,7 +1398,6 @@
                   "valueMax": 2
                 },
                 {
-                  "__className": "Style",
                   "name": "Video Frame",
                   "description": "Enable or disable a global frame around the video",
                   "valueType": "boolean",
@@ -1508,7 +1410,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Content Above Frame",
                   "description": "Display subtitles and visual elements above the frame while keeping the overlay below it",
                   "valueType": "boolean",
@@ -1521,7 +1422,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Top & Bottom Thickness",
                   "description": "Set the top and bottom frame thickness as a percentage",
                   "valueType": "number",
@@ -1535,7 +1435,6 @@
                   "valueMax": 45
                 },
                 {
-                  "__className": "Style",
                   "name": "Frame Color",
                   "description": "Choose the color of the global video frame",
                   "valueType": "color",
@@ -1548,7 +1447,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Left & Right Thickness",
                   "description": "Set the left and right frame thickness as a percentage",
                   "valueType": "number",
@@ -1562,7 +1460,6 @@
                   "valueMax": 45
                 },
                 {
-                  "__className": "Style",
                   "name": "Corner Roundness",
                   "description": "Round the inner corners of the video frame as a percentage",
                   "valueType": "number",
@@ -1576,7 +1473,6 @@
                   "valueMax": 50
                 },
                 {
-                  "__className": "Style",
                   "name": "Edge Softness",
                   "description": "Soften the inner edge of the video frame as a percentage",
                   "valueType": "number",
@@ -1592,14 +1488,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Surah Name",
               "description": "Control display of the Surah name",
               "icon": "title",
               "id": "surah-name",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Show Surah Name",
                   "description": "Show or hide the Surah name",
                   "valueType": "boolean",
@@ -1612,7 +1506,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Vertical Position",
                   "description": "Change the vertical position of the surah name (pixels from center)",
                   "valueType": "number",
@@ -1625,7 +1518,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Horizontal Position",
                   "description": "Change the horizontal position of the surah name (pixels from center)",
                   "valueType": "number",
@@ -1638,7 +1530,6 @@
                   "valueMax": 960
                 },
                 {
-                  "__className": "Style",
                   "name": "Latin Text Format",
                   "description": "Format of the Surah name display. Use <number>, <transliteration>, <translation>, <min-range> and <max-range> tags to customize.",
                   "valueType": "text",
@@ -1651,7 +1542,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Show Arabic",
                   "description": "Show the Surah name in Arabic",
                   "valueType": "boolean",
@@ -1664,7 +1554,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Show Latin",
                   "description": "Show additional Latin text (see Latin Text Format)",
                   "valueType": "boolean",
@@ -1677,7 +1566,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Size",
                   "description": "Scale size of Surah Calligraphy",
                   "valueType": "number",
@@ -1691,7 +1579,6 @@
                   "valueMax": 10
                 },
                 {
-                  "__className": "Style",
                   "name": "Spacing",
                   "description": "Adjust spacing between the Arabic Surah name and its Latin equivalent",
                   "valueType": "number",
@@ -1705,7 +1592,6 @@
                   "valueMax": 25
                 },
                 {
-                  "__className": "Style",
                   "name": "Opacity",
                   "description": "Adjust the opacity of the Surah name",
                   "valueType": "number",
@@ -1719,7 +1605,6 @@
                   "valueMax": 1
                 },
                 {
-                  "__className": "Style",
                   "name": "Text Styles",
                   "description": "Style for the Latin transliteration of the Surah name",
                   "valueType": "composite",
@@ -1729,7 +1614,6 @@
                   "id": "surah-latin-text-style",
                   "value": [
                     {
-                      "__className": "Style",
                       "name": "Text Opacity",
                       "description": "Control the transparency of the text",
                       "valueType": "number",
@@ -1743,7 +1627,6 @@
                       "valueMax": 1
                     },
                     {
-                      "__className": "Style",
                       "name": "Font",
                       "description": "Select the font family for the text",
                       "valueType": "select",
@@ -1757,7 +1640,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Font Size",
                       "description": "Adjust the size of the text",
                       "valueType": "number",
@@ -1770,7 +1652,6 @@
                       "valueMax": 200
                     },
                     {
-                      "__className": "Style",
                       "name": "Color",
                       "description": "Change the color of the text",
                       "valueType": "color",
@@ -1783,7 +1664,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Text Transform",
                       "description": "Control the capitalization of the text",
                       "valueType": "select",
@@ -1802,7 +1682,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Font Weight",
                       "description": "Set the thickness of the font",
                       "valueType": "select",
@@ -1821,7 +1700,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Enable Italic",
                       "description": "Enable italic styling for the text",
                       "valueType": "boolean",
@@ -1834,7 +1712,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Custom CSS",
                       "description": "Write any custom CSS for custom text. Use !important if needed.",
                       "valueType": "text",
@@ -1847,7 +1724,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Outline",
                       "description": "Enable or disable text outline",
                       "valueType": "boolean",
@@ -1860,7 +1736,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Outline Thickness",
                       "description": "Set the width of the text outline",
                       "valueType": "number",
@@ -1874,7 +1749,6 @@
                       "valueMax": 20
                     },
                     {
-                      "__className": "Style",
                       "name": "Outline Colour",
                       "description": "Set the color of the text outline",
                       "valueType": "color",
@@ -1887,7 +1761,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Enable Glow",
                       "description": "Enable or disable text glow",
                       "valueType": "boolean",
@@ -1900,7 +1773,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Glow Color",
                       "description": "Set the color of the text glow",
                       "valueType": "color",
@@ -1913,7 +1785,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Glow Blur",
                       "description": "Set the blur radius of the text glow",
                       "valueType": "number",
@@ -1930,7 +1801,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Always Show",
                   "description": "Always show the Surah name (ignore timing)",
                   "valueType": "boolean",
@@ -1943,7 +1813,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Time Appearance",
                   "description": "Change the time where the Surah name appears",
                   "valueType": "time",
@@ -1956,7 +1825,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Time Disappearance",
                   "description": "Change the time where the Surah name disappears",
                   "valueType": "time",
@@ -1969,7 +1837,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Calligraphy Style",
                   "description": "Choose the Surah name calligraphy font",
                   "valueType": "select",
@@ -1988,14 +1855,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Reciter Name",
               "description": "Control display of the Reciter name",
               "icon": "person",
               "id": "reciter-name",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Show Reciter Name",
                   "description": "Show or hide the Reciter name",
                   "valueType": "boolean",
@@ -2008,7 +1873,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Reciter Name",
                   "description": "Change the reciter of the project",
                   "valueType": "reciter",
@@ -2021,7 +1885,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Vertical Position",
                   "description": "Change the vertical position of the reciter name (pixels from center)",
                   "valueType": "number",
@@ -2034,7 +1897,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Horizontal Position",
                   "description": "Change the horizontal position of the reciter name (pixels from center)",
                   "valueType": "number",
@@ -2047,7 +1909,6 @@
                   "valueMax": 960
                 },
                 {
-                  "__className": "Style",
                   "name": "Latin Text Format",
                   "description": "Format of the Reciter name display. Use <arabic> and <transliteration> tags to customize.",
                   "valueType": "text",
@@ -2060,7 +1921,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Show Arabic",
                   "description": "Show the Reciter name in Arabic",
                   "valueType": "boolean",
@@ -2073,7 +1933,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Show Latin",
                   "description": "Show additional Latin text (see Latin Text Format)",
                   "valueType": "boolean",
@@ -2086,7 +1945,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Size",
                   "description": "Size of Reciter Arabic Calligraphy Name",
                   "valueType": "number",
@@ -2100,7 +1958,6 @@
                   "valueMax": 16
                 },
                 {
-                  "__className": "Style",
                   "name": "Spacing",
                   "description": "Adjust spacing between the Arabic Reciter name and its Latin equivalent",
                   "valueType": "number",
@@ -2114,7 +1971,6 @@
                   "valueMax": 25
                 },
                 {
-                  "__className": "Style",
                   "name": "Opacity",
                   "description": "Adjust the opacity of the Reciter name",
                   "valueType": "number",
@@ -2128,7 +1984,6 @@
                   "valueMax": 1
                 },
                 {
-                  "__className": "Style",
                   "name": "Text Styles",
                   "description": "Style for the Latin transliteration of the Reciter name",
                   "valueType": "composite",
@@ -2138,7 +1993,6 @@
                   "id": "reciter-latin-text-style",
                   "value": [
                     {
-                      "__className": "Style",
                       "name": "Text Opacity",
                       "description": "Control the transparency of the text",
                       "valueType": "number",
@@ -2152,7 +2006,6 @@
                       "valueMax": 1
                     },
                     {
-                      "__className": "Style",
                       "name": "Font",
                       "description": "Select the font family for the text",
                       "valueType": "select",
@@ -2166,7 +2019,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Font Size",
                       "description": "Adjust the size of the text",
                       "valueType": "number",
@@ -2179,7 +2031,6 @@
                       "valueMax": 200
                     },
                     {
-                      "__className": "Style",
                       "name": "Color",
                       "description": "Change the color of the text",
                       "valueType": "color",
@@ -2192,7 +2043,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Text Transform",
                       "description": "Control the capitalization of the text",
                       "valueType": "select",
@@ -2211,7 +2061,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Font Weight",
                       "description": "Set the thickness of the font",
                       "valueType": "select",
@@ -2230,7 +2079,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Enable Italic",
                       "description": "Enable italic styling for the text",
                       "valueType": "boolean",
@@ -2243,7 +2091,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Custom CSS",
                       "description": "Write any custom CSS for custom text. Use !important if needed.",
                       "valueType": "text",
@@ -2256,7 +2103,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Outline",
                       "description": "Enable or disable text outline",
                       "valueType": "boolean",
@@ -2269,7 +2115,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Outline Thickness",
                       "description": "Set the width of the text outline",
                       "valueType": "number",
@@ -2283,7 +2128,6 @@
                       "valueMax": 20
                     },
                     {
-                      "__className": "Style",
                       "name": "Outline Colour",
                       "description": "Set the color of the text outline",
                       "valueType": "color",
@@ -2296,7 +2140,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Enable Glow",
                       "description": "Enable or disable text glow",
                       "valueType": "boolean",
@@ -2309,7 +2152,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Glow Color",
                       "description": "Set the color of the text glow",
                       "valueType": "color",
@@ -2322,7 +2164,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Glow Blur",
                       "description": "Set the blur radius of the text glow",
                       "valueType": "number",
@@ -2339,7 +2180,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Always Show",
                   "description": "Always show the Reciter name (ignore timing)",
                   "valueType": "boolean",
@@ -2352,7 +2192,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Time Appearance",
                   "description": "Change the time where the Reciter name appears",
                   "valueType": "time",
@@ -2365,7 +2204,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Time Disappearance",
                   "description": "Change the time where the Reciter name disappears",
                   "valueType": "time",
@@ -2380,14 +2218,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Verse Number (Separated From Text)",
               "description": "Control display of the Verse number",
               "icon": "format_list_numbered",
               "id": "verse-number",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Show Verse Number",
                   "description": "Show or hide the Verse number",
                   "valueType": "boolean",
@@ -2400,7 +2236,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Vertical Position",
                   "description": "Change the vertical position of the Verse number (pixels from center)",
                   "valueType": "number",
@@ -2413,7 +2248,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Horizontal Position",
                   "description": "Change the horizontal position of the Verse number (pixels from center)",
                   "valueType": "number",
@@ -2426,7 +2260,6 @@
                   "valueMax": 960
                 },
                 {
-                  "__className": "Style",
                   "name": "Format",
                   "description": "Change the format of the Verse number display. Use <surah>, <verse>, <min-range> and <max-range> tags to customize.",
                   "valueType": "text",
@@ -2439,7 +2272,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Text Styles",
                   "description": "Change the style of the Verse number display",
                   "valueType": "composite",
@@ -2449,7 +2281,6 @@
                   "id": "verse-number-text-style",
                   "value": [
                     {
-                      "__className": "Style",
                       "name": "Text Opacity",
                       "description": "Control the transparency of the text",
                       "valueType": "number",
@@ -2463,7 +2294,6 @@
                       "valueMax": 1
                     },
                     {
-                      "__className": "Style",
                       "name": "Font",
                       "description": "Select the font family for the text",
                       "valueType": "select",
@@ -2477,7 +2307,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Font Size",
                       "description": "Adjust the size of the text",
                       "valueType": "number",
@@ -2490,7 +2319,6 @@
                       "valueMax": 200
                     },
                     {
-                      "__className": "Style",
                       "name": "Color",
                       "description": "Change the color of the text",
                       "valueType": "color",
@@ -2503,7 +2331,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Text Transform",
                       "description": "Control the capitalization of the text",
                       "valueType": "select",
@@ -2522,7 +2349,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Font Weight",
                       "description": "Set the thickness of the font",
                       "valueType": "select",
@@ -2541,7 +2367,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Enable Italic",
                       "description": "Enable italic styling for the text",
                       "valueType": "boolean",
@@ -2554,7 +2379,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Custom CSS",
                       "description": "Write any custom CSS for custom text. Use !important if needed.",
                       "valueType": "text",
@@ -2567,7 +2391,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Outline",
                       "description": "Enable or disable text outline",
                       "valueType": "boolean",
@@ -2580,7 +2403,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Outline Thickness",
                       "description": "Set the width of the text outline",
                       "valueType": "number",
@@ -2594,7 +2416,6 @@
                       "valueMax": 20
                     },
                     {
-                      "__className": "Style",
                       "name": "Outline Colour",
                       "description": "Set the color of the text outline",
                       "valueType": "color",
@@ -2607,7 +2428,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Enable Glow",
                       "description": "Enable or disable text glow",
                       "valueType": "boolean",
@@ -2620,7 +2440,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Glow Color",
                       "description": "Set the color of the text glow",
                       "valueType": "color",
@@ -2633,7 +2452,6 @@
                       "valueMax": 540
                     },
                     {
-                      "__className": "Style",
                       "name": "Glow Blur",
                       "description": "Set the blur radius of the text glow",
                       "valueType": "number",
@@ -2652,14 +2470,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Ayah Container",
               "description": "Add a decorative background image behind the ayah",
               "icon": "gradient",
               "id": "ayah-container",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Container Image",
                   "description": "Select a decorative container image for the ayah",
                   "valueType": "ayah-image",
@@ -2673,7 +2489,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Vertical Position",
                   "description": "Change the vertical position of the container (pixels from center)",
                   "valueType": "number",
@@ -2686,7 +2501,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Horizontal Position",
                   "description": "Change the horizontal position of the container (pixels from center)",
                   "valueType": "number",
@@ -2699,7 +2513,6 @@
                   "valueMax": 960
                 },
                 {
-                  "__className": "Style",
                   "name": "Always Show",
                   "description": "Always show the text (ignore timing)",
                   "valueType": "boolean",
@@ -2712,7 +2525,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Time Appearance",
                   "description": "Change the time where the text appears",
                   "valueType": "time",
@@ -2725,7 +2537,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Time Disappearance",
                   "description": "Change the time where the text disappears",
                   "valueType": "time",
@@ -2738,7 +2549,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Width",
                   "description": "Width of the container in percentage (stretches the image if ratio is not respected)",
                   "valueType": "number",
@@ -2752,7 +2562,6 @@
                   "valueMax": 100
                 },
                 {
-                  "__className": "Style",
                   "name": "Height",
                   "description": "Height of the container in percentage (stretches the image if ratio is not respected)",
                   "valueType": "number",
@@ -2766,7 +2575,6 @@
                   "valueMax": 100
                 },
                 {
-                  "__className": "Style",
                   "name": "Stretch",
                   "description": "Stretch the image to fill the container (otherwise it fits inside preserving ratio)",
                   "valueType": "boolean",
@@ -2785,17 +2593,14 @@
           "overrides": {}
         },
         {
-          "__className": "StylesData",
           "categories": [
             {
-              "__className": "Category",
               "name": "General",
               "description": "General styling options for subtitles",
               "icon": "settings",
               "id": "general",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Show Subtitles",
                   "description": "Toggle the visibility of subtitles",
                   "valueType": "boolean",
@@ -2808,7 +2613,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Show Verse Number",
                   "description": "Toggle the visibility of verse numbers",
                   "valueType": "boolean",
@@ -2821,7 +2625,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Right-to-Left",
                   "description": "Set the text direction to Right-to-Left",
                   "valueType": "boolean",
@@ -2834,7 +2637,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Decorative Brackets",
                   "description": "Wrap Arabic subtitle text with decorative brackets",
                   "valueType": "boolean",
@@ -2847,7 +2649,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Decorative Brackets Style",
                   "description": "Choose the glyph pair used for decorative brackets (opening first, closing second). Uses QPC2BSML font.",
                   "valueType": "brackets-font",
@@ -2871,7 +2672,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Verse Number Format",
                   "description": "Change the format of verse numbers. Use <number> tag to customize.",
                   "valueType": "text",
@@ -2884,7 +2684,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Verse Number Position",
                   "description": "Set the position of verse numbers",
                   "valueType": "select",
@@ -2901,7 +2700,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Verse Number on New Line",
                   "description": "Always place the verse number on a new line",
                   "valueType": "boolean",
@@ -2914,7 +2712,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Mushaf",
                   "description": "Choose the Arabic script source for Quran subtitles.",
                   "valueType": "select",
@@ -2934,7 +2731,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Verse Number Numerals",
                   "description": "Choose how verse number digits are written in translations.",
                   "valueType": "select",
@@ -2957,14 +2753,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Text Styling",
               "description": "Control the appearance and formatting of subtitle text",
               "icon": "text_fields",
               "id": "text",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Text Color",
                   "description": "Change the color of the text",
                   "valueType": "color",
@@ -2977,7 +2771,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Font Size",
                   "description": "Adjust the size of the text",
                   "valueType": "number",
@@ -2990,7 +2783,6 @@
                   "valueMax": 200
                 },
                 {
-                  "__className": "Style",
                   "name": "Font Family",
                   "description": "Select the font family for the text",
                   "valueType": "select",
@@ -3004,7 +2796,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Font Weight",
                   "description": "Set the thickness of the font",
                   "valueType": "select",
@@ -3023,7 +2814,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Enable Italic",
                   "description": "Enable italic styling for the text",
                   "valueType": "boolean",
@@ -3036,7 +2826,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Text Transform",
                   "description": "Transform the case of the text",
                   "valueType": "select",
@@ -3055,7 +2844,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Letter Spacing",
                   "description": "Adjust spacing between characters",
                   "valueType": "number",
@@ -3068,7 +2856,6 @@
                   "valueMax": 20
                 },
                 {
-                  "__className": "Style",
                   "name": "Word Spacing",
                   "description": "Adjust spacing between words",
                   "valueType": "number",
@@ -3081,7 +2868,6 @@
                   "valueMax": 60
                 },
                 {
-                  "__className": "Style",
                   "name": "Line Height",
                   "description": "Adjust spacing between lines",
                   "valueType": "number",
@@ -3095,7 +2881,6 @@
                   "valueMax": 3
                 },
                 {
-                  "__className": "Style",
                   "name": "Max Height (Make Text Fit)",
                   "description": "Limit text height and auto-adjust font size to fit. 0 = no limit.",
                   "valueType": "number",
@@ -3108,7 +2893,6 @@
                   "valueMax": 800
                 },
                 {
-                  "__className": "Style",
                   "name": "Reactive Font Size",
                   "description": "Used by the 'Make Text Fit' feature to adjust font size based on container size",
                   "valueType": "number",
@@ -3122,7 +2906,6 @@
                   "valueMax": 100
                 },
                 {
-                  "__className": "Style",
                   "name": "Verse Number Color",
                   "description": "Change the color of the verse number",
                   "valueType": "color",
@@ -3135,7 +2918,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Max Line",
                   "description": "Limit text to a maximum number of rendered lines. Infinite = no limit.",
                   "valueType": "select",
@@ -3157,14 +2939,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Position & Layout",
               "description": "Control the position and spacing of subtitles on screen",
               "icon": "open_with",
               "id": "positioning",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Reactive Y Position",
                   "description": "Used if the 'Make Text Fit' feature is not set to adjust Y position based on other subtitles positions so that they do not overlap",
                   "valueType": "number",
@@ -3178,7 +2958,6 @@
                   "valueMax": 600
                 },
                 {
-                  "__className": "Style",
                   "name": "Vertical Position",
                   "description": "Change the vertical position of the text (pixels from center)",
                   "valueType": "number",
@@ -3191,7 +2970,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Horizontal Position",
                   "description": "Change the horizontal position of the text (pixels from center)",
                   "valueType": "number",
@@ -3204,7 +2982,6 @@
                   "valueMax": 960
                 },
                 {
-                  "__className": "Style",
                   "name": "Width",
                   "description": "Set width of subtitle container",
                   "valueType": "number",
@@ -3217,7 +2994,6 @@
                   "valueMax": 100
                 },
                 {
-                  "__className": "Style",
                   "name": "Horizontal Text Alignment",
                   "description": "Set the alignment of the text",
                   "valueType": "select",
@@ -3241,7 +3017,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Vertical Text Alignment",
                   "description": "Align text vertically when paragraph height is large",
                   "valueType": "select",
@@ -3265,14 +3040,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Background & Container",
               "description": "Style the background and container of subtitles",
               "icon": "square",
               "id": "background",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Enable Background",
                   "description": "Enable or disable background styling",
                   "valueType": "boolean",
@@ -3285,7 +3058,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Background Color",
                   "description": "Add a background color behind the text",
                   "valueType": "color",
@@ -3298,7 +3070,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Background Opacity",
                   "description": "Control the transparency of the background",
                   "valueType": "number",
@@ -3312,7 +3083,6 @@
                   "valueMax": 1
                 },
                 {
-                  "__className": "Style",
                   "name": "Border Radius",
                   "description": "Round the corners of the background",
                   "valueType": "number",
@@ -3325,7 +3095,6 @@
                   "valueMax": 100
                 },
                 {
-                  "__className": "Style",
                   "name": "Custom CSS for Background",
                   "description": "Write any CSS for custom Background (gradient, pattern, ...). Use !important if needed. Exemple: background: linear-gradient(to right, #ff0000, #0000ff) !important;",
                   "valueType": "text",
@@ -3338,7 +3107,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Always Show",
                   "description": "Always show the background (ignore timing)",
                   "valueType": "boolean",
@@ -3351,7 +3119,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Time Appearance",
                   "description": "Change the time where the background appears",
                   "valueType": "time",
@@ -3364,7 +3131,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Time Disappearance",
                   "description": "Change the time where the background disappears",
                   "valueType": "time",
@@ -3377,7 +3143,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Horizontal Padding",
                   "description": "Add left and right padding when using a background",
                   "valueType": "number",
@@ -3392,14 +3157,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Container Border",
               "description": "Add borders around subtitle containers",
               "icon": "border_all",
               "id": "border",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Enable Border",
                   "description": "Enable or disable container border",
                   "valueType": "boolean",
@@ -3412,7 +3175,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Border Width",
                   "description": "Set the width of the border",
                   "valueType": "number",
@@ -3426,7 +3188,6 @@
                   "valueMax": 20
                 },
                 {
-                  "__className": "Style",
                   "name": "Border Color",
                   "description": "Set the color of the border",
                   "valueType": "color",
@@ -3439,7 +3200,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Border Style",
                   "description": "Choose the style of the border",
                   "valueType": "select",
@@ -3462,14 +3222,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Shadow Effects",
               "description": "Add shadow effects to text and containers",
               "icon": "filter_drama",
               "id": "shadow",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Enable Shadows",
                   "description": "Enable or disable shadow effects",
                   "valueType": "boolean",
@@ -3482,7 +3240,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Text Shadow",
                   "description": "Add shadow effect to the text",
                   "valueType": "number",
@@ -3495,7 +3252,6 @@
                   "valueMax": 20
                 },
                 {
-                  "__className": "Style",
                   "name": "Text Shadow Color",
                   "description": "Set the color of the text shadow",
                   "valueType": "color",
@@ -3508,7 +3264,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Container Shadow",
                   "description": "Add shadow to the subtitle container",
                   "valueType": "number",
@@ -3521,7 +3276,6 @@
                   "valueMax": 40
                 },
                 {
-                  "__className": "Style",
                   "name": "Container Shadow Color",
                   "description": "Set the color of the container shadow",
                   "valueType": "color",
@@ -3536,14 +3290,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Text Outline",
               "description": "Add outlines and strokes around text",
               "icon": "border_outer",
               "id": "outline",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Enable Outline",
                   "description": "Enable or disable text outline",
                   "valueType": "boolean",
@@ -3556,7 +3308,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Outline Width",
                   "description": "Set the width of the text outline (shadow-based for better Arabic support)",
                   "valueType": "number",
@@ -3570,7 +3321,6 @@
                   "valueMax": 10
                 },
                 {
-                  "__className": "Style",
                   "name": "Outline Color",
                   "description": "Set the color of the text outline",
                   "valueType": "color",
@@ -3585,14 +3335,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Text Glow",
               "description": "Add a glow effect to the text",
               "icon": "wb_incandescent",
               "id": "text-glow",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Enable Glow",
                   "description": "Enable or disable text glow",
                   "valueType": "boolean",
@@ -3605,7 +3353,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Glow Color",
                   "description": "Set the color of the text glow",
                   "valueType": "color",
@@ -3618,7 +3365,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Glow Blur",
                   "description": "Set the blur radius of the text glow",
                   "valueType": "number",
@@ -3633,14 +3379,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Neon Effect",
               "description": "Add a neon light effect to the text",
               "icon": "light_mode",
               "id": "text-neon",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Enable Neon Effect",
                   "description": "Enable or disable neon effect",
                   "valueType": "boolean",
@@ -3653,7 +3397,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Neon Color",
                   "description": "Set the color of the neon effect",
                   "valueType": "color",
@@ -3666,7 +3409,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Neon Intensity",
                   "description": "Set the intensity of the neon effect",
                   "valueType": "number",
@@ -3681,14 +3423,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Visual Effects",
               "description": "Add visual effects and filters to enhance subtitle appearance",
               "icon": "auto_fix_high",
               "id": "effects",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Text Opacity",
                   "description": "Control the transparency of the text",
                   "valueType": "number",
@@ -3702,7 +3442,6 @@
                   "valueMax": 1
                 },
                 {
-                  "__className": "Style",
                   "name": "Blur Effect",
                   "description": "Apply blur effect to the text",
                   "valueType": "number",
@@ -3715,7 +3454,6 @@
                   "valueMax": 20
                 },
                 {
-                  "__className": "Style",
                   "name": "Brightness",
                   "description": "Adjust the brightness of the text",
                   "valueType": "number",
@@ -3728,7 +3466,6 @@
                   "valueMax": 200
                 },
                 {
-                  "__className": "Style",
                   "name": "Contrast",
                   "description": "Adjust the contrast of the text",
                   "valueType": "number",
@@ -3743,14 +3480,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Animation & Transitions",
               "description": "Add motion and transition effects to subtitles",
               "icon": "animation",
               "id": "animation",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Scale",
                   "description": "Scale the size of the subtitle",
                   "valueType": "number",
@@ -3763,7 +3498,6 @@
                   "valueMax": 300
                 },
                 {
-                  "__className": "Style",
                   "name": "Rotation",
                   "description": "Rotate the subtitle in degrees",
                   "valueType": "number",
@@ -3778,14 +3512,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Custom CSS",
               "description": "Add your own custom CSS to fully customize subtitle appearance",
               "icon": "code",
               "id": "custom-css",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Custom CSS",
                   "description": "Write any custom CSS for subtitles. Use !important if needed.",
                   "valueType": "text",
@@ -3800,14 +3532,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "WBW Effect",
               "description": "Apply timed word-by-word effects when WBW timestamps are available",
               "icon": "lyrics",
               "id": "word-by-word-highlight",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Show current word only",
                   "description": "Show only the word currently being recited",
                   "valueType": "boolean",
@@ -3820,7 +3550,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Enable wbw highlight",
                   "description": "Enable or disable timed word-by-word highlighting",
                   "valueType": "boolean",
@@ -3833,7 +3562,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Word-by-word color",
                   "description": "Color applied to highlighted words",
                   "valueType": "color",
@@ -3846,7 +3574,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Persist WBW effect",
                   "description": "Keep the active WBW effect on previously recited words",
                   "valueType": "boolean",
@@ -3859,7 +3586,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Enable underline",
                   "description": "Underline highlighted words",
                   "valueType": "boolean",
@@ -3872,7 +3598,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Underline thickness",
                   "description": "Thickness of the wbw underline in pixels",
                   "valueType": "number",
@@ -3886,7 +3611,6 @@
                   "valueMax": 12
                 },
                 {
-                  "__className": "Style",
                   "name": "Enable wbw glow",
                   "description": "Add a glow around highlighted words",
                   "valueType": "boolean",
@@ -3899,7 +3623,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Glow color",
                   "description": "Glow color applied to highlighted words",
                   "valueType": "color",
@@ -3912,7 +3635,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Glow blur",
                   "description": "Set the blur radius of the wbw glow",
                   "valueType": "number",
@@ -3926,7 +3648,6 @@
                   "valueMax": 50
                 },
                 {
-                  "__className": "Style",
                   "name": "Reveal words on recitation",
                   "description": "Keep future words hidden until they are recited, then fade them up to the Arabic opacity",
                   "valueType": "boolean",
@@ -3939,7 +3660,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Always Show Verse Number",
                   "description": "Keep the verse number visible at all times during word-by-word highlighting. When disabled, the verse number fades in together with the last word of the verse.",
                   "valueType": "boolean",
@@ -3952,7 +3672,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Enable wbw background",
                   "description": "Enable a background color behind highlighted words",
                   "valueType": "boolean",
@@ -3965,7 +3684,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Background color",
                   "description": "Background color applied to highlighted words",
                   "valueType": "color",
@@ -3978,7 +3696,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Enable WBW Line Background",
                   "description": "Highlight recited words with the rounded line background style",
                   "valueType": "boolean",
@@ -3991,7 +3708,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "WBW Bar Color",
                   "description": "Color applied to the line background of highlighted words",
                   "valueType": "color",
@@ -4004,7 +3720,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "WBW Bar Position",
                   "description": "Adjust the WBW bar position when the subtitle line background is disabled",
                   "valueType": "number",
@@ -4018,7 +3733,6 @@
                   "valueMax": 100
                 },
                 {
-                  "__className": "Style",
                   "name": "WBW Bar Height",
                   "description": "Adjust the WBW bar height when the subtitle line background is disabled",
                   "valueType": "number",
@@ -4032,7 +3746,6 @@
                   "valueMax": 200
                 },
                 {
-                  "__className": "Style",
                   "name": "WBW Bar Horizontal Padding",
                   "description": "Add equal horizontal spacing to both ends of the WBW bar",
                   "valueType": "number",
@@ -4046,7 +3759,6 @@
                   "valueMax": 100
                 },
                 {
-                  "__className": "Style",
                   "name": "Enable current word opacity",
                   "description": "Override the opacity of the current WBW word",
                   "valueType": "boolean",
@@ -4059,7 +3771,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Current word opacity",
                   "description": "Opacity applied to the current WBW word",
                   "valueType": "number",
@@ -4073,7 +3784,6 @@
                   "valueMax": 1
                 },
                 {
-                  "__className": "Style",
                   "name": "Reveal specific word style on recitation",
                   "description": "Hide custom word styles until their linked word is recited",
                   "valueType": "boolean",
@@ -4086,7 +3796,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Custom CSS (current word)",
                   "description": "Custom CSS applied to the current WBW word",
                   "valueType": "text",
@@ -4101,14 +3810,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Line Background",
               "description": "Add a rounded background bar behind each subtitle line",
               "icon": "view_stream",
               "id": "line-background",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Enable Line Background",
                   "description": "Enable or disable the background bar behind each subtitle line",
                   "valueType": "boolean",
@@ -4121,7 +3828,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Bar Color",
                   "description": "Set the color of the background bar",
                   "valueType": "color",
@@ -4134,7 +3840,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Bar Position",
                   "description": "Adjust the vertical position of the background bar relative to the text",
                   "valueType": "number",
@@ -4148,7 +3853,6 @@
                   "valueMax": 100
                 },
                 {
-                  "__className": "Style",
                   "name": "Bar Height",
                   "description": "Adjust the height of the background bar",
                   "valueType": "number",
@@ -4168,17 +3872,14 @@
           "overrides": {}
         },
         {
-          "__className": "StylesData",
           "categories": [
             {
-              "__className": "Category",
               "name": "General",
               "description": "General styling options for subtitles",
               "icon": "settings",
               "id": "general",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Show Subtitles",
                   "description": "Toggle the visibility of subtitles",
                   "valueType": "boolean",
@@ -4191,7 +3892,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Show Verse Number",
                   "description": "Toggle the visibility of verse numbers",
                   "valueType": "boolean",
@@ -4204,7 +3904,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Right-to-Left",
                   "description": "Set the text direction to Right-to-Left",
                   "valueType": "boolean",
@@ -4217,7 +3916,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Decorative Brackets",
                   "description": "Wrap Arabic subtitle text with decorative brackets",
                   "valueType": "boolean",
@@ -4230,7 +3928,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Decorative Brackets Style",
                   "description": "Choose the glyph pair used for decorative brackets (opening first, closing second). Uses QPC2BSML font.",
                   "valueType": "brackets-font",
@@ -4254,7 +3951,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Verse Number Format",
                   "description": "Change the format of verse numbers. Use <number> tag to customize.",
                   "valueType": "text",
@@ -4267,7 +3963,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Verse Number Position",
                   "description": "Set the position of verse numbers",
                   "valueType": "select",
@@ -4284,7 +3979,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Verse Number on New Line",
                   "description": "Always place the verse number on a new line",
                   "valueType": "boolean",
@@ -4297,7 +3991,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Mushaf",
                   "description": "Choose the Arabic script source for Quran subtitles.",
                   "valueType": "select",
@@ -4317,7 +4010,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Verse Number Numerals",
                   "description": "Choose how verse number digits are written in translations.",
                   "valueType": "select",
@@ -4340,14 +4032,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Text Styling",
               "description": "Control the appearance and formatting of subtitle text",
               "icon": "text_fields",
               "id": "text",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Text Color",
                   "description": "Change the color of the text",
                   "valueType": "color",
@@ -4360,7 +4050,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Font Size",
                   "description": "Adjust the size of the text",
                   "valueType": "number",
@@ -4373,7 +4062,6 @@
                   "valueMax": 200
                 },
                 {
-                  "__className": "Style",
                   "name": "Font Family",
                   "description": "Select the font family for the text",
                   "valueType": "select",
@@ -4387,7 +4075,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Font Weight",
                   "description": "Set the thickness of the font",
                   "valueType": "select",
@@ -4406,7 +4093,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Enable Italic",
                   "description": "Enable italic styling for the text",
                   "valueType": "boolean",
@@ -4419,7 +4105,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Text Transform",
                   "description": "Transform the case of the text",
                   "valueType": "select",
@@ -4438,7 +4123,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Letter Spacing",
                   "description": "Adjust spacing between characters",
                   "valueType": "number",
@@ -4451,7 +4135,6 @@
                   "valueMax": 20
                 },
                 {
-                  "__className": "Style",
                   "name": "Word Spacing",
                   "description": "Adjust spacing between words",
                   "valueType": "number",
@@ -4464,7 +4147,6 @@
                   "valueMax": 60
                 },
                 {
-                  "__className": "Style",
                   "name": "Line Height",
                   "description": "Adjust spacing between lines",
                   "valueType": "number",
@@ -4478,7 +4160,6 @@
                   "valueMax": 3
                 },
                 {
-                  "__className": "Style",
                   "name": "Max Height (Make Text Fit)",
                   "description": "Limit text height and auto-adjust font size to fit. 0 = no limit.",
                   "valueType": "number",
@@ -4491,7 +4172,6 @@
                   "valueMax": 800
                 },
                 {
-                  "__className": "Style",
                   "name": "Reactive Font Size",
                   "description": "Used by the 'Make Text Fit' feature to adjust font size based on container size",
                   "valueType": "number",
@@ -4505,7 +4185,6 @@
                   "valueMax": 100
                 },
                 {
-                  "__className": "Style",
                   "name": "Verse Number Color",
                   "description": "Change the color of the verse number",
                   "valueType": "color",
@@ -4518,7 +4197,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Max Line",
                   "description": "Limit text to a maximum number of rendered lines. Infinite = no limit.",
                   "valueType": "select",
@@ -4540,14 +4218,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Position & Layout",
               "description": "Control the position and spacing of subtitles on screen",
               "icon": "open_with",
               "id": "positioning",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Reactive Y Position",
                   "description": "Used if the 'Make Text Fit' feature is not set to adjust Y position based on other subtitles positions so that they do not overlap",
                   "valueType": "number",
@@ -4561,7 +4237,6 @@
                   "valueMax": 600
                 },
                 {
-                  "__className": "Style",
                   "name": "Vertical Position",
                   "description": "Change the vertical position of the text (pixels from center)",
                   "valueType": "number",
@@ -4574,7 +4249,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Horizontal Position",
                   "description": "Change the horizontal position of the text (pixels from center)",
                   "valueType": "number",
@@ -4587,7 +4261,6 @@
                   "valueMax": 960
                 },
                 {
-                  "__className": "Style",
                   "name": "Width",
                   "description": "Set width of subtitle container",
                   "valueType": "number",
@@ -4600,7 +4273,6 @@
                   "valueMax": 100
                 },
                 {
-                  "__className": "Style",
                   "name": "Horizontal Text Alignment",
                   "description": "Set the alignment of the text",
                   "valueType": "select",
@@ -4624,7 +4296,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Vertical Text Alignment",
                   "description": "Align text vertically when paragraph height is large",
                   "valueType": "select",
@@ -4648,14 +4319,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Background & Container",
               "description": "Style the background and container of subtitles",
               "icon": "square",
               "id": "background",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Enable Background",
                   "description": "Enable or disable background styling",
                   "valueType": "boolean",
@@ -4668,7 +4337,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Background Color",
                   "description": "Add a background color behind the text",
                   "valueType": "color",
@@ -4681,7 +4349,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Background Opacity",
                   "description": "Control the transparency of the background",
                   "valueType": "number",
@@ -4695,7 +4362,6 @@
                   "valueMax": 1
                 },
                 {
-                  "__className": "Style",
                   "name": "Border Radius",
                   "description": "Round the corners of the background",
                   "valueType": "number",
@@ -4708,7 +4374,6 @@
                   "valueMax": 100
                 },
                 {
-                  "__className": "Style",
                   "name": "Custom CSS for Background",
                   "description": "Write any CSS for custom Background (gradient, pattern, ...). Use !important if needed. Exemple: background: linear-gradient(to right, #ff0000, #0000ff) !important;",
                   "valueType": "text",
@@ -4721,7 +4386,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Always Show",
                   "description": "Always show the background (ignore timing)",
                   "valueType": "boolean",
@@ -4734,7 +4398,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Time Appearance",
                   "description": "Change the time where the background appears",
                   "valueType": "time",
@@ -4747,7 +4410,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Time Disappearance",
                   "description": "Change the time where the background disappears",
                   "valueType": "time",
@@ -4760,7 +4422,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Horizontal Padding",
                   "description": "Add left and right padding when using a background",
                   "valueType": "number",
@@ -4775,14 +4436,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Container Border",
               "description": "Add borders around subtitle containers",
               "icon": "border_all",
               "id": "border",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Enable Border",
                   "description": "Enable or disable container border",
                   "valueType": "boolean",
@@ -4795,7 +4454,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Border Width",
                   "description": "Set the width of the border",
                   "valueType": "number",
@@ -4809,7 +4467,6 @@
                   "valueMax": 20
                 },
                 {
-                  "__className": "Style",
                   "name": "Border Color",
                   "description": "Set the color of the border",
                   "valueType": "color",
@@ -4822,7 +4479,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Border Style",
                   "description": "Choose the style of the border",
                   "valueType": "select",
@@ -4845,14 +4501,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Shadow Effects",
               "description": "Add shadow effects to text and containers",
               "icon": "filter_drama",
               "id": "shadow",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Enable Shadows",
                   "description": "Enable or disable shadow effects",
                   "valueType": "boolean",
@@ -4865,7 +4519,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Text Shadow",
                   "description": "Add shadow effect to the text",
                   "valueType": "number",
@@ -4878,7 +4531,6 @@
                   "valueMax": 20
                 },
                 {
-                  "__className": "Style",
                   "name": "Text Shadow Color",
                   "description": "Set the color of the text shadow",
                   "valueType": "color",
@@ -4891,7 +4543,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Container Shadow",
                   "description": "Add shadow to the subtitle container",
                   "valueType": "number",
@@ -4904,7 +4555,6 @@
                   "valueMax": 40
                 },
                 {
-                  "__className": "Style",
                   "name": "Container Shadow Color",
                   "description": "Set the color of the container shadow",
                   "valueType": "color",
@@ -4919,14 +4569,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Text Outline",
               "description": "Add outlines and strokes around text",
               "icon": "border_outer",
               "id": "outline",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Enable Outline",
                   "description": "Enable or disable text outline",
                   "valueType": "boolean",
@@ -4939,7 +4587,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Outline Width",
                   "description": "Set the width of the text outline (shadow-based for better Arabic support)",
                   "valueType": "number",
@@ -4953,7 +4600,6 @@
                   "valueMax": 10
                 },
                 {
-                  "__className": "Style",
                   "name": "Outline Color",
                   "description": "Set the color of the text outline",
                   "valueType": "color",
@@ -4968,14 +4614,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Text Glow",
               "description": "Add a glow effect to the text",
               "icon": "wb_incandescent",
               "id": "text-glow",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Enable Glow",
                   "description": "Enable or disable text glow",
                   "valueType": "boolean",
@@ -4988,7 +4632,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Glow Color",
                   "description": "Set the color of the text glow",
                   "valueType": "color",
@@ -5001,7 +4644,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Glow Blur",
                   "description": "Set the blur radius of the text glow",
                   "valueType": "number",
@@ -5016,14 +4658,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Neon Effect",
               "description": "Add a neon light effect to the text",
               "icon": "light_mode",
               "id": "text-neon",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Enable Neon Effect",
                   "description": "Enable or disable neon effect",
                   "valueType": "boolean",
@@ -5036,7 +4676,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Neon Color",
                   "description": "Set the color of the neon effect",
                   "valueType": "color",
@@ -5049,7 +4688,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Neon Intensity",
                   "description": "Set the intensity of the neon effect",
                   "valueType": "number",
@@ -5064,14 +4702,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Visual Effects",
               "description": "Add visual effects and filters to enhance subtitle appearance",
               "icon": "auto_fix_high",
               "id": "effects",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Text Opacity",
                   "description": "Control the transparency of the text",
                   "valueType": "number",
@@ -5085,7 +4721,6 @@
                   "valueMax": 1
                 },
                 {
-                  "__className": "Style",
                   "name": "Blur Effect",
                   "description": "Apply blur effect to the text",
                   "valueType": "number",
@@ -5098,7 +4733,6 @@
                   "valueMax": 20
                 },
                 {
-                  "__className": "Style",
                   "name": "Brightness",
                   "description": "Adjust the brightness of the text",
                   "valueType": "number",
@@ -5111,7 +4745,6 @@
                   "valueMax": 200
                 },
                 {
-                  "__className": "Style",
                   "name": "Contrast",
                   "description": "Adjust the contrast of the text",
                   "valueType": "number",
@@ -5126,14 +4759,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Animation & Transitions",
               "description": "Add motion and transition effects to subtitles",
               "icon": "animation",
               "id": "animation",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Scale",
                   "description": "Scale the size of the subtitle",
                   "valueType": "number",
@@ -5146,7 +4777,6 @@
                   "valueMax": 300
                 },
                 {
-                  "__className": "Style",
                   "name": "Rotation",
                   "description": "Rotate the subtitle in degrees",
                   "valueType": "number",
@@ -5161,14 +4791,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Custom CSS",
               "description": "Add your own custom CSS to fully customize subtitle appearance",
               "icon": "code",
               "id": "custom-css",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Custom CSS",
                   "description": "Write any custom CSS for subtitles. Use !important if needed.",
                   "valueType": "text",
@@ -5183,14 +4811,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "WBW Effect",
               "description": "Apply timed word-by-word effects when WBW timestamps are available",
               "icon": "lyrics",
               "id": "word-by-word-highlight",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Show current word only",
                   "description": "Show only the word currently being recited",
                   "valueType": "boolean",
@@ -5203,7 +4829,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Enable wbw highlight",
                   "description": "Enable or disable timed word-by-word highlighting",
                   "valueType": "boolean",
@@ -5216,7 +4841,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Word-by-word color",
                   "description": "Color applied to highlighted words",
                   "valueType": "color",
@@ -5229,7 +4853,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Persist WBW effect",
                   "description": "Keep the active WBW effect on previously recited words",
                   "valueType": "boolean",
@@ -5242,7 +4865,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Enable underline",
                   "description": "Underline highlighted words",
                   "valueType": "boolean",
@@ -5255,7 +4877,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Underline thickness",
                   "description": "Thickness of the wbw underline in pixels",
                   "valueType": "number",
@@ -5269,7 +4890,6 @@
                   "valueMax": 12
                 },
                 {
-                  "__className": "Style",
                   "name": "Enable wbw glow",
                   "description": "Add a glow around highlighted words",
                   "valueType": "boolean",
@@ -5282,7 +4902,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Glow color",
                   "description": "Glow color applied to highlighted words",
                   "valueType": "color",
@@ -5295,7 +4914,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Glow blur",
                   "description": "Set the blur radius of the wbw glow",
                   "valueType": "number",
@@ -5309,7 +4927,6 @@
                   "valueMax": 50
                 },
                 {
-                  "__className": "Style",
                   "name": "Reveal words on recitation",
                   "description": "Keep future words hidden until they are recited, then fade them up to the Arabic opacity",
                   "valueType": "boolean",
@@ -5322,7 +4939,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Always Show Verse Number",
                   "description": "Keep the verse number visible at all times during word-by-word highlighting. When disabled, the verse number fades in together with the last word of the verse.",
                   "valueType": "boolean",
@@ -5335,7 +4951,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Enable wbw background",
                   "description": "Enable a background color behind highlighted words",
                   "valueType": "boolean",
@@ -5348,7 +4963,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Background color",
                   "description": "Background color applied to highlighted words",
                   "valueType": "color",
@@ -5361,7 +4975,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Enable WBW Line Background",
                   "description": "Highlight recited words with the rounded line background style",
                   "valueType": "boolean",
@@ -5374,7 +4987,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "WBW Bar Color",
                   "description": "Color applied to the line background of highlighted words",
                   "valueType": "color",
@@ -5387,7 +4999,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "WBW Bar Position",
                   "description": "Adjust the WBW bar position when the subtitle line background is disabled",
                   "valueType": "number",
@@ -5401,7 +5012,6 @@
                   "valueMax": 100
                 },
                 {
-                  "__className": "Style",
                   "name": "WBW Bar Height",
                   "description": "Adjust the WBW bar height when the subtitle line background is disabled",
                   "valueType": "number",
@@ -5415,7 +5025,6 @@
                   "valueMax": 200
                 },
                 {
-                  "__className": "Style",
                   "name": "WBW Bar Horizontal Padding",
                   "description": "Add equal horizontal spacing to both ends of the WBW bar",
                   "valueType": "number",
@@ -5429,7 +5038,6 @@
                   "valueMax": 100
                 },
                 {
-                  "__className": "Style",
                   "name": "Enable current word opacity",
                   "description": "Override the opacity of the current WBW word",
                   "valueType": "boolean",
@@ -5442,7 +5050,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Current word opacity",
                   "description": "Opacity applied to the current WBW word",
                   "valueType": "number",
@@ -5456,7 +5063,6 @@
                   "valueMax": 1
                 },
                 {
-                  "__className": "Style",
                   "name": "Reveal specific word style on recitation",
                   "description": "Hide custom word styles until their linked word is recited",
                   "valueType": "boolean",
@@ -5469,7 +5075,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Custom CSS (current word)",
                   "description": "Custom CSS applied to the current WBW word",
                   "valueType": "text",
@@ -5484,14 +5089,12 @@
               ]
             },
             {
-              "__className": "Category",
               "name": "Line Background",
               "description": "Add a rounded background bar behind each subtitle line",
               "icon": "view_stream",
               "id": "line-background",
               "styles": [
                 {
-                  "__className": "Style",
                   "name": "Enable Line Background",
                   "description": "Enable or disable the background bar behind each subtitle line",
                   "valueType": "boolean",
@@ -5504,7 +5107,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Bar Color",
                   "description": "Set the color of the background bar",
                   "valueType": "color",
@@ -5517,7 +5119,6 @@
                   "valueMax": 540
                 },
                 {
-                  "__className": "Style",
                   "name": "Bar Position",
                   "description": "Adjust the vertical position of the background bar relative to the text",
                   "valueType": "number",
@@ -5531,7 +5132,6 @@
                   "valueMax": 100
                 },
                 {
-                  "__className": "Style",
                   "name": "Bar Height",
                   "description": "Adjust the height of the background bar",
                   "valueType": "number",
@@ -5554,10 +5154,8 @@
       "lastUpdated": "2026-03-25T08:47:31.900Z"
     }
   },
-  "projectEditorState": {
-    "__className": "ProjectEditorState",
+  "preferences": {
     "currentTab": "Video editor",
-    "showDropScreen": false,
     "sections": {
       "Project Assets": {
         "extended": true
@@ -5744,7 +5342,6 @@
       }
     },
     "timeline": {
-      "__className": "TimelineState",
       "zoom": 29.25,
       "cursorPosition": 0,
       "showCursor": true,
@@ -5752,13 +5349,9 @@
       "scrollX": 0
     },
     "videoPreview": {
-      "__className": "VideoPreviewState",
-      "isPlaying": false,
-      "isFullscreen": false,
       "showVideosAndAudios": false
     },
     "subtitlesEditor": {
-      "__className": "SubtitlesEditorState",
       "selectedSurah": 1,
       "selectedVerse": 1,
       "startWordIndex": 0,
@@ -5766,13 +5359,10 @@
       "playbackSpeed": 1,
       "showWordTranslation": true,
       "showWordTransliteration": false,
-      "editSubtitle": null,
-      "pendingSplitEditNextId": null,
       "initialLowConfidenceCount": 0,
       "minWordCount": 0
     },
     "translationsEditor": {
-      "__className": "TranslationsEditorState",
       "showAIInstructions": false,
       "filters": {
         "to review": true,
@@ -5787,17 +5377,13 @@
       "onlyShowOverlappingSubtitles": false
     },
     "stylesEditor": {
-      "__className": "StylesEditorState",
       "scrollPosition": 0,
       "currentSelection": "global",
       "currentSelectionTranslation": "eng-mustafakhattaba",
       "searchQuery": "",
-      "selectedSubtitles": [],
-      "selectedVideos": [],
       "scrollAndHighlight": null
     },
     "export": {
-      "__className": "SerializableBase",
       "selectedChoice": "video",
       "subtitleFormat": "SRT",
       "includedTarget": {},

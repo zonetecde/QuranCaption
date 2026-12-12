@@ -1,3 +1,4 @@
+import { atomicWrite } from '$lib/platform/atomicWrite';
 import {
 	Batch,
 	Utilities,
@@ -13,7 +14,7 @@ import { ProjectService } from '$lib/services/ProjectService';
 import { pruneOrphanedQuaCache } from '$lib/services/QuaAudioCache';
 import { DEFAULT_PROJECT_TYPE } from '$lib/types/projectType';
 import { join } from '@tauri-apps/api/path';
-import { exists, readDir, readTextFile, remove, writeTextFile } from '@tauri-apps/plugin-fs';
+import { exists, readDir, readTextFile, remove } from '@tauri-apps/plugin-fs';
 import { runAutoSegmentationFromImportedJsonForProject } from './autoSegmentation/run-imported';
 import {
 	classifyBatchSegmentationStatus,
@@ -21,7 +22,7 @@ import {
 } from './BatchSegmentationReview';
 
 export class BatchService {
-	private static batchesFolder = 'batches/';
+	private static batchesFolder = 'v4/batches/';
 
 	/**
 	 * Retourne le dossier persistant des manifestes de batch.
@@ -38,7 +39,7 @@ export class BatchService {
 	 */
 	static async save(batch: Batch): Promise<void> {
 		const filePath = await join(await this.getBatchesFolderPath(), `${batch.id}.json`);
-		await writeTextFile(filePath, JSON.stringify(batch.toJSON(), null, 2));
+		await atomicWrite(filePath, JSON.stringify(batch.toJSON(), null, 2));
 	}
 
 	/**

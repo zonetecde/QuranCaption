@@ -208,6 +208,15 @@ export class History {
 	}
 
 	/**
+	 * Compare une valeur et sa vue observée sans parcourir les données.
+	 * @param {unknown} value Valeur brute ou proxy renvoyé par la session.
+	 * @returns {unknown} Référence commune pour les comparaisons d'identité.
+	 */
+	private identity(value: unknown): unknown {
+		return value && typeof value === 'object' ? (this.observed.get(value) ?? value) : value;
+	}
+
+	/**
 	 * Détecte aussi les mises à jour hors commande pour la sauvegarde automatique.
 	 * @param {object} target Objet modifié.
 	 * @param {PropertyKey} key Clé du champ.
@@ -217,7 +226,7 @@ export class History {
 	private changing(target: object, key: PropertyKey, next: unknown): void {
 		if (this.muted) return;
 		const before = read(target, key);
-		if (Object.is(before, next)) return;
+		if (Object.is(this.identity(before), this.identity(next))) return;
 		this.writes++;
 		this.capture(target, key);
 		this.attachInserted(next);
@@ -264,7 +273,7 @@ export class History {
 		const parent = this.frames.at(-1);
 		for (const [target, fields] of frame.changes) {
 			for (const [key, before] of fields) {
-				if (Object.is(before, read(target, key))) fields.delete(key);
+				if (Object.is(this.identity(before), this.identity(read(target, key)))) fields.delete(key);
 				else if (parent) remember(parent.changes, target, key, before);
 			}
 			if (!fields.size) frame.changes.delete(target);

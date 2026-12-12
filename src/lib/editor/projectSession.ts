@@ -12,7 +12,11 @@ const sessions = new WeakMap<Project, ProjectSession<Document>>();
 export function getProjectSession(project: Project): ProjectSession<Document> {
 	let session = sessions.get(project);
 	if (!session) {
-		session = new ProjectSession<Document>({ kind: project.kind, detail: project.detail, content: project.content });
+		session = new ProjectSession<Document>({
+			kind: project.kind,
+			detail: project.detail,
+			content: project.content
+		});
 		project.detail = session.document.detail;
 		project.content = session.document.content;
 		sessions.set(project, session);

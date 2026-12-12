@@ -1,17 +1,18 @@
-import type { Clip } from '../Clip.svelte.js';
-import { TrackType } from '../enums.js';
+import type { Interval } from './tracks';
+
+type Clip = Interval & { duration: number };
 
 /** Calcule la timeline visuelle des clips vidéo et de leurs crossfades. */
 export class VideoTrackTiming {
 	/**
 	 * Indique si les positions décrivent explicitement des chevauchements ou espaces.
 	 * @param {Clip[]} clips Clips vidéo.
-	 * @param {TrackType} trackType Type de la piste.
+	 * @param {string} trackType Type de la piste.
 	 * @returns {boolean} `true` lorsque le timing n'est plus séquentiel.
 	 */
-	static hasExplicitTiming(clips: Clip[], trackType: TrackType): boolean {
+	static hasExplicitTiming(clips: Clip[], trackType: string): boolean {
 		return (
-			trackType === TrackType.Video &&
+			trackType === 'Video' &&
 			clips.some((clip, index) =>
 				index === 0 ? clip.startTime !== 0 : clip.startTime !== clips[index - 1].endTime + 1
 			)
@@ -21,19 +22,19 @@ export class VideoTrackTiming {
 	/**
 	 * Indique si le timing visuel du crossfade doit être utilisé.
 	 * @param {Clip[]} clips Clips vidéo.
-	 * @param {TrackType} trackType Type de la piste.
+	 * @param {string} trackType Type de la piste.
 	 * @param {string} transitionMode Mode de transition configuré.
 	 * @param {number} fadeDurationMs Durée configurée du fondu.
 	 * @returns {boolean} `true` lorsque le crossfade est actif.
 	 */
 	static shouldUseCrossfade(
 		clips: Clip[],
-		trackType: TrackType,
+		trackType: string,
 		transitionMode: string,
 		fadeDurationMs: number
 	): boolean {
 		return (
-			trackType === TrackType.Video &&
+			trackType === 'Video' &&
 			clips.length > 1 &&
 			transitionMode === 'crossfade' &&
 			(fadeDurationMs > 0 || this.hasExplicitTiming(clips, trackType))

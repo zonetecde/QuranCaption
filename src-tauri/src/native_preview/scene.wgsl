@@ -184,3 +184,22 @@ fn compose(pixel: vec2f) -> vec3f {
     return vec4f(c, 1.0);
 }
 
+/// Filtre les 25 positions précalculées d'un fond seul, à l'échelle du projet.
+@fragment fn blur_single(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+    let uv = (pos.xy - scene.rect.xy) / scene.rect.zw;
+    let mask = scene.overlay[1];
+    let end = scene.overlay[2].x;
+    let start = end - end * scene.overlay[2].y;
+    let tint = scene.overlay[0];
+    let anchor = scene.overlay[4].zw;
+    var rgb = vec3f(0.0);
+    for (var i = 0u; i < 25u; i++) {
+        let tap = scene.under[i];
+        let at = clamp(uv + tap.xy, vec2f(0.0), vec2f(0.999999));
+        let p = (at - anchor) + anchor;
+        let texel = textureSampleLevel(back, linear_filter, p, 0.0);
+        let opacity = mix(mask.w, mask.z, ramp(at.y, start, end));
+        rgb += tap.z * mix(texel.rgb * texel.a, tint.rgb, tint.a * opacity);
+    }
+    return vec4f(rgb * scene.blend.w, 1.0);
+}

@@ -237,7 +237,15 @@ fn run(
     #[cfg(any(windows, target_os = "macos"))]
     let base = PathBuf::from(&out.path);
     #[cfg(target_os = "android")]
-    let base = PathBuf::from(platform::cache()?).join("export.mp4");
+    let base = PathBuf::from(platform::cache()?).join(if out.alpha {
+        if out.path.ends_with(".mov") {
+            "export.mov"
+        } else {
+            "export.webm"
+        }
+    } else {
+        "export.mp4"
+    });
     if out.images.is_none() && base.exists() && !out.overwrite {
         return Err(format!("EEXIST {}", out.path));
     }
@@ -250,8 +258,19 @@ fn run(
         clip: [0., 0., width as f32, height as f32],
     };
     let mut gpu = gpu::Gpu::new(None, &view)?;
+    gpu.single_background =
+        cfg!(target_os = "android") && media.front.is_none() && out.images.is_none();
     gpu.captions(atlas);
     gpu.alpha = out.alpha;
+    // Quatre octets par mot, soit huit pixels par groupe de quatre échantillons de chrominance.
+    let yuv_size = u64::from(width) * u64::from(height) * 3 / 2;
+    let gpu_yuv = cfg!(target_os = "android")
+        && !out.alpha
+        && out.images.is_none()
+        && width % 8 == 0
+        && height >= 8
+        && height % 2 == 0
+        && yuv_size <= u64::from(gpu.device.limits().max_storage_buffer_binding_size);
     let image = gpu.device.create_texture(&wgpu::TextureDescriptor {
         label: None,
         size: wgpu::Extent3d {
@@ -261,20 +280,62 @@ fn run(
         },
         dimension: wgpu::TextureDimension::D2,
         format: TextureFormat::Rgba8Unorm,
-        usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+        usage: TextureUsages::RENDER_ATTACHMENT
+            | if gpu_yuv {
+                TextureUsages::TEXTURE_BINDING
+            } else {
+                TextureUsages::COPY_SRC
+            },
         mip_level_count: 1,
         sample_count: 1,
         view_formats: &[],
     });
     let target = image.create_view(&Default::default());
+    // Le GPU convertit la trame suivante pendant que FFmpegKit lit la précédente.
+    let converter = gpu_yuv.then(|| {
+        let device = &gpu.device;
+        let pixels = device.create_buffer(&wgpu::BufferDescriptor {
+            label: None,
+            size: yuv_size,
+            usage: BufferUsages::STORAGE | BufferUsages::COPY_SRC,
+            mapped_at_creation: false,
+        });
+        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: None,
+            layout: None,
+            module: &device.create_shader_module(wgpu::include_wgsl!("yuv.wgsl")),
+            entry_point: None,
+            compilation_options: Default::default(),
+            cache: None,
+        });
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &pipeline.get_bind_group_layout(0),
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&target),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: pixels.as_entire_binding(),
+                },
+            ],
+        });
+        (pixels, pipeline, group)
+    });
     let stride = (width * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
     let descriptor = wgpu::BufferDescriptor {
         label: None,
-        size: u64::from(stride) * u64::from(height),
+        size: if gpu_yuv {
+            yuv_size
+        } else {
+            u64::from(stride) * u64::from(height)
+        },
         usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
         mapped_at_creation: false,
     };
-    let depth = if out.images.is_none() && count > 1 {
+    let depth = if !cfg!(target_os = "android") && out.images.is_none() && count > 1 {
         2
     } else {
         1
@@ -282,7 +343,8 @@ fn run(
     let buffers: Vec<_> = (0..depth)
         .map(|_| gpu.device.create_buffer(&descriptor))
         .collect();
-    let mut pending = Vec::with_capacity(depth);
+    let input_width = if gpu_yuv { width } else { stride / 4 };
+    let mut pending = None;
     let mut pipe = if out.images.is_none() {
         let mut args = [
             "-v",
@@ -292,9 +354,9 @@ fn run(
             "-f",
             "rawvideo",
             "-pix_fmt",
-            "rgba",
+            if gpu_yuv { "yuv420p" } else { "rgba" },
             "-video_size",
-            &format!("{}x{height}", stride / 4),
+            &format!("{input_width}x{height}"),
             "-framerate",
             &fps.to_string(),
             "-i",
@@ -305,7 +367,7 @@ fn run(
         audio(&mut args, &media, &out, total, lead, extra, transition);
         let mut filters = Vec::<String>::new();
         // La trame RGBA inclut l'alignement wgpu. Rogner à droite sans recopier ses pixels en Rust.
-        if stride != width * 4 {
+        if input_width != width {
             filters.push(format!("crop={width}:{height}:0:0"));
         }
         if out.alpha {
@@ -349,7 +411,9 @@ fn run(
                 height,
                 fps,
             )?);
-            filters.push("scale=out_color_matrix=bt709:out_range=tv,format=yuv420p".into());
+            if !gpu_yuv {
+                filters.push("scale=out_color_matrix=bt709:out_range=tv,format=yuv420p".into());
+            }
             args.extend(
                 [
                     "-colorspace",
@@ -364,10 +428,11 @@ fn run(
                 .map(String::from),
             );
         }
+        if !filters.is_empty() {
+            args.extend(["-vf".into(), filters.join(",")]);
+        }
         args.extend(
             [
-                "-vf",
-                &filters.join(","),
                 "-t",
                 &format!("{duration:.8}"),
                 temp.0.to_str().ok_or("UTF-8")?,
@@ -378,6 +443,44 @@ fn run(
     } else {
         std::fs::create_dir_all(&base).map_err(err)?;
         None
+    };
+    let device = gpu.device.clone();
+    // L'écriture libère le tampon avant la copie GPU suivante.
+    let mut write_frame = |n: u64,
+                           time_ms: f64,
+                           buffer: &wgpu::Buffer,
+                           submission: wgpu::SubmissionIndex,
+                           rx: mpsc::Receiver<Result<(), wgpu::BufferAsyncError>>|
+     -> Result<(), String> {
+        device
+            .poll(wgpu::PollType::WaitForSubmissionIndex(submission))
+            .map_err(err)?;
+        rx.recv().map_err(err)?.map_err(err)?;
+        let bytes = buffer.slice(..).get_mapped_range();
+        if let Some((_, input)) = &mut pipe {
+            input.write_all(&bytes).map_err(err)?;
+        } else {
+            // Seule la sortie PNG exige des lignes contiguës sans les octets d'alignement.
+            let mut packed;
+            let pixels: &[u8] = if stride == width * 4 {
+                &bytes
+            } else {
+                let row = (width * 4) as usize;
+                packed = Vec::with_capacity(row * height as usize);
+                for line in bytes.chunks_exact(stride as usize) {
+                    packed.extend_from_slice(&line[..row]);
+                }
+                &packed
+            };
+            let target = base.join(format!("{:04}_{:.0}ms.png", n + 1, time_ms));
+            image::save_buffer(target, pixels, width, height, image::ColorType::Rgba8)
+                .map_err(err)?;
+        }
+        drop(bytes);
+        buffer.unmap();
+        job.done
+            .store(((n + 1) * 990 / count) as u32, Ordering::Release);
+        Ok(())
     };
     let mut layers = media::Layers::default();
     let mut segment = 0;
@@ -418,61 +521,51 @@ fn run(
             media.fade.level(t, total, false)
         };
         let mut commands = gpu.draw(&target, &view, &settings, layers.mix, time_ms, card, fade)?;
+        if let Some((_, pipeline, group)) = &converter {
+            let mut pass = commands.begin_compute_pass(&Default::default());
+            pass.set_pipeline(pipeline);
+            pass.set_bind_group(0, group, &[]);
+            pass.dispatch_workgroups(width.div_ceil(32), height.div_ceil(16), 1);
+        }
         let buffer = &buffers[n as usize % depth];
-        commands.copy_texture_to_buffer(
-            image.as_image_copy(),
-            wgpu::TexelCopyBufferInfo {
-                buffer,
-                layout: TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(stride),
-                    rows_per_image: None,
+        // Sur Android, lancer le dessin puis libérer l'unique tampon avant sa réutilisation.
+        #[cfg(target_os = "android")]
+        if let Some((frame, time, previous, submission, rx)) = pending.take() {
+            gpu.queue.submit([commands.finish()]);
+            write_frame(frame, time, previous, submission, rx)?;
+            commands = gpu.device.create_command_encoder(&Default::default());
+        }
+        if let Some((pixels, _, _)) = &converter {
+            commands.copy_buffer_to_buffer(pixels, 0, buffer, 0, yuv_size);
+        } else {
+            commands.copy_texture_to_buffer(
+                image.as_image_copy(),
+                wgpu::TexelCopyBufferInfo {
+                    buffer,
+                    layout: TexelCopyBufferLayout {
+                        offset: 0,
+                        bytes_per_row: Some(stride),
+                        rows_per_image: None,
+                    },
                 },
-            },
-            image.size(),
-        );
+                image.size(),
+            );
+        }
         let submission = gpu.queue.submit([commands.finish()]);
         let slice = buffer.slice(..);
         let (tx, rx) = mpsc::channel();
         slice.map_async(wgpu::MapMode::Read, move |r| {
             let _ = tx.send(r);
         });
-        // Pendant l'écriture d'une trame, le GPU prépare la suivante. Vider la file en fin d'export.
-        pending.push((n, time_ms, buffer, submission, rx));
-        let ready = if n + 1 == count {
-            pending.len()
+        // Sur desktop, la copie peut déjà être en vol dans l'autre tampon.
+        #[cfg(desktop)]
+        if let Some((frame, time, previous, submission, rx)) = pending.take() {
+            write_frame(frame, time, previous, submission, rx)?;
+        }
+        if n + 1 == count || out.images.is_some() {
+            write_frame(n, time_ms, buffer, submission, rx)?;
         } else {
-            usize::from(pending.len() == depth)
-        };
-        for (n, time_ms, buffer, submission, rx) in pending.drain(..ready) {
-            gpu.device
-                .poll(wgpu::PollType::WaitForSubmissionIndex(submission))
-                .map_err(err)?;
-            rx.recv().map_err(err)?.map_err(err)?;
-            let bytes = buffer.slice(..).get_mapped_range();
-            if let Some((_, input)) = &mut pipe {
-                input.write_all(&bytes).map_err(err)?;
-            } else {
-                // Seule la sortie PNG exige des lignes contiguës sans les octets d'alignement.
-                let mut packed;
-                let pixels: &[u8] = if stride == width * 4 {
-                    &bytes
-                } else {
-                    let row = (width * 4) as usize;
-                    packed = Vec::with_capacity(row * height as usize);
-                    for line in bytes.chunks_exact(stride as usize) {
-                        packed.extend_from_slice(&line[..row]);
-                    }
-                    &packed
-                };
-                let target = base.join(format!("{:04}_{:.0}ms.png", n + 1, time_ms));
-                image::save_buffer(target, pixels, width, height, image::ColorType::Rgba8)
-                    .map_err(err)?;
-            }
-            drop(bytes);
-            buffer.unmap();
-            job.done
-                .store(((n + 1) * 990 / count) as u32, Ordering::Release);
+            pending = Some((n, time_ms, buffer, submission, rx));
         }
     }
     if let Some((mut encoder, input)) = pipe {

@@ -57,7 +57,8 @@ export function nativeMedia() {
 					image,
 					repeat: clip.loopUntilAudioEnd ?? false,
 					volume: (clip.volumePercent ?? 100) / 100,
-					zoom: image && clip.animateImageZoom ? clip.imageZoomEnd : 1
+					zoom: image && clip.animateImageZoom ? clip.imageZoomEnd : 1,
+					reload: asset.mediaReloadToken
 				};
 			})
 			.filter((c) => c.end > c.start)

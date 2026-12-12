@@ -18,6 +18,8 @@ pub struct Gpu {
     pub queue: Queue,
     pub target: Target,
     pipeline: RenderPipeline,
+    blur: Option<RenderPipeline>,
+    blur_group: Option<BindGroup>,
     params: Buffer,
     inputs: [Texture; 3],
     group: BindGroup,
@@ -26,6 +28,7 @@ pub struct Gpu {
     srgb: bool,
     pub name: String,
     pub alpha: bool,
+    pub single_background: bool,
 }
 
 impl Gpu {
@@ -106,7 +109,7 @@ impl Gpu {
                 None
             };
             let module = device.create_shader_module(include_wgsl!("scene.wgsl"));
-            let pipeline = device.create_render_pipeline(&RenderPipelineDescriptor {
+            let mut scene = RenderPipelineDescriptor {
                 label: None,
                 layout: None,
                 vertex: VertexState {
@@ -126,6 +129,11 @@ impl Gpu {
                 multisample: Default::default(),
                 multiview: None,
                 cache: None,
+            };
+            let pipeline = device.create_render_pipeline(&scene);
+            let blur = (cfg!(target_os = "android") && window.is_none()).then(|| {
+                scene.fragment.as_mut().unwrap().entry_point = Some("blur_single");
+                device.create_render_pipeline(&scene)
             });
             let params = device.create_buffer(&BufferDescriptor {
                 label: None,
@@ -134,8 +142,14 @@ impl Gpu {
                 mapped_at_creation: false,
             });
             let text = Self::text(&device, format);
-            let (inputs, group) =
-                Self::bindings(&device, &pipeline, &params, &text.mask, [[1, 1]; 3]);
+            let (inputs, group, blur_group) = Self::bindings(
+                &device,
+                &pipeline,
+                blur.as_ref(),
+                &params,
+                &text.mask,
+                [[1, 1]; 3],
+            );
             let atlas = Arc::new(text::Atlas::default());
             return Ok(Self {
                 atlas,
@@ -144,11 +158,14 @@ impl Gpu {
                 queue,
                 target: std::sync::Arc::new(std::sync::Mutex::new(target)),
                 pipeline,
+                blur,
+                blur_group,
                 params,
                 inputs,
                 group,
                 srgb: format.is_srgb(),
                 alpha: false,
+                single_background: false,
                 name,
             });
         }
@@ -236,10 +253,11 @@ impl Gpu {
     fn bindings(
         d: &Device,
         p: &RenderPipeline,
+        blur: Option<&RenderPipeline>,
         u: &Buffer,
         mask: &Texture,
         sizes: [[u32; 2]; 3],
-    ) -> ([Texture; 3], BindGroup) {
+    ) -> ([Texture; 3], BindGroup, Option<BindGroup>) {
         let inputs = sizes.map(|[width, height]| {
             d.create_texture(&TextureDescriptor {
                 label: None,
@@ -264,45 +282,55 @@ impl Gpu {
             min_filter: FilterMode::Linear,
             ..Default::default()
         });
+        let mask_view = mask.create_view(&Default::default());
+        let entries = [
+            BindGroupEntry {
+                binding: 0,
+                resource: u.as_entire_binding(),
+            },
+            BindGroupEntry {
+                binding: 1,
+                resource: BindingResource::TextureView(&views[0]),
+            },
+            BindGroupEntry {
+                binding: 3,
+                resource: BindingResource::Sampler(&filter),
+            },
+            BindGroupEntry {
+                binding: 2,
+                resource: BindingResource::TextureView(&views[1]),
+            },
+            BindGroupEntry {
+                binding: 4,
+                resource: BindingResource::TextureView(&views[2]),
+            },
+            BindGroupEntry {
+                binding: 5,
+                resource: BindingResource::TextureView(&mask_view),
+            },
+        ];
         let group = d.create_bind_group(&BindGroupDescriptor {
             label: None,
             layout: &p.get_bind_group_layout(0),
-            entries: &[
-                BindGroupEntry {
-                    binding: 0,
-                    resource: u.as_entire_binding(),
-                },
-                BindGroupEntry {
-                    binding: 1,
-                    resource: BindingResource::TextureView(&views[0]),
-                },
-                BindGroupEntry {
-                    binding: 2,
-                    resource: BindingResource::TextureView(&views[1]),
-                },
-                BindGroupEntry {
-                    binding: 4,
-                    resource: BindingResource::TextureView(&views[2]),
-                },
-                BindGroupEntry {
-                    binding: 3,
-                    resource: BindingResource::Sampler(&filter),
-                },
-                BindGroupEntry {
-                    binding: 5,
-                    resource: BindingResource::TextureView(&mask.create_view(&Default::default())),
-                },
-            ],
+            entries: &entries,
         });
-        (inputs, group)
+        let blur_group = blur.map(|pipeline| {
+            d.create_bind_group(&BindGroupDescriptor {
+                label: None,
+                layout: &pipeline.get_bind_group_layout(0),
+                entries: &entries[..3],
+            })
+        });
+        (inputs, group, blur_group)
     }
 
     /// Change les textures seulement si les dimensions des nouvelles sources diffèrent.
     pub fn sources(&mut self, sizes: [[u32; 2]; 3]) {
         if self.inputs.each_ref().map(|t| [t.width(), t.height()]) != sizes {
-            (self.inputs, self.group) = Self::bindings(
+            (self.inputs, self.group, self.blur_group) = Self::bindings(
                 &self.device,
                 &self.pipeline,
+                self.blur.as_ref(),
                 &self.params,
                 &self.text.mask,
                 sizes,
@@ -407,6 +435,38 @@ impl Gpu {
             below[count + 2] = q[3];
             count += 3;
         }
+        let ratio = view.rect[2] / view.rect[3];
+        // La variante hors écran remplace les calques absents par les 25 positions du flou.
+        // Conserver la passe générale dès que le cadrage, le masque ou le mélange diffèrent.
+        let blur = self
+            .blur
+            .as_ref()
+            .zip(self.blur_group.as_ref())
+            .filter(|_| {
+                !self.alpha
+                    && self.single_background
+                    && blend == [0., 1., 1., 1.]
+                    && count == 0
+                    && overlay[4][0] == 1.
+                    && overlay[5][2] == 0.
+                    && ratio == ratios[0]
+                    && overlay[1][0] == 1.
+                    && overlay[1][1] > 0.
+            });
+        if blur.is_some() {
+            let weights = [0.05449, 0.24420, 0.40262, 0.24420, 0.05449];
+            let sigma = overlay[1][1];
+            for (i, tap) in below[..25].iter_mut().enumerate() {
+                let x = (i % 5) as f32 - 2.;
+                let y = (i / 5) as f32 - 2.;
+                *tap = [
+                    (0.8 * x - 0.6 * y) * sigma / (1080. * ratio).min(1920.),
+                    (0.6 * x + 0.8 * y) * sigma / (1920. / ratio).min(1080.),
+                    weights[i % 5] * weights[i / 5],
+                    0.,
+                ];
+            }
+        }
         quads.retain(|q| q[4][0] != -3.);
         self.queue
             .write_buffer(&self.params, 224, bytemuck::cast_slice(&below));
@@ -439,8 +499,13 @@ impl Gpu {
                 })],
                 ..Default::default()
             });
-            pass.set_pipeline(&self.pipeline);
-            pass.set_bind_group(0, &self.group, &[]);
+            if let Some((pipeline, group)) = blur {
+                pass.set_pipeline(pipeline);
+                pass.set_bind_group(0, group, &[]);
+            } else {
+                pass.set_pipeline(&self.pipeline);
+                pass.set_bind_group(0, &self.group, &[]);
+            }
             pass.draw(0..3, 0..1);
             if !quads.is_empty() {
                 pass.set_pipeline(&self.text.pipeline);

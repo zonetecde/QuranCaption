@@ -206,6 +206,11 @@
 		}
 		/** Recalcule la zone après recréation de la Surface Android. @returns {void} */
 		function surfaceChanged(): void {
+			clearTimeout(queued);
+			seeking = false;
+			mounted = false;
+			ready = false;
+			submitted = '';
 			previous = '';
 			update();
 		}

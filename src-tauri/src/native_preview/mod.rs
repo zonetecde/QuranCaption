@@ -6,6 +6,7 @@ pub(crate) mod macos;
 #[cfg(target_os = "macos")]
 use macos::surface;
 mod media;
+#[cfg_attr(target_os = "android", path = "android.rs")]
 mod platform;
 mod player;
 mod text;
@@ -58,6 +59,11 @@ struct Worker {
 use std::{collections::HashMap, sync::LazyLock};
 static ACTIVE: LazyLock<Mutex<HashMap<String, Worker>>> = LazyLock::new(Default::default);
 
+#[cfg(target_os = "android")]
+use platform::surface;
+#[cfg(target_os = "android")]
+type Window = usize;
+#[cfg(desktop)]
 type Window = tauri::WebviewWindow;
 
 /// Utilise le HWND Tao, derrière le contrôle WebView2 de la même fenêtre.
@@ -69,6 +75,7 @@ fn surface(instance: &wgpu::Instance, window: &Window) -> Result<wgpu::Surface<'
 }
 
 /// Rend la WebView transparente pour présenter la vidéo sous les contrôles V3.
+#[cfg(desktop)]
 pub fn prepare(window: &Window) -> tauri::Result<()> {
     window.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)))?;
     #[cfg(windows)]
@@ -97,7 +104,7 @@ pub async fn native_preview(
     request: Request,
 ) -> Result<Status, String> {
     let label = window.label().to_owned();
-    if !label.starts_with("main") {
+    if !label.starts_with("main") || (cfg!(target_os = "android") && label != "main") {
         return Err("window".into());
     }
     use tauri::Manager;
@@ -110,8 +117,21 @@ pub async fn native_preview(
         tauri::async_runtime::spawn_blocking(move || stop(&label))
             .await
             .map_err(err)?;
+        #[cfg(target_os = "android")]
+        platform::position(None)?;
         return Ok(Status::default());
     }
+    #[cfg(target_os = "android")]
+    let mut request = request;
+    #[cfg(target_os = "android")]
+    if request.view.is_some() {
+        platform::position(request.view.as_mut())?;
+        if platform::RETIRED.swap(false, std::sync::atomic::Ordering::AcqRel) {
+            stop(&label);
+        }
+    }
+    #[cfg(target_os = "android")]
+    let window = 0;
     let mut slot = ACTIVE.lock().unwrap();
     if slot
         .get(&label)

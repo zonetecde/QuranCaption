@@ -118,7 +118,7 @@
 <section
 	data-tour-id="verse-picker-area"
 	class="subtitles-workspace overflow-hidden min-h-0 bg-primary border border-color rounded-lg shadow-lg"
-	class:control-help-active={controlHelpOpen && showPlaybackControls}
+	class:control-help-active={!compact && controlHelpOpen && showPlaybackControls}
 	style:height={compact
 		? undefined
 		: globalState.settings!.persistentUiState.projectEditorLayout.upperSectionHeight + '%'}

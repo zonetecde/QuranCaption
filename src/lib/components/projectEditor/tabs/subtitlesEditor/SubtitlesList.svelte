@@ -100,7 +100,7 @@
 			.length;
 
 		// Dès qu'on ajoute un sous-titre, scroll en bas de la liste
-		const list = document.querySelector('.subtitles-list');
+		const list = subtitlesListElement;
 		if (list) {
 			list.scrollTop = list.scrollHeight;
 		}
@@ -120,21 +120,20 @@
 		if (subtitleId === lastSubtitleId) {
 			return;
 		}
-		ensureSubtitleRendered(subtitleId);
-
-		const now = Date.now();
-		if (now - lastAutoScrollAt < SUBTITLE_AUTO_SCROLL_THROTTLE_MS) return;
-		lastAutoScrollAt = now;
-		lastSubtitleId = subtitleId;
+		// La pagination ne doit pas annuler le centrage demandé à l'ouverture.
+		untrack(() => ensureSubtitleRendered(subtitleId));
+		const delay = Math.max(0, SUBTITLE_AUTO_SCROLL_THROTTLE_MS - (Date.now() - lastAutoScrollAt));
 
 		const listElement = subtitlesListElement;
 		if (!listElement) return;
 
-		const frame = requestAnimationFrame(() => {
+		const timer = setTimeout(() => {
 			const target = listElement.querySelector(
 				`[data-subtitle-id="${subtitleId}"]`
 			) as HTMLElement | null;
 			if (!target) return;
+			lastAutoScrollAt = Date.now();
+			lastSubtitleId = subtitleId;
 
 			// si le scroll est petit, alors smooth, sinon instant
 			const targetTop = target.offsetTop;
@@ -144,8 +143,8 @@
 			const scrollDistance = Math.abs(targetCenter);
 			const behavior = scrollDistance < 500 ? 'smooth' : 'instant';
 			target.scrollIntoView({ block: 'center', behavior });
-		});
-		return () => cancelAnimationFrame(frame);
+		}, delay);
+		return () => clearTimeout(timer);
 	});
 </script>
 

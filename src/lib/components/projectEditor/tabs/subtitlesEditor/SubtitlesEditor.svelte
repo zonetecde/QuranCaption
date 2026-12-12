@@ -33,7 +33,8 @@
 	const splitKey = $derived(landscape ? 'subtitlesWordsWidth' : 'subtitlesWordsHeight');
 	const split = $derived(Math.min(75, Math.max(42, layout[splitKey] ?? (landscape ? 52 : 72))));
 	let panel = $state<'settings' | 'list' | null>(null);
-	const showingList = $derived(!compact || panel === 'list');
+	const fullscreen = $derived(globalState.getVideoPreviewState.isFullscreen);
+	const showingList = $derived(!compact || panel === 'list' || fullscreen);
 
 	/** Retourne à la sélection des mots sans quitter le mode d'édition. @returns {void} */
 	function closePanel(): void {
@@ -212,7 +213,7 @@
 			class:resting={compact && panel !== 'settings'}
 			style={`width: ${layout.subtitlesEditorLeftPanelWidth}px;`}
 		>
-			{#if compact && panel === 'settings'}{@render panelHeader($LL.settings.settings())}{/if}
+			{#if compact && panel === 'settings' && !fullscreen}{@render panelHeader($LL.settings.settings())}{/if}
 			<SubtitlesEditorSettings {compact} onDone={closePanel} />
 		</section>
 		{#if !compact}<DiviseurRedimensionnable
@@ -225,7 +226,7 @@
 		{/if}
 		<section
 			class="work-area flex-1 min-w-0 flex flex-col min-h-0 bg-primary"
-			inert={compact && panel !== null}
+			inert={compact && (panel !== null || fullscreen)}
 		>
 			<SubtitlesWorkspace
 				showPlaybackControls
@@ -268,7 +269,7 @@
 			class="side review flex-shrink-0 h-full min-h-0 max-h-full overflow-hidden flex flex-col border border-color rounded-lg border-l-0 relative"
 			style={`width: ${layout.subtitlesEditorRightPanelWidth}px;`}
 		>
-			{#if compact && showingList}{@render panelHeader(
+			{#if compact && showingList && !fullscreen}{@render panelHeader(
 					$LL.editor.videoPreview() + ' · ' + $LL.editor.subtitles()
 				)}{/if}
 			<div

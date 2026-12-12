@@ -9,7 +9,7 @@ import SubtitlesWorkspace from '$lib/components/projectEditor/tabs/subtitlesEdit
 import QuickTimelineEditorOverlay from '$lib/components/projectEditor/timeline/QuickTimelineEditorOverlay.svelte';
 
 import { Quran } from '$lib/classes/Quran';
-import { ProjectEditorTabs } from '$lib/classes';
+import { ProjectEditorTabs, SubtitleClip } from '$lib/classes';
 import Settings from '$lib/classes/Settings.svelte';
 import ShortcutService from '$lib/services/ShortcutService';
 import { setLocale } from '$lib/i18n/i18n-svelte';
@@ -148,6 +148,23 @@ describe('Subtitles editor workflow', () => {
 		expect(editor.editSubtitle?.id).toBe(clips[1].id);
 		expect(editor.pendingSplitEditNextId).toBeNull();
 		expect(workspace.container.querySelector('.preset-picker')).toBeNull();
+	});
+
+	test('centers a paused subtitle beyond the first list page only when the panel opens', async () => {
+		const clips = Array.from(
+			{ length: 94 },
+			(_, i) => new SubtitleClip(i * 1000, i * 1000 + 999, 1, 1, 0, 1, `Clip ${i}`, [], true, false)
+		);
+		setupSubtitlesEditorProjectFixture({ clips, timelineCursorPosition: 87200 });
+		const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {});
+		const list = render(SubtitlesList, { compact: true, active: false });
+		await tick();
+		expect(scroll).not.toHaveBeenCalled();
+		await list.rerender({ active: true });
+		await vi.waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
+		expect(scroll.mock.contexts[0]).toBe(
+			list.container.querySelector(`[data-subtitle-id="${clips[87].id}"]`)
+		);
 	});
 
 	test('Enter still applies a subtitle edit after closing the quick timeline editor', async () => {

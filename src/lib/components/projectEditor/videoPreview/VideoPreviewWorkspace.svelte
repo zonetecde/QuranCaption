@@ -263,6 +263,7 @@
 				targetH = previewHeight * scaleFit;
 
 				preview.style.transform = `scale(${scaleFit})`;
+				preview.style.setProperty('--preview-scale', String(scaleFit));
 				previewContainer.style.width = `${targetW}px`;
 				previewContainer.style.height = `${targetH}px`;
 				previewContainer.style.position = 'fixed';
@@ -284,6 +285,7 @@
 				const heightRatio = containerHeight / previewHeight;
 				const scaleFit = Math.min(widthRatio, heightRatio);
 				preview.style.transform = `scale(${scaleFit})`;
+				preview.style.setProperty('--preview-scale', String(scaleFit));
 				previewContainer.style.width = `${previewWidth * scaleFit}px`;
 				previewContainer.style.height = `${previewHeight * scaleFit}px`;
 				previewContainer.style.left = '50%';

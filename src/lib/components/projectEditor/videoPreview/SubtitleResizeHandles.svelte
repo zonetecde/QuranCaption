@@ -206,6 +206,17 @@
 		touch-action: none;
 	}
 
+	/* La surface de contact suit l'échelle de l'aperçu, même pour une source 4K. */
+	:global(.subtitle[data-touch-selected]) .subtitle-resize-handle {
+		width: max(28px, calc(12px / var(--preview-scale, 1)));
+		height: max(28px, calc(12px / var(--preview-scale, 1)));
+	}
+	:global(.subtitle[data-touch-selected]) .subtitle-resize-handle::after {
+		content: '';
+		position: absolute;
+		inset: -50%;
+	}
+
 	.subtitle-resize-edge {
 		position: absolute;
 		pointer-events: auto;

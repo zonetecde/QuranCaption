@@ -38,6 +38,17 @@ it('keeps preview taps separate from touch drags and commits only the active ges
 		contact('pointerup', 12);
 		expect(element.dataset.touchSelected).toBe('true');
 		expect(begin).not.toHaveBeenCalled();
+		vi.useFakeTimers();
+		const menu = vi.fn();
+		element.addEventListener('contextmenu', menu);
+		contact('pointerdown', 10);
+		vi.advanceTimersByTime(550);
+		contact('pointerup', 10);
+		expect(menu).toHaveBeenCalledOnce();
+		const release = new TouchEvent('touchend', { cancelable: true });
+		element.dispatchEvent(release);
+		expect(release.defaultPrevented).toBe(true);
+		vi.useRealTimers();
 		contact('pointerdown', 10);
 		contact('pointermove', 70, 2);
 		expect(applyVertical).not.toHaveBeenCalled();
@@ -50,6 +61,7 @@ it('keeps preview taps separate from touch drags and commits only the active ges
 		expect(commit).toHaveBeenCalledOnce();
 		expect(globalState.getVideoPreviewState.showAlignmentGridWhileDragging).toBe(false);
 	} finally {
+		vi.useRealTimers();
 		drag.destroy();
 		element.remove();
 		globalState.currentProject = originalProject;

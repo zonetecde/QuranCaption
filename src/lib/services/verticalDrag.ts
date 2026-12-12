@@ -177,6 +177,7 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 	let down: PointerEvent | undefined;
 	let hold: ReturnType<typeof setTimeout> | undefined;
 	let lastTap: PointerEvent | undefined;
+	let suppressTouchClick = false;
 	const originalTouchAction = node.style.touchAction;
 
 	/** Distingue l'appui long du déplacement et laisse la priorité aux poignées.
@@ -193,6 +194,7 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 		)
 			return;
 		down = event;
+		suppressTouchClick = false;
 		document.addEventListener('pointermove', move);
 		document.addEventListener('pointerup', release);
 		document.addEventListener('pointercancel', release);
@@ -203,6 +205,7 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 			return;
 		}
 		hold = setTimeout(() => {
+			suppressTouchClick = true;
 			finish();
 			lastTap = undefined;
 			node.dispatchEvent(
@@ -227,6 +230,15 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 		}
 	}
 
+	/** Empêche le clic de compatibilité de refermer aussitôt le menu ou de doubler l'édition.
+	 * @param {TouchEvent} event Relâchement du doigt.
+	 * @returns {void}
+	 */
+	function endTouch(event: TouchEvent): void {
+		if (suppressTouchClick && event.cancelable) event.preventDefault();
+		suppressTouchClick = false;
+	}
+
 	/** Termine le geste propriétaire ou affiche les poignées si le texte a été touché.
 	 * @param {PointerEvent} event Fin ou annulation du contact.
 	 * @returns {void}
@@ -242,6 +254,7 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 				Math.hypot(event.clientX - lastTap.clientX, event.clientY - lastTap.clientY) < 24
 			) {
 				lastTap = undefined;
+				suppressTouchClick = true;
 				node.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
 			} else lastTap = event;
 		} else lastTap = undefined;
@@ -359,6 +372,7 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 		if (!dragging) {
 			if (Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 6) return;
 			clearTimeout(hold);
+			suppressTouchClick = true;
 			begin(down);
 		}
 		globalState.getVideoPreviewState.showAlignmentGridWhileDragging = true;
@@ -543,6 +557,7 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 	node.dataset.previewDraggable = 'true';
 	node.style.touchAction = 'none';
 	node.addEventListener('pointerdown', press);
+	node.addEventListener('touchend', endTouch, { passive: false });
 	node.addEventListener('contextmenu', preventNativeHold, true);
 	if (!node.style.cursor) node.style.cursor = 'move';
 
@@ -557,6 +572,7 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 			node.style.touchAction = originalTouchAction;
 			document.removeEventListener('pointerdown', deselect, true);
 			node.removeEventListener('pointerdown', press);
+			node.removeEventListener('touchend', endTouch);
 			node.removeEventListener('contextmenu', preventNativeHold, true);
 		}
 	};

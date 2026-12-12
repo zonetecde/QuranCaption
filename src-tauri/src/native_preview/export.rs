@@ -265,6 +265,7 @@ fn run(
         usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
         mapped_at_creation: false,
     });
+    let mut pending = None;
     let mut pipe = if out.images.is_none() {
         let mut args = [
             "-v",
@@ -276,7 +277,7 @@ fn run(
             "-pix_fmt",
             "rgba",
             "-video_size",
-            &format!("{width}x{height}"),
+            &format!("{}x{height}", stride / 4),
             "-framerate",
             &fps.to_string(),
             "-i",
@@ -286,6 +287,10 @@ fn run(
         .to_vec();
         audio(&mut args, &media, &out, total, lead, extra, transition);
         let mut filters = Vec::<String>::new();
+        // La trame RGBA inclut l'alignement wgpu. Rogner à droite sans recopier ses pixels en Rust.
+        if stride != width * 4 {
+            filters.push(format!("crop={width}:{height}:0:0"));
+        }
         if out.alpha {
             if ext == "mov" {
                 args.extend(
@@ -357,6 +362,43 @@ fn run(
         std::fs::create_dir_all(&base).map_err(err)?;
         None
     };
+    let device = gpu.device.clone();
+    // L'écriture libère le tampon avant la copie GPU suivante.
+    let mut write_frame = |n: u64,
+                           time_ms: f64,
+                           submission: wgpu::SubmissionIndex,
+                           rx: mpsc::Receiver<Result<(), wgpu::BufferAsyncError>>|
+     -> Result<(), String> {
+        device
+            .poll(wgpu::PollType::WaitForSubmissionIndex(submission))
+            .map_err(err)?;
+        rx.recv().map_err(err)?.map_err(err)?;
+        let bytes = buffer.slice(..).get_mapped_range();
+        if let Some((_, input)) = &mut pipe {
+            input.write_all(&bytes).map_err(err)?;
+        } else {
+            // Seule la sortie PNG exige des lignes contiguës sans les octets d'alignement.
+            let mut packed;
+            let pixels: &[u8] = if stride == width * 4 {
+                &bytes
+            } else {
+                let row = (width * 4) as usize;
+                packed = Vec::with_capacity(row * height as usize);
+                for line in bytes.chunks_exact(stride as usize) {
+                    packed.extend_from_slice(&line[..row]);
+                }
+                &packed
+            };
+            let target = base.join(format!("{:04}_{:.0}ms.png", n + 1, time_ms));
+            image::save_buffer(target, pixels, width, height, image::ColorType::Rgba8)
+                .map_err(err)?;
+        }
+        drop(bytes);
+        buffer.unmap();
+        job.done
+            .store(((n + 1) * 990 / count) as u32, Ordering::Release);
+        Ok(())
+    };
     let mut layers = media::Layers::default();
     let mut segment = 0;
     let mut elapsed = 0.;
@@ -396,6 +438,12 @@ fn run(
             media.fade.level(t, total, false)
         };
         let mut commands = gpu.draw(&target, &view, &settings, layers.mix, time_ms, card, fade)?;
+        // Sur mobile, superposer le dessin à l'écriture FIFO avec un seul tampon de lecture.
+        if let Some((frame, time, submission, rx)) = pending.take() {
+            gpu.queue.submit([commands.finish()]);
+            write_frame(frame, time, submission, rx)?;
+            commands = gpu.device.create_command_encoder(&Default::default());
+        }
         commands.copy_texture_to_buffer(
             image.as_image_copy(),
             wgpu::TexelCopyBufferInfo {
@@ -408,37 +456,17 @@ fn run(
             },
             image.size(),
         );
-        gpu.queue.submit([commands.finish()]);
+        let submission = gpu.queue.submit([commands.finish()]);
         let slice = buffer.slice(..);
         let (tx, rx) = mpsc::channel();
         slice.map_async(wgpu::MapMode::Read, move |r| {
             let _ = tx.send(r);
         });
-        gpu.device.poll(wgpu::PollType::Wait).map_err(err)?;
-        rx.recv().map_err(err)?.map_err(err)?;
-        let bytes = slice.get_mapped_range();
-        let row = (width * 4) as usize;
-        let packed;
-        let pixels: &[u8] = if stride == width * 4 {
-            &bytes
+        if n + 1 == count || out.images.is_some() {
+            write_frame(n, time_ms, submission, rx)?;
         } else {
-            packed = bytes
-                .chunks_exact(stride as usize)
-                .flat_map(|line| line[..row].iter().copied())
-                .collect::<Vec<_>>();
-            &packed
-        };
-        if let Some((_, input)) = &mut pipe {
-            input.write_all(pixels).map_err(err)?;
-        } else {
-            let target = base.join(format!("{:04}_{:.0}ms.png", n + 1, time_ms));
-            image::save_buffer(target, pixels, width, height, image::ColorType::Rgba8)
-                .map_err(err)?;
+            pending = Some((n, time_ms, submission, rx));
         }
-        drop(bytes);
-        buffer.unmap();
-        job.done
-            .store(((n + 1) * 990 / count) as u32, Ordering::Release);
     }
     if let Some((mut encoder, input)) = pipe {
         drop(input);

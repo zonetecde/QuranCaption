@@ -130,3 +130,41 @@ export function addSubtitlePreset(
 	if (added) project.detail.updateVideoDetailAttributes();
 	return added;
 }
+
+/**
+ * Termine la modification ou ouvre la seconde partie d'une coupe sans perdre la sélection.
+ * @param {number} currentId Identifiant avant remplacement du segment.
+ * @returns {boolean} Vrai si une séquence de découpage était en cours.
+ */
+export function finishSubtitleEdit(currentId: number): boolean {
+	const editor = globalState.getSubtitlesEditorState;
+	const pending = editor.pendingSplitEditNextId;
+	editor.pendingSplitEditNextId = null;
+	const next =
+		pending != null && pending !== currentId
+			? globalState.getSubtitleTrack.getClipById(pending)
+			: null;
+	editor.editSubtitle =
+		next instanceof SubtitleClip ||
+		next instanceof SilenceClip ||
+		next instanceof PredefinedSubtitleClip
+			? next
+			: null;
+	return pending != null;
+}
+
+/**
+ * Applique le préréglage à l'extrait en cours avant de passer au suivant.
+ * @param {SubtitleClip | SilenceClip | PredefinedSubtitleClip} clip Extrait en cours.
+ * @param {Exclude<PredefinedSubtitleType, 'Other'> | 'Silence'} preset Type de remplacement.
+ * @returns {void}
+ */
+export function applySubtitlePreset(
+	clip: SubtitleClip | SilenceClip | PredefinedSubtitleClip,
+	preset: Exclude<PredefinedSubtitleType, 'Other'> | 'Silence'
+): void {
+	ProjectHistoryManager.track('edit subtitle type', () => {
+		globalState.getSubtitleTrack.editSubtitleToSpecial(clip, preset);
+		finishSubtitleEdit(clip.id);
+	});
+}

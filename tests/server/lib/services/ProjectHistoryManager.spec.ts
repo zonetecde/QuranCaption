@@ -4,7 +4,12 @@ import {
 	handleSplitSubtitle
 } from '$lib/components/projectEditor/timeline/timelineActions';
 import { enterManualWordByWordEdit, exitManualWordByWordEdit } from '$lib/services/WbwHelper';
-import { addSubtitlePreset, removeSubtitles, setSubtitleBoundary } from '$lib/services/SubtitleActions';
+import {
+	addSubtitlePreset,
+	applySubtitlePreset,
+	removeSubtitles,
+	setSubtitleBoundary
+} from '$lib/services/SubtitleActions';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
@@ -414,6 +419,25 @@ describe('Quran subtitle word boundary resizing', () => {
 		expect(globalState.getStylesState.selectedSubtitles).toHaveLength(0);
 		expect(ProjectHistoryManager.undo()).toBe(true);
 		expect(globalState.getSubtitleTrack.clips[1].id).toBe(right.id);
+	});
+
+	it('replaces a split half with one undoable preset and advances to the other half', () => {
+		const editor = globalState.getSubtitlesEditorState;
+		editor.editSubtitle = left;
+		editor.pendingSplitEditNextId = right.id;
+		applySubtitlePreset(left, 'Silence');
+		expect(track.clips[0]).toBeInstanceOf(SilenceClip);
+		expect(editor.editSubtitle?.id).toBe(right.id);
+		expect(editor.pendingSplitEditNextId).toBeNull();
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(globalState.getSubtitleTrack.clips[0]).toMatchObject({
+			id: left.id,
+			text: left.text,
+			alignmentMetadata: left.alignmentMetadata
+		});
+		expect(ProjectHistoryManager.undo()).toBe(false);
+		expect(ProjectHistoryManager.redo()).toBe(true);
+		expect(globalState.getSubtitleTrack.clips[0]).toBeInstanceOf(SilenceClip);
 	});
 
 	it('inserts a silence before a clip or appends a preset through the cursor', () => {

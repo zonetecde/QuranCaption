@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { addSubtitlePreset } from '$lib/services/SubtitleActions';
+	import { addSubtitlePreset, applySubtitlePreset } from '$lib/services/SubtitleActions';
 	import { PredefinedSubtitleClip, SilenceClip, SubtitleClip } from '$lib/classes';
 	import {
 		canonicalizePredefinedSubtitleType,
@@ -7,7 +7,6 @@
 	} from '$lib/classes/Clip.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 
 	type SpecialPreset = Exclude<PredefinedSubtitleType, 'Other'> | 'Silence';
 
@@ -76,15 +75,7 @@
 			return;
 		}
 
-		ProjectHistoryManager.track('edit subtitle type', () => {
-			globalState.getSubtitleTrack.editSubtitleToSpecial(subtitle, preset);
-		});
-
-		const pendingId = globalState.getSubtitlesEditorState.pendingSplitEditNextId;
-		globalState.getSubtitlesEditorState.editSubtitle = pendingId
-			? (globalState.getSubtitleTrack.getClipById(pendingId) ?? null)
-			: null;
-		globalState.getSubtitlesEditorState.pendingSplitEditNextId = null;
+		applySubtitlePreset(subtitle, preset);
 		onClose();
 	}
 
@@ -263,5 +254,18 @@
 
 	.preset-action-button:disabled {
 		opacity: 0.45;
+	}
+	@media (width < 64rem) {
+		.preset-picker-header {
+			flex-wrap: wrap;
+		}
+		.preset-button {
+			flex-direction: column;
+			overflow-wrap: anywhere;
+			line-height: 1.2;
+		}
+		.preset-action-button {
+			min-height: 40px;
+		}
 	}
 </style>

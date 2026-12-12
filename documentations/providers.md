@@ -48,4 +48,8 @@ Lecture de `origin/minbar-caption` à `a4b03a89d8baf7a7329c95b12b5f539d208cbde3`
 
 Le segment Minbar porte du texte libre, des timings relatifs avec confiance et durée parlée, et un éventuel groupe de fusion visuelle. Une référence dans le texte peut couvrir tout un verset ou une plage de mots inclusive. Les citations peuvent devenir du texte libre. Les traductions conservent l’ordre des ancres et les zones intermédiaires. Le sélecteur de passage et l’éditeur de transcription agissent sur ces ancres. Les modes de fusion arabe, traduction ou les deux et les styles de locuteur concernent la présentation.
 
-Pour intégrer ce produit, distinguer son segment de transcription du segment de récitation. Ajouter un fournisseur typé pour la transcription et un validateur d’ancres. Réutiliser la session et les pistes de traduction liées, puis adapter les sélecteurs de style et la préparation de scène. Les règles de segmentation et de validation Quran restent particulières à la récitation. Aucun moteur de transcription Minbar ni écran associé n’est inclus ici.
+Le fournisseur `providers/speech.ts` relie les assistants du discours aux commandes Rust.
+Le type de projet détermine les commandes d'édition autorisées. Les traitements de parole
+préparent leurs résultats avant une mutation synchrone dans la session d'origine.
+Voir [assistants de discours](minbar-ai.md) pour les modèles, les réglages, les appels
+manuels et l'annulation, et [l'inventaire V4](minbar-v4.md) pour les parcours couverts.

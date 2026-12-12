@@ -1,0 +1,73 @@
+# Les projets de discours dans Quran Caption V4
+
+La base de comparaison est `qc/v4` à `5b17e81c`. La référence fonctionnelle est
+`minbar-caption` à `a4b03a89`. Le port se trouve sur
+[qc/v4-minbar](https://github.com/zonetecde/QuranCaption/compare/qc/v4...qc/v4-minbar).
+La comparaison couvre les écrans, raccourcis, commandes de piste, services de traitement,
+fichiers de style, sources Rust et formats de sortie. Les trois inventaires détaillés
+ci-dessous permettent de retrouver les implémentations et les tests.
+
+## Couverture
+
+| Parcours | Traitement dans V4 | Vérification ou détail |
+| --- | --- | --- |
+| Création et bibliothèque | Choix entre récitation et discours, intervenant ou réciteur, nom, format et catégorie indépendante. Les recherches, fiches, opérations de copie et sauvegardes partagent le modèle V4. | `CreateProjectModal`, `ProjectDetailCard`, `ProjectService`, `V4Flow` |
+| Fichier et session | Le codec conserve `kind` et les métadonnées propres au projet, y compris lors de l'import. Un segment incompatible avec la nature du projet ou privé de sa traduction structurée est refusé. | `core/document.ts`, `editor/projectFile.ts`, `ProjectFile.spec.ts` |
+| Média et timeline | Import, transport, vitesse, décalage, recherche et menu contextuel V4. Le menu dirige la saisie, les transferts de mots, les coupes, les silences et les fusions vers la piste concernée. | [Édition de la parole](minbar-subtitles.md) |
+| Sous-titres | Bande des mots bruts, compositeur, blocs de texte, citations, sélecteur de versets et de mots, transformations, calage, écoute, correction, filtres et raccourcis. Le sélecteur de récitation reste dans son onglet habituel. | [Édition de la parole](minbar-subtitles.md) |
+| Traductions | Ajout, visibilité, réinitialisation et suppression par langue. Texte libre, citations, choix d'édition, sélection partielle, remplacement manuel, styles par mot, synchronisation, relecture et filtres. | `speechTranslations`, `StructuredTranslationService`, `SpeechTrack.spec.ts` |
+| IA | Transcription Groq et ElevenLabs, traitement par lots, correction, réorganisation, détection de versets et citations, traduction structurée et proposition d'extraits. Les préférences de transcription et les clés de l'IA texte sont séparées. | [Fournisseurs, modèles, traitements et annulation](minbar-ai.md) |
+| Styles et scène | Trois sélecteurs pour la source et chaque langue. Surcharges, préréglages, polices coraniques, effets, nom de l'intervenant et calligraphies. Les groupes de fusion visuelle peuvent viser la source, les traductions ou les deux. | [Styles et composition native](minbar-styles.md) |
+| Sorties | MP4 et extraits dans la file native, SRT et VTT avec langues, numéros et ornements, JSON des segments et fichier projet V4. Les outils de chapitrage coranique et de miniature dédiés à la récitation sont masqués pour la parole. | `Exporter`, `ExporterWorkspace`, `SpeechMeaningExportService` |
+| Écrans étroits | Les éditeurs utilisent les panneaux adaptatifs, commandes tactiles, volets de paramètres et de prévisualisation, sélection par glissement et retour Android. Le compositeur garde le brouillon lors d'une rotation. | `TranscriptComposer.svelte.spec.ts`, `SpeechAiWorkflow`, `V4Flow` |
+
+## Contrat d'édition
+
+Le paramètre `kind` du fichier V4 détermine l'éditeur et la piste. La catégorie du projet
+reste libre. `getSubtitleTrack()` donne la piste commune. Les commandes de transcription
+demandent une `SpeechTrack` et celles de récitation une `SubtitleTrack`. Les deux utilisent
+les médias, les sessions, l'historique, le stockage et le moteur graphique de Quran Caption.
+L'interface conserve le vocabulaire du discours même quand une clé historique de style
+s'appelle `arabic` ou `reciter-name`.
+
+Un segment peut contenir `Avant {{une citation}} puis {{1:1:1-2}} et {{1:1}}`.
+Les marqueurs restent dans le document. Le compositeur et les traductions les présentent
+comme des blocs. Le brouillon sépare les zones libres des ancres ordonnées. Chaque occurrence
+coranique conserve sa référence, sa plage et son éventuelle saisie manuelle. Changer les mots
+autour d'une ancre conserve sa sélection. Modifier les mots prononcés peut demander un
+recalage. Le détail des coupes et des répétitions figure dans l'inventaire des sous-titres.
+
+Les références ajoutées après une langue sont résolues dans l'éditeur et avant les traitements
+qui utilisent les traductions. Le cache ne remplace ni la saisie ni l'historique de l'utilisateur.
+Si l'édition manque, le champ manuel reste accessible. Une occurrence entièrement manuelle
+n'exige aucun téléchargement de son verset pour exporter la traduction. Une traduction
+officielle requise et indisponible est signalée avant de produire un résultat incomplet.
+
+## Vérifications et limites
+
+- Le contrôle d'architecture et Svelte passent. La suite serveur compte 1 243 tests réussis
+  et un benchmark ignoré. Chromium compte 482 tests réussis. La comparaison ESLint des 179
+  fichiers TypeScript et Svelte modifiés hors catalogues retrouve les 23 diagnostics déjà
+  présents dans cinq fichiers de la base.
+- Le parcours Chromium à 390 × 844 et 1 440 × 900 passe par le choix du projet, les onglets,
+  la traduction manuelle hors ligne et le retour à l'édition officielle, la persistance,
+  l'import, la duplication, le SRT et le passage à la récitation. Les tests isolent les
+  accès natifs et les fournisseurs. Les tests Rust ciblés couvrent notamment les prompts,
+  les polices et l'ordre bidirectionnel. Sous Windows, le lanceur de tests a reçu le manifeste
+  de contrôles communs de l'application sur une copie de l'exécutable de test.
+- Un scénario instrumenté isolé a parcouru les versions natives Windows et Android sur
+  un Xiaomi avec une mire et un son synthétiques, une transcription simulée de quatre mots,
+  une citation, deux mots d'un verset en QPC V2, une traduction française partielle et le nom
+  d'un intervenant. Il vérifie annulation et rétablissement, réouverture, duplication,
+  préparation de scène, prévisualisation, déplacement et encodage. Les deux MP4 décodés ont
+  150 images H.264 en 1 080 × 1 920 à 30 i/s et cinq secondes d'audio AAC mono à 48 kHz.
+  Le remplacement des polices système peut changer le retour à la ligne entre plateformes.
+- Les réponses IA et les données de l'édition utilisée par ce scénario sont simulées.
+  Les essais ne mesurent ni la qualité d'un fournisseur en ligne ni le comportement d'un
+  long enregistrement. L'export Android est écrit dans un espace privé de test. L'ergonomie
+  au clavier virtuel, les gestes physiques et la publication dans la galerie restent à
+  vérifier manuellement. Les dernières corrections de formulaire et de validation de fichier
+  ont été contrôlées dans Chromium et par les tests serveur.
+- Le produit garde l'identité, les mises à jour et la distribution de Quran Caption.
+  Le rendu hérité par capture du DOM, la lecture des anciens formats Minbar ou V3 et le
+  mixage multipiste ne font pas partie de cette intégration.

@@ -1,5 +1,7 @@
 # Reconstruction V4
 
+La suite du travail sur les deux natures de projets figure dans [l’inventaire des discours](minbar-v4.md).
+
 Branche de travail `qc/v4-architecture`. Base locale et distante `qc/v4` après actualisation
 du 12 décembre 2026 à `29c6154151614667cd864a844f47e50f6c96abdd`. Jalon de référence avant
 refonte `6905ad89`. [Comparaison](https://github.com/zonetecde/QuranCaption/compare/qc/v4...qc/v4-architecture)

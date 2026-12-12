@@ -83,12 +83,12 @@ classDiagram
     Project ..> ProjectFile : encodeProject
 ```
 
-`ProjectFile` décrit le JSON de stockage. La nature `kind` vaut `recitation` dans l'application.
-La catégorie éditable `detail.projectType` est indépendante. L'adaptateur `editor/projectFile.ts`
-traduit le discriminant `quran-verse` en clip réactif de récitation. Une citation peut porter ce
-même discriminant dans un projet d'une autre nature. Les noms des constructeurs et les clés du
-registre restent internes. Les composants et les commandes de récitation utilisent encore les
-classes Svelte de `classes/`.
+Le fichier JSON `ProjectFile` porte une nature `kind` qui vaut `recitation` ou `speech`.
+La catégorie éditable `detail.projectType` reste indépendante. L'adaptateur
+`editor/projectFile.ts` traduit les discriminants `quran-verse` et `speech-segment` en clips
+réactifs sur la piste correspondante. Un segment de discours peut contenir plusieurs extraits
+coraniques. Les noms des constructeurs et les clés du registre restent internes.
+L'[inventaire des discours](minbar-v4.md) décrit les ancres et les parcours des deux éditeurs.
 
 Les préférences de réouverture sont sérialisées à part. La sélection, le focus de saisie,
 les renvois vers des clips, les gestes et l'état de lecture ne forment pas le montage.
@@ -175,7 +175,8 @@ via les classes de récitation existent toujours.
   inclusives et les temps de mots WBW sont en secondes relatives au segment, recalées à droite.
   Une traduction complète héritée demande une relecture. Une fusion visuelle ne supprime
   aucun segment. Elle dépend de l'adjacence et, pour l'arabe, de la continuité du passage.
-- `getRecitationTrack()` vérifie l'unicité de la source Quran. `getTrack(type, id)`
+- `getSubtitleTrack()` sélectionne la source commune. `getRecitationTrack()` et
+  `getSpeechTrack(project)` vérifient le type de piste avant l'édition. `getTrack(type, id)`
   permet d'écrire sur une piste déterminée et refuse une sélection ambiguë sans identifiant.
   Les listes de calques et les temps des images clés parcourent toutes les pistes personnalisées.
   L'éditeur garde la première piste personnalisée comme destination principale de ses outils
@@ -281,9 +282,9 @@ sequenceDiagram
 Les médias restent référencés par chemin. L'édition du document source est indépendante,
 la suppression physique d'un fichier source pendant l'encodage reste un risque.
 
-## Frontière de la prochaine intégration
+## Projets réels et type de test
 
-La seconde nature `test-talk` réside entièrement dans `tests/server/lib/core/talk.ts`.
+La nature fictive `test-talk` réside entièrement dans `tests/server/lib/core/talk.ts`.
 Elle comporte du texte libre et une citation sur deux pistes distinctes, deux pistes vidéo,
 deux pistes audio et des traductions liées. Elle n'instancie ni `Project`, ni `SubtitleTrack`.
 `ProjectSession.spec.ts` utilise une traduction simulée, une coupe, des sélecteurs, une
@@ -298,8 +299,7 @@ catégorie utilisateur `detail.projectType` indépendante. Les sélecteurs, le s
 l'historique demeurent communs. Les clips libres du test utilisent `CustomClip`. Un nouveau
 type de piste natif demanderait d'étendre l'union et la validation de `core/tracks.ts`.
 
-Le routage de bibliothèque livré, les cinq onglets et le calcul des lignes de
-`render/nativeCaptions.ts` ciblent la récitation. Le prochain éditeur devra fournir ses
-propres commandes de transcription et d'ancres, ses cibles de style et une projection vers
-la scène. Les [contrats de fournisseurs](providers.md) décrivent ces différences. Le test
-de réutilisation ne mesure ni la mise en page de ces futurs segments ni leur rendu final.
+Les projets réels partagent le codec de l'éditeur et les services de la bibliothèque.
+Le module `render/speechCaptions.ts` projette les segments de parole vers la même scène
+native que la récitation. Les [contrats de fournisseurs](providers.md) et les
+[tests de bout en bout](minbar-v4.md) documentent la séparation des deux parcours.

@@ -183,7 +183,7 @@
 
 {#if subtitle instanceof ClipWithTranslation}
 	<div
-		class="text-3xl flex flex-row arabic text-end gap-x-2 flex-wrap gap-y-2"
+		class="text-3xl max-lg:text-[length:calc(1.75rem*var(--reading-scale,1))] max-lg:leading-[1.85] flex flex-row arabic text-end gap-x-2 flex-wrap gap-y-2"
 		dir="rtl"
 		use:touchWordSelection={{start: handleInlineMouseDown, extend: handleInlineMouseEnter, finish: finishInlineDrag}}
 		onmouseleave={finishInlineDrag}
@@ -219,7 +219,10 @@
 				data-word-index={i}
 				onmousedown={(event) => handleInlineMouseDown(i, event)}
 				onmouseenter={() => handleInlineMouseEnter(i)}
-				onclick={() => {
+				onclick={(event) => {
+					if (!isInlineStyleMode() && !isTranslationWbwMappingMode()) {
+						event.currentTarget.focus({ preventScroll: true });
+					}
 					if (isTranslationWbwMappingMode()) {
 						translationsEditorState().translationWbwActiveArabicWordIndex = i;
 					}
@@ -235,7 +238,7 @@
 				</span>
 
 				<span
-					class="word-translation-tooltip group-hover:block group-focus:block hidden text-sm absolute top-10 w-max px-1.5 border-2 rounded-lg text-center z-20"
+					class="word-translation-tooltip group-hover:block group-focus:block hidden text-sm absolute top-full w-max max-w-36 whitespace-normal px-1.5 border-2 rounded-lg text-center z-20"
 					dir={wbwTranslationDirection()}
 				>
 					{subtitle instanceof SubtitleClip
@@ -258,7 +261,7 @@
 		{#if onPlaybackToggle}
 			<button
 				type="button"
-				class="flex h-7 w-7 shrink-0 items-center justify-center self-center rounded-full bg-accent text-primary opacity-30 transition-opacity duration-200 group-hover/translation-card:opacity-100 me-4"
+				class="flex h-7 w-7 max-lg:size-11 [@media(any-pointer:coarse)]:size-11 shrink-0 items-center justify-center self-center rounded-full bg-accent text-primary opacity-30 max-lg:opacity-100 [@media(any-pointer:coarse)]:opacity-100 transition-opacity duration-200 group-hover/translation-card:opacity-100 me-4"
 				aria-label={$LL.settings.shortcutAction.PLAY_PAUSE()}
 				data-translation-playback-clip-id={subtitle.id}
 				onclick={onPlaybackToggle}

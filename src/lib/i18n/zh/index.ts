@@ -560,6 +560,7 @@ const zh = {
 			Base: "兼顾速度和对齐精度。",
 			Large: "更适合有背景噪声或非录音室环境的录音。"
 		},
+		skipLegacyProjects: '跳过 QC1 项目',
 		touchTimeline: {
 			previousSubtitle: "上一条字幕",
 			nextSubtitle: "下一条字幕",

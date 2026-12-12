@@ -443,7 +443,7 @@
 				<span class="material-icons text-accent-primary">analytics</span>
 				<h3 class="text-lg font-semibold text-primary">{$LL.editor.batchPreview()}</h3>
 			</div>
-			<div class="grid grid-cols-3 gap-3">
+			<div class="grid sm:grid-cols-3 gap-3">
 				<div class="rounded-lg border border-color bg-secondary p-3 text-center">
 					<div class="text-lg font-semibold text-primary">{totalSegments}</div>
 					<div class="text-xs text-thirdly">{$LL.editor.segments()}</div>

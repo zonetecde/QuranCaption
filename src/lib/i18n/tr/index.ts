@@ -289,6 +289,7 @@ const tr = {
 			Base: "Hız ve hizalama doğruluğu arasında denge sağlar.",
 			Large: "Gürültülü ortamlarda veya stüdyo dışında yapılan kayıtlar için daha güvenilir."
 		},
+		skipLegacyProjects: 'QC1 projelerini atla',
 		touchTimeline: {
 			previousSubtitle: "Önceki altyazı",
 			nextSubtitle: "Sonraki altyazı",

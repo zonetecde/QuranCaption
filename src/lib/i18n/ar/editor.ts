@@ -3,6 +3,7 @@ const editor = {
 		Base: "توازن بين السرعة ودقة المحاذاة.",
 		Large: "أنسب للتلاوات المسجلة في بيئة صاخبة أو خارج الاستوديو."
 	},
+	skipLegacyProjects: 'تجاهل مشاريع QC1',
 	touchTimeline: {
 		previousSubtitle: "الترجمة السابقة",
 		nextSubtitle: "الترجمة التالية",

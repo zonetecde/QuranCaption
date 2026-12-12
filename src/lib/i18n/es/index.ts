@@ -587,6 +587,7 @@ const es = {
 			Base: "Equilibrio entre velocidad y precisión de la alineación.",
 			Large: "Más fiable para grabaciones con ruido o fuera del estudio."
 		},
+		skipLegacyProjects: 'Omitir proyectos QC1',
 		touchTimeline: {
 			previousSubtitle: "Subtítulo anterior",
 			nextSubtitle: "Subtítulo siguiente",

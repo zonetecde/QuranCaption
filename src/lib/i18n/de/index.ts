@@ -595,6 +595,7 @@ const de = {
 			Base: "Ausgewogenes Verhältnis von Geschwindigkeit und Genauigkeit.",
 			Large: "Zuverlässiger bei Aufnahmen mit Hintergrundgeräuschen oder außerhalb des Studios."
 		},
+		skipLegacyProjects: 'QC1-Projekte überspringen',
 		touchTimeline: {
 			previousSubtitle: "Vorheriger Untertitel",
 			nextSubtitle: "Nächster Untertitel",

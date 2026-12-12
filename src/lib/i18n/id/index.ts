@@ -807,6 +807,7 @@ const id = {
 			Base: "Menyeimbangkan kecepatan dan ketepatan penyelarasan.",
 			Large: "Lebih andal untuk rekaman dengan derau atau di luar studio."
 		},
+		skipLegacyProjects: 'Lewati proyek QC1',
 		touchTimeline: {
 			previousSubtitle: "Subtitel sebelumnya",
 			nextSubtitle: "Subtitel berikutnya",

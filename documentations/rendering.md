@@ -232,3 +232,16 @@ dispose pas des commandes natives V4 dans `src-tauri/src/lib.rs` et `src-tauri/s
 Pour retrouver le comportement historique des composants Svelte de V3, consulter
 `git show 57963379:documentations/rendering.md`. Les validations déjà effectuées et les
 diagnostics des appareils sont regroupés dans [Export et vérifications](video-export.md).
+
+### Traductions et mise en forme mot à mot
+
+`TranslationsEditor` garde un espace de lecture et deux panneaux montés. Sous `lg`,
+la barre donne accès aux éditions et filtres, à l'ajout, à la taille du texte et aux
+styles. Le volet des styles se fixe à partir de `2xl`. La taille de lecture est
+locale à l'interface et n'affecte ni le projet ni le rendu. Le lecteur audio reste
+mesurable même masqué pour ne pas déclencher l'arrêt de `NativePreview`.
+
+Les cartes conservent leurs clés lors de la pagination. Les mots arabes et traduits
+partagent `touchWordSelection` avec l'éditeur rapide. La saisie libre et la sélection
+des mots utilisent les mêmes transactions à la souris et au doigt. L'option pour
+ignorer les projets QC1 reprend le filtre de récupération Ctrl/Cmd.

@@ -500,16 +500,26 @@
 			</button>
 		</div>
 	{:else}
-		<div class="flex min-h-full p-4 flex-col bg-secondary gap-y-3 h-full">
+		<div class="flex min-h-full p-4 max-lg:p-1.5 flex-col bg-secondary gap-y-3 h-full">
+			{#if translationsEditorState().isInlineStyleMode || translationsEditorState().isTranslationWbwMappingMode}
+				<button type="button" class="lg:hidden sticky top-0 z-20 flex items-center justify-between gap-2 rounded-lg bg-primary border border-color text-sm text-accent-primary px-3 min-h-10"
+					onclick={() => {
+						translationsEditorState().isInlineStyleMode = false;
+						translationsEditorState().isTranslationWbwMappingMode = false;
+					}}>
+					{translationsEditorState().isInlineStyleMode ? $LL.editor.wordStylingActive() : $LL.editor.translationWbwMapping()}
+					<span class="material-icons">close</span>
+				</button>
+			{/if}
 			{#if translationsEditorState().isInlineStyleMode}
 				<div
-					class="sticky top-0 z-20 flex items-start justify-between gap-3 rounded-xl border border-[var(--accent-primary)]/45 bg-[color-mix(in_srgb,var(--accent-primary)_14%,var(--bg-secondary))] px-4 py-3 text-primary shadow-lg backdrop-blur"
+					class="sticky max-lg:hidden top-0 z-20 flex items-start justify-between gap-3 rounded-xl border border-[var(--accent-primary)]/45 bg-[color-mix(in_srgb,var(--accent-primary)_14%,var(--bg-secondary))] px-4 py-3 text-primary shadow-lg backdrop-blur"
 				>
 					<div class="flex min-w-0 gap-3">
 						<span class="material-icons-outlined text-accent-primary">brush</span>
 						<div class="min-w-0">
 							<p class="text-sm font-semibold">{$LL.editor.wordStylingActive()}</p>
-							<p class="mt-1 text-xs leading-relaxed text-secondary">
+							<p class="max-lg:hidden mt-1 text-xs leading-relaxed text-secondary">
 								{$LL.editor.wordStylesDescription()}
 							</p>
 						</div>
@@ -528,64 +538,62 @@
 			{#if Object.keys(allowedTranslations).length === 0}
 				<NoTranslationsToShow />
 			{:else}
-				{#key visibleCount}
-					{#each subtitlesInGroups().slice(0, visibleCount) as group, groupIndex (`group-${group[0]}-${groupIndex}`)}
-						{@const firstClipInGroup = globalState.getSubtitleTrack.clips[group[0]] as
-							| SubtitleClip
-							| PredefinedSubtitleClip}
-						<div class="border border-color rounded px-4 py-4 text-primary relative space-y-7">
-							{#if firstClipInGroup instanceof SubtitleClip}
-								<!-- Affiche le numéro de verset en haut à gauche -->
-								<div
-									class="absolute top-0 start-0 bg-white/10 px-1 py-1 rounded-br-lg border-color border-l-0 border-t-0 border-1 text-sm"
-								>
-									{firstClipInGroup.surah}:{firstClipInGroup.verse}
-								</div>
-							{/if}
+				{#each subtitlesInGroups().slice(0, visibleCount) as group, groupIndex (`group-${group[0]}-${groupIndex}`)}
+					{@const firstClipInGroup = globalState.getSubtitleTrack.clips[group[0]] as
+						| SubtitleClip
+						| PredefinedSubtitleClip}
+					<div class="border border-color rounded px-4 py-4 max-lg:px-2 text-primary relative space-y-7">
+						{#if firstClipInGroup instanceof SubtitleClip}
+							<!-- Affiche le numéro de verset en haut à gauche -->
+							<div
+								class="absolute top-0 start-0 bg-white/10 px-1 py-1 rounded-br-lg border-color border-l-0 border-t-0 border-1 text-sm"
+							>
+								{firstClipInGroup.surah}:{firstClipInGroup.verse}
+							</div>
+						{/if}
 
-							{#each group as clipIndex (globalState.getSubtitleTrack.clips[clipIndex].id)}
-								{@const _clipIndex = clipIndex}
-								{@const clip = globalState.getSubtitleTrack.clips[_clipIndex]}
-								{@const previousSubtitle =
-									_clipIndex > 0 ? (getCachedPreviousSubtitle(_clipIndex) ?? undefined) : undefined}
-								<!-- clipIndex est l'index réel dans clips -->
-								<section
-									class="group/translation-card relative rounded-xl transition-all duration-500 {lastRead.highlightedClipId ===
-									clip.id
-										? 'bg-[var(--accent-primary)]/8 ring-1 p-3 ring-[var(--accent-primary)]/40 shadow-[0_0_0_1px_rgba(0,0,0,0.02)]'
-										: ''}"
-									data-translation-clip-id={clip.id}
-								>
-									{#if lastRead.highlightedClipId === clip.id}
-										<div
-											class="absolute start-6 top-0 z-10 -translate-y-1/2 rounded-full border border-[var(--accent-primary)]/35 bg-[var(--bg-primary)] px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-accent-primary"
-										>
-											{$LL.editor.lastRead()}
-										</div>
-									{/if}
-									<ArabicText
-										subtitle={clip as SubtitleClip | PredefinedSubtitleClip}
-										overlapEndWordIndex={getArabicOverlapEndWithPrevious(_clipIndex)}
-										isPlaying={isSubtitlePlaying(clip.id)}
-										onPlaybackToggle={() =>
-											toggleSubtitlePlayback(clip as SubtitleClip | PredefinedSubtitleClip)}
-									/>
-									{#each editionsToShowInEditor() as edition (edition.name)}
-										{#key edition.name}
-											<Translation {edition} subtitle={clip as SubtitleClip} {previousSubtitle} />
-										{/key}
-									{/each}
-								</section>
-							{/each}
-						</div>
+						{#each group as clipIndex (globalState.getSubtitleTrack.clips[clipIndex].id)}
+							{@const _clipIndex = clipIndex}
+							{@const clip = globalState.getSubtitleTrack.clips[_clipIndex]}
+							{@const previousSubtitle =
+								_clipIndex > 0 ? (getCachedPreviousSubtitle(_clipIndex) ?? undefined) : undefined}
+							<!-- clipIndex est l'index réel dans clips -->
+							<section
+								class="group/translation-card relative rounded-xl transition-all duration-500 {lastRead.highlightedClipId ===
+								clip.id
+									? 'bg-[var(--accent-primary)]/8 ring-1 p-3 ring-[var(--accent-primary)]/40 shadow-[0_0_0_1px_rgba(0,0,0,0.02)]'
+									: ''}"
+								data-translation-clip-id={clip.id}
+							>
+								{#if lastRead.highlightedClipId === clip.id}
+									<div
+										class="absolute start-6 top-0 z-10 -translate-y-1/2 rounded-full border border-[var(--accent-primary)]/35 bg-[var(--bg-primary)] px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-accent-primary"
+									>
+										{$LL.editor.lastRead()}
+									</div>
+								{/if}
+								<ArabicText
+									subtitle={clip as SubtitleClip | PredefinedSubtitleClip}
+									overlapEndWordIndex={getArabicOverlapEndWithPrevious(_clipIndex)}
+									isPlaying={isSubtitlePlaying(clip.id)}
+									onPlaybackToggle={() =>
+										toggleSubtitlePlayback(clip as SubtitleClip | PredefinedSubtitleClip)}
+								/>
+								{#each editionsToShowInEditor() as edition (edition.name)}
+									{#key edition.name}
+										<Translation {edition} subtitle={clip as SubtitleClip} {previousSubtitle} />
+									{/key}
+								{/each}
+							</section>
+						{/each}
+					</div>
 
-						<!-- Séparateur entre chaque groupe du verset -->
-						<div class="w-full min-h-0.5 bg-[var(--accent-primary)]/40 my-2"></div>
-					{/each}
-					{#if visibleCount < subtitlesInGroups().length}
-						<div class="text-center py-4 text-thirdly text-sm">{$LL.editor.scrollingToLoad()}</div>
-					{/if}
-				{/key}
+					<!-- Séparateur entre chaque groupe du verset -->
+					<div class="w-full min-h-0.5 bg-[var(--accent-primary)]/40 my-2"></div>
+				{/each}
+				{#if visibleCount < subtitlesInGroups().length}
+					<div class="text-center py-4 text-thirdly text-sm">{$LL.editor.scrollingToLoad()}</div>
+				{/if}
 			{/if}
 		</div>
 	{/if}

@@ -592,6 +592,7 @@ const fr = {
 			Base: "Bon équilibre entre vitesse et précision de l’alignement.",
 			Large: "Plus fiable pour les récitations enregistrées dans le bruit ou hors studio."
 		},
+		skipLegacyProjects: 'Ignorer les projets QC1',
 		touchTimeline: {
 			previousSubtitle: "Sous-titre précédent",
 			nextSubtitle: "Sous-titre suivant",

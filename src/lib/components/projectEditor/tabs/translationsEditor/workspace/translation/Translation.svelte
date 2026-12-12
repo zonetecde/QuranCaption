@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { touchWordSelection } from '$lib/components/projectEditor/touchWordSelection';
 	import { SubtitleClip, type Edition } from '$lib/classes';
 	import {
@@ -507,6 +508,19 @@
 		return value.replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/\\n/g, '\n');
 	}
 
+	/** Bascule la saisie manuelle depuis la case ou le double clic.
+	 * @param {boolean} enabled Édition libre de la traduction.
+	 * @returns {void}
+	 */
+	function setManualEdit(enabled: boolean): void {
+		ProjectHistoryManager.track('toggle manual translation edit', () => {
+			translation().isBruteForce = enabled;
+			if (enabled) translation().updateStatus('reviewed', edition);
+			else updateTranslationText();
+		});
+		if (enabled) void tick().then(() => translationInput?.focus());
+	}
+
 	function handleTranslationInput(event: Event): void {
 		const rawValue = (event.target as HTMLInputElement).value;
 		editableTranslationValue = rawValue;
@@ -564,7 +578,7 @@
 </script>
 
 <div
-	class="flex flex-col gap-3 mt-4 p-4 bg-accent border border-color rounded-lg transition-all duration-200 group"
+	class="flex flex-col gap-3 mt-4 p-4 max-lg:p-2 max-lg:gap-2 max-lg:mt-2 bg-accent border border-color rounded-lg transition-all duration-200 group"
 	onmouseleave={() => {
 		handleMouseUp();
 	}}
@@ -574,7 +588,7 @@
 		{@const isCompleted = translation().isStatusComplete()}
 
 		<!-- En-tête avec flag et info -->
-		<div class="flex items-center gap-3 pb-2 border-b border-color">
+		<div class="flex items-center gap-3 flex-wrap pb-2 border-b border-color">
 			<div class="flex items-center gap-2">
 				{#if translationMetadata()?.flag}
 					<img src={translationMetadata()!.flag} alt={edition.language} class="w-5 h-5 rounded" />
@@ -634,7 +648,7 @@
 		{#if translation().type === 'verse' && !isInlineStyleMode() && !isTranslationWbwMappingMode()}
 			<!-- Affiche la traduction complète du verset mot à mot -->
 			<div
-				class="flex flex-row select-none flex-wrap items-center gap-y-1 duration-300 {translation()
+				class="flex flex-row original-words select-none flex-wrap items-center gap-y-1 duration-300 {translation()
 					.isBruteForce
 					? 'opacity-[0.14] group-hover:opacity-[0.55]'
 					: 'opacity-20 group-hover:opacity-100'}"
@@ -696,29 +710,15 @@
 			{#if translation().type === 'verse' && !isInlineStyleMode() && !isTranslationWbwMappingMode()}
 				<!-- toggle: brute force -->
 				<label
-					class="absolute top-1 end-1.75 text-primary opacity-40 hover:opacity-100 max-lg:static max-lg:flex max-lg:items-center max-lg:justify-between max-lg:opacity-100 duration-200 cursor-pointer"
+					class="manual-edit absolute top-1 end-1.75 text-primary opacity-40 hover:opacity-100 duration-200 cursor-pointer"
 				>
 					<span class="text-xs">{$LL.editor.manuallyEdit()}</span>
 					<!-- prettier-ignore -->
 					<input
 						type="checkbox"
 						checked={translation().isBruteForce}
-						onchange={(e) => {
-							ProjectHistoryManager.track('toggle manual translation edit', () => {
-								translation().isBruteForce = (e.target as HTMLInputElement).checked;
-								if (translation().isBruteForce) {
-									translation().updateStatus('reviewed', edition);
-									setTimeout(() => {
-										if (translationInput) {
-											translationInput.focus();
-										}
-									}, 0);
-								} else {
-									updateTranslationText();
-								}
-							});
-						}}
-						class="w-2 h-2 scale-75 max-lg:size-6 rounded"
+						onchange={(event) => setManualEdit(event.currentTarget.checked)}
+						class="size-3 max-lg:size-6 [@media(any-pointer:coarse)]:size-6 rounded"
 					/>
 				</label>
 			{/if}
@@ -744,7 +744,7 @@
 					</div>
 					{#each arabicWords() as arabicWord, arabicWordIndex (`${subtitle.id}-wbw-map-${arabicWordIndex}-${arabicWord}`)}
 						<div class="rounded-lg border border-color bg-primary/30 px-3 py-2">
-							<div class="mb-2 flex items-center justify-between gap-3 text-xs text-secondary">
+							<div class="mb-2 flex flex-wrap items-center justify-between gap-3 text-xs text-secondary">
 								<div class="flex min-w-0 items-center gap-2">
 									<span class="font-semibold text-primary arabic text-base" dir="rtl">
 										{arabicWord}
@@ -779,20 +779,9 @@
 				/>
 			{:else if translation().type === 'verse' && !translation().isBruteForce}
 				<p
-					class="text-sm font-medium whitespace-pre-line"
+					class="reading-text text-sm font-medium whitespace-pre-line"
 					dir={translationDirection()}
-					ondblclick={() => {
-						ProjectHistoryManager.track('edit translation manually', () => {
-							(subtitle.translations[edition.name] as VerseTranslation).isBruteForce = true;
-							translation().updateStatus('reviewed', edition);
-							// Met le focus sur l'input de traduction
-							setTimeout(() => {
-								if (translationInput) {
-									translationInput.focus();
-								}
-							}, 0);
-						});
-					}}
+					ondblclick={() => setManualEdit(true)}
 				>
 					{#each getStyledSegments() as segment, index (`${index}-${segment.text}`)}
 						<span style={getInlineStyleCss(segment)}>
@@ -814,7 +803,7 @@
 					onfocus={handleTranslationInputFocus}
 					oninput={handleTranslationInput}
 					onblur={handleTranslationInputBlur}
-					class="w-full bg-secondary text-primary border border-color rounded-md px-2 py-1 text-sm"
+					class="reading-text w-full bg-secondary text-primary border border-color rounded-md px-2 py-1 text-sm"
 					dir={translationDirection()}
 					placeholder={$LL.translations.enterTranslationHere()}
 				/>
@@ -824,6 +813,26 @@
 </div>
 
 <style>
+	@media (width < 64rem), (any-pointer: coarse) {
+		.original-words, .manual-edit {
+			opacity: 1;
+		}
+		.manual-edit {
+			position: static;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			min-height: 2.5rem;
+		}
+		.translation-word, .reading-text {
+			font-size: calc(1rem * var(--reading-scale, 1));
+			line-height: 1.5;
+			overflow-wrap: anywhere;
+			min-height: 2.25rem;
+			max-width: 100%;
+		}
+	}
+
 	.translation-word {
 		border-left: 0px solid var(--accent-primary);
 		border-right: 0px solid var(--accent-primary);

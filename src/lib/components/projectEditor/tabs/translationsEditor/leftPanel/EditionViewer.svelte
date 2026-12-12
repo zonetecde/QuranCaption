@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { display } from '$lib/runes/display.svelte';
 	import type { Edition } from '$lib/classes';
 	import Section from '$lib/components/projectEditor/Section.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
@@ -12,13 +13,15 @@
 
 	const LL_ = get(LL);
 
-	let { edition } = $props();
+	let { edition }: { edition: Edition } = $props();
+	let skipLegacy = $state(false);
+	const skipLabel = $derived(Reflect.get($LL.editor, 'skipLegacyProjects') as () => string);
 	let showInEditorId = $derived(`showInTranslationsEditor-${edition.name}`);
 	const translationMetadata = $derived(() => globalState.getTranslationMetadata(edition.language));
 
 	async function fetchFromOtherProjects(event: MouseEvent): Promise<void> {
 		const project = globalState.currentProject!;
-		const skipQC1Projects = event.ctrlKey || event.metaKey;
+		const skipQC1Projects = event.ctrlKey || event.metaKey || skipLegacy;
 		const fetchPromise = ProjectHistoryManager.trackAsync('fetch translations', async () => {
 			const result = await fetchTranslationsFromOtherProjects({
 				targetProject: project,
@@ -30,7 +33,7 @@
 		});
 
 		toast.promise(fetchPromise, {
-			loading: LL_.editor.fetchingTranslations() + (skipQC1Projects ? '(only QC2)' : ''),
+			loading: LL_.editor.fetchingTranslations() + (skipQC1Projects ? ' · ' + skipLabel() : ''),
 			success: (count) => LL_.editor.successfullyFetched(),
 			error: LL_.editor.failedToFetchTranslations()
 		});
@@ -131,6 +134,13 @@
 				{$LL.editor.askAi()}
 			</button>
 		</div>
+
+		{#if display.touchControls}
+			<label class="flex items-center gap-2 min-h-11 text-xs text-secondary">
+				<input type="checkbox" class="size-5" bind:checked={skipLegacy} />
+				{$LL.editor.fetchButton()} · {skipLabel()}
+			</label>
+		{/if}
 
 		{#if globalState.currentProject!.detail.translations[edition.author]}
 			<div class="flex justify-between text-xs text-[var(--text-secondary)] mb-1 mt-3">

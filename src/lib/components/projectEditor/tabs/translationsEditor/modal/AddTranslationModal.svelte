@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { androidBackButton } from '$lib/platform/android/back';
 	import { withSelectedFile } from '$lib/platform/files';
 	import { Edition } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
@@ -309,18 +310,19 @@
 </script>
 
 <div
-	class="bg-secondary border-color border rounded-2xl w-[800px] h-[700px] shadow-2xl shadow-black flex flex-col relative overflow-hidden"
+	use:androidBackButton={() => { if (!isImportingTxt) close(); }}
+	class="add-translation bg-secondary border-color border rounded-2xl w-[800px] h-[700px] max-w-full max-h-full shadow-2xl shadow-black flex flex-col relative overflow-hidden"
 >
 	<!-- Header with gradient background -->
-	<div class="bg-gradient-to-r from-accent to-bg-accent px-6 py-4 border-b border-color">
+	<div class="bg-gradient-to-r from-accent to-bg-accent px-6 py-4 max-lg:px-3 max-lg:py-2 border-b border-color">
 		<div class="flex items-center justify-between">
 			<div class="flex items-center gap-3">
 				<div class="w-8 h-8 bg-accent-primary rounded-full flex items-center justify-center">
 					<span class="material-icons text-black text-lg">translate</span>
 				</div>
 				<div>
-					<h2 class="text-xl font-bold text-primary">{$LL.translations.addTranslationHeading()}</h2>
-					<p class="text-sm text-thirdly">
+					<h2 class="text-xl max-lg:text-base font-bold text-primary">{$LL.translations.addTranslationHeading()}</h2>
+					<p class="text-sm text-thirdly max-lg:hidden">
 						{$LL.editor.chooseLanguageAndTranslation()}
 					</p>
 				</div>
@@ -336,9 +338,9 @@
 		</div>
 	</div>
 	<!-- Search bar -->
-	<div class="px-6 py-4 border-b border-color bg-primary">
-		<div class="flex items-center gap-3">
-			<div class="relative flex-1">
+	<div class="px-6 py-4 max-lg:px-3 max-lg:py-2 border-b border-color bg-primary">
+		<div class="flex max-lg:flex-col max-lg:items-stretch items-center gap-3 max-lg:gap-1">
+			<div class="relative flex-1 min-w-0">
 				<input
 					type="text"
 					placeholder={$LL.editor.searchLanguagesOrAuthors()}
@@ -355,7 +357,7 @@
 
 			<div class="flex shrink-0 items-center rounded-xl border border-color bg-secondary p-1">
 				<button
-					class="px-3 py-1.5 rounded-lg text-sm transition-all duration-200 {activeTranslationsTab ===
+					class="px-3 py-1.5 max-lg:flex-1 rounded-lg text-sm transition-all duration-200 {activeTranslationsTab ===
 					'quran-api'
 						? 'bg-[rgba(88,166,255,0.14)] text-primary shadow-[inset_0_0_0_1px_rgba(88,166,255,0.35)]'
 						: 'text-thirdly hover:text-primary'}"
@@ -365,7 +367,7 @@
 					{$LL.editor.quranApi()}
 				</button>
 				<button
-					class="px-3 py-1.5 rounded-lg text-sm transition-all duration-200 {activeTranslationsTab ===
+					class="px-3 py-1.5 max-lg:flex-1 rounded-lg text-sm transition-all duration-200 {activeTranslationsTab ===
 					'quran-com-api'
 						? 'bg-[rgba(88,166,255,0.14)] text-primary shadow-[inset_0_0_0_1px_rgba(88,166,255,0.35)]'
 						: 'text-thirdly hover:text-primary'}"
@@ -378,12 +380,12 @@
 		</div>
 
 		{#if recentTranslations.length > 0 && !searchQuery}
-			<div class="mt-3 flex items-start gap-3">
+			<div class="recent mt-3 flex items-start gap-3 max-lg:mt-1 max-lg:items-center">
 				<div class="flex shrink-0 items-center gap-2 pt-1">
 					<span class="material-icons text-accent-primary text-sm">history</span>
-					<span class="text-sm font-medium text-primary">{$LL.editor.recentTranslations()}</span>
+					<span class="text-sm font-medium text-primary max-lg:sr-only">{$LL.editor.recentTranslations()}</span>
 				</div>
-				<div class="flex flex-1 flex-wrap justify-end gap-2">
+				<div class="flex flex-1 flex-wrap justify-end gap-2 max-lg:flex-nowrap max-lg:justify-start max-lg:overflow-x-auto max-lg:whitespace-nowrap">
 					{#each recentTranslations.slice(0, 8) as translation (translation.key)}
 						{@const isSelected = isTranslationSelected(translation)}
 						{@const isQdcTranslation = QdcTranslationService.isQdcEdition(translation)}
@@ -417,12 +419,12 @@
 		{/if}
 	</div>
 	<!-- Content area -->
-	<div class="flex-1 overflow-hidden">
+	<div class="flex-1 min-h-0 overflow-hidden">
 		{#if selectedTranslations.length > 0}
 			<!-- Two column layout: Selection + Preview -->
-			<div class="h-full flex">
+			<div class="h-full flex max-lg:flex-col max-lg:overflow-y-auto">
 				<!-- Left column: Selection -->
-				<div class="w-1/2 border-e border-color overflow-y-auto px-6 py-4">
+				<div class="w-1/2 max-lg:w-full max-lg:overflow-visible max-lg:shrink-0 border-e border-color overflow-y-auto px-6 py-4 max-lg:px-3 max-lg:py-2">
 					<div class="mb-4">
 						<h3 class="text-lg font-semibold text-primary mb-2">
 							{$LL.translations.availableTranslations()}
@@ -577,7 +579,7 @@
 				</div>
 
 				<!-- Right column: Preview -->
-				<div class="w-1/2 overflow-y-auto px-6 py-4">
+				<div class="w-1/2 max-lg:w-full max-lg:overflow-visible max-lg:shrink-0 overflow-y-auto px-6 py-4 max-lg:px-3 max-lg:py-2">
 					<div class="mb-4">
 						<h3 class="text-lg font-semibold text-primary mb-2">
 							{$LL.editor.translationPreviews()}
@@ -718,7 +720,7 @@
 			</div>
 		{:else}
 			<!-- Original single column layout when no translation selected -->
-			<div class="h-full overflow-y-auto px-6 py-4 space-y-4">
+			<div class="h-full overflow-y-auto px-6 py-4 max-lg:px-3 max-lg:py-2 space-y-4">
 				{#if activeTranslationsTab === 'quran-com-api' && isLoadingQdcTranslations}
 					<div class="flex flex-col items-center justify-center h-full text-center">
 						<div
@@ -902,9 +904,9 @@
 		{/if}
 	</div>
 	<!-- Footer with action buttons -->
-	<div class="border-t border-color bg-primary px-6 py-4">
-		<div class="flex items-center justify-between">
-			<div class="flex items-center gap-2 text-sm text-thirdly">
+	<div class="border-t border-color bg-primary px-6 py-4 max-lg:px-3 max-lg:py-2">
+		<div class="flex items-center justify-between max-lg:flex-col gap-1">
+			<div class="selection-summary flex items-center gap-2 text-sm text-thirdly">
 				{#if selectedTranslations.length > 0}
 					<span class="material-icons text-accent-secondary">check_circle</span>
 					<span>
@@ -921,11 +923,11 @@
 			</div>
 
 			<div class="flex gap-3">
-				<button class="btn px-6 py-2.5 font-medium" onclick={close} disabled={isImportingTxt}>
+				<button class="btn px-6 max-lg:px-3 py-2.5 font-medium" onclick={close} disabled={isImportingTxt}>
 					{$LL.common.cancel()}
 				</button>
 				<button
-					class="btn-accent px-6 py-2.5 font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+					class="btn-accent px-6 max-lg:px-3 py-2.5 font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
 					onclick={addTranslationButtonClick}
 					disabled={selectedTranslations.length === 0 || isImportingTxt}
 				>
@@ -938,6 +940,17 @@
 </div>
 
 <style>
+	@media (width < 64rem) {
+		.add-translation {
+			container-type: size;
+		}
+		@container (height < 32rem) {
+			.recent, .selection-summary {
+				display: none;
+			}
+		}
+	}
+
 	/* Custom scrollbar */
 	.overflow-y-auto::-webkit-scrollbar {
 		width: 8px;

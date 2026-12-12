@@ -169,4 +169,14 @@
 	.translation-word-style-selected:hover {
 		background: color-mix(in srgb, var(--accent-primary) 66%, transparent);
 	}
+	@media (width < 64rem), (any-pointer: coarse) {
+		.translation-word-style {
+			display: inline-block;
+			min-height: 2.25rem;
+			padding-inline: 0.25em;
+			font-size: calc(1rem * var(--reading-scale, 1));
+			overflow-wrap: anywhere;
+			max-width: 100%;
+		}
+	}
 </style>

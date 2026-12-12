@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { ClipWithTranslation } from '$lib/classes/Clip.svelte';
 	import { VerseTranslation } from '$lib/classes/Translation.svelte';
@@ -60,22 +61,24 @@
 
 		if (!confirm) return;
 
-		for (const clip of globalState.getSubtitleTrack.clips) {
-			if (clip instanceof ClipWithTranslation) {
-				for (const translation of Object.values(clip.translations || {})) {
-					if (
-						translation instanceof VerseTranslation &&
-						(translation.inlineStyleRuns?.length ?? 0) > 0
-					) {
-						translation.clearInlineStyles();
+		ProjectHistoryManager.track('reset inline styles', () => {
+			for (const clip of globalState.getSubtitleTrack.clips) {
+				if (clip instanceof ClipWithTranslation) {
+					for (const translation of Object.values(clip.translations || {})) {
+						if (
+							translation instanceof VerseTranslation &&
+							(translation.inlineStyleRuns?.length ?? 0) > 0
+						) {
+							translation.clearInlineStyles();
+						}
 					}
 				}
-			}
 
-			if (clip instanceof ClipWithTranslation && (clip.arabicInlineStyleRuns?.length ?? 0) > 0) {
-				clip.clearArabicInlineStyles();
+				if (clip instanceof ClipWithTranslation && (clip.arabicInlineStyleRuns?.length ?? 0) > 0) {
+					clip.clearArabicInlineStyles();
+				}
 			}
-		}
+		});
 
 		globalState.updateVideoPreviewUI();
 	}

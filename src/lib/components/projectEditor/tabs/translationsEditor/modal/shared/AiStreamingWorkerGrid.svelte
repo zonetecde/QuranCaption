@@ -11,7 +11,7 @@
 
 	let {
 		workers,
-		columnsClass = 'grid-cols-3',
+		columnsClass = 'md:grid-cols-3',
 		textareaClass = 'h-48'
 	}: {
 		workers: AiStreamWorker[];

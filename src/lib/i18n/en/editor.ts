@@ -3,6 +3,7 @@ const editor = {
 		Base: "Balances speed and alignment accuracy.",
 		Large: "More reliable for noisy or non-studio recordings."
 	},
+	skipLegacyProjects: 'Skip QC1 projects',
 	touchTimeline: {
 		previousSubtitle: "Previous subtitle",
 		nextSubtitle: "Next subtitle",

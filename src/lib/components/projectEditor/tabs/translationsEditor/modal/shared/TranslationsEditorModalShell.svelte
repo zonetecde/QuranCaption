@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { androidBackButton } from '$lib/platform/android/back';
 	import type { Snippet } from 'svelte';
 	import { slide } from 'svelte/transition';
 	import AiActivityLogCard from './AiActivityLogCard.svelte';
@@ -101,10 +102,11 @@
 </script>
 
 <div
-	class={`bg-secondary border-color border rounded-2xl shadow-2xl shadow-black flex flex-col relative overflow-hidden ${manualSession && manual ? 'w-[720px] max-w-[94vw] max-h-[88vh]' : shellClass}`}
+	use:androidBackButton={() => { if (!(manual && busy && manualSession?.ready)) close(); }}
+	class={`max-lg:max-w-full! max-lg:max-h-full! bg-secondary border-color border rounded-2xl shadow-2xl shadow-black flex flex-col relative overflow-hidden ${manualSession && manual ? 'w-[720px] max-w-[94vw] max-h-[88vh]' : shellClass}`}
 	transition:slide
 >
-	<div class="bg-gradient-to-r from-accent to-bg-accent px-6 py-4 border-b border-color">
+	<div class="bg-gradient-to-r from-accent to-bg-accent px-6 py-4 max-lg:px-3 max-lg:py-2 border-b border-color">
 		<div class="flex items-center justify-between gap-4">
 			<div class="flex items-center gap-3 min-w-0">
 				<div
@@ -113,7 +115,7 @@
 					<span class={`material-icons text-black ${iconClass}`}>{icon}</span>
 				</div>
 				<div class="min-w-0">
-					<h2 class="text-xl font-bold text-primary">{title}</h2>
+					<h2 class="text-xl max-lg:text-base font-bold text-primary">{title}</h2>
 					<p class="text-sm text-thirdly">
 						{@render subtitle?.()}
 					</p>
@@ -151,8 +153,8 @@
 			<ManualAiWorkflow session={manualSession} progress={manualSession.progress} />
 		</div>
 	{:else if workspace}
-		<div class={bodyClass}>
-			<div class="min-h-0 overflow-y-auto space-y-5 border-e border-color p-6">
+		<div class={`${bodyClass} max-lg:block! max-lg:overflow-y-auto!`}>
+			<div class="min-h-0 overflow-y-auto space-y-5 border-e border-color p-6 max-lg:p-3">
 				<div class="rounded-xl border border-color bg-accent px-4 py-4">
 					<div class="flex items-start justify-between gap-4">
 						<div>
@@ -195,7 +197,7 @@
 				</div>
 			</div>
 
-			<div class="min-h-0 space-y-5 overflow-y-auto bg-primary/30 p-6">
+			<div class="min-h-0 space-y-5 overflow-y-auto bg-primary/30 p-6 max-lg:p-3">
 				<div class="rounded-xl border border-color bg-secondary px-4 py-4">
 					<div class="flex items-start justify-between gap-4">
 						<div>
@@ -218,7 +220,7 @@
 					subtitle={workspace.status.subtitle}
 					progressPercent={workspace.status.progressPercent}
 					metrics={workspace.status.metrics}
-					columnsClass="grid-cols-2"
+					columnsClass="sm:grid-cols-2"
 				/>
 
 				{@render afterStatus?.()}
@@ -231,7 +233,7 @@
 			</div>
 		</div>
 	{:else}
-		<div class={bodyClass}>
+		<div class={`${bodyClass} max-lg:block! max-lg:overflow-y-auto!`}>
 			{@render children?.()}
 		</div>
 	{/if}

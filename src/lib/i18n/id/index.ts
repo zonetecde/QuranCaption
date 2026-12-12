@@ -1544,8 +1544,6 @@ const id = {
 			seekForward: 'Ctrl/Shift + →',
 			temporarySpeed: 'Ctrl/Shift + PageUp/PageDown'
 		},
-		referenceMarkersInvalid:
-			'Penanda referensi harus dibuka dan ditutup dalam segmen subtitle yang sama.',
 		quranReferenceInvalid: 'Referensi Al-Qur’an tidak valid: {reference}.',
 		quranReferenceMissing: 'Referensi Al-Qur’an tidak ditemukan: {reference}.',
 		quranWordRangeMissing: 'Rentang kata Al-Qur’an tidak ditemukan: {reference}.',
@@ -1590,7 +1588,7 @@ const id = {
 			preserved:
 				'Waktu subtitle dan terjemahan yang ada dipertahankan. Waktu per kata dipertahankan jika satu kata diganti dengan satu kata lainnya. Jika tidak, penyelarasan kata akan diatur ulang.',
 			skipped:
-				'Subtitle dengan penanda, gaya khusus pada sebagian teks, pemetaan kata terjemahan, atau penggabungan visual dilindungi dari perubahan.',
+				'Subtitle dengan beberapa bagian, kutipan, ayat Al-Quran, gaya khusus, pemetaan kata, atau penggabungan visual dilindungi.',
 			keyRequired: 'Tambahkan kunci API di pengaturan AI teks untuk mencari kesalahan transkripsi.',
 			noText: 'Tidak ditemukan teks subtitle yang bisa diedit.',
 			requestError:
@@ -1602,8 +1600,7 @@ const id = {
 		},
 		referenceDetection: {
 			title: 'Deteksi kutipan dan ayat Al-Qur’an',
-			description:
-				'Tinjau saran AI berdasarkan konteks sebelum menambahkan penanda kutipan dan ayat Al-Qur’an.',
+			description: 'Tinjau saran AI sebelum menambahkan kutipan dan ayat Al-Quran.',
 			quran: 'Kutipan Al-Qur’an',
 			citations: 'Kutipan lain',
 			start: 'Cari kutipan',
@@ -1623,9 +1620,8 @@ const id = {
 			notice:
 				'AI menilai konteks, dapat menolak kecocokan ayat yang ditemukan secara lokal, dan dapat menemukan kecocokan baru. Ungkapan keagamaan sehari-hari tidak otomatis dianggap sebagai kutipan Al-Qur’an. Deteksi kutipan ucapan seseorang tidak memastikan kebenaran sumbernya.',
 			preserved:
-				'Waktu, klip hening, dan penanda yang ada dipertahankan. Teks terjemahan yang tampil akan disimpan sebagai terjemahan biasa. Terjemahkan ulang untuk menyelaraskannya dengan anotasi baru.',
-			skipped:
-				'Subtitle dengan gaya khusus pada sebagian teks, pemetaan kata terjemahan, atau jenis klip lama dilindungi dari perubahan.',
+				'Waktu, klip hening, dan anotasi yang ada dipertahankan. Periksa terjemahan teks yang dipisahkan oleh anotasi baru.',
+			skipped: 'Bagian dengan gaya khusus atau pemetaan kata dilindungi.',
 			keyRequired: 'Tambahkan kunci API di pengaturan AI teks untuk mendeteksi kutipan.',
 			chooseCategory: 'Pilih setidaknya satu kategori kutipan.',
 			noText: 'Tidak ditemukan teks subtitle yang bisa diedit.',
@@ -1638,14 +1634,10 @@ const id = {
 				'Proyek atau subtitle telah berubah. Jalankan deteksi lagi sebelum menerapkan anotasi.',
 			unverifiedQuran:
 				'Referensi Al-Qur’an ini tidak cocok dengan kata-kata dalam transkripsi sehingga tidak bisa diterapkan secara otomatis.',
-			ambiguousMarker:
-				'Kutipan ini bisa disalahartikan sebagai penanda ayat Al-Qur’an. Tambahkan anotasi secara manual.',
 			overlappingProposal:
 				'Rentang ini bertumpang tindih dengan usulan lain yang sudah dikonfirmasi. Tinjau secara manual.',
 			invalidSelection:
-				'Hanya usulan yang sudah dikonfirmasi dan tidak bertumpang tindih yang bisa diterapkan.',
-			translationError:
-				'Terjemahan terstruktur yang ada tidak bisa dipertahankan. Periksa bahasa proyek sebelum menerapkan anotasi.'
+				'Hanya usulan yang sudah dikonfirmasi dan tidak bertumpang tindih yang bisa diterapkan.'
 		},
 		speechToText: {
 			title: 'Transkripsi otomatis',
@@ -1690,7 +1682,7 @@ const id = {
 			rearrangeProviderError:
 				'Permintaan ke AI teks gagal. Periksa kunci API, endpoint, model, dan kuota akunmu.',
 			rearrangeNotice:
-				'Klip hening dipertahankan. Jeda terukur minimal satu detik selalu menjadi batas subtitle. Terjemahan subtitle yang berubah akan diatur ulang. Gunakan Urungkan untuk memulihkannya.',
+				'Klip hening dipertahankan. Jeda terukur minimal satu detik selalu menjadi batas subtitle. Tinjau terjemahan setelah penataan ulang.',
 			rearrangeTimingNotice:
 				'Proyek lama mungkin tidak menyimpan waktu akhir asli tiap kata. Klip hening yang ada dipertahankan, tetapi jeda tambahan hanya bisa dipulihkan dengan transkripsi ulang.',
 			rearrangeKeyRequired:

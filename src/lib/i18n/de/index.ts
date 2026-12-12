@@ -2223,8 +2223,6 @@ const de = {
 			seekForward: 'Strg/Umschalt + →',
 			temporarySpeed: 'Strg/Umschalt + BildAuf/BildAb'
 		},
-		referenceMarkersInvalid:
-			'Referenzmarkierungen müssen im selben Untertitelsegment geöffnet und geschlossen werden.',
 		quranReferenceInvalid: 'Ungültige Koranreferenz: {reference}.',
 		quranReferenceMissing: 'Koranreferenz existiert nicht: {reference}.',
 		quranWordRangeMissing: 'Koranwortbereich existiert nicht: {reference}.',
@@ -2269,7 +2267,7 @@ const de = {
 			preserved:
 				'Untertitelzeiten und bestehende Übersetzungen bleiben erhalten. Wortzeiten bleiben bei Eins-zu-eins-Korrekturen erhalten; andernfalls wird die Wortausrichtung zurückgesetzt.',
 			skipped:
-				'Untertitel mit vorhandenen Markierungen, eigenen Textstilen, Übersetzungswortzuordnungen oder visuellen Zusammenführungen sind geschützt.',
+				'Untertitel mit mehreren Teilen, Zitaten, Koranstellen, eigenen Stilen, Wortzuordnungen oder visuellen Zusammenführungen sind geschützt.',
 			keyRequired:
 				'Füge in den Text-KI-Einstellungen einen API-Schlüssel hinzu, um Transkriptionsfehler zu suchen.',
 			noText: 'Kein bearbeitbarer Untertiteltext gefunden.',
@@ -2283,8 +2281,7 @@ const de = {
 		},
 		referenceDetection: {
 			title: 'Zitate und Koranverse erkennen',
-			description:
-				'Prüfe die kontextbezogenen KI-Vorschläge, bevor du Zitat- und Koranmarkierungen hinzufügst.',
+			description: 'Prüfe die KI-Vorschläge, bevor du Zitate und Koranstellen hinzufügst.',
 			quran: 'Koranzitate',
 			citations: 'Andere Zitate',
 			start: 'Zitate suchen',
@@ -2304,9 +2301,8 @@ const de = {
 			notice:
 				'Die KI bewertet den Kontext, kann lokale Korantreffer ablehnen und neue finden. Gewöhnliche religiöse Ausdrücke gelten nicht automatisch als Koranzitate. Die Erkennung überlieferter Aussagen bestätigt nicht deren Zuschreibung.',
 			preserved:
-				'Zeiten, Stilleclips und vorhandene Markierungen bleiben erhalten. Bestehende Übersetzungen behalten ihren Anzeigetext als einfachen Text; übersetze erneut, um neue Markierungen auszurichten.',
-			skipped:
-				'Untertitel mit eigenen Textstilen, Übersetzungswortzuordnungen oder älteren Cliptypen sind geschützt.',
+				'Zeiten, Stilleclips und bestehende Markierungen bleiben erhalten. Prüfe die Übersetzung von Texten, die durch eine neue Markierung geteilt wurden.',
+			skipped: 'Teile mit eigenen Stilen oder Wortzuordnungen sind geschützt.',
 			keyRequired:
 				'Füge in den Text-KI-Einstellungen einen API-Schlüssel hinzu, um Zitate zu erkennen.',
 			chooseCategory: 'Wähle mindestens eine Zitatkategorie aus.',
@@ -2321,13 +2317,9 @@ const de = {
 				'Projekt oder Untertitel wurden geändert. Starte die Erkennung erneut, bevor du Markierungen anwendest.',
 			unverifiedQuran:
 				'Diese Koranreferenz konnte den transkribierten Wörtern nicht zugeordnet werden. Sie kann nicht automatisch angewendet werden.',
-			ambiguousMarker:
-				'Dieses Zitat wäre mit einer Koranmarkierung zu verwechseln. Markiere es manuell.',
 			overlappingProposal:
 				'Dieser Bereich überschneidet sich mit einem anderen bestätigten Vorschlag. Prüfe ihn manuell.',
-			invalidSelection: 'Nur bestätigte Vorschläge ohne Überschneidungen können angewendet werden.',
-			translationError:
-				'Eine bestehende strukturierte Übersetzung konnte nicht erhalten werden. Prüfe die Projektsprachen, bevor du Markierungen anwendest.'
+			invalidSelection: 'Nur bestätigte Vorschläge ohne Überschneidungen können angewendet werden.'
 		},
 		speechToText: {
 			title: 'Automatische Transkription',
@@ -2371,7 +2363,7 @@ const de = {
 			rearrangeProviderError:
 				'Die Text-KI-Anfrage ist fehlgeschlagen. Prüfe API-Schlüssel, Endpunkt, Modell und Kontingent.',
 			rearrangeNotice:
-				'Stilleclips bleiben erhalten. Gemessene Pausen ab einer Sekunde erzwingen eine Trennung. Übersetzungen geänderter Untertitel werden zurückgesetzt; Rückgängig stellt sie wieder her.',
+				'Stilleclips bleiben erhalten. Gemessene Pausen ab einer Sekunde erzwingen eine Trennung. Prüfe die Übersetzungen nach der Neuanordnung.',
 			rearrangeTimingNotice:
 				'Älteren Projekten fehlen möglicherweise die ursprünglichen Wortenden. Vorhandene Stilleclips bleiben erhalten, zusätzliche Pausen lassen sich jedoch nur durch erneute Transkription ermitteln.',
 			rearrangeKeyRequired:

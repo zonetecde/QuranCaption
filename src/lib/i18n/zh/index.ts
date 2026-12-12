@@ -2027,7 +2027,6 @@ const zh = {
 			seekForward: 'Ctrl/Shift + →',
 			temporarySpeed: 'Ctrl/Shift + PageUp/PageDown'
 		},
-		referenceMarkersInvalid: '引用的起始和结束标记必须在同一条字幕内。',
 		quranReferenceInvalid: '《古兰经》引用格式无效：{reference}。',
 		quranReferenceMissing: '《古兰经》中不存在此引用：{reference}。',
 		quranWordRangeMissing: '《古兰经》中不存在此词段：{reference}。',
@@ -2066,7 +2065,8 @@ const zh = {
 			complete: '已应用更正。你可以撤销此操作。',
 			notice: 'AI 仅根据文字提出建议，请听取原音核实实际说出的内容。',
 			preserved: '保留字幕时间和已有译文。逐词对应的更正会保留逐词时间，其他更正会重置逐词对齐。',
-			skipped: '含有标记、自定义行内样式、译文词语映射或视觉合并的字幕会受到保护。',
+			skipped:
+				'包含多个部分、引语、《古兰经》经文、自定义样式、逐词映射或视觉合并的字幕会受到保护。',
 			keyRequired: '请先在文本 AI 设置中添加 API 密钥，再查找转写错误。',
 			noText: '未找到可编辑的字幕文本。',
 			requestError: '文本 AI 请求失败。请检查密钥、接口地址、模型和账户配额。',
@@ -2076,7 +2076,7 @@ const zh = {
 		},
 		referenceDetection: {
 			title: '检测引语和《古兰经》经文',
-			description: '添加引语和《古兰经》标记前，请先复核 AI 根据上下文提出的建议。',
+			description: '添加引语和《古兰经》经文前，请先检查 AI 的建议。',
 			quran: '《古兰经》引文',
 			citations: '其他引语',
 			start: '查找引文',
@@ -2095,9 +2095,8 @@ const zh = {
 			complete: '已应用标注。你可以撤销此操作。',
 			notice:
 				'AI 会评估上下文，可能排除本地匹配的经文，也可能找到新的匹配。常见的宗教用语不会自动视为《古兰经》引文。检测到转述内容并不代表其出处已经核实。',
-			preserved:
-				'保留时间、静音片段和已有标记。已有译文将保留当前显示的文字，并转为普通译文。请重新翻译以对齐新标注。',
-			skipped: '含有自定义行内样式、译文词语映射或旧版片段类型的字幕会受到保护。',
+			preserved: '时间、静音片段和已有标注会保留。请检查被新标注分开的文字的译文。',
+			skipped: '有自定义样式或逐词映射的部分会受到保护。',
 			keyRequired: '请先在文本 AI 设置中添加 API 密钥，再检测引文。',
 			chooseCategory: '请至少选择一类引文。',
 			noText: '未找到可编辑的字幕文本。',
@@ -2106,10 +2105,8 @@ const zh = {
 			invalidResponse: 'AI 返回的引文范围无效，或未判断某个候选项。未应用任何更改。',
 			sourceChanged: '项目或字幕已更改。请重新检测后再应用标注。',
 			unverifiedQuran: '该经文引用与转写词语无法匹配，不能自动应用。',
-			ambiguousMarker: '这段引语容易被误认为《古兰经》标记，请手动标注。',
 			overlappingProposal: '此范围与其他已确认的建议重叠，请手动复核。',
-			invalidSelection: '仅可应用已确认且互不重叠的建议。',
-			translationError: '无法保留已有的结构化译文。应用标注前，请检查项目语言。'
+			invalidSelection: '仅可应用已确认且互不重叠的建议。'
 		},
 		speechToText: {
 			title: '自动转写',
@@ -2142,8 +2139,7 @@ const zh = {
 			rearrangeSourceChanged: '处理期间字幕或项目已更改，未应用重新分段。',
 			rearrangeOverlap: '请先修复重叠或无效的字幕时间，再重新分段。',
 			rearrangeProviderError: '文本 AI 请求失败。请检查 API 密钥、接口地址、模型和账户配额。',
-			rearrangeNotice:
-				'保留静音片段。检测到一秒或更长的停顿时必须分段。发生变化的字幕会重置译文，撤销可恢复。',
+			rearrangeNotice: '保留静音片段。检测到一秒或更长的停顿时必须分段。重新分段后请检查译文。',
 			rearrangeTimingNotice:
 				'旧项目可能缺少原始的词尾时间。已有静音片段会保留，但需要重新转写才能恢复其他停顿。',
 			rearrangeKeyRequired: '请先在文本 AI 设置中添加 API 密钥，再使用字幕重新分段功能。',

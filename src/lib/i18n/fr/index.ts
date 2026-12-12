@@ -2224,8 +2224,6 @@ const fr = {
 			seekForward: 'Ctrl/Maj + →',
 			temporarySpeed: 'Ctrl/Maj + Page précédente/suivante'
 		},
-		referenceMarkersInvalid:
-			'Les marqueurs de référence doivent s’ouvrir et se fermer dans le même segment de sous-titre.',
 		quranReferenceInvalid: 'Référence coranique invalide : {reference}.',
 		quranReferenceMissing: 'La référence coranique n’existe pas : {reference}.',
 		quranWordRangeMissing: 'La plage de mots coraniques n’existe pas : {reference}.',
@@ -2268,7 +2266,7 @@ const fr = {
 			preserved:
 				'Les temps des sous-titres et les traductions sont conservés. Les temps des mots sont conservés pour les corrections mot à mot ; sinon, leur alignement est réinitialisé.',
 			skipped:
-				'Les sous-titres contenant des marqueurs, styles intégrés, correspondances de mots traduits ou fusions visuelles sont protégés.',
+				'Les sous-titres composés de plusieurs portions ou contenant une citation, un passage coranique, un style personnalisé, un alignement mot à mot ou une fusion visuelle sont protégés.',
 			keyRequired:
 				'Ajoutez une clé API dans les paramètres d’IA textuelle pour rechercher les erreurs de transcription.',
 			noText: 'Aucun texte de sous-titre modifiable trouvé.',
@@ -2282,7 +2280,7 @@ const fr = {
 		referenceDetection: {
 			title: 'Détecter les citations et les versets coraniques',
 			description:
-				'Vérifiez les suggestions contextuelles de l’IA avant d’ajouter les marqueurs de citation et de Coran.',
+				'Vérifiez les suggestions de l’IA avant d’ajouter des citations et des passages coraniques.',
 			quran: 'Citations coraniques',
 			citations: 'Autres citations',
 			start: 'Rechercher les citations',
@@ -2302,9 +2300,8 @@ const fr = {
 			notice:
 				'L’IA évalue le contexte, peut rejeter les correspondances coraniques locales et en trouver d’autres. Les expressions religieuses courantes ne sont pas automatiquement considérées comme des citations coraniques. Détecter des propos rapportés n’authentifie pas leur attribution.',
 			preserved:
-				'Les temps, les silences et les marqueurs existants sont conservés. Les traductions existantes gardent leur texte affiché sous forme simple ; retraduisez pour aligner les nouvelles annotations.',
-			skipped:
-				'Les sous-titres avec des styles intégrés, des correspondances de mots traduits ou d’anciens types de clips sont protégés.',
+				'Les temps, les silences et les annotations sont conservés. Vérifiez la traduction des textes découpés par une nouvelle annotation.',
+			skipped: 'Les portions avec un style personnalisé ou un alignement mot à mot sont protégées.',
 			keyRequired:
 				'Ajoutez une clé API dans les paramètres d’IA textuelle pour détecter les citations.',
 			chooseCategory: 'Sélectionnez au moins une catégorie de citations.',
@@ -2319,14 +2316,10 @@ const fr = {
 				'Le projet ou les sous-titres ont changé. Relancez la détection avant d’appliquer les annotations.',
 			unverifiedQuran:
 				'Cette référence coranique ne correspond pas aux mots transcrits. Elle ne peut pas être appliquée automatiquement.',
-			ambiguousMarker:
-				'Cette citation serait confondue avec un marqueur coranique. Annotez-la manuellement.',
 			overlappingProposal:
 				'Cette plage chevauche une autre suggestion confirmée. Vérifiez-la manuellement.',
 			invalidSelection:
-				'Seules les suggestions confirmées sans chevauchement peuvent être appliquées.',
-			translationError:
-				'Une traduction structurée existante n’a pas pu être conservée. Vérifiez les langues du projet avant d’appliquer les annotations.'
+				'Seules les suggestions confirmées sans chevauchement peuvent être appliquées.'
 		},
 		speechToText: {
 			title: 'Transcription automatique',
@@ -2369,7 +2362,7 @@ const fr = {
 			rearrangeProviderError:
 				'Échec de la requête d’IA textuelle. Vérifiez la clé API, le point d’accès, le modèle et le quota.',
 			rearrangeNotice:
-				'Les silences sont conservés. Les pauses mesurées d’au moins une seconde imposent une coupure. Les traductions des sous-titres modifiés sont réinitialisées ; Annuler les restaure.',
+				'Les silences sont conservés. Les pauses mesurées d’au moins une seconde imposent une coupure. Vérifiez les traductions après la réorganisation.',
 			rearrangeTimingNotice:
 				'Les anciens projets peuvent ne pas contenir les fins de mots d’origine. Leurs silences existants sont conservés, mais les pauses supplémentaires nécessitent une nouvelle transcription.',
 			rearrangeKeyRequired:

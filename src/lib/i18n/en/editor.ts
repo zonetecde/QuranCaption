@@ -1547,8 +1547,6 @@ const editor = {
 		seekForward: 'Ctrl/Shift + →',
 		temporarySpeed: 'Ctrl/Shift + PageUp/PageDown'
 	},
-	referenceMarkersInvalid:
-		'Reference markers must open and close inside the same subtitle segment.',
 	quranReferenceInvalid: 'Invalid Quran reference: {reference}.',
 	quranReferenceMissing: 'Quran reference does not exist: {reference}.',
 	quranWordRangeMissing: 'Quran word range does not exist: {reference}.',
@@ -1590,7 +1588,7 @@ const editor = {
 		preserved:
 			'Subtitle timing and existing translations are kept. Word timing is preserved for one-to-one corrections; otherwise word alignment is reset.',
 		skipped:
-			'Subtitles with existing markers, custom inline styles, translation word mappings or visual merges are protected.',
+			'Subtitles with multiple parts, quotations, Quran passages, custom styles, word mappings or visual merges are protected.',
 		keyRequired: 'Add an API key in Text AI settings to find transcription errors.',
 		noText: 'No editable subtitle text was found.',
 		requestError: 'The text AI request failed. Check your key, endpoint, model and account quota.',
@@ -1601,7 +1599,7 @@ const editor = {
 	},
 	referenceDetection: {
 		title: 'Detect quotes and Quran verses',
-		description: 'Review contextual AI suggestions before adding quotation and Quran markers.',
+		description: 'Review AI suggestions before adding quotations and Quran passages.',
 		quran: 'Quran quotations',
 		citations: 'Other quotations',
 		start: 'Find quotations',
@@ -1621,9 +1619,8 @@ const editor = {
 		notice:
 			'AI evaluates context, may reject local Quran matches and may discover new ones. Ordinary religious expressions are not automatically treated as Quran quotations. Detecting reported speech does not authenticate its attribution.',
 		preserved:
-			'Timing, silence clips and existing markers are preserved. Existing translations keep their displayed text as plain translations; translate again to align the new annotations.',
-		skipped:
-			'Subtitles with custom inline styles, translation word mappings or legacy clip types are protected.',
+			'Timing, silence clips and existing annotations are preserved. Check the translation of any text split by a new annotation.',
+		skipped: 'Parts with custom inline styles or word mappings are protected.',
 		keyRequired: 'Add an API key in Text AI settings to detect quotations.',
 		chooseCategory: 'Select at least one quotation category.',
 		noText: 'No editable subtitle text was found.',
@@ -1635,11 +1632,8 @@ const editor = {
 			'The project or subtitles changed. Run detection again before applying annotations.',
 		unverifiedQuran:
 			'This Quran reference could not be matched to the transcribed words. It cannot be applied automatically.',
-		ambiguousMarker: 'This quotation would be confused with a Quran marker. Annotate it manually.',
 		overlappingProposal: 'This range overlaps another confirmed proposal. Review it manually.',
-		invalidSelection: 'Only confirmed, non-overlapping proposals can be applied.',
-		translationError:
-			'An existing structured translation could not be preserved. Check the project languages before applying annotations.'
+		invalidSelection: 'Only confirmed, non-overlapping proposals can be applied.'
 	},
 	speechToText: {
 		title: 'Automatic transcription',
@@ -1680,7 +1674,7 @@ const editor = {
 		rearrangeProviderError:
 			'The text AI request failed. Check your API key, endpoint, model and account quota.',
 		rearrangeNotice:
-			'Silence clips are preserved. Measured pauses of one second or more are mandatory breaks. Translations of changed subtitles will be reset; Undo restores them.',
+			'Silence clips are preserved. Measured pauses of one second or more are mandatory breaks. Review translations after rearranging subtitles.',
 		rearrangeTimingNotice:
 			'Older projects may lack the original word endings. Their existing silence clips are preserved, but additional pauses cannot be recovered without retranscribing.',
 		rearrangeKeyRequired: 'Add an API key in Text AI Settings to enable subtitle rearrangement.',

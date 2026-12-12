@@ -1878,7 +1878,6 @@ const tr = {
 			seekForward: 'Ctrl/Shift + →',
 			temporarySpeed: 'Ctrl/Shift + PageUp/PageDown'
 		},
-		referenceMarkersInvalid: 'Referans işaretleri aynı altyazı bölümünde açılıp kapatılmalıdır.',
 		quranReferenceInvalid: '{reference} geçerli bir Kur’an referansı değil.',
 		quranReferenceMissing: '{reference} referansı Kur’an’da bulunamadı.',
 		quranWordRangeMissing: '{reference} kelime aralığı Kur’an’da bulunamadı.',
@@ -1923,7 +1922,7 @@ const tr = {
 			preserved:
 				'Altyazı zamanlamaları ve mevcut çeviriler korunur. Bire bir kelime düzeltmelerinde kelime zamanlamaları korunur. Diğer durumlarda kelime hizalaması sıfırlanır.',
 			skipped:
-				'İşaretler, özel satır içi stiller, çeviride kelime eşlemeleri veya görsel birleştirmeler içeren altyazılar korunur.',
+				'Birden çok bölüm, alıntı, ayet, özel biçimlendirme, kelime eşlemesi veya görsel birleştirme içeren altyazılar korunur.',
 			keyRequired:
 				'Metne dönüştürme hatalarını bulmak için metin yapay zekâsı ayarlarına bir API anahtarı ekleyin.',
 			noText: 'Düzenlenebilir altyazı metni bulunamadı.',
@@ -1936,8 +1935,7 @@ const tr = {
 		},
 		referenceDetection: {
 			title: 'Alıntıları ve Kur’an ayetlerini tespit et',
-			description:
-				'Alıntı ve ayet işaretleri eklemeden önce yapay zekânın bağlama dayalı önerilerini inceleyin.',
+			description: 'Alıntı ve ayet eklemeden önce yapay zekâ önerilerini inceleyin.',
 			quran: 'Kur’an’dan alıntılar',
 			citations: 'Diğer alıntılar',
 			start: 'Alıntıları bul',
@@ -1957,9 +1955,8 @@ const tr = {
 			notice:
 				'Yapay zekâ bağlamı değerlendirir, yerel olarak bulunan ayet eşleşmelerini reddedebilir veya yeni eşleşmeler bulabilir. Günlük dinî ifadeler otomatik olarak ayet kabul edilmez. Bir sözün alıntı olarak belirlenmesi, o sözü kimin söylediğini doğrulamaz.',
 			preserved:
-				'Zamanlama, sessizlik klipleri ve mevcut işaretler korunur. Mevcut çevirilerin görünen metni düz metin olarak saklanır. Yeni işaretlemeleri hizalamak için yeniden çevirin.',
-			skipped:
-				'Özel satır içi stiller, çeviride kelime eşlemeleri veya eski klip türleri içeren altyazılar korunur.',
+				'Zamanlama, sessizlik klipleri ve mevcut işaretlemeler korunur. Yeni bir işaretlemeyle bölünen metinlerin çevirisini kontrol edin.',
+			skipped: 'Özel biçimlendirme veya kelime eşlemesi içeren bölümler korunur.',
 			keyRequired:
 				'Alıntıları tespit etmek için metin yapay zekâsı ayarlarına bir API anahtarı ekleyin.',
 			chooseCategory: 'En az bir alıntı kategorisi seçin.',
@@ -1974,11 +1971,8 @@ const tr = {
 				'Proje veya altyazılar değişti. İşaretlemeleri uygulamadan önce tespiti yeniden çalıştırın.',
 			unverifiedQuran:
 				'Bu ayet referansı konuşma metnindeki kelimelerle eşleştirilemedi. Otomatik olarak uygulanamaz.',
-			ambiguousMarker: 'Bu alıntı bir ayet işaretiyle karışabilir. Elle işaretleyin.',
 			overlappingProposal: 'Bu aralık doğrulanmış başka bir öneriyle çakışıyor. Elle inceleyin.',
-			invalidSelection: 'Yalnızca doğrulanmış ve birbiriyle çakışmayan öneriler uygulanabilir.',
-			translationError:
-				'Mevcut bir yapılandırılmış çeviri korunamadı. İşaretlemeleri uygulamadan önce proje dillerini kontrol edin.'
+			invalidSelection: 'Yalnızca doğrulanmış ve birbiriyle çakışmayan öneriler uygulanabilir.'
 		},
 		speechToText: {
 			title: 'Otomatik metne dönüştürme',
@@ -2021,7 +2015,7 @@ const tr = {
 			rearrangeProviderError:
 				'Metin yapay zekâsına gönderilen istek başarısız oldu. API anahtarınızı, uç nokta adresini, modeli ve hesap kotanızı kontrol edin.',
 			rearrangeNotice:
-				'Sessizlik klipleri korunur. Bir saniye veya daha uzun duraklamalarda mutlaka yeni bir altyazı başlar. Değişen altyazıların çevirileri sıfırlanır. İşlemi geri alarak çevirileri geri getirebilirsiniz.',
+				'Sessizlik klipleri korunur. Bir saniye veya daha uzun duraklamalarda mutlaka yeni bir altyazı başlar. Yeniden düzenlemeden sonra çevirileri kontrol edin.',
 			rearrangeTimingNotice:
 				'Eski projelerde kelimelerin gerçek bitiş zamanları eksik olabilir. Mevcut sessizlik klipleri korunur, ancak ses yeniden metne dönüştürülmeden diğer duraklamalar kurtarılamaz.',
 			rearrangeKeyRequired:

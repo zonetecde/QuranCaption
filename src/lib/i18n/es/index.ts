@@ -2213,8 +2213,6 @@ const es = {
 			seekForward: 'Ctrl/Mayús + →',
 			temporarySpeed: 'Ctrl/Mayús + RePág/AvPág'
 		},
-		referenceMarkersInvalid:
-			'Los marcadores de referencia deben abrirse y cerrarse dentro del mismo segmento de subtítulo.',
 		quranReferenceInvalid: 'Referencia coránica no válida: {reference}.',
 		quranReferenceMissing: 'La referencia coránica no existe: {reference}.',
 		quranWordRangeMissing: 'El intervalo de palabras coránicas no existe: {reference}.',
@@ -2257,7 +2255,7 @@ const es = {
 			preserved:
 				'Se conservan los tiempos de los subtítulos y las traducciones existentes. Los tiempos de palabras se conservan en correcciones uno a uno; en otros casos se restablece la alineación.',
 			skipped:
-				'Se protegen los subtítulos con marcadores, estilos en línea personalizados, correspondencias de palabras traducidas o fusiones visuales.',
+				'Se protegen los subtítulos con varias partes, citas, pasajes coránicos, estilos personalizados, alineación de palabras o fusiones visuales.',
 			keyRequired:
 				'Añade una clave API en los ajustes de IA de texto para buscar errores de transcripción.',
 			noText: 'No se encontró texto de subtítulos editable.',
@@ -2270,8 +2268,7 @@ const es = {
 		},
 		referenceDetection: {
 			title: 'Detectar citas y aleyas del Corán',
-			description:
-				'Revisa las sugerencias contextuales de la IA antes de añadir marcadores de citas y del Corán.',
+			description: 'Revisa las sugerencias de la IA antes de añadir citas y pasajes coránicos.',
 			quran: 'Citas coránicas',
 			citations: 'Otras citas',
 			start: 'Buscar citas',
@@ -2291,9 +2288,8 @@ const es = {
 			notice:
 				'La IA evalúa el contexto, puede rechazar coincidencias coránicas locales y descubrir otras. Las expresiones religiosas habituales no se consideran automáticamente citas del Corán. Detectar palabras atribuidas no autentica su atribución.',
 			preserved:
-				'Se conservan los tiempos, los clips de silencio y los marcadores existentes. Las traducciones conservan el texto mostrado como texto simple; vuelve a traducir para alinear las nuevas anotaciones.',
-			skipped:
-				'Se protegen los subtítulos con estilos en línea personalizados, correspondencias de palabras traducidas o tipos de clip antiguos.',
+				'Se conservan los tiempos, los clips de silencio y las anotaciones existentes. Revisa la traducción de los textos divididos por una nueva anotación.',
+			skipped: 'Se protegen las partes con estilos personalizados o alineación de palabras.',
 			keyRequired: 'Añade una clave API en los ajustes de IA de texto para detectar citas.',
 			chooseCategory: 'Selecciona al menos una categoría de citas.',
 			noText: 'No se encontró texto de subtítulos editable.',
@@ -2307,12 +2303,9 @@ const es = {
 				'El proyecto o los subtítulos han cambiado. Repite la detección antes de aplicar anotaciones.',
 			unverifiedQuran:
 				'No se pudo relacionar esta referencia coránica con las palabras transcritas. No puede aplicarse automáticamente.',
-			ambiguousMarker: 'Esta cita se confundiría con un marcador coránico. Anótala manualmente.',
 			overlappingProposal:
 				'Este intervalo se solapa con otra propuesta confirmada. Revísalo manualmente.',
-			invalidSelection: 'Solo se pueden aplicar propuestas confirmadas sin solapamientos.',
-			translationError:
-				'No se pudo conservar una traducción estructurada existente. Comprueba los idiomas del proyecto antes de aplicar anotaciones.'
+			invalidSelection: 'Solo se pueden aplicar propuestas confirmadas sin solapamientos.'
 		},
 		speechToText: {
 			title: 'Transcripción automática',
@@ -2354,7 +2347,7 @@ const es = {
 			rearrangeProviderError:
 				'Falló la solicitud de IA de texto. Comprueba la clave API, el endpoint, el modelo y la cuota.',
 			rearrangeNotice:
-				'Se conservan los clips de silencio. Las pausas medidas de un segundo o más imponen una separación. Las traducciones de los subtítulos modificados se restablecen; Deshacer las recupera.',
+				'Se conservan los clips de silencio. Las pausas medidas de un segundo o más imponen una separación. Revisa las traducciones tras la reorganización.',
 			rearrangeTimingNotice:
 				'Los proyectos antiguos pueden carecer de los finales de palabra originales. Se conservan sus clips de silencio, pero las pausas adicionales no pueden recuperarse sin volver a transcribir.',
 			rearrangeKeyRequired:

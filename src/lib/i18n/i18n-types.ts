@@ -6847,10 +6847,6 @@ type RootTranslation = {
 			temporarySpeed: string;
 		};
 		/**
-		 * R​e​f​e​r​e​n​c​e​ ​m​a​r​k​e​r​s​ ​m​u​s​t​ ​o​p​e​n​ ​a​n​d​ ​c​l​o​s​e​ ​i​n​s​i​d​e​ ​t​h​e​ ​s​a​m​e​ ​s​u​b​t​i​t​l​e​ ​s​e​g​m​e​n​t​.
-		 */
-		referenceMarkersInvalid: string;
-		/**
 		 * I​n​v​a​l​i​d​ ​Q​u​r​a​n​ ​r​e​f​e​r​e​n​c​e​:​ ​{​r​e​f​e​r​e​n​c​e​}​.
 		 * @param {unknown} reference
 		 */
@@ -6991,7 +6987,7 @@ type RootTranslation = {
 			 */
 			preserved: string;
 			/**
-			 * S​u​b​t​i​t​l​e​s​ ​w​i​t​h​ ​e​x​i​s​t​i​n​g​ ​m​a​r​k​e​r​s​,​ ​c​u​s​t​o​m​ ​i​n​l​i​n​e​ ​s​t​y​l​e​s​,​ ​t​r​a​n​s​l​a​t​i​o​n​ ​w​o​r​d​ ​m​a​p​p​i​n​g​s​ ​o​r​ ​v​i​s​u​a​l​ ​m​e​r​g​e​s​ ​a​r​e​ ​p​r​o​t​e​c​t​e​d​.
+			 * S​u​b​t​i​t​l​e​s​ ​w​i​t​h​ ​m​u​l​t​i​p​l​e​ ​p​a​r​t​s​,​ ​q​u​o​t​a​t​i​o​n​s​,​ ​Q​u​r​a​n​ ​p​a​s​s​a​g​e​s​,​ ​c​u​s​t​o​m​ ​s​t​y​l​e​s​,​ ​w​o​r​d​ ​m​a​p​p​i​n​g​s​ ​o​r​ ​v​i​s​u​a​l​ ​m​e​r​g​e​s​ ​a​r​e​ ​p​r​o​t​e​c​t​e​d​.
 			 */
 			skipped: string;
 			/**
@@ -7025,7 +7021,7 @@ type RootTranslation = {
 			 */
 			title: string;
 			/**
-			 * R​e​v​i​e​w​ ​c​o​n​t​e​x​t​u​a​l​ ​A​I​ ​s​u​g​g​e​s​t​i​o​n​s​ ​b​e​f​o​r​e​ ​a​d​d​i​n​g​ ​q​u​o​t​a​t​i​o​n​ ​a​n​d​ ​Q​u​r​a​n​ ​m​a​r​k​e​r​s​.
+			 * R​e​v​i​e​w​ ​A​I​ ​s​u​g​g​e​s​t​i​o​n​s​ ​b​e​f​o​r​e​ ​a​d​d​i​n​g​ ​q​u​o​t​a​t​i​o​n​s​ ​a​n​d​ ​Q​u​r​a​n​ ​p​a​s​s​a​g​e​s​.
 			 */
 			description: string;
 			/**
@@ -7097,11 +7093,11 @@ type RootTranslation = {
 			 */
 			notice: string;
 			/**
-			 * T​i​m​i​n​g​,​ ​s​i​l​e​n​c​e​ ​c​l​i​p​s​ ​a​n​d​ ​e​x​i​s​t​i​n​g​ ​m​a​r​k​e​r​s​ ​a​r​e​ ​p​r​e​s​e​r​v​e​d​.​ ​E​x​i​s​t​i​n​g​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​k​e​e​p​ ​t​h​e​i​r​ ​d​i​s​p​l​a​y​e​d​ ​t​e​x​t​ ​a​s​ ​p​l​a​i​n​ ​t​r​a​n​s​l​a​t​i​o​n​s​;​ ​t​r​a​n​s​l​a​t​e​ ​a​g​a​i​n​ ​t​o​ ​a​l​i​g​n​ ​t​h​e​ ​n​e​w​ ​a​n​n​o​t​a​t​i​o​n​s​.
+			 * T​i​m​i​n​g​,​ ​s​i​l​e​n​c​e​ ​c​l​i​p​s​ ​a​n​d​ ​e​x​i​s​t​i​n​g​ ​a​n​n​o​t​a​t​i​o​n​s​ ​a​r​e​ ​p​r​e​s​e​r​v​e​d​.​ ​C​h​e​c​k​ ​t​h​e​ ​t​r​a​n​s​l​a​t​i​o​n​ ​o​f​ ​a​n​y​ ​t​e​x​t​ ​s​p​l​i​t​ ​b​y​ ​a​ ​n​e​w​ ​a​n​n​o​t​a​t​i​o​n​.
 			 */
 			preserved: string;
 			/**
-			 * S​u​b​t​i​t​l​e​s​ ​w​i​t​h​ ​c​u​s​t​o​m​ ​i​n​l​i​n​e​ ​s​t​y​l​e​s​,​ ​t​r​a​n​s​l​a​t​i​o​n​ ​w​o​r​d​ ​m​a​p​p​i​n​g​s​ ​o​r​ ​l​e​g​a​c​y​ ​c​l​i​p​ ​t​y​p​e​s​ ​a​r​e​ ​p​r​o​t​e​c​t​e​d​.
+			 * P​a​r​t​s​ ​w​i​t​h​ ​c​u​s​t​o​m​ ​i​n​l​i​n​e​ ​s​t​y​l​e​s​ ​o​r​ ​w​o​r​d​ ​m​a​p​p​i​n​g​s​ ​a​r​e​ ​p​r​o​t​e​c​t​e​d​.
 			 */
 			skipped: string;
 			/**
@@ -7137,10 +7133,6 @@ type RootTranslation = {
 			 */
 			unverifiedQuran: string;
 			/**
-			 * T​h​i​s​ ​q​u​o​t​a​t​i​o​n​ ​w​o​u​l​d​ ​b​e​ ​c​o​n​f​u​s​e​d​ ​w​i​t​h​ ​a​ ​Q​u​r​a​n​ ​m​a​r​k​e​r​.​ ​A​n​n​o​t​a​t​e​ ​i​t​ ​m​a​n​u​a​l​l​y​.
-			 */
-			ambiguousMarker: string;
-			/**
 			 * T​h​i​s​ ​r​a​n​g​e​ ​o​v​e​r​l​a​p​s​ ​a​n​o​t​h​e​r​ ​c​o​n​f​i​r​m​e​d​ ​p​r​o​p​o​s​a​l​.​ ​R​e​v​i​e​w​ ​i​t​ ​m​a​n​u​a​l​l​y​.
 			 */
 			overlappingProposal: string;
@@ -7148,10 +7140,6 @@ type RootTranslation = {
 			 * O​n​l​y​ ​c​o​n​f​i​r​m​e​d​,​ ​n​o​n​-​o​v​e​r​l​a​p​p​i​n​g​ ​p​r​o​p​o​s​a​l​s​ ​c​a​n​ ​b​e​ ​a​p​p​l​i​e​d​.
 			 */
 			invalidSelection: string;
-			/**
-			 * A​n​ ​e​x​i​s​t​i​n​g​ ​s​t​r​u​c​t​u​r​e​d​ ​t​r​a​n​s​l​a​t​i​o​n​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​p​r​e​s​e​r​v​e​d​.​ ​C​h​e​c​k​ ​t​h​e​ ​p​r​o​j​e​c​t​ ​l​a​n​g​u​a​g​e​s​ ​b​e​f​o​r​e​ ​a​p​p​l​y​i​n​g​ ​a​n​n​o​t​a​t​i​o​n​s​.
-			 */
-			translationError: string;
 		};
 		speechToText: {
 			/**
@@ -7271,7 +7259,7 @@ type RootTranslation = {
 			 */
 			rearrangeProviderError: string;
 			/**
-			 * S​i​l​e​n​c​e​ ​c​l​i​p​s​ ​a​r​e​ ​p​r​e​s​e​r​v​e​d​.​ ​M​e​a​s​u​r​e​d​ ​p​a​u​s​e​s​ ​o​f​ ​o​n​e​ ​s​e​c​o​n​d​ ​o​r​ ​m​o​r​e​ ​a​r​e​ ​m​a​n​d​a​t​o​r​y​ ​b​r​e​a​k​s​.​ ​T​r​a​n​s​l​a​t​i​o​n​s​ ​o​f​ ​c​h​a​n​g​e​d​ ​s​u​b​t​i​t​l​e​s​ ​w​i​l​l​ ​b​e​ ​r​e​s​e​t​;​ ​U​n​d​o​ ​r​e​s​t​o​r​e​s​ ​t​h​e​m​.
+			 * S​i​l​e​n​c​e​ ​c​l​i​p​s​ ​a​r​e​ ​p​r​e​s​e​r​v​e​d​.​ ​M​e​a​s​u​r​e​d​ ​p​a​u​s​e​s​ ​o​f​ ​o​n​e​ ​s​e​c​o​n​d​ ​o​r​ ​m​o​r​e​ ​a​r​e​ ​m​a​n​d​a​t​o​r​y​ ​b​r​e​a​k​s​.​ ​R​e​v​i​e​w​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​a​f​t​e​r​ ​r​e​a​r​r​a​n​g​i​n​g​ ​s​u​b​t​i​t​l​e​s​.
 			 */
 			rearrangeNotice: string;
 			/**
@@ -21247,10 +21235,6 @@ export type TranslationFunctions = {
 			temporarySpeed: () => LocalizedString;
 		};
 		/**
-		 * Reference markers must open and close inside the same subtitle segment.
-		 */
-		referenceMarkersInvalid: () => LocalizedString;
-		/**
 		 * Invalid Quran reference: {reference}.
 		 */
 		quranReferenceInvalid: (arg: { reference: unknown }) => LocalizedString;
@@ -21388,7 +21372,7 @@ export type TranslationFunctions = {
 			 */
 			preserved: () => LocalizedString;
 			/**
-			 * Subtitles with existing markers, custom inline styles, translation word mappings or visual merges are protected.
+			 * Subtitles with multiple parts, quotations, Quran passages, custom styles, word mappings or visual merges are protected.
 			 */
 			skipped: () => LocalizedString;
 			/**
@@ -21422,7 +21406,7 @@ export type TranslationFunctions = {
 			 */
 			title: () => LocalizedString;
 			/**
-			 * Review contextual AI suggestions before adding quotation and Quran markers.
+			 * Review AI suggestions before adding quotations and Quran passages.
 			 */
 			description: () => LocalizedString;
 			/**
@@ -21494,11 +21478,11 @@ export type TranslationFunctions = {
 			 */
 			notice: () => LocalizedString;
 			/**
-			 * Timing, silence clips and existing markers are preserved. Existing translations keep their displayed text as plain translations; translate again to align the new annotations.
+			 * Timing, silence clips and existing annotations are preserved. Check the translation of any text split by a new annotation.
 			 */
 			preserved: () => LocalizedString;
 			/**
-			 * Subtitles with custom inline styles, translation word mappings or legacy clip types are protected.
+			 * Parts with custom inline styles or word mappings are protected.
 			 */
 			skipped: () => LocalizedString;
 			/**
@@ -21534,10 +21518,6 @@ export type TranslationFunctions = {
 			 */
 			unverifiedQuran: () => LocalizedString;
 			/**
-			 * This quotation would be confused with a Quran marker. Annotate it manually.
-			 */
-			ambiguousMarker: () => LocalizedString;
-			/**
 			 * This range overlaps another confirmed proposal. Review it manually.
 			 */
 			overlappingProposal: () => LocalizedString;
@@ -21545,10 +21525,6 @@ export type TranslationFunctions = {
 			 * Only confirmed, non-overlapping proposals can be applied.
 			 */
 			invalidSelection: () => LocalizedString;
-			/**
-			 * An existing structured translation could not be preserved. Check the project languages before applying annotations.
-			 */
-			translationError: () => LocalizedString;
 		};
 		speechToText: {
 			/**
@@ -21668,7 +21644,7 @@ export type TranslationFunctions = {
 			 */
 			rearrangeProviderError: () => LocalizedString;
 			/**
-			 * Silence clips are preserved. Measured pauses of one second or more are mandatory breaks. Translations of changed subtitles will be reset; Undo restores them.
+			 * Silence clips are preserved. Measured pauses of one second or more are mandatory breaks. Review translations after rearranging subtitles.
 			 */
 			rearrangeNotice: () => LocalizedString;
 			/**

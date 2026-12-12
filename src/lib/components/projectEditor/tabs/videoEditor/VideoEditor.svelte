@@ -16,7 +16,7 @@
 
 	const VIDEO_PANEL_WIDTHS = PROJECT_EDITOR_PANEL_WIDTHS.video;
 
-	const compact = $derived(display.mode === 'compact');
+	const compact = $derived(display.compact);
 	const landscape = $derived(compact && display.orientation === 'landscape');
 	const project = $derived(globalState.currentProject!);
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);

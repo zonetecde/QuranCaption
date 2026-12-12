@@ -762,7 +762,7 @@
 		</div>
 	{/if}
 
-	<section class="absolute bottom-0.5 left-0.5 z-5 max-lg:hidden [@media(pointer:coarse)]:hidden">
+	<section class="absolute bottom-0.5 left-0.5 z-5 max-lg:hidden [@media(any-pointer:coarse)]:hidden">
 		<!-- delete clip -->
 		<button
 			class="text-[var(--text-secondary)] text-sm cursor-pointer opacity-0 group-hover:opacity-100"

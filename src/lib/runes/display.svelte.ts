@@ -2,15 +2,20 @@ import { MediaQuery } from 'svelte/reactivity';
 import { innerHeight, innerWidth } from 'svelte/reactivity/window';
 
 class Display {
-	private readonly coarsePointer = new MediaQuery('(pointer: coarse)');
+	// Même seuil que lg dans Tailwind, indépendamment du périphérique d'entrée.
+	private readonly narrowViewport = new MediaQuery('(width < 64rem)');
+	private readonly coarsePointer = new MediaQuery('(any-pointer: coarse)');
 	width = $derived(innerWidth.current ?? 0);
 	height = $derived(innerHeight.current ?? 0);
 	// Le clavier réduit la zone visible sans devoir remplacer le layout de l'éditeur.
-	mode = $derived<'compact' | 'expanded'>(this.width < 1024 ? 'compact' : 'expanded');
+	compact = $derived(this.narrowViewport.current);
+	mode = $derived<'compact' | 'expanded'>(this.compact ? 'compact' : 'expanded');
 	orientation = $derived<'landscape' | 'portrait'>(
 		this.width > this.height ? 'landscape' : 'portrait'
 	);
-	touchControls = $derived(this.coarsePointer.current || this.mode === 'compact');
+	hasTouch = $derived(this.coarsePointer.current);
+	// Les cibles tactiles restent disponibles sur une tablette avec souris.
+	touchControls = $derived(this.compact || this.hasTouch);
 	visibleHeight = $state<number>();
 
 	/**

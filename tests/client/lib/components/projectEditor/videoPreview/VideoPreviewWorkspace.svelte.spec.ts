@@ -214,3 +214,19 @@ test('keeps the editor and reloads the cursor and captions when Android replaces
 		await page.viewport(...initial);
 	}
 });
+
+test('a coarse pointer enables touch controls without switching the desktop layout', async () => {
+	const initial = [window.innerWidth, window.innerHeight] as const;
+	const touch = vi.spyOn(display, 'hasTouch', 'get').mockReturnValue(true);
+	try {
+		await page.viewport(390, 844);
+		await expect.poll(() => display.compact).toBe(true);
+		await page.viewport(1280, 800);
+		await expect.poll(() => display.mode).toBe('expanded');
+		expect(display.compact).toBe(false);
+		expect(display.touchControls).toBe(true);
+	} finally {
+		touch.mockRestore();
+		await page.viewport(...initial);
+	}
+});

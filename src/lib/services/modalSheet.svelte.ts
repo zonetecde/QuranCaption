@@ -123,6 +123,6 @@ function setupMobileModalSheet(panel: HTMLElement, onClose: () => void): () => v
 export function modalSheet(panel: HTMLElement, onClose: () => void): void {
 	$effect(() => androidBackButton(panel, onClose)?.destroy);
 	$effect(() => {
-		if (display.mode === 'compact') return setupMobileModalSheet(panel, onClose);
+		if (display.compact) return setupMobileModalSheet(panel, onClose);
 	});
 }

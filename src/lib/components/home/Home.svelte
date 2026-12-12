@@ -66,7 +66,7 @@
 
 	// Pagination locale de la liste visible
 	let currentPage = $state(1);
-	const compact = $derived(display.mode === 'compact');
+	const compact = $derived(display.compact);
 	let explorerSelection = $state<ExplorerSelection>(ALL_PROJECTS_SELECTION);
 	let currentSortProperty = $state<HomeSortProperty>('updatedAt');
 	let isSortAscending = $state(false);

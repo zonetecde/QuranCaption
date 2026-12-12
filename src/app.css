@@ -840,7 +840,7 @@ button {
 	align-items: center;
 }
 
-@media (width < 64rem), (pointer: coarse) {
+@media (width < 64rem), (any-pointer: coarse) {
 	body:has(.timeline-section) #context-menu-portal .context-menu.context-menu-default.show {
 		position: fixed !important;
 		inset: auto 0 env(safe-area-inset-bottom) 0 !important;

@@ -168,7 +168,7 @@
 		}
 	);
 	let menuOpen = $state(!globalState.uiState.openSettingsSectionDirectly);
-	const compact = $derived(display.mode === 'compact');
+	const compact = $derived(display.compact);
 	const sections = $derived(
 		[
 			{ name: $LL.settings.support(), tab: SettingsTab.SUPPORT, icon: 'volunteer_activism' },

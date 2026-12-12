@@ -200,7 +200,7 @@
 		<div data-tour-hide-tooltip-on-focus style="position: relative; z-index: 1000;">
 			<AutocompleteInput
 				bind:value={reciter}
-				showEverything={display.mode === 'compact'}
+				showEverything={display.compact}
 				suggestions={RecitersManager.getRecitersWithCustomOnes()}
 				placeholder={$LL.home.searchReciters()}
 				maxlength={ProjectDetail.RECITER_MAX_LENGTH}

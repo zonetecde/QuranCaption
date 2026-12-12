@@ -27,7 +27,7 @@
 	import AutoSegmentationModal from './modal/AutoSegmentationModal.svelte';
 	import { fade } from 'svelte/transition';
 
-	const compact = $derived(display.touchControls);
+	const compact = $derived(display.compact);
 	const landscape = $derived(compact && display.orientation === 'landscape');
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
 	const splitKey = $derived(landscape ? 'subtitlesWordsWidth' : 'subtitlesWordsHeight');
@@ -230,6 +230,7 @@
 		>
 			<SubtitlesWorkspace
 				showPlaybackControls
+				touchControls={display.touchControls}
 				{compact}
 				onPanel={(value) => (panel = value)}
 				onGuide={() => (walkthroughOpen = true)}

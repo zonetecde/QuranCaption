@@ -21,7 +21,7 @@
 
 	let isHovering = $state(false);
 	let touchPreview = $state(false);
-	const previewing = $derived(display.touchControls ? touchPreview : isHovering);
+	const previewing = $derived(isHovering || (display.touchControls && touchPreview));
 	let videoEl: HTMLVideoElement | undefined = $state();
 	const percent = $derived(
 		progress?.total && progress.total > 0
@@ -59,8 +59,8 @@
 		onclick={() => onDownload(result)}
 		disabled={isDownloading || downloadDisabled}
 		aria-busy={isDownloading}
-		onmouseenter={() => (isHovering = true)}
-		onmouseleave={() => (isHovering = false)}
+		onpointerenter={(event) => (isHovering = event.pointerType === 'mouse')}
+		onpointerleave={() => (isHovering = false)}
 	>
 		<div class="relative aspect-video bg-black overflow-hidden">
 			{#if result.previewVideoUrl && previewing}

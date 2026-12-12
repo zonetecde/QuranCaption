@@ -269,7 +269,7 @@
 		{#if !compact}<span class="text-[var(--text-secondary)] text-xs font-medium truncate"
 				>{track.getName()}</span
 			>{/if}
-		<div class="track-order-buttons ml-auto flex flex-col gap-0.5 opacity-0 [@media(pointer:coarse)]:opacity-100 transition-opacity">
+		<div class="track-order-buttons ml-auto flex flex-col gap-0.5 opacity-0 [@media(any-pointer:coarse)]:opacity-100 transition-opacity">
 			{#if canMoveUp}
 				<button
 					class="track-order-button"

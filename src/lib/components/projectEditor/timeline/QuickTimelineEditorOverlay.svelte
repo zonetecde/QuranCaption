@@ -363,7 +363,7 @@
 {/if}
 
 <style>
-	@media (width < 64rem), (pointer: coarse) {
+	@media (width < 64rem), (any-pointer: coarse) {
 		[data-quick-editor] :global([data-word-index]) {
 			min-height: 36px;
 			min-width: 24px;

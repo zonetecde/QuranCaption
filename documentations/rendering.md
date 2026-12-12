@@ -48,7 +48,10 @@ dimensions du projet ni le réglage desktop. Le redimensionnement de l'aperçu r
 son échelle sans recréer le lecteur.
 
 - `display.touchControls` active les commandes tactiles en mode compact ou avec un
-  pointeur principal peu précis. Les capacités natives restent dans `platform/capabilities.ts`.
+  pointeur peu précis disponible (`any-pointer`), y compris sur un ordinateur hybride.
+  `display.compact` est la seule décision de disposition, alignée sur `lg` (64 rem).
+  `display.mode` en expose le nom. Une tablette large garde ses panneaux et ses
+  commandes tactiles. Les capacités natives restent dans `platform/capabilities.ts`.
   Le sélecteur de fichiers accepte plusieurs médias. Sur Android le partage remplace
   l'ouverture du dossier. Le téléchargement YouTube et la récupération via yt-dlp
   restent réservés au desktop. Les fichiers locaux peuvent être importés sur Android.

@@ -25,7 +25,7 @@
 	let selectedTimelineContextMenuElement: HTMLElement | null = null;
 	let wasSelectedTimelineContextMenuOpenOnPointerDown = false;
 	let selectedAssetIds: number[] = $state([]);
-	const compactSelection = $derived(display.mode === 'compact' && selectedAssetIds.length > 0);
+	const compactSelection = $derived(display.compact && selectedAssetIds.length > 0);
 	let selectedAssets = $derived(
 		globalState.currentProject!.content.assets.filter((asset) =>
 			selectedAssetIds.includes(asset.id)

@@ -55,7 +55,7 @@
 
 	let tracksViewportWidth = $state(0);
 	const compact = $derived(
-		display.mode === 'compact' || (tracksViewportWidth > 0 && tracksViewportWidth < 620)
+		display.compact || (tracksViewportWidth > 0 && tracksViewportWidth < 620)
 	);
 	const headerWidth = $derived(compact ? 76 : 180);
 	/** Positionne un repère dans le contenu défilant.

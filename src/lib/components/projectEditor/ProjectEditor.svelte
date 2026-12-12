@@ -338,7 +338,7 @@
 		{#if showGuide}
 			<EditorJourneyGuide />
 		{/if}
-		{#if !showGuide || display.mode === 'compact'}
+		{#if !showGuide || display.compact}
 			<Navigator />
 		{/if}
 	</div>

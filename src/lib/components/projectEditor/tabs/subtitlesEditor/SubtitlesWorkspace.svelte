@@ -21,11 +21,13 @@
 	let {
 		showPlaybackControls = false,
 		compact = false,
+		touchControls = compact,
 		onPanel,
 		onGuide
 	}: {
 		showPlaybackControls?: boolean;
 		compact?: boolean;
+		touchControls?: boolean;
 		onPanel?: (panel: 'settings' | 'list') => void;
 		onGuide?: () => void;
 	} = $props();
@@ -118,7 +120,7 @@
 <section
 	data-tour-id="verse-picker-area"
 	class="subtitles-workspace overflow-hidden min-h-0 bg-primary border border-color rounded-lg shadow-lg"
-	class:control-help-active={!compact && controlHelpOpen && showPlaybackControls}
+	class:control-help-active={!touchControls && controlHelpOpen && showPlaybackControls}
 	style:height={compact
 		? undefined
 		: globalState.settings!.persistentUiState.projectEditorLayout.upperSectionHeight + '%'}
@@ -134,7 +136,7 @@
 				>
 			{/if}
 			<VersePicker
-				{compact}
+				compact={touchControls}
 				previous={() => void wordsSelector?.goPreviousVerse()}
 				next={() => wordsSelector?.goNextVerse()}
 				{controlHelpOpen}
@@ -156,10 +158,10 @@
 			<WordsSelector
 				bind:this={wordsSelector}
 				{compact}
-				playbackControlsExpanded={!compact && showPlaybackControls && controlsVisible}
+				playbackControlsExpanded={!touchControls && showPlaybackControls && controlsVisible}
 			/>
 
-			{#if showPlaybackControls && !compact}
+			{#if showPlaybackControls && !touchControls}
 				<div class="controls-notch" class:collapsed={!controlsVisible}>
 					<button
 						class="controls-notch-handle"
@@ -431,7 +433,7 @@
 				</div>
 			{/if}
 		</div>
-		{#if compact}
+		{#if touchControls}
 			<CompactSubtitleControls
 				words={wordsSelector}
 				confirm={addSubtitle}
@@ -443,7 +445,7 @@
 		{/if}
 	</div>
 </section>
-{#if compact && presetPickerOpen}
+{#if presetPickerOpen}
 	<div class="modal-wrapper">
 		<div
 			class="preset-sheet w-full pt-2 bg-primary rounded-t-xl"

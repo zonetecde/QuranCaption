@@ -7,6 +7,7 @@ const files = readdirSync('src', { recursive: true })
 	.filter((file) => /\.(ts|js|svelte)$/.test(file));
 const sources = new Set(files);
 const graph = new Map();
+const runtime = new Map();
 const failures = [];
 let globals = 0;
 let firstTracks = 0;
@@ -23,6 +24,37 @@ function resolve(file, spec) {
 		: path.join(path.dirname(file), spec);
 	const base = target.replace(/\.js$/, '');
 	return [target, base + '.ts', base + '/index.ts', base + '.js'].find((name) => sources.has(name));
+}
+
+/**
+ * Ne conserve que les arêtes statiques émises, sans import différé ni import de type.
+ * @param {string} file Module appelant.
+ * @param {string} scripts Source TypeScript des scripts.
+ * @returns {string[]} Dépendances locales évaluées au chargement.
+ */
+function staticImports(file, scripts) {
+	const source = ts.createSourceFile(
+		file,
+		scripts,
+		ts.ScriptTarget.Latest,
+		false,
+		ts.ScriptKind.TS
+	);
+	const links = [];
+	for (const node of source.statements) {
+		if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) continue;
+		if (!node.moduleSpecifier || node.isTypeOnly || node.importClause?.isTypeOnly) continue;
+		const bindings = node.importClause?.namedBindings ?? node.exportClause;
+		if (
+			!node.importClause?.name &&
+			bindings?.elements?.length &&
+			bindings.elements.every((e) => e.isTypeOnly)
+		)
+			continue;
+		const target = resolve(file, node.moduleSpecifier.text);
+		if (target) links.push(target);
+	}
+	return links;
 }
 
 for (const file of files) {
@@ -48,42 +80,61 @@ for (const file of files) {
 		if (target) links.push(target);
 	}
 	graph.set(file, links);
+	runtime.set(file, staticImports(file, scripts));
 }
-
-const index = new Map(),
-	low = new Map(),
-	stack = [],
-	active = new Set(),
-	cycles = [];
 
 /**
- * Cherche les composantes fortement connexes, imports de types inclus.
- * @param {string} file Module à explorer.
- * @returns {void}
+ * @param {Map<string,string[]>} dependencies Graphe des imports.
+ * @returns {number[]} Tailles des composantes cycliques.
  */
-function visit(file) {
-	index.set(file, index.size);
-	low.set(file, index.get(file));
-	stack.push(file);
-	active.add(file);
-	for (const child of graph.get(file)) {
-		if (!index.has(child)) {
-			visit(child);
-			low.set(file, Math.min(low.get(file), low.get(child)));
-		} else if (active.has(child)) low.set(file, Math.min(low.get(file), index.get(child)));
+function components(dependencies) {
+	const index = new Map(),
+		low = new Map(),
+		stack = [],
+		active = new Set(),
+		cycles = [];
+
+	/**
+	 * Cherche les composantes fortement connexes du graphe choisi.
+	 * @param {string} file Module à explorer.
+	 * @returns {void}
+	 */
+	function visit(file) {
+		index.set(file, index.size);
+		low.set(file, index.get(file));
+		stack.push(file);
+		active.add(file);
+		for (const child of dependencies.get(file)) {
+			if (!index.has(child)) {
+				visit(child);
+				low.set(file, Math.min(low.get(file), low.get(child)));
+			} else if (active.has(child)) low.set(file, Math.min(low.get(file), index.get(child)));
+		}
+		if (low.get(file) !== index.get(file)) return;
+		const group = [];
+		do {
+			const member = stack.pop();
+			active.delete(member);
+			group.push(member);
+		} while (group.at(-1) !== file);
+		if (group.length > 1 || dependencies.get(file).includes(file)) {
+			cycles.push(group.length);
+			// Un composant Svelte peut se référencer pour afficher ses propres enfants.
+			if (
+				group.some((name) => name.startsWith('src/lib/core/')) ||
+				(dependencies === runtime && (group.length > 1 || !file.endsWith('.svelte')))
+			)
+				failures.push(group.join(' / '));
+		}
 	}
-	if (low.get(file) !== index.get(file)) return;
-	const group = [];
-	do {
-		const member = stack.pop();
-		active.delete(member);
-		group.push(member);
-	} while (group.at(-1) !== file);
-	if (group.length > 1) {
-		cycles.push(group.length);
-		if (group.some((name) => name.startsWith('src/lib/core/'))) failures.push(group.join(' / '));
-	}
+	for (const file of files) if (!index.has(file)) visit(file);
+	return cycles;
 }
-for (const file of files) if (!index.has(file)) visit(file);
-console.log({ files: files.length, globals, firstTracks, cycles });
+console.log({
+	files: files.length,
+	globals,
+	firstTracks,
+	cycles: components(graph),
+	staticCycles: components(runtime)
+});
 if (failures.length) throw new Error(failures.join('\n'));

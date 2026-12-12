@@ -31,17 +31,21 @@ export class VideoStyleCustomClipService {
 	 * @param {'text' | 'image'} clipType Nature du contenu.
 	 * @param {number} [startTime] Début facultatif en millisecondes.
 	 * @param {number} [endTime] Fin facultative en millisecondes.
+	 * @param {string} [initialText] Texte saisi avant la création du clip.
 	 * @returns {Promise<void>} Promesse résolue une fois l'ajout déclenché.
 	 */
 	static async add(
 		clipType: 'text' | 'image',
 		startTime?: number,
-		endTime?: number
+		endTime?: number,
+		initialText?: string
 	): Promise<void> {
 		if (!globalState.currentProject!.content.timeline.doesTrackExist(TrackType.CustomClip)) {
 			globalState.currentProject!.content.timeline.addTrack(new CustomTextTrack());
 		}
 		const category = await VideoStyleFactory.createCustomCategory(clipType);
+		if (clipType === 'text' && initialText !== undefined)
+			category.getStyle('text')!.value = initialText;
 		globalState.getCustomClipTrack.addCustomClip(category, clipType, startTime, endTime);
 		setTimeout(() => globalState.updateVideoPreviewUI(), 10);
 	}

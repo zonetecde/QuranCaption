@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ModalManager from '$lib/components/modals/ModalManager';
 	import {
 		addSubtitlePreset,
 		finishSubtitleEdit,
@@ -599,9 +600,10 @@
 	});
 
 	/**
-	 * Ajoute un custom text clip à la timeline entre le dernier sous-titre et la position actuelle du curseur.
+	 * Ajoute le texte entre le dernier sous-titre et le curseur au moment de la commande.
+	 * @returns {Promise<void>} Fin de la saisie ou de l'ajout.
 	 */
-	function addCustomTextClip(): void {
+	async function addCustomTextClip(): Promise<void> {
 		const cursorPosition = globalState.getTimelineState.cursorPosition;
 		const lastSubtitleEndTime = globalState.getSubtitleTrack.getLastClip()?.endTime;
 		const threeSecondsInMs = 3000;
@@ -619,7 +621,18 @@
 			endTime = startTime + threeSecondsInMs;
 		}
 
-		globalState.getVideoStyle.addCustomClip('text', startTime, endTime);
+		const style = globalState.getVideoStyle;
+		if (!compact) return style.addCustomClip('text', startTime, endTime);
+
+		const text = await ModalManager.inputModal(
+			get(LL).editor.customText(),
+			'',
+			undefined,
+			undefined,
+			'multiline'
+		);
+		if (text && globalState.currentProject && globalState.getVideoStyle === style)
+			await style.addCustomClip('text', startTime, endTime, text);
 	}
 </script>
 

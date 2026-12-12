@@ -1,4 +1,6 @@
 <script lang="ts">
+	import ModalManager from '$lib/components/modals/ModalManager';
+	import { CustomTextClip } from '$lib/classes/Clip.svelte';
 	import { createTimelineDrag } from '../timelineDrag';
 	const drag = createTimelineDrag();
 	import { timeToPixels, pixelsToTime } from '$lib/classes/timelineGeometry';
@@ -45,6 +47,27 @@
 	const sourceId = $derived(
 		clip instanceof GlobalTimedOverlayTimelineClip ? clip.getSourceClipId() : clip.id
 	);
+
+	/**
+	 * Modifie la source commune à toutes les plages du texte personnalisé.
+	 * @returns {Promise<void>} Fin de la saisie, sans changement si elle est annulée.
+	 */
+	async function editText(): Promise<void> {
+		if (sourceId === null) return;
+		const source = track.getClipById(sourceId);
+		if (!(source instanceof CustomTextClip)) return;
+		const original = source.getText();
+		const value = await ModalManager.inputModal(
+			$LL.editor.customText(),
+			original,
+			undefined,
+			undefined,
+			'multiline'
+		);
+		if (value === original || !value || track.getClipById(source.id) !== source) return;
+		source.setStyle('text', value);
+		globalState.updateVideoPreviewUI();
+	}
 
 	function removeClip(_e: MouseEvent): void {
 		if (clip instanceof GlobalTimedOverlayTimelineClip) {
@@ -163,6 +186,13 @@
 </div>
 
 <ContextMenu bind:this={contextMenu}>
+	{#if clip.type === 'Custom Text'}
+		<Item on:click={editText}>
+			<div class="btn-icon">
+				<span class="material-icons-outlined text-sm mr-1">edit</span>{$LL.common.edit()}
+			</div>
+		</Item>
+	{/if}
 	{#if sourceId !== null}
 		<Item on:click={() => editTimelineAsset('copy', track, sourceId!)}>
 			<div class="btn-icon">

@@ -7,7 +7,7 @@
 	import RecitersManager from '$lib/classes/Reciter';
 	import { ProjectDetail } from '$lib/classes';
 
-	let input: HTMLInputElement | undefined = $state(undefined);
+	let input: HTMLInputElement | HTMLTextAreaElement | undefined = $state(undefined);
 
 	onMount(() => {
 		if (input) {
@@ -28,7 +28,7 @@
 		defaultText?: string;
 		maxlength?: number;
 		placeholder?: string;
-		inputType?: 'text' | 'reciters';
+		inputType?: 'text' | 'reciters' | 'multiline';
 		resolve: (result: string) => void;
 	} = $props();
 
@@ -43,7 +43,7 @@
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
-		if (event.key === 'Enter') {
+		if (event.key === 'Enter' && inputType !== 'multiline') {
 			handleConfirm();
 		} else if (event.key === 'Escape') {
 			handleCancel();
@@ -85,6 +85,17 @@
 						{inputValue.length}/{maxlength}
 					</span>
 				</div>
+			{:else if inputType === 'multiline'}
+				<textarea
+					bind:this={input}
+					bind:value={inputValue}
+					aria-label={text}
+					dir="auto"
+					rows="4"
+					class="w-full bg-primary text-primary rounded-lg border border-color p-3 text-base leading-relaxed"
+					placeholder={placeholder || $LL.common.enterTextHere()}
+					onkeydown={handleKeydown}
+				></textarea>
 			{:else if inputType === 'reciters'}
 				<AutocompleteInput
 					bind:value={inputValue}
@@ -100,11 +111,11 @@
 			{/if}
 		</div>
 
-		<!-- Input hint -->
-		<div class="mt-3 flex items-center gap-2 text-xs text-thirdly">
-			<span class="material-icons text-sm">info</span>
-			<span>{$LL.common.pressEnterToConfirm()}</span>
-		</div>
+		{#if inputType !== 'multiline'}
+			<div class="mt-3 flex items-center gap-2 text-xs text-thirdly">
+				<span class="material-icons text-sm">info</span>
+				<span>{$LL.common.pressEnterToConfirm()}</span>
+			</div>{/if}
 	</div>
 
 	<!-- Action buttons -->

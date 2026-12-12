@@ -146,16 +146,18 @@ export class VideoStyle extends SerializableBase {
 	 * @param {'text' | 'image'} clipType Type du contenu personnalisé.
 	 * @param {number} [startTime] Début facultatif du clip en millisecondes.
 	 * @param {number} [endTime] Fin facultative du clip en millisecondes.
+	 * @param {string} [initialText] Texte saisi avant la création du clip.
 	 * @returns {Promise<void>} Promesse résolue lorsque le clip est ajouté.
 	 */
 	async addCustomClip(
 		clipType: 'text' | 'image',
 		startTime?: number,
-		endTime?: number
+		endTime?: number,
+		initialText?: string
 	): Promise<void> {
 		ProjectHistoryManager.begin('add custom clip');
 		try {
-			await VideoStyleCustomClipService.add(clipType, startTime, endTime);
+			await VideoStyleCustomClipService.add(clipType, startTime, endTime, initialText);
 		} finally {
 			ProjectHistoryManager.commit();
 		}

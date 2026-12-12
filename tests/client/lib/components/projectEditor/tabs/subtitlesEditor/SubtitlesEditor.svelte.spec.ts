@@ -119,7 +119,13 @@ describe('Subtitles editor workflow', () => {
 		expect([editor.selectedSurah, editor.selectedVerse]).toEqual([2, 1]);
 		await workspace.getByRole('button', { name: 'Actions', exact: true }).click();
 		await workspace.getByRole('button', { name: 'Add Custom Text Clip' }).click();
-		expect(spies.addCustomClip).toHaveBeenCalledWith('text', 2999, 4000);
+		expect(spies.addCustomClip).not.toHaveBeenCalled();
+		const text = workspace.getByRole('textbox', { name: 'Custom Text' });
+		await text.fill('Line one\nLine two');
+		await workspace.getByRole('button', { name: 'Confirm', exact: true }).click();
+		await vi.waitFor(() =>
+			expect(spies.addCustomClip).toHaveBeenCalledWith('text', 2999, 4000, 'Line one\nLine two')
+		);
 	});
 
 	test('applies a preset to the edited half and continues with the next half', async () => {

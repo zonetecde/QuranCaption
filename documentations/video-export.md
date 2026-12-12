@@ -1,6 +1,6 @@
 # Export vidéo natif V4
 
-Voir [Moteur vidéo V4](rendering.md) pour les branches, les unités de temps et le parcours de
+Voir [Moteur vidéo V4](rendering.md) pour le socle commun, les unités de temps et le parcours de
 prévisualisation. Le code historique des captures DOM, PNG et plans TGA est décrit dans
 `git show 57963379:documentations/video-export.md`. Il n'intervient plus dans la création du MP4.
 
@@ -29,7 +29,7 @@ prévisualisation. Le code historique des captures DOM, PNG et plans TGA est dé
    `cancel_export` pose le drapeau du travail. Le moniteur reçoit le résultat final ou l'erreur.
    Un fichier temporaire privé est supprimé en sortie de portée.
 
-## Différences entre les intégrations
+## Adaptations natives
 
 **Desktop.** `platform.rs` résout FFmpeg/FFprobe et utilise les pipes du processus.
 `src-tauri/src/exporter/codec.rs` conserve le choix des encodeurs selon le profil et la résolution.
@@ -38,20 +38,36 @@ Si elle échoue, l'export sélectionne un encodeur logiciel. Pour le diagnostic,
 `encoder:` plutôt que la première sélection candidate. Les modes alpha MOV/ProRes et WebM/VP9
 suivent un chemin distinct. La publication sans écrasement passe par un lien physique.
 
-**Android.** L'iframe de coordination appelle `TauriCoreBridge.ts`, `src/app.html` et
-`src/routes/+page.svelte`. Transmettre un `$state.snapshot` à `render_project`, car les proxies
-réactifs ne sont pas clonables par `postMessage`. Préserver le service au premier plan, la
-progression, l'annulation et le traitement de l'URI retournée. Le plugin Kotlin conserve les
-sessions actives jusqu'au résultat terminal ou à l'annulation. L'historique partagé de FFmpegKit
-peut évincer l'encodeur dès que des sondes et des changements de clips s'accumulent.
-`platform.rs` teste les encodeurs MediaCodec puis les alternatives présentes dans FFmpegKit.
-Les FIFO remplacent stdin/stdout. Sur mobile, une seule zone de lecture suffit. Le GPU dessine
-la trame suivante pendant que la précédente part vers la FIFO. La copie GPU attend que
-`write_frame` ait libéré le tampon. Les lignes alignées et le filtre `crop` restent communs. Le fichier du cache privé est publié via `publishFile`
-dans Téléchargements ou vers l'URI demandée. `images` vaut `null` dans le coordinateur mobile.
-La forme d'onde audio de la timeline utilise aussi FFmpegKit, avec un fichier PCM temporaire.
+**Android.** `native_preview/android.rs` teste MediaCodec puis les alternatives FFmpegKit.
+Les FIFO remplacent stdin/stdout. Le GPU dessine la trame suivante pendant que la précédente
+part vers la FIFO. La copie GPU attend que `write_frame` ait libéré **l'unique tampon de
+lecture**. Le stockage de calcul YUV est distinct. La dernière image est écrite avant fermeture
+de l'encodeur, y compris si la vidéo ne contient qu'une image.
+
+Après la composition des textes, `yuv.wgsl` produit du YUV420P BT.709 à plage limitée si la
+vidéo est opaque, la largeur multiple de 8, la hauteur paire et au moins égale à 8 et si le
+stockage tient dans la limite du GPU. FFmpegKit reçoit alors la largeur réelle. Sinon le chemin
+RGBA conserve l'alignement et le recadrage desktop. Le shader `blur_single` utilise les 25
+décalages précalculés uniquement pour un fond simple compatible. La passe générale reste
+disponible pour les mélanges, masques et incrustations.
+
+Le plugin Kotlin garde les sessions actives jusqu'au résultat terminal ou à l'annulation.
+Le moteur publie le fichier du cache privé via `publishFile`. La forme d'onde audio utilise
+également FFmpegKit. La progression Android évite la transition de largeur de 300 ms.
+
+**Étape suivante.** La coordination par iframe de `84a05b3f` reste à raccorder au frontend
+commun. Conserver le pont IPC, le snapshot des données Svelte avant `postMessage`, le service
+au premier plan, l'annulation et le traitement de l'URI retournée. Les mesures ci-dessous
+sont celles des références avant unification. Elles ne valident pas encore l'APK commun.
 
 ## État vérifié le 12 décembre 2026
+
+Sur `qc/v4` à `8d816cc8`, compilation debug du paquet `com.qurancaption.unified`,
+signature v2 et ABI unique `arm64-v8a` vérifiées avec les outils Android. Le test Chromium
+simule la recréation de la surface. Le lancement sur appareil et les débits du moteur
+unifié restent à vérifier.
+
+### Références de performance avant unification
 
 | Cible | Observations |
 | --- | --- |
@@ -59,6 +75,7 @@ La forme d'onde audio de la timeline utilise aussi FFmpegKit, avec un fichier PC
 | Xiaomi, prototype | Paquet `com.qurancaption.wgputest`, clips de démonstration, export 720p de 12 s avec audio, chroma key et sous-titres. |
 | Xiaomi, application | `ad2df9ff`, APK ARM64 debug isolé `com.qurancaption.v4test` sur 2201123G. Copie V3 ouverte depuis l'accueil, lecture, pause, seek, forme d'onde, style, annulation/rétablissement et réouverture. Bouton Export, progression et publication MediaStore. H.264 MediaCodec, 1280 × 720, 25 i/s, 145 images, AAC stéréo 48 kHz. De 750 à 6 800 ms avec exclusion de 2 750 à 3 000 ms, soit 5,8 s mesurées sur les deux flux. Export en 9,55 s en debug. Deux clips de fond, incrustation sur vert, arabe, français et WBW. |
 | Xiaomi, release ARM64 | Entrée de `render_project` rejouée sur la copie du même projet que sous Windows, H.264 MediaCodec et AAC. Les 840 premières images passent de 231,27 à 26,98 s. L'ancien export a été interrompu. Extrait optimisé de 30 s publié en 29,65 s, 900 images, sans décalage audio mesuré. Les 870 premiers paquets vidéo coïncident avant le fondu de fin. Avec un seul tampon, PSS médiane en régime établi de 245 Mio contre 264 Mio avant optimisation, pics échantillonnés de 377 et 372 Mio. |
+| Xiaomi, optimisations de `84a05b3f` | 6 502 images, 64,64 s en rejouant l'entrée de `render_project`, 74,5 s via l'interface mobile avec le moniteur ouvert. Les quatre MP4 de comparaison avaient la même empreinte SHA-256. |
 | macOS 15.8.3 | [DMG ARM64 et Intel](https://github.com/zonetecde/QuranCaption/actions/runs/48975595179) au commit `39b22205`. Lancement depuis le DMG, WKWebView, IPC, pixels dans la fenêtre, CoreAudio, Metal, pause et seek. Deux sorties H.264/AAC à 24 i/s avec deux sources, chroma key, Hafs et français. Images et son décodés du témoin identiques à [l'essai précédent](https://github.com/zonetecde/QuranCaption/actions/runs/48964473031). Sur 48 images, VideoToolbox ARM passe de 1,27 à 0,96 s et libx264 Intel de 1,39 à 0,90 s. Ces durées incluent l'initialisation sur VM. |
 
 Le workflow `.github/workflows/macos-v4.yml` publie des artefacts de test sans release.

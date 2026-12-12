@@ -1,21 +1,23 @@
 # Moteur vidéo V4 — point de reprise
 
-## Branches et sources
+## Socle commun
 
-| Référence Git | Rôle |
-| --- | --- |
-| `qc/v4` | Intégration desktop issue de `main`. Windows et macOS partagent le lecteur et l'export. Commande habituelle `npm run tauri dev`. |
-| `mobile-qc/v4` | Branche locale Android, publiée sous `origin/mobile-qc-v4`. Base `origin/mobile-qc` à `076339fc`. Projets existants, bibliothèque, éditeur et export habituels. |
-| `poc/wgpu-android`, `5e33db01` | Prototype local testé sur Xiaomi 12 (2201123G). Paquet `com.qurancaption.wgputest`, projet de démonstration, panneau expérimental. |
-| `poc/wgpu-desktop`, `6aa50bbe` | Prototype local Windows. Les scénarios de comparaison Svelte et les outils de mesure sont dans `scripts/wgpu-*` et `src-tauri/src/native_preview/tests.rs`. |
+`qc/v4` réunit le moteur desktop de `fac8dcd5` et les adaptations Android de `84a05b3f`
+(`origin/mobile-qc-v4`). Les prototypes `5e33db01` et `6aa50bbe` restent des références
+historiques. Aucun checkout secondaire n'est nécessaire pour compiler.
 
-Dans le dépôt principal, `git worktree list` donne les chemins exacts. Sur le poste de développement,
-les trois autres dossiers se trouvent sous `%USERPROFILE%\.codex\worktrees\`, respectivement
-`qc-v4-mobile\qurancaption`, `qc-wgpu-android\qurancaption` et `qc-wgpu-desktop\qurancaption`.
-Les prototypes sont conservés localement. `v4` est le projet C++/Qt distinct.
-GitHub refuse le nom `mobile-qc/v4` à cause de la branche existante `mobile-qc`. Depuis le
-worktree mobile, la cible de publication explicite est `git push origin HEAD:mobile-qc-v4`.
-Sur un clone neuf, utiliser `origin/mobile-qc-v4` pour comparer les versions distantes.
+- `src/lib/platform/capabilities.ts` utilise `TAURI_ENV_PLATFORM` fourni à Vite par Tauri.
+  Les contrôles de fenêtre, Discord et la mise à jour native sont réservés au desktop.
+  L'alias Android de `@tauri-apps/api/path` délègue la résolution des répertoires à une
+  commande asynchrone pour éviter un blocage de la WebView. `platform/files.ts` importe
+  les URI de fichiers sélectionnés avant leur utilisation dans le projet.
+- `src/lib/runes/display.svelte.ts` expose les dimensions, l'orientation et le mode compact
+  sous 1024 px (seuil Tailwind `lg`). Le clavier modifie la hauteur visible. L'accueil
+  et la disposition de l'éditeur vidéo utilisent les classes responsives. La clé de
+  l'éditeur reste l'identifiant du projet. Les proportions mobiles et les largeurs desktop
+  coexistent dans les préférences et ne changent pas le format des projets.
+- Le premier APK conserve les écrans communs. Les interactions tactiles spécifiques,
+  les autres dispositions d'éditeur et la coordination de l'export mobile restent à porter.
 
 ## Du projet aux pixels
 
@@ -53,39 +55,46 @@ Les types sérialisés dans `src-tauri/src/native_preview/` font foi à la réce
   (`macos-private-api` et `macOSPrivateApi`). Le décodage et l'audio suivent le chemin desktop.
 - **Android** — `src-tauri/plugins/android-media/` relie `src/mobile.rs` à
   `android/src/main/java/com/qurancaption/androidmedia/AndroidMediaPlugin.kt`.
-  Les callbacks `SurfaceHolder` transmettent la `SurfaceView` à `platform.rs` par JNI.
+  Les callbacks `SurfaceHolder` transmettent la `SurfaceView` à `native_preview/android.rs` par JNI.
   `ANativeWindow` porte la surface Vulkan. Attendre la fin du travail GPU avant de relâcher
   la fenêtre. `RETIRED` et l'événement `qc-surface` gèrent sa recréation. Le rectangle est
   recalé sur la partie visible. `commands/android_media.rs` pilote ExoPlayer dans
   `src-tauri/gen/android/app/src/main/java/com/qurancaption/MainActivity.kt`.
-  FFmpegKit utilise des FIFO privés non bloquants. Les URI `content://` sont importées en cache.
+  FFmpegKit utilise des FIFO privés non bloquants. Les fichiers choisis via `content://` sont copiés dans le stockage privé du projet.
 
-## Réutiliser le code Xiaomi et unifier
+Le lecteur partage la pagination par tranches de 10 s et attend la révision `presented`
+avant d'actualiser le curseur. Le registre conserve une entrée par fenêtre desktop et une
+seule pour `main` sur Android. Après `qc-surface`, la nouvelle surface reçoit la vue,
+les médias, les sous-titres et le curseur courant. Le paysage est autorisé en plein écran
+pour les projets horizontaux, comme dans l'application mobile de référence.
 
-Partir de `mobile-qc/v4` pour le parcours réel. Pour retrouver un comportement de référence,
-comparer depuis le dépôt commun, sans basculer le worktree principal.
+## Vérifier une même révision sans release
 
-~~~sh
-git diff poc/wgpu-android mobile-qc/v4 -- src-tauri/src/native_preview src-tauri/plugins/android-media
-git diff qc/v4 mobile-qc/v4 -- src-tauri/src/native_preview src/lib/components/projectEditor/videoPreview src/routes/exporter
-~~~
+Le workflow manuel `.github/workflows/validate-v4.yml` utilise le même `github.sha` sur les
+quatre runners. Il compile en debug Windows x64, macOS Apple Silicon et Intel sans bundle,
+et conserve l'APK Android ARM64 sept jours. Aucun secret de publication, tag ou export vidéo.
+Le workflow macOS autonome reste disponible pour les tests du DMG, de Metal et des codecs.
 
-La démo Android utilise `npm run apk:wgpu`, `scripts/wgpu-media.mjs`, `VITE_QC_WGPU` et
-l'action `export` de la commande `native_preview`. Garder ces éléments hors du parcours réel. L'APK d'intégration
-a été compilé avec `npm run android:build -- --debug --apk --target aarch64 --ci`.
-Pour isoler l'essai, le suffixe debug `.debug` est devenu `.v4test` temporairement dans
-`src-tauri/tauri.android.conf.json` et `src-tauri/gen/android/app/build.gradle.kts`.
-Les deux fichiers ont retrouvé leur configuration habituelle après la compilation.
-Vérifier l'identifiant de l'APK avant de remplacer une installation existante.
+Pour une validation locale, utiliser le même commit sur chaque machine et installer les
+dépendances avec `npm ci`. Lancer la CLI Tauri depuis la racine pour qu'elle fournisse la
+plateforme lors de la génération du frontend. Ne pas réutiliser un dossier `build/` desktop
+pour Android.
 
-Les deux intégrations contiennent encore des copies distinctes du moteur. Comparer les contrats
-avant de partager `media`, `gpu`, `text`, les shaders et `export`. Préserver les adaptateurs de
-surface, d'E/S, de publication et de cycle de vie. Le desktop gère plusieurs fenêtres, pagine
-les sous-titres par tranches de 10 s et attend `presented` pour la révision demandée.
-Android a un lecteur global et transmet l'ensemble des sous-titres. Le validateur CSS, le décor `overlay-svg`, le repli sur Hafs pour les glyphes arabes manquants,
-la correction du cache de polices et les optimisations de la timeline desktop restent à rapprocher
-de la branche mobile. Conserver dans l'autre sens l'adaptation des URI, la reprise de surface,
-le pont IPC et la gestion des sessions FFmpegKit.
+| Cible | Commande |
+| --- | --- |
+| Windows ou macOS natif | `npm run tauri -- build --debug --no-bundle --ci` |
+| Android depuis Windows | `npm run android:build -- --debug --apk --target aarch64 --ci` |
+| Android depuis Linux | `npm run tauri -- android build --debug --apk --target aarch64 --ci` |
+
+Android utilise Java 17, le SDK 36, `NDK_HOME` (27.2.12479018 sur le poste Xiaomi) et la
+cible Rust `aarch64-linux-android`. Conserver le même suffixe debug `.unified` dans
+`tauri.android.conf.json` et `gen/android/app/build.gradle.kts`. `tauri-utils` 2.9.0
+reconnaît ce champ. L'APK `com.qurancaption.unified` possède son propre stockage, distinct
+de `com.qurancaption`, `com.qurancaption.v4test` et `com.qurancaption.wgputest`.
+
+Sur Xiaomi, vérifier l'accueil et la langue, importer une **copie** d'un projet avec médias,
+contrôler l'audio, les glyphes et le déplacement du curseur, passer en plein écran paysage
+puis revenir, tester annulation/rétablissement et rouvrir le projet après sauvegarde.
 
 ## Limites
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { quickWordSelection } from '$lib/components/projectEditor/timeline/quickWordSelection';
+	import { touchWordSelection } from '$lib/components/projectEditor/touchWordSelection';
 	import { SubtitleClip, type Edition } from '$lib/classes';
 	import {
 		getInlineStyleCss,
@@ -640,7 +640,7 @@
 					: 'opacity-20 group-hover:opacity-100'}"
 				dir={translationDirection()}
 				role="presentation"
-				use:quickWordSelection={{start: handleMouseDown, extend: handleMouseEnter, finish: handleMouseUp}}
+				use:touchWordSelection={{start: handleMouseDown, extend: handleMouseEnter, finish: handleMouseUp}}
 				onmouseup={handleGlobalMouseUp}
 				transition:slide
 			>

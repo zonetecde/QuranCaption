@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { addSubtitlePreset, removeSubtitles } from '$lib/services/SubtitleActions';
-	import { quickWordSelection } from '$lib/components/projectEditor/timeline/quickWordSelection';
+	import { touchWordSelection } from '$lib/components/projectEditor/touchWordSelection';
 	import { ProjectEditorTabs, SubtitleClip } from '$lib/classes';
 	import { ClipWithTranslation, type PredefinedSubtitleClip } from '$lib/classes/Clip.svelte';
 	import { Quran } from '$lib/classes/Quran';
@@ -629,7 +629,7 @@
 		class="words-content min-h-full flex flex-row-reverse flex-wrap justify-start content-center xl:leading-[4.5rem] lg:leading-[3rem] leading-[2.5rem]
 	           px-6 text-4xl xl:text-5xl arabic py-4"
 		class:playback-controls-expanded={playbackControlsExpanded}
-		use:quickWordSelection={{start: handleWordMouseDown, extend: handleWordMouseEnter, finish: stopWordDrag}}
+		use:touchWordSelection={{start: handleWordMouseDown, extend: handleWordMouseEnter, finish: stopWordDrag}}
 		onmouseleave={stopWordDrag}
 	>
 		{#await selectedVerse() then verse}

@@ -78,8 +78,10 @@ son échelle sans recréer le lecteur.
   La sélection multiple s'applique aux médias du projet et aux sélections de styles.
 - Dans l'aperçu, un toucher révèle les poignées du texte, le double toucher reprend
   l'action du double-clic et l'appui long ouvre les réglages. L'éditeur rapide réutilise
-  les sélecteurs existants. `quickWordSelection.ts` leur transmet le glissement sur une
-  plage de mots sans lancer une édition lors d'un défilement vertical.
+  les sélecteurs existants. L'action `touchWordSelection.ts` s'attache au groupe de mots
+  de chaque sélecteur de sous-titres ou de traduction, dans l'éditeur rapide comme dans
+  l'onglet complet. Elle suit les éléments `data-word-index` de ce groupe uniquement
+  et laisse défiler le texte verticalement sans commencer une sélection.
 
 ## Du projet aux pixels
 

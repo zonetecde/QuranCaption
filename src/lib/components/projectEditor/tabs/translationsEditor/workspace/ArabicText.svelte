@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { quickWordSelection } from '$lib/components/projectEditor/timeline/quickWordSelection';
+	import { touchWordSelection } from '$lib/components/projectEditor/touchWordSelection';
 	import {
 		ClipWithTranslation,
 		PredefinedSubtitleClip,
@@ -185,7 +185,7 @@
 	<div
 		class="text-3xl flex flex-row arabic text-end gap-x-2 flex-wrap gap-y-2"
 		dir="rtl"
-		use:quickWordSelection={{start: handleInlineMouseDown, extend: handleInlineMouseEnter, finish: finishInlineDrag}}
+		use:touchWordSelection={{start: handleInlineMouseDown, extend: handleInlineMouseEnter, finish: finishInlineDrag}}
 		onmouseleave={finishInlineDrag}
 	>
 		{#each words() as word, i (`${subtitle.id}-${i}-${word}`)}

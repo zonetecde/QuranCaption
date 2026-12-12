@@ -206,6 +206,38 @@ describe('WordsSelector', () => {
 		expect(last.className).toContain('word-first-selected');
 	});
 
+	test('extends a touch selection across words outside the quick editor', async () => {
+		setupSubtitlesEditorProjectFixture({ quranSurahs: punctuationQuranFixture, initialSurah: 1 });
+		const component = render(WordsSelector);
+		await waitForWord(component, 'A1');
+		const buttons = getWordButtons(component.container);
+		const first = buttons[0];
+		const start = first.getBoundingClientRect();
+		const last = buttons[2].getBoundingClientRect();
+		const options = {
+			bubbles: true,
+			cancelable: true,
+			pointerType: 'touch',
+			isPrimary: true,
+			pointerId: 7,
+			clientX: start.left + start.width / 2,
+			clientY: start.top + start.height / 2
+		};
+		first.querySelector('p')!.dispatchEvent(new PointerEvent('pointerdown', options));
+		first.dispatchEvent(
+			new PointerEvent('pointermove', {
+				...options,
+				clientX: last.left + last.width / 2,
+				clientY: last.top + last.height / 2
+			})
+		);
+		first.dispatchEvent(new PointerEvent('pointerup', options));
+		await tick();
+		expect(globalState.getSubtitlesEditorState.startWordIndex).toBe(0);
+		expect(globalState.getSubtitlesEditorState.endWordIndex).toBe(2);
+		expect(getSelectedWordLabels(component.container)).toHaveLength(3);
+	});
+
 	test('updates the selected word range when clicking before, after and inside the current selection', async () => {
 		setupSubtitlesEditorProjectFixture({
 			quranSurahs: punctuationQuranFixture,

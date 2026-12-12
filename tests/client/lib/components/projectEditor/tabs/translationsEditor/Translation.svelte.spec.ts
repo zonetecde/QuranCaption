@@ -15,47 +15,65 @@ describe('translation editor card', () => {
 		globalState.currentProject = null;
 	});
 
-	test('selects a range in the quick editor and ignores cancelled scrolling', () => {
-		const target = document.createElement('div');
-		target.dataset.quickEditor = '';
-		document.body.append(target);
-		const onSelection = vi.fn();
-		try {
-			render(TranslationWordSelector, {
-				target,
-				props: {
-					words: [
-						{ text: 'First', wordIndex: 4 },
-						{ text: 'Last', wordIndex: 5 }
-					],
-					onSelection
-				}
-			});
-			const [first, last] = target.querySelectorAll('button');
-			const start = first.getBoundingClientRect();
-			const end = last.getBoundingClientRect();
-			const options = {
-				bubbles: true,
-				cancelable: true,
-				pointerType: 'touch',
-				isPrimary: true,
-				pointerId: 3,
-				clientX: start.left + 2,
-				clientY: start.top + 3
-			};
-			first.dispatchEvent(new PointerEvent('pointerdown', options));
-			first.dispatchEvent(new PointerEvent('pointercancel', options));
-			expect(onSelection).not.toHaveBeenCalled();
-			first.dispatchEvent(new PointerEvent('pointerdown', options));
-			first.dispatchEvent(
-				new PointerEvent('pointermove', { ...options, clientX: end.left + 2, clientY: end.top + 3 })
-			);
-			first.dispatchEvent(new PointerEvent('pointerup', options));
-			expect(onSelection).toHaveBeenCalledExactlyOnceWith(4, 5);
-		} finally {
-			target.remove();
+	test.each([true, false])(
+		'selects a touch range and ignores scrolling (quick editor: %s)',
+		(quick) => {
+			const target = document.createElement('div');
+			if (quick) target.dataset.quickEditor = '';
+			document.body.append(target);
+			const onSelection = vi.fn();
+			try {
+				render(TranslationWordSelector, {
+					target,
+					props: {
+						words: [
+							{ text: 'First', wordIndex: 4 },
+							{ text: 'Last', wordIndex: 5 }
+						],
+						onSelection
+					}
+				});
+				const [first, last] = target.querySelectorAll('button');
+				expect(getComputedStyle(first.parentElement!).touchAction).toBe('pan-y');
+				const start = first.getBoundingClientRect();
+				const end = last.getBoundingClientRect();
+				const options = {
+					bubbles: true,
+					cancelable: true,
+					pointerType: 'touch',
+					isPrimary: true,
+					pointerId: 3,
+					clientX: start.left + 2,
+					clientY: start.top + 3
+				};
+				first.dispatchEvent(new PointerEvent('pointerdown', options));
+				first.dispatchEvent(new PointerEvent('pointercancel', options));
+				expect(onSelection).not.toHaveBeenCalled();
+				first.dispatchEvent(new PointerEvent('pointerdown', options));
+				first.dispatchEvent(
+					new PointerEvent('pointermove', {
+						...options,
+						clientX: start.left + 12,
+						clientY: start.top + 40
+					})
+				);
+				first.dispatchEvent(new PointerEvent('pointerup', options));
+				expect(onSelection).not.toHaveBeenCalled();
+				first.dispatchEvent(new PointerEvent('pointerdown', options));
+				first.dispatchEvent(
+					new PointerEvent('pointermove', {
+						...options,
+						clientX: end.left + 2,
+						clientY: end.top + 3
+					})
+				);
+				first.dispatchEvent(new PointerEvent('pointerup', options));
+				expect(onSelection).toHaveBeenCalledExactlyOnceWith(4, 5);
+			} finally {
+				target.remove();
+			}
 		}
-	});
+	);
 
 	test('renders a predefined subtitle while WBW mapping mode is active', () => {
 		const projectEditorState = new ProjectEditorState();

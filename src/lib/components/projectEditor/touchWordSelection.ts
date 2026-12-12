@@ -5,14 +5,15 @@ type WordSelection = {
 };
 
 /**
- * Étend une sélection dans l'éditeur rapide malgré la capture implicite du doigt par le premier mot.
+ * Étend la sélection d'un groupe de mots malgré la capture du doigt par le premier mot.
  * Le défilement vertical reste natif et n'engage pas d'édition.
  * @param {HTMLElement} node Groupe de mots d'un même texte.
  * @param {WordSelection} selection Commandes du sélecteur.
- * @returns {{destroy:()=>void}|undefined} Nettoyage des contacts de l'éditeur rapide.
+ * @returns {{ destroy: () => void }} Nettoyage des contacts du sélecteur.
  */
-export function quickWordSelection(node: HTMLElement, selection: WordSelection) {
-	if (!node.closest('[data-quick-editor]')) return;
+export function touchWordSelection(node: HTMLElement, selection: WordSelection) {
+	const previousTouchAction = node.style.touchAction;
+	node.style.touchAction = 'pan-y';
 	const events = new AbortController();
 	const options = { signal: events.signal };
 	let press: PointerEvent | undefined;
@@ -26,7 +27,7 @@ export function quickWordSelection(node: HTMLElement, selection: WordSelection) 
 			if (event.pointerType !== 'touch' || !event.isPrimary || !(event.target instanceof Element))
 				return;
 			const word = event.target.closest<HTMLElement>('[data-word-index]');
-			if (!word) return;
+			if (!word || !node.contains(word)) return;
 			event.preventDefault();
 			press = event;
 			first = last = Number(word.dataset.wordIndex);
@@ -38,7 +39,15 @@ export function quickWordSelection(node: HTMLElement, selection: WordSelection) 
 		(event) => {
 			if (!press || press.pointerId !== event.pointerId) return;
 			// Un début de balayage vertical doit pouvoir faire défiler le texte.
-			if (!active && Math.abs(event.clientX - press.clientX) < 6) return;
+			if (!active) {
+				const dx = Math.abs(event.clientX - press.clientX);
+				const dy = Math.abs(event.clientY - press.clientY);
+				if (Math.max(dx, dy) < 6) return;
+				if (dy > dx) {
+					press = undefined;
+					return;
+				}
+			}
 			const word = document
 				.elementFromPoint(event.clientX, event.clientY)
 				?.closest<HTMLElement>('[data-word-index]');
@@ -69,6 +78,7 @@ export function quickWordSelection(node: HTMLElement, selection: WordSelection) 
 		/** Libère les écouteurs en quittant l'éditeur. @returns {void} */
 		destroy() {
 			events.abort();
+			node.style.touchAction = previousTouchAction;
 			if (active) selection.finish();
 		}
 	};

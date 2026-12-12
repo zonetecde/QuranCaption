@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { quickWordSelection } from '$lib/components/projectEditor/timeline/quickWordSelection';
+	import { touchWordSelection } from '$lib/components/projectEditor/touchWordSelection';
 	import { onMount } from 'svelte';
 
 	type TranslationWordSelectorItem = {
@@ -101,7 +101,7 @@
 </script>
 
 <div
-	use:quickWordSelection={{start: handleMouseDown, extend: handleMouseEnter, finish: finishSelection}}
+	use:touchWordSelection={{start: handleMouseDown, extend: handleMouseEnter, finish: finishSelection}}
 	class="translation-style-flow select-none"
 	dir={direction}
 	onmouseup={finishSelection}

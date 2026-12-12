@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { saveBeforeLeave } from '$lib/editor/saveBeforeLeave';
 	import { display } from '$lib/runes/display.svelte';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import { setupAndroidBackGuard } from '$lib/platform/android/back';
@@ -75,6 +76,8 @@
 				);
 			}
 
+			const project = globalState.currentProject;
+			if (project && !(await saveBeforeLeave(project))) return;
 			allowWindowClose = true;
 			await getCurrentWindow().close();
 		} finally {

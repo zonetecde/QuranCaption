@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { saveBeforeLeave } from '$lib/editor/saveBeforeLeave';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { capabilities } from '$lib/platform/capabilities';
@@ -100,8 +101,7 @@
 				const project = globalState.currentProject;
 				const batchId = project?.detail.batchId ?? null;
 				if (project) {
-					await project.save();
-					if (globalState.currentProject !== project) return;
+					if (!(await saveBeforeLeave(project))) return;
 					globalState.currentProject = null;
 				}
 				globalState.currentBatchId = batchId;

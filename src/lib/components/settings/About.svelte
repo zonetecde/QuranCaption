@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { saveBeforeLeave } from '$lib/editor/saveBeforeLeave';
 	import { VersionService } from '$lib/services/VersionService.svelte';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import { onMount } from 'svelte';
@@ -36,7 +37,7 @@
 				globalState.uiState.isSettingsOpen = false;
 				// Go to homepage
 				if (globalState.currentProject) {
-					await globalState.currentProject?.save();
+					if (!(await saveBeforeLeave(globalState.currentProject))) return;
 					globalState.currentProject = null;
 				}
 				// Small delay to let the settings modal animate out

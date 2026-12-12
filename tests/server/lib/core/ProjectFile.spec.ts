@@ -1,3 +1,4 @@
+import { saveBeforeLeave } from '$lib/editor/saveBeforeLeave';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { rename, writeTextFile } from '@tauri-apps/plugin-fs';
 import { invoke } from '@tauri-apps/api/core';
@@ -275,4 +276,17 @@ it('keeps the submitted revision and leaves the previous export queue untouched'
 	expect(disk.get('/test/exports/' + id + '.json')).toBe('previous');
 	expect(disk.has('/test/v4/exports/' + id + '.json')).toBe(true);
 	expect((await ExportService.loadProject(id)).detail.name).toBe(tutorial.detail.name);
+});
+
+it('keeps unsaved changes in the editor when an edit overlaps navigation', async () => {
+	const project = decodeProject(tutorial);
+	globalState.currentProject = project;
+	const leaving = saveBeforeLeave(project);
+	const { history } = getProjectSession(project);
+	history.track('edit', () => (project.detail.name = 'Edited later'));
+	expect(await leaving).toBe(false);
+	expect(history.dirty).toBe(true);
+	expect(globalState.userProjectsDetails[0].name).toBe(tutorial.detail.name);
+	expect(await saveBeforeLeave(project)).toBe(true);
+	expect((await ProjectService.load(project.detail.id)).detail.name).toBe('Edited later');
 });

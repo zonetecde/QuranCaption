@@ -25,6 +25,7 @@
 	const AUTOSAVE_CHECK_INTERVAL_MS = 15000;
 	const AUTOSAVE_RETRY_DELAY_MS = 3000;
 
+	let mountedProject: typeof globalState.currentProject = null;
 	let saveInterval: ReturnType<typeof setInterval> | undefined;
 	let saveRetryTimeout: ReturnType<typeof setTimeout> | undefined;
 	let saveIdleHandle: number | undefined;
@@ -186,7 +187,8 @@
 	 * @returns {void}
 	 */
 	function scheduleSave(): void {
-		if (isAutosaveScheduled) return;
+		if (!mountedProject || mountedProject !== globalState.currentProject || isAutosaveScheduled)
+			return;
 		isAutosaveScheduled = true;
 
 		if ('requestIdleCallback' in window) {
@@ -227,7 +229,7 @@
 		isAutosaveScheduled = false;
 
 		const project = globalState.currentProject;
-		if (!project || isAutosaving) return;
+		if (!project || project !== mountedProject || isAutosaving) return;
 
 		// Différer la sauvegarde si la lecture est en cours ou si une modale est ouverte
 		const isModalOpen =
@@ -251,6 +253,7 @@
 			savedPreferences = snapshot;
 		} catch (error) {
 			console.error('Autosave failed', error);
+			if (project !== mountedProject || project !== globalState.currentProject) return;
 			saveRetryTimeout = setTimeout(markDirty, AUTOSAVE_RETRY_DELAY_MS);
 		} finally {
 			isAutosaving = false;
@@ -259,6 +262,7 @@
 
 	onMount(() => {
 		const project = globalState.currentProject!;
+		mountedProject = project;
 		let editingSessionActiveStartedAt: number | null = document.hidden ? null : Date.now();
 		let editingSessionDurationMs = 0;
 		/**
@@ -317,6 +321,7 @@
 				is_batch_project: project.detail.batchId !== null,
 				asset_count: project.content.assets.length
 			});
+			mountedProject = null;
 			ProjectHistoryManager.clear(project);
 			if (saveInterval !== undefined) {
 				clearInterval(saveInterval);

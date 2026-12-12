@@ -27,6 +27,7 @@ vi.mock('svelte-5-french-toast', () => ({
 
 import {
 	deleteCurrentBatchReviewProject,
+	leaveBatchReview,
 	navigateBatchReview,
 	openBatchReviewProject,
 	openBatchTranslationReviewProject,
@@ -188,6 +189,20 @@ describe('Batch review navigation', () => {
 		expect(item.translations.edition.status).toBe('manually_verified');
 		expect(globalState.shared.batchReview.active).toBe(false);
 		expect(globalState.currentPage).toBe('batch-workspace');
+	});
+
+	it.each(['next', 'leave'])('retains the current review on write failure (%s)', async (mode) => {
+		const current = createProject(1, 10);
+		globalState.currentBatchId = 10;
+		globalState.currentProject = current;
+		startBatchReview(10, 1);
+		vi.mocked(current.save).mockRejectedValueOnce(new Error('disk'));
+		if (mode === 'next') await navigateBatchReview('next');
+		else await leaveBatchReview('batch');
+		expect(current.save).toHaveBeenCalledOnce();
+		expect(globalState.currentProject).toBe(current);
+		expect(globalState.shared.batchReview.active).toBe(true);
+		expect(globalState.shared.batchReview.isNavigating).toBe(false);
 	});
 
 	it('manually verifies a resolved project before opening the next flagged one', async () => {

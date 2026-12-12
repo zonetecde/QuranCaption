@@ -1,3 +1,5 @@
+import { saveBeforeLeave } from '$lib/editor/saveBeforeLeave';
+import { projectTask } from '../providers/projectTask';
 import { ProjectEditorTabs, type Batch, type BatchProjectItem, type Project } from '$lib/classes';
 import LL from '$lib/i18n/i18n-svelte';
 import { globalState } from '$lib/runes/main.svelte';
@@ -172,9 +174,13 @@ export async function openBatchTranslationReviewProject(
 
 /**
  * Sauvegarde le projet courant puis réconcilie uniquement sa ligne Batch.
- * @returns {Promise<{ batch: Batch; item: BatchProjectItem }>} Manifeste et ligne actualisés.
+ * @returns {Promise<object | null>} Revue sauvegardée ou sortie différée pour préserver les modifications.
  */
-async function saveAndReconcileCurrent(): Promise<{ batch: Batch; item: BatchProjectItem }> {
+async function saveAndReconcileCurrent(): Promise<{
+	batch: Batch;
+	item: BatchProjectItem;
+	isCurrent: () => boolean;
+} | null> {
 	const session = globalState.shared.batchReview;
 	const project = globalState.currentProject;
 	if (
@@ -187,8 +193,10 @@ async function saveAndReconcileCurrent(): Promise<{ batch: Batch; item: BatchPro
 		project.detail.batchId !== session.batchId
 	)
 		throw new Error('INVALID_BATCH_REVIEW_SESSION');
-	await project.save();
+	if (!(await saveBeforeLeave(project))) return null;
+	const isCurrent = projectTask(project);
 	const batch = await BatchService.load(session.batchId);
+	if (!isCurrent()) return null;
 	const item = batch.projects.find((candidate) => candidate.projectId === project.detail.id);
 	if (!item) throw new Error('INVALID_BATCH_REVIEW_PROJECT');
 	if (session.kind === 'translation' && session.editionName) {
@@ -203,7 +211,7 @@ async function saveAndReconcileCurrent(): Promise<{ batch: Batch; item: BatchPro
 	} else if (await reconcileBatchProjectSegmentation(batch, item, project)) {
 		await BatchService.save(batch);
 	}
-	return { batch, item };
+	return isCurrent() ? { batch, item, isCurrent } : null;
 }
 
 /**
@@ -244,7 +252,9 @@ export async function navigateBatchReview(direction: BatchReviewDirection): Prom
 	const currentTab = globalState.currentProject?.projectEditorState.currentTab;
 	session.isNavigating = true;
 	try {
-		const { batch, item } = await saveAndReconcileCurrent();
+		const saved = await saveAndReconcileCurrent();
+		if (!saved) return;
+		const { batch, item, isCurrent } = saved;
 		const remaining = batch.projects.filter((project) =>
 			session.kind === 'translation' && session.editionName
 				? project.translations[session.editionName]?.status === 'needs_review'
@@ -285,6 +295,7 @@ export async function navigateBatchReview(direction: BatchReviewDirection): Prom
 			session.editionName,
 			session.scope
 		);
+		if (!isCurrent()) return;
 		if (currentTab) project.projectEditorState.currentTab = currentTab;
 		globalState.currentProject = project;
 		session.currentProjectId = target.projectId;
@@ -368,9 +379,11 @@ export async function leaveBatchReview(destination: 'batch' | 'home'): Promise<v
 	globalState.shared.batchReview.isNavigating = true;
 	try {
 		if (isBatchReviewActive() && globalState.currentProject) {
-			const { batch } = await saveAndReconcileCurrent();
+			const saved = await saveAndReconcileCurrent();
+			if (!saved) return;
 			if (destination === 'batch') await BatchService.loadUserBatchesDetails();
-			globalState.currentBatchId = destination === 'batch' ? batch.id : null;
+			if (!saved.isCurrent()) return;
+			globalState.currentBatchId = destination === 'batch' ? saved.batch.id : null;
 		}
 		stopBatchReview();
 		globalState.currentProject = null;

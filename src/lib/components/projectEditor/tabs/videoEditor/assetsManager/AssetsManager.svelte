@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { capabilities } from '$lib/platform/capabilities';
 	import DownloadFromQuranicUniversalAudioSection from './DownloadFromQuranicUniversalAudioSection.svelte';
 	import DownloadFromYouTubeSection from './DownloadFromYouTubeSection.svelte';
 	import ProjectAssetSection from './ProjectAssetSection.svelte';
@@ -26,7 +27,7 @@
 		<StockMediaLibrary onBack={closeStockMedia} />
 	{:else}
 		<!-- En-tête avec icône -->
-		<div class="flex items-center gap-x-2">
+		<div class="hidden lg:flex items-center gap-x-2">
 			<span class="material-icons text-accent text-lg">movie</span>
 			<h2 class="text-base font-semibold text-primary">{get(LL).editor.videoEditorLabel()}</h2>
 		</div>
@@ -45,6 +46,6 @@
 		</button>
 
 		<DownloadFromQuranicUniversalAudioSection />
-		<DownloadFromYouTubeSection />
+		{#if capabilities.youtubeDownload}<DownloadFromYouTubeSection />{/if}
 	{/if}
 </div>

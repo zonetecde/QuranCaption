@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { capabilities } from '$lib/platform/capabilities';
 	import { materializeSelectedFile } from '$lib/platform/files';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { mount, onDestroy, onMount } from 'svelte';
@@ -48,6 +49,7 @@
 	);
 
 	onMount(async () => {
+		if (!capabilities.fileDrop) return;
 		unlisten = await getCurrentWebview().onDragDropEvent((event) => {
 			if (event.payload.type === 'over') {
 				if (!globalState.currentProject!.projectEditorState.showDropScreen)
@@ -248,7 +250,7 @@
 				</button>
 			</div>
 		{:else}
-			<div class="mt-1 flex gap-1.5">
+			<div class="mt-1 flex gap-1.5 max-lg:sticky max-lg:top-0 max-lg:z-10 max-lg:bg-secondary">
 				<button
 					class="btn-accent flex min-w-0 flex-1 items-center justify-center rounded-md px-2.5 py-1.5 text-sm"
 					type="button"

@@ -1,4 +1,8 @@
 <script lang="ts">
+	import { capabilities, isAndroid } from '$lib/platform/capabilities';
+	import { display } from '$lib/runes/display.svelte';
+	import { touchTimeline } from '$lib/i18n/touchTimeline';
+	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 	import { playableLocalVideo } from '$lib/platform/android/PlayableLocalVideo';
 	import { materializeSelectedFile } from '$lib/platform/files';
 	import { AssetType, SourceType, type Asset } from '$lib/classes';
@@ -34,6 +38,7 @@
 	let isPreviewOpen = $state(false);
 	let isRedownloading = $state(false);
 	let mediaKey = $state(0);
+	let atCursor = $state(false);
 
 	function assetTypeLabel(type: string): string {
 		const ll = get(LL);
@@ -99,10 +104,28 @@
 			currentMenu.set(null);
 			return;
 		}
+		atCursor = false;
 		timelineContextMenu?.show(event);
 		timelineContextMenuElement = get(currentMenu) as HTMLElement | null;
 	}
 
+	/**
+	 * Partage une copie lisible via le fournisseur de fichiers Android.
+	 * @returns {Promise<void>} Transmission au sélecteur système.
+	 */
+	async function shareMedia(): Promise<void> {
+		try {
+			const mimeType =
+				asset.type === AssetType.Audio
+					? 'audio/*'
+					: asset.type === AssetType.Video
+						? 'video/*'
+						: 'image/*';
+			await invoke('share_android_export', { uri: asset.filePath, mimeType });
+		} catch (error) {
+			toast.error(String(error));
+		}
+	}
 	function trimAsset() {
 		if (asset.type === AssetType.Image) {
 			toast.error(get(LL).editor.trimAssetError());
@@ -122,7 +145,8 @@
 		const project = globalState.currentProject;
 		if (!project) return;
 		const element = await materializeSelectedFile(file, project.detail.id);
-		if (globalState.currentProject === project) asset.updateFilePath(element);
+		if (globalState.currentProject === project)
+			ProjectHistoryManager.track('relocate media', () => asset.updateFilePath(element));
 	}
 
 	/**
@@ -158,7 +182,9 @@
 			video,
 			audio,
 			false,
-			event.ctrlKey ? globalState.getTimelineState.cursorPosition : undefined
+			event.ctrlKey || event.metaKey || (display.touchControls && atCursor)
+				? globalState.getTimelineState.cursorPosition
+				: undefined
 		);
 	}
 
@@ -186,7 +212,7 @@
 					options: asset.metadata.youtubeDownloadOptions
 				});
 
-				asset.updateFilePath(result);
+				ProjectHistoryManager.track('redownload media', () => asset.updateFilePath(result));
 				mediaKey++; // Force re-render of audio/video element
 				toast.success(get(LL).editor.redownloadSuccessful(), { id: toastId });
 			} else if (
@@ -207,7 +233,7 @@
 					path: fullPath
 				});
 
-				asset.updateFilePath(fullPath);
+				ProjectHistoryManager.track('redownload media', () => asset.updateFilePath(fullPath));
 				mediaKey++; // Force re-render of audio/video element
 				toast.success(get(LL).editor.redownloadSuccessful(), { id: toastId });
 			}
@@ -254,13 +280,27 @@
 	oncontextmenu={openContextMenu}
 >
 	<div class="flex min-w-0 items-center gap-1 p-1.5">
+		{#if display.touchControls}
+			<button
+				type="button"
+				class="shrink-0 size-9 material-icons-outlined"
+				class:text-accent={selected}
+				aria-label={$touchTimeline.selectMedia()}
+				aria-pressed={selected}
+				onclick={onToggleSelection}
+			>
+				{selected ? 'check_box' : 'check_box_outline_blank'}
+			</button>
+		{/if}
 		<button
 			class="flex min-w-0 flex-1 items-center gap-2 rounded-sm px-1.5 py-1 text-start outline-none transition-colors hover:bg-white/5 focus-visible:ring-1 focus-visible:ring-[var(--accent-primary)]"
 			type="button"
 			title={asset.fileName}
 			onclick={handlePrimaryClick}
 		>
-			<span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-black/20">
+			<span
+				class="hidden lg:flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-black/20"
+			>
 				<span class="material-icons text-lg! text-thirdly">
 					{asset.type === AssetType.Video
 						? 'video_library'
@@ -281,13 +321,13 @@
 					{/if}
 				</span>
 			</span>
-			{#if selected}
+			{#if selected && !display.touchControls}
 				<span class="material-icons shrink-0 text-lg! text-accent">check_circle</span>
 			{/if}
 		</button>
 		<div class="relative flex shrink-0">
 			<span
-				class="pointer-events-none absolute bottom-full start-1/2 z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded border border-[var(--text-on-accent)]/40 bg-[var(--accent-primary)] px-2 py-1 text-xs text-[var(--text-on-accent)] opacity-0 shadow-md transition-opacity group-hover:opacity-100"
+				class="pointer-events-none absolute bottom-full start-1/2 z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded border border-[var(--text-on-accent)]/40 bg-[var(--accent-primary)] px-2 py-1 text-xs text-[var(--text-on-accent)] opacity-0 shadow-md transition-opacity group-hover:opacity-100 max-lg:hidden [@media(pointer:coarse)]:hidden"
 				role="tooltip"
 			>
 				{get(LL).editor.addToTimelineLabel()}
@@ -297,7 +337,7 @@
 			</span>
 			<button
 				data-tour-id="asset-timeline-actions"
-				class="btn-accent flex h-8 w-8 items-center justify-center rounded-md outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-primary)] disabled:cursor-not-allowed disabled:opacity-40"
+				class="btn-accent flex max-lg:size-10 h-8 w-8 items-center justify-center rounded-md outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-primary)] disabled:cursor-not-allowed disabled:opacity-40"
 				type="button"
 				aria-label={get(LL).editor.addToTimelineLabel()}
 				disabled={!asset.exists}
@@ -305,7 +345,7 @@
 					(wasTimelineContextMenuOpenOnPointerDown =
 						timelineContextMenuElement !== null && get(currentMenu) === timelineContextMenuElement)}
 				onclick={(event) =>
-					asset.type === AssetType.Audio
+					asset.type === AssetType.Audio && !display.touchControls
 						? addInTheTimelineButtonClick(false, true, event)
 						: openTimelineContextMenu(event)}
 			>
@@ -313,7 +353,7 @@
 			</button>
 		</div>
 		<button
-			class="btn flex h-8 w-8 shrink-0 items-center justify-center rounded-md outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-primary)]"
+			class="btn flex max-lg:size-10 h-8 w-8 shrink-0 items-center justify-center rounded-md outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-primary)]"
 			type="button"
 			title={get(LL).common.actions()}
 			aria-label={get(LL).common.actions()}
@@ -341,7 +381,7 @@
 			{:else if asset.type === AssetType.Video}
 				{#key mediaKey}
 					<video
-						class="h-[350px] w-full rounded-sm object-cover"
+						class="h-[350px] max-lg:h-auto max-lg:max-h-[38dvh] w-full rounded-sm object-cover max-lg:object-contain"
 						controls
 						use:playableLocalVideo={{
 							filePath: asset.filePath,
@@ -364,6 +404,17 @@
 </div>
 
 <ContextMenu bind:this={timelineContextMenu}>
+	{#if display.touchControls}
+		<li data-autoclose="false">
+			<label class="flex gap-2 items-center px-3 py-3 text-sm text-primary">
+				<input
+					type="checkbox"
+					class="size-5"
+					bind:checked={atCursor}
+				/>{$touchTimeline.addAtCursor()}
+			</label>
+		</li>
+	{/if}
 	<li class="pointer-events-none px-2 py-1 text-xs font-medium text-thirdly" role="presentation">
 		{get(LL).editor.addToTimelineLabel()}
 	</li>
@@ -397,29 +448,40 @@
 		<Item on:click={(event) => addInTheTimelineButtonClick(true, false, event)}>
 			<div class="btn-icon">
 				<span class="material-icons-outlined me-1 text-sm">image</span>
-				{globalState.getVideoTrack.clips.length === 0
+				{!atCursor && globalState.getVideoTrack.clips.length === 0
 					? get(LL).editor.setAsBackground()
 					: get(LL).editor.addToTimelineLabel()}
 			</div>
 		</Item>
 	{/if}
-	<Divider />
-	<li
-		class="pointer-events-none max-w-64 px-2 py-1 text-xs whitespace-normal text-thirdly"
-		role="presentation"
-	>
-		{(Reflect.get(get(LL).editor, 'addAtCursorHint') as () => string)()}
-	</li>
+	{#if !display.touchControls}
+		<Divider />
+		<li
+			class="pointer-events-none max-w-64 px-2 py-1 text-xs whitespace-normal text-thirdly"
+			role="presentation"
+		>
+			{(Reflect.get(get(LL).editor, 'addAtCursorHint') as () => string)()}
+		</li>
+	{/if}
 </ContextMenu>
 
 <ContextMenu bind:this={contextMenu}>
 	{#if asset.exists}
-		<Item on:click={() => asset.openParentDirectory()}>
-			<div class="btn-icon">
-				<span class="material-icons-outlined me-1 text-sm">folder_open</span>
-				{get(LL).editor.openDirectoryLabel()}
-			</div>
-		</Item>
+		{#if capabilities.desktopFileManager}<Item on:click={() => asset.openParentDirectory()}>
+				<div class="btn-icon">
+					<span class="material-icons-outlined me-1 text-sm">folder_open</span>
+					{get(LL).editor.openDirectoryLabel()}
+				</div>
+			</Item>
+		{:else if isAndroid}
+			<Item on:click={shareMedia}
+				><div class="btn-icon">
+					<span class="material-icons-outlined me-1">share</span>{(
+						Reflect.get($LL.exporterMonitor, 'shareFile') as () => string
+					)()}
+				</div></Item
+			>
+		{/if}
 		{#if asset.type !== AssetType.Image}
 			<Item on:click={trimAsset}>
 				<div class="btn-icon">
@@ -435,7 +497,7 @@
 				{get(LL).editor.relocateLabel()}
 			</div>
 		</Item>
-		{#if asset.sourceUrl && (asset.sourceType === SourceType.YouTube || asset.sourceType === SourceType.Mp3Quran || asset.sourceType === SourceType.QuranFoundation)}
+		{#if asset.sourceUrl && ((capabilities.youtubeDownload && asset.sourceType === SourceType.YouTube) || asset.sourceType === SourceType.Mp3Quran || asset.sourceType === SourceType.QuranFoundation)}
 			<Item on:click={redownloadAsset}>
 				<div class="btn-icon">
 					<span class="material-icons-outlined me-1 text-sm">cloud_download</span>

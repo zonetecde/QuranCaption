@@ -142,9 +142,11 @@ export class Asset extends SerializableBase {
 			globalState.updateVideoPreviewUI();
 			wasAddedToVideo = asVideo;
 		} else {
-			if (asVideo)
-				wasAddedToVideo = globalState.getVideoTrack.addAsset(this, imageAsFullBackground);
-			if (asAudio) globalState.getAudioTrack.addAsset(this);
+			ProjectHistoryManager.track('append media', () => {
+				if (asVideo)
+					wasAddedToVideo = globalState.getVideoTrack.addAsset(this, imageAsFullBackground);
+				if (asAudio) globalState.getAudioTrack.addAsset(this);
+			});
 		}
 
 		if (asVideo && wasAddedToVideo && this.type === AssetType.Video) {

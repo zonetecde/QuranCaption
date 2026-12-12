@@ -1,3 +1,4 @@
+import { page } from '@vitest/browser/context';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
@@ -33,6 +34,7 @@ describe('asset timeline menu', () => {
 	});
 
 	it.each([false, true])('passes the cursor only when Ctrl is held (%s)', async (ctrlKey) => {
+		await page.viewport(1280, 800);
 		const component = render(AssetViewer, { asset, onToggleSelection: vi.fn() });
 		await component.getByRole('button', { name: 'Add to Timeline', exact: true }).click();
 		await tick();
@@ -54,5 +56,23 @@ describe('asset timeline menu', () => {
 		)!;
 		expect(hint.previousElementSibling?.tagName).toBe('HR');
 		expect(hint.classList.contains('text-xs')).toBe(true);
+	});
+
+	it('keeps the menu open when choosing insertion at the playhead on a phone', async () => {
+		await page.viewport(390, 844);
+		const toggle = vi.fn();
+		const component = render(AssetViewer, { asset, onToggleSelection: toggle });
+		await component.getByRole('button', { name: 'Select media' }).click();
+		expect(toggle).toHaveBeenCalledOnce();
+		await component.getByRole('button', { name: 'Add to Timeline', exact: true }).click();
+		const menu = get(currentMenu) as HTMLElement | null;
+		if (!menu) throw new Error('Timeline menu did not open');
+		menu.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+		await tick();
+		expect(get(currentMenu)).toBe(menu);
+		Array.from(menu.querySelectorAll<HTMLElement>('.context-menu-item'))
+			.find((entry) => entry.textContent?.includes('Video Only'))!
+			.click();
+		expect(asset.addToTimeline).toHaveBeenCalledWith(true, false, false, 12345);
 	});
 });

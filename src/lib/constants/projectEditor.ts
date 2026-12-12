@@ -32,6 +32,8 @@ export const DEFAULT_PROJECT_EDITOR_LAYOUT = {
 	stylePreviewHeight: PROJECT_EDITOR_STYLE_SECTION_HEIGHTS.preview.default,
 	styleTimelineHeight: PROJECT_EDITOR_STYLE_SECTION_HEIGHTS.timeline.default,
 	videoEditorPanelWidth: PROJECT_EDITOR_PANEL_WIDTHS.video.default,
+	videoPreviewHeightPercent: 46,
+	videoPreviewWidthPercent: 46,
 	stylePanelWidth: DEFAULT_STYLE_PANEL_WIDTH,
 	subtitlesEditorLeftPanelWidth: PROJECT_EDITOR_PANEL_WIDTHS.subtitlesLeft.default,
 	subtitlesEditorRightPanelWidth: PROJECT_EDITOR_PANEL_WIDTHS.subtitlesRight.default,

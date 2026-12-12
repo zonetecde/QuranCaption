@@ -81,6 +81,12 @@
 	});
 	onMount(() => {
 		resizeVideoToFitScreen(); // Redimensionne initial
+		// Un panneau peut changer de taille sans redimensionner la fenêtre (séparateur tactile).
+		const section = document.getElementById('video-preview-section');
+		const observer = new ResizeObserver(() => {
+			if (!globalState.getVideoPreviewState.isFullscreen) resizeVideoToFitScreen();
+		});
+		if (section) observer.observe(section);
 		window.addEventListener('resize', resizeVideoToFitScreen); // Écoute le redimensionnement de fenêtre
 		ShortcutService.registerShortcut({
 			key: globalState.settings!.shortcuts.VIDEO_PREVIEW.PLAY_PAUSE,
@@ -120,6 +126,7 @@
 			key: globalState.settings!.shortcuts.VIDEO_PREVIEW.GO_TO_START,
 			onKeyDown: () => movePlayhead()
 		});
+		return () => observer.disconnect();
 	});
 	/** Renvoie la vitesse du mode d'édition actif. @returns {number} Vitesse relative. */
 	function getSpeed() {

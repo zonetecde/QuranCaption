@@ -366,19 +366,23 @@ describe('asset insertion at the cursor', () => {
 		vi.restoreAllMocks();
 	});
 
-	it.each([0, 12000])('adds video and audio at %i with a single undo/redo', async (startTime) => {
-		await asset.addToTimeline(true, true, false, startTime);
-		for (const track of [globalState.getVideoTrack, globalState.getAudioTrack]) {
-			expect(track.clips).toHaveLength(1);
-			expect(track.clips[0]).toMatchObject({ startTime, endTime: startTime + 2000, assetId: 42 });
+	it.each([undefined, 0, 12000])(
+		'adds video and audio at %s with a single undo/redo',
+		async (at) => {
+			await asset.addToTimeline(true, true, false, at);
+			const startTime = at ?? 0;
+			for (const track of [globalState.getVideoTrack, globalState.getAudioTrack]) {
+				expect(track.clips).toHaveLength(1);
+				expect(track.clips[0]).toMatchObject({ startTime, endTime: startTime + 2000, assetId: 42 });
+			}
+			expect(ProjectHistoryManager.undo()).toBe(true);
+			expect(globalState.getVideoTrack.clips).toHaveLength(0);
+			expect(globalState.getAudioTrack.clips).toHaveLength(0);
+			expect(ProjectHistoryManager.redo()).toBe(true);
+			expect(globalState.getVideoTrack.clips[0].startTime).toBe(startTime);
+			expect(globalState.getAudioTrack.clips[0].startTime).toBe(startTime);
 		}
-		expect(ProjectHistoryManager.undo()).toBe(true);
-		expect(globalState.getVideoTrack.clips).toHaveLength(0);
-		expect(globalState.getAudioTrack.clips).toHaveLength(0);
-		expect(ProjectHistoryManager.redo()).toBe(true);
-		expect(globalState.getVideoTrack.clips[0].startTime).toBe(startTime);
-		expect(globalState.getAudioTrack.clips[0].startTime).toBe(startTime);
-	});
+	);
 
 	it('inserts into a gap without moving existing clips and keeps chronological order', async () => {
 		globalState.getVideoTrack.clips = [new AssetClip(0, 1000, 1), new AssetClip(9000, 11000, 2)];

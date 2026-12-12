@@ -556,6 +556,10 @@ const zh = {
 		deleteBatchConfirm: '确定要删除批次“{name}”吗？其中的 {count} 个项目也将被永久删除。'
 	},
 	editor: {
+		alignmentModels: {
+			Base: "兼顾速度和对齐精度。",
+			Large: "更适合有背景噪声或非录音室环境的录音。"
+		},
 		touchTimeline: {
 			previousSubtitle: "上一条字幕",
 			nextSubtitle: "下一条字幕",

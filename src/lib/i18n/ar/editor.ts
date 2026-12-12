@@ -1,4 +1,8 @@
 const editor = {
+	alignmentModels: {
+		Base: "توازن بين السرعة ودقة المحاذاة.",
+		Large: "أنسب للتلاوات المسجلة في بيئة صاخبة أو خارج الاستوديو."
+	},
 	touchTimeline: {
 		previousSubtitle: "الترجمة السابقة",
 		nextSubtitle: "الترجمة التالية",

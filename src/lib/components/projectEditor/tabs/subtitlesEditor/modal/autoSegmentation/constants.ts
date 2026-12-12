@@ -120,17 +120,15 @@ export const LEGACY_MODEL_OPTIONS: Array<ModelOption<LegacyWhisperModelSize>> = 
 ];
 
 /** Multi-aligner models used by both cloud and local V2 paths. */
-export const MULTI_MODEL_OPTIONS: Array<ModelOption<MultiAlignerModel>> = [
+export const MULTI_MODEL_OPTIONS: Array<Omit<ModelOption<MultiAlignerModel>, 'description'>> = [
 	{
 		value: 'Base',
 		label: 'Base',
-		description: 'Balanced speed and alignment quality.',
 		source: 'hetchyy/r15_95m'
 	},
 	{
 		value: 'Large',
 		label: 'Large',
-		description: 'More robust to noisy/non-studio recitations',
 		source: 'hetchyy/r7'
 	}
 ];

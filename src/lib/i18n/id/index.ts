@@ -803,6 +803,10 @@ const id = {
 		deleteSelected: 'Hapus yang dipilih',
 		selectedCount: '{count} dipilih',
 		quickMergeTooltip: 'Gabungkan subtitel yang berdekatan',
+		alignmentModels: {
+			Base: "Menyeimbangkan kecepatan dan ketepatan penyelarasan.",
+			Large: "Lebih andal untuk rekaman dengan derau atau di luar studio."
+		},
 		touchTimeline: {
 			previousSubtitle: "Subtitel sebelumnya",
 			nextSubtitle: "Subtitel berikutnya",

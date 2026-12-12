@@ -1,4 +1,8 @@
 const editor = {
+	alignmentModels: {
+		Base: "Balances speed and alignment accuracy.",
+		Large: "More reliable for noisy or non-studio recordings."
+	},
 	touchTimeline: {
 		previousSubtitle: "Previous subtitle",
 		nextSubtitle: "Next subtitle",

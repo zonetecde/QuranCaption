@@ -285,6 +285,10 @@ const tr = {
 		continue: 'Devam et'
 	},
 	editor: {
+		alignmentModels: {
+			Base: "Hız ve hizalama doğruluğu arasında denge sağlar.",
+			Large: "Gürültülü ortamlarda veya stüdyo dışında yapılan kayıtlar için daha güvenilir."
+		},
 		touchTimeline: {
 			previousSubtitle: "Önceki altyazı",
 			nextSubtitle: "Sonraki altyazı",

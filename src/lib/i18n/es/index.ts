@@ -583,6 +583,10 @@ const es = {
 			'¿Seguro que desea eliminar el lote «{name}»? Sus {count} proyectos también se eliminarán permanentemente.'
 	},
 	editor: {
+		alignmentModels: {
+			Base: "Equilibrio entre velocidad y precisión de la alineación.",
+			Large: "Más fiable para grabaciones con ruido o fuera del estudio."
+		},
 		touchTimeline: {
 			previousSubtitle: "Subtítulo anterior",
 			nextSubtitle: "Subtítulo siguiente",

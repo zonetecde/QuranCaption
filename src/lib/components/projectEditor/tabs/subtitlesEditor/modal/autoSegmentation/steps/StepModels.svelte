@@ -2,12 +2,16 @@
 	import { MULTI_MODEL_OPTIONS } from '../constants';
 	import { getSharedWizard } from '../sharedWizard';
 	import LL from '$lib/i18n/i18n-svelte';
-	import type { SegmentationRiwayah } from '$lib/services/AutoSegmentation';
+	import type { MultiAlignerModel, SegmentationRiwayah } from '$lib/services/AutoSegmentation';
 	import HuggingFaceAccountSettings from '$lib/components/settings/HuggingFaceAccountSettings.svelte';
 	import StepSettings from './StepSettings.svelte';
 
 	const wizard = getSharedWizard();
 	const isCloud = $derived(() => wizard.selection.aiVersion === 'multi_v2');
+	const model = $derived(isCloud() ? wizard.selection.cloudModel : wizard.selection.multiModel);
+	const descriptions = $derived(
+		Reflect.get($LL.editor, 'alignmentModels') as Record<MultiAlignerModel, () => string>
+	);
 	const riwayat: Array<{ value: SegmentationRiwayah; label: string }> = [
 		{ value: 'hafs', label: 'Hafs' },
 		{ value: 'warsh', label: 'Warsh' },
@@ -35,38 +39,24 @@
 
 	<div class="space-y-2">
 		<div class="text-xs uppercase text-thirdly">{$LL.editor.modelLabel()}</div>
-		{#if isCloud()}
-			<div class="grid grid-cols-1 gap-2 xl:grid-cols-2">
-				{#each MULTI_MODEL_OPTIONS as option (option.value)}
-					<button
-						type="button"
-						class="rounded-lg border p-3 text-start"
-						class:border-accent-primary={wizard.selection.cloudModel === option.value}
-						class:border-color={wizard.selection.cloudModel !== option.value}
-						onclick={() => wizard.setCloudModel(option.value as 'Base' | 'Large')}
-					>
-						<div class="text-sm font-medium text-primary">{option.label}</div>
-						<div class="text-xs text-thirdly">{option.description}</div>
-					</button>
-				{/each}
-			</div>
-		{:else}
-			<div class="grid grid-cols-1 gap-2 xl:grid-cols-2">
-				{#each MULTI_MODEL_OPTIONS as option (option.value)}
-					<button
-						type="button"
-						class="rounded-lg border p-3 text-start"
-						class:border-accent-primary={wizard.selection.multiModel === option.value}
-						class:border-color={wizard.selection.multiModel !== option.value}
-						onclick={() => wizard.setMultiModel(option.value)}
-					>
-						<div class="text-sm font-medium text-primary">{option.label}</div>
-						<div class="text-xs text-thirdly">{option.description}</div>
-						<div class="mt-1 text-[11px] font-mono text-thirdly/80">{option.source}</div>
-					</button>
-				{/each}
-			</div>
-		{/if}
+		<div class="grid grid-cols-1 gap-2 xl:grid-cols-2">
+			{#each MULTI_MODEL_OPTIONS as option (option.value)}
+				<button
+					type="button"
+					class="rounded-lg border p-3 text-start"
+					class:border-accent-primary={model === option.value}
+					class:border-color={model !== option.value}
+					onclick={() =>
+						isCloud() ? wizard.setCloudModel(option.value) : wizard.setMultiModel(option.value)}
+				>
+					<div class="text-sm font-medium text-primary">{option.label}</div>
+					<div class="text-xs text-thirdly">{descriptions[option.value]()}</div>
+					{#if !isCloud()}<div class="mt-1 text-[11px] font-mono text-thirdly/80">
+							{option.source}
+						</div>{/if}
+				</button>
+			{/each}
+		</div>
 	</div>
 
 	{#if isCloud()}

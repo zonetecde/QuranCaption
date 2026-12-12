@@ -591,6 +591,10 @@ const de = {
 			'Möchten Sie den Batch „{name}“ wirklich löschen? Seine {count} Projekte werden ebenfalls dauerhaft gelöscht.'
 	},
 	editor: {
+		alignmentModels: {
+			Base: "Ausgewogenes Verhältnis von Geschwindigkeit und Genauigkeit.",
+			Large: "Zuverlässiger bei Aufnahmen mit Hintergrundgeräuschen oder außerhalb des Studios."
+		},
 		touchTimeline: {
 			previousSubtitle: "Vorheriger Untertitel",
 			nextSubtitle: "Nächster Untertitel",

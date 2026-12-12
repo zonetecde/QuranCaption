@@ -25,8 +25,9 @@ Quran Caption is a desktop application built with the following modern technolog
 
 ## 🏗️ Architecture Overview
 
-The application follows a hybrid architecture to balance performance, UI responsiveness, and AI
-capabilities:
+See the [V4 architecture and sequence diagrams](documentations/architecture-v4.md) and the
+[validation log](documentations/v4-suivi.md). The TypeScript core runs in memory. The editor
+shares its reactive document with a session and calls native adapters for storage and rendering.
 
 1.  **Frontend (Svelte 5)**: Manages the user interface, video editor timeline, and visual styling.
     It uses Svelte 5's **Runes** (`$state`, `$derived`, `$effect`) for fine-grained reactivity.
@@ -45,7 +46,11 @@ capabilities:
 ```text
 ├── src/                    # Frontend source (SvelteKit)
 │   ├── lib/
-│   │   ├── classes/        # Domain models (Reactive classes using Runes)
+│   │   ├── core/           # Documents, tracks, timings, sessions and history
+│   │   ├── editor/         # Project adapters, preferences and editor geometry
+│   │   ├── classes/        # Reactive models and Quran-specific behavior
+│   │   ├── platform/       # System capabilities, Android bridge and file operations
+│   │   ├── render/         # Shared scene preparation for preview and export
 │   │   ├── components/     # UI Components
 │   │   ├── services/       # Business logic & stateful services
 │   │   └── runes/          # Global runes or shared state
@@ -104,13 +109,13 @@ capabilities:
 - `npm run tauri dev`: Start the Svelte dev server and launches the Tauri desktop window.
 - `npm run dev`: Starts ONLY the Vite development server (useful for browser-only debugging).
 - `npm run tauri build`: Build the production application.
-- `npm run check`: Run Svelte-check for type-checking.
+- `npm run check`: Check dependency boundaries and Svelte types.
 - `npm run lint`: Lint the project using ESLint and Prettier.
 - `npm run test:unit`: Run unit tests with Vitest.
 
 ### Svelte 5 & Runes
 
-We use Svelte 5's Runes exclusively for state management.
+Use Svelte 5 runes for interface state. Keep the TypeScript core independent of the UI.
 
 - Files ending in `.svelte.ts` in `src/lib/classes` contain reactive domain logic.
 - Avoid using `writable` stores; prefer classes with `$state()` properties.
@@ -133,15 +138,17 @@ When adding new backend functionality:
 
 ### 1. Project Persistence
 
-Projects are saved as JSON files. The `ProjectService` and `Project` class handle the
-serialization/deserialization logic. We use `class-transformer` to convert plain JSON back into
-reactive class instances.
+`core/document.ts` validates versioned project files. Use `editor/projectFile.ts` for JSON
+and `ProjectService` for storage under `v4/`. The reactive class registry stays internal.
+The project session orders writes and owns the [change journal](documentations/history.md).
+Record a synchronous command on the owning session. Check the revision after asynchronous work
+before committing its results. Editor selections and playback state are transient.
 
 ### 2. Audio Segmentation
 
-The `AutoSegmentation` service communicates with the Python sidecar. It uses a custom alignment
-algorithm to detect Basmala, Istiʿādha, and verse timings. The Python script (`local_segmenter.py`)
-returns a JSON with timestamps used to create `Clip` objects.
+The [provider contracts](documentations/providers.md) separate local desktop segmentation
+from explicit remote requests. Pass the project to `runAutoSegmentationForProject`. Keep local
+audio offline and check cancellation before applying a result.
 
 ### 3. Video Rendering
 

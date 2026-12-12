@@ -13,9 +13,10 @@ import {
 	createDefaultBatchExportState,
 	createDefaultBatchStyleState,
 	Duration,
+	Project,
+	ProjectDetail,
 	TrackType,
-	type BatchProjectItem,
-	type Project
+	type BatchProjectItem
 } from '$lib/classes';
 import { AssetTrack } from '$lib/classes/Track.svelte';
 import { DEFAULT_IMAGE_CLIP_DURATION_MS } from '$lib/classes/tracks/AssetTrack.svelte';
@@ -139,15 +140,12 @@ describe('BatchMediaService worker pool', () => {
 describe('Batch media modes', () => {
 	it('asks whether the first image should cover the full video', async () => {
 		const previousProject = globalState.currentProject;
-		const addAsset = vi.fn(() => true);
+		const project = new Project(new ProjectDetail('Image', ''));
+		const track = new AssetTrack(TrackType.Video);
+		project.content.timeline.tracks.push(track);
+		const addAsset = vi.spyOn(track, 'addAsset');
 		const confirm = vi.spyOn(ModalManager, 'confirmModal').mockResolvedValue(false);
-		globalState.currentProject = {
-			content: {
-				timeline: {
-					getFirstTrack: () => ({ clips: [], addAsset })
-				}
-			}
-		} as unknown as Project;
+		globalState.currentProject = project;
 
 		try {
 			const image = new Asset('background.png');
@@ -155,8 +153,10 @@ describe('Batch media modes', () => {
 
 			expect(confirm).toHaveBeenCalledOnce();
 			expect(addAsset).toHaveBeenCalledWith(image, false);
+			expect(track.clips[0].duration).toBe(DEFAULT_IMAGE_CLIP_DURATION_MS);
 		} finally {
 			globalState.currentProject = previousProject;
+			addAsset.mockRestore();
 			confirm.mockRestore();
 		}
 	});

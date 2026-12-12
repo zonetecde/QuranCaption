@@ -1,0 +1,422 @@
+const missing = Symbol('missing');
+type Changes = Map<object, Map<PropertyKey, unknown>>;
+type Action = { label: string; changes: Changes; pending?: 'commit' | 'cancel' };
+type Entry = Action & { revision: number };
+
+/**
+ * Distingue une propriété absente d'une propriété explicitement indéfinie.
+ * @param {object} target Objet observé.
+ * @param {PropertyKey} key Clé du champ.
+ * @returns {unknown} Valeur courante ou sentinelle.
+ */
+function read(target: object, key: PropertyKey): unknown {
+	return Object.hasOwn(target, key) ||
+		Object.getOwnPropertyDescriptor(Object.getPrototypeOf(target) ?? {}, key)?.set
+		? Reflect.get(target, key)
+		: missing;
+}
+
+/**
+ * Mémorise uniquement la première valeur du champ au cours du geste.
+ * @param {Changes} changes Champs touchés.
+ * @param {object} target Objet modifié.
+ * @param {PropertyKey} key Champ concerné.
+ * @param {unknown} value Valeur avant mutation.
+ * @returns {void}
+ */
+function remember(changes: Changes, target: object, key: PropertyKey, value: unknown): void {
+	let fields = changes.get(target);
+	if (!fields) changes.set(target, (fields = new Map()));
+	if (!fields.has(key)) fields.set(key, value);
+}
+
+/** Journal local à une session. Seuls les champs écrits dans une transaction sont retenus. */
+export class History {
+	private readonly undoStack: Entry[] = [];
+	private readonly redoStack: Entry[] = [];
+	private readonly frames: Action[] = [];
+	private readonly observed = new WeakMap<object, object>();
+	private readonly values = new WeakMap<object, Record<string, unknown>>();
+	private readonly attached = new WeakSet<object>();
+	private readonly fields = new Map<string, PropertyDescriptor>();
+	private readonly accessors = new WeakMap<object, Record<string, PropertyDescriptor>>();
+	private muted = 0;
+	private sequence = 0;
+	private writes = 0;
+	private current = 0;
+	private saved = 0;
+	onChange?: () => void;
+
+	/** @returns {number} Compteur monotone des changements, gestes et restaurations compris. */
+	get mutation(): number {
+		return this.writes;
+	}
+
+	/** @returns {boolean} Geste ou commande en cours. */
+	get inTransaction(): boolean {
+		return !!this.frames.length;
+	}
+
+	/** @returns {number} Identifiant de la version courante, rétabli par Undo et Redo. */
+	get revision(): number {
+		return this.current;
+	}
+
+	/** @returns {boolean} Présence de changements non sauvegardés. */
+	get dirty(): boolean {
+		return this.saved !== this.current || this.frames.some((f) => f.changes.size > 0);
+	}
+
+	/** @returns {boolean} Disponibilité de l'annulation. */
+	get canUndo(): boolean {
+		return !this.frames.length && !!this.undoStack.length;
+	}
+
+	/** @returns {boolean} Disponibilité du rétablissement. */
+	get canRedo(): boolean {
+		return !this.frames.length && !!this.redoStack.length;
+	}
+
+	/**
+	 * Note la révision effectivement écrite, même si d'autres modifications ont suivi.
+	 * @param {number} revision Version persistée.
+	 * @returns {void}
+	 */
+	markSaved(revision = this.current): void {
+		this.saved = revision;
+	}
+
+	/**
+	 * Observe paresseusement les tableaux et dictionnaires du document.
+	 * @param {T} value Donnée métier.
+	 * @returns {T} Référence à utiliser pour toutes les modifications.
+	 */
+	observe<T>(value: T): T {
+		if (!value || typeof value !== 'object') return value;
+		const cached = this.observed.get(value);
+		if (cached) return cached as T;
+		if (!Object.isExtensible(value)) return value;
+		const prototype = Object.getPrototypeOf(value);
+		if (!Array.isArray(value) && prototype && prototype !== Object.prototype) {
+			// Les instances conservent leur identité et l'accès à leurs champs privés.
+			this.observed.set(value, value);
+			if ('toJSON' in value && !(value instanceof Date)) this.bindInstance(value, prototype);
+			return value;
+		}
+		const proxy = new Proxy(value, {
+			get: (target, key) => {
+				const child = Reflect.get(target, key);
+				return typeof key === 'symbol' ? child : this.observe(child);
+			},
+			set: (target, key, next) => {
+				if (Array.isArray(target) && this.frames.length) {
+					// Les écritures d'index étendent implicitement length, et l'inverse tronque le tableau.
+					if (key === 'length' && Number.isSafeInteger(next) && next >= 0) {
+						for (let i = next; i < target.length; i++) this.capture(target, String(i));
+					}
+					if (typeof key === 'string' && Number(key) >= target.length)
+						this.capture(target, 'length');
+				}
+				this.changing(target, key, next);
+				return Reflect.set(target, key, next);
+			},
+			deleteProperty: (target, key) => {
+				this.changing(target, key, missing);
+				return Reflect.deleteProperty(target, key);
+			}
+		});
+		this.observed.set(value, proxy);
+		this.observed.set(proxy, proxy);
+		return proxy;
+	}
+
+	/**
+	 * Rattache les instances ajoutées à un tableau, même si l'appelant conserve une référence directe.
+	 * @param {unknown} next Valeur insérée.
+	 * @returns {void}
+	 */
+	private attachInserted(next: unknown): void {
+		if (!next || typeof next !== 'object' || this.attached.has(next)) return;
+		if (Array.isArray(next)) {
+			for (const item of next)
+				if (item && typeof item === 'object' && 'toJSON' in item) this.attachInserted(item);
+		} else if ('toJSON' in next && !(next instanceof Date) && Object.isExtensible(next)) {
+			this.attached.add(next);
+			this.observe(next);
+			for (const key of Object.getOwnPropertyNames(next))
+				this.attachInserted(Reflect.get(next, key));
+		}
+	}
+
+	/**
+	 * Installe des accesseurs partagés pour éviter deux fermetures par champ de chaque clip.
+	 * Les accesseurs réactifs du prototype gardent le receveur d'origine.
+	 * @param {object} target Instance métier.
+	 * @param {object} prototype Prototype de l'instance.
+	 * @returns {void}
+	 */
+	private bindInstance(target: object, prototype: object): void {
+		const values: Record<string, unknown> = Object.create(null);
+		this.values.set(target, values);
+		for (const key of Object.keys(target)) {
+			const field = Object.getOwnPropertyDescriptor(target, key);
+			if (!field?.configurable || !field.writable) continue;
+			values[key] = field.value;
+			if (!this.fields.has(key)) this.fields.set(key, this.descriptor(key));
+			Object.defineProperty(target, key, this.fields.get(key)!);
+		}
+		let accessors = this.accessors.get(prototype);
+		if (!accessors) {
+			const fields: Record<string, PropertyDescriptor> = Object.create(null);
+			for (
+				let proto = prototype;
+				proto && proto !== Object.prototype;
+				proto = Object.getPrototypeOf(proto)
+			) {
+				for (const [key, field] of Object.entries(Object.getOwnPropertyDescriptors(proto))) {
+					if (field.get && field.set && !fields[key]) fields[key] = this.descriptor(key, field);
+				}
+			}
+			this.accessors.set(prototype, fields);
+			accessors = fields;
+		}
+		Object.defineProperties(target, accessors);
+	}
+
+	/**
+	 * Relie une écriture de propriété au journal de son propriétaire.
+	 * @param {string} key Propriété à observer.
+	 * @param {PropertyDescriptor} [field] Accesseur du prototype.
+	 * @returns {PropertyDescriptor} Accesseur commun aux instances de cette session.
+	 */
+	private descriptor(key: string, field?: PropertyDescriptor): PropertyDescriptor {
+		const owner = this;
+		return {
+			enumerable: !field,
+			configurable: true,
+			/** @returns {unknown} Valeur observée à la lecture. */
+			get(this: object): unknown {
+				return owner.observe(field ? field.get!.call(this) : owner.values.get(this)![key]);
+			},
+			/** @param {unknown} next Valeur à appliquer. @returns {void} */
+			set(this: object, next: unknown): void {
+				owner.changing(this, key, next);
+				if (field) field.set!.call(this, next);
+				else owner.values.get(this)![key] = next;
+			}
+		};
+	}
+
+	/**
+	 * Détecte aussi les mises à jour hors commande pour la sauvegarde automatique.
+	 * @param {object} target Objet modifié.
+	 * @param {PropertyKey} key Clé du champ.
+	 * @param {unknown} next Valeur demandée.
+	 * @returns {void}
+	 */
+	private changing(target: object, key: PropertyKey, next: unknown): void {
+		if (this.muted) return;
+		const before = read(target, key);
+		if (Object.is(before, next)) return;
+		this.writes++;
+		this.capture(target, key);
+		this.attachInserted(next);
+	}
+
+	/**
+	 * Capture la valeur du champ avant écriture.
+	 * @param {object} target Objet modifié.
+	 * @param {PropertyKey} key Clé du champ.
+	 * @returns {void}
+	 */
+	private capture(target: object, key: PropertyKey): void {
+		const frame = this.frames.at(-1);
+		if (!frame || this.muted || frame.changes.get(target)?.has(key)) return;
+		remember(frame.changes, target, key, read(target, key));
+	}
+
+	/**
+	 * Associe explicitement un effet à la commande sans observer le reste de l'objet.
+	 * @param {T} target Objet externe.
+	 * @param {K} key Propriété à restaurer.
+	 * @param {T[K]} value Valeur à appliquer.
+	 * @returns {void}
+	 */
+	assign<T extends object, K extends keyof T>(target: T, key: K, value: T[K]): void {
+		this.capture(target, key);
+		target[key] = value;
+	}
+
+	/**
+	 * Ouvre un geste ou une sous-transaction annulable séparément.
+	 * @param {string} label Libellé de la commande.
+	 * @returns {void}
+	 */
+	begin(label: string): void {
+		this.frames.push({ label, changes: new Map() });
+		if (this.frames.length === 1) this.onChange?.();
+	}
+
+	/** Fusionne les modifications locales dans la transaction parente ou dans l'historique. @returns {void} */
+	commit(): void {
+		const frame = this.frames.pop();
+		if (!frame) return;
+		const parent = this.frames.at(-1);
+		for (const [target, fields] of frame.changes) {
+			for (const [key, before] of fields) {
+				if (Object.is(before, read(target, key))) fields.delete(key);
+				else if (parent) remember(parent.changes, target, key, before);
+			}
+			if (!fields.size) frame.changes.delete(target);
+		}
+		if (parent) {
+			if (parent.pending) this[parent.pending]();
+			return;
+		}
+		if (frame.changes.size) {
+			this.undoStack.push({ ...frame, revision: this.current });
+			if (this.undoStack.length > 100) this.undoStack.shift();
+			this.redoStack.length = 0;
+			this.current = ++this.sequence;
+		}
+		this.onChange?.();
+	}
+
+	/**
+	 * Échange en place valeurs courantes et mémorisées. La longueur est rétablie après les indices.
+	 * @param {Changes} changes Valeurs à échanger.
+	 * @returns {void}
+	 */
+	private swap(changes: Changes): void {
+		if (changes.size) this.writes++;
+		this.ignore(() => {
+			for (const [target, fields] of changes) {
+				const length = Array.isArray(target) ? target.length : undefined;
+				for (const [key, value] of fields) {
+					if (length !== undefined && key === 'length') continue;
+					fields.set(key, read(target, key));
+					if (value === missing) Reflect.deleteProperty(target, key);
+					else Reflect.set(target, key, value);
+				}
+				if (length !== undefined && fields.has('length')) {
+					Reflect.set(target, 'length', fields.get('length'));
+					fields.set('length', length);
+				}
+			}
+		});
+	}
+
+	/** Annule la transaction la plus interne. @returns {void} */
+	cancel(): void {
+		const frame = this.frames.pop();
+		if (frame) this.swap(frame.changes);
+		const parent = this.frames.at(-1);
+		if (parent?.pending) this[parent.pending]();
+		else if (!parent) this.onChange?.();
+	}
+
+	/**
+	 * Exécute une commande atomique.
+	 * @param {string} label Libellé.
+	 * @param {() => T} mutate Mutation.
+	 * @returns {T} Résultat de la commande.
+	 */
+	track<T>(label: string, mutate: () => T): T {
+		this.begin(label);
+		try {
+			const result = mutate();
+			this.commit();
+			return result;
+		} catch (error) {
+			this.cancel();
+			throw error;
+		}
+	}
+
+	/**
+	 * Groupe les mutations d'une même opération asynchrone.
+	 * @param {string} label Libellé.
+	 * @param {() => Promise<T>} mutate Mutation.
+	 * @returns {Promise<T>} Résultat.
+	 */
+	async trackAsync<T>(label: string, mutate: () => Promise<T>): Promise<T> {
+		this.begin(label);
+		const frame = this.frames.at(-1)!;
+		try {
+			const result = await mutate();
+			// Si un geste interne reste ouvert, le terminer avant de clôturer son parent.
+			if (frame === this.frames.at(-1)) this.commit();
+			else frame.pending = 'commit';
+			return result;
+		} catch (error) {
+			if (frame === this.frames.at(-1)) this.cancel();
+			else frame.pending = 'cancel';
+			throw error;
+		}
+	}
+
+	/**
+	 * Suspend l'enregistrement pendant une opération interne.
+	 * @param {() => T} fn Opération.
+	 * @returns {T} Résultat.
+	 */
+	ignore<T>(fn: () => T): T {
+		this.muted++;
+		try {
+			return fn();
+		} finally {
+			this.muted--;
+		}
+	}
+
+	/**
+	 * Suspend l'enregistrement pendant l'initialisation d'une session.
+	 * @param {() => Promise<T>} fn Opération.
+	 * @returns {Promise<T>} Résultat.
+	 */
+	async ignoreAsync<T>(fn: () => Promise<T>): Promise<T> {
+		this.muted++;
+		try {
+			return await fn();
+		} finally {
+			this.muted--;
+		}
+	}
+
+	/**
+	 * Déplace une commande entre les piles.
+	 * @param {Entry[]} from Pile source.
+	 * @param {Entry[]} to Pile destination.
+	 * @returns {boolean} Opération effectuée.
+	 */
+	private move(from: Entry[], to: Entry[]): boolean {
+		if (this.frames.length) return false;
+		const entry = from.pop();
+		if (!entry) return false;
+		this.swap(entry.changes);
+		to.push({ ...entry, revision: this.current });
+		this.current = entry.revision;
+		this.onChange?.();
+		return true;
+	}
+
+	/** @returns {boolean} Commande annulée. */
+	undo(): boolean {
+		return this.move(this.undoStack, this.redoStack);
+	}
+
+	/** @returns {boolean} Commande rétablie. */
+	redo(): boolean {
+		return this.move(this.redoStack, this.undoStack);
+	}
+
+	/** Abandonne les gestes et libère les références retenues. @returns {void} */
+	clear(): void {
+		for (const frame of this.frames) delete frame.pending;
+		while (this.frames.length) this.cancel();
+		this.undoStack.length = 0;
+		this.redoStack.length = 0;
+		this.current = this.saved = ++this.sequence;
+		this.onChange?.();
+	}
+}

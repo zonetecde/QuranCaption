@@ -127,7 +127,19 @@ const home = {
 	migrationInProgress: "Migration in progress... Please don't close this window",
 	importV2toV3: 'This will import all your V2 projects to V3 format',
 	startMigration: 'Start Migration',
-	continue: 'Continue'
+	continue: 'Continue',
+	projectKind: 'Project type',
+	recitation: 'Quran recitation',
+	speech: 'Speech / video',
+	recitationHint: 'Align verses with the recitation.',
+	speechHint: 'Transcribe a talk, class or poem and insert quotes and verses.',
+	projectCategory: 'Category',
+	speechExample: 'Friday sermon',
+	projectsForSpeaker: '{count} project(s) for this speaker',
+	speaker: 'Speaker',
+	searchSpeakers: 'Enter or search speakers...',
+	projectSpeakerPlaceholder: 'Enter project speaker',
+	speakerLabel: 'Speaker:'
 };
 
 export default home;

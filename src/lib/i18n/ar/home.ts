@@ -124,7 +124,19 @@ const home = {
 	migrationInProgress: 'الترحيل قيد التقدم... الرجاء عدم إغلاق هذه النافذة',
 	importV2toV3: 'سيؤدي هذا إلى استيراد كافة مشاريع V2 الخاصة بك إلى تنسيق V3',
 	startMigration: 'ابدأ الهجرة',
-	continue: 'متابعة'
+	continue: 'متابعة',
+	projectKind: 'نوع المشروع',
+	recitation: 'تلاوة القرآن الكريم',
+	speech: 'خطاب أو فيديو',
+	recitationHint: 'زامن الآيات مع التلاوة.',
+	speechHint: 'فرّغ خطابًا أو درسًا أو قصيدة وأدرج اقتباسات وآيات.',
+	projectCategory: 'التصنيف',
+	speechExample: 'خطبة الجمعة',
+	projectsForSpeaker: 'مشاريع {count} لهذا المتحدث',
+	speaker: 'المتحدث',
+	searchSpeakers: 'أدخل أسماء المتحدثين أو ابحث عنهم…',
+	projectSpeakerPlaceholder: 'أدخل متحدث المشروع',
+	speakerLabel: 'المتحدث:'
 } as const;
 
 export default home;

@@ -24,7 +24,8 @@ const status = {
 	subtitlesEditor: 'Subtitles editor',
 	translations: 'Translations',
 	style: 'Style',
-	export: 'Export'
+	export: 'Export',
+	transcription: 'Transcription'
 };
 
 export default status;

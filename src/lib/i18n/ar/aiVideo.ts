@@ -138,7 +138,17 @@ const aiVideo = {
 	trimmingAudio: 'قطع الصوت إلى نطاق الآية ...',
 	loadingTranslation: 'جارٍ تحميل الترجمة...',
 	trimmingWithAI: 'قص الترجمات باستخدام الذكاء الاصطناعي...',
-	finalizingProject: 'الانتهاء من المشروع...'
+	finalizingProject: 'الانتهاء من المشروع...',
+	reasoningMode: 'وضع الاستدلال',
+	reasoningAuto: 'تلقائي — موصى به',
+	reasoningOff: 'إيقاف',
+	reasoningMinimal: 'أدنى',
+	reasoningLow: 'منخفض',
+	reasoningMedium: 'متوسط',
+	reasoningHigh: 'مرتفع',
+	reasoningMaximum: 'أقصى',
+	enableThinking: 'تفعيل التفكير',
+	translationReasoning: 'استدلال الترجمة'
 } as const;
 
 export default aiVideo;

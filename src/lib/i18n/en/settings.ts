@@ -316,7 +316,37 @@ const settings = {
 	pexelsApiKeyHint:
 		'Get your free API key at pexels.com/api. Stored in plain text in settings.json.',
 	pixabayApiKeyHint:
-		'Get your free API key at pixabay.com/api/docs. Stored in plain text in settings.json.'
+		'Get your free API key at pixabay.com/api/docs. Stored in plain text in settings.json.',
+	aiBatches: {
+		total: 'Requests for this run',
+		title: 'AI requests',
+		description:
+			'Choose how much text to send per request. These settings apply to all projects, with or without an API key. Changes are saved automatically.',
+		analysisTitle: 'Correction, references and rearrangement',
+		analysisDescription:
+			'Shared size for transcript correction, reference detection and subtitle rearrangement. Word-based steps use an equivalent word budget.',
+		translationTitle: 'Translation',
+		translationDescription: 'A separate size because translations generate more text.',
+		fewer: 'Fewer requests',
+		more: 'More requests',
+		subtitlesUnit: 'subtitles per request (approx.)',
+		wordsUnit: 'words per request',
+		note: 'Larger batches mean fewer prompts, but very large replies may be incomplete or less precise. Choose a smaller size if this happens. The largest size aims for one request when possible; length limits and passage boundaries may still split the text.',
+		preview: 'Estimated requests',
+		estimate:
+			'Approximate: text length, pauses and protected passages can change the total. Adjust the size in Settings → AI requests.'
+	},
+	transcriptKey: 'Transcription keys',
+	transcriptKeyDescription:
+		'One Groq or ElevenLabs API key is enough to turn audio into subtitles automatically. Choose either provider and follow its steps below. Changes are saved automatically.',
+	groqApiKey: 'Groq API key',
+	elevenLabsApiKey: 'ElevenLabs API key',
+	manualWorkflowHint:
+		'You don’t need an API key if you’re willing to add subtitles to your video manually. However, automatic transcription is faster.',
+	optionalTextAiTitle: 'Next: text AI (optional)',
+	optionalTextAiDescription:
+		'A text AI key enables automatic transcript correction, subtitle rearrangement, reference detection and translation. It is separate from audio transcription and is optional.',
+	configureTextAi: 'Set up text AI'
 };
 
 export default settings;

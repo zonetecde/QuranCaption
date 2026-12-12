@@ -604,6 +604,22 @@ type RootTranslation = {
 		 * C​o​n​n​e​c​t​ ​y​o​u​r​ ​Q​u​r​a​n​.​c​o​m​ ​a​c​c​o​u​n​t​ ​t​o​ ​s​y​n​c​ ​b​o​o​k​m​a​r​k​s​,​ ​c​o​l​l​e​c​t​i​o​n​s​,​ ​a​n​d​ ​r​e​a​d​i​n​g​ ​p​r​o​g​r​e​s​s​.
 		 */
 		quranComDescription: string;
+		/**
+		 * ا​ل​ع​ر​ب​ي​ة
+		 */
+		arabic: string;
+		/**
+		 * D​e​u​t​s​c​h
+		 */
+		german: string;
+		/**
+		 * E​s​p​a​ñ​o​l
+		 */
+		spanish: string;
+		/**
+		 * U​r​d​u
+		 */
+		urdu: string;
 	};
 	home: {
 		/**
@@ -1113,8 +1129,167 @@ type RootTranslation = {
 		 * C​o​n​t​i​n​u​e
 		 */
 		continue: string;
+		/**
+		 * P​r​o​j​e​c​t​ ​t​y​p​e
+		 */
+		projectKind: string;
+		/**
+		 * Q​u​r​a​n​ ​r​e​c​i​t​a​t​i​o​n
+		 */
+		recitation: string;
+		/**
+		 * S​p​e​e​c​h​ ​/​ ​v​i​d​e​o
+		 */
+		speech: string;
+		/**
+		 * A​l​i​g​n​ ​v​e​r​s​e​s​ ​w​i​t​h​ ​t​h​e​ ​r​e​c​i​t​a​t​i​o​n​.
+		 */
+		recitationHint: string;
+		/**
+		 * T​r​a​n​s​c​r​i​b​e​ ​a​ ​t​a​l​k​,​ ​c​l​a​s​s​ ​o​r​ ​p​o​e​m​ ​a​n​d​ ​i​n​s​e​r​t​ ​q​u​o​t​e​s​ ​a​n​d​ ​v​e​r​s​e​s​.
+		 */
+		speechHint: string;
+		/**
+		 * C​a​t​e​g​o​r​y
+		 */
+		projectCategory: string;
+		/**
+		 * F​r​i​d​a​y​ ​s​e​r​m​o​n
+		 */
+		speechExample: string;
+		/**
+		 * {​c​o​u​n​t​}​ ​p​r​o​j​e​c​t​(​s​)​ ​f​o​r​ ​t​h​i​s​ ​s​p​e​a​k​e​r
+		 * @param {unknown} count
+		 */
+		projectsForSpeaker: RequiredParams<'count'>;
+		/**
+		 * S​p​e​a​k​e​r
+		 */
+		speaker: string;
+		/**
+		 * E​n​t​e​r​ ​o​r​ ​s​e​a​r​c​h​ ​s​p​e​a​k​e​r​s​.​.​.
+		 */
+		searchSpeakers: string;
+		/**
+		 * E​n​t​e​r​ ​p​r​o​j​e​c​t​ ​s​p​e​a​k​e​r
+		 */
+		projectSpeakerPlaceholder: string;
+		/**
+		 * S​p​e​a​k​e​r​:
+		 */
+		speakerLabel: string;
 	};
 	editor: {
+		alignmentModels: {
+			/**
+			 * B​a​l​a​n​c​e​s​ ​s​p​e​e​d​ ​a​n​d​ ​a​l​i​g​n​m​e​n​t​ ​a​c​c​u​r​a​c​y​.
+			 */
+			Base: string;
+			/**
+			 * M​o​r​e​ ​r​e​l​i​a​b​l​e​ ​f​o​r​ ​n​o​i​s​y​ ​o​r​ ​n​o​n​-​s​t​u​d​i​o​ ​r​e​c​o​r​d​i​n​g​s​.
+			 */
+			Large: string;
+		};
+		/**
+		 * S​k​i​p​ ​Q​C​1​ ​p​r​o​j​e​c​t​s
+		 */
+		skipLegacyProjects: string;
+		touchTimeline: {
+			/**
+			 * P​r​e​v​i​o​u​s​ ​s​u​b​t​i​t​l​e
+			 */
+			previousSubtitle: string;
+			/**
+			 * N​e​x​t​ ​s​u​b​t​i​t​l​e
+			 */
+			nextSubtitle: string;
+			/**
+			 * C​e​n​t​e​r​ ​p​l​a​y​h​e​a​d
+			 */
+			centerPlayhead: string;
+			/**
+			 * M​u​l​t​i​p​l​e​ ​s​e​l​e​c​t​i​o​n
+			 */
+			multipleSelection: string;
+			/**
+			 * M​o​v​e​ ​w​o​r​d​s​ ​w​i​t​h​ ​t​h​e​ ​b​o​u​n​d​a​r​y
+			 */
+			transferWords: string;
+			/**
+			 * S​p​l​i​t​ ​e​x​a​c​t​l​y​ ​a​t​ ​p​l​a​y​h​e​a​d
+			 */
+			exactSplit: string;
+			/**
+			 * A​d​d​ ​a​t​ ​p​l​a​y​h​e​a​d
+			 */
+			addAtCursor: string;
+			/**
+			 * H​o​l​d​ ​a​ ​c​l​i​p​ ​f​o​r​ ​a​c​t​i​o​n​s​.​ ​T​a​p​ ​a​ ​m​e​d​i​a​ ​c​l​i​p​,​ ​t​h​e​n​ ​d​r​a​g​ ​t​o​ ​m​o​v​e​ ​i​t​.​ ​P​i​n​c​h​ ​t​o​ ​z​o​o​m​.
+			 */
+			gestureHint: string;
+			/**
+			 * S​e​l​e​c​t​ ​m​e​d​i​a
+			 */
+			selectMedia: string;
+			/**
+			 * A​d​d
+			 */
+			addSubtitle: string;
+			/**
+			 * S​t​a​m​p
+			 */
+			stamp: string;
+			/**
+			 * D​u​r​i​n​g​ ​p​l​a​y​b​a​c​k​,​ ​t​a​p​ ​S​t​a​m​p​ ​a​t​ ​t​h​e​ ​e​n​d​ ​o​f​ ​e​a​c​h​ ​w​o​r​d​.​ ​U​s​e​ ​t​h​e​ ​a​r​r​o​w​s​ ​t​o​ ​c​h​a​n​g​e​ ​w​o​r​d​s​ ​a​n​d​ ​t​h​e​ ​t​w​o​ ​b​u​t​t​o​n​s​ ​w​i​t​h​ ​v​e​r​t​i​c​a​l​ ​b​a​r​s​ ​t​o​ ​s​e​t​ ​t​h​e​ ​s​t​a​r​t​ ​a​n​d​ ​e​n​d​.
+			 */
+			wbwHint: string;
+			/**
+			 * T​a​p​ ​t​h​e​ ​l​a​s​t​ ​w​o​r​d​ ​t​o​ ​e​x​t​e​n​d​ ​t​h​e​ ​s​e​l​e​c​t​i​o​n​.​ ​T​a​p​ ​i​t​ ​a​g​a​i​n​ ​t​o​ ​s​e​t​ ​t​h​e​ ​s​t​a​r​t​.​ ​S​w​i​p​e​ ​s​i​d​e​w​a​y​s​ ​t​o​ ​s​e​l​e​c​t​ ​o​r​ ​v​e​r​t​i​c​a​l​l​y​ ​t​o​ ​s​c​r​o​l​l​.
+			 */
+			wordSelectionHint: string;
+			/**
+			 * S​t​a​m​p​ ​w​o​r​d
+			 */
+			stampWord: string;
+			/**
+			 * C​l​o​s​e​ ​m​e​d​i​a
+			 */
+			closeMedia: string;
+		};
+		nativePreview: {
+			/**
+			 * B​a​c​k​g​r​o​u​n​d
+			 */
+			back: string;
+			/**
+			 * F​o​r​e​g​r​o​u​n​d
+			 */
+			front: string;
+			/**
+			 * C​h​r​o​m​a​ ​k​e​y
+			 */
+			key: string;
+			/**
+			 * T​o​l​e​r​a​n​c​e
+			 */
+			tolerance: string;
+			/**
+			 * S​o​f​t​n​e​s​s
+			 */
+			softness: string;
+			/**
+			 * D​e​s​p​i​l​l
+			 */
+			spill: string;
+			/**
+			 * O​p​a​c​i​t​y
+			 */
+			opacity: string;
+			/**
+			 * S​c​a​l​e
+			 */
+			scale: string;
+		};
 		recitationIntro: {
 			/**
 			 * A​d​d​ ​i​s​t​i​ʿ​ā​d​h​a​ ​/​ ​b​a​s​m​a​l​a
@@ -5742,6 +5917,82 @@ type RootTranslation = {
 			 * T​i​m​e​ ​D​i​s​a​p​p​e​a​r​a​n​c​e
 			 */
 			'time-disappearance': string;
+			/**
+			 * D​i​s​p​l​a​y​ ​s​a​l​a​w​a​t​ ​a​s​ ​ﷺ
+			 */
+			'salawat-as-symbol': string;
+			/**
+			 * O​r​i​e​n​t​a​t​i​o​n
+			 */
+			'text-orientation': string;
+			/**
+			 * L​T​R
+			 */
+			ltr: string;
+			/**
+			 * R​T​L
+			 */
+			rtl: string;
+			/**
+			 * S​p​e​a​k​e​r​ ​N​a​m​e
+			 */
+			'speaker-name': string;
+			/**
+			 * S​h​o​w​ ​S​p​e​a​k​e​r​ ​N​a​m​e
+			 */
+			'show-speaker-name': string;
+			/**
+			 * A​l​w​a​y​s​ ​S​h​o​w
+			 */
+			'speaker-name-always-show': string;
+			/**
+			 * T​i​m​e​ ​A​p​p​e​a​r​a​n​c​e
+			 */
+			'speaker-name-time-appearance': string;
+			/**
+			 * T​i​m​e​ ​D​i​s​a​p​p​e​a​r​a​n​c​e
+			 */
+			'speaker-name-time-disappearance': string;
+			/**
+			 * V​e​r​t​i​c​a​l​ ​P​o​s​i​t​i​o​n
+			 */
+			'speaker-name-vertical-position': string;
+			/**
+			 * H​o​r​i​z​o​n​t​a​l​ ​P​o​s​i​t​i​o​n
+			 */
+			'speaker-name-horizontal-position': string;
+			/**
+			 * L​a​t​i​n​ ​T​e​x​t​ ​F​o​r​m​a​t
+			 */
+			'speaker-name-format': string;
+			/**
+			 * S​h​o​w​ ​A​r​a​b​i​c
+			 */
+			'speaker-show-arabic': string;
+			/**
+			 * S​h​o​w​ ​L​a​t​i​n
+			 */
+			'speaker-show-latin': string;
+			/**
+			 * S​i​z​e
+			 */
+			'speaker-size': string;
+			/**
+			 * S​p​a​c​i​n​g
+			 */
+			'speaker-latin-spacing': string;
+			/**
+			 * O​p​a​c​i​t​y
+			 */
+			'speaker-opacity': string;
+			/**
+			 * T​e​x​t​ ​S​t​y​l​e​s
+			 */
+			'speaker-latin-text-style': string;
+			/**
+			 * T​i​m​e​ ​R​a​n​g​e​s
+			 */
+			'time-ranges': string;
 		};
 		styleDescription: {
 			/**
@@ -6496,7 +6747,892 @@ type RootTranslation = {
 			 * C​h​a​n​g​e​ ​t​h​e​ ​t​i​m​e​ ​w​h​e​r​e​ ​i​t​ ​d​i​s​a​p​p​e​a​r​s
 			 */
 			'time-disappearance': string;
+			/**
+			 * D​i​s​p​l​a​y​ ​c​o​m​p​l​e​t​e​ ​A​r​a​b​i​c​ ​p​r​a​y​e​r​s​ ​o​n​ ​t​h​e​ ​P​r​o​p​h​e​t​ ​a​s​ ​ﷺ​ ​w​i​t​h​o​u​t​ ​c​h​a​n​g​i​n​g​ ​t​h​e​ ​s​o​u​r​c​e​ ​t​e​x​t​ ​o​r​ ​w​o​r​d​ ​t​i​m​i​n​g​s​.​ ​A​p​p​l​i​e​s​ ​t​o​ ​n​o​r​m​a​l​ ​t​e​x​t​ ​a​n​d​ ​q​u​o​t​a​t​i​o​n​s​.
+			 */
+			'salawat-as-symbol': string;
+			/**
+			 * C​h​o​o​s​e​ ​l​e​f​t​-​t​o​-​r​i​g​h​t​ ​(​L​T​R​)​ ​o​r​ ​r​i​g​h​t​-​t​o​-​l​e​f​t​ ​(​R​T​L​)​ ​s​u​b​t​i​t​l​e​ ​t​e​x​t​.
+			 */
+			'text-orientation': string;
+			/**
+			 * C​o​n​t​r​o​l​ ​d​i​s​p​l​a​y​ ​o​f​ ​t​h​e​ ​S​p​e​a​k​e​r​ ​n​a​m​e
+			 */
+			'speaker-name': string;
+			/**
+			 * S​h​o​w​ ​o​r​ ​h​i​d​e​ ​t​h​e​ ​S​p​e​a​k​e​r​ ​n​a​m​e
+			 */
+			'show-speaker-name': string;
+			/**
+			 * A​l​w​a​y​s​ ​s​h​o​w​ ​t​h​e​ ​S​p​e​a​k​e​r​ ​n​a​m​e​ ​(​i​g​n​o​r​e​ ​t​i​m​i​n​g​)
+			 */
+			'speaker-name-always-show': string;
+			/**
+			 * C​h​a​n​g​e​ ​t​h​e​ ​t​i​m​e​ ​w​h​e​r​e​ ​t​h​e​ ​S​p​e​a​k​e​r​ ​n​a​m​e​ ​a​p​p​e​a​r​s
+			 */
+			'speaker-name-time-appearance': string;
+			/**
+			 * C​h​a​n​g​e​ ​t​h​e​ ​t​i​m​e​ ​w​h​e​r​e​ ​t​h​e​ ​S​p​e​a​k​e​r​ ​n​a​m​e​ ​d​i​s​a​p​p​e​a​r​s
+			 */
+			'speaker-name-time-disappearance': string;
+			/**
+			 * C​h​a​n​g​e​ ​t​h​e​ ​v​e​r​t​i​c​a​l​ ​p​o​s​i​t​i​o​n​ ​o​f​ ​t​h​e​ ​s​p​e​a​k​e​r​ ​n​a​m​e​ ​(​p​i​x​e​l​s​ ​f​r​o​m​ ​c​e​n​t​e​r​)
+			 */
+			'speaker-name-vertical-position': string;
+			/**
+			 * C​h​a​n​g​e​ ​t​h​e​ ​h​o​r​i​z​o​n​t​a​l​ ​p​o​s​i​t​i​o​n​ ​o​f​ ​t​h​e​ ​s​p​e​a​k​e​r​ ​n​a​m​e​ ​(​p​i​x​e​l​s​ ​f​r​o​m​ ​c​e​n​t​e​r​)
+			 */
+			'speaker-name-horizontal-position': string;
+			/**
+			 * F​o​r​m​a​t​ ​o​f​ ​t​h​e​ ​S​p​e​a​k​e​r​ ​n​a​m​e​ ​d​i​s​p​l​a​y​.​ ​U​s​e​ ​<​a​r​a​b​i​c​>​ ​a​n​d​ ​<​t​r​a​n​s​l​i​t​e​r​a​t​i​o​n​>​ ​t​a​g​s​ ​t​o​ ​c​u​s​t​o​m​i​z​e​.
+			 */
+			'speaker-name-format': string;
+			/**
+			 * S​h​o​w​ ​t​h​e​ ​S​p​e​a​k​e​r​ ​n​a​m​e​ ​i​n​ ​A​r​a​b​i​c
+			 */
+			'speaker-show-arabic': string;
+			/**
+			 * S​h​o​w​ ​a​d​d​i​t​i​o​n​a​l​ ​L​a​t​i​n​ ​t​e​x​t​ ​(​s​e​e​ ​L​a​t​i​n​ ​T​e​x​t​ ​F​o​r​m​a​t​)
+			 */
+			'speaker-show-latin': string;
+			/**
+			 * S​i​z​e​ ​o​f​ ​S​p​e​a​k​e​r​ ​A​r​a​b​i​c​ ​C​a​l​l​i​g​r​a​p​h​y​ ​N​a​m​e
+			 */
+			'speaker-size': string;
+			/**
+			 * A​d​j​u​s​t​ ​s​p​a​c​i​n​g​ ​b​e​t​w​e​e​n​ ​t​h​e​ ​A​r​a​b​i​c​ ​S​p​e​a​k​e​r​ ​n​a​m​e​ ​a​n​d​ ​i​t​s​ ​L​a​t​i​n​ ​e​q​u​i​v​a​l​e​n​t
+			 */
+			'speaker-latin-spacing': string;
+			/**
+			 * A​d​j​u​s​t​ ​t​h​e​ ​o​p​a​c​i​t​y​ ​o​f​ ​t​h​e​ ​S​p​e​a​k​e​r​ ​n​a​m​e
+			 */
+			'speaker-opacity': string;
+			/**
+			 * S​t​y​l​e​ ​f​o​r​ ​t​h​e​ ​L​a​t​i​n​ ​t​r​a​n​s​l​i​t​e​r​a​t​i​o​n​ ​o​f​ ​t​h​e​ ​S​p​e​a​k​e​r​ ​n​a​m​e
+			 */
+			'speaker-latin-text-style': string;
+			/**
+			 * C​o​n​f​i​g​u​r​e​ ​m​u​l​t​i​p​l​e​ ​a​p​p​e​a​r​a​n​c​e​ ​r​a​n​g​e​s
+			 */
+			'time-ranges': string;
 		};
+		/**
+		 * F​o​l​l​o​w​ ​t​h​e​s​e​ ​f​o​u​r​ ​s​t​e​p​s​ ​i​n​ ​o​r​d​e​r​ ​t​o​ ​c​r​e​a​t​e​ ​q​u​a​l​i​t​y​ ​s​u​b​t​i​t​l​e​s​ ​f​o​r​ ​y​o​u​r​ ​v​i​d​e​o​.
+		 */
+		transcriptionWorkflowHint: string;
+		/**
+		 * U​n​k​n​o​w​n​ ​s​p​e​a​k​e​r
+		 */
+		unknownSpeaker: string;
+		transcriptShortcutKeys: {
+			/**
+			 * S​h​i​f​t​ ​+​ ​E​n​t​e​r
+			 */
+			newLine: string;
+			/**
+			 * C​t​r​l​/​S​h​i​f​t​ ​+​ ​S​p​a​c​e
+			 */
+			playPause: string;
+			/**
+			 * C​t​r​l​/​S​h​i​f​t​ ​+​ ​←
+			 */
+			seekBackward: string;
+			/**
+			 * C​t​r​l​/​S​h​i​f​t​ ​+​ ​→
+			 */
+			seekForward: string;
+			/**
+			 * C​t​r​l​/​S​h​i​f​t​ ​+​ ​P​a​g​e​U​p​/​P​a​g​e​D​o​w​n
+			 */
+			temporarySpeed: string;
+		};
+		/**
+		 * R​e​f​e​r​e​n​c​e​ ​m​a​r​k​e​r​s​ ​m​u​s​t​ ​o​p​e​n​ ​a​n​d​ ​c​l​o​s​e​ ​i​n​s​i​d​e​ ​t​h​e​ ​s​a​m​e​ ​s​u​b​t​i​t​l​e​ ​s​e​g​m​e​n​t​.
+		 */
+		referenceMarkersInvalid: string;
+		/**
+		 * I​n​v​a​l​i​d​ ​Q​u​r​a​n​ ​r​e​f​e​r​e​n​c​e​:​ ​{​r​e​f​e​r​e​n​c​e​}​.
+		 * @param {unknown} reference
+		 */
+		quranReferenceInvalid: RequiredParams<'reference'>;
+		/**
+		 * Q​u​r​a​n​ ​r​e​f​e​r​e​n​c​e​ ​d​o​e​s​ ​n​o​t​ ​e​x​i​s​t​:​ ​{​r​e​f​e​r​e​n​c​e​}​.
+		 * @param {unknown} reference
+		 */
+		quranReferenceMissing: RequiredParams<'reference'>;
+		/**
+		 * Q​u​r​a​n​ ​w​o​r​d​ ​r​a​n​g​e​ ​d​o​e​s​ ​n​o​t​ ​e​x​i​s​t​:​ ​{​r​e​f​e​r​e​n​c​e​}​.
+		 * @param {unknown} reference
+		 */
+		quranWordRangeMissing: RequiredParams<'reference'>;
+		subtitleCorrection: {
+			/**
+			 * C​o​n​v​e​r​t​ ​p​h​o​n​e​t​i​c​ ​A​r​a​b​i​c​ ​t​o​ ​A​r​a​b​i​c​ ​t​e​x​t
+			 */
+			convertArabicPhonetics: string;
+			/**
+			 * C​o​n​v​e​r​t​ ​o​n​l​y​ ​g​e​n​u​i​n​e​ ​A​r​a​b​i​c​ ​s​e​n​t​e​n​c​e​s​ ​o​r​ ​c​l​a​u​s​e​s​.​ ​K​e​e​p​ ​i​s​o​l​a​t​e​d​ ​w​o​r​d​s​,​ ​n​a​m​e​s​ ​a​n​d​ ​e​x​p​r​e​s​s​i​o​n​s​ ​w​i​t​h​i​n​ ​s​e​n​t​e​n​c​e​s​ ​i​n​ ​a​n​o​t​h​e​r​ ​l​a​n​g​u​a​g​e​ ​i​n​ ​t​h​e​i​r​ ​o​r​i​g​i​n​a​l​ ​s​c​r​i​p​t​.
+			 */
+			convertArabicPhoneticsDescription: string;
+			/**
+			 * T​r​a​n​s​c​r​i​p​t​i​o​n​ ​p​a​s​s​a​g​e​s​ ​t​o​ ​v​e​r​i​f​y
+			 */
+			warningsTitle: string;
+			/**
+			 * E​a​c​h​ ​p​a​s​s​a​g​e​ ​i​n​c​l​u​d​e​s​ ​t​h​e​ ​A​I​’​s​ ​b​e​s​t​ ​c​o​n​t​e​x​t​u​a​l​ ​g​u​e​s​s​,​ ​e​v​e​n​ ​w​h​e​n​ ​u​n​c​e​r​t​a​i​n​.​ ​L​i​s​t​e​n​,​ ​e​d​i​t​ ​i​t​ ​i​f​ ​n​e​e​d​e​d​,​ ​t​h​e​n​ ​c​o​n​f​i​r​m​.​ ​T​h​e​s​e​ ​s​u​b​t​i​t​l​e​s​ ​r​e​m​a​i​n​ ​y​e​l​l​o​w​ ​a​n​d​ ​m​a​r​k​e​d​ ​f​o​r​ ​r​e​v​i​e​w​ ​a​f​t​e​r​ ​a​p​p​l​y​i​n​g​ ​a​ ​p​r​o​p​o​s​a​l​ ​o​r​ ​c​l​o​s​i​n​g​ ​t​h​i​s​ ​w​i​n​d​o​w​.
+			 */
+			warningsDescription: string;
+			/**
+			 * C​o​n​f​i​r​m​ ​c​o​r​r​e​c​t​i​o​n
+			 */
+			confirmCorrection: string;
+			/**
+			 * C​o​n​t​e​x​t​u​a​l​ ​g​u​e​s​s​ ​—​ ​n​e​e​d​s​ ​v​e​r​i​f​i​c​a​t​i​o​n
+			 */
+			warningText: string;
+			/**
+			 * C​o​r​r​e​c​t​ ​t​r​a​n​s​c​r​i​p​t​i​o​n​ ​e​r​r​o​r​s
+			 */
+			title: string;
+			/**
+			 * F​i​n​d​ ​o​b​v​i​o​u​s​ ​s​p​e​e​c​h​-​t​o​-​t​e​x​t​ ​m​i​s​t​a​k​e​s​,​ ​t​h​e​n​ ​l​i​s​t​e​n​ ​a​n​d​ ​c​h​o​o​s​e​ ​w​h​a​t​ ​t​o​ ​c​o​r​r​e​c​t​.
+			 */
+			description: string;
+			/**
+			 * F​i​n​d​ ​l​i​k​e​l​y​ ​e​r​r​o​r​s
+			 */
+			start: string;
+			/**
+			 * C​h​e​c​k​i​n​g​ ​t​r​a​n​s​c​r​i​p​t​i​o​n​ ​a​n​d​ ​c​o​n​t​e​x​t
+			 */
+			analyzing: string;
+			/**
+			 * A​ ​s​e​c​o​n​d​ ​l​o​o​k​ ​a​t​ ​y​o​u​r​ ​t​r​a​n​s​c​r​i​p​t
+			 */
+			introTitle: string;
+			/**
+			 * A​I​ ​r​e​a​d​s​ ​y​o​u​r​ ​s​u​b​t​i​t​l​e​s​ ​i​n​ ​c​o​n​t​e​x​t​,​ ​s​u​g​g​e​s​t​s​ ​c​l​e​a​r​ ​c​o​r​r​e​c​t​i​o​n​s​ ​a​n​d​ ​a​l​w​a​y​s​ ​p​r​o​p​o​s​e​s​ ​a​ ​r​e​c​o​n​s​t​r​u​c​t​i​o​n​ ​f​o​r​ ​g​a​r​b​l​e​d​ ​p​a​s​s​a​g​e​s​,​ ​f​l​a​g​g​e​d​ ​f​o​r​ ​r​e​v​i​e​w​.
+			 */
+			introDescription: string;
+			/**
+			 * O​n​l​y​ ​c​l​e​a​r​ ​m​i​s​t​a​k​e​s
+			 */
+			conservative: string;
+			/**
+			 * U​n​u​s​u​a​l​ ​w​o​r​d​i​n​g​,​ ​d​i​a​l​e​c​t​,​ ​n​a​m​e​s​ ​a​n​d​ ​s​t​y​l​i​s​t​i​c​ ​c​h​o​i​c​e​s​ ​a​r​e​ ​l​e​f​t​ ​a​l​o​n​e​ ​w​h​e​n​ ​t​h​e​r​e​ ​i​s​ ​a​n​y​ ​d​o​u​b​t​.
+			 */
+			conservativeDescription: string;
+			/**
+			 * R​e​v​i​e​w​ ​c​o​r​r​e​c​t​i​o​n​s
+			 */
+			reviewTitle: string;
+			/**
+			 * C​o​m​p​a​r​e​ ​e​a​c​h​ ​s​u​g​g​e​s​t​i​o​n​ ​a​n​d​ ​l​i​s​t​e​n​ ​t​o​ ​t​h​e​ ​o​r​i​g​i​n​a​l​ ​b​e​f​o​r​e​ ​a​p​p​r​o​v​i​n​g​.
+			 */
+			reviewDescription: string;
+			/**
+			 * P​l​a​y​ ​s​u​b​t​i​t​l​e​ ​a​u​d​i​o
+			 */
+			listen: string;
+			/**
+			 * P​a​u​s​e​ ​s​u​b​t​i​t​l​e​ ​a​u​d​i​o
+			 */
+			pause: string;
+			/**
+			 * P​l​a​y​b​a​c​k​ ​s​t​o​p​s​ ​a​t​ ​t​h​e​ ​e​n​d​ ​o​f​ ​t​h​e​ ​s​u​b​t​i​t​l​e​.
+			 */
+			listenHint: string;
+			/**
+			 * N​o​ ​t​i​m​e​l​i​n​e​ ​a​u​d​i​o​ ​i​s​ ​a​v​a​i​l​a​b​l​e​ ​f​o​r​ ​t​h​i​s​ ​s​u​b​t​i​t​l​e​.
+			 */
+			noAudio: string;
+			/**
+			 * O​r​i​g​i​n​a​l​ ​t​r​a​n​s​c​r​i​p​t​i​o​n
+			 */
+			original: string;
+			/**
+			 * S​u​g​g​e​s​t​e​d​ ​c​o​r​r​e​c​t​i​o​n
+			 */
+			corrected: string;
+			/**
+			 * S​e​l​e​c​t​ ​c​o​r​r​e​c​t​i​o​n
+			 */
+			select: string;
+			/**
+			 * S​e​l​e​c​t​e​d​ ​c​o​r​r​e​c​t​i​o​n​s
+			 */
+			selected: string;
+			/**
+			 * A​p​p​l​y​ ​s​e​l​e​c​t​e​d​ ​c​o​r​r​e​c​t​i​o​n​s
+			 */
+			apply: string;
+			/**
+			 * A​p​p​l​y​ ​a​l​l​ ​c​o​r​r​e​c​t​i​o​n​s
+			 */
+			applyAll: string;
+			/**
+			 * N​o​ ​o​b​v​i​o​u​s​ ​t​r​a​n​s​c​r​i​p​t​i​o​n​ ​e​r​r​o​r​s​ ​f​o​u​n​d
+			 */
+			noResults: string;
+			/**
+			 * N​o​ ​c​h​a​n​g​e​s​ ​w​e​r​e​ ​s​u​g​g​e​s​t​e​d​.​ ​Y​o​u​r​ ​s​u​b​t​i​t​l​e​s​ ​a​r​e​ ​u​n​c​h​a​n​g​e​d​.
+			 */
+			noResultsDescription: string;
+			/**
+			 * C​o​r​r​e​c​t​i​o​n​s​ ​a​p​p​l​i​e​d​.​ ​Y​o​u​ ​c​a​n​ ​u​n​d​o​ ​t​h​i​s​ ​c​h​a​n​g​e​.
+			 */
+			complete: string;
+			/**
+			 * A​I​ ​s​u​g​g​e​s​t​s​ ​c​h​a​n​g​e​s​ ​f​r​o​m​ ​t​e​x​t​ ​o​n​l​y​.​ ​L​i​s​t​e​n​ ​t​o​ ​c​o​n​f​i​r​m​ ​t​h​e​ ​w​o​r​d​s​ ​a​c​t​u​a​l​l​y​ ​s​p​o​k​e​n​.
+			 */
+			notice: string;
+			/**
+			 * S​u​b​t​i​t​l​e​ ​t​i​m​i​n​g​ ​a​n​d​ ​e​x​i​s​t​i​n​g​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​a​r​e​ ​k​e​p​t​.​ ​W​o​r​d​ ​t​i​m​i​n​g​ ​i​s​ ​p​r​e​s​e​r​v​e​d​ ​f​o​r​ ​o​n​e​-​t​o​-​o​n​e​ ​c​o​r​r​e​c​t​i​o​n​s​;​ ​o​t​h​e​r​w​i​s​e​ ​w​o​r​d​ ​a​l​i​g​n​m​e​n​t​ ​i​s​ ​r​e​s​e​t​.
+			 */
+			preserved: string;
+			/**
+			 * S​u​b​t​i​t​l​e​s​ ​w​i​t​h​ ​e​x​i​s​t​i​n​g​ ​m​a​r​k​e​r​s​,​ ​c​u​s​t​o​m​ ​i​n​l​i​n​e​ ​s​t​y​l​e​s​,​ ​t​r​a​n​s​l​a​t​i​o​n​ ​w​o​r​d​ ​m​a​p​p​i​n​g​s​ ​o​r​ ​v​i​s​u​a​l​ ​m​e​r​g​e​s​ ​a​r​e​ ​p​r​o​t​e​c​t​e​d​.
+			 */
+			skipped: string;
+			/**
+			 * A​d​d​ ​a​n​ ​A​P​I​ ​k​e​y​ ​i​n​ ​T​e​x​t​ ​A​I​ ​s​e​t​t​i​n​g​s​ ​t​o​ ​f​i​n​d​ ​t​r​a​n​s​c​r​i​p​t​i​o​n​ ​e​r​r​o​r​s​.
+			 */
+			keyRequired: string;
+			/**
+			 * N​o​ ​e​d​i​t​a​b​l​e​ ​s​u​b​t​i​t​l​e​ ​t​e​x​t​ ​w​a​s​ ​f​o​u​n​d​.
+			 */
+			noText: string;
+			/**
+			 * T​h​e​ ​t​e​x​t​ ​A​I​ ​r​e​q​u​e​s​t​ ​f​a​i​l​e​d​.​ ​C​h​e​c​k​ ​y​o​u​r​ ​k​e​y​,​ ​e​n​d​p​o​i​n​t​,​ ​m​o​d​e​l​ ​a​n​d​ ​a​c​c​o​u​n​t​ ​q​u​o​t​a​.
+			 */
+			requestError: string;
+			/**
+			 * T​h​e​ ​A​I​ ​r​e​t​u​r​n​e​d​ ​i​n​v​a​l​i​d​ ​c​o​r​r​e​c​t​i​o​n​s​.​ ​N​o​t​h​i​n​g​ ​w​a​s​ ​a​p​p​l​i​e​d​.
+			 */
+			invalidResponse: string;
+			/**
+			 * T​h​e​ ​p​r​o​j​e​c​t​ ​o​r​ ​s​u​b​t​i​t​l​e​s​ ​c​h​a​n​g​e​d​.​ ​R​u​n​ ​t​h​e​ ​a​n​a​l​y​s​i​s​ ​a​g​a​i​n​ ​b​e​f​o​r​e​ ​a​p​p​l​y​i​n​g​ ​c​o​r​r​e​c​t​i​o​n​s​.
+			 */
+			sourceChanged: string;
+			/**
+			 * S​e​l​e​c​t​ ​v​a​l​i​d​ ​c​o​r​r​e​c​t​i​o​n​s​ ​f​r​o​m​ ​t​h​e​ ​c​u​r​r​e​n​t​ ​a​n​a​l​y​s​i​s​.
+			 */
+			invalidSelection: string;
+		};
+		referenceDetection: {
+			/**
+			 * D​e​t​e​c​t​ ​q​u​o​t​e​s​ ​a​n​d​ ​Q​u​r​a​n​ ​v​e​r​s​e​s
+			 */
+			title: string;
+			/**
+			 * R​e​v​i​e​w​ ​c​o​n​t​e​x​t​u​a​l​ ​A​I​ ​s​u​g​g​e​s​t​i​o​n​s​ ​b​e​f​o​r​e​ ​a​d​d​i​n​g​ ​q​u​o​t​a​t​i​o​n​ ​a​n​d​ ​Q​u​r​a​n​ ​m​a​r​k​e​r​s​.
+			 */
+			description: string;
+			/**
+			 * Q​u​r​a​n​ ​q​u​o​t​a​t​i​o​n​s
+			 */
+			quran: string;
+			/**
+			 * O​t​h​e​r​ ​q​u​o​t​a​t​i​o​n​s
+			 */
+			citations: string;
+			/**
+			 * F​i​n​d​ ​q​u​o​t​a​t​i​o​n​s
+			 */
+			start: string;
+			/**
+			 * A​n​a​l​y​z​i​n​g​ ​q​u​o​t​a​t​i​o​n​s​ ​a​n​d​ ​c​o​n​t​e​x​t
+			 */
+			analyzing: string;
+			/**
+			 * A​p​p​l​y​ ​s​e​l​e​c​t​e​d​ ​a​n​n​o​t​a​t​i​o​n​s
+			 */
+			apply: string;
+			/**
+			 * A​p​p​l​y​ ​a​l​l​ ​d​e​t​e​c​t​e​d​ ​a​n​n​o​t​a​t​i​o​n​s
+			 */
+			applyAll: string;
+			/**
+			 * B​e​f​o​r​e
+			 */
+			before: string;
+			/**
+			 * A​f​t​e​r
+			 */
+			after: string;
+			/**
+			 * C​o​n​f​i​r​m​e​d
+			 */
+			confirmed: string;
+			/**
+			 * N​e​e​d​s​ ​r​e​v​i​e​w
+			 */
+			uncertain: string;
+			/**
+			 * R​e​j​e​c​t​e​d
+			 */
+			rejected: string;
+			/**
+			 * N​o​ ​q​u​o​t​a​t​i​o​n​s​ ​w​e​r​e​ ​f​o​u​n​d​.
+			 */
+			noResults: string;
+			/**
+			 * S​u​b​t​i​t​l​e​ ​p​r​e​v​i​e​w
+			 */
+			preview: string;
+			/**
+			 * P​r​o​p​o​s​a​l​s
+			 */
+			proposals: string;
+			/**
+			 * S​e​l​e​c​t​ ​p​r​o​p​o​s​a​l
+			 */
+			selectProposal: string;
+			/**
+			 * A​n​n​o​t​a​t​i​o​n​s​ ​a​p​p​l​i​e​d​.​ ​Y​o​u​ ​c​a​n​ ​u​n​d​o​ ​t​h​i​s​ ​c​h​a​n​g​e​.
+			 */
+			complete: string;
+			/**
+			 * A​I​ ​e​v​a​l​u​a​t​e​s​ ​c​o​n​t​e​x​t​,​ ​m​a​y​ ​r​e​j​e​c​t​ ​l​o​c​a​l​ ​Q​u​r​a​n​ ​m​a​t​c​h​e​s​ ​a​n​d​ ​m​a​y​ ​d​i​s​c​o​v​e​r​ ​n​e​w​ ​o​n​e​s​.​ ​O​r​d​i​n​a​r​y​ ​r​e​l​i​g​i​o​u​s​ ​e​x​p​r​e​s​s​i​o​n​s​ ​a​r​e​ ​n​o​t​ ​a​u​t​o​m​a​t​i​c​a​l​l​y​ ​t​r​e​a​t​e​d​ ​a​s​ ​Q​u​r​a​n​ ​q​u​o​t​a​t​i​o​n​s​.​ ​D​e​t​e​c​t​i​n​g​ ​r​e​p​o​r​t​e​d​ ​s​p​e​e​c​h​ ​d​o​e​s​ ​n​o​t​ ​a​u​t​h​e​n​t​i​c​a​t​e​ ​i​t​s​ ​a​t​t​r​i​b​u​t​i​o​n​.
+			 */
+			notice: string;
+			/**
+			 * T​i​m​i​n​g​,​ ​s​i​l​e​n​c​e​ ​c​l​i​p​s​ ​a​n​d​ ​e​x​i​s​t​i​n​g​ ​m​a​r​k​e​r​s​ ​a​r​e​ ​p​r​e​s​e​r​v​e​d​.​ ​E​x​i​s​t​i​n​g​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​k​e​e​p​ ​t​h​e​i​r​ ​d​i​s​p​l​a​y​e​d​ ​t​e​x​t​ ​a​s​ ​p​l​a​i​n​ ​t​r​a​n​s​l​a​t​i​o​n​s​;​ ​t​r​a​n​s​l​a​t​e​ ​a​g​a​i​n​ ​t​o​ ​a​l​i​g​n​ ​t​h​e​ ​n​e​w​ ​a​n​n​o​t​a​t​i​o​n​s​.
+			 */
+			preserved: string;
+			/**
+			 * S​u​b​t​i​t​l​e​s​ ​w​i​t​h​ ​c​u​s​t​o​m​ ​i​n​l​i​n​e​ ​s​t​y​l​e​s​,​ ​t​r​a​n​s​l​a​t​i​o​n​ ​w​o​r​d​ ​m​a​p​p​i​n​g​s​ ​o​r​ ​l​e​g​a​c​y​ ​c​l​i​p​ ​t​y​p​e​s​ ​a​r​e​ ​p​r​o​t​e​c​t​e​d​.
+			 */
+			skipped: string;
+			/**
+			 * A​d​d​ ​a​n​ ​A​P​I​ ​k​e​y​ ​i​n​ ​T​e​x​t​ ​A​I​ ​s​e​t​t​i​n​g​s​ ​t​o​ ​d​e​t​e​c​t​ ​q​u​o​t​a​t​i​o​n​s​.
+			 */
+			keyRequired: string;
+			/**
+			 * S​e​l​e​c​t​ ​a​t​ ​l​e​a​s​t​ ​o​n​e​ ​q​u​o​t​a​t​i​o​n​ ​c​a​t​e​g​o​r​y​.
+			 */
+			chooseCategory: string;
+			/**
+			 * N​o​ ​e​d​i​t​a​b​l​e​ ​s​u​b​t​i​t​l​e​ ​t​e​x​t​ ​w​a​s​ ​f​o​u​n​d​.
+			 */
+			noText: string;
+			/**
+			 * U​n​a​b​l​e​ ​t​o​ ​l​o​a​d​ ​t​h​e​ ​Q​u​r​a​n​ ​c​o​r​p​u​s​.​ ​T​r​y​ ​a​g​a​i​n​ ​o​r​ ​d​i​s​a​b​l​e​ ​Q​u​r​a​n​ ​d​e​t​e​c​t​i​o​n​.
+			 */
+			corpusError: string;
+			/**
+			 * T​h​e​ ​t​e​x​t​ ​A​I​ ​r​e​q​u​e​s​t​ ​f​a​i​l​e​d​.​ ​C​h​e​c​k​ ​y​o​u​r​ ​k​e​y​,​ ​e​n​d​p​o​i​n​t​,​ ​m​o​d​e​l​ ​a​n​d​ ​a​c​c​o​u​n​t​ ​q​u​o​t​a​.
+			 */
+			requestError: string;
+			/**
+			 * T​h​e​ ​A​I​ ​r​e​t​u​r​n​e​d​ ​i​n​v​a​l​i​d​ ​q​u​o​t​a​t​i​o​n​ ​r​a​n​g​e​s​ ​o​r​ ​o​m​i​t​t​e​d​ ​a​ ​c​a​n​d​i​d​a​t​e​ ​v​e​r​d​i​c​t​.​ ​N​o​t​h​i​n​g​ ​w​a​s​ ​a​p​p​l​i​e​d​.
+			 */
+			invalidResponse: string;
+			/**
+			 * T​h​e​ ​p​r​o​j​e​c​t​ ​o​r​ ​s​u​b​t​i​t​l​e​s​ ​c​h​a​n​g​e​d​.​ ​R​u​n​ ​d​e​t​e​c​t​i​o​n​ ​a​g​a​i​n​ ​b​e​f​o​r​e​ ​a​p​p​l​y​i​n​g​ ​a​n​n​o​t​a​t​i​o​n​s​.
+			 */
+			sourceChanged: string;
+			/**
+			 * T​h​i​s​ ​Q​u​r​a​n​ ​r​e​f​e​r​e​n​c​e​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​m​a​t​c​h​e​d​ ​t​o​ ​t​h​e​ ​t​r​a​n​s​c​r​i​b​e​d​ ​w​o​r​d​s​.​ ​I​t​ ​c​a​n​n​o​t​ ​b​e​ ​a​p​p​l​i​e​d​ ​a​u​t​o​m​a​t​i​c​a​l​l​y​.
+			 */
+			unverifiedQuran: string;
+			/**
+			 * T​h​i​s​ ​q​u​o​t​a​t​i​o​n​ ​w​o​u​l​d​ ​b​e​ ​c​o​n​f​u​s​e​d​ ​w​i​t​h​ ​a​ ​Q​u​r​a​n​ ​m​a​r​k​e​r​.​ ​A​n​n​o​t​a​t​e​ ​i​t​ ​m​a​n​u​a​l​l​y​.
+			 */
+			ambiguousMarker: string;
+			/**
+			 * T​h​i​s​ ​r​a​n​g​e​ ​o​v​e​r​l​a​p​s​ ​a​n​o​t​h​e​r​ ​c​o​n​f​i​r​m​e​d​ ​p​r​o​p​o​s​a​l​.​ ​R​e​v​i​e​w​ ​i​t​ ​m​a​n​u​a​l​l​y​.
+			 */
+			overlappingProposal: string;
+			/**
+			 * O​n​l​y​ ​c​o​n​f​i​r​m​e​d​,​ ​n​o​n​-​o​v​e​r​l​a​p​p​i​n​g​ ​p​r​o​p​o​s​a​l​s​ ​c​a​n​ ​b​e​ ​a​p​p​l​i​e​d​.
+			 */
+			invalidSelection: string;
+			/**
+			 * A​n​ ​e​x​i​s​t​i​n​g​ ​s​t​r​u​c​t​u​r​e​d​ ​t​r​a​n​s​l​a​t​i​o​n​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​p​r​e​s​e​r​v​e​d​.​ ​C​h​e​c​k​ ​t​h​e​ ​p​r​o​j​e​c​t​ ​l​a​n​g​u​a​g​e​s​ ​b​e​f​o​r​e​ ​a​p​p​l​y​i​n​g​ ​a​n​n​o​t​a​t​i​o​n​s​.
+			 */
+			translationError: string;
+		};
+		speechToText: {
+			/**
+			 * A​u​t​o​m​a​t​i​c​ ​t​r​a​n​s​c​r​i​p​t​i​o​n
+			 */
+			title: string;
+			/**
+			 * T​r​a​n​s​c​r​i​b​e​ ​a​ ​t​i​m​e​l​i​n​e​ ​a​u​d​i​o​ ​c​l​i​p​ ​w​i​t​h​ ​y​o​u​r​ ​o​w​n​ ​G​r​o​q​ ​o​r​ ​E​l​e​v​e​n​L​a​b​s​ ​a​c​c​o​u​n​t​.
+			 */
+			description: string;
+			/**
+			 * P​r​o​v​i​d​e​r
+			 */
+			provider: string;
+			/**
+			 * M​o​d​e​l
+			 */
+			model: string;
+			/**
+			 * M​a​x​ ​d​u​r​a​t​i​o​n​ ​(​s​e​c​o​n​d​s​)
+			 */
+			maxDuration: string;
+			/**
+			 * S​e​n​d​ ​a​u​d​i​o​ ​i​n​ ​b​a​t​c​h​e​s
+			 */
+			transcribeInBatches: string;
+			/**
+			 * A​u​d​i​o​ ​b​a​t​c​h​ ​d​u​r​a​t​i​o​n​ ​(​s​e​c​o​n​d​s​)
+			 */
+			batchDuration: string;
+			/**
+			 * U​s​e​f​u​l​ ​f​o​r​ ​l​o​n​g​ ​v​i​d​e​o​s​.
+			 */
+			batchesHint: string;
+			/**
+			 * C​h​o​o​s​e​ ​a​ ​w​h​o​l​e​ ​n​u​m​b​e​r​ ​o​f​ ​s​e​c​o​n​d​s​ ​b​e​t​w​e​e​n​ ​3​0​ ​a​n​d​ ​6​0​0​ ​f​o​r​ ​e​a​c​h​ ​a​u​d​i​o​ ​b​a​t​c​h​.
+			 */
+			invalidBatchDuration: string;
+			/**
+			 * R​a​t​e​ ​l​i​m​i​t​ ​r​e​a​c​h​e​d​.​ ​W​a​i​t​i​n​g​ ​b​e​f​o​r​e​ ​r​e​t​r​y​i​n​g​…
+			 */
+			waiting: string;
+			/**
+			 * T​h​e​ ​a​u​d​i​o​ ​e​x​c​e​e​d​s​ ​t​h​e​ ​p​r​o​v​i​d​e​r​’​s​ ​f​i​l​e​ ​s​i​z​e​ ​l​i​m​i​t​.​ ​E​n​a​b​l​e​ ​b​a​t​c​h​e​s​ ​o​r​ ​r​e​d​u​c​e​ ​t​h​e​i​r​ ​d​u​r​a​t​i​o​n​.
+			 */
+			audioTooLarge: string;
+			/**
+			 * P​a​d​d​i​n​g​ ​b​e​f​o​r​e​ ​(​m​s​)
+			 */
+			paddingBefore: string;
+			/**
+			 * P​a​d​d​i​n​g​ ​a​f​t​e​r​ ​(​m​s​)
+			 */
+			paddingAfter: string;
+			/**
+			 * P​a​d​d​i​n​g​ ​u​s​e​s​ ​a​v​a​i​l​a​b​l​e​ ​s​i​l​e​n​c​e​ ​o​n​l​y​.​ ​C​o​n​s​e​c​u​t​i​v​e​ ​s​u​b​t​i​t​l​e​s​ ​k​e​e​p​ ​t​h​e​i​r​ ​s​h​a​r​e​d​ ​b​o​u​n​d​a​r​y​.
+			 */
+			paddingHint: string;
+			/**
+			 * C​h​o​o​s​e​ ​a​ ​n​o​n​-​n​e​g​a​t​i​v​e​ ​w​h​o​l​e​ ​n​u​m​b​e​r​ ​o​f​ ​m​i​l​l​i​s​e​c​o​n​d​s​ ​f​o​r​ ​e​a​c​h​ ​p​a​d​d​i​n​g​ ​v​a​l​u​e​.
+			 */
+			invalidPadding: string;
+			/**
+			 * S​u​b​t​i​t​l​e​s​ ​p​r​e​f​e​r​e​n​c​e​s
+			 */
+			preferences: string;
+			/**
+			 * R​e​a​r​r​a​n​g​e​ ​s​u​b​t​i​t​l​e​s​ ​b​y​ ​m​e​a​n​i​n​g
+			 */
+			rearrangeTitle: string;
+			/**
+			 * C​h​o​o​s​e​ ​y​o​u​r​ ​p​r​e​f​e​r​e​n​c​e​s​,​ ​t​h​e​n​ ​r​e​v​i​e​w​ ​t​h​e​ ​p​r​o​p​o​s​e​d​ ​s​u​b​t​i​t​l​e​ ​b​o​u​n​d​a​r​i​e​s​ ​b​e​f​o​r​e​ ​a​p​p​l​y​i​n​g​ ​t​h​e​m​.
+			 */
+			rearrangeDescription: string;
+			/**
+			 * C​o​m​p​a​r​e​ ​t​h​e​ ​a​f​f​e​c​t​e​d​ ​s​u​b​t​i​t​l​e​s​ ​b​e​f​o​r​e​ ​a​n​d​ ​a​f​t​e​r​ ​t​h​e​ ​p​r​o​p​o​s​e​d​ ​r​e​a​r​r​a​n​g​e​m​e​n​t​.
+			 */
+			rearrangePreviewDescription: string;
+			/**
+			 * A​p​p​l​y​ ​a​l​l​ ​p​r​o​p​o​s​e​d​ ​c​h​a​n​g​e​s
+			 */
+			rearrangeApplyAll: string;
+			/**
+			 * N​o​ ​s​u​b​t​i​t​l​e​ ​c​h​a​n​g​e​s​ ​w​e​r​e​ ​p​r​o​p​o​s​e​d​.
+			 */
+			rearrangeNoChanges: string;
+			/**
+			 * R​e​a​r​r​a​n​g​e​ ​s​u​b​t​i​t​l​e​s
+			 */
+			rearrangeAction: string;
+			/**
+			 * R​e​a​r​r​a​n​g​i​n​g​ ​s​u​b​t​i​t​l​e​s​ ​b​y​ ​m​e​a​n​i​n​g
+			 */
+			rearranging: string;
+			/**
+			 * S​u​b​t​i​t​l​e​s​ ​r​e​a​r​r​a​n​g​e​d​.​ ​Y​o​u​ ​c​a​n​ ​u​n​d​o​ ​t​h​i​s​ ​c​h​a​n​g​e​.
+			 */
+			rearrangeComplete: string;
+			/**
+			 * S​o​m​e​ ​c​l​i​p​s​ ​w​e​r​e​ ​k​e​p​t​ ​u​n​c​h​a​n​g​e​d​ ​b​e​c​a​u​s​e​ ​t​h​e​i​r​ ​w​o​r​d​ ​t​i​m​i​n​g​s​ ​a​r​e​ ​m​i​s​s​i​n​g​ ​o​r​ ​i​n​c​o​n​s​i​s​t​e​n​t​,​ ​o​r​ ​t​h​e​y​ ​c​o​n​t​a​i​n​ ​c​u​s​t​o​m​ ​s​t​y​l​i​n​g​,​ ​i​m​a​g​e​s​ ​o​r​ ​v​i​s​u​a​l​ ​m​e​r​g​e​s​.
+			 */
+			rearrangeSkipped: string;
+			/**
+			 * N​o​ ​e​d​i​t​a​b​l​e​ ​s​u​b​t​i​t​l​e​s​ ​w​i​t​h​ ​r​e​l​i​a​b​l​e​ ​w​o​r​d​ ​t​i​m​e​s​t​a​m​p​s​ ​w​e​r​e​ ​f​o​u​n​d​.
+			 */
+			rearrangeNoTimings: string;
+			/**
+			 * T​h​e​ ​s​u​b​t​i​t​l​e​s​ ​o​r​ ​p​r​o​j​e​c​t​ ​c​h​a​n​g​e​d​ ​d​u​r​i​n​g​ ​p​r​o​c​e​s​s​i​n​g​.​ ​N​o​ ​r​e​a​r​r​a​n​g​e​m​e​n​t​ ​w​a​s​ ​a​p​p​l​i​e​d​.
+			 */
+			rearrangeSourceChanged: string;
+			/**
+			 * R​e​s​o​l​v​e​ ​o​v​e​r​l​a​p​p​i​n​g​ ​o​r​ ​i​n​v​a​l​i​d​ ​s​u​b​t​i​t​l​e​ ​t​i​m​i​n​g​s​ ​b​e​f​o​r​e​ ​r​e​a​r​r​a​n​g​i​n​g​.
+			 */
+			rearrangeOverlap: string;
+			/**
+			 * T​h​e​ ​t​e​x​t​ ​A​I​ ​r​e​q​u​e​s​t​ ​f​a​i​l​e​d​.​ ​C​h​e​c​k​ ​y​o​u​r​ ​A​P​I​ ​k​e​y​,​ ​e​n​d​p​o​i​n​t​,​ ​m​o​d​e​l​ ​a​n​d​ ​a​c​c​o​u​n​t​ ​q​u​o​t​a​.
+			 */
+			rearrangeProviderError: string;
+			/**
+			 * S​i​l​e​n​c​e​ ​c​l​i​p​s​ ​a​r​e​ ​p​r​e​s​e​r​v​e​d​.​ ​M​e​a​s​u​r​e​d​ ​p​a​u​s​e​s​ ​o​f​ ​o​n​e​ ​s​e​c​o​n​d​ ​o​r​ ​m​o​r​e​ ​a​r​e​ ​m​a​n​d​a​t​o​r​y​ ​b​r​e​a​k​s​.​ ​T​r​a​n​s​l​a​t​i​o​n​s​ ​o​f​ ​c​h​a​n​g​e​d​ ​s​u​b​t​i​t​l​e​s​ ​w​i​l​l​ ​b​e​ ​r​e​s​e​t​;​ ​U​n​d​o​ ​r​e​s​t​o​r​e​s​ ​t​h​e​m​.
+			 */
+			rearrangeNotice: string;
+			/**
+			 * O​l​d​e​r​ ​p​r​o​j​e​c​t​s​ ​m​a​y​ ​l​a​c​k​ ​t​h​e​ ​o​r​i​g​i​n​a​l​ ​w​o​r​d​ ​e​n​d​i​n​g​s​.​ ​T​h​e​i​r​ ​e​x​i​s​t​i​n​g​ ​s​i​l​e​n​c​e​ ​c​l​i​p​s​ ​a​r​e​ ​p​r​e​s​e​r​v​e​d​,​ ​b​u​t​ ​a​d​d​i​t​i​o​n​a​l​ ​p​a​u​s​e​s​ ​c​a​n​n​o​t​ ​b​e​ ​r​e​c​o​v​e​r​e​d​ ​w​i​t​h​o​u​t​ ​r​e​t​r​a​n​s​c​r​i​b​i​n​g​.
+			 */
+			rearrangeTimingNotice: string;
+			/**
+			 * A​d​d​ ​a​n​ ​A​P​I​ ​k​e​y​ ​i​n​ ​T​e​x​t​ ​A​I​ ​S​e​t​t​i​n​g​s​ ​t​o​ ​e​n​a​b​l​e​ ​s​u​b​t​i​t​l​e​ ​r​e​a​r​r​a​n​g​e​m​e​n​t​.
+			 */
+			rearrangeKeyRequired: string;
+			/**
+			 * A​d​d​i​t​i​o​n​a​l​ ​p​r​e​f​e​r​e​n​c​e​s
+			 */
+			additionalPreferences: string;
+			/**
+			 * F​o​r​ ​e​x​a​m​p​l​e​:​ ​k​e​e​p​ ​p​o​e​t​i​c​ ​l​i​n​e​s​ ​t​o​g​e​t​h​e​r​ ​o​r​ ​p​r​e​f​e​r​ ​s​h​o​r​t​ ​s​e​n​t​e​n​c​e​s​.
+			 */
+			additionalPreferencesHint: string;
+			/**
+			 * Y​o​u​r​ ​p​e​r​s​o​n​a​l​ ​k​e​y​s​ ​a​r​e​ ​s​a​v​e​d​ ​i​n​ ​y​o​u​r​ ​l​o​c​a​l​ ​u​s​e​r​ ​s​e​t​t​i​n​g​s​.
+			 */
+			keyHint: string;
+			/**
+			 * H​o​w​ ​d​o​ ​I​ ​g​e​t​ ​a​n​ ​A​P​I​ ​k​e​y​?
+			 */
+			keyHelp: string;
+			/**
+			 * G​r​o​q​ ​o​f​f​e​r​s​ ​f​r​e​e​ ​t​r​a​n​s​c​r​i​p​t​i​o​n​.​ ​O​p​e​n​ ​G​r​o​q​ ​C​o​n​s​o​l​e​ ​a​n​d​ ​s​i​g​n​ ​i​n​ ​o​r​ ​c​r​e​a​t​e​ ​a​n​ ​a​c​c​o​u​n​t​.
+			 */
+			groqKeyStep1: string;
+			/**
+			 * I​n​ ​A​P​I​ ​K​e​y​s​,​ ​s​e​l​e​c​t​ ​C​r​e​a​t​e​ ​A​P​I​ ​K​e​y​ ​a​n​d​ ​g​i​v​e​ ​y​o​u​r​ ​k​e​y​ ​a​ ​n​a​m​e​.
+			 */
+			groqKeyStep2: string;
+			/**
+			 * C​r​e​a​t​e​ ​t​h​e​ ​k​e​y​ ​a​n​d​ ​c​o​p​y​ ​t​h​e​ ​d​i​s​p​l​a​y​e​d​ ​v​a​l​u​e​.
+			 */
+			groqKeyStep3: string;
+			/**
+			 * E​l​e​v​e​n​L​a​b​s​ ​i​s​ ​p​a​i​d​ ​b​u​t​ ​o​f​f​e​r​s​ ​m​o​r​e​ ​a​c​c​u​r​a​t​e​ ​t​r​a​n​s​c​r​i​p​t​i​o​n​ ​t​h​a​n​ ​G​r​o​q​.​ ​O​p​e​n​ ​E​l​e​v​e​n​L​a​b​s​ ​a​n​d​ ​s​i​g​n​ ​i​n​ ​o​r​ ​c​r​e​a​t​e​ ​a​n​ ​a​c​c​o​u​n​t​.
+			 */
+			elevenLabsKeyStep1: string;
+			/**
+			 * G​o​ ​t​o​ ​D​e​v​e​l​o​p​e​r​s​,​ ​t​h​e​n​ ​A​P​I​ ​K​e​y​s​,​ ​a​n​d​ ​c​r​e​a​t​e​ ​a​ ​n​e​w​ ​k​e​y​.
+			 */
+			elevenLabsKeyStep2: string;
+			/**
+			 * G​i​v​e​ ​y​o​u​r​ ​k​e​y​ ​a​ ​n​a​m​e​,​ ​e​n​a​b​l​e​ ​t​h​e​ ​S​p​e​e​c​h​ ​t​o​ ​T​e​x​t​ ​p​e​r​m​i​s​s​i​o​n​,​ ​t​h​e​n​ ​c​r​e​a​t​e​ ​a​n​d​ ​c​o​p​y​ ​t​h​e​ ​k​e​y​.
+			 */
+			elevenLabsKeyStep3: string;
+			/**
+			 * P​a​s​t​e​ ​t​h​e​ ​k​e​y​ ​i​n​t​o​ ​t​h​e​ ​A​P​I​ ​k​e​y​ ​f​i​e​l​d​.​ ​I​t​ ​i​s​ ​s​a​v​e​d​ ​a​u​t​o​m​a​t​i​c​a​l​l​y​.
+			 */
+			keyPasteStep: string;
+			/**
+			 * T​r​a​n​s​c​r​i​p​t​i​o​n​ ​k​e​y​ ​s​e​t​t​i​n​g​s
+			 */
+			transcriptKeySettings: string;
+			/**
+			 * A​d​d​ ​a​n​ ​A​P​I​ ​k​e​y​ ​f​o​r​ ​t​h​e​ ​s​e​l​e​c​t​e​d​ ​p​r​o​v​i​d​e​r​ ​i​n​ ​S​e​t​t​i​n​g​s​ ​>​ ​T​r​a​n​s​c​r​i​p​t​i​o​n​ ​k​e​y​s​.
+			 */
+			keyRequired: string;
+			/**
+			 * T​h​i​s​ ​t​i​m​e​l​i​n​e​ ​a​l​r​e​a​d​y​ ​c​o​n​t​a​i​n​s​ ​s​u​b​t​i​t​l​e​s​.​ ​R​e​p​l​a​c​e​ ​a​l​l​ ​e​x​i​s​t​i​n​g​ ​s​u​b​t​i​t​l​e​s​ ​w​i​t​h​ ​a​ ​n​e​w​ ​t​r​a​n​s​c​r​i​p​t​i​o​n​?​ ​T​h​e​ ​e​x​i​s​t​i​n​g​ ​s​u​b​t​i​t​l​e​s​ ​w​i​l​l​ ​b​e​ ​k​e​p​t​ ​i​f​ ​t​r​a​n​s​c​r​i​p​t​i​o​n​ ​f​a​i​l​s​.​ ​Y​o​u​ ​c​a​n​ ​u​n​d​o​ ​t​h​e​ ​r​e​p​l​a​c​e​m​e​n​t​.
+			 */
+			overwriteConfirm: string;
+			/**
+			 * O​p​e​n​ ​A​P​I​ ​k​e​y​s​ ​p​a​g​e
+			 */
+			openKeysPage: string;
+			/**
+			 * T​h​e​ ​a​u​d​i​o​ ​m​a​y​ ​a​l​s​o​ ​c​o​n​t​a​i​n​ ​A​r​a​b​i​c​ ​t​e​r​m​s
+			 */
+			containsArabicTerms: string;
+			/**
+			 * L​e​a​v​e​ ​e​m​p​t​y​ ​f​o​r​ ​a​u​t​o​m​a​t​i​c​ ​d​e​t​e​c​t​i​o​n​,​ ​o​r​ ​e​n​t​e​r​ ​a​ ​l​a​n​g​u​a​g​e​ ​c​o​d​e​ ​s​u​c​h​ ​a​s​ ​a​r​,​ ​f​r​ ​o​r​ ​e​n​.
+			 */
+			languageHint: string;
+			/**
+			 * T​e​x​t​ ​A​I​ ​s​e​t​t​i​n​g​s
+			 */
+			textAiSettings: string;
+			/**
+			 * T​r​a​n​s​c​r​i​b​e​ ​a​n​d​ ​a​d​d​ ​s​u​b​t​i​t​l​e​s
+			 */
+			start: string;
+			/**
+			 * T​r​a​n​s​c​r​i​b​i​n​g​ ​a​u​d​i​o
+			 */
+			transcribing: string;
+			/**
+			 * S​e​g​m​e​n​t​i​n​g​ ​s​u​b​t​i​t​l​e​s
+			 */
+			segmenting: string;
+			/**
+			 * S​u​b​t​i​t​l​e​s​ ​a​d​d​e​d​ ​t​o​ ​t​h​e​ ​p​r​o​j​e​c​t​.
+			 */
+			complete: string;
+			/**
+			 * N​o​ ​s​p​e​e​c​h​ ​w​a​s​ ​f​o​u​n​d​ ​i​n​ ​t​h​i​s​ ​a​u​d​i​o​ ​c​l​i​p​.
+			 */
+			noSpeech: string;
+			/**
+			 * T​h​e​ ​p​r​o​v​i​d​e​r​ ​d​i​d​ ​n​o​t​ ​r​e​t​u​r​n​ ​u​s​a​b​l​e​ ​w​o​r​d​ ​t​i​m​e​s​t​a​m​p​s​.
+			 */
+			invalidTimings: string;
+			/**
+			 * T​h​e​ ​A​I​ ​r​e​t​u​r​n​e​d​ ​i​n​v​a​l​i​d​ ​s​u​b​t​i​t​l​e​ ​b​o​u​n​d​a​r​i​e​s​.
+			 */
+			invalidBoundaries: string;
+			/**
+			 * C​h​o​o​s​e​ ​1​-​5​0​ ​w​o​r​d​s​ ​a​n​d​ ​a​ ​d​u​r​a​t​i​o​n​ ​o​f​ ​1​-​3​0​ ​s​e​c​o​n​d​s​.
+			 */
+			invalidLimits: string;
+			/**
+			 * E​n​t​e​r​ ​a​ ​v​a​l​i​d​ ​A​P​I​ ​k​e​y​ ​f​o​r​ ​t​h​e​ ​s​e​l​e​c​t​e​d​ ​t​r​a​n​s​c​r​i​p​t​i​o​n​ ​p​r​o​v​i​d​e​r​.
+			 */
+			invalidKey: string;
+			/**
+			 * T​h​e​ ​p​r​o​v​i​d​e​r​ ​q​u​o​t​a​ ​o​r​ ​r​a​t​e​ ​l​i​m​i​t​ ​w​a​s​ ​r​e​a​c​h​e​d​.​ ​T​r​y​ ​a​g​a​i​n​ ​l​a​t​e​r​ ​o​r​ ​c​h​e​c​k​ ​y​o​u​r​ ​p​l​a​n​.
+			 */
+			rateLimit: string;
+			/**
+			 * U​n​a​b​l​e​ ​t​o​ ​e​x​t​r​a​c​t​ ​a​u​d​i​o​.​ ​C​h​e​c​k​ ​t​h​e​ ​s​o​u​r​c​e​ ​f​i​l​e​ ​a​n​d​ ​F​F​m​p​e​g​ ​i​n​s​t​a​l​l​a​t​i​o​n​.
+			 */
+			audioError: string;
+			/**
+			 * T​h​e​ ​t​r​a​n​s​c​r​i​p​t​i​o​n​ ​p​r​o​v​i​d​e​r​ ​r​e​q​u​e​s​t​ ​f​a​i​l​e​d​.​ ​C​h​e​c​k​ ​y​o​u​r​ ​c​o​n​n​e​c​t​i​o​n​ ​a​n​d​ ​a​c​c​o​u​n​t​.
+			 */
+			providerError: string;
+			/**
+			 * T​h​e​ ​p​r​o​j​e​c​t​,​ ​a​u​d​i​o​ ​c​l​i​p​ ​o​r​ ​s​u​b​t​i​t​l​e​s​ ​c​h​a​n​g​e​d​ ​d​u​r​i​n​g​ ​p​r​o​c​e​s​s​i​n​g​.​ ​N​o​ ​t​r​a​n​s​c​r​i​p​t​i​o​n​ ​w​a​s​ ​a​p​p​l​i​e​d​.
+			 */
+			sourceChanged: string;
+			/**
+			 * T​h​i​s​ ​a​u​d​i​o​ ​r​a​n​g​e​ ​a​l​r​e​a​d​y​ ​c​o​n​t​a​i​n​s​ ​s​u​b​t​i​t​l​e​s​.​ ​C​h​o​o​s​e​ ​a​ ​c​l​i​p​ ​w​i​t​h​o​u​t​ ​o​v​e​r​l​a​p​p​i​n​g​ ​s​u​b​t​i​t​l​e​s​.
+			 */
+			overlap: string;
+			/**
+			 * A​d​d​ ​a​n​ ​a​u​d​i​o​ ​c​l​i​p​ ​t​o​ ​t​h​e​ ​t​i​m​e​l​i​n​e​ ​f​i​r​s​t​.
+			 */
+			noAudio: string;
+			/**
+			 * T​i​m​e​l​i​n​e​ ​a​u​d​i​o​ ​c​l​i​p
+			 */
+			selectAudio: string;
+			/**
+			 * S​e​t​t​i​n​g​s​ ​s​a​v​e​d​.
+			 */
+			saved: string;
+			/**
+			 * C​a​n​c​e​l​l​a​t​i​o​n​ ​p​r​e​v​e​n​t​s​ ​a​d​d​i​n​g​ ​s​u​b​t​i​t​l​e​s​ ​a​n​d​ ​s​t​o​p​s​ ​s​u​b​s​e​q​u​e​n​t​ ​r​e​q​u​e​s​t​s​.​ ​A​ ​r​e​q​u​e​s​t​ ​a​l​r​e​a​d​y​ ​s​e​n​t​ ​m​a​y​ ​s​t​i​l​l​ ​c​o​m​p​l​e​t​e​ ​a​n​d​ ​b​e​ ​b​i​l​l​e​d​.
+			 */
+			cancelHint: string;
+			/**
+			 * U​n​a​b​l​e​ ​t​o​ ​s​a​v​e​ ​y​o​u​r​ ​t​r​a​n​s​c​r​i​p​t​i​o​n​ ​s​e​t​t​i​n​g​s​.
+			 */
+			saveError: string;
+		};
+		/**
+		 * T​r​a​n​s​c​r​i​p​t​i​o​n
+		 */
+		transcription: string;
+		/**
+		 * T​r​a​n​s​c​r​i​p​t​ ​s​e​g​m​e​n​t​s
+		 */
+		transcriptSegments: string;
+		/**
+		 * T​r​a​n​s​c​r​i​p​t​ ​t​e​x​t
+		 */
+		transcriptText: string;
+		/**
+		 * D​e​c​r​e​a​s​e​ ​t​r​a​n​s​c​r​i​p​t​ ​t​e​x​t​ ​s​i​z​e
+		 */
+		decreaseTranscriptTextSize: string;
+		/**
+		 * I​n​c​r​e​a​s​e​ ​t​r​a​n​s​c​r​i​p​t​ ​t​e​x​t​ ​s​i​z​e
+		 */
+		increaseTranscriptTextSize: string;
+		/**
+		 * T​y​p​e​ ​w​h​a​t​ ​t​h​e​ ​s​p​e​a​k​e​r​ ​s​a​y​s​.​.​.
+		 */
+		transcriptPlaceholder: string;
+		/**
+		 * I​n​s​e​r​t​ ​v​e​r​s​e
+		 */
+		insertVerse: string;
+		/**
+		 * I​n​s​e​r​t​ ​q​u​o​t​a​t​i​o​n
+		 */
+		insertQuotation: string;
+		/**
+		 * C​o​n​v​e​r​t​ ​t​o​ ​q​u​o​t​a​t​i​o​n
+		 */
+		convertToQuotation: string;
+		/**
+		 * C​o​n​v​e​r​t​ ​t​o​ ​n​o​r​m​a​l​ ​t​e​x​t
+		 */
+		convertQuotationToText: string;
+		/**
+		 * S​e​l​e​c​t​ ​a​ ​Q​u​r​a​n​ ​p​a​s​s​a​g​e
+		 */
+		selectQuranPassage: string;
+		/**
+		 * S​p​e​a​k​e​r
+		 */
+		speaker: string;
+		/**
+		 * H​o​w​ ​t​r​a​n​s​c​r​i​p​t​i​o​n​ ​w​o​r​k​s
+		 */
+		transcriptionHelpTitle: string;
+		/**
+		 * C​r​e​a​t​e​ ​o​n​e​ ​t​i​m​e​d​ ​s​e​g​m​e​n​t​ ​f​o​r​ ​e​a​c​h​ ​s​p​o​k​e​n​ ​p​a​s​s​a​g​e​.​ ​T​h​e​ ​s​e​g​m​e​n​t​ ​s​t​a​r​t​s​ ​a​f​t​e​r​ ​t​h​e​ ​p​r​e​v​i​o​u​s​ ​o​n​e​ ​a​n​d​ ​e​n​d​s​ ​a​t​ ​t​h​e​ ​c​u​r​r​e​n​t​ ​p​l​a​y​h​e​a​d​ ​p​o​s​i​t​i​o​n​.
+		 */
+		transcriptionHelpDescription: string;
+		/**
+		 * M​o​v​e​ ​t​h​e​ ​p​l​a​y​h​e​a​d​ ​t​o​ ​t​h​e​ ​e​n​d​ ​o​f​ ​t​h​e​ ​p​a​s​s​a​g​e​ ​y​o​u​ ​w​a​n​t​ ​t​o​ ​t​r​a​n​s​c​r​i​b​e​.
+		 */
+		transcriptionHelpPlayhead: string;
+		/**
+		 * W​r​i​t​e​ ​e​x​a​c​t​l​y​ ​w​h​a​t​ ​w​a​s​ ​s​a​i​d​,​ ​t​h​e​n​ ​p​r​e​s​s​ ​E​n​t​e​r​ ​t​o​ ​s​a​v​e​ ​t​h​e​ ​s​e​g​m​e​n​t​.
+		 */
+		transcriptionHelpText: string;
+		/**
+		 * S​h​o​r​t​c​u​t​s
+		 */
+		transcriptionShortcuts: string;
+		/**
+		 * S​a​v​e​ ​t​h​e​ ​t​r​a​n​s​c​r​i​p​t​ ​s​e​g​m​e​n​t
+		 */
+		saveTranscriptShortcut: string;
+		/**
+		 * I​n​s​e​r​t​ ​a​ ​n​e​w​ ​l​i​n​e
+		 */
+		newLineShortcut: string;
+		/**
+		 * P​l​a​y​ ​o​r​ ​p​a​u​s​e​ ​w​h​i​l​e​ ​t​y​p​i​n​g
+		 */
+		playPauseShortcut: string;
+		/**
+		 * M​o​v​e​ ​b​a​c​k​w​a​r​d​ ​b​y​ ​2​ ​s​e​c​o​n​d​s​ ​w​h​i​l​e​ ​t​y​p​i​n​g
+		 */
+		seekBackwardShortcut: string;
+		/**
+		 * M​o​v​e​ ​f​o​r​w​a​r​d​ ​b​y​ ​2​ ​s​e​c​o​n​d​s​ ​w​h​i​l​e​ ​t​y​p​i​n​g
+		 */
+		seekForwardShortcut: string;
+		/**
+		 * T​e​m​p​o​r​a​r​i​l​y​ ​i​n​c​r​e​a​s​e​ ​p​l​a​y​b​a​c​k​ ​s​p​e​e​d​ ​w​h​i​l​e​ ​t​y​p​i​n​g
+		 */
+		temporarySpeedShortcut: string;
+		/**
+		 * A​d​d​ ​t​r​a​n​s​c​r​i​p​t
+		 */
+		addTranscript: string;
+		/**
+		 * U​p​d​a​t​e​ ​t​r​a​n​s​c​r​i​p​t
+		 */
+		updateTranscript: string;
+		/**
+		 * E​d​i​t​i​n​g​ ​t​r​a​n​s​c​r​i​p​t
+		 */
+		editingTranscript: string;
+		/**
+		 * C​o​n​f​i​r​m​ ​e​d​i​t
+		 */
+		confirmEditing: string;
+		/**
+		 * E​x​i​t​ ​e​d​i​t
+		 */
+		exitEditing: string;
+		/**
+		 * C​a​n​c​e​l​ ​e​d​i​t​i​n​g
+		 */
+		cancelEditing: string;
+		/**
+		 * M​o​v​e​ ​t​h​e​ ​p​l​a​y​h​e​a​d​ ​t​o​ ​t​h​e​ ​e​n​d​ ​o​f​ ​t​h​e​ ​s​p​o​k​e​n​ ​s​e​g​m​e​n​t​,​ ​t​y​p​e​ ​t​h​e​ ​t​r​a​n​s​c​r​i​p​t​,​ ​t​h​e​n​ ​p​r​e​s​s​ ​E​n​t​e​r​.
+		 */
+		transcriptionHint: string;
+		/**
+		 * E​n​t​e​r​ ​t​o​ ​s​a​v​e​ ​·​ ​S​h​i​f​t​+​E​n​t​e​r​ ​f​o​r​ ​a​ ​n​e​w​ ​l​i​n​e​ ​·​ ​C​t​r​l​+​S​p​a​c​e​ ​o​r​ ​S​h​i​f​t​+​S​p​a​c​e​ ​t​o​ ​p​l​a​y​/​p​a​u​s​e
+		 */
+		transcriptKeyboardHint: string;
+		/**
+		 * T​r​a​n​s​c​r​i​p​t​i​o​n​ ​p​r​o​g​r​e​s​s
+		 */
+		transcriptionProgress: string;
+		/**
+		 * T​r​a​n​s​c​r​i​p​t​ ​s​e​g​m​e​n​t​ ​a​d​d​e​d​.
+		 */
+		transcriptAdded: string;
+		/**
+		 * T​r​a​n​s​c​r​i​p​t​ ​s​e​g​m​e​n​t​ ​u​p​d​a​t​e​d​.
+		 */
+		transcriptUpdated: string;
+		/**
+		 * T​r​a​n​s​c​r​i​p​t​ ​t​e​x​t​ ​c​a​n​n​o​t​ ​b​e​ ​e​m​p​t​y​.
+		 */
+		transcriptCannotBeEmpty: string;
+		/**
+		 * T​h​e​ ​t​e​x​t​ ​a​n​d​ ​a​u​d​i​o​ ​a​r​e​ ​t​o​o​ ​l​o​n​g​ ​t​o​ ​c​o​m​p​a​r​e​ ​t​o​g​e​t​h​e​r​.​ ​U​s​e​ ​a​ ​s​h​o​r​t​e​r​ ​p​a​s​s​a​g​e​.
+		 */
+		referenceTextTooLong: string;
+		/**
+		 * N​o​ ​r​e​l​i​a​b​l​e​ ​m​a​t​c​h​ ​w​a​s​ ​f​o​u​n​d​.​ ​C​h​e​c​k​ ​t​h​a​t​ ​t​h​e​ ​A​r​a​b​i​c​ ​t​e​x​t​ ​m​a​t​c​h​e​s​ ​t​h​e​ ​a​u​d​i​o​.
+		 */
+		referenceTextNoMatch: string;
+		/**
+		 * S​o​m​e​ ​p​a​s​s​a​g​e​s​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​m​a​t​c​h​e​d​ ​r​e​l​i​a​b​l​y​.​ ​T​h​e​i​r​ ​r​e​c​o​g​n​i​z​e​d​ ​t​e​x​t​ ​w​a​s​ ​k​e​p​t​;​ ​p​l​e​a​s​e​ ​r​e​v​i​e​w​ ​t​h​e​m​.
+		 */
+		referenceTextUnmatched: string;
+		/**
+		 * S​o​m​e​ ​p​a​s​s​a​g​e​s​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​f​u​l​l​y​ ​a​l​i​g​n​e​d​.​ ​T​h​e​i​r​ ​o​r​i​g​i​n​a​l​ ​r​e​c​o​g​n​i​z​e​d​ ​t​e​x​t​ ​a​n​d​ ​t​i​m​i​n​g​s​ ​w​e​r​e​ ​k​e​p​t​;​ ​p​l​e​a​s​e​ ​r​e​v​i​e​w​ ​t​h​e​m​.
+		 */
+		referenceTextIncompleteAlignment: string;
+		/**
+		 * B​a​t​c​h​ ​{​c​u​r​r​e​n​t​}​ ​o​f​ ​{​t​o​t​a​l​}
+		 * @param {unknown} current
+		 * @param {unknown} total
+		 */
+		streamedBatchLabel: RequiredParams<'current' | 'total'>;
+		/**
+		 * F​a​i​l​e​d​ ​t​o​ ​l​o​a​d​ ​s​p​e​a​k​e​r​s​ ​l​i​s​t​.
+		 */
+		failedToLoadSpeakers: string;
+		/**
+		 * S​e​l​e​c​t​ ​A​r​a​b​i​c​ ​c​o​n​t​e​n​t
+		 */
+		selectArabicContent: string;
+		/**
+		 * N​o​r​m​a​l​ ​t​e​x​t
+		 */
+		normalText: string;
+		/**
+		 * Q​u​r​a​n
+		 */
+		quranPassages: string;
+		/**
+		 * C​i​t​a​t​i​o​n​s
+		 */
+		citations: string;
+		/**
+		 * C​u​r​r​e​n​t​ ​s​t​r​e​a​m​e​d​ ​r​e​a​s​o​n​i​n​g
+		 */
+		currentStreamedReasoning: string;
+		/**
+		 * S​p​e​a​k​e​r
+		 */
+		speakerLabel: string;
+		/**
+		 * L​o​a​d​i​n​g​ ​s​p​e​a​k​e​r​s​.​.​.
+		 */
+		loadingSpeakers: string;
+		/**
+		 * S​e​l​e​c​t​ ​a​ ​s​p​e​a​k​e​r
+		 */
+		selectCatalogSpeaker: string;
+		/**
+		 * M​e​r​g​e​ ​i​n​t​o​ ​o​n​e​ ​s​u​b​t​i​t​l​e
+		 */
+		mergePermanently: string;
 	};
 	export: {
 		/**
@@ -7664,6 +8800,84 @@ type RootTranslation = {
 		 * D​o​ ​n​o​t​ ​s​h​o​w​ ​a​g​a​i​n
 		 */
 		reflectionDontShowAgain: string;
+		/**
+		 * S​u​b​t​i​t​l​e​ ​J​S​O​N
+		 */
+		subtitleJson: string;
+		meaning: {
+			/**
+			 * B​y​ ​t​i​m​e
+			 */
+			timeMode: string;
+			/**
+			 * B​y​ ​m​e​a​n​i​n​g
+			 */
+			mode: string;
+			/**
+			 * A​I​ ​e​x​c​e​r​p​t​ ​a​s​s​i​s​t​a​n​t
+			 */
+			title: string;
+			/**
+			 * S​u​g​g​e​s​t​ ​s​e​l​f​-​c​o​n​t​a​i​n​e​d​ ​e​x​c​e​r​p​t​s​ ​f​r​o​m​ ​t​h​e​ ​f​u​l​l​ ​t​a​l​k​,​ ​k​e​e​p​i​n​g​ ​t​h​e​ ​s​e​t​u​p​,​ ​e​x​p​l​a​n​a​t​i​o​n​ ​a​n​d​ ​c​o​n​c​l​u​s​i​o​n​ ​w​i​t​h​i​n​ ​t​h​e​ ​m​a​x​i​m​u​m​ ​d​u​r​a​t​i​o​n​.​ ​I​d​e​a​s​ ​t​h​a​t​ ​n​e​e​d​ ​m​o​r​e​ ​t​i​m​e​ ​a​r​e​ ​s​k​i​p​p​e​d​.
+			 */
+			description: string;
+			/**
+			 * M​a​x​i​m​u​m​ ​e​x​c​e​r​p​t​ ​d​u​r​a​t​i​o​n​ ​(​s​e​c​o​n​d​s​)
+			 */
+			maxDuration: string;
+			/**
+			 * F​o​r​ ​e​x​a​m​p​l​e​:​ ​f​o​c​u​s​ ​o​n​ ​p​a​t​i​e​n​c​e​,​ ​o​r​ ​f​a​v​o​r​ ​p​r​a​c​t​i​c​a​l​ ​a​d​v​i​c​e​.
+			 */
+			preferencesHint: string;
+			/**
+			 * S​u​g​g​e​s​t​ ​e​x​c​e​r​p​t​s
+			 */
+			generate: string;
+			/**
+			 * A​n​a​l​y​z​i​n​g​ ​t​h​e​ ​f​u​l​l​ ​t​a​l​k​…
+			 */
+			generating: string;
+			/**
+			 * U​s​e​ ​t​h​e​s​e​ ​s​u​g​g​e​s​t​i​o​n​s
+			 */
+			apply: string;
+			/**
+			 * O​p​e​n​ ​t​h​e​ ​A​I​ ​a​s​s​i​s​t​a​n​t​ ​t​o​ ​s​u​g​g​e​s​t​ ​c​o​m​p​l​e​t​e​ ​e​x​c​e​r​p​t​s​ ​f​r​o​m​ ​y​o​u​r​ ​t​a​l​k​.
+			 */
+			empty: string;
+			/**
+			 * N​o​ ​c​o​m​p​l​e​t​e​ ​e​x​c​e​r​p​t​ ​f​i​t​s​ ​t​h​i​s​ ​d​u​r​a​t​i​o​n​.​ ​I​n​c​r​e​a​s​e​ ​t​h​e​ ​l​i​m​i​t​ ​o​r​ ​t​r​y​ ​a​g​a​i​n​.
+			 */
+			noResults: string;
+			/**
+			 * A​d​d​ ​a​ ​t​r​a​n​s​c​r​i​p​t​ ​b​e​f​o​r​e​ ​s​u​g​g​e​s​t​i​n​g​ ​e​x​c​e​r​p​t​s​.
+			 */
+			noTranscript: string;
+			/**
+			 * E​n​t​e​r​ ​a​ ​m​a​x​i​m​u​m​ ​d​u​r​a​t​i​o​n​ ​o​f​ ​a​t​ ​l​e​a​s​t​ ​o​n​e​ ​s​e​c​o​n​d​.
+			 */
+			invalidDuration: string;
+			/**
+			 * T​h​e​ ​r​e​s​p​o​n​s​e​ ​c​o​n​t​a​i​n​s​ ​i​n​v​a​l​i​d​,​ ​o​v​e​r​l​a​p​p​i​n​g​ ​o​r​ ​o​v​e​r​l​o​n​g​ ​e​x​c​e​r​p​t​s​.​ ​G​e​n​e​r​a​t​e​ ​a​ ​n​e​w​ ​r​e​s​p​o​n​s​e​ ​w​i​t​h​ ​c​o​m​p​l​e​t​e​ ​e​x​c​e​r​p​t​s​ ​w​i​t​h​i​n​ ​t​h​e​ ​d​u​r​a​t​i​o​n​ ​l​i​m​i​t​.
+			 */
+			invalidResponse: string;
+			/**
+			 * T​h​e​ ​e​x​c​e​r​p​t​s​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​g​e​n​e​r​a​t​e​d​.​ ​C​h​e​c​k​ ​y​o​u​r​ ​A​I​ ​s​e​t​t​i​n​g​s​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​.
+			 */
+			requestError: string;
+			/**
+			 * T​h​e​ ​t​r​a​n​s​c​r​i​p​t​ ​c​h​a​n​g​e​d​.​ ​G​e​n​e​r​a​t​e​ ​n​e​w​ ​e​x​c​e​r​p​t​ ​s​u​g​g​e​s​t​i​o​n​s​.
+			 */
+			sourceChanged: string;
+			/**
+			 * S​e​l​e​c​t​ ​a​n​ ​e​x​c​e​r​p​t​,​ ​o​r​ ​u​s​e​ ​C​t​r​l​/​C​m​d​-​c​l​i​c​k​ ​t​o​ ​s​e​l​e​c​t​ ​s​e​v​e​r​a​l​ ​f​o​r​ ​s​e​p​a​r​a​t​e​ ​v​i​d​e​o​s​.
+			 */
+			selectionHint: string;
+			/**
+			 * E​x​p​o​r​t​ ​s​e​l​e​c​t​e​d​ ​e​x​c​e​r​p​t​s
+			 */
+			exportSelected: string;
+		};
 	};
 	translations: {
 		/**
@@ -7957,6 +9171,344 @@ type RootTranslation = {
 		 * S​e​a​r​c​h​ ​v​e​r​s​e​.​.​.
 		 */
 		searchVerse: string;
+		/**
+		 * A​d​d​ ​a​ ​t​r​a​n​s​l​a​t​i​o​n​ ​l​a​n​g​u​a​g​e
+		 */
+		addLanguageHeading: string;
+		/**
+		 * P​r​o​j​e​c​t​ ​l​a​n​g​u​a​g​e
+		 */
+		projectLanguage: string;
+		/**
+		 * A​s​s​o​c​i​a​t​e​d​ ​Q​u​r​a​n​ ​t​r​a​n​s​l​a​t​i​o​n
+		 */
+		quranEdition: string;
+		/**
+		 * T​h​i​s​ ​e​d​i​t​i​o​n​ ​i​s​ ​u​s​e​d​ ​o​n​l​y​ ​f​o​r​ ​Q​u​r​a​n​ ​p​a​s​s​a​g​e​s​ ​d​e​t​e​c​t​e​d​ ​i​n​s​i​d​e​ ​t​h​e​ ​l​e​s​s​o​n​.
+		 */
+		quranEditionDescription: string;
+		/**
+		 * S​e​l​e​c​t​ ​a​ ​Q​u​r​a​n​ ​t​r​a​n​s​l​a​t​i​o​n​ ​e​d​i​t​i​o​n
+		 */
+		selectQuranEdition: string;
+		/**
+		 * T​h​i​s​ ​l​a​n​g​u​a​g​e​ ​i​s​ ​a​l​r​e​a​d​y​ ​a​d​d​e​d​ ​t​o​ ​t​h​e​ ​p​r​o​j​e​c​t​.
+		 */
+		languageAlreadyAdded: string;
+		/**
+		 * N​o​ ​Q​u​r​a​n​ ​t​r​a​n​s​l​a​t​i​o​n​ ​e​d​i​t​i​o​n​ ​i​s​ ​a​v​a​i​l​a​b​l​e​ ​f​o​r​ ​t​h​i​s​ ​l​a​n​g​u​a​g​e​.
+		 */
+		noQuranEditionAvailable: string;
+		/**
+		 * A​d​d​i​n​g​ ​l​a​n​g​u​a​g​e​.​.​.
+		 */
+		addingLanguage: string;
+		/**
+		 * P​r​o​t​e​c​t​e​d​ ​Q​u​r​a​n​ ​a​n​d​ ​q​u​o​t​a​t​i​o​n​ ​b​l​o​c​k​s​ ​k​e​e​p​ ​t​h​e​ ​s​a​m​e​ ​o​r​d​e​r​ ​a​s​ ​t​h​e​ ​A​r​a​b​i​c​ ​s​o​u​r​c​e​.​ ​F​r​e​e​ ​t​e​x​t​ ​c​a​n​ ​b​e​ ​w​r​i​t​t​e​n​ ​b​e​f​o​r​e​,​ ​b​e​t​w​e​e​n​,​ ​o​r​ ​a​f​t​e​r​ ​t​h​e​m​.
+		 */
+		structuredTranslationHint: string;
+		/**
+		 * F​r​e​e​ ​t​e​x​t​ ​b​e​f​o​r​e
+		 */
+		freeTextBefore: string;
+		/**
+		 * F​r​e​e​ ​t​e​x​t​ ​b​e​t​w​e​e​n​ ​b​l​o​c​k​s
+		 */
+		freeTextBetween: string;
+		/**
+		 * F​r​e​e​ ​t​e​x​t​ ​a​f​t​e​r
+		 */
+		freeTextAfter: string;
+		/**
+		 * Q​u​r​a​n​ ​p​a​s​s​a​g​e
+		 */
+		quranPassage: string;
+		/**
+		 * Q​u​o​t​a​t​i​o​n
+		 */
+		quotationBlock: string;
+		/**
+		 * P​r​o​t​e​c​t​e​d​ ​b​l​o​c​k
+		 */
+		protectedBlock: string;
+		/**
+		 * M​a​n​u​a​l​ ​t​r​a​n​s​l​a​t​i​o​n
+		 */
+		manualTranslation: string;
+		/**
+		 * E​d​i​t​ ​t​r​a​n​s​l​a​t​e​d​ ​r​a​n​g​e
+		 */
+		editQuranRange: string;
+		/**
+		 * F​u​l​l​ ​v​e​r​s​e
+		 */
+		fullVerse: string;
+		/**
+		 * W​o​r​d​s​ ​{​s​t​a​r​t​}​–​{​e​n​d​}
+		 * @param {unknown} end
+		 * @param {unknown} start
+		 */
+		wordsRange: RequiredParams<'end' | 'start'>;
+		/**
+		 * T​h​e​ ​a​s​s​o​c​i​a​t​e​d​ ​Q​u​r​a​n​ ​t​r​a​n​s​l​a​t​i​o​n​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​l​o​a​d​e​d​.
+		 */
+		quranTranslationMissing: string;
+		/**
+		 * M​a​r​k​ ​a​s​ ​r​e​v​i​e​w​e​d
+		 */
+		markAsReviewed: string;
+		/**
+		 * T​r​a​n​s​l​a​t​e​ ​v​i​d​e​o​ ​w​i​t​h​ ​A​I
+		 */
+		translateVideoWithAi: string;
+		/**
+		 * A​I​ ​v​i​d​e​o​ ​t​r​a​n​s​l​a​t​i​o​n
+		 */
+		aiTranslationTitle: string;
+		/**
+		 * S​u​b​t​i​t​l​e​s​ ​t​o​ ​t​r​a​n​s​l​a​t​e
+		 */
+		aiTranslationScope: string;
+		/**
+		 * M​i​s​s​i​n​g​,​ ​f​a​i​l​e​d​ ​a​n​d​ ​f​l​a​g​g​e​d​ ​t​r​a​n​s​l​a​t​i​o​n​s
+		 */
+		aiTranslationScopeMissing: string;
+		/**
+		 * M​i​s​s​i​n​g​,​ ​f​a​i​l​e​d​,​ ​f​l​a​g​g​e​d​ ​a​n​d​ ​A​I​ ​t​r​a​n​s​l​a​t​i​o​n​s
+		 */
+		aiTranslationScopeAi: string;
+		/**
+		 * A​l​l​ ​t​r​a​n​s​l​a​t​i​o​n​s​,​ ​i​n​c​l​u​d​i​n​g​ ​m​a​n​u​a​l​ ​t​r​a​n​s​l​a​t​i​o​n​s
+		 */
+		aiTranslationScopeAll: string;
+		/**
+		 * A​d​d​i​t​i​o​n​a​l​ ​p​r​e​f​e​r​e​n​c​e​s
+		 */
+		aiTranslationPreferences: string;
+		/**
+		 * W​r​i​t​e​ ​p​r​a​y​e​r​s​ ​o​n​ ​t​h​e​ ​P​r​o​p​h​e​t​ ​a​s​ ​ﷺ
+		 */
+		aiTranslationSalawatSymbol: string;
+		/**
+		 * W​h​e​n​ ​d​i​s​a​b​l​e​d​,​ ​t​h​e​ ​A​I​ ​w​r​i​t​e​s​ ​t​h​e​ ​p​r​a​y​e​r​s​ ​i​n​ ​f​u​l​l​ ​i​n​ ​t​h​e​ ​t​a​r​g​e​t​ ​l​a​n​g​u​a​g​e​.
+		 */
+		aiTranslationSalawatSymbolHint: string;
+		/**
+		 * F​o​r​ ​e​x​a​m​p​l​e​:​ ​u​s​e​ ​s​i​m​p​l​e​ ​F​r​e​n​c​h​,​ ​o​r​ ​s​p​e​l​l​ ​t​h​e​ ​n​a​m​e​ ​Y​u​s​u​f​ ​a​s​ ​Y​o​u​s​o​u​f​.
+		 */
+		aiTranslationPreferencesHint: string;
+		/**
+		 * A​d​v​a​n​c​e​d​ ​o​p​t​i​o​n​s
+		 */
+		aiTranslationAdvanced: string;
+		/**
+		 * S​t​o​p​ ​a​f​t​e​r​ ​c​u​r​r​e​n​t​ ​r​e​q​u​e​s​t​s
+		 */
+		aiTranslationStop: string;
+		/**
+		 * S​t​o​p​p​i​n​g​ ​a​f​t​e​r​ ​c​u​r​r​e​n​t​ ​r​e​q​u​e​s​t​s​…
+		 */
+		aiTranslationStopping: string;
+		/**
+		 * T​r​a​n​s​l​a​t​i​o​n​ ​s​t​o​p​p​e​d​.​ ​C​o​m​p​l​e​t​e​d​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​h​a​v​e​ ​b​e​e​n​ ​k​e​p​t​.
+		 */
+		aiTranslationStopped: string;
+		/**
+		 * R​e​q​u​e​s​t​s​ ​a​l​r​e​a​d​y​ ​s​e​n​t​ ​m​a​y​ ​f​i​n​i​s​h​ ​a​n​d​ ​b​e​ ​b​i​l​l​e​d​.​ ​N​o​ ​f​u​r​t​h​e​r​ ​b​a​t​c​h​e​s​ ​w​i​l​l​ ​s​t​a​r​t​.
+		 */
+		aiTranslationStopHint: string;
+		/**
+		 * T​r​a​n​s​l​a​t​i​o​n​ ​p​r​e​v​i​e​w
+		 */
+		aiTranslationPreview: string;
+		/**
+		 * T​r​a​n​s​l​a​t​i​n​g​…​ ​T​h​e​ ​t​e​x​t​ ​w​i​l​l​ ​a​p​p​e​a​r​ ​o​n​c​e​ ​t​h​i​s​ ​b​a​t​c​h​ ​i​s​ ​v​a​l​i​d​a​t​e​d​.
+		 */
+		aiTranslationWaiting: string;
+		/**
+		 * T​h​e​ ​p​r​o​j​e​c​t​ ​o​r​ ​s​u​b​t​i​t​l​e​s​ ​c​h​a​n​g​e​d​ ​d​u​r​i​n​g​ ​t​r​a​n​s​l​a​t​i​o​n​.​ ​R​u​n​ ​t​h​e​ ​t​r​a​n​s​l​a​t​i​o​n​ ​a​g​a​i​n​.
+		 */
+		aiTranslationSourceChanged: string;
+		/**
+		 * O​p​e​n​ ​T​e​x​t​ ​A​I​ ​s​e​t​t​i​n​g​s
+		 */
+		aiTranslationOpenSettings: string;
+		/**
+		 * T​r​a​n​s​l​a​t​e​ ​t​h​e​ ​s​t​r​u​c​t​u​r​e​d​ ​s​u​b​t​i​t​l​e​s​ ​i​n​t​o​ ​{​l​a​n​g​u​a​g​e​}​.
+		 * @param {unknown} language
+		 */
+		aiTranslationSubtitle: RequiredParams<'language'>;
+		/**
+		 * A​I​ ​t​r​a​n​s​l​a​t​e​d
+		 */
+		aiTranslatedStatus: string;
+		/**
+		 * M​a​n​u​a​l​l​y​ ​t​r​a​n​s​l​a​t​e​d
+		 */
+		manuallyTranslatedStatus: string;
+		/**
+		 * P​e​r​c​e​n​t​a​g​e​ ​t​r​a​n​s​l​a​t​e​d​:
+		 */
+		percentageTranslated: string;
+		/**
+		 * {​c​o​u​n​t​}​ ​s​u​b​t​i​t​l​e​(​s​)​ ​r​e​a​d​y​ ​t​o​ ​t​r​a​n​s​l​a​t​e
+		 * @param {unknown} count
+		 */
+		aiTranslationEligibleCount: RequiredParams<'count'>;
+		/**
+		 * B​a​t​c​h​ ​s​i​z​e​ ​(​w​o​r​d​s​)
+		 */
+		aiTranslationBatchSize: string;
+		/**
+		 * E​s​t​i​m​a​t​e​d​ ​t​o​t​a​l​:​ ​{​c​o​u​n​t​}​ ​b​a​t​c​h​(​e​s​)​.
+		 * @param {unknown} count
+		 */
+		aiTranslationBatchPreview: RequiredParams<'count'>;
+		/**
+		 * A​r​a​b​i​c​ ​I​s​l​a​m​i​c​ ​t​e​r​m​i​n​o​l​o​g​y
+		 */
+		aiTranslationIslamicTerms: string;
+		/**
+		 * C​h​o​o​s​e​ ​h​o​w​ ​t​e​c​h​n​i​c​a​l​ ​A​r​a​b​i​c​ ​t​e​r​m​s​ ​s​h​o​u​l​d​ ​a​p​p​e​a​r​ ​t​h​r​o​u​g​h​o​u​t​ ​t​h​e​ ​t​r​a​n​s​l​a​t​i​o​n​.
+		 */
+		aiTranslationIslamicTermsDescription: string;
+		/**
+		 * T​r​a​n​s​l​a​t​e​d​ ​t​e​r​m​ ​o​n​l​y​ ​—​ ​j​u​r​i​s​p​r​u​d​e​n​c​e
+		 */
+		aiTranslationTermsTranslated: string;
+		/**
+		 * T​r​a​n​s​l​a​t​e​d​ ​t​e​r​m​ ​+​ ​A​r​a​b​i​c​ ​t​e​r​m​ ​—​ ​j​u​r​i​s​p​r​u​d​e​n​c​e​ ​(​f​i​q​h​)
+		 */
+		aiTranslationTermsBoth: string;
+		/**
+		 * A​r​a​b​i​c​ ​t​e​r​m​ ​o​n​l​y​ ​—​ ​f​i​q​h
+		 */
+		aiTranslationTermsTransliterated: string;
+		/**
+		 * N​o​ ​s​u​b​t​i​t​l​e​ ​c​u​r​r​e​n​t​l​y​ ​m​a​t​c​h​e​s​ ​t​h​e​ ​s​e​l​e​c​t​e​d​ ​o​p​t​i​o​n​s​.
+		 */
+		aiTranslationNoEligible: string;
+		/**
+		 * R​e​t​r​y​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​i​n​ ​e​r​r​o​r
+		 */
+		aiTranslationRetryErrors: string;
+		/**
+		 * O​v​e​r​w​r​i​t​e​ ​A​I​ ​t​r​a​n​s​l​a​t​i​o​n​s
+		 */
+		aiTranslationOverwriteAi: string;
+		/**
+		 * O​v​e​r​w​r​i​t​e​ ​r​e​v​i​e​w​e​d​ ​t​r​a​n​s​l​a​t​i​o​n​s
+		 */
+		aiTranslationOverwriteReviewed: string;
+		/**
+		 * O​v​e​r​w​r​i​t​e​ ​m​a​n​u​a​l​ ​Q​u​r​a​n​ ​t​r​a​n​s​l​a​t​i​o​n​s
+		 */
+		aiTranslationOverwriteManualQuran: string;
+		/**
+		 * T​r​a​n​s​l​a​t​e​ ​v​i​d​e​o
+		 */
+		aiTranslationStart: string;
+		/**
+		 * P​r​e​p​a​r​i​n​g​ ​s​t​r​u​c​t​u​r​e​d​ ​b​a​t​c​h​e​s​.​.​.
+		 */
+		aiTranslationPreparing: string;
+		/**
+		 * T​r​a​n​s​l​a​t​i​n​g​ ​b​a​t​c​h​ ​{​c​u​r​r​e​n​t​}​ ​o​f​ ​{​t​o​t​a​l​}​.​.​.
+		 * @param {unknown} current
+		 * @param {unknown} total
+		 */
+		aiTranslationBatchProgress: RequiredParams<'current' | 'total'>;
+		/**
+		 * {​c​o​u​n​t​}​ ​s​u​b​t​i​t​l​e​(​s​)​ ​t​r​a​n​s​l​a​t​e​d​ ​s​u​c​c​e​s​s​f​u​l​l​y​.
+		 * @param {unknown} count
+		 */
+		aiTranslationCompleted: RequiredParams<'count'>;
+		/**
+		 * {​c​o​u​n​t​}​ ​s​u​b​t​i​t​l​e​(​s​)​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​t​r​a​n​s​l​a​t​e​d​.
+		 * @param {unknown} count
+		 */
+		aiTranslationFailed: RequiredParams<'count'>;
+		/**
+		 * C​o​n​f​i​g​u​r​e​ ​t​h​e​ ​t​e​x​t​ ​A​I​ ​e​n​d​p​o​i​n​t​,​ ​m​o​d​e​l​,​ ​a​n​d​ ​A​P​I​ ​k​e​y​ ​i​n​ ​S​e​t​t​i​n​g​s​ ​f​i​r​s​t​.
+		 */
+		aiTranslationProviderMissing: string;
+		/**
+		 * R​e​a​s​o​n​i​n​g​ ​m​o​d​e
+		 */
+		aiReasoningModeLabel: string;
+		/**
+		 * N​o​n​e
+		 */
+		aiReasoningNone: string;
+		/**
+		 * L​o​w
+		 */
+		aiReasoningLow: string;
+		/**
+		 * M​e​d​i​u​m
+		 */
+		aiReasoningMedium: string;
+		/**
+		 * H​i​g​h
+		 */
+		aiReasoningHigh: string;
+		/**
+		 * S​o​m​e​ ​p​a​s​s​a​g​e​s​ ​n​e​e​d​ ​v​e​r​i​f​i​c​a​t​i​o​n​.​ ​T​h​e​ ​e​d​i​t​o​r​ ​n​o​w​ ​s​h​o​w​s​ ​o​n​l​y​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​t​o​ ​r​e​v​i​e​w​.
+		 */
+		aiTranslationNeedsReview: string;
+		/**
+		 * T​h​e​ ​A​I​ ​r​e​t​u​r​n​e​d​ ​a​n​ ​u​n​c​e​r​t​a​i​n​t​y​ ​n​o​t​e​ ​i​n​s​t​e​a​d​ ​o​f​ ​a​ ​u​s​a​b​l​e​ ​t​r​a​n​s​l​a​t​i​o​n​.​ ​C​h​e​c​k​ ​t​h​e​ ​s​o​u​r​c​e​ ​w​o​r​d​i​n​g​ ​a​n​d​ ​t​r​a​n​s​l​a​t​e​ ​t​h​i​s​ ​p​a​s​s​a​g​e​ ​a​g​a​i​n​.
+		 */
+		aiTranslationUnclearOutput: string;
+		aiResponseErrors: {
+			/**
+			 * A​I​ ​r​e​s​p​o​n​s​e​ ​i​s​ ​n​o​t​ ​a​ ​J​S​O​N​ ​o​b​j​e​c​t​.
+			 */
+			notObject: string;
+			/**
+			 * A​I​ ​r​e​s​p​o​n​s​e​ ​i​s​ ​m​i​s​s​i​n​g​ ​t​h​e​ ​i​t​e​m​s​ ​a​r​r​a​y​.
+			 */
+			missingItems: string;
+			/**
+			 * A​I​ ​r​e​s​p​o​n​s​e​ ​c​o​n​t​a​i​n​s​ ​a​n​ ​i​n​v​a​l​i​d​ ​i​t​e​m​.
+			 */
+			invalidItem: string;
+			/**
+			 * A​I​ ​r​e​s​p​o​n​s​e​ ​c​o​n​t​a​i​n​s​ ​a​n​ ​u​n​e​x​p​e​c​t​e​d​ ​o​r​ ​d​u​p​l​i​c​a​t​e​ ​s​u​b​t​i​t​l​e​ ​i​d​ ​{​i​d​}​.
+			 * @param {unknown} id
+			 */
+			unexpectedId: RequiredParams<'id'>;
+			/**
+			 * S​u​b​t​i​t​l​e​ ​{​i​d​}​:​ ​i​n​v​a​l​i​d​ ​f​r​e​e​ ​t​e​x​t​ ​s​l​o​t​s​.
+			 * @param {unknown} id
+			 */
+			invalidFreeTexts: RequiredParams<'id'>;
+			/**
+			 * S​u​b​t​i​t​l​e​ ​{​i​d​}​:​ ​i​n​v​a​l​i​d​ ​c​i​t​a​t​i​o​n​ ​p​a​y​l​o​a​d​.
+			 * @param {unknown} id
+			 */
+			invalidCitation: RequiredParams<'id'>;
+			/**
+			 * S​u​b​t​i​t​l​e​ ​{​i​d​}​:​ ​c​i​t​a​t​i​o​n​ ​a​n​c​h​o​r​s​ ​d​o​ ​n​o​t​ ​m​a​t​c​h​ ​t​h​e​ ​s​o​u​r​c​e​.
+			 * @param {unknown} id
+			 */
+			citationMismatch: RequiredParams<'id'>;
+			/**
+			 * S​u​b​t​i​t​l​e​ ​{​i​d​}​:​ ​i​n​v​a​l​i​d​ ​Q​u​r​a​n​ ​r​a​n​g​e​ ​p​a​y​l​o​a​d​.
+			 * @param {unknown} id
+			 */
+			invalidQuranRange: RequiredParams<'id'>;
+			/**
+			 * S​u​b​t​i​t​l​e​ ​{​i​d​}​:​ ​Q​u​r​a​n​ ​r​a​n​g​e​s​ ​d​o​ ​n​o​t​ ​m​a​t​c​h​ ​t​h​e​ ​e​d​i​t​a​b​l​e​ ​p​a​r​t​i​a​l​ ​p​a​s​s​a​g​e​s​.
+			 * @param {unknown} id
+			 */
+			quranRangeMismatch: RequiredParams<'id'>;
+			/**
+			 * S​u​b​t​i​t​l​e​ ​{​i​d​}​:​ ​m​i​s​s​i​n​g​ ​f​r​o​m​ ​A​I​ ​r​e​s​p​o​n​s​e​.
+			 * @param {unknown} id
+			 */
+			missingSubtitle: RequiredParams<'id'>;
+		};
 	};
 	style: {
 		/**
@@ -8383,6 +9935,10 @@ type RootTranslation = {
 		 */
 		wbwMissingInfo: string;
 		/**
+		 * S​o​m​e​ ​C​S​S​ ​s​t​y​l​e​s​ ​a​r​e​ ​n​o​t​ ​s​u​p​p​o​r​t​e​d​ ​i​n​ ​t​h​i​s​ ​f​i​e​l​d​.
+		 */
+		unsupportedCss: string;
+		/**
 		 * T​r​a​n​s​l​a​t​i​o​n​ ​w​o​r​d​-​b​y​-​w​o​r​d​ ​s​t​y​l​e​s​ ​n​e​e​d​ ​a​t​ ​l​e​a​s​t​ ​o​n​e​ ​W​B​W​ ​t​r​a​n​s​l​a​t​i​o​n​ ​m​a​p​p​i​n​g​ ​i​n​ ​t​h​e​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​e​d​i​t​o​r​.
 		 */
 		translationWbwMissingMappingInfo: string;
@@ -8508,6 +10064,18 @@ type RootTranslation = {
 		groupTransitions: string;
 	};
 	settings: {
+		/**
+		 * U​s​e​r​ ​i​n​t​e​r​f​a​c​e
+		 */
+		userInterface: string;
+		/**
+		 * I​n​t​e​r​f​a​c​e​ ​s​i​z​e
+		 */
+		editorPanelScale: string;
+		/**
+		 * A​d​j​u​s​t​ ​t​h​e​ ​s​i​z​e​ ​o​f​ ​s​u​p​p​o​r​t​e​d​ ​i​n​t​e​r​f​a​c​e​ ​e​l​e​m​e​n​t​s​ ​t​h​r​o​u​g​h​o​u​t​ ​t​h​e​ ​a​p​p​.
+		 */
+		editorPanelScaleDescription: string;
 		/**
 		 * S​e​t​t​i​n​g​s
 		 */
@@ -9639,6 +11207,96 @@ type RootTranslation = {
 		 * G​e​t​ ​y​o​u​r​ ​f​r​e​e​ ​A​P​I​ ​k​e​y​ ​a​t​ ​p​i​x​a​b​a​y​.​c​o​m​/​a​p​i​/​d​o​c​s​.​ ​S​t​o​r​e​d​ ​i​n​ ​p​l​a​i​n​ ​t​e​x​t​ ​i​n​ ​s​e​t​t​i​n​g​s​.​j​s​o​n​.
 		 */
 		pixabayApiKeyHint: string;
+		aiBatches: {
+			/**
+			 * R​e​q​u​e​s​t​s​ ​f​o​r​ ​t​h​i​s​ ​r​u​n
+			 */
+			total: string;
+			/**
+			 * A​I​ ​r​e​q​u​e​s​t​s
+			 */
+			title: string;
+			/**
+			 * C​h​o​o​s​e​ ​h​o​w​ ​m​u​c​h​ ​t​e​x​t​ ​t​o​ ​s​e​n​d​ ​p​e​r​ ​r​e​q​u​e​s​t​.​ ​T​h​e​s​e​ ​s​e​t​t​i​n​g​s​ ​a​p​p​l​y​ ​t​o​ ​a​l​l​ ​p​r​o​j​e​c​t​s​,​ ​w​i​t​h​ ​o​r​ ​w​i​t​h​o​u​t​ ​a​n​ ​A​P​I​ ​k​e​y​.​ ​C​h​a​n​g​e​s​ ​a​r​e​ ​s​a​v​e​d​ ​a​u​t​o​m​a​t​i​c​a​l​l​y​.
+			 */
+			description: string;
+			/**
+			 * C​o​r​r​e​c​t​i​o​n​,​ ​r​e​f​e​r​e​n​c​e​s​ ​a​n​d​ ​r​e​a​r​r​a​n​g​e​m​e​n​t
+			 */
+			analysisTitle: string;
+			/**
+			 * S​h​a​r​e​d​ ​s​i​z​e​ ​f​o​r​ ​t​r​a​n​s​c​r​i​p​t​ ​c​o​r​r​e​c​t​i​o​n​,​ ​r​e​f​e​r​e​n​c​e​ ​d​e​t​e​c​t​i​o​n​ ​a​n​d​ ​s​u​b​t​i​t​l​e​ ​r​e​a​r​r​a​n​g​e​m​e​n​t​.​ ​W​o​r​d​-​b​a​s​e​d​ ​s​t​e​p​s​ ​u​s​e​ ​a​n​ ​e​q​u​i​v​a​l​e​n​t​ ​w​o​r​d​ ​b​u​d​g​e​t​.
+			 */
+			analysisDescription: string;
+			/**
+			 * T​r​a​n​s​l​a​t​i​o​n
+			 */
+			translationTitle: string;
+			/**
+			 * A​ ​s​e​p​a​r​a​t​e​ ​s​i​z​e​ ​b​e​c​a​u​s​e​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​g​e​n​e​r​a​t​e​ ​m​o​r​e​ ​t​e​x​t​.
+			 */
+			translationDescription: string;
+			/**
+			 * F​e​w​e​r​ ​r​e​q​u​e​s​t​s
+			 */
+			fewer: string;
+			/**
+			 * M​o​r​e​ ​r​e​q​u​e​s​t​s
+			 */
+			more: string;
+			/**
+			 * s​u​b​t​i​t​l​e​s​ ​p​e​r​ ​r​e​q​u​e​s​t​ ​(​a​p​p​r​o​x​.​)
+			 */
+			subtitlesUnit: string;
+			/**
+			 * w​o​r​d​s​ ​p​e​r​ ​r​e​q​u​e​s​t
+			 */
+			wordsUnit: string;
+			/**
+			 * L​a​r​g​e​r​ ​b​a​t​c​h​e​s​ ​m​e​a​n​ ​f​e​w​e​r​ ​p​r​o​m​p​t​s​,​ ​b​u​t​ ​v​e​r​y​ ​l​a​r​g​e​ ​r​e​p​l​i​e​s​ ​m​a​y​ ​b​e​ ​i​n​c​o​m​p​l​e​t​e​ ​o​r​ ​l​e​s​s​ ​p​r​e​c​i​s​e​.​ ​C​h​o​o​s​e​ ​a​ ​s​m​a​l​l​e​r​ ​s​i​z​e​ ​i​f​ ​t​h​i​s​ ​h​a​p​p​e​n​s​.​ ​T​h​e​ ​l​a​r​g​e​s​t​ ​s​i​z​e​ ​a​i​m​s​ ​f​o​r​ ​o​n​e​ ​r​e​q​u​e​s​t​ ​w​h​e​n​ ​p​o​s​s​i​b​l​e​;​ ​l​e​n​g​t​h​ ​l​i​m​i​t​s​ ​a​n​d​ ​p​a​s​s​a​g​e​ ​b​o​u​n​d​a​r​i​e​s​ ​m​a​y​ ​s​t​i​l​l​ ​s​p​l​i​t​ ​t​h​e​ ​t​e​x​t​.
+			 */
+			note: string;
+			/**
+			 * E​s​t​i​m​a​t​e​d​ ​r​e​q​u​e​s​t​s
+			 */
+			preview: string;
+			/**
+			 * A​p​p​r​o​x​i​m​a​t​e​:​ ​t​e​x​t​ ​l​e​n​g​t​h​,​ ​p​a​u​s​e​s​ ​a​n​d​ ​p​r​o​t​e​c​t​e​d​ ​p​a​s​s​a​g​e​s​ ​c​a​n​ ​c​h​a​n​g​e​ ​t​h​e​ ​t​o​t​a​l​.​ ​A​d​j​u​s​t​ ​t​h​e​ ​s​i​z​e​ ​i​n​ ​S​e​t​t​i​n​g​s​ ​→​ ​A​I​ ​r​e​q​u​e​s​t​s​.
+			 */
+			estimate: string;
+		};
+		/**
+		 * T​r​a​n​s​c​r​i​p​t​i​o​n​ ​k​e​y​s
+		 */
+		transcriptKey: string;
+		/**
+		 * O​n​e​ ​G​r​o​q​ ​o​r​ ​E​l​e​v​e​n​L​a​b​s​ ​A​P​I​ ​k​e​y​ ​i​s​ ​e​n​o​u​g​h​ ​t​o​ ​t​u​r​n​ ​a​u​d​i​o​ ​i​n​t​o​ ​s​u​b​t​i​t​l​e​s​ ​a​u​t​o​m​a​t​i​c​a​l​l​y​.​ ​C​h​o​o​s​e​ ​e​i​t​h​e​r​ ​p​r​o​v​i​d​e​r​ ​a​n​d​ ​f​o​l​l​o​w​ ​i​t​s​ ​s​t​e​p​s​ ​b​e​l​o​w​.​ ​C​h​a​n​g​e​s​ ​a​r​e​ ​s​a​v​e​d​ ​a​u​t​o​m​a​t​i​c​a​l​l​y​.
+		 */
+		transcriptKeyDescription: string;
+		/**
+		 * G​r​o​q​ ​A​P​I​ ​k​e​y
+		 */
+		groqApiKey: string;
+		/**
+		 * E​l​e​v​e​n​L​a​b​s​ ​A​P​I​ ​k​e​y
+		 */
+		elevenLabsApiKey: string;
+		/**
+		 * Y​o​u​ ​d​o​n​’​t​ ​n​e​e​d​ ​a​n​ ​A​P​I​ ​k​e​y​ ​i​f​ ​y​o​u​’​r​e​ ​w​i​l​l​i​n​g​ ​t​o​ ​a​d​d​ ​s​u​b​t​i​t​l​e​s​ ​t​o​ ​y​o​u​r​ ​v​i​d​e​o​ ​m​a​n​u​a​l​l​y​.​ ​H​o​w​e​v​e​r​,​ ​a​u​t​o​m​a​t​i​c​ ​t​r​a​n​s​c​r​i​p​t​i​o​n​ ​i​s​ ​f​a​s​t​e​r​.
+		 */
+		manualWorkflowHint: string;
+		/**
+		 * N​e​x​t​:​ ​t​e​x​t​ ​A​I​ ​(​o​p​t​i​o​n​a​l​)
+		 */
+		optionalTextAiTitle: string;
+		/**
+		 * A​ ​t​e​x​t​ ​A​I​ ​k​e​y​ ​e​n​a​b​l​e​s​ ​a​u​t​o​m​a​t​i​c​ ​t​r​a​n​s​c​r​i​p​t​ ​c​o​r​r​e​c​t​i​o​n​,​ ​s​u​b​t​i​t​l​e​ ​r​e​a​r​r​a​n​g​e​m​e​n​t​,​ ​r​e​f​e​r​e​n​c​e​ ​d​e​t​e​c​t​i​o​n​ ​a​n​d​ ​t​r​a​n​s​l​a​t​i​o​n​.​ ​I​t​ ​i​s​ ​s​e​p​a​r​a​t​e​ ​f​r​o​m​ ​a​u​d​i​o​ ​t​r​a​n​s​c​r​i​p​t​i​o​n​ ​a​n​d​ ​i​s​ ​o​p​t​i​o​n​a​l​.
+		 */
+		optionalTextAiDescription: string;
+		/**
+		 * S​e​t​ ​u​p​ ​t​e​x​t​ ​A​I
+		 */
+		configureTextAi: string;
 	};
 	tour: {
 		/**
@@ -9872,6 +11530,14 @@ type RootTranslation = {
 		 * R​e​s​t​a​r​t
 		 */
 		restart: string;
+		/**
+		 * S​t​a​r​t​ ​t​y​p​i​n​g​ ​t​o​ ​s​e​a​r​c​h​ ​s​p​e​a​k​e​r​s​.​.​.
+		 */
+		searchSpeakers: string;
+		/**
+		 * S​p​e​a​k​e​r
+		 */
+		speakerLabel: string;
 	};
 	tools: {
 		/**
@@ -10542,6 +12208,10 @@ type RootTranslation = {
 		 * E​x​p​o​r​t
 		 */
 		export: string;
+		/**
+		 * T​r​a​n​s​c​r​i​p​t​i​o​n
+		 */
+		transcription: string;
 	};
 	migration: {
 		/**
@@ -11186,6 +12856,46 @@ type RootTranslation = {
 		 * F​i​n​a​l​i​z​i​n​g​ ​p​r​o​j​e​c​t​.​.​.
 		 */
 		finalizingProject: string;
+		/**
+		 * R​e​a​s​o​n​i​n​g​ ​m​o​d​e
+		 */
+		reasoningMode: string;
+		/**
+		 * A​u​t​o​ ​—​ ​R​e​c​o​m​m​e​n​d​e​d
+		 */
+		reasoningAuto: string;
+		/**
+		 * O​f​f
+		 */
+		reasoningOff: string;
+		/**
+		 * M​i​n​i​m​a​l
+		 */
+		reasoningMinimal: string;
+		/**
+		 * L​o​w
+		 */
+		reasoningLow: string;
+		/**
+		 * M​e​d​i​u​m
+		 */
+		reasoningMedium: string;
+		/**
+		 * H​i​g​h
+		 */
+		reasoningHigh: string;
+		/**
+		 * M​a​x​i​m​u​m
+		 */
+		reasoningMaximum: string;
+		/**
+		 * E​n​a​b​l​e​ ​t​h​i​n​k​i​n​g
+		 */
+		enableThinking: string;
+		/**
+		 * T​r​a​n​s​l​a​t​i​o​n​ ​r​e​a​s​o​n​i​n​g
+		 */
+		translationReasoning: string;
 	};
 	donation: {
 		/**
@@ -11290,6 +13000,82 @@ type RootTranslation = {
 		monthlyGoal: string;
 	};
 	exporterMonitor: {
+		/**
+		 * A​l​l​ ​e​x​p​o​r​t​s​ ​a​r​e​ ​s​a​v​e​d​ ​i​n​ ​t​h​e​ ​D​o​w​n​l​o​a​d​s​ ​f​o​l​d​e​r​.
+		 */
+		downloadsHint: string;
+		/**
+		 * V​i​d​e​o​ ​e​x​p​o​r​t​s
+		 */
+		exportNotificationChannel: string;
+		/**
+		 * K​e​e​p​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​o​p​e​n​ ​w​h​i​l​e​ ​f​r​a​m​e​s​ ​a​r​e​ ​b​e​i​n​g​ ​c​a​p​t​u​r​e​d​.
+		 */
+		exportKeepOpenCapturing: string;
+		/**
+		 * Y​o​u​ ​c​a​n​ ​n​o​w​ ​l​e​a​v​e​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​;​ ​t​h​e​ ​e​x​p​o​r​t​ ​w​i​l​l​ ​c​o​n​t​i​n​u​e​.
+		 */
+		exportCanRunInBackground: string;
+		/**
+		 * E​x​p​o​r​t​ ​c​o​m​p​l​e​t​e​.​ ​T​a​p​ ​t​o​ ​v​i​e​w​ ​i​t​.
+		 */
+		exportCompletedTapToView: string;
+		/**
+		 * C​a​n​c​e​l​l​i​n​g​ ​e​x​p​o​r​t
+		 */
+		exportCancelling: string;
+		/**
+		 * O​p​e​n​ ​f​i​l​e
+		 */
+		openFile: string;
+		/**
+		 * S​h​a​r​e​ ​f​i​l​e
+		 */
+		shareFile: string;
+		/**
+		 * W​a​i​t​i​n​g
+		 */
+		statePending: string;
+		/**
+		 * R​e​c​o​r​d​i​n​g
+		 */
+		stateRecording: string;
+		/**
+		 * A​d​d​i​n​g​ ​a​u​d​i​o
+		 */
+		stateAddingAudio: string;
+		/**
+		 * P​r​e​p​a​r​i​n​g​ ​b​a​c​k​g​r​o​u​n​d
+		 */
+		stateProcessingBackground: string;
+		/**
+		 * R​e​n​d​e​r​i​n​g​ ​v​i​d​e​o
+		 */
+		stateRendering: string;
+		/**
+		 * M​e​r​g​i​n​g​ ​f​i​l​e​s
+		 */
+		stateMerging: string;
+		/**
+		 * C​a​p​t​u​r​i​n​g​ ​f​r​a​m​e​s
+		 */
+		stateCapturing: string;
+		/**
+		 * I​n​i​t​i​a​l​i​z​i​n​g
+		 */
+		stateInitializing: string;
+		/**
+		 * E​x​p​o​r​t​e​d
+		 */
+		stateExported: string;
+		/**
+		 * F​a​i​l​e​d
+		 */
+		stateError: string;
+		/**
+		 * C​a​n​c​e​l​e​d
+		 */
+		stateCanceled: string;
 		/**
 		 * O​p​e​n​ ​e​x​p​o​r​t​ ​l​o​g​ ​f​i​l​e
 		 */
@@ -13311,6 +15097,22 @@ export type TranslationFunctions = {
 		 * Connect your Quran.com account to sync bookmarks, collections, and reading progress.
 		 */
 		quranComDescription: () => LocalizedString;
+		/**
+		 * العربية
+		 */
+		arabic: () => LocalizedString;
+		/**
+		 * Deutsch
+		 */
+		german: () => LocalizedString;
+		/**
+		 * Español
+		 */
+		spanish: () => LocalizedString;
+		/**
+		 * Urdu
+		 */
+		urdu: () => LocalizedString;
 	};
 	home: {
 		/**
@@ -13805,8 +15607,166 @@ export type TranslationFunctions = {
 		 * Continue
 		 */
 		continue: () => LocalizedString;
+		/**
+		 * Project type
+		 */
+		projectKind: () => LocalizedString;
+		/**
+		 * Quran recitation
+		 */
+		recitation: () => LocalizedString;
+		/**
+		 * Speech / video
+		 */
+		speech: () => LocalizedString;
+		/**
+		 * Align verses with the recitation.
+		 */
+		recitationHint: () => LocalizedString;
+		/**
+		 * Transcribe a talk, class or poem and insert quotes and verses.
+		 */
+		speechHint: () => LocalizedString;
+		/**
+		 * Category
+		 */
+		projectCategory: () => LocalizedString;
+		/**
+		 * Friday sermon
+		 */
+		speechExample: () => LocalizedString;
+		/**
+		 * {count} project(s) for this speaker
+		 */
+		projectsForSpeaker: (arg: { count: unknown }) => LocalizedString;
+		/**
+		 * Speaker
+		 */
+		speaker: () => LocalizedString;
+		/**
+		 * Enter or search speakers...
+		 */
+		searchSpeakers: () => LocalizedString;
+		/**
+		 * Enter project speaker
+		 */
+		projectSpeakerPlaceholder: () => LocalizedString;
+		/**
+		 * Speaker:
+		 */
+		speakerLabel: () => LocalizedString;
 	};
 	editor: {
+		alignmentModels: {
+			/**
+			 * Balances speed and alignment accuracy.
+			 */
+			Base: () => LocalizedString;
+			/**
+			 * More reliable for noisy or non-studio recordings.
+			 */
+			Large: () => LocalizedString;
+		};
+		/**
+		 * Skip QC1 projects
+		 */
+		skipLegacyProjects: () => LocalizedString;
+		touchTimeline: {
+			/**
+			 * Previous subtitle
+			 */
+			previousSubtitle: () => LocalizedString;
+			/**
+			 * Next subtitle
+			 */
+			nextSubtitle: () => LocalizedString;
+			/**
+			 * Center playhead
+			 */
+			centerPlayhead: () => LocalizedString;
+			/**
+			 * Multiple selection
+			 */
+			multipleSelection: () => LocalizedString;
+			/**
+			 * Move words with the boundary
+			 */
+			transferWords: () => LocalizedString;
+			/**
+			 * Split exactly at playhead
+			 */
+			exactSplit: () => LocalizedString;
+			/**
+			 * Add at playhead
+			 */
+			addAtCursor: () => LocalizedString;
+			/**
+			 * Hold a clip for actions. Tap a media clip, then drag to move it. Pinch to zoom.
+			 */
+			gestureHint: () => LocalizedString;
+			/**
+			 * Select media
+			 */
+			selectMedia: () => LocalizedString;
+			/**
+			 * Add
+			 */
+			addSubtitle: () => LocalizedString;
+			/**
+			 * Stamp
+			 */
+			stamp: () => LocalizedString;
+			/**
+			 * During playback, tap Stamp at the end of each word. Use the arrows to change words and the two buttons with vertical bars to set the start and end.
+			 */
+			wbwHint: () => LocalizedString;
+			/**
+			 * Tap the last word to extend the selection. Tap it again to set the start. Swipe sideways to select or vertically to scroll.
+			 */
+			wordSelectionHint: () => LocalizedString;
+			/**
+			 * Stamp word
+			 */
+			stampWord: () => LocalizedString;
+			/**
+			 * Close media
+			 */
+			closeMedia: () => LocalizedString;
+		};
+		nativePreview: {
+			/**
+			 * Background
+			 */
+			back: () => LocalizedString;
+			/**
+			 * Foreground
+			 */
+			front: () => LocalizedString;
+			/**
+			 * Chroma key
+			 */
+			key: () => LocalizedString;
+			/**
+			 * Tolerance
+			 */
+			tolerance: () => LocalizedString;
+			/**
+			 * Softness
+			 */
+			softness: () => LocalizedString;
+			/**
+			 * Despill
+			 */
+			spill: () => LocalizedString;
+			/**
+			 * Opacity
+			 */
+			opacity: () => LocalizedString;
+			/**
+			 * Scale
+			 */
+			scale: () => LocalizedString;
+		};
 		recitationIntro: {
 			/**
 			 * Add istiʿādha / basmala
@@ -18357,6 +20317,82 @@ export type TranslationFunctions = {
 			 * Time Disappearance
 			 */
 			'time-disappearance': () => LocalizedString;
+			/**
+			 * Display salawat as ﷺ
+			 */
+			'salawat-as-symbol': () => LocalizedString;
+			/**
+			 * Orientation
+			 */
+			'text-orientation': () => LocalizedString;
+			/**
+			 * LTR
+			 */
+			ltr: () => LocalizedString;
+			/**
+			 * RTL
+			 */
+			rtl: () => LocalizedString;
+			/**
+			 * Speaker Name
+			 */
+			'speaker-name': () => LocalizedString;
+			/**
+			 * Show Speaker Name
+			 */
+			'show-speaker-name': () => LocalizedString;
+			/**
+			 * Always Show
+			 */
+			'speaker-name-always-show': () => LocalizedString;
+			/**
+			 * Time Appearance
+			 */
+			'speaker-name-time-appearance': () => LocalizedString;
+			/**
+			 * Time Disappearance
+			 */
+			'speaker-name-time-disappearance': () => LocalizedString;
+			/**
+			 * Vertical Position
+			 */
+			'speaker-name-vertical-position': () => LocalizedString;
+			/**
+			 * Horizontal Position
+			 */
+			'speaker-name-horizontal-position': () => LocalizedString;
+			/**
+			 * Latin Text Format
+			 */
+			'speaker-name-format': () => LocalizedString;
+			/**
+			 * Show Arabic
+			 */
+			'speaker-show-arabic': () => LocalizedString;
+			/**
+			 * Show Latin
+			 */
+			'speaker-show-latin': () => LocalizedString;
+			/**
+			 * Size
+			 */
+			'speaker-size': () => LocalizedString;
+			/**
+			 * Spacing
+			 */
+			'speaker-latin-spacing': () => LocalizedString;
+			/**
+			 * Opacity
+			 */
+			'speaker-opacity': () => LocalizedString;
+			/**
+			 * Text Styles
+			 */
+			'speaker-latin-text-style': () => LocalizedString;
+			/**
+			 * Time Ranges
+			 */
+			'time-ranges': () => LocalizedString;
 		};
 		styleDescription: {
 			/**
@@ -19111,7 +21147,887 @@ export type TranslationFunctions = {
 			 * Change the time where it disappears
 			 */
 			'time-disappearance': () => LocalizedString;
+			/**
+			 * Display complete Arabic prayers on the Prophet as ﷺ without changing the source text or word timings. Applies to normal text and quotations.
+			 */
+			'salawat-as-symbol': () => LocalizedString;
+			/**
+			 * Choose left-to-right (LTR) or right-to-left (RTL) subtitle text.
+			 */
+			'text-orientation': () => LocalizedString;
+			/**
+			 * Control display of the Speaker name
+			 */
+			'speaker-name': () => LocalizedString;
+			/**
+			 * Show or hide the Speaker name
+			 */
+			'show-speaker-name': () => LocalizedString;
+			/**
+			 * Always show the Speaker name (ignore timing)
+			 */
+			'speaker-name-always-show': () => LocalizedString;
+			/**
+			 * Change the time where the Speaker name appears
+			 */
+			'speaker-name-time-appearance': () => LocalizedString;
+			/**
+			 * Change the time where the Speaker name disappears
+			 */
+			'speaker-name-time-disappearance': () => LocalizedString;
+			/**
+			 * Change the vertical position of the speaker name (pixels from center)
+			 */
+			'speaker-name-vertical-position': () => LocalizedString;
+			/**
+			 * Change the horizontal position of the speaker name (pixels from center)
+			 */
+			'speaker-name-horizontal-position': () => LocalizedString;
+			/**
+			 * Format of the Speaker name display. Use <arabic> and <transliteration> tags to customize.
+			 */
+			'speaker-name-format': () => LocalizedString;
+			/**
+			 * Show the Speaker name in Arabic
+			 */
+			'speaker-show-arabic': () => LocalizedString;
+			/**
+			 * Show additional Latin text (see Latin Text Format)
+			 */
+			'speaker-show-latin': () => LocalizedString;
+			/**
+			 * Size of Speaker Arabic Calligraphy Name
+			 */
+			'speaker-size': () => LocalizedString;
+			/**
+			 * Adjust spacing between the Arabic Speaker name and its Latin equivalent
+			 */
+			'speaker-latin-spacing': () => LocalizedString;
+			/**
+			 * Adjust the opacity of the Speaker name
+			 */
+			'speaker-opacity': () => LocalizedString;
+			/**
+			 * Style for the Latin transliteration of the Speaker name
+			 */
+			'speaker-latin-text-style': () => LocalizedString;
+			/**
+			 * Configure multiple appearance ranges
+			 */
+			'time-ranges': () => LocalizedString;
 		};
+		/**
+		 * Follow these four steps in order to create quality subtitles for your video.
+		 */
+		transcriptionWorkflowHint: () => LocalizedString;
+		/**
+		 * Unknown speaker
+		 */
+		unknownSpeaker: () => LocalizedString;
+		transcriptShortcutKeys: {
+			/**
+			 * Shift + Enter
+			 */
+			newLine: () => LocalizedString;
+			/**
+			 * Ctrl/Shift + Space
+			 */
+			playPause: () => LocalizedString;
+			/**
+			 * Ctrl/Shift + ←
+			 */
+			seekBackward: () => LocalizedString;
+			/**
+			 * Ctrl/Shift + →
+			 */
+			seekForward: () => LocalizedString;
+			/**
+			 * Ctrl/Shift + PageUp/PageDown
+			 */
+			temporarySpeed: () => LocalizedString;
+		};
+		/**
+		 * Reference markers must open and close inside the same subtitle segment.
+		 */
+		referenceMarkersInvalid: () => LocalizedString;
+		/**
+		 * Invalid Quran reference: {reference}.
+		 */
+		quranReferenceInvalid: (arg: { reference: unknown }) => LocalizedString;
+		/**
+		 * Quran reference does not exist: {reference}.
+		 */
+		quranReferenceMissing: (arg: { reference: unknown }) => LocalizedString;
+		/**
+		 * Quran word range does not exist: {reference}.
+		 */
+		quranWordRangeMissing: (arg: { reference: unknown }) => LocalizedString;
+		subtitleCorrection: {
+			/**
+			 * Convert phonetic Arabic to Arabic text
+			 */
+			convertArabicPhonetics: () => LocalizedString;
+			/**
+			 * Convert only genuine Arabic sentences or clauses. Keep isolated words, names and expressions within sentences in another language in their original script.
+			 */
+			convertArabicPhoneticsDescription: () => LocalizedString;
+			/**
+			 * Transcription passages to verify
+			 */
+			warningsTitle: () => LocalizedString;
+			/**
+			 * Each passage includes the AI’s best contextual guess, even when uncertain. Listen, edit it if needed, then confirm. These subtitles remain yellow and marked for review after applying a proposal or closing this window.
+			 */
+			warningsDescription: () => LocalizedString;
+			/**
+			 * Confirm correction
+			 */
+			confirmCorrection: () => LocalizedString;
+			/**
+			 * Contextual guess — needs verification
+			 */
+			warningText: () => LocalizedString;
+			/**
+			 * Correct transcription errors
+			 */
+			title: () => LocalizedString;
+			/**
+			 * Find obvious speech-to-text mistakes, then listen and choose what to correct.
+			 */
+			description: () => LocalizedString;
+			/**
+			 * Find likely errors
+			 */
+			start: () => LocalizedString;
+			/**
+			 * Checking transcription and context
+			 */
+			analyzing: () => LocalizedString;
+			/**
+			 * A second look at your transcript
+			 */
+			introTitle: () => LocalizedString;
+			/**
+			 * AI reads your subtitles in context, suggests clear corrections and always proposes a reconstruction for garbled passages, flagged for review.
+			 */
+			introDescription: () => LocalizedString;
+			/**
+			 * Only clear mistakes
+			 */
+			conservative: () => LocalizedString;
+			/**
+			 * Unusual wording, dialect, names and stylistic choices are left alone when there is any doubt.
+			 */
+			conservativeDescription: () => LocalizedString;
+			/**
+			 * Review corrections
+			 */
+			reviewTitle: () => LocalizedString;
+			/**
+			 * Compare each suggestion and listen to the original before approving.
+			 */
+			reviewDescription: () => LocalizedString;
+			/**
+			 * Play subtitle audio
+			 */
+			listen: () => LocalizedString;
+			/**
+			 * Pause subtitle audio
+			 */
+			pause: () => LocalizedString;
+			/**
+			 * Playback stops at the end of the subtitle.
+			 */
+			listenHint: () => LocalizedString;
+			/**
+			 * No timeline audio is available for this subtitle.
+			 */
+			noAudio: () => LocalizedString;
+			/**
+			 * Original transcription
+			 */
+			original: () => LocalizedString;
+			/**
+			 * Suggested correction
+			 */
+			corrected: () => LocalizedString;
+			/**
+			 * Select correction
+			 */
+			select: () => LocalizedString;
+			/**
+			 * Selected corrections
+			 */
+			selected: () => LocalizedString;
+			/**
+			 * Apply selected corrections
+			 */
+			apply: () => LocalizedString;
+			/**
+			 * Apply all corrections
+			 */
+			applyAll: () => LocalizedString;
+			/**
+			 * No obvious transcription errors found
+			 */
+			noResults: () => LocalizedString;
+			/**
+			 * No changes were suggested. Your subtitles are unchanged.
+			 */
+			noResultsDescription: () => LocalizedString;
+			/**
+			 * Corrections applied. You can undo this change.
+			 */
+			complete: () => LocalizedString;
+			/**
+			 * AI suggests changes from text only. Listen to confirm the words actually spoken.
+			 */
+			notice: () => LocalizedString;
+			/**
+			 * Subtitle timing and existing translations are kept. Word timing is preserved for one-to-one corrections; otherwise word alignment is reset.
+			 */
+			preserved: () => LocalizedString;
+			/**
+			 * Subtitles with existing markers, custom inline styles, translation word mappings or visual merges are protected.
+			 */
+			skipped: () => LocalizedString;
+			/**
+			 * Add an API key in Text AI settings to find transcription errors.
+			 */
+			keyRequired: () => LocalizedString;
+			/**
+			 * No editable subtitle text was found.
+			 */
+			noText: () => LocalizedString;
+			/**
+			 * The text AI request failed. Check your key, endpoint, model and account quota.
+			 */
+			requestError: () => LocalizedString;
+			/**
+			 * The AI returned invalid corrections. Nothing was applied.
+			 */
+			invalidResponse: () => LocalizedString;
+			/**
+			 * The project or subtitles changed. Run the analysis again before applying corrections.
+			 */
+			sourceChanged: () => LocalizedString;
+			/**
+			 * Select valid corrections from the current analysis.
+			 */
+			invalidSelection: () => LocalizedString;
+		};
+		referenceDetection: {
+			/**
+			 * Detect quotes and Quran verses
+			 */
+			title: () => LocalizedString;
+			/**
+			 * Review contextual AI suggestions before adding quotation and Quran markers.
+			 */
+			description: () => LocalizedString;
+			/**
+			 * Quran quotations
+			 */
+			quran: () => LocalizedString;
+			/**
+			 * Other quotations
+			 */
+			citations: () => LocalizedString;
+			/**
+			 * Find quotations
+			 */
+			start: () => LocalizedString;
+			/**
+			 * Analyzing quotations and context
+			 */
+			analyzing: () => LocalizedString;
+			/**
+			 * Apply selected annotations
+			 */
+			apply: () => LocalizedString;
+			/**
+			 * Apply all detected annotations
+			 */
+			applyAll: () => LocalizedString;
+			/**
+			 * Before
+			 */
+			before: () => LocalizedString;
+			/**
+			 * After
+			 */
+			after: () => LocalizedString;
+			/**
+			 * Confirmed
+			 */
+			confirmed: () => LocalizedString;
+			/**
+			 * Needs review
+			 */
+			uncertain: () => LocalizedString;
+			/**
+			 * Rejected
+			 */
+			rejected: () => LocalizedString;
+			/**
+			 * No quotations were found.
+			 */
+			noResults: () => LocalizedString;
+			/**
+			 * Subtitle preview
+			 */
+			preview: () => LocalizedString;
+			/**
+			 * Proposals
+			 */
+			proposals: () => LocalizedString;
+			/**
+			 * Select proposal
+			 */
+			selectProposal: () => LocalizedString;
+			/**
+			 * Annotations applied. You can undo this change.
+			 */
+			complete: () => LocalizedString;
+			/**
+			 * AI evaluates context, may reject local Quran matches and may discover new ones. Ordinary religious expressions are not automatically treated as Quran quotations. Detecting reported speech does not authenticate its attribution.
+			 */
+			notice: () => LocalizedString;
+			/**
+			 * Timing, silence clips and existing markers are preserved. Existing translations keep their displayed text as plain translations; translate again to align the new annotations.
+			 */
+			preserved: () => LocalizedString;
+			/**
+			 * Subtitles with custom inline styles, translation word mappings or legacy clip types are protected.
+			 */
+			skipped: () => LocalizedString;
+			/**
+			 * Add an API key in Text AI settings to detect quotations.
+			 */
+			keyRequired: () => LocalizedString;
+			/**
+			 * Select at least one quotation category.
+			 */
+			chooseCategory: () => LocalizedString;
+			/**
+			 * No editable subtitle text was found.
+			 */
+			noText: () => LocalizedString;
+			/**
+			 * Unable to load the Quran corpus. Try again or disable Quran detection.
+			 */
+			corpusError: () => LocalizedString;
+			/**
+			 * The text AI request failed. Check your key, endpoint, model and account quota.
+			 */
+			requestError: () => LocalizedString;
+			/**
+			 * The AI returned invalid quotation ranges or omitted a candidate verdict. Nothing was applied.
+			 */
+			invalidResponse: () => LocalizedString;
+			/**
+			 * The project or subtitles changed. Run detection again before applying annotations.
+			 */
+			sourceChanged: () => LocalizedString;
+			/**
+			 * This Quran reference could not be matched to the transcribed words. It cannot be applied automatically.
+			 */
+			unverifiedQuran: () => LocalizedString;
+			/**
+			 * This quotation would be confused with a Quran marker. Annotate it manually.
+			 */
+			ambiguousMarker: () => LocalizedString;
+			/**
+			 * This range overlaps another confirmed proposal. Review it manually.
+			 */
+			overlappingProposal: () => LocalizedString;
+			/**
+			 * Only confirmed, non-overlapping proposals can be applied.
+			 */
+			invalidSelection: () => LocalizedString;
+			/**
+			 * An existing structured translation could not be preserved. Check the project languages before applying annotations.
+			 */
+			translationError: () => LocalizedString;
+		};
+		speechToText: {
+			/**
+			 * Automatic transcription
+			 */
+			title: () => LocalizedString;
+			/**
+			 * Transcribe a timeline audio clip with your own Groq or ElevenLabs account.
+			 */
+			description: () => LocalizedString;
+			/**
+			 * Provider
+			 */
+			provider: () => LocalizedString;
+			/**
+			 * Model
+			 */
+			model: () => LocalizedString;
+			/**
+			 * Max duration (seconds)
+			 */
+			maxDuration: () => LocalizedString;
+			/**
+			 * Send audio in batches
+			 */
+			transcribeInBatches: () => LocalizedString;
+			/**
+			 * Audio batch duration (seconds)
+			 */
+			batchDuration: () => LocalizedString;
+			/**
+			 * Useful for long videos.
+			 */
+			batchesHint: () => LocalizedString;
+			/**
+			 * Choose a whole number of seconds between 30 and 600 for each audio batch.
+			 */
+			invalidBatchDuration: () => LocalizedString;
+			/**
+			 * Rate limit reached. Waiting before retrying…
+			 */
+			waiting: () => LocalizedString;
+			/**
+			 * The audio exceeds the provider’s file size limit. Enable batches or reduce their duration.
+			 */
+			audioTooLarge: () => LocalizedString;
+			/**
+			 * Padding before (ms)
+			 */
+			paddingBefore: () => LocalizedString;
+			/**
+			 * Padding after (ms)
+			 */
+			paddingAfter: () => LocalizedString;
+			/**
+			 * Padding uses available silence only. Consecutive subtitles keep their shared boundary.
+			 */
+			paddingHint: () => LocalizedString;
+			/**
+			 * Choose a non-negative whole number of milliseconds for each padding value.
+			 */
+			invalidPadding: () => LocalizedString;
+			/**
+			 * Subtitles preferences
+			 */
+			preferences: () => LocalizedString;
+			/**
+			 * Rearrange subtitles by meaning
+			 */
+			rearrangeTitle: () => LocalizedString;
+			/**
+			 * Choose your preferences, then review the proposed subtitle boundaries before applying them.
+			 */
+			rearrangeDescription: () => LocalizedString;
+			/**
+			 * Compare the affected subtitles before and after the proposed rearrangement.
+			 */
+			rearrangePreviewDescription: () => LocalizedString;
+			/**
+			 * Apply all proposed changes
+			 */
+			rearrangeApplyAll: () => LocalizedString;
+			/**
+			 * No subtitle changes were proposed.
+			 */
+			rearrangeNoChanges: () => LocalizedString;
+			/**
+			 * Rearrange subtitles
+			 */
+			rearrangeAction: () => LocalizedString;
+			/**
+			 * Rearranging subtitles by meaning
+			 */
+			rearranging: () => LocalizedString;
+			/**
+			 * Subtitles rearranged. You can undo this change.
+			 */
+			rearrangeComplete: () => LocalizedString;
+			/**
+			 * Some clips were kept unchanged because their word timings are missing or inconsistent, or they contain custom styling, images or visual merges.
+			 */
+			rearrangeSkipped: () => LocalizedString;
+			/**
+			 * No editable subtitles with reliable word timestamps were found.
+			 */
+			rearrangeNoTimings: () => LocalizedString;
+			/**
+			 * The subtitles or project changed during processing. No rearrangement was applied.
+			 */
+			rearrangeSourceChanged: () => LocalizedString;
+			/**
+			 * Resolve overlapping or invalid subtitle timings before rearranging.
+			 */
+			rearrangeOverlap: () => LocalizedString;
+			/**
+			 * The text AI request failed. Check your API key, endpoint, model and account quota.
+			 */
+			rearrangeProviderError: () => LocalizedString;
+			/**
+			 * Silence clips are preserved. Measured pauses of one second or more are mandatory breaks. Translations of changed subtitles will be reset; Undo restores them.
+			 */
+			rearrangeNotice: () => LocalizedString;
+			/**
+			 * Older projects may lack the original word endings. Their existing silence clips are preserved, but additional pauses cannot be recovered without retranscribing.
+			 */
+			rearrangeTimingNotice: () => LocalizedString;
+			/**
+			 * Add an API key in Text AI Settings to enable subtitle rearrangement.
+			 */
+			rearrangeKeyRequired: () => LocalizedString;
+			/**
+			 * Additional preferences
+			 */
+			additionalPreferences: () => LocalizedString;
+			/**
+			 * For example: keep poetic lines together or prefer short sentences.
+			 */
+			additionalPreferencesHint: () => LocalizedString;
+			/**
+			 * Your personal keys are saved in your local user settings.
+			 */
+			keyHint: () => LocalizedString;
+			/**
+			 * How do I get an API key?
+			 */
+			keyHelp: () => LocalizedString;
+			/**
+			 * Groq offers free transcription. Open Groq Console and sign in or create an account.
+			 */
+			groqKeyStep1: () => LocalizedString;
+			/**
+			 * In API Keys, select Create API Key and give your key a name.
+			 */
+			groqKeyStep2: () => LocalizedString;
+			/**
+			 * Create the key and copy the displayed value.
+			 */
+			groqKeyStep3: () => LocalizedString;
+			/**
+			 * ElevenLabs is paid but offers more accurate transcription than Groq. Open ElevenLabs and sign in or create an account.
+			 */
+			elevenLabsKeyStep1: () => LocalizedString;
+			/**
+			 * Go to Developers, then API Keys, and create a new key.
+			 */
+			elevenLabsKeyStep2: () => LocalizedString;
+			/**
+			 * Give your key a name, enable the Speech to Text permission, then create and copy the key.
+			 */
+			elevenLabsKeyStep3: () => LocalizedString;
+			/**
+			 * Paste the key into the API key field. It is saved automatically.
+			 */
+			keyPasteStep: () => LocalizedString;
+			/**
+			 * Transcription key settings
+			 */
+			transcriptKeySettings: () => LocalizedString;
+			/**
+			 * Add an API key for the selected provider in Settings > Transcription keys.
+			 */
+			keyRequired: () => LocalizedString;
+			/**
+			 * This timeline already contains subtitles. Replace all existing subtitles with a new transcription? The existing subtitles will be kept if transcription fails. You can undo the replacement.
+			 */
+			overwriteConfirm: () => LocalizedString;
+			/**
+			 * Open API keys page
+			 */
+			openKeysPage: () => LocalizedString;
+			/**
+			 * The audio may also contain Arabic terms
+			 */
+			containsArabicTerms: () => LocalizedString;
+			/**
+			 * Leave empty for automatic detection, or enter a language code such as ar, fr or en.
+			 */
+			languageHint: () => LocalizedString;
+			/**
+			 * Text AI settings
+			 */
+			textAiSettings: () => LocalizedString;
+			/**
+			 * Transcribe and add subtitles
+			 */
+			start: () => LocalizedString;
+			/**
+			 * Transcribing audio
+			 */
+			transcribing: () => LocalizedString;
+			/**
+			 * Segmenting subtitles
+			 */
+			segmenting: () => LocalizedString;
+			/**
+			 * Subtitles added to the project.
+			 */
+			complete: () => LocalizedString;
+			/**
+			 * No speech was found in this audio clip.
+			 */
+			noSpeech: () => LocalizedString;
+			/**
+			 * The provider did not return usable word timestamps.
+			 */
+			invalidTimings: () => LocalizedString;
+			/**
+			 * The AI returned invalid subtitle boundaries.
+			 */
+			invalidBoundaries: () => LocalizedString;
+			/**
+			 * Choose 1-50 words and a duration of 1-30 seconds.
+			 */
+			invalidLimits: () => LocalizedString;
+			/**
+			 * Enter a valid API key for the selected transcription provider.
+			 */
+			invalidKey: () => LocalizedString;
+			/**
+			 * The provider quota or rate limit was reached. Try again later or check your plan.
+			 */
+			rateLimit: () => LocalizedString;
+			/**
+			 * Unable to extract audio. Check the source file and FFmpeg installation.
+			 */
+			audioError: () => LocalizedString;
+			/**
+			 * The transcription provider request failed. Check your connection and account.
+			 */
+			providerError: () => LocalizedString;
+			/**
+			 * The project, audio clip or subtitles changed during processing. No transcription was applied.
+			 */
+			sourceChanged: () => LocalizedString;
+			/**
+			 * This audio range already contains subtitles. Choose a clip without overlapping subtitles.
+			 */
+			overlap: () => LocalizedString;
+			/**
+			 * Add an audio clip to the timeline first.
+			 */
+			noAudio: () => LocalizedString;
+			/**
+			 * Timeline audio clip
+			 */
+			selectAudio: () => LocalizedString;
+			/**
+			 * Settings saved.
+			 */
+			saved: () => LocalizedString;
+			/**
+			 * Cancellation prevents adding subtitles and stops subsequent requests. A request already sent may still complete and be billed.
+			 */
+			cancelHint: () => LocalizedString;
+			/**
+			 * Unable to save your transcription settings.
+			 */
+			saveError: () => LocalizedString;
+		};
+		/**
+		 * Transcription
+		 */
+		transcription: () => LocalizedString;
+		/**
+		 * Transcript segments
+		 */
+		transcriptSegments: () => LocalizedString;
+		/**
+		 * Transcript text
+		 */
+		transcriptText: () => LocalizedString;
+		/**
+		 * Decrease transcript text size
+		 */
+		decreaseTranscriptTextSize: () => LocalizedString;
+		/**
+		 * Increase transcript text size
+		 */
+		increaseTranscriptTextSize: () => LocalizedString;
+		/**
+		 * Type what the speaker says...
+		 */
+		transcriptPlaceholder: () => LocalizedString;
+		/**
+		 * Insert verse
+		 */
+		insertVerse: () => LocalizedString;
+		/**
+		 * Insert quotation
+		 */
+		insertQuotation: () => LocalizedString;
+		/**
+		 * Convert to quotation
+		 */
+		convertToQuotation: () => LocalizedString;
+		/**
+		 * Convert to normal text
+		 */
+		convertQuotationToText: () => LocalizedString;
+		/**
+		 * Select a Quran passage
+		 */
+		selectQuranPassage: () => LocalizedString;
+		/**
+		 * Speaker
+		 */
+		speaker: () => LocalizedString;
+		/**
+		 * How transcription works
+		 */
+		transcriptionHelpTitle: () => LocalizedString;
+		/**
+		 * Create one timed segment for each spoken passage. The segment starts after the previous one and ends at the current playhead position.
+		 */
+		transcriptionHelpDescription: () => LocalizedString;
+		/**
+		 * Move the playhead to the end of the passage you want to transcribe.
+		 */
+		transcriptionHelpPlayhead: () => LocalizedString;
+		/**
+		 * Write exactly what was said, then press Enter to save the segment.
+		 */
+		transcriptionHelpText: () => LocalizedString;
+		/**
+		 * Shortcuts
+		 */
+		transcriptionShortcuts: () => LocalizedString;
+		/**
+		 * Save the transcript segment
+		 */
+		saveTranscriptShortcut: () => LocalizedString;
+		/**
+		 * Insert a new line
+		 */
+		newLineShortcut: () => LocalizedString;
+		/**
+		 * Play or pause while typing
+		 */
+		playPauseShortcut: () => LocalizedString;
+		/**
+		 * Move backward by 2 seconds while typing
+		 */
+		seekBackwardShortcut: () => LocalizedString;
+		/**
+		 * Move forward by 2 seconds while typing
+		 */
+		seekForwardShortcut: () => LocalizedString;
+		/**
+		 * Temporarily increase playback speed while typing
+		 */
+		temporarySpeedShortcut: () => LocalizedString;
+		/**
+		 * Add transcript
+		 */
+		addTranscript: () => LocalizedString;
+		/**
+		 * Update transcript
+		 */
+		updateTranscript: () => LocalizedString;
+		/**
+		 * Editing transcript
+		 */
+		editingTranscript: () => LocalizedString;
+		/**
+		 * Confirm edit
+		 */
+		confirmEditing: () => LocalizedString;
+		/**
+		 * Exit edit
+		 */
+		exitEditing: () => LocalizedString;
+		/**
+		 * Cancel editing
+		 */
+		cancelEditing: () => LocalizedString;
+		/**
+		 * Move the playhead to the end of the spoken segment, type the transcript, then press Enter.
+		 */
+		transcriptionHint: () => LocalizedString;
+		/**
+		 * Enter to save · Shift+Enter for a new line · Ctrl+Space or Shift+Space to play/pause
+		 */
+		transcriptKeyboardHint: () => LocalizedString;
+		/**
+		 * Transcription progress
+		 */
+		transcriptionProgress: () => LocalizedString;
+		/**
+		 * Transcript segment added.
+		 */
+		transcriptAdded: () => LocalizedString;
+		/**
+		 * Transcript segment updated.
+		 */
+		transcriptUpdated: () => LocalizedString;
+		/**
+		 * Transcript text cannot be empty.
+		 */
+		transcriptCannotBeEmpty: () => LocalizedString;
+		/**
+		 * The text and audio are too long to compare together. Use a shorter passage.
+		 */
+		referenceTextTooLong: () => LocalizedString;
+		/**
+		 * No reliable match was found. Check that the Arabic text matches the audio.
+		 */
+		referenceTextNoMatch: () => LocalizedString;
+		/**
+		 * Some passages could not be matched reliably. Their recognized text was kept; please review them.
+		 */
+		referenceTextUnmatched: () => LocalizedString;
+		/**
+		 * Some passages could not be fully aligned. Their original recognized text and timings were kept; please review them.
+		 */
+		referenceTextIncompleteAlignment: () => LocalizedString;
+		/**
+		 * Batch {current} of {total}
+		 */
+		streamedBatchLabel: (arg: { current: unknown; total: unknown }) => LocalizedString;
+		/**
+		 * Failed to load speakers list.
+		 */
+		failedToLoadSpeakers: () => LocalizedString;
+		/**
+		 * Select Arabic content
+		 */
+		selectArabicContent: () => LocalizedString;
+		/**
+		 * Normal text
+		 */
+		normalText: () => LocalizedString;
+		/**
+		 * Quran
+		 */
+		quranPassages: () => LocalizedString;
+		/**
+		 * Citations
+		 */
+		citations: () => LocalizedString;
+		/**
+		 * Current streamed reasoning
+		 */
+		currentStreamedReasoning: () => LocalizedString;
+		/**
+		 * Speaker
+		 */
+		speakerLabel: () => LocalizedString;
+		/**
+		 * Loading speakers...
+		 */
+		loadingSpeakers: () => LocalizedString;
+		/**
+		 * Select a speaker
+		 */
+		selectCatalogSpeaker: () => LocalizedString;
+		/**
+		 * Merge into one subtitle
+		 */
+		mergePermanently: () => LocalizedString;
 	};
 	export: {
 		/**
@@ -20261,6 +23177,84 @@ export type TranslationFunctions = {
 		 * Do not show again
 		 */
 		reflectionDontShowAgain: () => LocalizedString;
+		/**
+		 * Subtitle JSON
+		 */
+		subtitleJson: () => LocalizedString;
+		meaning: {
+			/**
+			 * By time
+			 */
+			timeMode: () => LocalizedString;
+			/**
+			 * By meaning
+			 */
+			mode: () => LocalizedString;
+			/**
+			 * AI excerpt assistant
+			 */
+			title: () => LocalizedString;
+			/**
+			 * Suggest self-contained excerpts from the full talk, keeping the setup, explanation and conclusion within the maximum duration. Ideas that need more time are skipped.
+			 */
+			description: () => LocalizedString;
+			/**
+			 * Maximum excerpt duration (seconds)
+			 */
+			maxDuration: () => LocalizedString;
+			/**
+			 * For example: focus on patience, or favor practical advice.
+			 */
+			preferencesHint: () => LocalizedString;
+			/**
+			 * Suggest excerpts
+			 */
+			generate: () => LocalizedString;
+			/**
+			 * Analyzing the full talk…
+			 */
+			generating: () => LocalizedString;
+			/**
+			 * Use these suggestions
+			 */
+			apply: () => LocalizedString;
+			/**
+			 * Open the AI assistant to suggest complete excerpts from your talk.
+			 */
+			empty: () => LocalizedString;
+			/**
+			 * No complete excerpt fits this duration. Increase the limit or try again.
+			 */
+			noResults: () => LocalizedString;
+			/**
+			 * Add a transcript before suggesting excerpts.
+			 */
+			noTranscript: () => LocalizedString;
+			/**
+			 * Enter a maximum duration of at least one second.
+			 */
+			invalidDuration: () => LocalizedString;
+			/**
+			 * The response contains invalid, overlapping or overlong excerpts. Generate a new response with complete excerpts within the duration limit.
+			 */
+			invalidResponse: () => LocalizedString;
+			/**
+			 * The excerpts could not be generated. Check your AI settings and try again.
+			 */
+			requestError: () => LocalizedString;
+			/**
+			 * The transcript changed. Generate new excerpt suggestions.
+			 */
+			sourceChanged: () => LocalizedString;
+			/**
+			 * Select an excerpt, or use Ctrl/Cmd-click to select several for separate videos.
+			 */
+			selectionHint: () => LocalizedString;
+			/**
+			 * Export selected excerpts
+			 */
+			exportSelected: () => LocalizedString;
+		};
 	};
 	translations: {
 		/**
@@ -20543,6 +23537,328 @@ export type TranslationFunctions = {
 		 * Search verse...
 		 */
 		searchVerse: () => LocalizedString;
+		/**
+		 * Add a translation language
+		 */
+		addLanguageHeading: () => LocalizedString;
+		/**
+		 * Project language
+		 */
+		projectLanguage: () => LocalizedString;
+		/**
+		 * Associated Quran translation
+		 */
+		quranEdition: () => LocalizedString;
+		/**
+		 * This edition is used only for Quran passages detected inside the lesson.
+		 */
+		quranEditionDescription: () => LocalizedString;
+		/**
+		 * Select a Quran translation edition
+		 */
+		selectQuranEdition: () => LocalizedString;
+		/**
+		 * This language is already added to the project.
+		 */
+		languageAlreadyAdded: () => LocalizedString;
+		/**
+		 * No Quran translation edition is available for this language.
+		 */
+		noQuranEditionAvailable: () => LocalizedString;
+		/**
+		 * Adding language...
+		 */
+		addingLanguage: () => LocalizedString;
+		/**
+		 * Protected Quran and quotation blocks keep the same order as the Arabic source. Free text can be written before, between, or after them.
+		 */
+		structuredTranslationHint: () => LocalizedString;
+		/**
+		 * Free text before
+		 */
+		freeTextBefore: () => LocalizedString;
+		/**
+		 * Free text between blocks
+		 */
+		freeTextBetween: () => LocalizedString;
+		/**
+		 * Free text after
+		 */
+		freeTextAfter: () => LocalizedString;
+		/**
+		 * Quran passage
+		 */
+		quranPassage: () => LocalizedString;
+		/**
+		 * Quotation
+		 */
+		quotationBlock: () => LocalizedString;
+		/**
+		 * Protected block
+		 */
+		protectedBlock: () => LocalizedString;
+		/**
+		 * Manual translation
+		 */
+		manualTranslation: () => LocalizedString;
+		/**
+		 * Edit translated range
+		 */
+		editQuranRange: () => LocalizedString;
+		/**
+		 * Full verse
+		 */
+		fullVerse: () => LocalizedString;
+		/**
+		 * Words {start}–{end}
+		 */
+		wordsRange: (arg: { end: unknown; start: unknown }) => LocalizedString;
+		/**
+		 * The associated Quran translation could not be loaded.
+		 */
+		quranTranslationMissing: () => LocalizedString;
+		/**
+		 * Mark as reviewed
+		 */
+		markAsReviewed: () => LocalizedString;
+		/**
+		 * Translate video with AI
+		 */
+		translateVideoWithAi: () => LocalizedString;
+		/**
+		 * AI video translation
+		 */
+		aiTranslationTitle: () => LocalizedString;
+		/**
+		 * Subtitles to translate
+		 */
+		aiTranslationScope: () => LocalizedString;
+		/**
+		 * Missing, failed and flagged translations
+		 */
+		aiTranslationScopeMissing: () => LocalizedString;
+		/**
+		 * Missing, failed, flagged and AI translations
+		 */
+		aiTranslationScopeAi: () => LocalizedString;
+		/**
+		 * All translations, including manual translations
+		 */
+		aiTranslationScopeAll: () => LocalizedString;
+		/**
+		 * Additional preferences
+		 */
+		aiTranslationPreferences: () => LocalizedString;
+		/**
+		 * Write prayers on the Prophet as ﷺ
+		 */
+		aiTranslationSalawatSymbol: () => LocalizedString;
+		/**
+		 * When disabled, the AI writes the prayers in full in the target language.
+		 */
+		aiTranslationSalawatSymbolHint: () => LocalizedString;
+		/**
+		 * For example: use simple French, or spell the name Yusuf as Yousouf.
+		 */
+		aiTranslationPreferencesHint: () => LocalizedString;
+		/**
+		 * Advanced options
+		 */
+		aiTranslationAdvanced: () => LocalizedString;
+		/**
+		 * Stop after current requests
+		 */
+		aiTranslationStop: () => LocalizedString;
+		/**
+		 * Stopping after current requests…
+		 */
+		aiTranslationStopping: () => LocalizedString;
+		/**
+		 * Translation stopped. Completed translations have been kept.
+		 */
+		aiTranslationStopped: () => LocalizedString;
+		/**
+		 * Requests already sent may finish and be billed. No further batches will start.
+		 */
+		aiTranslationStopHint: () => LocalizedString;
+		/**
+		 * Translation preview
+		 */
+		aiTranslationPreview: () => LocalizedString;
+		/**
+		 * Translating… The text will appear once this batch is validated.
+		 */
+		aiTranslationWaiting: () => LocalizedString;
+		/**
+		 * The project or subtitles changed during translation. Run the translation again.
+		 */
+		aiTranslationSourceChanged: () => LocalizedString;
+		/**
+		 * Open Text AI settings
+		 */
+		aiTranslationOpenSettings: () => LocalizedString;
+		/**
+		 * Translate the structured subtitles into {language}.
+		 */
+		aiTranslationSubtitle: (arg: { language: unknown }) => LocalizedString;
+		/**
+		 * AI translated
+		 */
+		aiTranslatedStatus: () => LocalizedString;
+		/**
+		 * Manually translated
+		 */
+		manuallyTranslatedStatus: () => LocalizedString;
+		/**
+		 * Percentage translated:
+		 */
+		percentageTranslated: () => LocalizedString;
+		/**
+		 * {count} subtitle(s) ready to translate
+		 */
+		aiTranslationEligibleCount: (arg: { count: unknown }) => LocalizedString;
+		/**
+		 * Batch size (words)
+		 */
+		aiTranslationBatchSize: () => LocalizedString;
+		/**
+		 * Estimated total: {count} batch(es).
+		 */
+		aiTranslationBatchPreview: (arg: { count: unknown }) => LocalizedString;
+		/**
+		 * Arabic Islamic terminology
+		 */
+		aiTranslationIslamicTerms: () => LocalizedString;
+		/**
+		 * Choose how technical Arabic terms should appear throughout the translation.
+		 */
+		aiTranslationIslamicTermsDescription: () => LocalizedString;
+		/**
+		 * Translated term only — jurisprudence
+		 */
+		aiTranslationTermsTranslated: () => LocalizedString;
+		/**
+		 * Translated term + Arabic term — jurisprudence (fiqh)
+		 */
+		aiTranslationTermsBoth: () => LocalizedString;
+		/**
+		 * Arabic term only — fiqh
+		 */
+		aiTranslationTermsTransliterated: () => LocalizedString;
+		/**
+		 * No subtitle currently matches the selected options.
+		 */
+		aiTranslationNoEligible: () => LocalizedString;
+		/**
+		 * Retry translations in error
+		 */
+		aiTranslationRetryErrors: () => LocalizedString;
+		/**
+		 * Overwrite AI translations
+		 */
+		aiTranslationOverwriteAi: () => LocalizedString;
+		/**
+		 * Overwrite reviewed translations
+		 */
+		aiTranslationOverwriteReviewed: () => LocalizedString;
+		/**
+		 * Overwrite manual Quran translations
+		 */
+		aiTranslationOverwriteManualQuran: () => LocalizedString;
+		/**
+		 * Translate video
+		 */
+		aiTranslationStart: () => LocalizedString;
+		/**
+		 * Preparing structured batches...
+		 */
+		aiTranslationPreparing: () => LocalizedString;
+		/**
+		 * Translating batch {current} of {total}...
+		 */
+		aiTranslationBatchProgress: (arg: { current: unknown; total: unknown }) => LocalizedString;
+		/**
+		 * {count} subtitle(s) translated successfully.
+		 */
+		aiTranslationCompleted: (arg: { count: unknown }) => LocalizedString;
+		/**
+		 * {count} subtitle(s) could not be translated.
+		 */
+		aiTranslationFailed: (arg: { count: unknown }) => LocalizedString;
+		/**
+		 * Configure the text AI endpoint, model, and API key in Settings first.
+		 */
+		aiTranslationProviderMissing: () => LocalizedString;
+		/**
+		 * Reasoning mode
+		 */
+		aiReasoningModeLabel: () => LocalizedString;
+		/**
+		 * None
+		 */
+		aiReasoningNone: () => LocalizedString;
+		/**
+		 * Low
+		 */
+		aiReasoningLow: () => LocalizedString;
+		/**
+		 * Medium
+		 */
+		aiReasoningMedium: () => LocalizedString;
+		/**
+		 * High
+		 */
+		aiReasoningHigh: () => LocalizedString;
+		/**
+		 * Some passages need verification. The editor now shows only translations to review.
+		 */
+		aiTranslationNeedsReview: () => LocalizedString;
+		/**
+		 * The AI returned an uncertainty note instead of a usable translation. Check the source wording and translate this passage again.
+		 */
+		aiTranslationUnclearOutput: () => LocalizedString;
+		aiResponseErrors: {
+			/**
+			 * AI response is not a JSON object.
+			 */
+			notObject: () => LocalizedString;
+			/**
+			 * AI response is missing the items array.
+			 */
+			missingItems: () => LocalizedString;
+			/**
+			 * AI response contains an invalid item.
+			 */
+			invalidItem: () => LocalizedString;
+			/**
+			 * AI response contains an unexpected or duplicate subtitle id {id}.
+			 */
+			unexpectedId: (arg: { id: unknown }) => LocalizedString;
+			/**
+			 * Subtitle {id}: invalid free text slots.
+			 */
+			invalidFreeTexts: (arg: { id: unknown }) => LocalizedString;
+			/**
+			 * Subtitle {id}: invalid citation payload.
+			 */
+			invalidCitation: (arg: { id: unknown }) => LocalizedString;
+			/**
+			 * Subtitle {id}: citation anchors do not match the source.
+			 */
+			citationMismatch: (arg: { id: unknown }) => LocalizedString;
+			/**
+			 * Subtitle {id}: invalid Quran range payload.
+			 */
+			invalidQuranRange: (arg: { id: unknown }) => LocalizedString;
+			/**
+			 * Subtitle {id}: Quran ranges do not match the editable partial passages.
+			 */
+			quranRangeMismatch: (arg: { id: unknown }) => LocalizedString;
+			/**
+			 * Subtitle {id}: missing from AI response.
+			 */
+			missingSubtitle: (arg: { id: unknown }) => LocalizedString;
+		};
 	};
 	style: {
 		/**
@@ -20966,6 +24282,10 @@ export type TranslationFunctions = {
 		 */
 		wbwMissingInfo: () => LocalizedString;
 		/**
+		 * Some CSS styles are not supported in this field.
+		 */
+		unsupportedCss: () => LocalizedString;
+		/**
 		 * Translation word-by-word styles need at least one WBW translation mapping in the translations editor.
 		 */
 		translationWbwMissingMappingInfo: () => LocalizedString;
@@ -21091,6 +24411,18 @@ export type TranslationFunctions = {
 		groupTransitions: () => LocalizedString;
 	};
 	settings: {
+		/**
+		 * User interface
+		 */
+		userInterface: () => LocalizedString;
+		/**
+		 * Interface size
+		 */
+		editorPanelScale: () => LocalizedString;
+		/**
+		 * Adjust the size of supported interface elements throughout the app.
+		 */
+		editorPanelScaleDescription: () => LocalizedString;
 		/**
 		 * Settings
 		 */
@@ -22211,6 +25543,96 @@ export type TranslationFunctions = {
 		 * Get your free API key at pixabay.com/api/docs. Stored in plain text in settings.json.
 		 */
 		pixabayApiKeyHint: () => LocalizedString;
+		aiBatches: {
+			/**
+			 * Requests for this run
+			 */
+			total: () => LocalizedString;
+			/**
+			 * AI requests
+			 */
+			title: () => LocalizedString;
+			/**
+			 * Choose how much text to send per request. These settings apply to all projects, with or without an API key. Changes are saved automatically.
+			 */
+			description: () => LocalizedString;
+			/**
+			 * Correction, references and rearrangement
+			 */
+			analysisTitle: () => LocalizedString;
+			/**
+			 * Shared size for transcript correction, reference detection and subtitle rearrangement. Word-based steps use an equivalent word budget.
+			 */
+			analysisDescription: () => LocalizedString;
+			/**
+			 * Translation
+			 */
+			translationTitle: () => LocalizedString;
+			/**
+			 * A separate size because translations generate more text.
+			 */
+			translationDescription: () => LocalizedString;
+			/**
+			 * Fewer requests
+			 */
+			fewer: () => LocalizedString;
+			/**
+			 * More requests
+			 */
+			more: () => LocalizedString;
+			/**
+			 * subtitles per request (approx.)
+			 */
+			subtitlesUnit: () => LocalizedString;
+			/**
+			 * words per request
+			 */
+			wordsUnit: () => LocalizedString;
+			/**
+			 * Larger batches mean fewer prompts, but very large replies may be incomplete or less precise. Choose a smaller size if this happens. The largest size aims for one request when possible; length limits and passage boundaries may still split the text.
+			 */
+			note: () => LocalizedString;
+			/**
+			 * Estimated requests
+			 */
+			preview: () => LocalizedString;
+			/**
+			 * Approximate: text length, pauses and protected passages can change the total. Adjust the size in Settings → AI requests.
+			 */
+			estimate: () => LocalizedString;
+		};
+		/**
+		 * Transcription keys
+		 */
+		transcriptKey: () => LocalizedString;
+		/**
+		 * One Groq or ElevenLabs API key is enough to turn audio into subtitles automatically. Choose either provider and follow its steps below. Changes are saved automatically.
+		 */
+		transcriptKeyDescription: () => LocalizedString;
+		/**
+		 * Groq API key
+		 */
+		groqApiKey: () => LocalizedString;
+		/**
+		 * ElevenLabs API key
+		 */
+		elevenLabsApiKey: () => LocalizedString;
+		/**
+		 * You don’t need an API key if you’re willing to add subtitles to your video manually. However, automatic transcription is faster.
+		 */
+		manualWorkflowHint: () => LocalizedString;
+		/**
+		 * Next: text AI (optional)
+		 */
+		optionalTextAiTitle: () => LocalizedString;
+		/**
+		 * A text AI key enables automatic transcript correction, subtitle rearrangement, reference detection and translation. It is separate from audio transcription and is optional.
+		 */
+		optionalTextAiDescription: () => LocalizedString;
+		/**
+		 * Set up text AI
+		 */
+		configureTextAi: () => LocalizedString;
 	};
 	tour: {
 		/**
@@ -22443,6 +25865,14 @@ export type TranslationFunctions = {
 		 * Restart
 		 */
 		restart: () => LocalizedString;
+		/**
+		 * Start typing to search speakers...
+		 */
+		searchSpeakers: () => LocalizedString;
+		/**
+		 * Speaker
+		 */
+		speakerLabel: () => LocalizedString;
 	};
 	tools: {
 		/**
@@ -23104,6 +26534,10 @@ export type TranslationFunctions = {
 		 * Export
 		 */
 		export: () => LocalizedString;
+		/**
+		 * Transcription
+		 */
+		transcription: () => LocalizedString;
 	};
 	migration: {
 		/**
@@ -23740,6 +27174,46 @@ export type TranslationFunctions = {
 		 * Finalizing project...
 		 */
 		finalizingProject: () => LocalizedString;
+		/**
+		 * Reasoning mode
+		 */
+		reasoningMode: () => LocalizedString;
+		/**
+		 * Auto — Recommended
+		 */
+		reasoningAuto: () => LocalizedString;
+		/**
+		 * Off
+		 */
+		reasoningOff: () => LocalizedString;
+		/**
+		 * Minimal
+		 */
+		reasoningMinimal: () => LocalizedString;
+		/**
+		 * Low
+		 */
+		reasoningLow: () => LocalizedString;
+		/**
+		 * Medium
+		 */
+		reasoningMedium: () => LocalizedString;
+		/**
+		 * High
+		 */
+		reasoningHigh: () => LocalizedString;
+		/**
+		 * Maximum
+		 */
+		reasoningMaximum: () => LocalizedString;
+		/**
+		 * Enable thinking
+		 */
+		enableThinking: () => LocalizedString;
+		/**
+		 * Translation reasoning
+		 */
+		translationReasoning: () => LocalizedString;
 	};
 	donation: {
 		/**
@@ -23840,6 +27314,82 @@ export type TranslationFunctions = {
 		monthlyGoal: () => LocalizedString;
 	};
 	exporterMonitor: {
+		/**
+		 * All exports are saved in the Downloads folder.
+		 */
+		downloadsHint: () => LocalizedString;
+		/**
+		 * Video exports
+		 */
+		exportNotificationChannel: () => LocalizedString;
+		/**
+		 * Keep Quran Caption open while frames are being captured.
+		 */
+		exportKeepOpenCapturing: () => LocalizedString;
+		/**
+		 * You can now leave Quran Caption; the export will continue.
+		 */
+		exportCanRunInBackground: () => LocalizedString;
+		/**
+		 * Export complete. Tap to view it.
+		 */
+		exportCompletedTapToView: () => LocalizedString;
+		/**
+		 * Cancelling export
+		 */
+		exportCancelling: () => LocalizedString;
+		/**
+		 * Open file
+		 */
+		openFile: () => LocalizedString;
+		/**
+		 * Share file
+		 */
+		shareFile: () => LocalizedString;
+		/**
+		 * Waiting
+		 */
+		statePending: () => LocalizedString;
+		/**
+		 * Recording
+		 */
+		stateRecording: () => LocalizedString;
+		/**
+		 * Adding audio
+		 */
+		stateAddingAudio: () => LocalizedString;
+		/**
+		 * Preparing background
+		 */
+		stateProcessingBackground: () => LocalizedString;
+		/**
+		 * Rendering video
+		 */
+		stateRendering: () => LocalizedString;
+		/**
+		 * Merging files
+		 */
+		stateMerging: () => LocalizedString;
+		/**
+		 * Capturing frames
+		 */
+		stateCapturing: () => LocalizedString;
+		/**
+		 * Initializing
+		 */
+		stateInitializing: () => LocalizedString;
+		/**
+		 * Exported
+		 */
+		stateExported: () => LocalizedString;
+		/**
+		 * Failed
+		 */
+		stateError: () => LocalizedString;
+		/**
+		 * Canceled
+		 */
+		stateCanceled: () => LocalizedString;
 		/**
 		 * Open export log file
 		 */

@@ -104,7 +104,11 @@ const id = {
 		aiKeyDescription:
 			'Atur kunci API AI dan endpoint kamu untuk mengaktifkan fitur berbasis AI seperti terjemahan, segmentasi, dan pemangkasan.',
 		quranComDescription:
-			'Hubungkan akun Quran.com kamu untuk menyinkronkan bookmark, koleksi, dan progres bacaan.'
+			'Hubungkan akun Quran.com kamu untuk menyinkronkan bookmark, koleksi, dan progres bacaan.',
+		arabic: 'العربية',
+		german: 'Deutsch',
+		spanish: 'Español',
+		urdu: 'Bahasa Urdu'
 	},
 	home: {
 		...baseEn.home,
@@ -202,7 +206,19 @@ const id = {
 		whatsNew: 'Apa yang baru',
 		downloadManually: 'Download manual',
 		later: 'Nanti',
-		updateNow: 'Update sekarang'
+		updateNow: 'Update sekarang',
+		projectKind: 'Jenis proyek',
+		recitation: 'Tilawah Al-Qur’an',
+		speech: 'Ceramah / video',
+		recitationHint: 'Selaraskan ayat dengan bacaan.',
+		speechHint: 'Transkripsikan ceramah, pelajaran, atau puisi dan sisipkan kutipan dan ayat.',
+		projectCategory: 'Kategori',
+		speechExample: 'Khutbah Jumat',
+		projectsForSpeaker: '{count} proyek untuk pembicara ini',
+		speaker: 'Pembicara',
+		searchSpeakers: 'Masukkan atau cari nama pembicara...',
+		projectSpeakerPlaceholder: 'Masukkan nama pembicara untuk proyek',
+		speakerLabel: 'Pembicara:'
 	},
 	batch: {
 		...baseEn.batch,
@@ -793,7 +809,38 @@ const id = {
 		pexelsApiKeyHint:
 			'Dapatkan API key gratis kamu di pexels.com/api. Disimpan sebagai plain text di settings.json.',
 		pixabayApiKeyHint:
-			'Dapatkan API key gratis kamu di pixabay.com/api/docs. Disimpan sebagai plain text di settings.json.'
+			'Dapatkan API key gratis kamu di pixabay.com/api/docs. Disimpan sebagai plain text di settings.json.',
+		aiBatches: {
+			total: 'Permintaan untuk proses ini',
+			title: 'Permintaan AI',
+			description:
+				'Pilih jumlah teks yang dikirim per permintaan. Pengaturan ini berlaku untuk semua proyek, dengan atau tanpa kunci API. Perubahan disimpan secara otomatis.',
+			analysisTitle: 'Koreksi, referensi, dan penyusunan ulang',
+			analysisDescription:
+				'Ukuran yang sama digunakan untuk koreksi transkrip, deteksi referensi, dan penyusunan ulang subtitle. Tahap yang berbasis kata menggunakan batas jumlah kata yang setara.',
+			translationTitle: 'Terjemahan',
+			translationDescription:
+				'Ukuran diatur terpisah karena terjemahan menghasilkan lebih banyak teks.',
+			fewer: 'Lebih sedikit permintaan',
+			more: 'Lebih banyak permintaan',
+			subtitlesUnit: 'subtitle per permintaan (perkiraan)',
+			wordsUnit: 'kata per permintaan',
+			note: 'Bagian yang lebih besar mengurangi jumlah permintaan, tetapi respons yang sangat panjang mungkin tidak lengkap atau kurang akurat. Jika ini terjadi, pilih ukuran yang lebih kecil. Ukuran terbesar mengusahakan satu permintaan jika memungkinkan. Batas panjang dan batas antarbagian tetap bisa membagi teks.',
+			preview: 'Perkiraan jumlah permintaan',
+			estimate:
+				'Perkiraan ini dapat berubah sesuai panjang teks, jeda, dan bagian yang dilindungi. Sesuaikan ukuran di Pengaturan → Permintaan AI.'
+		},
+		transcriptKey: 'Kunci transkripsi',
+		transcriptKeyDescription:
+			'Satu kunci API Groq atau ElevenLabs cukup untuk mengubah audio menjadi subtitle secara otomatis. Pilih salah satu penyedia dan ikuti langkah-langkahnya di bawah ini. Perubahan disimpan secara otomatis.',
+		groqApiKey: 'Kunci API Groq',
+		elevenLabsApiKey: 'Kunci API ElevenLabs',
+		manualWorkflowHint:
+			'Kamu tidak memerlukan kunci API jika ingin menambahkan subtitle ke videomu secara manual. Namun, transkripsi otomatis lebih cepat.',
+		optionalTextAiTitle: 'Berikutnya: AI teks (opsional)',
+		optionalTextAiDescription:
+			'Kunci AI teks memungkinkan koreksi transkrip, penyusunan ulang subtitle, deteksi referensi, dan penerjemahan otomatis. Pengaturan ini terpisah dari transkripsi audio dan bersifat opsional.',
+		configureTextAi: 'Atur AI teks'
 	},
 	editor: {
 		...baseEn.editor,
@@ -804,26 +851,29 @@ const id = {
 		selectedCount: '{count} dipilih',
 		quickMergeTooltip: 'Gabungkan subtitel yang berdekatan',
 		alignmentModels: {
-			Base: "Menyeimbangkan kecepatan dan ketepatan penyelarasan.",
-			Large: "Lebih andal untuk rekaman dengan derau atau di luar studio."
+			Base: 'Menyeimbangkan kecepatan dan ketepatan penyelarasan.',
+			Large: 'Lebih andal untuk rekaman dengan derau atau di luar studio.'
 		},
 		skipLegacyProjects: 'Lewati proyek QC1',
 		touchTimeline: {
-			previousSubtitle: "Subtitel sebelumnya",
-			nextSubtitle: "Subtitel berikutnya",
-			centerPlayhead: "Pusatkan kursor",
-			multipleSelection: "Pilih beberapa",
-			transferWords: "Geser kata bersama batas",
-			exactSplit: "Potong tepat di kursor",
-			addAtCursor: "Tambahkan di kursor",
-			gestureHint: "Tekan lama klip untuk melihat tindakan. Ketuk klip media lalu seret untuk memindahkannya. Cubit untuk mengubah skala.",
-			selectMedia: "Pilih media",
-			addSubtitle: "Tambah",
-			stamp: "Tandai",
-			wbwHint: "Saat diputar, ketuk Tandai di akhir setiap kata. Gunakan panah untuk berpindah kata dan dua tombol bergaris vertikal untuk mengatur awal dan akhir.",
-			wordSelectionHint: "Ketuk kata terakhir untuk memperluas pilihan. Ketuk lagi untuk menetapkan awal. Geser mendatar untuk memilih atau vertikal untuk menggulir.",
-			stampWord: "Tandai kata",
-			closeMedia: "Tutup media"
+			previousSubtitle: 'Subtitel sebelumnya',
+			nextSubtitle: 'Subtitel berikutnya',
+			centerPlayhead: 'Pusatkan kursor',
+			multipleSelection: 'Pilih beberapa',
+			transferWords: 'Geser kata bersama batas',
+			exactSplit: 'Potong tepat di kursor',
+			addAtCursor: 'Tambahkan di kursor',
+			gestureHint:
+				'Tekan lama klip untuk melihat tindakan. Ketuk klip media lalu seret untuk memindahkannya. Cubit untuk mengubah skala.',
+			selectMedia: 'Pilih media',
+			addSubtitle: 'Tambah',
+			stamp: 'Tandai',
+			wbwHint:
+				'Saat diputar, ketuk Tandai di akhir setiap kata. Gunakan panah untuk berpindah kata dan dua tombol bergaris vertikal untuk mengatur awal dan akhir.',
+			wordSelectionHint:
+				'Ketuk kata terakhir untuk memperluas pilihan. Ketuk lagi untuk menetapkan awal. Geser mendatar untuk memilih atau vertikal untuk menggulir.',
+			stampWord: 'Tandai kata',
+			closeMedia: 'Tutup media'
 		},
 		zoomIn: 'Perbesar',
 		zoomOut: 'Perkecil',
@@ -836,7 +886,7 @@ const id = {
 			softness: 'Kelembutan',
 			spill: 'Bias hijau',
 			opacity: 'Opasitas',
-			scale: 'Skala',
+			scale: 'Skala'
 		},
 		mergeArabic: 'Gabungkan teks Arab',
 		mergeTranslation: 'Gabungkan terjemahan',
@@ -1260,7 +1310,26 @@ const id = {
 			'text-glow': 'Cahaya Teks',
 			'text-glow-color': 'Warna Cahaya',
 			'surah-latin-text-style': 'Tampilan bersama',
-			'reciter-latin-text-style': 'Tampilan bersama'
+			'reciter-latin-text-style': 'Tampilan bersama',
+			'salawat-as-symbol': 'Tampilkan selawat sebagai ﷺ',
+			'text-orientation': 'Orientasi',
+			ltr: 'Kiri ke kanan',
+			rtl: 'Kanan ke kiri',
+			'speaker-name': 'Nama pembicara',
+			'show-speaker-name': 'Tampilkan nama pembicara',
+			'speaker-name-always-show': 'Selalu tampilkan',
+			'speaker-name-time-appearance': 'Waktu muncul',
+			'speaker-name-time-disappearance': 'Waktu hilang',
+			'speaker-name-vertical-position': 'Posisi vertikal',
+			'speaker-name-horizontal-position': 'Posisi horizontal',
+			'speaker-name-format': 'Format teks Latin',
+			'speaker-show-arabic': 'Tampilkan tulisan Arab',
+			'speaker-show-latin': 'Tampilkan tulisan Latin',
+			'speaker-size': 'Ukuran',
+			'speaker-latin-spacing': 'Jarak',
+			'speaker-opacity': 'Opasitas',
+			'speaker-latin-text-style': 'Gaya teks',
+			'time-ranges': 'Rentang waktu'
 		} as Translation['editor']['styleName'],
 		styleDescription: {
 			...baseEn.editor.styleDescription,
@@ -1330,7 +1399,30 @@ const id = {
 			'surah-latin-text-style':
 				'Tampilan bersama untuk kaligrafi Arab dan teks Latin; jenis huruf, ukuran, dan kapitalisasi hanya berlaku untuk teks Latin.',
 			'reciter-latin-text-style':
-				'Tampilan bersama untuk kaligrafi Arab dan teks Latin; jenis huruf, ukuran, dan kapitalisasi hanya berlaku untuk teks Latin.'
+				'Tampilan bersama untuk kaligrafi Arab dan teks Latin; jenis huruf, ukuran, dan kapitalisasi hanya berlaku untuk teks Latin.',
+			'salawat-as-symbol':
+				'Tampilkan selawat lengkap dalam bahasa Arab sebagai ﷺ tanpa mengubah teks sumber atau waktu per kata. Berlaku untuk teks biasa dan kutipan.',
+			'text-orientation':
+				'Pilih arah teks subtitle dari kiri ke kanan (LTR) atau dari kanan ke kiri (RTL).',
+			'speaker-name': 'Atur tampilan nama pembicara',
+			'show-speaker-name': 'Tampilkan atau sembunyikan nama pembicara',
+			'speaker-name-always-show':
+				'Selalu tampilkan nama pembicara tanpa memperhitungkan pengaturan waktu',
+			'speaker-name-time-appearance': 'Ubah waktu munculnya nama pembicara',
+			'speaker-name-time-disappearance': 'Ubah waktu hilangnya nama pembicara',
+			'speaker-name-vertical-position':
+				'Ubah posisi vertikal nama pembicara dalam piksel dari tengah',
+			'speaker-name-horizontal-position':
+				'Ubah posisi horizontal nama pembicara dalam piksel dari tengah',
+			'speaker-name-format':
+				'Format tampilan nama pembicara. Gunakan tag <arabic> dan <transliteration> untuk menyesuaikannya.',
+			'speaker-show-arabic': 'Tampilkan nama pembicara dalam tulisan Arab',
+			'speaker-show-latin': 'Tampilkan juga teks Latin (lihat Format teks Latin)',
+			'speaker-size': 'Ukuran kaligrafi Arab nama pembicara',
+			'speaker-latin-spacing': 'Atur jarak antara nama pembicara dalam tulisan Arab dan Latin',
+			'speaker-opacity': 'Atur opasitas nama pembicara',
+			'speaker-latin-text-style': 'Gaya transliterasi Latin nama pembicara',
+			'time-ranges': 'Atur beberapa rentang waktu tampil'
 		} as Translation['editor']['styleDescription'],
 		chooseTarget: 'Pilih target',
 		selectTranslation: 'Pilih terjemahan',
@@ -1441,7 +1533,275 @@ const id = {
 		pinterestSource: 'Pinterest',
 		pixabaySource: 'Pixabay',
 		stockMediaError: 'Error pencarian',
-		backToAssets: 'Kembali ke aset'
+		backToAssets: 'Kembali ke aset',
+		transcriptionWorkflowHint:
+			'Ikuti empat langkah ini secara berurutan untuk membuat subtitle berkualitas untuk videomu.',
+		unknownSpeaker: 'Pembicara tidak diketahui',
+		transcriptShortcutKeys: {
+			newLine: 'Shift + Enter',
+			playPause: 'Ctrl/Shift + Spasi',
+			seekBackward: 'Ctrl/Shift + ←',
+			seekForward: 'Ctrl/Shift + →',
+			temporarySpeed: 'Ctrl/Shift + PageUp/PageDown'
+		},
+		referenceMarkersInvalid:
+			'Penanda referensi harus dibuka dan ditutup dalam segmen subtitle yang sama.',
+		quranReferenceInvalid: 'Referensi Al-Qur’an tidak valid: {reference}.',
+		quranReferenceMissing: 'Referensi Al-Qur’an tidak ditemukan: {reference}.',
+		quranWordRangeMissing: 'Rentang kata Al-Qur’an tidak ditemukan: {reference}.',
+		subtitleCorrection: {
+			convertArabicPhonetics: 'Ubah transkripsi fonetik bahasa Arab menjadi tulisan Arab',
+			convertArabicPhoneticsDescription:
+				'Ubah hanya kalimat atau klausa yang benar-benar berbahasa Arab. Pertahankan tulisan asli untuk kata tunggal, nama, dan ungkapan yang muncul dalam kalimat berbahasa lain.',
+			warningsTitle: 'Bagian transkripsi yang perlu diperiksa',
+			warningsDescription:
+				'Setiap bagian berisi perkiraan terbaik AI berdasarkan konteks, meskipun belum pasti. Dengarkan, edit jika perlu, lalu konfirmasikan. Subtitle ini tetap berwarna kuning dan ditandai untuk ditinjau setelah kamu menerapkan usulan atau menutup jendela ini.',
+			confirmCorrection: 'Konfirmasi koreksi',
+			warningText: 'Perkiraan berdasarkan konteks — perlu diperiksa',
+			title: 'Koreksi kesalahan transkripsi',
+			description:
+				'Temukan kesalahan transkripsi yang jelas, lalu dengarkan dan pilih bagian yang perlu dikoreksi.',
+			start: 'Cari kemungkinan kesalahan',
+			analyzing: 'Memeriksa transkripsi dan konteks',
+			introTitle: 'Tinjau kembali transkripsimu',
+			introDescription:
+				'AI membaca subtitle sesuai konteks, menyarankan koreksi untuk kesalahan yang jelas, dan selalu mengusulkan rekonstruksi bagian yang tidak jelas untuk ditinjau.',
+			conservative: 'Hanya kesalahan yang jelas',
+			conservativeDescription:
+				'Jika ada keraguan, AI akan mempertahankan ungkapan yang tidak biasa, dialek, nama, dan pilihan gaya bahasa.',
+			reviewTitle: 'Tinjau koreksi',
+			reviewDescription:
+				'Bandingkan setiap saran dan dengarkan rekaman asli sebelum menyetujuinya.',
+			listen: 'Putar audio subtitle',
+			pause: 'Jeda audio subtitle',
+			listenHint: 'Pemutaran berhenti di akhir subtitle.',
+			noAudio: 'Tidak ada audio di linimasa untuk subtitle ini.',
+			original: 'Transkripsi asli',
+			corrected: 'Saran koreksi',
+			select: 'Pilih koreksi',
+			selected: 'Koreksi terpilih',
+			apply: 'Terapkan koreksi terpilih',
+			applyAll: 'Terapkan semua koreksi',
+			noResults: 'Tidak ditemukan kesalahan transkripsi yang jelas',
+			noResultsDescription: 'Tidak ada usulan perubahan. Subtitle tetap sama.',
+			complete: 'Koreksi diterapkan. Kamu bisa membatalkan perubahan ini.',
+			notice:
+				'AI hanya menggunakan teks untuk menyarankan perubahan. Dengarkan audio untuk memastikan kata yang diucapkan.',
+			preserved:
+				'Waktu subtitle dan terjemahan yang ada dipertahankan. Waktu per kata dipertahankan jika satu kata diganti dengan satu kata lainnya. Jika tidak, penyelarasan kata akan diatur ulang.',
+			skipped:
+				'Subtitle dengan penanda, gaya khusus pada sebagian teks, pemetaan kata terjemahan, atau penggabungan visual dilindungi dari perubahan.',
+			keyRequired: 'Tambahkan kunci API di pengaturan AI teks untuk mencari kesalahan transkripsi.',
+			noText: 'Tidak ditemukan teks subtitle yang bisa diedit.',
+			requestError:
+				'Permintaan ke AI teks gagal. Periksa kunci, endpoint, model, dan kuota akunmu.',
+			invalidResponse: 'Koreksi dari AI tidak valid. Tidak ada perubahan yang diterapkan.',
+			sourceChanged:
+				'Proyek atau subtitle telah berubah. Jalankan analisis lagi sebelum menerapkan koreksi.',
+			invalidSelection: 'Pilih koreksi yang valid dari hasil analisis saat ini.'
+		},
+		referenceDetection: {
+			title: 'Deteksi kutipan dan ayat Al-Qur’an',
+			description:
+				'Tinjau saran AI berdasarkan konteks sebelum menambahkan penanda kutipan dan ayat Al-Qur’an.',
+			quran: 'Kutipan Al-Qur’an',
+			citations: 'Kutipan lain',
+			start: 'Cari kutipan',
+			analyzing: 'Menganalisis kutipan dan konteks',
+			apply: 'Terapkan anotasi terpilih',
+			applyAll: 'Terapkan semua anotasi yang terdeteksi',
+			before: 'Sebelum',
+			after: 'Sesudah',
+			confirmed: 'Dikonfirmasi',
+			uncertain: 'Perlu ditinjau',
+			rejected: 'Ditolak',
+			noResults: 'Tidak ditemukan kutipan.',
+			preview: 'Pratinjau subtitle',
+			proposals: 'Usulan',
+			selectProposal: 'Pilih usulan',
+			complete: 'Anotasi diterapkan. Kamu bisa membatalkan perubahan ini.',
+			notice:
+				'AI menilai konteks, dapat menolak kecocokan ayat yang ditemukan secara lokal, dan dapat menemukan kecocokan baru. Ungkapan keagamaan sehari-hari tidak otomatis dianggap sebagai kutipan Al-Qur’an. Deteksi kutipan ucapan seseorang tidak memastikan kebenaran sumbernya.',
+			preserved:
+				'Waktu, klip hening, dan penanda yang ada dipertahankan. Teks terjemahan yang tampil akan disimpan sebagai terjemahan biasa. Terjemahkan ulang untuk menyelaraskannya dengan anotasi baru.',
+			skipped:
+				'Subtitle dengan gaya khusus pada sebagian teks, pemetaan kata terjemahan, atau jenis klip lama dilindungi dari perubahan.',
+			keyRequired: 'Tambahkan kunci API di pengaturan AI teks untuk mendeteksi kutipan.',
+			chooseCategory: 'Pilih setidaknya satu kategori kutipan.',
+			noText: 'Tidak ditemukan teks subtitle yang bisa diedit.',
+			corpusError: 'Gagal memuat teks Al-Qur’an. Coba lagi atau nonaktifkan deteksi ayat.',
+			requestError:
+				'Permintaan ke AI teks gagal. Periksa kunci, endpoint, model, dan kuota akunmu.',
+			invalidResponse:
+				'AI mengembalikan rentang kutipan yang tidak valid atau melewatkan penilaian salah satu calon kutipan. Tidak ada perubahan yang diterapkan.',
+			sourceChanged:
+				'Proyek atau subtitle telah berubah. Jalankan deteksi lagi sebelum menerapkan anotasi.',
+			unverifiedQuran:
+				'Referensi Al-Qur’an ini tidak cocok dengan kata-kata dalam transkripsi sehingga tidak bisa diterapkan secara otomatis.',
+			ambiguousMarker:
+				'Kutipan ini bisa disalahartikan sebagai penanda ayat Al-Qur’an. Tambahkan anotasi secara manual.',
+			overlappingProposal:
+				'Rentang ini bertumpang tindih dengan usulan lain yang sudah dikonfirmasi. Tinjau secara manual.',
+			invalidSelection:
+				'Hanya usulan yang sudah dikonfirmasi dan tidak bertumpang tindih yang bisa diterapkan.',
+			translationError:
+				'Terjemahan terstruktur yang ada tidak bisa dipertahankan. Periksa bahasa proyek sebelum menerapkan anotasi.'
+		},
+		speechToText: {
+			title: 'Transkripsi otomatis',
+			description:
+				'Transkripsikan klip audio di linimasa dengan akun Groq atau ElevenLabs milikmu.',
+			provider: 'Penyedia',
+			model: 'Model',
+			maxDuration: 'Durasi maksimum (detik)',
+			transcribeInBatches: 'Kirim audio dalam beberapa bagian',
+			batchDuration: 'Durasi tiap bagian audio (detik)',
+			batchesHint: 'Berguna untuk video panjang.',
+			invalidBatchDuration:
+				'Pilih durasi dalam bilangan bulat antara 30 dan 600 detik untuk setiap bagian audio.',
+			waiting: 'Batas permintaan tercapai. Menunggu sebelum mencoba lagi…',
+			audioTooLarge:
+				'Ukuran berkas audio melebihi batas penyedia. Aktifkan pengiriman dalam beberapa bagian atau kurangi durasi tiap bagian.',
+			paddingBefore: 'Jeda tambahan sebelum (ms)',
+			paddingAfter: 'Jeda tambahan sesudah (ms)',
+			paddingHint:
+				'Jeda tambahan hanya menggunakan waktu hening yang tersedia. Batas antara subtitle yang berurutan tetap sama.',
+			invalidPadding:
+				'Masukkan bilangan bulat nol atau lebih dalam milidetik untuk setiap jeda tambahan.',
+			preferences: 'Preferensi subtitle',
+			rearrangeTitle: 'Susun ulang subtitle berdasarkan makna',
+			rearrangeDescription:
+				'Pilih preferensimu, lalu tinjau batas subtitle yang diusulkan sebelum menerapkannya.',
+			rearrangePreviewDescription:
+				'Bandingkan subtitle yang terdampak sebelum dan sesudah penyusunan ulang yang diusulkan.',
+			rearrangeApplyAll: 'Terapkan semua usulan perubahan',
+			rearrangeNoChanges: 'Tidak ada usulan perubahan subtitle.',
+			rearrangeAction: 'Susun ulang subtitle',
+			rearranging: 'Menyusun ulang subtitle berdasarkan makna',
+			rearrangeComplete: 'Subtitle telah disusun ulang. Kamu bisa membatalkan perubahan ini.',
+			rearrangeSkipped:
+				'Beberapa klip tidak diubah karena waktu per katanya tidak tersedia atau tidak konsisten, atau karena klip tersebut berisi gaya khusus, gambar, atau penggabungan visual.',
+			rearrangeNoTimings:
+				'Tidak ditemukan subtitle yang bisa diedit dengan penanda waktu per kata yang andal.',
+			rearrangeSourceChanged:
+				'Subtitle atau proyek berubah selama pemrosesan. Penyusunan ulang tidak diterapkan.',
+			rearrangeOverlap:
+				'Perbaiki waktu subtitle yang bertumpang tindih atau tidak valid sebelum menyusun ulang.',
+			rearrangeProviderError:
+				'Permintaan ke AI teks gagal. Periksa kunci API, endpoint, model, dan kuota akunmu.',
+			rearrangeNotice:
+				'Klip hening dipertahankan. Jeda terukur minimal satu detik selalu menjadi batas subtitle. Terjemahan subtitle yang berubah akan diatur ulang. Gunakan Urungkan untuk memulihkannya.',
+			rearrangeTimingNotice:
+				'Proyek lama mungkin tidak menyimpan waktu akhir asli tiap kata. Klip hening yang ada dipertahankan, tetapi jeda tambahan hanya bisa dipulihkan dengan transkripsi ulang.',
+			rearrangeKeyRequired:
+				'Tambahkan kunci API di pengaturan AI teks untuk mengaktifkan penyusunan ulang subtitle.',
+			additionalPreferences: 'Preferensi tambahan',
+			additionalPreferencesHint:
+				'Misalnya, pertahankan tiap baris puisi sebagai satu kesatuan atau utamakan kalimat pendek.',
+			keyHint: 'Kunci pribadimu disimpan di pengaturan pengguna lokal.',
+			keyHelp: 'Bagaimana cara mendapatkan kunci API?',
+			groqKeyStep1:
+				'Groq menyediakan transkripsi gratis. Buka Groq Console, lalu masuk atau buat akun.',
+			groqKeyStep2: 'Di bagian API Keys, pilih Create API Key dan beri nama kuncimu.',
+			groqKeyStep3: 'Buat kunci dan salin nilai yang ditampilkan.',
+			elevenLabsKeyStep1:
+				'ElevenLabs berbayar, tetapi menawarkan transkripsi yang lebih akurat daripada Groq. Buka ElevenLabs, lalu masuk atau buat akun.',
+			elevenLabsKeyStep2: 'Buka Developers, lalu API Keys, dan buat kunci baru.',
+			elevenLabsKeyStep3:
+				'Beri nama kuncimu, aktifkan izin Speech to Text, lalu buat dan salin kunci tersebut.',
+			keyPasteStep: 'Tempel kunci di kolom kunci API. Kunci akan disimpan secara otomatis.',
+			transcriptKeySettings: 'Pengaturan kunci transkripsi',
+			keyRequired: 'Tambahkan kunci API penyedia yang dipilih di Pengaturan > Kunci transkripsi.',
+			overwriteConfirm:
+				'Linimasa ini sudah berisi subtitle. Ganti semua subtitle yang ada dengan transkripsi baru? Jika transkripsi gagal, subtitle yang ada tetap dipertahankan. Kamu bisa membatalkan penggantian ini.',
+			openKeysPage: 'Buka halaman kunci API',
+			containsArabicTerms: 'Audio mungkin juga berisi istilah bahasa Arab',
+			languageHint:
+				'Kosongkan untuk mendeteksi secara otomatis, atau masukkan kode bahasa seperti ar, fr, atau en.',
+			textAiSettings: 'Pengaturan AI teks',
+			start: 'Transkripsikan dan tambahkan subtitle',
+			transcribing: 'Mentranskripsikan audio',
+			segmenting: 'Membagi subtitle',
+			complete: 'Subtitle ditambahkan ke proyek.',
+			noSpeech: 'Tidak ada ucapan yang terdeteksi dalam klip audio ini.',
+			invalidTimings: 'Penyedia tidak mengembalikan penanda waktu per kata yang bisa digunakan.',
+			invalidBoundaries: 'AI mengembalikan batas subtitle yang tidak valid.',
+			invalidLimits: 'Pilih 1–50 kata dan durasi 1–30 detik.',
+			invalidKey: 'Masukkan kunci API yang valid untuk penyedia transkripsi yang dipilih.',
+			rateLimit:
+				'Kuota atau batas permintaan penyedia tercapai. Coba lagi nanti atau periksa paketmu.',
+			audioError: 'Gagal mengekstrak audio. Periksa berkas sumber dan instalasi FFmpeg.',
+			providerError: 'Permintaan ke penyedia transkripsi gagal. Periksa koneksi dan akunmu.',
+			sourceChanged:
+				'Proyek, klip audio, atau subtitle berubah selama pemrosesan. Transkripsi tidak diterapkan.',
+			overlap:
+				'Rentang audio ini sudah berisi subtitle. Pilih klip yang tidak bertumpang tindih dengan subtitle yang ada.',
+			noAudio: 'Tambahkan klip audio ke linimasa terlebih dahulu.',
+			selectAudio: 'Klip audio di linimasa',
+			saved: 'Pengaturan disimpan.',
+			cancelHint:
+				'Pembatalan mencegah penambahan subtitle dan menghentikan permintaan berikutnya. Permintaan yang sudah dikirim mungkin tetap diproses hingga selesai dan dikenai biaya.',
+			saveError: 'Gagal menyimpan pengaturan transkripsimu.'
+		},
+		transcription: 'Transkripsi',
+		transcriptSegments: 'Segmen transkrip',
+		transcriptText: 'Teks transkrip',
+		decreaseTranscriptTextSize: 'Perkecil ukuran teks transkrip',
+		increaseTranscriptTextSize: 'Perbesar ukuran teks transkrip',
+		transcriptPlaceholder: 'Ketik ucapan pembicara...',
+		insertVerse: 'Sisipkan ayat',
+		insertQuotation: 'Sisipkan kutipan',
+		convertToQuotation: 'Ubah menjadi kutipan',
+		convertQuotationToText: 'Ubah menjadi teks biasa',
+		selectQuranPassage: 'Pilih bagian Al-Qur’an',
+		speaker: 'Pembicara',
+		transcriptionHelpTitle: 'Cara kerja transkripsi',
+		transcriptionHelpDescription:
+			'Buat satu segmen dengan penanda waktu untuk setiap bagian ucapan. Segmen dimulai setelah segmen sebelumnya dan berakhir di posisi kursor pemutaran saat ini.',
+		transcriptionHelpPlayhead:
+			'Geser kursor pemutaran ke akhir bagian yang ingin kamu transkripsikan.',
+		transcriptionHelpText:
+			'Tulis persis apa yang diucapkan, lalu tekan Enter untuk menyimpan segmen.',
+		transcriptionShortcuts: 'Pintasan',
+		saveTranscriptShortcut: 'Simpan segmen transkrip',
+		newLineShortcut: 'Sisipkan baris baru',
+		playPauseShortcut: 'Putar atau jeda saat mengetik',
+		seekBackwardShortcut: 'Mundur 2 detik saat mengetik',
+		seekForwardShortcut: 'Maju 2 detik saat mengetik',
+		temporarySpeedShortcut: 'Percepat pemutaran sementara saat mengetik',
+		addTranscript: 'Tambahkan transkrip',
+		updateTranscript: 'Perbarui transkrip',
+		editingTranscript: 'Mengedit transkrip',
+		confirmEditing: 'Konfirmasi perubahan',
+		exitEditing: 'Keluar dari mode edit',
+		cancelEditing: 'Batalkan pengeditan',
+		transcriptionHint:
+			'Geser kursor pemutaran ke akhir bagian ucapan, ketik transkrip, lalu tekan Enter.',
+		transcriptKeyboardHint:
+			'Enter untuk menyimpan · Shift+Enter untuk baris baru · Ctrl+Spasi atau Shift+Spasi untuk memutar/menjeda',
+		transcriptionProgress: 'Progres transkripsi',
+		transcriptAdded: 'Segmen transkrip ditambahkan.',
+		transcriptUpdated: 'Segmen transkrip diperbarui.',
+		transcriptCannotBeEmpty: 'Teks transkrip tidak boleh kosong.',
+		referenceTextTooLong:
+			'Teks dan audio terlalu panjang untuk dibandingkan sekaligus. Gunakan bagian yang lebih pendek.',
+		referenceTextNoMatch:
+			'Tidak ditemukan kecocokan yang meyakinkan. Pastikan teks Arab sesuai dengan audio.',
+		referenceTextUnmatched:
+			'Beberapa bagian tidak bisa dicocokkan dengan yakin. Teks hasil pengenalan tetap dipertahankan. Silakan tinjau bagian tersebut.',
+		referenceTextIncompleteAlignment:
+			'Beberapa bagian tidak bisa diselaraskan sepenuhnya. Teks dan waktu asli hasil pengenalan tetap dipertahankan. Silakan tinjau bagian tersebut.',
+		streamedBatchLabel: 'Bagian {current} dari {total}',
+		failedToLoadSpeakers: 'Gagal memuat daftar pembicara.',
+		selectArabicContent: 'Pilih konten bahasa Arab',
+		normalText: 'Teks biasa',
+		quranPassages: 'Al-Qur’an',
+		citations: 'Kutipan',
+		currentStreamedReasoning: 'Penalaran yang sedang ditampilkan',
+		speakerLabel: 'Pembicara',
+		loadingSpeakers: 'Memuat daftar pembicara...',
+		selectCatalogSpeaker: 'Pilih pembicara',
+		mergePermanently: 'Gabungkan menjadi satu subtitle'
 	},
 	translations: {
 		...baseEn.translations,
@@ -1525,7 +1885,100 @@ const id = {
 		styleGuideTitle: 'Mulai dengan gaya siap pakai',
 		styleGuideDescription:
 			'Terapkan preset terlebih dahulu, periksa pratinjau, lalu sesuaikan pengaturan bila perlu.',
-		customizeStyles: 'Sesuaikan manual'
+		customizeStyles: 'Sesuaikan manual',
+		addLanguageHeading: 'Tambahkan bahasa terjemahan',
+		projectLanguage: 'Bahasa proyek',
+		quranEdition: 'Terjemahan Al-Qur’an terkait',
+		quranEditionDescription:
+			'Edisi ini hanya digunakan untuk bagian Al-Qur’an yang terdeteksi dalam materi pelajaran.',
+		selectQuranEdition: 'Pilih edisi terjemahan Al-Qur’an',
+		languageAlreadyAdded: 'Bahasa ini sudah ditambahkan ke proyek.',
+		noQuranEditionAvailable: 'Tidak tersedia edisi terjemahan Al-Qur’an untuk bahasa ini.',
+		addingLanguage: 'Menambahkan bahasa...',
+		structuredTranslationHint:
+			'Blok ayat Al-Qur’an dan kutipan yang dilindungi mengikuti urutan teks Arab asli. Kamu bisa menulis teks bebas sebelum, di antara, atau setelah blok tersebut.',
+		freeTextBefore: 'Teks bebas sebelum blok',
+		freeTextBetween: 'Teks bebas di antara blok',
+		freeTextAfter: 'Teks bebas setelah blok',
+		quranPassage: 'Bagian Al-Qur’an',
+		quotationBlock: 'Kutipan',
+		protectedBlock: 'Blok yang dilindungi',
+		manualTranslation: 'Terjemahan manual',
+		editQuranRange: 'Edit rentang terjemahan',
+		fullVerse: 'Ayat lengkap',
+		wordsRange: 'Kata {start}–{end}',
+		quranTranslationMissing: 'Gagal memuat terjemahan Al-Qur’an terkait.',
+		markAsReviewed: 'Tandai sudah ditinjau',
+		translateVideoWithAi: 'Terjemahkan video dengan AI',
+		aiTranslationTitle: 'Terjemahan video dengan AI',
+		aiTranslationScope: 'Subtitle yang akan diterjemahkan',
+		aiTranslationScopeMissing: 'Terjemahan yang belum ada, gagal, dan ditandai',
+		aiTranslationScopeAi: 'Terjemahan yang belum ada, gagal, ditandai, dan hasil AI',
+		aiTranslationScopeAll: 'Semua terjemahan, termasuk terjemahan manual',
+		aiTranslationPreferences: 'Preferensi tambahan',
+		aiTranslationSalawatSymbol: 'Tulis selawat sebagai ﷺ',
+		aiTranslationSalawatSymbolHint:
+			'Jika dinonaktifkan, AI menulis selawat secara lengkap dalam bahasa tujuan.',
+		aiTranslationPreferencesHint:
+			'Misalnya, gunakan bahasa Prancis sederhana atau tulis nama Yusuf sebagai Yousouf.',
+		aiTranslationAdvanced: 'Opsi lanjutan',
+		aiTranslationStop: 'Hentikan setelah permintaan saat ini selesai',
+		aiTranslationStopping: 'Menunggu permintaan saat ini selesai sebelum berhenti…',
+		aiTranslationStopped: 'Penerjemahan dihentikan. Terjemahan yang sudah selesai tetap disimpan.',
+		aiTranslationStopHint:
+			'Permintaan yang sudah dikirim mungkin tetap diproses hingga selesai dan dikenai biaya. Tidak ada bagian baru yang akan diproses.',
+		aiTranslationPreview: 'Pratinjau terjemahan',
+		aiTranslationWaiting: 'Menerjemahkan… Teks akan muncul setelah bagian ini lolos validasi.',
+		aiTranslationSourceChanged:
+			'Proyek atau subtitle berubah selama penerjemahan. Jalankan penerjemahan lagi.',
+		aiTranslationOpenSettings: 'Buka pengaturan AI teks',
+		aiTranslationSubtitle: 'Terjemahkan subtitle terstruktur ke dalam bahasa {language}.',
+		aiTranslatedStatus: 'Diterjemahkan oleh AI',
+		manuallyTranslatedStatus: 'Diterjemahkan secara manual',
+		percentageTranslated: 'Persentase yang diterjemahkan:',
+		aiTranslationEligibleCount: '{count} subtitle siap diterjemahkan',
+		aiTranslationBatchSize: 'Ukuran bagian (kata)',
+		aiTranslationBatchPreview: 'Perkiraan total: {count} bagian.',
+		aiTranslationIslamicTerms: 'Istilah Islam dalam bahasa Arab',
+		aiTranslationIslamicTermsDescription:
+			'Pilih cara menampilkan istilah teknis bahasa Arab di seluruh terjemahan.',
+		aiTranslationTermsTranslated: 'Hanya terjemahan istilah — ilmu hukum Islam',
+		aiTranslationTermsBoth: 'Terjemahan istilah dan istilah Arab — ilmu hukum Islam (fikih)',
+		aiTranslationTermsTransliterated: 'Hanya istilah Arab — fikih',
+		aiTranslationNoEligible: 'Saat ini tidak ada subtitle yang sesuai dengan opsi terpilih.',
+		aiTranslationRetryErrors: 'Coba lagi terjemahan yang gagal',
+		aiTranslationOverwriteAi: 'Timpa terjemahan AI',
+		aiTranslationOverwriteReviewed: 'Timpa terjemahan yang sudah ditinjau',
+		aiTranslationOverwriteManualQuran: 'Timpa terjemahan Al-Qur’an manual',
+		aiTranslationStart: 'Terjemahkan video',
+		aiTranslationPreparing: 'Menyiapkan bagian terstruktur...',
+		aiTranslationBatchProgress: 'Menerjemahkan bagian {current} dari {total}...',
+		aiTranslationCompleted: '{count} subtitle berhasil diterjemahkan.',
+		aiTranslationFailed: '{count} subtitle gagal diterjemahkan.',
+		aiTranslationProviderMissing:
+			'Atur endpoint, model, dan kunci API untuk AI teks di Pengaturan terlebih dahulu.',
+		aiReasoningModeLabel: 'Mode penalaran',
+		aiReasoningNone: 'Tidak ada',
+		aiReasoningLow: 'Rendah',
+		aiReasoningMedium: 'Sedang',
+		aiReasoningHigh: 'Tinggi',
+		aiTranslationNeedsReview:
+			'Beberapa bagian perlu diperiksa. Editor kini hanya menampilkan terjemahan yang perlu ditinjau.',
+		aiTranslationUnclearOutput:
+			'AI mengembalikan catatan ketidakpastian alih-alih terjemahan yang bisa digunakan. Periksa susunan kata dalam teks sumber dan terjemahkan ulang bagian ini.',
+		aiResponseErrors: {
+			notObject: 'Respons AI bukan objek JSON.',
+			missingItems: 'Respons AI tidak memuat larik items.',
+			invalidItem: 'Respons AI berisi elemen yang tidak valid.',
+			unexpectedId: 'Respons AI berisi ID subtitle {id} yang tidak diharapkan atau duplikat.',
+			invalidFreeTexts: 'Subtitle {id}: kolom teks bebas tidak valid.',
+			invalidCitation: 'Subtitle {id}: data kutipan tidak valid.',
+			citationMismatch: 'Subtitle {id}: penanda kutipan tidak sesuai dengan sumber.',
+			invalidQuranRange: 'Subtitle {id}: data rentang ayat Al-Qur’an tidak valid.',
+			quranRangeMismatch:
+				'Subtitle {id}: rentang ayat Al-Qur’an tidak sesuai dengan potongan ayat yang bisa diedit.',
+			missingSubtitle: 'Subtitle {id}: tidak ada dalam respons AI.'
+		}
 	},
 	export: {
 		...baseEn.export,
@@ -1829,7 +2282,32 @@ const id = {
 		inProgressCount: '{count} sedang berjalan',
 		clearCompleted: 'Bersihkan yang selesai',
 		totalLabel: 'Total:',
-		textExport: 'Ekspor teks'
+		textExport: 'Ekspor teks',
+		subtitleJson: 'JSON subtitle',
+		meaning: {
+			timeMode: 'Berdasarkan waktu',
+			mode: 'Berdasarkan makna',
+			title: 'Asisten AI untuk cuplikan',
+			description:
+				'Usulkan cuplikan yang bisa dipahami secara mandiri dari keseluruhan ceramah. Setiap cuplikan memuat pengantar, penjelasan, dan kesimpulan sesuai batas durasi. Topik yang membutuhkan waktu lebih lama akan dilewati.',
+			maxDuration: 'Durasi maksimum cuplikan (detik)',
+			preferencesHint: 'Misalnya, fokus pada kesabaran atau utamakan nasihat praktis.',
+			generate: 'Usulkan cuplikan',
+			generating: 'Menganalisis seluruh ceramah…',
+			apply: 'Gunakan saran ini',
+			empty: 'Buka asisten AI untuk mendapatkan saran cuplikan lengkap dari ceramahmu.',
+			noResults:
+				'Tidak ada cuplikan lengkap yang sesuai dengan durasi ini. Tambah batas durasi atau coba lagi.',
+			noTranscript: 'Tambahkan transkrip sebelum meminta saran cuplikan.',
+			invalidDuration: 'Masukkan durasi maksimum setidaknya satu detik.',
+			invalidResponse:
+				'Respons berisi cuplikan yang tidak valid, bertumpang tindih, atau terlalu panjang. Buat respons baru dengan cuplikan lengkap yang sesuai dengan batas durasi.',
+			requestError: 'Gagal membuat cuplikan. Periksa pengaturan AI dan coba lagi.',
+			sourceChanged: 'Transkrip telah berubah. Buat saran cuplikan baru.',
+			selectionHint:
+				'Pilih satu cuplikan, atau tekan Ctrl/Cmd sambil mengeklik untuk memilih beberapa cuplikan sebagai video terpisah.',
+			exportSelected: 'Ekspor cuplikan terpilih'
+		}
 	},
 	style: {
 		...baseEn.style,
@@ -2149,7 +2627,8 @@ const id = {
 		subtitlesEditor: 'Editor Subtitle',
 		translations: 'Terjemahan',
 		style: 'Gaya',
-		export: 'Ekspor'
+		export: 'Ekspor',
+		transcription: 'Transkripsi'
 	},
 	tour: {
 		...baseEn.tour,
@@ -2466,7 +2945,17 @@ const id = {
 		trimmingAudio: 'Memotong audio ke rentang ayat...',
 		loadingTranslation: 'Memuat terjemahan...',
 		trimmingWithAI: 'Memotong terjemahan dengan AI...',
-		finalizingProject: 'Menyelesaikan project...'
+		finalizingProject: 'Menyelesaikan project...',
+		reasoningMode: 'Mode penalaran',
+		reasoningAuto: 'Otomatis — Disarankan',
+		reasoningOff: 'Nonaktif',
+		reasoningMinimal: 'Minimal',
+		reasoningLow: 'Rendah',
+		reasoningMedium: 'Sedang',
+		reasoningHigh: 'Tinggi',
+		reasoningMaximum: 'Maksimum',
+		enableThinking: 'Aktifkan penalaran',
+		translationReasoning: 'Penalaran penerjemahan'
 	},
 	modals: {
 		...baseEn.modals,
@@ -2489,7 +2978,9 @@ const id = {
 		remindLater: 'Ingatkan nanti',
 		restartRequired: 'Perlu restart',
 		restartRequiredMessage: 'Aplikasi perlu restart untuk menerapkan update.',
-		restart: 'Restart'
+		restart: 'Restart',
+		searchSpeakers: 'Mulai mengetik untuk mencari pembicara...',
+		speakerLabel: 'Pembicara'
 	}
 } as Translation;
 

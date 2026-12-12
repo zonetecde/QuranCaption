@@ -21,7 +21,9 @@ const modals = {
 	remindLater: 'Remind Later',
 	restartRequired: 'Restart Required',
 	restartRequiredMessage: 'The application needs to restart to apply the update.',
-	restart: 'Restart'
+	restart: 'Restart',
+	searchSpeakers: 'Start typing to search speakers...',
+	speakerLabel: 'Speaker'
 };
 
 export default modals;

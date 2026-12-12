@@ -20,7 +20,9 @@ const modals = {
 	remindLater: 'أذكر لاحقًا',
 	restartRequired: 'إعادة التشغيل مطلوبة',
 	restartRequiredMessage: 'يحتاج التطبيق إلى إعادة التشغيل لتطبيق التحديث.',
-	restart: 'إعادة التشغيل'
+	restart: 'إعادة التشغيل',
+	searchSpeakers: 'ابدأ الكتابة للبحث عن المتحدثين...',
+	speakerLabel: 'المتحدث'
 } as const;
 
 export default modals;

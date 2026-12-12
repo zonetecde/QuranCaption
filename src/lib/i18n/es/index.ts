@@ -148,7 +148,11 @@ const es = {
 		aiKeyDescription:
 			'Configure su clave API de IA y el endpoint para habilitar funciones de IA como traducción, segmentación y recorte.',
 		quranComDescription:
-			'Conecte su cuenta de Quran.com para sincronizar marcadores, colecciones y progreso de lectura.'
+			'Conecte su cuenta de Quran.com para sincronizar marcadores, colecciones y progreso de lectura.',
+		arabic: 'العربية',
+		german: 'Deutsch',
+		spanish: 'Español',
+		urdu: 'Urdu'
 	},
 	home: {
 		welcomeBack: '\u00a1Bienvenido de nuevo!',
@@ -283,7 +287,19 @@ const es = {
 		migrationInProgress: 'Migración en curso... Por favor, no cierre esta ventana',
 		importV2toV3: 'Esto importará todos sus proyectos V2 al formato V3',
 		startMigration: 'Iniciar migración',
-		continue: 'Continuar'
+		continue: 'Continuar',
+		projectKind: 'Tipo de proyecto',
+		recitation: 'Recitación del Corán',
+		speech: 'Discurso o vídeo',
+		recitationHint: 'Sincroniza las aleyas con la recitación.',
+		speechHint: 'Transcribe un discurso, una clase o un poema e inserta citas y aleyas.',
+		projectCategory: 'Categoría',
+		speechExample: 'Sermón del viernes',
+		projectsForSpeaker: '{count} proyecto(s) para este ponente',
+		speaker: 'Ponente',
+		searchSpeakers: 'Escribe o busca ponentes…',
+		projectSpeakerPlaceholder: 'Ingresar el ponente del proyecto',
+		speakerLabel: 'Ponente:'
 	},
 	batch: {
 		newBatch: 'Nuevo lote',
@@ -584,26 +600,29 @@ const es = {
 	},
 	editor: {
 		alignmentModels: {
-			Base: "Equilibrio entre velocidad y precisión de la alineación.",
-			Large: "Más fiable para grabaciones con ruido o fuera del estudio."
+			Base: 'Equilibrio entre velocidad y precisión de la alineación.',
+			Large: 'Más fiable para grabaciones con ruido o fuera del estudio.'
 		},
 		skipLegacyProjects: 'Omitir proyectos QC1',
 		touchTimeline: {
-			previousSubtitle: "Subtítulo anterior",
-			nextSubtitle: "Subtítulo siguiente",
-			centerPlayhead: "Centrar el cursor",
-			multipleSelection: "Selección múltiple",
-			transferWords: "Mover las palabras con el límite",
-			exactSplit: "Dividir exactamente en el cursor",
-			addAtCursor: "Añadir en el cursor",
-			gestureHint: "Mantén pulsado un clip para ver las acciones. Toca un clip multimedia y arrástralo para moverlo. Pellizca para ampliar.",
-			selectMedia: "Seleccionar archivo",
-			addSubtitle: "Añadir",
-			stamp: "Marcar",
-			wbwHint: "Durante la reproducción, pulsa Marcar al final de cada palabra. Cambia de palabra con las flechas y ajusta el inicio y el fin con los botones con barra vertical.",
-			wordSelectionHint: "Toca la última palabra para ampliar la selección. Tócala de nuevo para fijar el inicio. Desliza en horizontal para seleccionar o en vertical para desplazarte.",
-			stampWord: "Marcar palabra",
-			closeMedia: "Cerrar medios"
+			previousSubtitle: 'Subtítulo anterior',
+			nextSubtitle: 'Subtítulo siguiente',
+			centerPlayhead: 'Centrar el cursor',
+			multipleSelection: 'Selección múltiple',
+			transferWords: 'Mover las palabras con el límite',
+			exactSplit: 'Dividir exactamente en el cursor',
+			addAtCursor: 'Añadir en el cursor',
+			gestureHint:
+				'Mantén pulsado un clip para ver las acciones. Toca un clip multimedia y arrástralo para moverlo. Pellizca para ampliar.',
+			selectMedia: 'Seleccionar archivo',
+			addSubtitle: 'Añadir',
+			stamp: 'Marcar',
+			wbwHint:
+				'Durante la reproducción, pulsa Marcar al final de cada palabra. Cambia de palabra con las flechas y ajusta el inicio y el fin con los botones con barra vertical.',
+			wordSelectionHint:
+				'Toca la última palabra para ampliar la selección. Tócala de nuevo para fijar el inicio. Desliza en horizontal para seleccionar o en vertical para desplazarte.',
+			stampWord: 'Marcar palabra',
+			closeMedia: 'Cerrar medios'
 		},
 		nativePreview: {
 			back: 'Fondo',
@@ -613,7 +632,7 @@ const es = {
 			softness: 'Suavidad',
 			spill: 'Reflejo verde',
 			opacity: 'Opacidad',
-			scale: 'Escala',
+			scale: 'Escala'
 		},
 		recitationIntro: {
 			button: 'Añadir istiʿādha / basmala',
@@ -1898,7 +1917,26 @@ const es = {
 			'above-overlay': 'Por encima de la superposición',
 			'always-show': 'Mostrar siempre',
 			'time-appearance': 'Hora de aparición',
-			'time-disappearance': 'Hora de desaparición'
+			'time-disappearance': 'Hora de desaparición',
+			'salawat-as-symbol': 'Mostrar las salawat como ﷺ',
+			'text-orientation': 'Dirección del texto',
+			ltr: 'Izquierda a derecha',
+			rtl: 'Derecha a izquierda',
+			'speaker-name': 'Nombre del ponente',
+			'show-speaker-name': 'Mostrar el nombre del ponente',
+			'speaker-name-always-show': 'Mostrar siempre',
+			'speaker-name-time-appearance': 'Hora de aparición',
+			'speaker-name-time-disappearance': 'Hora de desaparición',
+			'speaker-name-vertical-position': 'Posición vertical',
+			'speaker-name-horizontal-position': 'Posición horizontal',
+			'speaker-name-format': 'Formato del texto latino',
+			'speaker-show-arabic': 'Mostrar en árabe',
+			'speaker-show-latin': 'Mostrar en latín',
+			'speaker-size': 'Tamaño',
+			'speaker-latin-spacing': 'Espaciado',
+			'speaker-opacity': 'Opacidad',
+			'speaker-latin-text-style': 'Estilos de texto',
+			'time-ranges': 'Intervalos de tiempo'
 		},
 		styleDescription: {
 			general: 'Opciones generales de estilo para los subtítulos',
@@ -2139,8 +2177,297 @@ const es = {
 			'above-overlay': 'Hacer aparecer la imagen por encima/debajo de la superposición de fondo',
 			'always-show': 'Mostrar siempre (ignorar temporización)',
 			'time-appearance': 'Cambiar la hora de aparición',
-			'time-disappearance': 'Cambiar la hora de desaparición'
-		}
+			'time-disappearance': 'Cambiar la hora de desaparición',
+			'salawat-as-symbol':
+				'Mostrar las oraciones árabes completas sobre el Profeta como ﷺ sin modificar el texto original ni los tiempos de palabras. Se aplica al texto normal y a las citas.',
+			'text-orientation':
+				'Elige el sentido de lectura de los subtítulos, de izquierda a derecha o al revés.',
+			'speaker-name': 'Controlar la visualización del nombre del ponente',
+			'show-speaker-name': 'Mostrar u ocultar el nombre del ponente',
+			'speaker-name-always-show': 'Mostrar siempre el nombre del ponente (ignorar los tiempos)',
+			'speaker-name-time-appearance': 'Cambiar el momento de aparición del nombre del ponente',
+			'speaker-name-time-disappearance':
+				'Cambiar el momento de desaparición del nombre del ponente',
+			'speaker-name-vertical-position':
+				'Cambiar la posición vertical del nombre del ponente (píxeles desde el centro)',
+			'speaker-name-horizontal-position':
+				'Cambiar la posición horizontal del nombre del ponente (píxeles desde el centro)',
+			'speaker-name-format':
+				'Formato del nombre del ponente. Usa <arabic> y <transliteration> para personalizarlo.',
+			'speaker-show-arabic': 'Mostrar el nombre del ponente en árabe',
+			'speaker-show-latin': 'Mostrar texto latino adicional (ver Formato del texto latino)',
+			'speaker-size': 'Tamaño del nombre caligráfico árabe del ponente',
+			'speaker-latin-spacing':
+				'Ajustar el espacio entre el nombre árabe del ponente y su equivalente latino',
+			'speaker-opacity': 'Ajustar la opacidad del nombre del ponente',
+			'speaker-latin-text-style': 'Estilo de la transliteración latina del nombre del ponente',
+			'time-ranges': 'Configurar varios intervalos de aparición'
+		},
+		transcriptionWorkflowHint:
+			'Sigue estos cuatro pasos en orden para crear los subtítulos de tu vídeo.',
+		unknownSpeaker: 'Ponente desconocido',
+		transcriptShortcutKeys: {
+			newLine: 'Mayús + Intro',
+			playPause: 'Ctrl/Mayús + Espacio',
+			seekBackward: 'Ctrl/Mayús + ←',
+			seekForward: 'Ctrl/Mayús + →',
+			temporarySpeed: 'Ctrl/Mayús + RePág/AvPág'
+		},
+		referenceMarkersInvalid:
+			'Los marcadores de referencia deben abrirse y cerrarse dentro del mismo segmento de subtítulo.',
+		quranReferenceInvalid: 'Referencia coránica no válida: {reference}.',
+		quranReferenceMissing: 'La referencia coránica no existe: {reference}.',
+		quranWordRangeMissing: 'El intervalo de palabras coránicas no existe: {reference}.',
+		subtitleCorrection: {
+			convertArabicPhonetics: 'Convertir el árabe fonético a escritura árabe',
+			convertArabicPhoneticsDescription:
+				'Convierte solo frases y oraciones en árabe. Conserva la escritura de palabras aisladas, nombres y expresiones en frases de otro idioma.',
+			warningsTitle: 'Pasajes por verificar',
+			warningsDescription:
+				'Cada pasaje incluye la propuesta de la IA según el contexto, aunque sea incierta. Escucha, corrige y confirma. Los subtítulos seguirán en amarillo y pendientes de revisión al aplicar una propuesta o cerrar esta ventana.',
+			confirmCorrection: 'Confirmar corrección',
+			warningText: 'Sugerencia contextual pendiente de revisión',
+			title: 'Corregir errores de transcripción',
+			description: 'Detecta errores claros de reconocimiento, escucha y elige qué corregir.',
+			start: 'Buscar posibles errores',
+			analyzing: 'Comprobando transcripción y contexto',
+			introTitle: 'Una segunda revisión de tu transcripción',
+			introDescription:
+				'La IA lee los subtítulos en contexto, propone correcciones claras y siempre ofrece una reconstrucción de los pasajes incoherentes, marcada para revisión.',
+			conservative: 'Solo errores claros',
+			conservativeDescription:
+				'Ante cualquier duda, se conservan las expresiones inusuales, los dialectos, los nombres y las elecciones de estilo.',
+			reviewTitle: 'Revisar correcciones',
+			reviewDescription: 'Compara cada sugerencia y escucha el original antes de aprobarla.',
+			listen: 'Reproducir audio del subtítulo',
+			pause: 'Pausar audio del subtítulo',
+			listenHint: 'La reproducción se detiene al final del subtítulo.',
+			noAudio: 'No hay audio de la línea de tiempo disponible para este subtítulo.',
+			original: 'Transcripción original',
+			corrected: 'Corrección sugerida',
+			select: 'Seleccionar corrección',
+			selected: 'Correcciones seleccionadas',
+			apply: 'Aplicar correcciones seleccionadas',
+			applyAll: 'Aplicar todas las correcciones',
+			noResults: 'No se encontraron errores claros de transcripción',
+			noResultsDescription: 'No se propusieron cambios. Tus subtítulos no han cambiado.',
+			complete: 'Correcciones aplicadas. Puedes deshacer este cambio.',
+			notice:
+				'La IA propone cambios basándose solo en el texto. Escucha para confirmar las palabras realmente pronunciadas.',
+			preserved:
+				'Se conservan los tiempos de los subtítulos y las traducciones existentes. Los tiempos de palabras se conservan en correcciones uno a uno; en otros casos se restablece la alineación.',
+			skipped:
+				'Se protegen los subtítulos con marcadores, estilos en línea personalizados, correspondencias de palabras traducidas o fusiones visuales.',
+			keyRequired:
+				'Añade una clave API en los ajustes de IA de texto para buscar errores de transcripción.',
+			noText: 'No se encontró texto de subtítulos editable.',
+			requestError:
+				'Falló la solicitud de IA de texto. Comprueba la clave, el endpoint, el modelo y la cuota de la cuenta.',
+			invalidResponse: 'La IA devolvió correcciones no válidas. No se aplicó nada.',
+			sourceChanged:
+				'El proyecto o los subtítulos han cambiado. Repite el análisis antes de aplicar correcciones.',
+			invalidSelection: 'Selecciona correcciones válidas del análisis actual.'
+		},
+		referenceDetection: {
+			title: 'Detectar citas y aleyas del Corán',
+			description:
+				'Revisa las sugerencias contextuales de la IA antes de añadir marcadores de citas y del Corán.',
+			quran: 'Citas coránicas',
+			citations: 'Otras citas',
+			start: 'Buscar citas',
+			analyzing: 'Analizando citas y contexto',
+			apply: 'Aplicar anotaciones seleccionadas',
+			applyAll: 'Aplicar todas las anotaciones detectadas',
+			before: 'Antes',
+			after: 'Después',
+			confirmed: 'Confirmado',
+			uncertain: 'Requiere revisión',
+			rejected: 'Rechazado',
+			noResults: 'No se encontraron citas.',
+			preview: 'Vista previa del subtítulo',
+			proposals: 'Propuestas',
+			selectProposal: 'Seleccionar propuesta',
+			complete: 'Anotaciones aplicadas. Puedes deshacer este cambio.',
+			notice:
+				'La IA evalúa el contexto, puede rechazar coincidencias coránicas locales y descubrir otras. Las expresiones religiosas habituales no se consideran automáticamente citas del Corán. Detectar palabras atribuidas no autentica su atribución.',
+			preserved:
+				'Se conservan los tiempos, los clips de silencio y los marcadores existentes. Las traducciones conservan el texto mostrado como texto simple; vuelve a traducir para alinear las nuevas anotaciones.',
+			skipped:
+				'Se protegen los subtítulos con estilos en línea personalizados, correspondencias de palabras traducidas o tipos de clip antiguos.',
+			keyRequired: 'Añade una clave API en los ajustes de IA de texto para detectar citas.',
+			chooseCategory: 'Selecciona al menos una categoría de citas.',
+			noText: 'No se encontró texto de subtítulos editable.',
+			corpusError:
+				'No se pudo cargar el corpus coránico. Inténtalo de nuevo o desactiva la detección del Corán.',
+			requestError:
+				'Falló la solicitud de IA de texto. Comprueba la clave, el endpoint, el modelo y la cuota de la cuenta.',
+			invalidResponse:
+				'La IA devolvió intervalos de citas no válidos u omitió evaluar una propuesta. No se aplicó nada.',
+			sourceChanged:
+				'El proyecto o los subtítulos han cambiado. Repite la detección antes de aplicar anotaciones.',
+			unverifiedQuran:
+				'No se pudo relacionar esta referencia coránica con las palabras transcritas. No puede aplicarse automáticamente.',
+			ambiguousMarker: 'Esta cita se confundiría con un marcador coránico. Anótala manualmente.',
+			overlappingProposal:
+				'Este intervalo se solapa con otra propuesta confirmada. Revísalo manualmente.',
+			invalidSelection: 'Solo se pueden aplicar propuestas confirmadas sin solapamientos.',
+			translationError:
+				'No se pudo conservar una traducción estructurada existente. Comprueba los idiomas del proyecto antes de aplicar anotaciones.'
+		},
+		speechToText: {
+			title: 'Transcripción automática',
+			description:
+				'Transcribe un clip de audio de la línea de tiempo con tu cuenta de Groq o ElevenLabs.',
+			provider: 'Proveedor',
+			model: 'Modelo',
+			maxDuration: 'Duración máxima (segundos)',
+			transcribeInBatches: 'Enviar el audio por lotes',
+			batchDuration: 'Duración de los lotes de audio (segundos)',
+			batchesHint: 'Útil para vídeos largos.',
+			invalidBatchDuration:
+				'Elige un número entero de segundos entre 30 y 600 para cada lote de audio.',
+			waiting: 'Límite alcanzado. Esperando antes de reintentar…',
+			audioTooLarge:
+				'El audio supera el tamaño de archivo permitido por el proveedor. Activa los lotes o reduce su duración.',
+			paddingBefore: 'Margen anterior (ms)',
+			paddingAfter: 'Margen posterior (ms)',
+			paddingHint:
+				'Los márgenes solo usan el silencio disponible. Los subtítulos consecutivos conservan su límite compartido.',
+			invalidPadding: 'Elige un número entero no negativo de milisegundos para cada margen.',
+			preferences: 'Preferencias de subtítulos',
+			rearrangeTitle: 'Reorganizar subtítulos por sentido',
+			rearrangeDescription:
+				'Elige tus preferencias y revisa los límites propuestos antes de aplicarlos.',
+			rearrangePreviewDescription:
+				'Compara los subtítulos afectados antes y después de la reorganización propuesta.',
+			rearrangeApplyAll: 'Aplicar todos los cambios propuestos',
+			rearrangeNoChanges: 'No se propusieron cambios en los subtítulos.',
+			rearrangeAction: 'Reorganizar subtítulos',
+			rearranging: 'Reorganizando subtítulos por sentido',
+			rearrangeComplete: 'Subtítulos reorganizados. Puedes deshacer este cambio.',
+			rearrangeSkipped:
+				'Algunos clips no cambiaron porque faltan tiempos de palabras, son incoherentes o contienen estilos personalizados, imágenes o fusiones visuales.',
+			rearrangeNoTimings: 'No se encontraron subtítulos editables con tiempos de palabras fiables.',
+			rearrangeSourceChanged:
+				'Los subtítulos o el proyecto cambiaron durante el proceso. No se aplicó ninguna reorganización.',
+			rearrangeOverlap: 'Corrige los tiempos no válidos o solapados antes de reorganizar.',
+			rearrangeProviderError:
+				'Falló la solicitud de IA de texto. Comprueba la clave API, el endpoint, el modelo y la cuota.',
+			rearrangeNotice:
+				'Se conservan los clips de silencio. Las pausas medidas de un segundo o más imponen una separación. Las traducciones de los subtítulos modificados se restablecen; Deshacer las recupera.',
+			rearrangeTimingNotice:
+				'Los proyectos antiguos pueden carecer de los finales de palabra originales. Se conservan sus clips de silencio, pero las pausas adicionales no pueden recuperarse sin volver a transcribir.',
+			rearrangeKeyRequired:
+				'Añade una clave API en los ajustes de IA de texto para reorganizar subtítulos.',
+			additionalPreferences: 'Preferencias adicionales',
+			additionalPreferencesHint:
+				'Por ejemplo: mantener juntos los versos poéticos o preferir frases cortas.',
+			keyHint: 'Tus claves personales se guardan en tus ajustes de usuario locales.',
+			keyHelp: '¿Cómo obtengo una clave API?',
+			groqKeyStep1:
+				'Groq ofrece transcripción gratuita. Abre Groq Console e inicia sesión o crea una cuenta.',
+			groqKeyStep2: 'En API Keys, selecciona Create API Key y asigna un nombre a la clave.',
+			groqKeyStep3: 'Crea la clave y copia el valor mostrado.',
+			elevenLabsKeyStep1:
+				'ElevenLabs es de pago, pero ofrece una transcripción más precisa que Groq. Abre ElevenLabs e inicia sesión o crea una cuenta.',
+			elevenLabsKeyStep2: 'Ve a Developers, después a API Keys y crea una clave nueva.',
+			elevenLabsKeyStep3:
+				'Asigna un nombre a la clave, activa el permiso Speech to Text, créala y cópiala.',
+			keyPasteStep: 'Pega la clave en el campo Clave API. Se guarda automáticamente.',
+			transcriptKeySettings: 'Ajustes de claves de transcripción',
+			keyRequired:
+				'Añade una clave API para el proveedor seleccionado en Ajustes > Claves de transcripción.',
+			overwriteConfirm:
+				'La línea de tiempo ya contiene subtítulos. ¿Reemplazarlos todos con una nueva transcripción? Se conservarán si la transcripción falla. Puedes deshacer el reemplazo.',
+			openKeysPage: 'Abrir página de claves API',
+			containsArabicTerms: 'El audio también puede contener términos árabes',
+			languageHint:
+				'Déjalo vacío para la detección automática o introduce un código de idioma como ar, fr o en.',
+			textAiSettings: 'Ajustes de IA de texto',
+			start: 'Transcribir y añadir subtítulos',
+			transcribing: 'Transcribiendo audio',
+			segmenting: 'Segmentando subtítulos',
+			complete: 'Subtítulos añadidos al proyecto.',
+			noSpeech: 'No se detectó voz en este clip de audio.',
+			invalidTimings: 'El proveedor no devolvió tiempos de palabras utilizables.',
+			invalidBoundaries: 'La IA devolvió límites de subtítulos no válidos.',
+			invalidLimits: 'Elige entre 1 y 50 palabras y una duración de 1 a 30 segundos.',
+			invalidKey: 'Introduce una clave API válida para el proveedor de transcripción seleccionado.',
+			rateLimit:
+				'Se alcanzó la cuota o el límite de solicitudes del proveedor. Inténtalo más tarde o revisa tu plan.',
+			audioError:
+				'No se pudo extraer el audio. Comprueba el archivo original y la instalación de FFmpeg.',
+			providerError:
+				'Falló la solicitud al proveedor de transcripción. Comprueba la conexión y tu cuenta.',
+			sourceChanged:
+				'El proyecto, el clip de audio o los subtítulos cambiaron durante el proceso. No se aplicó ninguna transcripción.',
+			overlap:
+				'Este intervalo de audio ya contiene subtítulos. Elige un clip sin subtítulos solapados.',
+			noAudio: 'Primero añade un clip de audio a la línea de tiempo.',
+			selectAudio: 'Clip de audio de la línea de tiempo',
+			saved: 'Ajustes guardados.',
+			cancelHint:
+				'La cancelación impide añadir subtítulos y detiene las solicitudes posteriores. Una solicitud ya enviada puede completarse y facturarse.',
+			saveError: 'No se pudieron guardar los ajustes de transcripción.'
+		},
+		transcription: 'Transcripción',
+		transcriptSegments: 'Segmentos de transcripción',
+		transcriptText: 'Texto de la transcripción',
+		decreaseTranscriptTextSize: 'Reducir el tamaño del texto de transcripción',
+		increaseTranscriptTextSize: 'Aumentar el tamaño del texto de transcripción',
+		transcriptPlaceholder: 'Escribe lo que dice el ponente…',
+		insertVerse: 'Insertar aleya',
+		insertQuotation: 'Insertar cita',
+		convertToQuotation: 'Convertir en cita',
+		convertQuotationToText: 'Convertir en texto normal',
+		selectQuranPassage: 'Seleccionar un pasaje del Corán',
+		speaker: 'Ponente',
+		transcriptionHelpTitle: 'Cómo funciona la transcripción',
+		transcriptionHelpDescription:
+			'Crea un segmento con tiempos para cada pasaje hablado. Comienza después del anterior y termina en la posición actual del cabezal.',
+		transcriptionHelpPlayhead: 'Coloca el cabezal al final del pasaje que quieras transcribir.',
+		transcriptionHelpText:
+			'Escribe exactamente lo que se dijo y pulsa Intro para guardar el segmento.',
+		transcriptionShortcuts: 'Atajos',
+		saveTranscriptShortcut: 'Guardar segmento de transcripción',
+		newLineShortcut: 'Insertar una nueva línea',
+		playPauseShortcut: 'Reproducir o pausar mientras escribes',
+		seekBackwardShortcut: 'Retroceder 2 segundos mientras escribes',
+		seekForwardShortcut: 'Avanzar 2 segundos mientras escribes',
+		temporarySpeedShortcut: 'Aumentar temporalmente la velocidad mientras escribes',
+		addTranscript: 'Añadir transcripción',
+		updateTranscript: 'Actualizar transcripción',
+		editingTranscript: 'Editando transcripción',
+		confirmEditing: 'Confirmar edición',
+		exitEditing: 'Salir de la edición',
+		cancelEditing: 'Cancelar edición',
+		transcriptionHint:
+			'Coloca el cabezal al final del pasaje hablado, escribe la transcripción y pulsa Intro.',
+		transcriptKeyboardHint:
+			'Intro para guardar · Mayús+Intro para una nueva línea · Ctrl+Espacio o Mayús+Espacio para reproducir/pausar',
+		transcriptionProgress: 'Progreso de la transcripción',
+		transcriptAdded: 'Segmento de transcripción añadido.',
+		transcriptUpdated: 'Segmento de transcripción actualizado.',
+		transcriptCannotBeEmpty: 'El texto de la transcripción no puede estar vacío.',
+		referenceTextTooLong:
+			'El texto y el audio son demasiado largos para compararlos juntos. Usa un pasaje más corto.',
+		referenceTextNoMatch:
+			'No se encontró una coincidencia fiable. Comprueba que el texto árabe corresponda al audio.',
+		referenceTextUnmatched:
+			'Algunos pasajes no pudieron relacionarse de forma fiable. Se conservó el texto reconocido; revísalos.',
+		referenceTextIncompleteAlignment:
+			'Algunos pasajes no pudieron alinearse por completo. Se conservaron su texto reconocido y sus tiempos originales; revísalos.',
+		streamedBatchLabel: 'Lote {current} de {total}',
+		failedToLoadSpeakers: 'Error al cargar la lista de ponentes.',
+		selectArabicContent: 'Seleccionar contenido árabe',
+		normalText: 'Texto normal',
+		quranPassages: 'Corán',
+		citations: 'Citas',
+		currentStreamedReasoning: 'Razonamiento transmitido actual',
+		speakerLabel: 'Ponente',
+		loadingSpeakers: 'Cargando ponentes...',
+		selectCatalogSpeaker: 'Seleccionar un ponente',
+		mergePermanently: 'Fusionar en un solo subtítulo'
 	},
 
 	export: {
@@ -2488,7 +2815,33 @@ const es = {
 		enterExportFileName:
 			'Ingrese un nombre de archivo para esta exportación. Déjelo vacío para usar el nombre predeterminado.',
 		fileExtensionAddedAutomatically: 'La extensión del archivo se agregará automáticamente.',
-		textExport: 'Exportación de texto'
+		textExport: 'Exportación de texto',
+		subtitleJson: 'Subtítulos JSON',
+		meaning: {
+			timeMode: 'Por tiempo',
+			mode: 'Por sentido',
+			title: 'Asistente de extractos con IA',
+			description:
+				'Propone extractos autónomos del discurso completo, con su introducción, explicación y conclusión dentro de la duración máxima. Se omiten las ideas que necesitan más tiempo.',
+			maxDuration: 'Duración máxima de un extracto (segundos)',
+			preferencesHint: 'Por ejemplo: centrarse en la paciencia o priorizar los consejos prácticos.',
+			generate: 'Proponer extractos',
+			generating: 'Analizando el discurso completo…',
+			apply: 'Usar estas propuestas',
+			empty: 'Abre el asistente de IA para proponer extractos completos de tu discurso.',
+			noResults:
+				'Ningún extracto completo cabe en esta duración. Aumenta el límite o inténtalo de nuevo.',
+			noTranscript: 'Añade una transcripción antes de proponer extractos.',
+			invalidDuration: 'Introduce una duración máxima de al menos un segundo.',
+			invalidResponse:
+				'La respuesta contiene extractos inválidos, superpuestos o demasiado largos. Genera otra respuesta con extractos completos que respeten el límite.',
+			requestError:
+				'No se pudieron generar los extractos. Revisa la configuración de IA e inténtalo de nuevo.',
+			sourceChanged: 'La transcripción ha cambiado. Genera nuevas propuestas de extractos.',
+			selectionHint:
+				'Selecciona un extracto o usa Ctrl/Cmd-clic para exportar varios como vídeos separados.',
+			exportSelected: 'Exportar extractos seleccionados'
+		}
 	},
 
 	translations: {
@@ -2573,7 +2926,103 @@ const es = {
 		arabicTextTab: 'Texto árabe',
 		translationTab: 'Traducción',
 		verseKeyLabel: 'Clave del versículo',
-		searchVerse: 'Buscar versículo...'
+		searchVerse: 'Buscar versículo...',
+		addLanguageHeading: 'Añadir un idioma de traducción',
+		projectLanguage: 'Idioma del proyecto',
+		quranEdition: 'Traducción del Corán asociada',
+		quranEditionDescription:
+			'Esta edición solo se usa para los pasajes del Corán detectados en la lección.',
+		selectQuranEdition: 'Seleccionar una edición de traducción del Corán',
+		languageAlreadyAdded: 'Este idioma ya está añadido al proyecto.',
+		noQuranEditionAvailable:
+			'No hay ninguna edición de traducción del Corán disponible en este idioma.',
+		addingLanguage: 'Añadiendo idioma…',
+		structuredTranslationHint:
+			'Los bloques protegidos del Corán y de citas mantienen el orden del original árabe. Puedes escribir texto libre antes, entre ellos o después.',
+		freeTextBefore: 'Texto libre anterior',
+		freeTextBetween: 'Texto libre entre bloques',
+		freeTextAfter: 'Texto libre posterior',
+		quranPassage: 'Pasaje del Corán',
+		quotationBlock: 'Cita',
+		protectedBlock: 'Bloque protegido',
+		manualTranslation: 'Traducción manual',
+		editQuranRange: 'Editar intervalo traducido',
+		fullVerse: 'Aleya completa',
+		wordsRange: 'Palabras {start}–{end}',
+		quranTranslationMissing: 'No se pudo cargar la traducción del Corán asociada.',
+		markAsReviewed: 'Marcar como revisado',
+		translateVideoWithAi: 'Traducir vídeo con IA',
+		aiTranslationTitle: 'Traducción de vídeo por IA',
+		aiTranslationScope: 'Subtítulos que traducir',
+		aiTranslationScopeMissing: 'Traducciones ausentes, fallidas y señaladas para revisión',
+		aiTranslationScopeAi: 'Traducciones ausentes, fallidas, señaladas para revisión y de IA',
+		aiTranslationScopeAll: 'Todas las traducciones, incluidas las manuales',
+		aiTranslationPreferences: 'Preferencias adicionales',
+		aiTranslationSalawatSymbol: 'Escribir las oraciones sobre el Profeta como ﷺ',
+		aiTranslationSalawatSymbolHint:
+			'Si se desactiva, la IA escribe las oraciones completas en el idioma de destino.',
+		aiTranslationPreferencesHint:
+			'Por ejemplo: usar francés sencillo o escribir el nombre Yusuf como Yousouf.',
+		aiTranslationAdvanced: 'Opciones avanzadas',
+		aiTranslationStop: 'Detener tras las solicitudes actuales',
+		aiTranslationStopping: 'Deteniendo tras las solicitudes actuales…',
+		aiTranslationStopped: 'Traducción detenida. Se conservaron las traducciones completadas.',
+		aiTranslationStopHint:
+			'Las solicitudes ya enviadas pueden completarse y facturarse. No se iniciarán más lotes.',
+		aiTranslationPreview: 'Vista previa de la traducción',
+		aiTranslationWaiting: 'Traduciendo… El texto aparecerá cuando se valide este lote.',
+		aiTranslationSourceChanged:
+			'El proyecto o los subtítulos cambiaron durante la traducción. Vuelve a ejecutarla.',
+		aiTranslationOpenSettings: 'Abrir ajustes de IA de texto',
+		aiTranslationSubtitle: 'Traducir los subtítulos estructurados a {language}.',
+		aiTranslatedStatus: 'Traducido por IA',
+		manuallyTranslatedStatus: 'Traducido manualmente',
+		percentageTranslated: 'Porcentaje traducido:',
+		aiTranslationEligibleCount: '{count} subtítulo(s) listo(s) para traducir',
+		aiTranslationBatchSize: 'Tamaño de lote (palabras)',
+		aiTranslationBatchPreview: 'Total estimado: {count} lote(s).',
+		aiTranslationIslamicTerms: 'Terminología islámica árabe',
+		aiTranslationIslamicTermsDescription:
+			'Elige cómo deben aparecer los términos técnicos árabes en toda la traducción.',
+		aiTranslationTermsTranslated: 'Solo término traducido — jurisprudencia',
+		aiTranslationTermsBoth: 'Término traducido + árabe — jurisprudencia (fiqh)',
+		aiTranslationTermsTransliterated: 'Solo término árabe — fiqh',
+		aiTranslationNoEligible:
+			'Ningún subtítulo coincide actualmente con las opciones seleccionadas.',
+		aiTranslationRetryErrors: 'Reintentar traducciones con error',
+		aiTranslationOverwriteAi: 'Reemplazar traducciones de IA',
+		aiTranslationOverwriteReviewed: 'Reemplazar traducciones revisadas',
+		aiTranslationOverwriteManualQuran: 'Reemplazar traducciones manuales del Corán',
+		aiTranslationStart: 'Traducir vídeo',
+		aiTranslationPreparing: 'Preparando lotes estructurados…',
+		aiTranslationBatchProgress: 'Traduciendo lote {current} de {total}…',
+		aiTranslationCompleted: '{count} subtítulo(s) traducido(s) correctamente.',
+		aiTranslationFailed: 'No se pudieron traducir {count} subtítulo(s).',
+		aiTranslationProviderMissing:
+			'Configura primero el endpoint de IA de texto, el modelo y la clave API en Ajustes.',
+		aiReasoningModeLabel: 'Modo de razonamiento',
+		aiReasoningNone: 'Ninguno',
+		aiReasoningLow: 'Bajo',
+		aiReasoningMedium: 'Medio',
+		aiReasoningHigh: 'Alto',
+		aiTranslationNeedsReview:
+			'Algunos pasajes necesitan verificación. El editor muestra ahora solo las traducciones por revisar.',
+		aiTranslationUnclearOutput:
+			'La IA devolvió una nota de incertidumbre en lugar de una traducción utilizable. Verifica el texto original y vuelve a traducir este pasaje.',
+		aiResponseErrors: {
+			notObject: 'La respuesta de la IA no es un objeto JSON.',
+			missingItems: 'Falta la matriz items en la respuesta de la IA.',
+			invalidItem: 'La respuesta de la IA contiene un elemento no válido.',
+			unexpectedId:
+				'La respuesta de la IA contiene un ID de subtítulo inesperado o duplicado: {id}.',
+			invalidFreeTexts: 'Subtítulo {id}: campos de texto libre no válidos.',
+			invalidCitation: 'Subtítulo {id}: contenido de cita no válido.',
+			citationMismatch: 'Subtítulo {id}: los anclajes de citas no coinciden con el original.',
+			invalidQuranRange: 'Subtítulo {id}: intervalo coránico no válido.',
+			quranRangeMismatch:
+				'Subtítulo {id}: los intervalos coránicos no coinciden con los pasajes parciales editables.',
+			missingSubtitle: 'Subtítulo {id}: falta en la respuesta de la IA.'
+		}
 	},
 
 	style: {
@@ -3052,7 +3501,37 @@ const es = {
 		pexelsApiKeyHint:
 			'Obtenga su clave API gratuita en pexels.com/api. Almacenada en texto plano en settings.json.',
 		pixabayApiKeyHint:
-			'Obtenga su clave API gratuita en pixabay.com/api/docs. Almacenada en texto plano en settings.json.'
+			'Obtenga su clave API gratuita en pixabay.com/api/docs. Almacenada en texto plano en settings.json.',
+		aiBatches: {
+			total: 'Solicitudes para esta operación',
+			title: 'Solicitudes de IA',
+			description:
+				'Elige cuánto texto enviar por solicitud en todos los proyectos, con o sin clave API. Los cambios se guardan automáticamente.',
+			analysisTitle: 'Corrección, referencias y reorganización',
+			analysisDescription:
+				'Tamaño común para corrección, detección de referencias y reorganización. Los pasos por palabras usan una cantidad equivalente.',
+			translationTitle: 'Traducción',
+			translationDescription: 'Se configura aparte porque genera más texto.',
+			fewer: 'Menos solicitudes',
+			more: 'Más solicitudes',
+			subtitlesUnit: 'subtítulos por solicitud (aprox.)',
+			wordsUnit: 'palabras por solicitud',
+			note: 'Con lotes mayores se envían menos solicitudes. Reduce el tamaño si las respuestas están incompletas o son imprecisas. El máximo intenta enviar una sola solicitud si la longitud y los pasajes protegidos lo permiten.',
+			preview: 'Solicitudes estimadas',
+			estimate:
+				'La longitud, las pausas y los pasajes protegidos pueden cambiar el total. Ajusta el tamaño en Ajustes → Solicitudes de IA.'
+		},
+		transcriptKey: 'Claves de transcripción',
+		transcriptKeyDescription:
+			'Una sola clave API de Groq o ElevenLabs basta para convertir el audio en subtítulos automáticamente. Elige un proveedor y sigue los pasos de abajo. Los cambios se guardan automáticamente.',
+		groqApiKey: 'Clave API de Groq',
+		elevenLabsApiKey: 'Clave API de ElevenLabs',
+		manualWorkflowHint:
+			'No necesitas una clave API si prefieres añadir los subtítulos a tu vídeo a mano. Sin embargo, la transcripción automática es más rápida.',
+		optionalTextAiTitle: 'Después: IA de texto (opcional)',
+		optionalTextAiDescription:
+			'Una clave de IA de texto permite corregir la transcripción, reorganizar los subtítulos, detectar referencias y traducir automáticamente. Es independiente de la transcripción de audio y es opcional.',
+		configureTextAi: 'Configurar la IA de texto'
 	},
 	tour: {
 		stepCreateProjectTitle: 'Crear un nuevo proyecto',
@@ -3127,7 +3606,9 @@ const es = {
 		remindLater: 'Recordar más tarde',
 		restartRequired: 'Reinicio requerido',
 		restartRequiredMessage: 'La aplicación debe reiniciarse para aplicar la actualización.',
-		restart: 'Reiniciar'
+		restart: 'Reiniciar',
+		searchSpeakers: 'Comience a escribir para buscar ponentes...',
+		speakerLabel: 'Ponente'
 	},
 	tools: {
 		mediaSpeed: 'Cambiar velocidad del medio',
@@ -3314,7 +3795,8 @@ const es = {
 		subtitlesEditor: 'Editor de subtítulos',
 		translations: 'Traducciones',
 		style: 'Estilo',
-		export: 'Exportar'
+		export: 'Exportar',
+		transcription: 'Transcripción'
 	},
 	migration: {
 		migrationComplete: '¡Migración completada!',
@@ -3491,7 +3973,17 @@ const es = {
 		trimmingAudio: 'Recortando audio al rango de versículos...',
 		loadingTranslation: 'Cargando traducción...',
 		trimmingWithAI: 'Recortando traducciones con IA...',
-		finalizingProject: 'Finalizando proyecto...'
+		finalizingProject: 'Finalizando proyecto...',
+		reasoningMode: 'Modo de razonamiento',
+		reasoningAuto: 'Automático — Recomendado',
+		reasoningOff: 'Desactivado',
+		reasoningMinimal: 'Mínimo',
+		reasoningLow: 'Bajo',
+		reasoningMedium: 'Medio',
+		reasoningHigh: 'Alto',
+		reasoningMaximum: 'Máximo',
+		enableThinking: 'Activar pensamiento',
+		translationReasoning: 'Razonamiento de traducción'
 	},
 	donation: {
 		supportFuture: 'Apoye el futuro de Quran Caption.',

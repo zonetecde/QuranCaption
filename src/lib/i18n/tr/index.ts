@@ -150,7 +150,11 @@ const tr = {
 		aiKeyDescription:
 			'Çeviri, segmentasyon ve kırpma gibi yapay zeka destekli özellikleri etkinleştirmek için AI API anahtarınızı ve uç noktanızı yapılandırın.',
 		quranComDescription:
-			'Yer işaretlerini, koleksiyonları ve okuma ilerlemesini senkronize etmek için Quran.com hesabınızı bağlayın.'
+			'Yer işaretlerini, koleksiyonları ve okuma ilerlemesini senkronize etmek için Quran.com hesabınızı bağlayın.',
+		arabic: 'العربية',
+		german: 'Deutsch',
+		spanish: 'Español',
+		urdu: 'Urdu'
 	},
 	home: {
 		welcomeBack: 'Tekrar hoş geldiniz!',
@@ -282,30 +286,45 @@ const tr = {
 		migrationInProgress: 'Taşıma işlemi devam ediyor... Lütfen bu pencereyi kapatmayın',
 		importV2toV3: 'Bu, tüm V2 projelerinizi V3 formatına aktaracaktır',
 		startMigration: 'Taşımayı Başlat',
-		continue: 'Devam et'
+		continue: 'Devam et',
+		projectKind: 'Proje türü',
+		recitation: 'Kur’an tilaveti',
+		speech: 'Konuşma / video',
+		recitationHint: 'Ayetleri tilavetle eşleştirin.',
+		speechHint: 'Konuşmaları, dersleri veya şiirleri yazıya dökün, alıntı ve ayet ekleyin.',
+		projectCategory: 'Kategori',
+		speechExample: 'Cuma hutbesi',
+		projectsForSpeaker: 'Bu konuşmacıya ait {count} proje',
+		speaker: 'Konuşmacı',
+		searchSpeakers: 'Konuşmacı adını girin veya arayın…',
+		projectSpeakerPlaceholder: 'Projenin konuşmacısını girin',
+		speakerLabel: 'Konuşmacı'
 	},
 	editor: {
 		alignmentModels: {
-			Base: "Hız ve hizalama doğruluğu arasında denge sağlar.",
-			Large: "Gürültülü ortamlarda veya stüdyo dışında yapılan kayıtlar için daha güvenilir."
+			Base: 'Hız ve hizalama doğruluğu arasında denge sağlar.',
+			Large: 'Gürültülü ortamlarda veya stüdyo dışında yapılan kayıtlar için daha güvenilir.'
 		},
 		skipLegacyProjects: 'QC1 projelerini atla',
 		touchTimeline: {
-			previousSubtitle: "Önceki altyazı",
-			nextSubtitle: "Sonraki altyazı",
-			centerPlayhead: "Oynatma imlecini ortala",
-			multipleSelection: "Çoklu seçim",
-			transferWords: "Sözcükleri sınırla birlikte taşı",
-			exactSplit: "Tam imleç konumunda böl",
-			addAtCursor: "İmleç konumuna ekle",
-			gestureHint: "İşlemler için klibe basılı tutun. Taşımak için medya klibine dokunup sürükleyin. İki parmakla yakınlaştırın.",
-			selectMedia: "Medyayı seç",
-			addSubtitle: "Ekle",
-			stamp: "Zamanla",
-			wbwHint: "Oynatma sırasında her kelimenin sonunda Zamanla düğmesine dokun. Oklarla kelimeyi değiştir ve dikey çizgili düğmelerle başlangıç ve bitişi ayarla.",
-			wordSelectionHint: "Seçimi genişletmek için son kelimeye dokun. Başlangıcı ayarlamak için tekrar dokun. Seçmek için yatay, kaydırmak için dikey sürükle.",
-			stampWord: "Kelimeyi zamanla",
-			closeMedia: "Medyayı kapat"
+			previousSubtitle: 'Önceki altyazı',
+			nextSubtitle: 'Sonraki altyazı',
+			centerPlayhead: 'Oynatma imlecini ortala',
+			multipleSelection: 'Çoklu seçim',
+			transferWords: 'Sözcükleri sınırla birlikte taşı',
+			exactSplit: 'Tam imleç konumunda böl',
+			addAtCursor: 'İmleç konumuna ekle',
+			gestureHint:
+				'İşlemler için klibe basılı tutun. Taşımak için medya klibine dokunup sürükleyin. İki parmakla yakınlaştırın.',
+			selectMedia: 'Medyayı seç',
+			addSubtitle: 'Ekle',
+			stamp: 'Zamanla',
+			wbwHint:
+				'Oynatma sırasında her kelimenin sonunda Zamanla düğmesine dokun. Oklarla kelimeyi değiştir ve dikey çizgili düğmelerle başlangıç ve bitişi ayarla.',
+			wordSelectionHint:
+				'Seçimi genişletmek için son kelimeye dokun. Başlangıcı ayarlamak için tekrar dokun. Seçmek için yatay, kaydırmak için dikey sürükle.',
+			stampWord: 'Kelimeyi zamanla',
+			closeMedia: 'Medyayı kapat'
 		},
 		nativePreview: {
 			back: 'Arka plan',
@@ -315,7 +334,7 @@ const tr = {
 			softness: 'Yumuşaklık',
 			spill: 'Yeşil yansıma',
 			opacity: 'Opaklık',
-			scale: 'Ölçek',
+			scale: 'Ölçek'
 		},
 		recitationIntro: {
 			button: 'İstiâze / besmele ekle',
@@ -1571,7 +1590,26 @@ const tr = {
 			'above-overlay': 'Kaplamanın Üstü',
 			'always-show': 'Her Zaman Göster',
 			'time-appearance': 'Zaman Görünümü',
-			'time-disappearance': 'Zamanın Kaybolması'
+			'time-disappearance': 'Zamanın Kaybolması',
+			'salawat-as-symbol': 'Salavatı ﷺ olarak göster',
+			'text-orientation': 'Yön',
+			ltr: 'Soldan sağa',
+			rtl: 'Sağdan sola',
+			'speaker-name': 'Konuşmacı adı',
+			'show-speaker-name': 'Konuşmacı adını göster',
+			'speaker-name-always-show': 'Her zaman göster',
+			'speaker-name-time-appearance': 'Görünme zamanı',
+			'speaker-name-time-disappearance': 'Kaybolma zamanı',
+			'speaker-name-vertical-position': 'Dikey konum',
+			'speaker-name-horizontal-position': 'Yatay konum',
+			'speaker-name-format': 'Latin harfli metin biçimi',
+			'speaker-show-arabic': 'Arapça göster',
+			'speaker-show-latin': 'Latin harfleriyle göster',
+			'speaker-size': 'Boyut',
+			'speaker-latin-spacing': 'Aralık',
+			'speaker-opacity': 'Opaklık',
+			'speaker-latin-text-style': 'Metin stilleri',
+			'time-ranges': 'Zaman aralıkları'
 		},
 		styleDescription: {
 			general: 'Altyazılar için genel stil seçenekleri',
@@ -1806,8 +1844,296 @@ const tr = {
 			'above-overlay': 'Resmin arka plan kaplamasının üstünde/altında görünmesini sağlayın',
 			'always-show': 'Her zaman göster (zamanlamayı dikkate almayın)',
 			'time-appearance': 'Göründüğü saati değiştirme',
-			'time-disappearance': 'Kaybolduğu zamanı değiştirin'
-		}
+			'time-disappearance': 'Kaybolduğu zamanı değiştirin',
+			'salawat-as-symbol':
+				'Peygamberimize getirilen tam Arapça salavatları, kaynak metni ve kelime zamanlamalarını değiştirmeden ﷺ olarak gösterir. Normal metin ve alıntılar için geçerlidir.',
+			'text-orientation': 'Altyazı yönünü soldan sağa (LTR) veya sağdan sola (RTL) olarak seçin.',
+			'speaker-name': 'Konuşmacı adının görünümünü ayarlayın',
+			'show-speaker-name': 'Konuşmacı adını gösterin veya gizleyin',
+			'speaker-name-always-show': 'Zamanlamayı yok sayarak konuşmacı adını her zaman gösterin',
+			'speaker-name-time-appearance': 'Konuşmacı adının görünme zamanını değiştirin',
+			'speaker-name-time-disappearance': 'Konuşmacı adının kaybolma zamanını değiştirin',
+			'speaker-name-vertical-position':
+				'Konuşmacı adının dikey konumunu değiştirin (merkezden piksel cinsinden)',
+			'speaker-name-horizontal-position':
+				'Konuşmacı adının yatay konumunu değiştirin (merkezden piksel cinsinden)',
+			'speaker-name-format':
+				'Konuşmacı adının görüntüleme biçimini <arabic> ve <transliteration> etiketleriyle özelleştirin.',
+			'speaker-show-arabic': 'Konuşmacı adını Arapça gösterin',
+			'speaker-show-latin': 'Latin harfli ek metni gösterin (Latin harfli metin biçimine bakın)',
+			'speaker-size': 'Konuşmacı adının Arapça hat yazısı boyutu',
+			'speaker-latin-spacing':
+				'Konuşmacı adının Arapça ve Latin harfli yazımları arasındaki boşluğu ayarlayın',
+			'speaker-opacity': 'Konuşmacı adının opaklığını ayarlayın',
+			'speaker-latin-text-style': 'Konuşmacı adının Latin harfli yazım stili',
+			'time-ranges': 'Birden fazla görünme aralığı ayarlayın'
+		},
+		transcriptionWorkflowHint:
+			'Videonuza kaliteli altyazılar hazırlamak için bu dört adımı sırasıyla izleyin.',
+		unknownSpeaker: 'Bilinmeyen konuşmacı',
+		transcriptShortcutKeys: {
+			newLine: 'Shift + Enter',
+			playPause: 'Ctrl/Shift + Boşluk',
+			seekBackward: 'Ctrl/Shift + ←',
+			seekForward: 'Ctrl/Shift + →',
+			temporarySpeed: 'Ctrl/Shift + PageUp/PageDown'
+		},
+		referenceMarkersInvalid: 'Referans işaretleri aynı altyazı bölümünde açılıp kapatılmalıdır.',
+		quranReferenceInvalid: '{reference} geçerli bir Kur’an referansı değil.',
+		quranReferenceMissing: '{reference} referansı Kur’an’da bulunamadı.',
+		quranWordRangeMissing: '{reference} kelime aralığı Kur’an’da bulunamadı.',
+		subtitleCorrection: {
+			convertArabicPhonetics: 'Arapça okunuşları Arap harflerine dönüştür',
+			convertArabicPhoneticsDescription:
+				'Yalnızca Arapça cümleleri veya yan cümleleri dönüştür. Başka dillerdeki cümlelerin içinde geçen tekil kelimeleri, isimleri ve ifadeleri özgün yazımlarıyla koru.',
+			warningsTitle: 'Kontrol edilecek metin bölümleri',
+			warningsDescription:
+				'Her bölümde yapay zekânın bağlama göre en olası bulduğu metin yer alır. Tahmin kesin olmayabilir. Dinleyin, gerekirse düzenleyin ve onaylayın. Öneriyi uyguladıktan veya bu pencereyi kapattıktan sonra da bu altyazılar sarı renkte ve inceleme için işaretli kalır.',
+			confirmCorrection: 'Düzeltmeyi onayla',
+			warningText: 'Bağlama dayalı tahmin, kontrol edilmeli',
+			title: 'Metne dönüştürme hatalarını düzelt',
+			description:
+				'Konuşmayı metne dönüştürürken oluşan belirgin hataları bulun, ardından dinleyip hangilerini düzelteceğinizi seçin.',
+			start: 'Olası hataları bul',
+			analyzing: 'Metin ve bağlam kontrol ediliyor',
+			introTitle: 'Konuşma metnini yeniden gözden geçirin',
+			introDescription:
+				'Yapay zekâ altyazıları bağlamıyla birlikte okur ve belirgin hatalar için düzeltmeler önerir. Anlaşılmayan bölümler için her zaman olası bir metin önerir ve bunları incelemeniz için işaretler.',
+			conservative: 'Yalnızca belirgin hatalar',
+			conservativeDescription:
+				'Sıra dışı ifadeler, lehçeler, isimler ve üslup tercihleri konusunda şüphe varsa bunlara dokunulmaz.',
+			reviewTitle: 'Düzeltmeleri incele',
+			reviewDescription:
+				'Onaylamadan önce her öneriyi özgün metinle karşılaştırın ve ses kaydını dinleyin.',
+			listen: 'Altyazının sesini oynat',
+			pause: 'Altyazının sesini duraklat',
+			listenHint: 'Oynatma altyazının sonunda durur.',
+			noAudio: 'Zaman çizelgesinde bu altyazı için ses yok.',
+			original: 'Özgün konuşma metni',
+			corrected: 'Önerilen düzeltme',
+			select: 'Düzeltmeyi seç',
+			selected: 'Seçilen düzeltmeler',
+			apply: 'Seçilen düzeltmeleri uygula',
+			applyAll: 'Tüm düzeltmeleri uygula',
+			noResults: 'Belirgin bir metne dönüştürme hatası bulunamadı',
+			noResultsDescription: 'Değişiklik önerilmedi. Altyazılarınız aynı kaldı.',
+			complete: 'Düzeltmeler uygulandı. Bu değişikliği geri alabilirsiniz.',
+			notice:
+				'Yapay zekâ önerilerini yalnızca metne göre oluşturur. Hangi kelimelerin söylendiğini doğrulamak için ses kaydını dinleyin.',
+			preserved:
+				'Altyazı zamanlamaları ve mevcut çeviriler korunur. Bire bir kelime düzeltmelerinde kelime zamanlamaları korunur. Diğer durumlarda kelime hizalaması sıfırlanır.',
+			skipped:
+				'İşaretler, özel satır içi stiller, çeviride kelime eşlemeleri veya görsel birleştirmeler içeren altyazılar korunur.',
+			keyRequired:
+				'Metne dönüştürme hatalarını bulmak için metin yapay zekâsı ayarlarına bir API anahtarı ekleyin.',
+			noText: 'Düzenlenebilir altyazı metni bulunamadı.',
+			requestError:
+				'Metin yapay zekâsına gönderilen istek başarısız oldu. Anahtarınızı, uç nokta adresini, modeli ve hesap kotanızı kontrol edin.',
+			invalidResponse: 'Yapay zekâ geçersiz düzeltmeler döndürdü. Hiçbir değişiklik uygulanmadı.',
+			sourceChanged:
+				'Proje veya altyazılar değişti. Düzeltmeleri uygulamadan önce analizi yeniden çalıştırın.',
+			invalidSelection: 'Güncel analizdeki geçerli düzeltmeleri seçin.'
+		},
+		referenceDetection: {
+			title: 'Alıntıları ve Kur’an ayetlerini tespit et',
+			description:
+				'Alıntı ve ayet işaretleri eklemeden önce yapay zekânın bağlama dayalı önerilerini inceleyin.',
+			quran: 'Kur’an’dan alıntılar',
+			citations: 'Diğer alıntılar',
+			start: 'Alıntıları bul',
+			analyzing: 'Alıntılar ve bağlam inceleniyor',
+			apply: 'Seçili işaretlemeleri uygula',
+			applyAll: 'Tespit edilen tüm işaretlemeleri uygula',
+			before: 'Önce',
+			after: 'Sonra',
+			confirmed: 'Doğrulandı',
+			uncertain: 'İnceleme gerekiyor',
+			rejected: 'Reddedildi',
+			noResults: 'Alıntı bulunamadı.',
+			preview: 'Altyazı önizlemesi',
+			proposals: 'Öneriler',
+			selectProposal: 'Öneriyi seç',
+			complete: 'İşaretlemeler uygulandı. Bu değişikliği geri alabilirsiniz.',
+			notice:
+				'Yapay zekâ bağlamı değerlendirir, yerel olarak bulunan ayet eşleşmelerini reddedebilir veya yeni eşleşmeler bulabilir. Günlük dinî ifadeler otomatik olarak ayet kabul edilmez. Bir sözün alıntı olarak belirlenmesi, o sözü kimin söylediğini doğrulamaz.',
+			preserved:
+				'Zamanlama, sessizlik klipleri ve mevcut işaretler korunur. Mevcut çevirilerin görünen metni düz metin olarak saklanır. Yeni işaretlemeleri hizalamak için yeniden çevirin.',
+			skipped:
+				'Özel satır içi stiller, çeviride kelime eşlemeleri veya eski klip türleri içeren altyazılar korunur.',
+			keyRequired:
+				'Alıntıları tespit etmek için metin yapay zekâsı ayarlarına bir API anahtarı ekleyin.',
+			chooseCategory: 'En az bir alıntı kategorisi seçin.',
+			noText: 'Düzenlenebilir altyazı metni bulunamadı.',
+			corpusError:
+				'Kur’an metni yüklenemedi. Yeniden deneyin veya ayet tespitini devre dışı bırakın.',
+			requestError:
+				'Metin yapay zekâsına gönderilen istek başarısız oldu. Anahtarınızı, uç nokta adresini, modeli ve hesap kotanızı kontrol edin.',
+			invalidResponse:
+				'Yapay zekâ geçersiz alıntı aralıkları döndürdü veya bir aday hakkında karar bildirmedi. Hiçbir değişiklik uygulanmadı.',
+			sourceChanged:
+				'Proje veya altyazılar değişti. İşaretlemeleri uygulamadan önce tespiti yeniden çalıştırın.',
+			unverifiedQuran:
+				'Bu ayet referansı konuşma metnindeki kelimelerle eşleştirilemedi. Otomatik olarak uygulanamaz.',
+			ambiguousMarker: 'Bu alıntı bir ayet işaretiyle karışabilir. Elle işaretleyin.',
+			overlappingProposal: 'Bu aralık doğrulanmış başka bir öneriyle çakışıyor. Elle inceleyin.',
+			invalidSelection: 'Yalnızca doğrulanmış ve birbiriyle çakışmayan öneriler uygulanabilir.',
+			translationError:
+				'Mevcut bir yapılandırılmış çeviri korunamadı. İşaretlemeleri uygulamadan önce proje dillerini kontrol edin.'
+		},
+		speechToText: {
+			title: 'Otomatik metne dönüştürme',
+			description:
+				'Kendi Groq veya ElevenLabs hesabınızla zaman çizelgesindeki bir ses klibini metne dönüştürün.',
+			provider: 'Sağlayıcı',
+			model: 'Model',
+			maxDuration: 'En uzun süre (saniye)',
+			transcribeInBatches: 'Sesi parçalar hâlinde gönder',
+			batchDuration: 'Ses parçasının süresi (saniye)',
+			batchesHint: 'Uzun videolar için kullanışlıdır.',
+			invalidBatchDuration:
+				'Her ses parçası için 30 ile 600 arasında tam sayı olarak bir saniye değeri seçin.',
+			waiting: 'İstek sınırına ulaşıldı. Yeniden denemeden önce bekleniyor…',
+			audioTooLarge:
+				'Ses dosyası sağlayıcının boyut sınırını aşıyor. Parçalar hâlinde göndermeyi etkinleştirin veya parça süresini kısaltın.',
+			paddingBefore: 'Başlangıçtan önceki pay (ms)',
+			paddingAfter: 'Bitişten sonraki pay (ms)',
+			paddingHint:
+				'Yalnızca mevcut sessizlikler kullanılır. Art arda gelen altyazıların ortak sınırı korunur.',
+			invalidPadding: 'Her pay için milisaniye cinsinden sıfır veya pozitif bir tam sayı girin.',
+			preferences: 'Altyazı tercihleri',
+			rearrangeTitle: 'Altyazıları anlama göre yeniden düzenle',
+			rearrangeDescription:
+				'Tercihlerinizi seçin ve önerilen altyazı sınırlarını uygulamadan önce inceleyin.',
+			rearrangePreviewDescription:
+				'Etkilenen altyazıların önerilen düzenlemeden önceki ve sonraki hâllerini karşılaştırın.',
+			rearrangeApplyAll: 'Önerilen tüm değişiklikleri uygula',
+			rearrangeNoChanges: 'Altyazılar için değişiklik önerilmedi.',
+			rearrangeAction: 'Altyazıları yeniden düzenle',
+			rearranging: 'Altyazılar anlama göre yeniden düzenleniyor',
+			rearrangeComplete: 'Altyazılar yeniden düzenlendi. Bu değişikliği geri alabilirsiniz.',
+			rearrangeSkipped:
+				'Kelime zamanlamaları eksik veya tutarsız olan ya da özel stiller, görseller veya görsel birleştirmeler içeren bazı klipler değiştirilmedi.',
+			rearrangeNoTimings: 'Güvenilir kelime zamanlamaları olan düzenlenebilir altyazı bulunamadı.',
+			rearrangeSourceChanged:
+				'İşlem sırasında altyazılar veya proje değişti. Yeniden düzenleme uygulanmadı.',
+			rearrangeOverlap:
+				'Yeniden düzenlemeden önce çakışan veya geçersiz altyazı zamanlamalarını düzeltin.',
+			rearrangeProviderError:
+				'Metin yapay zekâsına gönderilen istek başarısız oldu. API anahtarınızı, uç nokta adresini, modeli ve hesap kotanızı kontrol edin.',
+			rearrangeNotice:
+				'Sessizlik klipleri korunur. Bir saniye veya daha uzun duraklamalarda mutlaka yeni bir altyazı başlar. Değişen altyazıların çevirileri sıfırlanır. İşlemi geri alarak çevirileri geri getirebilirsiniz.',
+			rearrangeTimingNotice:
+				'Eski projelerde kelimelerin gerçek bitiş zamanları eksik olabilir. Mevcut sessizlik klipleri korunur, ancak ses yeniden metne dönüştürülmeden diğer duraklamalar kurtarılamaz.',
+			rearrangeKeyRequired:
+				'Altyazıları yeniden düzenleyebilmek için metin yapay zekâsı ayarlarına bir API anahtarı ekleyin.',
+			additionalPreferences: 'Ek tercihler',
+			additionalPreferencesHint:
+				'Örneğin şiir dizelerini birlikte tut veya kısa cümleleri tercih et.',
+			keyHint: 'Kişisel anahtarlarınız yerel kullanıcı ayarlarınıza kaydedilir.',
+			keyHelp: 'API anahtarı nasıl alınır?',
+			groqKeyStep1:
+				'Groq ücretsiz metne dönüştürme hizmeti sunar. Groq Console’u açıp giriş yapın veya bir hesap oluşturun.',
+			groqKeyStep2:
+				'API Keys bölümünde Create API Key seçeneğine tıklayın ve anahtarınıza bir ad verin.',
+			groqKeyStep3: 'Anahtarı oluşturup görüntülenen değeri kopyalayın.',
+			elevenLabsKeyStep1:
+				'ElevenLabs ücretlidir ancak Groq’a kıyasla daha doğru sonuçlar verir. ElevenLabs’i açıp giriş yapın veya bir hesap oluşturun.',
+			elevenLabsKeyStep2:
+				'Önce Developers, ardından API Keys bölümüne gidin ve yeni bir anahtar oluşturun.',
+			elevenLabsKeyStep3:
+				'Anahtarınıza ad verin, Speech to Text iznini etkinleştirin, ardından anahtarı oluşturup kopyalayın.',
+			keyPasteStep: 'Anahtarı API anahtarı alanına yapıştırın. Otomatik olarak kaydedilir.',
+			transcriptKeySettings: 'Metne dönüştürme anahtarlarının ayarları',
+			keyRequired:
+				'Ayarlar > Metne dönüştürme anahtarları bölümünde seçili sağlayıcı için bir API anahtarı ekleyin.',
+			overwriteConfirm:
+				'Bu zaman çizelgesinde zaten altyazılar var. Tüm altyazılar yeni konuşma metniyle değiştirilsin mi? Metne dönüştürme başarısız olursa mevcut altyazılar korunur. Değişikliği geri alabilirsiniz.',
+			openKeysPage: 'API anahtarları sayfasını aç',
+			containsArabicTerms: 'Ses kaydında Arapça terimler de olabilir',
+			languageHint: 'Otomatik tespit için boş bırakın veya ar, fr, en gibi bir dil kodu girin.',
+			textAiSettings: 'Metin yapay zekâsı ayarları',
+			start: 'Sesi metne dönüştür ve altyazıları ekle',
+			transcribing: 'Ses metne dönüştürülüyor',
+			segmenting: 'Altyazılar bölümlere ayrılıyor',
+			complete: 'Altyazılar projeye eklendi.',
+			noSpeech: 'Bu ses klibinde konuşma bulunamadı.',
+			invalidTimings: 'Sağlayıcı kullanılabilir kelime zamanlamaları döndürmedi.',
+			invalidBoundaries: 'Yapay zekâ geçersiz altyazı sınırları döndürdü.',
+			invalidLimits: '1 ile 50 arasında kelime ve 1 ile 30 saniye arasında bir süre seçin.',
+			invalidKey: 'Seçili metne dönüştürme sağlayıcısı için geçerli bir API anahtarı girin.',
+			rateLimit:
+				'Sağlayıcının kotasına veya istek sınırına ulaşıldı. Daha sonra yeniden deneyin ya da planınızı kontrol edin.',
+			audioError: 'Ses çıkarılamadı. Kaynak dosyayı ve FFmpeg kurulumunu kontrol edin.',
+			providerError:
+				'Metne dönüştürme sağlayıcısına gönderilen istek başarısız oldu. Bağlantınızı ve hesabınızı kontrol edin.',
+			sourceChanged:
+				'İşlem sırasında proje, ses klibi veya altyazılar değişti. Konuşma metni uygulanmadı.',
+			overlap: 'Bu ses aralığında zaten altyazılar var. Altyazılarla çakışmayan bir klip seçin.',
+			noAudio: 'Önce zaman çizelgesine bir ses klibi ekleyin.',
+			selectAudio: 'Zaman çizelgesindeki ses klibi',
+			saved: 'Ayarlar kaydedildi.',
+			cancelHint:
+				'İptal işlemi altyazı eklenmesini ve sonraki istekleri engeller. Gönderilmiş bir istek yine de tamamlanabilir ve ücretlendirilebilir.',
+			saveError: 'Metne dönüştürme ayarlarınız kaydedilemedi.'
+		},
+		transcription: 'Metne dönüştürme',
+		transcriptSegments: 'Konuşma bölümleri',
+		transcriptText: 'Konuşma metni',
+		decreaseTranscriptTextSize: 'Konuşma metnini küçült',
+		increaseTranscriptTextSize: 'Konuşma metnini büyüt',
+		transcriptPlaceholder: 'Konuşmacının söylediklerini yazın…',
+		insertVerse: 'Ayet ekle',
+		insertQuotation: 'Alıntı ekle',
+		convertToQuotation: 'Alıntıya dönüştür',
+		convertQuotationToText: 'Normal metne dönüştür',
+		selectQuranPassage: 'Kur’an’dan bir bölüm seçin',
+		speaker: 'Konuşmacı',
+		transcriptionHelpTitle: 'Konuşma metni nasıl oluşturulur?',
+		transcriptionHelpDescription:
+			'Konuşmanın her bölümü için zamanlanmış bir altyazı oluşturun. Her bölüm bir öncekinden sonra başlar ve oynatma imlecinin bulunduğu konumda biter.',
+		transcriptionHelpPlayhead:
+			'Oynatma imlecini metne dönüştürmek istediğiniz bölümün sonuna götürün.',
+		transcriptionHelpText: 'Söylenenleri aynen yazıp bölümü kaydetmek için Enter tuşuna basın.',
+		transcriptionShortcuts: 'Kısayollar',
+		saveTranscriptShortcut: 'Konuşma bölümünü kaydet',
+		newLineShortcut: 'Yeni satır ekle',
+		playPauseShortcut: 'Yazarken oynat veya duraklat',
+		seekBackwardShortcut: 'Yazarken 2 saniye geri git',
+		seekForwardShortcut: 'Yazarken 2 saniye ileri git',
+		temporarySpeedShortcut: 'Yazarken oynatma hızını geçici olarak artır',
+		addTranscript: 'Konuşma metni ekle',
+		updateTranscript: 'Konuşma metnini güncelle',
+		editingTranscript: 'Konuşma metni düzenleniyor',
+		confirmEditing: 'Düzenlemeyi onayla',
+		exitEditing: 'Düzenlemeden çık',
+		cancelEditing: 'Düzenlemeyi iptal et',
+		transcriptionHint:
+			'Oynatma imlecini konuşma bölümünün sonuna götürün, metni yazın ve Enter tuşuna basın.',
+		transcriptKeyboardHint:
+			'Kaydetmek için Enter · Yeni satır için Shift+Enter · Oynatmak veya duraklatmak için Ctrl+Boşluk ya da Shift+Boşluk',
+		transcriptionProgress: 'Metne dönüştürme ilerlemesi',
+		transcriptAdded: 'Konuşma bölümü eklendi.',
+		transcriptUpdated: 'Konuşma bölümü güncellendi.',
+		transcriptCannotBeEmpty: 'Konuşma metni boş olamaz.',
+		referenceTextTooLong:
+			'Metin ve ses birlikte karşılaştırılamayacak kadar uzun. Daha kısa bir bölüm seçin.',
+		referenceTextNoMatch:
+			'Güvenilir bir eşleşme bulunamadı. Arapça metnin sesle eşleştiğini kontrol edin.',
+		referenceTextUnmatched:
+			'Bazı bölümler güvenilir biçimde eşleştirilemedi. Tanınan metin korundu. Lütfen bu bölümleri inceleyin.',
+		referenceTextIncompleteAlignment:
+			'Bazı bölümler tam olarak hizalanamadı. İlk tanınan metin ve zamanlamalar korundu. Lütfen bu bölümleri inceleyin.',
+		streamedBatchLabel: 'Grup {current}/{total}',
+		failedToLoadSpeakers: 'Konuşmacı listesi yüklenemedi.',
+		selectArabicContent: 'Arapça içerik seç',
+		normalText: 'Normal metin',
+		quranPassages: 'Kur’an',
+		citations: 'Alıntılar',
+		currentStreamedReasoning: 'Anlık akıl yürütme',
+		speakerLabel: 'Konuşmacı',
+		loadingSpeakers: 'Konuşmacılar yükleniyor…',
+		selectCatalogSpeaker: 'Konuşmacı seçin',
+		mergePermanently: 'Tek altyazıda birleştir'
 	},
 	export: {
 		exportVideo: 'Videoyu Dışa Aktar',
@@ -2146,7 +2472,33 @@ const tr = {
 		reflectionBack: 'Tefekküre dön',
 		reflectionWriteAnother: 'Başka bir tefekkür yaz',
 		reflectionCloseLabel: 'Tefekkür panelini kapat',
-		reflectionDontShowAgain: 'Bir daha gösterme'
+		reflectionDontShowAgain: 'Bir daha gösterme',
+		subtitleJson: 'Altyazı JSON dosyası',
+		meaning: {
+			timeMode: 'Zamana göre',
+			mode: 'Anlama göre',
+			title: 'Yapay zekâ ile kesit seçimi',
+			description:
+				'Konuşmanın tamamından giriş, açıklama ve sonucu belirlenen süreye sığan, tek başına anlaşılır kesitler önerir. Daha uzun süre gerektiren konular atlanır.',
+			maxDuration: 'En uzun kesit süresi (saniye)',
+			preferencesHint: 'Örneğin sabır konusuna odaklan veya pratik önerilere öncelik ver.',
+			generate: 'Kesit öner',
+			generating: 'Konuşmanın tamamı inceleniyor…',
+			apply: 'Bu önerileri kullan',
+			empty: 'Konuşmanızdan bütünlük taşıyan kesitler önermesi için yapay zekâ asistanını açın.',
+			noResults:
+				'Bu süreye sığan bütünlüklü bir kesit bulunamadı. Süre sınırını artırın veya yeniden deneyin.',
+			noTranscript: 'Kesit önerileri almadan önce konuşma metnini ekleyin.',
+			invalidDuration: 'Üst sınır olarak en az bir saniyelik bir süre girin.',
+			invalidResponse:
+				'Yanıtta geçersiz, çakışan veya fazla uzun kesitler var. Süre sınırına uyan bütünlüklü kesitler için yeni bir yanıt oluşturun.',
+			requestError:
+				'Kesitler oluşturulamadı. Yapay zekâ ayarlarınızı kontrol edip yeniden deneyin.',
+			sourceChanged: 'Konuşma metni değişti. Yeni kesit önerileri oluşturun.',
+			selectionHint:
+				'Bir kesit seçin veya ayrı videolar oluşturmak için Ctrl/Cmd tuşuna basılı tutarak birden fazla kesite tıklayın.',
+			exportSelected: 'Seçili kesitleri dışa aktar'
+		}
 	},
 	translations: {
 		translationAdded:
@@ -2227,7 +2579,99 @@ const tr = {
 		arabicTextTab: 'Arapça Metin',
 		translationTab: 'Çeviri',
 		verseKeyLabel: 'Ayet Anahtarı',
-		searchVerse: 'Ayet ara...'
+		searchVerse: 'Ayet ara...',
+		addLanguageHeading: 'Çeviri dili ekle',
+		projectLanguage: 'Proje dili',
+		quranEdition: 'İlişkili Kur’an meali',
+		quranEditionDescription: 'Bu meal yalnızca ders içinde tespit edilen ayetler için kullanılır.',
+		selectQuranEdition: 'Bir Kur’an meali seçin',
+		languageAlreadyAdded: 'Bu dil projeye zaten eklenmiş.',
+		noQuranEditionAvailable: 'Bu dilde bir Kur’an meali bulunmuyor.',
+		addingLanguage: 'Dil ekleniyor…',
+		structuredTranslationHint:
+			'Korunan ayet ve alıntı blokları Arapça kaynaktaki sırayı korur. Blokların önüne, arasına veya sonuna serbest metin yazabilirsiniz.',
+		freeTextBefore: 'Önceki serbest metin',
+		freeTextBetween: 'Bloklar arasındaki serbest metin',
+		freeTextAfter: 'Sonraki serbest metin',
+		quranPassage: 'Kur’an’dan bölüm',
+		quotationBlock: 'Alıntı',
+		protectedBlock: 'Korunan blok',
+		manualTranslation: 'Elle çeviri',
+		editQuranRange: 'Çevrilen aralığı düzenle',
+		fullVerse: 'Ayetin tamamı',
+		wordsRange: '{start}–{end}. kelimeler',
+		quranTranslationMissing: 'İlişkili Kur’an meali yüklenemedi.',
+		markAsReviewed: 'İncelendi olarak işaretle',
+		translateVideoWithAi: 'Videoyu yapay zekâ ile çevir',
+		aiTranslationTitle: 'Yapay zekâ ile video çevirisi',
+		aiTranslationScope: 'Çevrilecek altyazılar',
+		aiTranslationScopeMissing: 'Eksik, başarısız ve işaretlenmiş çeviriler',
+		aiTranslationScopeAi: 'Eksik, başarısız, işaretlenmiş ve yapay zekâ ile yapılmış çeviriler',
+		aiTranslationScopeAll: 'Elle yapılanlar dâhil tüm çeviriler',
+		aiTranslationPreferences: 'Ek tercihler',
+		aiTranslationSalawatSymbol: 'Peygamberimize getirilen salavatları ﷺ olarak yaz',
+		aiTranslationSalawatSymbolHint:
+			'Bu seçenek kapalıyken yapay zekâ salavatların tamamını hedef dilde yazar.',
+		aiTranslationPreferencesHint:
+			'Örneğin sade Fransızca kullan veya Yusuf adını Yousouf şeklinde yaz.',
+		aiTranslationAdvanced: 'Gelişmiş seçenekler',
+		aiTranslationStop: 'Devam eden isteklerden sonra durdur',
+		aiTranslationStopping: 'Devam eden isteklerin tamamlanması bekleniyor…',
+		aiTranslationStopped: 'Çeviri durduruldu. Tamamlanan çeviriler korundu.',
+		aiTranslationStopHint:
+			'Gönderilmiş istekler tamamlanabilir ve ücretlendirilebilir. Yeni bir grup başlatılmaz.',
+		aiTranslationPreview: 'Çeviri önizlemesi',
+		aiTranslationWaiting: 'Çevriliyor… Bu grup doğrulandığında metin görünecek.',
+		aiTranslationSourceChanged:
+			'Çeviri sırasında proje veya altyazılar değişti. Çeviriyi yeniden başlatın.',
+		aiTranslationOpenSettings: 'Metin yapay zekâsı ayarlarını aç',
+		aiTranslationSubtitle: 'Yapılandırılmış altyazıları {language} diline çevirin.',
+		aiTranslatedStatus: 'Yapay zekâ ile çevrildi',
+		manuallyTranslatedStatus: 'Elle çevrildi',
+		percentageTranslated: 'Çevrilen oran',
+		aiTranslationEligibleCount: '{count} altyazı çeviriye hazır',
+		aiTranslationBatchSize: 'Grup boyutu (kelime)',
+		aiTranslationBatchPreview: 'Tahmini toplam {count} grup.',
+		aiTranslationIslamicTerms: 'Arapça İslami terimler',
+		aiTranslationIslamicTermsDescription:
+			'Arapça terimlerin çevirinin tamamında nasıl gösterileceğini seçin.',
+		aiTranslationTermsTranslated: 'Yalnızca çevrilmiş terim — İslam hukuku',
+		aiTranslationTermsBoth: 'Çeviri ve Arapça terim — İslam hukuku (fıkıh)',
+		aiTranslationTermsTransliterated: 'Yalnızca Arapça terim — fıkıh',
+		aiTranslationNoEligible: 'Şu anda seçili seçeneklerle eşleşen altyazı yok.',
+		aiTranslationRetryErrors: 'Hatalı çevirileri yeniden dene',
+		aiTranslationOverwriteAi: 'Yapay zekâ çevirilerinin üzerine yaz',
+		aiTranslationOverwriteReviewed: 'İncelenmiş çevirilerin üzerine yaz',
+		aiTranslationOverwriteManualQuran: 'Elle çevrilmiş ayetlerin üzerine yaz',
+		aiTranslationStart: 'Videoyu çevir',
+		aiTranslationPreparing: 'Yapılandırılmış gruplar hazırlanıyor…',
+		aiTranslationBatchProgress: 'Grup {current}/{total} çevriliyor…',
+		aiTranslationCompleted: '{count} altyazı başarıyla çevrildi.',
+		aiTranslationFailed: '{count} altyazı çevrilemedi.',
+		aiTranslationProviderMissing:
+			'Önce Ayarlar bölümünde metin yapay zekâsı için uç nokta adresini, modeli ve API anahtarını ayarlayın.',
+		aiReasoningModeLabel: 'Akıl yürütme modu',
+		aiReasoningNone: 'Yok',
+		aiReasoningLow: 'Düşük',
+		aiReasoningMedium: 'Orta',
+		aiReasoningHigh: 'Yüksek',
+		aiTranslationNeedsReview:
+			'Bazı bölümleri kontrol etmeniz gerekiyor. Düzenleyicide artık yalnızca incelenecek çeviriler gösteriliyor.',
+		aiTranslationUnclearOutput:
+			'Yapay zekâ kullanılabilir bir çeviri yerine belirsizlik bildiren bir not döndürdü. Kaynak metni kontrol edip bu bölümü yeniden çevirin.',
+		aiResponseErrors: {
+			notObject: 'Yapay zekâ yanıtı bir JSON nesnesi değil.',
+			missingItems: 'Yapay zekâ yanıtında öğe dizisi eksik.',
+			invalidItem: 'Yapay zekâ yanıtında geçersiz bir öğe var.',
+			unexpectedId: 'Yapay zekâ yanıtında beklenmeyen veya yinelenen {id} altyazı kimliği var.',
+			invalidFreeTexts: '{id} numaralı altyazının serbest metin alanları geçersiz.',
+			invalidCitation: '{id} numaralı altyazının alıntı verileri geçersiz.',
+			citationMismatch: '{id} numaralı altyazının alıntı işaretleri kaynakla eşleşmiyor.',
+			invalidQuranRange: '{id} numaralı altyazının ayet aralığı verileri geçersiz.',
+			quranRangeMismatch:
+				'{id} numaralı altyazının ayet aralıkları düzenlenebilir ayet bölümleriyle eşleşmiyor.',
+			missingSubtitle: '{id} numaralı altyazı yapay zekâ yanıtında eksik.'
+		}
 	},
 	style: {
 		styleEditor: 'Stil Düzenleyici',
@@ -2700,7 +3144,37 @@ const tr = {
 		pexelsApiKeyHint:
 			'Ücretsiz API anahtarınızı pexels.com/api adresinden alın. Settings.json dosyasında düz metin olarak saklanır.',
 		pixabayApiKeyHint:
-			'Ücretsiz API anahtarınızı pixabay.com/api/docs adresinden alın. Settings.json dosyasında düz metin olarak saklanır.'
+			'Ücretsiz API anahtarınızı pixabay.com/api/docs adresinden alın. Settings.json dosyasında düz metin olarak saklanır.',
+		aiBatches: {
+			total: 'Bu işlemdeki istek sayısı',
+			title: 'Yapay zekâ istekleri',
+			description:
+				'Her istekte gönderilecek metin miktarını seçin. Bu ayarlar API anahtarı kullanılsa da kullanılmasa da tüm projeler için geçerlidir. Değişiklikler otomatik olarak kaydedilir.',
+			analysisTitle: 'Düzeltme, referanslar ve yeniden düzenleme',
+			analysisDescription:
+				'Konuşma metnini düzeltme, referans tespiti ve altyazıları yeniden düzenleme için ortak boyut. Kelime tabanlı adımlarda buna denk bir kelime sınırı kullanılır.',
+			translationTitle: 'Çeviri',
+			translationDescription: 'Çeviriler daha fazla metin ürettiği için ayrı bir boyut kullanılır.',
+			fewer: 'Daha az istek',
+			more: 'Daha fazla istek',
+			subtitlesUnit: 'altyazı/istek (yaklaşık)',
+			wordsUnit: 'kelime/istek',
+			note: 'Büyük gruplar istek sayısını azaltır, ancak çok uzun yanıtlar eksik veya daha az isabetli olabilir. Bu durumda grup boyutunu küçültün. En büyük boyutta mümkünse tek bir istek gönderilir. Uzunluk sınırları ve bölüm sınırları nedeniyle metin yine de bölünebilir.',
+			preview: 'Tahmini istek sayısı',
+			estimate:
+				'Metnin uzunluğu, duraklamalar ve korunan bölümler toplam sayıyı değiştirebilir. Boyutu Ayarlar → Yapay zekâ istekleri bölümünde ayarlayabilirsiniz.'
+		},
+		transcriptKey: 'Metne dönüştürme anahtarları',
+		transcriptKeyDescription:
+			'Sesi otomatik olarak altyazıya dönüştürmek için tek bir Groq veya ElevenLabs API anahtarı yeterlidir. Bir sağlayıcı seçin ve aşağıda o sağlayıcı için belirtilen adımları izleyin. Değişiklikler otomatik olarak kaydedilir.',
+		groqApiKey: 'Groq API anahtarı',
+		elevenLabsApiKey: 'ElevenLabs API anahtarı',
+		manualWorkflowHint:
+			'Videonuza altyazıları elle eklerseniz API anahtarı gerekmez. Otomatik metne dönüştürme ise daha hızlıdır.',
+		optionalTextAiTitle: 'Sonraki adım, metin yapay zekâsı (isteğe bağlı)',
+		optionalTextAiDescription:
+			'Metin yapay zekâsı anahtarıyla konuşma metnini otomatik olarak düzeltebilir, altyazıları yeniden düzenleyebilir, referansları tespit edebilir ve çeviri yapabilirsiniz. Bu anahtar sesin metne dönüştürülmesinde kullanılan anahtardan ayrıdır ve isteğe bağlıdır.',
+		configureTextAi: 'Metin yapay zekâsını ayarla'
 	},
 	tour: {
 		stepCreateProjectTitle: 'Yeni bir proje oluştur',
@@ -2777,7 +3251,9 @@ const tr = {
 		restartRequired: 'Yeniden Başlatma Gerekli',
 		restartRequiredMessage:
 			'Güncellemenin uygulanabilmesi için uygulamanın yeniden başlatılması gerekiyor.',
-		restart: 'Yeniden başlat'
+		restart: 'Yeniden başlat',
+		searchSpeakers: 'Konuşmacı aramak için yazmaya başlayın…',
+		speakerLabel: 'Konuşmacı'
 	},
 	tools: {
 		mediaSpeed: 'Medya hızını değiştirin',
@@ -2960,7 +3436,8 @@ const tr = {
 		subtitlesEditor: 'Altyazı editörü',
 		translations: 'Çeviriler',
 		style: 'Stil',
-		export: 'Dışa aktar'
+		export: 'Dışa aktar',
+		transcription: 'Metne dönüştürme'
 	},
 	migration: {
 		migrationComplete: 'Taşıma Tamamlandı!',
@@ -3132,7 +3609,17 @@ const tr = {
 		trimmingAudio: 'Sesi ayet aralığına göre kırpıyorum...',
 		loadingTranslation: 'Çeviri yükleniyor...',
 		trimmingWithAI: 'Çeviriler yapay zekayla kırpılıyor...',
-		finalizingProject: 'Proje sonlandırılıyor...'
+		finalizingProject: 'Proje sonlandırılıyor...',
+		reasoningMode: 'Akıl yürütme modu',
+		reasoningAuto: 'Otomatik (önerilen)',
+		reasoningOff: 'Kapalı',
+		reasoningMinimal: 'En düşük',
+		reasoningLow: 'Düşük',
+		reasoningMedium: 'Orta',
+		reasoningHigh: 'Yüksek',
+		reasoningMaximum: 'En yüksek',
+		enableThinking: 'Düşünmeyi etkinleştir',
+		translationReasoning: 'Çeviri için akıl yürütme'
 	},
 	donation: {
 		supportFuture: "Quran Caption'nin geleceğini destekleyin.",
@@ -3168,7 +3655,8 @@ const tr = {
 		downloadsHint: 'Tüm dışa aktarımlar İndirilenler klasörüne kaydedilir.',
 		exportNotificationChannel: 'Video dışa aktarımları',
 		exportKeepOpenCapturing: 'Kareler yakalanırken Quran Caption açık kalsın.',
-		exportCanRunInBackground: 'Artık Quran Caption uygulamasından çıkabilirsiniz. Dışa aktarma arka planda devam edecek.',
+		exportCanRunInBackground:
+			'Artık Quran Caption uygulamasından çıkabilirsiniz. Dışa aktarma arka planda devam edecek.',
 		exportCompletedTapToView: 'Dışa aktarma tamamlandı. Görüntülemek için dokunun.',
 		exportCancelling: 'Dışa aktarma iptal ediliyor',
 		openFile: 'Dosyayı aç',

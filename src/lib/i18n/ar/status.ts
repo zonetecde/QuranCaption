@@ -24,7 +24,8 @@ const status = {
 	subtitlesEditor: 'محرر الترجمة',
 	translations: 'ترجمات',
 	style: 'النمط',
-	export: 'تصدير'
+	export: 'تصدير',
+	transcription: 'التفريغ النصي'
 } as const;
 
 export default status;

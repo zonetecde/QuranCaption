@@ -144,7 +144,11 @@ const common = {
 	aiKeyDescription:
 		'Configure your AI API key and endpoint to enable AI-powered features like translation, segmentation, and trimming.',
 	quranComDescription:
-		'Connect your Quran.com account to sync bookmarks, collections, and reading progress.'
+		'Connect your Quran.com account to sync bookmarks, collections, and reading progress.',
+	arabic: 'العربية',
+	german: 'Deutsch',
+	spanish: 'Español',
+	urdu: 'Urdu'
 };
 
 export default common;

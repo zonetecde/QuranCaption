@@ -144,7 +144,11 @@ const common = {
 	aiKeyDescription:
 		'قم بتكوين مفتاح AI API ونقطة النهاية لتمكين الميزات المدعومة بالذكاء الاصطناعي مثل الترجمة والتجزئة والتشذيب.',
 	quranComDescription:
-		'قم بتوصيل حسابك على موقع Quran.com لمزامنة الإشارات المرجعية والمجموعات وتقدم القراءة.'
+		'قم بتوصيل حسابك على موقع Quran.com لمزامنة الإشارات المرجعية والمجموعات وتقدم القراءة.',
+	arabic: 'العربية',
+	german: 'Deutsch',
+	spanish: 'Español',
+	urdu: 'الأردية'
 } as const;
 
 export default common;

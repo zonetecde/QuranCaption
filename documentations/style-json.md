@@ -300,7 +300,7 @@ Le catalogue transmet la couleur et l'épaisseur avec `-webkit-text-stroke`. Dan
 en SVG avec des jointures arrondies : cela élimine les pointes du tracé HTML aux grandes épaisseurs.
 Le remplissage HTML reste au-dessus, avec ses polices et sa mise en page d'origine, pour conserver
 les traits fins des glyphes QPC. La largeur du tracé vaut deux fois `text-outline`, afin que le
-contour extérieur conserve la largeur choisie. La capture actualise les mesures avant chaque image.
+contour extérieur conserve la largeur choisie.
 L'échelle des anciens sous-titres est conservée : une valeur de 5 produit toujours un contour
 extérieur de 5 px (tracé SVG de 10 px, dont la moitié intérieure est recouverte par le remplissage).
 La limite des sous-titres passe de 10 à 20 px et est réactualisée à l'ouverture des anciens projets,
@@ -314,9 +314,10 @@ remplissage. Les filtres de flou, luminosité et contraste restent indépendants
 
 WebKit ne peint pas les ombres du texte lorsque `paint-order` place le tracé avant le remplissage.
 `NativeTextEffects.svelte` sépare donc les fonds et halos du premier calque du tracé et remplissage
-du second calque. Cela conserve aussi la couleur du contour lorsqu'un halo est activé. Le renderer
-canvas d'export macOS masque le SVG, fusionne ces deux calques en un seul texte et redessine le
-tracé arrondi avant le remplissage. Les mesures de lignes sont partagées dans `TextLayout.ts`.
+du second calque. Cela conserve aussi la couleur du contour lorsqu'un halo est activé. Ces règles concernent
+l'éditeur Svelte. Dans la vidéo V4, vérifier aussi la conversion des propriétés dans
+`nativeCaptions.ts` et [les masques de texte natifs](system-font-export.md) dans `text.rs`.
+L'export macOS partage ce rendu avec les autres plateformes.
 
 ## Vérifications avant de terminer
 

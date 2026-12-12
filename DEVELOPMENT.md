@@ -53,7 +53,7 @@ capabilities:
 │   ├── src/                # Rust backend modules
 │   │   ├── commands/       # IPC Commands callable from frontend
 │   │   ├── segmentation/   # Logic for audio/video cutting
-│   │   └── exporter/       # Frame extraction and video generation
+│   │   └── native_preview/ # Rust/wgpu preview, composition and export
 │   ├── python/             # Python-based AI logic (Sidecars)
 │   ├── binaries/           # External executables (ffmpeg, ffprobe)
 │   └── tauri.conf.json     # Main configuration for Tauri
@@ -112,28 +112,13 @@ capabilities:
 - `npm run lint`: Lint the project using ESLint and Prettier.
 - `npm run test:unit`: Run unit tests with Vitest.
 
-### Android first-pass launch
+### Android V4
 
-This first Android pass only targets compilation and launch. It does not redesign the UI, adapt the
-layout, or rewrite export/mobile media workflows.
-
-Run these commands after installing the official Tauri Android prerequisites:
-
-```bash
-npm install
-npm run android:init
-npm run android:dev
-```
-
-For release-style validation:
-
-```bash
-npm run android:build
-npm run android:run
-```
-
-Temporarily guarded on Android: OS secure storage, Discord Rich Presence, native window screenshot
-capture, and system font source enumeration. Desktop behavior for those features is unchanged.
+Use the checked-in Tauri Android project. The Android branch is published as
+`origin/mobile-qc-v4` and checked out locally as `mobile-qc/v4`. The app uses the
+Android media plugin and FFmpegKit. The debug application ID defaults to
+`com.qurancaption.debug`. The Xiaomi integration test used a temporary `.v4test`
+suffix to keep the existing debug installation and projects separate.
 
 ### Svelte 5 & Runes
 
@@ -172,13 +157,11 @@ returns a JSON with timestamps used to create `Clip` objects.
 
 ### 3. Video Rendering
 
-Exporting is handled by combining:
-
-- **Frontend**: `modern-screenshot` for capturing styled verses as high-quality images. On Windows
-  and Linux, URL-backed system fonts are subset with HarfBuzz before capture so large font files are
-  not embedded in every SVG. See `documentations/system-font-export.md`.
-- **Backend (Rust)**: `ffmpeg` commands to assemble frames, audio, and background videos into the
-  final output.
+Start with the [V4 rendering guide](documentations/rendering.md) for branch locations,
+the Xiaomi prototype, the Svelte/Rust data contract and platform differences. See
+[native export](documentations/video-export.md) for the MP4 pipeline, device validation
+and diagnostics. The [font guide](documentations/system-font-export.md) covers typefaces
+and the supported CSS subset. The native engine is enabled by default on this branch.
 
 ---
 

@@ -117,9 +117,9 @@ async ({ dir, metal, audio }) => {
 			checks.push('pause/seek');
 			await preview('stop');
 			// Même témoin que le premier DMG, puis lignes RGBA rembourrées et dernière trame impaire.
-			for (const [file, width, height, frames] of [
-				['résultat.mp4', 640, 360, 48],
-				['padded.mp4', 1080, 608, 49]
+			for (const { file, width, height, frames } of [
+				{ file: 'résultat.mp4', width: 640, height: 360, frames: 48 },
+				{ file: 'padded.mp4', width: 1080, height: 608, frames: 49 }
 			]) {
 				await invoke('render_project', {
 					media,

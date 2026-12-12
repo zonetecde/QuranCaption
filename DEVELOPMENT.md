@@ -140,9 +140,13 @@ When adding new backend functionality:
 
 `core/document.ts` validates versioned project files. Use `editor/projectFile.ts` for JSON
 and `ProjectService` for storage under `v4/`. The reactive class registry stays internal.
-The project session orders writes and owns the [change journal](documentations/history.md).
-Record a synchronous command on the owning session. Check the revision after asynchronous work
-before committing its results. Editor selections and playback state are transient.
+`ProjectStore` orders reads, writes and deletes per file for clients sharing a `ProjectFiles`
+adapter. The session owns the [change journal](documentations/history.md). Capture a
+`history.checkpoint()` before asynchronous work. Stage results separately, check the guard
+and apply them synchronously with `history.track`. Never keep a transaction open across an
+await. Use `getRecitationTrack()` for Quran text, `getTrack(type, id)` to target edits and
+`getMediaTrack(type)` to read the single populated media track. Editor selections and playback
+state are transient.
 
 ### 2. Audio Segmentation
 

@@ -108,6 +108,39 @@ Tauri qui importent directement `./core.js` renvoient leurs callbacks à la WebV
 principale. Utiliser les adaptateurs de chemins et `VersionService.getAppVersion`
 pour éviter une attente indéfinie pendant l'initialisation.
 
+### Essais isolés de la branche d'architecture
+
+Le 12 décembre 2026, une copie de travail intermédiaire entre `f14f9e7a` et `718c3fb0`
+a été compilée en release pour Windows et Android ARM64. L'entrée de test de la WebView
+remplace l'accueil et utilise un identifiant distinct. L'APK de test est signé avec la
+clé de débogage et permet la lecture de son propre rapport. La publication Android
+est remplacée dans cette copie par une écriture privée. Le paquet éphémère a été
+retiré après contrôle. Aucun changement de ce dispositif dans les sources livrées.
+
+Sur les deux appareils, le scénario charge le tutoriel V4 avec une mire animée
+540 × 960 à 30 i/s et un sinus de 440 Hz, passe les dimensions de sortie du paysage
+au portrait et insère une vidéo dans la piste. Il annule, rétablit, sauvegarde,
+renomme, remplace le fichier puis rouvre et duplique le projet avec ses médias.
+`native_preview` confirme les positions 0,50 et 1,75 s. Les sept intervalles de scène
+alimentent `render_project` avec le profil `balanced` et la plage de 0 à 5 000 ms.
+
+| Appareil | Durée de l'appel de rendu | Vidéo H.264 | Audio AAC |
+| --- | ---: | --- | --- |
+| Windows | 2,895 s | 1080 × 1920, 30 i/s, 150 images | 48 kHz mono, 5 s |
+| Xiaomi 12 | 2,608 s | 1080 × 1920, 30 i/s, 150 images | 48 kHz mono, 5 s |
+
+FFprobe donne le même début à 0 et une durée de 5,000 s pour chaque flux. FFmpeg
+a décodé les deux fichiers en entier. Le niveau audio moyen atteint −21,1 dB et la
+crête −16,1 dB. À 1,50 s, les deux images montrent la Basmala, la traduction anglaise,
+le titre et le récitant. Le style anglais appelle Georgia, dont le remplacement dépend
+des polices installées. Les retours à la ligne diffèrent. Le trait gauche du premier
+rang QPC2 atteint le bord de l'image sur les deux sorties. Le scénario a conservé la
+disposition paysage du tutoriel sans appliquer le préréglage de création portrait.
+
+Ce passage court ne chronomètre ni le formulaire, ni la file, ni la publication.
+Il ne permet pas de comparaison de débit avec Al-Jumu'ah. Le parcours des cinq onglets
+et le coordinateur d'export sont contrôlés séparément avec des doublures des appels natifs.
+
 ### Références de performance avant unification
 
 | Cible | Observations |

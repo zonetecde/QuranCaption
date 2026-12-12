@@ -15,12 +15,18 @@ classDiagram
     class ProjectSession {
         document
         history
-        save(snapshot, write)
+    }
+    class ProjectStore {
+        load(id)
+        detail(id)
+        save(project)
+        delete(id)
     }
     class History {
         revision
         mutation
         dirty
+        checkpoint(withinGesture)
         track(label, mutate)
         begin(label)
         commit()
@@ -56,6 +62,10 @@ classDiagram
         content
         preferences
     }
+    ProjectStore --> ProjectFiles
+    ProjectStore --> ProjectCodec
+    ProjectCodec --> ProjectSession
+    ProjectCodec --> ProjectFile
     ProjectSession *-- History
     ProjectSession --> ProjectContent : document.content
     ProjectSession --> ProjectDetail : document.detail
@@ -95,6 +105,10 @@ flowchart TD
     UI --> R[Scène native]
     H --> A[editor/projectSession]
     S --> A
+    S --> L[editor/translationEdits]
+    L --> A
+    L --> M
+    S --> D[core/ProjectStore]
     S --> F[editor/projectFile]
     S --> P[Adaptateurs de fournisseurs]
     S --> FS[platform/atomicWrite]
@@ -103,7 +117,7 @@ flowchart TD
     F --> M[Classes réactives]
     M --> C
     M --> G[globalState et modales]
-    G --> M
+    G -. types et chargement à la demande .-> M
     R --> M
     R --> C
     R --> V[Résolution de styles]
@@ -115,14 +129,20 @@ flowchart TD
     T --> N[Rust, wgpu et FFmpeg]
 ```
 
-Le sens des flèches indique la dépendance. Le cycle entre classes réactives et état global
-figure sur le diagramme car il subsiste. `npm run check` lance `scripts/check-architecture.js`
-avant Svelte. Il extrait les imports TypeScript et les scripts Svelte, refuse les imports
-sortants du cœur et les cycles qui l'incluent. Il interdit les accès directs à `globalState`
-dans le cœur, la scène et la résolution de styles, ainsi que les imports directs de composants,
-routes ou runes par ces modules de rendu. Il compte aussi les autres cycles, types et imports
-différés inclus. Ce contrôle statique ne démontre pas l'absence de dépendances transitives
-dans les classes réactives.
+Les flèches indiquent les dépendances. Les opérations sur les données prennent leur projet
+en paramètre. Les raccourcis, la pose des modales et les gestes d'édition conservent l'accès
+à l'éditeur actif. Des méthodes de classes réactives portent encore des interactions d'interface.
+Les imports de types et l'ouverture différée des outils sont représentés en pointillé.
+
+`npm run check` lance `scripts/check-architecture.js`. Le premier graphe couvre les imports
+statiques, différés et de types de TS, JS et des scripts Svelte résolus localement. Le second
+utilise l'AST TypeScript pour retenir les liens statiques à l'exécution. Un cycle statique entre
+modules fait échouer le contrôle. Une référence récursive d'un composant Svelte est admise.
+Le cœur refuse aussi les cycles du premier graphe, les dépendances externes et les API du
+navigateur. La scène et les résolveurs de style contrôlés excluent les lectures directes de
+`globalState` et les imports directs de composants, routes ou runes. Les services IA et les commandes de traduction
+excluent les accès directs à `globalState` et `ProjectHistoryManager`. Les liens indirects
+via les classes de récitation existent toujours.
 
 | Domaine | Choix et raison |
 | --- | --- |
@@ -155,9 +175,15 @@ dans les classes réactives.
   inclusives et les temps de mots WBW sont en secondes relatives au segment, recalées à droite.
   Une traduction complète héritée demande une relecture. Une fusion visuelle ne supprime
   aucun segment. Elle dépend de l'adjacence et, pour l'arabe, de la continuité du passage.
-- `assertRenderableTracks` refuse une piste supplémentaire non vide avant la conversion du
-  calendrier vidéo. Le moteur et plusieurs commandes d'édition lisent toujours la première
-  piste du type demandé. Un rendu ou un éditeur multipiste complet reste à réaliser.
+- `getRecitationTrack()` vérifie l'unicité de la source Quran. `getTrack(type, id)`
+  permet d'écrire sur une piste déterminée et refuse une sélection ambiguë sans identifiant.
+  Les listes de calques et les temps des images clés parcourent toutes les pistes personnalisées.
+  L'éditeur garde la première piste personnalisée comme destination principale de ses outils
+  historiques. Les routines V2 utilisent les pistes du montage unique qu'elles construisent.
+- `getMediaTrack(type, id?)` permet de viser une source d'analyse, indépendamment de la
+  rangée de chevauchement. Sans identifiant, `renderTrack` choisit l'unique piste alimentée,
+  ou la première si toutes sont vides. `assertRenderableTracks` empêche un export partiel si
+  plusieurs pistes du même type sont alimentées. Le mixage multipiste reste hors périmètre.
 
 ## Ouverture et sauvegarde
 
@@ -165,34 +191,42 @@ dans les classes réactives.
 sequenceDiagram
     participant E as Éditeur ou lot
     participant S as ProjectService
-    participant F as Codec V4
-    participant H as ProjectSession
-    participant D as Stockage
+    participant Q as ProjectStore
+    participant F as ProjectCodec
+    participant H as History
+    participant D as ProjectFiles
     E->>S: load(id)
-    S->>D: Attendre les écritures et lire le JSON
-    S->>F: readProjectFile puis decodeProject
-    F-->>E: Projet réactif et préférences
-    E->>H: getProjectSession(project)
-    E->>S: save(project)
-    S->>F: encodeProject et validation
-    S->>H: save(JSON, write)
-    H->>S: Publication ordonnée par identifiant
-    S->>S: Comparer la version chargée à la version courante
-    S->>D: Écrire un temporaire puis le renommer
-    alt Écriture réussie
-        D-->>H: Succès
-        H->>H: markSaved de la révision demandée
+    S->>Q: load(id)
+    Q->>D: Lire dans la file du fichier
+    Q->>F: Décoder le JSON validé
+    F-->>Q: Instance et session
+    Q-->>E: Projet lié à la version chargée
+    E->>S: save ou saveAndIndex
+    S->>Q: save(project)
+    Q->>F: Capturer la session et encoder
+    Q->>Q: Figer le JSON et la révision avant toute attente
+    Q->>Q: Vérifier la version ou l'absence de fichier à la création
+    Q->>D: Écrire un temporaire et le renommer
+    alt Succès
+        D-->>Q: Fichier publié
+        Q->>H: markSaved de la révision demandée
+        Q-->>S: Actualisation de bibliothèque si demandée
     else Conflit ou erreur
-        S-->>E: Échec, conserver le document ouvert
+        Q-->>E: Échec sans avancer le point de sauvegarde
     end
 ```
 
 Les projets, médias privés, lots, caches QUA et copies d'export résident sous `v4/`.
 L'index d'export est `v4/exports.json`. Un paquet `.qc` conserve son enveloppe native.
 La sauvegarde groupée garde sa version externe 2 avec des projets internes de version 4.
-Les instances du même identifiant partagent une file dans la WebView. La suppression invalide
-les instances chargées. Le contrôle de version ne couvre pas deux processus indépendants.
-Le remplacement par renommage doit encore être qualifié sur les systèmes de fichiers cibles.
+`ProjectService.save` enregistre le document. `saveAndIndex` actualise également sa fiche dans
+la bibliothèque. Les instances de `ProjectStore` partageant le même adaptateur `ProjectFiles`
+sérialisent les lectures, sauvegardes et suppressions de chaque identifiant. Une instance
+nouvelle ne peut écraser un fichier existant. Une suppression valide la nature du fichier
+et invalide les instances liées après le retrait. Une erreur de nettoyage ultérieure ne
+ressuscite pas le fichier. La coordination reste locale à cet adaptateur dans une WebView.
+Le renommage protège le remplacement d'un fichier, sans transaction globale sur les médias
+ni verrou entre processus.
 
 ## Découpage et annulation
 
@@ -249,11 +283,23 @@ la suppression physique d'un fichier source pendant l'encodage reste un risque.
 
 ## Frontière de la prochaine intégration
 
-Le test `tests/server/lib/core/ProjectSession.spec.ts` exerce une deuxième nature fictive,
-une citation et du texte libre dans deux sessions, avec sauvegarde mémoire et fournisseur simulé.
-Les différences observées avec la branche Minbar sont détaillées dans [providers.md](providers.md).
-Avant d'ajouter un écran, spécialiser le contrat de segments dans `core/document.ts`, fournir
-l'adaptateur de texte et d'ancres à côté de `editor/projectFile.ts`, puis adapter la sélection des
-cibles et `render/nativeCaptions.ts`. Le codec applicatif, l'accès direct à la piste de récitation
-et plusieurs services d'édition restent spécifiques au Coran. Le test du document générique
-ne qualifie pas encore un deuxième éditeur complet.
+La seconde nature `test-talk` réside entièrement dans `tests/server/lib/core/talk.ts`.
+Elle comporte du texte libre et une citation sur deux pistes distinctes, deux pistes vidéo,
+deux pistes audio et des traductions liées. Elle n'instancie ni `Project`, ni `SubtitleTrack`.
+`ProjectSession.spec.ts` utilise une traduction simulée, une coupe, des sélecteurs, une
+modification audio et Undo/Redo. `ProjectFile.spec.ts` utilise ensuite le vrai adaptateur
+`platform/atomicWrite` avec les seules primitives de fichiers et de chemins simulées,
+y compris la protection contre une suppression par un autre type.
+
+Pour accueillir un nouveau type, définir ses données et sa validation privée dans un
+`ProjectCodec` voisin de `editor/projectFile.ts`. Choisir son répertoire ou partager une
+instance `ProjectFiles` et sélectionner le codec d'après `kind` à l'ouverture. Garder la
+catégorie utilisateur `detail.projectType` indépendante. Les sélecteurs, le stockage et
+l'historique demeurent communs. Les clips libres du test utilisent `CustomClip`. Un nouveau
+type de piste natif demanderait d'étendre l'union et la validation de `core/tracks.ts`.
+
+Le routage de bibliothèque livré, les cinq onglets et le calcul des lignes de
+`render/nativeCaptions.ts` ciblent la récitation. Le prochain éditeur devra fournir ses
+propres commandes de transcription et d'ancres, ses cibles de style et une projection vers
+la scène. Les [contrats de fournisseurs](providers.md) décrivent ces différences. Le test
+de réutilisation ne mesure ni la mise en page de ces futurs segments ni leur rendu final.

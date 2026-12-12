@@ -1,8 +1,12 @@
 <script lang="ts">
-	import { addSubtitlePreset, removeSubtitles } from '$lib/services/SubtitleActions';
+	import {
+		addSubtitlePreset,
+		finishSubtitleEdit,
+		removeSubtitles
+	} from '$lib/services/SubtitleActions';
 	import { touchWordSelection } from '$lib/components/projectEditor/touchWordSelection';
 	import { ProjectEditorTabs, SubtitleClip } from '$lib/classes';
-	import { ClipWithTranslation, type PredefinedSubtitleClip } from '$lib/classes/Clip.svelte';
+	import { type PredefinedSubtitleClip } from '$lib/classes/Clip.svelte';
 	import { Quran } from '$lib/classes/Quran';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { automaticSplitSubtitleAtWord } from '$lib/services/AutoSegmentation';
@@ -12,7 +16,7 @@
 		handleManualWordByWordEditShortcutKeyDown,
 		handleManualWordByWordEditShortcutKeyUp,
 		moveManualWordByWordSelection,
-		openManualWordByWordEditFromShortcut,
+		openManualWordByWordEdit,
 		stampManualWordByWordCurrentWordAtCursor,
 		syncManualWordByWordSelectionFromVerseWord,
 		syncVerseSelectionWithManualWordByWordIndex
@@ -26,7 +30,26 @@
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
 
-	let { playbackControlsExpanded = false }: { playbackControlsExpanded?: boolean } = $props();
+	let {
+		playbackControlsExpanded = false,
+		compact = false
+	}: { playbackControlsExpanded?: boolean; compact?: boolean } = $props();
+	let viewport: HTMLElement;
+	let viewportHeight = $state(0);
+	const buttons = $state<HTMLButtonElement[]>([]);
+	// Attendre le rendu asynchrone du verset et ne jamais déplacer le texte sous le doigt.
+	$effect(() => {
+		if (!compact || isWordDragging || !viewportHeight) return;
+		const button = buttons[subtitlesEditorState().endWordIndex];
+		if (!button) return;
+		const frame = requestAnimationFrame(() => {
+			const bounds = viewport.getBoundingClientRect();
+			const word = button.getBoundingClientRect();
+			if (word.top < bounds.top) viewport.scrollTop += word.top - bounds.top;
+			else if (word.bottom > bounds.bottom) viewport.scrollTop += word.bottom - bounds.bottom;
+		});
+		return () => cancelAnimationFrame(frame);
+	});
 	let subtitlesEditorState = $derived(() => globalState.getSubtitlesEditorState);
 	let isWordDragging = $state(false);
 	let didWordDrag = $state(false);
@@ -51,7 +74,7 @@
 		onShortPress: () => {
 			editCurrentOrLastSubtitle();
 		},
-		onLongPress: () => openManualWordByWordEditFromShortcut(),
+		onLongPress: () => openManualWordByWordEdit(),
 		delayMs: 500
 	};
 
@@ -170,6 +193,14 @@
 	] as const;
 	export const quickCommands = [...selectionCommands, ...predefinedCommands];
 
+	/** Quitte le calage mot à mot ou la séquence de modification en cours. @returns {void} */
+	export function exitEditing(): void {
+		if (globalState.shared.wbwEdit.active) return exitManualWordByWordEdit();
+		const editor = subtitlesEditorState();
+		editor.editSubtitle = null;
+		editor.pendingSplitEditNextId = null;
+	}
+
 	onMount(() => {
 		document.addEventListener('mouseup', handleGlobalWordMouseUp);
 		// L'overlay réutilise les raccourcis du sélecteur déjà monté dans l'éditeur.
@@ -202,15 +233,7 @@
 
 		ShortcutService.registerShortcut({
 			key: { keys: ['Escape'], description: get(LL).editor.exitSubtitleEditing() },
-			onKeyDown: () => {
-				if (globalState.shared.wbwEdit.active) {
-					exitManualWordByWordEdit();
-					return;
-				}
-
-				globalState.getSubtitlesEditorState.editSubtitle = null;
-				globalState.getSubtitlesEditorState.pendingSplitEditNextId = null;
-			}
+			onKeyDown: exitEditing
 		});
 	});
 
@@ -238,34 +261,6 @@
 			description: get(LL).editor.exitSubtitleEditing()
 		});
 	});
-
-	/**
-	 * Avance l'édition au sous-titre suivant si un ID de sous-titre est en attente (après une division).
-	 * @param currentId L'ID du sous-titre actuellement édité.
-	 * @returns true si l'édition a été avancée, false sinon.
-	 */
-	function advanceSplitEditIfNeeded(currentId: number | null): boolean {
-		const pendingId = subtitlesEditorState().pendingSplitEditNextId;
-		if (!pendingId) return false;
-
-		subtitlesEditorState().pendingSplitEditNextId = null;
-
-		if (currentId !== pendingId) {
-			// Passe au sous-titre suivant
-			const nextClip = globalState.getSubtitleTrack.getClipById(pendingId);
-			if (nextClip) {
-				// Modifie le sous-titre
-				globalState.getSubtitlesEditorState.editSubtitle = nextClip as
-					| SubtitleClip
-					| PredefinedSubtitleClip
-					| ClipWithTranslation;
-				return true;
-			}
-		}
-
-		globalState.getSubtitlesEditorState.editSubtitle = null;
-		return true;
-	}
 
 	export function editCurrentOrLastSubtitle(): void {
 		ProjectHistoryManager.track('edit subtitle shortcut', () => {
@@ -356,8 +351,8 @@
 
 			const subtitleTrack = globalState.getSubtitleTrack;
 
-			if (subtitlesEditorState().editSubtitle) {
-				const currentEdited = subtitlesEditorState().editSubtitle;
+			const currentEdited = subtitlesEditorState().editSubtitle;
+			if (currentEdited) {
 				await subtitleTrack.editSubtitle(
 					currentEdited,
 					verse,
@@ -367,10 +362,9 @@
 				);
 
 				// Si on était en train de diviser un sous-titre, on passe au suivant
-				const didAdvance = advanceSplitEditIfNeeded(currentEdited?.id ?? null);
+				const didAdvance = finishSubtitleEdit(currentEdited.id);
 				toast.success(get(LL).editor.subtitleUpdated());
 				if (!didAdvance) {
-					globalState.getSubtitlesEditorState.editSubtitle = null; // Reset l'édition après modification
 					await selectNextWord();
 					subtitlesEditorState().startWordIndex = subtitlesEditorState().endWordIndex;
 				}
@@ -408,7 +402,8 @@
 	 */
 	export function removeLastSubtitle(): void {
 		const target =
-			globalState.getSubtitlesEditorState.editSubtitle ?? globalState.getSubtitleTrack.getLastClip();
+			globalState.getSubtitlesEditorState.editSubtitle ??
+			globalState.getSubtitleTrack.getLastClip();
 		if (target) removeSubtitles(target.id);
 	}
 
@@ -494,10 +489,15 @@
 	 * @param {number} wordIndex Index 0-based du mot cliqué.
 	 * @returns {boolean} True si l'action est disponible.
 	 */
-	function canShowAutomaticSplitForWord(wordIndex: number): boolean {
+	export function canShowAutomaticSplitForWord(wordIndex: number): boolean {
 		const editSubtitle = subtitlesEditorState().editSubtitle;
 		if (!(editSubtitle instanceof SubtitleClip)) return false;
-		if (!editSubtitle.alignmentMetadata) return false;
+		if (
+			!editSubtitle.alignmentMetadata ||
+			editSubtitle.surah !== subtitlesEditorState().selectedSurah ||
+			editSubtitle.verse !== subtitlesEditorState().selectedVerse
+		)
+			return false;
 		if (wordIndex < editSubtitle.startWordIndex || wordIndex >= editSubtitle.endWordIndex)
 			return false;
 		return (
@@ -542,17 +542,19 @@
 	}
 
 	/**
-	 * Lance le split automatique sur le mot actuellement visé par le menu contextuel.
+	 * Coupe au mot indiqué par le menu contextuel ou au dernier mot sélectionné.
+	 * @param {number | null} wordIndex Index du mot dans le verset.
+	 * @returns {Promise<void>} Fin de la coupe.
 	 */
-	async function handleAutomaticSplitFromContextMenu(): Promise<void> {
-		const wordIndex = contextMenuWordIndex;
+	export async function splitAtWord(wordIndex: number | null): Promise<void> {
+		if (wordIndex === null || !canShowAutomaticSplitForWord(wordIndex)) return;
 		const editSubtitle = subtitlesEditorState().editSubtitle;
 		const segmentationContext = globalState.getSubtitlesEditorState.segmentationContext;
 		contextMenuWordIndex = null;
 		currentMenu.set(null);
 		await tick();
 
-		if (wordIndex === null || !(editSubtitle instanceof SubtitleClip)) return;
+		if (!(editSubtitle instanceof SubtitleClip)) return;
 		if (
 			!segmentationContext.includeWbwTimestamps &&
 			(editSubtitle.alignmentMetadata?.words.length ?? 0) === 0
@@ -622,6 +624,9 @@
 </script>
 
 <section
+	bind:this={viewport}
+	bind:clientHeight={viewportHeight}
+	class:compact
 	class={'w-full h-full overflow-y-auto bg-secondary border duration-100 rounded-lg ' +
 		(subtitlesEditorState().editSubtitle ? 'border-yellow-500' : ' border-color')}
 >
@@ -629,7 +634,11 @@
 		class="words-content min-h-full flex flex-row-reverse flex-wrap justify-start content-center xl:leading-[4.5rem] lg:leading-[3rem] leading-[2.5rem]
 	           px-6 text-4xl xl:text-5xl arabic py-4"
 		class:playback-controls-expanded={playbackControlsExpanded}
-		use:touchWordSelection={{start: handleWordMouseDown, extend: handleWordMouseEnter, finish: stopWordDrag}}
+		use:touchWordSelection={{
+			start: handleWordMouseDown,
+			extend: handleWordMouseEnter,
+			finish: stopWordDrag
+		}}
 		onmouseleave={stopWordDrag}
 	>
 		{#await selectedVerse() then verse}
@@ -658,6 +667,8 @@
 												: 'word-middle-selected'
 								}`
 							: 'word-not-selected text-primary hover:bg-accent hover:border-color rounded-lg'}"
+						bind:this={buttons[index]}
+						aria-pressed={isSelected}
 						data-word-index={index}
 						onmousedown={(event) => handleWordMouseDown(index, event)}
 						onmouseenter={() => handleWordMouseEnter(index)}
@@ -695,7 +706,7 @@
 
 <ContextMenu bind:this={wordContextMenu}>
 	{#if contextMenuWordIndex !== null}
-		<Item on:click={handleAutomaticSplitFromContextMenu}
+		<Item on:click={() => splitAtWord(contextMenuWordIndex)}
 			><div class="btn-icon">
 				<span class="material-icons-outlined text-sm me-1">call_split</span
 				>{$LL.editor.splitAutomaticallyAtWord()}
@@ -705,6 +716,33 @@
 </ContextMenu>
 
 <style>
+	.compact {
+		overscroll-behavior: contain;
+		overflow-anchor: none;
+	}
+	.compact .words-content {
+		padding: 0.4rem 0.55rem;
+		font-size: clamp(1.7rem, 7.6vw, 2.15rem);
+		line-height: 1.9;
+	}
+	.compact .word-button {
+		margin-inline: 0;
+		padding: 0.2rem 0.55rem;
+		max-width: 100%;
+		align-items: center;
+		transition: background-color 80ms;
+	}
+	.compact .word-button.word-selected {
+		border: 1px solid var(--accent-primary);
+		border-radius: 0.65rem;
+		padding: calc(0.2rem + 1px) calc(0.55rem + 1px);
+	}
+	.compact .word-button p:not(:first-child) {
+		line-height: 1.35;
+		overflow-wrap: anywhere;
+		max-width: 100%;
+	}
+
 	.words-content.playback-controls-expanded {
 		padding-bottom: 9rem;
 	}

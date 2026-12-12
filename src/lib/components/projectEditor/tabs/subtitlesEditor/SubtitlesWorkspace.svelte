@@ -1,10 +1,16 @@
 <script lang="ts">
+	import CompactSubtitleControls from './CompactSubtitleControls.svelte';
+	import { modalSheet } from '$lib/services/modalSheet.svelte';
 	import { SubtitleClip } from '$lib/classes';
 	import Settings from '$lib/classes/Settings.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { movePlayhead } from '../../timeline/timelineActions';
-	import { addSubtitlePreset, setSubtitleBoundary, splitSubtitle } from '$lib/services/SubtitleActions';
+	import {
+		addSubtitlePreset,
+		setSubtitleBoundary,
+		splitSubtitle
+	} from '$lib/services/SubtitleActions';
 	import { get } from 'svelte/store';
 	import { fade } from 'svelte/transition';
 	import AutoSegmentationModal from './modal/AutoSegmentationModal.svelte';
@@ -12,16 +18,18 @@
 	import VersePicker from './VersePicker.svelte';
 	import WordsSelector from './WordsSelector.svelte';
 
-	let { showPlaybackControls = false }: { showPlaybackControls?: boolean } = $props();
-	let wordsSelector: {
-		goNextVerse: () => void;
-		goPreviousVerse: () => Promise<void>;
-		selectNextWord: () => Promise<void>;
-		selectPreviousWord: () => Promise<void>;
-		addSubtitle: () => Promise<void>;
-		removeLastSubtitle: () => void;
-		editCurrentOrLastSubtitle: () => void;
-	} | null = $state(null);
+	let {
+		showPlaybackControls = false,
+		compact = false,
+		onPanel,
+		onGuide
+	}: {
+		showPlaybackControls?: boolean;
+		compact?: boolean;
+		onPanel?: (panel: 'settings' | 'list') => void;
+		onGuide?: () => void;
+	} = $props();
+	let wordsSelector: ReturnType<typeof WordsSelector> | undefined = $state();
 	let presetPickerOpen = $state(false);
 	let autoSegmentationModalOpen = $state(false);
 	let controlHelpOpen = $state(false);
@@ -100,29 +108,58 @@
 	}
 </script>
 
+{#snippet presetPicker()}
+	<SubtitlePresetPicker
+		onClose={() => (presetPickerOpen = false)}
+		onAddQuranSubtitle={() => addSubtitle()}
+	/>
+{/snippet}
+
 <section
 	data-tour-id="verse-picker-area"
 	class="subtitles-workspace overflow-hidden min-h-0 bg-primary border border-color rounded-lg shadow-lg"
 	class:control-help-active={controlHelpOpen && showPlaybackControls}
-	style="height: {globalState.settings!.persistentUiState.projectEditorLayout.upperSectionHeight}%;"
+	style:height={compact
+		? undefined
+		: globalState.settings!.persistentUiState.projectEditorLayout.upperSectionHeight + '%'}
 >
-	<div class="w-full h-full flex flex-col p-4">
-		<div class="flex-shrink-0 mb-4">
+	<div class="w-full h-full flex flex-col" class:p-4={!compact} class:p-1={compact}>
+		<div class="flex shrink-0 items-center" class:mb-4={!compact} class:mb-1={compact}>
+			{#if compact}
+				<button
+					type="button"
+					class="material-icons-outlined text-primary size-11 shrink-0"
+					aria-label={$LL.settings.settings()}
+					onclick={() => onPanel?.('settings')}>tune</button
+				>
+			{/if}
 			<VersePicker
+				{compact}
+				previous={() => void wordsSelector?.goPreviousVerse()}
+				next={() => wordsSelector?.goNextVerse()}
 				{controlHelpOpen}
 				onHelpChange={(isOpen) => {
 					controlHelpOpen = showPlaybackControls && isOpen;
 				}}
 			/>
+			{#if compact}
+				<button
+					type="button"
+					class="material-icons-outlined text-primary size-11 shrink-0"
+					aria-label={$LL.editor.subtitles()}
+					onclick={() => onPanel?.('list')}>view_list</button
+				>
+			{/if}
 		</div>
 
 		<div dir="ltr" class="words-selector-container flex-1 min-h-0">
 			<WordsSelector
 				bind:this={wordsSelector}
-				playbackControlsExpanded={showPlaybackControls && controlsVisible}
+				{compact}
+				playbackControlsExpanded={!compact && showPlaybackControls && controlsVisible}
 			/>
 
-			{#if showPlaybackControls}
+			{#if showPlaybackControls && !compact}
 				<div class="controls-notch" class:collapsed={!controlsVisible}>
 					<button
 						class="controls-notch-handle"
@@ -387,18 +424,35 @@
 
 						{#if presetPickerOpen}
 							<div class="preset-picker-overlay">
-								<SubtitlePresetPicker
-									onClose={() => (presetPickerOpen = false)}
-									onAddQuranSubtitle={() => addSubtitle()}
-								/>
+								{@render presetPicker()}
 							</div>
 						{/if}
 					{/if}
 				</div>
 			{/if}
 		</div>
+		{#if compact}
+			<CompactSubtitleControls
+				words={wordsSelector}
+				confirm={addSubtitle}
+				split={splitSubtitleAtCursor}
+				presets={() => (presetPickerOpen = true)}
+				segment={() => (autoSegmentationModalOpen = true)}
+				guide={onGuide}
+			/>
+		{/if}
 	</div>
 </section>
+{#if compact && presetPickerOpen}
+	<div class="modal-wrapper">
+		<div
+			class="h-80 w-full pt-2 bg-primary rounded-t-xl"
+			use:modalSheet={() => (presetPickerOpen = false)}
+		>
+			{@render presetPicker()}
+		</div>
+	</div>
+{/if}
 
 {#if autoSegmentationModalOpen}
 	<div class="modal-wrapper" transition:fade>

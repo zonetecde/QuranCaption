@@ -295,6 +295,10 @@ const tr = {
 			addAtCursor: "İmleç konumuna ekle",
 			gestureHint: "İşlemler için klibe basılı tutun. Taşımak için medya klibine dokunup sürükleyin. İki parmakla yakınlaştırın.",
 			selectMedia: "Medyayı seç",
+			addSubtitle: "Ekle",
+			stamp: "Zamanla",
+			wbwHint: "Oynatma sırasında her kelimenin sonunda Zamanla düğmesine dokun. Oklarla kelimeyi değiştir ve dikey çizgili düğmelerle başlangıç ve bitişi ayarla.",
+			wordSelectionHint: "Seçimi genişletmek için son kelimeye dokun. Başlangıcı ayarlamak için tekrar dokun. Seçmek için yatay, kaydırmak için dikey sürükle.",
 			stampWord: "Kelimeyi zamanla",
 			closeMedia: "Medyayı kapat"
 		},

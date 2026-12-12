@@ -22,6 +22,11 @@ export const PROJECT_EDITOR_STYLE_SECTION_HEIGHTS = {
 
 export const PROJECT_EDITOR_VIDEO_TIMELINE_HEIGHT = { min: 7, max: 40 } as const;
 
+export const SUBTITLE_PLAYBACK_SPEEDS = {
+	normal: [0.75, 1, 1.5, 1.75, 2],
+	wbw: [0.25, 0.5, 0.75, 1, 1.25]
+} as const;
+
 export const PROJECT_EDITOR_SUBTITLES_WORDS_HEIGHT = { default: 72, min: 35, max: 75 } as const;
 
 export const DEFAULT_STYLE_PANEL_WIDTH = PROJECT_EDITOR_PANEL_WIDTHS.style.default;
@@ -29,6 +34,7 @@ export const DEFAULT_STYLE_PANEL_WIDTH = PROJECT_EDITOR_PANEL_WIDTHS.style.defau
 export const DEFAULT_PROJECT_EDITOR_LAYOUT = {
 	upperSectionHeight: PROJECT_EDITOR_TIMELINE_HEIGHT.default,
 	subtitlesWordsHeight: PROJECT_EDITOR_SUBTITLES_WORDS_HEIGHT.default,
+	subtitlesWordsWidth: 52,
 	stylePreviewHeight: PROJECT_EDITOR_STYLE_SECTION_HEIGHTS.preview.default,
 	styleTimelineHeight: PROJECT_EDITOR_STYLE_SECTION_HEIGHTS.timeline.default,
 	videoEditorPanelWidth: PROJECT_EDITOR_PANEL_WIDTHS.video.default,

@@ -813,6 +813,10 @@ const id = {
 			addAtCursor: "Tambahkan di kursor",
 			gestureHint: "Tekan lama klip untuk melihat tindakan. Ketuk klip media lalu seret untuk memindahkannya. Cubit untuk mengubah skala.",
 			selectMedia: "Pilih media",
+			addSubtitle: "Tambah",
+			stamp: "Tandai",
+			wbwHint: "Saat diputar, ketuk Tandai di akhir setiap kata. Gunakan panah untuk berpindah kata dan dua tombol bergaris vertikal untuk mengatur awal dan akhir.",
+			wordSelectionHint: "Ketuk kata terakhir untuk memperluas pilihan. Ketuk lagi untuk menetapkan awal. Geser mendatar untuk memilih atau vertikal untuk menggulir.",
 			stampWord: "Tandai kata",
 			closeMedia: "Tutup media"
 		},

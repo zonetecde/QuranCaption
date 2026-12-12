@@ -1,9 +1,12 @@
 <script lang="ts">
+	import { touchTimeline } from '$lib/i18n/touchTimeline';
+	import { SUBTITLE_PLAYBACK_SPEEDS } from '$lib/constants/projectEditor';
+	import { applySubtitlePreset } from '$lib/services/SubtitleActions';
 	import { AssetClip, PredefinedSubtitleClip, SilenceClip, SubtitleClip } from '$lib/classes';
 	import { canonicalizePredefinedSubtitleType } from '$lib/classes/Clip.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { globalState } from '$lib/runes/main.svelte';
-	import { enterManualWordByWordEdit, exitManualWordByWordEdit } from '$lib/services/WbwHelper';
+	import { openManualWordByWordEdit, exitManualWordByWordEdit } from '$lib/services/WbwHelper';
 	import AutoSegmentationModal from './modal/AutoSegmentationModal.svelte';
 	import RecitationIntroModal from './modal/RecitationIntroModal.svelte';
 	import type { RecitationIntroTranslations } from '$lib/services/RecitationIntroService';
@@ -14,10 +17,10 @@
 
 	import { fade } from 'svelte/transition';
 	import { onDestroy, onMount } from 'svelte';
-	import toast from 'svelte-5-french-toast';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 
+	let { compact = false, onDone }: { compact?: boolean; onDone?: () => void } = $props();
 	let presetChoice: string = $state('');
 	let autoSegmentationModalVisible = $state(false);
 	let recitationIntroModalVisible = $state(false);
@@ -90,22 +93,12 @@
 			await ModalManager.confirmModal($LL.editor.makeQuranSubtitleConfirm());
 		} else {
 			// Sinon on applique le changement de sous-titre
-			const subtitleTrack = globalState.getSubtitleTrack;
 			const editSubtitle = globalState.getSubtitlesEditorState.editSubtitle;
 			if (!isSpecialPreset(presetChoice) || !isEditableSubtitle(editSubtitle)) {
 				return;
 			}
-			subtitleTrack.editSubtitleToSpecial(editSubtitle, presetChoice);
-
-			// Si un ID de sous-titre suivant est en attente (après une division), on passe à ce sous-titre
-			const pendingId = globalState.getSubtitlesEditorState.pendingSplitEditNextId;
-			if (pendingId && editSubtitle.id !== pendingId) {
-				const nextClip = subtitleTrack.getClipById(pendingId);
-				globalState.getSubtitlesEditorState.editSubtitle = nextClip ?? null;
-			} else {
-				globalState.getSubtitlesEditorState.editSubtitle = null;
-			}
-			globalState.getSubtitlesEditorState.pendingSplitEditNextId = null;
+			applySubtitlePreset(editSubtitle, presetChoice);
+			onDone?.();
 		}
 	}
 
@@ -151,10 +144,8 @@
 		const editSubtitle = globalState.getSubtitlesEditorState.editSubtitle;
 		if (!(editSubtitle instanceof SubtitleClip)) return;
 
-		const success = await enterManualWordByWordEdit(editSubtitle);
-		if (!success) {
-			toast.error(get(LL).editor.cannotEnterWordEditMode());
-		}
+		await openManualWordByWordEdit(editSubtitle);
+		if (globalState.shared.wbwEdit.active) onDone?.();
 	}
 
 	/**
@@ -206,7 +197,7 @@
 							>
 						</h3>
 						<p class="text-xs leading-relaxed text-secondary">
-							{$LL.editor.editingHelpText()}
+							{compact ? $touchTimeline.wordSelectionHint() : $LL.editor.editingHelpText()}
 						</p>
 					</div>
 				</div>
@@ -244,9 +235,9 @@
 						{/if}
 					</div>
 
-					<p class="text-[9px] -mt-1 text-secondary">
-						{$LL.editor.wbwShortcutNote({ shortcut: getEditShortcutLabel() })}
-					</p>
+					{#if !compact}<p class="text-[9px] -mt-1 text-secondary">
+							{$LL.editor.wbwShortcutNote({ shortcut: getEditShortcutLabel() })}
+						</p>{/if}
 
 					{#if globalState.shared.wbwEdit.active}
 						<div class="rounded-md bg-yellow-400/8 border border-yellow-400/15 p-1 -mx-1 space-y-2">
@@ -254,33 +245,39 @@
 							<div class="relative w-full overflow-hidden rounded-md" style="padding-top: 56.25%;">
 								<iframe
 									class="absolute inset-0 h-full w-full"
+									loading="lazy"
 									src="https://www.youtube.com/embed/HGhMKZjuKFo"
 									title={$LL.editor.wbwTutorialIframeTitle()}
 									allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
 									allowfullscreen
 								></iframe>
 							</div>
-							<p class="text-[11px] text-yellow-100/90">
-								<strong>{$LL.editor.wbwTutorialEnter()}</strong>
-							</p>
-							<p class="text-[11px] text-yellow-100/90">
-								<strong>{$LL.editor.wbwTutorialArrows()}</strong>
-							</p>
-							<p class="text-[11px] text-yellow-100/90">
-								<strong
-									>{formatShortcutLabel(
-										globalState.settings?.shortcuts.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_START.keys,
-										'n'
-									)}/{formatShortcutLabel(
-										globalState.settings?.shortcuts.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_END.keys,
-										'm'
-									)}:</strong
-								>
-								{$LL.editor.wbwTutorialBoundaries()}
-							</p>
-							<p class="text-[11px] text-yellow-100/90">
-								<strong>{$LL.editor.wbwTutorialEscape()}</strong>
-							</p>
+							{#if compact}
+								<p class="text-sm text-secondary">
+									{$touchTimeline.wbwHint()}
+								</p>
+							{:else}
+								<p class="text-[11px] text-yellow-100/90">
+									<strong>{$LL.editor.wbwTutorialEnter()}</strong>
+								</p>
+								<p class="text-[11px] text-yellow-100/90">
+									<strong>{$LL.editor.wbwTutorialArrows()}</strong>
+								</p>
+								<p class="text-[11px] text-yellow-100/90">
+									<strong
+										>{formatShortcutLabel(
+											globalState.settings?.shortcuts.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_START.keys,
+											'n'
+										)}/{formatShortcutLabel(
+											globalState.settings?.shortcuts.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_END.keys,
+											'm'
+										)}:</strong
+									>
+									{$LL.editor.wbwTutorialBoundaries()}
+								</p>
+								<p class="text-[11px] text-yellow-100/90">
+									<strong>{$LL.editor.wbwTutorialEscape()}</strong>
+								</p>{/if}
 						</div>
 					{/if}
 				</div>
@@ -291,7 +288,7 @@
 				<div class="space-y-3 my-5">
 					<h3 class="text-sm font-medium text-secondary mb-3">{$LL.editor.wbwPlaybackSpeed()}</h3>
 					<div class="flex items-center justify-center gap-1 2xl:gap-2">
-						{#each [0.25, 0.5, 0.75, 1, 1.25] as speed (speed)}
+						{#each SUBTITLE_PLAYBACK_SPEEDS.wbw as speed (speed)}
 							<button
 								class="px-2 py-2 rounded-lg text-sm font-medium transition-all duration-200 cursor-pointer hover:scale-105 border {globalState
 									.getSubtitlesEditorState.wbwPlaybackSpeed === speed
@@ -386,7 +383,7 @@
 		<div class="space-y-3">
 			<h3 class="text-sm font-medium text-secondary mb-3">{$LL.editor.playbackSpeed()}</h3>
 			<div class="flex items-center justify-center gap-1 2xl:gap-2">
-				{#each [0.75, 1, 1.5, 1.75, 2] as speed (speed)}
+				{#each SUBTITLE_PLAYBACK_SPEEDS.normal as speed (speed)}
 					<button
 						class="px-2 py-2 rounded-lg text-sm font-medium transition-all duration-200 cursor-pointer hover:scale-105 border {globalState
 							.currentProject!.projectEditorState.subtitlesEditor.playbackSpeed === speed
@@ -502,7 +499,7 @@
 		{/if}
 
 		<div class="space-y-3">
-			<SegmentsToReview />
+			<SegmentsToReview onNavigate={onDone} />
 			<MarkLongSubtitles />
 			<MarkMissingWbwTimestamps />
 			<SplitLongSubtitles />

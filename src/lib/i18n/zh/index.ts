@@ -566,6 +566,10 @@ const zh = {
 			addAtCursor: "在播放头位置添加",
 			gestureHint: "长按片段可查看操作。轻触媒体片段后拖动即可移动，双指捏合可缩放。",
 			selectMedia: "选择媒体",
+			addSubtitle: "添加",
+			stamp: "标记",
+			wbwHint: "播放时，在每个词结束时轻触“标记”。使用箭头切换词语，使用两个带竖线的按钮设置起止时间。",
+			wordSelectionHint: "轻触最后一个词以扩展选择范围。再次轻触即可设为起点。横向滑动选择，纵向滑动滚动。",
 			stampWord: "标记词时间",
 			closeMedia: "关闭媒体"
 		},

@@ -598,6 +598,10 @@ const fr = {
 			addAtCursor: "Ajouter au curseur",
 			gestureHint: "Maintiens un clip pour voir ses actions. Touche un média puis fais-le glisser pour le déplacer. Pince pour zoomer.",
 			selectMedia: "Sélectionner le média",
+			addSubtitle: "Ajouter",
+			stamp: "Caler",
+			wbwHint: "Pendant la lecture, touche Caler à la fin de chaque mot. Les flèches changent de mot. Utilise les deux boutons à barre verticale pour régler son début et sa fin.",
+			wordSelectionHint: "Touche le dernier mot pour étendre la sélection. Touche-le à nouveau pour en faire le début. Glisse horizontalement pour sélectionner ou verticalement pour défiler.",
 			stampWord: "Caler le mot",
 			closeMedia: "Fermer les médias"
 		},

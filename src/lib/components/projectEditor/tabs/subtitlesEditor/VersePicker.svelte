@@ -6,9 +6,18 @@
 	import { get } from 'svelte/store';
 
 	let {
+		compact = false,
+		previous,
+		next,
 		controlHelpOpen = false,
 		onHelpChange = () => {}
-	}: { controlHelpOpen?: boolean; onHelpChange?: (isOpen: boolean) => void } = $props();
+	}: {
+		compact?: boolean;
+		previous?: () => void;
+		next?: () => void;
+		controlHelpOpen?: boolean;
+		onHelpChange?: (isOpen: boolean) => void;
+	} = $props();
 	let commandHelpTranslations = $derived(
 		$LL.editor as unknown as {
 			showCommandDescriptions: () => string;
@@ -61,90 +70,115 @@
 			isSurahSearchInitialized = true;
 		}
 	});
+	/** Valide le numéro complet avant de changer de verset.
+	 * @param {HTMLInputElement} input Champ numérique en cours d'édition.
+	 * @returns {void}
+	 */
+	function commitVerse(input: HTMLInputElement): void {
+		const editor = subtitlesEditorState();
+		const max = Quran.getVerseCount(editor.selectedSurah);
+		const verse = Math.max(
+			1,
+			Math.min(max, Math.trunc(input.valueAsNumber) || editor.selectedVerse)
+		);
+		input.value = String(verse);
+		if (verse === editor.selectedVerse) return;
+		editor.selectedVerse = verse;
+		editor.startWordIndex = editor.endWordIndex = 0;
+	}
 </script>
 
 <section
+	class:compact
+	inert={compact && globalState.shared.wbwEdit.active}
 	class="w-full min-w-0 flex gap-3 items-center px-3 bg-secondary border border-color rounded-lg py-2"
 >
-	<div class="flex shrink-0 gap-2 items-center">
-		<div class="flex gap-2 items-center group relative" data-tour-id="subtitles-help-button">
-			<span class="material-icons text-2xl!">help</span>
-			<div
-				class="group transition-opacity text-sm text-[var(--text-secondary)] absolute top-4.5 start-3.5 bg-primary px-3 w-[400px] py-3 border-2 border-[var(--border-color)]/90 rounded-lg max-h-[400px] overflow-auto z-[950] opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto"
-			>
-				<button
-					type="button"
-					class="btn-accent flex w-full items-center justify-center gap-2 rounded-lg border border-color bg-accent px-4 py-3 text-sm font-semibold text-primary transition-colors hover:border-accent-primary"
-					class:border-accent-primary={controlHelpOpen}
-					aria-pressed={controlHelpOpen}
-					data-tour-id="subtitles-command-help-toggle"
-					onclick={() => onHelpChange(!controlHelpOpen)}
+	{#if !compact}<div class="flex shrink-0 gap-2 items-center">
+			<div class="flex gap-2 items-center group relative" data-tour-id="subtitles-help-button">
+				<span class="material-icons text-2xl!">help</span>
+				<div
+					class="group transition-opacity text-sm text-[var(--text-secondary)] absolute top-4.5 start-3.5 bg-primary px-3 w-[400px] py-3 border-2 border-[var(--border-color)]/90 rounded-lg max-h-[400px] overflow-auto z-[950] opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto"
 				>
-					<span class="material-icons text-lg!">
-						{controlHelpOpen ? 'visibility_off' : 'visibility'}
-					</span>
-					{controlHelpOpen
-						? commandHelpTranslations.hideCommandDescriptions()
-						: commandHelpTranslations.showCommandDescriptions()}
-				</button>
+					<button
+						type="button"
+						class="btn-accent flex w-full items-center justify-center gap-2 rounded-lg border border-color bg-accent px-4 py-3 text-sm font-semibold text-primary transition-colors hover:border-accent-primary"
+						class:border-accent-primary={controlHelpOpen}
+						aria-pressed={controlHelpOpen}
+						data-tour-id="subtitles-command-help-toggle"
+						onclick={() => onHelpChange(!controlHelpOpen)}
+					>
+						<span class="material-icons text-lg!">
+							{controlHelpOpen ? 'visibility_off' : 'visibility'}
+						</span>
+						{controlHelpOpen
+							? commandHelpTranslations.hideCommandDescriptions()
+							: commandHelpTranslations.showCommandDescriptions()}
+					</button>
 
-				<div class="border-t border-color my-3"></div>
+					<div class="border-t border-color my-3"></div>
 
-				<div class="space-y-2 mb-3">
-					<div class="text-secondary text-sm font-semibold">
-						{$LL.editor.needVisualWalkthrough()}
-					</div>
-					<p class="text-xs text-thirdly">
-						{$LL.editor.walkthroughDescription()}
-					</p>
-					<div class="relative w-full overflow-hidden rounded-md border border-color">
-						<iframe
-							class="w-full aspect-video"
-							src="https://www.youtube.com/embed/vCRUjzATRDk?start=35"
-							title={$LL.editor.subtitlesEditorWalkthrough()}
-							allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-							allowfullscreen
-						></iframe>
-					</div>
-				</div>
-
-				<div class="border-t border-color my-3"></div>
-
-				{@html $LL.editor.spaceToPlayPause()}
-				<br />
-				{@html $LL.editor.arrowsToSelectWords()}
-				<br />
-				{@html $LL.editor.enterToAddSubtitleWalkthrough()}
-
-				<div class="border-t border-color my-3"></div>
-
-				<!-- list of shortcuts -->
-				{#each Object.entries(globalState.settings!.shortcuts.SUBTITLES_EDITOR)
-					.concat(Object.entries(globalState.settings!.shortcuts.PREDEFINED_SUBTITLES || {}))
-					.concat(Object.entries(globalState.settings!.shortcuts.VIDEO_PREVIEW)) as [_action, shortcut], index (`${shortcut.name}-${index}`)}
-					<div class="flex items-center justify-between py-1 border-b border-color last:border-0">
-						<div class="flex flex-col">
-							<span class="text-sm font-medium text-secondary"
-								>{(get(LL).settings.shortcutAction as Record<string, () => string>)[_action]?.() ||
-									shortcut.name}</span
-							>
-							<span class="text-xs italic font-medium text-secondary"
-								>{(get(LL).settings.shortcutActionDesc as Record<string, () => string>)[
-									_action
-								]?.() || shortcut.description}</span
-							>
+					<div class="space-y-2 mb-3">
+						<div class="text-secondary text-sm font-semibold">
+							{$LL.editor.needVisualWalkthrough()}
 						</div>
-						<span class="font-mono bg-accent px-1 rounded-sm">{shortcut.keys.join(', ')}</span>
+						<p class="text-xs text-thirdly">
+							{$LL.editor.walkthroughDescription()}
+						</p>
+						<div class="relative w-full overflow-hidden rounded-md border border-color">
+							<iframe
+								class="w-full aspect-video"
+								src="https://www.youtube.com/embed/vCRUjzATRDk?start=35"
+								title={$LL.editor.subtitlesEditorWalkthrough()}
+								allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+								allowfullscreen
+							></iframe>
+						</div>
 					</div>
-				{/each}
+
+					<div class="border-t border-color my-3"></div>
+
+					{@html $LL.editor.spaceToPlayPause()}
+					<br />
+					{@html $LL.editor.arrowsToSelectWords()}
+					<br />
+					{@html $LL.editor.enterToAddSubtitleWalkthrough()}
+
+					<div class="border-t border-color my-3"></div>
+
+					<!-- list of shortcuts -->
+					{#each Object.entries(globalState.settings!.shortcuts.SUBTITLES_EDITOR)
+						.concat(Object.entries(globalState.settings!.shortcuts.PREDEFINED_SUBTITLES || {}))
+						.concat(Object.entries(globalState.settings!.shortcuts.VIDEO_PREVIEW)) as [_action, shortcut], index (`${shortcut.name}-${index}`)}
+						<div class="flex items-center justify-between py-1 border-b border-color last:border-0">
+							<div class="flex flex-col">
+								<span class="text-sm font-medium text-secondary"
+									>{(get(LL).settings.shortcutAction as Record<string, () => string>)[
+										_action
+									]?.() || shortcut.name}</span
+								>
+								<span class="text-xs italic font-medium text-secondary"
+									>{(get(LL).settings.shortcutActionDesc as Record<string, () => string>)[
+										_action
+									]?.() || shortcut.description}</span
+								>
+							</div>
+							<span class="font-mono bg-accent px-1 rounded-sm">{shortcut.keys.join(', ')}</span>
+						</div>
+					{/each}
+				</div>
 			</div>
 		</div>
-	</div>
-
+	{/if}
 	<!-- Surah Selector with Autocomplete -->
-	<div class="flex min-w-0 items-center gap-2 ms-auto">
-		<span class="shrink-0 text-sm font-medium text-secondary">{$LL.editor.surahLabel()}</span>
-		<div class="min-w-0 w-[200px]">
+	<div class="flex min-w-0 items-center gap-2 ms-auto" class:flex-1={compact}>
+		<span class:sr-only={compact} class="shrink-0 text-sm font-medium text-secondary"
+			>{$LL.editor.surahLabel()}</span
+		>
+		<div
+			class="min-w-0 w-[200px]"
+			class:flex-1={compact}
+			onfocusout={() => (surahSearchValue = currentSurahName())}
+		>
 			<AutocompleteInput
 				showEverything
 				clearOnFocus
@@ -157,25 +191,74 @@
 		</div>
 	</div>
 
-	<!-- Separator -->
-	<div class="flex shrink-0 items-center">
-		<span class="text-lg font-bold text-accent mx-2">:</span>
-	</div>
-
-	<!-- Verse Selector -->
+	{#if !compact}
+		<div class="flex shrink-0 items-center">
+			<span class="text-lg font-bold text-accent mx-2">:</span>
+		</div>
+	{/if}
 	<div class="flex shrink-0 items-center gap-2">
-		<span class="text-sm font-medium text-secondary">{$LL.editor.verseLabel()}</span>
+		{#if compact}
+			<button
+				type="button"
+				class="material-icons rtl-mirror"
+				aria-label={$LL.common.back() + ' · ' + $LL.editor.verseLabel()}
+				onclick={previous}>chevron_left</button
+			>
+		{:else}<span class="text-sm font-medium text-secondary">{$LL.editor.verseLabel()}</span>{/if}
 		<input
 			type="number"
 			min="1"
 			placeholder="1"
 			class="bg-accent border border-color text-primary rounded-lg px-3 py-2 text-sm font-medium text-center w-20"
 			max={Quran.getVerseCount(subtitlesEditorState().selectedSurah)}
-			onchange={() => {
-				subtitlesEditorState().startWordIndex = 0;
-				subtitlesEditorState().endWordIndex = 0;
+			aria-label={$LL.editor.verseLabel()}
+			inputmode="numeric"
+			value={subtitlesEditorState().selectedVerse}
+			onfocus={(event) => event.currentTarget.select()}
+			onkeydown={(event) => {
+				if (event.key === 'Enter') event.currentTarget.blur();
 			}}
-			bind:value={globalState.getSubtitlesEditorState.selectedVerse}
+			oninput={(event) => {
+				if (event.currentTarget.validity.valid && event.currentTarget.value)
+					commitVerse(event.currentTarget);
+			}}
+			onchange={(event) => commitVerse(event.currentTarget)}
 		/>
+		{#if compact}<button
+				type="button"
+				class="material-icons rtl-mirror"
+				aria-label={$LL.common.next() + ' · ' + $LL.editor.verseLabel()}
+				onclick={next}>chevron_right</button
+			>{/if}
 	</div>
 </section>
+
+<style>
+	.compact {
+		gap: 0.25rem;
+		padding: 0;
+		border: 0;
+		background: transparent;
+	}
+	.compact > div {
+		gap: 0;
+	}
+	.compact button {
+		width: 2.5rem;
+		height: 2.75rem;
+		color: var(--text-primary);
+	}
+	.compact input {
+		width: 3.1rem;
+		padding: 0.25rem;
+	}
+	.compact :global(input) {
+		height: 2.6rem;
+		font-size: 1rem;
+	}
+	.compact :global(.autocomplete-dropdown) {
+		min-width: min(16rem, 70vw);
+		max-height: min(15rem, max(5rem, calc(var(--visible-height, 100dvh) * 0.6 - 8rem)));
+		z-index: 60;
+	}
+</style>

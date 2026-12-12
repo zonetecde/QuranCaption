@@ -1,16 +1,23 @@
 <script lang="ts">
+	import { exitManualWordByWordEdit } from '$lib/services/WbwHelper';
 	import { Clip, Duration, SubtitleClip, TrackType } from '$lib/classes';
 	import { ClipWithTranslation, SilenceClip } from '$lib/classes/Clip.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { untrack } from 'svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 
+	let {
+		active = true,
+		compact = false,
+		onPick
+	}: { active?: boolean; compact?: boolean; onPick?: () => void } = $props();
+
 	const SUBTITLE_LIST_PAGE_SIZE = 80;
 	const SUBTITLE_AUTO_SCROLL_THROTTLE_MS = 250;
 
 	// div contenant tout les sous-titres
 	let subtitlesListElement: HTMLDivElement | null = $state(null);
-	let lastSubtitleId = 0;
+	let lastSubtitleId: number | null = null;
 	let lastAutoScrollAt = 0;
 	let visibleClipCount = $state(SUBTITLE_LIST_PAGE_SIZE);
 	let currentSubtitleId: number | null = $state(null);
@@ -77,6 +84,7 @@
 
 	// récupère le sous-titre actuellement en train d'être joué
 	$effect(() => {
+		if (!active) return;
 		const _cursor = getTimelineSettings().cursorPosition;
 		const _clipsLen = allClips().length;
 		const subtitle = untrack(() => globalState.getSubtitleTrack.getCurrentSubtitleToDisplay(true));
@@ -87,6 +95,7 @@
 	});
 
 	$effect(() => {
+		if (!active || compact) return;
 		const _ = globalState.currentProject!.content.timeline.getFirstTrack(TrackType.Subtitle)!.clips
 			.length;
 
@@ -98,9 +107,14 @@
 	});
 
 	$effect(() => {
+		if (!active) {
+			lastSubtitleId = null;
+			lastAutoScrollAt = 0;
+			return;
+		}
 		// scroll sur le sous-titre actuellement en train d'être joué
 		const subtitleId = currentSubtitleId;
-		if (!subtitleId || !globalState.getVideoPreviewState.isPlaying) {
+		if (subtitleId === null || (!compact && !globalState.getVideoPreviewState.isPlaying)) {
 			return;
 		}
 		if (subtitleId === lastSubtitleId) {
@@ -116,7 +130,7 @@
 		const listElement = subtitlesListElement;
 		if (!listElement) return;
 
-		setTimeout(() => {
+		const frame = requestAnimationFrame(() => {
 			const target = listElement.querySelector(
 				`[data-subtitle-id="${subtitleId}"]`
 			) as HTMLElement | null;
@@ -130,7 +144,8 @@
 			const scrollDistance = Math.abs(targetCenter);
 			const behavior = scrollDistance < 500 ? 'smooth' : 'instant';
 			target.scrollIntoView({ block: 'center', behavior });
-		}, 0);
+		});
+		return () => cancelAnimationFrame(frame);
 	});
 </script>
 
@@ -143,14 +158,16 @@
 		</h3>
 
 		<div
-			class="flex justify-center items-center gap-2 opacity-50 hover:opacity-100 transition-opacity"
+			class="flex justify-center items-center gap-2 lg:opacity-50 hover:opacity-100 transition-opacity"
 		>
 			<span class="text-[0.65rem] font-medium uppercase tracking-wide text-[var(--text-secondary)]"
 				>{$LL.editor.minWordsLabel()}</span
 			>
 			<input
 				type="number"
-				class="w-14 h-5 text-xs! bg-[var(--bg-accent)] border border-[var(--border-color)] rounded px-1 py-0.5 text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
+				aria-label={$LL.editor.minWordsLabel()}
+				inputmode="numeric"
+				class="w-14 h-10 lg:h-5 lg:text-xs! bg-[var(--bg-accent)] border border-[var(--border-color)] rounded px-1 py-0.5 text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent-primary)]"
 				bind:value={globalState.currentProject!.projectEditorState.subtitlesEditor.minWordCount}
 				min="0"
 			/>
@@ -180,6 +197,9 @@
 				data-subtitle-id={clip.id}
 				onclick={() => {
 					const s = globalState.currentProject!.projectEditorState.subtitlesEditor;
+					if (globalState.shared.wbwEdit.active) exitManualWordByWordEdit();
+					s.pendingSplitEditNextId = null;
+					onPick?.();
 					if (s.editSubtitle && s.editSubtitle.id === clip.id) {
 						// Si on reclique sur le même, on désélectionne
 						s.editSubtitle = null;
@@ -190,12 +210,10 @@
 
 						// get fade duration from timeline settings
 						const fadeDuration = globalState.getStyle('global', 'fade-duration')!.value as number;
+						const seek = Math.min(clip.startTime + fadeDuration, clip.endTime - 1);
 
-						// Synchronize timeline and video preview
-						globalState.currentProject!.projectEditorState.timeline.cursorPosition =
-							clip.startTime + fadeDuration;
-						globalState.currentProject!.projectEditorState.timeline.movePreviewTo =
-							clip.startTime + fadeDuration;
+						globalState.getTimelineState.cursorPosition = seek;
+						globalState.getTimelineState.movePreviewTo = seek;
 						globalState.currentProject!.projectEditorState.videoPreview.scrollTimelineToCursor();
 					}
 				}}

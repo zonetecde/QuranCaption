@@ -99,12 +99,14 @@ export function resolveManualWordByWordTargetClip(): SubtitleClip | null {
 }
 
 /**
- * Lance l'ouverture du mode WBW manuel depuis le raccourci `E`.
+ * Ouvre le calage manuel du sous-titre édité ou de celui sous le curseur.
+ * @param {SubtitleClip | null} clip Sous-titre cible.
  *
  * @returns {Promise<void>}
  */
-export async function openManualWordByWordEditFromShortcut(): Promise<void> {
-	const clip = resolveManualWordByWordTargetClip();
+export async function openManualWordByWordEdit(
+	clip: SubtitleClip | null = resolveManualWordByWordTargetClip()
+): Promise<void> {
 	if (!clip) return;
 
 	const success = await enterManualWordByWordEdit(clip);

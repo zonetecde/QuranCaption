@@ -69,6 +69,81 @@ describe('Subtitles editor workflow', () => {
 		resetSubtitlesEditorProjectFixture();
 	});
 
+	test('keeps the selection and advances a pending split across compact and desktop controls', async () => {
+		const { clips, spies } = setupSubtitlesEditorProjectFixture({ initialSurah: 1 });
+		const workspace = render(SubtitlesWorkspace, { compact: true, showPlaybackControls: true });
+		await waitForEditorReady(workspace, 1);
+		const editor = globalState.getSubtitlesEditorState;
+		const timeline = globalState.getTimelineState;
+		editor.editSubtitle = clips[0];
+		editor.pendingSplitEditNextId = clips[1].id;
+		timeline.cursorPosition = 517;
+		timeline.zoom = 70;
+		await tick();
+		const content = workspace.container.querySelector('.words-content');
+		await workspace.getByRole('button', { name: 'Select Next Word' }).click();
+		expect(editor.endWordIndex).toBe(2);
+		await workspace.rerender({ compact: false });
+		expect(workspace.container.querySelector('.words-content')).toBe(content);
+		expect([editor.startWordIndex, editor.endWordIndex]).toEqual([0, 2]);
+		expect(editor.editSubtitle?.id).toBe(clips[0].id);
+		expect(editor.pendingSplitEditNextId).toBe(clips[1].id);
+		await workspace.rerender({ compact: true });
+		await workspace.getByRole('button', { name: 'Apply', exact: true }).click();
+		await vi.waitFor(() => expect(editor.editSubtitle?.id).toBe(clips[1].id));
+		expect(spies.editSubtitle).toHaveBeenCalledWith(clips[0], expect.anything(), 0, 2, 1);
+		expect(editor.pendingSplitEditNextId).toBeNull();
+		expect([timeline.cursorPosition, timeline.zoom]).toEqual([517, 70]);
+		await workspace.getByRole('button', { name: 'Apply', exact: true }).click();
+		await vi.waitFor(() => expect(editor.editSubtitle).toBeNull());
+		expect(spies.editSubtitle).toHaveBeenCalledTimes(2);
+	});
+
+	test('reaches verse navigation, selection, creation and custom text without a keyboard', async () => {
+		const { spies } = setupSubtitlesEditorProjectFixture({
+			initialSurah: 1,
+			timelineCursorPosition: 4000
+		});
+		const workspace = render(SubtitlesWorkspace, { compact: true, showPlaybackControls: true });
+		await waitForEditorReady(workspace, 1);
+		const editor = globalState.getSubtitlesEditorState;
+		await workspace.getByRole('button', { name: /Next · / }).click();
+		expect(editor.selectedVerse).toBe(2);
+		await workspace.getByRole('button', { name: 'Actions', exact: true }).click();
+		await workspace.getByRole('button', { name: 'Select All Words' }).click();
+		expect([editor.startWordIndex, editor.endWordIndex]).toEqual([0, 1]);
+		await workspace.getByRole('button', { name: 'Add Subtitle', exact: true }).click();
+		await vi.waitFor(() =>
+			expect(spies.addSubtitle).toHaveBeenCalledWith(expect.anything(), 0, 1, 1)
+		);
+		expect([editor.selectedSurah, editor.selectedVerse]).toEqual([2, 1]);
+		await workspace.getByRole('button', { name: 'Actions', exact: true }).click();
+		await workspace.getByRole('button', { name: 'Add Custom Text Clip' }).click();
+		expect(spies.addCustomClip).toHaveBeenCalledWith('text', 2999, 4000);
+	});
+
+	test('applies a preset to the edited half and continues with the next half', async () => {
+		const { clips, subtitleTrack } = setupSubtitlesEditorProjectFixture({ initialSurah: 1 });
+		const workspace = render(SubtitlesWorkspace, { compact: true, showPlaybackControls: true });
+		const editor = globalState.getSubtitlesEditorState;
+		await waitForEditorReady(workspace, 1);
+		editor.editSubtitle = clips[0];
+		editor.pendingSplitEditNextId = clips[1].id;
+		await tick();
+		await workspace.getByText('dashboard_customize', { exact: true }).click();
+		await workspace.getByText('SILENCE', { exact: true }).click();
+		ProjectHistoryManager.ignore(() => {
+			workspace.container
+				.querySelector<HTMLButtonElement>('.preset-action-button-primary')!
+				.click();
+		});
+		await tick();
+		expect(subtitleTrack.clips[0]).toMatchObject({ type: 'Silence', startTime: 0, endTime: 999 });
+		expect(editor.editSubtitle?.id).toBe(clips[1].id);
+		expect(editor.pendingSplitEditNextId).toBeNull();
+		expect(workspace.container.querySelector('.preset-picker')).toBeNull();
+	});
+
 	test('Enter still applies a subtitle edit after closing the quick timeline editor', async () => {
 		const { workspace, clips, spies } = createRenderedFixture(1, 1);
 		globalState.currentProject!.projectEditorState.currentTab = ProjectEditorTabs.SubtitlesEditor;

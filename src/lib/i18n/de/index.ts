@@ -601,6 +601,10 @@ const de = {
 			addAtCursor: "Am Abspielkopf hinzufügen",
 			gestureHint: "Clip gedrückt halten, um Aktionen zu sehen. Zum Verschieben den Medienclip antippen und dann ziehen. Mit zwei Fingern zoomen.",
 			selectMedia: "Medium auswählen",
+			addSubtitle: "Hinzufügen",
+			stamp: "Markieren",
+			wbwHint: "Tippe beim Abspielen am Ende jedes Wortes auf Markieren. Wechsle das Wort mit den Pfeilen und lege Anfang und Ende mit den beiden Tasten mit senkrechtem Strich fest.",
+			wordSelectionHint: "Tippe auf das letzte Wort, um die Auswahl zu erweitern. Tippe erneut darauf, um den Anfang zu setzen. Wische zum Auswählen seitwärts oder zum Scrollen nach oben oder unten.",
 			stampWord: "Wort timen",
 			closeMedia: "Medien schließen"
 		},

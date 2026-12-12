@@ -9,6 +9,10 @@ const editor = {
 		addAtCursor: "Add at playhead",
 		gestureHint: "Hold a clip for actions. Tap a media clip, then drag to move it. Pinch to zoom.",
 		selectMedia: "Select media",
+		addSubtitle: "Add",
+		stamp: "Stamp",
+		wbwHint: "During playback, tap Stamp at the end of each word. Use the arrows to change words and the two buttons with vertical bars to set the start and end.",
+		wordSelectionHint: "Tap the last word to extend the selection. Tap it again to set the start. Swipe sideways to select or vertically to scroll.",
 		stampWord: "Stamp word",
 		closeMedia: "Close media"
 	},

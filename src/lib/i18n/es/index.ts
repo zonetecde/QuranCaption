@@ -593,6 +593,10 @@ const es = {
 			addAtCursor: "Añadir en el cursor",
 			gestureHint: "Mantén pulsado un clip para ver las acciones. Toca un clip multimedia y arrástralo para moverlo. Pellizca para ampliar.",
 			selectMedia: "Seleccionar archivo",
+			addSubtitle: "Añadir",
+			stamp: "Marcar",
+			wbwHint: "Durante la reproducción, pulsa Marcar al final de cada palabra. Cambia de palabra con las flechas y ajusta el inicio y el fin con los botones con barra vertical.",
+			wordSelectionHint: "Toca la última palabra para ampliar la selección. Tócala de nuevo para fijar el inicio. Desliza en horizontal para seleccionar o en vertical para desplazarte.",
 			stampWord: "Marcar palabra",
 			closeMedia: "Cerrar medios"
 		},

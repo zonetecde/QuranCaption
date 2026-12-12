@@ -34,8 +34,42 @@ historiques. Aucun checkout secondaire n'est nécessaire pour compiler.
   selon `display.mode`. `platform/android/back.ts` traite le retour système par ordre
   d'ouverture des panneaux. Redimensionner la fenêtre ne détruit ni la modale ni son
   formulaire. La hauteur visible du clavier est partagée avec les modales hors de la page.
-- Les interactions propres à chaque éditeur et à la timeline restent à adapter.
-  Voir [Export vidéo](video-export.md) pour le coordinateur Android.
+- Le Video Editor et la timeline ont une implémentation commune. L'adaptation des
+  autres onglets reste à faire. Voir [Export vidéo](video-export.md) pour le coordinateur Android.
+
+## Video Editor et timeline
+
+`VideoEditor.svelte` garde les mêmes instances de l'aperçu, des médias et de la timeline
+pendant les changements de dimensions. Le panneau des médias devient un tiroir en mode
+compact. L'aperçu se place au-dessus des pistes en portrait et à côté en paysage.
+Les proportions compactes sont mémorisées séparément dans `projectEditorLayout`
+(`videoPreviewHeightPercent` et `videoPreviewWidthPercent`). Elles ne changent ni les
+dimensions du projet ni le réglage desktop. Le redimensionnement de l'aperçu recalcule
+son échelle sans recréer le lecteur.
+
+- `display.touchControls` active les commandes tactiles en mode compact ou avec un
+  pointeur principal peu précis. Les capacités natives restent dans `platform/capabilities.ts`.
+  Le sélecteur de fichiers accepte plusieurs médias. Sur Android le partage remplace
+  l'ouverture du dossier. Le téléchargement YouTube et la récupération via yt-dlp
+  restent réservés au desktop. Les fichiers locaux peuvent être importés sur Android.
+- `classes/timelineGeometry.ts` convertit les millisecondes en pixels CSS et calcule les
+  plages de visibilité. La largeur utile vient du conteneur. Les clips sont virtualisés
+  avec une marge glissante et les vignettes suivent la zone affichée. La répartition des
+  clips en lignes ne dépend pas du défilement.
+- `timelineActions.ts` porte les commandes utilisées par `timelineShortcuts.ts` et
+  `TimelineToolbar.svelte`. Les pistes et clips gardent les règles métier. Le presse-papiers
+  passe par `timelineAssetClipboard.svelte.ts`. Le déplacement et les poignées partagent
+  `timelineDrag.ts`, qui suit un pointeur et ferme la transaction d'historique à la fin
+  ou à l'interruption du geste. L'ajout simultané des flux audio et vidéo s'annule en une fois.
+- `timelineGestures.ts` laisse défiler les pistes à un doigt et ancre le zoom au milieu
+  des deux doigts. Un appui long ouvre le menu du clip. Toucher un média puis le glisser
+  le déplace. Les poignées ajustent ses bornes. La règle permet de déplacer le curseur.
+  Le panneau d'actions donne notamment accès à la coupe exacte et au transfert de mots.
+  La sélection multiple s'applique aux médias du projet et aux sélections de styles.
+- Dans l'aperçu, un toucher révèle les poignées du texte, le double toucher reprend
+  l'action du double-clic et l'appui long ouvre les réglages. L'éditeur rapide réutilise
+  les sélecteurs existants. `quickWordSelection.ts` leur transmet le glissement sur une
+  plage de mots sans lancer une édition lors d'un défilement vertical.
 
 ## Du projet aux pixels
 

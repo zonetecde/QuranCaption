@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { invoke } from '@tauri-apps/api/core';
+	import { isAndroid } from '$lib/platform/capabilities';
 	import { ProjectEditorTabs } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { onDestroy, onMount, untrack } from 'svelte';
@@ -56,6 +58,20 @@
 	let getTimelineSettings = $derived(() => {
 		return globalState.currentProject!.projectEditorState.timeline;
 	});
+	$effect(() => {
+		if (!isAndroid || !globalState.getVideoPreviewState.isFullscreen) return;
+		const size = globalState.getStyle('global', 'video-dimension')?.value as
+			| { width: number; height: number }
+			| undefined;
+		if (!size || size.width < size.height) return;
+
+		// Le lecteur Android autorise le paysage uniquement en plein écran horizontal.
+		void invoke('set_android_landscape_allowed', { allowed: true });
+		return () => {
+			void invoke('set_android_landscape_allowed', { allowed: false });
+		};
+	});
+
 	let fullscreenControlsVisible = $state(true);
 	let fullscreenControlsTimer: ReturnType<typeof setTimeout> | undefined;
 	$effect(() => {

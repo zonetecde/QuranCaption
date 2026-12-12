@@ -1,3 +1,5 @@
+import { page } from '@vitest/browser/context';
+import { display } from '$lib/runes/display.svelte';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
@@ -138,5 +140,43 @@ test('passes clip gain above 100% on load and on changes', async () => {
 					})
 				}
 			]);
+	}
+});
+
+test('keeps the editor and reloads the cursor and captions when Android replaces its surface', async () => {
+	const initial = [window.innerWidth, window.innerHeight] as const;
+	try {
+		await page.viewport(1280, 800);
+		const project = createProject();
+		const editor = project.projectEditorState;
+		editor.timeline.cursorPosition = 1250;
+		render(VideoPreviewWorkspace, { showControls: false });
+		await expect.poll(() => display.mode).toBe('expanded');
+		await expect
+			.poll(() => vi.mocked(invoke).mock.calls)
+			.toContainEqual(['native_preview', { request: expect.objectContaining({ action: 'load' }) }]);
+		vi.mocked(invoke).mockClear();
+
+		await page.viewport(390, 844);
+		await expect.poll(() => display.mode).toBe('compact');
+		expect(display.orientation).toBe('portrait');
+		await page.viewport(844, 390);
+		await expect.poll(() => display.orientation).toBe('landscape');
+		expect(vi.mocked(invoke).mock.calls).not.toContainEqual([
+			'native_preview',
+			{ request: { action: 'stop' } }
+		]);
+
+		window.dispatchEvent(new Event('qc-surface'));
+		await expect
+			.poll(() => vi.mocked(invoke).mock.calls)
+			.toContainEqual([
+				'native_preview',
+				{ request: expect.objectContaining({ action: 'load', time: 1.25, captions: [] }) }
+			]);
+		expect(globalState.currentProject?.projectEditorState).toBe(editor);
+		expect(globalState.getTimelineState.cursorPosition).toBe(1250);
+	} finally {
+		await page.viewport(...initial);
 	}
 });

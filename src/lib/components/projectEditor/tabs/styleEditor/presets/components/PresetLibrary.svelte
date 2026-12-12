@@ -10,7 +10,7 @@
 	import LocalSection from './LocalSection.svelte';
 	import CommunitySection from './CommunitySection.svelte';
 	import PublishForm from './PublishForm.svelte';
-	import StylePresetSaveExportModal from '../../StylePresetSaveExportModal.svelte';
+	import StylePresetSaveExportModal from '../StylePresetSaveExportModal.svelte';
 
 	let { onBack }: { onBack: () => void } = $props();
 

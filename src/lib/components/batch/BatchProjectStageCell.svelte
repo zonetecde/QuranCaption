@@ -1,10 +1,10 @@
 <script lang="ts">
 	import type { BatchProjectItem, BatchProjectTranslationState } from '$lib/classes';
-	import type { BatchMediaActivity } from '$lib/services/BatchMediaService';
+	import type { BatchMediaActivity } from '$lib/services/batch/BatchMediaService';
 	import type {
 		BatchSegmentationActivity,
 		BatchSegmentationLiveStatus
-	} from '$lib/services/BatchSegmentationService';
+	} from '$lib/services/batch/BatchSegmentationService';
 	import BatchProgressBar from './BatchProgressBar.svelte';
 	import {
 		batchMessage,

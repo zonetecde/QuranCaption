@@ -30,7 +30,7 @@ import { AnalyticsService } from '$lib/services/AnalyticsService';
 import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
 import Settings from '$lib/classes/Settings.svelte';
 import { decodeProject, encodeProject } from '$lib/editor/projectFile';
-import { BatchService } from '$lib/services/BatchService';
+import { BatchService } from '$lib/services/batch/BatchService';
 import { ProjectService } from '$lib/services/ProjectService';
 import ExportFileService from '$lib/services/ExportFileService';
 import { ExportMediaInputBuilder } from '../../../fixtures/v3/ExportMediaInputBuilder';

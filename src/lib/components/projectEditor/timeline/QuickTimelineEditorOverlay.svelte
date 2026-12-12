@@ -7,8 +7,8 @@
 	import { globalState } from '$lib/runes/main.svelte';
 	import { enterManualWordByWordEdit, exitManualWordByWordEdit } from '$lib/services/WbwHelper';
 	import { goToSubtitleClip } from '$lib/services/SubtitleNavigation';
-	import VersePicker from '../tabs/subtitlesEditor/VersePicker.svelte';
-	import WordsSelector from '../tabs/subtitlesEditor/WordsSelector.svelte';
+	import VersePicker from '../selection/VersePicker.svelte';
+	import WordsSelector from '../selection/WordsSelector.svelte';
 	import TranslationInlineStylePanel from '../tabs/translationsEditor/TranslationInlineStylePanel.svelte';
 	import ArabicText from '../tabs/translationsEditor/workspace/ArabicText.svelte';
 	import Translation from '../tabs/translationsEditor/workspace/translation/Translation.svelte';

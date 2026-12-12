@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { ProjectDetail } from '$lib/classes';
-import { parseBatchCsv, validateBatchRows } from '$lib/components/batch/batchCsv';
+import { parseBatchCsv, validateBatchRows } from '$lib/services/batch/batchCsv';
 
 describe('batch CSV parsing', () => {
 	it('parses a valid CSV and preserves row order', () => {

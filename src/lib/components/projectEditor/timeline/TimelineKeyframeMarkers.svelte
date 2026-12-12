@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { timeToPixels } from '$lib/classes/timelineGeometry';
+	import { timeToPixels } from '$lib/editor/timelineGeometry';
 	let { times, zoom, offset }: { times: number[]; zoom: number; offset: number } = $props();
 </script>
 

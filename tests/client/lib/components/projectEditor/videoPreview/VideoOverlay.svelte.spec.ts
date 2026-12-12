@@ -29,11 +29,11 @@ vi.mock('$lib/components/projectEditor/tabs/styleEditor/VerseNumber.svelte', asy
 	default: (await import('../../../../stubs/EmptyComponent.svelte')).default
 }));
 
-vi.mock('$lib/components/projectEditor/tabs/styleEditor/CustomText.svelte', async () => ({
+vi.mock('$lib/components/projectEditor/tabs/styleEditor/custom/CustomText.svelte', async () => ({
 	default: (await import('../../../../stubs/EmptyComponent.svelte')).default
 }));
 
-vi.mock('$lib/components/projectEditor/tabs/styleEditor/CustomImage.svelte', async () => ({
+vi.mock('$lib/components/projectEditor/tabs/styleEditor/custom/CustomImage.svelte', async () => ({
 	default: (await import('../../../../stubs/EmptyComponent.svelte')).default
 }));
 

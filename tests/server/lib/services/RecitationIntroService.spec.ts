@@ -33,7 +33,7 @@ import {
 	type IntroFormula
 } from '$lib/services/RecitationIntroService';
 import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-import { getTimelineClipLayout } from '$lib/components/projectEditor/timeline/track/timelineClipLayout';
+import { getTimelineClipLayout } from '$lib/core/timelineClipLayout';
 
 vi.mock('@tauri-apps/api/core', async (original) => ({
 	...(await original<typeof import('@tauri-apps/api/core')>()),

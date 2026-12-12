@@ -4,7 +4,7 @@
 	import Exporter from '$lib/classes/Exporter';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { ProjectService, parseProjectsBackup } from '$lib/services/ProjectService';
-	import { BatchService } from '$lib/services/BatchService';
+	import { BatchService } from '$lib/services/batch/BatchService';
 	import { invoke } from '@tauri-apps/api/core';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import { readTextFile } from '@tauri-apps/plugin-fs';

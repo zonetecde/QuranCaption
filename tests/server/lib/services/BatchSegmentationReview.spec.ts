@@ -4,7 +4,7 @@ import type { Project } from '$lib/classes/Project';
 import {
 	classifyBatchSegmentationStatus,
 	getBatchSegmentationReviewCounts
-} from '$lib/services/BatchSegmentationReview';
+} from '$lib/services/batch/BatchSegmentationReview';
 
 /**
  * Construit un projet minimal dont la piste de sous-titres contient les clips fournis.

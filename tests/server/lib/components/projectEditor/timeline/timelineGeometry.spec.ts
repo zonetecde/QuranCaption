@@ -4,7 +4,7 @@ import {
 	pixelsToTime,
 	timeToPixels,
 	timelineRanges
-} from '$lib/classes/timelineGeometry';
+} from '$lib/editor/timelineGeometry';
 
 describe('timeline geometry', () => {
 	it.each([76, 180])('round-trips the ruler, playhead and clips with a %i px header', (header) => {

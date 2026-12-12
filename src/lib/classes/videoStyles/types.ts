@@ -4,6 +4,19 @@ import type { StyleCategoryName, StyleName } from './styleNames.js';
 
 export type * from './styleNames.js';
 
+export type DimensionValue = {
+	width: number;
+	height: number;
+};
+
+export type FadeValue = {
+	fadeDurationMs: number;
+	videoFadeInEnabled: boolean;
+	videoFadeOutEnabled: boolean;
+	audioFadeInEnabled: boolean;
+	audioFadeOutEnabled: boolean;
+};
+
 export type StyleValueType =
 	| 'color'
 	| 'number'

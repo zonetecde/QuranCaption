@@ -21,7 +21,7 @@ import {
 	inspectBatchExportEligibility,
 	sanitizeBatchExportFileName,
 	type BatchExportEligibility
-} from '$lib/services/BatchExportService';
+} from '$lib/services/batch/BatchExportService';
 import Exporter from '$lib/classes/Exporter';
 import { Quran } from '$lib/classes/Quran';
 import ExportService from '$lib/services/ExportService';

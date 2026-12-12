@@ -5,8 +5,8 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { get } from 'svelte/store';
-	import StyleComponent from './Style.svelte';
-	import OverlayLayerControl from './controls/OverlayLayerControl.svelte';
+	import StyleComponent from '../Style.svelte';
+	import OverlayLayerControl from '../controls/OverlayLayerControl.svelte';
 	import { getVisibleCustomStyles } from './customContentStyleUtils';
 
 	type CustomContentClip = CustomTextClip | CustomImageClip;

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { touchWordSelection } from '$lib/components/projectEditor/touchWordSelection';
+	import { touchWordSelection } from '$lib/components/projectEditor/selection/touchWordSelection';
 	import { SubtitleClip, type Edition } from '$lib/classes';
 	import {
 		getInlineStyleCss,

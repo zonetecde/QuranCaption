@@ -1,6 +1,6 @@
 import { pickImageFile as pickProjectImage } from '$lib/platform/files';
 import { globalState } from '$lib/runes/main.svelte';
-import type { FadeValue } from '$lib/components/projectEditor/tabs/subtitlesEditor/modal/autoSegmentation/types';
+import type { FadeValue } from '$lib/classes/videoStyles/types';
 export { asDimensionValue, asFadeValue } from '$lib/services/StyleMutationService';
 
 /**

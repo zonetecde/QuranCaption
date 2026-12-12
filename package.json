@@ -8,7 +8,7 @@
 		"build": "vite build",
 		"preview": "vite preview",
 		"prepare": "node scripts/prepare.cjs",
-		"check": "svelte-check --tsconfig ./tsconfig.json",
+		"check": "node scripts/check-architecture.js && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-check --tsconfig ./tsconfig.json --watch",
 		"format": "prettier --write --ignore-unknown .",
 		"lint": "prettier --check --ignore-unknown . && eslint .",

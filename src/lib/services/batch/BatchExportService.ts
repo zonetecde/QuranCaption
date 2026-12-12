@@ -15,10 +15,10 @@ import Exporter, {
 	resolveProjectVideoExportRange,
 	type YouTubeChaptersChoice
 } from '$lib/classes/Exporter';
-import ExportService from './ExportService';
-import ExportFileService from './ExportFileService';
+import ExportService from '../ExportService';
+import ExportFileService from '../ExportFileService';
 import { BatchService } from './BatchService';
-import { ProjectService } from './ProjectService';
+import { ProjectService } from '../ProjectService';
 import {
 	DEFAULT_RECITATION_CUT_MARGIN_MS,
 	DEFAULT_RECITATION_MINIMUM_SILENCE_MS

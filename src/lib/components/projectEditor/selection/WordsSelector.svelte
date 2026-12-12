@@ -5,7 +5,7 @@
 		finishSubtitleEdit,
 		removeSubtitles
 	} from '$lib/services/SubtitleActions';
-	import { touchWordSelection } from '$lib/components/projectEditor/touchWordSelection';
+	import { touchWordSelection } from '$lib/components/projectEditor/selection/touchWordSelection';
 	import { ProjectEditorTabs, SubtitleClip } from '$lib/classes';
 	import { type PredefinedSubtitleClip } from '$lib/classes/Clip.svelte';
 	import { Quran } from '$lib/classes/Quran';

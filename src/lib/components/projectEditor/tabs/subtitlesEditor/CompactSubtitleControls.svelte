@@ -11,7 +11,7 @@
 		resolveManualWordByWordTargetClip
 	} from '$lib/services/WbwHelper';
 	import { movePlayhead } from '../../timeline/timelineActions';
-	import type WordsSelector from './WordsSelector.svelte';
+	import type WordsSelector from '../../selection/WordsSelector.svelte';
 
 	let {
 		words,

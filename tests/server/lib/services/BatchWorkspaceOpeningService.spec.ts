@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Batch } from '$lib/classes';
-import { openBatchWorkspace } from '$lib/services/BatchWorkspaceOpeningService';
+import { openBatchWorkspace } from '$lib/services/batch/BatchWorkspaceOpeningService';
 
 describe('openBatchWorkspace', () => {
 	it('retourne le Batch uniquement après ses deux réconciliations', async () => {

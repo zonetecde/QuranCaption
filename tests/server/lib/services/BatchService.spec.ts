@@ -41,7 +41,7 @@ import {
 } from '$lib/classes';
 import Settings from '$lib/classes/Settings.svelte';
 import { globalState } from '$lib/runes/main.svelte';
-import { BatchService } from '$lib/services/BatchService';
+import { BatchService } from '$lib/services/batch/BatchService';
 import { ProjectService, parseProjectsBackup } from '$lib/services/ProjectService';
 import { Status } from '$lib/classes/Status';
 

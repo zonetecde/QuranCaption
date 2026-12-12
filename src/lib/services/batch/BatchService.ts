@@ -8,14 +8,14 @@ import {
 	type BatchDetail,
 	type BatchProjectItem
 } from '$lib/classes';
-import type { ValidatedBatchRow } from '$lib/components/batch/batchCsv';
+import type { ValidatedBatchRow } from '$lib/services/batch/batchCsv';
 import { globalState } from '$lib/runes/main.svelte';
 import { ProjectService } from '$lib/services/ProjectService';
 import { pruneOrphanedQuaCache } from '$lib/services/QuaAudioCache';
 import { DEFAULT_PROJECT_TYPE } from '$lib/types/projectType';
 import { join } from '@tauri-apps/api/path';
 import { exists, readDir, readTextFile, remove } from '@tauri-apps/plugin-fs';
-import { runAutoSegmentationFromImportedJsonForProject } from './autoSegmentation/run-imported';
+import { runAutoSegmentationFromImportedJsonForProject } from '../autoSegmentation/run-imported';
 import {
 	classifyBatchSegmentationStatus,
 	getBatchSegmentationReviewCounts

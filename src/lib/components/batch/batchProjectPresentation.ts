@@ -6,11 +6,11 @@ import type {
 	BatchTranslationStatus
 } from '$lib/classes';
 import LL from '$lib/i18n/i18n-svelte';
-import type { BatchMediaActivity } from '$lib/services/BatchMediaService';
+import type { BatchMediaActivity } from '$lib/services/batch/BatchMediaService';
 import type {
 	BatchSegmentationActivity,
 	BatchSegmentationLiveStatus
-} from '$lib/services/BatchSegmentationService';
+} from '$lib/services/batch/BatchSegmentationService';
 import { get } from 'svelte/store';
 
 /**

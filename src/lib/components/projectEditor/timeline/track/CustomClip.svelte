@@ -3,7 +3,7 @@
 	import { CustomTextClip } from '$lib/classes/Clip.svelte';
 	import { createTimelineDrag } from '../timelineDrag';
 	const drag = createTimelineDrag();
-	import { timeToPixels, pixelsToTime } from '$lib/classes/timelineGeometry';
+	import { timeToPixels, pixelsToTime } from '$lib/editor/timelineGeometry';
 	import type { Track } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
 	import ContextMenu, { Item } from 'svelte-contextmenu';

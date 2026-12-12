@@ -20,9 +20,9 @@ import {
 	BatchSegmentationService,
 	reconcileBatchSegmentations,
 	type BatchSegmentationQueueProgress
-} from '$lib/services/BatchSegmentationService';
-import type { BatchSegmentationRunConfiguration } from '$lib/services/BatchSegmentationSettings';
-import { BatchService } from '$lib/services/BatchService';
+} from '$lib/services/batch/BatchSegmentationService';
+import type { BatchSegmentationRunConfiguration } from '$lib/services/batch/BatchSegmentationSettings';
+import { BatchService } from '$lib/services/batch/BatchService';
 import { ProjectService } from '$lib/services/ProjectService';
 
 interface Deferred<T> {

@@ -1,4 +1,4 @@
-import { timeToPixels, pixelsToTime } from '$lib/classes/timelineGeometry';
+import { timeToPixels, pixelsToTime } from '$lib/editor/timelineGeometry';
 import { invoke } from '@tauri-apps/api/core';
 
 const TIMELINE_THUMBNAIL_WIDTH_PX = 120;

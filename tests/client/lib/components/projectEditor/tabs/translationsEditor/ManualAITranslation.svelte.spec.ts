@@ -28,7 +28,7 @@ import AskIAModal from '$lib/components/projectEditor/tabs/translationsEditor/mo
 import AiBoldModal from '$lib/components/projectEditor/tabs/translationsEditor/modal/AiBoldModal.svelte';
 import AiTranslationReviewModal from '$lib/components/projectEditor/tabs/translationsEditor/modal/AiTranslationReviewModal.svelte';
 import AiWbwTranslationModal from '$lib/components/projectEditor/tabs/translationsEditor/modal/AiWbwTranslationModal.svelte';
-import AiSubtitleSplitModal from '$lib/components/projectEditor/tabs/subtitlesEditor/AiSubtitleSplitModal.svelte';
+import AiSubtitleSplitModal from '$lib/components/projectEditor/tabs/subtitlesEditor/modal/AiSubtitleSplitModal.svelte';
 import ExportVideo from '$lib/components/projectEditor/tabs/export/ExportVideo.svelte';
 import { buildAiWbwTranslationCandidates } from '$lib/services/AiWbwTranslationMappingService';
 import { buildAiSubtitleSplitCandidates } from '$lib/services/AiSubtitleSplittingService';

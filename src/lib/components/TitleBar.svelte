@@ -21,7 +21,7 @@
 	import {
 		isBatchReviewActive,
 		leaveBatchReview
-	} from '$lib/services/BatchReviewNavigationService';
+	} from '$lib/services/batch/BatchReviewNavigationService';
 	import { ProjectDetail } from '$lib/classes';
 
 	let showHelpPopover = $state(false);

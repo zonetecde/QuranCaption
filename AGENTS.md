@@ -20,9 +20,11 @@ Rules:
 - Do not run the i18n type generation command manually. It is executed by the pre-commit hook.
 - After the pre-commit hook runs the i18n generation command, assume generated i18n files are
   correct and do not inspect or double-check them unless there is a concrete error to fix.
-- When implementing a feature that mutates project state (style changes, clip edits, translations,
-  etc.), always wrap it with `ProjectHistoryManager` (`.track()`, `.begin()`/`.commit()`, or
-  `.trackAsync()`) so it supports undo/redo.
+- Use the owning ProjectSession.history for document commands. ProjectHistoryManager binds
+  synchronous editor actions to the visible session. Prepare async results separately and check
+  the session before applying them. See documentations/history.md and documentations/providers.md.
+- Keep src/lib/core independent of the UI and native APIs. Use editor/projectFile.ts at the V4
+  storage boundary. Never open legacy files for writing.
 - Before adding, moving, renaming, or changing a video style or its editor layout, read
   `documentations/style-json.md` and follow its JSON metadata, localization, dependency, undo/redo,
   and migration checklist.

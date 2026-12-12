@@ -20,7 +20,7 @@
 	import { VersionService } from '$lib/services/VersionService.svelte';
 	import { parseProjectsBackup, ProjectService } from '$lib/services/ProjectService';
 	import MigrationService from '$lib/services/MigrationService';
-	import { BatchService } from '$lib/services/BatchService';
+	import { BatchService } from '$lib/services/batch/BatchService';
 	import { AnalyticsService } from '$lib/services/AnalyticsService';
 
 	import InputWithIcon from '../misc/InputWithIcon.svelte';

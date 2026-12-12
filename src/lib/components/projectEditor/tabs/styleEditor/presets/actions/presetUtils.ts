@@ -4,7 +4,8 @@ import ExportFileService from '$lib/services/ExportFileService';
 import type { SavedVideoStylePreset } from '$lib/classes/Settings.svelte';
 import type { VideoStyleFileData } from '$lib/classes/VideoStyle.svelte';
 import type { CommunityStylePreset } from '$lib/services/StylePresetLibraryService';
-import type { DimensionValue } from '../types';
+import type { DimensionValue } from '$lib/classes/videoStyles/types';
+import { asDimensionValue } from '$lib/services/StyleMutationService';
 
 /**
  * Récupère la résolution vidéo du projet courant, ou 1920x1080 par défaut.
@@ -12,19 +13,7 @@ import type { DimensionValue } from '../types';
  * @returns {DimensionValue} Dimensions actuelles de la vidéo.
  */
 export function getCurrentResolution(): DimensionValue {
-	const value = globalState.getStyle('global', 'video-dimension')?.value;
-	if (
-		typeof value === 'object' &&
-		value !== null &&
-		'width' in value &&
-		'height' in value &&
-		typeof (value as DimensionValue).width === 'number' &&
-		typeof (value as DimensionValue).height === 'number'
-	) {
-		return value as DimensionValue;
-	}
-
-	return { width: 1920, height: 1080 };
+	return asDimensionValue(globalState.getStyle('global', 'video-dimension')?.value);
 }
 
 /**

@@ -12,7 +12,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { exists, remove } from '@tauri-apps/plugin-fs';
 import { BatchService } from './BatchService';
-import { ProjectService } from './ProjectService';
+import { ProjectService } from '../ProjectService';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { runBatchWorkerPool } from './BatchWorkerPool';

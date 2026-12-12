@@ -27,7 +27,7 @@ import {
 	getBatchDownloadType,
 	getLocalBatchMediaType,
 	isBatchMediaModeCompatible
-} from '$lib/services/BatchMediaService';
+} from '$lib/services/batch/BatchMediaService';
 
 interface Deferred<T> {
 	promise: Promise<T>;

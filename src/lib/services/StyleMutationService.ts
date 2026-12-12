@@ -7,7 +7,7 @@ import type {
 import type {
 	DimensionValue,
 	FadeValue
-} from '$lib/components/projectEditor/tabs/subtitlesEditor/modal/autoSegmentation/types';
+} from '$lib/classes/videoStyles/types';
 import { ProjectHistoryManager } from './undoRedo/ProjectHistoryManager';
 import { getRiwayahFontFamily, getRiwayahForFontFamily, isNonHafsRiwayah } from './RiwayahProvider';
 import { getTimedOverlayRanges, syncTimedOverlayLegacyRange } from './TimedOverlayRanges';

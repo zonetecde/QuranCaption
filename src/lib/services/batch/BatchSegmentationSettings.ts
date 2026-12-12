@@ -6,7 +6,7 @@ import {
 	type LocalEngineStatus,
 	type LocalSegmentationStatus,
 	type SegmentationMode
-} from './AutoSegmentation';
+} from '../AutoSegmentation';
 
 export interface BatchSegmentationRunConfiguration {
 	snapshot: Readonly<BatchSegmentationSettingsSnapshot>;

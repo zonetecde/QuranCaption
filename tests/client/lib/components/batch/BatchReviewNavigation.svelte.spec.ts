@@ -9,8 +9,8 @@ const navigationMocks = vi.hoisted(() => ({
 }));
 const modalMocks = vi.hoisted(() => ({ confirm: vi.fn(async () => true) }));
 
-vi.mock('$lib/services/BatchService', () => ({ BatchService: batchMocks }));
-vi.mock('$lib/services/BatchReviewNavigationService', () => ({
+vi.mock('$lib/services/batch/BatchService', () => ({ BatchService: batchMocks }));
+vi.mock('$lib/services/batch/BatchReviewNavigationService', () => ({
 	navigateBatchReview: navigationMocks.navigate,
 	deleteCurrentBatchReviewProject: navigationMocks.remove,
 	leaveBatchReview: navigationMocks.leave
@@ -18,7 +18,7 @@ vi.mock('$lib/services/BatchReviewNavigationService', () => ({
 vi.mock('$lib/components/modals/ModalManager', () => ({
 	default: { confirmModal: modalMocks.confirm }
 }));
-vi.mock('$lib/services/BatchSegmentationReview', () => ({
+vi.mock('$lib/services/batch/BatchSegmentationReview', () => ({
 	getBatchSegmentationReviewCounts: () => ({ pending: 1, lowConfidence: 1, coverage: 0 })
 }));
 

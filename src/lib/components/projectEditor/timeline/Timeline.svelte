@@ -2,7 +2,7 @@
 	import TimelineToolbar from './TimelineToolbar.svelte';
 	import { timelineGestures, zoomAt } from './timelineGestures';
 	import { createTimelineDrag, type TimelineTools } from './timelineDrag';
-	import { timeToPixels, pixelsToTime, timelineRanges } from '$lib/classes/timelineGeometry';
+	import { timeToPixels, pixelsToTime, timelineRanges } from '$lib/editor/timelineGeometry';
 	import { display } from '$lib/runes/display.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';

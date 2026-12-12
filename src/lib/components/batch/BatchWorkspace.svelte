@@ -18,8 +18,8 @@
 		isBatchMediaModeCompatible,
 		type BatchMediaActivity,
 		type BatchMediaQueueProgress
-	} from '$lib/services/BatchMediaService';
-	import { BatchService } from '$lib/services/BatchService';
+	} from '$lib/services/batch/BatchMediaService';
+	import { BatchService } from '$lib/services/batch/BatchService';
 	import {
 		BatchSegmentationService,
 		inspectBatchSegmentationEligibility,
@@ -27,12 +27,12 @@
 		type BatchSegmentationEligibility,
 		type BatchSegmentationLiveStatus,
 		type BatchSegmentationQueueProgress
-	} from '$lib/services/BatchSegmentationService';
+	} from '$lib/services/batch/BatchSegmentationService';
 	import {
 		buildBatchSegmentationRunConfiguration,
 		validateBatchSegmentationRuntime,
 		type BatchSegmentationRunConfiguration
-	} from '$lib/services/BatchSegmentationSettings';
+	} from '$lib/services/batch/BatchSegmentationSettings';
 	import { discordService } from '$lib/services/DiscordService';
 	import { ProjectService } from '$lib/services/ProjectService';
 	import { notifyLongTaskCompletion } from '$lib/services/UserAttentionService';
@@ -40,12 +40,12 @@
 		openBatchReviewProject,
 		openBatchTranslationReviewProject,
 		startBatchReview
-	} from '$lib/services/BatchReviewNavigationService';
+	} from '$lib/services/batch/BatchReviewNavigationService';
 	import {
 		BatchTranslationService,
 		synchronizeBatchTranslationEditorVisibility,
 		type BatchTranslationQueueProgress
-	} from '$lib/services/BatchTranslationService';
+	} from '$lib/services/batch/BatchTranslationService';
 	import {
 		QdcTranslationService,
 		type TranslationLanguageData
@@ -55,22 +55,22 @@
 	import { onMount } from 'svelte';
 	import toast from 'svelte-5-french-toast';
 	import type { SavedVideoStylePreset } from '$lib/classes/Settings.svelte';
-	import { BatchStyleService, type BatchStyleProgress } from '$lib/services/BatchStyleService';
+	import { BatchStyleService, type BatchStyleProgress } from '$lib/services/batch/BatchStyleService';
 	import {
 		BatchExportService,
 		inspectBatchExportEligibility,
 		type BatchExportEligibility,
 		type BatchExportOperation,
 		type BatchExportProgress
-	} from '$lib/services/BatchExportService';
+	} from '$lib/services/batch/BatchExportService';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import BatchProgressCard from './BatchProgressCard.svelte';
 	import BatchProjectTable from './BatchProjectTable.svelte';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 	import MigrationService from '$lib/services/MigrationService';
-	import { BatchWorkspaceWorkflow } from '$lib/services/BatchWorkspaceWorkflow.svelte';
-	import { openBatchWorkspace } from '$lib/services/BatchWorkspaceOpeningService';
+	import { BatchWorkspaceWorkflow } from '$lib/services/batch/BatchWorkspaceWorkflow.svelte';
+	import { openBatchWorkspace } from '$lib/services/batch/BatchWorkspaceOpeningService';
 	import { batchMessage, getBatchSegmentationError } from './batchProjectPresentation';
 	import {
 		AnalyticsService,

@@ -9,7 +9,7 @@ import {
 } from '$lib/classes';
 import type { SavedVideoStylePreset } from '$lib/classes/Settings.svelte';
 import { globalState } from '$lib/runes/main.svelte';
-import { BATCH_STYLE_CONCURRENCY, BatchStyleService } from '$lib/services/BatchStyleService';
+import { BATCH_STYLE_CONCURRENCY, BatchStyleService } from '$lib/services/batch/BatchStyleService';
 
 /**
  * Crée une ligne Batch minimale pour tester la queue de style.

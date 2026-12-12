@@ -1,4 +1,4 @@
-import { timeToPixels, pixelsToTime } from '$lib/classes/timelineGeometry';
+import { timeToPixels, pixelsToTime } from '$lib/editor/timelineGeometry';
 import type { CustomClip, CustomImageClip } from '$lib/classes/Clip.svelte';
 import { CustomTextClip, PredefinedSubtitleClip, SubtitleClip } from '$lib/classes';
 import type { Category, StyleName } from '$lib/classes/VideoStyle.svelte';
@@ -10,7 +10,7 @@ import {
 	type TimedOverlayRange
 } from '$lib/services/TimedOverlayRanges';
 import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-import { getTimelineClipLayout } from './timelineClipLayout';
+import { getTimelineClipLayout } from '../../../../core/timelineClipLayout';
 
 const CUSTOM_CLIP_SNAP_DISTANCE_PX = 8;
 

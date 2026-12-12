@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { touchWordSelection } from '$lib/components/projectEditor/touchWordSelection';
+	import { touchWordSelection } from '$lib/components/projectEditor/selection/touchWordSelection';
 	import {
 		ClipWithTranslation,
 		PredefinedSubtitleClip,

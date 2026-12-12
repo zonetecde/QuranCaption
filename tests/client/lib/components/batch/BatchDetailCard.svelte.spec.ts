@@ -4,7 +4,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import BatchDetailCard from '$lib/components/batch/BatchDetailCard.svelte';
 import { globalState } from '$lib/runes/main.svelte';
 import { Status } from '$lib/classes/Status';
-import { BatchService } from '$lib/services/BatchService';
+import { BatchService } from '$lib/services/batch/BatchService';
 
 describe('BatchDetailCard', () => {
 	afterEach(() => {

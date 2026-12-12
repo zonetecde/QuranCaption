@@ -29,7 +29,7 @@ const aiTrimMocks = vi.hoisted(() => ({
 	apply: vi.fn()
 }));
 
-vi.mock('$lib/services/BatchService', () => ({ BatchService: batchMocks }));
+vi.mock('$lib/services/batch/BatchService', () => ({ BatchService: batchMocks }));
 vi.mock('$lib/services/ProjectService', () => ({ ProjectService: projectMocks }));
 vi.mock('$lib/services/TranslationFetchService', () => ({
 	getProjectSubtitleClips: translationMocks.getClips,
@@ -68,7 +68,7 @@ import {
 	synchronizeBatchTranslationEditorFilters,
 	synchronizeBatchTranslationEditorVisibility,
 	type BatchTranslationQueueProgress
-} from '$lib/services/BatchTranslationService';
+} from '$lib/services/batch/BatchTranslationService';
 
 const edition = new Edition('key', 'edition', 'Author', 'English', 'ltr', '', '', '', '');
 const secondEdition = new Edition(

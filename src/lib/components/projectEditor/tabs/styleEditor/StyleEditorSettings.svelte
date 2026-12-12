@@ -11,10 +11,10 @@
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import { get } from 'svelte/store';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-	import CustomContentPanel from './CustomContentPanel.svelte';
+	import CustomContentPanel from './custom/CustomContentPanel.svelte';
 	import StyleCategoryBlock from './StyleCategoryBlock.svelte';
 	import StyleEditorHeader from './StyleEditorHeader.svelte';
-	import { getVisibleCustomStyles } from './customContentStyleUtils';
+	import { getVisibleCustomStyles } from './custom/customContentStyleUtils';
 	import { isStyleInactive } from './styleDependencies';
 	import { isGlobalClipStyleId } from '$lib/classes/videoStyles/styleRuntime';
 	import type {

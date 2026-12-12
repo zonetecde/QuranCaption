@@ -55,7 +55,7 @@ son échelle sans recréer le lecteur.
   Le sélecteur de fichiers accepte plusieurs médias. Sur Android le partage remplace
   l'ouverture du dossier. Le téléchargement YouTube et la récupération via yt-dlp
   restent réservés au desktop. Les fichiers locaux peuvent être importés sur Android.
-- `classes/timelineGeometry.ts` convertit les millisecondes en pixels CSS et calcule les
+- `editor/timelineGeometry.ts` convertit les millisecondes en pixels CSS et calcule les
   plages de visibilité. La largeur utile vient du conteneur. Les clips sont virtualisés
   avec une marge glissante et les vignettes suivent la zone affichée. La répartition des
   clips en lignes ne dépend pas du défilement.

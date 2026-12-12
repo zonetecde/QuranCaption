@@ -5,13 +5,13 @@ import { get } from 'svelte/store';
 import toast from 'svelte-5-french-toast';
 import { BatchService } from './BatchService';
 import { reconcileBatchProjectSegmentation } from './BatchSegmentationService';
-import { ProjectService } from './ProjectService';
+import { ProjectService } from '../ProjectService';
 import {
 	getProjectSubtitleClips,
 	getProjectTranslationReviewCounts
-} from './TranslationFetchService';
+} from '../TranslationFetchService';
 import type { VerseTranslation } from '$lib/classes/Translation.svelte';
-import MigrationService from './MigrationService';
+import MigrationService from '../MigrationService';
 
 export type BatchReviewDirection = 'previous' | 'next';
 

@@ -3,15 +3,15 @@
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
-	import { BatchService } from '$lib/services/BatchService';
-	import { getBatchSegmentationReviewCounts } from '$lib/services/BatchSegmentationReview';
+	import { BatchService } from '$lib/services/batch/BatchService';
+	import { getBatchSegmentationReviewCounts } from '$lib/services/batch/BatchSegmentationReview';
 	import { getProjectTranslationReviewCounts } from '$lib/services/TranslationFetchService';
 	import {
 		deleteCurrentBatchReviewProject,
 		leaveBatchReview,
 		navigateBatchReview,
 		type BatchReviewDirection
-	} from '$lib/services/BatchReviewNavigationService';
+	} from '$lib/services/batch/BatchReviewNavigationService';
 	import { get } from 'svelte/store';
 	import { onMount } from 'svelte';
 

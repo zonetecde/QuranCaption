@@ -14,9 +14,9 @@
 	import { get } from 'svelte/store';
 	import { fade } from 'svelte/transition';
 	import AutoSegmentationModal from './modal/AutoSegmentationModal.svelte';
-	import SubtitlePresetPicker from './SubtitlePresetPicker.svelte';
-	import VersePicker from './VersePicker.svelte';
-	import WordsSelector from './WordsSelector.svelte';
+	import SubtitlePresetPicker from '../../selection/SubtitlePresetPicker.svelte';
+	import VersePicker from '../../selection/VersePicker.svelte';
+	import WordsSelector from '../../selection/WordsSelector.svelte';
 
 	let {
 		showPlaybackControls = false,

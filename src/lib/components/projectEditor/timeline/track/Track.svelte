@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { timeToPixels, pixelsToTime } from '$lib/classes/timelineGeometry';
+	import { timeToPixels, pixelsToTime } from '$lib/editor/timelineGeometry';
 	import {
 		TrackType,
 		PredefinedSubtitleClip,
@@ -17,7 +17,7 @@
 	import { getTimelineCustomClipLayout, getTimelineCustomClips } from './timelineCustomClip';
 	import ContextMenu, { Item } from 'svelte-contextmenu';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { getTimelineClipLayout } from './timelineClipLayout';
+	import { getTimelineClipLayout } from '../../../../core/timelineClipLayout';
 	import { canPasteTimelineAsset, pasteTimelineAsset } from '../timelineAssetClipboard.svelte';
 
 	let {

@@ -25,7 +25,7 @@ import { encodeProject } from '$lib/editor/projectFile';
 import { VerseTranslation } from './Translation.svelte';
 import { ProjectService } from '$lib/services/ProjectService';
 import ModalManager from '$lib/components/modals/ModalManager';
-import { BatchService } from '$lib/services/BatchService';
+import { BatchService } from '$lib/services/batch/BatchService';
 import {
 	getRecitationRangesForExport,
 	mapTimeToExportRanges

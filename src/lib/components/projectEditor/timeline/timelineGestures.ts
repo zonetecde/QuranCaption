@@ -1,5 +1,5 @@
 import { tick } from 'svelte';
-import { clampTimelineZoom, pixelsToTime, timeToPixels } from '$lib/classes/timelineGeometry';
+import { clampTimelineZoom, pixelsToTime, timeToPixels } from '$lib/editor/timelineGeometry';
 import { suppressTimelineClick } from './timelineDrag';
 
 type View = { zoom: number; scrollX: number };

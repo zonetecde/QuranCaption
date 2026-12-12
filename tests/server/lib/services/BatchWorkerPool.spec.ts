@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { runBatchWorkerPool } from '$lib/services/BatchWorkerPool';
+import { runBatchWorkerPool } from '$lib/services/batch/BatchWorkerPool';
 
 describe('runBatchWorkerPool', () => {
 	it('borne la concurrence et conserve l’ordre de prise en charge', async () => {

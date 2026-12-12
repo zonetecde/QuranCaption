@@ -9,12 +9,12 @@ import {
 } from '$lib/classes';
 import { globalState } from '$lib/runes/main.svelte';
 import { BatchService } from './BatchService';
-import { ProjectService } from './ProjectService';
+import { ProjectService } from '../ProjectService';
 import {
 	fetchTranslationsFromOtherProjects,
 	getProjectSubtitleClips,
 	getProjectTranslationReviewCounts
-} from './TranslationFetchService';
+} from '../TranslationFetchService';
 import { runBatchWorkerPool } from './BatchWorkerPool';
 import type { AITranslationSettings } from '$lib/classes/Settings.svelte';
 import {
@@ -23,14 +23,14 @@ import {
 	buildAiSubtitleSplitCandidates,
 	runAiSubtitleSplitBatchStreaming,
 	validateAiSubtitleSplitBatchResult
-} from './AiSubtitleSplittingService';
+} from '../AiSubtitleSplittingService';
 import {
 	applyAdvancedTrimValidationSuccess,
 	buildAdvancedTrimBatches,
 	buildAdvancedTrimVerseCandidates,
 	runAdvancedTrimBatchStreaming,
 	validateAdvancedTrimBatchResult
-} from './AdvancedAITrimming';
+} from '../AdvancedAITrimming';
 
 export const BATCH_TRANSLATION_CONCURRENCY = 3;
 

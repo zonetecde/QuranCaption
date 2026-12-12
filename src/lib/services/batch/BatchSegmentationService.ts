@@ -5,11 +5,11 @@ import { TrackType } from '$lib/classes/enums';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { exists } from '@tauri-apps/plugin-fs';
 import { invoke } from '@tauri-apps/api/core';
-import { AutoSegmentationExecutionCoordinator } from './AutoSegmentationExecutionCoordinator';
-import { getAutoSegmentationAudioClips, type AutoSegmentationResult } from './AutoSegmentation';
-import { runAutoSegmentationForProject } from './autoSegmentation/run-segmentation';
+import { AutoSegmentationExecutionCoordinator } from '../AutoSegmentationExecutionCoordinator';
+import { getAutoSegmentationAudioClips, type AutoSegmentationResult } from '../AutoSegmentation';
+import { runAutoSegmentationForProject } from '../autoSegmentation/run-segmentation';
 import { BatchService } from './BatchService';
-import { ProjectService } from './ProjectService';
+import { ProjectService } from '../ProjectService';
 import type { BatchSegmentationRunConfiguration } from './BatchSegmentationSettings';
 import {
 	classifyBatchSegmentationStatus,

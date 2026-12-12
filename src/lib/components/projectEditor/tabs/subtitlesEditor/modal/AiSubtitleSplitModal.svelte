@@ -5,8 +5,8 @@
 	import { onDestroy, onMount } from 'svelte';
 	import toast from 'svelte-5-french-toast';
 
-	import AiMetricsGrid from '../translationsEditor/modal/shared/AiMetricsGrid.svelte';
-	import TranslationsEditorModalShell from '../translationsEditor/modal/shared/TranslationsEditorModalShell.svelte';
+	import AiMetricsGrid from '../../translationsEditor/modal/shared/AiMetricsGrid.svelte';
+	import TranslationsEditorModalShell from '../../translationsEditor/modal/shared/TranslationsEditorModalShell.svelte';
 	import type { AdvancedTrimUsage } from '$lib/services/AdvancedAITrimming';
 	import {
 		applyAiSubtitleSplitValidationSuccess,

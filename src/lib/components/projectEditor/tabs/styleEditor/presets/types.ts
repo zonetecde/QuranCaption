@@ -14,8 +14,6 @@ export type {
 
 export type ModalMode = 'save' | 'export';
 
-export type DimensionValue = { width: number; height: number };
-
 /** État réactif complet de la librairie de presets (stocké dans globalState.presetLibrary). */
 export type PresetLibraryState = {
 	libraryOpen: boolean;

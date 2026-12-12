@@ -32,12 +32,12 @@ const globalActionMocks = vi.hoisted(() => ({
 	exportRun: vi.fn()
 }));
 
-vi.mock('$lib/services/BatchService', () => ({ BatchService: serviceMocks }));
+vi.mock('$lib/services/batch/BatchService', () => ({ BatchService: serviceMocks }));
 vi.mock('$lib/services/ProjectService', () => ({ ProjectService: projectServiceMocks }));
 vi.mock('$lib/services/MigrationService', () => ({
 	default: { HydrateStyleEditorUiMetadata: vi.fn(async () => undefined) }
 }));
-vi.mock('$lib/services/BatchSegmentationService', () => ({
+vi.mock('$lib/services/batch/BatchSegmentationService', () => ({
 	BatchSegmentationService: class {
 		/**
 		 * Conserve le callback UI fourni par le workspace.
@@ -65,12 +65,12 @@ vi.mock('$lib/services/DiscordService', () => ({
 vi.mock('$lib/services/UserAttentionService', () => ({
 	notifyLongTaskCompletion: vi.fn(async () => undefined)
 }));
-vi.mock('$lib/services/BatchReviewNavigationService', () => ({
+vi.mock('$lib/services/batch/BatchReviewNavigationService', () => ({
 	openBatchReviewProject: reviewNavigationMocks.open,
 	openBatchTranslationReviewProject: reviewNavigationMocks.open,
 	startBatchReview: reviewNavigationMocks.start
 }));
-vi.mock('$lib/services/BatchTranslationService', () => ({
+vi.mock('$lib/services/batch/BatchTranslationService', () => ({
 	BatchTranslationService: class {
 		/**
 		 * Conserve le callback de traduction fourni par le workspace.
@@ -99,7 +99,7 @@ vi.mock('$lib/services/QdcTranslationService', () => ({
 vi.mock('$lib/services/TranslationFetchService', () => ({
 	getProjectSubtitleClips: vi.fn(() => [])
 }));
-vi.mock('$lib/services/BatchStyleService', () => ({
+vi.mock('$lib/services/batch/BatchStyleService', () => ({
 	BatchStyleService: class {
 		/** @param {unknown} _options Options simulées. */
 		constructor(_options: unknown) {}
@@ -110,7 +110,7 @@ vi.mock('$lib/services/BatchStyleService', () => ({
 		}
 	}
 }));
-vi.mock('$lib/services/BatchExportService', () => ({
+vi.mock('$lib/services/batch/BatchExportService', () => ({
 	BatchExportService: class {
 		/** @param {unknown} _options Options simulées. */
 		constructor(_options: unknown) {}

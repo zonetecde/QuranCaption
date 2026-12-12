@@ -42,8 +42,8 @@
 	import SurahName from '../tabs/styleEditor/SurahName.svelte';
 	import VerseNumber from '../tabs/styleEditor/VerseNumber.svelte';
 	import AyahContainer from '../tabs/styleEditor/AyahContainer.svelte';
-	import CustomText from '../tabs/styleEditor/CustomText.svelte';
-	import CustomImage from '../tabs/styleEditor/CustomImage.svelte';
+	import CustomText from '../tabs/styleEditor/custom/CustomText.svelte';
+	import CustomImage from '../tabs/styleEditor/custom/CustomImage.svelte';
 
 	import { getTimedOverlayOpacity } from '$lib/services/TimedOverlayVisibility';
 

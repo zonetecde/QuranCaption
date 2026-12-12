@@ -3,7 +3,7 @@
 	import { Batch } from '$lib/classes';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
-	import { BatchService } from '$lib/services/BatchService';
+	import { BatchService } from '$lib/services/batch/BatchService';
 	import { open, save } from '@tauri-apps/plugin-dialog';
 	import { readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
 	import { get } from 'svelte/store';
@@ -14,7 +14,7 @@
 		type BatchCsvError,
 		type BatchCsvErrorCode,
 		type ValidatedBatchRow
-	} from './batchCsv';
+	} from '../../services/batch/batchCsv';
 	import { AnalyticsService } from '$lib/services/AnalyticsService';
 
 	let batchName = $state('');

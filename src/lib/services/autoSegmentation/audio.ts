@@ -10,7 +10,7 @@ import type {
 	SegmentationMode
 } from './types';
 import { normalizeSegmentationRiwayah } from './riwayah';
-import { getTimelineClipLayout } from '$lib/components/projectEditor/timeline/track/timelineClipLayout';
+import { getTimelineClipLayout } from '$lib/core/timelineClipLayout';
 
 /**
  * Retourne le nombre de sous-pistes audio déduites des chevauchements du projet.

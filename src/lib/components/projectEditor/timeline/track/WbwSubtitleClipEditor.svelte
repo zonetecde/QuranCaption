@@ -1,6 +1,6 @@
 <script lang="ts">
 	import LL from '$lib/i18n/i18n-svelte';
-	import { timeToPixels } from '$lib/classes/timelineGeometry';
+	import { timeToPixels } from '$lib/editor/timelineGeometry';
 	import type { SubtitleClip, Track } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
 	import {

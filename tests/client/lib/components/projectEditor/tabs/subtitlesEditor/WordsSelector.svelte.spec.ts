@@ -6,7 +6,7 @@ import { tick } from 'svelte';
 import { globalState } from '$lib/runes/main.svelte';
 import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/Clip.svelte';
 import { Quran } from '$lib/classes/Quran';
-import WordsSelector from '$lib/components/projectEditor/tabs/subtitlesEditor/WordsSelector.svelte';
+import WordsSelector from '$lib/components/projectEditor/selection/WordsSelector.svelte';
 import {
 	resetSubtitlesEditorProjectFixture,
 	type TestSurahDefinition,

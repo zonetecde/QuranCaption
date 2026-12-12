@@ -9,8 +9,7 @@
 	import toast from 'svelte-5-french-toast';
 	import EditionViewer from './EditionViewer.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-	import { synchronizeBatchTranslationEditorFilters } from '$lib/services/BatchTranslationService';
+	import { synchronizeBatchTranslationEditorFilters } from '$lib/services/batch/BatchTranslationService';
 
 	const SEARCH_DEBOUNCE_MS = 250;
 
@@ -45,12 +44,10 @@
 	 */
 	async function updateTranslationFilters(mutate: () => void): Promise<void> {
 		const project = globalState.currentProject!;
-		await ProjectHistoryManager.trackAsync('update translation filters', async () => {
-			mutate();
-			if (project.detail.batchId !== null) {
-				await synchronizeBatchTranslationEditorFilters(project.detail.batchId, project);
-			}
-		});
+		mutate();
+		if (project.detail.batchId !== null) {
+			await synchronizeBatchTranslationEditorFilters(project.detail.batchId, project);
+		}
 	}
 
 	/**

@@ -5,7 +5,7 @@ import MigrationService from '$lib/services/MigrationService';
 import {
 	buildBatchSegmentationRunConfiguration,
 	validateBatchSegmentationRuntime
-} from '$lib/services/BatchSegmentationSettings';
+} from '$lib/services/batch/BatchSegmentationSettings';
 
 /**
  * Construit des réglages persistés complets pour les tests.

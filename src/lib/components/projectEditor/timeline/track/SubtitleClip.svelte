@@ -3,7 +3,7 @@
 	import { createTimelineDrag, timelineTools } from '../timelineDrag';
 	const drag = createTimelineDrag();
 	const tools = timelineTools();
-	import { timeToPixels, pixelsToTime } from '$lib/classes/timelineGeometry';
+	import { timeToPixels, pixelsToTime } from '$lib/editor/timelineGeometry';
 	import {
 		PredefinedSubtitleClip,
 		SubtitleClip,

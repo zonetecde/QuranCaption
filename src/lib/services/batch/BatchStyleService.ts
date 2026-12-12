@@ -1,7 +1,7 @@
 import type { Batch, BatchProjectItem, Project } from '$lib/classes';
 import type { SavedVideoStylePreset } from '$lib/classes/Settings.svelte';
 import { BatchService } from './BatchService';
-import { ProjectService } from './ProjectService';
+import { ProjectService } from '../ProjectService';
 import { runBatchWorkerPool } from './BatchWorkerPool';
 
 export const BATCH_STYLE_CONCURRENCY = 3;

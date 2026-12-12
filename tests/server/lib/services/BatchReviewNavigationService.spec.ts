@@ -13,12 +13,12 @@ const projectMocks = vi.hoisted(() => ({ load: vi.fn() }));
 const reviewMocks = vi.hoisted(() => ({ reconcile: vi.fn() }));
 const migrationMocks = vi.hoisted(() => ({ hydrate: vi.fn(async () => undefined) }));
 
-vi.mock('$lib/services/BatchService', () => ({ BatchService: batchMocks }));
+vi.mock('$lib/services/batch/BatchService', () => ({ BatchService: batchMocks }));
 vi.mock('$lib/services/ProjectService', () => ({ ProjectService: projectMocks }));
 vi.mock('$lib/services/MigrationService', () => ({
 	default: { HydrateStyleEditorUiMetadata: migrationMocks.hydrate }
 }));
-vi.mock('$lib/services/BatchSegmentationService', () => ({
+vi.mock('$lib/services/batch/BatchSegmentationService', () => ({
 	reconcileBatchProjectSegmentation: reviewMocks.reconcile
 }));
 vi.mock('svelte-5-french-toast', () => ({
@@ -32,7 +32,7 @@ import {
 	openBatchTranslationReviewProject,
 	startBatchReview,
 	stopBatchReview
-} from '$lib/services/BatchReviewNavigationService';
+} from '$lib/services/batch/BatchReviewNavigationService';
 import {
 	Batch,
 	ProjectEditorTabs,

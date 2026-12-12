@@ -40,7 +40,7 @@
 			/>
 			{#if preset.description}
 				<div
-					class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/40 to-transparent px-2 pb-1.5 pt-6 opacity-0 transition-opacity group-hover:opacity-100"
+					class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/40 to-transparent px-2 pb-1.5 pt-6 opacity-0 max-lg:opacity-100 [@media(any-pointer:coarse)]:opacity-100 transition-opacity group-hover:opacity-100"
 				>
 					<p class="line-clamp-2 text-[11px] leading-tight text-white/90">
 						{preset.description}

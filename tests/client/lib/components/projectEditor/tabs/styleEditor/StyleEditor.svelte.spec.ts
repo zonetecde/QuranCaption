@@ -1,3 +1,8 @@
+import { page } from '@vitest/browser/context';
+import { display } from '$lib/runes/display.svelte';
+import { loadLocale } from '$lib/i18n/i18n-util.sync';
+import { setLocale } from '$lib/i18n/i18n-svelte';
+import '../../../../../../../src/app.css';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
@@ -32,7 +37,9 @@ describe('style editor panel resizer', () => {
 		globalState.presetLibrary.libraryOpen = false;
 	});
 
-	test('uses a larger default width and bounds it while dragging', () => {
+	test('uses a larger default width and bounds it while dragging', async () => {
+		await page.viewport(1440, 900);
+		await expect.poll(() => display.compact).toBe(false);
 		const settings = new Settings();
 		globalState.settings = settings;
 		vi.spyOn(Settings, 'save').mockResolvedValue();
@@ -82,4 +89,44 @@ describe('style editor panel resizer', () => {
 			stylePanelWidths.min + 20
 		);
 	});
+});
+
+test('keeps the preview, timeline and inspector mounted from portrait to desktop and back', async () => {
+	const initial = [window.innerWidth, window.innerHeight] as const;
+	loadLocale('en');
+	setLocale('en');
+	globalState.settings = new Settings();
+	try {
+		await page.viewport(390, 844);
+		await expect.poll(() => display.compact).toBe(true);
+		const editor = render(StyleEditor);
+		const root = editor.container.querySelector<HTMLElement>('.style-editor')!;
+		root.style.height = '700px';
+		const settings = root.querySelector<HTMLElement>('.settings')!;
+		const preview = root.querySelector<HTMLElement>('.preview-area')!;
+		const timeline = root.querySelector<HTMLElement>('.timeline-area')!;
+		expect(preview.offsetHeight).toBeCloseTo(196, 0);
+		expect(settings.offsetHeight).toBeGreaterThan(300);
+		expect(timeline.inert).toBe(true);
+		await editor.getByRole('button', { name: /Timeline/ }).click();
+		expect(settings.inert).toBe(true);
+		expect(timeline.inert).toBe(false);
+		await page.viewport(844, 390);
+		await expect.poll(() => root.classList.contains('landscape')).toBe(true);
+		expect(timeline.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+			preview.getBoundingClientRect().right - 1
+		);
+		await page.viewport(1440, 900);
+		await expect.poll(() => settings.inert).toBe(false);
+		expect(timeline.inert).toBe(false);
+		await page.viewport(390, 844);
+		await expect.poll(() => settings.inert).toBe(true);
+		expect(root.querySelector('.preview-area')).toBe(preview);
+		expect(root.querySelector('.timeline-area')).toBe(timeline);
+		expect(root.querySelector('.settings')).toBe(settings);
+	} finally {
+		cleanup();
+		globalState.settings = undefined;
+		await page.viewport(...initial);
+	}
 });

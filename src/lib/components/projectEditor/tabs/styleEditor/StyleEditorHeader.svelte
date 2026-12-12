@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { display } from '$lib/runes/display.svelte';
 	import type { VisualMergeMode } from '$lib/classes/Clip.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
@@ -74,13 +75,23 @@
 	}
 </script>
 
-<header class="flex items-center gap-2 px-3 pt-3 pb-2">
-	<div class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent">
+<header class="flex items-center gap-2 px-3 pt-3 pb-2 max-lg:py-1">
+	{#if display.touchControls}
+		<button
+			type="button"
+			class="material-icons size-10 text-primary shrink-0"
+			aria-label={$LL.common.selectAll()}
+			onclick={() => globalState.getStylesState.selectAllSubtitles()}>select_all</button
+		>
+	{/if}
+	<div
+		class="flex max-lg:hidden size-9 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent"
+	>
 		<span class="material-icons-outlined text-[22px]!">auto_fix_high</span>
 	</div>
 	<div class="min-w-0">
 		<h2 class="text-base font-semibold tracking-wide text-primary">{$LL.style.styleEditor()}</h2>
-		<p class="truncate text-[11px] text-secondary">{$LL.editor.chooseTarget()}</p>
+		<p class="truncate max-lg:hidden text-[11px] text-secondary">{$LL.editor.chooseTarget()}</p>
 	</div>
 	<button
 		type="button"
@@ -93,8 +104,10 @@
 	</button>
 </header>
 
-<div class="space-y-2.5 border-b border-color bg-[var(--bg-primary)]/45 px-3 pb-3">
-	<div data-tour-id="style-subtabs" class="grid grid-cols-3 gap-1.5">
+<div
+	class="space-y-2.5 max-lg:space-y-1.5 border-b border-color bg-[var(--bg-primary)]/45 px-3 pb-3"
+>
+	<div data-tour-id="style-subtabs" class="grid grid-cols-3 gap-1.5 max-lg:[&>button]:min-h-10">
 		{#each ['global', 'arabic', 'translation'] as selection (selection)}
 			<button
 				type="button"
@@ -262,7 +275,7 @@
 		</div>
 	{:else}
 		<!-- <div
-			class="flex items-start gap-2 rounded-lg border border-sky-400/25 bg-sky-500/7 px-2.5 py-1.5 text-[var(--text-primary)]"
+			class="flex max-lg:hidden items-start gap-2 rounded-lg border border-sky-400/25 bg-sky-500/7 px-2.5 py-1.5 text-[var(--text-primary)]"
 		>
 			<span class="material-icons-outlined mt-0.5 text-sm">info</span>
 			<p class="text-[11px] leading-relaxed">{$LL.editor.clickToSelect()}</p>
@@ -364,7 +377,24 @@
 		border-color: var(--accent-primary);
 		color: var(--text-primary);
 	}
-	@media (max-width: 420px), (max-height: 760px) {
+	@media (width < 64rem) {
+		.style-panel-tabs {
+			display: flex;
+			overflow-x: auto;
+			scrollbar-width: thin;
+		}
+		.style-panel-tab {
+			min-height: 2.5rem;
+			width: auto;
+			flex-shrink: 0;
+			white-space: nowrap;
+		}
+		.style-target-tab {
+			padding-inline: 0.2rem;
+			font-size: 0.72rem;
+		}
+	}
+	@media (width < 23rem), (width >= 64rem) and (height <= 760px) {
 		.style-target-tab span:last-child {
 			display: none;
 		}

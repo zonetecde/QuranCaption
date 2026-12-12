@@ -14,7 +14,7 @@
 	);
 </script>
 
-<div class="flex items-center gap-3 border-b border-color px-4 py-3">
+<div class="flex flex-wrap items-center gap-3 max-lg:gap-1 border-b border-color px-4 py-3">
 	<button
 		class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-secondary transition-colors hover:bg-primary hover:text-primary"
 		type="button"
@@ -32,7 +32,7 @@
 		</p>
 	</div>
 	{#if !publishMode}
-		<div class="flex shrink-0 items-center gap-2 whitespace-nowrap">
+		<div class="flex flex-wrap items-center gap-2 max-lg:gap-1 max-lg:w-full max-lg:[&>button]:flex-1 max-lg:[&>button]:px-2 max-lg:[&>button]:text-xs">
 			<button
 				class="btn-accent flex h-9 items-center gap-2 px-3 text-sm font-medium"
 				type="button"

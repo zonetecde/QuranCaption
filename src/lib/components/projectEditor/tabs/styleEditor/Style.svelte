@@ -154,7 +154,7 @@
 	 */
 	function showStyleTooltip(anchor: HTMLElement): void {
 		if (!styleTooltip) return;
-		styleTooltip.showPopover();
+		if (!styleTooltip.matches(':popover-open')) styleTooltip.showPopover();
 		const anchorRect = anchor.getBoundingClientRect();
 		const tooltipRect = styleTooltip.getBoundingClientRect();
 		const gap = 8;
@@ -693,19 +693,25 @@
 						(showControl ? 'text-[18px]!' : 'text-[20px]!')}>{style.icon}</span
 				>
 				<span class="text-sm text-primary font-medium">{getStyleName(style.id, get(LL))}</span>
-				<span
+				<button
+					type="button"
 					class="style-info-trigger"
-					tabindex="0"
+					onclick={(event) => {
+						event.stopPropagation();
+						showStyleTooltip(event.currentTarget);
+					}}
 					aria-label={getStyleDescription(descriptionId ?? style.id, get(LL))}
-					onmouseenter={(event) => showStyleTooltip(event.currentTarget)}
-					onmouseleave={hideStyleTooltip}
+					onpointerenter={(event) => {
+						if (event.pointerType === 'mouse') showStyleTooltip(event.currentTarget);
+					}}
+					onpointerleave={(event) => {
+						if (event.pointerType === 'mouse') hideStyleTooltip();
+					}}
 					onfocus={(event) => showStyleTooltip(event.currentTarget)}
 					onblur={hideStyleTooltip}
 				>
-					<span class="material-icons-outlined translate-x-14 translate-y-0.25 opacity-60"
-						>info_outline</span
-					>
-				</span>
+					<span class="material-icons-outlined opacity-60">info_outline</span>
+				</button>
 				<div
 					bind:this={styleTooltip}
 					popover="manual"
@@ -940,6 +946,16 @@
 		transition: color 150ms;
 	}
 
+	@media (width < 64rem), (any-pointer: coarse) {
+		.style-info-trigger {
+			flex-basis: 2rem;
+			width: 2rem;
+			height: 2.25rem;
+		}
+		.style-info-trigger .material-icons-outlined {
+			font-size: 18px;
+		}
+	}
 	.style-info-trigger:hover {
 		color: var(--accent-primary);
 	}

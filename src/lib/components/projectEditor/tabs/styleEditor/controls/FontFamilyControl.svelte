@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { display } from '$lib/runes/display.svelte';
+	import { androidBackButton } from '$lib/platform/android/back';
 	import { withSelectedFile } from '$lib/platform/files';
 	import { invoke } from '@tauri-apps/api/core';
 	import { open } from '@tauri-apps/plugin-dialog';
@@ -142,7 +144,7 @@
 		searchQuery = '';
 		if (!isOpen) return;
 		await tick();
-		searchInput?.focus();
+		if (!display.touchControls) searchInput?.focus();
 	}
 
 	/**
@@ -229,7 +231,8 @@
 
 	{#if isOpen}
 		<div
-			class="absolute inset-x-0 top-full z-100 mt-1 overflow-hidden rounded-xl border border-color bg-[var(--bg-primary)] shadow-xl"
+			use:androidBackButton={closePanel}
+			class="absolute max-lg:static inset-x-0 top-full z-100 mt-1 overflow-hidden rounded-xl border border-color bg-[var(--bg-primary)] shadow-xl"
 		>
 			<div class="border-b border-color p-2">
 				<div class="relative">

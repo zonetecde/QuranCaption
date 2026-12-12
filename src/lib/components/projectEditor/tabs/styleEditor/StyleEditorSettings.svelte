@@ -1,7 +1,8 @@
 <script lang="ts">
+	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import PresetLibrary from './presets/components/PresetLibrary.svelte';
 	import { CustomTextClip, PredefinedSubtitleClip } from '$lib/classes';
 	import { ClipWithTranslation } from '$lib/classes/Clip.svelte';
@@ -35,15 +36,31 @@
 
 	let {
 		presetLibraryOpen,
+		revealSettings,
 		openPresetLibrary,
 		closePresetLibrary
 	}: {
 		presetLibraryOpen: boolean;
+		revealSettings?: () => void;
 		openPresetLibrary: () => void;
 		closePresetLibrary: () => void;
 	} = $props();
 
-	let stylesContainer: HTMLDivElement | undefined = $state();
+	let desktopContainer: HTMLDivElement | undefined = $state();
+	let compactContainer: HTMLDivElement | undefined = $state();
+	const stylesContainer = $derived(display.compact ? compactContainer : desktopContainer);
+
+	/** Mémorise le défilement du panneau actif uniquement. @param {Event} event Défilement. @returns {void} */
+	function rememberPosition(event: Event): void {
+		if (stylesContainer && event.currentTarget === stylesContainer)
+			globalState.getStylesState.scrollPosition = stylesContainer.scrollTop;
+	}
+
+	$effect(() => {
+		const container = stylesContainer;
+		if (container) container.scrollTop = untrack(() => globalState.getStylesState.scrollPosition);
+	});
+
 	let styleGuideCopy = $derived(
 		$LL.editor as unknown as {
 			styleGuideTitle: () => string;
@@ -77,9 +94,6 @@
 		await ProjectHistoryManager.ignoreAsync(() =>
 			globalState.getVideoStyle.ensureStylesSchemaUpToDate()
 		);
-
-		stylesContainer!.scrollTop =
-			globalState.currentProject!.projectEditorState.stylesEditor.scrollPosition;
 
 		// S'il manque des styles à une traduction, on les ajoute.
 		for (const translation of globalState.getProjectTranslation.addedTranslationEditions) {
@@ -919,6 +933,7 @@
 	$effect(() => {
 		const categoryId = globalState.getStylesState.scrollAndHighlight;
 		if (!categoryId) return;
+		revealSettings?.();
 
 		const panel = stylePanels().find((candidate) => candidate.categoryIds.includes(categoryId));
 		globalState.getStylesState.currentPanel = panel?.id ?? stylePanels()[0]?.id ?? '';
@@ -941,132 +956,146 @@
 </script>
 
 <div
-	class="bg-secondary h-full border border-color mx-0.5 rounded-xl relative flex flex-col shadow"
+	class="bg-secondary h-full min-h-0 border border-color mx-0.5 rounded-xl relative flex flex-col shadow"
 >
 	{#if presetLibraryOpen}
 		<PresetLibrary onBack={closePresetLibrary} />
 	{:else}
-		<StyleEditorHeader panels={stylePanels()} {openPresetLibrary} {getPanelLabel} {selectPanel} />
 		<div
-			class="style-settings-scroll flex-1 min-h-0 overflow-y-auto px-3 py-3"
-			bind:this={stylesContainer}
-			onscroll={() => {
-				globalState.currentProject!.projectEditorState.stylesEditor.scrollPosition =
-					stylesContainer?.scrollTop || 0;
-			}}
-		>
-			{#if globalState.settings?.persistentUiState.showFirstVideoGuide !== false && !globalState.currentProject!.projectEditorState.styleGuideDismissed}
-				<section class="style-start-guide">
-					<div class="style-guide-icon" aria-hidden="true">
-						<span class="material-icons-outlined">style</span>
-					</div>
-					<div class="min-w-0 flex-1">
-						<h2>{styleGuideCopy.styleGuideTitle()}</h2>
-						<p>{styleGuideCopy.styleGuideDescription()}</p>
-						<div class="style-guide-actions">
-							<button type="button" class="btn-accent" onclick={openPresetLibrary}>
-								<span class="material-icons-outlined">dashboard_customize</span
-								>{$LL.editor.presetsLabel()}
-							</button>
-							<button type="button" class="btn" onclick={dismissStyleGuide}
-								>{styleGuideCopy.customizeStyles()}</button
-							>
+			class="settings-content" bind:this={compactContainer} onscroll={rememberPosition}>
+			<StyleEditorHeader panels={stylePanels()} {openPresetLibrary} {getPanelLabel} {selectPanel} />
+			<div
+				class="style-settings-scroll flex-1 min-h-0 overflow-y-auto px-3 py-3 max-lg:px-2"
+				bind:this={desktopContainer}
+				onscroll={rememberPosition}
+			>
+				{#if globalState.settings?.persistentUiState.showFirstVideoGuide !== false && !globalState.currentProject!.projectEditorState.styleGuideDismissed}
+					<section class="style-start-guide">
+						<div class="style-guide-icon" aria-hidden="true">
+							<span class="material-icons-outlined">style</span>
 						</div>
-					</div>
-					<button
-						type="button"
-						class="style-guide-close"
-						aria-label={$LL.common.close()}
-						onclick={dismissStyleGuide}
-					>
-						<span class="material-icons">close</span>
-					</button>
-				</section>
-			{/if}
-			{#if globalState.getStylesState.getCurrentSelection() === 'global' && globalState.getStylesState.selectedSubtitles.length > 0}
-				<div class="style-empty-state border-amber-400/40 bg-amber-500/10 text-amber-100">
-					<span class="material-icons-outlined text-xl">info</span>
-					<p>{$LL.editor.cannotEditGlobalWithSelection()}</p>
-				</div>
-			{:else if globalState.getStylesState.currentSelection === 'translation' && globalState.getProjectTranslation.addedTranslationEditions.length === 0}
-				<div class="style-empty-state">
-					<span class="material-icons-outlined text-xl">translate</span>
-					<p>{$LL.editor.noTranslationsYet()}</p>
-				</div>
-			{:else if styleSearchQuery() !== '' && visiblePanels().length === 0}
-				<div class="style-empty-state">
-					<span class="material-icons-outlined text-xl">search_off</span>
-					<p>{getStyleUiCopy('noMatchingStyles')}</p>
-					<button type="button" class="btn mt-2 px-3 py-1.5 text-xs" onclick={clearSearch}>
-						{$LL.editor.clearSearch()}
-					</button>
-				</div>
-			{:else}
-				{#each visiblePanels() as panel (panel.id)}
-					<div
-						id={'style-panel-' + panel.id}
-						class="style-panel-content"
-						aria-label={getPanelLabel(panel)}
-					>
-						{#if styleSearchQuery() !== '' && panel.customContent}
-							<div class="style-panel-result-heading">
-								<span class="material-icons-outlined text-accent text-[18px]!">{panel.icon}</span>
-								<h3>{getPanelLabel(panel)}</h3>
+						<div class="min-w-0 flex-1">
+							<h2>{styleGuideCopy.styleGuideTitle()}</h2>
+							<p>{styleGuideCopy.styleGuideDescription()}</p>
+							<div class="style-guide-actions">
+								<button type="button" class="btn-accent" onclick={openPresetLibrary}>
+									<span class="material-icons-outlined">dashboard_customize</span
+									>{$LL.editor.presetsLabel()}
+								</button>
+								<button type="button" class="btn" onclick={dismissStyleGuide}
+									>{styleGuideCopy.customizeStyles()}</button
+								>
 							</div>
-						{/if}
-
-						{#if panel.customContent}
-							<CustomContentPanel />
-						{:else}
-							{#if panel.categoryNavigation && styleSearchQuery() === ''}
-								<div class="style-category-tabs" aria-label={getPanelLabel(panel)}>
-									{#each getPanelCategories(panel) as category (category.id)}
-										{@const categoryLabel = getStyleName(category.id, get(LL))}
-										<button
-											type="button"
-											aria-pressed={getActivePanelCategoryId(panel) === category.id}
-											class:style-category-tab-active={getActivePanelCategoryId(panel) ===
-												category.id}
-											class="style-category-tab"
-											onclick={() => selectPanelCategory(panel.id, category.id)}
-										>
-											<span class="material-icons-outlined text-[16px]!">{category.icon}</span>
-											<span>{categoryLabel}</span>
-										</button>
-									{/each}
+						</div>
+						<button
+							type="button"
+							class="style-guide-close"
+							aria-label={$LL.common.close()}
+							onclick={dismissStyleGuide}
+						>
+							<span class="material-icons">close</span>
+						</button>
+					</section>
+				{/if}
+				{#if globalState.getStylesState.getCurrentSelection() === 'global' && globalState.getStylesState.selectedSubtitles.length > 0}
+					<div class="style-empty-state border-amber-400/40 bg-amber-500/10 text-amber-100">
+						<span class="material-icons-outlined text-xl">info</span>
+						<p>{$LL.editor.cannotEditGlobalWithSelection()}</p>
+					</div>
+				{:else if globalState.getStylesState.currentSelection === 'translation' && globalState.getProjectTranslation.addedTranslationEditions.length === 0}
+					<div class="style-empty-state">
+						<span class="material-icons-outlined text-xl">translate</span>
+						<p>{$LL.editor.noTranslationsYet()}</p>
+					</div>
+				{:else if styleSearchQuery() !== '' && visiblePanels().length === 0}
+					<div class="style-empty-state">
+						<span class="material-icons-outlined text-xl">search_off</span>
+						<p>{getStyleUiCopy('noMatchingStyles')}</p>
+						<button type="button" class="btn mt-2 px-3 py-1.5 text-xs" onclick={clearSearch}>
+							{$LL.editor.clearSearch()}
+						</button>
+					</div>
+				{:else}
+					{#each visiblePanels() as panel (panel.id)}
+						<div
+							id={'style-panel-' + panel.id}
+							class="style-panel-content"
+							aria-label={getPanelLabel(panel)}
+						>
+							{#if styleSearchQuery() !== '' && panel.customContent}
+								<div class="style-panel-result-heading">
+									<span class="material-icons-outlined text-accent text-[18px]!">{panel.icon}</span>
+									<h3>{getPanelLabel(panel)}</h3>
 								</div>
 							{/if}
 
-							{#each getVisiblePanelCategories(panel) as category (category.id)}
-								{@const visibleStyles = getVisibleStyles(category)}
-								{@const styleGroups = getStyleControlGroups(category, visibleStyles)}
-								{@const headerStyle = getCategoryHeaderStyle(category)}
-								{#if visibleStyles.length > 0 || (headerStyle && (styleSearchQuery() === '' || matchesStyleSearch(headerStyle, category))) || category.id === 'word-by-word-highlight'}
-									<StyleCategoryBlock
-										{category}
-										{visibleStyles}
-										{styleGroups}
-										{headerStyle}
-										target={currentStyleTarget()}
-										searchActive={styleSearchQuery() !== ''}
-										mushafFontLocked={isMushafFontLocked()}
-										backgroundRequiresMaxHeight={category.id === 'background' &&
-											isBackgroundMaxHeightMissing()}
-										wordByWordHint={getWordByWordHintTarget()}
-										{isStyleDisabled}
-										{getStyleUiCopy}
-									/>
+							{#if panel.customContent}
+								<CustomContentPanel />
+							{:else}
+								{#if panel.categoryNavigation && styleSearchQuery() === ''}
+									<div class="style-category-tabs" aria-label={getPanelLabel(panel)}>
+										{#each getPanelCategories(panel) as category (category.id)}
+											{@const categoryLabel = getStyleName(category.id, get(LL))}
+											<button
+												type="button"
+												aria-pressed={getActivePanelCategoryId(panel) === category.id}
+												class:style-category-tab-active={getActivePanelCategoryId(panel) ===
+													category.id}
+												class="style-category-tab"
+												onclick={() => selectPanelCategory(panel.id, category.id)}
+											>
+												<span class="material-icons-outlined text-[16px]!">{category.icon}</span>
+												<span>{categoryLabel}</span>
+											</button>
+										{/each}
+									</div>
 								{/if}
-							{/each}
-						{/if}
-					</div>
-				{/each}
-			{/if}
+
+								{#each getVisiblePanelCategories(panel) as category (category.id)}
+									{@const visibleStyles = getVisibleStyles(category)}
+									{@const styleGroups = getStyleControlGroups(category, visibleStyles)}
+									{@const headerStyle = getCategoryHeaderStyle(category)}
+									{#if visibleStyles.length > 0 || (headerStyle && (styleSearchQuery() === '' || matchesStyleSearch(headerStyle, category))) || category.id === 'word-by-word-highlight'}
+										<StyleCategoryBlock
+											{category}
+											{visibleStyles}
+											{styleGroups}
+											{headerStyle}
+											target={currentStyleTarget()}
+											searchActive={styleSearchQuery() !== ''}
+											mushafFontLocked={isMushafFontLocked()}
+											backgroundRequiresMaxHeight={category.id === 'background' &&
+												isBackgroundMaxHeightMissing()}
+											wordByWordHint={getWordByWordHintTarget()}
+											{isStyleDisabled}
+											{getStyleUiCopy}
+										/>
+									{/if}
+								{/each}
+							{/if}
+						</div>
+					{/each}
+				{/if}
+			</div>
 		</div>
 	{/if}
 </div>
 
 <style>
+	.settings-content {
+		display: contents;
+	}
+	@media (width < 64rem) {
+		.settings-content {
+			display: block;
+			overflow-y: auto;
+			min-height: 0;
+		}
+		.style-settings-scroll {
+			overflow: visible;
+		}
+	}
+
 	.style-panel-content {
 		display: flex;
 		flex-direction: column;

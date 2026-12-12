@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { androidBackButton } from '$lib/platform/android/back';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { onMount } from 'svelte';
 	import { slide } from 'svelte/transition';
@@ -87,6 +88,9 @@
 </script>
 
 <div
+	use:androidBackButton={() => {
+		if (!isBusy) close();
+	}}
 	class="w-[520px] max-w-[92vw] overflow-hidden rounded-2xl border border-color bg-secondary shadow-2xl shadow-black/60"
 	transition:slide={{ duration: 180 }}
 	role="dialog"
@@ -100,7 +104,9 @@
 				<span class="material-icons-outlined text-lg text-accent-primary">style</span>
 			</div>
 			<div class="min-w-0">
-				<h2 class="truncate text-base font-semibold text-primary">{$LL.style.stylePresetModal()}</h2>
+				<h2 class="truncate text-base font-semibold text-primary">
+					{$LL.style.stylePresetModal()}
+				</h2>
 				<p class="text-xs text-secondary">
 					{mode === 'save' ? $LL.style.saveCurrentStyles() : $LL.style.exportCurrentStyles()}
 				</p>
@@ -132,13 +138,17 @@
 
 		<div class="space-y-2">
 			<div class="flex items-center justify-between gap-3">
-				<span class="text-xs font-medium uppercase text-thirdly">{$LL.style.customClipsLabel()}</span>
+				<span class="text-xs font-medium uppercase text-thirdly"
+					>{$LL.style.customClipsLabel()}</span
+				>
 				<span class="text-[11px] text-thirdly">{includedClipIds.size}/{customClips().length}</span>
 			</div>
 
 			<div class="max-h-48 overflow-y-auto rounded-lg border border-color bg-primary/40 p-2">
 				{#if customClips().length === 0}
-					<div class="px-2 py-5 text-center text-xs text-thirdly">{$LL.style.noCustomClipsInProject()}</div>
+					<div class="px-2 py-5 text-center text-xs text-thirdly">
+						{$LL.style.noCustomClipsInProject()}
+					</div>
 				{:else}
 					<div class="space-y-1">
 						{#each customClips() as customClip (customClip.id)}
@@ -162,12 +172,14 @@
 		</div>
 	</div>
 
-	<div class="flex items-center justify-between gap-3 border-t border-color bg-primary px-5 py-4">
+	<div
+		class="flex items-center justify-between gap-3 border-t border-color bg-primary px-5 py-4 max-lg:flex-wrap max-lg:px-2 max-lg:py-2"
+	>
 		<button class="btn px-4 py-2 text-sm" type="button" onclick={close} disabled={isBusy}>
 			{$LL.common.cancel()}
 		</button>
 
-		<div class="flex items-center gap-2">
+		<div class="flex max-lg:flex-wrap items-center gap-2">
 			<button
 				class="btn px-4 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50"
 				type="button"
@@ -182,7 +194,11 @@
 				onclick={() => submit(mode)}
 				disabled={!canSubmit()}
 			>
-				{isBusy ? $LL.common.processing() : (primaryLabel() === 'save' ? $LL.style.savePresetAction() : $LL.style.exportJsonAction())}
+				{isBusy
+					? $LL.common.processing()
+					: primaryLabel() === 'save'
+						? $LL.style.savePresetAction()
+						: $LL.style.exportJsonAction()}
 			</button>
 		</div>
 	</div>

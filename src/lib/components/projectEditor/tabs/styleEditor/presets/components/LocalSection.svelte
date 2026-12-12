@@ -95,7 +95,7 @@
 							</span>
 						</button>
 						<button
-							class="flex h-6 w-6 shrink-0 items-center justify-center rounded text-thirdly opacity-70 transition-colors hover:bg-red-500/15 hover:text-red-400 group-hover:opacity-100"
+							class="flex h-6 w-6 max-lg:size-10 shrink-0 items-center justify-center rounded text-thirdly opacity-70 transition-colors hover:bg-red-500/15 hover:text-red-400 group-hover:opacity-100"
 							type="button"
 							title={$LL.style.deletePresetTitle()}
 							onclick={() => deletePreset(preset)}

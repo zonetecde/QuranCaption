@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { androidBackButton } from '$lib/platform/android/back';
+	import { closePublishForm } from '../actions/publishActions';
 	import { onDestroy, onMount } from 'svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { loadCommunity, loadPopularTags } from '../actions/communityActions';
@@ -44,7 +46,10 @@
 	}
 </script>
 
-<div class="flex h-full min-h-0 flex-col">
+<div
+	class="flex h-full min-h-0 flex-col"
+	use:androidBackButton={() => (publishMode ? closePublishForm() : onBack())}
+>
 	<PresetHeader {onBack} />
 
 	{#if publishMode}

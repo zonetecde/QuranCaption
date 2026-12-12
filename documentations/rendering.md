@@ -34,8 +34,8 @@ historiques. Aucun checkout secondaire n'est nécessaire pour compiler.
   selon `display.mode`. `platform/android/back.ts` traite le retour système par ordre
   d'ouverture des panneaux. Redimensionner la fenêtre ne détruit ni la modale ni son
   formulaire. La hauteur visible du clavier est partagée avec les modales hors de la page.
-- Le Video Editor et le Subtitles Editor partagent la timeline et le lecteur.
-  Les éditeurs de traduction et de styles restent à adapter. Voir [Export vidéo](video-export.md) pour le coordinateur Android.
+- Les éditeurs vidéo, sous-titres et styles partagent la timeline et le lecteur.
+  Les traductions utilisent le même lecteur pour écouter un passage. Voir [Export vidéo](video-export.md) pour le coordinateur Android.
 
 ## Video Editor et timeline
 
@@ -117,6 +117,36 @@ desktop. Le clavier utilise la hauteur visible de la WebView pour les feuilles e
   soit la taille de la fenêtre. Sur Android, l'assistant propose le service distant et
   l'import JSON par sélection de fichier ou collage. Une demande explicite de traitement
   local échoue avant tout envoi. Un ancien réglage local ne déclenche aucune installation.
+
+## Traductions et mise en forme mot à mot
+
+`TranslationsEditor` garde un espace de lecture et deux panneaux montés. Sous `lg`,
+la barre donne accès aux éditions et filtres, à l'ajout, à la taille du texte et aux
+styles. Le volet des styles se fixe à partir de `2xl`. La taille de lecture est
+locale à l'interface et n'affecte ni le projet ni le rendu. Le lecteur audio reste
+mesurable même masqué pour ne pas déclencher l'arrêt de `NativePreview`.
+
+Les cartes conservent leurs clés lors de la pagination. Les mots arabes et traduits
+partagent `touchWordSelection` avec l'éditeur rapide. La saisie libre et la sélection
+des mots utilisent les mêmes transactions à la souris et au doigt. L'option pour
+ignorer les projets QC1 reprend le filtre de récupération Ctrl/Cmd.
+
+## Éditeur de styles
+
+Le mode étendu garde le panneau redimensionnable, la prévisualisation et la timeline.
+En mode compact, l'aperçu reste en haut en portrait ou sur le côté en paysage. La
+préférence `stylePreviewHeight` règle la part verticale sans modifier les proportions
+desktop. Les boutons Style et Timeline partagent l'emplacement restant. Le panneau
+inactif reste monté, mesurable et inerte afin de conserver la virtualisation, le
+curseur, le zoom, les sélections et les champs. Un double appui sur une décoration
+révèle les réglages de la cible. Les commandes de sélection remplacent Ctrl/Cmd+A
+au doigt.
+
+Les cibles, catégories, dépendances et contrôles sont toujours générés depuis les
+[mêmes définitions de style](style-json.md). Le défilement compact inclut la recherche
+et les catégories afin de laisser l'espace nécessaire aux réglages avec le clavier.
+La liste de polices ne force pas l'ouverture du clavier tactile. Une interruption
+du geste sur un curseur termine la transaction d'historique en cours.
 
 ## Du projet aux pixels
 
@@ -232,16 +262,3 @@ dispose pas des commandes natives V4 dans `src-tauri/src/lib.rs` et `src-tauri/s
 Pour retrouver le comportement historique des composants Svelte de V3, consulter
 `git show 57963379:documentations/rendering.md`. Les validations déjà effectuées et les
 diagnostics des appareils sont regroupés dans [Export et vérifications](video-export.md).
-
-### Traductions et mise en forme mot à mot
-
-`TranslationsEditor` garde un espace de lecture et deux panneaux montés. Sous `lg`,
-la barre donne accès aux éditions et filtres, à l'ajout, à la taille du texte et aux
-styles. Le volet des styles se fixe à partir de `2xl`. La taille de lecture est
-locale à l'interface et n'affecte ni le projet ni le rendu. Le lecteur audio reste
-mesurable même masqué pour ne pas déclencher l'arrêt de `NativePreview`.
-
-Les cartes conservent leurs clés lors de la pagination. Les mots arabes et traduits
-partagent `touchWordSelection` avec l'éditeur rapide. La saisie libre et la sélection
-des mots utilisent les mêmes transactions à la souris et au doigt. L'option pour
-ignorer les projets QC1 reprend le filtre de récupération Ctrl/Cmd.

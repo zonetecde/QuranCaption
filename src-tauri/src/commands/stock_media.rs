@@ -3,8 +3,12 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::Manager;
 
+#[cfg(desktop)]
 use crate::binaries;
+#[cfg(desktop)]
 use crate::utils::process::configure_command_no_window;
+#[cfg(target_os = "android")]
+use tokio::io::AsyncWriteExt;
 
 const USER_AGENT_VALUE: &str = "QuranCaption/3";
 
@@ -386,8 +390,7 @@ fn pinterest_media_url(media: &Value, video: bool) -> Option<&str> {
     let host = parsed.host_str()?;
     let extension = parsed.path().rsplit_once('.')?.1.to_ascii_lowercase();
     let supported = if video {
-        matches!(host, "v.pinimg.com" | "v1.pinimg.com")
-            && matches!(extension.as_str(), "mp4" | "m3u8")
+        is_pinterest_video_cdn(&parsed) && matches!(extension.as_str(), "mp4" | "m3u8")
     } else {
         host == "i.pinimg.com"
             && matches!(extension.as_str(), "jpg" | "jpeg" | "png" | "webp" | "gif")
@@ -398,6 +401,17 @@ fn pinterest_media_url(media: &Value, video: bool) -> Option<&str> {
         && parsed.password().is_none()
         && supported)
         .then_some(url)
+}
+
+/// Vérifie l'origine des playlists et des médias vidéo Pinterest.
+/// @param url URL à vérifier.
+/// @returns Vrai pour une URL HTTPS du CDN vidéo Pinterest.
+fn is_pinterest_video_cdn(url: &reqwest::Url) -> bool {
+    url.scheme() == "https"
+        && matches!(url.host_str(), Some("v.pinimg.com" | "v1.pinimg.com"))
+        && url.port().is_none()
+        && url.username().is_empty()
+        && url.password().is_none()
 }
 
 /// Accepte les identifiants numeriques et opaques utilises dans les liens et noms de fichier.
@@ -490,7 +504,139 @@ fn pinterest_hls(url: &str) -> bool {
     })
 }
 
+/// Réécrit une playlist locale en conservant la meilleure variante et les pistes associées.
+/// @param playlist Contenu de la playlist Pinterest.
+/// @param localize Résout une référence distante vers un nom de fichier local.
+/// @returns Playlist avec des chemins locaux et des plages d'octets intactes.
+#[cfg(any(target_os = "android", test))]
+fn rewrite_pinterest_playlist(
+    playlist: &str,
+    mut localize: impl FnMut(&str) -> Result<String, String>,
+) -> Result<String, String> {
+    const VARIANT: &str = "#EXT-X-STREAM-INF:";
+    let lines: Vec<_> = playlist.lines().map(str::trim).collect();
+    if lines.first() != Some(&"#EXTM3U") {
+        return Err("Pinterest: invalid HLS playlist".into());
+    }
+    let best_variant = lines
+        .iter()
+        .enumerate()
+        .filter_map(|(index, line)| {
+            let attributes = line.strip_prefix(VARIANT)?;
+            let bandwidth = attributes
+                .split(',')
+                .find_map(|attribute| attribute.strip_prefix("BANDWIDTH="))
+                .and_then(|value| value.parse::<u64>().ok())
+                .unwrap_or(0);
+            Some((index, bandwidth))
+        })
+        .max_by_key(|&(_, bandwidth)| bandwidth)
+        .map(|(index, _)| index);
+    let mut output = String::new();
+    for (index, &line) in lines.iter().enumerate() {
+        if best_variant.is_some_and(|best| {
+            (line.starts_with(VARIANT) && index != best)
+                || (index > 0 && lines[index - 1].starts_with(VARIANT) && index != best + 1)
+        }) {
+            continue;
+        }
+        if let Some((prefix, attribute)) = line
+            .starts_with('#')
+            .then(|| line.split_once("URI=\""))
+            .flatten()
+        {
+            let (uri, suffix) = attribute
+                .split_once('"')
+                .ok_or("Pinterest: invalid HLS URI")?;
+            output.push_str(&format!("{prefix}URI=\"{}\"{suffix}", localize(uri)?));
+        } else if !line.is_empty() && !line.starts_with('#') {
+            output.push_str(&localize(line)?);
+        } else {
+            output.push_str(line);
+        }
+        output.push('\n');
+    }
+    Ok(output)
+}
+
+/// Télécharge en HTTPS les ressources HLS d'un clip pour les remettre à FFmpegKit en local.
+/// @param url URL de la playlist principale.
+/// @param directory Dossier temporaire de conversion.
+/// @returns Chemin de la playlist locale.
+#[cfg(target_os = "android")]
+async fn download_pinterest_playlist(
+    url: reqwest::Url,
+    directory: &std::path::Path,
+) -> Result<std::path::PathBuf, String> {
+    let client = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(std::time::Duration::from_secs(15))
+        .read_timeout(std::time::Duration::from_secs(15))
+        .build()
+        .map_err(|error| error.to_string())?;
+    let mut pending = vec![url.clone()];
+    let mut files = std::collections::HashMap::from([(url, "0.m3u8".to_string())]);
+    while let Some(url) = pending.pop() {
+        let name = &files[&url];
+        let path = directory.join(name);
+        let response = client
+            .get(url.clone())
+            .send()
+            .await
+            .map_err(|error| format!("Pinterest: {}", error.without_url()))?;
+        if !response.status().is_success() {
+            return Err(format!("Pinterest: HTTP {}", response.status()));
+        }
+        if name.ends_with(".m3u8") {
+            let playlist = response.text().await.map_err(|error| error.to_string())?;
+            let local = rewrite_pinterest_playlist(&playlist, |uri| {
+                let resource = url.join(uri).map_err(|error| error.to_string())?;
+                if !is_pinterest_video_cdn(&resource) {
+                    return Err("Pinterest: unsupported HLS resource".into());
+                }
+                if let Some(name) = files.get(&resource) {
+                    return Ok(name.clone());
+                }
+                let extension = resource.path().rsplit_once('.').map(|(_, ext)| ext);
+                let extension = extension
+                    .filter(|ext| {
+                        ext.len() <= 8
+                            && !ext.is_empty()
+                            && ext.bytes().all(|b| b.is_ascii_alphanumeric())
+                    })
+                    .unwrap_or("bin")
+                    .to_ascii_lowercase();
+                let name = format!("{}.{extension}", files.len());
+                files.insert(resource.clone(), name.clone());
+                pending.push(resource);
+                Ok(name)
+            })?;
+            tokio::fs::write(path, local)
+                .await
+                .map_err(|error| error.to_string())?;
+        } else {
+            let mut response = response;
+            let mut file = tokio::fs::File::create(path)
+                .await
+                .map_err(|error| error.to_string())?;
+            while let Some(chunk) = response.chunk().await.map_err(|error| error.to_string())? {
+                file.write_all(&chunk)
+                    .await
+                    .map_err(|error| error.to_string())?;
+            }
+            file.flush().await.map_err(|error| error.to_string())?;
+        }
+    }
+    Ok(directory.join("0.m3u8"))
+}
+
 /// Enregistre une playlist Pinterest en MP4 dans le cache des medias du projet.
+///
+/// @param app Accès au dossier de données de l'application.
+/// @param url URL HTTPS de la playlist Pinterest.
+/// @param id Identifiant du média dans le cache.
+/// @param expected_duration Durée attendue en secondes, si connue.
+/// @returns Chemin du MP4 après validation.
 #[tauri::command]
 pub async fn download_pinterest_hls(
     app: tauri::AppHandle,
@@ -498,11 +644,12 @@ pub async fn download_pinterest_hls(
     id: String,
     expected_duration: Option<f64>,
 ) -> Result<String, String> {
+    let url = reqwest::Url::parse(&url).map_err(|_| "Pinterest: invalid video")?;
     if !id
         .strip_prefix("pinterest-video-")
         .is_some_and(valid_pinterest_id)
-        || !pinterest_hls(&url)
-        || pinterest_media_url(&json!({ "url": url }), true).is_none()
+        || !pinterest_hls(url.as_str())
+        || !is_pinterest_video_cdn(&url)
     {
         return Err("Pinterest: invalid video".into());
     }
@@ -519,44 +666,85 @@ pub async fn download_pinterest_hls(
     let path = directory.join(format!("{id}.mp4"));
     static TEMP_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let sequence = TEMP_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let temp = directory.join(format!("{id}.{}.{sequence}.part", std::process::id()));
-    let ffmpeg = binaries::resolve_binary("ffmpeg").ok_or("FFmpeg")?;
-    let mut command = std::process::Command::new(ffmpeg);
-    configure_command_no_window(&mut command);
-    let mut output = tokio::process::Command::from(command);
-    output
-        .kill_on_drop(true)
-        .args([
-            "-nostdin",
-            "-v",
-            "error",
-            "-y",
-            "-rw_timeout",
-            "15000000",
-            "-protocol_whitelist",
-            "https,tls,tcp,crypto",
-            // Pinterest utilise plusieurs plages dans un meme fichier fragmente.
-            "-http_seekable",
-            "0",
-            "-i",
-            &url,
-            "-c",
-            "copy",
-            "-movflags",
-            "+faststart",
-            "-f",
-            "mp4",
-        ])
-        .arg(&temp);
+    let staging = directory.join(format!("{id}.{}.{sequence}.part", std::process::id()));
+    #[cfg(target_os = "android")]
+    let temp = staging.join("output.mp4");
+    #[cfg(desktop)]
+    let temp = staging.clone();
     let result = async {
-        let output = tokio::time::timeout(std::time::Duration::from_secs(120), output.output())
+        #[cfg(target_os = "android")]
+        {
+            tokio::fs::create_dir(&staging)
+                .await
+                .map_err(|error| error.to_string())?;
+            let playlist = tokio::time::timeout(
+                std::time::Duration::from_secs(120),
+                download_pinterest_playlist(url, &staging),
+            )
             .await
-            .map_err(|error| format!("FFmpeg: {error}"))?
-            .map_err(|error| format!("FFmpeg: {error}"))?;
-        if !output.status.success() {
-            return Err(format!("FFmpeg: {}", output.status));
+            .map_err(|error| format!("Pinterest: {error}"))??;
+            let arguments = [
+                "-nostdin",
+                "-v",
+                "error",
+                "-protocol_whitelist",
+                "file,crypto",
+                "-i",
+                &playlist.to_string_lossy(),
+                "-c",
+                "copy",
+                "-movflags",
+                "+faststart",
+                &temp.to_string_lossy(),
+            ]
+            .map(str::to_owned);
+            let output = tokio::task::spawn_blocking(move || {
+                super::android_media::execute_ffmpeg(&arguments)
+            })
+            .await
+            .map_err(|error| format!("FFmpeg: {error}"))??;
+            if !output.success {
+                return Err(format!("FFmpeg: {}", output.output));
+            }
         }
-
+        #[cfg(desktop)]
+        {
+            let ffmpeg = binaries::resolve_binary("ffmpeg").ok_or("FFmpeg")?;
+            let mut command = std::process::Command::new(ffmpeg);
+            configure_command_no_window(&mut command);
+            let mut output = tokio::process::Command::from(command);
+            output
+                .kill_on_drop(true)
+                .args([
+                    "-nostdin",
+                    "-v",
+                    "error",
+                    "-y",
+                    "-rw_timeout",
+                    "15000000",
+                    "-protocol_whitelist",
+                    "https,tls,tcp,crypto",
+                    // Pinterest utilise plusieurs plages dans un meme fichier fragmente.
+                    "-http_seekable",
+                    "0",
+                    "-i",
+                    url.as_str(),
+                    "-c",
+                    "copy",
+                    "-movflags",
+                    "+faststart",
+                    "-f",
+                    "mp4",
+                ])
+                .arg(&temp);
+            let output = tokio::time::timeout(std::time::Duration::from_secs(120), output.output())
+                .await
+                .map_err(|error| format!("FFmpeg: {error}"))?
+                .map_err(|error| format!("FFmpeg: {error}"))?;
+            if !output.status.success() {
+                return Err(format!("FFmpeg: {}", output.status));
+            }
+        }
         let probe_path = temp.clone();
         let duration_ms = tokio::task::spawn_blocking(move || {
             super::media::get_duration(&probe_path.to_string_lossy())
@@ -575,6 +763,9 @@ pub async fn download_pinterest_hls(
             .map_err(|error| error.to_string())
     }
     .await;
+    #[cfg(target_os = "android")]
+    let _ = tokio::fs::remove_dir_all(&staging).await;
+    #[cfg(desktop)]
     if result.is_err() {
         let _ = tokio::fs::remove_file(&temp).await;
     }
@@ -786,6 +977,25 @@ pub async fn search_stock_media(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Ne télécharge que la meilleure variante et conserve les références audio et CMAF.
+    #[test]
+    fn pinterest_hls_keeps_the_best_variant_and_rewrites_local_references() {
+        let master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=375107\nlow.m3u8\n\n\
+            #EXT-X-STREAM-INF:BANDWIDTH=2806292,AUDIO=\"audio\"\nhigh.m3u8\n\
+            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio\",URI=\"audio.m3u8\"\n";
+        let localize = |uri: &str| Ok(format!("local-{uri}"));
+        let master = rewrite_pinterest_playlist(master, localize).unwrap();
+        assert!(!master.contains("low.m3u8"));
+        assert!(master.contains("AUDIO=\"audio\"\nlocal-high.m3u8"));
+        assert!(master.contains("URI=\"local-audio.m3u8\""));
+
+        let media = "#EXTM3U\n#EXT-X-MAP:URI=\"video.cmfv\",BYTERANGE=\"984@0\"\n\
+            #EXTINF:4.004,\n#EXT-X-BYTERANGE:1368330@984\nvideo.cmfv\n#EXT-X-ENDLIST\n";
+        let media = rewrite_pinterest_playlist(media, localize).unwrap();
+        assert!(media.contains("URI=\"local-video.cmfv\",BYTERANGE=\"984@0\""));
+        assert!(media.contains("#EXT-X-BYTERANGE:1368330@984\nlocal-video.cmfv"));
+    }
 
     /// Verifie les identifiants opaques et les videos sans MP4 direct.
     #[test]

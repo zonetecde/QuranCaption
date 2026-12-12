@@ -55,6 +55,8 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         commands::android_export::stop_android_export_foreground_service,
         #[cfg(target_os = "android")]
         commands::android_export::is_android_export_notification_cancelled,
+        #[cfg(target_os = "android")]
+        commands::android_stream::get_local_media_url,
         commands::media::get_duration,
         commands::files::get_new_file_path,
         commands::files::save_binary_file,

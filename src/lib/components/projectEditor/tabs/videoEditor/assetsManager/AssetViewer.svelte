@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { playableLocalVideo } from '$lib/platform/android/PlayableLocalVideo';
 	import { materializeSelectedFile } from '$lib/platform/files';
 	import { AssetType, SourceType, type Asset } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
@@ -339,12 +340,15 @@
 				{/key}
 			{:else if asset.type === AssetType.Video}
 				{#key mediaKey}
-					<video class="h-[350px] w-full rounded-sm object-cover" controls>
+					<video
+						class="h-[350px] w-full rounded-sm object-cover"
+						controls
+						use:playableLocalVideo={{
+							filePath: asset.filePath,
+							reloadToken: asset.mediaReloadToken
+						}}
+					>
 						<track kind="captions" />
-						<source
-							src={`${convertFileSrc(asset.filePath)}?v=${asset.mediaReloadToken}`}
-							type="video/mp4"
-						/>
 						{get(LL).editor.browserNoVideoSupport()}
 					</video>
 				{/key}

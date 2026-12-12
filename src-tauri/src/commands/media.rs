@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 
 #[cfg(desktop)]
 use font_kit::file_type::FileType;
@@ -206,7 +206,7 @@ fn timeline_thumbnail_extraction_lock(source_path: &Path) -> Result<Arc<Mutex<()
 ///
 /// @param arguments Arguments FFmpeg sans nom de binaire.
 /// @returns État de réussite et sortie d'erreur éventuelle du processus.
-fn run_media_ffmpeg(arguments: &[String]) -> Result<(bool, String), String> {
+pub(crate) fn run_media_ffmpeg(arguments: &[String]) -> Result<(bool, String), String> {
     #[cfg(target_os = "android")]
     {
         let output = super::android_media::execute_ffmpeg(arguments)?;
@@ -1258,6 +1258,39 @@ pub async fn manage_export_cache(
     .map_err(|error| error.to_string())
 }
 
+/// Exécute la même requête FFprobe via FFmpegKit ou le binaire desktop.
+fn run_media_ffprobe(arguments: &[&str]) -> Result<String, String> {
+    #[cfg(target_os = "android")]
+    {
+        let args = arguments
+            .iter()
+            .map(|arg| arg.to_string())
+            .collect::<Vec<_>>();
+        let output = super::android_media::execute_ffprobe(&args)?;
+        if !output.success {
+            return Err(format_ffprobe_exec_failed(&output.output));
+        }
+        Ok(output.output)
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let path =
+            binaries::resolve_binary_detailed("ffprobe").map_err(map_ffprobe_resolve_error)?;
+        let mut cmd = Command::new(path);
+        cmd.args(arguments);
+        configure_command_no_window(&mut cmd);
+        let output = cmd.output().map_err(|e| {
+            format_ffprobe_exec_failed(&format!("Unable to execute ffprobe: {}", e))
+        })?;
+        if !output.status.success() {
+            return Err(format_ffprobe_exec_failed(&String::from_utf8_lossy(
+                &output.stderr,
+            )));
+        }
+        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    }
+}
+
 /// Retourne les dimensions vidéo (width/height) du premier stream vidéo.
 #[tauri::command]
 pub fn get_video_dimensions(file_path: &str) -> Result<serde_json::Value, String> {
@@ -1278,10 +1311,7 @@ pub fn get_video_dimensions(file_path: &str) -> Result<serde_json::Value, String
         ),
     }
 
-    let ffprobe_path =
-        binaries::resolve_binary_detailed("ffprobe").map_err(map_ffprobe_resolve_error)?;
-    let mut cmd = Command::new(&ffprobe_path);
-    cmd.args([
+    let output_str = run_media_ffprobe(&[
         "-v",
         "quiet",
         "-print_format",
@@ -1290,32 +1320,15 @@ pub fn get_video_dimensions(file_path: &str) -> Result<serde_json::Value, String
         "-select_streams",
         "v:0",
         &file_path_str,
-    ]);
-    configure_command_no_window(&mut cmd);
-    let output = cmd.output();
-
-    match output {
-        Ok(result) => {
-            if result.status.success() {
-                let output_str = String::from_utf8_lossy(&result.stdout);
-                let json_value: serde_json::Value = serde_json::from_str(&output_str)
-                    .map_err(|e| format!("Failed to parse ffprobe JSON output: {}", e))?;
-                if let Some(stream) = json_value.get("streams").and_then(|s| s.get(0)) {
-                    let width = stream.get("width").and_then(|w| w.as_i64()).unwrap_or(0);
-                    let height = stream.get("height").and_then(|h| h.as_i64()).unwrap_or(0);
-                    Ok(serde_json::json!({ "width": width, "height": height }))
-                } else {
-                    Err("No video stream found in file".to_string())
-                }
-            } else {
-                let stderr = String::from_utf8_lossy(&result.stderr);
-                Err(format_ffprobe_exec_failed(&stderr))
-            }
-        }
-        Err(e) => Err(format_ffprobe_exec_failed(&format!(
-            "Unable to execute ffprobe: {}",
-            e
-        ))),
+    ])?;
+    let json_value: serde_json::Value = serde_json::from_str(&output_str)
+        .map_err(|e| format!("Failed to parse ffprobe JSON output: {}", e))?;
+    if let Some(stream) = json_value.get("streams").and_then(|s| s.get(0)) {
+        let width = stream.get("width").and_then(|w| w.as_i64()).unwrap_or(0);
+        let height = stream.get("height").and_then(|h| h.as_i64()).unwrap_or(0);
+        Ok(serde_json::json!({ "width": width, "height": height }))
+    } else {
+        Err("No video stream found in file".to_string())
     }
 }
 
@@ -1351,25 +1364,7 @@ fn trim_alpha_codec(source_path: &str) -> Option<&'static str> {
         "default=noprint_wrappers=1",
         source_path,
     ];
-    #[cfg(target_os = "android")]
-    let probe = {
-        let result = super::android_media::execute_ffprobe(&arguments.map(str::to_string)).ok()?;
-        if !result.success {
-            return None;
-        }
-        result.output
-    };
-    #[cfg(not(target_os = "android"))]
-    let probe = {
-        let mut cmd = Command::new(binaries::resolve_binary("ffprobe")?);
-        cmd.args(arguments);
-        configure_command_no_window(&mut cmd);
-        let output = cmd.output().ok()?;
-        if !output.status.success() {
-            return None;
-        }
-        String::from_utf8_lossy(&output.stdout).into_owned()
-    };
+    let probe = run_media_ffprobe(&arguments).ok()?;
     if extension == "webm"
         && probe
             .lines()
@@ -1429,32 +1424,39 @@ async fn cut_media(
             // Les décodeurs VP8/VP9 natifs n'exposent pas le canal alpha WebM.
             arguments.extend(["-c:v:0", codec].map(str::to_string));
         }
-        arguments.extend([
-            "-ss",
-            &start_secs.to_string(),
-            "-i",
-            &source_path,
-            "-t",
-            &duration_secs.to_string(),
-        ].map(str::to_string));
+        arguments.extend(
+            [
+                "-ss",
+                &start_secs.to_string(),
+                "-i",
+                &source_path,
+                "-t",
+                &duration_secs.to_string(),
+            ]
+            .map(str::to_string),
+        );
         if is_video {
-            arguments.extend([
-                "-map",
-                "0",
-                "-c:s",
-                "copy",
-                "-c:d",
-                "copy",
-                "-c:t",
-                "copy",
-                "-fps_mode:v",
-                "passthrough",
-                "-enc_time_base:v",
-                "1:1000",
-            ].map(str::to_string));
+            arguments.extend(
+                [
+                    "-map",
+                    "0",
+                    "-c:s",
+                    "copy",
+                    "-c:d",
+                    "copy",
+                    "-c:t",
+                    "copy",
+                    "-fps_mode:v",
+                    "passthrough",
+                    "-enc_time_base:v",
+                    "1:1000",
+                ]
+                .map(str::to_string),
+            );
             if let Some(codec) = alpha_codec {
                 let pixel_format = if codec == "qtrle" { "argb" } else { "yuva420p" };
-                arguments.extend(["-c:v:0", codec, "-pix_fmt:v:0", pixel_format].map(str::to_string));
+                arguments
+                    .extend(["-c:v:0", codec, "-pix_fmt:v:0", pixel_format].map(str::to_string));
                 if codec == "libvpx" {
                     arguments.extend(["-auto-alt-ref:v:0", "0"].map(str::to_string));
                 }
@@ -1740,8 +1742,11 @@ pub fn preview_audio_effect(
     let output_path = unique_temp_path("qurancaption-audio-effect-preview", "wav")?;
     #[cfg(target_os = "android")]
     let output_path = crate::utils::temp_file::app_temp_dir(
-        super::android_media::ANDROID_APP_HANDLE.get().ok_or("Android")?,
-    )?.join(format!("preview-{:016x}.wav", rand::random::<u64>()));
+        super::android_media::ANDROID_APP_HANDLE
+            .get()
+            .ok_or("Android")?,
+    )?
+    .join(format!("preview-{:016x}.wav", rand::random::<u64>()));
     let output = output_path.to_string_lossy().to_string();
     if let Err(error) = run_audio_effect(
         &source_path,
@@ -1776,17 +1781,8 @@ pub fn concat_audio(source_paths: Vec<String>, output_path: String) -> Result<()
         return Err("No source files provided".to_string());
     }
 
-    let ffmpeg_path =
-        binaries::resolve_binary("ffmpeg").ok_or_else(|| "ffmpeg binary not found".to_string())?;
-    let temp_dir = std::env::temp_dir();
-    let list_file_path = temp_dir.join(format!(
-        "concat_audio_{}.txt",
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map_err(|e| e.to_string())?
-            .as_millis()
-    ));
-
+    let list_file_path = crate::utils::temp_file::unique_temp_path("concat_audio", "txt")?;
+    let _guard = crate::utils::temp_file::TempFileGuard(list_file_path.clone());
     let mut list_content = String::new();
     for path in &source_paths {
         let escaped_path = path.replace("'", "'\\''");
@@ -1795,8 +1791,7 @@ pub fn concat_audio(source_paths: Vec<String>, output_path: String) -> Result<()
     fs::write(&list_file_path, list_content)
         .map_err(|e| format!("Failed to write concat list: {}", e))?;
 
-    let mut cmd = Command::new(&ffmpeg_path);
-    cmd.args([
+    let args = [
         "-f",
         "concat",
         "-safe",
@@ -1807,19 +1802,13 @@ pub fn concat_audio(source_paths: Vec<String>, output_path: String) -> Result<()
         "copy",
         "-y",
         &output_path,
-    ]);
-    configure_command_no_window(&mut cmd);
-    let output = cmd.output();
-    let _ = fs::remove_file(&list_file_path);
-
-    match output {
-        Ok(result) if result.status.success() => Ok(()),
-        Ok(result) => Err(format!(
-            "ffmpeg error: {}",
-            String::from_utf8_lossy(&result.stderr)
-        )),
-        Err(e) => Err(format!("Unable to execute ffmpeg: {}", e)),
+    ]
+    .map(str::to_owned);
+    let (success, error) = run_media_ffmpeg(&args)?;
+    if !success {
+        return Err(format!("ffmpeg error: {error}"));
     }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -1953,16 +1942,12 @@ pub fn audio_timestamp_stretch_ms(file_path: String) -> Result<i64, String> {
         return Err(format!("File not found: {}", file_path_str));
     }
 
-    let ffprobe_path =
-        binaries::resolve_binary_detailed("ffprobe").map_err(map_ffprobe_resolve_error)?;
-
     // Caractéristiques du flux AUDIO : durée (PTS), codec, sample rate, nb paquets.
     // On compare la durée du flux audio — et non celle du conteneur, qui suit la
     // vidéo — à la durée réelle du contenu audio décodé. (Crucial pour les
     // conteneurs vidéo : la vidéo n'est pas re-timée, donc `format=duration`
     // resterait "étiré" même après correction de l'audio.)
-    let mut stream_cmd = Command::new(&ffprobe_path);
-    stream_cmd.args([
+    let stdout = run_media_ffprobe(&[
         "-v",
         "error",
         "-select_streams",
@@ -1973,18 +1958,7 @@ pub fn audio_timestamp_stretch_ms(file_path: String) -> Result<i64, String> {
         "-of",
         "default=noprint_wrappers=1",
         &file_path_str,
-    ]);
-    configure_command_no_window(&mut stream_cmd);
-    let stream_out = stream_cmd
-        .output()
-        .map_err(|e| format_ffprobe_exec_failed(&format!("Unable to execute ffprobe: {}", e)))?;
-    if !stream_out.status.success() {
-        return Err(format_ffprobe_exec_failed(&String::from_utf8_lossy(
-            &stream_out.stderr,
-        )));
-    }
-
-    let stdout = String::from_utf8_lossy(&stream_out.stdout);
+    ])?;
     let mut codec_name = String::new();
     let mut profile = String::new();
     let mut sample_rate: f64 = 0.0;
@@ -2038,12 +2012,7 @@ pub fn audio_timestamp_stretch_ms(file_path: String) -> Result<i64, String> {
 /// repli sûr (ré-encodage) côté appelant.
 fn probe_audio_for_retime(file_path_str: &str) -> (String, String, u32, u32, u32, u32) {
     let empty = (String::new(), String::new(), 0u32, 0u32, 0u32, 0u32);
-    let ffprobe_path = match binaries::resolve_binary("ffprobe") {
-        Some(p) => p,
-        None => return empty,
-    };
-    let mut cmd = Command::new(&ffprobe_path);
-    cmd.args([
+    let Ok(stdout) = run_media_ffprobe(&[
         "-v",
         "error",
         "-select_streams",
@@ -2053,14 +2022,9 @@ fn probe_audio_for_retime(file_path_str: &str) -> (String, String, u32, u32, u32
         "-of",
         "default=noprint_wrappers=1",
         file_path_str,
-    ]);
-    configure_command_no_window(&mut cmd);
-    let out = match cmd.output() {
-        Ok(o) if o.status.success() => o,
-        _ => return empty,
+    ]) else {
+        return empty;
     };
-
-    let stdout = String::from_utf8_lossy(&out.stdout);
     let mut codec = String::new();
     let mut profile = String::new();
     let mut sample_rate: u32 = 0;
@@ -2108,8 +2072,6 @@ pub fn normalize_audio_timestamps(file_path: String) -> Result<(), String> {
         return Err(format!("File not found: {}", file_path_str));
     }
 
-    let ffmpeg_path =
-        binaries::resolve_binary("ffmpeg").ok_or_else(|| "ffmpeg binary not found".to_string())?;
     let extension = file_path
         .extension()
         .and_then(|ext| ext.to_str())
@@ -2207,38 +2169,32 @@ pub fn normalize_audio_timestamps(file_path: String) -> Result<(), String> {
     args.push("-y".into());
     args.push(temp_str);
 
-    let mut cmd = Command::new(&ffmpeg_path);
-    cmd.args(&args);
-    configure_command_no_window(&mut cmd);
-
-    match cmd.output() {
-        Ok(result) => {
-            if result.status.success() {
-                // Échange sûr : déplacer l'original de côté (backup) AVANT de le
-                // remplacer, afin de ne jamais laisser le fichier source manquant
-                // (cette opération tourne automatiquement pendant la segmentation).
-                let _ = std::fs::remove_file(&backup_path); // nettoie un résidu éventuel
-                if let Err(e) = std::fs::rename(&file_path, &backup_path) {
-                    let _ = std::fs::remove_file(&temp_path);
-                    return Err(format!("Failed to back up original file: {}", e));
-                }
-                if let Err(e) = std::fs::rename(&temp_path, &file_path) {
-                    // Restaure l'original depuis le backup.
-                    let _ = std::fs::rename(&backup_path, &file_path);
-                    let _ = std::fs::remove_file(&temp_path);
-                    return Err(format!("Failed to replace original file: {}", e));
-                }
-                let _ = std::fs::remove_file(&backup_path);
-                Ok(())
-            } else {
+    match run_media_ffmpeg(&args) {
+        Ok((true, _)) => {
+            // Échange sûr : déplacer l'original de côté (backup) AVANT de le
+            // remplacer, afin de ne jamais laisser le fichier source manquant
+            // (cette opération tourne automatiquement pendant la segmentation).
+            let _ = std::fs::remove_file(&backup_path); // nettoie un résidu éventuel
+            if let Err(e) = std::fs::rename(&file_path, &backup_path) {
                 let _ = std::fs::remove_file(&temp_path);
-                let stderr = String::from_utf8_lossy(&result.stderr);
-                Err(format!("ffmpeg error: {}", stderr))
+                return Err(format!("Failed to back up original file: {}", e));
             }
+            if let Err(e) = std::fs::rename(&temp_path, &file_path) {
+                // Restaure l'original depuis le backup.
+                let _ = std::fs::rename(&backup_path, &file_path);
+                let _ = std::fs::remove_file(&temp_path);
+                return Err(format!("Failed to replace original file: {}", e));
+            }
+            let _ = std::fs::remove_file(&backup_path);
+            Ok(())
         }
-        Err(e) => {
+        Ok((false, stderr)) => {
             let _ = std::fs::remove_file(&temp_path);
-            Err(format!("Unable to execute ffmpeg: {}", e))
+            Err(format!("ffmpeg error: {stderr}"))
+        }
+        Err(error) => {
+            let _ = std::fs::remove_file(&temp_path);
+            Err(error)
         }
     }
 }
@@ -2374,7 +2330,9 @@ mod system_font_source_tests {
     #[cfg(target_os = "windows")]
     #[test]
     fn searches_current_user_font_directory() {
-        let user_fonts = dirs::data_local_dir().unwrap().join("Microsoft/Windows/Fonts");
+        let user_fonts = dirs::data_local_dir()
+            .unwrap()
+            .join("Microsoft/Windows/Fonts");
         assert!(default_system_font_directories().contains(&user_fonts));
     }
 

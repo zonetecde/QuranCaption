@@ -37,3 +37,5 @@ pub mod youtube;
 pub mod android_export;
 #[cfg(target_os = "android")]
 pub mod android_media;
+#[cfg(any(target_os = "android", test))]
+pub mod android_stream;

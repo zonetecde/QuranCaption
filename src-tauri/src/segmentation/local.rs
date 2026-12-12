@@ -63,9 +63,7 @@ fn run_local_segmentation_script(
         if matches!(engine, LocalSegmentationEngine::QuranWordTiming) {
             path_utils::normalize_existing_path(&clips[0].path)
         } else {
-            let ffmpeg_path =
-                binaries::resolve_binary("ffmpeg").ok_or_else(|| "ffmpeg binary not found".to_string())?;
-            let (merged_path, guard) = merge_audio_clips_for_segmentation(&ffmpeg_path, clips)?;
+            let (merged_path, guard) = merge_audio_clips_for_segmentation(clips)?;
             _merged_guard = Some(guard);
             println!(
                 "[segmentation] Using merged audio for local: {}",

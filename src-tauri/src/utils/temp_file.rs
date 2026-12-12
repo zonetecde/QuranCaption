@@ -1,4 +1,4 @@
-﻿use std::fs;
+use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -25,7 +25,15 @@ pub fn unique_temp_path(prefix: &str, extension: &str) -> Result<PathBuf, String
         .map_err(|e| e.to_string())?
         .as_nanos();
     let nonce = NEXT_TEMP_FILE_ID.fetch_add(1, Ordering::Relaxed);
-    Ok(std::env::temp_dir().join(format!(
+    #[cfg(target_os = "android")]
+    let directory = app_temp_dir(
+        crate::commands::android_media::ANDROID_APP_HANDLE
+            .get()
+            .ok_or("Android")?,
+    )?;
+    #[cfg(not(target_os = "android"))]
+    let directory = std::env::temp_dir();
+    Ok(directory.join(format!(
         "{}-{}-{}-{}.{}",
         prefix,
         std::process::id(),

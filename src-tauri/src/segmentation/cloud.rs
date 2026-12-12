@@ -6,13 +6,10 @@ use super::{
     },
 };
 use crate::{
-    binaries,
     commands::auth::hugging_face_cloud_token,
+    commands::media::run_media_ffmpeg,
     path_utils,
-    utils::{
-        process::configure_command_no_window,
-        temp_file::{unique_temp_path, TempFileGuard},
-    },
+    utils::temp_file::{unique_temp_path, TempFileGuard},
 };
 use bytes::Bytes;
 use futures_util::{stream, StreamExt};
@@ -20,7 +17,7 @@ use reqwest::{
     multipart::{Form, Part},
     Client, Response,
 };
-use std::{cmp::min, fs, process::Command, time::Duration};
+use std::{cmp::min, fs, time::Duration};
 use tauri::Emitter;
 
 fn emit_status(app: &tauri::AppHandle, step: &str, progress: Option<f64>) {
@@ -222,11 +219,9 @@ fn prepared_alignment_part(
     item_id: Option<&str>,
 ) -> Result<Part, String> {
     emit_status_for_item(app, "preparing", None, batch_id, item_id);
-    let ffmpeg =
-        binaries::resolve_binary("ffmpeg").ok_or_else(|| "ffmpeg binary not found".to_string())?;
     let mut _merged_guard = None;
     let source = if let Some(clips) = audio_clips.as_ref().filter(|v| !v.is_empty()) {
-        let (path, guard) = merge_audio_clips_for_segmentation(&ffmpeg, clips)?;
+        let (path, guard) = merge_audio_clips_for_segmentation(clips)?;
         _merged_guard = Some(guard);
         path
     } else if let Some(path) = audio_path.as_ref() {
@@ -242,15 +237,26 @@ fn prepared_alignment_part(
     }
     let path = unique_temp_path("qurancaption-seg", "ogg")?;
     let _guard = TempFileGuard(path.clone());
-    let mut cmd = Command::new(ffmpeg);
-    cmd.args(["-y", "-hide_banner", "-loglevel", "error", "-i"])
-        .arg(source)
-        .args(["-c:a", "libopus", "-b:a", "64k", "-vbr", "on", "-vn"])
-        .arg(&path);
-    configure_command_no_window(&mut cmd);
-    let output = cmd.output().map_err(|e| e.to_string())?;
-    if !output.status.success() {
-        return Err(String::from_utf8_lossy(&output.stderr).into_owned());
+    let args = [
+        "-y",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-i",
+        &source.to_string_lossy(),
+        "-c:a",
+        "libopus",
+        "-b:a",
+        "64k",
+        "-vbr",
+        "on",
+        "-vn",
+        &path.to_string_lossy(),
+    ]
+    .map(str::to_owned);
+    let (success, error) = run_media_ffmpeg(&args)?;
+    if !success {
+        return Err(error);
     }
     let bytes = Bytes::from(fs::read(path).map_err(|e| e.to_string())?);
     if bytes.is_empty() {
@@ -317,11 +323,9 @@ fn prepared_audio(
     window_start_ms: Option<i64>,
     window_end_ms: Option<i64>,
 ) -> Result<(std::path::PathBuf, TempFileGuard, Option<TempFileGuard>), String> {
-    let ffmpeg =
-        binaries::resolve_binary("ffmpeg").ok_or_else(|| "ffmpeg binary not found".to_string())?;
     let mut merged_guard = None;
     let source = if let Some(clips) = audio_clips.as_ref().filter(|v| !v.is_empty()) {
-        let (path, guard) = merge_audio_clips_for_segmentation(&ffmpeg, clips)?;
+        let (path, guard) = merge_audio_clips_for_segmentation(clips)?;
         merged_guard = Some(guard);
         path
     } else if let Some(path) = audio_path.as_ref() {
@@ -341,27 +345,30 @@ fn prepared_audio(
         (Some(a), Some(b)) if b > a && a >= 0 => Some((a, b)),
         _ => None,
     };
-    let mut cmd = Command::new(ffmpeg);
-    cmd.args(["-y", "-hide_banner", "-loglevel", "error"]);
+    let mut args = Vec::from(["-y", "-hide_banner", "-loglevel", "error"].map(str::to_owned));
     if let Some((start, _)) = window {
-        cmd.arg("-ss").arg(format!("{:.3}", start as f64 / 1000.0));
+        args.extend(["-ss".into(), format!("{:.3}", start as f64 / 1000.0)]);
     }
-    cmd.arg("-i").arg(source);
+    args.extend(["-i".into(), source.to_string_lossy().into_owned()]);
     if let Some((start, end)) = window {
-        cmd.arg("-t")
-            .arg(format!("{:.3}", (end - start) as f64 / 1000.0));
+        args.extend(["-t".into(), format!("{:.3}", (end - start) as f64 / 1000.0)]);
     }
-    cmd.args(["-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", "-vn"])
-        .arg(&output_path);
-    configure_command_no_window(&mut cmd);
-    let output = cmd
-        .output()
-        .map_err(|e| format!("Unable to execute ffmpeg: {}", e))?;
-    if !output.status.success() {
-        return Err(format!(
-            "ffmpeg error: {}",
-            String::from_utf8_lossy(&output.stderr)
-        ));
+    args.extend(
+        [
+            "-ac",
+            "1",
+            "-ar",
+            "16000",
+            "-c:a",
+            "pcm_s16le",
+            "-vn",
+            &output_path.to_string_lossy(),
+        ]
+        .map(str::to_owned),
+    );
+    let (success, error) = run_media_ffmpeg(&args)?;
+    if !success {
+        return Err(format!("ffmpeg error: {error}"));
     }
     Ok((output_path, guard, merged_guard))
 }

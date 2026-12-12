@@ -1,3 +1,4 @@
+#[cfg(desktop)]
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use tauri::Manager;
@@ -6,14 +7,17 @@ use crate::binaries;
 
 mod invoke;
 
+#[cfg(desktop)]
 static NEXT_WINDOW_ID: AtomicU64 = AtomicU64::new(1);
 
+#[cfg(desktop)]
 /// Indique si le second lancement correspond à un deep link Quran Caption.
 fn is_deep_link_launch(argv: &[String]) -> bool {
     argv.iter()
         .any(|arg| arg.to_ascii_lowercase().starts_with("qurancaption://"))
 }
 
+#[cfg(desktop)]
 /// Ouvre une nouvelle fenêtre principale en réutilisant la configuration Tauri existante.
 fn open_additional_window(app: &tauri::AppHandle) {
     let app = app.clone();
@@ -37,6 +41,7 @@ fn open_additional_window(app: &tauri::AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default();
+    #[cfg(desktop)]
     let builder = if cfg!(debug_assertions) {
         builder
     } else {
@@ -53,8 +58,11 @@ pub fn run() {
         .plugin(tauri_plugin_store::Builder::new().build())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_notification::init())
-        .plugin(tauri_plugin_opener::init())
-        .plugin(tauri_plugin_process::init());
+        .plugin(tauri_plugin_opener::init());
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_process::init());
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(tauri_plugin_android_media::init());
     let builder = invoke::register_invoke_handler(builder);
 
     #[cfg(all(feature = "native-preview", any(windows, target_os = "macos")))]
@@ -86,6 +94,10 @@ pub fn run() {
             if let Some(window) = app.get_webview_window("main") {
                 crate::native_preview::prepare(&window)?;
             }
+            #[cfg(target_os = "android")]
+            crate::commands::android_media::initialize_ffmpeg(app.handle().clone())
+                .map_err(std::io::Error::other)?;
+
             // Initialisation de la résolution des binaires embarqués.
             if let Ok(resource_dir) = app.path().resource_dir() {
                 binaries::init_resource_dir(resource_dir);

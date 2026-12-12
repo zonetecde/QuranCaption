@@ -25,7 +25,36 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         commands::auth::hugging_face_account_connect,
         commands::auth::hugging_face_account_status,
         commands::auth::hugging_face_account_disconnect,
+        #[cfg(desktop)]
         commands::downloads::download_from_youtube,
+        #[cfg(target_os = "android")]
+        commands::android_export::resolve_android_directory,
+        #[cfg(target_os = "android")]
+        commands::android_export::save_android_download_file,
+        #[cfg(target_os = "android")]
+        commands::android_export::publish_android_export,
+        #[cfg(target_os = "android")]
+        commands::android_export::open_android_export,
+        #[cfg(target_os = "android")]
+        commands::android_export::share_android_export,
+        #[cfg(target_os = "android")]
+        commands::android_export::import_android_media,
+        #[cfg(target_os = "android")]
+        commands::android_export::pick_android_background_folder,
+        #[cfg(target_os = "android")]
+        commands::android_export::set_android_export_keep_screen_on,
+        #[cfg(target_os = "android")]
+        commands::android_export::set_android_landscape_allowed,
+        #[cfg(target_os = "android")]
+        commands::android_export::start_android_export_foreground_service,
+        #[cfg(target_os = "android")]
+        commands::android_export::update_android_export_foreground_service,
+        #[cfg(target_os = "android")]
+        commands::android_export::mark_android_export_background_ready,
+        #[cfg(target_os = "android")]
+        commands::android_export::stop_android_export_foreground_service,
+        #[cfg(target_os = "android")]
+        commands::android_export::is_android_export_notification_cancelled,
         commands::media::get_duration,
         commands::files::get_new_file_path,
         commands::files::save_binary_file,
@@ -72,20 +101,31 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         commands::segmentation::preload_audio,
         commands::segmentation::check_local_segmentation_ready,
         commands::segmentation::install_local_segmentation_deps,
+        #[cfg(desktop)]
         commands::discord::init_discord_rpc,
+        #[cfg(desktop)]
         commands::discord::update_discord_activity,
+        #[cfg(desktop)]
         commands::discord::clear_discord_activity,
+        #[cfg(desktop)]
         commands::discord::close_discord_rpc,
+        #[cfg(desktop)]
         commands::screenshot::capture_window_screenshot,
+        #[cfg(desktop)]
         commands::screenshot::capture_screen_for_color_picker,
         commands::waveform::get_audio_waveform,
         commands::diagnostics::diagnose_media_binaries,
+        #[cfg(desktop)]
         commands::youtube::youtube_auth_status,
+        #[cfg(desktop)]
         commands::youtube::youtube_connect,
+        #[cfg(desktop)]
         commands::youtube::youtube_disconnect,
+        #[cfg(desktop)]
         commands::youtube::youtube_upload_video,
         commands::stock_media::download_pinterest_hls,
         commands::stock_media::search_stock_media,
+        #[cfg(desktop)]
         commands::updater::check_qc_update,
     ])
 }

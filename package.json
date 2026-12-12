@@ -19,6 +19,8 @@
 		"verify": "npm run check && npm run test",
 		"sync:indopak-quran": "node scripts/sync-indopak-quran.js",
 		"sync:riwayat-quran": "node scripts/sync-riwayat-quran.js",
+		"android:dev": "adb reverse tcp:5173 tcp:5173 && set PATH=%USERPROFILE%\\.cargo\\bin;%NDK_HOME%\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin;%PATH%&& set CC_aarch64_linux_android=%NDK_HOME%\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin\\aarch64-linux-android24-clang.cmd&& set CXX_aarch64_linux_android=%NDK_HOME%\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin\\aarch64-linux-android24-clang++.cmd&& set CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=%NDK_HOME%\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin\\aarch64-linux-android24-clang.cmd&& tauri android dev --host 127.0.0.1",
+		"android:build": "set PATH=%USERPROFILE%\\.cargo\\bin;%NDK_HOME%\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin;%PATH%&& set CC_aarch64_linux_android=%NDK_HOME%\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin\\aarch64-linux-android24-clang.cmd&& set CXX_aarch64_linux_android=%NDK_HOME%\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin\\aarch64-linux-android24-clang++.cmd&& set CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=%NDK_HOME%\\toolchains\\llvm\\prebuilt\\windows-x86_64\\bin\\aarch64-linux-android24-clang.cmd&& tauri android build",
 		"tauri": "tauri",
 		"typesafe-i18n": "typesafe-i18n"
 	},
@@ -31,7 +33,7 @@
 		"@tailwindcss/forms": "^0.5.9",
 		"@tailwindcss/typography": "^0.5.16",
 		"@tailwindcss/vite": "^4.0.0",
-		"@tauri-apps/cli": "^2.6.0",
+		"@tauri-apps/cli": "^2.11.5",
 		"@types/qrcode": "^1.5.6",
 		"@vitest/browser": "^3.2.3",
 		"eslint": "^9.18.0",

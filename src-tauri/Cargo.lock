@@ -4377,16 +4377,21 @@ dependencies = [
  "font-kit",
  "futures-util",
  "image",
+ "jni",
  "keyring",
  "lazy_static",
+ "libc",
  "log",
  "md5",
  "naga",
+ "ndk-context",
+ "ndk-sys 0.6.0+11769913",
  "objc2 0.6.1",
  "objc2-app-kit",
  "pitch_shift",
  "pollster",
  "rand 0.9.1",
+ "raw-window-handle",
  "rayon",
  "regex",
  "reqwest 0.12.20",
@@ -4400,6 +4405,7 @@ dependencies = [
  "sysinfo",
  "tauri",
  "tauri-build",
+ "tauri-plugin-android-media",
  "tauri-plugin-deep-link",
  "tauri-plugin-dialog",
  "tauri-plugin-fs",
@@ -4412,6 +4418,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tiny-skia",
  "tokio",
+ "ttf-parser",
  "wgpu",
  "windows-sys 0.61.2",
  "woff2-patched",
@@ -6040,6 +6047,16 @@ dependencies = [
  "tauri-utils",
  "toml 0.9.6",
  "walkdir",
+]
+
+[[package]]
+name = "tauri-plugin-android-media"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tauri",
+ "tauri-plugin",
+ "thiserror 2.0.12",
 ]
 
 [[package]]

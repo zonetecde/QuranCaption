@@ -25,29 +25,31 @@
 		);
 	}
 
-	window.addEventListener(
-		'load',
-		async () => {
-			try {
-				await document.fonts.ready;
-				window.updateTemplatePreview?.();
-				const templates = Array.from(
-					document.querySelectorAll('#templates .tile-grid a.tile')
-				).flatMap((tile) => {
-					const href = tile.getAttribute('href') ?? '';
-					const hash = href.includes('#') ? href.slice(href.indexOf('#')) : '';
-					const name = tile.querySelector('h3')?.textContent?.trim();
-					const thumbnail = tile.querySelector('.tile-thumb');
-					const image = thumbnail?.querySelector('img');
-					if (!/^#[a-z0-9-]+$/.test(hash) || !name || !thumbnail) return [];
-					return [{ hash, name, preview: image?.src || snapshot(thumbnail) }];
-				});
-				location.href =
-					'qurancaption-templates://result/?data=' + encodeURIComponent(JSON.stringify(templates));
-			} catch {
-				location.href = 'qurancaption-templates://result/?data=[]';
-			}
-		},
-		{ once: true }
-	);
+	/**
+	 * Collecte les modèles une fois la galerie chargée.
+	 * @returns {Promise<void>} Résultat transmis à la WebView.
+	 */
+	async function collectTemplates() {
+		try {
+			await document.fonts.ready;
+			window.updateTemplatePreview?.();
+			const templates = Array.from(
+				document.querySelectorAll('#templates .tile-grid a.tile')
+			).flatMap((tile) => {
+				const href = tile.getAttribute('href') ?? '';
+				const hash = href.includes('#') ? href.slice(href.indexOf('#')) : '';
+				const name = tile.querySelector('h3')?.textContent?.trim();
+				const thumbnail = tile.querySelector('.tile-thumb');
+				const image = thumbnail?.querySelector('img');
+				if (!/^#[a-z0-9-]+$/.test(hash) || !name || !thumbnail) return [];
+				return [{ hash, name, preview: image?.src || snapshot(thumbnail) }];
+			});
+			location.href =
+				'qurancaption-templates://result/?data=' + encodeURIComponent(JSON.stringify(templates));
+		} catch {
+			location.href = 'qurancaption-templates://result/?data=[]';
+		}
+	}
+	if (document.readyState === 'complete') void collectTemplates();
+	else window.addEventListener('load', collectTemplates, { once: true });
 })();

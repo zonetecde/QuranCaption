@@ -29,10 +29,8 @@ tauri-plugin-fs = "2"
 tauri-plugin-store = "2"
 tauri-plugin-deep-link = "2.4.7"
 tauri-plugin-notification = "2"
-tauri-plugin-single-instance = { version = "2.4.0", features = ["deep-link"] }
 dirs = "6.0.0"
 tauri-plugin-dialog = "2"
-font-kit = "0.14.3"
 tokio = { version = "1.0", features = ["process", "io-util", "rt-multi-thread", "fs", "net", "time"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "multipart", "stream"] }
 base64 = "0.22"
@@ -43,24 +41,35 @@ lazy_static = "1.4"
 md5 = "0.7"
 image = "0.24"
 rayon = "1.10"
+bytes = "1"
+futures-util = "0.3"
+sysinfo = "0.30"
+
+[target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
+tauri-plugin-single-instance = { version = "2.4.0", features = ["deep-link"] }
+font-kit = "0.14.3"
 rodio = { version = "0.20.1", default-features = false, features = ["symphonia-all"] }
 pitch_shift = "2.1.0"
 discord-rich-presence = "0.2"
 fix-path-env = { git = "https://github.com/tauri-apps/fix-path-env-rs" }
-bytes = "1"
-futures-util = "0.3"
 tauri-plugin-process = "2"
 keyring = { version = "3.6.2", features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust"] }
 screenshots = "0.8"
-sysinfo = "0.30"
-
-[target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
 tauri-plugin-updater = "2"
+
+[target.'cfg(target_os = "android")'.dependencies]
+tauri-plugin-android-media = { path = "plugins/android-media" }
+jni = "0.21"
+ndk-context = "0.1"
+ttf-parser = "0.25.1"
+ndk-sys = { version = "0.6", optional = true }
+raw-window-handle = { version = "0.6", optional = true }
+libc = { version = "0.2", optional = true }
 
 [features]
 default = ["native-preview"]
 macos-ci = ["native-preview", "dep:core-graphics", "objc2-app-kit/NSWindow"]
-native-preview = ["dep:flate2", "dep:rustybuzz", "dep:tiny-skia", "dep:resvg", "dep:woff2-patched", "dep:wgpu", "dep:pollster", "dep:bytemuck", "dep:windows-sys"]
+native-preview = ["dep:flate2", "dep:rustybuzz", "dep:tiny-skia", "dep:resvg", "dep:woff2-patched", "dep:wgpu", "dep:pollster", "dep:bytemuck", "dep:windows-sys", "dep:raw-window-handle", "dep:ndk-sys", "dep:libc"]
 
 [dependencies.wgpu]
 version = "26.0.1"

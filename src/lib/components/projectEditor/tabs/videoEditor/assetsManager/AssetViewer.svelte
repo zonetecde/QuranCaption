@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { materializeSelectedFile } from '$lib/platform/files';
 	import { AssetType, SourceType, type Asset } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { convertFileSrc, invoke } from '@tauri-apps/api/core';
@@ -117,8 +118,10 @@
 
 		if (!file) return;
 
-		const element = file;
-		asset.updateFilePath(element);
+		const project = globalState.currentProject;
+		if (!project) return;
+		const element = await materializeSelectedFile(file, project.detail.id);
+		if (globalState.currentProject === project) asset.updateFilePath(element);
 	}
 
 	/**

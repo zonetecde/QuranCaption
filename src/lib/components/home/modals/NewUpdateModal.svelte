@@ -5,7 +5,8 @@
 	import anchor from 'markdown-it-anchor';
 	import { slide } from 'svelte/transition';
 	import { openUrl } from '@tauri-apps/plugin-opener';
-	import { VersionService, type UpdateInfo } from '$lib/services/VersionService.svelte';
+	import { capabilities } from '$lib/platform/capabilities';
+	import { VersionService, releasePrefix, type UpdateInfo } from '$lib/services/VersionService.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 
@@ -209,12 +210,13 @@
 	}
 
 	async function startUpdate() {
-		await VersionService.downloadAndInstall();
+		if (capabilities.nativeUpdater) await VersionService.downloadAndInstall();
+		else await openManualDownloadPage();
 	}
 
 	async function openManualDownloadPage() {
 		await openUrl(
-			`https://github.com/zonetecde/QuranCaption/releases/tag/QC-${update.latestVersion}`
+			`https://github.com/zonetecde/QuranCaption/releases/tag/${releasePrefix}${update.latestVersion}`
 		);
 	}
 

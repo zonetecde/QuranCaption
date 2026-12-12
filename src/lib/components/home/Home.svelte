@@ -1,4 +1,6 @@
 ﻿<script lang="ts">
+	import { isAndroid } from '$lib/platform/capabilities';
+	import { materializeSelectedFile } from '$lib/platform/files';
 	import { fade } from 'svelte/transition';
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
@@ -12,6 +14,7 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { Status } from '$lib/classes/Status';
 	import Settings from '$lib/classes/Settings.svelte';
+	import FirstLaunchLanguageModal from './modals/FirstLaunchLanguageModal.svelte';
 	import TourManager from '$lib/components/tour/TourManager';
 	import { VersionService } from '$lib/services/VersionService.svelte';
 	import { parseProjectsBackup, ProjectService } from '$lib/services/ProjectService';
@@ -519,6 +522,7 @@
 			promise.then(async () => {
 				// Vérifie si des données de Quran Caption 2 sont présentes
 				if (
+					!isAndroid &&
 					(await MigrationService.hasQCV2Data()) &&
 					globalState.userProjectsDetails.length === 0
 				) {
@@ -536,6 +540,10 @@
 		}
 
 		if (globalState.settings && !globalState.settings.persistentUiState.hasSeenTour) {
+			if (isAndroid && !globalState.settings.persistentUiState.hasSelectedLanguage) {
+				firstLaunchLanguageModalVisible = true;
+				return;
+			}
 			setTimeout(() => TourManager.start(), 600);
 		}
 	});
@@ -551,7 +559,7 @@
 
 		for (let index = 0; index < files.length; index++) {
 			try {
-				const filePath = files[index];
+				const filePath = await materializeSelectedFile(files[index], 0);
 				if (filePath.toLowerCase().endsWith('.qc')) {
 					await ProjectService.importProjectPackage(filePath);
 				} else {
@@ -582,11 +590,21 @@
 
 		await ProjectService.loadUserProjectsDetails();
 	}
+	let firstLaunchLanguageModalVisible = $state(false);
 </script>
+
+{#if firstLaunchLanguageModalVisible}
+	<FirstLaunchLanguageModal
+		confirm={() => {
+			firstLaunchLanguageModalVisible = false;
+			setTimeout(() => TourManager.start(), 200);
+		}}
+	/>
+{/if}
 
 <div class="flex min-h-full flex-col overflow-auto overflow-x-hidden">
 	<div class="mb-8 mt-8 flex-grow px-4 xl:px-12 xl:mt-14">
-		<div placeholder="Upper section" class="flex gap-4 flex-row items-center">
+		<div placeholder="Upper section" class="flex gap-4 flex-wrap items-center">
 			<section>
 				<h2 class="text-4xl font-bold">{$LL.home.welcomeBack()}</h2>
 				<h4 class="text-secondary">{$LL.home.letsCreate()}</h4>
@@ -617,7 +635,7 @@
 		<div
 			class={`mt-8 grid items-start gap-6 lg:gap-8 ${
 				isExplorerVisible
-					? 'grid-cols-[minmax(150px,220px)_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)]'
+					? 'grid-cols-1 sm:grid-cols-[minmax(150px,220px)_minmax(0,1fr)] lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)]'
 					: 'grid-cols-1'
 			}`}
 		>
@@ -807,7 +825,7 @@
 									? 'grid grid-cols-1 gap-3'
 									: isExplorerVisible
 										? 'grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4'
-										: 'grid grid-cols-2 gap-5 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5')}
+										: 'grid grid-cols-1 sm:grid-cols-2 gap-5 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5')}
 						>
 							{#each paginatedHomeCards as card (`${card.kind}-${card.detail.id}`)}
 								{#if card.kind === 'batch'}

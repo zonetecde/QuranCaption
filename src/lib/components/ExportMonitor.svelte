@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isAndroid } from '$lib/platform/capabilities';
 	import { globalState } from '$lib/runes/main.svelte';
 	import Exportation, { ExportKind, ExportState } from '$lib/classes/Exportation.svelte';
 	import { exists, mkdir } from '@tauri-apps/plugin-fs';
@@ -592,7 +593,8 @@
 								</div>
 								<div class="w-full bg-gray-700 rounded-full h-2 overflow-hidden">
 									<div
-										class="h-2 transition-all duration-300 ease-out bg-gradient-to-r from-blue-400 to-purple-300"
+										class:duration-300={!isAndroid}
+										class="h-2 ease-out bg-gradient-to-r from-blue-400 to-purple-300"
 										style="width: {clampProgress(exportation.percentageProgress)}%"
 									></div>
 								</div>
@@ -613,7 +615,8 @@
 										</div>
 										<div class="w-full bg-gray-700 rounded-full h-1.5 overflow-hidden">
 											<div
-												class="h-1.5 transition-all duration-300 ease-out bg-gradient-to-r from-orange-400 to-amber-300"
+												class:duration-300={!isAndroid}
+												class="h-1.5 ease-out bg-gradient-to-r from-orange-400 to-amber-300"
 												style="width: {clampProgress(exportation.processingBackgroundProgress)}%"
 											></div>
 										</div>
@@ -630,7 +633,8 @@
 										</div>
 										<div class="w-full bg-gray-700 rounded-full h-1.5 overflow-hidden">
 											<div
-												class="h-1.5 transition-all duration-300 ease-out bg-gradient-to-r from-cyan-400 to-sky-300"
+												class:duration-300={!isAndroid}
+												class="h-1.5 ease-out bg-gradient-to-r from-cyan-400 to-sky-300"
 												style="width: {clampProgress(exportation.mergingFilesProgress)}%"
 											></div>
 										</div>

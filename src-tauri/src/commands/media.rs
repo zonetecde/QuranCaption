@@ -5,10 +5,15 @@ use std::process::Command;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+#[cfg(desktop)]
 use font_kit::file_type::FileType;
+#[cfg(desktop)]
 use font_kit::font::Font;
+#[cfg(desktop)]
 use font_kit::handle::Handle;
+#[cfg(desktop)]
 use font_kit::properties::Style;
+#[cfg(desktop)]
 use font_kit::source::SystemSource;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
@@ -16,6 +21,7 @@ use tauri::{AppHandle, Manager};
 use crate::binaries;
 use crate::path_utils;
 use crate::utils::process::configure_command_no_window;
+#[cfg(desktop)]
 use crate::utils::temp_file::unique_temp_path;
 
 use super::diagnostics::{format_ffprobe_exec_failed, map_ffprobe_resolve_error};
@@ -47,7 +53,7 @@ pub struct SystemFontSource {
     pub font_style: String,
 }
 
-/// Retourne la durée d'un média en millisecondes via ffprobe.
+/// Retourne la durée d'un média en millisecondes.
 #[tauri::command]
 pub fn get_duration(file_path: &str) -> Result<i64, String> {
     let file_path = path_utils::normalize_existing_path(file_path);
@@ -55,6 +61,28 @@ pub fn get_duration(file_path: &str) -> Result<i64, String> {
         return Ok(-1);
     }
 
+    get_duration_from_path(&file_path)
+}
+
+/// Retourne la durée d'un média en millisecondes depuis un chemin normalisé.
+///
+/// @param file_path Chemin normalisé du fichier média.
+/// @returns Durée du média en millisecondes.
+#[cfg(target_os = "android")]
+fn get_duration_from_path(file_path: &std::path::Path) -> Result<i64, String> {
+    println!(
+        "[android-media] probing duration without ffprobe: {}",
+        file_path.to_string_lossy()
+    );
+    super::android_media::get_duration_ms(file_path)
+}
+
+/// Retourne la durée d'un média en millisecondes depuis un chemin normalisé.
+///
+/// @param file_path Chemin normalisé du fichier média.
+/// @returns Durée du média en millisecondes.
+#[cfg(not(target_os = "android"))]
+fn get_duration_from_path(file_path: &std::path::Path) -> Result<i64, String> {
     let ffprobe_path = match binaries::resolve_binary_detailed("ffprobe") {
         Ok(p) => p,
         Err(err) => return Err(map_ffprobe_resolve_error(err)),
@@ -174,6 +202,34 @@ fn timeline_thumbnail_extraction_lock(source_path: &Path) -> Result<Arc<Mutex<()
     ))
 }
 
+/// Exécute une commande avec FFmpegKit sur Android ou le binaire local ailleurs.
+///
+/// @param arguments Arguments FFmpeg sans nom de binaire.
+/// @returns État de réussite et sortie d'erreur éventuelle du processus.
+fn run_media_ffmpeg(arguments: &[String]) -> Result<(bool, String), String> {
+    #[cfg(target_os = "android")]
+    {
+        let output = super::android_media::execute_ffmpeg(arguments)?;
+        return Ok((output.success, output.output));
+    }
+
+    #[cfg(not(target_os = "android"))]
+    {
+        let ffmpeg_path = binaries::resolve_binary("ffmpeg")
+            .ok_or_else(|| "ffmpeg binary not found".to_string())?;
+        let mut command = Command::new(ffmpeg_path);
+        command.args(arguments);
+        configure_command_no_window(&mut command);
+        let output = command
+            .output()
+            .map_err(|error| format!("Unable to execute ffmpeg: {error}"))?;
+        return Ok((
+            output.status.success(),
+            String::from_utf8_lossy(&output.stderr).to_string(),
+        ));
+    }
+}
+
 /// Extrait en une seule commande FFmpeg toutes les miniatures absentes du cache.
 ///
 /// # Paramètres
@@ -220,17 +276,20 @@ fn extract_timeline_video_thumbnails(
         return Ok(thumbnails);
     }
 
-    let ffmpeg_path =
-        binaries::resolve_binary("ffmpeg").ok_or_else(|| "ffmpeg binary not found".to_string())?;
-    let source = source_path.to_string_lossy();
-    let mut command = Command::new(ffmpeg_path);
-    command.args(["-hide_banner", "-loglevel", "error", "-y"]);
+    let source = source_path.to_string_lossy().to_string();
+    let mut arguments = vec![
+        "-hide_banner".to_string(),
+        "-loglevel".to_string(),
+        "error".to_string(),
+        "-y".to_string(),
+    ];
     for thumbnail in &missing {
-        command
-            .arg("-ss")
-            .arg(format!("{:.3}", thumbnail.timestamp_ms as f64 / 1000.0))
-            .arg("-i")
-            .arg(source.as_ref());
+        arguments.extend([
+            "-ss".to_string(),
+            format!("{:.3}", thumbnail.timestamp_ms as f64 / 1000.0),
+            "-i".to_string(),
+            source.clone(),
+        ]);
     }
     let video_filter = format!(
         "scale={}:{}:force_original_aspect_ratio=decrease",
@@ -241,18 +300,19 @@ fn extract_timeline_video_thumbnails(
         .map(|thumbnail| format!("{}.tmp.jpg", thumbnail.path.trim_end_matches(".jpg")))
         .collect();
     for (input_index, temporary_path) in temporary_paths.iter().enumerate() {
-        command
-            .arg("-map")
-            .arg(format!("{}:v:0", input_index))
-            .args(["-frames:v", "1", "-vf"])
-            .arg(&video_filter)
-            .args(["-q:v", "5"])
-            .arg(temporary_path);
+        arguments.extend([
+            "-map".to_string(),
+            format!("{}:v:0", input_index),
+            "-frames:v".to_string(),
+            "1".to_string(),
+            "-vf".to_string(),
+            video_filter.clone(),
+            "-q:v".to_string(),
+            "5".to_string(),
+            temporary_path.clone(),
+        ]);
     }
-    configure_command_no_window(&mut command);
-    let output = command
-        .output()
-        .map_err(|error| format!("Unable to execute ffmpeg: {error}"))?;
+    let (ffmpeg_succeeded, ffmpeg_error) = run_media_ffmpeg(&arguments)?;
     for (thumbnail, temporary_path) in missing.iter().zip(&temporary_paths) {
         if !is_cached_timeline_thumbnail(temporary_path) {
             continue;
@@ -275,11 +335,8 @@ fn extract_timeline_video_thumbnails(
     if !available_thumbnails.is_empty() {
         return Ok(available_thumbnails);
     }
-    if !output.status.success() {
-        return Err(format!(
-            "ffmpeg thumbnail error: {}",
-            String::from_utf8_lossy(&output.stderr)
-        ));
+    if !ffmpeg_succeeded {
+        return Err(format!("ffmpeg thumbnail error: {ffmpeg_error}"));
     }
 
     Err("ffmpeg did not create any timeline thumbnail".to_string())
@@ -330,8 +387,269 @@ pub async fn get_video_timeline_thumbnails(
     .map_err(|error| error.to_string())?
 }
 
+/// Retourne les familles de polices installées dans les dossiers système Android.
+#[tauri::command]
+#[cfg(target_os = "android")]
+pub fn get_system_fonts() -> Result<Vec<String>, String> {
+    let mut families = HashSet::new();
+    for directory in [
+        "/system/fonts",
+        "/product/fonts",
+        "/system_ext/fonts",
+        "/vendor/fonts",
+        "/data/fonts",
+    ] {
+        collect_android_font_families(Path::new(directory), &mut families);
+    }
+
+    let mut families: Vec<String> = families.into_iter().collect();
+    families.sort();
+    Ok(families)
+}
+
+/// Parcourt un dossier Android et collecte les familles déclarées par chaque fichier de police.
+///
+/// @param directory Dossier de polices à parcourir.
+/// @param families Ensemble des familles déjà trouvées.
+/// @returns Rien.
+#[cfg(target_os = "android")]
+fn collect_android_font_families(directory: &Path, families: &mut HashSet<String>) {
+    let Ok(entries) = fs::read_dir(directory) else {
+        return;
+    };
+
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_android_font_families(&path, families);
+        } else if is_android_font_path(&path) {
+            collect_font_file_families(&path, families);
+        }
+    }
+}
+
+/// Lit les métadonnées OpenType d'un fichier et ajoute ses noms de famille.
+///
+/// @param path Fichier de police Android.
+/// @param families Ensemble des familles déjà trouvées.
+/// @returns Rien.
+#[cfg(target_os = "android")]
+fn collect_font_file_families(path: &Path, families: &mut HashSet<String>) {
+    let Ok(data) = fs::read(path) else {
+        return;
+    };
+    let face_count = ttf_parser::fonts_in_collection(&data).unwrap_or(1);
+
+    for face_index in 0..face_count {
+        let Ok(face) = ttf_parser::Face::parse(&data, face_index) else {
+            continue;
+        };
+        families.extend(font_face_family_names(&face));
+    }
+}
+
+/// Retourne les noms de famille CSS déclarés par une face OpenType.
+///
+/// @param face Face de police analysée.
+/// @returns Noms typographiques, ou anciens noms de famille en repli.
+#[cfg(target_os = "android")]
+fn font_face_family_names(face: &ttf_parser::Face<'_>) -> Vec<String> {
+    let mut legacy_families = Vec::new();
+    let mut typographic_families = Vec::new();
+
+    for name in face.names() {
+        let Some(value) = name.to_string() else {
+            continue;
+        };
+        let value = value.trim();
+        if value.is_empty() {
+            continue;
+        }
+
+        if name.name_id == ttf_parser::name_id::TYPOGRAPHIC_FAMILY {
+            typographic_families.push(value.to_string());
+        } else if name.name_id == ttf_parser::name_id::FAMILY {
+            legacy_families.push(value.to_string());
+        }
+    }
+
+    if typographic_families.is_empty() {
+        legacy_families
+    } else {
+        typographic_families
+    }
+}
+
+/// Retourne la première valeur Unicode d'un champ de nom OpenType.
+///
+/// @param face Face de police analysée.
+/// @param name_id Identifiant OpenType du champ demandé.
+/// @returns Nom décodé lorsqu'il existe.
+#[cfg(target_os = "android")]
+fn font_face_name(face: &ttf_parser::Face<'_>, name_id: u16) -> Option<String> {
+    face.names()
+        .into_iter()
+        .find(|name| name.name_id == name_id)
+        .and_then(|name| name.to_string())
+        .map(|name| name.trim().to_string())
+        .filter(|name| !name.is_empty())
+}
+
+/// Indique si un chemin Android correspond à un format de police OpenType pris en charge.
+///
+/// @param path Chemin à vérifier.
+/// @returns `true` pour une police TTF, TTC, OTF ou OTC.
+#[cfg(target_os = "android")]
+fn is_android_font_path(path: &Path) -> bool {
+    path.extension()
+        .map(|extension| {
+            matches!(
+                extension.to_string_lossy().to_ascii_lowercase().as_str(),
+                "ttf" | "ttc" | "otf" | "otc"
+            )
+        })
+        .unwrap_or(false)
+}
+
+/// Résout les familles Android demandées vers leurs fichiers de police système.
+#[tauri::command]
+#[cfg(target_os = "android")]
+pub fn get_system_font_sources(
+    font_families: Vec<String>,
+) -> Result<Vec<SystemFontSource>, String> {
+    let requested: HashSet<String> = font_families
+        .into_iter()
+        .map(|family| family.trim().to_string())
+        .filter(|family| !family.is_empty())
+        .collect();
+    let mut sources = Vec::new();
+    let mut seen_sources = HashSet::new();
+
+    for directory in [
+        "/system/fonts",
+        "/product/fonts",
+        "/system_ext/fonts",
+        "/vendor/fonts",
+        "/data/fonts",
+    ] {
+        collect_android_font_sources(
+            Path::new(directory),
+            &requested,
+            &mut seen_sources,
+            &mut sources,
+        );
+    }
+
+    sources.sort_by(|a, b| {
+        a.family
+            .cmp(&b.family)
+            .then(a.font_weight.cmp(&b.font_weight))
+            .then(a.font_style.cmp(&b.font_style))
+            .then(a.path.cmp(&b.path))
+    });
+    Ok(sources)
+}
+
+/// Parcourt les dossiers Android pour retrouver les fichiers des familles demandées.
+///
+/// @param directory Dossier de polices à parcourir.
+/// @param requested Familles demandées par le navigateur.
+/// @param seen_sources Identifiants des faces déjà ajoutées.
+/// @param sources Sources résolues.
+/// @returns Rien.
+#[cfg(target_os = "android")]
+fn collect_android_font_sources(
+    directory: &Path,
+    requested: &HashSet<String>,
+    seen_sources: &mut HashSet<String>,
+    sources: &mut Vec<SystemFontSource>,
+) {
+    let Ok(entries) = fs::read_dir(directory) else {
+        return;
+    };
+
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_android_font_sources(&path, requested, seen_sources, sources);
+        } else if is_android_font_path(&path) {
+            collect_android_font_file_sources(&path, requested, seen_sources, sources);
+        }
+    }
+}
+
+/// Extrait les faces demandées d'un fichier de police Android.
+///
+/// @param path Fichier de police à analyser.
+/// @param requested Familles demandées par le navigateur.
+/// @param seen_sources Identifiants des faces déjà ajoutées.
+/// @param sources Sources résolues.
+/// @returns Rien.
+#[cfg(target_os = "android")]
+fn collect_android_font_file_sources(
+    path: &Path,
+    requested: &HashSet<String>,
+    seen_sources: &mut HashSet<String>,
+    sources: &mut Vec<SystemFontSource>,
+) {
+    let Ok(data) = fs::read(path) else {
+        return;
+    };
+    let face_count = ttf_parser::fonts_in_collection(&data).unwrap_or(1);
+
+    for face_index in 0..face_count {
+        let Ok(face) = ttf_parser::Face::parse(&data, face_index) else {
+            continue;
+        };
+        let full_name = font_face_name(&face, ttf_parser::name_id::FULL_NAME).unwrap_or_default();
+        let postscript_name = font_face_name(&face, ttf_parser::name_id::POST_SCRIPT_NAME);
+        let Some(family) = font_face_family_names(&face).into_iter().find(|family| {
+            requested.contains(family)
+                && font_source_matches_requested_family(
+                    family,
+                    family,
+                    &full_name,
+                    postscript_name.as_deref(),
+                )
+        }) else {
+            continue;
+        };
+        let key = format!("{}:{}:{}", family, path.display(), face_index);
+        if !seen_sources.insert(key) {
+            continue;
+        }
+
+        let full_name = if full_name.is_empty() {
+            family.clone()
+        } else {
+            full_name
+        };
+        let font_style = if face.is_italic() {
+            "italic"
+        } else if face.is_oblique() {
+            "oblique"
+        } else {
+            "normal"
+        };
+
+        sources.push(SystemFontSource {
+            family: family.clone(),
+            source_family: family,
+            full_name,
+            postscript_name,
+            path: path.to_string_lossy().to_string(),
+            font_index: face_index,
+            format: font_format_for_path(path),
+            font_weight: face.weight().to_number(),
+            font_weight_range: None,
+            font_style: font_style.to_string(),
+        });
+    }
+}
+
 /// Retourne la liste des polices système disponibles (noms de familles uniques).
 #[tauri::command]
+#[cfg(desktop)]
 pub fn get_system_fonts() -> Result<Vec<String>, String> {
     let source = SystemSource::new();
     // all_families() is the most portable API and avoids loading every single font file.
@@ -364,6 +682,7 @@ pub fn get_system_fonts() -> Result<Vec<String>, String> {
 /// The preview renderer can use `font-family: Some Installed Font` directly, but the export
 /// screenshotter needs URL-backed @font-face rules so it can embed the font in the cloned SVG.
 #[tauri::command]
+#[cfg(desktop)]
 pub fn get_system_font_sources(
     font_families: Vec<String>,
 ) -> Result<Vec<SystemFontSource>, String> {
@@ -408,6 +727,7 @@ pub fn get_system_font_sources(
     Ok(sources)
 }
 
+#[cfg(desktop)]
 fn collect_font_sources_from_directory(
     directory: &Path,
     requested_families: &[String],
@@ -459,6 +779,7 @@ fn collect_font_sources_from_directory(
     }
 }
 
+#[cfg(desktop)]
 fn add_font_source_if_requested(
     path: &Path,
     font_index: u32,
@@ -548,6 +869,7 @@ fn font_source_matches_requested_family(
         })
 }
 
+#[cfg(desktop)]
 fn font_weight_range_for_source(
     path: &Path,
     full_name: &str,
@@ -569,6 +891,7 @@ fn font_weight_range_for_source(
     }
 }
 
+#[cfg(desktop)]
 fn default_system_font_directories() -> Vec<PathBuf> {
     let mut directories = Vec::new();
 
@@ -613,6 +936,7 @@ fn default_system_font_directories() -> Vec<PathBuf> {
     directories
 }
 
+#[cfg(desktop)]
 fn is_supported_font_path(path: &Path) -> bool {
     let Some(extension) = path.extension() else {
         return false;
@@ -943,6 +1267,17 @@ pub fn get_video_dimensions(file_path: &str) -> Result<serde_json::Value, String
         return Err(format!("File not found: {}", file_path_str));
     }
 
+    #[cfg(target_os = "android")]
+    match super::android_media::get_video_dimensions(&file_path) {
+        Ok((width, height)) => {
+            return Ok(serde_json::json!({ "width": width, "height": height }));
+        }
+        Err(error) => println!(
+            "[android-media] video dimension probe failed for {}: {}. Falling back to ffprobe.",
+            file_path_str, error
+        ),
+    }
+
     let ffprobe_path =
         binaries::resolve_binary_detailed("ffprobe").map_err(map_ffprobe_resolve_error)?;
     let mut cmd = Command::new(&ffprobe_path);
@@ -1005,8 +1340,7 @@ fn trim_alpha_codec(source_path: &str) -> Option<&'static str> {
         return None;
     }
 
-    let mut cmd = Command::new(binaries::resolve_binary("ffprobe")?);
-    cmd.args([
+    let arguments = [
         "-v",
         "error",
         "-select_streams",
@@ -1016,10 +1350,26 @@ fn trim_alpha_codec(source_path: &str) -> Option<&'static str> {
         "-of",
         "default=noprint_wrappers=1",
         source_path,
-    ]);
-    configure_command_no_window(&mut cmd);
-    let output = cmd.output().ok()?;
-    let probe = String::from_utf8_lossy(&output.stdout);
+    ];
+    #[cfg(target_os = "android")]
+    let probe = {
+        let result = super::android_media::execute_ffprobe(&arguments.map(str::to_string)).ok()?;
+        if !result.success {
+            return None;
+        }
+        result.output
+    };
+    #[cfg(not(target_os = "android"))]
+    let probe = {
+        let mut cmd = Command::new(binaries::resolve_binary("ffprobe")?);
+        cmd.args(arguments);
+        configure_command_no_window(&mut cmd);
+        let output = cmd.output().ok()?;
+        if !output.status.success() {
+            return None;
+        }
+        String::from_utf8_lossy(&output.stdout).into_owned()
+    };
     if extension == "webm"
         && probe
             .lines()
@@ -1063,34 +1413,32 @@ async fn cut_media(
         return Err("Duration must be positive".to_string());
     }
 
-    let ffmpeg_path =
-        binaries::resolve_binary("ffmpeg").ok_or_else(|| "ffmpeg binary not found".to_string())?;
     let start_secs = start_ms as f64 / 1000.0;
     let duration_secs = (end_ms - start_ms) as f64 / 1000.0;
     let source_path = source_path.to_owned();
     let output_path = output_path.to_owned();
 
-    let output = tauri::async_runtime::spawn_blocking(move || {
+    tauri::async_runtime::spawn_blocking(move || {
         let alpha_codec = if is_video {
             trim_alpha_codec(&source_path)
         } else {
             None
         };
-        let mut cmd = Command::new(ffmpeg_path);
+        let mut arguments = Vec::new();
         if let Some(codec) = alpha_codec.filter(|codec| *codec != "qtrle") {
             // Les décodeurs VP8/VP9 natifs n'exposent pas le canal alpha WebM.
-            cmd.args(["-c:v:0", codec]);
+            arguments.extend(["-c:v:0", codec].map(str::to_string));
         }
-        cmd.args([
+        arguments.extend([
             "-ss",
             &start_secs.to_string(),
             "-i",
             &source_path,
             "-t",
             &duration_secs.to_string(),
-        ]);
+        ].map(str::to_string));
         if is_video {
-            cmd.args([
+            arguments.extend([
                 "-map",
                 "0",
                 "-c:s",
@@ -1103,31 +1451,27 @@ async fn cut_media(
                 "passthrough",
                 "-enc_time_base:v",
                 "1:1000",
-            ]);
+            ].map(str::to_string));
             if let Some(codec) = alpha_codec {
                 let pixel_format = if codec == "qtrle" { "argb" } else { "yuva420p" };
-                cmd.args(["-c:v:0", codec, "-pix_fmt:v:0", pixel_format]);
+                arguments.extend(["-c:v:0", codec, "-pix_fmt:v:0", pixel_format].map(str::to_string));
                 if codec == "libvpx" {
-                    cmd.args(["-auto-alt-ref:v:0", "0"]);
+                    arguments.extend(["-auto-alt-ref:v:0", "0"].map(str::to_string));
                 }
             }
         } else {
-            cmd.args(["-map", "0:a:0"]);
+            arguments.extend(["-map", "0:a:0"].map(str::to_string));
         }
-        cmd.args(["-y", &output_path]);
-        configure_command_no_window(&mut cmd);
-        cmd.output()
+        arguments.extend(["-y", &output_path].map(str::to_string));
+        let (success, error) = run_media_ffmpeg(&arguments)?;
+        if success {
+            Ok(())
+        } else {
+            Err(format!("ffmpeg error: {error}"))
+        }
     })
     .await
-    .map_err(|error| error.to_string())?;
-    match output {
-        Ok(result) if result.status.success() => Ok(()),
-        Ok(result) => Err(format!(
-            "ffmpeg error: {}",
-            String::from_utf8_lossy(&result.stderr)
-        )),
-        Err(e) => Err(format!("Unable to execute ffmpeg: {}", e)),
-    }
+    .map_err(|error| error.to_string())?
 }
 
 /// Construit les arguments de changement de vitesse en préservant la hauteur audio.
@@ -1198,18 +1542,11 @@ pub async fn change_media_speed(
         if !Path::new(&source_path).is_file() {
             return Err(format!("Source file not found: {source_path}"));
         }
-        let ffmpeg_path = binaries::resolve_binary("ffmpeg")
-            .ok_or_else(|| "ffmpeg binary not found".to_string())?;
-        let mut cmd = Command::new(ffmpeg_path);
-        cmd.args(args);
-        configure_command_no_window(&mut cmd);
-        match cmd.output() {
-            Ok(result) if result.status.success() => Ok(()),
-            Ok(result) => Err(format!(
-                "ffmpeg error: {}",
-                String::from_utf8_lossy(&result.stderr)
-            )),
-            Err(error) => Err(format!("Unable to execute ffmpeg: {error}")),
+        let (success, error) = run_media_ffmpeg(&args)?;
+        if success {
+            Ok(())
+        } else {
+            Err(format!("ffmpeg error: {error}"))
         }
     })
     .await
@@ -1289,10 +1626,7 @@ fn run_audio_effect(
         return Err(format!("Source file not found: {}", source_path));
     }
 
-    let ffmpeg_path =
-        binaries::resolve_binary("ffmpeg").ok_or_else(|| "ffmpeg binary not found".to_string())?;
-    let mut cmd = Command::new(&ffmpeg_path);
-    cmd.args(apply_audio_effect_args(
+    let arguments = apply_audio_effect_args(
         source_path,
         output_path,
         effect,
@@ -1300,16 +1634,12 @@ fn run_audio_effect(
         secondary,
         start_ms,
         duration_ms,
-    )?);
-    configure_command_no_window(&mut cmd);
-
-    match cmd.output() {
-        Ok(result) if result.status.success() => Ok(()),
-        Ok(result) => Err(format!(
-            "ffmpeg error: {}",
-            String::from_utf8_lossy(&result.stderr)
-        )),
-        Err(error) => Err(format!("Unable to execute ffmpeg: {}", error)),
+    )?;
+    let (success, error) = run_media_ffmpeg(&arguments)?;
+    if success {
+        Ok(())
+    } else {
+        Err(format!("ffmpeg error: {error}"))
     }
 }
 
@@ -1328,11 +1658,8 @@ pub async fn measure_audio_loudness(
         if !Path::new(&source_path).is_file() {
             return Err(format!("Source file not found: {source_path}"));
         }
-        let ffmpeg = binaries::resolve_binary("ffmpeg")
-            .ok_or_else(|| "ffmpeg binary not found".to_string())?;
-        let mut cmd = Command::new(ffmpeg);
         // Borne la source avant l'analyse et complète les extraits de moins de 400 ms.
-        cmd.args([
+        let arguments = [
             "-hide_banner",
             "-nostats",
             "-ss",
@@ -1348,11 +1675,10 @@ pub async fn measure_audio_loudness(
             "-f",
             "null",
             "-",
-        ]);
-        configure_command_no_window(&mut cmd);
-        let output = cmd.output().map_err(|error| error.to_string())?;
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        if !output.status.success() {
+        ]
+        .map(str::to_string);
+        let (success, stderr) = run_media_ffmpeg(&arguments)?;
+        if !success {
             return Err(format!("ffmpeg error: {stderr}"));
         }
         let stats = stderr
@@ -1410,7 +1736,12 @@ pub fn preview_audio_effect(
     start_ms: u64,
     duration_ms: u64,
 ) -> Result<String, String> {
+    #[cfg(desktop)]
     let output_path = unique_temp_path("qurancaption-audio-effect-preview", "wav")?;
+    #[cfg(target_os = "android")]
+    let output_path = crate::utils::temp_file::app_temp_dir(
+        super::android_media::ANDROID_APP_HANDLE.get().ok_or("Android")?,
+    )?.join(format!("preview-{:016x}.wav", rand::random::<u64>()));
     let output = output_path.to_string_lossy().to_string();
     if let Err(error) = run_audio_effect(
         &source_path,

@@ -5,7 +5,18 @@ import { defineConfig } from 'vite';
 const vitestBrowserHeadless =
 	Reflect.get(globalThis, 'process')?.env?.VITEST_BROWSER_HEADLESS !== 'false';
 
+const android = Reflect.get(globalThis, 'process')?.env?.TAURI_ENV_PLATFORM === 'android';
+
 export default defineConfig({
+	resolve: {
+		alias: android
+			? {
+					'@tauri-apps/api/path': decodeURIComponent(
+						new URL('./src/lib/platform/android/path.ts', import.meta.url).pathname
+					).replace(/^\/([A-Za-z]:\/)/, '$1')
+				}
+			: {}
+	},
 	envPrefix: ['VITE_', 'TAURI_ENV_PLATFORM'],
 	plugins: [tailwindcss(), sveltekit()],
 	server: {

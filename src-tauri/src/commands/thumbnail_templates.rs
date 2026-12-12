@@ -1,7 +1,9 @@
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
-use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+use tauri::Manager;
+#[cfg(desktop)]
+use tauri::{WebviewUrl, WebviewWindowBuilder};
 
 const CACHE_TTL_SECONDS: u64 = 24 * 60 * 60;
 
@@ -46,36 +48,47 @@ pub async fn get_thumbnail_templates(
         }
     }
 
-    let (sender, mut receiver) = tokio::sync::mpsc::channel(1);
-    let window = WebviewWindowBuilder::new(
-        &app,
-        format!("thumbnail-templates-{}", rand::random::<u64>()),
-        WebviewUrl::External(
-            tauri::Url::parse("https://quranthumbnails.com/").map_err(|e| e.to_string())?,
-        ),
-    )
-    .visible(false)
-    .focused(false)
-    .skip_taskbar(true)
-    .inner_size(1440.0, 1000.0)
-    .initialization_script(include_str!("thumbnail_templates.js"))
-    .on_navigation(move |url| {
-        if url.scheme() == "qurancaption-templates" {
-            if let Some((_, data)) = url.query_pairs().find(|(key, _)| key == "data") {
-                let _ = sender.try_send(data.into_owned());
+    #[cfg(desktop)]
+    let data = {
+        let (sender, mut receiver) = tokio::sync::mpsc::channel(1);
+        let window = WebviewWindowBuilder::new(
+            &app,
+            format!("thumbnail-templates-{}", rand::random::<u64>()),
+            WebviewUrl::External(
+                tauri::Url::parse("https://quranthumbnails.com/").map_err(|e| e.to_string())?,
+            ),
+        )
+        .visible(false)
+        .focused(false)
+        .skip_taskbar(true)
+        .inner_size(1440.0, 1000.0)
+        .initialization_script(include_str!("thumbnail_templates.js"))
+        .on_navigation(move |url| {
+            if url.scheme() == "qurancaption-templates" {
+                if let Some((_, data)) = url.query_pairs().find(|(key, _)| key == "data") {
+                    let _ = sender.try_send(data.into_owned());
+                }
+                return false;
             }
-            return false;
-        }
-        url.scheme() == "https" && url.host_str() == Some("quranthumbnails.com")
-    })
-    .build()
-    .map_err(|e| e.to_string())?;
+            url.scheme() == "https" && url.host_str() == Some("quranthumbnails.com")
+        })
+        .build()
+        .map_err(|e| e.to_string())?;
 
-    let response = tokio::time::timeout(Duration::from_secs(45), receiver.recv()).await;
-    let _ = window.close();
-    let data = response
-        .map_err(|_| "Thumbnail template loading timed out".to_string())?
-        .ok_or_else(|| "Thumbnail template window closed".to_string())?;
+        let response = tokio::time::timeout(Duration::from_secs(45), receiver.recv()).await;
+        let _ = window.close();
+        response
+            .map_err(|_| "Thumbnail template loading timed out".to_string())?
+            .ok_or_else(|| "Thumbnail template window closed".to_string())?
+    };
+    #[cfg(target_os = "android")]
+    let data = tauri::async_runtime::spawn_blocking(|| {
+        crate::commands::android_media::load_thumbnail_templates(include_str!(
+            "thumbnail_templates.js"
+        ))
+    })
+    .await
+    .map_err(|error| error.to_string())??;
     let templates: Vec<ThumbnailTemplate> =
         serde_json::from_str(&data).map_err(|e| e.to_string())?;
     if templates.is_empty() {

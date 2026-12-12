@@ -8,6 +8,7 @@ mod native_preview;
 mod app;
 mod binaries;
 mod commands;
+#[cfg(desktop)]
 mod exporter;
 mod path_utils;
 mod segmentation;

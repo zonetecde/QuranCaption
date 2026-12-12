@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { materializeSelectedFile } from '$lib/platform/files';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { mount, onDestroy, onMount } from 'svelte';
 	import AssetViewer from './AssetViewer.svelte';
@@ -96,6 +97,8 @@
 
 	async function addAssetButtonClick() {
 		// Open a dialog
+		const project = globalState.currentProject;
+		if (!project) return;
 		const files = await open({
 			multiple: true,
 			directory: false
@@ -104,8 +107,9 @@
 		if (!files) return;
 
 		for (let i = 0; i < files.length; i++) {
-			const element = files[i];
-			globalState.currentProject?.content.addAsset(element);
+			const element = await materializeSelectedFile(files[i], project.detail.id);
+			if (globalState.currentProject !== project) return;
+			project.content.addAsset(element);
 		}
 	}
 

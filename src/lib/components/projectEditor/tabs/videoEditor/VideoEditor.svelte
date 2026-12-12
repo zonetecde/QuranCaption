@@ -24,22 +24,26 @@
 	);
 </script>
 
-<div class="flex-grow w-full max-w-full flex overflow-hidden h-full min-h-0">
+<div
+	class="flex-grow w-full max-w-full flex max-lg:flex-col-reverse overflow-hidden h-full min-h-0"
+>
 	<!-- Assets -->
 	<section
-		class="flex-shrink-0 divide-y-2 divide-color h-full min-h-0 max-h-full overflow-hidden flex flex-col transition-[width] duration-200"
+		class="flex-shrink-0 divide-y-2 divide-color h-full max-lg:h-1/3 max-lg:!w-full min-h-0 max-h-full overflow-hidden flex flex-col transition-[width] duration-200"
 		style={`width: ${displayedVideoPanelWidth}px;`}
 	>
 		<AssetsManager {stockMediaOpen} />
 	</section>
-	<DiviseurRedimensionnable
-		orientation="vertical"
-		bind:value={globalState.settings!.persistentUiState.projectEditorLayout.videoEditorPanelWidth}
-		displayedValue={displayedVideoPanelWidth}
-		min={stockMediaOpen ? VIDEO_PANEL_WIDTHS.expandedMin : VIDEO_PANEL_WIDTHS.min}
-		max={VIDEO_PANEL_WIDTHS.max}
-		dataTestId="video-panel-resizer"
-	/>
+	<div class="hidden lg:contents">
+		<DiviseurRedimensionnable
+			orientation="vertical"
+			bind:value={globalState.settings!.persistentUiState.projectEditorLayout.videoEditorPanelWidth}
+			displayedValue={displayedVideoPanelWidth}
+			min={stockMediaOpen ? VIDEO_PANEL_WIDTHS.expandedMin : VIDEO_PANEL_WIDTHS.min}
+			max={VIDEO_PANEL_WIDTHS.max}
+			dataTestId="video-panel-resizer"
+		/>
+	</div>
 	<section class="flex-1 min-w-0 flex flex-row max-h-full min-h-0">
 		<section class="w-full min-w-0 flex flex-col min-h-0">
 			<!-- Video preview -->

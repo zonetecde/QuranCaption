@@ -1,7 +1,10 @@
+import { capabilities } from '$lib/platform/capabilities';
 import { getVersion } from '@tauri-apps/api/app';
 import { invoke } from '@tauri-apps/api/core';
 import { relaunch } from '@tauri-apps/plugin-process';
 import { Update } from '@tauri-apps/plugin-updater';
+
+export const releasePrefix = capabilities.nativeUpdater ? 'QC-' : 'QCM-';
 
 export interface UpdateInfo {
 	hasUpdate: boolean;
@@ -14,6 +17,7 @@ export type UpdateState = 'idle' | 'checking' | 'downloading' | 'installing' | '
 type GitHubRelease = {
 	tag_name?: string;
 	prerelease?: boolean;
+	draft?: boolean;
 	body?: string;
 };
 
@@ -86,6 +90,7 @@ class VersionService {
 	 * Returns the Update object if available, null otherwise.
 	 */
 	async checkTauriUpdate(): Promise<Update | null> {
+		if (!capabilities.nativeUpdater) return null;
 		try {
 			const updateInfo = this.latestUpdate ?? (await this.checkForUpdates());
 			if (!updateInfo.hasUpdate) return null;
@@ -200,10 +205,10 @@ class VersionService {
 			}
 			const releases = releasesPayload.filter(isGitHubRelease);
 
-			// filtrer seulement les releases desktop "QC-" qui ne sont pas des pre-releases
+			// Conserver le canal de distribution de la plateforme courante.
 			const qcReleases = releases.filter((r) => {
 				const tag = r.tag_name || '';
-				return tag.startsWith('QC-') && !r.prerelease;
+				return tag.startsWith(releasePrefix) && !r.prerelease && !r.draft;
 			});
 
 			if (qcReleases.length === 0) {
@@ -235,7 +240,7 @@ class VersionService {
 				.join('\n\n');
 
 			// extraire la partie numérique du tag le plus élevé
-			const latestVersionNumber = highest.replace(/^QC-/i, '');
+			const latestVersionNumber = highest.slice(releasePrefix.length);
 
 			return {
 				hasUpdate: newer.length > 0,

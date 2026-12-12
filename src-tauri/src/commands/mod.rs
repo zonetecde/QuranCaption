@@ -5,8 +5,10 @@ pub mod auth;
 /// Commandes de diagnostic des binaires.
 pub mod diagnostics;
 /// Commandes Discord RPC.
+#[cfg(desktop)]
 pub mod discord;
 /// Commandes de téléchargement externes.
+#[cfg(desktop)]
 pub mod downloads;
 /// Commandes de persistance du moniteur d'exports.
 pub mod export_persistence;
@@ -14,8 +16,8 @@ pub mod export_persistence;
 pub mod files;
 /// Commandes multimédia et utilitaires ffmpeg/ffprobe.
 pub mod media;
-/// Commande du lecteur audio natif de la prévisualisation.
 /// Commandes de capture d'écran.
+#[cfg(desktop)]
 pub mod screenshot;
 /// Détection des modèles de miniatures et cache de leurs aperçus.
 pub mod thumbnail_templates;
@@ -24,8 +26,14 @@ pub mod segmentation;
 /// Commandes de recherche de medias stock (Pexels / Pixabay).
 pub mod stock_media;
 /// Commandes de mise à jour de l'application desktop.
+#[cfg(desktop)]
 pub mod updater;
 /// Commandes d'analyse de forme d'onde.
 pub mod waveform;
 /// Commandes de connexion et publication YouTube.
+#[cfg(desktop)]
 pub mod youtube;
+#[cfg(target_os = "android")]
+pub mod android_export;
+#[cfg(target_os = "android")]
+pub mod android_media;

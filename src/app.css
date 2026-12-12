@@ -840,6 +840,23 @@ button {
 	align-items: center;
 }
 
+@media (width < 64rem), (pointer: coarse) {
+	body:has(.timeline-section) #context-menu-portal .context-menu.context-menu-default.show {
+		position: fixed !important;
+		inset: auto 0 env(safe-area-inset-bottom) 0 !important;
+		margin-inline: auto;
+		max-height: min(76dvh, 36rem);
+		width: min(100vw, 26rem);
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		white-space: normal;
+		border-radius: 1rem 1rem 0 0;
+	}
+	body:has(.timeline-section) #context-menu-portal .context-menu-item.context-menu-default {
+		min-height: 42px;
+	}
+}
+
 .context-menu.context-menu-default {
 	color: var(--ctx-menu-color);
 	box-shadow: var(--ctx-menu-shadow);

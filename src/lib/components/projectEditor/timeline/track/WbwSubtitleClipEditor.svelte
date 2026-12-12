@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LL from '$lib/i18n/i18n-svelte';
 	import { timeToPixels } from '$lib/classes/timelineGeometry';
 	import type { SubtitleClip, Track } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
@@ -7,7 +8,8 @@
 		stripWbwDisplayMarkers,
 		updateManualWordByWordBoundary
 	} from '$lib/services/WbwHelper';
-	import { onDestroy } from 'svelte';
+	import { createTimelineDrag } from '../timelineDrag';
+	const drag = createTimelineDrag();
 
 	let { clip, track }: { clip: SubtitleClip; track: Track } = $props();
 
@@ -57,18 +59,21 @@
 	 * Commence le drag d'une borne interieure entre deux mots.
 	 *
 	 * @param {number} boundaryIndex Index de la borne a deplacer.
-	 * @param {MouseEvent} event Evenement d'origine.
+	 * @param {PointerEvent} event Evenement d'origine.
 	 * @returns {void}
 	 */
-	function startBoundaryDragging(boundaryIndex: number, event: MouseEvent): void {
+	function startBoundaryDragging(boundaryIndex: number, event: PointerEvent): void {
 		event.preventDefault();
 		event.stopPropagation();
 
-		activeDragBoundaryIndex = boundaryIndex;
-		globalState.shared.wbwEdit.dragBoundaryIndex = boundaryIndex;
-		globalState.getTimelineState.showCursor = false;
-		document.addEventListener('mousemove', handleBoundaryDragging);
-		document.addEventListener('mouseup', stopBoundaryDragging);
+		drag(event, {
+			start: () => {
+				activeDragBoundaryIndex = boundaryIndex;
+				globalState.shared.wbwEdit.dragBoundaryIndex = boundaryIndex;
+			},
+			move: handleBoundaryDragging,
+			end: stopBoundaryDragging
+		});
 	}
 
 	/**
@@ -95,14 +100,7 @@
 	function stopBoundaryDragging(): void {
 		activeDragBoundaryIndex = null;
 		globalState.shared.wbwEdit.dragBoundaryIndex = null;
-		globalState.getTimelineState.showCursor = true;
-		document.removeEventListener('mousemove', handleBoundaryDragging);
-		document.removeEventListener('mouseup', stopBoundaryDragging);
 	}
-
-	onDestroy(() => {
-		stopBoundaryDragging();
-	});
 </script>
 
 <div
@@ -128,10 +126,10 @@
 
 	{#each displayWords().slice(0, -1) as word, index (word.location)}
 		<button
-			class="absolute top-0 bottom-0 z-30 w-2 -ml-1 cursor-col-resize wbw-edit-boundary"
+			class="absolute top-0 bottom-0 z-30 w-2 -ml-1 cursor-col-resize touch-none wbw-edit-boundary max-lg:w-5 max-lg:-ml-2.5"
 			style={`left: ${((word.end / clipDurationS()) * 100).toFixed(4)}%;`}
-			title="Drag word boundary"
-			onmousedown={(event) => startBoundaryDragging(index, event)}
+			title={$LL.editor.dragWordBoundary()}
+			onpointerdown={(event) => startBoundaryDragging(index, event)}
 		>
 			<span class="wbw-edit-boundary-line"></span>
 		</button>

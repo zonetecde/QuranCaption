@@ -138,7 +138,7 @@
 			) {
 				buttons.push({
 					key: `${leftClip.id}-${rightClip.id}`,
-					leftPx: timeToPixels(leftClip.endTime, pixelPerSecond) - 11,
+					leftPx: timeToPixels(leftClip.endTime, pixelPerSecond),
 					action: 'split',
 					leftClip,
 					rightClip,
@@ -168,7 +168,7 @@
 
 			buttons.push({
 				key: `${leftClip.id}-${rightClip.id}`,
-				leftPx: timeToPixels(leftClip.endTime, pixelPerSecond) - 11,
+				leftPx: timeToPixels(leftClip.endTime, pixelPerSecond),
 				action: 'merge',
 				leftClip,
 				rightClip,
@@ -331,6 +331,7 @@
 		{/if}
 	</div>
 	<div
+		data-timeline-menu={canPasteTimelineAsset(track.type) ? '' : undefined}
 		class="absolute left-[var(--timeline-header)] top-0 bottom-0 right-0 z-[5]"
 		oncontextmenu={(event) => {
 			if (event.defaultPrevented || !canPasteTimelineAsset(track.type)) return;
@@ -423,6 +424,7 @@
 		>
 			{#each quickMergeButtons as button (button.key)}
 				<button
+					data-timeline-menu
 					class="timeline-quick-merge-button"
 					class:timeline-quick-split-button={button.action === 'split'}
 					data-timeline-position-ms={button.leftClip.endTime}
@@ -531,7 +533,12 @@
 		background: var(--bg-primary);
 	}
 
+	.compact .timeline-quick-merge-button {
+		width: 28px;
+		height: 24px;
+	}
 	.timeline-quick-merge-button {
+		transform: translateX(-50%);
 		position: absolute;
 		bottom: 0px;
 		pointer-events: auto;

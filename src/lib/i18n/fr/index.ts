@@ -588,6 +588,18 @@ const fr = {
 			'Êtes-vous sûr de vouloir supprimer le batch « {name} » ? Ses {count} projet(s) seront également supprimés définitivement.'
 	},
 	editor: {
+		touchTimeline: {
+			previousSubtitle: "Sous-titre précédent",
+			nextSubtitle: "Sous-titre suivant",
+			centerPlayhead: "Centrer le curseur",
+			multipleSelection: "Sélection multiple",
+			transferWords: "Déplacer les mots avec la limite",
+			exactSplit: "Scinder exactement au curseur",
+			addAtCursor: "Ajouter au curseur",
+			gestureHint: "Maintiens un clip pour voir ses actions. Touche un média puis fais-le glisser pour le déplacer. Pince pour zoomer.",
+			selectMedia: "Sélectionner le média",
+			closeMedia: "Fermer les médias"
+		},
 		nativePreview: {
 			back: 'Fond',
 			front: 'Premier plan',

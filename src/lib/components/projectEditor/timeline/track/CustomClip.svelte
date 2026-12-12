@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { createTimelineDrag } from '../timelineDrag';
+	const drag = createTimelineDrag();
 	import { timeToPixels, pixelsToTime } from '$lib/classes/timelineGeometry';
 	import type { Track } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
@@ -44,13 +46,6 @@
 		clip instanceof GlobalTimedOverlayTimelineClip ? clip.getSourceClipId() : clip.id
 	);
 
-	/** Drag resizing state */
-	let dragStartX: number | null = null;
-	/** Drag whole clip state */
-	let clipDragStartX: number | null = null;
-	let originalStartTime = 0;
-	let originalDuration = 0;
-
 	function removeClip(_e: MouseEvent): void {
 		if (clip instanceof GlobalTimedOverlayTimelineClip) {
 			const sourceClipId = clip.getSourceClipId();
@@ -65,100 +60,49 @@
 		});
 	}
 
-	// --- Redimensionnement gauche ---
-	function startLeftDragging(e: MouseEvent) {
-		if (e.button !== 0 || clip.getAlwaysShow()) return; // pas de drag si always-show
-		ProjectHistoryManager.begin('resize custom clip');
-		dragStartX = e.clientX;
-		globalState.getTimelineState.showCursor = false;
-		document.addEventListener('mousemove', onLeftDragging);
-		document.addEventListener('mouseup', stopLeftDragging);
-	}
-
-	function onLeftDragging(_e: MouseEvent) {
-		if (dragStartX === null) return;
-		const cursorPosition = globalState.currentProject?.projectEditorState.timeline.cursorPosition;
-		if (cursorPosition === undefined) return;
-		const newStart = getSnappedTimelineCustomClipTime(cursorPosition, String(clip.id));
-		// Durée minimale 100ms
-		if (clip.endTime - newStart < 100) return;
-		clip.setStartTime(newStart);
-	}
-
-	function stopLeftDragging() {
-		dragStartX = null;
-		document.removeEventListener('mousemove', onLeftDragging);
-		document.removeEventListener('mouseup', stopLeftDragging);
-		globalState.getTimelineState.showCursor = true;
-		ProjectHistoryManager.commit();
-	}
-
-	// --- Redimensionnement droite ---
-	function startRightDragging(e: MouseEvent) {
-		if (e.button !== 0 || clip.getAlwaysShow()) return;
-		ProjectHistoryManager.begin('resize custom clip');
-		dragStartX = e.clientX;
-		globalState.getTimelineState.showCursor = false;
-		document.addEventListener('mousemove', onRightDragging);
-		document.addEventListener('mouseup', stopRightDragging);
-	}
-
-	function onRightDragging(_e: MouseEvent) {
-		if (dragStartX === null) return;
-		const cursorPosition = globalState.currentProject?.projectEditorState.timeline.cursorPosition;
-		if (cursorPosition === undefined) return;
-		const newEnd = getSnappedTimelineCustomClipTime(cursorPosition, String(clip.id));
-		if (newEnd - clip.startTime < 100) return;
-		clip.setEndTime(newEnd);
-	}
-
-	function stopRightDragging() {
-		dragStartX = null;
-		document.removeEventListener('mousemove', onRightDragging);
-		document.removeEventListener('mouseup', stopRightDragging);
-		globalState.getTimelineState.showCursor = true;
-		ProjectHistoryManager.commit();
-	}
-
-	// --- Déplacement complet du clip ---
-	function startClipDragging(e: MouseEvent) {
-		// Empêche le drag si on clique sur les poignées (géré séparément) ou si always-show
-		if (e.button !== 0) return;
-		selectTimelineClip(track, sourceId);
+	/**
+	 * Déplace le clip ou une borne, avec la même accroche quel que soit le pointeur.
+	 * @param {PointerEvent} event Appui initial.
+	 * @param {'left'|'right'} [edge] Borne ciblée, ou déplacement du clip entier.
+	 * @returns {void}
+	 */
+	function startDrag(event: PointerEvent, edge?: 'left' | 'right'): void {
+		if (event.button !== 0) return;
+		event.stopPropagation();
+		if (!edge) {
+			if (event.pointerType === 'touch' && !isTimelineClipSelected(track, sourceId)) return;
+			selectTimelineClip(track, sourceId);
+		}
 		if (clip.getAlwaysShow()) return;
-		// Ignore si on a commencé sur une poignée (largeur 1px) - déjà capturé par leurs handlers.
-		ProjectHistoryManager.begin('move custom clip');
-		clipDragStartX = e.clientX;
-		originalStartTime = clip.startTime;
-		originalDuration = clip.duration; // conserver la durée
-		globalState.getTimelineState.showCursor = false;
-		document.addEventListener('mousemove', onClipDragging);
-		document.addEventListener('mouseup', stopClipDragging);
-	}
-
-	function onClipDragging(e: MouseEvent) {
-		if (clipDragStartX === null) return;
-		const deltaPixels = e.clientX - clipDragStartX;
-		const deltaMs = pixelsToTime(deltaPixels, track.getPixelPerSecond());
-		const rawStart = Math.max(0, Math.round(originalStartTime + deltaMs));
-		const newStart = getSnappedTimelineCustomClipTime(rawStart, String(clip.id), originalDuration);
-		const newEnd = newStart + originalDuration;
-		clip.setStartTime(newStart);
-		clip.setEndTime(newEnd);
-	}
-
-	function stopClipDragging() {
-		clipDragStartX = null;
-		document.removeEventListener('mousemove', onClipDragging);
-		document.removeEventListener('mouseup', stopClipDragging);
-		globalState.getTimelineState.showCursor = true;
-		ProjectHistoryManager.commit();
+		const duration = clip.duration;
+		const origin = edge === 'right' ? clip.endTime : clip.startTime;
+		drag(event, {
+			label: edge ? 'resize custom clip' : 'move custom clip',
+			move: (point) => {
+				const delta = pixelsToTime(point.clientX - event.clientX, track.getPixelPerSecond());
+				const target = getSnappedTimelineCustomClipTime(
+					Math.max(0, Math.round(origin + delta)),
+					String(clip.id),
+					edge ? 0 : duration
+				);
+				if (edge === 'left') {
+					if (clip.endTime - target >= 100) clip.setStartTime(target);
+				} else if (edge === 'right') {
+					if (target - clip.startTime >= 100) clip.setEndTime(target);
+				} else {
+					clip.setStartTime(target);
+					clip.setEndTime(target + duration);
+				}
+			}
+		});
 	}
 
 	function toggleAlwaysShow(_e: MouseEvent): void {
 		// Laisse le clic fermer le menu avant que le changement de style détruise le composant.
 		setTimeout(() => {
-			clip.setStyle('always-show', !clip.getAlwaysShow());
+			ProjectHistoryManager.track('toggle custom clip visibility', () =>
+				clip.setStyle('always-show', !clip.getAlwaysShow())
+			);
 		});
 	}
 </script>
@@ -181,7 +125,14 @@
 			);
 		contextMenu!.show(e);
 	}}
-	onmousedown={startClipDragging}
+	data-active-item={isTimelineClipSelected(track, sourceId) || undefined}
+	data-timeline-menu
+	class:touch-none={isTimelineClipSelected(track, sourceId) && !clip.getAlwaysShow()}
+	onpointerdown={(event) => startDrag(event)}
+	onclick={(event) => {
+		if (event instanceof PointerEvent && event.pointerType === 'touch')
+			selectTimelineClip(track, sourceId);
+	}}
 >
 	<div class="absolute inset-0 z-5 flex overflow-hidden px-2 py-2">
 		<div class="flex items-center w-full">
@@ -194,19 +145,13 @@
 	{#if !clip.getAlwaysShow()}
 		<!-- Poignée gauche -->
 		<div
-			class="h-full w-1 left-0 cursor-w-resize absolute top-0 bottom-0 z-10"
-			onmousedown={(e) => {
-				e.stopPropagation();
-				startLeftDragging(e);
-			}}
+			class="timeline-grip touch-none h-full w-1 left-0 cursor-w-resize absolute top-0 bottom-0 z-10"
+			onpointerdown={(event) => startDrag(event, 'left')}
 		></div>
 		<!-- Poignée droite -->
 		<div
-			class="h-full w-1 right-0 cursor-w-resize absolute top-0 bottom-0 z-10"
-			onmousedown={(e) => {
-				e.stopPropagation();
-				startRightDragging(e);
-			}}
+			class="timeline-grip touch-none h-full w-1 right-0 cursor-w-resize absolute top-0 bottom-0 z-10"
+			onpointerdown={(event) => startDrag(event, 'right')}
 		></div>
 	{/if}
 </div>

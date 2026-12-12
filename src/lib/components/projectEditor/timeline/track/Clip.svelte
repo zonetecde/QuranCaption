@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { createTimelineDrag, timelineTools } from '../timelineDrag';
+	const drag = createTimelineDrag();
+	const tools = timelineTools();
 	import { timeToPixels, pixelsToTime } from '$lib/classes/timelineGeometry';
 	import {
 		AssetType,
@@ -49,8 +52,6 @@
 
 	onDestroy(() => {
 		currentMenu.set(null);
-		if (trimDragStartX !== null) stopTrim();
-		if (clipDragStartX !== null) stopClipDragging();
 	});
 
 	let contextMenu: ContextMenu | undefined = $state(undefined); // Initialize context menu state
@@ -247,10 +248,10 @@
 
 	/**
 	 * Démarre le déplacement horizontal du clip dans sa piste.
-	 * @param {MouseEvent} event Événement de souris initial.
+	 * @param {PointerEvent} event Appui initial.
 	 * @returns {void}
 	 */
-	function startClipDragging(event: MouseEvent): void {
+	function startClipDragging(event: PointerEvent): void {
 		if (
 			event.button !== 0 ||
 			!canMove ||
@@ -258,18 +259,21 @@
 		) {
 			return;
 		}
-		ProjectHistoryManager.begin('move asset clip');
-		clipDragVisualStarts =
-			track.type === TrackType.Video &&
-			track.shouldUseVideoCrossfadeVisualTiming() &&
-			!track.hasExplicitVideoClipTiming()
-				? track.clips.map((_, index) => track.getVisualClipStartTime(index))
-				: null;
-		clipDragStartX = event.clientX;
-		clipDragOriginalStartTime = clipDragVisualStarts?.[clipIndex] ?? clip.startTime;
-		globalState.getTimelineState.showCursor = false;
-		document.addEventListener('mousemove', moveClip);
-		document.addEventListener('mouseup', stopClipDragging);
+		drag(event, {
+			label: 'move asset clip',
+			start: () => {
+				clipDragVisualStarts =
+					track.type === TrackType.Video &&
+					track.shouldUseVideoCrossfadeVisualTiming() &&
+					!track.hasExplicitVideoClipTiming()
+						? track.clips.map((_, index) => track.getVisualClipStartTime(index))
+						: null;
+				clipDragStartX = event.clientX;
+				clipDragOriginalStartTime = clipDragVisualStarts?.[clipIndex] ?? clip.startTime;
+			},
+			move: moveClip,
+			end: stopClipDragging
+		});
 	}
 
 	/**
@@ -331,37 +335,37 @@
 		}
 		clipDragStartX = null;
 		clipDragVisualStarts = null;
-		document.removeEventListener('mousemove', moveClip);
-		document.removeEventListener('mouseup', stopClipDragging);
-		globalState.getTimelineState.showCursor = true;
 		globalState.getTimelineState.movePreviewTo = globalState.getTimelineState.cursorPosition;
-		ProjectHistoryManager.commit();
 	}
 
 	/**
 	 * Démarre le trim non destructif d'un bord du clip.
 	 * @param {'left' | 'right'} edge Bord manipulé.
-	 * @param {MouseEvent} event Événement de souris initial.
+	 * @param {PointerEvent} event Appui initial.
 	 * @returns {void}
 	 */
-	function startTrim(edge: 'left' | 'right', event: MouseEvent): void {
+	function startTrim(edge: 'left' | 'right', event: PointerEvent): void {
 		if (event.button !== 0 || !(clip instanceof AssetClip) || !canTrim) return;
 		event.stopPropagation();
-		ProjectHistoryManager.begin('trim asset clip');
-		trimDragStartX = event.clientX;
-		trimOriginalStartTime = clip.startTime;
-		trimOriginalEndTime = clip.endTime;
-		trimOriginalSourceStartTime = clip.sourceStartTime ?? 0;
-		if (asset.type === AssetType.Video && track.getAlignedAssetClip(clip) === clip) {
-			const oppositeType = track.type === TrackType.Video ? TrackType.Audio : TrackType.Video;
-			const oppositeTrack = globalState.currentProject?.content.timeline.tracks.find(
-				(candidate) => candidate.type === oppositeType
-			);
-			alignedTrimClip = oppositeTrack?.getAlignedAssetClip(clip) ?? null;
-		}
-		globalState.getTimelineState.showCursor = false;
-		document.addEventListener('mousemove', edge === 'left' ? trimLeft : trimRight);
-		document.addEventListener('mouseup', stopTrim);
+		drag(event, {
+			label: 'trim asset clip',
+			start: () => {
+				if (!(clip instanceof AssetClip)) return;
+				trimDragStartX = event.clientX;
+				trimOriginalStartTime = clip.startTime;
+				trimOriginalEndTime = clip.endTime;
+				trimOriginalSourceStartTime = clip.sourceStartTime ?? 0;
+				if (asset.type === AssetType.Video && track.getAlignedAssetClip(clip) === clip) {
+					const oppositeType = track.type === TrackType.Video ? TrackType.Audio : TrackType.Video;
+					const oppositeTrack = globalState.currentProject?.content.timeline.tracks.find(
+						(candidate) => candidate.type === oppositeType
+					);
+					alignedTrimClip = oppositeTrack?.getAlignedAssetClip(clip) ?? null;
+				}
+			},
+			move: edge === 'left' ? trimLeft : trimRight,
+			end: stopTrim
+		});
 	}
 
 	/**
@@ -440,12 +444,7 @@
 		}
 		alignedTrimClip = null;
 		trimDragStartX = null;
-		document.removeEventListener('mousemove', trimLeft);
-		document.removeEventListener('mousemove', trimRight);
-		document.removeEventListener('mouseup', stopTrim);
-		globalState.getTimelineState.showCursor = true;
 		globalState.getTimelineState.movePreviewTo = globalState.getTimelineState.cursorPosition;
-		ProjectHistoryManager.commit();
 	}
 
 	/**
@@ -616,7 +615,7 @@
 	 * @param {MouseEvent} event Événement de souris initial.
 	 * @returns {void}
 	 */
-	function handleClipMouseDown(event: MouseEvent): void {
+	function selectAsset(event: MouseEvent): void {
 		const project = globalState.currentProject;
 		if (
 			!project ||
@@ -633,7 +632,7 @@
 			clip instanceof AssetClip
 		) {
 			const styles = globalState.getStylesState;
-			if (event.ctrlKey || event.metaKey) {
+			if (event.ctrlKey || event.metaKey || tools?.multiple) {
 				styles.toggleVideoSelection(clip);
 			} else {
 				styles.selectOnlyVideo(clip);
@@ -642,7 +641,6 @@
 				selectedClipId = styles.selectedVideos.at(-1)?.id ?? null;
 		}
 		selectTimelineClip(track, selectedClipId);
-		startClipDragging(event);
 	}
 	function loopUntilTheEndClicked(): void {
 		ProjectHistoryManager.begin('toggle looped video');
@@ -689,7 +687,18 @@
 		(canMove ? ' cursor-move' : '')}
 	style="width: {clip.getWidth()}px; left: {positionLeft()}px;"
 	data-timeline-selectable-clip
-	onmousedown={handleClipMouseDown}
+	data-active-item={isSelectedAsset || undefined}
+	data-timeline-menu
+	class:touch-none={isSelectedAsset && canMove}
+	onpointerdown={(event) => {
+		if (event.pointerType === 'touch') {
+			if (!isSelectedAsset || tools?.multiple) return;
+		} else selectAsset(event);
+		startClipDragging(event);
+	}}
+	onclick={(event) => {
+		if (event instanceof PointerEvent && event.pointerType === 'touch') selectAsset(event);
+	}}
 	oncontextmenu={(e) => {
 		e.preventDefault();
 		canMoveLeft = track.getAssetClipLeftStart(clip.id) !== null;
@@ -753,7 +762,7 @@
 		</div>
 	{/if}
 
-	<section class="absolute bottom-0.5 left-0.5 z-5">
+	<section class="absolute bottom-0.5 left-0.5 z-5 max-lg:hidden [@media(pointer:coarse)]:hidden">
 		<!-- delete clip -->
 		<button
 			class="text-[var(--text-secondary)] text-sm cursor-pointer opacity-0 group-hover:opacity-100"
@@ -768,12 +777,12 @@
 
 	{#if canTrim}
 		<div
-			class="asset-trim-handle absolute inset-y-0 left-0 z-30 w-2 cursor-ew-resize"
-			onmousedown={(event) => startTrim('left', event)}
+			class="asset-trim-handle timeline-grip touch-none absolute inset-y-0 left-0 z-30 w-2 cursor-ew-resize"
+			onpointerdown={(event) => startTrim('left', event)}
 		></div>
 		<div
-			class="asset-trim-handle absolute inset-y-0 right-0 z-30 w-2 cursor-ew-resize"
-			onmousedown={(event) => startTrim('right', event)}
+			class="asset-trim-handle timeline-grip touch-none absolute inset-y-0 right-0 z-30 w-2 cursor-ew-resize"
+			onpointerdown={(event) => startTrim('right', event)}
 		></div>
 	{/if}
 </div>

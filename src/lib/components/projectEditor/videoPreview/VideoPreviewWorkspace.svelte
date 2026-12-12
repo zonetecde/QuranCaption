@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { movePlayhead } from '../timeline/timelineActions';
 	import { invoke } from '@tauri-apps/api/core';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import { ProjectEditorTabs } from '$lib/classes';
@@ -53,11 +54,6 @@
 		}
 	}
 
-	// === ÉTATS RÉACTIFS DÉRIVÉS ===
-	// Récupère les paramètres de la timeline depuis l'état global
-	let getTimelineSettings = $derived(() => {
-		return globalState.currentProject!.projectEditorState.timeline;
-	});
 	$effect(() => {
 		if (!isAndroid || !globalState.getVideoPreviewState.isFullscreen) return;
 		const size = globalState.getStyle('global', 'video-dimension')?.value as
@@ -95,31 +91,21 @@
 
 		ShortcutService.registerShortcut({
 			key: globalState.settings!.shortcuts.VIDEO_PREVIEW.MOVE_FORWARD,
-			onKeyDown: (_e) => {
-				const currentTime = getTimelineSettings().cursorPosition;
-				getTimelineSettings().cursorPosition = currentTime + 2000; // Avance de 2 secondes
-				getTimelineSettings().movePreviewTo = currentTime + 2000;
-				globalState.getVideoPreviewState.scrollTimelineToCursor();
-			}
+			onKeyDown: () => movePlayhead(2000)
 		});
 
 		ShortcutService.registerShortcut({
 			key: globalState.settings!.shortcuts.VIDEO_PREVIEW.MOVE_BACKWARD,
-			onKeyDown: (_e) => {
-				const currentTime = getTimelineSettings().cursorPosition;
-				getTimelineSettings().cursorPosition = Math.max(1, currentTime - 2000); // Recule de 2 secondes
-				getTimelineSettings().movePreviewTo = Math.max(1, currentTime - 2000);
-				globalState.getVideoPreviewState.scrollTimelineToCursor();
-			}
+			onKeyDown: () => movePlayhead(-2000)
 		});
 
 		ShortcutService.registerShortcut({
 			key: globalState.settings!.shortcuts.VIDEO_PREVIEW.INCREASE_SPEED,
 			onKeyDown: (_e) => {
-				speedOverride = getSpeed() + 1;
+				setBoost(true);
 			},
 			onKeyUp: (_e) => {
-				speedOverride = undefined;
+				setBoost(false);
 			}
 		});
 
@@ -132,12 +118,7 @@
 
 		ShortcutService.registerShortcut({
 			key: globalState.settings!.shortcuts.VIDEO_PREVIEW.GO_TO_START,
-			onKeyDown: (_e) => {
-				if (globalState.getVideoPreviewState.isPlaying) togglePlayPause();
-				getTimelineSettings().cursorPosition = 1; // Revient au début (1ms pour éviter les bugs)
-				getTimelineSettings().movePreviewTo = 1; // Force la mise à jour de la prévisualisation
-				globalState.getVideoPreviewState.scrollTimelineToCursor();
-			}
+			onKeyDown: () => movePlayhead()
 		});
 	});
 	/** Renvoie la vitesse du mode d'édition actif. @returns {number} Vitesse relative. */
@@ -175,6 +156,13 @@
 		ShortcutService.unregisterShortcut(globalState.settings!.shortcuts.VIDEO_PREVIEW.GO_TO_START);
 	});
 	let speedOverride = $state<number | undefined>();
+	/** Active l'accélération temporaire au clavier et au toucher.
+	 * @param {boolean} enabled État de l'appui.
+	 * @returns {void}
+	 */
+	function setBoost(enabled: boolean): void {
+		speedOverride = enabled ? getSpeed() + 1 : undefined;
+	}
 	/** Bascule la lecture sur la surface native de l'éditeur.
 	 * @returns {void}
 	 */
@@ -380,10 +368,18 @@
 		inert={!fullscreenControlsVisible}
 		onfocusin={revealFullscreenControls}
 	>
-		<VideoPreviewControlsBar {togglePlayPause} nativeDuration={nativePlayer?.durationMs()} />
+		<VideoPreviewControlsBar
+			{togglePlayPause}
+			{setBoost}
+			nativeDuration={nativePlayer?.durationMs()}
+		/>
 	</div>
 {:else if showControls}
-	<VideoPreviewControlsBar {togglePlayPause} nativeDuration={nativePlayer?.durationMs()} />
+	<VideoPreviewControlsBar
+		{togglePlayPause}
+		{setBoost}
+		nativeDuration={nativePlayer?.durationMs()}
+	/>
 {/if}
 
 <style>
@@ -391,8 +387,8 @@
 		position: fixed;
 		inset: auto 0 0;
 		z-index: 10000;
-		padding: 1.5rem max(1.5rem, env(safe-area-inset-right))
-			max(1.5rem, env(safe-area-inset-bottom)) max(1.5rem, env(safe-area-inset-left));
+		padding: 1.5rem max(1.5rem, env(safe-area-inset-right)) max(1.5rem, env(safe-area-inset-bottom))
+			max(1.5rem, env(safe-area-inset-left));
 		background: linear-gradient(transparent, rgba(0, 0, 0, 0.75));
 		transition: opacity 200ms ease;
 	}

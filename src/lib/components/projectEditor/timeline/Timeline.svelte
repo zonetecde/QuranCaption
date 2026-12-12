@@ -1,14 +1,12 @@
 <script lang="ts">
-	import {
-		timeToPixels,
-		pixelsToTime,
-		timelineRanges,
-		clampTimelineZoom
-	} from '$lib/classes/timelineGeometry';
+	import TimelineToolbar from './TimelineToolbar.svelte';
+	import { timelineGestures, zoomAt } from './timelineGestures';
+	import { createTimelineDrag, type TimelineTools } from './timelineDrag';
+	import { timeToPixels, pixelsToTime, timelineRanges } from '$lib/classes/timelineGeometry';
 	import { display } from '$lib/runes/display.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
-	import { onMount } from 'svelte';
+	import { onMount, setContext } from 'svelte';
 	import TrackComponent from './track/Track.svelte';
 	import {
 		Duration,
@@ -28,6 +26,9 @@
 	import TimelineKeyframeMarkers from './TimelineKeyframeMarkers.svelte';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 
+	const tools = $state<TimelineTools>({ multiple: false, transferWords: false });
+	setContext('timeline-tools', tools);
+	const scrub = createTimelineDrag();
 	const longestClipEnd = $derived(
 		globalState.currentProject?.content.timeline.getLongestTrackDuration() ?? new Duration(0)
 	);
@@ -66,7 +67,7 @@
 	}
 	const timelineWidth = $derived(position(totalDuration.ms));
 	let timelineDiv: HTMLDivElement | null = null;
-	let timelineTracksDiv: HTMLDivElement | null = null;
+	let timelineTracksDiv: HTMLDivElement | null = $state(null);
 	let tracksViewport: HTMLDivElement | null = null;
 	let tracksResizeObserver: ResizeObserver | null = null;
 	let visibleRangeStartMs = $state(0);
@@ -98,11 +99,23 @@
 
 	/**
 	 * Ajuste le zoom de la timeline avec la même logique que la molette.
-	 * @param {number} direction `1` pour zoom in, `-1` pour zoom out.
+	 * @param {number} direction Sens de variation.
+	 * @param {number} [x] Abscisse de la souris dans la fenêtre.
 	 * @returns {void}
 	 */
-	function adjustTimelineZoom(direction: number): void {
-		timelineState().zoom = clampTimelineZoom(timelineState().zoom + direction * 0.75);
+	function adjustTimelineZoom(direction: number, x?: number): void {
+		if (!timelineTracksDiv) return;
+		const state = timelineState();
+		const width = timelineTracksDiv.clientWidth - headerWidth;
+		const cursor = timeToPixels(state.cursorPosition, state.zoom) - timelineTracksDiv.scrollLeft;
+		const offset =
+			x === undefined
+				? cursor >= 0 && cursor <= width
+					? cursor
+					: width / 2
+				: Math.max(0, x - timelineTracksDiv.getBoundingClientRect().left - headerWidth);
+		const anchor = pixelsToTime(timelineTracksDiv.scrollLeft + offset, state.zoom);
+		void zoomAt(timelineTracksDiv, state, state.zoom + direction * 0.75, anchor, offset);
 	}
 
 	$effect(() => {
@@ -310,7 +323,8 @@
 		}
 
 		if (isTimelineWheelAction('ZOOM', event)) {
-			adjustTimelineZoom(event.deltaY > 0 ? -1 : 1);
+			event.preventDefault();
+			adjustTimelineZoom(event.deltaY > 0 ? -1 : 1, event.clientX);
 
 			return;
 		}
@@ -377,18 +391,42 @@
 		globalState.settings!.persistentUiState.projectEditorLayout.upperSectionHeight}%;"
 >
 	<div
+		use:timelineGestures={() => ({
+			tracks: timelineTracksDiv,
+			view: timelineState(),
+			header: headerWidth
+		})}
 		class="timeline-container select-none"
 		class:compact
+		class:touch={display.touchControls}
 		style:--timeline-header={headerWidth + 'px'}
 		onwheel={handleMouseWheelWheeling}
 	>
+		{#if display.touchControls}
+			<TimelineToolbar tracks={timelineTracksDiv} {tools} />
+		{/if}
 		<!-- Timeline Header -->
 		<div class="timeline-ruler" bind:this={timelineDiv} style:width={tracksViewportWidth + 'px'}>
 			<div
-				class="ruler-content"
+				class="ruler-content touch-none"
+				onpointerdown={(event) => {
+					if (
+						event.pointerType !== 'touch' ||
+						(event.target instanceof Element && event.target.closest('.ruler-header-spacer'))
+					)
+						return;
+					scrub(event, {
+						keepCursor: true,
+						move: (point) => seek(point, true),
+						end: () => {
+							timelineState().wasCursorDragged = false;
+						}
+					});
+				}}
 				style="width: {timelineWidth}px;"
 				onclick={(event) => seek(event)}
-				onmousemove={(event) => event.buttons === 1 && seek(event, true)}
+				onmousemove={(event) =>
+					event.buttons === 1 && timelineState().showCursor && seek(event, true)}
 				role="button"
 				tabindex="0"
 			>
@@ -398,8 +436,8 @@
 						<button
 							class="ruler-zoom-button"
 							type="button"
-							title="Zoom out"
-							aria-label="Zoom out"
+							title={$LL.editor.zoomOut()}
+							aria-label={$LL.editor.zoomOut()}
 							onclick={(event) => {
 								event.stopPropagation();
 								adjustTimelineZoom(-1);
@@ -410,8 +448,8 @@
 						<button
 							class="ruler-zoom-button"
 							type="button"
-							title="Zoom in"
-							aria-label="Zoom in"
+							title={$LL.editor.zoomIn()}
+							aria-label={$LL.editor.zoomIn()}
 							onclick={(event) => {
 								event.stopPropagation();
 								adjustTimelineZoom(1);
@@ -471,7 +509,8 @@
 				<div
 					class="tracks-content grid outline-none"
 					onclick={(event) => seek(event)}
-					onmousemove={(event) => event.buttons === 1 && seek(event, true)}
+					onmousemove={(event) =>
+						event.buttons === 1 && timelineState().showCursor && seek(event, true)}
 					role="button"
 					tabindex="0"
 				>
@@ -560,7 +599,7 @@
 	</div>
 </section>
 
-{#if !compact && (globalState.settings?.persistentUiState.showTimelineWheelHints ?? true)}
+{#if !compact && !display.touchControls && (globalState.settings?.persistentUiState.showTimelineWheelHints ?? true)}
 	<div
 		class="fixed right-0 bottom-0 z-[1200] text-[10px] leading-[1.2] text-thirdly bg-secondary opacity-40 border border-color rounded-tl-md px-2 pb-2 pt-1 pointer-events-auto select-none backdrop-blur-[4px] hover:opacity-100 transition-opacity duration-150"
 		aria-hidden="true"
@@ -595,16 +634,34 @@
 		position: relative;
 	}
 
-	.compact .timeline-ruler {
+	.touch .timeline-ruler {
 		height: 34px;
 		flex-shrink: 0;
 	}
-	.compact .ruler-zoom-button {
+	.touch .ruler-zoom-button {
 		height: 32px;
 		width: 32px;
 	}
 	.compact .time-label {
 		font-size: 11px;
+	}
+	.timeline-tracks {
+		touch-action: pan-x pan-y;
+		overscroll-behavior: contain;
+	}
+	.touch :global(.timeline-grip) {
+		width: 20px;
+		max-width: 32%;
+		display: grid;
+		place-items: center;
+	}
+	.touch :global(.timeline-grip)::after {
+		content: '';
+		height: 45%;
+		width: 3px;
+		border-radius: 4px;
+		background: rgb(255 255 255 / 55%);
+		box-shadow: 0 0 2px #0008;
 	}
 	/* Timeline Ruler */
 	.timeline-ruler {

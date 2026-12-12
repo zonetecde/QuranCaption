@@ -1,0 +1,110 @@
+import { getContext, onDestroy } from 'svelte';
+import { globalState } from '$lib/runes/main.svelte';
+import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+
+export interface TimelineTools {
+	multiple: boolean;
+	transferWords: boolean;
+}
+
+/** Lit les modes de sélection et de redimensionnement de cette timeline.
+ * @returns {TimelineTools | undefined} Modes actifs, absents sur un clip isolé.
+ */
+export function timelineTools(): TimelineTools | undefined {
+	return getContext<TimelineTools>('timeline-tools');
+}
+
+type Drag = {
+	label?: string;
+	keepCursor?: boolean;
+	start?: () => void;
+	move: (event: PointerEvent) => void;
+	end?: () => void;
+};
+
+/**
+ * Suit un seul pointeur. Le second doigt rend la main au zoom, sans ouvrir de transaction
+ * pour un simple toucher. La virtualisation peut démonter le clip avant le relâchement.
+ * @returns {(down: PointerEvent, drag: Drag) => void} Gestionnaire d'appui du clip.
+ */
+export function createTimelineDrag() {
+	let release: (() => void) | undefined;
+	onDestroy(() => release?.());
+	return (down: PointerEvent, drag: Drag): void => {
+		if (down.button !== 0 || (down.pointerType === 'touch' && !down.isPrimary) || release) return;
+		const listeners = new AbortController();
+		const options = { signal: listeners.signal, capture: true };
+		let active = false;
+		const state = globalState.getTimelineState;
+		/** Termine le geste une seule fois, même si le clip disparaît.
+		 * @returns {void}
+		 */
+		function finish(): void {
+			listeners.abort();
+			release = undefined;
+			if (!active) return;
+			try {
+				drag.end?.();
+			} finally {
+				state.showCursor = true;
+				if (drag.label) ProjectHistoryManager.commit();
+			}
+		}
+		release = finish;
+		document.addEventListener(
+			'pointermove',
+			(event) => {
+				if (event.pointerId !== down.pointerId || event.defaultPrevented) return;
+				if (!active) {
+					if (Math.abs(event.clientX - down.clientX) < (down.pointerType === 'touch' ? 6 : 1))
+						return;
+					active = true;
+					if (drag.label) ProjectHistoryManager.begin(drag.label);
+					if (!drag.keepCursor) state.showCursor = false;
+					drag.start?.();
+				}
+				drag.move(event);
+			},
+			options
+		);
+		/** Termine uniquement le geste du pointeur propriétaire.
+		 * @param {PointerEvent} event Relâchement ou annulation système.
+		 * @returns {void}
+		 */
+		function up(event: PointerEvent): void {
+			if (event.pointerId !== down.pointerId) return;
+			// Le clic synthétique qui suit un glissement ne doit ni sélectionner ni déplacer le curseur.
+			if (active && event.type === 'pointerup') suppressTimelineClick();
+			finish();
+		}
+		document.addEventListener('pointerup', up, options);
+		document.addEventListener('pointercancel', up, options);
+		document.addEventListener(
+			'pointerdown',
+			(event) => {
+				if (event.pointerId !== down.pointerId) finish();
+			},
+			options
+		);
+		window.addEventListener('blur', finish, options);
+	};
+}
+
+/** Ignore le clic de compatibilité après édition, jusqu'à la prochaine interaction.
+ * @returns {void}
+ */
+export function suppressTimelineClick(): void {
+	const controller = new AbortController();
+	const options = { capture: true, signal: controller.signal };
+	window.addEventListener(
+		'click',
+		(event) => {
+			controller.abort();
+			event.stopImmediatePropagation();
+			event.preventDefault();
+		},
+		options
+	);
+	window.addEventListener('pointerdown', () => controller.abort(), options);
+	setTimeout(() => controller.abort(), 500);
+}

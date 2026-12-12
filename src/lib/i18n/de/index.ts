@@ -591,6 +591,18 @@ const de = {
 			'Möchten Sie den Batch „{name}“ wirklich löschen? Seine {count} Projekte werden ebenfalls dauerhaft gelöscht.'
 	},
 	editor: {
+		touchTimeline: {
+			previousSubtitle: "Vorheriger Untertitel",
+			nextSubtitle: "Nächster Untertitel",
+			centerPlayhead: "Abspielkopf zentrieren",
+			multipleSelection: "Mehrfachauswahl",
+			transferWords: "Wörter mit der Grenze verschieben",
+			exactSplit: "Genau am Abspielkopf teilen",
+			addAtCursor: "Am Abspielkopf hinzufügen",
+			gestureHint: "Clip gedrückt halten, um Aktionen zu sehen. Zum Verschieben den Medienclip antippen und dann ziehen. Mit zwei Fingern zoomen.",
+			selectMedia: "Medium auswählen",
+			closeMedia: "Medien schließen"
+		},
 		nativePreview: {
 			back: 'Hintergrund',
 			front: 'Vordergrund',

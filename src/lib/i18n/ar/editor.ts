@@ -1,4 +1,16 @@
 const editor = {
+	touchTimeline: {
+		previousSubtitle: "الترجمة السابقة",
+		nextSubtitle: "الترجمة التالية",
+		centerPlayhead: "توسيط المؤشر",
+		multipleSelection: "تحديد متعدد",
+		transferWords: "نقل الكلمات مع الحد",
+		exactSplit: "تقسيم عند المؤشر بدقة",
+		addAtCursor: "إضافة عند المؤشر",
+		gestureHint: "اضغط مطولًا على المقطع لعرض إجراءاته. المس مقطع الوسائط ثم اسحبه لتحريكه. قرّب إصبعيك أو باعد بينهما للتكبير والتصغير.",
+		selectMedia: "تحديد الوسائط",
+		closeMedia: "إغلاق الوسائط"
+	},
 	nativePreview: {
 		back: 'الخلفية',
 		front: 'المقدمة',

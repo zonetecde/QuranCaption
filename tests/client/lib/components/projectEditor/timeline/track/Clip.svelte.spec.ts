@@ -12,7 +12,7 @@ import {
 	Timeline,
 	TrackType
 } from '$lib/classes';
-import { AssetTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
+import { AssetTrack, SubtitleTrack, CustomTextTrack } from '$lib/classes/Track.svelte';
 import TimelineClip from '$lib/components/projectEditor/timeline/track/Clip.svelte';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
@@ -25,6 +25,12 @@ vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
 	invoke: vi.fn(async () => undefined)
 }));
 
+import Settings from '$lib/classes/Settings.svelte';
+import TimelineView from '$lib/components/projectEditor/timeline/Timeline.svelte';
+import { timelineAssetSelection } from '$lib/components/projectEditor/timeline/timelineAssetClipboard.svelte';
+import '../../../../../../../src/app.css';
+
+const originalSettings = globalState.settings;
 const originalProject = globalState.currentProject;
 
 beforeEach(() => {
@@ -33,7 +39,8 @@ beforeEach(() => {
 	const timeline = new Timeline([
 		new AssetTrack(TrackType.Video),
 		new AssetTrack(TrackType.Audio),
-		new SubtitleTrack()
+		new SubtitleTrack(),
+		new CustomTextTrack()
 	]);
 	globalState.currentProject = new Project(
 		new ProjectDetail('Trim test', ''),
@@ -44,6 +51,8 @@ beforeEach(() => {
 
 afterEach(() => {
 	cleanup();
+	globalState.settings = originalSettings;
+	timelineAssetSelection.current = null;
 	globalState.currentProject = originalProject;
 	ProjectHistoryManager.resetForCurrentProject();
 });
@@ -78,18 +87,18 @@ it.each([TrackType.Video, TrackType.Audio])(
 			thumbnailRangeEndMs: 0
 		});
 		const [left, right] = Array.from(component.container.querySelectorAll('.asset-trim-handle'));
-		left.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: 500 }));
-		document.dispatchEvent(new MouseEvent('mousemove', { clientX: 300 }));
+		left.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 500 }));
+		document.dispatchEvent(new PointerEvent('pointermove', { clientX: 300 }));
 		expect(video.startTime).toBe(500);
 		expect(audio.startTime).toBe(500);
-		document.dispatchEvent(new MouseEvent('mousemove', { clientX: 800 }));
-		document.dispatchEvent(new MouseEvent('mouseup'));
+		document.dispatchEvent(new PointerEvent('pointermove', { clientX: 800 }));
+		document.dispatchEvent(new PointerEvent('pointerup'));
 		expect(video).toMatchObject({ startTime: 800, duration: 1700, sourceStartTime: 500 });
 		expect(audio).toMatchObject({ startTime: 800, duration: 1700, sourceStartTime: 500 });
 
-		right.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, clientX: 2500 }));
-		document.dispatchEvent(new MouseEvent('mousemove', { clientX: 3100 }));
-		document.dispatchEvent(new MouseEvent('mouseup'));
+		right.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 2500 }));
+		document.dispatchEvent(new PointerEvent('pointermove', { clientX: 3100 }));
+		document.dispatchEvent(new PointerEvent('pointerup'));
 		expect(video).toMatchObject({ endTime: 2800, duration: 2000, sourceStartTime: 500 });
 		expect(audio).toMatchObject({ endTime: 2800, duration: 2000, sourceStartTime: 500 });
 
@@ -131,3 +140,105 @@ it.each([TrackType.Video, TrackType.Audio])(
 		await expect.element(action).not.toBeInTheDocument();
 	}
 );
+
+it('groups touch movement into one undo and ignores unrelated pointers and taps', async () => {
+	const asset = new Asset();
+	asset.id = 77;
+	asset.type = AssetType.Video;
+	asset.duration = new Duration(20000);
+	globalState.currentProject!.content.assets.push(asset);
+	const track = globalState.getVideoTrack;
+	const clip = new AssetClip(1000, 5000, asset.id);
+	track.clips = [clip];
+	ProjectHistoryManager.resetForCurrentProject();
+	const { container } = render(TimelineClip, {
+		clip,
+		track,
+		clipIndex: 0,
+		thumbnailRangeStartMs: 0,
+		thumbnailRangeEndMs: 0
+	});
+	const element = container.querySelector('[data-timeline-selectable-clip]')!;
+	const touch = { pointerType: 'touch', pointerId: 6, isPrimary: true, bubbles: true };
+	element.dispatchEvent(new PointerEvent('click', touch));
+	await vi.waitFor(() => expect(element.hasAttribute('data-active-item')).toBe(true));
+	element.dispatchEvent(new PointerEvent('pointerdown', { ...touch, clientX: 100 }));
+	document.dispatchEvent(new PointerEvent('pointermove', { ...touch, clientX: 105 }));
+	document.dispatchEvent(
+		new PointerEvent('pointermove', { ...touch, pointerId: 99, clientX: 450 })
+	);
+	expect(clip.startTime).toBe(1000);
+	document.dispatchEvent(new PointerEvent('pointermove', { ...touch, clientX: 160 }));
+	document.dispatchEvent(new PointerEvent('pointermove', { ...touch, clientX: 250 }));
+	document.dispatchEvent(new PointerEvent('pointercancel', touch));
+	expect(clip.startTime).toBe(1150);
+	expect(globalState.getTimelineState.showCursor).toBe(true);
+	expect(ProjectHistoryManager.undo()).toBe(true);
+	expect(globalState.getVideoTrack.clips[0].startTime).toBe(1000);
+	expect(ProjectHistoryManager.undo()).toBe(false);
+	expect(ProjectHistoryManager.redo()).toBe(true);
+	expect(globalState.getVideoTrack.clips[0].startTime).toBe(1150);
+});
+
+it('keeps the mounted timeline, the zoom anchor, playhead and selection across layouts', async () => {
+	await page.viewport(390, 844);
+	globalState.settings = new Settings();
+	const asset = new Asset();
+	asset.id = 88;
+	asset.type = AssetType.Image;
+	asset.duration = new Duration(20_000);
+	globalState.currentProject!.content.assets.push(asset);
+	const clip = new AssetClip(0, 20000, asset.id);
+	globalState.getVideoTrack.clips = [clip];
+	const state = globalState.getTimelineState;
+	state.zoom = 20;
+	state.cursorPosition = 6000;
+	const { container } = render(TimelineView);
+	const tracks = container.querySelector<HTMLElement>('#timeline')!;
+	const header = container.querySelector<HTMLElement>('.ruler-header-spacer')!;
+	const ruler = container.querySelector<HTMLElement>('.ruler-content')!;
+	await vi.waitFor(() => expect(header.offsetWidth).toBe(76));
+	const item = container.querySelector('[data-timeline-selectable-clip]')!;
+	item.dispatchEvent(
+		new PointerEvent('click', {
+			bubbles: true,
+			pointerType: 'touch',
+			clientX: 196 + tracks.getBoundingClientRect().left
+		})
+	);
+	await vi.waitFor(() => expect(timelineAssetSelection.current?.clipId).toBe(clip.id));
+	const cursor = state.cursorPosition;
+	const mid = tracks.getBoundingClientRect().left + 196;
+	for (const [name, distance] of [
+		['touchstart', 50],
+		['touchmove', 100],
+		['touchend', 0]
+	] as const) {
+		const touches = distance
+			? [-1, 1].map(
+					(side) =>
+						new Touch({
+							identifier: side + 1,
+							target: ruler,
+							clientX: mid + side * distance,
+							clientY: 20
+						})
+				)
+			: [];
+		ruler.dispatchEvent(new TouchEvent(name, { bubbles: true, cancelable: true, touches }));
+	}
+	await vi.waitFor(() => expect(state.zoom).toBe(40));
+	await vi.waitFor(() => expect(tracks.scrollLeft).toBeCloseTo(120, 0));
+	for (const [width, height] of [
+		[844, 390],
+		[1280, 800],
+		[390, 844]
+	]) {
+		await page.viewport(width, height);
+		await vi.waitFor(() => expect(header.offsetWidth).toBe(width >= 1024 ? 180 : 76));
+		expect(container.querySelector('#timeline')).toBe(tracks);
+		expect(state.cursorPosition).toBe(cursor);
+		expect(state.zoom).toBe(40);
+		expect(timelineAssetSelection.current?.clipId).toBe(clip.id);
+	}
+});

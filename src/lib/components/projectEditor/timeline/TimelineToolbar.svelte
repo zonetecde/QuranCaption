@@ -1,0 +1,198 @@
+<script lang="ts">
+	import LL, { locale } from '$lib/i18n/i18n-svelte';
+	import { globalState } from '$lib/runes/main.svelte';
+	import { ProjectEditorTabs } from '$lib/classes';
+	import { goToAdjacentSubtitleFromCursor } from '$lib/services/SubtitleNavigation';
+	import { androidBackButton } from '$lib/platform/android/back';
+	import {
+		canPasteTimelineAsset,
+		editTimelineAsset,
+		pasteTimelineAsset,
+		timelineAssetSelection
+	} from './timelineAssetClipboard.svelte';
+	import * as actions from './timelineActions';
+	import type { TimelineTools } from './timelineDrag';
+	import { getLocaleDirection } from '$lib/i18n/direction';
+	import { touchTimeline as labels } from '$lib/i18n/touchTimeline';
+
+	let { tracks, tools }: { tracks: HTMLElement | null; tools: TimelineTools } = $props();
+
+	const shortcuts = $derived($LL.settings.shortcutAction);
+	const style = $derived(
+		globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.Style
+	);
+	const selected = $derived.by(() => {
+		const target = timelineAssetSelection.current;
+		const project = globalState.currentProject;
+		if (!project || target?.projectId !== project.detail.id) return;
+		return project.content.timeline.tracks
+			.find((track) => track.type === target.trackType)
+			?.clips.find((clip) => clip.id === target.clipId);
+	});
+	let open = $state(false);
+	/** Affiche le même menu que le clic droit pour le média sélectionné ou le sous-titre courant.
+	 * @param {MouseEvent} event Appui du bouton.
+	 * @returns {void}
+	 */
+	function showClipMenu(event: MouseEvent): void {
+		event.stopPropagation();
+		const id = globalState.getSubtitleTrack.getCurrentClip(
+			globalState.getTimelineState.cursorPosition
+		)?.id;
+		const item =
+			tracks?.querySelector<HTMLElement>('[data-active-item]') ??
+			tracks?.querySelector<HTMLElement>('[data-subtitle-id="' + id + '"]');
+		if (!item) {
+			open = true;
+			return;
+		}
+		const rect = item.getBoundingClientRect();
+		const cursor = tracks?.querySelector('#cursor')?.getBoundingClientRect().left ?? rect.left;
+		item.dispatchEvent(
+			new MouseEvent('contextmenu', {
+				bubbles: true,
+				cancelable: true,
+				clientX: Math.max(rect.left, Math.min(cursor, rect.right)),
+				clientY: rect.top
+			})
+		);
+	}
+
+	const commands = $derived([
+		[shortcuts.GO_TO_START(), () => actions.movePlayhead()],
+		[$labels.centerPlayhead(), () => globalState.getVideoPreviewState.scrollTimelineToCursor()],
+		[shortcuts.MOVE_BACKWARD(), () => actions.movePlayhead(-2000)],
+		[shortcuts.MOVE_FORWARD(), () => actions.movePlayhead(2000)],
+		[shortcuts.PREVIOUS_MARKED_SEGMENT(), actions.handlePreviousMarkedSegment],
+		[shortcuts.NEXT_MARKED_SEGMENT(), actions.handleNextMarkedSegment],
+		[
+			shortcuts.SET_LAST_SUBTITLE_START(),
+			() => actions.setSubtitleBoundary('start', tools.transferWords)
+		],
+		[
+			shortcuts.SET_LAST_SUBTITLE_END(),
+			() => actions.setSubtitleBoundary('end', tools.transferWords)
+		],
+		[shortcuts.SPLIT_SUBTITLE(), () => actions.handleSplitSubtitle(false)],
+		[$labels.exactSplit(), () => actions.handleSplitSubtitle(true)],
+		[shortcuts.QUICK_MERGE_AT_CURSOR(), () => actions.handleQuickMergeAtCursor(tracks)],
+		[shortcuts.REFETCH_WBW_TIMESTAMPS(), actions.handleRefetchWbwTimestamps],
+		[
+			shortcuts.EDIT_SUBTITLE_AT_CURSOR(),
+			() => actions.openQuickEditorForSubtitleAtCursor('subtitle')
+		],
+		[
+			shortcuts.EDIT_TRANSLATION_AT_CURSOR(),
+			() => actions.openQuickEditorForSubtitleAtCursor('translation')
+		],
+		[
+			shortcuts.EDIT_WBW_TIMESTAMP_AT_CURSOR(),
+			() => actions.openQuickEditorForSubtitleAtCursor('wbwTimestamp')
+		],
+		[shortcuts.EDIT_WBW_STYLE_AT_CURSOR(), () => actions.openQuickEditorForSubtitleAtCursor('wbw')],
+		[shortcuts.REMOVE_SUBTITLE_AT_CURSOR(), actions.handleRemoveSubtitleAtCursor]
+	] as const);
+</script>
+
+{#snippet tool(icon: string, label: string, run: (event: MouseEvent) => void, active = false)}
+	<button type="button" title={label} aria-label={label} class:text-accent={active} onclick={run}>
+		<span class="material-icons-outlined text-lg!">{icon}</span>
+	</button>
+{/snippet}
+<div
+	class="timeline-toolbar flex items-center justify-between bg-secondary text-primary border-b border-color shrink-0"
+>
+	{@render tool('tune', $LL.editor.quickActions(), () => (open = true), tools.transferWords)}
+	<div class="flex flex-1 min-w-0 overflow-x-auto">
+		{@render tool('skip_previous', $labels.previousSubtitle(), () =>
+			goToAdjacentSubtitleFromCursor('previous')
+		)}
+		{@render tool('navigate_before', shortcuts.FRAME_BACKWARD(), () =>
+			actions.moveCursorByFrame(-1)
+		)}
+		{@render tool('navigate_next', shortcuts.FRAME_FORWARD(), () => actions.moveCursorByFrame(1))}
+		{@render tool('skip_next', $labels.nextSubtitle(), () =>
+			goToAdjacentSubtitleFromCursor('next')
+		)}
+		{@render tool('my_location', $labels.centerPlayhead(), () =>
+			globalState.getVideoPreviewState.scrollTimelineToCursor()
+		)}
+		{#if style}
+			{@render tool(
+				'checklist',
+				$labels.multipleSelection(),
+				() => (tools.multiple = !tools.multiple),
+				tools.multiple
+			)}
+		{/if}
+		{#if selected}
+			{@render tool('content_copy', $LL.common.copy(), () => editTimelineAsset('copy'))}
+			{@render tool('content_cut', $LL.common.cut(), () => editTimelineAsset('cut'))}
+			{@render tool('delete', $LL.common.delete(), () => editTimelineAsset('delete'))}
+		{/if}
+		{#if canPasteTimelineAsset()}
+			{@render tool('content_paste', $LL.common.paste(), () => pasteTimelineAsset())}
+		{/if}
+	</div>
+	{@render tool('more_horiz', $LL.common.actions(), showClipMenu)}
+</div>
+{#if open}
+	<div
+		class="fixed inset-0 z-[1500] flex items-end justify-center bg-black/50"
+		dir={getLocaleDirection($locale)}
+		use:androidBackButton={() => (open = false)}
+	>
+		<button class="absolute inset-0" aria-label={$LL.common.close()} onclick={() => (open = false)}
+		></button>
+		<div
+			class="relative max-h-[78dvh] w-full max-w-lg overflow-auto rounded-t-xl bg-secondary text-primary pb-[env(safe-area-inset-bottom)]"
+			role="dialog"
+			aria-label={$LL.editor.quickActions()}
+		>
+			<header class="sticky top-0 bg-secondary flex justify-between items-center px-4 py-2">
+				<strong>{$LL.editor.quickActions()}</strong>
+				<button
+					class="size-10 material-icons"
+					aria-label={$LL.common.close()}
+					onclick={() => (open = false)}>close</button
+				>
+			</header>
+			<p class="text-sm text-secondary px-4">{$labels.gestureHint()}</p>
+			<label class="flex gap-2 p-4 text-sm"
+				><input
+					type="checkbox"
+					bind:checked={tools.transferWords}
+				/>{$labels.transferWords()}</label
+			>
+			<div class="grid grid-cols-2 text-sm">
+				{#each commands as [label, run]}
+					<button
+						class="min-h-12 text-start border-t border-color px-4 py-2"
+						onclick={() => {
+							open = false;
+							void run();
+						}}>{label}</button
+					>
+				{/each}
+				{#if style && globalState.getStylesState.selectedSubtitles.length}
+					<button
+						class="min-h-12 text-start border-t border-color px-4 py-2"
+						onclick={() => {
+							open = false;
+							actions.handleRemoveSelectedSubtitles();
+						}}>{$LL.common.delete()} ({globalState.getStylesState.selectedSubtitles.length})</button
+					>
+				{/if}
+			</div>
+		</div>
+	</div>
+{/if}
+
+<style>
+	.timeline-toolbar button {
+		display: grid;
+		place-items: center;
+		min-width: 40px;
+		height: 36px;
+	}
+</style>

@@ -1,4 +1,16 @@
 const editor = {
+	touchTimeline: {
+		previousSubtitle: "Previous subtitle",
+		nextSubtitle: "Next subtitle",
+		centerPlayhead: "Center playhead",
+		multipleSelection: "Multiple selection",
+		transferWords: "Move words with the boundary",
+		exactSplit: "Split exactly at playhead",
+		addAtCursor: "Add at playhead",
+		gestureHint: "Hold a clip for actions. Tap a media clip, then drag to move it. Pinch to zoom.",
+		selectMedia: "Select media",
+		closeMedia: "Close media"
+	},
 	nativePreview: {
 		back: 'Background',
 		front: 'Foreground',

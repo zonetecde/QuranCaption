@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { display } from '$lib/runes/display.svelte';
 	import Foreground from './Foreground.svelte';
 	import { Duration, ProjectEditorTabs } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
@@ -7,9 +8,11 @@
 
 	let {
 		nativeDuration,
+		setBoost,
 		togglePlayPause
 	}: {
 		nativeDuration?: number;
+		setBoost?: (enabled: boolean) => void;
 		togglePlayPause: () => void;
 	} = $props();
 
@@ -85,7 +88,8 @@
 
 <div
 	dir="ltr"
-	class="bg-primary h-10 w-full flex items-center gap-1 rounded-t-xl px-3"
+	class="bg-primary h-10 w-full flex items-center gap-1 rounded-t-xl px-3 max-lg:px-1 max-lg:gap-0 max-lg:shrink-0"
+	class:touch-controls={display.touchControls}
 	role="group"
 	aria-label={get(LL).editor.playbackControls()}
 	onkeydown={handleControlKeydown}
@@ -169,6 +173,21 @@
 				</button>
 			{/if}
 		{/if}
+		{#if display.touchControls && setBoost}
+			<button
+				class="preview-control-btn touch-none"
+				type="button"
+				aria-label={$LL.settings.shortcutAction.INCREASE_SPEED()}
+				onpointerdown={(event) => {
+					event.currentTarget.setPointerCapture(event.pointerId);
+					setBoost?.(true);
+				}}
+				onlostpointercapture={() => setBoost?.(false)}
+				onpointercancel={() => setBoost?.(false)}
+			>
+				<span class="material-icons text-lg">speed</span>
+			</button>
+		{/if}
 		<Foreground />
 		<button
 			type="button"
@@ -186,6 +205,24 @@
 </div>
 
 <style>
+	.touch-controls {
+		container-type: inline-size;
+	}
+	@container (width < 380px) {
+		.monospaced:last-of-type {
+			display: none;
+		}
+	}
+	@container (width < 310px) {
+		.monospaced {
+			display: none;
+		}
+	}
+	.touch-controls button {
+		min-width: 32px;
+		min-height: 36px;
+	}
+
 	.preview-control-btn {
 		color: var(--text-primary);
 	}

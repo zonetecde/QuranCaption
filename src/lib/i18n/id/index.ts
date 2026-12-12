@@ -797,6 +797,27 @@ const id = {
 	},
 	editor: {
 		...baseEn.editor,
+		quickActions: 'Tindakan cepat',
+		splitAtCursor: 'Potong di kursor',
+		clearSelection: 'Hapus pilihan',
+		deleteSelected: 'Hapus yang dipilih',
+		selectedCount: '{count} dipilih',
+		quickMergeTooltip: 'Gabungkan subtitel yang berdekatan',
+		touchTimeline: {
+			previousSubtitle: "Subtitel sebelumnya",
+			nextSubtitle: "Subtitel berikutnya",
+			centerPlayhead: "Pusatkan kursor",
+			multipleSelection: "Pilih beberapa",
+			transferWords: "Geser kata bersama batas",
+			exactSplit: "Potong tepat di kursor",
+			addAtCursor: "Tambahkan di kursor",
+			gestureHint: "Tekan lama klip untuk melihat tindakan. Ketuk klip media lalu seret untuk memindahkannya. Cubit untuk mengubah skala.",
+			selectMedia: "Pilih media",
+			closeMedia: "Tutup media"
+		},
+		zoomIn: 'Perbesar',
+		zoomOut: 'Perkecil',
+		dragWordBoundary: 'Geser batas kata',
 		nativePreview: {
 			back: 'Latar',
 			front: 'Depan',

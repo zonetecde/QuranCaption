@@ -119,14 +119,7 @@ export function moveCursorByFrame(direction: number): void {
 	if (globalState.getVideoPreviewState.isPlaying) return;
 
 	const frameDurationMs = 1000 / Math.max(globalState.getExportState.fps, 1);
-	const newPosition = Math.max(
-		1,
-		globalState.getTimelineState.cursorPosition + direction * frameDurationMs
-	);
-
-	globalState.getTimelineState.cursorPosition = newPosition;
-	globalState.getTimelineState.movePreviewTo = newPosition;
-	globalState.getVideoPreviewState.scrollTimelineToCursor();
+	movePlayhead(direction * frameDurationMs);
 }
 
 /** Rejoint le segment marqué suivant.
@@ -299,4 +292,18 @@ export async function setSubtitleBoundary(
 		globalState.currentProject?.detail.updateVideoDetailAttributes();
 		globalState.updateVideoPreviewUI();
 	});
+}
+
+/**
+ * Déplace la lecture d'un intervalle ou revient au début en pause.
+ * @param {number} [delta] Décalage en ms, omis pour le retour au début.
+ * @returns {void}
+ */
+export function movePlayhead(delta?: number): void {
+	const preview = globalState.getVideoPreviewState;
+	const state = globalState.getTimelineState;
+	if (delta === undefined && preview.isPlaying) preview.togglePlayPause();
+	state.cursorPosition = delta === undefined ? 1 : Math.max(1, state.cursorPosition + delta);
+	state.movePreviewTo = state.cursorPosition;
+	preview.scrollTimelineToCursor();
 }

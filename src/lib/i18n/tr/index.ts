@@ -285,6 +285,18 @@ const tr = {
 		continue: 'Devam et'
 	},
 	editor: {
+		touchTimeline: {
+			previousSubtitle: "Önceki altyazı",
+			nextSubtitle: "Sonraki altyazı",
+			centerPlayhead: "Oynatma imlecini ortala",
+			multipleSelection: "Çoklu seçim",
+			transferWords: "Sözcükleri sınırla birlikte taşı",
+			exactSplit: "Tam imleç konumunda böl",
+			addAtCursor: "İmleç konumuna ekle",
+			gestureHint: "İşlemler için klibe basılı tutun. Taşımak için medya klibine dokunup sürükleyin. İki parmakla yakınlaştırın.",
+			selectMedia: "Medyayı seç",
+			closeMedia: "Medyayı kapat"
+		},
 		nativePreview: {
 			back: 'Arka plan',
 			front: 'Ön plan',

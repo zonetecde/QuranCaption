@@ -1,6 +1,8 @@
+import { MediaQuery } from 'svelte/reactivity';
 import { innerHeight, innerWidth } from 'svelte/reactivity/window';
 
 class Display {
+	private readonly coarsePointer = new MediaQuery('(pointer: coarse)');
 	width = $derived(innerWidth.current ?? 0);
 	height = $derived(innerHeight.current ?? 0);
 	// Le clavier réduit la zone visible sans devoir remplacer le layout de l'éditeur.
@@ -8,6 +10,7 @@ class Display {
 	orientation = $derived<'landscape' | 'portrait'>(
 		this.width > this.height ? 'landscape' : 'portrait'
 	);
+	touchControls = $derived(this.coarsePointer.current || this.mode === 'compact');
 	visibleHeight = $state<number>();
 
 	/**

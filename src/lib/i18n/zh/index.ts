@@ -556,6 +556,18 @@ const zh = {
 		deleteBatchConfirm: '确定要删除批次“{name}”吗？其中的 {count} 个项目也将被永久删除。'
 	},
 	editor: {
+		touchTimeline: {
+			previousSubtitle: "上一条字幕",
+			nextSubtitle: "下一条字幕",
+			centerPlayhead: "将播放头居中",
+			multipleSelection: "多选",
+			transferWords: "随边界移动字词",
+			exactSplit: "在播放头位置精确分割",
+			addAtCursor: "在播放头位置添加",
+			gestureHint: "长按片段可查看操作。轻触媒体片段后拖动即可移动，双指捏合可缩放。",
+			selectMedia: "选择媒体",
+			closeMedia: "关闭媒体"
+		},
 		nativePreview: {
 			back: '背景',
 			front: '前景',

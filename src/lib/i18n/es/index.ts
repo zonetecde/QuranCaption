@@ -583,6 +583,18 @@ const es = {
 			'¿Seguro que desea eliminar el lote «{name}»? Sus {count} proyectos también se eliminarán permanentemente.'
 	},
 	editor: {
+		touchTimeline: {
+			previousSubtitle: "Subtítulo anterior",
+			nextSubtitle: "Subtítulo siguiente",
+			centerPlayhead: "Centrar el cursor",
+			multipleSelection: "Selección múltiple",
+			transferWords: "Mover las palabras con el límite",
+			exactSplit: "Dividir exactamente en el cursor",
+			addAtCursor: "Añadir en el cursor",
+			gestureHint: "Mantén pulsado un clip para ver las acciones. Toca un clip multimedia y arrástralo para moverlo. Pellizca para ampliar.",
+			selectMedia: "Seleccionar archivo",
+			closeMedia: "Cerrar medios"
+		},
 		nativePreview: {
 			back: 'Fondo',
 			front: 'Primer plano',

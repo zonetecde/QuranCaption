@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { timeToPixels } from '$lib/classes/timelineGeometry';
+	import { createTimelineDrag, timelineTools } from '../timelineDrag';
+	const drag = createTimelineDrag();
+	const tools = timelineTools();
+	import { timeToPixels, pixelsToTime } from '$lib/classes/timelineGeometry';
 	import {
 		PredefinedSubtitleClip,
 		SubtitleClip,
@@ -183,140 +186,60 @@
 			.filter((marker) => marker.leftPercent < 100 && marker.widthPercent > 0);
 	});
 
-	let dragStartX: number | null = null;
-	let didDrag = false;
-	let suppressNextClick = false;
-	let wordBoundaryResize: ReturnType<SubtitleTrack['createWordBoundaryResize']> = null;
-
 	// Masque les mots pendant le redimensionnement sans Shift, puis affiche le spinner du re-MFA.
 	let isResizing = $state(false);
-	let dragBoundaryStartMs: number | null = null;
 	const realignStatus = $derived(
 		clip instanceof SubtitleClip ? getAutoRealignStatus(clip.id) : 'idle'
 	);
 
-	function startLeftDragging(e: MouseEvent) {
-		if (e.button === 0) {
-			ProjectHistoryManager.begin('resize subtitle');
-			// vient de cliquer sur le bord gauche du clip
-			dragStartX = e.clientX;
-			didDrag = false;
-			if (clip instanceof SubtitleClip) {
-				isResizing = !e.shiftKey;
+	/**
+	 * Redimensionne une borne et réaligne les mots des deux voisins après le geste.
+	 * @param {PointerEvent} event Appui initial.
+	 * @param {'start'|'end'} edge Borne ciblée.
+	 * @returns {void}
+	 */
+	function resize(event: PointerEvent, edge: 'start' | 'end'): void {
+		const left = edge === 'start';
+		const origin = left ? clip.startTime : clip.endTime;
+		let transfer: ReturnType<SubtitleTrack['createWordBoundaryResize']> = null;
+		drag(event, {
+			label: 'resize subtitle',
+			move: (point) => {
+				const time = Math.max(
+					1,
+					Math.round(
+						origin + pixelsToTime(point.clientX - event.clientX, track.getPixelPerSecond())
+					)
+				);
+				const words = point.shiftKey || tools?.transferWords;
+				isResizing = clip instanceof SubtitleClip && !words;
+				if (words && track instanceof SubtitleTrack) {
+					transfer ??= track.createWordBoundaryResize(clip.id, edge);
+					void transfer?.(time);
+				} else {
+					void transfer?.(null);
+					transfer = null;
+					if (left) clip.updateStartTime(time);
+					else clip.updateEndTime(time);
+				}
+			},
+			end: () => {
+				isResizing = false;
+				void transfer?.(null);
+				if (clip.type !== 'Silence' && !(clip instanceof SubtitleClip)) {
+					clip.markAsManualEdit();
+					return;
+				}
+				const moved = Math.abs((left ? clip.startTime : clip.endTime) - origin);
+				if (transfer || moved <= AUTO_REALIGN_DRAG_THRESHOLD_MS) return;
+				const neighbor = left ? track.getClipBefore(clip.id) : track.getClipAfter(clip.id);
+				const pair = left ? [neighbor, clip] : [clip, neighbor];
+				scheduleWbwRealign(
+					pair.filter((item): item is SubtitleClip => item instanceof SubtitleClip),
+					{ reason: 'drag' }
+				);
 			}
-			if (clip instanceof SubtitleClip || clip.type === 'Silence') {
-				dragBoundaryStartMs = clip.startTime;
-			}
-			globalState.getTimelineState.showCursor = false;
-			document.addEventListener('mousemove', onLeftDragging);
-			document.addEventListener('mouseup', stopLeftDragging);
-		}
-	}
-
-	function onLeftDragging(e: MouseEvent) {
-		if (dragStartX === null) return;
-		if (clip instanceof SubtitleClip) isResizing = !e.shiftKey;
-		const cursorPosition = globalState.currentProject?.projectEditorState.timeline.cursorPosition;
-		if (cursorPosition === undefined) return;
-		if (e.shiftKey && track instanceof SubtitleTrack) {
-			wordBoundaryResize ??= track.createWordBoundaryResize(clip.id, 'start');
-			void wordBoundaryResize?.(cursorPosition);
-		} else {
-			void wordBoundaryResize?.(null);
-			wordBoundaryResize = null;
-			clip.updateStartTime(cursorPosition);
-		}
-		didDrag = true;
-	}
-
-	function stopLeftDragging() {
-		void wordBoundaryResize?.(null);
-		dragStartX = null;
-		document.removeEventListener('mousemove', onLeftDragging);
-		document.removeEventListener('mouseup', stopLeftDragging);
-		globalState.getTimelineState.showCursor = true;
-		if (clip.type !== 'Silence' && !(clip instanceof SubtitleClip)) {
-			clip.markAsManualEdit();
-		}
-		if (clip instanceof SubtitleClip || clip.type === 'Silence') {
-			if (clip instanceof SubtitleClip) isResizing = false;
-			const movedMs =
-				dragBoundaryStartMs === null ? 0 : Math.abs(clip.startTime - dragBoundaryStartMs);
-			dragBoundaryStartMs = null;
-			if (didDrag && !wordBoundaryResize && movedMs > AUTO_REALIGN_DRAG_THRESHOLD_MS) {
-				// Un drag à gauche déplace aussi la fin du clip précédent → réaligner les sous-titres touchés.
-				const previous = (track as SubtitleTrack).getClipBefore(clip.id);
-				const group = clip instanceof SubtitleClip ? [clip] : [];
-				if (previous instanceof SubtitleClip) group.unshift(previous);
-				scheduleWbwRealign(group, { reason: 'drag' });
-			}
-		}
-		if (didDrag) {
-			suppressNextClick = true;
-		}
-		wordBoundaryResize = null;
-		ProjectHistoryManager.commit();
-	}
-
-	function startRightDragging(e: MouseEvent) {
-		// vient de cliquer sur le bord droit du clip
-		ProjectHistoryManager.begin('resize subtitle');
-		dragStartX = e.clientX;
-		didDrag = false;
-		if (clip instanceof SubtitleClip) {
-			isResizing = !e.shiftKey;
-		}
-		if (clip instanceof SubtitleClip || clip.type === 'Silence') {
-			dragBoundaryStartMs = clip.endTime;
-		}
-		document.addEventListener('mousemove', onRightDragging);
-		document.addEventListener('mouseup', stopRightDragging);
-		globalState.getTimelineState.showCursor = false;
-	}
-
-	function onRightDragging(e: MouseEvent) {
-		if (dragStartX === null) return;
-		if (clip instanceof SubtitleClip) isResizing = !e.shiftKey;
-		const cursorPosition = globalState.currentProject?.projectEditorState.timeline.cursorPosition;
-		if (cursorPosition === undefined) return;
-		if (e.shiftKey && track instanceof SubtitleTrack) {
-			wordBoundaryResize ??= track.createWordBoundaryResize(clip.id, 'end');
-			void wordBoundaryResize?.(cursorPosition);
-		} else {
-			void wordBoundaryResize?.(null);
-			wordBoundaryResize = null;
-			clip.updateEndTime(cursorPosition);
-		}
-		didDrag = true;
-	}
-
-	function stopRightDragging() {
-		void wordBoundaryResize?.(null);
-		dragStartX = null;
-		document.removeEventListener('mousemove', onRightDragging);
-		document.removeEventListener('mouseup', stopRightDragging);
-		globalState.getTimelineState.showCursor = true;
-		if (clip.type !== 'Silence' && !(clip instanceof SubtitleClip)) {
-			clip.markAsManualEdit();
-		}
-		if (clip instanceof SubtitleClip || clip.type === 'Silence') {
-			if (clip instanceof SubtitleClip) isResizing = false;
-			const movedMs =
-				dragBoundaryStartMs === null ? 0 : Math.abs(clip.endTime - dragBoundaryStartMs);
-			dragBoundaryStartMs = null;
-			if (didDrag && !wordBoundaryResize && movedMs > AUTO_REALIGN_DRAG_THRESHOLD_MS) {
-				// Un drag à droite recale aussi le début du clip suivant → réaligner les sous-titres touchés.
-				const next = (track as SubtitleTrack).getClipAfter(clip.id);
-				const group = clip instanceof SubtitleClip ? [clip] : [];
-				if (next instanceof SubtitleClip) group.push(next);
-				scheduleWbwRealign(group, { reason: 'drag' });
-			}
-		}
-		if (didDrag) {
-			suppressNextClick = true;
-		}
-		wordBoundaryResize = null;
-		ProjectHistoryManager.commit();
+		});
 	}
 
 	function addSilence(): void {
@@ -373,7 +296,7 @@
 		if (!(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip)) return;
 
 		ProjectHistoryManager.track('select subtitle style clip', () => {
-			const isMultiSelect = Boolean(event?.ctrlKey || event?.metaKey);
+			const isMultiSelect = Boolean(event?.ctrlKey || event?.metaKey || tools?.multiple);
 			if (isMultiSelect) {
 				globalState.getStylesState.toggleSelection(clip);
 			} else {
@@ -396,11 +319,6 @@
 
 	// Sur clic gauche, ouvre l'édition si l'on est dans Subtitles Editor sinon gère la sélection Style
 	function handleClipClick(event: MouseEvent) {
-		if (suppressNextClick) {
-			suppressNextClick = false;
-			return;
-		}
-
 		if (globalState.getTimelineState.wasCursorDragged) {
 			globalState.getTimelineState.wasCursorDragged = false;
 			return;
@@ -553,6 +471,8 @@
 </script>
 
 <div
+	data-subtitle-id={clip.id}
+	data-timeline-menu
 	data-resizing-without-shift={isResizing}
 	class:timeline-silence={clip.type === 'Silence'}
 	class:predefined-continuity={clip instanceof PredefinedSubtitleClip &&
@@ -685,13 +605,13 @@
 	{/if}
 
 	<div
-		class="h-full w-1 left-0 cursor-w-resize absolute top-0 bottom-0 z-10"
-		onmousedown={startLeftDragging}
+		class="timeline-grip touch-none h-full w-1 left-0 cursor-w-resize absolute top-0 bottom-0 z-10"
+		onpointerdown={(e) => resize(e, 'start')}
 	></div>
 
 	<div
-		class="h-full w-1 right-0 cursor-w-resize absolute top-0 bottom-0 z-10"
-		onmousedown={startRightDragging}
+		class="timeline-grip touch-none h-full w-1 right-0 cursor-w-resize absolute top-0 bottom-0 z-10"
+		onpointerdown={(e) => resize(e, 'end')}
 	></div>
 
 	<!-- Indicateur de verset -->

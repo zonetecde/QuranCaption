@@ -1,3 +1,4 @@
+import { capabilities } from '$lib/platform/capabilities';
 import { globalState } from '$lib/runes/main.svelte';
 import { invoke } from '@tauri-apps/api/core';
 import LL from '$lib/i18n/i18n-svelte';
@@ -19,7 +20,7 @@ class DiscordService {
 	private startTimestamp: number | null = null;
 
 	async init(): Promise<void> {
-		if (this.isInitialized) return;
+		if (!capabilities.discord || this.isInitialized) return;
 
 		invoke('init_discord_rpc', { appId: this.APP_ID }).then(() => {
 			this.isInitialized = true;
@@ -29,6 +30,7 @@ class DiscordService {
 	}
 
 	async updateActivity(activity: DiscordActivity): Promise<void> {
+		if (!capabilities.discord) return;
 		if (!this.isInitialized) {
 			await this.init();
 		}

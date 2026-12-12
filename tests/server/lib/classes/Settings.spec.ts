@@ -270,6 +270,34 @@ describe('loading legacy editor layout settings', () => {
 		);
 	});
 
+	it.each([
+		[34, 18, 28, 10],
+		[28, 11, 28, 10],
+		[31, 12, 31, 12]
+	])(
+		'loads compact layout %i/%i without losing desktop settings',
+		async (preview, timeline, expectedPreview, expectedTimeline) => {
+			const saved = new Settings();
+			saved.appVersion = '1.2.62';
+			saved.persistentUiState.editorPanelScalePercent = -25;
+			Object.assign(saved.persistentUiState.projectEditorLayout, {
+				stylePanelWidth: 510,
+				stylePreviewHeight: preview,
+				styleTimelineHeight: timeline
+			});
+			vi.mocked(readTextFile).mockResolvedValue(JSON.stringify(saved));
+			await Settings.load();
+			expect(globalState.settings!.persistentUiState).toMatchObject({
+				editorPanelScalePercent: -25,
+				projectEditorLayout: {
+					stylePanelWidth: 510,
+					stylePreviewHeight: expectedPreview,
+					styleTimelineHeight: expectedTimeline
+				}
+			});
+		}
+	);
+
 	it('repairs individual dimensions while preserving custom widths and other settings', async () => {
 		const saved = {
 			...new Settings().toJSON(),

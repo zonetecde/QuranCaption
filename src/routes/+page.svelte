@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { display } from '$lib/runes/display.svelte';
+	import { isAndroid } from '$lib/platform/capabilities';
 	import Home from '$lib/components/home/Home.svelte';
 	import AiVideoPage from '$lib/components/aiVideo/AiVideoPage.svelte';
 	import BatchImportPage from '$lib/components/batch/BatchImportPage.svelte';
@@ -121,6 +123,8 @@
 		}
 	}
 
+	onMount(() => display.observeViewport());
+
 	onMount(async () => {
 		// Init le gestionnaire de shortcuts
 		ShortcutService.init();
@@ -149,7 +153,11 @@
 <Toaster />
 <QuranReflectionPrompt />
 
-<div class="flex flex-col h-screen overflow-hidden">
+<div
+	class="flex flex-col h-screen overflow-hidden"
+	data-display={display.mode}
+	style:height={isAndroid && display.visibleHeight ? `${display.visibleHeight}px` : undefined}
+>
 	<!-- Barre de titre fixe -->
 	<TitleBar />
 

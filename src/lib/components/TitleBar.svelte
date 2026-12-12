@@ -1,6 +1,7 @@
 <script lang="ts">
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
+	import { capabilities } from '$lib/platform/capabilities';
 	import { getCurrentWindow } from '@tauri-apps/api/window';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import EditableText from './misc/EditableText.svelte';
@@ -266,27 +267,29 @@
 				</p>
 			{/if}
 		</button>
-		<button
-			class="w-10 cursor-pointer rounded-full hover:bg-accent"
-			type="button"
-			onclick={minimizeButtonClick}
-		>
-			<span class="material-icons pt-2">minimize</span>
-		</button>
-		<button
-			class="w-10 cursor-pointer rounded-full hover:bg-accent"
-			type="button"
-			onclick={maximalizeButtonClick}
-		>
-			<span class="material-icons pt-2">crop_square</span>
-		</button>
-		<button
-			class="w-10 cursor-pointer rounded-full hover:bg-red-600"
-			type="button"
-			onclick={closeButtonClick}
-		>
-			<span class="material-icons pt-2">close</span>
-		</button>
+		{#if capabilities.windowControls}
+			<button
+				class="w-10 cursor-pointer rounded-full hover:bg-accent"
+				type="button"
+				onclick={minimizeButtonClick}
+			>
+				<span class="material-icons pt-2">minimize</span>
+			</button>
+			<button
+				class="w-10 cursor-pointer rounded-full hover:bg-accent"
+				type="button"
+				onclick={maximalizeButtonClick}
+			>
+				<span class="material-icons pt-2">crop_square</span>
+			</button>
+			<button
+				class="w-10 cursor-pointer rounded-full hover:bg-red-600"
+				type="button"
+				onclick={closeButtonClick}
+			>
+				<span class="material-icons pt-2">close</span>
+			</button>
+		{/if}
 	</div>
 </header>
 

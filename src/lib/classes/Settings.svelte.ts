@@ -142,6 +142,8 @@ export default class Settings extends SerializableBase {
 		themeIntensity: 100,
 		dimmedModalBackdrop: false,
 		hasSeenTour: false,
+		editorPanelScalePercent: -15,
+		hasSelectedLanguage: false,
 		showFirstVideoGuide: true,
 		language: 'en' as 'ar' | 'en' | 'fr' | 'de' | 'es' | 'zh' | 'id' | 'tr',
 		theme: 'default' as
@@ -549,6 +551,22 @@ export default class Settings extends SerializableBase {
 			settings.persistentUiState.projectEditorLayout = { ...DEFAULT_PROJECT_EDITOR_LAYOUT };
 			shouldSave = true;
 		} else {
+			// Migre les proportions du premier layout mobile vers la zone de styles agrandie.
+			if (
+				projectEditorLayout.stylePreviewHeight === 34 &&
+				projectEditorLayout.styleTimelineHeight === 18
+			) {
+				projectEditorLayout.stylePreviewHeight = DEFAULT_PROJECT_EDITOR_LAYOUT.stylePreviewHeight;
+				projectEditorLayout.styleTimelineHeight = DEFAULT_PROJECT_EDITOR_LAYOUT.styleTimelineHeight;
+				shouldSave = true;
+			} else if (
+				projectEditorLayout.stylePreviewHeight === 28 &&
+				projectEditorLayout.styleTimelineHeight === 11
+			) {
+				projectEditorLayout.styleTimelineHeight = DEFAULT_PROJECT_EDITOR_LAYOUT.styleTimelineHeight;
+				shouldSave = true;
+			}
+
 			const usesPreviousDefaults =
 				projectEditorLayout.upperSectionHeight === 68 &&
 				projectEditorLayout.videoEditorPanelWidth === 300 &&
@@ -684,6 +702,15 @@ export default class Settings extends SerializableBase {
 		}
 		if (typeof settings.persistentUiState.dismissedHomepageMessageFingerprint !== 'string') {
 			settings.persistentUiState.dismissedHomepageMessageFingerprint = '';
+			shouldSave = true;
+		}
+		if (typeof settings.persistentUiState.hasSelectedLanguage !== 'boolean') {
+			settings.persistentUiState.hasSelectedLanguage = true;
+			shouldSave = true;
+		}
+		const scale = settings.persistentUiState.editorPanelScalePercent;
+		if (!Number.isInteger(scale) || scale < -60 || scale > 0 || scale % 5 !== 0) {
+			settings.persistentUiState.editorPanelScalePercent = -15;
 			shouldSave = true;
 		}
 		if (typeof settings.persistentUiState.language !== 'string') {

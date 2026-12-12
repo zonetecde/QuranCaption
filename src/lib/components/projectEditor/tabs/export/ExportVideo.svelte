@@ -685,12 +685,12 @@
 
 <!-- Export Video Configuration -->
 <div
-	class="flex h-full min-h-0 flex-col rounded-lg border border-color bg-secondary p-6 pb-2"
+	class="flex h-full min-h-0 flex-col rounded-lg border border-color bg-secondary p-3 lg:p-6 pb-2 lg:pb-2"
 	transition:slide
 >
-	<div class="min-h-0 flex-1 overflow-y-auto -mx-6 px-6">
+	<div class="min-h-0 flex-1 overflow-y-auto -mx-3 px-3 lg:-mx-6 lg:px-6">
 		<!-- Section Title -->
-		<div class="mb-6">
+		<div class="hidden lg:block mb-6">
 			<h3 class="text-lg font-semibold text-primary mb-2">{$LL.export.exportVideo()}</h3>
 			<p class="text-thirdly text-sm">
 				{$LL.export.configureExportSettings()}
@@ -1337,7 +1337,7 @@
 	<div class="flex flex-shrink-0 flex-col items-center border-t border-color pt-2">
 		{#if hasExportReviewIssues}
 			<div
-				class="mb-2 w-full rounded-md border border-red-500/50 bg-red-500/10 px-3 py-2 text-sm font-semibold text-red-600 dark:text-red-400"
+				class="max-lg:max-h-[12dvh] max-lg:overflow-auto mb-2 w-full rounded-md border border-red-500/50 bg-red-500/10 px-3 py-2 text-sm font-semibold text-red-600 dark:text-red-400"
 				role="alert"
 			>
 				{#if exportReviewCounts.lowConfidence > 0}
@@ -1370,7 +1370,7 @@
 			</div>
 		{/if}
 		<button
-			class="btn-accent px-6 py-3 font-medium disabled:cursor-not-allowed disabled:opacity-50"
+			class="btn-accent px-6 py-1.5 lg:py-3 font-medium disabled:cursor-not-allowed disabled:opacity-50"
 			disabled={hasExportReviewIssues && !exportReviewAcknowledged}
 			onclick={() => void startVideoExport()}
 		>
@@ -1379,7 +1379,7 @@
 				? meaningCopy.exportAll()
 				: $LL.export.exportButton()}
 		</button>
-		<p class="text-thirdly text-xs mt-2 text-center">
+		<p class="hidden lg:block text-thirdly text-xs mt-2 text-center">
 			{$LL.export.startExportDescription()}
 		</p>
 	</div>

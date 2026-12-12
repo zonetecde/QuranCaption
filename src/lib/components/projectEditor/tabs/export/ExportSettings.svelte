@@ -144,12 +144,12 @@
 	class="compact-scale bg-secondary h-full border border-color mx-0.5 rounded-xl relative flex flex-col shadow overflow-hidden"
 >
 	<!-- En-tête avec icône -->
-	<div class="flex flex-shrink-0 gap-x-2 items-center justify-center px-3 mb-2 mt-4">
+	<div class="hidden lg:flex flex-shrink-0 gap-x-2 items-center justify-center px-3 mb-2 mt-4">
 		<span class="material-icons-outlined text-accent text-2xl">upload_file</span>
 		<h2 class="text-xl font-semibold text-primary tracking-wide">{$LL.export.exportHeading()}</h2>
 	</div>
 
-	<div class="mt-4 px-3 pb-4 min-h-0 flex flex-1 flex-col">
+	<div class="mt-1 px-1 pb-1 lg:mt-4 lg:px-3 lg:pb-4 min-h-0 flex flex-1 flex-col">
 		<div
 			class="export-choices grid grid-cols-2 gap-3 mb-3 flex-shrink-0"
 			role="radiogroup"
@@ -333,7 +333,9 @@
 
 	@media (width < 1280px), (height < 720px) {
 		.export-choices {
-			grid-template-columns: repeat(6, minmax(0, 1fr));
+			grid-template-columns: none;
+			grid-auto-flow: column;
+			grid-auto-columns: minmax(0, 1fr);
 		}
 
 		.export-choices > button {

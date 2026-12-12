@@ -165,7 +165,7 @@
 
 <style>
 	.message-banner {
-		bottom: 0;
+		bottom: env(safe-area-inset-bottom, 0px);
 		left: 50%;
 		width: min(calc(100vw - 1rem), 820px);
 		max-height: calc(100vh - 3.5rem);

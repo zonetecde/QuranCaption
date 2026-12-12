@@ -149,7 +149,10 @@ pub(crate) fn check_bundle(view: &tauri::Webview) {
 /// Vérifie aussi la génération Metal sur les VM dépourvues de périphérique graphique.
 #[test]
 fn translate_shaders_to_metal() {
-    for source in [include_str!("scene.wgsl"), include_str!("text.wgsl")] {
+    for (source, expected) in [
+        (include_str!("scene.wgsl"), &["vs", "fs", "blur_single"][..]),
+        (include_str!("text.wgsl"), &["vertex", "fragment"][..]),
+    ] {
         let shader = naga::front::wgsl::parse_str(source).unwrap();
         let info = naga::valid::Validator::new(
             naga::valid::ValidationFlags::all(),
@@ -160,7 +163,10 @@ fn translate_shaders_to_metal() {
         let (_, translated) =
             naga::back::msl::write_string(&shader, &info, &Default::default(), &Default::default())
                 .unwrap();
-        assert_eq!(translated.entry_point_names.len(), 2);
+        assert_eq!(translated.entry_point_names.len(), expected.len());
+        for name in expected {
+            assert!(shader.entry_points.iter().any(|entry| entry.name == *name));
+        }
         for function in translated.entry_point_names {
             function.unwrap();
         }

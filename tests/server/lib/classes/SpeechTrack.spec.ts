@@ -1,3 +1,10 @@
+import {
+	textPart,
+	citationPart,
+	quranPart,
+	speechText,
+	type SpeechPart
+} from '$lib/core/speechParts';
 import { Edition } from '$lib/classes/Edition';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Project, ProjectContent, ProjectDetail, Timeline, TrackType } from '$lib/classes';
@@ -15,6 +22,8 @@ import { buildManualWordByWordDraftWords } from '$lib/services/WbwHelper';
 import { splitTranscriptTextAtWordBoundary } from '$lib/services/subtitleEditing/transcript';
 
 describe('SpeechTrack', () => {
+	const ref = { surah: 1, verse: 1, startWord: null, endWord: null };
+	const style = { startWordIndex: 0, endWordIndex: 0, bold: true, italic: false, underline: false };
 	let project: Project;
 	let track: SpeechTrack;
 	beforeEach(() => {
@@ -35,10 +44,13 @@ describe('SpeechTrack', () => {
 
 	/** Crée un extrait calé à la seconde pour les tests de découpage.
 	 * @param {number} start Début du segment en millisecondes.
-	 * @param {string} text Contenu structuré de trois mots.
+	 * @param {SpeechPart[]} text Contenu structuré de trois mots.
 	 * @returns {SpeechClip} Segment posé sur la piste.
 	 */
-	function segment(start = 0, text = 'word {{quoted phrase}}'): SpeechClip {
+	function segment(
+		start = 0,
+		text: SpeechPart[] = [textPart('word'), citationPart('quoted phrase')]
+	): SpeechClip {
 		const clip = new SpeechClip(start, start + 2999, text, {}, true, 0.9, {
 			source: 'api',
 			timeFrom: start / 1000,
@@ -49,123 +61,217 @@ describe('SpeechTrack', () => {
 		return track.clips.at(-1) as SpeechClip;
 	}
 
-	it('edits free text without replacing translated quotes and partial verse selections', () => {
-		const source = 'Intro {{cité}} et {{2:255:2-4}}';
-		project.projectEditorState.timeline.cursorPosition = 3600;
-		expect(track.addTranscript(source)).toBe(true);
-		const clip = track.clips[0] as SpeechClip;
-		const translation = new VerseTranslation('Start {{quoted}} and {{2:255:2-4}}', 'reviewed');
-		translation.isStructuredTranslation = true;
-		translation.quranSegments['quran-1'] = {
-			reference: '2:255:2-4',
+	it('keeps the translation of the surviving quotation through deletion, undo and redo', () => {
+		const first = citationPart('one'),
+			second = citationPart('two');
+		const clip = segment(0, [first, second]);
+		const tr = project.content.projectTranslation.createTranslationForText(clip.parts);
+		tr.partTexts = { [first.id]: 'un', [second.id]: 'deux' };
+		clip.translations.fr = tr;
+		const { history } = getProjectSession(project);
+		expect(
+			track.editTranscript(
+				clip,
+				clip.parts.filter((part) => part.id !== first.id)
+			)
+		).toBe(true);
+		expect(tr.partTexts).toEqual({ [second.id]: 'deux' });
+		expect(history.undo()).toBe(true);
+		expect(tr.partTexts[first.id]).toBe('un');
+		expect(history.redo()).toBe(true);
+		expect(tr.partTexts).toEqual({ [second.id]: 'deux' });
+	});
+
+	it('never pairs a surviving duplicate verse with the removed occurrence', () => {
+		const first = quranPart(ref),
+			second = quranPart(ref);
+		const clip = segment(0, [first, second]);
+		const tr = project.content.projectTranslation.createTranslationForText(clip.parts);
+		tr.quranSegments[second.id] = {
+			reference: '1:1',
+			manualText: 'second',
+			isBruteForce: true,
 			startUnitIndex: 2,
-			endUnitIndex: 5,
-			isBruteForce: false,
-			manualText: 'custom'
+			endUnitIndex: 4
 		};
-		clip.translations.en = translation;
-		const next = 'Autre ' + source + ' fin';
-		expect(track.editTranscript(clip, next)).toBe(true);
-		expect(clip.translations.en.text).toBe('Start {{quoted}} and {{2:255:2-4}}');
-		expect((clip.translations.en as VerseTranslation).quranSegments['quran-1'].manualText).toBe(
-			'custom'
+		clip.translations.fr = tr;
+		track.editTranscript(
+			clip,
+			clip.parts.filter((p) => p.id !== first.id)
 		);
+		expect(tr.quranSegments[second.id].manualText).toBe('second');
+		const third = quranPart(ref);
+		track.editTranscript(clip, [third, ...clip.parts]);
+		expect(tr.quranSegments[third.id]).toBeUndefined();
+		expect(tr.quranSegments[second.id].manualText).toBe('second');
+		const saved = getSpeechTrack(Project.fromJSON<Project>(project.toJSON()))
+			.clips[0] as SpeechClip;
+		expect(saved.parts).toEqual(clip.parts);
+		expect((saved.translations.fr as VerseTranslation).quranSegments[second.id]).toEqual(
+			tr.quranSegments[second.id]
+		);
+	});
+
+	it('keeps literal text, numeric quotations and Quran references distinct on disk', () => {
+		const source = [
+			textPart('{{10:30}}'),
+			citationPart('10:30'),
+			quranPart({ ...ref, surah: 10, verse: 30 })
+		];
+		const clip = segment(0, source);
+		const restored = SpeechClip.fromJSON<SpeechClip>(clip.toJSON());
+		expect(restored.parts).toEqual(clip.parts);
+		expect(restored.parts.filter((p) => p.type !== 'text' || p.text).map((p) => p.type)).toEqual([
+			'text',
+			'citation',
+			'quran'
+		]);
+		expect(restored.toJSON()).not.toHaveProperty('text');
+	});
+
+	it('retains independently styled translations when moving identical text and citation occurrences', () => {
+		const first = textPart('word'),
+			second = textPart('word'),
+			quote = citationPart('word'),
+			other = citationPart('word');
+		quote.inlineStyleRuns = [style];
+		const clip = segment(0, [first, quote, second, other]);
+		for (const name of ['en', 'fr']) {
+			const tr = project.content.projectTranslation.createTranslationForText(clip.parts);
+			tr.partTexts = { [first.id]: '1', [second.id]: '2', [quote.id]: name, [other.id]: 'other' };
+			tr.partStyles[quote.id] = [style];
+			tr.partWbwRanges[quote.id] = [{ arabicWordIndex: 0, startUnitIndex: 0, endUnitIndex: 0 }];
+			clip.translations[name] = tr;
+		}
+		const updated = [second, other, { ...first, text: 'modified' }, citationPart('word'), quote];
+		expect(track.editTranscript(clip, updated)).toBe(true);
+		expect(clip.parts.find((p) => p.id === quote.id)?.inlineStyleRuns).toEqual([style]);
+		for (const [name, tr] of Object.entries(clip.translations)) {
+			expect((tr as VerseTranslation).partTexts).toEqual({
+				[first.id]: '1',
+				[second.id]: '2',
+				[quote.id]: name,
+				[other.id]: 'other'
+			});
+			expect((tr as VerseTranslation).partStyles[quote.id]).toEqual([style]);
+			expect((tr as VerseTranslation).partWbwRanges[quote.id]).toHaveLength(1);
+		}
+		expect(track.editTranscript(clip, [{ ...quote, type: 'text' }])).toBe(true);
+		expect((clip.translations.fr as VerseTranslation).partTexts).toEqual({ [quote.id]: 'fr' });
 		const { history } = getProjectSession(project);
 		expect(history.undo()).toBe(true);
-		expect(clip.text).toBe(source);
-		expect(history.redo()).toBe(true);
-		const restored = Project.fromJSON<Project>(project.toJSON());
-		const saved = getSpeechTrack(restored).clips[0] as SpeechClip;
-		expect(saved).toBeInstanceOf(SpeechClip);
-		expect(saved.text).toBe(next);
-		expect(saved.translations.en).toBeInstanceOf(VerseTranslation);
-		expect(
-			(saved.translations.en as VerseTranslation).quranSegments['quran-1'].startUnitIndex
-		).toBe(2);
+		expect((clip.translations.fr as VerseTranslation).partTexts[other.id]).toBe('other');
 	});
 
-	it('distinguishes repeated references when only the second has a custom translation', () => {
-		const clip = segment(0, 'start {{2:255:3-3}} {{2:255:3-3}}');
-		const en = new VerseTranslation('début {{2:255:3-3}} {{2:255:3-3}}', 'reviewed');
-		en.isStructuredTranslation = true;
-		en.quranSegments['quran-1'] = {
-			reference: '2:255:3-3',
-			startUnitIndex: 3,
-			endUnitIndex: 4,
-			isBruteForce: true,
-			manualText: 'second only'
-		};
-		clip.translations.en = en;
-		expect(track.editTranscript(clip, 'other ' + clip.text)).toBe(true);
-		expect(en.quranSegments['quran-0']).toBeUndefined();
-		expect(en.quranSegments['quran-1'].manualText).toBe('second only');
-		expect(track.editTranscript(clip, '{{quote}} ' + clip.text)).toBe(true);
-		expect(en.quranSegments['quran-1']).toBeUndefined();
-		expect(en.quranSegments['quran-2'].manualText).toBe('second only');
-	});
-
-	it('splits inside citations and verse ranges without inventing a Quran verse for ordinary words', async () => {
-		expect(
-			await splitTranscriptTextAtWordBoundary('text {{2:255:3-6}} {{quote here}}', 3, 7)
-		).toEqual(['text {{2:255:3-4}}', '{{2:255:5-6}} {{quote here}}']);
+	it('splits inside citations and verse ranges without parsing words as references', async () => {
+		const verse = quranPart({ ...ref, startWord: 3, endWord: 6 });
+		const halves = await splitTranscriptTextAtWordBoundary(
+			[textPart('text'), verse, citationPart('quote here')],
+			3,
+			7
+		);
+		expect(halves?.map(speechText)).toEqual(['text 1:1:3-4', '1:1:5-6 quote here']);
+		expect(halves?.[0][1].id).toBe(verse.id);
+		expect(halves?.[1][0].id).not.toBe(verse.id);
 		const clip = segment();
+		const quote = clip.parts[1];
+		quote.inlineStyleRuns = [{ ...style, endWordIndex: 1 }];
+		const tr = project.content.projectTranslation.createTranslationForText(clip.parts);
+		tr.partTexts[quote.id] = 'deux mots';
+		tr.partStyles[quote.id] = [{ ...style, endWordIndex: 1 }];
+		tr.partWbwRanges[quote.id] = [{ arabicWordIndex: 1, startUnitIndex: 1, endUnitIndex: 1 }];
+		clip.translations.fr = tr;
 		project.projectEditorState.timeline.cursorPosition = 1999;
 		expect(await track.splitSubtitle(clip.id)).toBe(true);
-		expect(globalState.getSpeechClips.map((c) => c.text)).toEqual([
-			'word {{quoted}}',
-			'{{phrase}}'
-		]);
 		const right = track.clips[1] as SpeechClip;
-		expect(right.alignmentMetadata?.words[0].start).toBe(0);
-		expect(right.alignmentMetadata?.words[0].word).toBe('phrase');
+		const fragment = right.parts.find((p) => p.type === 'citation')!;
+		expect(globalState.getSpeechClips.map((c) => c.text)).toEqual(['word quoted', 'phrase']);
+		expect(right.alignmentMetadata?.words[0]).toMatchObject({ start: 0, word: 'phrase' });
 		expect(clip.alignmentMetadata?.words).toHaveLength(2);
-		expect(getProjectSession(project).history.undo()).toBe(true);
-		expect(track.clips).toHaveLength(1);
+		expect(fragment.inlineStyleRuns).toEqual([style]);
+		expect(fragment.id).not.toBe(quote.id);
+		const translated = right.translations.fr as VerseTranslation;
+		expect(translated.partTexts[fragment.id]).toBe('mots');
+		expect(translated.partStyles[fragment.id]).toEqual([style]);
+		expect(translated.partWbwRanges[fragment.id]).toEqual([
+			{ arabicWordIndex: 0, startUnitIndex: 0, endUnitIndex: 0 }
+		]);
+		expect(track.mergeSubtitlesPermanently([clip, right])).toBe(true);
+		const merged = (track.clips[0] as SpeechClip).translations.fr as VerseTranslation;
+		expect(merged.partTexts).toEqual({ [quote.id]: 'deux', [fragment.id]: 'mots' });
+		const { history } = getProjectSession(project);
+		expect(history.undo()).toBe(true);
+		expect(history.undo()).toBe(true);
 		expect(clip.alignmentMetadata?.words).toHaveLength(3);
+		expect((clip.translations.fr as VerseTranslation).partTexts[quote.id]).toBe('deux mots');
+		expect(history.redo()).toBe(true);
+		expect((track.clips[1] as SpeechClip).parts).toContainEqual(fragment);
 	});
 
-	it('moves translated anchors and their styles to the correct side of the split', async () => {
-		const clip = segment(0, 'start {{quote}} {{2:255:3-3}}');
-		const en = new VerseTranslation('début {{citation}} {{2:255:3-3}}', 'reviewed');
-		en.isStructuredTranslation = true;
-		en.quranSegments['quran-1'] = {
-			reference: '2:255:3-3',
-			startUnitIndex: 3,
-			endUnitIndex: 4,
+	it('moves a complete styled verse across the cut, keeping its ID, selection and override', async () => {
+		const verse = quranPart({ ...ref, startWord: 1, endWord: 1 });
+		const clip = segment(0, [textPart('start'), citationPart('quote'), verse]);
+		const tr = project.content.projectTranslation.createTranslationForText(clip.parts);
+		tr.quranSegments[verse.id] = {
+			reference: '1:1:1-1',
+			startUnitIndex: 1,
+			endUnitIndex: 2,
 			isBruteForce: true,
 			manualText: 'range'
 		};
-		en.inlineStyleRuns = [
-			{ startWordIndex: 2, endWordIndex: 2, bold: true, italic: false, underline: false }
-		];
-		clip.translations.en = en;
+		tr.partStyles[verse.id] = [style];
+		clip.translations.fr = tr;
 		project.projectEditorState.timeline.cursorPosition = 2000;
 		expect(await track.splitSubtitle(clip.id)).toBe(true);
 		const right = track.clips[1] as SpeechClip;
-		expect(clip.translations.en.text).toBe('début {{citation}}');
-		expect(right.translations.en.text).toBe('{{2:255:3-3}}');
-		const translated = right.translations.en as VerseTranslation;
-		expect(translated.quranSegments['quran-0'].manualText).toBe('range');
-		expect(translated.inlineStyleRuns[0].startWordIndex).toBe(0);
+		expect((clip.translations.fr as VerseTranslation).quranSegments[verse.id]).toBeUndefined();
+		expect((right.translations.fr as VerseTranslation).quranSegments[verse.id].manualText).toBe(
+			'range'
+		);
 		expect(track.mergeSubtitlesPermanently([clip, right])).toBe(true);
-		const merged = (track.clips[0] as SpeechClip).translations.en as VerseTranslation;
-		expect(merged.text).toBe(en.text);
-		expect(merged.quranSegments['quran-1'].manualText).toBe('range');
-		expect(merged.inlineStyleRuns[0].startWordIndex).toBe(2);
+		const merged = (track.clips[0] as SpeechClip).translations.fr as VerseTranslation;
+		expect(merged.quranSegments[verse.id]).toEqual(tr.quranSegments[verse.id]);
+		expect(merged.partStyles[verse.id]).toEqual([style]);
 	});
 
+	it('creates new independent identities on explicit duplication and preserves them on redo', async () => {
+		const clip = segment();
+		const tr = project.content.projectTranslation.createTranslationForText(clip.parts);
+		tr.partTexts[clip.parts[1].id] = 'custom';
+		clip.translations.fr = tr;
+		project.projectEditorState.timeline.cursorPosition = 1500;
+		expect(await track.splitSubtitle(clip.id, { duplicateText: true })).toBe(true);
+		const copied = track.clips[1] as SpeechClip;
+		const ids = copied.parts.map((p) => p.id);
+		expect(ids.some((id) => clip.parts.some((p) => p.id === id))).toBe(false);
+		expect((copied.translations.fr as VerseTranslation).partTexts[ids[1]]).toBe('custom');
+		const { history } = getProjectSession(project);
+		history.undo();
+		history.redo();
+		expect((track.clips[1] as SpeechClip).parts.map((p) => p.id)).toEqual(ids);
+	});
 	it('preserves timing only for identical displayed words across citation and Quran markers', () => {
 		const verse = new Verse(1, [new Word('quoted', '', ''), new Word('phrase', '', '')]);
 		vi.spyOn(Quran, 'getSurahs').mockReturnValue([{ id: 1, verses: [verse] } as Surah]);
 		const clip = segment();
 		clip.wbwTimestampsManuallyEdited = true;
 		const words = clip.alignmentMetadata?.words;
-		for (const text of ['word quoted phrase', 'word {{1:1}}', 'word {{1:1:1-1}} {{phrase}}']) {
+		for (const text of [
+			[textPart('word quoted phrase')],
+			[textPart('word'), quranPart(ref)],
+			[textPart('word'), quranPart({ ...ref, startWord: 1, endWord: 1 }), citationPart('phrase')]
+		]) {
 			expect(track.editTranscript(clip, text)).toBe(true);
 			expect(clip.alignmentMetadata?.words).toEqual(words);
 			expect(clip.wbwTimestampsManuallyEdited).toBe(true);
 		}
-		expect(track.editTranscript(clip, 'word {{1:1:1-1}} {{different}}')).toBe(true);
+		expect(
+			track.editTranscript(clip, [
+				textPart('word'),
+				quranPart({ ...ref, startWord: 1, endWord: 1 }),
+				citationPart('different')
+			])
+		).toBe(true);
 		expect(clip.alignmentMetadata?.words).toEqual([]);
 		expect(clip.wbwTimestampsManuallyEdited).toBe(false);
 	});
@@ -174,7 +280,7 @@ describe('SpeechTrack', () => {
 		const clip = segment();
 		project.projectEditorState.timeline.cursorPosition = 2000;
 		const split = track.splitSubtitle(clip.id);
-		expect(track.editTranscript(clip, 'new text')).toBe(true);
+		expect(track.editTranscript(clip, [textPart('new text')])).toBe(true);
 		expect(await split).toBe(false);
 		expect(globalState.getSpeechClips.map((c) => c.text)).toEqual(['new text']);
 		const second = segment(3000);
@@ -195,7 +301,7 @@ describe('SpeechTrack', () => {
 		expect(track.clips).toHaveLength(1);
 		const merged = track.clips[0] as SpeechClip;
 		expect(merged.alignmentMetadata?.words[3].start).toBe(3);
-		expect(merged.text).toBe('word {{quoted phrase}} word {{quoted phrase}}');
+		expect(merged.text).toBe('word quoted phrase word quoted phrase');
 		const { history } = getProjectSession(project);
 		expect(history.undo()).toBe(true);
 		expect(track.getVisualMergeGroupForClipId(next.id)?.clips).toHaveLength(2);
@@ -208,11 +314,11 @@ describe('SpeechTrack', () => {
 		const second = segment(3000);
 		const move = track.createWordBoundaryResize(first.id, 'end')!;
 		expect(await move(3999)).toBe(true);
-		expect(first.text).toBe('word {{quoted phrase}} word');
-		expect(second.text).toBe('{{quoted phrase}}');
+		expect(first.text).toBe('word quoted phrase word');
+		expect(second.text).toBe('quoted phrase');
 		expect(first.alignmentMetadata?.words[3].start).toBe(3);
 		expect(await move(2999)).toBe(true);
-		expect(second.text).toBe('word {{quoted phrase}}');
+		expect(second.text).toBe('word quoted phrase');
 		expect(second.alignmentMetadata?.words[0].start).toBe(0);
 	});
 
@@ -221,7 +327,7 @@ describe('SpeechTrack', () => {
 		const second = segment(3000);
 		const move = track.createWordBoundaryResize(first.id, 'end')!;
 		expect(await move(3999)).toBe(true);
-		expect(track.editTranscript(second, 'manual change')).toBe(true);
+		expect(track.editTranscript(second, [textPart('manual change')])).toBe(true);
 		expect(await move(2999)).toBe(false);
 		expect(second.text).toBe('manual change');
 	});
@@ -250,7 +356,12 @@ describe('SpeechTrack', () => {
 			source
 		);
 		catalog.addedTranslationEditions = [edition];
-		const text = 'First {{1:1:1-2}} then {{1:1:3-4}}';
+		const text = [
+			textPart('First'),
+			quranPart({ ...ref, startWord: 1, endWord: 2 }),
+			textPart('then'),
+			quranPart({ ...ref, startWord: 3, endWord: 4 })
+		];
 		const clip = new SpeechClip(0, 2000, text, catalog.createTranslationsForSubtitleText(text));
 		track.clips = [clip];
 		const { history } = getProjectSession(project);
@@ -259,14 +370,18 @@ describe('SpeechTrack', () => {
 			.mockResolvedValue('In the name of Allah');
 		const pending = catalog.prepareSpeechReferences(project, [edition]);
 		history.track('edit translation', () => {
-			clip.translations.lang.text = 'Edit {{1:1:1-2}} {{1:1:3-4}}';
+			(clip.translations.lang as VerseTranslation).partTexts[text[0].id] = 'Edit';
 		});
 		await pending;
 		expect(fetchVerse).toHaveBeenCalledTimes(1);
 		expect(catalog.versesTranslations.lang['1:1']).toBe('In the name of Allah');
-		expect(clip.translations.lang.text).toContain('Edit');
+		expect((clip.translations.lang as VerseTranslation).partTexts[text[0].id] ?? '').toContain(
+			'Edit'
+		);
 		expect(history.undo()).toBe(true);
-		expect(clip.translations.lang.text).not.toContain('Edit');
+		expect((clip.translations.lang as VerseTranslation).partTexts[text[0].id] ?? '').not.toContain(
+			'Edit'
+		);
 		expect(catalog.versesTranslations.lang['1:1']).toBe('In the name of Allah');
 		delete catalog.versesTranslations.lang;
 		const old = catalog.prepareSpeechReferences(project, [edition]);
@@ -275,8 +390,8 @@ describe('SpeechTrack', () => {
 		expect(catalog.versesTranslations.lang).toBeUndefined();
 		catalog.addedTranslationEditions = [edition];
 		const translation = clip.translations.lang as VerseTranslation;
-		translation.getOrCreateQuranSegment('quran-0', '1:1:1-2', 0).isBruteForce = true;
-		translation.getOrCreateQuranSegment('quran-1', '1:1:3-4', 0).isBruteForce = true;
+		translation.getOrCreateQuranSegment(text[1].id, '1:1:1-2', 0).isBruteForce = true;
+		translation.getOrCreateQuranSegment(text[3].id, '1:1:3-4', 0).isBruteForce = true;
 		fetchVerse.mockClear();
 		await catalog.prepareSpeechReferences(project, [edition]);
 		expect(fetchVerse).not.toHaveBeenCalled();

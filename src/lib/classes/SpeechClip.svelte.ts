@@ -1,11 +1,97 @@
+import {
+	type SpeechPart,
+	type QuranPart,
+	referenceKey,
+	speechText,
+	textPart,
+	withTextSlots
+} from '$lib/core/speechParts';
 import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 import { ClipWithTranslation, SubtitleClip } from './Clip.svelte';
-import { Translation } from './Translation.svelte';
+import { VerseTranslation, Translation } from './Translation.svelte';
 import { SerializableBase } from './misc/SerializableBase';
 import { normalizeTranscriptWordTimings } from '$lib/services/TranscriptTiming';
 import type { TranscriptAlignmentMetadata, VisualMergeMode } from '$lib/types/transcription';
 
 export class SpeechClip extends ClipWithTranslation {
+	static override __ignoredProperties = ['text', 'arabicInlineStyleRuns'];
+	parts = $state<SpeechPart[]>([]);
+
+	/** @returns {string} Projection de lecture, indépendante du format de sauvegarde. */
+	override get text(): string {
+		return speechText(this.parts);
+	}
+	/** @param {string} _value Une mise à jour doit préciser les identités à préserver. */
+	override set text(_value: string) {
+		throw new TypeError('Use setParts to edit a speech clip');
+	}
+
+	/**
+	 * Conserve les liens par identité, même pour deux portions de contenu identique.
+	 * @param {readonly SpeechPart[]} parts Nouvelle séquence validée par l'éditeur.
+	 * @param {(edition:string,translation:VerseTranslation,part:QuranPart)=>string} [resolve] Texte officiel lors d'une conversion en texte libre.
+	 * @returns {void}
+	 */
+	setParts(
+		parts: readonly SpeechPart[],
+		resolve?: (edition: string, translation: VerseTranslation, part: QuranPart) => string
+	): void {
+		const next = withTextSlots(parts);
+		const previous = new Map(this.parts.map((p) => [p.id, p]));
+		const current = new Map(next.map((p) => [p.id, p]));
+		for (const [edition, translation] of Object.entries(this.translations)) {
+			if (!(translation instanceof VerseTranslation)) continue;
+			for (const [id, old] of previous) {
+				const part = current.get(id);
+				const segment = translation.quranSegments[id];
+				if (!part) {
+					delete translation.partTexts[id];
+					delete translation.quranSegments[id];
+					delete translation.partStyles[id];
+					delete translation.partWbwRanges[id];
+					continue;
+				}
+				if (old.type === 'quran' && part.type !== 'quran') {
+					translation.partTexts[id] =
+						resolve?.(edition, translation, old) ??
+						(segment?.isBruteForce ? segment.manualText : '');
+					delete translation.quranSegments[id];
+				} else if (old.type !== 'quran' && part.type === 'quran') {
+					const text = translation.partTexts[id];
+					if (text)
+						translation.quranSegments[id] = {
+							reference: referenceKey(part.reference),
+							isBruteForce: true,
+							manualText: text,
+							startUnitIndex: 0,
+							endUnitIndex: Number.MAX_SAFE_INTEGER
+						};
+					delete translation.partTexts[id];
+				} else if (
+					old.type === 'quran' &&
+					part.type === 'quran' &&
+					referenceKey(old.reference) !== referenceKey(part.reference)
+				) {
+					// Les bornes d'une édition ne s'appliquent pas à un autre verset.
+					if (
+						old.reference.surah !== part.reference.surah ||
+						old.reference.verse !== part.reference.verse
+					) {
+						delete translation.quranSegments[id];
+						delete translation.partStyles[id];
+					} else if (segment) segment.reference = referenceKey(part.reference);
+				}
+				if (
+					old.type === 'quran'
+						? part.type !== 'quran' || referenceKey(old.reference) !== referenceKey(part.reference)
+						: part.type === 'quran' || part.text !== old.text
+				)
+					delete translation.partWbwRanges[id];
+			}
+		}
+		this.parts = next;
+	}
+
 	wbwTimestampsManuallyEdited: boolean = $state(false);
 	alignmentMetadata: TranscriptAlignmentMetadata | null = $state(null);
 	visualMergeGroupId: string | null = $state(null);
@@ -15,7 +101,7 @@ export class SpeechClip extends ClipWithTranslation {
 	 * Crée un segment de discours à partir du texte et des timings fournis par le moteur.
 	 * @param {number} startTime Début en millisecondes.
 	 * @param {number} endTime Fin en millisecondes.
-	 * @param {string} text Texte libre avec ses éventuelles annotations.
+	 * @param {string | readonly SpeechPart[]} content Texte littéral ou portions identifiées.
 	 * @param {Record<string, Translation>} translations Traductions initialisées par le projet appelant.
 	 * @param {boolean} comeFromIA Origine automatique du sous-titre.
 	 * @param {number | null} confidence Confiance du moteur.
@@ -24,13 +110,14 @@ export class SpeechClip extends ClipWithTranslation {
 	constructor(
 		startTime = 0,
 		endTime = 0,
-		text = '',
+		content: string | readonly SpeechPart[] = '',
 		translations: Record<string, Translation> = {},
 		comeFromIA = false,
 		confidence: number | null = null,
 		alignmentMetadata: TranscriptAlignmentMetadata | null = null
 	) {
-		super(text, startTime, endTime, 'Subtitle', translations, comeFromIA, confidence);
+		super('', startTime, endTime, 'Subtitle', translations, comeFromIA, confidence);
+		this.parts = typeof content === 'string' ? [textPart(content)] : withTextSlots(content);
 		this.alignmentMetadata = alignmentMetadata;
 		if (this.alignmentMetadata) {
 			this.alignmentMetadata = {
@@ -190,7 +277,6 @@ export class SpeechClip extends ClipWithTranslation {
 	 * @returns {void}
 	 */
 	protected copyEditingStateTo(clonedClip: SpeechClip): void {
-		clonedClip.arabicInlineStyleRuns = JSON.parse(JSON.stringify(this.arabicInlineStyleRuns ?? []));
 		clonedClip.associatedImagePath = this.associatedImagePath;
 		clonedClip.needsLongReview = this.needsLongReview;
 		clonedClip.needsReview = this.needsReview;
@@ -207,7 +293,7 @@ export class SpeechClip extends ClipWithTranslation {
 		const clonedClip = new SpeechClip(
 			newStartTime,
 			newEndTime,
-			this.text,
+			JSON.parse(JSON.stringify(this.parts)),
 			Object.fromEntries(
 				Object.entries(this.translations).map(([key, translation]) => [
 					key,

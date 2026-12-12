@@ -1,6 +1,12 @@
 import type { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 import type { ProjectTranslation } from '$lib/classes/ProjectTranslation.svelte';
-import { getStructuredTranslationDraft } from '$lib/services/StructuredTranslationService';
+import {
+	referenceKey,
+	speechSeparator,
+	type SpeechPart,
+	type QuranPart,
+	type QuranTranscriptReference
+} from '$lib/core/speechParts';
 import MinimalQuranProvider from '$lib/services/MinimalQuranProvider';
 import type { Verse } from '$lib/classes/Quran';
 import QPCFontProvider from '$lib/services/FontProvider';
@@ -8,21 +14,24 @@ import {
 	buildTranslationInlineTextSegments,
 	getInlineStyleFlagsForWordIndex,
 	getTranslationWordCount,
+	toggleTranslationInlineStyleRuns,
+	type TranslationInlineStyleFlags,
 	type VerseTranslation,
 	type TranslationInlineStyleRun,
 	type TranslationInlineTextSegment
 } from '$lib/classes/Translation.svelte';
 import {
-	MARKER_REGEX,
-	hasTranscriptReferenceMarkers,
-	parseQuranTranscriptReference,
-	type QuranTranscriptReference
-} from '$lib/services/TranscriptMarkup';
-import { getCachedTranscriptVerse } from '$lib/services/TranscriptReferenceService';
+	getCachedTranscriptVerse,
+	getQuranTranscriptReferenceWordCount
+} from '$lib/services/TranscriptReferenceService';
 
 export type TranscriptReferenceRenderPart = {
+	id: string;
+	inlineStyleRuns?: TranslationInlineStyleRun[];
+	styleUnitCount: number;
+	/** Taille de la portion prononcée à laquelle se rapporte une traduction synchronisée. */
+	sourceWordCount?: number | null;
 	text: string;
-	sourceStartIndex?: number;
 	font?: string;
 	words?: string[];
 	suffix?: string;
@@ -34,57 +43,50 @@ export type TranscriptReferenceRenderPart = {
 };
 
 /**
- * Retrouve l'index du premier mot source d'une portion rendue sans ses marqueurs.
- * @param {string} text Texte source du sous-titre.
- * @param {TranscriptReferenceRenderPart} part Portion rendue.
- * @returns {number} Index du premier mot dans le texte stocké.
+ * Applique une sélection de l'éditeur aux indices locaux de chaque portion traversée.
+ * @param {TranscriptReferenceRenderPart[]} rendered Portions affichées dans l'ordre de sélection.
+ * @param {number} start Premier mot inclus.
+ * @param {number} end Dernier mot inclus.
+ * @param {TranslationInlineStyleFlags} flags Styles à basculer.
+ * @param {(id: string, runs: TranslationInlineStyleRun[]) => void} setRuns Écriture dans l'historique de l'éditeur.
+ * @returns {void} Met à jour les seules portions sélectionnées.
  */
-export function getTranscriptReferenceWordOffset(
-	text: string,
-	part: TranscriptReferenceRenderPart
-): number {
-	const firstWordOffset = Math.max(0, part.text.search(/\S/));
-	return Math.max(
-		0,
-		getTranslationWordCount(text.slice(0, (part.sourceStartIndex ?? 0) + firstWordOffset + 1)) - 1
-	);
+export function toggleSpeechInlineStyles(
+	rendered: TranscriptReferenceRenderPart[],
+	start: number,
+	end: number,
+	flags: TranslationInlineStyleFlags,
+	setRuns: (id: string, runs: TranslationInlineStyleRun[]) => void
+): void {
+	let offset = 0;
+	for (const { id, styleUnitCount, inlineStyleRuns } of rendered) {
+		const first = Math.max(0, Math.min(start, end) - offset);
+		const last = Math.min(styleUnitCount - 1, Math.max(start, end) - offset);
+		if (first <= last)
+			setRuns(
+				id,
+				toggleTranslationInlineStyleRuns(inlineStyleRuns ?? [], styleUnitCount, first, last, flags)
+			);
+		offset += styleUnitCount;
+	}
 }
 
 /**
- * Applique les styles source à une portion résolue en conservant ses espaces.
- * @param {string} text Texte source du sous-titre.
- * @param {TranscriptReferenceRenderPart} part Portion rendue.
- * @param {TranslationInlineStyleRun[]} runs Styles indexés sur les mots source.
+ * Applique les styles locaux en conservant une seule unité de sélection par passage Quran.
+ * @param {TranscriptReferenceRenderPart} part Portion du texte source.
  * @returns {TranslationInlineTextSegment[]} Segments rendus avec leurs styles.
  */
 export function getTranscriptReferenceInlineStyledSegments(
-	text: string,
-	part: TranscriptReferenceRenderPart,
-	runs: TranslationInlineStyleRun[]
+	part: TranscriptReferenceRenderPart
 ): TranslationInlineTextSegment[] {
-	const offset = getTranscriptReferenceWordOffset(text, part);
-	if (part.isQuran) {
-		return [{ text: part.text, ...getInlineStyleFlagsForWordIndex(runs, offset) }];
-	}
-	return buildTranslationInlineTextSegments(
-		part.text,
-		runs
-			.filter(
-				(run) =>
-					run.endWordIndex >= offset &&
-					run.startWordIndex < offset + getTranslationWordCount(part.text)
-			)
-			.map((run) => ({
-				...run,
-				startWordIndex: run.startWordIndex - offset,
-				endWordIndex: run.endWordIndex - offset
-			}))
-	);
+	const runs = part.inlineStyleRuns ?? [];
+	if (part.isQuran) return [{ text: part.text, ...getInlineStyleFlagsForWordIndex(runs, 0) }];
+	return buildTranslationInlineTextSegments(part.text, runs);
 }
 
 /**
  * Retourne le texte et la police d'une plage Quran prête à afficher.
- * @param {QuranTranscriptReference} reference Référence validée.
+ * @param {QuranPart} part Portion de la référence validée.
  * @param {Verse} verse Verset local.
  * @param {string} mushafStyle Style de mushaf actif.
  * @param {string} fontFamily Police arabe active.
@@ -92,12 +94,21 @@ export function getTranscriptReferenceInlineStyledSegments(
  * @returns {TranscriptReferenceRenderPart} Partie de rendu Quran.
  */
 function buildQuranRenderPart(
-	reference: QuranTranscriptReference,
+	part: QuranPart,
 	verse: Verse,
 	mushafStyle: string,
 	fontFamily: string,
 	showVerseNumber = true
 ): TranscriptReferenceRenderPart {
+	const { reference, id, inlineStyleRuns } = part;
+	const base = {
+		id,
+		inlineStyleRuns,
+		styleUnitCount: 1,
+		isQuran: true,
+		isCitation: false,
+		quranReference: reference
+	};
 	const startIndex = (reference.startWord ?? 1) - 1;
 	const endIndex = (reference.endWord ?? verse.words.length) - 1;
 	const uthmani = verse.getArabicTextBetweenTwoIndexes(startIndex, endIndex);
@@ -115,9 +126,7 @@ function buildQuranRenderPart(
 				text: words.join(' ') + verseNumber,
 				words,
 				suffix: verseNumber,
-				isQuran: true,
-				isCitation: false,
-				quranReference: reference,
+				...base,
 				extraCss: 'unicode-bidi: isolate;'
 			};
 	}
@@ -129,9 +138,7 @@ function buildQuranRenderPart(
 			text: verse.getArabicTextBetweenTwoIndexes(startIndex, endIndex, 'indopak') + verseNumber,
 			suffix: verseNumber,
 			suffixFontFamily: null,
-			isQuran: true,
-			isCitation: false,
-			quranReference: reference,
+			...base,
 			extraCss: 'font-family: IndoPak, sans-serif; unicode-bidi: isolate;'
 		};
 	}
@@ -153,9 +160,7 @@ function buildQuranRenderPart(
 				text: uthmani + verseNumber,
 				suffix: verseNumber,
 				suffixFontFamily: null,
-				isQuran: true,
-				isCitation: false,
-				quranReference: reference,
+				...base,
 				extraCss: 'font-family: Hafs, sans-serif;'
 			};
 		}
@@ -179,9 +184,7 @@ function buildQuranRenderPart(
 			words: glyphWords,
 			suffix,
 			suffixFontFamily: font,
-			isQuran: true,
-			isCitation: false,
-			quranReference: reference,
+			...base,
 			extraCss: `font-family: ${font}; unicode-bidi: isolate;`
 		};
 	}
@@ -192,97 +195,82 @@ function buildQuranRenderPart(
 		text: uthmani + verseNumber,
 		suffix: verseNumber,
 		suffixFontFamily: null,
-		isQuran: true,
-		isCitation: false,
-		quranReference: reference,
+		...base,
 		extraCss: 'unicode-bidi: isolate;'
 	};
 }
 
 /**
- * Transforme les marqueurs stockés en parties de rendu synchrones.
- * @param {string} text Texte source du sous-titre.
+ * Ajoute uniquement les espaces de présentation entre portions voisines.
+ * @param {TranscriptReferenceRenderPart[]} parts Fragments de la projection courante.
+ * @returns {TranscriptReferenceRenderPart[]} Fragments espacés sans modifier le modèle.
+ */
+function spaceParts(parts: TranscriptReferenceRenderPart[]): TranscriptReferenceRenderPart[] {
+	let previous = '';
+	for (const part of parts) {
+		if (!part.text) continue;
+		part.text = speechSeparator(previous, part.text) + part.text;
+		previous = part.text;
+	}
+	return parts;
+}
+
+/**
+ * Prépare chaque portion selon sa nature explicite et son identité persistante.
+ * @param {readonly SpeechPart[]} parts Source du sous-titre.
  * @param {string} mushafStyle Style de mushaf actif.
  * @param {string} fontFamily Police arabe active.
  * @param {boolean} showVerseNumber Afficher le numéro à la fin du verset.
- * @returns {TranscriptReferenceRenderPart[] | null} Parties rendues ou `null` sans marqueur.
+ * @returns {TranscriptReferenceRenderPart[]} Fragments dans l'ordre de lecture.
  */
 export function getTranscriptReferenceRenderParts(
-	text: string,
+	parts: readonly SpeechPart[],
 	mushafStyle: string,
 	fontFamily: string,
 	showVerseNumber = true
-): TranscriptReferenceRenderPart[] | null {
-	if (!hasTranscriptReferenceMarkers(text)) return null;
-
-	const parts: TranscriptReferenceRenderPart[] = [];
-	const plainCss = '';
-	let cursor = 0;
-	for (const match of text.matchAll(MARKER_REGEX)) {
-		if (match.index > cursor) {
-			parts.push({
-				text: text.slice(cursor, match.index),
-				sourceStartIndex: cursor,
-				isQuran: false,
-				isCitation: false,
-				extraCss: plainCss
-			});
-		}
-
-		const value = match[1].trim();
-		const reference = parseQuranTranscriptReference(value);
-		if (!reference) {
-			parts.push({
-				text: value,
-				sourceStartIndex: match.index + 2 + match[1].indexOf(value),
-				isQuran: false,
-				isCitation: true,
-				extraCss: plainCss
-			});
-		} else {
+): TranscriptReferenceRenderPart[] {
+	return spaceParts(
+		parts.map((part) => {
+			if (part.type !== 'quran')
+				return {
+					id: part.id,
+					text: part.text,
+					isCitation: part.type === 'citation',
+					isQuran: false,
+					inlineStyleRuns: part.inlineStyleRuns,
+					styleUnitCount: getTranslationWordCount(part.text),
+					extraCss: ''
+				};
+			const { reference } = part;
 			const verse = getCachedTranscriptVerse(reference.surah, reference.verse);
 			if (
 				verse &&
 				(reference.startWord ?? 1) > 0 &&
 				(reference.endWord ?? verse.words.length) <= verse.words.length &&
 				(reference.startWord ?? 1) <= (reference.endWord ?? verse.words.length)
-			) {
-				parts.push({
-					...buildQuranRenderPart(reference, verse, mushafStyle, fontFamily, showVerseNumber),
-					sourceStartIndex: match.index
-				});
-			} else {
-				parts.push({
-					text: match[0],
-					sourceStartIndex: match.index,
-					isQuran: false,
-					isCitation: false,
-					extraCss: plainCss
-				});
-			}
-		}
-		cursor = match.index + match[0].length;
-	}
-
-	if (cursor < text.length) {
-		parts.push({
-			text: text.slice(cursor),
-			sourceStartIndex: cursor,
-			isQuran: false,
-			isCitation: false,
-			extraCss: plainCss
-		});
-	}
-	return parts;
+			)
+				return buildQuranRenderPart(part, verse, mushafStyle, fontFamily, showVerseNumber);
+			return {
+				id: part.id,
+				text: referenceKey(reference),
+				isQuran: true,
+				isCitation: false,
+				quranReference: reference,
+				inlineStyleRuns: part.inlineStyleRuns,
+				styleUnitCount: 1,
+				extraCss: ''
+			};
+		})
+	);
 }
 
 /**
- * Résout une traduction sans exposer ses marqueurs à l'écran.
+ * Résout chaque traduction à partir de l'identifiant de la portion source.
  * @param {ProjectTranslation} projectTranslation Catalogue des traductions du projet.
  * @param {SpeechClip} clip Sous-titre source.
  * @param {string} id Identifiant de l'édition.
- * @param {VerseTranslation} translation Texte et ajustement des ancres.
- * @returns {TranscriptReferenceRenderPart[]} Fragments dans l'ordre des références.
+ * @param {VerseTranslation} translation Texte et ajustement des portions.
+ * @returns {TranscriptReferenceRenderPart[]} Fragments dans l'ordre de lecture.
  */
 export function translatedParts(
 	projectTranslation: ProjectTranslation,
@@ -290,34 +278,28 @@ export function translatedParts(
 	id: string,
 	translation: VerseTranslation
 ): TranscriptReferenceRenderPart[] {
-	const draft = getStructuredTranslationDraft(clip.text, translation.text);
-	const result: TranscriptReferenceRenderPart[] = [];
-	let offset = 0;
-	for (const [i, text] of draft.freeTexts.entries()) {
-		if (text)
-			result.push({
+	const linked = Object.keys(translation.partWbwRanges).length > 0;
+	return spaceParts(
+		clip.parts.map((part) => {
+			const text =
+				part.type === 'quran'
+					? projectTranslation.resolveSpeechQuranText(id, translation, part)
+					: (translation.partTexts[part.id] ?? '');
+			return {
+				id: part.id,
 				text,
-				sourceStartIndex: offset,
-				isCitation: false,
-				isQuran: false,
+				inlineStyleRuns: translation.partStyles[part.id],
+				sourceWordCount: linked
+					? part.type === 'quran'
+						? getQuranTranscriptReferenceWordCount(part.reference)
+						: getTranslationWordCount(part.text)
+					: undefined,
+				styleUnitCount: getTranslationWordCount(text),
+				isCitation: part.type === 'citation',
+				isQuran: part.type === 'quran',
+				quranReference: part.type === 'quran' ? part.reference : undefined,
 				extraCss: ''
-			});
-		offset += text.length;
-		const anchor = draft.anchors[i];
-		if (!anchor) continue;
-		const value =
-			anchor.type === 'citation'
-				? anchor.value
-				: projectTranslation.resolveSpeechQuranText(id, translation, anchor);
-		result.push({
-			text: value,
-			sourceStartIndex: offset,
-			isCitation: anchor.type === 'citation',
-			isQuran: anchor.type === 'quran',
-			quranReference: anchor.quranReference ?? undefined,
-			extraCss: ''
-		});
-		offset += value.length;
-	}
-	return result;
+			};
+		})
+	);
 }

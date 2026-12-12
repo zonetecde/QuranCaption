@@ -1,3 +1,4 @@
+import { textPart, citationPart, quranPart } from '$lib/core/speechParts';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import { Project, ProjectContent, ProjectDetail, SilenceClip, Timeline } from '$lib/classes';
@@ -183,7 +184,7 @@ test.each([
 
 test('previews Arabic script conversion and applies it with undo while resetting changed word alignment', async () => {
 	const clip = track.clips[0] as SpeechClip;
-	clip.text = 'alhamdoulilah rabbi alameen';
+	clip.setParts([textPart('alhamdoulilah rabbi alameen')]);
 	clip.alignmentMetadata = {
 		source: 'api',
 		matchedText: clip.text,
@@ -228,7 +229,9 @@ test('previews changes without mutation and applies only approved subtitles in o
 		timeTo: 3,
 		words: [{ word: 'massage.', start: 0, end: 2 }]
 	};
-	first.translations.english = new VerseTranslation('Il a lu un message.', 'reviewed');
+	const tr = new VerseTranslation('', 'reviewed');
+	tr.partTexts[first.parts[0].id] = 'Il a lu un message.';
+	first.translations.english = tr;
 	const second = new SpeechClip(4000, 6000, 'He rote it.');
 	const silence = new SilenceClip(3001, 3999);
 	track.clips.push(silence, second);
@@ -248,7 +251,7 @@ test('previews changes without mutation and applies only approved subtitles in o
 	expect(second.text).toBe('He rote it.');
 	expect(first.alignmentMetadata.words).toEqual([]);
 	expect(first.alignmentMetadata.matchedText).toBe(first.text);
-	expect(first.translations.english.text).toBe('Il a lu un message.');
+	expect(tr.partTexts[first.parts[0].id]).toBe('Il a lu un message.');
 	expect([first.startTime, first.endTime, silence.startTime, silence.endTime]).toEqual([
 		1000, 3000, 3001, 3999
 	]);
@@ -457,7 +460,9 @@ test('preserves an independent manual verification instead of applying an obsole
 
 test('confirms a manual warning correction with word alignment and undo/redo', async () => {
 	const clip = track.clips[0] as SpeechClip;
-	clip.translations.french = new VerseTranslation('Existing translation', 'reviewed');
+	const tr = new VerseTranslation('', 'reviewed');
+	tr.partTexts[clip.parts[0].id] = 'Existing translation';
+	clip.translations.french = tr;
 	clip.alignmentMetadata = {
 		source: 'api',
 		timeFrom: 1,
@@ -486,7 +491,7 @@ test('confirms a manual warning correction with word alignment and undo/redo', a
 	expect(clip.startTime).toBe(1000);
 	expect(clip.endTime).toBe(3000);
 	expect(clip.alignmentMetadata.words[3]).toEqual({ word: 'message.', start: 1.5, end: 2 });
-	expect(clip.translations.french.text).toBe('Existing translation');
+	expect(tr.partTexts[clip.parts[0].id]).toBe('Existing translation');
 	expect(() => correctSubtitleCorrectionWarning(plan, 1, 'He read a message.')).toThrow();
 	ProjectHistoryManager.undo();
 	const restored = globalState.getSpeechTrack.clips[0] as SpeechClip;
@@ -629,12 +634,18 @@ test.each([
 });
 
 test('keeps annotations, styling and mapped translations protected while supplying their context', async () => {
-	const marked = new SpeechClip(3001, 4000, '{{1:1}}');
+	const marked = new SpeechClip(3001, 4000, [
+		quranPart({ surah: 1, verse: 1, startWord: null, endWord: null })
+	]);
 	const styled = new SpeechClip(4001, 5000, 'Styled words');
-	styled.toggleArabicInlineStyles(0, 0, { bold: true, italic: false, underline: false });
+	styled.parts[0].inlineStyleRuns = [
+		{ startWordIndex: 0, endWordIndex: 0, bold: true, italic: false, underline: false }
+	];
 	const mapped = new SpeechClip(5001, 6000, 'Mapped words');
 	const translation = new VerseTranslation('Mapped translation.', 'reviewed');
-	translation.wbwRanges = [{ arabicWordIndex: 0, startUnitIndex: 0, endUnitIndex: 0 }];
+	translation.partWbwRanges[mapped.parts[0].id] = [
+		{ arabicWordIndex: 0, startUnitIndex: 0, endUnitIndex: 0 }
+	];
 	mapped.translations.english = translation;
 	track.clips.push(marked, styled, mapped);
 	const plan = await detectSubtitleCorrections(
@@ -781,7 +792,14 @@ test('counts only batches containing editable subtitles in the actual request to
 	globalState.settings!.aiTranslationSettings.analysisBatchSize = 25;
 	track.clips = Array.from(
 		{ length: 28 },
-		(_, i) => new SpeechClip(i * 1000, (i + 1) * 1000, i < 25 ? '{{1:1}}' : `Subtitle ${i}`)
+		(_, i) =>
+			new SpeechClip(
+				i * 1000,
+				(i + 1) * 1000,
+				i < 25
+					? [quranPart({ surah: 1, verse: 1, startWord: null, endWord: null })]
+					: `Subtitle ${i}`
+			)
 	);
 	const progress = vi.fn();
 	vi.mocked(invoke).mockResolvedValue({ corrections: [], warnings: [] });
@@ -823,7 +841,7 @@ test.each(['cancel', 'edit', 'switch', 'network'])(
 		const controller = new AbortController();
 		vi.mocked(invoke).mockImplementation(async () => {
 			if (action === 'cancel') controller.abort();
-			if (action === 'edit') (track.clips[0] as SpeechClip).text = 'Manual edit';
+			if (action === 'edit') (track.clips[0] as SpeechClip).setParts([textPart('Manual edit')]);
 			if (action === 'switch') globalState.currentProject = null;
 			if (action === 'network') throw new Error('Provider failed');
 			return { corrections: [correction()] };
@@ -848,7 +866,7 @@ test('rejects stale plans after edits or undo/redo and rejects repeated applicat
 		vi.fn()
 	);
 	ProjectHistoryManager.track('edit', () => {
-		(track.clips[0] as SpeechClip).text = 'Manual edit';
+		(track.clips[0] as SpeechClip).setParts([textPart('Manual edit')]);
 	});
 	expect(() => applySubtitleCorrections(project, plan, [1])).toThrow();
 	ProjectHistoryManager.undo();
@@ -877,7 +895,7 @@ test('requires a key and editable text before sending subtitles', async () => {
 		)
 	).rejects.toThrow();
 	globalState.settings!.aiTranslationSettings.openAiApiKey = 'personal-key';
-	(track.clips[0] as SpeechClip).text = '{{protected}}';
+	(track.clips[0] as SpeechClip).setParts([citationPart('protected')]);
 	await expect(
 		detectSubtitleCorrections(
 			project,

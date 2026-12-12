@@ -65,18 +65,18 @@
 			const speech = project.kind === 'speech';
 			const subtitles = project.content.timeline.getSubtitleTrack();
 			if (speech) {
-				const texts = subtitles.clips
+				const segments = subtitles.clips
 					.filter((clip): clip is SpeechClip => clip instanceof SpeechClip)
-					.map((clip) => clip.text);
+					.map((clip) => clip.parts);
 				const catalog = project.content.projectTranslation;
 				await Promise.all([
 					SpeakersManager.loadSpeakers(),
-					prefetchTranscriptReferences(texts),
+					prefetchTranscriptReferences(segments),
 					catalog.prepareSpeechReferences(project, catalog.addedTranslationEditions)
 				]);
-				// Un corpus manquant ne doit jamais laisser de marqueurs bruts dans le MP4.
-				for (const text of texts) {
-					const error = await validateTranscriptQuranReferences(text);
+				// Vérifier les passages avant l'encodage pour éviter un export incomplet.
+				for (const parts of segments) {
+					const error = await validateTranscriptQuranReferences(parts);
 					if (error) throw new Error(error);
 				}
 			}

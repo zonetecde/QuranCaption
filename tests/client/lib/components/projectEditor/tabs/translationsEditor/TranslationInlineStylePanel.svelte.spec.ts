@@ -1,13 +1,24 @@
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ globalState: { currentProject: null as unknown } }));
+import { get } from 'svelte/store';
+import { Project, ProjectContent, ProjectDetail, Timeline } from '$lib/classes';
+import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
+import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
+import { VerseTranslation } from '$lib/classes/Translation.svelte';
+import { citationPart } from '$lib/core/speechParts';
+import { getProjectSession } from '$lib/editor/projectSession';
+import LL, { setLocale } from '$lib/i18n/i18n-svelte';
+import { loadLocale } from '$lib/i18n/i18n-util.sync';
 
-vi.mock('$lib/classes/Clip.svelte', () => ({ ClipWithTranslation: class {} }));
-vi.mock('$lib/classes/Translation.svelte', () => ({ VerseTranslation: class {} }));
-vi.mock('$lib/classes/Settings.svelte', () => ({ default: {} }));
-vi.mock('$lib/components/modals/ModalManager', () => ({ default: {} }));
-vi.mock('$lib/services/WbwTranslationService', () => ({ WBW_TRANSLATION_LANGUAGES: [] }));
+const mocks = vi.hoisted(() => ({
+	globalState: { currentProject: null as unknown, updateVideoPreviewUI: vi.fn() },
+	confirmModal: vi.fn()
+}));
+
+vi.mock('$lib/components/modals/ModalManager', () => ({
+	default: { confirmModal: mocks.confirmModal }
+}));
 vi.mock('$lib/runes/main.svelte', () => ({ globalState: mocks.globalState }));
 
 import TranslationInlineStylePanel from '$lib/components/projectEditor/tabs/translationsEditor/TranslationInlineStylePanel.svelte';
@@ -16,6 +27,41 @@ describe('translation inline style panel', () => {
 	afterEach(() => {
 		cleanup();
 		mocks.globalState.currentProject = null;
+	});
+
+	test('resets and restores speech and translation styles in one undo', async () => {
+		loadLocale('en');
+		setLocale('en');
+		const track = new SpeechTrack();
+		const quote = citationPart('10:30');
+		const run = { startWordIndex: 0, endWordIndex: 0, bold: true, italic: false, underline: false };
+		quote.inlineStyleRuns = [run];
+		const tr = new VerseTranslation('', 'reviewed');
+		tr.isStructuredTranslation = true;
+		tr.partTexts[quote.id] = 'half past ten';
+		tr.partStyles[quote.id] = [run];
+		const clip = new SpeechClip(0, 1000, [quote], { en: tr });
+		track.clips = [clip];
+		const project = new Project(
+			new ProjectDetail('Lesson', 'Speaker', undefined, undefined, undefined, null, null, 'speech'),
+			new ProjectContent(new Timeline([track]))
+		);
+		project.projectEditorState.translationsEditor.isInlineStyleMode = true;
+		mocks.globalState.currentProject = project;
+		mocks.confirmModal.mockResolvedValueOnce(true);
+		const { history } = getProjectSession(project);
+		const component = render(TranslationInlineStylePanel);
+		await component.getByRole('button', { name: get(LL).editor.resetAllSegmentStyles() }).click();
+		const part = clip.parts.find((part) => part.id === quote.id)!;
+		expect(part.inlineStyleRuns).toBeUndefined();
+		expect(tr.partStyles).toEqual({});
+		expect(history.undo()).toBe(true);
+		expect(part.inlineStyleRuns).toEqual([run]);
+		expect(tr.partStyles[quote.id]).toEqual([run]);
+		expect(history.redo()).toBe(true);
+		expect(part.inlineStyleRuns).toBeUndefined();
+		expect(tr.partStyles).toEqual({});
+		expect(tr.partTexts[quote.id]).toBe('half past ten');
 	});
 
 	test('clicking either color picker does not toggle its style', async () => {

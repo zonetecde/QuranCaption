@@ -42,7 +42,6 @@
 		translatedParts,
 		type TranscriptReferenceRenderPart
 	} from '$lib/render/transcriptReferences';
-	import { spaceStructuredTranslationMarkers } from '$lib/services/StructuredTranslationService';
 	import { prefetchTranscriptReferences } from '$lib/services/TranscriptReferenceService';
 	import { VerseTranslation } from '$lib/classes/Translation.svelte';
 	import { Quran } from '$lib/classes/Quran';
@@ -178,22 +177,15 @@
 		};
 	});
 
-	// Les références ne sont jamais remplacées par leur texte dans le document.
-	let resolvedReferences = $state.raw<TranscriptReferenceRenderPart[] | null>(null);
+	const resolvedReferences = $derived(
+		clip instanceof SpeechClip
+			? getTranscriptReferenceRenderParts(clip.parts, 'Uthmani', 'Hafs')
+			: null
+	);
 	$effect(() => {
-		resolvedReferences = null;
-		if (!(clip instanceof SpeechClip) || !clip.text.includes('{{')) return;
-		const text = spaceStructuredTranslationMarkers(clip.text);
-		let active = true;
-		/** Actualise la vue après chargement tant que ce segment reste affiché. @returns {void} */
-		const resolve = () => {
-			if (active) resolvedReferences = getTranscriptReferenceRenderParts(text, 'Uthmani', 'Hafs');
-		};
-		resolve();
-		void prefetchTranscriptReferences([text]).then(resolve, resolve);
-		return () => {
-			active = false;
-		};
+		if (clip instanceof SpeechClip) {
+			void prefetchTranscriptReferences([clip.parts]).catch((reason) => console.error(reason));
+		}
 	});
 
 	const wordBoundaryMarkers = $derived(() => {
@@ -494,7 +486,7 @@
 </script>
 
 {#snippet transcriptParts(parts: TranscriptReferenceRenderPart[], original = false)}
-	{#each parts as part, index (index)}
+	{#each parts as part (part.id)}
 		<span
 			class:timeline-quran-reference={part.isQuran && !isSelected()}
 			class:timeline-quote-reference={part.isCitation && !isSelected()}
@@ -631,7 +623,7 @@
 								class="text-[11px] sm:text-[12px] truncate w-full font-medium mx-auto my-auto text-center italic"
 								class:text-[var(--text-secondary)]={!isSelected()}
 								class:text-[var(--text-on-selection)]={isSelected()}
-								title={parts ? parts.map((part) => part.text).join(' ') : translation.text}
+								title={parts ? parts.map((part) => part.text).join('') : translation.text}
 							>
 								{#if parts}{@render transcriptParts(parts)}{:else}{translation.text}{/if}
 							</p>

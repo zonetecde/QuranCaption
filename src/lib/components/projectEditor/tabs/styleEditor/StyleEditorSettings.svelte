@@ -377,9 +377,9 @@
 	 * @returns {'arabic' | 'translation' | null} Type d'aide requis.
 	 */
 	function getWordByWordHintTarget(): 'arabic' | 'translation' | null {
-		const target = currentStyleTarget();
+		const target = globalState.getStylesState.currentSelection;
 		if (target === 'arabic' && !hasWordByWordTimestamps()) return 'arabic';
-		if (target !== 'global' && target !== 'arabic' && !hasTranslationWbwMappings()) {
+		if (target === 'translation' && !hasTranslationWbwMappings()) {
 			return 'translation';
 		}
 		return null;
@@ -390,13 +390,15 @@
 	 * @returns {boolean} `true` si une range WBW existe pour cette édition.
 	 */
 	function hasTranslationWbwMappings(): boolean {
-		const target = currentStyleTarget();
-		if (target === 'global' || target === 'arabic') return false;
+		const target = globalState.getStylesState.currentSelectionTranslation;
 
 		return globalState.getSubtitleTrack.clips.some((clip) => {
 			if (!(clip instanceof ClipWithTranslation)) return false;
 			const translation = clip.translations?.[target];
-			return translation instanceof VerseTranslation && (translation.wbwRanges?.length ?? 0) > 0;
+			if (!(translation instanceof VerseTranslation)) return false;
+			return translation.isStructuredTranslation
+				? Object.values(translation.partWbwRanges).some((ranges) => ranges.length > 0)
+				: (translation.wbwRanges?.length ?? 0) > 0;
 		});
 	}
 

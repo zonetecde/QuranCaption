@@ -1,3 +1,4 @@
+import { textPart, citationPart, quranPart } from '$lib/core/speechParts';
 import '../../../../../src/app.css';
 import { Edition } from '$lib/classes/Edition';
 import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
@@ -227,7 +228,9 @@ it.each([
 		const catalog = project.content.projectTranslation;
 		const { history } = getProjectSession(project);
 		globalState.getTimelineState.cursorPosition = 3000;
-		const source = 'Intro {{quote}} then {{1:1:1-2}} end';
+		const quote = citationPart('10:30');
+		const verse = quranPart({ surah: 1, verse: 1, startWord: 1, endWord: 2 });
+		const source = [textPart('Intro '), quote, textPart(' then '), verse, textPart(' end')];
 		expect(globalState.getSpeechTrack.addTranscript(source)).toBe(true);
 		expect(history.undo()).toBe(true);
 		expect(globalState.getSpeechClips).toHaveLength(0);
@@ -252,10 +255,10 @@ it.each([
 		fields[1].dispatchEvent(new Event('input', { bubbles: true }));
 		await tick();
 		const translation = clip.translations[lang.name] as VerseTranslation;
-		expect(translation.text).toContain('{{a quotation}}');
-		expect(translation.text).toContain('{{1:1:1-2}}');
+		expect(translation.partTexts[quote.id]).toBe('a quotation');
+		expect(clip.parts[3]).toEqual(verse);
 		history.track('partial translation', () => {
-			translation.getOrCreateQuranSegment('quran-1', '1:1:1-2', 4).endUnitIndex = 2;
+			translation.getOrCreateQuranSegment(verse.id, '1:1:1-2', 4).endUnitIndex = 2;
 		});
 		expect(catalog.resolveStructuredTranslationText(lang, clip, translation)).toContain(
 			'In the name'
@@ -275,7 +278,7 @@ it.each([
 		override.dispatchEvent(new Event('input', { bubbles: true }));
 		await tick();
 		expect(catalog.resolveStructuredTranslationText(lang, clip, translation)).toContain(
-			'Opening a quotationOffline'
+			'Opening a quotation Offline'
 		);
 		manual.click();
 		catalog.versesTranslations[lang.name]['1:1'] = savedVerse;
@@ -304,6 +307,17 @@ it.each([
 		const incomplete = structuredClone(file);
 		const segment = incomplete.content.timeline.tracks.find((track) => track.type === 'Subtitle')!
 			.clips[0];
+		expect(segment).not.toHaveProperty('text');
+		expect(segment.translations![lang.name]).not.toHaveProperty('text');
+		expect(segment.parts).toEqual(source);
+		const stored = segment.translations![lang.name];
+		const texts = stored.partTexts as Record<string, string>;
+		texts.orphan = 'bad';
+		expect(() => decodeProject(incomplete)).toThrow('Invalid translated text');
+		delete texts.orphan;
+		segment.parts = [...source, quote];
+		expect(() => decodeProject(incomplete)).toThrow('Invalid speech part');
+		segment.parts = source;
 		delete segment.translations![lang.name];
 		expect(() => decodeProject(incomplete)).toThrow('Invalid speech translation');
 		const saved = await ProjectService.load(project.detail.id);
@@ -327,9 +341,11 @@ it.each([
 		globalState.currentProject = copy;
 		const restored = globalState.getSpeechClips[0];
 		expect(restored).toBeInstanceOf(SpeechClip);
-		expect(restored.text).toBe(source);
+		expect(restored.parts).toEqual(source);
 		expect(restored.translations[lang.name]).toBeInstanceOf(VerseTranslation);
-		expect(restored.translations[lang.name].text).toBe(translation.text);
+		expect((restored.translations[lang.name] as VerseTranslation).partTexts).toEqual(
+			translation.partTexts
+		);
 		expect(JSON.parse(Exporter.generateSubtitlesJson(copy).content).project.speaker).toBe('Guest');
 		expect(copy.content.projectTranslation.addedTranslationEditions[0].name).toBe(lang.name);
 		const snap = copy.clone();
@@ -339,7 +355,7 @@ it.each([
 		).toBeInstanceOf(VerseTranslation);
 		await Exporter.exportSubtitles();
 		const srt = output.mock.calls[0][1];
-		expect(srt).toContain('Intro quote');
+		expect(srt).toContain('Intro 10:30');
 		expect(srt).toContain('Opening a quotation');
 		expect(srt).toContain('In the name');
 		expect(srt).not.toContain('{{');

@@ -12,7 +12,14 @@ import { resolveAIReasoning } from './AIReasoning';
 import { getAiBatchEnd, getAiBatchLimits } from './AiBatchSettings';
 import type { ManualAiSession } from './ManualAiSession.svelte';
 import { MinimalQuranProvider } from './MinimalQuranProvider';
-import { MARKER_REGEX, parseQuranTranscriptReference } from './TranscriptMarkup';
+import {
+	citationPart,
+	quranPart,
+	referenceKey,
+	speechText,
+	textPart,
+	type SpeechPart
+} from '$lib/core/speechParts';
 import { getProjectSession } from '$lib/editor/projectSession';
 
 export type ReferenceDetectionCopy = {
@@ -27,6 +34,7 @@ type QuranRange = { surah: number; verse: number; startWord: number; endWord: nu
 type DetectionWord = {
 	id: number;
 	clip: SpeechClip;
+	part: SpeechPart;
 	start: number;
 	end: number;
 	text: string;
@@ -47,7 +55,7 @@ export type ReferenceProposal = {
 export type ReferenceDetectionPlan = {
 	project: Project;
 	isCurrent: () => boolean;
-	originalTexts: Map<SpeechClip, string>;
+	originalParts: Map<SpeechClip, SpeechPart[]>;
 	words: DetectionWord[];
 	proposals: ReferenceProposal[];
 	skipped: number;
@@ -175,7 +183,7 @@ export async function detectProjectReferences(
 	const plan: ReferenceDetectionPlan = {
 		project,
 		isCurrent: projectTask(project),
-		originalTexts: new Map(),
+		originalParts: new Map(),
 		words: [],
 		proposals: [],
 		skipped: 0
@@ -186,35 +194,48 @@ export async function detectProjectReferences(
 	const clips = [...getSpeechTrack(project).clips].sort((a, b) => a.startTime - b.startTime);
 	for (const clip of clips) {
 		if (!(clip instanceof SpeechClip)) continue;
-		plan.originalTexts.set(clip, clip.text);
-		const protectedClip =
-			Object.getPrototypeOf(clip) !== SpeechClip.prototype ||
-			clip.arabicInlineStyleRuns.length > 0 ||
-			Object.values(clip.translations).some(
-				(translation) =>
-					translation instanceof VerseTranslation &&
-					(translation.inlineStyleRuns.length > 0 || translation.wbwRanges.length > 0)
-			);
-		if (protectedClip) plan.skipped++;
-		const markers = [...clip.text.matchAll(MARKER_REGEX)];
-		const malformed = /[{}]/u.test(clip.text.replace(MARKER_REGEX, ''));
-		const parts = [...clip.text.matchAll(/\{\{[^{}]+\}\}|[^\s{}]+|[{}]+/gu)];
+		const parts = clip.parts.map((part) => ({ ...part }));
+		plan.originalParts.set(clip, parts);
+		const protectedClip = Object.getPrototypeOf(clip) !== SpeechClip.prototype;
+		let editable = false;
 		for (const part of parts) {
-			const start = part.index!;
-			plan.words.push({
-				id: plan.words.length + 1,
-				clip,
-				text: part[0],
-				start,
-				end: start + part[0].length,
-				protected:
-					protectedClip ||
-					malformed ||
-					markers.some(
-						(marker) => start >= marker.index! && start < marker.index! + marker[0].length
-					)
-			});
+			// Les références et les citations restent chacune une unité de contexte en lecture seule.
+			if (part.type !== 'text') {
+				const text = part.type === 'citation' ? part.text : referenceKey(part.reference);
+				plan.words.push({
+					id: plan.words.length + 1,
+					clip,
+					part,
+					start: 0,
+					end: text.length,
+					text,
+					protected: true
+				});
+				continue;
+			}
+			const locked =
+				protectedClip ||
+				!!part.inlineStyleRuns?.length ||
+				Object.values(clip.translations).some(
+					(translation) =>
+						translation instanceof VerseTranslation &&
+						(!!translation.partStyles[part.id]?.length ||
+							!!translation.partWbwRanges[part.id]?.length)
+				);
+			for (const match of part.text.matchAll(/\S+/gu)) {
+				if (!locked) editable = true;
+				plan.words.push({
+					id: plan.words.length + 1,
+					clip,
+					part,
+					text: match[0],
+					start: match.index,
+					end: match.index + match[0].length,
+					protected: locked
+				});
+			}
 		}
+		if (!editable) plan.skipped++;
 	}
 	if (!plan.words.some((word) => !word.protected)) throw new Error(copy.noText());
 	let corpus: Readonly<Record<string, readonly string[]>> = {};
@@ -363,12 +384,6 @@ export async function detectProjectReferences(
 							.join(' ');
 					}
 				}
-				if (proposal.kind === 'citation' && words.some((word) => /[{}]/u.test(word.text)))
-					throw new Error(copy.invalidResponse());
-				if (proposal.kind === 'citation' && parseQuranTranscriptReference(proposal.source)) {
-					proposal.status = 'uncertain';
-					proposal.reason = copy.ambiguousMarker();
-				}
 				proposals.push(proposal);
 			}
 			if (verdicts.size !== local.length) throw new Error(copy.invalidResponse());
@@ -429,49 +444,78 @@ export async function detectProjectReferences(
 }
 
 /**
- * Reconstruit uniquement les plages choisies, en conservant espaces, ponctuation et marqueurs existants.
+ * Reconstruit uniquement les plages choisies, en conservant espaces, ponctuation et portions existantes.
  * @param {ReferenceDetectionPlan} plan Analyse originale.
  * @param {number[]} selectedIds Propositions confirmées sélectionnées.
- * @returns {{clip: SpeechClip; before: string; after: string}[]} Aperçus des sous-titres modifiés.
+ * @returns {{clip: SpeechClip; before: string; after: string; parts: SpeechPart[]}[]} Aperçus des sous-titres modifiés.
  */
 export function previewReferenceAnnotations(
 	plan: ReferenceDetectionPlan,
 	selectedIds: number[]
-): { clip: SpeechClip; before: string; after: string }[] {
+): { clip: SpeechClip; before: string; after: string; parts: SpeechPart[] }[] {
 	const selected = plan.proposals.filter((proposal) => selectedIds.includes(proposal.id));
 	if (
 		selectedIds.length !== selected.length ||
 		selected.some((proposal) => proposal.status !== 'confirmed')
 	)
 		throw new Error(getReferenceDetectionCopy().invalidSelection());
-	const changes = new Map<SpeechClip, { start: number; end: number; text: string }[]>();
+	type Change = { start: number; end: number; part: SpeechPart };
+	const changes = new Map<SpeechClip, Map<string, Change[]>>();
 	for (const proposal of selected) {
 		const words = plan.words.slice(proposal.from - 1, proposal.to);
 		let used = 0;
 		while (used < words.length) {
 			const first = words[used];
 			let end = used + 1;
-			while (end < words.length && words[end].clip === first.clip) end++;
+			while (end < words.length && words[end].part === first.part) end++;
 			const last = words[end - 1];
-			const source = plan.originalTexts.get(first.clip)!.slice(first.start, last.end);
-			const reference = proposal.reference;
-			const text = reference
-				? `${source.match(/^[^\p{L}\p{N}]*/u)?.[0] ?? ''}{{${reference.surah}:${reference.verse}:${reference.startWord + used}-${reference.startWord + end - 1}}}${source.match(/[^\p{L}\p{N}\p{M}]*$/u)?.[0] ?? ''}`
-				: `{{${source}}}`;
-			const replacements = changes.get(first.clip) ?? [];
-			if (replacements.some((other) => first.start < other.end && last.end > other.start))
+			if (first.part.type !== 'text' || first.protected)
 				throw new Error(getReferenceDetectionCopy().invalidSelection());
-			replacements.push({ start: first.start, end: last.end, text });
-			changes.set(first.clip, replacements);
+			const source = first.part.text.slice(first.start, last.end);
+			const ref = proposal.reference;
+			const change: Change = {
+				start: first.start,
+				end: last.end,
+				part: ref
+					? quranPart({ ...ref, startWord: ref.startWord + used, endWord: ref.startWord + end - 1 })
+					: citationPart(source)
+			};
+			if (ref) {
+				// Une ponctuation voisine n'appartient pas au verset canonique.
+				change.start += source.match(/^[^\p{L}\p{N}]*/u)?.[0].length ?? 0;
+				change.end -= source.match(/[^\p{L}\p{N}\p{M}]*$/u)?.[0].length ?? 0;
+			}
+			const byPart = changes.get(first.clip) ?? new Map<string, Change[]>();
+			const replacements = byPart.get(first.part.id) ?? [];
+			if (replacements.some((other) => change.start < other.end && change.end > other.start))
+				throw new Error(getReferenceDetectionCopy().invalidSelection());
+			replacements.push(change);
+			byPart.set(first.part.id, replacements);
+			changes.set(first.clip, byPart);
 			used = end;
 		}
 	}
-	return [...changes].map(([clip, replacements]) => {
-		const before = plan.originalTexts.get(clip)!;
-		let after = before;
-		for (const change of replacements.sort((a, b) => b.start - a.start))
-			after = after.slice(0, change.start) + change.text + after.slice(change.end);
-		return { clip, before, after };
+	return [...changes].map(([clip, byPart]) => {
+		const original = plan.originalParts.get(clip)!;
+		const parts = original.flatMap((source): SpeechPart[] => {
+			const replacements = byPart.get(source.id);
+			if (source.type !== 'text' || !replacements) return [source];
+			const slices: SpeechPart[] = [];
+			let offset = 0;
+			for (const change of replacements.sort((a, b) => a.start - b.start)) {
+				if (offset < change.start) slices.push(textPart(source.text.slice(offset, change.start)));
+				slices.push(change.part);
+				offset = change.end;
+			}
+			if (offset < source.text.length) slices.push(textPart(source.text.slice(offset)));
+			// Une conversion complète reprend l'identité de la portion. Lors d'une coupe,
+			// la traduction existante reste attachée au premier texte libre, à relire.
+			const kept =
+				slices.find((part) => part.type === 'text' && part.text.trim()) ?? replacements[0].part;
+			slices[slices.indexOf(kept)] = { ...kept, id: source.id };
+			return slices;
+		});
+		return { clip, before: speechText(original), after: speechText(parts), parts };
 	});
 }
 
@@ -491,35 +535,9 @@ export function applyReferenceAnnotations(
 	assertCurrent(plan);
 	const changes = previewReferenceAnnotations(plan, selectedIds);
 	if (!changes.length) return 0;
-	let translations: { translation: VerseTranslation; text: string }[];
-	try {
-		translations = changes.flatMap(({ clip }) =>
-			Object.entries(clip.translations).flatMap(([edition, translation]) => {
-				if (!(translation instanceof VerseTranslation) || !translation.isStructuredTranslation)
-					return [];
-				return [
-					{
-						translation,
-						text: project.content.projectTranslation.resolveStructuredTranslationText(
-							project.content.projectTranslation.getEditionFromName(edition),
-							clip,
-							translation
-						)
-					}
-				];
-			})
-		);
-	} catch {
-		throw new Error(getReferenceDetectionCopy().translationError());
-	}
 	getProjectSession(project).history.track(getReferenceDetectionCopy().title(), () => {
-		// Conserve le rendu existant; les nouvelles ancres doivent être traduites séparément.
-		for (const { translation, text } of translations) {
-			translation.text = text;
-			translation.isStructuredTranslation = false;
-		}
-		for (const { clip, after } of changes) {
-			clip.text = after;
+		for (const { clip, parts, after } of changes) {
+			clip.setParts(parts);
 			clip.hasBeenVerified = false;
 			if (clip.alignmentMetadata)
 				clip.alignmentMetadata = { ...clip.alignmentMetadata, matchedText: after };

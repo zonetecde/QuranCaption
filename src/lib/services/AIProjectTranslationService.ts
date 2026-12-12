@@ -20,11 +20,11 @@ import {
 } from '$lib/classes/Translation.svelte';
 import MinimalQuranProvider from '$lib/services/MinimalQuranProvider';
 import {
-	getStructuredTranslationDraft,
 	isCompleteQuranOnlySubtitle,
-	serializeStructuredTranslation,
-	type StructuredTranslationAnchor
-} from '$lib/services/StructuredTranslationService';
+	referenceKey,
+	type QuranPart,
+	type CitationPart
+} from '$lib/core/speechParts';
 import { WbwTranslationService } from '$lib/services/WbwTranslationService';
 import type { AIReasoningEffort } from '$lib/services/AIReasoning';
 
@@ -62,12 +62,6 @@ export type AIProjectTranslationAnchorPayload = {
 	t?: string;
 };
 
-export type AIProjectTranslationItemPayload = {
-	i: number;
-	f: string[];
-	a: AIProjectTranslationAnchorPayload[];
-};
-
 export type AIProjectTranslationBatch = {
 	batchId: string;
 	candidates: AIProjectTranslationCandidate[];
@@ -93,7 +87,7 @@ export type AIProjectTranslationBatchResponse = {
 };
 
 type AIProjectTranslationQuranExpectation = {
-	anchor: StructuredTranslationAnchor;
+	anchor: QuranPart;
 	unitCount: number;
 	locked: boolean;
 	fullVerse: boolean;
@@ -103,8 +97,8 @@ type AIProjectTranslationQuranExpectation = {
 export type AIProjectTranslationCandidate = {
 	subtitle: SpeechClip;
 	translation: VerseTranslation;
-	payload: AIProjectTranslationItemPayload;
-	citationIds: string[];
+	anchors: AIProjectTranslationAnchorPayload[];
+	textIds: string[];
 	quranExpectations: AIProjectTranslationQuranExpectation[];
 	wordCount: number;
 	snapshot: string;
@@ -112,8 +106,7 @@ export type AIProjectTranslationCandidate = {
 
 export type AIProjectTranslationSuccess = {
 	candidate: AIProjectTranslationCandidate;
-	freeTexts: string[];
-	citations: Record<string, string>;
+	partTexts: Record<string, string>;
 	quranRanges: Record<string, { startUnitIndex: number; endUnitIndex: number }>;
 	reviewReason?: string;
 };
@@ -153,9 +146,10 @@ function countWords(text: string): number {
  * @returns {number} Nombre de mots pris en compte pour le découpage.
  */
 function getTranslationBatchWordCount(subtitle: SpeechClip): number {
-	const draft = getStructuredTranslationDraft(subtitle.text, '');
 	return countWords(
-		[...draft.sourceFreeTexts, ...draft.anchors.map((anchor) => anchor.sourceValue)].join(' ')
+		subtitle.parts
+			.map((part) => (part.type === 'quran' ? referenceKey(part.reference) : part.text))
+			.join(' ')
 	);
 }
 
@@ -192,7 +186,7 @@ export function getEligibleAIProjectTranslationSubtitles(
 ): SpeechClip[] {
 	return speechClips(project)
 		.filter((subtitle) => {
-			if (isCompleteQuranOnlySubtitle(subtitle.text)) return false;
+			if (isCompleteQuranOnlySubtitle(subtitle.parts)) return false;
 			const translation = subtitle.translations[edition.name] as VerseTranslation | undefined;
 			return Boolean(translation && shouldTranslate(translation, options));
 		})
@@ -218,27 +212,29 @@ function buildContextItem(
 	candidate?: AIProjectTranslationCandidate
 ): AIProjectTranslationInputItem {
 	const translation = subtitle.translations[edition.name] as VerseTranslation | undefined;
-	const draft = getStructuredTranslationDraft(subtitle.text, '');
-	const anchors =
-		candidate?.payload.a ??
-		draft.anchors.map((anchor) => ({
-			i: anchor.id,
-			k: anchor.type === 'quran' ? ('q' as const) : ('c' as const),
+	// Les indices compacts n'existent que dans la requête. Chaque réponse retrouve les identités capturées dans le candidat.
+	let slot = 0;
+	let anchorIndex = 0;
+	const parts: AIProjectTranslationInputItem['parts'] = subtitle.parts.map((part) => {
+		if (part.type === 'text') return { k: 't', i: slot++, s: part.text };
+		const i = part.type + '-' + anchorIndex;
+		const payload = candidate?.anchors[anchorIndex];
+		anchorIndex++;
+		if (payload) return { ...payload, i };
+		if (part.type === 'citation') return { k: 'c', i, s: part.text };
+		const { surah, verse, startWord, endWord } = part.reference;
+		return {
+			i,
+			k: 'q',
 			s:
-				anchor.type === 'quran'
-					? (MinimalQuranProvider.getVerseSlice(
-							anchor.quranReference!.surah,
-							anchor.quranReference!.verse,
-							Math.max(0, (anchor.quranReference!.startWord ?? 1) - 1),
-							(anchor.quranReference!.endWord ?? Number.MAX_SAFE_INTEGER) - 1
-						) ?? anchor.sourceValue)
-					: anchor.sourceValue
-		}));
-	const parts: AIProjectTranslationInputItem['parts'] = [];
-	for (let slot = 0; slot < draft.sourceFreeTexts.length; slot += 1) {
-		parts.push({ k: 't', i: slot, s: draft.sourceFreeTexts[slot] });
-		if (anchors[slot]) parts.push(anchors[slot]);
-	}
+				MinimalQuranProvider.getVerseSlice(
+					surah,
+					verse,
+					(startWord ?? 1) - 1,
+					(endWord ?? Number.MAX_SAFE_INTEGER) - 1
+				) ?? referenceKey(part.reference)
+		};
+	});
 	return {
 		i: index,
 		editable: Boolean(candidate),
@@ -264,22 +260,26 @@ function buildContextItem(
 /**
  * Retourne les réglages Quran persistants d'une ancre sans modifier l'état.
  * @param {VerseTranslation} translation Traduction du sous-titre.
- * @param {StructuredTranslationAnchor} anchor Ancre Quran.
+ * @param {QuranPart} anchor Ancre Quran.
  * @param {number} unitCount Nombre d'unités de la traduction Quran.
  * @returns {QuranTranslationSegment} Réglages normalisés.
  */
 function getQuranSettings(
 	translation: VerseTranslation,
-	anchor: StructuredTranslationAnchor,
+	anchor: QuranPart,
 	unitCount: number
 ): QuranTranslationSegment {
-	return translation.getQuranSegment(anchor.id, anchor.sourceValue, Math.max(0, unitCount - 1));
+	return translation.getQuranSegment(
+		anchor.id,
+		referenceKey(anchor.reference),
+		Math.max(0, unitCount - 1)
+	);
 }
 
 /**
  * Construit le payload d'une ancre Quran ou citation.
  * @param {Project} project Projet de discours.
- * @param {StructuredTranslationAnchor} anchor Ancre source.
+ * @param {QuranPart | CitationPart} anchor Ancre source.
  * @param {VerseTranslation} translation Traduction existante.
  * @param {Edition} edition Langue cible.
  * @param {AIProjectTranslationOptions} options Options du workflow.
@@ -287,7 +287,7 @@ function getQuranSettings(
  */
 async function buildAnchorPayload(
 	project: Project,
-	anchor: StructuredTranslationAnchor,
+	anchor: QuranPart | CitationPart,
 	translation: VerseTranslation,
 	edition: Edition,
 	options: AIProjectTranslationOptions
@@ -300,12 +300,12 @@ async function buildAnchorPayload(
 			payload: {
 				i: anchor.id,
 				k: 'c',
-				s: anchor.sourceValue
+				s: anchor.text
 			}
 		};
 	}
 
-	const reference = anchor.quranReference!;
+	const reference = anchor.reference;
 	const verseKey = `${reference.surah}:${reference.verse}`;
 	const original =
 		project.content.projectTranslation.versesTranslations[edition.name]?.[verseKey] ?? '';
@@ -341,7 +341,7 @@ async function buildAnchorPayload(
 		payload: {
 			i: anchor.id,
 			k: 'q',
-			s: anchor.sourceValue,
+			s: referenceKey(reference),
 			r: verseKey,
 			f: fullVerse,
 			l: locked,
@@ -351,7 +351,7 @@ async function buildAnchorPayload(
 			...(locked
 				? {
 						t:
-							settings.isBruteForce && !options.overwriteManualQuran
+							settings.isBruteForce && (!options.overwriteManualQuran || units.length === 0)
 								? settings.manualText
 								: sliceTranslationTrimUnits(
 										original,
@@ -366,7 +366,7 @@ async function buildAnchorPayload(
 			unitCount: units.length,
 			locked,
 			fullVerse,
-			resetToFullVerse: fullVerse && options.overwriteManualQuran
+			resetToFullVerse: fullVerse && options.overwriteManualQuran && units.length > 0
 		}
 	};
 }
@@ -387,22 +387,16 @@ async function buildCandidate(
 ): Promise<AIProjectTranslationCandidate> {
 	const translation = subtitle.translations[edition.name] as VerseTranslation;
 	const snapshot = JSON.stringify([
-		subtitle.text,
+		subtitle.parts,
 		subtitle.startTime,
 		subtitle.endTime,
 		translation
 	]);
-	const draft = getStructuredTranslationDraft(subtitle.text, translation.text);
 	const builtAnchors = await Promise.all(
-		draft.anchors.map((anchor) =>
-			buildAnchorPayload(project, anchor, translation, edition, options)
-		)
+		subtitle.parts
+			.filter((part) => part.type !== 'text')
+			.map((anchor) => buildAnchorPayload(project, anchor, translation, edition, options))
 	);
-	const payload: AIProjectTranslationItemPayload = {
-		i: subtitle.id,
-		f: draft.sourceFreeTexts,
-		a: builtAnchors.map((entry) => entry.payload)
-	};
 	const quranExpectations = builtAnchors.flatMap((entry) =>
 		entry.expectation ? [entry.expectation] : []
 	);
@@ -410,10 +404,8 @@ async function buildCandidate(
 		subtitle,
 		translation,
 		snapshot,
-		payload,
-		citationIds: draft.anchors
-			.filter((anchor) => anchor.type === 'citation')
-			.map((anchor) => anchor.id),
+		anchors: builtAnchors.map(({ payload }) => payload),
+		textIds: subtitle.parts.filter((part) => part.type === 'text').map((part) => part.id),
 		quranExpectations,
 		wordCount: getTranslationBatchWordCount(subtitle)
 	};
@@ -438,7 +430,12 @@ export async function buildAIProjectTranslationBatches(
 	const limits = getAiBatchLimits(providerSettings, true);
 	await Promise.all([
 		MinimalQuranProvider.prefetch(),
-		project.content.projectTranslation.prepareSpeechReferences(project, [edition], task)
+		project.content.projectTranslation.prepareSpeechReferences(
+			project,
+			[edition],
+			task,
+			options.overwriteManualQuran
+		)
 	]);
 	const subtitles = getEligibleAIProjectTranslationSubtitles(project, edition, options);
 	const candidates = await Promise.all(
@@ -539,7 +536,7 @@ export async function buildAIProjectTranslationBatches(
 }
 
 /**
- * Vérifie qu'un texte généré ne peut pas créer de nouveaux marqueurs.
+ * Écarte les délimiteurs réservés du protocole de génération.
  * @param {unknown} value Valeur brute.
  * @returns {value is string} `true` pour une chaîne sûre.
  */
@@ -601,8 +598,7 @@ export function validateAIProjectTranslationBatch(
 		) {
 			validItems.push({
 				candidate,
-				freeTexts: [],
-				citations: {},
+				partTexts: {},
 				quranRanges: {},
 				reviewReason: issue.trim()
 			});
@@ -612,14 +608,21 @@ export function validateAIProjectTranslationBatch(
 		const freeTexts = item.f;
 		if (
 			!Array.isArray(freeTexts) ||
-			freeTexts.length !== candidate.payload.a.length + 1 ||
+			freeTexts.length !== candidate.textIds.length ||
 			!freeTexts.every(isSafeGeneratedText)
 		) {
 			errors.push(copy.invalidFreeTexts({ id }));
 			continue;
 		}
 
-		const citationValues = item.c ?? (candidate.citationIds.length === 0 ? [] : null);
+		const anchorIds = new Map(
+			candidate.anchors.map((anchor, index) => [
+				(anchor.k === 'c' ? 'citation-' : 'quran-') + index,
+				anchor.i
+			])
+		);
+		const citationCount = candidate.anchors.filter((anchor) => anchor.k === 'c').length;
+		const citationValues = item.c ?? (citationCount === 0 ? [] : null);
 		if (!Array.isArray(citationValues)) {
 			errors.push(copy.invalidCitation({ id }));
 			continue;
@@ -632,10 +635,13 @@ export function validateAIProjectTranslationBatch(
 				break;
 			}
 			const record = value as Record<string, unknown>;
-			const citationId = typeof record.i === 'string' ? record.i : '';
+			const citationId =
+				typeof record.i === 'string' && record.i.startsWith('citation-')
+					? anchorIds.get(record.i)
+					: undefined;
 			const text = record.t;
 			if (
-				!candidate.citationIds.includes(citationId) ||
+				!citationId ||
 				citations[citationId] !== undefined ||
 				!isSafeGeneratedText(text) ||
 				text.trim().length === 0
@@ -645,7 +651,7 @@ export function validateAIProjectTranslationBatch(
 			}
 			citations[citationId] = text.trim();
 		}
-		if (invalid || Object.keys(citations).length !== candidate.citationIds.length) {
+		if (invalid || Object.keys(citations).length !== citationCount) {
 			errors.push(copy.citationMismatch({ id }));
 			continue;
 		}
@@ -659,8 +665,7 @@ export function validateAIProjectTranslationBatch(
 		) {
 			validItems.push({
 				candidate,
-				freeTexts: [],
-				citations: {},
+				partTexts: {},
 				quranRanges: {},
 				reviewReason: get(LL).translations.aiTranslationUnclearOutput()
 			});
@@ -680,11 +685,12 @@ export function validateAIProjectTranslationBatch(
 				break;
 			}
 			const record = value as Record<string, unknown>;
-			const anchorId = typeof record.i === 'string' ? record.i : '';
+			const anchorId = typeof record.i === 'string' ? anchorIds.get(record.i) : undefined;
 			const expectation = expectedRanges.find((entry) => entry.anchor.id === anchorId);
 			const start = Number(record.s);
 			const end = Number(record.e);
 			if (
+				!anchorId ||
 				!expectation ||
 				quranRanges[anchorId] !== undefined ||
 				!Number.isInteger(start) ||
@@ -705,8 +711,10 @@ export function validateAIProjectTranslationBatch(
 
 		validItems.push({
 			candidate,
-			freeTexts: freeTexts as string[],
-			citations,
+			partTexts: {
+				...Object.fromEntries(candidate.textIds.map((id, i) => [id, freeTexts[i]])),
+				...citations
+			},
 			quranRanges,
 			...(issue.trim() ? { reviewReason: issue.trim() } : {})
 		});
@@ -734,46 +742,61 @@ export function resolveAIProjectTranslationSuccessContext(
 	success: AIProjectTranslationSuccess
 ): string {
 	if (success.reviewReason) return '';
-	const draft = getStructuredTranslationDraft(
-		success.candidate.subtitle.text,
-		success.candidate.translation.text
+	const draft = success.candidate.translation.clone();
+	updateTranslatedParts(draft, success);
+	return project.content.projectTranslation.resolveStructuredTranslationText(
+		edition,
+		success.candidate.subtitle,
+		draft
 	);
-	let resolved = '';
-	for (let index = 0; index < draft.anchors.length; index += 1) {
-		const anchor = draft.anchors[index];
-		resolved += success.freeTexts[index] ?? '';
-		if (anchor.type === 'citation') {
-			resolved += success.citations[anchor.id] ?? '';
-			continue;
-		}
-		const reference = anchor.quranReference;
-		if (!reference) continue;
-		const verseKey = `${reference.surah}:${reference.verse}`;
-		const original =
-			project.content.projectTranslation.versesTranslations[edition.name]?.[verseKey] ?? '';
-		const units = getTranslationTrimUnits(original);
-		const range = success.quranRanges[anchor.id];
-		const expectation = success.candidate.quranExpectations.find(
-			(entry) => entry.anchor.id === anchor.id
-		);
-		const existing = success.candidate.translation.getQuranSegment(
-			anchor.id,
-			anchor.sourceValue,
-			Math.max(0, units.length - 1)
-		);
-		if (!range && existing.isBruteForce && !expectation?.resetToFullVerse) {
-			resolved += existing.manualText;
-			continue;
-		}
-		resolved += sliceTranslationTrimUnits(
-			original,
-			expectation?.resetToFullVerse ? 0 : (range?.startUnitIndex ?? existing.startUnitIndex),
-			expectation?.resetToFullVerse
-				? Math.max(0, units.length - 1)
-				: (range?.endUnitIndex ?? existing.endUnitIndex)
-		);
+}
+
+/**
+ * Applique la même projection à l'aperçu et au résultat confirmé. Seules les
+ * portions dont les mots changent doivent perdre leurs indices de style ou de calage.
+ * @param {VerseTranslation} translation Copie de prévisualisation ou traduction du montage.
+ * @param {AIProjectTranslationSuccess} success Réponse reliée aux identifiants d'origine.
+ * @returns {void}
+ */
+function updateTranslatedParts(
+	translation: VerseTranslation,
+	success: AIProjectTranslationSuccess
+): void {
+	translation.isStructuredTranslation = true;
+	translation.isBruteForce = true;
+	for (const [id, text] of Object.entries(success.partTexts)) {
+		if (translation.partTexts[id] === text) continue;
+		translation.partTexts[id] = text;
+		delete translation.partStyles[id];
+		delete translation.partWbwRanges[id];
 	}
-	return resolved + (success.freeTexts[draft.anchors.length] ?? '');
+	for (const expectation of success.candidate.quranExpectations) {
+		const { id, reference } = expectation.anchor;
+		if (expectation.resetToFullVerse) {
+			if (translation.quranSegments[id]) {
+				delete translation.quranSegments[id];
+				delete translation.partStyles[id];
+				delete translation.partWbwRanges[id];
+			}
+			continue;
+		}
+		const range = success.quranRanges[id];
+		if (!range) continue;
+		const settings = translation.getOrCreateQuranSegment(
+			id,
+			referenceKey(reference),
+			Math.max(0, expectation.unitCount - 1)
+		);
+		if (
+			settings.startUnitIndex !== range.startUnitIndex ||
+			settings.endUnitIndex !== range.endUnitIndex ||
+			settings.isBruteForce
+		) {
+			delete translation.partStyles[id];
+			delete translation.partWbwRanges[id];
+		}
+		Object.assign(settings, range, { isBruteForce: false, manualText: '' });
+	}
 }
 
 /**
@@ -791,25 +814,20 @@ function resetFullVerseQuranTranslations(
 	for (const subtitle of speechClips(project)) {
 		if (excluded.has(subtitle)) continue;
 		const translation = subtitle.translations[edition.name] as VerseTranslation | undefined;
-		if (!translation?.isStructuredTranslation) continue;
-		const draft = getStructuredTranslationDraft(subtitle.text, translation.text);
-		const fullVerseAnchorIds = new Set(
-			draft.anchors
-				.filter(
-					(anchor) =>
-						anchor.type === 'quran' &&
-						anchor.quranReference?.startWord === null &&
-						anchor.quranReference?.endWord === null
-				)
-				.map((anchor) => anchor.id)
-		);
-		if (fullVerseAnchorIds.size === 0) continue;
-		translation.quranSegments = Object.fromEntries(
-			Object.entries(translation.quranSegments).filter(([id]) => !fullVerseAnchorIds.has(id))
-		);
-		if (isCompleteQuranOnlySubtitle(subtitle.text)) {
-			translation.status = 'completed by default';
-		}
+		if (!translation) continue;
+		if (!isCompleteQuranOnlySubtitle(subtitle.parts)) continue;
+		const part = subtitle.parts.find((part) => part.type === 'quran')!;
+		if (
+			!translation.quranSegments[part.id] ||
+			!project.content.projectTranslation.versesTranslations[edition.name]?.[
+				referenceKey(part.reference)
+			]
+		)
+			continue;
+		delete translation.quranSegments[part.id];
+		delete translation.partStyles[part.id];
+		delete translation.partWbwRanges[part.id];
+		translation.status = 'completed by default';
 	}
 }
 
@@ -843,7 +861,7 @@ export function applyAIProjectTranslationResults(
 				candidate.subtitle.translations[edition.name] !== candidate.translation ||
 				candidate.snapshot !==
 					JSON.stringify([
-						candidate.subtitle.text,
+						candidate.subtitle.parts,
 						candidate.subtitle.startTime,
 						candidate.subtitle.endTime,
 						candidate.translation
@@ -866,36 +884,12 @@ export function applyAIProjectTranslationResults(
 		for (const candidate of failures) candidate.translation.status = 'ai error';
 		for (const success of successes) {
 			const { candidate } = success;
-			if (success.reviewReason && !success.freeTexts.length) {
+			if (success.reviewReason && !Object.keys(success.partTexts).length) {
 				candidate.translation.status = 'to review';
 				candidate.translation.reviewReason = success.reviewReason;
 				continue;
 			}
-			const draft = getStructuredTranslationDraft(
-				candidate.subtitle.text,
-				candidate.translation.text
-			);
-			draft.freeTexts = [...success.freeTexts];
-			for (const anchor of draft.anchors) {
-				if (anchor.type === 'citation') anchor.value = success.citations[anchor.id] ?? anchor.value;
-			}
-			candidate.translation.setTextAndClearInlineStyles(serializeStructuredTranslation(draft));
-			candidate.translation.isStructuredTranslation = true;
-			candidate.translation.isBruteForce = true;
-
-			for (const expectation of candidate.quranExpectations) {
-				const range = success.quranRanges[expectation.anchor.id];
-				if (!range) continue;
-				const settings = candidate.translation.getOrCreateQuranSegment(
-					expectation.anchor.id,
-					expectation.anchor.sourceValue,
-					Math.max(0, expectation.unitCount - 1)
-				);
-				settings.startUnitIndex = range.startUnitIndex;
-				settings.endUnitIndex = range.endUnitIndex;
-				settings.isBruteForce = false;
-				settings.manualText = '';
-			}
+			updateTranslatedParts(candidate.translation, success);
 			candidate.translation.status = success.reviewReason ? 'to review' : 'ai translated';
 			candidate.translation.reviewReason = success.reviewReason ?? '';
 		}

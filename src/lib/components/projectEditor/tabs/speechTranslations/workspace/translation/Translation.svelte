@@ -6,19 +6,14 @@
 		getInlineStyleFlagsForWordIndex,
 		getTranslationTrimUnits,
 		tokenizeTranslationText,
-		toggleTranslationInlineStyleRuns,
 		VerseTranslation,
 		type QuranTranslationSegment,
 		type TranslationInlineStyleFlags
 	} from '$lib/classes/Translation.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
-	import {
-		getStructuredTranslationDraft,
-		serializeStructuredTranslation,
-		type StructuredTranslationAnchor,
-		type StructuredTranslationDraft
-	} from '$lib/services/StructuredTranslationService';
+	import { type QuranPart, referenceKey } from '$lib/core/speechParts';
+	import { translatedParts, toggleSpeechInlineStyles } from '$lib/render/transcriptReferences';
 	import { getProjectSession } from '$lib/editor/projectSession';
 	import { onDestroy } from 'svelte';
 	import {
@@ -51,7 +46,10 @@
 	const translationsEditorState = $derived(() => project.projectEditorState.translationsEditor);
 	const translation = $derived(() => subtitle.getTranslation(edition) as VerseTranslation);
 	const direction = $derived(() => (edition.direction === 'rtl' ? 'rtl' : 'ltr'));
-	const draft = $derived(() => getStructuredTranslationDraft(subtitle.text, translation().text));
+	const rendered = $derived(
+		translatedParts(project.content.projectTranslation, subtitle, edition.name, translation())
+	);
+	const hasAnchors = $derived(subtitle.parts.some((part) => part.type !== 'text'));
 	const resolvedText = $derived(() =>
 		project.content.projectTranslation.resolveStructuredTranslationText(
 			edition,
@@ -62,7 +60,7 @@
 
 	const requestedQuranWbwRanges = new Set<string>();
 	let quranWbwWordsByKey = $state<Record<string, string[]>>({});
-	let visibleOptionalFreeTextIndexes = $state<number[]>([]);
+	let optionalIds = $state<string[]>([]);
 	let expandedFullVerseAnchorIds = $state<string[]>([]);
 
 	let quranDragAnchorId = $state<string | null>(null);
@@ -83,55 +81,12 @@
 	}
 
 	/**
-	 * Indique si une zone libre est utile ou a été explicitement ouverte.
-	 * @param {number} index Index de la zone libre.
-	 * @returns {boolean} `true` lorsque le champ doit être affiché.
+	 * @param {string} id Identité de la zone facultative.
+	 * @returns {void} Efface la traduction locale sans toucher aux autres plages.
 	 */
-	function shouldShowFreeText(index: number): boolean {
-		if (draft().anchors.length === 0) return true;
-		return (
-			Boolean(draft().sourceFreeTexts[index]?.trim()) ||
-			Boolean(draft().freeTexts[index]?.trim()) ||
-			visibleOptionalFreeTextIndexes.includes(index)
-		);
-	}
-
-	/**
-	 * Affiche une zone libre optionnelle sans modifier la traduction.
-	 * @param {number} index Index de la zone libre.
-	 * @returns {void}
-	 */
-	function showOptionalFreeText(index: number): void {
-		if (visibleOptionalFreeTextIndexes.includes(index)) return;
-		visibleOptionalFreeTextIndexes = [...visibleOptionalFreeTextIndexes, index];
-	}
-
-	/**
-	 * Indique si une zone libre ne correspond à aucun texte source obligatoire.
-	 * @param {number} index Index de la zone libre.
-	 * @returns {boolean} `true` lorsque la zone peut être retirée.
-	 */
-	function isOptionalFreeText(index: number): boolean {
-		return draft().anchors.length > 0 && !draft().sourceFreeTexts[index]?.trim();
-	}
-
-	/**
-	 * Vide et masque une zone libre ajoutée manuellement.
-	 * @param {number} index Index de la zone libre.
-	 * @returns {void}
-	 */
-	function removeOptionalFreeText(index: number): void {
-		if (!isOptionalFreeText(index)) return;
-		if (draft().freeTexts[index]) {
-			history.track('remove optional translation text', () => {
-				const nextDraft = getStructuredTranslationDraft(subtitle.text, translation().text);
-				nextDraft.freeTexts[index] = '';
-				saveDraft(nextDraft);
-			});
-		}
-		visibleOptionalFreeTextIndexes = visibleOptionalFreeTextIndexes.filter(
-			(visibleIndex) => visibleIndex !== index
-		);
+	function removeOptionalFreeText(id: string): void {
+		if (translation().partTexts[id]) updateText(id, '');
+		optionalIds = optionalIds.filter((visible) => visible !== id);
 	}
 
 	/**
@@ -164,51 +119,33 @@
 		});
 	}
 
+	/** @param {string} id Portion modifiée. @returns {void} Invalide seulement ses plages de mots. */
+	function clearRanges(id: string): void {
+		delete translation().partStyles[id];
+		delete translation().partWbwRanges[id];
+	}
+
 	/**
-	 * Sauvegarde un brouillon segmenté et marque la traduction comme relue.
-	 * @param {StructuredTranslationDraft} nextDraft Brouillon modifié.
+	 * @param {string} id Zone libre ou citation sélectionnée.
+	 * @param {string} value Texte littéral de la traduction.
 	 * @returns {void}
 	 */
-	function saveDraft(nextDraft: StructuredTranslationDraft): void {
+	function updateText(id: string, value: string): void {
 		history.track('edit structured translation', () => {
-			translation().setTextAndClearInlineStyles(serializeStructuredTranslation(nextDraft));
-			translation().clearWbwRanges();
+			translation().partTexts[id] = value;
+			clearRanges(id);
 			translation().updateStatus('reviewed', edition, project);
 			globalState.updateVideoPreviewUI();
 		});
 	}
 
 	/**
-	 * Met à jour une zone de texte libre.
-	 * @param {number} index Index de la zone.
-	 * @param {string} value Nouveau texte.
-	 * @returns {void}
-	 */
-	function updateFreeText(index: number, value: string): void {
-		const nextDraft = getStructuredTranslationDraft(subtitle.text, translation().text);
-		nextDraft.freeTexts[index] = value;
-		saveDraft(nextDraft);
-	}
-
-	/**
-	 * Met à jour la traduction d'une citation protégée.
-	 * @param {number} index Index de l'ancre.
-	 * @param {string} value Texte traduit de la citation.
-	 * @returns {void}
-	 */
-	function updateCitation(index: number, value: string): void {
-		const nextDraft = getStructuredTranslationDraft(subtitle.text, translation().text);
-		nextDraft.anchors[index].value = value;
-		saveDraft(nextDraft);
-	}
-
-	/**
 	 * Retourne la traduction complète de l'édition pour une ancre Quran.
-	 * @param {StructuredTranslationAnchor} anchor Ancre Quran.
+	 * @param {QuranPart} anchor Ancre Quran.
 	 * @returns {string} Traduction complète du verset.
 	 */
-	function getQuranOriginal(anchor: StructuredTranslationAnchor): string {
-		const reference = anchor.quranReference;
+	function getQuranOriginal(anchor: QuranPart): string {
+		const reference = anchor.reference;
 		if (!reference) return '';
 		return (
 			project.content.projectTranslation.versesTranslations[edition.name]?.[
@@ -227,29 +164,29 @@
 
 	/**
 	 * Construit la clé de cache WBW d'une ancre Quran partielle.
-	 * @param {StructuredTranslationAnchor} anchor Ancre Quran concernée.
+	 * @param {QuranPart} anchor Ancre Quran concernée.
 	 * @returns {string} Clé stable pour la plage et la langue.
 	 */
-	function getQuranWbwKey(anchor: StructuredTranslationAnchor): string {
-		return `${anchor.id}:${anchor.sourceValue}:${getQuranWbwLanguageCode()}`;
+	function getQuranWbwKey(anchor: QuranPart): string {
+		return `${anchor.id}:${referenceKey(anchor.reference)}:${getQuranWbwLanguageCode()}`;
 	}
 
 	/**
 	 * Retourne les mots WBW déjà chargés pour une ancre Quran.
-	 * @param {StructuredTranslationAnchor} anchor Ancre Quran concernée.
+	 * @param {QuranPart} anchor Ancre Quran concernée.
 	 * @returns {string[]} Traductions mot à mot de la plage citée.
 	 */
-	function getQuranWbwWords(anchor: StructuredTranslationAnchor): string[] {
+	function getQuranWbwWords(anchor: QuranPart): string[] {
 		return quranWbwWordsByKey[getQuranWbwKey(anchor)] ?? [];
 	}
 
 	/**
 	 * Charge les traductions mot à mot de la plage Quran réellement citée.
-	 * @param {StructuredTranslationAnchor} anchor Ancre Quran partielle.
+	 * @param {QuranPart} anchor Ancre Quran partielle.
 	 * @returns {void}
 	 */
-	function ensureQuranWbwWords(anchor: StructuredTranslationAnchor): void {
-		const reference = anchor.quranReference;
+	function ensureQuranWbwWords(anchor: QuranPart): void {
+		const reference = anchor.reference;
 		if (!reference || reference.startWord === null || reference.endWord === null) {
 			return;
 		}
@@ -276,39 +213,39 @@
 
 	/**
 	 * Retourne les réglages persistants d'une ancre Quran.
-	 * @param {StructuredTranslationAnchor} anchor Ancre concernée.
+	 * @param {QuranPart} anchor Ancre concernée.
 	 * @returns {QuranTranslationSegment} Réglages de sélection ou de traduction manuelle.
 	 */
-	function getQuranSettings(anchor: StructuredTranslationAnchor): QuranTranslationSegment {
+	function getQuranSettings(anchor: QuranPart): QuranTranslationSegment {
 		const units = getTranslationTrimUnits(getQuranOriginal(anchor));
 		return translation().getQuranSegment(
 			anchor.id,
-			anchor.sourceValue,
+			referenceKey(anchor.reference),
 			Math.max(0, units.length - 1)
 		);
 	}
 
 	/**
 	 * Retourne les réglages persistants d'une ancre Quran pour une mutation utilisateur.
-	 * @param {StructuredTranslationAnchor} anchor Ancre concernée.
+	 * @param {QuranPart} anchor Ancre concernée.
 	 * @returns {QuranTranslationSegment} Réglages persistants de l'occurrence.
 	 */
-	function getMutableQuranSettings(anchor: StructuredTranslationAnchor): QuranTranslationSegment {
+	function getMutableQuranSettings(anchor: QuranPart): QuranTranslationSegment {
 		const units = getTranslationTrimUnits(getQuranOriginal(anchor));
 		// Hors ligne, conserver la plage enregistrée jusqu'au retour du texte officiel.
 		return translation().getOrCreateQuranSegment(
 			anchor.id,
-			anchor.sourceValue,
+			referenceKey(anchor.reference),
 			units.length ? units.length - 1 : Number.MAX_SAFE_INTEGER
 		);
 	}
 
 	/**
 	 * Retourne le texte Quran actuellement choisi pour une ancre.
-	 * @param {StructuredTranslationAnchor} anchor Ancre Quran.
+	 * @param {QuranPart} anchor Ancre Quran.
 	 * @returns {string} Traduction de l'édition ou remplacement manuel.
 	 */
-	function getSelectedQuranText(anchor: StructuredTranslationAnchor): string {
+	function getSelectedQuranText(anchor: QuranPart): string {
 		return project.content.projectTranslation.resolveSpeechQuranText(
 			edition.name,
 			translation(),
@@ -318,22 +255,17 @@
 
 	/**
 	 * Applique une plage continue à une ancre Quran pendant une sélection souris.
-	 * @param {StructuredTranslationAnchor} anchor Ancre Quran concernée.
+	 * @param {QuranPart} anchor Ancre Quran concernée.
 	 * @param {number} startUnitIndex Index de début.
 	 * @param {number} endUnitIndex Index de fin.
 	 * @returns {void}
 	 */
-	function updateQuranRange(
-		anchor: StructuredTranslationAnchor,
-		startUnitIndex: number,
-		endUnitIndex: number
-	): void {
+	function updateQuranRange(anchor: QuranPart, startUnitIndex: number, endUnitIndex: number): void {
 		const settings = getMutableQuranSettings(anchor);
 		settings.startUnitIndex = Math.min(startUnitIndex, endUnitIndex);
 		settings.endUnitIndex = Math.max(startUnitIndex, endUnitIndex);
 		settings.isBruteForce = false;
-		translation().clearInlineStyles();
-		translation().clearWbwRanges();
+		clearRanges(anchor.id);
 		translation().status = 'reviewed';
 		project.content.projectTranslation.updateProjectPercentage(project, edition);
 		translation().reviewReason = '';
@@ -342,16 +274,12 @@
 
 	/**
 	 * Démarre la sélection par glissement d'une traduction Quran.
-	 * @param {StructuredTranslationAnchor} anchor Ancre Quran concernée.
+	 * @param {QuranPart} anchor Ancre Quran concernée.
 	 * @param {number} unitIndex Index du premier mot.
 	 * @param {PointerEvent} event Événement souris.
 	 * @returns {void}
 	 */
-	function beginQuranRangeDrag(
-		anchor: StructuredTranslationAnchor,
-		unitIndex: number,
-		event: PointerEvent
-	): void {
+	function beginQuranRangeDrag(anchor: QuranPart, unitIndex: number, event: PointerEvent): void {
 		if (!event.isPrimary || event.button !== 0 || quranDragHistoryActive) return;
 		(event.currentTarget as HTMLElement).releasePointerCapture(event.pointerId);
 		event.preventDefault();
@@ -364,11 +292,11 @@
 
 	/**
 	 * Étend la sélection Quran jusqu'au mot survolé.
-	 * @param {StructuredTranslationAnchor} anchor Ancre Quran concernée.
+	 * @param {QuranPart} anchor Ancre Quran concernée.
 	 * @param {number} unitIndex Index actuellement survolé.
 	 * @returns {void}
 	 */
-	function extendQuranRangeDrag(anchor: StructuredTranslationAnchor, unitIndex: number): void {
+	function extendQuranRangeDrag(anchor: QuranPart, unitIndex: number): void {
 		if (quranDragAnchorId !== anchor.id || quranDragStartIndex < 0) return;
 		updateQuranRange(anchor, quranDragStartIndex, unitIndex);
 	}
@@ -387,11 +315,11 @@
 
 	/**
 	 * Sélectionne un seul mot Quran au clavier.
-	 * @param {StructuredTranslationAnchor} anchor Ancre Quran concernée.
+	 * @param {QuranPart} anchor Ancre Quran concernée.
 	 * @param {number} unitIndex Index du mot.
 	 * @returns {void}
 	 */
-	function selectSingleQuranUnit(anchor: StructuredTranslationAnchor, unitIndex: number): void {
+	function selectSingleQuranUnit(anchor: QuranPart, unitIndex: number): void {
 		history.track('select Quran translation range', () => {
 			updateQuranRange(anchor, unitIndex, unitIndex);
 		});
@@ -399,17 +327,16 @@
 
 	/**
 	 * Active ou désactive la traduction manuelle d'une ancre Quran.
-	 * @param {StructuredTranslationAnchor} anchor Ancre concernée.
+	 * @param {QuranPart} anchor Ancre concernée.
 	 * @param {boolean} manual État du mode manuel.
 	 * @returns {void}
 	 */
-	function setQuranManualMode(anchor: StructuredTranslationAnchor, manual: boolean): void {
+	function setQuranManualMode(anchor: QuranPart, manual: boolean): void {
 		history.track('toggle manual Quran translation', () => {
 			const settings = getMutableQuranSettings(anchor);
 			if (manual && !settings.manualText) settings.manualText = getSelectedQuranText(anchor);
 			settings.isBruteForce = manual;
-			translation().clearInlineStyles();
-			translation().clearWbwRanges();
+			clearRanges(anchor.id);
 			translation().updateStatus('to translate', edition, project);
 		});
 		globalState.updateVideoPreviewUI();
@@ -417,16 +344,15 @@
 
 	/**
 	 * Met à jour le remplacement manuel d'une ancre Quran.
-	 * @param {StructuredTranslationAnchor} anchor Ancre concernée.
+	 * @param {QuranPart} anchor Ancre concernée.
 	 * @param {string} value Nouveau texte manuel.
 	 * @returns {void}
 	 */
-	function updateQuranManualText(anchor: StructuredTranslationAnchor, value: string): void {
+	function updateQuranManualText(anchor: QuranPart, value: string): void {
 		history.track('edit structured translation', () => {
 			const settings = getMutableQuranSettings(anchor);
 			settings.manualText = value;
-			translation().clearInlineStyles();
-			translation().clearWbwRanges();
+			clearRanges(anchor.id);
 			translation().updateStatus('reviewed', edition, project);
 			globalState.updateVideoPreviewUI();
 		});
@@ -437,19 +363,20 @@
 	 * @returns {StyledTranslationWord[]} Liste de mots et leurs styles actuels.
 	 */
 	function getStyledWords(): StyledTranslationWord[] {
-		return tokenizeTranslationText(resolvedText())
-			.filter((token) => token.isWord && token.wordIndex !== null)
-			.map((token) => ({
-				text: token.text,
-				wordIndex: token.wordIndex!,
-				flags: getInlineStyleFlagsForWordIndex(
-					translation().inlineStyleRuns ?? [],
-					token.wordIndex!
-				),
-				style: getInlineStyleCss(
-					getInlineStyleFlagsForWordIndex(translation().inlineStyleRuns ?? [], token.wordIndex!)
-				)
-			}));
+		const words: StyledTranslationWord[] = [];
+		for (const part of rendered) {
+			for (const token of tokenizeTranslationText(part.text)) {
+				if (!token.isWord || token.wordIndex === null) continue;
+				const flags = getInlineStyleFlagsForWordIndex(part.inlineStyleRuns ?? [], token.wordIndex);
+				words.push({
+					text: token.text,
+					wordIndex: words.length,
+					flags,
+					style: getInlineStyleCss(flags)
+				});
+			}
+		}
+		return words;
 	}
 
 	/**
@@ -471,21 +398,16 @@
 				? translationsEditorState().inlineStyleGlowColorValue
 				: null
 		};
-		const wordCount = getStyledWords().length;
 		history.track('style translation words', () => {
-			translation().inlineStyleRuns = toggleTranslationInlineStyleRuns(
-				translation().inlineStyleRuns ?? [],
-				wordCount,
-				start,
-				end,
-				flags
-			);
+			toggleSpeechInlineStyles(rendered, start, end, flags, (id, runs) => {
+				translation().partStyles[id] = runs;
+			});
 		});
 		globalState.updateVideoPreviewUI();
 	}
 
 	$effect(() => {
-		for (const anchor of draft().anchors) {
+		for (const anchor of subtitle.parts) {
 			if (anchor.type !== 'quran') continue;
 
 			ensureQuranWbwWords(anchor);
@@ -560,49 +482,49 @@
 		</div>
 	{:else}
 		<div class="mt-4 space-y-3" dir={direction()}>
-			{#each draft().anchors as anchor, anchorIndex (anchor.id)}
-				{#if shouldShowFreeText(anchorIndex)}
-					<div class="relative">
-						<label class="block">
-							<span
-								class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.14em] text-thirdly"
-							>
-								{getFreeTextLabel(anchorIndex, draft().anchors.length)}
-							</span>
-							<textarea
-								value={draft().freeTexts[anchorIndex]}
-								oninput={(event) => updateFreeText(anchorIndex, event.currentTarget.value)}
-								onkeydown={(event) =>
-									handleBlessingShortcut(event, (value) => updateFreeText(anchorIndex, value))}
-								rows="2"
-								class="w-full scroll-my-4 resize-y rounded-lg border border-dashed border-color bg-secondary px-3 py-2 text-sm text-primary"
-								placeholder={$LL.translations.enterTranslationHere()}
-							></textarea>
-						</label>
-						{#if isOptionalFreeText(anchorIndex)}
-							<button
-								type="button"
-								class="absolute right-0 -top-1 rounded p-0.5 text-thirdly opacity-15 transition hover:bg-secondary hover:opacity-70"
-								aria-label={`${$LL.common.remove()} ${getFreeTextLabel(anchorIndex, draft().anchors.length)}`}
-								onclick={() => removeOptionalFreeText(anchorIndex)}
-							>
-								<span class="material-icons text-sm">close</span>
-							</button>
-						{/if}
-					</div>
-				{:else}
-					<button
-						type="button"
-						class="mx-auto flex items-center gap-1 rounded-full px-2 py-1 text-[10px] text-thirdly opacity-30 transition hover:bg-secondary hover:opacity-100"
-						aria-label={`${$LL.translations.add()} ${getFreeTextLabel(anchorIndex, draft().anchors.length)}`}
-						onclick={() => showOptionalFreeText(anchorIndex)}
-					>
-						<span class="material-icons text-sm">add</span>
-						{getFreeTextLabel(anchorIndex, draft().anchors.length)}
-					</button>
-				{/if}
-
-				{#if anchor.type === 'citation'}
+			{#each subtitle.parts as anchor, anchorIndex (anchor.id)}
+				{#if anchor.type === 'text'}
+					{@const optional = hasAnchors && !anchor.text.trim()}
+					{@const label = getFreeTextLabel(anchorIndex, subtitle.parts.length - 1)}
+					{#if !optional || translation().partTexts[anchor.id] || optionalIds.includes(anchor.id)}
+						<div class="relative">
+							<label class="block">
+								<span
+									class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.14em] text-thirdly"
+									>{label}</span
+								>
+								<textarea
+									value={translation().partTexts[anchor.id] ?? ''}
+									oninput={(event) => updateText(anchor.id, event.currentTarget.value)}
+									onkeydown={(event) =>
+										handleBlessingShortcut(event, (value) => updateText(anchor.id, value))}
+									rows={hasAnchors ? 2 : 4}
+									class="w-full scroll-my-4 resize-y rounded-lg border border-dashed border-color bg-secondary px-3 py-2 text-sm text-primary"
+									placeholder={$LL.translations.enterTranslationHere()}
+								></textarea>
+							</label>
+							{#if optional}
+								<button
+									type="button"
+									class="absolute right-0 -top-1 rounded p-0.5 text-thirdly opacity-15 transition hover:bg-secondary hover:opacity-70"
+									aria-label={$LL.common.remove() + ' ' + label}
+									onclick={() => removeOptionalFreeText(anchor.id)}
+								>
+									<span class="material-icons text-sm">close</span>
+								</button>
+							{/if}
+						</div>
+					{:else}
+						<button
+							type="button"
+							class="mx-auto flex items-center gap-1 rounded-full px-2 py-1 text-[10px] text-thirdly opacity-30 transition hover:bg-secondary hover:opacity-100"
+							aria-label={$LL.translations.add() + ' ' + label}
+							onclick={() => (optionalIds = [...optionalIds, anchor.id])}
+						>
+							<span class="material-icons text-sm">add</span>{label}
+						</button>
+					{/if}
+				{:else if anchor.type === 'citation'}
 					<div class="rounded-xl border border-amber-500/35 bg-amber-500/8 p-3" dir={direction()}>
 						<div class="mb-2 flex items-center justify-between gap-3">
 							<div class="flex items-center gap-2">
@@ -613,17 +535,17 @@
 							</div>
 						</div>
 						<textarea
-							value={anchor.value}
-							oninput={(event) => updateCitation(anchorIndex, event.currentTarget.value)}
+							value={translation().partTexts[anchor.id] ?? ''}
+							oninput={(event) => updateText(anchor.id, event.currentTarget.value)}
 							onkeydown={(event) =>
-								handleBlessingShortcut(event, (value) => updateCitation(anchorIndex, value))}
+								handleBlessingShortcut(event, (value) => updateText(anchor.id, value))}
 							rows="3"
 							class="w-full scroll-my-4 resize-y rounded-lg border border-amber-500/25 bg-secondary px-3 py-2 text-sm text-primary"
 							placeholder={$LL.translations.enterTranslationHere()}
 						></textarea>
 					</div>
 				{:else}
-					{@const reference = anchor.quranReference}
+					{@const reference = anchor.reference}
 					{@const quranOriginal = getQuranOriginal(anchor)}
 					{@const units = getTranslationTrimUnits(quranOriginal)}
 					{@const settings = getQuranSettings(anchor)}
@@ -766,49 +688,6 @@
 					</div>
 				{/if}
 			{/each}
-
-			{#if shouldShowFreeText(draft().anchors.length)}
-				<div class="relative">
-					<label class="block">
-						<span
-							class="mb-1 block text-[11px] font-semibold uppercase tracking-[0.14em] text-thirdly"
-						>
-							{getFreeTextLabel(draft().anchors.length, draft().anchors.length)}
-						</span>
-						<textarea
-							value={draft().freeTexts[draft().anchors.length]}
-							oninput={(event) => updateFreeText(draft().anchors.length, event.currentTarget.value)}
-							onkeydown={(event) =>
-								handleBlessingShortcut(event, (value) =>
-									updateFreeText(draft().anchors.length, value)
-								)}
-							rows={draft().anchors.length === 0 ? 4 : 2}
-							class="w-full scroll-my-4 resize-y rounded-lg border border-dashed border-color bg-secondary px-3 py-2 text-sm text-primary"
-							placeholder={$LL.translations.enterTranslationHere()}
-						></textarea>
-					</label>
-					{#if isOptionalFreeText(draft().anchors.length)}
-						<button
-							type="button"
-							class="absolute right-0 -top-1 rounded p-0.5 text-thirdly opacity-15 transition hover:bg-secondary hover:opacity-70"
-							aria-label={`${$LL.common.remove()} ${getFreeTextLabel(draft().anchors.length, draft().anchors.length)}`}
-							onclick={() => removeOptionalFreeText(draft().anchors.length)}
-						>
-							<span class="material-icons text-sm">close</span>
-						</button>
-					{/if}
-				</div>
-			{:else}
-				<button
-					type="button"
-					class="mx-auto flex items-center gap-1 rounded-full px-2 py-1 text-[10px] text-thirdly opacity-30 transition hover:bg-secondary hover:opacity-100"
-					aria-label={`${$LL.translations.add()} ${getFreeTextLabel(draft().anchors.length, draft().anchors.length)}`}
-					onclick={() => showOptionalFreeText(draft().anchors.length)}
-				>
-					<span class="material-icons text-sm">add</span>
-					{getFreeTextLabel(draft().anchors.length, draft().anchors.length)}
-				</button>
-			{/if}
 		</div>
 	{/if}
 </div>

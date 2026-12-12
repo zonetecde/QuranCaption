@@ -1,3 +1,10 @@
+import {
+	textPart,
+	citationPart,
+	quranPart,
+	speechText,
+	type SpeechPart
+} from '$lib/core/speechParts';
 import { describe, expect, it } from 'vitest';
 
 import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
@@ -13,14 +20,14 @@ import {
  *
  * @param {number} id Clip identifier.
  * @param {number} startTime Clip start in milliseconds.
- * @param {string} text Stored subtitle text.
+ * @param {string|SpeechPart[]} text Stored subtitle text.
  * @param {Array<{word: string; start: number; end: number}>} words Relative timings.
  * @returns {SpeechClip} Test subtitle clip.
  */
 function createClip(
 	id: number,
 	startTime: number,
-	text: string,
+	text: string | SpeechPart[],
 	words: Array<{ word: string; start: number; end: number }>
 ): SpeechClip {
 	const clip = new SpeechClip(startTime, startTime + 4000, text, {}, true, null, {
@@ -35,25 +42,38 @@ function createClip(
 
 describe('TranscriptBandService', () => {
 	it('shows selectable words from manual subtitles without word timestamps', async () => {
-		const clip = createClip(5, 1000, 'manual {{quoted words}}', []);
+		const clip = createClip(5, 1000, [textPart('manual'), citationPart('quoted words')], []);
 		clip.alignmentMetadata = null;
 		const words = await buildTranscriptBandWords([clip]);
 
 		expect(words.map((word) => word.text)).toEqual(['manual', 'quoted', 'words']);
 		expect(words.map((word) => word.kind)).toEqual(['plain', 'citation', 'citation']);
 		expect(getTranscriptBandClipRange(words, 5)).toEqual({ startIndex: 0, endIndex: 2 });
-		expect(createTranscriptBandSelection(words, 0, 2)?.text).toBe('manual {{quoted words}}');
+		expect(createTranscriptBandSelection(words, 0, 2)?.text).toBe('manual quoted words');
 		expect(clip.alignmentMetadata).toBeNull();
+		const copy = createTranscriptBandSelection(words, 0, 2);
+		expect(copy.parts[1].type).toBe('citation');
+		expect(copy.parts[1].id).not.toBe(clip.parts[1].id);
+		expect(createTranscriptBandSelection(words, 0, 2, clip.id).parts[1].id).toBe(clip.parts[1].id);
 	});
 
 	it('flattens aligned words and preserves Quran and citation portions', async () => {
 		const words = await buildTranscriptBandWords([
-			createClip(10, 1000, 'before {{2:255:1-2}} {{a quote}}', [
-				{ word: 'before', start: 0, end: 0.4 },
-				{ word: 'quran-1', start: 0.5, end: 0.9 },
-				{ word: 'quran-2', start: 1, end: 1.4 },
-				{ word: 'quote', start: 1.5, end: 1.9 }
-			]),
+			createClip(
+				10,
+				1000,
+				[
+					textPart('before'),
+					quranPart({ surah: 2, verse: 255, startWord: 1, endWord: 2 }),
+					citationPart('a quote')
+				],
+				[
+					{ word: 'before', start: 0, end: 0.4 },
+					{ word: 'quran-1', start: 0.5, end: 0.9 },
+					{ word: 'quran-2', start: 1, end: 1.4 },
+					{ word: 'quote', start: 1.5, end: 1.9 }
+				]
+			),
 			createClip(20, 6000, 'after', [{ word: 'after', start: 0, end: 0.4 }])
 		]);
 
@@ -74,34 +94,55 @@ describe('TranscriptBandService', () => {
 		});
 	});
 
-	it('serializes selected ranges without losing structural markers', async () => {
+	it('serializes selected ranges without losing typed references', async () => {
 		const words = await buildTranscriptBandWords([
-			createClip(10, 1000, 'before {{2:255:1-2}} {{a quote}}', [
-				{ word: 'before', start: 0, end: 0.4 },
-				{ word: 'quran-1', start: 0.5, end: 0.9 },
-				{ word: 'quran-2', start: 1, end: 1.4 },
-				{ word: 'quote', start: 1.5, end: 1.9 }
-			])
+			createClip(
+				10,
+				1000,
+				[
+					textPart('before'),
+					quranPart({ surah: 2, verse: 255, startWord: 1, endWord: 2 }),
+					citationPart('a quote')
+				],
+				[
+					{ word: 'before', start: 0, end: 0.4 },
+					{ word: 'quran-1', start: 0.5, end: 0.9 },
+					{ word: 'quran-2', start: 1, end: 1.4 },
+					{ word: 'quote', start: 1.5, end: 1.9 }
+				]
+			)
 		]);
 
-		expect(serializeTranscriptBandSelection(words, 0, 3)).toBe('before {{2:255:1-2}} {{quote}}');
-		expect(serializeTranscriptBandSelection(words, 1, 1)).toBe('{{2:255:1-1}}');
-		expect(createTranscriptBandSelection(words, 2, 3).text).toBe('{{2:255:2-2}} {{quote}}');
+		expect(speechText(serializeTranscriptBandSelection(words, 0, 3))).toBe(
+			'before 2:255:1-2 quote'
+		);
+		expect(speechText(serializeTranscriptBandSelection(words, 1, 1))).toBe('2:255:1-1');
+		expect(createTranscriptBandSelection(words, 2, 3).text).toBe('2:255:2-2 quote');
 	});
 
 	it('merges contiguous Quran ranges that come from adjacent clips', async () => {
 		const words = await buildTranscriptBandWords([
-			createClip(10, 1000, '{{2:255:1-2}}', [
-				{ word: 'quran-1', start: 0, end: 0.4 },
-				{ word: 'quran-2', start: 0.5, end: 0.9 }
-			]),
-			createClip(20, 2000, '{{2:255:3-4}}', [
-				{ word: 'quran-3', start: 0, end: 0.4 },
-				{ word: 'quran-4', start: 0.5, end: 0.9 }
-			])
+			createClip(
+				10,
+				1000,
+				[quranPart({ surah: 2, verse: 255, startWord: 1, endWord: 2 })],
+				[
+					{ word: 'quran-1', start: 0, end: 0.4 },
+					{ word: 'quran-2', start: 0.5, end: 0.9 }
+				]
+			),
+			createClip(
+				20,
+				2000,
+				[quranPart({ surah: 2, verse: 255, startWord: 3, endWord: 4 })],
+				[
+					{ word: 'quran-3', start: 0, end: 0.4 },
+					{ word: 'quran-4', start: 0.5, end: 0.9 }
+				]
+			)
 		]);
 
-		expect(serializeTranscriptBandSelection(words, 0, 3)).toBe('{{2:255:1-4}}');
+		expect(speechText(serializeTranscriptBandSelection(words, 0, 3))).toBe('2:255:1-4');
 	});
 
 	it('keeps raw words visible when they are absent from the current subtitles', async () => {

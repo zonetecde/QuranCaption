@@ -1,6 +1,5 @@
 import { SpeechClip, isTimedSubtitle } from '$lib/classes/SpeechClip.svelte';
 import { formatTranscriptReferencesForExport } from './TranscriptReferenceService';
-import { spaceStructuredTranslationMarkers } from './StructuredTranslationService';
 import { SubtitleClip, type PredefinedSubtitleClip } from '$lib/classes';
 import { Quran } from '$lib/classes/Quran';
 import { globalState } from '$lib/runes/main.svelte';
@@ -489,12 +488,7 @@ export async function buildManualWordByWordDraftWords(
 				end: 0
 			}));
 	} else {
-		const text = await formatTranscriptReferencesForExport(
-			spaceStructuredTranslationMarkers(clip.text),
-			'Plain',
-			false,
-			false
-		);
+		const text = await formatTranscriptReferencesForExport(clip.parts, 'Plain', false, false);
 		expectedWords = text
 			.trim()
 			.split(/\s+/u)

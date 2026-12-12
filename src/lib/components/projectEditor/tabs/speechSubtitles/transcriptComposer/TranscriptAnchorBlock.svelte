@@ -1,41 +1,41 @@
 <script lang="ts">
-	import { Quran } from '$lib/classes/Quran';
+	import { loadReferencedVerse } from '$lib/services/TranscriptReferenceService';
 	import LL from '$lib/i18n/i18n-svelte';
-	import type { StructuredTranslationAnchor } from '$lib/services/StructuredTranslationService';
-	import type { QuranTranscriptReference } from '$lib/services/TranscriptReferenceService';
+	import {
+		referenceKey,
+		type CitationPart,
+		type QuranPart,
+		type QuranTranscriptReference
+	} from '$lib/core/speechParts';
 	import TranscriptPartInput from './TranscriptPartInput.svelte';
 
 	type Props = {
-		anchor: StructuredTranslationAnchor;
-		index: number;
+		anchor: CitationPart | QuranPart;
 		inputStyle: string;
 		blockStyle: string;
 		fontStyle: string;
-		onOpenQuran: (index: number) => void;
-		onUpdateQuotation: (index: number, value: string) => void;
+		onOpenQuran: () => void;
+		onUpdateQuotation: (value: string) => void;
 		convertQuotationToTextLabel: string;
-		onConvertQuotationToText: (index: number) => void;
-		onConvertQuranToText: (index: number, text: string) => void;
-		onRemove: (index: number) => void;
+		onConvertToText: (text: string) => void;
+		onRemove: () => void;
 		onKeydown: (event: KeyboardEvent) => void;
 	};
 
 	let {
 		anchor,
-		index,
 		inputStyle,
 		blockStyle,
 		fontStyle,
 		onOpenQuran,
 		onUpdateQuotation,
 		convertQuotationToTextLabel,
-		onConvertQuotationToText,
-		onConvertQuranToText,
+		onConvertToText,
 		onRemove,
 		onKeydown
 	}: Props = $props();
 
-	const quranText = $derived(getQuranText(anchor.quranReference));
+	const quranText = $derived(getQuranText(anchor.type === 'quran' ? anchor.reference : null));
 
 	/**
 	 * Retourne le texte arabe couvert par une référence Quran.
@@ -44,8 +44,7 @@
 	 */
 	async function getQuranText(reference: QuranTranscriptReference | null): Promise<string> {
 		if (!reference) return '';
-		await Quran.load();
-		const verse = await Quran.getVerse(reference.surah, reference.verse);
+		const verse = await loadReferencedVerse(reference.surah, reference.verse);
 		if (!verse?.words.length) return '';
 		return verse.getArabicTextBetweenTwoIndexes(
 			reference.startWord === null ? 0 : reference.startWord - 1,
@@ -60,7 +59,7 @@
 			type="button"
 			class="transcript-block-main flex w-fit max-w-full cursor-pointer items-center rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-left"
 			style={blockStyle}
-			onclick={() => onOpenQuran(index)}
+			onclick={onOpenQuran}
 		>
 			<span
 				class="arabic block text-right text-xl leading-normal text-primary"
@@ -70,17 +69,17 @@
 				{#await quranText}
 					{$LL.common.loading()}
 				{:then arabicText}
-					{arabicText}
+					{arabicText || referenceKey(anchor.reference)}
 				{/await}
 			</span>
 		</button>
 	{:else}
 		<TranscriptPartInput
-			value={anchor.value}
+			value={anchor.text}
 			variant="quotation"
 			{inputStyle}
 			placeholder={$LL.common.enterTextHere()}
-			onInput={(value) => onUpdateQuotation(index, value)}
+			onInput={onUpdateQuotation}
 			{onKeydown}
 		/>
 	{/if}
@@ -89,7 +88,9 @@
 		<button
 			type="button"
 			class="pointer-events-none absolute left-0 top-full z-20 flex h-5 w-full cursor-pointer items-center justify-center rounded-b-md border border-amber-500/35 bg-amber-500/90 text-black opacity-0 transition hover:bg-amber-400 group-hover/transcript-block:pointer-events-auto group-hover/transcript-block:opacity-100 group-focus-within/transcript-block:pointer-events-auto group-focus-within/transcript-block:opacity-100"
-			onclick={() => onConvertQuotationToText(index)}
+			onclick={() => {
+				if (anchor.type === 'citation') onConvertToText(anchor.text);
+			}}
 			aria-label={convertQuotationToTextLabel}
 			title={convertQuotationToTextLabel}
 		>
@@ -100,7 +101,7 @@
 	<button
 		type="button"
 		class="pointer-events-none absolute left-0 top-[calc(100%+1.25rem)] z-10 flex h-4 w-full cursor-pointer items-center justify-center rounded-b-lg bg-red-500 text-white opacity-0 transition hover:bg-red-700 group-hover/transcript-block:pointer-events-auto group-hover/transcript-block:opacity-100"
-		onclick={() => onRemove(index)}
+		onclick={onRemove}
 		aria-label={$LL.common.remove()}
 	>
 		<span class="material-icons text-base!">close</span>
@@ -112,7 +113,7 @@
 				<button
 					type="button"
 					class="pointer-events-none absolute left-0 top-full z-20 flex h-5 w-full cursor-pointer items-center justify-center rounded-b-md border border-amber-500/35 bg-amber-500/90 text-black opacity-0 transition hover:bg-amber-400 group-hover/transcript-block:pointer-events-auto group-hover/transcript-block:opacity-100 group-focus-within/transcript-block:pointer-events-auto group-focus-within/transcript-block:opacity-100"
-					onclick={() => onConvertQuranToText(index, arabicText)}
+					onclick={() => onConvertToText(arabicText)}
 					aria-label={convertQuotationToTextLabel}
 					title={convertQuotationToTextLabel}
 				>

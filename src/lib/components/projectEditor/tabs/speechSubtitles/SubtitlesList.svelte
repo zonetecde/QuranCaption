@@ -1,14 +1,13 @@
 <script lang="ts">
 	import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 	import { Clip, Duration } from '$lib/classes';
-	import { ClipWithTranslation, SilenceClip } from '$lib/classes/Clip.svelte';
+	import { SilenceClip } from '$lib/classes/Clip.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { untrack } from 'svelte';
 	import { Translation, VerseTranslation } from '$lib/classes/Translation.svelte';
 	import { getTranscriptReferenceRenderParts } from '$lib/render/transcriptReferences';
 	import { prefetchTranscriptReferences } from '$lib/services/TranscriptReferenceService';
-	import { spaceStructuredTranslationMarkers } from '$lib/services/StructuredTranslationService';
 
 	const TRANSCRIPT_LIST_PAGE_SIZE = 80;
 	const AUTO_SCROLL_THROTTLE_MS = 250;
@@ -41,33 +40,27 @@
 
 	/**
 	 * Résout les versets et citations après le chargement du corpus arabe.
-	 * @param {string} text Texte stocké du sous-titre.
-	 * @returns {ReturnType<typeof getTranscriptReferenceRenderParts>} Portions lisibles ou `null` sans marqueur.
+	 * @param {SpeechClip} clip Segment à afficher.
+	 * @returns {ReturnType<typeof getTranscriptReferenceRenderParts>} Portions lisibles.
 	 */
 	function getDisplayedTextParts(
-		text: string
+		clip: SpeechClip
 	): ReturnType<typeof getTranscriptReferenceRenderParts> {
-		const _ = referenceRenderVersion;
-		return (
-			getTranscriptReferenceRenderParts(
-				spaceStructuredTranslationMarkers(text),
-				'Uthmani',
-				'Hafs'
-			)?.map((part) =>
-				part.isQuran && part.suffix
-					? {
-							...part,
-							text: `${part.text.slice(0, -part.suffix.length)} ${part.quranReference!.verse}`
-						}
-					: part
-			) ?? null
+		void referenceRenderVersion;
+		return getTranscriptReferenceRenderParts(clip.parts, 'Uthmani', 'Hafs').map((part) =>
+			part.isQuran && part.suffix
+				? {
+						...part,
+						text: part.text.slice(0, -part.suffix.length) + ' ' + part.quranReference!.verse
+					}
+				: part
 		);
 	}
 
 	$effect(() => {
 		const texts = visibleClips()
-			.filter((clip): clip is ClipWithTranslation => clip instanceof ClipWithTranslation)
-			.map((clip) => clip.text);
+			.filter((clip): clip is SpeechClip => clip instanceof SpeechClip)
+			.map((clip) => clip.parts);
 		void prefetchTranscriptReferences(texts)
 			.then(() => {
 				referenceRenderVersion += 1;
@@ -218,28 +211,21 @@
 					<p class="py-2 text-center text-sm italic text-[var(--text-thirdly)]">
 						{$LL.editor.silentSegment()}
 					</p>
-				{:else if clip instanceof ClipWithTranslation}
-					{@const parts = getDisplayedTextParts(clip.text)}
+				{:else if clip instanceof SpeechClip}
+					{@const parts = getDisplayedTextParts(clip)}
 					<p
 						dir="auto"
 						class="whitespace-pre-wrap text-sm leading-relaxed text-[var(--text-primary)]"
 					>
-						{#if parts}
-							{#each parts as part, index (index)}
-								<span
-									style={part.isQuran
-										? 'font-family: Hafs, serif; unicode-bidi: isolate;'
-										: part.extraCss}
-									class={part.isQuran
-										? 'text-emerald-200'
-										: part.isCitation
-											? 'text-amber-200'
-											: ''}>{part.isQuran ? `{${part.text}}` : part.text}</span
-								>
-							{/each}
-						{:else}
-							{clip.text}
-						{/if}
+						{#each parts as part (part.id)}
+							<span
+								style={part.isQuran
+									? 'font-family: Hafs, serif; unicode-bidi: isolate;'
+									: part.extraCss}
+								class={part.isQuran ? 'text-emerald-200' : part.isCitation ? 'text-amber-200' : ''}
+								>{part.isQuran ? `{${part.text}}` : part.text}</span
+							>
+						{/each}
 					</p>
 
 					{#if Object.keys(clip.translations).length > 0}
@@ -253,9 +239,7 @@
 											{translation.slice(0, 3)}
 										</span>
 										<span dir="auto" class="text-sm leading-relaxed text-[var(--text-secondary)]">
-											{clip instanceof SpeechClip &&
-											value instanceof VerseTranslation &&
-											value.isStructuredTranslation
+											{value instanceof VerseTranslation && value.isStructuredTranslation
 												? globalState.getProjectTranslation.resolveStructuredTranslationText(
 														globalState.getProjectTranslation.getEditionFromName(translation),
 														clip,

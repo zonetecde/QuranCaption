@@ -35,11 +35,11 @@
 
 	// Lire tous les segments avant la première attente asynchrone afin de suivre aussi les éditions en fin de piste.
 	const subtitleClips = $derived(() =>
-		globalState.getSpeechClips.map(({ id, startTime, endTime, text, alignmentMetadata }) => ({
+		globalState.getSpeechClips.map(({ id, startTime, endTime, parts, alignmentMetadata }) => ({
 			id,
 			startTime,
 			endTime,
-			text,
+			parts,
 			alignmentMetadata
 		}))
 	);
@@ -72,6 +72,9 @@
 					lastAutoScrolledClipId = null;
 				}
 			});
+		return () => {
+			buildRequest++;
+		};
 	});
 
 	$effect(() => {
@@ -79,14 +82,20 @@
 		const currentClipId = editedClipId;
 		if (initializedClipId === currentClipId && initializedWords === currentWords) return;
 
+		// Les indices du geste précédent ne désignent plus les mêmes mots.
+		dragStartIndex = null;
+		isDragging = false;
 		initializedClipId = currentClipId;
 		initializedWords = currentWords;
 		selectedRange = getTranscriptBandClipRange(currentWords, currentClipId);
-		if (currentClipId !== null) {
-			void tick().then(() => {
-				if (editedClipId === currentClipId) centerClipWords(currentClipId);
-			});
-		}
+		if (currentClipId === null) return;
+		let cancelled = false;
+		void tick().then(() => {
+			if (!cancelled) centerClipWords(currentClipId);
+		});
+		return () => {
+			cancelled = true;
+		};
 	});
 
 	$effect(() => {
@@ -135,7 +144,9 @@
 		const normalizedStart = Math.min(startIndex, endIndex);
 		const normalizedEnd = Math.max(startIndex, endIndex);
 		selectedRange = { startIndex: normalizedStart, endIndex: normalizedEnd };
-		onSelectRange(createTranscriptBandSelection(words, normalizedStart, normalizedEnd));
+		onSelectRange(
+			createTranscriptBandSelection(words, normalizedStart, normalizedEnd, editedClipId)
+		);
 	}
 
 	/**
@@ -185,7 +196,11 @@
 	function handleMouseEnter(index: number): void {
 		if (!isDragging || dragStartIndex === null) return;
 		didDrag = true;
-		selectRange(dragStartIndex, index);
+		// Pendant le geste, mettre en évidence les mots sans encore supprimer les portions hors plage.
+		selectedRange = {
+			startIndex: Math.min(dragStartIndex, index),
+			endIndex: Math.max(dragStartIndex, index)
+		};
 	}
 
 	/**
@@ -194,6 +209,8 @@
 	 * @returns {void}
 	 */
 	function handleMouseUp(): void {
+		if (isDragging && didDrag && selectedRange)
+			selectRange(selectedRange.startIndex, selectedRange.endIndex);
 		isDragging = false;
 		dragStartIndex = null;
 		if (didDrag) setTimeout(() => (didDrag = false), 0);

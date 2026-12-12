@@ -1,4 +1,5 @@
-﻿import { globalState } from '$lib/runes/main.svelte';
+import type { TranslationInlineStyleRun } from '$lib/core/speechParts';
+import { globalState } from '$lib/runes/main.svelte';
 import type { SubtitleClip } from './Clip.svelte';
 import type { Edition } from './Edition';
 import type { Project } from './Project';
@@ -27,16 +28,7 @@ export const COMPLETE_TRANSLATION_STATUSES: TranslationStatus[] = [
 	'fetched'
 ];
 
-export type TranslationInlineStyleRun = {
-	startWordIndex: number;
-	endWordIndex: number;
-	bold: boolean;
-	italic: boolean;
-	underline: boolean;
-	lineBreak?: boolean;
-	color?: string | null;
-	glow?: string | null;
-};
+export type { TranslationInlineStyleRun } from '$lib/core/speechParts';
 
 export type TranslationInlineStyleFlags = Pick<
 	TranslationInlineStyleRun,
@@ -739,6 +731,10 @@ export class VerseTranslation extends Translation {
 
 	// Ranges associant les mots arabes aux unités de traduction trim.
 	wbwRanges: TranslationWbwRange[] = $state([]);
+	// Les dictionnaires de parole ont pour clé l'identité de la portion source.
+	partTexts = $state<Record<string, string>>({});
+	partStyles = $state<Record<string, TranslationInlineStyleRun[]>>({});
+	partWbwRanges = $state<Record<string, TranslationWbwRange[]>>({});
 	quranSegments = $state<QuranTranslationSegments>({});
 	isStructuredTranslation = $state(false);
 
@@ -759,6 +755,7 @@ export class VerseTranslation extends Translation {
 	 * Removes all inline emphasis styles.
 	 */
 	clearInlineStyles(): void {
+		if (this.isStructuredTranslation) this.partStyles = {};
 		this.inlineStyleRuns = [];
 	}
 
@@ -768,6 +765,7 @@ export class VerseTranslation extends Translation {
 	 * @returns {void}
 	 */
 	clearWbwRanges(): void {
+		if (this.isStructuredTranslation) this.partWbwRanges = {};
 		this.wbwRanges = [];
 	}
 

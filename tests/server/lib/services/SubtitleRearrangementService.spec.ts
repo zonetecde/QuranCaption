@@ -1,3 +1,4 @@
+import { citationPart, quranPart, textPart } from '$lib/core/speechParts';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import {
@@ -81,7 +82,7 @@ test.each(['edit', 'translations', 'switch', 'cancel'])(
 		const session = new ManualAiSession();
 		session.start();
 		const timer = setTimeout(() => {
-			if (action === 'edit') (track.clips[0] as SpeechClip).text = 'Manual edit';
+			if (action === 'edit') (track.clips[0] as SpeechClip).setParts([textPart('Manual edit')]);
 			if (action === 'translations')
 				project.content.projectTranslation.versesTranslations.english = { '1:1': 'Updated' };
 			if (action === 'switch') globalState.currentProject = null;
@@ -288,7 +289,7 @@ test.each(['edit', 'switch', 'cancel', 'translations', 'undo'])(
 			controller.signal,
 			vi.fn()
 		);
-		if (action === 'edit') (track.clips[0] as SpeechClip).text = 'Manual edit';
+		if (action === 'edit') (track.clips[0] as SpeechClip).setParts([textPart('Manual edit')]);
 		if (action === 'switch') globalState.currentProject = null;
 		if (action === 'cancel') controller.abort();
 		if (action === 'translations')
@@ -297,7 +298,7 @@ test.each(['edit', 'switch', 'cancel', 'translations', 'undo'])(
 			};
 		if (action === 'undo') {
 			ProjectHistoryManager.track('edit', () => {
-				(track.clips[0] as SpeechClip).text = 'Manual edit';
+				(track.clips[0] as SpeechClip).setParts([textPart('Manual edit')]);
 			});
 			ProjectHistoryManager.undo();
 		}
@@ -407,7 +408,9 @@ test('extends split subtitles into existing silence without losing padding or WB
 
 test('extends short results without changing their semantic boundaries or translations', async () => {
 	const first = subtitle(0, 'one two');
-	first.translations.french = new VerseTranslation('un deux', 'reviewed');
+	const translation = project.content.projectTranslation.createTranslationForText(first.parts);
+	translation.partTexts[first.parts[0].id] = 'un deux';
+	first.translations.french = translation;
 	const silence = new SilenceClip(1001, 1999);
 	track.clips = [first, silence, subtitle(2000, 'three four')];
 	const plan = await previewProjectSubtitles(
@@ -423,9 +426,13 @@ test('extends short results without changing their semantic boundaries or transl
 		[1500, 3000]
 	]);
 	plan.apply();
-	expect((track.clips[0] as SpeechClip).translations.french.text).toBe('un deux');
+	expect(
+		((track.clips[0] as SpeechClip).translations.french as VerseTranslation).partTexts[
+			first.parts[0].id
+		]
+	).toBe('un deux');
 	expect(first.endTime).toBe(1000);
-	expect(first.translations.french.text).toBe('un deux');
+	expect(translation.partTexts[first.parts[0].id]).toBe('un deux');
 });
 
 test('keeps measured pauses as semantic boundaries and shares insufficient silence between short results', async () => {
@@ -475,23 +482,40 @@ test('shortens an existing initial silence without duplicating it or mutating it
 });
 
 test('preserves quotations and Quran ranges when splitting and merging', async () => {
-	track.clips = [subtitle(0, 'one {{two three}}'), subtitle(1500, '{{1:1:1-2}}')];
-	track.clips[1] = new SpeechClip(1500, 2500, '{{1:1:1-2}}', {}, true, null, {
-		source: 'api',
-		timeFrom: 1.5,
-		timeTo: 2.5,
-		words: [
-			{ word: 'بسم', start: 0, end: 0.5 },
-			{ word: 'الله', start: 0.5, end: 1 }
-		]
-	});
+	const first = subtitle(0, 'one two three');
+	first.setParts([textPart('one '), citationPart('two three')]);
+	track.clips = [first];
+	track.clips[1] = new SpeechClip(
+		1500,
+		2500,
+		[quranPart({ surah: 1, verse: 1, startWord: 1, endWord: 2 })],
+		{},
+		true,
+		null,
+		{
+			source: 'api',
+			timeFrom: 1.5,
+			timeTo: 2.5,
+			words: [
+				{ word: 'بسم', start: 0, end: 0.5 },
+				{ word: 'الله', start: 0.5, end: 1 }
+			]
+		}
+	);
 	vi.mocked(invoke).mockResolvedValue({ blocks: [{ id: 0, ends: [2, 4, 5] }] });
 	await rearrangeProjectSubtitles(project, options, new AbortController().signal, vi.fn());
 	expect(
 		track.clips
 			.filter((item): item is SpeechClip => item instanceof SpeechClip)
-			.map((item) => item.text)
-	).toEqual(['one {{two}}', '{{three}} {{1:1:1-1}}', '{{1:1:2-2}}']);
+			.map((item) => item.parts.filter((part) => part.type !== 'text'))
+	).toMatchObject([
+		[{ type: 'citation', text: 'two' }],
+		[
+			{ type: 'citation', text: 'three' },
+			{ type: 'quran', reference: { startWord: 1, endWord: 1 } }
+		],
+		[{ type: 'quran', reference: { startWord: 2, endWord: 2 } }]
+	]);
 });
 
 test.each([
@@ -536,7 +560,7 @@ test('enforces word limits even if AI requests one long subtitle before extendin
 	).toBe(true);
 });
 
-test('keeps unchanged translations, resets changed ones and restores them with undo', async () => {
+test('keeps independent translations attached to their occurrences through regrouping and undo', async () => {
 	const first = subtitle(0, 'one two');
 	const second = subtitle(2000, 'three four');
 	const third = subtitle(3000, 'five six');
@@ -544,30 +568,38 @@ test('keeps unchanged translations, resets changed ones and restores them with u
 		clip.alignmentMetadata!.words.forEach((word) => {
 			delete word.spokenDuration;
 		});
-		clip.translations = {
-			french: new VerseTranslation(`Translation: ${clip.text}`, 'ai translated')
-		};
+		const translation = project.content.projectTranslation.createTranslationForText(clip.parts);
+		translation.status = 'ai translated';
+		translation.partTexts[clip.parts[0].id] = 'Translation: ' + clip.text;
+		clip.translations = { french: translation };
 	}
 	const silence = new SilenceClip(1001, 1999);
 	track.clips = [first, silence, second, third];
 	await rearrangeProjectSubtitles(project, options, new AbortController().signal, vi.fn());
-	expect(
-		(
-			track.clips.find(
-				(clip) => clip instanceof SpeechClip && clip.text === first.text
-			) as SpeechClip
-		).translations.french.text
-	).toBe('Translation: one two');
-	expect(first.translations.french.text).toBe('Translation: one two');
+	const extended = track.clips.find(
+		(clip): clip is SpeechClip => clip instanceof SpeechClip && clip.text === first.text
+	)!;
+	expect(extended.parts[0].id).toBe(first.parts[0].id);
+	expect((extended.translations.french as VerseTranslation).partTexts[first.parts[0].id]).toBe(
+		'Translation: one two'
+	);
 	const changed = track.clips.find(
 		(clip): clip is SpeechClip => clip instanceof SpeechClip && clip.text === 'three four five six'
 	)!;
-	expect(changed.translations.french).toBeUndefined();
+	expect((changed.translations.french as VerseTranslation).partTexts).toMatchObject({
+		[second.parts[0].id]: 'Translation: three four',
+		[third.parts[0].id]: 'Translation: five six'
+	});
+	expect(changed.parts.map((part) => part.id)).toEqual(
+		expect.arrayContaining([second.parts[0].id, third.parts[0].id])
+	);
 	ProjectHistoryManager.undo();
 	const restored = globalState.getSpeechTrack.clips.find(
 		(clip) => clip.id === second.id
 	) as SpeechClip;
-	expect(restored.translations.french.text).toBe('Translation: three four');
+	expect((restored.translations.french as VerseTranslation).partTexts[second.parts[0].id]).toBe(
+		'Translation: three four'
+	);
 });
 
 test('processes long speech with overlapping context and no missing or duplicated words', async () => {
@@ -648,7 +680,7 @@ test('does not apply earlier batches when a later request fails', async () => {
 
 test('protects subtitles whose displayed text no longer matches its alignment', async () => {
 	const edited = subtitle(0, 'one two');
-	edited.text = 'changed text';
+	edited.setParts([textPart('changed text')]);
 	track.clips = [edited];
 	await expect(
 		rearrangeProjectSubtitles(project, options, new AbortController().signal, vi.fn())
@@ -693,7 +725,7 @@ test.each(['cancel', 'edit', 'switch', 'network'])(
 		const controller = new AbortController();
 		vi.mocked(invoke).mockImplementation(async () => {
 			if (action === 'cancel') controller.abort();
-			if (action === 'edit') (track.clips[0] as SpeechClip).text = 'edited text';
+			if (action === 'edit') (track.clips[0] as SpeechClip).setParts([textPart('edited text')]);
 			if (action === 'switch') globalState.currentProject = null;
 			if (action === 'network') throw new Error('secret provider detail');
 			return { blocks: [{ id: 0, ends: [2] }] };

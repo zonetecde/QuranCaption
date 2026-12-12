@@ -31,12 +31,13 @@ function makePlan(): ReferenceDetectionPlan {
 	return {
 		project: globalState.currentProject!,
 		isCurrent: () => true,
-		originalTexts: new Map([[clip, clip.text]]),
+		originalParts: new Map([[clip, clip.parts]]),
 		skipped: 0,
 		words: ['quoted', 'words', 'plus'].map((text, i) => ({
 			id: i + 1,
 			text,
 			clip,
+			part: clip.parts[0],
 			start: [0, 7, 13][i],
 			end: [6, 12, 17][i],
 			protected: false

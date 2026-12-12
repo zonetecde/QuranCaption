@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { getProjectSession } from '$lib/editor/projectSession';
+	import { projectTask } from '$lib/services/providers/projectTask';
+	import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { ClipWithTranslation } from '$lib/classes/Clip.svelte';
 	import { VerseTranslation } from '$lib/classes/Translation.svelte';
@@ -54,25 +56,34 @@
 		}
 	}
 
+	/**
+	 * Réinitialise les emphases de la piste active en une opération annulable.
+	 * @returns {Promise<void>} Fin de la confirmation et de la mise à jour.
+	 */
 	async function resetAllInlineStyles(): Promise<void> {
+		const project = globalState.currentProject;
+		if (!project) return;
+		const isCurrent = projectTask(project);
 		const confirm = await ModalManager.confirmModal($LL.translations.resetInlineStylesConfirm());
+		if (!confirm || !isCurrent()) return;
 
-		if (!confirm) return;
-
-		ProjectHistoryManager.track('reset inline styles', () => {
-			for (const clip of globalState.getSubtitleTrack.clips) {
-				if (clip instanceof ClipWithTranslation) {
-					for (const translation of Object.values(clip.translations || {})) {
-						if (
-							translation instanceof VerseTranslation &&
-							(translation.inlineStyleRuns?.length ?? 0) > 0
-						) {
-							translation.clearInlineStyles();
-						}
+		getProjectSession(project).history.track('reset inline styles', () => {
+			for (const clip of project.content.timeline.getSubtitleTrack().clips) {
+				if (!(clip instanceof ClipWithTranslation)) continue;
+				for (const translation of Object.values(clip.translations)) {
+					if (
+						translation instanceof VerseTranslation &&
+						(translation.inlineStyleRuns.length || Object.keys(translation.partStyles).length)
+					) {
+						translation.clearInlineStyles();
 					}
 				}
 
-				if (clip instanceof ClipWithTranslation && (clip.arabicInlineStyleRuns?.length ?? 0) > 0) {
+				if (clip instanceof SpeechClip) {
+					for (const part of clip.parts) {
+						if (part.inlineStyleRuns?.length) delete part.inlineStyleRuns;
+					}
+				} else if (clip.arabicInlineStyleRuns.length) {
 					clip.clearArabicInlineStyles();
 				}
 			}

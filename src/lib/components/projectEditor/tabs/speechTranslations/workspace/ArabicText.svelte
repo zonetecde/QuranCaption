@@ -2,7 +2,7 @@
 	import {
 		getTranscriptReferenceInlineStyledSegments,
 		getTranscriptReferenceRenderParts,
-		getTranscriptReferenceWordOffset
+		toggleSpeechInlineStyles
 	} from '$lib/render/transcriptReferences';
 	import type { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 	import {
@@ -13,7 +13,7 @@
 	import { globalState } from '$lib/runes/main.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { prefetchTranscriptReferences } from '$lib/services/TranscriptReferenceService';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { getProjectSession } from '$lib/editor/projectSession';
 	import TranslationWordSelector from './translation/TranslationWordSelector.svelte';
 
 	let {
@@ -25,30 +25,37 @@
 		isPlaying?: boolean;
 		onPlaybackToggle?: () => void;
 	} = $props();
-	const translationsEditorState = $derived(
-		() => globalState.currentProject!.projectEditorState.translationsEditor
-	);
-	const styledWords = $derived(() =>
-		renderParts().flatMap((part) => {
-			const offset = getTranscriptReferenceWordOffset(subtitle.text, part);
-			// Une référence Quran reste une seule unité dans le texte source.
+	const project = globalState.currentProject!;
+	const translationsEditorState = $derived(project.projectEditorState.translationsEditor);
+	let renderVersion = $state(0);
+	const renderParts = $derived.by(() => {
+		void renderVersion;
+		const mushafStyle = String(
+			globalState.getStyle('arabic-quran', 'mushaf-style')?.value ?? 'Uthmani'
+		);
+		const fontFamily = String(globalState.getStyle('arabic-quran', 'font-family')?.value ?? 'QPC2');
+		return getTranscriptReferenceRenderParts(subtitle.parts, mushafStyle, fontFamily);
+	});
+	const styledWords = $derived.by(() => {
+		let wordIndex = 0;
+		return renderParts.flatMap((part) => {
 			const tokens = part.isQuran
-				? [{ text: part.text, isWord: true, wordIndex: 0 }]
+				? [{ text: part.text, wordIndex: 0 }]
 				: tokenizeTranslationText(part.text);
-			return tokens
-				.filter((token) => token.isWord && token.wordIndex !== null)
-				.map((token) => {
-					const wordIndex = offset + token.wordIndex!;
-					const flags = getInlineStyleFlagsForWordIndex(subtitle.arabicInlineStyleRuns, wordIndex);
-					return {
+			return tokens.flatMap((token) => {
+				if (token.wordIndex === null) return [];
+				const flags = getInlineStyleFlagsForWordIndex(part.inlineStyleRuns ?? [], token.wordIndex);
+				return [
+					{
 						text: token.text,
-						wordIndex,
+						wordIndex: wordIndex++,
 						lineBreak: flags.lineBreak,
-						style: `${part.extraCss} ${getInlineStyleCss(flags)}`
-					};
-				});
-		})
-	);
+						style: part.extraCss + ' ' + getInlineStyleCss(flags)
+					}
+				];
+			});
+		});
+	});
 
 	/**
 	 * Applique les styles actifs à une plage de mots arabes avec historique.
@@ -57,43 +64,37 @@
 	 * @returns {void}
 	 */
 	function applyInlineStyles(start: number, end: number): void {
-		const state = translationsEditorState();
-		ProjectHistoryManager.track('style arabic words', () => {
-			subtitle.toggleArabicInlineStyles(start, end, {
-				bold: state.inlineStyleBoldEnabled,
-				italic: state.inlineStyleItalicEnabled,
-				underline: state.inlineStyleUnderlineEnabled,
-				lineBreak: state.inlineStyleLineBreakEnabled,
-				color: state.inlineStyleColorEnabled ? state.inlineStyleColorValue : null,
-				glow: state.inlineStyleGlowEnabled ? state.inlineStyleGlowColorValue : null
-			});
+		const state = translationsEditorState;
+		getProjectSession(project).history.track('style arabic words', () => {
+			const byId = new Map(subtitle.parts.map((part) => [part.id, part]));
+			toggleSpeechInlineStyles(
+				renderParts,
+				start,
+				end,
+				{
+					bold: state.inlineStyleBoldEnabled,
+					italic: state.inlineStyleItalicEnabled,
+					underline: state.inlineStyleUnderlineEnabled,
+					lineBreak: state.inlineStyleLineBreakEnabled,
+					color: state.inlineStyleColorEnabled ? state.inlineStyleColorValue : null,
+					glow: state.inlineStyleGlowEnabled ? state.inlineStyleGlowColorValue : null
+				},
+				(id, runs) => {
+					byId.get(id)!.inlineStyleRuns = runs;
+				}
+			);
 		});
 		globalState.updateVideoPreviewUI();
 	}
 
-	let renderVersion = $state(0);
-	const renderParts = $derived(() => {
-		const _ = renderVersion;
-		const mushafStyle = String(
-			globalState.getStyle('arabic-quran', 'mushaf-style')?.value ?? 'Uthmani'
-		);
-		const fontFamily = String(globalState.getStyle('arabic-quran', 'font-family')?.value ?? 'QPC2');
-		return (
-			getTranscriptReferenceRenderParts(subtitle.text, mushafStyle, fontFamily) ?? [
-				{
-					text: subtitle.text,
-					isQuran: false,
-					isCitation: false,
-					extraCss: ''
-				}
-			]
-		);
-	});
 	$effect(() => {
-		const text = subtitle.text;
-		void prefetchTranscriptReferences([text]).then(() => {
-			renderVersion += 1;
-		});
+		if (!subtitle.parts.some((part) => part.type === 'quran')) return;
+		void prefetchTranscriptReferences([subtitle.parts])
+			.then(() => {
+				// Les glyphes QPC sont chargés après le verset et ne sont pas réactifs.
+				renderVersion += 1;
+			})
+			.catch((reason) => console.error(reason));
 	});
 </script>
 
@@ -103,14 +104,14 @@
 		dir="auto"
 		style="font-size:calc(1.5rem * var(--reading-scale,1));padding-inline:2.25rem"
 	>
-		{#if translationsEditorState().isInlineStyleMode}
+		{#if translationsEditorState.isInlineStyleMode}
 			<TranslationWordSelector
-				words={styledWords()}
+				words={styledWords}
 				direction="auto"
 				onSelection={applyInlineStyles}
 			/>
 		{:else}
-			{#each renderParts() as part, index (`${subtitle.id}-${index}-${part.text}`)}
+			{#each renderParts as part (part.id)}
 				<span
 					class={part.isQuran
 						? 'rounded-md bg-emerald-500/10 px-1 text-emerald-100'
@@ -120,7 +121,7 @@
 					style={part.extraCss}
 					dir={part.isQuran ? 'rtl' : 'auto'}
 				>
-					{#each getTranscriptReferenceInlineStyledSegments(subtitle.text, part, subtitle.arabicInlineStyleRuns) as segment, segmentIndex (segmentIndex)}
+					{#each getTranscriptReferenceInlineStyledSegments(part) as segment, segmentIndex (segmentIndex)}
 						<span style={getInlineStyleCss(segment)}>{segment.text}</span>
 					{/each}
 				</span>

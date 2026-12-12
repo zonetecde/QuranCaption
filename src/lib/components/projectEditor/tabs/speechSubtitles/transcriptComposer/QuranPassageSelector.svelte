@@ -3,7 +3,7 @@
 	import { Quran, type Verse } from '$lib/classes/Quran';
 	import AutocompleteInput from '$lib/components/misc/AutocompleteInput.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import type { QuranTranscriptReference } from '$lib/services/TranscriptReferenceService';
+	import type { QuranTranscriptReference } from '$lib/core/speechParts';
 	import { onMount, untrack } from 'svelte';
 
 	type Props = {

@@ -1,3 +1,4 @@
+import { textPart } from '$lib/core/speechParts';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
@@ -597,7 +598,12 @@ describe('transcribing timeline audio', () => {
 	test('replaces all existing subtitles only after success and restores them with undo', async () => {
 		const outside = new SpeechClip(0, 3000, 'Earlier subtitle');
 		const overlapping = new SpeechClip(10000, 12000, 'Existing subtitle');
-		overlapping.translations.french = new VerseTranslation('Traduction existante', 'reviewed');
+		const translation = project.content.projectTranslation.createTranslationForText(
+			overlapping.parts
+		);
+		translation.partTexts[overlapping.parts[0].id] = 'Traduction existante';
+		translation.status = 'reviewed';
+		overlapping.translations.french = translation;
 		track.clips = [outside, overlapping];
 		project.projectEditorState.subtitlesEditor.editSubtitle = overlapping;
 		project.projectEditorState.subtitlesEditor.pendingSplitEditNextId = outside.id;
@@ -627,7 +633,11 @@ describe('transcribing timeline audio', () => {
 			'Earlier subtitle',
 			'Existing subtitle'
 		]);
-		expect(globalState.getSpeechClips[1].translations.french.text).toBe('Traduction existante');
+		expect(
+			(globalState.getSpeechClips[1].translations.french as VerseTranslation).partTexts[
+				overlapping.parts[0].id
+			]
+		).toBe('Traduction existante');
 		ProjectHistoryManager.redo();
 		expect(globalState.getSpeechClips.map((subtitle) => subtitle.text)).toEqual(['a b', 'c d']);
 	});
@@ -641,7 +651,7 @@ describe('transcribing timeline audio', () => {
 			vi.mocked(invoke).mockImplementationOnce(async () => {
 				if (action === 'network') throw new Error('Provider error');
 				if (action === 'cancel') controller.abort();
-				if (action === 'edit') existing.text = 'Manual edit during transcription';
+				if (action === 'edit') existing.setParts([textPart('Manual edit during transcription')]);
 				if (action === 'switch') globalState.currentProject = null;
 				return { words: action === 'noSpeech' ? [] : [{ word: 'hello', start: 0, end: 1 }] };
 			});

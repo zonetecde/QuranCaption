@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { textPart, speechText, withTextSlots, type SpeechPart } from '$lib/core/speechParts';
 	import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 	import { SilenceClip } from '$lib/classes';
 	import { normalizeTranscriptWordTimings } from '$lib/services/TranscriptTiming';
@@ -26,11 +27,11 @@
 		type ManualWbwShortcutHandlers
 	} from '$lib/services/WbwHelper';
 
-	// État d'orchestration du segment actif; le brouillon structuré appartient au composant enfant.
-	let transcriptText = $state('');
+	// Le compositeur remplace la liste à chaque frappe sans muter le segment avant validation.
+	let transcriptParts = $state.raw<SpeechPart[]>([textPart()]);
 	let loadedEditId: number | null = $state(null);
-	let lastSavedText = '';
-	let selectedTranscriptSelection = $state<TranscriptBandSelection | null>(null);
+	let lastSavedParts: SpeechPart[] | null = null;
+	let selectedTranscriptSelection = $state.raw<TranscriptBandSelection | null>(null);
 	let transcriptBandSelectionResetKey = $state(0);
 	let editShortcutTimer: ReturnType<typeof setTimeout> | null = null;
 	let didTriggerManualEdit = false;
@@ -55,25 +56,25 @@
 	// Synchronise l'orchestration locale avec le segment choisi dans la timeline.
 	$effect(() => {
 		const clip = editedTranscript();
-		const text = clip instanceof SpeechClip ? clip.text : '';
-		if (clip && (clip.id !== loadedEditId || text !== lastSavedText)) {
+		const parts = clip instanceof SpeechClip ? clip.parts : null;
+		if (clip && (clip.id !== loadedEditId || parts !== lastSavedParts)) {
 			loadedEditId = clip.id;
 			selectedTranscriptSelection = null;
-			lastSavedText = text;
-			transcriptText = text;
+			lastSavedParts = parts;
+			transcriptParts = parts ?? [textPart()];
 			return;
 		}
 
 		if (!clip && loadedEditId !== null) {
 			loadedEditId = null;
 			selectedTranscriptSelection = null;
-			transcriptText = '';
+			transcriptParts = [textPart()];
 		}
 	});
 
 	$effect(() => {
 		const selection = selectedTranscriptSelection;
-		if (!selection || transcriptText === selection.text) return;
+		if (!selection || transcriptParts === selection.parts) return;
 		selectedTranscriptSelection = null;
 		transcriptBandSelectionResetKey += 1;
 	});
@@ -86,7 +87,7 @@
 		selectedTranscriptSelection = null;
 		transcriptBandSelectionResetKey += 1;
 		loadedEditId = null;
-		transcriptText = '';
+		transcriptParts = [textPart()];
 	}
 
 	$effect(() => {
@@ -100,13 +101,13 @@
 	async function openManualTimestamps(): Promise<void> {
 		const clip = editedTranscript();
 		if (!(clip instanceof SpeechClip)) return;
-		const text = transcriptText.trim();
-		if (!text) {
+		const parts = submittedParts();
+		if (!speechText(parts).trim()) {
 			toast.error(get(LL).editor.transcriptCannotBeEmpty());
 			return;
 		}
-		if (text !== clip.text) {
-			if (!globalState.getSpeechTrack.editTranscript(clip, text)) return;
+		if (parts !== clip.parts) {
+			if (!globalState.getSpeechTrack.editTranscript(clip, parts)) return;
 			globalState.updateVideoPreviewUI();
 		}
 		if (!(await enterManualWordByWordEdit(clip))) {
@@ -115,15 +116,52 @@
 	}
 
 	/**
+	 * @param {SpeechPart} part Portion du sous-titre.
+	 * @returns {boolean} Zone libre sans mot dans la bande, éventuellement traduite.
+	 */
+	function isEmptySlot(part: SpeechPart): boolean {
+		return part.type === 'text' && !part.text.trim();
+	}
+
+	/**
+	 * Rétablit les zones libres absentes de la bande autour des portions intégralement retenues.
+	 * @param {SpeechPart[]} original Portions du segment édité.
+	 * @param {SpeechPart[]} selected Mots choisis, avec leurs identités sources lorsqu'ils sont complets.
+	 * @returns {SpeechPart[]} Nouvelle séquence avec les zones traduisibles d'origine.
+	 */
+	function keepTextSlots(original: SpeechPart[], selected: SpeechPart[]): SpeechPart[] {
+		const indexes = new Map(original.map((part, index) => [part.id, index]));
+		const result: SpeechPart[] = [];
+		for (const part of selected) {
+			if (isEmptySlot(part)) continue;
+			const index = indexes.get(part.id);
+			if (index === undefined) {
+				result.push(part);
+				continue;
+			}
+			// Une zone entre deux portions retenues n'est insérée qu'une fois.
+			let start = index;
+			if (result.at(-1)?.id !== original[index - 1]?.id) {
+				while (start > 0 && isEmptySlot(original[start - 1])) start--;
+			}
+			let end = index + 1;
+			while (end < original.length && isEmptySlot(original[end])) end++;
+			result.push(...original.slice(start, end));
+		}
+		return withTextSlots(result);
+	}
+
+	/**
 	 * Remplace le brouillon structuré par la plage choisie dans la bande transcript.
-	 *
 	 * @param {TranscriptBandSelection} selection Plage de mots sélectionnée.
 	 * @returns {void}
 	 */
 	function handleTranscriptBandSelection(selection: TranscriptBandSelection): void {
-		if (!editedTranscript() || !selection.text) return;
-		selectedTranscriptSelection = selection;
-		transcriptText = selection.text;
+		const clip = editedTranscript();
+		if (!clip || !selection.parts.length) return;
+		transcriptParts =
+			clip instanceof SpeechClip ? keepTextSlots(clip.parts, selection.parts) : selection.parts;
+		selectedTranscriptSelection = { ...selection, parts: transcriptParts };
 		void submitTranscript(true);
 	}
 
@@ -140,7 +178,7 @@
 		selection: TranscriptBandSelection | null,
 		text: string
 	): TranscriptAlignmentMetadata | null {
-		if (!selection || selection.text.trim() !== text) return null;
+		if (!selection || transcriptParts !== selection.parts) return null;
 		const selectedWords = selection.words;
 		if (selectedWords.length === 0 || selectedWords.some((word) => word.estimatedTiming))
 			return null;
@@ -195,6 +233,21 @@
 	}
 
 	/**
+	 * Une citation en cours de remplacement conserve sa traduction tant qu'elle est provisoirement vide.
+	 * @param {SpeechClip} [editing] Segment source pendant la saisie automatique.
+	 * @returns {SpeechPart[]} Contenu à écrire sur la piste.
+	 */
+	function submittedParts(editing?: SpeechClip): SpeechPart[] {
+		if (!transcriptParts.some((part) => part.type === 'citation' && !part.text.trim()))
+			return transcriptParts;
+		return transcriptParts.flatMap((part) => {
+			if (part.type !== 'citation' || part.text.trim()) return [part];
+			const previous = editing?.parts.find((item) => item.id === part.id);
+			return previous ? [previous] : [];
+		});
+	}
+
+	/**
 	 * Enregistre le texte courant et conserve l'édition lors d'une sauvegarde automatique.
 	 * @param {boolean} [keepEditing=false] Garde les champs ouverts sans notification.
 	 * @returns {Promise<void>} Promesse résolue après l'enregistrement.
@@ -204,10 +257,8 @@
 		// Un silence reste intact pendant la saisie jusqu'à la validation explicite.
 		if (keepEditing && clip instanceof SilenceClip) return;
 
-		// Les citations vides restent dans le brouillon pendant leur saisie.
-		const normalizedText = (
-			keepEditing ? transcriptText.replace(/\{\{\s*\}\}/g, '') : transcriptText
-		).trim();
+		const parts = submittedParts(keepEditing && clip instanceof SpeechClip ? clip : undefined);
+		const normalizedText = speechText(parts).trim();
 
 		if (!normalizedText) {
 			if (!keepEditing) toast.error(get(LL).editor.transcriptCannotBeEmpty());
@@ -215,10 +266,10 @@
 		}
 
 		const selectionAlignment =
-			clip instanceof SpeechClip
+			keepEditing && clip instanceof SpeechClip
 				? buildSelectionAlignmentMetadata(clip, selectedTranscriptSelection, normalizedText)
 				: null;
-		if (clip instanceof SpeechClip && clip.text === normalizedText && !selectionAlignment) {
+		if (clip instanceof SpeechClip && clip.parts === parts && !selectionAlignment) {
 			if (!keepEditing && !finishSubtitleEdit(clip.id)) cancelEditing();
 			return;
 		}
@@ -228,7 +279,7 @@
 		 * @returns {boolean} `true` si la modification a réussi.
 		 */
 		const editTranscript = (): boolean => {
-			if (!clip) return globalState.getSpeechTrack.addTranscript(normalizedText);
+			if (!clip) return globalState.getSpeechTrack.addTranscript(parts);
 			if (clip instanceof SilenceClip) {
 				return ProjectHistoryManager.track('convert silence to subtitle', () => {
 					const track = globalState.getSpeechTrack;
@@ -237,14 +288,14 @@
 					track.clips[index] = new SpeechClip(
 						clip.startTime,
 						clip.endTime,
-						normalizedText,
-						globalState.getProjectTranslation.createTranslationsForSubtitleText(normalizedText)
+						parts,
+						globalState.getProjectTranslation.createTranslationsForSubtitleText(parts)
 					);
 					return true;
 				});
 			}
 
-			const success = globalState.getSpeechTrack.editTranscript(clip, normalizedText);
+			const success = globalState.getSpeechTrack.editTranscript(clip, parts);
 			if (success && selectionAlignment) {
 				clip.alignmentMetadata = selectionAlignment;
 				clip.wbwTimestampsManuallyEdited = true;
@@ -257,7 +308,7 @@
 
 		if (!success) return;
 
-		lastSavedText = normalizedText;
+		lastSavedParts = clip instanceof SpeechClip ? clip.parts : null;
 		globalState.updateVideoPreviewUI();
 		if (keepEditing) return;
 		toast.success(clip ? get(LL).editor.transcriptUpdated() : get(LL).editor.transcriptAdded());
@@ -268,7 +319,7 @@
 		selectedTranscriptSelection = null;
 		transcriptBandSelectionResetKey += 1;
 		loadedEditId = null;
-		transcriptText = '';
+		transcriptParts = [textPart()];
 	}
 
 	// Les raccourcis de lecture restent au niveau du composeur afin de couvrir tous ses champs.
@@ -493,7 +544,7 @@
 	{:else}
 		{#key loadedEditId}
 			<StructuredTranscriptEditor
-				bind:value={transcriptText}
+				bind:value={transcriptParts}
 				isEditing={Boolean(editedTranscript())}
 				isSilence={editedTranscript() instanceof SilenceClip}
 				onCancelEditing={cancelEditing}

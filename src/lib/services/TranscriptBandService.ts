@@ -1,7 +1,14 @@
 import { Quran } from '$lib/classes/Quran';
 import type { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 import type { AITranscriptionResult, TranscriptWordTiming } from '$lib/types/transcription';
-import { spaceStructuredTranslationMarkers } from '$lib/services/StructuredTranslationService';
+import {
+	citationPart,
+	quranPart,
+	textPart,
+	speechText,
+	withTextSlots,
+	type SpeechPart
+} from '$lib/core/speechParts';
 import {
 	formatTranscriptReferencesForExport,
 	getTranscriptReferenceLogicalParts,
@@ -22,6 +29,7 @@ export type TranscriptBandWord = {
 	confidence?: number;
 	estimatedTiming?: boolean;
 	partIndex: number;
+	source?: SpeechPart;
 	partWordIndex: number;
 	partWordCount: number;
 	kind: TranscriptBandWordKind;
@@ -33,10 +41,11 @@ export type TranscriptBandSelection = {
 	startIndex: number;
 	endIndex: number;
 	words: TranscriptBandWord[];
+	parts: SpeechPart[];
 	text: string;
 };
 
-type BandClip = Pick<SpeechClip, 'id' | 'startTime' | 'endTime' | 'text' | 'alignmentMetadata'>;
+type BandClip = Pick<SpeechClip, 'id' | 'startTime' | 'endTime' | 'parts' | 'alignmentMetadata'>;
 
 type MutableTranscriptPart = Omit<TranscriptReferenceLogicalPart, 'wordCount'> & {
 	wordCount: number | null;
@@ -49,25 +58,15 @@ type ResolvedTranscriptPart = Omit<TranscriptReferenceLogicalPart, 'wordCount'> 
 /**
  * Résout le nombre de mots couvert par chaque portion structurée.
  *
- * @param {string} text Texte du segment avec ses marqueurs éventuels.
+ * @param {readonly SpeechPart[]} parts Portions du segment.
  * @param {number} totalWordCount Nombre de mots alignés par le moteur vocal.
  * @returns {Promise<ResolvedTranscriptPart[]>} Portions avec un compte de mots exploitable.
  */
 async function resolveTranscriptParts(
-	text: string,
+	parts: readonly SpeechPart[],
 	totalWordCount: number
 ): Promise<ResolvedTranscriptPart[]> {
-	const logicalParts = getTranscriptReferenceLogicalParts(text);
-	if (!logicalParts) {
-		return [
-			{
-				text,
-				referenceType: null,
-				wordCount: totalWordCount
-			}
-		];
-	}
-
+	const logicalParts = getTranscriptReferenceLogicalParts(parts);
 	const resolved: MutableTranscriptPart[] = logicalParts.map((part) => ({
 		...part,
 		wordCount: part.wordCount
@@ -164,12 +163,7 @@ async function buildAssignedTranscriptBandWords(
 		let sourceWords = clip.alignmentMetadata?.words ?? [];
 		const estimatedTiming = sourceWords.length === 0;
 		if (estimatedTiming) {
-			const text = await formatTranscriptReferencesForExport(
-				spaceStructuredTranslationMarkers(clip.text),
-				'Plain',
-				false,
-				false
-			);
+			const text = await formatTranscriptReferencesForExport(clip.parts, 'Plain', false, false);
 			const plainWords = text.trim().split(/\s+/u).filter(Boolean);
 			const wordDuration = Math.max(0, clip.endTime - clip.startTime) / plainWords.length / 1000;
 			sourceWords = plainWords.map((word, index) => ({
@@ -178,7 +172,7 @@ async function buildAssignedTranscriptBandWords(
 				end: (index + 1) * wordDuration
 			}));
 		}
-		const parts = await resolveTranscriptParts(clip.text, sourceWords.length);
+		const parts = await resolveTranscriptParts(clip.parts, sourceWords.length);
 		const baseTimeS =
 			!estimatedTiming && Number.isFinite(clip.alignmentMetadata?.timeFrom)
 				? Number(clip.alignmentMetadata?.timeFrom)
@@ -211,6 +205,7 @@ async function buildAssignedTranscriptBandWords(
 						getAbsoluteWordTimeMs(baseTimeS, sourceWord, 'end')
 					),
 					clipId: clip.id,
+					source: part.source,
 					clipWordIndex: sourceWordIndex,
 					...(estimatedTiming ? { estimatedTiming: true } : {}),
 					...(sourceWord.location ? { location: sourceWord.location } : {}),
@@ -315,6 +310,7 @@ function mergeTranscriptBandAssignment(
 	return {
 		...sourceWord,
 		clipId: assignment.clipId,
+		source: assignment.source,
 		clipWordIndex: assignment.clipWordIndex,
 		partIndex: assignment.partIndex,
 		partWordIndex: assignment.partWordIndex,
@@ -358,22 +354,24 @@ export function getTranscriptBandClipRange(
 }
 
 /**
- * Sérialise une plage de mots en conservant les marqueurs Quran et citation.
+ * Copie une plage de mots avec des identités indépendantes des clips de départ.
  *
  * @param {TranscriptBandWord[]} words Mots aplatis du projet.
  * @param {number} startIndex Index global inclusif de début.
  * @param {number} endIndex Index global inclusif de fin.
- * @returns {string} Texte structuré prêt à être chargé dans l'éditeur.
+ * @param {number|null} [editedClipId] Seul segment dont on peut reprendre les identités.
+ * @returns {SpeechPart[]} Contenu de la sélection.
  */
 export function serializeTranscriptBandSelection(
 	words: TranscriptBandWord[],
 	startIndex: number,
-	endIndex: number
-): string {
+	endIndex: number,
+	editedClipId?: number | null
+): SpeechPart[] {
 	const selectedWords = words
 		.filter((word) => word.globalIndex >= startIndex && word.globalIndex <= endIndex)
 		.sort((left, right) => left.globalIndex - right.globalIndex);
-	if (selectedWords.length === 0) return '';
+	if (selectedWords.length === 0) return [];
 
 	const groups: TranscriptBandWord[][] = [];
 	for (const word of selectedWords) {
@@ -390,7 +388,25 @@ export function serializeTranscriptBandSelection(
 		}
 	}
 
-	return mergeAdjacentQuranGroups(groups).map(serializeTranscriptBandGroup).join(' ').trim();
+	const originals = new Set<string>();
+	const portions = editedClipId == null ? mergeAdjacentQuranGroups(groups) : groups;
+	return withTextSlots(
+		portions.map((group) => {
+			const first = group[0];
+			const part = first.source;
+			if (
+				part &&
+				first.clipId === editedClipId &&
+				!originals.has(part.id) &&
+				group.length === first.partWordCount &&
+				group.every((w, i) => w.partWordIndex === i)
+			) {
+				originals.add(part.id);
+				return JSON.parse(JSON.stringify(part)) as SpeechPart;
+			}
+			return serializeTranscriptBandGroup(group);
+		})
+	);
 }
 
 /**
@@ -399,22 +415,31 @@ export function serializeTranscriptBandSelection(
  * @param {TranscriptBandWord[]} words Mots aplatis du projet.
  * @param {number} startIndex Index global inclusif de début.
  * @param {number} endIndex Index global inclusif de fin.
+ * @param {number|null} [editedClipId] Seul segment dont on peut reprendre les identités.
  * @returns {TranscriptBandSelection} Sélection ordonnée et son texte structuré.
  */
 export function createTranscriptBandSelection(
 	words: TranscriptBandWord[],
 	startIndex: number,
-	endIndex: number
+	endIndex: number,
+	editedClipId?: number | null
 ): TranscriptBandSelection {
 	const normalizedStart = Math.min(startIndex, endIndex);
 	const normalizedEnd = Math.max(startIndex, endIndex);
+	const parts = serializeTranscriptBandSelection(
+		words,
+		normalizedStart,
+		normalizedEnd,
+		editedClipId
+	);
 	return {
 		startIndex: normalizedStart,
 		endIndex: normalizedEnd,
 		words: words
 			.filter((word) => word.globalIndex >= normalizedStart && word.globalIndex <= normalizedEnd)
 			.sort((left, right) => left.globalIndex - right.globalIndex),
-		text: serializeTranscriptBandSelection(words, normalizedStart, normalizedEnd)
+		parts,
+		text: speechText(parts)
 	};
 }
 
@@ -439,14 +464,14 @@ function getAbsoluteWordTimeMs(
  * Sérialise un groupe provenant d'une même portion structurée.
  *
  * @param {TranscriptBandWord[]} group Groupe contigu de mots.
- * @returns {string} Portion sérialisée.
+ * @returns {SpeechPart} Nouvelle occurrence de la portion sélectionnée.
  */
-function serializeTranscriptBandGroup(group: TranscriptBandWord[]): string {
+function serializeTranscriptBandGroup(group: TranscriptBandWord[]): SpeechPart {
 	const firstWord = group[0];
-	if (!firstWord) return '';
+	if (!firstWord) return textPart();
 	const text = group.map((word) => word.text).join(' ');
-	if (firstWord.kind === 'citation') return `{{${text}}}`;
-	if (firstWord.kind !== 'quran' || !firstWord.quranReference) return text;
+	if (firstWord.kind === 'citation') return citationPart(text);
+	if (firstWord.kind !== 'quran' || !firstWord.quranReference) return textPart(text);
 
 	const reference = firstWord.quranReference;
 	const referenceStart = reference.startWord ?? 1;
@@ -460,10 +485,11 @@ function serializeTranscriptBandGroup(group: TranscriptBandWord[]): string {
 		reference.endWord === null &&
 		selectedStart <= referenceStart &&
 		selectedEnd >= referenceEnd;
-	const value = isCompleteReference
-		? formatQuranReference(reference)
-		: `${reference.surah}:${reference.verse}:${selectedStart}-${selectedEnd}`;
-	return `{{${value}}}`;
+	return quranPart(
+		isCompleteReference
+			? reference
+			: { ...reference, startWord: selectedStart, endWord: selectedEnd }
+	);
 }
 
 /**
@@ -522,17 +548,4 @@ function canMergeQuranGroups(previous: TranscriptBandWord[], next: TranscriptBan
  */
 function getQuranWordIndex(word: TranscriptBandWord): number {
 	return (word.quranReference?.startWord ?? 1) + word.partWordIndex;
-}
-
-/**
- * Formate une référence Quran dans sa forme source.
- *
- * @param {QuranTranscriptReference} reference Référence à formater.
- * @returns {string} Référence sans marqueurs.
- */
-function formatQuranReference(reference: QuranTranscriptReference): string {
-	if (reference.startWord === null || reference.endWord === null) {
-		return `${reference.surah}:${reference.verse}`;
-	}
-	return `${reference.surah}:${reference.verse}:${reference.startWord}-${reference.endWord}`;
 }

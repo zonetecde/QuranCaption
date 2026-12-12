@@ -25,7 +25,7 @@ import {
 	type AIProjectTranslationBatch,
 	type AIProjectTranslationCandidate
 } from '$lib/services/AIProjectTranslationService';
-import { getStructuredTranslationDraft } from '$lib/services/StructuredTranslationService';
+import { citationPart, quranPart, textPart, referenceKey } from '$lib/core/speechParts';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
@@ -37,40 +37,40 @@ import Settings from '$lib/classes/Settings.svelte';
  * @returns {AIProjectTranslationBatch} Batch structuré minimal.
  */
 function createBatch(): AIProjectTranslationBatch {
-	const subtitle = new SpeechClip(0, 1000, 'قال {{2:255:1-2}} ثم {{إنما الأعمال بالنيات}}');
-	const translation = new VerseTranslation('{{2:255:1-2}}{{}}', 'to translate');
+	const quranAnchor = quranPart({ surah: 2, verse: 255, startWord: 1, endWord: 2 });
+	const citationAnchor = citationPart('إنما الأعمال بالنيات');
+	const subtitle = new SpeechClip(0, 1000, [
+		textPart('قال '),
+		quranAnchor,
+		textPart(' ثم '),
+		citationAnchor
+	]);
+	const translation = new VerseTranslation('', 'to translate');
 	translation.isStructuredTranslation = true;
 	subtitle.translations.test = translation;
-	const draft = getStructuredTranslationDraft(subtitle.text, translation.text);
-	const quranAnchor = draft.anchors[0];
-	const citationAnchor = draft.anchors[1];
 	const candidate: AIProjectTranslationCandidate = {
 		subtitle,
 		translation,
-		snapshot: JSON.stringify([subtitle.text, subtitle.startTime, subtitle.endTime, translation]),
-		payload: {
-			i: subtitle.id,
-			f: draft.sourceFreeTexts,
-			a: [
-				{
-					i: quranAnchor.id,
-					k: 'q',
-					s: quranAnchor.sourceValue,
-					r: '2:255',
-					f: false,
-					l: false,
-					a: 'اللَّهُ لَا',
-					u: ['God', 'there', 'is', 'no', 'deity'],
-					w: ['Allah', 'not']
-				},
-				{
-					i: citationAnchor.id,
-					k: 'c',
-					s: citationAnchor.sourceValue
-				}
-			]
-		},
-		citationIds: [citationAnchor.id],
+		snapshot: JSON.stringify([subtitle.parts, subtitle.startTime, subtitle.endTime, translation]),
+		textIds: subtitle.parts.filter((p) => p.type === 'text').map((p) => p.id),
+		anchors: [
+			{
+				i: quranAnchor.id,
+				k: 'q',
+				s: referenceKey(quranAnchor.reference),
+				r: '2:255',
+				f: false,
+				l: false,
+				a: 'اللَّهُ لَا',
+				u: ['God', 'there', 'is', 'no', 'deity'],
+				w: ['Allah', 'not']
+			},
+			{
+				i: citationAnchor.id,
+				k: 'c',
+				s: citationAnchor.text
+			}
+		],
 		quranExpectations: [
 			{
 				anchor: quranAnchor,
@@ -145,13 +145,14 @@ describe('AIProjectTranslationService', () => {
 		const edition = new Edition('test', 'test', 'English', 'English', 'ltr', 'test', '', '', '');
 		const batch = createBatch();
 		const { subtitle, translation } = batch.candidates[0];
-		translation.text = 'Existing safe translation';
-		translation.inlineStyleRuns = [
+		const initialId = subtitle.parts[0].id;
+		translation.partTexts[initialId] = 'Existing safe translation';
+		translation.partStyles[initialId] = [
 			{ startWordIndex: 0, endWordIndex: 1, bold: true, italic: false, underline: false }
 		];
 		const before = JSON.stringify(translation.toJSON());
 		batch.candidates[0].snapshot = JSON.stringify([
-			subtitle.text,
+			subtitle.parts,
 			subtitle.startTime,
 			subtitle.endTime,
 			translation
@@ -190,8 +191,8 @@ describe('AIProjectTranslationService', () => {
 			report.validItems
 		);
 		expect(applied).toEqual({ appliedSubtitles: 0, reviewSubtitles: 1 });
-		expect(translation.text).toBe('Existing safe translation');
-		expect(translation.inlineStyleRuns).toHaveLength(1);
+		expect(translation.partTexts[initialId]).toBe('Existing safe translation');
+		expect(translation.partStyles[initialId]).toHaveLength(1);
 		expect(translation.status).toBe('to review');
 		expect(translation.getFilterStatus()).toBe('to review');
 		expect(translation.reviewReason).toContain('garbled');
@@ -240,14 +241,14 @@ describe('AIProjectTranslationService', () => {
 			const batch = createBatch();
 			const candidate = batch.candidates[0];
 			if (kind === 'plain') {
-				candidate.subtitle.text = 'ده كم شخص يأخذ كم شخص';
-				candidate.payload.a = [];
-				candidate.citationIds = [];
+				candidate.subtitle.setParts([textPart('ده كم شخص يأخذ كم شخص')]);
+				candidate.anchors = [];
+				candidate.textIds = [candidate.subtitle.parts[0].id];
 				candidate.quranExpectations = [];
 			}
-			candidate.translation.text = '';
+			candidate.translation.partTexts = {};
 			candidate.snapshot = JSON.stringify([
-				candidate.subtitle.text,
+				candidate.subtitle.parts,
 				candidate.subtitle.startTime,
 				candidate.subtitle.endTime,
 				candidate.translation
@@ -291,15 +292,24 @@ describe('AIProjectTranslationService', () => {
 			});
 			const proposal =
 				kind === 'plain'
-					? 'How many people does this involve?'
-					: 'He said {{2:255:1-2}} then {{Actions depend on intentions}}';
-			expect(candidate.translation.text).toBe(proposal);
+					? { [candidate.textIds[0]]: 'How many people does this involve?' }
+					: {
+							[candidate.textIds[0]]: 'He said ',
+							[candidate.textIds[1]]: ' then ',
+							[candidate.textIds[2]]: '',
+							[candidate.anchors[1].i]: 'Actions depend on intentions'
+						};
+			expect(candidate.translation.partTexts).toEqual(proposal);
 			expect(candidate.translation.status).toBe('to review');
 			expect(candidate.translation.reviewReason).toBe(issue);
 			expect(candidate.subtitle.text).toBe(originalSource);
 			expect(globalState.getTranslationsState.filters['to review']).toBe(true);
 			if (kind === 'structured') {
-				const segment = candidate.translation.getQuranSegment('quran-0', '2:255:1-2', 4);
+				const segment = candidate.translation.getQuranSegment(
+					candidate.anchors[0].i,
+					'2:255:1-2',
+					4
+				);
 				expect(segment.startUnitIndex).toBe(0);
 				expect(segment.endUnitIndex).toBe(1);
 			}
@@ -308,7 +318,9 @@ describe('AIProjectTranslationService', () => {
 				before
 			);
 			expect(ProjectHistoryManager.redo()).toBe(true);
-			expect(globalState.getSpeechClips[0].getTranslation('test').text).toBe(proposal);
+			expect(
+				(globalState.getSpeechClips[0].getTranslation('test') as VerseTranslation).partTexts
+			).toEqual(proposal);
 			expect(globalState.getSpeechClips[0].getTranslation('test').reviewReason).toBe(issue);
 			expect(globalState.getSpeechClips[0].getTranslation('test').status).toBe('to review');
 		}
@@ -364,8 +376,7 @@ describe('AIProjectTranslationService', () => {
 			});
 			expect(report.errors).toEqual([]);
 			expect(report.validItems[0].reviewReason).toContain('uncertainty');
-			expect(report.validItems[0].freeTexts).toEqual([]);
-			expect(report.validItems[0].citations).toEqual({});
+			expect(report.validItems[0].partTexts).toEqual({});
 		}
 	);
 
@@ -374,14 +385,15 @@ describe('AIProjectTranslationService', () => {
 		const edition = new Edition('test', 'test', 'English', 'English', 'ltr', 'test', '', '', '');
 		const batch = createBatch();
 		const candidate = batch.candidates[0];
-		candidate.subtitle.text = 'Speech {{2:255}}';
-		candidate.translation.text = 'Existing {{2:255}}';
-		const segment = candidate.translation.getOrCreateQuranSegment('quran-0', '2:255', 4);
+		const full = quranPart({ surah: 2, verse: 255, startWord: null, endWord: null });
+		candidate.subtitle.setParts([textPart('Speech '), full]);
+		candidate.translation.partTexts[candidate.subtitle.parts[0].id] = 'Existing ';
+		const segment = candidate.translation.getOrCreateQuranSegment(full.id, '2:255', 4);
 		segment.isBruteForce = true;
 		segment.manualText = 'My manual verse translation';
 		const originalSegments = JSON.stringify(candidate.translation.quranSegments);
 		candidate.snapshot = JSON.stringify([
-			candidate.subtitle.text,
+			candidate.subtitle.parts,
 			candidate.subtitle.startTime,
 			candidate.subtitle.endTime,
 			candidate.translation
@@ -400,7 +412,7 @@ describe('AIProjectTranslationService', () => {
 			overwriteReviewed: true,
 			overwriteManualQuran: true
 		});
-		expect(candidate.translation.text).toBe('Existing {{2:255}}');
+		expect(candidate.translation.partTexts[candidate.subtitle.parts[0].id]).toBe('Existing ');
 		expect(JSON.stringify(candidate.translation.quranSegments)).toBe(originalSegments);
 	});
 
@@ -451,10 +463,15 @@ describe('AIProjectTranslationService', () => {
 			'2:255': 'God there is no deity except Him'
 		};
 		const before = new SpeechClip(0, 1000, 'مقدمة');
-		const target = new SpeechClip(1000, 2000, 'قال {{2:255:1-2}} ثم {{حديث}}');
+		const target = new SpeechClip(1000, 2000, [
+			textPart('قال '),
+			quranPart({ surah: 2, verse: 255, startWord: 1, endWord: 2 }),
+			textPart(' ثم '),
+			citationPart('حديث')
+		]);
 		const after = new SpeechClip(2000, 3000, 'خاتمة');
 		before.translations[edition.name] = new VerseTranslation('Introduction', 'reviewed');
-		target.translations[edition.name] = new VerseTranslation('{{2:255:1-2}}{{}}', 'to translate');
+		target.translations[edition.name] = new VerseTranslation('', 'to translate');
 		after.translations[edition.name] = new VerseTranslation('Conclusion', 'reviewed');
 		for (const translation of Object.values(target.translations)) {
 			(translation as VerseTranslation).isStructuredTranslation = true;
@@ -529,11 +546,13 @@ describe('AIProjectTranslationService', () => {
 	test('keeps reviewed subtitles between editable items in the chronological context', async () => {
 		const project = createProject();
 		const edition = new Edition('test', 'test', 'French', 'French', 'ltr', 'test', '', '', '');
-		const first = new SpeechClip(0, 1000, '{{بداية الحديث}}');
+		const first = new SpeechClip(0, 1000, [citationPart('بداية الحديث')]);
 		const middle = new SpeechClip(2000, 3000, 'تفسير المتكلم');
-		const last = new SpeechClip(4000, 5000, '{{نهاية الحديث}}');
+		const last = new SpeechClip(4000, 5000, [citationPart('نهاية الحديث')]);
 		first.translations.test = new VerseTranslation('', 'to translate');
-		middle.translations.test = new VerseTranslation('Speaker explanation', 'reviewed');
+		middle.translations.test = new VerseTranslation('', 'reviewed');
+		(middle.translations.test as VerseTranslation).partTexts[middle.parts[0].id] =
+			'Speaker explanation';
 		last.translations.test = new VerseTranslation('', 'to translate');
 		project.content.timeline.getFirstTrack(TrackType.Subtitle)!.clips.push(first, middle, last);
 		globalState.currentProject = project;
@@ -573,10 +592,9 @@ describe('AIProjectTranslationService', () => {
 				(index + 1) * 3000,
 				`Source phrase number ${index}`
 			);
-			clip.translations.test = new VerseTranslation(
-				`Traduction du passage ${index}`,
-				'ai translated'
-			);
+			const translation = new VerseTranslation('', 'ai translated');
+			translation.partTexts[clip.parts[0].id] = 'Traduction du passage ' + index;
+			clip.translations.test = translation;
 			return clip;
 		});
 		const targets = Array.from({ length: 36 }, (_, index) => clips[index * 33 + 10]);
@@ -609,10 +627,10 @@ describe('AIProjectTranslationService', () => {
 				(item) => item.editable && item.parts.some((part) => part.s === target.text)
 			);
 			expect(batch.request.timeline[promptIndex - 1].t).toBe(
-				clips[targetIndex - 1].translations.test.text
+				'Traduction du passage ' + (targetIndex - 1)
 			);
 			expect(batch.request.timeline[promptIndex + 1].t).toBe(
-				clips[targetIndex + 1].translations.test.text
+				'Traduction du passage ' + (targetIndex + 1)
 			);
 		}
 		expect(batch.request.timeline.some((item) => item.contextGapBefore)).toBe(true);
@@ -758,11 +776,13 @@ describe('AIProjectTranslationService', () => {
 
 		expect(report.errors).toEqual([]);
 		expect(report.validItems).toHaveLength(1);
-		expect(report.validItems[0].quranRanges['quran-0']).toEqual({
+		expect(report.validItems[0].quranRanges[batch.candidates[0].anchors[0].i]).toEqual({
 			startUnitIndex: 1,
 			endUnitIndex: 3
 		});
-		expect(report.validItems[0].citations['citation-1']).toBe('Actions are judged by intentions.');
+		expect(report.validItems[0].partTexts[batch.candidates[0].anchors[1].i]).toBe(
+			'Actions are judged by intentions.'
+		);
 	});
 
 	test('rejects missing anchors and generated marker braces', () => {
@@ -787,8 +807,8 @@ describe('AIProjectTranslationService', () => {
 	test('accepts omitted empty anchor arrays when the source has no editable anchors', () => {
 		const batch = createBatch();
 		const candidate = batch.candidates[0];
-		candidate.payload.a = [];
-		candidate.citationIds = [];
+		candidate.anchors = [];
+		candidate.textIds = [candidate.subtitle.parts[0].id];
 		candidate.quranExpectations = [];
 		const subtitleId = candidate.subtitle.id;
 
@@ -821,7 +841,7 @@ describe('AIProjectTranslationService', () => {
 		);
 	});
 
-	test('applies validated values without changing Quran markers', () => {
+	test('applies validated values by stable ID without changing the Quran reference', () => {
 		const batch = createBatch();
 		const subtitleId = batch.candidates[0].subtitle.id;
 		const report = validateAIProjectTranslationBatch(batch, {
@@ -885,10 +905,11 @@ describe('AIProjectTranslationService', () => {
 		const translation = batch.candidates[0].translation;
 
 		expect(applied.appliedSubtitles).toBe(1);
-		expect(translation.text).toBe(
-			'{{2:255:1-2}} then he recalled {{Actions are judged by intentions.}}'
+		expect(translation.partTexts[batch.candidates[0].anchors[1].i]).toBe(
+			'Actions are judged by intentions.'
 		);
-		expect(translation.quranSegments['quran-0']).toMatchObject({
+		expect(translation.partTexts[batch.candidates[0].textIds[1]]).toBe(' then he recalled ');
+		expect(translation.quranSegments[batch.candidates[0].anchors[0].i]).toMatchObject({
 			reference: '2:255:1-2',
 			startUnitIndex: 1,
 			endUnitIndex: 3,
@@ -942,10 +963,12 @@ describe('AIProjectTranslationService', () => {
 		};
 		batch.candidates[0].subtitle.translations[edition.name] = batch.candidates[0].translation;
 
-		const fullOnly = new SpeechClip(1000, 2000, '{{2:255}}');
-		const fullOnlyTranslation = new VerseTranslation('{{2:255}}', 'reviewed');
+		const fullOnly = new SpeechClip(1000, 2000, [
+			quranPart({ surah: 2, verse: 255, startWord: null, endWord: null })
+		]);
+		const fullOnlyTranslation = new VerseTranslation('', 'reviewed');
 		fullOnlyTranslation.isStructuredTranslation = true;
-		fullOnlyTranslation.quranSegments['quran-0'] = {
+		fullOnlyTranslation.quranSegments[fullOnly.parts[1].id] = {
 			reference: '2:255',
 			startUnitIndex: 2,
 			endUnitIndex: 3,
@@ -979,7 +1002,9 @@ describe('AIProjectTranslationService', () => {
 				fullOnlyTranslation
 			)
 		).toBe('God there is no deity except Him');
-		expect(batch.candidates[0].translation.quranSegments['quran-0']).toMatchObject({
+		expect(
+			batch.candidates[0].translation.quranSegments[batch.candidates[0].anchors[0].i]
+		).toMatchObject({
 			startUnitIndex: 1,
 			endUnitIndex: 3,
 			isBruteForce: false
@@ -989,7 +1014,7 @@ describe('AIProjectTranslationService', () => {
 	test('does not accept a Quran range for a locked passage', () => {
 		const batch = createBatch();
 		batch.candidates[0].quranExpectations[0].locked = true;
-		batch.candidates[0].payload.a[0].l = true;
+		batch.candidates[0].anchors[0].l = true;
 		const subtitleId = batch.candidates[0].subtitle.id;
 
 		const report = validateAIProjectTranslationBatch(batch, {
@@ -1020,7 +1045,7 @@ describe('AIProjectTranslationService', () => {
 			candidate
 		]);
 		expect(candidate.translation.status).toBe('ai error');
-		expect(candidate.translation.text).toBe('{{2:255:1-2}}{{}}');
+		expect(candidate.translation.partTexts).toEqual({});
 		ProjectHistoryManager.undo();
 		expect(globalState.getSpeechClips.at(-1)!.translations.test.status).toBe('to translate');
 	});
@@ -1034,17 +1059,105 @@ describe('AIProjectTranslationService', () => {
 		const candidate = batch.candidates[0];
 		project.content.timeline.getFirstTrack(TrackType.Subtitle)!.clips.push(candidate.subtitle);
 		const edition = new Edition('test', 'test', 'French', 'French', 'ltr', 'test', '', '', '');
-		candidate.subtitle.text += ' edited';
+		candidate.subtitle.setParts([...candidate.subtitle.parts, textPart(' edited')]);
 		expect(() =>
 			applyAIProjectTranslationResults(globalState.currentProject!, edition, [
-				{ candidate, freeTexts: ['', '', ''], citations: {}, quranRanges: {} }
+				{ candidate, partTexts: {}, quranRanges: {} }
 			])
 		).toThrow('changed during translation');
-		expect(candidate.translation.text).toBe('{{2:255:1-2}}{{}}');
+		expect(candidate.translation.partTexts).toEqual({});
 		expect(() =>
 			applyAIProjectTranslationResults(globalState.currentProject!, edition, [], undefined, [
 				candidate
 			])
 		).toThrow('changed during translation');
+	});
+
+	test('routes adjacent text and identical numeric quotations back to their own IDs through undo and redo', async () => {
+		initializeClassRegistry();
+		const project = createProject();
+		const edition = new Edition('test', 'test', 'English', 'English', 'ltr', 'test', '', '', '');
+		const left = textPart('a');
+		const right = textPart('b');
+		const first = citationPart('10:30');
+		const second = citationPart('10:30');
+		const clip = new SpeechClip(0, 1000, [left, right, first, textPart(' '), second]);
+		const translation = project.content.projectTranslation.createTranslationForText(clip.parts);
+		translation.partTexts[second.id] = 'second';
+		translation.partStyles[second.id] = [
+			{ startWordIndex: 0, endWordIndex: 0, bold: true, italic: false, underline: false }
+		];
+		translation.partWbwRanges[second.id] = [
+			{ arabicWordIndex: 0, startUnitIndex: 0, endUnitIndex: 0 }
+		];
+		clip.translations.test = translation;
+		project.content.timeline.getFirstTrack(TrackType.Subtitle).clips.push(clip);
+		project.content.projectTranslation.addedTranslationEditions = [edition];
+		globalState.currentProject = project;
+		ProjectHistoryManager.resetForCurrentProject();
+		const [batch] = await buildAIProjectTranslationBatches(
+			project,
+			globalState.settings!.aiTranslationSettings,
+			edition,
+			{
+				retryErrors: true,
+				overwriteAiTranslated: true,
+				overwriteReviewed: true,
+				overwriteManualQuran: false
+			}
+		);
+		expect(batch.request.timeline[0].parts.filter((p) => p.k !== 't')).toEqual([
+			{ k: 'c', i: 'citation-0', s: '10:30' },
+			{ k: 'c', i: 'citation-1', s: '10:30' }
+		]);
+		const result = validateAIProjectTranslationBatch(batch, {
+			i: [
+				{
+					i: 0,
+					f: ['A', 'B', ' ', ''],
+					c: [
+						{ i: 'citation-1', t: 'second' },
+						{ i: 'citation-0', t: 'first' }
+					],
+					q: []
+				}
+			]
+		});
+		expect(result.errors).toEqual([]);
+		applyAIProjectTranslationResults(project, edition, result.validItems);
+		expect(translation.partTexts).toMatchObject({
+			[first.id]: 'first',
+			[second.id]: 'second',
+			[left.id]: 'A',
+			[right.id]: 'B'
+		});
+		expect(translation.partStyles[second.id]).toHaveLength(1);
+		expect(translation.partWbwRanges[second.id]).toHaveLength(1);
+		ProjectHistoryManager.undo();
+		expect((globalState.getSpeechClips[0].translations.test as VerseTranslation).partTexts).toEqual(
+			{ [second.id]: 'second' }
+		);
+		ProjectHistoryManager.redo();
+		expect(
+			(globalState.getSpeechClips[0].translations.test as VerseTranslation).partTexts[first.id]
+		).toEqual('first');
+	});
+
+	test('rejects late results when an occurrence was replaced by a visually identical one', () => {
+		const project = createProject();
+		const edition = new Edition('test', 'test', 'English', 'English', 'ltr', 'test', '', '', '');
+		const [candidate] = createBatch().candidates;
+		const { subtitle } = candidate;
+		project.content.timeline.getFirstTrack(TrackType.Subtitle).clips.push(subtitle);
+		globalState.currentProject = project;
+		const original = subtitle.text;
+		subtitle.setParts(
+			subtitle.parts.map((p) => (p.type === 'citation' ? citationPart(p.text) : p))
+		);
+		expect(subtitle.text).toBe(original);
+		expect(() =>
+			applyAIProjectTranslationResults(project, edition, [], undefined, [candidate])
+		).toThrow('changed during translation');
+		expect(candidate.translation.status).toBe('to translate');
 	});
 });

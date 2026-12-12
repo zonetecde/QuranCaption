@@ -1,0 +1,109 @@
+/** Une plage de mots est locale à sa portion, y compris après un déplacement. */
+export type TranslationInlineStyleRun = {
+	startWordIndex: number;
+	endWordIndex: number;
+	bold: boolean;
+	italic: boolean;
+	underline: boolean;
+	lineBreak?: boolean;
+	color?: string | null;
+	glow?: string | null;
+};
+
+export type QuranTranscriptReference = {
+	surah: number;
+	verse: number;
+	startWord: number | null;
+	endWord: number | null;
+};
+
+type Occurrence = { readonly id: string; inlineStyleRuns?: TranslationInlineStyleRun[] };
+export type TextPart = Occurrence & { type: 'text'; text: string };
+export type CitationPart = Occurrence & { type: 'citation'; text: string };
+export type QuranPart = Occurrence & { type: 'quran'; reference: QuranTranscriptReference };
+export type SpeechPart = TextPart | CitationPart | QuranPart;
+
+/** @param {string} text Contenu littéral. @returns {TextPart} Nouvelle zone libre. */
+export function textPart(text = ''): TextPart {
+	return { id: crypto.randomUUID(), type: 'text', text };
+}
+
+/** @param {string} text Contenu cité, même s'il ressemble à une référence. @returns {CitationPart} Nouvelle citation. */
+export function citationPart(text = ''): CitationPart {
+	return { id: crypto.randomUUID(), type: 'citation', text };
+}
+
+/** @param {QuranTranscriptReference} reference Passage inclusif. @returns {QuranPart} Nouvelle occurrence. */
+export function quranPart(reference: QuranTranscriptReference): QuranPart {
+	return { id: crypto.randomUUID(), type: 'quran', reference: { ...reference } };
+}
+
+/** @param {QuranTranscriptReference} reference Passage à afficher. @returns {string} Référence lisible sans balisage. */
+export function referenceKey(reference: QuranTranscriptReference): string {
+	const { surah, verse, startWord, endWord } = reference;
+	return surah + ':' + verse + (startWord === null ? '' : ':' + startWord + '-' + endWord);
+}
+
+/** @param {QuranTranscriptReference} ref Référence à contrôler. @returns {boolean} Bornes entières et cohérentes. */
+export function validReference(ref: QuranTranscriptReference): boolean {
+	return (
+		!!ref &&
+		Number.isSafeInteger(ref.surah) &&
+		ref.surah >= 1 &&
+		ref.surah <= 114 &&
+		Number.isSafeInteger(ref.verse) &&
+		ref.verse >= 1 &&
+		ref.verse <= 286 &&
+		((ref.startWord === null && ref.endWord === null) ||
+			(ref.startWord !== null &&
+				ref.endWord !== null &&
+				Number.isSafeInteger(ref.startWord) &&
+				Number.isSafeInteger(ref.endWord) &&
+				ref.startWord >= 1 &&
+				ref.endWord >= ref.startWord))
+	);
+}
+
+/**
+ * Conserve les zones de texte même vides car une langue peut y ajouter une phrase.
+ * Deux zones devenues voisines gardent chacune leur identité et leurs traductions.
+ * @param {readonly SpeechPart[]} parts Contenu en ordre de lecture.
+ * @returns {SpeechPart[]} Contenu avec une zone libre de part et d'autre des blocs.
+ */
+export function withTextSlots(parts: readonly SpeechPart[]): SpeechPart[] {
+	const result: SpeechPart[] = [];
+	const ids = new Set<string>();
+	for (const part of parts) {
+		if (!part.id || ids.has(part.id)) throw new TypeError('Duplicate or missing speech part id');
+		ids.add(part.id);
+		if (part.type !== 'text' && result.at(-1)?.type !== 'text') result.push(textPart());
+		result.push(part);
+	}
+	if (result.at(-1)?.type !== 'text') result.push(textPart());
+	return result;
+}
+
+/** @param {string} left Texte précédent. @param {string} right Texte à ajouter. @returns {string} Séparateur typographique. */
+export function speechSeparator(left: string, right: string): string {
+	return left && right && !/[\s([{«“‘]$/u.test(left) && !/^[\s.,;:!?،؛؟…)\]}»”’]/u.test(right)
+		? ' '
+		: '';
+}
+
+/** @param {readonly SpeechPart[]} parts Portions à lire. @returns {string} Projection de recherche et d'affichage, jamais réinterprétée. */
+export function speechText(parts: readonly SpeechPart[]): string {
+	let result = '';
+	for (const part of parts) {
+		const value = part.type === 'quran' ? referenceKey(part.reference) : part.text;
+		result += speechSeparator(result, value) + value;
+	}
+	return result;
+}
+
+/** @param {readonly SpeechPart[]} parts Portions du segment. @returns {boolean} Verset entier sans autre contenu. */
+export function isCompleteQuranOnlySubtitle(parts: readonly SpeechPart[]): boolean {
+	const blocks = parts.filter((part) => part.type !== 'text' || part.text.trim());
+	return (
+		blocks.length === 1 && blocks[0].type === 'quran' && blocks[0].reference.startWord === null
+	);
+}

@@ -1,3 +1,9 @@
+import { speechText } from '$lib/core/speechParts';
+import {
+	joinSpeechContent,
+	splitSpeechContent,
+	splitTranscriptTextAtWordBoundary
+} from './subtitleEditing/transcript';
 import { requestSpeech } from './providers/speech';
 import { projectTask } from './providers/projectTask';
 import { getSpeechTrack } from '$lib/editor/speech';
@@ -15,11 +21,7 @@ import {
 	normalizeArabicSubtitlePunctuation,
 	validateSpeechBoundaries
 } from './SpeechToTextService';
-import {
-	buildTranscriptBandWords,
-	serializeTranscriptBandSelection,
-	type TranscriptBandWord
-} from './TranscriptBandService';
+import { buildTranscriptBandWords, type TranscriptBandWord } from './TranscriptBandService';
 import {
 	getTranscriptReferenceLogicalParts,
 	loadReferencedVerse
@@ -117,18 +119,18 @@ export async function rearrangeProjectSubtitles(
 			clip instanceof SpeechClip &&
 			Object.getPrototypeOf(clip) === SpeechClip.prototype &&
 			clip.alignmentMetadata?.words.length &&
-			!clip.arabicInlineStyleRuns.length &&
+			!clip.parts.some((part) => part.inlineStyleRuns?.length) &&
 			!clip.associatedImagePath &&
 			!clip.visualMergeGroupId &&
 			!clip.wbwTimestampsManuallyEdited
 		) {
 			const timings = clip.alignmentMetadata.words;
-			let parts = getTranscriptReferenceLogicalParts(clip.text);
+			let parts = getTranscriptReferenceLogicalParts(clip.parts);
 			for (const part of parts ?? []) {
 				if (part.wordCount === null && part.quranReference)
 					await loadReferencedVerse(part.quranReference.surah, part.quranReference.verse);
 			}
-			parts = getTranscriptReferenceLogicalParts(clip.text);
+			parts = getTranscriptReferenceLogicalParts(clip.parts);
 			let cursor = 0;
 			const tokens = parts
 				? parts.flatMap((part) => {
@@ -145,7 +147,7 @@ export async function rearrangeProjectSubtitles(
 				!parts?.some((part) => part.wordCount === null) &&
 				tokens.length === timings.length &&
 				Math.abs(clip.alignmentMetadata.timeFrom * 1000 - clip.startTime) <= 1 &&
-				!tokens.some((token) => !token || token.includes('{{') || token.includes('}}')) &&
+				tokens.every(Boolean) &&
 				timings.every(
 					(word, i) =>
 						Number.isFinite(word.start) &&
@@ -209,6 +211,10 @@ export async function rearrangeProjectSubtitles(
 	if (!wordCount) throw new Error(copy.rearrangeNoTimings());
 	const blocks = timeline.filter((entry): entry is SpeechBlock => entry.type === 'speech');
 	const output: Clip[] = [...retained];
+	type Content = Pick<SpeechClip, 'parts' | 'translations'>;
+	// Les blocs sont parcourus dans l'ordre et sans chevauchement. Chaque nouvelle
+	// frontière ne découpe que le reste non consommé du sous-titre précédent.
+	let remainder: Content | undefined;
 	const reasoning = resolveAIReasoning(
 		settings.textAiApiEndpoint,
 		settings.advancedTrimModel,
@@ -352,11 +358,28 @@ export async function rearrangeProjectSubtitles(
 					lastWord.clipWordIndex === lastSource.alignmentMetadata!.words.length - 1
 						? lastSource.endTime
 						: Math.round(segment.end * 1000);
-				const originalText = serializeTranscriptBandSelection(
-					words,
-					words[0].globalIndex,
-					words[words.length - 1].globalIndex
-				);
+				const fragments: Content[] = [];
+				for (let from = 0; from < words.length; ) {
+					const first = words[from];
+					const current = eligible.get(first.clipId!)!;
+					let to = from + 1;
+					while (to < words.length && words[to].clipId === first.clipId) to++;
+					const total = current.alignmentMetadata!.words.length - first.clipWordIndex!;
+					let fragment: Content = remainder ?? current;
+					remainder = undefined;
+					if (to - from < total) {
+						const halves = await splitTranscriptTextAtWordBoundary(
+							fragment.parts,
+							to - from,
+							total
+						);
+						if (!halves) throw new Error(copy.rearrangeNoTimings());
+						[fragment, remainder] = splitSpeechContent(fragment, halves);
+					}
+					fragments.push(fragment);
+					from = to;
+				}
+				const originalText = speechText(fragments.flatMap((content) => content.parts));
 				const text = normalizeArabicSubtitlePunctuation(originalText);
 				if (
 					words.every((word) => word.clipId === source.id) &&
@@ -368,26 +391,25 @@ export async function rearrangeProjectSubtitles(
 					output.push(source);
 					continue;
 				}
-				const clip = new SpeechClip(
-					start,
-					end,
-					text,
-					project.content.projectTranslation.createTranslationsForSubtitleText(text),
-					true,
-					null,
-					{
-						source: source.alignmentMetadata!.source,
-						timeFrom: start / 1000,
-						timeTo: end / 1000,
-						matchedText: text,
-						words: words.map((word) => ({
-							...eligible.get(word.clipId!)!.alignmentMetadata!.words[word.clipWordIndex],
-							word: text === originalText ? word.text : word.text.replace(/\?/gu, '؟'),
-							start: (word.startMs - start) / 1000,
-							end: (word.endMs - start) / 1000
-						}))
-					}
-				);
+				const content = joinSpeechContent(fragments);
+				const parts =
+					text === originalText
+						? content.parts
+						: content.parts.map((part) =>
+								part.type === 'quran' ? part : { ...part, text: part.text.replace(/\?/gu, '؟') }
+							);
+				const clip = new SpeechClip(start, end, parts, content.translations, true, null, {
+					source: source.alignmentMetadata!.source,
+					timeFrom: start / 1000,
+					timeTo: end / 1000,
+					matchedText: text,
+					words: words.map((word) => ({
+						...eligible.get(word.clipId!)!.alignmentMetadata!.words[word.clipWordIndex],
+						word: text === originalText ? word.text : word.text.replace(/\?/gu, '؟'),
+						start: (word.startMs - start) / 1000,
+						end: (word.endMs - start) / 1000
+					}))
+				});
 				clip.needsReview = words.some((word) => eligible.get(word.clipId!)!.needsReview);
 				clip.needsCoverageReview = words.some(
 					(word) => eligible.get(word.clipId!)!.needsCoverageReview

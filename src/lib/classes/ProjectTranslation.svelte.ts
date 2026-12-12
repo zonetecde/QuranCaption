@@ -1,13 +1,12 @@
 import { getSpeechTrack } from '$lib/editor/speech';
 import type { SpeechClip } from './SpeechClip.svelte';
 import {
-	type StructuredTranslationAnchor,
-	createStructuredTranslationSkeleton,
-	getStructuredTranslationDraft,
-	getUniqueQuranReferences,
-	spaceStructuredTranslationMarkers,
-	isCompleteQuranOnlySubtitle
-} from '$lib/services/StructuredTranslationService';
+	isCompleteQuranOnlySubtitle,
+	type SpeechPart,
+	type QuranPart,
+	referenceKey,
+	speechSeparator
+} from '$lib/core/speechParts';
 
 import { globalState } from '$lib/runes/main.svelte';
 import { Edition } from './Edition';
@@ -478,12 +477,12 @@ export class ProjectTranslation extends SerializableBase {
 
 	/**
 	 * Crée une traduction libre initiale pour un texte de sous-titre.
-	 * @param {string} sourceText Texte arabe contenant éventuellement des ancres.
+	 * @param {readonly SpeechPart[]} sourceText Portions du sous-titre.
 	 * @returns {VerseTranslation} Traduction structurée prête à être éditée.
 	 */
-	createTranslationForText(sourceText: string): VerseTranslation {
+	createTranslationForText(sourceText: readonly SpeechPart[]): VerseTranslation {
 		const translation = new VerseTranslation(
-			createStructuredTranslationSkeleton(sourceText),
+			'',
 			isCompleteQuranOnlySubtitle(sourceText) ? 'completed by default' : 'to translate'
 		);
 		translation.isStructuredTranslation = true;
@@ -493,10 +492,12 @@ export class ProjectTranslation extends SerializableBase {
 
 	/**
 	 * Crée les traductions manquantes d'un nouveau sous-titre pour toutes les langues du projet.
-	 * @param {string} sourceText Texte du nouveau sous-titre.
+	 * @param {readonly SpeechPart[]} sourceText Portions du nouveau sous-titre.
 	 * @returns {{ [key: string]: VerseTranslation }} Traductions indexées par langue.
 	 */
-	createTranslationsForSubtitleText(sourceText: string): { [key: string]: VerseTranslation } {
+	createTranslationsForSubtitleText(sourceText: readonly SpeechPart[]): {
+		[key: string]: VerseTranslation;
+	} {
 		return Object.fromEntries(
 			this.addedTranslationEditions.map((language) => [
 				language.name,
@@ -546,7 +547,10 @@ export class ProjectTranslation extends SerializableBase {
 			(clip): clip is SpeechClip => clip.type === 'Subtitle'
 		);
 		const downloaded: Record<string, string> = {};
-		for (const reference of getUniqueQuranReferences(clips.map((clip) => clip.text))) {
+		for (const part of clips.flatMap((clip) => clip.parts)) {
+			if (part.type !== 'quran') continue;
+			const reference = part.reference;
+			if (downloaded[reference.surah + ':' + reference.verse]) continue;
 			if (!valid()) return null;
 			checkRequest(options);
 			const { surah, verse } = reference;
@@ -568,7 +572,7 @@ export class ProjectTranslation extends SerializableBase {
 		return history.track(reset ? 'reset translation language' : 'add translation language', () => {
 			this.versesTranslations[name] = { ...this.versesTranslations[name], ...downloaded };
 			for (const subtitle of clips)
-				subtitle.translations[name] = this.createTranslationForText(subtitle.text);
+				subtitle.translations[name] = this.createTranslationForText(subtitle.parts);
 			if (!existing) this.addedTranslationEditions.push(edition);
 			project.content.videoStyle.styles.push(...styles);
 			this.updateProjectPercentage(project, edition);
@@ -582,12 +586,14 @@ export class ProjectTranslation extends SerializableBase {
 	 * @param {Project} project Document propriétaire, y compris une copie destinée à l'export.
 	 * @param {Edition[]} editions Langues nécessaires à l'opération.
 	 * @param {RequestOptions} options Annulation ou remplacement de la session.
-	 * @returns {Promise<void>} Résolution terminée pour les références non remplacées manuellement.
+	 * @param {boolean} includeManual Charger aussi les passages dont le remplacement est demandé.
+	 * @returns {Promise<void>} Résolution des éditions nécessaires.
 	 */
 	async prepareSpeechReferences(
 		project: Project,
 		editions: Edition[],
-		options: RequestOptions = {}
+		options: RequestOptions = {},
+		includeManual = false
 	): Promise<void> {
 		if (
 			project.kind !== 'speech' ||
@@ -598,23 +604,19 @@ export class ProjectTranslation extends SerializableBase {
 		const clips = getSpeechTrack(project).clips.filter(
 			(clip): clip is SpeechClip => clip.type === 'Subtitle'
 		);
-		const drafts = clips.map((clip) => ({
-			clip,
-			anchors: getStructuredTranslationDraft(clip.text, '').anchors
-		}));
 		const history = getProjectSession(project).history;
 		let missing = false;
 		for (const edition of editions) {
 			const source = edition.quranEdition;
 			if (!source) continue;
 			const references = new Map<string, { surah: number; verse: number }>();
-			for (const { clip, anchors } of drafts) {
+			for (const clip of clips) {
 				const translation = clip.translations[edition.name];
 				if (!(translation instanceof VerseTranslation)) continue;
-				for (const anchor of anchors) {
-					const ref = anchor.quranReference;
-					if (!ref || translation.getQuranSegment(anchor.id, anchor.sourceValue, 0).isBruteForce)
-						continue;
+				for (const anchor of clip.parts) {
+					if (anchor.type !== 'quran') continue;
+					const ref = anchor.reference;
+					if (!includeManual && translation.quranSegments[anchor.id]?.isBruteForce) continue;
 					references.set(ref.surah + ':' + ref.verse, ref);
 				}
 			}
@@ -644,13 +646,13 @@ export class ProjectTranslation extends SerializableBase {
 	}
 
 	/**
-	 * Résout les ancres Quran et citations d'une traduction pour son affichage final.
+	 * Résout les passages coraniques et citations d'une traduction pour son affichage final.
 	 * @param {Edition} language Langue du projet.
 	 * @param {SpeechClip} subtitle Sous-titre source.
 	 * @param {VerseTranslation} translation Traduction structurée.
 	 * @param {boolean} wrapQuranReferences Encadre les passages Quran avec des accolades simples.
 	 * @param {object} exportOptions Numéros et ornements du fichier de sous-titres.
-	 * @returns {string} Texte final sans doubles accolades visibles.
+	 * @returns {string} Texte destiné à la lecture ou à la sortie.
 	 */
 	resolveStructuredTranslationText(
 		language: Edition,
@@ -659,56 +661,39 @@ export class ProjectTranslation extends SerializableBase {
 		wrapQuranReferences = false,
 		exportOptions?: { numbers: boolean; brackets: boolean }
 	): string {
-		if (!translation.isStructuredTranslation) return translation.text;
-
-		const draft = getStructuredTranslationDraft(
-			subtitle.text,
-			wrapQuranReferences ? spaceStructuredTranslationMarkers(translation.text) : translation.text
-		);
 		let resolved = '';
-
-		for (let index = 0; index < draft.anchors.length; index++) {
-			const anchor = draft.anchors[index];
-			resolved += draft.freeTexts[index] ?? '';
-			if (wrapQuranReferences && resolved && !/\s$/.test(resolved)) resolved += ' ';
-			if (anchor.type === 'citation') {
-				resolved += anchor.value;
-				continue;
+		for (const part of subtitle.parts) {
+			let text = translation.partTexts[part.id] ?? '';
+			if (part.type === 'quran') {
+				text = this.resolveSpeechQuranText(language.name, translation, part);
+				if (exportOptions?.numbers)
+					text = part.reference.surah + ':' + part.reference.verse + '. ' + text;
+				if (exportOptions?.brackets) text = '\uFD3F' + text + '\uFD3E';
+				else if (wrapQuranReferences) text = '{' + text + '}';
 			}
-
-			const text = this.resolveSpeechQuranText(language.name, translation, anchor);
-			const ref = anchor.quranReference;
-			const numbered =
-				exportOptions?.numbers && ref ? ref.surah + ':' + ref.verse + '. ' + text : text;
-			resolved += exportOptions?.brackets
-				? '\uFD3F' + numbered + '\uFD3E'
-				: wrapQuranReferences
-					? '{' + text + '}'
-					: numbered;
+			resolved += speechSeparator(resolved, text) + text;
 		}
-
-		return resolved + (draft.freeTexts[draft.anchors.length] ?? '');
+		return resolved;
 	}
 
 	/**
 	 * Résout le passage choisi pour cette occurrence, commun à l'éditeur et aux sorties.
 	 * @param {string} editionName Identifiant de la langue.
 	 * @param {VerseTranslation} translation Texte comportant l'ancre.
-	 * @param {StructuredTranslationAnchor} anchor Référence à résoudre.
+	 * @param {QuranPart} anchor Référence à résoudre.
 	 * @returns {string} Extrait officiel ou saisie manuelle.
 	 */
 	resolveSpeechQuranText(
 		editionName: string,
 		translation: VerseTranslation,
-		anchor: StructuredTranslationAnchor
+		anchor: QuranPart
 	): string {
-		const reference = anchor.quranReference;
-		if (!reference) return '';
+		const reference = anchor.reference;
 		const original =
 			this.versesTranslations[editionName]?.[reference.surah + ':' + reference.verse] ?? '';
 		const settings = translation.getQuranSegment(
 			anchor.id,
-			anchor.sourceValue,
+			referenceKey(anchor.reference),
 			Math.max(0, getTranslationTrimUnits(original).length - 1)
 		);
 		if (settings.isBruteForce) return settings.manualText;

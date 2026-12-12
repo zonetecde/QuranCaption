@@ -159,7 +159,15 @@ export class AssetClip extends Clip {
 export class ClipWithTranslation extends Clip {
 	hasBeenVerified: boolean = $state(false);
 	translations: { [key: string]: Translation } = $state({});
-	text: string = $state('');
+	#text = $state('');
+	/** @returns {string} Texte du clip ou projection des portions pour la parole. */
+	get text(): string {
+		return this.#text;
+	}
+	/** @param {string} value Texte d'un clip simple. */
+	set text(value: string) {
+		this.#text = value;
+	}
 	arabicInlineStyleRuns: TranslationInlineStyleRun[] = $state([]);
 	associatedImagePath: string | null = $state(null);
 	needsLongReview: boolean = $state(false); // Vrai si le segment a été marqué comme trop long.
@@ -180,7 +188,7 @@ export class ClipWithTranslation extends Clip {
 	) {
 		super(startTime, endTime, type);
 		this.translations = translations;
-		this.text = text;
+		this.#text = text;
 		this.comeFromIA = comeFromIA;
 		this.confidence = comeFromIA ? confidence : null;
 		// Le segment est marqué comme besoin de review si c'est un segment IA et qu'il a une confiance inférieure à 75%

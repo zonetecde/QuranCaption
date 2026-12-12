@@ -5,20 +5,19 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import {
-		convertStructuredQuotationToText,
-		getStructuredTranslationDraft,
-		serializeStructuredTranslation,
-		type StructuredTranslationDraft
-	} from '$lib/services/StructuredTranslationService';
-	import type { QuranTranscriptReference } from '$lib/services/TranscriptReferenceService';
-	import { untrack } from 'svelte';
+		citationPart,
+		quranPart,
+		withTextSlots,
+		type SpeechPart,
+		type QuranTranscriptReference
+	} from '$lib/core/speechParts';
+
 	import QuranPassageSelector from './QuranPassageSelector.svelte';
 	import TranscriptAnchorBlock from './TranscriptAnchorBlock.svelte';
 	import TranscriptPartInput from './TranscriptPartInput.svelte';
 
 	type Props = {
-		value: string;
-		input?: HTMLTextAreaElement | null;
+		value: SpeechPart[];
 		isEditing: boolean;
 		isSilence?: boolean;
 		onCancelEditing: () => void;
@@ -34,7 +33,6 @@
 
 	let {
 		value = $bindable(),
-		input = $bindable(null),
 		isEditing,
 		isSilence = false,
 		onCancelEditing,
@@ -43,15 +41,12 @@
 		onConvertToSilence
 	}: Props = $props();
 
-	const initialValue = untrack(() => value);
-	let lastSerializedText = initialValue;
-	let transcriptDraft = $state<StructuredTranslationDraft>(
-		getStructuredTranslationDraft(initialValue, initialValue)
-	);
 	let transcriptFontSize = $state(globalState.settings?.persistentUiState.transcriptFontSize ?? 16);
-	let activeVerseAnchorIndex: number | null = $state(null);
-	let verseSelectorIsNew = $state(false);
-	let nextAnchorId = 0;
+	let verseEditor = $state.raw<{
+		source: SpeechPart[];
+		targetId: string | null;
+		reference: QuranTranscriptReference;
+	} | null>(null);
 
 	const copy = $derived($LL.editor);
 	const transcriptDirection = $derived(() => getTranscriptDirection());
@@ -63,32 +58,14 @@
 		`${transcriptFontStyle}; height: ${transcriptInputHeight}px !important; min-height: ${transcriptInputHeight}px !important; max-height: ${transcriptInputHeight}px !important`
 	);
 	const transcriptBlockStyle = $derived(`height: ${transcriptInputHeight}px`);
-	const activeQuranReference = $derived(
-		activeVerseAnchorIndex === null
-			? null
-			: (transcriptDraft.anchors[activeVerseAnchorIndex]?.quranReference ?? null)
-	);
-
 	$effect(() => {
 		void Quran.load();
 	});
 
-	// Recharge uniquement les valeurs imposées par le parent; les frappes locales sont déjà synchronisées.
+	// Une annulation ou un changement de segment peut remplacer la cible pendant la sélection.
 	$effect(() => {
-		if (value !== lastSerializedText) loadTranscriptDraft(value);
+		if (verseEditor && verseEditor.source !== value) verseEditor = null;
 	});
-
-	/**
-	 * Charge un texte sérialisé dans l'éditeur structuré.
-	 * @param {string} text Texte de transcription contenant éventuellement des marqueurs.
-	 * @returns {void}
-	 */
-	function loadTranscriptDraft(text: string): void {
-		lastSerializedText = text;
-		transcriptDraft = getStructuredTranslationDraft(text, text);
-		activeVerseAnchorIndex = null;
-		verseSelectorIsNew = false;
-	}
 
 	/**
 	 * Met à jour et sauvegarde la taille d'affichage du transcript.
@@ -103,13 +80,25 @@
 	}
 
 	/**
-	 * Sérialise l'état courant sans exposer les marqueurs dans l'interface.
+	 * Publie une nouvelle liste sans modifier les objets du document en cours d'édition.
+	 * @param {SpeechPart[]} parts Brouillon dans l'ordre d'affichage.
 	 * @returns {void}
 	 */
-	function syncTranscriptText(): void {
-		lastSerializedText = serializeStructuredTranslation(transcriptDraft);
-		value = lastSerializedText;
+	function updateDraft(parts: SpeechPart[]): void {
+		value = withTextSlots(parts);
 		if (isEditing) void onSubmit(true);
+	}
+
+	/**
+	 * Remplace une seule occurrence ou la supprime, même si sa voisine a le même contenu.
+	 * @param {string} id Identité de l'occurrence ciblée.
+	 * @param {SpeechPart | null} replacement Nouvelle portion ou suppression.
+	 * @returns {void}
+	 */
+	function replacePart(id: string, replacement: SpeechPart | null): void {
+		updateDraft(
+			value.flatMap((part) => (part.id !== id ? [part] : replacement ? [replacement] : []))
+		);
 	}
 
 	/**
@@ -117,13 +106,7 @@
 	 * @returns {'ltr' | 'rtl'} Sens de lecture des blocs.
 	 */
 	function getTranscriptDirection(): 'ltr' | 'rtl' {
-		let displayText = '';
-		for (let index = 0; index < transcriptDraft.anchors.length; index++) {
-			displayText += transcriptDraft.freeTexts[index] ?? '';
-			const anchor = transcriptDraft.anchors[index];
-			displayText += anchor.type === 'quran' ? 'ا' : anchor.value;
-		}
-		displayText += transcriptDraft.freeTexts[transcriptDraft.anchors.length] ?? '';
+		const displayText = value.map((part) => (part.type === 'quran' ? 'ا' : part.text)).join('');
 		const firstStrongCharacter = displayText.match(
 			/[\p{Script=Arabic}\p{Script=Hebrew}\p{L}]/u
 		)?.[0];
@@ -134,177 +117,36 @@
 	}
 
 	/**
-	 * Met à jour une zone de texte libre.
-	 * @param {number} index Index de la zone.
-	 * @param {string} nextValue Nouvelle valeur.
+	 * Ouvre un brouillon de passage sans créer de référence provisoire dans le projet.
+	 * @param {SpeechPart} [part] Passage existant ou insertion en fin de segment.
 	 * @returns {void}
 	 */
-	function updateFreeText(index: number, nextValue: string): void {
-		transcriptDraft.freeTexts[index] = nextValue;
-		syncTranscriptText();
+	function openVerseSelector(part?: SpeechPart): void {
+		verseEditor = {
+			source: value,
+			targetId: part?.id ?? null,
+			reference:
+				part?.type === 'quran'
+					? part.reference
+					: { surah: 1, verse: 1, startWord: null, endWord: null }
+		};
 	}
 
 	/**
-	 * Met à jour le contenu d'une citation.
-	 * @param {number} index Index de l'ancre.
-	 * @param {string} nextValue Nouveau contenu.
-	 * @returns {void}
-	 */
-	function updateQuotation(index: number, nextValue: string): void {
-		transcriptDraft.anchors[index].value = nextValue;
-		syncTranscriptText();
-	}
-
-	/**
-	 * Convertit une zone de texte libre entière en citation au même emplacement.
-	 * @param {number} index Index de la zone libre.
-	 * @returns {void}
-	 */
-	function convertTextToQuotation(index: number): void {
-		const text = transcriptDraft.freeTexts[index] ?? '';
-		if (!text.trim()) return;
-		transcriptDraft.freeTexts[index] = '';
-		transcriptDraft.freeTexts.splice(index + 1, 0, '');
-		transcriptDraft.anchors.splice(index, 0, {
-			id: `transcript-${nextAnchorId++}`,
-			index,
-			type: 'citation',
-			sourceValue: text,
-			value: text,
-			quranReference: null
-		});
-		syncTranscriptText();
-	}
-
-	/**
-	 * Convertit une citation en texte libre sans perdre les textes voisins.
-	 * @param {number} index Index de l'ancre de citation.
-	 * @returns {void}
-	 */
-	function convertQuotationToText(index: number): void {
-		convertStructuredQuotationToText(transcriptDraft, index);
-		syncTranscriptText();
-	}
-
-	/**
-	 * Convertit un passage Quran en texte libre en conservant son contenu arabe.
-	 * @param {number} index Index de l'ancre Quran.
-	 * @param {string} text Texte arabe du passage sélectionné.
-	 * @returns {void}
-	 */
-	function convertQuranToText(index: number, text: string): void {
-		const anchor = transcriptDraft.anchors[index];
-		if (anchor?.type !== 'quran' || !text) return;
-		anchor.type = 'citation';
-		anchor.value = text;
-		convertQuotationToText(index);
-	}
-
-	/**
-	 * Ajoute une ancre à la fin logique du sous-titre.
-	 * @param {'quran' | 'citation'} type Type de bloc à insérer.
-	 * @returns {void}
-	 */
-	function insertAnchor(type: 'quran' | 'citation'): void {
-		const index = transcriptDraft.anchors.length;
-		const freeText = transcriptDraft.freeTexts[index] ?? '';
-		transcriptDraft.freeTexts[index] = freeText;
-		transcriptDraft.freeTexts.push('');
-		transcriptDraft.anchors.splice(index, 0, {
-			id: `transcript-${nextAnchorId++}`,
-			index,
-			type,
-			sourceValue: type === 'quran' ? '1:1' : '',
-			value: type === 'quran' ? '1:1' : '',
-			quranReference:
-				type === 'quran' ? { surah: 1, verse: 1, startWord: null, endWord: null } : null
-		});
-		// La référence provisoire du sélecteur ne doit jamais affecter les timings du projet.
-		if (type === 'quran') openVerseSelector(index, true);
-		else syncTranscriptText();
-	}
-
-	/**
-	 * Supprime un bloc et fusionne les textes libres qui l'entourent.
-	 * @param {number} index Index de l'ancre.
-	 * @returns {void}
-	 */
-	function removeAnchor(index: number): void {
-		transcriptDraft.freeTexts[index] =
-			(transcriptDraft.freeTexts[index] ?? '') + (transcriptDraft.freeTexts[index + 1] ?? '');
-		transcriptDraft.freeTexts.splice(index + 1, 1);
-		transcriptDraft.anchors.splice(index, 1);
-		if (activeVerseAnchorIndex === index) {
-			activeVerseAnchorIndex = null;
-			verseSelectorIsNew = false;
-		} else if (activeVerseAnchorIndex !== null && activeVerseAnchorIndex > index) {
-			activeVerseAnchorIndex -= 1;
-		}
-		syncTranscriptText();
-	}
-
-	/**
-	 * Ouvre le sélecteur pour une ancre Quran.
-	 * @param {number} index Index de l'ancre.
-	 * @param {boolean} isNew Indique si l'ancre doit être supprimée en cas d'annulation.
-	 * @returns {void}
-	 */
-	function openVerseSelector(index: number, isNew: boolean = false): void {
-		if (!transcriptDraft.anchors[index]?.quranReference) return;
-		activeVerseAnchorIndex = index;
-		verseSelectorIsNew = isNew;
-	}
-
-	/**
-	 * Ferme le sélecteur et retire une ancre qui n'a jamais été confirmée.
-	 * @returns {void}
-	 */
-	function cancelVerseSelection(): void {
-		const index = activeVerseAnchorIndex;
-		const shouldRemoveAnchor = verseSelectorIsNew;
-		activeVerseAnchorIndex = null;
-		verseSelectorIsNew = false;
-		if (shouldRemoveAnchor && index !== null) removeAnchor(index);
-	}
-
-	/**
-	 * Applique une référence Quran à l'ancre active.
-	 * @param {QuranTranscriptReference} reference Référence et plage de mots sélectionnées.
+	 * Applique la sélection à la portion qui a ouvert le sélecteur.
+	 * @param {QuranTranscriptReference} reference Référence confirmée.
 	 * @returns {void}
 	 */
 	function applyVerseSelection(reference: QuranTranscriptReference): void {
-		if (activeVerseAnchorIndex === null) return;
-		const sourceValue =
-			reference.startWord === null || reference.endWord === null
-				? `${reference.surah}:${reference.verse}`
-				: `${reference.surah}:${reference.verse}:${reference.startWord}-${reference.endWord}`;
-		const anchor = transcriptDraft.anchors[activeVerseAnchorIndex];
-		anchor.sourceValue = sourceValue;
-		anchor.value = sourceValue;
-		anchor.quranReference = reference;
-		syncTranscriptText();
-		activeVerseAnchorIndex = null;
-		verseSelectorIsNew = false;
-	}
-
-	/**
-	 * Retire les citations vides avant la validation du segment.
-	 * @returns {void}
-	 */
-	function removeEmptyQuotations(): void {
-		for (let index = transcriptDraft.anchors.length - 1; index >= 0; index--) {
-			const anchor = transcriptDraft.anchors[index];
-			if (anchor.type === 'citation' && !anchor.value.trim()) removeAnchor(index);
+		const pending = verseEditor;
+		verseEditor = null;
+		if (!pending || pending.source !== value) return;
+		if (!pending.targetId) {
+			updateDraft([...value, quranPart(reference)]);
+			return;
 		}
-	}
-
-	/**
-	 * Valide le brouillon en retirant les citations laissées vides.
-	 * @returns {void}
-	 */
-	function submitTranscriptDraft(): void {
-		removeEmptyQuotations();
-		void onSubmit();
+		const target = value.find((part) => part.id === pending.targetId);
+		if (target?.type === 'quran') replacePart(target.id, { ...target, reference });
 	}
 
 	/**
@@ -316,7 +158,7 @@
 		if (!event.isComposing && event.key === 'Enter' && !event.shiftKey) {
 			event.preventDefault();
 			event.stopPropagation();
-			submitTranscriptDraft();
+			void onSubmit();
 			return;
 		}
 
@@ -344,7 +186,7 @@
 
 		event.preventDefault();
 		event.stopPropagation();
-		submitTranscriptDraft();
+		void onSubmit();
 	}
 </script>
 
@@ -418,7 +260,7 @@
 			<button
 				type="button"
 				class={`${INSERT_BUTTON_CLASS} border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20`}
-				onclick={() => insertAnchor('quran')}
+				onclick={() => openVerseSelector()}
 			>
 				<span class="material-icons text-sm text-emerald-400">menu_book</span>
 				{copy.insertVerse()}
@@ -426,7 +268,7 @@
 			<button
 				type="button"
 				class={`${INSERT_BUTTON_CLASS} border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20`}
-				onclick={() => insertAnchor('citation')}
+				onclick={() => (value = withTextSlots([...value, citationPart()]))}
 			>
 				<span class="material-icons-outlined text-sm text-amber-400">format_quote</span>
 				{copy.insertQuotation()}
@@ -456,58 +298,51 @@
 		<!-- Recréer les champs force Chromium à recalculer `field-sizing: content`. -->
 		{#key transcriptFontSize}
 			<div class="flex flex-wrap items-start gap-2" dir={transcriptDirection()}>
-				{#each transcriptDraft.anchors as anchor, anchorIndex (anchor.id)}
-					<TranscriptPartInput
-						value={transcriptDraft.freeTexts[anchorIndex]}
-						compactWhenEmpty={!transcriptDraft.freeTexts[anchorIndex]}
-						inputStyle={transcriptInputStyle}
-						blockStyle={transcriptBlockStyle}
-						convertLabel={copy.convertToQuotation()}
-						onConvert={() => convertTextToQuotation(anchorIndex)}
-						onInput={(nextValue) => updateFreeText(anchorIndex, nextValue)}
-						onKeydown={handleTranscriptKeydown}
-					/>
-
-					<TranscriptAnchorBlock
-						{anchor}
-						index={anchorIndex}
-						inputStyle={transcriptInputStyle}
-						blockStyle={transcriptBlockStyle}
-						fontStyle={transcriptFontStyle}
-						onOpenQuran={openVerseSelector}
-						onUpdateQuotation={updateQuotation}
-						convertQuotationToTextLabel={copy.convertQuotationToText()}
-						onConvertQuotationToText={convertQuotationToText}
-						onConvertQuranToText={convertQuranToText}
-						onRemove={removeAnchor}
-						onKeydown={handleTranscriptKeydown}
-					/>
+				{#each value as part, index (part.id)}
+					{#if part.type === 'text'}
+						<TranscriptPartInput
+							id={index === value.length - 1 ? 'transcript-text' : undefined}
+							value={part.text}
+							compactWhenEmpty={value.length > 1 && !part.text}
+							placeholder={value.length === 1 ? $LL.editor.transcriptPlaceholder() : ''}
+							inputStyle={transcriptInputStyle}
+							blockStyle={transcriptBlockStyle}
+							convertLabel={copy.convertToQuotation()}
+							onConvert={() => replacePart(part.id, { ...part, type: 'citation' })}
+							onInput={(text) => replacePart(part.id, { ...part, text })}
+							onKeydown={handleTranscriptKeydown}
+						/>
+					{:else}
+						<TranscriptAnchorBlock
+							anchor={part}
+							inputStyle={transcriptInputStyle}
+							blockStyle={transcriptBlockStyle}
+							fontStyle={transcriptFontStyle}
+							onOpenQuran={() => openVerseSelector(part)}
+							onUpdateQuotation={(text) => {
+								if (part.type === 'citation') replacePart(part.id, { ...part, text });
+							}}
+							convertQuotationToTextLabel={copy.convertQuotationToText()}
+							onConvertToText={(text) =>
+								replacePart(part.id, {
+									type: 'text',
+									id: part.id,
+									text,
+									inlineStyleRuns: part.inlineStyleRuns
+								})}
+							onRemove={() => replacePart(part.id, null)}
+							onKeydown={handleTranscriptKeydown}
+						/>
+					{/if}
 				{/each}
-
-				<TranscriptPartInput
-					id="transcript-text"
-					bind:element={input}
-					value={transcriptDraft.freeTexts[transcriptDraft.anchors.length]}
-					compactWhenEmpty={transcriptDraft.anchors.length > 0 &&
-						!transcriptDraft.freeTexts[transcriptDraft.anchors.length]}
-					placeholder={transcriptDraft.anchors.length === 0
-						? $LL.editor.transcriptPlaceholder()
-						: ''}
-					inputStyle={transcriptInputStyle}
-					blockStyle={transcriptBlockStyle}
-					convertLabel={copy.convertToQuotation()}
-					onConvert={() => convertTextToQuotation(transcriptDraft.anchors.length)}
-					onInput={(nextValue) => updateFreeText(transcriptDraft.anchors.length, nextValue)}
-					onKeydown={handleTranscriptKeydown}
-				/>
 			</div>
 		{/key}
 
-		{#if activeQuranReference}
+		{#if verseEditor}
 			<QuranPassageSelector
-				reference={activeQuranReference}
+				reference={verseEditor.reference}
 				title={copy.selectQuranPassage()}
-				onCancel={cancelVerseSelection}
+				onCancel={() => (verseEditor = null)}
 				onApply={applyVerseSelection}
 			/>
 		{/if}
@@ -516,7 +351,7 @@
 		<button
 			type="button"
 			class={`${INSERT_BUTTON_CLASS} self-end border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20`}
-			onclick={submitTranscriptDraft}
+			onclick={() => void onSubmit()}
 		>
 			{isEditing ? $LL.editor.confirmEditing() : $LL.common.apply()}
 		</button>

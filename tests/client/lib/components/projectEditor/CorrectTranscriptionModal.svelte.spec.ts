@@ -1,3 +1,4 @@
+import { textPart } from '$lib/core/speechParts';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { page } from '@vitest/browser/context';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -322,7 +323,7 @@ test('shows a clear empty state and opens existing text AI settings', async () =
 
 test('reviews Arabic corrections and keeps approval reachable on a narrow window', async () => {
 	await page.viewport(390, 844);
-	clips[0].text = 'إنما الأعمال بالنياب';
+	clips[0].setParts([textPart('إنما الأعمال بالنياب')]);
 	const result = makePlan();
 	result.proposals = [
 		{

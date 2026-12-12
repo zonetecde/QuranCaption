@@ -15,6 +15,14 @@ import { VerseTranslation } from '$lib/classes/Translation.svelte';
 import { Verse, Word } from '$lib/classes/Quran';
 import { VideoStyle } from '$lib/classes/VideoStyle.svelte';
 import { decodeProject, encodeProject } from '$lib/editor/projectFile';
+import {
+	getTranscriptReferenceRenderParts,
+	toggleSpeechInlineStyles,
+	translatedParts
+} from '$lib/render/transcriptReferences';
+import { textPart, citationPart, quranPart, referenceKey } from '$lib/core/speechParts';
+import Exporter from '$lib/classes/Exporter';
+import ExportFileService from '$lib/services/ExportFileService';
 import { nativeCaptions } from '$lib/render/nativeCaptions';
 import * as references from '$lib/services/TranscriptReferenceService';
 import QPC from '$lib/services/FontProvider';
@@ -55,16 +63,23 @@ it('composes a mixed speech paragraph and a trimmed translation identically afte
 		)
 	);
 	const edition = new Edition('en', 'English', 'Author', 'English', 'ltr', '', '', '', '');
-	const tr = new VerseTranslation('Begin {{quoted}} {{1:1:1-2}} end', 'reviewed');
+	const first = textPart('Intro');
+	const said = citationPart('dit');
+	const verse = quranPart({ surah: 1, verse: 1, startWord: 1, endWord: 2 });
+	const last = textPart('fin');
+	const tr = new VerseTranslation('', 'reviewed');
 	tr.isStructuredTranslation = true;
-	tr.quranSegments['quran-1'] = {
+	tr.partTexts = { [first.id]: 'Begin', [said.id]: 'quoted', [last.id]: 'end' };
+	tr.partWbwRanges[verse.id] = [{ arabicWordIndex: 1, startUnitIndex: 0, endUnitIndex: 1 }];
+	tr.partWbwRanges[last.id] = [{ arabicWordIndex: 0, startUnitIndex: 0, endUnitIndex: 0 }];
+	tr.quranSegments[verse.id] = {
 		reference: '1:1:1-2',
 		startUnitIndex: 1,
 		endUnitIndex: 2,
 		isBruteForce: false,
 		manualText: ''
 	};
-	const clip = new SpeechClip(0, 5000, 'Intro {{dit}} {{1:1:1-2}} fin', { English: tr }, true, 1, {
+	const clip = new SpeechClip(0, 5000, [first, said, verse, last], { English: tr }, true, 1, {
 		source: 'api',
 		timeFrom: 0,
 		timeTo: 5,
@@ -80,6 +95,26 @@ it('composes a mixed speech paragraph and a trimmed translation identically afte
 	video.getStylesOfTarget('arabic').setStyle('text-orientation', 'ltr');
 	video.getStylesOfTarget('arabic-citation').setStyleForClips([clip.id], 'text-color', '#452dee');
 	video.getStylesOfTarget('English-citation').setStyle('font-size', 66);
+	video.getStylesOfTarget('English').setStyle('enable-wbw-highlight', true);
+	const flags = { bold: true, italic: false, underline: false };
+	toggleSpeechInlineStyles(
+		getTranscriptReferenceRenderParts(clip.parts, 'Uthmani', 'Hafs'),
+		1,
+		2,
+		flags,
+		(id, runs) => {
+			clip.parts.find((part) => part.id === id)!.inlineStyleRuns = runs;
+		}
+	);
+	toggleSpeechInlineStyles(
+		translatedParts(translations, clip, 'English', tr),
+		3,
+		4,
+		flags,
+		(id, runs) => {
+			tr.partStyles[id] = runs;
+		}
+	);
 	video.getStylesOfTarget('English-quran').setStyle('show-verse-number', false);
 	expect(
 		video.getStylesOfTarget('global').getEffectiveValue('reciter-name-vertical-position')
@@ -96,9 +131,41 @@ it('composes a mixed speech paragraph and a trimmed translation identically afte
 	expect(source.times).toEqual([0, 1, 2, 3, 4].map((i) => [i * 1000, (i + 1) * 1000]));
 	expect(source.runs.find((r) => r.text === 'ﭒ')).toMatchObject({ font: 'QPC2_p001', words: [3] });
 	const quote = source.runs.find((r) => r.text === 'dit')!;
+	expect(quote).toMatchObject({ bold: true });
+	expect(source.runs.find((r) => r.text === 'ﭒ')).toMatchObject({ bold: true });
+	expect(source.runs.find((r) => r.text === 'fin')).toMatchObject({ bold: false });
 	expect(source.styles[quote.part + 'text-color']).toBe('#452dee');
 	const translated = preview.rows.find((r) => r.id === 'English')!;
 	expect(translated.runs.map((r) => r.text).join('')).toBe('Begin quoted second third end');
+	expect(translated.runs.find((r) => r.text === 'second')).toMatchObject({
+		bold: false,
+		words: [3]
+	});
+	expect(translated.runs.find((r) => r.text === 'third')).toMatchObject({ bold: true, words: [3] });
+	expect(translated.runs.find((r) => r.text === 'end')).toMatchObject({ bold: true, words: [4] });
+	globalState.currentProject = project;
+	const validate = vi
+		.spyOn(references, 'validateTranscriptQuranReferences')
+		.mockResolvedValue(null);
+	const save = vi.spyOn(ExportFileService, 'saveTextFile').mockResolvedValue('/test/output.json');
+	await Exporter.exportSubtitlesJson();
+	expect(validate).toHaveBeenCalledWith(clip.parts);
+	const json = JSON.parse(save.mock.calls[0][1]).segments[0];
+	expect(json.displayText).toBe('Intro dit بسم الله fin');
+	expect(json.parts).toEqual(clip.parts);
+	video.getStylesOfTarget('English-quran').setStyle('show-verse-number', true);
+	video.getStylesOfTarget('English-quran').setStyle('verse-number-format', '<number>. ');
+	const numbered = nativeCaptions(project, 30)[0].rows.find((row) => row.id === 'English')!;
+	expect(numbered.runs.map((run) => run.text).join('')).toMatch(
+		/^Begin quoted \S+\. second third end$/u
+	);
+	expect(json.translations.English).toMatchObject({
+		text: 'Begin quoted second third end',
+		partTexts: tr.partTexts,
+		partStyles: tr.partStyles,
+		partWbwRanges: tr.partWbwRanges,
+		quranSegments: tr.quranSegments
+	});
 	expect(
 		translated.styles[translated.runs.find((r) => r.text === 'quoted')!.part + 'font-size']
 	).toBe(66);
@@ -142,7 +209,7 @@ it('merges source clips and preserves the times of every word in the salawat sym
 		timeTo: 4,
 		words: [0, 1, 2, 3].map((start) => ({ start, end: start + 1 }))
 	});
-	const next = new SpeechClip(4000, 5000, '{{dit}}', {}, true, 1, {
+	const next = new SpeechClip(4000, 5000, [citationPart('dit')], {}, true, 1, {
 		source: 'api',
 		timeFrom: 4,
 		timeTo: 5,
@@ -187,4 +254,52 @@ it('assigns the three preset categories to a different edition without inheritin
 	expect(
 		destination.videoStyle.getStylesOfTarget('Français-quran').getEffectiveValue('font-size')
 	).toBe(64);
+});
+
+it('renders a quoted time as a citation rather than a verse', () => {
+	const parts = getTranscriptReferenceRenderParts([citationPart('10:30')], 'Uthmani', 'Hafs');
+	expect(parts[0]).toMatchObject({ text: '10:30', isCitation: true, isQuran: false });
+	expect(references.getCachedTranscriptVerse).not.toHaveBeenCalled();
+});
+
+it('keeps literal text, citations and manual editions separate when duplicate portions are reordered', () => {
+	const clock = citationPart('10:30');
+	const duplicate = citationPart('10:30');
+	const literal = textPart('{{10:30}}');
+	const first = quranPart({ surah: 10, verse: 30, startWord: null, endWord: null });
+	const second = quranPart(first.reference);
+	const tr = new VerseTranslation('', 'reviewed');
+	tr.isStructuredTranslation = true;
+	tr.partTexts = {
+		[clock.id]: 'ten',
+		[duplicate.id]: 'half past ten',
+		[literal.id]: '{{literal}}'
+	};
+	tr.quranSegments[second.id] = {
+		reference: referenceKey(second.reference),
+		startUnitIndex: 0,
+		endUnitIndex: 0,
+		isBruteForce: true,
+		manualText: 'other reading'
+	};
+	tr.partStyles[duplicate.id] = [
+		{ startWordIndex: 0, endWordIndex: 0, bold: true, italic: false, underline: false }
+	];
+	const clip = new SpeechClip(0, 5000, [clock, first, literal, duplicate, second], { English: tr });
+	const catalog = new ProjectContent(new Timeline([])).projectTranslation;
+	clip.setParts([second, duplicate, literal]);
+	const shown = translatedParts(catalog, clip, 'English', tr).filter((part) => part.text);
+	expect(shown.map((part) => part.text.trim())).toEqual([
+		'other reading',
+		'half past ten',
+		'{{literal}}'
+	]);
+	expect(shown[0]).toMatchObject({ id: second.id, isQuran: true, isCitation: false });
+	expect(shown[1]).toMatchObject({
+		id: duplicate.id,
+		isQuran: false,
+		isCitation: true,
+		inlineStyleRuns: tr.partStyles[duplicate.id]
+	});
+	expect(shown[2]).toMatchObject({ id: literal.id, isQuran: false, isCitation: false });
 });

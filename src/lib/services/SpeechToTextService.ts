@@ -1,3 +1,4 @@
+import { textPart } from '$lib/core/speechParts';
 import { requestSpeech } from './providers/speech';
 import { projectTask } from './providers/projectTask';
 import { getSpeechTrack } from '$lib/editor/speech';
@@ -496,29 +497,29 @@ export async function transcribeProjectAudio(
 	}
 	const last = ends.length - 1;
 	if (source.end - ends[last] > 2) ends[last] = Math.min(source.end, ends[last] + afterPadding);
-	const clips = subtitles.map(
-		(segment, index) =>
-			new SpeechClip(
-				starts[index],
-				ends[index],
-				segment.text,
-				project.content.projectTranslation.createTranslationsForSubtitleText(segment.text),
-				true,
-				null,
-				{
-					source: 'api',
-					timeFrom: starts[index] / 1000,
-					timeTo: ends[index] / 1000,
-					matchedText: segment.text,
-					words: segment.words.map((word) => ({
-						word: word.word,
-						start: word.start - starts[index] / 1000,
-						end: word.end - starts[index] / 1000,
-						spokenDuration: word.end - word.start
-					}))
-				}
-			)
-	);
+	const clips = subtitles.map((segment, index) => {
+		const parts = [textPart(segment.text)];
+		return new SpeechClip(
+			starts[index],
+			ends[index],
+			parts,
+			project.content.projectTranslation.createTranslationsForSubtitleText(parts),
+			true,
+			null,
+			{
+				source: 'api',
+				timeFrom: starts[index] / 1000,
+				timeTo: ends[index] / 1000,
+				matchedText: segment.text,
+				words: segment.words.map((word) => ({
+					word: word.word,
+					start: word.start - starts[index] / 1000,
+					end: word.end - starts[index] / 1000,
+					spokenDuration: word.end - word.start
+				}))
+			}
+		);
+	});
 	const existingClips = overwriteExisting ? [] : track.clips;
 	const output = extendShortSubtitlesIntoSilence(
 		[...existingClips, ...clips],

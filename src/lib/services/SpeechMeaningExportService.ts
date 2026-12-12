@@ -3,7 +3,7 @@ import { projectTask } from './providers/projectTask';
 import { getSpeechTrack } from '$lib/editor/speech';
 import { get } from 'svelte/store';
 
-import { ClipWithTranslation } from '$lib/classes/Clip.svelte';
+import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 import type { Project } from '$lib/classes/Project';
 import type exportCopy from '$lib/i18n/en/export';
 import LL, { locale } from '$lib/i18n/i18n-svelte';
@@ -111,15 +111,12 @@ export async function generateMeaningExportRanges(
 	}
 	assertCurrent();
 	const clips = track.clips
-		.filter(
-			(clip): clip is ClipWithTranslation =>
-				clip instanceof ClipWithTranslation && !!clip.text.trim()
-		)
+		.filter((clip): clip is SpeechClip => clip instanceof SpeechClip && !!clip.text.trim())
 		.sort((a, b) => a.startTime - b.startTime);
 	const segments: MeaningExportSegment[] = [];
 	for (const [index, clip] of clips.entries()) {
 		signal.throwIfAborted();
-		const text = await formatTranscriptReferencesForExport(clip.text, 'Plain', false, false);
+		const text = await formatTranscriptReferencesForExport(clip.parts, 'Plain', false, false);
 		segments.push({ id: index + 1, start: clip.startTime, end: clip.endTime, text });
 	}
 	if (!segments.length) throw new Error(copy.noTranscript());

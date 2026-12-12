@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { VerseTranslation } from '$lib/classes/Translation.svelte';
 	import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 
 	import LL from '$lib/i18n/i18n-svelte';
@@ -99,9 +100,16 @@
 
 			return (
 				subtitle.text.toLowerCase().includes(search) ||
-				visibleTranslations.some(([, translation]) =>
-					translation.text.toLowerCase().includes(search)
-				)
+				editionsToShow().some((edition) => {
+					const tr = subtitle.translations[edition.name];
+					return (
+						tr instanceof VerseTranslation &&
+						project.content.projectTranslation
+							.resolveStructuredTranslationText(edition, subtitle, tr)
+							.toLowerCase()
+							.includes(search)
+					);
+				})
 			);
 		});
 	});

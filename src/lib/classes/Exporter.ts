@@ -1,5 +1,12 @@
 import { SpeechClip, isTimedSubtitle } from './SpeechClip.svelte';
-import { formatTranscriptReferencesForExport } from '$lib/services/TranscriptReferenceService';
+import {
+	formatTranscriptReferencesForExport,
+	validateTranscriptQuranReferences
+} from '$lib/services/TranscriptReferenceService';
+import {
+	getTranscriptReferenceRenderParts,
+	translatedParts
+} from '$lib/render/transcriptReferences';
 import { renderTrack } from '$lib/core/tracks';
 import { isPermissionGranted, requestPermission } from '@tauri-apps/plugin-notification';
 import { isAndroid } from '$lib/platform/capabilities';
@@ -537,7 +544,7 @@ export default class Exporter {
 					text +=
 						subtitle instanceof SpeechClip
 							? await formatTranscriptReferencesForExport(
-									subtitle.text,
+									subtitle.parts,
 									es.arabicTextFormat,
 									Boolean(settings.exportVerseNumbers.arabic),
 									Boolean(es.exportArabicAyahParentheses)
@@ -661,7 +668,7 @@ export default class Exporter {
 	}
 
 	/**
-	 * Génère le JSON des sous-titres Quran édités d'un projet.
+	 * Génère le JSON des sous-titres édités d'un projet, avec les identités des portions de parole.
 	 * @param {Project} projectData Projet dont les sous-titres doivent être sérialisés.
 	 * @returns {{ content: string; segmentCount: number }} JSON généré et nombre de segments.
 	 */
@@ -672,7 +679,13 @@ export default class Exporter {
 			.map((clip, index) => {
 				const verse = clip instanceof SubtitleClip ? clip : null;
 				const alignmentBaseTimeS = clip.alignmentMetadata?.timeFrom ?? clip.startTime / 1000;
-				const arabicWords = clip.text.trim().split(/\s+/).filter(Boolean);
+				const speech =
+					clip instanceof SpeechClip
+						? getTranscriptReferenceRenderParts(clip.parts, 'Uthmani', 'Hafs', false)
+						: null;
+				const arabicWords = speech
+					? speech.flatMap((part) => part.words ?? part.text.trim().split(/\s+/).filter(Boolean))
+					: clip.text.trim().split(/\s+/).filter(Boolean);
 				const wordCount = verse
 					? Math.max(0, verse.endWordIndex - verse.startWordIndex + 1)
 					: clip.alignmentMetadata?.words.length || arabicWords.length;
@@ -700,9 +713,10 @@ export default class Exporter {
 					startWordIndex: verse?.startWordIndex,
 					endWordIndex: verse?.endWordIndex,
 					wordCount,
+					...(clip instanceof SpeechClip ? { parts: clip.parts } : {}),
 					arabicText: clip.text,
 					displayText: !verse
-						? clip.text
+						? (speech?.map((part) => part.text).join('') ?? clip.text)
 						: verse.getText(
 								clip.startTime,
 								projectData.content.videoStyle?.getStylesOfTarget('arabic'),
@@ -742,6 +756,26 @@ export default class Exporter {
 						})) ?? fallbackWords,
 					translations: Object.fromEntries(
 						Object.entries(clip.translations).map(([editionName, translation]) => {
+							if (clip instanceof SpeechClip && translation instanceof VerseTranslation) {
+								const rendered = translatedParts(
+									projectData.content.projectTranslation,
+									clip,
+									editionName,
+									translation
+								);
+								return [
+									editionName,
+									{
+										text: rendered.map((part) => part.text).join(''),
+										type: translation.type,
+										status: translation.status,
+										partTexts: translation.partTexts,
+										partStyles: translation.partStyles,
+										partWbwRanges: translation.partWbwRanges,
+										quranSegments: translation.quranSegments
+									}
+								];
+							}
 							const translationData =
 								translation && typeof translation === 'object' ? translation : null;
 
@@ -749,12 +783,6 @@ export default class Exporter {
 								editionName,
 								{
 									text: translationData ? translationData.text : String(translation ?? ''),
-									...(clip instanceof SpeechClip && translationData instanceof VerseTranslation
-										? {
-												quranSegments: translationData.quranSegments,
-												isStructuredTranslation: translationData.isStructuredTranslation
-											}
-										: {}),
 									status: translationData?.status ?? null,
 									type: translationData?.type ?? null,
 									startWordIndex:
@@ -806,20 +834,31 @@ export default class Exporter {
 	}
 
 	/**
-	 * Exporte uniquement les sous-titres Quran édités, avec les informations word-level utiles.
+	 * Exporte les sous-titres édités et les données de chaque mot.
 	 * @returns {Promise<void>}
 	 */
 	static async exportSubtitlesJson(): Promise<void> {
-		const projectData = globalState.currentProject;
-		if (!projectData) {
+		const project = globalState.currentProject;
+		if (!project) {
 			console.error('No project data available for subtitle JSON export.');
 			return;
 		}
 
-		const { content } = this.generateSubtitlesJson(projectData);
-		const projectName = ExportFileService.getProjectNameForFile();
-		const fileName = `qurancaption_subtitles_data_${projectName}.json`;
 		try {
+			const projectData = project.kind === 'speech' ? project.clone() : project;
+			if (projectData.kind === 'speech') {
+				// Le panneau d'export peut être ouvert avant le chargement du corpus par la preview.
+				for (const clip of projectData.content.timeline.getSubtitleTrack().clips) {
+					if (!(clip instanceof SpeechClip)) continue;
+					const error = await validateTranscriptQuranReferences(clip.parts);
+					if (error) throw new Error(error);
+				}
+				const catalog = projectData.content.projectTranslation;
+				await catalog.prepareSpeechReferences(projectData, catalog.addedTranslationEditions);
+			}
+			const { content } = this.generateSubtitlesJson(projectData);
+			const projectName = ExportFileService.getProjectNameForFile(projectData);
+			const fileName = `qurancaption_subtitles_data_${projectName}.json`;
 			await ExportFileService.saveTextFile(fileName, content, 'Subtitle JSON');
 		} catch (error) {
 			console.error('Unable to export subtitle JSON:', error);

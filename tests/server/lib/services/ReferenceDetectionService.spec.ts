@@ -1,3 +1,4 @@
+import { citationPart, textPart } from '$lib/core/speechParts';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import {
@@ -135,7 +136,10 @@ test('retries an invalid manual annotation without retaining partial findings or
 		})
 	);
 	applyReferenceAnnotations(project, plan, [0]);
-	expect((track.clips[0] as SpeechClip).text).toBe('He said {{quoted words}}');
+	expect((track.clips[0] as SpeechClip).parts[1]).toMatchObject({
+		type: 'citation',
+		text: 'quoted words'
+	});
 	ProjectHistoryManager.undo();
 	expect((globalState.getSpeechTrack.clips[0] as SpeechClip).text).toBe('He said quoted words');
 });
@@ -144,7 +148,9 @@ test('annotates reported speech across subtitles without changing words, silence
 	const first = new SpeechClip(1000, 2000, 'Il dit : voici les');
 	const silence = new SilenceClip(2001, 2499);
 	const second = new SpeechClip(2500, 4000, 'paroles citées puis commente.');
-	first.translations = { english: new VerseTranslation('He says these words.', 'reviewed') };
+	const firstTranslation = new VerseTranslation('', 'reviewed');
+	firstTranslation.partTexts[first.parts[0].id] = 'He says these words.';
+	first.translations = { english: firstTranslation };
 	track.clips = [first, silence, second];
 	vi.mocked(invoke).mockResolvedValue({ findings: [finding({ from: 4, to: 7 })] });
 	const plan = await detectProjectReferences(
@@ -155,20 +161,24 @@ test('annotates reported speech across subtitles without changing words, silence
 		vi.fn()
 	);
 	expect(first.text).toBe('Il dit : voici les');
-	expect(previewReferenceAnnotations(plan, [0]).map((change) => change.after)).toEqual([
-		'Il dit : {{voici les}}',
-		'{{paroles citées}} puis commente.'
-	]);
+	expect(
+		previewReferenceAnnotations(plan, [0]).map(
+			(change) => change.parts.find((part) => part.type === 'citation')?.text
+		)
+	).toEqual(['voici les', 'paroles citées']);
 	expect(applyReferenceAnnotations(project, plan, [0])).toBe(2);
 	expect(track.clips).toEqual([first, silence, second]);
 	expect([first.startTime, first.endTime, second.startTime, second.endTime]).toEqual([
 		1000, 2000, 2500, 4000
 	]);
-	expect(first.translations.english.text).toBe('He says these words.');
+	expect(firstTranslation.partTexts[first.parts[0].id]).toBe('He says these words.');
 	ProjectHistoryManager.undo();
 	expect((globalState.getSpeechTrack.clips[0] as SpeechClip).text).toBe('Il dit : voici les');
 	ProjectHistoryManager.redo();
-	expect((globalState.getSpeechTrack.clips[0] as SpeechClip).text).toBe('Il dit : {{voici les}}');
+	expect((globalState.getSpeechTrack.clips[0] as SpeechClip).parts[1]).toMatchObject({
+		type: 'citation',
+		text: 'voici les'
+	});
 });
 
 test('lets AI reject a locally matched basmala as ordinary speech', async () => {
@@ -226,8 +236,8 @@ test('accepts an AI Quran discovery absent from local candidates and splits cano
 	).toEqual([]);
 	expect(plan.proposals[0].status).toBe('confirmed');
 	expect(previewReferenceAnnotations(plan, [0]).map((change) => change.after)).toEqual([
-		'قال {{99:1:1-1}}',
-		'{{99:1:2-2}}!'
+		'قال 99:1:1-1',
+		'99:1:2-2!'
 	]);
 });
 
@@ -254,9 +264,13 @@ test('demotes invented Quran references and mismatched canonical text to uncerta
 	expect(() => applyReferenceAnnotations(project, plan, [0])).toThrow();
 });
 
-test('protects existing markers and preserves spacing around new annotations', async () => {
+test('protects existing parts and preserves spacing around new annotations', async () => {
 	track.clips = [
-		new SpeechClip(0, 3000, 'Avant {{citation existante}} puis :  nouvelle\n citation !')
+		new SpeechClip(0, 3000, [
+			textPart('Avant '),
+			citationPart('citation existante'),
+			textPart(' puis :  nouvelle\n citation !')
+		])
 	];
 	vi.mocked(invoke).mockResolvedValue({ findings: [finding({ from: 5, to: 6 })] });
 	const plan = await detectProjectReferences(
@@ -267,7 +281,7 @@ test('protects existing markers and preserves spacing around new annotations', a
 		vi.fn()
 	);
 	expect(previewReferenceAnnotations(plan, [0])[0].after).toBe(
-		'Avant {{citation existante}} puis :  {{nouvelle\n citation}} !'
+		'Avant citation existante puis :  nouvelle\n citation !'
 	);
 });
 
@@ -277,8 +291,14 @@ test.each([
 	{ from: 1, to: 99 },
 	{ from: 1, to: 2 },
 	{ candidateId: 42 }
-])('rejects invalid IDs, protected markers and unknown candidates: %j', async (values) => {
-	track.clips = [new SpeechClip(0, 2000, 'before {{protected words}} after')];
+])('rejects invalid IDs, protected parts and unknown candidates: %j', async (values) => {
+	track.clips = [
+		new SpeechClip(0, 2000, [
+			textPart('before '),
+			citationPart('protected words'),
+			textPart(' after')
+		])
+	];
 	vi.mocked(invoke).mockResolvedValue({ findings: [finding(values)] });
 	await expect(
 		detectProjectReferences(
@@ -289,7 +309,7 @@ test.each([
 			vi.fn()
 		)
 	).rejects.toThrow();
-	expect((track.clips[0] as SpeechClip).text).toBe('before {{protected words}} after');
+	expect((track.clips[0] as SpeechClip).text).toBe('before protected words after');
 });
 
 test('requires an explicit AI verdict for every locally suggested candidate', async () => {
@@ -312,7 +332,7 @@ test.each(['cancel', 'edit', 'switch', 'network'])(
 		const controller = new AbortController();
 		vi.mocked(invoke).mockImplementation(async () => {
 			if (action === 'cancel') controller.abort();
-			if (action === 'edit') (track.clips[0] as SpeechClip).text = 'edited words';
+			if (action === 'edit') (track.clips[0] as SpeechClip).setParts([textPart('edited words')]);
 			if (action === 'switch') globalState.currentProject = null;
 			if (action === 'network') throw new Error('private provider failure');
 			return { findings: [finding({ from: 1, to: 2 })] };
@@ -340,7 +360,7 @@ test('refuses applying a preview after subtitles have changed', async () => {
 		new AbortController().signal,
 		vi.fn()
 	);
-	clip.text = 'edited words';
+	clip.setParts([textPart('edited words')]);
 	expect(() => applyReferenceAnnotations(project, plan, [0])).toThrow();
 	expect(clip.text).toBe('edited words');
 });
@@ -400,9 +420,11 @@ test('provides context on both sides of long batches and supports a quotation cr
 	expect([batches[1].editableFrom, batches[1].editableTo, batches[1].words[0].id]).toEqual([
 		651, 900, 501
 	]);
-	const after = previewReferenceAnnotations(plan, [0])[0].after;
-	expect(after).toContain(`{{${Array.from({ length: 17 }, (_, i) => `word${i + 643}`).join(' ')}}`);
-	expect(after.replace('{{', '').replace('}}', '')).toBe(text);
+	const { parts, after } = previewReferenceAnnotations(plan, [0])[0];
+	expect(parts.find((part) => part.type === 'citation')?.text).toBe(
+		Array.from({ length: 17 }, (_, i) => 'word' + (i + 643)).join(' ')
+	);
+	expect(after).toBe(text);
 });
 
 test.each([false, true])(
@@ -436,7 +458,7 @@ test.each([false, true])(
 	}
 );
 
-test('keeps overlapping alternatives uncertain instead of nesting Quran and quotation markers', async () => {
+test('keeps overlapping alternatives uncertain instead of nesting Quran passages and quotations', async () => {
 	track.clips = [new SpeechClip(0, 2000, 'قال قول محدد')];
 	vi.mocked(invoke).mockResolvedValue({
 		findings: [
@@ -457,11 +479,17 @@ test('keeps overlapping alternatives uncertain instead of nesting Quran and quot
 		vi.fn()
 	);
 	expect(plan.proposals.map((proposal) => proposal.status)).toEqual(['uncertain', 'confirmed']);
-	expect(previewReferenceAnnotations(plan, [1])[0].after).toBe('قال {{99:1:1-2}}');
+	expect(previewReferenceAnnotations(plan, [1])[0].after).toBe('قال 99:1:1-2');
 });
 
-test('protects a marker even when it touches adjacent unmarked text', async () => {
-	track.clips = [new SpeechClip(0, 2000, 'before{{protected words}}after')];
+test('protects a part even when it touches adjacent unmarked text', async () => {
+	track.clips = [
+		new SpeechClip(0, 2000, [
+			textPart('before'),
+			citationPart('protected words'),
+			textPart('after')
+		])
+	];
 	vi.mocked(invoke).mockResolvedValue({ findings: [finding({ from: 2, to: 2 })] });
 	await expect(
 		detectProjectReferences(
@@ -515,8 +543,9 @@ test('preserves the displayed translation when adding Quran anchors to previousl
 	project.content.projectTranslation.versesTranslations.english = {
 		'99:1': 'A complete canonical translation.'
 	};
-	const translation = new VerseTranslation('Specific words.', 'reviewed');
-	translation.isStructuredTranslation = true;
+	const translation = new VerseTranslation('', 'reviewed');
+	const originalId = clip.parts[0].id;
+	translation.partTexts[originalId] = 'Specific words.';
 	clip.translations.english = translation;
 	vi.mocked(invoke).mockResolvedValue({
 		findings: [
@@ -536,9 +565,46 @@ test('preserves the displayed translation when adding Quran anchors to previousl
 		vi.fn()
 	);
 	applyReferenceAnnotations(project, plan, [0]);
-	expect(translation.text).toBe('Specific words.');
+	expect(translation.quranSegments[originalId]).toMatchObject({
+		manualText: 'Specific words.',
+		isBruteForce: true
+	});
+	expect(clip.parts.find((part) => part.type === 'quran')?.id).toBe(originalId);
 	ProjectHistoryManager.undo();
-	expect((globalState.getSpeechTrack.clips[0] as SpeechClip).translations.english.text).toBe(
-		'Specific words.'
+	expect(
+		(globalState.getSpeechClips[0].translations.english as VerseTranslation).partTexts[originalId]
+	).toBe('Specific words.');
+});
+
+test('keeps a numeric time as a citation and retains the translations of neighbouring occurrences', async () => {
+	const quote = citationPart('10:30');
+	const incoming = textPart(' 10:30 ');
+	const source = [quote, textPart(' puis '), incoming];
+	const translation = new VerseTranslation('', 'reviewed');
+	translation.partTexts = { [quote.id]: 'first', [incoming.id]: 'second' };
+	const clip = new SpeechClip(0, 2000, source, { test: translation });
+	track.clips = [clip];
+	vi.mocked(invoke).mockResolvedValue({ findings: [finding({ from: 3, to: 3 })] });
+	const plan = await detectProjectReferences(
+		project,
+		globalState.settings!.aiTranslationSettings,
+		options,
+		new AbortController().signal,
+		vi.fn()
+	);
+	expect(plan.proposals[0].status).toBe('confirmed');
+	applyReferenceAnnotations(project, plan, [0]);
+	expect(clip.parts.filter((part) => part.type === 'citation').map((part) => part.id)).toEqual([
+		quote.id,
+		incoming.id
+	]);
+	expect(translation.partTexts).toMatchObject({ [quote.id]: 'first', [incoming.id]: 'second' });
+	expect(ProjectHistoryManager.undo()).toBe(true);
+	expect(globalState.getSpeechClips[0].parts.find((part) => part.id === incoming.id)?.type).toBe(
+		'text'
+	);
+	expect(ProjectHistoryManager.redo()).toBe(true);
+	expect(globalState.getSpeechClips[0].parts.find((part) => part.id === incoming.id)?.type).toBe(
+		'citation'
 	);
 });

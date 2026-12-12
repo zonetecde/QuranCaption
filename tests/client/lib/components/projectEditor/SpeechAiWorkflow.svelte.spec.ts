@@ -1,3 +1,4 @@
+import { textPart } from '$lib/core/speechParts';
 import { page } from '@vitest/browser/context';
 import '../../../../../src/app.css';
 import MeaningExportModal from '$lib/components/modals/tools/MeaningExportModal.svelte';
@@ -101,7 +102,7 @@ test.each([false, true])(
 			expect(command).toBe('run_ai_project_translation_batch_streaming');
 			if (changed)
 				getProjectSession(project).history.track('manual edit', () => {
-					clip.text = 'Correction';
+					clip.setParts([textPart('Correction')]);
 				});
 			return { parsed: { i: [{ i: 0, f: ['Hello'], c: [], q: [], issue: '' }] } };
 		});
@@ -116,10 +117,10 @@ test.each([false, true])(
 					)
 				)
 				.toBeVisible();
-			expect(translation.text).toBe('');
+			expect(translation.partTexts).toEqual({});
 			expect(ProjectService.save).not.toHaveBeenCalled();
 		} else {
-			await vi.waitFor(() => expect(translation.text).toBe('Hello'));
+			await vi.waitFor(() => expect(translation.partTexts[clip.parts[0].id]).toBe('Hello'));
 			expect(ProjectService.save).toHaveBeenCalledWith(project);
 		}
 	}

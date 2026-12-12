@@ -1,3 +1,6 @@
+import { Edition } from '$lib/classes/Edition';
+import type { VerseTranslation } from '$lib/classes/Translation.svelte';
+import { citationPart, quranPart, textPart } from '$lib/core/speechParts';
 import '../../../../../../../src/app.css';
 import { page } from '@vitest/browser/context';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
@@ -31,7 +34,12 @@ describe('speech transcript composer', () => {
 		resetSubtitlesEditorProjectFixture();
 		vi.restoreAllMocks();
 	});
-	test.each([390, 1280])('creates and edits one mixed segment at width %i', async (width) => {
+	/**
+	 * Monte le compositeur complet avec le corpus local et une piste de discours.
+	 * @param {number} width Largeur de la fenêtre en pixels.
+	 * @returns {Promise<object>} Éditeur, historique et textes de l'interface.
+	 */
+	async function mountComposer(width: number) {
 		await page.viewport(width, 800);
 		loadLocale('en');
 		setLocale('en');
@@ -51,6 +59,175 @@ describe('speech transcript composer', () => {
 		await tick();
 		expect(unchanged()).toBe(true);
 		const ll = get(LL);
+
+		vi.spyOn(globalState, 'getStyle').mockReturnValue({ value: 0 } as ReturnType<
+			typeof globalState.getStyle
+		>);
+		return { root, history, ll };
+	}
+
+	test.each(['citation', 'quran'])(
+		'removes only the selected %s and restores the same identities with undo/redo',
+		async (mode) => {
+			const { root, history, ll } = await mountComposer(1280);
+			const first =
+				mode === 'citation'
+					? citationPart('One')
+					: quranPart({ surah: 1, verse: 1, startWord: null, endWord: null });
+			const second =
+				mode === 'citation'
+					? citationPart('Two')
+					: quranPart({ surah: 1, verse: 1, startWord: null, endWord: null });
+			const before = textPart('Before');
+			const between = textPart('then');
+			const style = {
+				startWordIndex: 0,
+				endWordIndex: 0,
+				bold: true,
+				italic: false,
+				underline: false
+			};
+			globalState.getProjectTranslation.addedTranslationEditions.push(
+				new Edition('fr', 'fr', 'Test', 'French', 'ltr', 'project-language', '', '', '')
+			);
+			second.inlineStyleRuns = [style];
+			const source = [before, first, between, second];
+			expect(globalState.getSpeechTrack.addTranscript(source)).toBe(true);
+			const clip = globalState.getSpeechClips[0];
+			const tr = clip.getTranslation('fr') as VerseTranslation;
+			tr.partTexts[before.id] = 'Avant';
+			tr.partTexts[between.id] = 'puis';
+			const trailingSlot = clip.parts.at(-1)!;
+			tr.partTexts[trailingSlot.id] = 'après';
+			if (mode === 'citation') {
+				tr.partTexts[first.id] = 'Un';
+				tr.partTexts[second.id] = 'Deux';
+			} else
+				tr.quranSegments[second.id] = {
+					reference: '1:1',
+					isBruteForce: true,
+					manualText: 'second only',
+					startUnitIndex: 0,
+					endUnitIndex: 3
+				};
+			tr.partStyles[second.id] = [style];
+			await tick();
+			const row = root.querySelector<HTMLButtonElement>('[data-transcript-id]')!;
+			row.click();
+			await tick();
+			const controls = root.querySelectorAll<HTMLButtonElement>(
+				'[data-structured-transcript-editor] button[aria-label="' + ll.common.remove() + '"]'
+			);
+			expect(controls.length).toBe(2);
+			controls[0].click();
+			await tick();
+			expect(clip.parts.filter((part) => part.type !== 'text').map((part) => part.id)).toEqual([
+				second.id
+			]);
+			expect(tr.partTexts[first.id]).toBeUndefined();
+			expect(clip.parts.find((part) => part.id === second.id)?.inlineStyleRuns).toEqual([style]);
+			expect(tr.partTexts[before.id]).toBe('Avant');
+			expect(tr.partTexts[between.id]).toBe('puis');
+			expect(tr.partStyles[second.id]).toEqual([style]);
+			const translated = mode === 'citation' ? 'Deux' : 'second only';
+			expect(row.textContent).toContain(translated);
+			expect(history.undo()).toBe(true);
+			await tick();
+			expect(clip.parts.filter((part) => part.type !== 'text').map((part) => part.id)).toEqual([
+				first.id,
+				second.id
+			]);
+			if (mode === 'citation') expect(tr.partTexts[first.id]).toBe('Un');
+			expect(history.redo()).toBe(true);
+			await tick();
+			expect(row.textContent).toContain(translated);
+			expect(tr.partStyles[second.id]).toEqual([style]);
+			if (mode === 'citation') {
+				const quote = root.querySelector<HTMLTextAreaElement>('.transcript-quotation-input')!;
+				quote.value = '';
+				quote.dispatchEvent(new Event('input', { bubbles: true }));
+				await tick();
+				expect(tr.partTexts[second.id]).toBe('Deux');
+				quote.value = 'Two';
+				quote.dispatchEvent(new Event('input', { bubbles: true }));
+				await tick();
+				const lastWord = page.getByRole('button', { name: 'Two', exact: true });
+				await lastWord.click();
+				await tick();
+				expect(clip.parts.find((part) => part.type === 'citation')?.id).toBe(second.id);
+				expect(clip.parts.at(-1)?.id).toBe(trailingSlot.id);
+				expect(tr.partTexts[trailingSlot.id]).toBe('après');
+				expect(row.textContent).toContain(translated);
+			}
+		}
+	);
+
+	test('applies one edit at the end of a word drag and restores all portions with one undo', async () => {
+		const { root, history } = await mountComposer(1280);
+		const first = citationPart('Left');
+		const last = citationPart('Right');
+		expect(globalState.getSpeechTrack.addTranscript([first, textPart('one two'), last])).toBe(true);
+		const clip = globalState.getSpeechClips[0];
+		await tick();
+		root.querySelector<HTMLButtonElement>('[data-transcript-id]')!.click();
+		await tick();
+		await expect.poll(() => root.querySelectorAll('.transcript-word').length).toBe(4);
+		const buttons = root.querySelectorAll<HTMLButtonElement>('.transcript-word');
+		const unchanged = history.checkpoint();
+		buttons[1].dispatchEvent(new MouseEvent('mousedown', { button: 0, bubbles: true }));
+		buttons[2].dispatchEvent(new MouseEvent('mouseenter'));
+		await tick();
+		expect(unchanged()).toBe(true);
+		buttons[3].dispatchEvent(new MouseEvent('mouseenter'));
+		window.dispatchEvent(new MouseEvent('mouseup'));
+		await tick();
+		expect(clip.text).toBe('one two Right');
+		expect(clip.parts.find((part) => part.type === 'citation')?.id).toBe(last.id);
+		expect(history.undo()).toBe(true);
+		expect(clip.parts.filter((part) => part.type === 'citation').map((part) => part.id)).toEqual([
+			first.id,
+			last.id
+		]);
+	});
+
+	test('keeps a time as a literal quotation on reopen and conversion', async () => {
+		const { root, ll } = await mountComposer(1280);
+		await page.getByRole('button', { name: /Insert quotation/ }).click();
+		await page.getByRole('textbox').nth(1).fill('10:30');
+		document
+			.querySelector<HTMLTextAreaElement>('#transcript-text')!
+			.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		await tick();
+		const clip = globalState.getSpeechClips[0];
+		const quote = clip.parts.find((part) => part.type === 'citation')!;
+		expect(quote.text).toBe('10:30');
+		root.querySelector<HTMLButtonElement>('[data-transcript-id]')!.click();
+		await tick();
+		await expect.element(page.getByRole('textbox').nth(1)).toHaveValue('10:30');
+		root
+			.querySelector<HTMLButtonElement>(
+				'button[aria-label="' + ll.editor.convertQuotationToText() + '"]'
+			)!
+			.click();
+		await tick();
+		expect(clip.parts.find((part) => part.id === quote.id)).toMatchObject({
+			type: 'text',
+			text: '10:30'
+		});
+		root
+			.querySelector<HTMLButtonElement>(
+				'button[aria-label="' + ll.editor.convertToQuotation() + '"]'
+			)!
+			.click();
+		await tick();
+		expect(clip.parts.find((part) => part.id === quote.id)).toMatchObject({
+			type: 'citation',
+			text: '10:30'
+		});
+	});
+
+	test.each([390, 1280])('creates and edits one mixed segment at width %i', async (width) => {
+		const { root, history, ll } = await mountComposer(width);
 		await page.getByRole('textbox').fill('Opening ');
 		if (width < 1024) {
 			await page.getByRole('button', { name: ll.settings.settings(), exact: true }).click();
@@ -75,8 +252,13 @@ describe('speech transcript composer', () => {
 		await tick();
 		expect(globalState.getSpeechClips).toHaveLength(1);
 		const clip = globalState.getSpeechClips[0];
-		expect(clip.text).toContain('{{Quote}}');
-		expect(clip.text).toContain('{{1:1:2-2}}');
+		expect(clip.parts).toContainEqual(expect.objectContaining({ type: 'citation', text: 'Quote' }));
+		expect(clip.parts).toContainEqual(
+			expect.objectContaining({
+				type: 'quran',
+				reference: { surah: 1, verse: 1, startWord: 2, endWord: 2 }
+			})
+		);
 		expect(clip.endTime).toBe(3000);
 		const beforeUndo = history.checkpoint();
 		expect(history.undo()).toBe(true);
@@ -94,13 +276,16 @@ describe('speech transcript composer', () => {
 				.getByRole('button', { name: ll.editor.videoPreview() + ' · ' + ll.editor.subtitles() })
 				.click();
 		}
-		vi.spyOn(globalState, 'getStyle').mockReturnValue({ value: 0 } as ReturnType<
-			typeof globalState.getStyle
-		>);
+
 		root.querySelector<HTMLButtonElement>('[data-transcript-id]')!.click();
 		await tick();
 		await page.getByRole('textbox').first().fill('New start ');
 		expect(clip.text).toContain('New start');
-		expect(clip.text).toContain('{{1:1:2-2}}');
+		expect(clip.parts).toContainEqual(
+			expect.objectContaining({
+				type: 'quran',
+				reference: { surah: 1, verse: 1, startWord: 2, endWord: 2 }
+			})
+		);
 	});
 });

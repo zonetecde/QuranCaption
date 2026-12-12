@@ -30,8 +30,10 @@
 		if (project?.kind !== 'speech') return;
 		const catalog = project.content.projectTranslation;
 		const editions = [...catalog.addedTranslationEditions];
-		const references = globalState.getSpeechClips.map((clip) => clip.text);
-		if (!editions.length || !references.some((text) => text.includes('{{'))) return;
+		const references = globalState.getSpeechClips.flatMap((clip) =>
+			clip.parts.filter((part) => part.type === 'quran')
+		);
+		if (!editions.length || !references.length) return;
 		const controller = new AbortController();
 		untrack(
 			() =>

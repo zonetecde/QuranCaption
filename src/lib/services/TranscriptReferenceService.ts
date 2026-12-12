@@ -5,15 +5,21 @@ import { get } from 'svelte/store';
 import { SvelteMap } from 'svelte/reactivity';
 
 import {
-	MARKER_REGEX,
-	hasTranscriptReferenceMarkers,
-	parseQuranTranscriptReference,
-	getTranscriptReferenceLogicalParts as parseLogicalParts,
+	type SpeechPart,
 	type QuranTranscriptReference,
-	type TranscriptReferenceLogicalPart
-} from './TranscriptMarkup';
-export { hasTranscriptReferenceMarkers, parseQuranTranscriptReference } from './TranscriptMarkup';
-export type { QuranTranscriptReference, TranscriptReferenceLogicalPart } from './TranscriptMarkup';
+	referenceKey,
+	speechSeparator,
+	validReference
+} from '$lib/core/speechParts';
+export type { QuranTranscriptReference } from '$lib/core/speechParts';
+
+export type TranscriptReferenceLogicalPart = {
+	source: SpeechPart;
+	text: string;
+	referenceType: 'quran' | 'citation' | null;
+	quranReference?: QuranTranscriptReference;
+	wordCount: number | null;
+};
 
 export type TranscriptReferenceExportFormat = 'Plain' | 'V1' | 'V2';
 
@@ -37,13 +43,30 @@ export function getQuranTranscriptReferenceWordCount(
 
 /**
  * Résout les portions logiques avec les comptes de mots déjà présents dans le corpus local.
- * @param {string} text Texte annoté du sous-titre.
- * @returns {TranscriptReferenceLogicalPart[] | null} Portions résolues sans déclencher de chargement.
+ * @param {readonly SpeechPart[]} parts Contenu du sous-titre.
+ * @returns {TranscriptReferenceLogicalPart[]} Portions résolues sans déclencher de chargement.
  */
 export function getTranscriptReferenceLogicalParts(
-	text: string
-): TranscriptReferenceLogicalPart[] | null {
-	return parseLogicalParts(text, getQuranTranscriptReferenceWordCount);
+	parts: readonly SpeechPart[]
+): TranscriptReferenceLogicalPart[] {
+	return parts
+		.filter((part) => part.type === 'quran' || part.text.trim())
+		.map((part) =>
+			part.type === 'quran'
+				? {
+						source: part,
+						text: referenceKey(part.reference),
+						referenceType: part.type,
+						quranReference: part.reference,
+						wordCount: getQuranTranscriptReferenceWordCount(part.reference)
+					}
+				: {
+						source: part,
+						text: part.text,
+						referenceType: part.type === 'citation' ? part.type : null,
+						wordCount: part.text.trim().split(/\s+/u).length
+					}
+		);
 }
 
 /**
@@ -83,53 +106,36 @@ export async function loadReferencedVerse(surah: number, verse: number): Promise
 
 /**
  * Valide toutes les références Quran d'un texte avec les fichiers locaux.
- * @param {string} text Texte nettoyé par l'IA.
- * @returns {Promise<string | null>} Première erreur rencontrée ou `null`.
+ * @param {readonly SpeechPart[]} parts Portions à valider.
+ * @returns {Promise<string|null>} Première erreur rencontrée.
  */
-export async function validateTranscriptQuranReferences(text: string): Promise<string | null> {
-	const textWithoutCompleteMarkers = text.replace(MARKER_REGEX, '');
-	if (textWithoutCompleteMarkers.includes('{{') || textWithoutCompleteMarkers.includes('}}')) {
-		return get(LL).editor.referenceMarkersInvalid();
-	}
-	for (const match of text.matchAll(MARKER_REGEX)) {
-		const value = match[1].trim();
-		const reference = parseQuranTranscriptReference(value);
-		if (!reference) {
-			if (/^\d+\s*:\s*\d+/.test(value))
-				return get(LL).editor.quranReferenceInvalid({ reference: `{{${value}}}` });
-			continue;
-		}
-
-		const verse = await loadReferencedVerse(reference.surah, reference.verse);
-		if (!verse) return get(LL).editor.quranReferenceMissing({ reference: `{{${value}}}` });
-		if (reference.startWord === null && reference.endWord === null) continue;
-		if (
-			reference.startWord === null ||
-			reference.endWord === null ||
-			reference.startWord < 1 ||
-			reference.endWord < reference.startWord ||
-			reference.endWord > verse.words.length
-		) {
-			return get(LL).editor.quranWordRangeMissing({ reference: `{{${value}}}` });
-		}
+export async function validateTranscriptQuranReferences(
+	parts: readonly SpeechPart[]
+): Promise<string | null> {
+	for (const part of parts) {
+		if (part.type !== 'quran') continue;
+		const ref = part.reference;
+		const args = { reference: referenceKey(ref) };
+		if (!validReference(ref)) return get(LL).editor.quranReferenceInvalid(args);
+		const verse = await loadReferencedVerse(ref.surah, ref.verse);
+		if (!verse) return get(LL).editor.quranReferenceMissing(args);
+		if (ref.endWord !== null && ref.endWord > verse.words.length)
+			return get(LL).editor.quranWordRangeMissing(args);
 	}
 	return null;
 }
 
 /**
- * Précharge les versets et glyphes nécessaires au rendu des transcriptions.
- * @param {string[]} texts Textes de sous-titres à préparer.
- * @returns {Promise<void>} Promesse résolue après le préchargement.
+ * @param {readonly (readonly SpeechPart[])[]} contents Contenus des clips à préparer.
+ * @returns {Promise<void>} Résolution des versets nécessaires et des glyphes.
  */
-export async function prefetchTranscriptReferences(texts: string[]): Promise<void> {
-	const references = texts.flatMap((text) =>
-		Array.from(text.matchAll(MARKER_REGEX), (match) =>
-			parseQuranTranscriptReference(match[1])
-		).filter((reference): reference is QuranTranscriptReference => reference !== null)
-	);
-	if (references.length === 0) return;
+export async function prefetchTranscriptReferences(
+	contents: readonly (readonly SpeechPart[])[]
+): Promise<void> {
+	const references = contents.flat().filter((part) => part.type === 'quran');
+	if (!references.length) return;
 	await Promise.all([
-		...references.map((reference) => loadReferencedVerse(reference.surah, reference.verse)),
+		...references.map(({ reference }) => loadReferencedVerse(reference.surah, reference.verse)),
 		QPCFontProvider.loadQPC2Data()
 	]);
 }
@@ -137,38 +143,34 @@ export async function prefetchTranscriptReferences(texts: string[]): Promise<voi
 /**
  * Formate les références Quran pour un fichier de sous-titres, sans dépendre
  * des styles actifs de la preview.
- * @param {string} text Texte source contenant éventuellement des références.
+ * @param {readonly SpeechPart[]} parts Portions du discours.
  * @param {TranscriptReferenceExportFormat} format Format arabe demandé.
  * @param {boolean} includeVerseNumbers Inclut le numéro à la fin des versets complets.
  * @returns {Promise<string>} Texte prêt à être exporté.
  */
 export async function formatTranscriptReferencesForExport(
-	text: string,
+	parts: readonly SpeechPart[],
 	format: TranscriptReferenceExportFormat,
 	includeVerseNumbers: boolean,
 	includeAyahParentheses: boolean
 ): Promise<string> {
-	if (!hasTranscriptReferenceMarkers(text)) return text;
-	if (format !== 'Plain') await QPCFontProvider.loadQPC2Data();
-
+	if (format !== 'Plain' && parts.some((part) => part.type === 'quran'))
+		await QPCFontProvider.loadQPC2Data();
 	let result = '';
-	let cursor = 0;
-	for (const match of text.matchAll(MARKER_REGEX)) {
-		result += text.slice(cursor, match.index);
-		const reference = parseQuranTranscriptReference(match[1]);
-		if (!reference) {
-			result += match[1].trim();
-			cursor = (match.index ?? 0) + match[0].length;
+	for (const part of parts) {
+		if (part.type !== 'quran') {
+			result += speechSeparator(result, part.text) + part.text;
 			continue;
 		}
-
+		const { reference } = part;
 		const verse = await loadReferencedVerse(reference.surah, reference.verse);
-		if (!verse) {
-			result += match[0];
-			cursor = (match.index ?? 0) + match[0].length;
-			continue;
-		}
-
+		if (!verse)
+			throw new Error(get(LL).editor.quranReferenceMissing({ reference: referenceKey(reference) }));
+		if (
+			!validReference(reference) ||
+			(reference.endWord !== null && reference.endWord > verse.words.length)
+		)
+			throw new Error(get(LL).editor.quranWordRangeMissing({ reference: referenceKey(reference) }));
 		const startIndex = (reference.startWord ?? 1) - 1;
 		const endIndex = (reference.endWord ?? verse.words.length) - 1;
 		const qpcVersion = format === 'V1' ? '1' : format === 'V2' ? '2' : null;
@@ -185,24 +187,18 @@ export async function formatTranscriptReferencesForExport(
 			glyphWords.length === endIndex - startIndex + 1
 				? glyphWords.join(' ')
 				: verse.getArabicTextBetweenTwoIndexes(startIndex, endIndex);
-		let verseNumber =
+		const verseNumber =
 			includeVerseNumbers && endIndex === verse.words.length - 1
-				? ` \uFD3F${verse.id
-						.toString()
-						.replace(/\d/g, (digit) => 'Ù Ù¡Ù¢Ù£Ù¤Ù¥Ù¦Ù§Ù¨Ù©'[Number(digit)])}\uFD3E`
+				? ' ' +
+					String(verse.id).replace(/\d/g, (digit) => String.fromCharCode(0x0660 + Number(digit)))
 				: '';
-		if (includeVerseNumbers && endIndex === verse.words.length - 1) {
-			verseNumber = ` ${verse.id
-				.toString()
-				.replace(/\d/g, (digit) => String.fromCharCode(0x0660 + Number(digit)))}`;
-		}
 		const isFullVerse = startIndex === 0 && endIndex === verse.words.length - 1;
-		result +=
+		const rendered =
 			includeAyahParentheses && isFullVerse
 				? `\uFD3F${verseText}${verseNumber}\uFD3E`
 				: verseText + verseNumber;
-		cursor = (match.index ?? 0) + match[0].length;
+		result += speechSeparator(result, rendered) + rendered;
 	}
 
-	return result + text.slice(cursor);
+	return result;
 }

@@ -95,13 +95,15 @@ export async function detectSubtitleCorrections(
 			const editable =
 				Object.getPrototypeOf(clip) === SpeechClip.prototype &&
 				Boolean(clip.text.trim()) &&
-				!/[{}]/u.test(clip.text) &&
+				clip.parts.length === 1 &&
+				clip.parts[0].type === 'text' &&
 				!clip.visualMergeGroupId &&
-				!clip.arabicInlineStyleRuns.length &&
+				!clip.parts[0].inlineStyleRuns?.length &&
 				!Object.values(clip.translations).some(
 					(translation) =>
 						translation instanceof VerseTranslation &&
-						(translation.inlineStyleRuns.length > 0 || translation.wbwRanges.length > 0)
+						(Object.values(translation.partStyles).some((runs) => runs.length > 0) ||
+							Object.values(translation.partWbwRanges).some((ranges) => ranges.length > 0))
 				);
 			if (!editable) plan.skipped++;
 			return { id: index + 1, clip, text: clip.text, editable };
@@ -324,7 +326,10 @@ export function applySubtitleCorrections(
 	if (!selected.length) return 0;
 	getProjectSession(project).history.track(getCopy().title(), () => {
 		for (const { clip, before, after } of selected) {
-			clip.text = after;
+			const part = clip.parts[0];
+			if (clip.parts.length !== 1 || part.type !== 'text' || part.text !== before)
+				throw new Error(getCopy().sourceChanged());
+			clip.setParts([{ ...part, text: after }]);
 			if (clip.alignmentMetadata) {
 				const original = before.trim().split(/\s+/u);
 				const corrected = after.split(/\s+/u);

@@ -22,10 +22,10 @@
 	let submitted = '';
 	$effect(() => {
 		if (globalState.currentProject?.kind !== 'speech') return;
-		const texts = globalState.getSpeechClips.map((clip) => clip.text);
+		const parts = globalState.getSpeechClips.map((clip) => clip.parts);
 		// Le cache réactif des versets invalide la scène quand les références sont disponibles.
 		untrack(
-			() => void prefetchTranscriptReferences(texts).catch((reason) => console.error(reason))
+			() => void prefetchTranscriptReferences(parts).catch((reason) => console.error(reason))
 		);
 	});
 	// Prépare la suite avant la fin du passage pour garder une lecture continue.

@@ -1,3 +1,4 @@
+import { textPart } from '$lib/core/speechParts';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import { Project, ProjectContent, ProjectDetail, SilenceClip, Timeline } from '$lib/classes';
@@ -119,7 +120,7 @@ test('sends the entire chronological transcript and never mutates the project', 
 		})
 	});
 	expect(JSON.stringify(project.toJSON())).toBe(snapshot);
-	(track.clips[0] as SpeechClip).text = 'Changed question';
+	(track.clips[0] as SpeechClip).setParts([textPart('Changed question')]);
 	expect(result.assertCurrent).toThrow('changed');
 });
 

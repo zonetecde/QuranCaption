@@ -1,3 +1,4 @@
+import { projectTask } from '$lib/services/providers/projectTask';
 import { getProjectSession } from '$lib/editor/projectSession';
 import {
 	Edition,
@@ -96,28 +97,37 @@ export async function synchronizeBatchTranslationEditorVisibility(
 	editionName: string,
 	visible: boolean,
 	exclusive: boolean = false,
-	currentProject: Project | null = globalState.currentProject
+	currentProject: Project | null = null
 ): Promise<void> {
+	const current = currentProject && projectTask(currentProject);
 	const batch = await BatchService.load(batchId);
-	for (const item of batch.projects) {
+	if (current && !current()) return;
+	// Traiter l'éditeur avant les autres projets pour ne pas appliquer un résultat différé.
+	const ids = batch.projects.map((item) => item.projectId);
+	if (currentProject) {
+		const index = ids.indexOf(currentProject.detail.id);
+		if (index === -1) return;
+		ids.unshift(...ids.splice(index, 1));
+	}
+	for (const id of ids) {
 		const project =
-			currentProject?.detail.id === item.projectId
-				? currentProject
-				: await ProjectService.load(item.projectId);
-		let changed = false;
-		for (const edition of project.content.projectTranslation.addedTranslationEditions) {
-			if (!exclusive && edition.name !== editionName) continue;
-			const nextVisible = edition.name === editionName ? visible : false;
-			if (edition.showInTranslationsEditor === nextVisible) continue;
-			if (project === currentProject) {
-				const { history } = getProjectSession(project);
-				history.track('show translation in editor', () =>
-					history.assign(edition, 'showInTranslationsEditor', nextVisible)
+			currentProject?.detail.id === id ? currentProject : await ProjectService.load(id);
+		const { history } = getProjectSession(project);
+		const changes = project.content.projectTranslation.addedTranslationEditions.filter(
+			(edition) =>
+				(exclusive || edition.name === editionName) &&
+				edition.showInTranslationsEditor !== (edition.name === editionName && visible)
+		);
+		if (!changes.length) continue;
+		history.track('show translation in editor', () => {
+			for (const edition of changes)
+				history.assign(
+					edition,
+					'showInTranslationsEditor',
+					edition.name === editionName && visible
 				);
-			} else edition.showInTranslationsEditor = nextVisible;
-			changed = true;
-		}
-		if (changed) await ProjectService.save(project);
+		});
+		await ProjectService.save(project);
 	}
 }
 
@@ -133,23 +143,34 @@ export async function synchronizeBatchTranslationEditorFilters(
 ): Promise<void> {
 	const source = sourceProject.projectEditorState.translationsEditor;
 	const filters = { ...source.filters };
+	const { searchQuery, onlyShowOverlappingSubtitles } = source;
+	const serialized = JSON.stringify(filters);
 	const batch = await BatchService.load(batchId);
 	for (const item of batch.projects) {
 		const project =
-			sourceProject.detail.id === item.projectId
+			item.projectId === sourceProject.detail.id
 				? sourceProject
 				: await ProjectService.load(item.projectId);
-		const target = project.projectEditorState.translationsEditor;
-		const changed =
-			JSON.stringify(target.filters) !== JSON.stringify(filters) ||
-			target.searchQuery !== source.searchQuery ||
-			target.onlyShowOverlappingSubtitles !== source.onlyShowOverlappingSubtitles;
-		if (changed) {
+		// Une recherche plus récente a pu être saisie pendant le chargement du lot.
+		if (
+			source.searchQuery !== searchQuery ||
+			source.onlyShowOverlappingSubtitles !== onlyShowOverlappingSubtitles ||
+			JSON.stringify(source.filters) !== serialized
+		)
+			return;
+		if (project !== sourceProject) {
+			const target = project.projectEditorState.translationsEditor;
+			if (
+				JSON.stringify(target.filters) === serialized &&
+				target.searchQuery === searchQuery &&
+				target.onlyShowOverlappingSubtitles === onlyShowOverlappingSubtitles
+			)
+				continue;
 			target.filters = { ...filters };
-			target.searchQuery = source.searchQuery;
-			target.onlyShowOverlappingSubtitles = source.onlyShowOverlappingSubtitles;
+			target.searchQuery = searchQuery;
+			target.onlyShowOverlappingSubtitles = onlyShowOverlappingSubtitles;
 		}
-		if (changed || project === sourceProject) await ProjectService.save(project);
+		await ProjectService.save(project);
 	}
 }
 
@@ -276,7 +297,7 @@ export class BatchTranslationService {
 					);
 					state.progress = 95;
 					this.onUpdate?.(item, edition.name, 'saving');
-					await project.save();
+					await ProjectService.saveAndIndex(project);
 					globalState.userProjectsDetails = [
 						project.detail,
 						...globalState.userProjectsDetails.filter((detail) => detail.id !== project.detail.id)
@@ -389,7 +410,7 @@ export class BatchTranslationService {
 				state.progress = 98;
 				progressByProject.set(item.projectId, state.progress);
 				this.onUpdate?.(item, editionName, 'saving');
-				await project.save();
+				await ProjectService.saveAndIndex(project);
 				globalState.userProjectsDetails = [
 					project.detail,
 					...globalState.userProjectsDetails.filter((detail) => detail.id !== project.detail.id)
@@ -508,7 +529,7 @@ export class BatchTranslationService {
 						state.completedAt = state.review.pending === 0 ? new Date() : null;
 					}
 					this.onUpdate?.(item, '', 'saving');
-					await project.save();
+					await ProjectService.saveAndIndex(project);
 					await this.saveBatch(batch);
 				}
 				if (errors.length > 0) throw new Error(errors[0]);
@@ -657,7 +678,7 @@ export class BatchTranslationService {
 					state.error = validationErrors[0] ?? null;
 					state.completedAt = state.review.pending === 0 ? new Date() : null;
 					this.onUpdate?.(item, editionName, 'saving');
-					await project.save();
+					await ProjectService.saveAndIndex(project);
 					await this.saveBatch(batch);
 				}
 				if (validationErrors.length > 0) throw new Error(validationErrors[0]);

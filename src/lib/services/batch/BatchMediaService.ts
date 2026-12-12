@@ -242,8 +242,8 @@ export class BatchMediaService {
 			throw new Error(this.batchMessage('errorLocalAudioVideo'));
 		}
 		const project = await ProjectService.load(item.projectId);
-		const audioTrack = project.content.timeline.getFirstTrack(TrackType.Audio) as AssetTrack;
-		const videoTrack = project.content.timeline.getFirstTrack(TrackType.Video) as AssetTrack;
+		const audioTrack = project.content.timeline.getTrack(TrackType.Audio) as AssetTrack;
+		const videoTrack = project.content.timeline.getTrack(TrackType.Video) as AssetTrack;
 		const existingAsset = item.media.assetId
 			? project.content.assets.find((asset) => asset.id === item.media.assetId)
 			: project.content.assets.find(

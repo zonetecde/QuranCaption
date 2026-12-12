@@ -1,3 +1,4 @@
+import { ProjectService } from '$lib/services/ProjectService';
 import type { Project } from '$lib/classes/Project';
 import { getProjectSession } from './projectSession';
 import { globalState } from '$lib/runes/main.svelte';
@@ -14,7 +15,7 @@ export async function saveBeforeLeave(project: Project): Promise<boolean> {
 	const { history } = getProjectSession(project);
 	if (globalState.currentProject !== project || history.inTransaction) return false;
 	try {
-		const saving = project.save();
+		const saving = ProjectService.saveAndIndex(project);
 		const mutation = history.mutation;
 		await saving;
 		return (

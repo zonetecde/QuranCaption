@@ -50,7 +50,12 @@ describe('runAutoSegmentation exports', () => {
 			}));
 		try {
 			const project = {
-				content: { timeline: { getFirstTrack: () => ({ clips: [] }) } }
+				content: {
+					timeline: {
+						getRecitationTrack: () => ({ clips: [] }),
+						getMediaTrack: () => ({ clips: [] })
+					}
+				}
 			} as unknown as Project;
 			vi.mocked(invoke).mockResolvedValueOnce({ configured: false, valid: false });
 			vi.mocked(invoke).mockResolvedValueOnce({
@@ -111,7 +116,12 @@ describe('runAutoSegmentation exports', () => {
 		loadLocale('en');
 		setLocale('en');
 		const project = {
-			content: { timeline: { getFirstTrack: () => ({ clips: [] }) } }
+			content: {
+				timeline: {
+					getRecitationTrack: () => ({ clips: [] }),
+					getMediaTrack: () => ({ clips: [] })
+				}
+			}
 		} as unknown as Project;
 		if ('error' in status)
 			vi.mocked(invoke).mockRejectedValueOnce(new Error('Network unavailable'));
@@ -135,7 +145,12 @@ describe('runAutoSegmentation exports', () => {
 	it('never requests cloud MFA for missing words in a local response', async () => {
 		vi.resetAllMocks();
 		const project = {
-			content: { timeline: { getFirstTrack: () => ({ clips: [] }) } }
+			content: {
+				timeline: {
+					getRecitationTrack: () => ({ clips: [] }),
+					getMediaTrack: () => ({ clips: [] })
+				}
+			}
 		} as unknown as Project;
 		vi.mocked(invoke).mockResolvedValueOnce({ segments: [{ words: [] }] });
 		vi.mocked(applySegmentationResponseToProject).mockResolvedValueOnce({ status: 'cancelled' });
@@ -159,7 +174,12 @@ describe('runAutoSegmentation exports', () => {
 		async (localAsrMode) => {
 			vi.clearAllMocks();
 			const project = {
-				content: { timeline: { getFirstTrack: () => ({ clips: [] }) } }
+				content: {
+					timeline: {
+						getRecitationTrack: () => ({ clips: [] }),
+						getMediaTrack: () => ({ clips: [] })
+					}
+				}
 			} as unknown as Project;
 			const response = {
 				device: 'CPU',
@@ -197,7 +217,12 @@ describe('runAutoSegmentation exports', () => {
 		loadLocale(locale);
 		setLocale(locale);
 		const project = {
-			content: { timeline: { getFirstTrack: () => ({ clips: [] }) } }
+			content: {
+				timeline: {
+					getRecitationTrack: () => ({ clips: [] }),
+					getMediaTrack: () => ({ clips: [] })
+				}
+			}
 		} as unknown as Project;
 		for (const details of ['', 'Windows fatal exception: access violation']) {
 			vi.mocked(invoke).mockRejectedValueOnce(

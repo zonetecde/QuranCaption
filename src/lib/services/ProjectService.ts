@@ -1,10 +1,11 @@
-import { readProjectFile } from '$lib/core/document';
-import { decodeProject, encodeProject } from '$lib/editor/projectFile';
 import { getProjectSession } from '$lib/editor/projectSession';
-import { atomicWrite } from '$lib/platform/atomicWrite';
+import { readProjectFile } from '$lib/core/document';
+import { decodeProject, encodeProject, recitationCodec } from '$lib/editor/projectFile';
+import { ProjectStore } from '$lib/core/ProjectStore';
+import { projectFiles } from '$lib/platform/atomicWrite';
 import { Project, ProjectContent, ProjectDetail, Utilities, VideoStyle } from '$lib/classes';
 import { ClipWithTranslation, CustomImageClip } from '$lib/classes/Clip.svelte';
-import { readDir, remove, copyFile, readTextFile, exists, mkdir } from '@tauri-apps/plugin-fs';
+import { readDir, remove, copyFile, exists, mkdir } from '@tauri-apps/plugin-fs';
 import { appDataDir, join } from '@tauri-apps/api/path';
 import { invoke } from '@tauri-apps/api/core';
 import { globalState } from '$lib/runes/main.svelte';
@@ -15,9 +16,7 @@ import { DEFAULT_PROJECT_TYPE, type ProjectType } from '$lib/types/projectType';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import toast from 'svelte-5-french-toast';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 import { applySubtitleCreationLayout } from '$lib/classes/videoStyles/VideoStyleFactory';
-import MigrationService from '$lib/services/MigrationService';
 
 export type ProjectVideoFormat = 'landscape' | 'portrait' | 'square';
 export type ProjectVideoQuality = '720p' | '1080p' | '1440p' | '2160p';
@@ -62,22 +61,18 @@ export function applyProjectCreationPreset(
 	content: ProjectContent,
 	videoDimensions: { width: number; height: number }
 ): void {
-	ProjectHistoryManager.track('apply project creation preset', () => {
-		const dimensionStyle = content.videoStyle
-			.getStylesOfTarget('global')
-			.findStyle('video-dimension');
-		if (dimensionStyle) dimensionStyle.value = videoDimensions;
-		const antiCollision = content.videoStyle
-			.getStylesOfTarget('global')
-			.findStyle('anti-collision');
-		if (antiCollision) antiCollision.value = false;
-		const portrait = videoDimensions.width < videoDimensions.height;
-		for (const styles of content.videoStyle.styles) {
-			if (styles.target === 'arabic') applySubtitleCreationLayout(styles, 'arabic', portrait);
-			else if (styles.target !== 'global')
-				applySubtitleCreationLayout(styles, 'translation', portrait);
-		}
-	});
+	const dimensionStyle = content.videoStyle
+		.getStylesOfTarget('global')
+		.findStyle('video-dimension');
+	if (dimensionStyle) dimensionStyle.value = videoDimensions;
+	const antiCollision = content.videoStyle.getStylesOfTarget('global').findStyle('anti-collision');
+	if (antiCollision) antiCollision.value = false;
+	const portrait = videoDimensions.width < videoDimensions.height;
+	for (const styles of content.videoStyle.styles) {
+		if (styles.target === 'arabic') applySubtitleCreationLayout(styles, 'arabic', portrait);
+		else if (styles.target !== 'global')
+			applySubtitleCreationLayout(styles, 'translation', portrait);
+	}
 }
 
 export interface ParsedProjectsBackup {
@@ -171,9 +166,10 @@ export class ProjectService {
 	private static projectsFolder: string = 'v4/projects/';
 	private static assetsFolder: string = 'v4/assets/';
 	private static detailsLoadConcurrency = 16;
-	private static versions = new Map<number, number>();
-	private static loadedVersions = new WeakMap<Project, number>();
-	private static writes = new Map<number, Promise<void>>();
+	private static readonly store = new ProjectStore(
+		projectFiles(() => this.getProjectsFolderPath()),
+		recitationCodec
+	);
 
 	private static async mapWithConcurrency<T, R>(
 		items: T[],
@@ -202,27 +198,15 @@ export class ProjectService {
 
 	/**
 	 * Lit les détails d'un projet à partir d'un fichier.
-	 * @param projectsPath Le chemin vers le dossier des projets
-	 * @param fileName Le nom du fichier à lire
-	 * @returns Les détails du projet ou null si le fichier n'existe pas
+	 * @param {string} fileName Nom du fichier.
+	 * @returns {Promise<ProjectDetail | null>} Résumé des projets valides.
 	 */
-	private static async readProjectDetailFromFile(
-		projectsPath: string,
-		fileName: string
-	): Promise<ProjectDetail | null> {
-		// Extraction de l'ID du nom de fichier (ex: "123.json" -> 123)
-		const projectId = parseInt(fileName.replace('.json', ''), 10);
-		if (isNaN(projectId)) return null;
-
+	private static async readProjectDetailFromFile(fileName: string): Promise<ProjectDetail | null> {
+		const projectId = Number(fileName.slice(0, -5));
+		if (!Number.isSafeInteger(projectId) || fileName !== projectId + '.json') return null;
 		try {
-			const filePath = await join(projectsPath, fileName);
-			const fileContent = await readTextFile(filePath);
-			const projectData = readProjectFile(JSON.parse(fileContent), 'recitation');
-			if (projectData.detail.id !== projectId) {
-				throw new Error('Missing detail object in project file');
-			}
-			// Charge uniquement les détails du projet pour accélérer la homepage.
-			return ProjectDetail.fromJSON(projectData.detail) as ProjectDetail;
+			const detail = await this.store.detail(projectId);
+			return ProjectDetail.fromJSON(detail) as ProjectDetail;
 		} catch (error) {
 			console.warn(`Impossible de charger le projet ${projectId}:`, error);
 			toast.error(`${get(LL).home.projectFileInvalid()} (${fileName})`);
@@ -272,48 +256,32 @@ export class ProjectService {
 			project.detail.id = Utilities.randomId();
 		}
 
-		await project.save();
+		await ProjectService.saveAndIndex(project);
 		return project;
 	}
 
 	/**
-	 * Ordonne les écritures et suppressions de toutes les instances du même fichier.
-	 * @param {number} id Identifiant du projet.
-	 * @param {() => Promise<void>} mutate Opération de stockage.
-	 * @returns {Promise<void>} Résultat de cette opération, sans bloquer la suivante en cas d'erreur.
-	 */
-	private static async changeFile(id: number, mutate: () => Promise<void>): Promise<void> {
-		const write = (this.writes.get(id) ?? Promise.resolve()).then(mutate);
-		const tail = write.catch(() => {});
-		this.writes.set(id, tail);
-		try {
-			await write;
-		} finally {
-			if (this.writes.get(id) === tail) this.writes.delete(id);
-		}
-	}
-
-	/**
-	 * Sauvegarde un projet sur l'ordinateur.
 	 * @param {Project} project Projet à sauvegarder.
 	 * @returns {Promise<void>} Publication du fichier de la révision demandée.
 	 */
-	static async save(project: Project): Promise<void> {
-		const session = getProjectSession(project);
-		const file = encodeProject(project);
-		const id = file.detail.id;
-		if (!this.loadedVersions.has(project))
-			this.loadedVersions.set(project, this.versions.get(id) ?? 0);
-		await session.save(JSON.stringify(file), (snapshot) =>
-			this.changeFile(id, async () => {
-				const version = this.versions.get(id) ?? 0;
-				if (version !== this.loadedVersions.get(project)) throw new Error('Stale project revision');
-				const folder = await this.getProjectsFolderPath();
-				await atomicWrite(await join(folder, id + '.json'), snapshot);
-				this.versions.set(id, version + 1);
-				this.loadedVersions.set(project, version + 1);
-			})
-		);
+	static save(project: Project): Promise<void> {
+		return this.store.save(project);
+	}
+
+	/**
+	 * Publie le résumé dans la bibliothèque uniquement après l'écriture du document correspondant.
+	 * @param {Project} project Projet à enregistrer.
+	 * @param {boolean} [updateTimestamp=true] Actualiser la date hors historique.
+	 * @returns {Promise<void>} Persistance et actualisation de la bibliothèque.
+	 */
+	static async saveAndIndex(project: Project, updateTimestamp = true): Promise<void> {
+		if (updateTimestamp)
+			getProjectSession(project).history.ignore(() => project.detail.updateTimestamp());
+		const summary = project.detail.clone();
+		await this.save(project);
+		const index = globalState.userProjectsDetails.findIndex((p) => p.id === summary.id);
+		if (index < 0) globalState.userProjectsDetails.unshift(summary);
+		else globalState.userProjectsDetails[index] = summary;
 	}
 
 	/**
@@ -322,14 +290,14 @@ export class ProjectService {
 	 */
 	static async saveDetail(detail: ProjectDetail, updateUpdateAt: boolean = true): Promise<void> {
 		const active = globalState.currentProject;
-		if (active?.detail === detail) return active.save(updateUpdateAt);
+		if (active?.detail === detail) return ProjectService.saveAndIndex(active, updateUpdateAt);
 		const project = await this.load(detail.id);
 
 		// Met à jour les détails du projet
-		project.detail = detail.clone();
+		Object.assign(project.detail, detail.clone());
 
 		// Sauvegarde le projet complet
-		await project.save(updateUpdateAt);
+		await ProjectService.saveAndIndex(project, updateUpdateAt);
 	}
 
 	/**
@@ -343,35 +311,17 @@ export class ProjectService {
 		onlyDetail: boolean = false,
 		customFolder?: string
 	): Promise<Project> {
-		const folder = customFolder || this.projectsFolder;
-
-		// S'assure que le dossier existe
-		const projectsPath = await this.ensureFolder(folder);
-
-		// Construis le chemin d'accès vers le projet
-		const filePath = await join(projectsPath, `${projectId}.json`);
-
-		// Vérifie que le fichier existe
-		if (!(await exists(filePath))) {
-			throw new Error(`Project with ID ${projectId} not found.`);
-		}
-
-		if (!customFolder) await this.writes.get(projectId);
-		const version = this.versions.get(projectId) ?? 0;
-		// Lit le fichier JSON
-		const fileContent = await readTextFile(filePath);
-		const projectData = readProjectFile(JSON.parse(fileContent), 'recitation');
-
-		if (projectData.detail.id !== projectId) throw new TypeError('Project ID mismatch');
-		if (onlyDetail) {
-			// Évite de charger le contenu du projet si on ne veut que les détails
-			return new Project(ProjectDetail.fromJSON(projectData.detail) as ProjectDetail);
-		}
-
-		const project = decodeProject(projectData);
+		const store = customFolder
+			? new ProjectStore(
+					projectFiles(() => this.ensureFolder(customFolder)),
+					recitationCodec
+				)
+			: this.store;
+		if (onlyDetail)
+			return new Project(ProjectDetail.fromJSON<ProjectDetail>(await store.detail(projectId)));
+		const project = await store.load(projectId);
 		if (customFolder) return project;
-		this.loadedVersions.set(project, version);
-		MigrationService.CorrectHamidullah4437(project);
+		project.content.projectTranslation.correctHamidullah4437(project);
 
 		// Si le projet ne contient pas de styles vidéo, on initialise avec un style par défaut
 		if (Object.keys(project.content.videoStyle.styles).length === 0) {
@@ -394,18 +344,8 @@ export class ProjectService {
 	 */
 	static async delete(projectId: number, options: { sweepQuaCache?: boolean } = {}): Promise<void> {
 		let referencedQuaCache = false;
-		await this.changeFile(projectId, async () => {
-			const filePath = await join(await appDataDir(), this.projectsFolder, projectId + '.json');
-			if (await exists(filePath)) {
-				try {
-					referencedQuaCache = projectJsonReferencesQuaCache(await readTextFile(filePath));
-				} catch {
-					// Un fichier illisible ne permet pas de décider de la purge du cache.
-				}
-				await remove(filePath);
-			}
-			// Invalider les anciennes sessions avant toute nouvelle autosauvegarde.
-			this.versions.set(projectId, (this.versions.get(projectId) ?? 0) + 1);
+		await this.store.delete(projectId, async (snapshot) => {
+			if (snapshot) referencedQuaCache = projectJsonReferencesQuaCache(snapshot);
 			globalState.userProjectsDetails = globalState.userProjectsDetails.filter(
 				(p) => p.id !== projectId
 			);
@@ -448,7 +388,7 @@ export class ProjectService {
 			const loaded = await this.mapWithConcurrency(
 				projectFiles,
 				this.detailsLoadConcurrency,
-				(fileName) => this.readProjectDetailFromFile(projectsPath, fileName)
+				(fileName) => this.readProjectDetailFromFile(fileName)
 			);
 			// Ignore les fichiers invalides/corrompus tout en gardant les projets valides.
 			const projects = loaded.filter((project): project is ProjectDetail => project !== null);
@@ -696,7 +636,7 @@ export class ProjectService {
 				source: filePath,
 				destination: assetsPath
 			});
-			const rawProject = readProjectFile(packageData?.project, 'recitation');
+			const rawProject = readProjectFile(packageData?.project, recitationCodec.kind);
 			if (
 				!rawProject ||
 				typeof rawProject !== 'object' ||
@@ -944,7 +884,7 @@ export class ProjectService {
 			rawProject.detail.id = projectId;
 			const projectObject = decodeProject(rawProject);
 			await projectObject.content.videoStyle.ensureStylesSchemaUpToDate(projectObject.content);
-			await projectObject.save();
+			await ProjectService.saveAndIndex(projectObject);
 		} catch (error) {
 			if (!assetsPathExisted && (await exists(assetsPath))) {
 				await remove(assetsPath, { recursive: true });
@@ -960,7 +900,7 @@ export class ProjectService {
 	static async importProject(json: ImportedProjectPayload) {
 		const projectObject = decodeProject(json);
 		projectObject.detail.id = await this.freshId();
-		await projectObject.save(); // Enregistre le projet importé sur le disque
+		await ProjectService.saveAndIndex(projectObject); // Enregistre le projet importé sur le disque
 	}
 
 	/**
@@ -978,7 +918,7 @@ export class ProjectService {
 		}
 
 		// Valider la version de toute l'archive avant d'importer ses lots.
-		for (const project of projects) readProjectFile(project, 'recitation');
+		for (const project of projects) readProjectFile(project, recitationCodec.kind);
 		const projectsPath = await this.ensureFolder(this.projectsFolder);
 		const existingEntries = await readDir(projectsPath);
 		const existingIds = new Set<number>(

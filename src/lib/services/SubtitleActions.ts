@@ -82,7 +82,7 @@ export async function splitSubtitle(
 	)
 		return;
 
-	project.detail.updateVideoDetailAttributes();
+	project.detail.updateVideoDetailAttributes(project.content.timeline);
 	if (clearSelection) globalState.getStylesState.clearSelection();
 	if (editParts) {
 		const editor = globalState.getSubtitlesEditorState;
@@ -108,7 +108,7 @@ export function removeSubtitles(target: number | 'selection'): void {
 		if (target === 'selection') styles.clearSelection();
 		else if (styles.isSelected(target)) styles.removeSelection(target);
 		for (const id of ids) track.removeClip(id, true);
-		project.detail.updateVideoDetailAttributes();
+		project.detail.updateVideoDetailAttributes(project.content.timeline);
 	});
 }
 
@@ -127,7 +127,7 @@ export function addSubtitlePreset(
 	const track = globalState.getSubtitleTrack;
 	const added =
 		preset === 'Silence' ? track.addSilence(beforeClipId) : track.addPredefinedSubtitle(preset);
-	if (added) project.detail.updateVideoDetailAttributes();
+	if (added) project.detail.updateVideoDetailAttributes(project.content.timeline);
 	return added;
 }
 

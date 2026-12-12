@@ -1,5 +1,5 @@
 import type { Project } from '$lib/classes/Project';
-import type { History } from '$lib/core/History';
+import type { History, Synchronous } from '$lib/core/History';
 import { getProjectSession } from '$lib/editor/projectSession';
 import { globalState } from '$lib/runes/main.svelte';
 import { writable } from 'svelte/store';
@@ -57,19 +57,9 @@ export class ProjectHistoryManager {
 	 * @param {() => T} mutate Mutation.
 	 * @returns {T} Résultat.
 	 */
-	static track<T>(label: string, mutate: () => T): T {
+	static track<T>(label: string, mutate: Synchronous<T>): T {
 		const history = this.active;
 		return history ? history.track(label, mutate) : mutate();
-	}
-
-	/**
-	 * @param {string} label Libellé de la commande.
-	 * @param {() => Promise<T>} mutate Mutation.
-	 * @returns {Promise<T>} Résultat.
-	 */
-	static trackAsync<T>(label: string, mutate: () => Promise<T>): Promise<T> {
-		const history = this.active;
-		return history ? history.trackAsync(label, mutate) : mutate();
 	}
 
 	/** @param {string} label Geste à grouper. @returns {void} */
@@ -88,15 +78,9 @@ export class ProjectHistoryManager {
 	}
 
 	/** @param {() => T} callback Opération interne. @returns {T} Résultat. */
-	static ignore<T>(callback: () => T): T {
+	static ignore<T>(callback: Synchronous<T>): T {
 		const history = this.active;
 		return history ? history.ignore(callback) : callback();
-	}
-
-	/** @param {() => Promise<T>} callback Opération interne. @returns {Promise<T>} Résultat. */
-	static ignoreAsync<T>(callback: () => Promise<T>): Promise<T> {
-		const history = this.active;
-		return history ? history.ignoreAsync(callback) : callback();
 	}
 
 	/** Ferme les menus liés aux clips et resynchronise la prévisualisation. @returns {boolean} Succès. */

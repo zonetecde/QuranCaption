@@ -1,6 +1,6 @@
 import { AssetClip, AssetType, TrackType, type Project } from '$lib/classes';
 import { VideoTrackTiming } from '$lib/core/VideoTrackTiming';
-import { assertRenderableTracks } from '$lib/core/tracks';
+import { assertRenderableTracks, renderTrack } from '$lib/core/tracks';
 
 /**
  * Résout le même calendrier visuel pour les médias et les calques du projet.
@@ -10,9 +10,9 @@ import { assertRenderableTracks } from '$lib/core/tracks';
 export function videoSchedule(project: Project) {
 	const { timeline, videoStyle } = project.content;
 	assertRenderableTracks(timeline.tracks);
-	const clips = timeline
-		.getFirstTrack(TrackType.Video)
-		.clips.filter((clip): clip is AssetClip => clip instanceof AssetClip);
+	const clips = renderTrack(timeline.tracks, TrackType.Video).clips.filter(
+		(clip): clip is AssetClip => clip instanceof AssetClip
+	);
 	const styles = videoStyle.getStylesOfTarget('global');
 	const transition = String(styles.findStyle('video-clip-transition')?.value ?? 'none');
 	const fade = Math.max(0, Number(styles.findStyle('video-clip-transition-duration')?.value ?? 0));
@@ -101,7 +101,7 @@ export function nativeMedia(project: Project) {
 			schedule.map(({ clip }) => clip),
 			true
 		),
-		audios: sources(content.timeline.getFirstTrack(TrackType.Audio).clips),
+		audios: sources(renderTrack(content.timeline.tracks, TrackType.Audio).clips),
 		front: front
 			? {
 					path: front.filePath,

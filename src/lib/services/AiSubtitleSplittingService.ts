@@ -2,14 +2,11 @@ import { nativeAi, type AiInput } from './providers/ai';
 import { request, type Provider, type RequestOptions } from './providers/request';
 
 import { Quran } from '$lib/classes/Quran';
-import { SubtitleClip, TrackType, type Project } from '$lib/classes';
+import { SubtitleClip, type Project } from '$lib/classes';
 import { globalState } from '$lib/runes/main.svelte';
-import {
-	getSubtitleClipWordCount,
-	refreshSegmentationContextFromTrack,
-	splitSubtitleClipLocally
-} from '$lib/services/AutoSegmentation';
-import { getProjectSession } from '$lib/editor/projectSession';
+import { getSubtitleClipWordCount } from './autoSegmentation/review';
+import { subdivideSubtitleClips } from './autoSegmentation/split';
+import { projectTask } from './providers/projectTask';
 import type { AdvancedTrimUsage } from '$lib/services/AdvancedAITrimming';
 
 export type AiSubtitleSplitWord = {
@@ -82,11 +79,12 @@ export async function buildAiSubtitleSplitCandidates(
 ): Promise<AiSubtitleSplitCandidate[]> {
 	const candidates: AiSubtitleSplitCandidate[] = [];
 	const verses = new Map<string, Awaited<ReturnType<typeof Quran.getVerse>>>();
-	const subtitles = project
-		? project.content.timeline
-				.getFirstTrack(TrackType.Subtitle)
-				.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip)
-		: globalState.getSubtitleClips;
+	const source = project ?? globalState.currentProject;
+	if (!source) return [];
+	const valid = projectTask(source, source !== globalState.currentProject);
+	const subtitles = source.content.timeline
+		.getRecitationTrack()
+		.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip);
 
 	for (const subtitle of [...subtitles].sort((left, right) => left.startTime - right.startTime)) {
 		const wordCount = getSubtitleClipWordCount(subtitle);
@@ -96,6 +94,7 @@ export async function buildAiSubtitleSplitCandidates(
 		let verse = verses.get(verseKey);
 		if (!verses.has(verseKey)) {
 			verse = await Quran.getVerse(subtitle.surah, subtitle.verse);
+			if (!valid()) return [];
 			verses.set(verseKey, verse);
 		}
 		if (!verse) continue;
@@ -310,11 +309,13 @@ function validateSplitTimings(success: AiSubtitleSplitValidationSuccess): string
  *
  * @param {AiSubtitleSplitValidationSuccess[]} validSegments Propositions à appliquer.
  * @param {Project} [project] Projet explicite à modifier hors éditeur.
+ * @param {() => boolean} [isActive] Validité de la modale ayant lancé la demande.
  * @returns {Promise<AiSubtitleSplitApplyReport>} Résultat détaillé de l'application.
  */
 export async function applyAiSubtitleSplitValidationSuccess(
 	validSegments: AiSubtitleSplitValidationSuccess[],
-	project?: Project
+	project?: Project,
+	isActive?: () => boolean
 ): Promise<AiSubtitleSplitApplyReport> {
 	const errors: string[] = [];
 	let appliedSegments = 0;
@@ -323,56 +324,57 @@ export async function applyAiSubtitleSplitValidationSuccess(
 
 	const destination = project ?? globalState.currentProject;
 	if (!destination) return { appliedSegments, appliedSplits, erroredSegments, errors };
-	const { history } = getProjectSession(destination);
-	const interactive = destination === globalState.currentProject;
-	return history.trackAsync('AI split long subtitles', async () => {
-		for (const success of validSegments) {
-			if (interactive && globalState.currentProject !== destination) break;
-			const timingError = validateSplitTimings(success);
-			if (timingError) {
-				errors.push(timingError);
-				erroredSegments++;
-				continue;
-			}
-
-			const expectedSplits = success.chunkEndWordIndexes.length - 1;
-			let segmentSplits = 0;
-			// Une proposition incomplète doit laisser le segment entier.
-			history.begin('split segment');
-			try {
-				for (const splitWordIndex of success.chunkEndWordIndexes.slice(0, -1).reverse()) {
-					if (interactive && globalState.currentProject !== destination) break;
-					const rightClip = await splitSubtitleClipLocally(
-						success.candidate.subtitle,
-						splitWordIndex,
-						destination
-					);
-					if (!rightClip) break;
-					segmentSplits++;
-				}
-			} finally {
-				if (segmentSplits === expectedSplits) history.commit();
-				else history.cancel();
-			}
-
-			if (segmentSplits !== expectedSplits) {
-				errors.push(`Segment ${success.candidate.segmentIndex}: unable to apply every boundary.`);
-				erroredSegments++;
-				continue;
-			}
-			appliedSegments++;
-			appliedSplits += segmentSplits;
+	const clips = destination.content.timeline.getRecitationTrack().clips;
+	const requests = new Map<
+		SubtitleClip,
+		{ segmentIndex: number; clip: SubtitleClip; boundaries: number[] }
+	>();
+	for (const success of validSegments) {
+		const { candidate, chunkEndWordIndexes } = success;
+		const { subtitle, segmentIndex } = candidate;
+		if (
+			requests.has(subtitle) ||
+			!clips.includes(subtitle) ||
+			subtitle.getVerseKey() !== candidate.verseKey ||
+			subtitle.startTime !== candidate.startTime ||
+			subtitle.endTime !== candidate.endTime ||
+			subtitle.startWordIndex !== candidate.words[0]?.index ||
+			subtitle.endWordIndex !== candidate.words.at(-1)?.index
+		) {
+			errors.push(`Segment ${segmentIndex}: the subtitle has changed.`);
+			erroredSegments++;
+			continue;
 		}
-
-		if (appliedSplits > 0) {
-			refreshSegmentationContextFromTrack(false, destination);
-			if (destination === globalState.currentProject) {
-				globalState.currentProject?.detail.updateVideoDetailAttributes();
-				globalState.updateVideoPreviewUI();
-			}
+		const timingError = validateSplitTimings(success);
+		if (timingError) {
+			errors.push(timingError);
+			erroredSegments++;
+			continue;
 		}
-		return { appliedSegments, appliedSplits, erroredSegments, errors };
-	});
+		requests.set(subtitle, {
+			segmentIndex,
+			clip: subtitle,
+			boundaries: chunkEndWordIndexes.slice(0, -1)
+		});
+	}
+	const counts = await subdivideSubtitleClips(
+		destination,
+		'AI split long subtitles',
+		[...requests.values()],
+		undefined,
+		isActive
+	);
+	for (const { clip, segmentIndex } of requests.values()) {
+		const count = counts.get(clip);
+		if (!count) {
+			errors.push(`Segment ${segmentIndex}: unable to apply every boundary.`);
+			erroredSegments++;
+			continue;
+		}
+		appliedSegments++;
+		appliedSplits += count;
+	}
+	return { appliedSegments, appliedSplits, erroredSegments, errors };
 }
 
 /**

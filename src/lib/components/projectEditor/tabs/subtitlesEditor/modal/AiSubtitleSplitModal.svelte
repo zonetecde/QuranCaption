@@ -2,7 +2,7 @@
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { ManualAiSession } from '$lib/services/ManualAiSession.svelte';
 	import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import toast from 'svelte-5-french-toast';
 
 	import AiMetricsGrid from '../../translationsEditor/modal/shared/AiMetricsGrid.svelte';
@@ -17,6 +17,7 @@
 		type AiSubtitleSplitCandidate
 	} from '$lib/services/AiSubtitleSplittingService';
 	import { globalState } from '$lib/runes/main.svelte';
+	import { SubtitleClip } from '$lib/classes/Clip.svelte';
 	import { getSubtitleClipWordCount } from '$lib/services/AutoSegmentation';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
@@ -47,7 +48,11 @@
 
 	const AI_SPLIT_MIN_WORDS = 1;
 	const AI_SPLIT_MAX_WORDS = 30;
-	let maxWords = $derived(globalState.getSubtitlesEditorState.aiSemanticSplitMaxWords);
+	const sourceProject = globalState.currentProject!;
+	const controller = new AbortController();
+	/** @returns {boolean} La modale appartient toujours au projet qui l'a ouverte. */
+	const isOpen = () => !controller.signal.aborted && globalState.currentProject === sourceProject;
+	let maxWords = $derived(sourceProject.projectEditorState.subtitlesEditor.aiSemanticSplitMaxWords);
 
 	let candidates: AiSubtitleSplitCandidate[] = $state([]);
 	let isLoadingCandidates = $state(true);
@@ -80,9 +85,14 @@
 		)
 	);
 	const missingWbwCount = $derived(
-		globalState.getSubtitleClips.filter(
-			(subtitle) => getSubtitleClipWordCount(subtitle) > maxWords && !subtitle.alignmentMetadata
-		).length
+		sourceProject.content.timeline
+			.getRecitationTrack()
+			.clips.filter(
+				(subtitle) =>
+					subtitle instanceof SubtitleClip &&
+					getSubtitleClipWordCount(subtitle) > maxWords &&
+					!subtitle.alignmentMetadata
+			).length
 	);
 
 	/**
@@ -200,7 +210,8 @@
 	 * @returns {void}
 	 */
 	function updateMaxWords(value: number): void {
-		globalState.getSubtitlesEditorState.aiSemanticSplitMaxWords = Math.min(
+		if (!isOpen()) return;
+		sourceProject.projectEditorState.subtitlesEditor.aiSemanticSplitMaxWords = Math.min(
 			AI_SPLIT_MAX_WORDS,
 			Math.max(AI_SPLIT_MIN_WORDS, Number.isFinite(value) ? Math.round(value) : 5)
 		);
@@ -213,15 +224,19 @@
 	 * @returns {Promise<void>} Résolution une fois la liste prête.
 	 */
 	async function loadCandidates(requestedMaxWords: number): Promise<void> {
+		if (!isOpen()) return;
 		const requestId = ++candidatesRequestId;
 		isLoadingCandidates = true;
 		candidates = [];
 		try {
-			const loadedCandidates = await buildAiSubtitleSplitCandidates(requestedMaxWords);
-			if (requestId !== candidatesRequestId) return;
+			const loadedCandidates = await buildAiSubtitleSplitCandidates(
+				requestedMaxWords,
+				sourceProject
+			);
+			if (!isOpen() || requestId !== candidatesRequestId) return;
 			candidates = loadedCandidates;
 		} catch (error) {
-			if (requestId !== candidatesRequestId) return;
+			if (!isOpen() || requestId !== candidatesRequestId) return;
 			candidates = [];
 			addActivity('failed', error instanceof Error ? error.message : String(error), 'error');
 		} finally {
@@ -235,7 +250,7 @@
 	 * @returns {Promise<void>} Résolution une fois tous les lots traités.
 	 */
 	async function runAiSubtitleSplit(): Promise<void> {
-		if (isRunning) return;
+		if (isRunning || !isOpen()) return;
 		const apiKey = globalState.settings!.aiTranslationSettings.openAiApiKey.trim();
 		if (!manualMode && !apiKey) {
 			toast.error(get(LL).translations.configureAiKeyFirst());
@@ -253,9 +268,9 @@
 
 		const runBatches = [...batches];
 		resetRunState();
-		const sourceProject = globalState.currentProject;
-		if (!sourceProject) return;
-		let isCurrent = projectTask(sourceProject);
+		let valid = projectTask(sourceProject);
+		/** @returns {boolean} Le lot peut encore être appliqué dans la session d'origine. */
+		const isCurrent = () => isOpen() && valid();
 		isRunning = true;
 
 		let manualResponses: Awaited<ReturnType<ManualAiSession['prepareBatches']>> | undefined;
@@ -270,7 +285,7 @@
 				);
 			} catch (error) {
 				isRunning = false;
-				if (!(error instanceof DOMException && error.name === 'AbortError')) {
+				if (isCurrent() && !(error instanceof DOMException && error.name === 'AbortError')) {
 					toast.error(error instanceof Error ? error.message : String(error));
 				}
 				return;
@@ -306,22 +321,32 @@
 			try {
 				const response =
 					manualResponses?.get(batch.batchId) ??
-					(await runAiSubtitleSplitBatchStreaming({
-						apiKey,
-						endpoint,
-						model: globalState.settings!.aiTranslationSettings.advancedTrimModel,
-						reasoningEffort:
-							globalState.settings!.aiTranslationSettings.advancedTrimReasoningEffort,
-						batchId: batch.batchId,
-						batch: batch.request
-					}));
+					(await runAiSubtitleSplitBatchStreaming(
+						{
+							apiKey,
+							endpoint,
+							model: globalState.settings!.aiTranslationSettings.advancedTrimModel,
+							reasoningEffort:
+								globalState.settings!.aiTranslationSettings.advancedTrimReasoningEffort,
+							batchId: batch.batchId,
+							batch: batch.request
+						},
+						undefined,
+						{ signal: controller.signal, isCurrent }
+					));
+				if (!isCurrent()) break;
 				streamedResponse = response.rawText;
 				addActivity('validating', get(LL).editor.validatingBatch({ label }));
 
 				const validation = validateAiSubtitleSplitBatchResult(batch, response.parsed);
+				const applyReport = await applyAiSubtitleSplitValidationSuccess(
+					validation.validSegments,
+					sourceProject,
+					isCurrent
+				);
+				if (!isOpen()) break;
+				if (applyReport.appliedSplits > 0) valid = projectTask(sourceProject);
 				if (!isCurrent()) break;
-				const applyReport = await applyAiSubtitleSplitValidationSuccess(validation.validSegments);
-				isCurrent = projectTask(sourceProject);
 				const validationFailures = batch.segments.length - validation.validSegments.length;
 				const batchFailures = validationFailures + applyReport.erroredSegments;
 				successfulSegments += applyReport.appliedSegments;
@@ -343,6 +368,7 @@
 					addActivity('failed', error, 'error');
 				}
 			} catch (error) {
+				if (!isCurrent()) break;
 				failedSegments += batch.segments.length;
 				addActivity('failed', error instanceof Error ? error.message : String(error), 'error');
 			}
@@ -364,14 +390,18 @@
 	}
 
 	onMount(async () => {
-		unlistenFns = [
+		const listeners = [
 			await listen('advanced-ai-subtitle-split-status', handleStatusEvent),
 			await listen('advanced-ai-subtitle-split-chunk', handleChunkEvent),
 			await listen('advanced-ai-subtitle-split-complete', handleCompleteEvent)
 		];
+		if (controller.signal.aborted) {
+			for (const unlisten of listeners) unlisten();
+		} else unlistenFns = listeners;
 	});
 
 	onDestroy(() => {
+		controller.abort();
 		session.cancel();
 		candidatesRequestId++;
 		for (const unlisten of unlistenFns) unlisten();
@@ -379,7 +409,8 @@
 	});
 
 	$effect(() => {
-		void loadCandidates(maxWords);
+		const limit = maxWords;
+		untrack(() => void loadCandidates(limit));
 	});
 </script>
 

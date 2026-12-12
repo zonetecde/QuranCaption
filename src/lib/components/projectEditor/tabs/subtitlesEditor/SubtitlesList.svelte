@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { exitManualWordByWordEdit } from '$lib/services/WbwHelper';
-	import { Clip, Duration, SubtitleClip, TrackType } from '$lib/classes';
+	import { Clip, Duration, SubtitleClip } from '$lib/classes';
 	import { ClipWithTranslation, SilenceClip } from '$lib/classes/Clip.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { untrack } from 'svelte';
@@ -23,9 +23,7 @@
 	let currentSubtitleId: number | null = $state(null);
 
 	let allClips = $derived(() => {
-		return (
-			globalState.currentProject?.content.timeline.getFirstTrack(TrackType.Subtitle)?.clips ?? []
-		);
+		return globalState.currentProject?.content.timeline.getRecitationTrack()?.clips ?? [];
 	});
 
 	let filteredClips = $derived(() => {
@@ -96,8 +94,7 @@
 
 	$effect(() => {
 		if (!active || compact) return;
-		const _ = globalState.currentProject!.content.timeline.getFirstTrack(TrackType.Subtitle)!.clips
-			.length;
+		const _ = globalState.currentProject!.content.timeline.getRecitationTrack().clips.length;
 
 		// Dès qu'on ajoute un sous-titre, scroll en bas de la liste
 		const list = subtitlesListElement;

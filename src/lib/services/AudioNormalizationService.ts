@@ -5,18 +5,22 @@ import type { AssetClip } from '$lib/classes/Clip.svelte';
 import { TrackType } from '$lib/classes/enums';
 import LL from '$lib/i18n/i18n-svelte';
 import { globalState } from '$lib/runes/main.svelte';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+import { getProjectSession } from '$lib/editor/projectSession';
+import type { Project } from '$lib/classes/Project';
 
-let normalizing = false;
+const normalizing = new WeakSet<Project>();
 
 /**
  * Aligne la sonie des clips audibles sur une cible commune sans modifier les fichiers source.
+ * @param {number} [trackId] Piste portant le clip sélectionné, sinon la piste audible.
  * @returns {Promise<void>} Fin de l'analyse et de l'application des gains.
  */
-export async function normalizeTimelineAudio(): Promise<void> {
+export async function normalizeTimelineAudio(trackId?: number): Promise<void> {
 	const project = globalState.currentProject;
-	if (!project || normalizing) return;
-	const track = project.content.timeline.tracks.find((track) => track.type === TrackType.Audio);
+	if (!project || normalizing.has(project)) return;
+	const { history } = getProjectSession(project);
+	const current = history.checkpoint();
+	const track = project.content.timeline.getMediaTrack(TrackType.Audio, trackId);
 	const timelineClips = [...(track?.clips ?? [])];
 	const inputs = timelineClips
 		.filter((clip): clip is AssetClip => clip.type === 'Asset' && clip.duration > 0)
@@ -38,7 +42,7 @@ export async function normalizeTimelineAudio(): Promise<void> {
 		return;
 	}
 
-	normalizing = true;
+	normalizing.add(project);
 	const loadingToast = toast.loading(get(LL).common.loading());
 	try {
 		const measurements: { clip: AssetClip; loudness: number; peak: number }[] = [];
@@ -59,6 +63,7 @@ export async function normalizeTimelineAudio(): Promise<void> {
 			return;
 		}
 		if (
+			!current() ||
 			!project.content.timeline.tracks.includes(track) ||
 			track.clips.length !== timelineClips.length ||
 			track.clips.some((clip, index) => clip !== timelineClips[index]) ||
@@ -80,7 +85,7 @@ export async function normalizeTimelineAudio(): Promise<void> {
 				Math.min(level, loudness + Math.min(20 * Math.log10(2), -1 - peak)),
 			-16
 		);
-		ProjectHistoryManager.track('normalize timeline audio', () => {
+		history.track('normalize timeline audio', () => {
 			for (const { clip, loudness } of measurements) {
 				clip.volumePercent = Math.min(
 					200,
@@ -94,6 +99,6 @@ export async function normalizeTimelineAudio(): Promise<void> {
 		toast.error(Reflect.get(tools, 'normalizeAudioFailed')());
 	} finally {
 		toast.dismiss(loadingToast);
-		normalizing = false;
+		normalizing.delete(project);
 	}
 }

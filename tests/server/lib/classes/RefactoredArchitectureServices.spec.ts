@@ -1,5 +1,5 @@
 import { WordTiming } from '$lib/core/WordTiming';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { Clip, SubtitleClip } from '$lib/classes/Clip.svelte';
 import { Category } from '$lib/classes/videoStyles/Category.svelte';
@@ -17,7 +17,6 @@ import type {
 } from '$lib/services/StyleDefinitionCatalog';
 
 describe('refactored architecture services', () => {
-	afterEach(() => vi.restoreAllMocks());
 	it.each([
 		'surah-latin-text-style',
 		'reciter-latin-text-style',
@@ -46,7 +45,6 @@ describe('refactored architecture services', () => {
 	it.each(['arabic', 'english'])(
 		'adds line background roundness to old %s styles and preserves its value',
 		(target) => {
-			vi.spyOn(Style.prototype, 'getCategory').mockReturnValue('line-background');
 			const defaults = subtitleDefaults.filter(
 				(category) => category.id === 'line-background'
 			) as RawCategoryDefinition[];
@@ -73,6 +71,7 @@ describe('refactored architecture services', () => {
 			expect(styles[0].findStyle('line-background-roundness')?.value).toBe(100);
 			expect(styles[0].findStyle('line-background-height')?.value).toBe(73);
 			expect(styles[0].generateCSS()).toContain('--line-background-roundness: 100;');
+			expect(styles[0].generateCSS(undefined, ['line-background'])).toBe('');
 			styles[0].setStyle('line-background-roundness', 0);
 			expect(VideoStyleSchemaService.mergeMissingStylesForTarget(styles, target, defaults)).toBe(
 				false

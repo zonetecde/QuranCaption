@@ -35,8 +35,7 @@ vi.mock('$lib/services/autoSegmentation/audio', () => ({
 	]
 }));
 vi.mock('$lib/services/autoSegmentation/audio-normalize.svelte', () => ({
-	beginAudioNormalizationIfNeeded: vi.fn(),
-	awaitAudioNormalization: vi.fn(async () => undefined)
+	normalizeAudioForProject: vi.fn(async () => undefined)
 }));
 
 const payload = {
@@ -112,7 +111,7 @@ describe('importing consecutive aligner JSON files', () => {
 		vi.spyOn(Quran, 'getSurahs').mockReturnValue([new Surah(1, '', '', '', 2, '', '', verses)]);
 		vi.spyOn(console, 'log').mockImplementation(() => undefined);
 		globalState.currentProject = createProject();
-		refreshSegmentationContextFromTrack(false);
+		refreshSegmentationContextFromTrack(false, globalState.currentProject);
 		ProjectHistoryManager.resetForCurrentProject();
 	});
 

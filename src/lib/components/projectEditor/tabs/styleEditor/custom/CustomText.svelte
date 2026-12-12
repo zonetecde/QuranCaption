@@ -21,6 +21,7 @@
 
 	let { customText, clipId }: { customText: Category; clipId: number } = $props();
 
+	const fade = $derived(Number(globalState.getStyleValue('global', 'fade-duration')));
 	let customTextSettings = $derived(() => {
 		const time = globalState.getTimelineState.cursorPosition;
 		return {
@@ -32,9 +33,9 @@
 			opacity: () =>
 				getTimedOverlayOpacity({
 					alwaysShow: Boolean(customText.getStyle('always-show')?.getValueAt(time)),
-					maxOpacity: Number(customText.getStyle('opacity')?.getValueAt(time) ?? 1),
+					maxOpacity: Number(customText.getStyle('opacity')?.getValueAt(time, fade) ?? 1),
 					currentTime: globalState.getTimelineState.cursorPosition,
-					fadeDuration: globalState.getStyleValue('global', 'fade-duration') as number,
+					fadeDuration: fade,
 					ranges: getTimedOverlayRangesFromStyles(customText.styles),
 					startTime: customText.getStyle('time-appearance')?.getValueAt(time) as number,
 					endTime: customText.getStyle('time-disappearance')?.getValueAt(time) as number
@@ -114,7 +115,8 @@
 	class="absolute customtext cursor-move select-none z-10 text-center"
 	data-clip-id={clipId}
 	data-overlay-max-opacity={Number(
-		customText.getStyle('opacity')?.getValueAt(globalState.getTimelineState.cursorPosition) ?? 1
+		customText.getStyle('opacity')?.getValueAt(globalState.getTimelineState.cursorPosition, fade) ??
+			1
 	)}
 	style={`width: ${customTextSettings().width}% ; transform: translateY(${customTextSettings().verticalPosition}px) translateX(${customTextSettings().horizontalPosition}px); opacity: ${customTextSettings().opacity()}; `}
 >

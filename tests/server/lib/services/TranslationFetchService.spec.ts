@@ -40,7 +40,7 @@ function createProject(id: number, clips: SubtitleClip[]): Project {
 	return {
 		detail: { id, translations: {} },
 		content: {
-			timeline: { getFirstTrack: () => ({ clips }) },
+			timeline: { getRecitationTrack: () => ({ clips }) },
 			projectTranslation: {
 				getVerseTranslation: () => 'High priority full verse text',
 				updateProjectPercentage: vi.fn()

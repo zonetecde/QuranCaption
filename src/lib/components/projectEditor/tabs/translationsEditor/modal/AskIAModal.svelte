@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ProjectService } from '$lib/services/ProjectService';
 	import { onDestroy, untrack } from 'svelte';
 	import type { Edition, Project, SubtitleClip } from '$lib/classes';
 	import Settings from '$lib/classes/Settings.svelte';
@@ -186,7 +187,7 @@
 		try {
 			assertSourceUnchanged();
 			const report = applyAdvancedTrimValidationSuccess(edition, results);
-			await sourceProject!.save(false);
+			await ProjectService.saveAndIndex(sourceProject!, false);
 			toast.success($LL.translations.aiTrimmedSegments({ count: report.appliedSegments }));
 			close();
 		} catch (cause) {

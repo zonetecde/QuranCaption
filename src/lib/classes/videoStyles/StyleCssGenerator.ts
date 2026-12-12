@@ -1,7 +1,7 @@
-import { globalState } from '$lib/runes/main.svelte.js';
 import QPCFontProvider from '$lib/services/FontProvider.js';
 import { getRiwayahFontFamily, isNonHafsRiwayah } from '$lib/services/RiwayahProvider.js';
 import {
+	type Clip,
 	PredefinedSubtitleClip,
 	SubtitleClip,
 	getForcedFontForPredefinedSubtitle
@@ -11,6 +11,7 @@ import { RUNTIME_LAYOUT_STYLE_IDS } from './styleRuntime.js';
 import type { StyleName } from './types.js';
 
 export type StyleCssSource = {
+	clip?: Clip;
 	target: string;
 	categories: Category[];
 	getEffectiveValue: (styleId: StyleName, clipId?: number) => string | number | boolean;
@@ -32,6 +33,7 @@ export class StyleCssGenerator {
 	): string {
 		let css = '';
 		for (const category of source.categories) {
+			if (excludedCategories.includes(category.id)) continue;
 			for (const style of category.styles) {
 				if (RUNTIME_LAYOUT_STYLE_IDS.has(style.id as StyleName)) continue;
 				const effectiveValue = source.getEffectiveValue(style.id as StyleName, clipId);
@@ -44,7 +46,6 @@ export class StyleCssGenerator {
 					continue;
 				}
 				if (style.id === 'enable-italic' && !effectiveValue) continue;
-				if (excludedCategories.includes(style.getCategory())) continue;
 
 				const fontRule = this.getArabicFontRule(source, style.id, effectiveValue, clipId);
 				if (fontRule !== null) {
@@ -131,7 +132,7 @@ export class StyleCssGenerator {
 		clipId?: number
 	): string | null {
 		if (source.target !== 'arabic' || styleId !== 'font-family' || !clipId) return null;
-		const clip = globalState.getSubtitleTrack.getClipById(clipId);
+		const clip = source.clip;
 		const mushafStyle = String(source.getEffectiveValue('mushaf-style', clipId) ?? '');
 		const riwayah = source.getEffectiveValue('riwayah', clipId);
 		if (isNonHafsRiwayah(riwayah) && clip instanceof SubtitleClip) {
@@ -183,7 +184,7 @@ export class StyleCssGenerator {
 		clipId?: number
 	): string | null {
 		if (source.target !== 'arabic' || styleId !== 'scale' || !clipId) return null;
-		const clip = globalState.getSubtitleTrack.getClipById(clipId);
+		const clip = source.clip;
 		if (!(clip instanceof PredefinedSubtitleClip)) return null;
 		const styleName =
 			clip.predefinedSubtitleType === 'Basmala'
@@ -217,7 +218,7 @@ export class StyleCssGenerator {
 		if (styleId !== 'font-family' || (font !== 'QPC1' && font !== 'QPC2') || !clipId) {
 			return null;
 		}
-		const clip = globalState.getSubtitleTrack.getClipById(clipId);
+		const clip = source.clip;
 		const fontName =
 			clip instanceof SubtitleClip
 				? QPCFontProvider.getFontNameForVerse(clip.surah, clip.verse, font === 'QPC1' ? '1' : '2')

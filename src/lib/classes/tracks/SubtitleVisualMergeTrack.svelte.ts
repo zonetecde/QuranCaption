@@ -184,11 +184,7 @@ export abstract class SubtitleVisualMergeTrack extends SubtitleSplitTrack {
 	unmergeVisualGroup(groupId: string, updatePreview: boolean = true): void {
 		ProjectHistoryManager.begin('unmerge visual group');
 		try {
-			for (const clip of this.clips) {
-				if (clip instanceof SubtitleClip && clip.visualMergeGroupId === groupId) {
-					clip.clearVisualMerge();
-				}
-			}
+			this.clearVisualGroup(groupId);
 
 			if (updatePreview) {
 				globalState.updateVideoPreviewUI();

@@ -1,3 +1,7 @@
+import { fixture, talkCodec } from './talk';
+import { ProjectStore } from '$lib/core/ProjectStore';
+import { projectFiles } from '$lib/platform/atomicWrite';
+import { selectTrack, splitClip, translationTracks } from '$lib/core/tracks';
 import { applyAiSubtitleSplitValidationSuccess } from '$lib/services/AiSubtitleSplittingService';
 import { splitSubtitleClipLocally } from '$lib/services/autoSegmentation/split';
 import { SerializableBase } from '$lib/classes/misc/SerializableBase';
@@ -62,7 +66,7 @@ it('preserves both halves, WBW, translations and editor preferences after undo, 
 	const project = decodeProject(tutorial);
 	globalState.currentProject = project;
 	const { history } = getProjectSession(project);
-	const track = project.content.timeline.getFirstTrack(TrackType.Subtitle) as SubtitleTrack;
+	const track = project.content.timeline.getRecitationTrack();
 	const clip = track.clips[1] as SubtitleClip;
 	const verse = new Verse(
 		1,
@@ -84,14 +88,14 @@ it('preserves both halves, WBW, translations and editor preferences after undo, 
 	project.projectEditorState.stylesEditor.selectedSubtitles = [clip];
 	project.projectEditorState.timeline.zoom = 123;
 	for (const tab of Object.values(ProjectEditorTabs)) project.projectEditorState.currentTab = tab;
-	await project.save();
+	await ProjectService.saveAndIndex(project);
 	expect(history.dirty).toBe(false);
 	const data = disk.get('/test/v4/projects/' + project.detail.id + '.json')!;
 	expect(data).not.toContain('__className');
 	expect(data).not.toContain('selectedSubtitles');
 	globalState.currentProject = null;
 	const loaded = await ProjectService.load(project.detail.id);
-	const subtitles = loaded.content.timeline.getFirstTrack(TrackType.Subtitle);
+	const subtitles = loaded.content.timeline.getRecitationTrack();
 	expect(subtitles).toBeInstanceOf(SubtitleTrack);
 	expect(loaded.projectEditorState.timeline.zoom).toBe(123);
 	expect(loaded.projectEditorState.currentTab).toBe(ProjectEditorTabs.Export);
@@ -106,17 +110,17 @@ it('preserves both halves, WBW, translations and editor preferences after undo, 
 
 it('leaves the previous file usable when staging or publication fails', async () => {
 	const project = decodeProject(tutorial);
-	await project.save();
+	await ProjectService.saveAndIndex(project);
 	const { history } = getProjectSession(project);
 	history.track('rename', () => (project.detail.name = 'changed'));
 	for (const operation of [writeTextFile, rename]) {
 		vi.mocked(operation).mockRejectedValueOnce(new Error('disk'));
-		await expect(project.save()).rejects.toThrow('disk');
+		await expect(ProjectService.saveAndIndex(project)).rejects.toThrow('disk');
 		expect((await ProjectService.load(project.detail.id)).detail.name).toBe(tutorial.detail.name);
 		expect(history.dirty).toBe(true);
 		expect([...disk.keys()].some((path) => path.endsWith('.tmp'))).toBe(false);
 	}
-	await project.save();
+	await ProjectService.saveAndIndex(project);
 	expect((await ProjectService.load(project.detail.id)).detail.name).toBe('changed');
 });
 
@@ -126,7 +130,7 @@ it('keeps private media with the duplicate and reopens a simulated archive under
 	disk.set(folder, '');
 	disk.set(folder + '/audio.mp3', 'audio');
 	project.content.assets[0].filePath = folder + '/audio.mp3';
-	await project.save();
+	await ProjectService.saveAndIndex(project);
 	const copy = await ProjectService.duplicate(project.detail.id);
 	expect(copy.detail.id).not.toBe(project.detail.id);
 	expect(copy.content.assets[0].filePath).toBe(
@@ -165,13 +169,27 @@ it('refuses unversioned projects before overwriting or importing anything', asyn
 	expect(disk.size).toBe(0);
 });
 
+it('refuses to replace an existing file from an unbound copy, even on retry', async () => {
+	const file = '/test/v4/projects/' + tutorial.detail.id + '.json';
+	disk.set(file, JSON.stringify(tutorial));
+	const copy = decodeProject(tutorial);
+	copy.detail.name = 'Replacement';
+	await expect(ProjectService.save(copy)).rejects.toThrow('Project already exists');
+	await expect(ProjectService.save(copy)).rejects.toThrow('Project already exists');
+	expect(disk.get(file)).toBe(JSON.stringify(tutorial));
+	const owner = await ProjectService.load(copy.detail.id);
+	owner.detail.name = 'Authorized update';
+	await ProjectService.save(owner);
+	expect((await ProjectService.load(copy.detail.id)).detail.name).toBe('Authorized update');
+});
+
 it('rejects a stale batch write after an editor save of the same id', async () => {
 	const project = decodeProject(tutorial);
-	await project.save();
+	await ProjectService.saveAndIndex(project);
 	const batch = await ProjectService.load(project.detail.id);
 	project.detail.name = 'Edited';
-	await project.save();
-	await expect(batch.save()).rejects.toThrow('Stale project revision');
+	await ProjectService.saveAndIndex(project);
+	await expect(ProjectService.saveAndIndex(batch)).rejects.toThrow('Stale project revision');
 	expect((await ProjectService.load(project.detail.id)).detail.name).toBe('Edited');
 });
 
@@ -192,7 +210,7 @@ it('keeps ISO text literal and rejects malformed recitation tracks', () => {
 it('includes pending edits when saving metadata from the editor', async () => {
 	const project = decodeProject(tutorial);
 	globalState.currentProject = project;
-	await project.save();
+	await ProjectService.saveAndIndex(project);
 	project.detail.reciter = 'Updated';
 	project.content.assets[0].filePath = 'edited.mp3';
 	await ProjectService.saveDetail(project.detail);
@@ -203,15 +221,15 @@ it('includes pending edits when saving metadata from the editor', async () => {
 
 it('refuses late saves from deleted sessions even if the same identifier is reused', async () => {
 	const old = decodeProject(tutorial);
-	await old.save();
+	await ProjectService.saveAndIndex(old);
 	await ProjectService.delete(old.detail.id);
-	await expect(old.save()).rejects.toThrow('Stale project revision');
+	await expect(ProjectService.saveAndIndex(old)).rejects.toThrow('Stale project revision');
 	expect(globalState.userProjectsDetails).toHaveLength(0);
 	await expect(ProjectService.load(old.detail.id)).rejects.toThrow('not found');
 	const next = decodeProject(tutorial);
 	next.detail.name = 'Restored';
-	await next.save();
-	await expect(old.save()).rejects.toThrow('Stale project revision');
+	await ProjectService.saveAndIndex(next);
+	await expect(ProjectService.saveAndIndex(old)).rejects.toThrow('Stale project revision');
 	expect((await ProjectService.load(next.detail.id)).detail.name).toBe('Restored');
 });
 
@@ -232,7 +250,7 @@ it.each(['switch', 'edit', 'failure'])(
 		const project = decodeProject(tutorial);
 		globalState.currentProject = project;
 		const { history } = getProjectSession(project);
-		const track = project.content.timeline.getFirstTrack(TrackType.Subtitle) as SubtitleTrack;
+		const track = project.content.timeline.getRecitationTrack();
 		const clip = track.clips[1] as SubtitleClip;
 		project.projectEditorState.timeline.cursorPosition = track.getDuration().ms + 500;
 		const verse = new Verse(1, [new Word('word', 'word', 'one')]);
@@ -310,7 +328,7 @@ it('shares automatic WBW cuts with the editor without losing review flags or tou
 	globalState.currentProject = other;
 	const otherBefore = encodeProject(other);
 	const { history } = getProjectSession(project);
-	const track = project.content.timeline.getFirstTrack(TrackType.Subtitle) as SubtitleTrack;
+	const track = project.content.timeline.getRecitationTrack();
 	const clip = track.clips[1] as SubtitleClip;
 	clip.comeFromIA = true;
 	clip.needsReview = true;
@@ -338,7 +356,7 @@ it('shares automatic WBW cuts with the editor without losing review flags or tou
 it('rolls back the first automatic boundary if another boundary of the same segment fails', async () => {
 	const project = decodeProject(tutorial);
 	const { history } = getProjectSession(project);
-	const clip = project.content.timeline.getFirstTrack(TrackType.Subtitle).clips[1] as SubtitleClip;
+	const clip = project.content.timeline.getRecitationTrack().clips[1] as SubtitleClip;
 	const verse = new Verse(
 		1,
 		['a', 'b', 'c', 'd'].map((w) => new Word(w, w, w))
@@ -383,9 +401,96 @@ it('round trips every extra track and blocks incomplete native playback', async 
 	secondText.clips.push(new CustomTextClip());
 	timeline.tracks.push(secondAudio, secondVideo, secondText);
 	const before = encodeProject(project).content.timeline.tracks;
-	await project.save();
+	await ProjectService.saveAndIndex(project);
 	const restored = await ProjectService.load(project.detail.id);
 	expect(encodeProject(restored).content.timeline.tracks).toEqual(before);
 	expect(restored.content.timeline.tracks.at(-1)).toBeInstanceOf(CustomTextTrack);
 	expect(() => nativeMedia(restored)).toThrow('Unsupported additional track: Audio');
+	await expect(ExportService.saveProject(restored)).rejects.toThrow(
+		'Unsupported additional track: Audio'
+	);
+	expect(disk.has('/test/v4/exports/' + restored.detail.id + '.json')).toBe(false);
+});
+
+it('publishes the second project kind through the same file adapter and orders same-tick operations', async () => {
+	const files = projectFiles(() => ProjectService.ensureFolder('v4/talk'));
+	const store = new ProjectStore(files, talkCodec);
+	const session = talkCodec.decode(fixture());
+	const tracks = session.document.content.timeline.tracks;
+	const text = selectTrack(tracks, 'CustomClip', 5).clips;
+	const source = selectTrack(tracks, 'CustomClip', 6).clips;
+	const [fr] = translationTracks(source, ['fr']);
+	session.history.track('split and translate', () => {
+		splitClip(text, 0, { ...text[0], id: 7, startTime: 1250, duration: 750, text: 'mots' });
+		text[0].text = 'Quelques';
+		fr.clips[0].translation.text = 'Au nom de Dieu';
+	});
+	const save = store.save(session);
+	const reading = store.load(42);
+	expect(session.history.undo()).toBe(true);
+	await save;
+	const restored = await reading;
+	expect(session.history.dirty).toBe(true);
+	expect(session.history.redo()).toBe(true);
+	expect(session.history.dirty).toBe(false);
+	expect(restored.document).toEqual(session.document);
+	expect(restored.document.content.timeline.tracks).toHaveLength(6);
+	expect(await store.detail(42)).toEqual(session.document.detail);
+	const otherKind = new ProjectStore(files, { ...talkCodec, kind: 'other' });
+	await expect(otherKind.delete(42)).rejects.toThrow('Invalid V4 project');
+	expect(await store.detail(42)).toEqual(session.document.detail);
+	const path = '/test/v4/talk/42.json';
+	expect(rename).toHaveBeenCalledWith(expect.stringMatching(/42\.json\..+\.tmp$/), path);
+	expect(JSON.parse(disk.get(path)!)).toEqual(restored.document);
+	await expect(ProjectService.load(42, false, 'v4/talk')).rejects.toThrow('Invalid V4 project');
+	restored.history.track('rename', () => (restored.document.detail.name = 'Session B'));
+	const update = store.save(restored);
+	const conflict = store.save(session);
+	const deleting = store.delete(42);
+	const late = store.save(restored);
+	await update;
+	await expect(conflict).rejects.toThrow('Stale project revision');
+	await deleting;
+	await expect(late).rejects.toThrow('Stale project revision');
+	expect(disk.has(path)).toBe(false);
+	expect(globalState.currentProject).toBeNull();
+});
+
+it('renders the only populated media track even after an empty track moves ahead of it', () => {
+	const project = decodeProject(tutorial);
+	const { timeline } = project.content;
+	const voice = timeline.getTrack(TrackType.Audio);
+	const first = new AssetTrack(TrackType.Audio);
+	timeline.addTrack(first);
+	expect(timeline.getRecitationTrack()).toBeInstanceOf(SubtitleTrack);
+	expect(timeline.getFirstTrack(TrackType.Audio)).toBe(first);
+	expect(() => timeline.getTrack(TrackType.Audio)).toThrow('Ambiguous track');
+	expect(timeline.getTrack(TrackType.Audio, voice.id)).toBe(voice);
+	expect(nativeMedia(project).audios).toHaveLength(1);
+	expect(timeline.getMediaTrack(TrackType.Audio)).toBe(voice);
+	project.detail.updateVideoDetailAttributes(timeline);
+	expect(project.detail.duration.ms).toBe(voice.getDuration().ms);
+	expect(timeline.getFirstTrack(TrackType.Audio)).toBe(first);
+});
+
+it.each([null, 'invalid', 12])(
+	'rejects invalid project dates before indexing the library (%s)',
+	(date) => {
+		const data = structuredClone(tutorial);
+		Object.assign(data.detail, { updatedAt: date });
+		expect(() => decodeProject(data)).toThrow('Invalid project date');
+	}
+);
+
+it('tracks edits through a track retained before opening the editor session', () => {
+	const project = decodeProject(tutorial);
+	const track = project.content.timeline.getTrack(TrackType.Video);
+	const { history } = getProjectSession(project);
+	history.track('insert video', () =>
+		track.clips.push(new AssetClip(0, 5000, project.content.assets[0].id))
+	);
+	expect(history.undo()).toBe(true);
+	expect(track.clips).toHaveLength(0);
+	expect(history.redo()).toBe(true);
+	expect(track.clips).toHaveLength(1);
 });

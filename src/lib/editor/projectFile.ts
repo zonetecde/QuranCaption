@@ -1,5 +1,7 @@
 import { readProjectFile, type ProjectFile } from '$lib/core/document';
-import { Project } from '$lib/classes';
+import type { ProjectCodec } from '$lib/core/ProjectStore';
+import { getProjectSession } from './projectSession';
+import { Project } from '$lib/classes/Project';
 import type { ProjectEditorState } from '$lib/classes/ProjectEditorState.svelte';
 import { SerializableBase } from '$lib/classes/misc/SerializableBase';
 
@@ -48,7 +50,7 @@ export function preferences(state: ProjectEditorState): Record<string, unknown> 
  * @param {Project} project Projet affiché ou traité en arrière-plan.
  * @returns {ProjectFile} Copie indépendante de la révision demandée.
  */
-export function encodeProject(project: Project): ProjectFile {
+function toProjectFile(project: Project): ProjectFile {
 	const content = SerializableBase.data(
 		project.content,
 		new Set([
@@ -65,16 +67,13 @@ export function encodeProject(project: Project): ProjectFile {
 			if (clip.type === 'Subtitle') clip.type = 'quran-verse';
 		}
 	}
-	return readProjectFile(
-		{
-			version: 4,
-			kind: project.kind,
-			detail: SerializableBase.data(project.detail),
-			content,
-			preferences: preferences(project.projectEditorState)
-		},
-		'recitation'
-	);
+	return {
+		version: 4,
+		kind: project.kind,
+		detail: SerializableBase.data(project.detail) as ProjectFile['detail'],
+		content,
+		preferences: preferences(project.projectEditorState)
+	};
 }
 
 /**
@@ -98,11 +97,11 @@ function prepareData(value: unknown): void {
 
 /**
  * Hydrate une copie privée du fichier. Seuls les discriminants connus choisissent un adaptateur.
- * @param {unknown} value Fichier V4.
+ * @param {ProjectFile} value Fichier V4 validé.
  * @returns {Project} Projet réactif indépendant.
  */
-export function decodeProject(value: unknown): Project {
-	const file = structuredClone(readProjectFile(value, 'recitation'));
+function hydrateProject(value: ProjectFile): Project {
+	const file = structuredClone(value);
 	prepareData(file);
 	for (const track of file.content.timeline.tracks) {
 		Object.assign(track, { __className: trackAdapters[track.type] });
@@ -122,9 +121,34 @@ export function decodeProject(value: unknown): Project {
 			}
 		}
 	}
-	return Project.fromJSON<Project>({
+	const project = Project.fromJSON<Project>({
 		detail: file.detail,
 		content: file.content,
 		projectEditorState: file.preferences
 	});
+	getProjectSession(project);
+	return project;
+}
+
+export const recitationCodec: ProjectCodec<Project> = {
+	kind: 'recitation',
+	encode: toProjectFile,
+	decode: hydrateProject,
+	session: getProjectSession
+};
+
+/**
+ * @param {Project} project Révision à publier hors du stockage de l'éditeur.
+ * @returns {ProjectFile} Document V4 validé.
+ */
+export function encodeProject(project: Project): ProjectFile {
+	return readProjectFile(toProjectFile(project), recitationCodec.kind);
+}
+
+/**
+ * @param {unknown} value Données externes.
+ * @returns {Project} Projet indépendant après validation.
+ */
+export function decodeProject(value: unknown): Project {
+	return hydrateProject(readProjectFile(value, recitationCodec.kind));
 }

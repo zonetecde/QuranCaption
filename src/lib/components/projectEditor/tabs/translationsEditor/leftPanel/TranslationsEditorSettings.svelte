@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ProjectService } from '$lib/services/ProjectService';
 	import Settings from '$lib/classes/Settings.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { markInvalidAdvancedTrimTranslations } from '$lib/services/AdvancedAITrimming';
@@ -20,13 +21,9 @@
 	} = $props();
 
 	// Variable locale pour le search query avant validation
-	let localSearchQuery = $state(globalState.getTranslationsState.searchQuery);
+	let localSearchQuery = $derived(globalState.getTranslationsState.searchQuery);
 	let searchDebounceTimer: ReturnType<typeof setTimeout> | undefined;
 	let isMarkingTranslationErrors = $state(false);
-
-	$effect(() => {
-		localSearchQuery = globalState.getTranslationsState.searchQuery;
-	});
 
 	$effect(() => {
 		if (globalState.getTranslationsState.filters.error === undefined) {
@@ -133,7 +130,8 @@
 	 * @returns {Promise<void>} Promesse résolue après la vérification.
 	 */
 	async function markTranslationErrors(): Promise<void> {
-		if (isMarkingTranslationErrors) return;
+		const project = globalState.currentProject;
+		if (!project || isMarkingTranslationErrors) return;
 
 		isMarkingTranslationErrors = true;
 		try {
@@ -141,8 +139,7 @@
 			let markedSegments = 0;
 			let erroredVerses = 0;
 
-			for (const edition of globalState.currentProject!.content.projectTranslation
-				.addedTranslationEditions) {
+			for (const edition of project.content.projectTranslation.addedTranslationEditions) {
 				const report = markInvalidAdvancedTrimTranslations(edition);
 				checkedSegments += report.checkedSegments;
 				markedSegments += report.markedSegments;
@@ -152,7 +149,8 @@
 			await updateTranslationFilters(() => {
 				globalState.getTranslationsState.checkOnlyFilters(['error']);
 			});
-			await globalState.currentProject?.save(false);
+			if (project !== globalState.currentProject) return;
+			await ProjectService.saveAndIndex(project, false);
 
 			if (markedSegments > 0) {
 				toast.success(

@@ -1,13 +1,11 @@
+import { globalState } from '$lib/runes/main.svelte';
 import type {
 	Style,
 	StyleName,
 	StyleOverrideValue,
 	VideoStyle
 } from '$lib/classes/VideoStyle.svelte';
-import type {
-	DimensionValue,
-	FadeValue
-} from '$lib/classes/videoStyles/types';
+import type { DimensionValue, FadeValue } from '$lib/classes/videoStyles/types';
 import { ProjectHistoryManager } from './undoRedo/ProjectHistoryManager';
 import { getRiwayahFontFamily, getRiwayahForFontFamily, isNonHafsRiwayah } from './RiwayahProvider';
 import { getTimedOverlayRanges, syncTimedOverlayLegacyRange } from './TimedOverlayRanges';
@@ -108,33 +106,41 @@ export function coerceStyleValue(style: Style, value: unknown): Style['value'] {
  * @returns {StyleMutationResult} Effets UI que l'adapter appelant doit déclencher.
  */
 export function applyStyleMutation(options: StyleMutationOptions): StyleMutationResult {
-	return ProjectHistoryManager.track('set style value', () => {
-		const value = coerceStyleValue(options.style, options.value);
-		const styles = options.target
-			? options.videoStyle.getStylesOfTarget(options.target)
-			: undefined;
-		const isManagedStyle = styles?.findStyle(options.style.id as StyleName) === options.style;
-		const keyframeTimes = isManagedStyle
-			? styles.getKeyframeTimes(options.style.id as StyleName, options.clipIds)
-			: options.style.keyframes.map((keyframe) => keyframe.time);
-		if (options.time !== undefined && keyframeTimes.length > 0) {
-			if (isManagedStyle) {
-				styles.setKeyframe(options.style.id as StyleName, options.time, value, options.clipIds);
-			} else options.style.setKeyframe(options.time, value);
-			return {
-				refreshPreview: true,
-				showTajweedWarning: false
-			};
-		}
-		const result = applyArabicStyleInvariants(options, value);
-		if (!result.handled) applyScopedValue(options, value);
+	if (globalState.currentProject?.content.videoStyle === options.videoStyle) {
+		return ProjectHistoryManager.track('set style value', () => mutateStyle(options));
+	}
+	return mutateStyle(options);
+}
 
+/**
+ * Applique les règles métier uniquement à la collection demandée.
+ * @param {StyleMutationOptions} options Cible de la mutation.
+ * @returns {StyleMutationResult} Effets à publier par l'éditeur de la collection.
+ */
+function mutateStyle(options: StyleMutationOptions): StyleMutationResult {
+	const value = coerceStyleValue(options.style, options.value);
+	const styles = options.target ? options.videoStyle.getStylesOfTarget(options.target) : undefined;
+	const isManagedStyle = styles?.findStyle(options.style.id as StyleName) === options.style;
+	const keyframeTimes = isManagedStyle
+		? styles.getKeyframeTimes(options.style.id as StyleName, options.clipIds)
+		: options.style.keyframes.map((keyframe) => keyframe.time);
+	if (options.time !== undefined && keyframeTimes.length > 0) {
+		if (isManagedStyle) {
+			styles.setKeyframe(options.style.id as StyleName, options.time, value, options.clipIds);
+		} else options.style.setKeyframe(options.time, value);
 		return {
-			refreshPreview:
-				result.refreshPreview || PREVIEW_LAYOUT_STYLE_IDS.has(options.style.id as StyleName),
-			showTajweedWarning: result.showTajweedWarning
+			refreshPreview: true,
+			showTajweedWarning: false
 		};
-	});
+	}
+	const result = applyArabicStyleInvariants(options, value);
+	if (!result.handled) applyScopedValue(options, value);
+
+	return {
+		refreshPreview:
+			result.refreshPreview || PREVIEW_LAYOUT_STYLE_IDS.has(options.style.id as StyleName),
+		showTajweedWarning: result.showTajweedWarning
+	};
 }
 
 /**

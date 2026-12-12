@@ -1,3 +1,4 @@
+import { projectTask } from '$lib/services/providers/projectTask';
 import { globalState } from '$lib/runes/main.svelte';
 import ModalManager from '$lib/components/modals/ModalManager';
 import Settings, { type SavedVideoStylePreset } from '$lib/classes/Settings.svelte';
@@ -124,13 +125,15 @@ export async function exportJson(name: string, includedClipIds: Set<number>): Pr
  */
 export async function applyPreset(preset: SavedVideoStylePreset): Promise<void> {
 	const project = globalState.currentProject;
+	if (!project) return;
+	const current = projectTask(project);
 	const confirmed = await ModalManager.confirmModal(
 		get(LL).editor.overwriteStylesConfirm({ name: preset.name }),
 		false
 	);
-	if (!confirmed || !project || project !== globalState.currentProject) return;
+	if (!confirmed || !current()) return;
 
-	await project.content.videoStyle.importStyles(preset.data, undefined, preset.id);
+	if (!(await project.content.videoStyle.importStyles(preset.data, undefined, preset.id))) return;
 	if (project !== globalState.currentProject) return;
 	AnalyticsService.trackStylePresetApplied({
 		source: preset.communityPresetId ? 'community_cached' : 'local',

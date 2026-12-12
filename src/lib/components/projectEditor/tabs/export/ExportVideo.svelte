@@ -267,7 +267,7 @@
 		const sourceProject = globalState.currentProject;
 		if (!sourceProject) return;
 		const { history } = getProjectSession(sourceProject);
-		const sourceMutation = history.mutation;
+		const sourceCurrent = history.checkpoint();
 		const maxDuration = globalState.getExportState.meaningMaxDurationSeconds;
 		const includeAll = globalState.getExportState.includeAllMeaningVerses;
 		isGeneratingMeaningRanges = true;
@@ -304,7 +304,7 @@
 			function assertSourceUnchanged(): void {
 				if (
 					globalState.currentProject !== sourceProject ||
-					history.mutation !== sourceMutation ||
+					!sourceCurrent() ||
 					globalState.getExportState.meaningMaxDurationSeconds !== maxDuration ||
 					globalState.getExportState.includeAllMeaningVerses !== includeAll
 				)
@@ -651,11 +651,11 @@
 	});
 
 	$effect(() => {
-		exportReviewCounts.lowConfidence;
-		exportReviewCounts.missingWords;
-		exportReviewCounts.translations;
-		globalState.getExportState.videoStartTime;
-		globalState.getExportState.videoEndTime;
+		void exportReviewCounts.lowConfidence;
+		void exportReviewCounts.missingWords;
+		void exportReviewCounts.translations;
+		void globalState.getExportState.videoStartTime;
+		void globalState.getExportState.videoEndTime;
 		exportReviewAcknowledged = false;
 	});
 
@@ -788,7 +788,6 @@
 								<span class="block font-medium">{meaningCopy.includeAllMeaningVerses()}</span>
 								<span class="mt-0.5 block text-xs text-thirdly">
 									{meaningCopy.includeAllMeaningVersesDescription()}
-									{' '}
 									<strong class="font-semibold text-secondary">
 										{meaningCopy.includeAllMeaningVersesRecommendation()}
 									</strong>
@@ -893,7 +892,7 @@
 
 						{#if (globalState.getExportState.skipRanges ?? []).length > 0}
 							<div class="mt-3 space-y-2 w-full">
-								{#each globalState.getExportState.skipRanges ?? [] as range, index}
+								{#each globalState.getExportState.skipRanges ?? [] as range, index (range)}
 									<div class="rounded-md border border-violet-500/35 bg-violet-500/10 p-2.5">
 										<div class="mb-2 flex items-center justify-between gap-2">
 											<span class="text-xs font-medium text-violet-300">
@@ -1031,12 +1030,12 @@
 							<input
 								type="text"
 								class="input w-full"
-								placeholder={globalState.currentProject?.detail.generateExportFileName()}
+								placeholder={globalState.generateExportFileName()}
 								bind:value={globalState.getExportState.customFileName}
 								onfocus={() => {
 									if (!globalState.getExportState.customFileName.trim()) {
 										globalState.getExportState.customFileName =
-											globalState.currentProject?.detail.generateExportFileName() ?? '';
+											globalState.generateExportFileName() ?? '';
 									}
 								}}
 							/>

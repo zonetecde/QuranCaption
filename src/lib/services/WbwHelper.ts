@@ -429,7 +429,7 @@ export function stampManualWordByWordCurrentWordAtCursor(): void {
 			clip,
 			normalizeManualWordByWordDraftWords(draftWords, clipDurationS)
 		);
-		refreshSegmentationContextFromTrack(false);
+		refreshSegmentationContextFromTrack(false, globalState.currentProject);
 		exitManualWordByWordEdit(true);
 		return;
 	}
@@ -449,7 +449,7 @@ export function stampManualWordByWordCurrentWordAtCursor(): void {
 		clip,
 		normalizeManualWordByWordDraftWords(draftWords, clipDurationS)
 	);
-	refreshSegmentationContextFromTrack(false);
+	refreshSegmentationContextFromTrack(false, globalState.currentProject);
 	exitManualWordByWordEdit(true);
 }
 
@@ -637,7 +637,9 @@ function syncManualWordByWordDraftToClip(
 		words: draftWords
 	};
 
-	globalState.currentProject?.detail.updateVideoDetailAttributes();
+	globalState.currentProject?.detail.updateVideoDetailAttributes(
+		globalState.currentProject.content.timeline
+	);
 	globalState.updateVideoPreviewUI();
 }
 

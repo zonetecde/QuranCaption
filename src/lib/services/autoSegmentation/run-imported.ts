@@ -3,7 +3,7 @@ import { parseImportedSegmentationJson } from './parsing';
 import { enrichSegmentationResponseWithWordTimestamps } from './enrichment';
 import { applySegmentationResponseToProject } from './apply-segmentation';
 import { getAutoSegmentationAudioInfo, getAutoSegmentationAudioClips } from './audio';
-import { beginAudioNormalizationIfNeeded } from './audio-normalize.svelte';
+import { normalizeAudioForProject } from './audio-normalize.svelte';
 import { globalState } from '$lib/runes/main.svelte';
 import type { AutoSegmentationOptions, AutoSegmentationResult } from './types';
 import {
@@ -18,7 +18,7 @@ import { normalizeRiwayahSegmentationResponse } from './riwayah';
  *
  * @param {string | unknown} importedPayload Charge JSON brute (chaîne ou objet).
  * @param {Pick<AutoSegmentationOptions, 'fillBySilence' | 'extendBeforeSilence' | 'extendBeforeSilenceMs' | 'subtitleApplicationMode'>} options Options d'application et de post-processing.
- * @param {Project | null} project Projet explicite ou projet actuellement ouvert.
+ * @param {Project | null} project Projet de destination.
  * @param {boolean} headless Désactive les interactions UI pour un traitement en arrière-plan.
  * @returns {Promise<AutoSegmentationResult | null>} Résumé du résultat ou null en cas d'erreur.
  */
@@ -32,7 +32,7 @@ async function runAutoSegmentationFromImportedJsonCore(
 		| 'extendBeforeSilenceMs'
 		| 'subtitleApplicationMode'
 	> = {},
-	project: Project | null = globalState.currentProject,
+	project: Project | null,
 	headless: boolean = false
 ): Promise<AutoSegmentationResult | null> {
 	if (!project) return { status: 'cancelled' };
@@ -50,7 +50,7 @@ async function runAutoSegmentationFromImportedJsonCore(
 	}
 
 	// Re-timing audio en parallèle (point d'attente : apply).
-	if (!headless) beginAudioNormalizationIfNeeded();
+	const audioNormalizationPromise = headless ? undefined : normalizeAudioForProject(project);
 
 	try {
 		const parsed = parseImportedSegmentationJson(importedPayload);
@@ -85,7 +85,7 @@ async function runAutoSegmentationFromImportedJsonCore(
 			isCurrent,
 			project,
 			headless,
-			audioNormalizationPromise: headless ? Promise.resolve() : undefined
+			audioNormalizationPromise
 		});
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
@@ -137,7 +137,11 @@ export async function runAutoSegmentationFromImportedJson(
 		return { status: 'failed', message: getAutoSegmentationBusyMessage() };
 	}
 	try {
-		return await runAutoSegmentationFromImportedJsonCore(importedPayload, options);
+		return await runAutoSegmentationFromImportedJsonCore(
+			importedPayload,
+			options,
+			globalState.currentProject
+		);
 	} finally {
 		release();
 	}

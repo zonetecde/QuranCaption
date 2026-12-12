@@ -4,7 +4,8 @@ import ModalManager from '$lib/components/modals/ModalManager';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { getProjectSession } from '$lib/editor/projectSession';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+import { projectTask } from '$lib/services/providers/projectTask';
+import type { Project } from '../Project';
 import type { Edition } from '../Edition';
 import type { ProjectContent } from '../ProjectContent.svelte';
 import { getCustomCompositeStyles } from '$lib/services/ProjectStyleContentService';
@@ -31,6 +32,12 @@ export class VideoStyle extends SerializableBase {
 	/** Initialise une collection vide de styles vidéo. */
 	constructor() {
 		super();
+	}
+
+	/** @returns {Project | undefined} Éditeur de cette collection, jamais celui d'un autre projet. */
+	private editorProject(): Project | undefined {
+		const project = globalState.currentProject;
+		return project?.content.videoStyle === this ? project : undefined;
 	}
 
 	/**
@@ -85,12 +92,11 @@ export class VideoStyle extends SerializableBase {
 		styleId: StyleName,
 		value: Style['value']
 	): void {
-		ProjectHistoryManager.begin('set custom text style');
-		try {
-			VideoStyleCustomClipService.setStyle(customTextId, styleId, value);
-		} finally {
-			ProjectHistoryManager.commit();
-		}
+		const project = this.editorProject();
+		if (!project) return;
+		getProjectSession(project).history.track('set custom text style', () =>
+			VideoStyleCustomClipService.setStyle(project, customTextId, styleId, value)
+		);
 	}
 
 	/**
@@ -108,8 +114,11 @@ export class VideoStyle extends SerializableBase {
 	 * @returns {Promise<void>} Promesse résolue une fois les styles ajoutés ou déjà présents.
 	 */
 	async addStylesForEdition(edition: Pick<Edition, 'name' | 'direction'>) {
+		const project = this.editorProject();
+		const current = project && projectTask(project);
 		const styles = await this.prepareStylesForEdition(edition);
-		if (styles) this.styles.push(styles);
+		if (styles && (!current || current()) && !this.doesTargetStyleExist(edition.name))
+			this.styles.push(styles);
 	}
 
 	/**
@@ -140,8 +149,12 @@ export class VideoStyle extends SerializableBase {
 	 * @returns {Promise<boolean>} `true` lorsque le schéma a été complété.
 	 */
 	async ensureStylesSchemaUpToDate(projectContent?: ProjectContent): Promise<boolean> {
-		const content = projectContent ?? globalState.currentProject?.content;
-		return VideoStyleSchemaService.ensureUpToDate(this.styles, content);
+		const project = this.editorProject();
+		const content = projectContent ?? project?.content;
+		const current = project && projectTask(project);
+		const schema = await VideoStyleSchemaService.load(!!content);
+		if (current && !current()) return false;
+		return VideoStyleSchemaService.ensureUpToDate(schema, this.styles, content);
 	}
 
 	/**
@@ -158,7 +171,9 @@ export class VideoStyle extends SerializableBase {
 		endTime?: number,
 		initialText?: string
 	): Promise<void> {
-		await VideoStyleCustomClipService.add(clipType, startTime, endTime, initialText);
+		const project = this.editorProject();
+		if (project)
+			await VideoStyleCustomClipService.add(project, clipType, startTime, endTime, initialText);
 	}
 
 	/**
@@ -185,7 +200,7 @@ export class VideoStyle extends SerializableBase {
 	 * @returns {Style[]} Styles du composite, ou une liste vide.
 	 */
 	getCustomTextCompositeStyles(customTextId: string, projectContent?: ProjectContent): Style[] {
-		const content = projectContent ?? globalState.currentProject?.content;
+		const content = projectContent ?? this.editorProject()?.content;
 		return content ? getCustomCompositeStyles(content, customTextId) : [];
 	}
 
@@ -202,7 +217,7 @@ export class VideoStyle extends SerializableBase {
 		return VideoStylePresetSerializer.serialize(
 			this,
 			includedExportClips,
-			projectContent ?? globalState.currentProject?.content
+			projectContent ?? this.editorProject()?.content
 		);
 	}
 
@@ -221,68 +236,61 @@ export class VideoStyle extends SerializableBase {
 	 * @returns {Promise<void>} Promesse résolue après l'import ou son annulation.
 	 */
 	async importStylesFromFile() {
+		const project = this.editorProject();
+		if (!project) return;
+		const current = projectTask(project);
 		const preset = await VideoStylePresetFileService.select();
-		if (preset && globalState.currentProject?.content.videoStyle === this)
-			await this.importStyles(preset);
+		if (preset && current()) await this.importStyles(preset);
 	}
 
 	/**
 	 * Importe un preset dans le style courant, éventuellement pour un projet chargé hors interface.
 	 * @param {VideoStyleFileData} json Données du preset.
-	 * @param {ProjectContent | undefined} projectContent Contenu explicite à modifier sans état global.
+	 * @param {Project | undefined} headless Projet chargé pour un lot sans éditeur.
 	 * @param {number | null} [presetId] Identifiant du preset local à associer à la commande.
-	 * @returns {Promise<void>} Promesse résolue après la mise à jour du schéma.
+	 * @returns {Promise<boolean>} Vrai si le preset a été publié dans la session d'origine.
 	 */
 	async importStyles(
 		json: VideoStyleFileData,
-		projectContent?: ProjectContent,
+		headless?: Project,
 		presetId: number | null = null
-	): Promise<void> {
-		const project = projectContent ? undefined : globalState.currentProject;
-		const stylesState = project?.projectEditorState.stylesEditor;
-		const currentPanel = stylesState?.currentPanel;
-		try {
-			const content = projectContent ?? globalState.currentProject?.content;
-			if (!content) throw new Error('Cannot import styles without a project');
-			const translationAssignments: Record<string, string> = {};
-			if (!projectContent) {
-				const availableTargets = getPresetTranslationTargets(json);
-				for (const translation of content.projectTranslation.addedTranslationEditions) {
-					if (availableTargets.includes(translation.name)) continue;
-					for (const sourceTarget of availableTargets) {
-						const confirm = await ModalManager.confirmModal(
-							get(LL).translations.translationNoStyles({ name: translation.name }),
-							true
-						);
-						if (!confirm) continue;
-						translationAssignments[translation.name] = sourceTarget;
-						break;
-					}
+	): Promise<boolean> {
+		const project = headless ?? this.editorProject();
+		if (!project || project.content.videoStyle !== this) return false;
+		const current = projectTask(project, !!headless);
+		const { content } = project;
+		const translationAssignments: Record<string, string> = {};
+		if (!headless) {
+			const availableTargets = getPresetTranslationTargets(json);
+			for (const translation of content.projectTranslation.addedTranslationEditions) {
+				if (availableTargets.includes(translation.name)) continue;
+				for (const sourceTarget of availableTargets) {
+					const confirm = await ModalManager.confirmModal(
+						get(LL).translations.translationNoStyles({ name: translation.name }),
+						true
+					);
+					if (!current()) return false;
+					if (!confirm) continue;
+					translationAssignments[translation.name] = sourceTarget;
+					break;
 				}
 			}
+		}
 
-			if (
-				project &&
-				(globalState.currentProject !== project || project.content.videoStyle !== this)
-			)
-				return;
-			const options = {
-				videoStyle: this,
+		const schema = await VideoStyleSchemaService.load();
+		if (!current() || project.content.videoStyle !== this) return false;
+		const { history } = getProjectSession(project);
+		history.track('import styles', () => {
+			applyStylePresetToProject({
+				schema,
 				projectContent: content,
 				data: json,
 				translationAssignments
-			};
-			if (!project || !stylesState) await applyStylePresetToProject(options);
-			else {
-				const { history } = getProjectSession(project);
-				await history.trackAsync('import styles', async () => {
-					await applyStylePresetToProject(options);
-					history.assign(stylesState, 'activeLocalPresetId', presetId);
-				});
-			}
-		} finally {
-			if (stylesState && currentPanel !== undefined) stylesState.currentPanel = currentPanel;
-		}
+			});
+			if (!headless)
+				history.assign(project.projectEditorState.stylesEditor, 'activeLocalPresetId', presetId);
+		});
+		return true;
 	}
 
 	/**
@@ -292,7 +300,7 @@ export class VideoStyle extends SerializableBase {
 	 * @returns {void}
 	 */
 	highlightCategory(target: string, categoryName: StyleCategoryName) {
-		VideoStyleNavigationService.highlight(target, categoryName);
+		if (this.editorProject()) VideoStyleNavigationService.highlight(target, categoryName);
 	}
 
 	/**
@@ -300,24 +308,22 @@ export class VideoStyle extends SerializableBase {
 	 * @returns {Promise<void>} Promesse résolue après la réinitialisation ou son annulation.
 	 */
 	async resetStyles() {
-		const project = globalState.currentProject;
-		if (!project || project.content.videoStyle !== this) return;
+		const project = this.editorProject();
+		if (!project) return;
+		const current = projectTask(project);
 		const confirmation = await ModalManager.confirmModal(
 			get(LL).translations.resetAllStylesConfirm(),
 			false
 		);
-		if (!confirmation || globalState.currentProject !== project) return;
+		if (!confirmation || !current()) return;
 		const styles = await VideoStyle.getDefaultVideoStyle(
 			project.content.projectTranslation.addedTranslationEditions
 		);
-		if (project !== globalState.currentProject || project.content.videoStyle !== this) return;
-		ProjectHistoryManager.track('reset styles', () => {
+		if (!current() || project.content.videoStyle !== this) return;
+		const { history } = getProjectSession(project);
+		history.track('reset styles', () => {
 			project.content.videoStyle = styles;
-			getProjectSession(project).history.assign(
-				globalState.getStylesState,
-				'activeLocalPresetId',
-				null
-			);
+			history.assign(project.projectEditorState.stylesEditor, 'activeLocalPresetId', null);
 		});
 	}
 }

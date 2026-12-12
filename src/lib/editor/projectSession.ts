@@ -19,6 +19,9 @@ export function getProjectSession(project: Project): ProjectSession<Document> {
 		});
 		project.detail = session.document.detail;
 		project.content = session.document.content;
+		// Une commande peut conserver une référence de piste obtenue avant l'ouverture de l'éditeur.
+		// Les clips et leurs dictionnaires restent observés à la demande.
+		for (const track of project.content?.timeline?.tracks ?? []) session.history.observe(track);
 		// Les plages d'export sont annulables, le zoom et la sélection restent indépendants.
 		session.history.observe(project.projectEditorState?.export);
 		sessions.set(project, session);

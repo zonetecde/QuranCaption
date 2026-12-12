@@ -1,6 +1,6 @@
-import { globalState } from '$lib/runes/main.svelte';
-import { ProjectService } from '$lib/services/ProjectService';
-import { ProjectContent, ProjectDetail, ProjectEditorState } from '.';
+import { ProjectContent } from './ProjectContent.svelte';
+import { ProjectDetail } from './ProjectDetail.svelte';
+import { ProjectEditorState } from './ProjectEditorState.svelte';
 import { SerializableBase } from './misc/SerializableBase';
 
 export class Project extends SerializableBase {
@@ -19,18 +19,6 @@ export class Project extends SerializableBase {
 		this.detail = detail;
 		this.content = content;
 		this.projectEditorState = new ProjectEditorState();
-	}
-
-	/**
-	 * Sauvegarde le projet sur l'ordinateur
-	 */
-	async save(updateUpdateAt: boolean = true): Promise<void> {
-		if (updateUpdateAt) this.detail.updateTimestamp();
-		const summary = this.detail.clone();
-		await ProjectService.save(this);
-		const index = globalState.userProjectsDetails.findIndex((p) => p.id === summary.id);
-		if (index < 0) globalState.userProjectsDetails.unshift(summary);
-		else globalState.userProjectsDetails[index] = summary;
 	}
 }
 

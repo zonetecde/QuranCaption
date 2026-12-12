@@ -11,8 +11,9 @@
 	import { open } from '@tauri-apps/plugin-dialog';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
-	import { AssetType, SourceType, type Asset } from '$lib/classes';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { AssetType, SourceType, Asset } from '$lib/classes';
+	import { getProjectSession } from '$lib/editor/projectSession';
+	import { projectTask } from '$lib/services/providers/projectTask';
 	import toast from 'svelte-5-french-toast';
 	import ContextMenu, { Item } from 'svelte-contextmenu';
 	import { currentMenu } from 'svelte-contextmenu/stores';
@@ -143,12 +144,15 @@
 	 * @returns {Promise<void>}
 	 */
 	async function removeSelectedAssets(): Promise<void> {
+		const project = globalState.currentProject;
+		if (!project) return;
+		const valid = projectTask(project);
 		const assets = [...selectedAssets];
 		const result = await ModalManager.deleteConfirmationModal(
 			emptyCopy.removeSelectedAssetsConfirm({ count: assets.length }),
 			assets.some((asset) => asset.sourceType !== SourceType.Local)
 		);
-		if (!result.confirmed) return;
+		if (!result.confirmed || !valid()) return;
 
 		if (result.deleteFile) {
 			for (const asset of assets.filter((asset) => asset.sourceType !== SourceType.Local)) {
@@ -161,13 +165,11 @@
 			}
 		}
 
-		ProjectHistoryManager.begin('remove selected assets');
-		try {
-			for (const asset of assets) globalState.currentProject?.content.removeAsset(asset);
+		if (!valid()) return;
+		getProjectSession(project).history.track('remove selected assets', () => {
+			for (const asset of assets) project.content.removeAsset(asset);
 			selectedAssetIds = [];
-		} finally {
-			ProjectHistoryManager.commit();
-		}
+		});
 	}
 
 	/** Mémorise le menu avant que le clic global ne le ferme.
@@ -228,17 +230,17 @@
 	 * @returns {Promise<void>}
 	 */
 	async function addSelectedAssets(video: boolean, audio: boolean): Promise<void> {
-		ProjectHistoryManager.begin('add selected assets to timeline');
-		try {
-			for (const asset of selectedAssets) {
-				const asVideo = video && asset.type !== AssetType.Audio;
-				const asAudio = audio && asset.type !== AssetType.Image;
-				if ((!asVideo && !asAudio) || !(await isAssetReady(asset))) continue;
-				await asset.addToTimeline(asVideo, asAudio);
-			}
-		} finally {
-			ProjectHistoryManager.commit();
+		const project = globalState.currentProject;
+		if (!project) return;
+		const items = [];
+		for (const asset of [...selectedAssets]) {
+			const asVideo = video && asset.type !== AssetType.Audio;
+			const asAudio = audio && asset.type !== AssetType.Image;
+			if ((asVideo || asAudio) && (await isAssetReady(asset)))
+				items.push({ asset, asVideo, asAudio });
 		}
+		if (items.some(({ asset }) => !project.content.assets.includes(asset))) return;
+		await Asset.addToEditorTimeline(project, items);
 	}
 </script>
 

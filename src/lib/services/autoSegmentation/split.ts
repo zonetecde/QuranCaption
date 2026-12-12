@@ -1,12 +1,48 @@
 import { canSplit } from '$lib/core/tracks';
 import { Quran } from '$lib/classes/Quran';
 import { globalState } from '$lib/runes/main.svelte';
-import { SubtitleClip, TrackType, type Project } from '$lib/classes';
-import { SubtitleSplitService } from '$lib/classes/tracks/subtitles/SubtitleSplitService';
+import { SubtitleClip, type Project } from '$lib/classes';
+import type { SubtitlePropertiesResolver } from '$lib/classes/tracks/subtitles/SubtitleContentFactory';
+import {
+	SubtitleSplitService,
+	type PreparedSplit
+} from '$lib/classes/tracks/subtitles/SubtitleSplitService';
 import { SUBDIVIDE_MAX_WORDS_DISABLED, SUBDIVIDE_MAX_DURATION_DISABLED } from './types';
 import { refreshSegmentationContextFromTrack } from './context';
 import { getSubtitleClipWordCount } from './review';
-import { getProjectSession } from '$lib/editor/projectSession';
+
+/**
+ * Prépare la coupe WBW d'un clip après validation des durées.
+ * @param {SubtitleClip} clip Source ou moitié intermédiaire détachée.
+ * @param {number} splitWordIndex Dernier mot de la partie gauche.
+ * @param {SubtitlePropertiesResolver} resolveProperties Traductions isolées du projet.
+ * @returns {Promise<PreparedSplit | null>} Deux moitiés prêtes à insérer.
+ */
+async function prepareSplit(
+	clip: SubtitleClip,
+	splitWordIndex: number,
+	resolveProperties: SubtitlePropertiesResolver
+): Promise<PreparedSplit | null> {
+	const metadata = clip.alignmentMetadata;
+	if (
+		!metadata ||
+		!Number.isSafeInteger(splitWordIndex) ||
+		splitWordIndex < clip.startWordIndex ||
+		splitWordIndex >= clip.endWordIndex
+	)
+		return null;
+	const location = `${clip.surah}:${clip.verse}:${splitWordIndex + 1}`;
+	const word = metadata.words.find((candidate) => candidate.location === location);
+	if (!word) return null;
+	const splitTimeMs = Math.round((metadata.timeFrom + word.end) * 1000);
+	if (!canSplit(clip, splitTimeMs)) return null;
+	return SubtitleSplitService.prepareWordBoundary({
+		clip,
+		splitTimeMs,
+		leftEndWordIndex: splitWordIndex,
+		resolveProperties
+	});
+}
 
 /**
  * Applique la même coupe WBW que l'éditeur tout en conservant les indicateurs de revue.
@@ -22,41 +58,99 @@ export async function splitSubtitleClipLocally(
 	project?: Project,
 	onSplit?: () => void
 ): Promise<SubtitleClip | null> {
-	const metadata = clip.alignmentMetadata;
-	if (!metadata || splitWordIndex < clip.startWordIndex || splitWordIndex >= clip.endWordIndex)
-		return null;
-	const location = `${clip.surah}:${clip.verse}:${splitWordIndex + 1}`;
-	const word = metadata.words.find((candidate) => candidate.location === location);
-	if (!word) return null;
-	const splitTimeMs = Math.round((metadata.timeFrom + word.end) * 1000);
-	if (!canSplit(clip, splitTimeMs)) return null;
-	const track = (
-		project
-			? project.content.timeline.getFirstTrack(TrackType.Subtitle)
-			: globalState.getSubtitleTrack
-	) as typeof globalState.getSubtitleTrack;
-	const clips = track.clips;
-	const clipIndex = clips.indexOf(clip);
-	if (clipIndex === -1) return null;
-	const edit = track.prepareEdit('automatic split subtitle', project);
-	const applied = await SubtitleSplitService.splitAtWordBoundary({
-		clips,
-		clipIndex,
-		clip,
-		splitTimeMs,
-		leftEndWordIndex: splitWordIndex,
-		preserveReview: true,
-		resolveProperties: edit.resolveProperties,
-		apply: (commit) =>
-			track.clips === clips &&
-			clips[clipIndex] === clip &&
-			edit.apply(() => {
-				if (clip.visualMergeGroupId) track.unmergeVisualGroup(clip.visualMergeGroupId, false);
-				commit();
-				onSplit?.();
-			})
+	const destination = project ?? globalState.currentProject;
+	if (!destination) return null;
+	const track = destination.content.timeline.getRecitationTrack();
+	const edit = track.prepareEdit('automatic split subtitle', destination);
+	const index = track.clips.indexOf(clip);
+	if (index < 0 || !edit.isCurrent()) return null;
+	const parts = await prepareSplit(clip, splitWordIndex, edit.resolveProperties);
+	if (!parts || track.clips[index] !== clip) return null;
+	const applied = edit.apply(() => {
+		if (clip.visualMergeGroupId) track.clearVisualGroup(clip.visualMergeGroupId);
+		SubtitleSplitService.applyWordBoundary(track.clips, clip, parts);
+		onSplit?.();
 	});
-	return applied ? (clips[clipIndex + 1] as SubtitleClip) : null;
+	return applied ? parts.right : null;
+}
+
+type Subdivision = { clip: SubtitleClip } & (
+	| { boundaries: number[] }
+	| { select: (clip: SubtitleClip) => Promise<number | null> }
+);
+
+/**
+ * Prépare les coupes hors piste puis rejoue les seuls segments complets en une commande.
+ * @param {Project} project Projet destinataire.
+ * @param {string} label Libellé de la commande.
+ * @param {Subdivision[]} requests Limites IA ou sélecteurs locaux.
+ * @param {(left: SubtitleClip, right: SubtitleClip) => void} [onSplit] Action synchrone après chaque coupe.
+ * @param {() => boolean} [isActive] Validité de la tâche parente.
+ * @returns {Promise<Map<SubtitleClip, number>>} Nombre de coupes effectivement appliquées par segment.
+ */
+export async function subdivideSubtitleClips(
+	project: Project,
+	label: string,
+	requests: Subdivision[],
+	onSplit?: (left: SubtitleClip, right: SubtitleClip) => void,
+	isActive?: () => boolean
+): Promise<Map<SubtitleClip, number>> {
+	const track = project.content.timeline.getRecitationTrack();
+	const edit = track.prepareEdit(label, project);
+	const cuts: { target: SubtitleClip; parts: PreparedSplit }[] = [];
+	const counts = new Map<SubtitleClip, number>();
+	const sources = new Map<number, SubtitleClip>();
+	const verses = new Set<string>();
+	for (const request of requests) {
+		const { clip } = request;
+		if (counts.has(clip)) continue;
+		const first = cuts.length;
+		// Les futures coupes à gauche conservent l'instance du parent dans la piste.
+		const pending = [{ draft: clip, target: clip }];
+		while (pending.length) {
+			if (!edit.isCurrent() || isActive?.() === false) return new Map();
+			const { draft, target } = pending.pop()!;
+			const index =
+				'boundaries' in request
+					? request.boundaries.findLast((i) => i >= draft.startWordIndex && i < draft.endWordIndex)
+					: await request.select(draft);
+			if (index == null) continue;
+			if (!edit.isCurrent()) return new Map();
+			const parts = await prepareSplit(draft, index, edit.resolveProperties);
+			if (!parts) continue;
+			cuts.push({ target, parts });
+			if ('select' in request) pending.push({ draft: parts.right, target: parts.right });
+			pending.push({ draft: parts.left, target });
+		}
+		const count = cuts.length - first;
+		if (!count) continue;
+		const position = track.clips.indexOf(clip);
+		if (position < 0 || ('boundaries' in request && count !== request.boundaries.length)) {
+			cuts.length = first;
+			continue;
+		}
+		counts.set(clip, count);
+		sources.set(position, clip);
+		verses.add(clip.getVerseKey());
+	}
+
+	if (isActive?.() === false) return new Map();
+	if (!cuts.length) return counts;
+	for (const [position, source] of sources) {
+		if (track.clips[position] !== source) return new Map();
+	}
+	const applied = edit.apply(() => {
+		for (const { target, parts } of cuts) {
+			if (target.visualMergeGroupId) track.clearVisualGroup(target.visualMergeGroupId);
+			SubtitleSplitService.applyWordBoundary(track.clips, target, parts);
+			onSplit?.(target, parts.right);
+		}
+		refreshSegmentationContextFromTrack(false, project);
+		project.detail.updateVideoDetailAttributes(project.content.timeline);
+	}, verses);
+	if (!applied) return new Map();
+	if (globalState.currentProject === project) globalState.updateVideoPreviewUI();
+	return counts;
 }
 
 /**
@@ -203,12 +297,12 @@ export async function automaticSplitSubtitleAtWord(
 	if (!project) return false;
 	const rightClip = await splitSubtitleClipLocally(clip, splitWordIndex, project, () => {
 		refreshSegmentationContextFromTrack(false, project);
-		project.detail.updateVideoDetailAttributes();
+		project.detail.updateVideoDetailAttributes(project.content.timeline);
 	});
 	if (!rightClip) return false;
 	if (globalState.currentProject === project) {
 		globalState.updateVideoPreviewUI();
-		globalState.getSubtitlesEditorState.editSubtitle = rightClip;
+		project.projectEditorState.subtitlesEditor.editSubtitle = rightClip;
 	}
 	return true;
 }
@@ -231,55 +325,32 @@ export async function subdivideLongSubtitleSegments(
 ): Promise<number> {
 	const project = globalState.currentProject;
 	if (!project) return 0;
-	return getProjectSession(project).history.trackAsync('subdivide subtitles', async () => {
-		const state = globalState.getSubtitlesEditorState;
-		const maxWords =
-			state.subdivideMaxWordsPerSegment > SUBDIVIDE_MAX_WORDS_DISABLED
-				? null
-				: state.subdivideMaxWordsPerSegment;
-		const minWords = Math.max(1, Math.floor(options.minWordsPerSegment ?? 1));
-		const maxDurationSeconds =
-			state.subdivideMaxDurationPerSegment > SUBDIVIDE_MAX_DURATION_DISABLED
-				? null
-				: state.subdivideMaxDurationPerSegment;
-
-		let splitCount = 0;
-		let madeProgress = true;
-		while (madeProgress && globalState.currentProject === project) {
-			madeProgress = false;
-			const clips = [...globalState.getSubtitleClips].sort(
-				(left, right) => left.startTime - right.startTime
-			);
-			for (const clip of clips) {
-				if (options.shouldSplitClip && !options.shouldSplitClip(clip)) continue;
-
-				const splitWordIndex = await getAutomaticSplitWordIndex(
-					clip,
-					maxWords,
-					minWords,
-					maxDurationSeconds,
-					state.subdivideOnlySplitAtStopSigns
-				);
-				if (globalState.currentProject !== project) break;
-				if (splitWordIndex === null) continue;
-
-				const rightClip = await splitSubtitleClipLocally(clip, splitWordIndex, project);
-				if (!rightClip) continue;
-				if (globalState.currentProject === project) options.onSplit?.(clip, rightClip);
-
-				splitCount += 1;
-				madeProgress = true;
-				break;
-			}
-		}
-
-		if (splitCount > 0) {
-			refreshSegmentationContextFromTrack(false, project);
-			if (globalState.currentProject !== project) return splitCount;
-			project.detail.updateVideoDetailAttributes();
-			globalState.updateVideoPreviewUI();
-		}
-
-		return splitCount;
-	});
+	const state = project.projectEditorState.subtitlesEditor;
+	const maxWords =
+		state.subdivideMaxWordsPerSegment > SUBDIVIDE_MAX_WORDS_DISABLED
+			? null
+			: state.subdivideMaxWordsPerSegment;
+	const minWords = Math.max(1, Math.floor(options.minWordsPerSegment ?? 1));
+	const maxDurationSeconds =
+		state.subdivideMaxDurationPerSegment > SUBDIVIDE_MAX_DURATION_DISABLED
+			? null
+			: state.subdivideMaxDurationPerSegment;
+	const onlyStopSigns = state.subdivideOnlySplitAtStopSigns;
+	/** @param {SubtitleClip} clip Segment préparé. @returns {Promise<number | null>} Prochaine limite admissible. */
+	const select = async (clip: SubtitleClip) => {
+		if (options.shouldSplitClip && !options.shouldSplitClip(clip)) return null;
+		return getAutomaticSplitWordIndex(clip, maxWords, minWords, maxDurationSeconds, onlyStopSigns);
+	};
+	const requests = project.content.timeline
+		.getRecitationTrack()
+		.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip)
+		.sort((left, right) => left.startTime - right.startTime)
+		.map((clip) => ({ clip, select }));
+	const counts = await subdivideSubtitleClips(
+		project,
+		'subdivide subtitles',
+		requests,
+		options.onSplit
+	);
+	return [...counts.values()].reduce((sum, count) => sum + count, 0);
 }

@@ -397,7 +397,9 @@
 			const { enriched } = await computeWbwTimestampsForClips([clip]);
 			if (enriched > 0) {
 				toast.success('WBW timestamps generated.', { id: loadingToast });
-				globalState.currentProject?.detail.updateVideoDetailAttributes();
+				globalState.currentProject?.detail.updateVideoDetailAttributes(
+					globalState.currentProject.content.timeline
+				);
 				globalState.updateVideoPreviewUI();
 			} else {
 				toast.error('Could not generate WBW timestamps.', { id: loadingToast });

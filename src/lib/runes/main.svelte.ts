@@ -1,11 +1,11 @@
-import {
+import { TrackType } from '$lib/classes/enums';
+import type {
 	SubtitleClip,
-	TrackType,
-	type Edition,
-	type Project,
-	type ProjectDetail,
-	type BatchDetail,
-	type PredefinedSubtitleClip,
+	Edition,
+	Project,
+	ProjectDetail,
+	BatchDetail,
+	PredefinedSubtitleClip,
 	ProjectTranslation
 } from '$lib/classes';
 import { currentMenu } from 'svelte-contextmenu/stores';
@@ -13,7 +13,7 @@ import type Exportation from '$lib/classes/Exportation.svelte';
 import type Settings from '$lib/classes/Settings.svelte';
 import { Status } from '$lib/classes/Status';
 import type { TranslationLanguageData } from '$lib/services/QdcTranslationService';
-import type { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
+import type { CustomTextTrack } from '$lib/classes/Track.svelte';
 import type { Style, StyleName } from '$lib/classes/VideoStyle.svelte';
 import type { CustomClip } from '$lib/classes/Clip.svelte';
 import type { ManualWordByWordDraftWord } from '$lib/services/WbwHelper';
@@ -222,18 +222,30 @@ class GlobalState {
 		}
 	});
 
+	/**
+	 * Génère le nom proposé dans les panneaux d'export de l'éditeur actif.
+	 * @returns {string} Nom sans extension, vide hors projet.
+	 */
+	generateExportFileName(): string {
+		return (
+			this.currentProject?.detail.generateExportFileName(
+				this.getExportState,
+				this.getSubtitleClips,
+				this.settings?.defaultValuesSettings.exportFileNameFormat
+			) ?? ''
+		);
+	}
+
 	get getSubtitleTrack() {
-		return this.currentProject!.content.timeline.getFirstTrack(
-			TrackType.Subtitle
-		)! as SubtitleTrack;
+		return this.currentProject!.content.timeline.getRecitationTrack();
 	}
 
 	get getAudioTrack() {
-		return this.currentProject!.content.timeline.getFirstTrack(TrackType.Audio)! as AssetTrack;
+		return this.currentProject!.content.timeline.getMediaTrack(TrackType.Audio);
 	}
 
 	get getVideoTrack() {
-		return this.currentProject!.content.timeline.getFirstTrack(TrackType.Video)! as AssetTrack;
+		return this.currentProject!.content.timeline.getMediaTrack(TrackType.Video);
 	}
 
 	get getCustomClipTrack() {
@@ -306,13 +318,12 @@ class GlobalState {
 		const content = this.currentProject?.content;
 		if (!content) return [];
 		const videoStyleTimes = content.videoStyle.getAllKeyframeTimes();
-		const customTrack = content.timeline.getFirstTrack(TrackType.CustomClip) as
-			| CustomTextTrack
-			| undefined;
-		const customTimes = (customTrack?.clips as CustomClip[] | undefined)?.flatMap(
-			(clip) => clip.category?.getAllKeyframeTimes() ?? []
-		);
-		return Array.from(new Set([...videoStyleTimes, ...(customTimes ?? [])])).sort((a, b) => a - b);
+		const customTimes = content.timeline.tracks
+			.filter((track) => track.type === TrackType.CustomClip)
+			.flatMap((track) =>
+				(track.clips as CustomClip[]).flatMap((clip) => clip.category?.getAllKeyframeTimes() ?? [])
+			);
+		return Array.from(new Set([...videoStyleTimes, ...customTimes])).sort((a, b) => a - b);
 	}
 
 	/**

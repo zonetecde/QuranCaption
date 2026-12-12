@@ -389,7 +389,7 @@
 				await selectNextWord();
 				if (project !== globalState.currentProject) return;
 				subtitlesEditorState().startWordIndex = subtitlesEditorState().endWordIndex;
-				project.detail.updateVideoDetailAttributes();
+				project.detail.updateVideoDetailAttributes(project.content.timeline);
 			}
 		} finally {
 			isAddingSubtitle = false;

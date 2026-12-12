@@ -1,4 +1,15 @@
-import type { Batch, BatchProjectItem, Project } from '$lib/classes';
+import {
+	Asset,
+	AssetClip,
+	AssetType,
+	SourceType,
+	TrackType,
+	type Batch,
+	type BatchProjectItem,
+	type Project
+} from '$lib/classes';
+import { getProjectSession } from '$lib/editor/projectSession';
+import { projectTask } from '$lib/services/providers/projectTask';
 import type { SavedVideoStylePreset } from '$lib/classes/Settings.svelte';
 import { BatchService } from './BatchService';
 import { ProjectService } from '../ProjectService';
@@ -24,6 +35,43 @@ export interface BatchStyleServiceOptions {
 	onUpdate?: BatchStyleUpdate;
 }
 
+/**
+ * Prépare le média hors du projet avant de remplacer sa piste vidéo en une commande.
+ * @param {Project} project Projet chargé pour le lot.
+ * @param {string} filePath Chemin local du média.
+ * @param {AssetType.Image | AssetType.Video} type Type choisi.
+ * @returns {Promise<boolean>} Vrai si le média est valide et que le projet est resté inchangé.
+ */
+export async function setBatchBackground(
+	project: Project,
+	filePath: string,
+	type: AssetType.Image | AssetType.Video
+): Promise<boolean> {
+	const current = projectTask(project, true);
+	const asset = new Asset(filePath, undefined, SourceType.Local, { suppressUiEffects: true });
+	if (asset.type !== type) return false;
+	await asset.ensureDurationLoaded();
+	if (!current() || !asset.exists || asset.hasDurationLoadError()) return false;
+	const { content } = project;
+	const videoTrack = content.timeline.getTrack(TrackType.Video);
+	const endTime =
+		type === AssetType.Image
+			? 0
+			: Math.max(
+					0,
+					...content.timeline.tracks
+						.filter((track) => track.type === TrackType.Audio)
+						.map((track) => track.getDuration().ms)
+				);
+	const clip = new AssetClip(0, endTime, asset.id);
+	if (type === AssetType.Video) clip.loopUntilAudioEnd = true;
+	getProjectSession(project).history.track('set batch background', () => {
+		content.addAssetHeadless(asset);
+		videoTrack.clips = [clip];
+	});
+	return true;
+}
+
 export class BatchStyleService {
 	private readonly loadProject: NonNullable<BatchStyleServiceOptions['loadProject']>;
 	private readonly saveProject: NonNullable<BatchStyleServiceOptions['saveProject']>;
@@ -43,7 +91,8 @@ export class BatchStyleService {
 		this.applyPreset =
 			options.applyPreset ??
 			(async (project, preset) => {
-				await project.content.videoStyle.importStyles(preset.data, project.content);
+				if (!(await project.content.videoStyle.importStyles(preset.data, project)))
+					throw new Error('Stale style preset');
 			});
 		this.onUpdate = options.onUpdate;
 	}

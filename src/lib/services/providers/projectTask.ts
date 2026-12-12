@@ -10,11 +10,6 @@ import { globalState } from '$lib/runes/main.svelte';
  */
 export function projectTask(project: Project, headless = false): () => boolean {
 	const { history } = getProjectSession(project);
-	const revision = history.revision;
-	const nested = history.inTransaction;
-	return () =>
-		(headless || globalState.currentProject === project) &&
-		getProjectSession(project).history === history &&
-		(nested || !history.inTransaction) &&
-		history.revision === revision;
+	const valid = history.checkpoint();
+	return () => (headless || globalState.currentProject === project) && valid();
 }

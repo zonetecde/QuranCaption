@@ -93,7 +93,7 @@
 			opacity: globalState
 				.getStyle('global', 'verse-number-text-style')!
 				.getCompositeStyle('opacity')!
-				.getValueAt(globalState.getTimelineState.cursorPosition) as number
+				.getValueAt(globalState.getTimelineState.cursorPosition, fadeDuration()) as number
 		};
 	});
 

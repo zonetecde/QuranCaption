@@ -81,11 +81,7 @@ export {
 	applySegmentationRiwayahToProject
 } from './autoSegmentation/riwayah';
 export { runNativeSegmentation } from './autoSegmentation/run-native';
-export {
-	beginAudioNormalizationIfNeeded,
-	awaitAudioNormalization,
-	audioNormalizationStatus
-} from './autoSegmentation/audio-normalize.svelte';
+export { audioNormalizationStatus } from './autoSegmentation/audio-normalize.svelte';
 
 export {
 	SMALL_GAP_MS,

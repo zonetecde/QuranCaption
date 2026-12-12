@@ -1,3 +1,5 @@
+import { getProjectSession } from '$lib/editor/projectSession';
+import { VideoStyleSchemaService } from '$lib/classes/videoStyles/VideoStyleSchemaService';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
 	Category,
@@ -46,7 +48,11 @@ function createProject(): Project {
 			new Category({ id: 'text', styles: [new Style({ id: 'font-size', value: 90 })] })
 		])
 	];
-	vi.spyOn(videoStyle, 'ensureStylesSchemaUpToDate').mockResolvedValue(false);
+	vi.spyOn(VideoStyleSchemaService, 'load').mockResolvedValue({
+		globalDefaults: [],
+		subtitleDefaults: [],
+		compositeDefaults: []
+	});
 	return new Project(
 		new ProjectDetail('Preset test', 'reciter'),
 		new ProjectContent(new Timeline([new CustomTextTrack()]), [], undefined, videoStyle)
@@ -110,6 +116,98 @@ describe('local style preset updates', () => {
 		globalState.currentProject = createProject();
 		await updatePreset();
 		expect(Settings.save).not.toHaveBeenCalled();
+	});
+
+	it('does not publish a preset over a newer edit, even after undo', async () => {
+		const project = globalState.currentProject!;
+		const { history } = getProjectSession(project);
+		const video = project.content.videoStyle;
+		const styles = video.getStylesOfTarget('arabic');
+		const pending = video.importStyles(original.data, undefined, original.id);
+		expect(history.inTransaction).toBe(false);
+		expect(video.getStylesOfTarget('arabic')).toBe(styles);
+		styles.setStyle('font-size', 120);
+		expect(history.undo()).toBe(true);
+		expect(await pending).toBe(false);
+		expect(history.redo()).toBe(true);
+		expect(styles.findStyle('font-size')!.value).toBe(120);
+		expect(globalState.getStylesState.activeLocalPresetId).toBeNull();
+	});
+
+	it('rejects a project switch and leaves the newer editor panel untouched', async () => {
+		const project = globalState.currentProject!;
+		const styles = project.content.videoStyle;
+		const pending = styles.importStyles(original.data);
+		project.projectEditorState.stylesEditor.currentPanel = 'new-panel';
+		globalState.currentProject = createProject();
+		expect(await pending).toBe(false);
+		expect(project.projectEditorState.stylesEditor.currentPanel).toBe('new-panel');
+		expect(getProjectSession(project).history.canUndo).toBe(false);
+		expect(getProjectSession(globalState.currentProject).history.canUndo).toBe(false);
+	});
+
+	it('applies a batch preset exclusively to its project while another editor is open', async () => {
+		const other = createProject();
+		const styles = other.content.videoStyle;
+		const previous = styles.styles[0];
+		const active = getProjectSession(globalState.currentProject!).history;
+		const changed = getProjectSession(other).history;
+		expect(await styles.importStyles(original.data, other)).toBe(true);
+		expect(active.canUndo).toBe(false);
+		expect(styles.styles[0]).not.toBe(previous);
+		expect(changed.undo()).toBe(true);
+		expect(styles.styles[0]).toBe(previous);
+		expect(changed.undo()).toBe(false);
+	});
+
+	it('does not borrow the cursor, fade or custom overlays of the active editor', () => {
+		const other = createProject();
+		globalState.getTimelineState.cursorPosition = 2000;
+		globalState.getVideoStyle
+			.getStylesOfTarget('global')
+			.categories[0].styles.push(new Style({ id: 'fade-duration', value: 1000 }));
+		const detached = other.content.videoStyle.getStylesOfTarget('arabic');
+		const opacity = new Style({ id: 'opacity', value: 0, valueType: 'number' });
+		opacity.setKeyframe(2000, 1);
+		detached.categories[0].styles.push(opacity);
+		expect(detached.getEffectiveValue('opacity')).toBe(0);
+		expect(detached.getEffectiveValue('opacity', undefined, 1500)).toBe(0);
+		expect(opacity.getValueAt(1500)).toBe(0);
+		expect(detached.getEffectiveValue('opacity', undefined, 1500, 1000)).toBe(0.5);
+		const custom = new CustomTextClip(new Category({ id: 'custom-text-test', styles: [] }));
+		globalState.getCustomClipTrack.clips.push(custom);
+		expect(other.content.videoStyle.exportStylesData(new Set([custom.id])).customClips).toEqual([]);
+	});
+
+	it('rejects a reset that raced with a style edit during confirmation', async () => {
+		const video = globalState.getVideoStyle;
+		const pending = video.resetStyles();
+		video.getStylesOfTarget('arabic').setStyle('font-size', 77);
+		await pending;
+		expect(globalState.getVideoStyle).toBe(video);
+		expect(video.getStylesOfTarget('arabic').findStyle('font-size')?.value).toBe(77);
+	});
+
+	it('rolls back all preset styles when the custom track destination is ambiguous', async () => {
+		const project = globalState.currentProject!;
+		const { history } = getProjectSession(project);
+		project.content.timeline.tracks.push(new CustomTextTrack());
+		const video = project.content.videoStyle;
+		const previous = video.styles[0];
+		const preset = { ...original.data, customClips: [new CustomTextClip().toJSON()] };
+		await expect(video.importStyles(preset)).rejects.toThrow('Ambiguous track');
+		expect(video.styles[0]).toBe(previous);
+		expect(history.canUndo).toBe(false);
+		expect(history.inTransaction).toBe(false);
+	});
+
+	it('leaves the document intact when the catalogue cannot be loaded', async () => {
+		const video = globalState.getVideoStyle;
+		const previous = video.styles[0];
+		vi.mocked(VideoStyleSchemaService.load).mockRejectedValueOnce(new Error('offline'));
+		await expect(video.importStyles(original.data)).rejects.toThrow('offline');
+		expect(video.styles[0]).toBe(previous);
+		expect(ProjectHistoryManager.undo()).toBe(false);
 	});
 
 	it('groups preset application and selection in the same undo step', async () => {

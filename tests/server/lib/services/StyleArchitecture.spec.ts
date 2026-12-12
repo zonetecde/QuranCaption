@@ -1,3 +1,4 @@
+import { ProjectService } from '$lib/services/ProjectService';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Category, Style, StylesData, VideoStyle } from '$lib/classes/VideoStyle.svelte';
@@ -137,9 +138,9 @@ describe('style architecture modules', () => {
 				})
 			]);
 		videoStyle.styles = [createSpacingStyles('arabic'), createSpacingStyles('translation')];
-		const save = vi.fn(async () => undefined);
+		const save = vi.spyOn(ProjectService, 'saveAndIndex').mockResolvedValue();
 		const originalProject = globalState.currentProject;
-		globalState.currentProject = { content: { videoStyle }, save } as never;
+		globalState.currentProject = { content: { videoStyle } } as never;
 
 		try {
 			await MigrationService.FromQC3750ToQC3751();
@@ -151,8 +152,9 @@ describe('style architecture modules', () => {
 				expect(styles.findStyle('word-spacing')).toMatchObject({ value: 4, valueMin: -30 });
 			}
 			expect(save).toHaveBeenCalledOnce();
-			expect(save).toHaveBeenCalledWith(false);
+			expect(save).toHaveBeenCalledWith(globalState.currentProject, false);
 		} finally {
+			save.mockRestore();
 			globalState.currentProject = originalProject;
 		}
 	});
@@ -512,7 +514,7 @@ describe('style architecture modules', () => {
 		videoStyle.styles = [arabicStyles];
 		const originalProject = globalState.currentProject;
 		globalState.currentProject = {
-			content: { videoStyle, timeline: { getFirstTrack: () => ({ getClipById: () => clip }) } }
+			content: { videoStyle, timeline: { getRecitationTrack: () => ({ getClipById: () => clip }) } }
 		} as never;
 
 		try {
@@ -550,7 +552,7 @@ describe('style architecture modules', () => {
 		globalState.currentProject = {
 			content: {
 				videoStyle,
-				timeline: { getFirstTrack: () => ({ getClipById: () => clip }) }
+				timeline: { getRecitationTrack: () => ({ getClipById: () => clip }) }
 			}
 		} as never;
 
@@ -590,7 +592,7 @@ describe('style architecture modules', () => {
 		globalState.currentProject = {
 			content: {
 				videoStyle,
-				timeline: { getFirstTrack: () => ({ getClipById: () => clip }) }
+				timeline: { getRecitationTrack: () => ({ getClipById: () => clip }) }
 			}
 		} as never;
 
@@ -643,7 +645,7 @@ describe('style architecture modules', () => {
 		globalState.currentProject = {
 			content: {
 				videoStyle,
-				timeline: { getFirstTrack: () => ({ getClipById: () => clip }) }
+				timeline: { getRecitationTrack: () => ({ getClipById: () => clip }) }
 			}
 		} as never;
 
@@ -700,7 +702,7 @@ describe('style architecture modules', () => {
 		globalState.currentProject = {
 			content: {
 				videoStyle,
-				timeline: { getFirstTrack: () => ({ getClipById: () => clip }) }
+				timeline: { getRecitationTrack: () => ({ getClipById: () => clip }) }
 			}
 		} as never;
 

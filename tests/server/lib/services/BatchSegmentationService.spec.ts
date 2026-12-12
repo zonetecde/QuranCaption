@@ -9,7 +9,6 @@ import {
 	createDefaultBatchSegmentationState,
 	createDefaultBatchExportState,
 	createDefaultBatchStyleState,
-	TrackType,
 	VerseRange,
 	type BatchProjectItem
 } from '$lib/classes';
@@ -242,8 +241,8 @@ describe('BatchSegmentationService', () => {
 			},
 			content: {
 				timeline: {
-					getFirstTrack: (type: TrackType) =>
-						type === TrackType.Subtitle ? subtitleTrack : { clips: [] }
+					getRecitationTrack: () => subtitleTrack,
+					getMediaTrack: () => ({ clips: [] })
 				}
 			}
 		} as unknown as Project;
@@ -270,7 +269,8 @@ describe('BatchSegmentationService', () => {
 		const project = {
 			content: {
 				timeline: {
-					getFirstTrack: () => ({ clips: [] })
+					getRecitationTrack: () => ({ clips: [] }),
+					getMediaTrack: () => ({ clips: [] })
 				}
 			}
 		} as unknown as Project;
@@ -301,7 +301,7 @@ describe('BatchSegmentationService', () => {
 		const project = {
 			content: {
 				timeline: {
-					getFirstTrack: () => ({ clips: [{ type: 'Subtitle' }] })
+					getRecitationTrack: () => ({ clips: [{ type: 'Subtitle' }] })
 				}
 			}
 		} as unknown as Project;
@@ -382,9 +382,7 @@ describe('BatchSegmentationService', () => {
 			await service.run(new Batch('Batch', [item]), [item], configuration, false);
 			expect(globalState.currentProject).toBe(visibleProject);
 			expect(savedProjects).toEqual([childProject]);
-			expect(childProject.content.segmentationContext?.audioId).toBe(
-				'child'
-			);
+			expect(childProject.content.segmentationContext?.audioId).toBe('child');
 		} finally {
 			globalState.currentProject = null;
 		}

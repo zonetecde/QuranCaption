@@ -1,12 +1,9 @@
 <script lang="ts">
 	import { materializeSelectedFile } from '$lib/platform/files';
 	import {
-		AssetClip,
 		AssetType,
 		isBatchProjectSegmentationVerified,
 		SubtitleClip,
-		SourceType,
-		TrackType,
 		type Batch,
 		type BatchMediaMode,
 		type BatchProjectItem
@@ -55,7 +52,11 @@
 	import { onMount } from 'svelte';
 	import toast from 'svelte-5-french-toast';
 	import type { SavedVideoStylePreset } from '$lib/classes/Settings.svelte';
-	import { BatchStyleService, type BatchStyleProgress } from '$lib/services/batch/BatchStyleService';
+	import {
+		BatchStyleService,
+		setBatchBackground,
+		type BatchStyleProgress
+	} from '$lib/services/batch/BatchStyleService';
 	import {
 		BatchExportService,
 		inspectBatchExportEligibility,
@@ -67,7 +68,6 @@
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import BatchProgressCard from './BatchProgressCard.svelte';
 	import BatchProjectTable from './BatchProjectTable.svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 	import MigrationService from '$lib/services/MigrationService';
 	import { BatchWorkspaceWorkflow } from '$lib/services/batch/BatchWorkspaceWorkflow.svelte';
 	import { openBatchWorkspace } from '$lib/services/batch/BatchWorkspaceOpeningService';
@@ -329,7 +329,7 @@
 	let chapterExportCandidates = $derived(
 		exportInspection.filter((result) =>
 			result.project?.content.timeline
-				.getFirstTrack(TrackType.Subtitle)
+				.getRecitationTrack()
 				.clips.some((clip) => clip instanceof SubtitleClip)
 		)
 	);
@@ -367,6 +367,7 @@
 	async function setSelectedProjectsBackground(
 		type: AssetType.Image | AssetType.Video
 	): Promise<void> {
+		const targets = selectedProjects.map((item) => item.projectId);
 		const selection = await open({
 			multiple: false,
 			filters: [
@@ -387,42 +388,11 @@
 		queueError = '';
 		let failed = 0;
 		try {
-			for (const item of selectedProjects) {
+			for (const id of targets) {
 				try {
-					const project =
-						globalState.currentProject?.detail.id === item.projectId
-							? globalState.currentProject
-							: await ProjectService.load(item.projectId);
-					const replaceBackground = async (): Promise<void> => {
-						const asset = project.content.addAssetHeadless(filePath, undefined, SourceType.Local, {
-							suppressUiEffects: true
-						});
-						if (!asset || asset.type !== type)
-							throw new Error(batchMessage('backgroundInvalidFile'));
-						await asset.ensureDurationLoaded();
-						if (!asset.exists || asset.hasDurationLoadError()) {
-							throw new Error(batchMessage('backgroundInvalidFile'));
-						}
-						const videoTrack = project.content.timeline.getFirstTrack(TrackType.Video);
-						videoTrack.clips = [
-							new AssetClip(
-								0,
-								type === AssetType.Image
-									? 0
-									: project.content.timeline.getFirstTrack(TrackType.Audio).getDuration().ms,
-								asset.id
-							)
-						];
-						if (type === AssetType.Video) {
-							(videoTrack.clips[0] as AssetClip).loopUntilAudioEnd = true;
-						}
-						await ProjectService.save(project);
-					};
-					if (globalState.currentProject?.detail.id === project.detail.id) {
-						await ProjectHistoryManager.trackAsync('set batch background', replaceBackground);
-					} else {
-						await replaceBackground();
-					}
+					const project = await ProjectService.load(id);
+					if (await setBatchBackground(project, filePath, type)) await ProjectService.save(project);
+					else failed++;
 				} catch {
 					failed++;
 				}
@@ -714,6 +684,8 @@
 		}
 	}
 
+	let pendingVisibility = Promise.resolve();
+
 	/**
 	 * Sélectionne une édition et l'affiche seule dans tous les éditeurs du Batch.
 	 * @param {string} editionName Nom de l'édition choisie.
@@ -722,9 +694,13 @@
 	async function changeActiveTranslationEdition(editionName: string): Promise<void> {
 		selectActiveTranslationEdition(editionName);
 		if (!batch) return;
-		await ProjectHistoryManager.trackAsync('select batch translation', () =>
-			synchronizeBatchTranslationEditorVisibility(batch!.id, editionName, true, true, null)
+		const batchId = batch.id;
+		// Respecter l'ordre des sélections même si les lectures du disque se chevauchent.
+		const update = pendingVisibility.then(() =>
+			synchronizeBatchTranslationEditorVisibility(batchId, editionName, true, true, null)
 		);
+		pendingVisibility = update.catch(() => {});
+		await update;
 	}
 
 	/**

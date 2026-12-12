@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PredefinedSubtitleClip, SilenceClip, SubtitleClip } from '$lib/classes/Clip.svelte';
-import { SubtitleTrack } from '$lib/classes/Track.svelte';
+import { Project, ProjectContent, ProjectDetail, Timeline, TrackType } from '$lib/classes';
+import { AssetTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
 import { VerseTranslation } from '$lib/classes/Translation.svelte';
 import { getMergedClipsWithoutWordOverlap } from '$lib/render/visualMergeOverlayUtils';
 import { globalState } from '$lib/runes/main.svelte';
@@ -266,7 +267,16 @@ describe('subtitle visual merge helpers', () => {
 			getWordByWordTranslationBetweenTwoIndexes: () => []
 		} as unknown as Parameters<SubtitleTrack['editSubtitle']>[1];
 
-		await track.editSubtitle(first, verseMock, 0, 0, 1);
+		const project = new Project(
+			new ProjectDetail('Merge', 'test'),
+			new ProjectContent(new Timeline([track, new AssetTrack(TrackType.Audio)]))
+		);
+		globalState.currentProject = project;
+		try {
+			expect(await track.editSubtitle(first, verseMock, 0, 0, 1)).toBe(true);
+		} finally {
+			globalState.currentProject = null;
+		}
 
 		expect(first.visualMergeGroupId).toBeNull();
 		expect(first.visualMergeMode).toBeNull();

@@ -10,6 +10,8 @@ import {
 	SilenceClip,
 	SourceType,
 	SubtitleClip,
+	type Project,
+	TrackType,
 	type Translation
 } from '$lib/classes';
 import type { VisualMergeMode } from '$lib/classes/Clip.svelte';
@@ -207,13 +209,14 @@ function getHifzSourceAudioClipsFromTrack(): AutoSegmentationAudioClip[] | null 
 /**
  * Retourne les clips audio a utiliser pour generer une piste Hifz.
  *
+ * @param {Project | null} project Source audio du montage.
  * @returns {AutoSegmentationAudioClip[]} Clips source, en privilegiant l'audio original si la piste courante est deja generee.
  */
-function getHifzGenerationAudioClips(): AutoSegmentationAudioClip[] {
+function getHifzGenerationAudioClips(project: Project | null): AutoSegmentationAudioClip[] {
 	// Une génération Hifz doit toujours utiliser la timeline audio courante.
 	// Sinon, relancer le tool apres une première génération desynchronise l'audio (les sous-titres ont deja ete
 	// remappés sur la timeline repetée, donc l'audio original n'est plus sur la meme echelle de temps).
-	return getAutoSegmentationAudioClips();
+	return getAutoSegmentationAudioClips(project);
 }
 
 /**
@@ -710,6 +713,7 @@ function buildGeneratedHifzAudioMetadata(
 /**
  * Genere l'asset audio repete pour le tool Hifz.
  *
+ * @param {Project} project Projet propriétaire de l'audio.
  * @param {HifzAudioSegment[]} audioSegments Segments audio a concatener.
  * @param {number} repeatCount Nombre de repetitions utilise.
  * @param {HifzRepeatTarget} repeatTarget Granularite des repetitions.
@@ -717,22 +721,23 @@ function buildGeneratedHifzAudioMetadata(
  * @returns {Promise<{ asset: Asset; durationMs: number }>} Asset genere et duree finale.
  */
 async function generateHifzAudioAsset(
+	project: Project,
 	audioSegments: HifzAudioSegment[],
 	repeatCount: number,
 	repeatTarget: HifzRepeatTarget,
 	silenceBetweenRepetitionsMultiplier: number
 ): Promise<{ asset: Asset; durationMs: number }> {
 	// L'asset est ajoute au projet seulement apres generation ffmpeg reussie.
-	const project = globalState.currentProject;
-	if (!project) throw new Error('No active project found.');
 
-	const sourceAudioClips = getHifzGenerationAudioClips();
+	const sourceAudioClips = getHifzGenerationAudioClips(project);
 	const audioInfo = sourceAudioClips[0] ?? null;
 
 	const assetFolder = await ProjectService.getAssetFolderForProject(project.detail.id);
 	await mkdir(assetFolder, { recursive: true });
 
 	const sourceFileName = (audioInfo?.fileName ?? 'audio').replace(/\.[^/.]+$/, '');
+	// Les noms des fichiers générés doivent exclure les caractères de contrôle de Windows.
+	// eslint-disable-next-line no-control-regex
 	const safeBaseName = sourceFileName.replace(/[<>:"/\\|?*\u0000-\u001F]/g, '_') || 'audio';
 	const outputPath = await join(
 		assetFolder,
@@ -789,12 +794,14 @@ function cloneHifzTranslations(translations: { [key: string]: Translation }): {
 /**
  * Retourne les clips de sous-titres utilisables comme source Hifz.
  *
+ * @param {Project} project Projet source.
  * @returns {HifzSourceSubtitleClip[]} Clips Quran et predefinis tries par temps.
  */
-function getHifzSourceSubtitleClips(): HifzSourceSubtitleClip[] {
+function getHifzSourceSubtitleClips(project: Project): HifzSourceSubtitleClip[] {
 	// Les silences et customs ne portent pas de contenu memorisable.
-	return globalState.getSubtitleTrack.clips
-		.filter(
+	return project.content.timeline
+		.getRecitationTrack()
+		.clips.filter(
 			(clip): clip is HifzSourceSubtitleClip =>
 				clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip
 		)
@@ -915,10 +922,11 @@ function cloneHifzSubtitleClip(
  * @returns {HifzToolSummary} Informations d'audio et de sous-titres disponibles.
  */
 export function getHifzToolSummary(): HifzToolSummary {
+	const project = globalState.currentProject;
 	// Le resume utilise le meme choix d'audio que la generation effective.
-	const sourceAudioClips = getHifzGenerationAudioClips();
-	const generatedSourceClips = getHifzSourceAudioClipsFromTrack();
-	const subtitleClips = getHifzSourceSubtitleClips();
+	const sourceAudioClips = getHifzGenerationAudioClips(project);
+	const generatedSourceClips = project ? getHifzSourceAudioClipsFromTrack() : null;
+	const subtitleClips = project ? getHifzSourceSubtitleClips(project) : [];
 	return {
 		subtitleCount: subtitleClips.length,
 		audioClipCount: sourceAudioClips.length,
@@ -961,7 +969,9 @@ export async function applyHifzRepetitionToProject(
 		const project = globalState.currentProject;
 		if (!project) return { status: 'failed', message: 'No active project found.' };
 
-		const sourceClips = getHifzSourceSubtitleClips();
+		const audioTrack = project.content.timeline.getTrack(TrackType.Audio);
+		const subtitleTrack = project.content.timeline.getRecitationTrack();
+		const sourceClips = getHifzSourceSubtitleClips(project);
 		if (sourceClips.length === 0) {
 			return { status: 'failed', message: 'No subtitle clips found in the project.' };
 		}
@@ -991,18 +1001,15 @@ export async function applyHifzRepetitionToProject(
 
 		// On genere l'audio avant de modifier la timeline pour garder le projet intact en cas d'erreur.
 		const { history } = getProjectSession(project);
-		const revision = history.revision;
+		const valid = history.checkpoint();
 		const generatedAudio = await generateHifzAudioAsset(
+			project,
 			repetitionPlan.audioSegments,
 			safeRepeatCount,
 			repeatTarget,
 			silenceBetweenRepetitionsMultiplier
 		);
-		if (
-			project !== globalState.currentProject ||
-			history.revision !== revision ||
-			history.inTransaction
-		) {
+		if (project !== globalState.currentProject || !valid()) {
 			return { status: 'failed', message: get(LL).editor.recitationIntro.projectChanged() };
 		}
 		const repeatedClips = repetitionPlan.placements
@@ -1025,17 +1032,14 @@ export async function applyHifzRepetitionToProject(
 
 		history.track('generate Hifz repetition', () => {
 			project.content.assets.unshift(generatedAudio.asset);
-			globalState.getSubtitleTrack.clips = insertSilenceClips(
-				[...repeatedClips, ...silenceClips],
-				1
-			);
-			globalState.getAudioTrack.clips = [
+			subtitleTrack.clips = insertSilenceClips([...repeatedClips, ...silenceClips], 1);
+			audioTrack.clips = [
 				new AssetClip(0, Math.max(0, generatedAudio.durationMs), generatedAudio.asset.id)
 			];
 			globalState.getStylesState.clearSelection();
 			globalState.getSubtitlesEditorState.editSubtitle = null;
 			project.content.segmentationContext = createEmptySegmentationContext();
-			project.detail.updateVideoDetailAttributes();
+			project.detail.updateVideoDetailAttributes(project.content.timeline);
 		});
 		globalState.updateVideoPreviewUI();
 

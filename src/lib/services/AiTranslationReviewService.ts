@@ -1,7 +1,7 @@
 import { nativeAi, type AiInput } from './providers/ai';
 import { request, type Provider, type RequestOptions } from './providers/request';
 
-import { SubtitleClip, TrackType, type Edition, type Project } from '$lib/classes';
+import { SubtitleClip, type Edition, type Project } from '$lib/classes';
 import { getTranslationTrimUnits, type VerseTranslation } from '$lib/classes/Translation.svelte';
 import { globalState } from '$lib/runes/main.svelte';
 import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
@@ -114,7 +114,7 @@ export function buildAiTranslationReviewCandidates(
 	project: Project = globalState.currentProject!
 ): AiTranslationReviewVerseCandidate[] {
 	const subtitles = project.content.timeline
-		.getFirstTrack(TrackType.Subtitle)
+		.getRecitationTrack()
 		.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip);
 	const projectTranslation = project.content.projectTranslation;
 	const candidates: AiTranslationReviewVerseCandidate[] = [];

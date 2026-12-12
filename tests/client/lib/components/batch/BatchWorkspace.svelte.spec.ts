@@ -100,6 +100,7 @@ vi.mock('$lib/services/TranslationFetchService', () => ({
 	getProjectSubtitleClips: vi.fn(() => [])
 }));
 vi.mock('$lib/services/batch/BatchStyleService', () => ({
+	setBatchBackground: vi.fn(),
 	BatchStyleService: class {
 		/** @param {unknown} _options Options simulées. */
 		constructor(_options: unknown) {}
@@ -369,7 +370,7 @@ describe('BatchWorkspace media import', () => {
 			{
 				item: ready,
 				project: {
-					content: { timeline: { getFirstTrack: () => ({ clips: [subtitleClip] }) } }
+					content: { timeline: { getRecitationTrack: () => ({ clips: [subtitleClip] }) } }
 				} as never,
 				reason: null
 			}

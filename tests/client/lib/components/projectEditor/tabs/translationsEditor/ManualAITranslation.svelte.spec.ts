@@ -1,3 +1,4 @@
+import { ProjectService } from '$lib/services/ProjectService';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { page } from '@vitest/browser/context';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -31,7 +32,11 @@ import AiWbwTranslationModal from '$lib/components/projectEditor/tabs/translatio
 import AiSubtitleSplitModal from '$lib/components/projectEditor/tabs/subtitlesEditor/modal/AiSubtitleSplitModal.svelte';
 import ExportVideo from '$lib/components/projectEditor/tabs/export/ExportVideo.svelte';
 import { buildAiWbwTranslationCandidates } from '$lib/services/AiWbwTranslationMappingService';
-import { buildAiSubtitleSplitCandidates } from '$lib/services/AiSubtitleSplittingService';
+import {
+	applyAiSubtitleSplitValidationSuccess,
+	buildAiSubtitleSplitCandidates,
+	runAiSubtitleSplitBatchStreaming
+} from '$lib/services/AiSubtitleSplittingService';
 import { buildMeaningExportVerses } from '$lib/services/MeaningExportRangeService';
 
 vi.mock('$lib/services/AiWbwTranslationMappingService', { spy: true });
@@ -105,8 +110,7 @@ function setupProject(source = 'Source words', verseCount = 1): Project {
 		Array.from({ length: verseCount }, (_, index) => [`1:${index + 1}`, source])
 	);
 	globalState.currentProject = project;
-	vi.spyOn(project, 'save').mockResolvedValue();
-	vi.spyOn(project.detail, 'updatePercentageTranslated').mockImplementation(() => undefined);
+	vi.spyOn(ProjectService, 'saveAndIndex').mockResolvedValue();
 	ProjectHistoryManager.resetForCurrentProject();
 	return project;
 }
@@ -255,6 +259,59 @@ test('maps WBW manually with the same indexed ranges and undo', async () => {
 		(globalState.getSubtitleClips[0].translations[edition.name] as VerseTranslation).wbwRanges
 	).toEqual([]);
 });
+
+test.each(['switch', 'edit'])(
+	'stops a multi-batch semantic split after an independent project %s',
+	async (mode) => {
+		const source = globalState.currentProject!;
+		globalState.settings!.aiTranslationSettings.openAiApiKey = 'test-key';
+		globalState.settings!.aiTranslationSettings.textAiApiEndpoint = 'https://test.invalid';
+		// Each candidate occupies a separate batch (500 words maximum).
+		const candidates = globalState.getSubtitleClips.map((subtitle, segmentIndex) => {
+			subtitle.endWordIndex = 254;
+			return {
+				segmentIndex,
+				verseKey: '1:1',
+				startTime: subtitle.startTime,
+				endTime: subtitle.endTime,
+				wordCount: 255,
+				maxWords: 5,
+				words: Array.from({ length: 255 }, (_, index) => ({ index, arabic: 'word' })),
+				subtitle
+			};
+		});
+		vi.mocked(buildAiSubtitleSplitCandidates).mockResolvedValue(candidates);
+		const run = vi
+			.mocked(runAiSubtitleSplitBatchStreaming)
+			.mockClear()
+			.mockImplementation(async ({ batchId }) => {
+				if (mode === 'switch') setupProject();
+				return {
+					batchId,
+					rawText: '',
+					parsed: { s: [{ i: 0, e: Array.from({ length: 51 }, (_, index) => 5 * index + 4) }] }
+				};
+			});
+		const apply = vi
+			.mocked(applyAiSubtitleSplitValidationSuccess)
+			.mockClear()
+			.mockImplementation(async () => {
+				ProjectHistoryManager.track('rename', () => (source.detail.name = 'Edited'));
+				return { appliedSegments: 0, appliedSplits: 0, erroredSegments: 1, errors: [] };
+			});
+		const component = render(AiSubtitleSplitModal, { close: vi.fn() });
+		const button = component.getByRole('button', { name: 'Run AI split', exact: true });
+		await button.click();
+		await expect.element(button).toBeEnabled();
+		expect(run).toHaveBeenCalledTimes(1);
+		if (mode === 'switch') expect(apply).not.toHaveBeenCalled();
+		else {
+			expect(apply).toHaveBeenCalledWith([expect.anything()], source, expect.any(Function));
+			expect(source.detail.name).toBe('Edited');
+			expect(ProjectHistoryManager.undo()).toBe(true);
+		}
+	}
+);
 
 test('validates semantic split boundaries manually and cancels without editing subtitles', async () => {
 	const subtitle = globalState.getSubtitleClips[0];
@@ -428,7 +485,7 @@ test('repairs Gemini text quotes before removing unit indexes and automatically 
 test('keeps accepted batches when the next reply must be regenerated, then cancels without partial edits', async () => {
 	const words = Array.from({ length: 101 }, (_, index) => `word${index}`);
 	const source = words.join(' ');
-	const project = setupProject(source, 2);
+	setupProject(source, 2);
 	const component = render(AskIAModal, { close: vi.fn(), edition });
 	await component.getByRole('tab', { name: 'Without API key' }).click();
 	const slider = component.container.querySelector('#manual-ai-batch-size') as HTMLInputElement;
@@ -455,7 +512,7 @@ test('keeps accepted batches when the next reply must be regenerated, then cance
 	expect(
 		globalState.getSubtitleClips.every((clip) => clip.translations[edition.name].text === source)
 	).toBe(true);
-	expect(project.save).not.toHaveBeenCalled();
+	expect(ProjectService.saveAndIndex).not.toHaveBeenCalled();
 });
 
 test.each([
@@ -494,7 +551,7 @@ test.each([
 test('prepares all prompt tabs, keeps drafts and applies once after out-of-order validation', async () => {
 	const words = Array.from({ length: 101 }, (_, index) => `word${index}`);
 	const source = words.join(' ');
-	const project = setupProject(source, 3);
+	setupProject(source, 3);
 	vi.mocked(invoke)
 		.mockResolvedValueOnce('First batch instructions')
 		.mockResolvedValueOnce('Second batch instructions')
@@ -534,7 +591,7 @@ test('prepares all prompt tabs, keeps drafts and applies once after out-of-order
 	await check.click();
 	await expect.element(first).toHaveAttribute('aria-current', 'step');
 	await expect.element(input).toHaveValue(firstReply);
-	expect(project.save).not.toHaveBeenCalled();
+	expect(ProjectService.saveAndIndex).not.toHaveBeenCalled();
 	expect(close).not.toHaveBeenCalled();
 	expect(
 		globalState.getSubtitleClips.every((clip) => clip.translations[edition.name].text === source)
@@ -548,7 +605,7 @@ test('prepares all prompt tabs, keeps drafts and applies once after out-of-order
 	await second.click();
 	await check.click();
 	await expect.poll(() => close.mock.calls.length).toBe(1);
-	expect(project.save).toHaveBeenCalledTimes(1);
+	expect(ProjectService.saveAndIndex).toHaveBeenCalledTimes(1);
 	expect(globalState.getSubtitleClips.map((clip) => clip.translations[edition.name].text)).toEqual([
 		...texts,
 		...texts,

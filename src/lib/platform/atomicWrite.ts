@@ -43,13 +43,11 @@ export function projectFiles(folder: () => Promise<string>): ProjectFiles {
 		async write(id, snapshot) {
 			await atomicWrite(await path(id), snapshot);
 		},
-		/** @param {number} id Identifiant. @returns {Promise<string | undefined>} Ancien contenu si lisible. */
+		/** @param {number} id Identifiant. @returns {Promise<void>} Retrait du fichier présent. */
 		async remove(id) {
 			const file = await path(id);
 			if (!(await exists(file))) return;
-			const snapshot = await readTextFile(file).catch(() => undefined);
 			await remove(file);
-			return snapshot;
 		}
 	};
 }

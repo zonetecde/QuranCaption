@@ -13,7 +13,7 @@ import toast from 'svelte-5-french-toast';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { scheduleWbwRealign } from '$lib/services/autoSegmentation/auto-realign.svelte';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+import type { Project } from '../Project.js';
 import { ProjectTranslation } from '../ProjectTranslation.svelte.js';
 import { Track } from './Track.svelte.js';
 import {
@@ -29,31 +29,43 @@ type SubtitleSplitOptions = {
 /** Piste capable d'éditer, créer et découper les sous-titres. */
 export abstract class SubtitleSplitTrack extends Track {
 	/**
-	 * Dissocie un groupe visuel avant une opération de split.
-	 * @param {string} groupId Identifiant du groupe à dissocier.
-	 * @param {boolean} updatePreview Indique si la preview doit être rafraîchie.
+	 * Dissocie un groupe dans la transaction de la piste, même hors éditeur.
+	 * @param {string} groupId Identifiant du groupe.
 	 * @returns {void}
 	 */
-	abstract unmergeVisualGroup(groupId: string, updatePreview?: boolean): void;
+	clearVisualGroup(groupId: string): void {
+		for (const clip of this.clips) {
+			if (clip instanceof SubtitleClip && clip.visualMergeGroupId === groupId) {
+				clip.clearVisualMerge();
+			}
+		}
+	}
 
 	/**
 	 * Isole les téléchargements et lie la commande à la révision de départ.
 	 * @param {string} label Libellé de la commande.
-	 * @param {Project | null} project Destinataire de la commande, y compris dans un lot.
+	 * @param {Project} project Destinataire de la commande, y compris dans un lot.
+	 * @param {boolean} gesture Déplacement de mots pendant le glissement en cours.
 	 * @returns {object} Résolveur de texte et validation synchrone.
 	 */
-	prepareEdit(label: string, project = globalState.currentProject) {
-		const interactive = project === globalState.currentProject;
-		const history = project && getProjectSession(project).history;
-		const mutation = history?.mutation;
-		const revision = history?.revision;
-		const source = project?.content.projectTranslation;
+	prepareEdit(label: string, project: Project, gesture = false) {
+		const { history } = getProjectSession(project);
+		const clips = project.content.timeline.getRecitationTrack().clips;
+		const checkpoint = history.checkpoint(gesture);
+		const interactive = gesture || project === globalState.currentProject;
+		/** @returns {boolean} La piste appartient toujours à la session capturée. */
+		const isCurrent = () =>
+			checkpoint() &&
+			(!interactive || project === globalState.currentProject) &&
+			this.clips === clips &&
+			Object.is(project.content.timeline.getRecitationTrack(), this);
+		const source = project.content.projectTranslation;
 		const prepared = new ProjectTranslation();
-		if (source) {
-			prepared.addedTranslationEditions = [...source.addedTranslationEditions];
-			prepared.downloadVerseTranslation = source.downloadVerseTranslation.bind(source);
-		}
+		prepared.addedTranslationEditions = [...source.addedTranslationEditions];
+		prepared.downloadVerseTranslation = source.downloadVerseTranslation.bind(prepared);
+		prepared.getTranslations = source.getTranslations.bind(prepared);
 		return {
+			isCurrent,
 			/**
 			 * @param {Verse} verse Verset à traduire.
 			 * @param {number} first Premier mot inclus.
@@ -65,20 +77,17 @@ export abstract class SubtitleSplitTrack extends Track {
 				this.getSubtitlesProperties(verse, first, last, surah, prepared),
 			/**
 			 * @param {() => void} commit Mutations préparées.
+			 * @param {Set<string>} [appliedVerses] Versets des seuls segments intégralement préparés.
 			 * @returns {boolean} Révision toujours valide et commande appliquée.
 			 */
-			apply: (commit: () => void): boolean => {
-				if (
-					(interactive && project !== globalState.currentProject) ||
-					history?.mutation !== mutation ||
-					history?.revision !== revision
-				)
-					return false;
-				(history || ProjectHistoryManager).track(label, () => {
-					if (source) {
-						for (const [edition, verses] of Object.entries(prepared.versesTranslations)) {
+			apply: (commit: () => void, appliedVerses?: Set<string>): boolean => {
+				if (!isCurrent()) return false;
+				history.track(label, () => {
+					for (const [edition, verses] of Object.entries(prepared.versesTranslations)) {
+						for (const [verse, text] of Object.entries(verses)) {
+							if (appliedVerses && !appliedVerses.has(verse)) continue;
 							source.versesTranslations[edition] ??= {};
-							Object.assign(source.versesTranslations[edition], verses);
+							source.versesTranslations[edition][verse] = text;
 						}
 					}
 					commit();
@@ -104,10 +113,12 @@ export abstract class SubtitleSplitTrack extends Track {
 		lastWordIndex: number,
 		surah: number
 	): Promise<boolean> {
-		if (!subtitle) return false;
+		const project = globalState.currentProject;
+		if (!project || !subtitle) return false;
 		const index = this.clips.indexOf(subtitle);
 		if (index < 0) return false;
-		const edit = this.prepareEdit('edit subtitle');
+		const edit = this.prepareEdit('edit subtitle', project);
+		if (!edit.isCurrent()) return false;
 		const next = await SubtitleContentFactory.createClip(
 			{
 				startTime: subtitle.startTime,
@@ -123,8 +134,7 @@ export abstract class SubtitleSplitTrack extends Track {
 		if (this.clips[index] !== subtitle) return false;
 		return edit.apply(() => {
 			if (subtitle instanceof SubtitleClip) {
-				if (subtitle.visualMergeGroupId)
-					this.unmergeVisualGroup(subtitle.visualMergeGroupId, false);
+				if (subtitle.visualMergeGroupId) this.clearVisualGroup(subtitle.visualMergeGroupId);
 				SubtitleContentFactory.applyContent(subtitle, next);
 			} else {
 				this.clips[index] = next;
@@ -154,18 +164,21 @@ export abstract class SubtitleSplitTrack extends Track {
 		) {
 			return false;
 		}
-		const splitTime = globalState.getTimelineState.cursorPosition;
+		const project = globalState.currentProject;
+		if (!project) return false;
+		const edit = this.prepareEdit('split subtitle', project);
+		if (!edit.isCurrent()) return false;
+		const splitTime = project.projectEditorState.timeline.cursorPosition;
 		if (splitTime <= clip.startTime || splitTime >= clip.endTime) {
 			toast.error(get(LL).editor.cursorMustBeInsideSubtitle());
 			return false;
 		}
-		const edit = this.prepareEdit('split subtitle');
 		/** @param {() => void} commit Coupe préparée. @returns {boolean} Coupe appliquée. */
 		const apply = (commit: () => void): boolean =>
 			this.clips[clipIndex] === clip &&
 			edit.apply(() => {
 				if (clip instanceof SubtitleClip && clip.visualMergeGroupId)
-					this.unmergeVisualGroup(clip.visualMergeGroupId, false);
+					this.clearVisualGroup(clip.visualMergeGroupId);
 				commit();
 			});
 		const candidate =
@@ -181,15 +194,16 @@ export abstract class SubtitleSplitTrack extends Track {
 			const index =
 				candidate?.leftEndWordIndex ?? WordTiming.getExactCursorSplitWordIndex(clip, at);
 			if (index !== null && index < clip.endWordIndex) {
-				return SubtitleSplitService.splitAtWordBoundary({
-					clips: this.clips,
-					clipIndex,
+				const parts = await SubtitleSplitService.prepareWordBoundary({
 					clip,
 					splitTimeMs: at,
 					leftEndWordIndex: index,
-					apply,
 					resolveProperties: edit.resolveProperties
 				});
+				return (
+					!!parts &&
+					apply(() => SubtitleSplitService.applyWordBoundary(this.clips, clip, parts, true))
+				);
 			}
 		}
 		return apply(() => {
@@ -222,13 +236,16 @@ export abstract class SubtitleSplitTrack extends Track {
 		lastWordIndex: number,
 		surah: number
 	): Promise<boolean> {
+		const project = globalState.currentProject;
+		if (!project) return false;
+		const edit = this.prepareEdit('add subtitle', project);
+		if (!edit.isCurrent()) return false;
 		const startTime = this.getDuration().ms + 1;
-		const endTime = globalState.currentProject?.projectEditorState.timeline.cursorPosition || -1;
+		const endTime = project.projectEditorState.timeline.cursorPosition;
 		if (endTime < startTime) {
 			toast.error(get(LL).editor.endTimeMustBeGreater());
 			return false;
 		}
-		const edit = this.prepareEdit('add subtitle');
 		const clip = await SubtitleContentFactory.createClip(
 			{ startTime, endTime, surah, verse, firstWordIndex, lastWordIndex },
 			edit.resolveProperties
@@ -250,8 +267,7 @@ export abstract class SubtitleSplitTrack extends Track {
 		firstWordIndex: number,
 		lastWordIndex: number,
 		surah: number,
-		projectTranslation: ProjectTranslation | null = globalState.currentProject?.content
-			.projectTranslation ?? null
+		projectTranslation: ProjectTranslation | null = null
 	): Promise<SubtitleContentProperties> {
 		return SubtitleContentFactory.getProperties(
 			verse,

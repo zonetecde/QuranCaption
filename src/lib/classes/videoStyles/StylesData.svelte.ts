@@ -3,7 +3,7 @@ import { SerializableBase } from '../misc/SerializableBase';
 import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 import type { RawCategoryDefinition } from '$lib/services/StyleDefinitionCatalog';
 import { Category } from './Category.svelte';
-import { getPreviewKeyframeFadeDuration, Style } from './Style.svelte';
+import { Style } from './Style.svelte';
 import { styleLookupCache } from './styleRuntime';
 import type { StyleKeyframe, StyleName, StyleOverrideValue } from './types';
 import { StyleCssGenerator } from './StyleCssGenerator';
@@ -35,6 +35,29 @@ export class StylesData extends SerializableBase {
 		this.categories = (categories || []).map((c) => (c instanceof Category ? c : new Category(c)));
 	}
 
+	/** @returns {Project | undefined} Éditeur de cette collection, s'il existe. */
+	private editorProject() {
+		const project = globalState.currentProject;
+		return project?.content?.videoStyle?.styles?.includes(this) ? project : undefined;
+	}
+
+	/** @returns {number} Fondu du projet affiché ou zéro pour une collection indépendante. */
+	private previewFade(): number {
+		const styles = this.editorProject()?.content.videoStyle.getStylesOfTarget('global');
+		return Math.max(0, Number(styles?.findStyle('fade-duration')?.value ?? 0));
+	}
+
+	/**
+	 * Réserve les commandes implicites aux styles de l'éditeur actif.
+	 * @param {string} label Libellé de la commande.
+	 * @param {() => void} apply Écriture dans cette collection.
+	 * @returns {void}
+	 */
+	private edit(label: string, apply: () => void): void {
+		if (this.editorProject()) ProjectHistoryManager.track(label, apply);
+		else apply();
+	}
+
 	/**
 	 * Génère le CSS pour tous les styles actifs.
 	 * @param {number} [clipId] Identifiant du clip dont les overrides doivent être appliqués.
@@ -42,11 +65,18 @@ export class StylesData extends SerializableBase {
 	 * @returns {string} Déclarations CSS actives.
 	 */
 	generateCSS(clipId?: number, excludedCategories: string[] = []): string {
+		const project = this.editorProject();
+		const time = project?.projectEditorState?.timeline.cursorPosition ?? 0;
+		const fade = this.previewFade();
 		return StyleCssGenerator.generate(
 			{
 				target: this.target,
 				categories: this.categories,
-				getEffectiveValue: this.getEffectiveValue.bind(this)
+				clip:
+					clipId === undefined
+						? undefined
+						: project?.content.timeline.getRecitationTrack().getClipById(clipId),
+				getEffectiveValue: (id, clip) => this.getEffectiveValue(id, clip, time, fade)
 			},
 			clipId,
 			excludedCategories
@@ -58,8 +88,7 @@ export class StylesData extends SerializableBase {
 	 * @returns {string} Chaîne de classes Tailwind.
 	 */
 	generateTailwind(): string {
-		const currentTime =
-			globalState.currentProject?.projectEditorState?.timeline.cursorPosition ?? 0;
+		const currentTime = this.editorProject()?.projectEditorState?.timeline.cursorPosition ?? 0;
 		return StyleCssGenerator.generateTailwind(this.categories, currentTime);
 	}
 
@@ -70,17 +99,14 @@ export class StylesData extends SerializableBase {
 	 * @returns {void}
 	 */
 	setStyle(styleId: StyleName, value: Style['value']): void {
-		ProjectHistoryManager.begin('set style');
-		try {
+		this.edit('set style', () => {
 			// Trouve le style
 			const style = this.findStyle(styleId);
 			if (style) {
 				style.value = value;
 				styleLookupCache.delete(this);
 			}
-		} finally {
-			ProjectHistoryManager.commit();
-		}
+		});
 	}
 
 	/**
@@ -140,22 +166,16 @@ export class StylesData extends SerializableBase {
 
 	/** Définit un override pour plusieurs clips. @param {number[]} clipIds Clips ciblés. @param {StyleName} styleId Style modifié. @param {StyleOverrideValue} value Valeur locale. @returns {void} */
 	setStyleForClips(clipIds: number[], styleId: StyleName, value: StyleOverrideValue): void {
-		ProjectHistoryManager.begin('set clip style override');
-		try {
+		this.edit('set clip style override', () => {
 			StyleOverrideService.setStyleForClips(this.getOverrideContext(), clipIds, styleId, value);
-		} finally {
-			ProjectHistoryManager.commit();
-		}
+		});
 	}
 
 	/** Supprime un override de plusieurs clips. @param {number[]} clipIds Clips ciblés. @param {StyleName} styleId Style nettoyé. @returns {void} */
 	clearStyleForClips(clipIds: number[], styleId: StyleName): void {
-		ProjectHistoryManager.begin('clear clip style override');
-		try {
+		this.edit('clear clip style override', () => {
 			StyleOverrideService.clearStyleForClips(this.getOverrideContext(), clipIds, styleId);
-		} finally {
-			ProjectHistoryManager.commit();
-		}
+		});
 	}
 
 	/** Résout la valeur effective d'un style. @param {StyleName} styleId Style à résoudre. @param {number} [clipId] Clip courant. @param {number} [time] Position absolue. @param {number} fadeDuration Durée du fondu. @returns {string | number | boolean} Valeur effective. */
@@ -163,13 +183,13 @@ export class StylesData extends SerializableBase {
 		styleId: StyleName,
 		clipId?: number,
 		time?: number,
-		fadeDuration = getPreviewKeyframeFadeDuration()
+		fadeDuration = this.previewFade()
 	): string | number | boolean {
 		return StyleOverrideService.getEffectiveValue(
 			this.getOverrideContext(),
 			styleId,
 			clipId,
-			time ?? globalState.currentProject?.projectEditorState?.timeline.cursorPosition ?? 0,
+			time ?? this.editorProject()?.projectEditorState?.timeline.cursorPosition ?? 0,
 			fadeDuration
 		);
 	}
@@ -179,13 +199,13 @@ export class StylesData extends SerializableBase {
 		styleId: StyleName,
 		clipId?: number,
 		time?: number,
-		fadeDuration = getPreviewKeyframeFadeDuration()
+		fadeDuration = this.previewFade()
 	): number {
 		return StyleOverrideService.getEffectiveVisibilityOpacity(
 			this.getOverrideContext(),
 			styleId,
 			clipId,
-			time ?? globalState.currentProject?.projectEditorState?.timeline.cursorPosition ?? 0,
+			time ?? this.editorProject()?.projectEditorState?.timeline.cursorPosition ?? 0,
 			fadeDuration
 		);
 	}
@@ -236,6 +256,8 @@ export class StylesData extends SerializableBase {
 		}
 
 		// Si non trouvé, alors cherche parmis les textes composites des customs text
-		return globalState.getVideoStyle.getCustomTextCompositeStyles(compositeStyleId);
+		return (
+			this.editorProject()?.content.videoStyle.getCustomTextCompositeStyles(compositeStyleId) ?? []
+		);
 	}
 }

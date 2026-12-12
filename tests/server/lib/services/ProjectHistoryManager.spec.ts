@@ -1,3 +1,4 @@
+import { VideoStyleSchemaService } from '$lib/classes/videoStyles/VideoStyleSchemaService';
 import {
 	handleRemoveSelectedSubtitles,
 	handleRemoveSubtitleAtCursor,
@@ -207,19 +208,88 @@ describe('Quran subtitle word boundary resizing', () => {
 		expect(getAutoRealignStatus(left.id)).toBe('idle');
 	});
 
+	/** Prépare deux clips éligibles sans lire d'audio sur disque. @returns {void} */
+	function prepareCloudRealignment(): void {
+		vi.useFakeTimers();
+		vi.spyOn(segmentationAudio, 'getAutoSegmentationAudioClips').mockReturnValue([
+			{
+				filePath: 'test.wav',
+				fileName: 'test.wav',
+				startMs: 0,
+				endMs: 6000,
+				sourceStartMs: 0
+			}
+		]);
+		left.alignmentMetadata!.source = 'api';
+		right.alignmentMetadata!.source = 'api';
+	}
+
+	it.each(['undo', 'redo', 'reset'] as const)(
+		'discards a scheduled realignment after %s before the timer fires',
+		async (action) => {
+			prepareCloudRealignment();
+			const compute = vi
+				.spyOn(segmentationReview, 'computeWbwTimestampsForClipsSliced')
+				.mockResolvedValue({ enriched: 0, total: 0 });
+			ProjectHistoryManager.track('edit', () => {
+				left.text = 'changed';
+				scheduleWbwRealign([left], { reason: 'text' });
+			});
+			expect(getAutoRealignStatus(left.id)).toBe('computing');
+			if (action === 'reset') ProjectHistoryManager.resetForCurrentProject();
+			else {
+				expect(ProjectHistoryManager.undo()).toBe(true);
+				if (action === 'redo') expect(ProjectHistoryManager.redo()).toBe(true);
+			}
+			await vi.advanceTimersByTimeAsync(300);
+			expect(compute).not.toHaveBeenCalled();
+			expect(getAutoRealignStatus(left.id)).toBe('idle');
+			if (action === 'undo') expect(ProjectHistoryManager.redo()).toBe(true);
+		}
+	);
+
+	it('merges current requests inside a gesture and excludes a manually edited clip', async () => {
+		prepareCloudRealignment();
+		const compute = vi
+			.spyOn(segmentationReview, 'computeWbwTimestampsForClipsSliced')
+			.mockResolvedValue({ enriched: 0, total: 1 });
+		ProjectHistoryManager.track('edit', () => {
+			left.text = 'changed';
+			scheduleWbwRealign([left, right], { reason: 'drag' });
+			scheduleWbwRealign([left], { reason: 'text' });
+		});
+		ProjectHistoryManager.ignore(() => (right.wbwTimestampsManuallyEdited = true));
+		await vi.advanceTimersByTimeAsync(300);
+		expect(compute).toHaveBeenCalledTimes(1);
+		expect(compute.mock.calls[0][0]).toEqual([left]);
+		expect(getAutoRealignStatus(right.id)).toBe('idle');
+	});
+
+	it('keeps pending clips from another project out of a request with reused ids', async () => {
+		prepareCloudRealignment();
+		const compute = vi
+			.spyOn(segmentationReview, 'computeWbwTimestampsForClipsSliced')
+			.mockResolvedValue({ enriched: 0, total: 1 });
+		scheduleWbwRealign([left, right], { reason: 'drag' });
+		globalState.currentProject = createHistoryTestProject();
+		globalState.getSubtitleTrack.clips = [left, right].map((clip) =>
+			SubtitleClip.fromJSON<SubtitleClip>(clip.toJSON())
+		);
+		ProjectHistoryManager.resetForCurrentProject();
+		const current = globalState.getSubtitleTrack.clips[0] as SubtitleClip;
+		expect(current.id).toBe(left.id);
+		expect(getAutoRealignStatus(current.id)).toBe('idle');
+		scheduleWbwRealign([current], { reason: 'shortcut' });
+		await vi.advanceTimersByTimeAsync(300);
+		expect(compute).toHaveBeenCalledTimes(1);
+		expect(compute.mock.calls[0][0]).toEqual([current]);
+		expect(getAutoRealignStatus(right.id)).toBe('idle');
+	});
+
 	it.each([false, true])(
 		'cancels an older automatic realignment before word transfer (already running: %s)',
 		async (running) => {
-			vi.useFakeTimers();
-			vi.spyOn(segmentationAudio, 'getAutoSegmentationAudioClips').mockReturnValue([
-				{
-					filePath: 'test.wav',
-					fileName: 'test.wav',
-					startMs: 0,
-					endMs: 6000,
-					sourceStartMs: 0
-				}
-			]);
+			prepareCloudRealignment();
 			let resolve!: (value: { enriched: number; total: number }) => void;
 			const calculation = new Promise<{ enriched: number; total: number }>((done) => {
 				resolve = done;
@@ -227,8 +297,6 @@ describe('Quran subtitle word boundary resizing', () => {
 			const compute = vi
 				.spyOn(segmentationReview, 'computeWbwTimestampsForClipsSliced')
 				.mockReturnValue(calculation);
-			left.alignmentMetadata!.source = 'api';
-			right.alignmentMetadata!.source = 'api';
 			scheduleWbwRealign([left, right], { reason: 'drag' });
 			expect(getAutoRealignStatus(left.id)).toBe('computing');
 			if (running) await vi.advanceTimersByTimeAsync(300);
@@ -628,6 +696,30 @@ describe('asset insertion at the cursor', () => {
 		expect(ModalManager.errorModal).toHaveBeenCalled();
 	});
 
+	it('keeps manual edits while a selected video is being probed and appends the batch in one undo', async () => {
+		const project = globalState.currentProject!;
+		const selection = [
+			{ asset, asAudio: true, asVideo: true },
+			{ asset, asAudio: true, asVideo: false }
+		];
+		const pending = Asset.addToEditorTimeline(project, selection);
+		ProjectHistoryManager.track('manual', () => {
+			project.detail.name = 'Manual';
+		});
+		await pending;
+		expect(globalState.getVideoTrack.clips).toHaveLength(0);
+		expect(globalState.getAudioTrack.clips).toHaveLength(0);
+		await Asset.addToEditorTimeline(project, selection);
+		expect(globalState.getVideoTrack.clips).toHaveLength(1);
+		expect(globalState.getAudioTrack.clips).toHaveLength(2);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(globalState.getVideoTrack.clips).toHaveLength(0);
+		expect(globalState.getAudioTrack.clips).toHaveLength(0);
+		expect(project.detail.name).toBe('Manual');
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(project.detail.name).toBe('Asset split test');
+	});
+
 	it('keeps normal additions at the end of the track', async () => {
 		globalState.getVideoTrack.clips = [new AssetClip(0, 1000, 1)];
 		await asset.addToTimeline(true, false);
@@ -775,7 +867,9 @@ describe('ProjectHistoryManager', () => {
 	it('undoes and redoes the default Z initialization when importing a legacy preset', async () => {
 		const videoStyle = globalState.getVideoStyle;
 		globalState.currentProject!.content.overlayLayerOrder = ['arabic', 'surah-name'];
-		const schema = vi.spyOn(videoStyle, 'ensureStylesSchemaUpToDate').mockResolvedValue(false);
+		const schema = vi
+			.spyOn(VideoStyleSchemaService, 'load')
+			.mockResolvedValue({ globalDefaults: [], subtitleDefaults: [], compositeDefaults: [] });
 		try {
 			await videoStyle.importStyles({ videoStyle: videoStyle.toJSON(), customClips: [] });
 		} finally {
@@ -1174,8 +1268,8 @@ describe('ProjectHistoryManager', () => {
 		expect(ProjectHistoryManager.undo()).toBe(true);
 		expect(globalState.currentProject).toBeInstanceOf(Project);
 		expect(globalState.currentProject?.content.videoStyle).toBeInstanceOf(VideoStyle);
-		expect(
-			globalState.currentProject?.content.timeline.getFirstTrack(TrackType.Subtitle)
-		).toBeInstanceOf(SubtitleTrack);
+		expect(globalState.currentProject?.content.timeline.getRecitationTrack()).toBeInstanceOf(
+			SubtitleTrack
+		);
 	});
 });

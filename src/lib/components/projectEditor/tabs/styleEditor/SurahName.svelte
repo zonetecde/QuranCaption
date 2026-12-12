@@ -61,31 +61,31 @@
 			color: globalState
 				.getStyle('global', 'surah-latin-text-style')!
 				.getCompositeStyle('text-color')!
-				.getValueAt(globalState.getTimelineState.cursorPosition),
+				.getValueAt(globalState.getTimelineState.cursorPosition, fadeDuration()),
 			outlineWidth: globalState
 				.getStyle('global', 'surah-latin-text-style')!
 				.getCompositeStyle('text-outline')!
-				.getValueAt(globalState.getTimelineState.cursorPosition),
+				.getValueAt(globalState.getTimelineState.cursorPosition, fadeDuration()),
 			outlineColor: globalState
 				.getStyle('global', 'surah-latin-text-style')!
 				.getCompositeStyle('text-outline-color')!
-				.getValueAt(globalState.getTimelineState.cursorPosition),
+				.getValueAt(globalState.getTimelineState.cursorPosition, fadeDuration()),
 			enableOutline: globalState
 				.getStyle('global', 'surah-latin-text-style')!
 				.getCompositeStyle('outline-enable')!
-				.getValueAt(globalState.getTimelineState.cursorPosition),
+				.getValueAt(globalState.getTimelineState.cursorPosition, fadeDuration()),
 			glowEnable: globalState
 				.getStyle('global', 'surah-latin-text-style')!
 				.getCompositeStyle('text-glow-enable')!
-				.getValueAt(globalState.getTimelineState.cursorPosition),
+				.getValueAt(globalState.getTimelineState.cursorPosition, fadeDuration()),
 			glowColor: globalState
 				.getStyle('global', 'surah-latin-text-style')!
 				.getCompositeStyle('text-glow-color')!
-				.getValueAt(globalState.getTimelineState.cursorPosition),
+				.getValueAt(globalState.getTimelineState.cursorPosition, fadeDuration()),
 			glowBlur: globalState
 				.getStyle('global', 'surah-latin-text-style')!
 				.getCompositeStyle('text-glow-blur')!
-				.getValueAt(globalState.getTimelineState.cursorPosition)
+				.getValueAt(globalState.getTimelineState.cursorPosition, fadeDuration())
 		};
 	});
 
@@ -151,10 +151,12 @@
 	>
 		<p
 			class="surahs-font"
-			style={`opacity: ${surahNameSettings().showArabic} !important; font-size: ${surahNameSettings().size}rem !important; ${globalState.getStyle('global', 'surah-latin-text-style')!.generateCSSForComposite()}; font-family: '${surahNameSettings().calligraphyFontFamily}' !important;`}
+			style={`opacity: ${surahNameSettings().showArabic} !important; font-size: ${surahNameSettings().size}rem !important; ${globalState.getStyle('global', 'surah-latin-text-style')!.generateCSSForComposite(globalState.getTimelineState.cursorPosition, fadeDuration())}; font-family: '${surahNameSettings().calligraphyFontFamily}' !important;`}
 		>
 			<NativeTextEffects
-				css={globalState.getStyle('global', 'surah-latin-text-style')!.generateCSSForComposite()}
+				css={globalState
+					.getStyle('global', 'surah-latin-text-style')!
+					.generateCSSForComposite(globalState.getTimelineState.cursorPosition, fadeDuration())}
 			>
 				{currentSurah().toString().padStart(3, '0')}
 			</NativeTextEffects>

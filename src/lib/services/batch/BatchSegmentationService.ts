@@ -1,7 +1,5 @@
 import type { Batch, BatchProjectItem, BatchSegmentationReviewCounts } from '$lib/classes';
 import type { Project } from '$lib/classes/Project';
-import type { SubtitleTrack } from '$lib/classes/Track.svelte';
-import { TrackType } from '$lib/classes/enums';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { exists } from '@tauri-apps/plugin-fs';
 import { invoke } from '@tauri-apps/api/core';
@@ -129,7 +127,7 @@ export async function inspectBatchSegmentationEligibility(
 		}
 		try {
 			const project = await ProjectService.load(item.projectId);
-			const subtitleTrack = project.content.timeline.getFirstTrack(TrackType.Subtitle);
+			const subtitleTrack = project.content.timeline.getRecitationTrack();
 			const hasExistingSubtitles = subtitleTrack.clips.some(
 				(clip) => clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle'
 			);
@@ -174,9 +172,7 @@ export async function reconcileBatchSegmentations(batch: Batch): Promise<boolean
 	)) {
 		try {
 			const project = await ProjectService.load(item.projectId);
-			const subtitleTrack = project.content.timeline.getFirstTrack(
-				TrackType.Subtitle
-			) as SubtitleTrack;
+			const subtitleTrack = project.content.timeline.getRecitationTrack();
 			const subtitleCount = subtitleTrack.clips.filter(
 				(clip) => clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle'
 			).length;

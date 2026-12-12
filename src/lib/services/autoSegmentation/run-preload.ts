@@ -7,7 +7,7 @@ import {
 	getAutoSegmentationAudioDurationS
 } from './audio';
 import { padSegmentBoundaries } from './padding';
-import { beginAudioNormalizationIfNeeded } from './audio-normalize.svelte';
+import { normalizeAudioForProject } from './audio-normalize.svelte';
 import ModalManager from '$lib/components/modals/ModalManager';
 import { globalState } from '$lib/runes/main.svelte';
 import type { AutoSegmentationOptions, AutoSegmentationResult } from './types';
@@ -77,16 +77,16 @@ async function applyPreloadSegmentsToProjectCore(
 	const extendBeforeSilenceMs: number = options.extendBeforeSilenceMs ?? 0;
 	const timeOffsetMs: number = options.timeOffsetMs ?? 0;
 
-	const audioInfo = getAutoSegmentationAudioInfo();
-	const audioClips = getAutoSegmentationAudioClips();
+	const audioInfo = getAutoSegmentationAudioInfo(project);
+	const audioClips = getAutoSegmentationAudioClips(project);
 	if (!audioInfo || audioClips.length === 0) {
 		return { status: 'failed', message: 'No audio clip found in the project.' };
 	}
 
 	// Re-timing audio en parallèle (point d'attente : apply).
-	beginAudioNormalizationIfNeeded();
+	const audioNormalizationPromise = normalizeAudioForProject(project);
 
-	const subtitleTrack = globalState.getSubtitleTrack;
+	const subtitleTrack = project.content.timeline.getRecitationTrack();
 	if (subtitleTrack.clips.length > 0) {
 		const confirmOverwrite: boolean = await ModalManager.confirmModal(
 			'There are already subtitles in this project. This process will override them. Continue?',
@@ -103,7 +103,7 @@ async function applyPreloadSegmentsToProjectCore(
 			parsed.response.segments ?? [],
 			options.padLeftMs ?? 0,
 			options.padRightMs ?? 0,
-			getAutoSegmentationAudioDurationS() || undefined
+			getAutoSegmentationAudioDurationS(project) || undefined
 		);
 		return await applySegmentationResponseToProject({
 			response: parsed.response,
@@ -120,7 +120,8 @@ async function applyPreloadSegmentsToProjectCore(
 			modelName: null,
 			device: null,
 			project,
-			isCurrent
+			isCurrent,
+			audioNormalizationPromise
 		});
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);

@@ -9,6 +9,7 @@
 
 	let { customImage, clipId }: { customImage: Category; clipId: number } = $props();
 
+	const fade = $derived(Number(globalState.getStyleValue('global', 'fade-duration')));
 	let customImageSettings = $derived(() => {
 		const time = globalState.getTimelineState.cursorPosition;
 		return {
@@ -20,9 +21,9 @@
 			opacity: () =>
 				getTimedOverlayOpacity({
 					alwaysShow: Boolean(customImage.getStyle('always-show')?.getValueAt(time)),
-					maxOpacity: Number(customImage.getStyle('opacity')?.getValueAt(time) ?? 1),
+					maxOpacity: Number(customImage.getStyle('opacity')?.getValueAt(time, fade) ?? 1),
 					currentTime: globalState.getTimelineState.cursorPosition,
-					fadeDuration: globalState.getStyleValue('global', 'fade-duration') as number,
+					fadeDuration: fade,
 					ranges: getTimedOverlayRangesFromStyles(customImage.styles),
 					startTime: customImage.getStyle('time-appearance')?.getValueAt(time) as number,
 					endTime: customImage.getStyle('time-disappearance')?.getValueAt(time) as number
@@ -65,7 +66,9 @@
 			: '-z-1')}
 	data-clip-id={clipId}
 	data-overlay-max-opacity={Number(
-		customImage.getStyle('opacity')?.getValueAt(globalState.getTimelineState.cursorPosition) ?? 1
+		customImage
+			.getStyle('opacity')
+			?.getValueAt(globalState.getTimelineState.cursorPosition, fade) ?? 1
 	)}
 	style={`transform: translateY(${customImageSettings().verticalPosition}px) translateX(${customImageSettings().horizontalPosition}px) scale(${customImageSettings().scale}); opacity: ${customImageSettings().opacity()}; `}
 >

@@ -13,8 +13,9 @@ import { getTimedOverlayRangesFromStyles } from './TimedOverlayRanges';
  * @returns {CustomClip[]} Clips personnalisés du projet.
  */
 export function getCustomStyleClips(projectContent: ProjectContent): CustomClip[] {
-	if (!projectContent.timeline.doesTrackExist(TrackType.CustomClip)) return [];
-	return projectContent.timeline.getFirstTrack(TrackType.CustomClip).clips as CustomClip[];
+	return projectContent.timeline.tracks
+		.filter((track) => track.type === TrackType.CustomClip)
+		.flatMap((track) => track.clips as CustomClip[]);
 }
 
 /**
@@ -131,7 +132,7 @@ export function importCustomStyleClips(
 	if (!projectContent.timeline.doesTrackExist(TrackType.CustomClip)) {
 		projectContent.timeline.addTrack(new CustomTextTrack());
 	}
-	const track = projectContent.timeline.getFirstTrack(TrackType.CustomClip);
+	const track = projectContent.timeline.getTrack(TrackType.CustomClip);
 	for (const rawClip of rawClips) {
 		const clipData = JSON.parse(JSON.stringify(rawClip)) as Record<string, unknown>;
 		clipData.id = Utilities.randomId();

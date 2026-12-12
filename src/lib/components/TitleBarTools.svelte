@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ProjectService } from '$lib/services/ProjectService';
 	import { withSelectedFile } from '$lib/platform/files';
 	import { slide } from 'svelte/transition';
 	import { open } from '@tauri-apps/plugin-dialog';
@@ -122,9 +123,9 @@
 			);
 
 			const { history } = getProjectSession(project);
-			const revision = history.revision;
+			const valid = history.checkpoint();
 			const styles = await project.content.videoStyle.prepareStylesForEdition(edition);
-			if (project !== globalState.currentProject || history.revision !== revision) return;
+			if (project !== globalState.currentProject || !valid()) return;
 			history.track(get(LL).tools.importSrtTranslation(), () => {
 				projectTranslation.addedTranslationEditions.push(edition);
 				for (const match of matches) {
@@ -135,9 +136,9 @@
 				}
 
 				if (styles) project.content.videoStyle.styles.push(styles);
-				project.detail.updatePercentageTranslated(edition);
+				project.content.projectTranslation.updateProjectPercentage(project, edition);
 			});
-			await project.save();
+			await ProjectService.saveAndIndex(project);
 			if (project !== globalState.currentProject) return;
 
 			globalState.updateVideoPreviewUI();
@@ -225,7 +226,7 @@
 					{/each}
 				</div>
 			</div>
-			<!-- svelte-ignore node_invalid_placement_ssr -->
+
 			<button
 				class="w-full text-start px-4 py-2 text-sm text-secondary transition-colors flex items-center gap-3"
 				onclick={(event) => {
@@ -264,7 +265,7 @@
 					{/each}
 				</div>
 			</details>
-			<!-- svelte-ignore node_invalid_placement_ssr -->
+
 			<button
 				class="w-full text-start px-4 py-2 text-sm text-secondary transition-colors flex items-center gap-3"
 				onclick={(event) => {
@@ -277,7 +278,7 @@
 				<span class="material-icons text-lg text-accent">subtitles</span>
 				{$LL.tools.importSrtTranslation()}
 			</button>
-			<!-- svelte-ignore node_invalid_placement_ssr -->
+
 			<button
 				class="w-full text-start px-4 py-2 text-sm text-secondary transition-colors flex items-center gap-3"
 				onclick={(event) => {
@@ -288,7 +289,7 @@
 				<span class="material-icons text-lg text-accent">repeat</span>
 				{$LL.editor.hifzRepetition()}
 			</button>
-			<!-- svelte-ignore node_invalid_placement_ssr -->
+
 			<button
 				class="w-full text-start px-4 py-2 text-sm text-secondary transition-colors flex items-center gap-3"
 				onclick={(event) => {
@@ -299,7 +300,7 @@
 				<span class="material-icons text-lg text-accent">content_cut</span>
 				{$LL.editor.assetTrimmer()}
 			</button>
-			<!-- svelte-ignore node_invalid_placement_ssr -->
+
 			<button
 				class="w-full text-start px-4 py-2 text-sm text-secondary transition-colors flex items-center gap-3"
 				onclick={(event) => {
@@ -310,7 +311,7 @@
 				<span class="material-icons text-lg text-accent">speed</span>
 				{mediaSpeedLabel}
 			</button>
-			<!-- svelte-ignore node_invalid_placement_ssr -->
+
 			<button
 				class="w-full text-start px-4 py-2 text-sm text-secondary transition-colors flex items-center gap-3"
 				onclick={(event) => {
@@ -321,7 +322,7 @@
 				<span class="material-icons text-lg text-accent">spatial_audio</span>
 				{audioEffectsLabel}
 			</button>
-			<!-- svelte-ignore node_invalid_placement_ssr -->
+
 			<button
 				class="w-full text-start px-4 py-2 text-sm text-secondary transition-colors flex items-center gap-3"
 				onclick={(event) => {
@@ -332,7 +333,7 @@
 				<span class="material-icons text-lg text-accent">equalizer</span>
 				{Reflect.get($LL.tools, 'normalizeAudio')()}
 			</button>
-			<!-- svelte-ignore node_invalid_placement_ssr -->
+
 			<button
 				class="w-full text-start px-4 py-2 text-sm text-secondary transition-colors flex items-center gap-3"
 				onclick={(event) => {
@@ -344,7 +345,6 @@
 				{$LL.tools.selectAyahRange()}
 			</button>
 
-			<!-- svelte-ignore node_invalid_placement_ssr -->
 			<button
 				class="w-full text-start px-4 py-2 text-sm text-secondary transition-colors flex items-center gap-3"
 				onclick={(event) => {
@@ -355,7 +355,7 @@
 				<span class="material-icons text-lg text-accent">graphic_eq</span>
 				{$LL.editor.regenerateWaveforms()}
 			</button>
-			<!-- svelte-ignore node_invalid_placement_ssr -->
+
 			<button
 				class="w-full text-start px-4 py-2 text-sm text-red-300 transition-colors flex items-center gap-3"
 				onclick={(event) => {

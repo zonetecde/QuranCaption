@@ -1,3 +1,4 @@
+import { projectTask } from './providers/projectTask';
 import { join } from '@tauri-apps/api/path';
 import { exists } from '@tauri-apps/plugin-fs';
 import { get } from 'svelte/store';
@@ -104,8 +105,9 @@ export async function prependRecitationIntro(options: {
 	) {
 		throw new Error(copy.invalidSettings());
 	}
-	const audioTrack = project.content.timeline.getFirstTrack(TrackType.Audio);
-	const subtitleTrack = project.content.timeline.getFirstTrack(TrackType.Subtitle);
+	const valid = projectTask(project);
+	const audioTrack = project.content.timeline.getTrack(TrackType.Audio);
+	const subtitleTrack = project.content.timeline.getRecitationTrack();
 	const folder = await ProjectService.getAssetFolderForProject(project.detail.id);
 	const prepared: { asset: Asset; formula: IntroFormula }[] = [];
 	for (const formula of formulas) {
@@ -127,7 +129,7 @@ export async function prependRecitationIntro(options: {
 			throw new Error(copy.downloadError());
 		prepared.push({ asset, formula });
 	}
-	if (globalState.currentProject !== project) throw new Error(copy.projectChanged());
+	if (!valid()) throw new Error(copy.projectChanged());
 	let startTime = paddingStartMs;
 	const intro = prepared.map(({ asset, formula }) => {
 		const endTime = startTime + Math.round(asset.duration.ms);
@@ -192,7 +194,7 @@ export async function prependRecitationIntro(options: {
 			...intro.map((entry) => entry.subtitle),
 			...(paddingEndMs > 0 ? [new SilenceClip(startTime, offsetMs - 1)] : [])
 		);
-		project.detail.updateVideoDetailAttributes();
+		project.detail.updateVideoDetailAttributes(project.content.timeline);
 		refreshSegmentationContextFromTrack(true, project);
 		project.projectEditorState.videoPreview.isPlaying = false;
 		project.projectEditorState.timeline.cursorPosition = paddingStartMs;

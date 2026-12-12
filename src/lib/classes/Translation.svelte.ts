@@ -135,7 +135,7 @@ const VERSE_NUMBER_NUMERAL_SYSTEMS: Record<string, string> = {
 const CJK_TEXT_REGEX = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 const WORD_TEXT_REGEX = /[\p{L}\p{N}]/u;
 const PUNCTUATION_ONLY_TEXT_REGEX = /^[^\p{L}\p{N}\s]+$/u;
-const OPENING_PUNCTUATION_ONLY_TEXT_REGEX = /^[「『“‘（(\[【《〈]+$/u;
+const OPENING_PUNCTUATION_ONLY_TEXT_REGEX = /^[「『“‘（([【《〈]+$/u;
 
 /**
  * Convertit les chiffres occidentaux d'un nombre vers le système demandé.
@@ -688,7 +688,8 @@ export class Translation extends SerializableBase {
 	updateStatus(status: TranslationStatus, edition: Edition) {
 		this.status = status;
 
-		globalState.currentProject!.detail.updatePercentageTranslated(edition);
+		const project = globalState.currentProject!;
+		project.content.projectTranslation.updateProjectPercentage(project, edition);
 	}
 }
 

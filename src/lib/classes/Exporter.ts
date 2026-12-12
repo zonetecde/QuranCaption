@@ -1,9 +1,10 @@
+import { renderTrack } from '$lib/core/tracks';
 import { isPermissionGranted, requestPermission } from '@tauri-apps/plugin-notification';
 import { isAndroid } from '$lib/platform/capabilities';
 import { invoke } from '@tauri-apps/api/core';
 import { globalState } from '$lib/runes/main.svelte';
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { getCurrentWindow } from '@tauri-apps/api/window';
+import { getCurrentWindow, type BackgroundThrottlingPolicy } from '@tauri-apps/api/window';
 import { AssetClip, PredefinedSubtitleClip, SubtitleClip } from './Clip.svelte';
 import SubtitleFileContentGenerator from './misc/SubtitleFileContentGenerator';
 import { Quran } from './Quran';
@@ -18,7 +19,6 @@ import ExportFileService from '$lib/services/ExportFileService';
 import RiwayahProvider, { isNonHafsRiwayah } from '$lib/services/RiwayahProvider';
 import MinimalQuranProvider from '$lib/services/MinimalQuranProvider';
 import IndopakQuranProvider from '$lib/services/IndopakQuranProvider';
-import type { BackgroundThrottlingPolicy } from '@tauri-apps/api/window';
 import Exportation, { ExportKind, ExportState } from './Exportation.svelte';
 import type { Project } from './Project';
 import { encodeProject } from '$lib/editor/projectFile';
@@ -72,6 +72,7 @@ const RANDOM_BACKGROUND_EXTENSIONS = new Set([
 export type RandomBackgroundDirectoryEntry = Pick<DirEntry, 'name' | 'isFile' | 'isDirectory'>;
 
 export type RandomBackgroundPreparationOptions = {
+	videoTrackId?: number;
 	readDirectory?: (folder: string) => Promise<readonly RandomBackgroundDirectoryEntry[]>;
 	randomValue?: number;
 	joinPath?: (folder: string, fileName: string) => Promise<string>;
@@ -136,7 +137,7 @@ export function createRandomBackgroundClip(
  * Ajoute un arrière-plan aléatoire au clone destiné à l'export, sans modifier le projet source.
  * @param {Project} project Clone du projet à préparer.
  * @param {string} folder Dossier global contenant la pool de médias.
- * @param {RandomBackgroundPreparationOptions} options Dépendances optionnelles pour les tests.
+ * @param {RandomBackgroundPreparationOptions} options Piste cible et accès au dossier.
  * @returns {Promise<void>} Promesse résolue même si la pool ne peut pas être utilisée.
  */
 export async function prepareRandomBackgroundProject(
@@ -147,11 +148,13 @@ export async function prepareRandomBackgroundProject(
 	const exportState = project.projectEditorState.export;
 	if (!exportState.addRandomBackground || exportState.exportWithoutBackground) return;
 
-	const videoTrack = project.content.timeline.getFirstTrack(TrackType.Video);
-	if (videoTrack.clips.length > 0) return;
-
 	const folderPath = folder.trim();
 	if (!folderPath) return;
+
+	const { timeline } = project.content;
+	if (renderTrack(timeline.tracks, TrackType.Video).clips.length) return;
+	const videoTrack = timeline.getTrack(TrackType.Video, options.videoTrackId);
+	const audioDurationMs = renderTrack(timeline.tracks, TrackType.Audio).getDuration().ms;
 
 	let entries: readonly RandomBackgroundDirectoryEntry[];
 	try {
@@ -179,9 +182,6 @@ export async function prepareRandomBackgroundProject(
 			if (!asset.exists || asset.hasDurationLoadError()) return;
 		}
 
-		const audioDurationMs = project.content.timeline
-			.getFirstTrack(TrackType.Audio)
-			.getDuration().ms;
 		videoTrack.clips = [createRandomBackgroundClip(asset.id, asset.type, audioDurationMs)];
 	} catch {
 		// Une pool indisponible ou un média illisible ne doit pas bloquer l'export.
@@ -459,7 +459,7 @@ export default class Exporter {
 	static async exportSubtitles() {
 		const project = globalState.currentProject!.clone();
 		const { videoStyle, timeline, projectTranslation } = project.content;
-		const clips = timeline.getFirstTrack(TrackType.Subtitle).clips;
+		const clips = timeline.getRecitationTrack().clips;
 		const es = { ...globalState.settings!.subtitleExportSettings };
 		const projectTargets = new Set([
 			'arabic',
@@ -638,7 +638,7 @@ export default class Exporter {
 	 */
 	static generateSubtitlesJson(projectData: Project): { content: string; segmentCount: number } {
 		const segments = projectData.content.timeline
-			.getFirstTrack(TrackType.Subtitle)
+			.getRecitationTrack()
 			.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip)
 			.map((clip, index) => {
 				const alignmentBaseTimeS = clip.alignmentMetadata?.timeFrom ?? clip.startTime / 1000;
@@ -840,7 +840,7 @@ export default class Exporter {
 		formatOverride: string | null = null
 	): Promise<{ content: string; chapterCount: number; exportStart: number; exportEnd: number }> {
 		const exportSettings = project.projectEditorState.export;
-		const subtitleTrack = project.content.timeline.getFirstTrack(TrackType.Subtitle);
+		const subtitleTrack = project.content.timeline.getRecitationTrack();
 		const subtitlesClips = subtitleTrack.clips.filter(
 			(clip): clip is SubtitleClip => clip instanceof SubtitleClip
 		);
@@ -1090,8 +1090,7 @@ export default class Exporter {
 				? 'webm'
 				: 'mov'
 			: 'mp4';
-		const exportFileName =
-			globalState.currentProject!.detail.generateExportFileName() + '.' + videoExtension;
+		const exportFileName = globalState.generateExportFileName() + '.' + videoExtension;
 		const exportFilePath = await ExportService.constrainFilePathLength(
 			await join(await ExportService.getExportFolder(), exportFileName)
 		);
@@ -1160,7 +1159,7 @@ export default class Exporter {
 			project.projectEditorState.export.videoStartTime = range.startTime;
 			project.projectEditorState.export.videoEndTime = range.endTime;
 			const subtitleClips = project.content.timeline
-				.getFirstTrack(TrackType.Subtitle)
+				.getRecitationTrack()
 				.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip);
 			const baseFileName = project.detail.generateExportFileName(
 				project.projectEditorState.export,
@@ -1204,7 +1203,7 @@ export default class Exporter {
 		const [videoStartTime, videoEndTime] = resolveProjectVideoExportRange(
 			exportSettings.videoStartTime,
 			exportSettings.videoEndTime,
-			project.content.timeline.getFirstTrack(TrackType.Audio).getDuration().ms
+			renderTrack(project.content.timeline.tracks, TrackType.Audio).getDuration().ms
 		);
 		exportSettings.videoStartTime = videoStartTime;
 		exportSettings.videoEndTime = videoEndTime;

@@ -1,3 +1,4 @@
+import { projectTask } from '$lib/services/providers/projectTask';
 import { invoke } from '@tauri-apps/api/core';
 import { AssetType, SourceType, TrackType } from './enums.js';
 import { SerializableBase } from './misc/SerializableBase.js';
@@ -7,10 +8,11 @@ import { exists } from '@tauri-apps/plugin-fs';
 import { globalState } from '$lib/runes/main.svelte.js';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
-import { AssetClip, Duration } from './index.js';
+import { AssetClip } from './Clip.svelte';
+import { Duration } from './Duration';
 import ModalManager from '$lib/components/modals/ModalManager.js';
 import { WaveformService } from '$lib/services/WaveformService.svelte.js';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager.js';
+import { getProjectSession } from '$lib/editor/projectSession';
 import type { UnknownRecord } from '$lib/types/common.js';
 import type { Project } from './Project.js';
 import type { AssetTrack } from './Track.svelte.js';
@@ -100,117 +102,125 @@ export class Asset extends SerializableBase {
 		skipDimensionPrompt = false,
 		startTime?: number
 	) {
-		let imageAsFullBackground = true;
-		if (
-			startTime === undefined &&
-			asVideo &&
-			this.type === AssetType.Image &&
-			globalState.getVideoTrack.clips.length === 0
-		) {
-			const message = Reflect.get(
-				get(LL).editor,
-				'setImageAsFullBackgroundConfirm'
-			) as () => string;
-			imageAsFullBackground = await ModalManager.confirmModal(message(), true);
-		}
+		const project = globalState.currentProject;
+		if (!project) return;
+		await Asset.addToEditorTimeline(
+			project,
+			[{ asset: this, asVideo, asAudio }],
+			skipDimensionPrompt,
+			startTime
+		);
+	}
 
-		let wasAddedToVideo = false;
+	/**
+	 * Prépare les confirmations avant une seule commande d'insertion. La position
+	 * au curseur concerne un seul média, une sélection s'ajoute à la suite.
+	 * @param {Project} project Projet affiché lors de la demande.
+	 * @param {Array<{asset:Asset,asVideo:boolean,asAudio:boolean}>} items Flux prêts à insérer.
+	 * @param {boolean} [skipDimensionPrompt] Adapter automatiquement les dimensions.
+	 * @param {number} [startTime] Position au curseur en millisecondes.
+	 * @returns {Promise<void>} Fin de l'insertion ou abandon si la sélection est périmée.
+	 */
+	static async addToEditorTimeline(
+		project: Project,
+		items: { asset: Asset; asVideo: boolean; asAudio: boolean }[],
+		skipDimensionPrompt = false,
+		startTime?: number
+	): Promise<void> {
+		if (!items.length || project !== globalState.currentProject) return;
+		const valid = projectTask(project);
+		if (!valid()) return;
+		const { timeline } = project.content;
+		const firstVideo = items.find((item) => item.asVideo)?.asset;
+		const videoTrack = firstVideo ? (timeline.getTrack(TrackType.Video) as AssetTrack) : undefined;
+		const audioTrack = items.some((item) => item.asAudio)
+			? (timeline.getTrack(TrackType.Audio) as AssetTrack)
+			: undefined;
+		let imageAsFullBackground = true;
+		const { asset } = items[0];
+		const endTime =
+			(startTime ?? 0) +
+			(asset.type === AssetType.Image ? DEFAULT_IMAGE_CLIP_DURATION_MS : asset.duration.ms);
 		if (startTime !== undefined) {
-			const tracks: AssetTrack[] = [];
-			if (asVideo) tracks.push(globalState.getVideoTrack);
-			if (asAudio) tracks.push(globalState.getAudioTrack);
-			const duration =
-				this.type === AssetType.Image ? DEFAULT_IMAGE_CLIP_DURATION_MS : this.duration.ms;
-			const endTime = startTime + duration;
 			if (
-				tracks.some(
+				items.length !== 1 ||
+				[audioTrack, videoTrack].some(
 					(track) =>
-						track.getClipsInRange(startTime, endTime).length > 0 ||
-						track.clips.some((clip) => clip instanceof AssetClip && clip.loopUntilAudioEnd)
+						track &&
+						(track.getClipsInRange(startTime, endTime).length ||
+							track.clips.some((clip) => clip instanceof AssetClip && clip.loopUntilAudioEnd))
 				)
 			) {
 				const message = Reflect.get(get(LL).editor, 'cannotAddAssetAtCursor') as () => string;
 				ModalManager.errorModal(get(LL).editor.clipAdditionError(), message());
 				return;
 			}
-			ProjectHistoryManager.track('add asset at cursor', () => {
-				for (const track of tracks) {
-					track.clips.push(new AssetClip(startTime, endTime, this.id));
-					track.clips.sort((left, right) => left.startTime - right.startTime);
-				}
-			});
-			globalState.updateVideoPreviewUI();
-			wasAddedToVideo = asVideo;
-		} else {
-			ProjectHistoryManager.track('append media', () => {
-				if (asVideo)
-					wasAddedToVideo = globalState.getVideoTrack.addAsset(this, imageAsFullBackground);
-				if (asAudio) globalState.getAudioTrack.addAsset(this);
-			});
+		} else if (firstVideo?.type === AssetType.Image && videoTrack?.clips.length === 0) {
+			const message = Reflect.get(
+				get(LL).editor,
+				'setImageAsFullBackgroundConfirm'
+			) as () => string;
+			imageAsFullBackground = await ModalManager.confirmModal(message(), true);
+			if (!valid()) return;
 		}
 
-		if (asVideo && wasAddedToVideo && this.type === AssetType.Video) {
-			// Demande à l'utilisateur s'il veut que le format de les dimensions de la vidéo soient appliquées au projet
-			// Récupère les dimensions de la vidéo
-			const assetDimensions = (await invoke('get_video_dimensions', {
-				filePath: this.filePath
-			})) as {
-				width: number;
-				height: number;
-			};
-			// Si les dimensions sont invalides, on ne fait rien
-			if (assetDimensions.width <= 0 || assetDimensions.height <= 0) {
-				return;
+		let dimensions: { width: number; height: number } | undefined;
+		let prompted = false;
+		if (
+			videoTrack &&
+			(skipDimensionPrompt || !project.projectEditorState.hasAnsweredVideoDimensionPrompt) &&
+			!videoTrack.clips.some((clip) => clip instanceof AssetClip && clip.loopUntilAudioEnd)
+		) {
+			for (const item of items) {
+				if (!item.asVideo || item.asset.type !== AssetType.Video) continue;
+				const size = await invoke<{ width: number; height: number }>('get_video_dimensions', {
+					filePath: item.asset.filePath
+				});
+				if (!valid()) return;
+				if (!size || size.width <= 0 || size.height <= 0) continue;
+				const current = globalState.getStyle('global', 'video-dimension').value as {
+					width: number;
+					height: number;
+				};
+				if (current.width === size.width && current.height === size.height) continue;
+				prompted = !skipDimensionPrompt;
+				if (
+					skipDimensionPrompt ||
+					(await ModalManager.confirmModal(
+						get(LL).editor.setDimensionsMatchVideo({
+							width: String(size.width),
+							height: String(size.height)
+						}),
+						true
+					))
+				)
+					dimensions = size;
+				break;
 			}
-			// Si les dimensions sont déjà les mêmes, on ne fait rien non plus
-			const currentProjectDimensions = globalState.getStyle('global', 'video-dimension').value as {
-				width: number;
-				height: number;
-			};
-			if (
-				assetDimensions.width === currentProjectDimensions.width &&
-				assetDimensions.height === currentProjectDimensions.height
-			) {
-				return;
-			}
-
-			if (skipDimensionPrompt) {
-				// Applique automatiquement les dimensions sans demander confirmation
-				if (assetDimensions.width > 0 && assetDimensions.height > 0) {
-					globalState.getStyle('global', 'video-dimension').value = {
-						width: assetDimensions.width,
-						height: assetDimensions.height
-					};
-				}
-				return;
-			}
-			if (globalState.currentProject!.projectEditorState.hasAnsweredVideoDimensionPrompt) {
-				return;
-			}
-
-			// Demande confirmation à l'utilisateur
-			const confirm = await ModalManager.confirmModal(
-				get(LL).editor.setDimensionsMatchVideo({
-					width: String(assetDimensions.width),
-					height: String(assetDimensions.height)
-				}),
-				true
-			);
-
-			ProjectHistoryManager.track(
-				confirm ? 'set video dimensions from asset' : 'dismiss video dimensions prompt',
-				() => {
-					globalState.currentProject!.projectEditorState.hasAnsweredVideoDimensionPrompt = true;
-					if (!confirm) return;
-					if (assetDimensions.width > 0 && assetDimensions.height > 0) {
-						globalState.getStyle('global', 'video-dimension').value = {
-							width: assetDimensions.width,
-							height: assetDimensions.height
-						};
-					}
-				}
-			);
 		}
+		if (!valid()) return;
+		const { history } = getProjectSession(project);
+		history.track(startTime === undefined ? 'append media' : 'add asset at cursor', () => {
+			if (startTime !== undefined) {
+				for (const track of [videoTrack, audioTrack]) {
+					if (!track) continue;
+					track.clips.push(new AssetClip(startTime, endTime, asset.id));
+					track.clips.sort((a, b) => a.startTime - b.startTime);
+				}
+			} else {
+				for (const item of items) {
+					if (item.asVideo) videoTrack!.addAsset(item.asset, imageAsFullBackground);
+					if (item.asAudio) audioTrack!.addAsset(item.asset);
+				}
+			}
+			if (prompted) project.projectEditorState.hasAnsweredVideoDimensionPrompt = true;
+			if (dimensions)
+				globalState.getStyle('global', 'video-dimension').value = {
+					width: dimensions.width,
+					height: dimensions.height
+				};
+		});
+		if (startTime !== undefined) globalState.updateVideoPreviewUI();
 	}
 
 	/**
@@ -222,13 +232,13 @@ export class Asset extends SerializableBase {
 	 */
 	async addToProjectTimeline(project: Project, asVideo: boolean, asAudio: boolean): Promise<void> {
 		const timeline = project.content.timeline;
-		const videoTrack = timeline.getFirstTrack(TrackType.Video) as AssetTrack;
-		const audioTrack = timeline.getFirstTrack(TrackType.Audio) as AssetTrack;
-		if (asVideo && videoTrack.addAssetHeadless(this) !== 'added') {
+		const videoTrack = asVideo ? (timeline.getTrack(TrackType.Video) as AssetTrack) : undefined;
+		const audioTrack = asAudio ? (timeline.getTrack(TrackType.Audio) as AssetTrack) : undefined;
+		if (videoTrack && videoTrack.addAssetHeadless(this) !== 'added') {
 			const message = Reflect.get(get(LL).batch, 'errorVideoTrack') as () => string;
 			throw new Error(message());
 		}
-		if (asAudio && audioTrack.addAssetHeadless(this) !== 'added') {
+		if (audioTrack && audioTrack.addAssetHeadless(this) !== 'added') {
 			const message = Reflect.get(get(LL).batch, 'errorAudioTrack') as () => string;
 			throw new Error(message());
 		}

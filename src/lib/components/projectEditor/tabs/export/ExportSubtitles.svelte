@@ -217,7 +217,7 @@
 					<input
 						type="text"
 						class="input w-full"
-						placeholder={globalState.currentProject?.detail.generateExportFileName()}
+						placeholder={globalState.generateExportFileName()}
 						bind:value={globalState.settings!.subtitleExportSettings.customFileName}
 						onchange={() => void Settings.save()}
 					/>

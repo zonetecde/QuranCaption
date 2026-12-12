@@ -22,7 +22,7 @@ describe('auto-segmentation audio lanes', () => {
 		]);
 		const project = {
 			content: {
-				timeline: { getFirstTrack: () => ({ clips }) },
+				timeline: { getMediaTrack: () => ({ clips }) },
 				getAssetById: (assetId: number) => assets.get(assetId)
 			}
 		} as unknown as Project;
@@ -60,7 +60,7 @@ describe('auto-segmentation audio lanes', () => {
 		]);
 		const project = {
 			content: {
-				timeline: { getFirstTrack: () => ({ clips }) },
+				timeline: { getMediaTrack: () => ({ clips }) },
 				getAssetById: (assetId: number) => assets.get(assetId)
 			}
 		} as unknown as Project;

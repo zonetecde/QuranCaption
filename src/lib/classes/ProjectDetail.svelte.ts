@@ -1,14 +1,14 @@
 import { SerializableBase } from './misc/SerializableBase';
 
-import { globalState } from '$lib/runes/main.svelte';
-import { Edition, Utilities } from '.';
-import { Duration } from './index.js';
+import type { Timeline } from './Timeline.svelte';
+import { TrackType } from './enums';
+import { Utilities } from './misc/Utilities';
+import { Duration } from './Duration';
 import { VerseRange } from './VerseRange.svelte';
 import { Status } from './Status';
-import type { ClipWithTranslation, SubtitleClip } from './Clip.svelte';
+import type { SubtitleClip } from './Clip.svelte';
 import type { ExportState } from './ProjectEditorState.svelte';
 import type { AssetTrack, SubtitleTrack } from './Track.svelte';
-import { VerseTranslation } from './Translation.svelte';
 import { Quran } from './Quran';
 import {
 	DEFAULT_PROJECT_TYPE,
@@ -86,13 +86,14 @@ export class ProjectDetail extends SerializableBase {
 
 	/**
 	 * Met à jour le pourcentage de sous-titres captionnés par rapport
-	 * à la durée total de la vidéo du projet
+	 * à la durée totale de la vidéo du projet.
+	 * @param {Timeline} timeline Montage propriétaire du résumé.
+	 * @returns {void}
 	 */
-	public updateVideoDetailAttributes(): void {
-		if (globalState.currentProject?.detail !== this) return;
+	public updateVideoDetailAttributes(timeline: Timeline): void {
 		this.updateVideoDetailAttributesForTracks(
-			globalState.getAudioTrack,
-			globalState.getSubtitleTrack
+			timeline.getMediaTrack(TrackType.Audio),
+			timeline.getRecitationTrack()
 		);
 	}
 
@@ -146,35 +147,6 @@ export class ProjectDetail extends SerializableBase {
 		}).surah;
 	}
 
-	/**
-	 * Met à jour le pourcentage de complétion des traductions du projet pour
-	 * une édition donnée
-	 * @param edition L'édition à mettre à jour
-	 */
-	updatePercentageTranslated(edition: Edition) {
-		// Calcul le nbre de traduction complété/nbre de traduction total
-		let total: number = 0;
-		let completed: number = 0;
-
-		for (const subtitle of globalState.getSubtitleTrack.clips) {
-			if (subtitle.type === 'Subtitle' || subtitle.type === 'Pre-defined Subtitle') {
-				const translations = (subtitle as ClipWithTranslation).translations;
-				if (translations && translations[edition.name]) {
-					// Si la traduction existe, on l'ajoute au pourcentage
-					if (!(translations[edition.name] instanceof VerseTranslation)) continue;
-
-					if (translations[edition.name].isStatusComplete()) {
-						completed++;
-					}
-
-					total++;
-				}
-			}
-		}
-
-		this.translations[edition.author] = Math.floor(total > 0 ? (completed / total) * 100 : 0);
-	}
-
 	matchSearchQuery(searchQuery: string): boolean {
 		const normalizedProjectInfo = `${this.name} ${this.reciter} ${this.projectType} ${this.verseRange.toString()}`;
 		return this.normalize(normalizedProjectInfo).includes(this.normalize(searchQuery));
@@ -187,16 +159,13 @@ export class ProjectDetail extends SerializableBase {
 	/**
 	 * Génère, en fonction des paramètres d'export actuels, le nom du fichier d'export.
 	 * @param {Pick<ExportState, 'customFileName' | 'videoStartTime' | 'videoEndTime'>} exportState Paramètres d'export à utiliser.
-	 * @param {SubtitleClip[] | undefined} subtitleClips Sous-titres du projet à utiliser pour calculer la plage.
+	 * @param {SubtitleClip[]} subtitleClips Sous-titres du projet à utiliser pour calculer la plage.
 	 * @param {string} [fileNameFormat] Modèle fixé à la soumission du lot.
 	 */
 	generateExportFileName(
-		exportState: Pick<
-			ExportState,
-			'customFileName' | 'videoStartTime' | 'videoEndTime'
-		> = globalState.getExportState,
-		subtitleClips?: SubtitleClip[],
-		fileNameFormat = globalState.settings?.defaultValuesSettings.exportFileNameFormat ?? ''
+		exportState: Pick<ExportState, 'customFileName' | 'videoStartTime' | 'videoEndTime'>,
+		subtitleClips: SubtitleClip[],
+		fileNameFormat = ''
 	): string {
 		// Si un nom de fichier personnalisé est défini, l'utiliser
 		const customFileName = exportState.customFileName.trim();
@@ -205,13 +174,11 @@ export class ProjectDetail extends SerializableBase {
 			return sanitized;
 		}
 
-		const verseRange = subtitleClips
-			? VerseRange.getVerseRangeFromClips(
-					subtitleClips,
-					exportState.videoStartTime,
-					exportState.videoEndTime
-				)
-			: VerseRange.getVerseRange(exportState.videoStartTime, exportState.videoEndTime);
+		const verseRange = VerseRange.getVerseRangeFromClips(
+			subtitleClips,
+			exportState.videoStartTime,
+			exportState.videoEndTime
+		);
 		const surahNumbers = verseRange.parts.map((part) => part.surah);
 		const values = {
 			project_name: this.name,
@@ -232,7 +199,7 @@ export class ProjectDetail extends SerializableBase {
 	}
 
 	static override fromJSON<T extends SerializableBase>(
-		this: any,
+		this: ThisParameterType<typeof SerializableBase.fromJSON>,
 		data: Record<string, unknown>
 	): T {
 		const detail = super.fromJSON.call(this, data) as T;

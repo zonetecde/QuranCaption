@@ -7,7 +7,8 @@ import {
 	loadCompositeStyleDefinitions,
 	loadCustomStyleCategoryDefinition,
 	loadStyleCategoryDefinitions,
-	type RawCategoryDefinition
+	type RawCategoryDefinition,
+	type RawStyleDefinition
 } from '$lib/services/StyleDefinitionCatalog';
 import { getTimedOverlayRangesFromStyles } from '$lib/services/TimedOverlayRanges';
 import { Category } from './Category.svelte.js';
@@ -16,26 +17,50 @@ import { StylesData } from './StylesData.svelte.js';
 import { getNonArabicSubtitleCategories } from './styleRuntime.js';
 import { ensureOverlayLayerOrder } from '$lib/services/OverlayLayerService';
 
+export type StyleSchema = {
+	globalDefaults: RawCategoryDefinition[];
+	subtitleDefaults: RawCategoryDefinition[];
+	customTextDefaults?: RawCategoryDefinition;
+	compositeDefaults: RawStyleDefinition[];
+};
+
 /** Maintient les styles persistés compatibles avec le schéma JSON courant. */
 export class VideoStyleSchemaService {
 	/**
+	 * Charge les définitions sans toucher aux données du projet.
+	 * @param {boolean} includeCustom Inclure le catalogue des clips personnalisés.
+	 * @returns {Promise<StyleSchema>} Catalogues prêts à fusionner.
+	 */
+	static async load(includeCustom = true): Promise<StyleSchema> {
+		const [globalDefaults, subtitleDefaults, customTextDefaults, compositeDefaults] =
+			await Promise.all([
+				loadStyleCategoryDefinitions('global'),
+				loadStyleCategoryDefinitions('subtitle'),
+				includeCustom ? loadCustomStyleCategoryDefinition('text') : undefined,
+				loadCompositeStyleDefinitions()
+			]);
+		return { globalDefaults, subtitleDefaults, customTextDefaults, compositeDefaults };
+	}
+
+	/**
 	 * Ajoute les styles manquants sans écraser les valeurs d'un projet existant.
+	 * @param {StyleSchema} schema Définitions chargées.
 	 * @param {StylesData[]} styles Collections de styles à migrer.
 	 * @param {ProjectContent | undefined} projectContent Contenu dont les styles personnalisés doivent être migrés.
-	 * @returns {Promise<boolean>} `true` lorsqu'au moins une donnée a changé.
+	 * @returns {boolean} `true` lorsqu'au moins une donnée a changé.
 	 */
-	static async ensureUpToDate(
+	static ensureUpToDate(
+		schema: StyleSchema,
 		styles: StylesData[],
 		projectContent?: ProjectContent
-	): Promise<boolean> {
+	): boolean {
+		const { globalDefaults, subtitleDefaults, customTextDefaults, compositeDefaults } = schema;
 		let hasChanges = false;
 		const arabicStyles = styles.find((stylesData) => stylesData.target === 'arabic');
 		const hadRiwayah = Boolean(arabicStyles?.findStyle('riwayah'));
 		const legacyMushaf = arabicStyles?.findStyle('mushaf-style')?.value;
 
-		const globalDefaults = await loadStyleCategoryDefinitions('global');
 		hasChanges = this.mergeMissingStylesForTarget(styles, 'global', globalDefaults) || hasChanges;
-		const subtitleDefaults = await loadStyleCategoryDefinitions('subtitle');
 		for (const stylesData of styles) {
 			if (stylesData.target === 'global') continue;
 			const defaults =
@@ -53,13 +78,9 @@ export class VideoStyleSchemaService {
 			hasChanges = true;
 		}
 
-		const customTextDefaults = projectContent
-			? await loadCustomStyleCategoryDefinition('text')
-			: undefined;
-		const compositeDefaults = await loadCompositeStyleDefinitions();
 		for (const stylesData of styles) {
 			for (const category of stylesData.categories) {
-				hasChanges = (await category.loadCompositeStyle(compositeDefaults)) || hasChanges;
+				hasChanges = category.mergeCompositeStyles(compositeDefaults) || hasChanges;
 			}
 		}
 
@@ -74,7 +95,7 @@ export class VideoStyleSchemaService {
 			) || hasChanges;
 		for (const clip of getCustomStyleClips(projectContent)) {
 			if (clip.category)
-				hasChanges = (await clip.category.loadCompositeStyle(compositeDefaults)) || hasChanges;
+				hasChanges = clip.category.mergeCompositeStyles(compositeDefaults) || hasChanges;
 		}
 		return hasChanges;
 	}

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { ProjectService } from '$lib/services/ProjectService';
+	import { getProjectSession } from '$lib/editor/projectSession';
 	import {
 		PredefinedSubtitleClip,
 		SubtitleClip,
@@ -197,7 +199,19 @@
 		setVisibleCount: (count) => {
 			visibleCount = Math.min(count + PAGE_SIZE, subtitlesInGroups().length);
 		},
-		saveProject: () => project.save(false)
+		/** @returns {Promise<void>} L'autosauvegarde de l'éditeur reprend la position après le geste. */
+		saveProject: async () => {
+			if (
+				project !== globalState.currentProject ||
+				getProjectSession(project).history.inTransaction
+			)
+				return;
+			try {
+				await ProjectService.saveAndIndex(project, false);
+			} catch (error) {
+				console.error('Failed to save reading position', error);
+			}
+		}
 	});
 
 	let allSubtitlesInGroups = $derived(() => {
@@ -503,12 +517,17 @@
 	{:else}
 		<div class="flex min-h-full p-4 max-lg:p-1.5 flex-col bg-secondary gap-y-3 h-full">
 			{#if translationsEditorState().isInlineStyleMode || translationsEditorState().isTranslationWbwMappingMode}
-				<button type="button" class="lg:hidden sticky top-0 z-20 flex items-center justify-between gap-2 rounded-lg bg-primary border border-color text-sm text-accent-primary px-3 min-h-10"
+				<button
+					type="button"
+					class="lg:hidden sticky top-0 z-20 flex items-center justify-between gap-2 rounded-lg bg-primary border border-color text-sm text-accent-primary px-3 min-h-10"
 					onclick={() => {
 						translationsEditorState().isInlineStyleMode = false;
 						translationsEditorState().isTranslationWbwMappingMode = false;
-					}}>
-					{translationsEditorState().isInlineStyleMode ? $LL.editor.wordStylingActive() : $LL.editor.translationWbwMapping()}
+					}}
+				>
+					{translationsEditorState().isInlineStyleMode
+						? $LL.editor.wordStylingActive()
+						: $LL.editor.translationWbwMapping()}
 					<span class="material-icons">close</span>
 				</button>
 			{/if}
@@ -543,7 +562,9 @@
 					{@const firstClipInGroup = globalState.getSubtitleTrack.clips[group[0]] as
 						| SubtitleClip
 						| PredefinedSubtitleClip}
-					<div class="border border-color rounded px-4 py-4 max-lg:px-2 text-primary relative space-y-7">
+					<div
+						class="border border-color rounded px-4 py-4 max-lg:px-2 text-primary relative space-y-7"
+					>
 						{#if firstClipInGroup instanceof SubtitleClip}
 							<!-- Affiche le numéro de verset en haut à gauche -->
 							<div

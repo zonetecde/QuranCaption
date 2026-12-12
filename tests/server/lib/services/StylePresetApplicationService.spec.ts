@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
 
 import {
@@ -19,16 +19,21 @@ import {
 	getPresetTranslationTargets
 } from '$lib/services/StylePresetApplicationService';
 import { getCustomStyleClips } from '$lib/services/ProjectStyleContentService';
-import { VideoStyleSchemaService } from '$lib/classes/videoStyles/VideoStyleSchemaService';
 import { getOverlayLayerOrder } from '$lib/services/OverlayLayerService';
 import globalStyleDefinitions from '../../../../static/styles/globalStyles.json';
 import type { RawCategoryDefinition } from '$lib/services/StyleDefinitionCatalog';
+
+const schema = {
+	globalDefaults: globalStyleDefinitions as RawCategoryDefinition[],
+	subtitleDefaults: [],
+	compositeDefaults: []
+};
 
 describe('StylePresetApplicationService', () => {
 	beforeEach(() => initializeClassRegistry());
 	it.each([true, false])(
 		'preserves video transitions and background transforms when preset settings are present: %s',
-		async (includePreservedStyles) => {
+		(includePreservedStyles) => {
 			const values: Partial<Record<StyleName, string | number>> = {
 				'video-clip-transition': 'crossfade',
 				'video-clip-transition-duration': 1200,
@@ -74,15 +79,8 @@ describe('StylePresetApplicationService', () => {
 				new ProjectTranslation(),
 				target
 			);
-			vi.spyOn(target, 'ensureStylesSchemaUpToDate').mockImplementation(async () => {
-				const styles = target.getStylesOfTarget('global');
-				for (const id of Object.keys(values) as StyleName[]) {
-					if (!styles.findStyle(id)) styles.categories[0].styles.push(new Style({ id, value: 0 }));
-				}
-				return false;
-			});
-			await applyStylePresetToProject({
-				videoStyle: target,
+			applyStylePresetToProject({
+				schema,
 				projectContent: content,
 				data: { videoStyle: JSON.parse(JSON.stringify(source)), customClips: [] }
 			});
@@ -99,7 +97,21 @@ describe('StylePresetApplicationService', () => {
 		}
 	);
 
-	it('applies legacy preset data to an explicit project without global state', async () => {
+	it('reads custom clips and their layer order across all custom tracks', () => {
+		const tracks = [new CustomTextTrack(), new CustomTextTrack()];
+		const clips = [new CustomTextClip(), new CustomTextClip()];
+		for (const [index, track] of tracks.entries()) {
+			clips[index].id = index + 10;
+			track.clips.push(clips[index]);
+		}
+		const content = new ProjectContent(new Timeline(tracks));
+		expect(getCustomStyleClips(content)).toEqual(clips);
+		expect(getOverlayLayerOrder(content)).toEqual(
+			expect.arrayContaining(['custom:10', 'custom:11'])
+		);
+	});
+
+	it('applies legacy preset data to an explicit project without global state', () => {
 		const source = new VideoStyle();
 		source.styles = [
 			new StylesData('global', [
@@ -145,15 +157,6 @@ describe('StylePresetApplicationService', () => {
 			translations,
 			target
 		);
-		const ensureStylesSchema = vi
-			.spyOn(target, 'ensureStylesSchemaUpToDate')
-			.mockImplementation(async () =>
-				VideoStyleSchemaService.mergeMissingStylesForTarget(
-					target.styles,
-					'global',
-					globalStyleDefinitions as RawCategoryDefinition[]
-				)
-			);
 		content.overlayLayerOrder = [
 			'reciter-name',
 			'arabic',
@@ -162,8 +165,8 @@ describe('StylePresetApplicationService', () => {
 			'verse-number'
 		];
 
-		await applyStylePresetToProject({
-			videoStyle: target,
+		applyStylePresetToProject({
+			schema,
 			projectContent: content,
 			data,
 			translationAssignments: { 'project-edition': 'source-edition' }
@@ -181,7 +184,6 @@ describe('StylePresetApplicationService', () => {
 		expect(getCustomStyleClips(content)).toHaveLength(1);
 		expect(getCustomStyleClips(content)[0]).toBeInstanceOf(CustomTextClip);
 		expect(getCustomStyleClips(content)[0].id).not.toBe(customClip.id);
-		expect(ensureStylesSchema).toHaveBeenCalledOnce();
 		const importedClipId = getCustomStyleClips(content)[0].id;
 		content.overlayLayerOrder = [
 			'arabic',
@@ -193,8 +195,8 @@ describe('StylePresetApplicationService', () => {
 		];
 		const exported = target.exportStylesData(new Set([importedClipId]), content);
 		expect(exported.overlayLayerOrder).toEqual(content.overlayLayerOrder);
-		await applyStylePresetToProject({
-			videoStyle: target,
+		applyStylePresetToProject({
+			schema,
 			projectContent: content,
 			data: exported
 		});

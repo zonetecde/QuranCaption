@@ -1,11 +1,9 @@
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { tick } from 'svelte';
 
 import { globalState } from '$lib/runes/main.svelte';
 import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/Clip.svelte';
-import { Quran } from '$lib/classes/Quran';
 import WordsSelector from '$lib/components/projectEditor/selection/WordsSelector.svelte';
 import {
 	resetSubtitlesEditorProjectFixture,
@@ -476,15 +474,13 @@ describe('WordsSelector', () => {
 		globalState.getSubtitlesEditorState.editSubtitle = middle;
 		render(WordsSelector);
 		await tick();
-		await ProjectHistoryManager.ignoreAsync(async () => {
-			await triggerShortcut('Backspace');
-			expect(spies.removeClip).toHaveBeenCalledWith(middle.id, true);
-			expect(globalState.getSubtitlesEditorState.editSubtitle).toBeNull();
-			expect(last.startTime).toBe(first.endTime + 1);
-			await triggerShortcut('Backspace');
-			expect(spies.removeClip).toHaveBeenCalledWith(last.id, true);
-			expect(globalState.getSubtitleTrack.clips.map((clip) => clip.id)).toEqual([first.id]);
-		});
+		await triggerShortcut('Backspace');
+		expect(spies.removeClip).toHaveBeenCalledWith(middle.id, true);
+		expect(globalState.getSubtitlesEditorState.editSubtitle).toBeNull();
+		expect(last.startTime).toBe(first.endTime + 1);
+		await triggerShortcut('Backspace');
+		expect(spies.removeClip).toHaveBeenCalledWith(last.id, true);
+		expect(globalState.getSubtitleTrack.clips.map((clip) => clip.id)).toEqual([first.id]);
 	});
 
 	test('handles silence, predefined subtitle and escape shortcuts', async () => {

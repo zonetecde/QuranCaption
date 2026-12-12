@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { globalState } from '$lib/runes/main.svelte';
 	import type { Style } from '$lib/classes';
 	import type { Snippet } from 'svelte';
 	import NativeTextEffects from '../../videoPreview/NativeTextEffects.svelte';
@@ -12,7 +13,10 @@
 	} = $props();
 
 	let getCss = $derived(() => {
-		return compositeStyle.generateCSSForComposite();
+		return compositeStyle.generateCSSForComposite(
+			globalState.getTimelineState.cursorPosition,
+			Number(globalState.getStyleValue('global', 'fade-duration'))
+		);
 	});
 </script>
 

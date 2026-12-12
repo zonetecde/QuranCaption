@@ -21,7 +21,8 @@ import {
 	TrackType,
 	Project,
 	ProjectDetail,
-	ProjectContent
+	ProjectContent,
+	Timeline
 } from '$lib/classes';
 import * as fs from '@tauri-apps/plugin-fs';
 import * as path from '@tauri-apps/api/path';
@@ -35,7 +36,6 @@ import { ProjectService } from '$lib/services/ProjectService';
 import ExportFileService from '$lib/services/ExportFileService';
 import { ExportMediaInputBuilder } from '../../../fixtures/v3/ExportMediaInputBuilder';
 import { AssetTrack, SubtitleTrack, CustomTextTrack } from '$lib/classes/Track.svelte';
-import { Timeline } from '$lib/classes';
 import { nativeMedia, nativeSettings } from '$lib/render/nativeProject';
 import { globalState } from '$lib/runes/main.svelte';
 import ExportService from '$lib/services/ExportService';
@@ -173,9 +173,7 @@ describe('Native project rendering', () => {
 			expect(open).toHaveBeenCalledExactlyOnceWith(String(job.exportId));
 			const frozen = await ExportService.loadProject(job.exportId);
 			expect(frozen.detail.name).toBe('A');
-			expect(frozen.content.timeline.getFirstTrack(TrackType.Subtitle)).toBeInstanceOf(
-				SubtitleTrack
-			);
+			expect(frozen.content.timeline.getRecitationTrack()).toBeInstanceOf(SubtitleTrack);
 		} finally {
 			globalState.uiState.showExportMonitor = monitor;
 			globalState.currentProject = previous;
@@ -185,13 +183,15 @@ describe('Native project rendering', () => {
 	});
 
 	it('refuses to drop a second populated video track', () => {
+		const first = new AssetTrack(TrackType.Video);
+		first.clips = [new AssetClip(0, 1000, 2)];
 		const extra = new AssetTrack(TrackType.Video);
 		extra.clips = [new AssetClip(0, 1000, 1)];
 		const project = new Project(
 			new ProjectDetail('Two plans', ''),
-			new ProjectContent(new Timeline([new AssetTrack(TrackType.Video), extra]))
+			new ProjectContent(new Timeline([first, extra]))
 		);
-		expect(() => nativeMedia(project)).toThrow(RangeError);
+		expect(() => nativeMedia(project)).toThrow('Unsupported additional track: Video');
 	});
 
 	it.each([
@@ -363,8 +363,10 @@ function createRandomBackgroundProjectFixture(
 		videoClips?: AssetClip[];
 	} = {}
 ) {
-	const videoTrack = { clips: options.videoClips ?? [] };
-	const audioTrack = { getDuration: () => ({ ms: 5000 }) };
+	const videoTrack = new AssetTrack(TrackType.Video);
+	videoTrack.clips = options.videoClips ?? [];
+	const audioTrack = new AssetTrack(TrackType.Audio);
+	audioTrack.clips.push(new AssetClip(0, 5000, 1));
 	const addAssetHeadless = vi.fn();
 	const project = {
 		projectEditorState: {
@@ -374,11 +376,7 @@ function createRandomBackgroundProjectFixture(
 			}
 		},
 		content: {
-			timeline: {
-				getFirstTrack: vi.fn((trackType: TrackType) =>
-					trackType === TrackType.Video ? videoTrack : audioTrack
-				)
-			},
+			timeline: new Timeline([videoTrack, new AssetTrack(TrackType.Audio), audioTrack]),
 			addAssetHeadless
 		}
 	} as unknown as Project;
@@ -449,6 +447,29 @@ describe('Random export backgrounds', () => {
 			readDirectory: async () => [{ name: 'broken.jpg', isFile: true, isDirectory: false }]
 		});
 		expect(invalid.videoTrack.clips).toHaveLength(0);
+	});
+
+	it('requires an explicit background target when several video tracks are empty', async () => {
+		const { project, videoTrack, addAssetHeadless } = createRandomBackgroundProjectFixture();
+		const destination = new AssetTrack(TrackType.Video);
+		project.content.timeline.addTrack(destination);
+		await expect(prepareRandomBackgroundProject(project, 'pool')).rejects.toThrow(
+			'Ambiguous track'
+		);
+		expect(addAssetHeadless).not.toHaveBeenCalled();
+		addAssetHeadless.mockReturnValue({
+			id: 42,
+			type: AssetType.Image,
+			exists: true,
+			checkExistence: vi.fn()
+		});
+		await prepareRandomBackgroundProject(project, 'pool', {
+			videoTrackId: videoTrack.id,
+			readDirectory: async () => [{ name: 'background.jpg', isFile: true, isDirectory: false }],
+			joinPath: async () => 'background.jpg'
+		});
+		expect(videoTrack.clips[0]).toMatchObject({ assetId: 42 });
+		expect(destination.clips).toHaveLength(0);
 	});
 
 	it('creates a non-looping image clip', async () => {
@@ -523,7 +544,7 @@ describe('Background media export inputs', () => {
 		clip.volumePercent = 189.5;
 		globalState.currentProject = {
 			content: {
-				timeline: { getFirstTrack: () => ({ clips: [clip] }) },
+				timeline: { getMediaTrack: () => ({ clips: [clip] }) },
 				getAssetById: () => ({ filePath: 'media.mp4', type: AssetType.Video })
 			}
 		} as unknown as Project;
@@ -567,7 +588,7 @@ describe('Background media export inputs', () => {
 		globalState.currentProject = {
 			content: {
 				timeline: {
-					getFirstTrack: () => ({ clips: [imageClip] }),
+					getMediaTrack: () => ({ clips: [imageClip] }),
 					getLongestTrackDurationIgnoringLoopedVideo: () => ({ ms: 7030.08547008544 })
 				},
 				getAssetById: () => ({ filePath: 'still.png', type: AssetType.Image })
@@ -618,7 +639,7 @@ describe('Background media export inputs', () => {
 		]);
 		globalState.currentProject = {
 			content: {
-				timeline: { getFirstTrack: () => ({ clips: [videoClip, imageClip] }) },
+				timeline: { getMediaTrack: () => ({ clips: [videoClip, imageClip] }) },
 				getAssetById: (id: number) => assets.get(id)
 			}
 		} as unknown as Project;
@@ -675,7 +696,7 @@ describe('Background media export inputs', () => {
 		]);
 		globalState.currentProject = {
 			content: {
-				timeline: { getFirstTrack: () => ({ clips: [videoClip, imageClip] }) },
+				timeline: { getMediaTrack: () => ({ clips: [videoClip, imageClip] }) },
 				videoStyle: { getStylesOfTarget: () => styles },
 				getAssetById: (id: number) => assets.get(id)
 			}
@@ -707,7 +728,7 @@ describe('Subtitle JSON export', () => {
 		const clip = new SubtitleClip(250, 1250, 1, 2, 0, 1, 'verse', [], true, true);
 		const project = {
 			detail: { id: 42, name: 'Al-Fatiha', reciter: 'Reciter' },
-			content: { timeline: { getFirstTrack: () => ({ clips: [clip] }) } }
+			content: { timeline: { getRecitationTrack: () => ({ clips: [clip] }) } }
 		} as unknown as Project;
 
 		const generated = Exporter.generateSubtitlesJson(project);

@@ -75,12 +75,9 @@ describe('session history', () => {
 			})
 		).toThrow('stop');
 		expect(data.volume).toBe(10);
-		await expect(
-			history.trackAsync('reject', async () => {
-				data.volume = 1;
-				throw new Error('cancel');
-			})
-		).rejects.toThrow('cancel');
+		const valid = history.checkpoint();
+		await expect(Promise.reject(new Error('cancel'))).rejects.toThrow('cancel');
+		expect(valid()).toBe(true);
 		history.begin('drag');
 		data.volume = 22;
 		history.cancel();
@@ -151,8 +148,9 @@ describe('session history', () => {
 	it('does not close a new transaction when an old task completes', async () => {
 		const history = new History();
 		const data = history.observe({ text: 'a' });
-		const stale = history.trackAsync('old', async () => {
-			data.text = 'b';
+		const valid = history.checkpoint();
+		const stale = Promise.resolve('b').then((value) => {
+			if (valid()) history.track('old', () => (data.text = value));
 		});
 		history.clear();
 		history.begin('new');
@@ -162,4 +160,56 @@ describe('session history', () => {
 		history.cancel();
 		expect(data.text).toBe('a');
 	});
+	it('keeps an independent manual change when the pending operation fails', async () => {
+		const history = new History();
+		const data = history.observe({ text: 'initial', volume: 0 });
+		const valid = history.checkpoint();
+		const remote = new Promise<number>((_, reject) => {
+			queueMicrotask(() => reject(new Error('offline')));
+		});
+		const failure = remote.then((value) => {
+			if (valid()) history.track('remote', () => (data.volume = value));
+		});
+		history.track('manual', () => (data.text = 'manual'));
+		await expect(failure).rejects.toThrow('offline');
+		expect(data).toEqual({ text: 'manual', volume: 0 });
+		expect(history.undo()).toBe(true);
+		expect(data.text).toBe('initial');
+		expect(history.redo()).toBe(true);
+		expect(data.text).toBe('manual');
+	});
+	it('invalidates a pending result after direct writes, undo, cancel and a competing result', () => {
+		const history = new History();
+		const data = history.observe({ text: 'a' });
+		const direct = history.checkpoint();
+		data.text = 'manual';
+		expect(direct()).toBe(false);
+		const first = history.checkpoint();
+		const second = history.checkpoint();
+		if (first()) history.track('first', () => (data.text = 'result'));
+		expect(second()).toBe(false);
+		history.undo();
+		expect(second()).toBe(false);
+		expect(data.text).toBe('manual');
+		const pending = history.checkpoint();
+		history.begin('drag');
+		const during = history.checkpoint();
+		expect(pending()).toBe(false);
+		data.text = 'drag';
+		history.cancel();
+		expect(pending()).toBe(false);
+		expect(during()).toBe(false);
+		expect(history.canRedo).toBe(true);
+	});
+});
+
+it('refuses a delayed gesture update in a different gesture with the same revision', () => {
+	const history = new History();
+	history.begin('move');
+	const current = history.checkpoint(true);
+	expect(current()).toBe(true);
+	history.cancel();
+	history.begin('move');
+	expect(current()).toBe(false);
+	history.cancel();
 });

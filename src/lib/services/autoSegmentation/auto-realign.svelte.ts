@@ -1,4 +1,6 @@
-import { SubtitleClip } from '$lib/classes';
+import { SubtitleClip } from '$lib/classes/Clip.svelte';
+import type { Project } from '$lib/classes/Project';
+import { getProjectSession } from '$lib/editor/projectSession';
 import { globalState } from '$lib/runes/main.svelte';
 import { getAutoSegmentationAudioClips } from './audio';
 import { computeRealignWindow, computeWbwTimestampsForClipsSliced } from './review';
@@ -18,18 +20,17 @@ import { AUTO_REALIGN_DEBOUNCE_MS, AUTO_REALIGN_TIMEOUT_MS } from './types';
 export type AutoRealignStatus = 'idle' | 'computing';
 export type AutoRealignReason = 'drag' | 'text' | 'shortcut';
 
-/** Statut réactif par clipId (présence = re-MFA en cours), lu par la carte pour le spinner. */
-const statusByClipId = $state<Record<number, true>>({});
+/** Un identifiant de clip peut être réutilisé après réouverture d'un projet. */
+type RealignStatus = { project: Project; clip: SubtitleClip; generation: symbol };
+const statusByClipId = $state<Record<number, RealignStatus>>({});
 
-/**
- * Génération par clip : incrémentée à chaque planification. Permet le « dernier gagne » par clip
- * (un passage périmé n'écrase pas et ne vide pas le statut si une édition plus récente est arrivée).
- */
-const clipGeneration = new Map<number, number>();
-
-/** Groupes en attente (debounce) indexés par clé = ids triés, pour grouper l'appel API. */
-type PendingGroup = { timer: ReturnType<typeof setTimeout>; clipIds: Set<number> };
-const pendingGroups = new Map<string, PendingGroup>();
+type PendingGroup = {
+	timer: ReturnType<typeof setTimeout>;
+	clips: Set<SubtitleClip>;
+	generation: symbol;
+	isCurrent: () => boolean;
+};
+const pendingGroups = new Set<PendingGroup>();
 
 /**
  * Retourne le statut de re-alignement courant d'un clip.
@@ -38,7 +39,7 @@ const pendingGroups = new Map<string, PendingGroup>();
  * @returns {AutoRealignStatus} `'computing'` si un re-MFA est planifié/en cours, sinon `'idle'`.
  */
 export function getAutoRealignStatus(clipId: number): AutoRealignStatus {
-	return statusByClipId[clipId] ? 'computing' : 'idle';
+	return statusByClipId[clipId]?.project === globalState.currentProject ? 'computing' : 'idle';
 }
 
 /**
@@ -48,92 +49,41 @@ export function getAutoRealignStatus(clipId: number): AutoRealignStatus {
  */
 export function cancelWbwRealign(clips: SubtitleClip[]): void {
 	for (const clip of clips) {
-		clipGeneration.set(clip.id, (clipGeneration.get(clip.id) ?? 0) + 1);
+		if (statusByClipId[clip.id]?.clip !== clip) continue;
 		delete statusByClipId[clip.id];
-		for (const [key, pending] of pendingGroups) {
-			pending.clipIds.delete(clip.id);
-			if (pending.clipIds.size === 0) {
+		for (const pending of pendingGroups) {
+			pending.clips.delete(clip);
+			if (pending.clips.size === 0) {
 				clearTimeout(pending.timer);
-				pendingGroups.delete(key);
+				pendingGroups.delete(pending);
 			}
 		}
 	}
 }
 
 /**
- * Indique si deux ensembles d'ids partagent au moins un élément.
- *
- * @param {Set<number>} a Premier ensemble.
- * @param {Set<number>} b Second ensemble.
- * @returns {boolean} `true` s'il existe une intersection.
+ * Vérifie les instances d'origine et leur éligibilité dans l'ordre de la piste.
+ * @param {Set<SubtitleClip>} candidates Clips à contrôler.
+ * @returns {SubtitleClip[]} Clips encore présents et autorisés pour un envoi.
  */
-function setsIntersect(a: Set<number>, b: Set<number>): boolean {
-	for (const id of a) if (b.has(id)) return true;
-	return false;
-}
-
-/**
- * Filtre une liste de clips pour ne garder que les `SubtitleClip` encore présents sur la piste,
- * dédupliqués par id.
- *
- * @param {SubtitleClip[]} clips Clips candidats.
- * @returns {SubtitleClip[]} Clips valides présents sur la timeline.
- */
-function resolveLiveClips(clips: SubtitleClip[]): SubtitleClip[] {
-	if (!globalState.currentProject) return [];
-	const track = globalState.getSubtitleTrack;
-	if (!track) return [];
-	const present = new Set(track.clips);
-	const seen = new Set<number>();
-	const out: SubtitleClip[] = [];
-	for (const clip of clips) {
-		if (!(clip instanceof SubtitleClip)) continue;
-		if (!present.has(clip) || seen.has(clip.id)) continue;
-		seen.add(clip.id);
-		out.push(clip);
-	}
-	return out;
-}
-
-/**
- * Résout les `SubtitleClip` actuellement sur la piste à partir d'un ensemble d'ids.
- *
- * @param {Set<number>} ids Ensemble d'identifiants.
- * @returns {SubtitleClip[]} Clips correspondants encore présents.
- */
-function liveSubtitleClipsByIds(ids: Set<number>): SubtitleClip[] {
-	if (!globalState.currentProject) return [];
-	const track = globalState.getSubtitleTrack;
-	if (!track) return [];
-	return track.clips.filter(
-		(clip): clip is SubtitleClip => clip instanceof SubtitleClip && ids.has(clip.id)
+function resolveLiveClips(candidates: Set<SubtitleClip>): SubtitleClip[] {
+	return globalState.getSubtitleTrack.clips.filter(
+		(clip): clip is SubtitleClip =>
+			clip instanceof SubtitleClip &&
+			candidates.has(clip) &&
+			!clip.wbwTimestampsManuallyEdited &&
+			clip.alignmentMetadata?.source !== 'local'
 	);
 }
 
 /**
- * Marque un ensemble de clips comme « en calcul » et incrémente leur génération.
- *
- * @param {Set<number>} clipIds Identifiants concernés.
+ * Préserve le statut si un passage plus récent est déjà programmé.
+ * @param {PendingGroup} group Passage terminé ou annulé.
+ * @returns {void}
  */
-function markComputing(clipIds: Set<number>): void {
-	for (const id of clipIds) {
-		statusByClipId[id] = true;
-		clipGeneration.set(id, (clipGeneration.get(id) ?? 0) + 1);
-	}
-}
-
-/**
- * Efface le statut des clips dont la génération n'a pas changé depuis le début du passage
- * (sinon une édition plus récente est en cours et conserve le spinner).
- *
- * @param {Set<number>} clipIds Identifiants du passage.
- * @param {Map<number, number>} genAtStart Génération capturée au début du passage.
- */
-function clearStatusIfUnchanged(clipIds: Set<number>, genAtStart: Map<number, number>): void {
-	for (const id of clipIds) {
-		if ((clipGeneration.get(id) ?? 0) === genAtStart.get(id)) {
-			delete statusByClipId[id];
-		}
+function clearStatusIfUnchanged(group: PendingGroup): void {
+	for (const clip of group.clips) {
+		if (statusByClipId[clip.id]?.generation === group.generation) delete statusByClipId[clip.id];
 	}
 }
 
@@ -156,55 +106,56 @@ export function scheduleWbwRealign(
 	const project = globalState.currentProject;
 	// Un ajustement de bord ne vaut pas consentement à un envoi après une segmentation locale.
 	if (!project || project.content.segmentationContext.source === 'local') return;
-	const eligible = resolveLiveClips(clips).filter(
-		(clip) => !clip.wbwTimestampsManuallyEdited && clip.alignmentMetadata?.source !== 'local'
-	);
-	if (eligible.length === 0) return;
-	// Rien à aligner s'il n'y a pas d'audio sur la timeline.
-	if (getAutoSegmentationAudioClips().length === 0) return;
+	const eligible = new Set(resolveLiveClips(new Set(clips)));
+	if (!eligible.size || getAutoSegmentationAudioClips(project).length === 0) return;
 
-	const clipIds = new Set(eligible.map((clip) => clip.id));
-
-	// Coalescence : fusionne tout groupe en attente partageant au moins un clip (ex. drags rapides
-	// d'un clip puis de son voisin) en un seul groupe contigu, pour un seul appel API.
-	for (const [key, pending] of pendingGroups) {
-		if (setsIntersect(pending.clipIds, clipIds)) {
-			clearTimeout(pending.timer);
-			pendingGroups.delete(key);
-			for (const id of pending.clipIds) clipIds.add(id);
-		}
+	// Un groupe périmé ne doit pas transmettre ses voisins à une nouvelle demande.
+	for (const pending of pendingGroups) {
+		const valid = pending.isCurrent();
+		if (valid && ![...pending.clips].some((clip) => eligible.has(clip))) continue;
+		clearTimeout(pending.timer);
+		pendingGroups.delete(pending);
+		clearStatusIfUnchanged(pending);
+		if (valid) for (const clip of pending.clips) eligible.add(clip);
 	}
 
-	markComputing(clipIds);
-
-	const key = [...clipIds].sort((left, right) => left - right).join(',');
-	const timer = setTimeout(() => {
-		if (globalState.currentProject !== project) {
-			pendingGroups.delete(key);
-			for (const id of clipIds) delete statusByClipId[id];
-			return;
-		}
-		void runRealign(key, clipIds);
-	}, AUTO_REALIGN_DEBOUNCE_MS);
-	pendingGroups.set(key, { timer, clipIds });
+	// La commande appelante est parfois encore ouverte. Son commit conserve le compteur
+	// de mutations, alors qu'une restauration ou une réouverture l'incrémente.
+	const { history } = getProjectSession(project);
+	const { mutation } = history;
+	const generation = Symbol();
+	for (const clip of eligible) statusByClipId[clip.id] = { project, clip, generation };
+	const group: PendingGroup = {
+		clips: eligible,
+		generation,
+		/** @returns {boolean} Session et document inchangés depuis la planification. */
+		isCurrent: () => globalState.currentProject === project && history.mutation === mutation,
+		timer: setTimeout(() => {
+			pendingGroups.delete(group);
+			if (
+				!group.isCurrent() ||
+				history.inTransaction ||
+				project.content.segmentationContext.source === 'local'
+			) {
+				clearStatusIfUnchanged(group);
+				return;
+			}
+			void runRealign(group);
+		}, AUTO_REALIGN_DEBOUNCE_MS)
+	};
+	pendingGroups.add(group);
 }
 
 /**
  * Exécute le re-alignement d'un groupe : tranche l'audio, appelle MFA, écrit les mots (par clip).
  *
- * @param {string} key Clé du groupe (ids triés).
- * @param {Set<number>} clipIds Identifiants des clips du groupe.
+ * @param {PendingGroup} group Groupe de clips programmé.
  * @returns {Promise<void>}
  */
-async function runRealign(key: string, clipIds: Set<number>): Promise<void> {
-	pendingGroups.delete(key);
-
-	const genAtStart = new Map<number, number>();
-	for (const id of clipIds) genAtStart.set(id, clipGeneration.get(id) ?? 0);
-
-	const clips = liveSubtitleClipsByIds(clipIds);
+async function runRealign(group: PendingGroup): Promise<void> {
+	const clips = resolveLiveClips(group.clips);
 	if (clips.length === 0) {
-		clearStatusIfUnchanged(clipIds, genAtStart);
+		clearStatusIfUnchanged(group);
 		return;
 	}
 
@@ -225,7 +176,7 @@ async function runRealign(key: string, clipIds: Set<number>): Promise<void> {
 			computeWbwTimestampsForClipsSliced(clips, {
 				window,
 				// « Dernier gagne » par clip : on n'écrit pas un clip réédité depuis le début du passage.
-				shouldCommit: (clip) => running && clipGeneration.get(clip.id) === genAtStart.get(clip.id)
+				shouldCommit: (clip) => running && statusByClipId[clip.id]?.generation === group.generation
 			}),
 			timeout
 		]);
@@ -235,6 +186,6 @@ async function runRealign(key: string, clipIds: Set<number>): Promise<void> {
 	} finally {
 		running = false;
 		if (watchdog !== undefined) clearTimeout(watchdog);
-		clearStatusIfUnchanged(clipIds, genAtStart);
+		clearStatusIfUnchanged(group);
 	}
 }

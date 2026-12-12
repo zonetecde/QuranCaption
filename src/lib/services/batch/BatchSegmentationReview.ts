@@ -1,12 +1,11 @@
 import type { BatchSegmentationReviewCounts, BatchSegmentationStatus } from '$lib/classes';
 import type { Project } from '$lib/classes/Project';
-import type { ClipWithTranslation } from '$lib/classes/Clip.svelte';
 import {
+	type ClipWithTranslation,
 	getClipPrimaryReviewIssueCategory,
 	hasClipReviewIssue,
 	isClipPendingVerification
 } from '$lib/classes/Clip.svelte';
-import { TrackType } from '$lib/classes/enums';
 
 /**
  * Calcule les compteurs de revue depuis les vrais clips du projet.
@@ -15,7 +14,7 @@ import { TrackType } from '$lib/classes/enums';
  */
 export function getBatchSegmentationReviewCounts(project: Project): BatchSegmentationReviewCounts {
 	const clips = project.content.timeline
-		.getFirstTrack(TrackType.Subtitle)
+		.getRecitationTrack()
 		.clips.filter(
 			(clip) => clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle'
 		) as ClipWithTranslation[];

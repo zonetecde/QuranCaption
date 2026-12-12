@@ -584,7 +584,9 @@
 		const didSplit = track.splitAssetClip(clip.id);
 		if (!didSplit) return;
 
-		globalState.currentProject?.detail.updateVideoDetailAttributes();
+		globalState.currentProject?.detail.updateVideoDetailAttributes(
+			globalState.currentProject.content.timeline
+		);
 		globalState.updateVideoPreviewUI();
 	}
 
@@ -842,7 +844,7 @@
 		<Item
 			on:click={() => {
 				currentMenu.set(null);
-				void normalizeTimelineAudio();
+				void normalizeTimelineAudio(track.id);
 			}}
 		>
 			<div class="btn-icon">

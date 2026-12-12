@@ -6,8 +6,8 @@ import type {
 	SubtitleAlignmentMetadata
 } from './types';
 import { parseVerseRef } from './verse-ref';
-import { globalState } from '$lib/runes/main.svelte';
-import { SubtitleClip, PredefinedSubtitleClip, TrackType, type Project } from '$lib/classes';
+import { SubtitleClip, PredefinedSubtitleClip } from '$lib/classes/Clip.svelte';
+import type { Project } from '$lib/classes/Project';
 
 /**
  * Retourne un contexte de segmentation vide.
@@ -178,15 +178,15 @@ export function buildStoredAlignedSegment(
  * Reconstruit le contexte runtime à partir des clips actuellement présents sur la timeline.
  *
  * @param {boolean} preserveAudioId Si true, conserve l'audio_id courant.
- * @param {Project} [project] Projet explicite à actualiser hors éditeur.
+ * @param {Project | null} project Projet à actualiser.
  */
 export function refreshSegmentationContextFromTrack(
 	preserveAudioId: boolean,
-	project?: Project
+	project: Project | null
 ): void {
-	const content = (project ?? globalState.currentProject)?.content;
+	const content = project?.content;
 	if (!content) return;
-	const clips = content.timeline.getFirstTrack(TrackType.Subtitle).clips;
+	const clips = content.timeline.getRecitationTrack().clips;
 	const currentContext = content.segmentationContext;
 	const existingById = new Map(
 		currentContext.alignedSegments.map((segment) => [segment.clipId, segment])

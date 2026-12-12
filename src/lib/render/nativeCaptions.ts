@@ -12,7 +12,6 @@ import {
 } from '$lib/classes/Translation.svelte';
 import type { StyleName } from '$lib/classes/VideoStyle.svelte';
 import { VerseRange, TrackType, type Project } from '$lib/classes';
-import type { SubtitleTrack } from '$lib/classes/Track.svelte';
 import { applyNativeCss } from './nativeCss';
 import { videoSchedule } from './nativeProject';
 import { getOverlayLayerOrder, getOverlayLayerZIndex } from '$lib/services/OverlayLayerService';
@@ -338,7 +337,7 @@ function layers(
 export function nativeCaptions(project: Project, fps = 30, range?: [number, number]) {
 	const { videoStyle: video, timeline, projectTranslation } = project.content;
 	const schedule = videoSchedule(project);
-	const subtitles = timeline.getFirstTrack(TrackType.Subtitle) as SubtitleTrack;
+	const subtitles = timeline.getRecitationTrack();
 	const global = video.getStylesOfTarget('global');
 	const dim = global.findStyle('video-dimension')!.value as { width: number; height: number };
 	const ratio = dim.width / dim.height;

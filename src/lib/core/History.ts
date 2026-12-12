@@ -1,7 +1,8 @@
 const missing = Symbol('missing');
 type Changes = Map<object, Map<PropertyKey, unknown>>;
-type Action = { label: string; changes: Changes; pending?: 'commit' | 'cancel' };
+type Action = { label: string; changes: Changes };
 type Entry = Action & { revision: number };
+export type Synchronous<T> = () => T & (T extends PromiseLike<unknown> ? never : unknown);
 
 /**
  * Distingue une propriété absente d'une propriété explicitement indéfinie.
@@ -283,10 +284,7 @@ export class History {
 			}
 			if (!fields.size) frame.changes.delete(target);
 		}
-		if (parent) {
-			if (parent.pending) this[parent.pending]();
-			return;
-		}
+		if (parent) return;
 		if (frame.changes.size) {
 			this.undoStack.push({ ...frame, revision: this.current });
 			if (this.undoStack.length > 100) this.undoStack.shift();
@@ -324,9 +322,7 @@ export class History {
 	cancel(): void {
 		const frame = this.frames.pop();
 		if (frame) this.swap(frame.changes);
-		const parent = this.frames.at(-1);
-		if (parent?.pending) this[parent.pending]();
-		else if (!parent) this.onChange?.();
+		if (!this.frames.length) this.onChange?.();
 	}
 
 	/**
@@ -335,7 +331,7 @@ export class History {
 	 * @param {() => T} mutate Mutation.
 	 * @returns {T} Résultat de la commande.
 	 */
-	track<T>(label: string, mutate: () => T): T {
+	track<T>(label: string, mutate: Synchronous<T>): T {
 		this.begin(label);
 		try {
 			const result = mutate();
@@ -348,25 +344,20 @@ export class History {
 	}
 
 	/**
-	 * Groupe les mutations d'une même opération asynchrone.
-	 * @param {string} label Libellé.
-	 * @param {() => Promise<T>} mutate Mutation.
-	 * @returns {Promise<T>} Résultat.
+	 * Capture la version avant un calcul différé, sans ouvrir de transaction.
+	 * Une restauration ou une écriture hors commande invalide aussi le résultat.
+	 * @param {boolean} [withinGesture=false] Tolérer uniquement la poursuite du même geste.
+	 * @returns {() => boolean} Vérification à faire juste avant la commande synchrone.
 	 */
-	async trackAsync<T>(label: string, mutate: () => Promise<T>): Promise<T> {
-		this.begin(label);
-		const frame = this.frames.at(-1)!;
-		try {
-			const result = await mutate();
-			// Si un geste interne reste ouvert, le terminer avant de clôturer son parent.
-			if (frame === this.frames.at(-1)) this.commit();
-			else frame.pending = 'commit';
-			return result;
-		} catch (error) {
-			if (frame === this.frames.at(-1)) this.cancel();
-			else frame.pending = 'cancel';
-			throw error;
-		}
+	checkpoint(withinGesture = false): () => boolean {
+		const revision = this.current;
+		const writes = this.writes;
+		const frame = this.frames.at(-1);
+		return () =>
+			(!frame || withinGesture) &&
+			this.frames.at(-1) === frame &&
+			this.current === revision &&
+			this.writes === writes;
 	}
 
 	/**
@@ -374,24 +365,10 @@ export class History {
 	 * @param {() => T} fn Opération.
 	 * @returns {T} Résultat.
 	 */
-	ignore<T>(fn: () => T): T {
+	ignore<T>(fn: Synchronous<T>): T {
 		this.muted++;
 		try {
 			return fn();
-		} finally {
-			this.muted--;
-		}
-	}
-
-	/**
-	 * Suspend l'enregistrement pendant l'initialisation d'une session.
-	 * @param {() => Promise<T>} fn Opération.
-	 * @returns {Promise<T>} Résultat.
-	 */
-	async ignoreAsync<T>(fn: () => Promise<T>): Promise<T> {
-		this.muted++;
-		try {
-			return await fn();
 		} finally {
 			this.muted--;
 		}
@@ -426,11 +403,11 @@ export class History {
 
 	/** Abandonne les gestes et libère les références retenues. @returns {void} */
 	clear(): void {
-		for (const frame of this.frames) delete frame.pending;
 		while (this.frames.length) this.cancel();
 		this.undoStack.length = 0;
 		this.redoStack.length = 0;
 		this.current = this.saved = ++this.sequence;
+		this.writes++;
 		this.onChange?.();
 	}
 }

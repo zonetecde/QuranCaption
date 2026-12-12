@@ -39,18 +39,18 @@ export async function getSegmentationMfaTimestampsSession(
  * @param {RealignWindow} [window] Fenêtre temporelle à traiter.
  * @param {number} [audioLaneIndex=0] Index de la sous-piste audio sélectionnée.
  * @param {SegmentationRiwayah} [riwayah] Lecture sélectionnée.
- * @param {AudioSource} [source] Projet ou sélection audio capturée.
+ * @param {AudioSource} source Projet ou sélection audio capturée.
  * @returns {Promise<SegmentationResponse>} Réponse MFA normalisée.
  */
 export async function getSegmentationMfaTimestampsDirect(
 	segments: SegmentationSegment[],
-	window?: RealignWindow,
+	window: RealignWindow | undefined,
 	audioLaneIndex: number = 0,
-	riwayah?: SegmentationRiwayah,
-	source?: AudioSource
+	riwayah: SegmentationRiwayah | undefined,
+	source: AudioSource
 ): Promise<SegmentationResponse> {
 	const audio =
-		source && 'audioPath' in source
+		'audioPath' in source
 			? source
 			: {
 					audioPath: getAutoSegmentationAudioInfo(source, audioLaneIndex)?.filePath,
@@ -82,16 +82,16 @@ export async function getSegmentationMfaTimestampsDirect(
  * @param {RealignWindow} [window] Fenêtre temporelle à traiter.
  * @param {number} [audioLaneIndex=0] Index de la sous-piste audio sélectionnée.
  * @param {SegmentationRiwayah} [riwayah] Lecture sélectionnée.
- * @param {AudioSource} [source] Projet ou sélection audio capturée.
+ * @param {AudioSource} source Projet ou sélection audio capturée.
  * @param {() => boolean} [isCurrent] Validité de la tâche en cas de réessai.
  * @returns {Promise<SegmentationResponse>} Réponse avec mots MFA si disponibles.
  */
 export async function enrichSegmentationResponseWithWordTimestamps(
 	response: SegmentationResponse,
-	window?: RealignWindow,
+	window: RealignWindow | undefined,
 	audioLaneIndex: number = 0,
-	riwayah?: SegmentationRiwayah,
-	source?: AudioSource,
+	riwayah: SegmentationRiwayah | undefined,
+	source: AudioSource,
 	isCurrent?: () => boolean
 ): Promise<SegmentationResponse> {
 	const segments = response.segments ?? [];

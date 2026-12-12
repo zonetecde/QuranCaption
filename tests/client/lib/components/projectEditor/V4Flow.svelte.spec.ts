@@ -144,7 +144,7 @@ it('edits one V4 project across five tabs, reopens it and exports Arabic and tra
 		if (index > 0) expect(track.clips).toHaveLength(count + 1);
 	}
 	const right = track.clips[2] as SubtitleClip;
-	await project.save();
+	await ProjectService.saveAndIndex(project);
 	expect(session.history.dirty).toBe(false);
 	await editor.unmount();
 	globalState.currentProject = null;

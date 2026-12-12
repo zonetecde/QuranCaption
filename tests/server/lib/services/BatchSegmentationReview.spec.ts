@@ -15,7 +15,7 @@ function createProject(clips: Partial<ClipWithTranslation>[]): Project {
 	return {
 		content: {
 			timeline: {
-				getFirstTrack: () => ({
+				getRecitationTrack: () => ({
 					clips: clips.map((clip) => ({ type: 'Subtitle', ...clip }))
 				})
 			}

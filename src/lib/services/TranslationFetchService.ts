@@ -4,7 +4,6 @@ import { checkRequest } from './providers/request';
 import { projectTask } from './providers/projectTask';
 import {
 	SubtitleClip,
-	TrackType,
 	type BatchTranslationReviewCounts,
 	type Edition,
 	type Project,
@@ -49,7 +48,7 @@ export interface FetchTranslationResult {
  */
 export function getProjectSubtitleClips(project: Project): SubtitleClip[] {
 	return project.content.timeline
-		.getFirstTrack(TrackType.Subtitle)
+		.getRecitationTrack()
 		.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip);
 }
 

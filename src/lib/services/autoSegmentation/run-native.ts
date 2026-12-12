@@ -1,3 +1,4 @@
+import { TrackType } from '$lib/classes/enums';
 import { ProjectTranslation } from '$lib/classes/ProjectTranslation.svelte';
 import { projectTask } from '../providers/projectTask';
 import { getProjectSession } from '$lib/editor/projectSession';
@@ -13,7 +14,7 @@ import { QdcRecitationService } from '$lib/services/QdcRecitationService';
 import ModalManager from '$lib/components/modals/ModalManager';
 import type { AutoSegmentationResult } from './types';
 import { closeSmallSubtitleGaps, insertSilenceClips } from './timeline';
-import { beginAudioNormalizationIfNeeded, awaitAudioNormalization } from './audio-normalize.svelte';
+import { normalizeAudioForProject } from './audio-normalize.svelte';
 import {
 	AutoSegmentationExecutionCoordinator,
 	getAutoSegmentationBusyMessage
@@ -32,7 +33,7 @@ async function runNativeSegmentationCore(
 	const project = globalState.currentProject;
 	if (!project) return { status: 'cancelled' };
 	const isCurrent = projectTask(project);
-	const audioTrack = globalState.getAudioTrack;
+	const audioTrack = project.content.timeline.getMediaTrack(TrackType.Audio);
 	let targetClip: AssetClip | null = null;
 	let nativeTimingMeta:
 		| {
@@ -63,7 +64,7 @@ async function runNativeSegmentationCore(
 			if (typeof targetAssetId === 'number' && clip.assetId !== targetAssetId) {
 				continue;
 			}
-			const asset = globalState.currentProject?.content.getAssetById(clip.assetId);
+			const asset = project.content.getAssetById(clip.assetId);
 			if (asset?.metadata?.nativeTiming) {
 				const meta = asset.metadata.nativeTiming as Partial<{
 					provider: 'mp3quran' | 'qdc';
@@ -122,7 +123,7 @@ async function runNativeSegmentationCore(
 	}
 
 	// 2. Alerte d'écrasement
-	const subtitleTrack = globalState.getSubtitleTrack;
+	const subtitleTrack = project.content.timeline.getRecitationTrack();
 	if (subtitleTrack.clips.length > 0) {
 		const confirmOverwrite = await ModalManager.confirmModal(
 			get(LL).editor.subtitlesAlreadyExistNative(),
@@ -133,7 +134,7 @@ async function runNativeSegmentationCore(
 
 	// Re-timing audio en parallèle de la récupération du timing (point d'attente
 	// avant la création des clips ci-dessous).
-	beginAudioNormalizationIfNeeded();
+	const audioNormalizationPromise = normalizeAudioForProject(project);
 
 	const surahId = nativeTimingMeta.surahId;
 	let toastId: string | undefined;
@@ -169,7 +170,7 @@ async function runNativeSegmentationCore(
 		await Quran.load();
 
 		// Garde : attendre la fin du re-timing audio avant de poser les clips.
-		await awaitAudioNormalization();
+		await audioNormalizationPromise;
 
 		// 5. Construction des clips
 		const built: SubtitleClip[] = [];
@@ -273,7 +274,7 @@ async function runNativeSegmentationCore(
 				includeWbwTimestamps: false,
 				alignedSegments: []
 			};
-			project.detail.updateVideoDetailAttributes();
+			project.detail.updateVideoDetailAttributesForTracks(audioTrack, subtitleTrack);
 		});
 		globalState.updateVideoPreviewUI();
 		globalState.getSubtitlesEditorState.initialLowConfidenceCount = 0;

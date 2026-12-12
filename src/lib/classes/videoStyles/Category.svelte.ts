@@ -84,10 +84,19 @@ export class Category extends SerializableBase {
 	 * @returns {Promise<boolean>} Vrai si un composite a été initialisé ou complété.
 	 */
 	async loadCompositeStyle(defaults?: RawStyleDefinition[]): Promise<boolean> {
+		if (!this.getCompositeStyle()) return false;
+		return this.mergeCompositeStyles(defaults ?? (await loadCompositeStyleDefinitions()));
+	}
+
+	/**
+	 * Fusionne les composites dans la commande qui applique le catalogue.
+	 * @param {RawStyleDefinition[]} raw Définitions chargées avant la commande.
+	 * @returns {boolean} Présence de changements.
+	 */
+	mergeCompositeStyles(raw: RawStyleDefinition[]): boolean {
 		let hasChanges = false;
 		for (const style of this.styles) {
 			if (style.valueType !== 'composite') continue;
-			const raw = defaults ?? (await loadCompositeStyleDefinitions());
 			if (Array.isArray(style.value)) {
 				const children = style.value as Style[];
 				for (const definition of raw) {

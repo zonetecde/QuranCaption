@@ -49,19 +49,19 @@
 			color: globalState
 				.getStyle('global', 'reciter-latin-text-style')
 				.getCompositeStyle('text-color')!
-				.getValueAt(globalState.getTimelineState.cursorPosition),
+				.getValueAt(globalState.getTimelineState.cursorPosition, fadeDuration()),
 			outlineWidth: globalState
 				.getStyle('global', 'reciter-latin-text-style')
 				.getCompositeStyle('text-outline')!
-				.getValueAt(globalState.getTimelineState.cursorPosition),
+				.getValueAt(globalState.getTimelineState.cursorPosition, fadeDuration()),
 			outlineColor: globalState
 				.getStyle('global', 'reciter-latin-text-style')
 				.getCompositeStyle('text-outline-color')!
-				.getValueAt(globalState.getTimelineState.cursorPosition),
+				.getValueAt(globalState.getTimelineState.cursorPosition, fadeDuration()),
 			enableOutline: globalState
 				.getStyle('global', 'reciter-latin-text-style')
 				.getCompositeStyle('outline-enable')!
-				.getValueAt(globalState.getTimelineState.cursorPosition)
+				.getValueAt(globalState.getTimelineState.cursorPosition, fadeDuration())
 		};
 	});
 
@@ -97,12 +97,12 @@
 		{#if reciter().number !== -1}
 			<p
 				class="reciters-font"
-				style={`opacity: ${reciter().number !== -1 ? reciterNameSettings().showArabic : 0} !important; font-size: ${reciterNameSettings().size}rem !important; ${globalState.getStyle('global', 'reciter-latin-text-style')!.generateCSSForComposite()}; font-family: 'Reciters' !important;`}
+				style={`opacity: ${reciter().number !== -1 ? reciterNameSettings().showArabic : 0} !important; font-size: ${reciterNameSettings().size}rem !important; ${globalState.getStyle('global', 'reciter-latin-text-style')!.generateCSSForComposite(globalState.getTimelineState.cursorPosition, fadeDuration())}; font-family: 'Reciters' !important;`}
 			>
 				<NativeTextEffects
 					css={globalState
 						.getStyle('global', 'reciter-latin-text-style')!
-						.generateCSSForComposite()}
+						.generateCSSForComposite(globalState.getTimelineState.cursorPosition, fadeDuration())}
 				>
 					{reciter().number}
 				</NativeTextEffects>
@@ -110,7 +110,7 @@
 		{:else}
 			<p
 				class="arabic w-[300px] text-center h-[155px] pt-7"
-				style:rotate={`${globalState.getStyle('global', 'reciter-latin-text-style').getCompositeStyle('rotation')!.getValueAt(globalState.getTimelineState.cursorPosition)}deg`}
+				style:rotate={`${globalState.getStyle('global', 'reciter-latin-text-style').getCompositeStyle('rotation')!.getValueAt(globalState.getTimelineState.cursorPosition, fadeDuration())}deg`}
 				style={`opacity: ${reciterNameSettings().showArabic}; font-size: ${reciterNameSettings().size / 2}rem;`}
 			>
 				{reciter().arabic}

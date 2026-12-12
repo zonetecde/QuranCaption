@@ -1,3 +1,4 @@
+import { getProjectSession } from '$lib/editor/projectSession';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const batchMocks = vi.hoisted(() => ({
@@ -7,6 +8,7 @@ const batchMocks = vi.hoisted(() => ({
 const projectMocks = vi.hoisted(() => ({
 	load: vi.fn(),
 	save: vi.fn(async () => undefined),
+	saveAndIndex: vi.fn(async (_project: Project) => undefined),
 	loadUserProjectsDetails: vi.fn()
 }));
 const translationMocks = vi.hoisted(() => ({
@@ -168,6 +170,31 @@ describe('BatchTranslationService', () => {
 		aiTrimMocks.buildBatches.mockReturnValue([]);
 	});
 
+	it('discards stale batch visibility and groups exclusive changes on the target project', async () => {
+		globalState.currentProject = createProject(1, async () => {});
+		const project = globalState.currentProject!;
+		const { history } = getProjectSession(project);
+		const editions = project.content.projectTranslation.addedTranslationEditions;
+		editions.push(
+			new Edition('a', 'first', 'First', 'English', 'ltr', '', '', '', '', true),
+			new Edition('b', 'second', 'Second', 'French', 'ltr', '', '', '', '', false)
+		);
+		batchMocks.load.mockResolvedValue(new Batch('Batch', [createItem(1)], 10));
+		const pending = synchronizeBatchTranslationEditorVisibility(10, 'second', true, true, project);
+		expect(history.inTransaction).toBe(false);
+		history.track('rename', () => {
+			project.detail.name = 'Edited';
+		});
+		await pending;
+		expect(projectMocks.save).not.toHaveBeenCalled();
+		expect(editions.map((item) => item.showInTranslationsEditor)).toEqual([true, false]);
+		await synchronizeBatchTranslationEditorVisibility(10, 'second', true, true, project);
+		expect(editions.map((item) => item.showInTranslationsEditor)).toEqual([false, true]);
+		expect(history.undo()).toBe(true);
+		expect(editions.map((item) => item.showInTranslationsEditor)).toEqual([true, false]);
+		expect(project.detail.name).toBe('Edited');
+	});
+
 	it('synchronizes translation visibility and filters across the batch', async () => {
 		const items = [createItem(1), createItem(2)];
 		const projects = new Map(
@@ -223,7 +250,11 @@ describe('BatchTranslationService', () => {
 		expect(projectMocks.save).toHaveBeenCalledTimes(4);
 
 		const sourceProject = projects.get(1)!;
+		const stale = synchronizeBatchTranslationEditorFilters(10, sourceProject);
 		sourceProject.projectEditorState.translationsEditor.filters.reviewed = true;
+		await stale;
+		expect(sourceProject.projectEditorState.translationsEditor.filters.reviewed).toBe(true);
+		expect(projectMocks.save).toHaveBeenCalledTimes(4);
 		sourceProject.projectEditorState.translationsEditor.searchQuery = '1:2';
 		sourceProject.projectEditorState.translationsEditor.onlyShowOverlappingSubtitles = true;
 		await synchronizeBatchTranslationEditorFilters(10, sourceProject);
@@ -282,7 +313,9 @@ describe('BatchTranslationService', () => {
 				{ '1:1': 'Text' },
 				{ replaceExisting: false }
 			);
-			expect(project.save).toHaveBeenCalledTimes(2);
+			expect(
+				projectMocks.saveAndIndex.mock.calls.filter(([target]) => target === project)
+			).toHaveLength(2);
 		}
 	});
 
@@ -459,8 +492,8 @@ describe('BatchTranslationService', () => {
 
 		expect(result).toEqual({ completed: 1, failed: 0, skipped: 1 });
 		expect(aiSplitMocks.apply).toHaveBeenCalledWith([{}], projects[0]);
-		expect(projects[0].save).toHaveBeenCalledOnce();
-		expect(projects[1].save).not.toHaveBeenCalled();
+		expect(projectMocks.saveAndIndex).toHaveBeenCalledExactlyOnceWith(projects[0]);
+		expect(projectMocks.saveAndIndex).not.toHaveBeenCalledWith(projects[1]);
 		expect(globalState.currentProject).toBe(currentProject);
 	});
 
@@ -513,8 +546,8 @@ describe('BatchTranslationService', () => {
 			'[Batch AI Trim] Segments require review',
 			expect.objectContaining({ projectId: 1, warnings: ['The segment requires review.'] })
 		);
-		expect(projects[0].save).toHaveBeenCalledOnce();
-		expect(projects[1].save).not.toHaveBeenCalled();
+		expect(projectMocks.saveAndIndex).toHaveBeenCalledExactlyOnceWith(projects[0]);
+		expect(projectMocks.saveAndIndex).not.toHaveBeenCalledWith(projects[1]);
 		expect(globalState.currentProject).toBe(currentProject);
 		warn.mockRestore();
 	});

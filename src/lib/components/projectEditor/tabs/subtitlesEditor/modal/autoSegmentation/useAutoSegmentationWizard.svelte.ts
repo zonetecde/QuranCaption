@@ -57,7 +57,7 @@ export function useAutoSegmentationWizard() {
 		| AutoSegmentationSettings
 		| undefined;
 	const initialSelection = deriveSelectionState(persisted);
-	const initialAudioRiwayah = getAutoSegmentationAudioInfo()?.riwayah;
+	const initialAudioRiwayah = getAutoSegmentationAudioInfo(globalState.currentProject)?.riwayah;
 	if (initialAudioRiwayah) initialSelection.riwayah = initialAudioRiwayah;
 	const selection = $state<WizardSelectionState>(initialSelection);
 	let minSilenceMs = $state(persisted?.minSilenceMs ?? 200);
@@ -148,8 +148,9 @@ export function useAutoSegmentationWizard() {
 		selection.aiVersion === 'multi_v2' ||
 		selection.aiVersion === 'multi_v2_local' ||
 		selection.aiVersion === 'quran_word_timing';
-	const audioLaneCount = () => getAutoSegmentationAudioLaneCount();
-	const audioInfo = () => getAutoSegmentationAudioInfo(undefined, selectedAudioLaneIndex);
+	const audioLaneCount = () => getAutoSegmentationAudioLaneCount(globalState.currentProject);
+	const audioInfo = () =>
+		getAutoSegmentationAudioInfo(globalState.currentProject, selectedAudioLaneIndex);
 	const hasAudio = () => !!audioInfo();
 	const audioLabel = () => buildAudioLabel(audioInfo()?.fileName, audioInfo()?.clipCount);
 	const runtimeLabel = () =>
@@ -701,7 +702,10 @@ export function useAutoSegmentationWizard() {
 	 */
 	function setSelectedAudioLaneIndex(value: number): void {
 		selectedAudioLaneIndex = Math.max(0, Math.min(audioLaneCount() - 1, value));
-		const laneRiwayah = getAutoSegmentationAudioInfo(undefined, selectedAudioLaneIndex)?.riwayah;
+		const laneRiwayah = getAutoSegmentationAudioInfo(
+			globalState.currentProject,
+			selectedAudioLaneIndex
+		)?.riwayah;
 		if (laneRiwayah) selection.riwayah = laneRiwayah;
 	}
 	/** Goes to any wizard step within bounds. */

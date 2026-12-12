@@ -154,7 +154,7 @@
 						}
 						refreshSegmentationContextFromTrack(false, project);
 					}
-					project.detail.updateVideoDetailAttributes();
+					project.detail.updateVideoDetailAttributes(project.content.timeline);
 				}
 			});
 			globalState.updateVideoPreviewUI();

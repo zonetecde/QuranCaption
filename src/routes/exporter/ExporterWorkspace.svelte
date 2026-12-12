@@ -3,11 +3,9 @@
 	import * as notifications from '$lib/platform/android/exportNotifications';
 	import { onMount } from 'svelte';
 	import { invoke } from '@tauri-apps/api/core';
-	import { TrackType } from '$lib/classes/enums';
 	import IndopakQuranProvider from '$lib/services/IndopakQuranProvider';
 	import ExportService, { type ExportProgress } from '$lib/services/ExportService';
-	import type Exportation from '$lib/classes/Exportation.svelte';
-	import { ExportState } from '$lib/classes/Exportation.svelte';
+	import { type default as Exportation, ExportState } from '$lib/classes/Exportation.svelte';
 	import {
 		excludeTimeRanges,
 		getRecitationRangesForExport
@@ -58,7 +56,7 @@
 			if (!exportData) throw new Error('EXPORT_MISSING');
 			const project = await ExportService.loadProject(id);
 			const state = project.projectEditorState.export;
-			const subtitles = project.content.timeline.getFirstTrack(TrackType.Subtitle);
+			const subtitles = project.content.timeline.getRecitationTrack();
 			const arabicStyles = project.content.videoStyle.getStylesOfTarget('arabic');
 			/**
 			 * Inclut les variantes activées après le début du rendu.

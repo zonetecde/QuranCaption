@@ -26,7 +26,7 @@ function createProject(projectTranslation: ProjectTranslation): Project {
 	return {
 		detail: { translations: {} },
 		content: {
-			timeline: { getFirstTrack: () => ({ clips }) },
+			timeline: { getRecitationTrack: () => ({ clips }) },
 			projectTranslation,
 			videoStyle: { addStylesForEdition: vi.fn(async () => undefined) }
 		}
@@ -54,8 +54,7 @@ describe('ProjectTranslation project-scoped operations', () => {
 		expect(projectTranslation.addedTranslationEditions.map((item) => item.name)).toEqual([
 			'edition'
 		]);
-		const clips = project.content.timeline.getFirstTrack('Subtitle' as never)
-			.clips as SubtitleClip[];
+		const clips = project.content.timeline.getRecitationTrack().clips as SubtitleClip[];
 		expect(clips[0].translations.edition.status).toBe('completed by default');
 		expect(clips[1].translations.edition.status).toBe('to review');
 		expect(project.content.videoStyle.addStylesForEdition).toHaveBeenCalledWith(edition);
@@ -155,9 +154,9 @@ describe('ProjectTranslation project-scoped operations', () => {
 		);
 
 		globalState.currentProject = {
-			detail: { updatePercentageTranslated: vi.fn() },
+			detail: { translations: {} },
 			content: {
-				timeline: { getFirstTrack: () => ({ clips: [quranSubtitle, predefinedSubtitle] }) },
+				timeline: { getRecitationTrack: () => ({ clips: [quranSubtitle, predefinedSubtitle] }) },
 				projectTranslation
 			}
 		} as unknown as Project;

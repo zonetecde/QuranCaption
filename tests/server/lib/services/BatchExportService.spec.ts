@@ -23,6 +23,9 @@ import {
 	type BatchExportEligibility
 } from '$lib/services/batch/BatchExportService';
 import Exporter from '$lib/classes/Exporter';
+import { Timeline } from '$lib/classes/Timeline.svelte';
+import { AssetClip } from '$lib/classes/Clip.svelte';
+import { AssetTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
 import { Quran } from '$lib/classes/Quran';
 import ExportService from '$lib/services/ExportService';
 import { ProjectService } from '$lib/services/ProjectService';
@@ -65,13 +68,12 @@ function createItem(order: number, name: string = 'Same'): BatchProjectItem {
  * @returns {Project} Projet simulé.
  */
 function createProject(item: BatchProjectItem): Project {
-	const subtitleClips = [new SubtitleClip(0, 1000, 1, 1, 0, 0, 'verse', [], true, true)];
+	const subtitleTrack = new SubtitleTrack();
+	subtitleTrack.clips = [new SubtitleClip(0, 1000, 1, 1, 0, 0, 'verse', [], true, true)];
 	const project = {
 		detail: new ProjectDetail(item.projectName, item.reciter),
 		content: {
-			timeline: {
-				getFirstTrack: () => ({ clips: subtitleClips })
-			}
+			timeline: new Timeline([subtitleTrack])
 		},
 		projectEditorState: {
 			export: {
@@ -102,21 +104,15 @@ function createProject(item: BatchProjectItem): Project {
 describe('BatchExportService', () => {
 	it('uses the full audio duration when the saved export range is uninitialized', async () => {
 		const item = createItem(1, 'Uninitialized range');
-		const audioTrack = {
-			clips: [{}],
-			getDuration: () => ({ ms: 5000 })
-		};
-		const subtitleTrack = {
-			clips: [new SubtitleClip(0, 1000, 1, 1, 0, 0, 'verse', [], true, true)]
-		};
+		const first = new AssetTrack(TrackType.Audio);
+		const audioTrack = new AssetTrack(TrackType.Audio);
+		audioTrack.clips.push(new AssetClip(0, 5000, 1));
+		const subtitleTrack = new SubtitleTrack();
+		subtitleTrack.clips.push(new SubtitleClip(0, 1000, 1, 1, 0, 0, 'verse', [], true, true));
 		const project = {
 			content: {
 				assets: [],
-				timeline: {
-					tracks: [audioTrack, subtitleTrack],
-					getFirstTrack: (type: TrackType) =>
-						type === TrackType.Audio ? audioTrack : subtitleTrack
-				}
+				timeline: new Timeline([first, audioTrack, subtitleTrack])
 			},
 			projectEditorState: {
 				export: { fps: 30, videoStartTime: 0, videoEndTime: 0 }
@@ -130,6 +126,9 @@ describe('BatchExportService', () => {
 		expect(inspection.reason).toBeNull();
 		expect(project.projectEditorState.export.videoStartTime).toBe(0);
 		expect(project.projectEditorState.export.videoEndTime).toBe(5000);
+		first.clips.push(new AssetClip(0, 3000, 2));
+		const [unsupported] = await inspectBatchExportEligibility([item]);
+		expect(unsupported).toMatchObject({ project: null, reason: 'EXPORT_SETTINGS_INVALID' });
 	});
 
 	it('preserves Batch order, runs one export at a time and reserves collision-free paths', async () => {
@@ -288,7 +287,7 @@ describe('BatchExportService', () => {
 			reason: null
 		}));
 		inspection[0].project.content.timeline
-			.getFirstTrack(TrackType.Subtitle)
+			.getRecitationTrack()
 			.clips.push(new SubtitleClip(1000, 2000, 2, 1, 0, 0, 'verse', [], true, true));
 		const generated: Array<{
 			id: number;

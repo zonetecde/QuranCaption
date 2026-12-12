@@ -1,7 +1,6 @@
 import type { ProjectContent } from '$lib/classes/ProjectContent.svelte';
 import { CustomClip } from '$lib/classes/Clip.svelte';
-import type { CustomTextTrack } from '$lib/classes/Track.svelte';
-import { TrackType } from '$lib/classes/enums';
+import { getCustomStyleClips } from './ProjectStyleContentService';
 import { globalState } from '$lib/runes/main.svelte';
 import { ProjectHistoryManager } from './undoRedo/ProjectHistoryManager';
 
@@ -15,10 +14,7 @@ export function getOverlayLayerOrder(
 	content: ProjectContent,
 	savedOrder: string[] = content.overlayLayerOrder ?? []
 ): string[] {
-	const customTrack = content.timeline.tracks.find(
-		(track) => track.type === TrackType.CustomClip
-	) as CustomTextTrack | undefined;
-	const customClips = customTrack?.clips ?? [];
+	const customClips = getCustomStyleClips(content);
 	const backgroundIds = customClips
 		.filter(
 			(clip) =>
@@ -88,10 +84,7 @@ export function moveOverlayLayer(id: string, direction: -1 | 1, visibleIds?: str
 		[order[from], order[to]] = [order[to], order[from]];
 		content.overlayLayerOrder = order;
 		for (const layerId of [id, neighbor].filter((layer) => layer.startsWith('custom:'))) {
-			const track = content.timeline.tracks.find((track) => track.type === TrackType.CustomClip) as
-				| CustomTextTrack
-				| undefined;
-			const clip = track?.clips.find((clip) => `custom:${clip.id}` === layerId);
+			const clip = getCustomStyleClips(content).find((clip) => `custom:${clip.id}` === layerId);
 			const aboveOverlay =
 				clip instanceof CustomClip ? clip.category?.getStyle('above-overlay') : undefined;
 			if (aboveOverlay) aboveOverlay.value = true;

@@ -38,6 +38,13 @@ export class SubtitleTrack extends SubtitleVisualMergeTrack {
 		time: number,
 		source: 'cursor' | 'drag'
 	): boolean {
+		const project = globalState.currentProject;
+		if (
+			!project ||
+			project.content.timeline.getRecitationTrack() !== this ||
+			!this.clips.includes(clip)
+		)
+			return false;
 		if (!Number.isFinite(time) || time < 0) return false;
 		const start = edge === 'start';
 		const duration = start ? clip.endTime - time : time - clip.startTime;
@@ -67,7 +74,7 @@ export class SubtitleTrack extends SubtitleVisualMergeTrack {
 				if (start) neighbor.setEndTime(adjacent);
 				else neighbor.setStartTime(adjacent);
 			}
-			if (source === 'cursor') globalState.currentProject?.detail.updateVideoDetailAttributes();
+			if (source === 'cursor') project.detail.updateVideoDetailAttributes(project.content.timeline);
 			return true;
 		});
 	}
@@ -98,6 +105,7 @@ export class SubtitleTrack extends SubtitleVisualMergeTrack {
 			return null;
 
 		const project = globalState.currentProject;
+		if (!project || project.content.timeline.getRecitationTrack() !== this) return null;
 		// Les instantanés permettent de revenir en arrière sans dégrader les timestamps.
 		const originals = [left, right].map((clip) =>
 			clip.cloneWithTimes(clip.startTime, clip.endTime)
@@ -148,21 +156,15 @@ export class SubtitleTrack extends SubtitleVisualMergeTrack {
 				[originals[0].startWordIndex, lastLeftWord],
 				[lastLeftWord + 1, originals[1].endWordIndex]
 			];
+			const edit = this.prepareEdit('resize subtitle with words', project, true);
+			if (!edit.isCurrent()) return false;
 			const verse = await Quran.getVerse(left.surah, left.verse).catch(() => null);
-			if (!verse) return false;
+			if (!verse || !edit.isCurrent() || currentRevision !== revision) return false;
 			const properties =
 				candidate.offset === 0
 					? originals
 					: await Promise.all(
-							ranges.map(([start, end]) =>
-								this.getSubtitlesProperties(
-									verse,
-									start,
-									end,
-									left.surah,
-									project?.content.projectTranslation ?? null
-								)
-							)
+							ranges.map(([start, end]) => edit.resolveProperties(verse, start, end, left.surah))
 						).catch(() => null);
 			if (
 				!properties ||
@@ -180,7 +182,7 @@ export class SubtitleTrack extends SubtitleVisualMergeTrack {
 					end: word.end + original.alignmentMetadata!.timeFrom
 				}))
 			);
-			return ProjectHistoryManager.track('resize subtitle with words', () => {
+			return edit.apply(() => {
 				left.setEndTime(candidate.time);
 				right.setStartTime(candidate.offset === 0 ? originals[1].startTime : candidate.time + 1);
 				for (const [side, clip] of [left, right].entries()) {
@@ -225,10 +227,9 @@ export class SubtitleTrack extends SubtitleVisualMergeTrack {
 						: null;
 				}
 				appliedOffset = candidate.offset;
-				refreshSegmentationContextFromTrack(true);
-				project?.detail.updateVideoDetailAttributes();
+				refreshSegmentationContextFromTrack(true, project);
+				project.detail.updateVideoDetailAttributes(project.content.timeline);
 				globalState.updateVideoPreviewUI();
-				return true;
 			});
 		};
 	}

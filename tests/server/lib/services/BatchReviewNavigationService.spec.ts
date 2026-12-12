@@ -9,7 +9,10 @@ const batchMocks = vi.hoisted(() => ({
 	}),
 	loadUserBatchesDetails: vi.fn(async () => [])
 }));
-const projectMocks = vi.hoisted(() => ({ load: vi.fn() }));
+const projectMocks = vi.hoisted(() => ({
+	load: vi.fn(),
+	saveAndIndex: vi.fn(async (_project: Project) => undefined)
+}));
 const reviewMocks = vi.hoisted(() => ({ reconcile: vi.fn() }));
 const migrationMocks = vi.hoisted(() => ({ hydrate: vi.fn(async () => undefined) }));
 
@@ -137,9 +140,9 @@ describe('Batch review navigation', () => {
 		const project = createProject(4, 10);
 		(
 			project as unknown as {
-				content: { timeline: { getFirstTrack: () => { clips: SubtitleClip[] } } };
+				content: { timeline: { getRecitationTrack: () => { clips: SubtitleClip[] } } };
 			}
-		).content = { timeline: { getFirstTrack: () => ({ clips: [clip] }) } };
+		).content = { timeline: { getRecitationTrack: () => ({ clips: [clip] }) } };
 		project.projectEditorState.translationsEditor = {
 			checkOnlyFilters: vi.fn(),
 			searchQuery: 'old',
@@ -175,9 +178,9 @@ describe('Batch review navigation', () => {
 		const project = createProject(1, 10);
 		(
 			project as unknown as {
-				content: { timeline: { getFirstTrack: () => { clips: SubtitleClip[] } } };
+				content: { timeline: { getRecitationTrack: () => { clips: SubtitleClip[] } } };
 			}
-		).content = { timeline: { getFirstTrack: () => ({ clips: [clip] }) } };
+		).content = { timeline: { getRecitationTrack: () => ({ clips: [clip] }) } };
 		const batch = new Batch('Batch', [item], 10);
 		batchMocks.load.mockResolvedValue(batch);
 		globalState.currentBatchId = 10;
@@ -196,10 +199,10 @@ describe('Batch review navigation', () => {
 		globalState.currentBatchId = 10;
 		globalState.currentProject = current;
 		startBatchReview(10, 1);
-		vi.mocked(current.save).mockRejectedValueOnce(new Error('disk'));
+		projectMocks.saveAndIndex.mockRejectedValueOnce(new Error('disk'));
 		if (mode === 'next') await navigateBatchReview('next');
 		else await leaveBatchReview('batch');
-		expect(current.save).toHaveBeenCalledOnce();
+		expect(projectMocks.saveAndIndex).toHaveBeenCalledExactlyOnceWith(current);
 		expect(globalState.currentProject).toBe(current);
 		expect(globalState.shared.batchReview.active).toBe(true);
 		expect(globalState.shared.batchReview.isNavigating).toBe(false);
@@ -224,7 +227,7 @@ describe('Batch review navigation', () => {
 
 		await navigateBatchReview('next');
 
-		expect(current.save).toHaveBeenCalledOnce();
+		expect(projectMocks.saveAndIndex).toHaveBeenCalledExactlyOnceWith(current);
 		expect(reviewMocks.reconcile).toHaveBeenCalledWith(batch, first, current);
 		expect(batchMocks.save).toHaveBeenCalledWith(batch);
 		expect(globalState.currentProject).toBe(next);
@@ -297,9 +300,9 @@ describe('Batch review navigation', () => {
 			clip.translations.edition = new VerseTranslation('Reviewed', 'reviewed');
 			(
 				project as unknown as {
-					content: { timeline: { getFirstTrack: () => { clips: SubtitleClip[] } } };
+					content: { timeline: { getRecitationTrack: () => { clips: SubtitleClip[] } } };
 				}
-			).content = { timeline: { getFirstTrack: () => ({ clips: [clip] }) } };
+			).content = { timeline: { getRecitationTrack: () => ({ clips: [clip] }) } };
 			project.projectEditorState.translationsEditor = {
 				checkOnlyFilters: vi.fn(),
 				searchQuery: '',

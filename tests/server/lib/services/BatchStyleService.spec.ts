@@ -1,3 +1,5 @@
+import { getProjectSession } from '$lib/editor/projectSession';
+import { AssetTrack } from '$lib/classes/Track.svelte';
 import { describe, expect, it, vi } from 'vitest';
 import {
 	Batch,
@@ -5,11 +7,20 @@ import {
 	createDefaultBatchSegmentationState,
 	createDefaultBatchStyleState,
 	type BatchProjectItem,
-	type Project
+	Project,
+	ProjectDetail,
+	ProjectContent,
+	Timeline,
+	TrackType,
+	AssetType
 } from '$lib/classes';
 import type { SavedVideoStylePreset } from '$lib/classes/Settings.svelte';
 import { globalState } from '$lib/runes/main.svelte';
-import { BATCH_STYLE_CONCURRENCY, BatchStyleService } from '$lib/services/batch/BatchStyleService';
+import {
+	BATCH_STYLE_CONCURRENCY,
+	BatchStyleService,
+	setBatchBackground
+} from '$lib/services/batch/BatchStyleService';
 
 /**
  * Crée une ligne Batch minimale pour tester la queue de style.
@@ -48,9 +59,31 @@ const preset = {
 } satisfies SavedVideoStylePreset;
 
 describe('BatchStyleService', () => {
-	it('passes the loaded project content to the existing preset importer', async () => {
+	it('stages the background off-document and does not replace a concurrent edit', async () => {
+		const track = new AssetTrack(TrackType.Video);
+		const project = new Project(
+			new ProjectDetail('Background', ''),
+			new ProjectContent(new Timeline([track]))
+		);
+		const { history } = getProjectSession(project);
+		const pending = setBatchBackground(project, 'picture.png', AssetType.Image);
+		expect(history.inTransaction).toBe(false);
+		expect(project.content.assets).toHaveLength(0);
+		project.detail.name = 'Edited';
+		expect(await pending).toBe(false);
+		expect(project.content.assets).toHaveLength(0);
+		expect(track.clips).toHaveLength(0);
+		expect(await setBatchBackground(project, 'picture.png', AssetType.Image)).toBe(true);
+		expect(track.clips).toHaveLength(1);
+		expect(project.content.assets).toHaveLength(1);
+		expect(history.undo()).toBe(true);
+		expect(track.clips).toHaveLength(0);
+		expect(project.content.assets).toHaveLength(0);
+		expect(history.undo()).toBe(false);
+	});
+	it('passes the loaded project to the existing preset importer', async () => {
 		const item = createItem(1);
-		const importStyles = vi.fn(async () => undefined);
+		const importStyles = vi.fn(async () => true);
 		const content = {
 			videoStyle: { importStyles }
 		};
@@ -63,7 +96,7 @@ describe('BatchStyleService', () => {
 		});
 
 		await service.run(new Batch('Batch', [item]), [item], preset);
-		expect(importStyles).toHaveBeenCalledWith(preset.data, content);
+		expect(importStyles).toHaveBeenCalledWith(preset.data, project);
 		expect(saveProject).toHaveBeenCalledWith(project);
 	});
 

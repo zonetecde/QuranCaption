@@ -1,5 +1,5 @@
 import { isAndroid } from '$lib/platform/capabilities';
-import { SubtitleClip, TrackType, VerseRange, type Project } from '$lib/classes';
+import { SubtitleClip, VerseRange, type Project } from '$lib/classes';
 import { exists, readTextFile, remove, writeTextFile } from '@tauri-apps/plugin-fs';
 import { appDataDir, join } from '@tauri-apps/api/path';
 import { invoke } from '@tauri-apps/api/core';
@@ -11,7 +11,8 @@ import Exportation, {
 	ExportState,
 	type ExportLogEntry
 } from '$lib/classes/Exportation.svelte';
-import { atomicWrite } from '$lib/platform/atomicWrite';
+import { assertRenderableTracks } from '$lib/core/tracks';
+import { projectFiles } from '$lib/platform/atomicWrite';
 import { encodeProject } from '$lib/editor/projectFile';
 import { ProjectService } from './ProjectService';
 import { listen, type Event as TauriEvent } from '@tauri-apps/api/event';
@@ -88,11 +89,10 @@ export default class ExportService {
 	 */
 	static async saveProject(project: Project) {
 		const id = project.detail.id;
+		assertRenderableTracks(project.content.timeline.tracks);
+		// Figé hors de l'historique pour ne pas déplacer le point de sauvegarde de l'éditeur.
 		const revision = JSON.stringify(encodeProject(project));
-		const folder: string = await ProjectService.ensureFolder(this.exportFolder);
-
-		// Enregistre le projet dans le dossier d'export
-		await atomicWrite(await join(folder, id.toString() + '.json'), revision);
+		await projectFiles(() => ProjectService.ensureFolder(this.exportFolder)).write(id, revision);
 	}
 
 	/**
@@ -130,7 +130,7 @@ export default class ExportService {
 		if (!options.allowOverwrite && (await exists(filePath))) throw new Error('EXPORT_FILE_EXISTS');
 
 		const subtitleClips = project.content.timeline
-			.getFirstTrack(TrackType.Subtitle)
+			.getRecitationTrack()
 			.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip);
 		const verseCounts = Object.fromEntries(
 			Quran.surahs.map((surah) => [surah.id, surah.totalAyah])

@@ -124,7 +124,7 @@ export async function createAiVideoProject(): Promise<void> {
 		);
 		const content = await ProjectContent.getDefaultProjectContent();
 		const project = new Project(projectDetail, content);
-		await project.save();
+		await ProjectService.saveAndIndex(project);
 
 		// Ouvre le projet en arriere-plan (l'overlay reste visible)
 		globalState.currentProject = project;
@@ -234,7 +234,7 @@ export async function createAiVideoProject(): Promise<void> {
 			);
 		}
 
-		await project.save();
+		await ProjectService.saveAndIndex(project);
 
 		// ── 4. Auto-segmentation ──
 		analyticsStage = 'segmentation';
@@ -251,11 +251,11 @@ export async function createAiVideoProject(): Promise<void> {
 
 		if (segResult.status === 'failed') {
 			toast.error(get(LL).aiVideo.subtitlesFailed({ message: segResult.message }));
-			await project.save();
+			await ProjectService.saveAndIndex(project);
 			return;
 		}
 
-		await project.save();
+		await ProjectService.saveAndIndex(project);
 
 		// ── 5. Translation + AI Trimming ──
 		analyticsStage = 'translation';
@@ -400,7 +400,7 @@ async function addTranslationAndTrim(
 	);
 
 	if (!isCurrent() || !(await pt.addTranslation(translation, downloadedTranslations))) return;
-	await project.save();
+	await ProjectService.saveAndIndex(project);
 
 	if (globalState.currentProject !== project) return;
 	const aiSettings = globalState.settings?.aiTranslationSettings;
@@ -488,5 +488,5 @@ async function addTranslationAndTrim(
 		console.warn('[AiVideo] AI translation trimming failed:', trimError);
 	}
 
-	await project.save();
+	await ProjectService.saveAndIndex(project);
 }

@@ -6,7 +6,7 @@ export interface ProjectFiles {
 	exists(id: number): Promise<boolean>;
 	read(id: number): Promise<string>;
 	write(id: number, snapshot: string): Promise<void>;
-	remove(id: number): Promise<string | undefined>;
+	remove(id: number): Promise<void>;
 }
 
 /** L'adaptateur de chaque éditeur choisit son modèle et lui associe une session. */
@@ -137,7 +137,12 @@ export class ProjectStore<P extends object> {
 	 */
 	delete(id: number, cleanup?: (snapshot?: string) => Promise<void>): Promise<void> {
 		return this.enqueue(id, async () => {
-			const snapshot = await this.files.remove(id);
+			const snapshot = (await this.files.exists(id)) ? await this.files.read(id) : undefined;
+			if (snapshot !== undefined) {
+				const file = readProjectFile(JSON.parse(snapshot), this.codec.kind);
+				if (file.detail.id !== id) throw new TypeError('Project ID mismatch');
+				await this.files.remove(id);
+			}
 			this.directory.versions.set(id, (this.directory.versions.get(id) ?? 0) + 1);
 			await cleanup?.(snapshot);
 		});

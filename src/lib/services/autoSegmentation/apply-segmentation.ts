@@ -30,10 +30,9 @@ import {
 	extendSubtitlesToFillGaps,
 	insertSilenceClips
 } from './timeline';
-import { awaitAudioNormalization } from './audio-normalize.svelte';
 import { ProjectTranslation } from '$lib/classes/ProjectTranslation.svelte';
 import { TrackType } from '$lib/classes/enums';
-import type { AssetTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
+import type { SubtitleTrack } from '$lib/classes/Track.svelte';
 import { alignExistingSubtitles } from './align-existing';
 import { getProjectSession } from '$lib/editor/projectSession';
 import { applyLoadedRiwayah } from './riwayah';
@@ -552,11 +551,10 @@ export async function applySegmentationResponseToProject(
 	// avant de matérialiser les clips, pour que les timestamps coïncident avec
 	// l'audio rejoué.
 	if (params.audioNormalizationPromise) await params.audioNormalizationPromise;
-	else await awaitAudioNormalization();
 
 	if (!isCurrent()) return { status: 'cancelled' };
 	const { history } = getProjectSession(project);
-	const subtitleTrack = project.content.timeline.getFirstTrack(TrackType.Subtitle) as SubtitleTrack;
+	const subtitleTrack = project.content.timeline.getRecitationTrack();
 	if (params.subtitleApplicationMode === 'align') {
 		return history.track('align existing subtitles', (): AutoSegmentationResult => {
 			if (segmentationSource === 'api' && riwayah) applyLoadedRiwayah(project, riwayah);
@@ -583,7 +581,7 @@ export async function applySegmentationResponseToProject(
 				0,
 				subtitleTrack.getDuration().ms
 			);
-			const audioTrack = project.content.timeline.getFirstTrack(TrackType.Audio) as AssetTrack;
+			const audioTrack = project.content.timeline.getMediaTrack(TrackType.Audio);
 			project.detail.updateVideoDetailAttributesForTracks(audioTrack, subtitleTrack);
 			if (!headless) globalState.updateVideoPreviewUI();
 			project.projectEditorState.subtitlesEditor.initialLowConfidenceCount =
@@ -877,7 +875,7 @@ export async function applySegmentationResponseToProject(
 			0,
 			subtitleTrack.getDuration().ms
 		);
-		const audioTrack = project.content.timeline.getFirstTrack(TrackType.Audio) as AssetTrack;
+		const audioTrack = project.content.timeline.getMediaTrack(TrackType.Audio);
 		project.detail.updateVideoDetailAttributesForTracks(audioTrack, subtitleTrack);
 		if (!headless) globalState.updateVideoPreviewUI();
 		project.projectEditorState.subtitlesEditor.initialLowConfidenceCount =

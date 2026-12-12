@@ -5,10 +5,14 @@ import { Quran, Verse, Word } from '$lib/classes/Quran';
 import { COMPLETE_TRANSLATION_STATUSES, VerseTranslation } from '$lib/classes/Translation.svelte';
 import { globalState } from '$lib/runes/main.svelte';
 import { splitSubtitleClipLocally } from '$lib/services/autoSegmentation/split';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+import { Project, ProjectContent, ProjectDetail, Timeline } from '$lib/classes';
+import { getProjectSession } from '$lib/editor/projectSession';
 
 describe('translations inherited when splitting subtitles', () => {
-	afterEach(() => vi.restoreAllMocks());
+	afterEach(() => {
+		globalState.currentProject = null;
+		vi.restoreAllMocks();
+	});
 
 	it.each(['word boundary', 'exact cursor', 'unaligned', 'automatic'])(
 		'preserves each parent range and requests review on both sides: %s',
@@ -48,10 +52,12 @@ describe('translations inherited when splitting subtitles', () => {
 			const track = new SubtitleTrack();
 			track.clips = [clip];
 			vi.spyOn(Quran, 'getVerse').mockResolvedValue(verse);
-			vi.spyOn(globalState, 'getTimelineState', 'get').mockReturnValue({
-				cursorPosition: 2000
-			} as never);
-			vi.spyOn(globalState, 'getSubtitleTrack', 'get').mockReturnValue(track);
+			const project = new Project(
+				new ProjectDetail('Split', 'test'),
+				new ProjectContent(new Timeline([track]))
+			);
+			globalState.currentProject = project;
+			project.projectEditorState.timeline.cursorPosition = 2000;
 			vi.spyOn(globalState, 'updateVideoPreviewUI').mockImplementation(() => undefined);
 			vi.spyOn(track, 'getSubtitlesProperties').mockImplementation(async () => ({
 				isFullVerse: false,
@@ -67,18 +73,12 @@ describe('translations inherited when splitting subtitles', () => {
 			if (mode === 'automatic') {
 				expect(await splitSubtitleClipLocally(clip, 1)).not.toBeNull();
 			} else {
-				let historyDepth = 0;
-				vi.spyOn(ProjectHistoryManager, 'begin').mockImplementation(() => {
-					historyDepth++;
-				});
-				vi.spyOn(ProjectHistoryManager, 'commit').mockImplementation(() => {
-					if (--historyDepth === 0) expect(track.clips).toHaveLength(2);
-				});
 				expect(
 					await track.splitSubtitle(clip.id, { forceExactCursor: mode === 'exact cursor' })
 				).toBe(true);
 			}
 
+			expect(getProjectSession(project).history.canUndo).toBe(true);
 			expect(track.clips).toHaveLength(2);
 			const right = track.clips[1] as SubtitleClip;
 			for (const [edition, parent] of parentTranslations) {

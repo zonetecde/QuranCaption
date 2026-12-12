@@ -1,3 +1,5 @@
+import { normalizeAudioForProject } from '$lib/services/autoSegmentation/audio-normalize.svelte';
+import { getProjectSession } from '$lib/editor/projectSession';
 import { invoke } from '@tauri-apps/api/core';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
@@ -99,4 +101,46 @@ it('recognizes media clips even when the constructor identity differs', async ()
 
 	expect(invoke).toHaveBeenCalledOnce();
 	expect(clip.volumePercent).toBe(200);
+});
+
+it('isolates pending audio probes by project and drops stale metadata after replacement', async () => {
+	const a = globalState.currentProject!;
+	const b = a.clone() as Project;
+	const other = b.content.assets[0];
+	other.filePath = '/other.wav';
+	let release!: (ms: number) => void;
+	vi.mocked(invoke)
+		.mockReturnValueOnce(
+			new Promise<number>((resolve) => {
+				release = resolve;
+			})
+		)
+		.mockResolvedValueOnce(0);
+	const waiting = normalizeAudioForProject(a);
+	const same = normalizeAudioForProject(a);
+	const stillValid = getProjectSession(b).history.checkpoint();
+	await normalizeAudioForProject(b);
+	expect(stillValid()).toBe(true);
+	expect(other.metadata.audioRetimeNeeded).toBe(false);
+	expect(invoke).toHaveBeenCalledTimes(2);
+	a.content.assets[0].filePath = '/replacement.wav';
+	release(600);
+	await Promise.all([waiting, same]);
+	expect(a.content.assets[0].metadata.audioRetimeNeeded).toBeUndefined();
+	expect(invoke).toHaveBeenCalledTimes(2);
+});
+
+it('normalizes only the addressed audio track even when it is not first', async () => {
+	const project = globalState.currentProject!;
+	const audio = globalState.getAudioTrack;
+	const overlay = new AssetTrack(TrackType.Audio);
+	const clip = new AssetClip(0, 1000, project.content.assets[0].id);
+	overlay.clips.push(clip);
+	project.content.timeline.addTrack(overlay);
+	vi.mocked(invoke).mockResolvedValueOnce([-26, -12]).mockResolvedValueOnce([-16, -3]);
+	await normalizeTimelineAudio(audio.id);
+	expect(clip.volumePercent).toBe(100);
+	expect((audio.clips[0] as AssetClip).volumePercent).toBe(200);
+	expect(ProjectHistoryManager.undo()).toBe(true);
+	expect((audio.clips[0] as AssetClip).volumePercent).toBe(100);
 });

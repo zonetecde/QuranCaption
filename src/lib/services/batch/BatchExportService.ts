@@ -1,3 +1,4 @@
+import { assertRenderableTracks, renderTrack } from '$lib/core/tracks';
 import {
 	AssetClip,
 	SubtitleClip,
@@ -120,8 +121,16 @@ export async function inspectBatchExportEligibility(
 	for (const item of [...items].sort((left, right) => left.order - right.order)) {
 		try {
 			const project = await ProjectService.load(item.projectId);
-			const audioTrack = project.content.timeline.getFirstTrack(TrackType.Audio);
-			const subtitleTrack = project.content.timeline.getFirstTrack(TrackType.Subtitle);
+			const { tracks } = project.content.timeline;
+			try {
+				assertRenderableTracks(tracks);
+			} catch {
+				// Un rendu incomplet reste interdit même si le lot autorise les projets non prêts.
+				results.push({ item, project: null, reason: 'EXPORT_SETTINGS_INVALID' });
+				continue;
+			}
+			const audioTrack = renderTrack(tracks, TrackType.Audio);
+			const subtitleTrack = project.content.timeline.getRecitationTrack();
 			const audioDuration = audioTrack.getDuration().ms;
 			const settings = project.projectEditorState.export;
 			const activeExport = globalState.exportations.some(
@@ -249,7 +258,7 @@ export class BatchExportService {
 			try {
 				const surahCount = new Set(
 					project.content.timeline
-						.getFirstTrack(TrackType.Subtitle)
+						.getRecitationTrack()
 						.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip)
 						.map((clip) => clip.surah)
 				).size;
@@ -411,7 +420,7 @@ export class BatchExportService {
 						: 'mov'
 					: 'mp4';
 				const subtitleClips = project.content.timeline
-					.getFirstTrack(TrackType.Subtitle)
+					.getRecitationTrack()
 					.clips.filter((clip): clip is SubtitleClip => clip.type === 'Subtitle');
 				const outputPath = await this.reserveOutputPath(
 					outputFolder,

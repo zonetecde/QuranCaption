@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ProjectService } from '$lib/services/ProjectService';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { ManualAiSession } from '$lib/services/ManualAiSession.svelte';
 	import { listen, type UnlistenFn } from '@tauri-apps/api/event';
@@ -322,7 +323,7 @@
 			if (!isCurrent()) return;
 			markedSegments = applyAiTranslationReviewIssues(issues);
 			globalState.getTranslationsState.checkOnlyFilters(['to review']);
-			await sourceProject.save(false);
+			await ProjectService.saveAndIndex(sourceProject, false);
 		} catch (error) {
 			reportLines.push(error instanceof Error ? error.message : String(error));
 		} finally {

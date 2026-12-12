@@ -1,14 +1,19 @@
 import { globalState } from '$lib/runes/main.svelte';
 import type { Edition } from './Edition';
 import type { Project } from './Project';
-import { TrackType } from './enums';
 import {
 	canonicalizePredefinedSubtitleType,
 	PredefinedSubtitleClip,
 	SubtitleClip
 } from './Clip.svelte';
 import { SerializableBase } from './misc/SerializableBase';
-import { PredefinedSubtitleTranslation, VerseTranslation } from './Translation.svelte';
+import {
+	getTranslationTrimUnits,
+	getTranslationTrimUnitCount,
+	sliceTranslationTrimUnits,
+	PredefinedSubtitleTranslation,
+	VerseTranslation
+} from './Translation.svelte';
 import ModalManager from '$lib/components/modals/ModalManager';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
@@ -29,6 +34,55 @@ export class ProjectTranslation extends SerializableBase {
 	versesTranslations: {
 		[key: string]: { [key: string]: string }; // Clé: édition, Valeur: { clé du verset: texte de la traduction }
 	};
+
+	/**
+	 * Ajoute « fait » à la traduction Hamidullah de 44:37 et recale les sélections existantes.
+	 * @param {Project} project Projet désérialisé avant son ouverture.
+	 * @returns {void}
+	 */
+	correctHamidullah4437(project: Project): void {
+		const edition = 'fra-muhammadhameedu';
+		const verseKey = '44:37';
+		const verses = this.versesTranslations[edition];
+		const original = verses?.[verseKey];
+		const typo = original?.indexOf('Nous les avons périr') ?? -1;
+		if (!original || typo < 0) return;
+
+		const insertionOffset = typo + 'Nous les avons '.length;
+		const insertionIndex = getTranslationTrimUnitCount(original.slice(0, insertionOffset));
+		for (const clip of project.content.timeline.getRecitationTrack().clips) {
+			if (!(clip instanceof SubtitleClip) || clip.getVerseKey() !== verseKey) continue;
+			const translation = clip.translations[edition];
+			if (!(translation instanceof VerseTranslation)) continue;
+			const { startWordIndex, endWordIndex } = translation;
+			if (endWordIndex < insertionIndex) continue;
+
+			// Si la sélection commence à « périr », elle doit aussi inclure « fait ».
+			if (startWordIndex > insertionIndex) translation.startWordIndex++;
+			translation.endWordIndex++;
+			if (
+				startWordIndex > insertionIndex ||
+				translation.isBruteForce ||
+				translation.text.trim() !==
+					sliceTranslationTrimUnits(original, startWordIndex, endWordIndex)
+			)
+				continue;
+
+			const localIndex = insertionIndex - startWordIndex;
+			const offset = getTranslationTrimUnits(translation.text)[localIndex].startIndex;
+			translation.text = `${translation.text.slice(0, offset)}fait ${translation.text.slice(offset)}`;
+			for (const run of translation.inlineStyleRuns ?? []) {
+				if (run.startWordIndex >= localIndex) run.startWordIndex++;
+				if (run.endWordIndex >= localIndex) run.endWordIndex++;
+			}
+			for (const range of translation.wbwRanges ?? []) {
+				if (range.startUnitIndex > localIndex) range.startUnitIndex++;
+				if (range.endUnitIndex >= localIndex) range.endUnitIndex++;
+			}
+		}
+		verses[verseKey] =
+			`${original.slice(0, insertionOffset)}fait ${original.slice(insertionOffset)}`;
+	}
 
 	constructor() {
 		super();
@@ -163,7 +217,7 @@ export class ProjectTranslation extends SerializableBase {
 		// Récupère toutes les traductions des sous-titres du projet pour une traduction donnée
 		const translations: { [key: string]: string } = {};
 		const translationMetadata = globalState.getTranslationMetadata(edition.language);
-		const clips = project.content.timeline.getFirstTrack(TrackType.Subtitle).clips;
+		const clips = project.content.timeline.getRecitationTrack().clips;
 
 		const versesInProject = new Set<string>();
 
@@ -311,7 +365,7 @@ export class ProjectTranslation extends SerializableBase {
 		if (!alreadyAdded) {
 			this.addedTranslationEditions.push({ ...edition, showInTranslationsEditor: true });
 		}
-		const clips = project.content.timeline.getFirstTrack(TrackType.Subtitle).clips;
+		const clips = project.content.timeline.getRecitationTrack().clips;
 
 		// Pour chaque sous-titre du projet, ajoute la traduction correspondante
 		for (const subtitle of clips.filter(
@@ -357,7 +411,7 @@ export class ProjectTranslation extends SerializableBase {
 	updateProjectPercentage(project: Project, edition: Edition): void {
 		let total = 0;
 		let completed = 0;
-		for (const clip of project.content.timeline.getFirstTrack(TrackType.Subtitle).clips) {
+		for (const clip of project.content.timeline.getRecitationTrack().clips) {
 			if (!(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip)) continue;
 			const translation = clip.translations[edition.name];
 			if (!(translation instanceof VerseTranslation)) continue;
@@ -431,16 +485,15 @@ export class ProjectTranslation extends SerializableBase {
 			);
 
 			// Supprime les traductions de l'édition dans tous les clips traduisibles.
-			for (const subtitle of [
-				...globalState.getSubtitleClips,
-				...globalState.getPredefinedSubtitleClips
-			]) {
+			for (const subtitle of project.content.timeline.getRecitationTrack().clips) {
+				if (!(subtitle instanceof SubtitleClip || subtitle instanceof PredefinedSubtitleClip))
+					continue;
 				if (subtitle.translations[edition.name]) {
 					delete subtitle.translations[edition.name];
 				}
 			}
 
-			project.detail.updatePercentageTranslated(edition);
+			this.updateProjectPercentage(project, edition);
 		});
 	}
 

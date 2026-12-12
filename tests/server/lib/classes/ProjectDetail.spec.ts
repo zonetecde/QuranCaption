@@ -111,7 +111,7 @@ describe('ProjectDetail project type', () => {
 			videoStartTime: 0,
 			videoEndTime: 1_000
 		} as never);
-		vi.spyOn(VerseRange, 'getVerseRange').mockReturnValue(
+		vi.spyOn(VerseRange, 'getVerseRangeFromClips').mockReturnValue(
 			new VerseRange([
 				{ surah: 1, verseStart: 1, verseEnd: 7 },
 				{ surah: 2, verseStart: 1, verseEnd: 5 }
@@ -124,7 +124,13 @@ describe('ProjectDetail project type', () => {
 
 		const detail = new ProjectDetail('My Project', 'Mishary Alafasy');
 
-		expect(detail.generateExportFileName()).toBe(
+		expect(
+			detail.generateExportFileName(
+				globalState.getExportState,
+				[],
+				globalState.settings.defaultValuesSettings.exportFileNameFormat
+			)
+		).toBe(
 			'My Project - Al-Fatiha, Al-Baqarah (1, 2) - Mishary Alafasy - Al-Fatiha 1-7, Al-Baqarah 1-5'
 		);
 	});

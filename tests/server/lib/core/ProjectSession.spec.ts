@@ -114,7 +114,12 @@ it('invalidates an open session only after removal, even when media cleanup then
 	const remove = vi.fn().mockRejectedValueOnce(new Error('locked')).mockResolvedValue(undefined);
 	const write = vi.fn().mockResolvedValue(undefined);
 	const store = new ProjectStore(
-		{ exists: vi.fn().mockResolvedValue(false), read: vi.fn(), write, remove },
+		{
+			exists: vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true),
+			read: vi.fn().mockResolvedValue(JSON.stringify(fixture())),
+			write,
+			remove
+		},
 		talkCodec
 	);
 	await store.save(session);

@@ -15,15 +15,13 @@ import {
 } from './SubtitleContentFactory.js';
 
 type WordBoundarySplitRequest = {
-	clips: Clip[];
-	clipIndex: number;
 	clip: SubtitleClip;
 	splitTimeMs: number;
 	leftEndWordIndex: number;
 	resolveProperties: SubtitlePropertiesResolver;
-	preserveReview?: boolean;
-	apply: (commit: () => void) => boolean;
 };
+
+export type PreparedSplit = { left: SubtitleClip; right: SubtitleClip };
 
 /** Regroupe les règles métier propres au découpage des sous-titres. */
 export class SubtitleSplitService {
@@ -48,20 +46,22 @@ export class SubtitleSplitService {
 	}
 
 	/**
-	 * Coupe un clip Quran en conservant ses plages de mots et timestamps WBW.
+	 * Prépare les deux moitiés d’un clip Quran sans modifier la piste.
 	 * @param {WordBoundarySplitRequest} request Données nécessaires à la coupe.
-	 * @returns {Promise<boolean>} `true` lorsque la coupe a été appliquée.
+	 * @returns {Promise<PreparedSplit | null>} Moitiés détachées avec leurs timestamps WBW.
 	 */
-	static async splitAtWordBoundary(request: WordBoundarySplitRequest): Promise<boolean> {
+	static async prepareWordBoundary(
+		request: WordBoundarySplitRequest
+	): Promise<PreparedSplit | null> {
 		const { clip, splitTimeMs, leftEndWordIndex } = request;
 		const metadata = clip.alignmentMetadata;
-		if (!metadata) return false;
+		if (!metadata) return null;
 		if (leftEndWordIndex < clip.startWordIndex || leftEndWordIndex >= clip.endWordIndex) {
-			return false;
+			return null;
 		}
 
 		const verse = await Quran.getVerse(clip.surah, clip.verse);
-		if (!verse) return false;
+		if (!verse) return null;
 		const originalEndTime = clip.endTime;
 		const originalStartTime = clip.startTime;
 		const originalStartWordIndex = clip.startWordIndex;
@@ -71,6 +71,9 @@ export class SubtitleSplitService {
 		const rightClip = clip.cloneWithTimes(splitTimeMs, originalEndTime);
 
 		const left = clip.cloneWithTimes(originalStartTime, splitTimeMs);
+		// Les filtres de subdivision identifient la partie gauche par l'identifiant d'origine.
+		left.id = clip.id;
+		left.clearVisualMerge();
 		await SubtitleContentFactory.hydrateClip(
 			left,
 			verse,
@@ -109,17 +112,32 @@ export class SubtitleSplitService {
 			splitTimeMs / 1000,
 			originalEndTime / 1000
 		);
-		return request.apply(() => {
-			splitClip(request.clips, request.clipIndex, rightClip);
-			SubtitleContentFactory.applyContent(clip, left);
-			clip.alignmentMetadata = left.alignmentMetadata;
-			rightClip.visualMergeGroupId = null;
-			rightClip.visualMergeMode = null;
-			if (!request.preserveReview) {
-				this.markAsManualEdit(clip);
-				this.markAsManualEdit(rightClip);
-			}
-		});
+		rightClip.clearVisualMerge();
+		return { left, right: rightClip };
+	}
+
+	/**
+	 * Insère la partie droite tout en préservant l’instance d’origine à gauche.
+	 * @param {Clip[]} clips Piste validée par l'appelant.
+	 * @param {SubtitleClip} clip Source de la coupe.
+	 * @param {PreparedSplit} split Moitiés préparées.
+	 * @param {boolean} manual Indique une coupe manuelle.
+	 * @returns {void}
+	 */
+	static applyWordBoundary(
+		clips: Clip[],
+		clip: SubtitleClip,
+		split: PreparedSplit,
+		manual = false
+	): void {
+		const { left, right } = split;
+		splitClip(clips, clips.indexOf(clip), right);
+		SubtitleContentFactory.applyContent(clip, left);
+		clip.alignmentMetadata = left.alignmentMetadata;
+		if (manual) {
+			this.markAsManualEdit(clip);
+			this.markAsManualEdit(right);
+		}
 	}
 
 	/**

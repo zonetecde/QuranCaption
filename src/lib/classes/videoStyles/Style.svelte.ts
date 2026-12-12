@@ -1,19 +1,7 @@
 import { SerializableBase } from '../misc/SerializableBase';
-import { globalState } from '$lib/runes/main.svelte';
 import type { TimedOverlayRange } from '$lib/services/TimedOverlayRanges';
 import { resolveKeyframeVisibilityOpacity, resolvePreviewKeyframeValue } from './styleRuntime';
 import type { StyleKeyframe, StyleName, StyleValueType } from './types';
-
-/**
- * Lit le fondu de l'éditeur quand aucun temps de fondu explicite n'est fourni.
- * @returns {number} Durée du fondu en millisecondes.
- */
-export function getPreviewKeyframeFadeDuration(): number {
-	const fadeStyle = globalState.currentProject?.content?.videoStyle
-		?.getStylesOfTarget('global')
-		.findStyle?.('fade-duration');
-	return Math.max(0, Number(fadeStyle?.value ?? 0));
-}
 
 export class Style extends SerializableBase {
 	id: string = $state('');
@@ -74,7 +62,7 @@ export class Style extends SerializableBase {
 	 * @param {number} fadeDuration Durée du fondu entre images clés en millisecondes.
 	 * @returns {Style['value']} Valeur de base ou dernière image clé atteinte.
 	 */
-	getValueAt(time: number, fadeDuration = getPreviewKeyframeFadeDuration()): Style['value'] {
+	getValueAt(time: number, fadeDuration = 0): Style['value'] {
 		return resolvePreviewKeyframeValue(this, this.keyframes, time, this.value, fadeDuration);
 	}
 
@@ -84,7 +72,7 @@ export class Style extends SerializableBase {
 	 * @param {number} fadeDuration Durée du fondu en millisecondes.
 	 * @returns {number} Opacité entre zéro et un.
 	 */
-	getVisibilityOpacityAt(time: number, fadeDuration = getPreviewKeyframeFadeDuration()): number {
+	getVisibilityOpacityAt(time: number, fadeDuration = 0): number {
 		return resolveKeyframeVisibilityOpacity(this.keyframes, time, this.value, fadeDuration);
 	}
 
@@ -127,39 +115,20 @@ export class Style extends SerializableBase {
 	}
 
 	/**
-	 * Recherche la catégorie qui contient ce style dans la configuration courante.
-	 * @returns {string} Identifiant de la catégorie, ou une chaîne vide si elle est introuvable.
-	 */
-	getCategory(): string {
-		for (const category of globalState.getVideoStyle.getStylesOfTarget('arabic').categories) {
-			if (category.styles.some((style) => style.id === this.id)) {
-				return category.id;
-			}
-		}
-		for (const category of globalState.getVideoStyle.getStylesOfTarget('global').categories) {
-			if (category.styles.some((style) => style.id === this.id)) {
-				return category.id;
-			}
-		}
-		return '';
-	}
-
-	/**
 	 * Méthode utile uniquement si valueType est composite.
 	 * Génère le CSS d'un style composite
 	 * @param {number} [time] Position de la timeline en millisecondes.
+	 * @param {number} fadeDuration Fondu du projet à afficher.
 	 * @returns {string} CSS généré pour ce style composite.
 	 */
-	generateCSSForComposite(time?: number): string {
+	generateCSSForComposite(time = 0, fadeDuration = 0): string {
 		// Récupère tous les styles composites pour un style donné
 		const compositeStyles = this.value as Style[];
-		const currentTime =
-			time ?? globalState.currentProject?.projectEditorState?.timeline.cursorPosition ?? 0;
 
 		let css = '';
 		for (let i = 0; i < compositeStyles.length; i++) {
 			const element = compositeStyles[i];
-			const effectiveValue = element.getValueAt(currentTime);
+			const effectiveValue = element.getValueAt(time, fadeDuration);
 
 			if (element.id === 'outline-enable' && !effectiveValue) {
 				// Si on désactive l'outline, alors on skip les 3 styles concernant l'outline

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { ProjectService } from '$lib/services/ProjectService';
 	import { getProjectSession } from '$lib/editor/projectSession';
 	import { preferences } from '$lib/editor/projectFile';
 	import { onMount, tick } from 'svelte';
@@ -246,7 +247,7 @@
 
 		isAutosaving = true;
 		try {
-			const saving = project.save();
+			const saving = ProjectService.saveAndIndex(project);
 			const mutation = history.mutation;
 			await saving;
 			savedMutation = mutation;

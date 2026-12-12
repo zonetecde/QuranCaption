@@ -22,13 +22,8 @@ import {
 } from './audio';
 import { applySegmentationResponseToProject } from './apply-segmentation';
 import { normalizeRiwayahSegmentationResponse } from './riwayah';
-import {
-	beginAudioNormalizationIfNeeded,
-	normalizeAudioForProject
-} from './audio-normalize.svelte';
+import { normalizeAudioForProject } from './audio-normalize.svelte';
 import type { Project } from '$lib/classes/Project';
-import { TrackType } from '$lib/classes/enums';
-import type { SubtitleTrack } from '$lib/classes/Track.svelte';
 import {
 	AutoSegmentationExecutionCoordinator,
 	getAutoSegmentationBusyMessage
@@ -152,7 +147,7 @@ export async function runAutoSegmentationForProject(
 		return { status: 'failed', message: 'No audio clip found in the project.' };
 	}
 
-	const subtitleTrack = project.content.timeline.getFirstTrack(TrackType.Subtitle) as SubtitleTrack;
+	const subtitleTrack = project.content.timeline.getRecitationTrack();
 	if (subtitleTrack.clips.length > 0) {
 		if (executionOptions.headless && executionOptions.overwriteExistingSubtitles !== true) {
 			return { status: 'cancelled' };
@@ -165,10 +160,7 @@ export async function runAutoSegmentationForProject(
 
 	if (!isCurrent()) return { status: 'cancelled' };
 	// Re-timing audio en parallèle de la segmentation (point d'attente : apply).
-	const audioNormalizationPromise = executionOptions.headless
-		? normalizeAudioForProject(project)
-		: undefined;
-	if (!executionOptions.headless) beginAudioNormalizationIfNeeded();
+	const audioNormalizationPromise = normalizeAudioForProject(project);
 
 	try {
 		const basePayload = buildBasePayload(audioInfo, audioClips, {

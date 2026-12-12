@@ -1,3 +1,4 @@
+import { projectTask } from '$lib/services/providers/projectTask';
 import { globalState } from '$lib/runes/main.svelte';
 import ModalManager from '$lib/components/modals/ModalManager';
 import {
@@ -68,20 +69,21 @@ export async function downloadAndApply(preset: CommunityStylePreset): Promise<vo
 	// Empêche les téléchargements simultanés
 	const project = globalState.currentProject;
 	if (!project || state.downloadingPresetId) return;
+	const current = projectTask(project);
 
 	const confirmed = await ModalManager.confirmModal(
 		get(LL).editor.overwriteStylesConfirm({ name: preset.name }),
 		false
 	);
-	if (!confirmed) return;
+	if (!confirmed || !current()) return;
 
 	state.downloadingPresetId = preset.id;
 	try {
 		const styleData = await getCommunityPresetStyle(preset.id);
 		const stored = await storeLocalPreset(buildCommunityPresetData(preset, styleData));
-		if (!stored || project !== globalState.currentProject) return;
+		if (!stored || !current()) return;
 
-		await project.content.videoStyle.importStyles(styleData);
+		if (!(await project.content.videoStyle.importStyles(styleData))) return;
 		if (project !== globalState.currentProject) return;
 		AnalyticsService.trackStylePresetApplied({
 			source: 'community',

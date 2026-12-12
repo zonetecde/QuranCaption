@@ -1,3 +1,7 @@
+import {
+	VideoStyleSchemaService,
+	type StyleSchema
+} from '$lib/classes/videoStyles/VideoStyleSchemaService';
 import type { ProjectContent } from '$lib/classes/ProjectContent.svelte';
 import type {
 	StyleName,
@@ -9,7 +13,7 @@ import { getCustomStyleClips, importCustomStyleClips } from './ProjectStyleConte
 import { getOverlayLayerOrder } from './OverlayLayerService';
 
 type ApplyStylePresetOptions = {
-	videoStyle: VideoStyle;
+	schema: StyleSchema;
 	projectContent: ProjectContent;
 	data: VideoStyleFileData;
 	translationAssignments?: Record<string, string>;
@@ -32,9 +36,10 @@ export function getPresetTranslationTargets(data: VideoStyleFileData): string[] 
 /**
  * Applique un preset de manière déterministe à un projet explicite.
  * @param {ApplyStylePresetOptions} options Projet, styles et affectations à appliquer.
- * @returns {Promise<void>} Promesse résolue après la mise à niveau du schéma.
+ * @returns {void} Publication synchrone des styles et des clips.
  */
-export async function applyStylePresetToProject(options: ApplyStylePresetOptions): Promise<void> {
+export function applyStylePresetToProject(options: ApplyStylePresetOptions): void {
+	const { videoStyle } = options.projectContent;
 	const preservedStyleIds: StyleName[] = [
 		'video-clip-transition',
 		'video-clip-transition-duration',
@@ -43,10 +48,8 @@ export async function applyStylePresetToProject(options: ApplyStylePresetOptions
 		'media-rotation',
 		'media-scale'
 	];
-	const previousGlobalStyles = options.videoStyle.styles.find(
-		(styles) => styles.target === 'global'
-	);
-	const videoStyleConstructor = options.videoStyle.constructor as unknown as {
+	const previousGlobalStyles = videoStyle.styles.find((styles) => styles.target === 'global');
+	const videoStyleConstructor = videoStyle.constructor as unknown as {
 		fromJSON(data: Record<string, unknown>): VideoStyle;
 	};
 	const imported = videoStyleConstructor.fromJSON(options.data.videoStyle);
@@ -54,11 +57,11 @@ export async function applyStylePresetToProject(options: ApplyStylePresetOptions
 
 	for (const importedStyles of imported.styles) {
 		if (importedStyles.target === 'arabic' || importedStyles.target === 'global') {
-			replaceTargetStyles(options.videoStyle, importedStyles.target, importedStyles);
+			replaceTargetStyles(videoStyle, importedStyles.target, importedStyles);
 			continue;
 		}
 		if (projectTranslations.some((translation) => translation.name === importedStyles.target)) {
-			replaceTargetStyles(options.videoStyle, importedStyles.target, importedStyles);
+			replaceTargetStyles(videoStyle, importedStyles.target, importedStyles);
 		}
 	}
 
@@ -72,7 +75,7 @@ export async function applyStylePresetToProject(options: ApplyStylePresetOptions
 			JSON.parse(JSON.stringify(sourceStyles)) as Record<string, unknown>
 		);
 		copied.target = target;
-		replaceTargetStyles(options.videoStyle, target, copied);
+		replaceTargetStyles(videoStyle, target, copied);
 	}
 
 	const customClips = options.data.customClips?.length
@@ -83,7 +86,7 @@ export async function applyStylePresetToProject(options: ApplyStylePresetOptions
 	const importedCustomClips = getCustomStyleClips(options.projectContent).slice(
 		existingCustomCount
 	);
-	await options.videoStyle.ensureStylesSchemaUpToDate(options.projectContent);
+	VideoStyleSchemaService.ensureUpToDate(options.schema, videoStyle.styles, options.projectContent);
 	const presetOrder = Array.isArray(options.data.overlayLayerOrder)
 		? options.data.overlayLayerOrder.flatMap((id) => {
 				if (typeof id !== 'string') return [];
@@ -105,7 +108,7 @@ export async function applyStylePresetToProject(options: ApplyStylePresetOptions
 		options.projectContent,
 		presetOrder
 	);
-	const globalStyles = options.videoStyle.styles.find((styles) => styles.target === 'global');
+	const globalStyles = videoStyle.styles.find((styles) => styles.target === 'global');
 	if (previousGlobalStyles && globalStyles) {
 		for (const id of preservedStyleIds) {
 			const previous = previousGlobalStyles.findStyle(id);

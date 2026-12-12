@@ -54,6 +54,25 @@ export class SubtitleContentFactory {
 	}
 
 	/**
+	 * Remplace le texte préparé en gardant les références, les temps et le style du clip.
+	 * @param {SubtitleClip} clip Clip de la piste.
+	 * @param {SubtitleClip} source Contenu calculé hors piste.
+	 * @returns {void}
+	 */
+	static applyContent(clip: SubtitleClip, source: SubtitleClip): void {
+		clip.verse = source.verse;
+		clip.surah = source.surah;
+		clip.startWordIndex = source.startWordIndex;
+		clip.endWordIndex = source.endWordIndex;
+		clip.text = source.text;
+		clip.wbwTranslation = source.wbwTranslation;
+		clip.isFullVerse = source.isFullVerse;
+		clip.isLastWordsOfVerse = source.isLastWordsOfVerse;
+		clip.translations = source.translations;
+		clip.clearArabicInlineStyles();
+	}
+
+	/**
 	 * Met à jour le contenu d'un clip existant depuis une plage de verset.
 	 * @param {SubtitleClip} clip Clip à hydrater.
 	 * @param {Verse} verse Verset source.

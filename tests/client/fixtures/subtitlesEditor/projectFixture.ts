@@ -229,7 +229,7 @@ export function setupSubtitlesEditorProjectFixture(
 		.mockImplementation(() => undefined);
 
 	const addSubtitle = vi.spyOn(subtitleTrack, 'addSubtitle').mockResolvedValue(true);
-	const editSubtitleSpy = vi.spyOn(subtitleTrack, 'editSubtitle').mockResolvedValue(undefined);
+	const editSubtitleSpy = vi.spyOn(subtitleTrack, 'editSubtitle').mockResolvedValue(true);
 	const addSilence = vi.spyOn(subtitleTrack, 'addSilence').mockReturnValue(true);
 	const addPredefinedSubtitle = vi
 		.spyOn(subtitleTrack, 'addPredefinedSubtitle')

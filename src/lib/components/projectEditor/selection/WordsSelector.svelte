@@ -301,7 +301,10 @@
 			return;
 		}
 
-		if (subtitlesEditorState().endWordIndex < (await selectedVerse())!.words.length - 1) {
+		const project = globalState.currentProject;
+		const verse = await selectedVerse();
+		if (!verse || project !== globalState.currentProject) return;
+		if (subtitlesEditorState().endWordIndex < verse.words.length - 1) {
 			subtitlesEditorState().endWordIndex += 1;
 		} else {
 			// Passe au verse suivant si on est à la fin du verset
@@ -344,17 +347,18 @@
 
 		if (isAddingSubtitle) return;
 		isAddingSubtitle = true;
+		const project = globalState.currentProject;
 
 		try {
 			// Ajoute une sous-titre avec les mots sélectionnés
 			const verse = await selectedVerse();
-			if (!verse) return;
+			if (!verse || !project || project !== globalState.currentProject) return;
 
 			const subtitleTrack = globalState.getSubtitleTrack;
 
 			const currentEdited = subtitlesEditorState().editSubtitle;
 			if (currentEdited) {
-				await subtitleTrack.editSubtitle(
+				const applied = await subtitleTrack.editSubtitle(
 					currentEdited,
 					verse,
 					subtitlesEditorState().startWordIndex,
@@ -362,11 +366,13 @@
 					subtitlesEditorState().selectedSurah
 				);
 
+				if (!applied || project !== globalState.currentProject) return;
 				// Si on était en train de diviser un sous-titre, on passe au suivant
 				const didAdvance = finishSubtitleEdit(currentEdited.id);
 				toast.success(get(LL).editor.subtitleUpdated());
 				if (!didAdvance) {
 					await selectNextWord();
+					if (project !== globalState.currentProject) return;
 					subtitlesEditorState().startWordIndex = subtitlesEditorState().endWordIndex;
 				}
 				return;
@@ -379,10 +385,11 @@
 				subtitlesEditorState().selectedSurah
 			);
 
-			if (success) {
+			if (success && project === globalState.currentProject) {
 				await selectNextWord();
+				if (project !== globalState.currentProject) return;
 				subtitlesEditorState().startWordIndex = subtitlesEditorState().endWordIndex;
-				globalState.currentProject!.detail.updateVideoDetailAttributes();
+				project.detail.updateVideoDetailAttributes();
 			}
 		} finally {
 			isAddingSubtitle = false;

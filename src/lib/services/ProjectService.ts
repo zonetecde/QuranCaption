@@ -277,34 +277,43 @@ export class ProjectService {
 	}
 
 	/**
-	 * Sauvegarde un projet sur l'ordinateur
-	 * @param project Le projet à sauver
+	 * Ordonne les écritures et suppressions de toutes les instances du même fichier.
+	 * @param {number} id Identifiant du projet.
+	 * @param {() => Promise<void>} mutate Opération de stockage.
+	 * @returns {Promise<void>} Résultat de cette opération, sans bloquer la suivante en cas d'erreur.
 	 */
-	static async save(project: Project) {
+	private static async changeFile(id: number, mutate: () => Promise<void>): Promise<void> {
+		const write = (this.writes.get(id) ?? Promise.resolve()).then(mutate);
+		const tail = write.catch(() => {});
+		this.writes.set(id, tail);
+		try {
+			await write;
+		} finally {
+			if (this.writes.get(id) === tail) this.writes.delete(id);
+		}
+	}
+
+	/**
+	 * Sauvegarde un projet sur l'ordinateur.
+	 * @param {Project} project Projet à sauvegarder.
+	 * @returns {Promise<void>} Publication du fichier de la révision demandée.
+	 */
+	static async save(project: Project): Promise<void> {
 		const session = getProjectSession(project);
 		const file = encodeProject(project);
 		const id = file.detail.id;
 		if (!this.loadedVersions.has(project))
 			this.loadedVersions.set(project, this.versions.get(id) ?? 0);
-		await session.save(JSON.stringify(file), async (snapshot) => {
-			// Deux instances (éditeur et lot) peuvent viser le même fichier.
-			const previous = this.writes.get(id) ?? Promise.resolve();
-			const write = previous.then(async () => {
+		await session.save(JSON.stringify(file), (snapshot) =>
+			this.changeFile(id, async () => {
 				const version = this.versions.get(id) ?? 0;
 				if (version !== this.loadedVersions.get(project)) throw new Error('Stale project revision');
 				const folder = await this.getProjectsFolderPath();
 				await atomicWrite(await join(folder, id + '.json'), snapshot);
 				this.versions.set(id, version + 1);
 				this.loadedVersions.set(project, version + 1);
-			});
-			const tail = write.catch(() => {});
-			this.writes.set(id, tail);
-			try {
-				await write;
-			} finally {
-				if (this.writes.get(id) === tail) this.writes.delete(id);
-			}
-		});
+			})
+		);
 	}
 
 	/**
@@ -382,28 +391,25 @@ export class ProjectService {
 	 *   à la fin pour éviter une course + un rechargement O(n²) des JSON de projet.
 	 */
 	static async delete(projectId: number, options: { sweepQuaCache?: boolean } = {}): Promise<void> {
-		const projectsPath = await join(await appDataDir(), this.projectsFolder);
-
-		// Détecte AVANT suppression si ce projet référençait le cache QUA : la purge
-		// (coûteuse, scanne tous les projets) ne se déclenche que dans ce cas.
 		let referencedQuaCache = false;
-
-		try {
-			// Construis le chemin d'accès vers le projet
-			const filePath = await join(projectsPath, `${projectId}.json`);
-			try {
-				referencedQuaCache = projectJsonReferencesQuaCache(await readTextFile(filePath));
-			} catch {
-				// JSON illisible/déjà absent : rien à purger pour ce projet.
+		await this.changeFile(projectId, async () => {
+			const filePath = await join(await appDataDir(), this.projectsFolder, projectId + '.json');
+			if (await exists(filePath)) {
+				try {
+					referencedQuaCache = projectJsonReferencesQuaCache(await readTextFile(filePath));
+				} catch {
+					// Un fichier illisible ne permet pas de décider de la purge du cache.
+				}
+				await remove(filePath);
 			}
-			await remove(filePath);
-
-			// Supprime le dossier des assets associés au projet
+			// Invalider les anciennes sessions avant toute nouvelle autosauvegarde.
+			this.versions.set(projectId, (this.versions.get(projectId) ?? 0) + 1);
+			globalState.userProjectsDetails = globalState.userProjectsDetails.filter(
+				(p) => p.id !== projectId
+			);
 			const assetsPath = await this.getAssetFolderForProject(projectId);
-			await remove(assetsPath, { recursive: true });
-		} catch (_e) {
-			// Le projet n'avait pas d'asset
-		}
+			if (await exists(assetsPath)) await remove(assetsPath, { recursive: true });
+		});
 
 		// Purge « eager » du cache partagé : l'audio QUA vit hors du dossier par
 		// projet, donc le remove ci-dessus ne le touche pas. On supprime ici tout
@@ -411,13 +417,6 @@ export class ProjectService {
 		if ((options.sweepQuaCache ?? true) && referencedQuaCache) {
 			await pruneOrphanedQuaCache();
 		}
-
-		// Le supprime de la liste des projets
-		setTimeout(() => {
-			globalState.userProjectsDetails = globalState.userProjectsDetails.filter(
-				(p) => p.id !== projectId
-			);
-		}, 0);
 	}
 
 	/**

@@ -110,13 +110,7 @@ export class SubtitleSplitService {
 		);
 		return request.apply(() => {
 			splitClip(request.clips, request.clipIndex, rightClip);
-			clip.endWordIndex = left.endWordIndex;
-			clip.text = left.text;
-			clip.wbwTranslation = left.wbwTranslation;
-			clip.isFullVerse = left.isFullVerse;
-			clip.isLastWordsOfVerse = left.isLastWordsOfVerse;
-			clip.translations = left.translations;
-			clip.clearArabicInlineStyles();
+			SubtitleContentFactory.applyContent(clip, left);
 			clip.alignmentMetadata = left.alignmentMetadata;
 			rightClip.visualMergeGroupId = null;
 			rightClip.visualMergeMode = null;

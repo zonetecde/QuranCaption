@@ -194,3 +194,60 @@ it('includes pending edits when saving metadata from the editor', async () => {
 	expect(loaded.detail.reciter).toBe('Updated');
 	expect(loaded.content.assets[0].filePath).toBe('edited.mp3');
 });
+
+it('refuses late saves from deleted sessions even if the same identifier is reused', async () => {
+	const old = decodeProject(tutorial);
+	await old.save();
+	await ProjectService.delete(old.detail.id);
+	await expect(old.save()).rejects.toThrow('Stale project revision');
+	expect(globalState.userProjectsDetails).toHaveLength(0);
+	await expect(ProjectService.load(old.detail.id)).rejects.toThrow('not found');
+	const next = decodeProject(tutorial);
+	next.detail.name = 'Restored';
+	await next.save();
+	await expect(old.save()).rejects.toThrow('Stale project revision');
+	expect((await ProjectService.load(next.detail.id)).detail.name).toBe('Restored');
+});
+
+it('derives saved durations from both bounds and validates them on read', () => {
+	const project = decodeProject(tutorial);
+	const clip = project.content.timeline.tracks[1].clips[1];
+	clip.endTime += 42;
+	const data = encodeProject(project);
+	const saved = data.content.timeline.tracks[1].clips[1];
+	expect(saved.duration).toBe(clip.endTime - clip.startTime);
+	saved.duration++;
+	expect(() => decodeProject(data)).toThrow('Invalid clip');
+});
+
+it.each(['switch', 'edit', 'failure'])(
+	'stages subtitle additions and edits until translations arrive (%s)',
+	async (mode) => {
+		const project = decodeProject(tutorial);
+		globalState.currentProject = project;
+		const { history } = getProjectSession(project);
+		const track = project.content.timeline.getFirstTrack(TrackType.Subtitle) as SubtitleTrack;
+		const clip = track.clips[1] as SubtitleClip;
+		project.projectEditorState.timeline.cursorPosition = track.getDuration().ms + 500;
+		const verse = new Verse(1, [new Word('word', 'word', 'one')]);
+		const spy = vi.spyOn(project.content.projectTranslation, 'downloadVerseTranslation');
+		if (mode === 'failure') spy.mockRejectedValue(new Error('offline'));
+		else spy.mockResolvedValue('prepared');
+		const before = encodeProject(project);
+		const editing = track.editSubtitle(clip, verse, 0, 0, 1);
+		const adding = track.addSubtitle(verse, 0, 0, 1);
+		expect(history.inTransaction).toBe(false);
+		expect(spy).toHaveBeenCalledTimes(2);
+		if (mode === 'switch') globalState.currentProject = decodeProject(tutorial);
+		if (mode === 'edit') history.track('rename', () => (project.detail.name = 'new name'));
+		if (mode === 'failure') {
+			await expect(editing).rejects.toThrow('offline');
+			await expect(adding).rejects.toThrow('offline');
+		} else {
+			expect(await Promise.all([editing, adding])).toEqual([false, false]);
+		}
+		expect(encodeProject(project).content).toEqual(before.content);
+		expect(encodeProject(globalState.currentProject).content).toEqual(before.content);
+		expect(history.canUndo).toBe(mode === 'edit');
+	}
+);

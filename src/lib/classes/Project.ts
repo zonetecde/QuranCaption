@@ -26,9 +26,9 @@ export class Project extends SerializableBase {
 	 */
 	async save(updateUpdateAt: boolean = true): Promise<void> {
 		if (updateUpdateAt) this.detail.updateTimestamp();
-		await ProjectService.save(this);
-		const index = globalState.userProjectsDetails.findIndex((p) => p.id === this.detail.id);
 		const summary = this.detail.clone();
+		await ProjectService.save(this);
+		const index = globalState.userProjectsDetails.findIndex((p) => p.id === summary.id);
 		if (index < 0) globalState.userProjectsDetails.unshift(summary);
 		else globalState.userProjectsDetails[index] = summary;
 	}

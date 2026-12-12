@@ -62,6 +62,7 @@ export function encodeProject(project: Project): ProjectFile {
 	) as ProjectFile['content'];
 	for (const track of content.timeline.tracks) {
 		for (const clip of track.clips) {
+			clip.duration = clip.endTime - clip.startTime;
 			if (clip.type === 'Subtitle') clip.type = 'quran-verse';
 		}
 	}

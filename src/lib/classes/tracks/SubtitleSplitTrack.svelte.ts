@@ -37,13 +37,64 @@ export abstract class SubtitleSplitTrack extends Track {
 	abstract unmergeVisualGroup(groupId: string, updatePreview?: boolean): void;
 
 	/**
+	 * Isole les téléchargements et lie la commande à la révision de départ.
+	 * @param {string} label Libellé de la commande.
+	 * @returns {object} Résolveur de texte et validation synchrone.
+	 */
+	private prepareEdit(label: string) {
+		const project = globalState.currentProject;
+		const history = project && getProjectSession(project).history;
+		const mutation = history?.mutation;
+		const revision = history?.revision;
+		const source = project?.content.projectTranslation;
+		const prepared = new ProjectTranslation();
+		if (source) {
+			prepared.addedTranslationEditions = [...source.addedTranslationEditions];
+			prepared.downloadVerseTranslation = source.downloadVerseTranslation.bind(source);
+		}
+		return {
+			/**
+			 * @param {Verse} verse Verset à traduire.
+			 * @param {number} first Premier mot inclus.
+			 * @param {number} last Dernier mot inclus.
+			 * @param {number} surah Sourate source.
+			 * @returns {Promise<SubtitleContentProperties>} Texte préparé hors historique.
+			 */
+			resolveProperties: (verse: Verse, first: number, last: number, surah: number) =>
+				this.getSubtitlesProperties(verse, first, last, surah, prepared),
+			/**
+			 * @param {() => void} commit Mutations préparées.
+			 * @returns {boolean} Révision toujours valide et commande appliquée.
+			 */
+			apply: (commit: () => void): boolean => {
+				if (
+					project !== globalState.currentProject ||
+					history?.mutation !== mutation ||
+					history?.revision !== revision
+				)
+					return false;
+				ProjectHistoryManager.track(label, () => {
+					if (source) {
+						for (const [edition, verses] of Object.entries(prepared.versesTranslations)) {
+							source.versesTranslations[edition] ??= {};
+							Object.assign(source.versesTranslations[edition], verses);
+						}
+					}
+					commit();
+				});
+				return true;
+			}
+		};
+	}
+
+	/**
 	 * Modifie un sous-titre existant ou transforme un clip spécial en sous-titre Quran.
 	 * @param {SubtitleClip | PredefinedSubtitleClip | SilenceClip | ClipWithTranslation | null} subtitle Clip à modifier.
 	 * @param {Verse} verse Nouveau verset du sous-titre.
 	 * @param {number} firstWordIndex Index du premier mot.
 	 * @param {number} lastWordIndex Index du dernier mot.
 	 * @param {number} surah Numéro de la sourate.
-	 * @returns {Promise<void>} Promesse résolue lorsque la modification est terminée.
+	 * @returns {Promise<boolean>} Modification appliquée au projet d’origine.
 	 */
 	async editSubtitle(
 		subtitle: SubtitleClip | PredefinedSubtitleClip | SilenceClip | ClipWithTranslation | null,
@@ -51,46 +102,36 @@ export abstract class SubtitleSplitTrack extends Track {
 		firstWordIndex: number,
 		lastWordIndex: number,
 		surah: number
-	): Promise<void> {
-		ProjectHistoryManager.begin('edit subtitle');
-		try {
-			if (subtitle instanceof SubtitleClip && subtitle.visualMergeGroupId) {
-				this.unmergeVisualGroup(subtitle.visualMergeGroupId, false);
-			}
-			if (subtitle?.type !== 'Subtitle') {
-				const newSubtitle = await SubtitleContentFactory.createClip(
-					{
-						startTime: subtitle!.startTime,
-						endTime: subtitle!.endTime,
-						surah,
-						verse,
-						firstWordIndex,
-						lastWordIndex,
-						associatedImageSource: subtitle instanceof ClipWithTranslation ? subtitle : undefined
-					},
-					this.getSubtitlesProperties.bind(this)
-				);
-				const clipIndex = this.clips.findIndex((clip) => clip.id === subtitle!.id);
-				if (clipIndex !== -1) this.clips[clipIndex] = newSubtitle;
-				subtitle = newSubtitle;
-			} else if (subtitle instanceof SubtitleClip) {
-				subtitle.verse = verse.id;
-				subtitle.surah = surah;
-				await SubtitleContentFactory.hydrateClip(
-					subtitle,
-					verse,
-					firstWordIndex,
-					lastWordIndex,
-					this.getSubtitlesProperties.bind(this)
-				);
-			}
+	): Promise<boolean> {
+		if (!subtitle) return false;
+		const index = this.clips.indexOf(subtitle);
+		if (index < 0) return false;
+		const edit = this.prepareEdit('edit subtitle');
+		const next = await SubtitleContentFactory.createClip(
+			{
+				startTime: subtitle.startTime,
+				endTime: subtitle.endTime,
+				surah,
+				verse,
+				firstWordIndex,
+				lastWordIndex,
+				associatedImageSource: subtitle instanceof ClipWithTranslation ? subtitle : undefined
+			},
+			edit.resolveProperties
+		);
+		if (this.clips[index] !== subtitle) return false;
+		return edit.apply(() => {
 			if (subtitle instanceof SubtitleClip) {
-				subtitle.markAsManualEdit();
-				scheduleWbwRealign([subtitle], { reason: 'text' });
+				if (subtitle.visualMergeGroupId)
+					this.unmergeVisualGroup(subtitle.visualMergeGroupId, false);
+				SubtitleContentFactory.applyContent(subtitle, next);
+			} else {
+				this.clips[index] = next;
 			}
-		} finally {
-			ProjectHistoryManager.commit();
-		}
+			const result = subtitle instanceof SubtitleClip ? subtitle : next;
+			result.markAsManualEdit();
+			scheduleWbwRealign([result], { reason: 'text' });
+		});
 	}
 
 	/**
@@ -100,9 +141,6 @@ export abstract class SubtitleSplitTrack extends Track {
 	 * @returns {Promise<boolean>} `true` lorsque le sous-titre a été scindé.
 	 */
 	async splitSubtitle(clipId: number, options: SubtitleSplitOptions = {}): Promise<boolean> {
-		const project = globalState.currentProject;
-		const history = project && getProjectSession(project).history;
-		const revision = history?.mutation;
 		const clipIndex = this.clips.findIndex((clip) => clip.id === clipId);
 		if (clipIndex === -1) return false;
 		const clip = this.clips[clipIndex];
@@ -120,24 +158,15 @@ export abstract class SubtitleSplitTrack extends Track {
 			toast.error(get(LL).editor.cursorMustBeInsideSubtitle());
 			return false;
 		}
-		/** Applique la coupe préparée sur la seule révision d'origine.
-		 * @param {() => void} commit Mutations synchrones.
-		 * @returns {boolean} Coupe appliquée.
-		 */
-		const apply = (commit: () => void): boolean => {
-			if (
-				project !== globalState.currentProject ||
-				history?.mutation !== revision ||
-				this.clips[clipIndex] !== clip
-			)
-				return false;
-			ProjectHistoryManager.track('split subtitle', () => {
+		const edit = this.prepareEdit('split subtitle');
+		/** @param {() => void} commit Coupe préparée. @returns {boolean} Coupe appliquée. */
+		const apply = (commit: () => void): boolean =>
+			this.clips[clipIndex] === clip &&
+			edit.apply(() => {
 				if (clip instanceof SubtitleClip && clip.visualMergeGroupId)
 					this.unmergeVisualGroup(clip.visualMergeGroupId, false);
 				commit();
 			});
-			return true;
-		};
 		const candidate =
 			clip instanceof SubtitleClip && !options.forceExactCursor
 				? WordTiming.getNearestWordBoundarySplitCandidate(clip, splitTime)
@@ -151,31 +180,14 @@ export abstract class SubtitleSplitTrack extends Track {
 			const index =
 				candidate?.leftEndWordIndex ?? WordTiming.getExactCursorSplitWordIndex(clip, at);
 			if (index !== null && index < clip.endWordIndex) {
-				// Préparer les traductions hors du graphe observé, sans modifier la révision en attente.
-				const source = project?.content.projectTranslation;
-				const prepared = new ProjectTranslation();
-				if (source) {
-					prepared.addedTranslationEditions = source.addedTranslationEditions;
-					prepared.downloadVerseTranslation = source.downloadVerseTranslation.bind(source);
-				}
 				return SubtitleSplitService.splitAtWordBoundary({
 					clips: this.clips,
 					clipIndex,
 					clip,
 					splitTimeMs: at,
 					leftEndWordIndex: index,
-					apply: (commit) =>
-						apply(() => {
-							if (source) {
-								for (const [edition, verses] of Object.entries(prepared.versesTranslations)) {
-									if (!source.versesTranslations[edition]) source.versesTranslations[edition] = {};
-									Object.assign(source.versesTranslations[edition], verses);
-								}
-							}
-							commit();
-						}),
-					resolveProperties: (verse, first, last, surah) =>
-						this.getSubtitlesProperties(verse, first, last, surah, prepared)
+					apply,
+					resolveProperties: edit.resolveProperties
 				});
 			}
 		}
@@ -209,24 +221,18 @@ export abstract class SubtitleSplitTrack extends Track {
 		lastWordIndex: number,
 		surah: number
 	): Promise<boolean> {
-		ProjectHistoryManager.begin('add subtitle');
-		try {
-			const startTime = this.getDuration().ms + 1;
-			const endTime = globalState.currentProject?.projectEditorState.timeline.cursorPosition || -1;
-			if (endTime < startTime) {
-				toast.error(get(LL).editor.endTimeMustBeGreater());
-				return false;
-			}
-			this.clips.push(
-				await SubtitleContentFactory.createClip(
-					{ startTime, endTime, surah, verse, firstWordIndex, lastWordIndex },
-					this.getSubtitlesProperties.bind(this)
-				)
-			);
-			return true;
-		} finally {
-			ProjectHistoryManager.commit();
+		const startTime = this.getDuration().ms + 1;
+		const endTime = globalState.currentProject?.projectEditorState.timeline.cursorPosition || -1;
+		if (endTime < startTime) {
+			toast.error(get(LL).editor.endTimeMustBeGreater());
+			return false;
 		}
+		const edit = this.prepareEdit('add subtitle');
+		const clip = await SubtitleContentFactory.createClip(
+			{ startTime, endTime, surah, verse, firstWordIndex, lastWordIndex },
+			edit.resolveProperties
+		);
+		return edit.apply(() => this.clips.push(clip));
 	}
 
 	/**

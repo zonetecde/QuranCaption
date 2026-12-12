@@ -51,6 +51,8 @@ export abstract class SubtitleVisualMergeTrack extends SubtitleSplitTrack {
 				if (editorState.editSubtitle?.id === id) {
 					editorState.editSubtitle = null;
 					editorState.pendingSplitEditNextId = null;
+				} else if (editorState.pendingSplitEditNextId === id) {
+					editorState.pendingSplitEditNextId = null;
 				}
 			}
 		} finally {

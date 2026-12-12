@@ -68,16 +68,6 @@ export class Track extends SerializableBase {
 		}
 	}
 
-	/** Supprime le dernier clip dans une transaction d'historique. @returns {void} */
-	removeLastClip(): void {
-		ProjectHistoryManager.begin('remove last clip');
-		try {
-			if (this.clips.length) this.clips.pop();
-		} finally {
-			ProjectHistoryManager.commit();
-		}
-	}
-
 	/** Retourne un clip par identifiant. @param {number} clipId Identifiant recherché. @returns {Clip} Clip correspondant. */
 	getClipById(clipId: number): Clip {
 		return this.clips[getClipIndexById(this, clipId)]!;

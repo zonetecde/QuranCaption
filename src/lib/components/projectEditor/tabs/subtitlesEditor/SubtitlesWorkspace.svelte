@@ -3,7 +3,8 @@
 	import Settings from '$lib/classes/Settings.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
-	import { setSubtitleBoundary } from '$lib/services/SubtitleActions';
+	import { movePlayhead } from '../../timeline/timelineActions';
+	import { addSubtitlePreset, setSubtitleBoundary, splitSubtitle } from '$lib/services/SubtitleActions';
 	import { get } from 'svelte/store';
 	import { fade } from 'svelte/transition';
 	import AutoSegmentationModal from './modal/AutoSegmentationModal.svelte';
@@ -41,52 +42,10 @@
 		presetPickerOpen = false;
 	}
 
-	/**
-	 * Déplace le curseur de lecture de quelques secondes et synchronise l'aperçu.
-	 *
-	 * @param {number} offsetMs Décalage en millisecondes.
-	 * @returns {void}
-	 */
-	function movePlaybackCursor(offsetMs: number): void {
-		const currentPosition = globalState.getTimelineState.cursorPosition;
-		const newPosition = Math.max(1, currentPosition + offsetMs);
-		globalState.getTimelineState.cursorPosition = newPosition;
-		globalState.getTimelineState.movePreviewTo = newPosition;
-		globalState.getVideoPreviewState.scrollTimelineToCursor();
-	}
-
-	/**
-	 * Divise le sous-titre sous le curseur et prépare l'édition séquentielle des deux parties.
-	 *
-	 * @returns {Promise<void>}
-	 */
+	/** Coupe au curseur et enchaîne l'édition des deux extraits de verset. @returns {Promise<void>} */
 	async function splitSubtitleAtCursor(): Promise<void> {
-		const subtitleTrack = globalState.getSubtitleTrack;
-		const currentClip = subtitleTrack.getCurrentClip(globalState.getTimelineState.cursorPosition);
-		if (!currentClip) return;
-
-		const leftClipIndex = subtitleTrack.clips.findIndex((clip) => clip.id === currentClip.id);
-		const didSplit = await subtitleTrack.splitSubtitle(currentClip.id, { forceExactCursor: true });
-		if (!didSplit) return;
-
-		globalState.currentProject?.detail.updateVideoDetailAttributes();
-		globalState.updateVideoPreviewUI();
-		if (!(currentClip instanceof SubtitleClip)) return;
-
-		const rightClip = subtitleTrack.clips[leftClipIndex + 1];
-		if (!(rightClip instanceof SubtitleClip)) return;
-		globalState.getSubtitlesEditorState.editSubtitle = currentClip;
-		globalState.getSubtitlesEditorState.pendingSplitEditNextId = rightClip.id;
-	}
-
-	/**
-	 * Ajoute rapidement un silence à la position courante.
-	 *
-	 * @returns {void}
-	 */
-	function addQuickSilence(): void {
-		const success = globalState.getSubtitleTrack.addSilence();
-		if (success) globalState.currentProject!.detail.updateVideoDetailAttributes();
+		const clip = globalState.getSubtitleTrack.getCurrentClip();
+		await splitSubtitle(clip, { forceExactCursor: true, editParts: clip instanceof SubtitleClip });
 	}
 
 	/**
@@ -295,7 +254,7 @@
 											$LL.settings.shortcutActionDesc.MOVE_BACKWARD(),
 											globalState.settings!.shortcuts.VIDEO_PREVIEW.MOVE_BACKWARD.keys
 										)}
-										onclick={() => movePlaybackCursor(-2000)}
+										onclick={() => movePlayhead(-2000)}
 									>
 										<span class="material-icons">chevron_left</span>
 									</button>
@@ -324,7 +283,7 @@
 											$LL.settings.shortcutActionDesc.MOVE_FORWARD(),
 											globalState.settings!.shortcuts.VIDEO_PREVIEW.MOVE_FORWARD.keys
 										)}
-										onclick={() => movePlaybackCursor(2000)}
+										onclick={() => movePlayhead(2000)}
 									>
 										<span class="material-icons">chevron_right</span>
 									</button>
@@ -368,7 +327,7 @@
 										$LL.settings.shortcutActionDesc.ADD_SILENCE(),
 										globalState.settings!.shortcuts.SUBTITLES_EDITOR.ADD_SILENCE.keys
 									)}
-									onclick={addQuickSilence}
+									onclick={() => addSubtitlePreset('Silence')}
 								>
 									<span class="material-icons text-[14px]!">space_bar</span>
 								</button>

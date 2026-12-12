@@ -61,6 +61,16 @@ son échelle sans recréer le lecteur.
   passe par `timelineAssetClipboard.svelte.ts`. Le déplacement et les poignées partagent
   `timelineDrag.ts`, qui suit un pointeur et ferme la transaction d'historique à la fin
   ou à l'interruption du geste. L'ajout simultané des flux audio et vidéo s'annule en une fois.
+- `services/SubtitleActions.ts` relie la timeline, les raccourcis et les éditeurs aux
+  mêmes opérations de coupe, suppression, ajout de préréglages et réglage des bornes.
+  La coupe au curseur du lecteur est exacte. Celle de la timeline préfère une limite
+  de mot si possible, sauf demande de coupe exacte. Une suppression groupée s'annule en une fois.
+- `SubtitleTrack.resizeBoundary` recale le voisin à 1 ms et met à jour les temps mot à mot
+  des deux clips. Le déplacement au curseur exige plus de 50 ms pour le segment modifié,
+  le glissement au moins 100 ms de chaque côté. En dehors de la piste, seules les extensions
+  du début du premier clip ou de la fin du dernier sont possibles. Un trou interne reste intact.
+  L'édition manuelle WBW cible le mot actif. Le transfert entre deux segments du même verset
+  conserve son propre calcul des bornes et ne se rabat jamais sur un déplacement ordinaire.
 - `timelineGestures.ts` laisse défiler les pistes à un doigt et ancre le zoom au milieu
   des deux doigts. Un appui long ouvre le menu du clip. Toucher un média puis le glisser
   le déplace. Les poignées ajustent ses bornes. La règle permet de déplacer le curseur.

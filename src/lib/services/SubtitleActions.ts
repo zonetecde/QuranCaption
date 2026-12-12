@@ -1,3 +1,11 @@
+import {
+	type Clip,
+	type PredefinedSubtitleType,
+	PredefinedSubtitleClip,
+	SilenceClip,
+	SubtitleClip
+} from '$lib/classes/Clip.svelte';
+import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 import { globalState } from '$lib/runes/main.svelte';
 import {
 	moveManualWordByWordSelectedWordEndToCursor,
@@ -37,4 +45,88 @@ export async function setSubtitleBoundary(
 		clip = outer;
 	}
 	if (track.resizeBoundary(clip, edge, time, 'cursor')) globalState.updateVideoPreviewUI();
+}
+
+/**
+ * Coupe le segment visé et, si demandé, prépare l'édition de ses deux parties.
+ * @param {Clip | null} clip Segment choisi par la commande.
+ * @param {{forceExactCursor: boolean, clearSelection?: boolean, editParts?: boolean}} options Comportement de la coupe.
+ * @returns {Promise<void>} Fin de la coupe et de l'actualisation de l'éditeur.
+ */
+export async function splitSubtitle(
+	clip: Clip | null,
+	{
+		forceExactCursor,
+		clearSelection,
+		editParts
+	}: {
+		forceExactCursor: boolean;
+		clearSelection?: boolean;
+		editParts?: boolean;
+	}
+): Promise<void> {
+	const project = globalState.currentProject;
+	if (
+		!project ||
+		!(
+			clip instanceof SubtitleClip ||
+			clip instanceof PredefinedSubtitleClip ||
+			clip instanceof SilenceClip
+		)
+	)
+		return;
+	const track = globalState.getSubtitleTrack;
+	if (
+		!(await track.splitSubtitle(clip.id, { forceExactCursor })) ||
+		globalState.currentProject !== project
+	)
+		return;
+
+	project.detail.updateVideoDetailAttributes();
+	if (clearSelection) globalState.getStylesState.clearSelection();
+	if (editParts) {
+		const editor = globalState.getSubtitlesEditorState;
+		editor.editSubtitle = clip;
+		editor.pendingSplitEditNextId = track.getClipAfter(clip.id)?.id ?? null;
+	}
+	globalState.updateVideoPreviewUI();
+}
+
+/**
+ * Supprime les clips ciblés et recale leurs voisins dans une seule transaction.
+ * @param {number | 'selection'} target Identifiant du segment ou sélection de la timeline.
+ * @returns {void}
+ */
+export function removeSubtitles(target: number | 'selection'): void {
+	const project = globalState.currentProject;
+	if (!project) return;
+	const track = globalState.getSubtitleTrack;
+	const styles = globalState.getStylesState;
+	const ids = target === 'selection' ? styles.selectedSubtitles.map((clip) => clip.id) : [target];
+	if (!ids.length) return;
+	ProjectHistoryManager.track('remove subtitles', () => {
+		if (target === 'selection') styles.clearSelection();
+		else if (styles.isSelected(target)) styles.removeSelection(target);
+		for (const id of ids) track.removeClip(id, true);
+		project.detail.updateVideoDetailAttributes();
+	});
+}
+
+/**
+ * Ajoute un silence ou un sous-titre prédéfini et actualise les informations du projet.
+ * @param {PredefinedSubtitleType | 'Silence'} preset Type à ajouter.
+ * @param {number} [beforeClipId] Segment devant lequel insérer le silence depuis le menu.
+ * @returns {boolean} Vrai si l'ajout a réussi.
+ */
+export function addSubtitlePreset(
+	preset: PredefinedSubtitleType | 'Silence',
+	beforeClipId?: number
+): boolean {
+	const project = globalState.currentProject;
+	if (!project) return false;
+	const track = globalState.getSubtitleTrack;
+	const added =
+		preset === 'Silence' ? track.addSilence(beforeClipId) : track.addPredefinedSubtitle(preset);
+	if (added) project.detail.updateVideoDetailAttributes();
+	return added;
 }

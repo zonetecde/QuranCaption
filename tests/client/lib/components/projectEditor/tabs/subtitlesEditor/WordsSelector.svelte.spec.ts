@@ -1,3 +1,4 @@
+import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { tick } from 'svelte';
@@ -435,6 +436,23 @@ describe('WordsSelector', () => {
 		await triggerShortcut('Enter');
 		expect(globalState.getSubtitlesEditorState.startWordIndex).toBe(0);
 		expect(globalState.getSubtitlesEditorState.endWordIndex).toBe(0);
+	});
+
+	test('removes the edited segment first and otherwise removes the last segment through the track', async () => {
+		const { clips, spies } = setupSubtitlesEditorProjectFixture();
+		const [first, middle, last] = clips;
+		globalState.getSubtitlesEditorState.editSubtitle = middle;
+		render(WordsSelector);
+		await tick();
+		await ProjectHistoryManager.ignoreAsync(async () => {
+			await triggerShortcut('Backspace');
+			expect(spies.removeClip).toHaveBeenCalledWith(middle.id, true);
+			expect(globalState.getSubtitlesEditorState.editSubtitle).toBeNull();
+			expect(last.startTime).toBe(first.endTime + 1);
+			await triggerShortcut('Backspace');
+			expect(spies.removeClip).toHaveBeenCalledWith(last.id, true);
+			expect(globalState.getSubtitleTrack.clips.map((clip) => clip.id)).toEqual([first.id]);
+		});
 	});
 
 	test('handles silence, predefined subtitle and escape shortcuts', async () => {

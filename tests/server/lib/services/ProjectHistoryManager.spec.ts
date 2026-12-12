@@ -1,5 +1,10 @@
+import {
+	handleRemoveSelectedSubtitles,
+	handleRemoveSubtitleAtCursor,
+	handleSplitSubtitle
+} from '$lib/components/projectEditor/timeline/timelineActions';
 import { enterManualWordByWordEdit, exitManualWordByWordEdit } from '$lib/services/WbwHelper';
-import { setSubtitleBoundary } from '$lib/services/SubtitleActions';
+import { addSubtitlePreset, removeSubtitles, setSubtitleBoundary } from '$lib/services/SubtitleActions';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
@@ -355,6 +360,72 @@ describe('Quran subtitle word boundary resizing', () => {
 		expect([left.text, right.text]).toEqual(['one', 'two three four five']);
 		expect(ProjectHistoryManager.undo()).toBe(true);
 		expect(ProjectHistoryManager.undo()).toBe(false);
+	});
+
+	it.each([false, true])(
+		'splits at the requested time and queues the right clip (exact: %s)',
+		async (exact) => {
+			globalState.currentProject!.projectEditorState.currentTab = ProjectEditorTabs.SubtitlesEditor;
+			left.translations.en = new VerseTranslation('original translation', 'reviewed');
+			globalState.getStylesState.selectOnly(left);
+			globalState.getTimelineState.cursorPosition = 2150;
+			await handleSplitSubtitle(exact);
+			const cut = exact ? 2150 : 2000;
+			expect(track.clips).toHaveLength(3);
+			expect([left.endTime, track.clips[1].startTime]).toEqual([cut, cut]);
+			expect(globalState.getStylesState.selectedSubtitles).toHaveLength(0);
+			expect(globalState.getSubtitlesEditorState.editSubtitle?.id).toBe(left.id);
+			expect(globalState.getSubtitlesEditorState.pendingSplitEditNextId).toBe(track.clips[1].id);
+			for (const clip of track.clips.slice(0, 2)) {
+				expect(clip).toMatchObject({
+					translations: { en: { text: 'original translation', status: 'to review' } }
+				});
+			}
+			expect(ProjectHistoryManager.undo()).toBe(true);
+			expect(globalState.getSubtitleTrack.clips).toHaveLength(2);
+			expect(ProjectHistoryManager.undo()).toBe(false);
+			expect(ProjectHistoryManager.redo()).toBe(true);
+			expect(globalState.getSubtitleTrack.clips[1].startTime).toBe(cut);
+		}
+	);
+
+	it('removes a selection in one transaction and retimes the following segment', () => {
+		track.clips.push(new SilenceClip(6000, 6999));
+		globalState.getStylesState.selectAllSubtitles();
+		handleRemoveSelectedSubtitles();
+		expect(track.clips).toHaveLength(1);
+		expect(track.clips[0].startTime).toBe(1000);
+		expect(globalState.getStylesState.selectedSubtitles).toHaveLength(0);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(globalState.getSubtitleTrack.clips).toHaveLength(3);
+		expect(ProjectHistoryManager.undo()).toBe(false);
+		expect(ProjectHistoryManager.redo()).toBe(true);
+		expect(globalState.getSubtitleTrack.clips).toHaveLength(1);
+	});
+
+	it('removing the pending split part clears its reference without closing the other edit', () => {
+		globalState.getStylesState.selectOnly(right);
+		const editor = globalState.getSubtitlesEditorState;
+		editor.editSubtitle = left;
+		editor.pendingSplitEditNextId = right.id;
+		removeSubtitles(right.id);
+		expect(editor.editSubtitle?.id).toBe(left.id);
+		expect(editor.pendingSplitEditNextId).toBeNull();
+		expect(globalState.getStylesState.selectedSubtitles).toHaveLength(0);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(globalState.getSubtitleTrack.clips[1].id).toBe(right.id);
+	});
+
+	it('inserts a silence before a clip or appends a preset through the cursor', () => {
+		expect(addSubtitlePreset('Silence', right.id)).toBe(true);
+		expect(track.clips[1]).toMatchObject({ type: 'Silence', startTime: 3000, endTime: 3500 });
+		expect(right.startTime).toBe(3501);
+		globalState.getTimelineState.cursorPosition = 3250;
+		handleRemoveSubtitleAtCursor();
+		expect(right.startTime).toBe(3000);
+		globalState.getTimelineState.cursorPosition = 7000;
+		expect(addSubtitlePreset('Basmala')).toBe(true);
+		expect(track.getLastClip()).toMatchObject({ startTime: 6000, endTime: 7000 });
 	});
 
 	it('tracks a single shortcut transfer without an outer drag transaction', async () => {

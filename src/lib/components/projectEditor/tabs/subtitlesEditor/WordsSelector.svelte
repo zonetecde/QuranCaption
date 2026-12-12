@@ -1,11 +1,8 @@
 <script lang="ts">
+	import { addSubtitlePreset, removeSubtitles } from '$lib/services/SubtitleActions';
 	import { quickWordSelection } from '$lib/components/projectEditor/timeline/quickWordSelection';
 	import { ProjectEditorTabs, SubtitleClip } from '$lib/classes';
-	import {
-		ClipWithTranslation,
-		type PredefinedSubtitleClip,
-		type PredefinedSubtitleType
-	} from '$lib/classes/Clip.svelte';
+	import { ClipWithTranslation, type PredefinedSubtitleClip } from '$lib/classes/Clip.svelte';
 	import { Quran } from '$lib/classes/Quran';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { automaticSplitSubtitleAtWord } from '$lib/services/AutoSegmentation';
@@ -152,7 +149,7 @@
 		],
 		['SET_END_TO_LAST', () => selectPunctuation(false)],
 		['SET_END_TO_PREVIOUS', () => selectPunctuation(true)],
-		['ADD_SILENCE', addSilence],
+		['ADD_SILENCE', () => addSubtitlePreset('Silence')],
 		['ADD_CUSTOM_TEXT_CLIP', addCustomTextClip],
 		['REMOVE_LAST_SUBTITLE', removeLastSubtitle]
 	] as const;
@@ -163,13 +160,13 @@
 		...selectionCommands
 	] as const;
 	const predefinedCommands = [
-		['ADD_BASMALA', () => addPredefinedSubtitle('Basmala')],
-		['ADD_ISTIADHAH', () => addPredefinedSubtitle("Isti'adha")],
-		['ADD_AMIN', () => addPredefinedSubtitle('Amin')],
-		['ADD_TAKBIR', () => addPredefinedSubtitle('Takbir')],
-		['ADD_TAHMEED', () => addPredefinedSubtitle('Tahmeed')],
-		['ADD_TASLEEM', () => addPredefinedSubtitle('Tasleem')],
-		['ADD_SADAQA', () => addPredefinedSubtitle('Sadaqa')]
+		['ADD_BASMALA', () => addSubtitlePreset('Basmala')],
+		['ADD_ISTIADHAH', () => addSubtitlePreset("Isti'adha")],
+		['ADD_AMIN', () => addSubtitlePreset('Amin')],
+		['ADD_TAKBIR', () => addSubtitlePreset('Takbir')],
+		['ADD_TAHMEED', () => addSubtitlePreset('Tahmeed')],
+		['ADD_TASLEEM', () => addSubtitlePreset('Tasleem')],
+		['ADD_SADAQA', () => addSubtitlePreset('Sadaqa')]
 	] as const;
 	export const quickCommands = [...selectionCommands, ...predefinedCommands];
 
@@ -398,24 +395,6 @@
 	}
 
 	/**
-	 * Ajoute un silence à la timeline (shortcut ADD_SILENCE).
-	 * Utilisé pour ajouter un espace vide entre les sous-titres.
-	 */
-	function addSilence(): void {
-		const subtitleTrack = globalState.getSubtitleTrack;
-
-		const success = subtitleTrack.addSilence();
-		if (success) globalState.currentProject!.detail.updateVideoDetailAttributes();
-	}
-
-	function addPredefinedSubtitle(type: PredefinedSubtitleType) {
-		const subtitleTrack = globalState.getSubtitleTrack;
-
-		const success = subtitleTrack.addPredefinedSubtitle(type);
-		if (success) globalState.currentProject!.detail.updateVideoDetailAttributes();
-	}
-
-	/**
 	 * Réinitialise les indices de début et de fin des mots sélectionnés.
 	 * Utilisé pour réinitialiser la sélection après un changement de verset
 	 */
@@ -428,22 +407,9 @@
 	 * Supprime le dernier sous-titre de la timeline (shortcut REMOVE_LAST_SUBTITLE).
 	 */
 	export function removeLastSubtitle(): void {
-		const subtitleTrack = globalState.getSubtitleTrack;
-
-		// Si un sous-titre est en cours d'édition, on le supprime explicitement plutôt que le dernier ajouté
-		const editedSubtitle = globalState.getSubtitlesEditorState.editSubtitle;
-		if (editedSubtitle) {
-			subtitleTrack.removeClip(editedSubtitle.id, true);
-			globalState.getSubtitlesEditorState.editSubtitle = null;
-			globalState.currentProject!.detail.updateVideoDetailAttributes();
-			globalState.updateVideoPreviewUI();
-			return;
-		}
-
-		subtitleTrack.removeLastClip();
-
-		globalState.currentProject!.detail.updateVideoDetailAttributes();
-		globalState.updateVideoPreviewUI();
+		const target =
+			globalState.getSubtitlesEditorState.editSubtitle ?? globalState.getSubtitleTrack.getLastClip();
+		if (target) removeSubtitles(target.id);
 	}
 
 	/**

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { addSubtitlePreset } from '$lib/services/SubtitleActions';
 	import { PredefinedSubtitleClip, SilenceClip, SubtitleClip } from '$lib/classes';
 	import {
 		canonicalizePredefinedSubtitleType,
@@ -54,15 +55,7 @@
 	 * @returns {void}
 	 */
 	function addPreset(preset: SpecialPreset): void {
-		const subtitleTrack = globalState.getSubtitleTrack;
-		const success =
-			preset === 'Silence'
-				? subtitleTrack.addSilence()
-				: subtitleTrack.addPredefinedSubtitle(preset);
-		if (success) {
-			globalState.currentProject!.detail.updateVideoDetailAttributes();
-			onClose();
-		}
+		if (addSubtitlePreset(preset)) onClose();
 	}
 
 	/**

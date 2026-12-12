@@ -47,7 +47,6 @@ export type SubtitlesEditorProjectFixture = {
 		editSubtitle: MockInstance;
 		getStyle: MockInstance;
 		removeClip: MockInstance;
-		removeLastClip: MockInstance;
 		updateVideoDetailAttributes: MockInstance;
 		updateVideoPreviewUI: MockInstance;
 	};
@@ -236,7 +235,6 @@ export function setupSubtitlesEditorProjectFixture(
 		.spyOn(subtitleTrack, 'addPredefinedSubtitle')
 		.mockReturnValue(true);
 	const removeClip = vi.spyOn(subtitleTrack, 'removeClip');
-	const removeLastClip = vi.spyOn(subtitleTrack, 'removeLastClip');
 
 	const settings = new Settings();
 	settings.shortcuts.SUBTITLES_EDITOR.SELECT_NEXT_WORD.keys = ['ArrowRight'];
@@ -270,7 +268,6 @@ export function setupSubtitlesEditorProjectFixture(
 			editSubtitle: editSubtitleSpy,
 			getStyle,
 			removeClip,
-			removeLastClip,
 			updateVideoDetailAttributes,
 			updateVideoPreviewUI
 		}

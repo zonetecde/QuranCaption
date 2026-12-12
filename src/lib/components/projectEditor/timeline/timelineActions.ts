@@ -1,55 +1,24 @@
 import { globalState, type QuickTimelineEditorMode } from '$lib/runes/main.svelte';
-import { ProjectEditorTabs, SubtitleClip, PredefinedSubtitleClip, SilenceClip } from '$lib/classes';
-export { setSubtitleBoundary } from '$lib/services/SubtitleActions';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+import { ProjectEditorTabs, SubtitleClip } from '$lib/classes';
+import { removeSubtitles, splitSubtitle } from '$lib/services/SubtitleActions';
 import { scheduleWbwRealign } from '$lib/services/AutoSegmentation';
+
+export { setSubtitleBoundary } from '$lib/services/SubtitleActions';
 
 /** Supprime les sous-titres sélectionnés en une seule opération.
  * @returns {void}
  */
 export function handleRemoveSelectedSubtitles(): void {
-	const currentProject = globalState.currentProject;
-	if (!currentProject) return;
-
-	ProjectHistoryManager.track('remove timeline subtitles', () => {
-		const selectedClipIds = globalState.getStylesState.selectedSubtitles.map(
-			(subtitle) => subtitle.id
-		);
-		if (selectedClipIds.length === 0) return;
-
-		const subtitleTrack = globalState.getSubtitleTrack;
-		globalState.getStylesState.clearSelection();
-
-		selectedClipIds.forEach((id) => subtitleTrack.removeClip(id, true));
-		currentProject.detail.updateVideoDetailAttributes();
-	});
+	removeSubtitles('selection');
 }
 
 /** Supprime le sous-titre ou le silence sous le curseur.
  * @returns {void}
  */
 export function handleRemoveSubtitleAtCursor(): void {
-	const currentProject = globalState.currentProject;
-	if (!currentProject) return;
-
-	ProjectHistoryManager.track('remove timeline subtitles', () => {
-		const subtitleTrack = globalState.getSubtitleTrack;
-		const clip = subtitleTrack.getCurrentClip(globalState.getTimelineState.cursorPosition);
-		if (
-			!(
-				clip instanceof SubtitleClip ||
-				clip instanceof PredefinedSubtitleClip ||
-				clip instanceof SilenceClip
-			)
-		)
-			return;
-
-		if (globalState.getStylesState.isSelected(clip.id)) {
-			globalState.getStylesState.removeSelection(clip.id);
-		}
-		subtitleTrack.removeClip(clip.id, true);
-		currentProject.detail.updateVideoDetailAttributes();
-	});
+	if (!globalState.currentProject) return;
+	const clip = globalState.getSubtitleTrack.getCurrentClip();
+	if (clip) removeSubtitles(clip.id);
 }
 
 /** Découpe la sélection ou le sous-titre courant.
@@ -57,55 +26,15 @@ export function handleRemoveSubtitleAtCursor(): void {
  * @returns {Promise<void>}
  */
 export async function handleSplitSubtitle(forceExactCursor: boolean): Promise<void> {
-	const currentProject = globalState.currentProject;
-	if (!currentProject) return;
-
-	let clipToSplit: SubtitleClip | PredefinedSubtitleClip | SilenceClip | null = null;
-
-	const selectedSubtitles = globalState.getStylesState.selectedSubtitles;
-	if (selectedSubtitles.length === 1) {
-		clipToSplit = selectedSubtitles[0];
-	} else {
-		const cursorPosition = globalState.getTimelineState.cursorPosition;
-		const subtitleTrack = globalState.getSubtitleTrack;
-		const clipUnderCursor = subtitleTrack.getCurrentClip(cursorPosition);
-
-		if (
-			clipUnderCursor &&
-			(clipUnderCursor.type === 'Subtitle' ||
-				clipUnderCursor.type === 'Pre-defined Subtitle' ||
-				clipUnderCursor.type === 'Silence')
-		) {
-			clipToSplit = clipUnderCursor;
-		}
-	}
-
-	if (
-		clipToSplit &&
-		(clipToSplit.type === 'Subtitle' ||
-			clipToSplit.type === 'Pre-defined Subtitle' ||
-			clipToSplit.type === 'Silence')
-	) {
-		const subtitleTrack = globalState.getSubtitleTrack;
-		const success = await subtitleTrack.splitSubtitle(clipToSplit.id, {
-			forceExactCursor
-		});
-		if (success) {
-			currentProject.detail.updateVideoDetailAttributes();
-			globalState.getStylesState.clearSelection();
-
-			// Start editing the first subtitle
-			// only if we are on the subtitles editor tab
-			if (
-				globalState.currentProject?.projectEditorState.currentTab ===
-				ProjectEditorTabs.SubtitlesEditor
-			) {
-				globalState.getSubtitlesEditorState.editSubtitle = clipToSplit;
-				const nextClip = subtitleTrack.getClipAfter(clipToSplit.id);
-				globalState.getSubtitlesEditorState.pendingSplitEditNextId = nextClip?.id ?? null;
-			}
-		}
-	}
+	const project = globalState.currentProject;
+	if (!project) return;
+	const selected = globalState.getStylesState.selectedSubtitles;
+	const clip = selected.length === 1 ? selected[0] : globalState.getSubtitleTrack.getCurrentClip();
+	await splitSubtitle(clip, {
+		forceExactCursor,
+		clearSelection: true,
+		editParts: project.projectEditorState.currentTab === ProjectEditorTabs.SubtitlesEditor
+	});
 }
 
 /** Avance ou recule d’une image.

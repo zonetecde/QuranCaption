@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { addSubtitlePreset, removeSubtitles, splitSubtitle } from '$lib/services/SubtitleActions';
 	import { createTimelineDrag, timelineTools } from '../timelineDrag';
 	const drag = createTimelineDrag();
 	const tools = timelineTools();
@@ -242,23 +243,13 @@
 	}
 
 	function addSilence(): void {
-		// Add a silence clip on the left of the current subtitle clip.
-		(track as SubtitleTrack).addSilence(clip.id);
+		addSubtitlePreset('Silence', clip.id);
 	}
 
 	function removeSubtitle(): void {
-		// Supprime le clip de sous-titre
-		// Le setTimeout est nécessaire sinon le contextmenu ne se ferme pas
-		setTimeout(() => {
-			// S'il était dans les clips sélectionnés, on le retire
-			if (globalState.getStylesState.isSelected(clip.id)) {
-				globalState.getStylesState.removeSelection(clip.id);
-			}
-
-			track.removeClip(clip.id, true);
-
-			globalState.currentProject!.detail.updateVideoDetailAttributes();
-		}, 0);
+		// Laisser le menu contextuel se fermer avant de retirer son élément.
+		const id = clip.id;
+		setTimeout(() => removeSubtitles(id), 0);
 	}
 
 	function editStyle(): void {
@@ -455,13 +446,7 @@
 	async function splitSubtitleFromContextMenu(event: MouseEvent): Promise<void> {
 		if (!(clip instanceof SubtitleClip)) return;
 
-		const didSplit = await (track as SubtitleTrack).splitSubtitle(clip.id, {
-			forceExactCursor: Boolean(event.ctrlKey || event.metaKey)
-		});
-		if (!didSplit) return;
-
-		globalState.currentProject?.detail.updateVideoDetailAttributes();
-		globalState.updateVideoPreviewUI();
+		await splitSubtitle(clip, { forceExactCursor: event.ctrlKey || event.metaKey });
 	}
 
 	onDestroy(() => {

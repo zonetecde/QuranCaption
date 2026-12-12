@@ -361,3 +361,18 @@
 		</div>
 	</div>
 {/if}
+
+<style>
+	[data-quick-editor] :global([data-word-index]) {
+		touch-action: pan-y;
+	}
+	@media (width < 64rem), (pointer: coarse) {
+		[data-quick-editor] :global([data-word-index]) {
+			min-height: 36px;
+			min-width: 24px;
+		}
+		[data-quick-editor] :global([role='presentation']:has(.translation-word)) {
+			opacity: 1;
+		}
+	}
+</style>

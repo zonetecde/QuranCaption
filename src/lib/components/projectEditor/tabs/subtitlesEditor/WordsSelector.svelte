@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { quickWordSelection } from '$lib/components/projectEditor/timeline/quickWordSelection';
 	import { ProjectEditorTabs, SubtitleClip } from '$lib/classes';
 	import {
 		ClipWithTranslation,
@@ -662,6 +663,7 @@
 		class="words-content min-h-full flex flex-row-reverse flex-wrap justify-start content-center xl:leading-[4.5rem] lg:leading-[3rem] leading-[2.5rem]
 	           px-6 text-4xl xl:text-5xl arabic py-4"
 		class:playback-controls-expanded={playbackControlsExpanded}
+		use:quickWordSelection={{start: handleWordMouseDown, extend: handleWordMouseEnter, finish: stopWordDrag}}
 		onmouseleave={stopWordDrag}
 	>
 		{#await selectedVerse() then verse}
@@ -690,6 +692,7 @@
 												: 'word-middle-selected'
 								}`
 							: 'word-not-selected text-primary hover:bg-accent hover:border-color rounded-lg'}"
+						data-word-index={index}
 						onmousedown={(event) => handleWordMouseDown(index, event)}
 						onmouseenter={() => handleWordMouseEnter(index)}
 						onclick={() => handleWordClick(index)}

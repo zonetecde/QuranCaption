@@ -1,5 +1,6 @@
+import TranslationWordSelector from '$lib/components/projectEditor/tabs/translationsEditor/workspace/translation/TranslationWordSelector.svelte';
 import { cleanup, render } from 'vitest-browser-svelte';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import Translation from '$lib/components/projectEditor/tabs/translationsEditor/workspace/translation/Translation.svelte';
 import { PredefinedSubtitleClip } from '$lib/classes/Clip.svelte';
@@ -12,6 +13,48 @@ describe('translation editor card', () => {
 	afterEach(() => {
 		cleanup();
 		globalState.currentProject = null;
+	});
+
+	test('selects a range in the quick editor and ignores cancelled scrolling', () => {
+		const target = document.createElement('div');
+		target.dataset.quickEditor = '';
+		document.body.append(target);
+		const onSelection = vi.fn();
+		try {
+			render(TranslationWordSelector, {
+				target,
+				props: {
+					words: [
+						{ text: 'First', wordIndex: 4 },
+						{ text: 'Last', wordIndex: 5 }
+					],
+					onSelection
+				}
+			});
+			const [first, last] = target.querySelectorAll('button');
+			const start = first.getBoundingClientRect();
+			const end = last.getBoundingClientRect();
+			const options = {
+				bubbles: true,
+				cancelable: true,
+				pointerType: 'touch',
+				isPrimary: true,
+				pointerId: 3,
+				clientX: start.left + 2,
+				clientY: start.top + 3
+			};
+			first.dispatchEvent(new PointerEvent('pointerdown', options));
+			first.dispatchEvent(new PointerEvent('pointercancel', options));
+			expect(onSelection).not.toHaveBeenCalled();
+			first.dispatchEvent(new PointerEvent('pointerdown', options));
+			first.dispatchEvent(
+				new PointerEvent('pointermove', { ...options, clientX: end.left + 2, clientY: end.top + 3 })
+			);
+			first.dispatchEvent(new PointerEvent('pointerup', options));
+			expect(onSelection).toHaveBeenCalledExactlyOnceWith(4, 5);
+		} finally {
+			target.remove();
+		}
 	});
 
 	test('renders a predefined subtitle while WBW mapping mode is active', () => {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { quickWordSelection } from '$lib/components/projectEditor/timeline/quickWordSelection';
 	import { SubtitleClip, type Edition } from '$lib/classes';
 	import {
 		getInlineStyleCss,
@@ -449,9 +450,9 @@
 
 	function handleMouseDown(i: number, event: MouseEvent): void {
 		if (translation().type === 'verse' && !isInlineStyleMode() && !isTranslationWbwMappingMode()) {
-			beginWordSelectionEditing();
 			event.preventDefault();
 			ProjectHistoryManager.begin('trim translation');
+			beginWordSelectionEditing();
 			isTrimHistoryTransaction = true;
 			isDragging = true;
 			dragStartIndex = i;
@@ -639,6 +640,7 @@
 					: 'opacity-20 group-hover:opacity-100'}"
 				dir={translationDirection()}
 				role="presentation"
+				use:quickWordSelection={{start: handleMouseDown, extend: handleMouseEnter, finish: handleMouseUp}}
 				onmouseup={handleGlobalMouseUp}
 				transition:slide
 			>
@@ -678,6 +680,7 @@
 								}`
 							: 'translation-word-not-selected text-secondary hover:bg-secondary hover:border-border-color hover:text-primary rounded-md'}
 						{isDragging ? 'select-none' : ''}"
+						data-word-index={i}
 						onmousedown={(event) => handleMouseDown(i, event)}
 						onmouseenter={() => handleMouseEnter(i)}
 						ondragstart={(event) => event.preventDefault()}
@@ -693,16 +696,17 @@
 			{#if translation().type === 'verse' && !isInlineStyleMode() && !isTranslationWbwMappingMode()}
 				<!-- toggle: brute force -->
 				<label
-					class="absolute top-1 end-1.75 text-primary opacity-40 hover:opacity-100 duration-200 cursor-pointer"
+					class="absolute top-1 end-1.75 text-primary opacity-40 hover:opacity-100 max-lg:static max-lg:flex max-lg:items-center max-lg:justify-between max-lg:opacity-100 duration-200 cursor-pointer"
 				>
 					<span class="text-xs">{$LL.editor.manuallyEdit()}</span>
 					<!-- prettier-ignore -->
 					<input
 						type="checkbox"
-						bind:checked={(subtitle.translations[edition.name] as VerseTranslation).isBruteForce}
+						checked={translation().isBruteForce}
 						onchange={(e) => {
 							ProjectHistoryManager.track('toggle manual translation edit', () => {
-								if ((e.target as HTMLInputElement).checked) {
+								translation().isBruteForce = (e.target as HTMLInputElement).checked;
+								if (translation().isBruteForce) {
 									translation().updateStatus('reviewed', edition);
 									setTimeout(() => {
 										if (translationInput) {
@@ -714,7 +718,7 @@
 								}
 							});
 						}}
-						class="w-2 h-2 scale-75 rounded"
+						class="w-2 h-2 scale-75 max-lg:size-6 rounded"
 					/>
 				</label>
 			{/if}

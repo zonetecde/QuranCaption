@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { quickWordSelection } from '$lib/components/projectEditor/timeline/quickWordSelection';
 	import {
 		ClipWithTranslation,
 		PredefinedSubtitleClip,
@@ -184,6 +185,7 @@
 	<div
 		class="text-3xl flex flex-row arabic text-end gap-x-2 flex-wrap gap-y-2"
 		dir="rtl"
+		use:quickWordSelection={{start: handleInlineMouseDown, extend: handleInlineMouseEnter, finish: finishInlineDrag}}
 		onmouseleave={finishInlineDrag}
 	>
 		{#each words() as word, i (`${subtitle.id}-${i}-${word}`)}
@@ -214,6 +216,7 @@
 						: ''} {isInlineStyleMode() || isTranslationWbwMappingMode()
 					? 'cursor-pointer'
 					: 'cursor-default'}"
+				data-word-index={i}
 				onmousedown={(event) => handleInlineMouseDown(i, event)}
 				onmouseenter={() => handleInlineMouseEnter(i)}
 				onclick={() => {
@@ -232,7 +235,7 @@
 				</span>
 
 				<span
-					class="word-translation-tooltip group-hover:block hidden text-sm absolute top-10 w-max px-1.5 border-2 rounded-lg text-center z-20"
+					class="word-translation-tooltip group-hover:block group-focus:block hidden text-sm absolute top-10 w-max px-1.5 border-2 rounded-lg text-center z-20"
 					dir={wbwTranslationDirection()}
 				>
 					{subtitle instanceof SubtitleClip

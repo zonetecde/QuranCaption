@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { quickWordSelection } from '$lib/components/projectEditor/timeline/quickWordSelection';
 	import { onMount } from 'svelte';
 
 	type TranslationWordSelectorItem = {
@@ -100,6 +101,7 @@
 </script>
 
 <div
+	use:quickWordSelection={{start: handleMouseDown, extend: handleMouseEnter, finish: finishSelection}}
 	class="translation-style-flow select-none"
 	dir={direction}
 	onmouseup={finishSelection}
@@ -113,6 +115,7 @@
 				isSelected ? 'translation-word-style-selected text-primary shadow-sm' : 'text-primary'
 			}`}
 			style={word.style ?? ''}
+			data-word-index={word.wordIndex}
 			onmousedown={(event) => handleMouseDown(word.wordIndex, event)}
 			onmouseenter={() => handleMouseEnter(word.wordIndex)}
 			ondragstart={(event) => event.preventDefault()}

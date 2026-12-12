@@ -34,8 +34,8 @@ historiques. Aucun checkout secondaire n'est nécessaire pour compiler.
   selon `display.mode`. `platform/android/back.ts` traite le retour système par ordre
   d'ouverture des panneaux. Redimensionner la fenêtre ne détruit ni la modale ni son
   formulaire. La hauteur visible du clavier est partagée avec les modales hors de la page.
-- Le Video Editor et la timeline ont une implémentation commune. L'adaptation des
-  autres onglets reste à faire. Voir [Export vidéo](video-export.md) pour le coordinateur Android.
+- Le Video Editor et le Subtitles Editor partagent la timeline et le lecteur.
+  Les éditeurs de traduction et de styles restent à adapter. Voir [Export vidéo](video-export.md) pour le coordinateur Android.
 
 ## Video Editor et timeline
 
@@ -82,6 +82,38 @@ son échelle sans recréer le lecteur.
   de chaque sélecteur de sous-titres ou de traduction, dans l'éditeur rapide comme dans
   l'onglet complet. Elle suit les éléments `data-word-index` de ce groupe uniquement
   et laisse défiler le texte verticalement sans commencer une sélection.
+
+## Éditeur de sous-titres
+
+`SubtitlesEditor.svelte` conserve le sélecteur, la timeline, les réglages, la liste et
+le lecteur pendant les changements de disposition. `display.touchControls` active les
+commandes tactiles. Le séparateur règle `subtitlesWordsHeight` en portrait et
+`subtitlesWordsWidth` en paysage. Ces préférences restent indépendantes des panneaux
+desktop. Le clavier utilise la hauteur visible de la WebView pour les feuilles et les champs.
+
+- En mode compact, la liste et l'aperçu s'ouvrent ensemble sur le segment du curseur.
+  Le lecteur natif garde une surface mesurable derrière le sélecteur pour poursuivre
+  la lecture audio. Lorsque le volet s'ouvre, le sélecteur devient invisible et inerte
+  pour laisser apparaître la surface située derrière la WebView. Le bouton Retour
+  referme le volet sans quitter l'édition.
+- `CompactSubtitleControls.svelte` appelle les commandes de `WordsSelector.svelte`
+  et `SubtitleActions.ts`. Un toucher étend la sélection au mot visé. Un second toucher
+  sur ce mot fixe le début. On peut alors défiler et toucher la fin sur une autre ligne.
+  Les actions supplémentaires proposent les signes d'arrêt et, sur un clip aligné,
+  la coupe automatique au dernier mot sélectionné.
+- La coupe exacte du lecteur prépare l'édition successive des deux parties d'un verset.
+  `finishSubtitleEdit` consomme `pendingSplitEditNextId` une seule fois après validation
+  des mots ou remplacement par un préréglage. `applySubtitlePreset` utilise une transaction
+  d'historique pour ce remplacement. En mode mot à mot, le même bouton de validation cale
+  la fin du mot actif et les commandes de bornes ciblent ce mot. Les vitesses de lecture
+  ordinaire et mot à mot sont indépendantes.
+- La saisie tactile du texte personnalisé précède la création du clip. Une annulation
+  ne crée aucun clip. Le menu de la timeline permet de modifier le texte source partagé
+  par ses plages de visibilité.
+- `capabilities.localSegmentation` réserve les moteurs locaux au desktop, quelle que
+  soit la taille de la fenêtre. Sur Android, l'assistant propose le service distant et
+  l'import JSON par sélection de fichier ou collage. Une demande explicite de traitement
+  local échoue avant tout envoi. Un ancien réglage local ne déclenche aucune installation.
 
 ## Du projet aux pixels
 

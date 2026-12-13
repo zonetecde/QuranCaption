@@ -124,7 +124,10 @@ export class StylesEditorState extends SerializableBase {
 	getSelectionUnitForSubtitle(
 		clip: SubtitleClip | PredefinedSubtitleClip | SpeechClip
 	): Array<SubtitleClip | PredefinedSubtitleClip | SpeechClip> {
-		if ((clip instanceof SubtitleClip || clip instanceof SpeechClip) && globalState.currentProject) {
+		if (
+			(clip instanceof SubtitleClip || clip instanceof SpeechClip) &&
+			globalState.currentProject
+		) {
 			const mergeGroup = globalState.getSubtitleTrack.getVisualMergeGroupForClipId(clip.id);
 			if (mergeGroup) return mergeGroup.clips;
 		}
@@ -158,7 +161,14 @@ export class StylesEditorState extends SerializableBase {
 	}
 
 	toggleSelection(clip: SubtitleClip | PredefinedSubtitleClip | SpeechClip) {
-		if (!(clip instanceof SubtitleClip || clip instanceof SpeechClip || clip instanceof PredefinedSubtitleClip)) return;
+		if (
+			!(
+				clip instanceof SubtitleClip ||
+				clip instanceof SpeechClip ||
+				clip instanceof PredefinedSubtitleClip
+			)
+		)
+			return;
 		// Les selections sous-titres/videos sont mutuellement exclusives.
 		this.selectedVideos = [];
 
@@ -181,7 +191,14 @@ export class StylesEditorState extends SerializableBase {
 	}
 
 	selectOnly(clip: SubtitleClip | PredefinedSubtitleClip | SpeechClip) {
-		if (!(clip instanceof SubtitleClip || clip instanceof SpeechClip || clip instanceof PredefinedSubtitleClip)) return;
+		if (
+			!(
+				clip instanceof SubtitleClip ||
+				clip instanceof SpeechClip ||
+				clip instanceof PredefinedSubtitleClip
+			)
+		)
+			return;
 		// Les selections sous-titres/videos sont mutuellement exclusives.
 		this.selectedVideos = [];
 		this.selectedSubtitles = this.normalizeSubtitleSelection([clip]);
@@ -192,7 +209,11 @@ export class StylesEditorState extends SerializableBase {
 			? globalState.getSubtitleTrack.clips.find((clip) => clip.id === id)
 			: null;
 
-		if (clipToRemove instanceof SpeechClip || clipToRemove instanceof SubtitleClip || clipToRemove instanceof PredefinedSubtitleClip) {
+		if (
+			clipToRemove instanceof SpeechClip ||
+			clipToRemove instanceof SubtitleClip ||
+			clipToRemove instanceof PredefinedSubtitleClip
+		) {
 			const selectionUnitIds = new Set(
 				this.getSelectionUnitForSubtitle(clipToRemove).map((subtitle) => subtitle.id)
 			);
@@ -238,7 +259,9 @@ export class StylesEditorState extends SerializableBase {
 		this.selectedVideos = [];
 		this.selectedSubtitles = globalState.getSubtitleTrack.clips.filter(
 			(clip): clip is SubtitleClip | PredefinedSubtitleClip | SpeechClip =>
-				clip instanceof SubtitleClip || clip instanceof SpeechClip || clip instanceof PredefinedSubtitleClip
+				clip instanceof SubtitleClip ||
+				clip instanceof SpeechClip ||
+				clip instanceof PredefinedSubtitleClip
 		);
 	}
 }
@@ -322,9 +345,6 @@ export class VideoPreviewState extends SerializableBase {
 }
 
 export class SubtitlesEditorState extends SerializableBase {
-	// Étapes de transcription déjà exécutées dans ce projet.
-	completedAiSteps = $state({ correction: false, rearrangement: false, references: false });
-
 	// Indique la sourate actuellement sélectionnée dans l'éditeur de sous-titres
 	selectedSurah: number = $state(1);
 
@@ -355,10 +375,6 @@ export class SubtitlesEditorState extends SerializableBase {
 
 	// Si défini, passe automatiquement au clip suivant après la prochaine validation d'édition.
 	pendingSplitEditNextId: number | null = $state(null);
-
-	// Nombre initial de segments à review (set lors de l'auto-segmentation)
-	// Utilisé pour afficher la barre de progression des segments à review
-	initialLowConfidenceCount: number = $state(0);
 
 	// Filtre par nombre de mots minimum dans la liste des sous-titres
 	minWordCount: number = $state(0);

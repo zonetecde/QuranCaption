@@ -118,7 +118,7 @@
 		}
 
 		const subtitleTrack = track as SubtitleVisualMergeTrack<TimedSubtitle>;
-		const pixelPerSecond = track.getPixelPerSecond();
+		const pixelPerSecond = globalState.getTimelineState.zoom;
 		const buttons: QuickMergeButtonCandidate[] = [];
 		const candidateIndexes = new Set<number>();
 
@@ -193,6 +193,7 @@
 		event.preventDefault();
 		event.stopPropagation();
 		(track as SubtitleVisualMergeTrack<TimedSubtitle>).applyVisualMerge(subtitlesToMerge, 'both');
+		globalState.updateVideoPreviewUI();
 	}
 
 	/**
@@ -210,6 +211,7 @@
 		event.preventDefault();
 		event.stopPropagation();
 		(track as SubtitleVisualMergeTrack<TimedSubtitle>).splitVisualMergeBetween(leftClip, rightClip);
+		globalState.updateVideoPreviewUI();
 	}
 
 	/**
@@ -237,6 +239,7 @@
 			quickMergeContextTarget.subtitlesToMerge,
 			mode
 		);
+		globalState.updateVideoPreviewUI();
 		quickMergeContextTarget = null;
 	}
 
@@ -356,7 +359,7 @@
 			event.preventDefault();
 			pasteTime = pixelsToTime(
 				event.clientX - event.currentTarget.getBoundingClientRect().left,
-				track.getPixelPerSecond()
+				globalState.getTimelineState.zoom
 			);
 			pasteMenu?.show(event);
 		}}

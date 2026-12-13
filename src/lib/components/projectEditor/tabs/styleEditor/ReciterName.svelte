@@ -93,7 +93,7 @@
 			horizontalStyleId: 'reciter-name-horizontal-position'
 		}}
 		data-overlay-layer="reciter-name"
-		style:z-index={getOverlayLayerZIndex('reciter-name')}
+		style:z-index={getOverlayLayerZIndex('reciter-name', globalState.overlayOrder)}
 		class="w-[100px] absolute flex flex-col items-center cursor-move select-none z-10"
 		data-overlay-max-opacity={reciterNameSettings().opacity}
 		style={`transform: translateY(${reciterNameSettings().verticalPosition}px) translateX(${reciterNameSettings().horizontalPosition}px); opacity: ${timedReciterOpacity()};`}

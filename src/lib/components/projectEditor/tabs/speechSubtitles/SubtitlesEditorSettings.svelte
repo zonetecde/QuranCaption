@@ -13,7 +13,7 @@
 	);
 	const referenceCopy = $derived($LL.editor.referenceDetection);
 	const correctionCopy = $derived($LL.editor.subtitleCorrection);
-	const completedSteps = $derived(globalState.getSubtitlesEditorState.completedAiSteps);
+	const completedSteps = $derived(globalState.getSpeechTrack.completedAiSteps);
 	let { onPick }: { onPick?: () => void } = $props();
 </script>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { insertNativeTimings } from '$lib/editor/nativeSegmentation';
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import { SUBTITLE_PLAYBACK_SPEEDS } from '$lib/constants/projectEditor';
 	import { applySubtitlePreset } from '$lib/services/SubtitleActions';
@@ -488,8 +489,7 @@
 						class="w-full px-3 py-2 rounded-md bg-[var(--accent-primary)]/10 text-[var(--accent-primary)] border border-[var(--accent-primary)]/30 text-xs font-semibold flex items-center justify-center gap-2 hover:bg-[var(--accent-primary)]/20 transition cursor-pointer"
 						type="button"
 						onclick={async () => {
-							const { runNativeSegmentation } = await import('$lib/services/AutoSegmentation');
-							await runNativeSegmentation();
+							await insertNativeTimings(globalState.currentProject!);
 						}}
 					>
 						{$LL.editor.loadSubtitlesNativeTiming()}

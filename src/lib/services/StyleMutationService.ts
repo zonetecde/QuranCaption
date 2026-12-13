@@ -1,4 +1,4 @@
-import { globalState } from '$lib/runes/main.svelte';
+import { editDocument } from '$lib/editor/projectSession';
 import type {
 	Style,
 	StyleName,
@@ -6,7 +6,6 @@ import type {
 	VideoStyle
 } from '$lib/classes/VideoStyle.svelte';
 import type { DimensionValue, FadeValue } from '$lib/classes/videoStyles/types';
-import { ProjectHistoryManager } from './undoRedo/ProjectHistoryManager';
 import { getRiwayahFontFamily, getRiwayahForFontFamily, isNonHafsRiwayah } from './RiwayahProvider';
 import { getTimedOverlayRanges, syncTimedOverlayLegacyRange } from './TimedOverlayRanges';
 
@@ -14,23 +13,6 @@ export type StyleMutationResult = {
 	refreshPreview: boolean;
 	showTajweedWarning: boolean;
 };
-
-/**
- * Démarre une interaction de style regroupant plusieurs valeurs intermédiaires.
- * @param {string} label Libellé de la transaction undo/redo.
- * @returns {void}
- */
-export function beginStyleMutation(label: string): void {
-	ProjectHistoryManager.begin(label);
-}
-
-/**
- * Termine l'interaction de style courante.
- * @returns {void}
- */
-export function commitStyleMutation(): void {
-	ProjectHistoryManager.commit();
-}
 
 type StyleMutationOptions = {
 	videoStyle: VideoStyle;
@@ -106,10 +88,7 @@ export function coerceStyleValue(style: Style, value: unknown): Style['value'] {
  * @returns {StyleMutationResult} Effets UI que l'adapter appelant doit déclencher.
  */
 export function applyStyleMutation(options: StyleMutationOptions): StyleMutationResult {
-	if (globalState.currentProject?.content.videoStyle === options.videoStyle) {
-		return ProjectHistoryManager.track('set style value', () => mutateStyle(options));
-	}
-	return mutateStyle(options);
+	return editDocument(options.videoStyle, 'set style value', () => mutateStyle(options));
 }
 
 /**

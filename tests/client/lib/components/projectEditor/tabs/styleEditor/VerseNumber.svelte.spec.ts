@@ -120,7 +120,7 @@ describe('verse number fades', () => {
 				projectTranslation: { addedTranslationEditions: [] }
 			}
 		} as never;
-		vi.spyOn(VerseRange, 'getExportVerseRange').mockReturnValue(
+		vi.spyOn(globalState, 'exportVerseRange', 'get').mockReturnValue(
 			new VerseRange([{ surah: 2, verseStart: 1, verseEnd: 2 }])
 		);
 		vi.spyOn(RiwayahProvider, 'getVerseSlice').mockReturnValue({

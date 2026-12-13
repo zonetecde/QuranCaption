@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { importAsset } from './importAsset';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { invoke } from '@tauri-apps/api/core';
 	import { appDataDir, join } from '@tauri-apps/api/path';
@@ -241,7 +242,7 @@
 			if (result.type === 'video') await prepared.ensureDurationLoaded();
 			if (globalState.currentProject !== project) return;
 			const importedAsset = ProjectHistoryManager.track('import stock media', () => {
-				const asset = project.content.addAsset(prepared);
+				const asset = importAsset(project.content, prepared);
 				if (asset && result.type === 'video') globalState.getVideoTrack.addAsset(asset);
 				return asset;
 			});

@@ -3,7 +3,7 @@ import { describe, expect, it, test } from 'vitest';
 import { Edition } from '$lib/classes/Edition';
 import { ProjectTranslation } from '$lib/classes/ProjectTranslation.svelte';
 import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
-import { VerseTranslation } from '$lib/classes/Translation.svelte';
+import { SpeechTranslation, VerseTranslation } from '$lib/classes/Translation.svelte';
 import {
 	textPart,
 	citationPart,
@@ -67,10 +67,10 @@ describe('Speech part identity', () => {
 		const tr = catalog.createTranslationForText(clip.parts);
 		clip.translations.en = tr;
 		const text = clip.parts[2];
-		tr.partTexts[text.id] = 'between';
+		tr.textPart(text.id).text = 'between';
 		clip.setParts([citationPart('another'), ...clip.parts]);
-		expect(tr.partTexts[text.id]).toBe('between');
-		expect(tr.quranSegments).toEqual({});
+		expect(tr.textPart(text.id).text).toBe('between');
+		expect(tr.quranPart(id).selection).toBeUndefined();
 	});
 	test('only a whole Quran passage is complete by default', () => {
 		const catalog = new ProjectTranslation();
@@ -87,8 +87,30 @@ describe('Speech part identity', () => {
 		);
 		expect(getTranscriptReferenceLogicalParts([passage])[0].wordCount).toBeNull();
 	});
+	test('shares Quran selection bounds without serializing unrelated translation fields', () => {
+		const quote = citationPart('2:255');
+		const text = textPart('Introduction');
+		const speech = new SpeechTranslation([text, quote, passage]);
+		const verse = new VerseTranslation('one two three', 'reviewed');
+		verse.startWordIndex = 1;
+		const selection = speech.getOrCreateQuranSegment(id, 2);
+		selection.startUnitIndex = 1;
+		expect(selection).toMatchObject(verse.selection);
+		expect(speech.toJSON().parts).toEqual({
+			[text.id]: { type: 'text', text: '' },
+			[quote.id]: { type: 'citation', text: '' },
+			[id]: { type: 'quran', selection }
+		});
+		expect(speech.toJSON()).not.toHaveProperty('text');
+		expect(speech.toJSON()).not.toHaveProperty('startWordIndex');
+		expect(verse.toJSON()).not.toHaveProperty('parts');
+		expect(verse.clone().selection).toEqual(verse.selection);
+		expect(() => speech.textPart(id)).toThrow(TypeError);
+		expect(() => speech.getOrCreateQuranSegment(quote.id, 2)).toThrow(TypeError);
+	});
+
 	test('reads Quran occurrence defaults without mutating translation state', () => {
-		const translation = new VerseTranslation('', 'to review');
+		const translation = new SpeechTranslation([passage], 'to review');
 
 		const settings = translation.getQuranSegment(id, 4);
 
@@ -98,34 +120,33 @@ describe('Speech part identity', () => {
 			isBruteForce: false,
 			manualText: ''
 		});
-		expect(translation.quranSegments).toEqual({});
+		expect(translation.quranPart(id).selection).toBeUndefined();
 	});
 
 	test('persists Quran occurrence settings only when explicitly initialized', () => {
-		const translation = new VerseTranslation('', 'to review');
+		const translation = new SpeechTranslation([passage], 'to review');
 
 		const settings = translation.getOrCreateQuranSegment(id, 4);
 
-		expect(translation.quranSegments[id]).toBe(settings);
-		expect(translation.quranSegments[id].endUnitIndex).toBe(4);
+		expect(translation.quranPart(id).selection).toBe(settings);
+		expect(translation.quranPart(id).selection!.endUnitIndex).toBe(4);
 	});
 
 	test('persists Quran occurrence settings through serialization', () => {
-		const translation = new VerseTranslation('', 'to review');
-		translation.isStructuredTranslation = true;
-		translation.quranSegments[id] = {
+		const translation = new SpeechTranslation([passage], 'to review');
+		translation.quranPart(id).selection = {
 			startUnitIndex: 2,
 			endUnitIndex: 5,
 			isBruteForce: true,
 			manualText: 'Manual Quran translation'
 		};
 
-		const restored = VerseTranslation.fromJSON(
+		const restored = SpeechTranslation.fromJSON(
 			translation.toJSON() as Record<string, unknown>
-		) as VerseTranslation;
+		) as SpeechTranslation;
 
-		expect(restored.isStructuredTranslation).toBe(true);
-		expect(restored.quranSegments[id]).toEqual(translation.quranSegments[id]);
+		expect(restored.type).toBe('speech');
+		expect(restored.quranPart(id).selection).toEqual(translation.quranPart(id).selection);
 	});
 
 	test('resolves edition ranges and manual Quran overrides without changing other portions', () => {
@@ -166,13 +187,11 @@ describe('Speech part identity', () => {
 			citationPart('حديث')
 		];
 		const subtitle = new SpeechClip(0, 1000, parts);
-		const translation = projectTranslation.createTranslationForText(parts);
-		translation.partTexts = {
-			[parts[0].id]: 'He said',
-			[parts[2].id]: 'then',
-			[parts[3].id]: 'a narration'
-		};
-		translation.quranSegments[id] = {
+		const translation = projectTranslation.createTranslationForText(subtitle.parts);
+		translation.textPart(parts[0].id).text = 'He said';
+		translation.textPart(parts[2].id).text = 'then';
+		translation.textPart(parts[3].id).text = 'a narration';
+		translation.quranPart(id).selection = {
 			startUnitIndex: 1,
 			endUnitIndex: 4,
 			isBruteForce: false,
@@ -182,10 +201,10 @@ describe('Speech part identity', () => {
 		expect(
 			projectTranslation.resolveStructuredTranslationText(language, subtitle, translation)
 		).toBe('He said there is no deity then a narration');
-		expect(translation.partTexts[parts[3].id]).toBe('a narration');
+		expect(translation.textPart(parts[3].id).text).toBe('a narration');
 
-		translation.quranSegments[id].isBruteForce = true;
-		translation.quranSegments[id].manualText = 'God alone';
+		translation.quranPart(id).selection!.isBruteForce = true;
+		translation.quranPart(id).selection!.manualText = 'God alone';
 		expect(
 			projectTranslation.resolveStructuredTranslationText(language, subtitle, translation)
 		).toBe('He said God alone then a narration');

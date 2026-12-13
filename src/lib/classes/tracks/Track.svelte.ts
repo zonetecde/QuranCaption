@@ -1,13 +1,10 @@
+import { sourceAt, sourceMs, timelineMs, relativeTo, toMs } from '$lib/core/time';
+import { editDocument, projectOf } from '$lib/editor/projectSession';
 import { Utilities } from '../misc/Utilities';
 import { AssetType, TrackType } from '../enums.js';
 import { AssetClip, Clip } from '../Clip.svelte.js';
 import { SerializableBase } from '../misc/SerializableBase.js';
 import { Duration } from '../Duration.js';
-import { globalState } from '$lib/runes/main.svelte.js';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-import toast from 'svelte-5-french-toast';
-import LL from '$lib/i18n/i18n-svelte';
-import { get } from 'svelte/store';
 import { TrackClipQueries } from '$lib/core/TrackClipQueries';
 import { VideoTrackTiming } from '$lib/core/VideoTrackTiming';
 
@@ -44,14 +41,12 @@ export class Track extends SerializableBase {
 	 * @returns {void}
 	 */
 	removeClip(id: number, makeNextClipStartAtThisClipStartTime: boolean = false): void {
-		ProjectHistoryManager.begin('remove clip');
-		try {
+		return editDocument(this, 'remove clip', () => {
 			const index = this.clips.findIndex((clip) => clip.id === id);
 			if (index !== -1) {
 				const removedStartTime = this.clips[index].startTime;
 				this.clips.splice(index, 1);
 				if (this.type === TrackType.Audio) {
-					globalState.updateVideoPreviewUI();
 					return;
 				}
 				if (!makeNextClipStartAtThisClipStartTime) {
@@ -64,10 +59,7 @@ export class Track extends SerializableBase {
 					this.clips[index]?.setStartTime(removedStartTime);
 				}
 			}
-			globalState.updateVideoPreviewUI();
-		} finally {
-			ProjectHistoryManager.commit();
-		}
+		});
 	}
 
 	/** Retourne un clip par identifiant. @param {number} clipId Identifiant recherché. @returns {Clip} Clip correspondant. */
@@ -100,11 +92,6 @@ export class Track extends SerializableBase {
 		return AssetType.Unknown;
 	}
 
-	/** Retourne le zoom courant de la timeline. @returns {number} Pixels par seconde. */
-	getPixelPerSecond(): number {
-		return globalState.currentProject?.projectEditorState.timeline.zoom ?? 1;
-	}
-
 	/** Calcule la durée totale de la piste. @returns {Duration} Durée de la piste. */
 	getDuration(): Duration {
 		return new Duration(
@@ -114,12 +101,10 @@ export class Track extends SerializableBase {
 
 	/**
 	 * Retourne le clip actif à une position.
-	 * @param {number} [cursorPos] Position en millisecondes.
+	 * @param {number} time Position en millisecondes.
 	 * @returns {Clip | null} Clip actif ou `null`.
 	 */
-	getCurrentClip(cursorPos?: number): Clip | null {
-		const time =
-			cursorPos ?? globalState.currentProject?.projectEditorState.timeline.cursorPosition ?? 0;
+	getCurrentClip(time: number): Clip | null {
 		if (this.type === TrackType.Audio) return this.getCurrentClips(time)[0] ?? null;
 		const index = TrackClipQueries.findClipIndexAtTime(this.clips, time);
 		return index === -1 ? null : this.clips[index];
@@ -127,12 +112,10 @@ export class Track extends SerializableBase {
 
 	/**
 	 * Retourne tous les clips actifs à une position.
-	 * @param {number} [cursorPos] Position en millisecondes.
+	 * @param {number} time Position en millisecondes.
 	 * @returns {Clip[]} Clips actifs triés.
 	 */
-	getCurrentClips(cursorPos?: number): Clip[] {
-		const time =
-			cursorPos ?? globalState.currentProject?.projectEditorState.timeline.cursorPosition ?? 0;
+	getCurrentClips(time: number): Clip[] {
 		return this.clips
 			.filter((clip) => time >= clip.startTime && time <= clip.endTime)
 			.sort((left, right) => left.startTime - right.startTime);
@@ -140,12 +123,10 @@ export class Track extends SerializableBase {
 
 	/**
 	 * Retourne le clip actif selon le timing visuel des crossfades.
-	 * @param {number} [cursorPos] Position en millisecondes.
+	 * @param {number} time Position en millisecondes.
 	 * @returns {Clip | null} Clip visuel actif ou `null`.
 	 */
-	getCurrentVisualClip(cursorPos?: number): Clip | null {
-		const time =
-			cursorPos ?? globalState.currentProject?.projectEditorState.timeline.cursorPosition ?? 0;
+	getCurrentVisualClip(time: number): Clip | null {
 		if (!this.shouldUseVideoCrossfadeVisualTiming()) return this.getCurrentClip(time);
 		for (let index = this.clips.length - 1; index >= 0; index--) {
 			if (time >= this.getVisualClipStartTime(index) && time <= this.getVisualClipEndTime(index)) {
@@ -202,7 +183,11 @@ export class Track extends SerializableBase {
 		return VideoTrackTiming.shouldUseCrossfade(
 			this.clips,
 			this.type,
-			String(globalState.getStyle('global', 'video-clip-transition')?.value ?? 'none'),
+			String(
+				projectOf(this)
+					?.content.videoStyle.getStylesOfTarget('global')
+					?.findStyle('video-clip-transition')?.value ?? 'none'
+			),
 			this.getVideoCrossfadeDurationMs()
 		);
 	}
@@ -291,56 +276,59 @@ export class Track extends SerializableBase {
 		const startTime = this.getAssetClipLeftStart(clipId);
 		if (startTime === null) return false;
 		const clip = this.getClipById(clipId);
-		ProjectHistoryManager.track('move asset clip left', () => {
+		editDocument(this, 'move asset clip left', () => {
 			clip.startTime = startTime;
 			clip.endTime = startTime + clip.duration;
 			this.clips.sort((left, right) => left.startTime - right.startTime);
 		});
-		globalState.updateVideoPreviewUI();
 		return true;
 	}
 
-	/** Coupe un clip multimédia au curseur. @param {number} clipId Identifiant du clip. @returns {boolean} `true` si coupé. */
-	splitAssetClip(clipId: number): boolean {
-		ProjectHistoryManager.begin('split asset clip');
-		try {
+	/** Coupe un clip multimédia au curseur. @param {number} clipId Identifiant du clip. @param {number} splitTime Position en ms. @returns {boolean} `true` si coupé. */
+	splitAssetClip(clipId: number, splitTime: number): boolean {
+		return editDocument(this, 'split asset clip', () => {
 			if (this.type !== TrackType.Video && this.type !== TrackType.Audio) return false;
 			const clipIndex = this.clips.findIndex((clip) => clip.id === clipId);
 			const clip = this.clips[clipIndex];
 			if (!(clip instanceof AssetClip) || clip.loopUntilAudioEnd) return false;
-			const splitTime = globalState.getTimelineState.cursorPosition;
+			if (!Number.isFinite(splitTime)) return false;
 			if (splitTime <= clip.startTime || splitTime >= clip.endTime) return false;
 			if (splitTime - clip.startTime < 100 || clip.endTime - splitTime < 100) {
-				toast.error(get(LL).editor.clipsTooShort());
 				return false;
 			}
 			const originalStartTime = clip.startTime;
 			const originalEndTime = clip.endTime;
 			const originalSourceStartTime = clip.sourceStartTime ?? 0;
-			const isImage =
-				globalState.currentProject?.content.getAssetById(clip.assetId)?.type === AssetType.Image;
+			const isImage = projectOf(this)?.content.getAssetById(clip.assetId)?.type === AssetType.Image;
 			clip.setEndTime(splitTime);
 			const newClip = new AssetClip(splitTime, originalEndTime, clip.assetId);
 			if (isImage) {
 				newClip.animateImageZoom = clip.animateImageZoom;
 				newClip.imageZoomEnd = clip.imageZoomEnd;
 			} else {
-				newClip.sourceStartTime = originalSourceStartTime + splitTime - originalStartTime;
+				newClip.sourceStartTime = toMs(
+					sourceAt(
+						sourceMs(originalSourceStartTime),
+						relativeTo(timelineMs(splitTime), timelineMs(originalStartTime))
+					)
+				);
 			}
 			newClip.showWaveform = clip.showWaveform;
 			newClip.volumePercent = clip.volumePercent;
 			this.clips.splice(clipIndex + 1, 0, newClip);
 			return true;
-		} finally {
-			ProjectHistoryManager.commit();
-		}
+		});
 	}
 
 	/** Retourne la durée configurée du crossfade. @returns {number} Durée en millisecondes. */
 	private getVideoCrossfadeDurationMs(): number {
 		return Math.max(
 			0,
-			Number(globalState.getStyle('global', 'video-clip-transition-duration')?.value ?? 0)
+			Number(
+				projectOf(this)
+					?.content.videoStyle.getStylesOfTarget('global')
+					?.findStyle('video-clip-transition-duration')?.value ?? 0
+			)
 		);
 	}
 

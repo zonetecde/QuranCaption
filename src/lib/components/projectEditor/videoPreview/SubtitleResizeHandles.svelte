@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Style, StyleName } from '$lib/classes/VideoStyle.svelte';
+	import { normalizeTimeMs } from '$lib/core/time';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { applyStyleMutation } from '$lib/services/StyleMutationService';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
@@ -56,7 +57,7 @@
 			style,
 			target,
 			clipIds,
-			time: Math.max(0, Math.floor(globalState.getTimelineState.cursorPosition)),
+			time: Math.max(0, normalizeTimeMs(globalState.getTimelineState.cursorPosition)),
 			value: constrainedValue,
 			applyBaseValue: (nextValue: Style['value']) => (style.value = nextValue)
 		});

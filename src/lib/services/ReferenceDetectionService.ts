@@ -1,10 +1,10 @@
+import { toSeconds, durationBetween, timelineMs } from '$lib/core/time';
 import { requestSpeech } from './providers/speech';
 import { projectTask } from './providers/projectTask';
 import { getSpeechTrack } from '$lib/editor/speech';
 import { get } from 'svelte/store';
 import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 import type { Project } from '$lib/classes/Project';
-import { VerseTranslation } from '$lib/classes/Translation.svelte';
 import type editor from '$lib/i18n/en/editor';
 import LL, { locale } from '$lib/i18n/i18n-svelte';
 import type { AITranslationSettings } from '$lib/classes/Settings.svelte';
@@ -18,6 +18,7 @@ import {
 	referenceKey,
 	speechText,
 	textPart,
+	validReference,
 	type SpeechPart
 } from '$lib/core/speechParts';
 import { getProjectSession } from '$lib/editor/projectSession';
@@ -218,9 +219,8 @@ export async function detectProjectReferences(
 				!!part.inlineStyleRuns?.length ||
 				Object.values(clip.translations).some(
 					(translation) =>
-						translation instanceof VerseTranslation &&
-						(!!translation.partStyles[part.id]?.length ||
-							!!translation.partWbwRanges[part.id]?.length)
+						translation.parts[part.id].inlineStyleRuns?.length ||
+						translation.parts[part.id].wbwRanges?.length
 				);
 			for (const match of part.text.matchAll(/\S+/gu)) {
 				if (!locked) editable = true;
@@ -294,7 +294,7 @@ export async function detectProjectReferences(
 					afterWord:
 						context.filter((word) => word.clip.endTime < clip.startTime).at(-1)?.id ?? null,
 					beforeWord: context.find((word) => word.clip.startTime > clip.endTime)?.id ?? null,
-					duration: (clip.endTime - clip.startTime) / 1000
+					duration: toSeconds(durationBetween(timelineMs(clip.startTime), timelineMs(clip.endTime)))
 				}))
 		};
 		/**
@@ -362,11 +362,9 @@ export async function detectProjectReferences(
 					const canonical = reference && corpus[`${reference.surah}:${reference.verse}`];
 					if (
 						!reference ||
-						![reference.surah, reference.verse, reference.startWord, reference.endWord].every(
-							Number.isInteger
-						) ||
+						!validReference(reference) ||
+						reference.startWord === null ||
 						!canonical ||
-						reference.startWord < 1 ||
 						reference.endWord > canonical.length ||
 						reference.endWord - reference.startWord + 1 !== words.length ||
 						words.some(
@@ -430,13 +428,9 @@ export async function detectProjectReferences(
 	}
 	assertCurrent(plan);
 	signal.throwIfAborted();
-	if (!project.projectEditorState.subtitlesEditor.completedAiSteps.references)
+	if (!getSpeechTrack(project).completedAiSteps.references)
 		getProjectSession(project).history.track(copy.title(), () => {
-			getProjectSession(project).history.assign(
-				project.projectEditorState.subtitlesEditor.completedAiSteps,
-				'references',
-				true
-			);
+			getSpeechTrack(project).completedAiSteps.references = true;
 		});
 	plan.isCurrent = projectTask(project);
 	onProgress(1);

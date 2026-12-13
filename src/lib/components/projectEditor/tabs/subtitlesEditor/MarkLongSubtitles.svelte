@@ -11,6 +11,7 @@
 
 	let longSegmentsMatchingThreshold = $derived(
 		getLongSubtitleClips(
+			globalState.currentProject!,
 			globalState.getSubtitlesEditorState.longSegmentMinWords,
 			globalState.getSubtitlesEditorState.longSegmentMaxWords
 		).length
@@ -25,6 +26,7 @@
 	 */
 	function handleMarkLongSegments(): void {
 		const markedCount = markLongSegmentsForReview(
+			globalState.currentProject!,
 			globalState.getSubtitlesEditorState.longSegmentMinWords,
 			globalState.getSubtitlesEditorState.longSegmentMaxWords
 		);
@@ -40,7 +42,7 @@
 	 * Efface tous les marquages roses de segments longs.
 	 */
 	function handleClearLongSegments(): void {
-		clearLongSegmentsReview();
+		clearLongSegmentsReview(globalState.currentProject!);
 	}
 </script>
 
@@ -53,7 +55,9 @@
 				<span class="material-icons text-pink-400 text-sm">flag</span>
 				<span class="text-xs text-secondary">{$LL.editor.markBasedOnLength()}</span>
 			</div>
-			<span class="text-xs font-bold text-pink-400">{$LL.editor.markedCount({ count: longSegmentsMarkedCount })}</span>
+			<span class="text-xs font-bold text-pink-400"
+				>{$LL.editor.markedCount({ count: longSegmentsMarkedCount })}</span
+			>
 		</div>
 
 		<div class="grid grid-cols-2 gap-2">

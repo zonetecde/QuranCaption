@@ -17,7 +17,9 @@
 	let clipElement: HTMLDivElement | null = $state(null);
 	let activeDragBoundaryIndex: number | null = $state(null);
 
-	let positionLeft = $derived(() => timeToPixels(clip.startTime, track.getPixelPerSecond()));
+	let positionLeft = $derived(() =>
+		timeToPixels(clip.startTime, globalState.getTimelineState.zoom)
+	);
 	let clipDurationS = $derived(() => Math.max(0.001, getSubtitleClipDurationSeconds(clip)));
 
 	type DisplayWord = {
@@ -107,7 +109,7 @@
 <div
 	bind:this={clipElement}
 	class="absolute inset-0 z-20 rounded-md border border-yellow-400/80 bg-yellow-500/8 overflow-hidden wbw-edit-clip"
-	style="width: {clip.getWidth()}px; left: {positionLeft()}px;"
+	style="width: {clip.getWidth(globalState.getTimelineState.zoom)}px; left: {positionLeft()}px;"
 >
 	<div class="absolute inset-0 flex items-stretch">
 		{#each displayWords() as word, index (word.location)}

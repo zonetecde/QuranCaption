@@ -11,7 +11,7 @@ import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
 import { AssetTrack, CustomTextTrack } from '$lib/classes/Track.svelte';
 import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
-import { VerseTranslation } from '$lib/classes/Translation.svelte';
+import { SpeechTranslation } from '$lib/classes/Translation.svelte';
 import { Verse, Word } from '$lib/classes/Quran';
 import { VideoStyle } from '$lib/classes/VideoStyle.svelte';
 import { decodeProject, encodeProject } from '$lib/editor/projectFile';
@@ -67,12 +67,13 @@ it('composes a mixed speech paragraph and a trimmed translation identically afte
 	const said = citationPart('dit');
 	const verse = quranPart({ surah: 1, verse: 1, startWord: 1, endWord: 2 });
 	const last = textPart('fin');
-	const tr = new VerseTranslation('', 'reviewed');
-	tr.isStructuredTranslation = true;
-	tr.partTexts = { [first.id]: 'Begin', [said.id]: 'quoted', [last.id]: 'end' };
-	tr.partWbwRanges[verse.id] = [{ arabicWordIndex: 1, startUnitIndex: 0, endUnitIndex: 1 }];
-	tr.partWbwRanges[last.id] = [{ arabicWordIndex: 0, startUnitIndex: 0, endUnitIndex: 0 }];
-	tr.quranSegments[verse.id] = {
+	const tr = new SpeechTranslation([first, said, verse, last], 'reviewed');
+	tr.textPart(first.id).text = 'Begin';
+	tr.textPart(said.id).text = 'quoted';
+	tr.textPart(last.id).text = 'end';
+	tr.parts[verse.id].wbwRanges = [{ arabicWordIndex: 1, startUnitIndex: 0, endUnitIndex: 1 }];
+	tr.parts[last.id].wbwRanges = [{ arabicWordIndex: 0, startUnitIndex: 0, endUnitIndex: 0 }];
+	tr.quranPart(verse.id).selection = {
 		startUnitIndex: 1,
 		endUnitIndex: 2,
 		isBruteForce: false,
@@ -111,7 +112,7 @@ it('composes a mixed speech paragraph and a trimmed translation identically afte
 		4,
 		flags,
 		(id, runs) => {
-			tr.partStyles[id] = runs;
+			tr.parts[id].inlineStyleRuns = runs;
 		}
 	);
 	video.getStylesOfTarget('English-quran').setStyle('show-verse-number', false);
@@ -147,7 +148,7 @@ it('composes a mixed speech paragraph and a trimmed translation identically afte
 		.spyOn(references, 'validateTranscriptQuranReferences')
 		.mockResolvedValue(null);
 	const save = vi.spyOn(ExportFileService, 'saveTextFile').mockResolvedValue('/test/output.json');
-	await Exporter.exportSubtitlesJson();
+	await Exporter.exportSubtitlesJson(globalState.currentProject!);
 	expect(validate).toHaveBeenCalledWith(clip.parts);
 	const json = JSON.parse(save.mock.calls[0][1]).segments[0];
 	expect(json.displayText).toBe('Intro dit بسم الله fin');
@@ -160,10 +161,7 @@ it('composes a mixed speech paragraph and a trimmed translation identically afte
 	);
 	expect(json.translations.English).toMatchObject({
 		text: 'Begin quoted second third end',
-		partTexts: tr.partTexts,
-		partStyles: tr.partStyles,
-		partWbwRanges: tr.partWbwRanges,
-		quranSegments: tr.quranSegments
+		parts: tr.parts
 	});
 	expect(
 		translated.styles[translated.runs.find((r) => r.text === 'quoted')!.part + 'font-size']
@@ -267,20 +265,17 @@ it('keeps literal text, citations and manual editions separate when duplicate po
 	const literal = textPart('{{10:30}}');
 	const first = quranPart({ surah: 10, verse: 30, startWord: null, endWord: null });
 	const second = quranPart(first.reference);
-	const tr = new VerseTranslation('', 'reviewed');
-	tr.isStructuredTranslation = true;
-	tr.partTexts = {
-		[clock.id]: 'ten',
-		[duplicate.id]: 'half past ten',
-		[literal.id]: '{{literal}}'
-	};
-	tr.quranSegments[second.id] = {
+	const tr = new SpeechTranslation([clock, first, literal, duplicate, second], 'reviewed');
+	tr.textPart(clock.id).text = 'ten';
+	tr.textPart(duplicate.id).text = 'half past ten';
+	tr.textPart(literal.id).text = '{{literal}}';
+	tr.quranPart(second.id).selection = {
 		startUnitIndex: 0,
 		endUnitIndex: 0,
 		isBruteForce: true,
 		manualText: 'other reading'
 	};
-	tr.partStyles[duplicate.id] = [
+	tr.parts[duplicate.id].inlineStyleRuns = [
 		{ startWordIndex: 0, endWordIndex: 0, bold: true, italic: false, underline: false }
 	];
 	const clip = new SpeechClip(0, 5000, [clock, first, literal, duplicate, second], { English: tr });
@@ -297,7 +292,7 @@ it('keeps literal text, citations and manual editions separate when duplicate po
 		id: duplicate.id,
 		isQuran: false,
 		isCitation: true,
-		inlineStyleRuns: tr.partStyles[duplicate.id]
+		inlineStyleRuns: tr.parts[duplicate.id].inlineStyleRuns
 	});
 	expect(shown[2]).toMatchObject({ id: literal.id, isQuran: false, isCitation: false });
 });

@@ -1,4 +1,3 @@
-import { globalState } from '$lib/runes/main.svelte';
 import { SerializableBase } from './misc/SerializableBase';
 import { Quran } from './Quran';
 import type { SubtitleClip } from './Clip.svelte';
@@ -17,15 +16,6 @@ export class VerseRange extends SerializableBase {
 	constructor(parts: VersePart[] = []) {
 		super();
 		this.parts = parts;
-	}
-
-	/**
-	 * Récupère la verse range d'un segment vidéo
-	 * @param startTime Début du segment
-	 * @param endTime Fin du segment
-	 */
-	static getVerseRange(startTime: number, endTime: number): VerseRange {
-		return this.getVerseRangeFromClips(globalState.getSubtitleClips, startTime, endTime);
 	}
 
 	/**
@@ -98,16 +88,5 @@ export class VerseRange extends SerializableBase {
 			verseStart: part.verseStart,
 			verseEnd: part.verseEnd
 		};
-	}
-
-	/**
-	 * Récupère la plage de versets pour l'exportation
-	 * @returns La plage de versets pour l'exportation
-	 */
-	static getExportVerseRange() {
-		return VerseRange.getVerseRange(
-			globalState.getExportState.videoStartTime,
-			globalState.getExportState.videoEndTime || Infinity
-		);
 	}
 }

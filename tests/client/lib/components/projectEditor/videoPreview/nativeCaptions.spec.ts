@@ -4,6 +4,7 @@ import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/Track.s
 import { SubtitleClip } from '$lib/classes/Clip.svelte';
 import { Category, Style, StylesData } from '$lib/classes/VideoStyle.svelte';
 import { nativeCaptions } from '$lib/render/nativeCaptions';
+import { nativeMedia } from '$lib/render/nativeProject';
 import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
 import { encodeProject, decodeProject } from '$lib/editor/projectFile';
 import { VerseTranslation } from '$lib/classes/Translation.svelte';
@@ -99,6 +100,17 @@ test.each([
 			}
 		});
 	}
+});
+
+test('shares the exact NTSC clock across playback, caption windows and full export', () => {
+	setup('uniform');
+	const project = globalState.currentProject!;
+	project.projectEditorState.export.fps = 29.97;
+	const rate = { fps: 30000, fpsDenominator: 1001 };
+	expect(nativeMedia(project)).toMatchObject(rate);
+	const [scene] = nativeCaptions(project, 29.97, [100, 120]);
+	expect(scene).toMatchObject(rate);
+	expect(scene).toEqual(nativeCaptions(project, 29.97)[0]);
 });
 
 test('disables the overlay even if the project retains a blur radius', () => {

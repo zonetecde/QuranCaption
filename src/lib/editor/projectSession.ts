@@ -1,7 +1,15 @@
+import { History, type Synchronous } from '$lib/core/History';
 import type { Project } from '$lib/classes/Project';
 import { ProjectSession } from '$lib/core/ProjectSession';
 
 type Document = Pick<Project, 'content' | 'detail' | 'kind'>;
+const owners = new WeakMap<History, Project>();
+export type ProjectChange = 'clips' | 'replaced' | 'translation-review' | 'style';
+type Editor = {
+	lifetime: AbortController;
+	onChange: (project: Project, change: ProjectChange) => void;
+};
+const editors = new WeakMap<Project, Editor>();
 const sessions = new WeakMap<Project, ProjectSession<Document>>();
 
 /**
@@ -17,14 +25,81 @@ export function getProjectSession(project: Project): ProjectSession<Document> {
 			detail: project.detail,
 			content: project.content
 		});
+		owners.set(session.history, project);
 		project.detail = session.document.detail;
 		project.content = session.document.content;
 		// Une commande peut conserver une référence de piste obtenue avant l'ouverture de l'éditeur.
-		// Les clips et leurs dictionnaires restent observés à la demande.
-		for (const track of project.content?.timeline?.tracks ?? []) session.history.observe(track);
+		// Les dictionnaires de traduction et de style restent observés à la demande.
+		for (const track of project.content?.timeline?.tracks ?? []) {
+			session.history.observe(track);
+			for (const clip of track.clips ?? []) session.history.observe(clip);
+		}
+		session.history.observe(project.content?.projectTranslation);
+		session.history.observe(project.content?.videoStyle);
+		for (const styles of project.content?.videoStyle?.styles ?? []) session.history.observe(styles);
 		// Les plages d'export sont annulables, le zoom et la sélection restent indépendants.
 		session.history.observe(project.projectEditorState?.export);
 		sessions.set(project, session);
 	}
 	return session;
+}
+
+/**
+ * @param {object} instance Piste, clip ou catalogue du document.
+ * @returns {Project | undefined} Propriétaire de cette instance, indépendamment du projet affiché.
+ */
+export function projectOf(instance: object): Project | undefined {
+	const history = History.ownerOf(instance);
+	return history && owners.get(history);
+}
+
+/**
+ * Les objets de préparation détachés restent modifiables sans créer de commande dans un autre document.
+ * @param {object} instance Instance à modifier.
+ * @param {string} label Libellé de l'opération.
+ * @param {() => T} mutate Écritures synchrones.
+ * @returns {T} Résultat de la commande.
+ */
+export function editDocument<T>(instance: object, label: string, mutate: Synchronous<T>): T {
+	const history = History.ownerOf(instance);
+	return history ? history.track(label, mutate) : mutate();
+}
+
+/**
+ * La fermeture invalide les opérations lancées depuis cette vue, même après réouverture.
+ * @param {Project | null} previous Instance quittée.
+ * @param {Project | null} next Instance affichée.
+ * @param {Editor['onChange']} onChange Observation facultative pour le document affiché.
+ * @returns {void}
+ */
+export function switchEditor(
+	previous: Project | null,
+	next: Project | null,
+	onChange: Editor['onChange']
+): void {
+	if (previous === next) return;
+	if (previous) {
+		const history = sessions.get(previous)?.history;
+		if (history) history.onChange = undefined;
+		editors.get(previous)?.lifetime.abort();
+		editors.delete(previous);
+	}
+	if (next) editors.set(next, { lifetime: new AbortController(), onChange });
+}
+
+/**
+ * @param {Project} project Document de départ.
+ * @returns {AbortSignal | undefined} Durée de vie de l'ouverture courante, absente pour un document hors écran.
+ */
+export function editorSignal(project: Project): AbortSignal | undefined {
+	return editors.get(project)?.lifetime.signal;
+}
+
+/**
+ * @param {Project} project Document modifié.
+ * @param {ProjectChange} change Nature de la modification.
+ * @returns {void} Aucun effet pour un document sans vue.
+ */
+export function projectChanged(project: Project, change: ProjectChange): void {
+	editors.get(project)?.onChange(project, change);
 }

@@ -2,10 +2,9 @@ import { getCustomStyleClips } from '$lib/services/ProjectStyleContentService';
 import { TrackType } from '../enums.js';
 import { CustomTextTrack } from '../Track.svelte.js';
 import { pickImageFile } from '$lib/platform/files';
-import { getProjectSession } from '$lib/editor/projectSession';
+import { getProjectSession, projectChanged } from '$lib/editor/projectSession';
 import { projectTask } from '$lib/services/providers/projectTask';
 import type { Project } from '../Project';
-import { globalState } from '$lib/runes/main.svelte.js';
 import type { Style } from './Style.svelte.js';
 import type { StyleCategoryName, StyleName } from './types.js';
 import { VideoStyleFactory } from './VideoStyleFactory.js';
@@ -68,7 +67,7 @@ export class VideoStyleCustomClipService {
 			);
 		});
 		setTimeout(() => {
-			if (project === globalState.currentProject) globalState.updateVideoPreviewUI();
+			projectChanged(project, 'style');
 		}, 10);
 	}
 }

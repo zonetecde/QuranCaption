@@ -1,3 +1,4 @@
+import { durationMs, relativeTo, timelineSeconds, toSeconds } from '$lib/core/time';
 import type { SubtitleClip } from '$lib/classes/Clip.svelte';
 import { Utilities } from '$lib/classes/misc/Utilities';
 import type { SegmentationWordTimestamp } from '$lib/services/AutoSegmentation';
@@ -147,24 +148,16 @@ export function getWordByWordHighlightState(params: {
 	if (!isEnabled) return getDisabledWordByWordHighlightState();
 
 	const wbwTimingEpsilonS = 0.0005;
+	const local = toSeconds(
+		relativeTo(timelineSeconds(cursorTimeS), timelineSeconds(clipStartTimeS))
+	);
 	let activeWordIndex = words.findIndex((word) => {
-		const wordStartTimeS = clipStartTimeS + word.start;
-		const wordEndTimeS = clipStartTimeS + word.end;
-		return (
-			cursorTimeS + wbwTimingEpsilonS >= wordStartTimeS &&
-			cursorTimeS <= wordEndTimeS + wbwTimingEpsilonS
-		);
+		return local + wbwTimingEpsilonS >= word.start && local <= word.end + wbwTimingEpsilonS;
 	});
 	if (activeWordIndex === -1 && words.length > 0) {
-		activeWordIndex =
-			words.findLastIndex((word) => cursorTimeS >= clipStartTimeS + word.end - wbwTimingEpsilonS) +
-			1;
+		activeWordIndex = words.findLastIndex((word) => local >= word.end - wbwTimingEpsilonS) + 1;
 	}
-	if (
-		activeWordIndex === -1 &&
-		words.length > 0 &&
-		cursorTimeS > clipStartTimeS + words[words.length - 1].end
-	) {
+	if (activeWordIndex === -1 && words.length > 0 && local > words[words.length - 1].end) {
 		activeWordIndex = words.length;
 	}
 
@@ -297,10 +290,12 @@ export function getWordByWordHighlightProgress(
 
 	if (state.persistColor && wordIndex < state.activeWordIndex) return 1;
 
-	const fadeDurationS = Math.max(0, fadeDurationMs) / 1000;
-	const wordStartTimeS = state.clipStartTimeS + word.start;
-	const wordEndTimeS = state.clipStartTimeS + word.end;
-	const currentTimeS = state.cursorTimeS;
+	const fadeDurationS = toSeconds(durationMs(fadeDurationMs));
+	const wordStartTimeS = word.start;
+	const wordEndTimeS = word.end;
+	const currentTimeS = toSeconds(
+		relativeTo(timelineSeconds(state.cursorTimeS), timelineSeconds(state.clipStartTimeS))
+	);
 
 	if (state.persistColor && wordIndex === state.activeWordIndex) {
 		if (fadeDurationS === 0) return currentTimeS >= wordStartTimeS ? 1 : 0;
@@ -460,10 +455,12 @@ export function getWordByWordWordOpacity(
 
 	const word = state.words[wordIndex];
 	if (!word) return 0;
-	const fadeDurationS = Math.max(0, fadeDurationMs) / 1000;
-	const currentTimeS = state.cursorTimeS;
-	const wordStartTimeS = state.clipStartTimeS + word.start;
-	const wordEndTimeS = state.clipStartTimeS + word.end;
+	const fadeDurationS = toSeconds(durationMs(fadeDurationMs));
+	const currentTimeS = toSeconds(
+		relativeTo(timelineSeconds(state.cursorTimeS), timelineSeconds(state.clipStartTimeS))
+	);
+	const wordStartTimeS = word.start;
+	const wordEndTimeS = word.end;
 
 	if (state.showCurrentWordOnly) {
 		if (fadeDurationS === 0) {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { translationCatalog } from '$lib/services/translationCatalog.svelte';
 	import { ProjectService } from '$lib/services/ProjectService';
 	import Settings from '$lib/classes/Settings.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
@@ -189,7 +190,7 @@
 		<!-- Liste des traductions -->
 		<div class="space-y-4">
 			{#each globalState.currentProject!.content.projectTranslation.addedTranslationEditions as edition (edition.name)}
-				{#if globalState.getTranslationMetadata(edition.language)}
+				{#if translationCatalog.getTranslationMetadata(edition.language)}
 					<EditionViewer {edition} />
 				{/if}
 			{/each}

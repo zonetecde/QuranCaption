@@ -1,12 +1,7 @@
+import { editDocument } from '$lib/editor/projectSession';
 import { AssetType, TrackType } from '../enums.js';
 import { AssetClip } from '../Clip.svelte.js';
 import type { Asset } from '../Asset.svelte.js';
-import { globalState } from '$lib/runes/main.svelte.js';
-import toast from 'svelte-5-french-toast';
-import LL from '$lib/i18n/i18n-svelte';
-import { get } from 'svelte/store';
-import ModalManager from '$lib/components/modals/ModalManager.js';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 import { Track } from './Track.svelte.js';
 
 export const DEFAULT_IMAGE_CLIP_DURATION_MS = 10_000;
@@ -23,40 +18,17 @@ export class AssetTrack extends Track {
 	}
 
 	/**
-	 * Ajoute une ressource à la piste et affiche une erreur lorsque l'ajout est impossible.
+	 * Ajoute une ressource à la piste dans une commande annulable.
 	 * @param {Asset} asset Ressource à convertir en clip.
 	 * @param {boolean} imageAsFullBackground Étendre une première image à toute la vidéo.
 	 * @returns {boolean} `true` lorsque la ressource a été ajoutée.
 	 */
 	addAsset(asset: Asset, imageAsFullBackground: boolean = true): boolean {
-		ProjectHistoryManager.begin('add asset clip');
-		try {
-			const result = this.addAssetHeadless(asset, imageAsFullBackground);
-			if (result === 'looped') {
-				ModalManager.errorModal(
-					get(LL).editor.clipAdditionError(),
-					get(LL).editor.cannotAddMoreClips()
-				);
-				return false;
-			}
-			if (this.type === TrackType.Audio && this.clips.length === 2) {
-				const overlapHint = Reflect.get(get(LL).editor, 'audioOverlapHint') as () => string;
-				toast(overlapHint(), { icon: '💡', duration: 6000, position: 'bottom-left' });
-			}
-
-			// Trigger la réactivité dans la videopreview pour afficher le clip ajouté (si le curseur est dessus)
-			const project = globalState.currentProject;
-			setTimeout(() => {
-				if (!project || globalState.currentProject !== project) return;
-
-				globalState.getTimelineState.movePreviewTo =
-					globalState.getTimelineState.cursorPosition + 1;
-			}, 0);
-
-			return true;
-		} finally {
-			ProjectHistoryManager.commit();
-		}
+		return editDocument(
+			this,
+			'add asset clip',
+			() => this.addAssetHeadless(asset, imageAsFullBackground) === 'added'
+		);
 	}
 
 	/**

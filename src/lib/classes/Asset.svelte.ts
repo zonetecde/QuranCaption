@@ -1,3 +1,4 @@
+import toast from 'svelte-5-french-toast';
 import { projectTask } from '$lib/services/providers/projectTask';
 import { invoke } from '@tauri-apps/api/core';
 import { AssetType, SourceType, TrackType } from './enums.js';
@@ -136,6 +137,19 @@ export class Asset extends SerializableBase {
 		const audioTrack = items.some((item) => item.asAudio)
 			? (timeline.getTrack(TrackType.Audio) as AssetTrack)
 			: undefined;
+		if (
+			startTime === undefined &&
+			[videoTrack, audioTrack].some((track) =>
+				track?.clips.some((clip) => clip instanceof AssetClip && clip.loopUntilAudioEnd)
+			)
+		) {
+			ModalManager.errorModal(
+				get(LL).editor.clipAdditionError(),
+				get(LL).editor.cannotAddMoreClips()
+			);
+			return;
+		}
+		const previousAudioCount = audioTrack?.clips.length ?? 0;
 		let imageAsFullBackground = true;
 		const { asset } = items[0];
 		const endTime =
@@ -220,11 +234,20 @@ export class Asset extends SerializableBase {
 					height: dimensions.height
 				};
 		});
-		if (startTime !== undefined) globalState.updateVideoPreviewUI();
+		if (
+			startTime === undefined &&
+			audioTrack &&
+			previousAudioCount < 2 &&
+			audioTrack.clips.length >= 2
+		) {
+			const overlapHint = Reflect.get(get(LL).editor, 'audioOverlapHint') as () => string;
+			toast(overlapHint(), { icon: '💡', duration: 6000, position: 'bottom-left' });
+		}
+		globalState.updateVideoPreviewUI();
 	}
 
 	/**
-	 * Ajoute l'asset aux pistes d'un projet explicite sans historique ni effet d'interface.
+	 * Ajoute l'asset aux pistes d'un projet explicite en une seule opération sans effet d'interface.
 	 * @param {Project} project Projet à modifier en arrière-plan.
 	 * @param {boolean} asVideo Ajouter sur la piste vidéo.
 	 * @param {boolean} asAudio Ajouter sur la piste audio.
@@ -234,26 +257,30 @@ export class Asset extends SerializableBase {
 		const timeline = project.content.timeline;
 		const videoTrack = asVideo ? (timeline.getTrack(TrackType.Video) as AssetTrack) : undefined;
 		const audioTrack = asAudio ? (timeline.getTrack(TrackType.Audio) as AssetTrack) : undefined;
-		if (videoTrack && videoTrack.addAssetHeadless(this) !== 'added') {
-			const message = Reflect.get(get(LL).batch, 'errorVideoTrack') as () => string;
-			throw new Error(message());
-		}
-		if (audioTrack && audioTrack.addAssetHeadless(this) !== 'added') {
-			const message = Reflect.get(get(LL).batch, 'errorAudioTrack') as () => string;
-			throw new Error(message());
-		}
-
-		if (!asVideo || this.type !== AssetType.Video) return;
-		const dimensions = (await invoke('get_video_dimensions', {
-			filePath: this.filePath
-		})) as { width: number; height: number };
-		if (dimensions.width <= 0 || dimensions.height <= 0) return;
-		const dimensionStyle = project.content.videoStyle
-			.getStylesOfTarget('global')
-			.findStyle('video-dimension');
-		if (dimensionStyle) {
-			dimensionStyle.value = { width: dimensions.width, height: dimensions.height };
-		}
+		const valid = projectTask(project, true);
+		const dimensions =
+			asVideo && this.type === AssetType.Video
+				? await invoke<{ width: number; height: number }>('get_video_dimensions', {
+						filePath: this.filePath
+					})
+				: undefined;
+		if (!valid()) throw new DOMException('Stale asset import', 'AbortError');
+		getProjectSession(project).history.track('append media', () => {
+			if (asVideo && videoTrack?.addAssetHeadless(this) !== 'added') {
+				const message = Reflect.get(get(LL).batch, 'errorVideoTrack') as () => string;
+				throw new Error(message());
+			}
+			if (asAudio && audioTrack?.addAssetHeadless(this) !== 'added') {
+				const message = Reflect.get(get(LL).batch, 'errorAudioTrack') as () => string;
+				throw new Error(message());
+			}
+			if (dimensions && dimensions.width > 0 && dimensions.height > 0) {
+				const style = project.content.videoStyle
+					.getStylesOfTarget('global')
+					.findStyle('video-dimension');
+				if (style) style.value = { width: dimensions.width, height: dimensions.height };
+			}
+		});
 	}
 
 	private normalizeFilePath(filePath: string): string {

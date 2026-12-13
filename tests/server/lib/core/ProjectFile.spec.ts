@@ -1,3 +1,5 @@
+import { applyManualWordTimings } from '$lib/services/autoSegmentation/review';
+import { projectTask } from '$lib/services/providers/projectTask';
 import { fixture, talkCodec } from './talk';
 import { ProjectStore } from '$lib/core/ProjectStore';
 import { projectFiles } from '$lib/platform/atomicWrite';
@@ -73,12 +75,17 @@ it('preserves both halves, WBW, translations and editor preferences after undo, 
 		['بسم', 'الله', 'الرحمن', 'الرحيم'].map((w) => new Word(w, w, w))
 	);
 	vi.spyOn(Quran, 'getVerse').mockResolvedValue(verse);
-	vi.spyOn(project.content.projectTranslation, 'downloadVerseTranslation').mockResolvedValue(
-		'In the name of Allah'
-	);
+	project.content.projectTranslation.versesTranslations['eng-mustafakhattaba']['1:1'] =
+		'In the name of Allah';
+	const fetchVerse = vi
+		.spyOn(project.content.projectTranslation, 'downloadVerseTranslation')
+		.mockRejectedValue(new Error('offline'));
 	const before = encodeProject(project);
 	project.projectEditorState.timeline.cursorPosition = 1410;
-	expect(await track.splitSubtitle(clip.id)).toBe(true);
+	expect(await track.splitSubtitle(clip.id, globalState.getTimelineState.cursorPosition)).toBe(
+		true
+	);
+	expect(fetchVerse).not.toHaveBeenCalled();
 	const split = encodeProject(project);
 	expect(track.clips.length).toBe(16);
 	expect(history.undo()).toBe(true);
@@ -240,6 +247,10 @@ it('derives saved durations from both bounds and validates them on read', () => 
 	const data = encodeProject(project);
 	const saved = data.content.timeline.tracks[1].clips[1];
 	expect(saved.duration).toBe(clip.endTime - clip.startTime);
+	const media = data.content.timeline.tracks.find((track) => track.type === 'Audio')!.clips[0];
+	media.sourceStartTime = -1;
+	expect(() => decodeProject(data)).toThrow('Invalid media reference');
+	media.sourceStartTime = 0;
 	saved.duration++;
 	expect(() => decodeProject(data)).toThrow('Invalid clip');
 });
@@ -259,7 +270,13 @@ it.each(['switch', 'edit', 'failure'])(
 		else spy.mockResolvedValue('prepared');
 		const before = encodeProject(project);
 		const editing = track.editSubtitle(clip, verse, 0, 0, 1);
-		const adding = track.addSubtitle(verse, 0, 0, 1);
+		const adding = track.addSubtitle(
+			verse,
+			0,
+			0,
+			1,
+			project.projectEditorState.timeline.cursorPosition
+		);
 		expect(history.inTransaction).toBe(false);
 		expect(spy).toHaveBeenCalledTimes(2);
 		if (mode === 'switch') globalState.currentProject = decodeProject(tutorial);
@@ -435,10 +452,10 @@ it('publishes the second project kind through the same file adapter and orders s
 	expect(session.history.dirty).toBe(false);
 	expect(restored.document).toEqual(session.document);
 	expect(restored.document.content.timeline.tracks).toHaveLength(6);
-	expect(await store.detail(42)).toEqual({...session.document.detail,kind:'test-talk'});
+	expect(await store.detail(42)).toEqual({ ...session.document.detail, kind: 'test-talk' });
 	const otherKind = new ProjectStore(files, { ...talkCodec, kind: 'other' });
 	await expect(otherKind.delete(42)).rejects.toThrow('Invalid V4 project');
-	expect(await store.detail(42)).toEqual({...session.document.detail,kind:'test-talk'});
+	expect(await store.detail(42)).toEqual({ ...session.document.detail, kind: 'test-talk' });
 	const path = '/test/v4/talk/42.json';
 	expect(rename).toHaveBeenCalledWith(expect.stringMatching(/42\.json\..+\.tmp$/), path);
 	expect(JSON.parse(disk.get(path)!)).toEqual(restored.document);
@@ -493,4 +510,85 @@ it('tracks edits through a track retained before opening the editor session', ()
 	expect(track.clips).toHaveLength(0);
 	expect(history.redo()).toBe(true);
 	expect(track.clips).toHaveLength(1);
+});
+
+it('isolates identical clip IDs, alignment edits, style history and save snapshots from the visible project', async () => {
+	const background = decodeProject(tutorial);
+	const visible = decodeProject(tutorial);
+	globalState.currentProject = visible;
+	const track = background.content.timeline.getRecitationTrack();
+	const other = visible.content.timeline.getRecitationTrack();
+	const clip = track.clips[1] as SubtitleClip;
+	const peer = other.clips[1] as SubtitleClip;
+	expect(clip.id).toBe(peer.id);
+	const before = JSON.stringify(encodeProject(visible));
+	const own = getProjectSession(background).history;
+	const displayed = getProjectSession(visible).history;
+	const start = clip.startTime;
+	const alignment = JSON.stringify(clip.alignmentMetadata);
+	const view = background.projectEditorState;
+	const redraw = vi.spyOn(globalState, 'updateVideoPreviewUI');
+	const guard = projectTask(background);
+	const active = projectTask(visible);
+	const independent = projectTask(visible, true);
+	globalState.shared.wbwEdit.active = true;
+	globalState.shared.wbwEdit.clipId = peer.id;
+	globalState.shared.wbwEdit.draftWords = [{ location: '1:1:1', start: 0, end: 1, word: 'a' }];
+	globalState.currentProject = null;
+	globalState.currentProject = visible;
+	expect(active()).toBe(false);
+	expect(globalState.shared.wbwEdit.active).toBe(false);
+	expect(globalState.shared.wbwEdit.draftWords).toEqual([]);
+	expect(independent()).toBe(true);
+	expect(guard()).toBe(true);
+	// Aucune lecture des panneaux n'est permise pendant ces commandes.
+	Object.defineProperty(background, 'projectEditorState', {
+		configurable: true,
+		get() {
+			throw new Error('Editor access');
+		}
+	});
+	try {
+		const words = clip.alignmentMetadata!.words.map((word) => ({ ...word }));
+		expect(applyManualWordTimings(background, peer, words)).toBe(false);
+		expect(applyManualWordTimings(background, clip, words)).toBe(true);
+		expect(clip.wbwTimestampsManuallyEdited).toBe(true);
+		words[0].end += 1;
+		expect(clip.alignmentMetadata!.words[0].end).not.toBe(words[0].end);
+		expect(own.undo()).toBe(true);
+		expect(JSON.stringify(clip.alignmentMetadata)).toBe(alignment);
+		expect(track.applyVisualMerge([peer, clip], 'both')).toBe(false);
+		expect(() => own.track('foreign clip', () => track.clips.push(peer))).toThrow(/two histories/);
+		expect(track.clips).not.toContain(peer);
+		expect(() =>
+			own.track('foreign alignment', () => (clip.alignmentMetadata = peer.alignmentMetadata))
+		).toThrow(/two histories/);
+		clip.setStartTime(start + 1.125);
+		expect(clip.startTime).toBe(start + 1.125);
+		expect(guard()).toBe(false);
+		expect(own.undo()).toBe(true);
+		expect(clip.startTime).toBe(start);
+		expect(JSON.stringify(clip.alignmentMetadata)).toBe(alignment);
+		expect(own.canUndo).toBe(false);
+		expect(own.redo()).toBe(true);
+		const styles = background.content.videoStyle.getStylesOfTarget('arabic');
+		const family = styles.findStyle('font-family')!.value;
+		styles.setStyle('font-family', 'isolation-test');
+		expect(styles.findStyle('font-family')!.value).toBe('isolation-test');
+		expect(own.undo()).toBe(true);
+		expect(styles.findStyle('font-family')!.value).toBe(family);
+	} finally {
+		Object.defineProperty(background, 'projectEditorState', {
+			value: view,
+			configurable: true,
+			enumerable: true,
+			writable: true
+		});
+	}
+	expect(redraw).not.toHaveBeenCalled();
+	expect(displayed.canUndo).toBe(false);
+	expect(displayed.dirty).toBe(false);
+	expect(JSON.stringify(encodeProject(visible))).toBe(before);
+	const copy = decodeProject(encodeProject(background));
+	expect(copy.content.timeline.getRecitationTrack().clips[1].startTime).toBe(start + 1.125);
 });

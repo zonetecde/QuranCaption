@@ -7,7 +7,7 @@
 	import { CustomTextClip, PredefinedSubtitleClip } from '$lib/classes';
 	import { ClipWithTranslation } from '$lib/classes/Clip.svelte';
 	import type { Category, Style, StyleName } from '$lib/classes/VideoStyle.svelte';
-	import { VerseTranslation } from '$lib/classes/Translation.svelte';
+	import { SpeechTranslation, VerseTranslation } from '$lib/classes/Translation.svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import { get } from 'svelte/store';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
@@ -395,10 +395,9 @@
 		return globalState.getSubtitleTrack.clips.some((clip) => {
 			if (!(clip instanceof ClipWithTranslation)) return false;
 			const translation = clip.translations?.[target];
-			if (!(translation instanceof VerseTranslation)) return false;
-			return translation.isStructuredTranslation
-				? Object.values(translation.partWbwRanges).some((ranges) => ranges.length > 0)
-				: (translation.wbwRanges?.length ?? 0) > 0;
+			if (translation instanceof SpeechTranslation)
+				return Object.values(translation.parts).some((part) => part.wbwRanges?.length);
+			return translation instanceof VerseTranslation && translation.wbwRanges.length > 0;
 		});
 	}
 

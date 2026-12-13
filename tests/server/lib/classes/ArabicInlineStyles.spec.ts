@@ -2,16 +2,27 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/Clip.svelte';
 import { Category, Style, StylesData, VideoStyle } from '$lib/classes/VideoStyle.svelte';
-import { globalState } from '$lib/runes/main.svelte';
+import { getProjectSession } from '$lib/editor/projectSession';
+import type { Project } from '$lib/classes/Project';
 import IndopakQuranProvider from '$lib/services/IndopakQuranProvider';
 import MinimalQuranProvider from '$lib/services/MinimalQuranProvider';
 import RiwayahProvider from '$lib/services/RiwayahProvider';
 
 describe('arabic inline styles', () => {
-	const originalCurrentProject = globalState.currentProject;
+	const style = vi.fn<(target: string, styleId: string) => { value: string | number | boolean }>();
+	/** @param {SubtitleClip} clip Segment à tester. @param {VideoStyle} [videoStyle] Styles explicites. @returns {void} */
+	function attach(clip: SubtitleClip, videoStyle = new VideoStyle()) {
+		if (!videoStyle.styles.length) {
+			const styles = new StylesData('arabic', []);
+			vi.spyOn(styles, 'findStyle').mockImplementation((id) => style('arabic', id) as Style);
+			vi.spyOn(styles, 'getEffectiveValue').mockImplementation((id) => style('arabic', id).value);
+			videoStyle.styles = [styles];
+		}
+		getProjectSession({ content: { videoStyle } } as Project).history.observe(clip);
+	}
 
 	beforeEach(() => {
-		vi.spyOn(globalState, 'getStyle').mockImplementation((_target, styleId) => {
+		style.mockImplementation((_target, styleId) => {
 			switch (styleId) {
 				case 'show-verse-number':
 					return { value: false } as never;
@@ -28,7 +39,6 @@ describe('arabic inline styles', () => {
 	});
 
 	afterEach(() => {
-		globalState.currentProject = originalCurrentProject;
 		vi.restoreAllMocks();
 	});
 
@@ -108,7 +118,7 @@ describe('arabic inline styles', () => {
 	});
 
 	it('returns editor render parts with the verse number outside the stylable arabic text', () => {
-		vi.mocked(globalState.getStyle).mockImplementation((_target, styleId) => {
+		style.mockImplementation((_target, styleId) => {
 			switch (styleId) {
 				case 'show-verse-number':
 					return { value: true } as never;
@@ -122,6 +132,7 @@ describe('arabic inline styles', () => {
 		});
 
 		const clip = new SubtitleClip(0, 1_000, 102, 8, 0, 1, 'foo bar', ['a', 'b'], false, true);
+		attach(clip);
 
 		expect(clip.getArabicRenderParts('editor')).toEqual({
 			text: 'foo bar',
@@ -131,7 +142,7 @@ describe('arabic inline styles', () => {
 	});
 
 	it('uses the indopak segment text and Hafs suffix font in preview mode', () => {
-		vi.mocked(globalState.getStyle).mockImplementation((_target, styleId) => {
+		style.mockImplementation((_target, styleId) => {
 			switch (styleId) {
 				case 'show-verse-number':
 					return { value: true } as never;
@@ -146,6 +157,7 @@ describe('arabic inline styles', () => {
 		vi.spyOn(IndopakQuranProvider, 'getVerseWordsSlice').mockReturnValue(['indopak', 'text']);
 
 		const clip = new SubtitleClip(0, 1_000, 102, 8, 0, 1, 'uthmani text', ['a', 'b'], false, true);
+		attach(clip);
 
 		expect(clip.getArabicRenderParts('preview')).toEqual({
 			text: 'indopak text',
@@ -156,7 +168,7 @@ describe('arabic inline styles', () => {
 	});
 
 	it('preserves Minimal Quran word groups in preview render parts', () => {
-		vi.mocked(globalState.getStyle).mockImplementation((_target, styleId) => {
+		style.mockImplementation((_target, styleId) => {
 			switch (styleId) {
 				case 'show-verse-number':
 					return { value: false } as never;
@@ -187,6 +199,7 @@ describe('arabic inline styles', () => {
 			false,
 			true
 		);
+		attach(clip);
 
 		expect(clip.getArabicRenderParts('preview')).toMatchObject({
 			text: 'وَيَقولُ الكافِرُ يا لَيتَني كُنتُ تُرابًا',
@@ -195,7 +208,7 @@ describe('arabic inline styles', () => {
 	});
 
 	it('maps Warsh preview words and inline styles through their Hafs source indexes', () => {
-		vi.mocked(globalState.getStyle).mockImplementation((_target, styleId) => {
+		style.mockImplementation((_target, styleId) => {
 			switch (styleId) {
 				case 'show-verse-number':
 					return { value: true } as never;
@@ -218,6 +231,7 @@ describe('arabic inline styles', () => {
 			relation: 'mapped'
 		});
 		const clip = new SubtitleClip(0, 1_000, 40, 26, 12, 14, 'أَوْ أَنْ يُظْهِرَ', [], false, true);
+		attach(clip);
 		clip.toggleArabicInlineStyles(1, 1, {
 			bold: true,
 			italic: false,
@@ -248,7 +262,7 @@ describe('arabic inline styles', () => {
 		arabicStyles.setStyleForClips([clip.id], 'riwayah', 'Warsh');
 		const videoStyle = new VideoStyle();
 		videoStyle.styles = [arabicStyles];
-		globalState.currentProject = { content: { videoStyle } } as never;
+		attach(clip, videoStyle);
 		const getVerseSlice = vi.spyOn(RiwayahProvider, 'getVerseSlice').mockReturnValue({
 			text: 'Warsh text',
 			words: ['Warsh', 'text'],
@@ -268,7 +282,7 @@ describe('arabic inline styles', () => {
 	});
 
 	it('builds preview styled segments from the rendered arabic text', () => {
-		vi.mocked(globalState.getStyle).mockImplementation((_target, styleId) => {
+		style.mockImplementation((_target, styleId) => {
 			switch (styleId) {
 				case 'show-verse-number':
 					return { value: false } as never;
@@ -302,6 +316,7 @@ describe('arabic inline styles', () => {
 			color: null
 		});
 
+		attach(clip);
 		expect(clip.getArabicInlineStyledSegments('preview')).toEqual([
 			{
 				text: 'indopak',

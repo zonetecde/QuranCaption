@@ -75,12 +75,13 @@
 			const project = globalState.currentProject;
 			const payload = await readTextFile(filePath);
 			if (!project || project !== globalState.currentProject) return;
-			const response = await runAutoSegmentationFromImportedJson(payload, {
+			const response = await runAutoSegmentationFromImportedJson(project, payload, {
 				fillBySilence: settings.fillBySilence,
 				extendBeforeSilence: settings.extendBeforeSilence,
 				extendBeforeSilenceMs: settings.extendBeforeSilenceMs
 			});
 			if (response?.status === 'completed') {
+				if (response.warning) toast(response.warning);
 				toast.success(get(LL).editor.aiSegmentationFinished());
 			} else if (response?.status === 'failed') {
 				toast.error(response.message);

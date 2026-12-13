@@ -1,3 +1,13 @@
+import {
+	wordOffsetSeconds,
+	timelineMsToSeconds,
+	timelineSecondsToMs,
+	durationSeconds,
+	toSeconds,
+	toMs,
+	durationBetween,
+	timelineMs
+} from '$lib/core/time';
 import { speechText } from '$lib/core/speechParts';
 import {
 	joinSpeechContent,
@@ -26,7 +36,7 @@ import {
 	getTranscriptReferenceLogicalParts,
 	loadReferencedVerse
 } from './TranscriptReferenceService';
-import { getProjectSession } from '$lib/editor/projectSession';
+import { getProjectSession, projectChanged } from '$lib/editor/projectSession';
 
 export type RearrangementPreferences = {
 	maxWords: number;
@@ -111,7 +121,11 @@ export async function rearrangeProjectSubtitles(
 		}
 		if (clip.type === 'Silence') {
 			retained.push(clip);
-			timeline.push({ type: 'silence', start: clip.startTime / 1000, end: clip.endTime / 1000 });
+			timeline.push({
+				type: 'silence',
+				start: timelineMsToSeconds(clip.startTime),
+				end: timelineMsToSeconds(clip.endTime)
+			});
 			continue;
 		}
 		let words: TranscriptBandWord[] = [];
@@ -146,7 +160,7 @@ export async function rearrangeProjectSubtitles(
 			if (
 				!parts?.some((part) => part.wordCount === null) &&
 				tokens.length === timings.length &&
-				Math.abs(clip.alignmentMetadata.timeFrom * 1000 - clip.startTime) <= 1 &&
+				Math.abs(timelineSecondsToMs(clip.alignmentMetadata.timeFrom) - clip.startTime) <= 1 &&
 				tokens.every(Boolean) &&
 				timings.every(
 					(word, i) =>
@@ -154,7 +168,9 @@ export async function rearrangeProjectSubtitles(
 						Number.isFinite(word.end) &&
 						word.end > word.start &&
 						word.start >= 0 &&
-						word.end <= (clip.endTime - clip.startTime) / 1000 + 0.001 &&
+						word.end <=
+							toSeconds(durationBetween(timelineMs(clip.startTime), timelineMs(clip.endTime))) +
+								0.001 &&
 						word.start >= (timings[i - 1]?.end ?? 0) - 0.001 &&
 						tokens[i].replace(/[\p{P}\p{S}\p{M}]/gu, '') ===
 							word.word?.replace(/[\p{P}\p{S}\p{M}]/gu, '')
@@ -170,7 +186,8 @@ export async function rearrangeProjectSubtitles(
 						Number.isFinite(timings[i].spokenDuration) && timings[i].spokenDuration! > 0
 							? Math.min(
 									word.endMs,
-									word.startMs + Math.max(1, Math.round(timings[i].spokenDuration! * 1000))
+									word.startMs +
+										Math.max(1, Math.round(toMs(durationSeconds(timings[i].spokenDuration!))))
 								)
 							: word.endMs
 				}));
@@ -181,8 +198,8 @@ export async function rearrangeProjectSubtitles(
 			skipped++;
 			timeline.push({
 				type: 'protected',
-				start: clip.startTime / 1000,
-				end: clip.endTime / 1000,
+				start: timelineMsToSeconds(clip.startTime),
+				end: timelineMsToSeconds(clip.endTime),
 				text: clip instanceof SpeechClip ? clip.text : undefined
 			});
 			continue;
@@ -194,7 +211,11 @@ export async function rearrangeProjectSubtitles(
 			if (previous?.type === 'speech') {
 				const last = previous.words[previous.words.length - 1];
 				if (word.startMs - last.endMs >= 1000) {
-					timeline.push({ type: 'silence', start: last.endMs / 1000, end: word.startMs / 1000 });
+					timeline.push({
+						type: 'silence',
+						start: timelineMsToSeconds(last.endMs),
+						end: timelineMsToSeconds(word.startMs)
+					});
 					previous = timeline[timeline.length - 1];
 				}
 			}
@@ -245,9 +266,9 @@ export async function rearrangeProjectSubtitles(
 			characters += part.reduce((sum, word) => sum + word.text.length, 0);
 			if (end < words.length || size >= limits.words || characters >= limits.characters) break;
 		}
-		const from = selected[0].words[0].startMs / 1000;
+		const from = timelineMsToSeconds(selected[0].words[0].startMs);
 		const last = selected[selected.length - 1].words;
-		const to = last[last.length - 1].endMs / 1000;
+		const to = timelineMsToSeconds(last[last.length - 1].endMs);
 		const batch = {
 			preferences,
 			contextBefore: blocks[blockIndex].words
@@ -265,8 +286,8 @@ export async function rearrangeProjectSubtitles(
 								words: part.words.map((word, i) => ({
 									id: i + 1,
 									text: word.text,
-									start: word.startMs / 1000,
-									end: word.endMs / 1000,
+									start: timelineMsToSeconds(word.startMs),
+									end: timelineMsToSeconds(word.endMs),
 									kind: word.kind
 								}))
 							}
@@ -330,8 +351,8 @@ export async function rearrangeProjectSubtitles(
 			const segments = buildSpeechSubtitles(
 				block.words.map((word) => ({
 					word: word.text,
-					start: word.startMs / 1000,
-					end: word.endMs / 1000
+					start: timelineMsToSeconds(word.startMs),
+					end: timelineMsToSeconds(word.endMs)
 				})),
 				ends,
 				preferences.maxWords,
@@ -349,7 +370,7 @@ export async function rearrangeProjectSubtitles(
 					break;
 				const words = block.words.slice(used, used + segment.words.length);
 				used += words.length;
-				const start = Math.round(segment.start * 1000);
+				const start = Math.round(timelineSecondsToMs(segment.start));
 				const source = eligible.get(words[0].clipId!)!;
 				const lastWord = words[words.length - 1];
 				const lastSource = eligible.get(lastWord.clipId!)!;
@@ -357,7 +378,7 @@ export async function rearrangeProjectSubtitles(
 				const end =
 					lastWord.clipWordIndex === lastSource.alignmentMetadata!.words.length - 1
 						? lastSource.endTime
-						: Math.round(segment.end * 1000);
+						: Math.round(timelineSecondsToMs(segment.end));
 				const fragments: Content[] = [];
 				for (let from = 0; from < words.length; ) {
 					const first = words[from];
@@ -400,14 +421,14 @@ export async function rearrangeProjectSubtitles(
 							);
 				const clip = new SpeechClip(start, end, parts, content.translations, true, null, {
 					source: source.alignmentMetadata!.source,
-					timeFrom: start / 1000,
-					timeTo: end / 1000,
+					timeFrom: timelineMsToSeconds(start),
+					timeTo: timelineMsToSeconds(end),
 					matchedText: text,
 					words: words.map((word) => ({
 						...eligible.get(word.clipId!)!.alignmentMetadata!.words[word.clipWordIndex],
 						word: text === originalText ? word.text : word.text.replace(/\?/gu, '؟'),
-						start: (word.startMs - start) / 1000,
-						end: (word.endMs - start) / 1000
+						start: wordOffsetSeconds(word.startMs, start),
+						end: wordOffsetSeconds(word.endMs, start)
 					}))
 				});
 				clip.needsReview = words.some((word) => eligible.get(word.clipId!)!.needsReview);
@@ -462,16 +483,8 @@ export async function rearrangeProjectSubtitles(
 		assertCurrent();
 		getProjectSession(project).history.track(copy.rearrangeTitle(), () => {
 			track.clips = withSilences;
-			const editor = project.projectEditorState.subtitlesEditor;
-			getProjectSession(project).history.assign(editor.completedAiSteps, 'rearrangement', true);
-			if (editor.editSubtitle && !withSilences.some((clip) => clip.id === editor.editSubtitle!.id))
-				editor.editSubtitle = null;
-			if (!withSilences.some((clip) => clip.id === editor.pendingSplitEditNextId))
-				editor.pendingSplitEditNextId = null;
-			project.projectEditorState.stylesEditor.selectedSubtitles =
-				project.projectEditorState.stylesEditor.selectedSubtitles.filter((selected) =>
-					withSilences.some((clip) => clip.id === selected.id)
-				);
+			track.completedAiSteps.rearrangement = true;
+			projectChanged(project, 'clips');
 			project.detail.updateVideoDetailAttributes(project.content.timeline);
 		});
 		applied = true;

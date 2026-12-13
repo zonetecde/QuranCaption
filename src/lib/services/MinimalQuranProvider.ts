@@ -1,4 +1,4 @@
-import { globalState } from '$lib/runes/main.svelte';
+import { corpusRevision } from '$lib/classes/Quran';
 
 type MinimalQuranPayload = { verses: Record<string, string[]> };
 
@@ -18,7 +18,7 @@ async function loadVerses(): Promise<Record<string, string[]>> {
 			if (!response.ok) throw new Error(`Failed to load Minimal Quran verses: ${response.status}`);
 			const payload = (await response.json()) as MinimalQuranPayload;
 			versesCache = payload.verses;
-			globalState.updateVideoPreviewUI();
+			corpusRevision.update((value) => value + 1);
 			return versesCache;
 		})
 		.finally(() => {

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { confirmTranslationEdit } from '../../confirmTranslationEdit';
+	import { translationCatalog } from '$lib/services/translationCatalog.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import type { Edition } from '$lib/classes';
 	import Section from '$lib/components/projectEditor/Section.svelte';
@@ -17,7 +19,9 @@
 	let skipLegacy = $state(false);
 	const skipLabel = $derived(Reflect.get($LL.editor, 'skipLegacyProjects') as () => string);
 	let showInEditorId = $derived(`showInTranslationsEditor-${edition.name}`);
-	const translationMetadata = $derived(() => globalState.getTranslationMetadata(edition.language));
+	const translationMetadata = $derived(() =>
+		translationCatalog.getTranslationMetadata(edition.language)
+	);
 
 	async function fetchFromOtherProjects(event: MouseEvent): Promise<void> {
 		const project = globalState.currentProject!;
@@ -98,8 +102,7 @@
 		<div class="grid grid-cols-2 gap-x-2 mt-1.5">
 			<button
 				class="btn btn-icon px-4 py-2 text-sm font-medium flex-1 flex-row justify-center"
-				onclick={() =>
-					globalState.currentProject!.content.projectTranslation.removeTranslation(edition)}
+				onclick={() => confirmTranslationEdit(globalState.currentProject!, edition, 'remove')}
 			>
 				<span class="material-icons text-base me-1">delete</span>
 				{$LL.common.remove()}
@@ -107,8 +110,7 @@
 
 			<button
 				class="btn btn-icon px-4 py-2 text-sm flex-1 flex flex-row justify-center"
-				onclick={() =>
-					globalState.currentProject!.content.projectTranslation.resetTranslation(edition)}
+				onclick={() => confirmTranslationEdit(globalState.currentProject!, edition, 'reset')}
 			>
 				<span class="material-icons text-base me-1">refresh</span>
 				{$LL.common.reset()}

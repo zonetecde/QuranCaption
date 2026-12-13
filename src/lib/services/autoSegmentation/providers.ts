@@ -1,6 +1,5 @@
 import { enrichSegmentationResponseWithWordTimestamps } from './enrichment';
 import { invoke } from '@tauri-apps/api/core';
-import toast from 'svelte-5-french-toast';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { checkRequest, type RequestOptions } from '../providers/request';
@@ -70,7 +69,8 @@ async function cloud(
 				get(LL).settings,
 				'huggingFaceInvalidTokenFallback'
 			) as () => string;
-			toast(warning(), { icon: '⚠️', duration: 10000 });
+			checkRequest(options);
+			options.onWarning?.(warning());
 		}
 	} catch {
 		// Une panne réseau ne signifie pas que le token est invalide.

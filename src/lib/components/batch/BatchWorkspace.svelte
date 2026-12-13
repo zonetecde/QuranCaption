@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { translationCatalog } from '$lib/services/translationCatalog.svelte';
 	import { materializeSelectedFile } from '$lib/platform/files';
 	import {
 		AssetType,
@@ -252,7 +253,9 @@
 	);
 	let allAvailableEditions = $derived.by(() => {
 		const editions = [
-			...Object.values(globalState.availableTranslations).flatMap((group) => group.translations),
+			...Object.values(translationCatalog.availableTranslations).flatMap(
+				(group) => group.translations
+			),
 			...Object.values(qdcTranslations).flatMap((group) => group.translations)
 		];
 		return Array.from(new Map(editions.map((edition) => [edition.name, edition])).values());
@@ -1378,10 +1381,10 @@
 			batch = loadedBatch;
 			try {
 				qdcTranslations = await QdcTranslationService.getAvailableTranslations(
-					globalState.availableTranslations
+					translationCatalog.availableTranslations
 				);
 			} catch {
-				qdcTranslations = globalState.qdcAvailableTranslations;
+				qdcTranslations = translationCatalog.qdcAvailableTranslations;
 			}
 			const editionNames = Array.from(
 				new Set(batch.projects.flatMap((project) => Object.keys(project.translations)))

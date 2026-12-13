@@ -38,7 +38,7 @@ function makeSubtitle(
 	return new SubtitleClip(
 		startTime,
 		endTime,
-		1,
+		67,
 		verse,
 		startWordIndex,
 		endWordIndex,
@@ -67,11 +67,11 @@ function makeSegment(
 		segment,
 		time_from: timeFrom,
 		time_to: timeFrom + wordNumbers.length,
-		ref_from: `1:${verse}:${wordNumbers[0]}`,
-		ref_to: `1:${verse}:${wordNumbers[wordNumbers.length - 1]}`,
+		ref_from: `67:${verse}:${wordNumbers[0]}`,
+		ref_to: `67:${verse}:${wordNumbers[wordNumbers.length - 1]}`,
 		confidence: 0.95,
 		words: wordNumbers.map((word, index) => ({
-			location: `1:${verse}:${word}`,
+			location: `67:${verse}:${word}`,
 			start: index,
 			end: index + 0.8
 		}))
@@ -225,8 +225,8 @@ describe('alignExistingSubtitles', () => {
 					segment: 1,
 					time_from: 10,
 					time_to: 14,
-					ref_from: '1:1:1',
-					ref_to: '1:1:4'
+					ref_from: '67:1:1',
+					ref_to: '67:1:4'
 				}
 			],
 			segmentationSource: 'api',

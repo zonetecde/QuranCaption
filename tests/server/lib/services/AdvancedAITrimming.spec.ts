@@ -143,7 +143,7 @@ describe('AdvancedAITrimming batches', () => {
 
 		applyAdvancedTrimValidationSuccess(edition, [validVerse], project);
 
-		expect(recalculate).toHaveBeenCalledWith(edition, '1:1', 'Source words');
+		expect(recalculate).toHaveBeenCalledWith('Source words');
 	});
 
 	it('indexes the source translation and keeps locked segments as prompt context', () => {

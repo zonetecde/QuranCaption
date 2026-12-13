@@ -1,4 +1,12 @@
 <script lang="ts">
+	import {
+		relativeMs,
+		relativeTo,
+		shiftWord,
+		timelineMs,
+		timelineMsToSeconds,
+		type RelativeTime
+	} from '$lib/core/time';
 	import NativeTextEffects from './NativeTextEffects.svelte';
 	import { getOverlayLayerZIndex } from '$lib/services/OverlayLayerService';
 	import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes';
@@ -95,7 +103,9 @@
 		const _ = getTimelineSettings().cursorPosition;
 		const _refresh = getTimelineSettings().previewRefreshToken;
 		return untrack(() => {
-			return globalState.getSubtitleTrack.getCurrentSubtitleToDisplay();
+			return globalState.getSubtitleTrack.getCurrentSubtitleToDisplay(
+				globalState.getTimelineState.cursorPosition
+			);
 		});
 	});
 
@@ -214,14 +224,14 @@
 	 * @param {string} editionName Nom de l'édition.
 	 * @param {SubtitleClip} subtitle Clip source.
 	 * @param {number} wordOffset Décalage dans la liste globale de timings.
-	 * @param {number} timingOffsetS Décalage temporel du clip dans un groupe fusionné.
+	 * @param {RelativeTime} timingOffset Décalage temporel du clip dans un groupe fusionné.
 	 * @returns {TranslationWbwRenderData | null} Données de rendu, ou `null` sans mapping.
 	 */
 	function getTranslationWbwRenderDataForClip(
 		editionName: string,
 		subtitle: SubtitleClip,
 		wordOffset: number = 0,
-		timingOffsetS: number = 0
+		timingOffset: RelativeTime = relativeMs(0)
 	): TranslationWbwRenderData | null {
 		const translation = subtitle.translations[editionName];
 		if (!(translation instanceof VerseTranslation)) return null;
@@ -277,8 +287,8 @@
 			wbwIndexByArabicWord.set(arabicWordIndex, wbwWordIndex);
 			words.push({
 				...timing,
-				start: timing.start + timingOffsetS,
-				end: timing.end + timingOffsetS
+				start: shiftWord(timing.start, timingOffset),
+				end: shiftWord(timing.end, timingOffset)
 			});
 			maxRevealedUnitIndexByWordIndex.push(maxRevealedUnitIndex);
 		}
@@ -342,7 +352,8 @@
 		return {
 			segments,
 			words,
-			clipStartTimeS: subtitle.alignmentMetadata?.timeFrom ?? subtitle.startTime / 1000,
+			clipStartTimeS:
+				subtitle.alignmentMetadata?.timeFrom ?? timelineMsToSeconds(subtitle.startTime),
 			maxRevealedUnitIndexByWordIndex
 		};
 	}
@@ -379,15 +390,18 @@
 		const words: SegmentationWordTimestamp[] = [];
 		const maxRevealedUnitIndexByWordIndex: number[] = [];
 		const sourceClips = getMergedClipsWithoutWordOverlap(group.clips);
-		let clipStartTimeS = group.startTime / 1000;
+		let clipStartTimeS = timelineMsToSeconds(group.startTime);
 
 		for (let index = 0; index < sourceClips.length; index++) {
-			const timingOffsetS = (sourceClips[index].startTime - group.startTime) / 1000;
+			const timingOffset = relativeTo(
+				timelineMs(sourceClips[index].startTime),
+				timelineMs(group.startTime)
+			);
 			const data = getTranslationWbwRenderDataForClip(
 				edition,
 				sourceClips[index],
 				words.length,
-				timingOffsetS
+				timingOffset
 			);
 			if (!data) continue;
 			if (segments.length > 0) {
@@ -713,7 +727,7 @@
 			subtitle: clip,
 			isArabicMerged: isEditionMerged(),
 			mushafStyle: '',
-			cursorTimeS: getTimelineSettings().cursorPosition / 1000,
+			cursorTimeS: timelineMsToSeconds(getTimelineSettings().cursorPosition),
 			words: data?.words ?? [],
 			clipStartTimeS: data?.clipStartTimeS,
 			baseOpacity: subtitleOpacity,
@@ -761,7 +775,7 @@
 		horizontalStyleId: 'horizontal-position'
 	}}
 	data-overlay-layer={edition}
-	style:z-index={getOverlayLayerZIndex(edition)}
+	style:z-index={getOverlayLayerZIndex(edition, globalState.overlayOrder)}
 	class={`translation absolute subtitle select-none z-10 ${edition} ${tailwind} ${helperStyles}`}
 	data-subtitle-target={edition}
 	style={`opacity: ${wbwState().enabled ? 1 : subtitleOpacity}; ${css}; ${runtimeLayoutCss}; ${backgroundHorizontalPaddingCss} white-space: pre-line;`}

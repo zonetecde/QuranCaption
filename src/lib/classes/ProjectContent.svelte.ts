@@ -6,14 +6,10 @@ import { Asset } from './Asset.svelte.js';
 import { AssetTrack, CustomTextTrack, SubtitleTrack } from './Track.svelte.js';
 import { AssetType, SourceType, TrackType } from './enums.js';
 import { SerializableBase } from './misc/SerializableBase.js';
-import toast from 'svelte-5-french-toast';
-import LL from '$lib/i18n/i18n-svelte';
-import { get } from 'svelte/store';
 import { ProjectTranslation } from './ProjectTranslation.svelte';
 import { VideoStyle } from './VideoStyle.svelte';
 import type { UnknownRecord } from '$lib/types/common';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-import { AnalyticsService } from '$lib/services/AnalyticsService';
+import { editDocument } from '$lib/editor/projectSession';
 
 export class ProjectContent extends SerializableBase {
 	timeline: Timeline;
@@ -83,15 +79,9 @@ export class ProjectContent extends SerializableBase {
 		sourceType: SourceType = SourceType.Local,
 		metadata: UnknownRecord = {}
 	): Asset | undefined {
-		return ProjectHistoryManager.track('add asset', () => {
-			const asset = this.addAssetHeadless(filePath, sourceUrl, sourceType, metadata);
-			if (!asset) {
-				toast.error(get(LL).editor.fileFormatNotSupported());
-			} else {
-				AnalyticsService.trackMediaImported(asset.sourceType, asset.type);
-			}
-			return asset;
-		});
+		return editDocument(this, 'add asset', () =>
+			this.addAssetHeadless(filePath, sourceUrl, sourceType, metadata)
+		);
 	}
 
 	/**
@@ -119,8 +109,8 @@ export class ProjectContent extends SerializableBase {
 		return asset;
 	}
 
-	removeAsset(asset: Asset): void {
-		ProjectHistoryManager.track('remove asset', () => {
+	removeAsset(asset: Asset): boolean {
+		return editDocument(this, 'remove asset', () => {
 			const index = this.assets.indexOf(asset);
 			if (index !== -1) {
 				this.assets.splice(index, 1);
@@ -128,9 +118,9 @@ export class ProjectContent extends SerializableBase {
 
 				// Maintenant, supprime l'asset de la timeline
 				this.timeline.removeAssetFromTracks(asset);
-			} else {
-				toast.error(get(LL).editor.assetNotFound());
+				return true;
 			}
+			return false;
 		});
 	}
 

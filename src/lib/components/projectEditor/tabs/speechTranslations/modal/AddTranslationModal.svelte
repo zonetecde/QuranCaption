@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { translationCatalog } from '$lib/services/translationCatalog.svelte';
 	import { ProjectTranslation } from '$lib/classes/ProjectTranslation.svelte';
 	import type { Edition } from '$lib/classes';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -120,13 +121,13 @@
 			let qdcCatalog: TranslationMetadataMap = {};
 			try {
 				qdcCatalog = await QdcTranslationService.getAvailableTranslations(
-					globalState.availableTranslations as TranslationMetadataMap
+					translationCatalog.availableTranslations as TranslationMetadataMap
 				);
 			} catch (error) {
 				console.warn('Quran.com translation catalog unavailable:', error);
 			}
 			catalog = mergeCatalogs(
-				globalState.availableTranslations as TranslationMetadataMap,
+				translationCatalog.availableTranslations as TranslationMetadataMap,
 				qdcCatalog
 			);
 			const firstAvailable = Object.keys(catalog).find(

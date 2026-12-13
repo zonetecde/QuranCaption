@@ -24,11 +24,12 @@ function createProject(projectTranslation: ProjectTranslation): Project {
 		new SubtitleClip(1000, 2000, 1, 2, 0, 1, 'Partial', [], false, true)
 	];
 	return {
+		kind: 'recitation',
 		detail: { translations: {} },
 		content: {
 			timeline: { getRecitationTrack: () => ({ clips }), getSubtitleTrack: () => ({ clips }) },
 			projectTranslation,
-			videoStyle: { addStylesForEdition: vi.fn(async () => undefined) }
+			videoStyle: { prepareStylesForEdition: vi.fn(async () => undefined) }
 		}
 	} as unknown as Project;
 }
@@ -57,7 +58,7 @@ describe('ProjectTranslation project-scoped operations', () => {
 		const clips = project.content.timeline.getRecitationTrack().clips as SubtitleClip[];
 		expect(clips[0].translations.edition.status).toBe('completed by default');
 		expect(clips[1].translations.edition.status).toBe('to review');
-		expect(project.content.videoStyle.addStylesForEdition).toHaveBeenCalledWith(edition);
+		expect(project.content.videoStyle.prepareStylesForEdition).toHaveBeenCalledWith(edition);
 		expect(globalState.currentProject).toBe(currentProject);
 	});
 
@@ -74,7 +75,7 @@ describe('ProjectTranslation project-scoped operations', () => {
 				{ replaceExisting: false }
 			)
 		).toBe(false);
-		expect(project.content.videoStyle.addStylesForEdition).not.toHaveBeenCalled();
+		expect(project.content.videoStyle.prepareStylesForEdition).not.toHaveBeenCalled();
 	});
 
 	it('consumes an injected translation source and reuses the loaded chapter', async () => {
@@ -89,6 +90,15 @@ describe('ProjectTranslation project-scoped operations', () => {
 			provider
 		);
 		expect(provider).toHaveBeenCalledOnce();
+		const other = vi.fn(async () => [{ verse: 1, text: 'different' }]);
+		expect(
+			await translations.downloadVerseTranslation(
+				{ ...edition, name: 'synthetic-provider' },
+				1,
+				1,
+				other
+			)
+		).toBe('different');
 		expect(result).toEqual({ '1:1': 'one', '1:2': 'two' });
 	});
 
@@ -102,7 +112,7 @@ describe('ProjectTranslation project-scoped operations', () => {
 		globalState.currentProject = project;
 		const history = getProjectSession(project).history;
 		const selected = [edition, { ...edition, name: 'another', author: 'Another' }];
-		await translations.addEditions(selected, {
+		await translations.addEditions(project, selected, {
 			edition: { '1:1': 'one' },
 			another: { '1:1': 'un' }
 		});
@@ -125,7 +135,9 @@ describe('ProjectTranslation project-scoped operations', () => {
 			globalState.currentProject = createProject(new ProjectTranslation());
 			return undefined;
 		});
-		expect(await translations.addTranslation(edition, { '1:1': 'one' })).toBe(false);
+		expect(
+			await translations.addEditions(project, [edition], { edition: { '1:1': 'one' } })
+		).toEqual([]);
 		expect(translations.addedTranslationEditions).toHaveLength(0);
 		expect(
 			globalState.currentProject!.content.projectTranslation.addedTranslationEditions
@@ -164,7 +176,7 @@ describe('ProjectTranslation project-scoped operations', () => {
 			}
 		} as unknown as Project;
 
-		await projectTranslation.removeTranslation(edition, true);
+		projectTranslation.removeTranslation(globalState.currentProject, edition);
 
 		expect(quranSubtitle.translations[edition.name]).toBeUndefined();
 		expect(predefinedSubtitle.translations[edition.name]).toBeUndefined();

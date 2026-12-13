@@ -1,3 +1,4 @@
+import { normalizeTimeMs } from '$lib/core/time';
 import {
 	Clip,
 	TrackType,
@@ -216,7 +217,7 @@ export function pasteTimelineAsset(
 		(entry.clip.type === 'Asset' && !project.content.getAssetById(Number(entry.clip.assetId)))
 	)
 		return false;
-	const startTime = Math.max(0, Math.round(time));
+	const startTime = Math.max(0, normalizeTimeMs(time));
 	const endTime = startTime + entry.duration;
 	if (
 		track.type === TrackType.Video &&

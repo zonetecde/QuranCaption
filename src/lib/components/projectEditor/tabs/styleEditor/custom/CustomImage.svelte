@@ -58,7 +58,7 @@
 	style:z-index={customImage
 		.getStyle('above-overlay')
 		?.getValueAt(globalState.getTimelineState.cursorPosition)
-		? getOverlayLayerZIndex(`custom:${clipId}`)
+		? getOverlayLayerZIndex(`custom:${clipId}`, globalState.overlayOrder)
 		: -1}
 	class={'absolute customtext cursor-move select-none ' +
 		(customImage.getStyle('above-overlay')?.getValueAt(globalState.getTimelineState.cursorPosition)

@@ -56,7 +56,7 @@ async function setup(mode: string) {
 						project
 					)
 				).appliedSplits
-			: subdivideLongSubtitleSegments({ onSplit });
+			: subdivideLongSubtitleSegments(project, state, { onSplit });
 	return { history, project, track, clip, before, download, run, onSplit, translation };
 }
 
@@ -154,6 +154,8 @@ it('applies a headless batch without joining the visible project gesture', async
 it('discards the translations of a superseded word transfer', async () => {
 	const { history, project, track, clip, download, translation } = await setup('local');
 	await splitSubtitleClipLocally(clip, 1, project);
+	// The first cut cached this verse. Force only that lookup to wait for the pending response.
+	delete translation.versesTranslations['eng-mustafakhattaba']['1:1'];
 	const before = JSON.stringify(translation.versesTranslations);
 	const resize = track.createWordBoundaryResize(clip.id, 'end')!;
 	download.mockImplementationOnce(async () => {
@@ -174,7 +176,9 @@ it('refuses a stale track and a pending boundary during a user gesture', async (
 	expect(history.inTransaction).toBe(true);
 	history.cancel();
 	globalState.currentProject = decodeProject(tutorial);
-	expect(await track.splitSubtitle(clip.id)).toBe(false);
+	expect(await track.splitSubtitle(clip.id, globalState.getTimelineState.cursorPosition)).toBe(
+		false
+	);
 	globalState.currentProject = null;
 	expect(await splitSubtitleClipLocally(clip, 1, globalState.currentProject)).toBeNull();
 	expect(history.canUndo).toBe(false);

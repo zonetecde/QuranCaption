@@ -1,3 +1,4 @@
+import { durationMs, toSeconds } from '$lib/core/time';
 import type { TranscriptWordTiming } from '$lib/types/transcription';
 import { normalizeTranscriptWordTimings } from '$lib/services/TranscriptTiming';
 import { Quran } from '$lib/classes/Quran';
@@ -9,7 +10,7 @@ import {
 	withTextSlots
 } from '$lib/core/speechParts';
 import {
-	VerseTranslation,
+	SpeechTranslation,
 	getTranslationTrimUnits,
 	getTranslationWordCount
 } from '$lib/classes/Translation.svelte';
@@ -126,48 +127,45 @@ export async function splitTranscriptTextAtWordBoundary(
 
 /**
  * Copie les données d'une seule occurrence sans partager ses tables entre deux montages.
- * @param {VerseTranslation} source Traduction initiale.
- * @param {VerseTranslation} target Traduction du clip résultant.
+ * @param {SpeechTranslation} source Traduction initiale.
+ * @param {SpeechTranslation} target Traduction du clip résultant.
  * @param {string} id Identité initiale.
  * @param {string} next Identité cible.
  * @returns {void}
  */
 function copyOccurrence(
-	source: VerseTranslation,
-	target: VerseTranslation,
+	source: SpeechTranslation,
+	target: SpeechTranslation,
 	id: string,
 	next: string
 ): void {
-	if (source.partTexts[id] !== undefined) target.partTexts[next] = source.partTexts[id];
-	if (source.partStyles[id])
-		target.partStyles[next] = source.partStyles[id].map((run) => ({ ...run }));
-	if (source.partWbwRanges[id])
-		target.partWbwRanges[next] = source.partWbwRanges[id].map((range) => ({ ...range }));
-	if (source.quranSegments[id]) target.quranSegments[next] = { ...source.quranSegments[id] };
+	target.parts[next] = JSON.parse(JSON.stringify(source.parts[id]));
 }
 
 /**
  * Répartit la traduction de la seule portion effectivement coupée. Les associations WBW
  * ont priorité sur le prorata, qui reste une estimation signalée à la relecture.
- * @param {VerseTranslation} tr Traduction d'origine.
- * @param {VerseTranslation[]} targets Traductions gauche et droite.
+ * @param {SpeechTranslation} tr Traduction d'origine.
+ * @param {SpeechTranslation[]} targets Traductions gauche et droite.
  * @param {SpeechPart} first Première moitié.
  * @param {SpeechPart} second Seconde moitié.
  * @returns {void}
  */
 function divideOccurrence(
-	tr: VerseTranslation,
-	targets: VerseTranslation[],
+	tr: SpeechTranslation,
+	targets: SpeechTranslation[],
 	first: SpeechPart,
 	second: SpeechPart
 ): void {
-	const id = first.id,
-		segment = tr.quranSegments[id];
-	const value = segment?.isBruteForce ? segment.manualText : (tr.partTexts[id] ?? '');
+	const id = first.id;
+	const translated = tr.parts[id];
+	const segment = translated.type === 'quran' ? translated.selection : undefined;
+	const value =
+		translated.type !== 'quran' ? translated.text : segment?.isBruteForce ? segment.manualText : '';
 	const units = getTranslationTrimUnits(value);
 	const sourceCut = wordCount(first)!;
 	const ratio = sourceCut / (sourceCut + wordCount(second)!);
-	const ranges = tr.partWbwRanges[id] ?? [];
+	const ranges = translated.wbwRanges ?? [];
 	const aligned = ranges.find((r) => r.arabicWordIndex === sourceCut)?.startUnitIndex;
 	// Sans correspondance explicite, garder la sélection officielle entière des deux côtés.
 	// Une proportion de mots ne suffit pas pour déduire le sens d'un fragment de verset.
@@ -182,20 +180,20 @@ function divideOccurrence(
 	for (const [side, part] of [first, second].entries()) {
 		const target = targets[side];
 		const text = side ? value.slice(at) : value.slice(0, at).trimEnd();
-		if (part.type !== 'quran') target.partTexts[part.id] = text;
+		if (part.type !== 'quran') target.textPart(part.id).text = text;
 		else if (official && !keepSelection) {
 			const boundary = official.startUnitIndex + cut;
-			target.quranSegments[part.id] = side
+			target.quranPart(part.id).selection = side
 				? { ...official, startUnitIndex: boundary }
 				: { ...official, endUnitIndex: boundary - 1 };
 		} else if (segment) {
-			target.quranSegments[part.id] = segment.isBruteForce
+			target.quranPart(part.id).selection = segment.isBruteForce
 				? { ...segment, manualText: text }
 				: { ...segment };
 		}
-		if (tr.partStyles[id])
-			target.partStyles[part.id] = sliceSpeechRuns(
-				tr.partStyles[id],
+		if (translated.inlineStyleRuns)
+			target.parts[part.id].inlineStyleRuns = sliceSpeechRuns(
+				translated.inlineStyleRuns,
 				side && !keepSelection ? cut : 0,
 				side || keepSelection ? Infinity : cut
 			);
@@ -211,7 +209,7 @@ function divideOccurrence(
 				startUnitIndex: range.startUnitIndex - start,
 				endUnitIndex: range.endUnitIndex - start
 			}));
-		if (mapped.length) target.partWbwRanges[part.id] = mapped;
+		if (mapped.length) target.parts[part.id].wbwRanges = mapped;
 	}
 }
 
@@ -232,13 +230,11 @@ export function splitSpeechContent(
 		right = halves[1][0];
 	const shared = !source.parts.some((part) => part.id === right.id);
 	for (const [edition, tr] of Object.entries(source.translations)) {
-		if (!(tr instanceof VerseTranslation)) continue;
 		const targets = halves.map((parts, side) => {
-			const target = new VerseTranslation(
-				'',
+			const target = new SpeechTranslation(
+				result[side].parts,
 				tr.status === 'to translate' ? 'to translate' : 'to review'
 			);
-			target.isBruteForce = target.isStructuredTranslation = true;
 			target.reviewReason = tr.reviewReason;
 			for (const part of parts) {
 				if (shared && (part === left || part === right)) continue;
@@ -266,12 +262,11 @@ export function joinSpeechContent(clips: SpeechContent[], duplicate = false): Sp
 			ids.add(id);
 			result.parts.push({ ...JSON.parse(JSON.stringify(part)), id });
 			for (const [edition, tr] of Object.entries(clip.translations)) {
-				if (!(tr instanceof VerseTranslation)) continue;
 				let target = result.translations[edition];
 				if (!target) {
 					const sources = clips.map((c) => c.translations[edition]);
-					target = new VerseTranslation(
-						'',
+					target = new SpeechTranslation(
+						[],
 						duplicate
 							? tr.status
 							: sources.every((v) => v?.isStatusComplete())
@@ -285,14 +280,13 @@ export function joinSpeechContent(clips: SpeechContent[], duplicate = false): Sp
 					result.translations[edition] = target;
 					target.reviewReason = tr.reviewReason;
 				}
-				if (target instanceof VerseTranslation) {
-					target.isStructuredTranslation = target.isBruteForce = true;
-					copyOccurrence(tr, target, part.id, id);
-				}
+				copyOccurrence(tr, target, part.id, id);
 			}
 		}
 	}
 	result.parts = withTextSlots(result.parts);
+	for (const translation of Object.values(result.translations))
+		translation.ensureParts(result.parts);
 	return result;
 }
 
@@ -376,5 +370,5 @@ export function retainedSpeechTimings(
 		if (old === undefined || !byPart[old].length || !sameWords(original[old], tokens)) return [];
 		retained.push(...byPart[old]);
 	}
-	return normalizeTranscriptWordTimings(retained, clip.duration / 1000);
+	return normalizeTranscriptWordTimings(retained, toSeconds(durationMs(clip.duration)));
 }

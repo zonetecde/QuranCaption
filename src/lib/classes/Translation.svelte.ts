@@ -1,5 +1,5 @@
-import type { TranslationInlineStyleRun } from '$lib/core/speechParts';
-import { globalState } from '$lib/runes/main.svelte';
+import type { SpeechPart, TranslationInlineStyleRun } from '$lib/core/speechParts';
+import { projectOf } from '$lib/editor/projectSession';
 import type { SubtitleClip } from './Clip.svelte';
 import type { Edition } from './Edition';
 import type { Project } from './Project';
@@ -51,14 +51,37 @@ export type TranslationWbwRange = {
 	endUnitIndex: number;
 };
 
-export type QuranTranslationSegment = {
+type QuranSelection = {
 	startUnitIndex: number;
 	endUnitIndex: number;
 	isBruteForce: boolean;
-	manualText: string;
 };
 
-export type QuranTranslationSegments = Record<string, QuranTranslationSegment>;
+export type QuranTranslationSegment = QuranSelection & { manualText: string };
+
+export type SpeechTranslationPart = {
+	inlineStyleRuns?: TranslationInlineStyleRun[];
+	wbwRanges?: TranslationWbwRange[];
+} & (
+	| { type: 'text' | 'citation'; text: string }
+	| { type: 'quran'; selection?: QuranTranslationSegment }
+);
+
+/**
+ * Borne la sélection d'une traduction coranique aux unités de l'édition.
+ * @param {number} lastUnitIndex Dernière unité disponible.
+ * @param {QuranSelection} [selection] Sélection existante, sinon verset entier.
+ * @returns {QuranSelection} Bornes inclusives et mode de saisie.
+ */
+function quranSelection(lastUnitIndex: number, selection?: QuranSelection): QuranSelection {
+	const max = Math.max(0, lastUnitIndex);
+	const start = Math.max(0, Math.min(selection?.startUnitIndex ?? 0, max));
+	return {
+		startUnitIndex: start,
+		endUnitIndex: Math.max(start, Math.min(selection?.endUnitIndex ?? max, max)),
+		isBruteForce: selection?.isBruteForce ?? false
+	};
+}
 
 type TranslationTextToken = {
 	text: string;
@@ -657,22 +680,9 @@ export function normalizeTranslationWbwRanges(
 		.filter((range) => range.startUnitIndex <= range.endUnitIndex);
 }
 
-export class Translation extends SerializableBase {
-	// Le texte de la traduction
-	text: string = $state('');
-
-	// Status
+abstract class TranslationProgress extends SerializableBase {
 	status: TranslationStatus = $state('undefined');
 	reviewReason = $state('');
-
-	// Type de la traduction
-	type: 'verse' | 'predefined' | 'other' = 'other';
-
-	constructor(text: string, status: TranslationStatus) {
-		super();
-		this.text = text;
-		this.status = status;
-	}
 
 	isStatusComplete(): boolean {
 		return COMPLETE_TRANSLATION_STATUSES.includes(this.status);
@@ -686,18 +696,6 @@ export class Translation extends SerializableBase {
 		if (this.status === 'to review') return 'to review';
 		if (this.status === 'ai translated') return 'ai translated';
 		return this.isStatusComplete() ? 'reviewed' : 'to translate';
-	}
-
-	getText(_edition?: string, _subtitle?: SubtitleClip): string {
-		return this.text.replaceAll('— ', '—'); // Enlève l'espace après le tiret long qu'on a ajouté pour pouvoir sélectionner les mots avant et après le tiret
-	}
-
-	/**
-	 * Default text update path for translations without inline style support.
-	 * VerseTranslation overrides this to also clear inline styles.
-	 */
-	setTextAndClearInlineStyles(text: string): void {
-		this.text = text;
 	}
 
 	/**
@@ -715,57 +713,43 @@ export class Translation extends SerializableBase {
 	}
 }
 
-export class VerseTranslation extends Translation {
-	// L'indice du mot de début de la traduction dans le texte original
-	startWordIndex: number = $state(0);
-
-	// L'indice du mot de fin de la traduction dans le texte original
-	endWordIndex: number = $state(0);
-
-	// Indique si la traduction ne se base pas sur la traduction originale
-	isBruteForce: boolean = $state(false);
-
-	// Non-overlapping style runs indexed on trimmed translation words.
-	inlineStyleRuns: TranslationInlineStyleRun[] = $state([]);
-
-	// Ranges associant les mots arabes aux unités de traduction trim.
-	wbwRanges: TranslationWbwRange[] = $state([]);
-	// Les dictionnaires de parole ont pour clé l'identité de la portion source.
-	partTexts = $state<Record<string, string>>({});
-	partStyles = $state<Record<string, TranslationInlineStyleRun[]>>({});
-	partWbwRanges = $state<Record<string, TranslationWbwRange[]>>({});
-	quranSegments = $state<QuranTranslationSegments>({});
-	isStructuredTranslation = $state(false);
-
-	constructor(text: string, status: TranslationStatus) {
-		super(text, status);
-
-		if (text === undefined) return; // déserialisation
-
-		this.startWordIndex = 0;
-		this.endWordIndex = Math.max(0, getTranslationTrimUnitCount(text) - 1);
-		this.isBruteForce = false;
-		this.inlineStyleRuns = [];
-		this.wbwRanges = [];
-		this.type = 'verse';
-	}
+export class SpeechTranslation extends TranslationProgress {
+	readonly type = 'speech';
+	parts = $state<Record<string, SpeechTranslationPart>>({});
 
 	/**
-	 * Removes all inline emphasis styles.
+	 * @param {readonly SpeechPart[]} source Portions dans la langue source.
+	 * @param {TranslationStatus} status État de relecture.
 	 */
+	constructor(source: readonly SpeechPart[] = [], status: TranslationStatus = 'to translate') {
+		super();
+		this.status = status;
+		this.ensureParts(source);
+	}
+
+	/** @param {readonly SpeechPart[]} source Portions à initialiser si absentes. @returns {void} */
+	ensureParts(source: readonly SpeechPart[]): void {
+		for (const { id, type } of source)
+			this.parts[id] ??= type === 'quran' ? { type } : { type, text: '' };
+	}
+
+	/** @param {string} id Identité du texte ou de la citation. @returns {SpeechTranslationPart} Portion éditable. */
+	textPart(id: string) {
+		const part = this.parts[id];
+		if (!part || part.type === 'quran') throw new TypeError('Expected translated text');
+		return part;
+	}
+
+	/** @param {string} id Identité du passage. @returns {SpeechTranslationPart} Portion coranique. */
+	quranPart(id: string) {
+		const part = this.parts[id];
+		if (part?.type !== 'quran') throw new TypeError('Expected translated Quran passage');
+		return part;
+	}
+
+	/** @returns {void} Supprime la mise en forme sans perdre les associations mot à mot. */
 	clearInlineStyles(): void {
-		if (this.isStructuredTranslation) this.partStyles = {};
-		this.inlineStyleRuns = [];
-	}
-
-	/**
-	 * Supprime tous les mappings WBW de traduction.
-	 *
-	 * @returns {void}
-	 */
-	clearWbwRanges(): void {
-		if (this.isStructuredTranslation) this.partWbwRanges = {};
-		this.wbwRanges = [];
+		for (const part of Object.values(this.parts)) delete part.inlineStyleRuns;
 	}
 
 	/**
@@ -775,22 +759,10 @@ export class VerseTranslation extends Translation {
 	 * @returns {QuranTranslationSegment} Réglages normalisés de l'occurrence.
 	 */
 	getQuranSegment(occurrenceId: string, lastUnitIndex: number): QuranTranslationSegment {
-		const maxUnitIndex = Math.max(0, lastUnitIndex);
-		const existing = this.quranSegments?.[occurrenceId];
-		if (existing) {
-			const startUnitIndex = Math.max(0, Math.min(existing.startUnitIndex, maxUnitIndex));
-			return {
-				...existing,
-				startUnitIndex,
-				endUnitIndex: Math.max(startUnitIndex, Math.min(existing.endUnitIndex, maxUnitIndex))
-			};
-		}
-
+		const existing = this.quranPart(occurrenceId).selection;
 		return {
-			startUnitIndex: 0,
-			endUnitIndex: maxUnitIndex,
-			isBruteForce: false,
-			manualText: ''
+			...quranSelection(lastUnitIndex, existing),
+			manualText: existing?.manualText ?? ''
 		};
 	}
 
@@ -802,19 +774,96 @@ export class VerseTranslation extends Translation {
 	 */
 	getOrCreateQuranSegment(occurrenceId: string, lastUnitIndex: number): QuranTranslationSegment {
 		const normalized = this.getQuranSegment(occurrenceId, lastUnitIndex);
-		const existing = this.quranSegments?.[occurrenceId];
-		if (existing) {
-			if (existing.startUnitIndex !== normalized.startUnitIndex) {
-				existing.startUnitIndex = normalized.startUnitIndex;
-			}
-			if (existing.endUnitIndex !== normalized.endUnitIndex) {
-				existing.endUnitIndex = normalized.endUnitIndex;
-			}
-			return existing;
-		}
+		const part = this.quranPart(occurrenceId);
+		if (part.selection) Object.assign(part.selection, normalized);
+		else part.selection = normalized;
+		return part.selection;
+	}
+}
 
-		this.quranSegments = { ...(this.quranSegments ?? {}), [occurrenceId]: normalized };
-		return this.quranSegments[occurrenceId];
+export class Translation extends TranslationProgress {
+	text = $state('');
+	type: 'verse' | 'predefined' | 'other' = 'other';
+
+	/** @param {string} text Texte traduit. @param {TranslationStatus} status État de relecture. */
+	constructor(text: string, status: TranslationStatus) {
+		super();
+		this.text = text;
+		this.status = status;
+	}
+
+	getText(_edition?: string, _subtitle?: SubtitleClip): string {
+		return this.text.replaceAll('— ', '—'); // Enlève l'espace après le tiret long qu'on a ajouté pour pouvoir sélectionner les mots avant et après le tiret
+	}
+
+	/**
+	 * Default text update path for translations without inline style support.
+	 * VerseTranslation overrides this to also clear inline styles.
+	 */
+	setTextAndClearInlineStyles(text: string): void {
+		this.text = text;
+	}
+}
+
+export class VerseTranslation extends Translation {
+	// Le fichier de récitation conserve ses bornes à plat via les accesseurs ci-dessous.
+	static override __ignoredProperties = ['selection'];
+	selection = $state<QuranSelection>(quranSelection(0));
+
+	/** @returns {number} Premier mot sélectionné dans l'édition. */
+	get startWordIndex(): number {
+		return this.selection.startUnitIndex;
+	}
+	/** @param {number} value Premier mot inclus. @returns {void} */
+	set startWordIndex(value: number) {
+		this.selection.startUnitIndex = value;
+	}
+	/** @returns {number} Dernier mot sélectionné dans l'édition. */
+	get endWordIndex(): number {
+		return this.selection.endUnitIndex;
+	}
+	/** @param {number} value Dernier mot inclus. @returns {void} */
+	set endWordIndex(value: number) {
+		this.selection.endUnitIndex = value;
+	}
+	/** @returns {boolean} Si la saisie manuelle remplace la sélection. */
+	get isBruteForce(): boolean {
+		return this.selection.isBruteForce;
+	}
+	/** @param {boolean} value Mode de saisie manuelle. @returns {void} */
+	set isBruteForce(value: boolean) {
+		this.selection.isBruteForce = value;
+	}
+
+	// Non-overlapping style runs indexed on trimmed translation words.
+	inlineStyleRuns: TranslationInlineStyleRun[] = $state([]);
+
+	// Ranges associant les mots arabes aux unités de traduction trim.
+	wbwRanges: TranslationWbwRange[] = $state([]);
+
+	constructor(text: string, status: TranslationStatus) {
+		super(text, status);
+
+		if (text === undefined) return; // déserialisation
+
+		this.selection = quranSelection(getTranslationTrimUnitCount(text) - 1);
+		this.type = 'verse';
+	}
+
+	/**
+	 * Removes all inline emphasis styles.
+	 */
+	clearInlineStyles(): void {
+		this.inlineStyleRuns = [];
+	}
+
+	/**
+	 * Supprime tous les mappings WBW de traduction.
+	 *
+	 * @returns {void}
+	 */
+	clearWbwRanges(): void {
+		this.wbwRanges = [];
 	}
 
 	/**
@@ -1072,11 +1121,12 @@ export class VerseTranslation extends Translation {
 		edition: string,
 		subtitle: SubtitleClip,
 		time?: number,
-		video = globalState.getVideoStyle,
+		video = projectOf(subtitle)?.content.videoStyle,
 		fade?: number,
 		showVerseNumber?: boolean
 	): { prefix: string; text: string; suffix: string } {
 		const text = super.getText();
+		if (!video) return { prefix: '', text, suffix: '' };
 		const styles = video.getStylesOfTarget(edition);
 		/** Résout la numérotation dans la révision fournie.
 		 * @param {Parameters<typeof styles.getEffectiveValue>[0]} id Propriété.
@@ -1143,17 +1193,11 @@ export class VerseTranslation extends Translation {
 	}
 
 	/**
-	 * Recalcule les indexes de début et de fin de la traduction dans le texte original en fonction du texte actuel
+	 * Recalcule les indexes de début et de fin de la traduction dans le texte original en fonction du texte actuel.
+	 * @param {string} originalTranslationText Verset source de cette édition.
+	 * @returns {void}
 	 */
-	tryRecalculateTranslationIndexes(
-		edition: Edition,
-		verseKey: string,
-		projectTranslationText?: string
-	): void {
-		const originalTranslationText: string =
-			projectTranslationText ??
-			globalState.currentProject!.content.projectTranslation.getVerseTranslation(edition, verseKey);
-
+	tryRecalculateTranslationIndexes(originalTranslationText: string): void {
 		if (!originalTranslationText) return;
 
 		// Normalise un mot pour comparer les contenus sans être sensible à la casse,

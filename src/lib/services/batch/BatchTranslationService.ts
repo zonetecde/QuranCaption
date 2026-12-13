@@ -289,19 +289,16 @@ export class BatchTranslationService {
 						);
 					state.progress = 80;
 					this.onUpdate?.(item, edition.name, 'adding');
-					await project.content.projectTranslation.addTranslationToProject(
+					const added = await project.content.projectTranslation.addTranslationToProject(
 						project,
 						edition,
 						translations,
 						{ replaceExisting: exists && !skipExisting }
 					);
+					if (!added) throw new Error('Edition changed before it could be applied');
 					state.progress = 95;
 					this.onUpdate?.(item, edition.name, 'saving');
 					await ProjectService.saveAndIndex(project);
-					globalState.userProjectsDetails = [
-						project.detail,
-						...globalState.userProjectsDetails.filter((detail) => detail.id !== project.detail.id)
-					];
 					state.review = getProjectTranslationReviewCounts(project, edition.name);
 					state.status = state.review.pending === 0 ? 'auto_verified' : 'ready_to_fetch';
 					state.progress = 100;
@@ -367,6 +364,7 @@ export class BatchTranslationService {
 		reportProgress();
 		if (globalState.userProjectsDetails.length === 0)
 			await ProjectService.loadUserProjectsDetails();
+		const sources = [...globalState.userProjectsDetails];
 		await runBatchWorkerPool(items, BATCH_TRANSLATION_CONCURRENCY, async (item) => {
 			const state = item.translations[editionName];
 			if (!state) {
@@ -394,7 +392,7 @@ export class BatchTranslationService {
 				const fetchResult = await fetchTranslationsFromOtherProjects({
 					targetProject: project,
 					edition,
-					sourceProjectDetails: globalState.userProjectsDetails,
+					sourceProjectDetails: sources,
 					onProgress: (progress) => {
 						state.progress = Math.round(progress * 0.9);
 						progressByProject.set(item.projectId, state.progress);
@@ -411,10 +409,6 @@ export class BatchTranslationService {
 				progressByProject.set(item.projectId, state.progress);
 				this.onUpdate?.(item, editionName, 'saving');
 				await ProjectService.saveAndIndex(project);
-				globalState.userProjectsDetails = [
-					project.detail,
-					...globalState.userProjectsDetails.filter((detail) => detail.id !== project.detail.id)
-				];
 				state.status = state.review.pending === 0 ? 'auto_verified' : 'needs_review';
 				state.progress = 100;
 				state.fetchedAt = new Date();

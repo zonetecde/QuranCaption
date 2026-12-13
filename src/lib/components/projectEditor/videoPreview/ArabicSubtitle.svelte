@@ -1,4 +1,11 @@
 <script lang="ts">
+	import {
+		relativeMs,
+		relativeTo,
+		shiftWord,
+		timelineMs,
+		timelineMsToSeconds
+	} from '$lib/core/time';
 	import NativeTextEffects from './NativeTextEffects.svelte';
 	import { getOverlayLayerZIndex } from '$lib/services/OverlayLayerService';
 	import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes';
@@ -78,7 +85,9 @@
 		const _ = getTimelineSettings().cursorPosition;
 		const _refresh = getTimelineSettings().previewRefreshToken;
 		return untrack(() => {
-			return globalState.getSubtitleTrack.getCurrentSubtitleToDisplay();
+			return globalState.getSubtitleTrack.getCurrentSubtitleToDisplay(
+				globalState.getTimelineState.cursorPosition
+			);
 		});
 	});
 
@@ -406,7 +415,7 @@
 		}
 
 		const clipStartTimeS = shouldUseMergedSource
-			? mergedGroup!.startTime / 1000
+			? timelineMsToSeconds(mergedGroup!.startTime)
 			: (subtitle.alignmentMetadata?.timeFrom ?? 0);
 
 		const words: ArabicWordByWordRenderData['words'] = [];
@@ -424,9 +433,9 @@
 					!word.location ||
 					words.findIndex((candidate) => candidate.location === word.location) === index
 			);
-			const clipOffsetS = shouldUseMergedSource
-				? (sourceClip.startTime - mergedGroup!.startTime) / 1000
-				: 0;
+			const clipOffset = shouldUseMergedSource
+				? relativeTo(timelineMs(sourceClip.startTime), timelineMs(mergedGroup!.startTime))
+				: relativeMs(0);
 			const sourceWordCount = sourceClip.text.split(/\s+/).filter(Boolean).length;
 			const inlineWordOffset = Math.max(0, sourceWordCount - visibleWords.length);
 
@@ -456,8 +465,8 @@
 					if (sourceTimings.length === 0) return null;
 					return {
 						...sourceTimings[0],
-						start: Math.min(...sourceTimings.map((word) => word.start)) + clipOffsetS,
-						end: Math.max(...sourceTimings.map((word) => word.end)) + clipOffsetS,
+						start: shiftWord(Math.min(...sourceTimings.map((word) => word.start)), clipOffset),
+						end: shiftWord(Math.max(...sourceTimings.map((word) => word.end)), clipOffset),
 						clipId: sourceClip.id
 					};
 				});
@@ -473,8 +482,8 @@
 					(word) =>
 						({
 							...word,
-							start: word.start + clipOffsetS,
-							end: word.end + clipOffsetS,
+							start: shiftWord(word.start, clipOffset),
+							end: shiftWord(word.end, clipOffset),
 							clipId: sourceClip.id
 						}) as SegmentationWordTimestamp & { clipId: number }
 				);
@@ -558,7 +567,7 @@
 			subtitle: clip,
 			isArabicMerged: isArabicMerged(),
 			mushafStyle: String(globalState.getStyleValue('arabic', 'mushaf-style') ?? 'Uthmani'),
-			cursorTimeS: getTimelineSettings().cursorPosition / 1000,
+			cursorTimeS: timelineMsToSeconds(getTimelineSettings().cursorPosition),
 			// Si un groupe fusionné est actif, et que un subtitle dans ce groupe ne possède
 			// pas de timing wbw, alors on enlève le rendu WBW pour tous les mots
 			words:
@@ -567,7 +576,8 @@
 						(word) =>
 							selectWordTimingForCurrentClip(
 								word.timings,
-								getTimelineSettings().cursorPosition / 1000 - (renderData?.clipStartTimeS ?? 0),
+								timelineMsToSeconds(getTimelineSettings().cursorPosition) -
+									(renderData?.clipStartTimeS ?? 0),
 								currentClipId
 							) ?? word.timings[0]
 					)
@@ -757,7 +767,7 @@
 		}}
 		dir={showDecorativeBrackets() || shouldForceRtlJustify() ? 'rtl' : undefined}
 		data-overlay-layer="arabic"
-		style:z-index={getOverlayLayerZIndex('arabic')}
+		style:z-index={getOverlayLayerZIndex('arabic', globalState.overlayOrder)}
 		class={'arabic absolute subtitle select-none z-10 ' + tailwind + helperStyles}
 		style="opacity: {wbwState().enabled
 			? 1

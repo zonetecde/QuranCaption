@@ -1,4 +1,14 @@
 import {
+	durationBetweenMs,
+	durationMs,
+	normalizeTimeMs,
+	relativeTo,
+	shiftWord,
+	timelineMs,
+	timelineMsToSeconds,
+	toSeconds
+} from '$lib/core/time';
+import {
 	type SpeechPart,
 	type QuranPart,
 	referenceKey,
@@ -6,14 +16,14 @@ import {
 	textPart,
 	withTextSlots
 } from '$lib/core/speechParts';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+import { editDocument } from '$lib/editor/projectSession';
 import { ClipWithTranslation, SubtitleClip } from './Clip.svelte';
-import { VerseTranslation, Translation } from './Translation.svelte';
-import { SerializableBase } from './misc/SerializableBase';
+import type { SpeechTranslation } from './Translation.svelte';
+import type { SerializableBase } from './misc/SerializableBase';
 import { normalizeTranscriptWordTimings } from '$lib/services/TranscriptTiming';
 import type { TranscriptAlignmentMetadata, VisualMergeMode } from '$lib/types/transcription';
 
-export class SpeechClip extends ClipWithTranslation {
+export class SpeechClip extends ClipWithTranslation<SpeechTranslation> {
 	static override __ignoredProperties = ['text', 'arabicInlineStyleRuns'];
 	parts = $state<SpeechPart[]>([]);
 
@@ -29,60 +39,56 @@ export class SpeechClip extends ClipWithTranslation {
 	/**
 	 * Conserve les liens par identité, même pour deux portions de contenu identique.
 	 * @param {readonly SpeechPart[]} parts Nouvelle séquence validée par l'éditeur.
-	 * @param {(edition:string,translation:VerseTranslation,part:QuranPart)=>string} [resolve] Texte officiel lors d'une conversion en texte libre.
+	 * @param {(edition:string,translation:SpeechTranslation,part:QuranPart)=>string} [resolve] Texte officiel lors d'une conversion en texte libre.
 	 * @returns {void}
 	 */
 	setParts(
 		parts: readonly SpeechPart[],
-		resolve?: (edition: string, translation: VerseTranslation, part: QuranPart) => string
+		resolve?: (edition: string, translation: SpeechTranslation, part: QuranPart) => string
 	): void {
 		const next = withTextSlots(parts);
 		const previous = new Map(this.parts.map((p) => [p.id, p]));
 		const current = new Map(next.map((p) => [p.id, p]));
 		for (const [edition, translation] of Object.entries(this.translations)) {
-			if (!(translation instanceof VerseTranslation)) continue;
 			for (const [id, old] of previous) {
 				const part = current.get(id);
-				const segment = translation.quranSegments[id];
+				const translated = translation.parts[id];
 				if (!part) {
-					delete translation.partTexts[id];
-					delete translation.quranSegments[id];
-					delete translation.partStyles[id];
-					delete translation.partWbwRanges[id];
+					delete translation.parts[id];
 					continue;
 				}
 				if (old.type === 'quran' && part.type !== 'quran') {
-					translation.partTexts[id] =
+					const selection = translation.quranPart(id).selection;
+					const text =
 						resolve?.(edition, translation, old) ??
-						(segment?.isBruteForce ? segment.manualText : '');
-					delete translation.quranSegments[id];
+						(selection?.isBruteForce ? selection.manualText : '');
+					translation.parts[id] = {
+						type: part.type,
+						text,
+						inlineStyleRuns: translated.inlineStyleRuns
+					};
 				} else if (old.type !== 'quran' && part.type === 'quran') {
-					const text = translation.partTexts[id];
-					if (text)
-						translation.quranSegments[id] = {
-							isBruteForce: true,
-							manualText: text,
-							startUnitIndex: 0,
-							endUnitIndex: Number.MAX_SAFE_INTEGER
-						};
-					delete translation.partTexts[id];
-				} else if (
-					old.type === 'quran' &&
-					part.type === 'quran' &&
-					(old.reference.surah !== part.reference.surah ||
-						old.reference.verse !== part.reference.verse)
-				) {
-					// Les bornes d'une édition ne s'appliquent pas à un autre verset.
-					delete translation.quranSegments[id];
-					delete translation.partStyles[id];
+					const { text, inlineStyleRuns } = translation.textPart(id);
+					translation.parts[id] = { type: 'quran', inlineStyleRuns };
+					if (text) {
+						const selection = translation.getOrCreateQuranSegment(id, Number.MAX_SAFE_INTEGER);
+						selection.isBruteForce = true;
+						selection.manualText = text;
+					}
+				} else if (old.type === 'quran' && part.type === 'quran') {
+					if (
+						old.reference.surah !== part.reference.surah ||
+						old.reference.verse !== part.reference.verse
+					)
+						translation.parts[id] = { type: 'quran' };
+					else if (referenceKey(old.reference) !== referenceKey(part.reference))
+						delete translated.wbwRanges;
+				} else if (old.type !== 'quran' && part.type !== 'quran') {
+					translation.textPart(id).type = part.type;
+					if (part.text !== old.text) delete translated.wbwRanges;
 				}
-				if (
-					old.type === 'quran'
-						? part.type !== 'quran' || referenceKey(old.reference) !== referenceKey(part.reference)
-						: part.type === 'quran' || part.text !== old.text
-				)
-					delete translation.partWbwRanges[id];
 			}
+			translation.ensureParts(next);
 		}
 		this.parts = next;
 	}
@@ -97,7 +103,7 @@ export class SpeechClip extends ClipWithTranslation {
 	 * @param {number} startTime Début en millisecondes.
 	 * @param {number} endTime Fin en millisecondes.
 	 * @param {string | readonly SpeechPart[]} content Texte littéral ou portions identifiées.
-	 * @param {Record<string, Translation>} translations Traductions initialisées par le projet appelant.
+	 * @param {Record<string, SpeechTranslation>} translations Traductions initialisées par le projet appelant.
 	 * @param {boolean} comeFromIA Origine automatique du sous-titre.
 	 * @param {number | null} confidence Confiance du moteur.
 	 * @param {TranscriptAlignmentMetadata | null} alignmentMetadata Alignement mot par mot.
@@ -106,22 +112,23 @@ export class SpeechClip extends ClipWithTranslation {
 		startTime = 0,
 		endTime = 0,
 		content: string | readonly SpeechPart[] = '',
-		translations: Record<string, Translation> = {},
+		translations: Record<string, SpeechTranslation> = {},
 		comeFromIA = false,
 		confidence: number | null = null,
 		alignmentMetadata: TranscriptAlignmentMetadata | null = null
 	) {
 		super('', startTime, endTime, 'Subtitle', translations, comeFromIA, confidence);
 		this.parts = typeof content === 'string' ? [textPart(content)] : withTextSlots(content);
+		for (const translation of Object.values(translations)) translation.ensureParts(this.parts);
 		this.alignmentMetadata = alignmentMetadata;
 		if (this.alignmentMetadata) {
 			this.alignmentMetadata = {
 				...this.alignmentMetadata,
-				timeFrom: startTime / 1000,
-				timeTo: endTime / 1000,
+				timeFrom: timelineMsToSeconds(startTime),
+				timeTo: timelineMsToSeconds(endTime),
 				words: normalizeTranscriptWordTimings(
 					this.alignmentMetadata.words,
-					Math.max(0, (endTime - startTime) / 1000)
+					toSeconds(durationMs(this.duration))
 				)
 			};
 		}
@@ -134,22 +141,14 @@ export class SpeechClip extends ClipWithTranslation {
 	 */
 	static override fromJSON<T extends SerializableBase>(data: Record<string, unknown>): T {
 		const clip = super.fromJSON<T>(data);
-		if (clip instanceof SpeechClip && clip.translations instanceof Translation) {
-			// Une instance de classe ne rend pas réactif le remplacement des traductions par langue.
-			clip.translations = Object.fromEntries(
-				Object.entries(clip.translations).filter(
-					([, translation]) => translation instanceof Translation
-				)
-			);
-		}
 		if (clip instanceof SpeechClip && clip.alignmentMetadata) {
 			clip.alignmentMetadata = {
 				...clip.alignmentMetadata,
-				timeFrom: clip.startTime / 1000,
-				timeTo: clip.endTime / 1000,
+				timeFrom: timelineMsToSeconds(clip.startTime),
+				timeTo: timelineMsToSeconds(clip.endTime),
 				words: normalizeTranscriptWordTimings(
 					clip.alignmentMetadata.words,
-					Math.max(0, (clip.endTime - clip.startTime) / 1000)
+					toSeconds(durationMs(clip.duration))
 				)
 			};
 		}
@@ -177,18 +176,18 @@ export class SpeechClip extends ClipWithTranslation {
 	private retimeAlignmentAfterStartChange(previousStartTime: number): void {
 		if (!this.alignmentMetadata) return;
 
-		const clipDurationSeconds = Math.max(0, (this.endTime - this.startTime) / 1000);
-		const offsetSeconds = (previousStartTime - this.startTime) / 1000;
+		const clipDurationSeconds = toSeconds(durationMs(this.duration));
+		const offset = relativeTo(timelineMs(previousStartTime), timelineMs(this.startTime));
 		const shiftedWords = this.alignmentMetadata.words.map((word, index) => ({
 			...word,
-			start: index === 0 ? 0 : word.start + offsetSeconds,
-			end: word.end + offsetSeconds
+			start: index === 0 ? 0 : shiftWord(word.start, offset),
+			end: shiftWord(word.end, offset)
 		}));
 
 		this.alignmentMetadata = {
 			...this.alignmentMetadata,
-			timeFrom: this.startTime / 1000,
-			timeTo: this.endTime / 1000,
+			timeFrom: timelineMsToSeconds(this.startTime),
+			timeTo: timelineMsToSeconds(this.endTime),
 			words: normalizeTranscriptWordTimings(shiftedWords, clipDurationSeconds)
 		};
 	}
@@ -197,11 +196,11 @@ export class SpeechClip extends ClipWithTranslation {
 	private retimeAlignmentAfterEndChange(): void {
 		if (!this.alignmentMetadata) return;
 
-		const clipDurationSeconds = Math.max(0, (this.endTime - this.startTime) / 1000);
+		const clipDurationSeconds = toSeconds(durationMs(this.duration));
 		this.alignmentMetadata = {
 			...this.alignmentMetadata,
-			timeFrom: this.startTime / 1000,
-			timeTo: this.endTime / 1000,
+			timeFrom: timelineMsToSeconds(this.startTime),
+			timeTo: timelineMsToSeconds(this.endTime),
 			words: normalizeTranscriptWordTimings(this.alignmentMetadata.words, clipDurationSeconds)
 		};
 	}
@@ -212,9 +211,9 @@ export class SpeechClip extends ClipWithTranslation {
 	 * @returns {boolean} Vrai si les bornes et leur alignement ont été modifiés.
 	 */
 	override setEndTime(newEndTime: number): boolean {
-		return ProjectHistoryManager.track('set subtitle end', () => {
+		return editDocument(this, 'set subtitle end', () => {
 			super.setEndTime(newEndTime);
-			if (this.endTime === newEndTime) {
+			if (this.endTime === normalizeTimeMs(newEndTime)) {
 				this.retimeAlignmentAfterEndChange();
 				super.markAsManualEdit();
 				return true;
@@ -229,10 +228,10 @@ export class SpeechClip extends ClipWithTranslation {
 	 * @returns {boolean} Vrai si les bornes et leur alignement ont été modifiés.
 	 */
 	override setStartTime(newStartTime: number): boolean {
-		return ProjectHistoryManager.track('set subtitle start', () => {
+		return editDocument(this, 'set subtitle start', () => {
 			const previousStartTime = this.startTime;
 			super.setStartTime(newStartTime);
-			if (this.startTime === newStartTime) {
+			if (this.startTime === normalizeTimeMs(newStartTime)) {
 				this.retimeAlignmentAfterStartChange(previousStartTime);
 				super.markAsManualEdit();
 				return true;
@@ -249,8 +248,8 @@ export class SpeechClip extends ClipWithTranslation {
 	setStartTimeSilently(newStartTime: number): void {
 		if (!Number.isFinite(newStartTime) || newStartTime > this.endTime) return;
 		const previousStartTime = this.startTime;
-		this.startTime = newStartTime;
-		this.duration = this.endTime - newStartTime;
+		this.startTime = normalizeTimeMs(newStartTime);
+		this.duration = durationBetweenMs(this.startTime, this.endTime);
 		this.retimeAlignmentAfterStartChange(previousStartTime);
 	}
 
@@ -261,8 +260,8 @@ export class SpeechClip extends ClipWithTranslation {
 	 */
 	setEndTimeSilently(newEndTime: number): void {
 		if (!Number.isFinite(newEndTime) || newEndTime < this.startTime) return;
-		this.endTime = newEndTime;
-		this.duration = newEndTime - this.startTime;
+		this.endTime = normalizeTimeMs(newEndTime);
+		this.duration = durationBetweenMs(this.startTime, this.endTime);
 		this.retimeAlignmentAfterEndChange();
 	}
 
@@ -290,12 +289,7 @@ export class SpeechClip extends ClipWithTranslation {
 			newEndTime,
 			JSON.parse(JSON.stringify(this.parts)),
 			Object.fromEntries(
-				Object.entries(this.translations).map(([key, translation]) => [
-					key,
-					typeof translation.clone === 'function'
-						? translation.clone()
-						: JSON.parse(JSON.stringify(translation))
-				])
+				Object.entries(this.translations).map(([key, translation]) => [key, translation.clone()])
 			),
 			this.comeFromIA,
 			this.confidence,
@@ -306,8 +300,6 @@ export class SpeechClip extends ClipWithTranslation {
 		return clonedClip;
 	}
 }
-
-SerializableBase.registerChildClass(SpeechClip, 'translations', Translation);
 
 /**
  * Reconnaît les segments éditables sans inclure les silences ni les formules prédéfinies.

@@ -1,3 +1,4 @@
+import { getVerseWordCount, validInclusiveRange } from '$lib/core/quran';
 import type { ProjectTranslation } from '../../ProjectTranslation.svelte.js';
 import type { Verse } from '../../Quran.js';
 import { SubtitleClip, type ClipWithTranslation } from '../../Clip.svelte.js';
@@ -44,6 +45,8 @@ export class SubtitleContentFactory {
 		surah: number,
 		projectTranslation: ProjectTranslation | null
 	): Promise<SubtitleContentProperties> {
+		if (!validInclusiveRange(firstWordIndex, lastWordIndex, getVerseWordCount(surah, verse.id), 0))
+			throw new RangeError('Invalid Quran reference');
 		const isFullVerse = verse.words.length === lastWordIndex - firstWordIndex + 1;
 		const isLastWordsOfVerse = verse.words.length - lastWordIndex - 1 === 0;
 		const translations = projectTranslation
@@ -88,6 +91,7 @@ export class SubtitleContentFactory {
 		lastWordIndex: number,
 		resolveProperties: SubtitlePropertiesResolver
 	): Promise<void> {
+		const properties = await resolveProperties(verse, firstWordIndex, lastWordIndex, clip.surah);
 		clip.startWordIndex = firstWordIndex;
 		clip.endWordIndex = lastWordIndex;
 		clip.text = verse.getArabicTextBetweenTwoIndexes(firstWordIndex, lastWordIndex);
@@ -95,7 +99,6 @@ export class SubtitleContentFactory {
 			firstWordIndex,
 			lastWordIndex
 		);
-		const properties = await resolveProperties(verse, firstWordIndex, lastWordIndex, clip.surah);
 		clip.isFullVerse = properties.isFullVerse;
 		clip.isLastWordsOfVerse = properties.isLastWordsOfVerse;
 		clip.translations = properties.translations;

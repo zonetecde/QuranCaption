@@ -1,3 +1,12 @@
+import {
+	firstFrameAtOrAfter,
+	frameRate,
+	frameTime,
+	timelineMs,
+	timelineMsToSeconds,
+	toMs,
+	wordTimeMs
+} from '$lib/core/time';
 import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 import { speechContent, speechReferences } from './speechCaptions';
 import {
@@ -123,7 +132,8 @@ function content(
 			continue;
 		}
 		const source = c.alignmentMetadata;
-		const offset = clips.length > 1 ? c.startTime : (source?.timeFrom ?? c.startTime / 1000) * 1000;
+		const originS =
+			clips.length > 1 || !source ? timelineMsToSeconds(c.startTime) : source.timeFrom;
 		const words = source?.words ?? [];
 		const base = times.length;
 		if (arabic) {
@@ -153,8 +163,8 @@ function content(
 				if (timed && timing.length) {
 					run.words = [times.length];
 					times.push([
-						offset + Math.min(...timing.map((w) => w.start)) * 1000,
-						offset + Math.max(...timing.map((w) => w.end)) * 1000
+						wordTimeMs(originS, Math.min(...timing.map((w) => w.start))),
+						wordTimeMs(originS, Math.max(...timing.map((w) => w.end)))
 					]);
 				}
 				runs.push(run);
@@ -186,7 +196,7 @@ function content(
 					const w = words[i];
 					if (!w) continue;
 					links.set(i, times.length);
-					times.push([offset + w.start * 1000, offset + w.end * 1000]);
+					times.push([wordTimeMs(originS, w.start), wordTimeMs(originS, w.end)]);
 				}
 				for (const token of tokenizeTranslationText(tr.text)) {
 					const i = token.wordIndex;
@@ -354,6 +364,7 @@ function layers(
  * @returns {object[]} Intervalles et valeurs des propriétés animées à la cadence du moteur.
  */
 export function nativeCaptions(project: Project, fps = 30, range?: [number, number]) {
+	const rate = frameRate(fps);
 	const { videoStyle: video, timeline, projectTranslation } = project.content;
 	const schedule = videoSchedule(project);
 	const subtitles = timeline.getSubtitleTrack();
@@ -447,9 +458,10 @@ export function nativeCaptions(project: Project, fps = 30, range?: [number, numb
 		const active = bg && start >= bg.startTime && start < bg.endTime ? bg : undefined;
 		const rows = layers(source, start, active, bg, targets, size);
 		if (frames.some((t) => start >= t - fade && start < t)) {
-			const first = Math.ceil((start * fps) / 1000);
-			for (let n = first; n < Math.ceil((end * fps) / 1000); n++) {
-				const next = layers(source, (n * 1000) / fps, active, bg, targets, size);
+			const first = firstFrameAtOrAfter(timelineMs(start), rate);
+			const limit = firstFrameAtOrAfter(timelineMs(end), rate);
+			for (let n = first; n < limit; n++) {
+				const next = layers(source, toMs(frameTime(n, rate)), active, bg, targets, size);
 				for (const item of next) {
 					const row = rows.find((r) => r.id === item.id);
 					if (!row) continue;
@@ -467,7 +479,7 @@ export function nativeCaptions(project: Project, fps = 30, range?: [number, numb
 			end,
 			size,
 			output: [dim.width, dim.height],
-			fps,
+			...rate,
 			rows
 		};
 	});

@@ -5,7 +5,7 @@
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { beginStyleMutation, commitStyleMutation } from '$lib/services/StyleMutationService';
+	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 	import type { ApplyStyleControlValue, StyleControlValue } from './types';
 
 	let { value, onChange }: { value: StyleControlValue; onChange: ApplyStyleControlValue } =
@@ -29,7 +29,7 @@
 	 */
 	function beginHistoryTransaction(): void {
 		if (historyTransactionOpen) return;
-		beginStyleMutation('set color style');
+		ProjectHistoryManager.begin('set color style');
 		historyTransactionOpen = true;
 	}
 
@@ -39,7 +39,7 @@
 	 */
 	function commitHistoryTransaction(): void {
 		if (!historyTransactionOpen) return;
-		commitStyleMutation();
+		ProjectHistoryManager.commit();
 		historyTransactionOpen = false;
 	}
 

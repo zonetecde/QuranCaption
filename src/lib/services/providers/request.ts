@@ -1,4 +1,5 @@
 export type RequestOptions = {
+	onWarning?: (message: string) => void;
 	signal?: AbortSignal;
 	onProgress?: (progress: number) => void;
 	isCurrent?: () => boolean;

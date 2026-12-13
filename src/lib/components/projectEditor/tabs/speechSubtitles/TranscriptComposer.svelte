@@ -1,4 +1,11 @@
 <script lang="ts">
+	import {
+		wordOffsetSeconds,
+		timelineMsToSeconds,
+		toSeconds,
+		durationBetween,
+		timelineMs
+	} from '$lib/core/time';
 	import { textPart, speechText, withTextSlots, type SpeechPart } from '$lib/core/speechParts';
 	import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 	import { SilenceClip } from '$lib/classes';
@@ -183,14 +190,17 @@
 		if (selectedWords.length === 0 || selectedWords.some((word) => word.estimatedTiming))
 			return null;
 
-		const durationS = Math.max(0, (clip.endTime - clip.startTime) / 1000);
+		const durationS = Math.max(
+			0,
+			toSeconds(durationBetween(timelineMs(clip.startTime), timelineMs(clip.endTime)))
+		);
 		const words = normalizeTranscriptWordTimings(
 			selectedWords.map((word) => ({
 				...(word.location ? { location: word.location } : {}),
 				...(typeof word.confidence === 'number' ? { confidence: word.confidence } : {}),
 				word: word.text,
-				start: Math.max(0, Math.min(durationS, (word.startMs - clip.startTime) / 1000)),
-				end: Math.max(0, Math.min(durationS, (word.endMs - clip.startTime) / 1000))
+				start: Math.max(0, Math.min(durationS, wordOffsetSeconds(word.startMs, clip.startTime))),
+				end: Math.max(0, Math.min(durationS, wordOffsetSeconds(word.endMs, clip.startTime)))
 			})),
 			durationS
 		);
@@ -202,8 +212,8 @@
 			refTo: clip.alignmentMetadata?.refTo,
 			matchedText: text,
 			specialType: clip.alignmentMetadata?.specialType,
-			timeFrom: clip.startTime / 1000,
-			timeTo: clip.endTime / 1000,
+			timeFrom: timelineMsToSeconds(clip.startTime),
+			timeTo: timelineMsToSeconds(clip.endTime),
 			words
 		};
 	}
@@ -279,7 +289,14 @@
 		 * @returns {boolean} `true` si la modification a réussi.
 		 */
 		const editTranscript = (): boolean => {
-			if (!clip) return globalState.getSpeechTrack.addTranscript(parts);
+			if (!clip) {
+				const added = globalState.getSpeechTrack.addTranscript(
+					parts,
+					globalState.getTimelineState.cursorPosition
+				);
+				if (!added) toast.error(get(LL).editor.endTimeMustBeGreater());
+				return added;
+			}
 			if (clip instanceof SilenceClip) {
 				return ProjectHistoryManager.track('convert silence to subtitle', () => {
 					const track = globalState.getSpeechTrack;

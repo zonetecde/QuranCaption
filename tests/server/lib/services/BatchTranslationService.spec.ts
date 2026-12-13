@@ -300,9 +300,10 @@ describe('BatchTranslationService', () => {
 		expect(BATCH_TRANSLATION_CONCURRENCY).toBe(3);
 		expect(maximumActive).toBe(3);
 		expect(globalState.currentProject).toBe(currentProject);
-		expect(globalState.userProjectsDetails.map((detail) => detail.id).sort()).toEqual([
-			1, 2, 3, 4, 5, 6
-		]);
+		expect(globalState.userProjectsDetails).toEqual([]);
+		expect(
+			[...new Set(projectMocks.saveAndIndex.mock.calls.map(([p]) => p.detail.id))].sort()
+		).toEqual([1, 2, 3, 4, 5, 6]);
 		expect(result).toEqual({ completed: 12, failed: 0, skipped: 0 });
 		expect(items.every((item) => item.translations[edition.name].status === 'ready_to_fetch')).toBe(
 			true

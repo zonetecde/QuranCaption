@@ -1,6 +1,7 @@
+import { durationMs, toSeconds, wordTimeMs } from '$lib/core/time';
 import { canSplit } from '$lib/core/tracks';
 import { Quran } from '$lib/classes/Quran';
-import { globalState } from '$lib/runes/main.svelte';
+import { projectChanged, projectOf } from '$lib/editor/projectSession';
 import { SubtitleClip, type Project } from '$lib/classes';
 import type { SubtitlePropertiesResolver } from '$lib/classes/tracks/subtitles/SubtitleContentFactory';
 import {
@@ -34,7 +35,7 @@ async function prepareSplit(
 	const location = `${clip.surah}:${clip.verse}:${splitWordIndex + 1}`;
 	const word = metadata.words.find((candidate) => candidate.location === location);
 	if (!word) return null;
-	const splitTimeMs = Math.round((metadata.timeFrom + word.end) * 1000);
+	const splitTimeMs = wordTimeMs(metadata.timeFrom, word.end);
 	if (!canSplit(clip, splitTimeMs)) return null;
 	return SubtitleSplitService.prepareWordBoundary({
 		clip,
@@ -148,7 +149,7 @@ export async function subdivideSubtitleClips(
 		project.detail.updateVideoDetailAttributes(project.content.timeline);
 	}, verses);
 	if (!applied) return new Map();
-	if (globalState.currentProject === project) globalState.updateVideoPreviewUI();
+	projectChanged(project, 'clips');
 	return counts;
 }
 
@@ -243,7 +244,8 @@ async function getAutomaticSplitWordIndex(
 ): Promise<number | null> {
 	const wordCount = getSubtitleClipWordCount(clip);
 	const exceedsWords = maxWords !== null && wordCount > maxWords;
-	const exceedsDuration = maxDurationSeconds !== null && clip.duration / 1000 > maxDurationSeconds;
+	const exceedsDuration =
+		maxDurationSeconds !== null && toSeconds(durationMs(clip.duration)) > maxDurationSeconds;
 	if (!exceedsWords && !exceedsDuration) return null;
 
 	const effectiveMinWords = maxWords === null ? minWords : Math.min(minWords, maxWords);
@@ -292,23 +294,22 @@ export async function automaticSplitSubtitleAtWord(
 	clip: SubtitleClip,
 	splitWordIndex: number
 ): Promise<boolean> {
-	const project = globalState.currentProject;
+	const project = projectOf(clip);
 	if (!project) return false;
 	const rightClip = await splitSubtitleClipLocally(clip, splitWordIndex, project, () => {
 		refreshSegmentationContextFromTrack(false, project);
 		project.detail.updateVideoDetailAttributes(project.content.timeline);
 	});
 	if (!rightClip) return false;
-	if (globalState.currentProject === project) {
-		globalState.updateVideoPreviewUI();
-		project.projectEditorState.subtitlesEditor.editSubtitle = rightClip;
-	}
+	projectChanged(project, 'clips');
 	return true;
 }
 
 /**
  * Subdivise localement tous les sous-titres Quran dépassant les critères actifs.
  *
+ * @param {Project} project Document cible.
+ * @param {object} state Limites de découpage choisies.
  * @param {object} options Options de subdivision.
  * @param {(clip: SubtitleClip) => boolean} options.shouldSplitClip Filtre optionnel des clips a subdiviser.
  * @param {(leftClip: SubtitleClip, rightClip: SubtitleClip) => void} options.onSplit Callback optionnel apres chaque coupe.
@@ -316,15 +317,18 @@ export async function automaticSplitSubtitleAtWord(
  * @returns {Promise<number>} Nombre de coupes appliquées.
  */
 export async function subdivideLongSubtitleSegments(
+	project: Project,
+	state: {
+		subdivideMaxWordsPerSegment: number;
+		subdivideMaxDurationPerSegment: number;
+		subdivideOnlySplitAtStopSigns: boolean;
+	},
 	options: {
 		shouldSplitClip?: (clip: SubtitleClip) => boolean;
 		onSplit?: (leftClip: SubtitleClip, rightClip: SubtitleClip) => void;
 		minWordsPerSegment?: number;
 	} = {}
 ): Promise<number> {
-	const project = globalState.currentProject;
-	if (!project) return 0;
-	const state = project.projectEditorState.subtitlesEditor;
 	const maxWords =
 		state.subdivideMaxWordsPerSegment > SUBDIVIDE_MAX_WORDS_DISABLED
 			? null

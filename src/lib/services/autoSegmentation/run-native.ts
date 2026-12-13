@@ -1,17 +1,16 @@
+import { getVerseWordCount, getVerseCount, parseVerseKey } from '$lib/core/quran';
 import { TrackType } from '$lib/classes/enums';
-import { ProjectTranslation } from '$lib/classes/ProjectTranslation.svelte';
+import { timelineAtSource, timelineMs, sourceMs, toMs } from '$lib/core/time';
 import { projectTask } from '../providers/projectTask';
-import { getProjectSession } from '$lib/editor/projectSession';
-import toast from 'svelte-5-french-toast';
+import { getProjectSession, projectChanged } from '$lib/editor/projectSession';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { Quran } from '$lib/classes/Quran';
 import { AssetClip, PredefinedSubtitleClip, SilenceClip, SubtitleClip } from '$lib/classes';
-import { globalState } from '$lib/runes/main.svelte';
+import type { Project } from '$lib/classes/Project';
 import { VerseRange } from '$lib/classes/VerseRange.svelte';
 import { Mp3QuranService } from '$lib/services/Mp3QuranService';
 import { QdcRecitationService } from '$lib/services/QdcRecitationService';
-import ModalManager from '$lib/components/modals/ModalManager';
 import type { AutoSegmentationResult } from './types';
 import { closeSmallSubtitleGaps, insertSilenceClips } from './timeline';
 import { normalizeAudioForProject } from './audio-normalize.svelte';
@@ -20,18 +19,25 @@ import {
 	getAutoSegmentationBusyMessage
 } from '$lib/services/AutoSegmentationExecutionCoordinator';
 
+type NativeTimingOptions = {
+	confirmOverwrite?: () => Promise<boolean>;
+	onLoading?: (message: string) => void;
+};
+
 /**
  * Gère le flux de segmentation "Native" en utilisant les données de timing
  * de Mp3Quran ou Quran.com.
  *
+ * @param {Project} project Document cible.
+ * @param {NativeTimingOptions} options Politique de remplacement et progression.
  * @param {number} [targetAssetId] ID de l'asset audio cible (optionnel).
  * @returns {Promise<AutoSegmentationResult | null>} Résultat ou null.
  */
 async function runNativeSegmentationCore(
-	targetAssetId?: number
+	project: Project,
+	targetAssetId?: number,
+	options: NativeTimingOptions = {}
 ): Promise<AutoSegmentationResult | null> {
-	const project = globalState.currentProject;
-	if (!project) return { status: 'cancelled' };
 	const isCurrent = projectTask(project);
 	const audioTrack = project.content.timeline.getMediaTrack(TrackType.Audio);
 	let targetClip: AssetClip | null = null;
@@ -48,16 +54,6 @@ async function runNativeSegmentationCore(
 				surahId: number;
 		  }
 		| null = null;
-	let clipStartTime = 0;
-	let clipOffset = 0;
-
-	const getClipOffset = (clip: AssetClip): number => {
-		if ('offset' in clip && typeof clip.offset === 'number') {
-			return clip.offset;
-		}
-		return 0;
-	};
-
 	// 1. Identifier le clip audio valide et ses métadonnées
 	for (const clip of audioTrack.clips) {
 		if (clip instanceof AssetClip) {
@@ -92,8 +88,6 @@ async function runNativeSegmentationCore(
 					continue;
 				}
 				targetClip = clip;
-				clipStartTime = clip.startTime;
-				clipOffset = getClipOffset(clip);
 				break;
 			}
 			if (asset?.metadata?.mp3Quran) {
@@ -110,25 +104,19 @@ async function runNativeSegmentationCore(
 					moshafId: meta.moshafId
 				};
 				targetClip = clip;
-				clipStartTime = clip.startTime;
-				clipOffset = getClipOffset(clip);
 				break;
 			}
 		}
 	}
 
-	if (!targetClip || !nativeTimingMeta) {
-		toast.error(get(LL).editor.noNativeTimingAudio());
-		return { status: 'failed', message: 'No native-timing audio found' };
+	if (!targetClip || !nativeTimingMeta || !getVerseCount(nativeTimingMeta.surahId)) {
+		return { status: 'failed', message: get(LL).editor.noNativeTimingAudio() };
 	}
 
 	// 2. Alerte d'écrasement
 	const subtitleTrack = project.content.timeline.getRecitationTrack();
 	if (subtitleTrack.clips.length > 0) {
-		const confirmOverwrite = await ModalManager.confirmModal(
-			get(LL).editor.subtitlesAlreadyExistNative(),
-			true
-		);
+		const confirmOverwrite = await options.confirmOverwrite?.();
 		if (!confirmOverwrite || !isCurrent()) return { status: 'cancelled' };
 	}
 
@@ -137,10 +125,9 @@ async function runNativeSegmentationCore(
 	const audioNormalizationPromise = normalizeAudioForProject(project);
 
 	const surahId = nativeTimingMeta.surahId;
-	let toastId: string | undefined;
 
 	try {
-		toastId = toast.loading(
+		options.onLoading?.(
 			nativeTimingMeta.provider === 'qdc'
 				? get(LL).editor.fetchingTimingQuranCom()
 				: get(LL).editor.fetchingTimingMp3Quran()
@@ -151,19 +138,21 @@ async function runNativeSegmentationCore(
 			nativeTimingMeta.provider === 'qdc'
 				? ((
 						await QdcRecitationService.getChapterAudio(nativeTimingMeta.recitationId, surahId, true)
-					)?.timestamps?.map((timestamp) => ({
-						ayah: Number(timestamp.verse_key.split(':')[1]),
-						start_time: timestamp.timestamp_from,
-						end_time: timestamp.timestamp_to
-					})) ?? [])
+					)?.timestamps?.map((timestamp) => {
+						const ref = parseVerseKey(timestamp.verse_key);
+						return {
+							ayah: ref?.surah === surahId ? ref.verse : 0,
+							start_time: timestamp.timestamp_from,
+							end_time: timestamp.timestamp_to
+						};
+					}) ?? [])
 				: await Mp3QuranService.getSurahTiming(
 						nativeTimingMeta.moshafId ?? nativeTimingMeta.reciterId,
 						surahId
 					);
 
-		if (!timingData || timingData.length === 0) {
-			toast.error(get(LL).editor.noTimingDataFound(), { id: toastId });
-			return { status: 'failed', message: 'No timing data returned from API.' };
+		if (!timingData?.length || timingData.some(({ ayah }) => !getVerseWordCount(surahId, ayah))) {
+			return { status: 'failed', message: get(LL).editor.noTimingDataFound() };
 		}
 
 		// 4. Chargement des données du Quran
@@ -174,23 +163,21 @@ async function runNativeSegmentationCore(
 
 		// 5. Construction des clips
 		const built: SubtitleClip[] = [];
-		const translations = new ProjectTranslation();
-		translations.addedTranslationEditions = [
-			...project.content.projectTranslation.addedTranslationEditions
-		];
+		const translations = project.content.projectTranslation.prepareClipTranslations();
 		let segmentsApplied = 0;
 
+		const first = sourceMs(targetClip.sourceStartTime);
+		const start = timelineMs(targetClip.startTime);
 		for (const verseTiming of timingData) {
-			const timingStart = verseTiming.start_time;
-			const timingEnd = verseTiming.end_time;
-
-			if (timingEnd < clipOffset) continue;
-
-			const relativeStart = timingStart - clipOffset;
-			const relativeEnd = timingEnd - clipOffset;
-
-			const absStart = clipStartTime + relativeStart;
-			const absEnd = clipStartTime + relativeEnd;
+			const absStart = Math.max(
+				targetClip.startTime,
+				toMs(timelineAtSource(sourceMs(verseTiming.start_time), first, start))
+			);
+			const absEnd = Math.min(
+				targetClip.endTime,
+				toMs(timelineAtSource(sourceMs(verseTiming.end_time), first, start))
+			);
+			if (absEnd <= absStart) continue;
 
 			const verse = await Quran.getVerse(surahId, verseTiming.ayah);
 			if (!verse) continue;
@@ -230,7 +217,6 @@ async function runNativeSegmentationCore(
 		}
 
 		if (!isCurrent()) {
-			toast.dismiss(toastId);
 			return { status: 'cancelled' };
 		}
 		if (!built.length) throw new Error(get(LL).editor.segmentationFailed());
@@ -256,7 +242,11 @@ async function runNativeSegmentationCore(
 			const basmalaClip = new PredefinedSubtitleClip(
 				firstClip.startTime,
 				firstClip.endTime,
-				secondClip.surah !== 9 ? 'Basmala' : "Isti'adha"
+				secondClip.surah !== 9 ? 'Basmala' : "Isti'adha",
+				'',
+				false,
+				null,
+				project.content.projectTranslation
 			);
 			clips[0] = basmalaClip;
 		}
@@ -276,12 +266,7 @@ async function runNativeSegmentationCore(
 			};
 			project.detail.updateVideoDetailAttributesForTracks(audioTrack, subtitleTrack);
 		});
-		globalState.updateVideoPreviewUI();
-		globalState.getSubtitlesEditorState.initialLowConfidenceCount = 0;
-
-		toast.success(get(LL).editor.appliedSubtitlesFromMp3Quran({ count: segmentsApplied }), {
-			id: toastId
-		});
+		projectChanged(project, 'replaced');
 
 		return {
 			status: 'completed',
@@ -292,27 +277,29 @@ async function runNativeSegmentationCore(
 		};
 	} catch (error) {
 		console.error('Native segmentation error:', error);
-		toast.error(get(LL).editor.errorTiming({ error: String(error) }), { id: toastId });
-		return { status: 'failed', message: String(error) };
+		return { status: 'failed', message: get(LL).editor.errorTiming({ error: String(error) }) };
 	}
 }
 
 /**
  * Lance la segmentation native du projet ouvert sous le verrou global partagé.
+ * @param {Project} project Document cible.
+ * @param {NativeTimingOptions} options Politique de remplacement et progression.
  * @param {number} [targetAssetId] ID de l'asset audio cible.
  * @returns {Promise<AutoSegmentationResult | null>} Résultat de la segmentation.
  */
 export async function runNativeSegmentation(
-	targetAssetId?: number
+	project: Project,
+	targetAssetId?: number,
+	options: NativeTimingOptions = {}
 ): Promise<AutoSegmentationResult | null> {
 	const release = AutoSegmentationExecutionCoordinator.tryAcquire('manual');
 	if (!release) {
 		const message = getAutoSegmentationBusyMessage();
-		toast.error(message);
 		return { status: 'failed', message };
 	}
 	try {
-		return await runNativeSegmentationCore(targetAssetId);
+		return await runNativeSegmentationCore(project, targetAssetId, options);
 	} finally {
 		release();
 	}

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { confirmTranslationEdit } from '../../confirmTranslationEdit';
+	import { translationCatalog } from '$lib/services/translationCatalog.svelte';
 	import type { Edition } from '$lib/classes';
 	import Section from '$lib/components/projectEditor/Section.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -15,7 +17,9 @@
 		onTranslateWithAi: () => void;
 	} = $props();
 	const copy = $derived($LL.translations);
-	const translationMetadata = $derived(() => globalState.getTranslationMetadata(edition.language));
+	const translationMetadata = $derived(() =>
+		translationCatalog.getTranslationMetadata(edition.language)
+	);
 	const percentageTranslated = $derived(
 		Math.round(project.detail.translations[edition.author] ?? 0)
 	);
@@ -25,7 +29,7 @@
 	 * @returns {Promise<void>} Promesse résolue après la réinitialisation.
 	 */
 	async function resetLanguage(): Promise<void> {
-		await project.content.projectTranslation.resetTranslation(edition);
+		await confirmTranslationEdit(project, edition, 'reset');
 	}
 
 	/**
@@ -33,7 +37,7 @@
 	 * @returns {Promise<void>} Promesse résolue après la suppression.
 	 */
 	async function removeLanguage(): Promise<void> {
-		await project.content.projectTranslation.removeTranslation(edition);
+		await confirmTranslationEdit(project, edition, 'remove');
 	}
 </script>
 

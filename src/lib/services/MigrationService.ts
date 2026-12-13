@@ -1,3 +1,4 @@
+import { translationCatalog } from '$lib/services/translationCatalog.svelte';
 import { ensureOverlayLayerOrder } from './OverlayLayerService';
 import {
 	Asset,
@@ -951,7 +952,7 @@ export default class MigrationService {
 		// Translations
 		const migratedEditions = await Promise.all(
 			project.projectSettings.addedTranslations.map(async (s: string) => {
-				for (const [_key, value] of Object.entries(globalState.availableTranslations)) {
+				for (const [_key, value] of Object.entries(translationCatalog.availableTranslations)) {
 					for (const tr of value.translations) {
 						if (
 							tr.name ===

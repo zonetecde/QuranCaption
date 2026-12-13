@@ -4,7 +4,6 @@ import { projectTask } from '../providers/projectTask';
 import { segmentationProviders } from './providers';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
-import { globalState } from '$lib/runes/main.svelte';
 import type {
 	AutoSegmentationAudioClip,
 	AutoSegmentationExecutionOptions,
@@ -189,7 +188,12 @@ export async function runAutoSegmentationForProject(
 				hfToken: requestedMode === 'local' ? hfToken : '',
 				cloudBatch: executionOptions.cloudBatch
 			},
-			{ isCurrent, signal: executionOptions.signal, onProgress: executionOptions.onProgress }
+			{
+				isCurrent,
+				signal: executionOptions.signal,
+				onProgress: executionOptions.onProgress,
+				onWarning: options.onWarning
+			}
 		);
 		const cloud = requestedMode === 'api';
 		const response = cloud
@@ -241,8 +245,10 @@ export async function runAutoSegmentationForProject(
  * @param {AutoSegmentationOptions} options Options de segmentation.
  * @param {SegmentationMode} [mode] Mode de traitement.
  * @returns {Promise<AutoSegmentationResult | null>} Résultat de la segmentation.
+ * @param {Project} project Document à segmenter.
  */
 export async function runAutoSegmentation(
+	project: Project,
 	options: AutoSegmentationOptions = {},
 	mode?: SegmentationMode
 ): Promise<AutoSegmentationResult | null> {
@@ -252,8 +258,6 @@ export async function runAutoSegmentation(
 	}
 
 	try {
-		const project = globalState.currentProject;
-		if (!project) return { status: 'failed', message: get(LL).home.anErrorOccurred() };
 		return await runAutoSegmentationForProject(project, options, mode);
 	} finally {
 		release();

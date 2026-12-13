@@ -11,7 +11,9 @@
 	} from '$lib/services/AutoSegmentation';
 	import { isWbwComputeBusy, runWbwCompute } from '$lib/services/WbwComputeStore.svelte';
 
-	let missingWbwSegmentsCount = $derived(getSubtitleClipsWithoutWbwTimestamps().length);
+	let missingWbwSegmentsCount = $derived(
+		getSubtitleClipsWithoutWbwTimestamps(globalState.currentProject!).length
+	);
 	let missingWbwSegmentsMarkedCount = $derived(
 		(globalState.getSubtitleClips || []).filter((clip) => clip.needsWbwTimestampReview === true)
 			.length
@@ -44,7 +46,7 @@
 			projectId: project.detail.id,
 			errorTitle: get(LL).editor.failedToComputeWbwTimestamps(),
 			run: async () => {
-				const { enriched, total } = await computeMissingWbwTimestamps();
+				const { enriched, total } = await computeMissingWbwTimestamps(project);
 				if (enriched > 0) {
 					return {
 						title: computeLabel,
@@ -69,7 +71,7 @@
 	 * Marque en bleu clair tous les segments qui n'ont pas de timestamps WBW.
 	 */
 	function handleMarkMissingWbwTimestamps(): void {
-		const markedCount = markSubtitlesWithoutWbwTimestampsForReview();
+		const markedCount = markSubtitlesWithoutWbwTimestampsForReview(globalState.currentProject!);
 		if (markedCount <= 0) {
 			toast(get(LL).editor.noMissingWbw());
 			return;
@@ -87,7 +89,7 @@
 	 * Efface tous les marquages bleus liés aux timestamps WBW manquants.
 	 */
 	function handleClearMissingWbwTimestamps(): void {
-		clearWbwTimestampReview();
+		clearWbwTimestampReview(globalState.currentProject!);
 	}
 </script>
 

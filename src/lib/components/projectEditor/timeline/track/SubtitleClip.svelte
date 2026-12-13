@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { normalizeTimeMs, relativeSeconds, toMs } from '$lib/core/time';
 	import type { TimedSubtitle } from '$lib/classes/tracks/subtitles/SubtitleVisualMergeService';
 	import { isTimedSubtitle, SpeechClip } from '$lib/classes/SpeechClip.svelte';
 	import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
@@ -43,7 +44,7 @@
 		type TranscriptReferenceRenderPart
 	} from '$lib/render/transcriptReferences';
 	import { prefetchTranscriptReferences } from '$lib/services/TranscriptReferenceService';
-	import { VerseTranslation } from '$lib/classes/Translation.svelte';
+	import { SpeechTranslation } from '$lib/classes/Translation.svelte';
 	import { Quran } from '$lib/classes/Quran';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 
@@ -70,7 +71,7 @@
 	);
 
 	let positionLeft = $derived(() => {
-		return timeToPixels(clip.startTime, track.getPixelPerSecond());
+		return timeToPixels(clip.startTime, globalState.getTimelineState.zoom);
 	});
 
 	// Détecte s'il existe des overrides de style pour ce clip (utilise VideoStyle)
@@ -195,8 +196,8 @@
 		const clipDurationMs = Math.max(1, clip.endTime - clip.startTime);
 		return (clip.alignmentMetadata?.words ?? [])
 			.map((word, index) => {
-				const startPercent = (word.start * 1000 * 100) / clipDurationMs;
-				const endPercent = (word.end * 1000 * 100) / clipDurationMs;
+				const startPercent = (toMs(relativeSeconds(word.start)) * 100) / clipDurationMs;
+				const endPercent = (toMs(relativeSeconds(word.end)) * 100) / clipDurationMs;
 				const leftPercent = Math.min(100, Math.max(0, startPercent));
 				const rightPercent = Math.min(100, Math.max(leftPercent, endPercent));
 				return {
@@ -212,7 +213,7 @@
 	// Masque les mots pendant le redimensionnement sans Shift, puis affiche le spinner du re-MFA.
 	let isResizing = $state(false);
 	const realignStatus = $derived(
-		clip instanceof SubtitleClip ? getAutoRealignStatus(clip.id) : 'idle'
+		clip instanceof SubtitleClip ? getAutoRealignStatus(clip) : 'idle'
 	);
 
 	/**
@@ -230,8 +231,8 @@
 			move: (point) => {
 				const time = Math.max(
 					1,
-					Math.round(
-						origin + pixelsToTime(point.clientX - event.clientX, track.getPixelPerSecond())
+					normalizeTimeMs(
+						origin + pixelsToTime(point.clientX - event.clientX, globalState.getTimelineState.zoom)
 					)
 				);
 				const words = point.shiftKey || tools?.transferWords;
@@ -464,6 +465,7 @@
 		currentMenu.set(null);
 		await tick();
 		(track as SubtitleTrack).unmergeVisualGroup(clip.visualMergeGroupId);
+		globalState.updateVideoPreviewUI();
 	}
 
 	/**
@@ -524,7 +526,7 @@
 		globalState.currentProject!.projectEditorState.currentTab === 'Video editor'
 			? 'cursor-pointer'
 			: '')}
-	style="width: {clip.getWidth()}px; left: {positionLeft()}px;"
+	style="width: {clip.getWidth(globalState.getTimelineState.zoom)}px; left: {positionLeft()}px;"
 	oncontextmenu={(e) => {
 		e.preventDefault();
 		// Évite de monter tous les menus invisibles à chaque défilement.
@@ -613,9 +615,7 @@
 					<div class="w-full flex flex-col items-center gap-0.5 -mt-1">
 						{#each Object.entries(clip.translations) as [lang, translation] (lang)}
 							{@const parts =
-								clip instanceof SpeechClip &&
-								translation instanceof VerseTranslation &&
-								translation.isStructuredTranslation
+								clip instanceof SpeechClip && translation instanceof SpeechTranslation
 									? translatedParts(globalState.getProjectTranslation, clip, lang, translation)
 									: null}
 							<p
@@ -623,9 +623,15 @@
 								class="text-[11px] sm:text-[12px] truncate w-full font-medium mx-auto my-auto text-center italic"
 								class:text-[var(--text-secondary)]={!isSelected()}
 								class:text-[var(--text-on-selection)]={isSelected()}
-								title={parts ? parts.map((part) => part.text).join('') : translation.text}
+								title={parts
+									? parts.map((part) => part.text).join('')
+									: 'text' in translation
+										? translation.text
+										: ''}
 							>
-								{#if parts}{@render transcriptParts(parts)}{:else}{translation.text}{/if}
+								{#if parts}{@render transcriptParts(
+										parts
+									)}{:else if 'text' in translation}{translation.text}{/if}
 							</p>
 						{/each}
 					</div>

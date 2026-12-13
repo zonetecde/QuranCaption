@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { styleLabelId } from './styleDependencies';
+	import { normalizeTimeMs } from '$lib/core/time';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { slide } from 'svelte/transition';
@@ -210,7 +211,7 @@
 	 * @returns {number} Position absolue en millisecondes.
 	 */
 	function getKeyframeCursorTime(): number {
-		return Math.max(0, Math.floor(globalState.getTimelineState.cursorPosition));
+		return Math.max(0, normalizeTimeMs(globalState.getTimelineState.cursorPosition));
 	}
 
 	/**

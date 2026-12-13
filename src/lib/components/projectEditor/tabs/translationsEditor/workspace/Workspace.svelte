@@ -1,11 +1,7 @@
 <script lang="ts">
 	import { ProjectService } from '$lib/services/ProjectService';
 	import { getProjectSession } from '$lib/editor/projectSession';
-	import {
-		PredefinedSubtitleClip,
-		SubtitleClip,
-		type ClipWithTranslation
-	} from '$lib/classes/Clip.svelte';
+	import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/Clip.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import NoTranslationsToShow from './NoTranslationsToShow.svelte';
@@ -382,7 +378,8 @@
 
 			for (let index = 0; index < globalState.getSubtitleTrack.clips.length; index += 1) {
 				const subtitle = globalState.getSubtitleTrack.clips[index];
-				if (subtitle.type !== 'Subtitle' && subtitle.type !== 'Pre-defined Subtitle') continue;
+				if (!(subtitle instanceof SubtitleClip || subtitle instanceof PredefinedSubtitleClip))
+					continue;
 
 				// Recherche au format "sourate:verset" => on filtre *les clips* directement sur ce couple
 				// (et on ne demande pas que les textes de traduction contiennent littéralement "s:v").
@@ -401,7 +398,7 @@
 
 				const subtitleId = subtitle.id;
 				// Regarde ses traductions
-				const translations = (subtitle as ClipWithTranslation).translations;
+				const translations = subtitle.translations;
 				let authorizedEditions: string[] = [];
 
 				if (translations) {

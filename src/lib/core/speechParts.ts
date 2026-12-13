@@ -37,6 +37,7 @@ export function citationPart(text = ''): CitationPart {
 
 /** @param {QuranTranscriptReference} reference Passage inclusif. @returns {QuranPart} Nouvelle occurrence. */
 export function quranPart(reference: QuranTranscriptReference): QuranPart {
+	if (!validReference(reference)) throw new TypeError('Invalid Quran reference');
 	return { id: crypto.randomUUID(), type: 'quran', reference: { ...reference } };
 }
 

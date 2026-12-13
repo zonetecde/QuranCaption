@@ -24,7 +24,7 @@
 		const anchor = clips[anchorIndex];
 		if (!(anchor instanceof SubtitleClip) || anchor.surah <= 0 || anchor.verse <= 0) return null;
 
-		const verse = getDisplayedVerseNumber(anchor);
+		const verse = getDisplayedVerseNumber(anchor, undefined, globalState.getVideoStyle);
 		const last = findVerseBoundary(clips, anchorIndex, 1, anchor.surah, verse);
 		if (last < currentIndex) return null;
 
@@ -64,7 +64,7 @@
 			if (
 				!(clip instanceof SubtitleClip) ||
 				clip.surah !== surah ||
-				getDisplayedVerseNumber(clip) !== verse
+				getDisplayedVerseNumber(clip, undefined, globalState.getVideoStyle) !== verse
 			) {
 				break;
 			}
@@ -127,7 +127,7 @@
 		const context = verseSubtitleRange();
 		if (!context || context.verse === '') return '';
 		const { surah, verse } = context;
-		const range = VerseRange.getExportVerseRange().getRangeForSurah(surah);
+		const range = globalState.exportVerseRange.getRangeForSurah(surah);
 		return resolveQuranTextTags(verseNumberSettings().verseNumberFormat, {
 			number: verse,
 			surah,
@@ -149,7 +149,7 @@
 			horizontalStyleId: 'verse-number-horizontal-position'
 		}}
 		data-overlay-layer="verse-number"
-		style:z-index={getOverlayLayerZIndex('verse-number')}
+		style:z-index={getOverlayLayerZIndex('verse-number', globalState.overlayOrder)}
 		class="w-[100px] absolute flex flex-col items-center cursor-move select-none z-10"
 		style={`opacity: ${verseNumberSubtitleOpacity()}; transform: translateY(${verseNumberSettings().verticalPosition}px) translateX(${verseNumberSettings().horizontalPosition}px);`}
 	>

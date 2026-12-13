@@ -35,7 +35,7 @@
 	async function exportImages(): Promise<void> {
 		starting = true;
 		try {
-			await Exporter.exportImages();
+			await Exporter.exportImages(globalState.currentProject!);
 		} catch (error) {
 			console.error('Failed to start image export:', error);
 			toast.error(get(LL).common.unexpectedError());

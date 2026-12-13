@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { globalState } from '$lib/runes/main.svelte';
 	import { Item } from 'svelte-contextmenu';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
@@ -17,7 +18,7 @@
 		)
 			.filter((element) => Number(getComputedStyle(element).opacity) > 0)
 			.map((element) => element.dataset.overlayLayer!);
-		moveOverlayLayer(layerId, direction, visibleIds);
+		moveOverlayLayer(globalState.currentProject!.content, layerId, direction, visibleIds);
 	}
 </script>
 

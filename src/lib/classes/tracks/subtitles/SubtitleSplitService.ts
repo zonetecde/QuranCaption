@@ -1,3 +1,4 @@
+import { timelineMsToSeconds } from '$lib/core/time';
 import { WordTiming } from '$lib/core/WordTiming';
 import { splitClip } from '$lib/core/tracks';
 import {
@@ -98,8 +99,8 @@ export class SubtitleSplitService {
 			originalStartWordIndex,
 			leftEndWordIndex,
 			0,
-			originalStartTime / 1000,
-			splitTimeMs / 1000
+			timelineMsToSeconds(originalStartTime),
+			timelineMsToSeconds(splitTimeMs)
 		);
 		rightClip.alignmentMetadata = WordTiming.buildAlignmentMetadata(
 			metadata,
@@ -108,9 +109,9 @@ export class SubtitleSplitService {
 			rightClip.verse,
 			rightStartWordIndex,
 			originalEndWordIndex,
-			splitTimeMs / 1000 - metadata.timeFrom,
-			splitTimeMs / 1000,
-			originalEndTime / 1000
+			timelineMsToSeconds(splitTimeMs) - metadata.timeFrom,
+			timelineMsToSeconds(splitTimeMs),
+			timelineMsToSeconds(originalEndTime)
 		);
 		rightClip.clearVisualMerge();
 		return { left, right: rightClip };

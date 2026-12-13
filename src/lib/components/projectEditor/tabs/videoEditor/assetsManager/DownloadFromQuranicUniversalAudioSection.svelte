@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { importAsset } from './importAsset';
+	import ModalManager from '$lib/components/modals/ModalManager';
 	import toast from 'svelte-5-french-toast';
 	import { exists, stat } from '@tauri-apps/plugin-fs';
 	import { openUrl } from '@tauri-apps/plugin-opener';
@@ -15,7 +17,6 @@
 	import type { Project } from '$lib/classes';
 	import {
 		applyPreloadSegmentsToProject,
-		applySegmentationRiwayahToProject,
 		normalizeSegmentationRiwayah,
 		type SegmentationRiwayah
 	} from '$lib/services/AutoSegmentation';
@@ -201,7 +202,8 @@
 		}
 		report(null);
 
-		const asset = project.content.addAsset(
+		const asset = importAsset(
+			project.content,
 			cachePath,
 			audioUrl,
 			SourceType.QuranicUniversalAudio,
@@ -282,22 +284,18 @@
 			window.downloadUrl
 		);
 
-		// Segments pré-alignés (sans ré-enrichissement MFA). L'application lit
-		// `globalState.currentProject` en interne : on ne l'applique que si le projet
-		// ciblé est toujours ouvert (sinon l'audio est ajouté, sans écraser un autre
-		// projet). Sur une longue sourate l'application prend plusieurs secondes : le
-		// bouton passe en état « Applying… » indéterminé.
-		if (globalState.currentProject?.detail.id === project.detail.id) {
+		// Ne pas afficher la confirmation après avoir quitté le document.
+		if (globalState.currentProject === project) {
 			ctx.setLabel('Applying segments to the timeline…');
-			const result = await applyPreloadSegmentsToProject(payload, {
+			const result = await applyPreloadSegmentsToProject(project, payload, {
+				confirmOverwrite: () =>
+					ModalManager.confirmModal(get(LL).editor.subtitlesAlreadyExistNative(), true),
 				fillBySilence: sel.fillBySilence,
 				padLeftMs: sel.padLeftMs,
 				padRightMs: sel.padRightMs,
 				timeOffsetMs: window.timeOffsetMs
 			});
-			if (result?.status === 'completed' && sel.riwayah) {
-				await applySegmentationRiwayahToProject(project, sel.riwayah);
-			}
+			if (result?.status === 'completed' && result.warning) toast(result.warning);
 		}
 
 		return downloadDone(sel.surahName, bytes, fromCache);

@@ -1,3 +1,12 @@
+import {
+	durationBetweenMs,
+	relativeTo,
+	timelineMs,
+	timelineMsToSeconds,
+	timelineSecondsToMs,
+	toSeconds,
+	wordTimeMs
+} from '$lib/core/time';
 import { PredefinedSubtitleClip, SilenceClip, SubtitleClip } from '$lib/classes';
 import type { ProjectTranslation } from '$lib/classes/ProjectTranslation.svelte';
 import type { SubtitleTrack } from '$lib/classes/Track.svelte';
@@ -89,7 +98,7 @@ function groupAlignedQuranOccurrences(segments: SegmentationSegment[]): AlignedQ
 		(left, right) => (left.time_from ?? 0) - (right.time_from ?? 0)
 	)) {
 		if (getPredefinedType(segment.ref_from, segment.special_type)) continue;
-		const segmentStartMs = (segment.time_from ?? 0) * 1000;
+		const originS = segment.time_from ?? 0;
 		const slices: Array<{ key: string; words: AbsoluteWord[] }> = [];
 		for (const word of getSegmentWords(segment)) {
 			const ref = parseVerseRef(word.location);
@@ -105,8 +114,8 @@ function groupAlignedQuranOccurrences(segments: SegmentationSegment[]): AlignedQ
 			targetSlice.words.push({
 				...word,
 				wordNumber: ref.word,
-				absoluteStartMs: Math.round(segmentStartMs + word.start * 1000),
-				absoluteEndMs: Math.round(segmentStartMs + word.end * 1000)
+				absoluteStartMs: wordTimeMs(originS, word.start),
+				absoluteEndMs: wordTimeMs(originS, word.end)
 			});
 		}
 
@@ -211,8 +220,8 @@ function retimeQuranClip(
 		)
 		.map(({ wordNumber: _wordNumber, absoluteStartMs, absoluteEndMs, ...word }) => ({
 			...word,
-			start: (absoluteStartMs - startMs) / 1000,
-			end: (absoluteEndMs - startMs) / 1000
+			start: toSeconds(relativeTo(timelineMs(absoluteStartMs), timelineMs(startMs))),
+			end: toSeconds(relativeTo(timelineMs(absoluteEndMs), timelineMs(startMs)))
 		}));
 	const confidenceValues = match.segments
 		.map((segment) => segment.confidence)
@@ -224,13 +233,13 @@ function retimeQuranClip(
 		segment: firstSegment?.segment ?? 0,
 		ref_from: `${clip.surah}:${clip.verse}:${clip.startWordIndex + 1}`,
 		ref_to: `${clip.surah}:${clip.verse}:${clip.endWordIndex + 1}`,
-		time_from: startMs / 1000,
-		time_to: endMs / 1000
+		time_from: timelineMsToSeconds(startMs),
+		time_to: timelineMsToSeconds(endMs)
 	};
 
 	clip.startTime = startMs;
 	clip.endTime = endMs;
-	clip.duration = endMs - startMs;
+	clip.duration = durationBetweenMs(startMs, endMs);
 	clip.comeFromIA = true;
 	clip.confidence = confidence;
 	clip.needsReview = confidence !== null && confidence <= 0.75;
@@ -243,8 +252,8 @@ function retimeQuranClip(
 		refFrom: alignmentSegment.ref_from!,
 		refTo: alignmentSegment.ref_to!,
 		matchedText: alignmentSegment.matched_text ?? '',
-		timeFrom: startMs / 1000,
-		timeTo: endMs / 1000,
+		timeFrom: timelineMsToSeconds(startMs),
+		timeTo: timelineMsToSeconds(endMs),
 		words
 	};
 
@@ -292,9 +301,9 @@ function reconcilePredefinedClips(
 				segment.confidence ?? null,
 				projectTranslation
 			);
-		clip.startTime = Math.round(segment.time_from * 1000);
-		clip.endTime = Math.max(clip.startTime, Math.round(segment.time_to * 1000));
-		clip.duration = clip.endTime - clip.startTime;
+		clip.startTime = timelineSecondsToMs(segment.time_from);
+		clip.endTime = Math.max(clip.startTime, timelineSecondsToMs(segment.time_to));
+		clip.duration = durationBetweenMs(clip.startTime, clip.endTime);
 		clip.comeFromIA = true;
 		clip.confidence = segment.confidence ?? null;
 		clip.needsReview = segment.confidence !== undefined && segment.confidence <= 0.75;

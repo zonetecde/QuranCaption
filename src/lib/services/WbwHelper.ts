@@ -1,18 +1,15 @@
+import { wordOffsetSeconds, toSeconds, durationBetween, timelineMs } from '$lib/core/time';
 import { SpeechClip, isTimedSubtitle } from '$lib/classes/SpeechClip.svelte';
 import { formatTranscriptReferencesForExport } from './TranscriptReferenceService';
 import { SubtitleClip, type PredefinedSubtitleClip } from '$lib/classes';
 import { Quran } from '$lib/classes/Quran';
 import { globalState } from '$lib/runes/main.svelte';
-import {
-	buildSubtitleAlignmentMetadata,
-	refreshSegmentationContextFromTrack,
-	type SegmentationSegment,
-	type SegmentationWordTimestamp
-} from '$lib/services/AutoSegmentation';
+import { type SegmentationWordTimestamp } from '$lib/services/AutoSegmentation';
 import toast from 'svelte-5-french-toast';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+import { projectTask } from './providers/projectTask';
+import { applyManualWordTimings } from './autoSegmentation/review';
 import { parseVerseRef } from './autoSegmentation/verse-ref';
 
 export type ManualWordByWordDraftWord = SegmentationWordTimestamp & {
@@ -273,13 +270,14 @@ export function ensureManualWordByWordEditStateIsValid(): void {
  */
 export async function enterManualWordByWordEdit(clip: SubtitleClip | SpeechClip): Promise<boolean> {
 	const project = globalState.currentProject;
+	if (!project) return false;
+	const valid = projectTask(project);
 	const text = clip.text;
 	const alignment = clip.alignmentMetadata;
 	const previous = globalState.getSubtitlesEditorState.editSubtitle;
 	const draftWords = await buildManualWordByWordDraftWords(clip);
 	if (
-		!project ||
-		project !== globalState.currentProject ||
+		!valid() ||
 		!globalState.getSubtitleTrack.clips.includes(clip) ||
 		clip.text !== text ||
 		alignment !== clip.alignmentMetadata ||
@@ -287,7 +285,6 @@ export async function enterManualWordByWordEdit(clip: SubtitleClip | SpeechClip)
 		draftWords.length === 0
 	)
 		return false;
-	const hasExistingWordByWordTimestamps = (clip.alignmentMetadata?.words.length ?? 0) > 0;
 	const timelineState = globalState.getTimelineState;
 	if (!globalState.shared.wbwEdit.active) {
 		globalState.shared.wbwEdit.previousTimelineZoom = timelineState.zoom;
@@ -304,9 +301,6 @@ export async function enterManualWordByWordEdit(clip: SubtitleClip | SpeechClip)
 	globalState.shared.wbwEdit.draftWords = draftWords;
 	globalState.shared.wbwEdit.dragBoundaryIndex = null;
 	syncSubtitlesEditorSelectionToManualWordByWordIndex(clip);
-	if (hasExistingWordByWordTimestamps) {
-		syncManualWordByWordDraftToClip(clip, draftWords);
-	}
 	return true;
 }
 
@@ -438,10 +432,9 @@ export function stampManualWordByWordCurrentWordAtCursor(): void {
 		draftWords[wbwEdit.currentWordIndex + 1].end = clipDurationS;
 		applyManualWordByWordDraftUpdate(
 			clip,
-			normalizeManualWordByWordDraftWords(draftWords, clipDurationS)
+			normalizeManualWordByWordDraftWords(draftWords, clipDurationS),
+			true
 		);
-		if (clip instanceof SubtitleClip)
-			refreshSegmentationContextFromTrack(false, globalState.currentProject);
 		exitManualWordByWordEdit(true);
 		return;
 	}
@@ -459,10 +452,9 @@ export function stampManualWordByWordCurrentWordAtCursor(): void {
 
 	applyManualWordByWordDraftUpdate(
 		clip,
-		normalizeManualWordByWordDraftWords(draftWords, clipDurationS)
+		normalizeManualWordByWordDraftWords(draftWords, clipDurationS),
+		true
 	);
-	if (clip instanceof SubtitleClip)
-		refreshSegmentationContextFromTrack(false, globalState.currentProject);
 	exitManualWordByWordEdit(true);
 }
 
@@ -532,7 +524,10 @@ export async function buildManualWordByWordDraftWords(
  * @returns {number} Durée positive du clip.
  */
 export function getSubtitleClipDurationSeconds(clip: SubtitleClip | SpeechClip): number {
-	return Math.max(0, (clip.endTime - clip.startTime) / 1000);
+	return Math.max(
+		0,
+		toSeconds(durationBetween(timelineMs(clip.startTime), timelineMs(clip.endTime)))
+	);
 }
 
 /**
@@ -543,7 +538,7 @@ export function getSubtitleClipDurationSeconds(clip: SubtitleClip | SpeechClip):
  */
 export function getCursorRelativeTimeForSubtitleClip(clip: SubtitleClip | SpeechClip): number {
 	return clampWordTime(
-		(globalState.getTimelineState.cursorPosition - clip.startTime) / 1000,
+		wordOffsetSeconds(globalState.getTimelineState.cursorPosition, clip.startTime),
 		0,
 		getSubtitleClipDurationSeconds(clip)
 	);
@@ -620,86 +615,18 @@ function normalizeManualWordByWordDraftWords(
  *
  * @param {SubtitleClip | SpeechClip} clip Segment cible.
  * @param {ManualWordByWordDraftWord[]} draftWords Brouillon à appliquer.
+ * @param {boolean} finish Dernier point saisi, actualiser la segmentation.
  * @returns {void}
  */
 function applyManualWordByWordDraftUpdate(
 	clip: SubtitleClip | SpeechClip,
-	draftWords: ManualWordByWordDraftWord[]
+	draftWords: ManualWordByWordDraftWord[],
+	finish = false
 ): void {
-	ProjectHistoryManager.track('edit wbw timestamps', () => {
-		globalState.shared.wbwEdit.draftWords = draftWords;
-		syncManualWordByWordDraftToClip(clip, draftWords);
-	});
-}
-
-/**
- * Synchronise le brouillon WBW dans `alignmentMetadata.words`.
- *
- * @param {SubtitleClip | SpeechClip} clip Segment cible.
- * @param {ManualWordByWordDraftWord[]} draftWords Brouillon à persister.
- * @returns {void}
- */
-function syncManualWordByWordDraftToClip(
-	clip: SubtitleClip | SpeechClip,
-	draftWords: ManualWordByWordDraftWord[]
-): void {
-	markWordByWordEditAsManual(clip);
-	clip.needsWbwTimestampReview = false;
-	if (clip instanceof SpeechClip) {
-		clip.alignmentMetadata = {
-			...clip.alignmentMetadata,
-			source: 'manual',
-			matchedText: clip.text,
-			timeFrom: clip.startTime / 1000,
-			timeTo: clip.endTime / 1000,
-			words: draftWords
-		};
-	} else {
-		const segment: SegmentationSegment = {
-			segment: clip.alignmentMetadata?.segment ?? 0,
-			ref_from: `${clip.surah}:${clip.verse}:${clip.startWordIndex + 1}`,
-			ref_to: `${clip.surah}:${clip.verse}:${clip.endWordIndex + 1}`,
-			matched_text: clip.text,
-			time_from: clip.startTime / 1000,
-			time_to: clip.endTime / 1000
-		};
-
-		clip.alignmentMetadata = buildSubtitleAlignmentMetadata(
-			clip.alignmentMetadata?.source ?? 'local',
-			segment,
-			draftWords
-		) ?? {
-			source: clip.alignmentMetadata?.source ?? 'local',
-			segment: segment.segment ?? 0,
-			refFrom: segment.ref_from ?? '',
-			refTo: segment.ref_to ?? '',
-			matchedText: segment.matched_text ?? '',
-			timeFrom: segment.time_from ?? 0,
-			timeTo: segment.time_to ?? 0,
-			words: draftWords
-		};
-	}
-	globalState.currentProject?.detail.updateVideoDetailAttributes(
-		globalState.currentProject.content.timeline
-	);
+	const project = globalState.currentProject;
+	if (!project || !applyManualWordTimings(project, clip, draftWords, finish)) return;
+	globalState.shared.wbwEdit.draftWords = draftWords;
 	globalState.updateVideoPreviewUI();
-}
-
-/**
- * Applique les flags "manuel" du clip sans effacer ses mots WBW.
- *
- * @param {SubtitleClip | SpeechClip} clip Segment édité manuellement.
- * @returns {void}
- */
-function markWordByWordEditAsManual(clip: SubtitleClip | SpeechClip): void {
-	clip.comeFromIA = false;
-	clip.confidence = null;
-	clip.needsReview = false;
-	clip.needsCoverageReview = false;
-	clip.needsLongReview = false;
-	clip.hasBeenVerified = false;
-	// Marque les timings WBW comme édités à la main pour les protéger du re-MFA automatique.
-	clip.wbwTimestampsManuallyEdited = true;
 }
 
 /**

@@ -1,7 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { globalState } from '$lib/runes/main.svelte';
-import { Edition } from '$lib/classes/Edition';
 import {
 	buildTranslationInlineTextSegments,
 	getInlineStyleCss,
@@ -14,42 +12,14 @@ import {
 } from '$lib/classes/Translation.svelte';
 
 describe('VerseTranslation.tryRecalculateTranslationIndexes', () => {
-	const edition = new Edition('test', 'test', 'Test Author', 'en', 'ltr', 'test', '', '', '');
-
-	const originalCurrentProject = globalState.currentProject;
-
-	beforeEach(() => {
-		globalState.currentProject = {
-			content: {
-				projectTranslation: {
-					getVerseTranslation: () => ''
-				}
-			}
-		} as never;
-	});
-
-	afterEach(() => {
-		globalState.currentProject = originalCurrentProject;
-	});
-
-	function mockSourceTranslation(sourceText: string): void {
-		globalState.currentProject = {
-			content: {
-				projectTranslation: {
-					getVerseTranslation: () => sourceText
-				}
-			}
-		} as never;
-	}
-
 	it('keeps exact contiguous matching when the AI text already exists verbatim in source', () => {
-		mockSourceTranslation('This is the Book there is no doubt about it a guide for the mindful');
+		const source = 'This is the Book there is no doubt about it a guide for the mindful';
 
 		const translation = new VerseTranslation('there is no doubt about it', 'to review');
 		translation.startWordIndex = 4;
 		translation.endWordIndex = 9;
 
-		translation.tryRecalculateTranslationIndexes(edition, '2:2');
+		translation.tryRecalculateTranslationIndexes(source);
 
 		expect(translation.isBruteForce).toBe(false);
 		expect(translation.startWordIndex).toBe(4);
@@ -57,7 +27,7 @@ describe('VerseTranslation.tryRecalculateTranslationIndexes', () => {
 	});
 
 	it('accepts a contiguous fuzzy match above 95% similarity for tiny formatting differences', () => {
-		mockSourceTranslation('confirming what came before it—a guide for the mindful');
+		const source = 'confirming what came before it—a guide for the mindful';
 
 		const translation = new VerseTranslation(
 			'confirming what came before it— a guide',
@@ -66,7 +36,7 @@ describe('VerseTranslation.tryRecalculateTranslationIndexes', () => {
 		translation.startWordIndex = 0;
 		translation.endWordIndex = 5;
 
-		translation.tryRecalculateTranslationIndexes(edition, '2:97');
+		translation.tryRecalculateTranslationIndexes(source);
 
 		expect(translation.isBruteForce).toBe(false);
 		expect(translation.startWordIndex).toBe(0);
@@ -74,23 +44,23 @@ describe('VerseTranslation.tryRecalculateTranslationIndexes', () => {
 	});
 
 	it('keeps AI Error fallback when no exact or fuzzy contiguous range is close enough', () => {
-		mockSourceTranslation('confirming what came before it a guide for the mindful');
+		const source = 'confirming what came before it a guide for the mindful';
 
 		const translation = new VerseTranslation('totally unrelated wording here', 'to review');
 		translation.startWordIndex = 0;
 		translation.endWordIndex = 3;
 
-		translation.tryRecalculateTranslationIndexes(edition, '2:97');
+		translation.tryRecalculateTranslationIndexes(source);
 
 		expect(translation.isBruteForce).toBe(true);
 	});
 
 	it('recalculates indexes for contiguous Chinese text without spaces', () => {
-		mockSourceTranslation('一切赞颂，全归安拉，养育众世界的主，');
+		const source = '一切赞颂，全归安拉，养育众世界的主，';
 
 		const translation = new VerseTranslation('全归安拉，', 'to review');
 
-		translation.tryRecalculateTranslationIndexes(edition, '1:2');
+		translation.tryRecalculateTranslationIndexes(source);
 
 		expect(translation.isBruteForce).toBe(false);
 		expect(translation.startWordIndex).toBe(5);
@@ -98,17 +68,17 @@ describe('VerseTranslation.tryRecalculateTranslationIndexes', () => {
 	});
 
 	it('keeps Chinese opening quotes with the following trimmed segment', () => {
-		mockSourceTranslation('主說：「穆薩啊！你把它扔下。」');
+		const source = '主說：「穆薩啊！你把它扔下。」';
 
 		const firstTranslation = new VerseTranslation('主說', 'to review');
-		firstTranslation.tryRecalculateTranslationIndexes(edition, '20:19');
+		firstTranslation.tryRecalculateTranslationIndexes(source);
 
 		expect(firstTranslation.isBruteForce).toBe(false);
 		expect(firstTranslation.startWordIndex).toBe(0);
 		expect(firstTranslation.endWordIndex).toBe(2);
 
 		const secondTranslation = new VerseTranslation('穆薩啊！你把它扔下。', 'to review');
-		secondTranslation.tryRecalculateTranslationIndexes(edition, '20:19');
+		secondTranslation.tryRecalculateTranslationIndexes(source);
 
 		expect(secondTranslation.isBruteForce).toBe(false);
 		expect(secondTranslation.startWordIndex).toBe(3);

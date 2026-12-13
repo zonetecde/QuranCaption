@@ -1,5 +1,5 @@
 import { Quran } from '$lib/classes/Quran';
-import { globalState } from '$lib/runes/main.svelte';
+import { corpusRevision } from '$lib/classes/Quran';
 
 const loadingPromises = new Map<number, Promise<void>>();
 
@@ -17,11 +17,7 @@ async function loadSurah(surah: number): Promise<void> {
 	const loadingPromise = Quran.load()
 		.then(() => Quran.getSurah(surah))
 		.then(() => {
-			try {
-				globalState.updateVideoPreviewUI();
-			} catch {
-				// Le préchargement peut être lancé avant l'ouverture d'un projet.
-			}
+			corpusRevision.update((value) => value + 1);
 		})
 		.finally(() => loadingPromises.delete(surah));
 

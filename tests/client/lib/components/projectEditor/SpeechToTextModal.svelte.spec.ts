@@ -388,7 +388,7 @@ test('shows the rearrangement entry only after subtitles exist', async () => {
 	await expect.element(correctionEntry).toHaveClass('bg-accent-primary');
 	await expect.element(entry).toHaveClass('bg-accent-primary');
 	await expect.element(referenceEntry).toHaveClass('bg-accent-primary');
-	globalState.getSubtitlesEditorState.completedAiSteps = {
+	globalState.getSpeechTrack.completedAiSteps = {
 		correction: true,
 		rearrangement: true,
 		references: true

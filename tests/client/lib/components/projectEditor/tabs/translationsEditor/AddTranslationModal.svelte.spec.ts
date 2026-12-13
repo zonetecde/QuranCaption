@@ -1,3 +1,4 @@
+import { translationCatalog } from '$lib/services/translationCatalog.svelte';
 import { page } from '@vitest/browser/context';
 import TranslationsEditor from '$lib/components/projectEditor/tabs/translationsEditor/TranslationsEditor.svelte';
 import Settings from '$lib/classes/Settings.svelte';
@@ -20,12 +21,12 @@ vi.mock('$lib/components/projectEditor/videoPreview/VideoPreview.svelte', async 
 
 vi.mock('$lib/services/QdcTranslationService', { spy: true });
 
-const originalTranslations = globalState.availableTranslations;
+const originalTranslations = translationCatalog.availableTranslations;
 
 afterEach(() => {
 	cleanup();
 	globalState.currentProject = null;
-	globalState.availableTranslations = originalTranslations;
+	translationCatalog.availableTranslations = originalTranslations;
 	ProjectHistoryManager.resetForCurrentProject();
 });
 
@@ -46,7 +47,9 @@ test('uses the catalogue RTL direction when adding a translation and restores it
 		await fetch('/translations/editions.json')
 	).json()) as typeof originalTranslations;
 	const edition = Arabic.translations.find((item) => item.name === 'ara-tafsir-al-saadi')!;
-	globalState.availableTranslations = { Arabic: { ...Arabic, flag: '', translations: [edition] } };
+	translationCatalog.availableTranslations = {
+		Arabic: { ...Arabic, flag: '', translations: [edition] }
+	};
 	const close = vi.fn();
 	const modal = render(AddTranslationModal, { close });
 

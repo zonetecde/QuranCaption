@@ -1,3 +1,5 @@
+import { projectTask } from './providers/projectTask';
+import { timelineMsToSeconds } from '$lib/core/time';
 import { invoke } from '@tauri-apps/api/core';
 import { join } from '@tauri-apps/api/path';
 import { mkdir } from '@tauri-apps/plugin-fs';
@@ -15,11 +17,8 @@ import {
 	type Translation
 } from '$lib/classes';
 import type { VisualMergeMode } from '$lib/classes/Clip.svelte';
-import { globalState } from '$lib/runes/main.svelte';
 import { ProjectService } from '$lib/services/ProjectService';
-import { getProjectSession } from '$lib/editor/projectSession';
-import { get } from 'svelte/store';
-import LL from '$lib/i18n/i18n-svelte';
+import { getProjectSession, projectChanged } from '$lib/editor/projectSession';
 import {
 	createEmptySegmentationContext,
 	getAutoSegmentationAudioClips,
@@ -74,6 +73,7 @@ export type HifzToolSummary = {
 };
 
 export type HifzToolResult =
+	| { status: 'stale' }
 	| {
 			status: 'completed';
 			subtitleCount: number;
@@ -184,13 +184,13 @@ function normalizeStoredAudioClip(value: unknown): AutoSegmentationAudioClip | n
 /**
  * Recupere les clips audio source d'une piste audio Hifz deja generee.
  *
+ * @param {Project} project Projet source.
  * @returns {AutoSegmentationAudioClip[] | null} Clips source tries, sinon null.
  */
-function getHifzSourceAudioClipsFromTrack(): AutoSegmentationAudioClip[] | null {
+function getHifzSourceAudioClipsFromTrack(project: Project): AutoSegmentationAudioClip[] | null {
 	// Seule une piste constituee d'un unique asset Hifz peut porter l'audio source original.
-	const project = globalState.currentProject;
-	const audioTrack = globalState.getAudioTrack;
-	if (!project || !audioTrack || audioTrack.clips.length !== 1) return null;
+	const audioTrack = project.content.timeline.getMediaTrack(TrackType.Audio);
+	if (!audioTrack || audioTrack.clips.length !== 1) return null;
 
 	const clip = audioTrack.clips[0];
 	if (!(clip instanceof AssetClip)) return null;
@@ -909,8 +909,8 @@ function cloneHifzSubtitleClip(
 	if (clonedClip.alignmentMetadata) {
 		clonedClip.alignmentMetadata = {
 			...clonedClip.alignmentMetadata,
-			timeFrom: startMs / 1000,
-			timeTo: endMs / 1000
+			timeFrom: timelineMsToSeconds(startMs),
+			timeTo: timelineMsToSeconds(endMs)
 		};
 	}
 	return clonedClip;
@@ -919,13 +919,13 @@ function cloneHifzSubtitleClip(
 /**
  * Resume l'etat courant du tool Hifz pour la modale.
  *
+ * @param {Project | null} project Source du résumé.
  * @returns {HifzToolSummary} Informations d'audio et de sous-titres disponibles.
  */
-export function getHifzToolSummary(): HifzToolSummary {
-	const project = globalState.currentProject;
+export function getHifzToolSummary(project: Project | null): HifzToolSummary {
 	// Le resume utilise le meme choix d'audio que la generation effective.
 	const sourceAudioClips = getHifzGenerationAudioClips(project);
-	const generatedSourceClips = project ? getHifzSourceAudioClipsFromTrack() : null;
+	const generatedSourceClips = project ? getHifzSourceAudioClipsFromTrack(project) : null;
 	const subtitleClips = project ? getHifzSourceSubtitleClips(project) : [];
 	return {
 		subtitleCount: subtitleClips.length,
@@ -944,6 +944,7 @@ export function getHifzToolSummary(): HifzToolSummary {
 /**
  * Applique la repetition Hifz aux sous-titres et remplace la piste audio courante.
  *
+ * @param {Project} project Projet cible.
  * @param {number} repeatCount Nombre de repetitions par bloc.
  * @param {HifzRepeatTarget} repeatTarget Granularite de repetition.
  * @param {boolean} preserveVisualMerges Indique si les merges visuels valides doivent etre conserves.
@@ -955,6 +956,7 @@ export function getHifzToolSummary(): HifzToolSummary {
  * @returns {Promise<HifzToolResult>} Resultat de generation.
  */
 export async function applyHifzRepetitionToProject(
+	project: Project,
 	repeatCount: number,
 	repeatTarget: HifzRepeatTarget,
 	preserveVisualMerges: boolean = false,
@@ -966,10 +968,8 @@ export async function applyHifzRepetitionToProject(
 ): Promise<HifzToolResult> {
 	try {
 		// Les mutations projet ne commencent qu'apres validation du contexte courant.
-		const project = globalState.currentProject;
-		if (!project) return { status: 'failed', message: 'No active project found.' };
 
-		const audioTrack = project.content.timeline.getTrack(TrackType.Audio);
+		const audioTrack = project.content.timeline.getMediaTrack(TrackType.Audio);
 		const subtitleTrack = project.content.timeline.getRecitationTrack();
 		const sourceClips = getHifzSourceSubtitleClips(project);
 		if (sourceClips.length === 0) {
@@ -1001,7 +1001,7 @@ export async function applyHifzRepetitionToProject(
 
 		// On genere l'audio avant de modifier la timeline pour garder le projet intact en cas d'erreur.
 		const { history } = getProjectSession(project);
-		const valid = history.checkpoint();
+		const valid = projectTask(project);
 		const generatedAudio = await generateHifzAudioAsset(
 			project,
 			repetitionPlan.audioSegments,
@@ -1009,8 +1009,8 @@ export async function applyHifzRepetitionToProject(
 			repeatTarget,
 			silenceBetweenRepetitionsMultiplier
 		);
-		if (project !== globalState.currentProject || !valid()) {
-			return { status: 'failed', message: get(LL).editor.recitationIntro.projectChanged() };
+		if (!valid()) {
+			return { status: 'stale' };
 		}
 		const repeatedClips = repetitionPlan.placements
 			.map((placement) => {
@@ -1036,12 +1036,10 @@ export async function applyHifzRepetitionToProject(
 			audioTrack.clips = [
 				new AssetClip(0, Math.max(0, generatedAudio.durationMs), generatedAudio.asset.id)
 			];
-			globalState.getStylesState.clearSelection();
-			globalState.getSubtitlesEditorState.editSubtitle = null;
 			project.content.segmentationContext = createEmptySegmentationContext();
 			project.detail.updateVideoDetailAttributes(project.content.timeline);
 		});
-		globalState.updateVideoPreviewUI();
+		projectChanged(project, 'replaced');
 
 		return {
 			status: 'completed',

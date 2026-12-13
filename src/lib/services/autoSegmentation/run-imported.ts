@@ -4,7 +4,6 @@ import { enrichSegmentationResponseWithWordTimestamps } from './enrichment';
 import { applySegmentationResponseToProject } from './apply-segmentation';
 import { getAutoSegmentationAudioInfo, getAutoSegmentationAudioClips } from './audio';
 import { normalizeAudioForProject } from './audio-normalize.svelte';
-import { globalState } from '$lib/runes/main.svelte';
 import type { AutoSegmentationOptions, AutoSegmentationResult } from './types';
 import {
 	AutoSegmentationExecutionCoordinator,
@@ -120,8 +119,10 @@ export async function runAutoSegmentationFromImportedJsonForProject(
  * @param {string | unknown} importedPayload Charge JSON brute.
  * @param {Pick<AutoSegmentationOptions, 'fillBySilence' | 'extendBeforeSilence' | 'extendBeforeSilenceMs' | 'subtitleApplicationMode'>} options Options d'application et de post-traitement.
  * @returns {Promise<AutoSegmentationResult | null>} Résultat de l'application.
+ * @param {Project} project Document à segmenter.
  */
 export async function runAutoSegmentationFromImportedJson(
+	project: Project,
 	importedPayload: string | unknown,
 	options: Pick<
 		AutoSegmentationOptions,
@@ -137,11 +138,7 @@ export async function runAutoSegmentationFromImportedJson(
 		return { status: 'failed', message: getAutoSegmentationBusyMessage() };
 	}
 	try {
-		return await runAutoSegmentationFromImportedJsonCore(
-			importedPayload,
-			options,
-			globalState.currentProject
-		);
+		return await runAutoSegmentationFromImportedJsonCore(importedPayload, options, project);
 	} finally {
 		release();
 	}

@@ -1,3 +1,6 @@
+import LL from '$lib/i18n/i18n-svelte';
+import toast from 'svelte-5-french-toast';
+import { get } from 'svelte/store';
 import { isTimedSubtitle } from '$lib/classes/SpeechClip.svelte';
 import {
 	type Clip,
@@ -80,11 +83,24 @@ export async function splitSubtitle(
 		return;
 	const track = globalState.getSubtitleTrack;
 	if (!track.clips.includes(clip)) return;
+	const cursor = globalState.getTimelineState.cursorPosition;
+	if (cursor <= clip.startTime || cursor >= clip.endTime) {
+		toast.error(get(LL).editor.cursorMustBeInsideSubtitle());
+		return;
+	}
 	const success =
 		project.kind === 'speech'
-			? await globalState.getSpeechTrack.splitSubtitle(clip.id, { forceExactCursor, duplicateText })
-			: await globalState.getRecitationTrack.splitSubtitle(clip.id, { forceExactCursor });
-	if (!success || globalState.currentProject !== project) return;
+			? await globalState.getSpeechTrack.splitSubtitle(clip.id, cursor, {
+					forceExactCursor,
+					duplicateText
+				})
+			: await globalState.getRecitationTrack.splitSubtitle(clip.id, cursor, { forceExactCursor });
+	if (globalState.currentProject !== project) return;
+	if (!success) {
+		if (cursor - clip.startTime < 100 || clip.endTime - cursor < 100)
+			toast.error(get(LL).editor.clipsTooShort());
+		return;
+	}
 
 	project.detail.updateVideoDetailAttributes(project.content.timeline);
 	if (clearSelection) globalState.getStylesState.clearSelection();
@@ -112,6 +128,13 @@ export function removeSubtitles(target: number | 'selection'): void {
 		if (target === 'selection') styles.clearSelection();
 		else if (styles.isSelected(target)) styles.removeSelection(target);
 		for (const id of ids) track.removeClip(id, true);
+		const editor = globalState.getSubtitlesEditorState;
+		if (editor.editSubtitle && ids.includes(editor.editSubtitle.id)) {
+			editor.editSubtitle = null;
+			editor.pendingSplitEditNextId = null;
+		} else if (editor.pendingSplitEditNextId != null && ids.includes(editor.pendingSplitEditNextId))
+			editor.pendingSplitEditNextId = null;
+		globalState.updateVideoPreviewUI();
 		project.detail.updateVideoDetailAttributes(project.content.timeline);
 	});
 }
@@ -129,11 +152,18 @@ export function addSubtitlePreset(
 	const project = globalState.currentProject;
 	if (!project || (project.kind === 'speech' && preset !== 'Silence')) return false;
 	const track = globalState.getSubtitleTrack;
+	const end = globalState.getTimelineState.cursorPosition;
 	const added =
 		preset === 'Silence'
-			? track.addSilence(beforeClipId)
-			: globalState.getRecitationTrack.addPredefinedSubtitle(preset);
+			? track.addSilence(end, beforeClipId)
+			: globalState.getRecitationTrack.addPredefinedSubtitle(preset, end);
 	if (added) project.detail.updateVideoDetailAttributes(project.content.timeline);
+	else
+		toast.error(
+			beforeClipId === undefined
+				? get(LL).editor.endTimeMustBeGreater()
+				: get(LL).editor.cannotAddSilenceTooShort()
+		);
 	return added;
 }
 

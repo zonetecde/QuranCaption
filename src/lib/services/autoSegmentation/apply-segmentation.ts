@@ -1,9 +1,22 @@
+import {
+	absoluteAt,
+	durationBetween,
+	relativeMs,
+	relativeTo,
+	shiftWord,
+	timelineMs,
+	timelineMsToSeconds,
+	timelineSeconds,
+	timelineSecondsToMs,
+	toMs,
+	toSeconds,
+	wordTimeMs
+} from '$lib/core/time';
+import { getVerseWordCount, validQuranAlignment } from '$lib/core/quran';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
-import toast from 'svelte-5-french-toast';
 import { Quran } from '$lib/classes/Quran';
 import { PredefinedSubtitleClip, SilenceClip, SubtitleClip, type Translation } from '$lib/classes';
-import { globalState } from '$lib/runes/main.svelte';
 import { VerseRange } from '$lib/classes/VerseRange.svelte';
 import type {
 	ApplySegmentationResponseParams,
@@ -34,7 +47,7 @@ import { ProjectTranslation } from '$lib/classes/ProjectTranslation.svelte';
 import { TrackType } from '$lib/classes/enums';
 import type { SubtitleTrack } from '$lib/classes/Track.svelte';
 import { alignExistingSubtitles } from './align-existing';
-import { getProjectSession } from '$lib/editor/projectSession';
+import { getProjectSession, projectChanged } from '$lib/editor/projectSession';
 import { applyLoadedRiwayah } from './riwayah';
 
 /**
@@ -105,7 +118,7 @@ async function pushSubtitleTemplate(
 	const segmentWords = filterWordsForVerse(getSegmentWords(segment), surah, verseNumber);
 	const wordGroups = splitWordsAtReferenceReset(segmentWords);
 	if (wordGroups.length > 1) {
-		const segmentStartMs = (segment.time_from ?? startMs / 1000) * 1000;
+		const originS = segment.time_from ?? timelineMsToSeconds(startMs);
 		for (const words of wordGroups) {
 			const firstRef = parseVerseRef(words[0].location);
 			const lastRef = parseVerseRef(words[words.length - 1].location);
@@ -118,11 +131,8 @@ async function pushSubtitleTemplate(
 			clipTemplates.push({
 				kind: 'subtitle',
 				segment,
-				originalStartMs: Math.max(startMs, Math.round(segmentStartMs + words[0].start * 1000)),
-				originalEndMs: Math.min(
-					endMs,
-					Math.round(segmentStartMs + words[words.length - 1].end * 1000)
-				),
+				originalStartMs: Math.max(startMs, wordTimeMs(originS, words[0].start)),
+				originalEndMs: Math.min(endMs, wordTimeMs(originS, words[words.length - 1].end)),
 				surah,
 				verseNumber,
 				startIndex: groupStartIndex,
@@ -195,8 +205,8 @@ async function materializeTemplate(
 ): Promise<void> {
 	const alignmentSegment: SegmentationSegment = {
 		...template.segment,
-		time_from: alignmentStartMs / 1000,
-		time_to: alignmentEndMs / 1000
+		time_from: timelineMsToSeconds(alignmentStartMs),
+		time_to: timelineMsToSeconds(alignmentEndMs)
 	};
 
 	if (template.kind === 'predefined') {
@@ -264,15 +274,15 @@ async function materializeTemplate(
 		true,
 		template.confidence
 	);
-	const clipDurationS = (endMs - startMs) / 1000;
-	const sourceStartS = template.segment.time_from ?? alignmentStartMs / 1000;
+	const clipDurationS = toSeconds(durationBetween(timelineMs(startMs), timelineMs(endMs)));
+	const sourceStartS = template.segment.time_from ?? timelineMsToSeconds(alignmentStartMs);
 	// Les mots MFA restent relatifs au segment source, même après découpage par verset.
-	const wordOffsetS = alignmentStartMs / 1000 - sourceStartS;
+	const wordOffset = relativeTo(timelineSeconds(sourceStartS), timelineMs(alignmentStartMs));
 	const clampedWords =
 		template.segmentWords.length > 0
 			? template.segmentWords.map((word, index, arr) => {
-					const localStart = word.start - wordOffsetS;
-					const localEnd = word.end - wordOffsetS;
+					const localStart = shiftWord(word.start, wordOffset);
+					const localEnd = shiftWord(word.end, wordOffset);
 					return {
 						...word,
 						start: index === 0 ? 0 : Math.max(0, Math.min(clipDurationS, localStart)),
@@ -356,7 +366,7 @@ async function processCrossVerseSegment(
 	const forceLowConfidenceFallback = isLocalMultiAligner && !includeWbwTimestamps;
 	const segmentWords = getSegmentWords(segment);
 	const useWbwBoundaries = includeWbwTimestamps && segmentWords.length > 0;
-	const segmentStartMsRaw = (segment.time_from ?? 0) * 1000;
+	const originS = segment.time_from ?? 0;
 
 	const splitDefinitions: Array<{
 		startMs: number;
@@ -366,47 +376,15 @@ async function processCrossVerseSegment(
 		startIndex: number;
 		endIndex: number;
 		wordCount: number;
-		needsReview: boolean;
 	}> = [];
-	let splitNeedsReview = false;
 	let missingWbwBoundaries = false;
 
 	for (let verseNumber = startRef.verse; verseNumber <= endRef.verse; verseNumber += 1) {
-		const verse = await Quran.getVerse(startRef.surah, verseNumber);
-		if (!verse) {
-			console.warn('Verse not found for cross-verse segment:', { segment, verseNumber });
-			continue;
-		}
-
-		const verseWordCount = verse.words.length;
-		if (verseWordCount === 0) {
-			console.error('Verse has no word data in cross-verse segment', { segment, verseNumber });
-			continue;
-		}
-
-		const clampIndex = (value: number) => Math.min(Math.max(value, 0), verseWordCount - 1);
-		let startIndex = 0;
-		let endIndex = verseWordCount - 1;
-		let needsReview = false;
-
-		if (verseNumber === startRef.verse) {
-			const rawStartIndex = startRef.word - 1;
-			startIndex = clampIndex(rawStartIndex);
-			if (rawStartIndex < 0 || rawStartIndex >= verseWordCount) needsReview = true;
-		}
-
-		if (verseNumber === endRef.verse) {
-			const rawEndIndex = endRef.word - 1;
-			endIndex = clampIndex(rawEndIndex);
-			if (rawEndIndex < 0 || rawEndIndex >= verseWordCount) needsReview = true;
-		}
-
-		if (startIndex > endIndex) {
-			needsReview = true;
-			[startIndex, endIndex] = [endIndex, startIndex];
-		}
-
-		splitNeedsReview = splitNeedsReview || needsReview;
+		const startIndex = verseNumber === startRef.verse ? startRef.word - 1 : 0;
+		const endIndex =
+			(verseNumber === endRef.verse
+				? endRef.word
+				: getVerseWordCount(startRef.surah, verseNumber)) - 1;
 		splitDefinitions.push({
 			startMs,
 			endMs,
@@ -414,8 +392,7 @@ async function processCrossVerseSegment(
 			verseNumber,
 			startIndex,
 			endIndex,
-			wordCount: endIndex - startIndex + 1,
-			needsReview
+			wordCount: endIndex - startIndex + 1
 		});
 	}
 
@@ -444,12 +421,11 @@ async function processCrossVerseSegment(
 
 			if (!startWord || !endWord) {
 				missingWbwBoundaries = true;
-				splitNeedsReview = true;
 				break;
 			}
 
-			const computedStartMs = Math.round(segmentStartMsRaw + startWord.word.start * 1000);
-			const computedEndMs = Math.round(segmentStartMsRaw + endWord.word.end * 1000);
+			const computedStartMs = wordTimeMs(originS, startWord.word.start);
+			const computedEndMs = wordTimeMs(originS, endWord.word.end);
 			def.startMs = Math.max(startMs, computedStartMs);
 			def.endMs = Math.max(def.startMs, Math.min(endMs, computedEndMs));
 		}
@@ -497,7 +473,7 @@ async function processCrossVerseSegment(
 				verse,
 				confidence: clipConfidence,
 				isLowConfidence: clipIsLowConfidence,
-				needsReview: splitNeedsReview || def.needsReview,
+				needsReview: missingWbwBoundaries,
 				needsCoverageReview
 			},
 			clipTemplates
@@ -534,9 +510,6 @@ export async function applySegmentationResponseToProject(
 		warningOverride
 	} = params;
 
-	if (response.warning && !headless) {
-		toast(response.warning);
-	}
 	if (response.error) {
 		return { status: 'failed', message: response.error };
 	}
@@ -545,6 +518,13 @@ export async function applySegmentationResponseToProject(
 	if (segments.length === 0) {
 		const message = response.error || 'No segments returned from the segmentation service.';
 		return { status: 'failed', message };
+	}
+
+	// Les coordonnées des autres lectures ont déjà été converties vers Hafs.
+	for (const segment of segments) {
+		if (segment.error || getPredefinedType(segment.ref_from, segment.special_type)) continue;
+		if (!validQuranAlignment(segment.ref_from, segment.ref_to, segment.words ?? []))
+			return { status: 'failed', message: get(LL).editor.segmentationFailed() };
 	}
 
 	// Garde : s'assurer que le re-timing audio (lancé en parallèle) est terminé
@@ -557,7 +537,8 @@ export async function applySegmentationResponseToProject(
 	const subtitleTrack = project.content.timeline.getRecitationTrack();
 	if (params.subtitleApplicationMode === 'align') {
 		return history.track('align existing subtitles', (): AutoSegmentationResult => {
-			if (segmentationSource === 'api' && riwayah) applyLoadedRiwayah(project, riwayah);
+			if ((segmentationSource === 'api' || params.applyReading) && riwayah)
+				applyLoadedRiwayah(project, riwayah);
 			const alignedResult = alignExistingSubtitles({
 				subtitleTrack,
 				segments: [...segments].sort(
@@ -583,9 +564,7 @@ export async function applySegmentationResponseToProject(
 			);
 			const audioTrack = project.content.timeline.getMediaTrack(TrackType.Audio);
 			project.detail.updateVideoDetailAttributesForTracks(audioTrack, subtitleTrack);
-			if (!headless) globalState.updateVideoPreviewUI();
-			project.projectEditorState.subtitlesEditor.initialLowConfidenceCount =
-				alignedResult.lowConfidenceSegments;
+			if (!headless) projectChanged(project, 'clips');
 			project.content.segmentationContext = {
 				audioId: response.audio_id ?? null,
 				source: segmentationSource,
@@ -629,24 +608,9 @@ export async function applySegmentationResponseToProject(
 		(a, b) => (a.time_from ?? 0) - (b.time_from ?? 0)
 	);
 
-	// Cache pour le comptage des mots par verset
-	const verseWordCountCache = new Map<string, number>();
-	const getVerseWordCount = async (surah: number, verse: number): Promise<number | null> => {
-		const key = `${surah}:${verse}`;
-		const cached = verseWordCountCache.get(key);
-		if (cached !== undefined) return cached;
-
-		const verseData = await Quran.getVerse(surah, verse);
-		if (!verseData) return null;
-
-		const count = verseData.words.length;
-		verseWordCountCache.set(key, count);
-		return count;
-	};
-
 	// Détection des gaps de couverture
 	const coverageGapIndices = await detectCoverageGapIndices(orderedSegments, {
-		getVerseWordCount,
+		getVerseWordCount: async (surah, verse) => getVerseWordCount(surah, verse),
 		getVerseCount: (surah) => Quran.getVerseCount(surah),
 		getSurahCount: () => Quran.getSurahs().length
 	});
@@ -663,8 +627,8 @@ export async function applySegmentationResponseToProject(
 			continue;
 		}
 
-		const startMs: number = Math.max(0, Math.round((segment.time_from ?? 0) * 1000));
-		const endMs: number = Math.max(startMs, Math.round((segment.time_to ?? 0) * 1000));
+		const startMs: number = Math.max(0, timelineSecondsToMs(segment.time_from ?? 0));
+		const endMs: number = Math.max(startMs, timelineSecondsToMs(segment.time_to ?? 0));
 		const confidence: number | null = segment.confidence ?? null;
 		const isLowConfidence: boolean = segment.confidence !== undefined && segment.confidence <= 0.75;
 		const needsCoverageReview: boolean =
@@ -699,8 +663,7 @@ export async function applySegmentationResponseToProject(
 		}
 
 		// Segment cross-verse (plusieurs versets dans un même segment)
-		const isCrossVerse = startRef.surah !== endRef.surah || startRef.verse !== endRef.verse;
-		if (isCrossVerse && startRef.surah === endRef.surah && startRef.verse <= endRef.verse) {
+		if (startRef.verse !== endRef.verse) {
 			console.warn('Cross-verse segment detected, splitting into multiple clips', {
 				segment,
 				startRef,
@@ -732,33 +695,6 @@ export async function applySegmentationResponseToProject(
 			continue;
 		}
 
-		const verseWordCount = verse.words.length;
-		if (verseWordCount === 0) {
-			console.error('Verse has no word data, skipping segment', { segment, startRef, endRef });
-			continue;
-		}
-
-		const clampIndex = (value: number) => Math.min(Math.max(value, 0), verseWordCount - 1);
-		const rawStartIndex = startRef.word - 1;
-		const rawEndIndex = endRef.word - 1;
-		let startIndex = clampIndex(rawStartIndex);
-		let endIndex = clampIndex(rawEndIndex);
-		let clipNeedsReview = false;
-
-		if (
-			rawStartIndex < 0 ||
-			rawStartIndex >= verseWordCount ||
-			rawEndIndex < 0 ||
-			rawEndIndex >= verseWordCount
-		) {
-			clipNeedsReview = true;
-		}
-
-		if (startIndex > endIndex) {
-			clipNeedsReview = true;
-			[startIndex, endIndex] = [endIndex, startIndex];
-		}
-
 		await pushSubtitleTemplate(
 			{
 				segment,
@@ -766,12 +702,12 @@ export async function applySegmentationResponseToProject(
 				endMs,
 				surah: startRef.surah,
 				verseNumber: startRef.verse,
-				startIndex,
-				endIndex,
+				startIndex: startRef.word - 1,
+				endIndex: endRef.word - 1,
 				verse,
 				confidence,
 				isLowConfidence,
-				needsReview: clipNeedsReview,
+				needsReview: false,
 				needsCoverageReview
 			},
 			clipTemplates
@@ -789,10 +725,7 @@ export async function applySegmentationResponseToProject(
 
 	// Matérialisation dans un tableau plat (non réactif) — voir materializeTemplate.
 	const builtClips: Array<SubtitleClip | PredefinedSubtitleClip> = [];
-	const translations = new ProjectTranslation();
-	translations.addedTranslationEditions = [
-		...project.content.projectTranslation.addedTranslationEditions
-	];
+	const translations = project.content.projectTranslation.prepareClipTranslations();
 	for (let templateIndex = 0; templateIndex < clipTemplates.length; templateIndex += 1) {
 		if (templateIndex > 0 && templateIndex % UI_YIELD_INTERVAL === 0) await yieldToUi();
 		const template = clipTemplates[templateIndex];
@@ -837,22 +770,25 @@ export async function applySegmentationResponseToProject(
 	finalClips.sort((a, b) => a.startTime - b.startTime);
 	if (appendOffsetMs > 0) {
 		for (const clip of finalClips) {
-			clip.startTime += appendOffsetMs;
-			clip.endTime += appendOffsetMs;
+			const offset = relativeMs(appendOffsetMs);
+			clip.startTime = toMs(absoluteAt(timelineMs(clip.startTime), offset));
+			clip.endTime = toMs(absoluteAt(timelineMs(clip.endTime), offset));
 			if (
 				(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip) &&
 				clip.alignmentMetadata
 			) {
 				// Les mots restent relatifs au clip ; seuls les repères absolus sont décalés.
-				clip.alignmentMetadata.timeFrom += appendOffsetMs / 1000;
-				clip.alignmentMetadata.timeTo += appendOffsetMs / 1000;
+				const meta = clip.alignmentMetadata;
+				meta.timeFrom = toSeconds(absoluteAt(timelineSeconds(meta.timeFrom), offset));
+				meta.timeTo = toSeconds(absoluteAt(timelineSeconds(meta.timeTo), offset));
 			}
 		}
 	}
 	if (!isCurrent()) return { status: 'cancelled' };
 	if (!builtClips.length) return { status: 'failed', message: get(LL).editor.segmentationFailed() };
 	return history.track('apply subtitles', (): AutoSegmentationResult => {
-		if (segmentationSource === 'api' && riwayah) applyLoadedRiwayah(project, riwayah);
+		if ((segmentationSource === 'api' || params.applyReading) && riwayah)
+			applyLoadedRiwayah(project, riwayah);
 		subtitleTrack.clips = [...existingClips, ...finalClips];
 		translations.applyDownloadedVerses(project);
 
@@ -877,10 +813,7 @@ export async function applySegmentationResponseToProject(
 		);
 		const audioTrack = project.content.timeline.getMediaTrack(TrackType.Audio);
 		project.detail.updateVideoDetailAttributesForTracks(audioTrack, subtitleTrack);
-		if (!headless) globalState.updateVideoPreviewUI();
-		project.projectEditorState.subtitlesEditor.initialLowConfidenceCount =
-			(append ? project.projectEditorState.subtitlesEditor.initialLowConfidenceCount : 0) +
-			reviewSegments.value;
+		if (!headless) projectChanged(project, 'clips');
 		project.content.segmentationContext = {
 			audioId: append && existingClips.length > 0 ? null : (response.audio_id ?? null),
 			source: segmentationSource,

@@ -19,7 +19,9 @@
 	} from '$lib/services/QuranTextTagResolver.svelte';
 
 	const currentSurah = $derived(() => {
-		return globalState.getRecitationTrack.getCurrentSurah();
+		return globalState.getRecitationTrack.getCurrentSurah(
+			globalState.getTimelineState.cursorPosition
+		);
 	});
 
 	const fadeDuration = $derived(() => {
@@ -120,7 +122,7 @@
 	 */
 	function formatSurahName(): string {
 		const surah = currentSurah();
-		const range = VerseRange.getExportVerseRange().getRangeForSurah(surah);
+		const range = globalState.exportVerseRange.getRangeForSurah(surah);
 		return resolveQuranTextTags(surahNameSettings().surahNameFormat, {
 			number: surah,
 			surah,
@@ -144,7 +146,7 @@
 			horizontalStyleId: 'surah-name-horizontal-position'
 		}}
 		data-overlay-layer="surah-name"
-		style:z-index={getOverlayLayerZIndex('surah-name')}
+		style:z-index={getOverlayLayerZIndex('surah-name', globalState.overlayOrder)}
 		class="w-[100px] absolute flex flex-col items-center cursor-move select- z-10"
 		data-overlay-max-opacity={surahNameSettings().opacity}
 		style={`transform: translateY(${surahNameSettings().verticalPosition}px) translateX(${surahNameSettings().horizontalPosition}px); opacity: ${timedSurahOpacity()}; `}

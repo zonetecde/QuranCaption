@@ -256,7 +256,14 @@
 
 	<!-- Export Button -->
 	<div class="flex flex-shrink-0 flex-col items-center border-t border-color pt-2">
-		<button class="btn-accent px-6 py-3 font-medium" onclick={Exporter.exportSubtitles}>
+		<button
+			class="btn-accent px-6 py-3 font-medium"
+			onclick={() =>
+				Exporter.exportSubtitles(
+					globalState.currentProject!,
+					globalState.settings!.subtitleExportSettings
+				)}
+		>
 			{$LL.export.exportSubtitlesButton()}
 		</button>
 		<p class="text-thirdly text-xs mt-2 text-center">

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { translationCatalog } from '$lib/services/translationCatalog.svelte';
 	import type { Edition } from '$lib/classes';
 	import type { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 	import {
@@ -6,7 +7,6 @@
 		getInlineStyleFlagsForWordIndex,
 		getTranslationTrimUnits,
 		tokenizeTranslationText,
-		VerseTranslation,
 		type QuranTranslationSegment,
 		type TranslationInlineStyleFlags
 	} from '$lib/classes/Translation.svelte';
@@ -44,7 +44,7 @@
 
 	const copy = $derived($LL.translations);
 	const translationsEditorState = $derived(() => project.projectEditorState.translationsEditor);
-	const translation = $derived(() => subtitle.getTranslation(edition) as VerseTranslation);
+	const translation = $derived(() => subtitle.getTranslation(edition));
 	const direction = $derived(() => (edition.direction === 'rtl' ? 'rtl' : 'ltr'));
 	const rendered = $derived(
 		translatedParts(project.content.projectTranslation, subtitle, edition.name, translation())
@@ -85,7 +85,7 @@
 	 * @returns {void} Efface la traduction locale sans toucher aux autres plages.
 	 */
 	function removeOptionalFreeText(id: string): void {
-		if (translation().partTexts[id]) updateText(id, '');
+		if (translation().textPart(id).text) updateText(id, '');
 		optionalIds = optionalIds.filter((visible) => visible !== id);
 	}
 
@@ -121,8 +121,8 @@
 
 	/** @param {string} id Portion modifiée. @returns {void} Invalide seulement ses plages de mots. */
 	function clearRanges(id: string): void {
-		delete translation().partStyles[id];
-		delete translation().partWbwRanges[id];
+		delete translation().parts[id].inlineStyleRuns;
+		delete translation().parts[id].wbwRanges;
 	}
 
 	/**
@@ -132,7 +132,7 @@
 	 */
 	function updateText(id: string, value: string): void {
 		history.track('edit structured translation', () => {
-			translation().partTexts[id] = value;
+			translation().textPart(id).text = value;
 			clearRanges(id);
 			translation().updateStatus('reviewed', edition, project);
 			globalState.updateVideoPreviewUI();
@@ -395,7 +395,7 @@
 		};
 		history.track('style translation words', () => {
 			toggleSpeechInlineStyles(rendered, start, end, flags, (id, runs) => {
-				translation().partStyles[id] = runs;
+				translation().parts[id].inlineStyleRuns = runs;
 			});
 		});
 		globalState.updateVideoPreviewUI();
@@ -418,9 +418,9 @@
 
 <div class="rounded-xl border border-color bg-accent p-2 sm:p-4 transition-colors">
 	<div class="flex flex-wrap items-center gap-3 border-b border-color pb-3">
-		{#if globalState.getTranslationMetadata(edition.language)?.flag}
+		{#if translationCatalog.getTranslationMetadata(edition.language)?.flag}
 			<img
-				src={globalState.getTranslationMetadata(edition.language)!.flag}
+				src={translationCatalog.getTranslationMetadata(edition.language)!.flag}
 				alt={edition.language}
 				class="h-5 w-5 rounded-sm"
 			/>
@@ -481,7 +481,7 @@
 				{#if anchor.type === 'text'}
 					{@const optional = hasAnchors && !anchor.text.trim()}
 					{@const label = getFreeTextLabel(anchorIndex, subtitle.parts.length - 1)}
-					{#if !optional || translation().partTexts[anchor.id] || optionalIds.includes(anchor.id)}
+					{#if !optional || translation().textPart(anchor.id).text || optionalIds.includes(anchor.id)}
 						<div class="relative">
 							<label class="block">
 								<span
@@ -489,7 +489,7 @@
 									>{label}</span
 								>
 								<textarea
-									value={translation().partTexts[anchor.id] ?? ''}
+									value={translation().textPart(anchor.id).text ?? ''}
 									oninput={(event) => updateText(anchor.id, event.currentTarget.value)}
 									onkeydown={(event) =>
 										handleBlessingShortcut(event, (value) => updateText(anchor.id, value))}
@@ -530,7 +530,7 @@
 							</div>
 						</div>
 						<textarea
-							value={translation().partTexts[anchor.id] ?? ''}
+							value={translation().textPart(anchor.id).text ?? ''}
 							oninput={(event) => updateText(anchor.id, event.currentTarget.value)}
 							onkeydown={(event) =>
 								handleBlessingShortcut(event, (value) => updateText(anchor.id, value))}

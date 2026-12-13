@@ -56,7 +56,7 @@ export function buildStyleData(includedClipIds: Set<number>): VideoStyleFileData
  * @returns {string} Nom de preset par défaut.
  */
 export function getDefaultPresetName(): string {
-	const projectName = ExportFileService.getProjectNameForFile();
+	const projectName = ExportFileService.getProjectNameForFile(globalState.currentProject);
 	return projectName ? `${projectName} style` : 'Video style';
 }
 
@@ -71,7 +71,7 @@ export function getExportFileName(name: string): string {
 		.trim()
 		.replace(/[<>:"/\\|?*]+/g, '-')
 		.replace(/\s+/g, '_');
-	return `exported_styles_${safeName || ExportFileService.getProjectNameForFile()}.json`;
+	return `exported_styles_${safeName || ExportFileService.getProjectNameForFile(globalState.currentProject)}.json`;
 }
 
 /**

@@ -12,9 +12,8 @@ export default class ExportFileService {
 		return value.replace(/[/\\:*?"<>|]/g, '_').trim() || 'export';
 	}
 
-	static getProjectNameForFile(project?: Project | null): string {
-		const projectName =
-			project?.detail.name ?? globalState.currentProject?.detail.name ?? 'project';
+	static getProjectNameForFile(project: Project | null): string {
+		const projectName = project?.detail.name ?? 'project';
 		return this.sanitizeFileName(projectName);
 	}
 

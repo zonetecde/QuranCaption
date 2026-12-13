@@ -121,6 +121,21 @@ describe('importing consecutive aligner JSON files', () => {
 		vi.restoreAllMocks();
 	});
 
+	it.each(['1:200:1', '114:286:1', '1:2:5', '1:1:1'])(
+		'rejects invalid segment end %s without replacing existing subtitles',
+		async (ref_to) => {
+			const original = globalState.getSubtitleTrack.clips[0];
+			const result = await runAutoSegmentationFromImportedJsonForProject(
+				globalState.currentProject!,
+				{
+					segments: [{ ...payload.segments[0], ref_to }]
+				}
+			);
+			expect(result?.status).toBe('failed');
+			expect(globalState.getSubtitleTrack.clips).toEqual([original]);
+		}
+	);
+
 	it('applies a fake local provider without remote enrichment and restores the original on undo', async () => {
 		const project = globalState.currentProject!;
 		const original = globalState.getSubtitleTrack.clips[0];
@@ -207,7 +222,9 @@ describe('importing consecutive aligner JSON files', () => {
 
 	it('supports undo and redo of an append as one import operation', async () => {
 		const before = globalState.getSubtitleTrack.clips[0].toJSON();
-		await runAutoSegmentationFromImportedJson(payload, { subtitleApplicationMode: 'append' });
+		await runAutoSegmentationFromImportedJson(globalState.currentProject!, payload, {
+			subtitleApplicationMode: 'append'
+		});
 		expect(globalState.getSubtitleTrack.clips).toHaveLength(3);
 		expect(ProjectHistoryManager.undo()).toBe(true);
 		expect(globalState.getSubtitleTrack.clips.map((clip) => clip.toJSON())).toEqual([before]);

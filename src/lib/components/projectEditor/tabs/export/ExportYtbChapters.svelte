@@ -286,7 +286,10 @@
 
 	<!-- Export Button -->
 	<div class="flex flex-shrink-0 flex-col items-center border-t border-color pt-2">
-		<button class="btn-accent px-6 py-3 font-medium" onclick={Exporter.exportYtbChapters}>
+		<button
+			class="btn-accent px-6 py-3 font-medium"
+			onclick={() => Exporter.exportYtbChapters(globalState.currentProject!)}
+		>
 			{$LL.export.exportYoutubeChaptersButton()}
 		</button>
 		<p class="text-thirdly text-xs mt-2 text-center">

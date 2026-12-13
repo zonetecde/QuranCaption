@@ -116,7 +116,7 @@ describe('recitation introduction', () => {
 		project.content.projectTranslation.addedTranslationEditions.push(
 			new Edition('key', 'en', 'Author', 'English', 'ltr', '', '', '', '')
 		);
-		await prependRecitationIntro(options);
+		await prependRecitationIntro(globalState.currentProject!, options);
 		expect(project.content.assets).toHaveLength(2);
 		expect(globalState.getAudioTrack.clips.map((c) => [c.startTime, c.endTime])).toEqual([
 			[500, 2500],
@@ -177,7 +177,12 @@ describe('recitation introduction', () => {
 			const timeline = globalState.currentProject!.content.timeline;
 			const audioTrack = globalState.getAudioTrack;
 			const trackCount = timeline.tracks.length;
-			await prependRecitationIntro({ ...options, formulas, paddingStartMs: 0, paddingEndMs: 0 });
+			await prependRecitationIntro(globalState.currentProject!, {
+				...options,
+				formulas,
+				paddingStartMs: 0,
+				paddingEndMs: 0
+			});
 			expect(timeline.tracks).toHaveLength(trackCount);
 			expect(globalState.getAudioTrack).toBe(audioTrack);
 			expect(globalState.getSubtitleTrack.clips.some((clip) => clip instanceof SilenceClip)).toBe(
@@ -208,7 +213,7 @@ describe('recitation introduction', () => {
 			asset.sourceUrl = getIntroAudioUrl('husary', formula);
 			asset.duration = new Duration(1200);
 			globalState.currentProject!.content.assets.push(asset);
-			await prependRecitationIntro({
+			await prependRecitationIntro(globalState.currentProject!, {
 				...options,
 				formulas: [formula],
 				paddingStartMs: 0,
@@ -252,7 +257,7 @@ describe('recitation introduction', () => {
 		styles.overrideKeyframes = { 42: { opacity: [{ time: 400, value: 0.5 }] } };
 		globalState.currentProject!.content.videoStyle.styles = [styles];
 		globalState.getVideoTrack.clips = [new AssetClip(0, 0, 43)];
-		await prependRecitationIntro(options);
+		await prependRecitationIntro(globalState.currentProject!, options);
 		expect(overlay).toMatchObject({ startTime: 6352, endTime: 6552, duration: 200 });
 		expect(range.value).toEqual([{ startTime: 6352, endTime: 6552 }]);
 		expect(appearance.value).toBe(6352);
@@ -276,7 +281,7 @@ describe('recitation introduction', () => {
 					globalState.currentProject = createProject();
 					return 100;
 				});
-			await expect(prependRecitationIntro(options)).rejects.toThrow();
+			await expect(prependRecitationIntro(globalState.currentProject!, options)).rejects.toThrow();
 			expect(JSON.stringify(project.toJSON())).toBe(before);
 			expect(ProjectHistoryManager.undo()).toBe(false);
 		}

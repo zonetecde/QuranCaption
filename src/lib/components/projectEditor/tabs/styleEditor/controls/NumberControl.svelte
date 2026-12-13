@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import type { Style } from '$lib/classes/VideoStyle.svelte';
-	import { beginStyleMutation, commitStyleMutation } from '$lib/services/StyleMutationService';
+	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 	import type { ApplyStyleControlValue, StyleControlValue } from './types';
 
 	let adjusting = false;
@@ -10,14 +10,14 @@
 	function startAdjustment(): void {
 		if (adjusting) return;
 		adjusting = true;
-		beginStyleMutation('adjust style slider');
+		ProjectHistoryManager.begin('adjust style slider');
 	}
 
 	/** Termine une seule transaction, même si Android annule le geste. @returns {void} */
 	function finishAdjustment(): void {
 		if (!adjusting) return;
 		adjusting = false;
-		commitStyleMutation();
+		ProjectHistoryManager.commit();
 	}
 
 	let {

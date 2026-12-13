@@ -1,7 +1,9 @@
 <script lang="ts">
+	import { importAsset } from './importAsset';
 	import { invoke } from '@tauri-apps/api/core';
 	import { listen } from '@tauri-apps/api/event';
 	import { ProjectService } from '$lib/services/ProjectService';
+	import { editorSignal } from '$lib/editor/projectSession';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { SourceType } from '$lib/classes';
 	import Section from '$lib/components/projectEditor/Section.svelte';
@@ -112,9 +114,9 @@
 				preciseCuts: type === 'video' && preciseCuts
 			};
 
-			const downloadPath = await ProjectService.getAssetFolderForProject(
-				globalState.currentProject!.detail.id
-			);
+			const project = globalState.currentProject!;
+			const signal = editorSignal(project);
+			const downloadPath = await ProjectService.getAssetFolderForProject(project.detail.id);
 
 			const result = await invoke<string>('download_from_youtube', {
 				url: sourceUrl,
@@ -125,7 +127,8 @@
 			});
 
 			// Ajoute le fichier téléchargé à la liste des assets du projet
-			globalState.currentProject!.content.addAsset(result, sourceUrl, SourceType.YouTube, {
+			if (signal?.aborted) return;
+			importAsset(project.content, result, sourceUrl, SourceType.YouTube, {
 				youtubeDownloadType: downloadType,
 				youtubeDownloadOptions: options
 			});

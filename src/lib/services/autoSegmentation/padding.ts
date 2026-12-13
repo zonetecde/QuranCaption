@@ -1,3 +1,4 @@
+import { durationMs, toSeconds } from '$lib/core/time';
 import type { SegmentationSegment } from './types';
 
 /**
@@ -19,8 +20,8 @@ export function padSegmentBoundaries(
 	padRightMs: number,
 	audioDurationS?: number
 ): void {
-	const padLeftS = Math.max(0, padLeftMs) / 1000;
-	const padRightS = Math.max(0, padRightMs) / 1000;
+	const padLeftS = toSeconds(durationMs(padLeftMs));
+	const padRightS = toSeconds(durationMs(padRightMs));
 	const timed = segments.filter(
 		(segment) => typeof segment.time_from === 'number' && typeof segment.time_to === 'number'
 	);

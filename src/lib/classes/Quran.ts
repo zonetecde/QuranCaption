@@ -1,4 +1,8 @@
+import { writable } from 'svelte/store';
 import { getVerseCount, getVerseWordCount, validInclusiveRange } from '$lib/core/quran';
+
+// Un chargement peut aboutir sans éditeur, notamment pendant un export.
+export const corpusRevision = writable(0);
 
 type RawWord = { c: string; d: string; e: string; i?: string };
 type RawVerse = { w: RawWord[] };

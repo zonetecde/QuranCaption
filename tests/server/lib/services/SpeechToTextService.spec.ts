@@ -1,3 +1,4 @@
+import { getSpeechTrack } from '$lib/editor/speech';
 import { textPart } from '$lib/core/speechParts';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
@@ -20,7 +21,6 @@ import Settings from '$lib/classes/Settings.svelte';
 import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
 import { globalState } from '$lib/runes/main.svelte';
 import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-import { VerseTranslation } from '$lib/classes/Translation.svelte';
 import { Category, Style, StylesData } from '$lib/classes/VideoStyle.svelte';
 import {
 	buildSpeechSubtitles,
@@ -270,7 +270,7 @@ describe('transcribing timeline audio', () => {
 	});
 
 	test('imports subtitles and gap silences together without using text AI', async () => {
-		project.projectEditorState.subtitlesEditor.completedAiSteps = {
+		getSpeechTrack(project).completedAiSteps = {
 			correction: true,
 			rearrangement: true,
 			references: true
@@ -289,7 +289,7 @@ describe('transcribing timeline audio', () => {
 		expect(track.rawTranscription?.segments.map((segment) => segment.clipId)).toEqual(
 			globalState.getSpeechClips.map((item) => item.id)
 		);
-		expect(project.projectEditorState.subtitlesEditor.completedAiSteps).toEqual({
+		expect(getSpeechTrack(project).completedAiSteps).toEqual({
 			correction: false,
 			rearrangement: false,
 			references: false
@@ -323,11 +323,11 @@ describe('transcribing timeline audio', () => {
 		expect([track.clips[2].startTime, track.clips[2].endTime]).toEqual([11801, 11999]);
 		expect((track.clips[3] as SpeechClip).alignmentMetadata!.words[0].start).toBe(0);
 		expect(ProjectHistoryManager.undo()).toBe(true);
-		expect(globalState.getSubtitlesEditorState.completedAiSteps.correction).toBe(true);
+		expect(globalState.getSpeechTrack.completedAiSteps.correction).toBe(true);
 		expect(globalState.getSpeechTrack.clips).toHaveLength(0);
 		expect(track.rawTranscription).toBeNull();
 		expect(ProjectHistoryManager.redo()).toBe(true);
-		expect(globalState.getSubtitlesEditorState.completedAiSteps.correction).toBe(false);
+		expect(globalState.getSpeechTrack.completedAiSteps.correction).toBe(false);
 		expect(globalState.getSpeechTrack.clips).toHaveLength(4);
 		expect(track.rawTranscription?.segments).toHaveLength(2);
 	});
@@ -601,7 +601,7 @@ describe('transcribing timeline audio', () => {
 		const translation = project.content.projectTranslation.createTranslationForText(
 			overlapping.parts
 		);
-		translation.partTexts[overlapping.parts[0].id] = 'Traduction existante';
+		translation.textPart(overlapping.parts[0].id).text = 'Traduction existante';
 		translation.status = 'reviewed';
 		overlapping.translations.french = translation;
 		track.clips = [outside, overlapping];
@@ -634,9 +634,7 @@ describe('transcribing timeline audio', () => {
 			'Existing subtitle'
 		]);
 		expect(
-			(globalState.getSpeechClips[1].translations.french as VerseTranslation).partTexts[
-				overlapping.parts[0].id
-			]
+			globalState.getSpeechClips[1].translations.french.textPart(overlapping.parts[0].id).text
 		).toBe('Traduction existante');
 		ProjectHistoryManager.redo();
 		expect(globalState.getSpeechClips.map((subtitle) => subtitle.text)).toEqual(['a b', 'c d']);

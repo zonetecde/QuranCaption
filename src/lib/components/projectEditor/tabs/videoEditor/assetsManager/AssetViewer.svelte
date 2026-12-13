@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { projectTask } from '$lib/services/providers/projectTask';
 	import { capabilities, isAndroid } from '$lib/platform/capabilities';
 	import { display } from '$lib/runes/display.svelte';
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
@@ -253,21 +254,26 @@
 	 * @returns {Promise<void>}
 	 */
 	async function removeAsset(): Promise<void> {
+		const project = globalState.currentProject;
+		if (!project) return;
+		const valid = projectTask(project);
+		const target = asset;
 		const result = await ModalManager.deleteConfirmationModal(
 			get(LL).editor.removeAssetConfirm(),
 			asset.sourceType !== SourceType.Local
 		);
-		if (!result.confirmed) return;
+		if (!result.confirmed || !valid()) return;
 
 		if (result.deleteFile) {
 			try {
-				await invoke('delete_file', { path: asset.filePath });
+				await invoke('delete_file', { path: target.filePath });
 			} catch (error) {
 				const errorMessage = error instanceof Error ? error.message : String(error);
 				toast.error(get(LL).editor.failedToDeleteFile({ error: errorMessage }));
 			}
 		}
-		globalState.currentProject?.content.removeAsset(asset);
+		if (valid() && !project.content.removeAsset(target))
+			toast.error(get(LL).editor.assetNotFound());
 	}
 </script>
 

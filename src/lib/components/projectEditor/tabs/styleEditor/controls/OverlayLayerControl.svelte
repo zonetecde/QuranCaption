@@ -24,7 +24,8 @@
 		<NumberControl
 			style={sliderStyle}
 			value={position}
-			onChange={(value) => setOverlayLayerPosition(layerId, Number(value))}
+			onChange={(value) =>
+				setOverlayLayerPosition(globalState.currentProject!.content, layerId, Number(value))}
 		/>
 	</div>
 {/if}

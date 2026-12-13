@@ -96,7 +96,10 @@ describe('Native project rendering', () => {
 				globalState.settings = new Settings();
 				globalState.settings.subtitleExportSettings.includedTarget = { fr: true };
 				globalState.settings.subtitleExportSettings.exportVerseNumbers = { fr: enabled };
-				const request = Exporter.exportSubtitles();
+				const request = Exporter.exportSubtitles(
+					globalState.currentProject!,
+					globalState.settings!.subtitleExportSettings
+				);
 				globalState.currentProject = null;
 				await request;
 				expect(save.mock.calls[0][1]).toContain('Au nom');
@@ -161,7 +164,7 @@ describe('Native project rendering', () => {
 		});
 		vi.spyOn(fs, 'readTextFile').mockImplementation(async (path) => files.get(String(path))!);
 		try {
-			const request = Exporter.exportVideo();
+			const request = Exporter.exportVideo(globalState.currentProject!);
 			project.detail.name = 'Edited';
 			globalState.settings.exportSettings.videoCodec = 'h264';
 			globalState.currentProject = new Project(new ProjectDetail('B', ''));

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { translationCatalog } from '$lib/services/translationCatalog.svelte';
 	import { ProjectService } from '$lib/services/ProjectService';
 	import { withSelectedFile } from '$lib/platform/files';
 	import { slide } from 'svelte/transition';
@@ -10,7 +11,7 @@
 	import { globalState } from '$lib/runes/main.svelte';
 	import { getProjectSession } from '$lib/editor/projectSession';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-	import { normalizeTimelineAudio } from '$lib/services/AudioNormalizationService';
+	import { handleNormalizeAudio } from '$lib/components/projectEditor/timeline/timelineActions';
 	import {
 		matchSrtCuesToClips,
 		parseSrtTranslation
@@ -104,12 +105,12 @@
 				duplicateIndex += 1;
 			}
 
-			const availableLanguages = Object.keys(globalState.availableTranslations);
+			const availableLanguages = Object.keys(translationCatalog.availableTranslations);
 			const language = availableLanguages.includes('English')
 				? 'English'
 				: (availableLanguages[0] ?? 'English');
 			const direction =
-				globalState.availableTranslations[language]?.translations?.[0]?.direction || 'ltr';
+				translationCatalog.availableTranslations[language]?.translations?.[0]?.direction || 'ltr';
 			const edition = new Edition(
 				`srt-${Date.now()}`,
 				editionName,
@@ -376,7 +377,7 @@
 				class="w-full text-start px-4 py-2 text-sm text-secondary transition-colors flex items-center gap-3"
 				onclick={(event) => {
 					event.stopPropagation();
-					runAction(() => void normalizeTimelineAudio());
+					runAction(() => void handleNormalizeAudio());
 				}}
 			>
 				<span class="material-icons text-lg text-accent">equalizer</span>

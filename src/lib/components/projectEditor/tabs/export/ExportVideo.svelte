@@ -437,7 +437,7 @@
 	 */
 	async function startVideoExport(): Promise<void> {
 		if (globalState.getExportState.exportRangeMode !== 'meaning' || selectedRanges.length < 2) {
-			await Exporter.exportVideo();
+			await Exporter.exportVideo(globalState.currentProject!);
 			return;
 		}
 
@@ -986,7 +986,7 @@
 					<div class="flex items-center justify-between border-t border-color pt-3 text-sm">
 						<span class="text-secondary min-w-[150px]">{$LL.export.exportVerseRange()}</span>
 						<span class="text-accent-primary font-medium">
-							{VerseRange.getExportVerseRange().toString()}
+							{globalState.exportVerseRange.toString()}
 						</span>
 					</div>
 				</div>

@@ -5,7 +5,7 @@ import { get } from 'svelte/store';
 import { Project, ProjectContent, ProjectDetail, Timeline } from '$lib/classes';
 import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
-import { VerseTranslation } from '$lib/classes/Translation.svelte';
+import { SpeechTranslation } from '$lib/classes/Translation.svelte';
 import { citationPart } from '$lib/core/speechParts';
 import { getProjectSession } from '$lib/editor/projectSession';
 import LL, { setLocale } from '$lib/i18n/i18n-svelte';
@@ -36,10 +36,9 @@ describe('translation inline style panel', () => {
 		const quote = citationPart('10:30');
 		const run = { startWordIndex: 0, endWordIndex: 0, bold: true, italic: false, underline: false };
 		quote.inlineStyleRuns = [run];
-		const tr = new VerseTranslation('', 'reviewed');
-		tr.isStructuredTranslation = true;
-		tr.partTexts[quote.id] = 'half past ten';
-		tr.partStyles[quote.id] = [run];
+		const tr = new SpeechTranslation([quote], 'reviewed');
+		tr.textPart(quote.id).text = 'half past ten';
+		tr.parts[quote.id].inlineStyleRuns = [run];
 		const clip = new SpeechClip(0, 1000, [quote], { en: tr });
 		track.clips = [clip];
 		const project = new Project(
@@ -54,14 +53,14 @@ describe('translation inline style panel', () => {
 		await component.getByRole('button', { name: get(LL).editor.resetAllSegmentStyles() }).click();
 		const part = clip.parts.find((part) => part.id === quote.id)!;
 		expect(part.inlineStyleRuns).toBeUndefined();
-		expect(tr.partStyles).toEqual({});
+		expect(tr.parts[quote.id].inlineStyleRuns).toBeUndefined();
 		expect(history.undo()).toBe(true);
 		expect(part.inlineStyleRuns).toEqual([run]);
-		expect(tr.partStyles[quote.id]).toEqual([run]);
+		expect(tr.parts[quote.id].inlineStyleRuns).toEqual([run]);
 		expect(history.redo()).toBe(true);
 		expect(part.inlineStyleRuns).toBeUndefined();
-		expect(tr.partStyles).toEqual({});
-		expect(tr.partTexts[quote.id]).toBe('half past ten');
+		expect(tr.parts[quote.id].inlineStyleRuns).toBeUndefined();
+		expect(tr.textPart(quote.id).text).toBe('half past ten');
 	});
 
 	test('clicking either color picker does not toggle its style', async () => {

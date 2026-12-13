@@ -217,7 +217,7 @@ export async function fetchTranslationsFromOtherProjects(
 			target.isBruteForce = source.isBruteForce;
 			target.status = 'fetched';
 			if (source.isBruteForce) {
-				target.tryRecalculateTranslationIndexes(edition, sourceClip.getVerseKey(), fullVerse);
+				target.tryRecalculateTranslationIndexes(fullVerse);
 			}
 			changedIds.add(targetClip.id);
 		}

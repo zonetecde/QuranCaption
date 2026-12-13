@@ -1,5 +1,4 @@
 import { Edition } from '$lib/classes/Edition';
-import type { VerseTranslation } from '$lib/classes/Translation.svelte';
 import { citationPart, quranPart, textPart } from '$lib/core/speechParts';
 import '../../../../../../../src/app.css';
 import { page } from '@vitest/browser/context';
@@ -92,24 +91,29 @@ describe('speech transcript composer', () => {
 			);
 			second.inlineStyleRuns = [style];
 			const source = [before, first, between, second];
-			expect(globalState.getSpeechTrack.addTranscript(source)).toBe(true);
+			expect(
+				globalState.getSpeechTrack.addTranscript(
+					source,
+					globalState.getTimelineState.cursorPosition
+				)
+			).toBe(true);
 			const clip = globalState.getSpeechClips[0];
-			const tr = clip.getTranslation('fr') as VerseTranslation;
-			tr.partTexts[before.id] = 'Avant';
-			tr.partTexts[between.id] = 'puis';
+			const tr = clip.getTranslation('fr');
+			tr.textPart(before.id).text = 'Avant';
+			tr.textPart(between.id).text = 'puis';
 			const trailingSlot = clip.parts.at(-1)!;
-			tr.partTexts[trailingSlot.id] = 'après';
+			tr.textPart(trailingSlot.id).text = 'après';
 			if (mode === 'citation') {
-				tr.partTexts[first.id] = 'Un';
-				tr.partTexts[second.id] = 'Deux';
+				tr.textPart(first.id).text = 'Un';
+				tr.textPart(second.id).text = 'Deux';
 			} else
-				tr.quranSegments[second.id] = {
+				tr.quranPart(second.id).selection = {
 					isBruteForce: true,
 					manualText: 'second only',
 					startUnitIndex: 0,
 					endUnitIndex: 3
 				};
-			tr.partStyles[second.id] = [style];
+			tr.parts[second.id].inlineStyleRuns = [style];
 			await tick();
 			const row = root.querySelector<HTMLButtonElement>('[data-transcript-id]')!;
 			row.click();
@@ -123,11 +127,11 @@ describe('speech transcript composer', () => {
 			expect(clip.parts.filter((part) => part.type !== 'text').map((part) => part.id)).toEqual([
 				second.id
 			]);
-			expect(tr.partTexts[first.id]).toBeUndefined();
+			expect(tr.parts[first.id]).toBeUndefined();
 			expect(clip.parts.find((part) => part.id === second.id)?.inlineStyleRuns).toEqual([style]);
-			expect(tr.partTexts[before.id]).toBe('Avant');
-			expect(tr.partTexts[between.id]).toBe('puis');
-			expect(tr.partStyles[second.id]).toEqual([style]);
+			expect(tr.textPart(before.id).text).toBe('Avant');
+			expect(tr.textPart(between.id).text).toBe('puis');
+			expect(tr.parts[second.id].inlineStyleRuns).toEqual([style]);
 			const translated = mode === 'citation' ? 'Deux' : 'second only';
 			expect(row.textContent).toContain(translated);
 			expect(history.undo()).toBe(true);
@@ -136,17 +140,17 @@ describe('speech transcript composer', () => {
 				first.id,
 				second.id
 			]);
-			if (mode === 'citation') expect(tr.partTexts[first.id]).toBe('Un');
+			if (mode === 'citation') expect(tr.textPart(first.id).text).toBe('Un');
 			expect(history.redo()).toBe(true);
 			await tick();
 			expect(row.textContent).toContain(translated);
-			expect(tr.partStyles[second.id]).toEqual([style]);
+			expect(tr.parts[second.id].inlineStyleRuns).toEqual([style]);
 			if (mode === 'citation') {
 				const quote = root.querySelector<HTMLTextAreaElement>('.transcript-quotation-input')!;
 				quote.value = '';
 				quote.dispatchEvent(new Event('input', { bubbles: true }));
 				await tick();
-				expect(tr.partTexts[second.id]).toBe('Deux');
+				expect(tr.textPart(second.id).text).toBe('Deux');
 				quote.value = 'Two';
 				quote.dispatchEvent(new Event('input', { bubbles: true }));
 				await tick();
@@ -155,7 +159,7 @@ describe('speech transcript composer', () => {
 				await tick();
 				expect(clip.parts.find((part) => part.type === 'citation')?.id).toBe(second.id);
 				expect(clip.parts.at(-1)?.id).toBe(trailingSlot.id);
-				expect(tr.partTexts[trailingSlot.id]).toBe('après');
+				expect(tr.textPart(trailingSlot.id).text).toBe('après');
 				expect(row.textContent).toContain(translated);
 			}
 		}
@@ -165,7 +169,12 @@ describe('speech transcript composer', () => {
 		const { root, history } = await mountComposer(1280);
 		const first = citationPart('Left');
 		const last = citationPart('Right');
-		expect(globalState.getSpeechTrack.addTranscript([first, textPart('one two'), last])).toBe(true);
+		expect(
+			globalState.getSpeechTrack.addTranscript(
+				[first, textPart('one two'), last],
+				globalState.getTimelineState.cursorPosition
+			)
+		).toBe(true);
 		const clip = globalState.getSpeechClips[0];
 		await tick();
 		root.querySelector<HTMLButtonElement>('[data-transcript-id]')!.click();

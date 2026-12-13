@@ -1,23 +1,25 @@
 import { invoke } from '@tauri-apps/api/core';
-import { get } from 'svelte/store';
-import toast from 'svelte-5-french-toast';
 import type { AssetClip } from '$lib/classes/Clip.svelte';
 import { TrackType } from '$lib/classes/enums';
-import LL from '$lib/i18n/i18n-svelte';
-import { globalState } from '$lib/runes/main.svelte';
 import { getProjectSession } from '$lib/editor/projectSession';
 import type { Project } from '$lib/classes/Project';
 
+type Result = 'normalized' | 'empty' | 'cancelled';
 const normalizing = new WeakSet<Project>();
 
 /**
  * Aligne la sonie des clips audibles sur une cible commune sans modifier les fichiers source.
+ * @param {Project} project Document cible.
  * @param {number} [trackId] Piste portant le clip sélectionné, sinon la piste audible.
- * @returns {Promise<void>} Fin de l'analyse et de l'application des gains.
+ * @param {AbortSignal} [signal] Annulation à la fermeture de la vue appelante.
+ * @returns {Promise<Result>} Résultat de la normalisation.
  */
-export async function normalizeTimelineAudio(trackId?: number): Promise<void> {
-	const project = globalState.currentProject;
-	if (!project || normalizing.has(project)) return;
+export async function normalizeTimelineAudio(
+	project: Project,
+	trackId?: number,
+	signal?: AbortSignal
+): Promise<Result> {
+	if (signal?.aborted || normalizing.has(project)) return 'cancelled';
 	const { history } = getProjectSession(project);
 	const current = history.checkpoint();
 	const track = project.content.timeline.getMediaTrack(TrackType.Audio, trackId);
@@ -36,18 +38,15 @@ export async function normalizeTimelineAudio(trackId?: number): Promise<void> {
 				volumePercent: clip.volumePercent
 			};
 		});
-	const tools = get(LL).tools;
 	if (!track || !inputs.some(({ volumePercent }) => volumePercent > 0)) {
-		toast.error(Reflect.get(tools, 'normalizeAudioNoClips')());
-		return;
+		return 'empty';
 	}
 
 	normalizing.add(project);
-	const loadingToast = toast.loading(get(LL).common.loading());
 	try {
 		const measurements: { clip: AssetClip; loudness: number; peak: number }[] = [];
 		for (const { clip, sourcePath, startMs, durationMs, volumePercent } of inputs) {
-			if (globalState.currentProject !== project) return;
+			if (signal?.aborted) return 'cancelled';
 			if (volumePercent === 0) continue;
 			if (!sourcePath) throw new Error(`Missing audio asset for clip ${clip.id}`);
 			const result = await invoke<[number, number] | null>('measure_audio_loudness', {
@@ -57,10 +56,9 @@ export async function normalizeTimelineAudio(trackId?: number): Promise<void> {
 			});
 			if (result) measurements.push({ clip, loudness: result[0], peak: result[1] });
 		}
-		if (globalState.currentProject !== project) return;
+		if (signal?.aborted) return 'cancelled';
 		if (!measurements.length) {
-			toast.error(Reflect.get(tools, 'normalizeAudioNoClips')());
-			return;
+			return 'empty';
 		}
 		if (
 			!current() ||
@@ -93,12 +91,8 @@ export async function normalizeTimelineAudio(trackId?: number): Promise<void> {
 				);
 			}
 		});
-		toast.success(Reflect.get(tools, 'normalizeAudioSuccess')());
-	} catch (error) {
-		console.error('Audio normalization failed:', error);
-		toast.error(Reflect.get(tools, 'normalizeAudioFailed')());
+		return 'normalized';
 	} finally {
-		toast.dismiss(loadingToast);
 		normalizing.delete(project);
 	}
 }

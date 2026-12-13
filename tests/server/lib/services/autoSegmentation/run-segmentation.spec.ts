@@ -128,18 +128,15 @@ describe('runAutoSegmentation exports', () => {
 		else vi.mocked(invoke).mockResolvedValueOnce(status);
 		vi.mocked(invoke).mockResolvedValueOnce({ segments: [] });
 		vi.mocked(applySegmentationResponseToProject).mockResolvedValueOnce({ status: 'cancelled' });
-		await runAutoSegmentationForProject(project, { includeWbwTimestamps: true }, 'api', {
+		const onWarning = vi.fn();
+		await runAutoSegmentationForProject(project, { includeWbwTimestamps: true, onWarning }, 'api', {
 			headless: true
 		});
 		expect(invoke).toHaveBeenNthCalledWith(1, 'hugging_face_account_status');
 		expect(invoke).toHaveBeenNthCalledWith(2, 'segment_quran_audio', expect.any(Object));
-		expect(toast).toHaveBeenCalledTimes(status.warns ? 1 : 0);
-		if (status.warns) {
-			expect(toast).toHaveBeenCalledWith(
-				expect.stringContaining('Regenerate'),
-				expect.objectContaining({ icon: '⚠️' })
-			);
-		}
+		expect(toast).not.toHaveBeenCalled();
+		expect(onWarning).toHaveBeenCalledTimes(status.warns ? 1 : 0);
+		if (status.warns) expect(onWarning).toHaveBeenCalledWith(expect.stringContaining('Regenerate'));
 	});
 
 	it('never requests cloud MFA for missing words in a local response', async () => {

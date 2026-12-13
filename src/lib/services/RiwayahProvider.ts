@@ -1,5 +1,5 @@
 import { getVerseCount, getVerseWordCount, validInclusiveRange } from '$lib/core/quran';
-import { globalState } from '$lib/runes/main.svelte';
+import { corpusRevision } from '$lib/classes/Quran';
 
 export const RIWAYAH_OPTIONS = [
 	'Hafs',
@@ -97,11 +97,7 @@ async function loadRiwayahData(riwayah: NonHafsRiwayah): Promise<void> {
 				mappingResponse.json() as Promise<RiwayahAyahMapping>
 			]);
 			dataCache.set(riwayah, { verses: payload.verses, mapping, wordMappings: new Map() });
-			try {
-				globalState.updateVideoPreviewUI();
-			} catch {
-				// Le préchargement peut aussi être lancé avant l'ouverture d'un projet.
-			}
+			corpusRevision.update((value) => value + 1);
 		})
 		.finally(() => loadingPromises.delete(riwayah));
 

@@ -1,0 +1,27 @@
+import type { Edition } from '$lib/classes/Edition';
+import type { Project } from '$lib/classes/Project';
+import ModalManager from '$lib/components/modals/ModalManager';
+import LL from '$lib/i18n/i18n-svelte';
+import { projectTask } from '$lib/services/providers/projectTask';
+import { get } from 'svelte/store';
+
+/**
+ * @param {Project} project Document affiché à l'ouverture de la confirmation.
+ * @param {Edition} edition Édition sélectionnée.
+ * @param {'reset' | 'remove'} action Commande à confirmer.
+ * @returns {Promise<void>} Fin de la commande si la vue reste valide.
+ */
+export async function confirmTranslationEdit(
+	project: Project,
+	edition: Edition,
+	action: 'reset' | 'remove'
+): Promise<void> {
+	const valid = projectTask(project);
+	const messages = get(LL).translations;
+	const prompt =
+		action === 'reset' ? messages.translationResetConfirm : messages.translationRemoveConfirm;
+	if (!(await ModalManager.confirmModal(prompt({ author: edition.author }))) || !valid()) return;
+	const translations = project.content.projectTranslation;
+	if (action === 'reset') await translations.resetTranslation(project, edition);
+	else translations.removeTranslation(project, edition);
+}

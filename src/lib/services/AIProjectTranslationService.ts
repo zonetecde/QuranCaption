@@ -2,7 +2,7 @@ import { requestSpeech } from './providers/speech';
 import type { RequestOptions } from './providers/request';
 import type { Project } from '$lib/classes/Project';
 import { getSpeechTrack } from '$lib/editor/speech';
-import { getProjectSession } from '$lib/editor/projectSession';
+import { getProjectSession, projectChanged } from '$lib/editor/projectSession';
 import type {
 	AITranslationSettings,
 	IslamicTermTranslationMode
@@ -16,7 +16,7 @@ import {
 	getTranslationTrimUnits,
 	sliceTranslationTrimUnits,
 	type QuranTranslationSegment,
-	type VerseTranslation
+	type SpeechTranslation
 } from '$lib/classes/Translation.svelte';
 import MinimalQuranProvider from '$lib/services/MinimalQuranProvider';
 import {
@@ -96,7 +96,7 @@ type AIProjectTranslationQuranExpectation = {
 
 export type AIProjectTranslationCandidate = {
 	subtitle: SpeechClip;
-	translation: VerseTranslation;
+	translation: SpeechTranslation;
 	anchors: AIProjectTranslationAnchorPayload[];
 	textIds: string[];
 	quranExpectations: AIProjectTranslationQuranExpectation[];
@@ -155,12 +155,12 @@ function getTranslationBatchWordCount(subtitle: SpeechClip): number {
 
 /**
  * Indique si une traduction doit être traitée selon les options choisies.
- * @param {VerseTranslation} translation Traduction existante.
+ * @param {SpeechTranslation} translation Traduction existante.
  * @param {AIProjectTranslationOptions} options Options du workflow.
  * @returns {boolean} `true` lorsque le sous-titre doit être envoyé à l'IA.
  */
 function shouldTranslate(
-	translation: VerseTranslation,
+	translation: SpeechTranslation,
 	options: AIProjectTranslationOptions
 ): boolean {
 	if (translation.status === 'to translate') return true;
@@ -187,7 +187,7 @@ export function getEligibleAIProjectTranslationSubtitles(
 	return speechClips(project)
 		.filter((subtitle) => {
 			if (isCompleteQuranOnlySubtitle(subtitle.parts)) return false;
-			const translation = subtitle.translations[edition.name] as VerseTranslation | undefined;
+			const translation = subtitle.translations[edition.name];
 			return Boolean(translation && shouldTranslate(translation, options));
 		})
 		.sort((left, right) => left.startTime - right.startTime);
@@ -211,7 +211,7 @@ function buildContextItem(
 	previous?: SpeechClip,
 	candidate?: AIProjectTranslationCandidate
 ): AIProjectTranslationInputItem {
-	const translation = subtitle.translations[edition.name] as VerseTranslation | undefined;
+	const translation = subtitle.translations[edition.name];
 	// Les indices compacts n'existent que dans la requête. Chaque réponse retrouve les identités capturées dans le candidat.
 	let slot = 0;
 	let anchorIndex = 0;
@@ -259,13 +259,13 @@ function buildContextItem(
 
 /**
  * Retourne les réglages Quran persistants d'une ancre sans modifier l'état.
- * @param {VerseTranslation} translation Traduction du sous-titre.
+ * @param {SpeechTranslation} translation Traduction du sous-titre.
  * @param {QuranPart} anchor Ancre Quran.
  * @param {number} unitCount Nombre d'unités de la traduction Quran.
  * @returns {QuranTranslationSegment} Réglages normalisés.
  */
 function getQuranSettings(
-	translation: VerseTranslation,
+	translation: SpeechTranslation,
 	anchor: QuranPart,
 	unitCount: number
 ): QuranTranslationSegment {
@@ -276,7 +276,7 @@ function getQuranSettings(
  * Construit le payload d'une ancre Quran ou citation.
  * @param {Project} project Projet de discours.
  * @param {QuranPart | CitationPart} anchor Ancre source.
- * @param {VerseTranslation} translation Traduction existante.
+ * @param {SpeechTranslation} translation Traduction existante.
  * @param {Edition} edition Langue cible.
  * @param {AIProjectTranslationOptions} options Options du workflow.
  * @returns {Promise<{ payload: AIProjectTranslationAnchorPayload; expectation?: AIProjectTranslationQuranExpectation }>} Payload et attente Quran éventuelle.
@@ -284,7 +284,7 @@ function getQuranSettings(
 async function buildAnchorPayload(
 	project: Project,
 	anchor: QuranPart | CitationPart,
-	translation: VerseTranslation,
+	translation: SpeechTranslation,
 	edition: Edition,
 	options: AIProjectTranslationOptions
 ): Promise<{
@@ -381,7 +381,7 @@ async function buildCandidate(
 	edition: Edition,
 	options: AIProjectTranslationOptions
 ): Promise<AIProjectTranslationCandidate> {
-	const translation = subtitle.translations[edition.name] as VerseTranslation;
+	const translation = subtitle.translations[edition.name];
 	const snapshot = JSON.stringify([
 		subtitle.parts,
 		subtitle.startTime,
@@ -750,30 +750,25 @@ export function resolveAIProjectTranslationSuccessContext(
 /**
  * Applique la même projection à l'aperçu et au résultat confirmé. Seules les
  * portions dont les mots changent doivent perdre leurs indices de style ou de calage.
- * @param {VerseTranslation} translation Copie de prévisualisation ou traduction du montage.
+ * @param {SpeechTranslation} translation Copie de prévisualisation ou traduction du montage.
  * @param {AIProjectTranslationSuccess} success Réponse reliée aux identifiants d'origine.
  * @returns {void}
  */
 function updateTranslatedParts(
-	translation: VerseTranslation,
+	translation: SpeechTranslation,
 	success: AIProjectTranslationSuccess
 ): void {
-	translation.isStructuredTranslation = true;
-	translation.isBruteForce = true;
 	for (const [id, text] of Object.entries(success.partTexts)) {
-		if (translation.partTexts[id] === text) continue;
-		translation.partTexts[id] = text;
-		delete translation.partStyles[id];
-		delete translation.partWbwRanges[id];
+		const part = translation.textPart(id);
+		if (part.text === text) continue;
+		part.text = text;
+		delete part.inlineStyleRuns;
+		delete part.wbwRanges;
 	}
 	for (const expectation of success.candidate.quranExpectations) {
 		const { id } = expectation.anchor;
 		if (expectation.resetToFullVerse) {
-			if (translation.quranSegments[id]) {
-				delete translation.quranSegments[id];
-				delete translation.partStyles[id];
-				delete translation.partWbwRanges[id];
-			}
+			if (translation.quranPart(id).selection) translation.parts[id] = { type: 'quran' };
 			continue;
 		}
 		const range = success.quranRanges[id];
@@ -787,8 +782,8 @@ function updateTranslatedParts(
 			settings.endUnitIndex !== range.endUnitIndex ||
 			settings.isBruteForce
 		) {
-			delete translation.partStyles[id];
-			delete translation.partWbwRanges[id];
+			delete translation.parts[id].inlineStyleRuns;
+			delete translation.parts[id].wbwRanges;
 		}
 		Object.assign(settings, range, { isBruteForce: false, manualText: '' });
 	}
@@ -808,20 +803,18 @@ function resetFullVerseQuranTranslations(
 ): void {
 	for (const subtitle of speechClips(project)) {
 		if (excluded.has(subtitle)) continue;
-		const translation = subtitle.translations[edition.name] as VerseTranslation | undefined;
+		const translation = subtitle.translations[edition.name];
 		if (!translation) continue;
 		if (!isCompleteQuranOnlySubtitle(subtitle.parts)) continue;
 		const part = subtitle.parts.find((part) => part.type === 'quran')!;
 		if (
-			!translation.quranSegments[part.id] ||
+			!translation.quranPart(part.id).selection ||
 			!project.content.projectTranslation.versesTranslations[edition.name]?.[
 				referenceKey(part.reference)
 			]
 		)
 			continue;
-		delete translation.quranSegments[part.id];
-		delete translation.partStyles[part.id];
-		delete translation.partWbwRanges[part.id];
+		translation.parts[part.id] = { type: 'quran' };
 		translation.status = 'completed by default';
 	}
 }
@@ -892,14 +885,7 @@ export function applyAIProjectTranslationResults(
 			(clip) => clip.translations[edition.name]?.status === 'to review'
 		);
 		if (pendingReviews.length) {
-			const state = project.projectEditorState.translationsEditor;
-			history.assign(state, 'filters', {
-				'to translate': false,
-				'to review': true,
-				'ai translated': false,
-				reviewed: false
-			});
-			history.assign(state, 'searchQuery', '');
+			projectChanged(project, 'translation-review');
 			edition.showInTranslationsEditor = true;
 		}
 		project.content.projectTranslation.updateProjectPercentage(project, edition);

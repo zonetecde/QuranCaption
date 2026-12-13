@@ -55,14 +55,16 @@
 	 */
 	function formatCustomText(text: string): string {
 		const speech = globalState.currentProject?.kind === 'speech';
-		const currentSurah = speech ? 0 : globalState.getRecitationTrack.getCurrentSurah();
-		const currentSubtitle = globalState.getSubtitleTrack.getCurrentSubtitleToDisplay();
+		const currentSurah = speech
+			? 0
+			: globalState.getRecitationTrack.getCurrentSurah(globalState.getTimelineState.cursorPosition);
+		const currentSubtitle = globalState.getSubtitleTrack.getCurrentSubtitleToDisplay(
+			globalState.getTimelineState.cursorPosition
+		);
 		const currentVerse =
 			currentSubtitle instanceof SubtitleClip ? currentSubtitle.verse : undefined;
 		const range =
-			currentSurah > 0
-				? VerseRange.getExportVerseRange().getRangeForSurah(currentSurah)
-				: undefined;
+			currentSurah > 0 ? globalState.exportVerseRange.getRangeForSurah(currentSurah) : undefined;
 		const surah = Quran.surahs[currentSurah - 1];
 		const reciter = speech
 			? SpeakersManager.getSpeakerObject(globalState.currentProject!.detail.speaker)
@@ -113,7 +115,7 @@
 		horizontalMin: horizontalStyle.valueMin
 	}}
 	data-overlay-layer={`custom:${clipId}`}
-	style:z-index={getOverlayLayerZIndex(`custom:${clipId}`)}
+	style:z-index={getOverlayLayerZIndex(`custom:${clipId}`, globalState.overlayOrder)}
 	class="absolute customtext cursor-move select-none z-10 text-center"
 	data-clip-id={clipId}
 	data-overlay-max-opacity={Number(

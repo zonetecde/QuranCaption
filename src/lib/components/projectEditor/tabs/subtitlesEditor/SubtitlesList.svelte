@@ -85,7 +85,12 @@
 		if (!active) return;
 		const _cursor = getTimelineSettings().cursorPosition;
 		const _clipsLen = allClips().length;
-		const subtitle = untrack(() => globalState.getRecitationTrack.getCurrentSubtitleToDisplay(true));
+		const subtitle = untrack(() =>
+			globalState.getRecitationTrack.getCurrentSubtitleToDisplay(
+				globalState.getTimelineState.cursorPosition,
+				true
+			)
+		);
 		const nextId = subtitle?.id ?? null;
 		if (nextId !== currentSubtitleId) {
 			currentSubtitleId = nextId;

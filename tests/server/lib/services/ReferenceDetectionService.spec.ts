@@ -1,3 +1,4 @@
+import { getSpeechTrack } from '$lib/editor/speech';
 import { citationPart, textPart } from '$lib/core/speechParts';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
@@ -13,7 +14,7 @@ import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
 import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
 import Settings from '$lib/classes/Settings.svelte';
-import { VerseTranslation } from '$lib/classes/Translation.svelte';
+import { SpeechTranslation } from '$lib/classes/Translation.svelte';
 import { globalState } from '$lib/runes/main.svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
@@ -148,8 +149,8 @@ test('annotates reported speech across subtitles without changing words, silence
 	const first = new SpeechClip(1000, 2000, 'Il dit : voici les');
 	const silence = new SilenceClip(2001, 2499);
 	const second = new SpeechClip(2500, 4000, 'paroles citées puis commente.');
-	const firstTranslation = new VerseTranslation('', 'reviewed');
-	firstTranslation.partTexts[first.parts[0].id] = 'He says these words.';
+	const firstTranslation = new SpeechTranslation(first.parts, 'reviewed');
+	firstTranslation.textPart(first.parts[0].id).text = 'He says these words.';
 	first.translations = { english: firstTranslation };
 	track.clips = [first, silence, second];
 	vi.mocked(invoke).mockResolvedValue({ findings: [finding({ from: 4, to: 7 })] });
@@ -171,7 +172,7 @@ test('annotates reported speech across subtitles without changing words, silence
 	expect([first.startTime, first.endTime, second.startTime, second.endTime]).toEqual([
 		1000, 2000, 2500, 4000
 	]);
-	expect(firstTranslation.partTexts[first.parts[0].id]).toBe('He says these words.');
+	expect(firstTranslation.textPart(first.parts[0].id).text).toBe('He says these words.');
 	ProjectHistoryManager.undo();
 	expect((globalState.getSpeechTrack.clips[0] as SpeechClip).text).toBe('Il dit : voici les');
 	ProjectHistoryManager.redo();
@@ -383,11 +384,11 @@ test('does not load Quran data when only ordinary quotations are requested', asy
 			request: expect.objectContaining({ batch: expect.objectContaining({ language: 'fr' }) })
 		})
 	);
-	expect(project.projectEditorState.subtitlesEditor.completedAiSteps.references).toBe(true);
+	expect(getSpeechTrack(project).completedAiSteps.references).toBe(true);
 	ProjectHistoryManager.undo();
-	expect(globalState.getSubtitlesEditorState.completedAiSteps.references).toBe(false);
+	expect(globalState.getSpeechTrack.completedAiSteps.references).toBe(false);
 	ProjectHistoryManager.redo();
-	expect(globalState.getSubtitlesEditorState.completedAiSteps.references).toBe(true);
+	expect(globalState.getSpeechTrack.completedAiSteps.references).toBe(true);
 });
 
 test('provides context on both sides of long batches and supports a quotation crossing the batch boundary', async () => {
@@ -543,9 +544,9 @@ test('preserves the displayed translation when adding Quran anchors to previousl
 	project.content.projectTranslation.versesTranslations.english = {
 		'99:1': 'A complete canonical translation.'
 	};
-	const translation = new VerseTranslation('', 'reviewed');
+	const translation = new SpeechTranslation(clip.parts, 'reviewed');
 	const originalId = clip.parts[0].id;
-	translation.partTexts[originalId] = 'Specific words.';
+	translation.textPart(originalId).text = 'Specific words.';
 	clip.translations.english = translation;
 	vi.mocked(invoke).mockResolvedValue({
 		findings: [
@@ -565,23 +566,24 @@ test('preserves the displayed translation when adding Quran anchors to previousl
 		vi.fn()
 	);
 	applyReferenceAnnotations(project, plan, [0]);
-	expect(translation.quranSegments[originalId]).toMatchObject({
+	expect(translation.quranPart(originalId).selection).toMatchObject({
 		manualText: 'Specific words.',
 		isBruteForce: true
 	});
 	expect(clip.parts.find((part) => part.type === 'quran')?.id).toBe(originalId);
 	ProjectHistoryManager.undo();
-	expect(
-		(globalState.getSpeechClips[0].translations.english as VerseTranslation).partTexts[originalId]
-	).toBe('Specific words.');
+	expect(globalState.getSpeechClips[0].translations.english.textPart(originalId).text).toBe(
+		'Specific words.'
+	);
 });
 
 test('keeps a numeric time as a citation and retains the translations of neighbouring occurrences', async () => {
 	const quote = citationPart('10:30');
 	const incoming = textPart(' 10:30 ');
 	const source = [quote, textPart(' puis '), incoming];
-	const translation = new VerseTranslation('', 'reviewed');
-	translation.partTexts = { [quote.id]: 'first', [incoming.id]: 'second' };
+	const translation = new SpeechTranslation(source, 'reviewed');
+	translation.textPart(quote.id).text = 'first';
+	translation.textPart(incoming.id).text = 'second';
 	const clip = new SpeechClip(0, 2000, source, { test: translation });
 	track.clips = [clip];
 	vi.mocked(invoke).mockResolvedValue({ findings: [finding({ from: 3, to: 3 })] });
@@ -598,7 +600,10 @@ test('keeps a numeric time as a citation and retains the translations of neighbo
 		quote.id,
 		incoming.id
 	]);
-	expect(translation.partTexts).toMatchObject({ [quote.id]: 'first', [incoming.id]: 'second' });
+	expect(translation.parts).toMatchObject({
+		[quote.id]: { text: 'first' },
+		[incoming.id]: { text: 'second' }
+	});
 	expect(ProjectHistoryManager.undo()).toBe(true);
 	expect(globalState.getSpeechClips[0].parts.find((part) => part.id === incoming.id)?.type).toBe(
 		'text'

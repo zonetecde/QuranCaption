@@ -123,7 +123,9 @@
 		const _ = getTimelineSettings().cursorPosition;
 		const _refresh = getTimelineSettings().previewRefreshToken;
 		return untrack(() => {
-			return globalState.getSubtitleTrack.getCurrentSubtitleToDisplay();
+			return globalState.getSubtitleTrack.getCurrentSubtitleToDisplay(
+				globalState.getTimelineState.cursorPosition
+			);
 		});
 	});
 
@@ -146,7 +148,7 @@
 		const _refresh = getTimelineSettings().previewRefreshToken;
 		return untrack(() => {
 			const track = globalState.getSubtitleTrack;
-			const cur = track.getCurrentSubtitleToDisplay();
+			const cur = track.getCurrentSubtitleToDisplay(globalState.getTimelineState.cursorPosition);
 			if (cur) return cur;
 
 			const clips = track.clips;
@@ -245,7 +247,9 @@
 		const _ = getTimelineSettings().cursorPosition;
 		const _refresh = getTimelineSettings().previewRefreshToken;
 		return untrack(() => {
-			return globalState.getCustomClipTrack.getCurrentClips();
+			return globalState.getCustomClipTrack.getCurrentClips(
+				globalState.getTimelineState.cursorPosition
+			);
 		});
 	});
 

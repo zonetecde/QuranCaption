@@ -1,9 +1,11 @@
+import { getOverlayLayerOrder } from '$lib/services/OverlayLayerService';
+import { VerseRange } from '$lib/classes/VerseRange.svelte';
+import { getProjectSession, switchEditor, type ProjectChange } from '$lib/editor/projectSession';
 import type { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 import { getSpeechTrack } from '$lib/editor/speech';
 import { TrackType } from '$lib/classes/enums';
 import type {
 	SubtitleClip,
-	Edition,
 	Project,
 	ProjectDetail,
 	BatchDetail,
@@ -14,14 +16,12 @@ import { currentMenu } from 'svelte-contextmenu/stores';
 import type Exportation from '$lib/classes/Exportation.svelte';
 import type Settings from '$lib/classes/Settings.svelte';
 import { Status } from '$lib/classes/Status';
-import type { TranslationLanguageData } from '$lib/services/QdcTranslationService';
 import type { CustomTextTrack } from '$lib/classes/Track.svelte';
 import type { Style, StyleName } from '$lib/classes/VideoStyle.svelte';
 import type { CustomClip } from '$lib/classes/Clip.svelte';
 import type { ManualWordByWordDraftWord } from '$lib/services/WbwHelper';
 import type { PresetLibraryState } from '$lib/components/projectEditor/tabs/styleEditor/presets/types';
 import type { StockMediaLibraryState } from '$lib/components/projectEditor/tabs/videoEditor/assetsManager/stockMediaTypes';
-import { getChineseMetadataLanguage } from '$lib/services/ChineseTranslationHelper';
 import { AnalyticsService } from '$lib/services/AnalyticsService';
 
 export type QuickTimelineEditorMode = 'translation' | 'wbw' | 'subtitle' | 'wbwTimestamp';
@@ -52,7 +52,26 @@ class GlobalState {
 	currentBatchId: number | null = $state(null);
 
 	// Projet actuellement sélectionné
-	currentProject: Project | null = $state(null);
+	#currentProject: Project | null = $state(null);
+
+	/** @returns {Project | null} Projet affiché dans cette fenêtre. */
+	get currentProject(): Project | null {
+		return this.#currentProject;
+	}
+
+	/** @param {Project | null} project Nouveau document affiché. */
+	set currentProject(project: Project | null) {
+		if (this.#currentProject === project) return;
+		if (this.#currentProject) {
+			if (this.shared.quickTimelineEditor.active) this.closeQuickTimelineEditor();
+			const zoom = this.shared.wbwEdit.previousTimelineZoom;
+			if (zoom !== null) this.getTimelineState.zoom = zoom;
+			this.shared.wbwEdit = emptyWbwEdit();
+			this.shared.translationScrollTargetClipId = null;
+		}
+		switchEditor(this.#currentProject, project, reflectChange);
+		this.#currentProject = project;
+	}
 
 	// Current app page (when no project is open)
 	currentPage: AppPage = $state('home');
@@ -107,15 +126,6 @@ class GlobalState {
 
 	// Contient tout les exports (en cours ou accomplis)
 	exportations: Exportation[] = $state([]);
-
-	// Contient tout les traductions disponibles
-	availableTranslations: Record<string, TranslationLanguageData> = $state({});
-
-	// Contient les traductions QDC disponibles groupees par langue
-	qdcAvailableTranslations: Record<string, TranslationLanguageData> = $state({});
-
-	// Cache pour le téléchargement des traductions
-	caches = $state(new Map<string, string>());
 
 	settings: Settings | undefined = $state(undefined);
 
@@ -173,14 +183,7 @@ class GlobalState {
 			previousPendingSplitEditNextId: null as number | null
 		},
 		translationScrollTargetClipId: null as number | null,
-		wbwEdit: {
-			active: false,
-			clipId: null as number | null,
-			currentWordIndex: 0,
-			draftWords: [] as ManualWordByWordDraftWord[],
-			dragBoundaryIndex: null as number | null,
-			previousTimelineZoom: null as number | null
-		}
+		wbwEdit: emptyWbwEdit()
 	});
 
 	/**
@@ -228,6 +231,20 @@ class GlobalState {
 		return this.currentProject!.content.timeline.getFirstTrack(
 			TrackType.CustomClip
 		)! as CustomTextTrack;
+	}
+
+	/** @returns {string[]} Ordre des calques de l’aperçu affiché. */
+	get overlayOrder(): string[] {
+		return this.currentProject ? getOverlayLayerOrder(this.currentProject.content) : [];
+	}
+
+	/** @returns {VerseRange} Versets inclus dans la sélection d'export affichée. */
+	get exportVerseRange(): VerseRange {
+		return VerseRange.getVerseRangeFromClips(
+			this.getSubtitleClips,
+			this.getExportState.videoStartTime,
+			this.getExportState.videoEndTime || Infinity
+		);
 	}
 
 	get getSubtitleClips(): SubtitleClip[] {
@@ -393,53 +410,61 @@ class GlobalState {
 		this.shared.quickTimelineEditor.previousPendingSplitEditNextId = null;
 	}
 
-	getEditionFromAuthor(author: string): Edition | null {
-		for (const translationsMap of [this.availableTranslations, this.qdcAvailableTranslations]) {
-			for (const lang of Object.keys(translationsMap)) {
-				const edition = translationsMap[lang].translations.find((e) => e.author === author);
-				if (edition) return edition;
-			}
-		}
-		return null;
-	}
-
-	/**
-	 * Récupère les métadonnées de traduction pour une langue donnée.
-	 * @param language La langue pour laquelle récupérer les métadonnées de traduction.
-	 * @returns Les métadonnées de traduction pour la langue spécifiée.
-	 */
-	getTranslationMetadata(language: string): TranslationLanguageData | null {
-		const metadataLanguage = getChineseMetadataLanguage(language);
-		const exactMatch =
-			this.availableTranslations[metadataLanguage] ??
-			this.qdcAvailableTranslations[metadataLanguage];
-		if (exactMatch) return exactMatch;
-
-		const normalizedLanguage = metadataLanguage.trim().toLowerCase();
-		for (const translationsMap of [this.availableTranslations, this.qdcAvailableTranslations]) {
-			for (const [key, value] of Object.entries(translationsMap)) {
-				if (key.trim().toLowerCase() === normalizedLanguage) {
-					return value;
-				}
-			}
-		}
-
-		// Utilise les métadonnées de traduction en anglais comme solution de repli
-		const englishFallback =
-			this.availableTranslations['English'] ?? this.qdcAvailableTranslations['English'];
-		if (englishFallback) return englishFallback;
-
-		for (const translationsMap of [this.availableTranslations, this.qdcAvailableTranslations]) {
-			const firstValue = Object.values(translationsMap)[0];
-			if (firstValue) return firstValue;
-		}
-
-		return null;
-	}
-
 	closeAllMenus() {
 		currentMenu.set(null);
 	}
+}
+
+/**
+ * @param {Project} project Projet affiché.
+ * @param {ProjectChange} change Modification à refléter dans les panneaux ouverts.
+ * @returns {void}
+ */
+function reflectChange(project: Project, change: ProjectChange): void {
+	if (change === 'translation-review') {
+		const { history } = getProjectSession(project);
+		const state = project.projectEditorState.translationsEditor;
+		history.assign(state, 'filters', {
+			'to translate': false,
+			'to review': true,
+			'ai translated': false,
+			reviewed: false
+		});
+		history.assign(state, 'searchQuery', '');
+		return;
+	}
+	if (change !== 'style') {
+		const { subtitlesEditor, stylesEditor } = project.projectEditorState;
+		const clips = project.content.timeline.getSubtitleTrack().clips;
+		const live = new Map(clips.map((clip) => [clip.id, clip] as const));
+		if (change === 'replaced') live.clear();
+		if (subtitlesEditor.editSubtitle)
+			subtitlesEditor.editSubtitle = live.get(subtitlesEditor.editSubtitle.id) ?? null;
+		if (
+			subtitlesEditor.pendingSplitEditNextId != null &&
+			!live.has(subtitlesEditor.pendingSplitEditNextId)
+		)
+			subtitlesEditor.pendingSplitEditNextId = null;
+		stylesEditor.selectedSubtitles = stylesEditor.selectedSubtitles.flatMap((selected) => {
+			const clip = live.get(selected.id);
+			return clip && (clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle')
+				? [clip as typeof selected]
+				: [];
+		});
+	}
+	globalState.updateVideoPreviewUI();
+}
+
+/** @returns {object} Brouillon de saisie propre à l'ouverture du projet. */
+function emptyWbwEdit() {
+	return {
+		active: false,
+		clipId: null as number | null,
+		currentWordIndex: 0,
+		draftWords: [] as ManualWordByWordDraftWord[],
+		dragBoundaryIndex: null as number | null,
+		previousTimelineZoom: null as number | null
+	};
 }
 
 export const globalState = new GlobalState();

@@ -1,3 +1,4 @@
+import { getSpeechTrack } from '$lib/editor/speech';
 import { textPart, citationPart, quranPart } from '$lib/core/speechParts';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
@@ -6,7 +7,7 @@ import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
 import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
 import Settings from '$lib/classes/Settings.svelte';
-import { VerseTranslation } from '$lib/classes/Translation.svelte';
+import { SpeechTranslation } from '$lib/classes/Translation.svelte';
 import { globalState } from '$lib/runes/main.svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
@@ -229,8 +230,8 @@ test('previews changes without mutation and applies only approved subtitles in o
 		timeTo: 3,
 		words: [{ word: 'massage.', start: 0, end: 2 }]
 	};
-	const tr = new VerseTranslation('', 'reviewed');
-	tr.partTexts[first.parts[0].id] = 'Il a lu un message.';
+	const tr = new SpeechTranslation(first.parts, 'reviewed');
+	tr.textPart(first.parts[0].id).text = 'Il a lu un message.';
 	first.translations.english = tr;
 	const second = new SpeechClip(4000, 6000, 'He rote it.');
 	const silence = new SilenceClip(3001, 3999);
@@ -251,7 +252,7 @@ test('previews changes without mutation and applies only approved subtitles in o
 	expect(second.text).toBe('He rote it.');
 	expect(first.alignmentMetadata.words).toEqual([]);
 	expect(first.alignmentMetadata.matchedText).toBe(first.text);
-	expect(tr.partTexts[first.parts[0].id]).toBe('Il a lu un message.');
+	expect(tr.textPart(first.parts[0].id).text).toBe('Il a lu un message.');
 	expect([first.startTime, first.endTime, silence.startTime, silence.endTime]).toEqual([
 		1000, 3000, 3001, 3999
 	]);
@@ -287,11 +288,11 @@ test('routes uncertain corrections to editable warnings and omits unchanged prop
 			)
 		).proposals
 	).toEqual([]);
-	expect(project.projectEditorState.subtitlesEditor.completedAiSteps.correction).toBe(true);
+	expect(getSpeechTrack(project).completedAiSteps.correction).toBe(true);
 	ProjectHistoryManager.undo();
-	expect(globalState.getSubtitlesEditorState.completedAiSteps.correction).toBe(false);
+	expect(globalState.getSpeechTrack.completedAiSteps.correction).toBe(false);
 	ProjectHistoryManager.redo();
-	expect(globalState.getSubtitlesEditorState.completedAiSteps.correction).toBe(true);
+	expect(globalState.getSpeechTrack.completedAiSteps.correction).toBe(true);
 });
 
 test.each(['api', 'manual'])(
@@ -460,8 +461,8 @@ test('preserves an independent manual verification instead of applying an obsole
 
 test('confirms a manual warning correction with word alignment and undo/redo', async () => {
 	const clip = track.clips[0] as SpeechClip;
-	const tr = new VerseTranslation('', 'reviewed');
-	tr.partTexts[clip.parts[0].id] = 'Existing translation';
+	const tr = new SpeechTranslation(clip.parts, 'reviewed');
+	tr.textPart(clip.parts[0].id).text = 'Existing translation';
 	clip.translations.french = tr;
 	clip.alignmentMetadata = {
 		source: 'api',
@@ -491,7 +492,7 @@ test('confirms a manual warning correction with word alignment and undo/redo', a
 	expect(clip.startTime).toBe(1000);
 	expect(clip.endTime).toBe(3000);
 	expect(clip.alignmentMetadata.words[3]).toEqual({ word: 'message.', start: 1.5, end: 2 });
-	expect(tr.partTexts[clip.parts[0].id]).toBe('Existing translation');
+	expect(tr.textPart(clip.parts[0].id).text).toBe('Existing translation');
 	expect(() => correctSubtitleCorrectionWarning(plan, 1, 'He read a message.')).toThrow();
 	ProjectHistoryManager.undo();
 	const restored = globalState.getSpeechTrack.clips[0] as SpeechClip;
@@ -642,8 +643,8 @@ test('keeps annotations, styling and mapped translations protected while supplyi
 		{ startWordIndex: 0, endWordIndex: 0, bold: true, italic: false, underline: false }
 	];
 	const mapped = new SpeechClip(5001, 6000, 'Mapped words');
-	const translation = new VerseTranslation('Mapped translation.', 'reviewed');
-	translation.partWbwRanges[mapped.parts[0].id] = [
+	const translation = new SpeechTranslation(mapped.parts, 'reviewed');
+	translation.parts[mapped.parts[0].id].wbwRanges = [
 		{ arabicWordIndex: 0, startUnitIndex: 0, endUnitIndex: 0 }
 	];
 	mapped.translations.english = translation;
@@ -854,7 +855,7 @@ test.each(['cancel', 'edit', 'switch', 'network'])(
 				vi.fn()
 			)
 		).rejects.toThrow();
-		expect(project.projectEditorState.subtitlesEditor.completedAiSteps.correction).toBe(false);
+		expect(getSpeechTrack(project).completedAiSteps.correction).toBe(false);
 	}
 );
 

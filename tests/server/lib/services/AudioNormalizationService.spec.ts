@@ -56,7 +56,7 @@ afterEach(() => {
 
 it('normalizes source ranges to one attainable level and restores their gains in one undo', async () => {
 	vi.mocked(invoke).mockResolvedValueOnce([-26, -12]).mockResolvedValueOnce([-12, -2]);
-	await normalizeTimelineAudio();
+	await normalizeTimelineAudio(globalState.currentProject!);
 	expect(invoke).toHaveBeenCalledTimes(2);
 	expect(invoke).toHaveBeenNthCalledWith(1, 'measure_audio_loudness', {
 		sourcePath: '/recording.wav',
@@ -80,7 +80,7 @@ it('normalizes source ranges to one attainable level and restores their gains in
 
 it('uses the peak ceiling when it limits the common loudness', async () => {
 	vi.mocked(invoke).mockResolvedValueOnce([-19, 0]).mockResolvedValueOnce([-17, -10]);
-	await normalizeTimelineAudio();
+	await normalizeTimelineAudio(globalState.currentProject!);
 	expect(globalState.getAudioTrack.clips.map((clip) => (clip as AssetClip).volumePercent)).toEqual([
 		89.13, 70.79, 0
 	]);
@@ -97,7 +97,7 @@ it('recognizes media clips even when the constructor identity differs', async ()
 	track.clips = [clip];
 	vi.mocked(invoke).mockResolvedValueOnce([-26, -12]);
 
-	await normalizeTimelineAudio();
+	await normalizeTimelineAudio(globalState.currentProject!);
 
 	expect(invoke).toHaveBeenCalledOnce();
 	expect(clip.volumePercent).toBe(200);
@@ -138,7 +138,7 @@ it('normalizes only the addressed audio track even when it is not first', async 
 	overlay.clips.push(clip);
 	project.content.timeline.addTrack(overlay);
 	vi.mocked(invoke).mockResolvedValueOnce([-26, -12]).mockResolvedValueOnce([-16, -3]);
-	await normalizeTimelineAudio(audio.id);
+	await normalizeTimelineAudio(globalState.currentProject!, audio.id);
 	expect(clip.volumePercent).toBe(100);
 	expect((audio.clips[0] as AssetClip).volumePercent).toBe(200);
 	expect(ProjectHistoryManager.undo()).toBe(true);

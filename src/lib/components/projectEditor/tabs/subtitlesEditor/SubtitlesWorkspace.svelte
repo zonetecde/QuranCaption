@@ -54,7 +54,9 @@
 
 	/** Coupe au curseur et enchaîne l'édition des deux extraits de verset. @returns {Promise<void>} */
 	async function splitSubtitleAtCursor(): Promise<void> {
-		const clip = globalState.getRecitationTrack.getCurrentClip();
+		const clip = globalState.getRecitationTrack.getCurrentClip(
+			globalState.getTimelineState.cursorPosition
+		);
 		await splitSubtitle(clip, { forceExactCursor: true, editParts: clip instanceof SubtitleClip });
 	}
 

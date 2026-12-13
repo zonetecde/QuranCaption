@@ -74,7 +74,9 @@ describe('translations inherited when splitting subtitles', () => {
 				expect(await splitSubtitleClipLocally(clip, 1, project)).not.toBeNull();
 			} else {
 				expect(
-					await track.splitSubtitle(clip.id, { forceExactCursor: mode === 'exact cursor' })
+					await track.splitSubtitle(clip.id, globalState.getTimelineState.cursorPosition, {
+						forceExactCursor: mode === 'exact cursor'
+					})
 				).toBe(true);
 			}
 

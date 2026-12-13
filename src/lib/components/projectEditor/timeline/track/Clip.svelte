@@ -1,4 +1,15 @@
 <script lang="ts">
+	import {
+		durationBetweenMs,
+		durationMs,
+		normalizeTimeMs,
+		relativeTo,
+		sourceAt,
+		sourceMs,
+		timelineMs,
+		toMs,
+		toSeconds
+	} from '$lib/core/time';
 	import { inputHistory } from '../../inputHistory';
 	import { createTimelineDrag, timelineTools } from '../timelineDrag';
 	const drag = createTimelineDrag();
@@ -23,7 +34,7 @@
 	import { WaveformService } from '$lib/services/WaveformService.svelte.js';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-	import { normalizeTimelineAudio } from '$lib/services/AudioNormalizationService';
+	import { handleNormalizeAudio } from '$lib/components/projectEditor/timeline/timelineActions';
 	import {
 		canPasteTimelineAsset,
 		editTimelineAsset,
@@ -61,7 +72,7 @@
 	const isSelectedAsset = $derived(isTimelineClipSelected(track, clip.id));
 
 	let positionLeft = $derived(() => {
-		return timeToPixels(track.getVisualClipStartTime(clipIndex), track.getPixelPerSecond());
+		return timeToPixels(track.getVisualClipStartTime(clipIndex), globalState.getTimelineState.zoom);
 	});
 
 	let asset = $derived.by(() => {
@@ -134,7 +145,7 @@
 			sourceDurationMs: asset.duration.ms,
 			viewportStartMs: thumbnailRangeStartMs,
 			viewportEndMs: thumbnailRangeEndMs,
-			zoom: track.getPixelPerSecond(),
+			zoom: globalState.getTimelineState.zoom,
 			loop: clip.loopUntilAudioEnd
 		});
 		const filePath = asset.filePath;
@@ -193,7 +204,10 @@
 		) {
 			return time;
 		}
-		const thresholdMs = pixelsToTime(VIDEO_CLIP_SNAP_DISTANCE_PX, track.getPixelPerSecond());
+		const thresholdMs = pixelsToTime(
+			VIDEO_CLIP_SNAP_DISTANCE_PX,
+			globalState.getTimelineState.zoom
+		);
 		let snappedTime = time;
 		let closestDistance = thresholdMs + 1;
 		const oppositeTrackType = track.type === TrackType.Video ? TrackType.Audio : TrackType.Video;
@@ -284,9 +298,7 @@
 	 */
 	function moveClip(event: MouseEvent): void {
 		if (clipDragStartX === null) return;
-		const deltaMs = Math.round(
-			pixelsToTime(event.clientX - clipDragStartX, track.getPixelPerSecond())
-		);
+		const deltaMs = pixelsToTime(event.clientX - clipDragStartX, globalState.getTimelineState.zoom);
 		const visualStarts = clipDragVisualStarts;
 		if (visualStarts) {
 			if (deltaMs === 0) return;
@@ -312,7 +324,7 @@
 				? Math.min(nextClip.startTime - 1, nextClip.endTime - clip.duration - 1)
 				: nextClip.startTime - clip.duration - 1
 			: Number.POSITIVE_INFINITY;
-		const rawStart = clipDragOriginalStartTime + deltaMs;
+		const rawStart = normalizeTimeMs(clipDragOriginalStartTime + deltaMs);
 		const snappedStart = getSnappedAssetClipTime(
 			rawStart,
 			[0, clip.duration],
@@ -323,7 +335,7 @@
 		const newStart = Math.max(minimumStart, Math.min(maximumStart, snappedStart));
 
 		clip.startTime = newStart;
-		clip.endTime = newStart + clip.duration;
+		clip.endTime = normalizeTimeMs(newStart + clip.duration);
 	}
 
 	/**
@@ -376,9 +388,7 @@
 	 */
 	function trimLeft(event: MouseEvent): void {
 		if (trimDragStartX === null || !(clip instanceof AssetClip)) return;
-		const deltaMs = Math.round(
-			pixelsToTime(event.clientX - trimDragStartX, track.getPixelPerSecond())
-		);
+		const deltaMs = pixelsToTime(event.clientX - trimDragStartX, globalState.getTimelineState.zoom);
 		const previousClip =
 			track.type === TrackType.Audio
 				? alignedTrimClip && globalState.getVideoTrack.getClipBefore(alignedTrimClip.id)
@@ -394,10 +404,15 @@
 		const sourceStartTime =
 			asset.type === AssetType.Image
 				? 0
-				: trimOriginalSourceStartTime + (newStart - trimOriginalStartTime);
+				: toMs(
+						sourceAt(
+							sourceMs(trimOriginalSourceStartTime),
+							relativeTo(timelineMs(newStart), timelineMs(trimOriginalStartTime))
+						)
+					);
 		for (const trimmedClip of alignedTrimClip ? [clip, alignedTrimClip] : [clip]) {
 			trimmedClip.startTime = newStart;
-			trimmedClip.duration = trimmedClip.endTime - newStart;
+			trimmedClip.duration = durationBetweenMs(newStart, trimmedClip.endTime);
 			trimmedClip.sourceStartTime = sourceStartTime;
 		}
 	}
@@ -409,9 +424,7 @@
 	 */
 	function trimRight(event: MouseEvent): void {
 		if (trimDragStartX === null || !(clip instanceof AssetClip)) return;
-		const deltaMs = Math.round(
-			pixelsToTime(event.clientX - trimDragStartX, track.getPixelPerSecond())
-		);
+		const deltaMs = pixelsToTime(event.clientX - trimDragStartX, globalState.getTimelineState.zoom);
 		const nextClip =
 			track.type === TrackType.Audio
 				? alignedTrimClip && globalState.getVideoTrack.getClipAfter(alignedTrimClip.id)
@@ -429,7 +442,7 @@
 
 		for (const trimmedClip of alignedTrimClip ? [clip, alignedTrimClip] : [clip]) {
 			trimmedClip.endTime = newEnd;
-			trimmedClip.duration = newEnd - trimmedClip.startTime;
+			trimmedClip.duration = durationBetweenMs(trimmedClip.startTime, newEnd);
 		}
 	}
 
@@ -516,7 +529,7 @@
 						progressColor: '#9d99cc',
 						url: file,
 						peaks: [visiblePeaks], // Pass peaks to avoid decoding
-						duration: clipDuration / 1000,
+						duration: toSeconds(durationMs(clipDuration)),
 						height: Math.max(1, container.clientHeight)
 					});
 				} catch (e) {
@@ -581,7 +594,7 @@
 	function splitAssetClipFromContextMenu(): void {
 		if (!(clip instanceof AssetClip)) return;
 
-		const didSplit = track.splitAssetClip(clip.id);
+		const didSplit = track.splitAssetClip(clip.id, globalState.getTimelineState.cursorPosition);
 		if (!didSplit) return;
 
 		globalState.currentProject?.detail.updateVideoDetailAttributes(
@@ -685,7 +698,7 @@
 			: 'border-[var(--timeline-video-clip-border)] bg-[var(--timeline-video-clip-color)]') +
 		(isSelectedVideo() ? ' bg-[var(--video-clip-selection)]!' : '') +
 		(canMove ? ' cursor-move' : '')}
-	style="width: {clip.getWidth()}px; left: {positionLeft()}px;"
+	style="width: {clip.getWidth(globalState.getTimelineState.zoom)}px; left: {positionLeft()}px;"
 	data-timeline-selectable-clip
 	data-active-item={isSelectedAsset || undefined}
 	data-timeline-menu
@@ -706,7 +719,7 @@
 			track.getVisualClipStartTime(clipIndex) +
 			pixelsToTime(
 				e.clientX - e.currentTarget.getBoundingClientRect().left,
-				track.getPixelPerSecond()
+				globalState.getTimelineState.zoom
 			);
 		contextMenu!.show(e);
 	}}
@@ -844,7 +857,7 @@
 		<Item
 			on:click={() => {
 				currentMenu.set(null);
-				void normalizeTimelineAudio(track.id);
+				void handleNormalizeAudio(track.id);
 			}}
 		>
 			<div class="btn-icon">

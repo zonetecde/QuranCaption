@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { corpusRevision } from '$lib/classes/Quran';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { movePlayhead } from '../timeline/timelineActions';
 	import { invoke } from '@tauri-apps/api/core';
@@ -80,6 +81,12 @@
 
 		resizeVideoToFitScreen();
 	});
+	onMount(() =>
+		corpusRevision.subscribe((revision) => {
+			if (revision && globalState.currentProject) globalState.updateVideoPreviewUI();
+		})
+	);
+
 	onMount(() => {
 		resizeVideoToFitScreen(); // Redimensionne initial
 		// Un panneau peut changer de taille sans redimensionner la fenêtre (séparateur tactile).

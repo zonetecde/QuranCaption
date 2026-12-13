@@ -18,7 +18,7 @@ import {
 import { AssetTrack } from '$lib/classes/Track.svelte';
 import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
 import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
-import { VerseTranslation } from '$lib/classes/Translation.svelte';
+import { SpeechTranslation } from '$lib/classes/Translation.svelte';
 import { Category, Style, StylesData } from '$lib/classes/VideoStyle.svelte';
 import Settings from '$lib/classes/Settings.svelte';
 import SpeechToTextModal from '$lib/components/modals/tools/SpeechToTextModal.svelte';
@@ -94,7 +94,7 @@ test.each([false, true])(
 	'applies a validated AI translation only if the source remains current (concurrent edit %s)',
 	async (changed) => {
 		const edition = new Edition('test', 'test', 'English', 'English', 'ltr', 'test', '', '', '');
-		const translation = new VerseTranslation('', 'to translate');
+		const translation = new SpeechTranslation([], 'to translate');
 		const clip = new SpeechClip(0, 3500, 'Bonjour', { test: translation });
 		track.clips.push(clip);
 		project.content.projectTranslation.addedTranslationEditions = [edition];
@@ -117,10 +117,10 @@ test.each([false, true])(
 					)
 				)
 				.toBeVisible();
-			expect(translation.partTexts).toEqual({});
+			expect(translation.textPart(clip.parts[0].id).text).toBe('');
 			expect(ProjectService.save).not.toHaveBeenCalled();
 		} else {
-			await vi.waitFor(() => expect(translation.partTexts[clip.parts[0].id]).toBe('Hello'));
+			await vi.waitFor(() => expect(translation.textPart(clip.parts[0].id).text).toBe('Hello'));
 			expect(ProjectService.save).toHaveBeenCalledWith(project);
 		}
 	}

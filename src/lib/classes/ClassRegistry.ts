@@ -27,7 +27,12 @@ import {
 	TranslationsEditorState,
 	VideoPreviewState
 } from './ProjectEditorState.svelte';
-import { Translation, VerseTranslation, PredefinedSubtitleTranslation } from './Translation.svelte';
+import {
+	Translation,
+	SpeechTranslation,
+	VerseTranslation,
+	PredefinedSubtitleTranslation
+} from './Translation.svelte';
 import { ProjectTranslation } from './ProjectTranslation.svelte';
 import { Duration } from './Duration';
 import { Status } from './Status';
@@ -85,6 +90,7 @@ export function initializeClassRegistry() {
 	// Classes de traduction
 	SerializableBase.registerClass('ProjectTranslation', ProjectTranslation);
 	SerializableBase.registerClass('Translation', Translation);
+	SerializableBase.registerClass('SpeechTranslation', SpeechTranslation);
 	SerializableBase.registerClass('VerseTranslation', VerseTranslation);
 	SerializableBase.registerClass('PredefinedSubtitleTranslation', PredefinedSubtitleTranslation);
 	SerializableBase.registerClass('TranslationsEditorState', TranslationsEditorState);

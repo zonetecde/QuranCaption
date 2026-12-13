@@ -1,4 +1,12 @@
-import { relativeSeconds, timelineMsToSeconds, timelineSecondsToMs, toMs, wordTimeMs } from '$lib/core/time';
+import type { SubtitleExportSettings } from './Settings.svelte';
+import { getProjectSubtitleClips } from '$lib/editor/translationEdits';
+import {
+	relativeSeconds,
+	timelineMsToSeconds,
+	timelineSecondsToMs,
+	toMs,
+	wordTimeMs
+} from '$lib/core/time';
 import { SpeechClip, isTimedSubtitle } from './SpeechClip.svelte';
 import {
 	formatTranscriptReferencesForExport,
@@ -466,11 +474,31 @@ export default class Exporter {
 	/**
 	 * Exporte le projet sous forme de sous-titres
 	 */
-	static async exportSubtitles() {
-		const project = globalState.currentProject!.clone();
+	static async exportSubtitles(source: Project, options: SubtitleExportSettings) {
+		const { fileName, fileContent, settings, count } = await Exporter.generateSubtitles(
+			source,
+			options
+		);
+		await ExportFileService.saveTextFile(fileName, fileContent, 'Subtitles');
+		AnalyticsService.trackSubtitlesExport(
+			settings.format,
+			settings.includedTargets,
+			settings.exportVerseNumbers,
+			count
+		);
+	}
+
+	/**
+	 * Prépare une révision SRT ou VTT sans ouvrir de dialogue ni enregistrer un export.
+	 * @param {Project} source Projet à exporter.
+	 * @param {SubtitleExportSettings} options Format et langues demandées.
+	 * @returns {Promise<object>} Contenu et nom proposé, avec les paramètres effectivement utilisés.
+	 */
+	static async generateSubtitles(source: Project, options: SubtitleExportSettings) {
+		const project = source.clone();
 		const { videoStyle, timeline, projectTranslation } = project.content;
 		const clips = timeline.getSubtitleTrack().clips;
-		const es = { ...globalState.settings!.subtitleExportSettings };
+		const es = { ...options };
 		const projectTargets = new Set([
 			'arabic',
 			...projectTranslation.addedTranslationEditions.map((edition) => edition.name)
@@ -605,17 +633,9 @@ export default class Exporter {
 		const fileName = customFileName
 			? `${customFileName}.${extension}`
 			: `qurancaption_subtitles_${projectName}.${extension}`;
-		await ExportFileService.saveTextFile(fileName, fileContent, 'Subtitles');
-		AnalyticsService.trackSubtitlesExport(
-			settings.format,
-			settings.includedTargets,
-			settings.exportVerseNumbers,
-			subtitles.length
-		);
+		return { fileName, fileContent, settings, count: subtitles.length };
 	}
-	static async exportProjectData(project?: Project | null) {
-		const projectData = project || globalState.currentProject;
-
+	static async exportProjectData(projectData: Project) {
 		if (!projectData) {
 			console.error('No project data available for export.');
 			return;
@@ -632,8 +652,8 @@ export default class Exporter {
 	 * @param {Project | null | undefined} project Projet à exporter.
 	 * @returns {Promise<void>} Promesse résolue lorsque le paquet est enregistré.
 	 */
-	static async exportProjectPackage(project?: Project | null): Promise<void> {
-		const projectData = (project ?? globalState.currentProject)?.clone();
+	static async exportProjectPackage(project: Project): Promise<void> {
+		const projectData = project.clone();
 
 		if (!projectData) {
 			console.error('No project data available for package export.');
@@ -679,7 +699,8 @@ export default class Exporter {
 			.clips.filter(isTimedSubtitle)
 			.map((clip, index) => {
 				const verse = clip instanceof SubtitleClip ? clip : null;
-				const alignmentBaseTimeS = clip.alignmentMetadata?.timeFrom ?? timelineMsToSeconds(clip.startTime);
+				const alignmentBaseTimeS =
+					clip.alignmentMetadata?.timeFrom ?? timelineMsToSeconds(clip.startTime);
 				const speech =
 					clip instanceof SpeechClip
 						? getTranscriptReferenceRenderParts(clip.parts, 'Uthmani', 'Hafs', false)
@@ -774,8 +795,7 @@ export default class Exporter {
 									}
 								];
 							}
-							const translationData =
-								translation && 'text' in translation ? translation : null;
+							const translationData = translation && 'text' in translation ? translation : null;
 
 							return [
 								editionName,
@@ -835,8 +855,7 @@ export default class Exporter {
 	 * Exporte les sous-titres édités et les données de chaque mot.
 	 * @returns {Promise<void>}
 	 */
-	static async exportSubtitlesJson(): Promise<void> {
-		const project = globalState.currentProject;
+	static async exportSubtitlesJson(project: Project): Promise<void> {
 		if (!project) {
 			console.error('No project data available for subtitle JSON export.');
 			return;
@@ -1041,8 +1060,8 @@ export default class Exporter {
 	 * Exporte les chapitres YouTube du projet courant.
 	 * @returns {Promise<void>} Promesse résolue après l'écriture du fichier.
 	 */
-	static async exportYtbChapters(): Promise<void> {
-		const project = globalState.currentProject!.clone();
+	static async exportYtbChapters(source: Project): Promise<void> {
+		const project = source.clone();
 		const state = project.projectEditorState.export;
 		const choice = state.ytbChaptersChoice;
 		const result = await Exporter.generateYouTubeChapters(
@@ -1122,7 +1141,7 @@ export default class Exporter {
 	 * Convertit le temps en millisecondes au format YouTube (MM:SS ou HH:MM:SS)
 	 */
 	private static formatTimeForYouTube(timeMs: number): string {
-		const totalSeconds = Math.floor(timeMs / 1000);
+		const totalSeconds = Math.floor(timelineMsToSeconds(timeMs));
 		const hours = Math.floor(totalSeconds / 3600);
 		const minutes = Math.floor((totalSeconds % 3600) / 60);
 		const seconds = totalSeconds % 60;
@@ -1138,8 +1157,7 @@ export default class Exporter {
 	 * Lance un export PNG des sous-titres sur une copie isolée du projet.
 	 * @returns {Promise<void>} Promesse résolue après l'ouverture de la fenêtre d'export.
 	 */
-	static async exportImages(): Promise<void> {
-		const sourceProject = globalState.currentProject!;
+	static async exportImages(sourceProject: Project): Promise<void> {
 		const project = sourceProject.clone();
 		const preferences = capturePreferences();
 		const exportId = Utilities.randomId().toString();
@@ -1164,16 +1182,22 @@ export default class Exporter {
 	/**
 	 * Exporte le projet sous forme de vidéo.
 	 */
-	static async exportVideo() {
-		const sourceProject = globalState.currentProject!;
+	static async exportVideo(sourceProject: Project) {
 		const project = sourceProject.clone();
 		const options = captureVideoOptions();
-		const videoExtension = globalState.getExportState.exportWithoutBackground
-			? globalState.getExportState.transparentExportFormat === 'webm_vp9_alpha'
+		const videoExtension = project.projectEditorState.export.exportWithoutBackground
+			? project.projectEditorState.export.transparentExportFormat === 'webm_vp9_alpha'
 				? 'webm'
 				: 'mov'
 			: 'mp4';
-		const exportFileName = globalState.generateExportFileName() + '.' + videoExtension;
+		const exportFileName =
+			project.detail.generateExportFileName(
+				project.projectEditorState.export,
+				getProjectSubtitleClips(project),
+				options.fileNameFormat
+			) +
+			'.' +
+			videoExtension;
 		const exportFilePath = await ExportService.constrainFilePathLength(
 			await join(await ExportService.getExportFolder(), exportFileName)
 		);

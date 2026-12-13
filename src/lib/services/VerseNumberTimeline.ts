@@ -1,5 +1,5 @@
 import type { SubtitleClip } from '$lib/classes/Clip.svelte';
-import { globalState } from '$lib/runes/main.svelte';
+import { projectOf } from '$lib/editor/projectSession';
 import { isNonHafsRiwayah, RiwayahProvider } from '$lib/services/RiwayahProvider';
 
 /**
@@ -11,11 +11,11 @@ import { isNonHafsRiwayah, RiwayahProvider } from '$lib/services/RiwayahProvider
 export function getDisplayedVerseNumber(
 	subtitle: SubtitleClip,
 	time?: number,
-	video = globalState.getVideoStyle,
+	video = projectOf(subtitle)?.content.videoStyle,
 	fade?: number
 ): number | string {
 	const riwayah = video
-		.getStylesOfTarget('arabic')
+		?.getStylesOfTarget('arabic')
 		.getEffectiveValue('riwayah', subtitle.id, time, fade);
 	if (isNonHafsRiwayah(riwayah)) {
 		const slice = RiwayahProvider.getVerseSlice(

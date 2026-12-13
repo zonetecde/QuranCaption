@@ -1,5 +1,5 @@
 import type { ProjectKind } from '$lib/classes/Project';
-import { getProjectSession } from '$lib/editor/projectSession';
+import { getProjectSession, projectOf } from '$lib/editor/projectSession';
 import { readProjectFile } from '$lib/core/document';
 import { decodeProject, encodeProject, editorCodec } from '$lib/editor/projectFile';
 import { ProjectStore } from '$lib/core/ProjectStore';
@@ -300,8 +300,8 @@ export class ProjectService {
 	 * @param detail Les détails du projet à sauvegarder
 	 */
 	static async saveDetail(detail: ProjectDetail, updateUpdateAt: boolean = true): Promise<void> {
-		const active = globalState.currentProject;
-		if (active?.detail === detail) return ProjectService.saveAndIndex(active, updateUpdateAt);
+		const owner = projectOf(detail);
+		if (owner?.detail === detail) return ProjectService.saveAndIndex(owner, updateUpdateAt);
 		const project = await this.load(detail.id);
 
 		// Met à jour les détails du projet

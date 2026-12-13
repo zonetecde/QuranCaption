@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { timelineSecondsToMs } from '$lib/core/time';
 	import { onMount } from 'svelte';
 	import 'material-icons/iconfont/material-icons.css';
 	import { get } from 'svelte/store';
@@ -72,12 +73,19 @@
 		errorMessage = '';
 		for (const audio of dialog.querySelectorAll('audio')) audio.pause();
 		try {
-			await prependRecitationIntro({
+			const project = globalState.currentProject!;
+			const paddingStartMs = addPadding ? Math.round(timelineSecondsToMs(paddingStart)) : 0;
+			await prependRecitationIntro(project, {
 				reciterId,
 				formulas: [...formulas],
-				paddingStartMs: addPadding ? Math.round(paddingStart * 1000) : 0,
-				paddingEndMs: addPadding ? Math.round(paddingEnd * 1000) : 0
+				paddingStartMs,
+				paddingEndMs: addPadding ? Math.round(timelineSecondsToMs(paddingEnd)) : 0
 			});
+			if (globalState.currentProject !== project) return;
+			project.projectEditorState.timeline.cursorPosition = paddingStartMs;
+			project.projectEditorState.timeline.movePreviewTo = paddingStartMs;
+			project.projectEditorState.timeline.scrollX = 0;
+			globalState.updateVideoPreviewUI();
 			toast.success(copy.success());
 			dialog.close();
 		} catch (error) {

@@ -1,9 +1,10 @@
+import { projectTask } from '../providers/projectTask';
+import { projectChanged } from '$lib/editor/projectSession';
 import type { Project } from '$lib/classes/Project';
-import { globalState } from '$lib/runes/main.svelte';
 import RiwayahProvider, { isNonHafsRiwayah, type Riwayah } from '$lib/services/RiwayahProvider';
 import { applyStyleMutation } from '$lib/services/StyleMutationService';
 import type { SegmentationResponse, SegmentationRiwayah, SegmentationWordTimestamp } from './types';
-import { compareVerseRefs, parseVerseRef } from './verse-ref';
+import { compareVerseRefs, parseWordLocation } from '$lib/core/quran';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 
@@ -22,7 +23,8 @@ export function normalizeSegmentationRiwayah(value: unknown): SegmentationRiwaya
 		.replace(/[’']/g, '')
 		.replace(/[^a-z]/g, '');
 	if (normalized.includes('warsh')) return 'warsh';
-	if (normalized.includes('qalon') || normalized.includes('qalun')) return 'qalun';
+	if (normalized.includes('qaloon') || normalized.includes('qalon') || normalized.includes('qalun'))
+		return 'qalun';
 	if (
 		normalized.includes('shobah') ||
 		normalized.includes('shubah') ||
@@ -54,7 +56,7 @@ export async function normalizeRiwayahSegmentationResponse(
 	 * @returns {{ locations: string[]; text?: string }} Internal word references and reading text.
 	 */
 	const resolveWord = (reference?: string): { locations: string[]; text?: string } => {
-		const ref = parseVerseRef(reference);
+		const ref = parseWordLocation(reference);
 		if (!ref) return { locations: reference ? [reference] : [] };
 		const mapping = RiwayahProvider.getHafsWordMapping(reading, ref.surah, ref.verse, ref.word);
 		if (!mapping)
@@ -69,9 +71,9 @@ export async function normalizeRiwayahSegmentationResponse(
 			const start = resolveWord(segment.ref_from);
 			const end = resolveWord(segment.ref_to);
 			const words: SegmentationWordTimestamp[] = [];
-			let previousRef: ReturnType<typeof parseVerseRef> = null;
+			let previousRef: ReturnType<typeof parseWordLocation> = null;
 			for (const word of segment.words ?? []) {
-				const ref = parseVerseRef(word.location);
+				const ref = parseWordLocation(word.location);
 				const mapping = resolveWord(word.location);
 				for (const location of mapping.locations) {
 					const previous = words.at(-1);
@@ -106,9 +108,10 @@ export async function applySegmentationRiwayahToProject(
 	project: Project,
 	riwayah: SegmentationRiwayah
 ): Promise<void> {
+	const valid = projectTask(project);
 	const reading = PROJECT_RIWAYAH[riwayah];
 	if (isNonHafsRiwayah(reading)) await RiwayahProvider.prefetch(reading);
-	applyLoadedRiwayah(project, riwayah);
+	if (valid()) applyLoadedRiwayah(project, riwayah);
 }
 
 /**
@@ -133,7 +136,5 @@ export function applyLoadedRiwayah(project: Project, riwayah: SegmentationRiwaya
 			style.value = value;
 		}
 	});
-	if (result.refreshPreview && globalState.currentProject === project) {
-		globalState.updateVideoPreviewUI();
-	}
+	if (result.refreshPreview) projectChanged(project, 'style');
 }

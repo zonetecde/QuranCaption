@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { translationCatalog } from '$lib/services/translationCatalog.svelte';
 	import { tick } from 'svelte';
 	import { touchWordSelection } from '$lib/components/projectEditor/selection/touchWordSelection';
 	import { SubtitleClip, type Edition } from '$lib/classes';
@@ -46,7 +47,9 @@
 			translation() instanceof VerseTranslation &&
 			translationsEditorState().isTranslationWbwMappingMode
 	);
-	const translationMetadata = $derived(() => globalState.getTranslationMetadata(edition.language));
+	const translationMetadata = $derived(() =>
+		translationCatalog.getTranslationMetadata(edition.language)
+	);
 	const translationDirection = $derived(() => (edition.direction === 'rtl' ? 'rtl' : 'ltr'));
 
 	// Variables pour gérer le glisser-déposer
@@ -653,7 +656,11 @@
 					: 'opacity-20 group-hover:opacity-100'}"
 				dir={translationDirection()}
 				role="presentation"
-				use:touchWordSelection={{start: handleMouseDown, extend: handleMouseEnter, finish: handleMouseUp}}
+				use:touchWordSelection={{
+					start: handleMouseDown,
+					extend: handleMouseEnter,
+					finish: handleMouseUp
+				}}
 				onmouseup={handleGlobalMouseUp}
 				transition:slide
 			>
@@ -743,7 +750,9 @@
 					</div>
 					{#each arabicWords() as arabicWord, arabicWordIndex (`${subtitle.id}-wbw-map-${arabicWordIndex}-${arabicWord}`)}
 						<div class="rounded-lg border border-color bg-primary/30 px-3 py-2">
-							<div class="mb-2 flex flex-wrap items-center justify-between gap-3 text-xs text-secondary">
+							<div
+								class="mb-2 flex flex-wrap items-center justify-between gap-3 text-xs text-secondary"
+							>
 								<div class="flex min-w-0 items-center gap-2">
 									<span class="font-semibold text-primary arabic text-base" dir="rtl">
 										{arabicWord}
@@ -813,7 +822,8 @@
 
 <style>
 	@media (width < 64rem), (any-pointer: coarse) {
-		.original-words, .manual-edit {
+		.original-words,
+		.manual-edit {
 			opacity: 1;
 		}
 		.manual-edit {
@@ -823,7 +833,8 @@
 			justify-content: space-between;
 			min-height: 2.5rem;
 		}
-		.translation-word, .reading-text {
+		.translation-word,
+		.reading-text {
 			font-size: calc(1rem * var(--reading-scale, 1));
 			line-height: 1.5;
 			overflow-wrap: anywhere;

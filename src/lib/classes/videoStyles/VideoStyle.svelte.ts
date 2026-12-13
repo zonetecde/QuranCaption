@@ -1,9 +1,8 @@
-import { globalState } from '$lib/runes/main.svelte';
 import { SerializableBase } from '../misc/SerializableBase';
 import ModalManager from '$lib/components/modals/ModalManager';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
-import { getProjectSession } from '$lib/editor/projectSession';
+import { getProjectSession, projectOf, editorSignal } from '$lib/editor/projectSession';
 import { projectTask } from '$lib/services/providers/projectTask';
 import type { Project, ProjectKind } from '../Project';
 import type { Edition } from '../Edition';
@@ -36,8 +35,10 @@ export class VideoStyle extends SerializableBase {
 
 	/** @returns {Project | undefined} Éditeur de cette collection, jamais celui d'un autre projet. */
 	private editorProject(): Project | undefined {
-		const project = globalState.currentProject;
-		return project?.content.videoStyle === this ? project : undefined;
+		const project = projectOf(this);
+		return project && editorSignal(project) && project.content.videoStyle === this
+			? project
+			: undefined;
 	}
 
 	/**
@@ -96,7 +97,7 @@ export class VideoStyle extends SerializableBase {
 		styleId: StyleName,
 		value: Style['value']
 	): void {
-		const project = this.editorProject();
+		const project = projectOf(this);
 		if (!project) return;
 		getProjectSession(project).history.track('set custom text style', () =>
 			VideoStyleCustomClipService.setStyle(project, customTextId, styleId, value)
@@ -118,7 +119,7 @@ export class VideoStyle extends SerializableBase {
 	 * @returns {Promise<void>} Promesse résolue une fois les styles ajoutés ou déjà présents.
 	 */
 	async addStylesForEdition(edition: Pick<Edition, 'name' | 'direction'>) {
-		const project = this.editorProject();
+		const project = projectOf(this);
 		const current = project && projectTask(project);
 		const collections = this.doesTargetStyleExist('arabic-quran')
 			? await this.prepareSpeechStylesForEdition(edition)
@@ -175,7 +176,7 @@ export class VideoStyle extends SerializableBase {
 	 * @returns {Promise<boolean>} `true` lorsque le schéma a été complété.
 	 */
 	async ensureStylesSchemaUpToDate(projectContent?: ProjectContent): Promise<boolean> {
-		const project = this.editorProject();
+		const project = projectOf(this);
 		const content = projectContent ?? project?.content;
 		const current = project && projectTask(project);
 		const schema = await VideoStyleSchemaService.load(!!content);
@@ -197,7 +198,7 @@ export class VideoStyle extends SerializableBase {
 		endTime?: number,
 		initialText?: string
 	): Promise<void> {
-		const project = this.editorProject();
+		const project = projectOf(this);
 		if (project)
 			await VideoStyleCustomClipService.add(project, clipType, startTime, endTime, initialText);
 	}
@@ -226,7 +227,7 @@ export class VideoStyle extends SerializableBase {
 	 * @returns {Style[]} Styles du composite, ou une liste vide.
 	 */
 	getCustomTextCompositeStyles(customTextId: string, projectContent?: ProjectContent): Style[] {
-		const content = projectContent ?? this.editorProject()?.content;
+		const content = projectContent ?? projectOf(this)?.content;
 		return content ? getCustomCompositeStyles(content, customTextId) : [];
 	}
 
@@ -243,7 +244,7 @@ export class VideoStyle extends SerializableBase {
 		return VideoStylePresetSerializer.serialize(
 			this,
 			includedExportClips,
-			projectContent ?? this.editorProject()?.content
+			projectContent ?? projectOf(this)?.content
 		);
 	}
 

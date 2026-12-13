@@ -45,7 +45,11 @@
 			offsetMs = -offsetMs;
 		}
 
-		const success = globalState.getSubtitleTrack.shiftAllClips(offsetMs, fromMs);
+		const success = globalState.getSubtitleTrack.shiftAllClips(offsetMs, fromMs, (reason) => {
+			if (reason === 'noSubtitlesToShift')
+				toast(get(LL).editor.noSubtitlesToShift(), { icon: 'ℹ️' });
+			else toast.error(get(LL).editor[reason]());
+		});
 		if (success) {
 			const scope = fromMs > 0 ? ` (from ${fromMs / 1000}s onward)` : '';
 			toast.success(

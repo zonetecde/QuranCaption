@@ -1,3 +1,4 @@
+import { getProjectSession } from '$lib/editor/projectSession';
 import { ProjectContent } from './ProjectContent.svelte';
 import { ProjectDetail } from './ProjectDetail.svelte';
 import { ProjectEditorState } from './ProjectEditorState.svelte';
@@ -34,6 +35,8 @@ export class Project extends SerializableBase {
 				'ai translated': true,
 				reviewed: true
 			};
+		// L'hydratation rattache la session une fois le graphe reconstitué.
+		if (detail) getProjectSession(this);
 	}
 }
 

@@ -126,7 +126,7 @@ describe('Quran subtitle word boundary resizing', () => {
 		globalState.currentProject = createHistoryTestProject();
 		globalState.currentProject.content.timeline.tracks.push(new AssetTrack(TrackType.Audio));
 		const verse = new Verse(
-			1,
+			7,
 			['one', 'two', 'three', 'four', 'five'].map(
 				(word) => new Word(word, word, `translation-${word}`)
 			)
@@ -136,7 +136,7 @@ describe('Quran subtitle word boundary resizing', () => {
 			1000,
 			2999,
 			1,
-			1,
+			7,
 			0,
 			1,
 			'one two',
@@ -148,7 +148,7 @@ describe('Quran subtitle word boundary resizing', () => {
 			3000,
 			5999,
 			1,
-			1,
+			7,
 			2,
 			4,
 			'three four five',
@@ -160,14 +160,14 @@ describe('Quran subtitle word boundary resizing', () => {
 			clip.alignmentMetadata = {
 				source: 'local',
 				segment: 1,
-				refFrom: `1:1:${clip.startWordIndex + 1}`,
-				refTo: `1:1:${clip.endWordIndex + 1}`,
+				refFrom: `1:7:${clip.startWordIndex + 1}`,
+				refTo: `1:7:${clip.endWordIndex + 1}`,
 				matchedText: clip.text,
 				timeFrom: clip.startTime / 1000,
 				timeTo: clip.endTime / 1000,
 				words: clip.text.split(' ').map((word, index) => ({
 					word,
-					location: `1:1:${clip.startWordIndex + index + 1}`,
+					location: `1:7:${clip.startWordIndex + index + 1}`,
 					start: index,
 					end: index === clip.endWordIndex - clip.startWordIndex ? clip.duration / 1000 : index + 1
 				}))
@@ -205,7 +205,7 @@ describe('Quran subtitle word boundary resizing', () => {
 		const audio = vi.spyOn(segmentationAudio, 'getAutoSegmentationAudioClips');
 		scheduleWbwRealign([left, right], { reason: 'drag' });
 		expect(audio).not.toHaveBeenCalled();
-		expect(getAutoRealignStatus(left.id)).toBe('idle');
+		expect(getAutoRealignStatus(left)).toBe('idle');
 	});
 
 	/** Prépare deux clips éligibles sans lire d'audio sur disque. @returns {void} */
@@ -235,7 +235,7 @@ describe('Quran subtitle word boundary resizing', () => {
 				left.text = 'changed';
 				scheduleWbwRealign([left], { reason: 'text' });
 			});
-			expect(getAutoRealignStatus(left.id)).toBe('computing');
+			expect(getAutoRealignStatus(left)).toBe('computing');
 			if (action === 'reset') ProjectHistoryManager.resetForCurrentProject();
 			else {
 				expect(ProjectHistoryManager.undo()).toBe(true);
@@ -243,7 +243,7 @@ describe('Quran subtitle word boundary resizing', () => {
 			}
 			await vi.advanceTimersByTimeAsync(300);
 			expect(compute).not.toHaveBeenCalled();
-			expect(getAutoRealignStatus(left.id)).toBe('idle');
+			expect(getAutoRealignStatus(left)).toBe('idle');
 			if (action === 'undo') expect(ProjectHistoryManager.redo()).toBe(true);
 		}
 	);
@@ -262,7 +262,7 @@ describe('Quran subtitle word boundary resizing', () => {
 		await vi.advanceTimersByTimeAsync(300);
 		expect(compute).toHaveBeenCalledTimes(1);
 		expect(compute.mock.calls[0][0]).toEqual([left]);
-		expect(getAutoRealignStatus(right.id)).toBe('idle');
+		expect(getAutoRealignStatus(right)).toBe('idle');
 	});
 
 	it('keeps pending clips from another project out of a request with reused ids', async () => {
@@ -278,12 +278,12 @@ describe('Quran subtitle word boundary resizing', () => {
 		ProjectHistoryManager.resetForCurrentProject();
 		const current = globalState.getSubtitleTrack.clips[0] as SubtitleClip;
 		expect(current.id).toBe(left.id);
-		expect(getAutoRealignStatus(current.id)).toBe('idle');
+		expect(getAutoRealignStatus(current)).toBe('idle');
 		scheduleWbwRealign([current], { reason: 'shortcut' });
 		await vi.advanceTimersByTimeAsync(300);
 		expect(compute).toHaveBeenCalledTimes(1);
 		expect(compute.mock.calls[0][0]).toEqual([current]);
-		expect(getAutoRealignStatus(right.id)).toBe('idle');
+		expect(getAutoRealignStatus(right)).toBe('idle');
 	});
 
 	it.each([false, true])(
@@ -298,11 +298,11 @@ describe('Quran subtitle word boundary resizing', () => {
 				.spyOn(segmentationReview, 'computeWbwTimestampsForClipsSliced')
 				.mockReturnValue(calculation);
 			scheduleWbwRealign([left, right], { reason: 'drag' });
-			expect(getAutoRealignStatus(left.id)).toBe('computing');
+			expect(getAutoRealignStatus(left)).toBe('computing');
 			if (running) await vi.advanceTimersByTimeAsync(300);
 			expect(track.createWordBoundaryResize(left.id, 'end')).not.toBeNull();
-			expect(getAutoRealignStatus(left.id)).toBe('idle');
-			expect(getAutoRealignStatus(right.id)).toBe('idle');
+			expect(getAutoRealignStatus(left)).toBe('idle');
+			expect(getAutoRealignStatus(right)).toBe('idle');
 			if (running) {
 				expect(compute.mock.calls[0][1].shouldCommit!(left)).toBe(false);
 				expect(compute.mock.calls[0][1].shouldCommit!(right)).toBe(false);
@@ -328,7 +328,7 @@ describe('Quran subtitle word boundary resizing', () => {
 				'translation-three'
 			]);
 			expect(right.alignmentMetadata?.words[0]).toMatchObject({
-				location: '1:1:4',
+				location: '1:7:4',
 				start: 0,
 				end: 1
 			});
@@ -350,7 +350,7 @@ describe('Quran subtitle word boundary resizing', () => {
 				globalState.currentProject!.content.segmentationContext.alignedSegments[1]
 			).toMatchObject({
 				clipId: right.id,
-				refFrom: '1:1:5',
+				refFrom: '1:7:5',
 				startMs: 5000
 			});
 			ProjectHistoryManager.commit();
@@ -561,7 +561,7 @@ describe('Quran subtitle word boundary resizing', () => {
 		expect(track.createWordBoundaryResize(right.id, 'end')).toBeNull();
 		right.verse = 2;
 		expect(track.createWordBoundaryResize(left.id, 'end')).toBeNull();
-		right.verse = 1;
+		right.verse = 7;
 		right.startWordIndex = 3;
 		expect(track.createWordBoundaryResize(left.id, 'end')).toBeNull();
 		right.startWordIndex = 2;
@@ -592,7 +592,9 @@ describe('Quran subtitle word boundary resizing', () => {
 
 	it('refreshes translations and restores the original manual translation on returning to the original boundary', async () => {
 		left.translations.english = new VerseTranslation('manually trimmed', 'to review');
-		vi.spyOn(globalState.getProjectTranslation, 'getTranslations').mockResolvedValue({
+		const draft = globalState.getProjectTranslation.prepareClipTranslations();
+		vi.spyOn(globalState.getProjectTranslation, 'prepareClipTranslations').mockReturnValue(draft);
+		vi.spyOn(draft, 'getTranslations').mockResolvedValue({
 			english: new VerseTranslation('full verse', 'to review')
 		});
 		const resize = track.createWordBoundaryResize(left.id, 'end')!;
@@ -815,48 +817,74 @@ describe('ProjectHistoryManager', () => {
 		const content = globalState.currentProject!.content;
 		content.projectTranslation.addedTranslationEditions.push({ name: 'english' } as never);
 		expect(content.overlayLayerOrder).toEqual([]);
-		expect(getOverlayLayerZIndex('surah-name')).toBeLessThan(getOverlayLayerZIndex('arabic'));
-		expect(getOverlayLayerZIndex('arabic')).toBeGreaterThan(getOverlayLayerZIndex('surah-name'));
-		expect(getOverlayLayerZIndex('video-frame')).toBeGreaterThan(
-			getOverlayLayerZIndex('verse-number')
+		expect(getOverlayLayerZIndex('surah-name', globalState.overlayOrder)).toBeLessThan(
+			getOverlayLayerZIndex('arabic', globalState.overlayOrder)
 		);
-		expect(getOverlayLayerZIndex('surah-name')).toBeLessThan(getOverlayLayerZIndex('english'));
+		expect(getOverlayLayerZIndex('arabic', globalState.overlayOrder)).toBeGreaterThan(
+			getOverlayLayerZIndex('surah-name', globalState.overlayOrder)
+		);
+		expect(getOverlayLayerZIndex('video-frame', globalState.overlayOrder)).toBeGreaterThan(
+			getOverlayLayerZIndex('verse-number', globalState.overlayOrder)
+		);
+		expect(getOverlayLayerZIndex('surah-name', globalState.overlayOrder)).toBeLessThan(
+			getOverlayLayerZIndex('english', globalState.overlayOrder)
+		);
 		const legacy = globalState.currentProject!.toJSON();
 		delete (legacy.content as Record<string, unknown>).overlayLayerOrder;
 		globalState.currentProject = Project.fromJSON(legacy) as Project;
 		expect(globalState.currentProject.content.overlayLayerOrder).toEqual([]);
 		expect(ensureOverlayLayerOrder(globalState.currentProject.content)).toBe(true);
 		expect(globalState.currentProject.content.overlayLayerOrder).toContain('surah-name');
-		expect(getOverlayLayerZIndex('surah-name')).toBeLessThan(getOverlayLayerZIndex('arabic'));
-		expect(getOverlayLayerZIndex('arabic')).toBeGreaterThan(getOverlayLayerZIndex('surah-name'));
+		expect(getOverlayLayerZIndex('surah-name', globalState.overlayOrder)).toBeLessThan(
+			getOverlayLayerZIndex('arabic', globalState.overlayOrder)
+		);
+		expect(getOverlayLayerZIndex('arabic', globalState.overlayOrder)).toBeGreaterThan(
+			getOverlayLayerZIndex('surah-name', globalState.overlayOrder)
+		);
 	});
 
 	it('preserves explicit layer changes and restores the default order with undo and redo', () => {
 		for (let attempt = 0; attempt < 5; attempt++) {
-			moveOverlayLayer('surah-name', -1, ['surah-name', 'arabic']);
+			moveOverlayLayer(globalState.currentProject!.content, 'surah-name', -1, [
+				'surah-name',
+				'arabic'
+			]);
 		}
 		expect(globalState.currentProject!.content.overlayLayerOrder).toEqual([]);
 		expect(ProjectHistoryManager.undo()).toBe(false);
-		moveOverlayLayer('surah-name', 1, ['surah-name', 'arabic']);
-		expect(getOverlayLayerZIndex('surah-name')).toBeGreaterThan(getOverlayLayerZIndex('arabic'));
+		moveOverlayLayer(globalState.currentProject!.content, 'surah-name', 1, [
+			'surah-name',
+			'arabic'
+		]);
+		expect(getOverlayLayerZIndex('surah-name', globalState.overlayOrder)).toBeGreaterThan(
+			getOverlayLayerZIndex('arabic', globalState.overlayOrder)
+		);
 		expect(
 			(Project.fromJSON(globalState.currentProject!.toJSON()) as Project).content.overlayLayerOrder
 		).toEqual(globalState.currentProject!.content.overlayLayerOrder);
 		expect(ProjectHistoryManager.undo()).toBe(true);
 		expect(globalState.currentProject!.content.overlayLayerOrder).toEqual([]);
-		expect(getOverlayLayerZIndex('surah-name')).toBeLessThan(getOverlayLayerZIndex('arabic'));
-		expect(getOverlayLayerZIndex('arabic')).toBeGreaterThan(getOverlayLayerZIndex('surah-name'));
+		expect(getOverlayLayerZIndex('surah-name', globalState.overlayOrder)).toBeLessThan(
+			getOverlayLayerZIndex('arabic', globalState.overlayOrder)
+		);
+		expect(getOverlayLayerZIndex('arabic', globalState.overlayOrder)).toBeGreaterThan(
+			getOverlayLayerZIndex('surah-name', globalState.overlayOrder)
+		);
 		expect(ProjectHistoryManager.redo()).toBe(true);
-		expect(getOverlayLayerZIndex('surah-name')).toBeGreaterThan(getOverlayLayerZIndex('arabic'));
+		expect(getOverlayLayerZIndex('surah-name', globalState.overlayOrder)).toBeGreaterThan(
+			getOverlayLayerZIndex('arabic', globalState.overlayOrder)
+		);
 	});
 
 	it('moves past hidden layers, ignores bounds, and adds new layers without retaining deleted IDs', () => {
 		const content = globalState.currentProject!.content;
 		const original = getOverlayLayerOrder(content);
-		moveOverlayLayer('arabic', -1, ['arabic', 'verse-number']);
+		moveOverlayLayer(globalState.currentProject!.content, 'arabic', -1, ['arabic', 'verse-number']);
 		expect(content.overlayLayerOrder).toEqual([]);
-		moveOverlayLayer('arabic', 1, ['arabic', 'verse-number']);
-		expect(getOverlayLayerZIndex('arabic')).toBeGreaterThan(getOverlayLayerZIndex('verse-number'));
+		moveOverlayLayer(globalState.currentProject!.content, 'arabic', 1, ['arabic', 'verse-number']);
+		expect(getOverlayLayerZIndex('arabic', globalState.overlayOrder)).toBeGreaterThan(
+			getOverlayLayerZIndex('verse-number', globalState.overlayOrder)
+		);
 		content.overlayLayerOrder = ['deleted', 'arabic', 'arabic'];
 		expect(getOverlayLayerOrder(content)).toEqual([
 			'arabic',
@@ -897,7 +925,10 @@ describe('ProjectHistoryManager', () => {
 		expect(content.overlayLayerOrder.indexOf('surah-name')).toBeLessThan(
 			content.overlayLayerOrder.indexOf('arabic')
 		);
-		moveOverlayLayer('surah-name', 1, ['surah-name', 'arabic']);
+		moveOverlayLayer(globalState.currentProject!.content, 'surah-name', 1, [
+			'surah-name',
+			'arabic'
+		]);
 		const saved = [...content.overlayLayerOrder];
 		expect(ensureOverlayLayerOrder(content)).toBe(false);
 		expect(content.overlayLayerOrder).toEqual(saved);
@@ -915,31 +946,39 @@ describe('ProjectHistoryManager', () => {
 		globalState.currentProject!.content.timeline.tracks.push(track);
 		const imageId = `custom:${image.id}`;
 		expect(getOverlayLayerOrder(globalState.currentProject!.content)[0]).toBe(imageId);
-		moveOverlayLayer(imageId, -1, [imageId, 'arabic']);
+		moveOverlayLayer(globalState.currentProject!.content, imageId, -1, [imageId, 'arabic']);
 		expect(image.category!.getStyle('above-overlay')!.value).toBe(false);
-		moveOverlayLayer(imageId, 1, [imageId, 'arabic']);
+		moveOverlayLayer(globalState.currentProject!.content, imageId, 1, [imageId, 'arabic']);
 		expect(image.category!.getStyle('above-overlay')!.value).toBe(true);
-		expect(getOverlayLayerZIndex(imageId)).toBeGreaterThan(getOverlayLayerZIndex('arabic'));
+		expect(getOverlayLayerZIndex(imageId, globalState.overlayOrder)).toBeGreaterThan(
+			getOverlayLayerZIndex('arabic', globalState.overlayOrder)
+		);
 		expect(ProjectHistoryManager.undo()).toBe(true);
 		expect(getOverlayLayerOrder(globalState.currentProject!.content)[0]).toBe(imageId);
 	});
 
 	it('sets a bounded layer position and undoes a multi-layer slider change in one step', () => {
-		setOverlayLayerPosition('surah-name', 999);
+		setOverlayLayerPosition(globalState.currentProject!.content, 'surah-name', 999);
 		const content = globalState.currentProject!.content;
 		expect(getOverlayLayerOrder(content).at(-1)).toBe('surah-name');
 		const savedOrder = [...content.overlayLayerOrder];
 		for (let attempt = 0; attempt < 5; attempt++) {
-			moveOverlayLayer('surah-name', 1, ['reciter-name', 'surah-name']);
-			setOverlayLayerPosition('surah-name', 999);
+			moveOverlayLayer(globalState.currentProject!.content, 'surah-name', 1, [
+				'reciter-name',
+				'surah-name'
+			]);
+			setOverlayLayerPosition(globalState.currentProject!.content, 'surah-name', 999);
 		}
 		expect(content.overlayLayerOrder).toEqual(savedOrder);
 		expect(ProjectHistoryManager.undo()).toBe(true);
 		expect(getOverlayLayerOrder(globalState.currentProject!.content)[0]).toBe('surah-name');
 		expect(ProjectHistoryManager.undo()).toBe(false);
 		for (let attempt = 0; attempt < 5; attempt++) {
-			moveOverlayLayer('surah-name', -1, ['reciter-name', 'surah-name']);
-			setOverlayLayerPosition('surah-name', -999);
+			moveOverlayLayer(globalState.currentProject!.content, 'surah-name', -1, [
+				'reciter-name',
+				'surah-name'
+			]);
+			setOverlayLayerPosition(globalState.currentProject!.content, 'surah-name', -999);
 		}
 		expect(ProjectHistoryManager.undo()).toBe(false);
 	});
@@ -1000,7 +1039,9 @@ describe('ProjectHistoryManager', () => {
 		ProjectHistoryManager.resetForCurrentProject();
 		globalState.getTimelineState.cursorPosition = 1500;
 
-		expect(assetTrack.splitAssetClip(originalClip.id)).toBe(true);
+		expect(
+			assetTrack.splitAssetClip(originalClip.id, globalState.getTimelineState.cursorPosition)
+		).toBe(true);
 		expect(assetTrack.clips).toHaveLength(2);
 		expect(assetTrack.clips[0]).toMatchObject({
 			startTime: 500,
@@ -1046,7 +1087,9 @@ describe('ProjectHistoryManager', () => {
 		ProjectHistoryManager.resetForCurrentProject();
 		globalState.getTimelineState.cursorPosition = 1500;
 
-		expect(assetTrack.splitAssetClip(clip.id)).toBe(true);
+		expect(assetTrack.splitAssetClip(clip.id, globalState.getTimelineState.cursorPosition)).toBe(
+			true
+		);
 		expect(assetTrack.clips).toMatchObject([
 			{ startTime: 500, endTime: 1500, animateImageZoom: true, imageZoomEnd: 2 },
 			{

@@ -1,4 +1,5 @@
-<script>
+<script lang="ts">
+	import { globalState } from '$lib/runes/main.svelte';
 	import Exporter from '$lib/classes/Exporter';
 	import { slide } from 'svelte/transition';
 	import ExportFolderPicker from './ExportFolderPicker.svelte';
@@ -140,7 +141,9 @@
 		<button
 			class="btn-accent px-6 py-3 font-medium"
 			onclick={() =>
-				includeProjectAssets ? Exporter.exportProjectPackage() : Exporter.exportProjectData()}
+				includeProjectAssets
+					? Exporter.exportProjectPackage(globalState.currentProject!)
+					: Exporter.exportProjectData(globalState.currentProject!)}
 		>
 			{includeProjectAssets
 				? $LL.export.exportProjectPackage()
@@ -153,7 +156,7 @@
 		</p>
 		<button
 			class="btn px-4 py-2 mt-4 text-xs font-medium"
-			onclick={() => Exporter.exportSubtitlesJson()}
+			onclick={() => Exporter.exportSubtitlesJson(globalState.currentProject!)}
 		>
 			{$LL.export.exportSubtitlesJsonButton()}
 		</button>

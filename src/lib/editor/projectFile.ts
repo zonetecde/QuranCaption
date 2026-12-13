@@ -1,3 +1,4 @@
+import { durationBetweenMs } from '$lib/core/time';
 import { readProjectFile, type ProjectFile } from '$lib/core/document';
 import type { ProjectCodec } from '$lib/core/ProjectStore';
 import { getProjectSession } from './projectSession';
@@ -64,23 +65,9 @@ function toProjectFile(project: Project): ProjectFile {
 	) as ProjectFile['content'];
 	for (const track of content.timeline.tracks) {
 		for (const clip of track.clips) {
-			clip.duration = clip.endTime - clip.startTime;
+			clip.duration = durationBetweenMs(clip.startTime, clip.endTime);
 			if (clip.type !== 'Subtitle') continue;
 			clip.type = project.kind === 'speech' ? 'speech-segment' : 'quran-verse';
-			for (const translation of Object.values(clip.translations ?? {})) {
-				if (project.kind === 'speech') {
-					// Le texte et les indices globaux appartiennent aux clips de récitation.
-					delete translation.text;
-					delete translation.inlineStyleRuns;
-					delete translation.wbwRanges;
-					delete translation.startWordIndex;
-					delete translation.endWordIndex;
-				} else {
-					delete translation.partTexts;
-					delete translation.partStyles;
-					delete translation.partWbwRanges;
-				}
-			}
 		}
 	}
 	return {
@@ -140,13 +127,14 @@ function hydrateProject(value: ProjectFile): Project {
 			if (clip.type === 'quran-verse' || clip.type === 'speech-segment') clip.type = 'Subtitle';
 			if (clip.category) Object.assign(clip.category, { __className: 'Category' });
 			for (const translation of Object.values(clip.translations ?? {})) {
-				if (file.kind === 'speech' && clip.type === 'Subtitle') translation.text = '';
 				translation.__className =
-					translation.type === 'verse'
-						? 'VerseTranslation'
-						: translation.type === 'predefined'
-							? 'PredefinedSubtitleTranslation'
-							: 'Translation';
+					translation.type === 'speech'
+						? 'SpeechTranslation'
+						: translation.type === 'verse'
+							? 'VerseTranslation'
+							: translation.type === 'predefined'
+								? 'PredefinedSubtitleTranslation'
+								: 'Translation';
 			}
 		}
 	}

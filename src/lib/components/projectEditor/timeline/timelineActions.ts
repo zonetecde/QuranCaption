@@ -1,3 +1,17 @@
+import { get } from 'svelte/store';
+import LL from '$lib/i18n/i18n-svelte';
+import toast from 'svelte-5-french-toast';
+import { editorSignal } from '$lib/editor/projectSession';
+import { normalizeTimelineAudio } from '$lib/services/AudioNormalizationService';
+import {
+	firstFrameAtOrAfter,
+	frameRate,
+	frameTime,
+	normalizeTimeMs,
+	playbackFps,
+	timelineMs,
+	toMs
+} from '$lib/core/time';
 import type { TimedSubtitle } from '$lib/classes/tracks/subtitles/SubtitleVisualMergeService';
 import { isTimedSubtitle } from '$lib/classes/SpeechClip.svelte';
 import { globalState, type QuickTimelineEditorMode } from '$lib/runes/main.svelte';
@@ -19,7 +33,9 @@ export function handleRemoveSelectedSubtitles(): void {
  */
 export function handleRemoveSubtitleAtCursor(): void {
 	if (!globalState.currentProject) return;
-	const clip = globalState.getSubtitleTrack.getCurrentClip();
+	const clip = globalState.getSubtitleTrack.getCurrentClip(
+		globalState.getTimelineState.cursorPosition
+	);
 	if (clip) removeSubtitles(clip.id);
 }
 
@@ -31,7 +47,10 @@ export async function handleSplitSubtitle(forceExactCursor: boolean): Promise<vo
 	const project = globalState.currentProject;
 	if (!project) return;
 	const selected = globalState.getStylesState.selectedSubtitles;
-	const clip = selected.length === 1 ? selected[0] : globalState.getSubtitleTrack.getCurrentClip();
+	const clip =
+		selected.length === 1
+			? selected[0]
+			: globalState.getSubtitleTrack.getCurrentClip(globalState.getTimelineState.cursorPosition);
 	await splitSubtitle(clip, {
 		forceExactCursor: project.kind === 'speech' || forceExactCursor,
 		duplicateText: project.kind === 'speech' && forceExactCursor,
@@ -47,8 +66,12 @@ export async function handleSplitSubtitle(forceExactCursor: boolean): Promise<vo
 export function moveCursorByFrame(direction: number): void {
 	if (globalState.getVideoPreviewState.isPlaying) return;
 
-	const frameDurationMs = 1000 / Math.max(globalState.getExportState.fps, 1);
-	movePlayhead(direction * frameDurationMs);
+	const rate = frameRate(playbackFps(globalState.getExportState.fps));
+	const cursor = globalState.getTimelineState.cursorPosition;
+	const time = timelineMs(cursor);
+	const next = firstFrameAtOrAfter(time, rate);
+	const index = direction > 0 && frameTime(next, rate) > time ? next : next + direction;
+	movePlayhead(toMs(frameTime(Math.max(0, index), rate)) - cursor);
 }
 
 /** Rejoint le segment marqué suivant.
@@ -193,7 +216,31 @@ export function movePlayhead(delta?: number): void {
 	const preview = globalState.getVideoPreviewState;
 	const state = globalState.getTimelineState;
 	if (delta === undefined && preview.isPlaying) preview.togglePlayPause();
-	state.cursorPosition = delta === undefined ? 1 : Math.max(1, state.cursorPosition + delta);
+	state.cursorPosition =
+		delta === undefined ? 1 : Math.max(1, normalizeTimeMs(state.cursorPosition + delta));
 	state.movePreviewTo = state.cursorPosition;
 	preview.scrollTimelineToCursor();
+}
+
+/**
+ * @param {number} [trackId] Piste sélectionnée.
+ * @returns {Promise<void>} Affiche le résultat uniquement dans la vue qui a lancé l'analyse.
+ */
+export async function handleNormalizeAudio(trackId?: number): Promise<void> {
+	const project = globalState.currentProject;
+	if (!project) return;
+	const signal = editorSignal(project);
+	const loading = toast.loading(get(LL).common.loading());
+	const tools = get(LL).tools;
+	try {
+		const result = await normalizeTimelineAudio(project, trackId, signal);
+		if (signal?.aborted || result === 'cancelled') return;
+		if (result === 'normalized') toast.success(Reflect.get(tools, 'normalizeAudioSuccess')());
+		else toast.error(Reflect.get(tools, 'normalizeAudioNoClips')());
+	} catch (error) {
+		console.error('Audio normalization failed:', error);
+		if (!signal?.aborted) toast.error(Reflect.get(tools, 'normalizeAudioFailed')());
+	} finally {
+		toast.dismiss(loading);
+	}
 }

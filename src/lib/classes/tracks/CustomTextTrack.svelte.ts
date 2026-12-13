@@ -1,6 +1,5 @@
 import { TrackType } from '../enums.js';
 import { CustomClip, CustomImageClip, CustomTextClip } from '../Clip.svelte.js';
-import { globalState } from '$lib/runes/main.svelte.js';
 import type { Category } from '../VideoStyle.svelte.js';
 import { Track } from './Track.svelte.js';
 
@@ -45,18 +44,15 @@ export class CustomTextTrack extends Track {
 		}
 
 		this.clips.push(clip);
-
-		// Trigger la réactivité dans la videopreview pour afficher le clip ajouté (si le curseur est dessus)
-		globalState.updateVideoPreviewUI();
 	}
 
 	/**
 	 * Retourne tous les clips personnalisés visibles à la position courante.
+	 * @param {number} currentTime Position sur la piste en ms.
 	 * @returns {CustomClip[]} Clips visibles dans l'ordre de la piste.
 	 */
-	getCurrentClips(): CustomClip[] {
+	override getCurrentClips(currentTime: number): CustomClip[] {
 		// Retourne tout les clips à afficher
-		const currentTime = globalState.currentProject?.projectEditorState.timeline.cursorPosition ?? 0;
 		const clips: CustomClip[] = [];
 
 		for (let index = 0; index < this.clips.length; index++) {

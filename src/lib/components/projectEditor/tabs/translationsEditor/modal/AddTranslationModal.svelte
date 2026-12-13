@@ -1,4 +1,6 @@
 <script lang="ts">
+	import ModalManager from '$lib/components/modals/ModalManager';
+	import { translationCatalog } from '$lib/services/translationCatalog.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { withSelectedFile } from '$lib/platform/files';
 	import { Edition } from '$lib/classes';
@@ -83,9 +85,9 @@
 		qdcTranslationsError = null;
 		try {
 			qdcTranslations = await QdcTranslationService.getAvailableTranslations(
-				globalState.availableTranslations as AvailableTranslationsMap
+				translationCatalog.availableTranslations as AvailableTranslationsMap
 			);
-			globalState.qdcAvailableTranslations = qdcTranslations;
+			translationCatalog.qdcAvailableTranslations = qdcTranslations;
 		} catch (error) {
 			qdcTranslationsError = get(LL).editor.qdcApiUnavailable();
 			console.error('Error loading QDC translations:', error);
@@ -128,7 +130,7 @@
 	}
 
 	const filteredQuranApiTranslations = $derived(() =>
-		filterTranslationsMap(globalState.availableTranslations as AvailableTranslationsMap)
+		filterTranslationsMap(translationCatalog.availableTranslations as AvailableTranslationsMap)
 	);
 	const filteredQdcTranslations = $derived(() => filterTranslationsMap(qdcTranslations));
 	const activeFilteredTranslations = $derived(() =>
@@ -146,10 +148,19 @@
 					toast.error(get(LL).translations.failedToAddTranslations());
 					return;
 				}
-				const added = await project.content.projectTranslation.addEditions(
-					selectedTranslations,
-					translationPreviews
-				);
+				const selected: Edition[] = [];
+				const translations = project.content.projectTranslation;
+				for (const edition of selectedTranslations) {
+					if (
+						!translations.addedTranslationEditions.some((e) => e.name === edition.name) ||
+						(await ModalManager.confirmModal(
+							get(LL).translations.translationAdded({ author: edition.author })
+						))
+					)
+						selected.push(edition);
+					if (!isCurrent()) return;
+				}
+				const added = await translations.addEditions(project, selected, translationPreviews, true);
 				for (const translation of added) {
 					AnalyticsService.trackTranslationAdded(
 						activeTranslationsTab === 'quran-api' ? 'quran_api' : 'qdc',
@@ -231,13 +242,13 @@
 				throw new Error(`Missing lines for verses: ${missingVerses.join(', ')}`);
 			}
 
-			const availableLanguages = Object.keys(globalState.availableTranslations);
+			const availableLanguages = Object.keys(translationCatalog.availableTranslations);
 			if (availableLanguages.length === 0) {
 				throw new Error(get(LL).editor.noTranslationsAvailable());
 			}
 			const language = availableLanguages.includes('English') ? 'English' : availableLanguages[0];
 			const direction =
-				globalState.availableTranslations[language]?.translations?.[0]?.direction || 'ltr';
+				translationCatalog.availableTranslations[language]?.translations?.[0]?.direction || 'ltr';
 
 			const now = new Date();
 			const uniqueSuffix = now.getTime();
@@ -260,12 +271,11 @@
 			);
 
 			if (!isCurrent()) return;
-			const added = await project.content.projectTranslation.addTranslation(
-				edition,
-				downloadedTranslations
-			);
+			const added = await project.content.projectTranslation.addEditions(project, [edition], {
+				[edition.name]: downloadedTranslations
+			});
 
-			if (added) {
+			if (added.length) {
 				AnalyticsService.trackTranslationAdded('manual_txt', edition.language);
 			}
 
@@ -305,7 +315,7 @@
 
 			for (const editionName of Object.keys(projectDetail.translations)) {
 				if (!recentEditionsSet.has(editionName)) {
-					const edition = globalState.getEditionFromAuthor(editionName);
+					const edition = translationCatalog.getEditionFromAuthor(editionName);
 					if (edition) {
 						recentTranslations.push(edition);
 						recentEditionsSet.add(editionName);

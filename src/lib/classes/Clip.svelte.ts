@@ -1,11 +1,19 @@
+import { editDocument, projectOf } from '$lib/editor/projectSession';
+import {
+	durationBetweenMs,
+	durationMs,
+	normalizeTimeMs,
+	relativeTo,
+	shiftWord,
+	timelineMs,
+	timelineMsToSeconds,
+	toSeconds
+} from '$lib/core/time';
 import { timeToPixels } from '$lib/editor/timelineGeometry';
-import { globalState } from '$lib/runes/main.svelte';
-import LL from '$lib/i18n/i18n-svelte';
-import { get } from 'svelte/store';
-import toast from 'svelte-5-french-toast';
 import type { Edition } from './Edition';
 import {
 	Translation,
+	type SpeechTranslation,
 	buildTranslationInlineTextSegments,
 	getInlineStyleFlagsForWordIndex,
 	getTranslationWordCount,
@@ -25,7 +33,6 @@ import RiwayahProvider, {
 	isNonHafsRiwayah
 } from '$lib/services/RiwayahProvider';
 import type { SubtitleAlignmentMetadata } from '$lib/services/AutoSegmentation';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 import type { ProjectTranslation } from './ProjectTranslation.svelte';
 import {
 	getTimedOverlayRanges,
@@ -72,13 +79,12 @@ export class Clip extends SerializableBase {
 		this.type = type;
 	}
 
-	getWidth(): number {
-		const timelineZoom = globalState.currentProject?.projectEditorState.timeline.zoom ?? 0;
+	getWidth(timelineZoom: number): number {
 		if (this.duration === 0) {
 			// C'est dans le cas où l'asset est une image. C'est alors l'image de fond de la vidéo.
 			// Elle prend la taille de la timeline.
 			const longestTrackDuration =
-				globalState.currentProject?.content.timeline.getLongestTrackDuration().toSeconds() ?? 0;
+				projectOf(this)?.content.timeline.getLongestTrackDuration().toSeconds() ?? 0;
 			return longestTrackDuration * timelineZoom;
 		}
 
@@ -90,19 +96,15 @@ export class Clip extends SerializableBase {
 	 * @param newStartTime La nouvelle heure de début.
 	 */
 	setStartTime(newStartTime: number) {
-		ProjectHistoryManager.begin('set clip start');
-		try {
+		return editDocument(this, 'set clip start', () => {
 			// Prévention pour pas que le clip est une durée négative
 			if (this.endTime < newStartTime) {
-				toast.error(get(LL).editor.clipLengthNegative());
 				return;
 			}
 
-			this.startTime = newStartTime;
-			this.duration = this.endTime - this.startTime;
-		} finally {
-			ProjectHistoryManager.commit();
-		}
+			this.startTime = normalizeTimeMs(newStartTime);
+			this.duration = durationBetweenMs(this.startTime, this.endTime);
+		});
 	}
 
 	/**
@@ -110,19 +112,15 @@ export class Clip extends SerializableBase {
 	 * @param newEndTime La nouvelle heure de fin.
 	 */
 	setEndTime(newEndTime: number) {
-		ProjectHistoryManager.begin('set clip end');
-		try {
+		return editDocument(this, 'set clip end', () => {
 			// Prévention pour pas que le clip est une durée négative
 			if (newEndTime < this.startTime) {
-				toast.error(get(LL).editor.clipLengthNegative());
 				return;
 			}
 
-			this.endTime = newEndTime;
-			this.duration = this.endTime - this.startTime;
-		} finally {
-			ProjectHistoryManager.commit();
-		}
+			this.endTime = normalizeTimeMs(newEndTime);
+			this.duration = durationBetweenMs(this.startTime, this.endTime);
+		});
 	}
 }
 
@@ -156,9 +154,11 @@ export class AssetClip extends Clip {
 	}
 }
 
-export class ClipWithTranslation extends Clip {
+export class ClipWithTranslation<
+	T extends Translation | SpeechTranslation = Translation | SpeechTranslation
+> extends Clip {
 	hasBeenVerified: boolean = $state(false);
-	translations: { [key: string]: Translation } = $state({});
+	translations: Record<string, T> = $state({});
 	#text = $state('');
 	/** @returns {string} Texte du clip ou projection des portions pour la parole. */
 	get text(): string {
@@ -182,7 +182,7 @@ export class ClipWithTranslation extends Clip {
 		startTime: number,
 		endTime: number,
 		type: ClipType,
-		translations: { [key: string]: Translation } = {},
+		translations: Record<string, T> = {},
 		comeFromIA: boolean = false,
 		confidence: number | null = null
 	) {
@@ -240,7 +240,7 @@ export class ClipWithTranslation extends Clip {
 	 * @param edition L'édition pour laquelle obtenir la traduction.
 	 * @return La traduction associée à l'édition.
 	 */
-	getTranslation(edition: Edition | string): Translation {
+	getTranslation(edition: Edition | string): T {
 		return this.translations[typeof edition === 'string' ? edition : edition.name];
 	}
 
@@ -338,7 +338,7 @@ export class ClipWithTranslation extends Clip {
 	}
 
 	setAssociatedImagePath(path: string | null): void {
-		ProjectHistoryManager.track('set linked image', () => {
+		editDocument(this, 'set linked image', () => {
 			this.associatedImagePath = path;
 		});
 	}
@@ -400,7 +400,7 @@ export function markClipAsVerified(clip: ClipWithTranslation | null | undefined)
 	clip.hasBeenVerified = true;
 }
 
-export class SubtitleClip extends ClipWithTranslation {
+export class SubtitleClip extends ClipWithTranslation<Translation> {
 	static override __ignoredProperties = ['indopakText', 'isHydratingIndopakText'] as const;
 	surah: number;
 	verse: number;
@@ -451,8 +451,10 @@ export class SubtitleClip extends ClipWithTranslation {
 		if (!this.alignmentMetadata) return;
 
 		this.alignmentMetadata = null;
-		const currentContext = globalState.currentProject!.content.segmentationContext;
-		globalState.currentProject!.content.segmentationContext = {
+		const project = projectOf(this);
+		if (!project) return;
+		const currentContext = project.content.segmentationContext;
+		project.content.segmentationContext = {
 			...currentContext,
 			audioId: null,
 			alignedSegments: []
@@ -504,11 +506,9 @@ export class SubtitleClip extends ClipWithTranslation {
 		styleId: StyleName,
 		time?: number
 	): string | number | boolean {
-		return (globalState.currentProject?.content.videoStyle
-			.getStylesOfTarget('arabic')
-			.getEffectiveValue(styleId, this.id, time) ??
-			globalState.getStyle('arabic', styleId)?.value ??
-			'') as string | number | boolean;
+		return (projectOf(this)
+			?.content.videoStyle.getStylesOfTarget('arabic')
+			.getEffectiveValue(styleId, this.id, time) ?? '') as string | number | boolean;
 	}
 
 	/**
@@ -528,7 +528,9 @@ export class SubtitleClip extends ClipWithTranslation {
 
 	getTextWithVerseNumber(
 		text: string = this.text,
-		mushafStyle = globalState.getStyle('arabic', 'mushaf-style')?.value
+		mushafStyle = projectOf(this)
+			?.content.videoStyle.getStylesOfTarget('arabic')
+			?.findStyle('mushaf-style')?.value
 	): string {
 		if (this.isLastWordsOfVerse) {
 			// Indopak may lack the ornamental verse-number glyph,
@@ -557,12 +559,12 @@ export class SubtitleClip extends ClipWithTranslation {
 	getArabicRenderParts(
 		mode: 'editor' | 'preview' = 'editor',
 		time?: number,
-		styles = globalState.currentProject?.content.videoStyle.getStylesOfTarget('arabic'),
+		styles = projectOf(this)?.content.videoStyle.getStylesOfTarget('arabic'),
 		fade?: number
 	): ArabicRenderParts {
 		const verseNumbersEnabled = Boolean(
 			time === undefined
-				? globalState.getStyle('arabic', 'show-verse-number')?.value
+				? styles?.findStyle('show-verse-number')?.value
 				: styles?.getEffectiveValue('show-verse-number', this.id, time, fade)
 		);
 		const showVerseNumber = this.isLastWordsOfVerse && verseNumbersEnabled;
@@ -575,19 +577,13 @@ export class SubtitleClip extends ClipWithTranslation {
 			};
 		}
 
-		const fontFamily = String(
-			styles
-				? styles.getEffectiveValue('font-family', this.id, time, fade)
-				: globalState.getStyle('arabic', 'font-family')?.value
-		);
+		const fontFamily = String(styles?.getEffectiveValue('font-family', this.id, time, fade) ?? '');
 		const mushafStyle = String(
 			(time === undefined
-				? globalState.getStyle('arabic', 'mushaf-style')?.value
+				? styles?.findStyle('mushaf-style')?.value
 				: styles?.getEffectiveValue('mushaf-style', this.id, time, fade)) ?? 'Uthmani'
 		);
-		const riwayah = styles
-			? styles.getEffectiveValue('riwayah', this.id, time, fade)
-			: globalState.getStyle('arabic', 'riwayah')?.value;
+		const riwayah = styles?.getEffectiveValue('riwayah', this.id, time, fade);
 		if (isNonHafsRiwayah(riwayah)) {
 			const riwayahSlice = RiwayahProvider.getVerseSlice(
 				riwayah,
@@ -677,7 +673,7 @@ export class SubtitleClip extends ClipWithTranslation {
 
 	override getText(
 		time?: number,
-		styles = globalState.currentProject?.content.videoStyle.getStylesOfTarget('arabic'),
+		styles = projectOf(this)?.content.videoStyle.getStylesOfTarget('arabic'),
 		fade?: number
 	): string {
 		const fontFamily = String(styles?.getEffectiveValue('font-family', this.id, time, fade));
@@ -782,18 +778,18 @@ export class SubtitleClip extends ClipWithTranslation {
 	private retimeAlignmentMetadataAfterStartChange(previousStartTime: number): void {
 		if (!this.alignmentMetadata) return;
 
-		const clipDurationS = Math.max(0, (this.endTime - this.startTime) / 1000);
-		const offsetS = (previousStartTime - this.startTime) / 1000;
+		const clipDurationS = toSeconds(durationMs(this.duration));
+		const offset = relativeTo(timelineMs(previousStartTime), timelineMs(this.startTime));
 		const shiftedWords = this.alignmentMetadata.words.map((word, index) => ({
 			...word,
-			start: index === 0 ? 0 : word.start + offsetS,
-			end: word.end + offsetS
+			start: index === 0 ? 0 : shiftWord(word.start, offset),
+			end: shiftWord(word.end, offset)
 		}));
 
 		this.alignmentMetadata = {
 			...this.alignmentMetadata,
-			timeFrom: this.startTime / 1000,
-			timeTo: this.endTime / 1000,
+			timeFrom: timelineMsToSeconds(this.startTime),
+			timeTo: timelineMsToSeconds(this.endTime),
 			words: this.normalizeAlignmentWordsForClipDuration(shiftedWords, clipDurationS, false)
 		};
 	}
@@ -805,11 +801,11 @@ export class SubtitleClip extends ClipWithTranslation {
 	private retimeAlignmentMetadataAfterEndChange(): void {
 		if (!this.alignmentMetadata) return;
 
-		const clipDurationS = Math.max(0, (this.endTime - this.startTime) / 1000);
+		const clipDurationS = toSeconds(durationMs(this.duration));
 		this.alignmentMetadata = {
 			...this.alignmentMetadata,
-			timeFrom: this.startTime / 1000,
-			timeTo: this.endTime / 1000,
+			timeFrom: timelineMsToSeconds(this.startTime),
+			timeTo: timelineMsToSeconds(this.endTime),
 			words: this.normalizeAlignmentWordsForClipDuration(
 				this.alignmentMetadata.words,
 				clipDurationS,
@@ -819,39 +815,47 @@ export class SubtitleClip extends ClipWithTranslation {
 	}
 
 	override setEndTime(newEndTime: number) {
-		super.setEndTime(newEndTime);
-		// Si la modification a bien été prise en compte (pas d'erreur dans le super)
-		if (this.endTime === newEndTime) {
-			this.retimeAlignmentMetadataAfterEndChange();
-			super.markAsManualEdit();
-		}
+		return editDocument(this, 'set subtitle end', () => {
+			super.setEndTime(newEndTime);
+			// Si la modification a bien été prise en compte (pas d'erreur dans le super)
+			if (this.endTime === normalizeTimeMs(newEndTime)) {
+				this.retimeAlignmentMetadataAfterEndChange();
+				super.markAsManualEdit();
+			}
+		});
 	}
 
 	override setStartTime(newStartTime: number) {
-		const previousStartTime = this.startTime;
-		super.setStartTime(newStartTime);
-		// Si la modification a bien été prise en compte (pas d'erreur dans le super)
-		if (this.startTime === newStartTime) {
-			this.retimeAlignmentMetadataAfterStartChange(previousStartTime);
-			super.markAsManualEdit();
-		}
+		return editDocument(this, 'set subtitle start', () => {
+			const previousStartTime = this.startTime;
+			super.setStartTime(newStartTime);
+			// Si la modification a bien été prise en compte (pas d'erreur dans le super)
+			if (this.startTime === normalizeTimeMs(newStartTime)) {
+				this.retimeAlignmentMetadataAfterStartChange(previousStartTime);
+				super.markAsManualEdit();
+			}
+		});
 	}
 
 	// Utilise pour les ajustements automatiques qui ne doivent pas annuler l'origine IA.
 	setStartTimeSilently(newStartTime: number) {
-		const previousStartTime = this.startTime;
-		super.setStartTime(newStartTime);
-		if (this.startTime === newStartTime) {
-			this.retimeAlignmentMetadataAfterStartChange(previousStartTime);
-		}
+		return editDocument(this, 'set subtitle start', () => {
+			const previousStartTime = this.startTime;
+			super.setStartTime(newStartTime);
+			if (this.startTime === normalizeTimeMs(newStartTime)) {
+				this.retimeAlignmentMetadataAfterStartChange(previousStartTime);
+			}
+		});
 	}
 
 	// Utilise pour les ajustements automatiques qui ne doivent pas annuler l'origine IA.
 	setEndTimeSilently(newEndTime: number) {
-		super.setEndTime(newEndTime);
-		if (this.endTime === newEndTime) {
-			this.retimeAlignmentMetadataAfterEndChange();
-		}
+		return editDocument(this, 'set subtitle end', () => {
+			super.setEndTime(newEndTime);
+			if (this.endTime === normalizeTimeMs(newEndTime)) {
+				this.retimeAlignmentMetadataAfterEndChange();
+			}
+		});
 	}
 
 	/**
@@ -972,8 +976,7 @@ export function getForcedFontForPredefinedSubtitle(
 ): string | null {
 	const canonicalType = canonicalizePredefinedSubtitleType(type);
 
-	const activeFontFamily =
-		currentArabicFontFamily ?? String(globalState.getStyle('arabic', 'font-family')?.value ?? '');
+	const activeFontFamily = currentArabicFontFamily ?? '';
 
 	const isQpcFont = activeFontFamily === 'QPC1' || activeFontFamily === 'QPC2';
 
@@ -995,7 +998,7 @@ export function getForcedFontForPredefinedSubtitle(
 	return null;
 }
 
-export class PredefinedSubtitleClip extends ClipWithTranslation {
+export class PredefinedSubtitleClip extends ClipWithTranslation<Translation> {
 	predefinedSubtitleType: PredefinedSubtitleType = $state('Other');
 	alignmentMetadata: SubtitleAlignmentMetadata | null = $state(null);
 
@@ -1006,8 +1009,7 @@ export class PredefinedSubtitleClip extends ClipWithTranslation {
 		text: string = '',
 		comeFromIA: boolean = false,
 		confidence: number | null = null,
-		projectTranslation: ProjectTranslation | null = globalState.currentProject?.content
-			.projectTranslation ?? null
+		projectTranslation: ProjectTranslation | null = null
 	) {
 		const isDeserializationCall = arguments.length === 0;
 		const canonicalType = canonicalizePredefinedSubtitleType(type);
@@ -1044,9 +1046,9 @@ export class PredefinedSubtitleClip extends ClipWithTranslation {
 	 */
 	override getText(
 		time?: number,
-		styles:
-			| StylesData
-			| undefined = globalState.currentProject?.content.videoStyle.getStylesOfTarget('arabic'),
+		styles: StylesData | undefined = projectOf(this)?.content.videoStyle.getStylesOfTarget(
+			'arabic'
+		),
 		fade?: number
 	): string {
 		const canonicalType = this.getCanonicalType();
@@ -1104,8 +1106,7 @@ export class CustomClip extends Clip {
 	 * @returns {void}
 	 */
 	override setStartTime(newStartTime: number): void {
-		ProjectHistoryManager.begin('set custom clip start');
-		try {
+		return editDocument(this, 'set custom clip start', () => {
 			const rangesStyle = this.category?.getStyle('time-ranges');
 			const ranges = rangesStyle ? this.getTimedOverlayRanges() : [];
 			const nextRanges = rangesStyle
@@ -1116,9 +1117,7 @@ export class CustomClip extends Clip {
 				rangesStyle.value = nextRanges;
 				syncTimedOverlayLegacyRange(this.category?.styles ?? [], nextRanges[0]);
 			}
-		} finally {
-			ProjectHistoryManager.commit();
-		}
+		});
 	}
 
 	/**
@@ -1127,8 +1126,7 @@ export class CustomClip extends Clip {
 	 * @returns {void}
 	 */
 	override setEndTime(newEndTime: number): void {
-		ProjectHistoryManager.begin('set custom clip end');
-		try {
+		return editDocument(this, 'set custom clip end', () => {
 			const rangesStyle = this.category?.getStyle('time-ranges');
 			const ranges = rangesStyle ? this.getTimedOverlayRanges() : [];
 			const nextRanges = rangesStyle
@@ -1139,21 +1137,18 @@ export class CustomClip extends Clip {
 				rangesStyle.value = nextRanges;
 				syncTimedOverlayLegacyRange(this.category?.styles ?? [], nextRanges[0]);
 			}
-		} finally {
-			ProjectHistoryManager.commit();
-		}
+		});
 	}
 
 	setStyle(styleId: StyleName, value: Style['value']) {
-		ProjectHistoryManager.begin('set custom clip style');
-		try {
+		return editDocument(this, 'set custom clip style', () => {
 			if (styleId === 'time-ranges') {
 				const ranges = getTimedOverlayRanges(value);
 				const firstRange = ranges[0];
 				if (firstRange) {
 					this.startTime = firstRange.startTime;
 					this.endTime = firstRange.endTime;
-					this.duration = firstRange.endTime - firstRange.startTime;
+					this.duration = durationBetweenMs(firstRange.startTime, firstRange.endTime);
 					syncTimedOverlayLegacyRange(this.category!.styles, firstRange);
 				}
 				this.category!.styles.find((style) => style.id === styleId)!.value = ranges;
@@ -1166,26 +1161,23 @@ export class CustomClip extends Clip {
 			if (styleId !== 'time-ranges') {
 				this.category!.styles.find((style) => style.id === styleId)!.value = value;
 			}
-		} finally {
-			ProjectHistoryManager.commit();
-		}
+		});
 	}
 
 	getAlwaysShow(): boolean {
 		return this.category?.getStyle('always-show')!.value as boolean;
 	}
 
-	override getWidth(): number {
-		const timelineZoom = globalState.currentProject?.projectEditorState.timeline.zoom ?? 0;
+	override getWidth(timelineZoom: number): number {
 		// Si le custom text s'affiche sur toute la durée de la vidéo, alors retourne le temps
 		// total de la vidéo
 		if (this.getAlwaysShow()) {
 			const longestTrackDuration =
-				globalState.currentProject?.content.timeline.getLongestTrackDuration().toSeconds() ?? 0;
+				projectOf(this)?.content.timeline.getLongestTrackDuration().toSeconds() ?? 0;
 			return longestTrackDuration * timelineZoom;
 		} else {
 			// Appel du getWidth du parent
-			return super.getWidth();
+			return super.getWidth(timelineZoom);
 		}
 	}
 }

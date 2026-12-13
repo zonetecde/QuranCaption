@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { importAsset } from './importAsset';
+	import { insertNativeTimings } from '$lib/editor/nativeSegmentation';
 	import toast from 'svelte-5-french-toast';
 	import { join } from '@tauri-apps/api/path';
 	import { onMount } from 'svelte';
@@ -11,7 +13,7 @@
 	import Section from '$lib/components/projectEditor/Section.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { globalState } from '$lib/runes/main.svelte';
-	import { runNativeSegmentation } from '$lib/services/AutoSegmentation';
+
 	import { bytesToMb, downloadFileWithProgress } from '$lib/services/DownloadWithProgress';
 	import {
 		getAudioDownload,
@@ -244,14 +246,11 @@
 		ctx.report(null);
 
 		const projectContent = project.content;
-		projectContent.addAsset(fullPath, audioUrl, sourceType, metadata);
+		importAsset(projectContent, fullPath, audioUrl, sourceType, metadata);
 
 		// Timings natifs optionnels : on ne les propose/applique que si le projet ciblé
 		// est toujours ouvert (la confirmation + segmentation lisent l'état global).
-		if (
-			option.supportsNativeTiming &&
-			globalState.currentProject?.detail.id === project.detail.id
-		) {
+		if (option.supportsNativeTiming && globalState.currentProject === project) {
 			const normalizedFullPath = fullPath.replace(/\\/g, '/').replace(/\/+/g, '/');
 			const addedAsset = projectContent.assets.find(
 				(asset) => asset.filePath === normalizedFullPath
@@ -265,7 +264,7 @@
 
 				if (confirmTimingLoad) {
 					await addedAsset.addToTimeline(false, true);
-					await runNativeSegmentation(addedAsset.id);
+					await insertNativeTimings(project, addedAsset.id);
 				}
 			}
 		}

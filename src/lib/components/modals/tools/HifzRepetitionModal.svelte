@@ -2,6 +2,9 @@
 	import { modalSheet } from '$lib/services/modalSheet.svelte';
 	import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 	import { slide } from 'svelte/transition';
+	import { globalState } from '$lib/runes/main.svelte';
+	import { editorSignal } from '$lib/editor/projectSession';
+	import { projectTask } from '$lib/services/providers/projectTask';
 	import toast from 'svelte-5-french-toast';
 	import ModalManager from '../ModalManager';
 	import { get } from 'svelte/store';
@@ -69,11 +72,11 @@
 	let hifzCurrentTime = $state(0);
 	let hifzTotalTime = $state(0);
 
-	const initialSummary = getHifzToolSummary();
+	const initialSummary = getHifzToolSummary(globalState.currentProject);
 	let repeatedSourceIds = $state(
 		initialSummary.sources.filter((source) => source.kind === 'subtitle').map((source) => source.id)
 	);
-	const summary = $derived(getHifzToolSummary());
+	const summary = $derived(getHifzToolSummary(globalState.currentProject));
 	const hifzText = $derived($LL.tools as HifzToolTranslations);
 	const canApply = $derived(summary.subtitleCount > 0 && !isRunning);
 
@@ -203,11 +206,15 @@
 			(safeSilenceMultiplier > 0 || safeGroupSilenceMultiplier > 0) && !showSubtitlesDuringPause
 				? false
 				: extendCompleteSubtitlesAcrossRepetitions;
+		const project = globalState.currentProject;
+		if (!project) return;
+		const signal = editorSignal(project);
+		const current = projectTask(project);
 		const confirmed = await ModalManager.confirmModal(
 			get(LL).tools.hifzConfirmationMessage(),
 			true
 		);
-		if (!confirmed) return;
+		if (!confirmed || !current()) return;
 
 		isRunning = true;
 		errorMessage = null;
@@ -216,7 +223,13 @@
 		hifzTotalTime = 0;
 		hifzProgressMessage = get(LL).tools.generatingHifzAudio();
 		const unlistenProgress = await listenHifzProgress();
+		if (!current()) {
+			unlistenProgress();
+			isRunning = false;
+			return;
+		}
 		const result = await applyHifzRepetitionToProject(
+			project,
 			safeRepeatCount,
 			repeatTarget,
 			preserveVisualMerges,
@@ -238,6 +251,12 @@
 			isRunning = false;
 		});
 
+		if (signal?.aborted) return;
+		if (result.status === 'stale') {
+			errorMessage = get(LL).editor.recitationIntro.projectChanged();
+			toast.error(errorMessage);
+			return;
+		}
 		if (result.status === 'failed') {
 			errorMessage = result.message;
 			toast.error(result.message);

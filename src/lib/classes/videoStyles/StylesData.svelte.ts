@@ -1,7 +1,6 @@
 import { normalizeTimeMs } from '$lib/core/time';
-import { globalState } from '$lib/runes/main.svelte';
+import { editDocument, projectOf, editorSignal } from '$lib/editor/projectSession';
 import { SerializableBase } from '../misc/SerializableBase';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 import type { RawCategoryDefinition } from '$lib/services/StyleDefinitionCatalog';
 import { Category } from './Category.svelte';
 import { Style } from './Style.svelte';
@@ -36,27 +35,18 @@ export class StylesData extends SerializableBase {
 		this.categories = (categories || []).map((c) => (c instanceof Category ? c : new Category(c)));
 	}
 
-	/** @returns {Project | undefined} Éditeur de cette collection, s'il existe. */
-	private editorProject() {
-		const project = globalState.currentProject;
-		return project?.content?.videoStyle?.styles?.includes(this) ? project : undefined;
+	/** @returns {number} Instant de l'éditeur de cette collection, zéro hors affichage. */
+	private previewTime(): number {
+		const project = projectOf(this);
+		return project && editorSignal(project)
+			? (project.projectEditorState?.timeline.cursorPosition ?? 0)
+			: 0;
 	}
 
 	/** @returns {number} Fondu du projet affiché ou zéro pour une collection indépendante. */
 	private previewFade(): number {
-		const styles = this.editorProject()?.content.videoStyle.getStylesOfTarget('global');
+		const styles = projectOf(this)?.content.videoStyle.getStylesOfTarget('global');
 		return Math.max(0, Number(styles?.findStyle('fade-duration')?.value ?? 0));
-	}
-
-	/**
-	 * Réserve les commandes implicites aux styles de l'éditeur actif.
-	 * @param {string} label Libellé de la commande.
-	 * @param {() => void} apply Écriture dans cette collection.
-	 * @returns {void}
-	 */
-	private edit(label: string, apply: () => void): void {
-		if (this.editorProject()) ProjectHistoryManager.track(label, apply);
-		else apply();
 	}
 
 	/**
@@ -66,8 +56,8 @@ export class StylesData extends SerializableBase {
 	 * @returns {string} Déclarations CSS actives.
 	 */
 	generateCSS(clipId?: number, excludedCategories: string[] = []): string {
-		const project = this.editorProject();
-		const time = project?.projectEditorState?.timeline.cursorPosition ?? 0;
+		const project = projectOf(this);
+		const time = this.previewTime();
 		const fade = this.previewFade();
 		return StyleCssGenerator.generate(
 			{
@@ -89,7 +79,7 @@ export class StylesData extends SerializableBase {
 	 * @returns {string} Chaîne de classes Tailwind.
 	 */
 	generateTailwind(): string {
-		const currentTime = this.editorProject()?.projectEditorState?.timeline.cursorPosition ?? 0;
+		const currentTime = this.previewTime();
 		return StyleCssGenerator.generateTailwind(this.categories, currentTime);
 	}
 
@@ -100,7 +90,7 @@ export class StylesData extends SerializableBase {
 	 * @returns {void}
 	 */
 	setStyle(styleId: StyleName, value: Style['value']): void {
-		this.edit('set style', () => {
+		editDocument(this, 'set style', () => {
 			// Trouve le style
 			const style = this.findStyle(styleId);
 			if (style) {
@@ -167,14 +157,14 @@ export class StylesData extends SerializableBase {
 
 	/** Définit un override pour plusieurs clips. @param {number[]} clipIds Clips ciblés. @param {StyleName} styleId Style modifié. @param {StyleOverrideValue} value Valeur locale. @returns {void} */
 	setStyleForClips(clipIds: number[], styleId: StyleName, value: StyleOverrideValue): void {
-		this.edit('set clip style override', () => {
+		editDocument(this, 'set clip style override', () => {
 			StyleOverrideService.setStyleForClips(this.getOverrideContext(), clipIds, styleId, value);
 		});
 	}
 
 	/** Supprime un override de plusieurs clips. @param {number[]} clipIds Clips ciblés. @param {StyleName} styleId Style nettoyé. @returns {void} */
 	clearStyleForClips(clipIds: number[], styleId: StyleName): void {
-		this.edit('clear clip style override', () => {
+		editDocument(this, 'clear clip style override', () => {
 			StyleOverrideService.clearStyleForClips(this.getOverrideContext(), clipIds, styleId);
 		});
 	}
@@ -190,7 +180,7 @@ export class StylesData extends SerializableBase {
 			this.getOverrideContext(),
 			styleId,
 			clipId,
-			time ?? this.editorProject()?.projectEditorState?.timeline.cursorPosition ?? 0,
+			time ?? this.previewTime(),
 			fadeDuration
 		);
 	}
@@ -206,7 +196,7 @@ export class StylesData extends SerializableBase {
 			this.getOverrideContext(),
 			styleId,
 			clipId,
-			time ?? this.editorProject()?.projectEditorState?.timeline.cursorPosition ?? 0,
+			time ?? this.previewTime(),
 			fadeDuration
 		);
 	}
@@ -257,8 +247,6 @@ export class StylesData extends SerializableBase {
 		}
 
 		// Si non trouvé, alors cherche parmis les textes composites des customs text
-		return (
-			this.editorProject()?.content.videoStyle.getCustomTextCompositeStyles(compositeStyleId) ?? []
-		);
+		return projectOf(this)?.content.videoStyle.getCustomTextCompositeStyles(compositeStyleId) ?? [];
 	}
 }

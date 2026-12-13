@@ -1,10 +1,10 @@
+import { absoluteAt, relativeSeconds, timelineMs, toMs } from '$lib/core/time';
 import type { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 import {
 	formatVerseNumberNumerals,
 	getInlineStyleFlagsForWordIndex,
 	normalizeTranslationWbwRanges,
-	tokenizeTranslationText,
-	VerseTranslation
+	tokenizeTranslationText
 } from '$lib/classes/Translation.svelte';
 import { speechSeparator, type QuranTranscriptReference } from '$lib/core/speechParts';
 import { isWordByWordVisualEnabled } from '$lib/services/StyleVisualResolver';
@@ -156,8 +156,7 @@ export function speechContent(
 	const times: number[][] = [];
 	const runs: Array<Run & { referenceType?: string }> = [];
 	for (const clip of clips) {
-		const translation = original ? undefined : clip.translations[id];
-		const tr = translation instanceof VerseTranslation ? translation : undefined;
+		const tr = original ? undefined : clip.translations[id];
 		if (!original && !tr) continue;
 		const quran = clip.parts.some((part) => part.type === 'quran')
 			? inlineStyles(source, row, clip.id, time, 'quran')
@@ -175,11 +174,17 @@ export function speechContent(
 			? inlineStyles(source, row, clip.id, time, 'citation')
 			: undefined;
 		const words = timed ? (clip.alignmentMetadata?.words ?? []) : [];
-		const linked = tr && words.length && parts.some((part) => tr.partWbwRanges[part.id]?.length);
+		const linked = tr && words.length && parts.some((part) => tr.parts[part.id].wbwRanges?.length);
 		const start = times.length;
-		if (original || linked)
-			for (const word of words)
-				times.push([clip.startTime + word.start * 1000, clip.startTime + word.end * 1000]);
+		if (original || linked) {
+			const origin = timelineMs(clip.startTime);
+			for (const word of words) {
+				times.push([
+					toMs(absoluteAt(origin, relativeSeconds(word.start))),
+					toMs(absoluteAt(origin, relativeSeconds(word.end)))
+				]);
+			}
+		}
 		if (speechSeparator(runs.at(-1)?.text ?? '', parts.find((part) => part.text)?.text ?? ''))
 			runs.push({ text: ' ' });
 		let current = 0;
@@ -192,7 +197,7 @@ export function speechContent(
 			const links =
 				linked && tr
 					? normalizeTranslationWbwRanges(
-							tr.partWbwRanges[part.id] ?? [],
+							tr.parts[part.id].wbwRanges ?? [],
 							Math.min(count, words.length - origin),
 							part.styleUnitCount
 						)

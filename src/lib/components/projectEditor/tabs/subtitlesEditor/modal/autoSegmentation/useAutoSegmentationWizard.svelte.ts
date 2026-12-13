@@ -1,3 +1,4 @@
+import toast from 'svelte-5-french-toast';
 import { projectTask } from '$lib/services/providers/projectTask';
 import { capabilities } from '$lib/platform/capabilities';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
@@ -424,6 +425,7 @@ export function useAutoSegmentationWizard() {
 				? 'GPU was unavailable for this run, so processing continued on Cloud CPU automatically.'
 				: null;
 			warningMessage = response.warning ?? null;
+			if (response.warning) toast(response.warning);
 		}
 	}
 
@@ -490,15 +492,19 @@ export function useAutoSegmentationWizard() {
 			const parsed = parseImportedSegmentationJson(importedJsonRaw);
 			importedJsonSegmentCount = parsed.segmentCount;
 			importedJsonParseError = null;
-			response = await runAutoSegmentationFromImportedJson(parsed.response, {
-				audioLaneIndex: selectedAudioLaneIndex,
-				fillBySilence,
-				extendBeforeSilence,
-				extendBeforeSilenceMs,
-				subtitleApplicationMode: showExistingSubtitlesStep(1)
-					? (subtitleApplicationMode ?? 'replace')
-					: 'replace'
-			});
+			response = await runAutoSegmentationFromImportedJson(
+				globalState.currentProject!,
+				parsed.response,
+				{
+					audioLaneIndex: selectedAudioLaneIndex,
+					fillBySilence,
+					extendBeforeSilence,
+					extendBeforeSilenceMs,
+					subtitleApplicationMode: showExistingSubtitlesStep(1)
+						? (subtitleApplicationMode ?? 'replace')
+						: 'replace'
+				}
+			);
 			applySegmentationResponse(response);
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
@@ -561,7 +567,9 @@ export function useAutoSegmentationWizard() {
 		try {
 			if (!isCurrent()) return;
 			response = await runAutoSegmentation(
+				sourceProject,
 				{
+					onWarning: (message) => toast(message, { icon: '⚠️', duration: 10000 }),
 					audioLaneIndex: selectedAudioLaneIndex,
 					minSilenceMs,
 					minSpeechMs,

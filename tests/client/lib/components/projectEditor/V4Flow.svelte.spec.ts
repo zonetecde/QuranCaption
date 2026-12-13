@@ -2,7 +2,7 @@ import { textPart, citationPart, quranPart } from '$lib/core/speechParts';
 import '../../../../../src/app.css';
 import { Edition } from '$lib/classes/Edition';
 import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
-import { VerseTranslation } from '$lib/classes/Translation.svelte';
+import { SpeechTranslation } from '$lib/classes/Translation.svelte';
 import Exporter from '$lib/classes/Exporter';
 import CreateProjectModal from '$lib/components/home/modals/CreateProjectModal.svelte';
 import { page } from '@vitest/browser/context';
@@ -151,7 +151,9 @@ it('edits one V4 project across five tabs, reopens it and exports Arabic and tra
 			vi.spyOn(project.content.projectTranslation, 'downloadVerseTranslation').mockResolvedValue(
 				'In the name of Allah'
 			);
-			expect(await track.splitSubtitle(clip.id)).toBe(true);
+			expect(await track.splitSubtitle(clip.id, globalState.getTimelineState.cursorPosition)).toBe(
+				true
+			);
 			expect(track.clips).toHaveLength(count + 1);
 			window.dispatchEvent(new KeyboardEvent('keydown', { ctrlKey: true, key: 'z' }));
 			expect(track.clips).toHaveLength(count);
@@ -231,7 +233,9 @@ it.each([
 		const quote = citationPart('10:30');
 		const verse = quranPart({ surah: 1, verse: 1, startWord: 1, endWord: 2 });
 		const source = [textPart('Intro '), quote, textPart(' then '), verse, textPart(' end')];
-		expect(globalState.getSpeechTrack.addTranscript(source)).toBe(true);
+		expect(
+			globalState.getSpeechTrack.addTranscript(source, globalState.getTimelineState.cursorPosition)
+		).toBe(true);
 		expect(history.undo()).toBe(true);
 		expect(globalState.getSpeechClips).toHaveLength(0);
 		expect(history.redo()).toBe(true);
@@ -242,7 +246,7 @@ it.each([
 		vi.spyOn(catalog, 'downloadVerseTranslation').mockResolvedValue('In the name of Allah');
 		const lang = (await catalog.addLanguage(project, 'English', edition))!;
 		expect(lang?.quranEdition?.name).toBe('en-test');
-		expect(clip.translations[lang.name]).toBeInstanceOf(VerseTranslation);
+		expect(clip.translations[lang.name]).toBeInstanceOf(SpeechTranslation);
 		await tick();
 		const fields = editor.container.querySelectorAll<HTMLTextAreaElement>(
 			'[data-translation-clip-id] textarea'
@@ -254,8 +258,8 @@ it.each([
 		fields[1].value = 'a quotation';
 		fields[1].dispatchEvent(new Event('input', { bubbles: true }));
 		await tick();
-		const translation = clip.translations[lang.name] as VerseTranslation;
-		expect(translation.partTexts[quote.id]).toBe('a quotation');
+		const translation = clip.translations[lang.name];
+		expect(translation.parts[quote.id]).toEqual({ type: 'citation', text: 'a quotation' });
 		expect(clip.parts[3]).toEqual(verse);
 		history.track('partial translation', () => {
 			translation.getOrCreateQuranSegment(verse.id, 4).endUnitIndex = 2;
@@ -311,10 +315,13 @@ it.each([
 		expect(segment.translations![lang.name]).not.toHaveProperty('text');
 		expect(segment.parts).toEqual(source);
 		const stored = segment.translations![lang.name];
-		const texts = stored.partTexts as Record<string, string>;
-		texts.orphan = 'bad';
-		expect(() => decodeProject(incomplete)).toThrow('Invalid translated text');
-		delete texts.orphan;
+		const translatedParts = stored.parts as Record<string, unknown>;
+		translatedParts.orphan = { type: 'text', text: 'bad' };
+		expect(() => decodeProject(incomplete)).toThrow('Invalid speech translation');
+		delete translatedParts.orphan;
+		translatedParts[quote.id] = { type: 'quran' };
+		expect(() => decodeProject(incomplete)).toThrow('Invalid translated part');
+		translatedParts[quote.id] = { type: 'citation', text: 'a quotation' };
 		segment.parts = [...source, quote];
 		expect(() => decodeProject(incomplete)).toThrow('Invalid speech part');
 		segment.parts = source;
@@ -342,18 +349,19 @@ it.each([
 		const restored = globalState.getSpeechClips[0];
 		expect(restored).toBeInstanceOf(SpeechClip);
 		expect(restored.parts).toEqual(source);
-		expect(restored.translations[lang.name]).toBeInstanceOf(VerseTranslation);
-		expect((restored.translations[lang.name] as VerseTranslation).partTexts).toEqual(
-			translation.partTexts
-		);
+		expect(restored.translations[lang.name]).toBeInstanceOf(SpeechTranslation);
+		expect(restored.translations[lang.name].parts).toEqual(translation.parts);
 		expect(JSON.parse(Exporter.generateSubtitlesJson(copy).content).project.speaker).toBe('Guest');
 		expect(copy.content.projectTranslation.addedTranslationEditions[0].name).toBe(lang.name);
 		const snap = copy.clone();
 		expect(snap.content.projectTranslation.addedTranslationEditions[0].name).toBe(lang.name);
 		expect(
 			(snap.content.timeline.getSubtitleTrack().clips[0] as SpeechClip).getTranslation(lang.name)
-		).toBeInstanceOf(VerseTranslation);
-		await Exporter.exportSubtitles();
+		).toBeInstanceOf(SpeechTranslation);
+		await Exporter.exportSubtitles(
+			globalState.currentProject!,
+			globalState.settings!.subtitleExportSettings
+		);
 		const srt = output.mock.calls[0][1];
 		expect(srt).toContain('Intro 10:30');
 		expect(srt).toContain('Opening a quotation');

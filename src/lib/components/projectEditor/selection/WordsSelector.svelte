@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { scheduleWbwRealign } from '$lib/services/autoSegmentation/auto-realign.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import {
 		addSubtitlePreset,
@@ -358,6 +359,7 @@
 
 			const currentEdited = subtitlesEditorState().editSubtitle;
 			if (currentEdited) {
+				const index = subtitleTrack.clips.indexOf(currentEdited);
 				const applied = await subtitleTrack.editSubtitle(
 					currentEdited,
 					verse,
@@ -367,6 +369,8 @@
 				);
 
 				if (!applied || project !== globalState.currentProject) return;
+				const result = subtitleTrack.clips[index];
+				if (result instanceof SubtitleClip) scheduleWbwRealign([result], { reason: 'text' });
 				// Si on était en train de diviser un sous-titre, on passe au suivant
 				const didAdvance = finishSubtitleEdit(currentEdited.id);
 				toast.success(get(LL).editor.subtitleUpdated());
@@ -382,8 +386,15 @@
 				verse,
 				subtitlesEditorState().startWordIndex,
 				subtitlesEditorState().endWordIndex,
-				subtitlesEditorState().selectedSurah
+				subtitlesEditorState().selectedSurah,
+				project.projectEditorState.timeline.cursorPosition
 			);
+			if (
+				!success &&
+				project === globalState.currentProject &&
+				project.projectEditorState.timeline.cursorPosition < subtitleTrack.getDuration().ms + 1
+			)
+				toast.error(get(LL).editor.endTimeMustBeGreater());
 
 			if (success && project === globalState.currentProject) {
 				await selectNextWord();

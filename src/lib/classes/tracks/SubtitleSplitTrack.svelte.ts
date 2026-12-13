@@ -1,6 +1,6 @@
 import { WordTiming } from '$lib/core/WordTiming';
 import { canSplit, splitClip } from '$lib/core/tracks';
-import { getProjectSession } from '$lib/editor/projectSession';
+import { getProjectSession, projectOf } from '$lib/editor/projectSession';
 import {
 	type Clip,
 	ClipWithTranslation,
@@ -8,12 +8,8 @@ import {
 	SilenceClip,
 	SubtitleClip
 } from '../Clip.svelte.js';
-import { globalState } from '$lib/runes/main.svelte.js';
 import type { Verse } from '../Quran.js';
-import toast from 'svelte-5-french-toast';
-import LL from '$lib/i18n/i18n-svelte';
-import { get } from 'svelte/store';
-import { scheduleWbwRealign } from '$lib/services/autoSegmentation/auto-realign.svelte';
+import { projectTask } from '$lib/services/providers/projectTask';
 import type { Project } from '../Project.js';
 import { ProjectTranslation } from '../ProjectTranslation.svelte.js';
 import { SubtitleVisualMergeTrack } from './SubtitleVisualMergeTrack.svelte.js';
@@ -44,19 +40,14 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 	prepareEdit(label: string, project: Project, gesture = false) {
 		const { history } = getProjectSession(project);
 		const clips = project.content.timeline.getRecitationTrack().clips;
-		const checkpoint = history.checkpoint(gesture);
-		const interactive = gesture || project === globalState.currentProject;
+		const checkpoint = projectTask(project, false, gesture);
 		/** @returns {boolean} La piste appartient toujours à la session capturée. */
 		const isCurrent = () =>
 			checkpoint() &&
-			(!interactive || project === globalState.currentProject) &&
 			this.clips === clips &&
 			Object.is(project.content.timeline.getRecitationTrack(), this);
 		const source = project.content.projectTranslation;
-		const prepared = new ProjectTranslation();
-		prepared.addedTranslationEditions = [...source.addedTranslationEditions];
-		prepared.downloadVerseTranslation = source.downloadVerseTranslation.bind(prepared);
-		prepared.getTranslations = source.getTranslations.bind(prepared);
+		const prepared = source.prepareClipTranslations();
 		return {
 			isCurrent,
 			/**
@@ -106,7 +97,7 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 		lastWordIndex: number,
 		surah: number
 	): Promise<boolean> {
-		const project = globalState.currentProject;
+		const project = projectOf(this);
 		if (!project || !subtitle) return false;
 		const index = this.clips.indexOf(subtitle);
 		if (index < 0) return false;
@@ -134,17 +125,21 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 			}
 			const result = subtitle instanceof SubtitleClip ? subtitle : next;
 			result.markAsManualEdit();
-			scheduleWbwRealign([result], { reason: 'text' });
 		});
 	}
 
 	/**
 	 * Scinde un sous-titre à la position du curseur en conservant ses métadonnées.
 	 * @param {number} clipId Identifiant du clip à scinder.
+	 * @param {number} splitTime Position de coupe en ms.
 	 * @param {SubtitleSplitOptions} options Options qui contrôlent la scission.
 	 * @returns {Promise<boolean>} `true` lorsque le sous-titre a été scindé.
 	 */
-	async splitSubtitle(clipId: number, options: SubtitleSplitOptions = {}): Promise<boolean> {
+	async splitSubtitle(
+		clipId: number,
+		splitTime: number,
+		options: SubtitleSplitOptions = {}
+	): Promise<boolean> {
 		const clipIndex = this.clips.findIndex((clip) => clip.id === clipId);
 		if (clipIndex === -1) return false;
 		const clip = this.clips[clipIndex];
@@ -157,13 +152,12 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 		) {
 			return false;
 		}
-		const project = globalState.currentProject;
+		const project = projectOf(this);
 		if (!project) return false;
 		const edit = this.prepareEdit('split subtitle', project);
 		if (!edit.isCurrent()) return false;
-		const splitTime = project.projectEditorState.timeline.cursorPosition;
+		if (!Number.isFinite(splitTime)) return false;
 		if (splitTime <= clip.startTime || splitTime >= clip.endTime) {
-			toast.error(get(LL).editor.cursorMustBeInsideSubtitle());
 			return false;
 		}
 		/** @param {() => void} commit Coupe préparée. @returns {boolean} Coupe appliquée. */
@@ -180,7 +174,6 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 				: null;
 		const at = candidate?.splitTimeMs ?? splitTime;
 		if (!canSplit(clip, splitTime) || !canSplit(clip, at)) {
-			toast.error(get(LL).editor.clipsTooShort());
 			return false;
 		}
 		if (clip instanceof SubtitleClip) {
@@ -227,16 +220,15 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 		verse: Verse,
 		firstWordIndex: number,
 		lastWordIndex: number,
-		surah: number
+		surah: number,
+		endTime: number
 	): Promise<boolean> {
-		const project = globalState.currentProject;
+		const project = projectOf(this);
 		if (!project) return false;
 		const edit = this.prepareEdit('add subtitle', project);
 		if (!edit.isCurrent()) return false;
 		const startTime = this.getDuration().ms + 1;
-		const endTime = project.projectEditorState.timeline.cursorPosition;
-		if (endTime < startTime) {
-			toast.error(get(LL).editor.endTimeMustBeGreater());
+		if (!Number.isFinite(endTime) || endTime < startTime) {
 			return false;
 		}
 		const clip = await SubtitleContentFactory.createClip(

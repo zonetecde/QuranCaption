@@ -70,6 +70,7 @@
 			globalState.getStylesState.selectedSubtitles,
 			mode
 		);
+		globalState.updateVideoPreviewUI();
 	}
 
 	/**
@@ -91,6 +92,7 @@
 	function unmergeSelectedVisualGroup(): void {
 		if (activeVisualMergeGroupId) {
 			globalState.getSubtitleTrack.unmergeVisualGroup(activeVisualMergeGroupId);
+			globalState.updateVideoPreviewUI();
 		}
 	}
 </script>

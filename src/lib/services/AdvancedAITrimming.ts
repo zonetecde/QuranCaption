@@ -872,11 +872,7 @@ function applyAdvancedTrimValidationSuccessInternal(
 		}
 
 		for (const verseTranslation of verseTranslations) {
-			verseTranslation?.tryRecalculateTranslationIndexes(
-				edition,
-				success.candidate.verseKey,
-				success.candidate.sourceTranslation
-			);
+			verseTranslation?.tryRecalculateTranslationIndexes(success.candidate.sourceTranslation);
 		}
 
 		const ruleReport = collectAdvancedTrimRuleErrors(
@@ -973,11 +969,7 @@ function markInvalidAdvancedTrimTranslationsInternal(
 			)
 				continue;
 
-			verseTranslation.tryRecalculateTranslationIndexes(
-				edition,
-				candidate.verseKey,
-				candidate.sourceTranslation
-			);
+			verseTranslation.tryRecalculateTranslationIndexes(candidate.sourceTranslation);
 			checkedIndexes.add(index);
 			checkedSegments++;
 		}

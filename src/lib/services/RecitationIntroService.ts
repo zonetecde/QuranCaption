@@ -15,12 +15,13 @@ import { CustomClip } from '$lib/classes/Clip.svelte';
 import type { Style } from '$lib/classes/VideoStyle.svelte';
 import LL from '$lib/i18n/i18n-svelte';
 import type editor from '$lib/i18n/en/editor';
-import { globalState } from '$lib/runes/main.svelte';
+import type { Project } from '$lib/classes/Project';
+import { shiftWord, relativeMs } from '$lib/core/time';
 import { downloadFileWithProgress } from './DownloadWithProgress';
 import { ProjectService } from './ProjectService';
 import { refreshSegmentationContextFromTrack } from './autoSegmentation/context';
 import { cancelWbwRealign } from './autoSegmentation/auto-realign.svelte';
-import { ProjectHistoryManager } from './undoRedo/ProjectHistoryManager';
+import { getProjectSession } from '$lib/editor/projectSession';
 
 export const INTRO_RECITERS = [
 	{ id: 'husary', folder: 'Husary_128kbps' },
@@ -82,16 +83,19 @@ function shiftStyleTiming(style: Style, offsetMs: number, visited: Set<Style>): 
 
 /**
  * Prépare les assets puis insère l'introduction et décale le projet en une seule action annulable.
+ * @param {Project} project Document de récitation.
  * @param {{reciterId: IntroReciterId; formulas: IntroFormula[]; paddingStartMs: number; paddingEndMs: number}} options Choix de la modale, espacements en millisecondes.
  * @returns {Promise<void>} Fin de l'insertion ; aucun clip n'est modifié en cas d'échec du téléchargement.
  */
-export async function prependRecitationIntro(options: {
-	reciterId: IntroReciterId;
-	formulas: IntroFormula[];
-	paddingStartMs: number;
-	paddingEndMs: number;
-}): Promise<void> {
-	const project = globalState.currentProject;
+export async function prependRecitationIntro(
+	project: Project,
+	options: {
+		reciterId: IntroReciterId;
+		formulas: IntroFormula[];
+		paddingStartMs: number;
+		paddingEndMs: number;
+	}
+): Promise<void> {
 	const copy = Reflect.get(get(LL).editor, 'recitationIntro') as RecitationIntroTranslations;
 	const { reciterId, paddingStartMs, paddingEndMs } = options;
 	const formulas = (["Isti'adha", 'Basmala'] as const).filter((formula) =>
@@ -149,7 +153,7 @@ export async function prependRecitationIntro(options: {
 	});
 	const offsetMs = startTime + paddingEndMs;
 	if (!Number.isSafeInteger(offsetMs)) throw new Error(copy.invalidSettings());
-	ProjectHistoryManager.track(copy.title(), () => {
+	getProjectSession(project).history.track(copy.title(), () => {
 		cancelWbwRealign(subtitleTrack.clips.filter((clip) => clip instanceof SubtitleClip));
 		const visited = new Set<Style>();
 		for (const track of project.content.timeline.tracks) {
@@ -165,8 +169,8 @@ export async function prependRecitationIntro(options: {
 				) {
 					clip.alignmentMetadata = {
 						...clip.alignmentMetadata,
-						timeFrom: clip.alignmentMetadata.timeFrom + offsetMs / 1000,
-						timeTo: clip.alignmentMetadata.timeTo + offsetMs / 1000
+						timeFrom: shiftWord(clip.alignmentMetadata.timeFrom, relativeMs(offsetMs)),
+						timeTo: shiftWord(clip.alignmentMetadata.timeTo, relativeMs(offsetMs))
 					};
 				}
 				if (clip instanceof CustomClip) {
@@ -196,10 +200,5 @@ export async function prependRecitationIntro(options: {
 		);
 		project.detail.updateVideoDetailAttributes(project.content.timeline);
 		refreshSegmentationContextFromTrack(true, project);
-		project.projectEditorState.videoPreview.isPlaying = false;
-		project.projectEditorState.timeline.cursorPosition = paddingStartMs;
-		project.projectEditorState.timeline.movePreviewTo = paddingStartMs;
-		project.projectEditorState.timeline.scrollX = 0;
 	});
-	globalState.updateVideoPreviewUI();
 }

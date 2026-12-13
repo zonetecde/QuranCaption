@@ -132,6 +132,7 @@ export type LocalSegmentationStatus = {
 };
 
 export type AutoSegmentationOptions = {
+	onWarning?: (message: string) => void;
 	/** Index de la sous-piste audio à fusionner pour la segmentation. */
 	audioLaneIndex?: number;
 	minSilenceMs?: number;
@@ -194,11 +195,7 @@ export type AutoSegmentationAudioClip = {
 	riwayah?: SegmentationRiwayah;
 };
 
-export type VerseRef = {
-	surah: number;
-	verse: number;
-	word: number;
-};
+export type { VerseRef } from '$lib/core/quran';
 
 export type PredefinedType =
 	| 'Basmala'
@@ -252,6 +249,7 @@ export type ApplySegmentationResponseParams = {
 	device?: SegmentationDevice | null;
 	riwayah?: SegmentationRiwayah | null;
 	warningOverride?: string;
+	applyReading?: boolean;
 	isCurrent: () => boolean;
 	project: import('$lib/classes/Project').Project;
 	headless?: boolean;

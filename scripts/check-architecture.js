@@ -65,13 +65,18 @@ for (const file of files) {
 		/videoStyles\/(styleRuntime|StyleOverrideService)\.ts$/.test(file);
 	if (/\bglobalState\b/.test(text)) globals++;
 	firstTracks += text.match(/\bgetFirstTrack\(/g)?.length ?? 0;
-	const ai = /^src\/lib\/(services\/(Ai\w+|AdvancedAITrimming)|editor\/translationEdits)\.ts$/.test(
-		file
-	);
-	if ((core || render || ai) && /\bglobalState\b/.test(text))
+	const command =
+		/^src\/lib\/classes\/(tracks\/.*|Clip|SpeechClip|ProjectContent|Translation|ProjectTranslation|VerseRange)(\.svelte)?\.ts$/.test(
+			file
+		) ||
+		/^src\/lib\/services\/(autoSegmentation\/.*|Ai\w+|AdvancedAITrimming|AIProjectTranslationService|SpeechToTextService|ReferenceDetectionService|SubtitleCorrectionService|SubtitleRearrangementService|RecitationIntroService|AudioNormalizationService|HifzHelper|OverlayLayerService|StyleMutationService|providers\/projectTask)\.ts$/.test(
+			file
+		) ||
+		file === 'src/lib/editor/translationEdits.ts';
+	if ((core || render || command) && /\bglobalState\b/.test(text))
 		failures.push(file + ' reads globalState');
-	if (ai && /\bProjectHistoryManager\b/.test(text))
-		failures.push(file + ' uses active editor history');
+	if (command && /\b(ProjectHistoryManager|projectEditorState)\b/.test(text))
+		failures.push(file + ' depends on the active editor');
 	if (core && /\b(window|document\.createElement|HTMLElement|localStorage|navigator)\b/.test(text))
 		failures.push(file + ' requires a browser');
 	const links = [];
@@ -82,6 +87,8 @@ for (const file of files) {
 		const target = resolve(file, spec);
 		if (core && !target?.startsWith('src/lib/core/')) failures.push(file + ' imports ' + spec);
 		if (render && target?.match(/^src\/(routes|lib\/(components|runes))\//))
+			failures.push(file + ' imports ' + spec);
+		if (command && (target?.startsWith('src/lib/components/') || spec === 'svelte-5-french-toast'))
 			failures.push(file + ' imports ' + spec);
 		if (target) links.push(target);
 	}

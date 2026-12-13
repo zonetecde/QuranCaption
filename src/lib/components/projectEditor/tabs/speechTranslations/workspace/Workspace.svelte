@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { VerseTranslation } from '$lib/classes/Translation.svelte';
 	import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 
 	import LL from '$lib/i18n/i18n-svelte';
@@ -103,7 +102,7 @@
 				editionsToShow().some((edition) => {
 					const tr = subtitle.translations[edition.name];
 					return (
-						tr instanceof VerseTranslation &&
+						tr &&
 						project.content.projectTranslation
 							.resolveStructuredTranslationText(edition, subtitle, tr)
 							.toLowerCase()

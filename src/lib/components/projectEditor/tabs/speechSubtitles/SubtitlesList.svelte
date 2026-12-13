@@ -5,7 +5,7 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { untrack } from 'svelte';
-	import { Translation, VerseTranslation } from '$lib/classes/Translation.svelte';
+	import { SpeechTranslation } from '$lib/classes/Translation.svelte';
 	import { getTranscriptReferenceRenderParts } from '$lib/render/transcriptReferences';
 	import { prefetchTranscriptReferences } from '$lib/services/TranscriptReferenceService';
 
@@ -109,7 +109,12 @@
 	$effect(() => {
 		const _cursor = globalState.getTimelineState.cursorPosition;
 		const _clipCount = allClips().length;
-		const current = untrack(() => globalState.getSpeechTrack.getCurrentSubtitleToDisplay(true));
+		const current = untrack(() =>
+			globalState.getSpeechTrack.getCurrentSubtitleToDisplay(
+				globalState.getTimelineState.cursorPosition,
+				true
+			)
+		);
 		currentTranscriptId = current?.id ?? null;
 	});
 
@@ -231,7 +236,7 @@
 					{#if Object.keys(clip.translations).length > 0}
 						<div class="mt-3 flex flex-col gap-2 border-t border-[var(--border-color)] pt-3">
 							{#each Object.entries(clip.translations) as [translation, value] (translation)}
-								{#if value instanceof Translation}
+								{#if value instanceof SpeechTranslation}
 									<div class="flex items-start gap-2">
 										<span
 											class="monospaced shrink-0 rounded border border-[var(--border-color)] bg-[var(--bg-accent)] px-1.5 py-0.5 text-[0.65rem] font-semibold uppercase text-[var(--text-thirdly)]"
@@ -239,14 +244,12 @@
 											{translation.slice(0, 3)}
 										</span>
 										<span dir="auto" class="text-sm leading-relaxed text-[var(--text-secondary)]">
-											{value instanceof VerseTranslation && value.isStructuredTranslation
-												? globalState.getProjectTranslation.resolveStructuredTranslationText(
-														globalState.getProjectTranslation.getEditionFromName(translation),
-														clip,
-														value,
-														true
-													)
-												: value.text}
+											{globalState.getProjectTranslation.resolveStructuredTranslationText(
+												globalState.getProjectTranslation.getEditionFromName(translation),
+												clip,
+												value,
+												true
+											)}
 										</span>
 									</div>
 								{/if}

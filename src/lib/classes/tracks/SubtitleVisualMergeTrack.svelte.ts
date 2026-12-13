@@ -1,3 +1,5 @@
+import { timelineMsToSeconds } from '$lib/core/time';
+import { editDocument, projectOf } from '$lib/editor/projectSession';
 import {
 	type Clip,
 	isClipPendingVerification,
@@ -8,8 +10,6 @@ import {
 	canonicalizePredefinedSubtitleType,
 	type VisualMergeMode
 } from '../Clip.svelte.js';
-import { globalState } from '$lib/runes/main.svelte.js';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 import {
 	type TimedSubtitle,
 	SubtitleVisualMergeService,
@@ -17,9 +17,6 @@ import {
 	type VisualMergeSelection
 } from './subtitles/SubtitleVisualMergeService.js';
 import { Track } from './Track.svelte.js';
-import LL from '$lib/i18n/i18n-svelte';
-import toast from 'svelte-5-french-toast';
-import { get } from 'svelte/store';
 import { cancelWbwRealign } from '$lib/services/autoSegmentation/auto-realign.svelte';
 
 export type {
@@ -48,26 +45,14 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 	 * @returns {void}
 	 */
 	override removeClip(id: number, makeNextClipStartAtThisClipStartTime: boolean = false): void {
-		ProjectHistoryManager.begin('remove subtitle clip');
-		try {
+		return editDocument(this, 'remove subtitle clip', () => {
 			const clipToRemove = this.clips.find((clip) => clip.id === id);
 			if (clipToRemove && this.isSegment(clipToRemove) && clipToRemove.visualMergeGroupId) {
-				this.unmergeVisualGroup(clipToRemove.visualMergeGroupId, false);
+				this.clearVisualGroup(clipToRemove.visualMergeGroupId);
 			}
 
 			super.removeClip(id, makeNextClipStartAtThisClipStartTime);
-			if (clipToRemove && globalState.currentProject) {
-				const editorState = globalState.getSubtitlesEditorState;
-				if (editorState.editSubtitle?.id === id) {
-					editorState.editSubtitle = null;
-					editorState.pendingSplitEditNextId = null;
-				} else if (editorState.pendingSplitEditNextId === id) {
-					editorState.pendingSplitEditNextId = null;
-				}
-			}
-		} finally {
-			ProjectHistoryManager.commit();
-		}
+		});
 	}
 
 	/**
@@ -76,7 +61,8 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 	 * @returns {VisualMergeSelection | null} Les clips tries si la selection est eligible, sinon `null`.
 	 */
 	getVisualMergeSelection(selection: Clip[]): VisualMergeSelection<T> | null {
-		if (!selection.every(this.isSegment)) return null;
+		if (!selection.every(this.isSegment) || selection.some((clip) => !this.clips.includes(clip)))
+			return null;
 		return SubtitleVisualMergeService.getSelection(this.clips, selection);
 	}
 
@@ -111,8 +97,7 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 	 * @returns {boolean} `true` si le merge a ete applique.
 	 */
 	applyVisualMerge(selection: Clip[], mode: VisualMergeMode): boolean {
-		ProjectHistoryManager.begin('apply visual merge');
-		try {
+		return editDocument(this, 'apply visual merge', () => {
 			const mergeSelection = this.getVisualMergeSelection(selection);
 			if (!mergeSelection) return false;
 			if (!this.canUseArabicVisualMerge(mergeSelection.clips)) {
@@ -126,7 +111,7 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 			);
 
 			for (const groupId of touchedGroupIds) {
-				this.unmergeVisualGroup(groupId, false);
+				this.clearVisualGroup(groupId);
 			}
 
 			const groupId = `visual-merge-${Date.now()}-${mergeSelection.clips[0].id}`;
@@ -134,23 +119,8 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 				clip.setVisualMerge(groupId, mode);
 			}
 
-			if (globalState.currentProject) {
-				const selectedSubtitleIds = new Set(
-					globalState.getStylesState.selectedSubtitles.map((subtitle) => subtitle.id)
-				);
-				if (mergeSelection.clips.some((clip) => selectedSubtitleIds.has(clip.id))) {
-					globalState.getStylesState.selectedSubtitles =
-						globalState.getStylesState.normalizeSubtitleSelection(
-							globalState.getStylesState.selectedSubtitles
-						);
-				}
-			}
-
-			globalState.updateVideoPreviewUI();
 			return true;
-		} finally {
-			ProjectHistoryManager.commit();
-		}
+		});
 	}
 
 	/**
@@ -160,7 +130,7 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 	 * @returns {void}
 	 */
 	applyVisualMergeToAll(mode: VisualMergeMode, crossVerses: boolean): void {
-		ProjectHistoryManager.track('merge all subtitles', () => {
+		editDocument(this, 'merge all subtitles', () => {
 			let group: T[] = [];
 			// Le marqueur de fin permet de traiter le dernier groupe dans la même boucle.
 			for (const clip of [...this.clips, null]) {
@@ -191,20 +161,12 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 	/**
 	 * Retire le merge visuel de tout un groupe.
 	 * @param {string} groupId Identifiant du groupe a casser.
-	 * @param {boolean} updatePreview Indique s'il faut rafraichir la preview ensuite.
 	 * @returns {void}
 	 */
-	unmergeVisualGroup(groupId: string, updatePreview: boolean = true): void {
-		ProjectHistoryManager.begin('unmerge visual group');
-		try {
+	unmergeVisualGroup(groupId: string): void {
+		return editDocument(this, 'unmerge visual group', () => {
 			this.clearVisualGroup(groupId);
-
-			if (updatePreview) {
-				globalState.updateVideoPreviewUI();
-			}
-		} finally {
-			ProjectHistoryManager.commit();
-		}
+		});
 	}
 
 	/**
@@ -227,27 +189,28 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 		const mergeGroup = this.getVisualMergeGroupForClipId(leftClip.id);
 		if (!mergeGroup || mergeGroup.groupId !== leftClip.visualMergeGroupId) return false;
 
-		const leftIndex = mergeGroup.clips.findIndex((clip) => clip.id === leftClip.id);
-		if (leftIndex === -1 || mergeGroup.clips[leftIndex + 1]?.id !== rightClip.id) return false;
+		const leftIndex = mergeGroup.clips.indexOf(leftClip);
+		if (leftIndex === -1 || mergeGroup.clips[leftIndex + 1] !== rightClip) return false;
 
 		const mode = leftClip.visualMergeMode;
 		const leftSide = mergeGroup.clips.slice(0, leftIndex + 1);
 		const rightSide = mergeGroup.clips.slice(leftIndex + 1);
 
-		for (const clip of mergeGroup.clips) {
-			clip.clearVisualMerge();
-		}
-
-		for (const side of [leftSide, rightSide]) {
-			if (side.length <= 1) continue;
-			const groupId = `visual-merge-${Date.now()}-${side[0].id}`;
-			for (const clip of side) {
-				clip.setVisualMerge(groupId, mode);
+		return editDocument(this, 'split visual group', () => {
+			for (const clip of mergeGroup.clips) {
+				clip.clearVisualMerge();
 			}
-		}
 
-		globalState.updateVideoPreviewUI();
-		return true;
+			for (const side of [leftSide, rightSide]) {
+				if (side.length <= 1) continue;
+				const groupId = `visual-merge-${Date.now()}-${side[0].id}`;
+				for (const clip of side) {
+					clip.setVisualMerge(groupId, mode);
+				}
+			}
+
+			return true;
+		});
 	}
 
 	/**
@@ -268,38 +231,28 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 			| 'Tasleem'
 			| 'Sadaqa'
 	) {
-		let newSubtitleClip: SilenceClip | PredefinedSubtitleClip | undefined = undefined;
-
-		if (this.isSegment(subtitle) && subtitle.visualMergeGroupId) {
-			this.unmergeVisualGroup(subtitle.visualMergeGroupId, false);
-		}
-
-		if (presetChoice === 'Silence') {
-			newSubtitleClip = new SilenceClip(subtitle.startTime, subtitle.endTime);
-		} else if (presetChoice === 'Basmala') {
-			newSubtitleClip = new PredefinedSubtitleClip(subtitle.startTime, subtitle.endTime, 'Basmala');
-		} else {
-			newSubtitleClip = new PredefinedSubtitleClip(
-				subtitle.startTime,
-				subtitle.endTime,
-				canonicalizePredefinedSubtitleType(presetChoice)
-			);
-		}
-
-		// Modiife le clip existant ou le remplace par le nouveau clip pré-défini
-		if (newSubtitleClip) {
-			if (
-				newSubtitleClip instanceof ClipWithTranslation &&
-				subtitle instanceof ClipWithTranslation
-			) {
-				newSubtitleClip.associatedImagePath = subtitle.associatedImagePath;
-			}
-
-			const clipIndex = this.clips.findIndex((clip) => clip.id === subtitle.id);
-			if (clipIndex !== -1) {
-				this.clips[clipIndex] = newSubtitleClip;
-			}
-		}
+		const index = this.clips.indexOf(subtitle);
+		const project = projectOf(this);
+		if (index < 0 || (project?.kind === 'speech' && presetChoice !== 'Silence')) return;
+		editDocument(this, 'change subtitle type', () => {
+			if (this.isSegment(subtitle) && subtitle.visualMergeGroupId)
+				this.clearVisualGroup(subtitle.visualMergeGroupId);
+			const next =
+				presetChoice === 'Silence'
+					? new SilenceClip(subtitle.startTime, subtitle.endTime)
+					: new PredefinedSubtitleClip(
+							subtitle.startTime,
+							subtitle.endTime,
+							canonicalizePredefinedSubtitleType(presetChoice),
+							'',
+							false,
+							null,
+							project?.content.projectTranslation
+						);
+			if (next instanceof ClipWithTranslation && subtitle instanceof ClipWithTranslation)
+				next.associatedImagePath = subtitle.associatedImagePath;
+			this.clips[index] = next;
+		});
 	}
 	/**
 	 * Dissocie un groupe dans la transaction de la piste, même hors éditeur.
@@ -328,7 +281,7 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 		time: number,
 		source: 'cursor' | 'drag'
 	): boolean {
-		const project = globalState.currentProject;
+		const project = projectOf(this);
 		if (!project || !project.content.timeline.tracks.includes(this) || !this.clips.includes(clip))
 			return false;
 		if (!Number.isFinite(time) || time < 0) return false;
@@ -348,7 +301,7 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 		const moveNeighbor = neighbor && adjacent !== (start ? neighbor.endTime : neighbor.startTime);
 		if (!moveClip && !moveNeighbor) return false;
 
-		return ProjectHistoryManager.track('move subtitle boundary', () => {
+		return editDocument(this, 'move subtitle boundary', () => {
 			if (project.kind === 'recitation')
 				cancelWbwRealign(
 					[clip, neighbor].filter((item): item is SubtitleClip => item instanceof SubtitleClip)
@@ -404,22 +357,15 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 
 	/**
 	 * Ajoute un clip de silence à la piste.
+	 * @param {number} endTime Fin du silence ajouté en fin de piste, en ms.
 	 * @param {number} beforeClipOfId Si spécifié, ajoute le silence avant le clip avec cet ID.
 	 * @returns {boolean} `true` si le silence a été ajouté, sinon `false`.
 	 */
-	addSilence(beforeClipOfId: number = -1): boolean {
-		ProjectHistoryManager.begin('add silence');
-		try {
+	addSilence(endTime: number, beforeClipOfId: number = -1): boolean {
+		return editDocument(this, 'add silence', () => {
 			if (beforeClipOfId === -1) {
 				const startTime = this.getDuration().ms + 1;
-				const endTime =
-					globalState.currentProject?.projectEditorState.timeline.cursorPosition || -1;
-
-				if (endTime < startTime) {
-					toast.error(get(LL).editor.endTimeMustBeGreater());
-					return false;
-				}
-
+				if (!Number.isFinite(endTime) || endTime < startTime) return false;
 				this.clips.push(new SilenceClip(startTime, endTime));
 
 				return true;
@@ -437,7 +383,6 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 
 							// Vérifie si le clip actuel fera moins de 100ms
 							if (element.endTime - (endTime + 1) < 100) {
-								toast.error(get(LL).editor.cannotAddSilenceTooShort());
 								return false;
 							}
 
@@ -452,7 +397,6 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 							const startTime = 0;
 							const endTime = 500; // Durée de 500ms par défaut
 							if (element.endTime - (endTime + 1) < 100) {
-								toast.error(get(LL).editor.cannotAddSilenceTooShort());
 								return false;
 							}
 							this.clips.unshift(new SilenceClip(startTime, endTime));
@@ -465,9 +409,7 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 			}
 
 			return false;
-		} finally {
-			ProjectHistoryManager.commit();
-		}
+		});
 	}
 
 	/**
@@ -520,11 +462,14 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 
 	/**
 	 * Retourne le sous-titre à afficher à la position courante.
+	 * @param {number} cursorPos Position en ms.
 	 * @param {boolean} anyType Autorise tout type de clip lorsqu'il vaut `true`.
 	 * @returns {T | PredefinedSubtitleClip | Clip | null} Clip visible ou `null`.
 	 */
-	getCurrentSubtitleToDisplay(anyType: boolean = false): T | PredefinedSubtitleClip | null | Clip {
-		const cursorPos = globalState.getTimelineState.cursorPosition;
+	getCurrentSubtitleToDisplay(
+		cursorPos: number,
+		anyType: boolean = false
+	): T | PredefinedSubtitleClip | null | Clip {
 		const clip = this.getCurrentClip(cursorPos);
 
 		if (clip && (anyType || this.isSegment(clip) || clip instanceof PredefinedSubtitleClip)) {
@@ -545,11 +490,20 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 	 * @returns {boolean} `true` si le décalage a été appliqué, sinon `false` (ex: temps négatif,
 	 *          chevauchement avec la zone non-décalée).
 	 */
-	shiftAllClips(offsetMs: number, fromMs: number = 0): boolean {
-		ProjectHistoryManager.begin('shift subtitles');
-		try {
+	shiftAllClips(
+		offsetMs: number,
+		fromMs: number = 0,
+		onIssue?: (
+			reason:
+				| 'cannotShiftInvalidTiming'
+				| 'noSubtitlesToShift'
+				| 'cannotShiftBeforeZero'
+				| 'cannotShiftBackward'
+		) => void
+	): boolean {
+		return editDocument(this, 'shift subtitles', () => {
 			if (!Number.isFinite(offsetMs) || !Number.isFinite(fromMs)) {
-				toast.error(get(LL).editor.cannotShiftInvalidTiming());
+				onIssue?.('cannotShiftInvalidTiming');
 				return false;
 			}
 
@@ -558,14 +512,14 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 			const cutoffMs = Math.max(0, fromMs);
 			const targets = this.clips.filter((clip) => clip.startTime >= cutoffMs);
 			if (targets.length === 0) {
-				toast(get(LL).editor.noSubtitlesToShift(), { icon: 'ℹ️' });
+				onIssue?.('noSubtitlesToShift');
 				return true;
 			}
 
 			// Vérification : est-ce que le décalage rendrait un temps négatif ?
 			for (const clip of targets) {
 				if (clip.startTime + offsetMs < 0) {
-					toast.error(get(LL).editor.cannotShiftBeforeZero());
+					onIssue?.('cannotShiftBeforeZero');
 					return false;
 				}
 			}
@@ -595,7 +549,7 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 						const newBlockingDuration = newBlockingEndTime - lastNonShiftedClip.startTime;
 
 						if (newBlockingDuration < 100) {
-							toast.error(get(LL).editor.cannotShiftBackward());
+							onIssue?.('cannotShiftBackward');
 							return false;
 						}
 
@@ -611,14 +565,12 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 				clip.startTime += offsetMs;
 				clip.endTime += offsetMs;
 				if (this.isSegment(clip) && clip.alignmentMetadata) {
-					clip.alignmentMetadata.timeFrom = clip.startTime / 1000;
-					clip.alignmentMetadata.timeTo = clip.endTime / 1000;
+					clip.alignmentMetadata.timeFrom = timelineMsToSeconds(clip.startTime);
+					clip.alignmentMetadata.timeTo = timelineMsToSeconds(clip.endTime);
 				}
 			}
 
 			return true;
-		} finally {
-			ProjectHistoryManager.commit();
-		}
+		});
 	}
 }

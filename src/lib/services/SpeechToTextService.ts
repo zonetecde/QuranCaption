@@ -1,3 +1,15 @@
+import {
+	durationBetween,
+	relativeSeconds,
+	relativeTo,
+	sourceAt,
+	sourceMs,
+	timelineMs,
+	timelineMsToSeconds,
+	timelineSeconds,
+	timelineSecondsToMs,
+	toSeconds
+} from '$lib/core/time';
 import { textPart } from '$lib/core/speechParts';
 import { requestSpeech } from './providers/speech';
 import { projectTask } from './providers/projectTask';
@@ -11,7 +23,7 @@ import type { SpeechToTextSettings } from '$lib/classes/Settings.svelte';
 import type editor from '$lib/i18n/en/editor';
 import LL from '$lib/i18n/i18n-svelte';
 
-import { getProjectSession } from '$lib/editor/projectSession';
+import { getProjectSession, projectChanged } from '$lib/editor/projectSession';
 
 const AUDIO_TOO_LARGE_ERROR = /STT_SIZE|STT_HTTP_413/u;
 
@@ -396,7 +408,7 @@ export async function transcribeProjectAudio(
 		}
 	}
 	assertCurrentSource();
-	const duration = (source.end - source.start) / 1000;
+	const duration = toSeconds(durationBetween(timelineMs(source.start), timelineMs(source.end)));
 	const overlapSeconds = 1.5;
 	let chunkSeconds = options.transcribeInBatches ? batchSeconds : null;
 	const words: SpeechWord[] = [];
@@ -416,7 +428,7 @@ export async function transcribeProjectAudio(
 					{
 						request: {
 							sourcePath: asset.filePath,
-							startSeconds: source.offset / 1000 + from,
+							startSeconds: toSeconds(sourceAt(sourceMs(source.offset), relativeSeconds(from))),
 							durationSeconds: to - from,
 							provider: options.provider,
 							apiKey,
@@ -453,7 +465,7 @@ export async function transcribeProjectAudio(
 		}
 		assertCurrentSource();
 		language ||= detectedLanguage(response);
-		const timelineStart = source.start / 1000;
+		const timelineStart = timelineMsToSeconds(source.start);
 		words.push(
 			...normalizeSpeechWords(response, timelineStart + from, to - from).filter((word) => {
 				const midpoint = (word.start + word.end) / 2 - timelineStart;
@@ -477,8 +489,8 @@ export async function transcribeProjectAudio(
 	);
 	assertCurrentSource();
 	// Le seuil de 2 ms correspond aux clips de silence créés ci-dessous.
-	const starts = subtitles.map((segment) => Math.round(segment.start * 1000));
-	const ends = subtitles.map((segment) => Math.round(segment.end * 1000));
+	const starts = subtitles.map((segment) => timelineSecondsToMs(segment.start));
+	const ends = subtitles.map((segment) => timelineSecondsToMs(segment.end));
 	const firstLimit = overwriteExisting
 		? 0
 		: track.clips.reduce(
@@ -508,13 +520,13 @@ export async function transcribeProjectAudio(
 			null,
 			{
 				source: 'api',
-				timeFrom: starts[index] / 1000,
-				timeTo: ends[index] / 1000,
+				timeFrom: timelineMsToSeconds(starts[index]),
+				timeTo: timelineMsToSeconds(ends[index]),
 				matchedText: segment.text,
 				words: segment.words.map((word) => ({
 					word: word.word,
-					start: word.start - starts[index] / 1000,
-					end: word.end - starts[index] / 1000,
+					start: toSeconds(relativeTo(timelineSeconds(word.start), timelineMs(starts[index]))),
+					end: toSeconds(relativeTo(timelineSeconds(word.end), timelineMs(starts[index]))),
 					spokenDuration: word.end - word.start
 				}))
 			}
@@ -553,11 +565,6 @@ export async function transcribeProjectAudio(
 					? 'rtl'
 					: 'ltr'
 			);
-		if (overwriteExisting) {
-			project.projectEditorState.subtitlesEditor.editSubtitle = null;
-			project.projectEditorState.subtitlesEditor.pendingSplitEditNextId = null;
-			project.projectEditorState.stylesEditor.selectedSubtitles = [];
-		}
 		track.rawTranscription = {
 			language: project.detail.audioLanguage,
 			device: options.provider,
@@ -579,15 +586,8 @@ export async function transcribeProjectAudio(
 		const first = track.clips[0];
 		if (first && first.startTime > 1) track.clips.unshift(new SilenceClip(0, first.startTime - 1));
 		project.detail.updateVideoDetailAttributes(project.content.timeline);
-		getProjectSession(project).history.assign(
-			project.projectEditorState.subtitlesEditor,
-			'completedAiSteps',
-			{
-				correction: false,
-				rearrangement: false,
-				references: false
-			}
-		);
+		track.completedAiSteps = { correction: false, rearrangement: false, references: false };
+		if (overwriteExisting) projectChanged(project, 'replaced');
 	});
 	return { count: clips.length };
 }

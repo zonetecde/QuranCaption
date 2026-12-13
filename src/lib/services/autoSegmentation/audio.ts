@@ -1,3 +1,4 @@
+import { sourceMs, timelineMs, toMs, toSeconds, durationMs } from '$lib/core/time';
 import { capabilities } from '$lib/platform/capabilities';
 import { invoke } from '@tauri-apps/api/core';
 import type { Project } from '$lib/classes/Project';
@@ -78,10 +79,12 @@ export function getAutoSegmentationAudioClips(
 		clips.push({
 			filePath,
 			fileName,
-			startMs: Math.max(0, Math.round(startTime)),
-			endMs: Math.max(0, Math.round(endTime)),
+			startMs: Math.max(0, Math.round(toMs(timelineMs(startTime)))),
+			endMs: Math.max(0, Math.round(toMs(timelineMs(endTime)))),
 			sourceStartMs:
-				typeof sourceStartTime === 'number' ? Math.max(0, Math.round(sourceStartTime)) : 0,
+				typeof sourceStartTime === 'number'
+					? Math.max(0, Math.round(toMs(sourceMs(sourceStartTime))))
+					: 0,
 			...(riwayah ? { riwayah } : {})
 		});
 	}
@@ -131,7 +134,7 @@ export function getAutoSegmentationAudioDurationS(
 	const clips = getAutoSegmentationAudioClips(project, laneIndex, trackId);
 	if (clips.length === 0) return 0;
 	const totalMs = clips.reduce((sum, clip) => sum + Math.max(0, clip.endMs - clip.startMs), 0);
-	return totalMs / 1000;
+	return toSeconds(durationMs(totalMs));
 }
 
 /**

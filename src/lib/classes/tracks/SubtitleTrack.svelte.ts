@@ -1,15 +1,13 @@
+import { wordIndexInVerse } from '$lib/core/quran';
+import { wordTimeMs, timelineMsToSeconds, durationMs, toSeconds } from '$lib/core/time';
+import { editDocument, projectOf } from '$lib/editor/projectSession';
 import { TrackType } from '../enums.js';
 import {
 	PredefinedSubtitleClip,
 	SubtitleClip,
 	type PredefinedSubtitleType
 } from '../Clip.svelte.js';
-import { globalState } from '$lib/runes/main.svelte.js';
 import { resolveCurrentSurahFromClips } from '$lib/services/ExportCaptureTiming';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-import toast from 'svelte-5-french-toast';
-import LL from '$lib/i18n/i18n-svelte';
-import { get } from 'svelte/store';
 import { SubtitleSplitTrack } from './SubtitleSplitTrack.svelte.js';
 import { Quran } from '../Quran.js';
 import { refreshSegmentationContextFromTrack } from '$lib/services/autoSegmentation/context';
@@ -46,7 +44,7 @@ export class SubtitleTrack extends SubtitleSplitTrack {
 		)
 			return null;
 
-		const project = globalState.currentProject;
+		const project = projectOf(this);
 		if (project?.kind !== 'recitation' || project.content.timeline.getRecitationTrack() !== this)
 			return null;
 		// Les instantanés permettent de revenir en arrière sans dégrader les timestamps.
@@ -72,7 +70,7 @@ export class SubtitleTrack extends SubtitleSplitTrack {
 			)
 				return null;
 			for (let i = 0; i < metadata.words.length - 1; i++) {
-				const time = Math.round((metadata.timeFrom + metadata.words[i].end) * 1000) - 1;
+				const time = Math.round(wordTimeMs(metadata.timeFrom, metadata.words[i].end)) - 1;
 				if (time - left.startTime < 100 || right.endTime - time - 1 < 100) continue;
 				candidates.push({ time, offset: side === 0 ? i + 1 - metadata.words.length : i + 1 });
 			}
@@ -112,7 +110,6 @@ export class SubtitleTrack extends SubtitleSplitTrack {
 			if (
 				!properties ||
 				currentRevision !== revision ||
-				globalState.currentProject !== project ||
 				this.clips[leftIndex] !== left ||
 				this.clips[leftIndex + 1] !== right
 			)
@@ -146,8 +143,8 @@ export class SubtitleTrack extends SubtitleSplitTrack {
 					clip.arabicInlineStyleRuns =
 						candidate.offset === 0 ? originals[side].arabicInlineStyleRuns : [];
 					const words = absoluteWords.filter((word) => {
-						const index = Number(word.location.split(':')[2]) - 1;
-						return index >= start && index <= end;
+						const index = wordIndexInVerse(word.location, clip.surah, clip.verse);
+						return index !== null && index >= start && index <= end;
 					});
 					const metadata = originals[side].alignmentMetadata;
 					clip.alignmentMetadata = metadata
@@ -156,15 +153,19 @@ export class SubtitleTrack extends SubtitleSplitTrack {
 								refFrom: `${clip.surah}:${clip.verse}:${start + 1}`,
 								refTo: `${clip.surah}:${clip.verse}:${end + 1}`,
 								matchedText: clip.text,
-								timeFrom: clip.startTime / 1000,
-								timeTo: clip.endTime / 1000,
+								timeFrom: timelineMsToSeconds(clip.startTime),
+								timeTo: timelineMsToSeconds(clip.endTime),
 								words: words.map((word, i) => ({
 									...word,
-									start: i === 0 ? 0 : Math.max(0, word.start - clip.startTime / 1000),
+									start:
+										i === 0 ? 0 : Math.max(0, word.start - timelineMsToSeconds(clip.startTime)),
 									end:
 										i === words.length - 1
-											? clip.duration / 1000
-											: Math.min(clip.duration / 1000, word.end - clip.startTime / 1000)
+											? toSeconds(durationMs(clip.duration))
+											: Math.min(
+													toSeconds(durationMs(clip.duration)),
+													word.end - timelineMsToSeconds(clip.startTime)
+												)
 								}))
 							}
 						: null;
@@ -172,7 +173,6 @@ export class SubtitleTrack extends SubtitleSplitTrack {
 				appliedOffset = candidate.offset;
 				refreshSegmentationContextFromTrack(true, project);
 				project.detail.updateVideoDetailAttributes(project.content.timeline);
-				globalState.updateVideoPreviewUI();
 			});
 		};
 	}
@@ -180,37 +180,37 @@ export class SubtitleTrack extends SubtitleSplitTrack {
 	/**
 	 * Retourne la sourate actuellement lue à la position du curseur (pour l'affiche du nom de la
 	 * sourate sur la vidéo)
-	 * @param {number} [time] Position à inspecter en millisecondes.
+	 * @param {number} cursorPos Position à inspecter en millisecondes.
 	 * @returns {number} Numéro de la sourate active.
 	 */
-	getCurrentSurah(time?: number): number {
-		const cursorPos = time !== undefined ? time : globalState.getTimelineState.cursorPosition;
-
+	getCurrentSurah(cursorPos: number): number {
 		return resolveCurrentSurahFromClips(this.clips, cursorPos);
 	}
 
 	/**
 	 * Ajoute un sous-titre prédéfini jusqu'à la position courante du curseur.
 	 * @param {PredefinedSubtitleType} type Type de sous-titre prédéfini à créer.
+	 * @param {number} endTime Fin du segment en ms.
 	 * @returns {boolean} `true` lorsque le clip a été ajouté.
 	 */
-	addPredefinedSubtitle(type: PredefinedSubtitleType): boolean {
-		ProjectHistoryManager.begin('add predefined subtitle');
-		try {
+	addPredefinedSubtitle(type: PredefinedSubtitleType, endTime: number): boolean {
+		return editDocument(this, 'add predefined subtitle', () => {
 			const startTime = this.getDuration().ms + 1;
-			const endTime = globalState.currentProject?.projectEditorState.timeline.cursorPosition || -1;
-
-			if (endTime < startTime) {
-				toast.error(get(LL).editor.endTimeMustBeGreater());
-				return false;
-			}
-
-			this.clips.push(new PredefinedSubtitleClip(startTime, endTime, type));
+			if (!Number.isFinite(endTime) || endTime < startTime) return false;
+			this.clips.push(
+				new PredefinedSubtitleClip(
+					startTime,
+					endTime,
+					type,
+					'',
+					false,
+					null,
+					projectOf(this)?.content.projectTranslation
+				)
+			);
 
 			return true;
-		} finally {
-			ProjectHistoryManager.commit();
-		}
+		});
 	}
 }
 

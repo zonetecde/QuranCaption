@@ -82,10 +82,10 @@ describe('detectCoverageGapIndices', () => {
 
 	it('still flags jumps between other surahs', async () => {
 		const segments: Segment[] = [
-			{ ref_from: '2:1:1', ref_to: '2:1:2' },
+			{ ref_from: '2:1:1', ref_to: '2:1:1' },
 			{ ref_from: '59:18:1', ref_to: '59:18:10' }
 		];
-		const deps = createDeps({ '2:1': 2, '59:18': 17 }, { 2: 286, 59: 24 });
+		const deps = createDeps({ '2:1': 1, '59:18': 17 }, { 2: 286, 59: 24 });
 
 		const result = await detectCoverageGapIndices(segments, deps);
 

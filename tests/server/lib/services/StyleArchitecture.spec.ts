@@ -1,3 +1,4 @@
+import { getProjectSession } from '$lib/editor/projectSession';
 import { ProjectService } from '$lib/services/ProjectService';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -516,6 +517,7 @@ describe('style architecture modules', () => {
 		globalState.currentProject = {
 			content: { videoStyle, timeline: { getSubtitleTrack: () => ({ getClipById: () => clip }) } }
 		} as never;
+		getProjectSession(globalState.currentProject!).history.observe(clip);
 
 		try {
 			expect(arabicStyles.generateCSS(clip.id)).toContain('direction: rtl;');
@@ -555,6 +557,7 @@ describe('style architecture modules', () => {
 				timeline: { getSubtitleTrack: () => ({ getClipById: () => clip }) }
 			}
 		} as never;
+		getProjectSession(globalState.currentProject!).history.observe(clip);
 
 		try {
 			expect(arabicStyles.generateCSS(clip.id)).toContain('font-family: warsh10, sans-serif;');
@@ -595,6 +598,7 @@ describe('style architecture modules', () => {
 				timeline: { getSubtitleTrack: () => ({ getClipById: () => clip }) }
 			}
 		} as never;
+		getProjectSession(globalState.currentProject!).history.observe(clip);
 
 		try {
 			expect(arabicStyles.generateCSS(clip.id)).toContain('font-family: warsh10, sans-serif;');
@@ -648,6 +652,7 @@ describe('style architecture modules', () => {
 				timeline: { getSubtitleTrack: () => ({ getClipById: () => clip }) }
 			}
 		} as never;
+		getProjectSession(globalState.currentProject!).history.observe(clip);
 
 		try {
 			expect(clip.getText()).toBe('122');
@@ -705,6 +710,7 @@ describe('style architecture modules', () => {
 				timeline: { getSubtitleTrack: () => ({ getClipById: () => clip }) }
 			}
 		} as never;
+		getProjectSession(globalState.currentProject!).history.observe(clip);
 
 		try {
 			expect(clip.getText()).toBe('16');

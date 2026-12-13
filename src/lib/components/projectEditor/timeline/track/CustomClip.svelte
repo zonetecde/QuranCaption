@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { normalizeTimeMs } from '$lib/core/time';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { CustomTextClip } from '$lib/classes/Clip.svelte';
 	import { createTimelineDrag } from '../timelineDrag';
@@ -39,7 +40,9 @@
 
 	let positionLeft = $derived(() => {
 		// Si le custom text est visible sur toute la vidéo, on force le début à 0.
-		return clip.getAlwaysShow() ? 0 : timeToPixels(clip.startTime, track.getPixelPerSecond());
+		return clip.getAlwaysShow()
+			? 0
+			: timeToPixels(clip.startTime, globalState.getTimelineState.zoom);
 	});
 
 	let contextMenu: ContextMenu | null = null;
@@ -107,9 +110,12 @@
 		drag(event, {
 			label: edge ? 'resize custom clip' : 'move custom clip',
 			move: (point) => {
-				const delta = pixelsToTime(point.clientX - event.clientX, track.getPixelPerSecond());
+				const delta = pixelsToTime(
+					point.clientX - event.clientX,
+					globalState.getTimelineState.zoom
+				);
 				const target = getSnappedTimelineCustomClipTime(
-					Math.max(0, Math.round(origin + delta)),
+					Math.max(0, normalizeTimeMs(origin + delta)),
 					String(clip.id),
 					edge ? 0 : duration
 				);
@@ -141,7 +147,7 @@
 		: 'cursor-move'} {isTimelineClipSelected(track, sourceId)
 		? 'ring-2 ring-inset ring-[var(--accent-primary)]'
 		: ''}"
-	style="width: {clip.getWidth()}px; left: {positionLeft()}px;"
+	style="width: {clip.getWidth(globalState.getTimelineState.zoom)}px; left: {positionLeft()}px;"
 	data-timeline-selectable-clip={sourceId === null ? undefined : ''}
 	oncontextmenu={(e) => {
 		e.preventDefault();
@@ -149,7 +155,7 @@
 			(clip.getAlwaysShow() ? 0 : clip.startTime) +
 			pixelsToTime(
 				e.clientX - e.currentTarget.getBoundingClientRect().left,
-				track.getPixelPerSecond()
+				globalState.getTimelineState.zoom
 			);
 		contextMenu!.show(e);
 	}}

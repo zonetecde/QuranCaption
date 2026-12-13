@@ -1,3 +1,11 @@
+import { durationBetweenMs, sourceMs } from './time';
+import {
+	getVerseCount,
+	getVerseWordCount,
+	parseVerseKey,
+	validQuranAlignment,
+	validInclusiveRange
+} from './quran';
 import { validReference, validSpeechPartId, type SpeechPart, type QuranPart } from './speechParts';
 import { validateTracks, type Interval, type Track } from './tracks';
 
@@ -102,46 +110,80 @@ function checkSpeechContent(clip: ClipData, editions: ReadonlySet<string>, ids: 
 		if (
 			!editions.has(name) ||
 			!record(tr) ||
-			tr.type !== 'verse' ||
-			tr.isStructuredTranslation !== true ||
-			'text' in tr ||
-			!record(tr.partTexts) ||
-			!record(tr.quranSegments) ||
-			!record(tr.partStyles) ||
-			!record(tr.partWbwRanges)
+			tr.type !== 'speech' ||
+			!record(tr.parts) ||
+			Object.keys(tr.parts).length !== parts.size ||
+			Object.keys(tr).some((key) => !['type', 'status', 'reviewReason', 'parts'].includes(key))
 		)
 			throw new TypeError('Invalid speech translation');
-		for (const [id, value] of Object.entries(tr.partTexts)) {
-			if (!parts.has(id) || parts.get(id)?.type === 'quran' || typeof value !== 'string')
-				throw new TypeError('Invalid translated text');
-		}
-		for (const [id, value] of Object.entries(tr.quranSegments)) {
-			const part = parts.get(id);
+		for (const [id, source] of parts) {
+			const part = tr.parts[id];
 			if (
-				part?.type !== 'quran' ||
-				!record(value) ||
-				'reference' in value ||
-				typeof value.manualText !== 'string' ||
-				typeof value.isBruteForce !== 'boolean' ||
-				!indexRange(value, 'startUnitIndex', 'endUnitIndex')
+				!record(part) ||
+				part.type !== source.type ||
+				'reference' in part ||
+				(part.inlineStyleRuns !== undefined && !validStyles(part.inlineStyleRuns))
 			)
-				throw new TypeError('Invalid translated passage');
-		}
-		for (const [id, runs] of Object.entries(tr.partStyles))
-			if (!parts.has(id) || !validStyles(runs)) throw new TypeError('Invalid speech styles');
-		for (const [id, ranges] of Object.entries(tr.partWbwRanges))
-			if (
-				!parts.has(id) ||
-				!Array.isArray(ranges) ||
-				ranges.some(
-					(range) =>
-						!indexRange(range, 'startUnitIndex', 'endUnitIndex') ||
-						!Number.isSafeInteger(range.arabicWordIndex) ||
-						range.arabicWordIndex < 0
+				throw new TypeError('Invalid translated part');
+			const { selection, wbwRanges } = part;
+			if (part.type === 'quran') {
+				if (
+					'text' in part ||
+					(selection !== undefined &&
+						(!record(selection) ||
+							'reference' in selection ||
+							typeof selection.manualText !== 'string' ||
+							typeof selection.isBruteForce !== 'boolean' ||
+							!indexRange(selection, 'startUnitIndex', 'endUnitIndex')))
 				)
+					throw new TypeError('Invalid translated passage');
+			} else if ('selection' in part || typeof part.text !== 'string')
+				throw new TypeError('Invalid translated text');
+			if (
+				wbwRanges !== undefined &&
+				(!Array.isArray(wbwRanges) ||
+					wbwRanges.some(
+						(range) =>
+							!indexRange(range, 'startUnitIndex', 'endUnitIndex') ||
+							!Number.isSafeInteger(range.arabicWordIndex) ||
+							range.arabicWordIndex < 0
+					))
 			)
 				throw new TypeError('Invalid speech word mapping');
+		}
 	}
+}
+
+/**
+ * @param {unknown} value Segment du contexte ou métadonnées du clip.
+ * @param {boolean} stored Temps en millisecondes du contexte ou en secondes du clip.
+ * @returns {boolean} Minutages et références de récitation cohérents.
+ */
+function validAlignment(value: unknown, stored: boolean): boolean {
+	if (!record(value)) return false;
+	const start = stored ? value.startMs : value.timeFrom;
+	const end = stored ? value.endMs : value.timeTo;
+	return (
+		Number.isFinite(start) &&
+		Number.isFinite(end) &&
+		Number(end) >= Number(start) &&
+		validQuranAlignment(value.refFrom, value.refTo, value.words) &&
+		validWordTimings(value.words)
+	);
+}
+
+/** @param {unknown} words Mots alignés. @returns {boolean} Bornes temporelles cohérentes. */
+function validWordTimings(words: unknown): boolean {
+	return (
+		Array.isArray(words) &&
+		words.every(
+			(w) =>
+				record(w) &&
+				Number.isFinite(w.start) &&
+				Number.isFinite(w.end) &&
+				Number(w.end) >= Number(w.start)
+		)
+	);
 }
 
 /**
@@ -201,6 +243,33 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 				throw new TypeError('Invalid editor preferences');
 		}
 	}
+	const range = file.detail.verseRange;
+	if (
+		range != null &&
+		(!record(range) ||
+			!Array.isArray(range.parts) ||
+			range.parts.some(
+				(part) =>
+					!record(part) ||
+					!validInclusiveRange(part.verseStart, part.verseEnd, getVerseCount(part.surah), 1)
+			))
+	)
+		throw new TypeError('Invalid verse range');
+	for (const verses of Object.values(content.projectTranslation.versesTranslations)) {
+		if (!record(verses) || Object.keys(verses).some((key) => !parseVerseKey(key)))
+			throw new TypeError('Invalid translated verse');
+	}
+	const context = content.segmentationContext;
+	if (
+		kind === 'recitation' &&
+		context != null &&
+		(!record(context) ||
+			!Array.isArray(context.alignedSegments) ||
+			context.alignedSegments.some(
+				(segment) => segment?.type !== 'Pre-defined Subtitle' && !validAlignment(segment, true)
+			))
+	)
+		throw new TypeError('Invalid segmentation context');
 	const editions = new Set<string>();
 	for (const { name } of content.projectTranslation.addedTranslationEditions) {
 		if (!name || typeof name !== 'string' || editions.has(name))
@@ -216,6 +285,14 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 	const ids = new Set<number>();
 	const partIds = new Set<string>();
 	for (const track of content.timeline.tracks) {
+		if (kind === 'speech' && track.type === 'Subtitle' && 'completedAiSteps' in track) {
+			const steps = track.completedAiSteps;
+			if (
+				!record(steps) ||
+				['correction', 'rearrangement', 'references'].some((key) => typeof steps[key] !== 'boolean')
+			)
+				throw new TypeError('Invalid speech workflow state');
+		}
 		for (const clip of track.clips) {
 			if (
 				!Number.isSafeInteger(clip.id) ||
@@ -224,7 +301,7 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 				!Number.isFinite(clip.endTime) ||
 				clip.endTime < clip.startTime ||
 				!Number.isFinite(clip.duration) ||
-				Math.abs(clip.duration - (clip.endTime - clip.startTime)) > 0.001 ||
+				Math.abs(clip.duration - durationBetweenMs(clip.startTime, clip.endTime)) > 0.001 ||
 				typeof clip.type !== 'string' ||
 				!clip.type
 			)
@@ -240,18 +317,7 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 				if (kind === 'speech' && track.type === 'Subtitle' && clip.type !== 'Silence') {
 					checkSpeechContent(clip, editions, partIds);
 					const alignment = clip.alignmentMetadata;
-					if (
-						alignment != null &&
-						(!record(alignment) ||
-							!Array.isArray(alignment.words) ||
-							alignment.words.some(
-								(w: unknown) =>
-									!record(w) ||
-									!Number.isFinite(w.start) ||
-									!Number.isFinite(w.end) ||
-									Number(w.end) < Number(w.start)
-							))
-					)
+					if (alignment != null && (!record(alignment) || !validWordTimings(alignment.words)))
 						throw new TypeError('Invalid speech timing');
 				}
 				if (track.type === 'CustomClip' && !['Custom Text', 'Custom Image'].includes(clip.type))
@@ -261,24 +327,37 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 				clip.type !== 'speech-segment' &&
 				clip.translations !== undefined &&
 				(!record(clip.translations) ||
-					Object.values(clip.translations).some((t) => !record(t) || typeof t.text !== 'string'))
+					Object.values(clip.translations).some(
+						(t) =>
+							!record(t) ||
+							typeof t.text !== 'string' ||
+							(kind === 'recitation' &&
+								('parts' in t ||
+									(t.type === 'verse'
+										? typeof t.isBruteForce !== 'boolean' ||
+											!indexRange(t, 'startWordIndex', 'endWordIndex')
+										: t.type !== 'other' && t.type !== 'predefined')))
+					))
 			)
 				throw new TypeError('Invalid translation');
 			if (track.type === 'Audio' || track.type === 'Video') {
-				if (clip.type !== 'Asset' || !assets.has(clip.assetId as number))
+				if (
+					clip.type !== 'Asset' ||
+					!assets.has(clip.assetId as number) ||
+					(clip.sourceStartTime !== undefined &&
+						(typeof clip.sourceStartTime !== 'number' || sourceMs(clip.sourceStartTime) < 0))
+				)
 					throw new TypeError('Invalid media reference');
 			}
 			if (
 				clip.type === 'quran-verse' &&
-				(!Number.isInteger(clip.surah) ||
-					!Number.isInteger(clip.verse) ||
-					!Number.isInteger(clip.startWordIndex) ||
-					!Number.isInteger(clip.endWordIndex) ||
-					Number(clip.surah) < 1 ||
-					Number(clip.surah) > 114 ||
-					Number(clip.verse) < 1 ||
-					Number(clip.startWordIndex) < 0 ||
-					Number(clip.startWordIndex) > Number(clip.endWordIndex))
+				(!validInclusiveRange(
+					clip.startWordIndex,
+					clip.endWordIndex,
+					getVerseWordCount(clip.surah, clip.verse),
+					0
+				) ||
+					(clip.alignmentMetadata != null && !validAlignment(clip.alignmentMetadata, false)))
 			)
 				throw new TypeError('Invalid verse');
 		}

@@ -1,4 +1,6 @@
+import { relativeMs, toSeconds } from '$lib/core/time';
 import { projectTask } from '../providers/projectTask';
+import { normalizeRiwayahSegmentationResponse } from './riwayah';
 import { parseImportedSegmentationJson } from './parsing';
 import { applySegmentationResponseToProject } from './apply-segmentation';
 import {
@@ -8,8 +10,7 @@ import {
 } from './audio';
 import { padSegmentBoundaries } from './padding';
 import { normalizeAudioForProject } from './audio-normalize.svelte';
-import ModalManager from '$lib/components/modals/ModalManager';
-import { globalState } from '$lib/runes/main.svelte';
+import type { Project } from '$lib/classes/Project';
 import type { AutoSegmentationOptions, AutoSegmentationResult } from './types';
 import {
 	AutoSegmentationExecutionCoordinator,
@@ -27,6 +28,7 @@ import {
  *
  * L'audio (mp3 du chapitre complet) doit déjà avoir été ajouté à la piste audio.
  *
+ * @param {Project} project Document cible.
  * @param {string | unknown} payload Réponse `preload_segments` (objet ou JSON).
  * @param {Pick<AutoSegmentationOptions, 'fillBySilence' | 'extendBeforeSilence' | 'extendBeforeSilenceMs'>} options Options de post-processing.
  * @returns {Promise<AutoSegmentationResult | null>} Résumé du résultat ou null.
@@ -44,6 +46,7 @@ export type ApplyPreloadOptions = Pick<
 	 * ce décalage (`start_ms − audioStart`) réaligne les sous-titres sur l'audio.
 	 */
 	timeOffsetMs?: number;
+	confirmOverwrite?: () => Promise<boolean>;
 };
 
 /**
@@ -55,7 +58,7 @@ export type ApplyPreloadOptions = Pick<
  */
 function shiftSegmentTimestamps(response: { segments?: unknown[] }, offsetMs: number): void {
 	if (!offsetMs) return;
-	const offsetS = offsetMs / 1000;
+	const offsetS = toSeconds(relativeMs(offsetMs));
 	for (const segment of (response.segments ?? []) as Array<{
 		time_from?: number;
 		time_to?: number;
@@ -66,11 +69,10 @@ function shiftSegmentTimestamps(response: { segments?: unknown[] }, offsetMs: nu
 }
 
 async function applyPreloadSegmentsToProjectCore(
+	project: Project,
 	payload: string | unknown,
 	options: ApplyPreloadOptions = {}
 ): Promise<AutoSegmentationResult | null> {
-	const project = globalState.currentProject;
-	if (!project) return { status: 'cancelled' };
 	const isCurrent = projectTask(project);
 	const fillBySilence: boolean = options.fillBySilence ?? true;
 	const extendBeforeSilence: boolean = options.extendBeforeSilence ?? false;
@@ -88,10 +90,7 @@ async function applyPreloadSegmentsToProjectCore(
 
 	const subtitleTrack = project.content.timeline.getRecitationTrack();
 	if (subtitleTrack.clips.length > 0) {
-		const confirmOverwrite: boolean = await ModalManager.confirmModal(
-			'There are already subtitles in this project. This process will override them. Continue?',
-			true
-		);
+		const confirmOverwrite = await options.confirmOverwrite?.();
 		if (!confirmOverwrite || !isCurrent()) return { status: 'cancelled' };
 	}
 
@@ -106,7 +105,7 @@ async function applyPreloadSegmentsToProjectCore(
 			getAutoSegmentationAudioDurationS(project) || undefined
 		);
 		return await applySegmentationResponseToProject({
-			response: parsed.response,
+			response: await normalizeRiwayahSegmentationResponse(parsed.response, audioInfo.riwayah),
 			fillBySilence,
 			extendBeforeSilence,
 			extendBeforeSilenceMs,
@@ -119,6 +118,8 @@ async function applyPreloadSegmentsToProjectCore(
 			),
 			modelName: null,
 			device: null,
+			riwayah: audioInfo.riwayah ?? null,
+			applyReading: true,
 			project,
 			isCurrent,
 			audioNormalizationPromise
@@ -131,18 +132,20 @@ async function applyPreloadSegmentsToProjectCore(
 
 /**
  * Applique un payload Preload au projet ouvert sous le verrou global de segmentation.
+ * @param {Project} project Document cible.
  * @param {string | unknown} payload Réponse Preload brute.
  * @param {Pick<AutoSegmentationOptions, 'fillBySilence' | 'extendBeforeSilence' | 'extendBeforeSilenceMs'>} options Options de post-traitement.
  * @returns {Promise<AutoSegmentationResult | null>} Résultat de l'application.
  */
 export async function applyPreloadSegmentsToProject(
+	project: Project,
 	payload: string | unknown,
 	options: ApplyPreloadOptions = {}
 ): Promise<AutoSegmentationResult | null> {
 	const release = AutoSegmentationExecutionCoordinator.tryAcquire('manual');
 	if (!release) return { status: 'failed', message: getAutoSegmentationBusyMessage() };
 	try {
-		return await applyPreloadSegmentsToProjectCore(payload, options);
+		return await applyPreloadSegmentsToProjectCore(project, payload, options);
 	} finally {
 		release();
 	}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { importAsset } from './importAsset';
 	import { display } from '$lib/runes/display.svelte';
 	import { capabilities } from '$lib/platform/capabilities';
 	import { materializeSelectedFile } from '$lib/platform/files';
@@ -62,7 +63,7 @@
 					globalState.currentProject!.projectEditorState.showDropScreen = false;
 					// Ajoute le(s) fichier(s) au projet
 					for (const file of event.payload.paths) {
-						globalState.currentProject?.content.addAsset(file);
+						if (globalState.currentProject) importAsset(globalState.currentProject.content, file);
 					}
 				}
 			} else {
@@ -114,7 +115,7 @@
 		for (let i = 0; i < files.length; i++) {
 			const element = await materializeSelectedFile(files[i], project.detail.id);
 			if (globalState.currentProject !== project) return;
-			project.content.addAsset(element);
+			importAsset(project.content, element);
 		}
 	}
 
@@ -167,7 +168,9 @@
 
 		if (!valid()) return;
 		getProjectSession(project).history.track('remove selected assets', () => {
-			for (const asset of assets) project.content.removeAsset(asset);
+			for (const asset of assets) {
+				if (!project.content.removeAsset(asset)) toast.error(get(LL).editor.assetNotFound());
+			}
 			selectedAssetIds = [];
 		});
 	}

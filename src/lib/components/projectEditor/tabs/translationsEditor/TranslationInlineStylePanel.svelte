@@ -4,7 +4,7 @@
 	import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { ClipWithTranslation } from '$lib/classes/Clip.svelte';
-	import { VerseTranslation } from '$lib/classes/Translation.svelte';
+	import { SpeechTranslation, VerseTranslation } from '$lib/classes/Translation.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 
@@ -72,8 +72,8 @@
 				if (!(clip instanceof ClipWithTranslation)) continue;
 				for (const translation of Object.values(clip.translations)) {
 					if (
-						translation instanceof VerseTranslation &&
-						(translation.inlineStyleRuns.length || Object.keys(translation.partStyles).length)
+						translation instanceof SpeechTranslation ||
+						(translation instanceof VerseTranslation && translation.inlineStyleRuns.length)
 					) {
 						translation.clearInlineStyles();
 					}

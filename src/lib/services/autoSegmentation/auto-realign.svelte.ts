@@ -1,7 +1,7 @@
 import { SubtitleClip } from '$lib/classes/Clip.svelte';
 import type { Project } from '$lib/classes/Project';
-import { getProjectSession } from '$lib/editor/projectSession';
-import { globalState } from '$lib/runes/main.svelte';
+import { getProjectSession, projectOf, editorSignal } from '$lib/editor/projectSession';
+import { SvelteMap } from 'svelte/reactivity';
 import { getAutoSegmentationAudioClips } from './audio';
 import { computeRealignWindow, computeWbwTimestampsForClipsSliced } from './review';
 import { AUTO_REALIGN_DEBOUNCE_MS, AUTO_REALIGN_TIMEOUT_MS } from './types';
@@ -21,10 +21,10 @@ export type AutoRealignStatus = 'idle' | 'computing';
 export type AutoRealignReason = 'drag' | 'text' | 'shortcut';
 
 /** Un identifiant de clip peut être réutilisé après réouverture d'un projet. */
-type RealignStatus = { project: Project; clip: SubtitleClip; generation: symbol };
-const statusByClipId = $state<Record<number, RealignStatus>>({});
+const generations = new SvelteMap<SubtitleClip, symbol>();
 
 type PendingGroup = {
+	project: Project;
 	timer: ReturnType<typeof setTimeout>;
 	clips: Set<SubtitleClip>;
 	generation: symbol;
@@ -35,11 +35,11 @@ const pendingGroups = new Set<PendingGroup>();
 /**
  * Retourne le statut de re-alignement courant d'un clip.
  *
- * @param {number} clipId Identifiant du clip.
+ * @param {SubtitleClip} clip Instance du clip.
  * @returns {AutoRealignStatus} `'computing'` si un re-MFA est planifié/en cours, sinon `'idle'`.
  */
-export function getAutoRealignStatus(clipId: number): AutoRealignStatus {
-	return statusByClipId[clipId]?.project === globalState.currentProject ? 'computing' : 'idle';
+export function getAutoRealignStatus(clip: SubtitleClip): AutoRealignStatus {
+	return generations.has(clip) ? 'computing' : 'idle';
 }
 
 /**
@@ -49,8 +49,8 @@ export function getAutoRealignStatus(clipId: number): AutoRealignStatus {
  */
 export function cancelWbwRealign(clips: SubtitleClip[]): void {
 	for (const clip of clips) {
-		if (statusByClipId[clip.id]?.clip !== clip) continue;
-		delete statusByClipId[clip.id];
+		if (!generations.has(clip)) continue;
+		generations.delete(clip);
 		for (const pending of pendingGroups) {
 			pending.clips.delete(clip);
 			if (pending.clips.size === 0) {
@@ -63,17 +63,20 @@ export function cancelWbwRealign(clips: SubtitleClip[]): void {
 
 /**
  * Vérifie les instances d'origine et leur éligibilité dans l'ordre de la piste.
+ * @param {Project} project Document source.
  * @param {Set<SubtitleClip>} candidates Clips à contrôler.
  * @returns {SubtitleClip[]} Clips encore présents et autorisés pour un envoi.
  */
-function resolveLiveClips(candidates: Set<SubtitleClip>): SubtitleClip[] {
-	return globalState.getSubtitleTrack.clips.filter(
-		(clip): clip is SubtitleClip =>
-			clip instanceof SubtitleClip &&
-			candidates.has(clip) &&
-			!clip.wbwTimestampsManuallyEdited &&
-			clip.alignmentMetadata?.source !== 'local'
-	);
+function resolveLiveClips(project: Project, candidates: Set<SubtitleClip>): SubtitleClip[] {
+	return project.content.timeline
+		.getRecitationTrack()
+		.clips.filter(
+			(clip): clip is SubtitleClip =>
+				clip instanceof SubtitleClip &&
+				candidates.has(clip) &&
+				!clip.wbwTimestampsManuallyEdited &&
+				clip.alignmentMetadata?.source !== 'local'
+		);
 }
 
 /**
@@ -83,7 +86,7 @@ function resolveLiveClips(candidates: Set<SubtitleClip>): SubtitleClip[] {
  */
 function clearStatusIfUnchanged(group: PendingGroup): void {
 	for (const clip of group.clips) {
-		if (statusByClipId[clip.id]?.generation === group.generation) delete statusByClipId[clip.id];
+		if (generations.get(clip) === group.generation) generations.delete(clip);
 	}
 }
 
@@ -103,10 +106,15 @@ export function scheduleWbwRealign(
 ): void {
 	void opts.reason; // Conservé pour un éventuel réglage par origine ; même comportement aujourd'hui.
 
-	const project = globalState.currentProject;
+	const project = clips.length ? projectOf(clips[0]) : undefined;
 	// Un ajustement de bord ne vaut pas consentement à un envoi après une segmentation locale.
-	if (!project || project.content.segmentationContext.source === 'local') return;
-	const eligible = new Set(resolveLiveClips(new Set(clips)));
+	if (
+		!project ||
+		project.kind !== 'recitation' ||
+		project.content.segmentationContext.source === 'local'
+	)
+		return;
+	const eligible = new Set(resolveLiveClips(project, new Set(clips)));
 	if (!eligible.size || getAutoSegmentationAudioClips(project).length === 0) return;
 
 	// Un groupe périmé ne doit pas transmettre ses voisins à une nouvelle demande.
@@ -124,12 +132,14 @@ export function scheduleWbwRealign(
 	const { history } = getProjectSession(project);
 	const { mutation } = history;
 	const generation = Symbol();
-	for (const clip of eligible) statusByClipId[clip.id] = { project, clip, generation };
+	for (const clip of eligible) generations.set(clip, generation);
+	const signal = editorSignal(project);
 	const group: PendingGroup = {
+		project,
 		clips: eligible,
 		generation,
 		/** @returns {boolean} Session et document inchangés depuis la planification. */
-		isCurrent: () => globalState.currentProject === project && history.mutation === mutation,
+		isCurrent: () => !signal?.aborted && history.mutation === mutation,
 		timer: setTimeout(() => {
 			pendingGroups.delete(group);
 			if (
@@ -153,7 +163,7 @@ export function scheduleWbwRealign(
  * @returns {Promise<void>}
  */
 async function runRealign(group: PendingGroup): Promise<void> {
-	const clips = resolveLiveClips(group.clips);
+	const clips = resolveLiveClips(group.project, group.clips);
 	if (clips.length === 0) {
 		clearStatusIfUnchanged(group);
 		return;
@@ -176,7 +186,8 @@ async function runRealign(group: PendingGroup): Promise<void> {
 			computeWbwTimestampsForClipsSliced(clips, {
 				window,
 				// « Dernier gagne » par clip : on n'écrit pas un clip réédité depuis le début du passage.
-				shouldCommit: (clip) => running && statusByClipId[clip.id]?.generation === group.generation
+				shouldCommit: (clip) =>
+					running && clip instanceof SubtitleClip && generations.get(clip) === group.generation
 			}),
 			timeout
 		]);

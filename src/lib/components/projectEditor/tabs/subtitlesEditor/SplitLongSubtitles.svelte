@@ -70,14 +70,15 @@
 		const numericMinWords = Number(minWordsPerSegment);
 		const safeMinWordsPerSegment =
 			enableMinWords && Number.isFinite(numericMinWords)
-				? Math.min(
-						minWordsUpperLimit,
-						Math.max(SUBDIVIDE_MIN_LIMIT, Math.round(numericMinWords))
-					)
+				? Math.min(minWordsUpperLimit, Math.max(SUBDIVIDE_MIN_LIMIT, Math.round(numericMinWords)))
 				: 0;
-		const splitCount = await subdivideLongSubtitleSegments({
-			minWordsPerSegment: safeMinWordsPerSegment
-		});
+		const splitCount = await subdivideLongSubtitleSegments(
+			globalState.currentProject!,
+			globalState.getSubtitlesEditorState,
+			{
+				minWordsPerSegment: safeMinWordsPerSegment
+			}
+		);
 		if (splitCount <= 0) {
 			toast(LL_.editor.noSubtitlesMatchSplitRules());
 			return;

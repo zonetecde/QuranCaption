@@ -1,3 +1,4 @@
+import { getSpeechTrack } from '$lib/editor/speech';
 import { citationPart, quranPart, textPart } from '$lib/core/speechParts';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
@@ -18,7 +19,6 @@ import { setLocale } from '$lib/i18n/i18n-svelte';
 import { globalState } from '$lib/runes/main.svelte';
 import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 import { ManualAiSession } from '$lib/services/ManualAiSession.svelte';
-import { VerseTranslation } from '$lib/classes/Translation.svelte';
 import {
 	rearrangeProjectSubtitles as previewProjectSubtitles,
 	type RearrangementPreferences
@@ -242,12 +242,12 @@ test('previews only changed subtitles without mutating the track until approval'
 		vi.fn()
 	);
 	expect(track.clips).toEqual([first, second, untouched]);
-	expect(project.projectEditorState.subtitlesEditor.completedAiSteps.rearrangement).toBe(false);
+	expect(getSpeechTrack(project).completedAiSteps.rearrangement).toBe(false);
 	expect(plan.before).toEqual([first, second]);
 	expect(plan.after.map((clip) => clip.text)).toEqual(['one two three four']);
 	expect(plan.skipped).toBe(1);
 	plan.apply();
-	expect(project.projectEditorState.subtitlesEditor.completedAiSteps.rearrangement).toBe(true);
+	expect(getSpeechTrack(project).completedAiSteps.rearrangement).toBe(true);
 	expect(track.clips).toContain(untouched);
 	expect(() => plan.apply()).toThrow();
 	ProjectHistoryManager.undo();
@@ -321,7 +321,7 @@ test('sends chronological speech blocks then extends short results into silence 
 		clip instanceof SpeechClip ? clip.text : ''
 	]);
 	await rearrangeProjectSubtitles(project, options, new AbortController().signal, vi.fn());
-	expect(project.projectEditorState.subtitlesEditor.completedAiSteps.rearrangement).toBe(true);
+	expect(getSpeechTrack(project).completedAiSteps.rearrangement).toBe(true);
 	const request = vi.mocked(invoke).mock.calls[0][1] as { request: { batch: unknown } };
 	expect(request.request.batch).toMatchObject({
 		preferences: options,
@@ -347,7 +347,7 @@ test('sends chronological speech blocks then extends short results into silence 
 	]);
 	expect([silence.startTime, silence.endTime]).toEqual([1001, 1999]);
 	await ProjectHistoryManager.undo();
-	expect(globalState.getSubtitlesEditorState.completedAiSteps.rearrangement).toBe(false);
+	expect(globalState.getSpeechTrack.completedAiSteps.rearrangement).toBe(false);
 	expect(
 		globalState
 			.currentProject!.content.timeline.getFirstTrack(TrackType.Subtitle)
@@ -359,7 +359,7 @@ test('sends chronological speech blocks then extends short results into silence 
 			])
 	).toEqual(before);
 	await ProjectHistoryManager.redo();
-	expect(globalState.getSubtitlesEditorState.completedAiSteps.rearrangement).toBe(true);
+	expect(globalState.getSpeechTrack.completedAiSteps.rearrangement).toBe(true);
 	expect(
 		globalState.getSpeechTrack.clips.filter((clip) => clip instanceof SpeechClip)
 	).toHaveLength(2);
@@ -409,7 +409,7 @@ test('extends split subtitles into existing silence without losing padding or WB
 test('extends short results without changing their semantic boundaries or translations', async () => {
 	const first = subtitle(0, 'one two');
 	const translation = project.content.projectTranslation.createTranslationForText(first.parts);
-	translation.partTexts[first.parts[0].id] = 'un deux';
+	translation.textPart(first.parts[0].id).text = 'un deux';
 	first.translations.french = translation;
 	const silence = new SilenceClip(1001, 1999);
 	track.clips = [first, silence, subtitle(2000, 'three four')];
@@ -426,13 +426,11 @@ test('extends short results without changing their semantic boundaries or transl
 		[1500, 3000]
 	]);
 	plan.apply();
-	expect(
-		((track.clips[0] as SpeechClip).translations.french as VerseTranslation).partTexts[
-			first.parts[0].id
-		]
-	).toBe('un deux');
+	expect((track.clips[0] as SpeechClip).translations.french.textPart(first.parts[0].id).text).toBe(
+		'un deux'
+	);
 	expect(first.endTime).toBe(1000);
-	expect(translation.partTexts[first.parts[0].id]).toBe('un deux');
+	expect(translation.textPart(first.parts[0].id).text).toBe('un deux');
 });
 
 test('keeps measured pauses as semantic boundaries and shares insufficient silence between short results', async () => {
@@ -570,7 +568,7 @@ test('keeps independent translations attached to their occurrences through regro
 		});
 		const translation = project.content.projectTranslation.createTranslationForText(clip.parts);
 		translation.status = 'ai translated';
-		translation.partTexts[clip.parts[0].id] = 'Translation: ' + clip.text;
+		translation.textPart(clip.parts[0].id).text = 'Translation: ' + clip.text;
 		clip.translations = { french: translation };
 	}
 	const silence = new SilenceClip(1001, 1999);
@@ -580,15 +578,15 @@ test('keeps independent translations attached to their occurrences through regro
 		(clip): clip is SpeechClip => clip instanceof SpeechClip && clip.text === first.text
 	)!;
 	expect(extended.parts[0].id).toBe(first.parts[0].id);
-	expect((extended.translations.french as VerseTranslation).partTexts[first.parts[0].id]).toBe(
+	expect(extended.translations.french.textPart(first.parts[0].id).text).toBe(
 		'Translation: one two'
 	);
 	const changed = track.clips.find(
 		(clip): clip is SpeechClip => clip instanceof SpeechClip && clip.text === 'three four five six'
 	)!;
-	expect((changed.translations.french as VerseTranslation).partTexts).toMatchObject({
-		[second.parts[0].id]: 'Translation: three four',
-		[third.parts[0].id]: 'Translation: five six'
+	expect(changed.translations.french.parts).toMatchObject({
+		[second.parts[0].id]: { text: 'Translation: three four' },
+		[third.parts[0].id]: { text: 'Translation: five six' }
 	});
 	expect(changed.parts.map((part) => part.id)).toEqual(
 		expect.arrayContaining([second.parts[0].id, third.parts[0].id])
@@ -597,7 +595,7 @@ test('keeps independent translations attached to their occurrences through regro
 	const restored = globalState.getSpeechTrack.clips.find(
 		(clip) => clip.id === second.id
 	) as SpeechClip;
-	expect((restored.translations.french as VerseTranslation).partTexts[second.parts[0].id]).toBe(
+	expect(restored.translations.french.textPart(second.parts[0].id).text).toBe(
 		'Translation: three four'
 	);
 });

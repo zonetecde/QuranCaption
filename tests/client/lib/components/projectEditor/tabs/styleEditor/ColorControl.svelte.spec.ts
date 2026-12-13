@@ -15,9 +15,8 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: mocks.invoke }));
 vi.mock('svelte-5-french-toast', () => ({
 	default: { loading: mocks.toastLoading, dismiss: mocks.toastDismiss }
 }));
-vi.mock('$lib/services/StyleMutationService', () => ({
-	beginStyleMutation: mocks.beginStyleMutation,
-	commitStyleMutation: mocks.commitStyleMutation
+vi.mock('$lib/services/undoRedo/ProjectHistoryManager', () => ({
+	ProjectHistoryManager: { begin: mocks.beginStyleMutation, commit: mocks.commitStyleMutation }
 }));
 
 describe('screen color picker', () => {

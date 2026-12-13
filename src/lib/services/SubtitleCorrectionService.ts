@@ -4,7 +4,6 @@ import { getSpeechTrack } from '$lib/editor/speech';
 import { get } from 'svelte/store';
 import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 import type { Project } from '$lib/classes/Project';
-import { VerseTranslation } from '$lib/classes/Translation.svelte';
 import type editor from '$lib/i18n/en/editor';
 import LL, { locale } from '$lib/i18n/i18n-svelte';
 import type { AITranslationSettings } from '$lib/classes/Settings.svelte';
@@ -99,11 +98,10 @@ export async function detectSubtitleCorrections(
 				clip.parts[0].type === 'text' &&
 				!clip.visualMergeGroupId &&
 				!clip.parts[0].inlineStyleRuns?.length &&
-				!Object.values(clip.translations).some(
-					(translation) =>
-						translation instanceof VerseTranslation &&
-						(Object.values(translation.partStyles).some((runs) => runs.length > 0) ||
-							Object.values(translation.partWbwRanges).some((ranges) => ranges.length > 0))
+				!Object.values(clip.translations).some((translation) =>
+					Object.values(translation.parts).some(
+						(part) => part.inlineStyleRuns?.length || part.wbwRanges?.length
+					)
 				);
 			if (!editable) plan.skipped++;
 			return { id: index + 1, clip, text: clip.text, editable };
@@ -267,11 +265,7 @@ export async function detectSubtitleCorrections(
 			clip.needsReview = true;
 			clip.hasBeenVerified = false;
 		}
-		getProjectSession(project).history.assign(
-			project.projectEditorState.subtitlesEditor.completedAiSteps,
-			'correction',
-			true
-		);
+		getSpeechTrack(project).completedAiSteps.correction = true;
 	});
 	plan.isCurrent = projectTask(project);
 	onProgress(1, batches.length);

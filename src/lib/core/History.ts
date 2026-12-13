@@ -33,6 +33,16 @@ function remember(changes: Changes, target: object, key: PropertyKey, value: unk
 
 /** Journal local à une session. Seuls les champs écrits dans une transaction sont retenus. */
 export class History {
+	private static readonly owners = new WeakMap<object, History>();
+
+	/**
+	 * @param {object} instance Instance du document, éventuellement détachée.
+	 * @returns {History | undefined} Journal qui intercepte réellement ses écritures.
+	 */
+	static ownerOf(instance: object): History | undefined {
+		return this.owners.get(instance);
+	}
+
 	private readonly undoStack: Entry[] = [];
 	private readonly redoStack: Entry[] = [];
 	private readonly frames: Action[] = [];
@@ -97,6 +107,8 @@ export class History {
 		const cached = this.observed.get(value);
 		if (cached) return cached as T;
 		if (!Object.isExtensible(value)) return value;
+		const owner = History.ownerOf(value);
+		if (owner && owner !== this) throw new TypeError('An instance cannot belong to two histories');
 		const prototype = Object.getPrototypeOf(value);
 		if (!Array.isArray(value) && prototype && prototype !== Object.prototype) {
 			// Les instances conservent leur identité et l'accès à leurs champs privés.
@@ -128,6 +140,7 @@ export class History {
 		});
 		this.observed.set(value, proxy);
 		this.observed.set(proxy, proxy);
+		History.owners.set(proxy, this);
 		return proxy;
 	}
 
@@ -138,12 +151,14 @@ export class History {
 	 */
 	private attachInserted(next: unknown): void {
 		if (!next || typeof next !== 'object' || this.attached.has(next)) return;
+		const owner = History.ownerOf(next);
+		if (owner && owner !== this) throw new TypeError('An instance cannot belong to two histories');
 		if (Array.isArray(next)) {
 			for (const item of next)
 				if (item && typeof item === 'object' && 'toJSON' in item) this.attachInserted(item);
 		} else if ('toJSON' in next && !(next instanceof Date) && Object.isExtensible(next)) {
-			this.attached.add(next);
 			this.observe(next);
+			this.attached.add(next);
 			for (const key of Object.getOwnPropertyNames(next))
 				this.attachInserted(Reflect.get(next, key));
 		}
@@ -157,6 +172,7 @@ export class History {
 	 * @returns {void}
 	 */
 	private bindInstance(target: object, prototype: object): void {
+		History.owners.set(target, this);
 		const values: Record<string, unknown> = Object.create(null);
 		this.values.set(target, values);
 		for (const key of Object.keys(target)) {

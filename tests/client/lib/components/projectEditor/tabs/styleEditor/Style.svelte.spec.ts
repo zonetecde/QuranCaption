@@ -97,7 +97,7 @@ describe('direct style controls', () => {
 		slider.dispatchEvent(new Event('input', { bubbles: true }));
 		await tick();
 		expect(content.overlayLayerOrder.at(-1)).toBe('arabic');
-		moveOverlayLayer('arabic', -1);
+		moveOverlayLayer(content, 'arabic', -1);
 		await tick();
 		expect(Number(slider.value)).toBe(Number(slider.max) - 1);
 	});

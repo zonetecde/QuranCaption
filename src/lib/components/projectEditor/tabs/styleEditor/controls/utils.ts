@@ -1,21 +1,6 @@
 import { pickImageFile as pickProjectImage } from '$lib/platform/files';
 import { globalState } from '$lib/runes/main.svelte';
-import type { FadeValue } from '$lib/classes/videoStyles/types';
-export { asDimensionValue, asFadeValue } from '$lib/services/StyleMutationService';
-
-/**
- * Indique si au moins un fondu est actif.
- * @param {FadeValue} value Configuration de fondu.
- * @returns {boolean} `true` lorsqu'une durée de fondu est utile.
- */
-export function hasFadeEnabled(value: FadeValue): boolean {
-	return (
-		value.audioFadeInEnabled ||
-		value.audioFadeOutEnabled ||
-		value.videoFadeInEnabled ||
-		value.videoFadeOutEnabled
-	);
-}
+export { asDimensionValue } from '$lib/services/StyleMutationService';
 
 /**
  * Convertit des millisecondes au format d'un input temporel.

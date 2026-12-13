@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import Item from '$lib/components/MenuItem.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { touchTimeline as labels } from '$lib/i18n/touchTimeline';
@@ -10,6 +11,8 @@
 		unbindTimelineSubtitles
 	} from '$lib/editor/timelineEdits';
 	import {
+		inspector,
+		selectTimelineClip,
 		selectedClipIds,
 		linkAction,
 		toggleMediaLink,
@@ -29,15 +32,29 @@
 	const canBind = $derived(canBindTimelineSubtitles(project, selectedClipIds()));
 </script>
 
-{#if track.type === TrackType.Video}
+{#if track.type === TrackType.Video || track.type === TrackType.Audio}
 	<Item
-		onclick={() => {
-			document.getElementById('foreground-settings')?.showPopover();
+		onclick={async () => {
+			const owner = project;
+			if (!videoEditor) {
+				globalState.getStylesState.clearSelection();
+				if (globalState.shared.quickTimelineEditor.active) globalState.closeQuickTimelineEditor();
+				owner.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+				await tick();
+				if (
+					globalState.currentProject !== owner ||
+					owner.projectEditorState.currentTab !== ProjectEditorTabs.VideoEditor
+				)
+					return;
+			}
+			selectTimelineClip(track, id);
+			inspector.open = true;
 		}}
-		><div class="btn-icon">
-			<span class="material-icons-outlined">layers</span>{$labels.composition()}
-		</div></Item
 	>
+		<div class="btn-icon">
+			<span class="material-icons-outlined">tune</span>{$labels.inspector()}
+		</div>
+	</Item>
 {/if}
 {#if action}<Item shortcut={videoEditor ? 'U' : undefined} onclick={toggleMediaLink}
 		><div class="btn-icon">

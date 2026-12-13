@@ -9,14 +9,6 @@ export type DimensionValue = {
 	height: number;
 };
 
-export type FadeValue = {
-	fadeDurationMs: number;
-	videoFadeInEnabled: boolean;
-	videoFadeOutEnabled: boolean;
-	audioFadeInEnabled: boolean;
-	audioFadeOutEnabled: boolean;
-};
-
 export type StyleValueType =
 	| 'color'
 	| 'number'
@@ -26,7 +18,6 @@ export type StyleValueType =
 	| 'text'
 	| 'time'
 	| 'dimension'
-	| 'fade'
 	| 'composite'
 	| 'reciter'
 	| 'file'

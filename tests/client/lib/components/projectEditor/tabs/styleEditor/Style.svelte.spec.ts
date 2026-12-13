@@ -132,12 +132,7 @@ describe('direct style controls', () => {
 
 	test.each([
 		['video-dimension', 'dimension'],
-		['media-fill', 'boolean'],
-		['media-scale', 'number'],
-		['media-position-x', 'number'],
-		['media-position-y', 'number'],
 		['fade-duration', 'number'],
-		['video-and-audio-fade', 'fade'],
 		['video-clip-transition', 'select'],
 		['video-clip-transition-duration', 'number'],
 		['overlay-blur', 'number'],

@@ -7,6 +7,7 @@
 		hasPrevious,
 		hasNext,
 		disabled = false,
+		toggleDisabled = false,
 		onPrevious,
 		onToggle,
 		onNext
@@ -15,6 +16,7 @@
 		hasPrevious: boolean;
 		hasNext: boolean;
 		disabled?: boolean;
+		toggleDisabled?: boolean;
 		onPrevious: () => void;
 		onToggle: () => void;
 		onNext: () => void;
@@ -52,7 +54,7 @@
 		type="button"
 		class="keyframe-toggle"
 		class:keyframe-toggle-active={active}
-		{disabled}
+		disabled={disabled || toggleDisabled}
 		aria-pressed={active}
 		title={active ? copy().removeKeyframe() : copy().addKeyframe()}
 		onclick={(event) => {

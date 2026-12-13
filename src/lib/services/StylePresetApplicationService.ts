@@ -47,17 +47,14 @@ export function applyStylePresetToProject(options: ApplyStylePresetOptions): voi
 	const { videoStyle } = options.projectContent;
 	const preservedStyleIds: StyleName[] = [
 		'video-clip-transition',
-		'video-clip-transition-duration',
-		'media-position-x',
-		'media-position-y',
-		'media-rotation',
-		'media-scale'
+		'video-clip-transition-duration'
 	];
 	const previousGlobalStyles = videoStyle.styles.find((styles) => styles.target === 'global');
 	const videoStyleConstructor = videoStyle.constructor as unknown as {
 		fromJSON(data: Record<string, unknown>): VideoStyle;
 	};
 	const imported = videoStyleConstructor.fromJSON(options.data.videoStyle);
+	imported.discardRemovedMediaStyles();
 	const projectTranslations = options.projectContent.projectTranslation.addedTranslationEditions;
 
 	const speech = videoStyle.styles.some(({ target }) => target === 'arabic-quran');

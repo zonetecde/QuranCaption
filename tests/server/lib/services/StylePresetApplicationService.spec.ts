@@ -32,14 +32,11 @@ const schema = {
 describe('StylePresetApplicationService', () => {
 	beforeEach(() => initializeClassRegistry());
 	it.each([true, false])(
-		'preserves video transitions and background transforms when preset settings are present: %s',
+		'preserves transitions and discards obsolete media styles when preset settings are present: %s',
 		(includePreservedStyles) => {
 			const values: Partial<Record<StyleName, string | number>> = {
 				'video-clip-transition': 'crossfade',
-				'video-clip-transition-duration': 1200,
-				'media-position-x': 25,
-				'media-position-y': -15,
-				'media-scale': 180
+				'video-clip-transition-duration': 1200
 			};
 			const previous = new StylesData('global', [
 				new Category({
@@ -47,9 +44,6 @@ describe('StylePresetApplicationService', () => {
 					styles: Object.entries(values).map(([id, value]) => new Style({ id, value }))
 				})
 			]);
-			previous.findStyle('media-scale')!.keyframes = [{ time: 1000, value: 200 }];
-			previous.overrides = { 7: { 'media-position-x': 40 } };
-			previous.overrideKeyframes = { 7: { 'media-scale': [{ time: 2000, value: 220 }] } };
 			const target = new VideoStyle();
 			target.styles = [previous];
 			const source = new VideoStyle();
@@ -66,13 +60,13 @@ describe('StylePresetApplicationService', () => {
 					})
 				])
 			];
-			source.styles[0].overrides = {
-				7: { 'media-position-x': -50, 'overlay-opacity': 0.4 },
-				8: { 'media-scale': 250 }
-			};
-			source.styles[0].overrideKeyframes = {
-				8: { 'media-position-y': [{ time: 1000, value: 80 }] }
-			};
+			source.styles[0].categories[0].styles.push(new Style({ id: 'media-scale', value: 150 }));
+			Object.assign(source.styles[0].overrides, {
+				7: { 'media-scale': 200, 'overlay-opacity': 0.4 }
+			});
+			Object.assign(source.styles[0].overrideKeyframes, {
+				7: { 'media-position-x': [{ time: 1000, value: 80 }] }
+			});
 			const content = new ProjectContent(
 				new Timeline([new CustomTextTrack()]),
 				[],
@@ -88,11 +82,9 @@ describe('StylePresetApplicationService', () => {
 			for (const [id, value] of Object.entries(values)) {
 				expect(actual.findStyle(id as StyleName)?.value).toBe(value);
 			}
-			expect(actual.findStyle('media-scale')?.keyframes).toEqual([{ time: 1000, value: 200 }]);
-			expect(actual.overrides[7]).toEqual({ 'media-position-x': 40, 'overlay-opacity': 0.4 });
-			expect(actual.overrides[8]?.['media-scale']).toBeUndefined();
-			expect(actual.overrideKeyframes[7]).toEqual(previous.overrideKeyframes[7]);
-			expect(actual.overrideKeyframes[8]?.['media-position-y']).toBeUndefined();
+			expect(actual.categories[0].styles.some((s) => s.id === 'media-scale')).toBe(false);
+			expect(actual.overrides[7]).toEqual({ 'overlay-opacity': 0.4 });
+			expect(actual.overrideKeyframes[7]).toEqual({});
 			expect(actual.findStyle('fade-duration')?.value).toBe(300);
 		}
 	);

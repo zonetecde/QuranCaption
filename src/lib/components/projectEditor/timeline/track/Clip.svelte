@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { TimelinePlacement } from '$lib/editor/timelineEdits';
 	import { durationMs, toSeconds } from '$lib/core/time';
-	import { inputHistory } from '../../inputHistory';
+	import TimelineKeyframeMarkers from '../TimelineKeyframeMarkers.svelte';
 	import ClipCommands from '../ClipCommands.svelte';
 	import { closeTimelineGap } from '$lib/editor/timelineEdits';
 	import { timelineTools } from '../timelineDrag';
@@ -63,6 +63,7 @@
 	let contextTime = 0;
 	let canMoveLeft = $state(false);
 	const isSelectedAsset = $derived(isTimelineClipSelected(track, clip.id));
+	const clipWidth = $derived(clip.getWidth(globalState.getTimelineState.zoom));
 
 	const visualStartMs = $derived(placement?.startTime ?? track.getVisualClipStartTime(clipIndex));
 	const visibleDurationMs = $derived(
@@ -102,7 +103,6 @@
 	let waveformContainer: HTMLDivElement | null = $state(null);
 	let timelineVideoThumbnails = $state<Array<TimelineVideoThumbnailSlot & { src: string }>>([]);
 	let thumbnailRequestId = 0;
-	type AudioEffectId = 'denoise' | 'clarity' | 'echo' | 'reverb';
 
 	let isFullVideoBackgroundImage = $derived(
 		asset.type === AssetType.Image &&
@@ -270,49 +270,6 @@
 	});
 
 	/**
-	 * Active ou désactive le zoom progressif de l'image courante.
-	 * @returns {void}
-	 */
-	function toggleImageZoom(): void {
-		if (!(clip instanceof AssetClip) || asset.type !== AssetType.Image) return;
-		const imageClip = clip;
-		ProjectHistoryManager.track('toggle image zoom', () => {
-			imageClip.animateImageZoom = !imageClip.animateImageZoom;
-		});
-		globalState.updateVideoPreviewUI();
-	}
-
-	/**
-	 * Met à jour le zoom final de l'image depuis le slider du menu.
-	 * @param {Event} event Événement de saisie du slider.
-	 * @returns {void}
-	 */
-	function setImageZoomEnd(event: Event): void {
-		if (!(clip instanceof AssetClip)) return;
-		const value = Number((event.currentTarget as HTMLInputElement).value);
-		clip.imageZoomEnd = Math.min(3, Math.max(1, value));
-	}
-
-	/**
-	 * Ouvre les réglages de l'effet choisi pour le clip audio courant.
-	 * @param {AudioEffectId} effect Effet présélectionné.
-	 * @returns {void}
-	 */
-	function openAudioEffectFromContextMenu(effect: AudioEffectId): void {
-		void ModalManager.audioEffectsModal(clip.id, effect);
-	}
-
-	/**
-	 * Met à jour le volume individuel du clip audio.
-	 * @param {Event} event Événement de saisie du slider.
-	 * @returns {void}
-	 */
-	function setClipAudioVolume(event: Event): void {
-		if (!(clip instanceof AssetClip)) return;
-		clip.volumePercent = Number((event.currentTarget as HTMLInputElement).value);
-	}
-
-	/**
 	 * Sélectionne le clip dès l'appui gauche, avant le déplacement éventuel.
 	 * @param {MouseEvent} event Événement de souris initial.
 	 * @returns {void}
@@ -385,7 +342,7 @@
 			: 'border-[var(--timeline-video-clip-border)] bg-[var(--timeline-video-clip-color)]') +
 		(isSelectedVideo() ? ' bg-[var(--video-clip-selection)]!' : '') +
 		(canMove ? ' cursor-move' : '')}
-	style="width: {clip.getWidth(globalState.getTimelineState.zoom)}px; left: {timeToPixels(
+	style="width: {clipWidth}px; left: {timeToPixels(
 		visualStartMs,
 		globalState.getTimelineState.zoom
 	)}px;"
@@ -424,6 +381,20 @@
 				: 'border'}"
 			aria-hidden="true"
 		></div>
+	{/if}
+	{#if isSelectedAsset && clip instanceof AssetClip}
+		<TimelineKeyframeMarkers
+			times={[
+				...new Set(
+					Object.values(clip.curves)
+						.flat()
+						.map((k) => k.time)
+						.filter((t) => t >= 0 && (!visibleDurationMs || t < visibleDurationMs))
+				)
+			]}
+			zoom={globalState.getTimelineState.zoom}
+			offset={0}
+		/>
 	{/if}
 	{#if timelineVideoThumbnails.length > 0}
 		<div class="pointer-events-none absolute inset-0 z-0 overflow-hidden rounded-[inherit]">
@@ -472,16 +443,18 @@
 		{#if clip.linkId != null}<span class="material-icons-outlined text-sm! pointer-events-none"
 				>link</span
 			>{/if}
-		<!-- delete clip -->
-		<button
-			class="text-[var(--text-secondary)] text-sm cursor-pointer opacity-0 group-hover:opacity-100"
-			onclick={(e) => {
-				e.stopPropagation();
-				editTimelineAsset('delete', track, clip.id);
-			}}
-		>
-			<span class="material-icons">delete</span>
-		</button>
+		<!-- Sur un plan court, la corbeille intercepterait le clic de sélection au centre. -->
+		{#if !track.locked && clipWidth >= 108}
+			<button
+				class="text-[var(--text-secondary)] text-sm cursor-pointer opacity-0 group-hover:opacity-100"
+				onclick={(e) => {
+					e.stopPropagation();
+					editTimelineAsset('delete', track, clip.id);
+				}}
+			>
+				<span class="material-icons">delete</span>
+			</button>
+		{/if}
 	</section>
 
 	{#if canTrim}
@@ -499,57 +472,7 @@
 {#if menuRequested}
 	<ContextMenu bind:this={contextMenu}>
 		<ClipCommands {track} id={clip.id} />
-		{#if track.type === TrackType.Video && clip instanceof AssetClip && asset.type === AssetType.Image}
-			<Item autoclose={false} onclick={toggleImageZoom}>
-				<div class="btn-icon">
-					<span class="material-icons-outlined text-sm mr-1">
-						{clip.animateImageZoom ? 'check_box' : 'check_box_outline_blank'}
-					</span>
-					{(Reflect.get(get(LL).editor, 'animateImageZoom') as () => string)()}
-				</div>
-			</Item>
-			{#if clip.animateImageZoom}
-				<li role="presentation" class="px-2 py-1.5 text-sm text-[var(--text-primary)]">
-					<div class="mb-1 flex items-center justify-between gap-4">
-						<label for={`image-zoom-end-${clip.id}`}>
-							{(Reflect.get(get(LL).editor, 'imageZoomEnd') as () => string)()}
-						</label>
-						<span>{clip.imageZoomEnd.toFixed(1)}×</span>
-					</div>
-					<input
-						id={`image-zoom-end-${clip.id}`}
-						type="range"
-						min="1"
-						max="3"
-						step="0.1"
-						value={clip.imageZoomEnd}
-						class="w-44 cursor-pointer"
-						use:inputHistory={'set image zoom end'}
-						oninput={setImageZoomEnd}
-					/>
-				</li>
-			{/if}
-			<hr />
-		{/if}
 		{#if track.type === TrackType.Audio && clip instanceof AssetClip}
-			<li role="presentation" class="px-2 py-1.5 text-sm text-[var(--text-primary)]">
-				<div class="mb-1 flex items-center justify-between gap-4">
-					<span>{get(LL).editor.volumeLabel()}</span>
-					<span>{clip.volumePercent}%</span>
-				</div>
-				<input
-					type="range"
-					min="0"
-					max="200"
-					step="1"
-					value={clip.volumePercent}
-					class="w-44 cursor-pointer"
-					aria-label={get(LL).editor.volumeLabel()}
-					use:inputHistory={'set audio clip volume'}
-					oninput={setClipAudioVolume}
-				/>
-			</li>
-			<hr />
 			<Item
 				onclick={() => {
 					void handleNormalizeAudio(track.id);
@@ -558,30 +481,6 @@
 				<div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">equalizer</span>
 					{Reflect.get($LL.tools, 'normalizeAudio')()}
-				</div>
-			</Item>
-			<Item onclick={() => openAudioEffectFromContextMenu('denoise')}>
-				<div class="btn-icon">
-					<span class="material-icons-outlined text-sm mr-1">hearing</span>
-					{get(LL).tools.denoise()}
-				</div>
-			</Item>
-			<Item onclick={() => openAudioEffectFromContextMenu('clarity')}>
-				<div class="btn-icon">
-					<span class="material-icons-outlined text-sm mr-1">record_voice_over</span>
-					{get(LL).tools.clarity()}
-				</div>
-			</Item>
-			<Item onclick={() => openAudioEffectFromContextMenu('echo')}>
-				<div class="btn-icon">
-					<span class="material-icons-outlined text-sm mr-1">graphic_eq</span>
-					{get(LL).tools.echo()}
-				</div>
-			</Item>
-			<Item onclick={() => openAudioEffectFromContextMenu('reverb')}>
-				<div class="btn-icon">
-					<span class="material-icons-outlined text-sm mr-1">surround_sound</span>
-					{get(LL).tools.reverb()}
 				</div>
 			</Item>
 			<hr />

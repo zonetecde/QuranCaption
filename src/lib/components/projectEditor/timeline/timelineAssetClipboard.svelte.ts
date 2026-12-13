@@ -1,4 +1,4 @@
-import { TrackType, type Project, type Track } from '$lib/classes';
+import { AssetClip, TrackType, type Project, type Track } from '$lib/classes';
 import { globalState } from '$lib/runes/main.svelte';
 import {
 	copyTimelineClips,
@@ -18,6 +18,20 @@ type Selection = {
 	ids?: number[];
 };
 export const timelineAssetSelection = $state<{ current: Selection | null }>({ current: null });
+export const inspector = $state<{ open?: boolean }>({});
+
+/** @returns {{track: Track, clip: AssetClip} | undefined} Dernier média pointé, y compris dans une paire liée. */
+export function inspectedMedia(): { track: Track; clip: AssetClip } | undefined {
+	const project = globalState.currentProject;
+	const selection = timelineAssetSelection.current;
+	if (!project || !selection || !selectedClipIds().length) return;
+	for (const track of project.content.timeline.tracks) {
+		if (track.type !== TrackType.Audio && track.type !== TrackType.Video) continue;
+		const clip = track.clips.find((c) => c.id === selection.clipId);
+		if (clip instanceof AssetClip) return { track, clip };
+	}
+}
+
 let clipboard = $state.raw<{ project: Project; type: TrackType; data: TimelineClipboard } | null>(
 	null
 );

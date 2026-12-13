@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { display } from '$lib/runes/display.svelte';
-	import Foreground from './Foreground.svelte';
 	import { Duration, ProjectEditorTabs } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -186,7 +185,6 @@
 				<span class="material-icons text-lg">speed</span>
 			</button>
 		{/if}
-		<Foreground />
 		<button
 			type="button"
 			onclick={globalState.getVideoPreviewState.toggleFullScreen}

@@ -183,3 +183,18 @@ it('cancels the whole normalization before measurement when a target is locked',
 	expect(invoke).not.toHaveBeenCalled();
 	expect(getProjectSession(project).history.canUndo).toBe(false);
 });
+
+it('preserves animated volume ratios during normalization and undo', async () => {
+	const clip = globalState.getAudioTrack.clips[0] as AssetClip;
+	clip.volumePercent = 0;
+	clip.curves.volumePercent = [
+		{ time: 0, value: 0 },
+		{ time: 200, value: 40 },
+		{ time: 900, value: 80 }
+	];
+	vi.mocked(invoke).mockResolvedValueOnce([-26, -12]).mockResolvedValueOnce([-12, -2]);
+	await normalizeTimelineAudio(globalState.currentProject!);
+	expect(clip.curves.volumePercent.map((key) => key.value)).toEqual([0, 100, 200]);
+	expect(ProjectHistoryManager.undo()).toBe(true);
+	expect(clip.curves.volumePercent.map((key) => key.value)).toEqual([0, 40, 80]);
+});

@@ -4,7 +4,6 @@ use media::{Layers, ProjectMedia};
 /// Horloge de lecture, indépendante des notifications de l'éditeur.
 #[derive(Default)]
 struct Playback {
-    level: f32,
     layers: Layers,
     audio: Vec<(usize, platform::Audio)>,
     mixer: platform::AudioMixer,
@@ -47,15 +46,16 @@ impl Playback {
         self.audio.retain(|(id, _)| media.audios[*id].active(time));
         let running = self.audio.len();
         for (i, c) in media.active_audio(time) {
-            if c.volume == 0. || self.audio.iter().any(|(id, _)| *id == i) {
+            if c.silent() || self.audio.iter().any(|(id, _)| *id == i) {
                 continue;
             }
             let sound = platform::Audio::new(&mut self.mixer, &c.path, c.offset + time - c.start)?;
-            sound.settings(
-                speed as f32,
-                c.volume * media.fade.level(time, media.duration, true),
-            )?;
+            sound.settings(speed as f32, c.gains(time - c.start))?;
             self.audio.push((i, sound));
+        }
+        for (i, sound) in &self.audio[..running] {
+            let clip = &media.audios[*i];
+            sound.settings(speed as f32, clip.gains(time - clip.start))?;
         }
         for (_, sound) in &self.audio[running..] {
             sound.play(true)?;
@@ -234,24 +234,10 @@ pub fn run(
                 p.layers.restyle(media, sample);
             }
             if dirty {
-                dirty = !gpu.present(
-                    &view,
-                    &p.layers,
-                    sample_us as f64 / 1000.,
-                    media.fade.level(sample, media.duration, false),
-                )?;
+                dirty = !gpu.present(&view, &p.layers, sample_us as f64 / 1000.)?;
             }
             if playing {
                 p.sync_audio(media, now, speed)?;
-                let level = media.fade.level(now, media.duration, true);
-                if (level - p.level).abs() > 0.002
-                    || (p.level != level && (level == 1. || level == 0.))
-                {
-                    for (id, sound) in &p.audio {
-                        sound.settings(speed as f32, media.audios[*id].volume * level)?;
-                    }
-                    p.level = level;
-                }
                 p.started.get_or_insert_with(Instant::now);
             }
             Ok(())

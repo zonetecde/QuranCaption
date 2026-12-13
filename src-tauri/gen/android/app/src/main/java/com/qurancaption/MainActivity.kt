@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.AssetFileDescriptor
 import android.graphics.Bitmap
-import android.media.audiofx.LoudnessEnhancer
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -21,6 +20,11 @@ import androidx.annotation.Keep
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.BaseAudioProcessor
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.webkit.WebViewCompat
 import com.arthenica.ffmpegkit.FFmpegKit
@@ -29,7 +33,7 @@ import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
-import kotlin.math.log10
+import java.nio.ByteBuffer
 import kotlin.math.roundToInt
 
 class MainActivity : TauriActivity() {
@@ -72,9 +76,9 @@ class MainActivity : TauriActivity() {
     fun nativeAudioSetSpeed(id: Long, speed: Float) =
         NativeAudioPlayer.update(id) { setPlaybackSpeed(speed) }
 
-    /** Transmet le volume audio JNI au lecteur Media3. */
+    /** Transmet les gains gauche et droit au lecteur Media3. */
     @Keep
-    fun nativeAudioSetVolume(id: Long, volume: Float) = NativeAudioPlayer.setVolume(id, volume)
+    fun nativeAudioSetGains(id: Long, left: Float, right: Float) = NativeAudioPlayer.setGains(id, left, right)
 
     /** Retourne l'état Media3 au code Rust. */
     @Keep
@@ -362,16 +366,23 @@ private object NativeAudioPlayer {
      */
     fun load(id: Long, path: String, positionMs: Long, speed: Float, volume: Float) {
         mainHandler.post {
-            sessions.remove(id)?.release()
-            val player = ExoPlayer.Builder(requireNotNull(applicationContext)).build()
+            sessions.remove(id)?.player?.release()
+            val context = requireNotNull(applicationContext)
+            val gain = StereoGain()
+            val renderers = object : DefaultRenderersFactory(context) {
+                /** Intercale le gain du clip dans la chaîne PCM de ce lecteur. */
+                override fun buildAudioSink(context: Context, enableFloatOutput: Boolean,
+                                            enableAudioTrackPlaybackParams: Boolean): AudioSink =
+                    DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(gain)).build()
+            }
+            val player = ExoPlayer.Builder(context, renderers).build()
             player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_VIDEO, true)
                 .build()
-            val session = AudioSession(player)
+            val session = AudioSession(player, gain)
             sessions[id] = session
-            player.addListener(session)
             player.setPlaybackSpeed(speed)
-            session.setVolume(volume)
+            gain.gains = volume to volume
             player.setMediaItem(MediaItem.fromUri(Uri.fromFile(File(path))), positionMs.coerceAtLeast(0))
             player.prepare()
         }
@@ -383,8 +394,8 @@ private object NativeAudioPlayer {
     }
 
     /** Modifie le gain de la session, y compris au-delà de 100 %. */
-    fun setVolume(id: Long, volume: Float) {
-        mainHandler.post { sessions[id]?.setVolume(volume) }
+    fun setGains(id: Long, left: Float, right: Float) {
+        mainHandler.post { sessions[id]?.gain?.gains = left to right }
     }
 
     /** Retourne la position, la lecture et la fin de la session identifiée. */
@@ -401,45 +412,40 @@ private object NativeAudioPlayer {
 
     /** Libère seulement le lecteur du clip qui a quitté la plage audible. */
     fun release(id: Long) {
-        mainHandler.post { sessions.remove(id)?.release() }
+        mainHandler.post { sessions.remove(id)?.player?.release() }
     }
 
-    private class AudioSession(val player: ExoPlayer) : Player.Listener {
-        private var requestedVolume = 1f
-        private var volumeBoost: LoudnessEnhancer? = null
+    private class AudioSession(val player: ExoPlayer, val gain: StereoGain)
 
-        /** Applique le volume de base et amplifie la session au-delà de 100 %. */
-        fun setVolume(volume: Float) {
-            requestedVolume = volume.coerceIn(0f, 2f)
-            player.volume = requestedVolume.coerceAtMost(1f)
-            if (requestedVolume <= 1f || player.audioSessionId <= 0) {
-                volumeBoost?.release()
-                volumeBoost = null
-                return
+    /** Applique la balance avant la sortie audio, y compris aux récitations mono. */
+    private class StereoGain : BaseAudioProcessor() {
+        @Volatile var gains = 1f to 1f
+
+        /** Accepte les échantillons PCM 16 bits fournis par la chaîne Media3. */
+        override fun onConfigure(input: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+            if (input.encoding != androidx.media3.common.C.ENCODING_PCM_16BIT)
+                throw AudioProcessor.UnhandledAudioFormatException(input)
+            return AudioProcessor.AudioFormat(input.sampleRate, maxOf(2, input.channelCount), input.encoding)
+        }
+
+        /** Multiplie chaque paire de canaux et sature à la limite du PCM signé. */
+        override fun queueInput(input: ByteBuffer) {
+            val (left, right) = gains
+            val channels = inputAudioFormat.channelCount
+            val out = replaceOutputBuffer(input.remaining() * if (channels == 1) 2 else 1)
+            while (input.hasRemaining()) {
+                val a = input.short
+                val b = if (channels == 1) a else input.short
+                out.putShort(sample(a, left))
+                out.putShort(sample(b, right))
+                for (i in 2 until channels) out.putShort(sample(input.short, (left + right) / 2))
             }
-            runCatching {
-                val effect = volumeBoost ?: LoudnessEnhancer(player.audioSessionId)
-                    .also { volumeBoost = it }
-                effect.setTargetGain((2000 * log10(requestedVolume)).roundToInt())
-                effect.setEnabled(true)
-            }.onFailure {
-                android.util.Log.w("NativeAudioPlayer", "Unable to amplify the audio session", it)
-            }
+            out.flip()
         }
 
-        /** Réapplique le gain si Android recrée la sortie de ce lecteur. */
-        override fun onAudioSessionIdChanged(audioSessionId: Int) {
-            volumeBoost?.release()
-            volumeBoost = null
-            setVolume(requestedVolume)
-        }
-
-        /** Libère le gain et le lecteur sur le thread principal. */
-        fun release() {
-            player.removeListener(this)
-            volumeBoost?.release()
-            player.release()
-        }
+        /** Borne l'amplitude après amplification. */
+        private fun sample(value: Short, gain: Float): Short =
+            (value * gain).roundToInt().coerceIn(-32768, 32767).toShort()
     }
 
     /**

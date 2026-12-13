@@ -7,7 +7,6 @@
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import type { ManualAiCopy } from '$lib/services/ManualAiSession.svelte';
 	import Settings, { type PerformanceProfile } from '$lib/classes/Settings.svelte';
-	import type { FadeValue } from '$lib/classes/videoStyles/types';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { slide } from 'svelte/transition';
 	import { get } from 'svelte/store';
@@ -1010,24 +1009,6 @@
 							width: number;
 							height: number;
 						};
-					}}
-					disabled={false}
-				/>
-			</div>
-		</div>
-
-		<div class="mb-6">
-			<h4 class="text-base font-medium text-secondary mb-3">{$LL.export.videoAudioFade()}</h4>
-			<div class="bg-accent rounded-lg p-4 border border-color">
-				<p class="text-thirdly text-sm mb-4">
-					{$LL.export.enableDisableFade()}
-				</p>
-
-				<Style
-					style={globalState.getStyle('global', 'video-and-audio-fade')!}
-					target="global"
-					applyValueSimple={(v) => {
-						globalState.getStyle('global', 'video-and-audio-fade')!.value = v as FadeValue;
 					}}
 					disabled={false}
 				/>

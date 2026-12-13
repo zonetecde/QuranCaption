@@ -30,7 +30,6 @@
 	import BasmalaStyleControl from './controls/BasmalaStyleControl.svelte';
 	import ColorControl from './controls/ColorControl.svelte';
 	import DimensionControl from './controls/DimensionControl.svelte';
-	import FadeControl from './controls/FadeControl.svelte';
 	import FileControl from './controls/FileControl.svelte';
 	import FontFamilyControl from './controls/FontFamilyControl.svelte';
 	import NumberControl from './controls/NumberControl.svelte';
@@ -41,20 +40,14 @@
 	import TimeControl from './controls/TimeControl.svelte';
 	import TimedRangesControl from './controls/TimedRangesControl.svelte';
 	import KeyframeControls from './KeyframeControls.svelte';
-	import { asDimensionValue, asFadeValue, hasFadeEnabled, msToTimeValue } from './controls/utils';
+	import { asDimensionValue, msToTimeValue } from './controls/utils';
 	import { getTimedOverlayRanges } from '$lib/services/TimedOverlayRanges';
 	import { isGlobalClipStyleId } from '$lib/classes/videoStyles/styleRuntime';
 
 	const LL_ = get(LL);
 	const NON_ANIMATABLE_STYLE_IDS = new Set([
 		'video-dimension',
-		'media-fill',
-		'media-scale',
-		'media-rotation',
-		'media-position-x',
-		'media-position-y',
 		'fade-duration',
-		'video-and-audio-fade',
 		'video-clip-transition',
 		'video-clip-transition-duration',
 		'overlay-blur',
@@ -231,8 +224,7 @@
 	 * @returns {ReturnType<typeof globalState.getVideoStyle.getStylesOfTarget> | undefined} Portée gérée, si disponible.
 	 */
 	function getManagedStylesData():
-		| ReturnType<typeof globalState.getVideoStyle.getStylesOfTarget>
-		| undefined {
+		ReturnType<typeof globalState.getVideoStyle.getStylesOfTarget> | undefined {
 		const videoStyle = globalState.currentProject?.content?.videoStyle;
 		if (!target || !videoStyle) return undefined;
 		const styles = videoStyle.getStylesOfTarget(target);
@@ -519,9 +511,6 @@
 		} else if (style.valueType === 'dimension') {
 			const dimension = asDimensionValue(inputValue);
 			return dimension.width + 'x' + dimension.height;
-		} else if (style.valueType === 'fade') {
-			const fadeValue = asFadeValue(inputValue);
-			return `${hasFadeEnabled(fadeValue) ? LL_.common.enabled() + ' - ' + fadeValue.fadeDurationMs + LL_.common.ms() : LL_.common.disabled()}`;
 		} else if (style.valueType === 'ayah-image') {
 			return inputValue ? String(inputValue) : LL_.common.none();
 		} else if (style.valueType === 'time-ranges') {
@@ -887,7 +876,7 @@
 
 		{#if (extended || showControl) && style.valueType !== 'boolean'}
 			<div class={showControl ? 'style-control-direct-body' : 'my-2 px-2'} transition:slide>
-				{#if !showControl || ['dimension', 'fade', 'composite', 'ayah-image', 'file', 'reciter', 'time-ranges'].includes(style.valueType) || style.id === 'video-clip-transition-duration'}
+				{#if !showControl || ['dimension', 'composite', 'ayah-image', 'file', 'reciter', 'time-ranges'].includes(style.valueType) || style.id === 'video-clip-transition-duration'}
 					<p class="text-xs text-secondary mb-2 flex items-center gap-1">
 						<span class="material-icons-outlined text-[12px]">info</span>
 						{getStyleDescription(
@@ -950,8 +939,6 @@
 					<AyahImageControl value={inputValue} {disabled} onChange={applyValue} />
 				{:else if style.valueType === 'dimension'}
 					<DimensionControl value={inputValue} onChange={applyValue} />
-				{:else if style.valueType === 'fade'}
-					<FadeControl value={inputValue} onChange={applyValue} />
 				{:else if style.valueType === 'composite'}
 					<div class="style-control-list">
 						{#each (style.value as Style[]).filter(isCompositeControlVisible) as subStyle (subStyle.id)}

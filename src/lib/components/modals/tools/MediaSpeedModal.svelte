@@ -116,6 +116,7 @@
 					const previousEndTime = clip.endTime;
 					clip.assetId = newAsset.id;
 					clip.sourceStartTime = Math.round(clip.sourceStartTime / speedRate);
+					clip.retimeKeys(0, speedRate);
 					clip.duration = Math.max(1, Math.round((clip.endTime - clip.startTime) / speedRate));
 					clip.endTime = clip.startTime + clip.duration;
 					if (shouldAdaptSubtitles) {

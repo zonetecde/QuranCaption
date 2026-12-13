@@ -5,7 +5,7 @@ import type {
 	StyleOverrideValue,
 	VideoStyle
 } from '$lib/classes/VideoStyle.svelte';
-import type { DimensionValue, FadeValue } from '$lib/classes/videoStyles/types';
+import type { DimensionValue } from '$lib/classes/videoStyles/types';
 import { getRiwayahFontFamily, getRiwayahForFontFamily, isNonHafsRiwayah } from './RiwayahProvider';
 import { getTimedOverlayRanges, syncTimedOverlayLegacyRange } from './TimedOverlayRanges';
 
@@ -52,22 +52,6 @@ export function asDimensionValue(value: unknown): DimensionValue {
 }
 
 /**
- * Normalise une valeur de fondu issue d'un style.
- * @param {unknown} value Valeur à normaliser.
- * @returns {FadeValue} Configuration de fondu complète.
- */
-export function asFadeValue(value: unknown): FadeValue {
-	const raw = (typeof value === 'object' && value !== null ? value : {}) as Partial<FadeValue>;
-	return {
-		fadeDurationMs: typeof raw.fadeDurationMs === 'number' ? raw.fadeDurationMs : 1000,
-		videoFadeInEnabled: !!raw.videoFadeInEnabled,
-		videoFadeOutEnabled: !!raw.videoFadeOutEnabled,
-		audioFadeInEnabled: !!raw.audioFadeInEnabled,
-		audioFadeOutEnabled: !!raw.audioFadeOutEnabled
-	};
-}
-
-/**
  * Normalise une valeur selon le type déclaré par sa définition de style.
  * @param {Style} style Style portant le type attendu.
  * @param {unknown} value Valeur brute issue d'un contrôle.
@@ -77,7 +61,6 @@ export function coerceStyleValue(style: Style, value: unknown): Style['value'] {
 	if (style.valueType === 'number') return Number(value);
 	if (style.valueType === 'boolean') return Boolean(value);
 	if (style.valueType === 'dimension') return asDimensionValue(value);
-	if (style.valueType === 'fade') return asFadeValue(value);
 	if (style.valueType === 'time-ranges') return getTimedOverlayRanges(value);
 	return value as Style['value'];
 }

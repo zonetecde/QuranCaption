@@ -65,17 +65,18 @@
 	const sceneMedia = $derived.by(() => {
 		const media = nativeMedia(globalState.currentProject!, fps);
 		if (!globalState.uiState.showVideoPreview) media.videos = [];
-		const { fade, videos, ...sources } = media;
+		const { videos, audios, ...sources } = media;
 		const clips = Object.fromEntries(
-			videos.map(({ id, zoom, settings, transforms }) => [id, { zoom, settings, transforms }])
+			[...videos, ...audios].map(({ id, appearance }) => [id, appearance])
 		);
 		return {
 			media,
 			sources: JSON.stringify({
 				...sources,
-				videos: videos.map(({ zoom, settings, transforms, ...video }) => video)
+				videos: videos.map(({ appearance, ...video }) => video),
+				audios: audios.map(({ appearance, ...audio }) => audio)
 			}),
-			composition: JSON.stringify({ clips, fade })
+			composition: JSON.stringify({ clips })
 		};
 	});
 
@@ -224,6 +225,7 @@
 
 	onMount(() => {
 		const preview = document.getElementById('preview')!;
+		let emptySince: number | undefined;
 		let previous = '',
 			raf = 0,
 			next = 0,
@@ -245,6 +247,9 @@
 			].map((x) => Math.round(x * d));
 
 			if (document.hidden || clip[2] <= clip[0] || clip[3] <= clip[1]) {
+				// Le changement de disposition peut annuler la largeur avant le prochain ResizeObserver.
+				emptySince ??= performance.now();
+				if (!document.hidden && mounted && performance.now() - emptySince < MEDIA_SETTLE_MS) return;
 				if (mounted) {
 					clearTimeout(queued);
 					seeking = false;
@@ -259,6 +264,7 @@
 				previous = '';
 				return;
 			}
+			emptySince = undefined;
 			const view = {
 				size: [innerWidth, innerHeight].map((x) => Math.round(x * d)),
 				rect: [r.left, r.top, r.width, r.height].map((x) => Math.round(x * d)),

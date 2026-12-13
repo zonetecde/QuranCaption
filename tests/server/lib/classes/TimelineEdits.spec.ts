@@ -149,7 +149,11 @@ describe('timeline multipiste', () => {
 		];
 		expect(await applyTimelineEdit(project, planTimelineDrop(project, movie, 1000, v2))).toBe(true);
 		const subject = v2.clips[0] as AssetClip;
-		subject.composition = { enabled: true, color: '#00ff00', values: [0.3, 0.12, 0.4, 1, 1, 0, 0] };
+		subject.adjustments = { chroma: true, color: '#00ff00', tolerance: 30, spill: 40 };
+		subject.curves.x = [
+			{ time: 0, value: 0 },
+			{ time: 1000, value: 80 }
+		];
 		expect(
 			await applyTimelineEdit(project, planTimelineMove(project, subject.id, [], 2000, v2))
 		).toBe(true);
@@ -162,7 +166,12 @@ describe('timeline multipiste', () => {
 			project.content.timeline.tracks.map((track) => track.id)
 		);
 		const restored = tracks.find((track) => track.id === v2.id)!.clips[0] as AssetClip;
-		expect(restored.composition).toEqual(subject.composition);
+		expect(restored.adjustments).toEqual(subject.adjustments);
+		expect(restored.curves.x).toEqual([
+			{ time: -500, value: 0 },
+			{ time: 500, value: 80 }
+		]);
+		expect(subject.curves.x?.[0].time).toBe(0);
 		expect(restored.linkId).not.toBeNull();
 		expect(tracks.find((track) => track.id === a2.id)!.clips[0]).toMatchObject({
 			linkId: restored.linkId,
@@ -176,19 +185,39 @@ describe('timeline multipiste', () => {
 		const media = nativeMedia(reopened);
 		expect(media).toEqual(nativeMedia(project));
 		expect(media.videos).toMatchObject([
-			{ track: 0, path: landscape.filePath, start: 0, end: 8, settings: { enabled: false } },
+			{
+				track: 0,
+				path: landscape.filePath,
+				start: 0,
+				end: 8,
+				appearance: { settings: { chroma: false } }
+			},
 			{
 				track: 1,
 				path: movie.filePath,
 				start: 2.5,
 				end: 6,
 				offset: 0.5,
-				settings: { enabled: true }
+				appearance: { settings: { chroma: true } }
 			}
 		]);
 		expect(media.audios).toMatchObject([
 			{ track: 0, path: sound.filePath, start: 0, end: 8 },
 			{ track: 1, path: movie.filePath, start: 2.58, end: 6, offset: 0.58 }
+		]);
+	});
+
+	it('recalcule les clés après accélération sans doubler une position temporelle', () => {
+		const clip = new AssetClip(0, 1000, 1);
+		clip.curves.balance = [
+			{ time: 0, value: 0 },
+			{ time: 0.001, value: -50 },
+			{ time: 750, value: 100 }
+		];
+		clip.retimeKeys(0, 3);
+		expect(clip.curves.balance).toEqual([
+			{ time: 0, value: -50 },
+			{ time: 250, value: 100 }
 		]);
 	});
 
@@ -330,8 +359,8 @@ describe('timeline multipiste', () => {
 		v1.clips.push(second);
 		const duplicated = duplicateTimelineClips(project, [first.id, second.id], 12_000)!;
 		expect(duplicated).toHaveLength(2);
-		const [upper, lower] = duplicated.map(
-			(id) => timeline.tracks.find((track) => track.clips.some((clip) => clip.id === id))!
+		const [upper, lower] = duplicated.map((id) =>
+			timeline.tracks.find((track) => track.clips.some((clip) => clip.id === id))!
 		);
 		expect(timeline.tracks.indexOf(lower) - timeline.tracks.indexOf(upper)).toBe(2);
 		expect(

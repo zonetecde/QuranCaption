@@ -1321,9 +1321,93 @@ type RootTranslation = {
 			 */
 			duplicate: string;
 			/**
-			 * C​h​r​o​m​a​ ​k​e​y​ ​a​n​d​ ​t​r​a​n​s​f​o​r​m
+			 * I​n​s​p​e​c​t​o​r
+			 */
+			inspector: string;
+			/**
+			 * C​o​m​p​o​s​i​t​i​o​n
 			 */
 			composition: string;
+			/**
+			 * S​e​l​e​c​t​ ​a​ ​v​i​d​e​o​,​ ​i​m​a​g​e​ ​o​r​ ​a​u​d​i​o​ ​c​l​i​p​ ​i​n​ ​t​h​e​ ​t​i​m​e​l​i​n​e​.
+			 */
+			inspectHint: string;
+			/**
+			 * T​r​a​n​s​f​o​r​m
+			 */
+			transform: string;
+			/**
+			 * P​o​s​i​t​i​o​n
+			 */
+			position: string;
+			/**
+			 * A​n​c​h​o​r
+			 */
+			anchor: string;
+			/**
+			 * L​i​n​k​ ​z​o​o​m​ ​a​x​e​s
+			 */
+			linkZoom: string;
+			/**
+			 * F​l​i​p​ ​h​o​r​i​z​o​n​t​a​l​l​y
+			 */
+			flipX: string;
+			/**
+			 * F​l​i​p​ ​v​e​r​t​i​c​a​l​l​y
+			 */
+			flipY: string;
+			/**
+			 * C​r​o​p
+			 */
+			crop: string;
+			/**
+			 * L​e​f​t
+			 */
+			left: string;
+			/**
+			 * R​i​g​h​t
+			 */
+			right: string;
+			/**
+			 * T​o​p
+			 */
+			top: string;
+			/**
+			 * B​o​t​t​o​m
+			 */
+			bottom: string;
+			/**
+			 * F​a​d​e​ ​i​n
+			 */
+			fadeIn: string;
+			/**
+			 * F​a​d​e​ ​o​u​t
+			 */
+			fadeOut: string;
+			/**
+			 * B​a​l​a​n​c​e
+			 */
+			balance: string;
+			/**
+			 * M​i​x
+			 */
+			mix: string;
+			/**
+			 * A​u​d​i​o​ ​e​f​f​e​c​t​s
+			 */
+			effects: string;
+			/**
+			 * R​e​s​e​t​ ​s​e​c​t​i​o​n
+			 */
+			resetSection: string;
+			/**
+			 * T​r​a​c​k​ ​l​o​c​k​e​d
+			 */
+			locked: string;
+			/**
+			 * M​o​v​e​ ​t​h​e​ ​p​l​a​y​h​e​a​d​ ​o​n​t​o​ ​t​h​i​s​ ​c​l​i​p​ ​t​o​ ​e​d​i​t​ ​k​e​y​f​r​a​m​e​s​.
+			 */
+			animationHint: string;
 			/**
 			 * M​a​r​k​e​r
 			 */
@@ -2310,7 +2394,7 @@ type RootTranslation = {
 		 */
 		unmergeGroup: string;
 		/**
-		 * {​c​o​u​n​t​}​ ​m​e​d​i​a​ ​c​l​i​p​{​p​l​u​r​a​l​}​ ​s​e​l​e​c​t​e​d​.​ ​M​e​d​i​a​ ​l​a​y​o​u​t​,​ ​o​v​e​r​l​a​y​,​ ​a​n​d​ ​v​i​d​e​o​ ​f​r​a​m​e​ ​s​t​y​l​e​s​ ​w​i​l​l​ ​a​p​p​l​y​ ​o​n​l​y​ ​t​o​ ​t​h​e​s​e​ ​c​l​i​p​s​.
+		 * {​c​o​u​n​t​}​ ​m​e​d​i​a​ ​c​l​i​p​{​p​l​u​r​a​l​}​ ​s​e​l​e​c​t​e​d​.​ ​O​v​e​r​l​a​y​ ​a​n​d​ ​v​i​d​e​o​ ​f​r​a​m​e​ ​s​t​y​l​e​s​ ​w​i​l​l​ ​a​p​p​l​y​ ​o​n​l​y​ ​t​o​ ​t​h​e​s​e​ ​c​l​i​p​s​.
 		 * @param {unknown} count
 		 * @param {unknown} plural
 		 */
@@ -15571,9 +15655,93 @@ export type TranslationFunctions = {
 			 */
 			duplicate: () => LocalizedString;
 			/**
-			 * Chroma key and transform
+			 * Inspector
+			 */
+			inspector: () => LocalizedString;
+			/**
+			 * Composition
 			 */
 			composition: () => LocalizedString;
+			/**
+			 * Select a video, image or audio clip in the timeline.
+			 */
+			inspectHint: () => LocalizedString;
+			/**
+			 * Transform
+			 */
+			transform: () => LocalizedString;
+			/**
+			 * Position
+			 */
+			position: () => LocalizedString;
+			/**
+			 * Anchor
+			 */
+			anchor: () => LocalizedString;
+			/**
+			 * Link zoom axes
+			 */
+			linkZoom: () => LocalizedString;
+			/**
+			 * Flip horizontally
+			 */
+			flipX: () => LocalizedString;
+			/**
+			 * Flip vertically
+			 */
+			flipY: () => LocalizedString;
+			/**
+			 * Crop
+			 */
+			crop: () => LocalizedString;
+			/**
+			 * Left
+			 */
+			left: () => LocalizedString;
+			/**
+			 * Right
+			 */
+			right: () => LocalizedString;
+			/**
+			 * Top
+			 */
+			top: () => LocalizedString;
+			/**
+			 * Bottom
+			 */
+			bottom: () => LocalizedString;
+			/**
+			 * Fade in
+			 */
+			fadeIn: () => LocalizedString;
+			/**
+			 * Fade out
+			 */
+			fadeOut: () => LocalizedString;
+			/**
+			 * Balance
+			 */
+			balance: () => LocalizedString;
+			/**
+			 * Mix
+			 */
+			mix: () => LocalizedString;
+			/**
+			 * Audio effects
+			 */
+			effects: () => LocalizedString;
+			/**
+			 * Reset section
+			 */
+			resetSection: () => LocalizedString;
+			/**
+			 * Track locked
+			 */
+			locked: () => LocalizedString;
+			/**
+			 * Move the playhead onto this clip to edit keyframes.
+			 */
+			animationHint: () => LocalizedString;
 			/**
 			 * Marker
 			 */
@@ -16544,7 +16712,7 @@ export type TranslationFunctions = {
 		 */
 		unmergeGroup: () => LocalizedString;
 		/**
-		 * {count} media clip{plural} selected. Media layout, overlay, and video frame styles will apply only to these clips.
+		 * {count} media clip{plural} selected. Overlay and video frame styles will apply only to these clips.
 		 */
 		videoClipsSelected: (arg: { count: unknown; plural: unknown }) => LocalizedString;
 		/**

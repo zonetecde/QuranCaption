@@ -163,11 +163,11 @@
 		const nextStartTime = Math.max(originalStartTime, cropStartMs) - cropStartMs;
 		const nextEndTime = Math.min(endTime, cropEndMs) - cropStartMs;
 
-		if (
-			clip instanceof AssetClip &&
-			project?.content.getAssetById(clip.assetId)?.type !== AssetType.Image
-		) {
-			clip.sourceStartTime += Math.max(0, cropStartMs - originalStartTime);
+		if (clip instanceof AssetClip) {
+			const trimmed = Math.max(0, cropStartMs - originalStartTime);
+			clip.retimeKeys(trimmed);
+			if (project?.content.getAssetById(clip.assetId)?.type !== AssetType.Image)
+				clip.sourceStartTime += trimmed;
 		}
 
 		clip.startTime = nextStartTime;
@@ -276,8 +276,11 @@
 							? track.clips[0]
 							: undefined;
 					const clips = track.clips.filter((clip) => {
-						if (clip === fixedBackground || (clip instanceof CustomClip && clip.getAlwaysShow()))
+						if (clip === fixedBackground) {
+							fixedBackground.retimeKeys(cropStartMs);
 							return true;
+						}
+						if (clip instanceof CustomClip && clip.getAlwaysShow()) return true;
 						if (
 							track === subtitleTrack &&
 							!(clip instanceof SubtitleClip && selectedClipIds.has(clip.id))

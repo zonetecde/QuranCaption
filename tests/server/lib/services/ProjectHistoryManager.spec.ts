@@ -1253,8 +1253,10 @@ describe('ProjectHistoryManager', () => {
 		const project = createAssetSplitTestProject(track);
 		project.content.assets.push(asset);
 		const styles = new StylesData('global');
-		styles.overrides[clip.id] = { 'media-scale': 125 };
-		styles.overrideKeyframes[clip.id] = { 'media-scale': [{ time: 350, value: 130 }] };
+		clip.curves.zoomX = [{ time: 350, value: 130 }];
+		clip.adjustments.zoomY = 125;
+		styles.overrides[clip.id] = { 'overlay-opacity': 0.5 };
+		styles.overrideKeyframes[clip.id] = { 'overlay-opacity': [{ time: 350, value: 0.6 }] };
 		project.content.videoStyle.styles.push(styles);
 		globalState.currentProject = project;
 		ProjectHistoryManager.resetForCurrentProject();
@@ -1267,9 +1269,13 @@ describe('ProjectHistoryManager', () => {
 		expect(pasteTimelineAsset(3000)).toBe(true);
 		expect(track.clips[1]).toMatchObject({ startTime: 3000, endTime: 4000 });
 		const pastedId = track.clips[1].id;
-		expect(styles.overrides[pastedId]).toEqual({ 'media-scale': 125 });
+		expect(track.clips[1]).toMatchObject({
+			curves: { zoomX: [{ time: 350, value: 130 }] },
+			adjustments: { zoomY: 125 }
+		});
+		expect(styles.overrides[pastedId]).toEqual({ 'overlay-opacity': 0.5 });
 		expect(styles.overrideKeyframes[pastedId]).toEqual({
-			'media-scale': [{ time: 3350, value: 130 }]
+			'overlay-opacity': [{ time: 3350, value: 0.6 }]
 		});
 	});
 

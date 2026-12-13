@@ -8,6 +8,17 @@ type Result = 'normalized' | 'empty' | 'cancelled';
 const normalizing = new WeakSet<Project>();
 
 /**
+ * @param {AssetClip} clip Occurrence sonore à mesurer.
+ * @returns {number} Gain de référence de la courbe, ou gain fixe du clip.
+ */
+function peakGain(clip: AssetClip): number {
+	return (
+		clip.curves?.volumePercent?.reduce((peak, key) => Math.max(peak, key.value), 0) ??
+		clip.volumePercent
+	);
+}
+
+/**
  * Aligne la sonie des clips audibles sur une cible commune sans modifier les fichiers source.
  * @param {Project} project Document cible.
  * @param {number} [trackId] Piste portant le clip sélectionné, sinon toutes les pistes audibles.
@@ -33,8 +44,7 @@ export async function normalizeTimelineAudio(
 			({ track, clips }) =>
 				track.locked &&
 				clips.some(
-					(clip) =>
-						clip.type === 'Asset' && clip.duration > 0 && (clip as AssetClip).volumePercent > 0
+					(clip) => clip.type === 'Asset' && clip.duration > 0 && peakGain(clip as AssetClip) > 0
 				)
 		)
 	)
@@ -51,7 +61,7 @@ export async function normalizeTimelineAudio(
 				reloadToken: asset?.mediaReloadToken,
 				startMs: clip.sourceStartTime ?? 0,
 				durationMs: clip.duration,
-				volumePercent: clip.volumePercent
+				volumePercent: peakGain(clip)
 			};
 		});
 	if (!inputs.some(({ volumePercent }) => volumePercent > 0)) {
@@ -91,7 +101,7 @@ export async function normalizeTimelineAudio(
 					asset?.mediaReloadToken !== reloadToken ||
 					(clip.sourceStartTime ?? 0) !== startMs ||
 					clip.duration !== durationMs ||
-					clip.volumePercent !== volumePercent
+					peakGain(clip) !== volumePercent
 			)
 		)
 			throw new Error('Audio clips changed during normalization');
@@ -104,10 +114,11 @@ export async function normalizeTimelineAudio(
 		);
 		history.track('normalize timeline audio', () => {
 			for (const { clip, loudness } of measurements) {
-				clip.volumePercent = Math.min(
-					200,
-					Number((100 * 10 ** ((target - loudness) / 20)).toFixed(2))
-				);
+				const gain = Math.min(200, Number((100 * 10 ** ((target - loudness) / 20)).toFixed(2)));
+				// Le maximum atteint la cible, les écarts entre les clés restent proportionnels.
+				const peak = peakGain(clip);
+				for (const key of clip.curves?.volumePercent ?? []) key.value = (key.value / peak) * gain;
+				clip.volumePercent = gain;
 			}
 		});
 		return 'normalized';

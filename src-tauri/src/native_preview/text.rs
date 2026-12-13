@@ -1863,8 +1863,6 @@ impl Cache {
         atlas: &Atlas,
         time_ms: f64,
         card: f32,
-        fade_level: f32,
-        transparent: bool,
         gpu: Upload<'_>,
     ) -> Result<(Uniforms, Point, Vec<Instance>), String> {
         let Some(c) = atlas.at(time_ms) else {
@@ -2037,26 +2035,6 @@ impl Cache {
                     out.push(q)
                 } else if iter.peek().is_some_and(|item| std::ptr::eq(item.s, s)) {
                     iter.next().unwrap().draw(&mut out);
-                }
-            }
-            if fade_level < 1. {
-                if transparent {
-                    for q in &mut out {
-                        q[3][3] *= fade_level;
-                    }
-                } else {
-                    let at = out.len().saturating_sub((card > 0.) as usize);
-                    out.insert(
-                        at,
-                        [
-                            [0., 0., c.size[0], c.size[1]],
-                            [1., 1., 0., 0.],
-                            [0., 0., 1., 0.],
-                            [0., 0., 0., 1. - fade_level],
-                            [0.; 4],
-                            [1., 1., 0., 0.],
-                        ],
-                    );
                 }
             }
             return Ok((global.overlay(), c.size, out));

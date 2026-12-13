@@ -273,6 +273,7 @@ export async function sliceTimelineClip(
 ): Promise<Clip> {
 	let result = original.clone();
 	if (result instanceof AssetClip) {
+		result.retimeKeys(startTime - original.startTime);
 		const asset = project.content.getAssetById(result.assetId);
 		if (asset?.type !== AssetType.Image) {
 			result.sourceStartTime = normalizeTimeMs(

@@ -38,13 +38,7 @@ export type GeneralStyleName =
 
 export type GlobalAnimationStyleName =
 	| 'video-dimension'
-	| 'media-fill'
-	| 'media-scale'
-	| 'media-rotation'
-	| 'media-position-x'
-	| 'media-position-y'
 	| 'fade-duration'
-	| 'video-and-audio-fade'
 	| 'video-clip-transition'
 	| 'video-clip-transition-duration'
 	| 'anti-collision'
@@ -90,11 +84,7 @@ export type BackgroundStyleName =
 	| 'background-horizontal-padding';
 
 export type ShadowStyleName =
-	| 'shadow-enable'
-	| 'text-shadow'
-	| 'text-shadow-color'
-	| 'box-shadow'
-	| 'box-shadow-color';
+	'shadow-enable' | 'text-shadow' | 'text-shadow-color' | 'box-shadow' | 'box-shadow-color';
 
 export type OutlineStyleName = 'outline-enable' | 'text-outline' | 'text-outline-color';
 

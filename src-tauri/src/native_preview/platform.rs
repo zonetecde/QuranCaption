@@ -14,7 +14,10 @@ fn command(name: &str) -> Result<Command, String> {
         static FFMPEG: OnceLock<Option<String>> = OnceLock::new();
         static PROBE: OnceLock<Option<String>> = OnceLock::new();
         let binary = if name == "ffmpeg" { &FFMPEG } else { &PROBE };
-        binary.get_or_init(|| crate::binaries::resolve_binary(name)).as_ref().ok_or(name)?
+        binary
+            .get_or_init(|| crate::binaries::resolve_binary(name))
+            .as_ref()
+            .ok_or(name)?
     };
     let mut cmd = Command::new(path);
     crate::utils::process::configure_command_no_window(&mut cmd);
@@ -187,14 +190,22 @@ pub fn publish(path: &std::path::Path, out: &str) -> Result<String, String> {
     Ok(out.to_owned())
 }
 
-struct Pcm(BufReader<ChildStdout>);
+use std::sync::atomic::{AtomicU32, Ordering};
+
+struct Pcm {
+    input: BufReader<ChildStdout>,
+    gains: Arc<[AtomicU32; 2]>,
+    channel: usize,
+}
 impl Iterator for Pcm {
     type Item = f32;
     /// Lit un échantillon stéréo entrelacé.
     fn next(&mut self) -> Option<f32> {
         let mut bytes = [0; 4];
-        self.0.read_exact(&mut bytes).ok()?;
-        Some(f32::from_le_bytes(bytes))
+        self.input.read_exact(&mut bytes).ok()?;
+        let gain = f32::from_bits(self.gains[self.channel].load(Ordering::Relaxed));
+        self.channel ^= 1;
+        Some(f32::from_le_bytes(bytes) * gain)
     }
 }
 impl Source for Pcm {
@@ -221,6 +232,7 @@ pub struct AudioMixer(Option<(OutputStream, OutputStreamHandle)>);
 
 pub struct Audio {
     sink: Sink,
+    gains: Arc<[AtomicU32; 2]>,
     _pipe: Pipe,
     offset: f64,
 }
@@ -258,10 +270,16 @@ impl Audio {
             .map(String::from)
             .to_vec(),
         )?;
-        sink.append(Pcm(BufReader::new(input)));
+        let gains = Arc::new([1.0f32; 2].map(|v| AtomicU32::new(v.to_bits())));
+        sink.append(Pcm {
+            input: BufReader::new(input),
+            gains: gains.clone(),
+            channel: 0,
+        });
         log::info!("audio ready: 48000 Hz, stereo, offset={offset:.3}s");
         Ok(Self {
             sink,
+            gains,
             _pipe: pipe,
             offset,
         })
@@ -274,9 +292,13 @@ impl Audio {
         Ok(self.offset + self.sink.get_pos().as_secs_f64() * f64::from(self.sink.speed()))
     }
     /// Applique la vitesse de lecture et le volume du clip.
-    pub fn settings(&self, speed: f32, volume: f32) -> Result<(), String> {
-        self.sink.set_speed(speed);
-        self.sink.set_volume(volume);
+    pub fn settings(&self, speed: f32, gains: [f32; 2]) -> Result<(), String> {
+        if self.sink.speed() != speed {
+            self.sink.set_speed(speed);
+        }
+        for (target, gain) in self.gains.iter().zip(gains) {
+            target.store(gain.to_bits(), Ordering::Relaxed);
+        }
         Ok(())
     }
     /// Démarre ou suspend le clip dans la sortie commune.

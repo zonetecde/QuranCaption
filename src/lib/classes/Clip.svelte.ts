@@ -1,3 +1,4 @@
+import type { Adjustments, ClipKey, ClipParameter } from '$lib/core/clipParameters';
 import { editDocument, projectOf } from '$lib/editor/projectSession';
 import {
 	durationBetweenMs,
@@ -43,12 +44,7 @@ import {
 } from '$lib/services/TimedOverlayRanges';
 
 type ClipType =
-	| 'Silence'
-	| 'Pre-defined Subtitle'
-	| 'Subtitle'
-	| 'Custom Text'
-	| 'Custom Image'
-	| 'Asset';
+	'Silence' | 'Pre-defined Subtitle' | 'Subtitle' | 'Custom Text' | 'Custom Image' | 'Asset';
 
 type ArabicRenderParts = {
 	text: string;
@@ -129,18 +125,37 @@ export class Clip extends SerializableBase {
 }
 
 export class AssetClip extends Clip {
+	static override __ignoredProperties = ['composition'];
 	assetId: number = $state(0);
 	animateImageZoom: boolean = $state(false);
 	imageZoomEnd: number = $state(1.5);
 	loopUntilAudioEnd: boolean = $state(false);
 	sourceStartTime: number = $state(0);
 	volumePercent: number = $state(100);
-	composition = $state<{ enabled: boolean; color: string; values: number[] } | undefined>();
+	adjustments = $state<Adjustments>({});
+	curves = $state<Partial<Record<ClipParameter, ClipKey[]>>>({});
 	streamPair = $state(false);
 
 	constructor(startTime: number, endTime: number, assetId: number) {
 		super(startTime, endTime, 'Asset');
 		this.assetId = assetId;
+	}
+
+	/**
+	 * Maintient les clés sur le contenu source après coupe ou changement de vitesse.
+	 * @param {number} delta Décalage de l'origine en millisecondes.
+	 * @param {number} [rate] Vitesse appliquée au média.
+	 * @returns {void}
+	 */
+	retimeKeys(delta: number, rate = 1): void {
+		if (!delta && rate === 1) return;
+		for (const keys of Object.values(this.curves)) {
+			for (let i = keys.length - 1; i >= 0; i--) {
+				keys[i].time = normalizeTimeMs((keys[i].time - delta) / rate);
+				// Deux clés peuvent coïncider à la microseconde après accélération.
+				if (keys[i].time === keys[i + 1]?.time) keys.splice(i, 1);
+			}
+		}
 	}
 
 	/**
@@ -902,14 +917,7 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 }
 
 export type PredefinedSubtitleType =
-	| 'Basmala'
-	| "Isti'adha"
-	| 'Amin'
-	| 'Takbir'
-	| 'Tahmeed'
-	| 'Tasleem'
-	| 'Sadaqa'
-	| 'Other';
+	'Basmala' | "Isti'adha" | 'Amin' | 'Takbir' | 'Tahmeed' | 'Tasleem' | 'Sadaqa' | 'Other';
 
 const PREDEFINED_ARABIC_TEXT: Record<PredefinedSubtitleType, string> = {
 	Basmala: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيم',

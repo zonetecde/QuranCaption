@@ -9,19 +9,8 @@ export class Style extends SerializableBase {
 	name: string = '';
 	description: string = '';
 	value:
-		| string
-		| number
-		| boolean
-		| { width: number; height: number }
-		| {
-				fadeDurationMs: number;
-				videoFadeInEnabled: boolean;
-				videoFadeOutEnabled: boolean;
-				audioFadeInEnabled: boolean;
-				audioFadeOutEnabled: boolean;
-		  }
-		| TimedOverlayRange[]
-		| Style[] = $state('');
+		string | number | boolean | { width: number; height: number } | TimedOverlayRange[] | Style[] =
+		$state('');
 	valueType: StyleValueType = 'text';
 	valueMin?: number = $state(-540);
 	valueMax?: number = $state(540);

@@ -19,7 +19,7 @@ import { PredefinedSubtitleTranslation } from '$lib/classes/Translation.svelte';
 import { Edition } from '$lib/classes/Edition';
 import ModalManager from '$lib/components/modals/ModalManager';
 import { AssetTrack, SubtitleTrack, CustomTextTrack } from '$lib/classes/Track.svelte';
-import Foreground from '$lib/components/projectEditor/videoPreview/Foreground.svelte';
+import ClipInspector from '$lib/components/projectEditor/tabs/videoEditor/ClipInspector.svelte';
 import { getProjectSession } from '$lib/editor/projectSession';
 import TimelineClip from '$lib/components/projectEditor/timeline/track/Clip.svelte';
 import { setLocale } from '$lib/i18n/i18n-svelte';
@@ -406,28 +406,11 @@ it.each([TrackType.Video, TrackType.Audio])(
 		track.clips = [clip];
 		ProjectHistoryManager.resetForCurrentProject();
 		const { history } = getProjectSession(project);
-		const { container } = render(TimelineClip, {
-			track,
-			clip,
-			clipIndex: 0,
-			thumbnailRangeStartMs: 0,
-			thumbnailRangeEndMs: 0
-		});
-		container.querySelector('[data-timeline-selectable-clip]')!.dispatchEvent(
-			new MouseEvent('contextmenu', {
-				bubbles: true,
-				cancelable: true,
-				button: 2,
-				clientX: 100,
-				clientY: 100
-			})
-		);
-		const slider = await vi.waitFor(() => {
-			const control = document.querySelector<HTMLInputElement>('[role=menu] input[type=range]');
-			expect(control).not.toBeNull();
-			return control!;
-		});
+		const { container } = render(ClipInspector, { selected: { track, clip } });
 		const key = image ? 'imageZoomEnd' : 'volumePercent';
+		const slider = container.querySelector<HTMLInputElement>(
+			'[data-property="' + key + '"] input[type=range]'
+		)!;
 		const initial = clip[key];
 		slider.focus();
 		expect(history.inTransaction).toBe(false);
@@ -495,19 +478,15 @@ it('groups chroma key changes and restores clip settings when undoing media remo
 	const track = globalState.getVideoTrack;
 	const clip = new AssetClip(0, 2000, asset.id);
 	track.clips = [clip];
-	clip.composition = {
-		enabled: true,
-		color: '#00ff00',
-		values: [0.28, 0.12, 0.6, 1, 1, 0, 0]
-	};
+	clip.adjustments = { chroma: true, color: '#00ff00' };
 	ProjectHistoryManager.resetForCurrentProject();
-	const { container, unmount } = render(Foreground);
+	const { container, unmount } = render(ClipInspector, { selected: { track, clip } });
 	const color = container.querySelector<HTMLInputElement>('input[type=color]')!;
 	adjust(color, '#111111', '#222222');
 	color.dispatchEvent(new Event('change', { bubbles: true }));
-	expect(clip.composition?.color).toBe('#222222');
+	expect(clip.adjustments.color).toBe('#222222');
 	expect(ProjectHistoryManager.undo()).toBe(true);
-	expect(clip.composition?.color).toBe('#00ff00');
+	expect(clip.adjustments.color).toBe('#00ff00');
 	expect(ProjectHistoryManager.undo()).toBe(false);
 	expect(ProjectHistoryManager.redo()).toBe(true);
 	adjust(color, '#333333');
@@ -518,7 +497,7 @@ it('groups chroma key changes and restores clip settings when undoing media remo
 	expect(content.assets).toHaveLength(0);
 	expect(ProjectHistoryManager.undo()).toBe(true);
 	expect(content.assets[0]).toBe(asset);
-	expect(track.clips[0]).toMatchObject({ assetId: asset.id, composition: { color: '#333333' } });
+	expect(track.clips[0]).toMatchObject({ assetId: asset.id, adjustments: { color: '#333333' } });
 	expect(ProjectHistoryManager.redo()).toBe(true);
 	expect(track.clips).toHaveLength(0);
 });

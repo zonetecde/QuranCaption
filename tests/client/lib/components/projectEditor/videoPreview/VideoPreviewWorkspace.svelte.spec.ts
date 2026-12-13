@@ -1,3 +1,7 @@
+import 'material-icons/iconfont/material-icons.css';
+import { tick } from 'svelte';
+import { inspector } from '$lib/components/projectEditor/timeline/timelineAssetClipboard.svelte';
+import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 import VideoEditor from '$lib/components/projectEditor/tabs/videoEditor/VideoEditor.svelte';
 import ColorControl from '$lib/components/projectEditor/tabs/styleEditor/controls/ColorControl.svelte';
 import { PredefinedSubtitleClip } from '$lib/classes/Clip.svelte';
@@ -51,7 +55,8 @@ vi.mock('$lib/render/nativeCaptions', async (importOriginal) => {
 					: []
 	};
 });
-vi.mock('@tauri-apps/api/core', () => ({
+vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
+	...(await importOriginal<typeof import('@tauri-apps/api/core')>()),
 	invoke: vi.fn(),
 	convertFileSrc: (path: string) => path
 }));
@@ -116,6 +121,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	cleanup();
+	inspector.open = undefined;
 	useRealCaptions.enabled = false;
 	globalState.uiState.showVideoPreview = originalShowVideoPreview;
 	vi.restoreAllMocks();
@@ -162,22 +168,15 @@ test('passes clip gain above 100% on load and on changes', async () => {
 	const clip = project.content.timeline.getFirstTrack(TrackType.Audio).clips[0] as AssetClip;
 	clip.volumePercent = 150;
 	render(VideoPreviewWorkspace, { showControls: false });
-	for (const volume of [1.5, 2]) {
-		clip.volumePercent = 100 * volume;
-		await expect
-			.poll(() => vi.mocked(invoke).mock.calls)
-			.toContainEqual([
-				'native_preview',
-				{
-					request: expect.objectContaining({
-						action: 'load',
-						media: expect.objectContaining({
-							audios: [expect.objectContaining({ volume })]
-						})
-					})
-				}
-			]);
-	}
+	await expect
+		.poll(() => previewRequests().find((r) => r.action === 'load'))
+		.toMatchObject({ media: { audios: [{ appearance: { volume: 150 } }] } });
+	clip.volumePercent = 200;
+	clip.adjustments.balance = -40;
+	await expect
+		.poll(() => previewRequests().find((r) => r.action === 'paint' && 'composition' in r))
+		.toMatchObject({ composition: { clips: { [clip.id]: { volume: 200, balance: -40 } } } });
+	expect(previewRequests().filter((r) => r.action === 'load')).toHaveLength(1);
 });
 
 test('coalesces rapid framing, chroma key and text picker updates without reloading playback', async () => {
@@ -187,8 +186,6 @@ test('coalesces rapid framing, chroma key and text picker updates without reload
 	const clip = new AssetClip(0, 2000, 1);
 	timeline.getFirstTrack(TrackType.Video).clips = [clip];
 	timeline.getSubtitleTrack().clips = [new PredefinedSubtitleClip(0, 2000, 'Other', 'نص')];
-	const framing = videoStyle.getStylesOfTarget('global');
-	framing.categories[0].styles.push(new Style({ id: 'media-position-x', value: 0 }));
 	const textColor = new Style({ id: 'text-color', value: '#ffffff' });
 	videoStyle.styles.push(
 		new StylesData('arabic', [new Category({ id: 'text', styles: [textColor] })])
@@ -240,12 +237,7 @@ test('coalesces rapid framing, chroma key and text picker updates without reload
 			]);
 
 		for (const position of [-100, 100, -90, 90, 50]) {
-			framing.setStyle('media-position-x', position);
-			clip.composition = {
-				enabled: true,
-				color: '#00ff00',
-				values: [Math.abs(position) / 100, 0, 0, 1, 1, 0, 0]
-			};
+			clip.adjustments = { x: position, chroma: true, tolerance: Math.abs(position) };
 			picker.value = position === 50 ? '#00c0ff' : '#00ff00';
 			picker.dispatchEvent(new Event('input', { bubbles: true }));
 			await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
@@ -264,22 +256,7 @@ test('coalesces rapid framing, chroma key and text picker updates without reload
 		composition: {
 			clips: {
 				[clip.id]: {
-					settings: {
-						enabled: true,
-						values: [
-							[0, 1, 0, 0.5],
-							[0, 0, 1, 1],
-							[0, 0, 0, 0]
-						]
-					},
-					transforms: [
-						expect.objectContaining({
-							values: [
-								[1, 0, 0.75, 0.5],
-								[1, 0, 0, 0]
-							]
-						})
-					]
+					settings: { chroma: true, color: [0, 1, 0], tolerance: 50, x: 50 }
 				}
 			}
 		},
@@ -479,5 +456,117 @@ test('includes only requested custom layers while capturing a preset and restore
 		captionLayers.length = 0;
 		library.isGeneratingPreview = false;
 		library.includedCustomClipIds = originalSelection;
+	}
+});
+
+test('inspects the selected stream, edits local keys and keeps the preview mounted on resize and mobile', async () => {
+	const initial = [window.innerWidth, window.innerHeight] as const;
+	try {
+		await page.viewport(1440, 900);
+		const project = createProject();
+		vi.spyOn(Settings, 'save').mockResolvedValue(undefined);
+		globalState.uiState.showVideoPreview = true;
+		const { timeline } = project.content;
+		const video = timeline.getFirstTrack(TrackType.Video);
+		const audio = timeline.getFirstTrack(TrackType.Audio);
+		const clip = new AssetClip(100, 1900, 1);
+		video.clips = [clip];
+		clip.linkId = audio.clips[0].linkId = 42;
+		vi.spyOn(project.content.assets[0], 'checkExistence').mockResolvedValue(undefined);
+		ProjectHistoryManager.resetForCurrentProject();
+		const { container } = render(VideoEditor);
+		container.style.cssText = 'width:100%;height:90vh';
+		await expect
+			.poll(() => container.querySelector('[data-testid="inspector-resizer"]'))
+			.toBeTruthy();
+		const viewer = container.querySelector('#preview');
+		const timelineNode = container.querySelector('#timeline');
+		await page
+			.elementLocator(container.querySelector('[data-edit-clip="' + clip.id + '"]')!)
+			.click();
+		project.projectEditorState.timeline.cursorPosition = 300;
+		await tick();
+		const field = container.querySelector<HTMLInputElement>(
+			'[data-property=zoomX] input[type=number]'
+		)!;
+		const diamond = container.querySelector<HTMLButtonElement>(
+			'[data-property=zoomX] .keyframe-toggle'
+		)!;
+		diamond.click();
+		await tick();
+		expect(clip.curves.zoomX).toEqual([{ time: 200, value: 100 }]);
+		project.projectEditorState.timeline.cursorPosition = 1300;
+		await tick();
+		field.value = '160';
+		field.dispatchEvent(new Event('input', { bubbles: true }));
+		field.dispatchEvent(new Event('change', { bubbles: true }));
+		await tick();
+		expect(clip.curves.zoomY).toEqual([
+			{ time: 200, value: 100 },
+			{ time: 1200, value: 160 }
+		]);
+		expect(clip.curves.zoomX).toEqual(clip.curves.zoomY);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(clip.curves.zoomY).toHaveLength(1);
+		expect(ProjectHistoryManager.redo()).toBe(true);
+		project.projectEditorState.timeline.cursorPosition = 800;
+		await tick();
+		expect(field.valueAsNumber).toBe(130);
+		const prev = container.querySelector<HTMLButtonElement>('[data-property=zoomX] .keyframe-nav')!;
+		prev.click();
+		await tick();
+		expect(globalState.getTimelineState.movePreviewTo).toBe(300);
+		const before = container.querySelector('aside.inspector')!.getBoundingClientRect();
+		const divider = container.querySelector<HTMLElement>('[data-testid="inspector-resizer"]')!;
+		divider.dispatchEvent(
+			new PointerEvent('pointerdown', { button: 0, clientX: 800, bubbles: true })
+		);
+		document.dispatchEvent(new PointerEvent('pointermove', { clientX: 760, bubbles: true }));
+		document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+		await tick();
+		expect(
+			container.querySelector('aside.inspector')!.getBoundingClientRect().width
+		).toBeGreaterThan(before.width);
+		container.querySelector<HTMLButtonElement>('[data-property=zoomX] .reset')!.click();
+		await tick();
+		expect(clip.curves.zoomX).toBeUndefined();
+		expect(clip.curves.zoomY).toBeUndefined();
+		const link = container.querySelector<HTMLButtonElement>('[data-property=zoomX] .mini')!;
+		link.click();
+		await tick();
+		container.querySelector<HTMLButtonElement>('[data-property=zoomY] .keyframe-toggle')!.click();
+		await tick();
+		expect(clip.curves.zoomX).toBeUndefined();
+		link.click();
+		await tick();
+		field.value = '125';
+		field.dispatchEvent(new Event('input', { bubbles: true }));
+		field.dispatchEvent(new Event('change', { bubbles: true }));
+		await tick();
+		expect(clip.curves.zoomX).toEqual([{ time: 200, value: 125 }]);
+		expect(clip.curves.zoomY).toEqual(clip.curves.zoomX);
+		video.locked = true;
+		await tick();
+		expect(field.matches(':disabled')).toBe(true);
+		await page
+			.elementLocator(container.querySelector('[data-edit-clip="' + audio.clips[0].id + '"]')!)
+			.click();
+		await tick();
+		expect(container.querySelector('[data-property=balance]')).toBeTruthy();
+		expect(container.querySelector('[data-property=zoomX]')).toBeNull();
+		container.querySelector<HTMLButtonElement>('aside.inspector header button')!.click();
+		await tick();
+		expect(container.querySelector('aside.inspector')).toBeNull();
+		await page.viewport(390, 844);
+		await expect.poll(() => display.compact).toBe(true);
+		container.querySelector<HTMLButtonElement>('.switch-bar button:last-child')!.click();
+		await tick();
+		const panel = container.querySelector<HTMLElement>('.drawer .inspector')!;
+		expect(panel.querySelector('[data-property=volumePercent]')).toBeTruthy();
+		expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth);
+		expect(container.querySelector('#preview')).toBe(viewer);
+		expect(container.querySelector('#timeline')).toBe(timelineNode);
+	} finally {
+		await page.viewport(...initial);
 	}
 });

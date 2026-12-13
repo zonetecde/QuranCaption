@@ -28,20 +28,6 @@ pub struct View {
     rect: [f32; 4],
     clip: [f32; 4],
 }
-#[derive(Clone, Copy, Debug, Deserialize)]
-pub struct Settings {
-    values: [[f32; 4]; 3],
-    enabled: bool,
-}
-impl Default for Settings {
-    /// Réglages d'un clip opaque, centré et sans incrustation chromatique.
-    fn default() -> Self {
-        Self {
-            values: [[0., 1., 0., 0.], [0., 0., 1., 1.], [0.; 4]],
-            enabled: false,
-        }
-    }
-}
 #[derive(Deserialize)]
 pub struct Request {
     action: String,

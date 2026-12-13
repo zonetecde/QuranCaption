@@ -9,19 +9,12 @@
 			"groups": [
 				{
 					"id": "layout",
-					"styleIds": [
-						"video-dimension",
-						"media-fill",
-						"media-scale",
-						"media-rotation",
-						"media-position-x",
-						"media-position-y"
-					]
+					"styleIds": ["video-dimension"]
 				},
 				{ "id": "spacing", "styleIds": ["anti-collision", "spacing"] },
 				{
 					"id": "timing",
-					"styleIds": ["fade-duration", "video-and-audio-fade"]
+					"styleIds": ["fade-duration"]
 				},
 				{
 					"id": "transitions",
@@ -44,68 +37,6 @@
 				"icon": "screen_rotation"
 			},
 			{
-				"id": "media-fill",
-				"name": "Fill Frame",
-				"description": "Crop background videos and images to fill the entire frame",
-				"value": false,
-				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
-				"icon": "crop_free"
-			},
-			{
-				"id": "media-scale",
-				"name": "Zoom",
-				"description": "Zoom the background media",
-				"value": 100,
-				"valueType": "number",
-				"valueMin": 100,
-				"valueMax": 300,
-				"step": 1,
-				"css": "",
-				"tailwind": false,
-				"icon": "zoom_in"
-			},
-			{
-				"id": "media-rotation",
-				"name": "Rotation",
-				"description": "Rotate the background media in degrees",
-				"value": 0,
-				"valueType": "number",
-				"valueMin": -180,
-				"valueMax": 180,
-				"step": 1,
-				"css": "",
-				"tailwind": false,
-				"icon": "rotate_right"
-			},
-			{
-				"id": "media-position-x",
-				"name": "Horizontal Position",
-				"description": "Move the background media horizontally relative to the center",
-				"value": 0,
-				"valueType": "number",
-				"valueMin": -100,
-				"valueMax": 100,
-				"step": 1,
-				"css": "",
-				"tailwind": false,
-				"icon": "swap_horiz"
-			},
-			{
-				"id": "media-position-y",
-				"name": "Vertical Position",
-				"description": "Move the background media vertically relative to the center",
-				"value": 0,
-				"valueType": "number",
-				"valueMin": -100,
-				"valueMax": 100,
-				"step": 1,
-				"css": "",
-				"tailwind": false,
-				"icon": "swap_vert"
-			},
-			{
 				"id": "fade-duration",
 				"name": "Subtitle Fade Duration",
 				"description": "Duration of fade in/out effect in milliseconds",
@@ -117,22 +48,6 @@
 				"css": "",
 				"tailwind": false,
 				"icon": "blur_on"
-			},
-			{
-				"id": "video-and-audio-fade",
-				"name": "Video & Audio Fade",
-				"description": "Configure export fade in/out for video and audio.",
-				"value": {
-					"fadeDurationMs": 1000,
-					"videoFadeInEnabled": false,
-					"videoFadeOutEnabled": false,
-					"audioFadeInEnabled": false,
-					"audioFadeOutEnabled": false
-				},
-				"valueType": "fade",
-				"css": "",
-				"tailwind": false,
-				"icon": "slow_motion_video"
 			},
 			{
 				"id": "video-clip-transition",

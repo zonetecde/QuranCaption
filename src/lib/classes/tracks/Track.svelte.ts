@@ -309,6 +309,10 @@ export class Track extends SerializableBase {
 			}
 			newClip.showWaveform = clip.showWaveform;
 			newClip.volumePercent = clip.volumePercent;
+			const copy = clip.clone();
+			newClip.adjustments = copy.adjustments;
+			newClip.curves = copy.curves;
+			newClip.retimeKeys(splitTime - originalStartTime);
 			this.clips.splice(clipIndex + 1, 0, newClip);
 			return true;
 		});

@@ -4,6 +4,8 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import { androidBackButton } from '$lib/platform/android/back';
+	import ClipInspector from './ClipInspector.svelte';
+	import { inspector, inspectedMedia } from '../../timeline/timelineAssetClipboard.svelte';
 	import Timeline from '../../timeline/Timeline.svelte';
 	import VideoPreview from '../../videoPreview/VideoPreview.svelte';
 	import DiviseurRedimensionnable from '../DiviseurRedimensionnable.svelte';
@@ -15,7 +17,6 @@
 	} from '$lib/constants/projectEditor';
 
 	const VIDEO_PANEL_WIDTHS = PROJECT_EDITOR_PANEL_WIDTHS.video;
-
 	const compact = $derived(display.compact);
 	const landscape = $derived(compact && display.orientation === 'landscape');
 	const project = $derived(globalState.currentProject!);
@@ -23,6 +24,18 @@
 	const splitKey = $derived(landscape ? 'videoPreviewWidthPercent' : 'videoPreviewHeightPercent');
 	const split = $derived(Math.min(65, Math.max(30, layout[splitKey] ?? 46)));
 	let mediaOpen = $state(untrack(() => globalState.currentProject?.content.assets.length === 0));
+	const selected = $derived(inspectedMedia());
+	let workWidth = $state(0);
+	const narrow = $derived(compact || workWidth < 630);
+	const open = $derived(inspector.open ?? !narrow);
+	const inspectorMax = $derived(Math.min(560, workWidth - 320));
+	const inspectorWidth = $derived(
+		Math.max(300, Math.min(inspectorMax, layout.inspectorWidth ?? 350))
+	);
+	$effect(() => {
+		if (compact && open) mediaOpen = false;
+	});
+
 	let stockMediaOpen = $derived(globalState.stockMediaLibrary.libraryOpen);
 	let videoPanelWidth = $derived(
 		globalState.settings?.persistentUiState.projectEditorLayout.videoEditorPanelWidth ??
@@ -55,25 +68,38 @@
 		style:width={compact ? undefined : displayedVideoPanelWidth + 'px'}
 	>
 		{#if compact}
-			<button
-				class="asset-switch flex w-full items-center gap-2 px-3 text-primary bg-secondary text-sm font-medium border-t border-color"
-				type="button"
-				aria-expanded={mediaOpen}
-				aria-controls="video-assets"
-				onclick={() => (mediaOpen = !mediaOpen)}
-			>
-				<span class="material-icons text-accent">video_library</span>
-				{$LL.editor.assets()} ({project.content.assets.length})
-				{#if mediaOpen}
-					<span
-						class="material-icons ms-auto"
-						aria-label={$touchTimeline.closeMedia()}
-						use:androidBackButton={closeMedia}>expand_more</span
-					>
-				{:else}
-					<span class="material-icons ms-auto">expand_less</span>
-				{/if}
-			</button>
+			<div class="switch-bar flex">
+				<button
+					class="asset-switch min-w-0 flex w-full items-center gap-2 px-3 text-primary bg-secondary text-sm font-medium border-t border-color"
+					type="button"
+					aria-expanded={mediaOpen}
+					aria-controls="video-assets"
+					onclick={() => {
+						if (open) inspector.open = false;
+						mediaOpen = !mediaOpen;
+					}}
+				>
+					<span class="material-icons text-accent">video_library</span>
+					{$LL.editor.assets()} ({project.content.assets.length})
+					{#if mediaOpen}
+						<span
+							class="material-icons ms-auto"
+							aria-label={$touchTimeline.closeMedia()}
+							use:androidBackButton={closeMedia}>expand_more</span
+						>
+					{:else}
+						<span class="material-icons ms-auto">expand_less</span>
+					{/if}
+				</button>
+				<button
+					class="flex items-center gap-1 border-s border-color px-3 text-sm text-primary"
+					type="button"
+					aria-expanded={open}
+					onclick={() => (inspector.open = !open)}
+				>
+					<span class="material-icons-outlined text-accent">tune</span>{$touchTimeline.inspector()}
+				</button>
+			</div>
 		{/if}
 		<div id="video-assets" class="min-h-0 flex-1" hidden={compact && !mediaOpen}>
 			<AssetsManager {stockMediaOpen} />
@@ -89,9 +115,41 @@
 			dataTestId="video-panel-resizer"
 		/>
 	{/if}
-	<section class="work-area flex-1 min-w-0 flex flex-col min-h-0">
-		<div class="preview-area">
-			<VideoPreview showControls />
+	<section
+		class="work-area relative flex-1 min-w-0 flex flex-col min-h-0"
+		bind:clientWidth={workWidth}
+	>
+		<div
+			class="preview-area flex min-w-0 min-h-0"
+			style:height={compact ? undefined : layout.upperSectionHeight + '%'}
+		>
+			<div class="viewer flex flex-col min-w-0 min-h-0 flex-1">
+				<VideoPreview showControls />
+			</div>
+			{#if open && !narrow}
+				<DiviseurRedimensionnable
+					orientation="vertical"
+					reverse
+					bind:value={layout.inspectorWidth}
+					displayedValue={inspectorWidth}
+					min={300}
+					max={inspectorMax}
+					dataTestId="inspector-resizer"
+				/>
+				<div class="shrink-0 min-h-0" style:width={inspectorWidth + 'px'}>
+					<ClipInspector {selected} />
+				</div>
+			{:else if !compact}
+				<button
+					type="button"
+					class="inspector-rail bg-secondary text-secondary hover:text-accent"
+					aria-expanded={open}
+					title={$touchTimeline.inspector()}
+					onclick={() => (inspector.open = !open)}
+				>
+					<span class="material-icons-outlined">tune</span><span>{$touchTimeline.inspector()}</span>
+				</button>
+			{/if}
 		</div>
 		{#if compact}
 			<DiviseurRedimensionnable
@@ -113,12 +171,47 @@
 			/>
 		{/if}
 		<Timeline />
+		{#if open && narrow}
+			<div
+				class="drawer"
+				use:androidBackButton={() => (inspector.open = false)}
+				style:--top={compact ? split + '%' : layout.upperSectionHeight + '%'}
+			>
+				<ClipInspector {selected} />
+			</div>
+		{/if}
 	</section>
 </div>
 
 <style>
-	.preview-area {
-		display: contents;
+	.viewer :global(#video-preview-section) {
+		flex: 1;
+	}
+	.inspector-rail {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.65rem;
+		width: 34px;
+		padding-top: 0.75rem;
+		font-size: 0.75rem;
+		overflow: hidden;
+	}
+	.inspector-rail span:last-child {
+		writing-mode: vertical-rl;
+	}
+	.drawer {
+		position: absolute;
+		z-index: 24;
+		inset: calc(var(--top) + 8px) 0 0;
+	}
+	.compact .drawer {
+		top: calc(var(--top) + 12px);
+	}
+	.landscape .drawer {
+		top: 0;
+		inset-inline-start: calc(var(--top) + 12px);
+		bottom: var(--rail);
 	}
 	.compact {
 		--rail: 44px;
@@ -131,9 +224,6 @@
 		min-height: 0;
 		min-width: 0;
 		flex: 0 0 calc(var(--split) * 100%);
-	}
-	.compact .preview-area :global(#video-preview-section) {
-		flex: 1;
 	}
 	.compact .work-area :global(.timeline-section) {
 		height: auto !important;
@@ -150,7 +240,7 @@
 		height: auto;
 		top: calc((100% - var(--rail)) * var(--split) + 10px);
 	}
-	.asset-switch {
+	.switch-bar {
 		flex: 0 0 var(--rail);
 	}
 	.compact .work-area :global(.resizable-divider.horizontal) {

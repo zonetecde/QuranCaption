@@ -442,25 +442,12 @@ impl Gpu {
             let next = layers.texture(next_clip.id);
             let a = main.create_view(&Default::default());
             let b = next.create_view(&Default::default());
-            let first = &layer.main.settings;
             let mut values = [[0.; 4]; 13];
             values[0] = [view.rect[2], view.rect[3], layer.weight, layer.light];
-            values[1..4].copy_from_slice(&first.values);
-            values[4] = [
-                main.width() as f32 / main.height() as f32,
-                layer.main.zoom,
-                first.enabled as u8 as f32,
-                0.,
-            ];
-            values[5..7].copy_from_slice(&layer.main.transform);
-            values[7..10].copy_from_slice(&next_clip.settings.values);
-            values[10] = [
-                next.width() as f32 / next.height() as f32,
-                next_clip.zoom,
-                next_clip.settings.enabled as u8 as f32,
-                0.,
-            ];
-            values[11..13].copy_from_slice(&next_clip.transform);
+            values[1..7].copy_from_slice(&layer.main.values);
+            values[4][0] = main.width() as f32 / main.height() as f32;
+            values[7..13].copy_from_slice(&next_clip.values);
+            values[10][0] = next.width() as f32 / next.height() as f32;
             let offset = i * stride;
             params[offset..offset + BYTES].copy_from_slice(bytemuck::cast_slice(&values));
             groups.push(self.device.create_bind_group(&BindGroupDescriptor {
@@ -531,12 +518,11 @@ impl Gpu {
         layers: &media::Layers,
         time_ms: f64,
         card: f32,
-        fade: f32,
     ) -> Result<CommandEncoder, String> {
         let uniforms = [
             view.rect,
             view.clip,
-            [fade, self.srgb as u8 as f32, self.alpha as u8 as f32, 0.],
+            [0., self.srgb as u8 as f32, self.alpha as u8 as f32, 0.],
         ];
         self.queue
             .write_buffer(&self.params, 0, bytemuck::cast_slice(&uniforms));
@@ -545,8 +531,6 @@ impl Gpu {
                 &self.atlas,
                 time_ms,
                 card,
-                fade,
-                self.alpha,
                 text::Upload {
                     queue: &self.queue,
                     texture: &self.text.mask,
@@ -635,7 +619,6 @@ impl Gpu {
         view: &View,
         layers: &media::Layers,
         time_ms: f64,
-        fade: f32,
     ) -> Result<bool, String> {
         let target = self.target.clone();
         let target = target.lock().unwrap();
@@ -655,10 +638,25 @@ impl Gpu {
             layers,
             time_ms,
             0.,
-            fade,
         )?;
         self.queue.submit([encoder.finish()]);
         frame.present();
         Ok(true)
+    }
+}
+
+#[cfg(test)]
+#[test]
+/// Vérifie les deux passes de composition sans demander de surface graphique.
+fn validate_compositor_shaders() {
+    use wgpu::naga;
+    for source in [include_str!("media.wgsl"), include_str!("scene.wgsl")] {
+        let module = naga::front::wgsl::parse_str(source).unwrap();
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::empty(),
+        )
+        .validate(&module)
+        .unwrap();
     }
 }

@@ -376,12 +376,12 @@ impl Write for Fifo {
 #[derive(Default)]
 pub struct AudioMixer;
 
-pub struct Audio(AndroidAudioPlayer);
+pub struct Audio(AndroidAudioPlayer, std::cell::Cell<(f32, [f32; 2])>);
 impl Audio {
     /// Charge le son du clip dans une session dédiée du mixeur Android.
     pub fn new(_: &mut AudioMixer, path: &str, offset: f64) -> Result<Self, String> {
         let player = AndroidAudioPlayer::new()?;
-        let sound = Self(player);
+        let sound = Self(player, std::cell::Cell::new((1., [1.; 2])));
         sound
             .0
             .load(path, (offset * 1000.).round() as i64, 1., 1.)?;
@@ -405,9 +405,16 @@ impl Audio {
         Ok(())
     }
     /// Applique la vitesse de lecture et le volume du clip.
-    pub fn settings(&self, speed: f32, volume: f32) -> Result<(), String> {
-        self.0.set_speed(speed)?;
-        self.0.set_volume(volume)
+    pub fn settings(&self, speed: f32, gains: [f32; 2]) -> Result<(), String> {
+        let last = self.1.get();
+        if speed != last.0 {
+            self.0.set_speed(speed)?;
+        }
+        if gains != last.1 {
+            self.0.set_gains(gains)?;
+        }
+        self.1.set((speed, gains));
+        Ok(())
     }
     /// Bascule la lecture du lecteur existant.
     pub fn play(&self, active: bool) -> Result<(), String> {

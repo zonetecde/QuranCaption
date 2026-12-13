@@ -109,7 +109,7 @@ fn compose(pixel: vec2f) -> vec3f {
 /// Compense la conversion matérielle si la cible impose le format sRGB.
 @fragment fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
     if scene.output.z>0.5 {return vec4f(0.0);}
-    var c = compose(pos.xy)*scene.output.x;
+    var c = compose(pos.xy);
     if scene.output.y > 0.5 {
         c = select(c / 12.92, pow((c + 0.055) / 1.055, vec3f(2.4)), c > vec3f(0.04045));
     }
@@ -131,5 +131,5 @@ fn compose(pixel: vec2f) -> vec3f {
         let opacity = mix(mask.w, mask.z, ramp(at.y, start, end));
         rgb += tap.z * mix(texel.rgb, tint.rgb, tint.a * opacity);
     }
-    return vec4f(rgb * scene.output.x, 1.0);
+    return vec4f(rgb, 1.0);
 }

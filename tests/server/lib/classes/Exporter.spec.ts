@@ -36,6 +36,7 @@ import { ProjectService } from '$lib/services/ProjectService';
 import ExportFileService from '$lib/services/ExportFileService';
 import { ExportMediaInputBuilder } from '../../../fixtures/v3/ExportMediaInputBuilder';
 import { AssetTrack, SubtitleTrack, CustomTextTrack } from '$lib/classes/Track.svelte';
+import { clipValue, setClipValue } from '$lib/core/clipParameters';
 import { nativeMedia } from '$lib/render/nativeProject';
 import { globalState } from '$lib/runes/main.svelte';
 import ExportService from '$lib/services/ExportService';
@@ -211,7 +212,7 @@ describe('Native project rendering', () => {
 	it('composes visible video tracks from the background up', () => {
 		const first = new AssetTrack(TrackType.Video);
 		const plan = new AssetClip(0, 1000, 2);
-		plan.composition = { enabled: true, color: '#00ff00', values: [0.28, 0.12, 0.6, 0.7, 1, 0, 0] };
+		plan.adjustments = { chroma: true, color: '#00ff00', opacity: 70 };
 		first.clips = [plan];
 		const extra = new AssetTrack(TrackType.Video);
 		extra.clips = [new AssetClip(0, 1000, 1)];
@@ -228,13 +229,13 @@ describe('Native project rendering', () => {
 			[0, 'background.mp4'],
 			[1, 'subject.mp4']
 		]);
-		expect(nativeMedia(project).videos[1].settings).toEqual({
-			enabled: true,
-			values: [
-				[0, 1, 0, 0.28],
-				[0.12, 0.6, 0.7, 1],
-				[0, 0, 0, 0]
-			]
+		expect(nativeMedia(project).videos[1].appearance.settings).toMatchObject({
+			chroma: true,
+			color: [0, 1, 0],
+			tolerance: 28,
+			softness: 12,
+			spill: 60,
+			opacity: 70
 		});
 		project.content.timeline.tracks.reverse();
 		expect(nativeMedia(project).videos[0].path).toBe('subject.mp4');
@@ -261,7 +262,7 @@ describe('Native project rendering', () => {
 		project.content.timeline.analysisTrackId = voice.id;
 		voice.locked = true;
 		expect(nativeMedia(project).audios).toMatchObject([
-			{ path: 'music.mp3', start: 0.25, volume: 0.3, offset: 0.15 },
+			{ path: 'music.mp3', start: 0.25, appearance: { volume: 30 }, offset: 0.15 },
 			{ path: 'voice.mp3', start: 0.5 }
 		]);
 		music.hidden = true;
@@ -288,45 +289,41 @@ describe('Native project rendering', () => {
 		const styles = new StylesData('global', [
 			new Category({
 				id: 'general',
-				styles: [
-					new Style({ id: 'media-fill', value: false }),
-					new Style({ id: 'media-scale', value: 100 }),
-					new Style({ id: 'media-rotation', value: 0 }),
-					new Style({ id: 'media-position-x', value: 0 }),
-					new Style({ id: 'media-position-y', value: 0 }),
-					new Style({ id: 'video-clip-transition', value: 'crossfade' })
-				]
+				styles: [new Style({ id: 'video-clip-transition', value: 'crossfade' })]
 			})
 		]);
 		project.content.videoStyle.styles.push(styles);
-		styles.setKeyframe('media-scale', 400, 150);
-		styles.setStyleForClips([outgoing.id], 'media-scale', 225);
-		styles.setStyleForClips([outgoing.id], 'media-fill', true);
-		styles.setStyleForClips([outgoing.id], 'media-rotation', 90);
-		styles.setKeyframe('media-scale', 500, 250, [outgoing.id]);
-		styles.setStyleForClips([incoming.id], 'media-position-x', -50);
-		styles.setKeyframe('media-position-y', 650, 50, [incoming.id]);
+		background.adjustments.zoomX = 150;
+		outgoing.adjustments = { rotation: 90, fill: true, left: 5, opacity: 70, flipX: true };
+		setClipValue(outgoing, 'zoomX', 0, 225, 'toggle');
+		setClipValue(outgoing, 'zoomX', 300, 250);
+		incoming.adjustments = { x: -50, fadeIn: 200, fadeOut: 100 };
+		setClipValue(incoming, 'y', 50, 50, 'toggle');
 		const { videos } = nativeMedia(project, 29.97);
-		const [baseFrames, outFrames, inFrames] = videos.map((clip) => clip.transforms!);
 		expect(videos.map(({ track, start }) => [track, start])).toEqual([
 			[0, 0],
 			[1, 0.2],
 			[1, 0.6]
 		]);
-		expect(baseFrames.map(({ start, values }) => [start, values[0]])).toEqual([
-			[0, [1, 0, 0.5, 0.5]],
-			[0.4, [1.5, 0, 0.5, 0.5]]
+		expect(videos.map((v) => v.appearance)).toMatchObject([
+			{ settings: { zoomX: 150, zoomY: 100 } },
+			{
+				settings: {
+					rotation: 90,
+					fill: true,
+					left: 5,
+					opacity: 70,
+					flipX: true,
+					zoomX: [
+						{ time: 0, value: 225 },
+						{ time: 300, value: 250 }
+					]
+				}
+			},
+			{ fadeIn: 200, fadeOut: 100, settings: { x: -50, y: [{ time: 50, value: 50 }] } }
 		]);
-		expect(outFrames.map(({ start, values }) => [start, values[0]])).toEqual([
-			[0.2, [2.25, 1, 0.5, 0.5]],
-			[0.5, [2.5, 1, 0.5, 0.5]]
-		]);
-		expect(outFrames[1].values[1][1]).toBeCloseTo(1);
-		expect(inFrames.map(({ start, values }) => [start, values[0]])).toEqual([
-			[0.6, [1.5, 0, 0.25, 0.5]],
-			[0.65, [1.5, 0, 0.25, 0.75]]
-		]);
-		expect(inFrames[1].values[1]).toEqual([1, 0, 0, 0]);
+		expect(clipValue(outgoing, 'zoomX', 150)).toBe(237.5);
+		expect(clipValue(outgoing, 'zoomX', 500)).toBe(250);
 	});
 
 	it.each([
@@ -410,16 +407,20 @@ describe('Native project rendering', () => {
 			try {
 				const project = globalState.currentProject;
 				globalState.currentProject = null;
-				(video.clips[0] as AssetClip).composition = {
-					enabled: true,
-					color: '#00ff00',
-					values: [0.33, 0.12, 0.5, 1, 1, 0, 0]
-				};
+				(video.clips[0] as AssetClip).adjustments = { chroma: true, tolerance: 33, spill: 50 };
 				const data = nativeMedia(project);
 				expect(data).toMatchObject({ duration: 6, playbackDuration: 126 });
-				expect(data.audios[0]).toMatchObject({ start: 1, end: 6, offset: 0.8, volume: 1.7 });
-				expect(data.videos[0].settings?.enabled).toBe(true);
-				expect(data.videos[0].settings!.values[0]).toEqual([0, 1, 0, 0.33]);
+				expect(data.audios[0]).toMatchObject({
+					start: 1,
+					end: 6,
+					offset: 0.8,
+					appearance: { volume: 170 }
+				});
+				expect(data.videos[0].appearance.settings?.chroma).toBe(true);
+				expect(data.videos[0].appearance.settings).toMatchObject({
+					color: [0, 1, 0],
+					tolerance: 33
+				});
 				if (still) expect(data.videos[0]).toMatchObject({ start: 0, end: 6, image: true });
 				else expect(data.videos[1].start).toBe(2.501);
 			} finally {
@@ -801,58 +802,49 @@ describe('Background media export inputs', () => {
 		}
 	});
 
-	it('exports media layout overrides for each video and image clip', () => {
-		const previousProject = globalState.currentProject;
-		const videoClip = new AssetClip(0, 5_000, 10);
-		const imageClip = new AssetClip(5_001, 10_001, 11);
-		const styles = new StylesData('global', [
-			new Category({
-				id: 'general',
-				styles: [
-					new Style({ id: 'media-fill', value: false }),
-					new Style({ id: 'media-scale', value: 100 }),
-					new Style({ id: 'media-rotation', value: 0 }),
-					new Style({ id: 'media-position-x', value: 0 }),
-					new Style({ id: 'media-position-y', value: 0 })
-				]
-			})
-		]);
-		styles.setStyleForClips([videoClip.id], 'media-fill', true);
-		styles.setStyleForClips([videoClip.id], 'media-scale', 125.5);
-		styles.setStyleForClips([videoClip.id], 'media-rotation', 90.5);
-		styles.setStyleForClips([imageClip.id], 'media-rotation', -90.25);
-		styles.setStyleForClips([imageClip.id], 'media-position-x', -20.75);
-		styles.setStyleForClips([imageClip.id], 'media-position-y', 35.25);
-		const assets = new Map([
-			[10, { filePath: 'background.mp4', type: AssetType.Video, duration: { ms: 5_000 } }],
-			[11, { filePath: 'still.png', type: AssetType.Image, duration: { ms: 0 } }]
-		]);
-		globalState.currentProject = {
-			content: {
-				timeline: { getMediaTrack: () => ({ clips: [videoClip, imageClip] }) },
-				videoStyle: { getStylesOfTarget: () => styles },
-				getAssetById: (id: number) => assets.get(id)
-			}
-		} as unknown as Project;
-
-		try {
-			expect(ExportMediaInputBuilder.getVideoInputs()).toEqual([
-				expect.objectContaining({
-					path: 'background.mp4',
-					media_fill: true,
-					media_scale: 125.5,
-					media_rotation: 90.5
-				}),
-				expect.objectContaining({
-					path: 'still.png',
-					media_position_x: -20.75,
-					media_position_y: 35.25,
-					media_rotation: -90.25
-				})
-			]);
-		} finally {
-			globalState.currentProject = previousProject;
-		}
+	it('persists independent clip parameters and rejects invalid curves', () => {
+		initializeClassRegistry();
+		const audio = new AssetTrack(TrackType.Audio);
+		const video = new AssetTrack(TrackType.Video);
+		const voice = new AssetClip(0, 2000, 1);
+		const still = new AssetClip(0, 2000, 2);
+		voice.adjustments = { balance: 30, fadeOut: 200 };
+		setClipValue(voice, 'volumePercent', 0, 0, 'toggle');
+		setClipValue(voice, 'volumePercent', 400, 140);
+		still.adjustments = {
+			zoomX: 125.5,
+			flipY: true,
+			chroma: true,
+			color: '#123456',
+			bottom: 10,
+			fadeIn: 350
+		};
+		audio.clips = [voice];
+		video.clips = [still];
+		const project = new Project(
+			new ProjectDetail('Inspector', ''),
+			new ProjectContent(new Timeline([audio, video, new SubtitleTrack(), new CustomTextTrack()]))
+		);
+		project.content.assets = [
+			{ id: 1, filePath: 'voice.mp3', mediaReloadToken: 0, type: AssetType.Audio },
+			{ id: 2, filePath: 'still.png', mediaReloadToken: 0, type: AssetType.Image }
+		] as typeof project.content.assets;
+		project.content.videoStyle.styles.push(new StylesData('global'));
+		const file = JSON.parse(JSON.stringify(encodeProject(project)));
+		const restored = decodeProject(file);
+		expect(nativeMedia(restored)).toEqual(nativeMedia(project));
+		expect(nativeMedia(restored).audios[0].appearance).toMatchObject({
+			balance: 30,
+			volume: [
+				{ time: 0, value: 0 },
+				{ time: 400, value: 140 }
+			],
+			fadeOut: 200
+		});
+		file.content.timeline.tracks.find(
+			(t: { type: string }) => t.type === 'Audio'
+		).clips[0].curves.volumePercent[1].time = 0;
+		expect(() => decodeProject(file)).toThrow('Invalid clip parameters');
 	});
 });
 

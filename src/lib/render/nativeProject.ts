@@ -4,10 +4,10 @@ import {
 	frameTime,
 	sourceMs,
 	timelineMsToSeconds,
-	timelineSecondsToMs,
 	toSeconds
 } from '$lib/core/time';
-import { AssetClip, AssetType, TrackType, type Project, type StylesData } from '$lib/classes';
+import { AssetClip, AssetType, TrackType, type Project } from '$lib/classes';
+import { clipValue, type ClipKey, type ClipParameter } from '$lib/core/clipParameters';
 import { VideoTrackTiming } from '$lib/core/VideoTrackTiming';
 
 /**
@@ -45,78 +45,50 @@ export function videoSchedule(project: Project) {
 		});
 }
 
-/** Encode les réglages de composition d'un plan pour le shader.
- * @param {AssetClip} clip Plan vidéo.
- * @returns {object} Couleur de découpe et paramètres de composition.
- */
-function nativeSettings(clip: AssetClip) {
-	const front = clip.composition;
-	const rgb = [1, 3, 5].map((i) => parseInt((front?.color ?? '#00ff00').slice(i, i + 2), 16) / 255);
-	const [tolerance, softness, spill, opacity, scale, x, y] = front?.values ?? [0, 0, 0, 1, 1, 0, 0];
-	return {
-		enabled: front?.enabled ?? false,
-		values: [
-			[...rgb, tolerance],
-			[softness, spill, opacity, scale],
-			[x, y, 0, 0]
-		]
-	};
-}
-
-const mediaStyleIds = [
-	'media-scale',
-	'media-fill',
-	'media-position-x',
-	'media-position-y',
-	'media-rotation'
-] as const;
-
-type MediaTransform = {
-	start: number;
-	values: [[number, number, number, number], [number, number, number, number]];
-};
-
 /**
- * Résout le cadrage d'un plan à chaque changement de style dans sa plage visible.
- * @param {StylesData} styles Collection globale, y compris les surcharges locales.
- * @param {readonly number[]} globalTimes Temps en millisecondes des images clés de base.
+ * Transmet les courbes en temps local, sans rééchantillonnage à chaque déplacement du curseur.
  * @param {AssetClip} clip Occurrence à composer.
- * @param {number} start Début du plan dans la timeline, en millisecondes.
- * @param {number} end Fin du plan dans la timeline, en millisecondes.
- * @returns {MediaTransform[]} États du shader, datés en secondes.
+ * @param {boolean} video Piste visuelle.
+ * @param {boolean} image Image fixe.
+ * @returns {object} Paramètres modifiables sans rouvrir le média.
  */
-function nativeTransforms(
-	styles: StylesData,
-	globalTimes: readonly number[],
-	clip: AssetClip,
-	start: number,
-	end: number
-): MediaTransform[] {
-	const times = new Set([start]);
-	for (const time of globalTimes) if (time > start && time < end) times.add(time);
-	for (const id of mediaStyleIds)
-		for (const time of styles.getKeyframeTimes(id, [clip.id]))
-			if (time > start && time < end) times.add(time);
-
-	const frames: MediaTransform[] = [];
-	for (const time of [...times].sort((a, b) => a - b)) {
-		const value = mediaStyleIds.map((id) => Number(styles.getEffectiveValue(id, clip.id, time, 0)));
-		const [scale, fill, x, y, angle] = value;
-		const rotation = (Math.max(-180, Math.min(180, angle)) * Math.PI) / 180;
-		const values: MediaTransform['values'] = [
-			[
-				Math.max(100, Math.min(300, scale)) / 100,
-				Number(fill > 0),
-				Math.max(-100, Math.min(100, x)) / 200 + 0.5,
-				Math.max(-100, Math.min(100, y)) / 200 + 0.5
-			],
-			[Math.cos(rotation), Math.sin(rotation), Number(rotation !== 0), 0]
-		];
-		const previous = frames.at(-1)?.values;
-		if (!previous || values.some((row, i) => row.some((v, j) => v !== previous[i][j])))
-			frames.push({ start: timelineMsToSeconds(time), values });
+function appearance(clip: AssetClip, video: boolean, image: boolean) {
+	const p = clip.adjustments;
+	/** @param {ClipParameter} id Réglage demandé. @returns {number | ClipKey[]} Courbe ou constante. */
+	function curve(id: ClipParameter) {
+		return clip.curves[id] ?? clipValue(clip, id, 0);
 	}
-	return frames;
+	return {
+		fadeIn: p.fadeIn ?? 0,
+		fadeOut: p.fadeOut ?? 0,
+		volume: curve('volumePercent'),
+		balance: curve('balance'),
+		settings: video
+			? {
+					x: curve('x'),
+					y: curve('y'),
+					zoomX: curve('zoomX'),
+					zoomY: curve('zoomY'),
+					rotation: curve('rotation'),
+					anchorX: curve('anchorX'),
+					anchorY: curve('anchorY'),
+					opacity: curve('opacity'),
+					left: curve('left'),
+					right: curve('right'),
+					top: curve('top'),
+					bottom: curve('bottom'),
+					fill: !!p.fill,
+					flipX: !!p.flipX,
+					flipY: !!p.flipY,
+					zoom: image && clip.animateImageZoom ? clip.imageZoomEnd : 1,
+					chroma: !!p.chroma,
+					color: [1, 3, 5].map((i) => parseInt((p.color ?? '#00ff00').slice(i, i + 2), 16) / 255),
+					tolerance: curve('tolerance'),
+					softness: curve('softness'),
+					spill: curve('spill')
+				}
+			: undefined
+	};
 }
 
 /** Décrit les médias dans le repère absolu de la timeline. Les chemins restent locaux.
@@ -133,7 +105,6 @@ export function nativeMedia(project: Project, fps = 30) {
 	);
 	const styles = content.videoStyle.getStylesOfTarget('global');
 	const schedule = videoSchedule(project);
-	const transformTimes = [...new Set(mediaStyleIds.flatMap((id) => styles.getKeyframeTimes(id)))];
 	/** Extrait les bornes, le flux et les paramètres de chaque occurrence.
 	 * @param {AssetClip} clip Occurrence à décoder.
 	 * @param {number} track Profondeur ou indice audio.
@@ -166,13 +137,8 @@ export function nativeMedia(project: Project, fps = 30) {
 			offset: toSeconds(sourceMs(clip.sourceStartTime ?? 0)),
 			image,
 			repeat: clip.loopUntilAudioEnd ?? false,
-			volume: (clip.volumePercent ?? 100) / 100,
-			zoom: image && clip.animateImageZoom ? clip.imageZoomEnd : 1,
 			reload: asset.mediaReloadToken,
-			settings: video ? nativeSettings(clip) : undefined,
-			transforms: video
-				? nativeTransforms(styles, transformTimes, clip, start, timelineSecondsToMs(stop))
-				: undefined
+			appearance: appearance(clip, video, image)
 		};
 	}
 	const videos = schedule.map(({ clip, track, start }, index) => {
@@ -194,7 +160,6 @@ export function nativeMedia(project: Project, fps = 30) {
 		videos: videos.filter((c) => c.end > c.start),
 		audios: audios.filter((c) => c.end > c.start).sort((a, b) => a.start - b.start),
 		transition: styles.findStyle('video-clip-transition')?.value ?? 'none',
-		transitionMs: Number(styles.findStyle('video-clip-transition-duration')?.value ?? 0),
-		fade: styles.findStyle('video-and-audio-fade')?.value ?? {}
+		transitionMs: Number(styles.findStyle('video-clip-transition-duration')?.value ?? 0)
 	};
 }

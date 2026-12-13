@@ -185,7 +185,7 @@ fn audio_spans<'a>(media: &'a media::ProjectMedia, ranges: &[Range]) -> Vec<Audi
         for clip in &media.audios {
             let at = time::from_seconds(clip.start).max(from);
             let stop = time::from_seconds(clip.end).min(to);
-            if at >= stop || clip.volume == 0. {
+            if at >= stop || clip.silent() {
                 continue;
             }
             let start = audio_sample(elapsed + (at - from));
@@ -260,8 +260,19 @@ fn mix_audio(
                     decoder.span.clip.path
                 ));
             }
-            for (dst, raw) in mix[..count].iter_mut().zip(bytes.chunks_exact(4)) {
-                *dst += f32::from_le_bytes(raw.try_into().unwrap()) * decoder.span.clip.volume;
+            let span = &decoder.span;
+            let local =
+                span.offset - span.clip.offset + (start - span.start) as f64 / SAMPLE_RATE as f64;
+            for (i, (frame, raw)) in mix[..count]
+                .chunks_exact_mut(2)
+                .zip(bytes.chunks_exact(8))
+                .enumerate()
+            {
+                let gains = span.clip.gains(local + i as f64 / SAMPLE_RATE as f64);
+                for (channel, sample) in raw.chunks_exact(4).enumerate() {
+                    frame[channel] +=
+                        f32::from_le_bytes(sample.try_into().unwrap()) * gains[channel];
+                }
             }
         }
         let bytes = &mut input[..count * 4];
@@ -286,11 +297,10 @@ fn mix_audio(
     Ok(Some(temp))
 }
 
-/// Lie le fichier PCM final à la vidéo et conserve les fondus de sortie et de promotion.
+/// Lie le fichier PCM final à la vidéo et conserve les fondus de promotion.
 fn audio(
     args: &mut Vec<String>,
     source: Option<&Temp>,
-    media: &media::ProjectMedia,
     out: &Output,
     total: f64,
     lead: f64,
@@ -315,14 +325,6 @@ fn audio(
         .map(String::from),
     );
     let mut mix = format!("[1:a:0]apad,atrim=duration={total:.8}");
-    let fade = &media.fade;
-    let d = (fade.fade_duration_ms / 1000.).min(total);
-    if d > 0. && fade.audio_fade_in_enabled {
-        mix += &format!(",afade=t=in:d={d:.6}");
-    }
-    if d > 0. && fade.audio_fade_out_enabled {
-        mix += &format!(",afade=t=out:st={:.6}:d={d:.6}", total - d);
-    }
     if extra > 0. {
         if lead > 0. {
             mix += &format!(
@@ -549,7 +551,6 @@ fn run(
         audio(
             &mut args,
             sound.as_ref(),
-            &media,
             &out,
             total,
             lead,
@@ -706,12 +707,7 @@ fn run(
         if !out.alpha && card < 1. {
             layers.upload(&gpu, &media, time::seconds(time::from_ms(time_ms)), n, fps)?;
         }
-        let fade = if out.images.is_some() {
-            1.
-        } else {
-            media.fade.level(t, total, false)
-        };
-        let mut commands = gpu.draw(&target, &view, &layers, time_ms, card, fade)?;
+        let mut commands = gpu.draw(&target, &view, &layers, time_ms, card)?;
         if let Some((_, pipeline, group)) = &converter {
             let mut pass = commands.begin_compute_pass(&Default::default());
             pass.set_pipeline(pipeline);
@@ -782,13 +778,13 @@ fn audio_spans_keep_offsets_across_discontinuous_ranges() {
     let source = |path, track, start, end, offset| {
         serde_json::json!({
             "path": path, "track": track, "start": start, "end": end, "offset": offset,
-            "image": false, "repeat": false, "volume": 1., "zoom": 1.
+            "image": false, "repeat": false, "appearance":{"volume":100,"balance":0,"fadeIn":0,"fadeOut":0}
         })
     };
     let media: media::ProjectMedia = serde_json::from_value(serde_json::json!({
         "fps": 30000, "fpsDenominator": 1001, "duration": 8., "videos": [],
         "audios": [source("voix", 0, 0., 8., 1.), source("ambiance", 1, 4., 7., 2.)],
-        "transition": "none", "transitionMs": 0., "fade": {}
+        "transition": "none", "transitionMs": 0.
     }))
     .unwrap();
     let spans = audio_spans(
@@ -817,4 +813,80 @@ fn audio_spans_keep_offsets_across_discontinuous_ranges() {
         (spans[2].start, spans[2].end, spans[2].offset),
         (96_000, 192_000, 2.)
     );
+}
+
+/// Relit l'export encodé pour contrôler le fondu, le déplacement animé et la balance.
+#[cfg(all(test, desktop))]
+#[test]
+#[ignore = "Nécessite FFmpeg, FFprobe et un périphérique wgpu"]
+fn inspector_export() {
+    use serde_json::{from_value, json};
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("source.mp4");
+    let path = dir.path().join("export.mp4");
+    let ffmpeg = |args: &[&str]| {
+        let (mut pipe, mut stdout) =
+            platform::Pipe::reader(args.iter().map(|s| s.to_string()).collect()).unwrap();
+        let mut bytes = vec![];
+        stdout.read_to_end(&mut bytes).unwrap();
+        pipe.finish().unwrap();
+        bytes
+    };
+    ffmpeg(&[
+        "-v",
+        "error",
+        "-f",
+        "lavfi",
+        "-i",
+        "color=red:s=320x240:r=10:d=1",
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:duration=1",
+        "-c:v",
+        "mpeg4",
+        "-c:a",
+        "aac",
+        source.to_str().unwrap(),
+    ]);
+    let mut media: media::ProjectMedia = from_value(json!({
+        "fps":10, "duration":1, "transition":"none", "transitionMs":0,
+        "videos":[{"id":1, "path":source, "start":0, "end":1, "offset":0, "image":false, "repeat":false,
+          "appearance":{"volume":100, "balance":0, "fadeIn":400, "fadeOut":0, "settings":{
+            "x":[{"time":0,"value":0},{"time":800,"value":50}], "y":0, "zoomX":100, "zoomY":100,
+            "anchorX":50, "anchorY":50, "rotation":0, "opacity":100, "fill":false, "zoom":1,
+            "left":0, "right":0, "top":0, "bottom":0, "flipX":false, "flipY":false, "chroma":false,
+            "color":[0,1,0], "tolerance":28, "softness":12, "spill":60
+          }}}],
+        "audios":[{"id":2, "path":source, "start":0, "end":1, "offset":0, "image":false, "repeat":false,
+          "appearance":{"volume":100, "balance":-100, "fadeIn":0, "fadeOut":0}}]
+    })).unwrap();
+    media.resolve(false).unwrap();
+    let captions = from_value(json!([{"fps":10, "start":0, "end":1000,
+        "size":[320,240], "output":[320,240], "rows":[{"id":"global"}]}]))
+    .unwrap();
+    let atlas = text::Atlas::default().prepare(captions).unwrap();
+    let out = from_value(
+        json!({"path":path, "fps":10, "ranges":[{"start":0,"end":1000}],
+        "codec":"h264", "profile":"balanced", "alpha":false, "overwrite":false}),
+    )
+    .unwrap();
+    run(media, Arc::new(atlas), out, &Job::default()).unwrap();
+
+    let file = path.to_str().unwrap();
+    let rgb = ffmpeg(&[
+        "-v", "error", "-i", file, "-map", "0:v", "-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1",
+    ]);
+    let red = |frame: usize, x: usize| rgb[((frame * 240 + 120) * 320 + x) * 3];
+    assert!(red(0, 100) < 10 && red(4, 100) > 190);
+    assert!(red(8, 100) < 10 && red(8, 220) > 190);
+    let pcm = ffmpeg(&[
+        "-v", "error", "-i", file, "-map", "0:a", "-ac", "2", "-f", "f32le", "pipe:1",
+    ]);
+    let peak = |offset: usize| {
+        pcm.chunks_exact(8)
+            .map(|pair| f32::from_le_bytes(pair[offset..offset + 4].try_into().unwrap()).abs())
+            .fold(0., f32::max)
+    };
+    assert!(peak(0) > 0.02 && peak(4) < 0.005);
 }

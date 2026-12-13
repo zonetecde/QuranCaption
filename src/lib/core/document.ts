@@ -1,3 +1,4 @@
+import { validClipParameters } from './clipParameters';
 import { durationBetweenMs, sourceMs } from './time';
 import {
 	getVerseCount,
@@ -413,20 +414,16 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 				(!Number.isSafeInteger(clip.linkId) || !['Audio', 'Video'].includes(track.type))
 			)
 				throw new TypeError('Invalid media link');
-			if (clip.composition !== undefined) {
-				const style = clip.composition;
-				if (
-					track.type !== 'Video' ||
-					!record(style) ||
-					typeof style.enabled !== 'boolean' ||
-					typeof style.color !== 'string' ||
-					!/^#[0-9a-f]{6}$/i.test(style.color) ||
-					!Array.isArray(style.values) ||
-					style.values.length !== 7 ||
-					!style.values.every((value) => Number.isFinite(value))
-				)
-					throw new TypeError('Invalid clip composition');
-			}
+			if (
+				clip.type === 'Asset' &&
+				(!validClipParameters(clip.adjustments, clip.curves) ||
+					(clip.volumePercent !== undefined &&
+						(typeof clip.volumePercent !== 'number' ||
+							!Number.isFinite(clip.volumePercent) ||
+							clip.volumePercent < 0 ||
+							clip.volumePercent > 200)))
+			)
+				throw new TypeError('Invalid clip parameters');
 			if (kind === 'recitation' || kind === 'speech') {
 				if (
 					kind === 'recitation' &&

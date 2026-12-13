@@ -28,6 +28,32 @@ export class VideoStyle extends SerializableBase {
 
 	lastUpdated: Date = $state(new Date());
 
+	/**
+	 * Exclut du projet et des presets les identifiants retirés du catalogue global.
+	 * @returns {void}
+	 */
+	discardRemovedMediaStyles(): void {
+		const global = this.styles.find(({ target }) => target === 'global');
+		if (!global) return;
+		const removed = new Set([
+			'media-fill',
+			'media-scale',
+			'media-rotation',
+			'media-position-x',
+			'media-position-y',
+			'video-and-audio-fade'
+		]);
+		for (const category of global.categories) {
+			if (category.id === 'general')
+				category.styles = category.styles.filter((style) => !removed.has(style.id));
+		}
+		for (const entries of [global.overrides, global.overrideKeyframes]) {
+			for (const values of Object.values(entries)) {
+				for (const id of Object.keys(values)) if (removed.has(id)) delete values[id as StyleName];
+			}
+		}
+	}
+
 	/** Initialise une collection vide de styles vidéo. */
 	constructor() {
 		super();
@@ -132,8 +158,7 @@ export class VideoStyle extends SerializableBase {
 	/** @returns {boolean} Orientation des styles à créer. */
 	private isPortrait(): boolean {
 		const dimensions = this.getStylesOfTarget('global').findStyle('video-dimension')?.value as
-			| { width?: unknown; height?: unknown }
-			| undefined;
+			{ width?: unknown; height?: unknown } | undefined;
 		return (
 			typeof dimensions?.width === 'number' &&
 			typeof dimensions.height === 'number' &&

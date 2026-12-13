@@ -205,12 +205,21 @@ impl AndroidAudioPlayer {
         self.call_float("nativeAudioSetSpeed", speed)
     }
 
-    /// Modifie le volume de Media3.
-    ///
-    /// @param volume Volume compris entre 0 et 1.
-    /// @returns Erreur JNI éventuelle.
-    pub fn set_volume(&self, volume: f32) -> Result<(), String> {
-        self.call_float("nativeAudioSetVolume", volume)
+    /// Règle les deux canaux du clip dans le processeur PCM Media3.
+    pub fn set_gains(&self, gains: [f32; 2]) -> Result<(), String> {
+        let mut env = self.env()?;
+        env.call_method(
+            &Self::activity(),
+            "nativeAudioSetGains",
+            "(JFF)V",
+            &[
+                JValue::Long(self.id),
+                JValue::Float(gains[0]),
+                JValue::Float(gains[1]),
+            ],
+        )
+        .map_err(|e| format!("Android audio gains: {e}"))?;
+        Ok(())
     }
 
     /// Lit la position, l'état de lecture et l'état de fin Media3.

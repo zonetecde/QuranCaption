@@ -4,13 +4,14 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../components"
 
-Dialog {
+AppDialog {
     id: dialog
     required property var transfer
     required property var theme
     readonly property var batch: transfer?.review ?? ({})
     visible: Boolean(batch.count)
     modal: true
+    padding: 16
     parent: Overlay.overlay
     anchors.centerIn: parent
     width: Math.min(440, (parent?.width ?? 460) - 24)
@@ -22,6 +23,7 @@ Dialog {
         Label {
             Layout.fillWidth: true
             wrapMode: Text.Wrap
+            color: dialog.theme.secondaryText
             text: qsTrId("media.source.reviewCount").arg(dialog.batch.count ?? 0)
                 .arg(((dialog.batch.atUs ?? 0) / 1000000).toFixed(2))
         }

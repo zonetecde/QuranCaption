@@ -17,11 +17,13 @@ Rectangle {
     required property var theme
     property alias checked: option.checked
     Layout.fillWidth: true
-    implicitHeight: 58
+    implicitHeight: Math.max(58, details.implicitHeight + 20)
     implicitWidth: 140
-    radius: 9
-    border.color: checked ? theme.accent : theme.line
-    color: checked ? Qt.tint(theme.panel, Qt.alpha(theme.accent, 0.1)) : theme.surface
+    radius: 12
+    border.width: option.visualFocus ? 2 : 1
+    border.color: checked || option.visualFocus ? theme.accent : theme.line
+    color: checked || option.hovered ? theme.surface : theme.panel
+    opacity: enabled ? 1 : 0.5
 
     RadioButton {
         id: option
@@ -29,14 +31,29 @@ Rectangle {
         anchors.right: info.left
         anchors.top: parent.top
         anchors.bottom: parent.bottom
-        leftPadding: 14
+        leftPadding: 16
         indicator: Item {}
         contentItem: Item {
             Column {
+                id: details
+                width: parent.width
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 2
-                Label { text: option.text; color: choice.checked ? choice.theme.accent : choice.theme.text; font.weight: Font.DemiBold }
-                Label { text: choice.engine; color: choice.theme.secondaryText; font.pixelSize: 11 }
+                spacing: 4
+                Label {
+                    width: parent.width
+                    text: option.text
+                    color: choice.theme.text
+                    font.pixelSize: 14
+                    font.weight: Font.Medium
+                    wrapMode: Text.Wrap
+                }
+                Label {
+                    width: parent.width
+                    text: choice.engine
+                    color: choice.theme.muted
+                    font.pixelSize: 12
+                    wrapMode: Text.Wrap
+                }
             }
         }
         text: choice.label

@@ -61,9 +61,9 @@ ToolButton {
             }
         }
         background: Rectangle {
-            radius: 5
-            color: info.theme.elevated
-            border.color: info.theme.muted
+            radius: 6
+            color: info.theme.panel
+            border.color: info.theme.line
         }
     }
 }

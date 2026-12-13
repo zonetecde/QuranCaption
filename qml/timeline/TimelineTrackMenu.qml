@@ -56,6 +56,7 @@ EditorMenu {
 
     EditorMenu.Command {
         id: renameItem
+        symbol: "edit"
         objectName: "renameTrackMenuItem"
         text: qsTrId("editor.timeline.renameTrack")
         shortcutText: renameKey.nativeText
@@ -64,6 +65,7 @@ EditorMenu {
     }
     EditorMenu.Command {
         id: upItem
+        symbol: "keyboard_arrow_up"
         objectName: "moveTrackUpMenuItem"
         text: qsTrId("editor.timeline.moveTrackUp")
         shortcutText: upKey.nativeText
@@ -73,6 +75,7 @@ EditorMenu {
     }
     EditorMenu.Command {
         id: downItem
+        symbol: "keyboard_arrow_down"
         objectName: "moveTrackDownMenuItem"
         text: qsTrId("editor.timeline.moveTrackDown")
         shortcutText: downKey.nativeText
@@ -82,6 +85,8 @@ EditorMenu {
     }
     EditorMenu.Command {
         id: outputItem
+        symbol: trackMenu.trackKind === "audio" ? (trackMenu.trackOutputEnabled ? "volume_off" : "volume_up")
+            : (trackMenu.trackOutputEnabled ? "visibility_off" : "visibility")
         objectName: "trackOutputMenuItem"
         text: trackMenu.trackHeader?.outputActionText ?? ""
         shortcutText: outputKey.nativeText
@@ -90,12 +95,15 @@ EditorMenu {
     }
     EditorMenu.Command {
         objectName: "trackLockMenuItem"
+        symbol: trackMenu.trackLocked ? "lock_open" : "lock"
         text: trackMenu.trackLocked ? qsTrId("editor.timeline.unlockTrack") : qsTrId("editor.timeline.lockTrack")
         enabled: trackMenu.trackRow >= 0 && typeof trackMenu.store.setTrackLocked === "function"
         onTriggered: trackMenu.store.setTrackLocked(trackMenu.trackHeader.trackId, !trackMenu.trackLocked)
     }
     EditorMenu.Command {
         id: deleteTrackItem
+        symbol: "delete"
+        destructive: true
         objectName: "deleteTrackMenuItem"
         text: qsTrId("editor.timeline.deleteTrack")
         shortcutText: trackDeleteKey.nativeText

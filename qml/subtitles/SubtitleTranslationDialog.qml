@@ -5,7 +5,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../components"
 
-Dialog {
+AppDialog {
     id: dialog
     objectName: "subtitleTranslationDialog"
 
@@ -61,7 +61,8 @@ Dialog {
     contentItem: ColumnLayout {
         spacing: 8
 
-        ComboBox {
+        AppComboBox {
+            theme: dialog.theme
             id: languagePicker
             objectName: "subtitleTranslationChoice"
             visible: dialog.translations.length > 0
@@ -75,7 +76,7 @@ Dialog {
             onActivated: dialog.loadLanguage()
         }
 
-        TextField {
+        AppTextField {
             id: languageInput
             objectName: "subtitleTranslationLanguage"
             visible: dialog.adding
@@ -85,7 +86,7 @@ Dialog {
             validator: RegularExpressionValidator { regularExpression: /^[A-Za-z]{1,8}(?:-[A-Za-z0-9]{1,8})*$/ }
         }
 
-        TextArea {
+        AppTextArea {
             id: translationText
             objectName: "subtitleTranslationText"
             Layout.fillWidth: true
@@ -103,6 +104,7 @@ Dialog {
 
             AppButton {
                 objectName: "saveSubtitleTranslationButton"
+                highlighted: true
                 text: qsTrId("editor.subtitle.saveTranslation")
                 enabled: dialog.changed && !dialog.duplicate && (!dialog.adding || languageInput.acceptableInput)
                     && translationText.text.trim().length > 0

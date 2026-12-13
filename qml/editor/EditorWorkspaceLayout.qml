@@ -18,7 +18,6 @@ Item {
     readonly property alias translationEditor: panels.translationEditor
 
     anchors.fill: parent
-    anchors.margins: workspace.editor.compact ? 6 : 10
 
     Loader {
         id: layoutLoader

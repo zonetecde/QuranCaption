@@ -6,7 +6,6 @@ set(editor_qml ${media_source_qml}
     qml/segmentation/AlignmentCueList.qml
     qml/segmentation/AlignmentProviderChoice.qml
     qml/app/ApplicationErrorToast.qml
-    qml/app/ProjectComboBox.qml
     qml/app/ProjectCreationDialog.qml
     qml/app/ProjectEditorHost.qml
     qml/app/ProjectLibrary.qml
@@ -14,6 +13,15 @@ set(editor_qml ${media_source_qml}
     qml/app/WindowCaptionButton.qml
     qml/app/WindowChrome.qml
     qml/app/WindowChromeContent.qml
+    qml/components/AppCheckBox.qml
+    qml/components/AppComboBox.qml
+    qml/components/AppDialog.qml
+    qml/components/AppFieldBackground.qml
+    qml/components/AppProgressBar.qml
+    qml/components/AppScrollBar.qml
+    qml/components/AppTextArea.qml
+    qml/components/AppTextField.qml
+    qml/components/AppToolButton.qml
     qml/components/AppSpinBox.qml
     qml/components/SearchPicker.qml
     qml/components/SearchPickerLabel.qml

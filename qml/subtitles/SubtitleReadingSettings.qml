@@ -21,8 +21,9 @@ ColumnLayout {
         Layout.topMargin: 6
         visible: panel.recitation
         text: qsTrId("editor.reading.displayOptions")
-        color: panel.theme.text
-        font.weight: Font.DemiBold
+        color: panel.theme.secondaryText
+        font.weight: Font.Medium
+        font.pixelSize: 14
         wrapMode: Text.Wrap
     }
 
@@ -35,7 +36,7 @@ ColumnLayout {
         rightPadding: indicator.width + 16
         background: Rectangle {
             radius: 4
-            color: option.down || option.hovered ? panel.theme.elevated : panel.theme.surface
+            color: option.down || option.hovered ? panel.theme.elevated : "transparent"
             border.width: option.visualFocus ? 2 : 0
             border.color: panel.theme.accent
         }
@@ -43,7 +44,9 @@ ColumnLayout {
             text: option.text
             verticalAlignment: Text.AlignVCenter
             wrapMode: Text.Wrap
-            color: option.hovered || option.visualFocus ? panel.theme.text : panel.theme.secondaryText
+            color: panel.theme.text
+            font.pixelSize: 14
+            font.weight: Font.Medium
         }
         indicator: Rectangle {
             x: option.width - width - 8
@@ -58,21 +61,25 @@ ColumnLayout {
             }
         }
     }
-    ColumnLayout {
+    Pane {
         Layout.fillWidth: true
         visible: panel.recitation
-        spacing: 2
-        OptionSwitch {
-            objectName: "showWordTranslation"
-            text: qsTrId("editor.reading.wordTranslation")
-            checked: panel.reading.showTranslation
-            onToggled: panel.reading.setOption("translation", checked)
-        }
-        OptionSwitch {
-            objectName: "showWordTransliteration"
-            text: qsTrId("editor.reading.wordTransliteration")
-            checked: panel.reading.showTransliteration
-            onToggled: panel.reading.setOption("transliteration", checked)
+        padding: 8
+        background: Rectangle { radius: 8; color: panel.theme.surface }
+        contentItem: ColumnLayout {
+            spacing: 4
+            OptionSwitch {
+                objectName: "showWordTranslation"
+                text: qsTrId("editor.reading.wordTranslation")
+                checked: panel.reading.showTranslation
+                onToggled: panel.reading.setOption("translation", checked)
+            }
+            OptionSwitch {
+                objectName: "showWordTransliteration"
+                text: qsTrId("editor.reading.wordTransliteration")
+                checked: panel.reading.showTransliteration
+                onToggled: panel.reading.setOption("transliteration", checked)
+            }
         }
     }
 }

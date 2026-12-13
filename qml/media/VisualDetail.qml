@@ -17,13 +17,16 @@ Popup {
     height: Math.min(520, (parent?.height ?? 540) - 24)
     modal: true
     focus: true
+    padding: 16
     onClosed: previewFailed = false
     background: Rectangle { color: root.theme.panel; border.color: root.theme.line; radius: root.theme.panelRadius }
     contentItem: ColumnLayout {
-        spacing: 8
-        Item {
+        spacing: 12
+        Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            radius: 8
+            color: "black"
             Image {
                 anchors.fill: parent
                 source: root.visible ? root.sourceItem?.previewImage || root.sourceItem?.thumbnail || "" : ""

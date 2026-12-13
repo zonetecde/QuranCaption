@@ -6,7 +6,7 @@ import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
 
-Dialog {
+AppDialog {
     id: dialog
     objectName: "videoExportDialog"
 
@@ -26,6 +26,7 @@ Dialog {
     width: Math.min(420, parent.width - 24)
     title: qsTrId("editor.export.video")
     modal: true
+    padding: 16
     closePolicy: running ? Popup.NoAutoClose : Popup.CloseOnEscape | Popup.CloseOnPressOutside
     onOpened: rangeChoice.checked = false
 
@@ -56,9 +57,9 @@ Dialog {
     }
 
     contentItem: ColumnLayout {
-        spacing: 10
+        spacing: 12
 
-        CheckBox {
+        AppCheckBox {
             id: rangeChoice
             objectName: "exportMarkedRangeCheckBox"
             visible: Boolean(dialog.markedRange) && typeof dialog.exporter?.startRange === "function"
@@ -71,7 +72,7 @@ Dialog {
             visible: !dialog.running && ((!dialog.exporter?.available && !dialog.selectedRange)
                 || Boolean(String(dialog.exporter?.output || "")))
             text: String(dialog.exporter?.output || "") ? qsTrId("editor.export.success") : qsTrId("editor.export.profile")
-            color: dialog.theme.text
+            color: String(dialog.exporter?.output || "") ? dialog.theme.success : dialog.theme.secondaryText
             wrapMode: Text.Wrap
         }
 
@@ -82,7 +83,7 @@ Dialog {
             color: dialog.theme.text
         }
 
-        ProgressBar {
+        AppProgressBar {
             Layout.fillWidth: true
             visible: dialog.running
             value: dialog.exporter?.progress || 0
@@ -91,10 +92,11 @@ Dialog {
 
         Flow {
             Layout.fillWidth: true
-            spacing: 6
+            spacing: 8
 
             AppButton {
                 objectName: "chooseExportDestinationButton"
+                highlighted: true
                 visible: !dialog.running && Boolean(dialog.exporter?.available || dialog.selectedRange)
                 text: dialog.needsPreparation ? qsTrId("editor.export.prepare")
                     : dialog.candidateReady && dialog.exporter?.errorMessage

@@ -12,11 +12,19 @@ Item {
         visible: controls.chrome.host.projectOpen && !controls.chrome.preferences.visible
         width: controls.chrome.host.mobile ? 44 : 34
         height: controls.chrome.host.titleBarHeight
-        background: null
+        hoverEnabled: true
+        opacity: enabled ? 1 : 0.35
+        background: Rectangle {
+            anchors.centerIn: parent
+            width: Math.min(32, parent.width)
+            height: width
+            radius: width / 2
+            color: button.down || button.hovered || button.visualFocus ? controls.chrome.host.theme.surface : "transparent"
+        }
         contentItem: Label {
             text: controls.chrome.symbolFont ? button.symbol : button.symbol === "settings" ? "⚙" : ""
             font.family: controls.chrome.symbolFont
-            font.pixelSize: controls.chrome.host.mobile ? 20 : 18
+            font.pixelSize: 20
             color: button.enabled ? controls.chrome.host.theme.text : controls.chrome.host.theme.muted
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
@@ -49,6 +57,7 @@ Item {
         objectName: "projectLibraryHomeButton"
         action: controls.chrome.libraryAction
         text: qsTrId("app.name")
+        display: controls.width < 520 ? AbstractButton.IconOnly : AbstractButton.TextBesideIcon
         width: Math.min(implicitWidth, Math.max(0, controls.chrome.width - titleActions.width - controls.chrome.spacing
             - controls.rightControlsWidth))
         height: controls.chrome.host.titleBarHeight
@@ -56,9 +65,10 @@ Item {
         hoverEnabled: true
         font.weight: Font.DemiBold
         palette.buttonText: controls.chrome.host.theme.text
+        font.pixelSize: controls.chrome.host.compact ? 14 : 18
         icon.source: "qrc:/QuranCaption/assets/quran-caption.png"
-        icon.width: controls.chrome.host.mobile ? 24 : 20
-        icon.height: controls.chrome.host.mobile ? 24 : 20
+        icon.width: controls.chrome.host.compact ? 24 : 32
+        icon.height: controls.chrome.host.compact ? 24 : 32
         icon.color: "transparent"
         background: Rectangle {
             anchors.fill: parent

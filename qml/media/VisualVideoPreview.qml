@@ -15,7 +15,7 @@ Loader {
         id: output
         property bool receivedFrame: false
         onSourceRectChanged: { if (sourceRect.width > 0 && sourceRect.height > 0) receivedFrame = true }
-        fillMode: preview.loop ? VideoOutput.PreserveAspectCrop : VideoOutput.PreserveAspectFit
+        fillMode: VideoOutput.PreserveAspectFit
         visible: receivedFrame && player.mediaStatus !== MediaPlayer.EndOfMedia
         MediaPlayer {
             id: player

@@ -14,8 +14,9 @@ ColumnLayout {
         Label {
             Layout.fillWidth: true
             text: qsTrId("editor.reading.playbackSpeed")
-            color: panel.theme.text
-            font.weight: Font.DemiBold
+            color: panel.theme.secondaryText
+            font.weight: Font.Medium
+            font.pixelSize: 14
             wrapMode: Text.Wrap
         }
         Label {
@@ -40,7 +41,7 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitWidth: 120
         implicitHeight: panel.reading.editor.mobile ? 48 : 36
-        padding: 3
+        padding: 0
         to: rates.length - 1
         value: rates.indexOf(panel.reading.rate)
         stepSize: 1
@@ -50,19 +51,12 @@ ColumnLayout {
         Accessible.description: panel.reading.effectiveRate + "×"
         ToolTip.visible: (hovered || visualFocus) && !panel.reading.editor.mobile
         ToolTip.text: qsTrId("editor.reading.holdSpeed")
-        background: Rectangle {
-            radius: 7
-            color: panel.theme.bg
-            border.width: speed.visualFocus ? 2 : 1
-            border.color: speed.visualFocus ? panel.theme.accent : panel.theme.line
-        }
-        handle: Rectangle {
+        background: Item {}
+        handle: Item {
             x: speed.leftPadding + speed.visualPosition * (speed.availableWidth - width)
             y: speed.topPadding
             width: speed.availableWidth / speed.rates.length
             height: speed.availableHeight
-            radius: 4
-            color: panel.theme.accent
         }
         Row {
             x: speed.leftPadding
@@ -73,6 +67,7 @@ ColumnLayout {
             Repeater {
                 model: speed.rates
                 Label {
+                    id: rate
                     required property int index
                     required property real modelData
                     width: speed.handle.width
@@ -81,8 +76,17 @@ ColumnLayout {
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                     font.pixelSize: speed.width < 160 ? 11 : 12
-                    font.weight: index === speed.value ? Font.Bold : Font.Medium
+                    font.weight: Font.Medium
                     color: index === speed.value ? panel.theme.accentText : panel.theme.secondaryText
+                    background: Rectangle {
+                        x: 2
+                        width: parent.width - 4
+                        height: parent.height
+                        radius: 8
+                        color: rate.index === speed.value ? panel.theme.accent : panel.theme.panel
+                        border.color: rate.index === speed.value
+                            ? speed.visualFocus ? panel.theme.text : panel.theme.accent : panel.theme.line
+                    }
                     Accessible.ignored: true
                 }
             }

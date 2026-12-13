@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "../components"
 import QtQuick.Controls
 
 ToolButton {
@@ -19,7 +20,7 @@ ToolButton {
     onClicked: popup.open()
     onVisibleChanged: if (!visible && popup.opened) popup.close()
 
-    Dialog {
+    AppDialog {
         id: popup
         parent: Overlay.overlay
         anchors.centerIn: parent

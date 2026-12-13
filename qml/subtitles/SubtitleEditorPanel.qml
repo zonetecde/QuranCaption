@@ -32,7 +32,7 @@ SubtitleWorkspace {
         spacing: 3
         padding: 3
         currentIndex: modes.editor.manualSegmentation ? 1 : 0
-        background: Rectangle { radius: 9; color: modes.theme.bg; border.color: modes.theme.line }
+        background: Rectangle { radius: 8; color: modes.theme.bg; border.color: modes.theme.line }
 
         component ModeTab: TabButton {
             id: tab
@@ -43,6 +43,7 @@ SubtitleWorkspace {
             onClicked: if (modes.manual !== (mode === "manual")) modes.store.setSegmentationMode(mode)
             contentItem: Label {
                 text: tab.text
+                font.pixelSize: 14
                 font.weight: tab.checked ? Font.DemiBold : Font.Normal
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
@@ -51,9 +52,10 @@ SubtitleWorkspace {
             }
             background: Rectangle {
                 radius: 6
-                color: tab.checked ? modes.theme.surface : tab.hovered ? modes.theme.panel : "transparent"
-                border.width: tab.visualFocus ? 2 : 0
-                border.color: tab.visualFocus ? modes.theme.accent : "transparent"
+                color: tab.checked ? Qt.tint(modes.theme.panel, Qt.alpha(modes.theme.accent, 0.1))
+                    : tab.hovered ? modes.theme.surface : "transparent"
+                border.width: tab.visualFocus ? 2 : 1
+                border.color: tab.visualFocus || tab.checked ? modes.theme.accent : "transparent"
             }
         }
         ModeTab { mode: "ai"; text: qsTrId("segmentation.title") }
@@ -77,10 +79,10 @@ SubtitleWorkspace {
             Rectangle {
                 Layout.alignment: Qt.AlignHCenter
                 visible: parent.parent.height >= 128 && modes.editor.symbolFont.length > 0
-                implicitWidth: 42
-                implicitHeight: 42
-                radius: 14
-                color: Qt.tint(modes.theme.panel, Qt.alpha(modes.theme.accent, 0.13))
+                implicitWidth: 38
+                implicitHeight: 38
+                radius: 11
+                color: Qt.tint(modes.theme.panel, Qt.alpha(modes.theme.accent, 0.15))
                 Label {
                     anchors.centerIn: parent
                     text: "auto_awesome"

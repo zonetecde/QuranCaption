@@ -8,7 +8,7 @@ ColumnLayout {
     id: integrations
     required property var prefs
     property int revision: 0
-    spacing: 10
+    spacing: 16
     Connections {
         target: integrations.prefs.settings ?? null
         ignoreUnknownSignals: true
@@ -42,12 +42,12 @@ ColumnLayout {
                 if (expanded && integrations.visible) draft.forceActiveFocus()
             }
             background: Rectangle {
-                radius: 8
-                color: integrations.prefs.theme.panel
+                radius: 12
+                color: integrations.prefs.theme.bg
                 border.color: card.expanded ? integrations.prefs.theme.accent : integrations.prefs.theme.line
             }
             contentItem: ColumnLayout {
-                spacing: 8
+                spacing: 12
                 RowLayout {
                     Layout.fillWidth: true
                     ColumnLayout {
@@ -55,6 +55,7 @@ ColumnLayout {
                         Label {
                             Layout.fillWidth: true
                             text: card.modelData.name
+                            font.pixelSize: 16
                             font.weight: Font.DemiBold
                             color: integrations.prefs.theme.text
                             wrapMode: Text.Wrap
@@ -62,6 +63,7 @@ ColumnLayout {
                         Label {
                             objectName: "state-" + card.modelData.id
                             text: card.connected ? qsTrId("media.source.connected") : qsTrId("prefs.disconnected")
+                            font.pixelSize: 12
                             color: card.connected ? integrations.prefs.theme.success : integrations.prefs.theme.muted
                         }
                     }
@@ -84,7 +86,7 @@ ColumnLayout {
                     text: qsTrId("prefs.hfGuide").arg(card.modelData.url)
                     onLinkActivated: link => Qt.openUrlExternally(link)
                 }
-                TextField {
+                AppTextField {
                     id: draft
                     objectName: "draft-" + card.modelData.id
                     Layout.fillWidth: true
@@ -114,7 +116,9 @@ ColumnLayout {
                     AppButton {
                         id: verify
                         objectName: "verify-" + card.modelData.id
-                        text: integrations.prefs.credentials?.busy ? qsTrId("prefs.verifying") : qsTrId("media.source.verify")
+                        // Qt treats a single ampersand in a button as a mnemonic.
+                        text: integrations.prefs.credentials?.busy ? qsTrId("prefs.verifying")
+                            : qsTrId("media.source.verify").replace("&", "&&")
                         highlighted: enabled
                         enabled: Boolean(integrations.prefs.credentials) && !integrations.prefs.credentials.busy && /^\S+$/.test(draft.text.trim())
                         onClicked: integrations.prefs.credentials.verify(card.modelData.id, draft.text)

@@ -27,7 +27,7 @@ ColumnLayout {
         required property var choices
         property bool second: false
         Layout.fillWidth: true
-        spacing: 3
+        spacing: 8
         Repeater {
             model: pair.choices
             AppButton {
@@ -41,9 +41,9 @@ ColumnLayout {
                 Accessible.name: pair.title + " · " + text
                 Accessible.role: Accessible.RadioButton
                 background: Rectangle {
-                    radius: 7
-                    color: parent.checked ? Qt.tint(panel.theme.panel, Qt.alpha(panel.theme.accent, 0.16))
-                        : parent.hovered ? panel.theme.elevated : panel.theme.surface
+                    radius: 8
+                    color: parent.checked || parent.hovered ? panel.theme.surface : panel.theme.panel
+                    border.width: parent.visualFocus ? 2 : 1
                     border.color: parent.checked || parent.visualFocus ? panel.theme.accent : panel.theme.line
                 }
                 onClicked: pair.second = index === 1
@@ -101,8 +101,8 @@ ColumnLayout {
             columns: 2
             columnSpacing: 12
             rowSpacing: panel.fieldSpacing
-            Label { text: qsTrId("segmentation.earlier"); color: panel.theme.secondaryText }
-            Label { text: qsTrId("segmentation.later"); color: panel.theme.secondaryText }
+            Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTrId("segmentation.earlier"); color: panel.theme.muted; font.pixelSize: 12 }
+            Label { Layout.fillWidth: true; wrapMode: Text.Wrap; text: qsTrId("segmentation.later"); color: panel.theme.muted; font.pixelSize: 12 }
             Offset { id: early; objectName: "startEarlier"; value: 100; caption: qsTrId("segmentation.earlier") }
             Offset { id: late; objectName: "endLater"; value: 200; caption: qsTrId("segmentation.later") }
         }

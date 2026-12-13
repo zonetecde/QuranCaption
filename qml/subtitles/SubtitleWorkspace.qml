@@ -115,6 +115,7 @@ EditorPanel {
                     Layout.fillHeight: true
                     Layout.preferredHeight: 150
                     visible: workspace.recitation
+                    editing: Boolean(workspace.editing)
                     verseDock: !workspace.footer && actionHeader.columns === 3 ? actionHeader : null
                     phoneCaptions: Boolean(workspace.footer)
                     store: workspace.store

@@ -15,6 +15,7 @@ GridLayout {
     property bool showTranslation: true
     property bool showTransliteration: false
     property bool phoneCaptions: false
+    property bool editing: false
     property GridLayout verseDock
     readonly property alias previewSlot: previewSlot
 
@@ -126,6 +127,7 @@ GridLayout {
         WordGrid {
             id: wordGrid
             theme: picker.theme
+            editing: picker.editing
             words: picker.words
             annotations: picker.verse.annotations ?? []
             showTranslation: picker.showTranslation

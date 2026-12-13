@@ -42,9 +42,9 @@ Rectangle {
     ReviewFade on outlineColor {}
 
     width: Math.max(3, TimelineGeometry.timeToPixels(clipEndUs - clipStartUs, pixelsPerSecond))
-    radius: 3
+    radius: 6
     clip: true
-    color: kind === "subtitle" ? titleColor : Qt.darker(titleColor, 1.35)
+    color: titleColor
     border.color: highlighted ? theme.accent : outlineColor
     border.width: highlighted ? 2 : 1
 
@@ -52,7 +52,8 @@ Rectangle {
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.bottom: clipText.top
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 2
         anchors.topMargin: 2
         anchors.leftMargin: clipText.anchors.leftMargin
         anchors.rightMargin: anchors.leftMargin
@@ -87,7 +88,7 @@ Rectangle {
         text: visual.assetName
         textFormat: Text.PlainText
         font.family: visual.kind === "subtitle" && visual.quranFont ? visual.quranFont : Qt.application.font.family
-        font.pixelSize: visual.quranContent ? 19 : 11
+        font.pixelSize: visual.quranContent ? 19 : 12
         font.weight: visual.quranContent ? Font.Normal : Font.Medium
         fontSizeMode: visual.quranContent ? Text.VerticalFit : Text.FixedSize
         minimumPixelSize: 8
@@ -98,7 +99,7 @@ Rectangle {
         }
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
-        background: Rectangle { color: visual.titleColor }
+        background: Rectangle { color: visual.kind === "subtitle" ? "transparent" : Qt.alpha(visual.theme.bg, 0.7) }
     }
     Rectangle {
         id: historyBand

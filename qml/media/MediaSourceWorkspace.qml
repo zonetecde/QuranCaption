@@ -3,7 +3,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../components"
-import "../app"
 
 EditorPanel {
     id: space
@@ -26,10 +25,11 @@ EditorPanel {
         anchors.fill: parent
         anchors.margins: 12
         visible: space.shortcutsPane !== null
-        spacing: 5
+        spacing: 8
         Label {
             text: qsTrId("media.source.title")
             color: space.theme.text
+            font.pixelSize: 18
             font.weight: Font.DemiBold
             Layout.bottomMargin: 5
         }
@@ -41,8 +41,16 @@ EditorPanel {
                 Layout.fillWidth: true
                 Accessible.name: space.sections[index][0]
                 flat: index !== space.section
+                background: Rectangle {
+                    radius: 8
+                    color: choice.index === space.section ? Qt.alpha(space.theme.accent, 0.1)
+                        : choice.hovered ? space.theme.surface : "transparent"
+                    border.color: choice.visualFocus ? space.theme.accent : choice.index === space.section
+                        ? Qt.alpha(space.theme.accent, 0.6) : space.theme.line
+                }
                 onClicked: space.section = index
                 contentItem: RowLayout {
+                    spacing: 8
                     Label {
                         visible: space.editor.symbolFont.length > 0
                         font.family: space.editor.symbolFont
@@ -63,10 +71,10 @@ EditorPanel {
     }
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 8
+        anchors.margins: 12
         anchors.topMargin: space.shortcutsPane ? 1 : 8
-        spacing: 6
-        ProjectComboBox {
+        spacing: 8
+        AppComboBox {
             visible: !space.shortcutsPane
             Layout.fillWidth: true
             theme: space.theme
@@ -123,7 +131,7 @@ EditorPanel {
         RowLayout {
             visible: Boolean(space.transfer?.busy) && !review.opened && (!space.shortcutsPane || !space.transfer?.pendingVisual?.provider)
             Layout.fillWidth: true
-            ProgressBar {
+            AppProgressBar {
                 Layout.fillWidth: true
                 indeterminate: (space.transfer?.progress ?? -1) < 0
                 value: space.transfer?.progress ?? 0

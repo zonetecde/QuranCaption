@@ -19,7 +19,7 @@ ListView {
     Layout.fillWidth: true
     Layout.preferredHeight: Math.min(count * rowHeight, 160)
     clip: true
-    ScrollBar.vertical: ScrollBar { }
+    ScrollBar.vertical: AppScrollBar { }
 
     delegate: AppItemDelegate {
         theme: markerList.theme

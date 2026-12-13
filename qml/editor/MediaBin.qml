@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Dialogs
+import QtQuick.Shapes
 import "../components"
 import "../app"
 import "../media"
@@ -68,6 +69,14 @@ EditorPanel {
             Layout.margins: 8
             spacing: 4
             Label {
+                visible: Boolean(mediaBin.symbolFont)
+                text: "folder_open"
+                font.family: mediaBin.symbolFont
+                font.pixelSize: 20
+                color: mediaBin.theme.accent
+                Accessible.ignored: true
+            }
+            Label {
                 Layout.fillWidth: true
                 text: qsTrId("editor.mediaBin.title")
                 font.pixelSize: mediaBin.theme.sectionSize
@@ -104,16 +113,59 @@ EditorPanel {
             importing: mediaBin.store.importing ?? false
             symbolFont: mediaBin.symbolFont
         }
-        Label {
+        Item {
+            id: emptyCard
             visible: bin.count === 0 && !pending.visible
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.margins: 12
-            text: qsTrId("editor.mediaBin.empty")
-            color: mediaBin.theme.muted
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            wrapMode: Text.WordWrap
+            Layout.margins: 8
+            Layout.maximumHeight: 192
+            Shape {
+                anchors.fill: parent
+                ShapePath {
+                    fillColor: "transparent"
+                    strokeColor: Qt.tint(mediaBin.theme.line, Qt.alpha(mediaBin.theme.accent, 0.45))
+                    strokeStyle: ShapePath.DashLine
+                    dashPattern: [3, 3]
+                    PathRectangle {
+                        x: 0.5
+                        y: 0.5
+                        width: Math.max(0, emptyCard.width - 1)
+                        height: Math.max(0, emptyCard.height - 1)
+                        radius: 12
+                    }
+                }
+            }
+            ColumnLayout {
+                anchors.centerIn: parent
+                width: Math.max(0, parent.width - 16)
+                spacing: 7
+                Rectangle {
+                    visible: Boolean(mediaBin.symbolFont) && emptyCard.height >= 90
+                    Layout.alignment: Qt.AlignHCenter
+                    implicitWidth: 48
+                    implicitHeight: 48
+                    radius: 14
+                    color: Qt.tint(mediaBin.theme.bg, Qt.alpha(mediaBin.theme.accent, 0.14))
+                    Label {
+                        anchors.centerIn: parent
+                        text: "graphic_eq"
+                        font.family: mediaBin.symbolFont
+                        font.pixelSize: 24
+                        color: mediaBin.theme.accent
+                        Accessible.ignored: true
+                    }
+                }
+                Label {
+                    Layout.fillWidth: true
+                    text: qsTrId("editor.mediaBin.empty")
+                    color: mediaBin.theme.text
+                    font.pixelSize: 14
+                    font.weight: Font.DemiBold
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.WordWrap
+                }
+            }
         }
 
         ListView {
@@ -125,7 +177,7 @@ EditorPanel {
             Layout.margins: 8
             clip: true
             model: mediaBin.assets
-            ScrollBar.vertical: ScrollBar { }
+            ScrollBar.vertical: AppScrollBar { }
 
             spacing: 4
             delegate: MediaAssetRow {

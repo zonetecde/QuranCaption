@@ -1,9 +1,10 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "../components"
 import QtQuick.Controls
 
-TextField {
+AppTextField {
     id: editor
     required property var store
     required property string trackId

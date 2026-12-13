@@ -20,13 +20,15 @@ ColumnLayout {
         objectName: "linkAdvanced"
         Layout.fillWidth: true
         checkable: true
+        horizontalPadding: 12
+        verticalPadding: 10
         text: !checked && range.hasRange ? qsTrId("media.link.advancedWithRange") : qsTrId("media.link.advanced")
         contentItem: RowLayout {
             Label {
                 Layout.fillWidth: true
                 text: disclosure.text
-                font.weight: Font.Medium
-                color: range.theme.text
+                font.pixelSize: 12
+                color: range.theme.secondaryText
                 wrapMode: Text.Wrap
             }
             Label {
@@ -43,7 +45,8 @@ ColumnLayout {
         Layout.fillWidth: true
         visible: disclosure.checked
         text: qsTrId("media.link.range")
-        color: range.theme.secondaryText
+        color: range.theme.muted
+        font.pixelSize: 12
         wrapMode: Text.Wrap
     }
     GridLayout {
@@ -54,7 +57,7 @@ ColumnLayout {
         columnSpacing: 8
         Label { text: qsTrId("media.link.start"); color: range.theme.text }
         Label { text: qsTrId("media.link.end"); color: range.theme.text }
-        TextField {
+        AppTextField {
             id: startField
             objectName: "linkStart"
             Layout.fillWidth: true
@@ -62,7 +65,7 @@ ColumnLayout {
             selectByMouse: true
             Accessible.name: qsTrId("media.link.start")
         }
-        TextField {
+        AppTextField {
             id: endField
             objectName: "linkEnd"
             Layout.fillWidth: true
@@ -71,7 +74,7 @@ ColumnLayout {
             Accessible.name: qsTrId("media.link.end")
         }
     }
-    CheckBox {
+    AppCheckBox {
         id: exact
         objectName: "linkPrecise"
         visible: disclosure.checked && !range.audio && range.hasRange

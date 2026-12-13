@@ -16,14 +16,14 @@ ColumnLayout {
     required property bool timed
     signal reciterChosen(string slug)
     signal chapterChosen(int number)
-    spacing: 4
+    spacing: 8
 
     /** @param {boolean} available Whether timings exist. @param {string} caption Positive label. @returns {Object} Picker hint. */
     function timingHint(available, caption) {
         return {hint: available ? caption : qsTrId("recitations.audioOnly"), accentHint: Boolean(available)}
     }
 
-    Label { text: qsTrId("recitations.recording"); color: pickers.theme.secondaryText }
+    Label { text: qsTrId("recitations.recording"); color: pickers.theme.secondaryText; font.weight: Font.Medium }
     SearchPicker {
         objectName: "recitationRecording"
         Layout.fillWidth: true
@@ -39,7 +39,7 @@ ColumnLayout {
         showHints: true
         onPicked: value => pickers.reciterChosen(value)
     }
-    Label { Layout.topMargin: 4; text: qsTrId("editor.subtitle.surah"); color: pickers.theme.secondaryText }
+    Label { Layout.topMargin: 4; text: qsTrId("editor.subtitle.surah"); color: pickers.theme.secondaryText; font.weight: Font.Medium }
     SurahPicker {
         Layout.fillWidth: true
         Layout.preferredWidth: 1

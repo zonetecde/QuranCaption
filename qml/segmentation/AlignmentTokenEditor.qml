@@ -33,13 +33,19 @@ ColumnLayout {
         color: editor.theme.text
         font.pixelSize: editor.theme.sectionSize
         font.weight: Font.DemiBold
-        rightPadding: actions.implicitWidth + 6
-        RowLayout {
+        rightPadding: actions.width + 6
+        verticalAlignment: Text.AlignVCenter
+        Layout.preferredHeight: Math.max(implicitHeight, actions.height)
+        Item {
             id: actions
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            spacing: 4
+            width: toggle.visible ? toggle.width : badge.width + 4 + replace.width
+            height: Math.max(toggle.implicitHeight, badge.implicitHeight, replace.implicitHeight)
             AppButton {
+                id: toggle
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
                 objectName: "tokenToggle"
                 visible: !editor.saved || editor.editing
                 flat: true
@@ -49,6 +55,10 @@ ColumnLayout {
                 onClicked: editor.editing = !editor.editing
             }
             Label {
+                id: badge
+                anchors.right: replace.left
+                anchors.rightMargin: 4
+                anchors.verticalCenter: parent.verticalCenter
                 objectName: "savedTokenBadge"
                 visible: editor.saved && !editor.editing
                 text: "✓  " + qsTrId("segmentation.hfBrand")
@@ -59,12 +69,16 @@ ColumnLayout {
                 topPadding: 4
                 bottomPadding: 4
                 font.weight: Font.DemiBold
+                font.pixelSize: 12
                 background: Rectangle {
                     radius: height / 2
-                    color: Qt.tint(editor.theme.panel, Qt.alpha(editor.theme.success, 0.13))
+                    color: Qt.tint(editor.theme.panel, Qt.alpha(editor.theme.success, 0.2))
                 }
             }
             AppButton {
+                id: replace
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
                 objectName: "replaceToken"
                 visible: editor.saved && !editor.editing
                 flat: true
@@ -101,7 +115,7 @@ ColumnLayout {
     RowLayout {
         Layout.fillWidth: true
         visible: editor.editing
-        TextField {
+        AppTextField {
             id: draft
             objectName: "hfToken"
             Layout.fillWidth: true
@@ -115,7 +129,7 @@ ColumnLayout {
             Keys.onEscapePressed: editor.editing = false
             background: Rectangle {
                 radius: 8
-                color: editor.theme.surface
+                color: editor.theme.bg
                 border.color: draft.activeFocus ? editor.theme.accent : editor.theme.line
             }
         }

@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "../app"
 import "../components"
 
 ColumnLayout {
@@ -13,14 +12,15 @@ ColumnLayout {
     required property string mediaType
     property bool expanded: false
     signal changed(string key, var value)
-    spacing: 4
+    spacing: 8
 
-    component Choice: ProjectComboBox {
+    component Choice: AppComboBox {
         required property string field
         required property var options
         required property var fallback
         theme: root.theme
         model: options
+        font.pixelSize: 12
         textRole: "label"
         valueRole: "value"
         currentIndex: options.findIndex(item => item.value === (root.filters[field] ?? fallback))

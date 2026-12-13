@@ -22,7 +22,7 @@ ColumnLayout {
     signal sourceDragged(var source, point scenePosition)
     signal sourceDropped(var source, point scenePosition)
     signal sourceDragCanceled()
-    spacing: 6
+    spacing: 10
 
     /** Refreshes after the first frame or a change to this project's effective filters. @returns {void} */
     function refresh() {
@@ -41,6 +41,7 @@ ColumnLayout {
     Component.onCompleted: refreshTimer.restart()
 
     SourcePanelHeader {
+        id: header
         objectName: "visualProviderHeader"
         theme: root.theme
         title: qsTrId("media.source.visual")
@@ -51,16 +52,27 @@ ColumnLayout {
     }
     RowLayout {
         Layout.fillWidth: true
-        TextField {
+        AppTextField {
             id: searchBox
             objectName: "visualSearch"
             Layout.fillWidth: true
+            leftPadding: header.symbolFont ? 30 : 10
+            font.pixelSize: 12
             placeholderText: qsTrId("visual.search").arg(qsTrId("visual." + root.provider))
             maximumLength: 100
             selectByMouse: true
             onTextEdited: typing.restart()
             onAccepted: { typing.stop(); root.refresh() }
             Timer { id: typing; interval: 450; onTriggered: root.refresh() }
+            Label {
+                anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
+                visible: !!header.symbolFont
+                font.family: header.symbolFont
+                font.pixelSize: 16
+                text: "search"
+                color: root.theme.muted
+                Accessible.ignored: true
+            }
         }
         AppButton {
             text: qsTrId("visual.filters")
@@ -68,14 +80,18 @@ ColumnLayout {
             onClicked: filtersPanel.expanded = !filtersPanel.expanded
         }
     }
-    VisualFilters {
-        id: filtersPanel
+    Frame {
         Layout.fillWidth: true
-        theme: root.theme
-        filters: root.filters ?? ({})
-        mediaType: root.effective.type
-        orientation: root.autoOrientation
-        onChanged: (key, value) => root.filterChanged(key, value)
+        padding: 8
+        background: Rectangle { radius: 8; color: Qt.alpha(root.theme.bg, 0.3); border.color: root.theme.line }
+        contentItem: VisualFilters {
+            id: filtersPanel
+            theme: root.theme
+            filters: root.filters ?? ({})
+            mediaType: root.effective.type
+            orientation: root.autoOrientation
+            onChanged: (key, value) => root.filterChanged(key, value)
+        }
     }
     VisualGallery {
         id: view
@@ -91,12 +107,18 @@ ColumnLayout {
         Label {
             anchors.centerIn: parent
             width: Math.max(0, parent.width - 16)
+            padding: 12
             wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignHCenter
-            color: root.theme.muted
+            color: root.theme.secondaryText
             visible: !view.count && !root.library?.busy
             text: root.library?.status ? qsTrId("visual." + root.library.status).arg(qsTrId("visual." + root.provider))
                                       : qsTrId("visual.empty")
+            background: Rectangle {
+                radius: 8
+                color: root.library?.status ? Qt.alpha(root.theme.error, 0.1) : Qt.alpha(root.theme.bg, 0.4)
+                border.color: root.library?.status ? Qt.alpha(root.theme.error, 0.35) : root.theme.line
+            }
         }
     }
     Label {

@@ -16,7 +16,7 @@ ColumnLayout {
     readonly property var timing: ({timed: withTiming, flac: lossless.checked,
         startEarlierMs: early.value, endLaterMs: late.value, keepVisible: hold.checked})
     visible: recording.flac === true || (allowTiming && recording.timed === true)
-    spacing: 6
+    spacing: 8
 
     component NumberField: AppSpinBox {
         required property string caption
@@ -26,14 +26,14 @@ ColumnLayout {
         editable: true
         Accessible.name: caption
     }
-    CheckBox {
+    AppCheckBox {
         id: lossless
         visible: options.recording.flac === true
         enabled: options.recording.m4a === true
         onEnabledChanged: checked = !enabled
         text: qsTrId("recitations.lossless")
     }
-    CheckBox {
+    AppCheckBox {
         id: timed
         objectName: "includeRecitationSubtitles"
         visible: options.allowTiming && options.recording.timed === true
@@ -62,6 +62,7 @@ ColumnLayout {
         visible: options.withTiming
         text: qsTrId("segmentation.boundaries")
         checkable: true
+        flat: !checked
         id: boundaries
     }
     GridLayout {
@@ -72,6 +73,6 @@ ColumnLayout {
         Label { text: qsTrId("segmentation.later"); color: options.theme.secondaryText }
         NumberField { id: early; caption: qsTrId("segmentation.earlier"); to: 1000; value: 100; stepSize: 10 }
         NumberField { id: late; caption: qsTrId("segmentation.later"); to: 1000; value: 200; stepSize: 10 }
-        CheckBox { id: hold; Layout.columnSpan: 2; text: qsTrId("segmentation.hold") }
+        AppCheckBox { id: hold; Layout.columnSpan: 2; text: qsTrId("segmentation.hold") }
     }
 }

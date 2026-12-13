@@ -105,7 +105,7 @@ FocusScope {
             spacing: 4
             model: panel.clips
             currentIndex: panel.selectedIndex
-            ScrollBar.vertical: ScrollBar {}
+            ScrollBar.vertical: AppScrollBar {}
             delegate: SubtitleReviewRow {
                 reviewPanel: panel
                 width: ListView.view.width

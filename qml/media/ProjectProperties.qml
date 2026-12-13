@@ -1,9 +1,10 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import "../components"
 import QtQuick.Controls
 import "../editor"
 
-Dialog {
+AppDialog {
     id: dialog
     required property var store
     required property var theme
@@ -14,7 +15,8 @@ Dialog {
     width: Math.min(400, (parent?.width ?? 420) - 20)
     height: Math.min(410, (parent?.height ?? 430) - 20)
     standardButtons: Dialog.Close
-    background: Rectangle { color: dialog.theme.panel; radius: 12; border.color: dialog.theme.line }
+    padding: 16
+    background: Rectangle { color: dialog.theme.panel; radius: dialog.theme.panelRadius; border.color: dialog.theme.line }
     contentItem: ProjectInspector {
         theme: dialog.theme
         store: dialog.store

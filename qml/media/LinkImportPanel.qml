@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "../app"
 import "../components"
 
 ColumnLayout {
@@ -34,29 +33,40 @@ ColumnLayout {
 
         ColumnLayout {
             width: Math.min(scroll.availableWidth, 620)
-            spacing: 8
+            spacing: 12
 
             Label {
                 text: qsTrId("media.link.url")
                 color: root.theme.text
                 font.weight: Font.DemiBold
             }
-            TextField {
+            AppTextField {
                 id: address
                 objectName: "linkAddress"
                 Layout.fillWidth: true
+                rightPadding: root.symbolFont ? 36 : 12
                 placeholderText: qsTrId("media.link.example")
                 Accessible.name: qsTrId("media.link.url")
                 Accessible.description: sources.text
                 inputMethodHints: Qt.ImhUrlCharactersOnly
                 selectByMouse: true
                 enabled: !root.busy
+                Label {
+                    anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                    visible: !!root.symbolFont
+                    text: "link"
+                    font.family: root.symbolFont
+                    font.pixelSize: 18
+                    color: root.theme.muted
+                    Accessible.ignored: true
+                }
             }
             Label {
                 id: sources
                 Layout.fillWidth: true
                 text: qsTrId("media.link.sources")
-                color: root.theme.secondaryText
+                color: root.theme.muted
+                font.pixelSize: 12
                 wrapMode: Text.Wrap
             }
             GridLayout {
@@ -70,7 +80,7 @@ ColumnLayout {
                     Layout.preferredWidth: 3
                     spacing: 4
                     Label { text: qsTrId("media.link.format"); color: root.theme.text; font.weight: Font.Medium }
-                    ProjectComboBox {
+                    AppComboBox {
                         id: mode
                         objectName: "linkFormat"
                         Layout.fillWidth: true
@@ -85,7 +95,7 @@ ColumnLayout {
                     Layout.preferredWidth: 2
                     spacing: 4
                     Label { text: qsTrId("media.link.quality"); color: root.theme.text; font.weight: Font.Medium }
-                    ProjectComboBox {
+                    AppComboBox {
                         id: quality
                         objectName: "linkQuality"
                         Layout.fillWidth: true
@@ -121,7 +131,7 @@ ColumnLayout {
             RowLayout {
                 visible: root.busy && root.ownRequest
                 Layout.fillWidth: true
-                ProgressBar {
+                AppProgressBar {
                     Layout.fillWidth: true
                     indeterminate: (root.downloader?.progress ?? -1) < 0
                     value: root.downloader?.progress ?? 0

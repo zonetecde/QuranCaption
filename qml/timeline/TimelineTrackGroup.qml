@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "../components"
 import QtQuick.Controls
 import "gestures"
 
@@ -26,7 +27,7 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
     contentWidth: width
     contentHeight: Math.max(committedHeight, visualLanes[visualLanes.length - 1]?.bottom ?? 0) + dropPadding
-    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+    ScrollBar.vertical: AppScrollBar { policy: ScrollBar.AsNeeded }
     TimelineZoomWheel {
         timeline: group.timeline
     }

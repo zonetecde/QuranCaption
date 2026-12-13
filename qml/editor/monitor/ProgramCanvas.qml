@@ -20,16 +20,14 @@ Rectangle {
     Rectangle {
         objectName: "programCanvas"
         anchors.centerIn: parent
-        width: Math.max(0, Math.min(monitorArea.width - (monitorArea.smallPreview ? 8 : 24),
-            (monitorArea.height - (monitorArea.smallPreview ? 6 : 20)) * monitorArea.canvasRatio))
+        width: Math.max(0, Math.min(monitorArea.width - (monitorArea.smallPreview ? 8 : 0),
+            (monitorArea.height - (monitorArea.smallPreview ? 6 : 0)) * monitorArea.canvasRatio))
         height: width / monitorArea.canvasRatio
         color: monitorArea.canvasBackground
-        border.color: monitorArea.theme.line
 
         VideoOutput {
             objectName: "programVideo"
             anchors.fill: parent
-            anchors.margins: 1
             fillMode: VideoOutput.PreserveAspectFit
             Component.onCompleted: monitorArea.preview.setVideoSink(videoSink)
         }
@@ -37,7 +35,6 @@ Rectangle {
         Image {
             objectName: "programSubtitle"
             anchors.fill: parent
-            anchors.margins: 1
             source: monitorArea.preview.subtitleSource || ""
             sourceSize: monitorArea.canvasResolution
             cache: false

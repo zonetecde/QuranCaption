@@ -21,7 +21,7 @@ AppItemDelegate {
     text: modelData.name
     Accessible.description: metadata.text
     highlighted: modelData.id === bin.selectedAsset?.id
-    height: 58
+    height: 52
     padding: 6
     onClicked: bin.selectedAssetId = modelData.id
     onDoubleClicked: bin.insertAtPlayhead(modelData.id)
@@ -33,10 +33,11 @@ AppItemDelegate {
     }
     background: Rectangle {
         radius: 6
-        color: assetRow.highlighted ? Qt.tint(assetRow.theme.surface, Qt.alpha(assetRow.theme.accent, 0.13))
-            : assetRow.hovered ? assetRow.theme.surface : "transparent"
-        border.width: assetRow.visualFocus ? 2 : 1
-        border.color: assetRow.visualFocus ? assetRow.theme.accent : assetRow.highlighted ? assetRow.theme.line : "transparent"
+        color: assetRow.highlighted ? Qt.tint(assetRow.theme.panel, Qt.alpha(assetRow.theme.accent, 0.1))
+            : assetRow.hovered ? Qt.darker(assetRow.theme.panel, 1.1) : assetRow.theme.panel
+        border.width: assetRow.visualFocus || assetRow.highlighted ? 2 : 1
+        border.color: assetRow.visualFocus || assetRow.highlighted ? assetRow.theme.accent
+            : assetRow.hovered ? Qt.alpha(assetRow.theme.accent, 0.5) : assetRow.theme.line
     }
     contentItem: RowLayout {
         spacing: 8
@@ -81,7 +82,7 @@ AppItemDelegate {
                 objectName: "mediaAssetName"
                 text: assetRow.text
                 elide: Text.ElideMiddle
-                font.weight: Font.DemiBold
+                font.weight: Font.Medium
                 color: assetRow.theme.text
             }
             Label {
@@ -90,8 +91,8 @@ AppItemDelegate {
                 text: assetRow.modelData.stillImage ? qsTrId("media.source.image")
                     : (assetRow.video ? qsTrId("editor.timeline.video") : qsTrId("editor.timeline.audio"))
                         + " · " + assetRow.bin.timeLabel(assetRow.durationUs, false)
-                font.pixelSize: 12
-                color: assetRow.theme.secondaryText
+                font.pixelSize: 11
+                color: assetRow.theme.muted
                 elide: Text.ElideRight
             }
         }

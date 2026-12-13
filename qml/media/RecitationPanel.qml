@@ -79,7 +79,7 @@ ColumnLayout {
         clip: true
         ColumnLayout {
             width: scroller.availableWidth
-            spacing: 8
+            spacing: 12
             RecitationPickers {
                 Layout.fillWidth: true
                 theme: panel.theme
@@ -100,13 +100,13 @@ ColumnLayout {
                 theme: panel.theme
                 verseCount: panel.verseCount
             }
-            ProgressBar { Layout.fillWidth: true; indeterminate: true; visible: panel.library?.busy ?? false }
+            AppProgressBar { Layout.fillWidth: true; indeterminate: true; visible: panel.library?.busy ?? false }
             Label {
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
                 visible: text.length > 0
                 text: panel.library?.error || (panel.slug && !panel.reciter && !panel.library?.busy ? qsTrId("recitations.changed") : "")
-                color: panel.theme.secondaryText
+                color: panel.library?.error ? panel.theme.error : panel.theme.secondaryText
             }
             AppButton {
                 visible: !!panel.library?.error
@@ -142,8 +142,15 @@ ColumnLayout {
                 visible: panel.provider === "QUA"
                 Layout.fillWidth: true
                 wrapMode: Text.Wrap
-                color: panel.theme.muted
+                padding: 8
+                color: panel.theme.secondaryText
+                font.pixelSize: 11
                 text: qsTrId("recitations.credit")
+                background: Rectangle {
+                    radius: 8
+                    color: Qt.alpha(panel.theme.accent, 0.05)
+                    border.color: Qt.alpha(panel.theme.accent, 0.2)
+                }
             }
         }
     }

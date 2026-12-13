@@ -12,6 +12,7 @@ Rectangle {
     required property bool compact
     required property real scrollX
     required property real viewportWidth
+    required property real viewportHeight
     required property int gutterWidth
     required property real pixelsPerSecond
     required property var markers
@@ -31,8 +32,13 @@ Rectangle {
 
     signal markerActivated(real timeUs)
 
-    height: compact ? 28 : 26
-    color: theme.surface
+    height: compact ? 28 : 20
+    color: Qt.tint(theme.panel, Qt.alpha(theme.bg, 0.18))
+    gradient: Gradient {
+        orientation: Gradient.Horizontal
+        GradientStop { position: 0; color: ruler.color }
+        GradientStop { position: 1; color: ruler.theme.surface }
+    }
 
     component RulerMarker: Item {
         id: marker
@@ -95,18 +101,27 @@ Rectangle {
             readonly property bool major: tickIndex % ruler.subdivisions === 0
             x: Math.round(ruler.gutterWidth + tickIndex * ruler.tickSpacing)
             y: ruler.height - height
-            width: 1
-            height: major ? 9 : 4
-            color: major ? ruler.theme.muted : Qt.lighter(ruler.theme.line, 1.25)
+            width: major ? 2 : 1
+            height: major ? 12 : 8
+            color: Qt.alpha(ruler.theme.secondaryText, major ? 0.24 : 0.12)
+
+            Rectangle {
+                y: tick.height
+                width: 1
+                height: Math.max(0, ruler.viewportHeight - ruler.height)
+                color: tick.color
+                opacity: tick.major ? 0.8 : 0.5
+            }
 
             Label {
-                x: 4
+                x: tick.tickIndex === 0 ? 4 : -width / 2
                 y: 1 - tick.y
                 visible: tick.major
                 text: visible ? ruler.formatTime(tick.tickIndex / ruler.subdivisions * ruler.majorSeconds * 1000000, false) : ""
                 color: ruler.theme.secondaryText
-                font.family: "monospace"
+                font.family: ruler.theme.monoFamily
                 font.pixelSize: 11
+                font.weight: Font.DemiBold
             }
         }
     }
@@ -134,5 +149,6 @@ Rectangle {
         width: ruler.gutterWidth
         height: ruler.height
         color: ruler.color
+        border.color: ruler.theme.line
     }
 }

@@ -16,9 +16,13 @@ ApplicationWindow {
     readonly property bool compact: width < 800
     readonly property bool mobile: Qt.platform.os === "android" || Qt.platform.os === "ios"
     readonly property bool customTitleBar: Qt.platform.os === "windows"
-    readonly property int titleBarHeight: mobile ? 48 : 34
+    readonly property int titleBarHeight: mobile ? 48 : 40
     readonly property bool projectOpen: Boolean(store.currentProject.id)
     readonly property AppTheme theme: AppTheme { }
+    // Live preview reads the same font files that the release embeds as resources.
+    readonly property url uiAssets: Qt.resolvedUrl(".").toString().startsWith("file:")
+        ? Qt.resolvedUrl("../assets/ui/") : "qrc:/QuranCaption/assets/ui/"
+    readonly property string filledIcons: filledFont.status === FontLoader.Ready ? filledFont.name : chrome.symbolFont
     readonly property bool subtitleInputActive: editorHost.subtitleInputActive
     readonly property var workflows: [
         { label: qsTrId("project.workflow.recitation"), value: "recitation" },
@@ -30,12 +34,12 @@ ApplicationWindow {
         { label: qsTrId("project.format.square"), value: "square" }
     ]
     readonly property var statuses: [
-        { label: qsTrId("project.status.none"), value: "notSet" },
-        { label: qsTrId("project.status.toCaption"), value: "toCaption" },
-        { label: qsTrId("project.status.toTranslate"), value: "toTranslate" },
-        { label: qsTrId("project.status.toReview"), value: "toReview" },
-        { label: qsTrId("project.status.toExport"), value: "toExport" },
-        { label: qsTrId("project.status.exported"), value: "exported" }
+        { label: qsTrId("project.status.none"), value: "notSet", color: "#ffffff" },
+        { label: qsTrId("project.status.toCaption"), value: "toCaption", color: "#ffea00" },
+        { label: qsTrId("project.status.toTranslate"), value: "toTranslate", color: "#c97b14" },
+        { label: qsTrId("project.status.toReview"), value: "toReview", color: "#00b3ff" },
+        { label: qsTrId("project.status.toExport"), value: "toExport", color: "#e600ff" },
+        { label: qsTrId("project.status.exported"), value: "exported", color: "#11ff00" }
     ]
 
     width: 1440
@@ -48,22 +52,27 @@ ApplicationWindow {
     visible: true
     title: projectOpen ? qsTrId("app.projectWindowTitle").arg(store.currentProject.title) : qsTrId("app.name")
     color: theme.bg
+    font.family: uiFont.status === FontLoader.Ready ? uiFont.name : Qt.application.font.family
+    font.pixelSize: 14
     palette.window: theme.panel
     palette.base: theme.bg
     palette.alternateBase: theme.surface
     palette.windowText: theme.text
     palette.text: theme.text
     palette.button: theme.surface
-    palette.buttonText: theme.text
+    palette.buttonText: theme.secondaryText
     palette.brightText: theme.text
     palette.highlight: theme.accent
     palette.highlightedText: theme.accentText
     palette.light: theme.elevated
     palette.mid: theme.line
-    palette.midlight: theme.elevated
+    palette.midlight: theme.muted
     palette.dark: theme.line
     palette.shadow: theme.shadow
-    palette.placeholderText: theme.muted
+    palette.placeholderText: theme.placeholder
+    palette.link: theme.accent
+    palette.toolTipBase: theme.panel
+    palette.toolTipText: theme.text
     Component.onCompleted: {
         if (customTitleBar)
             Qt.styleHints.colorScheme = Qt.ColorScheme.Dark
@@ -73,6 +82,10 @@ ApplicationWindow {
         id: materialSymbols
         source: "qrc:/QuranCaption/assets/MaterialSymbolsOutlined-Regular.ttf"
     }
+    FontLoader { id: uiFont; source: window.uiAssets + "Inter.ttf" }
+    FontLoader { id: filledFont; source: window.uiAssets + "material-icons.ttf" }
+    FontLoader { id: outlinedFont; source: window.uiAssets + "material-icons-outlined.otf" }
+    FontLoader { source: window.uiAssets + "IBMPlexMono-Regular.ttf" }
 
     ApplicationErrorToast {
         id: errorToast
@@ -101,7 +114,8 @@ ApplicationWindow {
     menuBar: WindowChrome {
         id: chrome
         host: window
-        symbolFont: materialSymbols.status === FontLoader.Ready ? materialSymbols.name : ""
+        symbolFont: outlinedFont.status === FontLoader.Ready ? outlinedFont.name
+            : materialSymbols.status === FontLoader.Ready ? materialSymbols.name : ""
         creationVisible: creation.visible
         onNewProjectRequested: window.beginProject()
     }

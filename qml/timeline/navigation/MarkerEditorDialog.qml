@@ -5,7 +5,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../../components"
 
-Dialog {
+AppDialog {
     id: editor
 
     required property var store
@@ -77,9 +77,9 @@ Dialog {
         Label {
             text: editor.formatTime(editor.timeUs, true)
             color: editor.theme.muted
-            font.family: "monospace"
+            font.family: editor.theme.monoFamily
         }
-        TextField {
+        AppTextField {
             id: nameField
             objectName: "timelineMarkerName"
             Layout.fillWidth: true
@@ -107,6 +107,7 @@ Dialog {
             AppButton {
                 id: saveButton
                 objectName: "timelineMarkerSave"
+                highlighted: true
                 text: qsTrId("editor.timeline.saveMarker")
                 enabled: nameField.text.trim().length > 0
                 onClicked: editor.save()

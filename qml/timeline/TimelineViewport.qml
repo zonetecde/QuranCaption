@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "../components"
 import QtQuick.Controls
 import QtQuick.Layouts
 import "TimelineGeometry.js" as TimelineGeometry
@@ -45,7 +46,7 @@ Flickable {
     signal renameStarted(TimelineTrackHeader header)
     signal focusRequested()
     objectName: "timelineScroll"
-    readonly property int gutterWidth: phonePortrait ? 48 : compact ? 118 : 184
+    readonly property int gutterWidth: phonePortrait ? 48 : compact ? 118 : 180
     readonly property int trackHeight: fitStarterTracks ? (compact ? 60 : 75) : (compact ? 44 : 52)
     readonly property real pixelsPerSecond: Math.max(30, (width - gutterWidth) / 20) * timeline.zoomLevel
     readonly property real durationSeconds: Math.max(20,
@@ -59,7 +60,7 @@ Flickable {
     contentHeight: height
     readonly property real viewportStartUs: timeAt(contentX + gutterWidth)
     readonly property real viewportEndUs: timeAt(contentX + width)
-    ScrollBar.horizontal: ScrollBar { id: timeScroll; policy: ScrollBar.AlwaysOn }
+    ScrollBar.horizontal: AppScrollBar { id: timeScroll; policy: ScrollBar.AlwaysOn }
     TimelinePinchHandler {
         timeline: timeline
     }
@@ -119,6 +120,7 @@ Flickable {
         compact: timeline.compact
         scrollX: timeline.contentX
         viewportWidth: timeline.width
+        viewportHeight: timeline.height - timeScroll.height
         gutterWidth: timeline.gutterWidth
         pixelsPerSecond: timeline.pixelsPerSecond
         markers: timeline.dataModel.markers
@@ -143,8 +145,22 @@ Flickable {
             + TimelineGeometry.timeToPixels(timeline.preview.positionUs, timeline.pixelsPerSecond)
         visible: positionX >= timeline.contentX + timeline.gutterWidth
         x: positionX
-        width: 1
+        width: 2
         height: timeline.height
         color: timeline.theme.playhead
+        Item {
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 14
+            height: 7
+            clip: true
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: -5
+                width: 10
+                height: 10
+                rotation: 45
+                color: timeline.theme.playhead
+            }
+        }
     }
 }

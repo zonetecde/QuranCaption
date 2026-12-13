@@ -49,6 +49,7 @@ ClipVisual {
     mediaInViewport: kind !== "subtitle" && inViewport && opacity > 0
     labelMargin: handleWidth + 2
     highlighted: selected
+    border.color: selected || (hovered && !pendingIssue) ? theme.accent : outlineColor
     wordStripSpace: wordStrip.height
     Accessible.role: Accessible.Button
     Accessible.name: assetName

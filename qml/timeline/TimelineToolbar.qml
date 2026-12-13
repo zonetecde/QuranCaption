@@ -24,7 +24,7 @@ RowLayout {
     Layout.fillWidth: true
     spacing: 0
 
-    component TimelineTool: ToolButton {
+    component TimelineTool: AppToolButton {
         Layout.minimumWidth: toolbar.phonePortrait ? 44 : 0
         Layout.preferredHeight: toolbar.phonePortrait ? 48 : implicitHeight
         topInset: toolbar.phonePortrait ? 7 : 0
@@ -58,6 +58,7 @@ RowLayout {
 
             EditorMenu.Command {
                 objectName: "addVideoTrackMenuItem"
+                symbol: "movie"
                 text: qsTrId("editor.timeline.addVideoTrack")
                 onTriggered: {
                     if (toolbar.phoneCaptions)
@@ -67,11 +68,13 @@ RowLayout {
             }
             EditorMenu.Command {
                 objectName: "addAudioTrackMenuItem"
+                symbol: "music_note"
                 text: qsTrId("editor.timeline.addAudioTrack")
                 onTriggered: toolbar.viewport.navigation.addTrack("audio")
             }
             EditorMenu.Command {
                 objectName: "addSubtitleTrackMenuItem"
+                symbol: "subtitles"
                 text: qsTrId("editor.timeline.addSubtitleTrack")
                 onTriggered: toolbar.viewport.navigation.addTrack("subtitle")
             }
@@ -79,6 +82,7 @@ RowLayout {
                 model: toolbar.phoneCaptions ? 1 : 0
                 delegate: EditorMenu.Command {
                     objectName: "toggleCaptionVideoTracks"
+                    symbol: toolbar.showCaptionVideo ? "visibility_off" : "visibility"
                     text: toolbar.showCaptionVideo ? qsTrId("editor.timeline.hideVideoLanes")
                         : qsTrId("editor.timeline.showVideoLanes")
                     onTriggered: toolbar.showCaptionVideo = !toolbar.showCaptionVideo
@@ -110,15 +114,23 @@ RowLayout {
     }
     TimelineTool {
         objectName: "timelineZoomOutButton"
-        text: "−"
+        text: toolbar.symbolFont ? "zoom_out" : "−"
+        font.family: toolbar.symbolFont || Qt.application.font.family
+        font.pixelSize: 18
         Accessible.name: qsTrId("editor.timeline.zoomOut")
+        ToolTip.visible: hovered || visualFocus
+        ToolTip.text: Accessible.name
         enabled: toolbar.viewport.zoomLevel > 0.25
         onClicked: toolbar.viewport.navigation.zoomTimeline(0.8, toolbar.viewport.navigation.zoomAnchor())
     }
     TimelineTool {
         objectName: "timelineZoomInButton"
-        text: "+"
+        text: toolbar.symbolFont ? "zoom_in" : "+"
+        font.family: toolbar.symbolFont || Qt.application.font.family
+        font.pixelSize: 18
         Accessible.name: qsTrId("editor.timeline.zoomIn")
+        ToolTip.visible: hovered || visualFocus
+        ToolTip.text: Accessible.name
         enabled: toolbar.viewport.zoomLevel < 16
         onClicked: toolbar.viewport.navigation.zoomTimeline(1.25, toolbar.viewport.navigation.zoomAnchor())
     }
@@ -127,7 +139,7 @@ RowLayout {
         font.pixelSize: toolbar.phonePortrait ? 11 : Qt.application.font.pixelSize
         text: toolbar.dataModel.timeLabel(toolbar.preview.positionUs, true)
         color: toolbar.timelineTheme.text
-        font.family: "monospace"
+        font.family: toolbar.timelineTheme.monoFamily
     }
     /** @param {boolean} fromStart Whether to mark the start of the active range at the playhead. */
     function markRange(fromStart) {

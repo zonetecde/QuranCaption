@@ -7,6 +7,10 @@ Pour reprendre une fonctionnalité de la V3, suivre son parcours complet dans le
 les cas limites et les effets sur le projet ou l’export. La V3 sert de référence
 fonctionnelle et visuelle. Adapter l’implémentation à Qt Quick et aux parcours propres à la V4.
 
+Avant toute modification d’interface (écran, panneau, dialogue, menu ou état interactif),
+consulter [DESIGN.md](DESIGN.md) et respecter ses règles. Reprendre le composant Qt partagé
+et comparer le rendu au composant V3 indiqué, sur bureau et en disposition étroite.
+
 Privilégier une fonctionnalité complète, lisible et facile à maintenir. Découper ou
 réorganiser le code quand cela clarifie une responsabilité. Vérifier le résultat depuis
 l’entrée utilisateur et avec les tests du domaine concerné.

@@ -49,7 +49,13 @@ SplitView {
     component Divider: Rectangle {
         implicitWidth: dock.dividerSize
         implicitHeight: dock.dividerSize
-        color: SplitHandle.hovered || SplitHandle.pressed ? dock.theme.accent : dock.theme.bg
+        color: dock.theme.panel
+        Rectangle {
+            anchors.centerIn: parent
+            width: parent.width > parent.height ? parent.width : 2
+            height: parent.width > parent.height ? 2 : parent.height
+            color: parent.SplitHandle.hovered || parent.SplitHandle.pressed ? dock.theme.accent : dock.theme.line
+        }
     }
 
     Item {

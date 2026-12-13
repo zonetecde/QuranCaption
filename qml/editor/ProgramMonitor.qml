@@ -20,12 +20,13 @@ EditorPanel {
     property color canvasBackground: theme.monitorCanvas
     required property string canvasSize
     property string symbolFont
+    property var timeLabel
     property bool smallPreview: false
     property bool phoneCaptions: false
     property Item previewSlot
     readonly property int seekStepSeconds: 3
     readonly property bool canSeek: preview.durationUs > 0 && typeof preview.seek === "function"
-    readonly property int transportHeight: phoneCaptions || (compact && !smallPreview) ? 48 : 32
+    readonly property int transportHeight: phoneCaptions || (compact && !smallPreview) ? 48 : smallPreview ? 32 : 40
     readonly property bool exportingFrame: frameDestination.visible
 
     signal errorRequested(string message)
@@ -115,15 +116,29 @@ EditorPanel {
             verticalAlignment: Text.AlignVCenter
         }
 
-        MonitorTransport {
+        Rectangle {
             visible: monitor.clipCount > 0
-            preview: monitor.preview
-            transportHeight: monitor.transportHeight
-            showSeekButtons: !monitor.smallPreview || monitor.width >= 240
-            canSeek: monitor.canSeek
-            seekStepSeconds: monitor.seekStepSeconds
-            phoneCaptions: monitor.phoneCaptions
-            onSeekRequested: direction => monitor.seekRelative(direction)
+            Layout.fillWidth: true
+            implicitHeight: transport.implicitHeight
+            color: monitor.theme.bg
+            topLeftRadius: 12
+            topRightRadius: 12
+            MonitorTransport {
+                id: transport
+                anchors.fill: parent
+                anchors.leftMargin: 8
+                anchors.rightMargin: 8
+                preview: monitor.preview
+                transportHeight: monitor.transportHeight
+                showSeekButtons: !monitor.smallPreview || monitor.width >= 240
+                canSeek: monitor.canSeek
+                seekStepSeconds: monitor.seekStepSeconds
+                phoneCaptions: monitor.phoneCaptions
+                theme: monitor.theme
+                symbolFont: monitor.symbolFont
+                timeLabel: monitor.timeLabel
+                onSeekRequested: direction => monitor.seekRelative(direction)
+            }
         }
     }
 }

@@ -16,8 +16,8 @@ Rectangle {
     objectName: "pendingMediaRow"
     visible: Boolean(sourceItem?.provider)
     implicitHeight: 60
-    radius: 6
-    color: theme.surface
+    radius: 8
+    color: Qt.alpha(theme.bg, 0.5)
     border.color: theme.line
 
     RowLayout {
@@ -54,7 +54,7 @@ Rectangle {
                 font.pixelSize: 12
                 elide: Text.ElideRight
             }
-            ProgressBar {
+            AppProgressBar {
                 Layout.fillWidth: true
                 objectName: "pendingMediaProgress"
                 indeterminate: row.visible && !row.measured
@@ -62,7 +62,7 @@ Rectangle {
                 Accessible.name: qsTrId("media.source.importing")
             }
         }
-        ToolButton {
+        AppToolButton {
             visible: !row.importing
             text: row.symbolFont ? "close" : "×"
             font.family: row.symbolFont || Qt.application.font.family

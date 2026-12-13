@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "../../components"
 import QtQuick.Controls
 import QtQuick.Layouts
 
@@ -28,7 +29,9 @@ GridLayout {
     Label {
         visible: !selector.phoneCaptions
         text: qsTrId("editor.subtitle.surah")
-        color: selector.theme.muted
+        color: selector.theme.secondaryText
+        font.pixelSize: 14
+        font.weight: Font.Medium
     }
 
     SurahPicker {
@@ -50,10 +53,13 @@ GridLayout {
     Label {
         visible: !selector.phoneCaptions
         text: qsTrId("editor.subtitle.ayah")
-        color: selector.theme.muted
+        color: selector.theme.secondaryText
+        font.pixelSize: 14
+        font.weight: Font.Medium
     }
 
-    SpinBox {
+    AppSpinBox {
+        theme: selector.theme
         id: versePicker
         objectName: "quranAyah"
         Layout.preferredWidth: selector.phoneCaptions ? 124 : 120

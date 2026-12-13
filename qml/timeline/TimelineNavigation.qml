@@ -6,7 +6,7 @@ import "../components"
 import "TimelineGeometry.js" as TimelineGeometry
 import "navigation"
 
-ToolButton {
+AppToolButton {
     id: navigation
     objectName: "timelineNavigationButton"
     required property var store
@@ -95,23 +95,27 @@ ToolButton {
 
     EditorMenu {
         id: menu
+        width: Math.min((navigation.Window.width || 320) - 12, 304)
         y: navigation.height
         theme: navigation.theme
         readonly property real previousPoint: visible ? navigation.neighboringPoint(false) : -1
         readonly property real nextPoint: visible ? navigation.neighboringPoint(true) : -1
 
         EditorMenu.Command {
+            symbol: "bookmark"
             text: qsTrId("editor.timeline.markers")
             shortcutText: markerShortcut.nativeText
             onTriggered: navigation.openMarkers()
         }
         EditorMenu.Command {
+            symbol: "skip_previous"
             text: qsTrId("editor.timeline.previousPoint")
             shortcutText: previousShortcut.nativeText
             enabled: menu.previousPoint >= 0
             onTriggered: navigation.jump(false)
         }
         EditorMenu.Command {
+            symbol: "skip_next"
             text: qsTrId("editor.timeline.nextPoint")
             shortcutText: nextShortcut.nativeText
             enabled: menu.nextPoint >= 0
@@ -119,18 +123,21 @@ ToolButton {
         }
         MenuSeparator { }
         EditorMenu.Command {
+            symbol: "first_page"
             text: qsTrId("editor.timeline.markIn")
             shortcutText: inShortcut.nativeText
             enabled: navigation.durationUs > 0
             onTriggered: navigation.rangeMarkRequested(true)
         }
         EditorMenu.Command {
+            symbol: "last_page"
             text: qsTrId("editor.timeline.markOut")
             shortcutText: outShortcut.nativeText
             enabled: navigation.durationUs > 0
             onTriggered: navigation.rangeMarkRequested(false)
         }
         EditorMenu.Command {
+            symbol: "clear"
             text: qsTrId("editor.timeline.clearRange")
             shortcutText: clearRangeShortcut.nativeText
             enabled: navigation.rangeMarked

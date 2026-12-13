@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls
+import "../components"
 import "../subtitles"
 
 ColumnLayout {
@@ -55,7 +56,7 @@ ColumnLayout {
             count: layout.reviewCount
             symbolFont: layout.editor.symbolFont
         }
-        ToolButton {
+        AppButton {
             objectName: "subtitleReadingSettingsButton"
             text: qsTrId("editor.reading.settings")
             onClicked: settingsPopup.open()
@@ -65,6 +66,12 @@ ColumnLayout {
                 y: parent.height
                 width: Math.min(290, layout.width)
                 margins: 6
+                padding: 12
+                background: Rectangle {
+                    radius: 8
+                    color: layout.editor.theme.panel
+                    border.color: layout.editor.theme.line
+                }
                 focus: true
                 contentItem: SubtitleReadingSettings {
                     theme: layout.editor.theme

@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import "../components"
 import QtQuick.Controls
 
 GridView {
@@ -27,9 +28,9 @@ GridView {
     boundsBehavior: Flickable.StopAtBounds
     model: library
     cellWidth: Math.max(1, Math.floor(width / columns))
-    cellHeight: Math.min(140, cellWidth * 0.62) + 32
+    cellHeight: Math.round((cellWidth - 12) * 9 / 16) + 38
     interactive: heldCard === null
-    ScrollBar.vertical: ScrollBar {}
+    ScrollBar.vertical: AppScrollBar {}
     onPageableChanged: paging.restart()
     onLoadingChanged: {
         if (!loading && requestedAtEnd && count === countAtRequest) {
@@ -74,8 +75,8 @@ GridView {
     }
     delegate: VisualCard {
         id: card
-        width: view.cellWidth
-        height: view.cellHeight
+        width: Math.max(1, view.cellWidth - 8)
+        height: Math.max(1, view.cellHeight - 8)
         theme: view.theme
         onClicked: view.selected(sourceItem)
         onPreviewHovered: hovered => {
@@ -105,16 +106,12 @@ GridView {
                 width: view.cellWidth
                 height: view.cellHeight
                 Rectangle {
-                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 3 }
-                    height: Math.max(0, parent.height - 32)
-                    radius: 4
-                    color: view.theme.surface
-                }
-                Rectangle {
-                    x: 3; y: parent.height - 22
-                    width: parent.width * 0.64; height: 9
-                    radius: 3
-                    color: view.theme.line
+                    anchors.fill: parent
+                    anchors.rightMargin: 8
+                    anchors.bottomMargin: 8
+                    radius: 8
+                    color: Qt.alpha(view.theme.bg, 0.5)
+                    border.color: view.theme.line
                 }
             }
         }

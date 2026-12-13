@@ -78,6 +78,7 @@ Item {
         symbolFont: panels.editor.symbolFont
         smallPreview: panels.editor.subtitleWorkspace || panels.editor.translationWorkspace
         phoneCaptions: panels.presentation?.inlineCaptionPreview ?? false
+        timeLabel: panels.timeline.timeLabel
         previewSlot: phoneCaptions ? subtitleEditor.previewSlot : null
         theme: panels.editor.theme
         preview: panels.editor.preview
@@ -126,6 +127,7 @@ Item {
         parent: panels.presentation?.translationPane ?? panels
         anchors.fill: parent
         visible: panels.editor.translationWorkspace
+        quranFont: panels.editor.quranFont
         theme: panels.editor.theme
         store: panels.editor.store
         subtitle: panels.timeline.selectedSubtitle
@@ -136,6 +138,7 @@ Item {
         parent: panels.presentation?.exportPane ?? panels
         anchors.fill: parent
         visible: panels.editor.exportWorkspace
+        symbolFont: panels.editor.symbolFont
         theme: panels.editor.theme
         videoAvailable: panels.editor.videoExportAvailable
         subtitleAvailable: panels.editor.subtitleExportAvailable

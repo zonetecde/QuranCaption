@@ -27,7 +27,7 @@ Item {
             text: header.title
             color: header.theme.text
             font.weight: Font.DemiBold
-            font.pixelSize: header.theme.sectionSize
+            font.pixelSize: 18
         }
         AppButton {
             id: trigger
@@ -48,7 +48,7 @@ Item {
                     elide: Text.ElideRight
                     text: trigger.text
                     font: trigger.font
-                    color: header.theme.secondaryText
+                    color: header.theme.accent
                 }
                 Label {
                     text: header.symbolFont ? "expand_more" : "▾"

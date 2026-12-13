@@ -49,8 +49,7 @@ Column {
             objectName: "timelineLane-" + modelData.id
             opacity: visualRow < 0 ? 0 : 1
             color: trackHeader.acceptsSource ? trackHeader.hintColor
-                : selected ? Qt.tint(rows.theme.panel, Qt.rgba(rows.theme.accent.r, rows.theme.accent.g, rows.theme.accent.b, 0.18))
-                : visualRow % 2 ? rows.theme.panel : Qt.darker(rows.theme.surface, 1.12)
+                : selected ? Qt.alpha(rows.theme.accent, 0.18) : "transparent"
             border.color: selected ? rows.theme.accent : trackHeader.acceptsSource ? trackHeader.kindColor : rows.theme.line
             transform: Translate { y: lane.visualY - lane.y }
             Rectangle {

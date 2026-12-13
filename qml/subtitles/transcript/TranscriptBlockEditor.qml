@@ -30,7 +30,7 @@ RowLayout {
 
     Layout.fillWidth: true
 
-    TextArea {
+    AppTextArea {
         id: blockInput
         objectName: "transcriptText" + blockEditor.index
         Layout.fillWidth: true
@@ -41,12 +41,13 @@ RowLayout {
             : qsTrId("editor.subtitle.text")
         Accessible.name: placeholderText
         color: blockEditor.theme.text
+        padding: 8
         textFormat: TextEdit.PlainText
         wrapMode: TextEdit.Wrap
         selectByMouse: true
         background: Rectangle {
-            radius: 4
-            color: blockEditor.theme.surface
+            radius: 6
+            color: blockEditor.theme.panel
             border.color: blockInput.activeFocus || blockEditor.quotation
                 ? blockEditor.theme.accent : blockEditor.theme.line
         }

@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import "../app"
+import "../components"
 
 Row {
     id: actions
@@ -14,7 +15,8 @@ Row {
     property bool phoneCaptions: false
     spacing: phoneCaptions ? 2 : 5
 
-    component SubmitButton: Button {
+    component SubmitButton: AppButton {
+        horizontalPadding: 8
         implicitHeight: actions.phoneCaptions ? 48 : Math.max(implicitBackgroundHeight + topInset + bottomInset,
             implicitContentHeight + topPadding + bottomPadding)
         topInset: actions.phoneCaptions ? 7 : 0

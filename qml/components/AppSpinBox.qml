@@ -8,8 +8,8 @@ SpinBox {
     component Step: Rectangle {
         required property bool increment
         x: increment ? offset.width - width - 3 : 3
-        y: 3
-        width: 30; height: offset.height - 6; radius: 5
+        y: offset.topInset + 3
+        width: 30; height: offset.height - offset.topInset - offset.bottomInset - 6; radius: 5
         color: (increment ? offset.up.hovered : offset.down.hovered) ? offset.theme.elevated : offset.theme.panel
         Label { anchors.centerIn: parent; text: parent.increment ? "+" : "−"; color: offset.theme.secondaryText }
     }
@@ -45,6 +45,6 @@ SpinBox {
     background: Rectangle {
         radius: 8
         color: offset.theme.surface
-        border.color: offset.activeFocus ? Qt.tint(offset.theme.line, Qt.alpha(offset.theme.accent, 0.55)) : offset.theme.line
+        border.color: offset.activeFocus || offset.hovered ? offset.theme.accent : offset.theme.line
     }
 }

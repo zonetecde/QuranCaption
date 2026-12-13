@@ -44,9 +44,9 @@ Button {
         reserveChevron: picker.showHints
     }
     background: Rectangle {
-        color: picker.hovered ? picker.theme.elevated : picker.theme.panel
-        border.color: picker.visualFocus ? picker.theme.accent : picker.theme.line
-        radius: 5
+        color: picker.theme.surface
+        border.color: picker.visualFocus || picker.hovered || popup.visible ? picker.theme.accent : picker.theme.line
+        radius: 8
     }
     onClicked: popup.open()
     Keys.onDownPressed: popup.open()
@@ -66,12 +66,12 @@ Button {
         }
         onOpened: search.forceActiveFocus()
         background: Rectangle {
-            radius: 5
+            radius: 8
             color: picker.theme.panel
             border.color: picker.theme.line
         }
         contentItem: Item {
-            TextField {
+            AppTextField {
                 id: search
                 objectName: picker.objectName + "Search"
                 width: parent.width
@@ -80,7 +80,7 @@ Button {
                 placeholderText: picker.searchPrompt
                 Accessible.name: placeholderText
                 background: Rectangle {
-                    radius: 5
+                    radius: 8
                     color: picker.theme.panel
                     border.width: 2
                     border.color: picker.theme.accent
@@ -100,7 +100,7 @@ Button {
                 model: picker.matches
                 onModelChanged: currentIndex = count ? 0 : -1
                 highlightMoveDuration: 0
-                ScrollBar.vertical: ScrollBar { policy: size < 1 ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
+                ScrollBar.vertical: AppScrollBar { policy: size < 1 ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
                 delegate: AppItemDelegate {
                     id: row
                     theme: picker.theme

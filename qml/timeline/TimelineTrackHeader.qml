@@ -19,6 +19,7 @@ Rectangle {
     property string symbolFont
     property bool phonePortrait: false
     readonly property bool editing: nameInput.visible
+    readonly property string trackSymbol: kind === "subtitle" ? "subtitles" : kind === "audio" ? "graphic_eq" : "movie"
     readonly property color kindColor: kind === "video" ? theme.timelineVideo
         : kind === "audio" ? theme.timelineAudio : theme.timelineSubtitle
     readonly property color hintColor: Qt.tint(theme.panel, Qt.rgba(kindColor.r, kindColor.g, kindColor.b, 0.18))
@@ -31,6 +32,14 @@ Rectangle {
     signal renameStarted()
     objectName: "timelineTrack-" + trackId
     color: acceptsSource ? hintColor : selected || dropTarget ? theme.elevated : theme.panel
+    gradient: Gradient {
+        orientation: Gradient.Horizontal
+        GradientStop {
+            position: 0
+            color: header.selected || header.acceptsSource || header.dropTarget ? header.color : header.theme.surface
+        }
+        GradientStop { position: 1; color: header.color }
+    }
     border.color: selected || dropTarget ? theme.accent : draftTarget ? theme.subtitleTarget : acceptsSource ? kindColor : theme.line
     clip: true
     Accessible.role: trackId ? Accessible.Button : Accessible.StaticText
@@ -64,9 +73,22 @@ Rectangle {
         color: header.selected || header.draftTarget ? header.border.color : header.kindColor
         opacity: !header.acceptsSource && (!header.trackId || !header.outputEnabled) ? 0.36 : 1
     }
-    Column {
+    Label {
+        id: trackIcon
         anchors.left: parent.left
-        anchors.leftMargin: 10
+        anchors.leftMargin: 11
+        anchors.verticalCenter: parent.verticalCenter
+        visible: !header.phonePortrait && !header.editing && Boolean(header.symbolFont)
+        text: header.trackSymbol
+        font.family: header.symbolFont
+        font.pixelSize: 16
+        color: header.theme.secondaryText
+        opacity: header.outputEnabled ? 0.8 : 0.5
+        Accessible.ignored: true
+    }
+    Column {
+        anchors.left: trackIcon.visible ? trackIcon.right : parent.left
+        anchors.leftMargin: trackIcon.visible ? 8 : 10
         anchors.right: lockIcon.visible ? lockIcon.left : visibilityButton.visible ? visibilityButton.left : parent.right
         anchors.rightMargin: 4
         anchors.verticalCenter: parent.verticalCenter
@@ -74,12 +96,11 @@ Rectangle {
         opacity: header.outputEnabled ? 1 : 0.56
         Label {
             width: parent.width
-            text: header.phonePortrait && header.symbolFont
-                ? (header.kind === "subtitle" ? "subtitles" : header.kind === "audio" ? "graphic_eq" : "movie")
-                : header.trackName
+            text: header.phonePortrait && header.symbolFont ? header.trackSymbol : header.trackName
             font.family: header.phonePortrait && header.symbolFont ? header.symbolFont : Qt.application.font.family
-            color: header.trackId ? header.theme.text : header.theme.muted
-            font.weight: Font.DemiBold
+            color: header.trackId ? header.theme.secondaryText : header.theme.muted
+            font.pixelSize: header.phonePortrait && header.symbolFont ? 18 : 12
+            font.weight: Font.Medium
             elide: Text.ElideRight
         }
         Label {

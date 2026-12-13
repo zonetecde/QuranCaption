@@ -51,10 +51,10 @@ AppItemDelegate {
         }
     }
     background: Rectangle {
-        radius: 5
-        color: row.highlighted || row.hovered ? row.theme.elevated : row.theme.surface
-        border.width: row.visualFocus ? 2 : 0
-        border.color: row.theme.accent
+        radius: 6
+        color: Qt.tint(row.theme.panel, Qt.alpha(row.severity, row.highlighted || row.hovered ? 0.18 : 0.1))
+        border.width: row.visualFocus ? 2 : 1
+        border.color: row.visualFocus ? row.theme.accent : Qt.alpha(row.severity, row.highlighted ? 0.7 : 0.3)
         Rectangle {
             x: 2
             anchors.verticalCenter: parent.verticalCenter

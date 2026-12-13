@@ -43,12 +43,14 @@ Page {
         ColumnLayout {
             id: body
             width: scroll.availableWidth
-            spacing: 10
+            spacing: 12
             GridLayout {
                 Layout.fillWidth: true
                 visible: !panel.reviewing
                 enabled: !panel.busy
                 columns: body.width < 380 ? 1 : 2
+                columnSpacing: 12
+                rowSpacing: 8
                 AlignmentProviderChoice {
                     id: cloud
                     checked: true
@@ -77,7 +79,8 @@ Page {
             Label {
                 Layout.fillWidth: true
                 visible: !panel.reviewing
-                color: panel.theme.secondaryText
+                color: panel.theme.muted
+                font.pixelSize: 14
                 wrapMode: Text.Wrap
                 text: panel.local ? device.notice : cloud.notice
             }
@@ -91,10 +94,19 @@ Page {
                 local: panel.local
                 theme: panel.theme
             }
-            ProgressBar { Layout.fillWidth: true; indeterminate: true; visible: panel.busy }
+            AppProgressBar { Layout.fillWidth: true; indeterminate: true; visible: panel.busy }
             Label {
                 Layout.fillWidth: true
                 visible: panel.busy || panel.reviewing
+                padding: 12
+                color: panel.theme.text
+                font.pixelSize: 14
+                font.weight: Font.Medium
+                background: Rectangle {
+                    radius: 8
+                    color: panel.theme.surface
+                    border.color: panel.theme.line
+                }
                 wrapMode: Text.Wrap
                 text: !panel.reviewing ? panel.job?.message ?? ""
                     : panel.conflicts ? qsTrId("segmentation.review", panel.job.preview.length)
@@ -106,7 +118,7 @@ Page {
                 model: panel.job?.preview ?? []
                 visible: panel.reviewing
             }
-            CheckBox {
+            AppCheckBox {
                 id: replace
                 Layout.fillWidth: true
                 visible: panel.conflicts

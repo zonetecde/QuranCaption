@@ -38,6 +38,7 @@ MenuBar {
     signal newProjectRequested()
 
     objectName: "projectTitleBar"
+    implicitHeight: contentItem.implicitHeight + topPadding + bottomPadding
     spacing: 2
 
     background: Rectangle {
@@ -78,13 +79,16 @@ MenuBar {
 
         EditorMenu.Command {
             action: newProject
+            symbol: "add_circle_outline"
             shortcutText: newProjectShortcut.nativeText
         }
         EditorMenu.Command {
             action: openProjectLibrary
+            symbol: "folder_open"
             shortcutText: projectLibraryShortcut.nativeText
         }
         EditorMenu.Command {
+            symbol: "tune"
             action: Action {
                 text: qsTrId("media.source.properties")
                 enabled: titleBar.host.projectOpen && !titleBar.preferences.visible
@@ -93,6 +97,7 @@ MenuBar {
         }
         EditorMenu.Command {
             action: titleBar.preferencesAction
+            symbol: "settings"
         }
     }
 

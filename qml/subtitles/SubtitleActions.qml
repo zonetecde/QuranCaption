@@ -34,13 +34,15 @@ Flow {
     }
 
     Layout.fillWidth: true
+    Layout.alignment: Qt.AlignTop
     Layout.minimumWidth: !phoneCaptions && submitDock.columns === 3
         ? presetButton.implicitWidth + actionButton.implicitWidth + markStart.implicitWidth + 2 * spacing : 0
     Layout.row: 0
     Layout.column: 0
     spacing: phoneCaptions ? 2 : 6
 
-    component CaptionAction: Button {
+    component CaptionAction: AppButton {
+        horizontalPadding: 8
         implicitHeight: actions.phoneCaptions ? 48 : Math.max(implicitBackgroundHeight + topInset + bottomInset,
             implicitContentHeight + topPadding + bottomPadding)
         implicitWidth: actions.phoneCaptions ? Math.max(48, implicitContentWidth + leftPadding + rightPadding)

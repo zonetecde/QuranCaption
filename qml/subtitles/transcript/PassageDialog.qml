@@ -6,7 +6,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import ".."
 
-Dialog {
+AppDialog {
     id: passage
 
     required property var store
@@ -80,6 +80,7 @@ Dialog {
             }
             AppButton {
                 objectName: "transcriptApplyPassage"
+                highlighted: true
                 text: qsTrId("editor.subtitle.usePassage")
                 enabled: Boolean(passagePicker.content)
                 onClicked: passage.accept()

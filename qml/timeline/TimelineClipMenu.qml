@@ -81,6 +81,7 @@ EditorMenu {
     }
     EditorMenu.Command {
         id: linkItem
+        symbol: clipMenu.clipLinkAction === "link" ? "link" : "link_off"
         objectName: clipMenu.clipLinkAction === "link" ? "linkClipMenuItem" : "unlinkClipMenuItem"
         text: clipMenu.clipLinkAction === "link" ? qsTrId("editor.timeline.link") : qsTrId("editor.timeline.unlink")
         shortcutText: clipMenu.linkShortcutText
@@ -90,6 +91,7 @@ EditorMenu {
     EditorMenu.Command {
         readonly property bool canBind: clipMenu.visible && Boolean(clipMenu.store.canBindSubtitles?.(clipMenu.selectedClipIds))
         objectName: canBind ? "bindSubtitlesMenuItem" : "unbindAllSubtitlesMenuItem"
+        symbol: canBind ? "link" : "link_off"
         text: canBind ? qsTrId("editor.timeline.bindSubtitles") : qsTrId("editor.timeline.unbindAllSubtitles")
         enabled: canBind || (clipMenu.visible && Boolean(clipMenu.store.canUnbindSubtitles?.(clipMenu.contextClipId)))
         onTriggered: {
@@ -101,6 +103,7 @@ EditorMenu {
     }
     EditorMenu.Command {
         objectName: "splitClipMenuItem"
+        symbol: "call_split"
         text: qsTrId("editor.timeline.splitClip")
         shortcutText: clipMenu.splitShortcutText
         enabled: clipMenu.clipCanSplit
@@ -108,6 +111,7 @@ EditorMenu {
     }
     EditorMenu.Command {
         objectName: "duplicateClipMenuItem"
+        symbol: "file_copy"
         text: qsTrId("editor.timeline.duplicateClip")
         shortcutText: clipMenu.duplicateShortcutText
         enabled: clipMenu.clipCanDuplicate
@@ -115,6 +119,7 @@ EditorMenu {
     }
     EditorMenu.Command {
         id: copyItem
+        symbol: "content_copy"
         objectName: "copyClipMenuItem"
         text: qsTrId("editor.timeline.copyClip")
         shortcutText: copyShortcut.nativeText
@@ -123,6 +128,7 @@ EditorMenu {
     }
     EditorMenu.Command {
         id: cutItem
+        symbol: "content_cut"
         objectName: "cutClipMenuItem"
         text: qsTrId("editor.timeline.cutClip")
         shortcutText: cutShortcut.nativeText
@@ -131,6 +137,7 @@ EditorMenu {
     }
     EditorMenu.Command {
         id: pasteItem
+        symbol: "content_paste"
         objectName: "pasteClipMenuItem"
         text: qsTrId("editor.timeline.pasteClip")
         shortcutText: pasteShortcut.nativeText
@@ -139,6 +146,8 @@ EditorMenu {
     }
     EditorMenu.Command {
         objectName: "deleteClipMenuItem"
+        symbol: "delete"
+        destructive: true
         text: clipMenu.clipCount > 1 ? qsTrId("editor.timeline.deleteSelectedClips") : qsTrId("editor.timeline.deleteClip")
         shortcutText: clipMenu.deleteShortcutText
         enabled: clipMenu.clipSelected

@@ -35,9 +35,15 @@ qt_add_qml_module(qurancaption
     QML_FILES ${editor_qml}
     DEPENDENCIES QtMultimedia
 )
+foreach(index RANGE 1 11)
+    list(APPEND project_thumbnails "assets/ui/thumbnails/${index}.jpg")
+endforeach()
 qt_add_resources(qurancaption "ui_assets" PREFIX "/QuranCaption" FILES
     assets/quran-caption.png
+    ${project_thumbnails}
     assets/ui/Inter.ttf assets/ui/Inter-OFL.txt
+    assets/ui/IBMPlexMono-Regular.ttf assets/ui/IBMPlexMono-OFL.txt
+    assets/ui/material-icons.ttf assets/ui/material-icons-outlined.otf assets/ui/MaterialIcons-LICENSE.txt
     assets/MaterialSymbolsOutlined-Regular.ttf
     assets/material-symbols-LICENSE.txt
 )

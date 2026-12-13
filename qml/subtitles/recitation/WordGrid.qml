@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import "../../components"
 import QtQuick.Controls
 import QtQuick.Layouts
 
@@ -16,6 +17,7 @@ Flickable {
     required property int firstWord
     required property int lastWord
     property bool phoneCaptions: false
+    property bool editing: false
 
     signal wordSelected(int index)
     signal rangeSelected(int anchor, int end)
@@ -43,7 +45,16 @@ Flickable {
     contentWidth: width
     contentHeight: wordFlow.height
 
-    ScrollBar.vertical: ScrollBar {}
+    ScrollBar.vertical: AppScrollBar {}
+
+    Rectangle {
+        parent: wordsView
+        anchors.fill: parent
+        z: -1
+        radius: 8
+        color: wordsView.theme.panel
+        border.color: wordsView.editing ? wordsView.theme.subtitleStart : wordsView.theme.line
+    }
 
     Flow {
         id: wordFlow

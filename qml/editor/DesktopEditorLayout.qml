@@ -33,7 +33,7 @@ ColumnLayout {
     readonly property Item translationPane: editor.width >= 600 ? dock.leadingPane : dock.detailsPane
     readonly property alias exportPane: dock.centerPane
 
-    spacing: 6
+    spacing: 0
 
     EditorWorkspaceTabs {
         symbolFont: layout.editor.symbolFont

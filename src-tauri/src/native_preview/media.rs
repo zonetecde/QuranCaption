@@ -178,7 +178,10 @@ impl Decoder {
         let mut args = ["-v", "error", "-nostdin", "-threads", "3"]
             .map(String::from)
             .to_vec();
-        let filter = format!("fps={fps}:round=up,tpad=stop_mode=clone:stop_duration=0.25");
+        // Garder l'image dont la durée couvre la coupe. Le filtre élimine le préroulage
+        // au temps zéro, sans avancer à l'image suivante entre deux PTS.
+        let filter =
+            format!("fps={fps}:start_time=0:round=up,tpad=stop_mode=clone:stop_duration=0.25");
         if !clip.image {
             let mut time = clip.offset + (time - clip.start).max(0.);
             if clip.repeat {
@@ -187,7 +190,11 @@ impl Decoder {
                 }
                 args.extend(["-stream_loop", "-1"].map(String::from));
             }
-            args.extend(["-ss".into(), format!("{time:.8}")]);
+            args.extend([
+                "-noaccurate_seek".into(),
+                "-ss".into(),
+                format!("{time:.8}"),
+            ]);
         }
         args.extend(
             [
@@ -353,6 +360,47 @@ impl Layers {
         }
         Ok(())
     }
+}
+
+/// Une coupe au milieu de l'unique image blanche doit la garder avant l'image noire suivante.
+#[cfg(all(test, desktop))]
+#[test]
+#[ignore = "Nécessite FFmpeg et FFprobe locaux"]
+fn seek_between_fractional_frames() {
+    use crate::utils::temp_file::{unique_temp_path, TempFileGuard};
+    let file = TempFileGuard(unique_temp_path("qc-seek", "mp4").unwrap());
+    let path = file.0.to_str().unwrap();
+    let (mut encoder, _) = Pipe::reader(
+        [
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=black:s=32x32:r=30000/1001:d=0.3,drawbox=c=white:t=fill:enable='eq(n,2)'",
+            "-c:v",
+            "mpeg4",
+            path,
+        ]
+        .map(String::from)
+        .to_vec(),
+    )
+    .unwrap();
+    encoder.finish().unwrap();
+    let clip = Clip {
+        path: path.into(),
+        start: 5.,
+        end: 5.2,
+        offset: 0.05,
+        image: false,
+        repeat: false,
+        volume: 1.,
+        zoom: 1.,
+    };
+    let rate = serde_json::from_str(r#"{"fps":30000,"fpsDenominator":1001}"#).unwrap();
+    let mut decoder = Decoder::new(&clip, 0, 5.033417, 150, rate).unwrap();
+    assert!(decoder.at(150).unwrap()[0] > 230);
+    assert!(decoder.at(151).unwrap()[0] < 20);
 }
 
 /// Contrôle le décodage V4 des deux sources même sans périphérique Metal.

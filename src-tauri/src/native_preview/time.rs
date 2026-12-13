@@ -80,6 +80,10 @@ fn fractional_frames() {
         fps_denominator: 1001,
     };
     assert_eq!(rate.time_us(3_000_000), 100_100_000_000);
+    // Deux plages non contiguës, avec une dernière image visible pendant 8,091 ms.
+    let end = (2_785_750 - 768_125) + (6_833_208 - 4_805_375);
+    assert_eq!(rate.first_at_or_after(end), 122);
+    assert!(rate.time_us(121) < end && end < rate.time_us(122));
     for n in [1, 2, 3_000_001, 3_000_002] {
         let us = rate.time_us(n);
         assert_eq!(rate.frame(us - 1), n - 1);

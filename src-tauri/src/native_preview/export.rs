@@ -245,7 +245,6 @@ fn run(
     } else {
         0.
     };
-    let duration = total + extra;
     let count = out.images.as_ref().map_or_else(
         || fps.first_at_or_after(total_us + time::from_seconds(extra)),
         |v| v.len() as u64,
@@ -450,14 +449,9 @@ fn run(
         if !filters.is_empty() {
             args.extend(["-vf".into(), filters.join(",")]);
         }
-        args.extend(
-            [
-                "-t",
-                &format!("{duration:.8}"),
-                temp.0.to_str().ok_or("UTF-8")?,
-            ]
-            .map(String::from),
-        );
+        // Le flux brut contient déjà exactement les images de la plage et atrim borne le son.
+        // Un second -t arrondirait à l'image la plus proche et pourrait supprimer la dernière.
+        args.push(temp.0.to_str().ok_or("UTF-8")?.into());
         Some(platform::Pipe::writer(args)?)
     } else {
         std::fs::create_dir_all(&base).map_err(err)?;

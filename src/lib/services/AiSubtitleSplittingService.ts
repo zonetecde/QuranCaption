@@ -1,3 +1,4 @@
+import { wordTimeMs } from '$lib/core/time';
 import { nativeAi, type AiInput } from './providers/ai';
 import { request, type Provider, type RequestOptions } from './providers/request';
 
@@ -283,7 +284,7 @@ function validateSplitTimings(success: AiSubtitleSplitValidationSuccess): string
 		const word = metadata.words.find(
 			(metadataWord) => metadataWord.location === `${candidate.verseKey}:${index + 1}`
 		);
-		return word ? Math.round((metadata.timeFrom + word.end) * 1000) : null;
+		return word ? Math.round(wordTimeMs(metadata.timeFrom, word.end)) : null;
 	});
 	if (splitTimes.some((time) => time === null)) {
 		return `Segment ${candidate.segmentIndex}: a selected word timestamp is missing.`;

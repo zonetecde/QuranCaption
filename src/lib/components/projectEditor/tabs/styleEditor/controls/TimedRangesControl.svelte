@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { timelineSecondsToMs } from '$lib/core/time';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import {
@@ -21,8 +22,9 @@
 	 * @returns {number} Temps en millisecondes.
 	 */
 	function parseTimeValue(value: string): number {
-		const [hours, minutes, seconds] = value.split(':').map(Number);
-		return (hours * 3600 + minutes * 60 + seconds) * 1000;
+		const [hours, minutes, seconds = 0] = value.split(':').map(Number);
+		if (![hours, minutes, seconds].every(Number.isFinite)) return Number.NaN;
+		return timelineSecondsToMs(hours * 3600 + minutes * 60 + seconds);
 	}
 
 	/**

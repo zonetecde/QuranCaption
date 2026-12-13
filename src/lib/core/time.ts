@@ -43,6 +43,16 @@ export function durationMs(ms: number): Duration {
 	return ticks(Math.max(0, ms) * 1000) as Duration;
 }
 
+/** @param {number} seconds Durée du média. @returns {Duration} Microsecondes non négatives. */
+export function durationSeconds(seconds: number): Duration {
+	return ticks(Math.max(0, seconds) * 1_000_000) as Duration;
+}
+
+/** @param {number} ms Instant du montage. @param {number} originMs Début du segment. @returns {number} Position locale WBW en secondes. */
+export function wordOffsetSeconds(ms: number, originMs: number): number {
+	return toSeconds(relativeTo(timelineMs(ms), timelineMs(originMs)));
+}
+
 /** @param {TimelineTime} start Début. @param {TimelineTime} end Fin exclusive. @returns {Duration} Durée. */
 export function durationBetween(start: TimelineTime, end: TimelineTime): Duration {
 	return ticks(Math.max(0, end - start)) as Duration;
@@ -61,6 +71,20 @@ export function absoluteAt(origin: TimelineTime, offset: RelativeTime): Timeline
 /** @param {SourceTime} origin Début dans le média. @param {RelativeTime} offset Décalage local. @returns {SourceTime} Position de lecture. */
 export function sourceAt(origin: SourceTime, offset: RelativeTime): SourceTime {
 	return ticks(origin + offset) as SourceTime;
+}
+
+/**
+ * @param {SourceTime} time Position de la diction dans le fichier original.
+ * @param {SourceTime} first Premier échantillon retenu après rognage.
+ * @param {TimelineTime} start Début du clip dans le montage.
+ * @returns {TimelineTime} Position du son dans le montage avant bornage au clip.
+ */
+export function timelineAtSource(
+	time: SourceTime,
+	first: SourceTime,
+	start: TimelineTime
+): TimelineTime {
+	return ticks(start + (time - first)) as TimelineTime;
 }
 
 /** @param {number} seconds Repère local d'un mot. @param {RelativeTime} offset Décalage du clip. @returns {number} Secondes recalées. */

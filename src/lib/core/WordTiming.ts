@@ -1,3 +1,4 @@
+import { wordIndexInVerse } from './quran';
 import {
 	durationBetween,
 	relativeSeconds,
@@ -10,6 +11,8 @@ import {
 } from './time';
 
 type WordRange = {
+	surah: number;
+	verse: number;
 	startWordIndex: number;
 	endWordIndex: number;
 	alignmentMetadata: {
@@ -26,16 +29,6 @@ export type WordBoundarySplitCandidate = {
 /** Règles des coupes du texte aligné, temps audio exprimés en secondes. */
 export class WordTiming {
 	/**
-	 * Retourne l'index Quran 0-based porté par une location MFA.
-	 * @param {string} location Clé au format `surah:verse:word`.
-	 * @returns {number | null} Index 0-based, ou `null` si la clé est invalide.
-	 */
-	private static getWordIndexFromLocation(location: string): number | null {
-		const wordIndex = Number(location.split(':')[2]);
-		return Number.isFinite(wordIndex) && wordIndex > 0 ? wordIndex - 1 : null;
-	}
-
-	/**
 	 * Cherche la limite de mot la plus proche du curseur.
 	 * @param {WordRange} clip Clip Quran à couper.
 	 * @param {number} splitTimeMs Position actuelle du curseur.
@@ -51,7 +44,7 @@ export class WordTiming {
 		let bestCandidate: WordBoundarySplitCandidate | null = null;
 		let bestDistance = Number.POSITIVE_INFINITY;
 		for (const word of metadata.words) {
-			const wordIndex = this.getWordIndexFromLocation(word.location);
+			const wordIndex = wordIndexInVerse(word.location, clip.surah, clip.verse);
 			if (wordIndex === null) continue;
 			const candidates = [
 				{
@@ -92,7 +85,7 @@ export class WordTiming {
 		const split = relativeTo(timelineMs(splitTimeMs), timelineSeconds(metadata.timeFrom));
 		let leftEndWordIndex: number | null = null;
 		for (const word of metadata.words) {
-			const wordIndex = this.getWordIndexFromLocation(word.location);
+			const wordIndex = wordIndexInVerse(word.location, clip.surah, clip.verse);
 			if (wordIndex === null) continue;
 			const start = relativeSeconds(word.start);
 			const end = relativeSeconds(word.end);
@@ -145,7 +138,7 @@ export class WordTiming {
 		let previousEnd = 0;
 		const words = metadata.words
 			.filter((word) => {
-				const index = this.getWordIndexFromLocation(word.location);
+				const index = wordIndexInVerse(word.location, surah, verseNumber);
 				return index !== null && index >= startWordIndex && index <= endWordIndex;
 			})
 			.map((word) => {

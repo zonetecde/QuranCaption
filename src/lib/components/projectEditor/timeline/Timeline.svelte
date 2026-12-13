@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { timelineMsToSeconds, timelineSecondsToMs } from '$lib/core/time';
 	import { isTimedSubtitle } from '$lib/classes/SpeechClip.svelte';
 
 	import TimelineToolbar from './TimelineToolbar.svelte';
@@ -76,8 +77,11 @@
 	let thumbnailRangeStartMs = $state(0);
 	let thumbnailRangeEndMs = $state(0);
 	const visibleSeconds = $derived.by(() => {
-		const startSecond = Math.max(0, Math.floor(visibleRangeStartMs / 1000));
-		const endSecond = Math.min(totalDuration.toSeconds(), Math.ceil(visibleRangeEndMs / 1000));
+		const startSecond = Math.max(0, Math.floor(timelineMsToSeconds(visibleRangeStartMs)));
+		const endSecond = Math.min(
+			totalDuration.toSeconds(),
+			Math.ceil(timelineMsToSeconds(visibleRangeEndMs))
+		);
 		const count = Math.max(0, endSecond - startSecond + 1);
 		return Array.from({ length: count }, (_, index) => startSecond + index);
 	});
@@ -465,10 +469,10 @@
 							class="time-marker"
 							class:major={getTimestampInterval(timelineState().zoom) >= 10 &&
 								i % (getTimestampInterval(timelineState().zoom) * 2) === 0}
-							style="left: {position(i * 1000)}px;"
+							style="left: {position(timelineSecondsToMs(i))}px;"
 						>
 							<div class="time-label z-5">
-								{new Duration(i * 1000).getFormattedTime(true)}
+								{new Duration(timelineSecondsToMs(i)).getFormattedTime(true)}
 							</div>
 							<div class="time-tick"></div>
 						</div>
@@ -518,7 +522,7 @@
 							<div
 								class="grid-line"
 								class:major={shouldShowTimestamp(i, timelineState().zoom)}
-								style="left: {position(i * 1000)}px;"
+								style="left: {position(timelineSecondsToMs(i))}px;"
 							></div>
 						{/each}
 					</div>

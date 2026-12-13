@@ -112,3 +112,14 @@ export function validQuranAlignment(from: unknown, to: unknown, words: unknown):
 		})
 	);
 }
+
+/**
+ * @param {string} location Position du mot aligné.
+ * @param {number} surah Sourate du clip.
+ * @param {number} verse Verset du clip.
+ * @returns {number | null} Index à partir de zéro, uniquement dans le verset attendu.
+ */
+export function wordIndexInVerse(location: string, surah: number, verse: number): number | null {
+	const ref = parseVerseRef(location);
+	return ref?.surah === surah && ref.verse === verse ? ref.word - 1 : null;
+}

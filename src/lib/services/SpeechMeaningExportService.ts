@@ -1,3 +1,4 @@
+import { durationSeconds, toMs } from '$lib/core/time';
 import { requestSpeech } from './providers/speech';
 import { projectTask } from './providers/projectTask';
 import { getSpeechTrack } from '$lib/editor/speech';
@@ -67,7 +68,7 @@ export function validateMeaningExportRanges(
 			start.start < 0 ||
 			start.start < previousEnd ||
 			end.end <= start.start ||
-			end.end - start.start > maxDuration * 1000
+			end.end - start.start > toMs(durationSeconds(maxDuration))
 		)
 			throw new Error(copy.invalidResponse());
 		result.push({

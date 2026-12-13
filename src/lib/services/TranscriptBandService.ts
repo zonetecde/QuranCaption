@@ -1,3 +1,11 @@
+import {
+	wordTimeMs,
+	timelineMsToSeconds,
+	timelineSecondsToMs,
+	toSeconds,
+	durationBetween,
+	timelineMs
+} from '$lib/core/time';
 import { Quran } from '$lib/classes/Quran';
 import type { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 import type { AITranscriptionResult, TranscriptWordTiming } from '$lib/types/transcription';
@@ -165,7 +173,9 @@ async function buildAssignedTranscriptBandWords(
 		if (estimatedTiming) {
 			const text = await formatTranscriptReferencesForExport(clip.parts, 'Plain', false, false);
 			const plainWords = text.trim().split(/\s+/u).filter(Boolean);
-			const wordDuration = Math.max(0, clip.endTime - clip.startTime) / plainWords.length / 1000;
+			const wordDuration =
+				toSeconds(durationBetween(timelineMs(clip.startTime), timelineMs(clip.endTime))) /
+				plainWords.length;
 			sourceWords = plainWords.map((word, index) => ({
 				word,
 				start: index * wordDuration,
@@ -176,7 +186,7 @@ async function buildAssignedTranscriptBandWords(
 		const baseTimeS =
 			!estimatedTiming && Number.isFinite(clip.alignmentMetadata?.timeFrom)
 				? Number(clip.alignmentMetadata?.timeFrom)
-				: clip.startTime / 1000;
+				: timelineMsToSeconds(clip.startTime);
 		let sourceWordIndex = 0;
 
 		for (const [partIndex, part] of parts.entries()) {
@@ -241,8 +251,10 @@ function buildRawTranscriptBandWords(result: AITranscriptionResult): TranscriptB
 		const segmentWords = segment.words ?? [];
 		for (const [wordIndex, sourceWord] of segmentWords.entries()) {
 			const text = sourceWord.word?.trim();
-			const startMs = Math.round(Number(sourceWord.start) * 1000);
-			const endMs = Math.round(Number(sourceWord.end) * 1000);
+			if (!Number.isFinite(Number(sourceWord.start)) || !Number.isFinite(Number(sourceWord.end)))
+				continue;
+			const startMs = Math.round(timelineSecondsToMs(Number(sourceWord.start)));
+			const endMs = Math.round(timelineSecondsToMs(Number(sourceWord.end)));
 			if (!text || !Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs < startMs)
 				continue;
 
@@ -457,7 +469,7 @@ function getAbsoluteWordTimeMs(
 	boundary: 'start' | 'end'
 ): number {
 	const relativeTimeS = Number(word[boundary]);
-	return Math.round((baseTimeS + (Number.isFinite(relativeTimeS) ? relativeTimeS : 0)) * 1000);
+	return Math.round(wordTimeMs(baseTimeS, Number.isFinite(relativeTimeS) ? relativeTimeS : 0));
 }
 
 /**

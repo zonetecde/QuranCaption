@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { timelineMsToSeconds, timelineSecondsToMs } from '$lib/core/time';
 	import { globalState } from '$lib/runes/main.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
@@ -18,7 +19,7 @@
 
 	// Convert milliseconds to HH:MM:SS format for time input
 	function msToTimeValue(ms: number): string {
-		const totalSeconds = Math.floor(ms / 1000);
+		const totalSeconds = Math.floor(timelineMsToSeconds(ms));
 		const hours = Math.floor(totalSeconds / 3600);
 		const minutes = Math.floor((totalSeconds % 3600) / 60);
 		const seconds = totalSeconds % 60;
@@ -57,7 +58,7 @@
 				const timeString = (e.target as HTMLInputElement).value;
 				const [hh, mm, ss] = timeString.split(':').map(Number);
 				const totalSeconds = hh * 3600 + mm * 60 + (ss || 0);
-				applyValue(totalSeconds * 1000);
+				applyValue(timelineSecondsToMs(totalSeconds));
 			}}
 			value={msToTimeValue(value)}
 			{placeholder}

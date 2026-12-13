@@ -1,3 +1,4 @@
+import { wordTimeMs, timelineMsToSeconds } from '$lib/core/time';
 import type { SubtitleClip } from '$lib/classes/Clip.svelte';
 import type { SegmentationWordTimestamp } from '$lib/services/AutoSegmentation';
 import { getTimedOverlayRanges, type TimedOverlayRange } from './TimedOverlayRanges';
@@ -189,10 +190,11 @@ export function getExportWordByWordHighlightTimings({
 		if ((sourceClip.alignmentMetadata?.words.length ?? 0) === 0) return [];
 		if (!isWbwEnabledForClipId(sourceClip.id)) return [];
 
-		const baseTimeS = sourceClip.alignmentMetadata?.timeFrom ?? sourceClip.startTime / 1000;
+		const baseTimeS =
+			sourceClip.alignmentMetadata?.timeFrom ?? timelineMsToSeconds(sourceClip.startTime);
 		const words = sourceClip.alignmentMetadata?.words ?? [];
 		const wordStartTimings = words
-			.map((word: SegmentationWordTimestamp) => Math.round((baseTimeS + word.start) * 1000))
+			.map((word: SegmentationWordTimestamp) => Math.round(wordTimeMs(baseTimeS, word.start)))
 			.filter((timing: number) => timing >= sourceClip.startTime && timing <= sourceClip.endTime);
 
 		if (!isShowCurrentWordOnlyEnabledForClipId(sourceClip.id)) return wordStartTimings;
@@ -235,14 +237,15 @@ export function getExportWordByWordHiddenArabicTimings({
 		if (!isWbwEnabledForClipId(sourceClip.id)) return [];
 		if (!isShowCurrentWordOnlyEnabledForClipId(sourceClip.id)) return [];
 
-		const baseTimeS = sourceClip.alignmentMetadata?.timeFrom ?? sourceClip.startTime / 1000;
+		const baseTimeS =
+			sourceClip.alignmentMetadata?.timeFrom ?? timelineMsToSeconds(sourceClip.startTime);
 		const words = sourceClip.alignmentMetadata?.words ?? [];
 
 		return words
 			.slice(0, -1)
 			.map((word, index) => {
-				const timing = (baseTimeS + word.end) * 1000;
-				const nextWordStartMs = (baseTimeS + words[index + 1].start) * 1000;
+				const timing = wordTimeMs(baseTimeS, word.end);
+				const nextWordStartMs = wordTimeMs(baseTimeS, words[index + 1].start);
 				return timing <= nextWordStartMs ? timing : null;
 			})
 			.filter(

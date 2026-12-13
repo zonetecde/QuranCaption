@@ -1,3 +1,4 @@
+import { durationSeconds, toMs } from '$lib/core/time';
 import type { SubtitleClip } from '$lib/classes/Clip.svelte';
 import MinimalQuranProvider from '$lib/services/MinimalQuranProvider';
 
@@ -175,7 +176,7 @@ export function validateMeaningExportRanges(
 	let skippedCount = 0;
 	const coveredIndexes = new Set<number>();
 	const maxDurationMs = Number.isFinite(maxDurationSeconds)
-		? Math.max(0, maxDurationSeconds) * 1000
+		? toMs(durationSeconds(maxDurationSeconds))
 		: 0;
 	const response =
 		parsed && typeof parsed === 'object' && !Array.isArray(parsed)

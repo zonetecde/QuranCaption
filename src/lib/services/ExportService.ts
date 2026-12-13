@@ -1,3 +1,4 @@
+import { durationMs, toSeconds } from '$lib/core/time';
 import { isAndroid } from '$lib/platform/capabilities';
 import { SubtitleClip, VerseRange, type Project } from '$lib/classes';
 import { exists, readTextFile, remove, writeTextFile } from '@tauri-apps/plugin-fs';
@@ -175,7 +176,7 @@ export default class ExportService {
 			reflectionContext
 		);
 		exportation.startAnalytics({
-			video_duration_seconds: exportation.videoLength / 1000,
+			video_duration_seconds: toSeconds(durationMs(exportation.videoLength)),
 			video_width: videoDimensions.width,
 			video_height: videoDimensions.height,
 			fps: project.projectEditorState.export.fps,

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { timelineSecondsToMs } from '$lib/core/time';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import type { ApplyStyleControlValue, StyleControlValue } from './types';
@@ -20,8 +21,9 @@
 	 * @returns {void}
 	 */
 	function applyTimeInput(nextValue: string): void {
-		const [hours, minutes, seconds] = nextValue.split(':').map(Number);
-		onChange((hours * 3600 + minutes * 60 + seconds) * 1000);
+		const [hours, minutes, seconds = 0] = nextValue.split(':').map(Number);
+		if (![hours, minutes, seconds].every(Number.isFinite)) return;
+		onChange(timelineSecondsToMs(hours * 3600 + minutes * 60 + seconds));
 	}
 
 	/**

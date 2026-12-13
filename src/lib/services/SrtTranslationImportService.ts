@@ -1,3 +1,4 @@
+import { timelineSecondsToMs } from '$lib/core/time';
 const SRT_TIMING_LINE_REGEX =
 	/^(\d+):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d+):(\d{2}):(\d{2})[,.](\d{3})(?:\s+.*)?$/;
 const SRT_MATCH_TOLERANCE_MS = 2000;
@@ -35,7 +36,7 @@ function parseSrtTimestamp(match: RegExpExecArray, offset: number): number | nul
 
 	if (minutes >= 60 || seconds >= 60 || milliseconds >= 1000) return null;
 
-	return ((hours * 60 + minutes) * 60 + seconds) * 1000 + milliseconds;
+	return timelineSecondsToMs((hours * 60 + minutes) * 60 + seconds) + milliseconds;
 }
 
 /**

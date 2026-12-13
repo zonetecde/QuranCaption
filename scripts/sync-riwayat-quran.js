@@ -483,7 +483,7 @@ async function syncRiwayah(hafsSource, config) {
 	const dataUrl = `${REPOSITORY_URL}/${config.data}`;
 	const riwayahSource = JSON.parse((await download(dataUrl)).toString('utf8'));
 	const mapping = buildAyahMapping(hafsSource, riwayahSource, config);
-	const outputDirectory = path.resolve(`static/riwayat/${config.slug}`);
+	const outputDirectory = path.resolve(`resources/riwayat/${config.slug}`);
 	await mkdir(outputDirectory, { recursive: true });
 	await writeFile(path.join(outputDirectory, 'ayah-map.json'), JSON.stringify(mapping));
 	if (mappingsOnly) {

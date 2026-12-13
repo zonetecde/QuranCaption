@@ -2,17 +2,20 @@ use super::*;
 use rodio::{OutputStream, OutputStreamHandle, Sink, Source};
 use std::io::{BufReader, Read};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+#[cfg(not(windows))]
 use std::sync::OnceLock;
 
-/// Résout les exécutables une seule fois, y compris pour les déplacements rapides.
+/// Sur Windows, réévalue la disponibilité. Le résolveur met en cache les contrôles de fichiers.
 fn command(name: &str) -> Result<Command, String> {
-    static FFMPEG: OnceLock<Option<String>> = OnceLock::new();
-    static PROBE: OnceLock<Option<String>> = OnceLock::new();
-    let binary = if name == "ffmpeg" { &FFMPEG } else { &PROBE };
-    let path = binary
-        .get_or_init(|| crate::binaries::resolve_binary(name))
-        .as_ref()
-        .ok_or(name)?;
+    #[cfg(windows)]
+    let path = crate::binaries::resolve_binary(name).ok_or(name)?;
+    #[cfg(not(windows))]
+    let path = {
+        static FFMPEG: OnceLock<Option<String>> = OnceLock::new();
+        static PROBE: OnceLock<Option<String>> = OnceLock::new();
+        let binary = if name == "ffmpeg" { &FFMPEG } else { &PROBE };
+        binary.get_or_init(|| crate::binaries::resolve_binary(name)).as_ref().ok_or(name)?
+    };
     let mut cmd = Command::new(path);
     crate::utils::process::configure_command_no_window(&mut cmd);
     Ok(cmd)

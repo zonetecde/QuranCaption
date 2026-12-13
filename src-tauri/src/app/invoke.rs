@@ -13,6 +13,12 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         #[cfg(all(feature = "native-preview", any(windows, target_os = "macos", target_os = "android")))]
         crate::native_preview::export::render_progress,
 
+        commands::resources::resource_catalog,
+        commands::resources::resource_list,
+        commands::resources::resource_install,
+        commands::resources::resource_read,
+        commands::resources::resource_verses,
+        commands::resources::resource_remove,
         commands::ai_translation::trim::run_advanced_ai_trim_batch_streaming,
         commands::ai_translation::trim::prepare_manual_ai_prompt,
         commands::ai_translation::translate::run_ai_project_translation_batch_streaming,
@@ -126,6 +132,12 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         commands::screenshot::capture_screen_for_color_picker,
         commands::waveform::get_audio_waveform,
         commands::diagnostics::diagnose_media_binaries,
+        #[cfg(windows)]
+        crate::binaries::managed::media_dependencies_status,
+        #[cfg(windows)]
+        crate::binaries::managed::media_dependencies_check_updates,
+        #[cfg(windows)]
+        crate::binaries::managed::install_media_dependency,
         #[cfg(desktop)]
         commands::youtube::youtube_auth_status,
         #[cfg(desktop)]

@@ -1,3 +1,4 @@
+import { capabilities } from '$lib/platform/capabilities';
 import { Batch, ProjectDetail, Utilities, type BatchSource } from '$lib/classes';
 import { parseImportedSegmentationJson } from '$lib/services/autoSegmentation/parsing';
 import { exists, readTextFile } from '@tauri-apps/plugin-fs';
@@ -15,6 +16,7 @@ export type BatchCsvErrorCode =
 	| 'project-name-unsafe'
 	| 'reciter-unsafe'
 	| 'invalid-url'
+	| 'local-media-only'
 	| 'file-not-found'
 	| 'unsupported-media'
 	| 'segmentation-json-file-not-found'
@@ -210,7 +212,9 @@ export async function validateBatchRows(
 
 		const isUrl = /^https?:\/\//i.test(row.source);
 		const batchSource: BatchSource = { kind: isUrl ? 'url' : 'file', value: row.source };
-		if (row.source && isUrl) {
+		if (isUrl && !capabilities.youtubeDownload) {
+			rowErrors.push({ line: row.line, code: 'local-media-only' });
+		} else if (row.source && isUrl) {
 			try {
 				const url = new URL(row.source);
 				if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error();

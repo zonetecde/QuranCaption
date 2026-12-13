@@ -279,6 +279,7 @@ const id = {
 		errorReciterTooLong: 'nama Qari terlalu panjang.',
 		errorProjectNameUnsafe: 'nama proyek berisi karakter terlarang.',
 		errorReciterUnsafe: 'nama Qari berisi karakter terlarang.',
+		localMediaOnly: 'Di Android, gunakan file media lokal.',
 		errorInvalidUrl: 'URL HTTP(S) tidak valid.',
 		errorFileNotFound: 'file lokal tidak ditemukan.',
 		errorUnsupportedMedia: 'format file lokal tidak didukung.',
@@ -516,6 +517,66 @@ const id = {
 	},
 	settings: {
 		...baseEn.settings,
+		resources: {
+			title: 'Sumber daya Al-Qur’an',
+			synced: 'Sinkronisasi terakhir',
+			sync: 'Perbarui katalog',
+			remove: 'Hapus',
+			notes: 'Catatan kaki',
+			failure: 'Unduhan gagal. Periksa koneksi dan coba lagi di Sumber daya.',
+			confirm: 'Hapus salinan lokal? Teks dalam proyek tetap tersimpan.',
+			welcome: 'Selamat datang di Quran Caption',
+			connection:
+				'Koneksi internet diperlukan untuk pengaturan awal. Sumber daya yang terpasang tetap tersedia secara luring.',
+			offline: 'Tidak ada layanan yang dapat dijangkau. Hubungkan ke internet lalu coba lagi.',
+			hafsFallback:
+				'QPC V2 tidak tersedia. Anda dapat melanjutkan dengan Hafs dan mengunduh fon nanti.',
+			requiredTools: 'Pasang FFmpeg dan FFprobe untuk membuat atau membuka proyek.',
+			reinstallTools:
+				'FFmpeg atau FFprobe tidak dapat dijalankan. Pasang ulang Quran Caption atau pasang kedua alat, lalu coba lagi.',
+			previewFailed: 'Pratinjau terjemahan tidak dapat disiapkan.',
+			readings: 'Riwayat lain',
+			wbw: 'Kata per kata',
+			credit: 'Fon Al-Qur’an disediakan oleh Quran Foundation.',
+			attribution:
+				'Saat menerbitkan ulang, pertahankan teks asli serta cantumkan penerbit, sumber, dan versi.'
+		},
+		mediaDependencies: {
+			title: 'Alat media',
+			description:
+				'Pasang alat yang Anda perlukan. Alat tetap tersedia setelah Quran Caption diperbarui.',
+			media: 'Diperlukan untuk pratinjau, impor, pemrosesan audio, dan ekspor video.',
+			youtube: 'Opsional. Mengunduh audio dan video dari situs yang didukung.',
+			runtime: 'Opsional. Unduhan YouTube menggunakan Deno atau instalasi Node.js yang kompatibel.',
+			checking: 'Memeriksa alat media…',
+			install: 'Pasang',
+			repair: 'Perbaiki',
+			update: 'Perbarui',
+			recheck: 'Deteksi ulang',
+			checkUpdates: 'Periksa pembaruan',
+			noUpdates: 'Alat media yang terpasang sudah mutakhir.',
+			requiredForYouTube: 'Pasang alat media dan komponen YouTube untuk mengunduh dari situs ini.',
+			state: {
+				installed: 'Terpasang',
+				detected: 'Terdeteksi di perangkat ini',
+				missing: 'Belum tersedia',
+				incompatible: 'Tidak kompatibel atau rusak'
+			},
+			phase: {
+				downloading: 'Mengunduh…',
+				verifying: 'Memeriksa integritas…',
+				extracting: 'Mengekstrak…',
+				testing: 'Menguji instalasi…'
+			},
+			error: {
+				unavailable: 'Pemasangan alat media tidak tersedia di perangkat ini.',
+				busy: 'Komponen ini sedang dipasang.',
+				catalogue_changed: 'Katalog berubah. Periksa versi dan coba lagi.',
+				network: 'Unduhan tidak dapat diselesaikan. Periksa koneksi Anda dan coba lagi.',
+				verification: 'Pemeriksaan integritas gagal. Coba unduh kembali.',
+				installation: 'Komponen tidak dapat dipasang. Periksa ruang kosong dan coba lagi.'
+			}
+		},
 		quickPresets: 'Preset cepat',
 		loadsEndpointModel: 'Hanya memuat endpoint + model',
 		providerApiKeyPlaceholder: 'API key provider',

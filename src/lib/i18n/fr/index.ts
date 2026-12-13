@@ -360,6 +360,7 @@ const fr = {
 		errorReciterTooLong: 'le nom du récitateur est trop long.',
 		errorProjectNameUnsafe: 'le nom du projet contient un caractère interdit.',
 		errorReciterUnsafe: 'le récitateur contient un caractère interdit.',
+		localMediaOnly: 'Sur Android, sélectionnez un fichier local pour le média.',
 		errorInvalidUrl: 'l’URL HTTP(S) est invalide.',
 		errorFileNotFound: 'le fichier local est introuvable.',
 		errorUnsupportedMedia: 'le format du fichier local n’est pas pris en charge.',
@@ -1645,11 +1646,10 @@ const fr = {
 		undefinedStatus: 'Inconnu',
 		styledSubtitleTranslation: 'Sous-titre stylisé et traduction',
 		subtitleTranslation: 'Sous-titre et traduction',
-		qdcApiUnavailable: 'L\u2019API QDC est indisponible',
+
 		noTranslationsAvailable: 'Aucune traduction disponible',
 		chooseLanguageAndTranslation: 'Choisissez une langue et une traduction',
-		quranApi: 'API Quran',
-		quranCom: 'Quran.com',
+
 		moreCount: '+{count}\u00a0de plus',
 		translationsSelected: '{count}\u00a0traductions sélectionnées',
 		importFromTxt: 'Importer depuis TXT',
@@ -1661,7 +1661,7 @@ const fr = {
 		txtSampleLine1: '1|1|Au nom d\u2019Allah, le Tout Miséricordieux, le Très Miséricordieux.',
 		txtSampleLine2: '1|2|Louange à Allah, Seigneur de l\u2019univers.',
 		txtSampleLine3: '1|3|Le Tout Miséricordieux, le Très Miséricordieux,',
-		loadingQdcTranslations: 'Chargement des traductions QDC...',
+
 		availableCount: '{count}\u00a0disponible(s)',
 		translationPreviews: 'Aperçus des traductions',
 		previewDescription: 'Prévisualisez les premiers versets de chaque traduction',
@@ -3226,6 +3226,69 @@ const fr = {
 		groupTransitions: 'Transitions'
 	},
 	settings: {
+		resources: {
+			title: 'Ressources coraniques',
+			synced: 'Dernière synchronisation',
+			sync: 'Actualiser le catalogue',
+			remove: 'Supprimer',
+			notes: 'Notes de bas de page',
+			failure: 'Échec du téléchargement. Vérifiez la connexion et réessayez dans les ressources.',
+			confirm: 'Supprimer cette copie locale ? Vos projets conserveront leurs textes.',
+			welcome: 'Bienvenue dans Quran Caption',
+			connection:
+				'Une connexion Internet est nécessaire pour la première configuration. Les ressources installées resteront disponibles hors ligne.',
+			offline: 'Aucun service n’est accessible. Connectez-vous à Internet, puis réessayez.',
+			hafsFallback:
+				'QPC V2 est indisponible. Vous pouvez continuer avec Hafs et télécharger la police plus tard.',
+			requiredTools: 'Installez FFmpeg et FFprobe pour créer ou ouvrir un projet.',
+			reinstallTools:
+				'Impossible de lancer FFmpeg ou FFprobe. Réinstallez Quran Caption ou installez les deux outils, puis réessayez.',
+			previewFailed: 'Impossible de préparer l’aperçu de cette traduction.',
+			readings: 'Autres lectures',
+			wbw: 'Mot à mot',
+			credit: 'Polices coraniques fournies par Quran Foundation.',
+			attribution:
+				'En cas de republication, conservez le texte intact et indiquez l’éditeur, la source et la version.'
+		},
+		mediaDependencies: {
+			title: 'Outils multimédias',
+			description:
+				'Installez les outils dont vous avez besoin. Ils restent disponibles après les mises à jour de Quran Caption.',
+			media: 'Nécessaires pour l’aperçu, l’import, le traitement audio et l’export vidéo.',
+			youtube: 'Facultatif. Télécharge l’audio et la vidéo depuis les sites pris en charge.',
+			runtime:
+				'Facultatif. Les téléchargements YouTube utilisent Deno ou une version compatible de Node.js.',
+			checking: 'Détection des outils multimédias…',
+			install: 'Installer',
+			repair: 'Réparer',
+			update: 'Mettre à jour',
+			recheck: 'Relancer la détection',
+			checkUpdates: 'Rechercher des mises à jour',
+			noUpdates: 'Les outils multimédias installés sont à jour.',
+			requiredForYouTube:
+				'Installez les outils multimédias et les composants YouTube pour télécharger depuis ce site.',
+			state: {
+				installed: 'Installé',
+				detected: 'Détecté sur cet appareil',
+				missing: 'Manquant',
+				incompatible: 'Incompatible ou endommagé'
+			},
+			phase: {
+				downloading: 'Téléchargement…',
+				verifying: 'Vérification de l’intégrité…',
+				extracting: 'Extraction…',
+				testing: 'Test de l’installation…'
+			},
+			error: {
+				unavailable: 'L’installation des outils multimédias est indisponible sur cet appareil.',
+				busy: 'L’installation de ce composant est déjà en cours.',
+				catalogue_changed: 'Le catalogue a changé. Vérifiez la version et réessayez.',
+				network: 'Le téléchargement a échoué. Vérifiez votre connexion et réessayez.',
+				verification: 'La vérification de l’intégrité a échoué. Relancez le téléchargement.',
+				installation:
+					'Le composant n’a pas pu être installé. Vérifiez l’espace disque disponible et réessayez.'
+			}
+		},
 		quickPresets: 'Préréglages rapides',
 		loadsEndpointModel: "Charge l'endpoint et le modèle uniquement",
 		providerApiKeyPlaceholder: 'Clé API du fournisseur',

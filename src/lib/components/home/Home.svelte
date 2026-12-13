@@ -15,7 +15,6 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { Status } from '$lib/classes/Status';
 	import Settings from '$lib/classes/Settings.svelte';
-	import FirstLaunchLanguageModal from './modals/FirstLaunchLanguageModal.svelte';
 	import TourManager from '$lib/components/tour/TourManager';
 	import { VersionService } from '$lib/services/VersionService.svelte';
 	import { parseProjectsBackup, ProjectService } from '$lib/services/ProjectService';
@@ -535,13 +534,8 @@
 		}
 
 		if (promise) await promise;
-		if (globalState.settings && !globalState.settings.persistentUiState.hasSeenTour) {
-			if (isAndroid && !globalState.settings.persistentUiState.hasSelectedLanguage) {
-				firstLaunchLanguageModalVisible = true;
-				return;
-			}
+		if (globalState.settings && !globalState.settings.persistentUiState.hasSeenTour)
 			setTimeout(() => TourManager.start(), 600);
-		}
 	});
 
 	async function importProject() {
@@ -588,17 +582,7 @@
 
 		await ProjectService.loadUserProjectsDetails();
 	}
-	let firstLaunchLanguageModalVisible = $state(false);
 </script>
-
-{#if firstLaunchLanguageModalVisible}
-	<FirstLaunchLanguageModal
-		confirm={() => {
-			firstLaunchLanguageModalVisible = false;
-			setTimeout(() => TourManager.start(), 200);
-		}}
-	/>
-{/if}
 
 <div class="compact-scale flex min-h-full flex-col overflow-auto overflow-x-hidden">
 	<div class="my-5 lg:my-8 flex-grow px-4 xl:px-12 xl:mt-14">

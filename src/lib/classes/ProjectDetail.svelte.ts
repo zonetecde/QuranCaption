@@ -59,8 +59,8 @@ export class ProjectDetail extends SerializableBase {
 	percentageCaptioned: number;
 	status: Status;
 
-	// Format : author: percentage
-	translations: { [author: string]: number };
+	// L'identité de l'édition distingue les révisions d'un même auteur.
+	translations: Record<string, { label: string; percentage: number }>;
 
 	/**
 	 * Crée une nouvelle instance de ProjectDetail

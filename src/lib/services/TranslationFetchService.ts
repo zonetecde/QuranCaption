@@ -135,7 +135,7 @@ export async function fetchTranslationsFromOtherProjects(
 		.filter(
 			(detail) =>
 				detail.id !== targetProject.detail.id &&
-				(detail.translations[edition.author] ?? 0) > 40 &&
+				(detail.translations[edition.name]?.percentage ?? 0) > 40 &&
 				(!skipQC1Projects || detail.createdAt >= QC1_RELEASE_DATE)
 		)
 		.slice()

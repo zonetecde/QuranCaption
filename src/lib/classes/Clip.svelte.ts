@@ -618,7 +618,8 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 		}
 
 		const shouldUseQpcGlyphs =
-			mushafStyle === 'Tajweed' || fontFamily === 'QPC1' || fontFamily === 'QPC2';
+			(mushafStyle === 'Tajweed' || fontFamily === 'QPC1' || fontFamily === 'QPC2') &&
+			QPCFontProvider.ready(mushafStyle !== 'Tajweed' && fontFamily === 'QPC1' ? '1' : '2');
 
 		if (!shouldUseQpcGlyphs) {
 			const indopakWords =
@@ -705,7 +706,8 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 
 		// Les polices QPC1, QPC2 et Tajweed utilisent des glyphes. Tajweed utilise les glyphes de QPC2.
 		const shouldUseQpcGlyphs =
-			mushafStyle === 'Tajweed' || fontFamily === 'QPC1' || fontFamily === 'QPC2';
+			(mushafStyle === 'Tajweed' || fontFamily === 'QPC1' || fontFamily === 'QPC2') &&
+			QPCFontProvider.ready(mushafStyle !== 'Tajweed' && fontFamily === 'QPC1' ? '1' : '2');
 
 		if (!shouldUseQpcGlyphs) {
 			const baseText =

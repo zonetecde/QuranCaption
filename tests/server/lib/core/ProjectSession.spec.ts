@@ -38,8 +38,8 @@ it('shares media, undo, persistence and translation links with a different proje
 			direction: 'ltr',
 			source: '',
 			comments: '',
-			link: '',
-			linkmin: '',
+			title: '',
+			version: '',
 			showInTranslationsEditor: true
 		}
 	});

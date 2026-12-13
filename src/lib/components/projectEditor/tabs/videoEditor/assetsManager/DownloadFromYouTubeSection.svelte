@@ -9,6 +9,7 @@
 	import Section from '$lib/components/projectEditor/Section.svelte';
 	import { onMount } from 'svelte';
 	import LL from '$lib/i18n/i18n-svelte';
+	import ModalManager from '$lib/components/modals/ModalManager';
 	import { get } from 'svelte/store';
 
 	let url: string = $state('');
@@ -23,6 +24,7 @@
 	let downloadProgress: number = $state(0);
 	let downloadStatus: string = $state('');
 	let downloadError: string = $state('');
+	let missingDependencies = $state(false);
 	let activeDownloadRequestId: string | null = $state(null);
 
 	interface YoutubeDownloadProgressEvent {
@@ -87,6 +89,7 @@
 			return;
 		}
 
+		missingDependencies = false;
 		try {
 			if (!url.trim()) {
 				downloadError = get(LL).editor.enterValidMediaUrl();
@@ -137,8 +140,10 @@
 			downloadStatus = 'finished';
 		} catch (error) {
 			const errorMessage = error instanceof Error ? error.message : String(error);
-			downloadError =
-				errorMessage === 'invalid_download_options'
+			missingDependencies = errorMessage === 'media_dependencies_missing';
+			downloadError = missingDependencies
+				? get(LL).settings.mediaDependencies.requiredForYouTube()
+				: errorMessage === 'invalid_download_options'
 					? get(LL).editor.invalidDownloadOptions()
 					: `${get(LL).editor.downloadErrorPrefix()} ${errorMessage}`;
 			console.error(error);
@@ -351,6 +356,15 @@
 						{downloadError}
 					{/if}
 				</p>
+				{#if missingDependencies}
+					<button
+						type="button"
+						class="btn-accent px-3 py-2 text-sm"
+						onclick={() => void ModalManager.mediaDependenciesSettings()}
+					>
+						{$LL.settings.mediaDependencies.title()}
+					</button>
+				{/if}
 			</div>
 		{/if}
 

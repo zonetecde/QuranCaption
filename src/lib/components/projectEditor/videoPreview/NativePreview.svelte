@@ -287,7 +287,7 @@
 			}
 			raf = requestAnimationFrame(tick);
 		}
-		/** Recalcule la zone après recréation de la Surface Android. @returns {void} */
+		/** Recharge l'aperçu après recréation de la surface ou installation des outils. @returns {void} */
 		function surfaceChanged(): void {
 			clearTimeout(queued);
 			seeking = false;
@@ -299,6 +299,7 @@
 			update();
 		}
 		window.addEventListener('qc-surface', surfaceChanged);
+		window.addEventListener('qc-media-tools', surfaceChanged);
 		window.addEventListener('scroll', update, true);
 		window.addEventListener('resize', update);
 		const observer = new ResizeObserver(update);
@@ -310,6 +311,7 @@
 			clearTimeout(queued);
 			observer.disconnect();
 			window.removeEventListener('qc-surface', surfaceChanged);
+			window.removeEventListener('qc-media-tools', surfaceChanged);
 			window.removeEventListener('scroll', update, true);
 			window.removeEventListener('resize', update);
 			document.removeEventListener('visibilitychange', update);

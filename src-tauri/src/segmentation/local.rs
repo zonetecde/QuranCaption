@@ -219,6 +219,17 @@ fn run_local_segmentation_script(
     // Conserve les traces des plantages natifs et garantit un stderr lisible en UTF-8.
     cmd.env("PYTHONFAULTHANDLER", "1");
     cmd.env("PYTHONIOENCODING", "utf-8");
+    #[cfg(windows)]
+    if let Some(ffmpeg) = binaries::resolve_binary("ffmpeg") {
+        if let Some(directory) = std::path::Path::new(&ffmpeg).parent() {
+            let system = std::env::var_os("PATH").unwrap_or_default();
+            if let Ok(path) = std::env::join_paths(
+                std::iter::once(directory.to_owned()).chain(std::env::split_paths(&system)),
+            ) {
+                cmd.env("PATH", path);
+            }
+        }
+    }
     if let Some(dir) = word_timing_model_dir {
         cmd.env("QC_WORD_TIMING_MODEL_DIR", dir);
     }

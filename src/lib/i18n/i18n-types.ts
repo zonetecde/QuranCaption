@@ -4834,10 +4834,6 @@ type RootTranslation = {
 		 */
 		subtitleTranslation: string;
 		/**
-		 * Q​D​C​ ​A​P​I​ ​i​s​ ​u​n​a​v​a​i​l​a​b​l​e
-		 */
-		qdcApiUnavailable: string;
-		/**
 		 * N​o​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​a​v​a​i​l​a​b​l​e
 		 */
 		noTranslationsAvailable: string;
@@ -4845,14 +4841,6 @@ type RootTranslation = {
 		 * C​h​o​o​s​e​ ​a​ ​l​a​n​g​u​a​g​e​ ​a​n​d​ ​t​r​a​n​s​l​a​t​i​o​n
 		 */
 		chooseLanguageAndTranslation: string;
-		/**
-		 * Q​u​r​a​n​ ​A​P​I
-		 */
-		quranApi: string;
-		/**
-		 * Q​u​r​a​n​.​c​o​m
-		 */
-		quranCom: string;
 		/**
 		 * +​{​c​o​u​n​t​}​ ​m​o​r​e
 		 * @param {unknown} count
@@ -4899,10 +4887,6 @@ type RootTranslation = {
 		 * 1​|​3​|​T​h​e​ ​E​n​t​i​r​e​l​y​ ​M​e​r​c​i​f​u​l​,​ ​t​h​e​ ​E​s​p​e​c​i​a​l​l​y​ ​M​e​r​c​i​f​u​l
 		 */
 		txtSampleLine3: string;
-		/**
-		 * L​o​a​d​i​n​g​ ​Q​D​C​ ​t​r​a​n​s​l​a​t​i​o​n​s​.​.​.
-		 */
-		loadingQdcTranslations: string;
 		/**
 		 * {​c​o​u​n​t​}​ ​a​v​a​i​l​a​b​l​e
 		 * @param {unknown} count
@@ -10160,6 +10144,196 @@ type RootTranslation = {
 		groupTransitions: string;
 	};
 	settings: {
+		resources: {
+			/**
+			 * Q​u​r​a​n​ ​r​e​s​o​u​r​c​e​s
+			 */
+			title: string;
+			/**
+			 * L​a​s​t​ ​s​y​n​c
+			 */
+			synced: string;
+			/**
+			 * R​e​f​r​e​s​h​ ​c​a​t​a​l​o​g
+			 */
+			sync: string;
+			/**
+			 * R​e​m​o​v​e
+			 */
+			remove: string;
+			/**
+			 * F​o​o​t​n​o​t​e​s
+			 */
+			notes: string;
+			/**
+			 * D​o​w​n​l​o​a​d​ ​f​a​i​l​e​d​.​ ​C​h​e​c​k​ ​y​o​u​r​ ​c​o​n​n​e​c​t​i​o​n​ ​a​n​d​ ​r​e​t​r​y​ ​i​n​ ​R​e​s​o​u​r​c​e​s​.
+			 */
+			failure: string;
+			/**
+			 * R​e​m​o​v​e​ ​t​h​i​s​ ​l​o​c​a​l​ ​c​o​p​y​?​ ​Y​o​u​r​ ​p​r​o​j​e​c​t​s​ ​w​i​l​l​ ​k​e​e​p​ ​t​h​e​i​r​ ​t​e​x​t​s​.
+			 */
+			confirm: string;
+			/**
+			 * W​e​l​c​o​m​e​ ​t​o​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n
+			 */
+			welcome: string;
+			/**
+			 * C​o​n​n​e​c​t​ ​t​o​ ​t​h​e​ ​i​n​t​e​r​n​e​t​ ​t​o​ ​c​o​m​p​l​e​t​e​ ​t​h​e​ ​i​n​i​t​i​a​l​ ​s​e​t​u​p​.​ ​I​n​s​t​a​l​l​e​d​ ​r​e​s​o​u​r​c​e​s​ ​w​i​l​l​ ​b​e​ ​a​v​a​i​l​a​b​l​e​ ​o​f​f​l​i​n​e​.
+			 */
+			connection: string;
+			/**
+			 * N​o​ ​s​e​r​v​i​c​e​ ​c​o​u​l​d​ ​b​e​ ​r​e​a​c​h​e​d​.​ ​C​o​n​n​e​c​t​ ​t​o​ ​t​h​e​ ​i​n​t​e​r​n​e​t​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​.
+			 */
+			offline: string;
+			/**
+			 * Q​P​C​ ​V​2​ ​i​s​ ​u​n​a​v​a​i​l​a​b​l​e​.​ ​Y​o​u​ ​c​a​n​ ​c​o​n​t​i​n​u​e​ ​w​i​t​h​ ​H​a​f​s​ ​a​n​d​ ​d​o​w​n​l​o​a​d​ ​t​h​e​ ​f​o​n​t​ ​l​a​t​e​r​.
+			 */
+			hafsFallback: string;
+			/**
+			 * I​n​s​t​a​l​l​ ​F​F​m​p​e​g​ ​a​n​d​ ​F​F​p​r​o​b​e​ ​t​o​ ​c​r​e​a​t​e​ ​o​r​ ​o​p​e​n​ ​a​ ​p​r​o​j​e​c​t​.
+			 */
+			requiredTools: string;
+			/**
+			 * T​h​e​ ​b​u​n​d​l​e​d​ ​F​F​m​p​e​g​ ​o​r​ ​F​F​p​r​o​b​e​ ​c​o​u​l​d​ ​n​o​t​ ​s​t​a​r​t​.​ ​R​e​i​n​s​t​a​l​l​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​o​r​ ​i​n​s​t​a​l​l​ ​b​o​t​h​ ​t​o​o​l​s​,​ ​t​h​e​n​ ​t​r​y​ ​a​g​a​i​n​.
+			 */
+			reinstallTools: string;
+			/**
+			 * C​o​u​l​d​ ​n​o​t​ ​p​r​e​p​a​r​e​ ​t​h​e​ ​t​r​a​n​s​l​a​t​i​o​n​ ​p​r​e​v​i​e​w​.
+			 */
+			previewFailed: string;
+			/**
+			 * O​t​h​e​r​ ​r​e​a​d​i​n​g​s
+			 */
+			readings: string;
+			/**
+			 * W​o​r​d​ ​b​y​ ​w​o​r​d
+			 */
+			wbw: string;
+			/**
+			 * Q​u​r​a​n​ ​f​o​n​t​s​ ​p​r​o​v​i​d​e​d​ ​b​y​ ​Q​u​r​a​n​ ​F​o​u​n​d​a​t​i​o​n​.
+			 */
+			credit: string;
+			/**
+			 * K​e​e​p​ ​t​h​e​ ​p​u​b​l​i​s​h​e​r​,​ ​s​o​u​r​c​e​ ​a​n​d​ ​v​e​r​s​i​o​n​ ​w​i​t​h​ ​t​h​e​ ​u​n​m​o​d​i​f​i​e​d​ ​t​e​x​t​ ​w​h​e​n​ ​r​e​p​u​b​l​i​s​h​i​n​g​.
+			 */
+			attribution: string;
+		};
+		mediaDependencies: {
+			/**
+			 * M​e​d​i​a​ ​t​o​o​l​s
+			 */
+			title: string;
+			/**
+			 * I​n​s​t​a​l​l​ ​t​h​e​ ​t​o​o​l​s​ ​y​o​u​ ​n​e​e​d​.​ ​T​h​e​y​ ​s​t​a​y​ ​a​v​a​i​l​a​b​l​e​ ​w​h​e​n​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​i​s​ ​u​p​d​a​t​e​d​.
+			 */
+			description: string;
+			/**
+			 * R​e​q​u​i​r​e​d​ ​f​o​r​ ​p​r​e​v​i​e​w​,​ ​i​m​p​o​r​t​,​ ​a​u​d​i​o​ ​p​r​o​c​e​s​s​i​n​g​ ​a​n​d​ ​v​i​d​e​o​ ​e​x​p​o​r​t​.
+			 */
+			media: string;
+			/**
+			 * O​p​t​i​o​n​a​l​.​ ​D​o​w​n​l​o​a​d​s​ ​a​u​d​i​o​ ​a​n​d​ ​v​i​d​e​o​ ​f​r​o​m​ ​s​u​p​p​o​r​t​e​d​ ​s​i​t​e​s​.
+			 */
+			youtube: string;
+			/**
+			 * O​p​t​i​o​n​a​l​.​ ​Y​o​u​T​u​b​e​ ​d​o​w​n​l​o​a​d​s​ ​u​s​e​ ​D​e​n​o​ ​o​r​ ​a​ ​c​o​m​p​a​t​i​b​l​e​ ​N​o​d​e​.​j​s​ ​i​n​s​t​a​l​l​a​t​i​o​n​.
+			 */
+			runtime: string;
+			/**
+			 * C​h​e​c​k​i​n​g​ ​m​e​d​i​a​ ​t​o​o​l​s​…
+			 */
+			checking: string;
+			/**
+			 * I​n​s​t​a​l​l
+			 */
+			install: string;
+			/**
+			 * R​e​p​a​i​r
+			 */
+			repair: string;
+			/**
+			 * U​p​d​a​t​e
+			 */
+			update: string;
+			/**
+			 * D​e​t​e​c​t​ ​a​g​a​i​n
+			 */
+			recheck: string;
+			/**
+			 * C​h​e​c​k​ ​f​o​r​ ​u​p​d​a​t​e​s
+			 */
+			checkUpdates: string;
+			/**
+			 * Y​o​u​r​ ​i​n​s​t​a​l​l​e​d​ ​m​e​d​i​a​ ​t​o​o​l​s​ ​a​r​e​ ​u​p​ ​t​o​ ​d​a​t​e​.
+			 */
+			noUpdates: string;
+			/**
+			 * I​n​s​t​a​l​l​ ​t​h​e​ ​m​e​d​i​a​ ​a​n​d​ ​Y​o​u​T​u​b​e​ ​t​o​o​l​s​ ​t​o​ ​d​o​w​n​l​o​a​d​ ​f​r​o​m​ ​t​h​i​s​ ​s​i​t​e​.
+			 */
+			requiredForYouTube: string;
+			state: {
+				/**
+				 * I​n​s​t​a​l​l​e​d
+				 */
+				installed: string;
+				/**
+				 * D​e​t​e​c​t​e​d​ ​o​n​ ​t​h​i​s​ ​d​e​v​i​c​e
+				 */
+				detected: string;
+				/**
+				 * M​i​s​s​i​n​g
+				 */
+				missing: string;
+				/**
+				 * I​n​c​o​m​p​a​t​i​b​l​e​ ​o​r​ ​d​a​m​a​g​e​d
+				 */
+				incompatible: string;
+			};
+			phase: {
+				/**
+				 * D​o​w​n​l​o​a​d​i​n​g​…
+				 */
+				downloading: string;
+				/**
+				 * V​e​r​i​f​y​i​n​g​ ​i​n​t​e​g​r​i​t​y​…
+				 */
+				verifying: string;
+				/**
+				 * E​x​t​r​a​c​t​i​n​g​…
+				 */
+				extracting: string;
+				/**
+				 * T​e​s​t​i​n​g​ ​t​h​e​ ​i​n​s​t​a​l​l​a​t​i​o​n​…
+				 */
+				testing: string;
+			};
+			error: {
+				/**
+				 * M​e​d​i​a​ ​t​o​o​l​ ​i​n​s​t​a​l​l​a​t​i​o​n​ ​i​s​ ​u​n​a​v​a​i​l​a​b​l​e​ ​o​n​ ​t​h​i​s​ ​d​e​v​i​c​e​.
+				 */
+				unavailable: string;
+				/**
+				 * T​h​i​s​ ​c​o​m​p​o​n​e​n​t​ ​i​s​ ​a​l​r​e​a​d​y​ ​b​e​i​n​g​ ​i​n​s​t​a​l​l​e​d​.
+				 */
+				busy: string;
+				/**
+				 * T​h​e​ ​c​a​t​a​l​o​g​u​e​ ​c​h​a​n​g​e​d​.​ ​C​h​e​c​k​ ​t​h​e​ ​v​e​r​s​i​o​n​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​.
+				 */
+				catalogue_changed: string;
+				/**
+				 * T​h​e​ ​d​o​w​n​l​o​a​d​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​c​o​m​p​l​e​t​e​d​.​ ​C​h​e​c​k​ ​y​o​u​r​ ​c​o​n​n​e​c​t​i​o​n​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​.
+				 */
+				network: string;
+				/**
+				 * T​h​e​ ​i​n​t​e​g​r​i​t​y​ ​c​h​e​c​k​ ​f​a​i​l​e​d​.​ ​T​r​y​ ​t​h​e​ ​d​o​w​n​l​o​a​d​ ​a​g​a​i​n​.
+				 */
+				verification: string;
+				/**
+				 * T​h​e​ ​c​o​m​p​o​n​e​n​t​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​i​n​s​t​a​l​l​e​d​.​ ​C​h​e​c​k​ ​t​h​e​ ​a​v​a​i​l​a​b​l​e​ ​d​i​s​k​ ​s​p​a​c​e​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​.
+				 */
+				installation: string;
+			};
+		};
 		/**
 		 * Q​u​i​c​k​ ​p​r​e​s​e​t​s
 		 */
@@ -13137,6 +13311,10 @@ type RootTranslation = {
 		 * t​h​e​ ​r​e​c​i​t​e​r​ ​c​o​n​t​a​i​n​s​ ​a​ ​f​o​r​b​i​d​d​e​n​ ​c​h​a​r​a​c​t​e​r​.
 		 */
 		errorReciterUnsafe: string;
+		/**
+		 * O​n​ ​A​n​d​r​o​i​d​,​ ​u​s​e​ ​a​ ​l​o​c​a​l​ ​m​e​d​i​a​ ​f​i​l​e​.
+		 */
+		localMediaOnly: string;
 		/**
 		 * t​h​e​ ​H​T​T​P​(​S​)​ ​U​R​L​ ​i​s​ ​i​n​v​a​l​i​d​.
 		 */
@@ -18841,10 +19019,6 @@ export type TranslationFunctions = {
 		 */
 		subtitleTranslation: () => LocalizedString;
 		/**
-		 * QDC API is unavailable
-		 */
-		qdcApiUnavailable: () => LocalizedString;
-		/**
 		 * No translations available
 		 */
 		noTranslationsAvailable: () => LocalizedString;
@@ -18852,14 +19026,6 @@ export type TranslationFunctions = {
 		 * Choose a language and translation
 		 */
 		chooseLanguageAndTranslation: () => LocalizedString;
-		/**
-		 * Quran API
-		 */
-		quranApi: () => LocalizedString;
-		/**
-		 * Quran.com
-		 */
-		quranCom: () => LocalizedString;
 		/**
 		 * +{count} more
 		 */
@@ -18904,10 +19070,6 @@ export type TranslationFunctions = {
 		 * 1|3|The Entirely Merciful, the Especially Merciful
 		 */
 		txtSampleLine3: () => LocalizedString;
-		/**
-		 * Loading QDC translations...
-		 */
-		loadingQdcTranslations: () => LocalizedString;
 		/**
 		 * {count} available
 		 */
@@ -24103,6 +24265,196 @@ export type TranslationFunctions = {
 		groupTransitions: () => LocalizedString;
 	};
 	settings: {
+		resources: {
+			/**
+			 * Quran resources
+			 */
+			title: () => LocalizedString;
+			/**
+			 * Last sync
+			 */
+			synced: () => LocalizedString;
+			/**
+			 * Refresh catalog
+			 */
+			sync: () => LocalizedString;
+			/**
+			 * Remove
+			 */
+			remove: () => LocalizedString;
+			/**
+			 * Footnotes
+			 */
+			notes: () => LocalizedString;
+			/**
+			 * Download failed. Check your connection and retry in Resources.
+			 */
+			failure: () => LocalizedString;
+			/**
+			 * Remove this local copy? Your projects will keep their texts.
+			 */
+			confirm: () => LocalizedString;
+			/**
+			 * Welcome to Quran Caption
+			 */
+			welcome: () => LocalizedString;
+			/**
+			 * Connect to the internet to complete the initial setup. Installed resources will be available offline.
+			 */
+			connection: () => LocalizedString;
+			/**
+			 * No service could be reached. Connect to the internet and try again.
+			 */
+			offline: () => LocalizedString;
+			/**
+			 * QPC V2 is unavailable. You can continue with Hafs and download the font later.
+			 */
+			hafsFallback: () => LocalizedString;
+			/**
+			 * Install FFmpeg and FFprobe to create or open a project.
+			 */
+			requiredTools: () => LocalizedString;
+			/**
+			 * The bundled FFmpeg or FFprobe could not start. Reinstall Quran Caption or install both tools, then try again.
+			 */
+			reinstallTools: () => LocalizedString;
+			/**
+			 * Could not prepare the translation preview.
+			 */
+			previewFailed: () => LocalizedString;
+			/**
+			 * Other readings
+			 */
+			readings: () => LocalizedString;
+			/**
+			 * Word by word
+			 */
+			wbw: () => LocalizedString;
+			/**
+			 * Quran fonts provided by Quran Foundation.
+			 */
+			credit: () => LocalizedString;
+			/**
+			 * Keep the publisher, source and version with the unmodified text when republishing.
+			 */
+			attribution: () => LocalizedString;
+		};
+		mediaDependencies: {
+			/**
+			 * Media tools
+			 */
+			title: () => LocalizedString;
+			/**
+			 * Install the tools you need. They stay available when Quran Caption is updated.
+			 */
+			description: () => LocalizedString;
+			/**
+			 * Required for preview, import, audio processing and video export.
+			 */
+			media: () => LocalizedString;
+			/**
+			 * Optional. Downloads audio and video from supported sites.
+			 */
+			youtube: () => LocalizedString;
+			/**
+			 * Optional. YouTube downloads use Deno or a compatible Node.js installation.
+			 */
+			runtime: () => LocalizedString;
+			/**
+			 * Checking media tools…
+			 */
+			checking: () => LocalizedString;
+			/**
+			 * Install
+			 */
+			install: () => LocalizedString;
+			/**
+			 * Repair
+			 */
+			repair: () => LocalizedString;
+			/**
+			 * Update
+			 */
+			update: () => LocalizedString;
+			/**
+			 * Detect again
+			 */
+			recheck: () => LocalizedString;
+			/**
+			 * Check for updates
+			 */
+			checkUpdates: () => LocalizedString;
+			/**
+			 * Your installed media tools are up to date.
+			 */
+			noUpdates: () => LocalizedString;
+			/**
+			 * Install the media and YouTube tools to download from this site.
+			 */
+			requiredForYouTube: () => LocalizedString;
+			state: {
+				/**
+				 * Installed
+				 */
+				installed: () => LocalizedString;
+				/**
+				 * Detected on this device
+				 */
+				detected: () => LocalizedString;
+				/**
+				 * Missing
+				 */
+				missing: () => LocalizedString;
+				/**
+				 * Incompatible or damaged
+				 */
+				incompatible: () => LocalizedString;
+			};
+			phase: {
+				/**
+				 * Downloading…
+				 */
+				downloading: () => LocalizedString;
+				/**
+				 * Verifying integrity…
+				 */
+				verifying: () => LocalizedString;
+				/**
+				 * Extracting…
+				 */
+				extracting: () => LocalizedString;
+				/**
+				 * Testing the installation…
+				 */
+				testing: () => LocalizedString;
+			};
+			error: {
+				/**
+				 * Media tool installation is unavailable on this device.
+				 */
+				unavailable: () => LocalizedString;
+				/**
+				 * This component is already being installed.
+				 */
+				busy: () => LocalizedString;
+				/**
+				 * The catalogue changed. Check the version and try again.
+				 */
+				catalogue_changed: () => LocalizedString;
+				/**
+				 * The download could not be completed. Check your connection and try again.
+				 */
+				network: () => LocalizedString;
+				/**
+				 * The integrity check failed. Try the download again.
+				 */
+				verification: () => LocalizedString;
+				/**
+				 * The component could not be installed. Check the available disk space and try again.
+				 */
+				installation: () => LocalizedString;
+			};
+		};
 		/**
 		 * Quick presets
 		 */
@@ -27042,6 +27394,10 @@ export type TranslationFunctions = {
 		 * the reciter contains a forbidden character.
 		 */
 		errorReciterUnsafe: () => LocalizedString;
+		/**
+		 * On Android, use a local media file.
+		 */
+		localMediaOnly: () => LocalizedString;
 		/**
 		 * the HTTP(S) URL is invalid.
 		 */

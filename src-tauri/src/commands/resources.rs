@@ -1,0 +1,823 @@
+//! Stockage commun aux deux éditeurs et au moteur natif. Aucun chemin ou URL fourni par le projet.
+use futures_util::{stream, StreamExt, TryStreamExt};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::{HashMap, HashSet},
+    fs,
+    io::{Read, Write},
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, OnceLock},
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+use tauri::{ipc::Channel, Manager};
+use tempfile::NamedTempFile;
+
+pub static GENERATION: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+const RELEASE: &str = "https://github.com/zonetecde/QuranCaption/releases/download/quran-resources";
+const QC: &str = "https://api.qurancaption.com/translations";
+const PACKS: [&str; 5] = ["qpc1", "qpc2", "qpc4", "riwayat", "wbw"];
+const COUNTS: [usize; 114] = [
+    7, 286, 200, 176, 120, 165, 206, 75, 129, 109, 123, 111, 43, 52, 99, 128, 111, 110, 98, 135,
+    112, 78, 118, 64, 77, 227, 93, 88, 69, 60, 34, 30, 73, 54, 45, 83, 182, 88, 75, 85, 54, 53, 89,
+    59, 37, 35, 38, 29, 18, 45, 60, 49, 62, 55, 78, 96, 29, 22, 24, 13, 14, 11, 11, 18, 12, 12, 30,
+    52, 52, 44, 28, 28, 20, 56, 40, 31, 50, 40, 46, 42, 29, 19, 36, 25, 22, 17, 19, 26, 30, 20, 15,
+    21, 11, 8, 8, 19, 5, 8, 8, 11, 11, 8, 3, 9, 5, 4, 7, 3, 6, 3, 5, 4, 5, 6,
+];
+type Result<T> = std::result::Result<T, String>;
+
+/// Réduit les erreurs techniques en messages diagnostiquables côté journal.
+fn err(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+
+/// Répertoire privé et persistant du profil Tauri.
+fn root(app: &tauri::AppHandle) -> Result<PathBuf> {
+    let dir = app
+        .path()
+        .app_local_data_dir()
+        .map_err(err)?
+        .join("quran-resources");
+    fs::create_dir_all(&dir).map_err(err)?;
+    Ok(dir)
+}
+
+/// Sérialise uniquement les opérations concernant une même ressource.
+async fn lock(key: &str) -> tokio::sync::OwnedMutexGuard<()> {
+    type Locks = HashMap<String, Arc<tokio::sync::Mutex<()>>>;
+    static LOCKS: OnceLock<Mutex<Locks>> = OnceLock::new();
+    let mutex = LOCKS
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap()
+        .entry(key.into())
+        .or_default()
+        .clone();
+    mutex.lock_owned().await
+}
+
+/// Remplace le fichier seulement après écriture complète dans le même dossier.
+fn save(path: &Path, bytes: &[u8]) -> Result<()> {
+    let mut tmp = NamedTempFile::new_in(path.parent().ok_or("path")?).map_err(err)?;
+    tmp.write_all(bytes).map_err(err)?;
+    tmp.as_file().sync_all().map_err(err)?;
+    tmp.persist(path).map_err(err)?;
+    Ok(())
+}
+
+/// Empreinte du contenu exact reçu, y compris les notes et les fins de ligne.
+fn hash(bytes: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(bytes))
+}
+
+/// Partage la connexion HTTPS entre les pages et le téléchargement de secours.
+fn http() -> &'static reqwest::Client {
+    static HTTP: OnceLock<reqwest::Client> = OnceLock::new();
+    HTTP.get_or_init(|| {
+        reqwest::Client::builder()
+            .https_only(true)
+            .timeout(Duration::from_secs(90))
+            .connect_timeout(Duration::from_secs(12))
+            .build()
+            .unwrap()
+    })
+}
+
+/// Télécharge en HTTPS avec une limite stricte même sans longueur HTTP.
+async fn get(url: &str, max: usize, progress: impl Fn(usize)) -> Result<Vec<u8>> {
+    let mut response = http()
+        .get(url)
+        .send()
+        .await
+        .map_err(err)?
+        .error_for_status()
+        .map_err(err)?;
+    let mut bytes = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(err)? {
+        if bytes.len() + chunk.len() > max {
+            return Err("size".into());
+        }
+        bytes.extend_from_slice(&chunk);
+        progress(bytes.len());
+    }
+    Ok(bytes)
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+struct Fallback {
+    size: usize,
+    sha256: String,
+    // Deux pages de la distribution d'origine diffèrent de la version actuelle du CDN.
+    alternatives: HashMap<String, String>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Item {
+    id: String,
+    version: String,
+    size: usize,
+    #[serde(default)]
+    sha256: String,
+    #[serde(default)]
+    fonts: usize,
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    author: String,
+    #[serde(default)]
+    language: String,
+    #[serde(default)]
+    direction: String,
+    #[serde(default)]
+    source: String,
+    #[serde(default)]
+    description: String,
+    #[serde(default)]
+    file: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    fallback: Option<Fallback>,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Catalog {
+    synced: u64,
+    items: Vec<Item>,
+}
+
+/// Restreint les clés aux identifiants portables, sans séparateur de chemin.
+fn valid(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 96
+        && id
+            .bytes()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'_' || c == b'-')
+}
+
+/// Adapte les deux catalogues distants sans dédupliquer sur le nom de l'auteur.
+fn editions(provider: &str, data: Value) -> Result<Vec<Item>> {
+    let rows = data["translations"].as_array().ok_or("translations")?;
+    let enc = provider == "enc";
+    if enc && rows.is_empty() {
+        return Err("empty".into());
+    }
+    let mut seen = HashSet::new();
+    let parsed = rows.iter().map(|row| -> Result<Item> {
+        let field = |key: &str| row[key].as_str().unwrap_or_default();
+        let key = field("key");
+        let title = field("title");
+        let version = field("version");
+        let language = field("language_iso_code");
+        let direction = field("direction");
+        if !valid(key)
+            || title.trim().is_empty()
+            || version.trim().is_empty()
+            || !language
+                .bytes()
+                .all(|b| b.is_ascii_alphabetic() || b == b'-')
+            || language.trim().is_empty()
+            || !matches!(direction, "ltr" | "rtl")
+        {
+            return Err(format!("metadata: {key}"));
+        }
+        let (file, author, source, description, size) = if enc {
+            let file = field("csv_url")
+                .strip_prefix("https://quranenc.com/downloads/csv/")
+                .ok_or("CSV")?;
+            if !file.starts_with(&format!("{key}_v{version}-"))
+                || file.contains(['/', '\\', '?', '#'])
+                || !file.ends_with(".csv")
+            {
+                return Err("CSV".into());
+            }
+            (
+                file,
+                match key {
+                    "english_saheeh" => "Saheeh International · Noor International Center",
+                    "german_bubenheim" => "Frank Bubenheim & Nadim Elias",
+                    _ => title
+                        .split_once(" - ")
+                        .map_or(field("description"), |(_, name)| name),
+                },
+                format!("https://quranenc.com/en/browse/{key}"),
+                field("description"),
+                &row["csv_size"],
+            )
+        } else {
+            if field("sha256").len() != 64
+                || field("author").is_empty()
+                || !field("source").starts_with("http")
+            {
+                return Err("metadata".into());
+            }
+            (
+                "",
+                field("author"),
+                field("source").into(),
+                field("rights"),
+                &row["size"],
+            )
+        };
+        let size = size
+            .as_u64()
+            .filter(|v| *v > 0 && *v <= 32 * 1024 * 1024)
+            .ok_or("size")? as usize;
+        Ok(Item {
+            id: format!("{provider}-{key}"),
+            version: version.into(),
+            size,
+            sha256: field("sha256").into(),
+            fonts: 0,
+            title: title.into(),
+            author: author.into(),
+            language: language.into(),
+            direction: direction.into(),
+            source,
+            description: description.into(),
+            file: file.into(),
+            fallback: None,
+        })
+    });
+    let mut items = Vec::new();
+    for row in parsed {
+        match row {
+            Ok(item) if seen.insert(item.id.clone()) => items.push(item),
+            Ok(_) if !enc => return Err("duplicate".into()),
+            Err(error) if !enc => return Err(error),
+            Err(error) => log::warn!("QuranEnc: {error}"),
+            _ => {}
+        }
+    }
+    if enc && items.is_empty() {
+        return Err("empty".into());
+    }
+    Ok(items)
+}
+
+/// Vérifie le manifeste de données avant de remplacer sa dernière copie valide.
+fn packs(data: Value) -> Result<Vec<Item>> {
+    let mut items = Vec::new();
+    for id in PACKS {
+        let row = &data[id];
+        let version = row["version"]
+            .as_u64()
+            .filter(|n| *n > 0)
+            .ok_or("version")?;
+        let size = row["size"]
+            .as_u64()
+            .filter(|n| *n > 0 && *n <= 64 * 1024 * 1024)
+            .ok_or("size")?;
+        let sha = row["sha256"]
+            .as_str()
+            .filter(|s| s.len() == 64 && s.bytes().all(|c| c.is_ascii_hexdigit()))
+            .ok_or("sha256")?;
+        items.push(serde_json::from_value(json!({"id":id,"version":version.to_string(),"size":size,"sha256":sha,"fonts":row["fonts"],"fallback":row["fallback"]})).map_err(err)?);
+    }
+    Ok(items)
+}
+
+/// Lit immédiatement un catalogue local ou actualise exclusivement le fournisseur choisi.
+#[tauri::command]
+pub async fn resource_catalog(
+    app: tauri::AppHandle,
+    provider: String,
+    refresh: bool,
+) -> Result<Catalog> {
+    let url = match provider.as_str() {
+        "enc" => "https://quranenc.com/api/v1/translations/list/".to_owned(),
+        "qc" => QC.to_owned(),
+        "packs" => format!("{RELEASE}/catalog.json"),
+        _ => return Err("provider".into()),
+    };
+    let path = root(&app)?.join(format!("{provider}.json"));
+    if !refresh {
+        return if path.exists() {
+            serde_json::from_slice(&fs::read(path).map_err(err)?).map_err(err)
+        } else {
+            Ok(Catalog {
+                synced: 0,
+                items: vec![],
+            })
+        };
+    }
+    let _guard = lock(&provider).await;
+    let data = serde_json::from_slice(&get(&url, 4 * 1024 * 1024, |_| {}).await?).map_err(err)?;
+    let items = if provider == "packs" {
+        packs(data)?
+    } else {
+        editions(&provider, data)?
+    };
+    // Une liste tronquée mais syntaxiquement correcte ne doit pas écraser le dernier catalogue.
+    if provider == "enc" {
+        if let Some(old) = fs::read(&path)
+            .ok()
+            .and_then(|b| serde_json::from_slice::<Catalog>(&b).ok())
+        {
+            if items.len() * 2 < old.items.len() {
+                return Err("incomplete".into());
+            }
+        }
+    }
+    let catalog = Catalog {
+        synced: SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_err(err)?
+            .as_millis() as u64,
+        items,
+    };
+    save(&path, &serde_json::to_vec(&catalog).map_err(err)?)?;
+    Ok(catalog)
+}
+
+#[derive(Deserialize, Serialize)]
+struct Verse {
+    sura: usize,
+    aya: usize,
+    translation: String,
+    #[serde(default)]
+    footnotes: String,
+}
+
+/// Conserve le CSV original sur disque et restitue texte et notes séparément.
+fn verses(item: &Item, bytes: &[u8]) -> Result<Vec<Verse>> {
+    let rows: Vec<Verse> = if let Some(key) = item.id.strip_prefix("enc-") {
+        let mut reader = csv::ReaderBuilder::new()
+            .has_headers(false)
+            .from_reader(bytes);
+        let mut records = reader.records();
+        let header = records.next().ok_or("header")?.map_err(err)?;
+        let info = header.get(0).ok_or("info")?;
+        if !info.contains(&format!("Translation ID: {key}"))
+            || !info.contains(&format!("v{}-", item.version))
+        {
+            return Err("edition".into());
+        }
+        let fields = records.next().ok_or("fields")?.map_err(err)?;
+        if !fields
+            .iter()
+            .eq(["id", "sura", "aya", "translation", "footnotes"])
+        {
+            return Err("columns".into());
+        }
+        records
+            .map(|r| r.and_then(|r| r.deserialize(Some(&fields))).map_err(err))
+            .collect::<Result<_>>()?
+    } else {
+        #[derive(Deserialize)]
+        struct Document {
+            key: String,
+            version: String,
+            verses: Vec<Verse>,
+        }
+        let doc: Document = serde_json::from_slice(bytes).map_err(err)?;
+        if format!("qc-{}", doc.key) != item.id || doc.version != item.version {
+            return Err("edition".into());
+        }
+        doc.verses
+    };
+    let mut seen = HashSet::new();
+    if rows.len() != 6236
+        || rows.iter().any(|r| {
+            r.sura == 0
+                || r.sura > 114
+                || r.aya == 0
+                || r.aya > COUNTS[r.sura - 1]
+                || r.translation.trim().is_empty()
+                || !seen.insert((r.sura, r.aya))
+        })
+    {
+        return Err("verses".into());
+    }
+    Ok(rows)
+}
+
+/// Résout le dossier activé sans interpréter de chemins provenant du projet.
+fn active(base: &Path, id: &str) -> Result<(Item, PathBuf)> {
+    if !valid(id) {
+        return Err("id".into());
+    }
+    let dir = base.join(id);
+    let item: Item =
+        serde_json::from_slice(&fs::read(dir.join("current.json")).map_err(err)?).map_err(err)?;
+    if item.id != id
+        || item.sha256.len() != 64
+        || !item.sha256.bytes().all(|c| c.is_ascii_hexdigit())
+    {
+        return Err("receipt".into());
+    }
+    let path = dir.join(&item.sha256);
+    Ok((item, path))
+}
+
+/// Retrouve la page locale pour le rendu natif, sans requête réseau.
+pub fn page(app: &tauri::AppHandle, id: &str, n: u16) -> Result<Vec<u8>> {
+    let (_, dir) = active(&root(app)?, id)?;
+    fs::read(dir.join(n.to_string())).map_err(err)
+}
+
+/// Ne décompresse que l'entrée demandée en mémoire, jamais de chemin d'archive sur disque.
+fn entry(dir: &Path, name: &str) -> Result<Vec<u8>> {
+    let file = fs::File::open(dir.join("data")).map_err(err)?;
+    let mut archive = zip::ZipArchive::new(file).map_err(err)?;
+    let mut member = archive.by_name(name).map_err(err)?;
+    if member.size() > 16 * 1024 * 1024 {
+        return Err("size".into());
+    }
+    let mut bytes = Vec::new();
+    member
+        .by_ref()
+        .take(16 * 1024 * 1024 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(err)?;
+    if bytes.len() > 16 * 1024 * 1024 {
+        return Err("size".into());
+    }
+    Ok(bytes)
+}
+
+/// Lit une entrée de pack activé pour la prévisualisation et l'export.
+pub fn asset(app: &tauri::AppHandle, id: &str, name: &str) -> Result<Vec<u8>> {
+    let (_, dir) = active(&root(app)?, id)?;
+    entry(&dir, name)
+}
+
+/// Renvoie des octets directement à la WebView pour éviter un tableau JSON par police.
+#[tauri::command]
+pub async fn resource_read(
+    app: tauri::AppHandle,
+    id: String,
+    name: String,
+) -> Result<tauri::ipc::Response> {
+    let bytes = if let Ok(n) = name.parse::<u16>() {
+        page(&app, &id, n)?
+    } else {
+        asset(&app, &id, &name)?
+    };
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+/// Authentifie la source locale avant de lire les versets.
+#[tauri::command]
+pub async fn resource_verses(app: tauri::AppHandle, id: String) -> Result<Value> {
+    let _guard = lock(&id).await;
+    let (item, dir) = active(&root(&app)?, &id)?;
+    let bytes = fs::read(dir.join("data")).map_err(err)?;
+    if hash(&bytes) != item.sha256 {
+        return Err("checksum".into());
+    }
+    Ok(json!({"version":item.version,"verses":verses(&item,&bytes)?}))
+}
+
+/// Mesure les fichiers présents, y compris une installation interrompue.
+fn disk(dir: &Path) -> u64 {
+    fs::read_dir(dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| {
+            if e.file_type().is_ok_and(|t| t.is_dir()) {
+                disk(&e.path())
+            } else {
+                e.metadata().map_or(0, |m| m.len())
+            }
+        })
+        .sum()
+}
+
+/// Inventorie les installations et les transferts partiels sans accès distant.
+#[tauri::command]
+pub async fn resource_list(app: tauri::AppHandle) -> Result<Value> {
+    let base = root(&app)?;
+    let mut result = json!({});
+    for dir in fs::read_dir(&base).map_err(err)?.flatten() {
+        if !dir.file_type().is_ok_and(|t| t.is_dir()) {
+            continue;
+        }
+        let id = dir.file_name().to_string_lossy().to_string();
+        if !valid(&id) {
+            continue;
+        }
+        let item = active(&base, &id)
+            .ok()
+            .filter(|(_, path)| path.join("data").is_file())
+            .map(|(item, _)| item);
+        result[&id] = json!({"bytes":disk(&dir.path()),"item":item});
+    }
+    Ok(result)
+}
+
+/// Supprime uniquement le dossier d'une ressource du profil.
+#[tauri::command]
+pub async fn resource_remove(app: tauri::AppHandle, id: String) -> Result<()> {
+    if !valid(&id) || id == "qpc2" {
+        return Err("id".into());
+    }
+    let _guard = lock(&id).await;
+    fs::remove_dir_all(root(&app)?.join(id)).map_err(err)?;
+    GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    Ok(())
+}
+
+/// Accepte une page d'origine uniquement si son empreinte figure dans le manifeste vérifié.
+fn valid_page(bytes: &[u8], sha: &str, n: usize, item: &Item) -> bool {
+    let digest = hash(bytes);
+    digest == sha
+        || item
+            .fallback
+            .as_ref()
+            .and_then(|f| f.alternatives.get(&n.to_string()))
+            == Some(&digest)
+}
+
+/// Reprend les pages manquantes depuis l'archive GitHub sans charger 98 Mo en mémoire sur mobile.
+async fn backup_pages(
+    dir: &Path,
+    item: &Item,
+    list: &[(usize, String)],
+    progress: &Channel<usize>,
+) -> Result<()> {
+    let backup = item.fallback.as_ref().ok_or("fallback")?;
+    if item.id != "qpc2" || backup.size == 0 || backup.size > 128 * 1024 * 1024 {
+        return Err("size".into());
+    }
+    let mut file = NamedTempFile::new_in(dir).map_err(err)?;
+    let mut response = http()
+        .get(format!("{RELEASE}/qpc2-fonts-{}.zip", item.version))
+        .timeout(Duration::from_secs(900))
+        .send()
+        .await
+        .map_err(err)?
+        .error_for_status()
+        .map_err(err)?;
+    let mut received = 0;
+    let mut digest = Sha256::new();
+    while let Some(chunk) = response.chunk().await.map_err(err)? {
+        received += chunk.len();
+        if received > backup.size {
+            return Err("size".into());
+        }
+        digest.update(&chunk);
+        file.write_all(&chunk).map_err(err)?;
+        let _ = progress
+            .send(item.size + (item.fonts as u64 * received as u64 / backup.size as u64) as usize);
+    }
+    if received != backup.size || format!("{:x}", digest.finalize()) != backup.sha256 {
+        return Err("integrity".into());
+    }
+    let mut zip = zip::ZipArchive::new(file.as_file()).map_err(err)?;
+    for (i, (_, sha)) in list.iter().enumerate() {
+        let n = i + 1;
+        let path = dir.join(n.to_string());
+        if fs::read(&path).is_ok_and(|bytes| valid_page(&bytes, sha, n, item)) {
+            continue;
+        }
+        let mut bytes = Vec::new();
+        zip.by_name(&n.to_string())
+            .map_err(err)?
+            .take(2 * 1024 * 1024 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(err)?;
+        if bytes.len() > 2 * 1024 * 1024 || !valid_page(&bytes, sha, n, item) {
+            return Err("integrity".into());
+        }
+        save(&path, &bytes)?;
+    }
+    Ok(())
+}
+
+/// Vérifie les pages déjà reçues et reprend uniquement les fichiers manquants ou altérés.
+async fn pages(dir: &Path, item: &Item, progress: &Channel<usize>) -> Result<()> {
+    let list: Vec<(usize, String)> =
+        serde_json::from_slice(&entry(dir, "pages.json")?).map_err(err)?;
+    if list.len() != 604
+        || list.iter().any(|(size, _)| *size > 2 * 1024 * 1024)
+        || list.iter().map(|p| p.0).sum::<usize>() != item.fonts
+    {
+        return Err("pages".into());
+    }
+    let mut done = item.size;
+    let pending = stream::iter(list.iter().cloned().enumerate())
+        .map(|(index, (size, sha))| async move {
+            let n = index + 1;
+            let path = dir.join(n.to_string());
+            if fs::read(&path).is_ok_and(|bytes| valid_page(&bytes, &sha, n, item)) {
+                return Ok(size);
+            }
+            let relative = if item.id == "qpc4" {
+                format!("v4/colrv1/ttf/p{n}.ttf")
+            } else {
+                format!("v{}/woff2/p{n}.woff2", &item.id[3..])
+            };
+            let url = format!("https://verses.quran.foundation/fonts/quran/hafs/{relative}");
+            let mut bytes = get(&url, size, |_| {}).await;
+            if bytes.is_err() && item.fallback.is_none() {
+                tokio::time::sleep(Duration::from_secs(1)).await;
+                bytes = get(&url, size, |_| {}).await;
+            }
+            let Ok(bytes) = bytes else {
+                return Err("cdn".into());
+            };
+            if bytes.len() != size || hash(&bytes) != sha {
+                return Err("cdn".into());
+            }
+            save(&path, &bytes)?;
+            Ok::<usize, String>(size)
+        })
+        .buffer_unordered(5);
+    let mut pending = Box::pin(pending);
+    loop {
+        let size = match pending.try_next().await {
+            Ok(Some(size)) => size,
+            Ok(None) => break,
+            Err(error) if error == "cdn" && item.id == "qpc2" && item.fallback.is_some() => {
+                drop(pending);
+                return backup_pages(dir, item, &list, progress).await;
+            }
+            Err(error) => return Err(error),
+        };
+        done += size;
+        let _ = progress.send(done);
+    }
+    Ok(())
+}
+
+/// Installe depuis le catalogue de confiance. La copie précédente reste active jusqu'à validation complète.
+#[tauri::command]
+pub async fn resource_install(
+    app: tauri::AppHandle,
+    id: String,
+    force: bool,
+    progress: Channel<usize>,
+) -> Result<Item> {
+    if !valid(&id) {
+        return Err("id".into());
+    }
+    let _guard = lock(&id).await;
+    let base = root(&app)?;
+    let pack = PACKS.contains(&id.as_str());
+    let provider = if pack {
+        "packs"
+    } else if id.starts_with("enc-") {
+        "enc"
+    } else {
+        "qc"
+    };
+    let lookup = |source: &str| -> Option<Item> {
+        let catalog: Catalog =
+            serde_json::from_slice(&fs::read(base.join(format!("{source}.json"))).ok()?).ok()?;
+        catalog.items.into_iter().find(|i| i.id == id)
+    };
+    let mut item = lookup(provider).ok_or("unknown")?;
+    let previous = active(&base, &id).ok();
+    // Une mise à jour inachevée ne doit pas rendre le dernier pack valide inutilisable hors ligne.
+    if pack && !force {
+        if let Some((old, _)) = &previous {
+            if old.sha256 != item.sha256 {
+                item = old.clone();
+            }
+        }
+    }
+    if let Some((old, path)) = &previous {
+        if !pack
+            && !force
+            && old.version == item.version
+            && old.file == item.file
+            && (item.sha256.is_empty() || item.sha256 == old.sha256)
+            && fs::read(path.join("data")).is_ok_and(|bytes| hash(&bytes) == old.sha256)
+        {
+            return Ok(old.clone());
+        }
+    }
+    let url = if pack {
+        if item.version.parse::<u64>().is_err()
+            || item.sha256.len() != 64
+            || !item.sha256.bytes().all(|c| c.is_ascii_hexdigit())
+        {
+            return Err("pack".into());
+        }
+        format!("{RELEASE}/{id}-{}.zip", item.version)
+    } else if provider == "enc" {
+        format!("https://quranenc.com/downloads/csv/{}", item.file)
+    } else {
+        format!("{QC}/{}", &id[3..])
+    };
+    let folder = base.join(&id);
+    let cached = pack
+        && !force
+        && fs::read(folder.join(&item.sha256).join("data")).is_ok_and(|b| hash(&b) == item.sha256);
+    if !cached {
+        let bytes = get(&url, item.size.min(64 * 1024 * 1024), |n| {
+            let _ = progress.send(n);
+        })
+        .await?;
+        let sha = hash(&bytes);
+        if bytes.len() != item.size || (!item.sha256.is_empty() && item.sha256 != sha) {
+            return Err("integrity".into());
+        }
+        if !pack {
+            verses(&item, &bytes)?;
+        }
+        item.sha256 = sha;
+        let dir = folder.join(&item.sha256);
+        fs::create_dir_all(&dir).map_err(err)?;
+        save(&dir.join("data"), &bytes)?;
+    }
+    let dir = folder.join(&item.sha256);
+    if id.starts_with("qpc") {
+        pages(&dir, &item, &progress).await?
+    }
+    save(
+        &folder.join("current.json"),
+        &serde_json::to_vec(&item).map_err(err)?,
+    )?;
+    if force
+        || previous
+            .as_ref()
+            .map_or(true, |(old, _)| old.sha256 != item.sha256)
+    {
+        GENERATION.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+    if let Some((_, old)) = previous {
+        if old != dir {
+            let _ = fs::remove_dir_all(old);
+        }
+    }
+    Ok(item)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// Vérifie une vraie édition en local lorsque le fichier d'audit est fourni.
+    #[test]
+    fn original_csv() {
+        let Some(dir) = std::env::var_os("QC_RESOURCE_FIXTURES") else {
+            return;
+        };
+        let dir = PathBuf::from(dir);
+        let all = editions(
+            "enc",
+            serde_json::from_slice(&fs::read(dir.join("enc.json")).unwrap()).unwrap(),
+        )
+        .unwrap();
+        for row in all {
+            let path = dir.join(format!("{}.csv", &row.id[4..]));
+            let raw = fs::read(path).unwrap();
+            assert_eq!(raw.len(), row.size);
+            let parsed = verses(&row, &raw).unwrap();
+            if row.id == "enc-english_saheeh" {
+                assert!(parsed[0].translation.contains("Allāh,[2]"));
+                assert!(parsed[0].footnotes.contains("[3]"));
+            }
+            assert!(verses(&row, &raw[..raw.len() / 2]).is_err());
+        }
+    }
+
+    /// Contrôle les 114 sourates, les références uniques et la ponctuation sans accès réseau.
+    #[test]
+    fn complete_edition() {
+        let mut rows = Vec::new();
+        let text = "  À, « … » [2]  ";
+        for (i, count) in COUNTS.iter().enumerate() {
+            for aya in 1..=*count {
+                rows.push(json!({"sura":i+1,"aya":aya,"translation":text}));
+            }
+        }
+        let item: Item =
+            serde_json::from_value(json!({"id":"qc-test","version":"1","size":0})).unwrap();
+        let mut doc = json!({"key":"test","version":"1","verses":rows});
+        assert_eq!(
+            verses(&item, &serde_json::to_vec(&doc).unwrap()).unwrap()[0].translation,
+            text
+        );
+        doc["verses"][0]["aya"] = json!(2);
+        assert!(verses(&item, &serde_json::to_vec(&doc).unwrap()).is_err());
+    }
+
+    /// Une édition sans CSV ne doit pas masquer les éditions valides qui la suivent.
+    #[test]
+    fn incomplete_editions() {
+        let mut row = json!({"key":"fr","title":"French","version":"1","direction":"ltr",
+            "language_iso_code":"fr","csv_size":123,"csv_url":"https://quranenc.com/downloads/csv/fr_v1-csv.1.csv"});
+        let good = row.clone();
+        row["csv_url"] = Value::Null;
+        let items = editions("enc", json!({"translations":[{},row,good,good]})).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].id, "enc-fr");
+        assert!(editions("enc", json!({"translations":[row]})).is_err());
+        assert!(editions("enc", json!({"translations":{}})).is_err());
+    }
+
+    /// Une archive ou une clé de catalogue incorrecte ne doit pas être activée.
+    #[test]
+    fn validation() {
+        assert!(!valid("../bad"));
+        assert!(!valid("c:/"));
+        assert!(editions("enc", json!({"translations":[]})).is_err());
+        assert!(editions("qc", json!({"translations":[]})).is_ok());
+        assert!(packs(json!({})).is_err());
+        let dir = tempfile::tempdir().unwrap();
+        save(&dir.path().join("data"), b"corrupt").unwrap();
+        assert!(entry(dir.path(), "pages.json").is_err());
+    }
+}

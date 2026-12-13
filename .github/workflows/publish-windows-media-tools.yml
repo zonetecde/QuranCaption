@@ -1,0 +1,96 @@
+name: Publish Windows media tools catalogue
+
+on:
+  workflow_dispatch:
+    inputs:
+      catalogue:
+        description: 'JSON catalogue with a new revision and verified upstream checksums'
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+concurrency: windows-media-tools
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Validate the catalogue and its revision
+        env:
+          CATALOGUE: ${{ inputs.catalogue }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/media-tools"
+          cd "$RUNNER_TEMP/media-tools"
+          if gh release view windows-media-tools --repo "$GITHUB_REPOSITORY" --json isPrerelease \
+            > release.json 2> lookup-error; then
+            jq -e '.isPrerelease' release.json >/dev/null
+            gh release download windows-media-tools --repo "$GITHUB_REPOSITORY" \
+              --pattern catalogue.json --output previous.json
+          elif ! grep -qiE 'release not found|HTTP 404' lookup-error; then
+            cat lookup-error >&2
+            exit 1
+          fi
+          node --input-type=module <<'JS'
+          import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+
+          const catalogue = JSON.parse(process.env.CATALOGUE);
+          const previous = existsSync('previous.json')
+            ? JSON.parse(JSON.parse(readFileSync('previous.json', 'utf8')).document).revision
+            : 1;
+          if (!Number.isSafeInteger(catalogue.revision) || catalogue.revision <= previous) {
+            throw new Error('Increment the catalogue revision');
+          }
+          const packages = {
+            media: ['ffmpeg.exe', 'ffprobe.exe'],
+            'yt-dlp': ['yt-dlp.exe'],
+            deno: ['deno.exe']
+          };
+          const validFile = (file) => Number.isSafeInteger(file.size)
+            && file.size > 0 && file.size <= 512 * 1024 * 1024
+            && /^[0-9a-f]{64}$/.test(file.sha256);
+          if (Object.keys(catalogue.packages).length !== Object.keys(packages).length) {
+            throw new Error('Unexpected catalogue packages');
+          }
+          for (const [name, files] of Object.entries(packages)) {
+            const payload = catalogue.packages[name];
+            if (!validFile(payload) || new URL(payload.url).protocol !== 'https:'
+                || typeof payload.version !== 'string' || !payload.version
+                || payload.files.length !== files.length || !payload.files.every(validFile)
+                || !files.every((name) => payload.files.some((file) => file.name === name))) {
+              throw new Error('Invalid payload for ' + name);
+            }
+          }
+          writeFileSync('document.json', JSON.stringify(catalogue));
+          JS
+      - name: Sign the catalogue
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        run: |
+          dir="$RUNNER_TEMP/media-tools"
+          npx --no-install tauri signer sign "$dir/document.json"
+          jq -n --rawfile document "$dir/document.json" --rawfile signature "$dir/document.json.sig" \
+            '{document: $document, signature: ($signature | gsub("\\s+$"; ""))}' > "$dir/catalogue.json"
+          test "$(wc -c < "$dir/catalogue.json")" -le 32768
+      - name: Publish separately from Quran Caption updates
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          dir="$RUNNER_TEMP/media-tools"
+          if [ -f "$dir/previous.json" ]; then
+            gh release upload windows-media-tools "$dir/catalogue.json" --clobber
+          else
+            gh release create windows-media-tools "$dir/catalogue.json" --target "$GITHUB_SHA" \
+              --title 'Windows media tools catalogue' --prerelease --latest=false
+          fi

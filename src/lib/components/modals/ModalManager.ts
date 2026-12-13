@@ -172,6 +172,14 @@ export default class ModalManager {
 		globalState.uiState.isSettingsOpen = !globalState.uiState.isSettingsOpen;
 	}
 
+	/** Ouvre le panneau de gestion des outils multimédias. @returns {Promise<void>} Ouverture du panneau. */
+	static async mediaDependenciesSettings(): Promise<void> {
+		const { globalState } = await import('$lib/runes/main.svelte');
+		globalState.uiState.settingsTab = 'media-dependencies';
+		globalState.uiState.openSettingsSectionDirectly = true;
+		globalState.uiState.isSettingsOpen = true;
+	}
+
 	static async errorModal(title: string, message: string, logs?: string): Promise<void> {
 		return new Promise<void>((resolve) => {
 			// Créer un conteneur pour le modal

@@ -152,14 +152,13 @@ contrôlés séparément avec des doublures des appels natifs.
 | Xiaomi, optimisations de `84a05b3f` | 6 502 images, 64,64 s en rejouant l'entrée de `render_project`, 74,5 s via l'interface mobile avec le moniteur ouvert, soit environ 87 images/s sur Al-Jumu'ah complet. Cette dernière mesure est la référence Android avant unification. Les quatre MP4 de comparaison avaient la même empreinte SHA-256.                                                                                                                                                                                                                                                                     |
 | macOS 15.8.3                        | [DMG ARM64 et Intel](https://github.com/zonetecde/QuranCaption/actions/runs/48975595179) au commit `39b22205`. Lancement depuis le DMG, WKWebView, IPC, pixels dans la fenêtre, CoreAudio, Metal, pause et seek. Deux sorties H.264/AAC à 24 i/s avec deux sources, chroma key, Hafs et français. Images et son décodés du témoin identiques à [l'essai précédent](https://github.com/zonetecde/QuranCaption/actions/runs/48964473031). Sur 48 images, VideoToolbox ARM passe de 1,27 à 0,96 s et libx264 Intel de 1,39 à 0,90 s. Ces durées incluent l'initialisation sur VM. |
 
-Le workflow `.github/workflows/macos-v4.yml` publie des artefacts de test sans release. Il conserve
-le témoin 640 × 360 et vérifie aussi un export de 49 images en 1080 × 608 pour couvrir les lignes
-rembourrées, le bord droit et la vidange du dernier tampon. `tests/macos/smoke.py` et `preview.js`
-utilisent des médias synthétiques et pilotent les commandes depuis la WebView. La sonde de fenêtre
-sert uniquement à contrôler la visibilité. Le matériel graphique est virtualisé. Restent à vérifier
-sur Mac physique la signature à la distribution (DMG ad hoc sans notarisation), l'éditeur avec de
-vrais projets, Retina, les performances 1080p/4K, HEVC et l'écoute sur la durée. Le journal de test
-est `~/Library/Logs/com.qurancaption.v4test/video.log`.
+Le test macOS local conserve le témoin 640 × 360 et vérifie aussi un export de 49 images en 1080 ×
+608 pour couvrir les lignes rembourrées, le bord droit et la vidange du dernier tampon.
+`tests/macos/smoke.py` et `preview.js` utilisent des médias synthétiques et pilotent les commandes
+depuis la WebView. La sonde de fenêtre sert uniquement à contrôler la visibilité. Le matériel
+graphique est virtualisé. Restent à vérifier sur Mac physique la signature à la distribution (DMG ad
+hoc sans notarisation), l'éditeur avec de vrais projets, Retina, les performances 1080p/4K, HEVC et
+l'écoute sur la durée. Le journal de test est `~/Library/Logs/com.qurancaption.v4test/video.log`.
 
 La
 [vérification automatique mobile](https://github.com/zonetecde/QuranCaption/actions/runs/48970154017)

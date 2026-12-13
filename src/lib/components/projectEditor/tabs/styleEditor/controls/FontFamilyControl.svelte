@@ -66,9 +66,8 @@
 	function getAvailableFonts(): Promise<string[]> {
 		availableFontsPromise ??= Promise.all([
 			invoke<string[]>('get_system_fonts'),
-			QPCFontProvider.loadQPC2Data(),
 			QPCFontProvider.loadImportedFonts()
-		]).then(([fonts, , loadedImportedFonts]) => {
+		]).then(([fonts, loadedImportedFonts]) => {
 			importedFonts = loadedImportedFonts;
 			return fonts;
 		});
@@ -118,7 +117,10 @@
 	 * @returns {string} Phrase latine, verset arabe ou glyphes QPC.
 	 */
 	function getPreviewText(font: FontOption): string {
-		if (font.preview === 'qpc1' || font.preview === 'qpc2') {
+		if (
+			(font.preview === 'qpc1' && QPCFontProvider.qpc1Glyphs) ||
+			(font.preview === 'qpc2' && QPCFontProvider.qpc2Glyphs)
+		) {
 			return QPCFontProvider.getQuranVerseGlyphWords(
 				1,
 				1,
@@ -127,7 +129,7 @@
 				font.preview === 'qpc1' ? '1' : '2'
 			).join(' ');
 		}
-		return font.preview === 'arabic' ? ARABIC_PREVIEW : LATIN_PREVIEW;
+		return font.preview === 'latin' || font.preview === 'imported' ? LATIN_PREVIEW : ARABIC_PREVIEW;
 	}
 
 	/**
@@ -136,10 +138,13 @@
 	 * @returns {string} Famille CSS chargée dans le navigateur.
 	 */
 	function getPreviewFontFamily(font: FontOption): string {
-		if (font.preview === 'qpc1' || font.preview === 'qpc2') {
+		if (
+			(font.preview === 'qpc1' && QPCFontProvider.qpc1Glyphs) ||
+			(font.preview === 'qpc2' && QPCFontProvider.qpc2Glyphs)
+		) {
 			return QPCFontProvider.getFontNameForVerse(1, 1, font.preview === 'qpc1' ? '1' : '2');
 		}
-		return font.value;
+		return font.preview.startsWith('qpc') ? 'Hafs' : font.value;
 	}
 
 	/**
@@ -177,7 +182,7 @@
 	/**
 	 * Applique une police puis ferme le panneau flottant.
 	 * @param {string} fontFamily Famille de police sélectionnée.
-	 * @returns {void}
+	 * @returns {void} La sélection déclenche le chargement dans le contrôle de style.
 	 */
 	function selectFont(fontFamily: string): void {
 		onChange(fontFamily);

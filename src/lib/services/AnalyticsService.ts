@@ -24,7 +24,7 @@ export type BatchAnalyticsStage =
 	| 'youtube_chapters_export'
 	| 'subtitle_json_export';
 
-export type AnalyticsEditionSource = 'quran_api' | 'qdc' | 'manual_txt' | 'custom';
+export type AnalyticsEditionSource = 'quranenc' | 'quran_caption' | 'manual_txt' | 'custom';
 
 export type BatchStageTerminalCounts = {
 	total: number;
@@ -160,8 +160,8 @@ function normalizeAnalyticsModel(value: unknown): string {
 function classifyAnalyticsEdition(value: string): AnalyticsEditionSource {
 	const editionKey = value.trim().toLowerCase();
 	if (editionKey.startsWith('txt-manual-')) return 'manual_txt';
-	if (/^qdc-translation-\d+$/.test(editionKey)) return 'qdc';
-	if (/^[a-z]{2,3}_[a-z0-9_]+$/.test(editionKey)) return 'quran_api';
+	if (/^qc-[a-z0-9_-]+$/.test(editionKey)) return 'quran_caption';
+	if (/^enc-[a-z0-9_-]+$/.test(editionKey)) return 'quranenc';
 	return 'custom';
 }
 
@@ -265,7 +265,7 @@ export function sanitizeAnalyticsProperties(properties?: UnknownRecord): Unknown
 				const editionKey = value.trim().toLowerCase();
 				const editionSource = classifyAnalyticsEdition(editionKey);
 				result.edition_source = editionSource;
-				if (editionSource === 'quran_api' || editionSource === 'qdc') {
+				if (editionSource === 'quranenc' || editionSource === 'quran_caption') {
 					result.edition_key = editionKey;
 				}
 			}

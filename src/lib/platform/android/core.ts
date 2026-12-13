@@ -33,6 +33,11 @@ if (embedded) {
  */
 export function invoke<T>(command: string, args?: InvokeArgs, options?: InvokeOptions): Promise<T> {
 	if (!embedded) return nativeInvoke<T>(command, args, options);
+	// Un Channel Tauri ne peut pas traverser postMessage. Le parent gère le transfert.
+	if (command === 'resource_install') {
+		const { id, force } = args as { id: string; force: boolean };
+		args = { id, force };
+	}
 	const id = ++sequence;
 	return new Promise<T>((resolve, reject) => {
 		window.parent.postMessage(

@@ -145,7 +145,7 @@ function buildQuranRenderPart(
 
 	const qpcVersion = fontFamily === 'QPC1' ? '1' : fontFamily === 'QPC2' ? '2' : null;
 	if (mushafStyle === 'Tajweed' || qpcVersion) {
-		const version = qpcVersion ?? '2';
+		const version = mushafStyle === 'Tajweed' ? '2' : (qpcVersion ?? '2');
 		const glyphWords = QPCFontProvider.getQuranVerseGlyphWords(
 			reference.surah,
 			reference.verse,

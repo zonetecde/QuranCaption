@@ -21,7 +21,9 @@ tauri-build = { version = "2.3.0", features = [] }
 unicode-bidi = "0.3.18"
 serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
-zip = { version = "2.2", default-features = false }
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
+tempfile = "3"
+csv = "1"
 log = "0.4"
 tauri = { version = "2.6.0", features = ["protocol-asset", "devtools", "macos-private-api"] }
 tauri-plugin-log = "2"
@@ -118,6 +120,8 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["NSGrap
 naga = { version = "26", features = ["wgsl-in", "msl-out"] }
 
 [target.'cfg(windows)'.dependencies]
+minisign-verify = "0.2.5"
+sevenz-rust2 = { version = "0.20.2", default-features = false }
 windows-sys = { version = "0.61", optional = true, features = ["Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi"] }
 
 [profile.dev.package.tiny-skia]

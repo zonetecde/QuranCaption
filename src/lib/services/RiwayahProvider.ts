@@ -1,3 +1,4 @@
+import { packJson, packBytes } from './translationCatalog.svelte';
 import { getVerseCount, getVerseWordCount, validInclusiveRange } from '$lib/core/quran';
 import { corpusRevision } from '$lib/classes/Quran';
 
@@ -60,6 +61,15 @@ export type RiwayahRenderSlice = {
 
 const dataCache = new Map<NonHafsRiwayah, RiwayahData>();
 const loadingPromises = new Map<NonHafsRiwayah, Promise<void>>();
+if (typeof window !== 'undefined')
+	window.addEventListener('qc-resource', (event) => {
+		if ((event as CustomEvent<string>).detail !== 'riwayat') return;
+		dataCache.clear();
+		document.fonts.forEach((face) => {
+			if (getRiwayahForFontFamily(face.family)) document.fonts.delete(face);
+		});
+		corpusRevision.update((value) => value + 1);
+	});
 
 /**
  * Convertit un numéro d'āyah vers les chiffres arabes utilisés par les muṣḥafs KFGQPC.
@@ -71,7 +81,7 @@ function formatArabicNumber(value: number): string {
 }
 
 /**
- * Charge le texte, les alignements de mots et le mapping d'une riwāyah embarquée.
+ * Charge le texte, les alignements de mots et le mapping d'une riwāyah locale.
  * @param {NonHafsRiwayah} riwayah Riwāyah à charger.
  * @returns {Promise<void>} Promesse résolue lorsque les données sont disponibles.
  */
@@ -80,22 +90,15 @@ async function loadRiwayahData(riwayah: NonHafsRiwayah): Promise<void> {
 	const currentPromise = loadingPromises.get(riwayah);
 	if (currentPromise) return currentPromise;
 
-	const { slug } = RIWAYAH_CONFIG[riwayah];
+	const { slug, fontFamily } = RIWAYAH_CONFIG[riwayah];
 	const loadingPromise = Promise.all([
-		fetch(`/riwayat/${slug}/verses.json`),
-		fetch(`/riwayat/${slug}/ayah-map.json`)
+		packJson<RiwayahPayload>('riwayat', slug + '/verses.json'),
+		packJson<RiwayahAyahMapping>('riwayat', slug + '/ayah-map.json'),
+		packBytes('riwayat', slug + '/font.ttf')
 	])
-		.then(async ([versesResponse, mappingResponse]) => {
-			if (!versesResponse.ok) {
-				throw new Error(`Failed to load ${riwayah} verses: ${versesResponse.status}`);
-			}
-			if (!mappingResponse.ok) {
-				throw new Error(`Failed to load Hafs/${riwayah} ayah mapping: ${mappingResponse.status}`);
-			}
-			const [payload, mapping] = await Promise.all([
-				versesResponse.json() as Promise<RiwayahPayload>,
-				mappingResponse.json() as Promise<RiwayahAyahMapping>
-			]);
+		.then(async ([payload, mapping, bytes]) => {
+			if (typeof document !== 'undefined' && 'fonts' in document)
+				document.fonts.add(await new FontFace(fontFamily, bytes).load());
 			dataCache.set(riwayah, { verses: payload.verses, mapping, wordMappings: new Map() });
 			corpusRevision.update((value) => value + 1);
 		})
@@ -230,7 +233,7 @@ export class RiwayahProvider {
 	): string | null | undefined {
 		const data = dataCache.get(riwayah);
 		if (!data) {
-			void loadRiwayahData(riwayah);
+			void loadRiwayahData(riwayah).catch(console.warn);
 			return undefined;
 		}
 
@@ -266,7 +269,7 @@ export class RiwayahProvider {
 			return null;
 		const data = dataCache.get(riwayah);
 		if (!data) {
-			void loadRiwayahData(riwayah);
+			void loadRiwayahData(riwayah).catch(console.warn);
 			return null;
 		}
 

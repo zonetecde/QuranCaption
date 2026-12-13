@@ -1,4 +1,5 @@
 use super::err;
+use crate::commands::resources;
 use rustybuzz::{
     ttf_parser::{colr, GlyphId, RgbaColor, Tag, Transform},
     Face,
@@ -8,7 +9,6 @@ use std::{
     fs,
     io::Read,
     sync::{Arc, Mutex, OnceLock},
-    time::Duration,
 };
 use tauri::Manager;
 
@@ -45,40 +45,37 @@ impl Font {
     }
 }
 
-type Entry = (String, u16, bool, Result<Arc<Font>, String>);
+type Entry = (String, u16, bool, Arc<Font>, usize);
 
-/// Résout les familles CSS dans l'ordre et conserve aussi les échecs de résolution.
+/// Résout les familles CSS dans l'ordre sans mémoriser les pages absentes pendant une installation.
 pub fn load(name: &str, weight: u16, italic: bool) -> Result<Arc<Font>, String> {
     static CACHE: Mutex<VecDeque<Entry>> = Mutex::new(VecDeque::new());
     let mut error = String::new();
     for family in name.split(',').map(|s| s.trim().trim_matches(['\'', '"'])) {
-        let matches =
-            |(n, w, i, _): &Entry| n.eq_ignore_ascii_case(family) && *w == weight && *i == italic;
+        let generation = resources::GENERATION.load(std::sync::atomic::Ordering::Relaxed);
+        let matches = |(n, w, i, _, g): &Entry| {
+            *g == generation && n.eq_ignore_ascii_case(family) && *w == weight && *i == italic
+        };
         let mut cache = CACHE.lock().map_err(err)?;
         if let Some(i) = cache.iter().position(matches) {
             let item = cache.remove(i).unwrap();
             let result = item.3.clone();
             cache.push_back(item);
-            match result {
-                Ok(font) => return Ok(font),
-                Err(e) => {
-                    error = e;
-                    continue;
-                }
-            }
+            return Ok(result);
         }
-        // Les lectures disque et réseau ne bloquent pas les autres utilisateurs du cache.
         drop(cache);
-        let mut result = resolve(family, weight, italic).map(Arc::new);
-        if let Err(e) = &result {
-            log::warn!("font family={family}, weight={weight}, italic={italic}: {e}");
-        }
+        let font = match resolve(family, weight, italic) {
+            Ok(font) => Arc::new(font),
+            Err(e) => {
+                error = e;
+                continue;
+            }
+        };
         let mut cache = CACHE.lock().map_err(err)?;
-        // Un autre lecteur a pu charger la même police pendant la résolution.
-        if let Some(i) = cache.iter().position(matches) {
-            result = cache.remove(i).unwrap().3.or(result);
+        if let Some(entry) = cache.iter().find(|entry| matches(entry)) {
+            return Ok(entry.3.clone());
         }
-        cache.push_back((family.to_string(), weight, italic, result.clone()));
+        cache.push_back((family.to_string(), weight, italic, font.clone(), generation));
         // Évite de conserver toutes les pages du mushaf ou plusieurs gros TTC sur mobile.
         let mut size = 0;
         let keep = cache
@@ -86,17 +83,14 @@ pub fn load(name: &str, weight: u16, italic: bool) -> Result<Arc<Font>, String> 
             .rev()
             .take(16)
             .take_while(|entry| {
-                size += entry.3.as_ref().map_or(0, |f| f.bytes.len());
+                size += entry.3.bytes.len();
                 size <= 24 * 1024 * 1024
             })
             .count()
             .max(1);
         let remove = cache.len() - keep;
         cache.drain(..remove);
-        match result {
-            Ok(font) => return Ok(font),
-            Err(e) => error = e,
-        }
+        return Ok(font);
     }
     Err(error)
 }
@@ -141,47 +135,6 @@ fn imported(id: &str) -> Result<Vec<u8>, String> {
     Err(format!("QCImported-{id}"))
 }
 
-/// Récupère uniquement la page demandée depuis le CDN utilisé par QPCFontProvider.
-fn tajweed(page: u16) -> Result<Vec<u8>, String> {
-    let dir = APP
-        .get()
-        .and_then(|a| a.path().app_cache_dir().ok())
-        .map(|p| p.join("tajweed-v4"));
-    let file = format!("p{page}.ttf");
-    if let Some(bytes) = dir.as_ref().and_then(|d| fs::read(d.join(&file)).ok()) {
-        if Face::from_slice(&bytes, 0).is_some_and(|f| f.tables().colr.is_some()) {
-            return Ok(bytes);
-        }
-    }
-    let url = format!("https://cdn.jsdelivr.net/gh/quran/quran.com-frontend-next/public/fonts/quran/hafs/v4/colrv1/ttf/{file}");
-    let bytes = tauri::async_runtime::block_on(async {
-        let mut response = reqwest::Client::new()
-            .get(url)
-            .timeout(Duration::from_secs(8))
-            .send()
-            .await
-            .map_err(err)?
-            .error_for_status()
-            .map_err(err)?;
-        let mut bytes = Vec::new();
-        while let Some(chunk) = response.chunk().await.map_err(err)? {
-            if bytes.len() + chunk.len() > 2 * 1024 * 1024 {
-                return Err("COLR size".to_owned());
-            }
-            bytes.extend_from_slice(&chunk);
-        }
-        Ok(bytes)
-    })?;
-    if !Face::from_slice(&bytes, 0).is_some_and(|f| f.tables().colr.is_some()) {
-        return Err(format!("COLR: {file}"));
-    }
-    if let Some(dir) = dir {
-        let _ = fs::create_dir_all(&dir);
-        let _ = fs::write(dir.join(file), &bytes);
-    }
-    Ok(bytes)
-}
-
 /// Retrouve la page physique des glyphes, sans autoriser de chemin libre depuis le projet.
 fn page_number(value: &str) -> Result<u16, String> {
     value
@@ -209,7 +162,11 @@ fn resolve(name: &str, weight: u16, italic: bool) -> Result<Font, String> {
         "qpc2bsml" => asset("QPC2/fonts/QPC2BSML.ttf")?,
         "warsh10" | "qaloon10" | "shouba8" | "doori9" | "soosi9" | "bazzi7" | "qumbul7" => {
             let riwayah = lower.trim_end_matches(|c: char| c.is_ascii_digit());
-            asset(&format!("riwayat/{riwayah}/font.ttf"))?
+            resources::asset(
+                APP.get().ok_or("app")?,
+                "riwayat",
+                &format!("{riwayah}/font.ttf"),
+            )?
         }
         "zain" => {
             let style = match weight {
@@ -225,14 +182,11 @@ fn resolve(name: &str, weight: u16, italic: bool) -> Result<Font, String> {
         q if q.starts_with("qpc1_p") || q.starts_with("qpc2_p") || q == "qpc1" || q == "qpc2" => {
             let version = &q[3..4];
             let page = page_number(q.get(6..).unwrap_or("1"))?;
-            asset(&format!("QPC{version}/fonts/QPC{version}_p{page:03}.woff2"))?
+            resources::page(APP.get().ok_or("app")?, &format!("qpc{version}"), page)?
         }
         q if q.starts_with('p') && q.ends_with("-v4") => {
             let page = page_number(&q[1..q.len() - 3])?;
-            tajweed(page).or_else(|error| {
-                log::warn!("p{page}-v4 -> QPC2: {error}");
-                asset(&format!("QPC2/fonts/QPC2_p{page:03}.woff2"))
-            })?
+            resources::page(APP.get().ok_or("app")?, "qpc4", page)?
         }
         q if q.starts_with("qcimported-") => imported(&name[11..])?,
         _ => {
@@ -460,23 +414,12 @@ pub fn layers(face: &Face<'_>, glyph: GlyphId) -> Vec<Layer> {
 mod tests {
     use super::*;
 
-    /// Contrôle les deux extrémités du mushaf et toutes les familles embarquées.
+    /// Contrôle les familles embarquées.
     #[test]
     fn embedded_families() {
         for name in [
             "Hafs",
             "IndoPak",
-            "warsh10",
-            "qaloon10",
-            "shouba8",
-            "doori9",
-            "soosi9",
-            "bazzi7",
-            "qumbul7",
-            "QPC1_p001",
-            "QPC2_p001",
-            "QPC1_p604",
-            "QPC2_p604",
             "QPC1BSML",
             "QPC2BSML",
             "Reciters",

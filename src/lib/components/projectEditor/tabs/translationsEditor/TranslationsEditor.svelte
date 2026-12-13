@@ -37,7 +37,9 @@
 	);
 	const progress = $derived(
 		visibleEditions.length === 1
-			? Math.round(globalState.currentProject!.detail.translations[visibleEditions[0].author] ?? 0)
+			? Math.round(
+					globalState.currentProject!.detail.translations[visibleEditions[0].name]?.percentage ?? 0
+				)
 			: null
 	);
 

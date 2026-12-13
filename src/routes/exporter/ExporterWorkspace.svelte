@@ -26,6 +26,7 @@
 	import { nativeCaptions } from '$lib/render/nativeCaptions';
 	import { nativeMedia } from '$lib/render/nativeProject';
 	import QPCFontProvider from '$lib/services/FontProvider';
+	import { installResource } from '$lib/services/translationCatalog.svelte';
 	import RiwayahProvider, { isNonHafsRiwayah } from '$lib/services/RiwayahProvider';
 	import MinimalQuranProvider from '$lib/services/MinimalQuranProvider';
 	import { Quran } from '$lib/classes/Quran';
@@ -60,11 +61,7 @@
 		let timer: number | undefined;
 		let finished = false;
 		try {
-			await Promise.all([
-				ExportService.loadExports(),
-				Quran.load(),
-				QPCFontProvider.loadQPC2Data()
-			]);
+			await Promise.all([ExportService.loadExports(), Quran.load()]);
 			exportData = ExportService.findExportById(id);
 			if (!exportData) throw new Error('EXPORT_MISSING');
 			const project = await ExportService.loadProject(id);
@@ -92,10 +89,10 @@
 			);
 			/**
 			 * Inclut les variantes activées après le début du rendu.
-			 * @param {'riwayah'|'mushaf-style'} id Style à précharger.
+			 * @param {'riwayah'|'mushaf-style'|'font-family'} id Style à précharger.
 			 * @returns {Set<unknown>} Valeurs de base, locales et animées.
 			 */
-			function variants(id: 'riwayah' | 'mushaf-style'): Set<unknown> {
+			function variants(id: 'riwayah' | 'mushaf-style' | 'font-family'): Set<unknown> {
 				const style = arabicStyles.findStyle(id);
 				return new Set([
 					style?.value,
@@ -111,6 +108,10 @@
 				[...riwayat].filter(isNonHafsRiwayah).map((riwayah) => RiwayahProvider.prefetch(riwayah))
 			);
 			const mushafs = variants('mushaf-style');
+			const fonts = variants('font-family');
+			if (fonts.has('QPC1')) await QPCFontProvider.loadLayout('1');
+			if (fonts.has('QPC2') || mushafs.has('Tajweed')) await QPCFontProvider.loadLayout('2');
+			if (mushafs.has('Tajweed')) await installResource('qpc4');
 			if (mushafs.has('Indopak')) {
 				await IndopakQuranProvider.prefetch(
 					subtitles.clips

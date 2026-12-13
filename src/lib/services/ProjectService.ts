@@ -330,8 +330,6 @@ export class ProjectService {
 			return new Project(ProjectDetail.fromJSON<ProjectDetail>(await store.detail(projectId)));
 		const project = await store.load(projectId);
 		if (customFolder) return project;
-		if (project.kind === 'recitation')
-			project.content.projectTranslation.correctHamidullah4437(project);
 
 		// Si le projet ne contient pas de styles vidéo, on initialise avec un style par défaut
 		if (Object.keys(project.content.videoStyle.styles).length === 0) {

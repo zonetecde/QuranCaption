@@ -44,10 +44,6 @@
 		synchronizeBatchTranslationEditorVisibility,
 		type BatchTranslationQueueProgress
 	} from '$lib/services/batch/BatchTranslationService';
-	import {
-		QdcTranslationService,
-		type TranslationLanguageData
-	} from '$lib/services/QdcTranslationService';
 	import { getProjectSubtitleClips } from '$lib/services/TranslationFetchService';
 	import { get } from 'svelte/store';
 	import { onMount } from 'svelte';
@@ -161,7 +157,6 @@
 			parts.push(batchMessage('segmentationPipelineWaitingTiming', { count: waitingTiming }));
 		return parts.join(' · ');
 	});
-	let qdcTranslations = $state<Record<string, TranslationLanguageData>>({});
 	let showStyleModal = $state(false);
 	let showBackgroundModal = $state(false);
 	let selectedStylePresetId = $state<number | null>(null);
@@ -255,8 +250,7 @@
 		const editions = [
 			...Object.values(translationCatalog.availableTranslations).flatMap(
 				(group) => group.translations
-			),
-			...Object.values(qdcTranslations).flatMap((group) => group.translations)
+			)
 		];
 		return Array.from(new Map(editions.map((edition) => [edition.name, edition])).values());
 	});
@@ -1379,13 +1373,6 @@
 				batchMessage('mediaInterrupted')
 			);
 			batch = loadedBatch;
-			try {
-				qdcTranslations = await QdcTranslationService.getAvailableTranslations(
-					translationCatalog.availableTranslations
-				);
-			} catch {
-				qdcTranslations = translationCatalog.qdcAvailableTranslations;
-			}
 			const editionNames = Array.from(
 				new Set(batch.projects.flatMap((project) => Object.keys(project.translations)))
 			);

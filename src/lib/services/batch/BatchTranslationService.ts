@@ -69,18 +69,7 @@ export interface BatchTranslationRunResult {
  * @returns {Edition} Nouvelle instance équivalente.
  */
 function cloneEdition(edition: Edition): Edition {
-	return new Edition(
-		edition.key,
-		edition.name,
-		edition.author,
-		edition.language,
-		edition.direction,
-		edition.source,
-		edition.comments,
-		edition.link,
-		edition.linkmin,
-		edition.showInTranslationsEditor
-	);
+	return { ...edition };
 }
 
 /**

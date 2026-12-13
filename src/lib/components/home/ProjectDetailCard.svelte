@@ -366,7 +366,7 @@
 						</div>
 					</div>
 					<div class="space-y-2">
-						{#each Object.entries(projectDetail.translations) as [language, percentage] (language)}
+						{#each Object.entries(projectDetail.translations) as [id, { label: language, percentage }] (id)}
 							<div class="flex justify-between text-xs text-[var(--text-secondary)] mb-1">
 								<span>{$LL.home.translationProgress({ language })} </span>
 								<span class="font-medium text-[var(--text-primary)]">{percentage}%</span>

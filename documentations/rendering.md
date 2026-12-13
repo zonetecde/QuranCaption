@@ -240,15 +240,8 @@ horizontaux, comme dans l'application mobile de référence.
 
 ## Vérifier une même révision sans release
 
-Le workflow manuel `.github/workflows/validate-v4.yml` utilise le même `github.sha` sur les quatre
-runners. Il compile en debug Windows x64, macOS Apple Silicon et Intel sans bundle, et conserve
-l'APK Android ARM64 sept jours. Aucun secret de publication, tag ou export vidéo. Le workflow macOS
-autonome reste disponible pour les tests du DMG, de Metal et des codecs.
-
-Le déclenchement manuel sur GitHub nécessite que le workflow existe sur la branche par défaut. En
-attendant, un push de code sur `qc/v4` lance les deux compilations macOS. Sous Windows, ajouter
-`--target x86_64-pc-windows-msvc` à la commande desktop ci-dessous pour isoler la sortie quand une
-session de développement verrouille l'exécutable.
+Sous Windows, ajouter `--target x86_64-pc-windows-msvc` à la commande desktop ci-dessous pour isoler
+la sortie quand une session de développement verrouille l'exécutable.
 
 Pour une validation locale, utiliser le même commit sur chaque machine et installer les dépendances
 avec `npm ci`. Lancer la CLI Tauri depuis la racine pour qu'elle fournisse la plateforme lors de la

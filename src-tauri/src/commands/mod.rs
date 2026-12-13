@@ -1,3 +1,5 @@
+/// Packs coraniques et éditions de traduction.
+pub mod resources;
 /// Commandes IA de trimming/traduction.
 pub mod ai_translation;
 /// Transcription et analyses des discours.

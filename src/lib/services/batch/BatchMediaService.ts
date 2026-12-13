@@ -1,3 +1,4 @@
+import { capabilities } from '$lib/platform/capabilities';
 import {
 	AssetType,
 	SourceType,
@@ -339,6 +340,7 @@ export class BatchMediaService {
 		const requestId = this.createRequestId(batch.id, item.projectId);
 		this.requestItems.set(requestId, item);
 		try {
+			if (!capabilities.youtubeDownload) throw new Error(get(LL).batch.localMediaOnly());
 			return await invoke<string>('download_from_youtube', {
 				url: item.source.value,
 				type: getBatchDownloadType(mode),

@@ -1,4 +1,63 @@
 const settings = {
+	resources: {
+		title: 'Quran resources',
+		synced: 'Last sync',
+		sync: 'Refresh catalog',
+		remove: 'Remove',
+		notes: 'Footnotes',
+		failure: 'Download failed. Check your connection and retry in Resources.',
+		confirm: 'Remove this local copy? Your projects will keep their texts.',
+		welcome: 'Welcome to Quran Caption',
+		connection:
+			'Connect to the internet to complete the initial setup. Installed resources will be available offline.',
+		offline: 'No service could be reached. Connect to the internet and try again.',
+		hafsFallback: 'QPC V2 is unavailable. You can continue with Hafs and download the font later.',
+		requiredTools: 'Install FFmpeg and FFprobe to create or open a project.',
+		reinstallTools:
+			'The bundled FFmpeg or FFprobe could not start. Reinstall Quran Caption or install both tools, then try again.',
+		previewFailed: 'Could not prepare the translation preview.',
+		readings: 'Other readings',
+		wbw: 'Word by word',
+		credit: 'Quran fonts provided by Quran Foundation.',
+		attribution:
+			'Keep the publisher, source and version with the unmodified text when republishing.'
+	},
+	mediaDependencies: {
+		title: 'Media tools',
+		description: 'Install the tools you need. They stay available when Quran Caption is updated.',
+		media: 'Required for preview, import, audio processing and video export.',
+		youtube: 'Optional. Downloads audio and video from supported sites.',
+		runtime: 'Optional. YouTube downloads use Deno or a compatible Node.js installation.',
+		checking: 'Checking media tools…',
+		install: 'Install',
+		repair: 'Repair',
+		update: 'Update',
+		recheck: 'Detect again',
+		checkUpdates: 'Check for updates',
+		noUpdates: 'Your installed media tools are up to date.',
+		requiredForYouTube: 'Install the media and YouTube tools to download from this site.',
+		state: {
+			installed: 'Installed',
+			detected: 'Detected on this device',
+			missing: 'Missing',
+			incompatible: 'Incompatible or damaged'
+		},
+		phase: {
+			downloading: 'Downloading…',
+			verifying: 'Verifying integrity…',
+			extracting: 'Extracting…',
+			testing: 'Testing the installation…'
+		},
+		error: {
+			unavailable: 'Media tool installation is unavailable on this device.',
+			busy: 'This component is already being installed.',
+			catalogue_changed: 'The catalogue changed. Check the version and try again.',
+			network: 'The download could not be completed. Check your connection and try again.',
+			verification: 'The integrity check failed. Try the download again.',
+			installation:
+				'The component could not be installed. Check the available disk space and try again.'
+		}
+	},
 	quickPresets: 'Quick presets',
 	loadsEndpointModel: 'Loads endpoint + model only',
 	providerApiKeyPlaceholder: 'Provider API key',

@@ -985,11 +985,10 @@ const editor = {
 	undefinedStatus: 'غير معروف',
 	styledSubtitleTranslation: 'أسلوب الترجمة والترجمة',
 	subtitleTranslation: 'الترجمة والترجمة',
-	qdcApiUnavailable: 'QDC API غير متاح',
+
 	noTranslationsAvailable: 'لا توجد ترجمات متاحة',
 	chooseLanguageAndTranslation: 'اختر اللغة والترجمة',
-	quranApi: 'واجهة برمجة التطبيقات للقرآن',
-	quranCom: 'القرآن.كوم',
+
 	moreCount: '+{count} المزيد',
 	translationsSelected: 'تم تحديد ترجمات {count}',
 	importFromTxt: 'استيراد من TXT',
@@ -1001,7 +1000,7 @@ const editor = {
 	txtSampleLine1: '1|1|بسم الله الرحمن الرحيم خاصة.',
 	txtSampleLine2: '1|2|[الحمد لله رب العالمين]',
 	txtSampleLine3: '1|3|الرحمن الرحيم خاصة',
-	loadingQdcTranslations: 'جارٍ تحميل ترجمات QDC...',
+
 	availableCount: '{count} متاح',
 	translationPreviews: 'معاينات الترجمة',
 	previewDescription: 'معاينة الآيات الأولى من كل ترجمة',

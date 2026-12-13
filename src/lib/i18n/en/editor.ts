@@ -995,11 +995,10 @@ const editor = {
 	undefinedStatus: 'Unknown',
 	styledSubtitleTranslation: 'Styled subtitle & translation',
 	subtitleTranslation: 'Subtitle & translation',
-	qdcApiUnavailable: 'QDC API is unavailable',
+
 	noTranslationsAvailable: 'No translations available',
 	chooseLanguageAndTranslation: 'Choose a language and translation',
-	quranApi: 'Quran API',
-	quranCom: 'Quran.com',
+
 	moreCount: '+{count} more',
 	translationsSelected: '{count} translations selected',
 	importFromTxt: 'Import from TXT',
@@ -1011,7 +1010,7 @@ const editor = {
 	txtSampleLine1: '1|1|In the name of Allah, the Entirely Merciful, the Especially Merciful.',
 	txtSampleLine2: '1|2|[All] praise is [due] to Allah, Lord of the worlds',
 	txtSampleLine3: '1|3|The Entirely Merciful, the Especially Merciful',
-	loadingQdcTranslations: 'Loading QDC translations...',
+
 	availableCount: '{count} available',
 	translationPreviews: 'Translation previews',
 	previewDescription: 'Preview the first verses of each translation',

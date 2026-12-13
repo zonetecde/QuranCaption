@@ -73,6 +73,9 @@
 		icon={translationMetadata()?.flag || ''}
 		classes="flex items-center"
 	>
+		{#if edition?.provider}<p class="mb-2 text-xs text-thirdly break-words">
+				{edition.title} · {edition.provider} · v{edition.version}<br />{edition.source}
+			</p>{/if}
 		<!-- Toggle pour afficher dans l'éditeur -->
 		<div class="bg-secondary rounded-lg px-3 py-2 border border-color">
 			<label
@@ -143,17 +146,18 @@
 			</label>
 		{/if}
 
-		{#if globalState.currentProject!.detail.translations[edition.author]}
+		{#if globalState.currentProject!.detail.translations[edition.name]?.percentage}
 			<div class="flex justify-between text-xs text-[var(--text-secondary)] mb-1 mt-3">
 				<span>{$LL.editor.percentageReviewed()}</span>
 				<span class="font-medium text-[var(--text-primary)]"
-					>{globalState.currentProject!.detail.translations[edition.author]}%</span
+					>{globalState.currentProject!.detail.translations[edition.name]?.percentage}%</span
 				>
 			</div>
 			<div class="bg-[var(--border-color)] rounded h-2 overflow-hidden">
 				<div
 					class="bg-[var(--accent-primary)] h-full rounded transition-all duration-300 ease-in-out"
-					style="width: {globalState.currentProject!.detail.translations[edition.author]}%;"
+					style="width: {globalState.currentProject!.detail.translations[edition.name]
+						?.percentage}%;"
 				></div>
 			</div>
 		{/if}

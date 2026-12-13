@@ -87,16 +87,16 @@ describe('analytics privacy sanitizer', () => {
 	it('tracks stable translation sources without generated manual edition keys', () => {
 		const track = vi.spyOn(AnalyticsService, 'track').mockImplementation(() => undefined);
 
-		AnalyticsService.trackTranslationAdded('quran_api', 'English');
-		AnalyticsService.trackTranslationAdded('qdc', 'French');
+		AnalyticsService.trackTranslationAdded('quranenc', 'English');
+		AnalyticsService.trackTranslationAdded('quran_caption', 'French');
 		AnalyticsService.trackTranslationAdded('manual_txt', 'English');
 
 		expect(track).toHaveBeenNthCalledWith(1, 'translation_added', {
-			edition_source: 'quran_api',
+			edition_source: 'quranenc',
 			edition_language: 'en'
 		});
 		expect(track).toHaveBeenNthCalledWith(2, 'translation_added', {
-			edition_source: 'qdc',
+			edition_source: 'quran_caption',
 			edition_language: 'fr'
 		});
 		expect(track).toHaveBeenNthCalledWith(3, 'translation_added', {
@@ -106,13 +106,13 @@ describe('analytics privacy sanitizer', () => {
 	});
 
 	it('retains stable catalog edition keys while classifying their source', () => {
-		expect(sanitizeAnalyticsProperties({ edition_key: 'en_sahih' })).toEqual({
-			edition_source: 'quran_api',
-			edition_key: 'en_sahih'
+		expect(sanitizeAnalyticsProperties({ edition_key: 'enc-english_saheeh' })).toEqual({
+			edition_source: 'quranenc',
+			edition_key: 'enc-english_saheeh'
 		});
-		expect(sanitizeAnalyticsProperties({ edition_key: 'qdc-translation-131' })).toEqual({
-			edition_source: 'qdc',
-			edition_key: 'qdc-translation-131'
+		expect(sanitizeAnalyticsProperties({ edition_key: 'qc-fr-example' })).toEqual({
+			edition_source: 'quran_caption',
+			edition_key: 'qc-fr-example'
 		});
 		expect(sanitizeAnalyticsProperties({ edition_key: 'private-import-name' })).toEqual({
 			edition_source: 'custom'

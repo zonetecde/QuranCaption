@@ -21,7 +21,7 @@
 		translationCatalog.getTranslationMetadata(edition.language)
 	);
 	const percentageTranslated = $derived(
-		Math.round(project.detail.translations[edition.author] ?? 0)
+		Math.round(project.detail.translations[edition.name]?.percentage ?? 0)
 	);
 
 	/**
@@ -49,6 +49,10 @@
 		icon={translationMetadata()?.flag || ''}
 		classes="flex items-center"
 	>
+		{#if edition.quranEdition?.provider}<p class="mb-2 text-xs text-thirdly break-words">
+				{edition.quranEdition.title} · {edition.quranEdition.provider} · v{edition.quranEdition
+					.version}<br />{edition.quranEdition.source}
+			</p>{/if}
 		<div class="rounded-lg border border-color bg-secondary px-3 py-2">
 			<p class="text-xs text-thirdly">{copy.quranEdition()}</p>
 			<p class="mt-1 text-sm font-medium text-primary">{edition.quranEdition?.author ?? ''}</p>

@@ -1,0 +1,171 @@
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import { invoke } from '@tauri-apps/api/core';
+	import { getCurrentWindow } from '@tauri-apps/api/window';
+	import { capabilities } from '$lib/platform/capabilities';
+	import { globalState } from '$lib/runes/main.svelte';
+	import LL from '$lib/i18n/i18n-svelte';
+	import QPCFontProvider from '$lib/services/FontProvider';
+	import { library, localLibrary, syncLibrary } from '$lib/services/translationCatalog.svelte';
+	import LanguageSwitcher from '../misc/LanguageSwitcher.svelte';
+	import MediaDependencies from '../settings/MediaDependencies.svelte';
+	import FirstLaunchLanguageModal from './modals/FirstLaunchLanguageModal.svelte';
+
+	let { complete }: { complete: () => void } = $props();
+	const native = capabilities.mediaTools === 'native';
+	const managed = capabilities.mediaTools === 'managed';
+	const copy = $derived($LL.settings.resources);
+	let chooseLanguage = $state(
+		native && !globalState.settings?.persistentUiState.hasSelectedLanguage
+	);
+	let first = $state<boolean>();
+	let mediaReady = $state<boolean | undefined>(native ? true : undefined);
+	let preparing = $state(true);
+	let fontReady = $state(false);
+	const connected = $derived(Object.values(library.catalogs).some((catalog) => !!catalog?.synced));
+	const visible = $derived(first === true || mediaReady === false);
+
+	/** @returns {Promise<void>} Teste les outils fournis par le paquet macOS ou Linux. */
+	async function checkBundle(): Promise<void> {
+		mediaReady = undefined;
+		try {
+			const tools = await invoke<
+				{ name: string; resolved_path: string | null; version_output: string | null }[]
+			>('diagnose_media_binaries', { requiredOnly: true });
+			mediaReady = ['ffmpeg', 'ffprobe'].every((name) =>
+				tools.some(
+					(tool) =>
+						tool.name === name &&
+						tool.resolved_path &&
+						tool.version_output?.startsWith(name + ' version ')
+				)
+			);
+		} catch (error) {
+			console.error('FFmpeg / FFprobe', error);
+			mediaReady = false;
+		}
+	}
+
+	/** @returns {Promise<void>} Utilise le disque dès le deuxième lancement et relance les transferts manquants sur demande. */
+	async function prepare(): Promise<void> {
+		preparing = true;
+		try {
+			await localLibrary();
+			first ??= !library.installed.qpc2?.item && !connected;
+			const sync = syncLibrary();
+			try {
+				await QPCFontProvider.loadLayout();
+				fontReady = true;
+			} catch (error) {
+				console.warn('QPC V2', error);
+				// Un fournisseur joignable suffit pour démarrer avec Hafs en cas de panne du CDN et de GitHub.
+				if (first && !connected) await sync;
+			}
+		} catch (error) {
+			console.error('Resource setup', error);
+			first = true;
+		} finally {
+			preparing = false;
+		}
+	}
+
+	onMount(() => {
+		void prepare();
+		if (!native && !managed) void checkBundle();
+	});
+
+	$effect(() => {
+		if (!chooseLanguage && first === false && mediaReady) complete();
+	});
+</script>
+
+<svelte:window
+	ononline={() => {
+		if (first && !preparing && !fontReady) void prepare();
+	}}
+/>
+
+{#if chooseLanguage}
+	<FirstLaunchLanguageModal confirm={() => (chooseLanguage = false)} />
+{/if}
+<div
+	class="fixed inset-0 overflow-auto bg-primary text-primary pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+	class:hidden={chooseLanguage}
+>
+	{#if !native}
+		<div data-tauri-drag-region class="flex justify-end p-2">
+			<button
+				class="grid size-9 place-items-center rounded-lg hover:bg-red-600"
+				aria-label={$LL.common.close()}
+				onclick={() => getCurrentWindow().close()}
+			>
+				<span class="material-icons" aria-hidden="true">close</span>
+			</button>
+		</div>
+	{/if}
+	<div class="mx-auto flex min-h-[85dvh] max-w-xl flex-col justify-center p-4">
+		{#if !visible}<p role="status" class="text-center text-secondary">
+				{$LL.settings.mediaDependencies.checking()}
+			</p>{/if}
+		<section
+			class="space-y-5 rounded-2xl border border-color bg-secondary p-5 shadow-xl sm:p-7"
+			class:hidden={!visible}
+			aria-labelledby="welcome-title"
+		>
+			<header class="flex items-center justify-between gap-3">
+				<img src="/favicon.png" alt="" class="size-14 rounded-xl" />
+				{#if !native}<LanguageSwitcher />{/if}
+			</header>
+			<div class="space-y-2">
+				<h1 id="welcome-title" class="text-2xl font-bold">{copy.welcome()}</h1>
+				{#if first}
+					<p class="text-sm text-secondary">{copy.connection()}</p>
+				{/if}
+			</div>
+			{#if first}
+				<div class="rounded-xl border border-color bg-primary p-4 space-y-3">
+					<div class="flex items-center justify-between gap-3" role="status">
+						<bdi class="font-semibold">QPC V2</bdi>
+						{#if fontReady}
+							<span class="text-sm">{$LL.settings.mediaDependencies.state.installed()}</span>
+						{:else if preparing}
+							<span class="text-sm"
+								>{$LL.settings.mediaDependencies.phase.downloading()}
+								{library.progress.qpc2 ?? 0} %</span
+							>
+						{/if}
+					</div>
+					{#if preparing}
+						<progress
+							aria-label="QPC V2"
+							class="block h-2 w-full accent-accent-primary"
+							max="100"
+							value={library.progress.qpc2}
+						></progress>
+					{:else if !fontReady}
+						<p role="alert" class="text-sm text-primary">
+							{connected ? copy.hafsFallback() : copy.offline()}
+						</p>
+						<button class="btn-accent px-4 py-2" onclick={() => void prepare()}
+							>{$LL.common.retry()}</button
+						>
+					{/if}
+				</div>
+			{/if}
+			{#if managed}
+				{#if mediaReady === false}<p class="text-sm">{copy.requiredTools()}</p>{/if}
+				<MediaDependencies onRequiredState={(ready) => (mediaReady = ready)} />
+			{:else if mediaReady === false}
+				<p role="alert" class="text-sm">{copy.reinstallTools()}</p>
+				<button class="btn-accent px-4 py-2" onclick={() => void checkBundle()}
+					>{$LL.common.retry()}</button
+				>
+			{/if}
+			<button
+				class="btn-accent w-full py-3 disabled:opacity-50"
+				disabled={!mediaReady || preparing || (!fontReady && !connected)}
+				onclick={complete}>{$LL.home.continue()}</button
+			>
+		</section>
+	</div>
+</div>

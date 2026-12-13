@@ -1,4 +1,7 @@
 export class Edition {
+	provider?: 'QuranEnc.com' | 'Quran Caption';
+	languageCode?: string;
+
 	constructor(
 		public key: string,
 		public name: string,
@@ -7,8 +10,8 @@ export class Edition {
 		public direction: string,
 		public source: string,
 		public comments: string,
-		public link: string,
-		public linkmin: string,
+		public title: string,
+		public version: string,
 		public showInTranslationsEditor: boolean = true,
 		public quranEdition?: Edition | null
 	) {}

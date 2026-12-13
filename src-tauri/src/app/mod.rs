@@ -102,6 +102,8 @@ pub fn run() {
             if let Ok(resource_dir) = app.path().resource_dir() {
                 binaries::init_resource_dir(resource_dir);
             }
+            #[cfg(windows)]
+            binaries::managed::init(app.handle());
 
             // Initialisation du plugin updater (desktop uniquement).
             #[cfg(desktop)]

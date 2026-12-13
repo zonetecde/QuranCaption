@@ -152,6 +152,8 @@ class GlobalState {
 			| 'quran-foundation'
 			| 'default-values'
 			| 'backup'
+			| 'resources'
+			| 'media-dependencies'
 			| 'support'
 			| 'contact'
 			| 'about',

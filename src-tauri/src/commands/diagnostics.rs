@@ -40,9 +40,9 @@ pub fn format_ffprobe_exec_failed(details: &str) -> String {
 }
 
 /// Extrait la première ligne de sortie de version d'un binaire.
-fn get_binary_version_line(binary_path: &str) -> Option<String> {
+fn get_binary_version_line(binary_path: &str, name: &str) -> Option<String> {
     let mut cmd = Command::new(binary_path);
-    cmd.arg("-version");
+    cmd.arg(if name == "yt-dlp" { "--version" } else { "-version" });
     configure_command_no_window(&mut cmd);
     match cmd.output() {
         Ok(output) if output.status.success() => {
@@ -64,15 +64,18 @@ fn get_binary_version_line(binary_path: &str) -> Option<String> {
 
 /// Commande IPC de diagnostic de résolution des binaires ffmpeg/ffprobe/yt-dlp.
 #[tauri::command]
-pub fn diagnose_media_binaries() -> Vec<BinaryDiagnosticResult> {
-    ["ffmpeg", "ffprobe", "yt-dlp"]
+pub async fn diagnose_media_binaries(required_only: Option<bool>) -> Vec<BinaryDiagnosticResult> {
+    let names = ["ffmpeg", "ffprobe", "yt-dlp"];
+    // Le démarrage ne doit pas dépendre du lanceur Python de l’outil facultatif.
+    let count = if required_only.unwrap_or(false) { 2 } else { names.len() };
+    names[..count]
         .iter()
         .map(|name| {
             let debug = binaries::resolve_binary_debug(name);
             let version_output = debug
                 .resolved_path
                 .as_deref()
-                .and_then(get_binary_version_line);
+                .and_then(|path| get_binary_version_line(path, name));
             BinaryDiagnosticResult {
                 name: debug.name,
                 resolved_path: debug.resolved_path,

@@ -8,6 +8,11 @@ import RiwayahProvider, {
 import { normalizeRiwayahSegmentationResponse } from '$lib/services/autoSegmentation/riwayah';
 import type { SegmentationResponse } from '$lib/services/autoSegmentation/types';
 
+vi.mock('$lib/services/translationCatalog.svelte', () => ({
+	packJson: async (id: string, name: string) =>
+		JSON.parse(await readFile('resources/' + id + '/' + name, 'utf8')),
+	packBytes: async (id: string, name: string) => readFile('resources/' + id + '/' + name)
+}));
 const riwayat = RIWAYAH_OPTIONS.filter((riwayah): riwayah is NonHafsRiwayah => riwayah !== 'Hafs');
 const warsh = {
 	getVerseSlice: RiwayahProvider.getVerseSlice.bind(RiwayahProvider, 'Warsh'),
@@ -19,12 +24,6 @@ const warsh = {
 
 describe('RiwayahProvider', () => {
 	beforeAll(async () => {
-		vi.stubGlobal('fetch', async (input: string | URL | Request) => {
-			const url = String(input);
-			const slug = url.split('/')[2];
-			const fileName = url.endsWith('ayah-map.json') ? 'ayah-map.json' : 'verses.json';
-			return new Response(await readFile(`static/riwayat/${slug}/${fileName}`), { status: 200 });
-		});
 		await Promise.all(riwayat.map((riwayah) => RiwayahProvider.prefetch(riwayah)));
 	});
 
@@ -340,9 +339,9 @@ describe('RiwayahProvider', () => {
 		['qumbul', 'qumbul/data/QumbulData_v07.json']
 	])('records the official KFGQPC source for %s', async (slug, sourcePath) => {
 		const [payloadBuffer, ttf, woff2] = await Promise.all([
-			readFile(`static/riwayat/${slug}/verses.json`),
-			readFile(`static/riwayat/${slug}/font.ttf`),
-			readFile(`static/riwayat/${slug}/font.woff2`)
+			readFile(`resources/riwayat/${slug}/verses.json`),
+			readFile(`resources/riwayat/${slug}/font.ttf`),
+			readFile(`resources/riwayat/${slug}/font.woff2`)
 		]);
 		const payload = JSON.parse(payloadBuffer.toString('utf8'));
 

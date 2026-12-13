@@ -1,3 +1,4 @@
+import { packJson } from './translationCatalog.svelte';
 export type WbwTranslationLanguageCode = 'en' | 'fr' | 'de' | 'hi' | 'id' | 'ur' | 'bn';
 
 export type WbwTranslationLanguageOption = {
@@ -20,6 +21,11 @@ export const WBW_TRANSLATION_LANGUAGES: WbwTranslationLanguageOption[] = [
 
 const wbwTranslationCache = new Map<WbwTranslationLanguageCode, Promise<WbwTranslationData>>();
 
+if (typeof window !== 'undefined')
+	window.addEventListener('qc-resource', (event) => {
+		if ((event as CustomEvent<string>).detail === 'wbw') wbwTranslationCache.clear();
+	});
+
 export class WbwTranslationService {
 	/**
 	 * Charge les traductions WBW locales pour une langue.
@@ -30,11 +36,9 @@ export class WbwTranslationService {
 		if (!wbwTranslationCache.has(languageCode)) {
 			wbwTranslationCache.set(
 				languageCode,
-				fetch(`/translations/wbw/${languageCode}.json`).then((response) => {
-					if (!response.ok) {
-						throw new Error(`Unable to load WBW translation language: ${languageCode}`);
-					}
-					return response.json() as Promise<WbwTranslationData>;
+				packJson<WbwTranslationData>('wbw', languageCode + '.json').catch((error) => {
+					wbwTranslationCache.delete(languageCode);
+					throw error;
 				})
 			);
 		}

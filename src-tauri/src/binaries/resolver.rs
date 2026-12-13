@@ -1,9 +1,11 @@
 use std::collections::HashSet;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
+#[cfg(not(windows))]
 use std::process::Command;
 use std::sync::OnceLock;
 
+#[cfg(not(windows))]
 use crate::utils::process::configure_command_no_window;
 
 use super::diagnostics::{BinaryResolutionAttempt, BinaryResolveDebugInfo, BinaryResolveError};
@@ -17,8 +19,12 @@ pub fn init_resource_dir(dir: PathBuf) {
 
 /// Retourne la liste ordonnee des emplacements candidats pour un binaire donne.
 fn binary_candidates(bin: &str) -> Vec<PathBuf> {
-    let mut paths = vec![Path::new("binaries").join(bin)];
-    paths.push(Path::new("resources").join("binaries").join(bin));
+    let mut paths = Vec::new();
+    #[cfg(all(not(windows), debug_assertions))]
+    {
+        paths.push(Path::new("binaries").join(bin));
+        paths.push(Path::new("resources").join("binaries").join(bin));
+    }
 
     if let Some(resource_dir) = RESOURCE_DIR.get() {
         paths.push(resource_dir.join("binaries").join(bin));
@@ -91,14 +97,16 @@ fn binary_candidates(bin: &str) -> Vec<PathBuf> {
         paths.push(Path::new("/opt/local/bin").join(bin));
     }
 
-    if let Ok(manifest_dir) = std::env::var("CARGO_MANIFEST_DIR") {
-        paths.push(Path::new(&manifest_dir).join("binaries").join(bin));
-        paths.push(
-            Path::new(&manifest_dir)
-                .join("resources")
-                .join("binaries")
-                .join(bin),
-        );
+    if cfg!(debug_assertions) {
+        if let Ok(manifest_dir) = std::env::var("CARGO_MANIFEST_DIR") {
+            paths.push(Path::new(&manifest_dir).join("binaries").join(bin));
+            paths.push(
+                Path::new(&manifest_dir)
+                    .join("resources")
+                    .join("binaries")
+                    .join(bin),
+            );
+        }
     }
 
     dedupe_paths(paths)
@@ -118,6 +126,7 @@ fn dedupe_paths(paths: Vec<PathBuf>) -> Vec<PathBuf> {
 }
 
 /// Retourne la premiere ligne non vide d'un texte.
+#[cfg(not(windows))]
 fn first_non_empty_line(text: &str) -> String {
     text.lines()
         .find(|line| !line.trim().is_empty())
@@ -151,6 +160,7 @@ fn classify_spawn_error(error: &std::io::Error) -> (&'static str, String) {
 }
 
 /// Retourne les arguments de probe appropries pour un binaire donne.
+#[cfg(not(windows))]
 fn probe_args_for(binary_name: &str) -> &'static [&'static str] {
     let normalized = binary_name
         .strip_suffix(".exe")
@@ -164,6 +174,7 @@ fn probe_args_for(binary_name: &str) -> &'static [&'static str] {
 }
 
 /// Verifie qu'un binaire peut etre execute et renvoie un diagnostic exploitable.
+#[cfg(not(windows))]
 fn test_binary_version(binary: &str, binary_name: &str) -> Result<(), (String, String)> {
     let probe_args = probe_args_for(binary_name);
     let mut cmd = Command::new(binary);
@@ -200,6 +211,15 @@ fn test_binary_version(binary: &str, binary_name: &str) -> Result<(), (String, S
     }
 }
 
+/// Vérifie les capacités d'un exécutable Windows résolu par chemin absolu.
+#[cfg(windows)]
+fn test_binary_version(binary: &str, binary_name: &str) -> Result<(), (String, String)> {
+    super::windows_probe::check(Path::new(binary), binary_name).map(|_| ()).map_err(|error| {
+        let (outcome, detail) = classify_spawn_error(&error);
+        (outcome.to_string(), detail)
+    })
+}
+
 /// Tente de resoudre un binaire et retourne le chemin retenu plus les tentatives.
 fn resolve_binary_with_attempts(
     name: &str,
@@ -212,15 +232,36 @@ fn resolve_binary_with_attempts(
 
     let mut attempts = Vec::new();
 
-    for path in binary_candidates(&bin) {
-        if path.exists() {
-            let canonical = path.canonicalize().unwrap_or(path);
-            let candidate = canonical.to_string_lossy().to_string();
+    #[cfg(windows)]
+    if let Some(path) = super::managed::resolve(name) {
+        let candidate = path.to_string_lossy().into_owned();
+        attempts.push(BinaryResolutionAttempt {
+            candidate: candidate.clone(),
+            source: "managed".to_string(),
+            outcome: "ok".to_string(),
+            detail: None,
+        });
+        return Ok((candidate, attempts));
+    }
+
+    let candidates = binary_candidates(&bin).into_iter().map(|path| (path, "bundled_or_known_path"));
+    #[cfg(windows)]
+    let candidates = candidates.chain(
+        std::env::var_os("PATH").into_iter()
+            .flat_map(|value| std::env::split_paths(&value).collect::<Vec<_>>())
+            .filter(|dir| dir.is_absolute())
+            .map(|dir| (dir.join(&bin), "system_path")),
+    );
+    for (path, source) in candidates {
+        if path.is_file() {
+            #[cfg(not(windows))]
+            let path = path.canonicalize().unwrap_or(path);
+            let candidate = path.to_string_lossy().into_owned();
             match test_binary_version(&candidate, name) {
                 Ok(()) => {
                     attempts.push(BinaryResolutionAttempt {
                         candidate: candidate.clone(),
-                        source: "bundled_or_known_path".to_string(),
+                        source: source.to_string(),
                         outcome: "ok".to_string(),
                         detail: None,
                     });
@@ -229,7 +270,7 @@ fn resolve_binary_with_attempts(
                 Err((outcome, detail)) => {
                     attempts.push(BinaryResolutionAttempt {
                         candidate,
-                        source: "bundled_or_known_path".to_string(),
+                        source: source.to_string(),
                         outcome,
                         detail: Some(detail),
                     });
@@ -238,15 +279,15 @@ fn resolve_binary_with_attempts(
         } else {
             attempts.push(BinaryResolutionAttempt {
                 candidate: path.to_string_lossy().to_string(),
-                source: "bundled_or_known_path".to_string(),
+                source: source.to_string(),
                 outcome: "missing".to_string(),
                 detail: None,
             });
         }
     }
 
-    let base = bin.strip_suffix(".exe").unwrap_or(&bin);
-    for candidate in [bin.as_str(), base] {
+    #[cfg(not(windows))]
+    for candidate in [bin.as_str(), bin.strip_suffix(".exe").unwrap_or(&bin)] {
         match test_binary_version(candidate, name) {
             Ok(()) => {
                 attempts.push(BinaryResolutionAttempt {

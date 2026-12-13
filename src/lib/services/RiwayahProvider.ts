@@ -1,3 +1,4 @@
+import { getVerseCount, getVerseWordCount, validInclusiveRange } from '$lib/core/quran';
 import { globalState } from '$lib/runes/main.svelte';
 
 export const RIWAYAH_OPTIONS = [
@@ -144,7 +145,8 @@ export function getRiwayahForFontFamily(fontFamily: unknown): NonHafsRiwayah | n
 	if (typeof fontFamily !== 'string') return null;
 	return (
 		(Object.entries(RIWAYAH_CONFIG).find(([, config]) => config.fontFamily === fontFamily)?.[0] as
-			NonHafsRiwayah | undefined) ?? null
+			| NonHafsRiwayah
+			| undefined) ?? null
 	);
 }
 
@@ -181,6 +183,14 @@ export class RiwayahProvider {
 		verse: number,
 		word: number
 	): RiwayahWordMapping | undefined {
+		if (
+			!getVerseCount(surah) ||
+			!Number.isSafeInteger(verse) ||
+			verse < 0 ||
+			!Number.isSafeInteger(word) ||
+			word < 1
+		)
+			return undefined;
 		const data = dataCache.get(riwayah);
 		if (!data) return undefined;
 		let mappings = data.wordMappings.get(surah);
@@ -256,6 +266,8 @@ export class RiwayahProvider {
 		endWordIndex: number,
 		showVerseNumbers: boolean
 	): RiwayahRenderSlice | null {
+		if (!validInclusiveRange(startWordIndex, endWordIndex, getVerseWordCount(surah, verse), 0))
+			return null;
 		const data = dataCache.get(riwayah);
 		if (!data) {
 			void loadRiwayahData(riwayah);

@@ -1,37 +1,7 @@
 import type { VerseRef, CoverageGapDependencies, SegmentationSegment } from './types';
 import { getPredefinedType } from './predefined';
-
-/**
- * Parse une référence de verset au format "surah:verse:word".
- *
- * @param {string | undefined} ref Chaîne de référence brute.
- * @returns {VerseRef | null} Référence parsée ou null si invalide.
- */
-export function parseVerseRef(ref?: string): VerseRef | null {
-	if (!ref) return null;
-
-	const match: RegExpMatchArray | null = ref.match(/^(\d+):(\d+):(\d+)$/);
-	if (!match) return null;
-
-	return {
-		surah: Number(match[1]),
-		verse: Number(match[2]),
-		word: Number(match[3])
-	};
-}
-
-/**
- * Compare deux références de versets (ordre croissant sourate > verset > mot).
- *
- * @param {VerseRef} a Première référence.
- * @param {VerseRef} b Deuxième référence.
- * @returns {number} Nombre négatif si a < b, 0 si égal, positif si a > b.
- */
-export function compareVerseRefs(a: VerseRef, b: VerseRef): number {
-	if (a.surah !== b.surah) return a.surah - b.surah;
-	if (a.verse !== b.verse) return a.verse - b.verse;
-	return a.word - b.word;
-}
+import { compareVerseRefs, parseVerseRef } from '$lib/core/quran';
+export { compareVerseRefs, parseVerseRef };
 
 /**
  * Détecte les indices de segments qui créent des trous de couverture dans les versets.
@@ -50,17 +20,6 @@ export async function detectCoverageGapIndices(
 	deps: CoverageGapDependencies
 ): Promise<Set<number>> {
 	const { getVerseWordCount, getVerseCount, getSurahCount } = deps;
-
-	const normalizeRef = async (ref: VerseRef): Promise<VerseRef | null> => {
-		const wordCount = await getVerseWordCount(ref.surah, ref.verse);
-		if (!wordCount || wordCount <= 0) return null;
-
-		let word = ref.word;
-		if (word < 1) word = 1;
-		if (word > wordCount) word = wordCount;
-
-		return { surah: ref.surah, verse: ref.verse, word };
-	};
 
 	const getExpectedNextRef = async (ref: VerseRef): Promise<VerseRef | null> => {
 		const wordCount = await getVerseWordCount(ref.surah, ref.verse);
@@ -113,18 +72,15 @@ export async function detectCoverageGapIndices(
 		if (segment.error) continue;
 		if (getPredefinedType(segment.ref_from, segment.special_type)) continue;
 
-		const rawStartRef = parseVerseRef(segment.ref_from);
-		const rawEndRef = parseVerseRef(segment.ref_to);
-		if (!rawStartRef || !rawEndRef) continue;
-		if (rawStartRef.surah !== rawEndRef.surah) continue;
-
-		let startRef = await normalizeRef(rawStartRef);
-		let endRef = await normalizeRef(rawEndRef);
-		if (!startRef || !endRef) continue;
-
-		if (compareVerseRefs(startRef, endRef) > 0) {
-			[startRef, endRef] = [endRef, startRef];
-		}
+		const startRef = parseVerseRef(segment.ref_from);
+		const endRef = parseVerseRef(segment.ref_to);
+		if (
+			!startRef ||
+			!endRef ||
+			startRef.surah !== endRef.surah ||
+			compareVerseRefs(startRef, endRef) > 0
+		)
+			continue;
 
 		normalizedSegments[i] = { startRef, endRef };
 

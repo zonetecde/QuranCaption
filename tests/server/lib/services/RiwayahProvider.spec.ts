@@ -30,6 +30,13 @@ describe('RiwayahProvider', () => {
 
 	afterAll(() => vi.unstubAllGlobals());
 
+	it.each(riwayat)('validates %s slices against the shared Hafs coordinates', (riwayah) => {
+		expect(RiwayahProvider.getVerseSlice(riwayah, 1, 200, 0, 0, false)).toBeNull();
+		expect(RiwayahProvider.getVerseSlice(riwayah, 1, 1, 0, 4, false)).toBeNull();
+		expect(RiwayahProvider.getVerseSlice(riwayah, 1, 1, 2, 1, false)).toBeNull();
+		expect(RiwayahProvider.getVerseSlice(riwayah, 1, 1, 0, 3, false)).not.toBeNull();
+	});
+
 	it('maps merged and split Warsh verses back to internal Hafs word references', () => {
 		expect(RiwayahProvider.getHafsWordMapping('Warsh', 55, 1, 2)?.locations).toEqual(['55:2:1']);
 		expect(RiwayahProvider.getHafsWordMapping('Warsh', 55, 2, 3)?.locations).toEqual(['55:4:1']);

@@ -159,6 +159,14 @@ describe('Quran reflection OAuth continuity', () => {
 		).toBe('single');
 	});
 
+	it('discards nonexistent verses before sending requests', async () => {
+		const request = vi.fn();
+		vi.stubGlobal('fetch', request);
+		await expect(getCuratedReflections(1, 1, 200, 'en')).resolves.toEqual([]);
+		await expect(createPrivateReflectionNote('token', 'note', 114, 1, 286)).rejects.toThrow();
+		expect(request).not.toHaveBeenCalled();
+	});
+
 	it('rejects corrupt pending reflection state', () => {
 		expect(parsePendingQuranReflection('{broken')).toBeNull();
 		expect(parsePendingQuranReflection(JSON.stringify({ draft: 'missing range' }))).toBeNull();

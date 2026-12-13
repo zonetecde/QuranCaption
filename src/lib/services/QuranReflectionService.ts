@@ -1,3 +1,4 @@
+import { getVerseCount, getVerseWordCount, validInclusiveRange } from '$lib/core/quran';
 import { env } from '$env/dynamic/public';
 
 const DEFAULT_API_BASE_URL = 'https://api.qurancaption.com';
@@ -62,9 +63,12 @@ export function parsePendingQuranReflection(value: string): PendingQuranReflecti
 		const pending = JSON.parse(value) as PendingQuranReflection;
 		if (
 			!pending.context?.surahs?.length ||
-			typeof pending.surah !== 'number' ||
-			typeof pending.from !== 'number' ||
-			typeof pending.to !== 'number' ||
+			!validInclusiveRange(pending.from, pending.to, getVerseCount(pending.surah), 1) ||
+			pending.context.surahs.some(
+				({ surah, ranges }) =>
+					!ranges?.length ||
+					ranges.some(({ from, to }) => !validInclusiveRange(from, to, getVerseCount(surah), 1))
+			) ||
 			typeof pending.draft !== 'string' ||
 			(pending.selectionMode !== undefined &&
 				pending.selectionMode !== 'whole' &&
@@ -125,6 +129,7 @@ export function deriveQuranReflectionContext(
 	const surahOrder: number[] = [];
 
 	for (const clip of clips) {
+		if (!getVerseWordCount(clip.surah, clip.verse)) continue;
 		const includedStart = Math.max(exportStart, clip.startTime);
 		const includedEnd = Math.min(exportEnd, clip.endTime);
 		if (includedEnd <= includedStart) continue;
@@ -178,6 +183,7 @@ export async function getCuratedReflections(
 	language: string,
 	signal?: AbortSignal
 ): Promise<QuranReflectionPreview[]> {
+	if (!validInclusiveRange(from, to, getVerseCount(surah), 1)) return [];
 	const endpoint = new URL(
 		'/quran-reflect/reflections',
 		env.PUBLIC_STYLE_LIBRARY_API_BASE_URL?.trim() || DEFAULT_API_BASE_URL
@@ -234,6 +240,8 @@ async function postReflectionApi<T>(
 	accessToken: string,
 	body: Record<string, unknown>
 ): Promise<T> {
+	if (!validInclusiveRange(body.from, body.to, getVerseCount(body.chapterId), 1))
+		throw new RangeError('Invalid Quran reference');
 	const endpoint = new URL(
 		path,
 		env.PUBLIC_STYLE_LIBRARY_API_BASE_URL?.trim() || DEFAULT_API_BASE_URL

@@ -1,3 +1,5 @@
+import { getVerseCount, getVerseWordCount, validInclusiveRange } from '$lib/core/quran';
+
 type RawWord = { c: string; d: string; e: string; i?: string };
 type RawVerse = { w: RawWord[] };
 type RawSurah = {
@@ -47,13 +49,8 @@ export class Verse {
 		endIndex: number,
 		script: 'uthmani' | 'indopak' = 'uthmani'
 	): string {
-		if (startIndex < 0 || endIndex >= this.words.length || startIndex > endIndex) {
-			if (endIndex >= this.words.length) {
-				return this.getArabicTextBetweenTwoIndexes(startIndex, this.words.length - 1, script);
-			} else {
-				throw new Error('Invalid index range');
-			}
-		}
+		if (!validInclusiveRange(startIndex, endIndex, this.words.length, 0))
+			throw new Error('Invalid index range');
 		return this.words
 			.slice(startIndex, endIndex + 1)
 			.map((word) => (script === 'indopak' ? word.indopak : word.arabic))
@@ -61,13 +58,8 @@ export class Verse {
 	}
 
 	getWordByWordTranslationBetweenTwoIndexes(startIndex: number, endIndex: number): string[] {
-		if (startIndex < 0 || endIndex >= this.words.length || startIndex > endIndex) {
-			if (endIndex >= this.words.length) {
-				return this.getWordByWordTranslationBetweenTwoIndexes(startIndex, this.words.length - 1);
-			} else {
-				throw new Error('Invalid index range');
-			}
-		}
+		if (!validInclusiveRange(startIndex, endIndex, this.words.length, 0))
+			throw new Error('Invalid index range');
 		return this.words.slice(startIndex, endIndex + 1).map((word) => word.translation);
 	}
 
@@ -198,8 +190,7 @@ export class Quran {
 	}
 
 	static getVerseCount(surah: number): number {
-		const foundSurah = Quran.surahs.find((s) => s.id === surah);
-		return foundSurah ? foundSurah.totalAyah : 0;
+		return getVerseCount(surah);
 	}
 
 	static getSurahsNames(): { id: number; transliteration: string }[] {
@@ -234,6 +225,7 @@ export class Quran {
 	 * Obtient un verset spécifique
 	 */
 	static async getVerse(surahId: number, verseId: number): Promise<Verse | undefined> {
+		if (!getVerseWordCount(surahId, verseId)) return undefined;
 		const surah = await Quran.getSurah(surahId);
 		return surah.verses.find((verse) => verse.id === verseId);
 	}

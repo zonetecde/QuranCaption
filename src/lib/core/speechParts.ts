@@ -1,3 +1,5 @@
+import { getVerseWordCount, validInclusiveRange } from './quran';
+
 /** Une plage de mots est locale à sa portion, y compris après un déplacement. */
 export type TranslationInlineStyleRun = {
 	startWordIndex: number;
@@ -46,22 +48,11 @@ export function referenceKey(reference: QuranTranscriptReference): string {
 
 /** @param {QuranTranscriptReference} ref Référence à contrôler. @returns {boolean} Bornes entières et cohérentes. */
 export function validReference(ref: QuranTranscriptReference): boolean {
-	return (
-		!!ref &&
-		Number.isSafeInteger(ref.surah) &&
-		ref.surah >= 1 &&
-		ref.surah <= 114 &&
-		Number.isSafeInteger(ref.verse) &&
-		ref.verse >= 1 &&
-		ref.verse <= 286 &&
-		((ref.startWord === null && ref.endWord === null) ||
-			(ref.startWord !== null &&
-				ref.endWord !== null &&
-				Number.isSafeInteger(ref.startWord) &&
-				Number.isSafeInteger(ref.endWord) &&
-				ref.startWord >= 1 &&
-				ref.endWord >= ref.startWord))
-	);
+	if (!ref) return false;
+	const count = getVerseWordCount(ref.surah, ref.verse);
+	return ref.startWord === null && ref.endWord === null
+		? count > 0
+		: validInclusiveRange(ref.startWord, ref.endWord, count, 1);
 }
 
 /**
@@ -92,6 +83,8 @@ export function withTextSlots(parts: readonly SpeechPart[]): SpeechPart[] {
 		if (!validSpeechPartId(part.id) || ids.has(part.id))
 			throw new TypeError('Invalid or duplicate speech part id');
 		ids.add(part.id);
+		if (part.type === 'quran' && !validReference(part.reference))
+			throw new TypeError('Invalid Quran reference');
 		if (part.type !== 'text' && result.at(-1)?.type !== 'text') result.push(textPart());
 		result.push(part);
 	}

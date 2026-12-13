@@ -1,3 +1,6 @@
+import { getVerseCount, validInclusiveRange } from '$lib/core/quran';
+import LL from '$lib/i18n/i18n-svelte';
+import { get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
 import { appDataDir, join } from '@tauri-apps/api/path';
 import { exists, readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
@@ -143,6 +146,10 @@ export class QuranicUniversalAudioService {
 		verseFrom: number,
 		verseTo: number
 	): Promise<QuaSegmentsResponse> {
+		if (!validInclusiveRange(verseFrom, verseTo, getVerseCount(chapter), 1))
+			throw new RangeError(
+				get(LL).editor.quranReferenceInvalid({ reference: `${chapter}:${verseFrom}-${verseTo}` })
+			);
 		const response = (await invoke('preload_segments', {
 			recitation,
 			chapter,
@@ -166,6 +173,8 @@ export class QuranicUniversalAudioService {
 	 * @throws {Error} Si l'API renvoie une erreur.
 	 */
 	static async getAudioUrl(recitation: string, chapter: number): Promise<QuaAudioResponse> {
+		if (!getVerseCount(chapter))
+			throw new RangeError(get(LL).editor.quranReferenceInvalid({ reference: String(chapter) }));
 		const response = (await invoke('preload_audio', {
 			recitation,
 			chapter

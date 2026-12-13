@@ -16,7 +16,7 @@ import {
 	getTranslationWordCount,
 	toggleTranslationInlineStyleRuns,
 	type TranslationInlineStyleFlags,
-	type VerseTranslation,
+	type SpeechTranslation,
 	type TranslationInlineStyleRun,
 	type TranslationInlineTextSegment
 } from '$lib/classes/Translation.svelte';
@@ -269,26 +269,26 @@ export function getTranscriptReferenceRenderParts(
  * @param {ProjectTranslation} projectTranslation Catalogue des traductions du projet.
  * @param {SpeechClip} clip Sous-titre source.
  * @param {string} id Identifiant de l'édition.
- * @param {VerseTranslation} translation Texte et ajustement des portions.
+ * @param {SpeechTranslation} translation Texte et ajustement des portions.
  * @returns {TranscriptReferenceRenderPart[]} Fragments dans l'ordre de lecture.
  */
 export function translatedParts(
 	projectTranslation: ProjectTranslation,
 	clip: SpeechClip,
 	id: string,
-	translation: VerseTranslation
+	translation: SpeechTranslation
 ): TranscriptReferenceRenderPart[] {
-	const linked = Object.keys(translation.partWbwRanges).length > 0;
+	const linked = Object.values(translation.parts).some((part) => part.wbwRanges?.length);
 	return spaceParts(
 		clip.parts.map((part) => {
 			const text =
 				part.type === 'quran'
 					? projectTranslation.resolveSpeechQuranText(id, translation, part)
-					: (translation.partTexts[part.id] ?? '');
+					: translation.textPart(part.id).text;
 			return {
 				id: part.id,
 				text,
-				inlineStyleRuns: translation.partStyles[part.id],
+				inlineStyleRuns: translation.parts[part.id].inlineStyleRuns,
 				sourceWordCount: linked
 					? part.type === 'quran'
 						? getQuranTranscriptReferenceWordCount(part.reference)

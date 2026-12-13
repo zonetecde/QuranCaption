@@ -1,5 +1,8 @@
 # Distribution Windows V4
 
+Cette mesure décrit l’étape des outils multimédias. La [phase suivante](quran-resources.md) mesure
+le retrait des ressources coraniques et le coût complet du premier lancement.
+
 ## Contenu de l'installateur
 
 L'installateur NSIS x64 de référence, compilé depuis `qc/v4` à `7a85120fd` avec les outils du

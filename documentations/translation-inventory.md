@@ -1,7 +1,69 @@
 # Inventaire des catalogues au 13 décembre 2026
 
-Référence d29d4f291. Les rapprochements par auteur ne prouvent pas l’identité des versions. Voir le
-bilan des ressources avant toute reprise.
+Référence `d29d4f291` pour les anciens fournisseurs.
+
+## Choix pour les 15 éditions locales
+
+Le [bilan des ressources](quran-resources.md) décrit le stockage. Le catalogue commun comprend 91
+éditions dans 62 codes de langue ou d’écriture. Les 78 éditions du
+[catalogue QuranEnc](https://quranenc.com/api/v1/translations/list/) sont accessibles directement.
+Les 13 autres sont sur [l’API Quran Caption](https://api.qurancaption.com/translations).
+
+Les nombres ci-dessous comparent les textes par référence, sur 6 236 versets. Pour repérer les
+variantes, une deuxième comparaison retient uniquement les lettres après décomposition Unicode NFKD
+et passage en minuscules. Cette opération est réservée à l’audit. Elle ne modifie aucun texte
+proposé et ne prouve pas l’équivalence d’une révision.
+
+| Ancienne édition                           | Décision et motifs                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Saheeh International, deuxième fichier QUL | QuranEnc `english_saheeh`, Noor International. 4 623 correspondances exactes et 6 236 après normalisation. Notes et ponctuation de l’édition publiée conservées.                                                                                                                                                                                                                                                                                                                                       |
+| Bubenheim et Elyas                         | QuranEnc `german_bubenheim`. 6 226 correspondances exactes, 6 234 après normalisation. Les différences de lettres concernent le nom en 12:6 et le début de la sourate 26, où le fichier local donnait la Basmala pour 26:1.                                                                                                                                                                                                                                                                            |
+| Muhammad Hamidullah                        | QC `fr-hamidullah-tanzil`, [Tanzil](https://tanzil.net/trans/), 18 juillet 2011. Le fichier antérieur référençait QuranEnc v1.0.0 avec des corrections locales. La v1.0.2 hors catalogue donne 5 244 correspondances exactes et 6 232 après normalisation. Elle reprend le passage de 6:42 en 6:24 et diffère en 35:11, 35:29 et 44:37. La copie de Tanzil distingue les deux passages et contient les trois corrections. Elle a sa propre typographie. Aucun correctif appliqué au texte de QuranEnc. |
+| Mustafa Khattab                            | QC `en-mustafakhattab`, The Clear Quran, Allah Edition. Pas d’équivalent identifié chez QuranEnc.                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Saheeh International, GlobalQuran          | QC `en-saheehinternational`. 2 458 versets identiques à QuranEnc et 5 071 après normalisation. Cette révision reste distincte.                                                                                                                                                                                                                                                                                                                                                                         |
+| Mufti Taqi Usmani                          | QC `urd-muftitaqiusmani-roman`. Ourdou romanisé.                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Muhammad Junagarhi et Muhammad Kazim       | QC `urd-muhammadjunagar1`. Écriture latine distincte du texte en alphabet arabo-persan de QuranEnc.                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Assane Sylla                               | QC `wolof`. Pas d’édition wolof dans la liste QuranEnc.                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Sani Umar Rijiyar Lemo                     | QC `hau-saniumarijiyarlemo`. Le catalogue haoussa QuranEnc crédite un autre auteur.                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Quran Lalithasaram                         | QC `mal-quranlalithasaram`. Karakunnu et Vanidas, distincts des traducteurs de l’édition malayalam de QuranEnc.                                                                                                                                                                                                                                                                                                                                                                                        |
+| Hamza Roberto Piccardo                     | QC `it-piccardo`. Pas d’édition italienne dans la liste QuranEnc.                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Sofian S. Siregar                          | QC `nl-siregar`. Seulement 30 correspondances après normalisation avec l’édition néerlandaise Rowwad.                                                                                                                                                                                                                                                                                                                                                                                                  |
+| Samir El Hayek                             | QC `pt-elhayek`. L’édition portugaise de QuranEnc est celle de Helmi Nasr.                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Muhammad Isa García                        | QC `es-garcia-tanzil`. Une correspondance exacte et 5 851 après normalisation avec `spanish_garcia`. Les deux révisions sont identifiées séparément.                                                                                                                                                                                                                                                                                                                                                   |
+| Tafsir As-Saadi                            | QC `ara-tafsir-al-saadi`. [Source intégrale de Tafsir Center](https://huggingface.co/datasets/tafsircenter/tafsir-mcp-data/tree/dbbfa77518a724a10e72d8d7fd48d2d36a50fa9e). En 16:64, la note éditoriale de la source indique l’absence de commentaire.                                                                                                                                                                                                                                                 |
+
+## Risques de perte et ordre de reprise proposé
+
+Les 126 lignes Quran.com et les 296 lignes Fawaz Ahmed ci-dessous sont les anciennes entrées
+distantes, hors fichiers locaux. Elles se recoupent entre fournisseurs et incluent des commentaires,
+translittérations et variantes d’écriture. Le tri des éditions distantes porte sur leurs
+métadonnées. Une édition déjà couverte par un autre fournisseur peut tout de même présenter des
+différences textuelles. Aucune reprise en masse de ces deux catalogues.
+
+1. **Rétablir en priorité les langues absentes.** Russe de Kuliev (45, `rus-elmirkuliev`), malais de
+   Basmeih (39, `msa-abdullahmuhamma`), coréen de Choi (219, `kor-hamidchoi`), ukrainien de
+   Yaqubovic (217, `ukr-drmikhailoyaqub`), polonais de Bielawski (42, `pol-jozefabielawski`), divehi
+   (86, 840) et népalais (108). Pour le chinois traditionnel, comparer la graphie de `zho-majian1`
+   avec celle des deux éditions chinoises de QuranEnc.
+2. **Rechercher les originales des éditions distinctives de Quran.com.** Bridges de Fadel Soliman
+   (149), Bayan-ul-Quran d’Israr Ahmad (158), Maududi en ourdou romanisé (831), italien d’Othman
+   al-Sharif (209) et néerlandais de Malak Faris Abdalsalaam (235). Aucun équivalent explicite dans
+   les métadonnées de la nouvelle liste. La traduction libre Speech et une traduction officielle
+   sont des usages distincts.
+3. **Vérifier les autres grands recoupements entre anciens fournisseurs.** Abdel Haleem (85,
+   `eng-abdelhaleem`), Pickthall (19, `eng-mohammedmarmadu`), Yusuf Ali (22, `eng-abdullahyusufal`
+   et `eng-yusufaliorig`), Jalandhari (234, `urd-fatehmuhammadja`) et Diyanet (77,
+   `tur-diyanetisleri` et `tur-diyanetisleri1`). Comparer les révisions avant de retenir un texte
+   par édition.
+4. **Candidats repérés uniquement dans l’ancienne liste Fawaz Ahmed.** Le catalan de Youssef
+   Lyoussi, l’afrikaans d’Imam A. Baker, l’aceh de Mahjiddin Jusuf, les quatre éditions birmanes et
+   le français de Shahnaz Saidi Benbetka. Rechercher une source éditoriale avec ponctuation et
+   signes d’origine avant tout import. Écarter les copies anonymes ou sans provenance vérifiable.
+
+Les autres lacunes linguistiques à examiner incluent l’amazigh, le bulgare, le tchèque, le finnois,
+le norvégien, le kazakh, le tatar, le sindhi, le marathi et le dari. Avant chaque reprise, contrôler
+la provenance, les droits, la version, les notes et les références. Ne pas déduire une identité
+d’édition du seul nom d’auteur.
 
 ## QuranEnc
 

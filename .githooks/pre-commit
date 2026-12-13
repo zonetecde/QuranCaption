@@ -1,11 +1,17 @@
 #!/bin/bash
 set -eo pipefail
 
-npx typesafe-i18n --no-watch
-
-# Les outils écrivent en LF. Respecter les éventuelles règles safecrlf explicites.
 safecrlf=$(git config --default false --get core.safecrlf)
-git -c core.safecrlf="$safecrlf" add -u -- src/lib/i18n/i18n-{types,util,util.async,util.sync,svelte}.ts
+
+# Le générateur peut réécrire des modules surveillés par Vite, notamment avec un checkout CRLF.
+# Le lancer uniquement si le commit touche à ses sources ou à sa configuration.
+if git diff --cached --quiet -- .typesafe-i18n.json ':(glob)src/lib/i18n/*/**/*.ts'; then
+	:
+else
+	[ "$?" -eq 1 ] || exit 1
+	npx typesafe-i18n --no-watch
+	git -c core.safecrlf="$safecrlf" add -u -- src/lib/i18n/i18n-{types,util,util.async,util.sync,svelte}.ts
+fi
 
 git diff --cached --name-only --diff-filter=ACMR -z | (
 	files=()
@@ -18,7 +24,8 @@ git diff --cached --name-only --diff-filter=ACMR -z | (
 		fi
 	done
 	if (( ${#files[@]} )); then
-		npx prettier --write --ignore-unknown -- "${files[@]}"
+		# Évite de réécrire les fichiers CRLF déjà formatés dans le checkout Windows.
+		npx prettier --write --ignore-unknown --end-of-line auto -- "${files[@]}"
 		git --literal-pathspecs -c core.safecrlf="$safecrlf" add -u -- "${files[@]}"
 	fi
 )

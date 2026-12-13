@@ -25,23 +25,9 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          lfs: true
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: npm
-      - name: Validate release tag
-        env:
-          RELEASE_TAG: ${{ inputs.tag }}
-        run: |
-          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          test "$RELEASE_TAG" = "QC-$version" || { echo "Expected QC-$version"; exit 1; }
-      - run: npm ci
-      - run: npm run verify
+    uses: ./.github/workflows/verify.yml
+    with:
+      release_tag: ${{ inputs.tag }}
 
   build-and-release:
     needs: verify

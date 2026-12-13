@@ -19,7 +19,6 @@ import type { CustomTextTrack } from '$lib/classes/Track.svelte';
 import type { Style, StyleName } from '$lib/classes/VideoStyle.svelte';
 import type { CustomClip } from '$lib/classes/Clip.svelte';
 import type { ManualWordByWordDraftWord } from '$lib/services/WbwHelper';
-import type { AiVideoState } from '$lib/components/aiVideo/types';
 import type { PresetLibraryState } from '$lib/components/projectEditor/tabs/styleEditor/presets/types';
 import type { StockMediaLibraryState } from '$lib/components/projectEditor/tabs/videoEditor/assetsManager/stockMediaTypes';
 import { getChineseMetadataLanguage } from '$lib/services/ChineseTranslationHelper';
@@ -27,7 +26,7 @@ import { AnalyticsService } from '$lib/services/AnalyticsService';
 
 export type QuickTimelineEditorMode = 'translation' | 'wbw' | 'subtitle' | 'wbwTimestamp';
 
-export type AppPage = 'home' | 'ai-video' | 'batch-import' | 'batch-workspace';
+export type AppPage = 'home' | 'batch-import' | 'batch-workspace';
 
 export interface BatchReviewSessionState {
 	active: boolean;
@@ -57,48 +56,6 @@ class GlobalState {
 
 	// Current app page (when no project is open)
 	currentPage: AppPage = $state('home');
-
-	// Etat complet de la feature AI Video
-	aiVideo: AiVideoState = $state({
-		step: 'input',
-		video: {
-			sourceMode: 'youtube',
-			prompt: '',
-			youtubeUrl: '',
-			model: 'Pika Labs / High Quality',
-			resolution: 'portrait'
-		},
-		ai: {
-			letAiChoose: true,
-			isGeneratingPlan: false
-		},
-		audio: {
-			useLocal: false,
-			localPath: '',
-			reciterName: '',
-			reciter: null
-		},
-		selectedVerseRange: {
-			surah: 1,
-			startVerse: 1,
-			endVerse: 7
-		},
-		selectedTranslation: null,
-		review: {
-			title: '',
-			videoPrompt: '',
-			reciterName: '',
-			verseRange: {
-				surah: 1,
-				startVerse: 1,
-				endVerse: 7
-			}
-		},
-		isCreatingProject: false,
-		generationStatus: '',
-		reciterOptions: [],
-		isLoadingReciters: true
-	});
 
 	// Etat complet de la librairie de presets communautaires
 	presetLibrary: PresetLibraryState = $state({

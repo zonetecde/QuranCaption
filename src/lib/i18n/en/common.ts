@@ -1,4 +1,13 @@
 const common = {
+	aiApiError: 'AI API error: {status}',
+	aiEmptyResponse: 'AI returned an empty response.',
+	searchRecitersPlaceholder: 'Search reciters...',
+	noRecitersFound: 'No reciters found',
+	searchSurahPlaceholder: 'Search surah...',
+	noSurahFound: 'No surah found',
+	fromAyah: 'From Ayah',
+	toAyah: 'To Ayah',
+	resolutionLabel: 'Resolution',
 	cancel: 'Cancel',
 	confirm: 'Confirm',
 	ok: 'OK',

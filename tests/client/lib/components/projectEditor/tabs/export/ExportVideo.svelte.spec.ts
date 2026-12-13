@@ -121,7 +121,7 @@ test('edits both verse boundaries across surahs and rejects invalid or reversed 
 		videoEndTime: 4000
 	});
 	const component = render(ExportVideo);
-	const { fromAyah, toAyah } = get(LL).aiVideo;
+	const { fromAyah, toAyah } = get(LL).common;
 	const button = (label: string, verse: string) =>
 		component.getByRole('button', { name: `${label} ${verse}`, exact: true });
 

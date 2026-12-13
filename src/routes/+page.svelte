@@ -5,7 +5,6 @@
 	import { setupAndroidBackGuard } from '$lib/platform/android/back';
 	import ExportHost from '$lib/platform/android/ExportHost.svelte';
 	import Home from '$lib/components/home/Home.svelte';
-	import AiVideoPage from '$lib/components/aiVideo/AiVideoPage.svelte';
 	import BatchImportPage from '$lib/components/batch/BatchImportPage.svelte';
 	import BatchWorkspace from '$lib/components/batch/BatchWorkspace.svelte';
 
@@ -189,8 +188,6 @@
 			{#key globalState.currentProject.detail.id}
 				<ProjectEditor />
 			{/key}
-		{:else if globalState.currentPage === 'ai-video'}
-			<AiVideoPage />
 		{:else if globalState.currentPage === 'batch-import'}
 			<BatchImportPage />
 		{:else if globalState.currentPage === 'batch-workspace'}
@@ -204,35 +201,4 @@
 		{/if}
 		<DonationProgressBar suppressed={!homepageMessageLoaded || homepageMessageVisible} />
 	</main>
-
-	<!-- AI Video generation overlay — shown on top of everything while pipeline runs -->
-	{#if globalState.aiVideo.generationStatus}
-		<div
-			class="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center"
-			style="z-index: 99999;"
-		>
-			<div
-				class="bg-primary border border-color rounded-2xl shadow-2xl p-8 max-w-md w-full mx-4 space-y-5"
-			>
-				<div class="flex items-center gap-4">
-					<div
-						class="w-12 h-12 bg-gradient-to-br from-purple-500 to-blue-500 rounded-full flex items-center justify-center shadow-lg shrink-0"
-					>
-						<span class="material-icons text-white text-xl animate-pulse">auto_awesome</span>
-					</div>
-					<div>
-						<h2 class="text-lg font-bold text-primary">{$LL.home.settingUpProject()}</h2>
-						<p class="text-sm text-secondary mt-0.5">{globalState.aiVideo.generationStatus}</p>
-					</div>
-				</div>
-				<div class="w-full bg-bg-secondary rounded-full h-2 overflow-hidden">
-					<div
-						class="h-full bg-gradient-to-r from-purple-500 to-blue-500 rounded-full animate-pulse"
-						style="width: 100%"
-					></div>
-				</div>
-				<p class="text-xs text-thirdly text-center">{$LL.home.pleaseWaitMinute()}</p>
-			</div>
-		</div>
-	{/if}
 </div>

@@ -618,9 +618,6 @@
 					<span class="material-icons-outlined me-2">add_circle_outline</span>
 					{$LL.home.newProject()}
 				</button>
-				<!-- <button class="btn btn-icon h-12 px-4 xl:px-7">
-					<span class="material-icons-outlined me-2">auto_awesome</span> {$LL.home.aiVideo()}
-				</button> -->
 				<button
 					class="btn btn-icon h-12 px-4 xl:px-7"
 					aria-label={$LL.home.importProject()}

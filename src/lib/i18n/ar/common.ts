@@ -1,4 +1,13 @@
 const common = {
+	aiApiError: 'خطأ في واجهة برمجة تطبيقات AI: {status}',
+	aiEmptyResponse: 'أعادت منظمة العفو الدولية استجابة فارغة.',
+	searchRecitersPlaceholder: 'بحث عن القراء...',
+	noRecitersFound: 'لم يتم العثور على القراء',
+	searchSurahPlaceholder: 'بحث في سورة...',
+	noSurahFound: 'لم يتم العثور على سورة',
+	fromAyah: 'من آية',
+	toAyah: 'إلى آية',
+	resolutionLabel: 'القرار',
 	cancel: 'إلغاء',
 	confirm: 'تأكيد',
 	ok: 'حسنًا',

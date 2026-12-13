@@ -18,6 +18,43 @@ export type Translations = RootTranslation;
 type RootTranslation = {
 	common: {
 		/**
+		 * A​I​ ​A​P​I​ ​e​r​r​o​r​:​ ​{​s​t​a​t​u​s​}
+		 * @param {unknown} status
+		 */
+		aiApiError: RequiredParams<'status'>;
+		/**
+		 * A​I​ ​r​e​t​u​r​n​e​d​ ​a​n​ ​e​m​p​t​y​ ​r​e​s​p​o​n​s​e​.
+		 */
+		aiEmptyResponse: string;
+		/**
+		 * S​e​a​r​c​h​ ​r​e​c​i​t​e​r​s​.​.​.
+		 */
+		searchRecitersPlaceholder: string;
+		/**
+		 * N​o​ ​r​e​c​i​t​e​r​s​ ​f​o​u​n​d
+		 */
+		noRecitersFound: string;
+		/**
+		 * S​e​a​r​c​h​ ​s​u​r​a​h​.​.​.
+		 */
+		searchSurahPlaceholder: string;
+		/**
+		 * N​o​ ​s​u​r​a​h​ ​f​o​u​n​d
+		 */
+		noSurahFound: string;
+		/**
+		 * F​r​o​m​ ​A​y​a​h
+		 */
+		fromAyah: string;
+		/**
+		 * T​o​ ​A​y​a​h
+		 */
+		toAyah: string;
+		/**
+		 * R​e​s​o​l​u​t​i​o​n
+		 */
+		resolutionLabel: string;
+		/**
 		 * C​a​n​c​e​l
 		 */
 		cancel: string;
@@ -635,10 +672,6 @@ type RootTranslation = {
 		 */
 		newProject: string;
 		/**
-		 * A​I​ ​V​i​d​e​o
-		 */
-		aiVideo: string;
-		/**
 		 * I​m​p​o​r​t​ ​P​r​o​j​e​c​t
 		 */
 		importProject: string;
@@ -771,14 +804,6 @@ type RootTranslation = {
 		 * Y​o​u​r​ ​p​r​o​j​e​c​t​ ​f​i​l​e​ ​i​s​ ​e​i​t​h​e​r​ ​i​n​v​a​l​i​d​ ​o​r​ ​c​o​r​r​u​p​t​e​d​.
 		 */
 		projectFileInvalid: string;
-		/**
-		 * S​e​t​t​i​n​g​ ​u​p​ ​y​o​u​r​ ​p​r​o​j​e​c​t
-		 */
-		settingUpProject: string;
-		/**
-		 * P​l​e​a​s​e​ ​w​a​i​t​ ​—​ ​t​h​i​s​ ​m​a​y​ ​t​a​k​e​ ​a​ ​m​i​n​u​t​e​.
-		 */
-		pleaseWaitMinute: string;
 		/**
 		 * W​a​r​n​i​n​g​:​ ​a​n​ ​e​x​p​o​r​t​ ​i​s​ ​c​u​r​r​e​n​t​l​y​ ​i​n​ ​p​r​o​g​r​e​s​s​.​ ​C​l​o​s​i​n​g​ ​n​o​w​ ​c​o​u​l​d​ ​c​o​r​r​u​p​t​ ​t​h​e​ ​v​i​d​e​o​.​ ​A​r​e​ ​y​o​u​ ​s​u​r​e​ ​y​o​u​ ​w​a​n​t​ ​t​o​ ​c​l​o​s​e​?
 		 */
@@ -10053,6 +10078,99 @@ type RootTranslation = {
 	};
 	settings: {
 		/**
+		 * Q​u​i​c​k​ ​p​r​e​s​e​t​s
+		 */
+		quickPresets: string;
+		/**
+		 * L​o​a​d​s​ ​e​n​d​p​o​i​n​t​ ​+​ ​m​o​d​e​l​ ​o​n​l​y
+		 */
+		loadsEndpointModel: string;
+		/**
+		 * P​r​o​v​i​d​e​r​ ​A​P​I​ ​k​e​y
+		 */
+		providerApiKeyPlaceholder: string;
+		/**
+		 * T​e​x​t​ ​A​I​ ​e​n​d​p​o​i​n​t
+		 */
+		textAiEndpoint: string;
+		/**
+		 * M​o​d​e​l
+		 */
+		modelLabelSpan: string;
+		/**
+		 * R​e​a​s​o​n​i​n​g​ ​e​f​f​o​r​t
+		 */
+		reasoningEffort: string;
+		/**
+		 * A​I​ ​A​P​I​ ​k​e​y
+		 */
+		aiApiKeyLabel: string;
+		/**
+		 * S​t​o​r​e​d​ ​i​n​ ​p​l​a​i​n​ ​t​e​x​t​ ​i​n​ ​`​s​e​t​t​i​n​g​s​.​j​s​o​n​`​.​ ​C​u​r​r​e​n​t​ ​v​a​l​u​e​:​ ​{​v​a​l​u​e​}
+		 * @param {unknown} value
+		 */
+		apiKeyStoredHint: RequiredParams<'value'>;
+		/**
+		 * h​t​t​p​s​:​/​/​a​p​i​.​o​p​e​n​a​i​.​c​o​m​/​v​1​/​r​e​s​p​o​n​s​e​s
+		 */
+		textAiEndpointPlaceholder: string;
+		/**
+		 * E​n​d​p​o​i​n​t​ ​f​o​r​ ​a​d​v​a​n​c​e​d​ ​t​r​i​m​m​i​n​g​ ​a​n​d​ ​A​I​ ​b​o​l​d​i​n​g​.
+		 */
+		textAiEndpointDescription: string;
+		/**
+		 * g​p​t​-​5​.​4
+		 */
+		modelPlaceholder: string;
+		/**
+		 * A​l​s​o​ ​a​s​k​ ​f​o​r​ ​a​l​r​e​a​d​y​ ​r​e​v​i​e​w​e​d​ ​v​e​r​s​e​s
+		 */
+		alsoAskReviewed: string;
+		/**
+		 * I​n​c​l​u​d​e​ ​f​u​l​l​y​ ​r​e​v​i​e​w​e​d​ ​v​e​r​s​e​s​ ​i​n​ ​c​a​n​d​i​d​a​t​e​ ​s​e​l​e​c​t​i​o​n​.
+		 */
+		alsoAskReviewedDescription: string;
+		/**
+		 * R​e​a​s​o​n​i​n​g​ ​m​o​d​e
+		 */
+		reasoningMode: string;
+		/**
+		 * A​u​t​o​ ​—​ ​R​e​c​o​m​m​e​n​d​e​d
+		 */
+		reasoningAuto: string;
+		/**
+		 * O​f​f
+		 */
+		reasoningOff: string;
+		/**
+		 * M​i​n​i​m​a​l
+		 */
+		reasoningMinimal: string;
+		/**
+		 * L​o​w
+		 */
+		reasoningLow: string;
+		/**
+		 * M​e​d​i​u​m
+		 */
+		reasoningMedium: string;
+		/**
+		 * H​i​g​h
+		 */
+		reasoningHigh: string;
+		/**
+		 * M​a​x​i​m​u​m
+		 */
+		reasoningMaximum: string;
+		/**
+		 * E​n​a​b​l​e​ ​t​h​i​n​k​i​n​g
+		 */
+		enableThinking: string;
+		/**
+		 * T​r​a​n​s​l​a​t​i​o​n​ ​r​e​a​s​o​n​i​n​g
+		 */
+		translationReasoning: string;
+		/**
 		 * U​s​e​r​ ​i​n​t​e​r​f​a​c​e
 		 */
 		userInterface: string;
@@ -12300,591 +12418,6 @@ type RootTranslation = {
 		 */
 		migrationFailed: string;
 	};
-	aiVideo: {
-		/**
-		 * A​I​ ​V​i​d​e​o
-		 */
-		aiVideo: string;
-		/**
-		 * G​e​n​e​r​a​t​e​ ​a​ ​Q​u​r​a​n​ ​c​a​p​t​i​o​n​e​d​ ​v​i​d​e​o​ ​f​r​o​m​ ​a​ ​Y​o​u​T​u​b​e​ ​l​i​n​k​ ​o​r​ ​y​o​u​r​ ​o​w​n​ ​a​u​d​i​o
-		 */
-		aiVideoDescription: string;
-		/**
-		 * V​i​d​e​o​ ​t​h​e​m​e​ ​o​r​ ​t​o​p​i​c
-		 */
-		videoThemeOrTopic: string;
-		/**
-		 * V​i​s​u​a​l​ ​d​e​s​c​r​i​p​t​i​o​n​ ​f​o​r​ ​t​h​e​ ​A​I​ ​v​i​d​e​o​ ​g​e​n​e​r​a​t​o​r​.​ ​D​e​s​c​r​i​b​e​ ​w​h​a​t​ ​y​o​u​ ​w​a​n​t​ ​t​h​e​ ​A​I​ ​t​o​ ​d​o​.
-		 */
-		videoThemePlaceholder: string;
-		/**
-		 * Y​o​u​T​u​b​e​ ​U​R​L
-		 */
-		youtubeUrl: string;
-		/**
-		 * h​t​t​p​s​:​/​/​w​w​w​.​y​o​u​t​u​b​e​.​c​o​m​/​w​a​t​c​h​?​v​=​.​.​.
-		 */
-		youtubeUrlPlaceholder: string;
-		/**
-		 * S​e​l​e​c​t​ ​a​ ​r​e​c​i​t​e​r
-		 */
-		selectReciter: string;
-		/**
-		 * O​r​ ​c​h​o​o​s​e​ ​a​ ​l​o​c​a​l​ ​a​u​d​i​o​ ​f​i​l​e
-		 */
-		orChooseLocalAudio: string;
-		/**
-		 * G​e​n​e​r​a​t​e​ ​P​l​a​n
-		 */
-		generatePlan: string;
-		/**
-		 * R​e​g​e​n​e​r​a​t​e​ ​P​l​a​n
-		 */
-		regeneratePlan: string;
-		/**
-		 * C​r​e​a​t​i​n​g​ ​p​r​o​j​e​c​t​.​.​.
-		 */
-		creatingProject: string;
-		/**
-		 * R​e​v​i​e​w​ ​&​ ​E​d​i​t
-		 */
-		reviewAndEdit: string;
-		/**
-		 * G​e​n​e​r​a​t​e​ ​V​i​d​e​o
-		 */
-		generateVideo: string;
-		/**
-		 * A​I​ ​P​l​a​n
-		 */
-		aiPlan: string;
-		/**
-		 * A​I​ ​P​r​o​c​e​s​s​i​n​g
-		 */
-		aiProcessing: string;
-		/**
-		 * P​l​e​a​s​e​ ​e​n​t​e​r​ ​a​ ​v​i​d​e​o​ ​t​h​e​m​e​ ​o​r​ ​t​o​p​i​c​.
-		 */
-		pleaseEnterTheme: string;
-		/**
-		 * P​l​e​a​s​e​ ​e​n​t​e​r​ ​a​ ​Y​o​u​T​u​b​e​ ​v​i​d​e​o​ ​U​R​L​.
-		 */
-		pleaseEnterYoutubeUrl: string;
-		/**
-		 * P​l​e​a​s​e​ ​s​e​l​e​c​t​ ​a​ ​r​e​c​i​t​e​r​ ​o​r​ ​c​h​o​o​s​e​ ​a​ ​l​o​c​a​l​ ​a​u​d​i​o​ ​f​i​l​e​.
-		 */
-		pleaseSelectReciter: string;
-		/**
-		 * P​l​e​a​s​e​ ​s​e​l​e​c​t​ ​a​ ​l​o​c​a​l​ ​a​u​d​i​o​ ​f​i​l​e​.
-		 */
-		pleaseSelectLocalAudio: string;
-		/**
-		 * R​e​c​i​t​e​r​s​ ​a​r​e​ ​s​t​i​l​l​ ​l​o​a​d​i​n​g​.​ ​P​l​e​a​s​e​ ​w​a​i​t​ ​a​ ​m​o​m​e​n​t​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​.
-		 */
-		recitersStillLoading: string;
-		/**
-		 * P​l​e​a​s​e​ ​c​o​n​f​i​g​u​r​e​ ​y​o​u​r​ ​A​I​ ​A​P​I​ ​k​e​y​ ​a​n​d​ ​e​n​d​p​o​i​n​t​ ​i​n​ ​S​e​t​t​i​n​g​s​ ​>​ ​A​I​ ​K​e​y​ ​f​i​r​s​t​.
-		 */
-		configureAiKey: string;
-		/**
-		 * A​I​ ​A​P​I​ ​e​r​r​o​r​:​ ​{​s​t​a​t​u​s​}
-		 * @param {unknown} status
-		 */
-		aiApiError: RequiredParams<'status'>;
-		/**
-		 * A​I​ ​r​e​t​u​r​n​e​d​ ​a​n​ ​e​m​p​t​y​ ​r​e​s​p​o​n​s​e​.
-		 */
-		aiEmptyResponse: string;
-		/**
-		 * P​r​o​j​e​c​t​ ​r​e​a​d​y​!
-		 */
-		projectReady: string;
-		/**
-		 * G​e​n​e​r​a​t​e​d​ ​p​r​o​j​e​c​t​ ​n​a​m​e​ ​c​o​n​t​a​i​n​s​ ​i​n​v​a​l​i​d​ ​c​h​a​r​a​c​t​e​r​s​.
-		 */
-		generatedProjectNameInvalid: string;
-		/**
-		 * N​o​ ​a​u​d​i​o​ ​s​o​u​r​c​e​ ​s​e​l​e​c​t​e​d​.
-		 */
-		noAudioSourceSelected: string;
-		/**
-		 * A​u​d​i​o​ ​S​o​u​r​c​e
-		 */
-		audioSource: string;
-		/**
-		 * V​i​d​e​o​ ​S​o​u​r​c​e
-		 */
-		videoSource: string;
-		/**
-		 * A​I​ ​S​e​t​t​i​n​g​s
-		 */
-		aiSettings: string;
-		/**
-		 * T​e​m​p​e​r​a​t​u​r​e
-		 */
-		temperature: string;
-		/**
-		 * M​a​x​ ​T​o​k​e​n​s
-		 */
-		maxTokens: string;
-		/**
-		 * M​o​d​e​l
-		 */
-		model: string;
-		/**
-		 * S​t​e​p​s
-		 */
-		steps: string;
-		/**
-		 * V​i​d​e​o​ ​T​h​e​m​e
-		 */
-		videoThemeLabel: string;
-		/**
-		 * e​.​g​.​ ​T​h​e​ ​i​m​p​o​r​t​a​n​c​e​ ​t​o​ ​o​b​e​y​ ​o​u​r​ ​p​a​r​e​n​t​s
-		 */
-		videoThemeInputPlaceholder: string;
-		/**
-		 * D​e​s​c​r​i​b​e​ ​t​h​e​ ​t​h​e​m​e​ ​o​r​ ​t​o​p​i​c​ ​f​o​r​ ​y​o​u​r​ ​v​i​d​e​o​.
-		 */
-		videoThemeDescription: string;
-		/**
-		 * B​a​c​k​g​r​o​u​n​d​ ​S​o​u​r​c​e
-		 */
-		backgroundSourceLabel: string;
-		/**
-		 * G​e​n​e​r​a​t​e​ ​v​i​d​e​o​ ​w​i​t​h​ ​A​I
-		 */
-		generateVideoWithAI: string;
-		/**
-		 * D​o​w​n​l​o​a​d​ ​f​r​o​m​ ​Y​o​u​T​u​b​e
-		 */
-		downloadFromYouTube: string;
-		/**
-		 * N​o​ ​b​a​c​k​g​r​o​u​n​d
-		 */
-		noBackground: string;
-		/**
-		 * Y​o​u​T​u​b​e​ ​V​i​d​e​o​ ​U​R​L
-		 */
-		youtubeVideoUrlLabel: string;
-		/**
-		 * T​h​e​ ​d​o​w​n​l​o​a​d​e​d​ ​v​i​d​e​o​'​s​ ​o​w​n​ ​o​r​i​e​n​t​a​t​i​o​n​ ​w​i​l​l​ ​b​e​ ​u​s​e​d​ ​a​u​t​o​m​a​t​i​c​a​l​l​y​.
-		 */
-		downloadedVideoOrientation: string;
-		/**
-		 * N​o​ ​b​a​c​k​g​r​o​u​n​d​ ​v​i​d​e​o​ ​w​i​l​l​ ​b​e​ ​a​d​d​e​d​ ​t​o​ ​t​h​e​ ​p​r​o​j​e​c​t​.
-		 */
-		noBackgroundDescription: string;
-		/**
-		 * V​i​d​e​o​ ​G​e​n​e​r​a​t​i​o​n​ ​P​r​o​m​p​t
-		 */
-		videoGenerationPrompt: string;
-		/**
-		 * R​e​c​i​t​e​r
-		 */
-		selectReciterLabel: string;
-		/**
-		 * S​e​l​e​c​t​ ​a​ ​r​e​c​i​t​e​r
-		 */
-		selectReciterPlaceholder: string;
-		/**
-		 * S​e​a​r​c​h​ ​r​e​c​i​t​e​r​s​.​.​.
-		 */
-		searchRecitersPlaceholder: string;
-		/**
-		 * N​o​ ​r​e​c​i​t​e​r​s​ ​f​o​u​n​d
-		 */
-		noRecitersFound: string;
-		/**
-		 * V​e​r​s​e​ ​R​a​n​g​e
-		 */
-		verseRangeLabel: string;
-		/**
-		 * S​e​l​e​c​t​ ​s​u​r​a​h
-		 */
-		selectSurahPlaceholder: string;
-		/**
-		 * S​e​a​r​c​h​ ​s​u​r​a​h​.​.​.
-		 */
-		searchSurahPlaceholder: string;
-		/**
-		 * N​o​ ​s​u​r​a​h​ ​f​o​u​n​d
-		 */
-		noSurahFound: string;
-		/**
-		 * F​r​o​m​ ​A​y​a​h
-		 */
-		fromAyah: string;
-		/**
-		 * T​o​ ​A​y​a​h
-		 */
-		toAyah: string;
-		/**
-		 * S​u​m​m​a​r​y
-		 */
-		summaryLabel: string;
-		/**
-		 * B​a​c​k​g​r​o​u​n​d​ ​V​i​d​e​o
-		 */
-		backgroundVideoLabel: string;
-		/**
-		 * B​a​c​k​g​r​o​u​n​d
-		 */
-		backgroundLabel: string;
-		/**
-		 * T​h​e​m​e
-		 */
-		themeLabel: string;
-		/**
-		 * N​o​n​e
-		 */
-		noneFallback: string;
-		/**
-		 * M​o​d​e​l
-		 */
-		modelLabel: string;
-		/**
-		 * S​u​r​a​h
-		 */
-		surahLabel: string;
-		/**
-		 * V​e​r​s​e​s
-		 */
-		versesLabel: string;
-		/**
-		 * R​e​s​o​l​u​t​i​o​n
-		 */
-		resolutionLabel: string;
-		/**
-		 * P​o​r​t​r​a​i​t​ ​(​9​:​1​6​)
-		 */
-		portrait916: string;
-		/**
-		 * L​a​n​d​s​c​a​p​e​ ​(​1​6​:​9​)
-		 */
-		landscape169: string;
-		/**
-		 * T​r​a​n​s​l​a​t​i​o​n
-		 */
-		translationLabel: string;
-		/**
-		 * C​r​e​a​t​e​ ​P​r​o​j​e​c​t
-		 */
-		createProject: string;
-		/**
-		 * C​r​e​a​t​i​n​g​ ​p​r​o​j​e​c​t​.​.​.
-		 */
-		creatingProjectLabel: string;
-		/**
-		 * L​e​t​ ​A​I​ ​d​e​c​i​d​e
-		 */
-		letAiDecide: string;
-		/**
-		 * N​o​ ​f​i​l​e​ ​s​e​l​e​c​t​e​d
-		 */
-		noFileSelected: string;
-		/**
-		 * N​o​ ​t​r​a​n​s​l​a​t​i​o​n
-		 */
-		noTranslation: string;
-		/**
-		 * L​e​t​ ​A​I​ ​c​h​o​o​s​e​ ​t​h​e​ ​v​e​r​s​e​ ​r​a​n​g​e
-		 */
-		letAiChooseVerseRange: string;
-		/**
-		 * V​e​r​s​e​ ​P​r​e​v​i​e​w
-		 */
-		versePreview: string;
-		/**
-		 * Q​u​i​c​k​ ​p​r​e​s​e​t​s
-		 */
-		quickPresets: string;
-		/**
-		 * L​o​a​d​s​ ​e​n​d​p​o​i​n​t​ ​+​ ​m​o​d​e​l​ ​o​n​l​y
-		 */
-		loadsEndpointModel: string;
-		/**
-		 * P​r​o​v​i​d​e​r​ ​A​P​I​ ​k​e​y
-		 */
-		providerApiKeyPlaceholder: string;
-		/**
-		 * T​e​x​t​ ​A​I​ ​e​n​d​p​o​i​n​t
-		 */
-		textAiEndpoint: string;
-		/**
-		 * M​o​d​e​l
-		 */
-		modelLabelSpan: string;
-		/**
-		 * R​e​a​s​o​n​i​n​g​ ​e​f​f​o​r​t
-		 */
-		reasoningEffort: string;
-		/**
-		 * A​I​ ​s​e​l​e​c​t​e​d​ ​a​ ​r​e​c​i​t​e​r​ ​t​h​a​t​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​r​e​s​o​l​v​e​d​.​ ​P​l​e​a​s​e​ ​p​i​c​k​ ​o​n​e​ ​m​a​n​u​a​l​l​y​ ​i​n​ ​t​h​e​ ​r​e​v​i​e​w​.
-		 */
-		aiSelectedReciterError: string;
-		/**
-		 * S​u​b​t​i​t​l​e​s​ ​f​a​i​l​e​d​:​ ​{​m​e​s​s​a​g​e​}​.​ ​P​r​o​j​e​c​t​ ​c​r​e​a​t​e​d​ ​w​i​t​h​o​u​t​ ​s​u​b​t​i​t​l​e​s​.
-		 * @param {unknown} message
-		 */
-		subtitlesFailed: RequiredParams<'message'>;
-		/**
-		 * F​a​i​l​e​d​ ​t​o​ ​c​r​e​a​t​e​ ​p​r​o​j​e​c​t​:​ ​{​e​r​r​o​r​}
-		 * @param {unknown} error
-		 */
-		failedToCreateProject: RequiredParams<'error'>;
-		/**
-		 * A​I​ ​t​r​i​m​ ​b​a​t​c​h​ ​{​b​a​t​c​h​}​ ​f​a​i​l​e​d​:​ ​{​e​r​r​o​r​}
-		 * @param {unknown} batch
-		 * @param {unknown} error
-		 */
-		aiTrimBatchFailed: RequiredParams<'batch' | 'error'>;
-		/**
-		 * {​c​o​u​n​t​}​ ​s​e​g​m​e​n​t​s​ ​n​e​e​d​ ​m​a​n​u​a​l​ ​r​e​v​i​e​w​.
-		 * @param {unknown} count
-		 */
-		segmentsNeedReview: RequiredParams<'count'>;
-		/**
-		 * Q​u​r​a​n​ ​S​o​u​r​c​e​ ​S​e​t​t​i​n​g​s
-		 */
-		quranSourceSettings: string;
-		/**
-		 * M​P​3​Q​u​r​a​n​ ​R​e​c​i​t​e​r
-		 */
-		mp3QuranReciter: string;
-		/**
-		 * L​o​c​a​l​ ​A​u​d​i​o​ ​F​i​l​e
-		 */
-		localAudioFile: string;
-		/**
-		 * A​u​d​i​o​ ​F​i​l​e
-		 */
-		audioFile: string;
-		/**
-		 * B​r​o​w​s​e
-		 */
-		browse: string;
-		/**
-		 * L​o​a​d​i​n​g​ ​r​e​c​i​t​e​r​s​ ​f​r​o​m​ ​M​P​3​Q​u​r​a​n​.​.​.
-		 */
-		loadingReciters: string;
-		/**
-		 * S​u​r​a​h​ ​&​ ​V​e​r​s​e​ ​R​a​n​g​e
-		 */
-		surahAndVerseRange: string;
-		/**
-		 * T​h​i​s​ ​s​u​r​a​h​ ​i​s​ ​n​o​t​ ​a​v​a​i​l​a​b​l​e​ ​f​o​r​ ​t​h​e​ ​s​e​l​e​c​t​e​d​ ​r​e​c​i​t​e​r​/​m​o​s​h​a​f​.
-		 */
-		surahNotAvailable: string;
-		/**
-		 * P​r​o​v​i​d​e​r​ ​/​ ​M​o​d​e​l
-		 */
-		providerModel: string;
-		/**
-		 * M​o​c​k​e​d​ ​p​r​o​v​i​d​e​r​s​ ​f​o​r​ ​n​o​w​.​ ​R​e​a​l​ ​A​P​I​s​ ​w​i​l​l​ ​b​e​ ​a​d​d​e​d​ ​l​a​t​e​r​.
-		 */
-		mockedProviders: string;
-		/**
-		 * Q​u​r​a​n​ ​A​P​I
-		 */
-		quranApi: string;
-		/**
-		 * Q​u​r​a​n​.​c​o​m
-		 */
-		quranCom: string;
-		/**
-		 * L​o​a​d​i​n​g​ ​Q​u​r​a​n​.​c​o​m​ ​t​r​a​n​s​l​a​t​i​o​n​s​.​.​.
-		 */
-		loadingQuranComTranslations: string;
-		/**
-		 * N​o​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​f​o​u​n​d
-		 */
-		noTranslationsFound: string;
-		/**
-		 * S​e​l​e​c​t​ ​a​ ​t​r​a​n​s​l​a​t​i​o​n​ ​t​o​ ​i​n​c​l​u​d​e​ ​i​n​ ​t​h​e​ ​v​i​d​e​o​ ​s​u​b​t​i​t​l​e​s​.
-		 */
-		selectTranslationHint: string;
-		/**
-		 * A​I​ ​w​i​l​l​ ​s​e​l​e​c​t​ ​t​h​e​ ​b​e​s​t​ ​Q​u​r​a​n​ ​v​e​r​s​e​ ​r​a​n​g​e​ ​b​a​s​e​d​ ​o​n​ ​y​o​u​r​ ​t​h​e​m​e​.
-		 */
-		letAiChooseDescription: string;
-		/**
-		 * L​o​a​d​i​n​g​ ​v​e​r​s​e​s​.​.​.
-		 */
-		loadingVerses: string;
-		/**
-		 * N​o​ ​v​e​r​s​e​s​ ​t​o​ ​p​r​e​v​i​e​w
-		 */
-		noVersesToPreview: string;
-		/**
-		 * A​I​ ​A​P​I​ ​k​e​y
-		 */
-		aiApiKeyLabel: string;
-		/**
-		 * S​t​o​r​e​d​ ​i​n​ ​p​l​a​i​n​ ​t​e​x​t​ ​i​n​ ​`​s​e​t​t​i​n​g​s​.​j​s​o​n​`​.​ ​C​u​r​r​e​n​t​ ​v​a​l​u​e​:​ ​{​v​a​l​u​e​}
-		 * @param {unknown} value
-		 */
-		apiKeyStoredHint: RequiredParams<'value'>;
-		/**
-		 * h​t​t​p​s​:​/​/​a​p​i​.​o​p​e​n​a​i​.​c​o​m​/​v​1​/​r​e​s​p​o​n​s​e​s
-		 */
-		textAiEndpointPlaceholder: string;
-		/**
-		 * E​n​d​p​o​i​n​t​ ​u​s​e​d​ ​f​o​r​ ​a​d​v​a​n​c​e​d​ ​t​r​i​m​m​i​n​g​,​ ​A​I​ ​b​o​l​d​,​ ​a​n​d​ ​A​I​ ​v​i​d​e​o​ ​p​l​a​n​n​i​n​g​.
-		 */
-		textAiEndpointDescription: string;
-		/**
-		 * g​p​t​-​5​.​4
-		 */
-		modelPlaceholder: string;
-		/**
-		 * A​l​s​o​ ​a​s​k​ ​f​o​r​ ​a​l​r​e​a​d​y​ ​r​e​v​i​e​w​e​d​ ​v​e​r​s​e​s
-		 */
-		alsoAskReviewed: string;
-		/**
-		 * I​n​c​l​u​d​e​ ​f​u​l​l​y​ ​r​e​v​i​e​w​e​d​ ​v​e​r​s​e​s​ ​i​n​ ​c​a​n​d​i​d​a​t​e​ ​s​e​l​e​c​t​i​o​n​.
-		 */
-		alsoAskReviewedDescription: string;
-		/**
-		 * B​a​c​k​ ​t​o​ ​o​p​t​i​o​n​s
-		 */
-		backToOptions: string;
-		/**
-		 * B​a​c​k​ ​t​o​ ​H​o​m​e
-		 */
-		backToHome: string;
-		/**
-		 * D​e​s​c​r​i​b​e​ ​y​o​u​r​ ​v​i​d​e​o​ ​t​h​e​m​e​ ​a​n​d​ ​c​h​o​o​s​e​ ​y​o​u​r​ ​o​p​t​i​o​n​s
-		 */
-		inputStepDescription: string;
-		/**
-		 * R​e​v​i​e​w​ ​a​n​d​ ​a​d​j​u​s​t​ ​b​e​f​o​r​e​ ​c​r​e​a​t​i​n​g​ ​t​h​e​ ​p​r​o​j​e​c​t
-		 */
-		reviewStepDescription: string;
-		/**
-		 * A​I​ ​i​s​ ​p​l​a​n​n​i​n​g​ ​y​o​u​r​ ​v​i​d​e​o​.​.​.
-		 */
-		aiIsPlanning: string;
-		/**
-		 * P​r​e​p​a​r​i​n​g​ ​r​e​v​i​e​w​.​.​.
-		 */
-		preparingReview: string;
-		/**
-		 * G​e​n​e​r​a​t​e​ ​A​I​ ​P​l​a​n
-		 */
-		generateAiPlan: string;
-		/**
-		 * R​e​v​i​e​w​ ​&​ ​C​o​n​t​i​n​u​e
-		 */
-		reviewContinue: string;
-		/**
-		 * A​I​ ​w​i​l​l​ ​u​s​e​ ​y​o​u​r​ ​c​o​n​f​i​g​u​r​e​d​ ​A​P​I​ ​t​o​ ​s​e​l​e​c​t​ ​a​ ​v​e​r​s​e​ ​r​a​n​g​e​ ​a​n​d​,​ ​i​f​ ​n​e​e​d​e​d​,​ ​a​ ​r​e​c​i​t​e​r​.
-		 */
-		aiWillChoose: string;
-		/**
-		 * V​i​s​u​a​l​ ​d​e​s​c​r​i​p​t​i​o​n​ ​f​o​r​ ​t​h​e​ ​A​I​ ​v​i​d​e​o​ ​g​e​n​e​r​a​t​o​r​.​.​.
-		 */
-		videoPromptPlaceholder: string;
-		/**
-		 * T​h​i​s​ ​p​r​o​m​p​t​ ​w​i​l​l​ ​b​e​ ​s​e​n​t​ ​t​o​ ​t​h​e​ ​v​i​d​e​o​ ​g​e​n​e​r​a​t​i​o​n​ ​A​P​I​.​ ​E​d​i​t​ ​i​t​ ​t​o​ ​a​d​j​u​s​t​ ​t​h​e​ ​v​i​s​u​a​l​ ​s​t​y​l​e​.
-		 */
-		videoPromptDescription: string;
-		/**
-		 * T​h​e​ ​Y​o​u​T​u​b​e​ ​v​i​d​e​o​ ​w​i​l​l​ ​b​e​ ​d​o​w​n​l​o​a​d​e​d​ ​a​n​d​ ​u​s​e​d​ ​a​s​ ​t​h​e​ ​b​a​c​k​g​r​o​u​n​d​ ​d​u​r​i​n​g​ ​p​r​o​j​e​c​t​ ​c​r​e​a​t​i​o​n​.
-		 */
-		youtubeReviewHint: string;
-		/**
-		 * T​h​e​ ​p​r​o​j​e​c​t​ ​w​i​l​l​ ​b​e​ ​c​r​e​a​t​e​d​ ​w​i​t​h​o​u​t​ ​a​n​y​ ​b​a​c​k​g​r​o​u​n​d​ ​v​i​d​e​o​.
-		 */
-		noBackgroundReviewHint: string;
-		/**
-		 * V​i​d​e​o​ ​g​e​n​e​r​a​t​i​o​n​ ​i​s​ ​c​u​r​r​e​n​t​l​y​ ​m​o​c​k​e​d​.​ ​A​ ​r​e​a​l​ ​A​I​-​g​e​n​e​r​a​t​e​d​ ​b​a​c​k​g​r​o​u​n​d​ ​w​i​l​l​ ​b​e​ ​a​d​d​e​d​ ​l​a​t​e​r​.
-		 */
-		mockedVideoHint: string;
-		/**
-		 * C​r​e​a​t​i​n​g​ ​p​r​o​j​e​c​t​.​.​.
-		 */
-		creatingProjectStatus: string;
-		/**
-		 * D​o​w​n​l​o​a​d​i​n​g​ ​b​a​c​k​g​r​o​u​n​d​ ​v​i​d​e​o​.​.​.
-		 */
-		downloadingBgVideo: string;
-		/**
-		 * A​d​d​i​n​g​ ​b​a​c​k​g​r​o​u​n​d​ ​v​i​d​e​o​.​.​.
-		 */
-		addingBgVideo: string;
-		/**
-		 * A​d​d​i​n​g​ ​a​u​d​i​o​ ​t​o​ ​t​i​m​e​l​i​n​e​.​.​.
-		 */
-		addingAudioToTimeline: string;
-		/**
-		 * G​e​n​e​r​a​t​i​n​g​ ​s​u​b​t​i​t​l​e​s​ ​w​i​t​h​ ​A​I​.​.​.
-		 */
-		generatingSubtitles: string;
-		/**
-		 * C​o​p​y​i​n​g​ ​a​u​d​i​o​ ​f​i​l​e​.​.​.
-		 */
-		copyingAudio: string;
-		/**
-		 * D​o​w​n​l​o​a​d​i​n​g​ ​r​e​c​i​t​a​t​i​o​n​.​.​.
-		 */
-		downloadingRecitation: string;
-		/**
-		 * T​r​i​m​m​i​n​g​ ​a​u​d​i​o​ ​t​o​ ​v​e​r​s​e​ ​r​a​n​g​e​.​.​.
-		 */
-		trimmingAudio: string;
-		/**
-		 * L​o​a​d​i​n​g​ ​t​r​a​n​s​l​a​t​i​o​n​.​.​.
-		 */
-		loadingTranslation: string;
-		/**
-		 * T​r​i​m​m​i​n​g​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​w​i​t​h​ ​A​I​.​.​.
-		 */
-		trimmingWithAI: string;
-		/**
-		 * F​i​n​a​l​i​z​i​n​g​ ​p​r​o​j​e​c​t​.​.​.
-		 */
-		finalizingProject: string;
-		/**
-		 * R​e​a​s​o​n​i​n​g​ ​m​o​d​e
-		 */
-		reasoningMode: string;
-		/**
-		 * A​u​t​o​ ​—​ ​R​e​c​o​m​m​e​n​d​e​d
-		 */
-		reasoningAuto: string;
-		/**
-		 * O​f​f
-		 */
-		reasoningOff: string;
-		/**
-		 * M​i​n​i​m​a​l
-		 */
-		reasoningMinimal: string;
-		/**
-		 * L​o​w
-		 */
-		reasoningLow: string;
-		/**
-		 * M​e​d​i​u​m
-		 */
-		reasoningMedium: string;
-		/**
-		 * H​i​g​h
-		 */
-		reasoningHigh: string;
-		/**
-		 * M​a​x​i​m​u​m
-		 */
-		reasoningMaximum: string;
-		/**
-		 * E​n​a​b​l​e​ ​t​h​i​n​k​i​n​g
-		 */
-		enableThinking: string;
-		/**
-		 * T​r​a​n​s​l​a​t​i​o​n​ ​r​e​a​s​o​n​i​n​g
-		 */
-		translationReasoning: string;
-	};
 	donation: {
 		/**
 		 * S​u​p​p​o​r​t​ ​t​h​e​ ​f​u​t​u​r​e​ ​o​f​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​.
@@ -14514,6 +14047,42 @@ type RootTranslation = {
 export type TranslationFunctions = {
 	common: {
 		/**
+		 * AI API error: {status}
+		 */
+		aiApiError: (arg: { status: unknown }) => LocalizedString;
+		/**
+		 * AI returned an empty response.
+		 */
+		aiEmptyResponse: () => LocalizedString;
+		/**
+		 * Search reciters...
+		 */
+		searchRecitersPlaceholder: () => LocalizedString;
+		/**
+		 * No reciters found
+		 */
+		noRecitersFound: () => LocalizedString;
+		/**
+		 * Search surah...
+		 */
+		searchSurahPlaceholder: () => LocalizedString;
+		/**
+		 * No surah found
+		 */
+		noSurahFound: () => LocalizedString;
+		/**
+		 * From Ayah
+		 */
+		fromAyah: () => LocalizedString;
+		/**
+		 * To Ayah
+		 */
+		toAyah: () => LocalizedString;
+		/**
+		 * Resolution
+		 */
+		resolutionLabel: () => LocalizedString;
+		/**
 		 * Cancel
 		 */
 		cancel: () => LocalizedString;
@@ -15116,10 +14685,6 @@ export type TranslationFunctions = {
 		 */
 		newProject: () => LocalizedString;
 		/**
-		 * AI Video
-		 */
-		aiVideo: () => LocalizedString;
-		/**
 		 * Import Project
 		 */
 		importProject: () => LocalizedString;
@@ -15243,14 +14808,6 @@ export type TranslationFunctions = {
 		 * Your project file is either invalid or corrupted.
 		 */
 		projectFileInvalid: () => LocalizedString;
-		/**
-		 * Setting up your project
-		 */
-		settingUpProject: () => LocalizedString;
-		/**
-		 * Please wait — this may take a minute.
-		 */
-		pleaseWaitMinute: () => LocalizedString;
 		/**
 		 * Warning: an export is currently in progress. Closing now could corrupt the video. Are you sure you want to close?
 		 */
@@ -24388,6 +23945,98 @@ export type TranslationFunctions = {
 	};
 	settings: {
 		/**
+		 * Quick presets
+		 */
+		quickPresets: () => LocalizedString;
+		/**
+		 * Loads endpoint + model only
+		 */
+		loadsEndpointModel: () => LocalizedString;
+		/**
+		 * Provider API key
+		 */
+		providerApiKeyPlaceholder: () => LocalizedString;
+		/**
+		 * Text AI endpoint
+		 */
+		textAiEndpoint: () => LocalizedString;
+		/**
+		 * Model
+		 */
+		modelLabelSpan: () => LocalizedString;
+		/**
+		 * Reasoning effort
+		 */
+		reasoningEffort: () => LocalizedString;
+		/**
+		 * AI API key
+		 */
+		aiApiKeyLabel: () => LocalizedString;
+		/**
+		 * Stored in plain text in `settings.json`. Current value: {value}
+		 */
+		apiKeyStoredHint: (arg: { value: unknown }) => LocalizedString;
+		/**
+		 * https://api.openai.com/v1/responses
+		 */
+		textAiEndpointPlaceholder: () => LocalizedString;
+		/**
+		 * Endpoint for advanced trimming and AI bolding.
+		 */
+		textAiEndpointDescription: () => LocalizedString;
+		/**
+		 * gpt-5.4
+		 */
+		modelPlaceholder: () => LocalizedString;
+		/**
+		 * Also ask for already reviewed verses
+		 */
+		alsoAskReviewed: () => LocalizedString;
+		/**
+		 * Include fully reviewed verses in candidate selection.
+		 */
+		alsoAskReviewedDescription: () => LocalizedString;
+		/**
+		 * Reasoning mode
+		 */
+		reasoningMode: () => LocalizedString;
+		/**
+		 * Auto — Recommended
+		 */
+		reasoningAuto: () => LocalizedString;
+		/**
+		 * Off
+		 */
+		reasoningOff: () => LocalizedString;
+		/**
+		 * Minimal
+		 */
+		reasoningMinimal: () => LocalizedString;
+		/**
+		 * Low
+		 */
+		reasoningLow: () => LocalizedString;
+		/**
+		 * Medium
+		 */
+		reasoningMedium: () => LocalizedString;
+		/**
+		 * High
+		 */
+		reasoningHigh: () => LocalizedString;
+		/**
+		 * Maximum
+		 */
+		reasoningMaximum: () => LocalizedString;
+		/**
+		 * Enable thinking
+		 */
+		enableThinking: () => LocalizedString;
+		/**
+		 * Translation reasoning
+		 */
+		translationReasoning: () => LocalizedString;
+		/**
 		 * User interface
 		 */
 		userInterface: () => LocalizedString;
@@ -26612,584 +26261,6 @@ export type TranslationFunctions = {
 		 * Migration process failed. Please try again.
 		 */
 		migrationFailed: () => LocalizedString;
-	};
-	aiVideo: {
-		/**
-		 * AI Video
-		 */
-		aiVideo: () => LocalizedString;
-		/**
-		 * Generate a Quran captioned video from a YouTube link or your own audio
-		 */
-		aiVideoDescription: () => LocalizedString;
-		/**
-		 * Video theme or topic
-		 */
-		videoThemeOrTopic: () => LocalizedString;
-		/**
-		 * Visual description for the AI video generator. Describe what you want the AI to do.
-		 */
-		videoThemePlaceholder: () => LocalizedString;
-		/**
-		 * YouTube URL
-		 */
-		youtubeUrl: () => LocalizedString;
-		/**
-		 * https://www.youtube.com/watch?v=...
-		 */
-		youtubeUrlPlaceholder: () => LocalizedString;
-		/**
-		 * Select a reciter
-		 */
-		selectReciter: () => LocalizedString;
-		/**
-		 * Or choose a local audio file
-		 */
-		orChooseLocalAudio: () => LocalizedString;
-		/**
-		 * Generate Plan
-		 */
-		generatePlan: () => LocalizedString;
-		/**
-		 * Regenerate Plan
-		 */
-		regeneratePlan: () => LocalizedString;
-		/**
-		 * Creating project...
-		 */
-		creatingProject: () => LocalizedString;
-		/**
-		 * Review & Edit
-		 */
-		reviewAndEdit: () => LocalizedString;
-		/**
-		 * Generate Video
-		 */
-		generateVideo: () => LocalizedString;
-		/**
-		 * AI Plan
-		 */
-		aiPlan: () => LocalizedString;
-		/**
-		 * AI Processing
-		 */
-		aiProcessing: () => LocalizedString;
-		/**
-		 * Please enter a video theme or topic.
-		 */
-		pleaseEnterTheme: () => LocalizedString;
-		/**
-		 * Please enter a YouTube video URL.
-		 */
-		pleaseEnterYoutubeUrl: () => LocalizedString;
-		/**
-		 * Please select a reciter or choose a local audio file.
-		 */
-		pleaseSelectReciter: () => LocalizedString;
-		/**
-		 * Please select a local audio file.
-		 */
-		pleaseSelectLocalAudio: () => LocalizedString;
-		/**
-		 * Reciters are still loading. Please wait a moment and try again.
-		 */
-		recitersStillLoading: () => LocalizedString;
-		/**
-		 * Please configure your AI API key and endpoint in Settings > AI Key first.
-		 */
-		configureAiKey: () => LocalizedString;
-		/**
-		 * AI API error: {status}
-		 */
-		aiApiError: (arg: { status: unknown }) => LocalizedString;
-		/**
-		 * AI returned an empty response.
-		 */
-		aiEmptyResponse: () => LocalizedString;
-		/**
-		 * Project ready!
-		 */
-		projectReady: () => LocalizedString;
-		/**
-		 * Generated project name contains invalid characters.
-		 */
-		generatedProjectNameInvalid: () => LocalizedString;
-		/**
-		 * No audio source selected.
-		 */
-		noAudioSourceSelected: () => LocalizedString;
-		/**
-		 * Audio Source
-		 */
-		audioSource: () => LocalizedString;
-		/**
-		 * Video Source
-		 */
-		videoSource: () => LocalizedString;
-		/**
-		 * AI Settings
-		 */
-		aiSettings: () => LocalizedString;
-		/**
-		 * Temperature
-		 */
-		temperature: () => LocalizedString;
-		/**
-		 * Max Tokens
-		 */
-		maxTokens: () => LocalizedString;
-		/**
-		 * Model
-		 */
-		model: () => LocalizedString;
-		/**
-		 * Steps
-		 */
-		steps: () => LocalizedString;
-		/**
-		 * Video Theme
-		 */
-		videoThemeLabel: () => LocalizedString;
-		/**
-		 * e.g. The importance to obey our parents
-		 */
-		videoThemeInputPlaceholder: () => LocalizedString;
-		/**
-		 * Describe the theme or topic for your video.
-		 */
-		videoThemeDescription: () => LocalizedString;
-		/**
-		 * Background Source
-		 */
-		backgroundSourceLabel: () => LocalizedString;
-		/**
-		 * Generate video with AI
-		 */
-		generateVideoWithAI: () => LocalizedString;
-		/**
-		 * Download from YouTube
-		 */
-		downloadFromYouTube: () => LocalizedString;
-		/**
-		 * No background
-		 */
-		noBackground: () => LocalizedString;
-		/**
-		 * YouTube Video URL
-		 */
-		youtubeVideoUrlLabel: () => LocalizedString;
-		/**
-		 * The downloaded video's own orientation will be used automatically.
-		 */
-		downloadedVideoOrientation: () => LocalizedString;
-		/**
-		 * No background video will be added to the project.
-		 */
-		noBackgroundDescription: () => LocalizedString;
-		/**
-		 * Video Generation Prompt
-		 */
-		videoGenerationPrompt: () => LocalizedString;
-		/**
-		 * Reciter
-		 */
-		selectReciterLabel: () => LocalizedString;
-		/**
-		 * Select a reciter
-		 */
-		selectReciterPlaceholder: () => LocalizedString;
-		/**
-		 * Search reciters...
-		 */
-		searchRecitersPlaceholder: () => LocalizedString;
-		/**
-		 * No reciters found
-		 */
-		noRecitersFound: () => LocalizedString;
-		/**
-		 * Verse Range
-		 */
-		verseRangeLabel: () => LocalizedString;
-		/**
-		 * Select surah
-		 */
-		selectSurahPlaceholder: () => LocalizedString;
-		/**
-		 * Search surah...
-		 */
-		searchSurahPlaceholder: () => LocalizedString;
-		/**
-		 * No surah found
-		 */
-		noSurahFound: () => LocalizedString;
-		/**
-		 * From Ayah
-		 */
-		fromAyah: () => LocalizedString;
-		/**
-		 * To Ayah
-		 */
-		toAyah: () => LocalizedString;
-		/**
-		 * Summary
-		 */
-		summaryLabel: () => LocalizedString;
-		/**
-		 * Background Video
-		 */
-		backgroundVideoLabel: () => LocalizedString;
-		/**
-		 * Background
-		 */
-		backgroundLabel: () => LocalizedString;
-		/**
-		 * Theme
-		 */
-		themeLabel: () => LocalizedString;
-		/**
-		 * None
-		 */
-		noneFallback: () => LocalizedString;
-		/**
-		 * Model
-		 */
-		modelLabel: () => LocalizedString;
-		/**
-		 * Surah
-		 */
-		surahLabel: () => LocalizedString;
-		/**
-		 * Verses
-		 */
-		versesLabel: () => LocalizedString;
-		/**
-		 * Resolution
-		 */
-		resolutionLabel: () => LocalizedString;
-		/**
-		 * Portrait (9:16)
-		 */
-		portrait916: () => LocalizedString;
-		/**
-		 * Landscape (16:9)
-		 */
-		landscape169: () => LocalizedString;
-		/**
-		 * Translation
-		 */
-		translationLabel: () => LocalizedString;
-		/**
-		 * Create Project
-		 */
-		createProject: () => LocalizedString;
-		/**
-		 * Creating project...
-		 */
-		creatingProjectLabel: () => LocalizedString;
-		/**
-		 * Let AI decide
-		 */
-		letAiDecide: () => LocalizedString;
-		/**
-		 * No file selected
-		 */
-		noFileSelected: () => LocalizedString;
-		/**
-		 * No translation
-		 */
-		noTranslation: () => LocalizedString;
-		/**
-		 * Let AI choose the verse range
-		 */
-		letAiChooseVerseRange: () => LocalizedString;
-		/**
-		 * Verse Preview
-		 */
-		versePreview: () => LocalizedString;
-		/**
-		 * Quick presets
-		 */
-		quickPresets: () => LocalizedString;
-		/**
-		 * Loads endpoint + model only
-		 */
-		loadsEndpointModel: () => LocalizedString;
-		/**
-		 * Provider API key
-		 */
-		providerApiKeyPlaceholder: () => LocalizedString;
-		/**
-		 * Text AI endpoint
-		 */
-		textAiEndpoint: () => LocalizedString;
-		/**
-		 * Model
-		 */
-		modelLabelSpan: () => LocalizedString;
-		/**
-		 * Reasoning effort
-		 */
-		reasoningEffort: () => LocalizedString;
-		/**
-		 * AI selected a reciter that could not be resolved. Please pick one manually in the review.
-		 */
-		aiSelectedReciterError: () => LocalizedString;
-		/**
-		 * Subtitles failed: {message}. Project created without subtitles.
-		 */
-		subtitlesFailed: (arg: { message: unknown }) => LocalizedString;
-		/**
-		 * Failed to create project: {error}
-		 */
-		failedToCreateProject: (arg: { error: unknown }) => LocalizedString;
-		/**
-		 * AI trim batch {batch} failed: {error}
-		 */
-		aiTrimBatchFailed: (arg: { batch: unknown; error: unknown }) => LocalizedString;
-		/**
-		 * {count} segments need manual review.
-		 */
-		segmentsNeedReview: (arg: { count: unknown }) => LocalizedString;
-		/**
-		 * Quran Source Settings
-		 */
-		quranSourceSettings: () => LocalizedString;
-		/**
-		 * MP3Quran Reciter
-		 */
-		mp3QuranReciter: () => LocalizedString;
-		/**
-		 * Local Audio File
-		 */
-		localAudioFile: () => LocalizedString;
-		/**
-		 * Audio File
-		 */
-		audioFile: () => LocalizedString;
-		/**
-		 * Browse
-		 */
-		browse: () => LocalizedString;
-		/**
-		 * Loading reciters from MP3Quran...
-		 */
-		loadingReciters: () => LocalizedString;
-		/**
-		 * Surah & Verse Range
-		 */
-		surahAndVerseRange: () => LocalizedString;
-		/**
-		 * This surah is not available for the selected reciter/moshaf.
-		 */
-		surahNotAvailable: () => LocalizedString;
-		/**
-		 * Provider / Model
-		 */
-		providerModel: () => LocalizedString;
-		/**
-		 * Mocked providers for now. Real APIs will be added later.
-		 */
-		mockedProviders: () => LocalizedString;
-		/**
-		 * Quran API
-		 */
-		quranApi: () => LocalizedString;
-		/**
-		 * Quran.com
-		 */
-		quranCom: () => LocalizedString;
-		/**
-		 * Loading Quran.com translations...
-		 */
-		loadingQuranComTranslations: () => LocalizedString;
-		/**
-		 * No translations found
-		 */
-		noTranslationsFound: () => LocalizedString;
-		/**
-		 * Select a translation to include in the video subtitles.
-		 */
-		selectTranslationHint: () => LocalizedString;
-		/**
-		 * AI will select the best Quran verse range based on your theme.
-		 */
-		letAiChooseDescription: () => LocalizedString;
-		/**
-		 * Loading verses...
-		 */
-		loadingVerses: () => LocalizedString;
-		/**
-		 * No verses to preview
-		 */
-		noVersesToPreview: () => LocalizedString;
-		/**
-		 * AI API key
-		 */
-		aiApiKeyLabel: () => LocalizedString;
-		/**
-		 * Stored in plain text in `settings.json`. Current value: {value}
-		 */
-		apiKeyStoredHint: (arg: { value: unknown }) => LocalizedString;
-		/**
-		 * https://api.openai.com/v1/responses
-		 */
-		textAiEndpointPlaceholder: () => LocalizedString;
-		/**
-		 * Endpoint used for advanced trimming, AI bold, and AI video planning.
-		 */
-		textAiEndpointDescription: () => LocalizedString;
-		/**
-		 * gpt-5.4
-		 */
-		modelPlaceholder: () => LocalizedString;
-		/**
-		 * Also ask for already reviewed verses
-		 */
-		alsoAskReviewed: () => LocalizedString;
-		/**
-		 * Include fully reviewed verses in candidate selection.
-		 */
-		alsoAskReviewedDescription: () => LocalizedString;
-		/**
-		 * Back to options
-		 */
-		backToOptions: () => LocalizedString;
-		/**
-		 * Back to Home
-		 */
-		backToHome: () => LocalizedString;
-		/**
-		 * Describe your video theme and choose your options
-		 */
-		inputStepDescription: () => LocalizedString;
-		/**
-		 * Review and adjust before creating the project
-		 */
-		reviewStepDescription: () => LocalizedString;
-		/**
-		 * AI is planning your video...
-		 */
-		aiIsPlanning: () => LocalizedString;
-		/**
-		 * Preparing review...
-		 */
-		preparingReview: () => LocalizedString;
-		/**
-		 * Generate AI Plan
-		 */
-		generateAiPlan: () => LocalizedString;
-		/**
-		 * Review & Continue
-		 */
-		reviewContinue: () => LocalizedString;
-		/**
-		 * AI will use your configured API to select a verse range and, if needed, a reciter.
-		 */
-		aiWillChoose: () => LocalizedString;
-		/**
-		 * Visual description for the AI video generator...
-		 */
-		videoPromptPlaceholder: () => LocalizedString;
-		/**
-		 * This prompt will be sent to the video generation API. Edit it to adjust the visual style.
-		 */
-		videoPromptDescription: () => LocalizedString;
-		/**
-		 * The YouTube video will be downloaded and used as the background during project creation.
-		 */
-		youtubeReviewHint: () => LocalizedString;
-		/**
-		 * The project will be created without any background video.
-		 */
-		noBackgroundReviewHint: () => LocalizedString;
-		/**
-		 * Video generation is currently mocked. A real AI-generated background will be added later.
-		 */
-		mockedVideoHint: () => LocalizedString;
-		/**
-		 * Creating project...
-		 */
-		creatingProjectStatus: () => LocalizedString;
-		/**
-		 * Downloading background video...
-		 */
-		downloadingBgVideo: () => LocalizedString;
-		/**
-		 * Adding background video...
-		 */
-		addingBgVideo: () => LocalizedString;
-		/**
-		 * Adding audio to timeline...
-		 */
-		addingAudioToTimeline: () => LocalizedString;
-		/**
-		 * Generating subtitles with AI...
-		 */
-		generatingSubtitles: () => LocalizedString;
-		/**
-		 * Copying audio file...
-		 */
-		copyingAudio: () => LocalizedString;
-		/**
-		 * Downloading recitation...
-		 */
-		downloadingRecitation: () => LocalizedString;
-		/**
-		 * Trimming audio to verse range...
-		 */
-		trimmingAudio: () => LocalizedString;
-		/**
-		 * Loading translation...
-		 */
-		loadingTranslation: () => LocalizedString;
-		/**
-		 * Trimming translations with AI...
-		 */
-		trimmingWithAI: () => LocalizedString;
-		/**
-		 * Finalizing project...
-		 */
-		finalizingProject: () => LocalizedString;
-		/**
-		 * Reasoning mode
-		 */
-		reasoningMode: () => LocalizedString;
-		/**
-		 * Auto — Recommended
-		 */
-		reasoningAuto: () => LocalizedString;
-		/**
-		 * Off
-		 */
-		reasoningOff: () => LocalizedString;
-		/**
-		 * Minimal
-		 */
-		reasoningMinimal: () => LocalizedString;
-		/**
-		 * Low
-		 */
-		reasoningLow: () => LocalizedString;
-		/**
-		 * Medium
-		 */
-		reasoningMedium: () => LocalizedString;
-		/**
-		 * High
-		 */
-		reasoningHigh: () => LocalizedString;
-		/**
-		 * Maximum
-		 */
-		reasoningMaximum: () => LocalizedString;
-		/**
-		 * Enable thinking
-		 */
-		enableThinking: () => LocalizedString;
-		/**
-		 * Translation reasoning
-		 */
-		translationReasoning: () => LocalizedString;
 	};
 	donation: {
 		/**

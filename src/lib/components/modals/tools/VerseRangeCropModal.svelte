@@ -356,8 +356,8 @@
 						verses={ayahOptions}
 						startIndex={startVerseIndex}
 						endIndex={endVerseIndex}
-						startLabel={$LL.aiVideo.fromAyah()}
-						endLabel={$LL.aiVideo.toAyah()}
+						startLabel={$LL.common.fromAyah()}
+						endLabel={$LL.common.toAyah()}
 						onStartInput={handleVerseStartInput}
 						onEndInput={handleVerseEndInput}
 						onDragStart={handleRangeDrag}

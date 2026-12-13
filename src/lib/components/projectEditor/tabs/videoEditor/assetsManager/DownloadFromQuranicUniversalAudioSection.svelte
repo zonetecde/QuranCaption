@@ -493,8 +493,8 @@
 				placeholder={isLoadingRecitations
 					? get(LL).editor.loadingReciters()
 					: get(LL).editor.selectReciter()}
-				searchPlaceholder={get(LL).aiVideo.searchRecitersPlaceholder()}
-				emptyMessage={get(LL).aiVideo.noRecitersFound()}
+				searchPlaceholder={get(LL).common.searchRecitersPlaceholder()}
+				emptyMessage={get(LL).common.noRecitersFound()}
 				maxHeightClass="max-h-72"
 				disabled={isLoadingRecitations}
 				onChange={onRecitationChange}
@@ -510,8 +510,8 @@
 				bind:value={selectedSurahKey}
 				options={surahSelectOptions}
 				placeholder={get(LL).editor.selectSurah()}
-				searchPlaceholder={get(LL).aiVideo.searchSurahPlaceholder()}
-				emptyMessage={get(LL).aiVideo.noSurahFound()}
+				searchPlaceholder={get(LL).common.searchSurahPlaceholder()}
+				emptyMessage={get(LL).common.noSurahFound()}
 				maxHeightClass="max-h-72"
 				disabled={!selectedRecitation}
 				onChange={onSurahChange}

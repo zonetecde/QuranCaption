@@ -401,7 +401,7 @@
 				</select>
 			</label>
 			<label class="flex min-w-0 flex-col gap-1 text-xs text-secondary">
-				{get(LL).aiVideo.resolutionLabel()}
+				{get(LL).common.resolutionLabel()}
 				<select
 					class="btn min-w-0 p-1.5 text-xs"
 					bind:value={resolution}

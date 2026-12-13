@@ -2,7 +2,6 @@ const home = {
 	welcomeBack: 'مرحبًا بعودتك!',
 	letsCreate: 'دعونا نصنع شيئاً مذهلاً اليوم.',
 	newProject: 'مشروع جديد',
-	aiVideo: 'فيديو الذكاء الاصطناعي',
 	importProject: 'استيراد مشروع',
 	allProjects: 'جميع المشاريع',
 	all: 'الكل',
@@ -36,8 +35,6 @@ const home = {
 	deleteProjectConfirm: 'هل أنت متأكد أنك تريد حذف المشروع "{name}"؟',
 	errorImportingProject: 'حدث خطأ أثناء استيراد المشروع',
 	projectFileInvalid: 'ملف المشروع الخاص بك إما غير صالح أو تالف.',
-	settingUpProject: 'إعداد مشروعك',
-	pleaseWaitMinute: 'الرجاء الانتظار — قد يستغرق هذا دقيقة.',
 	exportInProgressWarning:
 		'تحذير: عملية التصدير قيد التقدم حاليًا. قد يؤدي الإغلاق الآن إلى إتلاف الفيديو. هل أنت متأكد أنك تريد الإغلاق؟',
 	upperSection: 'القسم العلوي',

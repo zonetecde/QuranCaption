@@ -11,7 +11,6 @@ import modals from './modals';
 import tools from './tools';
 import status from './status';
 import migration from './migration';
-import aiVideo from './aiVideo';
 import donation from './donation';
 import exporterMonitor from './exporterMonitor';
 import batch from './batch';
@@ -29,7 +28,6 @@ const ar: Translation = {
 	tools,
 	status,
 	migration,
-	aiVideo,
 	donation,
 	exporterMonitor,
 	batch

@@ -24,8 +24,8 @@
 		endIndex = $bindable(0),
 		startTimeMs = $bindable(),
 		endTimeMs = $bindable(),
-		startLabel = $LL.aiVideo.fromAyah(),
-		endLabel = $LL.aiVideo.toAyah(),
+		startLabel = $LL.common.fromAyah(),
+		endLabel = $LL.common.toAyah(),
 		onStartInput = () => {},
 		onEndInput = () => {},
 		onDragStart = () => {},
@@ -327,7 +327,7 @@
 			>
 				{#each boundaries as side (side)}
 					{@const key = verses[side === 'start' ? startIndex : endIndex]?.key}
-					{@const label = side === 'start' ? $LL.aiVideo.fromAyah() : $LL.aiVideo.toAyah()}
+					{@const label = side === 'start' ? $LL.common.fromAyah() : $LL.common.toAyah()}
 					{#if side === 'end'}<span aria-hidden="true">–</span>{/if}
 					{#if editingBoundary === side}
 						<input

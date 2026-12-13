@@ -357,9 +357,9 @@
 						)
 					});
 					if (!response.ok)
-						throw new Error(get(LL).aiVideo.aiApiError({ status: String(response.status) }));
+						throw new Error(get(LL).common.aiApiError({ status: String(response.status) }));
 					const text = extractTextFromResponse(await response.json());
-					if (!text) throw new Error(get(LL).aiVideo.aiEmptyResponse());
+					if (!text) throw new Error(get(LL).common.aiEmptyResponse());
 					validation = validateResponse(parseAiJsonResponse<unknown>(text));
 				} catch (error) {
 					console.error('[ExportVideo] Failed to generate meaning ranges via API:', error);

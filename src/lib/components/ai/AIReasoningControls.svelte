@@ -23,7 +23,7 @@
 		onchange?: (mode: AIReasoningMode) => void;
 	} = $props();
 
-	const copy = $derived($LL.aiVideo);
+	const copy = $derived($LL.settings);
 	const provider = $derived(detectTextAIProvider(endpoint));
 	const supportedModes = $derived(getSupportedAIReasoningModes(endpoint, model));
 	const resolved = $derived(resolveAIReasoning(endpoint, model, mode));

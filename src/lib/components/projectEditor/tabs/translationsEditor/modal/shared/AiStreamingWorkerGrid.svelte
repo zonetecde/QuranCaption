@@ -27,7 +27,7 @@
 	 * @returns {string} Raisonnement et réponse réunis.
 	 */
 	function getWorkerOutput(worker: AiStreamWorker): string {
-		return formatAiWorkerOutput(worker, get(LL).aiVideo.reasoningEffort());
+		return formatAiWorkerOutput(worker, get(LL).settings.reasoningEffort());
 	}
 
 	/**

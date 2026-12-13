@@ -58,8 +58,8 @@
 <div class="grid gap-4 md:grid-cols-2">
 	<div class="space-y-2 md:col-span-2">
 		<div class="flex items-center justify-between gap-3">
-			<span class="text-sm font-medium text-secondary">{$LL.aiVideo.quickPresets()}</span>
-			<span class="text-xs text-thirdly">{$LL.aiVideo.loadsEndpointModel()}</span>
+			<span class="text-sm font-medium text-secondary">{$LL.settings.quickPresets()}</span>
+			<span class="text-xs text-thirdly">{$LL.settings.loadsEndpointModel()}</span>
 		</div>
 
 		<div class="grid gap-2 grid-cols-2 sm:grid-cols-3">
@@ -77,42 +77,42 @@
 	</div>
 
 	<label class="space-y-2 md:col-span-2">
-		<span class="text-sm font-medium text-secondary">{$LL.aiVideo.aiApiKeyLabel()}</span>
+		<span class="text-sm font-medium text-secondary">{$LL.settings.aiApiKeyLabel()}</span>
 		<input
 			type="password"
 			bind:value={globalState.settings!.aiTranslationSettings.openAiApiKey}
 			onblur={onSettingsChanged}
-			placeholder={$LL.aiVideo.providerApiKeyPlaceholder()}
+			placeholder={$LL.settings.providerApiKeyPlaceholder()}
 			class="w-full rounded-lg border border-color bg-secondary px-3 py-2 text-sm text-primary"
 		/>
 		<span class="text-xs text-thirdly">
-			{$LL.aiVideo.apiKeyStoredHint({
+			{$LL.settings.apiKeyStoredHint({
 				value: maskApiKey(globalState.settings!.aiTranslationSettings.openAiApiKey)
 			})}
 		</span>
 	</label>
 
 	<label class="space-y-2 md:col-span-2">
-		<span class="text-sm font-medium text-secondary">{$LL.aiVideo.textAiEndpoint()}</span>
+		<span class="text-sm font-medium text-secondary">{$LL.settings.textAiEndpoint()}</span>
 		<input
 			type="url"
 			bind:value={globalState.settings!.aiTranslationSettings.textAiApiEndpoint}
 			onblur={onSettingsChanged}
-			placeholder={$LL.aiVideo.textAiEndpointPlaceholder()}
+			placeholder={$LL.settings.textAiEndpointPlaceholder()}
 			class="w-full rounded-lg border border-color bg-secondary px-3 py-2 text-sm text-primary"
 		/>
 		<span class="text-xs text-thirdly">
-			{$LL.aiVideo.textAiEndpointDescription()}
+			{$LL.settings.textAiEndpointDescription()}
 		</span>
 	</label>
 
 	<label class="space-y-2">
-		<span class="text-sm font-medium text-secondary">{$LL.aiVideo.modelLabelSpan()}</span>
+		<span class="text-sm font-medium text-secondary">{$LL.settings.modelLabelSpan()}</span>
 		<input
 			list="text-ai-model-suggestions"
 			bind:value={globalState.settings!.aiTranslationSettings.advancedTrimModel}
 			onblur={onBatchSettingsChanged}
-			placeholder={$LL.aiVideo.modelPlaceholder()}
+			placeholder={$LL.settings.modelPlaceholder()}
 			class="w-full rounded-lg border border-color bg-secondary px-3 py-2 text-sm text-primary"
 		/>
 		<datalist id="text-ai-model-suggestions">
@@ -130,7 +130,7 @@
 	</label>
 
 	<label class="space-y-2">
-		<span class="text-sm font-medium text-secondary">{$LL.aiVideo.reasoningEffort()}</span>
+		<span class="text-sm font-medium text-secondary">{$LL.settings.reasoningEffort()}</span>
 		<select
 			bind:value={globalState.settings!.aiTranslationSettings.advancedTrimReasoningEffort}
 			onchange={onBatchSettingsChanged}
@@ -143,7 +143,7 @@
 		</select>
 	</label>
 	<div class="md:col-span-2">
-		<p class="mb-2 text-xs text-thirdly">{$LL.aiVideo.translationReasoning()}</p>
+		<p class="mb-2 text-xs text-thirdly">{$LL.settings.translationReasoning()}</p>
 		<AIReasoningControls
 			id="settings-translation-reasoning-mode"
 			endpoint={globalState.settings!.aiTranslationSettings.textAiApiEndpoint}
@@ -165,8 +165,8 @@
 			class="h-4 w-4 rounded"
 		/>
 		<div>
-			<div class="text-sm font-medium text-primary">{$LL.aiVideo.alsoAskReviewed()}</div>
-			<div class="text-xs text-thirdly">{$LL.aiVideo.alsoAskReviewedDescription()}</div>
+			<div class="text-sm font-medium text-primary">{$LL.settings.alsoAskReviewed()}</div>
+			<div class="text-xs text-thirdly">{$LL.settings.alsoAskReviewedDescription()}</div>
 		</div>
 	</label>
 {/if}

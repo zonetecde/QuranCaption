@@ -2,7 +2,6 @@ const home = {
 	welcomeBack: 'Welcome Back!',
 	letsCreate: "Let's create something amazing today.",
 	newProject: 'New Project',
-	aiVideo: 'AI Video',
 	importProject: 'Import Project',
 	allProjects: 'All Projects',
 	all: 'All',
@@ -37,8 +36,6 @@ const home = {
 	deleteProjectConfirm: 'Are you sure you want to delete the project "{name}"?',
 	errorImportingProject: 'Error importing project',
 	projectFileInvalid: 'Your project file is either invalid or corrupted.',
-	settingUpProject: 'Setting up your project',
-	pleaseWaitMinute: 'Please wait \u2014 this may take a minute.',
 	exportInProgressWarning:
 		'Warning: an export is currently in progress. Closing now could corrupt the video. Are you sure you want to close?',
 	upperSection: 'Upper section',

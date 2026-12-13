@@ -38,7 +38,6 @@ describe('analytics privacy sanitizer', () => {
 	it('removes names, free text, credentials, URLs, paths, email addresses, and raw errors', () => {
 		const sanitized = sanitizeAnalyticsProperties({
 			project_name: 'Private project',
-			ai_selects_content: true,
 			context: 'post_export',
 			model: 'my private custom model',
 			edition_key: 'txt-manual-123456',
@@ -60,7 +59,6 @@ describe('analytics privacy sanitizer', () => {
 		});
 
 		expect(sanitized).toEqual({
-			ai_selects_content: true,
 			context: 'post_export',
 			model: 'custom',
 			edition_source: 'manual_txt',

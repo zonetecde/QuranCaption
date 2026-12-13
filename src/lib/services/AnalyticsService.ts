@@ -92,7 +92,6 @@ const FORBIDDEN_PROPERTY_PARTS = [
 	'url'
 ];
 const ALLOWED_PROPERTY_KEYS = new Set([
-	'ai_selects_content',
 	'context',
 	'has_custom_reciter',
 	'subtitles_count',
@@ -120,11 +119,7 @@ const ALLOWED_ANALYTICS_MODELS = new Map(
 		'hetchyy/r15_95m',
 		'hetchyy/r7',
 		'quran_word_timing',
-		'imported_json',
-		'not_applicable',
-		'Pika Labs / High Quality',
-		'Pika Labs / Fast',
-		'Pika Labs / Best Quality/Price Ratio'
+		'imported_json'
 	].map((model) => [model.toLowerCase(), model] as const)
 );
 const ANALYTICS_LANGUAGES = new Map([
@@ -809,30 +804,6 @@ export class AnalyticsService {
 	 */
 	static trackStylePresetPublished(properties?: UnknownRecord): void {
 		this.track('style_preset_published', properties);
-	}
-
-	/**
-	 * Starts an AI video project creation workflow.
-	 * @param {UnknownRecord | undefined} properties Structural workflow properties.
-	 * @returns {AnalyticsWorkflow} Correlation data for the terminal event.
-	 */
-	static trackAiVideoProjectStarted(properties?: UnknownRecord): AnalyticsWorkflow {
-		return this.startWorkflow('ai_video_project_started', properties);
-	}
-
-	/**
-	 * Finishes an AI video project creation workflow.
-	 * @param {AnalyticsWorkflow} workflow Correlation data from workflow start.
-	 * @param {AnalyticsWorkflowStatus} status Terminal workflow status.
-	 * @param {UnknownRecord | undefined} properties Structural result properties.
-	 * @returns {void}
-	 */
-	static trackAiVideoProjectFinished(
-		workflow: AnalyticsWorkflow,
-		status: AnalyticsWorkflowStatus,
-		properties?: UnknownRecord
-	): void {
-		this.completeWorkflow('ai_video_project_finished', workflow, status, properties);
 	}
 
 	/**

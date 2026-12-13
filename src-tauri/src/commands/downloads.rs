@@ -104,9 +104,9 @@ fn find_downloaded_file_by_suffix(
         }
 
         let file_name_matches = path
-            .file_name()
+            .file_stem()
             .and_then(|name| name.to_str())
-            .map(|name| name.contains(file_suffix))
+            .map(|name| name.ends_with(file_suffix))
             .unwrap_or(false);
         if !file_name_matches {
             continue;
@@ -211,10 +211,22 @@ pub async fn download_from_youtube(
                 .unwrap_or(0)
         )
     });
+    // yt-dlp applique la limite à son modèle de sortie. Garder le dossier à part
+    // et réserver la fin du nom à l'identifiant, même avec un titre très long.
+    let title_limit = 120usize.saturating_sub(download_request_id.len() + 24);
+    if title_limit == 0
+        || download_request_id.is_empty()
+        || !download_request_id
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
+    {
+        return Err("invalid_download_options".to_string());
+    }
     let output_pattern = format!(
-        "{}/%(title)s (%(uploader)s){}.%(ext)s",
-        download_path_str, download_request_id
+        "%(title).{title_limit}s (%(uploader).20s){download_request_id}.%(ext)s"
     );
+    let download_directory = format!("home:{download_path_str}");
+    args.extend_from_slice(&["--paths", &download_directory]);
 
     let audio_quality = options
         .audio_bitrate

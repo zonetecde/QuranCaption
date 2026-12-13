@@ -135,8 +135,7 @@ export async function prefetchTranscriptReferences(
 	const references = contents.flat().filter((part) => part.type === 'quran');
 	if (!references.length) return;
 	await Promise.all([
-		...references.map(({ reference }) => loadReferencedVerse(reference.surah, reference.verse)),
-		QPCFontProvider.loadQPC2Data()
+		...references.map(({ reference }) => loadReferencedVerse(reference.surah, reference.verse))
 	]);
 }
 
@@ -155,7 +154,7 @@ export async function formatTranscriptReferencesForExport(
 	includeAyahParentheses: boolean
 ): Promise<string> {
 	if (format !== 'Plain' && parts.some((part) => part.type === 'quran'))
-		await QPCFontProvider.loadQPC2Data();
+		await QPCFontProvider.loadLayout(format === 'V1' ? '1' : '2');
 	let result = '';
 	for (const part of parts) {
 		if (part.type !== 'quran') {

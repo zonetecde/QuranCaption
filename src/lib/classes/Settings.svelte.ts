@@ -992,6 +992,7 @@ export enum SettingsTab {
 	QURAN_FOUNDATION = 'quran-foundation',
 	DEFAULT_VALUES = 'default-values',
 	BACKUP = 'backup',
+	RESOURCES = 'resources',
 	MEDIA_DEPENDENCIES = 'media-dependencies',
 	SUPPORT = 'support',
 	CONTACT = 'contact',

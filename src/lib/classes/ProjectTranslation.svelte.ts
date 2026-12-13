@@ -1,4 +1,4 @@
-import { translationCatalog } from '$lib/services/translationCatalog.svelte';
+import { translationCatalog, editionText } from '$lib/services/translationCatalog.svelte';
 import { getSpeechTrack } from '$lib/editor/speech';
 import type { SpeechClip } from './SpeechClip.svelte';
 import {
@@ -33,7 +33,6 @@ import { projectTask } from '$lib/services/providers/projectTask';
 import { getProjectSession } from '$lib/editor/projectSession';
 import type { StylesData } from './videoStyles/StylesData.svelte';
 
-type TranslationEditionsResponse = Record<string, unknown>;
 export class ProjectTranslation extends SerializableBase {
 	#source?: ProjectTranslation;
 	#chapters = new WeakMap<typeof fetchSurah, Map<string, Map<number, string>>>();
@@ -48,77 +47,10 @@ export class ProjectTranslation extends SerializableBase {
 		[key: string]: { [key: string]: string }; // Clé: édition, Valeur: { clé du verset: texte de la traduction }
 	};
 
-	/**
-	 * Ajoute « fait » à la traduction Hamidullah de 44:37 et recale les sélections existantes.
-	 * @param {Project} project Projet désérialisé avant son ouverture.
-	 * @returns {void}
-	 */
-	correctHamidullah4437(project: Project): void {
-		const edition = 'fra-muhammadhameedu';
-		const verseKey = '44:37';
-		const verses = this.versesTranslations[edition];
-		const original = verses?.[verseKey];
-		const typo = original?.indexOf('Nous les avons périr') ?? -1;
-		if (!original || typo < 0) return;
-
-		const insertionOffset = typo + 'Nous les avons '.length;
-		const insertionIndex = getTranslationTrimUnitCount(original.slice(0, insertionOffset));
-		for (const clip of project.content.timeline.getRecitationTrack().clips) {
-			if (!(clip instanceof SubtitleClip) || clip.getVerseKey() !== verseKey) continue;
-			const translation = clip.translations[edition];
-			if (!(translation instanceof VerseTranslation)) continue;
-			const { startWordIndex, endWordIndex } = translation;
-			if (endWordIndex < insertionIndex) continue;
-
-			// Si la sélection commence à « périr », elle doit aussi inclure « fait ».
-			if (startWordIndex > insertionIndex) translation.startWordIndex++;
-			translation.endWordIndex++;
-			if (
-				startWordIndex > insertionIndex ||
-				translation.isBruteForce ||
-				translation.text.trim() !==
-					sliceTranslationTrimUnits(original, startWordIndex, endWordIndex)
-			)
-				continue;
-
-			const localIndex = insertionIndex - startWordIndex;
-			const offset = getTranslationTrimUnits(translation.text)[localIndex].startIndex;
-			translation.text = `${translation.text.slice(0, offset)}fait ${translation.text.slice(offset)}`;
-			for (const run of translation.inlineStyleRuns ?? []) {
-				if (run.startWordIndex >= localIndex) run.startWordIndex++;
-				if (run.endWordIndex >= localIndex) run.endWordIndex++;
-			}
-			for (const range of translation.wbwRanges ?? []) {
-				if (range.startUnitIndex > localIndex) range.startUnitIndex++;
-				if (range.endUnitIndex >= localIndex) range.endUnitIndex++;
-			}
-		}
-		verses[verseKey] =
-			`${original.slice(0, insertionOffset)}fait ${original.slice(insertionOffset)}`;
-	}
-
 	constructor() {
 		super();
 		this.addedTranslationEditions = $state([]);
 		this.versesTranslations = $state({});
-	}
-
-	/**
-	 * Charge dans la mémoire les traductions disponibles
-	 */
-	static async loadAvailableTranslations() {
-		// Regarde si les traductions sont déjà chargées
-		if (Object.keys(translationCatalog.availableTranslations).length > 0) {
-			return;
-		}
-
-		// Charge les traductions disponibles
-		const object = (await (
-			await fetch('/translations/editions.json')
-		).json()) as TranslationEditionsResponse;
-
-		translationCatalog.availableTranslations =
-			object as typeof translationCatalog.availableTranslations;
 	}
 
 	getVerseTranslation(edition: Edition, verseKey: string): string {
@@ -144,44 +76,14 @@ export class ProjectTranslation extends SerializableBase {
 		checkRequest(options);
 		let cache = this.#chapters.get(provider);
 		if (!cache) this.#chapters.set(provider, (cache = new Map()));
-		const key = JSON.stringify([edition.key, edition.name, edition.comments, surah]);
+		const key = JSON.stringify([edition.key, edition.name, edition.version, surah]);
 		let chapter = cache.get(key);
 		if (!chapter) {
-			try {
-				const verses = await request(provider, { edition, surah }, options);
-				chapter = new Map(
-					verses.map(({ verse, text }) => [verse, this.processTranslationText(text, edition)])
-				);
-				if (chapter.size) cache.set(key, chapter);
-			} catch (error) {
-				if (error instanceof Error && error.name === 'AbortError') throw error;
-				console.error('Error loading surah translation:', error);
-			}
+			const verses = await request(provider, { edition, surah }, options);
+			chapter = new Map(verses.map(({ verse, text }) => [verse, text]));
+			if (chapter.size) cache.set(key, chapter);
 		}
 		return chapter?.get(verse) || this.TEXT_NO_TRANSLATION_AVAILABLE;
-	}
-
-	/**
-	 * Process the translation text to remove unwanted characters
-	 */
-	private processTranslationText(text: string, edition: Edition): string {
-		let processed = text.replace(/\[\d+\]/g, '');
-
-		if (edition.comments === 'Ponctuation') {
-			processed = processed
-				.replaceAll(' .', '.')
-				.replaceAll(' ,', ',')
-				.replaceAll(' ', ' ') // Remplace les espaces insécables par des espaces normaux
-				.replaceAll(' ;', ';')
-				.replaceAll(' ]', ']')
-				.replaceAll('[ ', '[')
-				.replaceAll(' )', ')')
-				.replaceAll('( ', '(')
-				//hyphem - pour pouvoir sélectionner le mot avant et après le tiret
-				.replaceAll('—', '— ');
-		}
-
-		return processed.trim();
 	}
 
 	/**
@@ -198,7 +100,10 @@ export class ProjectTranslation extends SerializableBase {
 		provider = fetchSurah,
 		options: RequestOptions = {}
 	): Promise<Record<string, string>> {
-		// Récupère toutes les traductions des sous-titres du projet pour une traduction donnée
+		if (provider === fetchSurah && edition.provider) {
+			await editionText(edition);
+			checkRequest(options);
+		}
 		const translations: { [key: string]: string } = {};
 		const translationMetadata = translationCatalog.getTranslationMetadata(edition.language);
 		const clips = project.content.timeline.getRecitationTrack().clips;
@@ -330,8 +235,13 @@ export class ProjectTranslation extends SerializableBase {
 		edition: Edition,
 		downloadedTranslations: Record<string, string>
 	): void {
-		const alreadyAdded = this.addedTranslationEditions.some((item) => item.name === edition.name);
-		if (!alreadyAdded) {
+		const alreadyAdded = this.addedTranslationEditions.find((item) => item.name === edition.name);
+		if (alreadyAdded) {
+			Object.assign(alreadyAdded, {
+				...edition,
+				showInTranslationsEditor: alreadyAdded.showInTranslationsEditor
+			});
+		} else {
 			this.addedTranslationEditions.push({ ...edition, showInTranslationsEditor: true });
 		}
 		const clips = project.content.timeline.getRecitationTrack().clips;
@@ -388,9 +298,10 @@ export class ProjectTranslation extends SerializableBase {
 			total++;
 			if (translation.isStatusComplete() || translation.status === 'ai translated') completed++;
 		}
-		project.detail.translations[edition.author] = Math.floor(
-			total > 0 ? (completed / total) * 100 : 0
-		);
+		project.detail.translations[edition.name] = {
+			label: edition.title || edition.author,
+			percentage: Math.floor(total > 0 ? (completed / total) * 100 : 0)
+		};
 	}
 
 	getPredefinedSubtitleTranslation(edition: Edition, type: string): PredefinedSubtitleTranslation {
@@ -483,6 +394,11 @@ export class ProjectTranslation extends SerializableBase {
 		if (existing && !reset) return existing;
 		const { history } = getProjectSession(project);
 		const valid = projectTask(project);
+		if (quranEdition.provider) {
+			await editionText(quranEdition);
+			checkRequest(options);
+			if (!valid()) return null;
+		}
 		const name = existing?.name ?? this.getLanguageKey(language);
 		const edition =
 			existing ??
@@ -704,9 +620,9 @@ export class ProjectTranslation extends SerializableBase {
 				}
 			}
 
+			delete this.versesTranslations[edition.name];
+			delete project.detail.translations[edition.name];
 			if (project.kind === 'speech') {
-				delete this.versesTranslations[edition.name];
-				delete project.detail.translations[edition.author];
 				const targets = new Set([
 					edition.name,
 					edition.name + '-quran',
@@ -715,7 +631,7 @@ export class ProjectTranslation extends SerializableBase {
 				project.content.videoStyle.styles = project.content.videoStyle.styles.filter(
 					(s) => !targets.has(s.target)
 				);
-			} else this.updateProjectPercentage(project, edition);
+			}
 		});
 	}
 

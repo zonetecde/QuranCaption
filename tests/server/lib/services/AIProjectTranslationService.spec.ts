@@ -30,6 +30,10 @@ import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
 import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+vi.mock('$lib/services/translationCatalog.svelte', async (original) => ({
+	...(await original<typeof import('$lib/services/translationCatalog.svelte')>()),
+	packJson: async () => ({ '2': { '255': [['Allah', 'not']] } })
+}));
 import Settings from '$lib/classes/Settings.svelte';
 
 /**
@@ -474,16 +478,10 @@ describe('AIProjectTranslationService', () => {
 		globalState.currentProject = project;
 		vi.stubGlobal(
 			'fetch',
-			vi.fn(async (input: RequestInfo | URL) => {
-				const url = String(input);
-				return {
-					ok: true,
-					json: async () =>
-						url.includes('minimal-quran')
-							? { verses: { '2:255': ['اللَّهُ', 'لَا'] } }
-							: { '2': { '255': [['Allah', 'not']] } }
-				} as Response;
-			})
+			vi.fn(async () => ({
+				ok: true,
+				json: async () => ({ verses: { '2:255': ['اللَّهُ', 'لَا'] } })
+			}))
 		);
 
 		const batches = await buildAIProjectTranslationBatches(

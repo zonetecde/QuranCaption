@@ -518,6 +518,20 @@ const id = {
 	},
 	settings: {
 		...baseEn.settings,
+		resources: {
+			title: 'Sumber daya Al-Qur’an',
+			synced: 'Sinkronisasi terakhir',
+			sync: 'Perbarui katalog',
+			remove: 'Hapus',
+			notes: 'Catatan kaki',
+			failure: 'Unduhan gagal. Periksa koneksi dan coba lagi di Sumber daya.',
+			confirm: 'Hapus salinan lokal? Teks dalam proyek tetap tersimpan.',
+			readings: 'Riwayat lain',
+			wbw: 'Kata per kata',
+			credit: 'Fon Al-Qur’an disediakan oleh Quran Foundation.',
+			attribution:
+				'Saat menerbitkan ulang, pertahankan teks asli serta cantumkan penerbit, sumber, dan versi.'
+		},
 		mediaDependencies: {
 			title: 'Alat media',
 			description:

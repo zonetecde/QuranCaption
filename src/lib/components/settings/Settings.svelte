@@ -13,6 +13,7 @@
 	import AiKeySettings from './AiKeySettings.svelte';
 	import QuranIntegrationSettings from './QuranIntegrationSettings.svelte';
 	import DefaultValuesSettings from './DefaultValuesSettings.svelte';
+	import Resources from './Resources.svelte';
 	import MediaDependencies from './MediaDependencies.svelte';
 	import ThemeButton, { type ThemeConfig } from './ThemeButton.svelte';
 	import { DONATION_WALLETS } from '$lib/constants/donation';
@@ -196,6 +197,7 @@
 			},
 			{ name: defaultValuesCopy.defaultValues(), tab: SettingsTab.DEFAULT_VALUES, icon: 'tune' },
 			{ name: $LL.settings.backup(), tab: SettingsTab.BACKUP, icon: 'archive' },
+			{ name: $LL.settings.resources.title(), tab: SettingsTab.RESOURCES, icon: 'library_books' },
 			{
 				name: $LL.settings.mediaDependencies.title(),
 				tab: SettingsTab.MEDIA_DEPENDENCIES,
@@ -526,6 +528,8 @@
 						</button>
 					</div>
 				</div>
+			{:else if globalState.uiState.settingsTab === SettingsTab.RESOURCES}
+				<Resources />
 			{:else if isWindows && globalState.uiState.settingsTab === SettingsTab.MEDIA_DEPENDENCIES}
 				<MediaDependencies />
 			{:else if globalState.uiState.settingsTab === SettingsTab.ABOUT}

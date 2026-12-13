@@ -1,4 +1,18 @@
 const settings = {
+	resources: {
+		title: 'Quran resources',
+		synced: 'Last sync',
+		sync: 'Refresh catalog',
+		remove: 'Remove',
+		notes: 'Footnotes',
+		failure: 'Download failed. Check your connection and retry in Resources.',
+		confirm: 'Remove this local copy? Your projects will keep their texts.',
+		readings: 'Other readings',
+		wbw: 'Word by word',
+		credit: 'Quran fonts provided by Quran Foundation.',
+		attribution:
+			'Keep the publisher, source and version with the unmodified text when republishing.'
+	},
 	mediaDependencies: {
 		title: 'Media tools',
 		description: 'Install the tools you need. They stay available when Quran Caption is updated.',

@@ -1,17 +1,15 @@
 <script lang="ts">
-	import { translationCatalog } from '$lib/services/translationCatalog.svelte';
-	import { ProjectTranslation } from '$lib/classes/ProjectTranslation.svelte';
+	import {
+		translationCatalog,
+		library,
+		type TranslationLanguageData
+	} from '$lib/services/translationCatalog.svelte';
 	import type { Edition } from '$lib/classes';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
-	import {
-		QdcTranslationService,
-		type TranslationLanguageData,
-		type TranslationMetadataMap
-	} from '$lib/services/QdcTranslationService';
 	import { ProjectService } from '$lib/services/ProjectService';
 	import { projectTask } from '$lib/services/providers/projectTask';
-	import { onMount, onDestroy } from 'svelte';
+	import { onDestroy } from 'svelte';
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
 
@@ -21,11 +19,11 @@
 	let { close }: { close: () => void } = $props();
 	const copy = $derived($LL.translations);
 
-	let catalog = $state<TranslationMetadataMap>({});
+	const catalog = $derived(translationCatalog.availableTranslations);
 	let selectedLanguage = $state('');
 	let selectedEditionName = $state('');
 	let searchQuery = $state('');
-	let isLoading = $state(true);
+	const isLoading = $derived(!library.ready || (!Object.keys(catalog).length && library.syncing));
 	let isAdding = $state(false);
 
 	const addedLanguages = $derived(
@@ -37,7 +35,12 @@
 	);
 	const languages = $derived(
 		Object.keys(catalog)
-			.filter((language) => language.toLowerCase().includes(searchQuery.trim().toLowerCase()))
+			.filter((language) =>
+				[
+					language,
+					...catalog[language].translations.flatMap((e) => [e.author, e.title, e.provider])
+				].some((v) => v?.toLowerCase().includes(searchQuery.trim().toLowerCase()))
+			)
 			.sort((left, right) => left.localeCompare(right))
 	);
 	const selectedLanguageData = $derived<TranslationLanguageData | null>(
@@ -47,34 +50,6 @@
 		selectedLanguageData?.translations.find((edition) => edition.name === selectedEditionName) ??
 			null
 	);
-
-	/**
-	 * Fusionne les catalogues Quran historiques et Quran.com sans dupliquer une édition.
-	 * @param {TranslationMetadataMap} legacy Catalogue embarqué historique.
-	 * @param {TranslationMetadataMap} qdc Catalogue Quran.com.
-	 * @returns {TranslationMetadataMap} Catalogue groupé par langue.
-	 */
-	function mergeCatalogs(
-		legacy: TranslationMetadataMap,
-		qdc: TranslationMetadataMap
-	): TranslationMetadataMap {
-		const merged: TranslationMetadataMap = {};
-		for (const language of new Set([...Object.keys(legacy), ...Object.keys(qdc)])) {
-			const base = legacy[language] ?? qdc[language];
-			if (!base) continue;
-			const editions = [
-				...(legacy[language]?.translations ?? []),
-				...(qdc[language]?.translations ?? [])
-			];
-			merged[language] = {
-				...base,
-				translations: editions.filter(
-					(edition, index) => editions.findIndex((item) => item.name === edition.name) === index
-				)
-			};
-		}
-		return merged;
-	}
 
 	/**
 	 * Sélectionne une langue et sa première édition Quran disponible.
@@ -115,28 +90,12 @@
 		}
 	}
 
-	onMount(async () => {
-		try {
-			await ProjectTranslation.loadAvailableTranslations();
-			let qdcCatalog: TranslationMetadataMap = {};
-			try {
-				qdcCatalog = await QdcTranslationService.getAvailableTranslations(
-					translationCatalog.availableTranslations as TranslationMetadataMap
-				);
-			} catch (error) {
-				console.warn('Quran.com translation catalog unavailable:', error);
-			}
-			catalog = mergeCatalogs(
-				translationCatalog.availableTranslations as TranslationMetadataMap,
-				qdcCatalog
-			);
-			const firstAvailable = Object.keys(catalog).find(
-				(language) => !addedLanguages.has(language) && catalog[language].translations.length > 0
-			);
-			if (firstAvailable) selectLanguage(firstAvailable);
-		} finally {
-			isLoading = false;
-		}
+	$effect(() => {
+		if (catalog[selectedLanguage]) return;
+		const firstAvailable = Object.keys(catalog).find(
+			(language) => !addedLanguages.has(language) && catalog[language].translations.length > 0
+		);
+		if (firstAvailable) selectLanguage(firstAvailable);
 	});
 </script>
 
@@ -237,7 +196,9 @@
 						>
 							<option value="" disabled>{copy.selectQuranEdition()}</option>
 							{#each selectedLanguageData.translations as edition (edition.name)}
-								<option value={edition.name}>{edition.author}</option>
+								<option value={edition.name}
+									>{edition.author} · {edition.provider} · {edition.title}</option
+								>
 							{/each}
 						</select>
 					</div>
@@ -245,7 +206,15 @@
 					{#if selectedEdition}
 						<div class="rounded-xl border border-color bg-primary/40 p-4">
 							<p class="text-sm font-semibold text-primary">{selectedEdition.author}</p>
-							<p class="mt-1 text-xs text-thirdly">{selectedEdition.source}</p>
+							<p class="mt-1 text-xs text-thirdly">
+								{selectedEdition.title} · {selectedEdition.provider} · v{selectedEdition.version}<br
+								/>{selectedEdition.source}<br />
+								{library.progress[selectedEdition.key] !== undefined
+									? library.progress[selectedEdition.key] + '%'
+									: library.installed[selectedEdition.key]?.item
+										? $LL.settings.mediaDependencies.state.installed()
+										: $LL.settings.mediaDependencies.install()}
+							</p>
 							{#if selectedEdition.comments}
 								<p class="mt-3 text-sm leading-relaxed text-secondary">
 									{selectedEdition.comments}

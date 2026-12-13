@@ -1623,11 +1623,10 @@ const es = {
 		undefinedStatus: 'Desconocido',
 		styledSubtitleTranslation: 'Subtítulo estilizado y traducción',
 		subtitleTranslation: 'Subtítulo y traducción',
-		qdcApiUnavailable: 'La API QDC no está disponible',
+
 		noTranslationsAvailable: 'No hay traducciones disponibles',
 		chooseLanguageAndTranslation: 'Elija un idioma y una traducción',
-		quranApi: 'API Quran',
-		quranCom: 'Quran.com',
+
 		moreCount: '+{count}\u00a0más',
 		translationsSelected: '{count}\u00a0traducciones seleccionadas',
 		importFromTxt: 'Importar desde TXT',
@@ -1639,7 +1638,7 @@ const es = {
 		txtSampleLine1: '1|1|En el nombre de Alá, el Misericordioso, el Compasivo.',
 		txtSampleLine2: '1|2|Alabado sea Alá, Señor del universo.',
 		txtSampleLine3: '1|3|El Misericordioso, el Compasivo,',
-		loadingQdcTranslations: 'Cargando traducciones QDC...',
+
 		availableCount: '{count}\u00a0disponible(s)',
 		translationPreviews: 'Vistas previas de traducciones',
 		previewDescription: 'Previsualice los primeros versículos de cada traducción',
@@ -3176,6 +3175,20 @@ const es = {
 		groupTransitions: 'Transiciones'
 	},
 	settings: {
+		resources: {
+			title: 'Recursos coránicos',
+			synced: 'Última sincronización',
+			sync: 'Actualizar catálogo',
+			remove: 'Eliminar',
+			notes: 'Notas al pie',
+			failure: 'Error de descarga. Comprueba la conexión y vuelve a intentarlo en Recursos.',
+			confirm: '¿Eliminar la copia local? Los proyectos conservarán sus textos.',
+			readings: 'Otras lecturas',
+			wbw: 'Palabra por palabra',
+			credit: 'Fuentes coránicas de Quran Foundation.',
+			attribution:
+				'Al publicar de nuevo, mantén el texto intacto e indica la editorial, la fuente y la versión.'
+		},
 		mediaDependencies: {
 			title: 'Herramientas multimedia',
 			description:

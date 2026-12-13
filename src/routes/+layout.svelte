@@ -2,7 +2,8 @@
 	import '../app.css';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { browser } from '$app/environment';
-	import { locale, setLocale } from '$lib/i18n/i18n-svelte';
+	import { library } from '$lib/services/translationCatalog.svelte';
+	import LL, { locale, setLocale } from '$lib/i18n/i18n-svelte';
 	import { isLocale } from '$lib/i18n/i18n-util';
 	import { getLocaleDirection } from '$lib/i18n/direction';
 
@@ -53,3 +54,19 @@
 </script>
 
 {@render children()}
+
+{#if library.progress.qpc2 !== undefined}
+	<div
+		role="status"
+		class="pointer-events-none fixed bottom-4 end-4 z-[9999] max-w-[85vw] rounded-xl border border-color bg-secondary px-4 py-3 text-sm text-primary shadow-xl"
+	>
+		QPC V2 · {$LL.settings.mediaDependencies.phase.downloading()}
+		{library.progress.qpc2} %
+		<progress
+			class="block h-1 w-full mt-2 accent-accent-primary"
+			max="100"
+			value={library.progress.qpc2}
+			aria-label="QPC V2"
+		></progress>
+	</div>
+{/if}

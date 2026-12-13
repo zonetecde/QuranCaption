@@ -1,5 +1,5 @@
 import SpeakersManager from '$lib/classes/Speaker';
-import { ProjectTranslation } from '$lib/classes';
+import { localLibrary, syncLibrary } from '$lib/services/translationCatalog.svelte';
 import { Quran } from '$lib/classes/Quran';
 import RecitersManager from '$lib/classes/Reciter';
 import { loadSurahNameTranslations } from '$lib/services/QuranTextTagResolver.svelte';
@@ -41,15 +41,21 @@ loadAllLocales();
 // Load le Qur'an au démarrage de l'application
 Quran.load();
 
-// Load la police d'écriture du Mushaf
-QPCFontProvider.loadQPC2Data();
 QPCFontProvider.loadImportedFonts();
 
 // Charge les exports
 if (!embedded) ExportService.loadExports();
 
-// Charge les traductions si pas déjà fait
-ProjectTranslation.loadAvailableTranslations();
+// Le catalogue du disque est prêt avant la première interaction. Le réseau reste facultatif.
+if (!embedded && location.pathname !== '/exporter') {
+	void localLibrary()
+		.then(() => {
+			void syncLibrary();
+			void QPCFontProvider.loadLayout().catch(console.warn);
+			window.setInterval(() => void syncLibrary(), 24 * 60 * 60 * 1000);
+		})
+		.catch(console.warn);
+}
 
 // main.ts ou entrypoint
 window.addEventListener('error', (event) => {

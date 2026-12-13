@@ -1,0 +1,902 @@
+{
+	"Achinese": {
+		"basmala": "Dengan nama Allah Yang Maha Pemurah lagi Maha Penyayang",
+		"istiadhah": "Saya berlindung kepada Allah dari syaitan yang terkutuk",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Afar": {
+		"basmala": "Bismi Allaahi arraHmaani arraHiim",
+		"istiadhah": "AuuDhu billaahi minash shayTaanir rajiim",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Afrikaans": {
+		"basmala": "In die naam van Allah, die Barmhartige, die Genadige",
+		"istiadhah": "Ek soek beskerming by Allah teen die vervloekte Satan",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Albanian": {
+		"basmala": "Në emër të Allahut, të Gjithëmëshirshmit, Mëshirëplotit",
+		"istiadhah": "Kërkoj strehim tek Allahu nga djalli i mallkuar",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Amharic": {
+		"basmala": "በአላህ ስም በሩህሩህ በመሃሪው",
+		"istiadhah": "ከተረገመው ሰይጣን አላህን እጠይቃለሁ",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Arabic": {
+		"basmala": "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+		"istiadhah": "أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Assamese": {
+		"basmala": "আল্লাহৰ নামত, যি দয়ালু আৰু কৰুণাময়",
+		"istiadhah": "মই শাপগ্ৰস্ত চয়তানৰ পৰা আল্লাহৰ ওচৰত আশ্ৰয় বিচাৰো",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Azerbaijani": {
+		"basmala": "Allah adı ilə, Rəhman və Rəhim olan",
+		"istiadhah": "Lənətlənmiş şeytandan Allah-a sığınıram",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Bambara": {
+		"basmala": "Allah togo la, hinɛ ni badenya la",
+		"istiadhah": "N bε tugu Allah la, saytan juguman ma",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Bengali": {
+		"basmala": "আল্লাহর নামে, যিনি করুণাময়, পরম দয়ালু",
+		"istiadhah": "আমি অভিশপ্ত শয়তান থেকে আল্লাহর কাছে আশ্রয় চাই",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Berber": {
+		"basmala": "S yisem n Rebbi, Win iḥennen, Win yeṛḥamen",
+		"istiadhah": "Ttabaɛ-d ɣer Rebbi seg ccitan amalɛun",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Bosnian": {
+		"basmala": "U ime Allaha, Milostivog, Samilosnog",
+		"istiadhah": "Tražim zaštitu kod Allaha od prokletog šejtana",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Bulgarian": {
+		"basmala": "В името на Аллах, Милостивия, Милосърдния",
+		"istiadhah": "Търся защита при Аллах от прокълнатия Сатана",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Burmese": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Catalan": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Chichewa": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Chinese (simplified)": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Chinese (traditional)": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Croatian": {
+		"basmala": "U ime Allaha, Milostivog, Samilosnog",
+		"istiadhah": "Tražim zaštitu kod Allaha od prokletog Sotone",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Czech": {
+		"basmala": "Ve jménu Alláha, Milosrdného, Slitovného",
+		"istiadhah": "Hledám útočiště u Alláha před prokletým Satanem",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Dagbani": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Danish": {
+		"basmala": "I Allahs navn, den Barmhjertige, den Nådige",
+		"istiadhah": "Jeg søger tilflugt hos Allah mod den forbandede Satan",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Dari": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Divehi": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Dutch": {
+		"basmala": "In de naam van Allah, de Barmhartige, de Genadige",
+		"istiadhah": "Ik zoek bescherming bij Allah tegen de vervloekte Satan",
+		"amin": "Amin",
+		"takbir": "Allah is de Grootste",
+		"tahmeed": "Allah hoort wie Hem prijst",
+		"tasleem": "Vrede en de barmhartigheid van Allah zij met jullie",
+		"sadaqa": "Allah de Verhevene heeft de waarheid gesproken"
+	},
+	"English": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Esperanto": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Filipino": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Si Allah ang Pinakadakila",
+		"tahmeed": "Dinirinig ni Allah ang sinumang pumupuri sa Kanya",
+		"tasleem": "Sumainyo ang kapayapaan at awa ni Allah",
+		"sadaqa": "Nagsabi ng katotohanan si Allah, ang Kataas-taasan"
+	},
+	"Finnish": {
+		"basmala": "Allahin nimessä, Armollisen, Laupiaiden",
+		"istiadhah": "Etsin turvaa Allahilta kirotulta Saatanalta",
+		"amin": "Aamen",
+		"takbir": "Allah on Suurin",
+		"tahmeed": "Allah kuulee sitä, joka ylistää Häntä",
+		"tasleem": "Rauha ja Allahin armo olkoon teidän yllänne",
+		"sadaqa": "Allah, Korkein, on puhunut totta"
+	},
+	"French": {
+		"basmala": "Au nom d'Allah, le Tout Miséricordieux, le Très Miséricordieux",
+		"istiadhah": "Je cherche refuge auprès d'Allah contre Satan le maudit",
+		"amin": "Âmîn",
+		"takbir": "Allah est le Plus Grand",
+		"tahmeed": "Allah entend celui qui Le loue",
+		"tasleem": "Que la paix et la miséricorde d'Allah soient sur vous",
+		"sadaqa": "Allah le Très-Haut a dit vrai"
+	},
+	"Fulah": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Ganda": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"German": {
+		"basmala": "Im Namen Allahs, des Gnädigen, des Barmherzigen",
+		"istiadhah": "Ich suche Zuflucht bei Allah vor Satan, dem Verfluchten",
+		"amin": "Amen",
+		"takbir": "Allah ist der Größte",
+		"tahmeed": "Allah hört den, der Ihn lobt",
+		"tasleem": "Friede und Allahs Barmherzigkeit seien mit euch",
+		"sadaqa": "Allah, der Erhabene, hat die Wahrheit gesprochen"
+	},
+	"Gujarati": {
+		"basmala": "અલ્લાહના નામે, જે દયાળુ અને કરુણાશીલ છે",
+		"istiadhah": "હું શાપિત શેતાનથી અલ્લાહની પાસે આશ્રય માગું છું",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Hausa": {
+		"basmala": "Da sunan Allah, Mai rahama, Mai jin kai",
+		"istiadhah": "Ina neman mafaka ga Allah daga Shaidan mai la'ana",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Hebrew": {
+		"basmala": "בשם אללה, הרחמן והחנון",
+		"istiadhah": "אני מבקש מקלט אצל אללה מהשטן הארור",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Hindi": {
+		"basmala": "अल्लाह के नाम से, जो दयालु और कृपालु है",
+		"istiadhah": "मैं शापित शैतान से अल्लाह की शरण मांगता हूं",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Hungarian": {
+		"basmala": "Allah nevében, a Kegyelmes, az Irgalmas",
+		"istiadhah": "Menedéket keresek Allahnál az átkozott Sátán ellen",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Indonesian": {
+		"basmala": "Dengan nama Allah Yang Maha Pemurah lagi Maha Penyayang",
+		"istiadhah": "Aku berlindung kepada Allah dari setan yang terkutuk",
+		"amin": "Amin",
+		"takbir": "Allah Maha Besar",
+		"tahmeed": "Allah mendengar orang yang memuji-Nya",
+		"tasleem": "Semoga salam dan rahmat Allah tercurah atas kalian",
+		"sadaqa": "Allah Yang Maha Agung telah berfirman benar"
+	},
+	"Iranun": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Italian": {
+		"basmala": "Nel nome di Allah, il Compassionevole, il Misericordioso",
+		"istiadhah": "Cerco rifugio in Allah da Satana il maledetto",
+		"amin": "Amen",
+		"takbir": "Allah è il più Grande",
+		"tahmeed": "Allah ascolta chi Lo loda",
+		"tasleem": "La pace e la misericordia di Allah siano su di voi",
+		"sadaqa": "Allah, l'Altissimo, ha detto la verità"
+	},
+	"Japanese": {
+		"basmala": "慈悲あまねく慈愛深きアッラーの御名において",
+		"istiadhah": "呪われた悪魔からアッラーの御加護を求めます",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Javanese": {
+		"basmala": "Kanthi asmane Allah ingkang Maha Asih lan Maha Welasan",
+		"istiadhah": "Aku ngungsi marang Allah saka setan ingkang kinalenatan",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Kannada": {
+		"basmala": "ದಯಾಳು ಮತ್ತು ಕರುಣಾಮಯನಾದ ಅಲ್ಲಾಹನ ಹೆಸರಿನಲ್ಲಿ",
+		"istiadhah": "ನಾನು ಶಾಪಗ್ರಸ್ತ ಸೈತಾನನಿಂದ ಅಲ್ಲಾಹನ ಆಶ್ರಯವನ್ನು ಹುಡುಕುತ್ತೇನೆ",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Kazakh": {
+		"basmala": "Мейірімді, Ешкімге мейірім көрсететін Алланың атымен",
+		"istiadhah": "Мен қарғыс алған шайтаннан Алланың қорғауын сұраймын",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Kendayan": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Khmer": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Kinyarwanda": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Kirghiz": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Korean": {
+		"basmala": "자비로우시고 자애로우신 알라의 이름으로",
+		"istiadhah": "저는 저주받은 사탄으로부터 알라의 보호를 구합니다",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Kurdish": {
+		"basmala": "Bi navê Xwedê, yê dilovan û mihriban",
+		"istiadhah": "Ez ji şeytanê nefretî penaberiya Xwedê dixwazim",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Kurmanji": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Latin": {
+		"basmala": "In nomine Dei, misericordis, clementis",
+		"istiadhah": "Confugium quaero apud Deum a Satana maledicto",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Lingala": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Luyia": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Macedonian": {
+		"basmala": "Во име на Алах, Милостивиот, Сомилосниот",
+		"istiadhah": "Барам заштита кај Алах од проколнатиот Сатана",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Malay": {
+		"basmala": "Dengan nama Allah Yang Maha Pemurah lagi Maha Mengasihani",
+		"istiadhah": "Aku berlindung kepada Allah daripada syaitan yang terkutuk",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Malayalam": {
+		"basmala": "കരുണാമയനും ദയാലുവുമായ അല്ലാഹുവിന്റെ നാമത്തിൽ",
+		"istiadhah": "ശപിക്കപ്പെട്ട പിശാചിൽ നിന്ന് ഞാൻ അല്ലാഹുവിന്റെ അഭയം തേടുന്നു",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Maltese": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Maranao": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Marathi": {
+		"basmala": "दयाळू आणि कृपाळू अल्लाहच्या नावाने",
+		"istiadhah": "मी शापित सैतानापासून अल्लाहचा आश्रय घेतो",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Nepali": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Norwegian": {
+		"basmala": "I Allahs navn, den Barmhjertige, den Nådige",
+		"istiadhah": "Jeg søker tilflukt hos Allah fra den forbannede Satan",
+		"amin": "Amen",
+		"takbir": "Allah er størst",
+		"tahmeed": "Allah hører den som priser Ham",
+		"tasleem": "Fred og Allahs barmhjertighet være med dere",
+		"sadaqa": "Allah, Den Opphøyde, har talt sannhet"
+	},
+	"Oromo": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Panjabi": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Persian": {
+		"basmala": "به نام خداوند رحمان رحیم",
+		"istiadhah": "از شیطان رانده شده به خدا پناه می‌برم",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Polish": {
+		"basmala": "W imię Allaha, Miłosiernego, Litościwego",
+		"istiadhah": "Szukam schronienia u Allaha przed przeklętym Szatanem",
+		"amin": "Amen",
+		"takbir": "Allah jest Największy",
+		"tahmeed": "Allah słyszy tego, kto Go wychwala",
+		"tasleem": "Pokój i miłosierdzie Allaha niech będą z wami",
+		"sadaqa": "Allah, Najwyższy, powiedział prawdę"
+	},
+	"Portuguese": {
+		"basmala": "Em nome de Allah, o Clemente, o Misericordioso",
+		"istiadhah": "Busco refúgio em Allah contra Satanás, o maldito",
+		"amin": "Amém",
+		"takbir": "Allah é o Maior",
+		"tahmeed": "Allah ouve quem O louva",
+		"tasleem": "Que a paz e a misericórdia de Allah estejam convosco",
+		"sadaqa": "Allah, o Altíssimo, falou a verdade"
+	},
+	"Pushto": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Romanian": {
+		"basmala": "În numele lui Allah, Cel Milostiv, Îndurătorul",
+		"istiadhah": "Caut refugiu la Allah de Satana cel blestemat",
+		"amin": "Amin",
+		"takbir": "Allah este Cel mai Mare",
+		"tahmeed": "Allah îl aude pe cel care Îl laudă",
+		"tasleem": "Pacea și mila lui Allah să fie asupra voastră",
+		"sadaqa": "Allah, Cel Preaînalt, a spus adevărul"
+	},
+	"Rundi": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Russian": {
+		"basmala": "Во имя Аллаха, Милостивого, Милосердного",
+		"istiadhah": "Ищу защиты у Аллаха от проклятого Сатаны",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Serbian": {
+		"basmala": "У име Алаха, Милостивог, Самилосног",
+		"istiadhah": "Тражим заштиту код Алаха од проклетог Сотоне",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Shona": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Sindhi": {
+		"basmala": "الله جي نالي سان، جيڪو رحمان ۽ رحيم آهي",
+		"istiadhah": "آئون لعنتي شيطان کان الله جي پناهه گهران ٿو",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Sinhala": {
+		"basmala": "කරුණාවන්ත සහ දයාවන්ත අල්ලාහ්ගේ නාමයෙන්",
+		"istiadhah": "මම ශාපවලට ලක්වූ සාතන්ගෙන් අල්ලාහ්ගේ ආරක්ෂාව සොයමි",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Slovak": {
+		"basmala": "V mene Allaha, Milosrdného, Zľutovného",
+		"istiadhah": "Hľadám útočisko u Allaha pred prekliατým Satanom",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Somali": {
+		"basmala": "Magaca Illaah ee Raxmaanka Raxiimka ah",
+		"istiadhah": "Waxaan u magangalyoonayaa Illaah Shaydaanka inkaaranka ah",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Sotho": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Spanish": {
+		"basmala": "En el nombre de Allah, el Clemente, el Misericordioso",
+		"istiadhah": "Busco refugio en Allah contra Satanás, el maldito",
+		"amin": "Amin",
+		"takbir": "Alá es el Más Grande",
+		"tahmeed": "Alá escucha a quien Le alaba",
+		"tasleem": "La paz y la misericordia de Alá sean con vosotros",
+		"sadaqa": "Alá, el Altísimo, ha dicho la verdad"
+	},
+	"Swahili": {
+		"basmala": "Kwa jina la Allah, Mwingi wa rehema, Mwenye kurehemu",
+		"istiadhah": "Nakimbilia kwa Allah kutoka kwa Shetani aliyelaaniwa",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Swedish": {
+		"basmala": "I Allahs namn, den Barmhärtige, den Nådige",
+		"istiadhah": "Jag söker skydd hos Allah från den förbannelsen Satan",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Tajik": {
+		"basmala": "Ба номи Худованди Раҳмони Раҳим",
+		"istiadhah": "Аз шайтони ронда шуда ба Худо паноҳ мебарам",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Tamil": {
+		"basmala": "கருணையுள்ள அல்லாஹ்வின் பெயரால்",
+		"istiadhah": "நான் சபிக்கப்பட்ட சைத்தானிடமிருந்து அல்லாஹ்விடம் பாதுகாப்பு தேடுகிறேன்",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Tatar": {
+		"basmala": "Рәхимле, Рәхмәтле Аллаһ исеме белән",
+		"istiadhah": "Ләгънәтле шайтаннан Аллаһка сыенам",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Telugu": {
+		"basmala": "దయాళువు మరియు కరుణామయుడైన అల్లాహ్ పేరుతో",
+		"istiadhah": "నేను శాపగ్రస్తుడైన సైతాను నుండి అల్లాహ్ దగ్గర ఆశ్రయం తీసుకుంటాను",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Thai": {
+		"basmala": "ในนามของอัลลอห์ ผู้ทรงเมตตา ผู้ทรงกรุณา",
+		"istiadhah": "ข้าพเจ้าขอความคุ้มครองจากอัลลอห์จากซาตานผู้ถูกสาปแช่ง",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Turkish": {
+		"basmala": "Rahman ve Rahim olan Allah'ın adıyla",
+		"istiadhah": "Lanetli şeytandan Allah'a sığınırım",
+		"amin": "Âmin",
+		"takbir": "Allah en büyüktür",
+		"tahmeed": "Allah, kendisini hamd eden kimseyi işitir",
+		"tasleem": "Allah'ın selamı ve rahmeti üzerinize olsun",
+		"sadaqa": "Yüce Allah doğruyu söylemiştir"
+	},
+	"Twi": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Uighur": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Ukrainian": {
+		"basmala": "В ім'я Аллаха, Милостивого, Милосердного",
+		"istiadhah": "Шукаю захисту в Аллаха від проклятого Сатани",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Urdu": {
+		"basmala": "اللہ کے نام سے جو رحمان اور رحیم ہے",
+		"istiadhah": "میں ملعون شیطان سے اللہ کی پناہ مانگتا ہوں",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Urdu (Roman)": {
+		"basmala": "shuroo Allah kay naam say jo sabb per meharban hai , boht meharban hai",
+		"istiadhah": "mein mardood shetan say Allah ki panah mangta hoon",
+		"amin": "Aameen",
+		"takbir": "Allah sab say bara hai",
+		"tahmeed": "Allah uss ki sunta hai jo uss ki tareef karta hai",
+		"tasleem": "tum per salamati aur Allah ki rehmat ho",
+		"sadaqa": "Allah azeem ney sach farmaya"
+	},
+	"Uzbek": {
+		"basmala": "Mehribon va rahmli Alloh nomi bilan",
+		"istiadhah": "La'natlangan shaytonndan Allohga panoh so'rayman",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Vietnamese": {
+		"basmala": "Nhân danh Allah, Đấng Từ Bi, Đấng Thương Xót",
+		"istiadhah": "Tôi cầu xin Allah bảo vệ khỏi Satan bị nguyền rủa",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Wolof": {
+		"basmala": "Ci turu Yàlla yërëmaakoon bi [biy xéewël mbindéefam yépp ci àddina] jaglewaakoon [biy berndee waay gëm yi ca àllaaxira]",
+		"istiadhah": "Nuy joxoon Yàlla ci sañ-sañu shaytan",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Xhosa": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Yau": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Yoruba": {
+		"basmala": "Ni oruko Allah, aanu ati alaanu",
+		"istiadhah": "Mo wa aabo lodo Allah lati owo esu ti a fi epe",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	},
+	"Zulu": {
+		"basmala": "In the name of Allah, the Most Gracious, the Most Merciful",
+		"istiadhah": "I seek refuge with Allah from Satan the cursed",
+		"amin": "Amen",
+		"takbir": "Allah is the Greatest",
+		"tahmeed": "Allah hears whoever praises Him",
+		"tasleem": "Peace be upon you and the mercy of Allah",
+		"sadaqa": "Allah Almighty has spoken the truth"
+	}
+}

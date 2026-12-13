@@ -1,3 +1,4 @@
+import QPCFontProvider from '$lib/services/FontProvider';
 import type { SubtitleExportSettings } from './Settings.svelte';
 import { getProjectSubtitleClips } from '$lib/editor/translationEdits';
 import {
@@ -518,6 +519,8 @@ export default class Exporter {
 				settings.includedTargets.includes(edition.name)
 			)
 		);
+		if (settings.includedTargets.includes('arabic') && es.arabicTextFormat !== 'Plain')
+			await QPCFontProvider.loadLayout(es.arabicTextFormat === 'V1' ? '1' : '2');
 		const mushafStyle = videoStyle.getStylesOfTarget('arabic').findStyle('mushaf-style')?.value;
 		const arabicStyles = videoStyle.getStylesOfTarget('arabic');
 		const riwayat = new Set([

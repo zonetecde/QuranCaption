@@ -1,0 +1,15 @@
+{
+  "translations": [
+    {
+      "key": "french_hameedullah",
+      "language_iso_code": "fr",
+      "direction": "ltr",
+      "version": "1.0.2",
+      "title": "French Translation - Muhammad Hamidullah",
+      "description": "Muhammad Hamidullah",
+      "csv_url": "https://quranenc.com/downloads/csv/french_hameedullah_v1.0.2-csv.1.csv",
+      "csv_size": 1188909,
+      "sha256": "cb1ada3e449fa1225d74e1c2d392680f45ac6720cd6a5c648d1c12a475fdc067"
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+import { packBytes, packJson, library } from './translationCatalog.svelte';
+import { corpusRevision } from '$lib/classes/Quran';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { appDataDir, basename, extname, join } from '@tauri-apps/api/path';
 import { copyFile, exists, mkdir, readDir, remove } from '@tauri-apps/plugin-fs';
@@ -22,29 +24,83 @@ export class QPCFontProvider {
 	private static readonly IMPORTED_FONTS_FOLDER = 'imported-fonts';
 	private static readonly IMPORTED_FONT_FILE_PATTERN =
 		/^(\d+-[a-z0-9]+)__(.+)\.(otf|ttf|woff|woff2)$/i;
-	private static readonly TAJWEED_FONT_BASE_URL =
-		'https://cdn.jsdelivr.net/gh/quran/quran.com-frontend-next/public/fonts/quran/hafs/v4/colrv1';
+	private static layouts = new Map<string, Promise<void>>();
+	/** @param {string} id Pack modifié. @returns {void} Libère les polices et tables de cette version. */
+	static invalidate(id: string): void {
+		if (!id.startsWith('qpc')) return;
+		if (id === 'qpc1') {
+			this.qpc1Glyphs = this.verseMappingV1 = undefined;
+		}
+		if (id === 'qpc2') {
+			this.qpc2Glyphs = this.verseMappingV2 = undefined;
+		}
+		this.layouts.delete(id.slice(-1));
+		const matches = (name: string) =>
+			id === 'qpc4' ? name.endsWith('-v4') : name.startsWith(id.toUpperCase() + '_');
+		for (const family of this.fontLoadPromises.keys())
+			if (matches(family)) {
+				this.fontLoadPromises.delete(family);
+				this.loadedFonts.delete(family);
+			}
+		document.fonts.forEach((face) => {
+			if (matches(face.family)) document.fonts.delete(face);
+		});
+		corpusRevision.update((value) => value + 1);
+	}
 
-	static async loadQPC2Data() {
-		if (!QPCFontProvider.qpc2Glyphs) {
-			QPCFontProvider.qpc2Glyphs = await (await fetch('/QPC2/qpc-v2.json')).json();
-		}
-		if (!QPCFontProvider.qpc1Glyphs) {
-			QPCFontProvider.qpc1Glyphs = await (await fetch('/QPC1/qpc-v1.json')).json();
-		}
+	/** @param {'1'|'2'} version Jeu de glyphes. @returns {Promise<void>} Police et tables de la même version. */
+	static loadLayout(version: '1' | '2' = '2'): Promise<void> {
+		const existing = this.layouts.get(version);
+		if (existing) return existing;
+		const id = 'qpc' + version;
+		const task = Promise.all([
+			packJson<Record<string, string>>(id, 'qpc-v' + version + '.json'),
+			packJson<Record<string, string>>(id, 'verse-mapping.json')
+		])
+			.then(([glyphs, mapping]) => {
+				if (version === '1') {
+					this.qpc1Glyphs = glyphs;
+					this.verseMappingV1 = mapping;
+				} else {
+					this.qpc2Glyphs = glyphs;
+					this.verseMappingV2 = mapping;
+				}
+				corpusRevision.update((value) => value + 1);
+				window.dispatchEvent(new Event('qc-surface'));
+			})
+			.catch((error) => {
+				this.layouts.delete(version);
+				throw error;
+			});
+		this.layouts.set(version, task);
+		return task;
+	}
 
-		if (!QPCFontProvider.verseMappingV2) {
-			// verse-mapping by Primo - May Allah reward him for his work
-			QPCFontProvider.verseMappingV2 = await (await fetch('/QPC2/verse-mapping.json')).json();
-		}
-		if (!QPCFontProvider.verseMappingV1) {
-			// verse-mapping by Primo - May Allah reward him for his work
-			QPCFontProvider.verseMappingV1 = await (await fetch('/QPC1/verse-mapping.json')).json();
-		}
+	/** @param {'1'|'2'} version Police à utiliser. @returns {boolean} Le texte Hafs reste lisible pendant le transfert. */
+	static ready(version: '1' | '2'): boolean {
+		if (version === '1' ? this.qpc1Glyphs : this.qpc2Glyphs) return true;
+		if (typeof window !== 'undefined' && !library.failures['qpc' + version])
+			void this.loadLayout(version).catch(console.warn);
+		return false;
+	}
 
-		// Charge déjà le fichier font avec la basmala
-		QPCFontProvider.loadFontIfNotLoaded('QPC1BSML', '1');
-		QPCFontProvider.loadFontIfNotLoaded('QPC2BSML', '2');
+	/** @param {string} family Nom CSS. @param {string} id Pack. @param {string} file Entrée. @returns {Promise<void>} Police locale prête à afficher. */
+	private static loadPage(family: string, id: string, file: string): Promise<void> {
+		if (typeof document === 'undefined' || !('fonts' in document)) return Promise.resolve();
+		const existing = this.fontLoadPromises.get(family);
+		if (existing) return existing;
+		const task = packBytes(id, file)
+			.then(async (bytes) => {
+				const face = await new FontFace(family, bytes).load();
+				document.fonts.add(face);
+				this.loadedFonts.add(family);
+			})
+			.catch((error) => {
+				this.fontLoadPromises.delete(family);
+				console.warn(error);
+			});
+		this.fontLoadPromises.set(family, task);
+		return task;
 	}
 
 	/**
@@ -228,31 +284,12 @@ export class QPCFontProvider {
 	 * Charge dynamiquement une police QCP si elle n'est pas déjà chargée
 	 */
 	static loadFontIfNotLoaded(fontName: string, version: '1' | '2'): Promise<void> {
-		if (typeof document === 'undefined') return Promise.resolve();
-		// Vérifie si la police est déjà chargée
-
-		if (!this.loadedFonts.has(fontName)) {
-			// Crée une nouvelle règle @font-face
-			const style = document.createElement('style');
-
-			// Les polices contenant les basmala/isti3adha sont au format ttf
-			const extension = fontName.includes('BSML') ? 'ttf' : 'woff2';
-			const format = fontName.includes('BSML') ? 'truetype' : 'woff2';
-
-			style.textContent = `
-				@font-face {
-					font-family: '${fontName}';
-					src: url('/QPC${version}/fonts/${fontName}.${extension}') format('${format}');
-					font-weight: normal;
-					font-style: normal;
-				}
-			`;
-			document.head.appendChild(style);
-			// Marque la police comme chargée
-			this.loadedFonts.add(fontName);
-		}
-
-		return this.waitForFontFamily(fontName);
+		if (fontName.includes('BSML')) return this.waitForFontFamily(fontName);
+		return this.loadPage(
+			fontName,
+			'qpc' + version,
+			String(this.extractPageNumberFromMappedFontName(fontName))
+		);
 	}
 
 	static getFontNameForVerse(surah: number, verse: number, qpcVersion: '1' | '2'): string {
@@ -260,8 +297,8 @@ export class QPCFontProvider {
 		const verseKey = `${surah}:${verse}`;
 		const verseMapping = qpcVersion === '1' ? this.verseMappingV1 : this.verseMappingV2;
 		if (!verseMapping) {
-			void QPCFontProvider.loadQPC2Data();
-			return qpcVersion === '1' ? 'QPC1_p0001' : 'QPC2_p0001';
+			this.ready(qpcVersion);
+			return 'Hafs';
 		}
 
 		const fontName = verseMapping[verseKey] || (qpcVersion === '1' ? 'QPC1_p0001' : 'QPC2_p0001');
@@ -275,14 +312,14 @@ export class QPCFontProvider {
 	static getTajweedFontNameForVerse(surah: number, verse: number): string {
 		const verseKey = `${surah}:${verse}`;
 		if (!this.verseMappingV2) {
-			void QPCFontProvider.loadQPC2Data();
-			return 'p001-v4';
+			this.ready('2');
+			return 'Hafs';
 		}
 		const mappedFontName = this.verseMappingV2[verseKey] || 'QPC2_p001';
 		const pageNumber = this.extractPageNumberFromMappedFontName(mappedFontName);
 		const fontName = `p${pageNumber}-v4`;
 
-		this.loadTajweedFontIfNotLoaded(fontName, pageNumber);
+		if (!library.failures.qpc4) void this.loadPage(fontName, 'qpc4', String(pageNumber));
 		return fontName;
 	}
 
@@ -296,7 +333,7 @@ export class QPCFontProvider {
 	): string {
 		const glyphs = qpcVersion === '1' ? QPCFontProvider.qpc1Glyphs : QPCFontProvider.qpc2Glyphs;
 		if (!glyphs) {
-			void QPCFontProvider.loadQPC2Data();
+			this.ready(qpcVersion);
 			return '';
 		}
 
@@ -339,7 +376,7 @@ export class QPCFontProvider {
 	): string[] {
 		const glyphs = qpcVersion === '1' ? QPCFontProvider.qpc1Glyphs : QPCFontProvider.qpc2Glyphs;
 		if (!glyphs) {
-			void QPCFontProvider.loadQPC2Data();
+			this.ready(qpcVersion);
 			return [];
 		}
 
@@ -372,7 +409,7 @@ export class QPCFontProvider {
 	): string {
 		const glyphs = qpcVersion === '1' ? QPCFontProvider.qpc1Glyphs : QPCFontProvider.qpc2Glyphs;
 		if (!glyphs) {
-			void QPCFontProvider.loadQPC2Data();
+			this.ready(qpcVersion);
 			return '';
 		}
 
@@ -404,33 +441,6 @@ export class QPCFontProvider {
 
 	static getSadaqaGlyph(): string {
 		return 'A@ ?';
-	}
-
-	private static loadTajweedFontIfNotLoaded(fontName: string, pageNumber: number): Promise<void> {
-		if (typeof document === 'undefined') return Promise.resolve();
-
-		if (!this.loadedFonts.has(fontName)) {
-			const style = document.createElement('style');
-			const page = String(pageNumber);
-			const woff2 = `${this.TAJWEED_FONT_BASE_URL}/woff2/p${page}.woff2`;
-			const woff = `${this.TAJWEED_FONT_BASE_URL}/woff/p${page}.woff`;
-			const ttf = `${this.TAJWEED_FONT_BASE_URL}/ttf/p${page}.ttf`;
-
-			style.textContent = `
-				@font-face {
-					font-family: '${fontName}';
-					src: url('${woff2}') format('woff2'),
-						url('${woff}') format('woff'),
-						url('${ttf}') format('truetype');
-					font-weight: normal;
-					font-style: normal;
-				}
-			`;
-			document.head.appendChild(style);
-			this.loadedFonts.add(fontName);
-		}
-
-		return this.waitForFontFamily(fontName);
 	}
 
 	private static extractPageNumberFromMappedFontName(fontName: string): number {
@@ -503,4 +513,8 @@ export class QPCFontProvider {
 	}
 }
 
+if (typeof window !== 'undefined')
+	window.addEventListener('qc-resource', (event) =>
+		QPCFontProvider.invalidate((event as CustomEvent<string>).detail)
+	);
 export default QPCFontProvider;

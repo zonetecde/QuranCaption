@@ -1630,11 +1630,10 @@ const de = {
 		undefinedStatus: 'Unbekannt',
 		styledSubtitleTranslation: 'Gestylter Untertitel und Übersetzung',
 		subtitleTranslation: 'Untertitel und Übersetzung',
-		qdcApiUnavailable: 'Die QDC-API ist nicht verfügbar',
+
 		noTranslationsAvailable: 'Keine Übersetzungen verfügbar',
 		chooseLanguageAndTranslation: 'Wählen Sie eine Sprache und eine Übersetzung',
-		quranApi: 'Quran-API',
-		quranCom: 'Quran.com',
+
 		moreCount: '+{count} weitere',
 		translationsSelected: '{count} Übersetzungen ausgewählt',
 		importFromTxt: 'Aus TXT importieren',
@@ -1646,7 +1645,7 @@ const de = {
 		txtSampleLine1: '1|1|Im Namen Allahs, des Allerbarmers, des Barmherzigen.',
 		txtSampleLine2: '1|2|Alles Lob gebührt Allah, dem Herrn der Welten,',
 		txtSampleLine3: '1|3|dem Allerbarmer, dem Barmherzigen,',
-		loadingQdcTranslations: 'QDC-Übersetzungen werden geladen...',
+
 		availableCount: '{count} verfügbar',
 		translationPreviews: 'Übersetzungsvorschauen',
 		previewDescription: 'Vorschau der ersten Verse jeder Übersetzung',
@@ -3191,6 +3190,20 @@ const de = {
 		groupTransitions: 'Übergänge'
 	},
 	settings: {
+		resources: {
+			title: 'Koranressourcen',
+			synced: 'Letzter Abgleich',
+			sync: 'Katalog aktualisieren',
+			remove: 'Entfernen',
+			notes: 'Fußnoten',
+			failure: 'Download fehlgeschlagen. Verbindung prüfen und unter Ressourcen erneut versuchen.',
+			confirm: 'Lokale Kopie löschen? Die Texte bleiben in den Projekten erhalten.',
+			readings: 'Weitere Lesarten',
+			wbw: 'Wort für Wort',
+			credit: 'Koranschriften von Quran Foundation.',
+			attribution:
+				'Bei Weiterveröffentlichung den Text unverändert lassen und Herausgeber, Quelle und Version angeben.'
+		},
 		mediaDependencies: {
 			title: 'Medienwerkzeuge',
 			description:

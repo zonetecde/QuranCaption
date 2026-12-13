@@ -1297,11 +1297,10 @@ const tr = {
 		undefinedStatus: 'Bilinmiyor',
 		styledSubtitleTranslation: 'Stilize edilmiş altyazı ve çeviri',
 		subtitleTranslation: 'Altyazı ve çeviri',
-		qdcApiUnavailable: 'QDC API kullanılamıyor',
+
 		noTranslationsAvailable: 'Çeviri mevcut değil',
 		chooseLanguageAndTranslation: 'Bir dil ve çeviri seçin',
-		quranApi: "Kuran API'si",
-		quranCom: 'Quran.com',
+
 		moreCount: '+{count} daha fazla',
 		translationsSelected: '{count} çevirileri seçildi',
 		importFromTxt: "TXT'den içe aktar",
@@ -1313,7 +1312,7 @@ const tr = {
 		txtSampleLine1: "1|1|Rahman ve Rahim olan Allah'ın adıyla.",
 		txtSampleLine2: "1|2|Hamd alemlerin Rabbi olan Allah'a mahsustur",
 		txtSampleLine3: '1|3|Son derece Rahman olan, özellikle Rahman olan',
-		loadingQdcTranslations: 'QDC çevirileri yükleniyor...',
+
 		availableCount: '{count} mevcut',
 		translationPreviews: 'Çeviri önizlemeleri',
 		previewDescription: 'Her çevirinin ilk ayetlerini önizleyin',
@@ -2824,6 +2823,19 @@ const tr = {
 		groupTransitions: 'Geçişler'
 	},
 	settings: {
+		resources: {
+			title: 'Kur’an kaynakları',
+			synced: 'Son eşitleme',
+			sync: 'Kataloğu yenile',
+			remove: 'Kaldır',
+			notes: 'Dipnotlar',
+			failure: 'İndirme başarısız. Bağlantıyı kontrol edip Kaynaklar bölümünde tekrar deneyin.',
+			confirm: 'Yerel kopya silinsin mi? Proje metinleriniz korunur.',
+			readings: 'Diğer kıraatler',
+			wbw: 'Kelime kelime',
+			credit: 'Kur’an yazı tipleri Quran Foundation tarafından sağlanır.',
+			attribution: 'Yeniden yayımlarken metni değiştirmeyin ve yayınevi, kaynak ve sürümü belirtin.'
+		},
 		mediaDependencies: {
 			title: 'Medya araçları',
 			description:

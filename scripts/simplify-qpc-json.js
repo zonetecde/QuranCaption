@@ -2,8 +2,8 @@
 import fs from 'fs';
 import path from 'path';
 
-const inputPath = path.join(process.cwd(), 'static/QPC2/qpc-v2.json');
-const outputPath = path.join(process.cwd(), 'static/QPC2/qpc-v2-simplified.json');
+const inputPath = path.join(process.cwd(), 'resources/qpc2/qpc-v2.json');
+const outputPath = path.join(process.cwd(), 'resources/qpc2/qpc-v2-simplified.json');
 
 const data = JSON.parse(fs.readFileSync(inputPath, 'utf8'));
 const simplified = {};

@@ -6,6 +6,7 @@
 	import { invoke } from '@tauri-apps/api/core';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import { tick } from 'svelte';
+	import RiwayahProvider, { getRiwayahForFontFamily } from '$lib/services/RiwayahProvider';
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -66,9 +67,8 @@
 	function getAvailableFonts(): Promise<string[]> {
 		availableFontsPromise ??= Promise.all([
 			invoke<string[]>('get_system_fonts'),
-			QPCFontProvider.loadQPC2Data(),
 			QPCFontProvider.loadImportedFonts()
-		]).then(([fonts, , loadedImportedFonts]) => {
+		]).then(([fonts, loadedImportedFonts]) => {
 			importedFonts = loadedImportedFonts;
 			return fonts;
 		});
@@ -118,7 +118,10 @@
 	 * @returns {string} Phrase latine, verset arabe ou glyphes QPC.
 	 */
 	function getPreviewText(font: FontOption): string {
-		if (font.preview === 'qpc1' || font.preview === 'qpc2') {
+		if (
+			(font.preview === 'qpc1' && QPCFontProvider.qpc1Glyphs) ||
+			(font.preview === 'qpc2' && QPCFontProvider.qpc2Glyphs)
+		) {
 			return QPCFontProvider.getQuranVerseGlyphWords(
 				1,
 				1,
@@ -127,7 +130,7 @@
 				font.preview === 'qpc1' ? '1' : '2'
 			).join(' ');
 		}
-		return font.preview === 'arabic' ? ARABIC_PREVIEW : LATIN_PREVIEW;
+		return font.preview === 'latin' || font.preview === 'imported' ? LATIN_PREVIEW : ARABIC_PREVIEW;
 	}
 
 	/**
@@ -136,10 +139,13 @@
 	 * @returns {string} Famille CSS chargée dans le navigateur.
 	 */
 	function getPreviewFontFamily(font: FontOption): string {
-		if (font.preview === 'qpc1' || font.preview === 'qpc2') {
+		if (
+			(font.preview === 'qpc1' && QPCFontProvider.qpc1Glyphs) ||
+			(font.preview === 'qpc2' && QPCFontProvider.qpc2Glyphs)
+		) {
 			return QPCFontProvider.getFontNameForVerse(1, 1, font.preview === 'qpc1' ? '1' : '2');
 		}
-		return font.value;
+		return font.preview.startsWith('qpc') ? 'Hafs' : font.value;
 	}
 
 	/**
@@ -177,9 +183,20 @@
 	/**
 	 * Applique une police puis ferme le panneau flottant.
 	 * @param {string} fontFamily Famille de police sélectionnée.
-	 * @returns {void}
+	 * @returns {Promise<void>} Police prête.
 	 */
-	function selectFont(fontFamily: string): void {
+	async function selectFont(fontFamily: string): Promise<void> {
+		const project = globalState.currentProject;
+		try {
+			const reading = getRiwayahForFontFamily(fontFamily);
+			if (reading) await RiwayahProvider.prefetch(reading);
+			if (fontFamily === 'QPC1' || fontFamily === 'QPC2')
+				await QPCFontProvider.loadLayout(fontFamily === 'QPC1' ? '1' : '2');
+		} catch {
+			toast.error(get(LL).settings.resources.failure());
+			return;
+		}
+		if (project !== globalState.currentProject) return;
 		onChange(fontFamily);
 		closePanel();
 		triggerButton?.focus();

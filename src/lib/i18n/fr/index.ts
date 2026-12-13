@@ -1627,11 +1627,10 @@ const fr = {
 		undefinedStatus: 'Inconnu',
 		styledSubtitleTranslation: 'Sous-titre stylisé et traduction',
 		subtitleTranslation: 'Sous-titre et traduction',
-		qdcApiUnavailable: 'L\u2019API QDC est indisponible',
+
 		noTranslationsAvailable: 'Aucune traduction disponible',
 		chooseLanguageAndTranslation: 'Choisissez une langue et une traduction',
-		quranApi: 'API Quran',
-		quranCom: 'Quran.com',
+
 		moreCount: '+{count}\u00a0de plus',
 		translationsSelected: '{count}\u00a0traductions sélectionnées',
 		importFromTxt: 'Importer depuis TXT',
@@ -1643,7 +1642,7 @@ const fr = {
 		txtSampleLine1: '1|1|Au nom d\u2019Allah, le Tout Miséricordieux, le Très Miséricordieux.',
 		txtSampleLine2: '1|2|Louange à Allah, Seigneur de l\u2019univers.',
 		txtSampleLine3: '1|3|Le Tout Miséricordieux, le Très Miséricordieux,',
-		loadingQdcTranslations: 'Chargement des traductions QDC...',
+
 		availableCount: '{count}\u00a0disponible(s)',
 		translationPreviews: 'Aperçus des traductions',
 		previewDescription: 'Prévisualisez les premiers versets de chaque traduction',
@@ -3208,6 +3207,20 @@ const fr = {
 		groupTransitions: 'Transitions'
 	},
 	settings: {
+		resources: {
+			title: 'Ressources coraniques',
+			synced: 'Dernière synchronisation',
+			sync: 'Actualiser le catalogue',
+			remove: 'Supprimer',
+			notes: 'Notes de bas de page',
+			failure: 'Échec du téléchargement. Vérifiez la connexion et réessayez dans les ressources.',
+			confirm: 'Supprimer cette copie locale ? Vos projets conserveront leurs textes.',
+			readings: 'Autres lectures',
+			wbw: 'Mot à mot',
+			credit: 'Polices coraniques fournies par Quran Foundation.',
+			attribution:
+				'En cas de republication, conservez le texte intact et indiquez l’éditeur, la source et la version.'
+		},
 		mediaDependencies: {
 			title: 'Outils multimédias',
 			description:

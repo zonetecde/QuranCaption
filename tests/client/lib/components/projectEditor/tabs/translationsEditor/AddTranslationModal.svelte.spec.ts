@@ -12,14 +12,25 @@ import AddTranslationModal from '$lib/components/projectEditor/tabs/translations
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { globalState } from '$lib/runes/main.svelte';
-import { QdcTranslationService } from '$lib/services/QdcTranslationService';
+import { Edition } from '$lib/classes/Edition';
 import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 
 vi.mock('$lib/components/projectEditor/videoPreview/VideoPreview.svelte', async () => ({
 	default: (await import('../../../../../stubs/EmptyComponent.svelte')).default
 }));
 
-vi.mock('$lib/services/QdcTranslationService', { spy: true });
+vi.mock('@tauri-apps/api/core', async (original) => ({
+	...(await original<typeof import('@tauri-apps/api/core')>()),
+	invoke: vi.fn(async (command: string) => {
+		if (command === 'resource_verses')
+			return {
+				version: '1',
+				verses: [{ sura: 20, aya: 3, translation: 'ولهذا قال', footnotes: '' }]
+			};
+		if (command === 'resource_list') return { 'qc-arabic': { item: { version: '1' } } };
+		if (command === 'resource_catalog') return { items: [], synced: 1 };
+	})
+}));
 
 const originalTranslations = translationCatalog.availableTranslations;
 
@@ -42,13 +53,23 @@ test('uses the catalogue RTL direction when adding a translation and restores it
 	loadLocale('en');
 	setLocale('en');
 	initializeClassRegistry();
-	vi.mocked(QdcTranslationService.getAvailableTranslations).mockResolvedValue({});
-	const { Arabic } = (await (
-		await fetch('/translations/editions.json')
-	).json()) as typeof originalTranslations;
-	const edition = Arabic.translations.find((item) => item.name === 'ara-tafsir-al-saadi')!;
+	const edition = new Edition(
+		'qc-arabic',
+		'qc-arabic',
+		'Tafsir Al-Saadi',
+		'Arabic',
+		'rtl',
+		'',
+		'',
+		'',
+		''
+	);
+	edition.provider = 'Quran Caption';
+	edition.version = '1';
+	const { localLibrary } = await import('$lib/services/translationCatalog.svelte');
+	await localLibrary();
 	translationCatalog.availableTranslations = {
-		Arabic: { ...Arabic, flag: '', translations: [edition] }
+		Arabic: { ...translationCatalog.getTranslationMetadata('Arabic'), translations: [edition] }
 	};
 	const close = vi.fn();
 	const modal = render(AddTranslationModal, { close });

@@ -1488,11 +1488,10 @@ const zh = {
 		undefinedStatus: '未知',
 		styledSubtitleTranslation: '样式化字幕和翻译',
 		subtitleTranslation: '字幕和翻译',
-		qdcApiUnavailable: 'QDC API 不可用',
+
 		noTranslationsAvailable: '没有可用的翻译',
 		chooseLanguageAndTranslation: '选择语言和翻译',
-		quranApi: 'Quran API',
-		quranCom: 'Quran.com',
+
 		moreCount: '+{count} 更多',
 		translationsSelected: '已选择 {count} 个翻译',
 		importFromTxt: '从 TXT 导入',
@@ -1504,7 +1503,7 @@ const zh = {
 		txtSampleLine1: '1|1|奉至仁至慈的真主之名。',
 		txtSampleLine2: '1|2|一切赞颂全归真主，全世界的主，',
 		txtSampleLine3: '1|3|至仁至慈的主，',
-		loadingQdcTranslations: '正在加载 QDC 翻译...',
+
 		availableCount: '{count} 个可用',
 		translationPreviews: '翻译预览',
 		previewDescription: '预览每个翻译的前几节经文',
@@ -2863,6 +2862,19 @@ const zh = {
 		groupTransitions: '过渡'
 	},
 	settings: {
+		resources: {
+			title: '古兰经资源',
+			synced: '上次同步',
+			sync: '刷新目录',
+			remove: '删除',
+			notes: '脚注',
+			failure: '下载失败。请检查网络连接，然后在资源中重试。',
+			confirm: '删除本地副本？项目中的文本将保留。',
+			readings: '其他诵读传承',
+			wbw: '逐词翻译',
+			credit: '古兰经字体由 Quran Foundation 提供。',
+			attribution: '转载时请保持原文不变，并注明出版者、来源和版本。'
+		},
 		mediaDependencies: {
 			title: '媒体工具',
 			description: '安装所需的工具。更新 Quran Caption 后，这些工具仍可使用。',

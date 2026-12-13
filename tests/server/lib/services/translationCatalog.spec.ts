@@ -1,0 +1,98 @@
+import { it, expect, vi } from 'vitest';
+import { invoke } from '@tauri-apps/api/core';
+import {
+	localLibrary,
+	translationCatalog,
+	library,
+	syncLibrary,
+	editionText,
+	removeResource
+} from '$lib/services/translationCatalog.svelte';
+import { fetchSurah } from '$lib/services/providers/translations';
+
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(), Channel: class {} }));
+
+it('isolates providers, refreshes after seven days and shares an immutable edition across projects', async () => {
+	const row = {
+		title: 'Edition',
+		version: '1',
+		author: 'A',
+		language: 'en',
+		direction: 'ltr',
+		file: '',
+		size: 10,
+		sha256: '',
+		fonts: 0
+	};
+	const enc = { ...row, id: 'enc-a' };
+	const qc = { ...row, id: 'qc-a' };
+	const installed: Record<string, unknown> = {};
+	let downloads = 0;
+	let refreshes = 0;
+	let lastVersion = '1';
+	let offline = true;
+	const now = Date.now();
+	const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+	const original = '  A\u00a0– « ā » [3] !\n';
+	vi.mocked(invoke).mockImplementation(async (command, args) => {
+		const { id, provider, refresh } =
+			(args as { id: string; provider: string; refresh: boolean }) ?? {};
+		if (command === 'resource_list') return structuredClone(installed);
+		if (command === 'resource_catalog') {
+			if (refresh) {
+				refreshes++;
+				if (provider === 'qc' && offline) throw new Error('offline');
+			}
+			return {
+				synced: Date.now(),
+				items:
+					provider === 'enc' ? [{ ...enc, version: lastVersion }] : provider === 'qc' ? [qc] : []
+			};
+		}
+		if (command === 'resource_install') {
+			downloads++;
+			installed[id] = { bytes: 10, item: { ...enc, version: lastVersion } };
+			return enc;
+		}
+		if (command === 'resource_remove') {
+			delete installed[id];
+			return;
+		}
+		if (command === 'resource_verses')
+			return {
+				version: lastVersion,
+				verses: [{ sura: 1, aya: 1, translation: original, footnotes: '[3] …' }]
+			};
+		throw Error(command);
+	});
+	await localLibrary();
+	await syncLibrary();
+	expect(refreshes).toBe(0);
+	const editions = translationCatalog.availableTranslations.English.translations;
+	expect(editions.map((e) => e.key)).toEqual(['enc-a', 'qc-a']);
+	expect(translationCatalog.getEdition('qc-a')?.provider).toBe('Quran Caption');
+	const edition = editions[0];
+	const [a, b] = await Promise.all([editionText(edition), editionText(edition)]);
+	expect(a).toBe(b);
+	expect(downloads).toBe(1);
+	const result = await fetchSurah({ edition, surah: 1 }, {});
+	expect(result[0].text).toBe(original);
+	result[0].text = 'edited';
+	expect(a.verses[0].translation).toBe(original);
+	expect(a.verses[0].footnotes).toBe('[3] …');
+	lastVersion = '2';
+	clock.mockReturnValue(now + 7 * 86400000);
+	await syncLibrary();
+	expect(refreshes).toBe(3);
+	expect(downloads).toBe(2);
+	expect(edition.version).toBe('1');
+	expect(library.failures.qc).toBe(true);
+	expect(translationCatalog.availableTranslations.English.translations).toHaveLength(2);
+	offline = false;
+	await syncLibrary(true);
+	expect(downloads).toBe(2);
+	expect(library.failures.qc).toBeUndefined();
+	await removeResource(edition.key);
+	expect(library.installed[edition.key]).toBeUndefined();
+	clock.mockRestore();
+});

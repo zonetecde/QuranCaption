@@ -60,7 +60,7 @@ function createDetail(id: number, createdAt: string): ProjectDetail {
 	return {
 		id,
 		createdAt: new Date(createdAt),
-		translations: { [edition.author]: 100 }
+		translations: { [edition.name]: { label: edition.author, percentage: 100 } }
 	} as ProjectDetail;
 }
 

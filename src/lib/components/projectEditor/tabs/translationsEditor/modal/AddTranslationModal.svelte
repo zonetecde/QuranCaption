@@ -1,17 +1,17 @@
 <script lang="ts">
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import { translationCatalog } from '$lib/services/translationCatalog.svelte';
+	import {
+		translationCatalog,
+		library,
+		editionText,
+		type TranslationLanguageData
+	} from '$lib/services/translationCatalog.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { withSelectedFile } from '$lib/platform/files';
 	import { Edition } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { AnalyticsService } from '$lib/services/AnalyticsService';
 	import { projectTask } from '$lib/services/providers/projectTask';
-	import {
-		QdcTranslationService,
-		type QdcAvailableTranslationsMap,
-		type TranslationLanguageData
-	} from '$lib/services/QdcTranslationService';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import { readTextFile } from '@tauri-apps/plugin-fs';
 	import { onMount } from 'svelte';
@@ -25,15 +25,11 @@
 	let selectedTranslations: Edition[] = $state([]);
 	let searchQuery: string = $state('');
 	let translationPreviews: Record<string, Record<string, string>> = $state({});
-	let isLoadingPreview = $state(false);
+	let isLoadingPreview = $state(0);
 	let isImportingTxt = $state(false);
 	let showTxtImportHelp = $state(false);
 	let txtImportError: string | null = $state(null);
-	let activeTranslationsTab = $state<'quran-api' | 'quran-com-api'>('quran-api');
-	let qdcTranslations = $state<QdcAvailableTranslationsMap>({});
-	let isLoadingQdcTranslations = $state(false);
-	let qdcTranslationsError: string | null = $state(null);
-
+	let notes = $state<Record<string, Record<string, string>>>({});
 	type AvailableTranslationsMap = Record<string, TranslationLanguageData>;
 
 	// Helper function to check if a translation is selected
@@ -59,7 +55,7 @@
 	async function loadTranslationPreview(translation: Edition) {
 		if (translationPreviews[translation.name]) return; // Already loaded
 
-		isLoadingPreview = true;
+		isLoadingPreview++;
 		try {
 			const preview =
 				await project.content.projectTranslation.getAllProjectSubtitlesTranslationsForProject(
@@ -68,31 +64,18 @@
 					undefined,
 					{ isCurrent }
 				);
+			if (!isCurrent() || !isTranslationSelected(translation)) return;
+			const source = await editionText(translation);
+			notes[translation.name] = Object.fromEntries(
+				source.verses.filter((r) => r.footnotes).map((r) => [r.sura + ':' + r.aya, r.footnotes])
+			);
 			translationPreviews[translation.name] = preview;
 		} catch (_error) {
 			delete translationPreviews[translation.name];
-		}
-		isLoadingPreview = false;
-	}
-
-	/**
-	 * Charge les traductions Quran.com API pour le second onglet.
-	 */
-	async function loadQdcTranslations(): Promise<void> {
-		if (Object.keys(qdcTranslations).length > 0) return;
-
-		isLoadingQdcTranslations = true;
-		qdcTranslationsError = null;
-		try {
-			qdcTranslations = await QdcTranslationService.getAvailableTranslations(
-				translationCatalog.availableTranslations as AvailableTranslationsMap
-			);
-			translationCatalog.qdcAvailableTranslations = qdcTranslations;
-		} catch (error) {
-			qdcTranslationsError = get(LL).editor.qdcApiUnavailable();
-			console.error('Error loading QDC translations:', error);
+			selectedTranslations = selectedTranslations.filter((t) => t.name !== translation.name);
+			if (isCurrent()) toast.error(get(LL).settings.resources.failure());
 		} finally {
-			isLoadingQdcTranslations = false;
+			isLoadingPreview--;
 		}
 	}
 
@@ -116,7 +99,9 @@
 			}
 
 			const matchingTranslations = data.translations.filter((translation) =>
-				translation.author.toLowerCase().includes(query)
+				[translation.author, translation.title, translation.provider].some((v) =>
+					v?.toLowerCase().includes(query)
+				)
 			);
 			if (matchingTranslations.length === 0) continue;
 
@@ -129,14 +114,8 @@
 		return filtered;
 	}
 
-	const filteredQuranApiTranslations = $derived(() =>
-		filterTranslationsMap(translationCatalog.availableTranslations as AvailableTranslationsMap)
-	);
-	const filteredQdcTranslations = $derived(() => filterTranslationsMap(qdcTranslations));
 	const activeFilteredTranslations = $derived(() =>
-		activeTranslationsTab === 'quran-api'
-			? filteredQuranApiTranslations()
-			: filteredQdcTranslations()
+		filterTranslationsMap(translationCatalog.availableTranslations)
 	);
 	async function addTranslationButtonClick() {
 		if (selectedTranslations.length > 0) {
@@ -163,7 +142,7 @@
 				const added = await translations.addEditions(project, selected, translationPreviews, true);
 				for (const translation of added) {
 					AnalyticsService.trackTranslationAdded(
-						activeTranslationsTab === 'quran-api' ? 'quran_api' : 'qdc',
+						translation.provider === 'QuranEnc.com' ? 'quranenc' : 'quran_caption',
 						translation.language,
 						translation.key
 					);
@@ -300,9 +279,7 @@
 
 	let recentTranslations: Edition[] = $state([]);
 
-	onMount(async () => {
-		await loadQdcTranslations();
-
+	onMount(() => {
 		// Récupérer les éditions de traduction des 10 derniers projets ouverts (pour avoir des traductions récentes)
 		const recentProjects = globalState.userProjectsDetails
 			.filter((p) => p.updatedAt)
@@ -315,7 +292,7 @@
 
 			for (const editionName of Object.keys(projectDetail.translations)) {
 				if (!recentEditionsSet.has(editionName)) {
-					const edition = translationCatalog.getEditionFromAuthor(editionName);
+					const edition = translationCatalog.getEdition(editionName);
 					if (edition) {
 						recentTranslations.push(edition);
 						recentEditionsSet.add(editionName);
@@ -377,29 +354,6 @@
 					>search</span
 				>
 			</div>
-
-			<div class="flex shrink-0 items-center rounded-xl border border-color bg-secondary p-1">
-				<button
-					class="px-3 py-1.5 max-lg:flex-1 rounded-lg text-sm transition-all duration-200 {activeTranslationsTab ===
-					'quran-api'
-						? 'bg-[rgba(88,166,255,0.14)] text-primary shadow-[inset_0_0_0_1px_rgba(88,166,255,0.35)]'
-						: 'text-thirdly hover:text-primary'}"
-					aria-pressed={activeTranslationsTab === 'quran-api'}
-					onclick={() => (activeTranslationsTab = 'quran-api')}
-				>
-					{$LL.editor.quranApi()}
-				</button>
-				<button
-					class="px-3 py-1.5 max-lg:flex-1 rounded-lg text-sm transition-all duration-200 {activeTranslationsTab ===
-					'quran-com-api'
-						? 'bg-[rgba(88,166,255,0.14)] text-primary shadow-[inset_0_0_0_1px_rgba(88,166,255,0.35)]'
-						: 'text-thirdly hover:text-primary'}"
-					aria-pressed={activeTranslationsTab === 'quran-com-api'}
-					onclick={() => (activeTranslationsTab = 'quran-com-api')}
-				>
-					{$LL.editor.quranCom()}
-				</button>
-			</div>
 		</div>
 
 		{#if recentTranslations.length > 0 && !searchQuery}
@@ -415,7 +369,7 @@
 				>
 					{#each recentTranslations.slice(0, 8) as translation (translation.key)}
 						{@const isSelected = isTranslationSelected(translation)}
-						{@const isQdcTranslation = QdcTranslationService.isQdcEdition(translation)}
+
 						<button
 							class="px-3 py-1.5 text-xs bg-secondary border border-color rounded-lg hover:border-accent-primary transition-all duration-200 flex items-center gap-1.5
 							       {isSelected ? 'border-accent-primary bg-[rgba(88,166,255,0.1)]' : ''}"
@@ -432,7 +386,7 @@
 							{/if}
 							<span class="text-primary font-medium">{translation.author}</span>
 							<span class="text-[10px] uppercase tracking-wide text-thirdly">
-								({isQdcTranslation ? 'QDC' : 'QAPI'})
+								({translation.provider})
 							</span>
 						</button>
 					{/each}
@@ -464,85 +418,67 @@
 					</div>
 
 					<div class="space-y-4">
-						{#if activeTranslationsTab === 'quran-api'}
-							<!-- Import from TXT section -->
-							<div class="bg-accent border border-color rounded-lg overflow-hidden">
-								<!-- TXT Import header -->
-								<div
-									class="flex items-center gap-3 p-3 bg-gradient-to-r from-bg-secondary to-bg-accent border-b border-color"
+						<!-- Import from TXT section -->
+						<div class="bg-accent border border-color rounded-lg overflow-hidden">
+							<!-- TXT Import header -->
+							<div
+								class="flex items-center gap-3 p-3 bg-gradient-to-r from-bg-secondary to-bg-accent border-b border-color"
+							>
+								<span class="material-icons text-accent-primary">note_add</span>
+								<div>
+									<h4 class="font-semibold text-primary">{$LL.editor.importFromTxt()}</h4>
+									<p class="text-xs text-thirdly">{$LL.editor.loadCustomTranslation()}</p>
+								</div>
+							</div>
+
+							<!-- TXT Import button -->
+							<div class="p-3">
+								<button
+									class="w-full p-3 bg-secondary border border-color rounded-lg hover:border-accent-primary hover:bg-[rgba(88,166,255,0.05)] transition-all duration-200 text-start flex items-center justify-between group"
+									onclick={importTranslationFromTxt}
+									disabled={isImportingTxt}
 								>
-									<span class="material-icons text-accent-primary">note_add</span>
-									<div>
-										<h4 class="font-semibold text-primary">{$LL.editor.importFromTxt()}</h4>
-										<p class="text-xs text-thirdly">{$LL.editor.loadCustomTranslation()}</p>
-									</div>
-								</div>
-
-								<!-- TXT Import button -->
-								<div class="p-3">
-									<button
-										class="w-full p-3 bg-secondary border border-color rounded-lg hover:border-accent-primary hover:bg-[rgba(88,166,255,0.05)] transition-all duration-200 text-start flex items-center justify-between group"
-										onclick={importTranslationFromTxt}
-										disabled={isImportingTxt}
-									>
-										<div class="flex items-center gap-2">
-											<span
-												class="material-icons text-thirdly group-hover:text-accent-primary transition-colors duration-200"
-											>
-												{isImportingTxt ? 'hourglass_top' : 'upload_file'}
-											</span>
-											<span
-												class="font-medium text-primary group-hover:text-accent-primary transition-colors duration-200 text-sm"
-											>
-												{isImportingTxt
-													? $LL.editor.importingTxt()
-													: $LL.editor.browseAndImportTxt()}
-											</span>
-										</div>
+									<div class="flex items-center gap-2">
 										<span
-											class="material-icons rtl-mirror text-thirdly text-sm opacity-50 group-hover:opacity-100 transition-opacity"
+											class="material-icons text-thirdly group-hover:text-accent-primary transition-colors duration-200"
 										>
-											chevron_right
+											{isImportingTxt ? 'hourglass_top' : 'upload_file'}
 										</span>
-									</button>
+										<span
+											class="font-medium text-primary group-hover:text-accent-primary transition-colors duration-200 text-sm"
+										>
+											{isImportingTxt ? $LL.editor.importingTxt() : $LL.editor.browseAndImportTxt()}
+										</span>
+									</div>
+									<span
+										class="material-icons rtl-mirror text-thirdly text-sm opacity-50 group-hover:opacity-100 transition-opacity"
+									>
+										chevron_right
+									</span>
+								</button>
 
-									{#if showTxtImportHelp}
-										<div class="mt-3 p-3 bg-accent border border-color rounded-lg">
-											<p class="text-xs text-secondary font-medium mb-2">
-												{$LL.editor.formatExpected()}
-											</p>
-											<p class="text-xs text-thirdly">
-												{$LL.editor.txtFormatDescription()}
-											</p>
-											<div
-												class="mt-2 text-xs text-thirdly font-mono leading-relaxed bg-secondary rounded p-2 border border-color"
-											>
-												<p>{$LL.editor.txtSampleLine1()}</p>
-												<p>{$LL.editor.txtSampleLine2()}</p>
-												<p>{$LL.editor.txtSampleLine3()}</p>
-											</div>
-											{#if txtImportError}
-												<p class="mt-2 text-xs text-red-400 font-medium">{txtImportError}</p>
-											{/if}
+								{#if showTxtImportHelp}
+									<div class="mt-3 p-3 bg-accent border border-color rounded-lg">
+										<p class="text-xs text-secondary font-medium mb-2">
+											{$LL.editor.formatExpected()}
+										</p>
+										<p class="text-xs text-thirdly">
+											{$LL.editor.txtFormatDescription()}
+										</p>
+										<div
+											class="mt-2 text-xs text-thirdly font-mono leading-relaxed bg-secondary rounded p-2 border border-color"
+										>
+											<p>{$LL.editor.txtSampleLine1()}</p>
+											<p>{$LL.editor.txtSampleLine2()}</p>
+											<p>{$LL.editor.txtSampleLine3()}</p>
 										</div>
-									{/if}
-								</div>
+										{#if txtImportError}
+											<p class="mt-2 text-xs text-red-400 font-medium">{txtImportError}</p>
+										{/if}
+									</div>
+								{/if}
 							</div>
-						{/if}
-
-						{#if activeTranslationsTab === 'quran-com-api' && isLoadingQdcTranslations}
-							<div class="bg-accent border border-color rounded-lg p-6 text-center">
-								<div
-									class="w-8 h-8 border-2 border-accent-primary border-t-transparent rounded-full animate-spin mx-auto mb-3"
-								></div>
-								<p class="text-sm text-thirdly">{$LL.editor.loadingQdcTranslations()}</p>
-							</div>
-						{:else if activeTranslationsTab === 'quran-com-api' && qdcTranslationsError}
-							<div class="bg-accent border border-color rounded-lg p-4 text-sm text-red-400">
-								{qdcTranslationsError}
-							</div>
-						{/if}
-
+						</div>
 						{#each Object.keys(activeFilteredTranslations()) as language (language)}
 							{@const translationFlag = activeFilteredTranslations()[language].flag}
 							{@const translations = activeFilteredTranslations()[language].translations}
@@ -577,16 +513,21 @@
 										>
 											<div class="flex items-center justify-between">
 												<div class="flex items-center gap-2">
-													{#if translationDetail.link.startsWith('/translations/')}
-														<span
-															class="material-icons text-yellow-200 text-sm"
-															title={$LL.editor.offlineLabel()}
-															role="img"
-															aria-label={$LL.editor.offlineLabel()}>star</span
-														>
-													{/if}
 													<span class="font-medium text-primary text-sm"
-														>{translationDetail.author}</span
+														><span class="block text-start break-words"
+															>{translationDetail.author}
+															<span class="block text-xs font-normal text-secondary"
+																>{translationDetail.title}</span
+															>
+															<span class="block text-xs text-thirdly"
+																>{translationDetail.provider} · v{translationDetail.version} · {library
+																	.progress[translationDetail.key] !== undefined
+																	? library.progress[translationDetail.key] + '%'
+																	: library.installed[translationDetail.key]?.item
+																		? $LL.settings.mediaDependencies.state.installed()
+																		: $LL.settings.mediaDependencies.install()}</span
+															></span
+														></span
 													>
 												</div>
 												{#if isSelected}
@@ -649,7 +590,9 @@
 						<div class="mb-4">
 							<div class="flex items-center gap-2 mb-2">
 								<span class="material-icons text-accent-primary text-sm">translate</span>
-								<h4 class="font-medium text-primary">{translation.author}</h4>
+								<h4 class="font-medium text-primary">
+									{translation.author} · {translation.provider} · v{translation.version}
+								</h4>
 							</div>
 						</div>
 
@@ -691,7 +634,19 @@
 										</div>
 
 										<!-- Translation text -->
-										<p class="text-sm text-primary leading-relaxed">{translationText}</p>
+										<p
+											class="text-sm text-primary leading-relaxed whitespace-pre-wrap"
+											dir={translation.direction === 'rtl' ? 'rtl' : 'ltr'}
+										>
+											{translationText}
+										</p>
+										{#if notes[translation.name]?.[verseKey]}<details
+												class="text-xs text-secondary mt-2 whitespace-pre-wrap"
+											>
+												<summary>{$LL.settings.resources.notes()}</summary>{notes[translation.name][
+													verseKey
+												]}
+											</details>{/if}
 									</div>
 								{/each}
 							</div>
@@ -704,7 +659,9 @@
 								<div class="border border-color rounded-lg p-4 bg-secondary">
 									<div class="flex items-center gap-2 mb-3">
 										<span class="material-icons text-accent-primary text-sm">translate</span>
-										<h4 class="font-medium text-primary">{translation.author}</h4>
+										<h4 class="font-medium text-primary">
+											{translation.author} · {translation.provider} · v{translation.version}
+										</h4>
 										{#if Object.keys(preview).length > 0}
 											<span class="text-xs text-thirdly bg-accent px-2 py-1 rounded">
 												{$LL.editor.versesCount({ count: Object.keys(preview).length })}
@@ -752,24 +709,7 @@
 		{:else}
 			<!-- Original single column layout when no translation selected -->
 			<div class="h-full overflow-y-auto px-6 py-4 max-lg:px-3 max-lg:py-2 space-y-4">
-				{#if activeTranslationsTab === 'quran-com-api' && isLoadingQdcTranslations}
-					<div class="flex flex-col items-center justify-center h-full text-center">
-						<div
-							class="w-10 h-10 border-2 border-accent-primary border-t-transparent rounded-full animate-spin mb-4"
-						></div>
-						<p class="text-thirdly">{$LL.editor.loadingQdcTranslations()}</p>
-					</div>
-				{:else if activeTranslationsTab === 'quran-com-api' && qdcTranslationsError}
-					<div class="flex flex-col items-center justify-center h-full text-center">
-						<div class="w-16 h-16 bg-accent rounded-full flex items-center justify-center mb-4">
-							<span class="material-icons text-red-400 text-2xl">error_outline</span>
-						</div>
-						<h3 class="text-lg font-semibold text-primary mb-2">
-							{$LL.editor.qdcApiUnavailable()}
-						</h3>
-						<p class="text-thirdly max-w-md">{qdcTranslationsError}</p>
-					</div>
-				{:else if Object.keys(activeFilteredTranslations()).length === 0}
+				{#if Object.keys(activeFilteredTranslations()).length === 0}
 					<!-- Empty state -->
 					<div class="flex flex-col items-center justify-center h-full text-center">
 						<div class="w-16 h-16 bg-accent rounded-full flex items-center justify-center mb-4">
@@ -793,7 +733,7 @@
 					</div>
 				{:else}
 					<!-- Import from TXT section at top (hidden when searching) -->
-					{#if !searchQuery && activeTranslationsTab === 'quran-api'}
+					{#if !searchQuery}
 						<div class="bg-accent border border-color rounded-xl overflow-hidden">
 							<!-- TXT Import header -->
 							<div
@@ -908,15 +848,20 @@
 												<h4
 													class="font-semibold text-primary group-hover:text-accent-primary transition-colors duration-200 flex items-center"
 												>
-													{#if translationDetail.link.startsWith('/translations/')}
-														<span
-															class="material-icons text-yellow-200 text-xs me-1"
-															title={$LL.editor.offlineLabel()}
-															role="img"
-															aria-label={$LL.editor.offlineLabel()}>star</span
+													<span class="block text-start break-words"
+														>{translationDetail.author}
+														<span class="block text-xs font-normal text-secondary"
+															>{translationDetail.title}</span
 														>
-													{/if}
-													{translationDetail.author}
+														<span class="block text-xs text-thirdly"
+															>{translationDetail.provider} · v{translationDetail.version} · {library
+																.progress[translationDetail.key] !== undefined
+																? library.progress[translationDetail.key] + '%'
+																: library.installed[translationDetail.key]?.item
+																	? $LL.settings.mediaDependencies.state.installed()
+																	: $LL.settings.mediaDependencies.install()}</span
+														></span
+													>
 												</h4>
 											</div>
 
@@ -964,7 +909,7 @@
 				<button
 					class="btn-accent px-6 max-lg:px-3 py-2.5 font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
 					onclick={addTranslationButtonClick}
-					disabled={selectedTranslations.length === 0 || isImportingTxt}
+					disabled={selectedTranslations.length === 0 || isImportingTxt || isLoadingPreview > 0}
 				>
 					<span class="material-icons text-lg">add</span>
 					{$LL.translations.addTranslation()}

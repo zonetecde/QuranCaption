@@ -2,7 +2,7 @@
 
 Le contrat `services/providers/request.ts` est une fonction TypeScript qui reçoit des données et un contexte. Il vérifie l’annulation avant et après l’appel. Un fournisseur peut relayer le signal au transport et signaler sa progression en pourcentage. Une commande Tauri déjà lancée peut encore terminer côté natif. L’annulation empêche alors l’utilisation de sa réponse, sans garantie d’arrêt du calcul distant.
 
-`projectTask(project, headless)` capture la session et un point de contrôle de l’historique. Une écriture, un geste en cours, une annulation ou la fermeture de la session peuvent rendre ce point caduc. Dans l’éditeur, il vérifie aussi l’identité de l’instance active. Les lots conservent leur propre projet. Les opérations interactives de segmentation préparent les clips et les textes hors de la piste active, puis remplacent ensemble les clips, le contexte WBW et les textes téléchargés. Une réponse vide ou devenue périmée ne vide plus l’ancienne piste. Les traitements IA appliquent les lots validés progressivement. Les lots déjà acceptés restent annulables indépendamment.
+`projectTask(project, headless)` capture la session et un point de contrôle de l’historique. Une écriture, un geste en cours, une annulation ou la fermeture de la session peuvent rendre ce point caduc. Une tâche interactive observe le signal de son ouverture, invalidé même après retour au même projet. Les tâches hors écran et les lots explicites suivent uniquement la révision de leur propre projet. Les opérations interactives de segmentation préparent les clips et les textes hors de la piste active, puis remplacent ensemble les clips, le contexte WBW et les textes téléchargés. Une réponse vide ou devenue périmée ne vide plus l’ancienne piste. Les traitements IA appliquent les lots validés progressivement. Les lots déjà acceptés restent annulables indépendamment.
 
 ```mermaid
 sequenceDiagram
@@ -25,7 +25,7 @@ sequenceDiagram
 ```
 
 - `services/autoSegmentation/providers.ts` concentre les commandes locales et distantes. Une demande locale exige la capacité desktop. Le complément MFA appartient à l’adaptateur cloud. Le redimensionnement d’un clip local ne déclenche pas d’envoi. L’import explicite d’un JSON Hugging Face et le calcul WBW demandé séparément peuvent toujours appeler le service distant.
-- `services/providers/translations.ts` normalise les réponses par sourate. `ProjectTranslation` garde les textes nécessaires au document et utilise le cache partagé de l’application. `TranslationFetchService` prépare les correspondances par plage de mots avant de les appliquer en une transaction. Les compteurs lisent les pistes liées de `core/tracks.ts`.
+- `services/providers/translations.ts` normalise les réponses par sourate. `ProjectTranslation` garde les textes nécessaires au document et un cache de chapitres par projet, fournisseur et édition. Seul le catalogue public des éditions est commun. `TranslationFetchService` prépare les correspondances par plage de mots avant de les appliquer en une transaction. Les compteurs lisent les pistes liées de `core/tracks.ts`.
 - `services/providers/ai.ts` associe les cinq traitements de lots aux commandes natives. Les validateurs par tâche restent responsables des propositions. Les modales vérifient la session avant écriture. Les tests injectent des fonctions locales et simulent les IPC.
 
 Les services IA reçoivent explicitement le projet qui a fourni les candidats.

@@ -167,13 +167,21 @@ ni les légendes envoyées à l'export. Le lecteur retrouve ensuite sa position 
 
 ## Du projet aux pixels
 
-Les trois entrées `nativeMedia(project)`, `nativeSettings(project)` et
-`nativeCaptions(project, fps, range?)` consomment une révision explicite. L'aperçu utilise
+Les trois entrées `nativeMedia(project, fps)`, `nativeSettings(project)` et
+`nativeCaptions(project, fps, range?, bounds?)` consomment une révision explicite.
+La fenêtre `range` délimite la page de prévisualisation. `bounds` sélectionne la
+plage de versets du montage indépendamment du découpage de cette page. L'aperçu utilise
 le projet de la session et dépend du jeton de rafraîchissement dans `NativePreview.svelte`.
 L'export recharge son propre fichier V4. Les deux utilisent les mêmes résolveurs de styles,
 le même ordre de calques et les mêmes règles pour les transitions vidéo. Les commandes
 Tauri transportent une description de la scène.
 Les types sérialisés dans `src-tauri/src/native_preview/` font foi à la réception.
+La [grille temporelle](architecture-v4.md#temps-pistes-et-liens) est commune à la
+navigation image par image, aux animations et à l'export. `fps` et `fpsDenominator`
+transportent le numérateur et le dénominateur de la cadence, par exemple 30 000 et
+1 001. Une requête à cadence entière peut omettre le dénominateur. Les deux côtés
+calculent la date de chaque image depuis l'origine en microsecondes. L'encodeur et
+le filtre de décodage FFmpeg reçoivent la même fraction.
 
 1. Dans `src/lib/render/`, `nativeProject.ts` transforme la
    timeline en `ProjectMedia` et `Settings`. Les clips utilisent les **secondes** pour `start`,

@@ -37,8 +37,10 @@ Chaque langue associe ses textes, sélections, saisies manuelles, styles et lien
 ces identifiants. Le compositeur, les assistants et la scène utilisent les mêmes portions.
 
 **Compatibilité du fichier de développement.** Les premiers fichiers V4 de discours qui
-stockaient des segments sous forme de chaînes à marqueurs sont refusés à l'ouverture.
-Aucune migration automatique n'est effectuée. Le format de récitation reste inchangé.
+stockaient des segments sous forme de chaînes à marqueurs ou des traductions de discours
+sous forme de quatre dictionnaires parallèles sont refusés à l'ouverture. Aucune migration
+automatique n'est effectuée. Les traductions de récitation conservent leur format.
+Voir le [modèle par occurrence](architecture-v4.md#traductions-et-lectures).
 Le détail des coupes et des répétitions figure dans [l'inventaire des sous-titres](minbar-subtitles.md).
 
 Les références ajoutées après une langue sont résolues dans l'éditeur et avant les traitements
@@ -61,10 +63,10 @@ simulés. Les essais natifs ci-dessous concernent la version antérieure à ce c
 
 ## Points de vigilance hérités de Minbar
 
-- `VerseTranslation` héberge encore les états de saisie du discours et de la récitation.
-  Distinguer ces états par le type si un nouvel éditeur doit manipuler des plages différentes.
-- Les temps bruts absolus et les temps de mots relatifs sont en secondes, les bornes du
-  montage en millisecondes. Les transferts et les coupes doivent convertir à leur frontière.
+- Chaque nouvelle portion doit avoir une entrée du même type dans chaque `SpeechTranslation`.
+  La lecture d'un passage sans sélection explicite conserve le texte officiel par défaut.
+- Les données brutes WBW arrivent en secondes, les bornes du montage en millisecondes.
+  Utiliser `wordTimeMs` et `wordOffsetSeconds` à cette frontière.
 - `SpeechClip.text` sert à la recherche et aux libellés. Toute commande d'édition doit
   conserver les identifiants via `parts`. Deux projections identiques peuvent décrire des
   portions différentes, notamment lors d'une réponse IA différée.

@@ -2,7 +2,7 @@
 
 La suite du travail sur les deux natures de projets figure dans [l’inventaire des discours](minbar-v4.md).
 
-Branche de travail `qc/v4-architecture`. Base locale et distante `qc/v4` après actualisation
+Branche de la première phase `qc/v4-architecture`. Base locale et distante `qc/v4` après actualisation
 du 12 décembre 2026 à `29c6154151614667cd864a844f47e50f6c96abdd`. Jalon de référence avant
 refonte `6905ad89`. [Comparaison](https://github.com/zonetecde/QuranCaption/compare/qc/v4...qc/v4-architecture)
 et [architecture avec diagrammes](architecture-v4.md).
@@ -118,7 +118,7 @@ Dernière révision de code vérifiée `97b161c076210ee797ab485e8b356c28defa8ceb
 Une préparation peut devenir caduque après une autre écriture du même document, même
 sans conflit de champ. Les appels natifs déjà partis peuvent finir. Les fichiers d'une
 autre WebView ou d'un autre processus ne partagent pas le verrou local. Les écrans
-et la composition des sous-titres du produit restent spécialisés dans la récitation.
+et la composition initialement réservés à la récitation prennent désormais en charge les discours.
 Les pistes supplémentaires sont conservées et les rendus ambigus sont refusés.
 
 Pour compléter la qualification sur appareil, rejouer le parcours depuis l'accueil avec
@@ -128,3 +128,35 @@ gauche des glyphes QPC2 avec le préréglage portrait, puis avec la mise en page
 conservée lors d'un changement d'orientation. Le workflow `.github/workflows/macos-v4.yml`
 exige `refs/heads/qc/v4`. Il reste à qualifier macOS à la révision de travail dans un
 environnement autorisé.
+
+## Finalisation sur `qc/v4-minbar` du 13 décembre 2026
+
+[Comparaison depuis `91c8128c`](https://github.com/zonetecde/QuranCaption/compare/91c8128c...qc/v4-minbar)
+et [contrats et diagrammes](architecture-v4.md). Cette étape ne fusionne aucune branche.
+
+- `ca4e5e6c` retire l'ancien générateur vidéo désactivé de l'accueil, ses composants,
+  son état, ses événements et ses ressources propres. Les contrôles de clés, les appels
+  d'IA de texte, les téléchargements et les utilitaires de média utilisés ailleurs restent disponibles.
+- `e5aa0256` et `42785039` partagent la grille des cadences fractionnaires, les origines
+  de temps et les conversions entre la source, le montage et les mots.
+- `59719c8d` valide hors ligne le découpage des sourates et des versets. Les coordonnées
+  propres à une lecture passent par les correspondances natives avant le contrôle canonique.
+- `d589e55b` distingue la traduction d'un discours et celle d'un verset. La version
+  expérimentale à dictionnaires parallèles est abandonnée. Les opérations de piste,
+  de segmentation, de traduction, de normalisation audio et de style visent le document
+  propriétaire. Les états de vue et les notifications restent dans les parcours interactifs.
+- `c2b5189a` transmet la cadence et la plage de sortie à la préparation de scène. Le test
+  NTSC ferme le projet et interdit toute lecture de son état d'éditeur pendant le rendu.
+
+Contrôles sur ordinateur à cette étape. `npm run check` sans diagnostic, 1 259 tests
+Node réussis et un benchmark ignoré. Les 138 tests Chromium ciblés incluent les parcours
+récitation et discours, les langues, le rendu des légendes et les médias. Une sélection
+de 57 de ces tests a été rejouée après les changements de session. Les 11 scénarios de
+légendes natives ont été revérifiés avec les options explicites. Le contrôle
+`rustfmt --check` des huit fichiers Rust ne vérifie ni la compilation ni le rendu final.
+Aucun build, export MP4 ou essai sur appareil pendant cette étape.
+
+L'application sait préparer et modifier plusieurs documents distincts. Restent à qualifier
+la synchronisation audiovisuelle native sur des plages longues à cadence fractionnaire,
+la coordination des écritures entre processus et le lancement d'encodages sans moniteur.
+Le moteur conserve une seule piste de sous-titres et refuse les sources multiples ambiguës.

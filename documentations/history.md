@@ -3,6 +3,9 @@
 `ProjectSession.history` possède les transactions et les deux piles, limitées ensemble à 100 commandes.
 `ProjectHistoryManager` branche le projet ouvert sur les boutons, les raccourcis et la prévisualisation.
 Une commande sur un document en mémoire utilise directement `history.track(label, mutation)`.
+Sur une piste ou un clip, `editDocument(instance, label, mutation)` utilise le journal
+de l'instance par association faible. Une référence liée à un autre historique est refusée.
+Les objets préparatoires détachés restent modifiables sans affecter l'éditeur.
 
 ## Invariants
 
@@ -25,7 +28,10 @@ Une commande sur un document en mémoire utilise directement `history.track(labe
   `trackAsync` et `ignoreAsync` ont été retirées. Une attente ne doit jamais séparer
   `begin` de `commit` dans une commande. Les gestes ouverts entre événements ont un propriétaire.
 - Avant un calcul différé, prendre `history.checkpoint()` ou `projectTask(project)` pour
-  rattacher aussi le résultat à l'éditeur actif. Préparer les nouvelles données à part.
+  rattacher aussi le résultat à la durée de vie de la vue qui a lancé l'opération.
+  Même une réouverture de la même instance invalide ce signal. Hors écran ou avec
+  `projectTask(project, true)`, seule la garde du document s'applique.
+  Préparer les nouvelles données à part.
   Tester la garde après la dernière attente et appeler `track` dans le même tour.
   Un échec abandonne la préparation. Il n'y a aucune transaction asynchrone à annuler.
   Un changement concurrent, même annulé, une fermeture, un geste ou une écriture directe

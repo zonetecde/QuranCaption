@@ -28,9 +28,9 @@ insérer une phrase. Deux zones devenues voisines restent indépendantes.
 | Donnée | Emplacement |
 | --- | --- |
 | Texte ou référence source et styles locaux | `parts` et `inlineStyleRuns` sur chaque portion |
-| Texte traduit libre ou cité | `partTexts[id]` dans chaque langue |
-| Sélection officielle et remplacement manuel | `quranSegments[id]`, indépendant des autres occurrences du verset |
-| Styles traduits et associations mot à mot | `partStyles[id]` et `partWbwRanges[id]` avec indices locaux |
+| Texte traduit libre ou cité | `SpeechTranslation.parts[id].text` pour une portion `text` ou `citation` |
+| Sélection officielle et remplacement manuel | `SpeechTranslation.parts[id].selection` pour une portion `quran` |
+| Styles traduits et associations mot à mot | `inlineStyleRuns` et `wbwRanges` sur la portion traduite, avec indices locaux |
 
 Le codec refuse les identifiants dupliqués, les liens orphelins et les traductions incompatibles
 avec leur portion. La récitation conserve son modèle de verset et son alignement dédié.

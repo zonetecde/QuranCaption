@@ -77,9 +77,11 @@ classDiagram
     ProjectContent *-- VideoStyle
     Timeline *-- "0..*" Track
     Track *-- "0..*" Clip
-    Clip <|-- SubtitleClip
+    Clip <|-- ClipWithTranslation
+    ClipWithTranslation <|-- SubtitleClip
+    ClipWithTranslation <|-- SpeechClip
+    ClipWithTranslation <|-- PredefinedSubtitleClip
     Clip <|-- AssetClip
-    SubtitleClip --> VerseTranslation : par édition
     Project ..> ProjectFile : encodeProject
 ```
 
@@ -96,11 +98,67 @@ Les commandes de plage d'export observent le sous-objet `export`. L'historique c
 certains effets explicites, par exemple le choix d'un préréglage. Un changement de zoom ou
 d'onglet n'ajoute pas d'entrée.
 
+## Traductions et lectures
+
+```mermaid
+classDiagram
+    TranslationProgress <|-- Translation
+    TranslationProgress <|-- SpeechTranslation
+    Translation <|-- VerseTranslation
+    Translation <|-- PredefinedSubtitleTranslation
+    ProjectTranslation ..> SpeechTranslation : crée par langue
+    ProjectTranslation ..> VerseTranslation : crée par édition
+    SubtitleClip *-- "0..*" VerseTranslation
+    PredefinedSubtitleClip *-- "0..*" PredefinedSubtitleTranslation
+    SpeechClip *-- "1..*" SpeechPart : ordre source
+    SpeechClip *-- "0..*" SpeechTranslation
+    SpeechTranslation *-- "1..*" SpeechTranslationPart : parts
+    SpeechTranslationPart --> "1" SpeechPart : id stable
+    SpeechTranslationPart *-- "0..1" QuranTranslationSegment : passage
+    QuranTranslationSegment ..> QuranSelection : reprend les bornes
+    VerseTranslation *-- QuranSelection
+```
+
+`TranslationProgress` regroupe le statut, le motif de relecture et le calcul des filtres.
+`Translation` représente un texte simple. La récitation spécialise ce texte pour un
+verset ou une formule prédéfinie. `SpeechTranslation` utilise directement la progression.
+Pour chaque langue, `parts[id]` contient le texte libre ou cité, ou une sélection
+coranique facultative avec remplacement manuel. Les styles et les associations mot à
+mot sont locaux à cette entrée. Le type de chaque entrée doit correspondre à la source.
+L'ordre de `SpeechClip.parts` détermine l'affichage, y compris si un même verset apparaît
+deux fois. `QuranSelection` exprime des unités de l'édition traduite, distinctes des mots
+arabes. La récitation conserve ses champs de sélection à plat dans le fichier.
+
+Le catalogue public des éditions est partagé. Les langues activées, les textes enregistrés
+et le cache de chapitres par fournisseur appartiennent au projet. Une coupe ou une
+segmentation prépare ses traductions dans un brouillon qui relit d'abord les versets
+enregistrés, y compris les imports hors ligne. Seules les données de la révision confirmée
+sont intégrées dans la transaction. L'avancement des étapes IA de discours appartient
+à la piste. La vue conserve les interactions et les options de saisie.
+
+**Rupture du format expérimental.** Le codec V4 exige `type: 'speech'` et une table
+`parts` par langue. Il refuse les anciens dictionnaires parallèles `partTexts`,
+`quranSegments`, `partStyles` et `partWbwRanges`. Les projets expérimentaux à marqueurs
+restent exclus. Aucune conversion automatique n'est exécutée.
+
+`core/quran.ts` consulte localement le nombre de mots de chacun des 6 236 versets,
+indexé par sourate et verset. Le test du corpus compare cet index aux fichiers livrés.
+Le projet conserve les coordonnées Hafs. Les références natives non Hafs passent par
+les tables locales de la lecture avant validation canonique. Les lectures d'affichage
+sont Hafs, Warsh, Qaloon, Shouba, Doori, Soosi, Bazzi et Qumbul. L'aligneur accepte les
+quatre premières. Les références externes et les portions de discours comptent les mots
+à partir de 1. Les indices d'un `SubtitleClip` commencent à 0. Les deux bornes sont
+inclusives. `wordIndexInVerse` vérifie aussi la sourate et le verset du mot à la coupe.
+La validation renforcée peut refuser un fichier expérimental contenant un passage inexistant.
+
 ## Dépendances
 
 ```mermaid
 flowchart TD
-    UI[Éditeur et lots] --> H[ProjectHistoryManager]
+    UI[Éditeur] --> H[ProjectHistoryManager]
+    UI --> G[globalState et modales]
+    B[Lots] --> S
+    G --> A
     UI --> S[Services de projet et de traitement]
     UI --> R[Scène native]
     H --> A[editor/projectSession]
@@ -116,8 +174,8 @@ flowchart TD
     F --> C
     F --> M[Classes réactives]
     M --> C
-    M --> G[globalState et modales]
-    G -. types et chargement à la demande .-> M
+    M --> A
+    G --> M
     R --> M
     R --> C
     R --> V[Résolution de styles]
@@ -129,10 +187,19 @@ flowchart TD
     T --> N[Rust, wgpu et FFmpeg]
 ```
 
-Les flèches indiquent les dépendances. Les opérations sur les données prennent leur projet
-en paramètre. Les raccourcis, la pose des modales et les gestes d'édition conservent l'accès
-à l'éditeur actif. Des méthodes de classes réactives portent encore des interactions d'interface.
-Les imports de types et l'ouverture différée des outils sont représentés en pointillé.
+Le projet est fourni aux services. Une méthode de piste ou de clip retrouve sa session
+par l'objet observé par `History`, indépendamment de son identifiant ou de la vue active.
+`editDocument` ouvre une commande dans cet historique. Un objet provisoire peut être
+préparé sans session. Une instance déjà liée à un autre historique doit être copiée.
+Les commandes reçoivent le temps de coupe, la piste et les options de l'appelant.
+
+`switchEditor` détache l'observateur et annule le signal de l'ouverture précédente.
+`projectTask(project)` capture la révision du projet et le signal de sa vue éventuelle.
+`projectTask(project, true)` suit uniquement le document, y compris en cas de navigation.
+Le projet visible reçoit les notifications de changement par `projectChanged`. Les
+modales, la sélection, la restauration du zoom WBW et le rafraîchissement de l'aperçu
+sont gérés par l'interface. Les fournisseurs de texte publient une révision du corpus
+que l'aperçu observe lorsqu'il est monté.
 
 `npm run check` lance `scripts/check-architecture.js`. Le premier graphe couvre les imports
 statiques, différés et de types de TS, JS et des scripts Svelte résolus localement. Le second
@@ -140,9 +207,20 @@ utilise l'AST TypeScript pour retenir les liens statiques à l'exécution. Un cy
 modules fait échouer le contrôle. Une référence récursive d'un composant Svelte est admise.
 Le cœur refuse aussi les cycles du premier graphe, les dépendances externes et les API du
 navigateur. La scène et les résolveurs de style contrôlés excluent les lectures directes de
-`globalState` et les imports directs de composants, routes ou runes. Les services IA et les commandes de traduction
-excluent les accès directs à `globalState` et `ProjectHistoryManager`. Les liens indirects
-via les classes de récitation existent toujours.
+`globalState` et les imports directs de composants, routes ou runes. La préparation de scène
+reçoit la cadence et les bornes sans consulter `projectEditorState`. Le contrôle couvre également
+les pistes, les classes de sous-titres et de traduction, la segmentation, les commandes IA,
+la normalisation audio, Hifz et les modifications de style. Il y interdit les dépendances
+directes à `globalState`, `ProjectHistoryManager`, `projectEditorState`, aux composants
+et aux notifications visuelles.
+
+Cette frontière est vérifiée sur les imports directs. Les classes de document restent
+réactives. La bibliothèque, la navigation de relecture, les raccourcis et les dialogues
+média utilisent l'état de l'application. `ProjectService.save` écrit le document seul.
+`saveAndIndex` publie aussi son résumé. La génération SRT et VTT prend le projet en
+paramètre. L'encodage vidéo dépend encore du coordinateur, du moniteur et de l'hôte
+Tauri. Un worker autonome devra recevoir ses options d'export, ses ressources, son
+annulation et sa destination, et gérer les conflits de fichiers entre processus.
 
 | Domaine | Choix et raison |
 | --- | --- |
@@ -158,6 +236,38 @@ via les classes de récitation existent toujours.
 
 ## Temps, pistes et liens
 
+```mermaid
+flowchart LR
+    J[Montage et JSON en ms] --> C[core/time.ts]
+    S[Source et WBW en secondes] --> C
+    C --> T[TimelineTime]
+    C --> L[RelativeTime]
+    C --> D[Duration]
+    C --> O[SourceTime]
+    T --> F[Grille rationnelle]
+    D --> F
+    F --> V[Scène et aperçu]
+    F --> R[native_preview/time.rs]
+    R --> W[wgpu]
+    R --> E[FFmpeg]
+```
+
+Les calculs communs utilisent des microsecondes entières, contrôlées par
+`Number.isSafeInteger`. Les types distinguent position de montage, décalage local
+signé, durée et position dans la source. Pour un média rogné, `relativeTo` retire
+l'origine du clip et `sourceAt` ajoute le point d'entrée du média. `timelineAtSource`
+fait le trajet inverse. `wordTimeMs` additionne l'origine absolue et le décalage
+d'un mot. Les temps des fournisseurs, des fichiers V4 et des interfaces natives
+conservent leurs unités de transport. Les champs historiques restent numériques
+aux frontières, dont certaines commandes natives à la milliseconde entière.
+
+La cadence est une fraction. Par exemple, `29.97` sélectionne `30000/1001`.
+L'image n est calculée depuis zéro en arrondissant une seule fois à la microseconde
+avec `BigInt` en TypeScript et `u128` en Rust. `firstFrameAtOrAfter` respecte la
+même grille. Les durées de plages se cumulent avant l'échantillonnage et FFmpeg
+reçoit le quotient. Les plages de rendu sont semi-ouvertes. Les recherches
+interactives gardent leur convention historique aux bornes communes.
+
 - L'ordre du tableau fait foi. Les identifiants de piste sont uniques dans le document.
   Les identifiants de clip sont uniques toutes pistes confondues. Un clip média référence
   un asset du document. La récitation exige une piste `Subtitle` unique, au moins une piste
@@ -165,7 +275,7 @@ via les classes de récitation existent toujours.
 - Plusieurs pistes audio, vidéo et de texte peuvent être conservées. `translationTracks`
   produit une piste liée par édition dans l'ordre demandé, avec une référence au segment
   source et à son texte. Les plages et les temps restent sur leur propriétaire.
-- La timeline emploie les millisecondes. Les recherches incluent les deux bornes. À temps
+- La vue de timeline emploie les millisecondes. Les recherches incluent les deux bornes. À temps
   égal sur une piste triée, le dernier clip commencé et encore actif l'emporte. Sur une
   piste non triée, c'est le premier intervalle couvrant le temps. La durée vaut fin moins
   début. Une piste vide vaut zéro. Une image vidéo unique finissant à zéro couvre le montage.
@@ -237,7 +347,7 @@ sequenceDiagram
     participant T as SubtitleSplitTrack
     participant F as SubtitleSplitService
     participant H as History
-    E->>T: splitSubtitle(id)
+    E->>T: splitSubtitle(id, timeMs)
     T->>H: Relever révision et compteur de mutations
     T->>F: Préparer le verset et les deux plages WBW
     F-->>T: Proposer les deux parties et les textes

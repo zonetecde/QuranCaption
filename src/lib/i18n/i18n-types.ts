@@ -10091,6 +10091,10 @@ type RootTranslation = {
 			 */
 			confirm: string;
 			/**
+			 * C​o​u​l​d​ ​n​o​t​ ​p​r​e​p​a​r​e​ ​t​h​e​ ​t​r​a​n​s​l​a​t​i​o​n​ ​p​r​e​v​i​e​w​.
+			 */
+			previewFailed: string;
+			/**
 			 * O​t​h​e​r​ ​r​e​a​d​i​n​g​s
 			 */
 			readings: string;
@@ -13200,6 +13204,10 @@ type RootTranslation = {
 		 * t​h​e​ ​r​e​c​i​t​e​r​ ​c​o​n​t​a​i​n​s​ ​a​ ​f​o​r​b​i​d​d​e​n​ ​c​h​a​r​a​c​t​e​r​.
 		 */
 		errorReciterUnsafe: string;
+		/**
+		 * O​n​ ​A​n​d​r​o​i​d​,​ ​u​s​e​ ​a​ ​l​o​c​a​l​ ​m​e​d​i​a​ ​f​i​l​e​.
+		 */
+		localMediaOnly: string;
 		/**
 		 * t​h​e​ ​H​T​T​P​(​S​)​ ​U​R​L​ ​i​s​ ​i​n​v​a​l​i​d​.
 		 */
@@ -24104,6 +24112,10 @@ export type TranslationFunctions = {
 			 */
 			confirm: () => LocalizedString;
 			/**
+			 * Could not prepare the translation preview.
+			 */
+			previewFailed: () => LocalizedString;
+			/**
 			 * Other readings
 			 */
 			readings: () => LocalizedString;
@@ -27175,6 +27187,10 @@ export type TranslationFunctions = {
 		 * the reciter contains a forbidden character.
 		 */
 		errorReciterUnsafe: () => LocalizedString;
+		/**
+		 * On Android, use a local media file.
+		 */
+		localMediaOnly: () => LocalizedString;
 		/**
 		 * the HTTP(S) URL is invalid.
 		 */

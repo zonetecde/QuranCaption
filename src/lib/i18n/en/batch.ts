@@ -49,6 +49,7 @@ const batch = {
 	errorReciterTooLong: 'the reciter name is too long.',
 	errorProjectNameUnsafe: 'the project name contains a forbidden character.',
 	errorReciterUnsafe: 'the reciter contains a forbidden character.',
+	localMediaOnly: 'On Android, use a local media file.',
 	errorInvalidUrl: 'the HTTP(S) URL is invalid.',
 	errorFileNotFound: 'the local file cannot be found.',
 	errorUnsupportedMedia: 'the local file format is not supported.',

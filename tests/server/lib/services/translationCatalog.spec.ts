@@ -6,6 +6,7 @@ import {
 	library,
 	syncLibrary,
 	editionText,
+	packBytes,
 	removeResource
 } from '$lib/services/translationCatalog.svelte';
 import { fetchSurah } from '$lib/services/providers/translations';
@@ -25,7 +26,7 @@ it('isolates providers, refreshes after seven days and shares an immutable editi
 		fonts: 0
 	};
 	const enc = { ...row, id: 'enc-a' };
-	const qc = { ...row, id: 'qc-a' };
+	let qc = { ...row, id: 'qc-a', sha256: 'old' };
 	const installed: Record<string, unknown> = {};
 	let downloads = 0;
 	let refreshes = 0;
@@ -37,6 +38,10 @@ it('isolates providers, refreshes after seven days and shares an immutable editi
 	vi.mocked(invoke).mockImplementation(async (command, args) => {
 		const { id, provider, refresh } =
 			(args as { id: string; provider: string; refresh: boolean }) ?? {};
+		if (command === 'resource_read') {
+			const bytes = [65, 66];
+			return (args as { name: string }).name === 'json' ? bytes : Uint8Array.from(bytes).buffer;
+		}
 		if (command === 'resource_list') return structuredClone(installed);
 		if (command === 'resource_catalog') {
 			if (refresh) {
@@ -51,6 +56,14 @@ it('isolates providers, refreshes after seven days and shares an immutable editi
 		}
 		if (command === 'resource_install') {
 			downloads++;
+			if (id === 'qc-a') {
+				if (qc.sha256 === 'old') {
+					qc = { ...qc, version: '2', sha256: 'updated' };
+					throw 'integrity';
+				}
+				installed[id] = { bytes: 10, item: qc };
+				return qc;
+			}
 			installed[id] = { bytes: 10, item: { ...enc, version: lastVersion } };
 			return enc;
 		}
@@ -92,6 +105,22 @@ it('isolates providers, refreshes after seven days and shares an immutable editi
 	await syncLibrary(true);
 	expect(downloads).toBe(2);
 	expect(library.failures.qc).toBeUndefined();
+	const selection = translationCatalog.getEdition('qc-a')!;
+	const before = refreshes;
+	const [first, second] = await Promise.all([editionText(selection), editionText(selection)]);
+	expect(first).toBe(second);
+	expect(refreshes).toBe(before + 1);
+	expect(downloads).toBe(4);
+	expect(translationCatalog.getEdition('qc-a')?.version).toBe('2');
+	expect(translationCatalog.getTranslationMetadata('French').flag).toBe('/flags/fr.png');
+	expect(translationCatalog.getTranslationMetadata('Urdu (Latin)').flag).toBe('/flags/pk.png');
+	expect(translationCatalog.getTranslationMetadata('Unknown').flag).toBe('/flags/language.svg');
+	for (const name of ['json', 'binary']) {
+		const bytes = await packBytes('qc-a', name);
+		expect(bytes).toBeInstanceOf(ArrayBuffer);
+		expect(new TextDecoder().decode(bytes)).toBe('AB');
+	}
+	expect(downloads).toBe(4);
 	await removeResource(edition.key);
 	expect(library.installed[edition.key]).toBeUndefined();
 	clock.mockRestore();

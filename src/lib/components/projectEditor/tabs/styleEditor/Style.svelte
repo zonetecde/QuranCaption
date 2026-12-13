@@ -1,4 +1,15 @@
+<script module lang="ts">
+	// Ces trois contrôles modifient la même police. Le dernier choix de l’éditeur prévaut.
+	let lastFontChoice = 0;
+</script>
+
 <script lang="ts">
+	import QPCFontProvider from '$lib/services/FontProvider';
+	import RiwayahProvider, {
+		getRiwayahForFontFamily,
+		isNonHafsRiwayah
+	} from '$lib/services/RiwayahProvider';
+	import { projectTask } from '$lib/services/providers/projectTask';
 	import { styleLabelId } from './styleDependencies';
 	import { normalizeTimeMs } from '$lib/core/time';
 	import { globalState } from '$lib/runes/main.svelte';
@@ -409,8 +420,47 @@
 		if (result.showTajweedWarning) toast(get(LL).editor.tajweedFontWarning());
 	}
 
-	function applySelectValue(value: string) {
-		applyValue(value);
+	let disposed = false;
+	onDestroy(() => {
+		disposed = true;
+	});
+
+	/**
+	 * Prépare la police avant l’action synchrone dans l’historique de la sélection courante.
+	 * @param {string} value Choix demandé.
+	 * @returns {Promise<void>} Fin du chargement ou abandon d’une sélection remplacée.
+	 */
+	async function applySelectValue(value: string): Promise<void> {
+		const project = globalState.currentProject;
+		if (!project || !['font-family', 'riwayah', 'mushaf-style'].includes(style.id)) {
+			applyValue(value);
+			return;
+		}
+		const choice = ++lastFontChoice;
+		const isCurrent = projectTask(project);
+		const selection = selectedClipIds().join(',');
+		const previous = inputValue;
+		const owner = style;
+		const reading = style.id === 'riwayah' ? value : getRiwayahForFontFamily(value);
+		try {
+			if (isNonHafsRiwayah(reading)) await RiwayahProvider.prefetch(reading);
+			else if (value === 'QPC1' || value === 'QPC2')
+				await QPCFontProvider.loadLayout(value === 'QPC1' ? '1' : '2');
+		} catch (error) {
+			console.error('Style resource', value, error);
+			if (!disposed && choice === lastFontChoice && isCurrent())
+				toast.error(get(LL).settings.resources.failure());
+			return;
+		}
+		if (
+			!disposed &&
+			choice === lastFontChoice &&
+			isCurrent() &&
+			previous === inputValue &&
+			owner === style &&
+			selection === selectedClipIds().join(',')
+		)
+			applyValue(value);
 	}
 
 	/**

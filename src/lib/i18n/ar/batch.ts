@@ -49,6 +49,7 @@ const batch = {
 	errorReciterTooLong: 'اسم القارئ طويل جداً.',
 	errorProjectNameUnsafe: 'يحتوي اسم المشروع على حرف محظور.',
 	errorReciterUnsafe: 'أن يكون القارئ فيه صفة محرمة.',
+	localMediaOnly: 'اختر ملف وسائط محليًا على أندرويد.',
 	errorInvalidUrl: 'عنوان URL لـ HTTP(S) غير صالح.',
 	errorFileNotFound: 'لا يمكن العثور على الملف المحلي.',
 	errorUnsupportedMedia: 'تنسيق الملف المحلي غير مدعوم.',

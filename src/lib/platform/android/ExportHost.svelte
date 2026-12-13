@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { installResource } from '$lib/services/translationCatalog.svelte';
 	import { invoke } from '@tauri-apps/api/core';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { ExportState } from '$lib/classes/Exportation.svelte';
@@ -30,7 +31,10 @@
 				) {
 					throw new Error('EXPORT_CANCELLED');
 				}
-				const result = await invoke(data.command, data.args, data.options);
+				const result =
+					data.command === 'resource_install'
+						? await installResource(data.args.id, data.args.force)
+						: await invoke(data.command, data.args, data.options);
 				source.postMessage({ ...response, result }, origin);
 			} catch (error) {
 				source.postMessage({ ...response, error: String(error) }, origin);

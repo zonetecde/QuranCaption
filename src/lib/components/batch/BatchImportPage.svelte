@@ -100,6 +100,8 @@
 				return messages.errorProjectNameUnsafe();
 			case 'reciter-unsafe':
 				return messages.errorReciterUnsafe();
+			case 'local-media-only':
+				return messages.localMediaOnly();
 			case 'invalid-url':
 				return messages.errorInvalidUrl();
 			case 'file-not-found':

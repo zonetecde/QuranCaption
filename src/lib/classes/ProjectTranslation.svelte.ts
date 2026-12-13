@@ -101,7 +101,11 @@ export class ProjectTranslation extends SerializableBase {
 		options: RequestOptions = {}
 	): Promise<Record<string, string>> {
 		if (provider === fetchSurah && edition.provider) {
-			await editionText(edition);
+			const source = await editionText(edition);
+			// Les nouvelles sélections doivent créditer la révision effectivement téléchargée.
+			const current = translationCatalog.getEdition(edition.key);
+			if (current && current.version === source.version && edition.version !== source.version)
+				Object.assign(edition, current);
 			checkRequest(options);
 		}
 		const translations: { [key: string]: string } = {};
@@ -395,7 +399,9 @@ export class ProjectTranslation extends SerializableBase {
 		const { history } = getProjectSession(project);
 		const valid = projectTask(project);
 		if (quranEdition.provider) {
-			await editionText(quranEdition);
+			const source = await editionText(quranEdition);
+			const current = translationCatalog.getEdition(quranEdition.key);
+			if (current?.version === source.version) quranEdition = current;
 			checkRequest(options);
 			if (!valid()) return null;
 		}
@@ -446,6 +452,7 @@ export class ProjectTranslation extends SerializableBase {
 			for (const subtitle of clips)
 				subtitle.translations[name] = this.createTranslationForText(subtitle.parts);
 			if (!existing) this.addedTranslationEditions.push({ ...edition });
+			else existing.quranEdition = { ...quranEdition };
 			project.content.videoStyle.styles.push(...styles);
 			this.updateProjectPercentage(project, edition);
 			return this.getEditionFromName(name);
@@ -590,14 +597,16 @@ export class ProjectTranslation extends SerializableBase {
 				);
 			return;
 		}
+		// Une actualisation du catalogue ne doit jamais muter l’édition du projet avant validation.
+		const selection = { ...edition };
 		const translations = await this.getAllProjectSubtitlesTranslationsForProject(
 			project,
-			edition,
+			selection,
 			fetchSurah,
 			{ isCurrent }
 		);
 		if (isCurrent())
-			await this.addEditions(project, [edition], { [edition.name]: translations }, true);
+			await this.addEditions(project, [selection], { [selection.name]: translations }, true);
 	}
 
 	/**

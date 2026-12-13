@@ -2,6 +2,7 @@ import { Channel, invoke } from '@tauri-apps/api/core';
 import { Edition } from '$lib/classes/Edition';
 import { getChineseMetadataLanguage } from './ChineseTranslationHelper';
 import languages from './translationLanguages.json';
+import flags from './translationFlags.json';
 
 export type TranslationLanguageData = (typeof languages)['English'] & {
 	flag: string;
@@ -30,6 +31,7 @@ type LocalText = { version: string; verses: Verse[] };
 const providers: Provider[] = ['enc', 'qc', 'packs'];
 const week = 7 * 24 * 60 * 60 * 1000;
 const languageNames = new Intl.DisplayNames(['en'], { type: 'language' });
+const country: Record<string, string> = flags;
 const metadata: Record<string, (typeof languages)['English']> = languages;
 const pending = new Map<string, Promise<void>>();
 const checked = new Set<string>();
@@ -37,6 +39,7 @@ const texts = new Map<string, Promise<LocalText>>();
 let loading: Promise<void> | undefined;
 let syncing: Promise<void> | undefined;
 let packCatalog: Promise<void> | undefined;
+let refreshEditions: Promise<void> | undefined;
 
 export const library = $state({
 	catalogs: {} as Partial<Record<Provider, Catalog>>,
@@ -51,7 +54,12 @@ export const library = $state({
 function phrases(language: string): TranslationLanguageData {
 	const name = getChineseMetadataLanguage(language);
 	const key = Object.keys(metadata).find((key) => key.toLowerCase() === name.toLowerCase());
-	return { ...metadata[key ?? 'English'], flag: '', translations: [] };
+	const code = country[key ?? name];
+	return {
+		...metadata[key ?? 'English'],
+		flag: code ? '/flags/' + code + '.png' : '/flags/language.svg',
+		translations: []
+	};
 }
 
 export const translationCatalog = $state({
@@ -156,12 +164,6 @@ export function syncLibrary(force = false): Promise<void> {
 				else await catalog(provider, true);
 				if (library.failures[provider]) return;
 				for (const item of library.catalogs[provider]?.items ?? []) {
-					if (
-						provider === 'packs' &&
-						item.language &&
-						library.catalogs.enc?.items.some((e) => e.id === item.id)
-					)
-						continue;
 					const previous = library.installed[item.id]?.item;
 					if (
 						previous &&
@@ -204,7 +206,19 @@ export function installResource(id: string, force = false): Promise<void> {
 		progress.onmessage = (bytes) => {
 			library.progress[id] = Math.min(99, Math.floor((bytes * 100) / (item.size + item.fonts)));
 		};
-		await invoke('resource_install', { id, force, progress });
+		try {
+			await invoke('resource_install', { id, force, progress });
+		} catch (error) {
+			// L'API sert la dernière révision à URL stable. Ne jamais ignorer une empreinte périmée.
+			if (!id.startsWith('qc-') || !/^(integrity|size)$|\b404\b/.test(String(error))) throw error;
+			if (resourceInfo(id)?.sha256 === item.sha256)
+				await (refreshEditions ??= catalog('qc', true).finally(() => {
+					refreshEditions = undefined;
+				}));
+			const updated = resourceInfo(id);
+			if (!updated || updated.sha256 === item.sha256) throw error;
+			await invoke('resource_install', { id, force, progress });
+		}
 		if (force) changed(id);
 		else if (id === 'qpc4' && typeof window !== 'undefined')
 			window.dispatchEvent(new Event('qc-surface'));
@@ -222,7 +236,7 @@ export function installResource(id: string, force = false): Promise<void> {
 		.finally(async () => {
 			try {
 				await inventory();
-				if (force) rebuild();
+				if (force || id.startsWith('qc-')) rebuild();
 			} finally {
 				pending.delete(id);
 				delete library.progress[id];
@@ -254,7 +268,9 @@ function changed(id: string): void {
 /** @param {string} id Pack. @param {string} name Entrée. @returns {Promise<ArrayBuffer>} Octets du profil courant. */
 export async function packBytes(id: string, name: string): Promise<ArrayBuffer> {
 	await installResource(id);
-	return invoke<ArrayBuffer>('resource_read', { id, name });
+	// Le canal IPC de secours de Tauri sérialise les octets en tableau JSON.
+	const bytes = await invoke<ArrayBuffer | number[]>('resource_read', { id, name });
+	return Array.isArray(bytes) ? Uint8Array.from(bytes).buffer : bytes;
 }
 
 /** @param {string} id Pack. @param {string} name Entrée. @returns {Promise<T>} Données JSON locales. */
@@ -278,7 +294,7 @@ export function editionText(edition: Edition): Promise<LocalText> {
 		}
 	})().catch((error) => {
 		texts.delete(id);
-		throw error;
+		throw new Error('resource_verses', { cause: error });
 	});
 	texts.set(id, task);
 	return task;

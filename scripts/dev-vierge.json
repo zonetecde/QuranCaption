@@ -1,0 +1,7 @@
+{
+  "identifier": "com.qurancaption.v4distributionclean",
+  "build": {
+    "devUrl": "http://localhost:5194",
+    "beforeDevCommand": "npm run dev -- --port 5194 --strictPort"
+  }
+}

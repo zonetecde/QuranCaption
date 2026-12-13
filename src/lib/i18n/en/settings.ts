@@ -7,6 +7,7 @@ const settings = {
 		notes: 'Footnotes',
 		failure: 'Download failed. Check your connection and retry in Resources.',
 		confirm: 'Remove this local copy? Your projects will keep their texts.',
+		previewFailed: 'Could not prepare the translation preview.',
 		readings: 'Other readings',
 		wbw: 'Word by word',
 		credit: 'Quran fonts provided by Quran Foundation.',

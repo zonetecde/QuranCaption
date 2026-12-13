@@ -6,6 +6,8 @@ import zipfile
 from pathlib import Path
 from urllib.request import urlopen
 
+if len(sys.argv) < 4 or (sys.argv[2] == "qpc2" and len(sys.argv) != 5):
+    raise SystemExit("Usage: quran-packs.py dossier pack version [dossier des polices originales QPC V2]")
 output, key, version = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3])
 manifest = output / "catalog.json"
 catalog = json.loads(manifest.read_text(encoding="utf-8"))
@@ -45,4 +47,24 @@ with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as bun
 raw = archive.read_bytes()
 catalog[key] = dict(version=version, sha256=hashlib.sha256(raw).hexdigest(), size=len(raw),
                     fonts=sum(row[0] for row in pages))
+if key == "qpc2":
+    # Utiliser les fichiers QPC V2 du dépôt d'origine, indépendants du CDN.
+    original = Path(sys.argv[4])
+    fallback = output / f"qpc2-fonts-{version}.zip"
+    alternatives = {}
+    with zipfile.ZipFile(fallback, "w") as bundle:
+        for n, (_, sha) in enumerate(pages, 1):
+            page = (original / f"QPC2_p{n:03}.woff2").read_bytes()
+            if not page.startswith(b"wOF2") or len(page) > 2 * 1024 * 1024:
+                raise ValueError(f"QPC V2 / {n}")
+            digest = hashlib.sha256(page).hexdigest()
+            if digest != sha:
+                alternatives[str(n)] = digest
+            bundle.writestr(str(n), page)
+    with fallback.open("rb") as stream:
+        digest = hashlib.sha256()
+        while chunk := stream.read(1024 * 1024):
+            digest.update(chunk)
+    catalog[key]["fallback"] = dict(size=fallback.stat().st_size, sha256=digest.hexdigest(),
+                                     alternatives=alternatives)
 manifest.write_text(json.dumps(catalog, indent=2), encoding="utf-8", newline="\n")

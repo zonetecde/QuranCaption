@@ -71,18 +71,22 @@ fn hash(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
-/// Télécharge en HTTPS avec une limite stricte même sans longueur HTTP.
-async fn get(url: &str, max: usize, progress: impl Fn(usize)) -> Result<Vec<u8>> {
+/// Partage la connexion HTTPS entre les pages et le téléchargement de secours.
+fn http() -> &'static reqwest::Client {
     static HTTP: OnceLock<reqwest::Client> = OnceLock::new();
-    let client = HTTP.get_or_init(|| {
+    HTTP.get_or_init(|| {
         reqwest::Client::builder()
             .https_only(true)
             .timeout(Duration::from_secs(90))
             .connect_timeout(Duration::from_secs(12))
             .build()
             .unwrap()
-    });
-    let mut response = client
+    })
+}
+
+/// Télécharge en HTTPS avec une limite stricte même sans longueur HTTP.
+async fn get(url: &str, max: usize, progress: impl Fn(usize)) -> Result<Vec<u8>> {
+    let mut response = http()
         .get(url)
         .send()
         .await
@@ -98,6 +102,14 @@ async fn get(url: &str, max: usize, progress: impl Fn(usize)) -> Result<Vec<u8>>
         progress(bytes.len());
     }
     Ok(bytes)
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+struct Fallback {
+    size: usize,
+    sha256: String,
+    // Deux pages de la distribution d'origine diffèrent de la version actuelle du CDN.
+    alternatives: HashMap<String, String>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -123,6 +135,8 @@ pub struct Item {
     description: String,
     #[serde(default)]
     file: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    fallback: Option<Fallback>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -148,81 +162,96 @@ fn editions(provider: &str, data: Value) -> Result<Vec<Item>> {
         return Err("empty".into());
     }
     let mut seen = HashSet::new();
-    rows.iter()
-        .map(|row| {
-            let field = |key: &str| row[key].as_str().unwrap_or_default();
-            let key = field("key");
-            let title = field("title");
-            let version = field("version");
-            let language = field("language_iso_code");
-            let direction = field("direction");
-            if !valid(key)
-                || !seen.insert(key)
-                || title.trim().is_empty()
-                || version.is_empty()
-                || language.is_empty()
-                || !matches!(direction, "ltr" | "rtl")
+    let parsed = rows.iter().map(|row| -> Result<Item> {
+        let field = |key: &str| row[key].as_str().unwrap_or_default();
+        let key = field("key");
+        let title = field("title");
+        let version = field("version");
+        let language = field("language_iso_code");
+        let direction = field("direction");
+        if !valid(key)
+            || title.trim().is_empty()
+            || version.trim().is_empty()
+            || !language
+                .bytes()
+                .all(|b| b.is_ascii_alphabetic() || b == b'-')
+            || language.trim().is_empty()
+            || !matches!(direction, "ltr" | "rtl")
+        {
+            return Err(format!("metadata: {key}"));
+        }
+        let (file, author, source, description, size) = if enc {
+            let file = field("csv_url")
+                .strip_prefix("https://quranenc.com/downloads/csv/")
+                .ok_or("CSV")?;
+            if !file.starts_with(&format!("{key}_v{version}-"))
+                || file.contains(['/', '\\', '?', '#'])
+                || !file.ends_with(".csv")
             {
-                return Err(format!("metadata: {key}"));
+                return Err("CSV".into());
             }
-            let (file, author, source, description, size) = if enc {
-                let file = field("csv_url")
-                    .strip_prefix("https://quranenc.com/downloads/csv/")
-                    .ok_or("CSV")?;
-                if !file.starts_with(&format!("{key}_v{version}-"))
-                    || file.contains(['/', '\\', '?', '#'])
-                    || !file.ends_with(".csv")
-                {
-                    return Err("CSV".into());
-                }
-                (
-                    file,
-                    match key {
-                        "english_saheeh" => "Saheeh International · Noor International Center",
-                        "german_bubenheim" => "Frank Bubenheim & Nadim Elias",
-                        _ => title
-                            .split_once(" - ")
-                            .map_or(field("description"), |(_, name)| name),
-                    },
-                    format!("https://quranenc.com/en/browse/{key}"),
-                    field("description"),
-                    &row["csv_size"],
-                )
-            } else {
-                if field("sha256").len() != 64
-                    || field("author").is_empty()
-                    || !field("source").starts_with("http")
-                {
-                    return Err("metadata".into());
-                }
-                (
-                    "",
-                    field("author"),
-                    field("source").into(),
-                    field("rights"),
-                    &row["size"],
-                )
-            };
-            let size = size
-                .as_u64()
-                .filter(|v| *v > 0 && *v <= 32 * 1024 * 1024)
-                .ok_or("size")? as usize;
-            Ok(Item {
-                id: format!("{provider}-{key}"),
-                version: version.into(),
-                size,
-                sha256: field("sha256").into(),
-                fonts: 0,
-                title: title.into(),
-                author: author.into(),
-                language: language.into(),
-                direction: direction.into(),
-                source,
-                description: description.into(),
-                file: file.into(),
-            })
+            (
+                file,
+                match key {
+                    "english_saheeh" => "Saheeh International · Noor International Center",
+                    "german_bubenheim" => "Frank Bubenheim & Nadim Elias",
+                    _ => title
+                        .split_once(" - ")
+                        .map_or(field("description"), |(_, name)| name),
+                },
+                format!("https://quranenc.com/en/browse/{key}"),
+                field("description"),
+                &row["csv_size"],
+            )
+        } else {
+            if field("sha256").len() != 64
+                || field("author").is_empty()
+                || !field("source").starts_with("http")
+            {
+                return Err("metadata".into());
+            }
+            (
+                "",
+                field("author"),
+                field("source").into(),
+                field("rights"),
+                &row["size"],
+            )
+        };
+        let size = size
+            .as_u64()
+            .filter(|v| *v > 0 && *v <= 32 * 1024 * 1024)
+            .ok_or("size")? as usize;
+        Ok(Item {
+            id: format!("{provider}-{key}"),
+            version: version.into(),
+            size,
+            sha256: field("sha256").into(),
+            fonts: 0,
+            title: title.into(),
+            author: author.into(),
+            language: language.into(),
+            direction: direction.into(),
+            source,
+            description: description.into(),
+            file: file.into(),
+            fallback: None,
         })
-        .collect()
+    });
+    let mut items = Vec::new();
+    for row in parsed {
+        match row {
+            Ok(item) if seen.insert(item.id.clone()) => items.push(item),
+            Ok(_) if !enc => return Err("duplicate".into()),
+            Err(error) if !enc => return Err(error),
+            Err(error) => log::warn!("QuranEnc: {error}"),
+            _ => {}
+        }
+    }
+    if enc && items.is_empty() {
+        return Err("empty".into());
+    }
+    Ok(items)
 }
 
 /// Vérifie le manifeste de données avant de remplacer sa dernière copie valide.
@@ -242,14 +271,7 @@ fn packs(data: Value) -> Result<Vec<Item>> {
             .as_str()
             .filter(|s| s.len() == 64 && s.bytes().all(|c| c.is_ascii_hexdigit()))
             .ok_or("sha256")?;
-        items.push(serde_json::from_value(json!({"id":id,"version":version.to_string(),"size":size,"sha256":sha,"fonts":row["fonts"]})).map_err(err)?);
-    }
-    // Certaines éditions toujours publiées par QuranEnc ne figurent plus dans /list.
-    if let Some(extra) = data
-        .get("quranenc")
-        .filter(|v| v["translations"].as_array().is_some_and(|a| !a.is_empty()))
-    {
-        items.extend(editions("enc", extra.clone())?);
+        items.push(serde_json::from_value(json!({"id":id,"version":version.to_string(),"size":size,"sha256":sha,"fonts":row["fonts"],"fallback":row["fallback"]})).map_err(err)?);
     }
     Ok(items)
 }
@@ -285,6 +307,17 @@ pub async fn resource_catalog(
     } else {
         editions(&provider, data)?
     };
+    // Une liste tronquée mais syntaxiquement correcte ne doit pas écraser le dernier catalogue.
+    if provider == "enc" {
+        if let Some(old) = fs::read(&path)
+            .ok()
+            .and_then(|b| serde_json::from_slice::<Catalog>(&b).ok())
+        {
+            if items.len() * 2 < old.items.len() {
+                return Err("incomplete".into());
+            }
+        }
+    }
     let catalog = Catalog {
         synced: SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -485,6 +518,73 @@ pub async fn resource_remove(app: tauri::AppHandle, id: String) -> Result<()> {
     Ok(())
 }
 
+/// Accepte une page d'origine uniquement si son empreinte figure dans le manifeste vérifié.
+fn valid_page(bytes: &[u8], sha: &str, n: usize, item: &Item) -> bool {
+    let digest = hash(bytes);
+    digest == sha
+        || item
+            .fallback
+            .as_ref()
+            .and_then(|f| f.alternatives.get(&n.to_string()))
+            == Some(&digest)
+}
+
+/// Reprend les pages manquantes depuis l'archive GitHub sans charger 98 Mo en mémoire sur mobile.
+async fn backup_pages(
+    dir: &Path,
+    item: &Item,
+    list: &[(usize, String)],
+    progress: &Channel<usize>,
+) -> Result<()> {
+    let backup = item.fallback.as_ref().ok_or("fallback")?;
+    if item.id != "qpc2" || backup.size == 0 || backup.size > 128 * 1024 * 1024 {
+        return Err("size".into());
+    }
+    let mut file = NamedTempFile::new_in(dir).map_err(err)?;
+    let mut response = http()
+        .get(format!("{RELEASE}/qpc2-fonts-{}.zip", item.version))
+        .timeout(Duration::from_secs(900))
+        .send()
+        .await
+        .map_err(err)?
+        .error_for_status()
+        .map_err(err)?;
+    let mut received = 0;
+    let mut digest = Sha256::new();
+    while let Some(chunk) = response.chunk().await.map_err(err)? {
+        received += chunk.len();
+        if received > backup.size {
+            return Err("size".into());
+        }
+        digest.update(&chunk);
+        file.write_all(&chunk).map_err(err)?;
+        let _ = progress
+            .send(item.size + (item.fonts as u64 * received as u64 / backup.size as u64) as usize);
+    }
+    if received != backup.size || format!("{:x}", digest.finalize()) != backup.sha256 {
+        return Err("integrity".into());
+    }
+    let mut zip = zip::ZipArchive::new(file.as_file()).map_err(err)?;
+    for (i, (_, sha)) in list.iter().enumerate() {
+        let n = i + 1;
+        let path = dir.join(n.to_string());
+        if fs::read(&path).is_ok_and(|bytes| valid_page(&bytes, sha, n, item)) {
+            continue;
+        }
+        let mut bytes = Vec::new();
+        zip.by_name(&n.to_string())
+            .map_err(err)?
+            .take(2 * 1024 * 1024 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(err)?;
+        if bytes.len() > 2 * 1024 * 1024 || !valid_page(&bytes, sha, n, item) {
+            return Err("integrity".into());
+        }
+        save(&path, &bytes)?;
+    }
+    Ok(())
+}
+
 /// Vérifie les pages déjà reçues et reprend uniquement les fichiers manquants ou altérés.
 async fn pages(dir: &Path, item: &Item, progress: &Channel<usize>) -> Result<()> {
     let list: Vec<(usize, String)> =
@@ -496,11 +596,11 @@ async fn pages(dir: &Path, item: &Item, progress: &Channel<usize>) -> Result<()>
         return Err("pages".into());
     }
     let mut done = item.size;
-    let pending = stream::iter(list.into_iter().enumerate())
+    let pending = stream::iter(list.iter().cloned().enumerate())
         .map(|(index, (size, sha))| async move {
             let n = index + 1;
             let path = dir.join(n.to_string());
-            if fs::read(&path).is_ok_and(|bytes| hash(&bytes) == sha) {
+            if fs::read(&path).is_ok_and(|bytes| valid_page(&bytes, &sha, n, item)) {
                 return Ok(size);
             }
             let relative = if item.id == "qpc4" {
@@ -510,20 +610,31 @@ async fn pages(dir: &Path, item: &Item, progress: &Channel<usize>) -> Result<()>
             };
             let url = format!("https://verses.quran.foundation/fonts/quran/hafs/{relative}");
             let mut bytes = get(&url, size, |_| {}).await;
-            if bytes.is_err() {
+            if bytes.is_err() && item.fallback.is_none() {
                 tokio::time::sleep(Duration::from_secs(1)).await;
                 bytes = get(&url, size, |_| {}).await;
             }
-            let bytes = bytes?;
+            let Ok(bytes) = bytes else {
+                return Err("cdn".into());
+            };
             if bytes.len() != size || hash(&bytes) != sha {
-                return Err(format!("page {n}"));
+                return Err("cdn".into());
             }
             save(&path, &bytes)?;
             Ok::<usize, String>(size)
         })
         .buffer_unordered(5);
-    futures_util::pin_mut!(pending);
-    while let Some(size) = pending.try_next().await? {
+    let mut pending = Box::pin(pending);
+    loop {
+        let size = match pending.try_next().await {
+            Ok(Some(size)) => size,
+            Ok(None) => break,
+            Err(error) if error == "cdn" && item.id == "qpc2" && item.fallback.is_some() => {
+                drop(pending);
+                return backup_pages(dir, item, &list, progress).await;
+            }
+            Err(error) => return Err(error),
+        };
         done += size;
         let _ = progress.send(done);
     }
@@ -556,15 +667,7 @@ pub async fn resource_install(
             serde_json::from_slice(&fs::read(base.join(format!("{source}.json"))).ok()?).ok()?;
         catalog.items.into_iter().find(|i| i.id == id)
     };
-    let mut item = lookup(provider)
-        .or_else(|| {
-            if provider == "enc" {
-                lookup("packs")
-            } else {
-                None
-            }
-        })
-        .ok_or("unknown")?;
+    let mut item = lookup(provider).ok_or("unknown")?;
     let previous = active(&base, &id).ok();
     // Une mise à jour inachevée ne doit pas rendre le dernier pack valide inutilisable hors ligne.
     if pack && !force {
@@ -657,15 +760,6 @@ mod tests {
             serde_json::from_slice(&fs::read(dir.join("enc.json")).unwrap()).unwrap(),
         )
         .unwrap();
-        let mut all = all;
-        all.extend(
-            packs(
-                serde_json::from_slice(&fs::read(dir.join("latestcatalog.json")).unwrap()).unwrap(),
-            )
-            .unwrap()
-            .into_iter()
-            .filter(|item| item.id.starts_with("enc-")),
-        );
         for row in all {
             let path = dir.join(format!("{}.csv", &row.id[4..]));
             let raw = fs::read(path).unwrap();
@@ -698,6 +792,20 @@ mod tests {
         );
         doc["verses"][0]["aya"] = json!(2);
         assert!(verses(&item, &serde_json::to_vec(&doc).unwrap()).is_err());
+    }
+
+    /// Une édition sans CSV ne doit pas masquer les éditions valides qui la suivent.
+    #[test]
+    fn incomplete_editions() {
+        let mut row = json!({"key":"fr","title":"French","version":"1","direction":"ltr",
+            "language_iso_code":"fr","csv_size":123,"csv_url":"https://quranenc.com/downloads/csv/fr_v1-csv.1.csv"});
+        let good = row.clone();
+        row["csv_url"] = Value::Null;
+        let items = editions("enc", json!({"translations":[{},row,good,good]})).unwrap();
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].id, "enc-fr");
+        assert!(editions("enc", json!({"translations":[row]})).is_err());
+        assert!(editions("enc", json!({"translations":{}})).is_err());
     }
 
     /// Une archive ou une clé de catalogue incorrecte ne doit pas être activée.

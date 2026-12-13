@@ -16,12 +16,12 @@ L’économie cumulée atteint 316 304 871 octets (89,55 %) par mise à jour qua
 changent pas. Il s’agit d’une compilation de mesure avec un identifiant isolé. Aucune version de
 l’application n’a été publiée.
 
-Avant compression, les dossiers QPC V1 et V2 représentaient 50 249 942 et 100 008 801 octets, les
-autres riwayat 35 986 084 et les traductions 37 631 244, mot à mot inclus. Ces volumes se recoupent
-avec le contenu de l’exécutable. Les 204 fichiers restants de `static` occupent 32 864 479 octets en
-source. Ils incluent Hafs, les données de base du Coran, les noms de sourates, les petites polices
-de Basmala et IndoPak, l’interface et ses illustrations. Les ressources Python et l’alignement local
-sont inchangés depuis l’étape précédente.
+À la date de la mesure, avant compression, les dossiers QPC V1 et V2 représentaient 50 249 942 et
+100 008 801 octets, les autres riwayat 35 986 084 et les traductions 37 631 244, mot à mot inclus.
+Ces volumes se recoupent avec le contenu de l’exécutable. Les 204 fichiers restants de `static`
+occupent 32 864 479 octets en source. Ils incluent Hafs, les données de base du Coran, les noms de
+sourates, les petites polices de Basmala et IndoPak, l’interface et ses illustrations. Les
+ressources Python et l’alignement local sont inchangés depuis l’étape précédente.
 
 | Ressource                                                     | Transfert initial sans cache | Déclenchement                                                    |
 | ------------------------------------------------------------- | ---------------------------: | ---------------------------------------------------------------- |
@@ -33,10 +33,11 @@ sont inchangés depuis l’étape précédente.
 | Mot à mot en sept langues                                     |                  2 348 153 o | Première utilisation                                             |
 | Traductions et tafsir                                         |         Variable par édition | Première sélection uniquement                                    |
 
-Le démarrage ajoute **98 245 092 octets** à l’installateur. Avec celui-ci, compter 135 166 659
-octets, 210 619 614 avec FFmpeg et FFprobe, ou 278 614 393 avec également yt-dlp et Deno. Ces totaux
-additionnent les tailles des fichiers et réponses utiles observées, hors en-têtes, éventuelle
-compression HTTP, reprises, WebView2, modèles IA et autres options. Les catalogues évoluent.
+Lors de cette mesure, le démarrage ajoutait **98 245 092 octets** à l’installateur. Avec celui-ci,
+compter 135 166 659 octets, 210 619 614 avec FFmpeg et FFprobe, ou 278 614 393 avec également yt-dlp
+et Deno. Ces totaux additionnent les tailles des fichiers et réponses utiles observées, hors
+en-têtes, éventuelle compression HTTP, reprises, WebView2, modèles IA et autres options. Les
+catalogues évoluent.
 
 ## Stockage et synchronisation
 
@@ -46,6 +47,13 @@ synchronisation est indépendante pour chaque origine. Un échec conserve la der
 L’ouverture du modal ne déclenche aucun téléchargement. **Paramètres → Ressources** indique les
 versions, tailles et dates, permet l’actualisation, la réparation et la suppression des
 téléchargements facultatifs.
+
+Les entrées QuranEnc sans CSV exploitable ou avec des métadonnées invalides sont ignorées. Une
+réponse vide ou contenant moins de la moitié des éditions précédentes ne remplace pas le catalogue
+QuranEnc. Si une édition Quran Caption a changé derrière son URL stable, l’application actualise le
+catalogue et retente une fois le transfert seulement si l’empreinte a changé. Les drapeaux de
+[FlagCDN](https://flagcdn.com/) sont embarqués dans `static/flags`. `translationFlags.json` associe
+les langues à ces images. Un globe représente les autres langues.
 
 `src-tauri/src/commands/resources.rs` utilise `app_local_data_dir()/quran-resources`. Une demande
 simultanée pour la même ressource partage son transfert. Les fichiers sont vérifiés avant le
@@ -99,24 +107,31 @@ anciens ZIP. Ne pas y publier de manifeste de mise à jour Tauri.
    et un entier supérieur à sa version publiée. Le script utilise la bibliothèque standard de Python
    3.10 ou plus récent.
 2. Préparer l’archive et vérifier son empreinte et le diff du manifeste. Seule l’entrée du pack visé
-   doit changer.
+   doit changer. Pour QPC V2 uniquement, extraire aussi les polices originales du dépôt et passer
+   leur dossier en dernier argument. Pour les autres packs, omettre cette extraction, le dernier
+   argument et les commandes concernant le second ZIP.
 
 ```powershell
 $stage = Join-Path $env:TEMP ('qc-pack-' + [guid]::NewGuid())
 New-Item -ItemType Directory -Path $stage
 gh release download quran-resources -p catalog.json -D $stage
 Copy-Item "$stage/catalog.json" "$stage/before.json"
-python scripts/quran-packs.py $stage qpc2 2
+git archive --format=zip -o "$stage/original.zip" d29d4f291 static/QPC2/fonts
+Expand-Archive -LiteralPath "$stage/original.zip" -DestinationPath $stage
+python scripts/quran-packs.py $stage qpc2 2 "$stage/static/QPC2/fonts"
+Get-FileHash "$stage/qpc2-fonts-2.zip" -Algorithm SHA256
 Get-FileHash "$stage/qpc2-2.zip" -Algorithm SHA256
 git diff --no-index "$stage/before.json" "$stage/catalog.json"
 ```
 
-3. Téléverser uniquement le ZIP versionné. Vérifier l’archive téléchargée et s’assurer que le
-   manifeste distant n’a pas changé entre-temps. Publier le manifeste en dernier. En cas d’échec
-   avant ce remplacement, le catalogue précédent reste utilisable.
+3. Téléverser les ZIP versionnés. Vérifier chaque archive téléchargée et s’assurer que le manifeste
+   distant n’a pas changé entre-temps. Publier le manifeste en dernier. En cas d’échec avant ce
+   remplacement, le catalogue précédent reste utilisable.
 
 ```powershell
-gh release upload quran-resources "$stage/qpc2-2.zip"
+gh release upload quran-resources "$stage/qpc2-2.zip" "$stage/qpc2-fonts-2.zip"
+gh release download quran-resources -p qpc2-fonts-2.zip -O "$stage/check-fonts.zip"
+if ((Get-FileHash "$stage/check-fonts.zip").Hash -ne (Get-FileHash "$stage/qpc2-fonts-2.zip").Hash) { throw 'Polices différentes' }
 gh release download quran-resources -p qpc2-2.zip -O "$stage/check.zip"
 gh release download quran-resources -p catalog.json -O "$stage/current.json"
 if ((Get-FileHash "$stage/check.zip").Hash -ne (Get-FileHash "$stage/qpc2-2.zip").Hash) { throw 'Archive différente' }
@@ -130,10 +145,23 @@ gh release upload quran-resources "$stage/catalog.json" --clobber
 Pour QPC, le script remplit un cache de préparation de 604 pages depuis le CDN de Quran Foundation.
 Reprendre le même dossier en cas d’interruption. Le ZIP contient les empreintes des pages et, pour
 V1/V2, les tables de glyphes. Les pages elles-mêmes sont téléchargées directement auprès du
-fournisseur. Si le CDN modifie une page, renouveler les empreintes du pack avant de valider la
-nouvelle version. Maintenir un compte développeur actif et le crédit dans l’application conformément
-aux
+fournisseur. Pour QPC V2, si une page échoue ou diffère de son empreinte, le client utilise
+l’archive de secours GitHub (`qpc2-fonts-1.zip`, 97 797 834 octets pour la première version). Ce
+transfert peut s’ajouter aux pages déjà reçues. Le client vérifie le SHA-256 de l’archive puis de
+chaque page. Contrôler les différences de la section `fallback.alternatives` avant publication. Le
+manifeste et les tables restent nécessaires sur GitHub pour une nouvelle installation.
+
+Si le CDN modifie une page, renouveler les empreintes du pack avant de valider la nouvelle version.
+Maintenir un compte développeur actif et le crédit dans l’application conformément aux
 [conditions de Quran Foundation](https://api-docs.quran.com/docs/tutorials/fonts/font-rendering/#font-caching-and-app-bundling).
+
+## Tester un profil Windows isolé
+
+Depuis la racine, lancer `.\scripts\dev-vierge.ps1` pour retrouver le même profil de test, ou
+ajouter `-Nouveau` pour obtenir un identifiant Tauri inédit. `-Verifier` contrôle les chemins sans
+lancer l’application. Le script masque FFmpeg, FFprobe, yt-dlp et Deno dans le PATH du processus et
+utilise le port 5194. Les données de chaque profil restent sous son identifiant dans les dossiers
+Local et Roaming d’AppData. Le script ne supprime aucun profil.
 
 ## Vérifications
 
@@ -145,7 +173,12 @@ fermeture et réouverture, les 1 218 fichiers de données et de catalogues contr
 inchangés, hors reçus d’activation.
 
 La prévisualisation avec déplacement temporel et un export H.264/AAC de 48 images ont utilisé un
-glyphe QPC V2. Une image du MP4 a été contrôlée. La WebView a été mise hors ligne, le client HTTP
-natif n’a pas été coupé au niveau du système. La conservation entre versions repose sur le dossier
-persistant et n’a pas fait l’objet d’une deuxième compilation. Aucun essai natif sur macOS ou
-Android pendant cette phase.
+glyphe QPC V2. Sur un profil isolé, le blocage du CDN a déclenché le secours GitHub. Avec les accès
+externes de la WebView et du client Rust bloqués par proxy, les trois actualisations ont échoué. La
+réouverture, l’édition de sous-titres français et l’export 1080p ont fonctionné. Dans le projet de
+test, les deux traductions placées aux mêmes coordonnées se superposent.
+
+Sur Xiaomi, l’APK de test a installé les 604 pages QPC V2 et les éditions Hamidullah et Rachid Maach
+dans le stockage privé. La prévisualisation native avec QPC V2 et un déplacement dans la vidéo a
+fonctionné. L’accès à GitHub et à l’API Quran Caption a exigé un réseau disposant d’IPv4 sur cet
+appareil. Aucun export Android ni essai natif macOS pendant cette vérification.

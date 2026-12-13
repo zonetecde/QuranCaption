@@ -45,13 +45,18 @@
 			delete translationPreviews[translation.name];
 		} else {
 			// Add to selection
-			selectedTranslations = [...selectedTranslations, translation];
+			const selection = $state({ ...translation });
+			selectedTranslations = [...selectedTranslations, selection];
 			// Load preview for this translation
-			loadTranslationPreview(translation);
+			loadTranslationPreview(selection);
 		}
 	}
 
-	// Load preview for a specific translation
+	/**
+	 * Prépare les textes et notes de l’édition sélectionnée sans modifier le projet.
+	 * @param {Edition} translation Instantané de la sélection.
+	 * @returns {Promise<void>} Fin de la préparation.
+	 */
 	async function loadTranslationPreview(translation: Edition) {
 		if (translationPreviews[translation.name]) return; // Already loaded
 
@@ -70,10 +75,23 @@
 				source.verses.filter((r) => r.footnotes).map((r) => [r.sura + ':' + r.aya, r.footnotes])
 			);
 			translationPreviews[translation.name] = preview;
-		} catch (_error) {
+		} catch (error) {
+			if (!isCurrent() || !isTranslationSelected(translation)) return;
+			console.error('Translation preview', translation.key, translation.version, error);
 			delete translationPreviews[translation.name];
 			selectedTranslations = selectedTranslations.filter((t) => t.name !== translation.name);
-			if (isCurrent()) toast.error(get(LL).settings.resources.failure());
+			const copy = get(LL).settings;
+			const resource = error instanceof Error && error.message === 'resource_verses';
+			const reason = String(resource ? error.cause : error);
+			const errors = copy.mediaDependencies.error;
+			if (!resource) toast.error(copy.resources.previewFailed());
+			else if (
+				/^(integrity|checksum|size|verses|edition|columns|header|receipt|info)$/.test(reason)
+			)
+				toast.error(errors.verification());
+			else if (/404|unknown/.test(reason)) toast.error(errors.catalogue_changed());
+			else if (/request|https?:|timed? out|network/i.test(reason)) toast.error(errors.network());
+			else toast.error(errors.installation());
 		} finally {
 			isLoadingPreview--;
 		}
@@ -489,11 +507,7 @@
 								<div
 									class="flex items-center gap-3 p-3 bg-gradient-to-r from-bg-secondary to-bg-accent border-b border-color"
 								>
-									{#if translationFlag}
-										<img src={translationFlag} alt={language} class="w-6 h-6 shadow-lg" />
-									{:else}
-										<div class="w-6 h-6 rounded-sm bg-black border border-color shrink-0"></div>
-									{/if}
+									<img src={translationFlag} alt={language} class="w-6 h-5 object-contain" />
 									<div>
 										<h4 class="font-semibold text-primary">{language}</h4>
 										<p class="text-xs text-thirdly">
@@ -807,11 +821,7 @@
 								class="flex items-center gap-3 p-4 bg-gradient-to-r from-bg-secondary to-bg-accent border-b border-color"
 							>
 								<div class="relative">
-									{#if translationFlag}
-										<img src={translationFlag} alt={language} class="w-8 h-8 shadow-lg" />
-									{:else}
-										<div class="w-8 h-8 rounded-sm bg-black border border-color shrink-0"></div>
-									{/if}
+									<img src={translationFlag} alt={language} class="w-8 h-6 object-contain" />
 								</div>
 								<div>
 									<h3 class="font-bold text-lg text-primary">{language}</h3>

@@ -55,18 +55,28 @@
 
 {@render children()}
 
-{#if library.progress.qpc2 !== undefined}
-	<div
-		role="status"
-		class="pointer-events-none fixed bottom-4 end-4 z-[9999] max-w-[85vw] rounded-xl border border-color bg-secondary px-4 py-3 text-sm text-primary shadow-xl"
-	>
-		QPC V2 · {$LL.settings.mediaDependencies.phase.downloading()}
-		{library.progress.qpc2} %
-		<progress
-			class="block h-1 w-full mt-2 accent-accent-primary"
-			max="100"
-			value={library.progress.qpc2}
-			aria-label="QPC V2"
-		></progress>
-	</div>
-{/if}
+<div class="pointer-events-none fixed bottom-4 end-4 z-[9999] max-w-[85vw] space-y-2">
+	{#each Object.entries(library.progress) as [id, percent] (id)}
+		{#if ['qpc1', 'qpc2', 'qpc4', 'riwayat', 'wbw'].includes(id)}
+			{@const name =
+				id === 'riwayat'
+					? $LL.settings.resources.readings()
+					: id === 'wbw'
+						? $LL.settings.resources.wbw()
+						: 'QPC V' + id.slice(-1)}
+			<div
+				role="status"
+				class="rounded-xl border border-color bg-secondary px-4 py-3 text-sm text-primary shadow-xl"
+			>
+				{name} · {$LL.settings.mediaDependencies.phase.downloading()}
+				{percent} %
+				<progress
+					class="block h-1 w-full mt-2 accent-accent-primary"
+					max="100"
+					value={percent}
+					aria-label={name}
+				></progress>
+			</div>
+		{/if}
+	{/each}
+</div>

@@ -6,7 +6,6 @@
 	import { invoke } from '@tauri-apps/api/core';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import { tick } from 'svelte';
-	import RiwayahProvider, { getRiwayahForFontFamily } from '$lib/services/RiwayahProvider';
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -183,20 +182,9 @@
 	/**
 	 * Applique une police puis ferme le panneau flottant.
 	 * @param {string} fontFamily Famille de police sélectionnée.
-	 * @returns {Promise<void>} Police prête.
+	 * @returns {void} La sélection déclenche le chargement dans le contrôle de style.
 	 */
-	async function selectFont(fontFamily: string): Promise<void> {
-		const project = globalState.currentProject;
-		try {
-			const reading = getRiwayahForFontFamily(fontFamily);
-			if (reading) await RiwayahProvider.prefetch(reading);
-			if (fontFamily === 'QPC1' || fontFamily === 'QPC2')
-				await QPCFontProvider.loadLayout(fontFamily === 'QPC1' ? '1' : '2');
-		} catch {
-			toast.error(get(LL).settings.resources.failure());
-			return;
-		}
-		if (project !== globalState.currentProject) return;
+	function selectFont(fontFamily: string): void {
 		onChange(fontFamily);
 		closePanel();
 		triggerButton?.focus();

@@ -55,16 +55,7 @@
 			{#each Object.entries(providers) as [key, label]}
 				{@const catalog = library.catalogs[key as keyof typeof providers]}
 				<div>
-					<bdi>{label}</bdi> · {key === 'enc'
-						? new Set(
-								[
-									...(catalog?.items ?? []),
-									...(library.catalogs.packs?.items.filter((i) => i.language) ?? [])
-								].map((i) => i.id)
-							).size
-						: key === 'packs'
-							? (catalog?.items.filter((i) => !i.language).length ?? 0)
-							: (catalog?.items.length ?? 0)} · {copy.synced()} · {catalog?.synced
+					<bdi>{label}</bdi> · {catalog?.items.length ?? 0} · {copy.synced()} · {catalog?.synced
 						? new Date(catalog.synced).toLocaleString($locale)
 						: '—'}
 					{#if library.failures[key]}<span class="text-red-400" role="alert"

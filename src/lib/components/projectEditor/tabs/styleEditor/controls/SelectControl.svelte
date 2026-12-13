@@ -9,13 +9,20 @@
 		style,
 		value,
 		onChange
-	}: { style: Style; value: StyleControlValue; onChange: (value: string) => void } = $props();
+	}: { style: Style; value: StyleControlValue; onChange: (value: string) => Promise<void> } =
+		$props();
 </script>
 
 <select
 	class="w-full"
 	value={String(value)}
-	onchange={(event) => onChange((event.target as HTMLSelectElement).value)}
+	onchange={async (event) => {
+		const select = event.currentTarget;
+		const choice = select.value;
+		await onChange(choice);
+		// Réafficher la valeur effective si le chargement a échoué ou a été annulé.
+		if (select.value === choice) select.value = String(value);
+	}}
 >
 	{#each style.options || [] as option (`${option}`)}
 		<option value={option}>

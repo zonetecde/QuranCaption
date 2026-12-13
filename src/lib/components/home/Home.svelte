@@ -3,7 +3,7 @@
 	import { isAndroid } from '$lib/platform/capabilities';
 	import { withSelectedFile } from '$lib/platform/files';
 	import { fade } from 'svelte/transition';
-	import { onMount } from 'svelte';
+	import { getAbortSignal, onMount } from 'svelte';
 	import { get } from 'svelte/store';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import { readTextFile } from '@tauri-apps/plugin-fs';
@@ -73,14 +73,13 @@
 	const explorerOpen = $derived(compact ? compactExplorerOpen : isExplorerVisible);
 	let homePreferencesInitialized = $state(false);
 
-	let promise: Promise<void | ProjectDetail[]> | undefined = $state(undefined);
+	let loading = $state(true);
 	type SelectionBreadcrumbItem = {
 		label: string;
 		target?: ExplorerSelection;
 	};
 	type HomeCard =
-		| { kind: 'project'; detail: ProjectDetail }
-		| { kind: 'batch'; detail: BatchDetail };
+		{ kind: 'project'; detail: ProjectDetail } | { kind: 'batch'; detail: BatchDetail };
 
 	/**
 	 * Affiche le popup pour créer un nouveau projet.
@@ -485,11 +484,11 @@
 		};
 	});
 
+	// La vérification réseau ne doit jamais retarder la lecture des projets locaux.
 	onMount(async () => {
+		const signal = getAbortSignal();
 		await VersionService.init();
-
-		// Verifie les mises a jour
-		if (VersionService.latestUpdate?.hasUpdate) {
+		if (!signal.aborted && VersionService.latestUpdate?.hasUpdate) {
 			if (!globalState.settings) return;
 
 			// Vérifie que ça fait pas plus de 24h qu'on a fermé le modal
@@ -500,8 +499,11 @@
 				ModalManager.newUpdateModal(VersionService.latestUpdate);
 			}
 		}
+	});
 
+	onMount(async () => {
 		if (globalState.userProjectsDetails.length > 0) {
+			loading = false;
 			// Retrie juste dans l'ordre de updatetime
 			globalState.userProjectsDetails = globalState.userProjectsDetails.sort(
 				(a, b) => b.updatedAt.getTime() - a.updatedAt.getTime()
@@ -514,26 +516,22 @@
 			).detail;
 			await BatchService.loadUserBatchesDetails();
 		} else {
-			promise = Promise.all([
-				ProjectService.loadUserProjectsDetails(),
-				BatchService.loadUserBatchesDetails()
-			]).then(() => undefined);
+			try {
+				await Promise.all([
+					ProjectService.loadUserProjectsDetails(),
+					BatchService.loadUserBatchesDetails()
+				]);
+			} finally {
+				loading = false;
+			}
+
+			if (!isAndroid && globalState.userProjectsDetails.length === 0) {
+				void MigrationService.hasQCV2Data().then((exists) => {
+					migrationFromV2ModalVisibility = exists && globalState.userProjectsDetails.length === 0;
+				});
+			}
 		}
 
-		if (promise) {
-			promise.then(async () => {
-				// Vérifie si des données de Quran Caption 2 sont présentes
-				if (
-					!isAndroid &&
-					(await MigrationService.hasQCV2Data()) &&
-					globalState.userProjectsDetails.length === 0
-				) {
-					migrationFromV2ModalVisibility = true;
-				}
-			});
-		}
-
-		if (promise) await promise;
 		if (globalState.settings && !globalState.settings.persistentUiState.hasSeenTour)
 			setTimeout(() => TourManager.start(), 600);
 	});
@@ -779,7 +777,7 @@
 					</p>
 				{/if}
 
-				{#await promise}
+				{#if loading && homeCards.length === 0}
 					<div class="mt-6">
 						<ProjectDetailCardSkeleton
 							isListView={(globalState.settings?.persistentUiState.projectCardView ?? 'grid') ===
@@ -787,51 +785,49 @@
 							count={8}
 						/>
 					</div>
-				{:then}
-					{#if homeCards.length === 0}
-						{#if globalState.uiState.searchQuery}
-							<p class="mt-4">
-								{$LL.home.noProjectsMatchSearch({ query: globalState.uiState.searchQuery })}
-							</p>
-						{:else if globalState.uiState.selectedStatuses.length === 0 || !globalState.uiState.showProjects || !globalState.uiState.showBatches}
-							<p class="mt-4">
-								{$LL.home.noProjectsMatchFilter()}
-							</p>
-						{:else if filterStandaloneProjects(globalState.userProjectsDetails).length === 0}
-							<p class="mt-4">
-								{$LL.home.noProjectsYet()}
-							</p>
-						{:else}
-							<p class="mt-4">
-								{$LL.home.noProjectsInFolder()}
-							</p>
-						{/if}
+				{:else if homeCards.length === 0}
+					{#if globalState.uiState.searchQuery}
+						<p class="mt-4">
+							{$LL.home.noProjectsMatchSearch({ query: globalState.uiState.searchQuery })}
+						</p>
+					{:else if globalState.uiState.selectedStatuses.length === 0 || !globalState.uiState.showProjects || !globalState.uiState.showBatches}
+						<p class="mt-4">
+							{$LL.home.noProjectsMatchFilter()}
+						</p>
+					{:else if filterStandaloneProjects(globalState.userProjectsDetails).length === 0}
+						<p class="mt-4">
+							{$LL.home.noProjectsYet()}
+						</p>
 					{:else}
-						<div
-							placeholder="Project cards"
-							class={'mt-4 ' +
-								((globalState.settings?.persistentUiState.projectCardView ?? 'grid') === 'list'
-									? 'grid grid-cols-1 gap-3'
-									: explorerOpen
-										? 'grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4'
-										: 'grid grid-cols-1 sm:grid-cols-2 gap-5 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5')}
-						>
-							{#each paginatedHomeCards as card (`${card.kind}-${card.detail.id}`)}
-								{#if card.kind === 'batch'}
-									<BatchDetailCard batchDetail={card.detail} />
-								{:else}
-									<ProjectDetailCard
-										projectDetail={card.detail}
-										draggable={explorerOpen}
-										isActiveDrag={draggingProjectId === card.detail.id}
-										onProjectDragStart={startProjectDrag}
-										onProjectDragEnd={clearDragState}
-									/>
-								{/if}
-							{/each}
-						</div>
+						<p class="mt-4">
+							{$LL.home.noProjectsInFolder()}
+						</p>
 					{/if}
-				{/await}
+				{:else}
+					<div
+						placeholder="Project cards"
+						class={'mt-4 ' +
+							((globalState.settings?.persistentUiState.projectCardView ?? 'grid') === 'list'
+								? 'grid grid-cols-1 gap-3'
+								: explorerOpen
+									? 'grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4'
+									: 'grid grid-cols-1 sm:grid-cols-2 gap-5 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5')}
+					>
+						{#each paginatedHomeCards as card (`${card.kind}-${card.detail.id}`)}
+							{#if card.kind === 'batch'}
+								<BatchDetailCard batchDetail={card.detail} />
+							{:else}
+								<ProjectDetailCard
+									projectDetail={card.detail}
+									draggable={explorerOpen}
+									isActiveDrag={draggingProjectId === card.detail.id}
+									onProjectDragStart={startProjectDrag}
+									onProjectDragEnd={clearDragState}
+								/>
+							{/if}
+						{/each}
+					</div>
+				{/if}
 			</section>
 		</div>
 	</div>

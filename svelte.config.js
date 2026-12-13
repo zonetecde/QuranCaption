@@ -13,6 +13,8 @@ const config = {
 	},
 
 	kit: {
+		// Vitest ne doit pas réécrire les modules surveillés par la fenêtre Tauri en développement.
+		outDir: process.env.VITEST ? '.svelte-kit/vitest' : '.svelte-kit',
 		// adapter-auto only supports some environments, see https://svelte.dev/docs/kit/adapter-auto for a list.
 		// If your environment is not supported, or you settled on a specific environment, switch out the adapter.
 		// See https://svelte.dev/docs/kit/adapters for more information about adapters.

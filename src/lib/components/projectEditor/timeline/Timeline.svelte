@@ -34,8 +34,9 @@
 	const longestClipEnd = $derived(
 		globalState.currentProject?.content.timeline.getLongestTrackDuration() ?? new Duration(0)
 	);
-	// Conserve deux minutes libres après le dernier clip.
-	const totalDuration = $derived(new Duration(longestClipEnd.ms + 120000));
+	const totalDuration = $derived(
+		globalState.currentProject?.content.timeline.getPlaybackDuration() ?? new Duration(0)
+	);
 
 	$effect(() => {
 		const project = globalState.currentProject;
@@ -265,7 +266,10 @@
 		const state = timelineState();
 		state.cursorPosition = Math.max(
 			1,
-			pixelsToTime(x + timelineTracksDiv.scrollLeft, state.zoom, headerWidth)
+			Math.min(
+				totalDuration.ms,
+				pixelsToTime(x + timelineTracksDiv.scrollLeft, state.zoom, headerWidth)
+			)
 		);
 		state.movePreviewTo = state.cursorPosition;
 		state.wasCursorDragged = dragging;

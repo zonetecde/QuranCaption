@@ -26,8 +26,7 @@
 		}
 	);
 	let durationMs = $derived(
-		() =>
-			nativeDuration ?? globalState.currentProject!.content.timeline.getLongestTrackDuration().ms
+		() => nativeDuration || globalState.currentProject!.content.timeline.getPlaybackDuration().ms
 	);
 	let cursorMs = $derived(() => globalState.getTimelineState.cursorPosition);
 
@@ -43,8 +42,7 @@
 
 	let isPortraitVideo = $derived(() => {
 		const dimensions = globalState.getStyle('global', 'video-dimension')?.value as
-			| { width?: number; height?: number }
-			| undefined;
+			{ width?: number; height?: number } | undefined;
 		return Number(dimensions?.width) < Number(dimensions?.height);
 	});
 

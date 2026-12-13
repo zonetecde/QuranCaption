@@ -108,6 +108,7 @@ export function nativeMedia(project: Project, fps = 30) {
 	return {
 		...rate,
 		duration,
+		playbackDuration: timelineMsToSeconds(content.timeline.getPlaybackDuration().ms),
 		videos: sources(
 			schedule.map(({ clip }) => clip),
 			true

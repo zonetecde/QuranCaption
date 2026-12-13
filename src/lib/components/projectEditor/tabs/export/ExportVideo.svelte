@@ -649,10 +649,11 @@
 		}
 		if (!globalState.getExportState.videoEndTime) {
 			const audioTrack = globalState.getAudioTrack;
-			const endTime = (
-				audioTrack.clips.length ? audioTrack : globalState.getSubtitleTrack
-			).getDuration().ms;
-			if (!endTime) return;
+			const timeline = globalState.currentProject!.content.timeline;
+			const endTime =
+				(audioTrack.clips.length ? audioTrack : globalState.getSubtitleTrack).getDuration().ms ||
+				timeline.getLongestTrackDurationIgnoringLoopedVideo().ms ||
+				1000;
 			ProjectHistoryManager.ignore(() => {
 				globalState.getExportState.videoEndTime = endTime;
 			});
@@ -768,10 +769,12 @@
 					<p class="text-thirdly text-sm mb-4">{$LL.export.selectTimeRange()}</p>
 					<div class="grid grid-cols-1 grid-rows-2 gap-4">
 						<TimeInput
+							boundary="start"
 							label={$LL.export.startTime()}
 							bind:value={globalState.getExportState.videoStartTime}
 						/>
 						<TimeInput
+							boundary="end"
 							label={$LL.export.endTime()}
 							bind:value={globalState.getExportState.videoEndTime}
 						/>

@@ -60,6 +60,23 @@ const baseValues: YouTubeChapterFormatValues = {
 };
 
 describe('Native project rendering', () => {
+	it('provides a seekable timeline without introducing any media into an empty project', () => {
+		const timeline = new Timeline([
+			new AssetTrack(TrackType.Video),
+			new AssetTrack(TrackType.Audio),
+			new SubtitleTrack()
+		]);
+		const project = new Project(new ProjectDetail('Empty', ''), new ProjectContent(timeline));
+
+		expect(timeline.getLongestTrackDuration().ms).toBe(0);
+		expect(nativeMedia(project)).toMatchObject({
+			playbackDuration: 120,
+			videos: [],
+			audios: [],
+			front: null
+		});
+	});
+
 	it.each([false, true])(
 		'honors explicit SRT verse numbers (%s) over local preview styles',
 		async (enabled) => {
@@ -129,6 +146,8 @@ describe('Native project rendering', () => {
 			)
 		);
 		project.projectEditorState.export.customFileName = 'Requested';
+		project.projectEditorState.export.videoStartTime = 9_000;
+		project.projectEditorState.export.videoEndTime = 12_000;
 		project.content.videoStyle.styles.push(
 			new StylesData('global', [
 				new Category({
@@ -171,6 +190,11 @@ describe('Native project rendering', () => {
 			await request;
 			const job = globalState.exportations[0];
 			expect(job.finalFilePath).toBe('test/Requested.mp4');
+			expect(job).toMatchObject({
+				videoStartTime: 9_000,
+				videoEndTime: 12_000,
+				videoLength: 3_000
+			});
 			expect(job.preferences?.videoCodec).toBe('h265');
 			expect(job.sourceProjectId).toBe(project.detail.id);
 			expect(open).toHaveBeenCalledExactlyOnceWith(String(job.exportId));
@@ -285,6 +309,7 @@ describe('Native project rendering', () => {
 				const project = globalState.currentProject;
 				globalState.currentProject = null;
 				const data = nativeMedia(project);
+				expect(data).toMatchObject({ duration: 6, playbackDuration: 126 });
 				expect(data.audios[0]).toMatchObject({ start: 1, end: 6, offset: 0.8, volume: 1.7 });
 				expect(data.front).toMatchObject({ path: 'clip.mp4', repeat: true, end: 6 });
 				expect(nativeSettings(project).values[0]).toEqual([0, 1, 0, 0.33]);
@@ -586,6 +611,7 @@ describe('Background media export inputs', () => {
 	])('exports integer image zoom durations for a %s ms clip', (duration, expectedZoomDuration) => {
 		const previousProject = globalState.currentProject;
 		const imageClip = new AssetClip(0, duration, 11);
+		const originalDuration = imageClip.duration;
 		imageClip.animateImageZoom = true;
 		imageClip.imageZoomEnd = 1.75;
 		globalState.currentProject = {
@@ -610,7 +636,7 @@ describe('Background media export inputs', () => {
 					image_zoom_end: 1.75
 				}
 			]);
-			expect(imageClip.duration).toBe(duration);
+			expect(imageClip.duration).toBe(originalDuration);
 		} finally {
 			globalState.currentProject = previousProject;
 		}

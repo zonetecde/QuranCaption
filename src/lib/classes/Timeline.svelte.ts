@@ -19,6 +19,11 @@ export class Timeline extends SerializableBase {
 		return new Duration(Math.max(0, ...this.tracks.map((track) => track.getDuration().ms)));
 	}
 
+	/** @returns {Duration} Fin de la zone navigable, dont deux minutes libres après le dernier clip. */
+	getPlaybackDuration(): Duration {
+		return new Duration(this.getLongestTrackDuration().ms + 120_000);
+	}
+
 	getLongestTrackDurationIgnoringLoopedVideo(): Duration {
 		return new Duration(
 			Math.max(

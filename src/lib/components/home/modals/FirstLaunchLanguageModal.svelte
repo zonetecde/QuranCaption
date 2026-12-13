@@ -5,7 +5,7 @@
 	import { globalState } from '$lib/runes/main.svelte';
 	import { get } from 'svelte/store';
 
-	let { confirm } = $props<{ confirm: () => void }>();
+	let { confirm }: { confirm: () => void } = $props();
 	let selectedLanguage = $state<Locales>(get(locale));
 
 	const languageOptions: { value: Locales; label: string; flag: string }[] = $derived([

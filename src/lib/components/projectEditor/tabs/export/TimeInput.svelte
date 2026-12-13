@@ -9,10 +9,12 @@
 
 	let {
 		label,
+		boundary,
 		value = $bindable(),
 		placeholder = '00:00:00'
 	}: {
 		label: string;
+		boundary: 'start' | 'end';
 		value: number;
 		placeholder?: string;
 	} = $props();
@@ -31,10 +33,10 @@
 	function applyValue(newValue: number) {
 		ProjectHistoryManager.track('set export time range', () => {
 			// Make sure que start time < end time
-			if (label === 'Start Time' && newValue >= globalState.getExportState.videoEndTime) {
+			if (boundary === 'start' && newValue >= globalState.getExportState.videoEndTime) {
 				value = newValue;
 				globalState.getExportState.videoEndTime = newValue + 1000; // Ensure
-			} else if (label === 'End Time' && newValue <= globalState.getExportState.videoStartTime) {
+			} else if (boundary === 'end' && newValue <= globalState.getExportState.videoStartTime) {
 				value = newValue;
 				globalState.getExportState.videoStartTime = Math.max(0, newValue - 1000); // Ensure at least 1 second duration
 			} else value = newValue;

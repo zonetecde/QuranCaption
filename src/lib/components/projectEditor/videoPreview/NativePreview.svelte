@@ -155,7 +155,7 @@
 		return pending;
 	}
 
-	/** Durée commune des deux sources. @returns {number} Durée en millisecondes. */
+	/** @returns {number} Durée navigable de la timeline en millisecondes. */
 	export function durationMs(): number {
 		return timelineSecondsToMs(status.duration);
 	}

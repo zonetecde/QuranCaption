@@ -83,6 +83,7 @@ pub fn run(
     let mut revision = 0;
     let mut playing = false;
     let mut speed = 1.;
+    let mut playback_duration = 0.;
     loop {
         #[cfg(target_os = "android")]
         if platform::RETIRED.load(std::sync::atomic::Ordering::Acquire) {
@@ -128,7 +129,9 @@ pub fn run(
                         media.videos.len(),
                         media.audios.len()
                     );
-                    p.seek(r.time.unwrap_or(0.).clamp(0., media.duration));
+                    // Les fondus gardent la durée du contenu, même si le curseur peut la dépasser.
+                    playback_duration = media.playback_duration.unwrap_or(media.duration);
+                    p.seek(r.time.unwrap_or(0.).clamp(0., playback_duration));
                     if let Err(e) = media.resolve(true) {
                         playing = false;
                         sources = None;
@@ -137,7 +140,7 @@ pub fn run(
                         st.playing = false;
                         continue;
                     }
-                    status.lock().unwrap().duration = media.duration;
+                    status.lock().unwrap().duration = playback_duration;
                     sources = Some(media);
                     dirty = true;
                 }
@@ -156,7 +159,7 @@ pub fn run(
                 if let Some(media) = &sources {
                     match r.action.as_str() {
                         "seek" => {
-                            p.seek(r.time.unwrap_or(0.).clamp(0., media.duration));
+                            p.seek(r.time.unwrap_or(0.).clamp(0., playback_duration));
                             dirty = true;
                         }
                         "toggle" => {
@@ -164,7 +167,7 @@ pub fn run(
                                 p.base = p.time(media, speed)?;
                                 p.started = None;
                                 p.audio.clear();
-                            } else if p.base >= media.duration - 0.001 {
+                            } else if p.base >= playback_duration - 0.001 {
                                 p.seek(0.)
                             }
                             playing = !playing;
@@ -179,14 +182,15 @@ pub fn run(
             dirty = false;
             continue;
         };
-        let now = p.time(media, speed)?.min(media.duration);
-        if now >= media.duration {
+        let now = p.time(media, speed)?.min(playback_duration);
+        if now >= playback_duration {
             playing = false;
             p.audio.clear();
             p.started = None;
-            p.base = media.duration;
+            p.base = playback_duration;
         }
-        let us = time::from_seconds(now).min(time::from_seconds(media.duration).saturating_sub(1));
+        let us =
+            time::from_seconds(now).min(time::from_seconds(playback_duration).saturating_sub(1));
         let frame = media.rate.frame(us);
         let sample_us = if playing {
             media.rate.time_us(frame)

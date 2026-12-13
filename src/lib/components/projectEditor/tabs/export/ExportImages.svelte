@@ -50,10 +50,15 @@
 		<h3 class="text-lg font-semibold text-primary">{copy.imageExportOption()}</h3>
 		<p class="text-thirdly text-sm">{copy.imageExportDescription()}</p>
 		<TimeInput
+			boundary="start"
 			label={$LL.export.startTime()}
 			bind:value={globalState.getExportState.videoStartTime}
 		/>
-		<TimeInput label={$LL.export.endTime()} bind:value={globalState.getExportState.videoEndTime} />
+		<TimeInput
+			boundary="end"
+			label={$LL.export.endTime()}
+			bind:value={globalState.getExportState.videoEndTime}
+		/>
 		<ExportFolderPicker />
 	</div>
 	<div class="mt-4 flex flex-shrink-0 justify-center border-t border-color pt-4">

@@ -37,6 +37,7 @@ pub struct ProjectMedia {
     pub audios: Vec<Clip>,
     pub(super) front: Option<Clip>,
     pub duration: f64,
+    pub playback_duration: Option<f64>,
     transition: String,
     transition_ms: f64,
     pub fade: Fade,
@@ -300,7 +301,11 @@ impl Layers {
         let previous = active.next().filter(|_| media.transition == "crossfade");
         let choices = [
             previous.or(newest),
-            media.front.as_ref().map(|c| (usize::MAX, c)),
+            media
+                .front
+                .as_ref()
+                .filter(|c| c.active(time))
+                .map(|c| (usize::MAX, c)),
             previous.and(newest),
         ];
         self.mix = [0., 1., 1., 1.];

@@ -67,3 +67,66 @@ export function inputHistory(node: HTMLInputElement, label: string) {
 		}
 	};
 }
+
+/**
+ * Règle un champ numérique au glissement horizontal, avec les mêmes événements que la saisie.
+ * @param {HTMLInputElement} node Champ numérique.
+ * @param {number} speed Variation par pixel.
+ * @returns {{destroy: () => void}} Nettoyage des écouteurs du geste.
+ */
+export function scrubNumber(node: HTMLInputElement, speed: number) {
+	const listeners = new AbortController();
+	let finishDrag: (() => void) | undefined;
+
+	/** @param {PointerEvent} down Appui initial. @returns {void} Suit le geste jusqu'au relâchement. */
+	function start(down: PointerEvent): void {
+		const initial = node.valueAsNumber;
+		if (down.button !== 0 || !down.isPrimary || !Number.isFinite(initial)) return;
+		finishDrag?.();
+		const drag = new AbortController();
+		const options = { signal: drag.signal };
+		let moved = false;
+		const min = node.min === '' ? -Infinity : Number(node.min);
+		const max = node.max === '' ? Infinity : Number(node.max);
+
+		/** @param {PointerEvent} event Déplacement courant. @returns {void} Publie la valeur bornée. */
+		function move(event: PointerEvent): void {
+			if (event.pointerId !== down.pointerId || node.matches(':disabled')) return;
+			const dx = event.clientX - down.clientX;
+			if (!moved && Math.abs(dx) < 4) return;
+			moved = true;
+			event.preventDefault();
+			const value = Math.min(max, Math.max(min, Math.round((initial + dx * speed) * 100) / 100));
+			if (value === node.valueAsNumber) return;
+			node.valueAsNumber = value;
+			node.dispatchEvent(new Event('input', { bubbles: true }));
+		}
+
+		/** @returns {void} Clôt la transaction ouverte via inputHistory. */
+		function finish(): void {
+			drag.abort();
+			finishDrag = undefined;
+			if (moved) node.dispatchEvent(new Event('change', { bubbles: true }));
+		}
+
+		/** @param {PointerEvent} event Relâchement ou annulation. @returns {void} Termine le geste initié. */
+		function stop(event: PointerEvent): void {
+			if (event.pointerId === down.pointerId) finish();
+		}
+
+		finishDrag = finish;
+		window.addEventListener('pointermove', move, options);
+		window.addEventListener('pointerup', stop, options);
+		window.addEventListener('pointercancel', stop, options);
+		window.addEventListener('blur', finish, options);
+	}
+
+	node.addEventListener('pointerdown', start, { signal: listeners.signal });
+	return {
+		/** @returns {void} Nettoie le champ et le geste en cours. */
+		destroy() {
+			finishDrag?.();
+			listeners.abort();
+		}
+	};
+}

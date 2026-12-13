@@ -487,10 +487,17 @@ test('inspects the selected stream, edits local keys and keeps the preview mount
 		project.projectEditorState.timeline.cursorPosition = 300;
 		await tick();
 		const field = container.querySelector<HTMLInputElement>(
-			'[data-property=zoomX] input[type=number]'
+			'[data-property=zoom] input[type=number]'
 		)!;
+		const position = container.querySelector<HTMLElement>('[data-property=position]')!;
+		const fields = position.querySelectorAll<HTMLInputElement>('input[type=number]');
+		expect(fields).toHaveLength(2);
+		expect(fields[0].getBoundingClientRect().top).toBe(fields[1].getBoundingClientRect().top);
+		expect(position.querySelectorAll('.keyframe-toggle')).toHaveLength(1);
+		const rotation = container.querySelector('[data-property=rotation] input[type=range]')!;
+		expect(rotation.getBoundingClientRect().width).toBeGreaterThan(100);
 		const diamond = container.querySelector<HTMLButtonElement>(
-			'[data-property=zoomX] .keyframe-toggle'
+			'[data-property=zoom] .keyframe-toggle'
 		)!;
 		diamond.click();
 		await tick();
@@ -512,7 +519,7 @@ test('inspects the selected stream, edits local keys and keeps the preview mount
 		project.projectEditorState.timeline.cursorPosition = 800;
 		await tick();
 		expect(field.valueAsNumber).toBe(130);
-		const prev = container.querySelector<HTMLButtonElement>('[data-property=zoomX] .keyframe-nav')!;
+		const prev = container.querySelector<HTMLButtonElement>('[data-property=zoom] .keyframe-nav')!;
 		prev.click();
 		await tick();
 		expect(globalState.getTimelineState.movePreviewTo).toBe(300);
@@ -527,24 +534,36 @@ test('inspects the selected stream, edits local keys and keeps the preview mount
 		expect(
 			container.querySelector('aside.inspector')!.getBoundingClientRect().width
 		).toBeGreaterThan(before.width);
-		container.querySelector<HTMLButtonElement>('[data-property=zoomX] .reset')!.click();
+		container.querySelector<HTMLButtonElement>('[data-property=zoom] .reset')!.click();
 		await tick();
 		expect(clip.curves.zoomX).toBeUndefined();
 		expect(clip.curves.zoomY).toBeUndefined();
-		const link = container.querySelector<HTMLButtonElement>('[data-property=zoomX] .mini')!;
+		const link = container.querySelector<HTMLButtonElement>('[data-property=zoom] .mini')!;
 		link.click();
 		await tick();
-		container.querySelector<HTMLButtonElement>('[data-property=zoomY] .keyframe-toggle')!.click();
+		diamond.click();
 		await tick();
-		expect(clip.curves.zoomX).toBeUndefined();
-		link.click();
+		expect(clip.curves.zoomX).toEqual([{ time: 200, value: 100 }]);
+		expect(clip.curves.zoomY).toEqual(clip.curves.zoomX);
+		expect(container.querySelectorAll('[data-property=zoom] .keyframe-toggle')).toHaveLength(1);
+		const pointer = { pointerId: 7, isPrimary: true, pointerType: 'mouse', bubbles: true };
+		field.dispatchEvent(new PointerEvent('pointerdown', { ...pointer, clientX: 100 }));
+		window.dispatchEvent(new PointerEvent('pointermove', { ...pointer, clientX: 130 }));
 		await tick();
-		field.value = '125';
-		field.dispatchEvent(new Event('input', { bubbles: true }));
-		field.dispatchEvent(new Event('change', { bubbles: true }));
+		expect(clip.curves.zoomX).toEqual([{ time: 200, value: 115 }]);
+		window.dispatchEvent(new PointerEvent('pointermove', { ...pointer, clientX: 150 }));
+		window.dispatchEvent(new PointerEvent('pointerup', { ...pointer, clientX: 150 }));
 		await tick();
 		expect(clip.curves.zoomX).toEqual([{ time: 200, value: 125 }]);
-		expect(clip.curves.zoomY).toEqual(clip.curves.zoomX);
+		expect(clip.curves.zoomY).toEqual([{ time: 200, value: 100 }]);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(clip.curves.zoomX).toEqual([{ time: 200, value: 100 }]);
+		expect(ProjectHistoryManager.redo()).toBe(true);
+		expect(clip.curves.zoomX).toEqual([{ time: 200, value: 125 }]);
+		diamond.click();
+		await tick();
+		expect(clip.curves.zoomX).toBeUndefined();
+		expect(clip.curves.zoomY).toBeUndefined();
 		video.locked = true;
 		await tick();
 		expect(field.matches(':disabled')).toBe(true);
@@ -553,7 +572,7 @@ test('inspects the selected stream, edits local keys and keeps the preview mount
 			.click();
 		await tick();
 		expect(container.querySelector('[data-property=balance]')).toBeTruthy();
-		expect(container.querySelector('[data-property=zoomX]')).toBeNull();
+		expect(container.querySelector('[data-property=zoom]')).toBeNull();
 		container.querySelector<HTMLButtonElement>('aside.inspector header button')!.click();
 		await tick();
 		expect(container.querySelector('aside.inspector')).toBeNull();

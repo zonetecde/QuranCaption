@@ -12,7 +12,7 @@
 	import { touchTimeline as copy } from '$lib/i18n/touchTimeline';
 	import { ProjectHistoryManager as history } from '$lib/services/undoRedo/ProjectHistoryManager';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import { inputHistory } from '../../inputHistory';
+	import { inputHistory, scrubNumber } from '../../inputHistory';
 	import { inspector } from '../../timeline/timelineAssetClipboard.svelte';
 	import KeyframeControls from '../styleEditor/KeyframeControls.svelte';
 
@@ -44,7 +44,9 @@
 		echo: 'graphic_eq',
 		reverb: 'surround_sound'
 	} as const;
-	const transform = ['x', 'y', 'zoomX', 'zoomY', 'rotation', 'anchorX', 'anchorY'] as const;
+	const position = ['x', 'y'] as const;
+	const zoom = ['zoomX', 'zoomY'] as const;
+	const transform = [...position, ...zoom, 'rotation', 'anchorX', 'anchorY'] as const;
 	const crop = ['left', 'right', 'top', 'bottom'] as const;
 	const key = ['tolerance', 'softness', 'spill'] as const;
 
@@ -55,71 +57,68 @@
 	}
 
 	/**
-	 * @param {AssetClip} target Plan sélectionné.
-	 * @param {ClipParameter} id Axe manipulé.
-	 * @returns {'zoomX'|'zoomY'|undefined} Axe dont les proportions sont liées au contrôle.
+	 * Modifie une valeur et ajoute les deux clés si la paire est animée.
+	 * @param {ClipParameter} id Propriété modifiée.
+	 * @param {number} value Valeur demandée.
+	 * @param {ClipParameter} [other] Deuxième axe du groupe.
+	 * @returns {void}
 	 */
-	function linkedAxis(target: AssetClip, id: ClipParameter): 'zoomX' | 'zoomY' | undefined {
-		if (!target.adjustments.unlinked) {
-			if (id === 'zoomX') return 'zoomY';
-			if (id === 'zoomY') return 'zoomX';
-		}
+	function edit(id: ClipParameter, value: number, other?: ClipParameter): void {
+		if (!clip || locked || !Number.isFinite(value)) return;
+		const target = clip;
+		const animated = !!(target.curves[id] || (other && target.curves[other]));
+		if (!inside && animated) return;
+		history.track('clip ' + id, () => {
+			if (other) {
+				let paired = clipValue(target, other, time);
+				if ((id === 'zoomX' || id === 'zoomY') && !target.adjustments.unlinked) {
+					const ratio = paired / clipValue(target, id, time);
+					const [, min, max] = clipParameters.zoomX;
+					value = Math.max(min, min / ratio, Math.min(max, max / ratio, value));
+					paired = value * ratio;
+				}
+				setClipValue(
+					target,
+					other,
+					time,
+					paired,
+					animated && !target.curves[other] ? 'toggle' : 'edit'
+				);
+			}
+			setClipValue(target, id, time, value, animated && !target.curves[id] ? 'toggle' : 'edit');
+		});
 	}
 
 	/**
-	 * Conserve le rapport X/Y et limite les deux axes ensemble aux bornes du zoom.
-	 * @param {ClipParameter} id Propriété modifiée.
-	 * @param {number} value Valeur demandée.
-	 * @param {'edit'|'toggle'|'reset'} action Geste de l'inspecteur.
+	 * Ajoute ou retire une image clé commune aux propriétés du contrôle.
+	 * @param {readonly ClipParameter[]} ids Propriétés du contrôle.
+	 * @param {boolean} remove Supprime les clés présentes à cet instant.
 	 * @returns {void}
 	 */
-	function edit(
-		id: ClipParameter,
-		value: number,
-		action: 'edit' | 'toggle' | 'reset' = 'edit'
-	): void {
-		if (!clip || locked || !Number.isFinite(value)) return;
+	function toggleKey(ids: readonly ClipParameter[], remove: boolean): void {
+		if (!clip || locked || !inside) return;
 		const target = clip;
-		const other = linkedAxis(target, id);
-		if (
-			!inside &&
-			(action === 'toggle' ||
-				(action === 'edit' && (target.curves[id] || (other && target.curves[other]))))
-		)
-			return;
-		history.track('clip ' + id, () => {
-			if (other) {
-				const ratio = clipValue(target, other, time) / clipValue(target, id, time);
-				const [, min, max] = clipParameters.zoomX;
-				value = Math.max(min, min / ratio, Math.min(max, max / ratio, value));
-				const active = target.curves[id]?.some((k) => k.time === time) ?? false;
-				const paired = target.curves[other]?.some((k) => k.time === time) ?? false;
-				const animated = action === 'edit' && !!(target.curves[id] || target.curves[other]);
-				if (action !== 'toggle' || active === paired) {
-					setClipValue(
-						target,
-						other,
-						time,
-						value * ratio,
-						animated && !target.curves[other] ? 'toggle' : action
-					);
+		history.track('toggle clip keyframe', () => {
+			for (const id of ids) {
+				if (!remove || target.curves[id]?.some((k) => k.time === time)) {
+					setClipValue(target, id, time, clipValue(target, id, time), 'toggle');
 				}
-				if (animated && !target.curves[id]) action = 'toggle';
 			}
-			setClipValue(target, id, time, value, action);
 		});
 	}
 
 	/**
 	 * Restaure les valeurs et retire les courbes de la seule section visée.
 	 * @param {readonly ClipParameter[]} ids Contrôles de la section.
+	 * @param {boolean} [section] Réinitialise aussi les options de section.
 	 * @returns {void}
 	 */
-	function reset(ids: readonly ClipParameter[]): void {
+	function reset(ids: readonly ClipParameter[], section = false): void {
 		if (!clip || locked) return;
 		const target = clip;
-		history.track('reset clip section', () => {
+		history.track('reset clip settings', () => {
 			for (const id of ids) setClipValue(target, id, time, 0, 'reset');
+			if (!section) return;
 			const p = target.adjustments;
 			if (ids === transform) {
 				delete p.fill;
@@ -168,35 +167,81 @@
 		<span class="material-icons-outlined arrow">chevron_right</span>
 		<span class="material-icons-outlined">{icon}</span>
 		<span class="grow">{label}</span>
-		{@render resetButton($copy.resetSection() + ' · ' + label, () => reset(ids))}
+		{@render resetButton($copy.resetSection() + ' · ' + label, () => reset(ids, true))}
 	</summary>
+{/snippet}
+
+{#snippet numberField(
+	label: string,
+	value: number,
+	min: number,
+	max: number,
+	step: number,
+	unit: string,
+	blocked: boolean,
+	update: (value: number) => void,
+	speed = 0.5,
+	axis = ''
+)}
+	<label class="number" dir="ltr">
+		{#if axis}<span class="axis-label" aria-hidden="true">{axis}</span>{/if}
+		<input
+			type="number"
+			{min}
+			{max}
+			{step}
+			value={Number(value.toFixed(2))}
+			disabled={blocked}
+			aria-label={label}
+			use:inputHistory={label}
+			use:scrubNumber={speed}
+			oninput={(e) => {
+				const n = e.currentTarget.valueAsNumber;
+				if (Number.isFinite(n)) update(Math.min(max, Math.max(min, n)));
+			}}
+			onblur={(e) => (e.currentTarget.value = String(Number(value.toFixed(2))))}
+		/>
+		{unit}
+	</label>
+{/snippet}
+
+{#snippet actions(target: AssetClip, ids: readonly ClipParameter[], label: string)}
+	{@const times = ids.flatMap((id) => (target.curves[id] ?? []).map((k) => k.time))}
+	{@const visible = times.filter((t) => t >= 0 && t < duration).sort((a, b) => a - b)}
+	{@const previous = visible.findLast((t) => t < local)}
+	{@const next = visible.find((t) => t > local)}
+	{@const active = times.includes(local)}
+	<div class="row-actions">
+		<div
+			class="keys"
+			class:animated={!!times.length}
+			title={inside ? undefined : $copy.animationHint()}
+		>
+			<KeyframeControls
+				{active}
+				hasPrevious={previous !== undefined}
+				hasNext={next !== undefined}
+				disabled={locked}
+				toggleDisabled={!inside}
+				onPrevious={() => previous !== undefined && seek(previous)}
+				onNext={() => next !== undefined && seek(next)}
+				onToggle={() => toggleKey(ids, active)}
+			/>
+		</div>
+		{@render resetButton($LL.common.reset() + ' · ' + label, () => reset(ids))}
+	</div>
 {/snippet}
 
 {#snippet property(target: AssetClip, id: ClipParameter, label: string)}
 	{@const [initial, min, max] = clipParameters[id]}
 	{@const value = clipValue(target, id, time)}
-	{@const keys = target.curves[id] ?? []}
-	{@const previous = keys.findLast((k) => k.time >= 0 && k.time < duration && k.time < local)}
-	{@const next = keys.find((k) => k.time >= 0 && k.time < duration && k.time > local)}
-	{@const unit = id === 'rotation' ? '°' : '%'}
-	{@const other = linkedAxis(target, id)}
-	{@const blocked = !inside && !!(keys.length || (other && target.curves[other]))}
-	<div class="property" class:changed={value !== initial || !!keys.length} data-property={id}>
-		<span class="caption" title={label} ondblclick={() => edit(id, initial, 'reset')}>{label}</span>
-		{#if id === 'zoomX'}
-			<button
-				class="mini"
-				type="button"
-				aria-label={$copy.linkZoom()}
-				title={$copy.linkZoom()}
-				aria-pressed={!target.adjustments.unlinked}
-				onclick={() => toggle('unlinked')}
-			>
-				<span class="material-icons-outlined"
-					>{target.adjustments.unlinked ? 'link_off' : 'link'}</span
-				>
-			</button>
-		{/if}
+	{@const blocked = !inside && !!target.curves[id]?.length}
+	<div
+		class="property"
+		class:changed={value !== initial || !!target.curves[id]?.length}
+		data-property={id}
+	>
+		<span class="caption" title={label} ondblclick={() => reset([id])}>{label}</span>
 		<input
 			type="range"
 			{min}
@@ -205,42 +250,66 @@
 			{value}
 			disabled={blocked}
 			aria-label={label}
-			use:inputHistory={'clip ' + id}
+			use:inputHistory={label}
 			oninput={(e) => edit(id, e.currentTarget.valueAsNumber)}
 		/>
-		<label class="number" dir="ltr">
-			<input
-				type="number"
-				{min}
-				{max}
-				step="0.1"
-				value={Number(value.toFixed(2))}
-				disabled={blocked}
-				aria-label={label}
-				use:inputHistory={'clip ' + id}
-				oninput={(e) => edit(id, e.currentTarget.valueAsNumber)}
-				onblur={(e) =>
-					(e.currentTarget.value = String(Number(clipValue(target, id, time).toFixed(2))))}
-			/>
-			{unit}
-		</label>
-		<div
-			class="keys"
-			class:animated={!!keys.length}
-			title={inside ? undefined : $copy.animationHint()}
-		>
-			<KeyframeControls
-				active={keys.some((k) => k.time === local)}
-				hasPrevious={!!previous}
-				hasNext={!!next}
-				disabled={locked}
-				toggleDisabled={!inside}
-				onPrevious={() => previous && seek(previous.time)}
-				onNext={() => next && seek(next.time)}
-				onToggle={() => edit(id, value, 'toggle')}
-			/>
+		{@render numberField(
+			label,
+			value,
+			min,
+			max,
+			0.1,
+			id === 'rotation' ? '°' : '%',
+			blocked,
+			(value) => edit(id, value)
+		)}
+		{@render actions(target, [id], label)}
+	</div>
+{/snippet}
+
+{#snippet pair(target: AssetClip, ids: readonly [ClipParameter, ClipParameter], label: string)}
+	{@const [x, y] = ids}
+	{@const linked = ids === zoom && !target.adjustments.unlinked}
+	{@const blocked = !inside && !!(target.curves[x]?.length || target.curves[y]?.length)}
+	<div
+		class="property pair"
+		class:changed={ids.some(
+			(id) => !!target.curves[id]?.length || clipValue(target, id, time) !== clipParameters[id][0]
+		)}
+		data-property={ids === zoom ? 'zoom' : 'position'}
+	>
+		<span class="caption" title={label} ondblclick={() => reset(ids)}>{label}</span>
+		<div class="axes">
+			{#each ids as id, i}
+				{@const axis = i === 0 ? 'X' : 'Y'}
+				{@const [, min, max] = clipParameters[id]}
+				{@render numberField(
+					label + ' ' + axis,
+					clipValue(target, id, time),
+					min,
+					max,
+					0.1,
+					'%',
+					blocked,
+					(value) => edit(id, value, id === x ? y : x),
+					0.5,
+					axis
+				)}
+			{/each}
 		</div>
-		{@render resetButton($LL.common.reset() + ' · ' + label, () => edit(id, initial, 'reset'))}
+		{#if ids === zoom}
+			<button
+				class="mini"
+				type="button"
+				aria-label={$copy.linkZoom()}
+				title={$copy.linkZoom()}
+				aria-pressed={linked}
+				onclick={() => toggle('unlinked')}
+			>
+				<span class="material-icons-outlined">{linked ? 'link' : 'link_off'}</span>
+			</button>
+		{/if}
+		{@render actions(target, ids, label)}
 	</div>
 {/snippet}
 
@@ -261,23 +330,17 @@
 				use:inputHistory={id}
 				oninput={(e) => (target.adjustments[id] = e.currentTarget.valueAsNumber)}
 			/>
-			<label class="number" dir="ltr">
-				<input
-					type="number"
-					min="0"
-					{max}
-					step="1"
-					{value}
-					aria-label={label}
-					use:inputHistory={id}
-					oninput={(e) => {
-						const n = e.currentTarget.valueAsNumber;
-						if (Number.isFinite(n)) target.adjustments[id] = Math.min(max, Math.max(0, n));
-					}}
-					onblur={(e) => (e.currentTarget.value = String(target.adjustments[id] ?? 0))}
-				/>
-				{$LL.common.ms()}
-			</label>
+			{@render numberField(
+				label,
+				value,
+				0,
+				max,
+				1,
+				$LL.common.ms(),
+				false,
+				(value) => (target.adjustments[id] = Math.round(value)),
+				10
+			)}
 			{@render resetButton($LL.common.reset() + ' · ' + label, () =>
 				history.track('reset fade', () => {
 					delete target.adjustments[id];
@@ -347,10 +410,8 @@
 					{:else}
 						<details open>
 							{@render section('open_with', $copy.transform(), transform)}
-							{@render property(target, 'x', $copy.position() + ' X')}
-							{@render property(target, 'y', $copy.position() + ' Y')}
-							{@render property(target, 'zoomX', style['media-scale']() + ' X')}
-							{@render property(target, 'zoomY', style['media-scale']() + ' Y')}
+							{@render pair(target, position, $copy.position())}
+							{@render pair(target, zoom, style['media-scale']())}
 							{@render property(target, 'rotation', style['media-rotation']())}
 							{@render property(target, 'anchorX', $copy.anchor() + ' X')}
 							{@render property(target, 'anchorY', $copy.anchor() + ' Y')}
@@ -442,22 +503,17 @@
 										use:inputHistory={'image zoom'}
 										oninput={(e) => (target.imageZoomEnd = e.currentTarget.valueAsNumber)}
 									/>
-									<label class="number"
-										><input
-											type="number"
-											min="1"
-											max="3"
-											step="0.1"
-											value={target.imageZoomEnd}
-											aria-label={$LL.editor.imageZoomEnd()}
-											use:inputHistory={'image zoom'}
-											oninput={(e) => {
-												if (e.currentTarget.validity.valid && e.currentTarget.value)
-													target.imageZoomEnd = e.currentTarget.valueAsNumber;
-											}}
-											onblur={(e) => (e.currentTarget.value = String(target.imageZoomEnd))}
-										/>×</label
-									>
+									{@render numberField(
+										$LL.editor.imageZoomEnd(),
+										target.imageZoomEnd,
+										1,
+										3,
+										0.1,
+										'×',
+										false,
+										(value) => (target.imageZoomEnd = value),
+										0.01
+									)}
 									{@render resetButton($LL.common.reset(), () =>
 										history.track('reset image zoom', () => {
 											target.imageZoomEnd = 1.5;
@@ -613,7 +669,7 @@
 		gap: 5px;
 	}
 	.caption {
-		width: 27%;
+		width: 23%;
 		flex-shrink: 0;
 		line-height: 1.15;
 		user-select: none;
@@ -630,13 +686,32 @@
 	.property .reset {
 		margin-inline-start: auto;
 	}
-	.property .mini {
-		min-width: 18px;
-		margin-inline-start: -16px;
+	.row-actions {
+		display: flex;
+		flex: none;
+		align-items: center;
+		margin-inline-start: auto;
+	}
+	.axes {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		flex: 1;
+		min-width: 0;
+		gap: 5px;
+	}
+	.axes .number {
+		width: auto;
+		min-width: 0;
+	}
+	.axis-label {
+		color: var(--text-secondary);
+	}
+	.mini {
+		min-width: 20px;
 	}
 	.number {
 		flex: none;
-		width: 74px;
+		width: 60px;
 		gap: 2px;
 		padding: 0 4px;
 		color: var(--text-secondary);
@@ -662,6 +737,8 @@
 		outline: none;
 		box-shadow: none;
 		text-align: right;
+		cursor: ew-resize;
+		touch-action: pan-y;
 		font-size: 12px;
 		appearance: textfield;
 	}
@@ -676,7 +753,7 @@
 		background: transparent;
 		width: 0;
 		flex: 1;
-		min-width: 30px;
+		min-width: 24px;
 		height: var(--control);
 		cursor: ew-resize;
 	}
@@ -714,24 +791,17 @@
 		flex: 1;
 		cursor: pointer;
 	}
-	.keys {
-		display: flex;
-		justify-content: center;
-		min-width: calc(3 * var(--control));
-	}
 	.keys :global(.keyframe-controls) {
 		background: transparent;
 		border: 0;
 		padding: 0;
-		display: grid;
-		grid-template-columns: repeat(3, var(--control));
-	}
-	.keys :global(.keyframe-toggle) {
-		grid-column: 2;
 	}
 	.keys :global(.keyframe-controls button) {
 		width: var(--control);
 		height: var(--control);
+	}
+	.keys :global(.keyframe-controls .keyframe-nav) {
+		width: calc(var(--control) - 6px);
 	}
 	.effects {
 		display: grid;
@@ -758,9 +828,27 @@
 		summary {
 			min-height: 44px;
 		}
+		@container (width < 420px) {
+			.property:not(.pair) {
+				flex-wrap: wrap;
+			}
+			.property input[type='range'] {
+				order: 1;
+				flex-basis: 100%;
+			}
+			.property:not(.pair) .caption {
+				flex: 1;
+			}
+			.pair .caption {
+				flex: 0 0 100%;
+			}
+			.pair {
+				flex-wrap: wrap;
+			}
+		}
 	}
-	@container (width < 28em) {
-		.property {
+	@container (width < 26em) {
+		.property:not(.pair) {
 			flex-wrap: wrap;
 		}
 		.property input[type='range'] {
@@ -768,12 +856,9 @@
 			flex-basis: 100%;
 			height: 24px;
 		}
-		.caption {
+		.property:not(.pair) .caption {
 			flex: 1;
 			min-width: 44px;
-		}
-		.property .mini {
-			margin: 0;
 		}
 		.effects {
 			grid-template-columns: 1fr;

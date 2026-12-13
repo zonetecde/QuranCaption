@@ -2,14 +2,7 @@ import { getSpeechTrack } from '$lib/editor/speech';
 import { citationPart, textPart } from '$lib/core/speechParts';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
-import {
-	Edition,
-	Project,
-	ProjectContent,
-	ProjectDetail,
-	SilenceClip,
-	Timeline
-} from '$lib/classes';
+import { Edition, Project, ProjectContent, ProjectDetail, Timeline } from '$lib/classes';
 import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
 import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
@@ -145,14 +138,13 @@ test('retries an invalid manual annotation without retaining partial findings or
 	expect((globalState.getSpeechTrack.clips[0] as SpeechClip).text).toBe('He said quoted words');
 });
 
-test('annotates reported speech across subtitles without changing words, silence, translations or timings', async () => {
+test('annotates reported speech across a gap without changing words, translations or timings', async () => {
 	const first = new SpeechClip(1000, 2000, 'Il dit : voici les');
-	const silence = new SilenceClip(2001, 2499);
 	const second = new SpeechClip(2500, 4000, 'paroles citées puis commente.');
 	const firstTranslation = new SpeechTranslation(first.parts, 'reviewed');
 	firstTranslation.textPart(first.parts[0].id).text = 'He says these words.';
 	first.translations = { english: firstTranslation };
-	track.clips = [first, silence, second];
+	track.clips = [first, second];
 	vi.mocked(invoke).mockResolvedValue({ findings: [finding({ from: 4, to: 7 })] });
 	const plan = await detectProjectReferences(
 		project,
@@ -161,6 +153,9 @@ test('annotates reported speech across subtitles without changing words, silence
 		new AbortController().signal,
 		vi.fn()
 	);
+	expect(vi.mocked(invoke).mock.calls[0]?.[1]).toMatchObject({
+		request: { batch: { pauses: [{ afterWord: 5, beforeWord: 6, duration: 0.5 }] } }
+	});
 	expect(first.text).toBe('Il dit : voici les');
 	expect(
 		previewReferenceAnnotations(plan, [0]).map(
@@ -168,7 +163,7 @@ test('annotates reported speech across subtitles without changing words, silence
 		)
 	).toEqual(['voici les', 'paroles citées']);
 	expect(applyReferenceAnnotations(project, plan, [0])).toBe(2);
-	expect(track.clips).toEqual([first, silence, second]);
+	expect(track.clips).toEqual([first, second]);
 	expect([first.startTime, first.endTime, second.startTime, second.endTime]).toEqual([
 		1000, 2000, 2500, 4000
 	]);

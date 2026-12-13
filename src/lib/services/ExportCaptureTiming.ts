@@ -5,7 +5,7 @@ import { getTimedOverlayRanges, type TimedOverlayRange } from './TimedOverlayRan
 
 /**
  * Calcule une capture à la fin de chaque sous-titre intersectant la plage d'images.
- * @param {readonly { startTime: number; endTime: number }[]} clips Sous-titres à exporter, hors silences.
+ * @param {readonly { startTime: number; endTime: number }[]} clips Sous-titres à exporter.
  * @param {number} rangeStart Début inclus de la plage en millisecondes.
  * @param {number} rangeEnd Fin exclue de la plage en millisecondes.
  * @returns {number[]} Instants de capture ordonnés, à la fin de chaque sous-titre moins 1 ms.
@@ -52,7 +52,7 @@ export function getSubtitleImageCaptureTimings(
 export type ExportSubtitleCaptureClip = {
 	startTime: number;
 	endTime: number;
-	kind: 'subtitle' | 'silence' | 'predefined';
+	kind: 'subtitle' | 'predefined';
 	surah?: number;
 	verse?: number;
 	displayVerse?: number | string;
@@ -442,7 +442,7 @@ function isInternalVisualMergeTransition(
 	if (!currentClip.visualMergeMode || currentClip.visualMergeMode !== nextClip.visualMergeMode)
 		return false;
 
-	return nextClip.startTime <= currentClip.endTime + 1;
+	return nextClip.startTime <= currentClip.endTime;
 }
 
 type CalculateCaptureTimingParams = {
@@ -468,7 +468,6 @@ export type ExportCaptureTimingResult = {
 	hiddenArabicTextTimingValues?: Map<number, number>;
 	styleKeyframeTimings: Set<number>;
 	videoClipChangeTimings?: Set<number>;
-	verseNumberSilenceTimings?: Set<number>;
 };
 
 export type ExportFrameCaptureJob = {
@@ -519,31 +518,28 @@ type BuildExportCaptureJobPlanParams = {
 };
 
 /**
- * Repere les transitions contigues qui affichent le meme numero de verset.
- * @param {ExportSubtitleCaptureClip[]} clips Clips de la piste dans leur ordre temporel.
- * @returns {{ boundaries: Set<number>; silences: Set<number> }} Index des fins et silences avec numero.
+ * Repère les frontières contiguës où le numéro de verset reste visible.
+ * @param {ExportSubtitleCaptureClip[]} clips Sous-titres dans l'ordre temporel.
+ * @returns {Set<number>} Index des fins de sous-titres qui gardent le numéro.
  */
-function getVerseNumberContinuity(clips: ExportSubtitleCaptureClip[]) {
+function getVerseNumberContinuity(clips: ExportSubtitleCaptureClip[]): Set<number> {
 	const boundaries = new Set<number>();
-	const silences = new Set<number>();
-	let previous = -1;
-	for (let index = 0; index < clips.length; index++) {
-		const clip = clips[index];
-		if (index > 0 && clip.startTime > clips[index - 1].endTime + 1) previous = -1;
-		if (clip.kind === 'silence') continue;
-		const verse = clip.displayVerse ?? clip.verse;
-		if (clip.kind === 'subtitle' && clip.surah && verse !== undefined && verse !== '') {
-			const left = clips[previous];
-			if (left?.surah === clip.surah && (left.displayVerse ?? left.verse) === verse) {
-				boundaries.add(previous);
-				for (let silence = previous + 1; silence < index; silence++) silences.add(silence);
-			}
-			previous = index;
-		} else {
-			previous = -1;
-		}
+	for (let index = 0; index + 1 < clips.length; index++) {
+		const left = clips[index],
+			right = clips[index + 1];
+		if (left.kind !== 'subtitle' || right.kind !== 'subtitle' || right.startTime > left.endTime)
+			continue;
+		const verse = left.displayVerse ?? left.verse;
+		if (
+			left.surah &&
+			left.surah === right.surah &&
+			verse !== undefined &&
+			verse !== '' &&
+			verse === (right.displayVerse ?? right.verse)
+		)
+			boundaries.add(index);
 	}
-	return { boundaries, silences };
+	return boundaries;
 }
 
 export function calculateCaptureTimingsForRange({
@@ -610,7 +606,7 @@ export function calculateCaptureTimingsForRange({
 		const nextClip = subtitleClips[clipIndex + 1];
 		const endsInsideVisualMerge = isInternalVisualMergeTransition(subtitleClips, clipIndex);
 		const endsInsideFullVisualMerge = endsInsideVisualMerge && clip.visualMergeMode === 'both';
-		const keepsVerseNumberVisibleAtBoundary = verseContinuity?.boundaries.has(clipIndex);
+		const keepsVerseNumberVisibleAtBoundary = verseContinuity?.has(clipIndex);
 		if (endsInsideVisualMerge && !endsInsideFullVisualMerge) {
 			const roundedEndTime = Math.round(endTime);
 			exactCaptureTimings.add(roundedEndTime);
@@ -623,81 +619,66 @@ export function calculateCaptureTimingsForRange({
 			exactCaptureTimingValues.set(roundedEndTime, endTime);
 		}
 
-		if (clip.kind !== 'silence') {
-			const fadeInEnd = Math.min(startTime + fadeDuration, endTime);
-			const fadeOutStart = endTime - fadeDuration;
-			const wbwHighlightTimings = (clip.wbwHighlightTimings ?? []).filter(
-				(timing) => timing >= startTime && timing <= endTime
-			);
-			const wbwHiddenArabicTimings = (clip.wbwHiddenArabicTimings ?? []).filter(
-				(timing) => timing >= startTime && timing <= endTime
-			);
-			const hasWbwHighlightTimings = wbwHighlightTimings.length > 0;
-			const hasStyleKeyframeBetweenFadeCaptures = styleKeyframeTimings.some(
-				(timing) => timing > fadeInEnd && timing <= fadeOutStart
-			);
+		const fadeInEnd = Math.min(startTime + fadeDuration, endTime);
+		const fadeOutStart = endTime - fadeDuration;
+		const wbwHighlightTimings = (clip.wbwHighlightTimings ?? []).filter(
+			(timing) => timing >= startTime && timing <= endTime
+		);
+		const wbwHiddenArabicTimings = (clip.wbwHiddenArabicTimings ?? []).filter(
+			(timing) => timing >= startTime && timing <= endTime
+		);
+		const hasWbwHighlightTimings = wbwHighlightTimings.length > 0;
+		const hasStyleKeyframeBetweenFadeCaptures = styleKeyframeTimings.some(
+			(timing) => timing > fadeInEnd && timing <= fadeOutStart
+		);
 
-			for (const timing of wbwHighlightTimings) {
-				add(timing);
-			}
-			for (const timing of wbwHiddenArabicTimings) {
-				const roundedTiming = Math.round(timing);
-				add(timing);
-				hiddenArabicTextTimings.add(roundedTiming);
-				hiddenArabicTextTimingValues.set(roundedTiming, timing);
-			}
-
-			// Vérifier si on peut optimiser les captures pour ce sous-titre
-			// L'idée : si les custom clips visibles sont identiques entre fadeInEnd et fadeOutStart,
-			// on peut prendre une seule capture et la dupliquer, économisant du temps
-			if (
-				!hasWbwHighlightTimings &&
-				!hasStyleKeyframeBetweenFadeCaptures &&
-				Math.round(fadeOutStart) !== Math.round(endTime) &&
-				fadeOutStart > startTime &&
-				fadeInEnd !== fadeOutStart
-			) {
-				// Compare l'état des overlays temporels aux deux bornes utiles du sous-titre.
-				const timedOverlayStateAtFadeInEnd = getTimedOverlayStateAt(fadeInEnd, timedOverlayClips);
-				const timedOverlayStateAtFadeOutStart = getTimedOverlayStateAt(
-					fadeOutStart,
-					timedOverlayClips
-				);
-
-				// Si l'état est identique, une seule capture suffit.
-				if (timedOverlayStateAtFadeInEnd === timedOverlayStateAtFadeOutStart) {
-					add(fadeInEnd);
-					// Ajoute la relation de duplication (target -> source).
-					duplicableTimings.set(Math.round(fadeOutStart), Math.round(fadeInEnd));
-				} else {
-					// États différents, il faut capturer les deux timings.
-					add(fadeInEnd);
-					add(fadeOutStart);
-				}
-			} else {
-				add(fadeInEnd);
-				if (fadeOutStart > startTime) add(fadeOutStart);
-			}
-
-			if (!endsInsideFullVisualMerge) add(endTime);
-		} else if (verseContinuity?.silences.has(clipIndex)) {
-			add(startTime);
-			add(endTime);
-		} else {
-			// Clip de silence: pas de bornes fade-in/fade-out à ajouter.
-			const surah = getCurrentSurah(clip.startTime);
-			registerBlankTiming(endTime, surah);
+		for (const timing of wbwHighlightTimings) {
+			add(timing);
+		}
+		for (const timing of wbwHiddenArabicTimings) {
+			const roundedTiming = Math.round(timing);
+			add(timing);
+			hiddenArabicTextTimings.add(roundedTiming);
+			hiddenArabicTextTimingValues.set(roundedTiming, timing);
 		}
 
-		const endsIntoNextVisibleClip =
-			nextClip && nextClip.kind !== 'silence' && nextClip.startTime <= endTime + 1;
-		const startsAtNextVisibleClipBoundary =
-			nextClip &&
-			nextClip.kind !== 'silence' &&
-			nextClip.startTime >= endTime &&
-			nextClip.startTime <= endTime + 1;
+		// Vérifier si on peut optimiser les captures pour ce sous-titre
+		// L'idée : si les custom clips visibles sont identiques entre fadeInEnd et fadeOutStart,
+		// on peut prendre une seule capture et la dupliquer, économisant du temps
+		if (
+			!hasWbwHighlightTimings &&
+			!hasStyleKeyframeBetweenFadeCaptures &&
+			Math.round(fadeOutStart) !== Math.round(endTime) &&
+			fadeOutStart > startTime &&
+			fadeInEnd !== fadeOutStart
+		) {
+			// Compare l'état des overlays temporels aux deux bornes utiles du sous-titre.
+			const timedOverlayStateAtFadeInEnd = getTimedOverlayStateAt(fadeInEnd, timedOverlayClips);
+			const timedOverlayStateAtFadeOutStart = getTimedOverlayStateAt(
+				fadeOutStart,
+				timedOverlayClips
+			);
+
+			// Si l'état est identique, une seule capture suffit.
+			if (timedOverlayStateAtFadeInEnd === timedOverlayStateAtFadeOutStart) {
+				add(fadeInEnd);
+				// Ajoute la relation de duplication (target -> source).
+				duplicableTimings.set(Math.round(fadeOutStart), Math.round(fadeInEnd));
+			} else {
+				// États différents, il faut capturer les deux timings.
+				add(fadeInEnd);
+				add(fadeOutStart);
+			}
+		} else {
+			add(fadeInEnd);
+			if (fadeOutStart > startTime) add(fadeOutStart);
+		}
+
+		if (!endsInsideFullVisualMerge) add(endTime);
+
+		const endsIntoNextVisibleClip = nextClip && nextClip.startTime <= endTime;
+		const startsAtNextVisibleClipBoundary = nextClip?.startTime === endTime;
 		const shouldRegisterEndingBlank =
-			clip.kind !== 'silence' &&
 			!endsInsideVisualMerge &&
 			!keepsVerseNumberVisibleAtBoundary &&
 			(!endsIntoNextVisibleClip || (fadeDuration > 0 && startsAtNextVisibleClipBoundary));
@@ -754,25 +735,8 @@ export function calculateCaptureTimingsForRange({
 		.filter((t) => t >= rangeStart && t <= rangeEnd)
 		.sort((a, b) => a - b);
 
-	const verseNumberSilenceTimings = new Set<number>();
-	if (verseContinuity) {
-		const silences = Array.from(verseContinuity.silences, (index) => subtitleClips[index]);
-		let index = 0;
-		for (const timing of uniqueSorted) {
-			while (silences[index] && Math.round(silences[index].endTime) < timing) index++;
-			const silence = silences[index];
-			if (!silence || Math.round(silence.startTime) > timing) continue;
-			verseNumberSilenceTimings.add(timing);
-			exactCaptureTimingValues.set(
-				timing,
-				Math.max(silence.startTime, Math.min(timing, silence.endTime))
-			);
-		}
-	}
-
 	return {
 		uniqueSorted,
-		verseNumberSilenceTimings,
 		imgWithNothingShown,
 		blankImgs,
 		duplicableTimings,
@@ -849,8 +813,7 @@ export function buildExportCaptureJobPlan({
 		imageIndexesByTiming.set(timing, imageIndex);
 		const blankTimingInfo = hasTiming(timings.blankImgs, timing);
 		const isVideoClipChange = timings.videoClipChangeTimings?.has(timing) ?? false;
-		const keepsVerseNumber = timings.verseNumberSilenceTimings?.has(timing);
-		const isBlankImage = !keepsVerseNumber && !isVideoClipChange && isBlankCaptureTiming(timing);
+		const isBlankImage = !isVideoClipChange && isBlankCaptureTiming(timing);
 
 		if (isBlankImage) {
 			blankImageIndexes.add(imageIndex);
@@ -894,9 +857,7 @@ export function buildExportCaptureJobPlan({
 				fileName: `${imageIndex}`,
 				isBlankImage,
 				reusableBlankFileName:
-					isBlankImage || isVideoClipChange || keepsVerseNumber
-						? null
-						: getReusableBlankFileName(timing),
+					isBlankImage || isVideoClipChange ? null : getReusableBlankFileName(timing),
 				hideArabicText: false
 			};
 			captureJobs.push(job);

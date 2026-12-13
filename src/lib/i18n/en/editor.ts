@@ -194,7 +194,6 @@ const editor = {
 	cursorMustBeInsideSubtitle: 'The cursor must be strictly inside the subtitle to split it.',
 	clipsTooShort: 'Resulting clips would be too short (min 100ms).',
 	endTimeMustBeGreater: 'End time must be greater than start time.',
-	cannotAddSilenceTooShort: 'Cannot add silence: resulting clip duration would be less than 100ms.',
 	cannotShiftInvalidTiming: 'Cannot shift: invalid subtitle timing value.',
 	cannotShiftBeforeZero: 'Cannot shift: one or more subtitles would start before 0ms.',
 	clipAdditionError: 'Clip Addition Error',
@@ -468,7 +467,6 @@ const editor = {
 		'Another solution to prevent subtitle overlap is to use the styles',
 	antiCollisionNoticeHelpAnd: 'and',
 	antiCollisionNoticeHelpTargets: 'for both Arabic and translations.',
-	silentSegment: 'Silent segment',
 	wordStyleColor: 'Word style color',
 	uploadProgress: 'Upload progress',
 	estimatedProgress: 'Estimated progress',
@@ -603,9 +601,6 @@ const editor = {
 		'Stores per-word timings so you can split and edit subtitles more precisely later.',
 	wbwTimestampsOnlyMuaalem:
 		'Word-by-word timestamps are only supported with the Muaalem v3.2 model.',
-	fillGapsWithSilence: 'Fill gaps with silence clips',
-	extendSubtitleBeforeSilence: 'Extend subtitle before silence by',
-	extendBeforeSilenceHint: 'This extends the segment right before a silence block by {ms} ms.',
 	adjustSegmentation: 'Adjust segmentation',
 	adjustSegmentationDesc: 'Use a preset first, then fine-tune if needed.',
 	chooseModelAndPerformance: 'Choose model and performance',
@@ -617,8 +612,6 @@ const editor = {
 	endLater: 'End later',
 	timelineBehavior: 'Timeline',
 	timelineBehaviorDesc: 'Choose how aligned results are added to the timeline.',
-	keepSilentGaps: 'Keep silent gaps',
-	keepSubtitlesVisible: 'Keep subtitles visible between segments',
 	extendIntoSilence: 'Extend the previous subtitle into silence by',
 	modelLabel: 'Model',
 	deviceLabel: 'Device',
@@ -776,7 +769,6 @@ const editor = {
 	toggleAlwaysShow: 'Toggle "Always Show" style',
 	editStyleContext: 'Edit style',
 	editSubtitleContext: 'Edit subtitle',
-	addSilenceLeft: 'Add silence (on the left)',
 	splitSubtitleContext: 'Split subtitle',
 	removeSubtitleContext: 'Remove subtitle',
 	bookmarkContext: 'Bookmark',
@@ -857,7 +849,6 @@ const editor = {
 	waqfDescription:
 		'Segments without a waqf mark stay as-is, even if they exceed word/duration limits.',
 	split: 'Split',
-	silenceLabel: 'SILENCE',
 	predefinedLabel: 'PRE-DEFINED',
 	wbwTimestampsMissing: '{count} subtitle(s) are missing word-by-word timestamps.',
 	computeTimestamps: 'Compute timestamps',
@@ -1650,7 +1641,7 @@ const editor = {
 		notice:
 			'AI evaluates context, may reject local Quran matches and may discover new ones. Ordinary religious expressions are not automatically treated as Quran quotations. Detecting reported speech does not authenticate its attribution.',
 		preserved:
-			'Timing, silence clips and existing annotations are preserved. Check the translation of any text split by a new annotation.',
+			'Subtitle timing, gaps and existing annotations are preserved. Check the translation of any text split by a new annotation.',
 		skipped: 'Parts with custom inline styles or word mappings are protected.',
 		keyRequired: 'Add an API key in Text AI settings to detect quotations.',
 		chooseCategory: 'Select at least one quotation category.',
@@ -1697,7 +1688,7 @@ const editor = {
 		rearranging: 'Rearranging subtitles by meaning',
 		rearrangeComplete: 'Subtitles rearranged. You can undo this change.',
 		rearrangeSkipped:
-			'Some clips were kept unchanged because their word timings are missing or inconsistent, or they contain custom styling, images or visual merges.',
+			'Some clips were kept unchanged because word timings are missing or inconsistent, or because they contain custom styling or visual merges.',
 		rearrangeNoTimings: 'No editable subtitles with reliable word timestamps were found.',
 		rearrangeSourceChanged:
 			'The subtitles or project changed during processing. No rearrangement was applied.',
@@ -1705,9 +1696,9 @@ const editor = {
 		rearrangeProviderError:
 			'The text AI request failed. Check your API key, endpoint, model and account quota.',
 		rearrangeNotice:
-			'Silence clips are preserved. Measured pauses of one second or more are mandatory breaks. Review translations after rearranging subtitles.',
+			'Empty intervals are preserved. Measured pauses of one second or more are mandatory breaks. Review translations after rearranging subtitles.',
 		rearrangeTimingNotice:
-			'Older projects may lack the original word endings. Their existing silence clips are preserved, but additional pauses cannot be recovered without retranscribing.',
+			'Older projects may lack the original word endings. Existing gaps are preserved. Recovering other pauses requires a new transcription.',
 		rearrangeKeyRequired: 'Add an API key in Text AI Settings to enable subtitle rearrangement.',
 		additionalPreferences: 'Additional preferences',
 		additionalPreferencesHint: 'For example: keep poetic lines together or prefer short sentences.',

@@ -19,11 +19,11 @@
 	type Props = {
 		value: SpeechPart[];
 		isEditing: boolean;
-		isSilence?: boolean;
+		creatingInGap?: boolean;
 		onCancelEditing: () => void;
 		onSubmit: (keepEditing?: boolean) => void | Promise<void>;
 		onEditTimestamps?: () => void | Promise<void>;
-		onConvertToSilence?: () => void;
+		onRemove?: () => void;
 	};
 
 	const INSERT_BUTTON_CLASS =
@@ -34,11 +34,11 @@
 	let {
 		value = $bindable(),
 		isEditing,
-		isSilence = false,
+		creatingInGap = false,
 		onCancelEditing,
 		onSubmit,
 		onEditTimestamps,
-		onConvertToSilence
+		onRemove
 	}: Props = $props();
 
 	let transcriptFontSize = $state(globalState.settings?.persistentUiState.transcriptFontSize ?? 16);
@@ -230,7 +230,7 @@
 			{#if isEditing}
 				<div class="ms-1 flex items-center gap-2 text-xs font-semibold text-accent-primary">
 					<span class="material-icons text-sm">edit</span>
-					{isSilence ? $LL.editor.silenceLabel() : $LL.editor.editingTranscript()}
+					{creatingInGap ? copy.addTranscript() : copy.editingTranscript()}
 					<button
 						type="button"
 						class="cursor-pointer rounded-md border border-color bg-secondary px-2 py-1 text-xs font-semibold text-secondary transition hover:bg-accent hover:text-primary"
@@ -244,17 +244,17 @@
 		</div>
 
 		<div class="flex flex-wrap items-center justify-end gap-2">
-			{#if isEditing && onConvertToSilence}
+			{#if isEditing && onRemove}
 				<button
 					type="button"
 					class={`${INSERT_BUTTON_CLASS} border-color bg-secondary hover:bg-accent`}
-					onclick={onConvertToSilence}
+					onclick={onRemove}
 					onkeydown={(event) => {
 						if (event.key === 'Enter') event.stopPropagation();
 					}}
 				>
-					<span class="material-icons-outlined text-sm">space_bar</span>
-					{$LL.editor.silenceLabel()}
+					<span class="material-icons-outlined text-sm">delete_outline</span>
+					{copy.removeSubtitleContext()}
 				</button>
 			{/if}
 			<button
@@ -347,13 +347,13 @@
 			/>
 		{/if}
 	</div>
-	{#if display.touchControls || display.compact || (isEditing && isSilence)}
+	{#if display.touchControls || display.compact || (isEditing && creatingInGap)}
 		<button
 			type="button"
 			class={`${INSERT_BUTTON_CLASS} self-end border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20`}
 			onclick={() => void onSubmit()}
 		>
-			{isEditing ? $LL.editor.confirmEditing() : $LL.common.apply()}
+			{isEditing && !creatingInGap ? copy.confirmEditing() : $LL.common.apply()}
 		</button>
 	{/if}
 </div>

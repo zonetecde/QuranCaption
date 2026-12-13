@@ -9,7 +9,7 @@ export type SubtitleNavigationDirection = 'previous' | 'next';
 function getSubtitlePreviewStart(clip: TimedSubtitle | PredefinedSubtitleClip): number {
 	const fadeDuration = globalState.getStyle('global', 'fade-duration').value as number;
 	const targetTime = clip.startTime + fadeDuration;
-	return Math.min(clip.endTime, Math.max(1, targetTime));
+	return targetTime < clip.endTime ? targetTime : (clip.startTime + clip.endTime) / 2;
 }
 
 /**

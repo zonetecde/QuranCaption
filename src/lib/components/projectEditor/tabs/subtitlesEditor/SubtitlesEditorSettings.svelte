@@ -3,7 +3,7 @@
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import { SUBTITLE_PLAYBACK_SPEEDS } from '$lib/constants/projectEditor';
 	import { applySubtitlePreset } from '$lib/services/SubtitleActions';
-	import { AssetClip, PredefinedSubtitleClip, SilenceClip, SubtitleClip } from '$lib/classes';
+	import { AssetClip, PredefinedSubtitleClip, SubtitleClip } from '$lib/classes';
 	import { canonicalizePredefinedSubtitleType } from '$lib/classes/Clip.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { globalState } from '$lib/runes/main.svelte';
@@ -30,7 +30,6 @@
 	);
 
 	type SpecialPreset =
-		| 'Silence'
 		| 'Basmala'
 		| "Isti'adha"
 		| 'Amin'
@@ -41,7 +40,6 @@
 
 	function isSpecialPreset(value: string): value is SpecialPreset {
 		return (
-			value === 'Silence' ||
 			value === 'Basmala' ||
 			value === "Isti'adha" ||
 			value === 'Amin' ||
@@ -54,20 +52,14 @@
 
 	function isEditableSubtitle(
 		clip: { type?: string } | null
-	): clip is SubtitleClip | PredefinedSubtitleClip | SilenceClip {
-		return (
-			!!clip &&
-			(clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle' || clip.type === 'Silence')
-		);
+	): clip is SubtitleClip | PredefinedSubtitleClip {
+		return clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip;
 	}
 
 	$effect(() => {
 		const editSubtitle = globalState.getSubtitlesEditorState.editSubtitle;
 		if (editSubtitle) {
 			switch (editSubtitle.type) {
-				case 'Silence':
-					presetChoice = 'Silence';
-					break;
 				case 'Pre-defined Subtitle': {
 					const predefinedSubtitle = editSubtitle as PredefinedSubtitleClip;
 					const normalizedType = canonicalizePredefinedSubtitleType(
@@ -114,8 +106,7 @@
 		const key = event.key.toLowerCase();
 		let newPreset: string | null = null;
 
-		if (key === 's') newPreset = 'Silence';
-		else if (key === 'b') newPreset = 'Basmala';
+		if (key === 'b') newPreset = 'Basmala';
 		else if (key === 'i') newPreset = "Isti'adha";
 
 		if (!newPreset) return;
@@ -310,7 +301,7 @@
 				<!-- Presets -->
 				<div class="max-h-[39vh] xl:max-h-none overflow-y-auto pe-1 pt-1">
 					<div class="grid grid-cols-2 gap-3">
-						{#each [{ label: "Qur'an", shortcut: $LL.editor.selectWordsEnter(), icon: 'menu_book', gradient: 'from-amber-600 to-amber-700' }, { label: 'Silence', shortcut: 's', icon: 'volume_off', gradient: 'from-zinc-600 to-zinc-700' }, { label: "Isti'adha", shortcut: 'i', icon: 'self_improvement', gradient: 'from-emerald-600 to-emerald-700' }, { label: 'Basmala', shortcut: 'b', icon: 'spa', gradient: 'from-indigo-600 to-indigo-700' }, { label: 'Amin', shortcut: $LL.common.none(), icon: 'front_hand', gradient: 'from-blue-600 to-blue-700' }, { label: 'Takbir', shortcut: $LL.common.none(), icon: 'campaign', gradient: 'from-violet-600 to-violet-700' }, { label: 'Tahmeed', shortcut: $LL.common.none(), icon: 'record_voice_over', gradient: 'from-rose-600 to-rose-700' }, { label: 'Tasleem', shortcut: $LL.common.none(), icon: 'waving_hand', gradient: 'from-teal-600 to-teal-700' }, { label: 'Sadaqa', shortcut: $LL.common.none(), icon: 'verified', gradient: 'from-orange-600 to-orange-700' }] as preset (preset.label)}
+						{#each [{ label: "Qur'an", shortcut: $LL.editor.selectWordsEnter(), icon: 'menu_book', gradient: 'from-amber-600 to-amber-700' }, { label: "Isti'adha", shortcut: 'i', icon: 'self_improvement', gradient: 'from-emerald-600 to-emerald-700' }, { label: 'Basmala', shortcut: 'b', icon: 'spa', gradient: 'from-indigo-600 to-indigo-700' }, { label: 'Amin', shortcut: $LL.common.none(), icon: 'front_hand', gradient: 'from-blue-600 to-blue-700' }, { label: 'Takbir', shortcut: $LL.common.none(), icon: 'campaign', gradient: 'from-violet-600 to-violet-700' }, { label: 'Tahmeed', shortcut: $LL.common.none(), icon: 'record_voice_over', gradient: 'from-rose-600 to-rose-700' }, { label: 'Tasleem', shortcut: $LL.common.none(), icon: 'waving_hand', gradient: 'from-teal-600 to-teal-700' }, { label: 'Sadaqa', shortcut: $LL.common.none(), icon: 'verified', gradient: 'from-orange-600 to-orange-700' }] as preset (preset.label)}
 							<button
 								class="group relative overflow-hidden rounded-lg border transition-all duration-300 focus:outline-none cursor-pointer {presetChoice ===
 								preset.label

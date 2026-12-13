@@ -1,6 +1,5 @@
 import type { VerseRange } from '$lib/classes/VerseRange.svelte';
 
-export const SMALL_GAP_MS = 200;
 /** Seuil (ms) de déplacement de bord en dessous duquel un drag-resize ne déclenche pas de re-MFA. */
 export const AUTO_REALIGN_DRAG_THRESHOLD_MS = 200;
 /** Délai (ms) après relâchement de la souris avant de lancer le re-MFA automatique (debounce). */
@@ -151,12 +150,6 @@ export type AutoSegmentationOptions = {
 	hfToken?: string;
 	includeWbwTimestamps?: boolean;
 	subtitleApplicationMode?: SubtitleApplicationMode;
-	/** Si true, insère des SilenceClip dans les gaps. Sinon, étend la fin du sous-titre précédent. */
-	fillBySilence?: boolean;
-	/** Si true, étend les sous-titres avant les clips de silence. */
-	extendBeforeSilence?: boolean;
-	/** Millisecondes supplémentaires ajoutées avant un silence quand extendBeforeSilence est actif. */
-	extendBeforeSilenceMs?: number;
 	/** Appelé une fois après la confirmation de l'écrasement. */
 	onRunConfirmed?: (() => void | Promise<void>) | null;
 };
@@ -239,9 +232,6 @@ export type SegmentationClipTemplate =
 
 export type ApplySegmentationResponseParams = {
 	response: SegmentationResponse;
-	fillBySilence: boolean;
-	extendBeforeSilence: boolean;
-	extendBeforeSilenceMs: number;
 	cloudGpuFallbackToCpu: boolean;
 	requestedMode: SegmentationMode;
 	effectiveMode: SegmentationMode;

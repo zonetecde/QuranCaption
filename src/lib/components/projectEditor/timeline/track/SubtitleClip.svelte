@@ -7,7 +7,7 @@
 	import { isTimedSubtitle, SpeechClip } from '$lib/classes/SpeechClip.svelte';
 	import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
 
-	import { addSubtitlePreset, removeSubtitles, splitSubtitle } from '$lib/services/SubtitleActions';
+	import { removeSubtitles, splitSubtitle } from '$lib/services/SubtitleActions';
 	import { createTimelineDrag, timelineTools } from '../timelineDrag';
 	const drag = createTimelineDrag();
 	const tools = timelineTools();
@@ -260,7 +260,7 @@
 				isResizing = false;
 				void transfer?.(null);
 				if (track instanceof SpeechTrack) return;
-				if (clip.type !== 'Silence' && !(clip instanceof SubtitleClip)) {
+				if (!(clip instanceof SubtitleClip)) {
 					clip.markAsManualEdit();
 					return;
 				}
@@ -274,10 +274,6 @@
 				);
 			}
 		});
-	}
-
-	function addSilence(): void {
-		addSubtitlePreset('Silence', clip.id);
 	}
 
 	function removeSubtitle(): void {
@@ -495,7 +491,6 @@
 	class:touch-none={isTimelineClipSelected(track, clip.id)}
 	data-timeline-menu
 	data-resizing-without-shift={isResizing}
-	class:timeline-silence={clip.type === 'Silence'}
 	class:predefined-continuity={clip instanceof PredefinedSubtitleClip &&
 		!isSelected() &&
 		!fullReviewClass}
@@ -533,99 +528,92 @@
 	{#if clip.audioClipId != null}<span
 			class="absolute top-0 left-2 material-icons-outlined text-xs! pointer-events-none">link</span
 		>{/if}
-	{#if clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle'}
-		{#if !isResizing}
-			{#if realignStatus === 'computing'}
-				<div class="absolute inset-0 z-6 pointer-events-none overflow-hidden">
-					<div class="wbw-bar-spinner">
-						<div
-							class="h-3 w-3 rounded-full border-2 border-white/70 border-t-transparent animate-spin"
-						></div>
-					</div>
+	{#if !isResizing}
+		{#if realignStatus === 'computing'}
+			<div class="absolute inset-0 z-6 pointer-events-none overflow-hidden">
+				<div class="wbw-bar-spinner">
+					<div
+						class="h-3 w-3 rounded-full border-2 border-white/70 border-t-transparent animate-spin"
+					></div>
 				</div>
-			{:else if wordBoundaryMarkers().length > 0}
-				<div class="absolute inset-0 z-6 pointer-events-none overflow-hidden wbw-markers-fade">
-					{#each wordBoundaryMarkers() as marker (marker.key)}
-						<div
-							class="wbw-word-marker"
-							style={`left: ${marker.leftPercent}%; width: ${marker.widthPercent}%;`}
-							title={marker.label}
+			</div>
+		{:else if wordBoundaryMarkers().length > 0}
+			<div class="absolute inset-0 z-6 pointer-events-none overflow-hidden wbw-markers-fade">
+				{#each wordBoundaryMarkers() as marker (marker.key)}
+					<div
+						class="wbw-word-marker"
+						style={`left: ${marker.leftPercent}%; width: ${marker.widthPercent}%;`}
+						title={marker.label}
+					>
+						<span class="arabic">{marker.label}</span>
+					</div>
+				{/each}
+			</div>
+		{/if}
+	{/if}
+
+	<div class="absolute top-0.5 left-0.5 z-20 flex items-center gap-1">
+		{#if (visualMergeGroup && isFirstClipInVisualMergeGroup() && hasVisualMergeOverrides()) || (!visualMergeGroup && hasOverrides())}
+			<span
+				class="material-icons-outlined text-[10px] opacity-80"
+				title={$LL.editor.subtitleIndividualStyles()}
+			>
+				auto_fix_high
+			</span>
+		{/if}
+
+		{#if visualMergeGroup && isFirstClipInVisualMergeGroup()}
+			<span
+				class="material-icons-outlined text-[13px] opacity-90 text-emerald-100"
+				title={visualMergeLabel()}
+			>
+				link
+			</span>
+		{/if}
+	</div>
+
+	<div class="absolute inset-0 z-5 flex px-2 py-2">
+		<div class="w-full h-full flex flex-col justify-center items-center gap-1">
+			<p
+				class:timeline-speech={clip instanceof SpeechClip}
+				class="arabic truncate leading-tight text-center min-h-5 max-w-full overflow-hidden mt-1"
+				class:text-[var(--text-primary)]={!isSelected()}
+				class:text-[var(--text-on-selection)]={isSelected()}
+				dir={clip instanceof SpeechClip ? 'auto' : 'rtl'}
+			>
+				{#if resolvedReferences}{@render transcriptParts(
+						resolvedReferences,
+						true
+					)}{:else}{clip.text}{/if}
+			</p>
+
+			{#if Object.keys(clip.translations).length > 0}
+				<div class="w-full flex flex-col items-center gap-0.5 -mt-1">
+					{#each Object.entries(clip.translations) as [lang, translation] (lang)}
+						{@const parts =
+							clip instanceof SpeechClip && translation instanceof SpeechTranslation
+								? translatedParts(globalState.getProjectTranslation, clip, lang, translation)
+								: null}
+						<p
+							dir="auto"
+							class="text-[11px] sm:text-[12px] truncate w-full font-medium mx-auto my-auto text-center italic"
+							class:text-[var(--text-secondary)]={!isSelected()}
+							class:text-[var(--text-on-selection)]={isSelected()}
+							title={parts
+								? parts.map((part) => part.text).join('')
+								: 'text' in translation
+									? translation.text
+									: ''}
 						>
-							<span class="arabic">{marker.label}</span>
-						</div>
+							{#if parts}{@render transcriptParts(
+									parts
+								)}{:else if 'text' in translation}{translation.text}{/if}
+						</p>
 					{/each}
 				</div>
 			{/if}
-		{/if}
-
-		<div class="absolute top-0.5 left-0.5 z-20 flex items-center gap-1">
-			{#if (visualMergeGroup && isFirstClipInVisualMergeGroup() && hasVisualMergeOverrides()) || (!visualMergeGroup && hasOverrides())}
-				<span
-					class="material-icons-outlined text-[10px] opacity-80"
-					title={$LL.editor.subtitleIndividualStyles()}
-				>
-					auto_fix_high
-				</span>
-			{/if}
-
-			{#if visualMergeGroup && isFirstClipInVisualMergeGroup()}
-				<span
-					class="material-icons-outlined text-[13px] opacity-90 text-emerald-100"
-					title={visualMergeLabel()}
-				>
-					link
-				</span>
-			{/if}
 		</div>
-
-		<div class="absolute inset-0 z-5 flex px-2 py-2">
-			<div class="w-full h-full flex flex-col justify-center items-center gap-1">
-				<p
-					class:timeline-speech={clip instanceof SpeechClip}
-					class="arabic truncate leading-tight text-center min-h-5 max-w-full overflow-hidden mt-1"
-					class:text-[var(--text-primary)]={!isSelected()}
-					class:text-[var(--text-on-selection)]={isSelected()}
-					dir={clip instanceof SpeechClip ? 'auto' : 'rtl'}
-				>
-					{#if resolvedReferences}{@render transcriptParts(
-							resolvedReferences,
-							true
-						)}{:else}{clip.text}{/if}
-				</p>
-
-				{#if Object.keys(clip.translations).length > 0}
-					<div class="w-full flex flex-col items-center gap-0.5 -mt-1">
-						{#each Object.entries(clip.translations) as [lang, translation] (lang)}
-							{@const parts =
-								clip instanceof SpeechClip && translation instanceof SpeechTranslation
-									? translatedParts(globalState.getProjectTranslation, clip, lang, translation)
-									: null}
-							<p
-								dir="auto"
-								class="text-[11px] sm:text-[12px] truncate w-full font-medium mx-auto my-auto text-center italic"
-								class:text-[var(--text-secondary)]={!isSelected()}
-								class:text-[var(--text-on-selection)]={isSelected()}
-								title={parts
-									? parts.map((part) => part.text).join('')
-									: 'text' in translation
-										? translation.text
-										: ''}
-							>
-								{#if parts}{@render transcriptParts(
-										parts
-									)}{:else if 'text' in translation}{translation.text}{/if}
-							</p>
-						{/each}
-					</div>
-				{/if}
-			</div>
-		</div>
-	{:else if clip.type === 'Silence'}
-		<div
-			class="absolute inset-0 z-5 opacity-10"
-			style="background: repeating-linear-gradient(45deg, transparent 0px, transparent 8px, var(--timeline-subtitle-clip-border) 8px, var(--timeline-subtitle-clip-border) 16px);"
-		></div>
-	{/if}
+	</div>
 
 	{#if verifiedReviewBandClass}
 		<div class={verifiedReviewBandClass}></div>
@@ -644,15 +632,13 @@
 	<!-- Indicateur de verset -->
 	<div class="absolute -bottom-1 left-0 right-0 h-[20px] flex items-center">
 		<!-- Début du verset (si le précédent n'est pas le même verset) -->
-		{#if !previousIsSameVerse && clip.type !== 'Silence'}
+		{#if !previousIsSameVerse}
 			<div class="verse-indicator-start"></div>
 		{/if}
 		<!-- Ligne du milieu -->
-		{#if clip.type !== 'Silence'}
-			<div class="flex-1 -mx-0.5 mb-1 h-[4px] bg-black/40"></div>
-		{/if}
+		<div class="flex-1 -mx-0.5 mb-1 h-[4px] bg-black/40"></div>
 		<!-- Fin du verset (si le suivant n'est pas le même verset) -->
-		{#if !nextIsSameVerse && clip.type !== 'Silence'}
+		{#if !nextIsSameVerse}
 			<div class="verse-indicator-end"></div>
 		{/if}
 	</div>
@@ -677,12 +663,6 @@
 				</div></Item
 			>
 		{/if}
-		<Item on:click={addSilence}
-			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">space_bar</span
-				>{$LL.editor.addSilenceLeft()}
-			</div></Item
-		>
 		{#if clip.type === 'Subtitle'}
 			<Item
 				on:click={(event) => {
@@ -794,12 +774,6 @@
 			color-mix(in srgb, var(--predefined-clip-tint) 24%, transparent) 6px
 		);
 		border-bottom-color: var(--timeline-subtitle-clip-border);
-	}
-
-	.timeline-silence {
-		overflow-x: clip;
-		background-color: color-mix(in srgb, var(--timeline-subtitle-clip-color) 25%, transparent);
-		border-color: color-mix(in srgb, var(--timeline-subtitle-clip-border) 30%, transparent);
 	}
 
 	/* Formes pour l'indicateur de verset sans clip-path pour eviter les soucis de stacking */

@@ -54,9 +54,6 @@ describe('BatchService persistence', () => {
 
 	it('uses saved post-processing settings when importing segmentation JSON', async () => {
 		const settings = new Settings();
-		settings.autoSegmentationSettings.fillBySilence = false;
-		settings.autoSegmentationSettings.extendBeforeSilence = false;
-		settings.autoSegmentationSettings.extendBeforeSilenceMs = 50;
 		globalState.settings = settings;
 		const project = { detail: { id: 456 } };
 		storage.set('/segments.json', '{}');
@@ -82,11 +79,7 @@ describe('BatchService persistence', () => {
 			])
 		).rejects.toThrow('stop after capturing options');
 
-		expect(autoSegmentationMocks.runImportedForProject).toHaveBeenCalledWith(project, '{}', {
-			fillBySilence: false,
-			extendBeforeSilence: false,
-			extendBeforeSilenceMs: 50
-		});
+		expect(autoSegmentationMocks.runImportedForProject).toHaveBeenCalledWith(project, '{}', {});
 	});
 
 	it('saves and reloads a batch while preserving order and media state', async () => {

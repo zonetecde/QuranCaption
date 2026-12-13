@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { AssetClip, Clip, SilenceClip, SubtitleClip } from '$lib/classes/Clip.svelte';
+import { AssetClip, Clip, SubtitleClip } from '$lib/classes/Clip.svelte';
 import { TrackType } from '$lib/classes/enums';
 import { SubtitleTrack, Track } from '$lib/classes/Track.svelte';
 
@@ -243,13 +243,14 @@ describe('Track lookup helpers', () => {
 
 	it('rejects visual merge groups that are no longer contiguous', () => {
 		const first = createSubtitle(0, 999, 1);
-		const silence = new SilenceClip(1000, 1499);
 		const second = createSubtitle(1500, 2499, 2);
 		first.setVisualMerge('group-b', 'arabic');
 		second.setVisualMerge('group-b', 'arabic');
 
 		const track = new SubtitleTrack();
-		track.clips = [first, silence, second];
+		track.clips = [first, second];
+
+		expect(track.getCurrentClip(1250)).toBeNull();
 
 		expect(track.getVisualMergeGroupForClipId(first.id)).toBeNull();
 		expect(track.getVisualMergeGroupForClipId(second.id)).toBeNull();

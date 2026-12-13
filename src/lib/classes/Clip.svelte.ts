@@ -899,12 +899,6 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 	}
 }
 
-export class SilenceClip extends Clip {
-	constructor(startTime: number, endTime: number) {
-		super(startTime, endTime, 'Silence');
-	}
-}
-
 export type PredefinedSubtitleType =
 	| 'Basmala'
 	| "Isti'adha"

@@ -459,8 +459,6 @@ const fr = {
 		segmentationMinSilence: 'Silence minimum : {value} ms',
 		segmentationMinSpeech: 'Parole minimum : {value} ms',
 		segmentationPadding: 'Marge : {value} ms',
-		segmentationFillSilence: 'Les intervalles sont remplis par des clips de silence.',
-		segmentationFillExtend: 'Les sous-titres sont étendus pour remplir les intervalles.',
 		segmentationSameSettings:
 			'Les mêmes réglages sauvegardés seront utilisés pour toute l’exécution. ',
 		segmentationSequential: 'Les projets sont traités un par un.',
@@ -813,8 +811,6 @@ const fr = {
 			'Le curseur doit être strictement à l\u2019intérieur du sous-titre pour le diviser.',
 		clipsTooShort: 'Les clips résultants seraient trop courts (min. 100\u00a0ms).',
 		endTimeMustBeGreater: 'L\u2019heure de fin doit être supérieure à l\u2019heure de début.',
-		cannotAddSilenceTooShort:
-			'Impossible d\u2019ajouter un silence\u00a0: la durée du clip résultant serait inférieure à 100\u00a0ms.',
 		cannotShiftInvalidTiming:
 			'Impossible de décaler\u00a0: valeur de minutage de sous-titre invalide.',
 		cannotShiftBeforeZero:
@@ -909,7 +905,6 @@ const fr = {
 			'Une autre solution pour éviter le chevauchement des sous-titres consiste à utiliser les styles',
 		antiCollisionNoticeHelpAnd: 'et',
 		antiCollisionNoticeHelpTargets: 'pour l’arabe et les traductions.',
-		silentSegment: 'Segment silencieux',
 		wordStyleColor: 'Couleur de style de mot',
 		uploadProgress: 'Progression du téléversement',
 		estimatedProgress: 'Progression estimée',
@@ -1239,10 +1234,6 @@ const fr = {
 			'Stocke les minutages par mot pour vous permettre de diviser et modifier les sous-titres plus précisément par la suite.',
 		wbwTimestampsOnlyMuaalem:
 			'Les horodatages mot par mot ne sont pris en charge qu\u2019avec le modèle Muaalem v3.2.',
-		fillGapsWithSilence: 'Remplir les espaces avec des silences',
-		extendSubtitleBeforeSilence: 'Prolonger le sous-titre avant le silence de',
-		extendBeforeSilenceHint:
-			'Cela prolonge le segment juste avant un bloc de silence de {ms}\u00a0ms.',
 		adjustSegmentation: 'Ajuster la segmentation',
 		adjustSegmentationDesc: 'Utilisez d\u2019abord un preset, puis ajustez si nécessaire.',
 		chooseModelAndPerformance: 'Choisir le modèle et la performance',
@@ -1255,8 +1246,6 @@ const fr = {
 		endLater: 'Finir plus tard',
 		timelineBehavior: 'Timeline',
 		timelineBehaviorDesc: 'Choisissez comment ajouter les résultats alignés à la timeline.',
-		keepSilentGaps: 'Conserver les silences',
-		keepSubtitlesVisible: 'Garder les sous-titres visibles entre les segments',
 		extendIntoSilence: 'Prolonger le sous-titre précédent dans le silence de',
 		modelLabel: 'Modèle',
 		deviceLabel: 'Appareil',
@@ -1421,7 +1410,6 @@ const fr = {
 		toggleAlwaysShow: 'Basculer le style \u00ab\u00a0Toujours afficher\u00a0\u00bb',
 		editStyleContext: 'Modifier le style',
 		editSubtitleContext: 'Modifier le sous-titre',
-		addSilenceLeft: 'Ajouter un silence (à gauche)',
 		splitSubtitleContext: 'Diviser le sous-titre',
 		removeSubtitleContext: 'Supprimer le sous-titre',
 		bookmarkContext: 'Marque-page',
@@ -1506,7 +1494,6 @@ const fr = {
 		waqfDescription:
 			'Les segments sans marque de waqf restent tels quels, même s\u2019ils dépassent les limites de mots/durée.',
 		split: 'Diviser',
-		silenceLabel: 'SILENCE',
 		predefinedLabel: 'PRÉDÉFINI',
 		wbwTimestampsMissing: '{count}\u00a0sous-titre(s) manque(nt) d\u2019horodatages mot par mot.',
 		computeTimestamps: 'Calculer les horodatages',
@@ -2337,7 +2324,7 @@ const fr = {
 			notice:
 				'L’IA évalue le contexte, peut rejeter les correspondances coraniques locales et en trouver d’autres. Les expressions religieuses courantes ne sont pas automatiquement considérées comme des citations coraniques. Détecter des propos rapportés n’authentifie pas leur attribution.',
 			preserved:
-				'Les temps, les silences et les annotations sont conservés. Vérifiez la traduction des textes découpés par une nouvelle annotation.',
+				'Les temps, les intervalles vides et les annotations sont conservés. Vérifiez la traduction des textes découpés par une nouvelle annotation.',
 			skipped: 'Les portions avec un style personnalisé ou un alignement mot à mot sont protégées.',
 			keyRequired:
 				'Ajoutez une clé API dans les paramètres d’IA textuelle pour détecter les citations.',
@@ -2390,7 +2377,7 @@ const fr = {
 			rearranging: 'Réorganisation des sous-titres selon le sens',
 			rearrangeComplete: 'Sous-titres réorganisés. Vous pouvez annuler cette modification.',
 			rearrangeSkipped:
-				'Certains clips sont inchangés car leurs temps de mots sont absents ou incohérents, ou ils contiennent des styles personnalisés, des images ou des fusions visuelles.',
+				'Certains clips restent inchangés lorsque leurs mots sont mal calés ou dépourvus de timings, ou lorsqu’ils contiennent des styles personnalisés ou des fusions visuelles.',
 			rearrangeNoTimings: 'Aucun sous-titre modifiable avec des temps de mots fiables trouvé.',
 			rearrangeSourceChanged:
 				'Les sous-titres ou le projet ont changé pendant le traitement. Aucune réorganisation appliquée.',
@@ -2399,9 +2386,9 @@ const fr = {
 			rearrangeProviderError:
 				'Échec de la requête d’IA textuelle. Vérifiez la clé API, le point d’accès, le modèle et le quota.',
 			rearrangeNotice:
-				'Les silences sont conservés. Les pauses mesurées d’au moins une seconde imposent une coupure. Vérifiez les traductions après la réorganisation.',
+				'Les intervalles vides sont conservés. Les pauses mesurées d’au moins une seconde imposent une coupure. Vérifiez les traductions après la réorganisation.',
 			rearrangeTimingNotice:
-				'Les anciens projets peuvent ne pas contenir les fins de mots d’origine. Leurs silences existants sont conservés, mais les pauses supplémentaires nécessitent une nouvelle transcription.',
+				'Les anciens projets peuvent ne pas contenir les fins de mots d’origine. Les intervalles vides sont conservés. Une nouvelle transcription est nécessaire pour retrouver les autres pauses.',
 			rearrangeKeyRequired:
 				'Ajoutez une clé API dans les paramètres d’IA textuelle pour réorganiser les sous-titres.',
 			additionalPreferences: 'Préférences supplémentaires',
@@ -3510,7 +3497,7 @@ const fr = {
 			EDIT_TRANSLATION_AT_CURSOR: 'Ouvrir l’éditeur de traduction au curseur',
 			EDIT_WBW_TIMESTAMP_AT_CURSOR: 'Ouvrir l’éditeur de timestamps WBW au curseur',
 			EDIT_WBW_STYLE_AT_CURSOR: 'Ouvrir le style/traduction WBW au curseur',
-			ADD_SILENCE: 'Ajouter un silence',
+			MARK_SUBTITLE_START: 'Marquer le début du sous-titre',
 			SET_LAST_SUBTITLE_END: 'Définir la fin du sous-titre',
 			SET_LAST_SUBTITLE_START: 'Définir le début du sous-titre',
 			ADD_CUSTOM_TEXT_CLIP: 'Ajouter un texte personnalisé',
@@ -3543,7 +3530,7 @@ const fr = {
 			SELECT_PREVIOUS_WORD: 'Déplacer la sélection vers le mot précédent',
 			RESET_START_CURSOR: 'Placer le curseur de début sur la position du curseur de fin',
 			REFETCH_WBW_TIMESTAMPS: 'Recalcule les timestamps mot à mot du sous-titre sous le curseur',
-			REMOVE_SUBTITLE_AT_CURSOR: 'Supprime le sous-titre ou le clip de silence sous le curseur',
+			REMOVE_SUBTITLE_AT_CURSOR: 'Supprime le sous-titre sous le curseur',
 			SELECT_ALL_WORDS: 'Sélectionner tous les mots du verset actuel',
 			SET_END_TO_LAST: "Déplacer le curseur de fin jusqu'à la prochaine ponctuation",
 			SET_END_TO_PREVIOUS: "Déplacer le curseur de fin jusqu'à la ponctuation précédente",
@@ -3556,7 +3543,7 @@ const fr = {
 				'Ouvrir l’éditeur de timestamps WBW du sous-titre sous le curseur',
 			EDIT_WBW_STYLE_AT_CURSOR:
 				'Ouvrir l’édition du style et de la traduction WBW du sous-titre sous le curseur',
-			ADD_SILENCE: 'Insérer une période de silence dans la timeline',
+			MARK_SUBTITLE_START: 'Marquer la position du curseur comme début du prochain sous-titre',
 			SET_LAST_SUBTITLE_END:
 				"Définir l'heure de fin du sous-titre à la position du curseur et ajuster le début du sous-titre suivant",
 			SET_LAST_SUBTITLE_START:
@@ -3907,7 +3894,7 @@ const fr = {
 		styleLimitations: 'Limitations de style',
 		styleLimitationsDesc: 'Les styles vidéo seront réinitialisés aux paramètres par défaut',
 		customTexts: 'Textes personnalisés',
-		customTextsDesc: 'Seront remplacés par des clips de silence',
+		customTextsDesc: 'Les textes personnalisés ne seront pas importés',
 		internetRequired: 'Connexion Internet requise',
 		internetRequiredDesc:
 			'Une connexion Internet active est nécessaire pour télécharger les données des récitateurs et le texte coranique durant la migration.',

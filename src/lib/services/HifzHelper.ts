@@ -9,7 +9,6 @@ import {
 	AssetClip,
 	Duration,
 	PredefinedSubtitleClip,
-	SilenceClip,
 	SourceType,
 	SubtitleClip,
 	type Project,
@@ -24,7 +23,6 @@ import {
 	getAutoSegmentationAudioClips,
 	type AutoSegmentationAudioClip
 } from '$lib/services/AutoSegmentation';
-import { insertSilenceClips } from '$lib/services/autoSegmentation/timeline';
 
 export type HifzRepeatTarget = 'verse' | 'subtitle';
 
@@ -92,11 +90,6 @@ type HifzPlacement = {
 	repetition: number;
 	visualMergeGroupId?: string;
 	visualMergeMode?: VisualMergeMode;
-};
-
-type HifzSilencePlacement = {
-	startMs: number;
-	endMs: number;
 };
 
 export type HifzPlanTemplateInput = {
@@ -522,7 +515,7 @@ function buildHifzSequenceGroups(
  * @param {boolean} showSubtitlesDuringPause Indique si les sous-titres restent visibles pendant les pauses.
  * @param {boolean} extendCompleteSubtitlesAcrossRepetitions Indique si les sous-titres complets peuvent etre etires.
  * @param {HifzSequenceOptions} sequenceOptions Options d'ordre, de liaison et de pause entre blocs.
- * @returns {{ placements: HifzPlacement[]; silencePlacements: HifzSilencePlacement[]; audioSegments: HifzAudioSegment[]; totalDurationMs: number }} Plan complet de generation.
+ * @returns {{ placements: HifzPlacement[]; audioSegments: HifzAudioSegment[]; totalDurationMs: number }} Plan complet de generation.
  */
 export function buildHifzRepetitionPlan(
 	templates: HifzPlanTemplateInput[],
@@ -535,12 +528,10 @@ export function buildHifzRepetitionPlan(
 	sequenceOptions: HifzSequenceOptions = {}
 ): {
 	placements: HifzPlacement[];
-	silencePlacements: HifzSilencePlacement[];
 	audioSegments: HifzAudioSegment[];
 	totalDurationMs: number;
 } {
 	const placements: HifzPlacement[] = [];
-	const silencePlacements: HifzSilencePlacement[] = [];
 	const audioSegments: HifzAudioSegment[] = [];
 	const minimumRepeatCount = sequenceOptions.mode === 'linked' ? 1 : 2;
 	const normalizedRepeatCount = Math.max(
@@ -664,11 +655,6 @@ export function buildHifzRepetitionPlan(
 						const placement = placements[placementIndex];
 						placement.endMs = repeatedBlockEndMs;
 					}
-				} else {
-					silencePlacements.push({
-						startMs: cursorMs,
-						endMs: cursorMs + pauseAfterRepetitionMs
-					});
 				}
 				cursorMs += pauseAfterRepetitionMs;
 			}
@@ -677,7 +663,6 @@ export function buildHifzRepetitionPlan(
 
 	return {
 		placements,
-		silencePlacements,
 		audioSegments,
 		totalDurationMs: cursorMs
 	};
@@ -1025,13 +1010,10 @@ export async function applyHifzRepetitionToProject(
 			})
 			.filter((clip): clip is HifzSourceSubtitleClip => !!clip)
 			.sort((left, right) => left.startTime - right.startTime);
-		const silenceClips = repetitionPlan.silencePlacements.map(
-			(placement) => new SilenceClip(placement.startMs, placement.endMs)
-		);
 
 		history.track('generate Hifz repetition', () => {
 			project.content.assets.unshift(generatedAudio.asset);
-			subtitleTrack.clips = insertSilenceClips([...repeatedClips, ...silenceClips], 1);
+			subtitleTrack.clips = repeatedClips;
 			audioTrack.clips = [
 				new AssetClip(0, Math.max(0, generatedAudio.durationMs), generatedAudio.asset.id)
 			];

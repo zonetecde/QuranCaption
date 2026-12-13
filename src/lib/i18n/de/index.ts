@@ -459,8 +459,6 @@ const de = {
 		segmentationMinSilence: 'Minimale Stille: {value} ms',
 		segmentationMinSpeech: 'Minimale Sprache: {value} ms',
 		segmentationPadding: 'Rand: {value} ms',
-		segmentationFillSilence: 'Lücken werden mit Stille-Clips gefüllt.',
-		segmentationFillExtend: 'Untertitel werden zum Füllen der Lücken verlängert.',
 		segmentationSameSettings:
 			'Für den gesamten Lauf gelten dieselben gespeicherten Einstellungen. ',
 		segmentationSequential: 'Projekte werden einzeln verarbeitet.',
@@ -818,8 +816,6 @@ const de = {
 			'Der Cursor muss sich innerhalb des Untertitels befinden, um ihn zu teilen.',
 		clipsTooShort: 'Die resultierenden Clips wären zu kurz (min. 100 ms).',
 		endTimeMustBeGreater: 'Die Endzeit muss größer als die Startzeit sein.',
-		cannotAddSilenceTooShort:
-			'Kann keine Stille hinzufügen: Die resultierende Clipdauer wäre kürzer als 100 ms.',
 		cannotShiftInvalidTiming: 'Verschiebung nicht möglich: Ungültiger Untertitel-Zeitwert.',
 		cannotShiftBeforeZero:
 			'Verschiebung nicht möglich: Ein oder mehrere Untertitel würden vor 0 ms beginnen.',
@@ -912,7 +908,6 @@ const de = {
 			'Eine weitere Lösung zur Vermeidung von Untertitelüberlappungen ist die Verwendung der Stile',
 		antiCollisionNoticeHelpAnd: 'und',
 		antiCollisionNoticeHelpTargets: 'für Arabisch und Übersetzungen.',
-		silentSegment: 'Stilles Segment',
 		wordStyleColor: 'Wortstil-Farbe',
 		uploadProgress: 'Upload-Fortschritt',
 		estimatedProgress: 'Geschätzter Fortschritt',
@@ -1242,10 +1237,6 @@ const de = {
 			'Speichert Wort-für-Wort-Zeitdaten, damit Sie Untertitel später präziser teilen und bearbeiten können.',
 		wbwTimestampsOnlyMuaalem:
 			'Wort-für-Wort-Zeitstempel werden nur mit dem Muaalem v3.2-Modell unterstützt.',
-		fillGapsWithSilence: 'Lücken mit Stille füllen',
-		extendSubtitleBeforeSilence: 'Untertitel vor der Stille verlängern um',
-		extendBeforeSilenceHint:
-			'Dies verlängert das Segment direkt vor einem Stille-Block um {ms} ms.',
 		adjustSegmentation: 'Segmentierung anpassen',
 		adjustSegmentationDesc:
 			'Verwenden Sie zuerst eine Voreinstellung und passen Sie dann bei Bedarf an.',
@@ -1259,8 +1250,6 @@ const de = {
 		endLater: 'Später enden',
 		timelineBehavior: 'Zeitleiste',
 		timelineBehaviorDesc: 'Wählen Sie, wie die Ergebnisse zur Zeitleiste hinzugefügt werden.',
-		keepSilentGaps: 'Stille Lücken beibehalten',
-		keepSubtitlesVisible: 'Untertitel zwischen Segmenten sichtbar halten',
 		extendIntoSilence: 'Vorherigen Untertitel in die Stille verlängern um',
 		modelLabel: 'Modell',
 		deviceLabel: 'Gerät',
@@ -1426,7 +1415,6 @@ const de = {
 		toggleAlwaysShow: 'Stil « Immer anzeigen » umschalten',
 		editStyleContext: 'Stil bearbeiten',
 		editSubtitleContext: 'Untertitel bearbeiten',
-		addSilenceLeft: 'Stille hinzufügen (links)',
 		splitSubtitleContext: 'Untertitel teilen',
 		removeSubtitleContext: 'Untertitel entfernen',
 		bookmarkContext: 'Lesezeichen',
@@ -1510,7 +1498,6 @@ const de = {
 		waqfDescription:
 			'Segmente ohne Waqf-Zeichen bleiben unverändert, auch wenn sie die Wort-/Dauer-Grenzen überschreiten.',
 		split: 'Teilen',
-		silenceLabel: 'STILLE',
 		predefinedLabel: 'VORDEFINIERT',
 		wbwTimestampsMissing: '{count} Untertitel fehlen Wort-für-Wort-Zeitstempel.',
 		computeTimestamps: 'Zeitstempel berechnen',
@@ -2338,7 +2325,7 @@ const de = {
 			notice:
 				'Die KI bewertet den Kontext, kann lokale Korantreffer ablehnen und neue finden. Gewöhnliche religiöse Ausdrücke gelten nicht automatisch als Koranzitate. Die Erkennung überlieferter Aussagen bestätigt nicht deren Zuschreibung.',
 			preserved:
-				'Zeiten, Stilleclips und bestehende Markierungen bleiben erhalten. Prüfe die Übersetzung von Texten, die durch eine neue Markierung geteilt wurden.',
+				'Untertitelzeiten, Lücken und vorhandene Anmerkungen bleiben erhalten. Prüfen Sie die Übersetzungen von Texten, die durch neue Anmerkungen geteilt wurden.',
 			skipped: 'Teile mit eigenen Stilen oder Wortzuordnungen sind geschützt.',
 			keyRequired:
 				'Füge in den Text-KI-Einstellungen einen API-Schlüssel hinzu, um Zitate zu erkennen.',
@@ -2391,7 +2378,7 @@ const de = {
 			rearranging: 'Untertitel werden nach Bedeutung neu aufgeteilt',
 			rearrangeComplete: 'Untertitel neu aufgeteilt. Du kannst diese Änderung rückgängig machen.',
 			rearrangeSkipped:
-				'Einige Clips blieben unverändert, da Wortzeiten fehlen oder widersprüchlich sind oder sie eigene Stile, Bilder oder visuelle Zusammenführungen enthalten.',
+				'Einige Clips bleiben unverändert, weil Wortzeiten fehlen oder unstimmig sind oder weil sie individuelle Formatierungen oder visuelle Zusammenführungen enthalten.',
 			rearrangeNoTimings: 'Keine bearbeitbaren Untertitel mit zuverlässigen Wortzeiten gefunden.',
 			rearrangeSourceChanged:
 				'Untertitel oder Projekt wurden während der Verarbeitung geändert. Es wurde keine Neuaufteilung angewendet.',
@@ -2400,9 +2387,9 @@ const de = {
 			rearrangeProviderError:
 				'Die Text-KI-Anfrage ist fehlgeschlagen. Prüfe API-Schlüssel, Endpunkt, Modell und Kontingent.',
 			rearrangeNotice:
-				'Stilleclips bleiben erhalten. Gemessene Pausen ab einer Sekunde erzwingen eine Trennung. Prüfe die Übersetzungen nach der Neuanordnung.',
+				'Leere Intervalle bleiben erhalten. Gemessene Pausen ab einer Sekunde erfordern einen Schnitt. Prüfen Sie nach der Neuanordnung die Übersetzungen.',
 			rearrangeTimingNotice:
-				'Älteren Projekten fehlen möglicherweise die ursprünglichen Wortenden. Vorhandene Stilleclips bleiben erhalten, zusätzliche Pausen lassen sich jedoch nur durch erneute Transkription ermitteln.',
+				'In älteren Projekten können die ursprünglichen Wortenden fehlen. Vorhandene Lücken bleiben erhalten. Andere Pausen erfordern eine neue Transkription.',
 			rearrangeKeyRequired:
 				'Füge in den Text-KI-Einstellungen einen API-Schlüssel hinzu, um Untertitel neu aufzuteilen.',
 			additionalPreferences: 'Weitere Vorgaben',
@@ -3491,7 +3478,7 @@ const de = {
 			EDIT_TRANSLATION_AT_CURSOR: 'Übersetzungseditor am Cursor öffnen',
 			EDIT_WBW_TIMESTAMP_AT_CURSOR: 'WBW-Zeitstempel-Editor am Cursor öffnen',
 			EDIT_WBW_STYLE_AT_CURSOR: 'WBW-Stil/Übersetzung am Cursor öffnen',
-			ADD_SILENCE: 'Stille hinzufügen',
+			MARK_SUBTITLE_START: 'Untertitelbeginn markieren',
 			SET_LAST_SUBTITLE_END: 'Ende des Untertitels festlegen',
 			SET_LAST_SUBTITLE_START: 'Start des Untertitels festlegen',
 			ADD_CUSTOM_TEXT_CLIP: 'Benutzerdefinierten Text hinzufügen',
@@ -3525,7 +3512,7 @@ const de = {
 			RESET_START_CURSOR: 'Start-Cursor auf die Position des End-Cursors setzen',
 			REFETCH_WBW_TIMESTAMPS:
 				'Berechnet die Wort-für-Wort-Zeitstempel für den Untertitel unter dem Cursor neu',
-			REMOVE_SUBTITLE_AT_CURSOR: 'Löscht den Untertitel oder Stille-Clip unter dem Cursor',
+			REMOVE_SUBTITLE_AT_CURSOR: 'Löscht den Untertitel unter dem Cursor',
 			SELECT_ALL_WORDS: 'Alle Wörter des aktuellen Verses auswählen',
 			SET_END_TO_LAST: 'End-Cursor bis zur nächsten Interpunktion verschieben',
 			SET_END_TO_PREVIOUS: 'End-Cursor bis zur vorherigen Interpunktion verschieben',
@@ -3539,7 +3526,7 @@ const de = {
 				'Den WBW-Zeitstempel-Editor für den Untertitel unter dem Cursor öffnen',
 			EDIT_WBW_STYLE_AT_CURSOR:
 				'Die WBW-Stil- und Übersetzungsbearbeitung für den Untertitel unter dem Cursor öffnen',
-			ADD_SILENCE: 'Eine Stille-Periode in die Timeline einfügen',
+			MARK_SUBTITLE_START: 'Die Abspielposition als Beginn des nächsten Untertitels markieren',
 			SET_LAST_SUBTITLE_END:
 				'Endzeit des Untertitels auf Cursorposition setzen und Start des nächsten Untertitels anpassen',
 			SET_LAST_SUBTITLE_START:
@@ -3890,7 +3877,7 @@ const de = {
 		styleLimitations: 'Stileinschränkungen',
 		styleLimitationsDesc: 'Videostile werden auf Standardeinstellungen zurückgesetzt',
 		customTexts: 'Benutzerdefinierte Texte',
-		customTextsDesc: 'Werden durch Stille-Clips ersetzt',
+		customTextsDesc: 'Benutzerdefinierte Texte werden übersprungen',
 		internetRequired: 'Internetverbindung erforderlich',
 		internetRequiredDesc:
 			'Eine aktive Internetverbindung ist erforderlich, um Rezitatorendaten und Korantext während der Migration herunterzuladen.',

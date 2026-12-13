@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { PredefinedSubtitleClip, SilenceClip, SubtitleClip } from '$lib/classes/Clip.svelte';
+import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/Clip.svelte';
 import { Project, ProjectContent, ProjectDetail, Timeline, TrackType } from '$lib/classes';
 import { AssetTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
 import { VerseTranslation } from '$lib/classes/Translation.svelte';
@@ -49,12 +49,11 @@ describe('subtitle visual merge helpers', () => {
 		expect(track.getVisualMergeSelection([first, predefined])).toBeNull();
 	});
 
-	it('rejects a selection separated by a silence clip', () => {
+	it('rejects an otherwise consecutive selection separated by an empty interval', () => {
 		const first = createSubtitle(0, 999, 1);
-		const silence = new SilenceClip(1000, 1499);
 		const second = createSubtitle(1500, 2499, 2);
 		const track = new SubtitleTrack();
-		track.clips = [first, silence, second];
+		track.clips = [first, second];
 
 		expect(track.getVisualMergeSelection([first, second])).toBeNull();
 	});
@@ -108,10 +107,9 @@ describe('subtitle visual merge helpers', () => {
 		const fifth = createSubtitle(6000, 6999, 3);
 		third.startWordIndex = 3;
 		third.endWordIndex = 3;
-		const silence = new SilenceClip(3000, 3999);
 		const predefined = new PredefinedSubtitleClip(5000, 5999, 'Basmala');
 		const track = new SubtitleTrack();
-		track.clips = [first, second, third, silence, fourth, predefined, fifth];
+		track.clips = [first, second, third, fourth, predefined, fifth];
 
 		track.applyVisualMergeToAll('translation', true);
 

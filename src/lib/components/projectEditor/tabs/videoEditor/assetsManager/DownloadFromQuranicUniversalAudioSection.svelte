@@ -57,7 +57,6 @@
 
 	// Options de segmentation : mêmes bornes et gestion des silences que l'aligneur cloud.
 	const segDefaults = globalState.settings?.autoSegmentationSettings;
-	let fillBySilence = $state(segDefaults?.fillBySilence ?? true);
 	let padLeftMs = $state(segDefaults?.padLeftMs ?? 100);
 	let padRightMs = $state(segDefaults?.padRightMs ?? 200);
 
@@ -226,7 +225,6 @@
 		from: number;
 		to: number;
 		max: number;
-		fillBySilence: boolean;
 		padLeftMs: number;
 		padRightMs: number;
 		riwayah: SegmentationRiwayah | null;
@@ -290,7 +288,6 @@
 			const result = await applyPreloadSegmentsToProject(project, payload, {
 				confirmOverwrite: () =>
 					ModalManager.confirmModal(get(LL).editor.subtitlesAlreadyExistNative(), true),
-				fillBySilence: sel.fillBySilence,
 				padLeftMs: sel.padLeftMs,
 				padRightMs: sel.padRightMs,
 				timeOffsetMs: window.timeOffsetMs
@@ -399,7 +396,6 @@
 			to: ayahTo,
 			max: maxAyah,
 			riwayah: normalizeSegmentationRiwayah(selectedRecitation?.riwayah),
-			fillBySilence,
 			padLeftMs,
 			padRightMs
 		};
@@ -580,22 +576,6 @@
 							<span>ms</span>
 						</div>
 					</label>
-				</div>
-				<div class="grid grid-cols-2 gap-2 pt-1">
-					<button
-						type="button"
-						class="rounded border px-2 py-1.5 text-start text-primary"
-						class:border-accent-primary={fillBySilence}
-						class:border-color={!fillBySilence}
-						onclick={() => (fillBySilence = true)}>{get(LL).editor.keepSilentGaps()}</button
-					>
-					<button
-						type="button"
-						class="rounded border px-2 py-1.5 text-start text-primary"
-						class:border-accent-primary={!fillBySilence}
-						class:border-color={fillBySilence}
-						onclick={() => (fillBySilence = false)}>{get(LL).editor.keepSubtitlesVisible()}</button
-					>
 				</div>
 			</div>
 		{/if}

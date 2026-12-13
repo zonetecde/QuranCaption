@@ -7,7 +7,7 @@
 	import { globalState } from '$lib/runes/main.svelte';
 	import { movePlayhead } from '../../timeline/timelineActions';
 	import {
-		addSubtitlePreset,
+		markSubtitleStart,
 		setSubtitleBoundary,
 		splitSubtitle
 	} from '$lib/services/SubtitleActions';
@@ -359,18 +359,19 @@
 									<span class="material-icons text-[14px]!">call_split</span>
 								</button>
 								<button
-									class="playback-control-button playback-control-button-quick-silence"
+									class="playback-control-button playback-control-button-quick-start"
 									type="button"
 									disabled={isWbwEditActive}
-									aria-label={$LL.settings.shortcutAction.ADD_SILENCE()}
+									aria-label={$LL.settings.shortcutAction.MARK_SUBTITLE_START()}
 									data-help={getControlHelp(
-										$LL.settings.shortcutAction.ADD_SILENCE(),
-										$LL.settings.shortcutActionDesc.ADD_SILENCE(),
-										globalState.settings!.shortcuts.SUBTITLES_EDITOR.ADD_SILENCE.keys
+										$LL.settings.shortcutAction.MARK_SUBTITLE_START(),
+										$LL.settings.shortcutActionDesc.MARK_SUBTITLE_START(),
+										globalState.settings!.shortcuts.SUBTITLES_EDITOR.MARK_SUBTITLE_START.keys
 									)}
-									onclick={() => addSubtitlePreset('Silence')}
+									aria-pressed={globalState.getSubtitlesEditorState.markedSubtitleStart !== null}
+									onclick={markSubtitleStart}
 								>
-									<span class="material-icons text-[14px]!">space_bar</span>
+									<span class="material-icons text-[14px]!">start</span>
 								</button>
 							</div>
 
@@ -709,7 +710,7 @@
 	.playback-control-button-verse-previous,
 	.playback-control-button-verse-next,
 	.playback-control-button-quick-split,
-	.playback-control-button-quick-silence {
+	.playback-control-button-quick-start {
 		position: absolute;
 		height: 1.45rem;
 		font-size: 1.25rem;
@@ -724,7 +725,7 @@
 
 	.playback-control-button-down,
 	.playback-control-button-quick-split,
-	.playback-control-button-quick-silence {
+	.playback-control-button-quick-start {
 		bottom: 0;
 	}
 
@@ -734,7 +735,7 @@
 	}
 
 	.playback-control-button-verse-next,
-	.playback-control-button-quick-silence {
+	.playback-control-button-quick-start {
 		right: 0;
 	}
 
@@ -830,7 +831,7 @@
 	.control-help-active .playback-control-button-forward::before,
 	.control-help-active .playback-control-button-down::before,
 	.control-help-active .playback-control-button-quick-split::before,
-	.control-help-active .playback-control-button-quick-silence::before {
+	.control-help-active .playback-control-button-quick-start::before {
 		top: calc(100% + 0.2rem);
 		bottom: auto;
 		height: var(--help-distance);
@@ -843,7 +844,7 @@
 	.control-help-active .playback-control-button-forward::after,
 	.control-help-active .playback-control-button-down::after,
 	.control-help-active .playback-control-button-quick-split::after,
-	.control-help-active .playback-control-button-quick-silence::after {
+	.control-help-active .playback-control-button-quick-start::after {
 		top: calc(100% + var(--help-distance));
 		bottom: auto;
 	}
@@ -871,7 +872,7 @@
 	}
 
 	.control-help-active .playback-control-button-quick-split,
-	.control-help-active .playback-control-button-quick-silence {
+	.control-help-active .playback-control-button-quick-start {
 		--help-distance: 12rem;
 	}
 
@@ -889,7 +890,7 @@
 	.control-help-active .playback-control-button-confirm::after,
 	.control-help-active .playback-control-button-forward::after,
 	.control-help-active .playback-control-button-down::after,
-	.control-help-active .playback-control-button-quick-silence::after {
+	.control-help-active .playback-control-button-quick-start::after {
 		left: 50%;
 		transform: none;
 	}

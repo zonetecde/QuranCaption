@@ -3,7 +3,6 @@ import {
 	AssetClip,
 	CustomClip,
 	CustomTextClip,
-	SilenceClip,
 	SubtitleClip,
 	type Clip
 } from '$lib/classes/Clip.svelte';
@@ -1378,8 +1377,7 @@ function bindingTarget(edit: Edit, ids: readonly number[]): { id: number; clips:
 	for (const { clip, track } of entries) {
 		if (clip.id === id) continue;
 		const subtitle =
-			(track.type === TrackType.Subtitle && !(clip instanceof SilenceClip)) ||
-			(track.freeSubtitle && clip instanceof CustomTextClip);
+			track.type === TrackType.Subtitle || (track.freeSubtitle && clip instanceof CustomTextClip);
 		if (!subtitle || (clip.audioClipId != null && clip.audioClipId !== id)) return null;
 		if (clip.audioClipId == null) clips.push(clip);
 	}

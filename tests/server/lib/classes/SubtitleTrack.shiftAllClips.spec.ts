@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SubtitleTrack } from '$lib/classes/Track.svelte';
-import { SilenceClip, SubtitleClip } from '$lib/classes/Clip.svelte';
+import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/Clip.svelte';
 
 // `shiftAllClips` calls `globalState.updateVideoPreviewUI()` indirectly via
 // reactive setters, but our reactive setters here just update plain $state
@@ -27,10 +27,6 @@ function makeSubtitle(start: number, end: number): SubtitleClip {
 		showWaveform: false
 	});
 	return clip;
-}
-
-function makeSilence(start: number, end: number): SilenceClip {
-	return new SilenceClip(start, end);
 }
 
 describe('SubtitleTrack.shiftAllClips', () => {
@@ -124,9 +120,13 @@ describe('SubtitleTrack.shiftAllClips', () => {
 		expect(track.clips[1].startTime).toBe(1000);
 	});
 
-	it('shifts mixed clip types (Subtitle + Silence) when they sit at or after fromMs', () => {
+	it('shifts Quran and predefined subtitles while preserving the gap between them', () => {
 		const track = new SubtitleTrack();
-		track.clips.push(makeSubtitle(0, 1000), makeSilence(1000, 1500), makeSubtitle(1500, 2500));
+		track.clips.push(
+			makeSubtitle(0, 999),
+			new PredefinedSubtitleClip(1000, 1500, 'Basmala'),
+			makeSubtitle(1600, 2500)
+		);
 
 		const ok = track.shiftAllClips(200, 1000);
 
@@ -134,7 +134,7 @@ describe('SubtitleTrack.shiftAllClips', () => {
 		expect(track.clips[0].startTime).toBe(0);
 		expect(track.clips[1].startTime).toBe(1200);
 		expect(track.clips[1].endTime).toBe(1700);
-		expect(track.clips[2].startTime).toBe(1700);
+		expect(track.clips[2].startTime).toBe(1800);
 		expect(track.clips[2].endTime).toBe(2700);
 	});
 

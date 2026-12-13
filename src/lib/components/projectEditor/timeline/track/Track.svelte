@@ -303,12 +303,20 @@
 			<div class="flex items-center h-full px-3 gap-2">
 				{#each visibleClips as { clip, clipIndex } (clip.id)}
 					{#if track.type === TrackType.Subtitle}
+						{@const next = track.clips[clipIndex + 1]}
+						{@const previous = track.clips[clipIndex - 1]}
 						{@const nextIsSameVerse =
 							clip instanceof SubtitleClipModel &&
-							(track as SubtitleTrack).getSubtitleAfter(clipIndex)?.verse === clip.verse}
+							next instanceof SubtitleClipModel &&
+							next.surah === clip.surah &&
+							next.verse === clip.verse &&
+							next.startTime <= clip.endTime}
 						{@const previousIsSameVerse =
 							clip instanceof SubtitleClipModel &&
-							(track as SubtitleTrack).getSubtitleBefore(clipIndex)?.verse === clip.verse}
+							previous instanceof SubtitleClipModel &&
+							previous.surah === clip.surah &&
+							previous.verse === clip.verse &&
+							previous.endTime >= clip.startTime}
 						{@const isManualWbwClip =
 							globalState.shared.wbwEdit.active &&
 							isTimedSubtitle(clip) &&

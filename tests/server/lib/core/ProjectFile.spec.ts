@@ -14,14 +14,16 @@ import { invoke } from '@tauri-apps/api/core';
 import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
 import { Project, ProjectDetail, ProjectEditorTabs, SubtitleClip, TrackType } from '$lib/classes';
 import { Quran, Verse, Word } from '$lib/classes/Quran';
-import { VerseTranslation } from '$lib/classes/Translation.svelte';
-import { AssetClip, CustomTextClip } from '$lib/classes/Clip.svelte';
+import { PredefinedSubtitleTranslation, VerseTranslation } from '$lib/classes/Translation.svelte';
+import { AssetClip, CustomTextClip, PredefinedSubtitleClip } from '$lib/classes/Clip.svelte';
 import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
 import { getProjectSession } from '$lib/editor/projectSession';
 import { decodeProject, encodeProject } from '$lib/editor/projectFile';
 import ExportService from '$lib/services/ExportService';
 import { ProjectService } from '$lib/services/ProjectService';
 import { globalState } from '$lib/runes/main.svelte';
+import { nativeCaptions } from '$lib/render/nativeCaptions';
+import Exporter from '$lib/classes/Exporter';
 import { nativeMedia } from '$lib/render/nativeProject';
 import QPCFontProvider from '$lib/services/FontProvider';
 import tutorial from '../../../../static/tutorial/1774428451900961.json';
@@ -69,7 +71,7 @@ it('preserves both halves, WBW, translations and editor preferences after undo, 
 	globalState.currentProject = project;
 	const { history } = getProjectSession(project);
 	const track = project.content.timeline.getRecitationTrack();
-	const clip = track.clips[1] as SubtitleClip;
+	const clip = track.clips[0] as SubtitleClip;
 	const verse = new Verse(
 		1,
 		['بسم', 'الله', 'الرحمن', 'الرحيم'].map((w) => new Word(w, w, w))
@@ -87,7 +89,7 @@ it('preserves both halves, WBW, translations and editor preferences after undo, 
 	);
 	expect(fetchVerse).not.toHaveBeenCalled();
 	const split = encodeProject(project);
-	expect(track.clips.length).toBe(16);
+	expect(track.clips.length).toBe(9);
 	expect(history.undo()).toBe(true);
 	expect(encodeProject(project).content).toEqual(before.content);
 	expect(history.redo()).toBe(true);
@@ -106,7 +108,7 @@ it('preserves both halves, WBW, translations and editor preferences after undo, 
 	expect(subtitles).toBeInstanceOf(SubtitleTrack);
 	expect(loaded.projectEditorState.timeline.zoom).toBe(123);
 	expect(loaded.projectEditorState.currentTab).toBe(ProjectEditorTabs.Export);
-	for (const index of [1, 2]) {
+	for (const index of [0, 1]) {
 		const part = subtitles.clips[index] as SubtitleClip;
 		expect(part.id).toBe(track.clips[index].id);
 		expect(part.alignmentMetadata?.words.length).toBeGreaterThan(0);
@@ -129,6 +131,77 @@ it('leaves the previous file usable when staging or publication fails', async ()
 	}
 	await ProjectService.saveAndIndex(project);
 	expect((await ProjectService.load(project.detail.id)).detail.name).toBe('changed');
+});
+
+it('opens existing V4 subtitle gaps without shifting real clips or persisting placeholders', () => {
+	const file = encodeProject(decodeProject(tutorial));
+	const source = file.content.timeline.tracks.find(({ type }) => type === TrackType.Subtitle)!;
+	const expected = source.clips.map(({ id, startTime, endTime }) => [id, startTime, endTime]);
+	source.clips.splice(0, 0, {
+		type: 'Silence',
+		id: 501,
+		startTime: 0,
+		endTime: 199,
+		duration: 199
+	});
+	source.clips.splice(2, 0, {
+		type: 'Silence',
+		id: 502,
+		startTime: 3221,
+		endTime: 3359,
+		duration: 138
+	});
+
+	const project = decodeProject(file);
+	const track = project.content.timeline.getRecitationTrack();
+	expect(track.clips.map(({ id, startTime, endTime }) => [id, startTime, endTime])).toEqual(
+		expected
+	);
+	expect(track.getCurrentClip(50)).toBeNull();
+	expect(track.getCurrentClip(3300)).toBeNull();
+	expect(source.clips[0].type).toBe('Silence');
+	project.projectEditorState.subtitlesEditor.markedSubtitleStart = 50;
+	const saved = encodeProject(project);
+	expect(JSON.stringify(saved)).not.toContain('"type":"Silence"');
+	expect(saved.preferences.subtitlesEditor).not.toHaveProperty('markedSubtitleStart');
+});
+
+it('keeps animated captions and SRT cues out of leading, internal and trailing gaps', async () => {
+	const project = decodeProject(tutorial);
+	const { timeline, projectTranslation } = project.content;
+	const track = timeline.getRecitationTrack();
+	const first = new PredefinedSubtitleClip(200, 3220, 'Other', 'نص أول', false, null, null);
+	const second = new PredefinedSubtitleClip(3360, 9100, 'Other', 'نص ثان', false, null, null);
+	const edition = projectTranslation.addedTranslationEditions[0].name;
+	first.translations[edition] = new PredefinedSubtitleTranslation('First caption');
+	second.translations[edition] = new PredefinedSubtitleTranslation('Second caption');
+	const arabic = project.content.videoStyle.getStylesOfTarget('arabic');
+	arabic.findStyle('font-family')!.value = 'Hafs';
+	track.clips = [first, second];
+	const rows = nativeCaptions(project);
+	for (const time of [0, first.endTime, 3300, second.endTime, second.endTime + 500]) {
+		expect(track.getCurrentClip(time)).toBeNull();
+		const frame = rows.find(({ start, end }) => start <= time && time < end)!;
+		expect(
+			frame.rows.filter(({ id, runs }) => (id === 'arabic' || id === edition) && runs.length)
+		).toEqual([]);
+	}
+	for (const clip of [first, second]) {
+		const frame = rows.find(({ start }) => start === clip.startTime)!;
+		const arabic = frame.rows.find(({ id }) => id === 'arabic')!;
+		expect(arabic.runs.length).toBeGreaterThan(0);
+		expect(arabic.ranges).toEqual([[clip.startTime, clip.endTime]]);
+	}
+	const exported = await Exporter.generateSubtitles(project, {
+		subtitleFormat: 'SRT',
+		includedTarget: { [edition]: true },
+		exportVerseNumbers: {},
+		arabicTextFormat: 'Plain',
+		customFileName: ''
+	});
+	expect(exported.count).toBe(2);
+	expect(exported.fileContent).toContain('00:00:00,200 --> 00:00:03,220');
+	expect(exported.fileContent).toContain('00:00:03,360 --> 00:00:09,100');
 });
 
 it('drops obsolete subtitle image paths when opening and saving a project', () => {
@@ -235,12 +308,12 @@ it('keeps ISO text literal and rejects malformed recitation tracks', () => {
 	const data = structuredClone(tutorial);
 	const iso = '2026-01-02T03:04:05.000Z';
 	data.detail.name = iso;
-	const clip = data.content.timeline.tracks[1].clips[1];
+	const clip = data.content.timeline.tracks[1].clips[0];
 	Object.assign(clip, { text: iso });
 	const project = decodeProject(data);
 	expect(project.detail.name).toBe(iso);
 	expect(project.detail.createdAt).toBeInstanceOf(Date);
-	expect((project.content.timeline.tracks[1].clips[1] as SubtitleClip).text).toBe(iso);
+	expect((project.content.timeline.tracks[1].clips[0] as SubtitleClip).text).toBe(iso);
 	clip.type = 'Asset';
 	expect(() => decodeProject(data)).toThrow();
 });
@@ -273,12 +346,12 @@ it('refuses late saves from deleted sessions even if the same identifier is reus
 
 it('derives saved durations from both bounds and validates them on read', () => {
 	const project = decodeProject(tutorial);
-	const clip = project.content.timeline.tracks[1].clips[1];
+	const clip = project.content.timeline.tracks[1].clips[0];
 	const mediaClip = new AssetClip(86_400_000.1234, 86_400_000.1246, 1);
 	expect(mediaClip.duration).toBe(0.002);
 	clip.endTime += 42;
 	const data = encodeProject(project);
-	const saved = data.content.timeline.tracks[1].clips[1];
+	const saved = data.content.timeline.tracks[1].clips[0];
 	expect(saved.duration).toBe(clip.endTime - clip.startTime);
 	const media = data.content.timeline.tracks.find((track) => track.type === 'Audio')!.clips[0];
 	media.sourceStartTime = -1;
@@ -295,7 +368,7 @@ it.each(['switch', 'edit', 'failure'])(
 		globalState.currentProject = project;
 		const { history } = getProjectSession(project);
 		const track = project.content.timeline.getRecitationTrack();
-		const clip = track.clips[1] as SubtitleClip;
+		const clip = track.clips[0] as SubtitleClip;
 		project.projectEditorState.timeline.cursorPosition = track.getDuration().ms + 500;
 		const verse = new Verse(1, [new Word('word', 'word', 'one')]);
 		const spy = vi.spyOn(project.content.projectTranslation, 'downloadVerseTranslation');
@@ -379,7 +452,7 @@ it('shares automatic WBW cuts with the editor without losing review flags or tou
 	const otherBefore = encodeProject(other);
 	const { history } = getProjectSession(project);
 	const track = project.content.timeline.getRecitationTrack();
-	const clip = track.clips[1] as SubtitleClip;
+	const clip = track.clips[0] as SubtitleClip;
 	clip.comeFromIA = true;
 	clip.needsReview = true;
 	const verse = new Verse(
@@ -406,7 +479,7 @@ it('shares automatic WBW cuts with the editor without losing review flags or tou
 it('rolls back the first automatic boundary if another boundary of the same segment fails', async () => {
 	const project = decodeProject(tutorial);
 	const { history } = getProjectSession(project);
-	const clip = project.content.timeline.getRecitationTrack().clips[1] as SubtitleClip;
+	const clip = project.content.timeline.getRecitationTrack().clips[0] as SubtitleClip;
 	const verse = new Verse(
 		1,
 		['a', 'b', 'c', 'd'].map((w) => new Word(w, w, w))
@@ -589,8 +662,8 @@ it('isolates identical clip IDs, alignment edits, style history and save snapsho
 	globalState.currentProject = visible;
 	const track = background.content.timeline.getRecitationTrack();
 	const other = visible.content.timeline.getRecitationTrack();
-	const clip = track.clips[1] as SubtitleClip;
-	const peer = other.clips[1] as SubtitleClip;
+	const clip = track.clips[0] as SubtitleClip;
+	const peer = other.clips[0] as SubtitleClip;
 	expect(clip.id).toBe(peer.id);
 	const before = JSON.stringify(encodeProject(visible));
 	const own = getProjectSession(background).history;
@@ -661,5 +734,5 @@ it('isolates identical clip IDs, alignment edits, style history and save snapsho
 	expect(displayed.dirty).toBe(false);
 	expect(JSON.stringify(encodeProject(visible))).toBe(before);
 	const copy = decodeProject(encodeProject(background));
-	expect(copy.content.timeline.getRecitationTrack().clips[1].startTime).toBe(start + 1.125);
+	expect(copy.content.timeline.getRecitationTrack().clips[0].startTime).toBe(start + 1.125);
 });

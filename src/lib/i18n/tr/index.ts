@@ -504,8 +504,6 @@ const tr = {
 			'Altyazıyı bölmek için imlecin kesinlikle altyazının içinde olması gerekir.',
 		clipsTooShort: 'Ortaya çıkan klipler çok kısa olacaktır (en az 100 ms).',
 		endTimeMustBeGreater: 'Bitiş zamanı başlangıç ​​zamanından büyük olmalıdır.',
-		cannotAddSilenceTooShort:
-			"Sessizlik eklenemiyor: Sonuçta ortaya çıkan klip süresi 100 ms'den az olur.",
 		cannotShiftInvalidTiming: 'Kaydırılamıyor: geçersiz altyazı zamanlama değeri.',
 		cannotShiftBeforeZero: "Kaydırılamıyor: Bir veya daha fazla altyazı 0 ms'den önce başlayacak.",
 		clipAdditionError: 'Klip Ekleme Hatası',
@@ -780,7 +778,6 @@ const tr = {
 			'Altyazı çakışmasını önlemenin bir başka çözümü de stilleri kullanmaktır.',
 		antiCollisionNoticeHelpAnd: 've',
 		antiCollisionNoticeHelpTargets: 'Hem Arapça hem de çeviriler için.',
-		silentSegment: 'Sessiz bölüm',
 		wordStyleColor: 'Kelime stili rengi',
 		uploadProgress: 'Yükleme ilerlemesi',
 		estimatedProgress: 'Tahmini ilerleme',
@@ -917,10 +914,6 @@ const tr = {
 			'Altyazıları daha sonra daha hassas bir şekilde bölüp düzenleyebilmeniz için kelime başına zamanlamayı saklar.',
 		wbwTimestampsOnlyMuaalem:
 			'Kelime kelime zaman damgaları yalnızca Muaalem v3.2 modelinde desteklenir.',
-		fillGapsWithSilence: 'Boşlukları sessizlik klipleriyle doldurun',
-		extendSubtitleBeforeSilence: 'Altyazıyı sessize almadan önce şu kadar genişlet:',
-		extendBeforeSilenceHint:
-			'Bu, bir sessizlik bloğunun hemen öncesindeki segmenti {ms} ms kadar uzatır.',
 		adjustSegmentation: 'Segmentasyonu ayarlayın',
 		adjustSegmentationDesc: 'Önce bir ön ayar kullanın, ardından gerekirse ince ayar yapın.',
 		chooseModelAndPerformance: 'Model ve performansı seçin',
@@ -932,8 +925,6 @@ const tr = {
 		endLater: 'Daha sonra bitir',
 		timelineBehavior: 'Zaman çizelgesi',
 		timelineBehaviorDesc: 'Hizalanmış sonuçların zaman çizelgesine nasıl ekleneceğini seçin.',
-		keepSilentGaps: 'Sessiz boşlukları koruyun',
-		keepSubtitlesVisible: 'Altyazıları bölümler arasında görünür tutun',
 		extendIntoSilence: 'Önceki altyazıyı şu şekilde sessizliğe genişlet:',
 		modelLabel: 'Model',
 		deviceLabel: 'Cihaz',
@@ -1095,7 +1086,6 @@ const tr = {
 		toggleAlwaysShow: '"Her Zaman Göster" stilini değiştir',
 		editStyleContext: 'Stili düzenle',
 		editSubtitleContext: 'Altyazıyı düzenle',
-		addSilenceLeft: 'Sessizlik ekle (solda)',
 		splitSubtitleContext: 'Altyazıyı böl',
 		removeSubtitleContext: 'Altyazıyı kaldır',
 		bookmarkContext: 'Yer imi',
@@ -1178,7 +1168,6 @@ const tr = {
 		waqfDescription:
 			'Vakıf işareti olmayan bölümler kelime/süre sınırlarını aşsa bile olduğu gibi kalır.',
 		split: 'Böl',
-		silenceLabel: 'SESSİZLİK',
 		predefinedLabel: 'ÖNCEDEN TANIMLANMIŞ',
 		wbwTimestampsMissing: '{count} altyazılarında kelime kelime zaman damgaları eksik.',
 		computeTimestamps: 'Zaman damgalarını hesapla',
@@ -1992,7 +1981,7 @@ const tr = {
 			notice:
 				'Yapay zekâ bağlamı değerlendirir, yerel olarak bulunan ayet eşleşmelerini reddedebilir veya yeni eşleşmeler bulabilir. Günlük dinî ifadeler otomatik olarak ayet kabul edilmez. Bir sözün alıntı olarak belirlenmesi, o sözü kimin söylediğini doğrulamaz.',
 			preserved:
-				'Zamanlama, sessizlik klipleri ve mevcut işaretlemeler korunur. Yeni bir işaretlemeyle bölünen metinlerin çevirisini kontrol edin.',
+				'Altyazı zamanları, boşluklar ve mevcut açıklamalar korunur. Yeni bir açıklamayla bölünen metnin çevirisini kontrol edin.',
 			skipped: 'Özel biçimlendirme veya kelime eşlemesi içeren bölümler korunur.',
 			keyRequired:
 				'Alıntıları tespit etmek için metin yapay zekâsı ayarlarına bir API anahtarı ekleyin.',
@@ -2043,7 +2032,7 @@ const tr = {
 			rearranging: 'Altyazılar anlama göre yeniden düzenleniyor',
 			rearrangeComplete: 'Altyazılar yeniden düzenlendi. Bu değişikliği geri alabilirsiniz.',
 			rearrangeSkipped:
-				'Kelime zamanlamaları eksik veya tutarsız olan ya da özel stiller, görseller veya görsel birleştirmeler içeren bazı klipler değiştirilmedi.',
+				'Kelime zamanlaması eksik veya tutarsız olan ya da özel biçimlendirme veya görsel birleştirme içeren klipler değiştirilmez.',
 			rearrangeNoTimings: 'Güvenilir kelime zamanlamaları olan düzenlenebilir altyazı bulunamadı.',
 			rearrangeSourceChanged:
 				'İşlem sırasında altyazılar veya proje değişti. Yeniden düzenleme uygulanmadı.',
@@ -2052,9 +2041,9 @@ const tr = {
 			rearrangeProviderError:
 				'Metin yapay zekâsına gönderilen istek başarısız oldu. API anahtarınızı, uç nokta adresini, modeli ve hesap kotanızı kontrol edin.',
 			rearrangeNotice:
-				'Sessizlik klipleri korunur. Bir saniye veya daha uzun duraklamalarda mutlaka yeni bir altyazı başlar. Yeniden düzenlemeden sonra çevirileri kontrol edin.',
+				'Boşluklar korunur. Ölçülen bir saniye veya daha uzun duraklamalarda bölme yapılır. Yeniden düzenlemeden sonra çevirileri kontrol edin.',
 			rearrangeTimingNotice:
-				'Eski projelerde kelimelerin gerçek bitiş zamanları eksik olabilir. Mevcut sessizlik klipleri korunur, ancak ses yeniden metne dönüştürülmeden diğer duraklamalar kurtarılamaz.',
+				'Eski projelerde özgün kelime bitişleri olmayabilir. Mevcut boşluklar korunur. Diğer duraklamaları bulmak için yeniden yazıya döküm gerekir.',
 			rearrangeKeyRequired:
 				'Altyazıları yeniden düzenleyebilmek için metin yapay zekâsı ayarlarına bir API anahtarı ekleyin.',
 			additionalPreferences: 'Ek tercihler',
@@ -3121,7 +3110,7 @@ const tr = {
 			EDIT_TRANSLATION_AT_CURSOR: 'İmleçte Çeviri Düzenleyiciyi Aç',
 			EDIT_WBW_TIMESTAMP_AT_CURSOR: "WBW Zaman Damgası Düzenleyicisini İmleç'te açın",
 			EDIT_WBW_STYLE_AT_CURSOR: 'WBW Stilini/Çevirisini İmleçte Aç',
-			ADD_SILENCE: 'Sessizlik Ekle',
+			MARK_SUBTITLE_START: 'Altyazı başlangıcını işaretle',
 			SET_LAST_SUBTITLE_END: 'Altyazı Bitiş Zamanını Ayarla',
 			SET_LAST_SUBTITLE_START: 'Altyazı Başlangıç Zamanını Ayarla',
 			ADD_CUSTOM_TEXT_CLIP: 'Özel Metin Klibi Ekle',
@@ -3155,7 +3144,7 @@ const tr = {
 			RESET_START_CURSOR: 'Başlangıç imlecini bitiş imleci konumuna getirin',
 			REFETCH_WBW_TIMESTAMPS:
 				'İmlecin altındaki altyazı için kelime kelime zaman damgalarını yeniden hesaplayın',
-			REMOVE_SUBTITLE_AT_CURSOR: 'İmlecin altındaki altyazıyı silin veya klibi sessize alın',
+			REMOVE_SUBTITLE_AT_CURSOR: 'İmlecin altındaki altyazıyı siler',
 			SELECT_ALL_WORDS: 'Geçerli ayetteki tüm kelimeleri seç',
 			SET_END_TO_LAST: 'Bitiş imlecini sonraki noktalama işaretine taşı',
 			SET_END_TO_PREVIOUS: 'Bitiş imlecini önceki noktalama işaretine taşı',
@@ -3168,7 +3157,7 @@ const tr = {
 				'İmlecin altındaki altyazı için WBW zaman damgası düzenleyicisini açın',
 			EDIT_WBW_STYLE_AT_CURSOR:
 				'İmlecin altındaki altyazı için WBW stilini ve çeviri düzenlemeyi açın',
-			ADD_SILENCE: 'Zaman çizelgesine sessiz bir dönem ekleme',
+			MARK_SUBTITLE_START: 'Oynatma konumunu sonraki altyazının başlangıcı olarak işaretle',
 			SET_LAST_SUBTITLE_END:
 				'Altyazının bitiş zamanını imleç konumunda ayarlayın ve sonraki altyazı başlangıcını ayarlayın',
 			SET_LAST_SUBTITLE_START:
@@ -3511,7 +3500,7 @@ const tr = {
 		styleLimitations: 'Stil sınırlamaları',
 		styleLimitationsDesc: 'Video stilleri varsayılan ayarlara sıfırlanacak',
 		customTexts: 'Özel metinler',
-		customTextsDesc: 'Sessizlik klipleriyle değiştirilecek',
+		customTextsDesc: 'Özel metinler atlanacak',
 		internetRequired: 'İnternet Bağlantısı Gerekli',
 		internetRequiredDesc:
 			"Geçiş sırasında okuyucu verilerini ve Kur'an metnini indirmek için aktif bir internet bağlantısı gereklidir.",

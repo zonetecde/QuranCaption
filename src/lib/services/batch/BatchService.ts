@@ -388,11 +388,7 @@ export class BatchService {
 					const result = await runAutoSegmentationFromImportedJsonForProject(
 						project,
 						await readTextFile(row.segmentationJsonPath),
-						{
-							fillBySilence: settings?.fillBySilence,
-							extendBeforeSilence: settings?.extendBeforeSilence,
-							extendBeforeSilenceMs: settings?.extendBeforeSilenceMs
-						}
+						{}
 					);
 					if (!result || result.status !== 'completed') {
 						throw new Error(

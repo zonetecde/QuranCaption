@@ -3,13 +3,17 @@ import { citationPart, quranPart, textPart } from '$lib/core/speechParts';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import {
+	Asset,
+	AssetClip,
+	AssetType,
+	Duration,
 	Project,
 	ProjectContent,
 	ProjectDetail,
-	SilenceClip,
 	Timeline,
 	TrackType
 } from '$lib/classes';
+import { AssetTrack } from '$lib/classes/Track.svelte';
 import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
 import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 import Settings from '$lib/classes/Settings.svelte';
@@ -307,13 +311,7 @@ test.each(['edit', 'switch', 'cancel', 'translations', 'undo'])(
 );
 
 test('sends chronological speech blocks then extends short results into silence with undo support', async () => {
-	const silence = new SilenceClip(1001, 1999);
-	track.clips = [
-		subtitle(0, 'one two'),
-		silence,
-		subtitle(2000, 'three four'),
-		subtitle(3000, 'five six')
-	];
+	track.clips = [subtitle(0, 'one two'), subtitle(2000, 'three four'), subtitle(3000, 'five six')];
 	const before = track.clips.map((clip) => [
 		clip.id,
 		clip.startTime,
@@ -327,7 +325,7 @@ test('sends chronological speech blocks then extends short results into silence 
 		preferences: options,
 		timeline: [
 			{ type: 'speech', words: [{ text: 'one' }, { text: 'two' }] },
-			{ type: 'silence', start: 1.001, end: 1.999 },
+			{ type: 'silence', start: 1, end: 2 },
 			{
 				type: 'speech',
 				words: [{ text: 'three' }, { text: 'four' }, { text: 'five' }, { text: 'six' }]
@@ -335,17 +333,14 @@ test('sends chronological speech blocks then extends short results into silence 
 		]
 	});
 	expect(JSON.stringify(request.request.batch)).not.toMatch(/clipId|subtitleId/);
-	expect(track.clips.find((clip) => clip instanceof SilenceClip)).toMatchObject({
-		startTime: 1501,
-		endTime: 1999
-	});
+	expect(track.clips).toHaveLength(2);
+	expect(track.getCurrentClip(1700)).toBeNull();
 	const subs = track.clips.filter((clip): clip is SpeechClip => clip instanceof SpeechClip);
 	expect(subs.map((clip) => clip.text)).toEqual(['one two', 'three four five six']);
 	expect(subs.map((clip) => [clip.startTime, clip.endTime])).toEqual([
 		[0, 1500],
 		[2000, 4000]
 	]);
-	expect([silence.startTime, silence.endTime]).toEqual([1001, 1999]);
 	await ProjectHistoryManager.undo();
 	expect(globalState.getSpeechTrack.completedAiSteps.rearrangement).toBe(false);
 	expect(
@@ -371,8 +366,16 @@ test('extends split subtitles into existing silence without losing padding or WB
 	padded.duration = 1500;
 	padded.alignmentMetadata!.timeTo = 2.5;
 	const original = SpeechClip.fromJSON<SpeechClip>(padded.toJSON());
-	const silence = new SilenceClip(2501, 2999);
-	track.clips = [original, silence, subtitle(3000, 'three four'), new SilenceClip(4001, 6000)];
+	const source = new Asset();
+	source.id = 1;
+	source.filePath = 'speech.wav';
+	source.type = AssetType.Audio;
+	source.duration = new Duration(6000);
+	const audio = new AssetTrack(TrackType.Audio);
+	audio.clips = [new AssetClip(0, 6000, source.id)];
+	project.content.assets.push(source);
+	project.content.timeline.tracks.push(audio);
+	track.clips = [original, subtitle(3000, 'three four')];
 	vi.mocked(invoke).mockResolvedValue({
 		blocks: [
 			{ id: 0, ends: [1, 2] },
@@ -396,10 +399,8 @@ test('extends split subtitles into existing silence without losing padding or WB
 		words: [{ word: 'two', start: 0, end: 1.5, spokenDuration: 0.3 }]
 	});
 	plan.apply();
-	expect(track.clips).not.toContain(silence);
-	expect(track.clips.some((clip) => clip instanceof SilenceClip && clip.startTime === 4501)).toBe(
-		true
-	);
+	expect(track.clips).toHaveLength(3);
+	expect(track.getCurrentClip(4501)).toBeNull();
 	ProjectHistoryManager.undo();
 	expect(JSON.stringify(globalState.getSpeechTrack.toJSON())).toBe(before);
 	ProjectHistoryManager.redo();
@@ -411,8 +412,7 @@ test('extends short results without changing their semantic boundaries or transl
 	const translation = project.content.projectTranslation.createTranslationForText(first.parts);
 	translation.textPart(first.parts[0].id).text = 'un deux';
 	first.translations.french = translation;
-	const silence = new SilenceClip(1001, 1999);
-	track.clips = [first, silence, subtitle(2000, 'three four')];
+	track.clips = [first, subtitle(2000, 'three four')];
 	const plan = await previewProjectSubtitles(
 		project,
 		globalState.settings!.aiTranslationSettings,
@@ -420,7 +420,7 @@ test('extends short results without changing their semantic boundaries or transl
 		new AbortController().signal,
 		vi.fn()
 	);
-	expect(plan.before).toEqual([first, track.clips[2]]);
+	expect(plan.before).toEqual([first, track.clips[1]]);
 	expect(plan.after.map((clip) => [clip.startTime, clip.endTime])).toEqual([
 		[0, 1500],
 		[1500, 3000]
@@ -453,30 +453,18 @@ test('keeps measured pauses as semantic boundaries and shares insufficient silen
 		[0, 800],
 		[800, 1600]
 	]);
-	expect(
-		track.clips.some(
-			(item) => item instanceof SilenceClip && item.startTime === 301 && item.endTime === 1299
-		)
-	).toBe(false);
+	expect(track.clips).toHaveLength(2);
 });
 
-test('adds missing silence from zero to the first subtitle and restores the gap with undo', async () => {
+test('keeps the introduction empty while extending the first subtitle and supports undo', async () => {
 	track.clips = [subtitle(1000, 'first words')];
 	await rearrangeProjectSubtitles(project, options, new AbortController().signal, vi.fn());
-	expect(track.clips[0]).toBeInstanceOf(SilenceClip);
-	expect([track.clips[0].startTime, track.clips[0].endTime]).toEqual([0, 499]);
+	expect(track.clips).toHaveLength(1);
+	expect(track.clips[0].startTime).toBe(500);
+	expect(track.getCurrentClip(250)).toBeNull();
 	ProjectHistoryManager.undo();
 	expect(globalState.getSpeechTrack.clips).toHaveLength(1);
 	expect(globalState.getSpeechTrack.clips[0].startTime).toBe(1000);
-});
-
-test('shortens an existing initial silence without duplicating it or mutating its source', async () => {
-	const silence = new SilenceClip(0, 999);
-	track.clips = [silence, subtitle(1000, 'first words')];
-	await rearrangeProjectSubtitles(project, options, new AbortController().signal, vi.fn());
-	expect(track.clips.filter((clip) => clip instanceof SilenceClip)).toHaveLength(1);
-	expect([track.clips[0].startTime, track.clips[0].endTime]).toEqual([0, 499]);
-	expect(silence.endTime).toBe(999);
 });
 
 test('preserves quotations and Quran ranges when splitting and merging', async () => {
@@ -571,8 +559,7 @@ test('keeps independent translations attached to their occurrences through regro
 		translation.textPart(clip.parts[0].id).text = 'Translation: ' + clip.text;
 		clip.translations = { french: translation };
 	}
-	const silence = new SilenceClip(1001, 1999);
-	track.clips = [first, silence, second, third];
+	track.clips = [first, second, third];
 	await rearrangeProjectSubtitles(project, options, new AbortController().signal, vi.fn());
 	const extended = track.clips.find(
 		(clip): clip is SpeechClip => clip instanceof SpeechClip && clip.text === first.text

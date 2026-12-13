@@ -38,9 +38,6 @@ export type AutoSegmentationSettings = {
 	riwayah?: 'hafs' | 'warsh' | 'qalun' | 'shuba';
 	hfToken: string;
 	includeWbwTimestamps: boolean;
-	fillBySilence: boolean; // Si true, insère des SilenceClip. Sinon, étend les sous-titres.
-	extendBeforeSilence: boolean; // If true, extend subtitles before silence clips.
-	extendBeforeSilenceMs: number; // Extra ms added before silence when enabled.
 };
 
 export type StockMediaSettings = {
@@ -194,10 +191,7 @@ export default class Settings extends SerializableBase {
 		device: 'GPU',
 		riwayah: 'hafs',
 		hfToken: '',
-		includeWbwTimestamps: false,
-		fillBySilence: true,
-		extendBeforeSilence: false,
-		extendBeforeSilenceMs: 50
+		includeWbwTimestamps: false
 	});
 
 	aiTranslationSettings = $state<AITranslationSettings>({
@@ -379,10 +373,10 @@ export default class Settings extends SerializableBase {
 				name: 'Open WBW Style/Translation at Cursor',
 				description: 'Open WBW style and translation editing for the subtitle under the cursor'
 			},
-			ADD_SILENCE: {
+			MARK_SUBTITLE_START: {
 				keys: ['s'],
-				name: 'Add Silence',
-				description: 'Insert a silent period in the timeline'
+				name: 'Mark subtitle start',
+				description: 'Mark the playhead position as the start of the next subtitle'
 			},
 			SET_LAST_SUBTITLE_END: {
 				keys: ['m'],
@@ -412,7 +406,7 @@ export default class Settings extends SerializableBase {
 			},
 			REMOVE_SUBTITLE_AT_CURSOR: {
 				keys: ['delete'],
-				description: 'Delete the subtitle or silence clip under the cursor',
+				description: 'Delete the subtitle under the cursor',
 				name: 'Delete Clip at Cursor'
 			}
 		},

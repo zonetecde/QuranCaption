@@ -92,7 +92,9 @@
 			class:bg-accent={isDragOver}
 			class:border-color={!isDragOver}
 		>
-			{#if capabilities.fileDrop}<p class="text-secondary">{$LL.editor.dragAndDropJsonFile()}</p>{/if}
+			{#if capabilities.fileDrop}<p class="text-secondary">
+					{$LL.editor.dragAndDropJsonFile()}
+				</p>{/if}
 			<button
 				type="button"
 				class="btn mt-3 px-3 py-1.5 text-xs"
@@ -119,45 +121,6 @@
 				oninput={(event) =>
 					wizard.setImportedJsonRaw((event.currentTarget as HTMLTextAreaElement).value)}
 			></textarea>
-		</div>
-
-		<div class="rounded-lg border border-color bg-primary/40 p-3 space-y-2">
-			<label class="flex items-center gap-2 text-sm text-secondary"
-				><input
-					type="checkbox"
-					checked={wizard.fillBySilence}
-					onchange={(e) => wizard.setFillBySilence((e.currentTarget as HTMLInputElement).checked)}
-					class="accent-accent-primary"
-				/>
-				{$LL.editor.fillGapsWithSilence()}</label
-			>
-			{#if wizard.fillBySilence}
-				<div class="flex items-center gap-2 text-sm text-secondary">
-					<label for="import-extend-before-silence-ms" class="flex items-center gap-2"
-						><input
-							type="checkbox"
-							checked={wizard.extendBeforeSilence}
-							onchange={(e) =>
-								wizard.setExtendBeforeSilence((e.currentTarget as HTMLInputElement).checked)}
-							class="accent-accent-primary"
-						/>
-						{$LL.editor.extendSubtitleBeforeSilence()}</label
-					>
-					<input
-						id="import-extend-before-silence-ms"
-						type="number"
-						min="0"
-						max="2000"
-						step="10"
-						value={wizard.extendBeforeSilenceMs}
-						oninput={(e) =>
-							wizard.setExtendBeforeSilenceMs(Number((e.currentTarget as HTMLInputElement).value))}
-						disabled={!wizard.extendBeforeSilence}
-						class="w-24 rounded border border-color bg-primary px-2 py-1 text-xs text-primary"
-					/>
-					<span>ms</span>
-				</div>
-			{/if}
 		</div>
 
 		{#if wizard.importedJsonParseError}

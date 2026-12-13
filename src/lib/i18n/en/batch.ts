@@ -145,8 +145,6 @@ const batch = {
 	segmentationMinSilence: 'Minimum silence: {value} ms',
 	segmentationMinSpeech: 'Minimum speech: {value} ms',
 	segmentationPadding: 'Padding: {value} ms',
-	segmentationFillSilence: 'Gaps are filled with silence clips.',
-	segmentationFillExtend: 'Subtitles are extended to fill gaps.',
 	segmentationSameSettings: 'The same saved settings will be used for the entire run. ',
 	segmentationSequential: 'Projects are processed one at a time.',
 	segmentationCloudSpacing: 'Chapters move independently through alignment and timing queues.',

@@ -42,7 +42,6 @@ export type SubtitlesEditorProjectFixture = {
 	spies: {
 		addCustomClip: MockInstance;
 		addPredefinedSubtitle: MockInstance;
-		addSilence: MockInstance;
 		addSubtitle: MockInstance;
 		editSubtitle: MockInstance;
 		getStyle: MockInstance;
@@ -182,6 +181,9 @@ export function setupSubtitlesEditorProjectFixture(
 	if (quranSurahs) {
 		seedSubtitlesEditorQuranFixture(quranSurahs);
 	}
+	vi.spyOn(Quran, 'getVerseCount').mockImplementation(
+		(surah) => Quran.getSurahs().find((chapter) => chapter.id === surah)?.verses.length ?? 0
+	);
 
 	const projectEditorState = new ProjectEditorState();
 	projectEditorState.subtitlesEditor.selectedSurah = initialSurah;
@@ -204,6 +206,7 @@ export function setupSubtitlesEditorProjectFixture(
 	const addCustomClip = vi.fn();
 
 	globalState.currentProject = {
+		kind: 'recitation',
 		projectEditorState,
 		content: {
 			timeline: new Timeline([subtitleTrack]),
@@ -230,7 +233,6 @@ export function setupSubtitlesEditorProjectFixture(
 
 	const addSubtitle = vi.spyOn(subtitleTrack, 'addSubtitle').mockResolvedValue(true);
 	const editSubtitleSpy = vi.spyOn(subtitleTrack, 'editSubtitle').mockResolvedValue(true);
-	const addSilence = vi.spyOn(subtitleTrack, 'addSilence').mockReturnValue(true);
 	const addPredefinedSubtitle = vi
 		.spyOn(subtitleTrack, 'addPredefinedSubtitle')
 		.mockReturnValue(true);
@@ -246,7 +248,7 @@ export function setupSubtitlesEditorProjectFixture(
 	settings.shortcuts.SUBTITLES_EDITOR.ADD_SUBTITLE.keys = ['Enter'];
 	settings.shortcuts.SUBTITLES_EDITOR.REMOVE_LAST_SUBTITLE.keys = ['Backspace'];
 	settings.shortcuts.SUBTITLES_EDITOR.EDIT_LAST_SUBTITLE.keys = ['E'];
-	settings.shortcuts.SUBTITLES_EDITOR.ADD_SILENCE.keys = ['S'];
+	settings.shortcuts.SUBTITLES_EDITOR.MARK_SUBTITLE_START.keys = ['S'];
 	settings.shortcuts.SUBTITLES_EDITOR.ADD_CUSTOM_TEXT_CLIP.keys = ['C'];
 	settings.shortcuts.PREDEFINED_SUBTITLES.ADD_BASMALA.keys = ['B'];
 	settings.shortcuts.PREDEFINED_SUBTITLES.ADD_ISTIADHAH.keys = ['I'];
@@ -263,7 +265,6 @@ export function setupSubtitlesEditorProjectFixture(
 		spies: {
 			addCustomClip,
 			addPredefinedSubtitle,
-			addSilence,
 			addSubtitle,
 			editSubtitle: editSubtitleSpy,
 			getStyle,

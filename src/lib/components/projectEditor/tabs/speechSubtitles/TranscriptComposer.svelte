@@ -8,7 +8,6 @@
 	} from '$lib/core/time';
 	import { textPart, speechText, withTextSlots, type SpeechPart } from '$lib/core/speechParts';
 	import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
-	import { SilenceClip } from '$lib/classes';
 	import { normalizeTranscriptWordTimings } from '$lib/services/TranscriptTiming';
 	import type { TranscriptAlignmentMetadata } from '$lib/types/transcription';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -19,7 +18,8 @@
 	import StructuredTranscriptEditor from './transcriptComposer/StructuredTranscriptEditor.svelte';
 	import TranscriptBand from './TranscriptBand.svelte';
 	import type { TranscriptBandSelection } from '$lib/services/TranscriptBandService';
-	import { addSubtitlePreset, finishSubtitleEdit } from '$lib/services/SubtitleActions';
+	import { finishSubtitleEdit, markSubtitleStart } from '$lib/services/SubtitleActions';
+	import { deleteTimelineClips } from '$lib/editor/timelineEdits';
 	import ShortcutService from '$lib/services/ShortcutService';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 	import {
@@ -37,6 +37,7 @@
 	// Le compositeur remplace la liste à chaque frappe sans muter le segment avant validation.
 	let transcriptParts = $state.raw<SpeechPart[]>([textPart()]);
 	let loadedEditId: number | null = $state(null);
+	let gap: { start: number; end: number } | null = $state(null);
 	let lastSavedParts: SpeechPart[] | null = null;
 	let selectedTranscriptSelection = $state.raw<TranscriptBandSelection | null>(null);
 	let transcriptBandSelectionResetKey = $state(0);
@@ -58,14 +59,16 @@
 	const editorState = $derived(() => globalState.getSubtitlesEditorState);
 	const editedTranscript = $derived(() => {
 		const clip = editorState().editSubtitle;
-		return clip instanceof SpeechClip || clip instanceof SilenceClip ? clip : null;
+		return clip instanceof SpeechClip ? clip : null;
 	});
 	// Synchronise l'orchestration locale avec le segment choisi dans la timeline.
 	$effect(() => {
 		const clip = editedTranscript();
-		const parts = clip instanceof SpeechClip ? clip.parts : null;
+		const parts = clip?.parts ?? null;
 		if (clip && (clip.id !== loadedEditId || parts !== lastSavedParts)) {
 			loadedEditId = clip.id;
+			gap = null;
+			editorState().markedSubtitleStart = null;
 			selectedTranscriptSelection = null;
 			lastSavedParts = parts;
 			transcriptParts = parts ?? [textPart()];
@@ -94,6 +97,8 @@
 		selectedTranscriptSelection = null;
 		transcriptBandSelectionResetKey += 1;
 		loadedEditId = null;
+		gap = null;
+		editorState().markedSubtitleStart = null;
 		transcriptParts = [textPart()];
 	}
 
@@ -165,9 +170,8 @@
 	 */
 	function handleTranscriptBandSelection(selection: TranscriptBandSelection): void {
 		const clip = editedTranscript();
-		if (!clip || !selection.parts.length) return;
-		transcriptParts =
-			clip instanceof SpeechClip ? keepTextSlots(clip.parts, selection.parts) : selection.parts;
+		if ((!clip && !gap) || !selection.parts.length) return;
+		transcriptParts = clip ? keepTextSlots(clip.parts, selection.parts) : selection.parts;
 		selectedTranscriptSelection = { ...selection, parts: transcriptParts };
 		void submitTranscript(true);
 	}
@@ -219,27 +223,32 @@
 	}
 
 	/**
-	 * Ouvre ou ferme l'édition du sous-titre situé sous le curseur timeline.
-	 *
+	 * Ouvre le sous-titre ou le trou situé sous le curseur timeline, ou referme sa saisie.
 	 * @returns {void}
 	 */
 	export function handleEditSubtitleShortcut(): void {
-		ProjectHistoryManager.track('edit subtitle shortcut', () => {
-			const subtitleTrack = globalState.getSpeechTrack;
-			const clipUnderCursor = subtitleTrack.getCurrentClip(
-				globalState.getTimelineState.cursorPosition
-			);
-			if (!(clipUnderCursor instanceof SpeechClip || clipUnderCursor instanceof SilenceClip))
-				return;
-			const clip = clipUnderCursor;
+		const track = globalState.getSpeechTrack;
+		const time = globalState.getTimelineState.cursorPosition;
+		const clip = track.getCurrentClip(time);
+		if (clip instanceof SpeechClip) {
+			if (editorState().editSubtitle?.id === clip.id) cancelEditing();
+			else editorState().editSubtitle = clip;
+			return;
+		}
+		if (track.locked) return;
+		const range = track.getTranscriptGap(time);
+		if (!range) return;
+		if (gap?.start === range.start && gap.end === range.end) {
+			cancelEditing();
+			return;
+		}
+		cancelEditing();
+		gap = range;
+	}
 
-			if (editorState().editSubtitle?.id === clip.id) {
-				editorState().editSubtitle = null;
-				return;
-			}
-
-			editorState().editSubtitle = clip;
-		});
+	/** Marque le début de la prochaine saisie au curseur. @returns {void} */
+	export function handleMarkTranscriptStart(): void {
+		if (markSubtitleStart()) gap = null;
 	}
 
 	/**
@@ -264,10 +273,9 @@
 	 */
 	async function submitTranscript(keepEditing: boolean = false): Promise<void> {
 		const clip = editedTranscript();
-		// Un silence reste intact pendant la saisie jusqu'à la validation explicite.
-		if (keepEditing && clip instanceof SilenceClip) return;
+		if (keepEditing && !clip) return;
 
-		const parts = submittedParts(keepEditing && clip instanceof SpeechClip ? clip : undefined);
+		const parts = submittedParts(keepEditing ? (clip ?? undefined) : undefined);
 		const normalizedText = speechText(parts).trim();
 
 		if (!normalizedText) {
@@ -292,24 +300,11 @@
 			if (!clip) {
 				const added = globalState.getSpeechTrack.addTranscript(
 					parts,
-					globalState.getTimelineState.cursorPosition
+					gap?.end ?? globalState.getTimelineState.cursorPosition,
+					gap?.start ?? editorState().markedSubtitleStart ?? undefined
 				);
 				if (!added) toast.error(get(LL).editor.endTimeMustBeGreater());
 				return added;
-			}
-			if (clip instanceof SilenceClip) {
-				return ProjectHistoryManager.track('convert silence to subtitle', () => {
-					const track = globalState.getSpeechTrack;
-					const index = track.clips.indexOf(clip);
-					if (index === -1) return false;
-					track.clips[index] = new SpeechClip(
-						clip.startTime,
-						clip.endTime,
-						parts,
-						globalState.getProjectTranslation.createTranslationsForSubtitleText(parts)
-					);
-					return true;
-				});
 			}
 
 			const success = globalState.getSpeechTrack.editTranscript(clip, parts);
@@ -336,6 +331,8 @@
 		selectedTranscriptSelection = null;
 		transcriptBandSelectionResetKey += 1;
 		loadedEditId = null;
+		gap = null;
+		editorState().markedSubtitleStart = null;
 		transcriptParts = [textPart()];
 	}
 
@@ -350,7 +347,10 @@
 			document.querySelector('[data-quran-passage-selector]')
 		)
 			return;
-		if (event.key === 'Escape' && editedTranscript()) {
+		if (
+			event.key === 'Escape' &&
+			(editedTranscript() || gap || editorState().markedSubtitleStart !== null)
+		) {
 			event.preventDefault();
 			cancelEditing();
 			return;
@@ -378,7 +378,7 @@
 		if (
 			(editedTranscript()
 				? event.key.toLowerCase() === 's'
-				: globalState.settings?.shortcuts.SUBTITLES_EDITOR.ADD_SILENCE.keys.some(
+				: globalState.settings?.shortcuts.SUBTITLES_EDITOR.MARK_SUBTITLE_START.keys.some(
 						(key) => key.toLowerCase() === event.key.toLowerCase()
 					)) &&
 			!event.ctrlKey &&
@@ -390,14 +390,16 @@
 			event.preventDefault();
 			event.stopPropagation();
 			if (editedTranscript()) {
-				replaceEditedSubtitleWithSilence();
-			} else if (!event.repeat) addSubtitlePreset('Silence');
+				removeEditedTranscript();
+			} else if (!event.repeat) {
+				handleMarkTranscriptStart();
+			}
 			return;
 		}
 
 		if (
 			event.key === 'Enter' &&
-			editedTranscript() &&
+			(editedTranscript() || gap) &&
 			!(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) &&
 			!(
 				event.target instanceof Element &&
@@ -456,19 +458,14 @@
 	}
 
 	/**
-	 * Remplace le sous-titre en cours par un silence et valide l'édition.
-	 *
+	 * Efface le sous-titre en cours et conserve les positions voisines.
 	 * @returns {void}
 	 */
-	function replaceEditedSubtitleWithSilence(): void {
+	function removeEditedTranscript(): void {
 		const clip = editedTranscript();
-		if (!(clip instanceof SpeechClip)) return;
-
-		ProjectHistoryManager.track('replace subtitle with silence', () => {
-			globalState.getSpeechTrack.editSubtitleToSpecial(clip, 'Silence');
-		});
+		const project = globalState.currentProject;
+		if (!clip || !project || !deleteTimelineClips(project, [clip.id], false)) return;
 		globalState.updateVideoPreviewUI();
-		toast.success(get(LL).editor.subtitleUpdated());
 		cancelEditing();
 	}
 
@@ -482,7 +479,7 @@
 		if (
 			event.key !== 'Escape' ||
 			event.defaultPrevented ||
-			!editedTranscript() ||
+			(!editedTranscript() && !gap && editorState().markedSubtitleStart === null) ||
 			document.querySelector('[data-quran-passage-selector]')
 		)
 			return;
@@ -562,16 +559,14 @@
 		{#key loadedEditId}
 			<StructuredTranscriptEditor
 				bind:value={transcriptParts}
-				isEditing={Boolean(editedTranscript())}
-				isSilence={editedTranscript() instanceof SilenceClip}
+				isEditing={Boolean(editedTranscript() || gap)}
+				creatingInGap={Boolean(gap)}
 				onCancelEditing={cancelEditing}
 				onSubmit={submitTranscript}
 				onEditTimestamps={editedTranscript() instanceof SpeechClip
 					? openManualTimestamps
 					: undefined}
-				onConvertToSilence={editedTranscript() instanceof SpeechClip
-					? replaceEditedSubtitleWithSilence
-					: undefined}
+				onRemove={editedTranscript() ? removeEditedTranscript : undefined}
 			/>
 		{/key}
 

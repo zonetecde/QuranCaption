@@ -15,7 +15,7 @@ const migration = {
 	styleLimitations: 'قيود النمط',
 	styleLimitationsDesc: 'سيتم إعادة تعيين أنماط الفيديو إلى الإعدادات الافتراضية',
 	customTexts: 'النصوص المخصصة',
-	customTextsDesc: 'سيتم استبداله بمقاطع الصمت',
+	customTextsDesc: 'سيتم تخطي النصوص المخصصة',
 	internetRequired: 'مطلوب اتصال بالإنترنت',
 	internetRequiredDesc:
 		'يلزم وجود اتصال نشط بالإنترنت لتنزيل بيانات القارئ ونص القرآن أثناء الترحيل.',

@@ -2456,13 +2456,6 @@
 								})}
 							</p>
 						{/if}
-						<p class="sm:col-span-2">
-							{batchMessage(
-								segmentationConfiguration.snapshot.fillBySilence
-									? 'segmentationFillSilence'
-									: 'segmentationFillExtend'
-							)}
-						</p>
 					</div>
 				{/if}
 

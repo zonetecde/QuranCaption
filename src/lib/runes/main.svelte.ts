@@ -17,7 +17,7 @@ import type Exportation from '$lib/classes/Exportation.svelte';
 import type Settings from '$lib/classes/Settings.svelte';
 import { Status } from '$lib/classes/Status';
 import type { Style, StyleName } from '$lib/classes/VideoStyle.svelte';
-import type { CustomClip } from '$lib/classes/Clip.svelte';
+import { ClipWithTranslation, type CustomClip } from '$lib/classes/Clip.svelte';
 import type { ManualWordByWordDraftWord } from '$lib/services/WbwHelper';
 import type { PresetLibraryState } from '$lib/components/projectEditor/tabs/styleEditor/presets/types';
 import type { StockMediaLibraryState } from '$lib/components/projectEditor/tabs/videoEditor/assetsManager/stockMediaTypes';
@@ -435,8 +435,10 @@ function reflectChange(project: Project, change: ProjectChange): void {
 		const clips = project.content.timeline.getSubtitleTrack().clips;
 		const live = new Map(clips.map((clip) => [clip.id, clip] as const));
 		if (change === 'replaced') live.clear();
-		if (subtitlesEditor.editSubtitle)
-			subtitlesEditor.editSubtitle = live.get(subtitlesEditor.editSubtitle.id) ?? null;
+		if (subtitlesEditor.editSubtitle) {
+			const clip = live.get(subtitlesEditor.editSubtitle.id);
+			subtitlesEditor.editSubtitle = clip instanceof ClipWithTranslation ? clip : null;
+		}
 		if (
 			subtitlesEditor.pendingSplitEditNextId != null &&
 			!live.has(subtitlesEditor.pendingSplitEditNextId)

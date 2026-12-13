@@ -69,10 +69,6 @@ function subtitle(
 	};
 }
 
-function silence(startTime: number, endTime: number): ExportSubtitleCaptureClip {
-	return { startTime, endTime, kind: 'silence' };
-}
-
 function predefined(startTime: number, endTime: number): ExportSubtitleCaptureClip {
 	return { startTime, endTime, kind: 'predefined' };
 }
@@ -136,8 +132,8 @@ describe('resolveCurrentSurahFromClips', () => {
 		expect(resolveCurrentSurahFromClips([subtitle(0, 500, 1)], 250)).toBe(1);
 	});
 
-	it('returns the previous subtitle surah when the cursor is inside a silence clip', () => {
-		const clips = [subtitle(0, 500, 1), silence(501, 800), subtitle(801, 1200, 4)];
+	it('returns the previous subtitle surah when the cursor is in a gap', () => {
+		const clips = [subtitle(0, 500, 1), subtitle(801, 1200, 4)];
 		expect(resolveCurrentSurahFromClips(clips, 650)).toBe(1);
 	});
 
@@ -166,7 +162,7 @@ describe('resolveCurrentSurahFromClips', () => {
 	});
 
 	it('returns -1 when there is no subtitle at all', () => {
-		expect(resolveCurrentSurahFromClips([silence(0, 500), predefined(600, 700)], 650)).toBe(-1);
+		expect(resolveCurrentSurahFromClips([predefined(600, 700)], 650)).toBe(-1);
 	});
 });
 
@@ -666,52 +662,20 @@ describe('calculateCaptureTimingsForRange', () => {
 		);
 	});
 
-	it('captures a same-verse silence even when an export starts inside it', () => {
-		const clips = [
-			{ ...subtitle(0, 500, 1), displayVerse: '1-2' },
-			silence(501, 999),
-			{ ...subtitle(1000, 1500, 1), verse: 2, displayVerse: '1-2' }
-		];
-		const full = calculateTimings(clips, [], 0, 1500, 200, true);
-		expect(full.exactCaptureTimingValues.get(500)).toBe(500);
-		expect(full.verseNumberSilenceTimings).toEqual(new Set([501, 999]));
-		expect(full.imgWithNothingShown).toEqual({ [blankKey(1)]: 1500 });
-
-		const partial = calculateTimings(clips, [], 700, 1500, 200, true);
-		const plan = buildExportCaptureJobPlan({
-			timings: partial,
-			rangeStart: 700,
-			rangeEnd: 1500,
-			fadeDuration: 200,
-			workerCount: 1,
-			isBlankCaptureTiming: () => true,
-			getReusableBlankFileName: () => 'blank'
-		});
-		for (const timing of [700, 999]) {
-			expect(plan.captureJobs).toContainEqual(
-				expect.objectContaining({
-					timing,
-					captureTiming: timing,
-					isBlankImage: false,
-					reusableBlankFileName: null
-				})
-			);
+	it.each([true, false])(
+		'keeps an empty gap with a shared displayed verse number (%s)',
+		(sameVerse) => {
+			const clips = [
+				{ ...subtitle(0, 500, 1), displayVerse: '1-2' },
+				{ ...subtitle(1000, 1500, 1), verse: 2, displayVerse: sameVerse ? '1-2' : '2' }
+			];
+			const full = calculateTimings(clips, [], 0, 1500, 200, true);
+			expect(full.exactCaptureTimings.has(500)).toBe(false);
+			expect(full.imgWithNothingShown).toEqual({ [blankKey(1)]: 500 });
+			expect(full.blankImgs[blankKey(1)]).toEqual([1500]);
+			expect(calculateTimings(clips, [], 700, 1500, 200, true).uniqueSorted[0]).toBe(700);
 		}
-	});
-
-	it('keeps a blank silence between different verses', () => {
-		const result = calculateTimings(
-			[subtitle(0, 500, 1), silence(501, 999), { ...subtitle(1000, 1500, 1), verse: 2 }],
-			[],
-			0,
-			1500,
-			200,
-			true
-		);
-		expect(result.verseNumberSilenceTimings?.size).toBe(0);
-		expect(result.imgWithNothingShown).toEqual({ [blankKey(1)]: 500 });
-		expect(result.blankImgs[blankKey(1)]).toContain(999);
-	});
+	);
 
 	it('keeps the blank boundary when the next subtitle belongs to another verse', () => {
 		const result = calculateTimings(
@@ -743,19 +707,6 @@ describe('calculateCaptureTimingsForRange', () => {
 			[blankKey(112)]: 1_500
 		});
 		expect(result.blankImgs).toEqual({});
-	});
-
-	it('reuses an existing blank image during silence clips on the same surah', () => {
-		const result = calculateTimings([subtitle(0, 500, 1), silence(501, 900)]);
-
-		expect(result.imgWithNothingShown).toEqual({ [blankKey(1)]: 500 });
-		expect(result.blankImgs[blankKey(1)]).toEqual([900]);
-		expect(hasTiming(result.blankImgs, 900)).toEqual({
-			hasIt: true,
-			key: blankKey(1),
-			surah: 1
-		});
-		expect(hasBlankImg(result.imgWithNothingShown, 1)).toBe(true);
 	});
 
 	it('registers a separate blank image state when a timed overlay is still visible at subtitle end', () => {
@@ -794,7 +745,7 @@ describe('calculateCaptureTimingsForRange', () => {
 	it('does not create or reuse a blank at an internal arabic merge transition', () => {
 		const result = calculateTimings([
 			subtitle(0, 500, 1, 'merge-1', 'arabic'),
-			subtitle(501, 1_000, 1, 'merge-1', 'arabic')
+			subtitle(500, 1_000, 1, 'merge-1', 'arabic')
 		]);
 
 		expect(result.uniqueSorted).toContain(500);
@@ -807,7 +758,7 @@ describe('calculateCaptureTimingsForRange', () => {
 	it('does not create or reuse a blank at an internal translation merge transition', () => {
 		const result = calculateTimings([
 			subtitle(0, 500, 1, 'merge-1', 'translation'),
-			subtitle(501, 1_000, 1, 'merge-1', 'translation')
+			subtitle(500, 1_000, 1, 'merge-1', 'translation')
 		]);
 
 		expect(result.uniqueSorted).toContain(500);
@@ -819,7 +770,7 @@ describe('calculateCaptureTimingsForRange', () => {
 	it('keeps the exact cursor time for decimal internal translation merge transitions', () => {
 		const result = calculateTimings([
 			subtitle(0, 500.4, 1, 'merge-1', 'translation'),
-			subtitle(501, 1_000, 1, 'merge-1', 'translation')
+			subtitle(500.4, 1_000, 1, 'merge-1', 'translation')
 		]);
 
 		expect(result.uniqueSorted).toContain(500);
@@ -830,7 +781,7 @@ describe('calculateCaptureTimingsForRange', () => {
 	it('does not capture an internal full merge transition', () => {
 		const result = calculateTimings([
 			subtitle(0, 500, 1, 'merge-1', 'both'),
-			subtitle(501, 1_000, 1, 'merge-1', 'both')
+			subtitle(500, 1_000, 1, 'merge-1', 'both')
 		]);
 
 		expect(result.uniqueSorted).not.toContain(500);
@@ -842,8 +793,8 @@ describe('calculateCaptureTimingsForRange', () => {
 	it('keeps internal merged transitions as real captures across a three-clip group', () => {
 		const result = calculateTimings([
 			subtitle(0, 500, 1, 'merge-1', 'arabic'),
-			subtitle(501, 1_000, 1, 'merge-1', 'arabic'),
-			subtitle(1_001, 1_500, 1, 'merge-1', 'arabic')
+			subtitle(500, 1_000, 1, 'merge-1', 'arabic'),
+			subtitle(1_000, 1_500, 1, 'merge-1', 'arabic')
 		]);
 
 		expect(result.uniqueSorted).toContain(500);
@@ -858,7 +809,7 @@ describe('calculateCaptureTimingsForRange', () => {
 	it('forces a real capture for the no-translation frame inside an arabic merge transition', () => {
 		const result = calculateTimings([
 			subtitle(0, 500, 1, 'merge-1', 'arabic'),
-			subtitle(501, 1_000, 1, 'merge-1', 'arabic')
+			subtitle(500, 1_000, 1, 'merge-1', 'arabic')
 		]);
 
 		expect(result.uniqueSorted).toContain(500);
@@ -938,26 +889,26 @@ describe('calculateCaptureTimingsForRange', () => {
 
 	it('keeps verse number hidden outside subtitle-active timings even inside its global timed range', () => {
 		const result = calculateTimings(
-			[subtitle(0, 500, 1), silence(501, 900)],
+			[subtitle(0, 500, 1)],
 			[timedOverlay('verse-number', 0, 1_000, false, (timing) => timing >= 0 && timing <= 500)]
 		);
 
 		expect(result.imgWithNothingShown).toEqual({ [blankKey(1)]: 500 });
-		expect(result.blankImgs).toEqual({ [blankKey(1)]: [900] });
+		expect(result.blankImgs).toEqual({});
 	});
 
 	it('keeps duplicate blank timings in uniqueSorted so numeric PNG files are generated', () => {
 		const result = calculateTimings(
-			[subtitle(501, 10_161, 1), silence(10_162, 11_170), subtitle(11_171, 20_000, 1)],
+			[subtitle(501, 10_161, 1), subtitle(11_171, 20_000, 1)],
 			[],
 			0,
 			21_000,
 			900
 		);
 
-		expect(result.uniqueSorted).toEqual(expect.arrayContaining([1_401, 10_161, 11_170, 12_071]));
+		expect(result.uniqueSorted).toEqual(expect.arrayContaining([1_401, 10_161, 12_071, 20_000]));
 		expect(result.imgWithNothingShown).toEqual({ [blankKey(1)]: 10_161 });
-		expect(result.blankImgs[blankKey(1)]).toContain(11_170);
+		expect(result.blankImgs[blankKey(1)]).toContain(20_000);
 	});
 
 	it('marks current-word-only intermediate captures to hide only arabic text', () => {

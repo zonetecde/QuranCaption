@@ -245,6 +245,25 @@ describe('SpeechTrack', () => {
 		expect(merged.parts[verse.id].inlineStyleRuns).toEqual([style]);
 	});
 
+	it('inserts a transcript in a real gap without changing either neighbour', () => {
+		const first = segment(0);
+		const second = segment(5000);
+		expect(track.getTranscriptGap(3400)).toEqual({ start: 2999, end: 5000 });
+		expect(track.getTranscriptGap(5500)).toBeNull();
+		expect(track.addTranscript('New segment', 4500, 3500)).toBe(true);
+		const inserted = track.clips[1];
+		expect(track.clips).toEqual([first, inserted, second]);
+		expect([inserted.startTime, inserted.endTime]).toEqual([3500, 4500]);
+		expect(track.getCurrentClip(3200)).toBeNull();
+		expect(track.getCurrentClip(4700)).toBeNull();
+		expect(track.addTranscript('Overlaps', 4600, 4000)).toBe(false);
+		const { history } = getProjectSession(project);
+		expect(history.undo()).toBe(true);
+		expect(track.getCurrentClip(4000)).toBeNull();
+		expect(history.redo()).toBe(true);
+		expect(track.clips).toEqual([first, inserted, second]);
+	});
+
 	it('does not reuse another clip’s IDs on insert or paste', () => {
 		const quote = citationPart('quoted phrase');
 		quote.inlineStyleRuns = [style];
@@ -426,6 +445,8 @@ describe('SpeechTrack', () => {
 		expect(first.text).toBe('word quoted phrase word');
 		expect(second.text).toBe('quoted phrase');
 		expect(first.alignmentMetadata?.words[3].start).toBe(3);
+		expect(first.endTime).toBe(4000);
+		expect(second.startTime).toBe(first.endTime);
 		expect(await move(2999)).toBe(true);
 		expect(second.text).toBe('word quoted phrase');
 		expect(second.alignmentMetadata?.words[0].start).toBe(0);

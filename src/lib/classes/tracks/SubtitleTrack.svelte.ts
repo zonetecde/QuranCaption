@@ -37,6 +37,7 @@ export class SubtitleTrack extends SubtitleSplitTrack {
 		if (
 			!(left instanceof SubtitleClip) ||
 			!(right instanceof SubtitleClip) ||
+			right.startTime - left.endTime > 1 ||
 			left.surah !== right.surah ||
 			left.verse !== right.verse ||
 			left.endWordIndex + 1 !== right.startWordIndex ||
@@ -191,12 +192,17 @@ export class SubtitleTrack extends SubtitleSplitTrack {
 	 * Ajoute un sous-titre prédéfini jusqu'à la position courante du curseur.
 	 * @param {PredefinedSubtitleType} type Type de sous-titre prédéfini à créer.
 	 * @param {number} endTime Fin du segment en ms.
+	 * @param {number} [requestedStart] Début explicitement marqué en millisecondes.
 	 * @returns {boolean} `true` lorsque le clip a été ajouté.
 	 */
-	addPredefinedSubtitle(type: PredefinedSubtitleType, endTime: number): boolean {
+	addPredefinedSubtitle(
+		type: PredefinedSubtitleType,
+		endTime: number,
+		requestedStart?: number
+	): boolean {
+		const startTime = this.getSubtitleInsertionStart(endTime, requestedStart);
+		if (startTime === null) return false;
 		return editDocument(this, 'add predefined subtitle', () => {
-			const startTime = this.getDuration().ms + 1;
-			if (this.locked || !Number.isFinite(endTime) || endTime < startTime) return false;
 			const project = projectOf(this);
 			const clip = new PredefinedSubtitleClip(
 				startTime,
@@ -208,7 +214,7 @@ export class SubtitleTrack extends SubtitleSplitTrack {
 				project?.content.projectTranslation
 			);
 			project?.content.timeline.bindNewSubtitles([clip]);
-			this.clips.push(clip);
+			this.insertSubtitleClip(clip);
 
 			return true;
 		});

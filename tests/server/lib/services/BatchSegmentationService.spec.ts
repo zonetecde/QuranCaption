@@ -83,10 +83,7 @@ const configuration = {
 		padMs: 100,
 		padLeftMs: 30,
 		padRightMs: 200,
-		riwayah: 'hafs',
-		fillBySilence: true,
-		extendBeforeSilence: false,
-		extendBeforeSilenceMs: 0
+		riwayah: 'hafs'
 	}),
 	mode: 'api',
 	options: Object.freeze({})

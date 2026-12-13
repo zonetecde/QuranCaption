@@ -15,7 +15,6 @@ import {
 } from '$lib/classes';
 import {
 	AssetClip,
-	SilenceClip,
 	getPredefinedArabicText,
 	type PredefinedSubtitleType
 } from '$lib/classes/Clip.svelte';
@@ -358,9 +357,6 @@ export default class MigrationService {
 			riwayah?: 'hafs' | 'warsh' | 'qalun' | 'shuba';
 			hfToken?: string;
 			includeWbwTimestamps?: boolean;
-			fillBySilence?: boolean;
-			extendBeforeSilence?: boolean;
-			extendBeforeSilenceMs?: number;
 		};
 
 		let hasChanges = false;
@@ -411,18 +407,6 @@ export default class MigrationService {
 		}
 		if (typeof autoSegmentationSettings.padMs !== 'number') {
 			autoSegmentationSettings.padMs = 100;
-			hasChanges = true;
-		}
-		if (typeof autoSegmentationSettings.fillBySilence !== 'boolean') {
-			autoSegmentationSettings.fillBySilence = true;
-			hasChanges = true;
-		}
-		if (typeof autoSegmentationSettings.extendBeforeSilence !== 'boolean') {
-			autoSegmentationSettings.extendBeforeSilence = false;
-			hasChanges = true;
-		}
-		if (typeof autoSegmentationSettings.extendBeforeSilenceMs !== 'number') {
-			autoSegmentationSettings.extendBeforeSilenceMs = 50;
 			hasChanges = true;
 		}
 		if ('whisperModel' in autoSegmentationSettings) {
@@ -1071,10 +1055,6 @@ export default class MigrationService {
 					sub.translations = translations;
 
 					projectContent.timeline.getFirstTrack(TrackType.Subtitle)!.clips.push(sub);
-				} else if (clip.isSilence || clip.isCustomText) {
-					// SilenceClip
-					const silence = new SilenceClip(clip.start, clip.end);
-					projectContent.timeline.getFirstTrack(TrackType.Subtitle)!.clips.push(silence);
 				}
 			}
 		}

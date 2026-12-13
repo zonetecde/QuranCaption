@@ -10,6 +10,8 @@ import { tick } from 'svelte';
 import { Project, ProjectContent, ProjectDetail, Timeline, TrackType } from '$lib/classes';
 import { AssetTrack } from '$lib/classes/Track.svelte';
 import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
+import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
+import ShortcutService from '$lib/services/ShortcutService';
 import Settings from '$lib/classes/Settings.svelte';
 import { globalState } from '$lib/runes/main.svelte';
 import {
@@ -64,6 +66,58 @@ describe('speech transcript composer', () => {
 		>);
 		return { root, history, ll };
 	}
+
+	test('creates and removes a transcript in a real gap without moving its neighbours', async () => {
+		const { root, history, ll } = await mountComposer(1280);
+		const track = globalState.getSpeechTrack;
+		const first = new SpeechClip(1000, 1800, 'First');
+		const last = new SpeechClip(3500, 4500, 'Last');
+		track.clips = [first, last];
+		globalState.getTimelineState.cursorPosition = 2500;
+		const key = globalState.settings!.shortcuts.SUBTITLES_EDITOR.EDIT_LAST_SUBTITLE.keys[0];
+		ShortcutService.init();
+		try {
+			document.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+			document.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }));
+			await tick();
+			expect(track.getCurrentClip(2500)).toBeNull();
+			const input = root.querySelector<HTMLTextAreaElement>('#transcript-text')!;
+			input.value = 'Middle';
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+			await tick();
+			const added = globalState.getSpeechClips[1];
+			expect(added.text).toBe('Middle');
+			expect([added.startTime, added.endTime]).toEqual([1800, 3500]);
+			expect(track.getCurrentClip(500)).toBeNull();
+			expect(track.getCurrentClip(5000)).toBeNull();
+			root.querySelector<HTMLElement>('[data-transcript-id="' + added.id + '"]')!.click();
+			await tick();
+			await page.getByRole('button', { name: ll.editor.removeSubtitleContext() }).click();
+			expect(track.clips).toEqual([first, last]);
+			expect(track.getCurrentClip(2500)).toBeNull();
+			expect(history.undo()).toBe(true);
+			expect(track.clips).toEqual([first, added, last]);
+			expect(history.redo()).toBe(true);
+			globalState.getTimelineState.cursorPosition = 2300;
+			const markKey = globalState.settings!.shortcuts.SUBTITLES_EDITOR.MARK_SUBTITLE_START.keys[0];
+			document.dispatchEvent(new KeyboardEvent('keydown', { key: markKey, bubbles: true }));
+			expect(track.clips).toEqual([first, last]);
+			expect(globalState.getSubtitlesEditorState.markedSubtitleStart).toBe(2300);
+			globalState.getTimelineState.cursorPosition = 2700;
+			const partial = root.querySelector<HTMLTextAreaElement>('#transcript-text')!;
+			partial.value = 'Partial';
+			partial.dispatchEvent(new Event('input', { bubbles: true }));
+			partial.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+			await tick();
+			expect(track.getCurrentClip(2000)).toBeNull();
+			expect(track.getCurrentClip(3000)).toBeNull();
+			expect(track.getCurrentClip(2500)).toMatchObject({ startTime: 2300, endTime: 2700 });
+			expect(globalState.getSubtitlesEditorState.markedSubtitleStart).toBeNull();
+		} finally {
+			ShortcutService.cleanup();
+		}
+	});
 
 	test.each(['citation', 'quran'])(
 		'removes only the selected %s and restores the same identities with undo/redo',

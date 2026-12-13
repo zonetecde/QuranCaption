@@ -10,7 +10,6 @@ import {
 	Project,
 	ProjectContent,
 	ProjectDetail,
-	SilenceClip,
 	Timeline,
 	TrackType
 } from '$lib/classes';
@@ -111,22 +110,22 @@ describe('speech subtitle segmentation', () => {
 		expect(clips.map((clip) => clip.toJSON())).toEqual(before);
 	});
 
-	test('reserves protected neighbors and preserves a trailing silence outside the processed range', () => {
+	test('reserves protected neighbors and preserves subtitles outside the processed range', () => {
 		const short = new SpeechClip(1000, 2000, 'short');
 		const protectedClip = new SpeechClip(2200, 2500, 'manual');
-		const silence = new SilenceClip(2501, 8000);
+		const trailing = new SpeechClip(7000, 8000, 'later');
 		const output = extendShortSubtitlesIntoSilence(
-			[short, protectedClip, silence],
+			[short, protectedClip, trailing],
 			new Set([short]),
 			4000
 		);
 		expect(output.map((clip) => [clip.startTime, clip.endTime])).toEqual([
 			[700, 2200],
 			[2200, 2500],
-			[2501, 8000]
+			[7000, 8000]
 		]);
 		expect(output[1]).toBe(protectedClip);
-		expect(output[2]).toBe(silence);
+		expect(output[2]).toBe(trailing);
 	});
 
 	test('accepts only increasing boundaries covering every original word', () => {
@@ -269,7 +268,7 @@ describe('transcribing timeline audio', () => {
 		globalState.settings = originalSettings;
 	});
 
-	test('imports subtitles and gap silences together without using text AI', async () => {
+	test('imports subtitles with empty gaps without using text AI', async () => {
 		getSpeechTrack(project).completedAiSteps = {
 			correction: true,
 			rearrangement: true,
@@ -317,18 +316,17 @@ describe('transcribing timeline audio', () => {
 			[10000, 11800, 'a b'],
 			[12000, 13800, 'c d']
 		]);
-		expect(track.clips[0]).toBeInstanceOf(SilenceClip);
-		expect([track.clips[0].startTime, track.clips[0].endTime]).toEqual([0, 9999]);
-		expect(track.clips[2]).toBeInstanceOf(SilenceClip);
-		expect([track.clips[2].startTime, track.clips[2].endTime]).toEqual([11801, 11999]);
-		expect((track.clips[3] as SpeechClip).alignmentMetadata!.words[0].start).toBe(0);
+		expect(track.clips).toHaveLength(2);
+		expect(track.getCurrentClip(0)).toBeNull();
+		expect(track.getCurrentClip(11900)).toBeNull();
+		expect((track.clips[1] as SpeechClip).alignmentMetadata!.words[0].start).toBe(0);
 		expect(ProjectHistoryManager.undo()).toBe(true);
 		expect(globalState.getSpeechTrack.completedAiSteps.correction).toBe(true);
 		expect(globalState.getSpeechTrack.clips).toHaveLength(0);
 		expect(track.rawTranscription).toBeNull();
 		expect(ProjectHistoryManager.redo()).toBe(true);
 		expect(globalState.getSpeechTrack.completedAiSteps.correction).toBe(false);
-		expect(globalState.getSpeechTrack.clips).toHaveLength(4);
+		expect(globalState.getSpeechTrack.clips).toHaveLength(2);
 		expect(track.rawTranscription?.segments).toHaveLength(2);
 	});
 
@@ -447,14 +445,9 @@ describe('transcribing timeline audio', () => {
 			start: 1,
 			spokenDuration: 0.5
 		});
-		expect(
-			track.clips
-				.filter((item) => item instanceof SilenceClip)
-				.map((item) => [item.startTime, item.endTime])
-		).toEqual([
-			[0, 10499],
-			[12501, 13499]
-		]);
+		expect(track.clips).toHaveLength(2);
+		expect(track.getCurrentClip(0)).toBeNull();
+		expect(track.getCurrentClip(13000)).toBeNull();
 		ProjectHistoryManager.undo();
 		expect(globalState.getSpeechTrack.clips).toEqual([]);
 		ProjectHistoryManager.redo();
@@ -466,9 +459,7 @@ describe('transcribing timeline audio', () => {
 		]);
 	});
 
-	test('reaches 1.5 seconds with disabled padding, trims existing silence and preserves WBW timing through undo', async () => {
-		const initial = new SilenceClip(0, 9999);
-		track.clips = [initial];
+	test('reaches 1.5 seconds in a free interval with disabled padding and preserves WBW timing through undo', async () => {
 		vi.mocked(invoke).mockResolvedValue({
 			words: [
 				{ word: 'one', start: 0, end: 0.5 },
@@ -492,12 +483,10 @@ describe('transcribing timeline audio', () => {
 				{ word: 'two', start: 0.75, end: 1.5, spokenDuration: 0.5 }
 			]
 		});
-		expect(track.clips[0].endTime).toBe(9749);
-		expect(initial.endTime).toBe(9999);
+		expect(track.getCurrentClip(9749)).toBeNull();
+		expect(track.clips).toHaveLength(1);
 		ProjectHistoryManager.undo();
-		expect(globalState.getSpeechTrack.clips.map((item) => [item.startTime, item.endTime])).toEqual([
-			[0, 9999]
-		]);
+		expect(globalState.getSpeechTrack.clips).toHaveLength(0);
 		ProjectHistoryManager.redo();
 		expect(globalState.getSpeechClips[0].duration).toBe(1500);
 	});
@@ -722,7 +711,7 @@ describe('transcribing timeline audio', () => {
 		expect(track.clips.every((item) => !Object.hasOwn(item.toJSON(), 'speaker'))).toBe(true);
 	});
 
-	test('does not create empty silence clips between touching subtitles', async () => {
+	test('keeps touching subtitles consecutive', async () => {
 		clip.startTime = 0;
 		vi.mocked(invoke).mockResolvedValue({
 			words: [
@@ -741,8 +730,8 @@ describe('transcribing timeline audio', () => {
 		expect(track.clips.every((item) => item instanceof SpeechClip)).toBe(true);
 	});
 
-	test('preserves the existing initial silence without duplicating it', async () => {
-		const initial = new SilenceClip(0, 9999);
+	test('keeps existing subtitles and their empty introduction when appending speech', async () => {
+		const initial = new SpeechClip(1200, 2400, 'previous subtitle');
 		track.clips = [initial];
 		await transcribeProjectAudio(
 			project,
@@ -752,7 +741,9 @@ describe('transcribing timeline audio', () => {
 			vi.fn()
 		);
 		expect(track.clips[0]).toBe(initial);
-		expect(track.clips.filter((item) => item instanceof SilenceClip)).toHaveLength(2);
+		expect(track.clips).toHaveLength(3);
+		expect(track.getCurrentClip(0)).toBeNull();
+		expect(track.getCurrentClip(9000)).toBeNull();
 	});
 
 	test('does not apply results after the source clip has been edited', async () => {

@@ -5,7 +5,6 @@
 	import { display } from '$lib/runes/display.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { stampManualWordByWordCurrentWordAtCursor } from '$lib/services/WbwHelper';
-	import { addSubtitlePreset } from '$lib/services/SubtitleActions';
 	let { onPanel }: { onPanel: (value: 'settings' | 'list') => void } = $props();
 	let composer: ReturnType<typeof TranscriptComposer> | undefined = $state();
 	const video = $derived(globalState.getVideoPreviewState);
@@ -43,8 +42,8 @@
 			{:else if !globalState.getSubtitlesEditorState.editSubtitle}
 				<button
 					class="material-icons size-11"
-					aria-label={labels.ADD_SILENCE()}
-					onclick={() => addSubtitlePreset('Silence')}>volume_off</button
+					aria-label={labels.MARK_SUBTITLE_START()}
+					onclick={() => composer?.handleMarkTranscriptStart()}>start</button
 				>
 			{/if}
 			<button

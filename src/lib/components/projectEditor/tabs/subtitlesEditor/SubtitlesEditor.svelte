@@ -71,15 +71,10 @@
 		}
 
 		try {
-			const settings = globalState.settings!.autoSegmentationSettings;
 			const project = globalState.currentProject;
 			const payload = await readTextFile(filePath);
 			if (!project || project !== globalState.currentProject) return;
-			const response = await runAutoSegmentationFromImportedJson(project, payload, {
-				fillBySilence: settings.fillBySilence,
-				extendBeforeSilence: settings.extendBeforeSilence,
-				extendBeforeSilenceMs: settings.extendBeforeSilenceMs
-			});
+			const response = await runAutoSegmentationFromImportedJson(project, payload);
 			if (response?.status === 'completed') {
 				if (response.warning) toast(response.warning);
 				toast.success(get(LL).editor.aiSegmentationFinished());

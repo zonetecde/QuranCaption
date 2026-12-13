@@ -47,9 +47,6 @@ export interface BatchSegmentationSettingsSnapshot {
 	padLeftMs?: number;
 	padRightMs?: number;
 	riwayah?: 'hafs' | 'warsh' | 'qalun' | 'shuba';
-	fillBySilence: boolean;
-	extendBeforeSilence: boolean;
-	extendBeforeSilenceMs: number;
 }
 
 export interface BatchSegmentationState {

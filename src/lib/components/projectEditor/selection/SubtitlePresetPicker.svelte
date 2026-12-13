@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { addSubtitlePreset, applySubtitlePreset } from '$lib/services/SubtitleActions';
-	import { PredefinedSubtitleClip, SilenceClip, SubtitleClip } from '$lib/classes';
+	import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes';
 	import {
 		canonicalizePredefinedSubtitleType,
 		type PredefinedSubtitleType
@@ -8,7 +8,7 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 
-	type SpecialPreset = Exclude<PredefinedSubtitleType, 'Other'> | 'Silence';
+	type SpecialPreset = Exclude<PredefinedSubtitleType, 'Other'>;
 
 	let {
 		onClose,
@@ -20,14 +20,11 @@
 	let selectedPreset = $state<SpecialPreset | 'Quran' | null>(null);
 	let editedSubtitle = $derived(globalState.getSubtitlesEditorState.editSubtitle);
 	let isEditing = $derived(
-		editedSubtitle instanceof SubtitleClip ||
-			editedSubtitle instanceof PredefinedSubtitleClip ||
-			editedSubtitle instanceof SilenceClip
+		editedSubtitle instanceof SubtitleClip || editedSubtitle instanceof PredefinedSubtitleClip
 	);
 
 	const actions = $derived($LL.settings.shortcutAction);
 	const presets: Array<{ label: SpecialPreset; icon: string; action: keyof typeof actions }> = [
-		{ label: 'Silence', icon: 'volume_off', action: 'ADD_SILENCE' },
 		{ label: "Isti'adha", icon: 'self_improvement', action: 'ADD_ISTIADHAH' },
 		{ label: 'Basmala', icon: 'spa', action: 'ADD_BASMALA' },
 		{ label: 'Amin', icon: 'front_hand', action: 'ADD_AMIN' },
@@ -38,9 +35,7 @@
 	];
 
 	$effect(() => {
-		if (editedSubtitle instanceof SilenceClip) {
-			selectedPreset = 'Silence';
-		} else if (editedSubtitle instanceof PredefinedSubtitleClip) {
+		if (editedSubtitle instanceof PredefinedSubtitleClip) {
 			const type = canonicalizePredefinedSubtitleType(editedSubtitle.predefinedSubtitleType);
 			selectedPreset = type === 'Other' ? null : type;
 		} else if (editedSubtitle instanceof SubtitleClip) {
@@ -66,15 +61,7 @@
 	 */
 	function editPreset(preset: SpecialPreset): void {
 		const subtitle = editedSubtitle;
-		if (
-			!(
-				subtitle instanceof SubtitleClip ||
-				subtitle instanceof PredefinedSubtitleClip ||
-				subtitle instanceof SilenceClip
-			)
-		) {
-			return;
-		}
+		if (!(subtitle instanceof SubtitleClip || subtitle instanceof PredefinedSubtitleClip)) return;
 
 		applySubtitlePreset(subtitle, preset);
 		onClose();
@@ -158,9 +145,7 @@
 				onclick={() => (selectedPreset = preset.label)}
 			>
 				<span class="material-icons">{preset.icon}</span>
-				<span>
-					{preset.label === 'Silence' ? $LL.editor.silenceLabel() : actions[preset.action]()}
-				</span>
+				<span>{actions[preset.action]()}</span>
 			</button>
 		{/each}
 	</div>

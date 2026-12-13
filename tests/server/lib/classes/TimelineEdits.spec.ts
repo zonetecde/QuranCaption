@@ -81,6 +81,25 @@ function fixture() {
 }
 
 describe('timeline multipiste', () => {
+	it('conserve les intervalles vides lors de la suppression d’une occurrence', () => {
+		const { project, v1, movie } = fixture();
+		const left = new AssetClip(1000, 3000, movie.id);
+		const middle = new AssetClip(4000, 5000, movie.id);
+		const right = new AssetClip(7000, 8000, movie.id);
+		v1.clips = [left, middle, right];
+		const { history } = getProjectSession(project);
+
+		v1.removeClip(middle.id);
+
+		expect(v1.clips).toEqual([left, right]);
+		expect(v1.getCurrentClip(500)).toBeNull();
+		expect(v1.getCurrentClip(4500)).toBeNull();
+		expect(v1.getCurrentClip(8500)).toBeNull();
+		expect([right.startTime, right.endTime]).toEqual([7000, 8000]);
+		expect(history.undo()).toBe(true);
+		expect(v1.clips).toEqual([left, middle, right]);
+	});
+
 	it('dépose les flux proportionnellement à leur offset et annule la piste audio ajoutée', async () => {
 		const { project, timeline, v2, a1, a2, movie, sound } = fixture();
 		a1.clips.push(new AssetClip(0, 9000, sound.id));

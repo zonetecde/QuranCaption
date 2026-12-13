@@ -68,9 +68,6 @@ export function useAutoSegmentationWizard() {
 	let padRightMs = $state(persisted?.padRightMs ?? 200);
 	let includeWbwTimestamps = $state(persisted?.includeWbwTimestamps ?? false);
 	let subtitleApplicationMode = $state<SubtitleApplicationMode | null>('replace');
-	let fillBySilence = $state(persisted?.fillBySilence ?? true);
-	let extendBeforeSilence = $state(persisted?.extendBeforeSilence ?? false);
-	let extendBeforeSilenceMs = $state(persisted?.extendBeforeSilenceMs ?? 50);
 	let activeStepKey = $state<string>('version');
 	let isRunning = $state(false);
 	let result = $state<AutoSegmentationResult | null>(null);
@@ -482,10 +479,7 @@ export function useAutoSegmentationWizard() {
 			minSilenceMs,
 			minSpeechMs,
 			padMs,
-			includeWordByWord: includeWbwTimestamps,
-			fillBySilence,
-			extendBeforeSilence,
-			extendBeforeSilenceMs
+			includeWordByWord: includeWbwTimestamps
 		};
 		const analyticsWorkflow = startSegmentationRun(analyticsParams);
 
@@ -508,9 +502,6 @@ export function useAutoSegmentationWizard() {
 				{
 					audioLaneIndex: selectedAudioLaneIndex,
 					audioTrackId,
-					fillBySilence,
-					extendBeforeSilence,
-					extendBeforeSilenceMs,
 					subtitleApplicationMode: showExistingSubtitlesStep(1)
 						? (subtitleApplicationMode ?? 'replace')
 						: 'replace'
@@ -544,8 +535,6 @@ export function useAutoSegmentationWizard() {
 				'Private Local Quranic Universal Aligner requires a Hugging Face token with access to private models (hetchyy/r15_95m, hetchyy/r7).';
 			return;
 		}
-		const extendBeforeSilenceEffective =
-			selection.aiVersion === 'multi_v2' ? false : extendBeforeSilence;
 		// The cloud aligner always returns word timings with each segment.
 		const includeWbwTimestampsEffective =
 			subtitleApplicationMode === 'align' ||
@@ -560,10 +549,7 @@ export function useAutoSegmentationWizard() {
 			minSilenceMs,
 			minSpeechMs,
 			padMs,
-			includeWordByWord: includeWbwTimestampsEffective,
-			fillBySilence,
-			extendBeforeSilence: extendBeforeSilenceEffective,
-			extendBeforeSilenceMs
+			includeWordByWord: includeWbwTimestampsEffective
 		};
 		const analyticsWorkflow = startSegmentationRun(analyticsParams);
 		isRunning = true;
@@ -598,10 +584,7 @@ export function useAutoSegmentationWizard() {
 					includeWbwTimestamps: includeWbwTimestampsEffective,
 					subtitleApplicationMode: showExistingSubtitlesStep()
 						? (subtitleApplicationMode ?? 'replace')
-						: 'replace',
-					fillBySilence,
-					extendBeforeSilence: extendBeforeSilenceEffective,
-					extendBeforeSilenceMs
+						: 'replace'
 				},
 				selection.mode
 			);
@@ -700,21 +683,6 @@ export function useAutoSegmentationWizard() {
 	function setSubtitleApplicationMode(value: SubtitleApplicationMode): void {
 		subtitleApplicationMode = value;
 	}
-	/** Sets fill-by-silence and persists it. */
-	function setFillBySilence(value: boolean): void {
-		fillBySilence = value;
-		persistPatch({ fillBySilence: value });
-	}
-	/** Sets extend-before-silence and persists it. */
-	function setExtendBeforeSilence(value: boolean): void {
-		extendBeforeSilence = value;
-		persistPatch({ extendBeforeSilence: value });
-	}
-	/** Sets extension ms and persists it. */
-	function setExtendBeforeSilenceMs(value: number): void {
-		extendBeforeSilenceMs = value;
-		persistPatch({ extendBeforeSilenceMs: value });
-	}
 	/**
 	 * Définit la sous-piste audio utilisée par la segmentation.
 	 * @param {number} value Index de la sous-piste sélectionnée.
@@ -796,15 +764,6 @@ export function useAutoSegmentationWizard() {
 		},
 		get showExistingSubtitlesStep() {
 			return showExistingSubtitlesStep();
-		},
-		get fillBySilence() {
-			return fillBySilence;
-		},
-		get extendBeforeSilence() {
-			return extendBeforeSilence;
-		},
-		get extendBeforeSilenceMs() {
-			return extendBeforeSilenceMs;
 		},
 		get currentStep() {
 			return currentStep();
@@ -914,9 +873,6 @@ export function useAutoSegmentationWizard() {
 		setPadRight,
 		setIncludeWbwTimestamps,
 		setSubtitleApplicationMode,
-		setFillBySilence,
-		setExtendBeforeSilence,
-		setExtendBeforeSilenceMs,
 		setSelectedAudioLaneIndex,
 		goToStep,
 		goNext,

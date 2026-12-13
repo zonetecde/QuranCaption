@@ -144,8 +144,6 @@ const batch = {
 	segmentationMinSilence: 'الحد الأدنى من الصمت: {value} مللي ثانية',
 	segmentationMinSpeech: 'الحد الأدنى للكلام: {value} مللي ثانية',
 	segmentationPadding: 'الحشو: {value} مللي ثانية',
-	segmentationFillSilence: 'تمتلئ الفجوات بمقاطع الصمت.',
-	segmentationFillExtend: 'يتم تمديد الترجمات لملء الفجوات.',
 	segmentationSameSettings: 'سيتم استخدام نفس الإعدادات المحفوظة للتشغيل بأكمله.',
 	segmentationSequential: 'تتم معالجة المشاريع واحدا تلو الآخر.',
 	segmentationCloudSpacing: 'تتحرك الفصول بشكل مستقل من خلال قوائم انتظار المحاذاة والتوقيت.',

@@ -123,11 +123,6 @@ describe('buildHifzRepetitionPlan', () => {
 			{ sourceIndex: 0, startMs: 600, endMs: 1000, repetition: 2 },
 			{ sourceIndex: 0, startMs: 1200, endMs: 1600, repetition: 3 }
 		]);
-		expect(plan.silencePlacements).toEqual([
-			{ startMs: 400, endMs: 600 },
-			{ startMs: 1000, endMs: 1200 },
-			{ startMs: 1600, endMs: 1800 }
-		]);
 		expect(plan.totalDurationMs).toBe(1800);
 	});
 
@@ -336,7 +331,6 @@ describe('buildHifzRepetitionPlan', () => {
 			true
 		);
 
-		expect(plan.silencePlacements).toEqual([]);
 		expect(plan.placements).toEqual([
 			{ sourceIndex: 0, startMs: 0, endMs: 600, repetition: 1 },
 			{ sourceIndex: 0, startMs: 600, endMs: 1200, repetition: 2 },
@@ -366,7 +360,6 @@ describe('buildHifzRepetitionPlan', () => {
 		);
 
 		expect(plan.placements).toEqual([{ sourceIndex: 0, startMs: 0, endMs: 4500, repetition: 1 }]);
-		expect(plan.silencePlacements).toEqual([]);
 		expect(plan.totalDurationMs).toBe(4500);
 	});
 
@@ -664,10 +657,11 @@ describe('buildHifzRepetitionPlan', () => {
 				silenceAfterMs: 0
 			}
 		]);
-		expect(plan.silencePlacements).toEqual([
-			{ startMs: 1000, endMs: 1500 },
-			{ startMs: 2500, endMs: 2750 },
-			{ startMs: 3750, endMs: 4250 }
+		expect(plan.placements.map(({ startMs, endMs }) => [startMs, endMs])).toEqual([
+			[0, 1000],
+			[1500, 2500],
+			[2750, 3750],
+			[4250, 5250]
 		]);
 		expect(plan.totalDurationMs).toBe(5250);
 	});

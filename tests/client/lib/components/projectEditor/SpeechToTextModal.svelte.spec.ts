@@ -8,7 +8,6 @@ import {
 	Project,
 	ProjectContent,
 	ProjectDetail,
-	SilenceClip,
 	Timeline,
 	TrackType
 } from '$lib/classes';
@@ -273,7 +272,6 @@ test('shows subtitle preferences without speaker selection or semantic segmentat
 test('lists existing subtitles and requires a text AI key before enabling rearrangement', async () => {
 	globalState.getSpeechTrack.clips = [
 		new SpeechClip(2000, 3000, 'Second passage'),
-		new SilenceClip(1001, 1999),
 		new SpeechClip(0, 1000, 'First passage')
 	];
 	const close = vi.fn();
@@ -293,7 +291,7 @@ test('lists existing subtitles and requires a text AI key before enabling rearra
 	expect(applyRearrangement).not.toHaveBeenCalled();
 	expect(close).not.toHaveBeenCalled();
 	expect(rearrangeProjectSubtitles).toHaveBeenCalledOnce();
-	expect(globalState.getSpeechTrack.clips).toHaveLength(3);
+	expect(globalState.getSpeechTrack.clips).toHaveLength(2);
 	expect(transcribeProjectAudio).not.toHaveBeenCalled();
 	await component.getByRole('button', { name: 'Apply all proposed changes', exact: true }).click();
 	expect(applyRearrangement).toHaveBeenCalledOnce();

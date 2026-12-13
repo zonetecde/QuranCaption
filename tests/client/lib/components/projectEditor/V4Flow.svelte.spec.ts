@@ -137,7 +137,7 @@ it('edits one V4 project across five tabs, reopens it and exports Arabic and tra
 		[ProjectEditorTabs.Export, 'export']
 	] as const;
 	const track = globalState.getRecitationTrack;
-	const clip = track.clips[1] as SubtitleClip;
+	const clip = track.getCurrentClip(1410) as SubtitleClip;
 	const count = track.clips.length;
 	for (const [index, [tab, panel]] of tabs.entries()) {
 		buttons[index].click();
@@ -161,7 +161,7 @@ it('edits one V4 project across five tabs, reopens it and exports Arabic and tra
 		}
 		if (index > 0) expect(track.clips).toHaveLength(count + 1);
 	}
-	const right = track.clips[2] as SubtitleClip;
+	const right = track.clips[1] as SubtitleClip;
 	await ProjectService.saveAndIndex(project);
 	expect(session.history.dirty).toBe(false);
 	await editor.unmount();
@@ -170,7 +170,7 @@ it('edits one V4 project across five tabs, reopens it and exports Arabic and tra
 	globalState.currentProject = reopened;
 	expect(getProjectSession(reopened)).not.toBe(session);
 	expect(reopened.projectEditorState.currentTab).toBe(ProjectEditorTabs.Export);
-	expect(globalState.getSubtitleTrack.clips[2]).toMatchObject({
+	expect(globalState.getSubtitleTrack.getClipById(right.id)).toMatchObject({
 		id: right.id,
 		text: right.text,
 		startTime: right.startTime
@@ -182,7 +182,7 @@ it('edits one V4 project across five tabs, reopens it and exports Arabic and tra
 	await tick();
 	expect(globalState.settings!.subtitleExportSettings.includedTarget[edition]).toBe(true);
 	expect(
-		(globalState.getSubtitleTrack.clips[1] as SubtitleClip).getTranslation(edition).text
+		(globalState.getSubtitleTrack.getClipById(clip.id) as SubtitleClip).getTranslation(edition).text
 	).toContain('In the Name');
 	await restored
 		.getByRole('button', { name: get(LL).export.exportSubtitlesButton(), exact: true })

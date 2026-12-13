@@ -28,14 +28,6 @@ export {
 } from './autoSegmentation/verse-ref';
 export { getPredefinedType } from './autoSegmentation/predefined';
 export {
-	setClipStartTime,
-	setClipEndTime,
-	closeSmallSubtitleGaps,
-	insertSilenceClips,
-	extendSubtitlesBeforeSilence,
-	extendSubtitlesToFillGaps
-} from './autoSegmentation/timeline';
-export {
 	createEmptySegmentationContext,
 	getSegmentWords,
 	filterWordsForVerse,
@@ -84,7 +76,6 @@ export { runNativeSegmentation } from './autoSegmentation/run-native';
 export { audioNormalizationStatus } from './autoSegmentation/audio-normalize.svelte';
 
 export {
-	SMALL_GAP_MS,
 	AUTO_REALIGN_DRAG_THRESHOLD_MS,
 	AUTO_REALIGN_DEBOUNCE_MS,
 	SUBDIVIDE_MAX_VERSES_DISABLED,

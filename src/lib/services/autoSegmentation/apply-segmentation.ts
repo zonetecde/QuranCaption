@@ -16,13 +16,7 @@ import { getVerseWordCount, validQuranAlignment } from '$lib/core/quran';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { Quran } from '$lib/classes/Quran';
-import {
-	AssetClip,
-	PredefinedSubtitleClip,
-	SilenceClip,
-	SubtitleClip,
-	type Translation
-} from '$lib/classes';
+import { AssetClip, PredefinedSubtitleClip, SubtitleClip, type Translation } from '$lib/classes';
 import { VerseRange } from '$lib/classes/VerseRange.svelte';
 import type {
 	ApplySegmentationResponseParams,
@@ -43,12 +37,7 @@ import {
 	getSegmentWords,
 	splitWordsAtReferenceReset
 } from './context';
-import {
-	closeSmallSubtitleGaps,
-	extendSubtitlesBeforeSilence,
-	extendSubtitlesToFillGaps,
-	insertSilenceClips
-} from './timeline';
+import { resolveSubtitleOverlaps } from './timeline';
 import { ProjectTranslation } from '$lib/classes/ProjectTranslation.svelte';
 import { TrackType } from '$lib/classes/enums';
 import type { SubtitleTrack } from '$lib/classes/Track.svelte';
@@ -490,7 +479,7 @@ async function processCrossVerseSegment(
 
 /**
  * Applique une réponse de segmentation au projet : transforme les segments
- * en clips (SubtitleClip, PredefinedSubtitleClip, SilenceClip) sur la timeline.
+ * en sous-titres sur la timeline.
  *
  * @param {ApplySegmentationResponseParams} params Paramètres de la réponse.
  * @returns {Promise<AutoSegmentationResult>} Résultat de l'opération.
@@ -503,9 +492,6 @@ export async function applySegmentationResponseToProject(
 	const headless = params.headless ?? false;
 	const {
 		response,
-		fillBySilence,
-		extendBeforeSilence,
-		extendBeforeSilenceMs,
 		cloudGpuFallbackToCpu,
 		requestedMode,
 		effectiveMode,
@@ -560,10 +546,7 @@ export async function applySegmentationResponseToProject(
 					(left, right) => (left.time_from ?? 0) - (right.time_from ?? 0)
 				),
 				segmentationSource,
-				projectTranslation: project.content.projectTranslation,
-				fillBySilence,
-				extendBeforeSilence,
-				extendBeforeSilenceMs
+				projectTranslation: project.content.projectTranslation
 			});
 			const clipsById = new Map(subtitleTrack.clips.map((clip) => [clip.id, clip]));
 			for (const storedAlignedSegment of alignedResult.storedAlignedSegments) {
@@ -571,8 +554,7 @@ export async function applySegmentationResponseToProject(
 				if (!clip) continue;
 				storedAlignedSegment.startMs = clip.startTime;
 				storedAlignedSegment.endMs = clip.endTime;
-				if (clip.audioClipId == null && !(clip instanceof SilenceClip))
-					bindAnalyzedSubtitles([clip], sources);
+				if (clip.audioClipId == null) bindAnalyzedSubtitles([clip], sources);
 			}
 			const verseRange = VerseRange.getVerseRangeFromClips(
 				subtitleTrack.clips.filter((clip) => clip instanceof SubtitleClip),
@@ -771,23 +753,10 @@ export async function applySegmentationResponseToProject(
 	// `subtitleTrack.clips` : la timeline/preview ne se re-render qu'une fois au
 	// lieu d'une fois par clip.
 	builtClips.sort((a, b) => a.startTime - b.startTime);
-	closeSmallSubtitleGaps(builtClips);
-
-	let finalClips: Array<SubtitleClip | PredefinedSubtitleClip | SilenceClip>;
-	if (fillBySilence) {
-		finalClips = insertSilenceClips(builtClips);
-		if (extendBeforeSilence && extendBeforeSilenceMs > 0) {
-			extendSubtitlesBeforeSilence(finalClips, extendBeforeSilenceMs);
-		}
-	} else {
-		extendSubtitlesToFillGaps(builtClips);
-		finalClips = builtClips;
-	}
-	finalClips.sort((a, b) => a.startTime - b.startTime);
-	const cues = finalClips.filter((clip) => !(clip instanceof SilenceClip));
-	if (segmentationSource !== 'import') bindAnalyzedSubtitles(cues, sources);
+	resolveSubtitleOverlaps(builtClips);
+	if (segmentationSource !== 'import') bindAnalyzedSubtitles(builtClips, sources);
 	if (appendOffsetMs > 0) {
-		for (const clip of finalClips) {
+		for (const clip of builtClips) {
 			const offset = relativeMs(appendOffsetMs);
 			clip.startTime = toMs(absoluteAt(timelineMs(clip.startTime), offset));
 			clip.endTime = toMs(absoluteAt(timelineMs(clip.endTime), offset));
@@ -804,11 +773,11 @@ export async function applySegmentationResponseToProject(
 	}
 	if (!isCurrent()) return { status: 'cancelled' };
 	if (!builtClips.length) return { status: 'failed', message: get(LL).editor.segmentationFailed() };
-	if (segmentationSource === 'import') bindAnalyzedSubtitles(cues, sources);
+	if (segmentationSource === 'import') bindAnalyzedSubtitles(builtClips, sources);
 	return history.track('apply subtitles', (): AutoSegmentationResult => {
 		if ((segmentationSource === 'api' || params.applyReading) && riwayah)
 			applyLoadedRiwayah(project, riwayah);
-		subtitleTrack.clips = [...existingClips, ...finalClips];
+		subtitleTrack.clips = [...existingClips, ...builtClips];
 		translations.applyDownloadedVerses(project);
 
 		// Mise à jour des timestamps dans les segments alignés.

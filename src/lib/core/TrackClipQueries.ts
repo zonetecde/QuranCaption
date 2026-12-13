@@ -36,14 +36,23 @@ export class TrackClipQueries {
 	}
 
 	/**
-	 * Les deux bornes sont inclusives. À une coupe commune, la partie droite prime sur une piste triée.
+	 * À une coupe commune, la partie droite prime sur une piste triée.
 	 * @param {readonly Interval[]} clips Clips de la piste.
 	 * @param {number} timeMs Temps courant en millisecondes.
+	 * @param {boolean} includeEnd Inclut la fin pour les médias et calques de l'éditeur.
 	 * @returns {number} Index du clip actif, ou `-1`.
 	 */
-	static findClipIndexAtTime(clips: readonly Interval[], timeMs: number): number {
+	static findClipIndexAtTime(
+		clips: readonly Interval[],
+		timeMs: number,
+		includeEnd = true
+	): number {
 		if (!this.areSortedByStartTime(clips)) {
-			return clips.findIndex((clip) => timeMs >= clip.startTime && timeMs <= clip.endTime);
+			return clips.findIndex(
+				(clip) =>
+					timeMs >= clip.startTime &&
+					(timeMs < clip.endTime || (includeEnd && timeMs === clip.endTime))
+			);
 		}
 		let low = 0;
 		let high = clips.length - 1;
@@ -58,7 +67,11 @@ export class TrackClipQueries {
 			}
 		}
 		// La fin d'un clip imbriqué peut précéder celle du clip qui le contient.
-		while (candidate >= 0 && timeMs > clips[candidate].endTime) candidate--;
+		while (
+			candidate >= 0 &&
+			(timeMs > clips[candidate].endTime || (!includeEnd && timeMs === clips[candidate].endTime))
+		)
+			candidate--;
 		return candidate;
 	}
 

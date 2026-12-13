@@ -40,14 +40,6 @@
           "type": "Subtitle",
           "clips": [
             {
-              "id": 1785757033065212,
-              "type": "Silence",
-              "startTime": 0,
-              "endTime": 199,
-              "duration": 199,
-              "showWaveform": false
-            },
-            {
               "id": 1785757616952739,
               "type": "quran-verse",
               "surah": 1,
@@ -150,14 +142,6 @@
               "startTime": 200,
               "endTime": 3220,
               "duration": 3020,
-              "showWaveform": false
-            },
-            {
-              "id": 1785757033065816,
-              "type": "Silence",
-              "startTime": 3221,
-              "endTime": 3359,
-              "duration": 138,
               "showWaveform": false
             },
             {
@@ -266,14 +250,6 @@
               "showWaveform": false
             },
             {
-              "id": 1785757033065817,
-              "type": "Silence",
-              "startTime": 9101,
-              "endTime": 9799,
-              "duration": 698,
-              "showWaveform": false
-            },
-            {
               "id": 1785757033064580,
               "type": "quran-verse",
               "surah": 1,
@@ -354,14 +330,6 @@
               "startTime": 9800,
               "endTime": 15760,
               "duration": 5960,
-              "showWaveform": false
-            },
-            {
-              "id": 1785757033065818,
-              "type": "Silence",
-              "startTime": 15761,
-              "endTime": 16239,
-              "duration": 478,
               "showWaveform": false
             },
             {
@@ -464,14 +432,6 @@
               "startTime": 16240,
               "endTime": 22235,
               "duration": 5995,
-              "showWaveform": false
-            },
-            {
-              "id": 1785757033065819,
-              "type": "Silence",
-              "startTime": 22236,
-              "endTime": 22434,
-              "duration": 198,
               "showWaveform": false
             },
             {
@@ -585,14 +545,6 @@
               "startTime": 22435,
               "endTime": 29095,
               "duration": 6660,
-              "showWaveform": false
-            },
-            {
-              "id": 1785757033065820,
-              "type": "Silence",
-              "startTime": 29096,
-              "endTime": 29554,
-              "duration": 458,
               "showWaveform": false
             },
             {
@@ -800,14 +752,6 @@
               "startTime": 32185,
               "endTime": 35955,
               "duration": 3770,
-              "showWaveform": false
-            },
-            {
-              "id": 1785757033065821,
-              "type": "Silence",
-              "startTime": 35956,
-              "endTime": 36374,
-              "duration": 418,
               "showWaveform": false
             },
             {

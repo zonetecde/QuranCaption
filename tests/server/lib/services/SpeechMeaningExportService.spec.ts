@@ -1,7 +1,7 @@
 import { textPart } from '$lib/core/speechParts';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
-import { Project, ProjectContent, ProjectDetail, SilenceClip, Timeline } from '$lib/classes';
+import { Project, ProjectContent, ProjectDetail, Timeline } from '$lib/classes';
 import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
 import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 import Settings from '$lib/classes/Settings.svelte';
@@ -37,7 +37,6 @@ beforeEach(() => {
 	globalState.settings.aiTranslationSettings.openAiApiKey = 'test-key';
 	track = new SpeechTrack();
 	track.clips = segments.map((segment) => new SpeechClip(segment.start, segment.end, segment.text));
-	track.clips.splice(1, 0, new SilenceClip(11000, 21000));
 	project = new Project(
 		new ProjectDetail('Talk', 'Speaker', undefined, undefined, undefined, null, null, 'speech'),
 		new ProjectContent(new Timeline([track]))

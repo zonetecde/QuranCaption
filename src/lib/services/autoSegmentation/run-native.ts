@@ -7,13 +7,13 @@ import { getProjectSession, projectChanged } from '$lib/editor/projectSession';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { Quran } from '$lib/classes/Quran';
-import { AssetClip, PredefinedSubtitleClip, SilenceClip, SubtitleClip } from '$lib/classes';
+import { AssetClip, SubtitleClip } from '$lib/classes';
 import type { Project } from '$lib/classes/Project';
 import { VerseRange } from '$lib/classes/VerseRange.svelte';
 import { Mp3QuranService } from '$lib/services/Mp3QuranService';
 import { QdcRecitationService } from '$lib/services/QdcRecitationService';
 import type { AutoSegmentationResult } from './types';
-import { closeSmallSubtitleGaps, insertSilenceClips } from './timeline';
+import { resolveSubtitleOverlaps } from './timeline';
 import { normalizeAudioForProject } from './audio-normalize.svelte';
 import {
 	AutoSegmentationExecutionCoordinator,
@@ -223,42 +223,10 @@ async function runNativeSegmentationCore(
 		}
 		if (!built.length) throw new Error(get(LL).editor.segmentationFailed());
 		built.sort((a, b) => a.startTime - b.startTime);
-		closeSmallSubtitleGaps(built);
-		const clips = insertSilenceClips(built);
-
-		// 7. Gestion du silence final
-		const audioDuration = audioTrack.getDuration().ms;
-		const lastClip = clips[clips.length - 1];
-		if (lastClip && lastClip.endTime < audioDuration - 200) {
-			const silenceStart = lastClip.endTime + 1;
-			const silenceEnd = audioDuration;
-			if (silenceEnd > silenceStart) {
-				clips.push(new SilenceClip(silenceStart, silenceEnd));
-			}
-		}
-
-		// 8. Remplacer le premier silence par une basmala si pertinent
-		const firstClip = clips[0];
-		const secondClip = clips[1];
-		if (firstClip && firstClip instanceof SilenceClip && secondClip instanceof SubtitleClip) {
-			const basmalaClip = new PredefinedSubtitleClip(
-				firstClip.startTime,
-				firstClip.endTime,
-				secondClip.surah !== 9 ? 'Basmala' : "Isti'adha",
-				'',
-				false,
-				null,
-				project.content.projectTranslation
-			);
-			clips[0] = basmalaClip;
-		}
-
-		bindAnalyzedSubtitles(
-			clips.filter((clip) => !(clip instanceof SilenceClip)),
-			[targetClip]
-		);
+		resolveSubtitleOverlaps(built);
+		bindAnalyzedSubtitles(built, [targetClip]);
 		getProjectSession(project).history.track('apply native subtitles', () => {
-			subtitleTrack.clips = clips;
+			subtitleTrack.clips = built;
 			translations.applyDownloadedVerses(project);
 			project.content.segmentationContext = {
 				audioId: null,

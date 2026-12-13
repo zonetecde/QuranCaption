@@ -16,7 +16,6 @@ const clipAdapters = new Map([
 	['Asset', 'AssetClip'],
 	['quran-verse', 'SubtitleClip'],
 	['speech-segment', 'SpeechClip'],
-	['Silence', 'SilenceClip'],
 	['Pre-defined Subtitle', 'PredefinedSubtitleClip'],
 	['Custom Text', 'CustomTextClip'],
 	['Custom Image', 'CustomImageClip']
@@ -37,6 +36,7 @@ export function preferences(state: ProjectEditorState): Record<string, unknown> 
 			'scrollAndHighlight',
 			'editSubtitle',
 			'pendingSplitEditNextId',
+			'markedSubtitleStart',
 			'wasCursorDragged',
 			'movePreviewTo',
 			'previewRefreshToken',

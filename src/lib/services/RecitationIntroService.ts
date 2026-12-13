@@ -6,7 +6,6 @@ import {
 	Asset,
 	AssetClip,
 	PredefinedSubtitleClip,
-	SilenceClip,
 	SourceType,
 	SubtitleClip,
 	TrackType
@@ -200,11 +199,7 @@ export async function prependRecitationIntro(
 			if (!project.content.assets.includes(asset)) project.content.assets.unshift(asset);
 		}
 		audioTrack.clips.unshift(...intro.map((entry) => entry.audio));
-		subtitleTrack.clips.unshift(
-			...(paddingStartMs > 0 ? [new SilenceClip(0, paddingStartMs - 1)] : []),
-			...intro.map((entry) => entry.subtitle),
-			...(paddingEndMs > 0 ? [new SilenceClip(startTime, offsetMs - 1)] : [])
-		);
+		subtitleTrack.clips.unshift(...intro.map((entry) => entry.subtitle));
 		project.detail.updateVideoDetailAttributes(project.content.timeline);
 		refreshSegmentationContextFromTrack(true, project);
 	});

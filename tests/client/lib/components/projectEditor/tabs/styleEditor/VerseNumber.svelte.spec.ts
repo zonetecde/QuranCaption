@@ -1,14 +1,6 @@
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import {
-	Category,
-	SilenceClip,
-	Style,
-	StylesData,
-	SubtitleClip,
-	VerseRange,
-	VideoStyle
-} from '$lib/classes';
+import { Category, Style, StylesData, SubtitleClip, VerseRange, VideoStyle } from '$lib/classes';
 import { ProjectEditorState } from '$lib/classes/ProjectEditorState.svelte';
 import { SubtitleTrack } from '$lib/classes/Track.svelte';
 import { Timeline } from '$lib/classes/Timeline.svelte';
@@ -29,7 +21,7 @@ describe('verse number fades', () => {
 		{
 			name: 'Qaloon merge before the cut',
 			cursor: 999,
-			silence: false,
+			gap: false,
 			sameVerse: false,
 			qaloon: true,
 			visible: true
@@ -37,43 +29,42 @@ describe('verse number fades', () => {
 		{
 			name: 'Qaloon merge after the cut',
 			cursor: 1000,
-			silence: false,
+			gap: false,
 			sameVerse: false,
 			qaloon: true,
 			visible: true
 		},
-		...[999, 1000, 1250, 1499, 1500].map((cursor) => ({
-			name: `same verse with silence at ${cursor} ms`,
+		...[1000, 1250, 1499, 1500].map((cursor) => ({
+			name: `same verse with a gap at ${cursor} ms`,
 			cursor,
-			silence: true,
+			gap: true,
+			sameVerse: true,
+			qaloon: false,
+			visible: false
+		})),
+		...[500, 2000].map((cursor) => ({
+			name: `same verse before or after a gap at ${cursor} ms`,
+			cursor,
+			gap: true,
 			sameVerse: true,
 			qaloon: false,
 			visible: true
 		})),
-		...[999, 1000, 1250, 1499, 1500].map((cursor) => ({
-			name: `different verses with silence at ${cursor} ms`,
-			cursor,
-			silence: true,
-			sameVerse: false,
-			qaloon: false,
-			visible: false
-		})),
 		{
 			name: 'different verses at a direct cut',
 			cursor: 1000,
-			silence: false,
+			gap: false,
 			sameVerse: false,
 			qaloon: false,
 			visible: false
 		}
-	])('$name', ({ cursor, silence, sameVerse, qaloon, visible }) => {
+	])('$name', ({ cursor, gap, sameVerse, qaloon, visible }) => {
 		const track = new SubtitleTrack();
 		track.clips = [
-			new SubtitleClip(0, 999, 2, 1, 0, 0, 'First part', [], true, true),
-			...(silence ? [new SilenceClip(1000, 1499)] : []),
+			new SubtitleClip(0, 1000, 2, 1, 0, 0, 'First part', [], true, true),
 			new SubtitleClip(
-				silence ? 1500 : 1000,
-				2499,
+				gap ? 1500 : 1000,
+				2500,
 				2,
 				sameVerse ? 1 : 2,
 				0,

@@ -4,9 +4,8 @@ import {
 	type Clip,
 	isClipPendingVerification,
 	PredefinedSubtitleClip,
-	SilenceClip,
 	SubtitleClip,
-	canonicalizePredefinedSubtitleType,
+	type PredefinedSubtitleType,
 	type VisualMergeMode
 } from '../Clip.svelte.js';
 import {
@@ -40,17 +39,17 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 	/**
 	 * Supprime un clip de sous-titre et retire d'abord son merge visuel si necessaire.
 	 * @param {number} id L'identifiant du clip a supprimer.
-	 * @param {boolean} makeNextClipStartAtThisClipStartTime Indique si le clip suivant doit reprendre son start.
 	 * @returns {void}
 	 */
-	override removeClip(id: number, makeNextClipStartAtThisClipStartTime: boolean = false): void {
-		return editDocument(this, 'remove subtitle clip', () => {
-			const clipToRemove = this.clips.find((clip) => clip.id === id);
-			if (clipToRemove && this.isSegment(clipToRemove) && clipToRemove.visualMergeGroupId) {
-				this.clearVisualGroup(clipToRemove.visualMergeGroupId);
-			}
-
-			super.removeClip(id, makeNextClipStartAtThisClipStartTime);
+	override removeClip(id: number): void {
+		if (this.locked) return;
+		const index = this.clips.findIndex((clip) => clip.id === id);
+		if (index < 0) return;
+		editDocument(this, 'remove subtitle clip', () => {
+			const clip = this.clips[index];
+			if (this.isSegment(clip) && clip.visualMergeGroupId)
+				this.clearVisualGroup(clip.visualMergeGroupId);
+			this.clips.splice(index, 1);
 		});
 	}
 
@@ -141,6 +140,7 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 						((crossVerses ||
 							!(clip instanceof SubtitleClip && previous instanceof SubtitleClip) ||
 							(previous.surah === clip.surah && previous.verse === clip.verse)) &&
+							SubtitleVisualMergeService.sharesBoundary(previous, clip) &&
 							this.canUseArabicVisualMerge([previous, clip])))
 				) {
 					group.push(clip);
@@ -213,47 +213,32 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 	}
 
 	/**
-	 * Modifie un sous-titre existant pour le transformer en un sous-titre pré-défini (Silence, Istiadhah, Basmala).
-	 * @param {SubtitleClip | PredefinedSubtitleClip | SilenceClip} subtitle Le sous-titre à modifier.
-	 * @param {'Silence' | 'Basmala' | "Isti'adha" | 'Amin' | 'Takbir' | 'Tahmeed' | 'Tasleem' | 'Sadaqa'} presetChoice Le type de sous-titre pré-défini à appliquer.
+	 * Remplace un sous-titre de récitation par une formule prédéfinie.
+	 * @param {T | PredefinedSubtitleClip} subtitle Sous-titre à modifier.
+	 * @param {Exclude<PredefinedSubtitleType, 'Other'>} presetChoice Formule à appliquer.
 	 * @returns {void}
 	 */
 	editSubtitleToSpecial(
-		subtitle: T | PredefinedSubtitleClip | SilenceClip,
-		presetChoice:
-			| 'Silence'
-			| 'Basmala'
-			| "Isti'adha"
-			| 'Amin'
-			| 'Takbir'
-			| 'Tahmeed'
-			| 'Tasleem'
-			| 'Sadaqa'
-	) {
+		subtitle: T | PredefinedSubtitleClip,
+		presetChoice: Exclude<PredefinedSubtitleType, 'Other'>
+	): void {
 		const index = this.clips.indexOf(subtitle);
 		const project = projectOf(this);
-		if (this.locked || index < 0 || (project?.kind === 'speech' && presetChoice !== 'Silence'))
-			return;
+		if (this.locked || index < 0 || project?.kind === 'speech') return;
 		editDocument(this, 'change subtitle type', () => {
 			if (this.isSegment(subtitle) && subtitle.visualMergeGroupId)
 				this.clearVisualGroup(subtitle.visualMergeGroupId);
-			const next =
-				presetChoice === 'Silence'
-					? new SilenceClip(subtitle.startTime, subtitle.endTime)
-					: new PredefinedSubtitleClip(
-							subtitle.startTime,
-							subtitle.endTime,
-							canonicalizePredefinedSubtitleType(presetChoice),
-							'',
-							false,
-							null,
-							project?.content.projectTranslation
-						);
+			const next = new PredefinedSubtitleClip(
+				subtitle.startTime,
+				subtitle.endTime,
+				presetChoice,
+				'',
+				false,
+				null,
+				project?.content.projectTranslation
+			);
 			next.id = subtitle.id;
-			if (!(next instanceof SilenceClip)) {
-				next.audioClipId = subtitle.audioClipId;
-				if (subtitle instanceof SilenceClip) project?.content.timeline.bindNewSubtitles([next]);
-			}
+			next.audioClipId = subtitle.audioClipId;
 			this.clips[index] = next;
 		});
 	}
@@ -271,7 +256,7 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 	}
 
 	/**
-	 * Déplace une borne et recale le voisin dans la même transaction, timings WBW inclus.
+	 * Déplace une borne et recale le voisin seulement s'ils partagent la frontière, timings WBW inclus.
 	 * @param {Clip} clip Segment de cette piste.
 	 * @param {'start' | 'end'} edge Borne déplacée.
 	 * @param {number} time Position en millisecondes.
@@ -285,7 +270,12 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 		source: 'cursor' | 'drag'
 	): boolean {
 		const project = projectOf(this);
-		if (!project || !project.content.timeline.tracks.includes(this) || !this.clips.includes(clip))
+		if (
+			this.locked ||
+			!project ||
+			!project.content.timeline.tracks.includes(this) ||
+			!this.clips.includes(clip)
+		)
 			return false;
 		if (!Number.isFinite(time) || time < 0) return false;
 		const start = edge === 'start';
@@ -293,15 +283,25 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 		if (source === 'drag' ? duration < 100 : duration <= 50) return false;
 
 		const neighbor = start ? this.getClipBefore(clip.id) : this.getClipAfter(clip.id);
-		const adjacent = start ? time - 1 : time + 1;
-		if (neighbor) {
+		const previousGap = neighbor
+			? start
+				? clip.startTime - neighbor.endTime
+				: neighbor.startTime - clip.endTime
+			: Infinity;
+		const shared = previousGap <= 1;
+		const gap = shared ? Math.max(0, previousGap) : 0;
+		const adjacent = start ? time - gap : time + gap;
+		if (neighbor && !shared && (start ? time < neighbor.endTime : time > neighbor.startTime))
+			return false;
+		if (neighbor && shared) {
 			const remaining = start ? adjacent - neighbor.startTime : neighbor.endTime - adjacent;
 			// Au curseur, le voisin s'allonge normalement, même si sa durée initiale est courte.
 			if (source === 'drag' && remaining < 100) return false;
 			if (remaining < neighbor.duration && remaining <= 50) return false;
 		}
 		const moveClip = time !== (start ? clip.startTime : clip.endTime);
-		const moveNeighbor = neighbor && adjacent !== (start ? neighbor.endTime : neighbor.startTime);
+		const moveNeighbor =
+			neighbor && shared && adjacent !== (start ? neighbor.endTime : neighbor.startTime);
 		if (!moveClip && !moveNeighbor) return false;
 
 		return editDocument(this, 'move subtitle boundary', () => {
@@ -359,60 +359,29 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 	}
 
 	/**
-	 * Ajoute un clip de silence à la piste.
-	 * @param {number} endTime Fin du silence ajouté en fin de piste, en ms.
-	 * @param {number} beforeClipOfId Si spécifié, ajoute le silence avant le clip avec cet ID.
-	 * @returns {boolean} `true` si le silence a été ajouté, sinon `false`.
+	 * Résout le début d'un sous-titre à créer au curseur, dans une plage libre.
+	 * @param {number} endTime Fin demandée en millisecondes.
+	 * @param {number} [requestedStart] Début explicitement marqué en millisecondes.
+	 * @returns {number | null} Début légal dans le trou courant.
 	 */
-	addSilence(endTime: number, beforeClipOfId: number = -1): boolean {
-		return editDocument(this, 'add silence', () => {
-			if (beforeClipOfId === -1) {
-				const startTime = this.getDuration().ms + 1;
-				if (!Number.isFinite(endTime) || endTime < startTime) return false;
-				this.clips.push(new SilenceClip(startTime, endTime));
+	getSubtitleInsertionStart(endTime: number, requestedStart?: number): number | null {
+		if (this.locked || !Number.isFinite(endTime)) return null;
+		let firstFree = 0;
+		for (const clip of this.clips) {
+			if (clip.startTime < endTime) firstFree = Math.max(firstFree, clip.endTime);
+		}
+		const start = requestedStart ?? firstFree + 1;
+		return Number.isFinite(start) && start >= firstFree && endTime > start ? start : null;
+	}
 
-				return true;
-			} else {
-				// Trouve le clip avant lequel ajouter le silence
-				for (let i = 0; i < this.clips.length; i++) {
-					const element = this.clips[i];
-
-					if (element.id === beforeClipOfId) {
-						const previousClip = i > 0 ? this.clips[i - 1] : null;
-
-						if (previousClip) {
-							const startTime = previousClip.endTime + 1;
-							const endTime = startTime + 500; // Durée de 500ms par défaut
-
-							// Vérifie si le clip actuel fera moins de 100ms
-							if (element.endTime - (endTime + 1) < 100) {
-								return false;
-							}
-
-							// Insert le clip silence avant le clip spécifié
-							this.clips.splice(i, 0, new SilenceClip(startTime, endTime));
-
-							// Change le startTime du clip spécifié pour éviter les chevauchements
-							element.setStartTime(endTime + 1);
-							return true;
-						} else {
-							// Ajoute le silence au début de la piste
-							const startTime = 0;
-							const endTime = 500; // Durée de 500ms par défaut
-							if (element.endTime - (endTime + 1) < 100) {
-								return false;
-							}
-							this.clips.unshift(new SilenceClip(startTime, endTime));
-							// Change le startTime du clip spécifié pour éviter les chevauchements
-							element.setStartTime(endTime + 1);
-							return true;
-						}
-					}
-				}
-			}
-
-			return false;
-		});
+	/**
+	 * Insère un sous-titre déjà préparé dans l'ordre des temps.
+	 * @param {Clip} clip Sous-titre dont les bornes ont été validées.
+	 * @returns {void}
+	 */
+	protected insertSubtitleClip(clip: Clip): void {
+		const next = this.clips.findIndex((item) => item.startTime > clip.startTime);
+		this.clips.splice(next < 0 ? this.clips.length : next, 0, clip);
 	}
 
 	/**
@@ -466,20 +435,11 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 	/**
 	 * Retourne le sous-titre à afficher à la position courante.
 	 * @param {number} cursorPos Position en ms.
-	 * @param {boolean} anyType Autorise tout type de clip lorsqu'il vaut `true`.
-	 * @returns {T | PredefinedSubtitleClip | Clip | null} Clip visible ou `null`.
+	 * @returns {T | PredefinedSubtitleClip | null} Sous-titre visible ou `null` dans un trou.
 	 */
-	getCurrentSubtitleToDisplay(
-		cursorPos: number,
-		anyType: boolean = false
-	): T | PredefinedSubtitleClip | null | Clip {
+	getCurrentSubtitleToDisplay(cursorPos: number): T | PredefinedSubtitleClip | null {
 		const clip = this.getCurrentClip(cursorPos);
-
-		if (clip && (anyType || this.isSegment(clip) || clip instanceof PredefinedSubtitleClip)) {
-			return clip;
-		}
-
-		return null;
+		return clip && (this.isSegment(clip) || clip instanceof PredefinedSubtitleClip) ? clip : null;
 	}
 
 	/**
@@ -528,8 +488,7 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 			}
 
 			// Vérification : décalage arrière qui chevaucherait la zone non-décalée.
-			// On autorise ce cas si le clip bloquant juste avant la coupure peut être
-			// raccourci, ou supprimé s'il s'agit d'un silence.
+			// Le dernier sous-titre avant la coupure peut être raccourci s'il reste assez long.
 			if (offsetMs < 0 && targets.length < this.clips.length) {
 				let lastNonShiftedClip: Clip | null = null;
 				let firstShiftedStart = Number.POSITIVE_INFINITY;
@@ -545,19 +504,13 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 				}
 
 				if (lastNonShiftedClip && firstShiftedStart <= lastNonShiftedClip.endTime) {
-					if (lastNonShiftedClip instanceof SilenceClip) {
-						this.clips.splice(this.clips.indexOf(lastNonShiftedClip), 1);
-					} else {
-						const newBlockingEndTime = firstShiftedStart - 1;
-						const newBlockingDuration = newBlockingEndTime - lastNonShiftedClip.startTime;
-
-						if (newBlockingDuration < 100) {
-							onIssue?.('cannotShiftBackward');
-							return false;
-						}
-
-						lastNonShiftedClip.setEndTime(newBlockingEndTime);
+					const newBlockingEndTime = firstShiftedStart - 1;
+					const newBlockingDuration = newBlockingEndTime - lastNonShiftedClip.startTime;
+					if (newBlockingDuration < 100) {
+						onIssue?.('cannotShiftBackward');
+						return false;
 					}
+					lastNonShiftedClip.setEndTime(newBlockingEndTime);
 				}
 			}
 

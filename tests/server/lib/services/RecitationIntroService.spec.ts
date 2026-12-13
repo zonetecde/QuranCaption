@@ -8,7 +8,6 @@ import {
 	Duration,
 	Edition,
 	PredefinedSubtitleClip,
-	SilenceClip,
 	Project,
 	ProjectContent,
 	ProjectDetail,
@@ -132,30 +131,30 @@ describe('recitation introduction', () => {
 			endTime: 14252,
 			duration: 7800
 		});
-		const subtitles = globalState.getSubtitleTrack.clips;
-		expect(subtitles[0]).toBeInstanceOf(SilenceClip);
-		expect(subtitles[0]).toMatchObject({ startTime: 0, endTime: 499 });
-		expect(subtitles[1]).toBeInstanceOf(PredefinedSubtitleClip);
-		expect(subtitles[1]).toMatchObject({
+		const track = globalState.getSubtitleTrack;
+		const subtitles = track.clips;
+		expect(subtitles).toHaveLength(3);
+		expect(track.getCurrentClip(250)).toBeNull();
+		expect(track.getCurrentClip(6000)).toBeNull();
+		expect(subtitles[0]).toBeInstanceOf(PredefinedSubtitleClip);
+		expect(subtitles[0]).toMatchObject({
 			predefinedSubtitleType: "Isti'adha",
 			startTime: 500,
 			endTime: 2500
 		});
-		expect(Object.keys((subtitles[1] as PredefinedSubtitleClip).translations)).toEqual(['en']);
-		expect(subtitles[2]).toMatchObject({
+		expect(Object.keys((subtitles[0] as PredefinedSubtitleClip).translations)).toEqual(['en']);
+		expect(subtitles[1]).toMatchObject({
 			predefinedSubtitleType: 'Basmala',
 			startTime: 2501,
 			endTime: 5501
 		});
-		expect(subtitles[3]).toBeInstanceOf(SilenceClip);
-		expect(subtitles[3]).toMatchObject({ startTime: 5502, endTime: 6251 });
-		expect(subtitles[4]).toMatchObject({
+		expect(subtitles[2]).toMatchObject({
 			startTime: 7252,
 			endTime: 9252,
 			alignmentMetadata: { words: [{ start: 0.1, end: 1.8 }] }
 		});
-		expect((subtitles[4] as SubtitleClip).alignmentMetadata!.timeFrom).toBeCloseTo(7.252, 9);
-		expect((subtitles[4] as SubtitleClip).alignmentMetadata!.timeTo).toBeCloseTo(9.252, 9);
+		expect((subtitles[2] as SubtitleClip).alignmentMetadata!.timeFrom).toBeCloseTo(7.252, 9);
+		expect((subtitles[2] as SubtitleClip).alignmentMetadata!.timeTo).toBeCloseTo(9.252, 9);
 		expect(project.detail.duration.ms).toBe(16252);
 		expect(ProjectHistoryManager.undo()).toBe(true);
 		expect(globalState.currentProject!.content.assets).toHaveLength(0);
@@ -165,9 +164,8 @@ describe('recitation introduction', () => {
 		expect(ProjectHistoryManager.redo()).toBe(true);
 		expect(globalState.currentProject!.content.assets).toHaveLength(2);
 		expect(globalState.getAudioTrack.clips).toHaveLength(3);
-		expect(
-			globalState.getSubtitleTrack.clips.filter((clip) => clip instanceof SilenceClip)
-		).toHaveLength(2);
+		expect(globalState.getSubtitleTrack.clips).toHaveLength(3);
+		expect(globalState.getSubtitleTrack.getCurrentClip(6000)).toBeNull();
 		expect(globalState.currentProject!.detail.duration.ms).toBe(16252);
 	});
 
@@ -185,9 +183,7 @@ describe('recitation introduction', () => {
 			});
 			expect(timeline.tracks).toHaveLength(trackCount);
 			expect(globalState.getAudioTrack).toBe(audioTrack);
-			expect(globalState.getSubtitleTrack.clips.some((clip) => clip instanceof SilenceClip)).toBe(
-				false
-			);
+			expect(globalState.getSubtitleTrack.clips).toHaveLength(formulas.length + 1);
 			const layout = getTimelineClipLayout(
 				audioTrack.clips,
 				(clip) => clip.startTime,

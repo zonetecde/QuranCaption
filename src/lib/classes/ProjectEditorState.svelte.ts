@@ -5,7 +5,6 @@ import {
 	AssetClip,
 	ClipWithTranslation,
 	PredefinedSubtitleClip,
-	SilenceClip,
 	SubtitleClip
 } from './Clip.svelte';
 import { ProjectEditorTabs } from './enums';
@@ -370,11 +369,13 @@ export class SubtitlesEditorState extends SerializableBase {
 	showWordTransliteration: boolean = $state(false);
 
 	// Indique le sous-titre à éditer dans l'éditeur de sous-titres (null si aucun)
-	editSubtitle: SubtitleClip | PredefinedSubtitleClip | ClipWithTranslation | SilenceClip | null =
-		$state(null);
+	editSubtitle: SubtitleClip | PredefinedSubtitleClip | ClipWithTranslation | null = $state(null);
 
 	// Si défini, passe automatiquement au clip suivant après la prochaine validation d'édition.
 	pendingSplitEditNextId: number | null = $state(null);
+
+	// Début saisi au curseur pour le prochain sous-titre.
+	markedSubtitleStart: number | null = $state(null);
 
 	// Filtre par nombre de mots minimum dans la liste des sous-titres
 	minWordCount: number = $state(0);

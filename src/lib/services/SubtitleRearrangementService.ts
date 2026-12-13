@@ -18,7 +18,7 @@ import { requestSpeech } from './providers/speech';
 import { projectTask } from './providers/projectTask';
 import { getSpeechTrack } from '$lib/editor/speech';
 import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
-import { Clip, SilenceClip } from '$lib/classes/Clip.svelte';
+import type { Clip } from '$lib/classes/Clip.svelte';
 import type { Project } from '$lib/classes/Project';
 import type { AITranslationSettings } from '$lib/classes/Settings.svelte';
 import { resolveAIReasoning } from './AIReasoning';
@@ -119,14 +119,14 @@ export async function rearrangeProjectSubtitles(
 			await new Promise<void>((resolve) => setTimeout(resolve, 0));
 			assertCurrent();
 		}
-		if (clip.type === 'Silence') {
-			retained.push(clip);
+		const gapStart = originals[index - 1]?.endTime ?? 0;
+		const gapEnd = clip.startTime;
+		if (gapEnd - gapStart > 2) {
 			timeline.push({
 				type: 'silence',
-				start: timelineMsToSeconds(clip.startTime),
-				end: timelineMsToSeconds(clip.endTime)
+				start: timelineMsToSeconds(gapStart),
+				end: timelineMsToSeconds(gapEnd)
 			});
-			continue;
 		}
 		let words: TranscriptBandWord[] = [];
 		if (
@@ -460,20 +460,6 @@ export async function rearrangeProjectSubtitles(
 		),
 		project.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms
 	);
-	const withSilences: Clip[] = [];
-	if (extendedOutput[0]?.startTime > 1)
-		withSilences.push(new SilenceClip(0, extendedOutput[0].startTime - 1));
-	for (const clip of extendedOutput) {
-		const previous = withSilences[withSilences.length - 1];
-		if (
-			previous &&
-			!(previous instanceof SilenceClip) &&
-			!(clip instanceof SilenceClip) &&
-			clip.startTime - previous.endTime > 2
-		)
-			withSilences.push(new SilenceClip(previous.endTime + 1, clip.startTime - 1));
-		withSilences.push(clip);
-	}
 	let applied = false;
 	/**
 	 * Applique l'aperçu dans une seule action annulable si ses sources sont toujours valides.
@@ -483,7 +469,7 @@ export async function rearrangeProjectSubtitles(
 		if (applied) throw new Error(copy.rearrangeSourceChanged());
 		assertCurrent();
 		getProjectSession(project).history.track(copy.rearrangeTitle(), () => {
-			track.clips = withSilences;
+			track.clips = extendedOutput;
 			track.completedAiSteps.rearrangement = true;
 			projectChanged(project, 'clips');
 			project.detail.updateVideoDetailAttributes(project.content.timeline);
@@ -494,9 +480,9 @@ export async function rearrangeProjectSubtitles(
 	onProgress(1);
 	return {
 		before: originals.filter(
-			(clip): clip is SpeechClip => clip instanceof SpeechClip && !withSilences.includes(clip)
+			(clip): clip is SpeechClip => clip instanceof SpeechClip && !extendedOutput.includes(clip)
 		),
-		after: withSilences.filter(
+		after: extendedOutput.filter(
 			(clip): clip is SpeechClip => clip instanceof SpeechClip && !originals.includes(clip)
 		),
 		skipped,

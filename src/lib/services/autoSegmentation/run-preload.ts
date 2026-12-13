@@ -30,14 +30,11 @@ import {
  *
  * @param {Project} project Document cible.
  * @param {string | unknown} payload Réponse `preload_segments` (objet ou JSON).
- * @param {Pick<AutoSegmentationOptions, 'fillBySilence' | 'extendBeforeSilence' | 'extendBeforeSilenceMs'>} options Options de post-processing.
+ * @param {ApplyPreloadOptions} options Marges de segmentation et confirmation.
  * @returns {Promise<AutoSegmentationResult | null>} Résumé du résultat ou null.
  */
 /** Options du flux Preload : options de segmentation + décalage temporel optionnel. */
-export type ApplyPreloadOptions = Pick<
-	AutoSegmentationOptions,
-	'fillBySilence' | 'extendBeforeSilence' | 'extendBeforeSilenceMs' | 'padLeftMs' | 'padRightMs'
-> & {
+export type ApplyPreloadOptions = Pick<AutoSegmentationOptions, 'padLeftMs' | 'padRightMs'> & {
 	/**
 	 * Décalage (ms) ajouté à TOUS les timestamps de segments/mots avant application.
 	 * Les timestamps Preload sont relatifs au début de la fenêtre de clip demandée
@@ -74,9 +71,6 @@ async function applyPreloadSegmentsToProjectCore(
 	options: ApplyPreloadOptions = {}
 ): Promise<AutoSegmentationResult | null> {
 	const isCurrent = projectTask(project);
-	const fillBySilence: boolean = options.fillBySilence ?? true;
-	const extendBeforeSilence: boolean = options.extendBeforeSilence ?? false;
-	const extendBeforeSilenceMs: number = options.extendBeforeSilenceMs ?? 0;
 	const timeOffsetMs: number = options.timeOffsetMs ?? 0;
 
 	const audioInfo = getAutoSegmentationAudioInfo(project);
@@ -106,9 +100,6 @@ async function applyPreloadSegmentsToProjectCore(
 		);
 		return await applySegmentationResponseToProject({
 			response: await normalizeRiwayahSegmentationResponse(parsed.response, audioInfo.riwayah),
-			fillBySilence,
-			extendBeforeSilence,
-			extendBeforeSilenceMs,
 			cloudGpuFallbackToCpu: false,
 			requestedMode: 'api',
 			effectiveMode: 'api',
@@ -135,7 +126,7 @@ async function applyPreloadSegmentsToProjectCore(
  * Applique un payload Preload au projet ouvert sous le verrou global de segmentation.
  * @param {Project} project Document cible.
  * @param {string | unknown} payload Réponse Preload brute.
- * @param {Pick<AutoSegmentationOptions, 'fillBySilence' | 'extendBeforeSilence' | 'extendBeforeSilenceMs'>} options Options de post-traitement.
+ * @param {ApplyPreloadOptions} options Marges de segmentation et confirmation.
  * @returns {Promise<AutoSegmentationResult | null>} Résultat de l'application.
  */
 export async function applyPreloadSegmentsToProject(

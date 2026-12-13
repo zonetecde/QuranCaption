@@ -26,10 +26,7 @@ function createSettings(): AutoSegmentationSettings {
 		cloudModel: 'Base',
 		device: 'GPU',
 		hfToken: 'hf_secret',
-		includeWbwTimestamps: true,
-		fillBySilence: true,
-		extendBeforeSilence: false,
-		extendBeforeSilenceMs: 0
+		includeWbwTimestamps: true
 	};
 }
 

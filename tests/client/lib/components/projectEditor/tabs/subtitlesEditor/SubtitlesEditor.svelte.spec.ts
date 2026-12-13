@@ -112,9 +112,12 @@ describe('Subtitles editor workflow', () => {
 		await workspace.getByRole('button', { name: 'Actions', exact: true }).click();
 		await workspace.getByRole('button', { name: 'Select All Words' }).click();
 		expect([editor.startWordIndex, editor.endWordIndex]).toEqual([0, 1]);
+		await workspace.getByRole('button', { name: 'Mark subtitle start' }).click();
+		expect(editor.markedSubtitleStart).toBe(4000);
+		globalState.getTimelineState.cursorPosition = 4500;
 		await workspace.getByRole('button', { name: 'Add Subtitle', exact: true }).click();
 		await vi.waitFor(() =>
-			expect(spies.addSubtitle).toHaveBeenCalledWith(expect.anything(), 0, 1, 1)
+			expect(spies.addSubtitle).toHaveBeenCalledWith(expect.anything(), 0, 1, 1, 4500, 4000)
 		);
 		expect([editor.selectedSurah, editor.selectedVerse]).toEqual([2, 1]);
 		await workspace.getByRole('button', { name: 'Actions', exact: true }).click();
@@ -124,7 +127,7 @@ describe('Subtitles editor workflow', () => {
 		await text.fill('Line one\nLine two');
 		await workspace.getByRole('button', { name: 'Confirm', exact: true }).click();
 		await vi.waitFor(() =>
-			expect(spies.addCustomClip).toHaveBeenCalledWith('text', 2999, 4000, 'Line one\nLine two')
+			expect(spies.addCustomClip).toHaveBeenCalledWith('text', 2999, 4500, 'Line one\nLine two')
 		);
 	});
 
@@ -138,16 +141,20 @@ describe('Subtitles editor workflow', () => {
 		await tick();
 		await workspace.getByText('dashboard_customize', { exact: true }).click();
 		const presets = workspace.container.querySelectorAll('.preset-button span:last-child');
-		expect(presets.length).toBe(9);
+		expect(presets.length).toBe(8);
 		for (const preset of presets) expect(preset.textContent?.trim()).toBeTruthy();
-		await workspace.getByText('SILENCE', { exact: true }).click();
+		await workspace.getByText('Add Basmala', { exact: true }).click();
 		ProjectHistoryManager.ignore(() => {
 			workspace.container
 				.querySelector<HTMLButtonElement>('.preset-action-button-primary')!
 				.click();
 		});
 		await tick();
-		expect(subtitleTrack.clips[0]).toMatchObject({ type: 'Silence', startTime: 0, endTime: 999 });
+		expect(subtitleTrack.clips[0]).toMatchObject({
+			predefinedSubtitleType: 'Basmala',
+			startTime: 0,
+			endTime: 999
+		});
 		expect(editor.editSubtitle?.id).toBe(clips[1].id);
 		expect(editor.pendingSplitEditNextId).toBeNull();
 		expect(workspace.container.querySelector('.preset-picker')).toBeNull();
@@ -276,6 +283,7 @@ describe('Subtitles editor workflow', () => {
 	test('adds subtitles from the player controls and persists their collapsed state', async () => {
 		const saveSettings = vi.spyOn(Settings, 'save').mockResolvedValue();
 		const { workspace, spies } = createRenderedFixture(1, 1, true);
+		globalState.getTimelineState.cursorPosition = 4000;
 
 		await waitForEditorReady(workspace, 1);
 

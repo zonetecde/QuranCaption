@@ -4,21 +4,27 @@
 
 | Parcours               | Comportement repris                                                                                                                                                              | Implémentation V4                                                                                       |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Saisie                 | Créer jusqu'au curseur, modifier depuis la piste ou la liste, ajouter et convertir des silences, valider une coupe en deux temps                                                 | `speechSubtitles/TranscriptComposer.svelte`, `SpeechTrack`, `SubtitleActions`                           |
+| Saisie                 | Marquer un début, créer jusqu'au curseur ou dans une plage vide, modifier ou supprimer un sous-titre, valider une coupe en deux temps                                            | `speechSubtitles/TranscriptComposer.svelte`, `SpeechTrack`, `SubtitleActions`                           |
 | Contenu mixte          | Zones libres de part et d'autre des blocs, citations, choix d'une sourate et d'une plage de mots, conversion en texte libre, retrait d'un bloc, choix de la taille de saisie     | `StructuredTranscriptEditor.svelte`, `QuranPassageSelector.svelte`, `TranscriptAnchorBlock.svelte`      |
 | Bande de transcription | Lire les mots dans l'ordre, réutiliser une sélection par clic ou glissement, conserver les mots bruts supprimés de la piste, suivre la lecture                                   | `TranscriptBand.svelte`, `TranscriptBandService`, `SpeechTrack.rawTranscription`                        |
 | Vérification           | Filtrer par longueur, parcourir les passages signalés, ajuster la vitesse et les bornes, caler les mots manuellement                                                             | `SubtitlesEditorSettings.svelte`, `SegmentsToReview.svelte`, `WbwHelper`                                |
 | Montage                | Coupe exacte ou alignée, copie du texte, déplacement d'une frontière avec transfert de mots, fusion visuelle du texte et des traductions, fusion définitive, annulation          | `SubtitleVisualMergeTrack`, `SpeechTrack`, `subtitleEditing/transcript.ts`                              |
 | Navigation             | Raccourcis de saisie et de transport, recherche textuelle, accès aux segments voisins, menus de piste et édition rapide du texte, des traductions, des styles et des horodatages | `ProjectSearchOverlay.svelte`, `timelineActions.ts`, `QuickTimelineEditorOverlay.svelte`                |
 | Assistants             | Accès à la transcription, la correction, la réorganisation et la détection des références                                                                                        | [Assistants de discours](minbar-ai.md)                                                                  |
-| Petits écrans          | Volets de réglages et de prévisualisation, validation tactile, accès direct aux conversions et au calage, retour Android et maintien du brouillon à la rotation                  | `speechSubtitles/SubtitlesEditor.svelte`, `SubtitlesWorkspace.svelte`, contrôles communs de la timeline |
+| Petits écrans          | Volets de réglages et de prévisualisation, validation tactile, accès direct au début de saisie et au calage, retour Android et maintien du brouillon à la rotation               | `speechSubtitles/SubtitlesEditor.svelte`, `SubtitlesWorkspace.svelte`, contrôles communs de la timeline |
 
 ## Modèle et intégrité des modifications
 
-La piste contient des `SpeechClip` et des silences. Un `speech-segment` stocke des portions
-`SpeechPart` ordonnées. Un texte et une citation contiennent leur texte littéral. Un passage
-contient `surah`, `verse` et deux bornes de mots inclusives, toutes deux nulles pour un verset
-complet. Les accolades et les nombres séparés par des deux-points n'ont aucune fonction de saisie.
+La piste contient les `SpeechClip`. Le début d'un sous-titre est inclus et sa fin est exclue. Les
+portions sans sous-titre restent des intervalles vides, y compris au début et à la fin. Le raccourci
+S marque un début de saisie au curseur. E ouvre le sous-titre ou la plage vide sous le curseur.
+Effacer un sous-titre conserve les positions voisines. La réorganisation déduit les pauses entre
+sous-titres pour sa requête d'analyse.
+
+Un `speech-segment` stocke des portions `SpeechPart` ordonnées. Un texte et une citation contiennent
+leur texte littéral. Un passage contient `surah`, `verse` et deux bornes de mots inclusives, toutes
+deux nulles pour un verset complet. Les accolades et les nombres séparés par des deux-points n'ont
+aucune fonction de saisie.
 
 Une nouvelle occurrence reçoit un UUID. Une édition ou un déplacement conserve cet identifiant. La
 copie vers un autre clip en reçoit un nouveau. La suppression retire uniquement les données de la

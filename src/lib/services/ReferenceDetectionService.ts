@@ -283,19 +283,19 @@ export async function detectProjectReferences(
 			editableTo: to,
 			words: context.map((word) => ({ id: word.id, text: word.text, protected: word.protected })),
 			candidates: local,
-			pauses: clips
-				.filter(
-					(clip) =>
-						clip.type === 'Silence' &&
-						clip.startTime >= context[0].clip.startTime &&
-						clip.endTime <= context[context.length - 1].clip.endTime
-				)
-				.map((clip) => ({
-					afterWord:
-						context.filter((word) => word.clip.endTime < clip.startTime).at(-1)?.id ?? null,
-					beforeWord: context.find((word) => word.clip.startTime > clip.endTime)?.id ?? null,
-					duration: toSeconds(durationBetween(timelineMs(clip.startTime), timelineMs(clip.endTime)))
-				}))
+			pauses: context.slice(1).flatMap((before, index) => {
+				const after = context[index];
+				const start = after.clip.endTime;
+				const end = before.clip.startTime;
+				if (end - start <= 1) return [];
+				return [
+					{
+						afterWord: after.id,
+						beforeWord: before.id,
+						duration: toSeconds(durationBetween(timelineMs(start), timelineMs(end)))
+					}
+				];
+			})
 		};
 		/**
 		 * Valide toutes les annotations du lot avant de les retenir.

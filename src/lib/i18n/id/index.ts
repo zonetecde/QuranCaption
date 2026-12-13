@@ -373,8 +373,6 @@ const id = {
 		segmentationMinSilence: 'Hening minimum: {value} md',
 		segmentationMinSpeech: 'Ucapan minimum: {value} md',
 		segmentationPadding: 'Padding: {value} md',
-		segmentationFillSilence: 'Celah diisi dengan klip hening.',
-		segmentationFillExtend: 'Subtitle diperpanjang untuk mengisi celah.',
 		segmentationSameSettings: 'Pengaturan tersimpan yang sama digunakan untuk seluruh proses. ',
 		segmentationSequential: 'Proyek diproses satu per satu.',
 		segmentationCloudSpacing: 'Surah bergerak terpisah melalui antrean penyelarasan dan waktu.',
@@ -757,7 +755,7 @@ const id = {
 			EDIT_TRANSLATION_AT_CURSOR: 'Buka Editor Terjemahan di Kursor',
 			EDIT_WBW_TIMESTAMP_AT_CURSOR: 'Buka Editor Waktu WBW di Kursor',
 			EDIT_WBW_STYLE_AT_CURSOR: 'Buka Gaya/Terjemahan WBW di Kursor',
-			ADD_SILENCE: 'Tambah Senyap',
+			MARK_SUBTITLE_START: 'Tandai awal subtitle',
 			SET_LAST_SUBTITLE_END: 'Atur Waktu Akhir Subtitle',
 			SET_LAST_SUBTITLE_START: 'Atur Waktu Awal Subtitle',
 			ADD_CUSTOM_TEXT_CLIP: 'Tambah Clip Teks Kustom',
@@ -790,7 +788,7 @@ const id = {
 			SELECT_PREVIOUS_WORD: 'Pindahkan pilihan ke kata sebelumnya',
 			RESET_START_CURSOR: 'Pindahkan kursor awal ke posisi kursor akhir',
 			REFETCH_WBW_TIMESTAMPS: 'Menghitung ulang timestamp per kata untuk subtitle di bawah kursor',
-			REMOVE_SUBTITLE_AT_CURSOR: 'Menghapus subtitle atau klip hening di bawah kursor',
+			REMOVE_SUBTITLE_AT_CURSOR: 'Menghapus subtitle di bawah kursor',
 			SELECT_ALL_WORDS: 'Pilih semua kata pada ayat saat ini',
 			SET_END_TO_LAST: 'Pindahkan kursor akhir ke tanda baca berikutnya',
 			SET_END_TO_PREVIOUS: 'Pindahkan kursor akhir ke tanda baca sebelumnya',
@@ -802,7 +800,7 @@ const id = {
 			EDIT_WBW_TIMESTAMP_AT_CURSOR: 'Buka editor waktu WBW untuk subtitle di bawah kursor',
 			EDIT_WBW_STYLE_AT_CURSOR:
 				'Buka pengeditan gaya dan terjemahan WBW untuk subtitle di bawah kursor',
-			ADD_SILENCE: 'Sisipkan periode senyap di timeline',
+			MARK_SUBTITLE_START: 'Tandai posisi pemutaran sebagai awal subtitle berikutnya',
 			SET_LAST_SUBTITLE_END:
 				'Atur waktu akhir subtitle pada posisi kursor dan sesuaikan awal subtitle berikutnya',
 			SET_LAST_SUBTITLE_START:
@@ -1128,8 +1126,6 @@ const id = {
 			'Kursor harus benar-benar berada di dalam subtitle untuk membaginya.',
 		clipsTooShort: 'Clip hasil akan terlalu pendek (min 100ms).',
 		endTimeMustBeGreater: 'Waktu akhir harus lebih besar dari waktu mulai.',
-		cannotAddSilenceTooShort:
-			'Tidak bisa menambah senyap: durasi clip hasil akan kurang dari 100ms.',
 		cannotShiftInvalidTiming: 'Tidak bisa menggeser: nilai waktu subtitle tidak valid.',
 		cannotShiftBeforeZero: 'Tidak bisa menggeser: satu atau lebih subtitle akan mulai sebelum 0ms.',
 		clipAdditionError: 'Error penambahan clip',
@@ -1682,7 +1678,7 @@ const id = {
 			notice:
 				'AI menilai konteks, dapat menolak kecocokan ayat yang ditemukan secara lokal, dan dapat menemukan kecocokan baru. Ungkapan keagamaan sehari-hari tidak otomatis dianggap sebagai kutipan Al-Qur’an. Deteksi kutipan ucapan seseorang tidak memastikan kebenaran sumbernya.',
 			preserved:
-				'Waktu, klip hening, dan anotasi yang ada dipertahankan. Periksa terjemahan teks yang dipisahkan oleh anotasi baru.',
+				'Waktu subtitle, jeda kosong, dan anotasi yang ada tetap dipertahankan. Periksa terjemahan teks yang terbelah oleh anotasi baru.',
 			skipped: 'Bagian dengan gaya khusus atau pemetaan kata dilindungi.',
 			keyRequired: 'Tambahkan kunci API di pengaturan AI teks untuk mendeteksi kutipan.',
 			chooseCategory: 'Pilih setidaknya satu kategori kutipan.',
@@ -1734,7 +1730,7 @@ const id = {
 			rearranging: 'Menyusun ulang subtitle berdasarkan makna',
 			rearrangeComplete: 'Subtitle telah disusun ulang. Kamu bisa membatalkan perubahan ini.',
 			rearrangeSkipped:
-				'Beberapa klip tidak diubah karena waktu per katanya tidak tersedia atau tidak konsisten, atau karena klip tersebut berisi gaya khusus, gambar, atau penggabungan visual.',
+				'Beberapa klip tidak diubah jika waktu katanya tidak tersedia atau tidak konsisten, atau jika klip berisi gaya kustom atau penggabungan visual.',
 			rearrangeNoTimings:
 				'Tidak ditemukan subtitle yang bisa diedit dengan penanda waktu per kata yang andal.',
 			rearrangeSourceChanged:
@@ -1744,9 +1740,9 @@ const id = {
 			rearrangeProviderError:
 				'Permintaan ke AI teks gagal. Periksa kunci API, endpoint, model, dan kuota akunmu.',
 			rearrangeNotice:
-				'Klip hening dipertahankan. Jeda terukur minimal satu detik selalu menjadi batas subtitle. Tinjau terjemahan setelah penataan ulang.',
+				'Jeda kosong dipertahankan. Jeda terukur selama satu detik atau lebih harus menjadi batas pemisah. Periksa terjemahan setelah penataan ulang.',
 			rearrangeTimingNotice:
-				'Proyek lama mungkin tidak menyimpan waktu akhir asli tiap kata. Klip hening yang ada dipertahankan, tetapi jeda tambahan hanya bisa dipulihkan dengan transkripsi ulang.',
+				'Proyek lama mungkin tidak menyimpan waktu akhir kata asli. Jeda yang ada dipertahankan. Jeda lain hanya dapat ditemukan dengan transkripsi ulang.',
 			rearrangeKeyRequired:
 				'Tambahkan kunci API di pengaturan AI teks untuk mengaktifkan penyusunan ulang subtitle.',
 			additionalPreferences: 'Preferensi tambahan',
@@ -2752,7 +2748,7 @@ const id = {
 		styleLimitations: 'Batasan style',
 		styleLimitationsDesc: 'Style video akan direset ke settings default',
 		customTexts: 'Teks kustom',
-		customTextsDesc: 'Akan diganti dengan silence clip',
+		customTextsDesc: 'Teks kustom akan dilewati',
 		internetRequired: 'Butuh koneksi internet',
 		internetRequiredDesc:
 			'Koneksi internet aktif dibutuhkan untuk download data Qari dan teks Quran selama proses migrasi.',

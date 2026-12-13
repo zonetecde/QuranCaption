@@ -445,7 +445,8 @@ describe('WordsSelector', () => {
 			initialSurah: 1,
 			initialVerse: 1,
 			startWordIndex: 1,
-			endWordIndex: 2
+			endWordIndex: 2,
+			timelineCursorPosition: 4000
 		});
 
 		const component = render(WordsSelector);
@@ -475,27 +476,28 @@ describe('WordsSelector', () => {
 		render(WordsSelector);
 		await tick();
 		await triggerShortcut('Backspace');
-		expect(spies.removeClip).toHaveBeenCalledWith(middle.id, true);
+		expect(spies.removeClip).toHaveBeenCalledWith(middle.id);
 		expect(globalState.getSubtitlesEditorState.editSubtitle).toBeNull();
-		expect(last.startTime).toBe(first.endTime + 1);
+		expect(last.startTime).toBe(2000);
 		await triggerShortcut('Backspace');
-		expect(spies.removeClip).toHaveBeenCalledWith(last.id, true);
+		expect(spies.removeClip).toHaveBeenCalledWith(last.id);
 		expect(globalState.getSubtitleTrack.clips.map((clip) => clip.id)).toEqual([first.id]);
 	});
 
-	test('handles silence, predefined subtitle and escape shortcuts', async () => {
-		const fixture = setupSubtitlesEditorProjectFixture({
-			editSubtitle: new SubtitleClip(0, 100, 1, 1, 0, 0, 'Edit', [], false, false),
-			pendingSplitEditNextId: 123
-		});
-
+	test('marks a real gap and passes the start to predefined subtitle shortcuts', async () => {
+		const fixture = setupSubtitlesEditorProjectFixture({ timelineCursorPosition: 3500 });
+		const editor = globalState.getSubtitlesEditorState;
 		render(WordsSelector);
 		await tick();
 
 		await triggerShortcut('S');
-		expect(fixture.spies.addSilence).toHaveBeenCalledTimes(1);
+		expect(editor.markedSubtitleStart).toBe(3500);
+		expect(fixture.subtitleTrack.clips).toHaveLength(3);
 
+		globalState.getTimelineState.cursorPosition = 4300;
 		await triggerShortcut('B');
+		expect(fixture.spies.addPredefinedSubtitle).toHaveBeenLastCalledWith('Basmala', 4300, 3500);
+		expect(editor.markedSubtitleStart).toBeNull();
 		await triggerShortcut('I');
 		await triggerShortcut('M');
 		await triggerShortcut('T');
@@ -512,9 +514,14 @@ describe('WordsSelector', () => {
 			'Sadaqa'
 		]);
 
+		await triggerShortcut('S');
+		expect(editor.markedSubtitleStart).toBe(4300);
+		editor.editSubtitle = fixture.clips[0];
+		editor.pendingSplitEditNextId = fixture.clips[1].id;
 		await triggerShortcut('Escape');
-		expect(globalState.getSubtitlesEditorState.editSubtitle).toBeNull();
-		expect(globalState.getSubtitlesEditorState.pendingSplitEditNextId).toBeNull();
+		expect(editor.editSubtitle).toBeNull();
+		expect(editor.pendingSplitEditNextId).toBeNull();
+		expect(editor.markedSubtitleStart).toBeNull();
 	});
 
 	test('adds a custom text clip with the expected time range in all supported cursor scenarios', async () => {

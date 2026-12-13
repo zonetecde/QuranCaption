@@ -17,10 +17,7 @@ const params: SegmentationAnalyticsParams = {
 	minSilenceMs: 200,
 	minSpeechMs: 1000,
 	padMs: 100,
-	includeWordByWord: true,
-	fillBySilence: true,
-	extendBeforeSilence: false,
-	extendBeforeSilenceMs: 50
+	includeWordByWord: true
 };
 
 afterEach(() => vi.restoreAllMocks());

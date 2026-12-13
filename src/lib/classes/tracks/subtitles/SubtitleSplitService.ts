@@ -5,7 +5,6 @@ import {
 	type Clip,
 	type ClipWithTranslation,
 	PredefinedSubtitleClip,
-	SilenceClip,
 	SubtitleClip
 } from '../../Clip.svelte.js';
 import { Quran } from '../../Quran.js';
@@ -144,18 +143,17 @@ export class SubtitleSplitService {
 
 	/**
 	 * Clone un clip non aligné pour la partie droite d'une coupe simple.
-	 * @param {SubtitleClip | PredefinedSubtitleClip | SilenceClip} clip Clip source.
+	 * @param {SubtitleClip | PredefinedSubtitleClip} clip Clip source.
 	 * @param {number} splitTime Début du nouveau clip.
 	 * @param {number} originalEndTime Fin du clip source avant la coupe.
-	 * @returns {SubtitleClip | PredefinedSubtitleClip | SilenceClip} Partie droite clonée.
+	 * @returns {SubtitleClip | PredefinedSubtitleClip} Partie droite clonée.
 	 */
 	static cloneRightClip(
-		clip: SubtitleClip | PredefinedSubtitleClip | SilenceClip,
+		clip: SubtitleClip | PredefinedSubtitleClip,
 		splitTime: number,
 		originalEndTime: number
-	): SubtitleClip | PredefinedSubtitleClip | SilenceClip {
+	): SubtitleClip | PredefinedSubtitleClip {
 		if (clip instanceof SubtitleClip) return clip.cloneWithTimes(splitTime, originalEndTime);
-		if (clip instanceof SilenceClip) return new SilenceClip(splitTime, originalEndTime);
 
 		const clone = new PredefinedSubtitleClip(
 			splitTime,

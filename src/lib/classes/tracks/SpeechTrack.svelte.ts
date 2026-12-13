@@ -9,7 +9,7 @@ import {
 import { projectTask } from '$lib/services/providers/projectTask';
 import { type SpeechPart, speechText, textPart, withTextSlots } from '$lib/core/speechParts';
 import { TrackType } from '../enums';
-import { type Clip, SilenceClip } from '../Clip.svelte';
+import type { Clip } from '../Clip.svelte';
 import { SpeechClip } from '../SpeechClip.svelte';
 import { SubtitleVisualMergeTrack } from './SubtitleVisualMergeTrack.svelte';
 import { canSplit, splitClip } from '$lib/core/tracks';
@@ -33,7 +33,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 
 	rawTranscription: AITranscriptionResult | null = $state(null);
 
-	/** Crée la piste de segments parlés et de silences. */
+	/** Crée la piste de segments parlés. */
 	constructor() {
 		super(TrackType.Subtitle);
 	}
@@ -71,21 +71,47 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 		return next;
 	}
 
-	/** @param {string | readonly SpeechPart[]} text Texte littéral ou portions du compositeur. @param {number} end Fin en ms. @returns {boolean} Segment inséré. */
-	addTranscript(text: string | readonly SpeechPart[], end: number): boolean {
+	/**
+	 * Détermine le trou contenant le curseur, jusqu'au curseur s'il n'a pas de voisin à droite.
+	 * @param {number} time Curseur en millisecondes.
+	 * @returns {{start: number; end: number} | null} Plage libre insérable.
+	 */
+	getTranscriptGap(time: number): { start: number; end: number } | null {
+		if (!Number.isFinite(time) || time < 0 || this.getCurrentClip(time)) return null;
+		const before = this.clips.findLast((clip) => clip.endTime <= time);
+		const after = this.clips.find((clip) => clip.startTime > time);
+		const start = before?.endTime ?? 0;
+		const end = after?.startTime ?? time;
+		return end > start ? { start, end } : null;
+	}
+
+	/**
+	 * Insère un sous-titre borné par le trou existant, sans déplacer ses voisins.
+	 * @param {string | readonly SpeechPart[]} text Texte ou portions du compositeur.
+	 * @param {number} end Fin en millisecondes.
+	 * @param {number} [start] Début explicite à respecter après la saisie.
+	 * @returns {boolean} Segment inséré.
+	 */
+	addTranscript(text: string | readonly SpeechPart[], end: number, start?: number): boolean {
 		const parts = typeof text === 'string' ? [textPart(text.trim())] : this.prepareParts(text);
 		const project = this.owningProject();
 		if (!project || this.locked || !speechText(parts).trim()) return false;
-		const start = this.getDuration().ms + 1;
-		if (!Number.isFinite(end) || end <= start) {
+		const from = start ?? this.clips.findLast((clip) => clip.endTime <= end)?.endTime ?? 0;
+		if (
+			!Number.isFinite(end) ||
+			!Number.isFinite(from) ||
+			from < 0 ||
+			end <= from ||
+			this.clips.some((clip) => clip.startTime < end && from < clip.endTime)
+		)
 			return false;
-		}
 		const translations =
 			project.content.projectTranslation.createTranslationsForSubtitleText(parts);
 		getProjectSession(project).history.track('add transcript', () => {
-			const clip = new SpeechClip(start, end, parts, translations);
+			const clip = new SpeechClip(from, end, parts, translations);
 			project.content.timeline.bindNewSubtitles([clip]);
-			this.clips.push(clip);
+			const after = this.clips.findIndex((neighbor) => neighbor.startTime >= end);
+			this.clips.splice(after === -1 ? this.clips.length : after, 0, clip);
 			project.detail.updateVideoDetailAttributes(project.content.timeline);
 		});
 		return true;
@@ -209,12 +235,11 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 		const project = this.owningProject();
 		const index = this.clips.findIndex((clip) => clip.id === clipId);
 		const clip = this.clips[index];
-		if (!project || this.locked || !(clip instanceof SpeechClip || clip instanceof SilenceClip))
-			return false;
+		if (!project || this.locked || !(clip instanceof SpeechClip)) return false;
 		const { history } = getProjectSession(project);
 		const valid = projectTask(project);
 		if (!Number.isFinite(cursor)) return false;
-		const source = clip instanceof SpeechClip && !options.duplicateText ? clip : null;
+		const source = options.duplicateText ? null : clip;
 		const metadata = source?.alignmentMetadata;
 		const nearest =
 			source && !options.forceExactCursor
@@ -228,11 +253,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 			nearest?.leftEndWordIndex ?? (source && this.getExactCursorSplitWordIndex(source, cursor));
 		const parts =
 			metadata && last !== null
-				? await splitTranscriptTextAtWordBoundary(
-						clip instanceof SpeechClip ? clip.parts : [],
-						last + 1,
-						metadata.words.length
-					)
+				? await splitTranscriptTextAtWordBoundary(clip.parts, last + 1, metadata.words.length)
 				: null;
 		// Une référence non résolue ne doit jamais être remplacée par une simple suite de mots.
 		if (
@@ -243,46 +264,40 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 		)
 			return false;
 		return history.track('split transcript', () => {
-			if (clip instanceof SpeechClip && clip.visualMergeGroupId)
-				this.clearVisualGroup(clip.visualMergeGroupId);
-			const right =
-				clip instanceof SpeechClip
-					? clip.cloneWithTimes(at, clip.endTime)
-					: new SilenceClip(at, clip.endTime);
+			if (clip.visualMergeGroupId) this.clearVisualGroup(clip.visualMergeGroupId);
+			const right = clip.cloneWithTimes(at, clip.endTime);
 			right.audioClipId = clip.audioClipId;
 			splitClip(this.clips, index, right);
-			if (clip instanceof SpeechClip && right instanceof SpeechClip) {
-				if (parts && last !== null && metadata) {
-					const cut = last + 1;
-					const offset = timelineMsToSeconds(at) - metadata.timeFrom;
-					const contents = splitSpeechContent(clip, parts);
-					for (const [side, target] of [clip, right].entries()) {
-						Object.assign(target, contents[side]);
-						const from = side ? cut : 0;
-						const to = side ? metadata.words.length : cut;
+			if (parts && last !== null && metadata) {
+				const cut = last + 1;
+				const offset = timelineMsToSeconds(at) - metadata.timeFrom;
+				const contents = splitSpeechContent(clip, parts);
+				for (const [side, target] of [clip, right].entries()) {
+					Object.assign(target, contents[side]);
+					const from = side ? cut : 0;
+					const to = side ? metadata.words.length : cut;
 
-						const words = metadata.words.slice(from, to).map((word) => ({
-							...word,
-							start: word.start - (side ? offset : 0),
-							end: word.end - (side ? offset : 0)
-						}));
-						target.alignmentMetadata = {
-							...metadata,
-							timeFrom: timelineMsToSeconds(target.startTime),
-							timeTo: timelineMsToSeconds(target.endTime),
-							matchedText: target.text,
-							words: normalizeTranscriptWordTimings(words, toSeconds(durationMs(target.duration)))
-						};
-					}
-				} else {
-					// Deux copies du même texte ne peuvent pas partager les anciennes bornes de voix.
-					Object.assign(right, duplicateSpeechContent(clip));
-					clip.alignmentMetadata = right.alignmentMetadata = null;
-					clip.wbwTimestampsManuallyEdited = right.wbwTimestampsManuallyEdited = false;
+					const words = metadata.words.slice(from, to).map((word) => ({
+						...word,
+						start: word.start - (side ? offset : 0),
+						end: word.end - (side ? offset : 0)
+					}));
+					target.alignmentMetadata = {
+						...metadata,
+						timeFrom: timelineMsToSeconds(target.startTime),
+						timeTo: timelineMsToSeconds(target.endTime),
+						matchedText: target.text,
+						words: normalizeTranscriptWordTimings(words, toSeconds(durationMs(target.duration)))
+					};
 				}
-				clip.markAsManualEdit();
-				right.markAsManualEdit();
+			} else {
+				// Deux copies du même texte ne peuvent pas partager les anciennes bornes de voix.
+				Object.assign(right, duplicateSpeechContent(clip));
+				clip.alignmentMetadata = right.alignmentMetadata = null;
+				clip.wbwTimestampsManuallyEdited = right.wbwTimestampsManuallyEdited = false;
 			}
+			clip.markAsManualEdit();
+			right.markAsManualEdit();
 			return true;
 		});
 	}
@@ -306,6 +321,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 		if (
 			!(left instanceof SpeechClip) ||
 			!(right instanceof SpeechClip) ||
+			right.startTime - left.endTime > 2 ||
 			!left.alignmentMetadata?.words.length ||
 			!right.alignmentMetadata?.words.length
 		)
@@ -323,8 +339,8 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 			const metadata = original.alignmentMetadata;
 			if (!metadata) continue;
 			for (let i = 0; i < metadata.words.length - 1; i++) {
-				const time = Math.round(wordTimeMs(metadata.timeFrom, metadata.words[i].end)) - 1;
-				if (time - left.startTime < 100 || right.endTime - time - 1 < 100) continue;
+				const time = Math.round(wordTimeMs(metadata.timeFrom, metadata.words[i].end));
+				if (time - left.startTime < 100 || right.endTime - time < 100) continue;
 				candidates.push({
 					time,
 					offset: side === 0 ? i + 1 - metadata.words.length : i + 1
@@ -345,7 +361,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 			const currentRevision = ++revision;
 			if (!valid()) return false;
 			if (timeMs === null || !Number.isFinite(timeMs)) return false;
-			const target = timeMs - (edge === 'start' ? 1 : 0);
+			const target = timeMs;
 			const candidate = candidates.reduce((best, item) =>
 				Math.abs(item.time - target) < Math.abs(best.time - target) ? item : best
 			);
@@ -390,7 +406,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 			history.track('resize subtitle with words', () => {
 				left.setEndTimeSilently(candidate.time);
 				right.setStartTimeSilently(
-					candidate.offset === 0 ? originals[1].startTime : candidate.time + 1
+					candidate.offset === 0 ? originals[1].startTime : candidate.time
 				);
 				for (const [side, clip] of [left, right].entries()) {
 					Object.assign(clip, contents[side]);

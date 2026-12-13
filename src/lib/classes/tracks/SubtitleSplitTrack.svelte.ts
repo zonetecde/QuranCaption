@@ -5,7 +5,6 @@ import {
 	type Clip,
 	ClipWithTranslation,
 	PredefinedSubtitleClip,
-	SilenceClip,
 	SubtitleClip
 } from '../Clip.svelte.js';
 import type { Verse } from '../Quran.js';
@@ -84,7 +83,7 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 
 	/**
 	 * Modifie un sous-titre existant ou transforme un clip spécial en sous-titre Quran.
-	 * @param {SubtitleClip | PredefinedSubtitleClip | SilenceClip | ClipWithTranslation | null} subtitle Clip à modifier.
+	 * @param {SubtitleClip | PredefinedSubtitleClip | ClipWithTranslation | null} subtitle Clip à modifier.
 	 * @param {Verse} verse Nouveau verset du sous-titre.
 	 * @param {number} firstWordIndex Index du premier mot.
 	 * @param {number} lastWordIndex Index du dernier mot.
@@ -92,7 +91,7 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 	 * @returns {Promise<boolean>} Modification appliquée au projet d’origine.
 	 */
 	async editSubtitle(
-		subtitle: SubtitleClip | PredefinedSubtitleClip | SilenceClip | ClipWithTranslation | null,
+		subtitle: SubtitleClip | PredefinedSubtitleClip | ClipWithTranslation | null,
 		verse: Verse,
 		firstWordIndex: number,
 		lastWordIndex: number,
@@ -123,7 +122,6 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 			} else {
 				next.id = subtitle.id;
 				next.audioClipId = subtitle.audioClipId;
-				if (subtitle instanceof SilenceClip) project.content.timeline.bindNewSubtitles([next]);
 				this.clips[index] = next;
 			}
 			const result = subtitle instanceof SubtitleClip ? subtitle : next;
@@ -146,15 +144,7 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 		const clipIndex = this.clips.findIndex((clip) => clip.id === clipId);
 		if (clipIndex === -1) return false;
 		const clip = this.clips[clipIndex];
-		if (
-			!(
-				clip instanceof SubtitleClip ||
-				clip instanceof PredefinedSubtitleClip ||
-				clip instanceof SilenceClip
-			)
-		) {
-			return false;
-		}
+		if (!(clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip)) return false;
 		const project = projectOf(this);
 		if (!project) return false;
 		const edit = this.prepareEdit('split subtitle', project);
@@ -199,25 +189,21 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 			const originalEndTime = clip.endTime;
 			const newClip = SubtitleSplitService.cloneRightClip(clip, splitTime, originalEndTime);
 			newClip.audioClipId = clip.audioClipId;
-			if (clip instanceof ClipWithTranslation && newClip instanceof ClipWithTranslation) {
-				SubtitleSplitService.inheritTranslations(clip.translations, [newClip, clip]);
-			}
-			if (clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip) {
-				clip.markAsManualEdit();
-			}
-			if (newClip instanceof SubtitleClip || newClip instanceof PredefinedSubtitleClip) {
-				newClip.markAsManualEdit();
-			}
+			SubtitleSplitService.inheritTranslations(clip.translations, [newClip, clip]);
+			clip.markAsManualEdit();
+			newClip.markAsManualEdit();
 			splitClip(this.clips, clipIndex, newClip);
 		});
 	}
 
 	/**
-	 * Ajoute à la fin de la piste un sous-titre construit depuis une plage de verset.
+	 * Ajoute dans un intervalle libre un sous-titre construit depuis une plage de verset.
 	 * @param {Verse} verse Verset source du texte et des traductions.
 	 * @param {number} firstWordIndex Index du premier mot inclus.
 	 * @param {number} lastWordIndex Index du dernier mot inclus.
 	 * @param {number} surah Numéro de la sourate du verset.
+	 * @param {number} endTime Fin choisie au curseur en millisecondes.
+	 * @param {number} [requestedStart] Début explicitement marqué en millisecondes.
 	 * @returns {Promise<boolean>} `true` lorsque le sous-titre a été ajouté.
 	 */
 	async addSubtitle(
@@ -225,23 +211,21 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 		firstWordIndex: number,
 		lastWordIndex: number,
 		surah: number,
-		endTime: number
+		endTime: number,
+		requestedStart?: number
 	): Promise<boolean> {
 		const project = projectOf(this);
-		if (!project) return false;
+		const startTime = this.getSubtitleInsertionStart(endTime, requestedStart);
+		if (!project || startTime === null) return false;
 		const edit = this.prepareEdit('add subtitle', project);
 		if (!edit.isCurrent()) return false;
-		const startTime = this.getDuration().ms + 1;
-		if (!Number.isFinite(endTime) || endTime < startTime) {
-			return false;
-		}
 		const clip = await SubtitleContentFactory.createClip(
 			{ startTime, endTime, surah, verse, firstWordIndex, lastWordIndex },
 			edit.resolveProperties
 		);
 		return edit.apply(() => {
 			project.content.timeline.bindNewSubtitles([clip]);
-			this.clips.push(clip);
+			this.insertSubtitleClip(clip);
 		});
 	}
 

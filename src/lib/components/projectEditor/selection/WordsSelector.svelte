@@ -4,6 +4,7 @@
 	import {
 		addSubtitlePreset,
 		finishSubtitleEdit,
+		markSubtitleStart,
 		removeSubtitles
 	} from '$lib/services/SubtitleActions';
 	import { touchWordSelection } from '$lib/components/projectEditor/selection/touchWordSelection';
@@ -174,7 +175,7 @@
 		],
 		['SET_END_TO_LAST', () => selectPunctuation(false)],
 		['SET_END_TO_PREVIOUS', () => selectPunctuation(true)],
-		['ADD_SILENCE', () => addSubtitlePreset('Silence')],
+		['MARK_SUBTITLE_START', markSubtitleStart],
 		['ADD_CUSTOM_TEXT_CLIP', addCustomTextClip],
 		['REMOVE_LAST_SUBTITLE', removeLastSubtitle]
 	] as const;
@@ -201,6 +202,7 @@
 		const editor = subtitlesEditorState();
 		editor.editSubtitle = null;
 		editor.pendingSplitEditNextId = null;
+		editor.markedSubtitleStart = null;
 	}
 
 	onMount(() => {
@@ -276,7 +278,10 @@
 			if (clipUnderCursor) {
 				clip = clipUnderCursor as SubtitleClip | PredefinedSubtitleClip;
 			} else {
-				clip = subtitleTrack.getLastClip() as SubtitleClip | PredefinedSubtitleClip | null;
+				clip = (subtitleTrack.clips.findLast((item) => item.endTime <= cursorPosition) ?? null) as
+					| SubtitleClip
+					| PredefinedSubtitleClip
+					| null;
 			}
 
 			if (!clip) return;
@@ -382,21 +387,24 @@
 				return;
 			}
 
+			const editor = subtitlesEditorState();
+			const end = project.projectEditorState.timeline.cursorPosition;
+			const start = editor.markedSubtitleStart;
+			if (subtitleTrack.locked) return;
+			if (subtitleTrack.getSubtitleInsertionStart(end, start ?? undefined) === null) {
+				toast.error(get(LL).editor.endTimeMustBeGreater());
+				return;
+			}
 			const success = await subtitleTrack.addSubtitle(
 				verse,
-				subtitlesEditorState().startWordIndex,
-				subtitlesEditorState().endWordIndex,
-				subtitlesEditorState().selectedSurah,
-				project.projectEditorState.timeline.cursorPosition
+				editor.startWordIndex,
+				editor.endWordIndex,
+				editor.selectedSurah,
+				end,
+				start ?? undefined
 			);
-			if (
-				!success &&
-				project === globalState.currentProject &&
-				project.projectEditorState.timeline.cursorPosition < subtitleTrack.getDuration().ms + 1
-			)
-				toast.error(get(LL).editor.endTimeMustBeGreater());
-
 			if (success && project === globalState.currentProject) {
+				if (editor.markedSubtitleStart === start) editor.markedSubtitleStart = null;
 				await selectNextWord();
 				if (project !== globalState.currentProject) return;
 				subtitlesEditorState().startWordIndex = subtitlesEditorState().endWordIndex;

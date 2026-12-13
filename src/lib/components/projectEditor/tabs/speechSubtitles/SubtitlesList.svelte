@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 	import { Clip, Duration } from '$lib/classes';
-	import { SilenceClip } from '$lib/classes/Clip.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { untrack } from 'svelte';
@@ -111,8 +110,7 @@
 		const _clipCount = allClips().length;
 		const current = untrack(() =>
 			globalState.getSpeechTrack.getCurrentSubtitleToDisplay(
-				globalState.getTimelineState.cursorPosition,
-				true
+				globalState.getTimelineState.cursorPosition
 			)
 		);
 		currentTranscriptId = current?.id ?? null;
@@ -179,7 +177,6 @@
 	>
 		{#each visibleClips() as clip (clip.id)}
 			{@const isTranscript = clip instanceof SpeechClip}
-			{@const isSilence = clip instanceof SilenceClip}
 			{@const isSelected = globalState.getSubtitlesEditorState.editSubtitle?.id === clip.id}
 			{@const isCurrent = currentTranscriptId === clip.id}
 			<div
@@ -190,7 +187,7 @@
 					isSelected
 						? 'border-[#ffa500] shadow-[0_4px_14px_rgba(255,165,0,0.18)]'
 						: 'border-[var(--border-color)]'
-				} ${isCurrent ? 'ring-1 ring-[#f2c94c]' : ''} ${isSilence ? 'opacity-70' : ''}`}
+				} ${isCurrent ? 'ring-1 ring-[#f2c94c]' : ''}`}
 				onclick={() => selectClip(clip)}
 				onkeydown={(event) => {
 					if (event.key === 'Enter' || event.key === ' ') selectClip(clip);
@@ -207,16 +204,12 @@
 						<span
 							class="rounded-full border border-[var(--border-color)] px-2.5 py-1 text-[0.65rem] font-bold uppercase tracking-wide text-[var(--text-thirdly)]"
 						>
-							{isSilence ? $LL.editor.silenceLabel() : $LL.editor.predefinedLabel()}
+							{$LL.editor.predefinedLabel()}
 						</span>
 					{/if}
 				</div>
 
-				{#if isSilence}
-					<p class="py-2 text-center text-sm italic text-[var(--text-thirdly)]">
-						{$LL.editor.silentSegment()}
-					</p>
-				{:else if clip instanceof SpeechClip}
+				{#if clip instanceof SpeechClip}
 					{@const parts = getDisplayedTextParts(clip)}
 					<p
 						dir="auto"

@@ -5,7 +5,6 @@ import { CustomImageClip, type CustomClip } from '$lib/classes/Clip.svelte';
 import {
 	CustomTextClip,
 	type PredefinedSubtitleClip,
-	SilenceClip,
 	type Style,
 	SubtitleClip,
 	type VerseRange,
@@ -61,7 +60,7 @@ function composite(style: Style | undefined, time: number, fade: number): Record
 }
 
 /**
- * Regroupe les parties contiguës du même verset et leurs silences, comme VerseNumber.svelte.
+ * Regroupe les parties contiguës du même verset, comme VerseNumber.svelte.
  * @param {SceneSource} source Révision de la scène.
  * @param {number} time Temps absolu en millisecondes.
  * @returns {{surah:number,verse:number|string,ranges:number[][]} | undefined} Numéro et plage du fondu.
@@ -69,12 +68,7 @@ function composite(style: Style | undefined, time: number, fade: number): Record
 function verseRange(source: SceneSource, time: number) {
 	const track = source.subtitles;
 	const clips = track.clips;
-	const current = track.getCurrentClip(time);
-	if (!current) return;
-	const index = clips.indexOf(current);
-	let pivot = index;
-	while (clips[pivot] instanceof SilenceClip) pivot--;
-	const anchor = clips[pivot];
+	const anchor = track.getCurrentClip(time);
 	if (!(anchor instanceof SubtitleClip) || anchor.surah <= 0 || anchor.verse <= 0) return;
 	const verse = getDisplayedVerseNumber(
 		anchor,
@@ -83,6 +77,7 @@ function verseRange(source: SceneSource, time: number) {
 		source.fade
 	);
 	if (verse === '') return;
+	const pivot = clips.indexOf(anchor);
 	const ranges = [[anchor.startTime, anchor.endTime]];
 	for (const direction of [-1, 1]) {
 		for (let i = pivot + direction; clips[i]; i += direction) {
@@ -92,8 +87,7 @@ function verseRange(source: SceneSource, time: number) {
 				direction > 0
 					? candidate.startTime - previous.endTime
 					: previous.startTime - candidate.endTime;
-			if (gap > 1) break;
-			if (candidate instanceof SilenceClip) continue;
+			if (gap > 0) break;
 			if (
 				!(candidate instanceof SubtitleClip) ||
 				candidate.surah !== anchor.surah ||

@@ -16,7 +16,7 @@ import { projectTask } from './providers/projectTask';
 import { getSpeechTrack } from '$lib/editor/speech';
 import { get } from 'svelte/store';
 import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
-import { AssetClip, SilenceClip, type Clip } from '$lib/classes/Clip.svelte';
+import { AssetClip, type Clip } from '$lib/classes/Clip.svelte';
 import { TrackType } from '$lib/classes/enums';
 import type { Project } from '$lib/classes/Project';
 import type { SpeechToTextSettings } from '$lib/classes/Settings.svelte';
@@ -213,18 +213,17 @@ export function buildSpeechSubtitles(
 /**
  * Étend les sous-titres courts dans le silence sans modifier les clips sources.
  * Répartit la durée manquante des deux côtés et reporte le manque sur le côté disponible.
- * @param {Clip[]} clips Clips de la piste, silences et voisins protégés compris.
+ * @param {Clip[]} clips Sous-titres de la piste, voisins protégés compris.
  * @param {ReadonlySet<SpeechClip>} editable Sous-titres issus du traitement automatique.
  * @param {number} rangeEnd Fin disponible en millisecondes.
- * @returns {Clip[]} Clips étendus et silences raccourcis, dans l'ordre chronologique.
+ * @returns {Clip[]} Sous-titres étendus dans l'ordre chronologique.
  */
 export function extendShortSubtitlesIntoSilence(
 	clips: Clip[],
 	editable: ReadonlySet<SpeechClip>,
 	rangeEnd: number
 ): Clip[] {
-	const ordered = [...clips].sort((a, b) => a.startTime - b.startTime);
-	const speech = ordered.filter((clip) => !(clip instanceof SilenceClip));
+	const speech = [...clips].sort((a, b) => a.startTime - b.startTime);
 	const needs = speech.map((clip) =>
 		clip instanceof SpeechClip && editable.has(clip)
 			? Math.max(0, 1500 - (clip.endTime - clip.startTime))
@@ -272,16 +271,7 @@ export function extendShortSubtitlesIntoSilence(
 		extended.setEndTimeSilently(clip.endTime + after);
 		speech[index] = extended;
 	}
-	let index = 0;
-	return ordered.flatMap((clip) => {
-		if (!(clip instanceof SilenceClip)) return [speech[index++]];
-		const start = Math.max(clip.startTime, speech[index - 1] ? speech[index - 1].endTime + 1 : 0);
-		const end = Math.min(clip.endTime, speech[index] ? speech[index].startTime - 1 : clip.endTime);
-		if (end <= start) return [];
-		return start === clip.startTime && end === clip.endTime
-			? [clip]
-			: [new SilenceClip(start, end)];
-	});
+	return speech;
 }
 
 /**
@@ -489,7 +479,7 @@ export async function transcribeProjectAudio(
 		options.maxDuration
 	);
 	assertCurrentSource();
-	// Le seuil de 2 ms correspond aux clips de silence créés ci-dessous.
+	// Conserve les limites des segments séparés par un intervalle inférieur à 3 ms.
 	const starts = subtitles.map((segment) => timelineSecondsToMs(segment.start));
 	const ends = subtitles.map((segment) => timelineSecondsToMs(segment.end));
 	const firstLimit = overwriteExisting
@@ -578,15 +568,6 @@ export async function transcribeProjectAudio(
 			wordTimestampsAvailable: true
 		};
 		track.clips = output;
-		for (const [index, clip] of imported.entries()) {
-			const previous = imported[index - 1];
-			if (previous && clip.startTime - previous.endTime > 2) {
-				track.clips.push(new SilenceClip(previous.endTime + 1, clip.startTime - 1));
-			}
-		}
-		track.clips.sort((a, b) => a.startTime - b.startTime);
-		const first = track.clips[0];
-		if (first && first.startTime > 1) track.clips.unshift(new SilenceClip(0, first.startTime - 1));
 		project.detail.updateVideoDetailAttributes(project.content.timeline);
 		track.completedAiSteps = { correction: false, rearrangement: false, references: false };
 		if (overwriteExisting) projectChanged(project, 'replaced');

@@ -5,7 +5,6 @@ import { Asset, Batch, Category, Style, StylesData, VerseRange, VideoStyle } fro
 import {
 	Clip,
 	SubtitleClip,
-	SilenceClip,
 	PredefinedSubtitleClip,
 	AssetClip,
 	ClipWithTranslation,
@@ -59,7 +58,6 @@ export function initializeClassRegistry() {
 	// Classes de clips
 	SerializableBase.registerClass('Clip', Clip);
 	SerializableBase.registerClass('ClipWithTranslation', ClipWithTranslation);
-	SerializableBase.registerClass('SilenceClip', SilenceClip);
 	SerializableBase.registerClass('PredefinedSubtitleClip', PredefinedSubtitleClip);
 	SerializableBase.registerClass('AssetClip', AssetClip);
 	SerializableBase.registerClass('AssetTrack', AssetTrack);

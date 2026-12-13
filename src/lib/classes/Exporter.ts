@@ -559,7 +559,6 @@ export default class Exporter {
 		}
 
 		for (const subtitle of clips) {
-			// Skip les clips silencieux ou sans texte
 			if (!(isTimedSubtitle(subtitle) || subtitle instanceof PredefinedSubtitleClip)) continue;
 
 			const startTime = subtitle.startTime;

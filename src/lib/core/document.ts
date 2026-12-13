@@ -222,7 +222,7 @@ function validTrackPresentation(value: unknown): value is TrackPresentation {
  * Contrôle le contrat commun avant toute hydratation ou écriture.
  * @param {unknown} value Fichier V4 décodé.
  * @param {string | readonly string[]} kinds Natures prises en charge par le consommateur.
- * @returns {ProjectFile} Données validées sans copie.
+ * @returns {ProjectFile} Données validées. Les anciens repères vides sont écartés.
  */
 export function readProjectFile(value: unknown, kinds: string | readonly string[]): ProjectFile {
 	const file = value as ProjectFile;
@@ -243,8 +243,20 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 		!record(file.preferences)
 	)
 		throw new TypeError('Invalid V4 project');
-	const { timeline } = content;
-	validateTracks(timeline.tracks);
+	const storedTimeline = content.timeline;
+	validateTracks(storedTimeline.tracks);
+	// Les anciens repères de silence n'occupent plus de place dans la piste de sous-titres.
+	const subtitleTrack = storedTimeline.tracks.find((track) => track.type === 'Subtitle');
+	const timeline = subtitleTrack?.clips.some((clip) => clip?.type === 'Silence')
+		? {
+				...storedTimeline,
+				tracks: storedTimeline.tracks.map((track) =>
+					track === subtitleTrack
+						? { ...track, clips: track.clips.filter((clip) => clip?.type !== 'Silence') }
+						: track
+				)
+			}
+		: storedTimeline;
 	for (const [id, type] of [
 		[timeline.analysisTrackId, 'Audio'],
 		[timeline.videoTrackId, 'Video']
@@ -393,7 +405,6 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 				clip.audioClipId != null &&
 				(typeof clip.audioClipId !== 'number' ||
 					!audioIds.has(clip.audioClipId) ||
-					clip.type === 'Silence' ||
 					(track.type !== 'Subtitle' && !(track.freeSubtitle && clip.type === 'Custom Text')))
 			)
 				throw new TypeError('Invalid subtitle audio binding');
@@ -420,10 +431,10 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 				if (
 					kind === 'recitation' &&
 					track.type === 'Subtitle' &&
-					!['quran-verse', 'Silence', 'Pre-defined Subtitle'].includes(clip.type)
+					!['quran-verse', 'Pre-defined Subtitle'].includes(clip.type)
 				)
 					throw new TypeError('Invalid recitation clip');
-				if (kind === 'speech' && track.type === 'Subtitle' && clip.type !== 'Silence') {
+				if (kind === 'speech' && track.type === 'Subtitle') {
 					checkSpeechContent(clip, editions, partIds);
 					const alignment = clip.alignmentMetadata;
 					if (alignment != null && (!record(alignment) || !validWordTimings(alignment.words)))
@@ -471,5 +482,5 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 				throw new TypeError('Invalid verse');
 		}
 	}
-	return file;
+	return timeline === storedTimeline ? file : { ...file, content: { ...content, timeline } };
 }

@@ -8,6 +8,7 @@ import { enterManualWordByWordEdit, exitManualWordByWordEdit } from '$lib/servic
 import {
 	addSubtitlePreset,
 	applySubtitlePreset,
+	markSubtitleStart,
 	removeSubtitles,
 	setSubtitleBoundary
 } from '$lib/services/SubtitleActions';
@@ -40,7 +41,7 @@ import {
 	VideoStyle
 } from '$lib/classes';
 import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
-import { CustomImageClip, CustomTextClip, SilenceClip } from '$lib/classes/Clip.svelte';
+import { CustomImageClip, CustomTextClip, PredefinedSubtitleClip } from '$lib/classes/Clip.svelte';
 import { Quran, Verse, Word } from '$lib/classes/Quran';
 import { VerseTranslation } from '$lib/classes/Translation.svelte';
 import * as segmentationAudio from '$lib/services/autoSegmentation/audio';
@@ -488,12 +489,15 @@ describe('Quran subtitle word boundary resizing', () => {
 		}
 	);
 
-	it('removes a selection in one transaction and retimes the following segment', () => {
-		track.clips.push(new SilenceClip(6000, 6999));
-		globalState.getStylesState.selectAllSubtitles();
+	it('removes a selection in one transaction while leaving its space empty', () => {
+		const following = new PredefinedSubtitleClip(6000, 6999, 'Basmala');
+		track.clips.push(following);
+		const selection = globalState.getStylesState;
+		selection.selectedSubtitles = [left, right];
 		handleRemoveSelectedSubtitles();
-		expect(track.clips).toHaveLength(1);
-		expect(track.clips[0].startTime).toBe(1000);
+		expect(track.clips).toEqual([following]);
+		expect(following.startTime).toBe(6000);
+		expect(track.getCurrentClip(1500)).toBeNull();
 		expect(globalState.getStylesState.selectedSubtitles).toHaveLength(0);
 		expect(ProjectHistoryManager.undo()).toBe(true);
 		expect(globalState.getSubtitleTrack.clips).toHaveLength(3);
@@ -519,8 +523,8 @@ describe('Quran subtitle word boundary resizing', () => {
 		const editor = globalState.getSubtitlesEditorState;
 		editor.editSubtitle = left;
 		editor.pendingSplitEditNextId = right.id;
-		applySubtitlePreset(left, 'Silence');
-		expect(track.clips[0]).toBeInstanceOf(SilenceClip);
+		applySubtitlePreset(left, 'Basmala');
+		expect(track.clips[0]).toMatchObject({ predefinedSubtitleType: 'Basmala', id: left.id });
 		expect(editor.editSubtitle?.id).toBe(right.id);
 		expect(editor.pendingSplitEditNextId).toBeNull();
 		expect(ProjectHistoryManager.undo()).toBe(true);
@@ -531,19 +535,64 @@ describe('Quran subtitle word boundary resizing', () => {
 		});
 		expect(ProjectHistoryManager.undo()).toBe(false);
 		expect(ProjectHistoryManager.redo()).toBe(true);
-		expect(globalState.getSubtitleTrack.clips[0]).toBeInstanceOf(SilenceClip);
+		expect(globalState.getSubtitleTrack.clips[0]).toMatchObject({
+			predefinedSubtitleType: 'Basmala',
+			id: left.id
+		});
 	});
 
-	it('inserts a silence before a clip or appends a preset through the cursor', () => {
-		expect(addSubtitlePreset('Silence', right.id)).toBe(true);
-		expect(track.clips[1]).toMatchObject({ type: 'Silence', startTime: 3000, endTime: 3500 });
-		expect(right.startTime).toBe(3501);
+	it('uses the marked start to add a preset inside a gap and removes it without shifting a neighbor', () => {
+		right.setStartTimeSilently(4500);
 		globalState.getTimelineState.cursorPosition = 3250;
-		handleRemoveSubtitleAtCursor();
-		expect(right.startTime).toBe(3000);
-		globalState.getTimelineState.cursorPosition = 7000;
+		expect(markSubtitleStart()).toBe(true);
+		expect(track.clips).toHaveLength(2);
+		globalState.getTimelineState.cursorPosition = 4000;
 		expect(addSubtitlePreset('Basmala')).toBe(true);
-		expect(track.getLastClip()).toMatchObject({ startTime: 6000, endTime: 7000 });
+		expect(track.clips[1]).toMatchObject({
+			predefinedSubtitleType: 'Basmala',
+			startTime: 3250,
+			endTime: 4000
+		});
+		expect(globalState.getSubtitlesEditorState.markedSubtitleStart).toBeNull();
+		expect(track.getCurrentClip(3100)).toBeNull();
+		globalState.getTimelineState.cursorPosition = 3600;
+		handleRemoveSubtitleAtCursor();
+		expect(right.startTime).toBe(4500);
+		expect(track.getCurrentClip(3600)).toBeNull();
+	});
+
+	it('accepts a marked start at a previous subtitle’s exclusive end and adds a Quran verse up to the next subtitle', async () => {
+		right.setStartTimeSilently(4500);
+		const editor = globalState.getSubtitlesEditorState;
+		globalState.getTimelineState.cursorPosition = left.endTime;
+		expect(markSubtitleStart()).toBe(true);
+		const verse = await Quran.getVerse(left.surah, left.verse);
+		expect(verse).toBeTruthy();
+		expect(
+			await track.addSubtitle(
+				verse!,
+				0,
+				0,
+				left.surah,
+				right.startTime,
+				editor.markedSubtitleStart!
+			)
+		).toBe(true);
+		expect(track.clips[1]).toMatchObject({ startTime: left.endTime, endTime: right.startTime });
+		expect(track.getCurrentClip(left.endTime)).toBe(track.clips[1]);
+		expect(track.getCurrentClip(right.startTime)).toBe(right);
+		expect(track.getCurrentClip(right.endTime)).toBeNull();
+	});
+
+	it('lets one clip grow into an internal gap without moving the next subtitle', () => {
+		right.setStartTimeSilently(3500);
+		expect(track.resizeBoundary(left, 'end', 3200, 'drag')).toBe(true);
+		expect(track.resizeBoundary(left, 'end', 3501, 'drag')).toBe(false);
+		expect([left.endTime, right.startTime]).toEqual([3200, 3500]);
+		expect(track.getCurrentClip(3350)).toBeNull();
+		expect(track.resizeBoundary(left, 'end', 3500, 'drag')).toBe(true);
+		expect(right.startTime).toBe(3500);
+		expect(track.resizeBoundary(left, 'end', 3500, 'drag')).toBe(false);
 	});
 
 	it('tracks a single shortcut transfer without an outer drag transaction', async () => {
@@ -569,7 +618,7 @@ describe('Quran subtitle word boundary resizing', () => {
 		right.alignmentMetadata = null;
 		expect(track.createWordBoundaryResize(left.id, 'end')).toBeNull();
 		right.alignmentMetadata = metadata;
-		track.clips.splice(1, 0, new SilenceClip(3000, 3100));
+		right.setStartTimeSilently(3100);
 		expect(track.createWordBoundaryResize(left.id, 'end')).toBeNull();
 	});
 
@@ -1008,7 +1057,7 @@ describe('ProjectHistoryManager', () => {
 		subtitleTrack.clips.push(new SubtitleClip(0, 1000, 1, 1, 0, 0, 'text', [], true, true, {}));
 
 		ProjectHistoryManager.track('remove test subtitle', () => {
-			subtitleTrack.removeClip(subtitleTrack.clips[0].id, true);
+			subtitleTrack.removeClip(subtitleTrack.clips[0].id);
 		});
 		expect(globalState.getSubtitleTrack.clips).toHaveLength(0);
 

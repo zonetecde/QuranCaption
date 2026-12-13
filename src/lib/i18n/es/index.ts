@@ -455,8 +455,6 @@ const es = {
 		segmentationMinSilence: 'Silencio mínimo: {value} ms',
 		segmentationMinSpeech: 'Voz mínima: {value} ms',
 		segmentationPadding: 'Margen: {value} ms',
-		segmentationFillSilence: 'Los huecos se rellenan con clips de silencio.',
-		segmentationFillExtend: 'Los subtítulos se extienden para rellenar los huecos.',
 		segmentationSameSettings: 'Se usarán los mismos ajustes guardados durante toda la ejecución. ',
 		segmentationSequential: 'Los proyectos se procesan uno por uno.',
 		segmentationCloudSpacing:
@@ -806,8 +804,6 @@ const es = {
 			'El cursor debe estar estrictamente dentro del subtítulo para dividirlo.',
 		clipsTooShort: 'Los clips resultantes serían demasiado cortos (mín. 100\u00a0ms).',
 		endTimeMustBeGreater: 'La hora de fin debe ser mayor que la hora de inicio.',
-		cannotAddSilenceTooShort:
-			'No se puede agregar silencio\u00a0: la duración del clip resultante sería inferior a 100\u00a0ms.',
 		cannotShiftInvalidTiming:
 			'No se puede desplazar\u00a0: valor de temporización de subtítulo no válido.',
 		cannotShiftBeforeZero:
@@ -903,7 +899,6 @@ const es = {
 			'Otra solución para evitar la superposición de subtítulos es utilizar los estilos',
 		antiCollisionNoticeHelpAnd: 'y',
 		antiCollisionNoticeHelpTargets: 'tanto para el árabe como para las traducciones.',
-		silentSegment: 'Segmento silencioso',
 		wordStyleColor: 'Color de estilo de palabra',
 		uploadProgress: 'Progreso de subida',
 		estimatedProgress: 'Progreso estimado',
@@ -1233,10 +1228,6 @@ const es = {
 			'Almacena las temporizaciones por palabra para permitirle dividir y editar subtítulos con mayor precisión posteriormente.',
 		wbwTimestampsOnlyMuaalem:
 			'Las marcas de tiempo palabra por palabra solo son compatibles con el modelo Muaalem v3.2.',
-		fillGapsWithSilence: 'Rellenar huecos con silencios',
-		extendSubtitleBeforeSilence: 'Extender el subtítulo antes del silencio en',
-		extendBeforeSilenceHint:
-			'Esto extiende el segmento justo antes de un bloque de silencio en {ms}\u00a0ms.',
 		adjustSegmentation: 'Ajustar segmentación',
 		adjustSegmentationDesc: 'Use primero un preset, luego ajuste si es necesario.',
 		chooseModelAndPerformance: 'Elegir modelo y rendimiento',
@@ -1249,8 +1240,6 @@ const es = {
 		endLater: 'Terminar después',
 		timelineBehavior: 'Línea de tiempo',
 		timelineBehaviorDesc: 'Elija cómo añadir los resultados alineados a la línea de tiempo.',
-		keepSilentGaps: 'Conservar los silencios',
-		keepSubtitlesVisible: 'Mantener subtítulos visibles entre segmentos',
 		extendIntoSilence: 'Extender el subtítulo anterior dentro del silencio en',
 		modelLabel: 'Modelo',
 		deviceLabel: 'Dispositivo',
@@ -1416,7 +1405,6 @@ const es = {
 		toggleAlwaysShow: 'Alternar estilo \u00ab\u00a0Mostrar siempre\u00a0\u00bb',
 		editStyleContext: 'Editar estilo',
 		editSubtitleContext: 'Editar subtítulo',
-		addSilenceLeft: 'Agregar silencio (a la izquierda)',
 		splitSubtitleContext: 'Dividir subtítulo',
 		removeSubtitleContext: 'Eliminar subtítulo',
 		bookmarkContext: 'Marcador',
@@ -1501,7 +1489,6 @@ const es = {
 		waqfDescription:
 			'Los segmentos sin marca de waqf permanecen tal cual, incluso si superan los límites de palabras/duración.',
 		split: 'Dividir',
-		silenceLabel: 'SILENCIO',
 		predefinedLabel: 'PREDEFINIDO',
 		wbwTimestampsMissing:
 			'{count}\u00a0subtítulo(s) carece(n) de marcas de tiempo palabra por palabra.',
@@ -2325,7 +2312,7 @@ const es = {
 			notice:
 				'La IA evalúa el contexto, puede rechazar coincidencias coránicas locales y descubrir otras. Las expresiones religiosas habituales no se consideran automáticamente citas del Corán. Detectar palabras atribuidas no autentica su atribución.',
 			preserved:
-				'Se conservan los tiempos, los clips de silencio y las anotaciones existentes. Revisa la traducción de los textos divididos por una nueva anotación.',
+				'Se conservan los tiempos de los subtítulos, los espacios vacíos y las anotaciones. Revisa la traducción del texto dividido por una anotación nueva.',
 			skipped: 'Se protegen las partes con estilos personalizados o alineación de palabras.',
 			keyRequired: 'Añade una clave API en los ajustes de IA de texto para detectar citas.',
 			chooseCategory: 'Selecciona al menos una categoría de citas.',
@@ -2376,7 +2363,7 @@ const es = {
 			rearranging: 'Reorganizando subtítulos por sentido',
 			rearrangeComplete: 'Subtítulos reorganizados. Puedes deshacer este cambio.',
 			rearrangeSkipped:
-				'Algunos clips no cambiaron porque faltan tiempos de palabras, son incoherentes o contienen estilos personalizados, imágenes o fusiones visuales.',
+				'Algunos clips siguen intactos por falta de tiempos de palabra fiables o porque contienen estilos personalizados o fusiones visuales.',
 			rearrangeNoTimings: 'No se encontraron subtítulos editables con tiempos de palabras fiables.',
 			rearrangeSourceChanged:
 				'Los subtítulos o el proyecto cambiaron durante el proceso. No se aplicó ninguna reorganización.',
@@ -2384,9 +2371,9 @@ const es = {
 			rearrangeProviderError:
 				'Falló la solicitud de IA de texto. Comprueba la clave API, el endpoint, el modelo y la cuota.',
 			rearrangeNotice:
-				'Se conservan los clips de silencio. Las pausas medidas de un segundo o más imponen una separación. Revisa las traducciones tras la reorganización.',
+				'Se conservan los espacios vacíos. Las pausas medidas de un segundo o más obligan a dividir. Revisa las traducciones después de reorganizar.',
 			rearrangeTimingNotice:
-				'Los proyectos antiguos pueden carecer de los finales de palabra originales. Se conservan sus clips de silencio, pero las pausas adicionales no pueden recuperarse sin volver a transcribir.',
+				'Los proyectos antiguos pueden carecer de los finales de palabra originales. Se conservan los espacios existentes. Para recuperar otras pausas, vuelve a transcribir.',
 			rearrangeKeyRequired:
 				'Añade una clave API en los ajustes de IA de texto para reorganizar subtítulos.',
 			additionalPreferences: 'Preferencias adicionales',
@@ -3476,7 +3463,7 @@ const es = {
 			EDIT_TRANSLATION_AT_CURSOR: 'Abrir editor de traducción en el cursor',
 			EDIT_WBW_TIMESTAMP_AT_CURSOR: 'Abrir editor de tiempos WBW en el cursor',
 			EDIT_WBW_STYLE_AT_CURSOR: 'Abrir estilo/traducción WBW en el cursor',
-			ADD_SILENCE: 'Agregar silencio',
+			MARK_SUBTITLE_START: 'Marcar inicio del subtítulo',
 			SET_LAST_SUBTITLE_END: 'Establecer fin del subtítulo',
 			SET_LAST_SUBTITLE_START: 'Establecer inicio del subtítulo',
 			ADD_CUSTOM_TEXT_CLIP: 'Agregar texto personalizado',
@@ -3510,7 +3497,7 @@ const es = {
 			RESET_START_CURSOR: 'Colocar el cursor de inicio en la posición del cursor de fin',
 			REFETCH_WBW_TIMESTAMPS:
 				'Recalcula los timestamps palabra por palabra del subtítulo bajo el cursor',
-			REMOVE_SUBTITLE_AT_CURSOR: 'Elimina el subtítulo o clip de silencio bajo el cursor',
+			REMOVE_SUBTITLE_AT_CURSOR: 'Elimina el subtítulo bajo el cursor',
 			SELECT_ALL_WORDS: 'Seleccionar todas las palabras del versículo actual',
 			SET_END_TO_LAST: 'Mover el cursor de fin hasta la siguiente puntuación',
 			SET_END_TO_PREVIOUS: 'Mover el cursor de fin hasta la puntuación anterior',
@@ -3522,7 +3509,7 @@ const es = {
 			EDIT_WBW_TIMESTAMP_AT_CURSOR: 'Abrir el editor de tiempos WBW del subtítulo bajo el cursor',
 			EDIT_WBW_STYLE_AT_CURSOR:
 				'Abrir la edición de estilo y traducción WBW del subtítulo bajo el cursor',
-			ADD_SILENCE: 'Insertar un período de silencio en la línea de tiempo',
+			MARK_SUBTITLE_START: 'Marcar la posición del cursor como inicio del próximo subtítulo',
 			SET_LAST_SUBTITLE_END:
 				'Establecer la hora de fin del subtítulo en la posición del cursor y ajustar el inicio del subtítulo siguiente',
 			SET_LAST_SUBTITLE_START:
@@ -3869,7 +3856,7 @@ const es = {
 		styleLimitations: 'Limitaciones de estilo',
 		styleLimitationsDesc: 'Los estilos de video se restablecerán a los valores predeterminados',
 		customTexts: 'Textos personalizados',
-		customTextsDesc: 'Serán reemplazados por clips de silencio',
+		customTextsDesc: 'Se omitirán los textos personalizados',
 		internetRequired: 'Conexión a Internet requerida',
 		internetRequiredDesc:
 			'Se necesita una conexión a Internet activa para descargar los datos de los recitadores y el texto coránico durante la migración.',

@@ -293,6 +293,9 @@ recherches interactives gardent leur convention historique aux bornes communes.
 
 ### Montage multipiste
 
+Un intervalle sans sous-titre reste vide, y compris au début du projet. Les actions de montage, de
+transcription et de segmentation conservent les temps des vrais clips.
+
 Pour afficher une image pendant un sous-titre, déposez-la sur une piste vidéo et alignez ses bords
 sur le segment avec le magnétisme.
 

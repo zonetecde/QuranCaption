@@ -7,17 +7,12 @@ import {
 	toSeconds,
 	wordTimeMs
 } from '$lib/core/time';
-import { PredefinedSubtitleClip, SilenceClip, SubtitleClip } from '$lib/classes';
+import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes';
 import type { ProjectTranslation } from '$lib/classes/ProjectTranslation.svelte';
 import type { SubtitleTrack } from '$lib/classes/Track.svelte';
 import { buildStoredAlignedSegment, getSegmentWords } from './context';
 import { getPredefinedType } from './predefined';
-import {
-	closeSmallSubtitleGaps,
-	extendSubtitlesBeforeSilence,
-	extendSubtitlesToFillGaps,
-	insertSilenceClips
-} from './timeline';
+import { resolveSubtitleOverlaps } from './timeline';
 import type {
 	PredefinedType,
 	SegmentationSegment,
@@ -62,9 +57,6 @@ export type ExistingSubtitleAlignmentParams = {
 	segments: SegmentationSegment[];
 	segmentationSource: 'api' | 'local' | 'import';
 	projectTranslation: ProjectTranslation | null;
-	fillBySilence?: boolean;
-	extendBeforeSilence?: boolean;
-	extendBeforeSilenceMs?: number;
 };
 
 /**
@@ -341,15 +333,7 @@ function reconcilePredefinedClips(
 export function alignExistingSubtitles(
 	params: ExistingSubtitleAlignmentParams
 ): ExistingSubtitleAlignmentResult {
-	const {
-		subtitleTrack,
-		segments,
-		segmentationSource,
-		projectTranslation,
-		fillBySilence,
-		extendBeforeSilence = false,
-		extendBeforeSilenceMs = 0
-	} = params;
+	const { subtitleTrack, segments, segmentationSource, projectTranslation } = params;
 	const currentQuranOccurrences = groupCurrentQuranOccurrences(
 		subtitleTrack.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip)
 	);
@@ -440,25 +424,11 @@ export function alignExistingSubtitles(
 	storedAlignedSegments.push(...predefined.stored);
 	segmentsApplied += predefined.clips.length;
 
-	const unchangedClips = subtitleTrack.clips.filter(
-		(clip) =>
-			!(clip instanceof SilenceClip) &&
-			!(clip instanceof SubtitleClip) &&
-			!(clip instanceof PredefinedSubtitleClip)
-	);
 	const alignedClips = [...retainedQuran, ...predefined.clips].sort(
 		(left, right) => left.startTime - right.startTime
 	);
-	if (fillBySilence !== undefined) closeSmallSubtitleGaps(alignedClips);
-	const timelineClips = fillBySilence === true ? insertSilenceClips(alignedClips) : alignedClips;
-	if (fillBySilence && extendBeforeSilence && extendBeforeSilenceMs > 0) {
-		extendSubtitlesBeforeSilence(timelineClips, extendBeforeSilenceMs);
-	} else if (fillBySilence === false) {
-		extendSubtitlesToFillGaps(alignedClips);
-	}
-	subtitleTrack.clips = [...unchangedClips, ...timelineClips].sort(
-		(left, right) => left.startTime - right.startTime
-	);
+	resolveSubtitleOverlaps(alignedClips);
+	subtitleTrack.clips = alignedClips;
 
 	return { segmentsApplied, lowConfidenceSegments, storedAlignedSegments };
 }

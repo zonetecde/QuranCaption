@@ -10,7 +10,6 @@ import {
 	Style,
 	StylesData,
 	SubtitleClip,
-	SilenceClip,
 	Timeline,
 	TrackType,
 	VideoStyle
@@ -227,20 +226,20 @@ describe('importing consecutive aligner JSON files', () => {
 		expect(subtitle?.audioClipId).toBe(recitation.id);
 	});
 
-	it('keeps existing clips and shifts new clips, initial silence and WBW metadata together', async () => {
+	it('keeps existing clips and shifts new cues with WBW while leaving the gap empty', async () => {
 		const project = globalState.currentProject!;
 		const original = globalState.getSubtitleTrack.clips[0];
 		const before = original.toJSON();
 		const result = await runAutoSegmentationFromImportedJsonForProject(project, payload, {
-			subtitleApplicationMode: 'append',
-			fillBySilence: true
+			subtitleApplicationMode: 'append'
 		});
 		expect(result?.status).toBe('completed');
-		const [kept, silence, imported] = globalState.getSubtitleTrack.clips;
+		const track = globalState.getSubtitleTrack;
+		expect(track.clips).toHaveLength(2);
+		const [kept, imported] = track.clips;
 		expect(kept).toBe(original);
 		expect(kept.toJSON()).toEqual(before);
-		expect(silence).toBeInstanceOf(SilenceClip);
-		expect(silence).toMatchObject({ startTime: 5000, endTime: 5999 });
+		expect(track.getCurrentClip(5500)).toBeNull();
 		expect(imported).toMatchObject({
 			startTime: 6000,
 			endTime: 8000,
@@ -263,18 +262,19 @@ describe('importing consecutive aligner JSON files', () => {
 		await runAutoSegmentationFromImportedJson(globalState.currentProject!, payload, {
 			subtitleApplicationMode: 'append'
 		});
-		expect(globalState.getSubtitleTrack.clips).toHaveLength(3);
+		expect(globalState.getSubtitleTrack.clips).toHaveLength(2);
 		expect(ProjectHistoryManager.undo()).toBe(true);
 		expect(globalState.getSubtitleTrack.clips.map((clip) => clip.toJSON())).toEqual([before]);
 		expect(ProjectHistoryManager.redo()).toBe(true);
-		expect(globalState.getSubtitleTrack.clips).toHaveLength(3);
-		expect(globalState.getSubtitleTrack.clips[2]).toMatchObject({ startTime: 6000, endTime: 8000 });
+		expect(globalState.getSubtitleTrack.clips).toHaveLength(2);
+		expect(globalState.getSubtitleTrack.clips[1]).toMatchObject({ startTime: 6000, endTime: 8000 });
 	});
 
 	it('continues to replace existing subtitles by default', async () => {
 		await runAutoSegmentationFromImportedJsonForProject(globalState.currentProject!, payload);
-		expect(globalState.getSubtitleTrack.clips).toHaveLength(2);
-		expect(globalState.getSubtitleTrack.clips[1]).toMatchObject({ startTime: 1000, endTime: 3000 });
+		expect(globalState.getSubtitleTrack.clips).toHaveLength(1);
+		expect(globalState.getSubtitleTrack.getCurrentClip(500)).toBeNull();
+		expect(globalState.getSubtitleTrack.clips[0]).toMatchObject({ startTime: 1000, endTime: 3000 });
 	});
 
 	it('imports onto an empty track without adding an offset', async () => {
@@ -282,7 +282,7 @@ describe('importing consecutive aligner JSON files', () => {
 		await runAutoSegmentationFromImportedJsonForProject(globalState.currentProject!, payload, {
 			subtitleApplicationMode: 'append'
 		});
-		expect(globalState.getSubtitleTrack.clips[1]).toMatchObject({ startTime: 1000, endTime: 3000 });
+		expect(globalState.getSubtitleTrack.clips[0]).toMatchObject({ startTime: 1000, endTime: 3000 });
 	});
 
 	it('keeps existing subtitles when the appended JSON contains no usable segments', async () => {

@@ -42,7 +42,7 @@ export class SubtitleVisualMergeService {
 			.sort((left, right) => left.index - right.index);
 
 		if (clipsWithIndexes.some(({ index }) => index === -1)) return null;
-		if (!this.hasConsecutiveIndexes(clipsWithIndexes.map(({ index }) => index))) return null;
+		if (!this.hasConsecutiveClips(clipsWithIndexes)) return null;
 
 		return {
 			clips: clipsWithIndexes.map(({ clip }) => clip),
@@ -91,7 +91,7 @@ export class SubtitleVisualMergeService {
 			);
 
 		if (mergedClips.length <= 1) return null;
-		if (!this.hasConsecutiveIndexes(mergedClips.map(({ index }) => index))) return null;
+		if (!this.hasConsecutiveClips(mergedClips)) return null;
 
 		const firstClip = mergedClips[0].clip;
 		const lastClip = mergedClips[mergedClips.length - 1].clip;
@@ -107,16 +107,27 @@ export class SubtitleVisualMergeService {
 	}
 
 	/**
-	 * Vérifie que chaque index suit immédiatement le précédent.
-	 * @param {number[]} indexes Indexes triés à contrôler.
-	 * @returns {boolean} `true` lorsque les indexes sont consécutifs.
+	 * Vérifie la continuité temporelle avec la convention des bornes inclusives.
+	 * @param {Clip} previous Clip à gauche.
+	 * @param {Clip} next Clip à droite.
+	 * @returns {boolean} Les deux clips partagent une frontière.
 	 */
-	private static hasConsecutiveIndexes(indexes: number[]): boolean {
-		for (let index = 1; index < indexes.length; index++) {
-			if (indexes[index] !== indexes[index - 1] + 1) return false;
-		}
+	static sharesBoundary(previous: Clip, next: Clip): boolean {
+		return next.startTime - previous.endTime <= 1;
+	}
 
-		return true;
+	/**
+	 * Vérifie la continuité des positions sur la piste et l'absence de trou entre les clips.
+	 * @param {{ index: number; clip: Clip }[]} entries Clips triés sur la piste.
+	 * @returns {boolean} Tous les clips se suivent.
+	 */
+	private static hasConsecutiveClips(entries: { index: number; clip: Clip }[]): boolean {
+		return entries.every(({ index, clip }, i) => {
+			const previous = entries[i - 1];
+			return (
+				!previous || (index === previous.index + 1 && this.sharesBoundary(previous.clip, clip))
+			);
+		});
 	}
 
 	/**

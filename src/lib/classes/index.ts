@@ -42,8 +42,7 @@ export {
 	AssetClip,
 	SubtitleClip,
 	PredefinedSubtitleClip,
-	CustomTextClip,
-	SilenceClip
+	CustomTextClip
 } from './Clip.svelte.js';
 export { Asset } from './Asset.svelte.js';
 export { TrackType, AssetType, SourceType, ProjectEditorTabs } from './enums.js';

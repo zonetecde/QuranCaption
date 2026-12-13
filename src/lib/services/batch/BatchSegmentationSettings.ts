@@ -43,10 +43,7 @@ export function buildBatchSegmentationRunConfiguration(
 		padMs: settings.padMs,
 		padLeftMs: settings.padLeftMs ?? 100,
 		padRightMs: settings.padRightMs ?? 200,
-		riwayah: settings.riwayah ?? 'hafs',
-		fillBySilence: settings.fillBySilence,
-		extendBeforeSilence: settings.extendBeforeSilence,
-		extendBeforeSilenceMs: settings.extendBeforeSilenceMs
+		riwayah: settings.riwayah ?? 'hafs'
 	});
 	const options = Object.freeze({
 		minSilenceMs: settings.minSilenceMs,
@@ -61,10 +58,7 @@ export function buildBatchSegmentationRunConfiguration(
 		device: settings.device,
 		riwayah: settings.riwayah ?? 'hafs',
 		hfToken: settings.hfToken,
-		includeWbwTimestamps,
-		fillBySilence: settings.fillBySilence,
-		extendBeforeSilence: settings.extendBeforeSilence,
-		extendBeforeSilenceMs: settings.extendBeforeSilenceMs
+		includeWbwTimestamps
 	});
 	return Object.freeze({ snapshot, mode: settings.mode, options });
 }

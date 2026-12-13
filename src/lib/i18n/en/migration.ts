@@ -15,7 +15,7 @@ const migration = {
 	styleLimitations: 'Style limitations',
 	styleLimitationsDesc: 'Video styles will be reset to default settings',
 	customTexts: 'Custom texts',
-	customTextsDesc: 'Will be replaced with silence clips',
+	customTextsDesc: 'Custom text clips will be skipped',
 	internetRequired: 'Internet Connection Required',
 	internetRequiredDesc:
 		'An active internet connection is needed to download reciter data and Quran text during migration.',

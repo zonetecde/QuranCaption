@@ -1880,10 +1880,6 @@ type RootTranslation = {
 		 */
 		endTimeMustBeGreater: string;
 		/**
-		 * C​a​n​n​o​t​ ​a​d​d​ ​s​i​l​e​n​c​e​:​ ​r​e​s​u​l​t​i​n​g​ ​c​l​i​p​ ​d​u​r​a​t​i​o​n​ ​w​o​u​l​d​ ​b​e​ ​l​e​s​s​ ​t​h​a​n​ ​1​0​0​m​s​.
-		 */
-		cannotAddSilenceTooShort: string;
-		/**
 		 * C​a​n​n​o​t​ ​s​h​i​f​t​:​ ​i​n​v​a​l​i​d​ ​s​u​b​t​i​t​l​e​ ​t​i​m​i​n​g​ ​v​a​l​u​e​.
 		 */
 		cannotShiftInvalidTiming: string;
@@ -2856,10 +2852,6 @@ type RootTranslation = {
 		 */
 		antiCollisionNoticeHelpTargets: string;
 		/**
-		 * S​i​l​e​n​t​ ​s​e​g​m​e​n​t
-		 */
-		silentSegment: string;
-		/**
 		 * W​o​r​d​ ​s​t​y​l​e​ ​c​o​l​o​r
 		 */
 		wordStyleColor: string;
@@ -3386,19 +3378,6 @@ type RootTranslation = {
 		 */
 		wbwTimestampsOnlyMuaalem: string;
 		/**
-		 * F​i​l​l​ ​g​a​p​s​ ​w​i​t​h​ ​s​i​l​e​n​c​e​ ​c​l​i​p​s
-		 */
-		fillGapsWithSilence: string;
-		/**
-		 * E​x​t​e​n​d​ ​s​u​b​t​i​t​l​e​ ​b​e​f​o​r​e​ ​s​i​l​e​n​c​e​ ​b​y
-		 */
-		extendSubtitleBeforeSilence: string;
-		/**
-		 * T​h​i​s​ ​e​x​t​e​n​d​s​ ​t​h​e​ ​s​e​g​m​e​n​t​ ​r​i​g​h​t​ ​b​e​f​o​r​e​ ​a​ ​s​i​l​e​n​c​e​ ​b​l​o​c​k​ ​b​y​ ​{​m​s​}​ ​m​s​.
-		 * @param {unknown} ms
-		 */
-		extendBeforeSilenceHint: RequiredParams<'ms'>;
-		/**
 		 * A​d​j​u​s​t​ ​s​e​g​m​e​n​t​a​t​i​o​n
 		 */
 		adjustSegmentation: string;
@@ -3442,14 +3421,6 @@ type RootTranslation = {
 		 * C​h​o​o​s​e​ ​h​o​w​ ​a​l​i​g​n​e​d​ ​r​e​s​u​l​t​s​ ​a​r​e​ ​a​d​d​e​d​ ​t​o​ ​t​h​e​ ​t​i​m​e​l​i​n​e​.
 		 */
 		timelineBehaviorDesc: string;
-		/**
-		 * K​e​e​p​ ​s​i​l​e​n​t​ ​g​a​p​s
-		 */
-		keepSilentGaps: string;
-		/**
-		 * K​e​e​p​ ​s​u​b​t​i​t​l​e​s​ ​v​i​s​i​b​l​e​ ​b​e​t​w​e​e​n​ ​s​e​g​m​e​n​t​s
-		 */
-		keepSubtitlesVisible: string;
 		/**
 		 * E​x​t​e​n​d​ ​t​h​e​ ​p​r​e​v​i​o​u​s​ ​s​u​b​t​i​t​l​e​ ​i​n​t​o​ ​s​i​l​e​n​c​e​ ​b​y
 		 */
@@ -4027,10 +3998,6 @@ type RootTranslation = {
 		 */
 		editSubtitleContext: string;
 		/**
-		 * A​d​d​ ​s​i​l​e​n​c​e​ ​(​o​n​ ​t​h​e​ ​l​e​f​t​)
-		 */
-		addSilenceLeft: string;
-		/**
 		 * S​p​l​i​t​ ​s​u​b​t​i​t​l​e
 		 */
 		splitSubtitleContext: string;
@@ -4301,10 +4268,6 @@ type RootTranslation = {
 		 * S​p​l​i​t
 		 */
 		split: string;
-		/**
-		 * S​I​L​E​N​C​E
-		 */
-		silenceLabel: string;
 		/**
 		 * P​R​E​-​D​E​F​I​N​E​D
 		 */
@@ -7238,7 +7201,7 @@ type RootTranslation = {
 			 */
 			notice: string;
 			/**
-			 * T​i​m​i​n​g​,​ ​s​i​l​e​n​c​e​ ​c​l​i​p​s​ ​a​n​d​ ​e​x​i​s​t​i​n​g​ ​a​n​n​o​t​a​t​i​o​n​s​ ​a​r​e​ ​p​r​e​s​e​r​v​e​d​.​ ​C​h​e​c​k​ ​t​h​e​ ​t​r​a​n​s​l​a​t​i​o​n​ ​o​f​ ​a​n​y​ ​t​e​x​t​ ​s​p​l​i​t​ ​b​y​ ​a​ ​n​e​w​ ​a​n​n​o​t​a​t​i​o​n​.
+			 * S​u​b​t​i​t​l​e​ ​t​i​m​i​n​g​,​ ​g​a​p​s​ ​a​n​d​ ​e​x​i​s​t​i​n​g​ ​a​n​n​o​t​a​t​i​o​n​s​ ​a​r​e​ ​p​r​e​s​e​r​v​e​d​.​ ​C​h​e​c​k​ ​t​h​e​ ​t​r​a​n​s​l​a​t​i​o​n​ ​o​f​ ​a​n​y​ ​t​e​x​t​ ​s​p​l​i​t​ ​b​y​ ​a​ ​n​e​w​ ​a​n​n​o​t​a​t​i​o​n​.
 			 */
 			preserved: string;
 			/**
@@ -7384,7 +7347,7 @@ type RootTranslation = {
 			 */
 			rearrangeComplete: string;
 			/**
-			 * S​o​m​e​ ​c​l​i​p​s​ ​w​e​r​e​ ​k​e​p​t​ ​u​n​c​h​a​n​g​e​d​ ​b​e​c​a​u​s​e​ ​t​h​e​i​r​ ​w​o​r​d​ ​t​i​m​i​n​g​s​ ​a​r​e​ ​m​i​s​s​i​n​g​ ​o​r​ ​i​n​c​o​n​s​i​s​t​e​n​t​,​ ​o​r​ ​t​h​e​y​ ​c​o​n​t​a​i​n​ ​c​u​s​t​o​m​ ​s​t​y​l​i​n​g​,​ ​i​m​a​g​e​s​ ​o​r​ ​v​i​s​u​a​l​ ​m​e​r​g​e​s​.
+			 * S​o​m​e​ ​c​l​i​p​s​ ​w​e​r​e​ ​k​e​p​t​ ​u​n​c​h​a​n​g​e​d​ ​b​e​c​a​u​s​e​ ​w​o​r​d​ ​t​i​m​i​n​g​s​ ​a​r​e​ ​m​i​s​s​i​n​g​ ​o​r​ ​i​n​c​o​n​s​i​s​t​e​n​t​,​ ​o​r​ ​b​e​c​a​u​s​e​ ​t​h​e​y​ ​c​o​n​t​a​i​n​ ​c​u​s​t​o​m​ ​s​t​y​l​i​n​g​ ​o​r​ ​v​i​s​u​a​l​ ​m​e​r​g​e​s​.
 			 */
 			rearrangeSkipped: string;
 			/**
@@ -7404,11 +7367,11 @@ type RootTranslation = {
 			 */
 			rearrangeProviderError: string;
 			/**
-			 * S​i​l​e​n​c​e​ ​c​l​i​p​s​ ​a​r​e​ ​p​r​e​s​e​r​v​e​d​.​ ​M​e​a​s​u​r​e​d​ ​p​a​u​s​e​s​ ​o​f​ ​o​n​e​ ​s​e​c​o​n​d​ ​o​r​ ​m​o​r​e​ ​a​r​e​ ​m​a​n​d​a​t​o​r​y​ ​b​r​e​a​k​s​.​ ​R​e​v​i​e​w​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​a​f​t​e​r​ ​r​e​a​r​r​a​n​g​i​n​g​ ​s​u​b​t​i​t​l​e​s​.
+			 * E​m​p​t​y​ ​i​n​t​e​r​v​a​l​s​ ​a​r​e​ ​p​r​e​s​e​r​v​e​d​.​ ​M​e​a​s​u​r​e​d​ ​p​a​u​s​e​s​ ​o​f​ ​o​n​e​ ​s​e​c​o​n​d​ ​o​r​ ​m​o​r​e​ ​a​r​e​ ​m​a​n​d​a​t​o​r​y​ ​b​r​e​a​k​s​.​ ​R​e​v​i​e​w​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​a​f​t​e​r​ ​r​e​a​r​r​a​n​g​i​n​g​ ​s​u​b​t​i​t​l​e​s​.
 			 */
 			rearrangeNotice: string;
 			/**
-			 * O​l​d​e​r​ ​p​r​o​j​e​c​t​s​ ​m​a​y​ ​l​a​c​k​ ​t​h​e​ ​o​r​i​g​i​n​a​l​ ​w​o​r​d​ ​e​n​d​i​n​g​s​.​ ​T​h​e​i​r​ ​e​x​i​s​t​i​n​g​ ​s​i​l​e​n​c​e​ ​c​l​i​p​s​ ​a​r​e​ ​p​r​e​s​e​r​v​e​d​,​ ​b​u​t​ ​a​d​d​i​t​i​o​n​a​l​ ​p​a​u​s​e​s​ ​c​a​n​n​o​t​ ​b​e​ ​r​e​c​o​v​e​r​e​d​ ​w​i​t​h​o​u​t​ ​r​e​t​r​a​n​s​c​r​i​b​i​n​g​.
+			 * O​l​d​e​r​ ​p​r​o​j​e​c​t​s​ ​m​a​y​ ​l​a​c​k​ ​t​h​e​ ​o​r​i​g​i​n​a​l​ ​w​o​r​d​ ​e​n​d​i​n​g​s​.​ ​E​x​i​s​t​i​n​g​ ​g​a​p​s​ ​a​r​e​ ​p​r​e​s​e​r​v​e​d​.​ ​R​e​c​o​v​e​r​i​n​g​ ​o​t​h​e​r​ ​p​a​u​s​e​s​ ​r​e​q​u​i​r​e​s​ ​a​ ​n​e​w​ ​t​r​a​n​s​c​r​i​p​t​i​o​n​.
 			 */
 			rearrangeTimingNotice: string;
 			/**
@@ -11159,9 +11122,9 @@ type RootTranslation = {
 			 */
 			EDIT_WBW_STYLE_AT_CURSOR: string;
 			/**
-			 * A​d​d​ ​S​i​l​e​n​c​e
+			 * M​a​r​k​ ​s​u​b​t​i​t​l​e​ ​s​t​a​r​t
 			 */
-			ADD_SILENCE: string;
+			MARK_SUBTITLE_START: string;
 			/**
 			 * S​e​t​ ​S​u​b​t​i​t​l​e​ ​E​n​d​ ​T​i​m​e
 			 */
@@ -11285,7 +11248,7 @@ type RootTranslation = {
 			 */
 			REFETCH_WBW_TIMESTAMPS: string;
 			/**
-			 * D​e​l​e​t​e​ ​t​h​e​ ​s​u​b​t​i​t​l​e​ ​o​r​ ​s​i​l​e​n​c​e​ ​c​l​i​p​ ​u​n​d​e​r​ ​t​h​e​ ​c​u​r​s​o​r
+			 * D​e​l​e​t​e​ ​t​h​e​ ​s​u​b​t​i​t​l​e​ ​u​n​d​e​r​ ​t​h​e​ ​c​u​r​s​o​r
 			 */
 			REMOVE_SUBTITLE_AT_CURSOR: string;
 			/**
@@ -11329,9 +11292,9 @@ type RootTranslation = {
 			 */
 			EDIT_WBW_STYLE_AT_CURSOR: string;
 			/**
-			 * I​n​s​e​r​t​ ​a​ ​s​i​l​e​n​t​ ​p​e​r​i​o​d​ ​i​n​ ​t​h​e​ ​t​i​m​e​l​i​n​e
+			 * M​a​r​k​ ​t​h​e​ ​p​l​a​y​h​e​a​d​ ​p​o​s​i​t​i​o​n​ ​a​s​ ​t​h​e​ ​s​t​a​r​t​ ​o​f​ ​t​h​e​ ​n​e​x​t​ ​s​u​b​t​i​t​l​e
 			 */
-			ADD_SILENCE: string;
+			MARK_SUBTITLE_START: string;
 			/**
 			 * S​e​t​ ​e​n​d​ ​t​i​m​e​ ​o​f​ ​s​u​b​t​i​t​l​e​ ​a​t​ ​c​u​r​s​o​r​ ​p​o​s​i​t​i​o​n​ ​a​n​d​ ​a​d​j​u​s​t​ ​n​e​x​t​ ​s​u​b​t​i​t​l​e​ ​s​t​a​r​t
 			 */
@@ -12505,7 +12468,7 @@ type RootTranslation = {
 		 */
 		customTexts: string;
 		/**
-		 * W​i​l​l​ ​b​e​ ​r​e​p​l​a​c​e​d​ ​w​i​t​h​ ​s​i​l​e​n​c​e​ ​c​l​i​p​s
+		 * C​u​s​t​o​m​ ​t​e​x​t​ ​c​l​i​p​s​ ​w​i​l​l​ ​b​e​ ​s​k​i​p​p​e​d
 		 */
 		customTextsDesc: string;
 		/**
@@ -13579,14 +13542,6 @@ type RootTranslation = {
 		 * @param {unknown} value
 		 */
 		segmentationPadding: RequiredParams<'value'>;
-		/**
-		 * G​a​p​s​ ​a​r​e​ ​f​i​l​l​e​d​ ​w​i​t​h​ ​s​i​l​e​n​c​e​ ​c​l​i​p​s​.
-		 */
-		segmentationFillSilence: string;
-		/**
-		 * S​u​b​t​i​t​l​e​s​ ​a​r​e​ ​e​x​t​e​n​d​e​d​ ​t​o​ ​f​i​l​l​ ​g​a​p​s​.
-		 */
-		segmentationFillExtend: string;
 		/**
 		 * T​h​e​ ​s​a​m​e​ ​s​a​v​e​d​ ​s​e​t​t​i​n​g​s​ ​w​i​l​l​ ​b​e​ ​u​s​e​d​ ​f​o​r​ ​t​h​e​ ​e​n​t​i​r​e​ ​r​u​n​.​
 		 */
@@ -15995,10 +15950,6 @@ export type TranslationFunctions = {
 		 */
 		endTimeMustBeGreater: () => LocalizedString;
 		/**
-		 * Cannot add silence: resulting clip duration would be less than 100ms.
-		 */
-		cannotAddSilenceTooShort: () => LocalizedString;
-		/**
 		 * Cannot shift: invalid subtitle timing value.
 		 */
 		cannotShiftInvalidTiming: () => LocalizedString;
@@ -16943,10 +16894,6 @@ export type TranslationFunctions = {
 		 */
 		antiCollisionNoticeHelpTargets: () => LocalizedString;
 		/**
-		 * Silent segment
-		 */
-		silentSegment: () => LocalizedString;
-		/**
 		 * Word style color
 		 */
 		wordStyleColor: () => LocalizedString;
@@ -17463,18 +17410,6 @@ export type TranslationFunctions = {
 		 */
 		wbwTimestampsOnlyMuaalem: () => LocalizedString;
 		/**
-		 * Fill gaps with silence clips
-		 */
-		fillGapsWithSilence: () => LocalizedString;
-		/**
-		 * Extend subtitle before silence by
-		 */
-		extendSubtitleBeforeSilence: () => LocalizedString;
-		/**
-		 * This extends the segment right before a silence block by {ms} ms.
-		 */
-		extendBeforeSilenceHint: (arg: { ms: unknown }) => LocalizedString;
-		/**
 		 * Adjust segmentation
 		 */
 		adjustSegmentation: () => LocalizedString;
@@ -17518,14 +17453,6 @@ export type TranslationFunctions = {
 		 * Choose how aligned results are added to the timeline.
 		 */
 		timelineBehaviorDesc: () => LocalizedString;
-		/**
-		 * Keep silent gaps
-		 */
-		keepSilentGaps: () => LocalizedString;
-		/**
-		 * Keep subtitles visible between segments
-		 */
-		keepSubtitlesVisible: () => LocalizedString;
 		/**
 		 * Extend the previous subtitle into silence by
 		 */
@@ -18101,10 +18028,6 @@ export type TranslationFunctions = {
 		 */
 		editSubtitleContext: () => LocalizedString;
 		/**
-		 * Add silence (on the left)
-		 */
-		addSilenceLeft: () => LocalizedString;
-		/**
 		 * Split subtitle
 		 */
 		splitSubtitleContext: () => LocalizedString;
@@ -18369,10 +18292,6 @@ export type TranslationFunctions = {
 		 * Split
 		 */
 		split: () => LocalizedString;
-		/**
-		 * SILENCE
-		 */
-		silenceLabel: () => LocalizedString;
 		/**
 		 * PRE-DEFINED
 		 */
@@ -21275,7 +21194,7 @@ export type TranslationFunctions = {
 			 */
 			notice: () => LocalizedString;
 			/**
-			 * Timing, silence clips and existing annotations are preserved. Check the translation of any text split by a new annotation.
+			 * Subtitle timing, gaps and existing annotations are preserved. Check the translation of any text split by a new annotation.
 			 */
 			preserved: () => LocalizedString;
 			/**
@@ -21421,7 +21340,7 @@ export type TranslationFunctions = {
 			 */
 			rearrangeComplete: () => LocalizedString;
 			/**
-			 * Some clips were kept unchanged because their word timings are missing or inconsistent, or they contain custom styling, images or visual merges.
+			 * Some clips were kept unchanged because word timings are missing or inconsistent, or because they contain custom styling or visual merges.
 			 */
 			rearrangeSkipped: () => LocalizedString;
 			/**
@@ -21441,11 +21360,11 @@ export type TranslationFunctions = {
 			 */
 			rearrangeProviderError: () => LocalizedString;
 			/**
-			 * Silence clips are preserved. Measured pauses of one second or more are mandatory breaks. Review translations after rearranging subtitles.
+			 * Empty intervals are preserved. Measured pauses of one second or more are mandatory breaks. Review translations after rearranging subtitles.
 			 */
 			rearrangeNotice: () => LocalizedString;
 			/**
-			 * Older projects may lack the original word endings. Their existing silence clips are preserved, but additional pauses cannot be recovered without retranscribing.
+			 * Older projects may lack the original word endings. Existing gaps are preserved. Recovering other pauses requires a new transcription.
 			 */
 			rearrangeTimingNotice: () => LocalizedString;
 			/**
@@ -25134,9 +25053,9 @@ export type TranslationFunctions = {
 			 */
 			EDIT_WBW_STYLE_AT_CURSOR: () => LocalizedString;
 			/**
-			 * Add Silence
+			 * Mark subtitle start
 			 */
-			ADD_SILENCE: () => LocalizedString;
+			MARK_SUBTITLE_START: () => LocalizedString;
 			/**
 			 * Set Subtitle End Time
 			 */
@@ -25260,7 +25179,7 @@ export type TranslationFunctions = {
 			 */
 			REFETCH_WBW_TIMESTAMPS: () => LocalizedString;
 			/**
-			 * Delete the subtitle or silence clip under the cursor
+			 * Delete the subtitle under the cursor
 			 */
 			REMOVE_SUBTITLE_AT_CURSOR: () => LocalizedString;
 			/**
@@ -25304,9 +25223,9 @@ export type TranslationFunctions = {
 			 */
 			EDIT_WBW_STYLE_AT_CURSOR: () => LocalizedString;
 			/**
-			 * Insert a silent period in the timeline
+			 * Mark the playhead position as the start of the next subtitle
 			 */
-			ADD_SILENCE: () => LocalizedString;
+			MARK_SUBTITLE_START: () => LocalizedString;
 			/**
 			 * Set end time of subtitle at cursor position and adjust next subtitle start
 			 */
@@ -26470,7 +26389,7 @@ export type TranslationFunctions = {
 		 */
 		customTexts: () => LocalizedString;
 		/**
-		 * Will be replaced with silence clips
+		 * Custom text clips will be skipped
 		 */
 		customTextsDesc: () => LocalizedString;
 		/**
@@ -27503,14 +27422,6 @@ export type TranslationFunctions = {
 		 * Padding: {value} ms
 		 */
 		segmentationPadding: (arg: { value: unknown }) => LocalizedString;
-		/**
-		 * Gaps are filled with silence clips.
-		 */
-		segmentationFillSilence: () => LocalizedString;
-		/**
-		 * Subtitles are extended to fill gaps.
-		 */
-		segmentationFillExtend: () => LocalizedString;
 		/**
 		 * The same saved settings will be used for the entire run.
 		 */

@@ -124,9 +124,6 @@ export async function runAutoSegmentationForProject(
 	const device: SegmentationDevice = options.device ?? 'GPU';
 	const riwayah = options.riwayah ?? 'hafs';
 	const hfToken: string = (options.hfToken ?? '').trim();
-	const fillBySilence: boolean = options.fillBySilence ?? true;
-	const extendBeforeSilence: boolean = options.extendBeforeSilence ?? false;
-	const extendBeforeSilenceMs: number = options.extendBeforeSilenceMs ?? 0;
 	const onRunConfirmed = options.onRunConfirmed ?? null;
 	const audioLaneIndex = options.audioLaneIndex ?? 0;
 	const audioTrackId = options.audioTrackId;
@@ -205,9 +202,6 @@ export async function runAutoSegmentationForProject(
 		executionOptions.onApplying?.();
 		return await applySegmentationResponseToProject({
 			response,
-			fillBySilence,
-			extendBeforeSilence,
-			extendBeforeSilenceMs,
 			cloudGpuFallbackToCpu: cloud && device === 'GPU' && rawResponse.device === 'CPU',
 			requestedMode,
 			effectiveMode: requestedMode,

@@ -29,7 +29,7 @@ async function setup(mode: string) {
 	initializeClassRegistry();
 	const project = decodeProject(tutorial);
 	const track = project.content.timeline.getRecitationTrack();
-	const clip = track.clips[1] as SubtitleClip;
+	const clip = track.clips[0] as SubtitleClip;
 	track.clips = [clip];
 	globalState.currentProject = project;
 	const state = project.projectEditorState.subtitlesEditor;

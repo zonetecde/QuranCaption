@@ -261,7 +261,7 @@ const settings = {
 		EDIT_TRANSLATION_AT_CURSOR: 'Open Translation Editor at Cursor',
 		EDIT_WBW_TIMESTAMP_AT_CURSOR: 'Open WBW Timestamp Editor at Cursor',
 		EDIT_WBW_STYLE_AT_CURSOR: 'Open WBW Style/Translation at Cursor',
-		ADD_SILENCE: 'Add Silence',
+		MARK_SUBTITLE_START: 'Mark subtitle start',
 		SET_LAST_SUBTITLE_END: 'Set Subtitle End Time',
 		SET_LAST_SUBTITLE_START: 'Set Subtitle Start Time',
 		ADD_CUSTOM_TEXT_CLIP: 'Add Custom Text Clip',
@@ -295,7 +295,7 @@ const settings = {
 		RESET_START_CURSOR: 'Put the start cursor on the end cursor position',
 		REFETCH_WBW_TIMESTAMPS:
 			'Recalculate the word-by-word timestamps for the subtitle under the cursor',
-		REMOVE_SUBTITLE_AT_CURSOR: 'Delete the subtitle or silence clip under the cursor',
+		REMOVE_SUBTITLE_AT_CURSOR: 'Delete the subtitle under the cursor',
 		SELECT_ALL_WORDS: 'Select all words in the current verse',
 		SET_END_TO_LAST: 'Move end cursor to the next punctuation mark',
 		SET_END_TO_PREVIOUS: 'Move end cursor to the previous punctuation mark',
@@ -307,7 +307,7 @@ const settings = {
 		EDIT_WBW_TIMESTAMP_AT_CURSOR: 'Open the WBW timestamp editor for the subtitle under the cursor',
 		EDIT_WBW_STYLE_AT_CURSOR:
 			'Open WBW style and translation editing for the subtitle under the cursor',
-		ADD_SILENCE: 'Insert a silent period in the timeline',
+		MARK_SUBTITLE_START: 'Mark the playhead position as the start of the next subtitle',
 		SET_LAST_SUBTITLE_END:
 			'Set end time of subtitle at cursor position and adjust next subtitle start',
 		SET_LAST_SUBTITLE_START:

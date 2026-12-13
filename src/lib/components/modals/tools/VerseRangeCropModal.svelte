@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { modalSheet } from '$lib/services/modalSheet.svelte';
-	import { AssetClip, AssetType, Clip, SilenceClip, SubtitleClip, TrackType } from '$lib/classes';
+	import { AssetClip, AssetType, Clip, SubtitleClip, TrackType } from '$lib/classes';
 	import { CustomClip } from '$lib/classes/Clip.svelte';
 	import VerseRangeSlider from '$lib/components/projectEditor/tabs/export/VerseRangeSlider.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -280,10 +280,7 @@
 							return true;
 						if (
 							track === subtitleTrack &&
-							!(
-								clip instanceof SilenceClip ||
-								(clip instanceof SubtitleClip && selectedClipIds.has(clip.id))
-							)
+							!(clip instanceof SubtitleClip && selectedClipIds.has(clip.id))
 						)
 							return false;
 						return cropClipToRange(clip, cropStartMs, cropEndMs, video);

@@ -43,28 +43,12 @@ export class Track extends SerializableBase {
 	/**
 	 * Supprime un clip de la piste.
 	 * @param {number} id L'ID du clip à supprimer.
-	 * @param {boolean} makeNextClipStartAtThisClipStartTime Fait reprendre le clip suivant au même début.
 	 * @returns {void}
 	 */
-	removeClip(id: number, makeNextClipStartAtThisClipStartTime: boolean = false): void {
+	removeClip(id: number): void {
 		return editDocument(this, 'remove clip', () => {
 			const index = this.clips.findIndex((clip) => clip.id === id);
-			if (index !== -1) {
-				const removedStartTime = this.clips[index].startTime;
-				this.clips.splice(index, 1);
-				if (this.type === TrackType.Audio) {
-					return;
-				}
-				if (!makeNextClipStartAtThisClipStartTime) {
-					for (let clipIndex = index; clipIndex < this.clips.length; clipIndex++) {
-						const clip = this.clips[clipIndex];
-						clip.startTime = clipIndex === 0 ? 0 : this.clips[clipIndex - 1].endTime + 1;
-						clip.endTime = clip.startTime + clip.duration;
-					}
-				} else {
-					this.clips[index]?.setStartTime(removedStartTime);
-				}
-			}
+			if (index !== -1) this.clips.splice(index, 1);
 		});
 	}
 
@@ -112,7 +96,11 @@ export class Track extends SerializableBase {
 	 */
 	getCurrentClip(time: number): Clip | null {
 		if (this.type === TrackType.Audio) return this.getCurrentClips(time)[0] ?? null;
-		const index = TrackClipQueries.findClipIndexAtTime(this.clips, time);
+		const index = TrackClipQueries.findClipIndexAtTime(
+			this.clips,
+			time,
+			this.type !== TrackType.Subtitle
+		);
 		return index === -1 ? null : this.clips[index];
 	}
 

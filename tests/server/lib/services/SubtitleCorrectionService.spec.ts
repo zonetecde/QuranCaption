@@ -2,7 +2,7 @@ import { getSpeechTrack } from '$lib/editor/speech';
 import { textPart, citationPart, quranPart } from '$lib/core/speechParts';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
-import { Project, ProjectContent, ProjectDetail, SilenceClip, Timeline } from '$lib/classes';
+import { Project, ProjectContent, ProjectDetail, Timeline } from '$lib/classes';
 import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
 import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
@@ -234,8 +234,7 @@ test('previews changes without mutation and applies only approved subtitles in o
 	tr.textPart(first.parts[0].id).text = 'Il a lu un message.';
 	first.translations.english = tr;
 	const second = new SpeechClip(4000, 6000, 'He rote it.');
-	const silence = new SilenceClip(3001, 3999);
-	track.clips.push(silence, second);
+	track.clips.push(second);
 	vi.mocked(invoke).mockResolvedValue({
 		corrections: [correction(), correction({ id: 2, before: second.text, after: 'He wrote it.' })]
 	});
@@ -253,8 +252,10 @@ test('previews changes without mutation and applies only approved subtitles in o
 	expect(first.alignmentMetadata.words).toEqual([]);
 	expect(first.alignmentMetadata.matchedText).toBe(first.text);
 	expect(tr.textPart(first.parts[0].id).text).toBe('Il a lu un message.');
-	expect([first.startTime, first.endTime, silence.startTime, silence.endTime]).toEqual([
-		1000, 3000, 3001, 3999
+	expect(track.clips).toEqual([first, second]);
+	expect(track.getCurrentClip(3500)).toBeNull();
+	expect([first.startTime, first.endTime, second.startTime, second.endTime]).toEqual([
+		1000, 3000, 4000, 6000
 	]);
 	ProjectHistoryManager.undo();
 	const restored = globalState.getSpeechTrack.clips[0] as SpeechClip;

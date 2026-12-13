@@ -5,7 +5,6 @@ import {
 	Project,
 	ProjectContent,
 	ProjectDetail,
-	SilenceClip,
 	Style,
 	StylesData,
 	SubtitleClip,
@@ -269,12 +268,11 @@ describe('alignExistingSubtitles', () => {
 		expect([clip.startTime, clip.endTime]).toEqual([5000, 8800]);
 	});
 
-	it('reconciles predefined clips and regenerates silence for the new timings', () => {
+	it('reconciles explicitly timed formulas and leaves the gaps empty', () => {
 		const track = new SubtitleTrack();
-		const silence = new SilenceClip(0, 499);
 		const basmala = new PredefinedSubtitleClip(500, 1000, 'Basmala');
 		const stale = new PredefinedSubtitleClip(1001, 1500, 'Amin');
-		track.clips = [silence, basmala, stale];
+		track.clips = [basmala, stale];
 		const istiAdha: SegmentationSegment = {
 			segment: 2,
 			time_from: 3,
@@ -298,21 +296,12 @@ describe('alignExistingSubtitles', () => {
 				istiAdha
 			],
 			segmentationSource: 'api',
-			projectTranslation: null,
-			fillBySilence: true
+			projectTranslation: null
 		});
 
-		expect(track.clips).not.toContain(silence);
-		expect(
-			track.clips.some(
-				(clip) => clip instanceof SilenceClip && clip.startTime === 0 && clip.endTime === 999
-			)
-		).toBe(true);
-		expect(
-			track.clips.some(
-				(clip) => clip instanceof SilenceClip && clip.startTime === 2001 && clip.endTime === 2999
-			)
-		).toBe(true);
+		expect(track.clips).toHaveLength(2);
+		expect(track.getCurrentClip(500)).toBeNull();
+		expect(track.getCurrentClip(2500)).toBeNull();
 		expect(track.clips).toContain(basmala);
 		expect([basmala.startTime, basmala.endTime]).toEqual([1000, 2000]);
 		expect(track.clips).not.toContain(stale);

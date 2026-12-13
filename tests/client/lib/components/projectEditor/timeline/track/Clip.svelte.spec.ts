@@ -13,7 +13,7 @@ import {
 	TrackType
 } from '$lib/classes';
 import { addFreeText } from '$lib/components/projectEditor/timeline/timelineLanes';
-import { CustomTextClip, PredefinedSubtitleClip, SilenceClip } from '$lib/classes/Clip.svelte';
+import { CustomTextClip, PredefinedSubtitleClip } from '$lib/classes/Clip.svelte';
 import { PredefinedSubtitleTranslation } from '$lib/classes/Translation.svelte';
 import { Edition } from '$lib/classes/Edition';
 import ModalManager from '$lib/components/modals/ModalManager';
@@ -469,8 +469,8 @@ it('keeps media and subtitle labels and untouched clip elements during an overwr
 	const subtitle = new PredefinedSubtitleClip(1200, 2800, 'Sadaqa', '', false, null, null);
 	subtitle.audioClipId = sound.id;
 	subtitle.translations.en = new PredefinedSubtitleTranslation('Translation kept on screen');
-	const silence = new SilenceClip(5000, 9000);
-	globalState.getSubtitleTrack.clips = [subtitle, silence];
+	const later = new PredefinedSubtitleClip(8200, 9000, 'Amin', '', false, null, null);
+	globalState.getSubtitleTrack.clips = [subtitle, later];
 	track.clips = [moving, interview, untouched];
 	const { container } = render(TimelineView);
 	container.style.height = '600px';
@@ -498,7 +498,10 @@ it('keeps media and subtitle labels and untouched clip elements during an overwr
 		const caption = container.querySelector(`.projected [data-subtitle-id="${subtitle.id}"]`);
 		expect(caption?.querySelector('p.arabic')?.textContent?.trim()).toBe(subtitle.text);
 		expect(caption?.textContent).toContain('Translation kept on screen');
-		expect(container.querySelectorAll('.projected .timeline-silence')).toHaveLength(2);
+		expect(container.querySelectorAll('.projected [data-subtitle-id]')).toHaveLength(1);
+		expect(
+			container.querySelector(`[data-subtitle-id="${later.id}"]`)?.closest('.projected')
+		).toBeNull();
 	});
 	expect(container.querySelector(`[data-edit-clip="${untouched.id}"]`)).toBe(original);
 	expect(moving.startTime).toBe(1000);
@@ -507,6 +510,18 @@ it('keeps media and subtitle labels and untouched clip elements during an overwr
 	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 	await vi.waitFor(() => expect(container.querySelector('.projected')).toBeNull());
 	expect(track.clips).toEqual([moving, interview, untouched]);
+	const freshSource = container.querySelector(`[data-edit-clip="${moving.id}"]`)!;
+	const destination = { ...down, clientX: down.clientX + 300 };
+	freshSource.dispatchEvent(new PointerEvent('pointerdown', down));
+	document.dispatchEvent(new PointerEvent('pointermove', destination));
+	document.dispatchEvent(new PointerEvent('pointerup', destination));
+	await vi.waitFor(() => expect(moving.startTime).toBe(6000));
+	expect(sound.startTime).toBe(6000);
+	expect(subtitle.startTime).toBe(6200);
+	expect(subtitle.audioClipId).toBe(sound.id);
+	expect(later.startTime).toBe(8200);
+	expect(globalState.getSubtitleTrack.getCurrentClip(6100)).toBeNull();
+	expect(globalState.getSubtitleTrack.getCurrentClip(8000)).toBeNull();
 });
 
 it('previews and commits linked streams at a shared scroll offset in separately scrolled panes', async () => {

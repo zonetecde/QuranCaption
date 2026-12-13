@@ -5,7 +5,7 @@
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { modalSheet } from '$lib/services/modalSheet.svelte';
-	import { addSubtitlePreset, setSubtitleBoundary } from '$lib/services/SubtitleActions';
+	import { markSubtitleStart, setSubtitleBoundary } from '$lib/services/SubtitleActions';
 	import {
 		openManualWordByWordEdit,
 		resolveManualWordByWordTargetClip
@@ -104,7 +104,7 @@
 					setSubtitleBoundary('end')
 				)}
 			{:else}
-				{@render tool('volume_off', labels.ADD_SILENCE(), () => addSubtitlePreset('Silence'))}
+				{@render tool('start', labels.MARK_SUBTITLE_START(), markSubtitleStart)}
 				{@render tool('auto_awesome', $LL.editor.autoSegment(), segment)}
 			{/if}
 			{@render tool('content_cut', labels.SPLIT_SUBTITLE(), split)}

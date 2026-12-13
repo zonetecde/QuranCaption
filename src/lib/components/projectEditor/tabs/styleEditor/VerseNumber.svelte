@@ -3,7 +3,7 @@
 	import { globalState } from '$lib/runes/main.svelte';
 	import { mouseDrag } from '$lib/services/verticalDrag';
 	import CompositeText from './CompositeText.svelte';
-	import { type Clip, SilenceClip, SubtitleClip, VerseRange } from '$lib/classes';
+	import { type Clip, SubtitleClip, VerseRange } from '$lib/classes';
 	import { resolveQuranTextTags } from '$lib/services/QuranTextTagResolver.svelte';
 	import { resolveStyleVisibilityOpacity } from '$lib/services/StyleVisualResolver';
 	import { getDisplayedVerseNumber } from '$lib/services/VerseNumberTimeline';
@@ -14,19 +14,13 @@
 
 	let verseSubtitleRange = $derived(() => {
 		const track = globalState.getSubtitleTrack;
-		const clip = track.getCurrentClip(globalState.getTimelineState.cursorPosition);
-		if (!(clip instanceof SubtitleClip || clip instanceof SilenceClip)) return null;
-
-		const clips = track.clips;
-		const currentIndex = clips.findIndex((candidate) => candidate.id === clip.id);
-		let anchorIndex = currentIndex;
-		while (clips[anchorIndex] instanceof SilenceClip) anchorIndex--;
-		const anchor = clips[anchorIndex];
+		const anchor = track.getCurrentClip(globalState.getTimelineState.cursorPosition);
 		if (!(anchor instanceof SubtitleClip) || anchor.surah <= 0 || anchor.verse <= 0) return null;
 
+		const clips = track.clips;
+		const anchorIndex = clips.indexOf(anchor);
 		const verse = getDisplayedVerseNumber(anchor, undefined, globalState.getVideoStyle);
 		const last = findVerseBoundary(clips, anchorIndex, 1, anchor.surah, verse);
-		if (last < currentIndex) return null;
 
 		const first = findVerseBoundary(clips, anchorIndex, -1, anchor.surah, verse);
 		return {
@@ -38,7 +32,7 @@
 	});
 
 	/**
-	 * Cherche le dernier sous-titre du verset dans une direction en traversant les silences contigus.
+	 * Cherche le dernier sous-titre du verset dans une direction tant que les sous-titres sont contigus.
 	 * @param {Clip[]} clips Clips de la piste.
 	 * @param {number} anchorIndex Index du sous-titre de depart.
 	 * @param {-1 | 1} direction Sens de parcours.
@@ -59,8 +53,7 @@
 			const adjacent = clips[index - direction];
 			const gap =
 				direction === 1 ? clip.startTime - adjacent.endTime : adjacent.startTime - clip.endTime;
-			if (gap > 1) break;
-			if (clip instanceof SilenceClip) continue;
+			if (gap > 0) break;
 			if (
 				!(clip instanceof SubtitleClip) ||
 				clip.surah !== surah ||

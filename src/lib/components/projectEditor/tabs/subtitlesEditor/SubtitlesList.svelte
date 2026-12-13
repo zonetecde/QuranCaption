@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { exitManualWordByWordEdit } from '$lib/services/WbwHelper';
 	import { Clip, Duration, SubtitleClip } from '$lib/classes';
-	import { ClipWithTranslation, SilenceClip } from '$lib/classes/Clip.svelte';
+	import { ClipWithTranslation, type PredefinedSubtitleClip } from '$lib/classes/Clip.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { untrack } from 'svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -87,8 +87,7 @@
 		const _clipsLen = allClips().length;
 		const subtitle = untrack(() =>
 			globalState.getRecitationTrack.getCurrentSubtitleToDisplay(
-				globalState.getTimelineState.cursorPosition,
-				true
+				globalState.getTimelineState.cursorPosition
 			)
 		);
 		const nextId = subtitle?.id ?? null;
@@ -188,8 +187,7 @@
 	>
 		{#each visibleFilteredClips() as _clip (_clip.id)}
 			{@const clip = _clip as Clip}
-			{@const subtitleClip = clip as SubtitleClip}
-			{@const isSilence = subtitleClip.type === 'Silence'}
+			{@const subtitleClip = clip as SubtitleClip | PredefinedSubtitleClip}
 			{@const isPredefined = subtitleClip.type === 'Pre-defined Subtitle'}
 			{@const isSelected =
 				globalState.currentProject!.projectEditorState.subtitlesEditor.editSubtitle?.id === clip.id}
@@ -206,21 +204,22 @@
 						s.editSubtitle = null;
 						return;
 					}
-					if (clip instanceof SilenceClip || clip instanceof ClipWithTranslation) {
+					if (clip instanceof ClipWithTranslation) {
 						s.editSubtitle = clip;
 
 						// get fade duration from timeline settings
 						const fadeDuration = globalState.getStyle('global', 'fade-duration')!.value as number;
-						const seek = Math.min(clip.startTime + fadeDuration, clip.endTime - 1);
+						const seek = Math.max(
+							clip.startTime,
+							Math.min(clip.startTime + fadeDuration, clip.endTime - 1)
+						);
 
 						globalState.getTimelineState.cursorPosition = seek;
 						globalState.getTimelineState.movePreviewTo = seek;
 						globalState.currentProject!.projectEditorState.videoPreview.scrollTimelineToCursor();
 					}
 				}}
-				class={`relative cursor-pointer rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent-primary)] hover:bg-opacity-80 ${
-					isSilence ? 'border-l-[3px] border-l-[var(--text-thirdly)] !bg-[var(--bg-accent)]' : ''
-				} ${isPredefined ? 'border-l-[3px] border-l-[var(--accent-secondary)]' : ''} ${
+				class={`relative cursor-pointer rounded-xl border border-[var(--border-color)] bg-[var(--bg-secondary)] p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--accent-primary)] hover:bg-opacity-80 ${isPredefined ? 'border-l-[3px] border-l-[var(--accent-secondary)]' : ''} ${
 					isCurrent
 						? '!border-[#866322] shadow-[0_6px_16px_rgba(242,201,76,0.25)]'
 						: isSelected
@@ -236,7 +235,7 @@
 						>
 					</div>
 
-					{#if subtitleClip.type !== 'Silence' && subtitleClip.type !== 'Pre-defined Subtitle'}
+					{#if subtitleClip instanceof SubtitleClip}
 						<div
 							class="rounded-md border border-[var(--border-color)] bg-[var(--bg-primary)] px-2 py-1 text-xs font-semibold text-[var(--text-secondary)]"
 						>
@@ -244,53 +243,38 @@
 						</div>
 					{:else}
 						<div
-							class={`rounded-md px-2 py-1 text-[0.6875rem] font-bold uppercase tracking-[0.05em] ${
-								isSilence
-									? 'border border-[var(--text-thirdly)] bg-[var(--bg-accent)] text-[var(--text-thirdly)]'
-									: 'border border-[var(--accent-secondary)] bg-[var(--accent-secondary)] text-black'
-							}`}
+							class="rounded-md border border-[var(--accent-secondary)] bg-[var(--accent-secondary)] px-2 py-1 text-[0.6875rem] font-bold uppercase tracking-[0.05em] text-black"
 						>
-							{subtitleClip.type === 'Silence'
-								? $LL.editor.silenceLabel()
-								: $LL.editor.predefinedLabel()}
+							{$LL.editor.predefinedLabel()}
 						</div>
 					{/if}
 				</div>
 
-				{#if subtitleClip.type === 'Silence'}
-					<div class="flex h-0 items-center justify-center gap-2 py-4">
-						<div class="text-2xl opacity-70">🔇</div>
-						<span class="text-sm italic text-[var(--text-thirdly)]"
-							>{$LL.editor.silentSegment()}</span
-						>
-					</div>
-				{:else}
-					<div
-						dir="rtl"
-						class={`arabic mb-3 text-lg leading-[1.8] text-end text-[var(--text-primary)] ${
-							isPredefined ? 'italic text-[var(--text-secondary)]' : ''
-						}`}
-					>
-						{subtitleClip.text}
-					</div>
+				<div
+					dir="rtl"
+					class={`arabic mb-3 text-lg leading-[1.8] text-end text-[var(--text-primary)] ${
+						isPredefined ? 'italic text-[var(--text-secondary)]' : ''
+					}`}
+				>
+					{subtitleClip.text}
+				</div>
 
-					{#if Object.keys(subtitleClip.translations).length > 0}
-						<div class="flex flex-col gap-2 border-t border-[var(--border-color)] pt-3">
-							{#each Object.keys(subtitleClip.translations) as translation (translation)}
-								{#if translation.startsWith('type') === false}
-									<div class="flex items-start gap-2">
-										<span
-											class="monospaced mt-0.5 shrink-0 rounded border border-[var(--border-color)] bg-[var(--bg-accent)] px-1.5 py-0.5 text-[0.6875rem] font-semibold uppercase text-[var(--text-thirdly)]"
-											>{translation.slice(0, 3).toUpperCase()}</span
-										>
-										<span class="flex-1 text-sm leading-[1.5] text-[var(--text-secondary)]">
-											{subtitleClip.translations[translation].text}
-										</span>
-									</div>
-								{/if}
-							{/each}
-						</div>
-					{/if}
+				{#if Object.keys(subtitleClip.translations).length > 0}
+					<div class="flex flex-col gap-2 border-t border-[var(--border-color)] pt-3">
+						{#each Object.keys(subtitleClip.translations) as translation (translation)}
+							{#if translation.startsWith('type') === false}
+								<div class="flex items-start gap-2">
+									<span
+										class="monospaced mt-0.5 shrink-0 rounded border border-[var(--border-color)] bg-[var(--bg-accent)] px-1.5 py-0.5 text-[0.6875rem] font-semibold uppercase text-[var(--text-thirdly)]"
+										>{translation.slice(0, 3).toUpperCase()}</span
+									>
+									<span class="flex-1 text-sm leading-[1.5] text-[var(--text-secondary)]">
+										{subtitleClip.translations[translation].text}
+									</span>
+								</div>
+							{/if}
+						{/each}
+					</div>
 				{/if}
 			</div>
 		{/each}

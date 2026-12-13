@@ -64,8 +64,11 @@ fn get_binary_version_line(binary_path: &str, name: &str) -> Option<String> {
 
 /// Commande IPC de diagnostic de résolution des binaires ffmpeg/ffprobe/yt-dlp.
 #[tauri::command]
-pub fn diagnose_media_binaries() -> Vec<BinaryDiagnosticResult> {
-    ["ffmpeg", "ffprobe", "yt-dlp"]
+pub async fn diagnose_media_binaries(required_only: Option<bool>) -> Vec<BinaryDiagnosticResult> {
+    let names = ["ffmpeg", "ffprobe", "yt-dlp"];
+    // Le démarrage ne doit pas dépendre du lanceur Python de l’outil facultatif.
+    let count = if required_only.unwrap_or(false) { 2 } else { names.len() };
+    names[..count]
         .iter()
         .map(|name| {
             let debug = binaries::resolve_binary_debug(name);

@@ -155,6 +155,21 @@ Si le CDN modifie une page, renouveler les empreintes du pack avant de valider l
 Maintenir un compte développeur actif et le crédit dans l’application conformément aux
 [conditions de Quran Foundation](https://api-docs.quran.com/docs/tutorials/fonts/font-rendering/#font-caching-and-app-bundling).
 
+## Démarrage et publication
+
+Un profil vierge doit joindre au moins un fournisseur lors de la première configuration. En cas
+d’échec, reconnecter l’appareil et réessayer depuis l’accueil. Si seul QPC V2 reste indisponible,
+Hafs peut être utilisé. Windows exige un couple FFmpeg et FFprobe validé par le gestionnaire
+d’outils. macOS et Linux contrôlent les exécutables du paquet ou ceux disponibles localement.
+Android conserve sa pile multimédia native. Les outils de téléchargement vidéo restent facultatifs
+sur ordinateur et ne sont pas proposés sur Android.
+
+Pour produire les installateurs de bureau, choisir **Actions → Build & Release → Run workflow**,
+sélectionner la branche voulue, renseigner `QC-<version de src-tauri/tauri.conf.json>` et laisser
+`draft` coché. Le contrôle de version et `npm run verify` précèdent les quatre compilations.
+Vérifier les installateurs, les signatures de mise à jour et `latest.json` dans le brouillon avant
+publication. Aucun push de code ou de données ne déclenche ces compilations.
+
 ## Tester un profil Windows isolé
 
 Depuis la racine, lancer `.\scripts\dev-vierge.ps1` pour retrouver le même profil de test, ou

@@ -2871,6 +2871,13 @@ const zh = {
 			notes: '脚注',
 			failure: '下载失败。请检查网络连接，然后在资源中重试。',
 			confirm: '删除本地副本？项目中的文本将保留。',
+			welcome: '欢迎使用 Quran Caption',
+			connection: '首次设置需要连接互联网。已安装的资源可以离线使用。',
+			offline: '无法访问任何服务。请连接互联网后重试。',
+			hafsFallback: 'QPC V2 暂不可用。您可以使用 Hafs 继续，稍后再下载字体。',
+			requiredTools: '请安装 FFmpeg 和 FFprobe，以创建或打开项目。',
+			reinstallTools:
+				'无法启动 FFmpeg 或 FFprobe。请重新安装 Quran Caption 或安装这两个工具后重试。',
 			previewFailed: '无法生成此翻译的预览。',
 			readings: '其他诵读传承',
 			wbw: '逐词翻译',

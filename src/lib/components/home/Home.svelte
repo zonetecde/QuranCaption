@@ -1,7 +1,6 @@
 ﻿<script lang="ts">
 	import { display } from '$lib/runes/display.svelte';
-	import { isAndroid, isWindows } from '$lib/platform/capabilities';
-	import { invoke } from '@tauri-apps/api/core';
+	import { isAndroid } from '$lib/platform/capabilities';
 	import { withSelectedFile } from '$lib/platform/files';
 	import { fade } from 'svelte/transition';
 	import { onMount } from 'svelte';
@@ -16,7 +15,6 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { Status } from '$lib/classes/Status';
 	import Settings from '$lib/classes/Settings.svelte';
-	import FirstLaunchLanguageModal from './modals/FirstLaunchLanguageModal.svelte';
 	import TourManager from '$lib/components/tour/TourManager';
 	import { VersionService } from '$lib/services/VersionService.svelte';
 	import { parseProjectsBackup, ProjectService } from '$lib/services/ProjectService';
@@ -488,7 +486,6 @@
 	});
 
 	onMount(async () => {
-		const mediaSetup = offerMediaSetup();
 		await VersionService.init();
 
 		// Verifie les mises a jour
@@ -537,53 +534,9 @@
 		}
 
 		if (promise) await promise;
-		if (await mediaSetup) {
-			tourAfterMediaSetup = !globalState.settings?.persistentUiState.hasSeenTour;
-			return;
-		}
-		if (globalState.settings && !globalState.settings.persistentUiState.hasSeenTour) {
-			if (isAndroid && !globalState.settings.persistentUiState.hasSelectedLanguage) {
-				firstLaunchLanguageModalVisible = true;
-				return;
-			}
+		if (globalState.settings && !globalState.settings.persistentUiState.hasSeenTour)
 			setTimeout(() => TourManager.start(), 600);
-		}
 	});
-
-	let tourAfterMediaSetup = $state(false);
-	$effect(() => {
-		if (tourAfterMediaSetup && !globalState.uiState.isSettingsOpen) {
-			tourAfterMediaSetup = false;
-			setTimeout(() => TourManager.start(), 200);
-		}
-	});
-
-	/**
-	 * Propose les outils manquants au démarrage sans lancer de téléchargement.
-	 * @returns {Promise<boolean>} Vrai si le panneau a été ouvert.
-	 */
-	async function offerMediaSetup(): Promise<boolean> {
-		const settings = globalState.settings;
-		const ui = globalState.uiState;
-		if (!isWindows || ui.mediaDependenciesChecked || !settings) return false;
-		ui.mediaDependenciesChecked = true;
-		try {
-			const tools = await invoke<{ package: string; state: string }[]>('media_dependencies_status');
-			const missing = tools.some(
-				(tool) =>
-					(tool.state === 'missing' || tool.state === 'incompatible') &&
-					(tool.package === 'media' || !settings.persistentUiState.hasSeenMediaDependencySetup)
-			);
-			if (!missing || globalState.currentProject || ui.isSettingsOpen) return false;
-			await ModalManager.mediaDependenciesSettings();
-			settings.persistentUiState.hasSeenMediaDependencySetup = true;
-			void Settings.save().catch(console.error);
-			return true;
-		} catch (error) {
-			console.error(error);
-			return false;
-		}
-	}
 
 	async function importProject() {
 		// Open a dialog
@@ -629,17 +582,7 @@
 
 		await ProjectService.loadUserProjectsDetails();
 	}
-	let firstLaunchLanguageModalVisible = $state(false);
 </script>
-
-{#if firstLaunchLanguageModalVisible}
-	<FirstLaunchLanguageModal
-		confirm={() => {
-			firstLaunchLanguageModalVisible = false;
-			setTimeout(() => TourManager.start(), 200);
-		}}
-	/>
-{/if}
 
 <div class="compact-scale flex min-h-full flex-col overflow-auto overflow-x-hidden">
 	<div class="my-5 lg:my-8 flex-grow px-4 xl:px-12 xl:mt-14">

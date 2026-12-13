@@ -3216,6 +3216,15 @@ const fr = {
 			notes: 'Notes de bas de page',
 			failure: 'Échec du téléchargement. Vérifiez la connexion et réessayez dans les ressources.',
 			confirm: 'Supprimer cette copie locale ? Vos projets conserveront leurs textes.',
+			welcome: 'Bienvenue dans Quran Caption',
+			connection:
+				'Une connexion Internet est nécessaire pour la première configuration. Les ressources installées resteront disponibles hors ligne.',
+			offline: 'Aucun service n’est accessible. Connectez-vous à Internet, puis réessayez.',
+			hafsFallback:
+				'QPC V2 est indisponible. Vous pouvez continuer avec Hafs et télécharger la police plus tard.',
+			requiredTools: 'Installez FFmpeg et FFprobe pour créer ou ouvrir un projet.',
+			reinstallTools:
+				'Impossible de lancer FFmpeg ou FFprobe. Réinstallez Quran Caption ou installez les deux outils, puis réessayez.',
 			previewFailed: 'Impossible de préparer l’aperçu de cette traduction.',
 			readings: 'Autres lectures',
 			wbw: 'Mot à mot',

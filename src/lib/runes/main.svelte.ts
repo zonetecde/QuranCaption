@@ -136,7 +136,6 @@ class GlobalState {
 		activeExportId: null as string | null,
 		showReflectionPrompt: false,
 		isSettingsOpen: false,
-		mediaDependenciesChecked: false,
 		selectedStatuses: Status.getAllStatuses(),
 		showProjects: true,
 		showBatches: true,

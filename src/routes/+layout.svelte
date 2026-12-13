@@ -7,7 +7,11 @@
 	import { isLocale } from '$lib/i18n/i18n-util';
 	import { getLocaleDirection } from '$lib/i18n/direction';
 
+	import FirstLaunchSetup from '$lib/components/home/FirstLaunchSetup.svelte';
+
 	let { children } = $props();
+	// Ne pas initialiser les raccourcis, le routeur de projets ni les paramètres avant validation.
+	let ready = $state(!browser || window.parent !== window || location.pathname === '/exporter');
 
 	const currentTheme = $derived(globalState.settings?.persistentUiState?.theme || 'default');
 
@@ -53,11 +57,15 @@
 	});
 </script>
 
-{@render children()}
+{#if ready}
+	{@render children()}
+{:else}
+	<FirstLaunchSetup complete={() => (ready = true)} />
+{/if}
 
 <div class="pointer-events-none fixed bottom-4 end-4 z-[9999] max-w-[85vw] space-y-2">
 	{#each Object.entries(library.progress) as [id, percent] (id)}
-		{#if ['qpc1', 'qpc2', 'qpc4', 'riwayat', 'wbw'].includes(id)}
+		{#if ready && ['qpc1', 'qpc2', 'qpc4', 'riwayat', 'wbw'].includes(id)}
 			{@const name =
 				id === 'riwayat'
 					? $LL.settings.resources.readings()

@@ -10091,6 +10091,30 @@ type RootTranslation = {
 			 */
 			confirm: string;
 			/**
+			 * W​e​l​c​o​m​e​ ​t​o​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n
+			 */
+			welcome: string;
+			/**
+			 * C​o​n​n​e​c​t​ ​t​o​ ​t​h​e​ ​i​n​t​e​r​n​e​t​ ​t​o​ ​c​o​m​p​l​e​t​e​ ​t​h​e​ ​i​n​i​t​i​a​l​ ​s​e​t​u​p​.​ ​I​n​s​t​a​l​l​e​d​ ​r​e​s​o​u​r​c​e​s​ ​w​i​l​l​ ​b​e​ ​a​v​a​i​l​a​b​l​e​ ​o​f​f​l​i​n​e​.
+			 */
+			connection: string;
+			/**
+			 * N​o​ ​s​e​r​v​i​c​e​ ​c​o​u​l​d​ ​b​e​ ​r​e​a​c​h​e​d​.​ ​C​o​n​n​e​c​t​ ​t​o​ ​t​h​e​ ​i​n​t​e​r​n​e​t​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​.
+			 */
+			offline: string;
+			/**
+			 * Q​P​C​ ​V​2​ ​i​s​ ​u​n​a​v​a​i​l​a​b​l​e​.​ ​Y​o​u​ ​c​a​n​ ​c​o​n​t​i​n​u​e​ ​w​i​t​h​ ​H​a​f​s​ ​a​n​d​ ​d​o​w​n​l​o​a​d​ ​t​h​e​ ​f​o​n​t​ ​l​a​t​e​r​.
+			 */
+			hafsFallback: string;
+			/**
+			 * I​n​s​t​a​l​l​ ​F​F​m​p​e​g​ ​a​n​d​ ​F​F​p​r​o​b​e​ ​t​o​ ​c​r​e​a​t​e​ ​o​r​ ​o​p​e​n​ ​a​ ​p​r​o​j​e​c​t​.
+			 */
+			requiredTools: string;
+			/**
+			 * T​h​e​ ​b​u​n​d​l​e​d​ ​F​F​m​p​e​g​ ​o​r​ ​F​F​p​r​o​b​e​ ​c​o​u​l​d​ ​n​o​t​ ​s​t​a​r​t​.​ ​R​e​i​n​s​t​a​l​l​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​o​r​ ​i​n​s​t​a​l​l​ ​b​o​t​h​ ​t​o​o​l​s​,​ ​t​h​e​n​ ​t​r​y​ ​a​g​a​i​n​.
+			 */
+			reinstallTools: string;
+			/**
 			 * C​o​u​l​d​ ​n​o​t​ ​p​r​e​p​a​r​e​ ​t​h​e​ ​t​r​a​n​s​l​a​t​i​o​n​ ​p​r​e​v​i​e​w​.
 			 */
 			previewFailed: string;
@@ -24111,6 +24135,30 @@ export type TranslationFunctions = {
 			 * Remove this local copy? Your projects will keep their texts.
 			 */
 			confirm: () => LocalizedString;
+			/**
+			 * Welcome to Quran Caption
+			 */
+			welcome: () => LocalizedString;
+			/**
+			 * Connect to the internet to complete the initial setup. Installed resources will be available offline.
+			 */
+			connection: () => LocalizedString;
+			/**
+			 * No service could be reached. Connect to the internet and try again.
+			 */
+			offline: () => LocalizedString;
+			/**
+			 * QPC V2 is unavailable. You can continue with Hafs and download the font later.
+			 */
+			hafsFallback: () => LocalizedString;
+			/**
+			 * Install FFmpeg and FFprobe to create or open a project.
+			 */
+			requiredTools: () => LocalizedString;
+			/**
+			 * The bundled FFmpeg or FFprobe could not start. Reinstall Quran Caption or install both tools, then try again.
+			 */
+			reinstallTools: () => LocalizedString;
 			/**
 			 * Could not prepare the translation preview.
 			 */

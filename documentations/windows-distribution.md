@@ -126,11 +126,11 @@ Une modification de ses octets a invalidé la signature.
 
 ## Autres plateformes
 
-macOS garde les exécutables dans le bundle. Le workflow de publication prend FFmpeg auprès de
-Homebrew sur ARM et un build statique Tyrrrz sur Intel. Le workflow V4 de validation essaie déjà le
-build statique sur les deux architectures, vérifie ses sommes, ses liaisons et sa signature, puis
-teste le DMG. Aligner la publication sur ces binaires réduirait la dépendance aux bibliothèques de
-la machine de build.
+Sur macOS, les deux exécutables sont installés avec l’application. Le script
+`scripts/macos-media.sh` prépare les archives autonomes Tyrrrz pour Apple Silicon et Intel. Il
+contrôle leur SHA-256, l’architecture, les liaisons à Homebrew, la signature locale et l’exécution
+avant le packaging. Au lancement, l’application vérifie FFmpeg et FFprobe. En cas de problème, elle
+indique comment les réinstaller et permet de refaire le contrôle.
 
 Les DMG ARM et Intel publiés pour QC-3.8.81 font 247,35 et 297,85 Mo. Leurs archives de mise à jour
 font respectivement 247,42 et 299,08 Mo. Pour séparer les outils du bundle, il faudrait les

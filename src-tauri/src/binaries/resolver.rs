@@ -20,7 +20,7 @@ pub fn init_resource_dir(dir: PathBuf) {
 /// Retourne la liste ordonnee des emplacements candidats pour un binaire donne.
 fn binary_candidates(bin: &str) -> Vec<PathBuf> {
     let mut paths = Vec::new();
-    #[cfg(not(windows))]
+    #[cfg(all(not(windows), debug_assertions))]
     {
         paths.push(Path::new("binaries").join(bin));
         paths.push(Path::new("resources").join("binaries").join(bin));
@@ -97,7 +97,7 @@ fn binary_candidates(bin: &str) -> Vec<PathBuf> {
         paths.push(Path::new("/opt/local/bin").join(bin));
     }
 
-    if !cfg!(windows) || cfg!(debug_assertions) {
+    if cfg!(debug_assertions) {
         if let Ok(manifest_dir) = std::env::var("CARGO_MANIFEST_DIR") {
             paths.push(Path::new(&manifest_dir).join("binaries").join(bin));
             paths.push(

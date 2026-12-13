@@ -3,6 +3,7 @@
 	import { onMount } from 'svelte';
 	import LL, { locale } from '$lib/i18n/i18n-svelte';
 
+	let { onRequiredState }: { onRequiredState?: (ready: boolean) => void } = $props();
 	type Package = 'media' | 'yt-dlp' | 'deno';
 	type Tool = {
 		package: Package;
@@ -62,6 +63,7 @@
 			error = failure as ErrorKey;
 		} finally {
 			checking = false;
+			reportRequiredState();
 		}
 	}
 
@@ -92,8 +94,19 @@
 			error = failure as ErrorKey;
 		} finally {
 			active = undefined;
+			reportRequiredState();
 			progress = undefined;
 		}
+	}
+
+	/** @returns {void} Débloque le démarrage uniquement après validation native du couple FFmpeg et FFprobe. */
+	function reportRequiredState(): void {
+		onRequiredState?.(
+			tools.some(
+				(tool) =>
+					tool.package === 'media' && (tool.state === 'installed' || tool.state === 'detected')
+			)
+		);
 	}
 
 	onMount(() => void refresh(false));
@@ -108,14 +121,14 @@
 		<h3 id="media-dependencies-title" class="text-lg font-semibold text-primary">
 			{copy.title()}
 		</h3>
-		<p class="text-sm text-secondary">{copy.description()}</p>
+		{#if !onRequiredState}<p class="text-sm text-secondary">{copy.description()}</p>{/if}
 	</header>
 
 	{#if checking && tools.length === 0}
 		<p class="text-sm text-secondary" role="status">{copy.checking()}</p>
 	{/if}
 
-	{#each tools as tool (tool.package)}
+	{#each tools.filter((tool) => !onRequiredState || tool.package === 'media') as tool (tool.package)}
 		<article class="space-y-3 rounded-xl border border-color bg-primary p-4">
 			<div class="flex flex-wrap items-start justify-between gap-2">
 				<div class="min-w-0 flex-1">
@@ -142,7 +155,7 @@
 						max={progress.total}
 					></progress>
 				</div>
-			{:else if tool.state !== 'detected'}
+			{:else if tool.state !== 'detected' && (!onRequiredState || tool.state !== 'installed')}
 				<div class="flex flex-wrap items-center justify-between gap-2">
 					<span class="text-xs text-secondary">
 						<bdi>{tool.availableVersion}</bdi> · {sizes.format(tool.size / 1_000_000)}
@@ -185,13 +198,15 @@
 		>
 			{copy.recheck()}
 		</button>
-		<button
-			type="button"
-			class="rounded-lg border border-color px-3 py-2 text-sm text-primary hover:bg-accent disabled:opacity-50"
-			disabled={checking || !!active}
-			onclick={() => void refresh(true)}
-		>
-			{copy.checkUpdates()}
-		</button>
+		{#if !onRequiredState}
+			<button
+				type="button"
+				class="rounded-lg border border-color px-3 py-2 text-sm text-primary hover:bg-accent disabled:opacity-50"
+				disabled={checking || !!active}
+				onclick={() => void refresh(true)}
+			>
+				{copy.checkUpdates()}
+			</button>
+		{/if}
 	</div>
 </section>

@@ -173,7 +173,6 @@ export default class Settings extends SerializableBase {
 		hasSeenTour: false,
 		editorPanelScalePercent: -15,
 		hasSelectedLanguage: false,
-		hasSeenMediaDependencySetup: false,
 		showFirstVideoGuide: true,
 		language: 'en' as 'ar' | 'en' | 'fr' | 'de' | 'es' | 'zh' | 'id' | 'tr',
 		theme: 'default' as

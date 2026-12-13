@@ -20,8 +20,31 @@ on:
         default: true
         type: boolean
 
+permissions:
+  contents: read
+
 jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Validate release tag
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          test "$RELEASE_TAG" = "QC-$version" || { echo "Expected QC-$version"; exit 1; }
+      - run: npm ci
+      - run: npm run verify
+
   build-and-release:
+    needs: verify
     strategy:
       fail-fast: false
       matrix:
@@ -54,7 +77,7 @@ jobs:
       - name: Install Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '22'
 
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
@@ -71,58 +94,9 @@ jobs:
         shell: bash
 
       # ─── macOS binary setup ───
-      - name: Download yt-dlp (macOS)
+      - name: Install standalone media tools
         if: startsWith(matrix.os, 'macos')
-        run: |
-          curl -L -o yt-dlp https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos
-          chmod +x yt-dlp
-          mkdir -p src-tauri/binaries
-          mv yt-dlp src-tauri/binaries/yt-dlp
-
-      - name: Install ffmpeg and copy binaries (macOS ARM)
-        if: matrix.target == 'aarch64-apple-darwin'
-        run: |
-          brew update
-          # Avoid OpenSSL symlink conflicts with the runner's preinstalled version.
-          if brew list --versions openssl@1.1 >/dev/null 2>&1; then
-            brew unlink openssl@1.1
-          fi
-          # Remove the legacy symlink that brew unlink may leave behind.
-          openssl_bin="$(brew --prefix)/bin/openssl"
-          if [ -L "$openssl_bin" ] && [ "$(readlink "$openssl_bin")" = "$(brew --prefix)/opt/openssl@1.1/bin/openssl" ]; then
-            rm "$openssl_bin"
-          fi
-          brew install ffmpeg-full
-          mkdir -p src-tauri/binaries
-          cp "$(brew --prefix ffmpeg-full)/bin/ffprobe" src-tauri/binaries/ffprobe
-          cp "$(brew --prefix ffmpeg-full)/bin/ffmpeg" src-tauri/binaries/ffmpeg
-          chmod +x src-tauri/binaries/ffprobe
-          chmod +x src-tauri/binaries/ffmpeg
-          src-tauri/binaries/ffmpeg -hide_banner -filters | grep -qw afftdn
-          if src-tauri/binaries/ffmpeg -hide_banner -filters | grep -qi xfade_vulkan; then
-            echo "xfade_vulkan available in macOS FFmpeg build"
-          else
-            echo "xfade_vulkan unavailable in macOS FFmpeg build; CPU fallback will be used"
-          fi
-
-      - name: Download ffmpeg and ffprobe (macOS Intel)
-        if: matrix.target == 'x86_64-apple-darwin'
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p src-tauri/binaries "$RUNNER_TEMP/qc-ffmpeg"
-          curl -fL --retry 3 --connect-timeout 30 --max-time 300 \
-            -o "$RUNNER_TEMP/qc-ffmpeg/ffmpeg.zip" \
-            "https://github.com/Tyrrrz/FFmpegBin/releases/download/9.0.2/ffmpeg-osx-x64.zip"
-          echo "e1938c2df4024c13eeef068f5561e7782ec4003b3f40b428065147e40b92e9a0  $RUNNER_TEMP/qc-ffmpeg/ffmpeg.zip" | shasum -a 256 -c -
-          unzip -q "$RUNNER_TEMP/qc-ffmpeg/ffmpeg.zip" ffmpeg ffprobe -d "$RUNNER_TEMP/qc-ffmpeg"
-          for binary in ffmpeg ffprobe; do
-            install -m 755 "$RUNNER_TEMP/qc-ffmpeg/$binary" "src-tauri/binaries/$binary"
-            lipo -archs "src-tauri/binaries/$binary" | grep -qw x86_64
-          done
-          src-tauri/binaries/ffprobe -version
-          filters="$(src-tauri/binaries/ffmpeg -hide_banner -filters)"
-          grep -qw afftdn <<< "$filters"
+        run: bash scripts/macos-media.sh "${{ matrix.target }}"
 
       # ─── Linux binary setup ───
       - name: Install Linux build dependencies
@@ -165,6 +139,7 @@ jobs:
           cp "$ffmpeg_bin" src-tauri/binaries/ffmpeg
           cp "$ffprobe_bin" src-tauri/binaries/ffprobe
           chmod +x src-tauri/binaries/ffmpeg src-tauri/binaries/ffprobe
+          src-tauri/binaries/ffprobe -version
           src-tauri/binaries/ffmpeg -hide_banner -filters | grep -qw afftdn
           if ! src-tauri/binaries/ffmpeg -hide_banner -filters | grep -qi xfade_vulkan; then
             echo "xfade_vulkan unavailable in Linux FFmpeg build; OpenCL/CPU fallback will be used"
@@ -172,7 +147,7 @@ jobs:
 
       # ─── Build & Release with tauri-action ───
       - name: Install app dependencies
-        run: npm install
+        run: npm ci
 
       - name: Build and create release
         uses: tauri-apps/tauri-action@v0

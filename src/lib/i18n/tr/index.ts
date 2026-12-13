@@ -2831,6 +2831,15 @@ const tr = {
 			notes: 'Dipnotlar',
 			failure: 'İndirme başarısız. Bağlantıyı kontrol edip Kaynaklar bölümünde tekrar deneyin.',
 			confirm: 'Yerel kopya silinsin mi? Proje metinleriniz korunur.',
+			welcome: 'Quran Caption’a hoş geldiniz',
+			connection:
+				'İlk kurulum için internet bağlantısı gerekir. Yüklenen kaynaklar çevrimdışı kullanılabilir.',
+			offline: 'Hiçbir hizmete ulaşılamıyor. İnternete bağlanıp tekrar deneyin.',
+			hafsFallback:
+				'QPC V2 kullanılamıyor. Hafs ile devam edip yazı tipini daha sonra indirebilirsiniz.',
+			requiredTools: 'Proje oluşturmak veya açmak için FFmpeg ve FFprobe’u yükleyin.',
+			reinstallTools:
+				'FFmpeg veya FFprobe başlatılamadı. Quran Caption’ı yeniden yükleyin veya iki aracı da yükleyip tekrar deneyin.',
 			previewFailed: 'Çeviri önizlemesi hazırlanamadı.',
 			readings: 'Diğer kıraatler',
 			wbw: 'Kelime kelime',

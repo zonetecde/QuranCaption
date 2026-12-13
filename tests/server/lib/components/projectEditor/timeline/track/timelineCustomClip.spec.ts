@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { TrackType } from '$lib/classes';
 import { globalState } from '$lib/runes/main.svelte';
 import {
 	getTimelineCustomClipLayout,
@@ -82,8 +81,7 @@ describe('getTimelineCustomClipLayout', () => {
 				videoStyle,
 				timeline: {
 					getSubtitleTrack: () => subtitleTrack,
-					getFirstTrack: (trackType: TrackType) =>
-						trackType === TrackType.CustomClip ? customTrack : subtitleTrack
+					getCustomClipTrack: () => customTrack
 				}
 			},
 			projectEditorState: { timeline: { zoom: 1_000 } }

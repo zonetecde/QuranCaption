@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { modalSheet } from '$lib/services/modalSheet.svelte';
-	import { Asset, AssetClip, AssetType } from '$lib/classes';
+	import { Asset, AssetClip, AssetType, TrackType } from '$lib/classes';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { getProjectSession, projectChanged } from '$lib/editor/projectSession';
+	import { projectTask } from '$lib/services/providers/projectTask';
+	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 	import { exists } from '@tauri-apps/plugin-fs';
 	import { Howl } from 'howler';
@@ -55,6 +57,8 @@
 	};
 
 	let { close, initialClipId = 0, initialEffectId = 'denoise' }: Props = $props();
+	const project = globalState.currentProject;
+	let destroyed = false;
 	let selectedClipId = $state(0);
 	let selectedEffectId = $state<AudioEffectId>('denoise');
 	let isProcessing = $state(false);
@@ -106,14 +110,17 @@
 	]);
 
 	let audioClipOptions = $derived(
-		globalState.getAudioTrack.clips.flatMap((clip, index) => {
-			if (!(clip instanceof AssetClip)) return [];
-			const asset = globalState.currentProject?.content.assets.find(
-				(projectAsset) => projectAsset.id === clip.assetId
-			);
-			if (!asset || (asset.type !== AssetType.Audio && asset.type !== AssetType.Video)) return [];
-			return [{ clip, asset, index }];
-		})
+		project?.content.timeline.tracks
+			.filter((track) => track.type === TrackType.Audio)
+			.flatMap((track, trackIndex) =>
+				track.clips.flatMap((clip, index) => {
+					if (!(clip instanceof AssetClip)) return [];
+					const asset = project.content.getAssetById(clip.assetId);
+					if (!asset || (asset.type !== AssetType.Audio && asset.type !== AssetType.Video))
+						return [];
+					return [{ clip, asset, track, trackIndex, index }];
+				})
+			) ?? []
 	);
 	let selectedOption = $derived(audioClipOptions.find(({ clip }) => clip.id === selectedClipId));
 	let selectedEffect = $derived(effects.find(({ id }) => id === selectedEffectId)!);
@@ -126,6 +133,7 @@
 	});
 
 	onDestroy(() => {
+		destroyed = true;
 		void stopPreview();
 	});
 
@@ -163,17 +171,16 @@
 
 	/** Génère et joue dix secondes au milieu de la portion audio utilisée par le clip. @returns {Promise<void>} Fin du lancement. */
 	async function previewAudioEffect(): Promise<void> {
-		if (!selectedOption) {
-			toast.error(toolsCopy.pleaseSelectTimelineAudio());
-			return;
-		}
-
-		await stopPreview();
+		const option = selectedOption;
+		if (!project || !option || isBusy) return;
 		isPreparingPreview = true;
-		const { clip, asset } = selectedOption;
+		const { clip, asset } = option;
+		const current = projectTask(project);
 		const parameters = { ...selectedParameters };
 		try {
+			await stopPreview();
 			await asset.ensureDurationLoaded();
+			if (destroyed || !current()) return;
 			const availableSourceDuration = Math.max(0, asset.duration.ms - clip.sourceStartTime);
 			const clipDuration = Math.min(availableSourceDuration, clip.endTime - clip.startTime);
 			const previewDuration = Math.min(10_000, clipDuration);
@@ -191,6 +198,10 @@
 				startMs: previewStart,
 				durationMs: Math.round(previewDuration)
 			});
+			if (destroyed || !current()) {
+				await stopPreview();
+				return;
+			}
 			previewAudio = new Howl({
 				src: [convertFileSrc(previewPath)],
 				html5: true,
@@ -217,44 +228,54 @@
 
 	/** Applique l'effet choisi puis remplace la source du clip. @returns {Promise<void>} Fin du traitement. */
 	async function applyAudioEffect(): Promise<void> {
-		if (!selectedOption) {
-			toast.error(toolsCopy.pleaseSelectTimelineAudio());
-			return;
-		}
-
-		await stopPreview();
+		const option = selectedOption;
+		if (!project || !option || isBusy || option.track.locked) return;
 		isProcessing = true;
-		const clipId = selectedOption.clip.id;
-		const sourceAsset = selectedOption.asset;
+		const { clip, track, asset } = option;
+		const { filePath, mediaReloadToken } = asset;
+		const current = projectTask(project);
+		const effect = selectedEffect;
 		const parameters = { ...selectedParameters };
+		let renderedPath: string | undefined;
 		try {
-			const outputPath = await getUniqueOutputPath(sourceAsset.filePath, selectedEffect.id);
+			await stopPreview();
+			const outputPath = await getUniqueOutputPath(filePath, effect.id);
+			if (destroyed || !current()) return;
 			await invoke('apply_audio_effect', {
-				sourcePath: sourceAsset.filePath,
+				sourcePath: filePath,
 				outputPath,
-				effect: selectedEffect.id,
+				effect: effect.id,
 				primary: parameters.primary,
 				secondary: parameters.secondary
 			});
-
+			renderedPath = outputPath;
 			const newAsset = new Asset(outputPath);
 			await newAsset.ensureDurationLoaded();
-			const targetClip = globalState.getAudioTrack.clips.find((clip) => clip.id === clipId);
-			if (!(targetClip instanceof AssetClip)) {
-				throw new Error(toolsCopy.pleaseSelectTimelineAudio());
-			}
+			if (
+				destroyed ||
+				!current() ||
+				track.locked ||
+				!project.content.timeline.tracks.includes(track) ||
+				!track.clips.includes(clip) ||
+				project.content.getAssetById(clip.assetId) !== asset ||
+				asset.filePath !== filePath ||
+				asset.mediaReloadToken !== mediaReloadToken
+			)
+				return;
 
-			ProjectHistoryManager.track(toolsCopy.audioEffects(), () => {
-				globalState.currentProject!.content.assets.unshift(newAsset);
-				targetClip.assetId = newAsset.id;
+			getProjectSession(project).history.track(toolsCopy.audioEffects(), () => {
+				project.content.assets.unshift(newAsset);
+				clip.assetId = newAsset.id;
 			});
-			globalState.updateVideoPreviewUI();
-			toast.success(toolsCopy.audioEffectSuccess({ effect: selectedEffect.label }));
+			renderedPath = undefined;
+			projectChanged(project, 'clips');
+			toast.success(toolsCopy.audioEffectSuccess({ effect: effect.label }));
 			close();
 		} catch (error) {
 			console.error('Audio effect failed:', error);
-			toast.error(toolsCopy.audioEffectFailed({ error: String(error) }));
+			if (!destroyed) toast.error(toolsCopy.audioEffectFailed({ error: String(error) }));
 		} finally {
+			if (renderedPath) await invoke('delete_file', { path: renderedPath }).catch(console.warn);
 			isProcessing = false;
 		}
 	}
@@ -289,7 +310,7 @@
 	</div>
 
 	<div class="p-4 sm:p-8 space-y-6 overflow-y-auto max-h-[65vh]">
-		{#if globalState.getSubtitleTrack.clips.length === 0}
+		{#if !project || project.content.timeline.getSubtitleTrack().clips.length === 0}
 			<div class="flex gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-4">
 				<span class="material-icons text-amber-400">tips_and_updates</span>
 				<p class="text-sm leading-relaxed text-secondary">
@@ -312,7 +333,8 @@
 				<option value={0} disabled>{toolsCopy.chooseTimelineAudio()}</option>
 				{#each audioClipOptions as option (option.clip.id)}
 					<option value={option.clip.id}>
-						#{option.index + 1} · {option.asset.fileName}
+						{option.track.name || 'A' + (option.trackIndex + 1)} · #{option.index + 1} ·
+						{option.asset.fileName}
 					</option>
 				{/each}
 			</select>
@@ -381,6 +403,9 @@
 			{/each}
 		</fieldset>
 
+		{#if selectedOption?.track.locked}
+			<p class="text-xs text-thirdly">{$touchTimeline.blocked()}</p>
+		{/if}
 		{#if audioClipOptions.length > 0}
 			<p class="text-xs text-thirdly leading-relaxed">
 				{toolsCopy.audioEffectResultHint()}
@@ -411,7 +436,7 @@
 		<button
 			class="btn-accent px-8 py-2.5 text-sm font-bold flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
 			onclick={applyAudioEffect}
-			disabled={isBusy || !selectedOption}
+			disabled={isBusy || !selectedOption || selectedOption.track.locked}
 		>
 			{#if isProcessing}
 				<span class="material-icons animate-spin text-base">sync</span>

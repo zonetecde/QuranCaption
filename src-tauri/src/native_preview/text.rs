@@ -14,7 +14,7 @@ type Color = [f32; 4];
 type Point = [f32; 2];
 type Styles = HashMap<String, Value>;
 pub type Instance = [Color; 6];
-pub type Uniforms = [Color; 7];
+pub type Uniforms = [Color; 5];
 pub const SIDE: u32 = 2048;
 
 /// Intervalles disjoints, en millisecondes absolues. La résolution logique est celle du plan de travail V3.
@@ -849,8 +849,7 @@ impl Cache {
                 filter,
             ]));
         }
-        let opacity =
-            s.num("opacity", 1.) * fade(&s.r.ranges, s.time, s.fade, s.r.id == "linked-image");
+        let opacity = s.num("opacity", 1.) * fade(&s.r.ranges, s.time, s.fade, false);
         if opacity <= 0. {
             return Ok(None);
         }
@@ -918,12 +917,7 @@ impl Cache {
             area,
             tr,
             [1., 1., 1., opacity],
-            [
-                if s.on("under") { -3. } else { -1. },
-                0.,
-                u8::from(svg) as f32,
-                0.,
-            ],
+            [-1., 0., u8::from(svg) as f32, 0.],
             filter,
         ]))
     }
@@ -1874,7 +1868,7 @@ impl Cache {
         gpu: Upload<'_>,
     ) -> Result<(Uniforms, Point, Vec<Instance>), String> {
         let Some(c) = atlas.at(time_ms) else {
-            return Ok(([[0.; 4]; 7], [1920., 1080.], Vec::new()));
+            return Ok(([[0.; 4]; 5], [1920., 1080.], Vec::new()));
         };
         let t = time_ms;
         let index = c
@@ -2026,8 +2020,7 @@ impl Cache {
             }
             let mut out = Vec::new();
             for s in &states {
-                if s.on("under")
-                    || matches!(s.r.id.as_str(), "ayah" | "overlay-svg")
+                if matches!(s.r.id.as_str(), "ayah" | "overlay-svg")
                     || (s.r.id == "video-frame" && s.on("video-frame-content-above"))
                 {
                     if let Some(q) = images.remove(s.r.id.as_str()) {
@@ -2073,7 +2066,7 @@ impl Cache {
 }
 
 impl State<'_> {
-    /// Prépare les paramètres du cadrage et les cinq points de courbe de helpers/overlayCss.ts.
+    /// Prépare la teinte, son masque et les cinq points de courbe de helpers/overlayCss.ts.
     fn overlay(&self) -> Uniforms {
         let visibility = self.num("overlay-enable", 0.).clamp(0., 1.);
         let opacity = (visibility * self.num("overlay-opacity", 1.)).clamp(0., 1.);
@@ -2123,11 +2116,6 @@ impl State<'_> {
         } else {
             0.
         };
-        let angle = self
-            .num("media-rotation", 0.)
-            .clamp(-180., 180.)
-            .to_radians();
-        let (sin, cos) = angle.sin_cos();
         [
             color,
             [mode as f32, blur, named, other],
@@ -2141,13 +2129,6 @@ impl State<'_> {
                 self.num("background-overlay-fade-height", 1.)
                     .clamp(0.1, 2.),
             ],
-            [
-                self.num("media-scale", 100.).clamp(100., 300.) / 100.,
-                self.on("media-fill") as u8 as f32,
-                self.num("media-position-x", 0.).clamp(-100., 100.) / 200. + 0.5,
-                self.num("media-position-y", 0.).clamp(-100., 100.) / 200. + 0.5,
-            ],
-            [cos, sin, (angle != 0.) as u8 as f32, 0.],
             curve,
         ]
     }

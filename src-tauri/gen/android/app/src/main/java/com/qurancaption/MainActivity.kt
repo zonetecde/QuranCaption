@@ -22,7 +22,6 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.SilenceMediaSource
 import androidx.webkit.WebViewCompat
 import com.arthenica.ffmpegkit.FFmpegKit
 import java.io.ByteArrayInputStream
@@ -52,36 +51,38 @@ class MainActivity : TauriActivity() {
 
     /** Charge la piste audio, la vidéo étant décodée par le compositeur. */
     @Keep
-    fun nativeAudioLoad(path: String, positionMs: Long, speed: Float, volume: Float) =
-        NativeAudioPlayer.load(path, positionMs, speed, volume)
+    fun nativeAudioLoad(id: Long, path: String, positionMs: Long, speed: Float, volume: Float) =
+        NativeAudioPlayer.load(id, path, positionMs, speed, volume)
 
     /** Transmet la lecture audio JNI au lecteur Media3. */
     @Keep
-    fun nativeAudioPlay(positionMs: Long) = NativeAudioPlayer.play(positionMs)
+    fun nativeAudioPlay(id: Long) = NativeAudioPlayer.update(id) { play() }
 
     /** Transmet la pause audio JNI au lecteur Media3. */
     @Keep
-    fun nativeAudioPause() = NativeAudioPlayer.pause()
+    fun nativeAudioPause(id: Long) = NativeAudioPlayer.update(id) { pause() }
 
     /** Transmet le seek audio JNI au lecteur Media3. */
     @Keep
-    fun nativeAudioSeek(positionMs: Long) = NativeAudioPlayer.seekTo(positionMs)
+    fun nativeAudioSeek(id: Long, positionMs: Long) =
+        NativeAudioPlayer.update(id) { seekTo(positionMs.coerceAtLeast(0)) }
 
     /** Transmet la vitesse audio JNI au lecteur Media3. */
     @Keep
-    fun nativeAudioSetSpeed(speed: Float) = NativeAudioPlayer.setPlaybackSpeed(speed)
+    fun nativeAudioSetSpeed(id: Long, speed: Float) =
+        NativeAudioPlayer.update(id) { setPlaybackSpeed(speed) }
 
     /** Transmet le volume audio JNI au lecteur Media3. */
     @Keep
-    fun nativeAudioSetVolume(volume: Float) = NativeAudioPlayer.setVolume(volume)
+    fun nativeAudioSetVolume(id: Long, volume: Float) = NativeAudioPlayer.setVolume(id, volume)
 
     /** Retourne l'état Media3 au code Rust. */
     @Keep
-    fun nativeAudioGetState(): LongArray = NativeAudioPlayer.getState()
+    fun nativeAudioGetState(id: Long): LongArray = NativeAudioPlayer.getState(id)
 
     /** Transmet la libération audio JNI au lecteur Media3. */
     @Keep
-    fun nativeAudioRelease() = NativeAudioPlayer.release()
+    fun nativeAudioRelease(id: Long) = NativeAudioPlayer.release(id)
 
     /**
      * Passe en paysage pendant le plein écran vidéo ou restaure le portrait.
@@ -337,14 +338,9 @@ private class LocalMediaWebViewClient(private val delegate: WebViewClient) : Web
 
 @UnstableApi
 private object NativeAudioPlayer {
-    private const val SILENCE_PATH = "__qurancaption_silence__"
-    private const val SILENCE_DURATION_US = 86_400_000_000L
     private val mainHandler = Handler(Looper.getMainLooper())
     private var applicationContext: Context? = null
-    private var player: ExoPlayer? = null
-    private var loadedPath: String? = null
-    private var requestedVolume = 1f
-    private var volumeBoost: LoudnessEnhancer? = null
+    private val sessions = mutableMapOf<Long, AudioSession>()
 
     /**
      * Initialise le contexte utilisé par le lecteur Media3.
@@ -356,164 +352,93 @@ private object NativeAudioPlayer {
     }
 
     /**
-     * Charge un fichier local à la position demandée sans démarrer la lecture.
+     * Prépare un clip dans sa propre session Media3 sur le thread principal.
      *
+     * @param id Identifiant propre à cette lecture du clip.
      * @param path Chemin absolu du fichier audio.
      * @param positionMs Position initiale en millisecondes.
      * @param speed Vitesse de lecture.
      * @param volume Gain compris entre 0 et 2.
      */
-    fun load(path: String, positionMs: Long, speed: Float, volume: Float) {
+    fun load(id: Long, path: String, positionMs: Long, speed: Float, volume: Float) {
         mainHandler.post {
-            val currentPlayer = getOrCreatePlayer()
-            currentPlayer.setPlaybackSpeed(speed)
-            requestedVolume = volume
-            applyVolume(currentPlayer)
-            if (loadedPath == path) {
-                currentPlayer.seekTo(positionMs.coerceAtLeast(0))
-                return@post
-            }
-
-            loadedPath = path
-            if (path == SILENCE_PATH) {
-                currentPlayer.setMediaSource(
-                    SilenceMediaSource.Factory()
-                        .setDurationUs(SILENCE_DURATION_US)
-                        .createMediaSource(),
-                    positionMs.coerceAtLeast(0)
-                )
-                currentPlayer.prepare()
-                return@post
-            }
-
-            currentPlayer.setMediaItem(
-                MediaItem.fromUri(Uri.fromFile(File(path))),
-                positionMs.coerceAtLeast(0)
-            )
-            currentPlayer.prepare()
-        }
-    }
-
-    /**
-     * Lance la lecture depuis la position exacte de la timeline.
-     *
-     * @param positionMs Position de départ en millisecondes dans le fichier.
-     */
-    fun play(positionMs: Long) {
-        mainHandler.post {
-            getOrCreatePlayer().apply {
-                seekTo(positionMs.coerceAtLeast(0))
-                play()
-            }
-        }
-    }
-
-    /** Met la lecture en pause. */
-    fun pause() {
-        mainHandler.post { player?.pause() }
-    }
-
-    /**
-     * Déplace la lecture à une position donnée.
-     *
-     * @param positionMs Position cible en millisecondes.
-     */
-    fun seekTo(positionMs: Long) {
-        mainHandler.post { player?.seekTo(positionMs.coerceAtLeast(0)) }
-    }
-
-    /**
-     * Modifie la vitesse de lecture.
-     *
-     * @param speed Nouvelle vitesse de lecture.
-     */
-    fun setPlaybackSpeed(speed: Float) {
-        mainHandler.post { player?.setPlaybackSpeed(speed) }
-    }
-
-    /**
-     * Modifie le volume du lecteur.
-     *
-     * @param volume Gain compris entre 0 et 2.
-     */
-    fun setVolume(volume: Float) {
-        mainHandler.post {
-            requestedVolume = volume
-            player?.let(::applyVolume)
-        }
-    }
-
-    /**
-     * Applique le volume de base et amplifie la session audio au-delà de 100 %.
-     *
-     * @param currentPlayer Lecteur Media3 qui possède la session audio.
-     */
-    private fun applyVolume(currentPlayer: ExoPlayer) {
-        val volume = requestedVolume.coerceIn(0f, 2f)
-        currentPlayer.volume = volume.coerceAtMost(1f)
-        if (volume <= 1f || currentPlayer.audioSessionId <= 0) {
-            volumeBoost?.release()
-            volumeBoost = null
-            return
-        }
-        runCatching {
-            val effect = volumeBoost ?: LoudnessEnhancer(currentPlayer.audioSessionId)
-                .also { volumeBoost = it }
-            effect.setTargetGain((2000 * log10(volume)).roundToInt())
-            effect.setEnabled(true)
-        }.onFailure {
-            android.util.Log.w("NativeAudioPlayer", "Unable to amplify the audio session", it)
-        }
-    }
-
-    /**
-     * Retourne la position, l'état de lecture et l'état de fin.
-     *
-     * @return Tableau contenant positionMs, isPlaying et ended.
-     */
-    fun getState(): LongArray {
-        return runOnMainThread {
-            val currentPlayer = player
-            longArrayOf(
-                currentPlayer?.currentPosition?.coerceAtLeast(0) ?: 0,
-                if (currentPlayer?.isPlaying == true) 1 else 0,
-                if (currentPlayer?.playbackState == Player.STATE_ENDED) 1 else 0
-            )
-        }
-    }
-
-    /** Libère le lecteur et le fichier courant. */
-    fun release() {
-        mainHandler.post {
-            volumeBoost?.release()
-            volumeBoost = null
-            player?.release()
-            player = null
-            loadedPath = null
-        }
-    }
-
-    /**
-     * Crée le lecteur à la demande sur le thread Android principal.
-     *
-     * @return Instance Media3 persistante.
-     */
-    private fun getOrCreatePlayer(): ExoPlayer {
-        return player ?: ExoPlayer.Builder(
-            requireNotNull(applicationContext) { "NativeAudioPlayer is not initialized" }
-        ).build().also { currentPlayer ->
-            currentPlayer.trackSelectionParameters = currentPlayer.trackSelectionParameters.buildUpon()
+            sessions.remove(id)?.release()
+            val player = ExoPlayer.Builder(requireNotNull(applicationContext)).build()
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
                 .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_VIDEO, true)
                 .build()
-            player = currentPlayer
-            currentPlayer.addListener(object : Player.Listener {
-                /** Réapplique le gain si Android recrée la session du lecteur. */
-                override fun onAudioSessionIdChanged(audioSessionId: Int) {
-                    volumeBoost?.release()
-                    volumeBoost = null
-                    applyVolume(currentPlayer)
-                }
-            })
+            val session = AudioSession(player)
+            sessions[id] = session
+            player.addListener(session)
+            player.setPlaybackSpeed(speed)
+            session.setVolume(volume)
+            player.setMediaItem(MediaItem.fromUri(Uri.fromFile(File(path))), positionMs.coerceAtLeast(0))
+            player.prepare()
+        }
+    }
+
+    /** Applique une commande au lecteur du clip identifié. */
+    fun update(id: Long, command: ExoPlayer.() -> Unit) {
+        mainHandler.post { sessions[id]?.player?.let(command) }
+    }
+
+    /** Modifie le gain de la session, y compris au-delà de 100 %. */
+    fun setVolume(id: Long, volume: Float) {
+        mainHandler.post { sessions[id]?.setVolume(volume) }
+    }
+
+    /** Retourne la position, la lecture et la fin de la session identifiée. */
+    fun getState(id: Long): LongArray {
+        return runOnMainThread {
+            val player = sessions[id]?.player
+            longArrayOf(
+                player?.currentPosition?.coerceAtLeast(0) ?: 0,
+                if (player?.isPlaying == true) 1 else 0,
+                if (player?.playbackState == Player.STATE_ENDED || player?.playerError != null) 1 else 0
+            )
+        }
+    }
+
+    /** Libère seulement le lecteur du clip qui a quitté la plage audible. */
+    fun release(id: Long) {
+        mainHandler.post { sessions.remove(id)?.release() }
+    }
+
+    private class AudioSession(val player: ExoPlayer) : Player.Listener {
+        private var requestedVolume = 1f
+        private var volumeBoost: LoudnessEnhancer? = null
+
+        /** Applique le volume de base et amplifie la session au-delà de 100 %. */
+        fun setVolume(volume: Float) {
+            requestedVolume = volume.coerceIn(0f, 2f)
+            player.volume = requestedVolume.coerceAtMost(1f)
+            if (requestedVolume <= 1f || player.audioSessionId <= 0) {
+                volumeBoost?.release()
+                volumeBoost = null
+                return
+            }
+            runCatching {
+                val effect = volumeBoost ?: LoudnessEnhancer(player.audioSessionId)
+                    .also { volumeBoost = it }
+                effect.setTargetGain((2000 * log10(requestedVolume)).roundToInt())
+                effect.setEnabled(true)
+            }.onFailure {
+                android.util.Log.w("NativeAudioPlayer", "Unable to amplify the audio session", it)
+            }
+        }
+
+        /** Réapplique le gain si Android recrée la sortie de ce lecteur. */
+        override fun onAudioSessionIdChanged(audioSessionId: Int) {
+            volumeBoost?.release()
+            volumeBoost = null
+            setVolume(requestedVolume)
+        }
+
+        /** Libère le gain et le lecteur sur le thread principal. */
+        fun release() {
+            player.removeListener(this)
+            volumeBoost?.release()
+            player.release()
         }
     }
 

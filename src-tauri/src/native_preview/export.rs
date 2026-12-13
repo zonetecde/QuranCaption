@@ -1,5 +1,5 @@
 use super::*;
-use std::io::Write;
+use std::io::{BufWriter, Read, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use wgpu::{BufferUsages, TexelCopyBufferLayout, TextureFormat, TextureUsages};
@@ -73,7 +73,6 @@ pub async fn render_project(
     app: tauri::AppHandle,
     export_id: String,
     mut media: media::ProjectMedia,
-    settings: Settings,
     captions: Vec<text::Caption>,
     output: Output,
 ) -> Result<String, String> {
@@ -98,7 +97,7 @@ pub async fn render_project(
     let result = tauri::async_runtime::spawn_blocking(move || {
         media.resolve(false)?;
         let atlas = text::Atlas::default().prepare(captions)?;
-        run(media, settings, Arc::new(atlas), output, &job)
+        run(media, Arc::new(atlas), output, &job)
     })
     .await;
     JOBS.lock().unwrap().remove(&export_id);
@@ -113,53 +112,209 @@ pub async fn render_project(
     result
 }
 
-/// Découpe chaque piste aux bornes d'export puis la place sur l'horloge de sortie.
-/// Les silences et les superpositions ne nécessitent aucun fichier intermédiaire.
+const SAMPLE_RATE: u64 = 48_000;
+const CHANNELS: usize = 2;
+
+struct AudioSpan<'a> {
+    clip: &'a media::Clip,
+    start: u64,
+    end: u64,
+    offset: f64,
+}
+
+struct AudioDecoder<'a> {
+    span: AudioSpan<'a>,
+    input: Box<dyn Read>,
+    pipe: platform::Pipe,
+}
+impl<'a> AudioDecoder<'a> {
+    /// Ouvre uniquement la portion utilisée d'un clip et produit exactement ses échantillons.
+    fn open(span: AudioSpan<'a>) -> Result<Self, String> {
+        let (pipe, input) = platform::Pipe::reader(
+            [
+                "-v",
+                "error",
+                "-nostdin",
+                "-ss",
+                &format!("{:.8}", span.offset),
+                "-threads",
+                "1",
+                "-i",
+                &span.clip.path,
+                "-map",
+                "0:a:0",
+                "-vn",
+                "-filter_threads",
+                "1",
+                "-af",
+                &format!(
+                    "aresample={SAMPLE_RATE},apad,atrim=end_sample={}",
+                    span.end - span.start
+                ),
+                "-ac",
+                "2",
+                "-ar",
+                "48000",
+                "-f",
+                "f32le",
+                "pipe:1",
+            ]
+            .map(String::from)
+            .to_vec(),
+        )?;
+        Ok(Self {
+            span,
+            input: Box::new(input),
+            pipe,
+        })
+    }
+}
+
+/// Convertit la grille temporelle du montage en une grille PCM à 48 kHz.
+fn audio_sample(us: u64) -> u64 {
+    ((u128::from(us) * u128::from(SAMPLE_RATE) + 500_000) / 1_000_000) as u64
+}
+
+/// Projette les intersections clip/plage sur l'horloge de sortie, en conservant les trous.
+fn audio_spans<'a>(media: &'a media::ProjectMedia, ranges: &[Range]) -> Vec<AudioSpan<'a>> {
+    let mut spans = Vec::new();
+    let mut elapsed = 0;
+    for range in ranges {
+        let from = time::from_ms(range.start);
+        let to = time::from_ms(range.end);
+        for clip in &media.audios {
+            let at = time::from_seconds(clip.start).max(from);
+            let stop = time::from_seconds(clip.end).min(to);
+            if at >= stop || clip.volume == 0. {
+                continue;
+            }
+            let start = audio_sample(elapsed + (at - from));
+            let end = audio_sample(elapsed + (stop - from));
+            if end > start {
+                spans.push(AudioSpan {
+                    clip,
+                    start,
+                    end,
+                    offset: clip.offset + (time::seconds(at) - clip.start).max(0.),
+                });
+            }
+        }
+        elapsed += range.duration_us();
+    }
+    spans.sort_by_key(|span| span.start);
+    spans
+}
+
+/// Prépare un seul flux PCM à encoder. Les décodeurs sont ouverts et libérés au fil du montage.
+fn mix_audio(
+    path: PathBuf,
+    media: &media::ProjectMedia,
+    out: &Output,
+    total_us: u64,
+    job: &Job,
+) -> Result<Option<Temp>, String> {
+    let spans = audio_spans(media, &out.ranges);
+    if spans.is_empty() {
+        return Ok(None);
+    }
+    let file = std::fs::File::create_new(&path).map_err(err)?;
+    let temp = Temp(path);
+    let mut file = BufWriter::new(file);
+    let mut pending = spans.into_iter().peekable();
+    let mut active = Vec::new();
+    const BLOCK: u64 = 4_096;
+    let limit = if cfg!(target_os = "android") { 16 } else { 64 };
+    let channels_per_block = BLOCK as usize * CHANNELS;
+    let mut input = vec![0; channels_per_block * 4];
+    let mut mix = vec![0f32; channels_per_block];
+    let total = audio_sample(total_us);
+    let mut start = 0;
+    while start < total {
+        if job.cancel.load(Ordering::Acquire) {
+            return Err("EXPORT_CANCELLED".into());
+        }
+        // Un bloc s'arrête aux changements d'ensemble actif, pour borner les décodeurs
+        // au nombre réel de sources simultanées, même dans un projet à coupes rapprochées.
+        while pending.peek().is_some_and(|span| span.start <= start) {
+            if active.len() == limit {
+                log::error!("Audio compositor: more than {limit} simultaneous sources");
+                return Err("MULTITRACK_RESOURCE_LIMIT".into());
+            }
+            active.push(AudioDecoder::open(pending.next().unwrap())?);
+        }
+        let next_end = active
+            .iter()
+            .map(|decoder| decoder.span.end)
+            .min()
+            .unwrap_or(total);
+        let next_start = pending.peek().map_or(total, |span| span.start);
+        let end = (start + BLOCK).min(next_start).min(next_end).min(total);
+        let count = (end - start) as usize * CHANNELS;
+        mix[..count].fill(0.);
+        for decoder in &mut active {
+            let bytes = &mut input[..count * 4];
+            if let Err(e) = decoder.input.read_exact(bytes) {
+                decoder.pipe.finish()?;
+                return Err(format!(
+                    "Audio compositor: {} · {e}",
+                    decoder.span.clip.path
+                ));
+            }
+            for (dst, raw) in mix[..count].iter_mut().zip(bytes.chunks_exact(4)) {
+                *dst += f32::from_le_bytes(raw.try_into().unwrap()) * decoder.span.clip.volume;
+            }
+        }
+        let bytes = &mut input[..count * 4];
+        for (raw, sample) in bytes.chunks_exact_mut(4).zip(&mix[..count]) {
+            raw.copy_from_slice(&sample.to_le_bytes());
+        }
+        file.write_all(bytes).map_err(err)?;
+        let mut i = 0;
+        while i < active.len() {
+            if active[i].span.end == end {
+                let mut decoder = active.remove(i);
+                decoder.pipe.finish()?;
+            } else {
+                i += 1;
+            }
+        }
+        start = end;
+        job.done
+            .store((start * 50 / total) as u32, Ordering::Release);
+    }
+    file.flush().map_err(err)?;
+    Ok(Some(temp))
+}
+
+/// Lie le fichier PCM final à la vidéo et conserve les fondus de sortie et de promotion.
 fn audio(
     args: &mut Vec<String>,
+    source: Option<&Temp>,
     media: &media::ProjectMedia,
     out: &Output,
     total: f64,
     lead: f64,
     extra: f64,
     transition: f64,
-) {
-    let mut parts = Vec::new();
-    let mut elapsed = 0_u64;
-    let mut labels = String::new();
-    for r in &out.ranges {
-        let start = time::seconds(time::from_ms(r.start));
-        let end = time::seconds(time::from_ms(r.end));
-        for c in &media.audios {
-            let a = start.max(c.start);
-            let b = end.min(c.end);
-            if b <= a {
-                continue;
-            }
-            args.extend([
-                "-ss".into(),
-                format!("{:.8}", a - c.start + c.offset),
-                "-t".into(),
-                format!("{:.8}", b - a),
-                "-i".into(),
-                c.path.clone(),
-            ]);
-            let idx = parts.len() + 1;
-            let offset_us = elapsed + time::from_seconds(a - start);
-            let delay = (offset_us * 48 + 500) / 1000;
-            parts.push(format!("[{idx}:a:0]aresample=48000,asetpts=PTS-STARTPTS,atrim=duration={:.8},volume={},adelay={delay}S:all=1[a{idx}]",b-a,c.volume));
-            labels.push_str(&format!("[a{idx}]"));
-        }
-        elapsed += r.duration_us();
-    }
-    if parts.is_empty() {
+) -> Result<(), String> {
+    let Some(source) = source else {
         args.extend(["-map", "0:v:0", "-an"].map(String::from));
-        return;
-    }
-    let mut mix = format!(
-        "{labels}amix=inputs={}:normalize=0:dropout_transition=0,apad,atrim=duration={total:.8}",
-        parts.len()
+        return Ok(());
+    };
+    args.extend(
+        [
+            "-f",
+            "f32le",
+            "-ar",
+            "48000",
+            "-ac",
+            "2",
+            "-i",
+            source.0.to_str().ok_or("UTF-8")?,
+        ]
+        .map(String::from),
     );
+    let mut mix = format!("[1:a:0]apad,atrim=duration={total:.8}");
     let fade = &media.fade;
     let d = (fade.fade_duration_ms / 1000.).min(total);
     if d > 0. && fade.audio_fade_in_enabled {
@@ -181,7 +336,7 @@ fn audio(
             );
         }
     }
-    parts.push(mix + "[sound]");
+    mix.push_str("[sound]");
     let codec = if out.path.ends_with(".webm") {
         "libopus"
     } else {
@@ -190,7 +345,7 @@ fn audio(
     args.extend(
         [
             "-filter_complex",
-            &parts.join(";"),
+            &mix,
             "-map",
             "0:v:0",
             "-map",
@@ -204,12 +359,12 @@ fn audio(
         ]
         .map(String::from),
     );
+    Ok(())
 }
 
 /// Produit les trames vidéo ou les images finales demandées par l'onglet Images.
 fn run(
     media: media::ProjectMedia,
-    settings: Settings,
     atlas: Arc<text::Atlas>,
     out: Output,
     job: &Job,
@@ -269,6 +424,12 @@ fn run(
     }
     let ext = base.extension().and_then(|e| e.to_str()).unwrap_or("mp4");
     let temp = Temp(base.with_file_name(format!(".qc-{:016x}.{ext}", rand::random::<u64>())));
+    let sound = if out.images.is_none() {
+        mix_audio(temp.0.with_extension("f32le"), &media, &out, total_us, job)?
+    } else {
+        None
+    };
+    let audio_progress = if sound.is_some() { 50 } else { 0 };
     let [width, height] = atlas.output([1920, 1080]);
     let view = View {
         size: [width, height],
@@ -276,8 +437,11 @@ fn run(
         clip: [0., 0., width as f32, height as f32],
     };
     let mut gpu = gpu::Gpu::new(None, &view)?;
-    gpu.single_background =
-        cfg!(target_os = "android") && media.front.is_none() && out.images.is_none();
+    let limit = gpu.device.limits().max_texture_dimension_2d;
+    if width == 0 || height == 0 || width > limit || height > limit {
+        log::error!("Video compositor: export {width}x{height}, GPU texture limit {limit}");
+        return Err("MULTITRACK_RESOURCE_LIMIT".into());
+    }
     gpu.captions(atlas);
     gpu.alpha = out.alpha;
     // Quatre octets par mot, soit huit pixels par groupe de quatre échantillons de chrominance.
@@ -382,7 +546,16 @@ fn run(
         ]
         .map(String::from)
         .to_vec();
-        audio(&mut args, &media, &out, total, lead, extra, transition);
+        audio(
+            &mut args,
+            sound.as_ref(),
+            &media,
+            &out,
+            total,
+            lead,
+            extra,
+            transition,
+        )?;
         let mut filters = Vec::<String>::new();
         // La trame RGBA inclut l'alignement wgpu. Rogner à droite sans recopier ses pixels en Rust.
         if input_width != width {
@@ -491,8 +664,10 @@ fn run(
         }
         drop(bytes);
         buffer.unmap();
-        job.done
-            .store(((n + 1) * 990 / count) as u32, Ordering::Release);
+        job.done.store(
+            (audio_progress + (n + 1) * (990 - audio_progress) / count) as u32,
+            Ordering::Release,
+        );
         Ok(())
     };
     let mut layers = media::Layers::default();
@@ -529,20 +704,14 @@ fn run(
             (time::from_ms(out.ranges[segment].start) + (time - elapsed)) as f64 / 1000.
         };
         if !out.alpha && card < 1. {
-            layers.upload(
-                &mut gpu,
-                &media,
-                time::seconds(time::from_ms(time_ms)),
-                n,
-                fps,
-            )?;
+            layers.upload(&gpu, &media, time::seconds(time::from_ms(time_ms)), n, fps)?;
         }
         let fade = if out.images.is_some() {
             1.
         } else {
             media.fade.level(t, total, false)
         };
-        let mut commands = gpu.draw(&target, &view, &settings, layers.mix, time_ms, card, fade)?;
+        let mut commands = gpu.draw(&target, &view, &layers, time_ms, card, fade)?;
         if let Some((_, pipeline, group)) = &converter {
             let mut pass = commands.begin_compute_pass(&Default::default());
             pass.set_pipeline(pipeline);
@@ -604,4 +773,48 @@ fn run(
         return platform::publish(&temp.0, &out.path);
     }
     Ok(out.path)
+}
+
+/// Vérifie les positions des pistes qui se chevauchent après concaténation de plages.
+#[cfg(test)]
+#[test]
+fn audio_spans_keep_offsets_across_discontinuous_ranges() {
+    let source = |path, track, start, end, offset| {
+        serde_json::json!({
+            "path": path, "track": track, "start": start, "end": end, "offset": offset,
+            "image": false, "repeat": false, "volume": 1., "zoom": 1.
+        })
+    };
+    let media: media::ProjectMedia = serde_json::from_value(serde_json::json!({
+        "fps": 30000, "fpsDenominator": 1001, "duration": 8., "videos": [],
+        "audios": [source("voix", 0, 0., 8., 1.), source("ambiance", 1, 4., 7., 2.)],
+        "transition": "none", "transitionMs": 0., "fade": {}
+    }))
+    .unwrap();
+    let spans = audio_spans(
+        &media,
+        &[
+            Range {
+                start: 1000.,
+                end: 2000.,
+            },
+            Range {
+                start: 3000.,
+                end: 6000.,
+            },
+        ],
+    );
+    assert_eq!(spans.len(), 3);
+    assert_eq!(
+        (spans[0].start, spans[0].end, spans[0].offset),
+        (0, 48_000, 2.)
+    );
+    assert_eq!(
+        (spans[1].start, spans[1].end, spans[1].offset),
+        (48_000, 192_000, 4.)
+    );
+    assert_eq!(
+        (spans[2].start, spans[2].end, spans[2].offset),
+        (96_000, 192_000, 2.)
+    );
 }

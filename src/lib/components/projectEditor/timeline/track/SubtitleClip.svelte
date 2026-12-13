@@ -1,4 +1,7 @@
 <script lang="ts">
+	import type { TimelinePlacement } from '$lib/editor/timelineEdits';
+	import ClipCommands from '../ClipCommands.svelte';
+	import { selectTimelineClip, isTimelineClipSelected } from '../timelineAssetClipboard.svelte';
 	import { normalizeTimeMs, relativeSeconds, toMs } from '$lib/core/time';
 	import type { TimedSubtitle } from '$lib/classes/tracks/subtitles/SubtitleVisualMergeService';
 	import { isTimedSubtitle, SpeechClip } from '$lib/classes/SpeechClip.svelte';
@@ -27,7 +30,6 @@
 	import { currentMenu } from 'svelte-contextmenu/stores';
 	import { SubtitleTrack } from '$lib/classes/Track.svelte';
 	import { flushSync, onDestroy, tick } from 'svelte';
-	import { pickImageFile } from '$lib/platform/files';
 	import toast from 'svelte-5-french-toast';
 	import {
 		computeWbwTimestampsForClips,
@@ -51,15 +53,15 @@
 	let {
 		clip = $bindable(),
 		track = $bindable(),
+		placement,
 		nextIsSameVerse = false,
-		previousIsSameVerse = false,
-		showImageIconOnAllSubtitleClips = false
+		previousIsSameVerse = false
 	}: {
 		clip: TimedSubtitle | PredefinedSubtitleClip;
 		track: Track;
+		placement?: TimelinePlacement;
 		nextIsSameVerse?: boolean;
 		previousIsSameVerse?: boolean;
-		showImageIconOnAllSubtitleClips?: boolean;
 	} = $props();
 
 	let contextMenu: ContextMenu | undefined = $state(undefined);
@@ -193,17 +195,23 @@
 		if (!(clip instanceof SpeechClip) && !isWbwTimestampClip(clip)) return [];
 		if ((clip.alignmentMetadata?.words.length ?? 0) === 0) return [];
 
-		const clipDurationMs = Math.max(1, clip.endTime - clip.startTime);
+		const clipDurationMs = Math.max(
+			1,
+			placement ? placement.endTime - placement.startTime : clip.endTime - clip.startTime
+		);
+		const offsetMs = (placement?.slice?.startTime ?? clip.startTime) - clip.startTime;
 		return (clip.alignmentMetadata?.words ?? [])
 			.map((word, index) => {
-				const startPercent = (toMs(relativeSeconds(word.start)) * 100) / clipDurationMs;
-				const endPercent = (toMs(relativeSeconds(word.end)) * 100) / clipDurationMs;
+				const startPercent =
+					((toMs(relativeSeconds(word.start)) - offsetMs) * 100) / clipDurationMs;
+				const endPercent = ((toMs(relativeSeconds(word.end)) - offsetMs) * 100) / clipDurationMs;
 				const leftPercent = Math.min(100, Math.max(0, startPercent));
 				const rightPercent = Math.min(100, Math.max(leftPercent, endPercent));
 				return {
 					key: `${clip.id}-wbw-marker-${index}`,
 					leftPercent,
-					widthPercent: Math.max(0.8, rightPercent - leftPercent),
+					widthPercent:
+						placement && endPercent <= 0 ? 0 : Math.max(0.8, rightPercent - leftPercent),
 					label: resolvedWbwLabels[index] || getTimelineWbwWordLabel(clip, word, index)
 				};
 			})
@@ -223,6 +231,7 @@
 	 * @returns {void}
 	 */
 	function resize(event: PointerEvent, edge: 'start' | 'end'): void {
+		if (track.locked) return;
 		const left = edge === 'start';
 		const origin = left ? clip.startTime : clip.endTime;
 		let transfer: ReturnType<SubtitleTrack['createWordBoundaryResize']> = null;
@@ -284,32 +293,6 @@
 		clipClicked();
 	}
 
-	async function selectLinkedImage(event?: MouseEvent): Promise<void> {
-		if (event) {
-			event.preventDefault();
-			event.stopPropagation();
-		}
-
-		const project = globalState.currentProject;
-		if (!project) return;
-		const result = await pickImageFile(project.detail.id);
-		if (!result || project !== globalState.currentProject) return;
-
-		clip.setAssociatedImagePath(result);
-		globalState.updateVideoPreviewUI();
-	}
-
-	async function selectLinkedImageFromContextMenu(): Promise<void> {
-		currentMenu.set(null);
-		await tick();
-		await selectLinkedImage();
-	}
-
-	function removeLinkedImage(): void {
-		clip.setAssociatedImagePath(null);
-		globalState.updateVideoPreviewUI();
-	}
-
 	function clipClicked(event?: MouseEvent) {
 		// Sélectionne le clip si on est dans la page de style
 		if (globalState.currentProject!.projectEditorState.currentTab !== 'Style') return;
@@ -339,6 +322,9 @@
 
 	// Sur clic gauche, ouvre l'édition si l'on est dans Subtitles Editor sinon gère la sélection Style
 	function handleClipClick(event: MouseEvent) {
+		if (event instanceof PointerEvent && event.pointerType === 'touch')
+			selectTimelineClip(track, clip.id, !!tools?.multiple);
+		if (track.locked) return;
 		if (globalState.getTimelineState.wasCursorDragged) {
 			globalState.getTimelineState.wasCursorDragged = false;
 			return;
@@ -503,6 +489,10 @@
 
 <div
 	data-subtitle-id={clip.id}
+	data-timeline-selectable-clip
+	data-edit-clip={clip.id}
+	data-active-item={isTimelineClipSelected(track, clip.id) || undefined}
+	class:touch-none={isTimelineClipSelected(track, clip.id)}
 	data-timeline-menu
 	data-resizing-without-shift={isResizing}
 	class:timeline-silence={clip.type === 'Silence'}
@@ -529,6 +519,8 @@
 	style="width: {clip.getWidth(globalState.getTimelineState.zoom)}px; left: {positionLeft()}px;"
 	oncontextmenu={(e) => {
 		e.preventDefault();
+		if (track.locked) return;
+		selectTimelineClip(track, clip.id, false, true);
 		// Évite de monter tous les menus invisibles à chaque défilement.
 		if (!menuRequested) {
 			menuRequested = true;
@@ -538,6 +530,9 @@
 	}}
 	onclick={handleClipClick}
 >
+	{#if clip.audioClipId != null}<span
+			class="absolute top-0 left-2 material-icons-outlined text-xs! pointer-events-none">link</span
+		>{/if}
 	{#if clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle'}
 		{#if !isResizing}
 			{#if realignStatus === 'computing'}
@@ -579,19 +574,6 @@
 					title={visualMergeLabel()}
 				>
 					link
-				</span>
-			{/if}
-
-			{#if showImageIconOnAllSubtitleClips}
-				<span
-					class={'material-icons-outlined text-[17px]! cursor-pointer transition-opacity ' +
-						(clip.hasAssociatedImage() ? 'opacity-90' : 'opacity-20 hover:opacity-90')}
-					title={clip.hasAssociatedImage()
-						? $LL.editor.linkedImageOnClip()
-						: $LL.editor.linkedImageOnOtherClip()}
-					onclick={selectLinkedImage}
-				>
-					image
 				</span>
 			{/if}
 		</div>
@@ -678,6 +660,7 @@
 
 {#if menuRequested}
 	<ContextMenu bind:this={contextMenu}>
+		<ClipCommands {track} id={clip.id} />
 		{#if globalState.currentProject!.projectEditorState.currentTab === 'Style' && (clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle')}
 			<Item on:click={editStyle}
 				><div class="btn-icon">
@@ -708,23 +691,6 @@
 				><div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">call_split</span
 					>{$LL.editor.splitSubtitleContext()}
-				</div></Item
-			>
-		{/if}
-		{#if clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle'}
-			<Item on:click={selectLinkedImageFromContextMenu}
-				><div class="btn-icon">
-					<span class="material-icons-outlined text-sm mr-1">image</span>{clip.hasAssociatedImage()
-						? $LL.editor.changeLinkedImage()
-						: $LL.editor.linkImage()}
-				</div></Item
-			>
-		{/if}
-		{#if (clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle') && clip.hasAssociatedImage()}
-			<Item on:click={removeLinkedImage}
-				><div class="btn-icon">
-					<span class="material-icons-outlined text-sm mr-1">image_not_supported</span
-					>{$LL.editor.removeLinkedImage()}
 				</div></Item
 			>
 		{/if}

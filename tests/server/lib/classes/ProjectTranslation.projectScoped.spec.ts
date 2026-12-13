@@ -6,8 +6,10 @@ import {
 	PredefinedSubtitleClip,
 	ProjectTranslation,
 	SubtitleClip,
+	Timeline,
 	type Project
 } from '$lib/classes';
+import { SubtitleTrack } from '$lib/classes/Track.svelte';
 import { Translation } from '$lib/classes/Translation.svelte';
 import { globalState } from '$lib/runes/main.svelte';
 
@@ -19,7 +21,8 @@ const edition = new Edition('key', 'edition', 'Author', 'English', 'ltr', '', ''
  * @returns {Project} Projet minimal indépendant du projet ouvert.
  */
 function createProject(projectTranslation: ProjectTranslation): Project {
-	const clips = [
+	const track = new SubtitleTrack();
+	track.clips = [
 		new SubtitleClip(0, 1000, 1, 1, 0, 4, 'Full', [], true, true),
 		new SubtitleClip(1000, 2000, 1, 2, 0, 1, 'Partial', [], false, true)
 	];
@@ -27,7 +30,7 @@ function createProject(projectTranslation: ProjectTranslation): Project {
 		kind: 'recitation',
 		detail: { translations: {} },
 		content: {
-			timeline: { getRecitationTrack: () => ({ clips }), getSubtitleTrack: () => ({ clips }) },
+			timeline: new Timeline([track]),
 			projectTranslation,
 			videoStyle: { prepareStylesForEdition: vi.fn(async () => undefined) }
 		}
@@ -165,18 +168,11 @@ describe('ProjectTranslation project-scoped operations', () => {
 			'completed by default'
 		);
 
-		globalState.currentProject = {
-			detail: { translations: {} },
-			content: {
-				timeline: {
-					getRecitationTrack: () => ({ clips: [quranSubtitle, predefinedSubtitle] }),
-					getSubtitleTrack: () => ({ clips: [quranSubtitle, predefinedSubtitle] })
-				},
-				projectTranslation
-			}
-		} as unknown as Project;
+		const project = createProject(projectTranslation);
+		project.content.timeline.getRecitationTrack().clips = [quranSubtitle, predefinedSubtitle];
+		globalState.currentProject = project;
 
-		projectTranslation.removeTranslation(globalState.currentProject, edition);
+		projectTranslation.removeTranslation(project, edition);
 
 		expect(quranSubtitle.translations[edition.name]).toBeUndefined();
 		expect(predefinedSubtitle.translations[edition.name]).toBeUndefined();

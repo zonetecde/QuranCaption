@@ -272,10 +272,17 @@ export class ProjectTranslation extends SerializableBase {
 		replaceExisting = false,
 		headless = false
 	): Promise<Edition[]> {
-		if (project.kind !== 'recitation' || project.content.projectTranslation !== this) return [];
+		const { timeline } = project.content;
+		if (
+			project.kind !== 'recitation' ||
+			project.content.projectTranslation !== this ||
+			timeline.getSubtitleTrack().locked
+		)
+			return [];
 		const isCurrent = projectTask(project, headless);
 		const prepared: { edition: Edition; styles?: StylesData }[] = [];
 		for (const edition of editions) {
+			if (timeline.translations[edition.name]?.locked) continue;
 			if (!replaceExisting && this.addedTranslationEditions.some((e) => e.name === edition.name))
 				continue;
 			if (!isCurrent()) return [];
@@ -479,8 +486,10 @@ export class ProjectTranslation extends SerializableBase {
 		reset = false
 	): Promise<Edition | null> {
 		if (project.content.projectTranslation !== this || project.kind !== 'speech') return null;
+		const { timeline } = project.content;
 		const existing = this.addedTranslationEditions.find((entry) => entry.language === language);
-		if (existing && !reset) return existing;
+		if (existing && (!reset || timeline.translations[existing.name]?.locked)) return existing;
+		if (timeline.getSubtitleTrack().locked) return null;
 		const { history } = getProjectSession(project);
 		const valid = projectTask(project);
 		const name = existing?.name ?? this.getLanguageKey(language);
@@ -661,6 +670,8 @@ export class ProjectTranslation extends SerializableBase {
 	 * @returns {Promise<void>} Fin de la réinitialisation.
 	 */
 	async resetTranslation(project: Project, edition: Edition): Promise<void> {
+		const { timeline } = project.content;
+		if (timeline.getSubtitleTrack().locked || timeline.translations[edition.name]?.locked) return;
 		if (project.content.projectTranslation !== this) return;
 		const isCurrent = projectTask(project);
 		if (project.kind === 'speech') {
@@ -690,8 +701,16 @@ export class ProjectTranslation extends SerializableBase {
 	 * @returns {void}
 	 */
 	removeTranslation(project: Project, edition: Edition): void {
-		if (project.content.projectTranslation !== this) return;
+		const { timeline } = project.content;
+		if (
+			project.content.projectTranslation !== this ||
+			timeline.getSubtitleTrack().locked ||
+			timeline.translations[edition.name]?.locked
+		)
+			return;
 		getProjectSession(project).history.track('remove translation', () => {
+			delete timeline.translations[edition.name];
+			timeline.translationOrder = timeline.translationOrder.filter((id) => id !== edition.name);
 			this.addedTranslationEditions = this.addedTranslationEditions.filter(
 				(e) => e.name !== edition.name
 			);

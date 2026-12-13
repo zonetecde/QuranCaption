@@ -26,6 +26,7 @@
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
 
+	let { editionName }: { editionName?: string } = $props();
 	const quickTimelineEditor = $derived(() => globalState.shared.quickTimelineEditor);
 	const clip = $derived(() => {
 		const clipId = quickTimelineEditor().clipId;
@@ -51,8 +52,18 @@
 	const editionsToShow = $derived(() => {
 		const editions =
 			globalState.currentProject!.content.projectTranslation.addedTranslationEditions;
-		const visibleEditions = editions.filter((edition) => edition.showInTranslationsEditor);
-		return visibleEditions.length > 0 ? visibleEditions : editions;
+		const visibleEditions = editions.filter(
+			(edition) =>
+				!globalState.currentProject!.content.timeline.translations[edition.name]?.locked &&
+				(editionName ? edition.name === editionName : edition.showInTranslationsEditor)
+		);
+		return visibleEditions.length > 0
+			? visibleEditions
+			: editions.filter(
+					(edition) =>
+						!editionName &&
+						!globalState.currentProject!.content.timeline.translations[edition.name]?.locked
+				);
 	});
 
 	const speech = $derived(clip() instanceof SpeechClip);

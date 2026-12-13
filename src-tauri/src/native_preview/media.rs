@@ -1,6 +1,6 @@
 use super::*;
 use platform::Pipe;
-use std::io::Read;
+use std::{io::Read, ops::Range};
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct Clip {
@@ -12,6 +12,19 @@ pub struct Clip {
     repeat: bool,
     pub volume: f32,
     zoom: f32,
+    #[serde(default)]
+    track: u32,
+    #[serde(default)]
+    settings: Settings,
+    #[serde(default)]
+    transforms: Vec<Transform>,
+}
+const DEFAULT_TRANSFORM: [[f32; 4]; 2] = [[1., 0., 0.5, 0.5], [1., 0., 0., 0.]];
+
+#[derive(Clone, Debug, Deserialize)]
+struct Transform {
+    start: f64,
+    values: [[f32; 4]; 2],
 }
 impl Clip {
     /// Les clips sont représentés par des intervalles semi-ouverts.
@@ -35,12 +48,58 @@ pub struct ProjectMedia {
     pub rate: FrameRate,
     pub videos: Vec<Clip>,
     pub audios: Vec<Clip>,
-    pub(super) front: Option<Clip>,
     pub duration: f64,
     pub playback_duration: Option<f64>,
     transition: String,
     transition_ms: f64,
     pub fade: Fade,
+    #[serde(skip)]
+    video_index: ClipIndex,
+    #[serde(skip)]
+    audio_index: ClipIndex,
+}
+#[derive(Default)]
+struct ClipIndex {
+    tracks: Vec<Range<usize>>,
+    ends: Vec<f64>,
+}
+
+impl ClipIndex {
+    /// Trie par piste et début. Les maxima permettent d'ignorer les longues plages vides.
+    fn prepare(clips: &mut [Clip]) -> Self {
+        clips.sort_by(|a, b| {
+            a.track
+                .cmp(&b.track)
+                .then_with(|| a.start.total_cmp(&b.start))
+        });
+        let mut tracks = Vec::new();
+        let mut ends = Vec::with_capacity(clips.len());
+        let mut start = 0;
+        for group in clips.chunk_by(|a, b| a.track == b.track) {
+            tracks.push(start..start + group.len());
+            start += group.len();
+            let mut end: f64 = 0.;
+            for clip in group {
+                end = end.max(clip.end);
+                ends.push(end);
+            }
+        }
+        Self { tracks, ends }
+    }
+
+    /// Renvoie les clips actifs dans une piste, du plus récent au plus ancien.
+    fn active<'a>(
+        &'a self,
+        clips: &'a [Clip],
+        track: &Range<usize>,
+        t: f64,
+    ) -> impl Iterator<Item = (usize, &'a Clip)> {
+        let start = track.start + self.ends[track.clone()].partition_point(|end| *end <= t);
+        let end = track.start + clips[track.clone()].partition_point(|clip| clip.start <= t);
+        (start..end)
+            .rev()
+            .filter_map(move |i| clips[i].active(t).then_some((i, &clips[i])))
+    }
 }
 impl Fade {
     /// Calcule la même enveloppe pour la lecture et pour les plages exportées.
@@ -71,12 +130,7 @@ impl ProjectMedia {
             return Err("fps".into());
         }
         let mut files = std::collections::HashMap::new();
-        for clip in self
-            .videos
-            .iter_mut()
-            .chain(&mut self.audios)
-            .chain(&mut self.front)
-        {
+        for clip in self.videos.iter_mut().chain(&mut self.audios) {
             if !files.contains_key(&clip.path) {
                 let file = match platform::local(clip.path.clone()) {
                     Ok(path) => path,
@@ -92,8 +146,56 @@ impl ProjectMedia {
         }
         self.videos.retain(|c| !c.path.is_empty());
         self.audios.retain(|c| !c.path.is_empty());
-        self.front = self.front.take().filter(|c| !c.path.is_empty());
+        self.video_index = ClipIndex::prepare(&mut self.videos);
+        self.audio_index = ClipIndex::prepare(&mut self.audios);
         Ok(())
+    }
+
+    /// Parcourt toutes les sources sonores qui couvrent la position, même sur des pistes distinctes.
+    pub fn active_audio(&self, t: f64) -> impl Iterator<Item = (usize, &Clip)> {
+        self.audio_index
+            .tracks
+            .iter()
+            .flat_map(move |track| self.audio_index.active(&self.audios, track, t))
+    }
+
+    /// Calcule le mélange de chaque piste vidéo dans l'ordre de composition.
+    fn picture(&self, time: f64) -> Vec<Layer> {
+        let mut layers = Vec::new();
+        for track in &self.video_index.tracks {
+            let mut active = self.video_index.active(&self.videos, track, time);
+            let Some((id, clip)) = active.next() else {
+                continue;
+            };
+            let current = LayerClip::at(id, clip, time);
+            if let Some((prev_id, prev)) = active.next().filter(|_| self.transition == "crossfade")
+            {
+                layers.push(Layer {
+                    main: LayerClip::at(prev_id, prev, time),
+                    incoming: Some(current),
+                    weight: ((time - clip.start) / (prev.end - clip.start)).clamp(0., 1.) as f32,
+                    light: 1.,
+                });
+                continue;
+            }
+            let mut light: f64 = 1.;
+            if self.transition == "fade-through-black" && self.transition_ms > 0. {
+                let half = (self.transition_ms / 2000.).min((clip.end - clip.start) / 2.);
+                if id > track.start {
+                    light = light.min((time - clip.start) / half);
+                }
+                if id + 1 < track.end {
+                    light = light.min((clip.end - time) / half);
+                }
+            }
+            layers.push(Layer {
+                main: current,
+                incoming: None,
+                weight: 0.,
+                light: light as f32,
+            });
+        }
+        layers
     }
 }
 struct Source {
@@ -146,10 +248,10 @@ pub struct Decoder {
     recycle: mpsc::Sender<Vec<u8>>,
     worker: Option<thread::JoinHandle<()>>,
     next: u64,
-    index: usize,
+    texture: Option<wgpu::Texture>,
     size: [u32; 2],
     still: bool,
-    last: Option<Vec<u8>>,
+    uploaded: bool,
     bytes: usize,
 }
 
@@ -157,12 +259,11 @@ impl Decoder {
     /// File bornée à trois images. Le recyclage évite de réallouer 8 Mo à chaque trame.
     fn new(
         clip: &Clip,
-        index: usize,
+        source: Source,
         time: f64,
         frame: u64,
         fps: FrameRate,
     ) -> Result<Self, String> {
-        let source = Source::open(clip)?;
         let (recycle, pool) = mpsc::channel();
         let mut decoder = Self {
             pipe: None,
@@ -170,10 +271,10 @@ impl Decoder {
             recycle,
             worker: None,
             next: frame,
-            index,
+            texture: None,
             size: source.size,
             still: clip.image,
-            last: None,
+            uploaded: false,
             bytes: (source.size[0] * source.size[1] * 4) as usize,
         };
         let mut args = ["-v", "error", "-nostdin", "-threads", "3"]
@@ -219,10 +320,11 @@ impl Decoder {
             .map(String::from),
         );
         let (pipe, mut input) = Pipe::reader(args)?;
-        let (tx, rx) = mpsc::sync_channel(3);
+        let (tx, rx) = mpsc::sync_channel(if clip.image { 1 } else { 3 });
 
         let length = decoder.bytes;
 
+        let still = clip.image;
         let worker = thread::spawn(move || loop {
             let mut bytes = pool.try_recv().unwrap_or_else(|_| vec![0; length]);
 
@@ -230,7 +332,7 @@ impl Decoder {
                 break;
             }
 
-            if tx.send(bytes).is_err() {
+            if tx.send(bytes).is_err() || still {
                 break;
             }
         });
@@ -275,96 +377,191 @@ impl Drop for Decoder {
     }
 }
 
-/// N'ouvre que les sources actuellement visibles. Le troisième décodeur sert au fondu.
+pub(super) struct LayerClip {
+    pub id: usize,
+    pub settings: Settings,
+    pub transform: [[f32; 4]; 2],
+    pub zoom: f32,
+}
+impl LayerClip {
+    /// Échantillonne le cadrage et le zoom du clip à l'instant de composition.
+    fn at(id: usize, clip: &Clip, time: f64) -> Self {
+        let progress = ((time - clip.start) / (clip.end - clip.start)) as f32;
+        let at = clip.transforms.partition_point(|frame| frame.start <= time);
+        let transform = at
+            .checked_sub(1)
+            .map_or(DEFAULT_TRANSFORM, |index| clip.transforms[index].values);
+        Self {
+            id,
+            settings: clip.settings,
+            transform,
+            zoom: 1. + (clip.zoom.clamp(1., 3.) - 1.) * progress,
+        }
+    }
+}
+
+pub(super) struct Layer {
+    pub main: LayerClip,
+    pub incoming: Option<LayerClip>,
+    pub weight: f32,
+    pub light: f32,
+}
+
+/// Ne maintient de décodeurs et textures que pour les clips vidéo actifs.
 #[derive(Default)]
 pub struct Layers {
-    current: [Option<Decoder>; 3],
-    pub mix: [f32; 4],
+    current: HashMap<usize, Decoder>,
+    pub(super) picture: Vec<Layer>,
 }
 impl Layers {
-    /// Partage les mêmes transitions, coupes, boucles et zooms entre lecture et export.
+    /// Renvoie la texture RGBA native du clip déjà échantillonné.
+    pub(super) fn texture(&self, id: usize) -> &wgpu::Texture {
+        self.current[&id].texture.as_ref().unwrap()
+    }
+
+    /// Échantillonne les mêmes clips, transitions et boucles en lecture et en export.
     pub fn upload(
         &mut self,
-        gpu: &mut gpu::Gpu,
+        gpu: &gpu::Gpu,
         media: &ProjectMedia,
         time: f64,
         frame: u64,
         fps: FrameRate,
     ) -> Result<(), String> {
-        let mut active = media
-            .videos
-            .iter()
-            .enumerate()
-            .rev()
-            .filter(|(_, c)| c.active(time));
-        let newest = active.next();
-        let previous = active.next().filter(|_| media.transition == "crossfade");
-        let choices = [
-            previous.or(newest),
-            media
-                .front
-                .as_ref()
-                .filter(|c| c.active(time))
-                .map(|c| (usize::MAX, c)),
-            previous.and(newest),
-        ];
-        self.mix = [0., 1., 1., 1.];
-        if let Some((i, clip)) = newest {
-            let progress = ((time - clip.start) / (clip.end - clip.start)) as f32;
-            self.mix[2] = 1. + (clip.zoom.clamp(1., 3.) - 1.) * progress;
-            if let Some((_, outgoing)) = previous {
-                self.mix[0] =
-                    ((time - clip.start) / (outgoing.end - clip.start)).clamp(0., 1.) as f32;
-            } else if media.transition == "fade-through-black" && media.transition_ms > 0. {
-                let half = (media.transition_ms / 2000.).min((clip.end - clip.start) / 2.);
-                let mut opacity = 1_f64;
-                if i > 0 {
-                    opacity = opacity.min((time - clip.start) / half);
+        self.picture = media.picture(time);
+        let choices = self.picture.iter().flat_map(|layer| {
+            std::iter::once(layer.main.id).chain(layer.incoming.as_ref().map(|clip| clip.id))
+        });
+        let active: std::collections::HashSet<_> = choices.clone().collect();
+        self.current.retain(|id, _| active.contains(id));
+
+        // Chaque décodeur vidéo conserve trois images en file et une image en cours de lecture.
+        // La texture GPU et le tampon consommé s'ajoutent à cette estimation.
+        let budget = if cfg!(target_os = "android") {
+            384
+        } else {
+            1024
+        } * 1024
+            * 1024;
+        let mut bytes: usize = self
+            .current
+            .values()
+            .map(|decoder| decoder.bytes * if decoder.still { 2 } else { 6 })
+            .sum();
+        for id in choices {
+            if let std::collections::hash_map::Entry::Vacant(slot) = self.current.entry(id) {
+                let clip = &media.videos[id];
+                let source = Source::open(clip)?;
+                let [width, height] = source.size;
+                bytes += width as usize * height as usize * 4 * if clip.image { 2 } else { 6 };
+                if bytes > budget {
+                    log::error!("Video compositor: {bytes} bytes required (limit {budget})");
+                    return Err("MULTITRACK_RESOURCE_LIMIT".into());
                 }
-                if i + 1 < media.videos.len() {
-                    opacity = opacity.min((clip.end - time) / half);
-                }
-                self.mix[1] = opacity as f32;
+                let texture = gpu.source(source.size)?;
+                let mut decoder = Decoder::new(clip, source, time, frame, fps)?;
+                decoder.texture = Some(texture);
+                slot.insert(decoder);
             }
-        }
-        let mut sizes = [[1, 1]; 3];
-        let mut changed = false;
-        for (i, c) in choices.into_iter().enumerate() {
-            if self.current[i].as_ref().map(|d| d.index) != c.map(|(idx, _)| idx) {
-                self.current[i] = None;
-                self.current[i] = c
-                    .map(|(id, clip)| Decoder::new(clip, id, time, frame, fps))
-                    .transpose()?;
-                changed = true;
+            let decoder = self.current.get_mut(&id).unwrap();
+            if decoder.still && decoder.uploaded {
+                continue;
             }
-            if let Some(d) = &self.current[i] {
-                sizes[i] = d.size
-            }
-        }
-        if changed || frame == 0 || self.current.iter().all(Option::is_none) {
-            gpu.sources(sizes);
-        }
-        for (i, d) in self.current.iter_mut().enumerate() {
-            if let Some(d) = d {
-                if d.still && d.last.is_some() {
-                    if changed {
-                        gpu.upload(i, d.last.as_ref().unwrap());
-                    }
-                    continue;
-                }
-                let bytes = d.at(frame)?;
-                gpu.upload(i, &bytes);
-                if d.still {
-                    d.last = Some(bytes)
-                } else {
-                    let _ = d.recycle.send(bytes);
-                }
-            } else if changed || frame == 0 || sizes == [[1, 1]; 3] {
-                gpu.upload(i, &[0; 4]);
+            let bytes = decoder.at(frame)?;
+            gpu.upload(decoder.texture.as_ref().unwrap(), &bytes);
+            if decoder.still {
+                decoder.uploaded = true;
+            } else {
+                let _ = decoder.recycle.send(bytes);
             }
         }
         Ok(())
     }
+}
+
+/// Vérifie qu'une piste supérieure ne participe jamais au fondu d'une autre piste.
+#[cfg(test)]
+#[test]
+fn picture_keeps_track_depth_and_transition_pairs() {
+    let source = |path, track, start, end| {
+        serde_json::json!({
+            "path": path, "track": track, "start": start, "end": end, "offset": 0.,
+            "image": false, "repeat": false, "volume": 1., "zoom": 1.
+        })
+    };
+    let mut media: ProjectMedia = serde_json::from_value(serde_json::json!({
+        "fps": 30000, "fpsDenominator": 1001, "duration": 9.,
+        "videos": [source("V2", 5, 2., 4.), source("V1b", 0, 1., 3.), source("V1a", 0, 0., 2.)],
+        "audios": [source("A2", 3, 0.5, 3.), source("A1", 0, 0., 2.)],
+        "transition": "crossfade", "transitionMs": 1000., "fade": {}
+    }))
+    .unwrap();
+    media.video_index = ClipIndex::prepare(&mut media.videos);
+    media.audio_index = ClipIndex::prepare(&mut media.audios);
+
+    let picture = media.picture(1.5);
+    assert_eq!(picture.len(), 1);
+    assert_eq!(media.videos[picture[0].main.id].path, "V1a");
+    assert_eq!(
+        media.videos[picture[0].incoming.as_ref().unwrap().id].path,
+        "V1b"
+    );
+    assert_eq!(picture[0].weight, 0.5);
+    let sound: Vec<_> = media
+        .active_audio(1.5)
+        .map(|(_, clip)| clip.path.as_str())
+        .collect();
+    assert_eq!(sound, ["A1", "A2"]);
+
+    let picture = media.picture(2.);
+    assert_eq!(picture.len(), 2);
+    assert_eq!(media.videos[picture[0].main.id].path, "V1b");
+    assert_eq!(media.videos[picture[1].main.id].path, "V2");
+    assert!(picture.iter().all(|layer| layer.incoming.is_none()));
+    assert!(media.picture(4.).is_empty());
+}
+
+/// Le plan entrant et le plan sortant conservent leurs cadrages au même instant du fondu.
+#[cfg(test)]
+#[test]
+fn picture_keeps_both_keyframed_transforms_in_a_crossfade() {
+    let source = |path, track, start, end, transforms| {
+        serde_json::json!({
+            "path": path, "track": track, "start": start, "end": end, "offset": 0.,
+            "image": false, "repeat": false, "volume": 1., "zoom": 1., "transforms": transforms
+        })
+    };
+    let base =
+        serde_json::json!([{"start": 0., "values": [[1.50, 0., 0.5, 0.5], [1., 0., 0., 0.]]}]);
+    let first = serde_json::json!([
+        {"start": 0.2, "values": [[2.0, 1., 0.5, 0.5], [0., 1., 1., 0.]]},
+        {"start": 0.5, "values": [[2.5, 1., 0.5, 0.5], [0., 1., 1., 0.]]}
+    ]);
+    let second = serde_json::json!([
+        {"start": 0.6, "values": [[1.5, 0., 0.25, 0.5], [-1., 0., 1., 0.]]},
+        {"start": 0.65, "values": [[1.5, 0., 0.25, 0.75], [-1., 0., 1., 0.]]}
+    ]);
+    let mut media: ProjectMedia = serde_json::from_value(serde_json::json!({
+        "fps": 30000, "fpsDenominator": 1001, "duration": 1.25, "audios": [],
+        "videos": [
+            source("V1", 0, 0., 1., base),
+            source("V2a", 1, 0.2, 0.8, first),
+            source("V2b", 1, 0.6, 1.25, second)
+        ],
+        "transition": "crossfade", "transitionMs": 200., "fade": {}
+    }))
+    .unwrap();
+    media.video_index = ClipIndex::prepare(&mut media.videos);
+    let at = media.picture(0.65);
+    assert_eq!(at[0].main.transform[0], [1.5, 0., 0.5, 0.5]);
+    assert_eq!(
+        at[1].main.transform,
+        [[2.5, 1., 0.5, 0.5], [0., 1., 1., 0.]]
+    );
+    assert_eq!(
+        at[1].incoming.as_ref().unwrap().transform,
+        [[1.5, 0., 0.25, 0.75], [-1., 0., 1., 0.]]
+    );
 }
 
 /// Une coupe au milieu de l'unique image blanche doit la garder avant l'image noire suivante.
@@ -401,9 +598,13 @@ fn seek_between_fractional_frames() {
         repeat: false,
         volume: 1.,
         zoom: 1.,
+        track: 0,
+        settings: Settings::default(),
+        transforms: Vec::new(),
     };
     let rate = serde_json::from_str(r#"{"fps":30000,"fpsDenominator":1001}"#).unwrap();
-    let mut decoder = Decoder::new(&clip, 0, 5.033417, 150, rate).unwrap();
+    let mut decoder =
+        Decoder::new(&clip, Source::open(&clip).unwrap(), 5.033417, 150, rate).unwrap();
     assert!(decoder.at(150).unwrap()[0] > 230);
     assert!(decoder.at(151).unwrap()[0] < 20);
 }
@@ -424,10 +625,13 @@ fn macos_media() {
             repeat: false,
             volume: 1.,
             zoom: 1.,
+            track: 0,
+            settings: Settings::default(),
+            transforms: Vec::new(),
         };
         let mut decoder = Decoder::new(
             &clip,
-            0,
+            Source::open(&clip).unwrap(),
             0.25,
             0,
             serde_json::from_str(r#"{"fps":24}"#).unwrap(),
@@ -437,7 +641,8 @@ fn macos_media() {
         assert_eq!(rgba.len(), 640 * 360 * 4);
         assert!(rgba[channel] > 170);
         if channel == 2 && std::env::var("QC_AUDIO").as_deref() == Ok("1") {
-            let sound = platform::Audio::new(&clip.path, 0.25).unwrap();
+            let mut mixer = platform::AudioMixer::default();
+            let sound = platform::Audio::new(&mut mixer, &clip.path, 0.25).unwrap();
             sound.play(true).unwrap();
             for _ in 0..50 {
                 if sound.time().unwrap() > 0.35 {

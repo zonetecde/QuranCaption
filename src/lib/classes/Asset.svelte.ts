@@ -17,7 +17,7 @@ import { getProjectSession } from '$lib/editor/projectSession';
 import type { UnknownRecord } from '$lib/types/common.js';
 import type { Project } from './Project.js';
 import type { AssetTrack } from './Track.svelte.js';
-import { DEFAULT_IMAGE_CLIP_DURATION_MS } from './tracks/AssetTrack.svelte.js';
+import { DEFAULT_IMAGE_CLIP_DURATION_MS, timelineStreams } from './tracks/AssetTrack.svelte.js';
 
 type DurationLoadState = 'idle' | 'loading' | 'success' | 'error';
 
@@ -132,10 +132,16 @@ export class Asset extends SerializableBase {
 		const valid = projectTask(project);
 		if (!valid()) return;
 		const { timeline } = project.content;
+		items = items
+			.map((item) => ({ ...item, asAudio: item.asAudio && item.asset.hasTimelineAudio() }))
+			.filter((item) => item.asAudio || item.asVideo);
+		if (!items.length) return;
 		const firstVideo = items.find((item) => item.asVideo)?.asset;
-		const videoTrack = firstVideo ? (timeline.getTrack(TrackType.Video) as AssetTrack) : undefined;
+		const videoTrack = firstVideo
+			? (timeline.getMediaTrack(TrackType.Video) as AssetTrack)
+			: undefined;
 		const audioTrack = items.some((item) => item.asAudio)
-			? (timeline.getTrack(TrackType.Audio) as AssetTrack)
+			? (timeline.getMediaTrack(TrackType.Audio) as AssetTrack)
 			: undefined;
 		if (
 			startTime === undefined &&
@@ -149,6 +155,7 @@ export class Asset extends SerializableBase {
 			);
 			return;
 		}
+		if (audioTrack?.locked || videoTrack?.locked) return;
 		const previousAudioCount = audioTrack?.clips.length ?? 0;
 		let imageAsFullBackground = true;
 		const { asset } = items[0];
@@ -215,17 +222,17 @@ export class Asset extends SerializableBase {
 		if (!valid()) return;
 		const { history } = getProjectSession(project);
 		history.track(startTime === undefined ? 'append media' : 'add asset at cursor', () => {
-			if (startTime !== undefined) {
-				for (const track of [videoTrack, audioTrack]) {
-					if (!track) continue;
-					track.clips.push(new AssetClip(startTime, endTime, asset.id));
-					track.clips.sort((a, b) => a.startTime - b.startTime);
+			for (const item of items) {
+				if (item.asset.type === AssetType.Image && item.asVideo && startTime === undefined) {
+					videoTrack!.addAsset(item.asset, imageAsFullBackground);
+					continue;
 				}
-			} else {
-				for (const item of items) {
-					if (item.asVideo) videoTrack!.addAsset(item.asset, imageAsFullBackground);
-					if (item.asAudio) audioTrack!.addAsset(item.asset);
-				}
+				item.asset.insertStreams(
+					item.asVideo ? videoTrack : undefined,
+					item.asAudio ? audioTrack : undefined,
+					startTime,
+					imageAsFullBackground
+				);
 			}
 			if (prompted) project.projectEditorState.hasAnsweredVideoDimensionPrompt = true;
 			if (dimensions)
@@ -255,8 +262,12 @@ export class Asset extends SerializableBase {
 	 */
 	async addToProjectTimeline(project: Project, asVideo: boolean, asAudio: boolean): Promise<void> {
 		const timeline = project.content.timeline;
-		const videoTrack = asVideo ? (timeline.getTrack(TrackType.Video) as AssetTrack) : undefined;
-		const audioTrack = asAudio ? (timeline.getTrack(TrackType.Audio) as AssetTrack) : undefined;
+		const videoTrack = asVideo
+			? (timeline.getMediaTrack(TrackType.Video) as AssetTrack)
+			: undefined;
+		const audioTrack = asAudio
+			? (timeline.getMediaTrack(TrackType.Audio) as AssetTrack)
+			: undefined;
 		const valid = projectTask(project, true);
 		const dimensions =
 			asVideo && this.type === AssetType.Video
@@ -266,14 +277,7 @@ export class Asset extends SerializableBase {
 				: undefined;
 		if (!valid()) throw new DOMException('Stale asset import', 'AbortError');
 		getProjectSession(project).history.track('append media', () => {
-			if (asVideo && videoTrack?.addAssetHeadless(this) !== 'added') {
-				const message = Reflect.get(get(LL).batch, 'errorVideoTrack') as () => string;
-				throw new Error(message());
-			}
-			if (asAudio && audioTrack?.addAssetHeadless(this) !== 'added') {
-				const message = Reflect.get(get(LL).batch, 'errorAudioTrack') as () => string;
-				throw new Error(message());
-			}
+			this.insertStreams(videoTrack, this.hasTimelineAudio() ? audioTrack : undefined);
 			if (dimensions && dimensions.width > 0 && dimensions.height > 0) {
 				const style = project.content.videoStyle
 					.getStylesOfTarget('global')
@@ -281,6 +285,51 @@ export class Asset extends SerializableBase {
 				if (style) style.value = { width: dimensions.width, height: dimensions.height };
 			}
 		});
+	}
+
+	/** @returns {boolean} Présence du son sur les vidéos dont les flux ont été sondés. */
+	hasTimelineAudio(): boolean {
+		return (
+			this.type !== AssetType.Video ||
+			!Array.isArray(this.metadata.timelineStreams) ||
+			timelineStreams(this).some((s) => s.type === 'audio')
+		);
+	}
+
+	/** Ajoute les flux du menu et des lots dans la transaction de l'appelant.
+	 * @param {AssetTrack} [video] Destination vidéo.
+	 * @param {AssetTrack} [audio] Destination audio.
+	 * @param {number} [time] Position commune ou fin de la séquence.
+	 * @param {boolean} [background] Étendre l'image au projet.
+	 * @returns {void} */
+	private insertStreams(
+		video?: AssetTrack,
+		audio?: AssetTrack,
+		time?: number,
+		background = true
+	): void {
+		const tracks = [video, audio].filter((track): track is AssetTrack => !!track);
+		const streams = timelineStreams(this);
+		const link = video && audio ? Utilities.randomId() : null;
+		const added = tracks.map((track) => {
+			if (track.locked || track.addAssetHeadless(this, background) !== 'added') {
+				const key = track.type === TrackType.Video ? 'errorVideoTrack' : 'errorAudioTrack';
+				throw new Error(Reflect.get(get(LL).batch, key)());
+			}
+			return { track, clip: track.clips.at(-1) as AssetClip };
+		});
+		const origin = time ?? Math.max(0, ...added.map(({ clip }) => clip.startTime));
+		for (const { track, clip } of added) {
+			const stream = streams.find((s) => s.type === (track === video ? 'video' : 'audio'));
+			clip.startTime = origin + (stream?.startMs ?? 0);
+			clip.sourceStartTime = stream?.sourceStartMs ?? stream?.startMs ?? 0;
+			if (time !== undefined || this.type !== AssetType.Image)
+				clip.duration = stream?.durationMs ?? this.duration.ms;
+			clip.endTime = clip.startTime + clip.duration;
+			clip.linkId = link;
+			clip.streamPair = link !== null;
+			if (time !== undefined) track.clips.sort((a, b) => a.startTime - b.startTime);
+		}
 	}
 
 	private normalizeFilePath(filePath: string): string {
@@ -300,6 +349,35 @@ export class Asset extends SerializableBase {
 		return normalized;
 	}
 
+	/** Décrit les flux de la vidéo sur une origine commune, y compris les décalages de démultiplexage.
+	 * @returns {Promise<void>} Métadonnées propres au fichier analysé.
+	 */
+	async loadTimelineStreams(): Promise<void> {
+		if (this.type !== AssetType.Video || this.metadata.timelineStreams) return;
+		const path = this.filePath;
+		const probe = await invoke<{
+			streams: { codec_type: string; start_time?: string; duration?: string }[];
+			format?: { start_time?: string };
+		}>('timeline_streams', { filePath: path });
+		if (this.filePath !== path || !probe?.streams) return;
+		const streams = probe.streams.filter(
+			(s) => s.codec_type === 'video' || s.codec_type === 'audio'
+		);
+		const start = Number(probe.format?.start_time);
+		const origin = Number.isFinite(start)
+			? start
+			: Math.min(...streams.map((s) => Number(s.start_time) || 0));
+		this.metadata.timelineStreams = streams.map((s) => {
+			const startMs = Math.max(0, Math.round(((Number(s.start_time) || 0) - origin) * 1000));
+			return {
+				type: s.codec_type,
+				startMs,
+				sourceStartMs: startMs,
+				durationMs: Math.round(Number(s.duration) * 1000) || Math.max(0, this.duration.ms - startMs)
+			};
+		});
+	}
+
 	private async initializeDuration() {
 		this.durationLoadState = 'loading';
 		this.durationLoadError = null;
@@ -310,6 +388,7 @@ export class Asset extends SerializableBase {
 			})) as number;
 
 			this.duration = new Duration(durationMs);
+			if (this.type === AssetType.Video && durationMs > 0) await this.loadTimelineStreams();
 			this.durationLoadState = 'success';
 			await this.checkAudioTimestampStretch();
 
@@ -438,6 +517,7 @@ export class Asset extends SerializableBase {
 	reloadMedia() {
 		WaveformService.clearCache(this.filePath);
 		this.mediaReloadToken++;
+		delete this.metadata.timelineStreams;
 		delete this.metadata.audioRetimeNeeded;
 		delete this.metadata.audioRetimeDone;
 		if (this.type === AssetType.Audio || this.type === AssetType.Video) {

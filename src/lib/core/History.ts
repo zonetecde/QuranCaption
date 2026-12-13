@@ -2,6 +2,8 @@ const missing = Symbol('missing');
 type Changes = Map<object, Map<PropertyKey, unknown>>;
 type Action = { label: string; changes: Changes };
 type Entry = Action & { revision: number };
+type MutationGuard = (key: PropertyKey) => boolean;
+type GuardScope = { allows: MutationGuard; field?: PropertyKey };
 export type Synchronous<T> = () => T & (T extends PromiseLike<unknown> ? never : unknown);
 
 /**
@@ -47,6 +49,7 @@ export class History {
 	private readonly redoStack: Entry[] = [];
 	private readonly frames: Action[] = [];
 	private readonly observed = new WeakMap<object, object>();
+	private readonly rawTargets = new WeakMap<object, object>();
 	private readonly values = new WeakMap<object, Record<string, unknown>>();
 	private readonly attached = new WeakSet<object>();
 	private readonly fields = new Map<string, PropertyDescriptor>();
@@ -57,6 +60,9 @@ export class History {
 	private current = 0;
 	private saved = 0;
 	onChange?: () => void;
+	/** Détermine les racines éditables indépendantes d'un document. */
+	guardInstance?: (instance: object) => MutationGuard | undefined;
+	private readonly guards = new WeakMap<object, GuardScope>();
 
 	/** @returns {number} Compteur monotone des changements, gestes et restaurations compris. */
 	get mutation(): number {
@@ -119,7 +125,7 @@ export class History {
 		const proxy = new Proxy(value, {
 			get: (target, key) => {
 				const child = Reflect.get(target, key);
-				return typeof key === 'symbol' ? child : this.observe(child);
+				return typeof key === 'symbol' ? child : this.observeChild(target, key, child);
 			},
 			set: (target, key, next) => {
 				if (Array.isArray(target) && this.frames.length) {
@@ -140,8 +146,40 @@ export class History {
 		});
 		this.observed.set(value, proxy);
 		this.observed.set(proxy, proxy);
+		this.rawTargets.set(proxy, value);
 		History.owners.set(proxy, this);
 		return proxy;
+	}
+
+	/**
+	 * Propage la protection de la racine en parcourant les propriétés réellement lues.
+	 * @param {object} target Parent déjà observé.
+	 * @param {PropertyKey} key Clé du champ lu.
+	 * @param {unknown} child Valeur du champ.
+	 * @returns {unknown} Enfant observé dans le même journal.
+	 */
+	private observeChild(target: object, key: PropertyKey, child: unknown): unknown {
+		const value = this.observe(child);
+		this.inheritGuard(target, key, value);
+		return value;
+	}
+
+	/**
+	 * Utilise la règle de la racine même pour les écritures imbriquées.
+	 * @param {object} target Parent associé à la portée.
+	 * @param {PropertyKey} key Propriété du parent.
+	 * @param {unknown} child Enfant éventuellement partagé par une référence directe.
+	 * @returns {void}
+	 */
+	private inheritGuard(target: object, key: PropertyKey, child: unknown): void {
+		const inherited = this.guards.get(target);
+		if (!inherited || !child || typeof child !== 'object') return;
+		const scope = inherited.field === undefined ? { ...inherited, field: key } : inherited;
+		this.guards.set(child, scope);
+		const observed = this.observed.get(child);
+		if (observed) this.guards.set(observed, scope);
+		const raw = this.rawTargets.get(child);
+		if (raw) this.guards.set(raw, scope);
 	}
 
 	/**
@@ -173,6 +211,8 @@ export class History {
 	 */
 	private bindInstance(target: object, prototype: object): void {
 		History.owners.set(target, this);
+		const allows = this.guardInstance?.(target);
+		if (allows) this.guards.set(target, { allows });
 		const values: Record<string, unknown> = Object.create(null);
 		this.values.set(target, values);
 		for (const key of Object.keys(target)) {
@@ -218,7 +258,11 @@ export class History {
 			configurable: true,
 			/** @returns {unknown} Valeur observée à la lecture. */
 			get(this: object): unknown {
-				return owner.observe(field ? field.get!.call(this) : owner.values.get(this)![key]);
+				return owner.observeChild(
+					this,
+					key,
+					field ? field.get!.call(this) : owner.values.get(this)![key]
+				);
 			},
 			/** @param {unknown} next Valeur à appliquer. @returns {void} */
 			set(this: object, next: unknown): void {
@@ -249,9 +293,12 @@ export class History {
 		if (this.muted) return;
 		const before = read(target, key);
 		if (Object.is(this.identity(before), this.identity(next))) return;
+		const guard = this.guards.get(target);
+		if (guard && !guard.allows(guard.field ?? key)) throw new Error('Locked timeline track');
 		this.writes++;
 		this.capture(target, key);
 		this.attachInserted(next);
+		this.inheritGuard(target, key, next);
 	}
 
 	/**

@@ -648,12 +648,9 @@
 			globalState.getExportState.videoStartTime = 0;
 		}
 		if (!globalState.getExportState.videoEndTime) {
-			const audioTrack = globalState.getAudioTrack;
-			const timeline = globalState.currentProject!.content.timeline;
 			const endTime =
-				(audioTrack.clips.length ? audioTrack : globalState.getSubtitleTrack).getDuration().ms ||
-				timeline.getLongestTrackDurationIgnoringLoopedVideo().ms ||
-				1000;
+				globalState.currentProject!.content.timeline.getLongestTrackDurationIgnoringLoopedVideo()
+					.ms || 1000;
 			ProjectHistoryManager.ignore(() => {
 				globalState.getExportState.videoEndTime = endTime;
 			});

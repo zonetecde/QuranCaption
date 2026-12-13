@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ProjectEditorTabs } from '$lib/classes';
+	import { ProjectEditorTabs, TrackType } from '$lib/classes';
 	import Settings from '$lib/classes/Settings.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -65,7 +65,9 @@
 	const currentStep = $derived(steps[currentStepIndex]);
 	const nextStep = $derived(steps[currentStepIndex + 1]);
 	const hasMedia = $derived(
-		globalState.getAudioTrack.clips.length > 0 || globalState.getVideoTrack.clips.length > 0
+		globalState.currentProject?.content.timeline.tracks.some(
+			(t) => (t.type === TrackType.Video || t.type === TrackType.Audio) && t.clips.length
+		)
 	);
 	const canContinue = $derived(
 		(currentStepIndex === 0 && hasMedia) ||

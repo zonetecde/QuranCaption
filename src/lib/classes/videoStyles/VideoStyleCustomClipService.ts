@@ -1,5 +1,4 @@
 import { getCustomStyleClips } from '$lib/services/ProjectStyleContentService';
-import { TrackType } from '../enums.js';
 import { CustomTextTrack } from '../Track.svelte.js';
 import { pickImageFile } from '$lib/platform/files';
 import { getProjectSession, projectChanged } from '$lib/editor/projectSession';
@@ -56,15 +55,13 @@ export class VideoStyleCustomClipService {
 			category.getStyle('filepath')!.value = imagePath;
 		} else if (initialText !== undefined) category.getStyle('text')!.value = initialText;
 		getProjectSession(project).history.track('add custom clip', () => {
-			if (!project.content.timeline.doesTrackExist(TrackType.CustomClip)) {
-				project.content.timeline.addTrack(new CustomTextTrack());
+			const { timeline } = project.content;
+			let track = timeline.getCustomClipTrack();
+			if (!track) {
+				track = new CustomTextTrack();
+				timeline.addTrack(track);
 			}
-			(project.content.timeline.getTrack(TrackType.CustomClip) as CustomTextTrack).addCustomClip(
-				category,
-				clipType,
-				startTime,
-				endTime
-			);
+			if (!track.locked) track.addCustomClip(category, clipType, startTime, endTime);
 		});
 		setTimeout(() => {
 			projectChanged(project, 'style');

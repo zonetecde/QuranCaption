@@ -10,6 +10,7 @@
 	import DropOverlay from './DropOverlay.svelte';
 	import Section from '$lib/components/projectEditor/Section.svelte';
 	import { open } from '@tauri-apps/plugin-dialog';
+	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 	import { AssetType, SourceType, Asset } from '$lib/classes';
@@ -155,6 +156,23 @@
 		);
 		if (!result.confirmed || !valid()) return;
 
+		const { history } = getProjectSession(project);
+		history.begin('remove selected assets');
+		try {
+			for (const asset of assets) {
+				if (!project.content.removeAsset(asset)) {
+					history.cancel();
+					toast.error(get(touchTimeline).blocked());
+					return;
+				}
+			}
+			history.commit();
+			selectedAssetIds = [];
+		} catch (error) {
+			history.cancel();
+			throw error;
+		}
+
 		if (result.deleteFile) {
 			for (const asset of assets.filter((asset) => asset.sourceType !== SourceType.Local)) {
 				try {
@@ -165,14 +183,6 @@
 				}
 			}
 		}
-
-		if (!valid()) return;
-		getProjectSession(project).history.track('remove selected assets', () => {
-			for (const asset of assets) {
-				if (!project.content.removeAsset(asset)) toast.error(get(LL).editor.assetNotFound());
-			}
-			selectedAssetIds = [];
-		});
 	}
 
 	/** Mémorise le menu avant que le clic global ne le ferme.

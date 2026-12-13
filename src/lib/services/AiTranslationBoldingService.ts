@@ -438,6 +438,7 @@ export function applyAiBoldValidationSuccess(
 	return editTranslations(
 		project,
 		'apply ai bold',
+		[edition.name],
 		validSegments.map((s) => s.candidate.subtitle),
 		() => {
 			const errors: string[] = [];

@@ -51,37 +51,6 @@ export function selectTrack<T extends { type: string; id: number }>(
 }
 
 /**
- * Le moteur peut lire une seule piste alimentée par type. Une piste vide ne masque
- * pas la suivante et n'a aucune incidence sur la sélection d'édition.
- * @param {readonly T[]} tracks Pistes du montage.
- * @param {string} type Type à rendre.
- * @returns {T} Unique piste occupée ou piste vide quand tout le groupe est vide.
- */
-export function renderTrack<T extends { type: string; clips: readonly unknown[] }>(
-	tracks: readonly T[],
-	type: string
-): T {
-	const matches = tracks.filter((t) => t.type === type);
-	if (!matches.length) throw new RangeError(`Track not found: ${type}`);
-	const populated = matches.filter((t) => t.clips.length);
-	if (populated.length > 1) throw new RangeError(`Unsupported additional track: ${type}`);
-	return populated[0] ?? matches[0];
-}
-
-/**
- * @param {readonly object[]} tracks Pistes ordonnées.
- * @returns {void} Lève une erreur avant tout rendu incomplet.
- */
-export function assertRenderableTracks(
-	tracks: readonly { type: string; clips: readonly unknown[] }[]
-): void {
-	for (const type of new Set(tracks.map((track) => track.type))) {
-		if (type === 'Subtitle') subtitleTrack(tracks);
-		else renderTrack(tracks, type);
-	}
-}
-
-/**
  * Vérifie les identifiants de piste et l'unicité de la récitation.
  * @param {readonly Track[]} tracks Pistes dans l'ordre d'affichage.
  * @returns {void} Lève une erreur si le montage est ambigu.

@@ -811,6 +811,7 @@ export function applyAdvancedTrimValidationSuccess(
 	return editTranslations(
 		project,
 		'apply advanced translation trim',
+		[edition.name],
 		validVerses.flatMap((v) => v.candidate.subtitles),
 		() => {
 			const report = applyAdvancedTrimValidationSuccessInternal(edition, validVerses);

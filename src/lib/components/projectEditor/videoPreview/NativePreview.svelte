@@ -8,9 +8,10 @@
 <script lang="ts">
 	import { playbackFps, timelineMsToSeconds, timelineSecondsToMs } from '$lib/core/time';
 	import { invoke } from '@tauri-apps/api/core';
+	import { formatTimelineError, touchTimeline } from '$lib/i18n/touchTimeline';
 	import { prefetchTranscriptReferences } from '$lib/services/TranscriptReferenceService';
 	import { nativeCaptions } from '$lib/render/nativeCaptions';
-	import { nativeMedia, nativeSettings } from '$lib/render/nativeProject';
+	import { nativeMedia } from '$lib/render/nativeProject';
 	import { onMount, untrack } from 'svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	let { speed }: { speed: number } = $props();
@@ -55,8 +56,11 @@
 		}
 		return JSON.stringify(captions);
 	});
-	let projectMedia = $derived(JSON.stringify(nativeMedia(globalState.currentProject!, fps)));
-	let settings = $derived(nativeSettings(globalState.currentProject!));
+	let projectMedia = $derived.by(() => {
+		const media = nativeMedia(globalState.currentProject!, fps);
+		if (!globalState.uiState.showVideoPreview) media.videos = [];
+		return JSON.stringify(media);
+	});
 
 	$effect(() => {
 		const media = JSON.parse(projectMedia);
@@ -119,11 +123,6 @@
 	$effect(() => {
 		const position = globalState.getTimelineState.movePreviewTo;
 		if (position !== undefined) seek(timelineMsToSeconds(position));
-	});
-
-	$effect(() => {
-		const snapshot = $state.snapshot(settings);
-		if (mounted) void send('settings', { settings: snapshot });
 	});
 
 	/**
@@ -231,7 +230,7 @@
 				previous = key;
 				const first = !mounted;
 				mounted = true;
-				void send('view', { view, settings: $state.snapshot(settings) });
+				void send('view', { view });
 				if (first)
 					void positionPlayer(
 						'load',
@@ -290,7 +289,7 @@
 </script>
 
 <span class="native glyphs" class:ready hidden></span>
-{#if error}<output>{error}</output>{/if}
+{#if error}<output>{formatTimelineError(error, $touchTimeline)}</output>{/if}
 
 <style>
 	:global(#preview-container:has(.native.glyphs) img[alt='Ayah container']),

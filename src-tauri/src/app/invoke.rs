@@ -86,6 +86,7 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         commands::media::manage_export_cache,
         commands::media::open_explorer_with_file_selected,
         commands::media::get_video_dimensions,
+        commands::media::timeline_streams,
         commands::media::get_video_timeline_thumbnails,
         commands::media::audio_timestamp_stretch_ms,
         commands::media::normalize_audio_timestamps,

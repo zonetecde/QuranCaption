@@ -28,10 +28,19 @@ pub struct View {
     rect: [f32; 4],
     clip: [f32; 4],
 }
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize)]
 pub struct Settings {
     values: [[f32; 4]; 3],
     enabled: bool,
+}
+impl Default for Settings {
+    /// Réglages d'un clip opaque, centré et sans incrustation chromatique.
+    fn default() -> Self {
+        Self {
+            values: [[0., 1., 0., 0.], [0., 0., 1., 1.], [0.; 4]],
+            enabled: false,
+        }
+    }
 }
 #[derive(Deserialize)]
 pub struct Request {
@@ -41,7 +50,6 @@ pub struct Request {
     speed: Option<f64>,
     time: Option<f64>,
     view: Option<View>,
-    settings: Option<Settings>,
     captions: Option<Vec<text::Caption>>,
 }
 #[derive(Serialize, Clone, Default)]
@@ -144,13 +152,12 @@ pub async fn native_preview(
     }
     if !slot.contains_key(&label) {
         let view = request.view.ok_or("viewport")?;
-        let settings = request.settings.ok_or("settings")?;
         let status = Shared::default();
         let data = status.clone();
         let (tx, rx) = mpsc::channel();
         let thread = thread::spawn(move || {
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                player::run(window, view, settings, rx, &data)
+                player::run(window, view, rx, &data)
             }));
             if let Err(e) = result.unwrap_or_else(|_| Err("wgpu panic".into())) {
                 #[cfg(windows)]

@@ -11,6 +11,7 @@
 	import { onMount, onDestroy } from 'svelte';
 	import toast from 'svelte-5-french-toast';
 	import LL, { locale } from '$lib/i18n/i18n-svelte';
+	import { formatTimelineError, touchTimeline } from '$lib/i18n/touchTimeline';
 	import { get } from 'svelte/store';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import { getFfmpegUpdateCommands } from '$lib/services/FfmpegUpdateHelp';
@@ -855,7 +856,10 @@
 										{/if}
 									{/if}
 
-									<pre class="whitespace-pre-wrap break-words">{exportation.errorLog}</pre>
+									<pre class="whitespace-pre-wrap break-words">{formatTimelineError(
+											exportation.errorLog,
+											$touchTimeline
+										)}</pre>
 								</div>
 							</div>
 						{/if}

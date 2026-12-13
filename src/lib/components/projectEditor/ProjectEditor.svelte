@@ -83,7 +83,11 @@
 			tab === ProjectEditorTabs.VideoEditor ||
 			tab === ProjectEditorTabs.Style ||
 			tab === ProjectEditorTabs.Export;
-		if (!isTabAllowed) return;
+		if (
+			!isTabAllowed ||
+			(event.target instanceof Element && event.target.closest('.track-left-part'))
+		)
+			return;
 		if (isTypingTarget(event.target)) return;
 
 		if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
@@ -171,6 +175,12 @@
 	 * @returns {void}
 	 */
 	function handleTimelineAssetShortcut(event: KeyboardEvent): void {
+		if (event.target instanceof Element && event.target.closest('.track-left-part')) return;
+		if (
+			globalState.currentProject?.projectEditorState.currentTab !== ProjectEditorTabs.VideoEditor &&
+			timelineAssetSelection.current?.trackType === 'Subtitle'
+		)
+			return;
 		if (
 			!globalState.currentProject ||
 			isTypingTarget(event.target) ||

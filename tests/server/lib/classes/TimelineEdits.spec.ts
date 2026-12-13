@@ -1,0 +1,473 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Asset } from '$lib/classes/Asset.svelte';
+import { AssetClip, SubtitleClip } from '$lib/classes/Clip.svelte';
+import { Duration } from '$lib/classes/Duration';
+import { Edition } from '$lib/classes/Edition';
+import { AssetType, TrackType } from '$lib/classes/enums';
+import { Project } from '$lib/classes/Project';
+import { ProjectContent } from '$lib/classes/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/ProjectDetail.svelte';
+import { Timeline } from '$lib/classes/Timeline.svelte';
+import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
+import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
+import { Quran, Verse, Word } from '$lib/classes/Quran';
+import { VerseTranslation } from '$lib/classes/Translation.svelte';
+import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
+import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
+import { citationPart, quranPart, textPart } from '$lib/core/speechParts';
+import { decodeProject, encodeProject } from '$lib/editor/projectFile';
+import { getProjectSession } from '$lib/editor/projectSession';
+import { StylesData } from '$lib/classes/videoStyles/StylesData.svelte';
+import { nativeMedia } from '$lib/render/nativeProject';
+import { bindAnalyzedSubtitles } from '$lib/editor/subtitleBindings';
+import {
+	applyTimelineEdit,
+	bindTimelineSubtitles,
+	copyTimelineClips,
+	deleteTimelineClips,
+	deleteTimelineTrack,
+	duplicateTimelineClips,
+	pasteTimelineClips,
+	planTimelineDrop,
+	planTimelineMove,
+	planTimelineTrim,
+	splitTimelineClips,
+	unbindTimelineSubtitles
+} from '$lib/editor/timelineEdits';
+
+beforeEach(initializeClassRegistry);
+afterEach(() => vi.restoreAllMocks());
+
+/**
+ * Prépare un média de test sans lancer de sonde native.
+ * @param {number} id Identité du média.
+ * @param {AssetType} type Type du fichier.
+ * @param {number} duration Durée en millisecondes.
+ * @returns {Asset} Média utilisable par le planificateur.
+ */
+function asset(id: number, type: AssetType, duration: number): Asset {
+	const result = new Asset();
+	result.id = id;
+	result.filePath = `fixture-${id}.${type === AssetType.Audio ? 'wav' : 'mp4'}`;
+	result.type = type;
+	result.duration = new Duration(duration);
+	return result;
+}
+
+/** @returns {object} Projet avec deux pistes vidéo et deux pistes audio. */
+function fixture() {
+	const v2 = new AssetTrack(TrackType.Video);
+	const v1 = new AssetTrack(TrackType.Video);
+	const a1 = new AssetTrack(TrackType.Audio);
+	const a2 = new AssetTrack(TrackType.Audio);
+	const subtitles = new SpeechTrack();
+	const timeline = new Timeline([subtitles, new CustomTextTrack(), v2, v1, a1, a2]);
+	const movie = asset(101, AssetType.Video, 8_000);
+	const sound = asset(102, AssetType.Audio, 12_000);
+	const project = new Project(
+		new ProjectDetail(
+			'Discours',
+			'Intervenant',
+			undefined,
+			undefined,
+			undefined,
+			null,
+			null,
+			'speech'
+		),
+		new ProjectContent(timeline, [movie, sound])
+	);
+	return { project, timeline, subtitles, v2, v1, a1, a2, movie, sound };
+}
+
+describe('timeline multipiste', () => {
+	it('dépose les flux proportionnellement à leur offset et annule la piste audio ajoutée', async () => {
+		const { project, timeline, v2, a1, a2, movie, sound } = fixture();
+		a1.clips.push(new AssetClip(0, 9000, sound.id));
+		a2.clips.push(new AssetClip(0, 9000, sound.id));
+		movie.metadata.timelineStreams = [
+			{ type: 'video', startMs: 200, durationMs: 7500 },
+			{ type: 'audio', startMs: 400, sourceStartMs: 400, durationMs: 7000 }
+		];
+		const plan = planTimelineDrop(project, movie, 1000, v2);
+		expect(plan).not.toBeNull();
+		const audio = plan!.tracks.at(-1)!;
+		expect(audio.type).toBe(TrackType.Audio);
+		expect(timeline.tracks).not.toContain(audio);
+		expect(plan!.clips.get(v2)![0].startTime).toBe(1200);
+		expect(plan!.clips.get(audio)![0].startTime).toBe(1400);
+
+		expect(await applyTimelineEdit(project, plan)).toBe(true);
+		const videoClip = v2.clips[0] as AssetClip;
+		const audioClip = audio.clips[0] as AssetClip;
+		expect(audioClip.sourceStartTime).toBe(400);
+		expect(audioClip.linkId).toBe(videoClip.linkId);
+		expect(audioClip.linkId).not.toBeNull();
+		const { history } = getProjectSession(project);
+		expect(history.undo()).toBe(true);
+		expect(timeline.tracks).not.toContain(audio);
+		expect(v2.clips).toHaveLength(0);
+		expect(history.redo()).toBe(true);
+		expect(timeline.tracks.at(-1)).toBe(audio);
+		expect(v2.clips[0]).toBe(videoClip);
+		expect(audio.clips[0]).toBe(audioClip);
+	});
+
+	it('rouvre le paysage et le sujet détouré après déplacement et rognage des flux décalés', async () => {
+		const { project, v1, v2, a1, a2, subtitles, movie, sound } = fixture();
+		const landscape = asset(103, AssetType.Video, 8000);
+		project.content.assets.push(landscape);
+		project.content.videoStyle.styles.push(new StylesData('global'));
+		v1.clips.push(new AssetClip(0, 8000, landscape.id));
+		const voice = new AssetClip(0, 8000, sound.id);
+		a1.clips.push(voice);
+		const cue = new SpeechClip(500, 3500, [textPart('Paroles')]);
+		subtitles.clips.push(cue);
+		bindAnalyzedSubtitles([cue], [voice]);
+		movie.metadata.timelineStreams = [
+			{ type: 'video', startMs: 0, durationMs: 4000 },
+			{ type: 'audio', startMs: 80, sourceStartMs: 80, durationMs: 3920 }
+		];
+		expect(await applyTimelineEdit(project, planTimelineDrop(project, movie, 1000, v2))).toBe(true);
+		const subject = v2.clips[0] as AssetClip;
+		subject.composition = { enabled: true, color: '#00ff00', values: [0.3, 0.12, 0.4, 1, 1, 0, 0] };
+		expect(
+			await applyTimelineEdit(project, planTimelineMove(project, subject.id, [], 2000, v2))
+		).toBe(true);
+		expect(
+			await applyTimelineEdit(project, planTimelineTrim(project, subject.id, [], 'start', 2500))
+		).toBe(true);
+		const reopened = decodeProject(encodeProject(project));
+		const tracks = reopened.content.timeline.tracks;
+		expect(tracks.map((track) => track.id)).toEqual(
+			project.content.timeline.tracks.map((track) => track.id)
+		);
+		const restored = tracks.find((track) => track.id === v2.id)!.clips[0] as AssetClip;
+		expect(restored.composition).toEqual(subject.composition);
+		expect(restored.linkId).not.toBeNull();
+		expect(tracks.find((track) => track.id === a2.id)!.clips[0]).toMatchObject({
+			linkId: restored.linkId,
+			sourceStartTime: 580
+		});
+		expect(reopened.content.timeline.getSubtitleTrack().clips[0]).toMatchObject({
+			audioClipId: voice.id,
+			startTime: 500,
+			endTime: 3500
+		});
+		const media = nativeMedia(reopened);
+		expect(media).toEqual(nativeMedia(project));
+		expect(media.videos).toMatchObject([
+			{ track: 0, path: landscape.filePath, start: 0, end: 8, settings: { enabled: false } },
+			{
+				track: 1,
+				path: movie.filePath,
+				start: 2.5,
+				end: 6,
+				offset: 0.5,
+				settings: { enabled: true }
+			}
+		]);
+		expect(media.audios).toMatchObject([
+			{ track: 0, path: sound.filePath, start: 0, end: 8 },
+			{ track: 1, path: movie.filePath, start: 2.58, end: 6, offset: 0.58 }
+		]);
+	});
+
+	it('préserve les trous de la sélection en écrasant les deux seules plages déposées', async () => {
+		const { project, v2, v1, movie } = fixture();
+		const first = new AssetClip(2000, 3000, movie.id);
+		const second = new AssetClip(5000, 6000, movie.id);
+		const underlay = new AssetClip(0, 8000, movie.id);
+		v1.clips.push(first, second);
+		v2.clips.push(underlay);
+
+		const plan = planTimelineMove(project, first.id, [first.id, second.id], 1000, v2);
+		expect(plan!.clips.get(v2)!.map(({ startTime, endTime }) => [startTime, endTime])).toEqual([
+			[0, 1000],
+			[1000, 2000],
+			[2000, 4000],
+			[4000, 5000],
+			[5000, 8000]
+		]);
+		expect(await applyTimelineEdit(project, plan)).toBe(true);
+		expect(v2.clips.map((clip) => (clip as AssetClip).sourceStartTime)).toEqual([
+			0, 0, 2000, 0, 5000
+		]);
+		expect(v2.clips[1]).toBe(first);
+		expect(v2.clips[3]).toBe(second);
+		expect(v1.clips).toHaveLength(0);
+	});
+
+	it('conserve les identités de prévisualisation et relie les fragments A/V superposés', async () => {
+		const { project, a1, v1, movie } = fixture();
+		movie.metadata.timelineStreams = [
+			{ type: 'video', startMs: 0, durationMs: 8000 },
+			{ type: 'audio', startMs: 0, durationMs: 8000 }
+		];
+		expect(await applyTimelineEdit(project, planTimelineDrop(project, movie, 0, v1))).toBe(true);
+		expect(await applyTimelineEdit(project, planTimelineDrop(project, movie, 9000, v1))).toBe(true);
+		const moving = v1.clips.at(-1)!;
+		expect(
+			await applyTimelineEdit(project, planTimelineTrim(project, moving.id, [], 'end', 12000))
+		).toBe(true);
+		const first = planTimelineMove(project, moving.id, [], 2000, v1)!;
+		const second = planTimelineMove(project, moving.id, [], 2500, v1)!;
+		expect(second.clips.get(v1)!.map(({ id }) => id)).toEqual(
+			first.clips.get(v1)!.map(({ id }) => id)
+		);
+		expect(await applyTimelineEdit(project, first)).toBe(true);
+		const trailingVideo = v1.clips.at(-1)! as AssetClip;
+		const trailingAudio = a1.clips.at(-1)! as AssetClip;
+		expect(trailingVideo.startTime).toBe(5000);
+		expect(trailingVideo.sourceStartTime).toBe(5000);
+		expect(trailingAudio.sourceStartTime).toBe(5000);
+		expect(trailingVideo.linkId).toBe(trailingAudio.linkId);
+		expect(trailingVideo.linkId).not.toBe(v1.clips[0].linkId);
+	});
+
+	it('reprend la coupe QC V4 des mots coraniques et conserve la traduction manuelle à relire', async () => {
+		const audio = new AssetTrack(TrackType.Audio);
+		const source = new SubtitleTrack();
+		const sound = asset(101, AssetType.Audio, 8000);
+		const project = new Project(
+			new ProjectDetail('Récitation', 'Récitateur'),
+			new ProjectContent(
+				new Timeline([source, new CustomTextTrack(), new AssetTrack(TrackType.Video), audio]),
+				[sound]
+			)
+		);
+		const recitation = new AssetClip(0, 8000, sound.id);
+		audio.clips.push(recitation);
+
+		const verse = new Verse(
+			1,
+			['بسم', 'الله', 'الرحمن', 'الرحيم'].map((word) => new Word(word, word, word))
+		);
+		vi.spyOn(Quran, 'getVerse').mockResolvedValue(verse);
+		const manual = new VerseTranslation('Ma traduction manuelle', 'reviewed');
+		manual.isBruteForce = true;
+		manual.wbwRanges = [{ arabicWordIndex: 2, startUnitIndex: 1, endUnitIndex: 1 }];
+		const cue = new SubtitleClip(
+			1000,
+			5000,
+			1,
+			1,
+			0,
+			3,
+			verse.getArabicTextBetweenTwoIndexes(0, 3),
+			verse.getWordByWordTranslationBetweenTwoIndexes(0, 3),
+			true,
+			true,
+			{ fr: manual }
+		);
+		cue.audioClipId = recitation.id;
+		cue.alignmentMetadata = {
+			source: 'api',
+			segment: 1,
+			refFrom: '1:1:1',
+			refTo: '1:1:4',
+			matchedText: cue.text,
+			timeFrom: 1,
+			timeTo: 5,
+			words: verse.words.map((word, i) => ({
+				location: `1:1:${i + 1}`,
+				start: i,
+				end: i + 1,
+				word: word.arabic
+			}))
+		};
+		source.clips.push(cue);
+
+		expect(await splitTimelineClips(project, [recitation.id], 3200)).toBe(true);
+		const [left, right] = source.clips as SubtitleClip[];
+		expect([left.endTime, right.startTime]).toEqual([3200, 3200]);
+		expect([
+			left.startWordIndex,
+			left.endWordIndex,
+			right.startWordIndex,
+			right.endWordIndex
+		]).toEqual([0, 1, 2, 3]);
+		expect(right.alignmentMetadata?.words.map(({ location }) => location)).toEqual([
+			'1:1:3',
+			'1:1:4'
+		]);
+		expect(right.alignmentMetadata?.words[0].start).toBe(0);
+		expect(right.translations.fr.text).toBe('Ma traduction manuelle');
+		expect(right.translations.fr.status).toBe('to review');
+		expect((right.translations.fr as VerseTranslation).wbwRanges[0].arabicWordIndex).toBe(0);
+		expect(project.content.segmentationContext.alignedSegments.map(({ clipId }) => clipId)).toEqual(
+			[left.id, right.id]
+		);
+		expect(right.audioClipId).toBe(audio.clips[1].id);
+	});
+
+	it('conserve les écarts de temps et de piste en collant une sélection discontinue', () => {
+		const { project, timeline, v1, v2, movie } = fixture();
+		const v3 = new AssetTrack(TrackType.Video);
+		timeline.tracks.splice(timeline.tracks.indexOf(v2), 0, v3);
+		const first = new AssetClip(1000, 2000, movie.id);
+		const second = new AssetClip(3000, 4000, movie.id);
+		v3.clips.push(first, new AssetClip(11500, 13500, movie.id));
+		v1.clips.push(second);
+		const duplicated = duplicateTimelineClips(project, [first.id, second.id], 12_000)!;
+		expect(duplicated).toHaveLength(2);
+		const [upper, lower] = duplicated.map(
+			(id) => timeline.tracks.find((track) => track.clips.some((clip) => clip.id === id))!
+		);
+		expect(timeline.tracks.indexOf(lower) - timeline.tracks.indexOf(upper)).toBe(2);
+		expect(
+			lower.getClipById(duplicated[1]).startTime - upper.getClipById(duplicated[0]).startTime
+		).toBe(2000);
+		expect(v3.clips.some((clip) => clip.startTime === 11500 && clip.endTime === 13500)).toBe(true);
+	});
+
+	it('réinitialise les pistes choisies après suppression et rétablit les choix avec Undo', async () => {
+		const { project, timeline, a1, v1, movie, subtitles } = fixture();
+		movie.metadata.timelineStreams = [
+			{ type: 'video', startMs: 0, durationMs: 8000 },
+			{ type: 'audio', startMs: 0, durationMs: 8000 }
+		];
+		expect(await applyTimelineEdit(project, planTimelineDrop(project, movie, 0, v1))).toBe(true);
+		timeline.analysisTrackId = a1.id;
+		timeline.videoTrackId = v1.id;
+		const video = v1.clips[0];
+		const cue = new SpeechClip(1200, 3800, [textPart('un texte')]);
+		cue.audioClipId = a1.clips[0].id;
+		subtitles.clips.push(cue);
+
+		const { history } = getProjectSession(project);
+		expect(deleteTimelineTrack(project, a1)).toBe(true);
+		expect(timeline.analysisTrackId).toBeNull();
+		expect(timeline.videoTrackId).toBe(v1.id);
+		expect(video.linkId).toBeNull();
+		expect(subtitles.clips).toHaveLength(0);
+		expect(history.undo()).toBe(true);
+		expect(timeline.analysisTrackId).toBe(a1.id);
+		expect(subtitles.clips[0]).toBe(cue);
+		expect(video.linkId).toBe(a1.clips[0].linkId);
+		expect(deleteTimelineTrack(project, v1)).toBe(true);
+		expect(timeline.videoTrackId).toBeNull();
+		expect(timeline.analysisTrackId).toBe(a1.id);
+		expect(a1.clips[0].linkId).toBeNull();
+		expect(cue.audioClipId).toBe(a1.clips[0].id);
+	});
+
+	it('bloque un écrasement ou une suppression qui toucherait un sous-titre verrouillé', async () => {
+		const { project, a1, subtitles, sound } = fixture();
+		const audio = new AssetClip(0, 8000, sound.id);
+		const cue = new SpeechClip(1200, 3800, [textPart('un texte')]);
+		cue.audioClipId = audio.id;
+		a1.clips.push(audio);
+		subtitles.clips.push(cue);
+		subtitles.locked = true;
+		const { history } = getProjectSession(project);
+		const revision = history.revision;
+		expect(planTimelineDrop(project, sound, 1000, a1)).toBeNull();
+		expect(deleteTimelineClips(project, [audio.id])).toBe(false);
+		expect(history.revision).toBe(revision);
+		expect(a1.clips).toEqual([audio]);
+		expect(subtitles.clips).toEqual([cue]);
+	});
+
+	it('déplace, rogne, coupe et détache les seuls sous-titres liés au même extrait audio', async () => {
+		const { project, a1, a2, subtitles, sound } = fixture();
+		const voice = new AssetClip(0, 8000, sound.id);
+		const ambiance = new AssetClip(0, 12000, sound.id);
+		a1.clips.push(voice);
+		a2.clips.push(ambiance);
+
+		const quote = citationPart('citation');
+		const verse = quranPart({ surah: 1, verse: 1, startWord: 1, endWord: 1 });
+		const words = [textPart('phrase'), quote, verse];
+		const first = new SpeechClip(1000, 4000, words, {}, true, 0.9, {
+			source: 'api',
+			timeFrom: 1,
+			timeTo: 4,
+			words: ['phrase', 'citation', 'بسم'].map((word, i) => ({ word, start: i, end: i + 1 }))
+		});
+		const second = new SpeechClip(4300, 6300, [textPart('autre phrase')]);
+		subtitles.clips.push(first, second);
+		subtitles.rawTranscription = {
+			language: 'fr',
+			device: 'api',
+			model: 'test',
+			wordTimestampsAvailable: true,
+			segments: [
+				{
+					clipId: first.id,
+					start: 1,
+					end: 4,
+					text: first.text,
+					words: ['phrase', 'citation', 'بسم'].map((word, i) => ({
+						word,
+						start: 1 + i,
+						end: 2 + i
+					}))
+				}
+			]
+		};
+		const french = project.content.projectTranslation.createTranslationForText(first.parts);
+		french.textPart(quote.id).text = 'la citation';
+		const english = project.content.projectTranslation.createTranslationForText(first.parts);
+		english.textPart(quote.id).text = 'the quotation';
+		first.translations.fr = french;
+		first.translations.en = english;
+		const translation = project.content.projectTranslation;
+		translation.addedTranslationEditions = [
+			new Edition('fr', 'fr', 'Français', 'fr', 'ltr', '', '', '', ''),
+			new Edition('en', 'en', 'English', 'en', 'ltr', '', '', '', '')
+		];
+		second.translations.fr = translation.createTranslationForText(second.parts);
+		second.translations.en = translation.createTranslationForText(second.parts);
+		bindAnalyzedSubtitles([first, second], [voice]);
+
+		expect(
+			await applyTimelineEdit(project, planTimelineMove(project, voice.id, [], 2000, a1))
+		).toBe(true);
+		expect(first.startTime).toBe(3000);
+		expect(first.alignmentMetadata?.timeFrom).toBe(3);
+		expect(subtitles.rawTranscription?.segments[0].words[0].start).toBe(3);
+		expect(ambiance.startTime).toBe(0);
+		expect(
+			await applyTimelineEdit(project, planTimelineTrim(project, voice.id, [], 'start', 3500))
+		).toBe(true);
+		expect(subtitles.clips[0].startTime).toBe(3500);
+		expect(await splitTimelineClips(project, [voice.id], 5000)).toBe(true);
+		const [leftAudio, rightAudio] = a1.clips as AssetClip[];
+		const [leftCue, rightCue, last] = subtitles.clips as SpeechClip[];
+		expect([leftCue.endTime, rightCue.startTime, rightCue.endTime]).toEqual([5000, 5000, 6000]);
+		expect(leftCue.audioClipId).toBe(leftAudio.id);
+		expect(rightCue.audioClipId).toBe(rightAudio.id);
+		expect(last.audioClipId).toBe(rightAudio.id);
+		expect(leftCue.translations.fr.textPart(quote.id).text).toBe('la citation');
+		expect(leftCue.translations.en.textPart(quote.id).text).toBe('the quotation');
+		expect(rightCue.parts.some((part) => part.type === 'quran')).toBe(true);
+		expect(subtitles.rawTranscription?.segments.map(({ clipId }) => clipId)).toEqual([
+			leftCue.id,
+			rightCue.id
+		]);
+
+		expect(unbindTimelineSubtitles(project, rightCue.id)).toBe(true);
+		expect(leftCue.audioClipId).toBe(leftAudio.id);
+		expect(rightCue.audioClipId).toBeNull();
+		expect(last.audioClipId).toBeNull();
+		expect(bindTimelineSubtitles(project, [rightAudio.id, rightCue.id, last.id])).toBe(true);
+		const { history } = getProjectSession(project);
+		expect(history.undo()).toBe(true);
+		expect(rightCue.audioClipId).toBeNull();
+		expect(history.redo()).toBe(true);
+
+		const reopened = decodeProject(encodeProject(project));
+		expect(
+			reopened.content.timeline.getSubtitleTrack().clips.map(({ audioClipId }) => audioClipId)
+		).toEqual([leftAudio.id, rightAudio.id, rightAudio.id]);
+		const clipboard = copyTimelineClips(project, [rightAudio.id])!;
+		const copies = pasteTimelineClips(project, clipboard, 15_000)!;
+		expect(copies).toHaveLength(3);
+		expect(
+			subtitles.clips
+				.filter((clip) => copies.includes(clip.id))
+				.map(({ audioClipId }) => audioClipId)
+		).toEqual([copies[0], copies[0]]);
+	});
+});

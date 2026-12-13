@@ -196,18 +196,19 @@ export class SubtitleTrack extends SubtitleSplitTrack {
 	addPredefinedSubtitle(type: PredefinedSubtitleType, endTime: number): boolean {
 		return editDocument(this, 'add predefined subtitle', () => {
 			const startTime = this.getDuration().ms + 1;
-			if (!Number.isFinite(endTime) || endTime < startTime) return false;
-			this.clips.push(
-				new PredefinedSubtitleClip(
-					startTime,
-					endTime,
-					type,
-					'',
-					false,
-					null,
-					projectOf(this)?.content.projectTranslation
-				)
+			if (this.locked || !Number.isFinite(endTime) || endTime < startTime) return false;
+			const project = projectOf(this);
+			const clip = new PredefinedSubtitleClip(
+				startTime,
+				endTime,
+				type,
+				'',
+				false,
+				null,
+				project?.content.projectTranslation
 			);
+			project?.content.timeline.bindNewSubtitles([clip]);
+			this.clips.push(clip);
 
 			return true;
 		});

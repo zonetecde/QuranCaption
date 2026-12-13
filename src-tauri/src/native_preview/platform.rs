@@ -1,5 +1,5 @@
 use super::*;
-use rodio::{OutputStream, Sink, Source};
+use rodio::{OutputStream, OutputStreamHandle, Sink, Source};
 use std::io::{BufReader, Read};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::OnceLock;
@@ -186,12 +186,12 @@ pub fn publish(path: &std::path::Path, out: &str) -> Result<String, String> {
 
 struct Pcm(BufReader<ChildStdout>);
 impl Iterator for Pcm {
-    type Item = i16;
+    type Item = f32;
     /// Lit un échantillon stéréo entrelacé.
-    fn next(&mut self) -> Option<i16> {
-        let mut bytes = [0; 2];
+    fn next(&mut self) -> Option<f32> {
+        let mut bytes = [0; 4];
         self.0.read_exact(&mut bytes).ok()?;
-        Some(i16::from_le_bytes(bytes))
+        Some(f32::from_le_bytes(bytes))
     }
 }
 impl Source for Pcm {
@@ -199,7 +199,7 @@ impl Source for Pcm {
     fn current_frame_len(&self) -> Option<usize> {
         None
     }
-    /// Les deux canaux proviennent exclusivement du fond.
+    /// Le mixeur reçoit deux canaux pour chaque source.
     fn channels(&self) -> u16 {
         2
     }
@@ -213,18 +213,22 @@ impl Source for Pcm {
     }
 }
 
+#[derive(Default)]
+pub struct AudioMixer(Option<(OutputStream, OutputStreamHandle)>);
+
 pub struct Audio {
-    _pipe: Pipe,
     sink: Sink,
-    _stream: OutputStream,
+    _pipe: Pipe,
     offset: f64,
 }
 impl Audio {
-    /// Prépare le son en pause pour démarrer à la première paire d'images.
-    pub fn new(path: &str, offset: f64) -> Result<Self, String> {
-        let (stream, handle) =
-            OutputStream::try_default().map_err(|e| format!("audio output: {e}"))?;
-        let sink = Sink::try_new(&handle).map_err(err)?;
+    /// Prépare un clip sur la même sortie audio que les autres clips actifs.
+    pub fn new(mixer: &mut AudioMixer, path: &str, offset: f64) -> Result<Self, String> {
+        if mixer.0.is_none() {
+            mixer.0 = Some(OutputStream::try_default().map_err(|e| format!("audio output: {e}"))?);
+        }
+        let (_, handle) = mixer.0.as_ref().unwrap();
+        let sink = Sink::try_new(handle).map_err(err)?;
         sink.pause();
         let (pipe, input) = Pipe::reader(
             [
@@ -243,7 +247,7 @@ impl Audio {
                 "-ar",
                 "48000",
                 "-f",
-                "s16le",
+                "f32le",
                 "-af",
                 "apad",
                 "pipe:1",
@@ -254,9 +258,8 @@ impl Audio {
         sink.append(Pcm(BufReader::new(input)));
         log::info!("audio ready: 48000 Hz, stereo, offset={offset:.3}s");
         Ok(Self {
-            _pipe: pipe,
             sink,
-            _stream: stream,
+            _pipe: pipe,
             offset,
         })
     }
@@ -265,7 +268,7 @@ impl Audio {
         if self.sink.empty() {
             return Err("PCM".into());
         }
-        Ok(self.offset + self.sink.get_pos().as_secs_f64())
+        Ok(self.offset + self.sink.get_pos().as_secs_f64() * f64::from(self.sink.speed()))
     }
     /// Applique la vitesse de lecture et le volume du clip.
     pub fn settings(&self, speed: f32, volume: f32) -> Result<(), String> {
@@ -273,7 +276,7 @@ impl Audio {
         self.sink.set_volume(volume);
         Ok(())
     }
-    /// Pilote la seule horloge du lecteur.
+    /// Démarre ou suspend le clip dans la sortie commune.
     pub fn play(&self, active: bool) -> Result<(), String> {
         if active {
             self.sink.play()

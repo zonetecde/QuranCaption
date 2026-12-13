@@ -242,8 +242,8 @@ export class BatchMediaService {
 			throw new Error(this.batchMessage('errorLocalAudioVideo'));
 		}
 		const project = await ProjectService.load(item.projectId);
-		const audioTrack = project.content.timeline.getTrack(TrackType.Audio) as AssetTrack;
-		const videoTrack = project.content.timeline.getTrack(TrackType.Video) as AssetTrack;
+		const { timeline } = project.content;
+		const audioTrack = timeline.getMediaTrack(TrackType.Audio);
 		const existingAsset = item.media.assetId
 			? project.content.assets.find((asset) => asset.id === item.media.assetId)
 			: project.content.assets.find(
@@ -254,9 +254,17 @@ export class BatchMediaService {
 				);
 		if (
 			existingAsset &&
-			audioTrack.clips.some((clip) => Reflect.get(clip, 'assetId') === existingAsset.id) &&
+			timeline.tracks.some(
+				(track) =>
+					track.type === TrackType.Audio &&
+					track.clips.some((clip) => Reflect.get(clip, 'assetId') === existingAsset.id)
+			) &&
 			(mode === 'audio_only' ||
-				videoTrack.clips.some((clip) => Reflect.get(clip, 'assetId') === existingAsset.id))
+				timeline.tracks.some(
+					(track) =>
+						track.type === TrackType.Video &&
+						track.clips.some((clip) => Reflect.get(clip, 'assetId') === existingAsset.id)
+				))
 		) {
 			return { resolvedAssetPath: existingAsset.filePath, assetId: existingAsset.id };
 		}

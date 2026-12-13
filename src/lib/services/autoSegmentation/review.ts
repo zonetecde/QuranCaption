@@ -10,7 +10,8 @@ import {
 import { validQuranAlignment } from '$lib/core/quran';
 import { projectTask } from '../providers/projectTask';
 import type { Project } from '$lib/classes/Project';
-import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/Clip.svelte';
+import { TrackType } from '$lib/classes/enums';
+import { AssetClip, PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/Clip.svelte';
 import type { RealignWindow, SegmentationSegment, SegmentationWordTimestamp } from './types';
 import { enrichSegmentationResponseWithWordTimestamps } from './enrichment';
 import { buildSubtitleAlignmentMetadata, refreshSegmentationContextFromTrack } from './context';
@@ -275,8 +276,10 @@ export async function computeWbwTimestampsForClipsSliced(
 
 	const project = projectOf(clips[0]);
 	if (!project || project.kind !== 'recitation') return { enriched: 0, total: clips.length };
-	const track = new Set(project.content.timeline.getRecitationTrack().clips);
-	if (clips.some((clip) => !track.has(clip))) return { enriched: 0, total: clips.length };
+	const { timeline } = project.content;
+	const track = timeline.getRecitationTrack();
+	if (track.locked || clips.some((clip) => !track.clips.includes(clip)))
+		return { enriched: 0, total: clips.length };
 	const isCurrent = projectTask(project);
 	const window = opts.window && opts.window.endMs > opts.window.startMs ? opts.window : undefined;
 	const baseS = window ? timelineMsToSeconds(window.startMs) : 0;
@@ -330,16 +333,55 @@ export async function computeWbwTimestampsForClipsSliced(
 			}))
 		: segments;
 
-	const response = await enrichSegmentationResponseWithWordTimestamps(
-		{ segments: requestSegments },
-		window,
-		0,
-		project.content.segmentationContext.riwayah ?? undefined,
-		project,
-		isCurrent
+	const groups = new Map<number | null, number[]>();
+	for (const [index, clip] of clips.entries()) {
+		const id = clip.audioClipId ?? null;
+		const indices = groups.get(id) ?? [];
+		indices.push(index);
+		groups.set(id, indices);
+	}
+	const enrichedSegments: (SegmentationSegment | undefined)[] = new Array(clips.length);
+	await Promise.all(
+		[...groups].map(async ([id, indices]) => {
+			let source:
+				| Project
+				| {
+						audioPath: string;
+						audioClips: { path: string; startMs: number; endMs: number; sourceStartMs: number }[];
+				  } = project;
+			if (id != null) {
+				const audioTrack = timeline.tracks.find(
+					(item) => item.type === TrackType.Audio && item.clips.some((clip) => clip.id === id)
+				);
+				const clip = audioTrack?.clips.find((item) => item.id === id);
+				if (!(clip instanceof AssetClip)) return;
+				const path = project.content.getAssetById(clip.assetId)?.filePath;
+				if (!path) return;
+				source = {
+					audioPath: path,
+					audioClips: [
+						{
+							path,
+							startMs: clip.startTime,
+							endMs: clip.endTime,
+							sourceStartMs: clip.sourceStartTime
+						}
+					]
+				};
+			}
+			const response = await enrichSegmentationResponseWithWordTimestamps(
+				{ segments: indices.map((index) => requestSegments[index]) },
+				window,
+				0,
+				project.content.segmentationContext.riwayah ?? undefined,
+				source,
+				isCurrent
+			);
+			for (const [index, target] of indices.entries())
+				enrichedSegments[target] = response.segments?.[index];
+		})
 	);
 	if (!isCurrent()) return { enriched: 0, total: clips.length };
-	const enrichedSegments = response.segments ?? [];
 
 	let enriched = 0;
 	getProjectSession(project).history.track('compute wbw timestamps', () => {

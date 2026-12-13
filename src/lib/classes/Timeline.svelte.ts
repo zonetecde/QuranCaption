@@ -1,5 +1,8 @@
+import { bindAnalyzedSubtitles } from '$lib/editor/subtitleBindings';
+import type { Clip } from './Clip.svelte';
+import type { CustomTextTrack } from './tracks/CustomTextTrack.svelte';
 import type { SpeechTrack } from './tracks/SpeechTrack.svelte';
-import { renderTrack, subtitleTrack, selectTrack, validateTracks } from '$lib/core/tracks';
+import { subtitleTrack, selectTrack, validateTracks } from '$lib/core/tracks';
 import type { Asset } from './Asset.svelte';
 import { AssetClip } from './Clip.svelte';
 import { Duration } from './Duration';
@@ -9,6 +12,16 @@ import { Track, type AssetTrack, SubtitleTrack } from './Track.svelte.js';
 
 export class Timeline extends SerializableBase {
 	tracks: Track[] = $state([]);
+	analysisTrackId = $state<number | null>(null);
+	videoTrackId = $state<number | null>(null);
+	translations = $state<
+		Record<
+			string,
+			{ hidden?: boolean; locked?: boolean; height?: number; name?: string; collapsed?: boolean }
+		>
+	>({});
+	translationOrder = $state<string[]>([]);
+	markers = $state<{ time: number; name: string }[]>([]);
 
 	constructor(tracks: Track[] = []) {
 		super();
@@ -42,18 +55,44 @@ export class Timeline extends SerializableBase {
 		);
 	}
 
-	removeAssetFromTracks(asset: Asset) {
-		this.tracks.forEach((track) => {
-			if (track.type === TrackType.Audio || track.type === TrackType.Video) {
-				for (let i = track.clips.length - 1; i >= 0; i--) {
-					const clip = track.clips[i];
-
-					if (clip && (clip as AssetClip).assetId === asset.id) {
-						track.removeClip(clip.id);
-					}
-				}
+	/**
+	 * Retire les occurrences du média et leurs sous-titres sans déplacer les autres clips.
+	 * @param {Asset} asset Média retiré du projet.
+	 * @returns {boolean} Suppression autorisée sur toutes les pistes concernées.
+	 */
+	removeAssetFromTracks(asset: Asset): boolean {
+		const removed = new Set<number>();
+		const groupIds = new Set<number>();
+		for (const track of this.tracks) {
+			for (const clip of track.clips) {
+				if (!(clip instanceof AssetClip) || clip.assetId !== asset.id) continue;
+				removed.add(clip.id);
+				if (clip.linkId != null) groupIds.add(clip.linkId);
 			}
-		});
+		}
+		const survivors = new Map<number, { track: Track; clip: Clip }[]>();
+		for (const track of this.tracks) {
+			for (const clip of track.clips) {
+				if (removed.has(clip.id)) continue;
+				if (clip.audioClipId != null && removed.has(clip.audioClipId)) removed.add(clip.id);
+				if (clip.linkId == null || !groupIds.has(clip.linkId)) continue;
+				const group = survivors.get(clip.linkId) ?? [];
+				group.push({ track, clip });
+				survivors.set(clip.linkId, group);
+			}
+		}
+		const clear = [...survivors.values()].filter((group) => group.length === 1).flat();
+		if (
+			clear.some(({ track }) => track.locked) ||
+			this.tracks.some((track) => track.locked && track.clips.some((clip) => removed.has(clip.id)))
+		)
+			return false;
+		for (const { clip } of clear) clip.linkId = null;
+		for (const track of this.tracks) {
+			const clips = track.clips.filter((clip) => !removed.has(clip.id));
+			if (clips.length !== track.clips.length) track.clips = clips;
+		}
+		return true;
 	}
 
 	/** @returns {SubtitleTrack | SpeechTrack} Piste source des deux éditeurs. */
@@ -78,15 +117,50 @@ export class Timeline extends SerializableBase {
 	}
 
 	/**
-	 * Lit les médias utilisés par le rendu, ou une source désignée pour l'analyse.
+	 * Résout la piste des outils qui travaillent sur une seule source.
 	 * @param {TrackType.Audio | TrackType.Video} type Type de média.
-	 * @param {number} [id] Identifiant de la source choisie.
-	 * @returns {AssetTrack} Piste à lire.
+	 * @param {number} [id] Identifiant de la source choisie pour cette opération.
+	 * @returns {AssetTrack} Piste explicitement choisie ou première piste utile depuis le séparateur.
 	 */
 	getMediaTrack(type: TrackType.Audio | TrackType.Video, id?: number): AssetTrack {
-		return (
-			id === undefined ? renderTrack(this.tracks, type) : this.getTrack(type, id)
-		) as AssetTrack;
+		if (id !== undefined) return this.getTrack(type, id) as AssetTrack;
+		const tracks = this.tracks.filter((track) => track.type === type);
+		if (type === TrackType.Video) tracks.reverse();
+		const selected = type === TrackType.Audio ? this.analysisTrackId : this.videoTrackId;
+		return (tracks.find((track) => track.id === selected) ??
+			tracks.find((track) => track.clips.length) ??
+			this.getTrack(type, tracks[0]?.id)) as AssetTrack;
+	}
+
+	/**
+	 * Reprend le meilleur chevauchement audio au moment de la saisie manuelle.
+	 * @param {readonly Clip[]} clips Segments nouvellement saisis.
+	 * @returns {void}
+	 */
+	bindNewSubtitles(clips: readonly Clip[]): void {
+		const audio = this.tracks.filter(
+			(track) =>
+				track.type === TrackType.Audio &&
+				(this.analysisTrackId == null || track.id === this.analysisTrackId)
+		);
+		bindAnalyzedSubtitles(
+			clips,
+			audio.flatMap((track) =>
+				track.clips.filter((clip): clip is AssetClip => clip instanceof AssetClip)
+			)
+		);
+	}
+
+	/**
+	 * Sélectionne une piste d'éléments visuels, en écartant les sous-titres libres.
+	 * @param {boolean} [requireUnique=false] Refuse d'écrire un préréglage si plusieurs cibles existent.
+	 * @returns {CustomTextTrack | undefined} Piste réservée aux éléments du préréglage vidéo.
+	 */
+	getCustomClipTrack(requireUnique = false): CustomTextTrack | undefined {
+		const tracks = this.tracks.filter(
+			(track) => track.type === TrackType.CustomClip && !track.freeSubtitle
+		) as CustomTextTrack[];
+		return requireUnique && tracks.length ? selectTrack(tracks, TrackType.CustomClip) : tracks[0];
 	}
 
 	/**

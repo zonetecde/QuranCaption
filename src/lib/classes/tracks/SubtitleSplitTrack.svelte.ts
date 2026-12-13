@@ -43,6 +43,7 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 		const checkpoint = projectTask(project, false, gesture);
 		/** @returns {boolean} La piste appartient toujours à la session capturée. */
 		const isCurrent = () =>
+			!this.locked &&
 			checkpoint() &&
 			this.clips === clips &&
 			Object.is(project.content.timeline.getRecitationTrack(), this);
@@ -110,8 +111,7 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 				surah,
 				verse,
 				firstWordIndex,
-				lastWordIndex,
-				associatedImageSource: subtitle instanceof ClipWithTranslation ? subtitle : undefined
+				lastWordIndex
 			},
 			edit.resolveProperties
 		);
@@ -121,6 +121,9 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 				if (subtitle.visualMergeGroupId) this.clearVisualGroup(subtitle.visualMergeGroupId);
 				SubtitleContentFactory.applyContent(subtitle, next);
 			} else {
+				next.id = subtitle.id;
+				next.audioClipId = subtitle.audioClipId;
+				if (subtitle instanceof SilenceClip) project.content.timeline.bindNewSubtitles([next]);
 				this.clips[index] = next;
 			}
 			const result = subtitle instanceof SubtitleClip ? subtitle : next;
@@ -195,6 +198,7 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 		return apply(() => {
 			const originalEndTime = clip.endTime;
 			const newClip = SubtitleSplitService.cloneRightClip(clip, splitTime, originalEndTime);
+			newClip.audioClipId = clip.audioClipId;
 			if (clip instanceof ClipWithTranslation && newClip instanceof ClipWithTranslation) {
 				SubtitleSplitService.inheritTranslations(clip.translations, [newClip, clip]);
 			}
@@ -235,7 +239,10 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 			{ startTime, endTime, surah, verse, firstWordIndex, lastWordIndex },
 			edit.resolveProperties
 		);
-		return edit.apply(() => this.clips.push(clip));
+		return edit.apply(() => {
+			project.content.timeline.bindNewSubtitles([clip]);
+			this.clips.push(clip);
+		});
 	}
 
 	/**

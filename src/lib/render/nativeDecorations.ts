@@ -133,17 +133,9 @@ export function nativeDecorations(
 	const visible = (id: StyleName) =>
 		global.getEffectiveVisibilityOpacity(id, undefined, time, fade);
 	const rows: Decoration[] = [];
-	const linked = clip?.getAssociatedImagePath();
-	if (linked && clip)
-		rows.push({
-			id: 'linked-image',
-			z: -1,
-			runs: [],
-			ranges: [[clip.startTime, clip.endTime]],
-			styles: { bitmap: linked, under: true, 'box-width': 100, 'box-height': 100 }
-		});
+	const timedOverlaysHidden = project.content.timeline.getCustomClipTrack()?.hidden;
 	const banner = value('ayah-container-image');
-	if (banner) {
+	if (banner && (!timedOverlaysHidden || value('always-show'))) {
 		const ranges = value('always-show')
 			? undefined
 			: getTimedOverlayRanges(
@@ -222,7 +214,7 @@ export function nativeDecorations(
 					value(`${id}-time-appearance`),
 					value(`${id}-time-disappearance`)
 				).map((r) => [r.startTime, r.endTime]);
-		if (ranges?.length === 0) continue;
+		if (ranges?.length === 0 || (timedOverlaysHidden && ranges)) continue;
 		const styles = composite(global.findStyle(`${kind}-latin-text-style`), time, fade);
 		const format = String(value(`${id}-format`));
 		const text =

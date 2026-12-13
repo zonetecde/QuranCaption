@@ -5,6 +5,8 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import Translation from '$lib/components/projectEditor/tabs/translationsEditor/workspace/translation/Translation.svelte';
 import { PredefinedSubtitleClip } from '$lib/classes/Clip.svelte';
 import { Edition } from '$lib/classes/Edition';
+import { Timeline } from '$lib/classes/Timeline.svelte';
+import { SubtitleTrack } from '$lib/classes/Track.svelte';
 import { ProjectEditorState } from '$lib/classes/ProjectEditorState.svelte';
 import { PredefinedSubtitleTranslation } from '$lib/classes/Translation.svelte';
 import { globalState } from '$lib/runes/main.svelte';
@@ -78,7 +80,10 @@ describe('translation editor card', () => {
 	test('renders a predefined subtitle while WBW mapping mode is active', () => {
 		const projectEditorState = new ProjectEditorState();
 		projectEditorState.translationsEditor.isTranslationWbwMappingMode = true;
-		globalState.currentProject = { projectEditorState } as never;
+		globalState.currentProject = {
+			projectEditorState,
+			content: { timeline: new Timeline([new SubtitleTrack()]) }
+		} as never;
 
 		const edition = new Edition('', 'english', 'Author', 'English', 'ltr', '', '', '', '');
 		const subtitle = new PredefinedSubtitleClip(0, 1_000, 'Sadaqa', '', false, null, null);

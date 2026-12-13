@@ -308,6 +308,7 @@ export function applyAiTranslationReviewIssues(
 	return editTranslations(
 		project,
 		'Mark AI translation issues for review',
+		issues.map(({ candidate }) => candidate.edition.name),
 		issues.map((issue) => issue.candidate.subtitle),
 		() => {
 			const changed = new Set<Edition>();

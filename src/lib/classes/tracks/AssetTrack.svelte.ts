@@ -6,6 +6,46 @@ import { Track } from './Track.svelte.js';
 
 export const DEFAULT_IMAGE_CLIP_DURATION_MS = 10_000;
 
+type TimelineMediaStream = {
+	type: 'video' | 'audio';
+	startMs: number;
+	durationMs: number;
+	sourceStartMs?: number;
+};
+
+/**
+ * Lit les flux disponibles dans l'ordre de la sonde, avec une durée propre à chacun.
+ * @param {Asset} asset Média choisi au chutier.
+ * @returns {TimelineMediaStream[]} Flux à poser sur la timeline.
+ */
+export function timelineStreams(asset: Asset): TimelineMediaStream[] {
+	const metadata = asset.metadata.timelineStreams;
+	if (Array.isArray(metadata)) {
+		return (metadata as TimelineMediaStream[]).filter(
+			(stream) =>
+				stream &&
+				(stream.type === 'audio' || stream.type === 'video') &&
+				Number.isFinite(stream.startMs) &&
+				stream.startMs >= 0 &&
+				Number.isFinite(stream.durationMs) &&
+				stream.durationMs > 0 &&
+				(stream.sourceStartMs == null ||
+					(Number.isFinite(stream.sourceStartMs) && stream.sourceStartMs >= 0))
+		);
+	}
+	if (asset.type === AssetType.Image)
+		return [{ type: 'video', startMs: 0, durationMs: DEFAULT_IMAGE_CLIP_DURATION_MS }];
+	if (asset.duration.ms > 0 && (asset.type === AssetType.Audio || asset.type === AssetType.Video))
+		return [
+			{
+				type: asset.type === AssetType.Video ? 'video' : 'audio',
+				startMs: 0,
+				durationMs: asset.duration.ms
+			}
+		];
+	return [];
+}
+
 export class AssetTrack extends Track {
 	volumePercent: number = $state(100);
 

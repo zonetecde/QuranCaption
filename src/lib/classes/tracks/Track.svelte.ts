@@ -23,6 +23,12 @@ export class Track extends SerializableBase {
 	id = Utilities.randomId();
 	type: TrackType = $state(TrackType.Unknown);
 	clips: Clip[] = $state([]);
+	name = $state('');
+	height = $state(0);
+	locked = $state(false);
+	hidden = $state(false);
+	collapsed = $state(false);
+	freeSubtitle = $state(false);
 
 	/**
 	 * Initialise une piste vide du type demandé.

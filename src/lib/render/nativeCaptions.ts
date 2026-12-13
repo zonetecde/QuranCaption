@@ -242,9 +242,7 @@ function values(
 			if (item.valueType === 'composite' || k.startsWith('reactive-')) continue;
 			if (
 				target === 'global' &&
-				!/^(overlay-|background-overlay-|fade-duration|anti-collision|spacing|video-frame-|media-)/.test(
-					k
-				)
+				!/^(overlay-|background-overlay-|fade-duration|anti-collision|spacing|video-frame-)/.test(k)
 			)
 				continue;
 			result[k] =
@@ -280,7 +278,10 @@ function layers(
 		const s = values(source, id, ref?.id ?? bg?.id, time);
 
 		const row: Layer = { id, styles: s, z: source.z(id), runs: [], subtitle: true };
-		if (s['background-enable'] || s['border-enable']) {
+		if (
+			(s['background-enable'] || s['border-enable']) &&
+			(s['always-show'] || !source.project.content.timeline.getCustomClipTrack()?.hidden)
+		) {
 			// StyleCssGenerator ne produit de règle que pour le sélecteur hexadécimal.
 			// Un fond déclaré via CSS est appliqué ensuite, avec son propre canal alpha.
 			if (!String(s['background-color']).startsWith('#')) s['background-color'] = 'transparent';
@@ -321,10 +322,10 @@ function layers(
 		if (row.runs.length || row.background) rows.push(row);
 	}
 	const { schedule } = source;
-	const only = schedule.length === 1 ? schedule[0].clip : undefined;
-	const media =
-		schedule.findLast(({ start, end }) => time >= start && time < end)?.clip ??
-		(only && (only.endTime === 0 || only.loopUntilAudioEnd) ? only : undefined);
+
+	const media = schedule.findLast(
+		({ clip, start, end }) => time >= start && (time < end || clip.loopUntilAudioEnd || end === 0)
+	)?.clip;
 	const styles = values(source, 'global', media?.id, time);
 	rows.push({ id: 'global', z: -1, runs: [], styles });
 	if (
@@ -385,10 +386,10 @@ export function nativeCaptions(
 				? [1920, Math.round(1920 / ratio)]
 				: [Math.round(1080 * ratio), 1080];
 	const targets = [
-		'arabic',
+		...(subtitles.hidden ? [] : ['arabic']),
 		...projectTranslation.addedTranslationEditions
 			.map((e) => e.name)
-			.filter((id) => video.doesTargetStyleExist(id))
+			.filter((id) => !timeline.translations[id]?.hidden && video.doesTargetStyleExist(id))
 	];
 	const subs = (subtitles.clips as import('$lib/classes/Clip.svelte').Clip[])
 		.filter(
@@ -397,7 +398,7 @@ export function nativeCaptions(
 		)
 		.sort((a, b) => a.startTime - b.startTime);
 	const custom = timeline.tracks
-		.filter((t) => t.type === TrackType.CustomClip)
+		.filter((t) => t.type === TrackType.CustomClip && !t.hidden)
 		.flatMap((t) => t.clips.filter((c): c is CustomClip => c instanceof CustomClip));
 	const fade = Number(global.findStyle('fade-duration')?.value ?? 0);
 	const order = getOverlayLayerOrder(project.content);

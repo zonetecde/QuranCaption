@@ -151,6 +151,7 @@ pub(crate) fn check_bundle(view: &tauri::Webview) {
 fn translate_shaders_to_metal() {
     for (source, expected) in [
         (include_str!("scene.wgsl"), &["vs", "fs", "blur_single"][..]),
+        (include_str!("media.wgsl"), &["vs", "fs"][..]),
         (include_str!("text.wgsl"), &["vertex", "fragment"][..]),
     ] {
         let shader = naga::front::wgsl::parse_str(source).unwrap();

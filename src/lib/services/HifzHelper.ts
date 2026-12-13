@@ -871,7 +871,6 @@ function clonePredefinedClipForHifz(
 	);
 	clonedClip.translations = cloneHifzTranslations(clip.translations);
 	clonedClip.arabicInlineStyleRuns = JSON.parse(JSON.stringify(clip.arabicInlineStyleRuns ?? []));
-	clonedClip.associatedImagePath = clip.associatedImagePath;
 	clonedClip.needsLongReview = clip.needsLongReview;
 	clonedClip.needsReview = clip.needsReview;
 	clonedClip.needsCoverageReview = clip.needsCoverageReview;

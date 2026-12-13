@@ -3,7 +3,7 @@ use crate::commands::android_media::{AndroidAudioPlayer, ANDROID_APP_HANDLE};
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::os::unix::fs::OpenOptionsExt;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use tauri_plugin_android_media::AndroidMediaExt;
 
 struct Native {
@@ -189,11 +189,37 @@ pub fn publish(path: &std::path::Path, out: &str) -> Result<String, String> {
         .map_err(err)
 }
 
+static OPEN_STREAMS: AtomicUsize = AtomicUsize::new(0);
+const MAX_STREAMS: usize = 24;
+
+struct StreamSlot;
+impl StreamSlot {
+    /// Réserve une session FIFO pour que les flux simultanés disposent tous d'un exécuteur.
+    fn reserve() -> Result<Self, String> {
+        OPEN_STREAMS
+            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |open| {
+                (open < MAX_STREAMS).then_some(open + 1)
+            })
+            .map_err(|_| {
+                log::error!("FFmpegKit FIFO: {MAX_STREAMS} simultaneous sessions");
+                "MULTITRACK_RESOURCE_LIMIT".to_owned()
+            })?;
+        Ok(Self)
+    }
+}
+impl Drop for StreamSlot {
+    /// Rend la place disponible après fermeture du flux.
+    fn drop(&mut self) {
+        OPEN_STREAMS.fetch_sub(1, Ordering::Release);
+    }
+}
+
 pub struct Pipe {
     path: String,
     session: i64,
     stop: Arc<AtomicBool>,
     finished: bool,
+    _slot: StreamSlot,
 }
 pub struct Fifo {
     file: File,
@@ -203,25 +229,27 @@ pub struct Fifo {
 impl Pipe {
     /// Raccorde FFmpegKit à un FIFO natif non bloquant pour permettre l'annulation en pause.
     fn open(mut args: Vec<String>, write: bool) -> Result<(Self, Fifo), String> {
+        let slot = StreamSlot::reserve()?;
         let path = plugin().preview_pipe().map_err(err)?;
         for arg in &mut args {
             if arg == "pipe:0" || arg == "pipe:1" {
                 *arg = path.clone()
             }
         }
+        let mut pipe = Self {
+            path,
+            session: -1,
+            stop: Arc::default(),
+            finished: false,
+            _slot: slot,
+        };
         // FFmpegKit partage le drapeau -y des FIFO. Réserve exclusivement le MP4 privé avant ouverture.
         if write {
             File::create_new(args.last().ok_or("MP4")?).map_err(err)?;
             args.retain(|a| a != "-n");
         }
         args.insert(0, "-y".into());
-        let mut pipe = Self {
-            path,
-            session: -1,
-            stop: Arc::default(),
-            finished: false,
-        };
-        pipe.session = plugin().start_ffmpeg(args).map_err(err)?;
+        pipe.session = plugin().start_ffmpeg(args, true).map_err(err)?;
         let mut options = OpenOptions::new();
         options
             .read(!write)
@@ -345,17 +373,36 @@ impl Write for Fifo {
     }
 }
 
+#[derive(Default)]
+pub struct AudioMixer;
+
 pub struct Audio(AndroidAudioPlayer);
 impl Audio {
-    /// Charge seulement le son de la vidéo de fond avec le lecteur Media3 existant.
-    pub fn new(path: &str, offset: f64) -> Result<Self, String> {
+    /// Charge le son du clip dans une session dédiée du mixeur Android.
+    pub fn new(_: &mut AudioMixer, path: &str, offset: f64) -> Result<Self, String> {
         let player = AndroidAudioPlayer::new()?;
-        player.load(path, (offset * 1000.) as i64, 1., 1.)?;
-        Ok(Self(player))
+        let sound = Self(player);
+        sound
+            .0
+            .load(path, (offset * 1000.).round() as i64, 1., 1.)?;
+        Ok(sound)
     }
     /// Interroge la position du lecteur Android en secondes.
     pub fn time(&self) -> Result<f64, String> {
-        Ok(self.0.state()?[0] as f64 / 1000.)
+        let [position, _, ended] = self.0.state()?;
+        if ended != 0 {
+            return Err("Media3 end of audio".into());
+        }
+        Ok(position as f64 / 1000.)
+    }
+    /// Recale une source secondaire quand son horloge diffère durablement du montage.
+    pub fn correct_position(&self, offset: f64) -> Result<(), String> {
+        let [position, playing, ended] = self.0.state()?;
+        let expected = (offset * 1000.).round() as i64;
+        if playing != 0 && ended == 0 && (expected - position).abs() > 75 {
+            self.0.seek(expected)?;
+        }
+        Ok(())
     }
     /// Applique la vitesse de lecture et le volume du clip.
     pub fn settings(&self, speed: f32, volume: f32) -> Result<(), String> {
@@ -365,7 +412,7 @@ impl Audio {
     /// Bascule la lecture du lecteur existant.
     pub fn play(&self, active: bool) -> Result<(), String> {
         if active {
-            self.0.play(self.0.state()?[0])
+            self.0.play()
         } else {
             self.0.pause()
         }

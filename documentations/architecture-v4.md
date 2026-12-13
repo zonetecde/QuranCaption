@@ -1,14 +1,15 @@
 # Architecture TypeScript de Quran Caption V4
 
-[Suivi et preuves](v4-suivi.md) · [Historique](history.md) · [Fournisseurs](providers.md) · [Styles](style-json.md) · [Rendu](rendering.md) · [Export](video-export.md)
+[Suivi et preuves](v4-suivi.md) · [Historique](history.md) · [Fournisseurs](providers.md) ·
+[Styles](style-json.md) · [Rendu](rendering.md) · [Export](video-export.md)
 
 ## Modèle en mémoire
 
-Le montage, l'état des commandes et l'interface ont trois propriétaires distincts.
-Dans l'éditeur, `getProjectSession(project)` associe chaque instance à une session via une
-`WeakMap`. Le document de cette session partage `detail` et `content` avec le projet réactif.
-Il n'existe donc qu'une version mutable des clips. Deux instances portant le même identifiant
-ont chacune leur historique. Les tests Node emploient directement des objets TypeScript.
+Le montage, l'état des commandes et l'interface ont trois propriétaires distincts. Dans l'éditeur,
+`getProjectSession(project)` associe chaque instance à une session via une `WeakMap`. Le document de
+cette session partage `detail` et `content` avec le projet réactif. Il n'existe donc qu'une version
+mutable des clips. Deux instances portant le même identifiant ont chacune leur historique. Les tests
+Node emploient directement des objets TypeScript.
 
 ```mermaid
 classDiagram
@@ -85,18 +86,18 @@ classDiagram
     Project ..> ProjectFile : encodeProject
 ```
 
-Le fichier JSON `ProjectFile` porte une nature `kind` qui vaut `recitation` ou `speech`.
-La catégorie éditable `detail.projectType` reste indépendante. L'adaptateur
-`editor/projectFile.ts` traduit les discriminants `quran-verse` et `speech-segment` en clips
-réactifs sur la piste correspondante. Un segment de discours peut contenir plusieurs extraits
-coraniques. Les noms des constructeurs et les clés du registre restent internes.
-L'[inventaire des discours](minbar-v4.md) décrit les ancres et les parcours des deux éditeurs.
+Le fichier JSON `ProjectFile` porte une nature `kind` qui vaut `recitation` ou `speech`. La
+catégorie éditable `detail.projectType` reste indépendante. L'adaptateur `editor/projectFile.ts`
+traduit les discriminants `quran-verse` et `speech-segment` en clips réactifs sur la piste
+correspondante. Un segment de discours peut contenir plusieurs extraits coraniques. Les noms des
+constructeurs et les clés du registre restent internes. L'[inventaire des discours](minbar-v4.md)
+décrit les ancres et les parcours des deux éditeurs.
 
-Les préférences de réouverture sont sérialisées à part. La sélection, le focus de saisie,
-les renvois vers des clips, les gestes et l'état de lecture ne forment pas le montage.
-Les commandes de plage d'export observent le sous-objet `export`. L'historique conserve aussi
-certains effets explicites, par exemple le choix d'un préréglage. Un changement de zoom ou
-d'onglet n'ajoute pas d'entrée.
+Les préférences de réouverture sont sérialisées à part. La sélection, le focus de saisie, les
+renvois vers des clips, les gestes et l'état de lecture ne forment pas le montage. Les commandes de
+plage d'export observent le sous-objet `export`. L'historique conserve aussi certains effets
+explicites, par exemple le choix d'un préréglage. Un changement de zoom ou d'onglet n'ajoute pas
+d'entrée.
 
 ## Traductions et lectures
 
@@ -120,35 +121,34 @@ classDiagram
 ```
 
 `TranslationProgress` regroupe le statut, le motif de relecture et le calcul des filtres.
-`Translation` représente un texte simple. La récitation spécialise ce texte pour un
-verset ou une formule prédéfinie. `SpeechTranslation` utilise directement la progression.
-Pour chaque langue, `parts[id]` contient le texte libre ou cité, ou une sélection
-coranique facultative avec remplacement manuel. Les styles et les associations mot à
-mot sont locaux à cette entrée. Le type de chaque entrée doit correspondre à la source.
-L'ordre de `SpeechClip.parts` détermine l'affichage, y compris si un même verset apparaît
-deux fois. `QuranSelection` exprime des unités de l'édition traduite, distinctes des mots
-arabes. La récitation conserve ses champs de sélection à plat dans le fichier.
+`Translation` représente un texte simple. La récitation spécialise ce texte pour un verset ou une
+formule prédéfinie. `SpeechTranslation` utilise directement la progression. Pour chaque langue,
+`parts[id]` contient le texte libre ou cité, ou une sélection coranique facultative avec
+remplacement manuel. Les styles et les associations mot à mot sont locaux à cette entrée. Le type de
+chaque entrée doit correspondre à la source. L'ordre de `SpeechClip.parts` détermine l'affichage, y
+compris si un même verset apparaît deux fois. `QuranSelection` exprime des unités de l'édition
+traduite, distinctes des mots arabes. La récitation conserve ses champs de sélection à plat dans le
+fichier.
 
-Le catalogue public des éditions est partagé. Les langues activées, les textes enregistrés
-et le cache de chapitres par fournisseur appartiennent au projet. Une coupe ou une
-segmentation prépare ses traductions dans un brouillon qui relit d'abord les versets
-enregistrés, y compris les imports hors ligne. Seules les données de la révision confirmée
-sont intégrées dans la transaction. L'avancement des étapes IA de discours appartient
-à la piste. La vue conserve les interactions et les options de saisie.
+Le catalogue public des éditions est partagé. Les langues activées, les textes enregistrés et le
+cache de chapitres par fournisseur appartiennent au projet. Une coupe ou une segmentation prépare
+ses traductions dans un brouillon qui relit d'abord les versets enregistrés, y compris les imports
+hors ligne. Seules les données de la révision confirmée sont intégrées dans la transaction.
+L'avancement des étapes IA de discours appartient à la piste. La vue conserve les interactions et
+les options de saisie.
 
-**Rupture du format expérimental.** Le codec V4 exige `type: 'speech'` et une table
-`parts` par langue. Il refuse les anciens dictionnaires parallèles `partTexts`,
-`quranSegments`, `partStyles` et `partWbwRanges`. Les projets expérimentaux à marqueurs
-restent exclus. Aucune conversion automatique n'est exécutée.
+**Rupture du format expérimental.** Le codec V4 exige `type: 'speech'` et une table `parts` par
+langue. Il refuse les anciens dictionnaires parallèles `partTexts`, `quranSegments`, `partStyles` et
+`partWbwRanges`. Les projets expérimentaux à marqueurs restent exclus. Aucune conversion automatique
+n'est exécutée.
 
-`core/quran.ts` consulte localement le nombre de mots de chacun des 6 236 versets,
-indexé par sourate et verset. Le test du corpus compare cet index aux fichiers livrés.
-Le projet conserve les coordonnées Hafs. Les références natives non Hafs passent par
-les tables locales de la lecture avant validation canonique. Les lectures d'affichage
-sont Hafs, Warsh, Qaloon, Shouba, Doori, Soosi, Bazzi et Qumbul. L'aligneur accepte les
-quatre premières. Les références externes et les portions de discours comptent les mots
-à partir de 1. Les indices d'un `SubtitleClip` commencent à 0. Les deux bornes sont
-inclusives. `wordIndexInVerse` vérifie aussi la sourate et le verset du mot à la coupe.
+`core/quran.ts` consulte localement le nombre de mots de chacun des 6 236 versets, indexé par
+sourate et verset. Le test du corpus compare cet index aux fichiers livrés. Le projet conserve les
+coordonnées Hafs. Les références natives non Hafs passent par les tables locales de la lecture avant
+validation canonique. Les lectures d'affichage sont Hafs, Warsh, Qaloon, Shouba, Doori, Soosi, Bazzi
+et Qumbul. L'aligneur accepte les quatre premières. Les références externes et les portions de
+discours comptent les mots à partir de 1. Les indices d'un `SubtitleClip` commencent à 0. Les deux
+bornes sont inclusives. `wordIndexInVerse` vérifie aussi la sourate et le verset du mot à la coupe.
 La validation renforcée peut refuser un fichier expérimental contenant un passage inexistant.
 
 ## Dépendances
@@ -187,52 +187,50 @@ flowchart TD
     T --> N[Rust, wgpu et FFmpeg]
 ```
 
-Le projet est fourni aux services. Une méthode de piste ou de clip retrouve sa session
-par l'objet observé par `History`, indépendamment de son identifiant ou de la vue active.
-`editDocument` ouvre une commande dans cet historique. Un objet provisoire peut être
-préparé sans session. Une instance déjà liée à un autre historique doit être copiée.
-Les commandes reçoivent le temps de coupe, la piste et les options de l'appelant.
+Le projet est fourni aux services. Une méthode de piste ou de clip retrouve sa session par l'objet
+observé par `History`, indépendamment de son identifiant ou de la vue active. `editDocument` ouvre
+une commande dans cet historique. Un objet provisoire peut être préparé sans session. Une instance
+déjà liée à un autre historique doit être copiée. Les commandes reçoivent le temps de coupe, la
+piste et les options de l'appelant.
 
 `switchEditor` détache l'observateur et annule le signal de l'ouverture précédente.
 `projectTask(project)` capture la révision du projet et le signal de sa vue éventuelle.
-`projectTask(project, true)` suit uniquement le document, y compris en cas de navigation.
-Le projet visible reçoit les notifications de changement par `projectChanged`. Les
-modales, la sélection, la restauration du zoom WBW et le rafraîchissement de l'aperçu
-sont gérés par l'interface. Les fournisseurs de texte publient une révision du corpus
-que l'aperçu observe lorsqu'il est monté.
+`projectTask(project, true)` suit uniquement le document, y compris en cas de navigation. Le projet
+visible reçoit les notifications de changement par `projectChanged`. Les modales, la sélection, la
+restauration du zoom WBW et le rafraîchissement de l'aperçu sont gérés par l'interface. Les
+fournisseurs de texte publient une révision du corpus que l'aperçu observe lorsqu'il est monté.
 
 `npm run check` lance `scripts/check-architecture.js`. Le premier graphe couvre les imports
 statiques, différés et de types de TS, JS et des scripts Svelte résolus localement. Le second
 utilise l'AST TypeScript pour retenir les liens statiques à l'exécution. Un cycle statique entre
-modules fait échouer le contrôle. Une référence récursive d'un composant Svelte est admise.
-Le cœur refuse aussi les cycles du premier graphe, les dépendances externes et les API du
-navigateur. La scène et les résolveurs de style contrôlés excluent les lectures directes de
-`globalState` et les imports directs de composants, routes ou runes. La préparation de scène
-reçoit la cadence et les bornes sans consulter `projectEditorState`. Le contrôle couvre également
-les pistes, les classes de sous-titres et de traduction, la segmentation, les commandes IA,
-la normalisation audio, Hifz et les modifications de style. Il y interdit les dépendances
-directes à `globalState`, `ProjectHistoryManager`, `projectEditorState`, aux composants
-et aux notifications visuelles.
+modules fait échouer le contrôle. Une référence récursive d'un composant Svelte est admise. Le cœur
+refuse aussi les cycles du premier graphe, les dépendances externes et les API du navigateur. La
+scène et les résolveurs de style contrôlés excluent les lectures directes de `globalState` et les
+imports directs de composants, routes ou runes. La préparation de scène reçoit la cadence et les
+bornes sans consulter `projectEditorState`. Le contrôle couvre également les pistes, les classes de
+sous-titres et de traduction, la segmentation, les commandes IA, la normalisation audio, Hifz et les
+modifications de style. Il y interdit les dépendances directes à `globalState`,
+`ProjectHistoryManager`, `projectEditorState`, aux composants et aux notifications visuelles.
 
-Cette frontière est vérifiée sur les imports directs. Les classes de document restent
-réactives. La bibliothèque, la navigation de relecture, les raccourcis et les dialogues
-média utilisent l'état de l'application. `ProjectService.save` écrit le document seul.
-`saveAndIndex` publie aussi son résumé. La génération SRT et VTT prend le projet en
-paramètre. L'encodage vidéo dépend encore du coordinateur, du moniteur et de l'hôte
-Tauri. Un worker autonome devra recevoir ses options d'export, ses ressources, son
-annulation et sa destination, et gérer les conflits de fichiers entre processus.
+Cette frontière est vérifiée sur les imports directs. Les classes de document restent réactives. La
+bibliothèque, la navigation de relecture, les raccourcis et les dialogues média utilisent l'état de
+l'application. `ProjectService.save` écrit le document seul. `saveAndIndex` publie aussi son résumé.
+La génération SRT et VTT prend le projet en paramètre. L'encodage vidéo dépend encore du
+coordinateur, du moniteur et de l'hôte Tauri. Un worker autonome devra recevoir ses options
+d'export, ses ressources, son annulation et sa destination, et gérer les conflits de fichiers entre
+processus.
 
-| Domaine | Choix et raison |
-| --- | --- |
-| Montage | Extraire les règles de temps, de sélection de plans et de coupe dans `core`. Garder les objets réactifs pour ne pas casser les liaisons et références de l'éditeur. |
-| Historique | Remplacer les comparaisons de projets entiers par des premières valeurs de champs et indices. Garder `ProjectHistoryManager` pour relier les raccourcis et l'état des boutons à la session visible. |
-| Stockage | Séparer validation, adaptation et écriture. Isoler les dossiers V4 pour ne pas ouvrir ni réécrire les anciennes données. |
-| Segmentation, traductions et IA | Isoler les appels derrière `services/providers`. Préparer les réponses avant leur application et vérifier la destination. Le local exige la capacité desktop et exclut le complément distant automatique. |
-| Styles | Conserver les catalogues JSON, leurs identifiants, traductions et métadonnées de contrôle. Ils alimentent déjà les préréglages. Distinguer les types, les valeurs, le calcul des surcharges, les images clés et la conversion de scène. |
-| Rendu | Partager `nativeProject`, `nativeCaptions` et les conversions CSS. Garder le contrat Rust et les coordinateurs adaptés à chaque plateforme. |
-| Interface | Regrouper les sélecteurs partagés, les contrôles personnalisés et les modales par usage. Partager le calcul de disposition des clips. Distinguer espace disponible, présence du tactile, commandes tactiles et capacités natives. |
-| Lots | Rassembler services et lecture CSV dans `services/batch`. Sérialiser les modifications d'un même fichier pour éviter qu'un lot remplace la révision ouverte. |
-| Compatibilité | Conserver les références et les routines historiques existantes. Aucune conversion V3 vers V4. Le tutoriel livré est une donnée exemple V4. |
+| Domaine                         | Choix et raison                                                                                                                                                                                                                         |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Montage                         | Extraire les règles de temps, de sélection de plans et de coupe dans `core`. Garder les objets réactifs pour ne pas casser les liaisons et références de l'éditeur.                                                                     |
+| Historique                      | Remplacer les comparaisons de projets entiers par des premières valeurs de champs et indices. Garder `ProjectHistoryManager` pour relier les raccourcis et l'état des boutons à la session visible.                                     |
+| Stockage                        | Séparer validation, adaptation et écriture. Isoler les dossiers V4 pour ne pas ouvrir ni réécrire les anciennes données.                                                                                                                |
+| Segmentation, traductions et IA | Isoler les appels derrière `services/providers`. Préparer les réponses avant leur application et vérifier la destination. Le local exige la capacité desktop et exclut le complément distant automatique.                               |
+| Styles                          | Conserver les catalogues JSON, leurs identifiants, traductions et métadonnées de contrôle. Ils alimentent déjà les préréglages. Distinguer les types, les valeurs, le calcul des surcharges, les images clés et la conversion de scène. |
+| Rendu                           | Partager `nativeProject`, `nativeCaptions` et les conversions CSS. Garder le contrat Rust et les coordinateurs adaptés à chaque plateforme.                                                                                             |
+| Interface                       | Regrouper les sélecteurs partagés, les contrôles personnalisés et les modales par usage. Partager le calcul de disposition des clips. Distinguer espace disponible, présence du tactile, commandes tactiles et capacités natives.       |
+| Lots                            | Rassembler services et lecture CSV dans `services/batch`. Sérialiser les modifications d'un même fichier pour éviter qu'un lot remplace la révision ouverte.                                                                            |
+| Compatibilité                   | Conserver les références et les routines historiques existantes. Aucune conversion V3 vers V4. Le tutoriel livré est une donnée exemple V4.                                                                                             |
 
 ## Temps, pistes et liens
 
@@ -252,49 +250,77 @@ flowchart LR
     R --> E[FFmpeg]
 ```
 
-Les calculs communs utilisent des microsecondes entières, contrôlées par
-`Number.isSafeInteger`. Les types distinguent position de montage, décalage local
-signé, durée et position dans la source. Pour un média rogné, `relativeTo` retire
-l'origine du clip et `sourceAt` ajoute le point d'entrée du média. `timelineAtSource`
-fait le trajet inverse. `wordTimeMs` additionne l'origine absolue et le décalage
-d'un mot. Les temps des fournisseurs, des fichiers V4 et des interfaces natives
-conservent leurs unités de transport. Les champs historiques restent numériques
-aux frontières, dont certaines commandes natives à la milliseconde entière.
+Les calculs communs utilisent des microsecondes entières, contrôlées par `Number.isSafeInteger`. Les
+types distinguent position de montage, décalage local signé, durée et position dans la source. Pour
+un média rogné, `relativeTo` retire l'origine du clip et `sourceAt` ajoute le point d'entrée du
+média. `timelineAtSource` fait le trajet inverse. `wordTimeMs` additionne l'origine absolue et le
+décalage d'un mot. Les temps des fournisseurs, des fichiers V4 et des interfaces natives conservent
+leurs unités de transport. Les champs historiques restent numériques aux frontières, dont certaines
+commandes natives à la milliseconde entière.
 
-La cadence est une fraction. Par exemple, `29.97` sélectionne `30000/1001`.
-L'image n est calculée depuis zéro en arrondissant une seule fois à la microseconde
-avec `BigInt` en TypeScript et `u128` en Rust. `firstFrameAtOrAfter` respecte la
-même grille. Les durées de plages se cumulent avant l'échantillonnage et FFmpeg
-reçoit le quotient. Les plages de rendu sont semi-ouvertes. Les recherches
-interactives gardent leur convention historique aux bornes communes.
+La cadence est une fraction. Par exemple, `29.97` sélectionne `30000/1001`. L'image n est calculée
+depuis zéro en arrondissant une seule fois à la microseconde avec `BigInt` en TypeScript et `u128`
+en Rust. `firstFrameAtOrAfter` respecte la même grille. Les durées de plages se cumulent avant
+l'échantillonnage et FFmpeg reçoit le quotient. Les plages de rendu sont semi-ouvertes. Les
+recherches interactives gardent leur convention historique aux bornes communes.
 
-- L'ordre du tableau fait foi. Les identifiants de piste sont uniques dans le document.
-  Les identifiants de clip sont uniques toutes pistes confondues. Un clip média référence
-  un asset du document. La récitation exige une piste `Subtitle` unique, au moins une piste
-  `Audio`, une `Video` et une `CustomClip`, éventuellement vides.
-- Plusieurs pistes audio, vidéo et de texte peuvent être conservées. `translationTracks`
-  produit une piste liée par édition dans l'ordre demandé, avec une référence au segment
-  source et à son texte. Les plages et les temps restent sur leur propriétaire.
+- L'ordre du tableau fait foi. Les identifiants de piste sont uniques dans le document. Les
+  identifiants de clip sont uniques toutes pistes confondues. Un clip média référence un asset du
+  document. La récitation exige une piste `Subtitle` unique, au moins une piste `Audio`, une `Video`
+  et une `CustomClip`, éventuellement vides.
+- Plusieurs pistes audio, vidéo et de texte peuvent être conservées. `translationTracks` produit une
+  piste liée par édition dans l'ordre demandé, avec une référence au segment source et à son texte.
+  Les plages et les temps restent sur leur propriétaire.
 - La vue de timeline emploie les millisecondes. Les recherches incluent les deux bornes. À temps
-  égal sur une piste triée, le dernier clip commencé et encore actif l'emporte. Sur une
-  piste non triée, c'est le premier intervalle couvrant le temps. La durée vaut fin moins
-  début. Une piste vide vaut zéro. Une image vidéo unique finissant à zéro couvre le montage.
-  Les autres intervalles sans durée ne produisent pas de trame média.
-- Une coupe partage une borne et conserve au moins 100 ms de chaque côté. Le côté gauche
-  garde son identité. Le côté droit reçoit un identifiant distinct. Les plages de mots sont
-  inclusives et les temps de mots WBW sont en secondes relatives au segment, recalées à droite.
-  Une traduction complète héritée demande une relecture. Une fusion visuelle ne supprime
-  aucun segment. Elle dépend de l'adjacence et, pour l'arabe, de la continuité du passage.
+  égal sur une piste triée, le dernier clip commencé et encore actif l'emporte. Sur une piste non
+  triée, c'est le premier intervalle couvrant le temps. La durée vaut fin moins début. Une piste
+  vide vaut zéro. Une image vidéo unique finissant à zéro couvre le montage. Les autres intervalles
+  sans durée ne produisent pas de trame média.
+- Une coupe partage une borne et conserve au moins 100 ms de chaque côté. Le côté gauche garde son
+  identité. Le côté droit reçoit un identifiant distinct. Les plages de mots sont inclusives et les
+  temps de mots WBW sont en secondes relatives au segment, recalées à droite. Une traduction
+  complète héritée demande une relecture. Une fusion visuelle ne supprime aucun segment. Elle dépend
+  de l'adjacence et, pour l'arabe, de la continuité du passage.
 - `getSubtitleTrack()` sélectionne la source commune. `getRecitationTrack()` et
-  `getSpeechTrack(project)` vérifient le type de piste avant l'édition. `getTrack(type, id)`
-  permet d'écrire sur une piste déterminée et refuse une sélection ambiguë sans identifiant.
-  Les listes de calques et les temps des images clés parcourent toutes les pistes personnalisées.
-  L'éditeur garde la première piste personnalisée comme destination principale de ses outils
-  historiques. Les routines V2 utilisent les pistes du montage unique qu'elles construisent.
-- `getMediaTrack(type, id?)` permet de viser une source d'analyse, indépendamment de la
-  rangée de chevauchement. Sans identifiant, `renderTrack` choisit l'unique piste alimentée,
-  ou la première si toutes sont vides. `assertRenderableTracks` empêche un export partiel si
-  plusieurs pistes du même type sont alimentées. Le mixage multipiste reste hors périmètre.
+  `getSpeechTrack(project)` vérifient le type de piste avant l'édition. `getTrack(type, id)` permet
+  d'écrire sur une piste déterminée et refuse une sélection ambiguë sans identifiant. Les listes de
+  calques et les temps des images clés parcourent toutes les pistes personnalisées.
+  `getCustomClipTrack()` réserve aux calques une piste distincte des lignes de texte libre.
+- `getMediaTrack(type, id?)` vise un identifiant explicite, puis le choix du projet
+  (`analysisTrackId` ou `videoTrackId`), puis la piste alimentée la plus proche du séparateur.
+  L'analyse conserve les occurrences effectivement traitées. Le rendu parcourt toutes les pistes
+  visibles ou audibles indépendamment de ce choix.
+
+### Montage multipiste
+
+Pour afficher une image pendant un sous-titre, déposez-la sur une piste vidéo et alignez ses bords
+sur le segment avec le magnétisme.
+
+`Timeline.svelte` partage l'échelle, le curseur et le défilement horizontal. Chaque volet conserve
+son défilement vertical. Les en-têtes et les zones de dépôt utilisent le même ordre visuel, avec V1
+juste au-dessus du séparateur et A1 juste au-dessous. Les lignes issues de `translationTracks()`
+lisent les segments de la source Coran ou Minbar. Le document conserve seulement l'ordre et les
+options de chaque édition. Un clic sur la traduction ouvre son éditeur rapide. Le réglage temporel
+se fait sur la source.
+
+`timelinePlacement.ts` convertit les coordonnées du pointeur dans le volet visé. Après 6 px de
+mouvement, `timelineEdits.ts` calcule le résultat projeté, y compris les fragments et les nouvelles
+pistes. Les placements sont validés ensemble à la fin du geste. L'écrasement ne concerne que les
+intervalles réellement déposés. L'insertion sans cible et le collage cherchent de la place. Échap
+abandonne la projection.
+
+`linkId` réunit les médias pour les gestes communs. `audioClipId` identifie séparément l'occurrence
+dont dépend un segment. Les coupes utilisent `timelineClipSlices.ts` avec les règles de découpage du
+type de projet. Le côté droit récupère ses propres références, timings relatifs et indications de
+relecture. Une opération qui toucherait une piste verrouillée échoue avant publication. Le masquage
+affecte la composition, le repli agit uniquement sur la hauteur. Voir aussi [Rendu](rendering.md) et
+[Export](video-export.md).
+
+Dans l'onglet vidéo, les boutons de montage restent utilisables au toucher. S bascule le magnétisme,
+U lie ou délie les médias, Ctrl+K coupe la sélection, Ctrl+D la duplique. M pose un repère, Alt+← et
+Alt+→ changent de point. I et O fixent les bornes d'export, Ctrl+Maj+X les réinitialise. En cas de
+conflit, les raccourcis de montage s'appliquent dans la timeline, les raccourcis de l'éditeur
+ailleurs. Le menu de chaque piste regroupe ses autres commandes.
 
 ## Ouverture et sauvegarde
 
@@ -327,17 +353,16 @@ sequenceDiagram
     end
 ```
 
-Les projets, médias privés, lots, caches QUA et copies d'export résident sous `v4/`.
-L'index d'export est `v4/exports.json`. Un paquet `.qc` conserve son enveloppe native.
-La sauvegarde groupée garde sa version externe 2 avec des projets internes de version 4.
-`ProjectService.save` enregistre le document. `saveAndIndex` actualise également sa fiche dans
-la bibliothèque. Les instances de `ProjectStore` partageant le même adaptateur `ProjectFiles`
-sérialisent les lectures, sauvegardes et suppressions de chaque identifiant. Une instance
-nouvelle ne peut écraser un fichier existant. Une suppression valide la nature du fichier
-et invalide les instances liées après le retrait. Une erreur de nettoyage ultérieure ne
-ressuscite pas le fichier. La coordination reste locale à cet adaptateur dans une WebView.
-Le renommage protège le remplacement d'un fichier, sans transaction globale sur les médias
-ni verrou entre processus.
+Les projets, médias privés, lots, caches QUA et copies d'export résident sous `v4/`. L'index
+d'export est `v4/exports.json`. Un paquet `.qc` conserve son enveloppe native. La sauvegarde groupée
+garde sa version externe 2 avec des projets internes de version 4. `ProjectService.save` enregistre
+le document. `saveAndIndex` actualise également sa fiche dans la bibliothèque. Les instances de
+`ProjectStore` partageant le même adaptateur `ProjectFiles` sérialisent les lectures, sauvegardes et
+suppressions de chaque identifiant. Une instance nouvelle ne peut écraser un fichier existant. Une
+suppression valide la nature du fichier et invalide les instances liées après le retrait. Une erreur
+de nettoyage ultérieure ne ressuscite pas le fichier. La coordination reste locale à cet adaptateur
+dans une WebView. Le renommage protège le remplacement d'un fichier, sans transaction globale sur
+les médias ni verrou entre processus.
 
 ## Découpage et annulation
 
@@ -361,8 +386,8 @@ sequenceDiagram
     end
 ```
 
-La [séquence de segmentation asynchrone](providers.md) précise l'annulation, la progression
-et la différence entre le traitement de l'éditeur et les lots.
+La [séquence de segmentation asynchrone](providers.md) précise l'annulation, la progression et la
+différence entre le traitement de l'éditeur et les lots.
 
 ## Export vidéo
 
@@ -389,27 +414,27 @@ sequenceDiagram
     W-->>Q: Résultat ou erreur
 ```
 
-Les médias restent référencés par chemin. L'édition du document source est indépendante,
-la suppression physique d'un fichier source pendant l'encodage reste un risque.
+Les médias restent référencés par chemin. L'édition du document source est indépendante, la
+suppression physique d'un fichier source pendant l'encodage reste un risque.
 
 ## Projets réels et type de test
 
-La nature fictive `test-talk` réside entièrement dans `tests/server/lib/core/talk.ts`.
-Elle comporte du texte libre et une citation sur deux pistes distinctes, deux pistes vidéo,
-deux pistes audio et des traductions liées. Elle n'instancie ni `Project`, ni `SubtitleTrack`.
-`ProjectSession.spec.ts` utilise une traduction simulée, une coupe, des sélecteurs, une
-modification audio et Undo/Redo. `ProjectFile.spec.ts` utilise ensuite le vrai adaptateur
-`platform/atomicWrite` avec les seules primitives de fichiers et de chemins simulées,
-y compris la protection contre une suppression par un autre type.
+La nature fictive `test-talk` réside entièrement dans `tests/server/lib/core/talk.ts`. Elle comporte
+du texte libre et une citation sur deux pistes distinctes, deux pistes vidéo, deux pistes audio et
+des traductions liées. Elle n'instancie ni `Project`, ni `SubtitleTrack`. `ProjectSession.spec.ts`
+utilise une traduction simulée, une coupe, des sélecteurs, une modification audio et Undo/Redo.
+`ProjectFile.spec.ts` utilise ensuite le vrai adaptateur `platform/atomicWrite` avec les seules
+primitives de fichiers et de chemins simulées, y compris la protection contre une suppression par un
+autre type.
 
-Pour accueillir un nouveau type, définir ses données et sa validation privée dans un
-`ProjectCodec` voisin de `editor/projectFile.ts`. Choisir son répertoire ou partager une
-instance `ProjectFiles` et sélectionner le codec d'après `kind` à l'ouverture. Garder la
-catégorie utilisateur `detail.projectType` indépendante. Les sélecteurs, le stockage et
-l'historique demeurent communs. Les clips libres du test utilisent `CustomClip`. Un nouveau
-type de piste natif demanderait d'étendre l'union et la validation de `core/tracks.ts`.
+Pour accueillir un nouveau type, définir ses données et sa validation privée dans un `ProjectCodec`
+voisin de `editor/projectFile.ts`. Choisir son répertoire ou partager une instance `ProjectFiles` et
+sélectionner le codec d'après `kind` à l'ouverture. Garder la catégorie utilisateur
+`detail.projectType` indépendante. Les sélecteurs, le stockage et l'historique demeurent communs.
+Les clips libres du test utilisent `CustomClip`. Un nouveau type de piste natif demanderait
+d'étendre l'union et la validation de `core/tracks.ts`.
 
-Les projets réels partagent le codec de l'éditeur et les services de la bibliothèque.
-Le module `render/speechCaptions.ts` projette les segments de parole vers la même scène
-native que la récitation. Les [contrats de fournisseurs](providers.md) et les
+Les projets réels partagent le codec de l'éditeur et les services de la bibliothèque. Le module
+`render/speechCaptions.ts` projette les segments de parole vers la même scène native que la
+récitation. Les [contrats de fournisseurs](providers.md) et les
 [tests de bout en bout](minbar-v4.md) documentent la séparation des deux parcours.

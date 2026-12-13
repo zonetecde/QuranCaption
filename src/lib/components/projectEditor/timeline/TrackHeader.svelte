@@ -1,0 +1,377 @@
+<script lang="ts">
+	import ContextMenu, { Item } from 'svelte-contextmenu';
+	import LL from '$lib/i18n/i18n-svelte';
+	import { touchTimeline as labels } from '$lib/i18n/touchTimeline';
+	import { TrackType } from '$lib/classes';
+	import { globalState } from '$lib/runes/main.svelte';
+	import { getProjectSession, projectChanged } from '$lib/editor/projectSession';
+	import { deleteTimelineTrack } from '$lib/editor/timelineEdits';
+	import { projectTask } from '$lib/services/providers/projectTask';
+	import ModalManager from '$lib/components/modals/ModalManager';
+	import { addFreeText, laneName, type Lane } from './timelineLanes';
+	import { createTimelineDrag } from './timelineDrag';
+	import toast from 'svelte-5-french-toast';
+
+	let {
+		lane,
+		lanes,
+		selected,
+		select,
+		compact,
+		provisional
+	}: {
+		lane: Lane;
+		lanes: Lane[];
+		selected: boolean;
+		select: (key: string) => void;
+		compact: boolean;
+		provisional: boolean;
+	} = $props();
+	const project = $derived(globalState.currentProject!);
+	const timeline = $derived(project.content.timeline);
+	const track = $derived(lane.track);
+	const flags = $derived(lane.flags);
+	const audio = $derived(track.type === TrackType.Audio);
+	const video = $derived(track.type === TrackType.Video);
+	const group = $derived(
+		lanes.filter((other) =>
+			lane.edition
+				? other.edition
+				: !other.edition &&
+					other.track.type === track.type &&
+					other.track.freeSubtitle === track.freeSubtitle
+		)
+	);
+	const index = $derived(group.indexOf(lane));
+	const removable = $derived(track.freeSubtitle || ((audio || video) && group.length > 1));
+	const primary = $derived(
+		(audio || video) && timeline.getMediaTrack(audio ? TrackType.Audio : TrackType.Video) === track
+	);
+	const visibility = $derived(
+		audio
+			? flags.hidden
+				? $labels.unmute()
+				: $labels.mute()
+			: flags.hidden
+				? $labels.show()
+				: $labels.hide()
+	);
+	const icon = $derived(
+		audio
+			? flags.hidden
+				? 'volume_off'
+				: 'volume_up'
+			: flags.hidden
+				? 'visibility_off'
+				: 'visibility'
+	);
+	const lock = $derived(flags.locked ? $labels.unlock() : $labels.lock());
+	const fold = $derived(flags.collapsed ? $labels.expand() : $labels.collapse());
+	let menu: ContextMenu | undefined = $state();
+	const drag = createTimelineDrag();
+
+	/** Enregistre uniquement les préférences d’une traduction, sans copier sa source.
+	 * @param {Lane['flags']} patch Propriétés de la ligne.
+	 * @returns {void} */
+	function change(patch: Lane['flags']): void {
+		getProjectSession(project).history.track('timeline track', () => {
+			if (lane.edition) timeline.translations[lane.edition.name] = { ...flags, ...patch };
+			else Object.assign(track, patch);
+		});
+		projectChanged(project, 'clips');
+		globalState.updateVideoPreviewUI();
+	}
+
+	/** @param {number} direction Ligne voisine dans le groupe. @returns {void} */
+	function move(direction: number): void {
+		const next = group[index + direction];
+		if (!next || flags.locked || next.flags.locked) return;
+		getProjectSession(project).history.track('reorder timeline', () => {
+			if (lane.edition) {
+				const names = group.map((row) => row.edition!.name);
+				names.splice(index + direction, 0, ...names.splice(index, 1));
+				timeline.translationOrder = names;
+			} else {
+				const a = timeline.tracks.indexOf(track),
+					b = timeline.tracks.indexOf(next.track);
+				[timeline.tracks[a], timeline.tracks[b]] = [next.track, track];
+			}
+		});
+		projectChanged(project, 'clips');
+		globalState.updateVideoPreviewUI();
+		select(lane.key);
+	}
+
+	/** @returns {void} Mémorise la source choisie indépendamment de son rang. */
+	function choose(): void {
+		getProjectSession(project).history.track('select media source', () => {
+			if (audio) timeline.analysisTrackId = track.id;
+			else timeline.videoTrackId = track.id;
+		});
+		projectChanged(project, 'clips');
+	}
+
+	/** @returns {Promise<void>} Saisit le nom de la piste active. */
+	async function rename(): Promise<void> {
+		const current = projectTask(project);
+		const name = (await ModalManager.inputModal($labels.rename(), laneName(lane)))?.trim();
+		if (!current() || name === undefined || name === laneName(lane)) return;
+		if (
+			name &&
+			lanes.some(
+				(row) => row.key !== lane.key && laneName(row).toLowerCase() === name.toLowerCase()
+			)
+		) {
+			toast.error($labels.blocked());
+			return;
+		}
+		change({ name });
+	}
+
+	/** @returns {Promise<void>} Confirme le retrait d’une ligne alimentée. */
+	async function remove(): Promise<void> {
+		const current = projectTask(project);
+		if (
+			!removable ||
+			flags.locked ||
+			(track.clips.length &&
+				!(await ModalManager.confirmModal($labels.deleteTrack() + ' · ' + laneName(lane)))) ||
+			!current()
+		)
+			return;
+		if (deleteTimelineTrack(project, track)) {
+			select('');
+			globalState.updateVideoPreviewUI();
+		} else toast.error($labels.blocked());
+	}
+
+	/** @param {PointerEvent} event Appui sur la limite basse. @returns {void} */
+	function resize(event: PointerEvent): void {
+		const row = (event.currentTarget as HTMLElement).closest<HTMLElement>('[data-lane]')!;
+		const start = row.offsetHeight;
+		let height = start;
+		/** @returns {void} Rétablit la répartition des hauteurs après le geste. */
+		function resetSize(): void {
+			row.style.removeProperty('--sizing');
+			row.style.removeProperty('flex-grow');
+		}
+		drag(event, {
+			keepCursor: true,
+			vertical: true,
+			start: () => (row.style.flexGrow = '0'),
+			cancel: resetSize,
+			move: (point) => {
+				height = Math.round(Math.max(32, Math.min(240, start + point.clientY - event.clientY)));
+				row.style.setProperty('--sizing', height + 'px');
+			},
+			end: () => {
+				resetSize();
+				change({ height, collapsed: false });
+			}
+		});
+	}
+
+	/** @param {KeyboardEvent} event Commande de la ligne en surbrillance. @returns {void} */
+	function shortcut(event: KeyboardEvent): void {
+		if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+		if (event.key === 'F2') void rename();
+		else if (event.key === 'Delete' || event.key === 'Backspace') void remove();
+		else if (event.key === 'ArrowUp' || event.key === 'ArrowDown')
+			move(event.key === 'ArrowUp' ? -1 : 1);
+		else if (event.key.toLowerCase() === 'h') change({ hidden: !flags.hidden });
+		else return;
+		event.preventDefault();
+		event.stopPropagation();
+	}
+
+	/** @param {MouseEvent} e Menu de la piste. @returns {void} */
+	function open(e: MouseEvent): void {
+		e.preventDefault();
+		e.stopPropagation();
+		select(lane.key);
+		menu?.show(e);
+	}
+</script>
+
+<div
+	class="track-left-part"
+	data-timeline-menu
+	class:selected
+	class:compact
+	class:provisional
+	role="group"
+	aria-label={laneName(lane)}
+	oncontextmenu={open}
+	onkeydown={shortcut}
+>
+	<button class="title" title={laneName(lane)} onclick={() => select(lane.key)} ondblclick={rename}>
+		<span class="material-icons-outlined">{lane.edition ? 'translate' : track.getIcon()}</span>
+		{#if primary}<b>●</b>{/if}
+		<strong class="truncate" dir="auto">{laneName(lane)}</strong>
+	</button>
+	{#if !compact || flags.locked}
+		<button
+			class="material-icons-outlined"
+			class:on={flags.locked}
+			title={lock}
+			onclick={() => change({ locked: !flags.locked })}
+			>{flags.locked ? 'lock' : 'lock_open'}</button
+		>
+	{/if}
+	{#if !compact || flags.hidden}
+		<button
+			class="material-icons-outlined"
+			class:on={flags.hidden}
+			title={visibility}
+			onclick={() => change({ hidden: !flags.hidden })}>{icon}</button
+		>
+	{/if}
+	<button
+		class="material-icons-outlined"
+		aria-label={$labels.tracks()}
+		title={$labels.tracks()}
+		onclick={open}>more_vert</button
+	>
+	<button
+		class="size touch-none"
+		aria-label={fold}
+		onpointerdown={resize}
+		ondblclick={() => change({ height: 0, collapsed: false })}
+	></button>
+</div>
+<ContextMenu bind:this={menu}>
+	<Item on:click={() => change({ hidden: !flags.hidden })}
+		><div class="btn-icon">
+			<span class="material-icons-outlined">{icon}</span>{visibility} · H
+		</div></Item
+	>
+	<Item on:click={() => change({ locked: !flags.locked })}><div class="btn-icon">{lock}</div></Item>
+	<Item on:click={() => change({ collapsed: !flags.collapsed })}
+		><div class="btn-icon">{fold}</div></Item
+	>
+	<Item on:click={rename}><div class="btn-icon">{$labels.rename()} · F2</div></Item>
+	{#if audio || video}
+		<Item on:click={choose}
+			><div class="btn-icon">{primary ? '✓ ' : ''}{$labels.analysis()}</div></Item
+		>
+	{/if}
+	{#if audio}
+		<Item
+			on:click={() =>
+				(globalState.settings!.persistentUiState.showWaveforms =
+					!globalState.settings!.persistentUiState.showWaveforms)}
+			><div class="btn-icon">
+				{globalState.settings!.persistentUiState.showWaveforms
+					? '✓ '
+					: ''}{$LL.editor.showWaveformsLabel()}
+			</div></Item
+		>
+	{:else if video}
+		<Item
+			on:click={() =>
+				(globalState.uiState.showVideoPreview = !globalState.uiState.showVideoPreview)}
+			><div class="btn-icon">
+				{globalState.uiState.showVideoPreview ? '✓ ' : ''}{Reflect.get(
+					$LL.editor,
+					'showVideoPreview'
+				)()}
+			</div></Item
+		>
+	{:else if track.freeSubtitle && !flags.locked}
+		<Item on:click={() => addFreeText(project, track, globalState.getTimelineState.cursorPosition)}
+			><div class="btn-icon">+ {$LL.editor.customText()}</div></Item
+		>
+	{/if}
+	{#if !flags.locked}
+		{#if index > 0 && !group[index - 1].flags.locked}<Item on:click={() => move(-1)}
+				><div class="btn-icon">↑ {$LL.editor.moveTrackUp()}</div></Item
+			>{/if}
+		{#if index < group.length - 1 && !group[index + 1].flags.locked}<Item on:click={() => move(1)}
+				><div class="btn-icon">↓ {$LL.editor.moveTrackDown()}</div></Item
+			>{/if}
+		{#if removable}<Item on:click={remove}><div class="btn-icon">{$labels.deleteTrack()}</div></Item
+			>{/if}
+	{/if}
+</ContextMenu>
+
+<style>
+	.track-left-part {
+		position: sticky;
+		left: 0;
+		display: flex;
+		align-items: center;
+		gap: 2px;
+		height: 100%;
+		width: var(--timeline-header);
+		z-index: 25;
+		background: var(--timeline-ruler-bg);
+		border-right: 1px solid var(--timeline-track-border);
+		border-left: 3px solid var(--lane-color);
+		padding: 0 3px;
+		color: var(--text-secondary);
+	}
+	.selected {
+		box-shadow: inset 0 0 0 1px #58a6ff;
+		background: color-mix(in srgb, var(--timeline-ruler-bg), #58a6ff 20%);
+	}
+	.provisional {
+		pointer-events: none;
+	}
+	button {
+		cursor: pointer;
+		min-width: 18px;
+		height: 90%;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.title {
+		flex: 1;
+		min-width: 0;
+		justify-content: start;
+		gap: 4px;
+		text-align: start;
+		font-size: 12px;
+		color: var(--text-primary);
+	}
+	.material-icons-outlined {
+		font-size: 16px !important;
+	}
+	.compact .title span,
+	.compact b {
+		display: none;
+	}
+	.compact {
+		gap: 0;
+		padding: 0;
+	}
+	.compact button {
+		min-width: 15px;
+	}
+	.compact .title {
+		font-size: 10px;
+		overflow: hidden;
+	}
+	.on {
+		color: #eda95a;
+	}
+	b {
+		font-size: 8px;
+		color: #58a6ff;
+	}
+	button:hover {
+		color: var(--text-primary);
+		background: #58a6ff26;
+	}
+	.size {
+		position: absolute;
+		left: 0;
+		bottom: 0;
+		height: 5px;
+		width: 100%;
+		cursor: ns-resize;
+	}
+	.size:hover {
+		background: #58a6ff88;
+	}
+</style>

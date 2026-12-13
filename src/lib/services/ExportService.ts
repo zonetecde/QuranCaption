@@ -12,7 +12,6 @@ import Exportation, {
 	ExportState,
 	type ExportLogEntry
 } from '$lib/classes/Exportation.svelte';
-import { assertRenderableTracks } from '$lib/core/tracks';
 import { projectFiles } from '$lib/platform/atomicWrite';
 import { encodeProject } from '$lib/editor/projectFile';
 import { ProjectService } from './ProjectService';
@@ -90,7 +89,6 @@ export default class ExportService {
 	 */
 	static async saveProject(project: Project) {
 		const id = project.detail.id;
-		assertRenderableTracks(project.content.timeline.tracks);
 		// Figé hors de l'historique pour ne pas déplacer le point de sauvegarde de l'éditeur.
 		const revision = JSON.stringify(encodeProject(project));
 		await projectFiles(() => ProjectService.ensureFolder(this.exportFolder)).write(id, revision);

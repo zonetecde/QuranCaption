@@ -17,7 +17,6 @@ import {
 	WBW_TRANSLATION_LANGUAGES,
 	type WbwTranslationLanguageCode
 } from '$lib/services/WbwTranslationService';
-import { TrackType } from './enums';
 import {
 	DEFAULT_PROJECT_EDITOR_LAYOUT,
 	type ProjectEditorLayout
@@ -160,12 +159,6 @@ export default class Settings extends SerializableBase {
 		showAntiCollisionNotice: true,
 		subtitlesPlaybackControlsCollapsed: false,
 		projectEditorLayout: { ...DEFAULT_PROJECT_EDITOR_LAYOUT } as ProjectEditorLayout,
-		timelineTrackOrder: [
-			TrackType.CustomClip,
-			TrackType.Subtitle,
-			TrackType.Video,
-			TrackType.Audio
-		] as TrackType[],
 		desktopNotificationsEnabled: true,
 		hideReflectionPromptAfterExport: false,
 		themeIntensity: 100,
@@ -714,15 +707,6 @@ export default class Settings extends SerializableBase {
 		}
 		if (typeof settings.persistentUiState.subtitlesPlaybackControlsCollapsed !== 'boolean') {
 			settings.persistentUiState.subtitlesPlaybackControlsCollapsed = false;
-			shouldSave = true;
-		}
-		if (!Array.isArray(settings.persistentUiState.timelineTrackOrder)) {
-			settings.persistentUiState.timelineTrackOrder = [
-				TrackType.CustomClip,
-				TrackType.Subtitle,
-				TrackType.Video,
-				TrackType.Audio
-			];
 			shouldSave = true;
 		}
 		if (typeof settings.persistentUiState.dimmedModalBackdrop !== 'boolean') {

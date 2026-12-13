@@ -16,7 +16,6 @@ import { currentMenu } from 'svelte-contextmenu/stores';
 import type Exportation from '$lib/classes/Exportation.svelte';
 import type Settings from '$lib/classes/Settings.svelte';
 import { Status } from '$lib/classes/Status';
-import type { CustomTextTrack } from '$lib/classes/Track.svelte';
 import type { Style, StyleName } from '$lib/classes/VideoStyle.svelte';
 import type { CustomClip } from '$lib/classes/Clip.svelte';
 import type { ManualWordByWordDraftWord } from '$lib/services/WbwHelper';
@@ -228,9 +227,7 @@ class GlobalState {
 	}
 
 	get getCustomClipTrack() {
-		return this.currentProject!.content.timeline.getFirstTrack(
-			TrackType.CustomClip
-		)! as CustomTextTrack;
+		return this.currentProject!.content.timeline.getCustomClipTrack()!;
 	}
 
 	/** @returns {string[]} Ordre des calques de l’aperçu affiché. */

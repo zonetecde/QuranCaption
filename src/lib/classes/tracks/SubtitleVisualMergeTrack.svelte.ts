@@ -3,7 +3,6 @@ import { editDocument, projectOf } from '$lib/editor/projectSession';
 import {
 	type Clip,
 	isClipPendingVerification,
-	ClipWithTranslation,
 	PredefinedSubtitleClip,
 	SilenceClip,
 	SubtitleClip,
@@ -233,7 +232,8 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 	) {
 		const index = this.clips.indexOf(subtitle);
 		const project = projectOf(this);
-		if (index < 0 || (project?.kind === 'speech' && presetChoice !== 'Silence')) return;
+		if (this.locked || index < 0 || (project?.kind === 'speech' && presetChoice !== 'Silence'))
+			return;
 		editDocument(this, 'change subtitle type', () => {
 			if (this.isSegment(subtitle) && subtitle.visualMergeGroupId)
 				this.clearVisualGroup(subtitle.visualMergeGroupId);
@@ -249,8 +249,11 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 							null,
 							project?.content.projectTranslation
 						);
-			if (next instanceof ClipWithTranslation && subtitle instanceof ClipWithTranslation)
-				next.associatedImagePath = subtitle.associatedImagePath;
+			next.id = subtitle.id;
+			if (!(next instanceof SilenceClip)) {
+				next.audioClipId = subtitle.audioClipId;
+				if (subtitle instanceof SilenceClip) project?.content.timeline.bindNewSubtitles([next]);
+			}
 			this.clips[index] = next;
 		});
 	}

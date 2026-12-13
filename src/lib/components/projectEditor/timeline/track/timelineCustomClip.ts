@@ -305,13 +305,18 @@ function createCustomTimelineClips(clip: CustomClip): TimelineCustomClipLike[] {
  * Retourne la liste de clips à afficher dans la lane "custom clips":
  * - clips custom reels
  * - overlays globaux temporisés (seulement si always-show=false)
+ * @param {Track} track Piste des calques ou des textes libres.
+ * @returns {TimelineCustomClipLike[]} Calques de cette piste.
  */
-export function getTimelineCustomClips(): TimelineCustomClipLike[] {
+export function getTimelineCustomClips(
+	track: import('$lib/classes').Track = globalState.getCustomClipTrack
+): TimelineCustomClipLike[] {
 	// Base: les clips custom reels existants (text/image).
-	const clips: TimelineCustomClipLike[] = (
-		(globalState.getCustomClipTrack?.clips || []) as CustomClip[]
-	).flatMap(createCustomTimelineClips);
+	const clips: TimelineCustomClipLike[] = ((track?.clips || []) as CustomClip[]).flatMap(
+		createCustomTimelineClips
+	);
 
+	if (track !== globalState.getCustomClipTrack) return clips;
 	const speech = globalState.currentProject?.kind === 'speech';
 	// Surah Name: présent dans la timeline seulement s'il est visible
 	// et qu'il n'est pas en always-show.

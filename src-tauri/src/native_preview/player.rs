@@ -7,50 +7,73 @@ struct Playback {
     level: f32,
     layers: Layers,
     audio: Vec<(usize, platform::Audio)>,
+    mixer: platform::AudioMixer,
+    #[cfg(target_os = "android")]
+    last_audio_check: Option<Instant>,
     frame: Option<u64>,
     base: f64,
     started: Option<Instant>,
 }
 impl Playback {
     /// L'audio réellement consommé est prioritaire, y compris au démarrage différé de Media3.
-    fn time(&mut self, media: &ProjectMedia, speed: f64) -> Result<f64, String> {
+    fn time(&mut self, media: &ProjectMedia, speed: f64) -> f64 {
         let Some(start) = self.started else {
-            return Ok(self.base);
+            return self.base;
         };
-        let mut time = self.base + start.elapsed().as_secs_f64() * speed;
-        if let Some((id, sound)) = self.audio.first() {
-            let clip = &media.audios[*id];
-            if time < clip.end {
-                // Un flux audio écourté ne doit pas interrompre le reste de la timeline.
-                let Ok(position) = sound.time() else {
-                    return Ok(time);
-                };
-                time = (position + clip.start - clip.offset).max(clip.start);
-                if time > self.base {
-                    self.base = time;
-                    self.started = Some(Instant::now());
+        let system_time = self.base + start.elapsed().as_secs_f64() * speed;
+        let time = self
+            .audio
+            .first()
+            .and_then(|(id, sound)| {
+                let clip = &media.audios[*id];
+                if system_time >= clip.end {
+                    return None;
                 }
-            }
+                // Un flux audio écourté ne doit pas interrompre le reste de la timeline.
+                sound.time().ok().map(|position| {
+                    (position + clip.start - clip.offset).clamp(self.base, clip.end)
+                })
+            })
+            .unwrap_or(system_time);
+        if time > self.base {
+            self.base = time;
+            self.started = Some(Instant::now());
         }
-        Ok(time)
+        time
     }
 
     /// Ne conserve que les pistes audibles à cette position, y compris lors des chevauchements.
     fn sync_audio(&mut self, media: &ProjectMedia, time: f64, speed: f64) -> Result<(), String> {
         self.audio.retain(|(id, _)| media.audios[*id].active(time));
-        for (i, c) in media.audios.iter().enumerate() {
-            if !c.active(time) || self.audio.iter().any(|(id, _)| *id == i) {
+        let running = self.audio.len();
+        for (i, c) in media.active_audio(time) {
+            if c.volume == 0. || self.audio.iter().any(|(id, _)| *id == i) {
                 continue;
             }
-            let sound = platform::Audio::new(&c.path, c.offset + time - c.start)?;
+            let sound = platform::Audio::new(&mut self.mixer, &c.path, c.offset + time - c.start)?;
             sound.settings(
                 speed as f32,
                 c.volume * media.fade.level(time, media.duration, true),
             )?;
-            sound.play(true)?;
             self.audio.push((i, sound));
+        }
+        for (_, sound) in &self.audio[running..] {
+            sound.play(true)?;
+        }
+        if running == 0 && !self.audio.is_empty() {
             self.base = time;
             self.started = Some(Instant::now());
+        }
+        #[cfg(target_os = "android")]
+        if self
+            .last_audio_check
+            .is_none_or(|last| last.elapsed() >= Duration::from_millis(250))
+        {
+            for (id, sound) in self.audio.iter().skip(1) {
+                let clip = &media.audios[*id];
+                sound.correct_position(clip.offset + time - clip.start)?;
+            }
+            self.last_audio_check = Some(Instant::now());
         }
         Ok(())
     }
@@ -68,7 +91,6 @@ impl Playback {
 pub fn run(
     window: Window,
     mut view: View,
-    mut settings: Settings,
     rx: mpsc::Receiver<Request>,
     status: &Shared,
 ) -> Result<(), String> {
@@ -103,10 +125,6 @@ pub fn run(
                         gpu.resize(v.size)
                     }
                     view = v;
-                    dirty = true;
-                }
-                if let Some(s) = r.settings {
-                    settings = s;
                     dirty = true;
                 }
                 if let Some(captions) = r.captions {
@@ -149,7 +167,7 @@ pub fn run(
                 }
                 if let Some(next) = r.speed {
                     if let Some(media) = &sources {
-                        let t = p.time(media, speed)?;
+                        let t = p.time(media, speed);
                         p.audio.clear();
                         p.base = t;
                         p.started = playing.then(Instant::now);
@@ -164,7 +182,7 @@ pub fn run(
                         }
                         "toggle" => {
                             if playing {
-                                p.base = p.time(media, speed)?;
+                                p.base = p.time(media, speed);
                                 p.started = None;
                                 p.audio.clear();
                             } else if p.base >= playback_duration - 0.001 {
@@ -182,7 +200,7 @@ pub fn run(
             dirty = false;
             continue;
         };
-        let now = p.time(media, speed)?.min(playback_duration);
+        let now = p.time(media, speed).min(playback_duration);
         if now >= playback_duration {
             playing = false;
             p.audio.clear();
@@ -200,16 +218,14 @@ pub fn run(
         let sample = time::seconds(sample_us);
         let result = (|| -> Result<(), String> {
             if p.frame != Some(frame) {
-                p.layers
-                    .upload(&mut gpu, media, sample, frame, media.rate)?;
+                p.layers.upload(&gpu, media, sample, frame, media.rate)?;
                 p.frame = Some(frame);
                 dirty = true;
             }
             if dirty {
                 dirty = !gpu.present(
                     &view,
-                    &settings,
-                    p.layers.mix,
+                    &p.layers,
                     sample_us as f64 / 1000.,
                     media.fade.level(sample, media.duration, false),
                 )?;

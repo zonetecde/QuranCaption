@@ -24,7 +24,7 @@
 		validateTranscriptQuranReferences
 	} from '$lib/services/TranscriptReferenceService';
 	import { nativeCaptions } from '$lib/render/nativeCaptions';
-	import { nativeMedia, nativeSettings } from '$lib/render/nativeProject';
+	import { nativeMedia } from '$lib/render/nativeProject';
 	import QPCFontProvider from '$lib/services/FontProvider';
 	import RiwayahProvider, { isNonHafsRiwayah } from '$lib/services/RiwayahProvider';
 	import MinimalQuranProvider from '$lib/services/MinimalQuranProvider';
@@ -155,7 +155,6 @@
 			}
 			let totalDuration = toMs(rangesDuration(exportRanges));
 			const preferences = exportData.preferences;
-			const settings = nativeSettings(project);
 			const captions = nativeCaptions(project, fps, undefined, {
 				startTime: exportStart,
 				endTime: exportEnd
@@ -220,7 +219,7 @@
 					polling = false;
 				}
 			}, 300);
-			const request = { exportId, media, settings, captions, output };
+			const request = { exportId, media, captions, output };
 			// Le canal postMessage ne peut pas cloner les proxies Svelte.
 			const result = await invoke<string>(
 				'render_project',

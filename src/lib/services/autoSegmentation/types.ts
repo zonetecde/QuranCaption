@@ -135,6 +135,8 @@ export type AutoSegmentationOptions = {
 	onWarning?: (message: string) => void;
 	/** Index de la sous-piste audio à fusionner pour la segmentation. */
 	audioLaneIndex?: number;
+	/** Identifiant de la piste choisie quand plusieurs sources sont disponibles. */
+	audioTrackId?: number;
 	minSilenceMs?: number;
 	minSpeechMs?: number;
 	padMs?: number;
@@ -187,6 +189,7 @@ export type AutoSegmentationAudioInfo = {
 };
 
 export type AutoSegmentationAudioClip = {
+	clipId?: number;
 	filePath: string;
 	fileName: string;
 	startMs: number;
@@ -254,6 +257,8 @@ export type ApplySegmentationResponseParams = {
 	project: import('$lib/classes/Project').Project;
 	headless?: boolean;
 	audioNormalizationPromise?: Promise<void>;
+	audioClipIds?: readonly number[];
+	audioTrackId?: number;
 };
 
 export type SegmentationInput = {

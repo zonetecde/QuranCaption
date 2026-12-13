@@ -1296,6 +1296,26 @@ fn run_media_ffprobe(arguments: &[&str]) -> Result<String, String> {
     }
 }
 
+/// Interroge les flux du chutier avec le même résolveur que le reste de l'éditeur.
+#[tauri::command]
+pub async fn timeline_streams(file_path: String) -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let path = path_utils::normalize_existing_path(&file_path);
+        let output = run_media_ffprobe(&[
+            "-v",
+            "error",
+            "-of",
+            "json",
+            "-show_entries",
+            "format=start_time:stream=codec_type,start_time,duration",
+            &path.to_string_lossy(),
+        ])?;
+        serde_json::from_str(&output).map_err(|error| error.to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
 /// Retourne les dimensions vidéo (width/height) du premier stream vidéo.
 #[tauri::command]
 pub fn get_video_dimensions(file_path: &str) -> Result<serde_json::Value, String> {

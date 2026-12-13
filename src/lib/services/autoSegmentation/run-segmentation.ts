@@ -129,6 +129,7 @@ export async function runAutoSegmentationForProject(
 	const extendBeforeSilenceMs: number = options.extendBeforeSilenceMs ?? 0;
 	const onRunConfirmed = options.onRunConfirmed ?? null;
 	const audioLaneIndex = options.audioLaneIndex ?? 0;
+	const audioTrackId = options.audioTrackId;
 
 	const valid = projectTask(project, executionOptions.headless);
 	/** @returns {boolean} La session accepte encore cette réponse. */
@@ -140,13 +141,14 @@ export async function runAutoSegmentationForProject(
 	}
 	if (!isCurrent()) return { status: 'cancelled' };
 
-	const audioInfo = getAutoSegmentationAudioInfo(project, audioLaneIndex);
-	const audioClips = getAutoSegmentationAudioClips(project, audioLaneIndex);
+	const audioInfo = getAutoSegmentationAudioInfo(project, audioLaneIndex, audioTrackId);
+	const audioClips = getAutoSegmentationAudioClips(project, audioLaneIndex, audioTrackId);
 	if (!audioInfo || audioClips.length === 0) {
 		return { status: 'failed', message: 'No audio clip found in the project.' };
 	}
 
 	const subtitleTrack = project.content.timeline.getRecitationTrack();
+	if (subtitleTrack.locked) return { status: 'cancelled' };
 	if (subtitleTrack.clips.length > 0) {
 		if (executionOptions.headless && executionOptions.overwriteExistingSubtitles !== true) {
 			return { status: 'cancelled' };
@@ -159,7 +161,7 @@ export async function runAutoSegmentationForProject(
 
 	if (!isCurrent()) return { status: 'cancelled' };
 	// Re-timing audio en parallèle de la segmentation (point d'attente : apply).
-	const audioNormalizationPromise = normalizeAudioForProject(project);
+	const audioNormalizationPromise = normalizeAudioForProject(project, audioTrackId);
 
 	try {
 		const basePayload = buildBasePayload(audioInfo, audioClips, {
@@ -218,7 +220,9 @@ export async function runAutoSegmentationForProject(
 			isCurrent,
 			project,
 			headless: executionOptions.headless,
-			audioNormalizationPromise
+			audioNormalizationPromise,
+			audioClipIds: audioClips.flatMap(({ clipId }) => (clipId === undefined ? [] : [clipId])),
+			audioTrackId
 		});
 	} catch (error) {
 		if (!isCurrent() || (error instanceof Error && error.name === 'AbortError'))

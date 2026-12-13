@@ -115,7 +115,12 @@ export function scheduleWbwRealign(
 	)
 		return;
 	const eligible = new Set(resolveLiveClips(project, new Set(clips)));
-	if (!eligible.size || getAutoSegmentationAudioClips(project).length === 0) return;
+	if (
+		!eligible.size ||
+		(![...eligible].some((clip) => clip.audioClipId != null) &&
+			getAutoSegmentationAudioClips(project).length === 0)
+	)
+		return;
 
 	// Un groupe périmé ne doit pas transmettre ses voisins à une nouvelle demande.
 	for (const pending of pendingGroups) {

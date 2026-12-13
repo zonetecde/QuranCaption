@@ -358,6 +358,7 @@ export async function transcribeProjectAudio(
 		offset: clip.sourceStartTime
 	};
 	const track = getSpeechTrack(project);
+	if (track.locked) throw new Error(copy.sourceChanged());
 	const apiKey = options.provider === 'groq' ? options.groqApiKey : options.elevenLabsApiKey;
 	if (!apiKey.trim()) throw new Error(copy.invalidKey());
 	const beforePadding = options.paddingBeforeMs ?? 500;
@@ -541,6 +542,7 @@ export async function transcribeProjectAudio(
 	const imported = output.filter(
 		(item) => item instanceof SpeechClip && !existingClips.includes(item)
 	);
+	for (const subtitle of imported) subtitle.audioClipId = clip.id;
 	getProjectSession(project).history.track(copy.title(), () => {
 		project.detail.audioLanguage = language || 'und';
 		// Sans code exploitable, la première lettre déterminante donne le sens de lecture.

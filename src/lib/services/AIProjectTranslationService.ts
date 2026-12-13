@@ -842,7 +842,10 @@ export function applyAIProjectTranslationResults(
 ): AIProjectTranslationApplyReport {
 	const { history } = getProjectSession(project);
 	const available = new Set(speechClips(project));
+	const { timeline } = project.content;
 	if (
+		timeline.getSubtitleTrack().locked ||
+		timeline.translations[edition.name]?.locked ||
 		[...successes.map(({ candidate }) => candidate), ...failures].some(
 			(candidate) =>
 				!available.has(candidate.subtitle) ||

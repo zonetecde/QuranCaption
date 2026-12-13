@@ -50,9 +50,15 @@
 	const audioOptions = $derived(
 		project.content.timeline.tracks
 			.filter((track) => track.type === TrackType.Audio)
-			.flatMap((track) => track.clips)
-			.filter((clip): clip is AssetClip => clip instanceof AssetClip)
-			.map((clip) => ({ clip, asset: project.content.getAssetById(clip.assetId) }))
+			.flatMap((track, index) =>
+				track.clips
+					.filter((clip): clip is AssetClip => clip instanceof AssetClip)
+					.map((clip) => ({
+						clip,
+						trackLabel: track.name || 'A' + (index + 1),
+						asset: project.content.getAssetById(clip.assetId)
+					}))
+			)
 			.filter((option) => option.asset)
 	);
 	const key = $derived(
@@ -189,9 +195,9 @@
 					<select class={inputClass} bind:value={selectedClipId} disabled={!audioOptions.length}>
 						{#each audioOptions as option (option.clip.id)}
 							<option value={option.clip.id}
-								>{option.asset!.fileName} ({(option.clip.startTime / 1000).toFixed(1)}–{(
-									option.clip.endTime / 1000
-								).toFixed(1)} s)</option
+								>{option.trackLabel} · {option.asset!.fileName} ({(
+									option.clip.startTime / 1000
+								).toFixed(1)}–{(option.clip.endTime / 1000).toFixed(1)} s)</option
 							>
 						{/each}
 					</select>

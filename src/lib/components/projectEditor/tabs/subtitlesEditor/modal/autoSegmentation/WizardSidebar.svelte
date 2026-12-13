@@ -17,6 +17,24 @@
 	);
 </script>
 
+{#snippet selectAudioTrack()}
+	{#if wizard.audioTracks.length > 1}
+		<label class="flex items-center gap-2 text-xs text-secondary">
+			<span>{$LL.editor.audioSourceLabel()}</span>
+			<select
+				class="min-w-0 flex-1 truncate rounded-md border border-color bg-secondary px-2 py-1 text-primary"
+				disabled={wizard.isRunning}
+				value={wizard.audioTrackId}
+				onchange={(event) => wizard.setAudioTrack(Number(event.currentTarget.value))}
+			>
+				{#each wizard.audioTracks as track, index (track.id)}
+					<option value={track.id}>{track.name || 'A' + (index + 1)}</option>
+				{/each}
+			</select>
+		</label>
+	{/if}
+{/snippet}
+
 <aside
 	class="max-lg:hidden w-[320px] min-w-[280px] min-h-0 overflow-y-auto border-e border-color bg-primary/80 p-5 space-y-4"
 >
@@ -34,6 +52,7 @@
 			{wizard.hasAudio() ? $LL.editor.audioDetected() : $LL.editor.noAudioClip()}
 		</div>
 		<div class="text-xs text-secondary break-words">{wizard.audioLabel()}</div>
+		{@render selectAudioTrack()}
 		<div class="text-[11px] text-thirdly">
 			{$LL.editor.selectModel()}: {versionLabel()}
 		</div>
@@ -59,6 +78,10 @@
 		{/each}
 	</nav>
 </aside>
+
+{#if wizard.audioTracks.length > 1}
+	<div class="px-3 py-1 lg:hidden">{@render selectAudioTrack()}</div>
+{/if}
 
 <nav class="flex shrink-0 items-center gap-1 border-b border-color px-3 text-xs lg:hidden">
 	<span class="min-w-0 flex-1 truncate text-secondary">

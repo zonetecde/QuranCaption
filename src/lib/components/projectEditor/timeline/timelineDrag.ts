@@ -15,6 +15,8 @@ export function timelineTools(): TimelineTools | undefined {
 }
 
 type Drag = {
+	vertical?: boolean;
+	cancel?: () => void;
 	label?: string;
 	keepCursor?: boolean;
 	start?: () => void;
@@ -48,7 +50,8 @@ export function createTimelineDrag() {
 			release = undefined;
 			if (!active) return;
 			try {
-				drag.end?.();
+				if (cancelled && drag.cancel) drag.cancel();
+				else drag.end?.();
 			} finally {
 				state.showCursor = true;
 				if (drag.label) {
@@ -63,7 +66,10 @@ export function createTimelineDrag() {
 			(event) => {
 				if (event.pointerId !== down.pointerId || event.defaultPrevented) return;
 				if (!active) {
-					if (Math.abs(event.clientX - down.clientX) < (down.pointerType === 'touch' ? 6 : 1))
+					if (
+						Math.abs(drag.vertical ? event.clientY - down.clientY : event.clientX - down.clientX) <
+						(down.pointerType === 'touch' ? 6 : 1)
+					)
 						return;
 					active = true;
 					if (drag.label) history.begin(drag.label);
@@ -81,6 +87,7 @@ export function createTimelineDrag() {
 		function up(event: PointerEvent): void {
 			if (event.pointerId !== down.pointerId) return;
 			// Le clic synthétique qui suit un glissement ne doit ni sélectionner ni déplacer le curseur.
+			if (drag.cancel && event.type === 'pointercancel') cancelled = true;
 			if (active && event.type === 'pointerup') suppressTimelineClick();
 			finish();
 		}
@@ -96,7 +103,7 @@ export function createTimelineDrag() {
 		window.addEventListener(
 			'keydown',
 			(event) => {
-				if (event.key !== 'Escape' || !active || !drag.label) return;
+				if (event.key !== 'Escape' || !active || (!drag.label && !drag.cancel)) return;
 				event.preventDefault();
 				event.stopPropagation();
 				cancelled = true;
@@ -118,6 +125,7 @@ export function suppressTimelineClick(): void {
 		'click',
 		(event) => {
 			controller.abort();
+			if (event.detail === 0 && !(event instanceof PointerEvent && event.pointerType)) return;
 			event.stopImmediatePropagation();
 			event.preventDefault();
 		},

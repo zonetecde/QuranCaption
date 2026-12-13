@@ -16,7 +16,13 @@ import { getVerseWordCount, validQuranAlignment } from '$lib/core/quran';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { Quran } from '$lib/classes/Quran';
-import { PredefinedSubtitleClip, SilenceClip, SubtitleClip, type Translation } from '$lib/classes';
+import {
+	AssetClip,
+	PredefinedSubtitleClip,
+	SilenceClip,
+	SubtitleClip,
+	type Translation
+} from '$lib/classes';
 import { VerseRange } from '$lib/classes/VerseRange.svelte';
 import type {
 	ApplySegmentationResponseParams,
@@ -48,6 +54,7 @@ import { TrackType } from '$lib/classes/enums';
 import type { SubtitleTrack } from '$lib/classes/Track.svelte';
 import { alignExistingSubtitles } from './align-existing';
 import { getProjectSession, projectChanged } from '$lib/editor/projectSession';
+import { bindAnalyzedSubtitles } from '$lib/editor/subtitleBindings';
 import { applyLoadedRiwayah } from './riwayah';
 
 /**
@@ -535,6 +542,14 @@ export async function applySegmentationResponseToProject(
 	if (!isCurrent()) return { status: 'cancelled' };
 	const { history } = getProjectSession(project);
 	const subtitleTrack = project.content.timeline.getRecitationTrack();
+	if (subtitleTrack.locked) return { status: 'cancelled' };
+	const audio = project.content.timeline.getMediaTrack(TrackType.Audio, params.audioTrackId);
+	const sourceIds = new Set(params.audioClipIds);
+	const sources = sourceIds.size
+		? audio.clips.filter(
+				(clip): clip is AssetClip => clip instanceof AssetClip && sourceIds.has(clip.id)
+			)
+		: [];
 	if (params.subtitleApplicationMode === 'align') {
 		return history.track('align existing subtitles', (): AutoSegmentationResult => {
 			if ((segmentationSource === 'api' || params.applyReading) && riwayah)
@@ -556,14 +571,15 @@ export async function applySegmentationResponseToProject(
 				if (!clip) continue;
 				storedAlignedSegment.startMs = clip.startTime;
 				storedAlignedSegment.endMs = clip.endTime;
+				if (clip.audioClipId == null && !(clip instanceof SilenceClip))
+					bindAnalyzedSubtitles([clip], sources);
 			}
 			const verseRange = VerseRange.getVerseRangeFromClips(
 				subtitleTrack.clips.filter((clip) => clip instanceof SubtitleClip),
 				0,
 				subtitleTrack.getDuration().ms
 			);
-			const audioTrack = project.content.timeline.getMediaTrack(TrackType.Audio);
-			project.detail.updateVideoDetailAttributesForTracks(audioTrack, subtitleTrack);
+			project.detail.updateVideoDetailAttributesForTracks(audio, subtitleTrack);
 			if (!headless) projectChanged(project, 'clips');
 			project.content.segmentationContext = {
 				audioId: response.audio_id ?? null,
@@ -768,6 +784,8 @@ export async function applySegmentationResponseToProject(
 		finalClips = builtClips;
 	}
 	finalClips.sort((a, b) => a.startTime - b.startTime);
+	const cues = finalClips.filter((clip) => !(clip instanceof SilenceClip));
+	if (segmentationSource !== 'import') bindAnalyzedSubtitles(cues, sources);
 	if (appendOffsetMs > 0) {
 		for (const clip of finalClips) {
 			const offset = relativeMs(appendOffsetMs);
@@ -786,6 +804,7 @@ export async function applySegmentationResponseToProject(
 	}
 	if (!isCurrent()) return { status: 'cancelled' };
 	if (!builtClips.length) return { status: 'failed', message: get(LL).editor.segmentationFailed() };
+	if (segmentationSource === 'import') bindAnalyzedSubtitles(cues, sources);
 	return history.track('apply subtitles', (): AutoSegmentationResult => {
 		if ((segmentationSource === 'api' || params.applyReading) && riwayah)
 			applyLoadedRiwayah(project, riwayah);
@@ -811,8 +830,7 @@ export async function applySegmentationResponseToProject(
 			0,
 			subtitleTrack.getDuration().ms
 		);
-		const audioTrack = project.content.timeline.getMediaTrack(TrackType.Audio);
-		project.detail.updateVideoDetailAttributesForTracks(audioTrack, subtitleTrack);
+		project.detail.updateVideoDetailAttributesForTracks(audio, subtitleTrack);
 		if (!headless) projectChanged(project, 'clips');
 		project.content.segmentationContext = {
 			audioId: append && existingClips.length > 0 ? null : (response.audio_id ?? null),

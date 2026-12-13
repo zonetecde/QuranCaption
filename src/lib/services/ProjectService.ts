@@ -5,7 +5,7 @@ import { decodeProject, encodeProject, editorCodec } from '$lib/editor/projectFi
 import { ProjectStore } from '$lib/core/ProjectStore';
 import { projectFiles } from '$lib/platform/atomicWrite';
 import { Project, ProjectContent, ProjectDetail, Utilities, VideoStyle } from '$lib/classes';
-import { ClipWithTranslation, CustomImageClip } from '$lib/classes/Clip.svelte';
+import { CustomImageClip } from '$lib/classes/Clip.svelte';
 import { readDir, remove, copyFile, exists, mkdir } from '@tauri-apps/plugin-fs';
 import { appDataDir, join } from '@tauri-apps/api/path';
 import { invoke } from '@tauri-apps/api/core';
@@ -113,18 +113,16 @@ interface ProjectPackageCustomImage {
 	size: number;
 }
 
-interface ProjectPackageLinkedImageDescriptor {
-	kind: 'subtitle' | 'style';
-	clipId?: number;
-	styleId?: string;
+interface ProjectPackageStyleImageDescriptor {
+	kind: 'style';
+	styleId: 'ayah-container-image';
 	sourcePath: string;
 	fileName: string;
 }
 
-interface ProjectPackageLinkedImage {
-	kind: 'subtitle' | 'style';
-	clipId?: number;
-	styleId?: string;
+interface ProjectPackageStyleImage {
+	kind: 'style';
+	styleId: 'ayah-container-image';
 	fileName: string;
 	size: number;
 }
@@ -146,7 +144,7 @@ interface ProjectPackageManifest {
 	project: ImportedProjectPayload;
 	assets: ProjectPackageAsset[];
 	customImages?: ProjectPackageCustomImage[];
-	linkedImages?: ProjectPackageLinkedImage[];
+	linkedImages?: ProjectPackageStyleImage[];
 	fonts?: ProjectPackageFont[];
 }
 
@@ -467,7 +465,7 @@ export class ProjectService {
 					copies.set(from.replaceAll('\\', '/'), to.replaceAll('\\', '/'));
 				}
 			}
-			// Les images de style et de sous-titres peuvent aussi référencer un fichier privé.
+			// Les images de style peuvent aussi référencer un fichier privé.
 			const data = JSON.stringify(file, (_, value) =>
 				typeof value === 'string' ? (copies.get(value.replaceAll('\\', '/')) ?? value) : value
 			);
@@ -567,29 +565,7 @@ export class ProjectService {
 					)
 				};
 			});
-		const linkedImages: ProjectPackageLinkedImageDescriptor[] = project.content.timeline.tracks
-			.flatMap((track) => track.clips)
-			.flatMap((clip, index) => {
-				if (!(clip instanceof ClipWithTranslation)) return [];
-				const sourcePath = clip.getAssociatedImagePath();
-				if (typeof sourcePath !== 'string' || sourcePath.trim().length === 0) return [];
-
-				const sourceFileName = sourcePath.split(/[\\/]/).pop() || 'subtitle-image';
-				return [
-					{
-						kind: 'subtitle' as const,
-						clipId: clip.id,
-						sourcePath,
-						fileName: this.getProjectPackageAssetFileName(
-							sourceFileName,
-							clip.id,
-							index,
-							'subtitle-image'
-						)
-					}
-				];
-			});
-
+		const linkedImages: ProjectPackageStyleImageDescriptor[] = [];
 		const bannerPath = project.content.videoStyle
 			.getStylesOfTarget('global')
 			.findStyle('ayah-container-image')?.value;
@@ -603,12 +579,7 @@ export class ProjectService {
 				kind: 'style',
 				styleId: 'ayah-container-image',
 				sourcePath: bannerPath,
-				fileName: this.getProjectPackageAssetFileName(
-					sourceFileName,
-					0,
-					linkedImages.length,
-					'style-image'
-				)
+				fileName: this.getProjectPackageAssetFileName(sourceFileName, 0, 0, 'style-image')
 			});
 		}
 
@@ -768,56 +739,19 @@ export class ProjectService {
 				);
 			}
 
-			const packagedLinkedImages = packageData?.linkedImages;
-			if (packagedLinkedImages !== undefined && !Array.isArray(packagedLinkedImages)) {
-				throw new Error('Invalid project package linked image manifest.');
+			const styleImages = packageData?.linkedImages;
+			if (styleImages !== undefined && (!Array.isArray(styleImages) || styleImages.length > 1)) {
+				throw new Error('Invalid project package style image manifest.');
 			}
-
-			const rawClipsById = new Map<number, Record<string, unknown>>();
-			for (const rawClip of rawClips) {
-				if (typeof rawClip.id === 'number' && Number.isFinite(rawClip.id)) {
-					rawClipsById.set(rawClip.id, rawClip);
-				}
-			}
-
-			const linkedClipIds = new Set<number>();
-			const linkedStyleIds = new Set<string>();
-			for (const packagedLinkedImage of packagedLinkedImages ?? []) {
+			for (const image of styleImages ?? []) {
 				if (
-					!packagedLinkedImage ||
-					typeof packagedLinkedImage.kind !== 'string' ||
-					typeof packagedLinkedImage.fileName !== 'string'
+					!image ||
+					image.kind !== 'style' ||
+					image.styleId !== 'ayah-container-image' ||
+					typeof image.fileName !== 'string'
 				) {
-					throw new Error('Invalid project package linked image manifest.');
+					throw new Error('Invalid project package style image manifest.');
 				}
-
-				if (packagedLinkedImage.kind === 'subtitle') {
-					if (
-						typeof packagedLinkedImage.clipId !== 'number' ||
-						!Number.isFinite(packagedLinkedImage.clipId) ||
-						packagedLinkedImage.styleId !== undefined ||
-						linkedClipIds.has(packagedLinkedImage.clipId)
-					) {
-						throw new Error('Invalid project package linked image manifest.');
-					}
-					linkedClipIds.add(packagedLinkedImage.clipId);
-					const rawClip = rawClipsById.get(packagedLinkedImage.clipId);
-					if (!rawClip) {
-						throw new Error('Project package linked image manifest does not match the project.');
-					}
-					rawClip.associatedImagePath = await join(assetsPath, packagedLinkedImage.fileName);
-					continue;
-				}
-
-				if (
-					packagedLinkedImage.kind !== 'style' ||
-					packagedLinkedImage.styleId !== 'ayah-container-image' ||
-					packagedLinkedImage.clipId !== undefined ||
-					linkedStyleIds.has(packagedLinkedImage.styleId)
-				) {
-					throw new Error('Invalid project package linked image manifest.');
-				}
-				linkedStyleIds.add(packagedLinkedImage.styleId);
 
 				const rawVideoStyle =
 					rawContent && typeof rawContent === 'object' && 'videoStyle' in rawContent
@@ -849,15 +783,12 @@ export class ProjectService {
 						(style) =>
 							style &&
 							typeof style === 'object' &&
-							(style as Record<string, unknown>).id === packagedLinkedImage.styleId
+							(style as Record<string, unknown>).id === image.styleId
 					);
 				if (!rawBannerStyle || typeof rawBannerStyle !== 'object') {
-					throw new Error('Project package linked image is missing its style.');
+					throw new Error('Project package style image is missing its style.');
 				}
-				(rawBannerStyle as Record<string, unknown>).value = await join(
-					assetsPath,
-					packagedLinkedImage.fileName
-				);
+				(rawBannerStyle as Record<string, unknown>).value = await join(assetsPath, image.fileName);
 			}
 
 			const packagedFonts = packageData?.fonts;

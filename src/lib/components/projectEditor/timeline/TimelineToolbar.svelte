@@ -26,7 +26,7 @@
 		const project = globalState.currentProject;
 		if (!project || target?.projectId !== project.detail.id) return;
 		return project.content.timeline.tracks
-			.find((track) => track.type === target.trackType)
+			.find((track) => track.clips.some((clip) => clip.id === target.clipId))
 			?.clips.find((clip) => clip.id === target.clipId);
 	});
 	let open = $state(false);
@@ -40,6 +40,7 @@
 			globalState.getTimelineState.cursorPosition
 		)?.id;
 		const item =
+			tracks?.querySelector<HTMLElement>('[data-edit-clip="' + selected?.id + '"]') ??
 			tracks?.querySelector<HTMLElement>('[data-active-item]') ??
 			tracks?.querySelector<HTMLElement>('[data-subtitle-id="' + id + '"]');
 		if (!item) {
@@ -119,14 +120,12 @@
 		{@render tool('my_location', $labels.centerPlayhead(), () =>
 			globalState.getVideoPreviewState.scrollTimelineToCursor()
 		)}
-		{#if style}
-			{@render tool(
-				'checklist',
-				$labels.multipleSelection(),
-				() => (tools.multiple = !tools.multiple),
-				tools.multiple
-			)}
-		{/if}
+		{@render tool(
+			'checklist',
+			$labels.multipleSelection(),
+			() => (tools.multiple = !tools.multiple),
+			tools.multiple
+		)}
 		{#if selected}
 			{@render tool('content_copy', $LL.common.copy(), () => editTimelineAsset('copy'))}
 			{@render tool('content_cut', $LL.common.cut(), () => editTimelineAsset('cut'))}

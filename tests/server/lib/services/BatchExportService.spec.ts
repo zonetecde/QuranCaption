@@ -127,8 +127,9 @@ describe('BatchExportService', () => {
 		expect(project.projectEditorState.export.videoStartTime).toBe(0);
 		expect(project.projectEditorState.export.videoEndTime).toBe(5000);
 		first.clips.push(new AssetClip(0, 3000, 2));
-		const [unsupported] = await inspectBatchExportEligibility([item]);
-		expect(unsupported).toMatchObject({ project: null, reason: 'EXPORT_SETTINGS_INVALID' });
+		const [multitrack] = await inspectBatchExportEligibility([item]);
+		expect(multitrack.reason).toBeNull();
+		expect(multitrack.project).toBe(project);
 	});
 
 	it('preserves Batch order, runs one export at a time and reserves collision-free paths', async () => {

@@ -93,7 +93,7 @@ export async function rearrangeProjectSubtitles(
 	 */
 	function assertCurrent(): void {
 		signal.throwIfAborted();
-		if (!isCurrent() || getSpeechTrack(project) !== track)
+		if (track.locked || !isCurrent() || getSpeechTrack(project) !== track)
 			throw new Error(copy.rearrangeSourceChanged());
 	}
 	assertCurrent();
@@ -134,7 +134,6 @@ export async function rearrangeProjectSubtitles(
 			Object.getPrototypeOf(clip) === SpeechClip.prototype &&
 			clip.alignmentMetadata?.words.length &&
 			!clip.parts.some((part) => part.inlineStyleRuns?.length) &&
-			!clip.associatedImagePath &&
 			!clip.visualMergeGroupId &&
 			!clip.wbwTimestampsManuallyEdited
 		) {
@@ -207,9 +206,10 @@ export async function rearrangeProjectSubtitles(
 		eligible.set(clip.id, clip);
 		wordCount += words.length;
 		for (const word of words) {
-			let previous = timeline[timeline.length - 1];
+			let previous = timeline.at(-1);
 			if (previous?.type === 'speech') {
 				const last = previous.words[previous.words.length - 1];
+				if (eligible.get(last.clipId!)?.audioClipId !== clip.audioClipId) previous = undefined;
 				if (word.startMs - last.endMs >= 1000) {
 					timeline.push({
 						type: 'silence',
@@ -431,6 +431,7 @@ export async function rearrangeProjectSubtitles(
 						end: wordOffsetSeconds(word.endMs, start)
 					}))
 				});
+				clip.audioClipId = source.audioClipId;
 				clip.needsReview = words.some((word) => eligible.get(word.clipId!)!.needsReview);
 				clip.needsCoverageReview = words.some(
 					(word) => eligible.get(word.clipId!)!.needsCoverageReview

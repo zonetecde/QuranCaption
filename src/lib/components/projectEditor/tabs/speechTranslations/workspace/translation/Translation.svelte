@@ -42,6 +42,10 @@
 		previousSubtitle?: SpeechClip;
 	} = $props();
 
+	const locked = $derived(
+		project.content.timeline.getSubtitleTrack().locked ||
+			project.content.timeline.translations[edition.name]?.locked === true
+	);
 	const copy = $derived($LL.translations);
 	const translationsEditorState = $derived(() => project.projectEditorState.translationsEditor);
 	const translation = $derived(() => subtitle.getTranslation(edition));
@@ -131,6 +135,7 @@
 	 * @returns {void}
 	 */
 	function updateText(id: string, value: string): void {
+		if (locked) return;
 		history.track('edit structured translation', () => {
 			translation().textPart(id).text = value;
 			clearRanges(id);
@@ -256,6 +261,7 @@
 	 * @returns {void}
 	 */
 	function updateQuranRange(anchor: QuranPart, startUnitIndex: number, endUnitIndex: number): void {
+		if (locked) return;
 		const settings = getMutableQuranSettings(anchor);
 		settings.startUnitIndex = Math.min(startUnitIndex, endUnitIndex);
 		settings.endUnitIndex = Math.max(startUnitIndex, endUnitIndex);
@@ -275,6 +281,7 @@
 	 * @returns {void}
 	 */
 	function beginQuranRangeDrag(anchor: QuranPart, unitIndex: number, event: PointerEvent): void {
+		if (locked) return;
 		if (!event.isPrimary || event.button !== 0 || quranDragHistoryActive) return;
 		(event.currentTarget as HTMLElement).releasePointerCapture(event.pointerId);
 		event.preventDefault();
@@ -315,6 +322,7 @@
 	 * @returns {void}
 	 */
 	function selectSingleQuranUnit(anchor: QuranPart, unitIndex: number): void {
+		if (locked) return;
 		history.track('select Quran translation range', () => {
 			updateQuranRange(anchor, unitIndex, unitIndex);
 		});
@@ -327,6 +335,7 @@
 	 * @returns {void}
 	 */
 	function setQuranManualMode(anchor: QuranPart, manual: boolean): void {
+		if (locked) return;
 		history.track('toggle manual Quran translation', () => {
 			const settings = getMutableQuranSettings(anchor);
 			if (manual && !settings.manualText) settings.manualText = getSelectedQuranText(anchor);
@@ -344,6 +353,7 @@
 	 * @returns {void}
 	 */
 	function updateQuranManualText(anchor: QuranPart, value: string): void {
+		if (locked) return;
 		history.track('edit structured translation', () => {
 			const settings = getMutableQuranSettings(anchor);
 			settings.manualText = value;
@@ -381,6 +391,7 @@
 	 * @returns {void}
 	 */
 	function applyInlineStyles(start: number, end: number): void {
+		if (locked) return;
 		const flags: TranslationInlineStyleFlags = {
 			bold: translationsEditorState().inlineStyleBoldEnabled,
 			italic: translationsEditorState().inlineStyleItalicEnabled,
@@ -458,7 +469,7 @@
 			<button
 				type="button"
 				class="btn px-3 py-2 text-xs disabled:opacity-50"
-				disabled={!resolvedText().trim()}
+				disabled={locked || !resolvedText().trim()}
 				onclick={() =>
 					history.track('review translation', () =>
 						translation().updateStatus('reviewed', edition, project)
@@ -489,6 +500,7 @@
 									>{label}</span
 								>
 								<textarea
+									readonly={locked}
 									value={translation().textPart(anchor.id).text ?? ''}
 									oninput={(event) => updateText(anchor.id, event.currentTarget.value)}
 									onkeydown={(event) =>
@@ -530,6 +542,7 @@
 							</div>
 						</div>
 						<textarea
+							readonly={locked}
 							value={translation().textPart(anchor.id).text ?? ''}
 							oninput={(event) => updateText(anchor.id, event.currentTarget.value)}
 							onkeydown={(event) =>
@@ -598,6 +611,7 @@
 									<input
 										type="checkbox"
 										checked={settings.isBruteForce}
+										disabled={locked}
 										onchange={(event) => setQuranManualMode(anchor, event.currentTarget.checked)}
 									/>
 									{copy.manualTranslation()}
@@ -609,6 +623,7 @@
 							<p class="mt-3 text-sm text-thirdly">{copy.quranTranslationMissing()}</p>
 						{:else if settings.isBruteForce}
 							<textarea
+								readonly={locked}
 								aria-label={copy.manualTranslation()}
 								value={settings.manualText}
 								oninput={(event) => updateQuranManualText(anchor, event.currentTarget.value)}

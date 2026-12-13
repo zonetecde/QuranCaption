@@ -36,6 +36,10 @@
 		previousSubtitle?: SubtitleClip;
 	} = $props();
 
+	const locked = $derived(
+		project.content.timeline.getSubtitleTrack().locked ||
+			project.content.timeline.translations[edition.name]?.locked === true
+	);
 	let translation = $derived(() => {
 		return subtitle.getTranslation(edition) as VerseTranslation;
 	});
@@ -107,7 +111,8 @@
 			) as VerseTranslation;
 			// Alors on highlight toute la traduction du sous-titre précédent
 			const isTranslationLocked =
-				translation().isStatusComplete() && translation().status !== 'automatically trimmed';
+				locked ||
+				(translation().isStatusComplete() && translation().status !== 'automatically trimmed');
 
 			// Met à jour les indices de début et de fin de la traduction du sous-titre précédent
 			if (
@@ -355,7 +360,7 @@
 		startUnitIndex: number,
 		endUnitIndex: number
 	): void {
-		if (translation().type !== 'verse' || !isTranslationWbwMappingMode()) return;
+		if (locked || translation().type !== 'verse' || !isTranslationWbwMappingMode()) return;
 
 		const start = Math.min(startUnitIndex, endUnitIndex);
 		const end = Math.max(startUnitIndex, endUnitIndex);
@@ -373,6 +378,7 @@
 	 * @returns {void}
 	 */
 	function clearCurrentWbwMapping(arabicWordIndex: number): void {
+		if (locked) return;
 		ProjectHistoryManager.track('clear translation wbw mapping', () => {
 			translation().clearWbwRange(arabicWordIndex);
 		});
@@ -384,6 +390,7 @@
 	 * @returns {void}
 	 */
 	function clearAllWbwMappings(): void {
+		if (locked) return;
 		ProjectHistoryManager.track('clear all translation wbw mappings', () => {
 			translation().clearWbwRanges();
 		});
@@ -394,6 +401,7 @@
 	 * Applique (toggle) les styles actifs à la sélection courante puis nettoie la sélection.
 	 */
 	function applyInlineStylesFromSelection(startWordIndex: number, endWordIndex: number): void {
+		if (locked) return;
 		if (translation().type !== 'verse' || !isInlineStyleMode()) return;
 		const flags = getCurrentInlineStyleFlags();
 		// Rien a appliquer si aucun toggle n'est actif dans le panneau.
@@ -405,6 +413,7 @@
 	}
 
 	function beginWordSelectionEditing(): void {
+		if (locked) return;
 		if (
 			translation().type !== 'verse' ||
 			!translation().isBruteForce ||
@@ -416,6 +425,7 @@
 	}
 
 	function wordClicked(i: number): void {
+		if (locked) return;
 		if (translation().type === 'verse' && !isInlineStyleMode() && !isTranslationWbwMappingMode()) {
 			beginWordSelectionEditing();
 			if (i < translation().startWordIndex) {
@@ -452,6 +462,7 @@
 	}
 
 	function handleMouseDown(i: number, event: MouseEvent): void {
+		if (locked) return;
 		if (translation().type === 'verse' && !isInlineStyleMode() && !isTranslationWbwMappingMode()) {
 			event.preventDefault();
 			ProjectHistoryManager.begin('trim translation');
@@ -464,6 +475,7 @@
 	}
 
 	function handleMouseEnter(i: number): void {
+		if (locked) return;
 		if (
 			isDragging &&
 			translation().type === 'verse' &&
@@ -515,6 +527,7 @@
 	 * @returns {void}
 	 */
 	function setManualEdit(enabled: boolean): void {
+		if (locked) return;
 		ProjectHistoryManager.track('toggle manual translation edit', () => {
 			translation().isBruteForce = enabled;
 			if (enabled) translation().updateStatus('reviewed', edition, project);
@@ -524,6 +537,7 @@
 	}
 
 	function handleTranslationInput(event: Event): void {
+		if (locked) return;
 		const rawValue = (event.target as HTMLInputElement).value;
 		editableTranslationValue = rawValue;
 
@@ -536,6 +550,7 @@
 	 * @returns {void}
 	 */
 	function handleTranslationInputFocus(): void {
+		if (locked) return;
 		ProjectHistoryManager.begin('edit translation text');
 		isTextHistoryTransaction = true;
 	}
@@ -806,6 +821,7 @@
 				<!-- prettier-ignore -->
 				<input
 					bind:this={translationInput}
+					readonly={locked}
 					type="text"
 					value={editableTranslationValue}
 					onfocus={handleTranslationInputFocus}

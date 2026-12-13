@@ -26,6 +26,7 @@ async function runAutoSegmentationFromImportedJsonCore(
 	options: Pick<
 		AutoSegmentationOptions,
 		| 'audioLaneIndex'
+		| 'audioTrackId'
 		| 'fillBySilence'
 		| 'extendBeforeSilence'
 		| 'extendBeforeSilenceMs'
@@ -40,16 +41,20 @@ async function runAutoSegmentationFromImportedJsonCore(
 	const extendBeforeSilence: boolean = options.extendBeforeSilence ?? false;
 	const extendBeforeSilenceMs: number = options.extendBeforeSilenceMs ?? 0;
 	const audioLaneIndex = options.audioLaneIndex ?? 0;
+	const audioTrackId = options.audioTrackId;
+	if (project.content.timeline.getRecitationTrack().locked) return { status: 'cancelled' };
 
-	const audioInfo = getAutoSegmentationAudioInfo(project, audioLaneIndex);
+	const audioInfo = getAutoSegmentationAudioInfo(project, audioLaneIndex, audioTrackId);
 	const riwayah = audioInfo?.riwayah;
-	const audioClips = getAutoSegmentationAudioClips(project, audioLaneIndex);
+	const audioClips = getAutoSegmentationAudioClips(project, audioLaneIndex, audioTrackId);
 	if ((!audioInfo || audioClips.length === 0) && !headless) {
 		return { status: 'failed', message: 'No audio clip found in the project.' };
 	}
 
 	// Re-timing audio en parallèle (point d'attente : apply).
-	const audioNormalizationPromise = headless ? undefined : normalizeAudioForProject(project);
+	const audioNormalizationPromise = headless
+		? undefined
+		: normalizeAudioForProject(project, audioTrackId);
 
 	try {
 		const parsed = parseImportedSegmentationJson(importedPayload);
@@ -60,7 +65,15 @@ async function runAutoSegmentationFromImportedJsonCore(
 						undefined,
 						audioLaneIndex,
 						riwayah,
-						project,
+						{
+							audioPath: audioInfo?.filePath ?? '',
+							audioClips: audioClips.map((clip) => ({
+								path: clip.filePath,
+								startMs: clip.startMs,
+								endMs: clip.endMs,
+								sourceStartMs: clip.sourceStartMs
+							}))
+						},
 						isCurrent
 					)
 				: parsed.response;
@@ -84,7 +97,9 @@ async function runAutoSegmentationFromImportedJsonCore(
 			isCurrent,
 			project,
 			headless,
-			audioNormalizationPromise
+			audioNormalizationPromise,
+			audioClipIds: audioClips.flatMap(({ clipId }) => (clipId === undefined ? [] : [clipId])),
+			audioTrackId
 		});
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);
@@ -105,6 +120,7 @@ export async function runAutoSegmentationFromImportedJsonForProject(
 	options: Pick<
 		AutoSegmentationOptions,
 		| 'audioLaneIndex'
+		| 'audioTrackId'
 		| 'fillBySilence'
 		| 'extendBeforeSilence'
 		| 'extendBeforeSilenceMs'
@@ -127,6 +143,7 @@ export async function runAutoSegmentationFromImportedJson(
 	options: Pick<
 		AutoSegmentationOptions,
 		| 'audioLaneIndex'
+		| 'audioTrackId'
 		| 'fillBySilence'
 		| 'extendBeforeSilence'
 		| 'extendBeforeSilenceMs'

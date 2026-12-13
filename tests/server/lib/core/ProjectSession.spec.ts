@@ -5,7 +5,7 @@ import { ProjectStore } from '$lib/core/ProjectStore';
 import { TrackClipQueries } from '$lib/core/TrackClipQueries';
 import { readProjectFile } from '$lib/core/document';
 import {
-	assertRenderableTracks,
+	validateTracks,
 	canSplit,
 	subtitleTrack,
 	selectTrack,
@@ -67,7 +67,7 @@ it('shares media, undo, persistence and translation links with a different proje
 	const linked = translationTracks(citation, ['fr', 'en']);
 	expect(linked.map((t) => t.id)).toEqual(['translation:fr', 'translation:en']);
 	expect(linked[0].clips[0].source).toBe(citation[0]);
-	expect(() => assertRenderableTracks(tracks)).toThrow();
+	expect(() => validateTracks(tracks)).not.toThrow();
 	const write = vi.fn().mockResolvedValue(undefined);
 	const store = new ProjectStore(
 		{

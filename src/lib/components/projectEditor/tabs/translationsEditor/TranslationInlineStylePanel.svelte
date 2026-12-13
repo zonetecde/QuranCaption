@@ -63,6 +63,8 @@
 	async function resetAllInlineStyles(): Promise<void> {
 		const project = globalState.currentProject;
 		if (!project) return;
+		const { timeline } = project.content;
+		if (timeline.getSubtitleTrack().locked) return;
 		const isCurrent = projectTask(project);
 		const confirm = await ModalManager.confirmModal($LL.translations.resetInlineStylesConfirm());
 		if (!confirm || !isCurrent()) return;
@@ -70,7 +72,8 @@
 		getProjectSession(project).history.track('reset inline styles', () => {
 			for (const clip of project.content.timeline.getSubtitleTrack().clips) {
 				if (!(clip instanceof ClipWithTranslation)) continue;
-				for (const translation of Object.values(clip.translations)) {
+				for (const [edition, translation] of Object.entries(clip.translations)) {
+					if (timeline.translations[edition]?.locked) continue;
 					if (
 						translation instanceof SpeechTranslation ||
 						(translation instanceof VerseTranslation && translation.inlineStyleRuns.length)

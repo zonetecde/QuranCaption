@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { TrackType } from '$lib/classes/enums';
 	import { styleLabelId } from './styleDependencies';
 	import { normalizeTimeMs } from '$lib/core/time';
 	import { globalState } from '$lib/runes/main.svelte';
@@ -366,23 +367,30 @@
 	 * @returns {boolean} `true` si au moins un clip a été déplacé.
 	 */
 	function removeVideoClipOverlaps(): boolean {
-		let cumulativeOffset = 0;
-		let previousEndTime = -1;
 		let changed = false;
-
-		for (const clip of globalState.getVideoTrack.clips) {
-			const shiftedStartTime = clip.startTime + cumulativeOffset;
-			if (shiftedStartTime <= previousEndTime) {
-				cumulativeOffset += previousEndTime + 1 - shiftedStartTime;
+		for (const track of globalState.currentProject!.content.timeline.tracks) {
+			// Les séquences liées conservent leurs positions explicites pour ne pas décaler le son.
+			if (
+				track.type !== TrackType.Video ||
+				track.locked ||
+				track.clips.some((c) => c.linkId != null)
+			)
+				continue;
+			let cumulativeOffset = 0;
+			let previousEndTime = -1;
+			for (const clip of track.clips) {
+				const shiftedStartTime = clip.startTime + cumulativeOffset;
+				if (shiftedStartTime <= previousEndTime) {
+					cumulativeOffset += previousEndTime + 1 - shiftedStartTime;
+				}
+				if (cumulativeOffset > 0) {
+					clip.startTime += cumulativeOffset;
+					clip.endTime += cumulativeOffset;
+					changed = true;
+				}
+				previousEndTime = clip.endTime;
 			}
-			if (cumulativeOffset > 0) {
-				clip.startTime += cumulativeOffset;
-				clip.endTime += cumulativeOffset;
-				changed = true;
-			}
-			previousEndTime = clip.endTime;
 		}
-
 		return changed;
 	}
 

@@ -122,7 +122,8 @@ async function applyPreloadSegmentsToProjectCore(
 			applyReading: true,
 			project,
 			isCurrent,
-			audioNormalizationPromise
+			audioNormalizationPromise,
+			audioClipIds: audioClips.flatMap(({ clipId }) => (clipId === undefined ? [] : [clipId]))
 		});
 	} catch (error) {
 		const message = error instanceof Error ? error.message : String(error);

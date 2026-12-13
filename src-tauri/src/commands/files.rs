@@ -52,22 +52,18 @@ pub struct ProjectPackageCustomImage {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ProjectPackageLinkedImageInput {
+pub struct ProjectPackageStyleImageInput {
     pub kind: String,
-    pub clip_id: Option<i64>,
-    pub style_id: Option<String>,
+    pub style_id: String,
     pub source_path: String,
     pub file_name: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ProjectPackageLinkedImage {
+pub struct ProjectPackageStyleImage {
     pub kind: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub clip_id: Option<i64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub style_id: Option<String>,
+    pub style_id: String,
     pub file_name: String,
     pub size: u64,
 }
@@ -97,7 +93,7 @@ pub struct ProjectPackageManifest {
     #[serde(default)]
     pub custom_images: Vec<ProjectPackageCustomImage>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub linked_images: Vec<ProjectPackageLinkedImage>,
+    pub linked_images: Vec<ProjectPackageStyleImage>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fonts: Vec<ProjectPackageFont>,
 }
@@ -158,32 +154,16 @@ fn validate_project_package_manifest(manifest: &ProjectPackageManifest) -> Resul
             return Err("Project package contains duplicate custom image clip IDs".to_string());
         }
     }
-    let mut linked_clip_ids = HashSet::with_capacity(manifest.linked_images.len());
-    let mut linked_style_ids = HashSet::with_capacity(manifest.linked_images.len());
-    for linked_image in &manifest.linked_images {
-        validate_project_package_file_name(&linked_image.file_name)?;
-        if !file_names.insert(linked_image.file_name.as_str()) {
+    if manifest.linked_images.len() > 1 {
+        return Err("Project package contains duplicate style images".to_string());
+    }
+    for image in &manifest.linked_images {
+        validate_project_package_file_name(&image.file_name)?;
+        if !file_names.insert(image.file_name.as_str()) {
             return Err("Project package contains duplicate asset names".to_string());
         }
-        match linked_image.kind.as_str() {
-            "subtitle" if linked_image.clip_id.is_some() && linked_image.style_id.is_none() => {
-                if !linked_clip_ids.insert(linked_image.clip_id.unwrap()) {
-                    return Err(
-                        "Project package contains duplicate linked image clip IDs".to_string()
-                    );
-                }
-            }
-            "style"
-                if linked_image.clip_id.is_none()
-                    && linked_image.style_id.as_deref() == Some("ayah-container-image") =>
-            {
-                if !linked_style_ids.insert(linked_image.style_id.as_deref().unwrap()) {
-                    return Err(
-                        "Project package contains duplicate linked image styles".to_string()
-                    );
-                }
-            }
-            _ => return Err("Invalid project package linked image metadata".to_string()),
+        if image.kind != "style" || image.style_id != "ayah-container-image" {
+            return Err("Invalid project package style image metadata".to_string());
         }
     }
     let mut font_families = HashSet::with_capacity(manifest.fonts.len());
@@ -213,7 +193,7 @@ pub fn pack_project_archive(
     project_json: String,
     assets: Vec<ProjectPackageAssetInput>,
     custom_images: Vec<ProjectPackageCustomImageInput>,
-    linked_images: Vec<ProjectPackageLinkedImageInput>,
+    linked_images: Vec<ProjectPackageStyleImageInput>,
     fonts: Vec<ProjectPackageFontInput>,
 ) -> Result<(), String> {
     let package_file_count = assets
@@ -283,30 +263,29 @@ pub fn pack_project_archive(
         ));
     }
 
-    let mut prepared_linked_images = Vec::with_capacity(linked_images.len());
-    for linked_image in linked_images {
-        validate_project_package_file_name(&linked_image.file_name)?;
-        if !file_names.insert(linked_image.file_name.clone()) {
+    let mut prepared_style_images = Vec::with_capacity(linked_images.len());
+    for style_image in linked_images {
+        validate_project_package_file_name(&style_image.file_name)?;
+        if !file_names.insert(style_image.file_name.clone()) {
             return Err("Project package contains duplicate asset names".to_string());
         }
 
-        let source_path = path_utils::normalize_existing_path(&linked_image.source_path);
+        let source_path = path_utils::normalize_existing_path(&style_image.source_path);
         let metadata = fs::metadata(&source_path)
-            .map_err(|error| format!("Unable to read project linked image: {}", error))?;
+            .map_err(|error| format!("Unable to read project style image: {}", error))?;
         if !metadata.is_file() {
             return Err(format!(
-                "Project linked image is not a file: {}",
-                linked_image.source_path
+                "Project style image is not a file: {}",
+                style_image.source_path
             ));
         }
 
-        prepared_linked_images.push((
+        prepared_style_images.push((
             source_path,
-            ProjectPackageLinkedImage {
-                kind: linked_image.kind,
-                clip_id: linked_image.clip_id,
-                style_id: linked_image.style_id,
-                file_name: linked_image.file_name,
+            ProjectPackageStyleImage {
+                kind: style_image.kind,
+                style_id: style_image.style_id,
+                file_name: style_image.file_name,
                 size: metadata.len(),
             },
         ));
@@ -347,9 +326,9 @@ pub fn pack_project_archive(
             .iter()
             .map(|(_, custom_image)| custom_image.clone())
             .collect(),
-        linked_images: prepared_linked_images
+        linked_images: prepared_style_images
             .iter()
-            .map(|(_, linked_image)| linked_image.clone())
+            .map(|(_, style_image)| style_image.clone())
             .collect(),
         fonts: prepared_fonts
             .iter()
@@ -414,18 +393,18 @@ pub fn pack_project_archive(
             }
         }
 
-        for (source_path, linked_image) in &prepared_linked_images {
+        for (source_path, style_image) in &prepared_style_images {
             archive
-                .start_file(format!("assets/{}", linked_image.file_name), options)
-                .map_err(|error| format!("Unable to add project linked image: {}", error))?;
+                .start_file(format!("assets/{}", style_image.file_name), options)
+                .map_err(|error| format!("Unable to add project style image: {}", error))?;
             let mut source =
                 BufReader::new(fs::File::open(source_path).map_err(|error| error.to_string())?);
             let copied =
                 std::io::copy(&mut source, &mut archive).map_err(|error| error.to_string())?;
-            if copied != linked_image.size {
+            if copied != style_image.size {
                 return Err(format!(
-                    "Project linked image changed while it was being packaged: {}",
-                    linked_image.file_name
+                    "Project style image changed while it was being packaged: {}",
+                    style_image.file_name
                 ));
             }
         }
@@ -573,22 +552,22 @@ pub fn unpack_project_archive(
             output.flush().map_err(|error| error.to_string())?;
         }
 
-        for linked_image in &manifest.linked_images {
-            let entry_name = format!("assets/{}", linked_image.file_name);
+        for style_image in &manifest.linked_images {
+            let entry_name = format!("assets/{}", style_image.file_name);
             let mut archive_asset = archive.by_name(&entry_name).map_err(|_error| {
                 format!(
-                    "Project package linked image is missing: {}",
-                    linked_image.file_name
+                    "Project package style image is missing: {}",
+                    style_image.file_name
                 )
             })?;
-            if archive_asset.size() != linked_image.size {
+            if archive_asset.size() != style_image.size {
                 return Err(format!(
-                    "Project package linked image size is invalid: {}",
-                    linked_image.file_name
+                    "Project package style image size is invalid: {}",
+                    style_image.file_name
                 ));
             }
 
-            let output_path = destination_path.join(&linked_image.file_name);
+            let output_path = destination_path.join(&style_image.file_name);
             let mut output = fs::OpenOptions::new()
                 .write(true)
                 .create_new(true)
@@ -596,10 +575,10 @@ pub fn unpack_project_archive(
                 .map_err(|error| error.to_string())?;
             let copied = std::io::copy(&mut archive_asset, &mut output)
                 .map_err(|error| error.to_string())?;
-            if copied != linked_image.size {
+            if copied != style_image.size {
                 return Err(format!(
-                    "Project package linked image copy is incomplete: {}",
-                    linked_image.file_name
+                    "Project package style image copy is incomplete: {}",
+                    style_image.file_name
                 ));
             }
             output.flush().map_err(|error| error.to_string())?;

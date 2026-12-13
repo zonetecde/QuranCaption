@@ -700,10 +700,12 @@ test('clears editor selections that refer to replaced subtitles', async () => {
 	expect(project.projectEditorState.stylesEditor.selectedSubtitles).toEqual([]);
 });
 
-test('retains untimed and decorated clips unchanged and reports them', async () => {
+test('retains untimed and inline-styled clips unchanged and reports them', async () => {
 	const untimed = new SpeechClip(2000, 3000, 'untimed');
-	const decorated = subtitle(4000, 'image caption');
-	decorated.associatedImagePath = '/image.png';
+	const decorated = subtitle(4000, 'styled caption');
+	decorated.parts[0].inlineStyleRuns = [
+		{ startWordIndex: 1, endWordIndex: 1, bold: true, italic: false, underline: false }
+	];
 	track.clips = [subtitle(0, 'one two'), untimed, decorated];
 	const result = await rearrangeProjectSubtitles(
 		project,

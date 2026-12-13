@@ -57,6 +57,7 @@ import java.io.InputStream
 import java.security.KeyStore
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -74,6 +75,7 @@ class PreviewRect {
 @InvokeArg
 class StartFfmpegArgs {
     lateinit var arguments: Array<String>
+    var streaming: Boolean = false
 }
 
 @InvokeArg
@@ -292,6 +294,7 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
     override fun onDestroy() {
         removePreview()
         previewWebView = null
+        streamingExecutor.shutdown()
     }
 
     /** Copie les deux sources de test du paquet dans le cache privé de cette application. */
@@ -306,6 +309,8 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
 
     // Les sondes et décodages successifs peuvent évincer un export actif de l'historique FFmpegKit.
     private val ffmpegSessions = ConcurrentHashMap<Long, Pair<FFmpegSession, Int>>()
+    // Les FIFO se bloquent mutuellement si un décodeur actif prive son consommateur d'un thread.
+    private val streamingExecutor = Executors.newCachedThreadPool()
     private val securePreferences by lazy {
         hostActivity.getSharedPreferences(SECURE_PREFERENCES_NAME, Activity.MODE_PRIVATE)
     }
@@ -327,10 +332,12 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
             val args = invoke.parseArgs(StartFfmpegArgs::class.java)
             require(args.arguments.isNotEmpty()) { "FFmpeg arguments cannot be empty" }
 
-            val session = FFmpegKit.executeWithArgumentsAsync(
-                args.arguments,
-                FFmpegSessionCompleteCallback { }
-            )
+            val done = FFmpegSessionCompleteCallback { }
+            val session = if (args.streaming) {
+                FFmpegKit.executeWithArgumentsAsync(args.arguments, done, streamingExecutor)
+            } else {
+                FFmpegKit.executeWithArgumentsAsync(args.arguments, done)
+            }
             ffmpegSessions[session.sessionId] = session to 0
             invoke.resolve(
                 JSObject().apply {

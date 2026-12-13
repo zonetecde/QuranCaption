@@ -1,15 +1,17 @@
 <script lang="ts">
+	import ClipCommands from '../ClipCommands.svelte';
 	import { normalizeTimeMs } from '$lib/core/time';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { CustomTextClip } from '$lib/classes/Clip.svelte';
-	import { createTimelineDrag } from '../timelineDrag';
+	import { createTimelineDrag, timelineTools } from '../timelineDrag';
 	const drag = createTimelineDrag();
+	const tools = timelineTools();
 	import { timeToPixels, pixelsToTime } from '$lib/editor/timelineGeometry';
 	import type { Track } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
 	import ContextMenu, { Item } from 'svelte-contextmenu';
 	import { currentMenu } from 'svelte-contextmenu/stores';
-	import { onDestroy } from 'svelte';
+	import { flushSync, onDestroy } from 'svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import {
 		getSnappedTimelineCustomClipTime,
@@ -45,7 +47,8 @@
 			: timeToPixels(clip.startTime, globalState.getTimelineState.zoom);
 	});
 
-	let contextMenu: ContextMenu | null = null;
+	let contextMenu: ContextMenu | null = $state(null);
+	let menuRequested = $state(false);
 	let contextTime = 0;
 	const sourceId = $derived(
 		clip instanceof GlobalTimedOverlayTimelineClip ? clip.getSourceClipId() : clip.id
@@ -68,11 +71,16 @@
 			'multiline'
 		);
 		if (value === original || !value || track.getClipById(source.id) !== source) return;
-		source.setStyle('text', value);
+		if (track.locked) return;
+		ProjectHistoryManager.track('edit custom text', () => source.setStyle('text', value));
 		globalState.updateVideoPreviewUI();
 	}
 
 	function removeClip(_e: MouseEvent): void {
+		if (sourceId !== null) {
+			editTimelineAsset('delete', track, sourceId);
+			return;
+		}
 		if (clip instanceof GlobalTimedOverlayTimelineClip) {
 			const sourceClipId = clip.getSourceClipId();
 			if (sourceClipId === null) return;
@@ -93,7 +101,7 @@
 	 * @returns {void}
 	 */
 	function startDrag(event: PointerEvent, edge?: 'left' | 'right'): void {
-		if (event.button !== 0) return;
+		if (event.button !== 0 || track.locked || track.freeSubtitle) return;
 		event.stopPropagation();
 		if (!edge) {
 			if (
@@ -148,15 +156,22 @@
 		? 'ring-2 ring-inset ring-[var(--accent-primary)]'
 		: ''}"
 	style="width: {clip.getWidth(globalState.getTimelineState.zoom)}px; left: {positionLeft()}px;"
+	data-edit-clip={track.freeSubtitle ? sourceId : undefined}
 	data-timeline-selectable-clip={sourceId === null ? undefined : ''}
 	oncontextmenu={(e) => {
 		e.preventDefault();
+		if (track.locked) return;
+		selectTimelineClip(track, sourceId, false, true);
 		contextTime =
 			(clip.getAlwaysShow() ? 0 : clip.startTime) +
 			pixelsToTime(
 				e.clientX - e.currentTarget.getBoundingClientRect().left,
 				globalState.getTimelineState.zoom
 			);
+		if (!menuRequested) {
+			menuRequested = true;
+			flushSync();
+		}
 		contextMenu!.show(e);
 	}}
 	data-active-item={isTimelineClipSelected(track, sourceId) || undefined}
@@ -166,11 +181,14 @@
 	onpointerdown={(event) => startDrag(event)}
 	onclick={(event) => {
 		if (event instanceof PointerEvent && event.pointerType === 'touch')
-			selectTimelineClip(track, sourceId);
+			selectTimelineClip(track, sourceId, !!tools?.multiple);
 	}}
 >
 	<div class="absolute inset-0 z-5 flex overflow-hidden px-2 py-2">
 		<div class="flex items-center w-full">
+			{#if sourceId !== null && track.getClipById(sourceId)?.audioClipId != null}<span
+					class="material-icons-outlined text-sm!">link</span
+				>{/if}
 			<span class="text-xs text-[var(--text-secondary)] font-medium">
 				{getTimelineCustomClipLabel(clip)}
 			</span>
@@ -181,66 +199,71 @@
 		<!-- Poignée gauche -->
 		<div
 			class="timeline-grip touch-none h-full w-1 left-0 cursor-w-resize absolute top-0 bottom-0 z-10"
+			data-trim="start"
 			onpointerdown={(event) => startDrag(event, 'left')}
 		></div>
 		<!-- Poignée droite -->
 		<div
 			class="timeline-grip touch-none h-full w-1 right-0 cursor-w-resize absolute top-0 bottom-0 z-10"
+			data-trim="end"
 			onpointerdown={(event) => startDrag(event, 'right')}
 		></div>
 	{/if}
 </div>
 
-<ContextMenu bind:this={contextMenu}>
-	{#if clip.type === 'Custom Text'}
-		<Item on:click={editText}>
-			<div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">edit</span>{$LL.common.edit()}
-			</div>
-		</Item>
-	{/if}
-	{#if sourceId !== null}
-		<Item on:click={() => editTimelineAsset('copy', track, sourceId!)}>
-			<div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">content_copy</span>{$LL.common.copy()}
-			</div>
-		</Item>
-		<Item on:click={() => editTimelineAsset('cut', track, sourceId!)}>
-			<div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">content_cut</span>{Reflect.get(
-					$LL.common,
-					'cut'
-				)()}
-			</div>
-		</Item>
-	{/if}
-	{#if canPasteTimelineAsset(track.type)}
-		<Item on:click={() => pasteTimelineAsset(contextTime)}>
-			<div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">content_paste</span>{Reflect.get(
-					$LL.common,
-					'paste'
-				)()}
-			</div>
-		</Item>
-	{/if}
-	{#if !(clip instanceof GlobalTimedOverlayTimelineClip) || clip.canRemove}
-		<Item on:click={removeClip}
-			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">remove</span>{clip.type ===
-				'Custom Image'
-					? ((
-							$LL.editor as typeof $LL.editor & { removeCustomImage?: () => string }
-						).removeCustomImage?.() ?? `${$LL.common.remove()} ${$LL.editor.customImage()}`)
-					: $LL.editor.removeCustomText()}
-			</div></Item
-		>
-	{/if}
-	<Item on:click={toggleAlwaysShow}
-		><div class="btn-icon">
-			<span class="material-icons-outlined text-sm mr-1">
-				{clip.getAlwaysShow() ? 'visibility' : 'visibility_off'}
-			</span>{$LL.editor.toggleAlwaysShow()}
-		</div></Item
-	>
-</ContextMenu>
+{#if menuRequested}
+	<ContextMenu bind:this={contextMenu}>
+		{#if sourceId !== null}<ClipCommands {track} id={sourceId} />{/if}
+		{#if clip.type === 'Custom Text'}
+			<Item on:click={editText}>
+				<div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1">edit</span>{$LL.common.edit()}
+				</div>
+			</Item>
+		{/if}
+		{#if sourceId !== null}
+			<Item on:click={() => editTimelineAsset('copy', track, sourceId!)}>
+				<div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1">content_copy</span>{$LL.common.copy()}
+				</div>
+			</Item>
+			<Item on:click={() => editTimelineAsset('cut', track, sourceId!)}>
+				<div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1">content_cut</span>{Reflect.get(
+						$LL.common,
+						'cut'
+					)()}
+				</div>
+			</Item>
+		{/if}
+		{#if canPasteTimelineAsset(track.type)}
+			<Item on:click={() => pasteTimelineAsset(contextTime, track)}>
+				<div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1">content_paste</span>{Reflect.get(
+						$LL.common,
+						'paste'
+					)()}
+				</div>
+			</Item>
+		{/if}
+		{#if !(clip instanceof GlobalTimedOverlayTimelineClip) || clip.canRemove}
+			<Item on:click={removeClip}
+				><div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1">remove</span>{clip.type ===
+					'Custom Image'
+						? ((
+								$LL.editor as typeof $LL.editor & { removeCustomImage?: () => string }
+							).removeCustomImage?.() ?? `${$LL.common.remove()} ${$LL.editor.customImage()}`)
+						: $LL.editor.removeCustomText()}
+				</div></Item
+			>
+		{/if}
+		{#if !track.freeSubtitle}<Item on:click={toggleAlwaysShow}
+				><div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1">
+						{clip.getAlwaysShow() ? 'visibility' : 'visibility_off'}
+					</span>{$LL.editor.toggleAlwaysShow()}
+				</div></Item
+			>{/if}
+	</ContextMenu>
+{/if}

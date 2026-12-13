@@ -85,7 +85,7 @@ afterEach(() => {
 });
 
 test.each([ExportVideo, ExportImages])(
-	'uses subtitle duration when the audio track is empty',
+	'preserves the end of subtitles after a shorter audio clip',
 	(component) => {
 		vi.spyOn(ProjectHistoryManager, 'track').mockImplementation((_label, mutate) => mutate());
 		vi.spyOn(VerseRange.prototype, 'toString').mockReturnValue('1:1');
@@ -101,7 +101,7 @@ test.each([ExportVideo, ExportImages])(
 		globalState.getAudioTrack.clips = [new AssetClip(500, 2500, 1)];
 
 		render(component);
-		expect(globalState.getExportState.videoEndTime).toBe(2500);
+		expect(globalState.getExportState.videoEndTime).toBe(4500);
 	}
 );
 

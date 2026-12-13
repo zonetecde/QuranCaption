@@ -1,0 +1,117 @@
+import { TrackType, type Project, type Track } from '$lib/classes';
+import { CustomTextTrack } from '$lib/classes/Track.svelte';
+import { VideoStyleFactory } from '$lib/classes/videoStyles/VideoStyleFactory';
+import { getProjectSession, projectChanged } from '$lib/editor/projectSession';
+import { projectTask } from '$lib/services/providers/projectTask';
+import ModalManager from '$lib/components/modals/ModalManager';
+import { get } from 'svelte/store';
+import LL from '$lib/i18n/i18n-svelte';
+import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
+import type { TimelineLabels } from '$lib/i18n/touchTimeline';
+import type { Edition } from '$lib/classes/Edition';
+
+export type Lane = {
+	track: Track;
+	key: string;
+	label: string;
+	edition?: Edition;
+	flags: {
+		locked?: boolean;
+		hidden?: boolean;
+		collapsed?: boolean;
+		height?: number;
+		name?: string;
+	};
+};
+
+/** @param {Lane} lane Ligne de montage. @returns {string} Nom personnalisé ou numéro de piste. */
+export function laneName(lane: Lane): string {
+	return lane.flags.name || lane.label;
+}
+
+/** Crée un texte libre avec les mêmes styles et la même édition que les calques personnalisés.
+ * @param {Project} project Document propriétaire. @param {Track} track Destination.
+ * @param {number} time Curseur. @returns {Promise<void>} Fin de la saisie.
+ */
+export async function addFreeText(project: Project, track: Track, time: number): Promise<void> {
+	if (!track.freeSubtitle || track.locked || !(track instanceof CustomTextTrack)) return;
+	const current = projectTask(project);
+	const value = await ModalManager.inputModal(
+		get(LL).editor.customText(),
+		'',
+		undefined,
+		undefined,
+		'multiline'
+	);
+	if (!value?.trim() || !current()) return;
+	const category = await VideoStyleFactory.createCustomCategory('text');
+	if (!current() || track.locked || !project.content.timeline.tracks.includes(track)) return;
+	category.getStyle('text')!.value = value;
+	const start = Math.max(0, time);
+	const end = Math.min(
+		start + 3000,
+		...track.clips.filter((c) => c.startTime > start).map((c) => c.startTime)
+	);
+	const occupied =
+		end - start < 100 || track.clips.some((c) => c.startTime <= start && c.endTime > start);
+	const { timeline } = project.content;
+	getProjectSession(project).history.track('add free subtitle', () => {
+		const lane = occupied ? new CustomTextTrack() : track;
+		if (occupied) {
+			lane.freeSubtitle = true;
+			timeline.tracks.splice(timeline.tracks.indexOf(track), 0, lane);
+		}
+		lane.addCustomClip(category, 'text', start, occupied ? start + 3000 : end);
+		const clip = lane.clips.at(-1)!;
+		clip.duration = clip.endTime - clip.startTime;
+		lane.clips.sort((a, b) => a.startTime - b.startTime);
+		timeline.bindNewSubtitles([clip]);
+	});
+	projectChanged(project, 'clips');
+}
+
+/** Construit les lignes dans l'ordre visuel sans modifier les pistes du document.
+ * @param {Project} project Document affiché. @param {readonly Track[]} tracks Pistes, projection comprise.
+ * @param {boolean} overlays Présence de calques globaux.
+ * @param {TimelineLabels} labels Libellés localisés.
+ * @returns {Lane[]} Lignes de haut en bas.
+ */
+export function timelineLanes(
+	project: Project,
+	tracks: readonly Track[],
+	overlays: boolean,
+	labels: TimelineLabels
+): Lane[] {
+	const { timeline, projectTranslation } = project.content;
+	const lanes: Lane[] = [];
+	/** @param {Track} track Piste persistée. @param {string} label Libellé. @returns {void} */
+	function append(track: Track, label: string): void {
+		lanes.push({ track, label, key: String(track.id), flags: track });
+	}
+	const source = tracks.find((t) => t.type === TrackType.Subtitle)!;
+	append(source, source instanceof SpeechTrack ? labels.source() : labels.quran());
+	const editions = projectTranslation.addedTranslationEditions;
+	const ordered = new Set([...timeline.translationOrder, ...editions.map((e) => e.name)]);
+	for (const name of ordered) {
+		const edition = editions.find((e) => e.name === name);
+		if (edition)
+			lanes.push({
+				track: source,
+				edition,
+				key: 'translation:' + name,
+				label: name,
+				flags: timeline.translations[name] ?? {}
+			});
+	}
+	let number = 0;
+	for (const track of tracks.filter((t) => t.type === TrackType.CustomClip)) {
+		if (track.freeSubtitle) append(track, labels.freeText() + ' ' + ++number);
+		else if (overlays || track.clips.length) append(track, track.getName());
+	}
+	const videos = tracks.filter((t) => t.type === TrackType.Video);
+	videos.forEach((track, i) => append(track, 'V' + (videos.length - i)));
+	tracks
+		.filter((t) => t.type === TrackType.Audio)
+		.forEach((track, i) => append(track, 'A' + (i + 1)));
+	return lanes;
+}

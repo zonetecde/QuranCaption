@@ -68,6 +68,8 @@ export class Clip extends SerializableBase {
 
 	type: ClipType;
 	showWaveform: boolean = $state(false);
+	linkId: number | null = $state(null);
+	audioClipId: number | null = $state(null);
 
 	constructor(startTime: number, endTime: number, type: ClipType) {
 		super();
@@ -133,6 +135,8 @@ export class AssetClip extends Clip {
 	loopUntilAudioEnd: boolean = $state(false);
 	sourceStartTime: number = $state(0);
 	volumePercent: number = $state(100);
+	composition = $state<{ enabled: boolean; color: string; values: number[] } | undefined>();
+	streamPair = $state(false);
 
 	constructor(startTime: number, endTime: number, assetId: number) {
 		super(startTime, endTime, 'Asset');
@@ -159,6 +163,8 @@ export class AssetClip extends Clip {
 export class ClipWithTranslation<
 	T extends Translation | SpeechTranslation = Translation | SpeechTranslation
 > extends Clip {
+	static override __ignoredProperties: readonly string[] = ['associatedImagePath'];
+
 	hasBeenVerified: boolean = $state(false);
 	translations: Record<string, T> = $state({});
 	#text = $state('');
@@ -171,7 +177,6 @@ export class ClipWithTranslation<
 		this.#text = value;
 	}
 	arabicInlineStyleRuns: TranslationInlineStyleRun[] = $state([]);
-	associatedImagePath: string | null = $state(null);
 	needsLongReview: boolean = $state(false); // Vrai si le segment a été marqué comme trop long.
 	needsWbwTimestampReview: boolean = $state(false); // Vrai si le segment n'a pas de timestamps WBW.
 	comeFromIA: boolean = $state(false);
@@ -330,20 +335,6 @@ export class ClipWithTranslation<
 		}
 		return buildTranslationInlineTextSegments(parts.text, this.arabicInlineStyleRuns ?? []);
 	}
-
-	getAssociatedImagePath(): string | null {
-		return this.associatedImagePath;
-	}
-
-	hasAssociatedImage(): boolean {
-		return !!this.associatedImagePath;
-	}
-
-	setAssociatedImagePath(path: string | null): void {
-		editDocument(this, 'set linked image', () => {
-			this.associatedImagePath = path;
-		});
-	}
 }
 
 export type ReviewIssueCategory = 'coverage' | 'wbw-timestamps' | 'long' | 'low-confidence';
@@ -403,7 +394,11 @@ export function markClipAsVerified(clip: ClipWithTranslation | null | undefined)
 }
 
 export class SubtitleClip extends ClipWithTranslation<Translation> {
-	static override __ignoredProperties = ['indopakText', 'isHydratingIndopakText'] as const;
+	static override __ignoredProperties = [
+		...ClipWithTranslation.__ignoredProperties,
+		'indopakText',
+		'isHydratingIndopakText'
+	] as const;
 	surah: number;
 	verse: number;
 	startWordIndex: number;
@@ -887,7 +882,6 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 		);
 
 		clonedClip.arabicInlineStyleRuns = JSON.parse(JSON.stringify(this.arabicInlineStyleRuns ?? []));
-		clonedClip.associatedImagePath = this.associatedImagePath;
 		clonedClip.needsLongReview = this.needsLongReview;
 		clonedClip.needsWbwTimestampReview = this.needsWbwTimestampReview;
 		clonedClip.needsReview = this.needsReview;

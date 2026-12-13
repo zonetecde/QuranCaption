@@ -1,6 +1,8 @@
+import * as audioSources from '$lib/services/autoSegmentation/audio';
 import { runAutoSegmentationForProject } from '$lib/services/autoSegmentation/run-segmentation';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+	AssetClip,
 	Category,
 	Project,
 	ProjectContent,
@@ -188,6 +190,42 @@ describe('importing consecutive aligner JSON files', () => {
 			expect(globalState.getSubtitleTrack.clips).toHaveLength(1);
 		}
 	);
+
+	it('binds only the audio occurrences of the selected analysis track', async () => {
+		const project = globalState.currentProject!;
+		const timeline = project.content.timeline;
+		const musicTrack = timeline.getMediaTrack(TrackType.Audio);
+		const music = new AssetClip(0, 10000, 1);
+		musicTrack.clips.push(music);
+		const recitationTrack = new AssetTrack(TrackType.Audio);
+		const recitation = new AssetClip(500, 3000, 2);
+		recitation.sourceStartTime = 5000;
+		recitationTrack.clips.push(recitation);
+		timeline.tracks.push(recitationTrack);
+		const provenance = vi.spyOn(audioSources, 'getAutoSegmentationAudioClips').mockReturnValue([
+			{
+				clipId: recitation.id,
+				filePath: 'recitation.mp3',
+				fileName: 'recitation.mp3',
+				startMs: 500,
+				endMs: 3000,
+				sourceStartMs: 5000
+			}
+		]);
+		const result = await runAutoSegmentationFromImportedJsonForProject(project, payload, {
+			audioTrackId: recitationTrack.id
+		});
+		expect(result?.status).toBe('completed');
+		expect(provenance).toHaveBeenCalledWith(project, 0, recitationTrack.id);
+		const subtitle = globalState.getSubtitleTrack.clips.find(
+			(clip) => clip instanceof SubtitleClip
+		);
+		expect(subtitle?.audioClipId).toBe(recitation.id);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(globalState.getSubtitleTrack.clips[0].audioClipId).toBeNull();
+		expect(ProjectHistoryManager.redo()).toBe(true);
+		expect(subtitle?.audioClipId).toBe(recitation.id);
+	});
 
 	it('keeps existing clips and shifts new clips, initial silence and WBW metadata together', async () => {
 		const project = globalState.currentProject!;

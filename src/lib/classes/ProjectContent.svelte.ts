@@ -31,9 +31,6 @@ export class ProjectContent extends SerializableBase {
 	// Style
 	videoStyle: VideoStyle;
 	overlayLayerOrder: string[] = $state([]);
-	foreground = $state<
-		{ assetId: number; enabled: boolean; color: string; values: number[] } | undefined
-	>();
 
 	/**
 	 * Crée une instance de ProjectContent.
@@ -113,15 +110,9 @@ export class ProjectContent extends SerializableBase {
 	removeAsset(asset: Asset): boolean {
 		return editDocument(this, 'remove asset', () => {
 			const index = this.assets.indexOf(asset);
-			if (index !== -1) {
-				this.assets.splice(index, 1);
-				if (this.foreground?.assetId === asset.id) this.foreground = undefined;
-
-				// Maintenant, supprime l'asset de la timeline
-				this.timeline.removeAssetFromTracks(asset);
-				return true;
-			}
-			return false;
+			if (index < 0 || !this.timeline.removeAssetFromTracks(asset)) return false;
+			this.assets.splice(index, 1);
+			return true;
 		});
 	}
 

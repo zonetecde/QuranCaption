@@ -1,0 +1,376 @@
+import { AssetType, TrackType, type Track, type Asset } from '$lib/classes';
+import { timelineStreams } from '$lib/classes/tracks/AssetTrack.svelte';
+import { pixelsToTime } from '$lib/editor/timelineGeometry';
+import {
+	applyTimelineEdit,
+	planTimelineDrop,
+	planTimelineMove,
+	planTimelineTrim,
+	timelineSnapPoints,
+	type TimelineEditPlan
+} from '$lib/editor/timelineEdits';
+import toast from 'svelte-5-french-toast';
+import { get } from 'svelte/store';
+import { touchTimeline } from '$lib/i18n/touchTimeline';
+import { projectTask } from '$lib/services/providers/projectTask';
+import { globalState } from '$lib/runes/main.svelte';
+import { suppressTimelineClick } from './timelineDrag';
+import {
+	selectedClipIds,
+	selectTimelineClip,
+	isTimelineClipSelected
+} from './timelineAssetClipboard.svelte';
+
+export type Draft = {
+	plan: TimelineEditPlan | null;
+	snap: number | null;
+	types: TrackType[];
+	edge?: { type: TrackType; edge: 'above' | 'below' };
+};
+
+/** Suit le geste dans le repère horizontal partagé et le volet sous le pointeur.
+ * @param {HTMLElement} root Racine de la timeline.
+ * @param {() => object} read Options et coordonnées réactives.
+ * @returns {{destroy:()=>void}} Nettoyage des gestes et des écouteurs de la session.
+ */
+export function timelinePlacement(
+	root: HTMLElement,
+	read: () => {
+		header: number;
+		snap: boolean;
+		multiple: boolean;
+		draft: (value: Draft | null) => void;
+		reveal: (id: number) => void;
+		clear: () => void;
+	}
+) {
+	const project = globalState.currentProject!;
+	const { timeline } = project.content;
+	const view = project.projectEditorState.timeline;
+	const tracks = root.querySelector<HTMLElement>('#timeline')!;
+	const controller = new AbortController();
+	const options = { capture: true, signal: controller.signal };
+	let cancel: (() => void) | undefined;
+
+	/** @param {TimelineEditPlan} plan Résultat affiché. @returns {Promise<void>} Insère le montage puis révèle la destination. */
+	async function commit(plan: TimelineEditPlan): Promise<void> {
+		const applied = await applyTimelineEdit(project, plan);
+		if (globalState.currentProject !== project) return;
+		if (!applied) {
+			toast.error(get(touchTimeline).blocked());
+			return;
+		}
+		const lane = plan.targetTrack;
+		for (const track of plan.tracks)
+			if (
+				track !== lane &&
+				track.type !== lane?.type &&
+				plan.clips.get(track)?.some((c) => plan.movingIds.includes(c.id))
+			)
+				read().reveal(track.id);
+		if (lane) {
+			const selected = lane.clips.find((c) => plan.movingIds.includes(c.id));
+			if (
+				selected &&
+				(selectedClipIds().length <= 1 ||
+					!selectedClipIds().some((id) => plan.movingIds.includes(id)))
+			)
+				selectTimelineClip(lane, selected.id);
+			read().reveal(lane.id);
+		}
+		globalState.updateVideoPreviewUI();
+	}
+
+	/** @param {Event} event Activation depuis le chutier. @returns {void} Insertion sur une piste libre. */
+	function insert(event: Event): void {
+		if (!(event.target instanceof Element)) return;
+		const button = event.target.closest<HTMLElement>('[data-bin-asset]');
+		if (!button) return;
+		const asset = project.content.assets.find((a) => a.id === Number(button.dataset.binAsset));
+		if (
+			!asset ||
+			!asset.exists ||
+			asset.durationLoadState === 'loading' ||
+			(asset.type === AssetType.Video && !asset.metadata.timelineStreams)
+		)
+			return;
+		event.preventDefault();
+		event.stopPropagation();
+		const plan = planTimelineDrop(project, asset, view.cursorPosition);
+		if (plan) void commit(plan);
+	}
+
+	/** @param {PointerEvent} down Appui initial sur une occurrence ou dans le chutier. @returns {void} */
+	function start(down: PointerEvent): void {
+		cancel?.();
+		if (
+			(down.pointerType === 'touch' && !down.isPrimary) ||
+			!(down.target instanceof Element) ||
+			globalState.currentProject !== project
+		)
+			return;
+		const bin = down.target.closest<HTMLElement>('[data-bin-asset]');
+		const node = down.target.closest<HTMLElement>('[data-edit-clip]');
+		if (
+			!bin &&
+			(!node ||
+				!root.contains(node) ||
+				down.target.closest('button,input,[data-subtitle-id] .timeline-grip'))
+		)
+			return;
+		const lane = timeline.tracks.find(
+			(t) => t.id === Number(node?.closest<HTMLElement>('[data-lane]')?.dataset.lane)
+		);
+		const clip = lane?.clips.find((c) => c.id === Number(node?.dataset.editClip));
+		const asset = bin
+			? project.content.assets.find((a) => a.id === Number(bin.dataset.binAsset))
+			: undefined;
+		if (!asset && !clip) return;
+		const handle = down.target.closest<HTMLElement>('[data-trim]')?.dataset.trim as
+			| 'start'
+			| 'end'
+			| undefined;
+		const additive = down.ctrlKey || down.metaKey || read().multiple;
+		if (clip && lane) {
+			node?.closest<HTMLElement>('.tracks-content')?.focus({ preventScroll: true });
+			read().clear();
+			const touch = down.pointerType === 'touch';
+			if (touch && !handle && (!isTimelineClipSelected(lane, clip.id) || additive)) return;
+			selectTimelineClip(lane, clip.id, down.button === 0 && additive && !handle, true);
+			if (
+				lane.locked ||
+				(additive && !handle) ||
+				node?.dataset.editClip === undefined ||
+				node.hasAttribute('data-static')
+			)
+				return;
+		}
+		if (
+			down.button !== 0 ||
+			(asset &&
+				(!asset.exists ||
+					asset.durationLoadState === 'loading' ||
+					(asset.type === AssetType.Video && !asset.metadata.timelineStreams)))
+		)
+			return;
+		const ids = selectedClipIds();
+
+		const types = asset ? mediaTypes(asset) : [lane!.type];
+		const startScroll = tracks.scrollLeft;
+		const offset =
+			lane && clip && lane.type === TrackType.Video
+				? lane.getVisualClipStartTime(lane.clips.indexOf(clip)) - clip.startTime
+				: 0;
+		const valid = projectTask(project);
+		let boundaries: number[] = [];
+		const session = new AbortController();
+		const listeners = { signal: session.signal, capture: true };
+		let active = false;
+		let current: Draft | null = null;
+		let point = down;
+		let timer: ReturnType<typeof setInterval> | undefined;
+		let previousEdge: Draft['edge'];
+		let lastPane: HTMLElement | null = null;
+
+		/** @returns {void} Efface la projection sans modifier le document. */
+		function clear(): void {
+			clearInterval(timer);
+			session.abort();
+			cancel = undefined;
+			if (active) read().draft(null);
+		}
+		cancel = clear;
+
+		/** @returns {void} Recalcule l'aperçu après déplacement ou défilement. */
+		function paint(): void {
+			if (!valid()) {
+				clear();
+				return;
+			}
+			const { clientX: x, clientY: y } = point;
+			const rect = tracks.getBoundingClientRect();
+			const header = read().header;
+			const overHeader = x < rect.left + header;
+			const zone = document.elementFromPoint(x, y);
+			const pane = zone?.closest<HTMLElement>('[data-pane]') ?? null;
+			const ruler = asset && zone?.closest('.timeline-ruler') && !overHeader;
+			const row = zone?.closest<HTMLElement>('[data-lane]');
+			const hovered = timeline.tracks.find((t) => t.id === Number(row?.dataset.lane));
+			const target = lane && Math.abs(y - down.clientY) < 6 && !handle ? lane : hovered;
+			const raw = clip
+				? (handle === 'end' ? clip.endTime : clip.startTime) +
+					offset +
+					pixelsToTime(x - down.clientX + tracks.scrollLeft - startScroll, view.zoom)
+				: pixelsToTime(x - rect.left - header + tracks.scrollLeft, view.zoom);
+			const time = Math.max(0, overHeader && !handle ? 0 : raw);
+			let snap: number | null = null;
+			if (read().snap && !overHeader) {
+				let distance = pixelsToTime(6, view.zoom) + 1e-6;
+				/** @param {number} edge Instant candidat. @returns {void} Retient le plus proche. */
+				function consider(edge: number): void {
+					if (Math.abs(edge - time) < distance) {
+						snap = edge;
+						distance = Math.abs(edge - time);
+					}
+				}
+				consider(view.cursorPosition);
+				for (const boundary of boundaries) consider(boundary);
+			}
+			let plan: TimelineEditPlan | null = null;
+			let edge: Draft['edge'];
+			if (handle && clip) {
+				plan = planTimelineTrim(project, clip.id, ids, handle, snap ?? time);
+				const position = plan && [...plan.clips.values()].flat().find((p) => p.id === clip.id);
+				if (snap !== null && position?.[handle === 'end' ? 'endTime' : 'startTime'] !== snap) {
+					snap = null;
+					plan = planTimelineTrim(project, clip.id, ids, handle, time);
+				}
+			} else if ((pane && root.contains(pane)) || ruler) {
+				if (pane && !overHeader && (asset || Math.abs(y - down.clientY) >= 6)) {
+					const kind =
+						pane.dataset.pane === 'audio' ? TrackType.Audio : asset ? TrackType.Video : lane!.type;
+					if (
+						types.includes(kind) &&
+						kind !== TrackType.Subtitle &&
+						(kind === TrackType.Audio) === (pane.dataset.pane === 'audio')
+					) {
+						const rows = Array.from(
+							pane.querySelectorAll<HTMLElement>(
+								'[data-kind="' + kind + '"]:not([data-provisional])'
+							)
+						);
+						const first = rows[0]?.getBoundingClientRect();
+						const last = rows.at(-1)?.getBoundingClientRect();
+						if (previousEdge && row?.hasAttribute('data-provisional') && previousEdge.type === kind)
+							edge = previousEdge;
+						else if (first && y < first.top + 10 && y >= first.top - 10)
+							edge = { type: kind, edge: 'above' };
+						else if (last && y > last.bottom - 10 && y <= last.bottom + 10)
+							edge = { type: kind, edge: 'below' };
+					}
+				}
+				const destination = edge
+					? {
+							...edge,
+							track:
+								previousEdge?.type === edge.type && previousEdge.edge === edge.edge
+									? current?.plan?.targetTrack
+									: undefined
+						}
+					: target;
+				if (ruler || (destination && types.includes(destination.type))) {
+					plan = asset
+						? planTimelineDrop(project, asset, snap ?? time, ruler ? undefined : destination)
+						: planTimelineMove(project, clip!.id, ids, snap ?? time, destination);
+				}
+			}
+			if (
+				plan &&
+				plan.targetTrack &&
+				!timeline.tracks.includes(plan.targetTrack) &&
+				edge &&
+				!previousEdge
+			)
+				read().reveal(plan.targetTrack.id);
+			lastPane = pane;
+			previousEdge = edge;
+			if (
+				plan &&
+				snap !== null &&
+				clip &&
+				!handle &&
+				!plan.clips.get(plan.targetTrack!)?.some((c) => c.id === clip.id && c.startTime === snap)
+			)
+				snap = null;
+			current = { plan, snap: plan ? snap : null, types, edge };
+			read().draft(current);
+		}
+		/** @returns {void} Défile aux bords du seul volet visé. */
+		function scroll(): void {
+			if (!lastPane || !root.contains(lastPane)) return;
+			const box = lastPane.getBoundingClientRect();
+			const top = lastPane.scrollTop,
+				left = tracks.scrollLeft;
+			if (point.clientY < box.top + 20) lastPane.scrollTop -= 5;
+			else if (point.clientY > box.bottom - 20) lastPane.scrollTop += 5;
+			const gutter = box.left + read().header;
+			if (point.clientX > box.right - 20) tracks.scrollLeft += 8;
+			else if (point.clientX >= gutter && point.clientX < gutter + 20) tracks.scrollLeft -= 8;
+			if (top !== lastPane.scrollTop || left !== tracks.scrollLeft) paint();
+		}
+		window.addEventListener(
+			'pointermove',
+			(event) => {
+				if (event.pointerId !== down.pointerId) return;
+				if (!active) {
+					if (
+						Math.hypot(event.clientX - down.clientX, handle ? 0 : event.clientY - down.clientY) < 6
+					)
+						return;
+					active = true;
+					boundaries = timelineSnapPoints(project, clip?.id, ids);
+					timer = setInterval(scroll, 20);
+				}
+				event.preventDefault();
+				event.stopPropagation();
+				point = event;
+				paint();
+			},
+			listeners
+		);
+		window.addEventListener(
+			'pointerup',
+			(event) => {
+				if (event.pointerId !== down.pointerId) return;
+				if (active) {
+					suppressTimelineClick();
+					if (event.clientX !== point.clientX || event.clientY !== point.clientY) {
+						point = event;
+						paint();
+					}
+					if (current?.plan && valid()) void commit(current.plan);
+					else if (lastPane && valid() && !current?.plan && asset)
+						toast.error(get(touchTimeline).blocked());
+				}
+				clear();
+			},
+			listeners
+		);
+		window.addEventListener(
+			'keydown',
+			(event) => {
+				if (event.key === 'Escape') {
+					clear();
+					event.stopImmediatePropagation();
+				}
+			},
+			listeners
+		);
+		window.addEventListener('blur', clear, listeners);
+		window.addEventListener('pointercancel', clear, listeners);
+		document.addEventListener('contextmenu', clear, listeners);
+	}
+	document.addEventListener('pointerdown', start, options);
+	document.addEventListener('dblclick', insert, options);
+	document.addEventListener(
+		'keydown',
+		(e) => {
+			if (e.key === 'Enter' && !e.repeat) insert(e);
+		},
+		options
+	);
+	return {
+		/** @returns {void} Annule le geste et détache les écouteurs de la session. */
+		destroy() {
+			cancel?.();
+			controller.abort();
+		}
+	};
+}
+
+/** @param {Asset} asset Média analysé. @returns {TrackType[]} Pistes compatibles avec ses flux. */
+function mediaTypes(asset: Asset): TrackType[] {
+	return timelineStreams(asset).map((s) =>
+		s.type === 'audio' ? TrackType.Audio : TrackType.Video
+	);
+}

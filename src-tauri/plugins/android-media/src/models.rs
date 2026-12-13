@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "camelCase")]
 pub(crate) struct StartFfmpegRequest {
     pub(crate) arguments: Vec<String>,
+    pub(crate) streaming: bool,
 }
 
 #[derive(Debug, Deserialize)]

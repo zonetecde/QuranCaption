@@ -10,7 +10,7 @@ const normalizing = new WeakSet<Project>();
 /**
  * Aligne la sonie des clips audibles sur une cible commune sans modifier les fichiers source.
  * @param {Project} project Document cible.
- * @param {number} [trackId] Piste portant le clip sélectionné, sinon la piste audible.
+ * @param {number} [trackId] Piste portant le clip sélectionné, sinon toutes les pistes audibles.
  * @param {AbortSignal} [signal] Annulation à la fermeture de la vue appelante.
  * @returns {Promise<Result>} Résultat de la normalisation.
  */
@@ -22,9 +22,25 @@ export async function normalizeTimelineAudio(
 	if (signal?.aborted || normalizing.has(project)) return 'cancelled';
 	const { history } = getProjectSession(project);
 	const current = history.checkpoint();
-	const track = project.content.timeline.getMediaTrack(TrackType.Audio, trackId);
-	const timelineClips = [...(track?.clips ?? [])];
-	const inputs = timelineClips
+	const { timeline } = project.content;
+	const tracks =
+		trackId === undefined
+			? timeline.tracks.filter((track) => track.type === TrackType.Audio && !track.hidden)
+			: [timeline.getMediaTrack(TrackType.Audio, trackId)];
+	const sources = tracks.map((track) => ({ track, clips: [...track.clips] }));
+	if (
+		sources.some(
+			({ track, clips }) =>
+				track.locked &&
+				clips.some(
+					(clip) =>
+						clip.type === 'Asset' && clip.duration > 0 && (clip as AssetClip).volumePercent > 0
+				)
+		)
+	)
+		return 'cancelled';
+	const inputs = sources
+		.flatMap(({ clips }) => clips)
 		.filter((clip): clip is AssetClip => clip.type === 'Asset' && clip.duration > 0)
 		.map((clip) => {
 			const asset = project.content.getAssetById(clip.assetId);
@@ -38,7 +54,7 @@ export async function normalizeTimelineAudio(
 				volumePercent: clip.volumePercent
 			};
 		});
-	if (!track || !inputs.some(({ volumePercent }) => volumePercent > 0)) {
+	if (!inputs.some(({ volumePercent }) => volumePercent > 0)) {
 		return 'empty';
 	}
 
@@ -62,9 +78,12 @@ export async function normalizeTimelineAudio(
 		}
 		if (
 			!current() ||
-			!project.content.timeline.tracks.includes(track) ||
-			track.clips.length !== timelineClips.length ||
-			track.clips.some((clip, index) => clip !== timelineClips[index]) ||
+			sources.some(
+				({ track, clips }) =>
+					!timeline.tracks.includes(track) ||
+					track.clips.length !== clips.length ||
+					track.clips.some((clip, index) => clip !== clips[index])
+			) ||
 			inputs.some(
 				({ clip, asset, sourcePath, reloadToken, startMs, durationMs, volumePercent }) =>
 					project.content.getAssetById(clip.assetId) !== asset ||

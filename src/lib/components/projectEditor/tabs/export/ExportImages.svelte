@@ -13,10 +13,8 @@
 	onMount(() => {
 		if (!globalState.getExportState.videoEndTime) {
 			ProjectHistoryManager.track('initialize image export range', () => {
-				const audioTrack = globalState.getAudioTrack;
-				globalState.getExportState.videoEndTime = (
-					audioTrack.clips.length ? audioTrack : globalState.getSubtitleTrack
-				).getDuration().ms;
+				globalState.getExportState.videoEndTime =
+					globalState.currentProject!.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms;
 			});
 		}
 	});

@@ -10,6 +10,13 @@ import { validReference, validSpeechPartId, type SpeechPart, type QuranPart } fr
 import { validateTracks, type Interval, type Track } from './tracks';
 
 type Data = Record<string, unknown>;
+type TrackPresentation = {
+	name?: string;
+	height?: number;
+	locked?: boolean;
+	hidden?: boolean;
+	collapsed?: boolean;
+};
 export type ClipData = Interval &
 	Data & {
 		id: number;
@@ -21,7 +28,14 @@ export type ProjectDocument = {
 	kind: string;
 	detail: Data & { id: number; name: string };
 	content: Data & {
-		timeline: { tracks: Track<ClipData>[] };
+		timeline: {
+			tracks: (Track<ClipData> & TrackPresentation & { freeSubtitle?: boolean })[];
+			analysisTrackId?: number | null;
+			videoTrackId?: number | null;
+			translations?: Record<string, TrackPresentation>;
+			translationOrder?: string[];
+			markers?: { time: number; name: string }[];
+		};
 		assets: (Data & { id: number; filePath: string })[];
 		projectTranslation: { addedTranslationEditions: { name: string }[]; versesTranslations: Data };
 		videoStyle: { styles: Data[] };
@@ -187,6 +201,24 @@ function validWordTimings(words: unknown): boolean {
 }
 
 /**
+ * Vérifie les réglages partagés par les pistes et les lignes dérivées.
+ * @param {unknown} value État associé à la ligne.
+ * @returns {boolean} Présentation valide.
+ */
+function validTrackPresentation(value: unknown): value is TrackPresentation {
+	return (
+		record(value) &&
+		!Array.isArray(value) &&
+		(value.name === undefined || typeof value.name === 'string') &&
+		(value.height === undefined ||
+			(typeof value.height === 'number' && Number.isFinite(value.height) && value.height >= 0)) &&
+		['locked', 'hidden', 'collapsed'].every(
+			(key) => value[key] === undefined || typeof value[key] === 'boolean'
+		)
+	);
+}
+
+/**
  * Contrôle le contrat commun avant toute hydratation ou écriture.
  * @param {unknown} value Fichier V4 décodé.
  * @param {string | readonly string[]} kinds Natures prises en charge par le consommateur.
@@ -211,7 +243,28 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 		!record(file.preferences)
 	)
 		throw new TypeError('Invalid V4 project');
-	validateTracks(content.timeline.tracks);
+	const { timeline } = content;
+	validateTracks(timeline.tracks);
+	for (const [id, type] of [
+		[timeline.analysisTrackId, 'Audio'],
+		[timeline.videoTrackId, 'Video']
+	] as const) {
+		if (id != null && !timeline.tracks.some((track) => track.id === id && track.type === type))
+			throw new TypeError('Invalid selected track');
+	}
+	if (
+		timeline.markers !== undefined &&
+		(!Array.isArray(timeline.markers) ||
+			timeline.markers.some(
+				(marker) =>
+					!record(marker) ||
+					typeof marker.time !== 'number' ||
+					!Number.isFinite(marker.time) ||
+					marker.time < 0 ||
+					typeof marker.name !== 'string'
+			))
+	)
+		throw new TypeError('Invalid timeline markers');
 	// Le résumé peut être désérialisé indépendamment du montage lors de l'indexation.
 	for (const key of ['__className', '__proto__', 'constructor', 'prototype']) {
 		if (Object.hasOwn(file.detail, key)) throw new TypeError('Invalid data key');
@@ -276,6 +329,23 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 			throw new TypeError('Invalid edition');
 		editions.add(name);
 	}
+	const { translations, translationOrder } = timeline;
+	if (
+		translations !== undefined &&
+		(!record(translations) ||
+			Array.isArray(translations) ||
+			Object.entries(translations).some(
+				([id, state]) => !editions.has(id) || !validTrackPresentation(state)
+			))
+	)
+		throw new TypeError('Invalid translation track');
+	if (
+		translationOrder !== undefined &&
+		(!Array.isArray(translationOrder) ||
+			new Set(translationOrder).size !== translationOrder.length ||
+			translationOrder.some((id) => !editions.has(id)))
+	)
+		throw new TypeError('Invalid translation track order');
 	const assets = new Set<number>();
 	for (const { id, filePath } of content.assets) {
 		if (!Number.isSafeInteger(id) || assets.has(id) || typeof filePath !== 'string')
@@ -284,7 +354,19 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 	}
 	const ids = new Set<number>();
 	const partIds = new Set<string>();
-	for (const track of content.timeline.tracks) {
+	const audioIds = new Set(
+		timeline.tracks
+			.filter((track) => track.type === 'Audio')
+			.flatMap((track) => track.clips.map((clip) => clip.id))
+	);
+	for (const track of timeline.tracks) {
+		if (
+			!validTrackPresentation(track) ||
+			(track.freeSubtitle !== undefined &&
+				(typeof track.freeSubtitle !== 'boolean' ||
+					(track.freeSubtitle && track.type !== 'CustomClip')))
+		)
+			throw new TypeError('Invalid track presentation');
 		if (kind === 'speech' && track.type === 'Subtitle' && 'completedAiSteps' in track) {
 			const steps = track.completedAiSteps;
 			if (
@@ -307,6 +389,33 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 			)
 				throw new TypeError('Invalid clip');
 			ids.add(clip.id);
+			if (
+				clip.audioClipId != null &&
+				(typeof clip.audioClipId !== 'number' ||
+					!audioIds.has(clip.audioClipId) ||
+					clip.type === 'Silence' ||
+					(track.type !== 'Subtitle' && !(track.freeSubtitle && clip.type === 'Custom Text')))
+			)
+				throw new TypeError('Invalid subtitle audio binding');
+			if (
+				clip.linkId != null &&
+				(!Number.isSafeInteger(clip.linkId) || !['Audio', 'Video'].includes(track.type))
+			)
+				throw new TypeError('Invalid media link');
+			if (clip.composition !== undefined) {
+				const style = clip.composition;
+				if (
+					track.type !== 'Video' ||
+					!record(style) ||
+					typeof style.enabled !== 'boolean' ||
+					typeof style.color !== 'string' ||
+					!/^#[0-9a-f]{6}$/i.test(style.color) ||
+					!Array.isArray(style.values) ||
+					style.values.length !== 7 ||
+					!style.values.every((value) => Number.isFinite(value))
+				)
+					throw new TypeError('Invalid clip composition');
+			}
 			if (kind === 'recitation' || kind === 'speech') {
 				if (
 					kind === 'recitation' &&

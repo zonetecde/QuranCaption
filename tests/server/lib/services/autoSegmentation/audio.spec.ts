@@ -36,6 +36,7 @@ describe('auto-segmentation audio lanes', () => {
 			{
 				filePath: 'C:\\audio\\effect.mp3',
 				fileName: 'effect.mp3',
+				clipId: 2,
 				startMs: 500,
 				endMs: 800,
 				sourceStartMs: 25

@@ -53,7 +53,8 @@ export async function setBatchBackground(
 	await asset.ensureDurationLoaded();
 	if (!current() || !asset.exists || asset.hasDurationLoadError()) return false;
 	const { content } = project;
-	const videoTrack = content.timeline.getTrack(TrackType.Video);
+	const videoTrack = content.timeline.getMediaTrack(TrackType.Video);
+	if (videoTrack.locked || videoTrack.clips.some((clip) => clip.linkId != null)) return false;
 	const endTime =
 		type === AssetType.Image
 			? 0

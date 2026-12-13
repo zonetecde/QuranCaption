@@ -3,304 +3,307 @@
 ## Socle commun
 
 `qc/v4` réunit le moteur desktop de `fac8dcd5` et les adaptations Android de `84a05b3f`
-(`origin/mobile-qc-v4`). Les prototypes `5e33db01` et `6aa50bbe` restent des références
-historiques. Aucun checkout secondaire n'est nécessaire pour compiler.
+(`origin/mobile-qc-v4`). Les prototypes `5e33db01` et `6aa50bbe` restent des références historiques.
+Aucun checkout secondaire n'est nécessaire pour compiler.
 
-- `src/lib/platform/capabilities.ts` utilise `TAURI_ENV_PLATFORM` fourni à Vite par Tauri.
-  Les contrôles de fenêtre, Discord et la mise à jour native sont réservés au desktop.
-  L'alias Android de `@tauri-apps/api/path` délègue la résolution des répertoires à une
-  commande asynchrone pour éviter un blocage de la WebView. `platform/files.ts` importe
-  les URI de fichiers sélectionnés avant leur utilisation dans le projet.
-- `src/lib/runes/display.svelte.ts` expose les dimensions, l'orientation et le mode compact
-  sous 1024 px (seuil Tailwind `lg`). Le clavier modifie la hauteur visible. L'accueil
-  et la disposition de l'éditeur vidéo utilisent les classes responsives. La clé de
-  l'éditeur reste l'identifiant du projet. Les proportions mobiles et les largeurs desktop
-  coexistent dans les préférences et ne changent pas le format des projets.
-- L'import d'un média durable passe par `materializeSelectedFile` avec l'identifiant du
-  projet. `withSelectedFile` limite la vie des copies Android aux opérations de lecture
-  des archives et documents. Seules les copies réalisées par cette opération sont effacées,
-  y compris après un échec. La sauvegarde versionnée conserve aussi les lots.
-- Le gestionnaire de médias Android diffuse les vidéos par plages HTTP sur l'interface
-  locale. Le lecteur de la timeline utilise toujours la surface native. Les traitements
-  de durée, correction audio, concaténation, préparation de la segmentation et répétition
-  passent par les adaptateurs FFmpegKit ou les binaires desktop. Le téléchargement HLS
-  sur Android prépare une playlist locale avant le remuxage.
-- Les cinq onglets de navigation restent liés à la même session. Sur écran compact,
-  la barre passe sous le contenu, le guide reste indépendant des onglets et l'explorateur
-  de projets s'ouvre à la demande. La préférence de visibilité desktop est conservée.
-  Les réglages affichent une liste puis une rubrique. La taille des panneaux compacts
-  utilise `editorPanelScalePercent`, sans modifier le format de la vidéo.
-- L'action `services/modalSheet.svelte.ts` active la feuille et le geste de fermeture
-  selon `display.mode`. `platform/android/back.ts` reçoit `onBackButtonPress` de Tauri et traite les retours par ordre
-  d'ouverture des panneaux. Redimensionner la fenêtre ne détruit ni la modale ni son
-  formulaire. La hauteur visible du clavier est partagée avec les modales hors de la page.
-- Les éditeurs vidéo, sous-titres et styles partagent la timeline et le lecteur.
-  Les traductions utilisent le même lecteur pour écouter un passage. Voir [Export vidéo](video-export.md) pour le coordinateur Android.
+- `src/lib/platform/capabilities.ts` utilise `TAURI_ENV_PLATFORM` fourni à Vite par Tauri. Les
+  contrôles de fenêtre, Discord et la mise à jour native sont réservés au desktop. L'alias Android
+  de `@tauri-apps/api/path` délègue la résolution des répertoires à une commande asynchrone pour
+  éviter un blocage de la WebView. `platform/files.ts` importe les URI de fichiers sélectionnés
+  avant leur utilisation dans le projet.
+- `src/lib/runes/display.svelte.ts` expose les dimensions, l'orientation et le mode compact sous
+  1024 px (seuil Tailwind `lg`). Le clavier modifie la hauteur visible. L'accueil et la disposition
+  de l'éditeur vidéo utilisent les classes responsives. La clé de l'éditeur reste l'identifiant du
+  projet. Les proportions mobiles et les largeurs desktop coexistent dans les préférences et ne
+  changent pas le format des projets.
+- L'import d'un média durable passe par `materializeSelectedFile` avec l'identifiant du projet.
+  `withSelectedFile` limite la vie des copies Android aux opérations de lecture des archives et
+  documents. Seules les copies réalisées par cette opération sont effacées, y compris après un
+  échec. La sauvegarde versionnée conserve aussi les lots.
+- Le gestionnaire de médias Android diffuse les vidéos par plages HTTP sur l'interface locale. Le
+  lecteur de la timeline utilise toujours la surface native. Les traitements de durée, correction
+  audio, concaténation, préparation de la segmentation et répétition passent par les adaptateurs
+  FFmpegKit ou les binaires desktop. Le téléchargement HLS sur Android prépare une playlist locale
+  avant le remuxage.
+- Les cinq onglets de navigation restent liés à la même session. Sur écran compact, la barre passe
+  sous le contenu, le guide reste indépendant des onglets et l'explorateur de projets s'ouvre à la
+  demande. La préférence de visibilité desktop est conservée. Les réglages affichent une liste puis
+  une rubrique. La taille des panneaux compacts utilise `editorPanelScalePercent`, sans modifier le
+  format de la vidéo.
+- L'action `services/modalSheet.svelte.ts` active la feuille et le geste de fermeture selon
+  `display.mode`. `platform/android/back.ts` reçoit `onBackButtonPress` de Tauri et traite les
+  retours par ordre d'ouverture des panneaux. Redimensionner la fenêtre ne détruit ni la modale ni
+  son formulaire. La hauteur visible du clavier est partagée avec les modales hors de la page.
+- Les éditeurs vidéo, sous-titres et styles partagent la timeline et le lecteur. Les traductions
+  utilisent le même lecteur pour écouter un passage. Voir [Export vidéo](video-export.md) pour le
+  coordinateur Android.
 
 ## Video Editor et timeline
 
-`VideoEditor.svelte` garde les mêmes instances de l'aperçu, des médias et de la timeline
-pendant les changements de dimensions. Le panneau des médias devient un tiroir en mode
-compact. L'aperçu se place au-dessus des pistes en portrait et à côté en paysage.
-Les proportions compactes sont mémorisées séparément dans `projectEditorLayout`
-(`videoPreviewHeightPercent` et `videoPreviewWidthPercent`). Elles ne changent ni les
-dimensions du projet ni le réglage desktop. Le redimensionnement de l'aperçu recalcule
-son échelle sans recréer le lecteur.
+`VideoEditor.svelte` garde les mêmes instances de l'aperçu, des médias et de la timeline pendant les
+changements de dimensions. Le panneau des médias devient un tiroir en mode compact. L'aperçu se
+place au-dessus des pistes en portrait et à côté en paysage. Les proportions compactes sont
+mémorisées séparément dans `projectEditorLayout` (`videoPreviewHeightPercent` et
+`videoPreviewWidthPercent`). Elles ne changent ni les dimensions du projet ni le réglage desktop. Le
+redimensionnement de l'aperçu recalcule son échelle sans recréer le lecteur.
 
-- `display.touchControls` active les commandes tactiles en mode compact ou avec un
-  pointeur peu précis disponible (`any-pointer`), y compris sur un ordinateur hybride.
-  `display.compact` est la seule décision de disposition, alignée sur `lg` (64 rem).
-  `display.mode` en expose le nom. Une tablette large garde ses panneaux et ses
-  commandes tactiles. Les capacités natives restent dans `platform/capabilities.ts`.
-  Le sélecteur de fichiers accepte plusieurs médias. Sur Android le partage remplace
-  l'ouverture du dossier. Le téléchargement YouTube et la récupération via yt-dlp
+- `display.touchControls` active les commandes tactiles en mode compact ou avec un pointeur peu
+  précis disponible (`any-pointer`), y compris sur un ordinateur hybride. `display.compact` est la
+  seule décision de disposition, alignée sur `lg` (64 rem). `display.mode` en expose le nom. Une
+  tablette large garde ses panneaux et ses commandes tactiles. Les capacités natives restent dans
+  `platform/capabilities.ts`. Le sélecteur de fichiers accepte plusieurs médias. Sur Android le
+  partage remplace l'ouverture du dossier. Le téléchargement YouTube et la récupération via yt-dlp
   restent réservés au desktop. Les fichiers locaux peuvent être importés sur Android.
-- `editor/timelineGeometry.ts` convertit les millisecondes en pixels CSS et calcule les
-  plages de visibilité. La largeur utile vient du conteneur. Les clips sont virtualisés
-  avec une marge glissante et les vignettes suivent la zone affichée. La répartition des
-  clips en lignes ne dépend pas du défilement.
+- `editor/timelineGeometry.ts` convertit les millisecondes en pixels CSS et calcule les plages de
+  visibilité. La largeur utile vient du conteneur. Les clips sont virtualisés avec une marge
+  glissante et les vignettes suivent la zone affichée. La répartition des clips en lignes ne dépend
+  pas du défilement.
 - `timelineActions.ts` porte les commandes utilisées par `timelineShortcuts.ts` et
-  `TimelineToolbar.svelte`. Les pistes et clips gardent les règles métier. Le presse-papiers
-  passe par `timelineAssetClipboard.svelte.ts`. Le déplacement et les poignées partagent
-  `timelineDrag.ts`, qui suit un pointeur et ferme la transaction d'historique à la fin
-  ou à l'interruption du geste. L'ajout simultané des flux audio et vidéo s'annule en une fois.
-- `services/SubtitleActions.ts` relie la timeline, les raccourcis et les éditeurs aux
-  mêmes opérations de coupe, suppression, ajout de préréglages et réglage des bornes.
-  La coupe au curseur du lecteur est exacte. Celle de la timeline préfère une limite
-  de mot si possible, sauf demande de coupe exacte. Une suppression groupée s'annule en une fois.
-- `SubtitleTrack.resizeBoundary` recale le voisin à 1 ms et met à jour les temps mot à mot
-  des deux clips. Le déplacement au curseur exige plus de 50 ms pour le segment modifié,
-  le glissement au moins 100 ms de chaque côté. En dehors de la piste, seules les extensions
-  du début du premier clip ou de la fin du dernier sont possibles. Un trou interne reste intact.
-  L'édition manuelle WBW cible le mot actif. Le transfert entre deux segments du même verset
-  conserve son propre calcul des bornes et ne se rabat jamais sur un déplacement ordinaire.
-- `timelineGestures.ts` laisse défiler les pistes à un doigt et ancre le zoom au milieu
-  des deux doigts. Un appui long ouvre le menu du clip. Toucher un média puis le glisser
-  le déplace. Les poignées ajustent ses bornes. La règle permet de déplacer le curseur.
-  Le panneau d'actions donne notamment accès à la coupe exacte et au transfert de mots.
-  La sélection multiple s'applique aux médias du projet et aux sélections de styles.
-- Dans l'aperçu, un toucher révèle les poignées du texte, le double toucher reprend
-  l'action du double-clic et l'appui long ouvre les réglages. L'éditeur rapide réutilise
-  les sélecteurs existants. L'action `touchWordSelection.ts` s'attache au groupe de mots
-  de chaque sélecteur de sous-titres ou de traduction, dans l'éditeur rapide comme dans
-  l'onglet complet. Elle suit les éléments `data-word-index` de ce groupe uniquement
-  et laisse défiler le texte verticalement sans commencer une sélection.
+  `TimelineToolbar.svelte`. Les pistes et clips gardent les règles métier. Le presse-papiers passe
+  par `timelineAssetClipboard.svelte.ts`. Le déplacement et les poignées partagent
+  `timelineDrag.ts`, qui suit un pointeur et ferme la transaction d'historique à la fin ou à
+  l'interruption du geste. L'ajout simultané des flux audio et vidéo s'annule en une fois.
+- `services/SubtitleActions.ts` relie la timeline, les raccourcis et les éditeurs aux mêmes
+  opérations de coupe, suppression, ajout de préréglages et réglage des bornes. La coupe au curseur
+  du lecteur est exacte. Celle de la timeline préfère une limite de mot si possible, sauf demande de
+  coupe exacte. Une suppression groupée s'annule en une fois.
+- `SubtitleTrack.resizeBoundary` recale le voisin à 1 ms et met à jour les temps mot à mot des deux
+  clips. Le déplacement au curseur exige plus de 50 ms pour le segment modifié, le glissement au
+  moins 100 ms de chaque côté. En dehors de la piste, seules les extensions du début du premier clip
+  ou de la fin du dernier sont possibles. Un trou interne reste intact. L'édition manuelle WBW cible
+  le mot actif. Le transfert entre deux segments du même verset conserve son propre calcul des
+  bornes et ne se rabat jamais sur un déplacement ordinaire.
+- `timelineGestures.ts` laisse défiler les pistes à un doigt et ancre le zoom au milieu des deux
+  doigts. Un appui long ouvre le menu du clip. Toucher un média puis le glisser le déplace. Les
+  poignées ajustent ses bornes. La règle permet de déplacer le curseur. Le panneau d'actions donne
+  notamment accès à la coupe exacte et au transfert de mots. La sélection multiple s'applique aux
+  médias du projet et aux sélections de styles.
+- Dans l'aperçu, un toucher révèle les poignées du texte, le double toucher reprend l'action du
+  double-clic et l'appui long ouvre les réglages. L'éditeur rapide réutilise les sélecteurs
+  existants. L'action `touchWordSelection.ts` s'attache au groupe de mots de chaque sélecteur de
+  sous-titres ou de traduction, dans l'éditeur rapide comme dans l'onglet complet. Elle suit les
+  éléments `data-word-index` de ce groupe uniquement et laisse défiler le texte verticalement sans
+  commencer une sélection.
 
 ## Éditeur de sous-titres
 
-`SubtitlesEditor.svelte` conserve le sélecteur, la timeline, les réglages, la liste et
-le lecteur pendant les changements de disposition. `display.touchControls` active les
-commandes tactiles. Le séparateur règle `subtitlesWordsHeight` en portrait et
-`subtitlesWordsWidth` en paysage. Ces préférences restent indépendantes des panneaux
-desktop. Le clavier utilise la hauteur visible de la WebView pour les feuilles et les champs.
+`SubtitlesEditor.svelte` conserve le sélecteur, la timeline, les réglages, la liste et le lecteur
+pendant les changements de disposition. `display.touchControls` active les commandes tactiles. Le
+séparateur règle `subtitlesWordsHeight` en portrait et `subtitlesWordsWidth` en paysage. Ces
+préférences restent indépendantes des panneaux desktop. Le clavier utilise la hauteur visible de la
+WebView pour les feuilles et les champs.
 
-- En mode compact, la liste et l'aperçu s'ouvrent ensemble sur le segment du curseur.
-  Le lecteur natif garde une surface mesurable derrière le sélecteur pour poursuivre
-  la lecture audio. Lorsque le volet s'ouvre, le sélecteur devient invisible et inerte
-  pour laisser apparaître la surface située derrière la WebView. Le bouton Retour
-  referme le volet sans quitter l'édition.
-- `CompactSubtitleControls.svelte` appelle les commandes de `WordsSelector.svelte`
-  et `SubtitleActions.ts`. Un toucher étend la sélection au mot visé. Un second toucher
-  sur ce mot fixe le début. On peut alors défiler et toucher la fin sur une autre ligne.
-  Les actions supplémentaires proposent les signes d'arrêt et, sur un clip aligné,
-  la coupe automatique au dernier mot sélectionné.
+- En mode compact, la liste et l'aperçu s'ouvrent ensemble sur le segment du curseur. Le lecteur
+  natif garde une surface mesurable derrière le sélecteur pour poursuivre la lecture audio. Lorsque
+  le volet s'ouvre, le sélecteur devient invisible et inerte pour laisser apparaître la surface
+  située derrière la WebView. Le bouton Retour referme le volet sans quitter l'édition.
+- `CompactSubtitleControls.svelte` appelle les commandes de `WordsSelector.svelte` et
+  `SubtitleActions.ts`. Un toucher étend la sélection au mot visé. Un second toucher sur ce mot fixe
+  le début. On peut alors défiler et toucher la fin sur une autre ligne. Les actions supplémentaires
+  proposent les signes d'arrêt et, sur un clip aligné, la coupe automatique au dernier mot
+  sélectionné.
 - La coupe exacte du lecteur prépare l'édition successive des deux parties d'un verset.
-  `finishSubtitleEdit` consomme `pendingSplitEditNextId` une seule fois après validation
-  des mots ou remplacement par un préréglage. `applySubtitlePreset` utilise une transaction
-  d'historique pour ce remplacement. En mode mot à mot, le même bouton de validation cale
-  la fin du mot actif et les commandes de bornes ciblent ce mot. Les vitesses de lecture
-  ordinaire et mot à mot sont indépendantes.
-- La saisie tactile du texte personnalisé précède la création du clip. Une annulation
-  ne crée aucun clip. Le menu de la timeline permet de modifier le texte source partagé
-  par ses plages de visibilité.
-- `capabilities.localSegmentation` réserve les moteurs locaux au desktop, quelle que
-  soit la taille de la fenêtre. Sur Android, l'assistant propose le service distant et
-  l'import JSON par sélection de fichier ou collage. Une demande explicite de traitement
-  local échoue avant tout envoi. Un ancien réglage local ne déclenche aucune installation.
+  `finishSubtitleEdit` consomme `pendingSplitEditNextId` une seule fois après validation des mots ou
+  remplacement par un préréglage. `applySubtitlePreset` utilise une transaction d'historique pour ce
+  remplacement. En mode mot à mot, le même bouton de validation cale la fin du mot actif et les
+  commandes de bornes ciblent ce mot. Les vitesses de lecture ordinaire et mot à mot sont
+  indépendantes.
+- La saisie tactile du texte personnalisé précède la création du clip. Une annulation ne crée aucun
+  clip. Le menu de la timeline permet de modifier le texte source partagé par ses plages de
+  visibilité.
+- `capabilities.localSegmentation` réserve les moteurs locaux au desktop, quelle que soit la taille
+  de la fenêtre. Sur Android, l'assistant propose le service distant et l'import JSON par sélection
+  de fichier ou collage. Une demande explicite de traitement local échoue avant tout envoi. Un
+  ancien réglage local ne déclenche aucune installation.
 
 ## Traductions et mise en forme mot à mot
 
-`TranslationsEditor` garde un espace de lecture et deux panneaux montés. Sous `lg`,
-la barre donne accès aux éditions et filtres, à l'ajout, à la taille du texte et aux
-styles. Le volet des styles se fixe à partir de `2xl`. La taille de lecture est
-locale à l'interface et n'affecte ni le projet ni le rendu. Le lecteur audio reste
-mesurable sous le panneau de lecture pour ne pas déclencher l'arrêt de `NativePreview`.
-`playFrom` envoie un saut explicite pour chaque écoute, même au même instant.
-La carte attend la confirmation de lecture de cette révision avant de surveiller sa
-borne de fin. Un ancien statut de pause ne doit pas annuler cette surveillance.
+`TranslationsEditor` garde un espace de lecture et deux panneaux montés. Sous `lg`, la barre donne
+accès aux éditions et filtres, à l'ajout, à la taille du texte et aux styles. Le volet des styles se
+fixe à partir de `2xl`. La taille de lecture est locale à l'interface et n'affecte ni le projet ni
+le rendu. Le lecteur audio reste mesurable sous le panneau de lecture pour ne pas déclencher l'arrêt
+de `NativePreview`. `playFrom` envoie un saut explicite pour chaque écoute, même au même instant. La
+carte attend la confirmation de lecture de cette révision avant de surveiller sa borne de fin. Un
+ancien statut de pause ne doit pas annuler cette surveillance.
 
-Les cartes conservent leurs clés lors de la pagination. Les mots arabes et traduits
-partagent `touchWordSelection` avec l'éditeur rapide. La saisie libre et la sélection
-des mots utilisent les mêmes transactions à la souris et au doigt. L'option pour
-ignorer les projets QC1 reprend le filtre de récupération Ctrl/Cmd.
+Les cartes conservent leurs clés lors de la pagination. Les mots arabes et traduits partagent
+`touchWordSelection` avec l'éditeur rapide. La saisie libre et la sélection des mots utilisent les
+mêmes transactions à la souris et au doigt. L'option pour ignorer les projets QC1 reprend le filtre
+de récupération Ctrl/Cmd.
 
 ## Éditeur de styles
 
-Le mode étendu garde le panneau redimensionnable, la prévisualisation et la timeline.
-En mode compact, l'aperçu reste en haut en portrait ou sur le côté en paysage. La
-préférence `stylePreviewHeight` règle la part verticale sans modifier les proportions
-desktop. Les boutons Style et Timeline partagent l'emplacement restant. Le panneau
-inactif reste monté, mesurable et inerte afin de conserver la virtualisation, le
-curseur, le zoom, les sélections et les champs. Un double appui sur une décoration
-révèle les réglages de la cible. Les commandes de sélection remplacent Ctrl/Cmd+A
-au doigt.
+Le mode étendu garde le panneau redimensionnable, la prévisualisation et la timeline. En mode
+compact, l'aperçu reste en haut en portrait ou sur le côté en paysage. La préférence
+`stylePreviewHeight` règle la part verticale sans modifier les proportions desktop. Les boutons
+Style et Timeline partagent l'emplacement restant. Le panneau inactif reste monté, mesurable et
+inerte afin de conserver la virtualisation, le curseur, le zoom, les sélections et les champs. Un
+double appui sur une décoration révèle les réglages de la cible. Les commandes de sélection
+remplacent Ctrl/Cmd+A au doigt.
 
 Les cibles, catégories, dépendances et contrôles sont toujours générés depuis les
-[mêmes définitions de style](style-json.md). Le défilement compact inclut la recherche
-et les catégories afin de laisser l'espace nécessaire aux réglages avec le clavier.
-La liste de polices ne force pas l'ouverture du clavier tactile. Une interruption
-du geste sur un curseur termine la transaction d'historique en cours.
+[mêmes définitions de style](style-json.md). Le défilement compact inclut la recherche et les
+catégories afin de laisser l'espace nécessaire aux réglages avec le clavier. La liste de polices ne
+force pas l'ouverture du clavier tactile. Une interruption du geste sur un curseur termine la
+transaction d'historique en cours.
 
 ### Pipette et vignettes de styles
 
 `platform/styleCapture.ts` garde les commandes desktop existantes. Sur Android,
-`capture_android_preview` demande à `AndroidMediaPlugin` une copie ponctuelle par
-`PixelCopy` de la `SurfaceView` du projet. Elle exclut les panneaux, les barres
-système et les applications externes. Le PNG sert à la pipette et le JPEG au
-formulaire communautaire. L'encodage se fait hors du fil d'interface et ne crée
-aucun fichier. L'ouverture du formulaire ne publie rien.
+`capture_android_preview` demande à `AndroidMediaPlugin` une copie ponctuelle par `PixelCopy` de la
+`SurfaceView` du projet. Elle exclut les panneaux, les barres système et les applications externes.
+Le PNG sert à la pipette et le JPEG au formulaire communautaire. L'encodage se fait hors du fil
+d'interface et ne crée aucun fichier. L'ouverture du formulaire ne publie rien.
 
-Pendant la génération d'une vignette, `NativePreview` filtre les calques personnalisés
-selon l'inclusion dans le préréglage. Masquer un élément HTML ne suffit pas pour un
-calque rendu par wgpu. Cette sélection temporaire ne modifie ni les données du projet
-ni les légendes envoyées à l'export. Le lecteur retrouve ensuite sa position initiale.
+Pendant la génération d'une vignette, `NativePreview` filtre les calques personnalisés selon
+l'inclusion dans le préréglage. Masquer un élément HTML ne suffit pas pour un calque rendu par wgpu.
+Cette sélection temporaire ne modifie ni les données du projet ni les légendes envoyées à l'export.
+Le lecteur retrouve ensuite sa position initiale.
 
 ## Du projet aux pixels
 
-Les trois entrées `nativeMedia(project, fps)`, `nativeSettings(project)` et
-`nativeCaptions(project, fps, range?, bounds?)` consomment une révision explicite.
-La fenêtre `range` délimite la page de prévisualisation. `bounds` sélectionne la
-plage de versets du montage indépendamment du découpage de cette page. L'aperçu utilise
-le projet de la session et dépend du jeton de rafraîchissement dans `NativePreview.svelte`.
-L'export recharge son propre fichier V4. Les deux utilisent les mêmes résolveurs de styles,
-le même ordre de calques et les mêmes règles pour les transitions vidéo. Les commandes
-Tauri transportent une description de la scène.
-Les types sérialisés dans `src-tauri/src/native_preview/` font foi à la réception.
-La [grille temporelle](architecture-v4.md#temps-pistes-et-liens) est commune à la
-navigation image par image, aux animations et à l'export. `fps` et `fpsDenominator`
-transportent le numérateur et le dénominateur de la cadence, par exemple 30 000 et
-1 001. Une requête à cadence entière peut omettre le dénominateur. Les deux côtés
-calculent la date de chaque image depuis l'origine en microsecondes. L'encodeur et
-le filtre de décodage FFmpeg reçoivent la même fraction.
+Les deux entrées `nativeMedia(project, fps)` et `nativeCaptions(project, fps, range?, bounds?)`
+consomment une révision explicite. La fenêtre `range` délimite la page de prévisualisation. `bounds`
+sélectionne la plage de versets du montage indépendamment du découpage de cette page. L'aperçu
+utilise le projet de la session et dépend du jeton de rafraîchissement dans `NativePreview.svelte`.
+L'export recharge son propre fichier V4. Les deux utilisent les mêmes résolveurs de styles, le même
+ordre de calques et les mêmes règles pour les transitions vidéo. Les commandes Tauri transportent
+une description de la scène. Les types sérialisés dans `src-tauri/src/native_preview/` font foi à la
+réception. La [grille temporelle](architecture-v4.md#temps-pistes-et-liens) est commune à la
+navigation image par image, aux animations et à l'export. `fps` et `fpsDenominator` transportent le
+numérateur et le dénominateur de la cadence, par exemple 30 000 et 1 001. Une requête à cadence
+entière peut omettre le dénominateur. Les deux côtés calculent la date de chaque image depuis
+l'origine en microsecondes. L'encodeur et le filtre de décodage FFmpeg reçoivent la même fraction.
 
-1. Dans `src/lib/render/`, `nativeProject.ts` transforme la
-   timeline en `ProjectMedia` et `Settings`. Les clips utilisent les **secondes** pour `start`,
-   `end` et `offset`. Tenir compte du début visuel des clips en transition. Le paramètre facultatif
-   `ProjectContent.foreground` référence un asset et stocke la couleur, le seuil, la douceur,
-   la réduction du vert, l'opacité, l'échelle et les décalages X/Y.
+1. Dans `src/lib/render/`, `nativeProject.ts` transforme la timeline en `ProjectMedia`. Les clips
+   utilisent les **secondes** pour `start`, `end` et `offset`. Leur champ `track` indique la
+   profondeur de composition, à partir de zéro pour le fond. Le flux vidéo transmet aussi des
+   réglages par occurrence issus de `AssetClip.composition`. La couleur, le seuil, la douceur et la
+   réduction du vert s'appliquent quand l'incrustation est active. L'opacité, l'échelle et les
+   décalages X/Y s'appliquent à chaque plan dans tous les cas. Chaque clip transmet aussi son propre
+   cadrage, avec remplissage, zoom, position et rotation. Le résolveur fixe ces valeurs au début de
+   la plage visible et aux images clés qui changent le résultat. Il applique les paliers existants
+   des styles numériques et booléens en temps absolu dans la timeline. Lors d'un fondu, le clip
+   sortant et le clip entrant gardent chacun leur cadrage. Les dégradés, teintes et flous restent
+   des effets appliqués à la scène composée. Les pistes dont la sortie est coupée sont filtrées à la
+   préparation de scène.
 2. `nativeCaptions.ts` et `nativeDecorations.ts` résolvent les cibles, surcharges, segments,
-   traductions, WBW, éléments personnalisés et images clés en `Caption`, `Row` et `Run`.
-   Leurs temps, les plages d'export et les durées des transitions sont en **millisecondes**.
-   Chaque page prépare l'ordre des calques, la plage de versets et les positions visuelles
-   des plans une seule fois. La mise en forme par mot passe par les indices de mots locaux,
-   avec la même origine temporelle que les plages WBW. `nativeCss.ts` traduit les déclarations
-   prises en charge sur les calques résolus et sert au diagnostic de l'éditeur.
-   `size` désigne le repère logique des styles et `output` la résolution des images produites.
-3. `NativePreview.svelte` transmet la zone visible en pixels physiques (`devicePixelRatio`),
-   puis les actions `view`, `load`, `captions`, `settings`, `toggle`, `seek`, `status` et `stop`
-   à `native_preview`. `mod.rs` gère le lecteur et `player.rs` pilote décodage, horloge audio,
-   pause et position. Le retour d'état déplace le curseur. L'interface transparente conserve
-   clics, sélection, poignées et grille. Le texte visible de la vidéo est rendu en Rust.
-4. `media.rs` décode les sources en RGBA via FFmpeg. `Layers` alimente trois entrées GPU
-   pour le fond, l'incrustation et le deuxième fond pendant un fondu enchaîné.
-   `gpu.rs` et `scene.wgsl` composent les textures, le chroma key et les effets.
-   `fonts.rs`, `text.rs` et `text.wgsl` assurent le [rendu des textes](system-font-export.md).
-   La prévisualisation présente la surface. L'[export](video-export.md) réutilise le dessin
-   sur une texture hors écran, avec sa propre cadence et sa propre résolution.
+   traductions, WBW, éléments personnalisés et images clés en `Caption`, `Row` et `Run`. Leurs
+   temps, les plages d'export et les durées des transitions sont en **millisecondes**. Chaque page
+   prépare l'ordre des calques, la plage de versets et les positions visuelles des plans une seule
+   fois. La mise en forme par mot passe par les indices de mots locaux, avec la même origine
+   temporelle que les plages WBW. `nativeCss.ts` traduit les déclarations prises en charge sur les
+   calques résolus et sert au diagnostic de l'éditeur. `size` désigne le repère logique des styles
+   et `output` la résolution des images produites.
+3. `NativePreview.svelte` transmet la zone visible en pixels physiques (`devicePixelRatio`), puis
+   les actions `view`, `load`, `captions`, `toggle`, `seek`, `status` et `stop` à `native_preview`.
+   `mod.rs` gère le lecteur et `player.rs` pilote décodage, horloge audio, pause et position. Le
+   retour d'état déplace le curseur. L'interface transparente conserve clics, sélection, poignées et
+   grille. Le texte visible de la vidéo est rendu en Rust.
+4. `media.rs` cherche les intervalles actifs dans chaque piste et décode leurs sources en RGBA via
+   FFmpeg. Les coupes, boucles et transitions utilisent les mêmes intervalles pour l'aperçu et
+   l'export. Le fondu enchaîné mélange les deux clips de sa piste. `gpu.rs` et `media.wgsl`
+   composent ensuite les pistes du fond vers le premier plan en alpha prémultiplié. `scene.wgsl`
+   applique les effets globaux à la composition. `fonts.rs`, `text.rs` et `text.wgsl` assurent le
+   [rendu des textes](system-font-export.md). La prévisualisation présente la surface.
+   L'[export](video-export.md) réutilise le dessin sur une texture hors écran, avec sa propre
+   cadence et sa propre résolution.
 
 ## Adaptations par système
 
-- **Windows** — `prepare` configure la transparence et la fenêtre native derrière WebView2.
-  wgpu essaie DX12 puis Vulkan. `platform.rs` lance FFmpeg/FFprobe et alimente Rodio en PCM.
-- **macOS** — `macos.rs` insère une `NSView` sous WKWebView sur le thread AppKit.
-  La surface Metal possède la vue jusqu'à sa destruction. Préserver la transparence de Wry
-  (`macos-private-api` et `macOSPrivateApi`). Le décodage et l'audio suivent le chemin desktop.
+- **Windows** — `prepare` configure la transparence et la fenêtre native derrière WebView2. wgpu
+  essaie DX12 puis Vulkan. `platform.rs` lance FFmpeg/FFprobe et alimente une sortie Rodio commune
+  avec les flux PCM des clips audio actifs.
+- **macOS** — `macos.rs` insère une `NSView` sous WKWebView sur le thread AppKit. La surface Metal
+  possède la vue jusqu'à sa destruction. Préserver la transparence de Wry (`macos-private-api` et
+  `macOSPrivateApi`). Le décodage et l'audio suivent le chemin desktop.
 - **Android** — `src-tauri/plugins/android-media/` relie `src/mobile.rs` à
-  `android/src/main/java/com/qurancaption/androidmedia/AndroidMediaPlugin.kt`.
-  Les callbacks `SurfaceHolder` transmettent la `SurfaceView` à `native_preview/android.rs` par JNI.
-  `ANativeWindow` porte la surface Vulkan. Attendre la fin du travail GPU avant de relâcher
-  la fenêtre. `RETIRED` et l'événement `qc-surface` gèrent sa recréation. Le rectangle est
-  recalé sur la partie visible. `commands/android_media.rs` pilote ExoPlayer dans
-  `src-tauri/gen/android/app/src/main/java/com/qurancaption/MainActivity.kt`.
-  FFmpegKit utilise des FIFO privés non bloquants. Les fichiers choisis via `content://` sont copiés dans le stockage privé du projet.
+  `android/src/main/java/com/qurancaption/androidmedia/AndroidMediaPlugin.kt`. Les callbacks
+  `SurfaceHolder` transmettent la `SurfaceView` à `native_preview/android.rs` par JNI.
+  `ANativeWindow` porte la surface Vulkan. Attendre la fin du travail GPU avant de relâcher la
+  fenêtre. `RETIRED` et l'événement `qc-surface` gèrent sa recréation. Le rectangle est recalé sur
+  la partie visible. `commands/android_media.rs` pilote une session ExoPlayer par clip audio actif
+  dans `src-tauri/gen/android/app/src/main/java/com/qurancaption/MainActivity.kt`. La première
+  source de lecture fournit l'horloge. Les sources secondaires peuvent se recaler sur cette position
+  après leur démarrage. FFmpegKit utilise des FIFO privés non bloquants. Ces flux partagent un
+  exécuteur distinct des conversions ordinaires et sont limités à 24 sessions simultanées pour
+  l'application. Les fichiers choisis via `content://` sont copiés dans le stockage privé du projet.
 
-Le lecteur partage la pagination par tranches de 10 s et attend la révision `presented`
-avant d'actualiser le curseur. Le registre conserve une entrée par fenêtre desktop et une
-seule pour `main` sur Android. Après `qc-surface`, la nouvelle surface reçoit la vue,
-les médias, les sous-titres et le curseur courant. Le paysage est autorisé en plein écran
-pour les projets horizontaux, comme dans l'application mobile de référence.
+Le lecteur partage la pagination par tranches de 10 s et attend la révision `presented` avant
+d'actualiser le curseur. Le registre conserve une entrée par fenêtre desktop et une seule pour
+`main` sur Android. Après `qc-surface`, la nouvelle surface reçoit la vue, les médias, les
+sous-titres et le curseur courant. Le paysage est autorisé en plein écran pour les projets
+horizontaux, comme dans l'application mobile de référence.
 
 ## Vérifier une même révision sans release
 
-Le workflow manuel `.github/workflows/validate-v4.yml` utilise le même `github.sha` sur les
-quatre runners. Il compile en debug Windows x64, macOS Apple Silicon et Intel sans bundle,
-et conserve l'APK Android ARM64 sept jours. Aucun secret de publication, tag ou export vidéo.
-Le workflow macOS autonome reste disponible pour les tests du DMG, de Metal et des codecs.
+Le workflow manuel `.github/workflows/validate-v4.yml` utilise le même `github.sha` sur les quatre
+runners. Il compile en debug Windows x64, macOS Apple Silicon et Intel sans bundle, et conserve
+l'APK Android ARM64 sept jours. Aucun secret de publication, tag ou export vidéo. Le workflow macOS
+autonome reste disponible pour les tests du DMG, de Metal et des codecs.
 
-Le déclenchement manuel sur GitHub nécessite que le workflow existe sur la branche
-par défaut. En attendant, un push de code sur `qc/v4` lance les deux compilations macOS.
-Sous Windows, ajouter `--target x86_64-pc-windows-msvc` à la commande desktop ci-dessous
-pour isoler la sortie quand une session de développement verrouille l'exécutable.
+Le déclenchement manuel sur GitHub nécessite que le workflow existe sur la branche par défaut. En
+attendant, un push de code sur `qc/v4` lance les deux compilations macOS. Sous Windows, ajouter
+`--target x86_64-pc-windows-msvc` à la commande desktop ci-dessous pour isoler la sortie quand une
+session de développement verrouille l'exécutable.
 
-Pour une validation locale, utiliser le même commit sur chaque machine et installer les
-dépendances avec `npm ci`. Lancer la CLI Tauri depuis la racine pour qu'elle fournisse la
-plateforme lors de la génération du frontend. Ne pas réutiliser un dossier `build/` desktop
-pour Android.
+Pour une validation locale, utiliser le même commit sur chaque machine et installer les dépendances
+avec `npm ci`. Lancer la CLI Tauri depuis la racine pour qu'elle fournisse la plateforme lors de la
+génération du frontend. Ne pas réutiliser un dossier `build/` desktop pour Android.
 
-| Cible | Commande |
-| --- | --- |
-| Windows ou macOS natif | `npm run tauri -- build --debug --no-bundle --ci` |
-| Android depuis Windows | `npm run android:build -- --debug --apk --target aarch64 --ci` |
-| Android depuis Linux | `npm run tauri -- android build --debug --apk --target aarch64 --ci` |
+| Cible                  | Commande                                                             |
+| ---------------------- | -------------------------------------------------------------------- |
+| Windows ou macOS natif | `npm run tauri -- build --debug --no-bundle --ci`                    |
+| Android depuis Windows | `npm run android:build -- --debug --apk --target aarch64 --ci`       |
+| Android depuis Linux   | `npm run tauri -- android build --debug --apk --target aarch64 --ci` |
 
-Pour les retouches Svelte et CSS depuis Windows, `npm run android:dev` lance
-Tauri avec Vite et configure `adb reverse` sur le port 5173. Vérifier que le port est
-libre avant de démarrer la session Android. Le serveur desktop peut déjà l'occuper
-avec ses propres alias de plateforme. Le rechargement à chaud concerne l'interface.
-Après une modification Rust ou Kotlin, recompiler la partie native. Utiliser l'APK
-autonome pour les essais sans serveur.
+Pour les retouches Svelte et CSS depuis Windows, `npm run android:dev` lance Tauri avec Vite et
+configure `adb reverse` sur le port 5173. Vérifier que le port est libre avant de démarrer la
+session Android. Le serveur desktop peut déjà l'occuper avec ses propres alias de plateforme. Le
+rechargement à chaud concerne l'interface. Après une modification Rust ou Kotlin, recompiler la
+partie native. Utiliser l'APK autonome pour les essais sans serveur.
 
-Android utilise Java 17, le SDK 36, `NDK_HOME` (27.2.12479018 sur le poste Xiaomi) et la
-cible Rust `aarch64-linux-android`. Conserver le même suffixe debug `.unified` dans
-`tauri.android.conf.json` et `gen/android/app/build.gradle.kts`. `tauri-utils` 2.9.0
-reconnaît ce champ. L'APK `com.qurancaption.unified` possède son propre stockage, distinct
-de `com.qurancaption`, `com.qurancaption.v4test` et `com.qurancaption.wgputest`.
+Android utilise Java 17, le SDK 36, `NDK_HOME` (27.2.12479018 sur le poste Xiaomi) et la cible Rust
+`aarch64-linux-android`. Conserver le même suffixe debug `.unified` dans `tauri.android.conf.json`
+et `gen/android/app/build.gradle.kts`. `tauri-utils` 2.9.0 reconnaît ce champ. L'APK
+`com.qurancaption.unified` possède son propre stockage, distinct de `com.qurancaption`,
+`com.qurancaption.v4test` et `com.qurancaption.wgputest`.
 
 ### Première validation sur Xiaomi 12, Android 15
 
-Le 12 décembre 2026, l'APK isolé de `8d816cc8` a permis de choisir le français, d'importer
-deux archives via le sélecteur Android, de lire et mettre en pause Al-Jumu'ah, de sauter
-de 10 s et de vérifier une modification du premier plan, son annulation, son rétablissement
-et sa persistance après réouverture. Android a signalé une piste AudioTrack active et non
-muette. Les deux projets sont restés disponibles après mise à jour de l'APK.
+Le 12 décembre 2026, l'APK isolé de `8d816cc8` a permis de choisir le français, d'importer deux
+archives via le sélecteur Android, de lire et mettre en pause Al-Jumu'ah, de sauter de 10 s et de
+vérifier une modification du premier plan, son annulation, son rétablissement et sa persistance
+après réouverture. Android a signalé une piste AudioTrack active et non muette. Les deux projets
+sont restés disponibles après mise à jour de l'APK.
 
-Avec `3b21e3ae`, le plein écran utilise la prévisualisation intégrée sur Android.
-L'appel Tauri `setFullscreen` est réservé aux plateformes disposant des contrôles de fenêtre.
-La page et les commandes tiennent compte des marges `safe-area-inset-*` de la WebView.
-Le projet horizontal a conservé le curseur à 15,054 s après rotation et retour, avec texte
-arabe et traduction française visibles. Le projet vertical est resté à 13,85 s.
-Le téléphone était hors ligne. Les polices Bodoni MT et Futura PT étaient absentes.
+Avec `3b21e3ae`, le plein écran utilise la prévisualisation intégrée sur Android. L'appel Tauri
+`setFullscreen` est réservé aux plateformes disposant des contrôles de fenêtre. La page et les
+commandes tiennent compte des marges `safe-area-inset-*` de la WebView. Le projet horizontal a
+conservé le curseur à 15,054 s après rotation et retour, avec texte arabe et traduction française
+visibles. Le projet vertical est resté à 13,85 s. Le téléphone était hors ligne. Les polices Bodoni
+MT et Futura PT étaient absentes.
 
-Le contrôle suivant a couvert la saisie dans le formulaire de création avec le clavier
-virtuel, le retour Android et la fermeture des réglages par glissement. Le test Chromium
-du formulaire conserve le nom et le format sélectionné en passant du bureau au portrait,
-au paysage puis au bureau. Les deux projets ont été conservés jusqu'à l'APK de `fa458af0`.
+Le contrôle suivant a couvert la saisie dans le formulaire de création avec le clavier virtuel, le
+retour Android et la fermeture des réglages par glissement. Le test Chromium du formulaire conserve
+le nom et le format sélectionné en passant du bureau au portrait, au paysage puis au bureau. Les
+deux projets ont été conservés jusqu'à l'APK de `fa458af0`.
 
-Pour les changements suivants, privilégier les tests unitaires et Chromium à différentes
-dimensions. Reprendre sur appareil uniquement les scénarios affectés par une modification
-des intégrations natives, des gestes, du clavier ou des performances. Regrouper les
-changements avant de compiler. Prévoir une passe complète à la fin de l'unification.
+Pour les changements suivants, privilégier les tests unitaires et Chromium à différentes dimensions.
+Reprendre sur appareil uniquement les scénarios affectés par une modification des intégrations
+natives, des gestes, du clavier ou des performances. Regrouper les changements avant de compiler.
+Prévoir une passe complète à la fin de l'unification.
 
 ## Limites
 
-Le premier plan est une incrustation globale. `assertRenderableTracks` protège les entrées
-de rendu contre les montages que l'éditeur actuel ne sait pas présenter. Ajouter une deuxième
-piste non vide d'un même type nécessite de définir sa composition et sa lecture avant de
-lever cette restriction. Les traductions partagent toujours les limites de leur segment source. wgpu compose les images, mais le décodage et le transfert des pixels à l'encodeur
-impliquent encore la mémoire CPU. L'interface dépend du WebView de chaque système. Vérifier
-les gros projets, la mémoire et la reprise après interruption sur matériel réel. Linux ne
+Les traductions partagent les limites de leur segment source. Le décodage et le transfert des pixels
+à l'encodeur utilisent encore la mémoire CPU. Le moteur ferme les décodeurs vidéo qui ne sont plus
+actifs. Le budget estimé des trames et textures actives est de 384 Mio sur Android et 1 Gio sur
+desktop. Une limite de ressources signalée par le rendu interrompt la prévisualisation ou l'export
+et consigne le motif précis dans le journal natif. L'interface dépend du WebView de chaque système.
+Vérifier les gros projets, la mémoire et la reprise après interruption sur matériel réel. Linux ne
 dispose pas des commandes natives V4 dans `src-tauri/src/lib.rs` et `src-tauri/src/app/invoke.rs`.
 
 Pour retrouver le comportement historique des composants Svelte de V3, consulter
-`git show 57963379:documentations/rendering.md`. Les validations déjà effectuées et les
-diagnostics des appareils sont regroupés dans [Export et vérifications](video-export.md).
+`git show 57963379:documentations/rendering.md`. Les validations déjà effectuées et les diagnostics
+des appareils sont regroupés dans [Export et vérifications](video-export.md).

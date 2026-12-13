@@ -39,7 +39,7 @@ import {
 } from './helpers/format';
 import { deriveSelectionState, persistSettingsPatch } from './helpers/persist';
 import { getWizardSteps } from './constants';
-import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes';
+import { PredefinedSubtitleClip, SubtitleClip, TrackType } from '$lib/classes';
 import type {
 	AiVersion,
 	SegmentationPreset,
@@ -91,6 +91,15 @@ export function useAutoSegmentationWizard() {
 	let importedJsonSegmentCount = $state(0);
 	let importedJsonParseError = $state<string | null>(null);
 	let selectedAudioLaneIndex = $state(0);
+	const audioTracks = $derived(
+		globalState.currentProject?.content.timeline.tracks.filter(
+			(track) => track.type === TrackType.Audio
+		) ?? []
+	);
+	let selectedAudioTrackId = $state(
+		globalState.currentProject?.content.timeline.getMediaTrack(TrackType.Audio).id
+	);
+	const audioTrackId = $derived(audioTracks.find((track) => track.id === selectedAudioTrackId)?.id);
 
 	/**
 	 * Checks if WordTiming engine dependencies and models are already ready.
@@ -149,9 +158,10 @@ export function useAutoSegmentationWizard() {
 		selection.aiVersion === 'multi_v2' ||
 		selection.aiVersion === 'multi_v2_local' ||
 		selection.aiVersion === 'quran_word_timing';
-	const audioLaneCount = () => getAutoSegmentationAudioLaneCount(globalState.currentProject);
+	const audioLaneCount = () =>
+		getAutoSegmentationAudioLaneCount(globalState.currentProject, audioTrackId);
 	const audioInfo = () =>
-		getAutoSegmentationAudioInfo(globalState.currentProject, selectedAudioLaneIndex);
+		getAutoSegmentationAudioInfo(globalState.currentProject, selectedAudioLaneIndex, audioTrackId);
 	const hasAudio = () => !!audioInfo();
 	const audioLabel = () => buildAudioLabel(audioInfo()?.fileName, audioInfo()?.clipCount);
 	const runtimeLabel = () =>
@@ -497,6 +507,7 @@ export function useAutoSegmentationWizard() {
 				parsed.response,
 				{
 					audioLaneIndex: selectedAudioLaneIndex,
+					audioTrackId,
 					fillBySilence,
 					extendBeforeSilence,
 					extendBeforeSilenceMs,
@@ -571,6 +582,7 @@ export function useAutoSegmentationWizard() {
 				{
 					onWarning: (message) => toast(message, { icon: '⚠️', duration: 10000 }),
 					audioLaneIndex: selectedAudioLaneIndex,
+					audioTrackId,
 					minSilenceMs,
 					minSpeechMs,
 					padMs,
@@ -710,12 +722,19 @@ export function useAutoSegmentationWizard() {
 	 */
 	function setSelectedAudioLaneIndex(value: number): void {
 		selectedAudioLaneIndex = Math.max(0, Math.min(audioLaneCount() - 1, value));
-		const laneRiwayah = getAutoSegmentationAudioInfo(
-			globalState.currentProject,
-			selectedAudioLaneIndex
-		)?.riwayah;
+		const laneRiwayah = audioInfo()?.riwayah;
 		if (laneRiwayah) selection.riwayah = laneRiwayah;
 	}
+	/**
+	 * Change la piste analysée pour cette exécution puis sélectionne sa première sous-piste.
+	 * @param {number} id Identifiant stable de la piste audio.
+	 * @returns {void}
+	 */
+	function setAudioTrack(id: number): void {
+		selectedAudioTrackId = id;
+		setSelectedAudioLaneIndex(0);
+	}
+
 	/** Goes to any wizard step within bounds. */
 	function goToStep(step: number): void {
 		const targetStep = steps()[Math.max(0, Math.min(maxStep(), step))];
@@ -844,6 +863,13 @@ export function useAutoSegmentationWizard() {
 		get importedJsonParseError() {
 			return importedJsonParseError;
 		},
+		get audioTracks() {
+			return audioTracks;
+		},
+		get audioTrackId() {
+			return audioTrackId;
+		},
+		setAudioTrack,
 		get audioLaneCount() {
 			return audioLaneCount();
 		},

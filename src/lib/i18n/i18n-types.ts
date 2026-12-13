@@ -1221,6 +1221,146 @@ type RootTranslation = {
 		skipLegacyProjects: string;
 		touchTimeline: {
 			/**
+			 * T​h​i​s​ ​d​e​v​i​c​e​ ​c​a​n​n​o​t​ ​p​r​o​c​e​s​s​ ​a​l​l​ ​a​c​t​i​v​e​ ​l​a​y​e​r​s​ ​a​t​ ​t​h​i​s​ ​r​e​s​o​l​u​t​i​o​n​.​ ​R​e​d​u​c​e​ ​t​h​e​ ​n​u​m​b​e​r​ ​o​f​ ​o​v​e​r​l​a​p​p​i​n​g​ ​m​e​d​i​a​ ​c​l​i​p​s​ ​o​r​ ​l​o​w​e​r​ ​t​h​e​ ​v​i​d​e​o​ ​r​e​s​o​l​u​t​i​o​n​.
+			 */
+			resourceLimit: string;
+			/**
+			 * S​n​a​p​p​i​n​g
+			 */
+			snap: string;
+			/**
+			 * T​r​a​c​k​s
+			 */
+			tracks: string;
+			/**
+			 * A​d​d​ ​v​i​d​e​o​ ​t​r​a​c​k
+			 */
+			videoTrack: string;
+			/**
+			 * A​d​d​ ​a​u​d​i​o​ ​t​r​a​c​k
+			 */
+			audioTrack: string;
+			/**
+			 * A​d​d​ ​s​u​b​t​i​t​l​e​ ​t​r​a​c​k
+			 */
+			freeTrack: string;
+			/**
+			 * F​r​e​e​ ​s​u​b​t​i​t​l​e​s
+			 */
+			freeText: string;
+			/**
+			 * S​p​e​e​c​h
+			 */
+			source: string;
+			/**
+			 * Q​u​r​a​n
+			 */
+			quran: string;
+			/**
+			 * R​e​n​a​m​e​ ​t​r​a​c​k
+			 */
+			rename: string;
+			/**
+			 * L​o​c​k​ ​t​r​a​c​k
+			 */
+			lock: string;
+			/**
+			 * U​n​l​o​c​k​ ​t​r​a​c​k
+			 */
+			unlock: string;
+			/**
+			 * H​i​d​e​ ​t​r​a​c​k
+			 */
+			hide: string;
+			/**
+			 * S​h​o​w​ ​t​r​a​c​k
+			 */
+			show: string;
+			/**
+			 * M​u​t​e​ ​t​r​a​c​k
+			 */
+			mute: string;
+			/**
+			 * U​n​m​u​t​e​ ​t​r​a​c​k
+			 */
+			unmute: string;
+			/**
+			 * C​o​l​l​a​p​s​e​ ​r​o​w
+			 */
+			collapse: string;
+			/**
+			 * E​x​p​a​n​d​ ​r​o​w
+			 */
+			expand: string;
+			/**
+			 * D​e​l​e​t​e​ ​t​r​a​c​k
+			 */
+			deleteTrack: string;
+			/**
+			 * U​s​e​ ​f​o​r​ ​a​n​a​l​y​s​i​s
+			 */
+			analysis: string;
+			/**
+			 * L​i​n​k​ ​m​e​d​i​a
+			 */
+			link: string;
+			/**
+			 * U​n​l​i​n​k​ ​m​e​d​i​a
+			 */
+			unlink: string;
+			/**
+			 * B​i​n​d​ ​s​u​b​t​i​t​l​e​s
+			 */
+			bindSubtitles: string;
+			/**
+			 * U​n​b​i​n​d​ ​a​l​l​ ​s​u​b​t​i​t​l​e​s
+			 */
+			unbindSubtitles: string;
+			/**
+			 * D​u​p​l​i​c​a​t​e​ ​a​t​ ​p​l​a​y​h​e​a​d
+			 */
+			duplicate: string;
+			/**
+			 * C​h​r​o​m​a​ ​k​e​y​ ​a​n​d​ ​t​r​a​n​s​f​o​r​m
+			 */
+			composition: string;
+			/**
+			 * M​a​r​k​e​r
+			 */
+			marker: string;
+			/**
+			 * P​r​e​v​i​o​u​s​ ​p​o​i​n​t
+			 */
+			previousPoint: string;
+			/**
+			 * N​e​x​t​ ​p​o​i​n​t
+			 */
+			nextPoint: string;
+			/**
+			 * M​a​r​k​ ​I​n
+			 */
+			markIn: string;
+			/**
+			 * M​a​r​k​ ​O​u​t
+			 */
+			markOut: string;
+			/**
+			 * C​l​e​a​r​ ​I​n​ ​a​n​d​ ​O​u​t
+			 */
+			clearRange: string;
+			/**
+			 * C​l​o​s​e​ ​g​a​p
+			 */
+			closeGap: string;
+			/**
+			 * E​d​i​t​ ​t​i​m​i​n​g​ ​o​n​ ​t​h​e​ ​s​o​u​r​c​e​ ​t​r​a​c​k
+			 */
+			timingSource: string;
+			/**
+			 * E​d​i​t​ ​u​n​a​v​a​i​l​a​b​l​e​.​ ​C​h​e​c​k​ ​t​r​a​c​k​ ​l​o​c​k​s​ ​a​n​d​ ​c​l​i​p​ ​b​o​u​n​d​a​r​i​e​s​.
+			 */
+			blocked: string;
+			/**
 			 * P​r​e​v​i​o​u​s​ ​s​u​b​t​i​t​l​e
 			 */
 			previousSubtitle: string;
@@ -3895,18 +4035,6 @@ type RootTranslation = {
 		 */
 		splitSubtitleContext: string;
 		/**
-		 * C​h​a​n​g​e​ ​l​i​n​k​e​d​ ​i​m​a​g​e
-		 */
-		changeLinkedImage: string;
-		/**
-		 * L​i​n​k​ ​i​m​a​g​e
-		 */
-		linkImage: string;
-		/**
-		 * R​e​m​o​v​e​ ​l​i​n​k​e​d​ ​i​m​a​g​e
-		 */
-		removeLinkedImage: string;
-		/**
 		 * R​e​m​o​v​e​ ​s​u​b​t​i​t​l​e
 		 */
 		removeSubtitleContext: string;
@@ -3946,14 +4074,6 @@ type RootTranslation = {
 		 * A​r​a​b​i​c​ ​a​n​d​ ​t​r​a​n​s​l​a​t​i​o​n​ ​m​e​r​g​e​d​ ​g​r​o​u​p
 		 */
 		mergeGroupBoth: string;
-		/**
-		 * L​i​n​k​e​d​ ​i​m​a​g​e​ ​o​n​ ​t​h​i​s​ ​c​l​i​p
-		 */
-		linkedImageOnClip: string;
-		/**
-		 * A​ ​l​i​n​k​e​d​ ​i​m​a​g​e​ ​e​x​i​s​t​s​ ​o​n​ ​a​n​o​t​h​e​r​ ​c​l​i​p
-		 */
-		linkedImageOnOtherClip: string;
 		/**
 		 * S​h​o​w​ ​a​l​i​g​n​m​e​n​t​ ​g​r​i​d
 		 */
@@ -15218,6 +15338,146 @@ export type TranslationFunctions = {
 		skipLegacyProjects: () => LocalizedString;
 		touchTimeline: {
 			/**
+			 * This device cannot process all active layers at this resolution. Reduce the number of overlapping media clips or lower the video resolution.
+			 */
+			resourceLimit: () => LocalizedString;
+			/**
+			 * Snapping
+			 */
+			snap: () => LocalizedString;
+			/**
+			 * Tracks
+			 */
+			tracks: () => LocalizedString;
+			/**
+			 * Add video track
+			 */
+			videoTrack: () => LocalizedString;
+			/**
+			 * Add audio track
+			 */
+			audioTrack: () => LocalizedString;
+			/**
+			 * Add subtitle track
+			 */
+			freeTrack: () => LocalizedString;
+			/**
+			 * Free subtitles
+			 */
+			freeText: () => LocalizedString;
+			/**
+			 * Speech
+			 */
+			source: () => LocalizedString;
+			/**
+			 * Quran
+			 */
+			quran: () => LocalizedString;
+			/**
+			 * Rename track
+			 */
+			rename: () => LocalizedString;
+			/**
+			 * Lock track
+			 */
+			lock: () => LocalizedString;
+			/**
+			 * Unlock track
+			 */
+			unlock: () => LocalizedString;
+			/**
+			 * Hide track
+			 */
+			hide: () => LocalizedString;
+			/**
+			 * Show track
+			 */
+			show: () => LocalizedString;
+			/**
+			 * Mute track
+			 */
+			mute: () => LocalizedString;
+			/**
+			 * Unmute track
+			 */
+			unmute: () => LocalizedString;
+			/**
+			 * Collapse row
+			 */
+			collapse: () => LocalizedString;
+			/**
+			 * Expand row
+			 */
+			expand: () => LocalizedString;
+			/**
+			 * Delete track
+			 */
+			deleteTrack: () => LocalizedString;
+			/**
+			 * Use for analysis
+			 */
+			analysis: () => LocalizedString;
+			/**
+			 * Link media
+			 */
+			link: () => LocalizedString;
+			/**
+			 * Unlink media
+			 */
+			unlink: () => LocalizedString;
+			/**
+			 * Bind subtitles
+			 */
+			bindSubtitles: () => LocalizedString;
+			/**
+			 * Unbind all subtitles
+			 */
+			unbindSubtitles: () => LocalizedString;
+			/**
+			 * Duplicate at playhead
+			 */
+			duplicate: () => LocalizedString;
+			/**
+			 * Chroma key and transform
+			 */
+			composition: () => LocalizedString;
+			/**
+			 * Marker
+			 */
+			marker: () => LocalizedString;
+			/**
+			 * Previous point
+			 */
+			previousPoint: () => LocalizedString;
+			/**
+			 * Next point
+			 */
+			nextPoint: () => LocalizedString;
+			/**
+			 * Mark In
+			 */
+			markIn: () => LocalizedString;
+			/**
+			 * Mark Out
+			 */
+			markOut: () => LocalizedString;
+			/**
+			 * Clear In and Out
+			 */
+			clearRange: () => LocalizedString;
+			/**
+			 * Close gap
+			 */
+			closeGap: () => LocalizedString;
+			/**
+			 * Edit timing on the source track
+			 */
+			timingSource: () => LocalizedString;
+			/**
+			 * Edit unavailable. Check track locks and clip boundaries.
+			 */
+			blocked: () => LocalizedString;
+			/**
 			 * Previous subtitle
 			 */
 			previousSubtitle: () => LocalizedString;
@@ -17849,18 +18109,6 @@ export type TranslationFunctions = {
 		 */
 		splitSubtitleContext: () => LocalizedString;
 		/**
-		 * Change linked image
-		 */
-		changeLinkedImage: () => LocalizedString;
-		/**
-		 * Link image
-		 */
-		linkImage: () => LocalizedString;
-		/**
-		 * Remove linked image
-		 */
-		removeLinkedImage: () => LocalizedString;
-		/**
 		 * Remove subtitle
 		 */
 		removeSubtitleContext: () => LocalizedString;
@@ -17900,14 +18148,6 @@ export type TranslationFunctions = {
 		 * Arabic and translation merged group
 		 */
 		mergeGroupBoth: () => LocalizedString;
-		/**
-		 * Linked image on this clip
-		 */
-		linkedImageOnClip: () => LocalizedString;
-		/**
-		 * A linked image exists on another clip
-		 */
-		linkedImageOnOtherClip: () => LocalizedString;
 		/**
 		 * Show alignment grid
 		 */

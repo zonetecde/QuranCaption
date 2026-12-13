@@ -1,4 +1,3 @@
-import { assertRenderableTracks, renderTrack } from '$lib/core/tracks';
 import {
 	AssetClip,
 	SubtitleClip,
@@ -122,16 +121,9 @@ export async function inspectBatchExportEligibility(
 		try {
 			const project = await ProjectService.load(item.projectId);
 			const { tracks } = project.content.timeline;
-			try {
-				assertRenderableTracks(tracks);
-			} catch {
-				// Un rendu incomplet reste interdit même si le lot autorise les projets non prêts.
-				results.push({ item, project: null, reason: 'EXPORT_SETTINGS_INVALID' });
-				continue;
-			}
-			const audioTrack = renderTrack(tracks, TrackType.Audio);
+			const audioTracks = tracks.filter((t) => t.type === TrackType.Audio);
 			const subtitleTrack = project.content.timeline.getRecitationTrack();
-			const audioDuration = audioTrack.getDuration().ms;
+			const audioDuration = Math.max(0, ...audioTracks.map((t) => t.getDuration().ms));
 			const settings = project.projectEditorState.export;
 			const activeExport = globalState.exportations.some(
 				(exportation) => exportation.sourceProjectId === item.projectId && exportation.isOnGoing()
@@ -145,7 +137,7 @@ export async function inspectBatchExportEligibility(
 			let reason: BatchExportEligibilityReason | null = null;
 			if (activeExport) reason = 'EXPORT_ACTIVE';
 			else if (item.media.status !== 'completed') reason = 'MEDIA_NOT_READY';
-			else if (audioTrack.clips.length === 0) reason = 'AUDIO_TRACK_EMPTY';
+			else if (!audioTracks.some((t) => t.clips.length)) reason = 'AUDIO_TRACK_EMPTY';
 			else if (!Number.isFinite(audioDuration) || audioDuration <= 0) reason = 'INVALID_DURATION';
 			else if (
 				!subtitleTrack.clips.some(
@@ -163,7 +155,7 @@ export async function inspectBatchExportEligibility(
 				[settings.videoStartTime, settings.videoEndTime] = resolveProjectVideoExportRange(
 					settings.videoStartTime,
 					settings.videoEndTime,
-					audioDuration
+					project.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms
 				);
 			results.push({ item, project, reason });
 		} catch {

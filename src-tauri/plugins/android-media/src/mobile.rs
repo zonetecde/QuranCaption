@@ -68,11 +68,11 @@ impl<R: Runtime> AndroidMedia<R> {
     }
 
     /// Démarre une session FFmpegKit sans bloquer le thread appelant.
-    pub fn start_ffmpeg(&self, arguments: Vec<String>) -> Result<i64> {
+    pub fn start_ffmpeg(&self, arguments: Vec<String>, streaming: bool) -> Result<i64> {
         self.0
             .run_mobile_plugin::<StartFfmpegResponse>(
                 "startFfmpeg",
-                StartFfmpegRequest { arguments },
+                StartFfmpegRequest { arguments, streaming },
             )
             .map(|response| response.session_id)
             .map_err(Into::into)

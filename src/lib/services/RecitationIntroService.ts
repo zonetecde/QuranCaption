@@ -110,8 +110,14 @@ export async function prependRecitationIntro(
 		throw new Error(copy.invalidSettings());
 	}
 	const valid = projectTask(project);
-	const audioTrack = project.content.timeline.getTrack(TrackType.Audio);
+	const audioTrack = project.content.timeline.getMediaTrack(TrackType.Audio);
 	const subtitleTrack = project.content.timeline.getRecitationTrack();
+	if (
+		audioTrack.locked ||
+		subtitleTrack.locked ||
+		project.content.timeline.tracks.some((track) => track.locked && track.clips.length)
+	)
+		throw new Error(copy.projectChanged());
 	const folder = await ProjectService.getAssetFolderForProject(project.detail.id);
 	const prepared: { asset: Asset; formula: IntroFormula }[] = [];
 	for (const formula of formulas) {
@@ -149,6 +155,7 @@ export async function prependRecitationIntro(
 		);
 		// Les bornes des clips sont inclusives : éviter un chevauchement d'une milliseconde.
 		startTime = endTime + 1;
+		subtitle.audioClipId = audio.id;
 		return { asset, audio, subtitle };
 	});
 	const offsetMs = startTime + paddingEndMs;

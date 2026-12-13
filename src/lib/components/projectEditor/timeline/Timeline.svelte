@@ -9,8 +9,23 @@
 	import { display } from '$lib/runes/display.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
-	import { onMount, setContext } from 'svelte';
+	import TimelineNavigation from './TimelineNavigation.svelte';
+	import TrackHeader from './TrackHeader.svelte';
+	import TranslationLane from './TranslationLane.svelte';
+	import { timelineLanes, type Lane } from './timelineLanes';
+	import { projectTask } from '$lib/services/providers/projectTask';
+	import { getProjectSession } from '$lib/editor/projectSession';
+	import ModalManager from '$lib/components/modals/ModalManager';
+	import { timelinePlacement, type Draft } from './timelinePlacement';
+	import { timelineAssetSelection } from './timelineAssetClipboard.svelte';
+	import { touchTimeline as labels } from '$lib/i18n/touchTimeline';
+	import { onMount, setContext, tick } from 'svelte';
 	import TrackComponent from './track/Track.svelte';
+	import ClipComponent from './track/Clip.svelte';
+	import CustomClipComponent from './track/CustomClip.svelte';
+	import SubtitleClipComponent from './track/SubtitleClip.svelte';
+	import type { TimelinePlacement } from '$lib/editor/timelineEdits';
+	import type { TimedSubtitle } from '$lib/classes/tracks/subtitles/SubtitleVisualMergeService';
 	import {
 		Duration,
 		TrackType,
@@ -19,7 +34,7 @@
 		PredefinedSubtitleClip,
 		type Track
 	} from '$lib/classes';
-	import { markClipAsVerified } from '$lib/classes/Clip.svelte';
+	import { CustomClip, markClipAsVerified } from '$lib/classes/Clip.svelte';
 	import { registerTimelineShortcuts } from './timelineShortcuts';
 	import { moveCursorByFrame } from './timelineActions';
 	import { getTimelineCustomClips } from './track/timelineCustomClip';
@@ -86,19 +101,164 @@
 		const count = Math.max(0, endSecond - startSecond + 1);
 		return Array.from({ length: count }, (_, index) => startSecond + index);
 	});
-	const orderedTrackItems = $derived.by(() => {
-		const order = globalState.settings?.persistentUiState.timelineTrackOrder ?? [];
-		return globalState
-			.currentProject!.content.timeline.tracks.map((track, index) => ({ track, index }))
-			.filter(
-				({ track }) =>
-					!(track.type === TrackType.CustomClip && getTimelineCustomClips().length === 0)
+	const project = $derived(globalState.currentProject!);
+	const timeline = $derived(project.content.timeline);
+	let draft = $state.raw<Draft | null>(null);
+	let selectedLane = $state('');
+	let editionName = $state<string>();
+	let snap = $state(true);
+	const outside = $state<Record<string, boolean>>({});
+	let paneHeight = $state(0);
+	let audioShare = $state<number>();
+	/** Suspend vignettes et formes d'onde dans les lignes hors du volet.
+	 * @param {HTMLElement} node Ligne dans son volet de défilement.
+	 * @returns {{destroy:()=>void}} Arrêt de l'observation. */
+	function observeLane(node: HTMLElement) {
+		const key = node.dataset.lane!;
+		const observer = new IntersectionObserver(
+			([entry]) => {
+				outside[key] = !entry.isIntersecting;
+			},
+			{ root: node.closest('[data-pane]'), rootMargin: '100px 0px' }
+		);
+		observer.observe(node);
+		return {
+			/** @returns {void} Libère l’observation de la ligne retirée. */
+			destroy() {
+				observer.disconnect();
+				delete outside[key];
+			}
+		};
+	}
+	/**
+	 * Isole les placements qui modifient une piste pour garder les autres clips montés.
+	 * @param {Track} track Piste affichée.
+	 * @param {readonly TimelinePlacement[]} placements Clips proposés sur cette piste.
+	 * @returns {{ replaced: Set<number>; changed: TimelinePlacement[] }} Clips masqués et aperçus à dessiner.
+	 */
+	function lanePreview(track: Track, placements: readonly TimelinePlacement[]) {
+		const replaced = new Set(track.clips.map(({ id }) => id));
+		const changed = placements.filter((placement) => {
+			if (
+				!replaced.has(placement.id) ||
+				placement.slice ||
+				placement.startTime !== placement.sourceStart ||
+				placement.endTime - placement.startTime !== placement.clip.duration
 			)
-			.sort((a, b) => {
-				const aIndex = order.indexOf(a.track.type);
-				const bIndex = order.indexOf(b.track.type);
-				return (aIndex === -1 ? order.length : aIndex) - (bIndex === -1 ? order.length : bIndex);
-			});
+				return true;
+			replaced.delete(placement.id);
+			return false;
+		});
+		return { replaced, changed };
+	}
+	const lanes = $derived(
+		timelineLanes(
+			project,
+			draft?.plan?.tracks ?? timeline.tracks,
+			getTimelineCustomClips().length > 0,
+			$labels
+		)
+	);
+	const panes = $derived(
+		['picture', 'audio'].map((name) => ({
+			name,
+			rows: lanes.filter((lane) => (lane.track.type === TrackType.Audio) === (name === 'audio'))
+		}))
+	);
+	const rowHeight = $derived(compact ? 42 : 52);
+	const audioHeight = $derived(
+		Math.max(
+			28,
+			Math.min(
+				paneHeight - 34,
+				audioShare === undefined
+					? Math.min(
+							paneHeight * 0.48,
+							panes[1].rows.reduce(
+								(total, row) => total + (row.flags.collapsed ? 26 : row.flags.height || rowHeight),
+								0
+							)
+						)
+					: paneHeight * audioShare
+			)
+		)
+	);
+	const divider = createTimelineDrag();
+	const range = $derived(
+		project.projectEditorState.currentTab === ProjectEditorTabs.Export ||
+			globalState.getExportState.videoStartTime > 0 ||
+			(globalState.getExportState.videoEndTime > 0 &&
+				globalState.getExportState.videoEndTime !== longestClipEnd.ms)
+	);
+
+	/** @param {string} key Identifiant de la ligne. @returns {Promise<void>} Défile uniquement dans le volet de destination. */
+	async function reveal(key: string): Promise<void> {
+		await tick();
+		const row = Array.from(tracksViewport?.querySelectorAll<HTMLElement>('[data-lane]') ?? []).find(
+			(el) => el.dataset.lane === key
+		);
+		const pane = row?.closest<HTMLElement>('[data-pane]');
+		if (!row || !pane) return;
+		const box = pane.getBoundingClientRect();
+		const area = row.getBoundingClientRect();
+		if (area.bottom > box.bottom) pane.scrollTop += area.bottom - box.bottom;
+		else if (area.top < box.top) pane.scrollTop += area.top - box.top;
+	}
+
+	/** @param {string} key En-tête choisi. @returns {void} */
+	function select(key: string): void {
+		selectedLane = key;
+		timelineAssetSelection.current = null;
+		if (key) void reveal(key);
+	}
+
+	/** @param {Lane} lane Édition choisie. @param {number} id Segment à éditer.
+	 * @returns {Promise<void>} Édition d'une formule ou ouverture de la carte de traduction. */
+	async function openTranslation(lane: Lane, id: number): Promise<void> {
+		select(lane.key);
+		if (!lane.edition || lane.flags.locked || lane.track.locked) return;
+		const source = lane.track.getClipById(id);
+		const name = lane.edition.name;
+		if (source instanceof PredefinedSubtitleClip) {
+			const translation = source.translations[name];
+			const valid = projectTask(project);
+			const value = await ModalManager.inputModal(
+				name,
+				translation.text,
+				undefined,
+				undefined,
+				'multiline'
+			);
+			if (value == null || !valid() || value === translation.text) return;
+			getProjectSession(project).history.track('edit formula translation', () =>
+				translation.setTextAndClearInlineStyles(value)
+			);
+			globalState.updateVideoPreviewUI();
+		} else if (isTimedSubtitle(source)) {
+			editionName = name;
+			globalState.getTranslationsState.isTranslationWbwMappingMode = false;
+			globalState.openQuickTimelineEditor(id, 'translation');
+		}
+	}
+
+	$effect(() => {
+		if (!globalState.shared.quickTimelineEditor.active) editionName = undefined;
+	});
+
+	$effect(() => {
+		void project.projectEditorState.currentTab;
+		selectedLane = '';
+		timelineAssetSelection.current = null;
+	});
+
+	let knownTracks: Set<number> | undefined;
+	$effect(() => {
+		const tracks = timeline.tracks;
+		if (knownTracks) {
+			const added = tracks.find((track) => !knownTracks!.has(track.id));
+			if (added) void reveal(String(added.id));
+		}
+		knownTracks = new Set(tracks.map((track) => track.id));
 	});
 
 	$effect(() => registerTimelineShortcuts(() => timelineTracksDiv));
@@ -110,7 +270,7 @@
 	 * @returns {void}
 	 */
 	function adjustTimelineZoom(direction: number, x?: number): void {
-		if (!timelineTracksDiv) return;
+		if (!timelineTracksDiv || draft) return;
 		const state = timelineState();
 		const width = timelineTracksDiv.clientWidth - headerWidth;
 		const cursor = timeToPixels(state.cursorPosition, state.zoom) - timelineTracksDiv.scrollLeft;
@@ -121,7 +281,7 @@
 					: width / 2
 				: Math.max(0, x - timelineTracksDiv.getBoundingClientRect().left - headerWidth);
 		const anchor = pixelsToTime(timelineTracksDiv.scrollLeft + offset, state.zoom);
-		void zoomAt(timelineTracksDiv, state, state.zoom + direction * 0.75, anchor, offset);
+		void zoomAt(timelineTracksDiv, state, state.zoom * Math.pow(1.25, direction), anchor, offset);
 	}
 
 	$effect(() => {
@@ -130,16 +290,17 @@
 			const timeline = globalState.currentProject.content.timeline;
 			const longestMs = timeline.getLongestTrackDurationIgnoringLoopedVideo().ms;
 
-			const videoTrack = timeline.tracks.find((t) => t.type === TrackType.Video);
-			if (videoTrack) {
-				const loopedClip = videoTrack.clips.find(
-					(clip) => clip instanceof AssetClip && (clip as AssetClip).loopUntilAudioEnd
-				);
-
-				if (loopedClip && loopedClip.endTime !== longestMs) {
-					ProjectHistoryManager.ignore(() => {
-						loopedClip.setEndTime(longestMs);
-					});
+			for (const track of timeline.tracks) {
+				if (track.type !== TrackType.Video) continue;
+				for (const clip of track.clips) {
+					if (
+						!track.locked &&
+						clip instanceof AssetClip &&
+						clip.loopUntilAudioEnd &&
+						longestMs > clip.startTime &&
+						clip.endTime !== longestMs
+					)
+						ProjectHistoryManager.ignore(() => clip.setEndTime(longestMs));
 				}
 			}
 		}
@@ -190,7 +351,10 @@
 		const cursorPosition = timelineState().cursorPosition;
 		const clipUnderCursor = globalState.getSubtitleTrack?.getCurrentClip(cursorPosition);
 
-		if (!(isTimedSubtitle(clipUnderCursor) || clipUnderCursor instanceof PredefinedSubtitleClip)) {
+		if (
+			globalState.getSubtitleTrack.locked ||
+			!(isTimedSubtitle(clipUnderCursor) || clipUnderCursor instanceof PredefinedSubtitleClip)
+		) {
 			return;
 		}
 
@@ -256,11 +420,14 @@
 	 * @returns {void}
 	 */
 	function seek(event: MouseEvent, dragging = false): void {
-		if (!timelineTracksDiv || !(event.target instanceof Element)) return;
+		if (draft || !timelineTracksDiv || !(event.target instanceof Element)) return;
 		if (
-			event.target.closest('.track-left-part, .ruler-header-spacer, button, input, .material-icons')
+			event.target.closest(
+				'.track-left-part, .ruler-header-spacer, button, input, .material-icons, [data-timeline-selectable-clip], .timeline-grip'
+			)
 		)
 			return;
+		selectedLane = '';
 		const x = event.clientX - timelineTracksDiv.getBoundingClientRect().left;
 		if (x < headerWidth) return;
 		const state = timelineState();
@@ -283,7 +450,7 @@
 		if (!timelineTracksDiv) return;
 		const left = timelineTracksDiv.scrollLeft;
 		if (timelineDiv) timelineDiv.scrollLeft = left;
-		if (tracksViewport) tracksViewport.scrollLeft = left;
+		tracksViewport?.querySelectorAll('[data-pane]').forEach((pane) => (pane.scrollLeft = left));
 		timelineState().scrollX = left;
 	}
 
@@ -349,43 +516,13 @@
 		if (!isTimelineWheelAction('VERTICAL_SCROLL', event)) return;
 
 		event.preventDefault();
-		if (timelineTracksDiv) {
-			timelineTracksDiv.scrollTop += event.deltaY;
-		}
+		const pane = event.target instanceof Element ? event.target.closest('[data-pane]') : null;
+		if (pane) pane.scrollTop += event.deltaY;
 	}
 
 	async function dismissTimelineWheelHints(): Promise<void> {
 		if (!globalState.settings) return;
 		globalState.settings.persistentUiState.showTimelineWheelHints = false;
-		await Settings.save();
-	}
-
-	/**
-	 * Déplace une piste dans l'ordre d'affichage global de la timeline.
-	 * @param {Track} track Piste à déplacer.
-	 * @param {number} direction Direction du déplacement (`-1` vers le haut, `1` vers le bas).
-	 * @returns {Promise<void>}
-	 */
-	async function moveTimelineTrack(track: Track, direction: number): Promise<void> {
-		const settings = globalState.settings;
-		if (!settings) return;
-
-		const visibleTracks = orderedTrackItems;
-		const displayIndex = visibleTracks.findIndex((item) => item.track === track);
-		const swapTarget = visibleTracks[displayIndex + direction]?.track;
-		if (!swapTarget) return;
-
-		const allTypes = globalState.currentProject!.content.timeline.tracks.map((item) => item.type);
-		const savedOrder = settings.persistentUiState.timelineTrackOrder.filter((type) =>
-			allTypes.includes(type)
-		);
-		const order = [...savedOrder, ...allTypes.filter((type) => !savedOrder.includes(type))];
-		const trackIndex = order.indexOf(track.type);
-		const targetIndex = order.indexOf(swapTarget.type);
-		if (trackIndex === -1 || targetIndex === -1) return;
-
-		[order[trackIndex], order[targetIndex]] = [order[targetIndex], order[trackIndex]];
-		settings.persistentUiState.timelineTrackOrder = order;
 		await Settings.save();
 	}
 </script>
@@ -397,12 +534,21 @@
 		globalState.settings!.persistentUiState.projectEditorLayout.upperSectionHeight}%;"
 >
 	<div
+		use:timelinePlacement={() => ({
+			header: headerWidth,
+			snap,
+			multiple: tools.multiple,
+			draft: (value) => (draft = value),
+			reveal: (id) => void reveal(String(id)),
+			clear: () => (selectedLane = '')
+		})}
 		use:timelineGestures={() => ({
 			tracks: timelineTracksDiv,
 			view: timelineState(),
 			header: headerWidth
 		})}
 		class="timeline-container select-none"
+		class:invalid={draft !== null && !draft.plan}
 		class:compact
 		class:touch={display.touchControls}
 		style:--timeline-header={headerWidth + 'px'}
@@ -411,6 +557,7 @@
 		{#if display.touchControls}
 			<TimelineToolbar tracks={timelineTracksDiv} {tools} />
 		{/if}
+		<TimelineNavigation bind:snap {select} center={scrollTimelineToCursor} />
 		<!-- Timeline Header -->
 		<div class="timeline-ruler" bind:this={timelineDiv} style:width={tracksViewportWidth + 'px'}>
 			<div
@@ -489,6 +636,17 @@
 					offset={headerWidth}
 				/>
 
+				{#each timeline.markers as marker (marker.time)}
+					<button
+						class="timeline-marker"
+						title={marker.name}
+						aria-label={marker.name}
+						style:left={position(marker.time) + 'px'}
+						onclick={() => {
+							timelineState().movePreviewTo = timelineState().cursorPosition = marker.time;
+						}}
+					></button>
+				{/each}
 				<!-- Playhead cursor in ruler -->
 				<div
 					class="playhead-ruler"
@@ -510,92 +668,211 @@
 			<div
 				class="tracks-viewport"
 				bind:this={tracksViewport}
+				bind:clientHeight={paneHeight}
+				style:grid-template-rows={'minmax(0,1fr) 6px ' + audioHeight + 'px'}
 				style:width={tracksViewportWidth + 'px'}
 			>
-				<div
-					class="tracks-content grid outline-none"
-					onclick={(event) => seek(event)}
-					onmousemove={(event) =>
-						event.buttons === 1 && timelineState().showCursor && seek(event, true)}
-					role="button"
-					tabindex="0"
-				>
-					<!-- Background grid -->
-					<div class="timeline-grid">
-						{#each visibleSeconds as i (i)}
-							<div
-								class="grid-line"
-								class:major={shouldShowTimestamp(i, timelineState().zoom)}
-								style="left: {position(timelineSecondsToMs(i))}px;"
-							></div>
-						{/each}
-					</div>
-
-					<!-- Track lanes -->
-					<div class="track-lanes">
-						{#each orderedTrackItems as { track, index }, displayIndex (track.type)}
-							<TrackComponent
-								{compact}
-								bind:track={globalState.currentProject!.content.timeline.tracks[index]}
-								{visibleRangeStartMs}
-								{visibleRangeEndMs}
-								{thumbnailRangeStartMs}
-								{thumbnailRangeEndMs}
-								canMoveUp={displayIndex > 0}
-								canMoveDown={displayIndex < orderedTrackItems.length - 1}
-								onMoveUp={() => void moveTimelineTrack(track, -1)}
-								onMoveDown={() => void moveTimelineTrack(track, 1)}
-							/>
-						{/each}
-					</div>
-
-					<!-- Main playhead cursor -->
-					<div
-						class="playhead-cursor"
-						id="cursor"
-						style="left: {cursorPixelPosition}px; opacity: {timelineState().showCursor ? 1 : 0};"
-					></div>
-
-					<!-- Export range overlay when in Export tab -->
-					{#if globalState.currentProject!.projectEditorState.currentTab === ProjectEditorTabs.Export}
-						<div
-							class="export-range-overlay"
-							style="left: {position(globalState.getExportState.videoStartTime)}px;
-							   width: {timeToPixels(
-								globalState.getExportState.videoEndTime - globalState.getExportState.videoStartTime,
-								timelineState().zoom
-							)}px;"
-						></div>
-						<div
-							class="export-range-border export-start"
-							style="left: {position(globalState.getExportState.videoStartTime)}px;"
-						></div>
-						<div
-							class="export-range-border export-end"
-							style="left: {position(globalState.getExportState.videoEndTime)}px;"
-						></div>
-						{#each globalState.getExportState.skipRanges ?? [] as range (range)}
-							<div
-								class="skip-range-overlay"
-								style="left: {position(range.startTime)}px;
-								width: {timeToPixels(Math.max(0, range.endTime - range.startTime), timelineState().zoom)}px;"
-							></div>
-							<div
-								class="skip-range-border skip-start"
-								style="left: {position(range.startTime)}px;"
-							></div>
-							<div
-								class="skip-range-border skip-end"
-								style="left: {position(range.endTime)}px;"
-							></div>
-						{/each}
+				{#each panes as pane, i (pane.name)}
+					{#if i}
+						<button
+							class="divider touch-none"
+							aria-label={$labels.tracks()}
+							ondblclick={() => (audioShare = undefined)}
+							onpointerdown={(e) => {
+								const initial = audioHeight;
+								divider(e, {
+									keepCursor: true,
+									vertical: true,
+									cancel: () => (audioShare = initial / paneHeight),
+									move: (point) =>
+										(audioShare = Math.max(
+											0,
+											Math.min(1, (initial + e.clientY - point.clientY) / paneHeight)
+										))
+								});
+							}}
+						></button>
 					{/if}
-				</div>
+					<div
+						class="pane"
+						data-pane={pane.name}
+						onscroll={(e) => {
+							if (timelineTracksDiv && e.currentTarget.scrollLeft !== timelineTracksDiv.scrollLeft)
+								e.currentTarget.scrollLeft = timelineTracksDiv.scrollLeft;
+						}}
+					>
+						<div
+							class="tracks-content outline-none"
+							onclick={(event) => seek(event)}
+							onmousemove={(event) =>
+								event.buttons === 1 && timelineState().showCursor && seek(event, true)}
+							role="button"
+							tabindex="0"
+						>
+							<!-- Background grid -->
+							<div class="timeline-grid">
+								{#each visibleSeconds as i (i)}
+									<div
+										class="grid-line"
+										class:major={shouldShowTimestamp(i, timelineState().zoom)}
+										style="left: {position(timelineSecondsToMs(i))}px;"
+									></div>
+								{/each}
+							</div>
+
+							<!-- Track lanes -->
+							{#each pane.rows as lane (lane.key)}
+								{@const track = lane.track}
+								{@const height = lane.flags.collapsed ? 26 : lane.flags.height || rowHeight}
+								{@const projected = draft?.plan?.clips.get(track)}
+								{@const preview =
+									projected && !lane.edition ? lanePreview(track, projected) : undefined}
+								{@const provisional = !timeline.tracks.includes(track)}
+								<div
+									class="lane"
+									use:observeLane
+									data-lane={lane.key}
+									data-kind={lane.edition ? 'translation' : track.type}
+									data-provisional={provisional || undefined}
+									class:provisional
+									class:compatible={!lane.edition &&
+										!lane.flags.locked &&
+										draft?.types.includes(track.type)}
+									class:target={draft?.plan?.targetTrack === track && !lane.edition}
+									class:dim={lane.flags.hidden}
+									style:--lane-color={lane.edition
+										? '#57cebf'
+										: track.type === TrackType.Audio
+											? '#a78bfa'
+											: track.type === TrackType.Video
+												? '#53bf85'
+												: track.type === TrackType.CustomClip
+													? '#ebaf56'
+													: '#58a6ff'}
+									style:--grow={lane.flags.collapsed || lane.flags.height ? 0 : 1}
+									style:--row-height={height + 'px'}
+								>
+									<TrackHeader
+										{lane}
+										{lanes}
+										{compact}
+										{provisional}
+										{select}
+										selected={selectedLane === lane.key}
+									/>
+									<div class="lane-body">
+										{#if lane.edition}
+											{#if !outside[lane.key]}<TranslationLane
+													{track}
+													edition={lane.edition}
+													first={visibleRangeStartMs}
+													last={visibleRangeEndMs}
+													selected={selectedLane === lane.key}
+													open={(id) => void openTranslation(lane, id)}
+												/>{/if}
+										{:else if !outside[lane.key] || track.type === TrackType.Subtitle}
+											{#if !provisional}
+												<TrackComponent
+													{compact}
+													{track}
+													{visibleRangeStartMs}
+													{visibleRangeEndMs}
+													{thumbnailRangeStartMs}
+													{thumbnailRangeEndMs}
+													replacedClipIds={preview?.replaced}
+												/>
+											{/if}
+											{#each preview?.changed ?? [] as placement (placement.id)}
+												{#if placement.endTime >= visibleRangeStartMs && placement.startTime <= visibleRangeEndMs}
+													<div
+														class="projected"
+														class:moving={draft?.plan?.movingIds.includes(placement.id)}
+														style:left={position(placement.startTime) + 'px'}
+														style:width={timeToPixels(
+															placement.endTime - placement.startTime,
+															timelineState().zoom
+														) + 'px'}
+														inert
+													>
+														{#if placement.clip instanceof AssetClip}
+															<ClipComponent
+																clip={placement.clip}
+																{track}
+																clipIndex={-1}
+																{placement}
+																{thumbnailRangeStartMs}
+																{thumbnailRangeEndMs}
+															/>
+														{:else if placement.clip instanceof CustomClip}
+															<CustomClipComponent clip={placement.clip} {track} />
+														{:else if track.type === TrackType.Subtitle}
+															{@const clip = placement.clip as
+																| TimedSubtitle
+																| PredefinedSubtitleClip}
+															<SubtitleClipComponent {clip} {track} {placement} />
+														{/if}
+													</div>
+												{/if}
+											{/each}
+										{/if}
+									</div>
+								</div>
+							{/each}
+							{#if draft?.snap != null}
+								<div class="snap-line" style:left={position(draft.snap) + 'px'}></div>
+							{/if}
+							<!-- Main playhead cursor -->
+							<div
+								class="playhead-cursor"
+								id={i ? undefined : 'cursor'}
+								style="left: {cursorPixelPosition}px; opacity: {timelineState().showCursor
+									? 1
+									: 0};"
+							></div>
+
+							<!-- Export range overlay when in Export tab -->
+							{#if range}
+								<div
+									class="export-range-overlay"
+									style="left: {position(globalState.getExportState.videoStartTime)}px;
+							   width: {timeToPixels(
+										globalState.getExportState.videoEndTime -
+											globalState.getExportState.videoStartTime,
+										timelineState().zoom
+									)}px;"
+								></div>
+								<div
+									class="export-range-border export-start"
+									style="left: {position(globalState.getExportState.videoStartTime)}px;"
+								></div>
+								<div
+									class="export-range-border export-end"
+									style="left: {position(globalState.getExportState.videoEndTime)}px;"
+								></div>
+								{#each globalState.getExportState.skipRanges ?? [] as range (range)}
+									<div
+										class="skip-range-overlay"
+										style="left: {position(range.startTime)}px;
+								width: {timeToPixels(Math.max(0, range.endTime - range.startTime), timelineState().zoom)}px;"
+									></div>
+									<div
+										class="skip-range-border skip-start"
+										style="left: {position(range.startTime)}px;"
+									></div>
+									<div
+										class="skip-range-border skip-end"
+										style="left: {position(range.endTime)}px;"
+									></div>
+								{/each}
+							{/if}
+						</div>
+					</div>
+				{/each}
 			</div>
 		</div>
 
 		{#if globalState.shared.quickTimelineEditor.active}
-			<QuickTimelineEditorOverlay />
+			<QuickTimelineEditorOverlay {editionName} />
 		{/if}
 		<div
 			class="subtitle-resize-hint hidden absolute bottom-5 left-[calc(var(--timeline-header)+8px)] right-2 z-50 w-fit max-w-[calc(100%-var(--timeline-header)-16px)] rounded-md bg-white px-3 py-2 text-xs text-black shadow-md pointer-events-none"
@@ -668,6 +945,10 @@
 		border-radius: 4px;
 		background: rgb(255 255 255 / 55%);
 		box-shadow: 0 0 2px #0008;
+	}
+	.invalid .pane,
+	.invalid .tracks-content {
+		cursor: not-allowed;
 	}
 	/* Timeline Ruler */
 	.timeline-ruler {
@@ -799,15 +1080,18 @@
 	.timeline-tracks {
 		flex: 1;
 		display: grid;
-		grid-template-columns: var(--timeline-width);
-		grid-template-rows: minmax(min-content, 1fr);
+		grid-template-columns: max(100%, var(--timeline-width));
+		grid-template-rows: minmax(0, 1fr);
+		min-height: 0;
 		overflow-x: auto;
-		overflow-y: auto;
+		overflow-y: hidden;
 		background: var(--timeline-bg-secondary);
 	}
 
 	/* Le contenu reste fixe entre le déplacement de la barre et le rendu des nouveaux clips. */
 	.tracks-viewport {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
 		position: sticky;
 		left: 0;
 		overflow: hidden;
@@ -815,7 +1099,10 @@
 
 	.tracks-content {
 		width: var(--timeline-width);
-		min-height: calc(100% - 4px);
+		min-width: 100%;
+		display: flex;
+		flex-direction: column;
+		min-height: 100%;
 		position: relative;
 		cursor: crosshair;
 	}
@@ -845,11 +1132,95 @@
 		opacity: 0.8;
 	}
 	/* Track Lanes */
-	.track-lanes {
+	.pane {
+		overflow-y: auto;
+		overflow-x: hidden;
+		min-height: 0;
+		scrollbar-gutter: stable;
+		overscroll-behavior-y: contain;
+	}
+	.divider {
+		background: var(--timeline-track-border);
+		cursor: ns-resize;
 		position: relative;
-		z-index: 1;
-		display: flex;
-		flex-direction: column;
+	}
+	.divider:after {
+		content: '';
+		position: absolute;
+		inset: 2px 47%;
+		background: var(--text-secondary);
+	}
+	.divider:hover,
+	.divider:active {
+		background: #58a6ff88;
+	}
+	.lane {
+		position: relative;
+		flex-grow: var(--grow);
+		flex-basis: var(--sizing, var(--row-height));
+		flex-shrink: 0;
+		min-height: var(--sizing, var(--row-height));
+		border-bottom: 1px solid var(--timeline-track-border);
+	}
+	.lane-body {
+		position: absolute;
+		inset: 0;
+		z-index: 2;
+	}
+	.dim .lane-body {
+		opacity: 0.45;
+	}
+	.compatible {
+		background: color-mix(in srgb, var(--lane-color), transparent 90%);
+	}
+	.target,
+	.provisional {
+		box-shadow: inset 0 0 0 1px var(--lane-color);
+	}
+	.projected {
+		position: absolute;
+		inset-block: 0;
+		z-index: 11;
+		pointer-events: none;
+	}
+	.projected > :global(div) {
+		left: 0 !important;
+		width: 100% !important;
+	}
+	.moving > :global(div) {
+		outline: 2px solid var(--accent-primary);
+		outline-offset: -2px;
+	}
+	.snap-line {
+		position: absolute;
+		inset-block: 0;
+		width: 1px;
+		background: #ffe472;
+		z-index: 14;
+		pointer-events: none;
+	}
+	.timeline-marker {
+		position: absolute;
+		bottom: 1px;
+		width: 10px;
+		height: 10px;
+		transform: translateX(-50%) rotate(45deg);
+		background: #ffd264;
+		border: 1px solid #392e1b;
+		cursor: pointer;
+		z-index: 15;
+	}
+	.timeline-ruler {
+		flex-shrink: 0;
+	}
+
+	.lane :global([data-active-item]) {
+		outline: 2px solid #90c6ff;
+		outline-offset: -2px;
+	}
+	.lane :global(.timeline-grip) {
+		width: 10px;
+		max-width: 24%;
 	}
 
 	/* Main Playhead Cursor */
@@ -862,7 +1233,7 @@
 		box-shadow:
 			0 0 8px var(--timeline-cursor-shadow),
 			0 0 16px rgba(248, 81, 73, 0.2);
-		z-index: 100;
+		z-index: 12;
 		pointer-events: none;
 	}
 

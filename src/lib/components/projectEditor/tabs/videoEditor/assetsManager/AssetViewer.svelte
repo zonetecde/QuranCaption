@@ -49,7 +49,9 @@
 	}
 
 	onMount(async () => {
-		asset.checkExistence();
+		await asset.checkExistence();
+		if (asset.exists && asset.type === AssetType.Video && asset.durationLoadState !== 'loading')
+			void asset.loadTimelineStreams().catch(console.error);
 	});
 
 	onDestroy(() => {
@@ -264,6 +266,10 @@
 		);
 		if (!result.confirmed || !valid()) return;
 
+		if (!project.content.removeAsset(target)) {
+			toast.error($touchTimeline.blocked());
+			return;
+		}
 		if (result.deleteFile) {
 			try {
 				await invoke('delete_file', { path: target.filePath });
@@ -272,8 +278,6 @@
 				toast.error(get(LL).editor.failedToDeleteFile({ error: errorMessage }));
 			}
 		}
-		if (valid() && !project.content.removeAsset(target))
-			toast.error(get(LL).editor.assetNotFound());
 	}
 </script>
 
@@ -302,6 +306,9 @@
 			class="flex min-w-0 flex-1 items-center gap-2 rounded-sm px-1.5 py-1 text-start outline-none transition-colors hover:bg-white/5 focus-visible:ring-1 focus-visible:ring-[var(--accent-primary)]"
 			type="button"
 			title={asset.fileName}
+			class:touch-none={selected}
+			data-bin-asset={asset.id}
+			draggable="false"
 			onclick={handlePrimaryClick}
 		>
 			<span
@@ -425,24 +432,28 @@
 		{get(LL).editor.addToTimelineLabel()}
 	</li>
 	{#if asset.type === AssetType.Video}
-		<Item on:click={(event) => addInTheTimelineButtonClick(true, true, event)}>
-			<div class="btn-icon">
-				<span class="material-icons-outlined me-1 text-sm">video_library</span>
-				{get(LL).editor.videoAndAudio()}
-			</div>
-		</Item>
+		{#if asset.hasTimelineAudio()}<Item
+				on:click={(event) => addInTheTimelineButtonClick(true, true, event)}
+			>
+				<div class="btn-icon">
+					<span class="material-icons-outlined me-1 text-sm">video_library</span>
+					{get(LL).editor.videoAndAudio()}
+				</div>
+			</Item>{/if}
 		<Item on:click={(event) => addInTheTimelineButtonClick(true, false, event)}>
 			<div class="btn-icon">
 				<span class="material-icons-outlined me-1 text-sm">videocam</span>
 				{get(LL).editor.videoOnly()}
 			</div>
 		</Item>
-		<Item on:click={(event) => addInTheTimelineButtonClick(false, true, event)}>
-			<div class="btn-icon">
-				<span class="material-icons-outlined me-1 text-sm">music_note</span>
-				{get(LL).editor.audioOnly()}
-			</div>
-		</Item>
+		{#if asset.hasTimelineAudio()}<Item
+				on:click={(event) => addInTheTimelineButtonClick(false, true, event)}
+			>
+				<div class="btn-icon">
+					<span class="material-icons-outlined me-1 text-sm">music_note</span>
+					{get(LL).editor.audioOnly()}
+				</div>
+			</Item>{/if}
 	{:else if asset.type === AssetType.Audio}
 		<Item on:click={(event) => addInTheTimelineButtonClick(false, true, event)}>
 			<div class="btn-icon">

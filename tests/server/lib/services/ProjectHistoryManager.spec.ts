@@ -722,6 +722,26 @@ describe('asset insertion at the cursor', () => {
 		expect(project.detail.name).toBe('Asset split test');
 	});
 
+	it('links only the newly added streams with their own offsets and skips silent audio', async () => {
+		asset.metadata.timelineStreams = [
+			{ type: 'video', startMs: 0, durationMs: 2000 },
+			{ type: 'audio', startMs: 80, durationMs: 1920 }
+		];
+		await asset.addToTimeline(true, true);
+		const sound = globalState.getAudioTrack.clips[0];
+		expect(sound).toMatchObject({
+			startTime: 80,
+			sourceStartTime: 80,
+			endTime: 2000,
+			streamPair: true
+		});
+		expect(sound.linkId).toBe(globalState.getVideoTrack.clips[0].linkId);
+		asset.metadata.timelineStreams = [{ type: 'video', startMs: 0, durationMs: 2000 }];
+		await asset.addToTimeline(true, true);
+		expect(globalState.getAudioTrack.clips).toHaveLength(1);
+		expect(globalState.getVideoTrack.clips[1].linkId).toBeNull();
+	});
+
 	it('keeps normal additions at the end of the track', async () => {
 		globalState.getVideoTrack.clips = [new AssetClip(0, 1000, 1)];
 		await asset.addToTimeline(true, false);
@@ -1139,7 +1159,7 @@ describe('ProjectHistoryManager', () => {
 		expect(globalState.getAudioTrack.clips[3]).toMatchObject({ id: clip.id, startTime: 1800 });
 	});
 
-	it('copies the selected audio clip over an existing clip at the playhead', () => {
+	it('pastes on a free audio track when the original is occupied', () => {
 		const track = new AssetTrack(TrackType.Audio);
 		const asset = new Asset();
 		const clip = new AssetClip(0, 2000, asset.id);
@@ -1159,15 +1179,18 @@ describe('ProjectHistoryManager', () => {
 
 		expect(editTimelineAsset('copy')).toBe(true);
 		expect(pasteTimelineAsset()).toBe(true);
-		expect(track.clips).toHaveLength(2);
-		expect(track.clips[1]).toMatchObject({
+		expect(track.clips).toEqual([clip]);
+		const other = project.content.timeline.tracks.find(
+			(t) => t !== track && t.type === TrackType.Audio
+		)!;
+		expect(other.clips[0]).toMatchObject({
 			assetId: asset.id,
 			startTime: 1500,
 			endTime: 3500,
 			sourceStartTime: 1000,
 			volumePercent: 160
 		});
-		expect(track.clips[1].id).not.toBe(clip.id);
+		expect(other.clips[0].id).not.toBe(clip.id);
 		expect(ProjectHistoryManager.undo()).toBe(true);
 		expect(globalState.getAudioTrack.clips).toHaveLength(1);
 	});
@@ -1271,7 +1294,7 @@ describe('ProjectHistoryManager', () => {
 		}
 	);
 
-	it('excludes subtitles from the timeline clipboard and keeps the copied media available', () => {
+	it('selects a subtitle independently before copying it to the playhead', () => {
 		const project = globalState.currentProject!;
 		const audioTrack = new AssetTrack(TrackType.Audio);
 		const asset = new Asset();
@@ -1286,19 +1309,15 @@ describe('ProjectHistoryManager', () => {
 		const source = new SubtitleClip(1000, 2000, 1, 1, 0, 0, 'word', [], false, false);
 		track.clips = [source];
 		selectTimelineClip(track, source.id);
-		expect(timelineAssetSelection.current).toBeNull();
-		expect(editTimelineAsset('copy')).toBe(false);
-		expect(editTimelineAsset('copy', track, source.id)).toBe(false);
-		expect(editTimelineAsset('cut', track, source.id)).toBe(false);
-		expect(canPasteTimelineAsset(TrackType.Subtitle)).toBe(false);
-
+		expect(timelineAssetSelection.current?.clipId).toBe(source.id);
+		expect(canPasteTimelineAsset(TrackType.Audio)).toBe(true);
+		expect(editTimelineAsset('copy')).toBe(true);
+		expect(canPasteTimelineAsset(TrackType.Subtitle)).toBe(true);
 		expect(pasteTimelineAsset(3000)).toBe(true);
-		expect(track.clips).toEqual([source]);
-		expect(audioTrack.clips[1]).toMatchObject({
-			assetId: asset.id,
-			startTime: 3000,
-			endTime: 4000
-		});
+		expect(track.clips[0]).toBe(source);
+		expect(track.clips[1]).toMatchObject({ startTime: 3000, endTime: 4000 });
+		expect(track.clips[1].id).not.toBe(source.id);
+		expect(audioTrack.clips).toEqual([audio]);
 	});
 
 	it('restores serialized classes after undo', () => {

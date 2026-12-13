@@ -1,15 +1,41 @@
 <script lang="ts">
 	import { inputHistory } from '../inputHistory';
 	import { globalState } from '$lib/runes/main.svelte';
-	import { AssetType } from '$lib/classes';
+	import { AssetClip, TrackType, Duration } from '$lib/classes';
+	import {
+		timelineAssetSelection,
+		selectTimelineClip
+	} from '../timeline/timelineAssetClipboard.svelte';
+	import { touchTimeline as labelsText } from '$lib/i18n/touchTimeline';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 	import LL from '$lib/i18n/i18n-svelte';
 
 	const project = $derived(globalState.currentProject!.content);
 	const candidates = $derived(
-		project.assets.filter((a) => a.type === AssetType.Video || a.type === AssetType.Image)
+		project.timeline.tracks
+			.filter((t) => t.type === TrackType.Video)
+			.flatMap((track) =>
+				track.clips
+					.filter((c): c is AssetClip => c instanceof AssetClip)
+					.map((clip) => ({ track, clip }))
+			)
 	);
-	const front = $derived(project.foreground);
+	const selected = $derived(
+		candidates.find((c) => c.clip.id === timelineAssetSelection.current?.clipId) ??
+			candidates.find(
+				(c) =>
+					c.clip.startTime <= globalState.getTimelineState.cursorPosition &&
+					c.clip.endTime > globalState.getTimelineState.cursorPosition
+			) ??
+			candidates[0]
+	);
+	const front = $derived(
+		selected?.clip.composition ?? {
+			enabled: false,
+			color: '#00ff00',
+			values: [0.28, 0.12, 0.6, 1, 1, 0, 0]
+		}
+	);
 	const copy = $derived(
 		($LL.editor as unknown as { nativePreview: Record<string, () => string> }).nativePreview
 	);
@@ -23,23 +49,13 @@
 		'Y'
 	]);
 
-	/** Remplace l'élément du premier plan sans recopier son fichier.
-	 * @param {string} id Identifiant dans la médiathèque ou chaîne vide.
-	 * @returns {void}
+	/** Initialise le réglage sur la seule occurrence visée pendant la transaction du contrôle.
+	 * @returns {void} Demande le rafraîchissement du lecteur.
 	 */
-	function select(id: string): void {
-		ProjectHistoryManager.track('foreground', () => {
-			project.foreground = id
-				? {
-						...(front ?? {
-							enabled: true,
-							color: '#00ff00',
-							values: [0.28, 0.12, 0.6, 1, 1, 0, 0]
-						}),
-						assetId: Number(id)
-					}
-				: undefined;
-		});
+	function update(): void {
+		if (!selected || selected.track.locked) return;
+		selected.clip.composition ??= { ...front, values: [...front.values] };
+		globalState.updateVideoPreviewUI();
 	}
 </script>
 
@@ -47,9 +63,9 @@
 	<button
 		type="button"
 		class="preview-control-btn"
-		class:text-accent={front}
-		title={copy.front()}
-		aria-label={copy.front()}
+		class:text-accent={front.enabled}
+		title={$labelsText.composition()}
+		aria-label={$labelsText.composition()}
 		popovertarget="foreground-settings"
 		><span class="material-icons-outlined text-sm">layers</span></button
 	>
@@ -59,23 +75,35 @@
 		class="rounded-xl bg-primary p-4 text-primary shadow-xl border border-color"
 	>
 		<label
-			>{copy.front()}<select
-				value={front?.assetId ?? ''}
-				onchange={(e) => select(e.currentTarget.value)}
+			>{$labelsText.composition()}<select
+				value={selected.clip.id}
+				onchange={(e) => {
+					const entry = candidates.find((c) => c.clip.id === Number(e.currentTarget.value));
+					if (entry) selectTimelineClip(entry.track, entry.clip.id);
+				}}
 			>
-				<option value="">—</option>
-				{#each candidates as asset (asset.id)}<option value={asset.id}>{asset.fileName}</option
+				{#each candidates as { clip, track } (clip.id)}<option value={clip.id}
+						>{track.name ||
+							'V' +
+								(project.timeline.tracks
+									.filter((t) => t.type === TrackType.Video)
+									.reverse()
+									.indexOf(track) +
+									1)} · {project.getAssetById(clip.assetId).fileName} · {new Duration(
+							clip.startTime
+						).getFormattedTime(false, true)}</option
 					>{/each}
 			</select></label
 		>
-		{#if front}
+		<fieldset disabled={selected.track.locked}>
 			<label
 				>{copy.key()}<input
 					type="checkbox"
 					checked={front.enabled}
 					onchange={() =>
 						ProjectHistoryManager.track('chroma key', () => {
-							front.enabled = !front.enabled;
+							update();
+							selected.clip.composition!.enabled = !front.enabled;
 						})}
 				/></label
 			>
@@ -86,7 +114,8 @@
 					value={front.color}
 					use:inputHistory={'chroma color'}
 					oninput={(e) => {
-						front.color = e.currentTarget.value;
+						update();
+						selected.clip.composition!.color = e.currentTarget.value;
 					}}
 				/>
 			{/if}
@@ -101,13 +130,14 @@
 							value={front.values[i]}
 							use:inputHistory={'foreground'}
 							oninput={(e) => {
-								front.values[i] = e.currentTarget.valueAsNumber;
+								update();
+								selected.clip.composition!.values[i] = e.currentTarget.valueAsNumber;
 							}}
 						/>{front.values[i].toFixed(2)}</label
 					>
 				{/if}
 			{/each}
-		{/if}
+		</fieldset>
 	</div>
 {/if}
 

@@ -131,12 +131,28 @@ it('leaves the previous file usable when staging or publication fails', async ()
 	expect((await ProjectService.load(project.detail.id)).detail.name).toBe('changed');
 });
 
-it('keeps private media with the duplicate and reopens a simulated archive under a fresh id', async () => {
+it('drops obsolete subtitle image paths when opening and saving a project', () => {
+	const file = encodeProject(decodeProject(tutorial));
+	const source = file.content.timeline.tracks.find(({ type }) => type === TrackType.Subtitle)!;
+	const subtitle = source.clips.find(({ type }) => type === 'quran-verse')!;
+	subtitle.associatedImagePath = '/obsolete/subtitle.png';
+
+	const reopened = decodeProject(file);
+	expect(
+		reopened.content.timeline.getRecitationTrack().getClipById(subtitle.id)
+	).not.toHaveProperty('associatedImagePath');
+	expect(JSON.stringify(encodeProject(reopened))).not.toContain('associatedImagePath');
+});
+
+it('keeps private media and the styled banner in a duplicate and a simulated archive', async () => {
 	const project = decodeProject(tutorial);
 	const folder = await ProjectService.getAssetFolderForProject(project.detail.id);
 	disk.set(folder, '');
 	disk.set(folder + '/audio.mp3', 'audio');
+	disk.set(folder + '/banner.png', 'image');
 	project.content.assets[0].filePath = folder + '/audio.mp3';
+	project.content.videoStyle.getStylesOfTarget('global').findStyle('ayah-container-image')!.value =
+		folder + '/banner.png';
 	await ProjectService.saveAndIndex(project);
 	const copy = await ProjectService.duplicate(project.detail.id);
 	expect(copy.detail.id).not.toBe(project.detail.id);
@@ -150,10 +166,19 @@ it('keeps private media with the duplicate and reopens a simulated archive under
 	const manifest = vi.mocked(invoke).mock.calls.at(-1)![1] as {
 		projectJson: string;
 		assets: unknown[];
+		linkedImages: Array<{ kind: string; styleId: string; fileName: string; sourcePath: string }>;
 	};
+	expect(manifest.linkedImages).toMatchObject([
+		{
+			kind: 'style',
+			styleId: 'ayah-container-image',
+			sourcePath: expect.stringContaining(String(copy.detail.id))
+		}
+	]);
 	vi.mocked(invoke).mockResolvedValueOnce({
 		project: JSON.parse(manifest.projectJson),
-		assets: manifest.assets
+		assets: manifest.assets,
+		linkedImages: manifest.linkedImages
 	});
 	vi.spyOn(
 		copy.content.videoStyle.constructor.prototype,
@@ -162,8 +187,14 @@ it('keeps private media with the duplicate and reopens a simulated archive under
 	await ProjectService.importProjectPackage('test.qc');
 	const latest = globalState.userProjectsDetails[0];
 	expect(latest.id).not.toBe(copy.detail.id);
-	expect((await ProjectService.load(latest.id)).content.assets[0].filePath).toContain(
-		String(latest.id)
+	const imported = await ProjectService.load(latest.id);
+	expect(imported.content.assets[0].filePath).toContain(String(latest.id));
+	expect(
+		imported.content.videoStyle.getStylesOfTarget('global').findStyle('ayah-container-image')!.value
+	).toBe(
+		(await ProjectService.getAssetFolderForProject(latest.id)) +
+			'/' +
+			manifest.linkedImages[0].fileName
 	);
 });
 
@@ -410,25 +441,35 @@ it('rolls back the first automatic boundary if another boundary of the same segm
 	expect(history.inTransaction).toBe(false);
 });
 
-it('round trips every extra track and blocks incomplete native playback', async () => {
+it('round trips every extra track, selected audio, locked tracks and bindings for export', async () => {
 	const project = decodeProject(tutorial);
 	const { timeline, assets } = project.content;
 	const secondAudio = new AssetTrack(TrackType.Audio);
-	secondAudio.clips.push(new AssetClip(0, 1000, assets[0].id));
+	const source = new AssetClip(0, 1000, assets[0].id);
+	secondAudio.clips.push(source);
 	const secondVideo = new AssetTrack(TrackType.Video);
 	const secondText = new CustomTextTrack();
 	secondText.clips.push(new CustomTextClip());
 	timeline.tracks.push(secondAudio, secondVideo, secondText);
-	const before = encodeProject(project).content.timeline.tracks;
+	timeline.analysisTrackId = secondAudio.id;
+	secondAudio.name = 'Récitation';
+	secondAudio.locked = true;
+	const cue = timeline.getRecitationTrack().clips.find((clip) => clip instanceof SubtitleClip)!;
+	cue.audioClipId = source.id;
+	const before = encodeProject(project).content.timeline;
 	await ProjectService.saveAndIndex(project);
 	const restored = await ProjectService.load(project.detail.id);
-	expect(encodeProject(restored).content.timeline.tracks).toEqual(before);
-	expect(restored.content.timeline.tracks.at(-1)).toBeInstanceOf(CustomTextTrack);
-	expect(() => nativeMedia(restored)).toThrow('Unsupported additional track: Audio');
-	await expect(ExportService.saveProject(restored)).rejects.toThrow(
-		'Unsupported additional track: Audio'
-	);
-	expect(disk.has('/test/v4/exports/' + restored.detail.id + '.json')).toBe(false);
+	expect(encodeProject(restored).content.timeline).toEqual(before);
+	const restoredTimeline = restored.content.timeline;
+	expect(restoredTimeline.tracks.at(-1)).toBeInstanceOf(CustomTextTrack);
+	expect(restoredTimeline.getMediaTrack(TrackType.Audio).id).toBe(secondAudio.id);
+	expect(nativeMedia(restored).audios).toHaveLength(2);
+	await ExportService.saveProject(restored);
+	expect(disk.has('/test/v4/exports/' + restored.detail.id + '.json')).toBe(true);
+	const broken = encodeProject(restored);
+	const subtitles = broken.content.timeline.tracks.find(({ type }) => type === 'Subtitle')!;
+	subtitles.clips.find(({ id }) => id === cue.id)!.audioClipId = -1;
+	expect(() => decodeProject(broken)).toThrow('Invalid subtitle audio binding');
 });
 
 it('publishes the second project kind through the same file adapter and orders same-tick operations', async () => {
@@ -500,6 +541,34 @@ it.each([null, 'invalid', 12])(
 		expect(() => decodeProject(data)).toThrow('Invalid project date');
 	}
 );
+
+it('rolls back a command that edits the content of a locked track', () => {
+	const project = decodeProject(tutorial);
+	const { history } = getProjectSession(project);
+	const track = project.content.timeline.getRecitationTrack();
+	const clip = track.clips[0];
+	track.locked = true;
+	const start = clip.startTime;
+	const name = project.detail.name;
+
+	expect(() =>
+		history.track('edit source', () => {
+			project.detail.name = 'changed';
+			clip.startTime += 1;
+		})
+	).toThrow('Locked timeline track');
+
+	expect(clip.startTime).toBe(start);
+	expect(project.detail.name).toBe(name);
+	expect(history.canUndo).toBe(false);
+	expect(() => track.clips.splice(0, 1)).toThrow('Locked timeline track');
+	history.track('toggle locked track output', () => {
+		track.hidden = true;
+	});
+	expect(track.hidden).toBe(true);
+	expect(history.undo()).toBe(true);
+	expect(track.hidden).toBe(false);
+});
 
 it('tracks edits through a track retained before opening the editor session', () => {
 	const project = decodeProject(tutorial);

@@ -75,7 +75,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 	addTranscript(text: string | readonly SpeechPart[], end: number): boolean {
 		const parts = typeof text === 'string' ? [textPart(text.trim())] : this.prepareParts(text);
 		const project = this.owningProject();
-		if (!project || !speechText(parts).trim()) return false;
+		if (!project || this.locked || !speechText(parts).trim()) return false;
 		const start = this.getDuration().ms + 1;
 		if (!Number.isFinite(end) || end <= start) {
 			return false;
@@ -83,7 +83,9 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 		const translations =
 			project.content.projectTranslation.createTranslationsForSubtitleText(parts);
 		getProjectSession(project).history.track('add transcript', () => {
-			this.clips.push(new SpeechClip(start, end, parts, translations));
+			const clip = new SpeechClip(start, end, parts, translations);
+			project.content.timeline.bindNewSubtitles([clip]);
+			this.clips.push(clip);
 			project.detail.updateVideoDetailAttributes(project.content.timeline);
 		});
 		return true;
@@ -92,7 +94,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 	/** @param {SpeechClip} clip Segment ciblé. @param {string | readonly SpeechPart[]} text Texte simple ou portions identifiées. @returns {boolean} Mise à jour réussie. */
 	editTranscript(clip: SpeechClip, text: string | readonly SpeechPart[]): boolean {
 		const project = this.owningProject();
-		if (!project || !this.clips.includes(clip)) return false;
+		if (!project || this.locked || !this.clips.includes(clip)) return false;
 		// Une chaîne littérale ne peut remplacer les portions d'un montage structuré.
 		if (typeof text === 'string' && (clip.parts.length !== 1 || clip.parts[0].type !== 'text'))
 			return false;
@@ -207,7 +209,8 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 		const project = this.owningProject();
 		const index = this.clips.findIndex((clip) => clip.id === clipId);
 		const clip = this.clips[index];
-		if (!project || !(clip instanceof SpeechClip || clip instanceof SilenceClip)) return false;
+		if (!project || this.locked || !(clip instanceof SpeechClip || clip instanceof SilenceClip))
+			return false;
 		const { history } = getProjectSession(project);
 		const valid = projectTask(project);
 		if (!Number.isFinite(cursor)) return false;
@@ -246,6 +249,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 				clip instanceof SpeechClip
 					? clip.cloneWithTimes(at, clip.endTime)
 					: new SilenceClip(at, clip.endTime);
+			right.audioClipId = clip.audioClipId;
 			splitClip(this.clips, index, right);
 			if (clip instanceof SpeechClip && right instanceof SpeechClip) {
 				if (parts && last !== null && metadata) {
@@ -426,9 +430,9 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 	 */
 	mergeSubtitlesPermanently(selection: SpeechClip[]): boolean {
 		const project = this.owningProject();
-		if (!project) return false;
+		if (!project || this.locked) return false;
 		const selected = this.getVisualMergeSelection(selection);
-		if (!selected) return false;
+		if (!selected || new Set(selected.clips.map((clip) => clip.audioClipId)).size > 1) return false;
 
 		return getProjectSession(project).history.track('merge subtitles permanently', () => {
 			const clips = selected.clips;
@@ -438,7 +442,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 			const merged = new SpeechClip(startTime, endTime, content.parts, content.translations);
 
 			merged.id = clips[0].id;
-			merged.associatedImagePath = clips[0].associatedImagePath;
+			merged.audioClipId = clips[0].audioClipId;
 
 			if (clips.every((clip) => clip.alignmentMetadata?.words.length)) {
 				merged.alignmentMetadata = {

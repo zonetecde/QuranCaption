@@ -129,13 +129,17 @@ export function importCustomStyleClips(
 	rawClips: Array<Record<string, unknown>>
 ): void {
 	if (rawClips.length === 0) return;
-	if (!projectContent.timeline.doesTrackExist(TrackType.CustomClip)) {
-		projectContent.timeline.addTrack(new CustomTextTrack());
+	const { timeline } = projectContent;
+	let track = timeline.getCustomClipTrack(true);
+	if (!track) {
+		track = new CustomTextTrack();
+		timeline.addTrack(track);
 	}
-	const track = projectContent.timeline.getTrack(TrackType.CustomClip);
+	if (track.locked) return;
 	for (const rawClip of rawClips) {
 		const clipData = JSON.parse(JSON.stringify(rawClip)) as Record<string, unknown>;
 		clipData.id = Utilities.randomId();
+		delete clipData.audioClipId;
 		const clip =
 			clipData.type === 'Custom Text'
 				? (CustomTextClip.fromJSON(clipData) as CustomTextClip)

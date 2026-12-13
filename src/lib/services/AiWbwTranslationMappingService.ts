@@ -598,6 +598,7 @@ export function applyAiWbwTranslationValidationSuccess(
 	return editTranslations(
 		project,
 		'apply ai wbw translation mappings',
+		[edition.name],
 		validSegments.map((s) => s.candidate.subtitle),
 		() => {
 			const errors: string[] = [];

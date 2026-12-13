@@ -1,7 +1,7 @@
 import { getVerseWordCount, validInclusiveRange } from '$lib/core/quran';
 import type { ProjectTranslation } from '../../ProjectTranslation.svelte.js';
 import type { Verse } from '../../Quran.js';
-import { SubtitleClip, type ClipWithTranslation } from '../../Clip.svelte.js';
+import { SubtitleClip } from '../../Clip.svelte.js';
 import type { VerseTranslation } from '../../Translation.svelte.js';
 
 export type SubtitleContentProperties = {
@@ -24,7 +24,6 @@ export type SubtitleClipCreation = {
 	verse: Verse;
 	firstWordIndex: number;
 	lastWordIndex: number;
-	associatedImageSource?: ClipWithTranslation;
 };
 
 /** Construit et hydrate le contenu textuel des clips Quran. */
@@ -140,7 +139,6 @@ export class SubtitleContentFactory {
 			properties.isLastWordsOfVerse,
 			properties.translations
 		);
-		clip.associatedImagePath = creation.associatedImageSource?.associatedImagePath ?? '';
 		return clip;
 	}
 }

@@ -12,6 +12,11 @@ import {
 	Timeline,
 	TrackType
 } from '$lib/classes';
+import { addFreeText } from '$lib/components/projectEditor/timeline/timelineLanes';
+import { CustomTextClip, PredefinedSubtitleClip, SilenceClip } from '$lib/classes/Clip.svelte';
+import { PredefinedSubtitleTranslation } from '$lib/classes/Translation.svelte';
+import { Edition } from '$lib/classes/Edition';
+import ModalManager from '$lib/components/modals/ModalManager';
 import { AssetTrack, SubtitleTrack, CustomTextTrack } from '$lib/classes/Track.svelte';
 import Foreground from '$lib/components/projectEditor/videoPreview/Foreground.svelte';
 import { getProjectSession } from '$lib/editor/projectSession';
@@ -24,7 +29,7 @@ import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryMana
 vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@tauri-apps/api/core')>()),
 	convertFileSrc: (path: string) => path,
-	invoke: vi.fn(async () => undefined)
+	invoke: vi.fn(async () => [])
 }));
 
 import Settings from '$lib/classes/Settings.svelte';
@@ -71,6 +76,8 @@ it.each([TrackType.Video, TrackType.Audio])(
 		const video = new AssetClip(500, 2500, asset.id);
 		const audio = new AssetClip(500, 2500, asset.id);
 		audio.sourceStartTime = video.sourceStartTime = 200;
+		audio.linkId = video.linkId = 42;
+		globalState.settings = new Settings();
 		globalState.getVideoTrack.clips = [
 			new AssetClip(0, 499, asset.id),
 			video,
@@ -81,28 +88,54 @@ it.each([TrackType.Video, TrackType.Audio])(
 
 		const isVideo = trackType === TrackType.Video;
 		const track = isVideo ? globalState.getVideoTrack : globalState.getAudioTrack;
-		const component = render(TimelineClip, {
-			track,
-			clip: isVideo ? video : audio,
-			clipIndex: isVideo ? 1 : 0,
-			thumbnailRangeStartMs: 0,
-			thumbnailRangeEndMs: 0
-		});
-		const [left, right] = Array.from(component.container.querySelectorAll('.asset-trim-handle'));
-		left.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 500 }));
+		const component = render(TimelineView);
+		/** @param {string} edge Côté du rognage. @returns {Element} Poignée du fragment actif. */
+		const handle = (edge: string) =>
+			component.container.querySelector(
+				'[data-lane="' +
+					track.id +
+					'"] [data-edit-clip="' +
+					(isVideo ? video : audio).id +
+					'"] [data-trim="' +
+					edge +
+					'"]'
+			)!;
+		await vi.waitFor(() => expect(handle('start')).toBeTruthy());
+		const pointer = { bubbles: true, isPrimary: true, clientX: 500 };
+		handle('start').dispatchEvent(new PointerEvent('pointerdown', pointer));
 		document.dispatchEvent(new PointerEvent('pointermove', { clientX: 300 }));
 		expect(video.startTime).toBe(500);
 		expect(audio.startTime).toBe(500);
 		document.dispatchEvent(new PointerEvent('pointermove', { clientX: 800 }));
-		document.dispatchEvent(new PointerEvent('pointerup'));
-		expect(video).toMatchObject({ startTime: 800, duration: 1700, sourceStartTime: 500 });
-		expect(audio).toMatchObject({ startTime: 800, duration: 1700, sourceStartTime: 500 });
+		document.dispatchEvent(new PointerEvent('pointerup', { clientX: 800 }));
+		await vi.waitFor(() =>
+			expect(globalState.getVideoTrack.clips.find((c) => c.id === video.id)).toMatchObject({
+				startTime: 800,
+				duration: 1700,
+				sourceStartTime: 500
+			})
+		);
+		expect(globalState.getAudioTrack.clips.find((c) => c.id === audio.id)).toMatchObject({
+			startTime: 800,
+			duration: 1700,
+			sourceStartTime: 500
+		});
 
-		right.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 2500 }));
-		document.dispatchEvent(new PointerEvent('pointermove', { clientX: 3100 }));
-		document.dispatchEvent(new PointerEvent('pointerup'));
-		expect(video).toMatchObject({ endTime: 2800, duration: 2000, sourceStartTime: 500 });
-		expect(audio).toMatchObject({ endTime: 2800, duration: 2000, sourceStartTime: 500 });
+		handle('end').dispatchEvent(new PointerEvent('pointerdown', pointer));
+		document.dispatchEvent(new PointerEvent('pointermove', { clientX: 700 }));
+		document.dispatchEvent(new PointerEvent('pointerup', { clientX: 700 }));
+		await vi.waitFor(() =>
+			expect(globalState.getVideoTrack.clips.find((c) => c.id === video.id)).toMatchObject({
+				endTime: 2700,
+				duration: 1900,
+				sourceStartTime: 500
+			})
+		);
+		expect(globalState.getAudioTrack.clips.find((c) => c.id === audio.id)).toMatchObject({
+			endTime: 2700,
+			duration: 1900,
+			sourceStartTime: 500
+		});
 
 		await component.unmount();
 		expect(ProjectHistoryManager.undo()).toBe(true);
@@ -153,37 +186,46 @@ it('groups touch movement into one undo and ignores unrelated pointers and taps'
 	const clip = new AssetClip(1000, 5000, asset.id);
 	track.clips = [clip];
 	ProjectHistoryManager.resetForCurrentProject();
-	const { container } = render(TimelineClip, {
-		clip,
-		track,
-		clipIndex: 0,
-		thumbnailRangeStartMs: 0,
-		thumbnailRangeEndMs: 0
-	});
-	const element = container.querySelector('[data-timeline-selectable-clip]')!;
-	const touch = { pointerType: 'touch', pointerId: 6, isPrimary: true, bubbles: true };
+	globalState.settings = new Settings();
+	const { container } = render(TimelineView);
+	container.style.height = '600px';
+	const selector = '[data-edit-clip="' + clip.id + '"]';
+	await vi.waitFor(() => expect(container.querySelector(selector)).toBeTruthy());
+	const element = container.querySelector(selector)!;
+	const touch = {
+		pointerType: 'touch',
+		pointerId: 6,
+		isPrimary: true,
+		bubbles: true,
+		clientY: element.getBoundingClientRect().top + 20
+	};
 	element.dispatchEvent(new PointerEvent('click', touch));
 	await vi.waitFor(() => expect(element.hasAttribute('data-active-item')).toBe(true));
-	element.dispatchEvent(new PointerEvent('pointerdown', { ...touch, clientX: 100 }));
-	document.dispatchEvent(new PointerEvent('pointermove', { ...touch, clientX: 105 }));
+	element.dispatchEvent(new PointerEvent('pointerdown', { ...touch, clientX: 220 }));
+	document.dispatchEvent(new PointerEvent('pointermove', { ...touch, clientX: 225 }));
 	document.dispatchEvent(
 		new PointerEvent('pointermove', { ...touch, pointerId: 99, clientX: 450 })
 	);
-	expect(clip.startTime).toBe(1000);
-	document.dispatchEvent(new PointerEvent('pointermove', { ...touch, clientX: 160 }));
-	document.dispatchEvent(new PointerEvent('pointermove', { ...touch, clientX: 250 }));
+	expect(container.querySelector('.projected')).toBeNull();
+	document.dispatchEvent(new PointerEvent('pointermove', { ...touch, clientX: 260 }));
 	document.dispatchEvent(new PointerEvent('pointercancel', touch));
-	expect(clip.startTime).toBe(1150);
-	expect(globalState.getTimelineState.showCursor).toBe(true);
+	expect(clip.startTime).toBe(1000);
+	expect(ProjectHistoryManager.undo()).toBe(false);
+	element.dispatchEvent(new PointerEvent('pointerdown', { ...touch, clientX: 220 }));
+	document.dispatchEvent(new PointerEvent('pointermove', { ...touch, clientX: 370 }));
+	expect(clip.startTime).toBe(1000);
+	document.dispatchEvent(new PointerEvent('pointerup', { ...touch, clientX: 370 }));
+	await vi.waitFor(() => expect(clip.startTime).toBe(1150));
 	expect(ProjectHistoryManager.undo()).toBe(true);
-	expect(globalState.getVideoTrack.clips[0].startTime).toBe(1000);
+	expect(clip.startTime).toBe(1000);
 	expect(ProjectHistoryManager.undo()).toBe(false);
 	expect(ProjectHistoryManager.redo()).toBe(true);
-	expect(globalState.getVideoTrack.clips[0].startTime).toBe(1150);
+	expect(clip.startTime).toBe(1150);
 
-	element.dispatchEvent(new PointerEvent('pointerdown', { ...touch, clientX: 100 }));
-	document.dispatchEvent(new PointerEvent('pointermove', { ...touch, clientX: 180 }));
-	expect(clip.startTime).toBe(1230);
+	container
+		.querySelector(selector)!
+		.dispatchEvent(new PointerEvent('pointerdown', { ...touch, clientX: 220 }));
+	document.dispatchEvent(new PointerEvent('pointermove', { ...touch, clientX: 300 }));
 	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
 	expect(clip.startTime).toBe(1150);
 	expect(ProjectHistoryManager.undo()).toBe(true);
@@ -335,14 +377,43 @@ it.each([TrackType.Video, TrackType.Audio])(
 	}
 );
 
-it('groups foreground color changes and restores the foreground when undoing media removal', async () => {
+it('adds overlapping free subtitles on independent lanes and undoes the extra lane', async () => {
+	const project = globalState.currentProject!;
+	const { timeline } = project.content;
+	const lane = new CustomTextTrack();
+	lane.freeSubtitle = true;
+	timeline.tracks.push(lane);
+	const input = vi
+		.spyOn(ModalManager, 'inputModal')
+		.mockResolvedValueOnce('First line')
+		.mockResolvedValueOnce('Second line');
+	try {
+		await addFreeText(project, lane, 500);
+		expect((lane.clips[0] as CustomTextClip).getText()).toBe('First line');
+		expect(lane.clips[0]).toMatchObject({ startTime: 500, endTime: 3500 });
+		await addFreeText(project, lane, 1500);
+		const free = timeline.tracks.filter((t) => t.freeSubtitle);
+		expect(free).toHaveLength(2);
+		expect((free[0].clips[0] as CustomTextClip).getText()).toBe('Second line');
+		expect(timeline.getSubtitleTrack().clips).toHaveLength(0);
+		expect(getProjectSession(project).history.undo()).toBe(true);
+		expect(timeline.tracks.filter((t) => t.freeSubtitle)).toEqual([lane]);
+		expect(lane.clips).toHaveLength(1);
+	} finally {
+		input.mockRestore();
+	}
+});
+
+it('groups chroma key changes and restores clip settings when undoing media removal', async () => {
 	const asset = new Asset();
 	asset.type = AssetType.Image;
 	const project = globalState.currentProject!;
 	const { content } = project;
 	content.assets.push(asset);
-	content.foreground = {
-		assetId: asset.id,
+	const track = globalState.getVideoTrack;
+	const clip = new AssetClip(0, 2000, asset.id);
+	track.clips = [clip];
+	clip.composition = {
 		enabled: true,
 		color: '#00ff00',
 		values: [0.28, 0.12, 0.6, 1, 1, 0, 0]
@@ -352,20 +423,254 @@ it('groups foreground color changes and restores the foreground when undoing med
 	const color = container.querySelector<HTMLInputElement>('input[type=color]')!;
 	adjust(color, '#111111', '#222222');
 	color.dispatchEvent(new Event('change', { bubbles: true }));
-	expect(content.foreground?.color).toBe('#222222');
+	expect(clip.composition?.color).toBe('#222222');
 	expect(ProjectHistoryManager.undo()).toBe(true);
-	expect(content.foreground?.color).toBe('#00ff00');
+	expect(clip.composition?.color).toBe('#00ff00');
 	expect(ProjectHistoryManager.undo()).toBe(false);
 	expect(ProjectHistoryManager.redo()).toBe(true);
 	adjust(color, '#333333');
 	await unmount();
 	expect(getProjectSession(project).history.inTransaction).toBe(false);
 	content.removeAsset(asset);
-	expect(content.foreground).toBeUndefined();
+	expect(track.clips).toHaveLength(0);
 	expect(content.assets).toHaveLength(0);
 	expect(ProjectHistoryManager.undo()).toBe(true);
 	expect(content.assets[0]).toBe(asset);
-	expect(content.foreground).toMatchObject({ assetId: asset.id, color: '#333333' });
+	expect(track.clips[0]).toMatchObject({ assetId: asset.id, composition: { color: '#333333' } });
 	expect(ProjectHistoryManager.redo()).toBe(true);
-	expect(content.foreground).toBeUndefined();
+	expect(track.clips).toHaveLength(0);
+});
+
+it('keeps media and subtitle labels and untouched clip elements during an overwrite preview', async () => {
+	await page.viewport(1120, 800);
+	globalState.settings = new Settings();
+	globalState.settings.persistentUiState.showWaveforms = false;
+	globalState.getTimelineState.zoom = 60;
+	const project = globalState.currentProject!;
+	for (const [id, fileName] of [
+		[11, 'Moving.mp4'],
+		[12, 'Interview.mp4'],
+		[13, 'Untouched.mp4']
+	] as const) {
+		const asset = new Asset();
+		asset.id = id;
+		asset.fileName = fileName;
+		asset.type = AssetType.Video;
+		asset.duration = new Duration(12000);
+		project.content.assets.push(asset);
+	}
+	const track = globalState.getVideoTrack;
+	const moving = new AssetClip(1000, 3000, 11);
+	const interview = new AssetClip(4000, 9000, 12);
+	const untouched = new AssetClip(10000, 12000, 13);
+	const sound = new AssetClip(1000, 3000, 11);
+	moving.linkId = sound.linkId = 41;
+	globalState.getAudioTrack.clips = [sound];
+	const subtitle = new PredefinedSubtitleClip(1200, 2800, 'Sadaqa', '', false, null, null);
+	subtitle.audioClipId = sound.id;
+	subtitle.translations.en = new PredefinedSubtitleTranslation('Translation kept on screen');
+	const silence = new SilenceClip(5000, 9000);
+	globalState.getSubtitleTrack.clips = [subtitle, silence];
+	track.clips = [moving, interview, untouched];
+	const { container } = render(TimelineView);
+	container.style.height = '600px';
+	const source = container.querySelector(`[data-edit-clip="${moving.id}"]`)!;
+	const original = container.querySelector(`[data-edit-clip="${untouched.id}"]`)!;
+	expect(original).not.toBeNull();
+	const box = source.getBoundingClientRect();
+	const down = {
+		bubbles: true,
+		isPrimary: true,
+		pointerType: 'mouse',
+		pointerId: 5,
+		clientX: box.left + 20,
+		clientY: box.top + 10
+	};
+	source.dispatchEvent(new PointerEvent('pointerdown', down));
+	document.dispatchEvent(new PointerEvent('pointermove', { ...down, clientX: down.clientX + 300 }));
+	await vi.waitFor(() => {
+		const previews = Array.from(container.querySelectorAll('[data-kind=Video] .projected'));
+		expect(previews.map((el) => el.querySelector('span.font-medium')?.textContent)).toEqual([
+			'Interview.mp4',
+			'Moving.mp4',
+			'Interview.mp4'
+		]);
+		const caption = container.querySelector(`.projected [data-subtitle-id="${subtitle.id}"]`);
+		expect(caption?.querySelector('p.arabic')?.textContent?.trim()).toBe(subtitle.text);
+		expect(caption?.textContent).toContain('Translation kept on screen');
+		expect(container.querySelectorAll('.projected .timeline-silence')).toHaveLength(2);
+	});
+	expect(container.querySelector(`[data-edit-clip="${untouched.id}"]`)).toBe(original);
+	expect(moving.startTime).toBe(1000);
+	expect(interview.endTime).toBe(9000);
+	expect(subtitle.startTime).toBe(1200);
+	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+	await vi.waitFor(() => expect(container.querySelector('.projected')).toBeNull());
+	expect(track.clips).toEqual([moving, interview, untouched]);
+});
+
+it('previews and commits linked streams at a shared scroll offset in separately scrolled panes', async () => {
+	await page.viewport(1120, 800);
+	globalState.settings = new Settings();
+	const project = globalState.currentProject!;
+	const { timeline } = project.content;
+	const asset = new Asset();
+	asset.type = AssetType.Video;
+	asset.duration = new Duration(4000);
+	asset.metadata.timelineStreams = [
+		{ type: 'video', startMs: 0, durationMs: 4000 },
+		{ type: 'audio', startMs: 80, durationMs: 3920 }
+	];
+	project.content.assets.push(asset);
+	for (let i = 0; i < 9; i++) {
+		timeline.tracks.unshift(new AssetTrack(TrackType.Video));
+		timeline.tracks.push(new AssetTrack(TrackType.Audio));
+	}
+	const state = globalState.getTimelineState;
+	state.zoom = 100;
+	ProjectHistoryManager.resetForCurrentProject();
+	const { container } = render(TimelineView);
+	container.style.height = '800px';
+	const tracks = container.querySelector<HTMLElement>('#timeline')!;
+	const picture = container.querySelector<HTMLElement>('[data-pane=picture]')!;
+	const audio = container.querySelector<HTMLElement>('[data-pane=audio]')!;
+	const bin = document.createElement('button');
+	bin.dataset.binAsset = String(asset.id);
+	container.append(bin);
+	await vi.waitFor(() => expect(picture.clientHeight).toBeGreaterThan(50));
+	picture.scrollTop = 102;
+	audio.scrollTop = 44;
+	tracks.scrollLeft = 230;
+	await vi.waitFor(() => expect(audio.scrollLeft).toBe(230));
+	expect(picture.scrollLeft).toBe(230);
+	expect(picture.scrollTop).toBe(102);
+	expect(audio.scrollTop).toBe(44);
+	const x =
+		picture.getBoundingClientRect().left +
+		container.querySelector<HTMLElement>('.ruler-header-spacer')!.offsetWidth +
+		130;
+	const row = Array.from(picture.querySelectorAll<HTMLElement>('[data-kind=Video]')).find(
+		(el) => el.getBoundingClientRect().top >= picture.getBoundingClientRect().top
+	)!;
+	const y = row.getBoundingClientRect().top + 20;
+	const pointer = { bubbles: true, isPrimary: true, pointerType: 'mouse', pointerId: 5 };
+	bin.dispatchEvent(new PointerEvent('pointerdown', pointer));
+	const at = { ...pointer, clientX: x, clientY: y };
+	document.dispatchEvent(new PointerEvent('pointermove', at));
+	await vi.waitFor(() => expect(container.querySelectorAll('.projected.moving')).toHaveLength(2));
+	expect(picture.querySelector('.target')?.getAttribute('data-lane')).toBe(row.dataset.lane);
+	expect(picture.querySelector('.moving')!.getBoundingClientRect().left).toBeCloseTo(x, 0);
+	expect(audio.querySelector('.moving')!.getBoundingClientRect().left).toBeCloseTo(x + 8, 0);
+	document.dispatchEvent(new PointerEvent('pointerup', at));
+	const track = timeline.tracks.find((t) => t.id === Number(row.dataset.lane))!;
+	await vi.waitFor(() => expect(track.clips[0]?.startTime).toBe(3600));
+	const sound = timeline.tracks.find((t) => t.type === TrackType.Audio && t.clips.length)!.clips[0];
+	expect(sound.startTime).toBe(3680);
+	expect(sound.linkId).toBe(track.clips[0].linkId);
+	expect(ProjectHistoryManager.undo()).toBe(true);
+	expect(timeline.tracks.every((t) => !t.clips.length)).toBe(true);
+	expect(ProjectHistoryManager.undo()).toBe(false);
+	expect(ProjectHistoryManager.redo()).toBe(true);
+	expect(track.clips[0].startTime).toBe(3600);
+});
+
+it('targets one edition of the same language from the source formula in portrait layout', async () => {
+	await page.viewport(390, 844);
+	globalState.settings = new Settings();
+	const project = globalState.currentProject!;
+	const { timeline, projectTranslation } = project.content;
+	const source = new PredefinedSubtitleClip(0, 1000, 'Sadaqa', '', false, null, null);
+	for (const name of ['english-one', 'english-two']) {
+		projectTranslation.addedTranslationEditions.push(
+			new Edition('', name, 'Author', 'English', 'ltr', '', '', '', '')
+		);
+		source.translations[name] = new PredefinedSubtitleTranslation(name + ' translation');
+	}
+	globalState.getSubtitleTrack.clips = [source];
+	timeline.translationOrder = ['english-two', 'english-one'];
+	ProjectHistoryManager.resetForCurrentProject();
+	const input = vi.spyOn(ModalManager, 'inputModal').mockResolvedValue('Revised');
+	try {
+		const { container } = render(TimelineView);
+		container.style.height = '820px';
+		const rows = container.querySelectorAll<HTMLElement>('[data-kind=translation]');
+		expect(rows).toHaveLength(2);
+		expect(rows[0].dataset.lane).toBe('translation:english-two');
+		const button = rows[0].querySelector<HTMLButtonElement>('.lane-body button')!;
+		expect(button.textContent).toBe('english-two translation');
+		button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+		button.click();
+		expect(input).toHaveBeenCalledTimes(1);
+		await vi.waitFor(() => expect(source.translations['english-two'].text).toBe('Revised'));
+		expect(source.translations['english-one'].text).toBe('english-one translation');
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(source.translations['english-two'].text).toBe('english-two translation');
+		timeline.translations['english-two'] = { locked: true };
+		await vi.waitFor(() =>
+			expect(rows[0].querySelector('button[title="Unlock track"]')).toBeTruthy()
+		);
+		button.click();
+		expect(input).toHaveBeenCalledTimes(1);
+	} finally {
+		input.mockRestore();
+	}
+});
+
+it('keeps a provisional video track stable, cancels cleanly and snaps on release', async () => {
+	await page.viewport(1180, 800);
+	globalState.settings = new Settings();
+	const project = globalState.currentProject!;
+	const { timeline } = project.content;
+	const asset = new Asset();
+	asset.type = AssetType.Image;
+	asset.duration = new Duration(10000);
+	project.content.assets.push(asset);
+	const state = globalState.getTimelineState;
+	state.zoom = 100;
+	state.cursorPosition = 1300;
+	const base = globalState.getVideoTrack;
+	const original = timeline.tracks.length;
+	const { container } = render(TimelineView);
+	container.style.height = '800px';
+	const bin = document.createElement('button');
+	bin.dataset.binAsset = String(asset.id);
+	container.append(bin);
+	const row = container.querySelector<HTMLElement>('[data-kind=Video]')!;
+	await vi.waitFor(() => expect(row.offsetHeight).toBeGreaterThan(32));
+	const x =
+		row.getBoundingClientRect().left +
+		container.querySelector<HTMLElement>('.ruler-header-spacer')!.offsetWidth +
+		126;
+	const y = row.getBoundingClientRect().top + 4;
+	const pointer = { bubbles: true, isPrimary: true, pointerType: 'mouse', pointerId: 18 };
+	const move = { ...pointer, clientX: x, clientY: y };
+	ProjectHistoryManager.resetForCurrentProject();
+	bin.dispatchEvent(new PointerEvent('pointerdown', pointer));
+	document.dispatchEvent(new PointerEvent('pointermove', move));
+	await vi.waitFor(() => expect(container.querySelector('[data-provisional]')).toBeTruthy());
+	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+	expect(timeline.tracks).toHaveLength(original);
+	expect(ProjectHistoryManager.undo()).toBe(false);
+	await vi.waitFor(() => expect(container.querySelector('[data-provisional]')).toBeNull());
+	bin.dispatchEvent(new PointerEvent('pointerdown', pointer));
+	document.dispatchEvent(new PointerEvent('pointermove', move));
+	await vi.waitFor(() => expect(container.querySelector('[data-provisional]')).toBeTruthy());
+	const provisional = container.querySelector<HTMLElement>('[data-provisional]')!.dataset.lane;
+	const release = { ...move, clientX: x + 1 };
+	document.dispatchEvent(new PointerEvent('pointermove', release));
+	await vi.waitFor(() =>
+		expect(container.querySelector('.target')?.getAttribute('data-lane')).toBe(provisional)
+	);
+	document.dispatchEvent(new PointerEvent('pointerup', release));
+	await vi.waitFor(() => expect(timeline.tracks).toHaveLength(original + 1));
+	expect(
+		timeline.tracks.find((track) => track.id === Number(provisional))?.clips[0]?.startTime
+	).toBe(1300);
+	expect(base.clips).toHaveLength(0);
+	expect(ProjectHistoryManager.undo()).toBe(true);
+	expect(timeline.tracks).toHaveLength(original);
+	expect(ProjectHistoryManager.redo()).toBe(true);
+	expect(
+		timeline.tracks.find((track) => track.id === Number(provisional))?.clips[0]?.startTime
+	).toBe(1300);
 });

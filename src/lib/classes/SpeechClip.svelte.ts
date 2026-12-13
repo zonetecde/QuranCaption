@@ -24,7 +24,11 @@ import { normalizeTranscriptWordTimings } from '$lib/services/TranscriptTiming';
 import type { TranscriptAlignmentMetadata, VisualMergeMode } from '$lib/types/transcription';
 
 export class SpeechClip extends ClipWithTranslation<SpeechTranslation> {
-	static override __ignoredProperties = ['text', 'arabicInlineStyleRuns'];
+	static override __ignoredProperties = [
+		...ClipWithTranslation.__ignoredProperties,
+		'text',
+		'arabicInlineStyleRuns'
+	];
 	parts = $state<SpeechPart[]>([]);
 
 	/** @returns {string} Projection de lecture, indépendante du format de sauvegarde. */
@@ -271,7 +275,6 @@ export class SpeechClip extends ClipWithTranslation<SpeechTranslation> {
 	 * @returns {void}
 	 */
 	protected copyEditingStateTo(clonedClip: SpeechClip): void {
-		clonedClip.associatedImagePath = this.associatedImagePath;
 		clonedClip.needsLongReview = this.needsLongReview;
 		clonedClip.needsReview = this.needsReview;
 		clonedClip.needsCoverageReview = this.needsCoverageReview;

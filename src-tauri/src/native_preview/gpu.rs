@@ -1,4 +1,4 @@
-use super::{text, Settings, View};
+use super::{media, text, View};
 use std::sync::Arc;
 
 use wgpu::*;
@@ -21,14 +21,16 @@ pub struct Gpu {
     blur: Option<RenderPipeline>,
     blur_group: Option<BindGroup>,
     params: Buffer,
-    inputs: [Texture; 3],
+    picture: Texture,
+    filter: Sampler,
+    media_pipeline: RenderPipeline,
+    media_params: Buffer,
     group: BindGroup,
     text: Text,
     pub atlas: Arc<text::Atlas>,
     srgb: bool,
     pub name: String,
     pub alpha: bool,
-    pub single_background: bool,
 }
 
 impl Gpu {
@@ -137,18 +139,26 @@ impl Gpu {
             });
             let params = device.create_buffer(&BufferDescriptor {
                 label: None,
-                size: 112 + 48 * 16 + std::mem::size_of::<text::Uniforms>() as u64,
+                size: 48 + 25 * 16 + std::mem::size_of::<text::Uniforms>() as u64,
                 usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
                 mapped_at_creation: false,
             });
             let text = Self::text(&device, format);
-            let (inputs, group, blur_group) = Self::bindings(
+            let picture = Self::render_texture(&device, [1, 1]);
+            let filter = device.create_sampler(&SamplerDescriptor {
+                mag_filter: FilterMode::Linear,
+                min_filter: FilterMode::Linear,
+                ..Default::default()
+            });
+            let media_pipeline = Self::media_pipeline(&device);
+            let media_params = Self::media_params(&device, 256);
+            let (group, blur_group) = Self::bindings(
                 &device,
                 &pipeline,
                 blur.as_ref(),
                 &params,
-                &text.mask,
-                [[1, 1]; 3],
+                &picture,
+                &filter,
             );
             let atlas = Arc::new(text::Atlas::default());
             return Ok(Self {
@@ -161,11 +171,13 @@ impl Gpu {
                 blur,
                 blur_group,
                 params,
-                inputs,
+                picture,
+                filter,
+                media_pipeline,
+                media_params,
                 group,
                 srgb: format.is_srgb(),
                 alpha: false,
-                single_background: false,
                 name,
             });
         }
@@ -249,40 +261,16 @@ impl Gpu {
         self.atlas = atlas;
     }
 
-    /// Alloue une paire de textures persistantes aux dimensions des deux sources.
+    /// Lie la composition vidéo aux passes de finition.
     fn bindings(
         d: &Device,
         p: &RenderPipeline,
         blur: Option<&RenderPipeline>,
         u: &Buffer,
-        mask: &Texture,
-        sizes: [[u32; 2]; 3],
-    ) -> ([Texture; 3], BindGroup, Option<BindGroup>) {
-        let inputs = sizes.map(|[width, height]| {
-            d.create_texture(&TextureDescriptor {
-                label: None,
-                size: Extent3d {
-                    width,
-                    height,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: TextureDimension::D2,
-                format: TextureFormat::Rgba8Unorm,
-                usage: TextureUsages::COPY_DST | TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-            })
-        });
-        let views = inputs
-            .each_ref()
-            .map(|tex| tex.create_view(&Default::default()));
-        let filter = d.create_sampler(&SamplerDescriptor {
-            mag_filter: FilterMode::Linear,
-            min_filter: FilterMode::Linear,
-            ..Default::default()
-        });
-        let mask_view = mask.create_view(&Default::default());
+        picture: &Texture,
+        filter: &Sampler,
+    ) -> (BindGroup, Option<BindGroup>) {
+        let view = picture.create_view(&Default::default());
         let entries = [
             BindGroupEntry {
                 binding: 0,
@@ -290,23 +278,11 @@ impl Gpu {
             },
             BindGroupEntry {
                 binding: 1,
-                resource: BindingResource::TextureView(&views[0]),
-            },
-            BindGroupEntry {
-                binding: 3,
-                resource: BindingResource::Sampler(&filter),
+                resource: BindingResource::TextureView(&view),
             },
             BindGroupEntry {
                 binding: 2,
-                resource: BindingResource::TextureView(&views[1]),
-            },
-            BindGroupEntry {
-                binding: 4,
-                resource: BindingResource::TextureView(&views[2]),
-            },
-            BindGroupEntry {
-                binding: 5,
-                resource: BindingResource::TextureView(&mask_view),
+                resource: BindingResource::Sampler(filter),
             },
         ];
         let group = d.create_bind_group(&BindGroupDescriptor {
@@ -318,29 +294,95 @@ impl Gpu {
             d.create_bind_group(&BindGroupDescriptor {
                 label: None,
                 layout: &pipeline.get_bind_group_layout(0),
-                entries: &entries[..3],
+                entries: &entries,
             })
         });
-        (inputs, group, blur_group)
+        (group, blur_group)
     }
 
-    /// Change les textures seulement si les dimensions des nouvelles sources diffèrent.
-    pub fn sources(&mut self, sizes: [[u32; 2]; 3]) {
-        if self.inputs.each_ref().map(|t| [t.width(), t.height()]) != sizes {
-            (self.inputs, self.group, self.blur_group) = Self::bindings(
-                &self.device,
-                &self.pipeline,
-                self.blur.as_ref(),
-                &self.params,
-                &self.text.mask,
-                sizes,
-            );
+    /// Compose une piste sur la pile existante en alpha prémultiplié.
+    fn media_pipeline(d: &Device) -> RenderPipeline {
+        let shader = d.create_shader_module(include_wgsl!("media.wgsl"));
+        d.create_render_pipeline(&RenderPipelineDescriptor {
+            label: Some("video tracks"),
+            layout: None,
+            vertex: VertexState {
+                module: &shader,
+                entry_point: Some("vs"),
+                compilation_options: Default::default(),
+                buffers: &[],
+            },
+            fragment: Some(FragmentState {
+                module: &shader,
+                entry_point: Some("fs"),
+                compilation_options: Default::default(),
+                targets: &[Some(ColorTargetState {
+                    format: TextureFormat::Rgba8Unorm,
+                    blend: Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                    write_mask: ColorWrites::ALL,
+                })],
+            }),
+            primitive: Default::default(),
+            depth_stencil: None,
+            multisample: Default::default(),
+            multiview: None,
+            cache: None,
+        })
+    }
+
+    /// Réserve un tampon réutilisable aligné pour les paramètres des pistes.
+    fn media_params(d: &Device, size: u64) -> Buffer {
+        d.create_buffer(&BufferDescriptor {
+            label: Some("video track parameters"),
+            size,
+            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        })
+    }
+
+    /// Réserve la surface intermédiaire dans le repère du projet.
+    fn render_texture(d: &Device, [width, height]: [u32; 2]) -> Texture {
+        d.create_texture(&TextureDescriptor {
+            label: Some("video composition"),
+            size: Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: TextureDimension::D2,
+            format: TextureFormat::Rgba8Unorm,
+            usage: TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        })
+    }
+
+    /// Crée une texture pour le décodeur actif. Une source trop grande produit une erreur lisible.
+    pub fn source(&self, [width, height]: [u32; 2]) -> Result<Texture, String> {
+        let limit = self.device.limits().max_texture_dimension_2d;
+        if width > limit || height > limit {
+            log::error!("Video compositor: {width}x{height} exceeds {limit} pixels");
+            return Err("MULTITRACK_RESOURCE_LIMIT".into());
         }
+        Ok(self.device.create_texture(&TextureDescriptor {
+            label: Some("video source"),
+            size: Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: TextureDimension::D2,
+            format: TextureFormat::Rgba8Unorm,
+            usage: TextureUsages::COPY_DST | TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        }))
     }
 
     /// Envoie les octets RGBA natifs à la file GPU.
-    pub fn upload(&self, i: usize, bytes: &[u8]) {
-        let tex = &self.inputs[i];
+    pub fn upload(&self, tex: &Texture, bytes: &[u8]) {
         self.queue.write_texture(
             tex.as_image_copy(),
             bytes,
@@ -351,6 +393,125 @@ impl Gpu {
             },
             tex.size(),
         );
+    }
+
+    /// Assemble les clips actifs dans une seule texture avant le filtre global et les sous-titres.
+    fn compose(
+        &mut self,
+        encoder: &mut CommandEncoder,
+        view: &View,
+        layers: &media::Layers,
+    ) -> Result<(), String> {
+        let [width, height] = [view.rect[2], view.rect[3]].map(|size| size.ceil().max(1.));
+        let limit = self.device.limits().max_texture_dimension_2d as f32;
+        let scale = (limit / width.max(height)).min(1.);
+        let size = [
+            (width * scale).ceil() as u32,
+            (height * scale).ceil() as u32,
+        ];
+        if [self.picture.width(), self.picture.height()] != size {
+            self.picture = Self::render_texture(&self.device, size);
+            (self.group, self.blur_group) = Self::bindings(
+                &self.device,
+                &self.pipeline,
+                self.blur.as_ref(),
+                &self.params,
+                &self.picture,
+                &self.filter,
+            );
+        }
+        const BYTES: usize = 13 * 16;
+        let limits = self.device.limits();
+        let stride = BYTES.next_multiple_of(limits.min_uniform_buffer_offset_alignment as usize);
+        let count = if self.alpha { 0 } else { layers.picture.len() };
+        let total = stride * count;
+        if total as u64 > limits.max_buffer_size {
+            log::error!("Video compositor: GPU parameter buffer limit");
+            return Err("MULTITRACK_RESOURCE_LIMIT".into());
+        }
+        if total as u64 > self.media_params.size() {
+            self.media_params = Self::media_params(&self.device, total as u64);
+        }
+
+        let layout = self.media_pipeline.get_bind_group_layout(0);
+        let mut groups = Vec::with_capacity(count);
+        let mut params = vec![0; total];
+        for (i, layer) in layers.picture.iter().take(count).enumerate() {
+            let main = layers.texture(layer.main.id);
+            let next_clip = layer.incoming.as_ref().unwrap_or(&layer.main);
+            let next = layers.texture(next_clip.id);
+            let a = main.create_view(&Default::default());
+            let b = next.create_view(&Default::default());
+            let first = &layer.main.settings;
+            let mut values = [[0.; 4]; 13];
+            values[0] = [view.rect[2], view.rect[3], layer.weight, layer.light];
+            values[1..4].copy_from_slice(&first.values);
+            values[4] = [
+                main.width() as f32 / main.height() as f32,
+                layer.main.zoom,
+                first.enabled as u8 as f32,
+                0.,
+            ];
+            values[5..7].copy_from_slice(&layer.main.transform);
+            values[7..10].copy_from_slice(&next_clip.settings.values);
+            values[10] = [
+                next.width() as f32 / next.height() as f32,
+                next_clip.zoom,
+                next_clip.settings.enabled as u8 as f32,
+                0.,
+            ];
+            values[11..13].copy_from_slice(&next_clip.transform);
+            let offset = i * stride;
+            params[offset..offset + BYTES].copy_from_slice(bytemuck::cast_slice(&values));
+            groups.push(self.device.create_bind_group(&BindGroupDescriptor {
+                label: None,
+                layout: &layout,
+                entries: &[
+                    BindGroupEntry {
+                        binding: 0,
+                        resource: BindingResource::Buffer(BufferBinding {
+                            buffer: &self.media_params,
+                            offset: offset as u64,
+                            size: BufferSize::new(BYTES as u64),
+                        }),
+                    },
+                    BindGroupEntry {
+                        binding: 1,
+                        resource: BindingResource::TextureView(&a),
+                    },
+                    BindGroupEntry {
+                        binding: 2,
+                        resource: BindingResource::TextureView(&b),
+                    },
+                    BindGroupEntry {
+                        binding: 3,
+                        resource: BindingResource::Sampler(&self.filter),
+                    },
+                ],
+            }));
+        }
+        if !params.is_empty() {
+            self.queue.write_buffer(&self.media_params, 0, &params);
+        }
+        let target = self.picture.create_view(&Default::default());
+        let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
+            color_attachments: &[Some(RenderPassColorAttachment {
+                view: &target,
+                depth_slice: None,
+                resolve_target: None,
+                ops: Operations {
+                    load: LoadOp::Clear(Color::TRANSPARENT),
+                    store: StoreOp::Store,
+                },
+            })],
+            ..Default::default()
+        });
+        pass.set_pipeline(&self.media_pipeline);
+        for group in &groups {
+            pass.set_bind_group(0, group, &[]);
+            pass.draw(0..3, 0..1);
+        }
+        Ok(())
     }
 
     /// Adapte la swapchain sans recréer les textures des vidéos.
@@ -364,39 +525,22 @@ impl Gpu {
 
     /// Enregistre exactement la même passe WGSL pour la fenêtre et pour le MP4.
     pub fn draw(
-        &self,
+        &mut self,
         out: &TextureView,
         view: &View,
-        settings: &Settings,
-        blend: [f32; 4],
+        layers: &media::Layers,
         time_ms: f64,
         card: f32,
         fade: f32,
     ) -> Result<CommandEncoder, String> {
-        let mut values = settings.values;
-        let ratios = self
-            .inputs
-            .each_ref()
-            .map(|t| t.width() as f32 / t.height() as f32);
-        values[2][2] = ratios[0];
-        values[2][3] = ratios[1];
         let uniforms = [
             view.rect,
             view.clip,
-            values[0],
-            values[1],
-            values[2],
-            [
-                ratios[2],
-                settings.enabled as u8 as f32,
-                self.srgb as u8 as f32,
-                self.alpha as u8 as f32,
-            ],
-            blend,
+            [fade, self.srgb as u8 as f32, self.alpha as u8 as f32, 0.],
         ];
         self.queue
             .write_buffer(&self.params, 0, bytemuck::cast_slice(&uniforms));
-        let (overlay, size, mut quads) = {
+        let (overlay, size, quads) = {
             self.text.cache.borrow_mut().frame(
                 &self.atlas,
                 time_ms,
@@ -410,53 +554,15 @@ impl Gpu {
             )?
         };
         self.queue
-            .write_buffer(&self.params, 112, bytemuck::cast_slice(&overlay));
-        // Les images sous la teinte doivent aussi participer au flou de la vidéo.
-        let mut below = [[0f32; 4]; 48];
-        let mut count = 0;
-        for q in &mut quads {
-            if q[4][0] != -3. {
-                continue;
-            }
-            if self.alpha {
-                q[4][0] = -1.;
-                continue;
-            }
-            if count == below.len() {
-                return Err("16 images maximum sous le filtre vidéo".into());
-            }
-            below[count] = [
-                (q[0][0] + q[2][0]) / size[0],
-                (q[0][1] + q[2][1]) / size[1],
-                q[0][2] / size[0],
-                q[0][3] / size[1],
-            ];
-            below[count + 1] = q[1];
-            below[count + 2] = q[3];
-            count += 3;
-        }
+            .write_buffer(&self.params, 48, bytemuck::cast_slice(&overlay));
         let ratio = view.rect[2] / view.rect[3];
-        // La variante hors écran remplace les calques absents par les 25 positions du flou.
-        // Conserver la passe générale dès que le cadrage, le masque ou le mélange diffèrent.
-        let blur = self
-            .blur
-            .as_ref()
-            .zip(self.blur_group.as_ref())
-            .filter(|_| {
-                !self.alpha
-                    && self.single_background
-                    && blend == [0., 1., 1., 1.]
-                    && count == 0
-                    && overlay[4][0] == 1.
-                    && overlay[5][2] == 0.
-                    && ratio == ratios[0]
-                    && overlay[1][0] == 1.
-                    && overlay[1][1] > 0.
-            });
-        if blur.is_some() {
+        let fast_blur =
+            self.blur.is_some() && !self.alpha && overlay[1][0] == 1. && overlay[1][1] > 0.;
+        if fast_blur {
+            let mut taps = [[0f32; 4]; 25];
             let weights = [0.05449, 0.24420, 0.40262, 0.24420, 0.05449];
             let sigma = overlay[1][1];
-            for (i, tap) in below[..25].iter_mut().enumerate() {
+            for (i, tap) in taps.iter_mut().enumerate() {
                 let x = (i % 5) as f32 - 2.;
                 let y = (i / 5) as f32 - 2.;
                 *tap = [
@@ -466,10 +572,12 @@ impl Gpu {
                     0.,
                 ];
             }
+            self.queue.write_buffer(
+                &self.params,
+                48 + std::mem::size_of::<text::Uniforms>() as u64,
+                bytemuck::cast_slice(&taps),
+            );
         }
-        quads.retain(|q| q[4][0] != -3.);
-        self.queue
-            .write_buffer(&self.params, 224, bytemuck::cast_slice(&below));
         if !quads.is_empty() {
             let params = [
                 view.rect,
@@ -486,6 +594,10 @@ impl Gpu {
         }
 
         let mut encoder = self.device.create_command_encoder(&Default::default());
+        self.compose(&mut encoder, view, layers)?;
+        let blur = fast_blur
+            .then(|| self.blur.as_ref().zip(self.blur_group.as_ref()))
+            .flatten();
         {
             let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
                 color_attachments: &[Some(RenderPassColorAttachment {
@@ -521,12 +633,12 @@ impl Gpu {
     pub fn present(
         &mut self,
         view: &View,
-        settings: &Settings,
-        blend: [f32; 4],
+        layers: &media::Layers,
         time_ms: f64,
         fade: f32,
     ) -> Result<bool, String> {
-        let target = self.target.lock().unwrap();
+        let target = self.target.clone();
+        let target = target.lock().unwrap();
         let surface = target.as_ref().ok_or("surfaceDestroyed")?;
         let frame = match surface.0.get_current_texture() {
             Ok(frame) => frame,
@@ -540,8 +652,7 @@ impl Gpu {
         let encoder = self.draw(
             &frame.texture.create_view(&Default::default()),
             view,
-            settings,
-            blend,
+            layers,
             time_ms,
             0.,
             fade,

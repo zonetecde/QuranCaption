@@ -16,7 +16,6 @@ import {
 	getTranscriptReferenceRenderParts,
 	translatedParts
 } from '$lib/render/transcriptReferences';
-import { renderTrack } from '$lib/core/tracks';
 import { isPermissionGranted, requestPermission } from '@tauri-apps/plugin-notification';
 import { isAndroid } from '$lib/platform/capabilities';
 import { invoke } from '@tauri-apps/api/core';
@@ -170,9 +169,9 @@ export async function prepareRandomBackgroundProject(
 	if (!folderPath) return;
 
 	const { timeline } = project.content;
-	if (renderTrack(timeline.tracks, TrackType.Video).clips.length) return;
-	const videoTrack = timeline.getTrack(TrackType.Video, options.videoTrackId);
-	const audioDurationMs = renderTrack(timeline.tracks, TrackType.Audio).getDuration().ms;
+	if (timeline.tracks.some((t) => t.type === TrackType.Video && t.clips.length)) return;
+	const videoTrack = timeline.getMediaTrack(TrackType.Video, options.videoTrackId);
+	const audioDurationMs = timeline.getLongestTrackDurationIgnoringLoopedVideo().ms;
 
 	let entries: readonly RandomBackgroundDirectoryEntry[];
 	try {
@@ -1312,7 +1311,7 @@ export default class Exporter {
 		const [videoStartTime, videoEndTime] = resolveProjectVideoExportRange(
 			exportSettings.videoStartTime,
 			exportSettings.videoEndTime,
-			renderTrack(project.content.timeline.tracks, TrackType.Audio).getDuration().ms
+			project.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms
 		);
 		exportSettings.videoStartTime = videoStartTime;
 		exportSettings.videoEndTime = videoEndTime;

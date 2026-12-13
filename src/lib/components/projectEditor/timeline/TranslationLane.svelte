@@ -1,0 +1,85 @@
+<script lang="ts">
+	import { translationTracks, type TranslationSource } from '$lib/core/tracks';
+	import { globalState } from '$lib/runes/main.svelte';
+	import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
+	import { SpeechTranslation, Translation } from '$lib/classes/Translation.svelte';
+	import { SubtitleClip, type Track } from '$lib/classes';
+	import type { Edition } from '$lib/classes/Edition';
+	import { timeToPixels } from '$lib/editor/timelineGeometry';
+	import { touchTimeline as labels } from '$lib/i18n/touchTimeline';
+
+	let {
+		track,
+		edition,
+		first,
+		last,
+		selected,
+		open
+	}: {
+		track: Track;
+		edition: Edition;
+		first: number;
+		last: number;
+		selected: boolean;
+		open: (id: number) => void;
+	} = $props();
+	const zoom = $derived(globalState.getTimelineState.zoom);
+	const catalog = $derived(globalState.currentProject!.content.projectTranslation);
+	type Source = TranslationSource<SpeechTranslation | Translation>;
+	const clips = $derived(
+		translationTracks(track.getClipsInRange(first, last).map(({ clip }) => clip) as Source[], [
+			edition.name
+		])[0].clips
+	);
+	let active = $state<number>();
+	/** @param {Source} source Segment source. @param {SpeechTranslation|Translation} translation Texte ou portions.
+	 * @returns {string} Contenu résolu dans cette édition. */
+	function caption(source: Source, translation: SpeechTranslation | Translation): string {
+		if (source instanceof SpeechClip && translation instanceof SpeechTranslation)
+			return catalog.resolveStructuredTranslationText(edition, source, translation);
+		return translation instanceof Translation
+			? translation.getText(edition.name, source instanceof SubtitleClip ? source : undefined)
+			: '';
+	}
+</script>
+
+<div class="absolute inset-y-0 left-[var(--timeline-header)] right-0">
+	{#each clips as { source, translation } (source.id)}
+		{@const text = caption(source, translation)}
+		<button
+			dir="auto"
+			class:active={selected && source.id === active}
+			title={text + ' · ' + $labels.timingSource()}
+			data-timeline-selectable-clip
+			style:left={timeToPixels(source.startTime, zoom) + 'px'}
+			style:width={timeToPixels(source.endTime - source.startTime, zoom) + 'px'}
+			onclick={() => {
+				active = source.id;
+				open(source.id);
+			}}>{text || '…'}</button
+		>
+	{/each}
+</div>
+
+<style>
+	button {
+		position: absolute;
+		inset-block: 2px;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		cursor: pointer;
+		background: #285c68;
+		border-radius: 4px;
+		padding-inline: 5px;
+		text-align: start;
+		font-size: 12px;
+		color: #effeff;
+		border: 1px solid #65cdb466;
+	}
+	button:hover,
+	button.active {
+		border: 2px solid #aaf2e6;
+		background: #2c7480;
+	}
+</style>

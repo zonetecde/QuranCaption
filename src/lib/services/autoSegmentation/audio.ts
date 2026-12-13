@@ -77,6 +77,7 @@ export function getAutoSegmentationAudioClips(
 				: null
 		);
 		clips.push({
+			clipId: clip.id,
 			filePath,
 			fileName,
 			startMs: Math.max(0, Math.round(toMs(timelineMs(startTime)))),

@@ -132,6 +132,7 @@ export class SubtitleSplitService {
 		manual = false
 	): void {
 		const { left, right } = split;
+		right.audioClipId = clip.audioClipId;
 		splitClip(clips, clips.indexOf(clip), right);
 		SubtitleContentFactory.applyContent(clip, left);
 		clip.alignmentMetadata = left.alignmentMetadata;
@@ -169,7 +170,6 @@ export class SubtitleSplitService {
 			translations[key] = translation.clone();
 		}
 		clone.translations = translations;
-		clone.associatedImagePath = clip.associatedImagePath;
 		return clone;
 	}
 

@@ -1,4 +1,5 @@
 use std::path::Path;
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -72,7 +73,7 @@ pub fn execute_ffmpeg_with_progress(
         .ok_or_else(|| "Android FFmpeg handle is not initialized".to_string())?;
     let session_id = app_handle
         .android_media()
-        .start_ffmpeg(arguments.to_vec())
+        .start_ffmpeg(arguments.to_vec(), false)
         .map_err(|error| error.to_string())?;
     let mut last_time_ms = 0.0;
 
@@ -119,18 +120,23 @@ pub fn execute_ffprobe(arguments: &[String]) -> Result<AndroidFfmpegOutput, Stri
 }
 
 pub struct AndroidAudioPlayer {
+    id: i64,
     vm: JavaVM,
 }
 
 impl AndroidAudioPlayer {
-    /// Ouvre une passerelle vers le singleton Media3 Android.
+    /// Alloue un identifiant Media3 pour un clip audio natif indépendamment des autres.
     ///
     /// @returns Passerelle JNI prête à recevoir des commandes.
     pub fn new() -> Result<Self, String> {
         let context = ndk_context::android_context();
         let vm = unsafe { JavaVM::from_raw(context.vm().cast()) }
             .map_err(|e| format!("Unable to access Android JVM: {}", e))?;
-        Ok(Self { vm })
+        static NEXT_AUDIO: AtomicI64 = AtomicI64::new(1);
+        Ok(Self {
+            id: NEXT_AUDIO.fetch_add(1, Ordering::Relaxed),
+            vm,
+        })
     }
 
     /// Charge un fichier dans Media3.
@@ -156,8 +162,9 @@ impl AndroidAudioPlayer {
         env.call_method(
             &activity,
             "nativeAudioLoad",
-            "(Ljava/lang/String;JFF)V",
+            "(JLjava/lang/String;JFF)V",
             &[
+                JValue::Long(self.id),
                 JValue::Object(&path),
                 JValue::Long(position_ms),
                 JValue::Float(speed),
@@ -168,12 +175,11 @@ impl AndroidAudioPlayer {
         Ok(())
     }
 
-    /// Lance Media3 à une position donnée.
+    /// Lance Media3 à la position chargée.
     ///
-    /// @param position_ms Position de départ en millisecondes.
     /// @returns Erreur JNI éventuelle.
-    pub fn play(&self, position_ms: i64) -> Result<(), String> {
-        self.call_long("nativeAudioPlay", position_ms)
+    pub fn play(&self) -> Result<(), String> {
+        self.call_void("nativeAudioPlay")
     }
 
     /// Met Media3 en pause.
@@ -214,7 +220,12 @@ impl AndroidAudioPlayer {
         let mut env = self.env()?;
         let activity = Self::activity();
         let array = env
-            .call_method(&activity, "nativeAudioGetState", "()[J", &[])
+            .call_method(
+                &activity,
+                "nativeAudioGetState",
+                "(J)[J",
+                &[JValue::Long(self.id)],
+            )
             .and_then(|value| value.l())
             .map(JLongArray::from)
             .map_err(|e| format!("Unable to read Android audio state: {}", e))?;
@@ -255,7 +266,7 @@ impl AndroidAudioPlayer {
     fn call_void(&self, method: &str) -> Result<(), String> {
         let mut env = self.env()?;
         let activity = Self::activity();
-        env.call_method(&activity, method, "()V", &[])
+        env.call_method(&activity, method, "(J)V", &[JValue::Long(self.id)])
             .map_err(|e| format!("Unable to call Android audio {}: {}", method, e))?;
         Ok(())
     }
@@ -268,8 +279,13 @@ impl AndroidAudioPlayer {
     fn call_long(&self, method: &str, value: i64) -> Result<(), String> {
         let mut env = self.env()?;
         let activity = Self::activity();
-        env.call_method(&activity, method, "(J)V", &[JValue::Long(value)])
-            .map_err(|e| format!("Unable to call Android audio {}: {}", method, e))?;
+        env.call_method(
+            &activity,
+            method,
+            "(JJ)V",
+            &[JValue::Long(self.id), JValue::Long(value)],
+        )
+        .map_err(|e| format!("Unable to call Android audio {}: {}", method, e))?;
         Ok(())
     }
 
@@ -281,8 +297,13 @@ impl AndroidAudioPlayer {
     fn call_float(&self, method: &str, value: f32) -> Result<(), String> {
         let mut env = self.env()?;
         let activity = Self::activity();
-        env.call_method(&activity, method, "(F)V", &[JValue::Float(value)])
-            .map_err(|e| format!("Unable to call Android audio {}: {}", method, e))?;
+        env.call_method(
+            &activity,
+            method,
+            "(JF)V",
+            &[JValue::Long(self.id), JValue::Float(value)],
+        )
+        .map_err(|e| format!("Unable to call Android audio {}: {}", method, e))?;
         Ok(())
     }
 }

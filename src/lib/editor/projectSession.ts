@@ -25,6 +25,16 @@ export function getProjectSession(project: Project): ProjectSession<Document> {
 			detail: project.detail,
 			content: project.content
 		});
+		session.history.guardInstance = (target) => {
+			if (!('clips' in target) || !('locked' in target)) return;
+			return (field) =>
+				!target.locked ||
+				field === 'locked' ||
+				field === 'hidden' ||
+				field === 'collapsed' ||
+				field === 'name' ||
+				field === 'height';
+		};
 		owners.set(session.history, project);
 		project.detail = session.document.detail;
 		project.content = session.document.content;

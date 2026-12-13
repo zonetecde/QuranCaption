@@ -36,7 +36,7 @@ import { ProjectService } from '$lib/services/ProjectService';
 import ExportFileService from '$lib/services/ExportFileService';
 import { ExportMediaInputBuilder } from '../../../fixtures/v3/ExportMediaInputBuilder';
 import { AssetTrack, SubtitleTrack, CustomTextTrack } from '$lib/classes/Track.svelte';
-import { nativeMedia, nativeSettings } from '$lib/render/nativeProject';
+import { nativeMedia } from '$lib/render/nativeProject';
 import { globalState } from '$lib/runes/main.svelte';
 import ExportService from '$lib/services/ExportService';
 import Exportation, { ExportKind, ExportState } from '$lib/classes/Exportation.svelte';
@@ -72,8 +72,7 @@ describe('Native project rendering', () => {
 		expect(nativeMedia(project)).toMatchObject({
 			playbackDuration: 120,
 			videos: [],
-			audios: [],
-			front: null
+			audios: []
 		});
 	});
 
@@ -209,16 +208,125 @@ describe('Native project rendering', () => {
 		}
 	});
 
-	it('refuses to drop a second populated video track', () => {
+	it('composes visible video tracks from the background up', () => {
 		const first = new AssetTrack(TrackType.Video);
-		first.clips = [new AssetClip(0, 1000, 2)];
+		const plan = new AssetClip(0, 1000, 2);
+		plan.composition = { enabled: true, color: '#00ff00', values: [0.28, 0.12, 0.6, 0.7, 1, 0, 0] };
+		first.clips = [plan];
 		const extra = new AssetTrack(TrackType.Video);
 		extra.clips = [new AssetClip(0, 1000, 1)];
 		const project = new Project(
 			new ProjectDetail('Two plans', ''),
 			new ProjectContent(new Timeline([first, extra]))
 		);
-		expect(() => nativeMedia(project)).toThrow('Unsupported additional track: Video');
+		project.content.assets = [
+			{ id: 1, filePath: 'background.mp4', type: AssetType.Video },
+			{ id: 2, filePath: 'subject.mp4', type: AssetType.Video }
+		] as typeof project.content.assets;
+		project.content.videoStyle.styles.push(new StylesData('global'));
+		expect(nativeMedia(project).videos.map((v) => [v.track, v.path])).toEqual([
+			[0, 'background.mp4'],
+			[1, 'subject.mp4']
+		]);
+		expect(nativeMedia(project).videos[1].settings).toEqual({
+			enabled: true,
+			values: [
+				[0, 1, 0, 0.28],
+				[0.12, 0.6, 0.7, 1],
+				[0, 0, 0, 0]
+			]
+		});
+		project.content.timeline.tracks.reverse();
+		expect(nativeMedia(project).videos[0].path).toBe('subject.mp4');
+		first.hidden = true;
+		expect(nativeMedia(project).videos.map((v) => v.path)).toEqual(['background.mp4']);
+	});
+
+	it('keeps audio layers independent from analysis and omits only muted tracks', () => {
+		const voice = new AssetTrack(TrackType.Audio);
+		const music = new AssetTrack(TrackType.Audio);
+		const clip = new AssetClip(250, 3000, 1);
+		clip.volumePercent = 30;
+		clip.sourceStartTime = 150;
+		voice.clips = [new AssetClip(500, 4000, 2)];
+		music.clips = [clip];
+		const project = new Project(
+			new ProjectDetail('Mix', ''),
+			new ProjectContent(new Timeline([voice, music]))
+		);
+		project.content.assets = [
+			{ id: 1, filePath: 'music.mp3', type: AssetType.Audio },
+			{ id: 2, filePath: 'voice.mp3', type: AssetType.Audio }
+		] as typeof project.content.assets;
+		project.content.timeline.analysisTrackId = voice.id;
+		voice.locked = true;
+		expect(nativeMedia(project).audios).toMatchObject([
+			{ path: 'music.mp3', start: 0.25, volume: 0.3, offset: 0.15 },
+			{ path: 'voice.mp3', start: 0.5 }
+		]);
+		music.hidden = true;
+		expect(nativeMedia(project).audios.map((sound) => sound.path)).toEqual(['voice.mp3']);
+	});
+
+	it('keeps animated media framing independent across tracks and a crossfade', () => {
+		const background = new AssetClip(0, 1000, 1);
+		const outgoing = new AssetClip(200, 800, 2);
+		const incoming = new AssetClip(600, 1250, 3);
+		const bottom = new AssetTrack(TrackType.Video);
+		const top = new AssetTrack(TrackType.Video);
+		bottom.clips = [background];
+		top.clips = [outgoing, incoming];
+		const project = new Project(
+			new ProjectDetail('Framing', ''),
+			new ProjectContent(new Timeline([top, bottom]))
+		);
+		project.content.assets = [1, 2, 3].map((id) => ({
+			id,
+			filePath: String(id),
+			type: AssetType.Video
+		})) as typeof project.content.assets;
+		const styles = new StylesData('global', [
+			new Category({
+				id: 'general',
+				styles: [
+					new Style({ id: 'media-fill', value: false }),
+					new Style({ id: 'media-scale', value: 100 }),
+					new Style({ id: 'media-rotation', value: 0 }),
+					new Style({ id: 'media-position-x', value: 0 }),
+					new Style({ id: 'media-position-y', value: 0 }),
+					new Style({ id: 'video-clip-transition', value: 'crossfade' })
+				]
+			})
+		]);
+		project.content.videoStyle.styles.push(styles);
+		styles.setKeyframe('media-scale', 400, 150);
+		styles.setStyleForClips([outgoing.id], 'media-scale', 225);
+		styles.setStyleForClips([outgoing.id], 'media-fill', true);
+		styles.setStyleForClips([outgoing.id], 'media-rotation', 90);
+		styles.setKeyframe('media-scale', 500, 250, [outgoing.id]);
+		styles.setStyleForClips([incoming.id], 'media-position-x', -50);
+		styles.setKeyframe('media-position-y', 650, 50, [incoming.id]);
+		const { videos } = nativeMedia(project, 29.97);
+		const [baseFrames, outFrames, inFrames] = videos.map((clip) => clip.transforms!);
+		expect(videos.map(({ track, start }) => [track, start])).toEqual([
+			[0, 0],
+			[1, 0.2],
+			[1, 0.6]
+		]);
+		expect(baseFrames.map(({ start, values }) => [start, values[0]])).toEqual([
+			[0, [1, 0, 0.5, 0.5]],
+			[0.4, [1.5, 0, 0.5, 0.5]]
+		]);
+		expect(outFrames.map(({ start, values }) => [start, values[0]])).toEqual([
+			[0.2, [2.25, 1, 0.5, 0.5]],
+			[0.5, [2.5, 1, 0.5, 0.5]]
+		]);
+		expect(outFrames[1].values[1][1]).toBeCloseTo(1);
+		expect(inFrames.map(({ start, values }) => [start, values[0]])).toEqual([
+			[0.6, [1.5, 0, 0.25, 0.5]],
+			[0.65, [1.5, 0, 0.25, 0.75]]
+		]);
+		expect(inFrames[1].values[1]).toEqual([1, 0, 0, 0]);
 	});
 
 	it.each([
@@ -295,12 +403,6 @@ describe('Native project rendering', () => {
 				content: {
 					timeline: new Timeline([video, audio]),
 					assets,
-					foreground: {
-						assetId: 1,
-						enabled: true,
-						color: '#00ff00',
-						values: [0.33, 0.12, 0.5, 1, 1, 0, 0]
-					},
 					getAssetById: (id: number) => assets[id - 1],
 					videoStyle: { getStylesOfTarget: () => styles }
 				}
@@ -308,11 +410,16 @@ describe('Native project rendering', () => {
 			try {
 				const project = globalState.currentProject;
 				globalState.currentProject = null;
+				(video.clips[0] as AssetClip).composition = {
+					enabled: true,
+					color: '#00ff00',
+					values: [0.33, 0.12, 0.5, 1, 1, 0, 0]
+				};
 				const data = nativeMedia(project);
 				expect(data).toMatchObject({ duration: 6, playbackDuration: 126 });
 				expect(data.audios[0]).toMatchObject({ start: 1, end: 6, offset: 0.8, volume: 1.7 });
-				expect(data.front).toMatchObject({ path: 'clip.mp4', repeat: true, end: 6 });
-				expect(nativeSettings(project).values[0]).toEqual([0, 1, 0, 0.33]);
+				expect(data.videos[0].settings?.enabled).toBe(true);
+				expect(data.videos[0].settings!.values[0]).toEqual([0, 1, 0, 0.33]);
 				if (still) expect(data.videos[0]).toMatchObject({ start: 0, end: 6, image: true });
 				else expect(data.videos[1].start).toBe(2.501);
 			} finally {
@@ -477,13 +584,11 @@ describe('Random export backgrounds', () => {
 		expect(invalid.videoTrack.clips).toHaveLength(0);
 	});
 
-	it('requires an explicit background target when several video tracks are empty', async () => {
+	it('respects the selected background target when several video tracks are empty', async () => {
 		const { project, videoTrack, addAssetHeadless } = createRandomBackgroundProjectFixture();
 		const destination = new AssetTrack(TrackType.Video);
 		project.content.timeline.addTrack(destination);
-		await expect(prepareRandomBackgroundProject(project, 'pool')).rejects.toThrow(
-			'Ambiguous track'
-		);
+		project.content.timeline.videoTrackId = videoTrack.id;
 		expect(addAssetHeadless).not.toHaveBeenCalled();
 		addAssetHeadless.mockReturnValue({
 			id: 42,
@@ -492,7 +597,6 @@ describe('Random export backgrounds', () => {
 			checkExistence: vi.fn()
 		});
 		await prepareRandomBackgroundProject(project, 'pool', {
-			videoTrackId: videoTrack.id,
 			readDirectory: async () => [{ name: 'background.jpg', isFile: true, isDirectory: false }],
 			joinPath: async () => 'background.jpg'
 		});

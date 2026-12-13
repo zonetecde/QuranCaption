@@ -144,3 +144,42 @@ it('normalizes only the addressed audio track even when it is not first', async 
 	expect(ProjectHistoryManager.undo()).toBe(true);
 	expect((audio.clips[0] as AssetClip).volumePercent).toBe(100);
 });
+
+it('normalizes all audible tracks together and leaves muted tracks alone', async () => {
+	const project = globalState.currentProject!;
+	const audio = globalState.getAudioTrack;
+	const second = new AssetTrack(TrackType.Audio);
+	const silent = new AssetTrack(TrackType.Audio);
+	const occurrence = new AssetClip(0, 1000, project.content.assets[0].id);
+	const muted = new AssetClip(0, 1000, project.content.assets[0].id);
+	second.clips.push(occurrence);
+	silent.clips.push(muted);
+	silent.hidden = true;
+	project.content.timeline.tracks.push(second, silent);
+
+	vi.mocked(invoke)
+		.mockResolvedValueOnce([-26, -12])
+		.mockResolvedValueOnce([-16, -3])
+		.mockResolvedValueOnce([-26, -12]);
+	await expect(normalizeTimelineAudio(project)).resolves.toBe('normalized');
+
+	expect(invoke).toHaveBeenCalledTimes(3);
+	expect((audio.clips[0] as AssetClip).volumePercent).toBe(200);
+	expect(occurrence.volumePercent).toBe(200);
+	expect(muted.volumePercent).toBe(100);
+	expect(ProjectHistoryManager.undo()).toBe(true);
+	expect(occurrence.volumePercent).toBe(100);
+});
+
+it('cancels the whole normalization before measurement when a target is locked', async () => {
+	const project = globalState.currentProject!;
+	const locked = new AssetTrack(TrackType.Audio);
+	locked.clips.push(new AssetClip(0, 1000, project.content.assets[0].id));
+	locked.locked = true;
+	project.content.timeline.tracks.push(locked);
+
+	await expect(normalizeTimelineAudio(project, locked.id)).resolves.toBe('cancelled');
+	await expect(normalizeTimelineAudio(project)).resolves.toBe('cancelled');
+	expect(invoke).not.toHaveBeenCalled();
+	expect(getProjectSession(project).history.canUndo).toBe(false);
+});

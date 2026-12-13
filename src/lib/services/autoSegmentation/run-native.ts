@@ -2,6 +2,7 @@ import { getVerseWordCount, getVerseCount, parseVerseKey } from '$lib/core/quran
 import { TrackType } from '$lib/classes/enums';
 import { timelineAtSource, timelineMs, sourceMs, toMs } from '$lib/core/time';
 import { projectTask } from '../providers/projectTask';
+import { bindAnalyzedSubtitles } from '$lib/editor/subtitleBindings';
 import { getProjectSession, projectChanged } from '$lib/editor/projectSession';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
@@ -115,6 +116,7 @@ async function runNativeSegmentationCore(
 
 	// 2. Alerte d'écrasement
 	const subtitleTrack = project.content.timeline.getRecitationTrack();
+	if (subtitleTrack.locked) return { status: 'cancelled' };
 	if (subtitleTrack.clips.length > 0) {
 		const confirmOverwrite = await options.confirmOverwrite?.();
 		if (!confirmOverwrite || !isCurrent()) return { status: 'cancelled' };
@@ -251,6 +253,10 @@ async function runNativeSegmentationCore(
 			clips[0] = basmalaClip;
 		}
 
+		bindAnalyzedSubtitles(
+			clips.filter((clip) => !(clip instanceof SilenceClip)),
+			[targetClip]
+		);
 		getProjectSession(project).history.track('apply native subtitles', () => {
 			subtitleTrack.clips = clips;
 			translations.applyDownloadedVerses(project);

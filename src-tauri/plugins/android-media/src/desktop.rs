@@ -18,7 +18,7 @@ pub struct AndroidMedia<R: Runtime>(PhantomData<R>);
 
 impl<R: Runtime> AndroidMedia<R> {
     /// Refuse le démarrage de FFmpegKit hors Android.
-    pub fn start_ffmpeg(&self, _arguments: Vec<String>) -> Result<i64> {
+    pub fn start_ffmpeg(&self, _arguments: Vec<String>, _streaming: bool) -> Result<i64> {
         Err(Error::UnsupportedPlatform)
     }
 

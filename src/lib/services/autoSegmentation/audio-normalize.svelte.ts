@@ -34,10 +34,11 @@ let pending = 0;
  * Collecte les assets audio uniques référencés par la piste audio du projet.
  *
  * @param {Project} project Projet dont les assets doivent être normalisés.
+ * @param {number} [trackId] Piste utilisée pour cette analyse.
  * @returns {Asset[]} Assets audio distincts présents sur la timeline.
  */
-function collectAudioAssets(project: Project): Asset[] {
-	const audioTrack = project.content.timeline.getMediaTrack(TrackType.Audio);
+function collectAudioAssets(project: Project, trackId?: number): Asset[] {
+	const audioTrack = project.content.timeline.getMediaTrack(TrackType.Audio, trackId);
 
 	const seen = new Set<number>();
 	const assets: Asset[] = [];
@@ -100,11 +101,12 @@ async function ensureAssetRetimed(project: Project, asset: Asset): Promise<void>
 /**
  * Mutualise uniquement les lectures du même média. Chaque appel attend ses propres assets.
  * @param {Project} project Projet dont la segmentation attend le recalage.
+ * @param {number} [trackId] Piste utilisée pour cette analyse.
  * @returns {Promise<void>} Fin du recalage des fichiers du projet.
  */
-export async function normalizeAudioForProject(project: Project): Promise<void> {
+export async function normalizeAudioForProject(project: Project, trackId?: number): Promise<void> {
 	getProjectSession(project);
-	const assets = collectAudioAssets(project);
+	const assets = collectAudioAssets(project, trackId);
 	if (!assets.length) return;
 	pending++;
 	audioNormalizationStatus.active = true;

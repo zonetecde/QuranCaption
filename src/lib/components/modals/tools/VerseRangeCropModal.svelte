@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { modalSheet } from '$lib/services/modalSheet.svelte';
-	import { AssetClip, Clip, SilenceClip, SubtitleClip } from '$lib/classes';
+	import { AssetClip, AssetType, Clip, SilenceClip, SubtitleClip, TrackType } from '$lib/classes';
 	import { CustomClip } from '$lib/classes/Clip.svelte';
 	import VerseRangeSlider from '$lib/components/projectEditor/tabs/export/VerseRangeSlider.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { getProjectSession, projectChanged } from '$lib/editor/projectSession';
+	import { projectTask } from '$lib/services/providers/projectTask';
+	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import { syncTimedOverlayLegacyRange } from '$lib/services/TimedOverlayRanges';
 	import { get } from 'svelte/store';
 	import { slide } from 'svelte/transition';
@@ -22,10 +24,12 @@
 
 	let { close }: { close: () => void } = $props();
 
-	const quranClips = globalState.currentProject
-		? globalState.getSubtitleTrack.clips.filter(
-				(clip): clip is SubtitleClip => clip instanceof SubtitleClip
-			)
+	const project = globalState.currentProject;
+	const isCurrent = project && projectTask(project);
+	const quranClips = project
+		? project.content.timeline
+				.getSubtitleTrack()
+				.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip)
 		: [];
 	const ayahOptions = buildAyahOptions(quranClips);
 
@@ -110,9 +114,15 @@
 	 * @param {Clip} clip Clip à rogner.
 	 * @param {number} cropStartMs Début exact du rognage.
 	 * @param {number} cropEndMs Fin exacte du rognage.
+	 * @param {boolean} [video=false] Piste vidéo dont les boucles couvrent la plage du montage.
 	 * @returns {boolean} `true` lorsque le clip chevauche encore la fenêtre.
 	 */
-	function cropClipToRange(clip: Clip, cropStartMs: number, cropEndMs: number): boolean {
+	function cropClipToRange(
+		clip: Clip,
+		cropStartMs: number,
+		cropEndMs: number,
+		video = false
+	): boolean {
 		if (clip instanceof CustomClip && clip.category?.getStyle('time-ranges')) {
 			const ranges = clip.getTimedOverlayRanges();
 			if (!ranges.some((range) => range.endTime > cropStartMs && range.startTime < cropEndMs)) {
@@ -127,6 +137,15 @@
 				.filter((range) => range.endTime > range.startTime);
 			const firstRange = croppedRanges[0];
 			if (!firstRange) return false;
+			if (
+				ranges.length === croppedRanges.length &&
+				ranges.every(
+					(range, index) =>
+						range.startTime === croppedRanges[index].startTime &&
+						range.endTime === croppedRanges[index].endTime
+				)
+			)
+				return true;
 
 			clip.category.getStyle('time-ranges')!.value = croppedRanges;
 			syncTimedOverlayLegacyRange(clip.category.styles, firstRange);
@@ -136,13 +155,18 @@
 			return clip.duration > 0;
 		}
 
-		if (clip.endTime <= cropStartMs || clip.startTime >= cropEndMs) return false;
+		const looping = video && clip instanceof AssetClip && clip.loopUntilAudioEnd;
+		const endTime = looping ? cropEndMs : clip.endTime;
+		if (endTime <= cropStartMs || clip.startTime >= cropEndMs) return false;
 
 		const originalStartTime = clip.startTime;
 		const nextStartTime = Math.max(originalStartTime, cropStartMs) - cropStartMs;
-		const nextEndTime = Math.min(clip.endTime, cropEndMs) - cropStartMs;
+		const nextEndTime = Math.min(endTime, cropEndMs) - cropStartMs;
 
-		if (clip instanceof AssetClip) {
+		if (
+			clip instanceof AssetClip &&
+			project?.content.getAssetById(clip.assetId)?.type !== AssetType.Image
+		) {
 			clip.sourceStartTime += Math.max(0, cropStartMs - originalStartTime);
 		}
 
@@ -150,7 +174,7 @@
 		clip.endTime = nextEndTime;
 		clip.duration = nextEndTime - nextStartTime;
 
-		if (clip instanceof SubtitleClip && clip.alignmentMetadata) {
+		if (cropStartMs !== 0 && clip instanceof SubtitleClip && clip.alignmentMetadata) {
 			const offsetSeconds = cropStartMs / 1000;
 			clip.alignmentMetadata = {
 				...clip.alignmentMetadata,
@@ -213,7 +237,6 @@
 	 * @returns {Promise<void>} Résolution après application ou annulation.
 	 */
 	async function applyCrop(): Promise<void> {
-		const project = globalState.currentProject;
 		if (!project || quranClips.length === 0) {
 			toast.error(get(LL).tools.noQuranSubtitlesToCrop());
 			return;
@@ -224,6 +247,7 @@
 			return;
 		}
 
+		if (!isCurrent?.()) return;
 		const cropStartMs = Math.min(...selectedQuranClips.map((clip) => clip.startTime));
 		const cropEndMs = Math.max(...selectedQuranClips.map((clip) => clip.endTime));
 		const croppedDurationMs = cropEndMs - cropStartMs;
@@ -231,78 +255,102 @@
 			get(LL).tools.cropToAyahRangeConfirm({ range: selectedRangeLabel }),
 			true
 		);
-		if (!confirmed) return;
+		if (!confirmed || !isCurrent?.()) return;
 
+		const { timeline } = project.content;
+		const subtitleTrack = timeline.getSubtitleTrack();
 		const selectedClipIds = new Set(selectedQuranClips.map((clip) => clip.id));
-		if (globalState.getVideoPreviewState.isPlaying) {
-			globalState.getVideoPreviewState.togglePlayPause();
+		const { history } = getProjectSession(project);
+		try {
+			history.track('crop project to ayah range', () => {
+				const audioIds = new Set<number>();
+				const links = new Map<number, Clip[]>();
+				for (const track of timeline.tracks) {
+					const video = track.type === TrackType.Video;
+					const audio = track.type === TrackType.Audio;
+					const fixedBackground =
+						video &&
+						track.clips.length === 1 &&
+						track.clips[0] instanceof AssetClip &&
+						track.clips[0].endTime === 0
+							? track.clips[0]
+							: undefined;
+					const clips = track.clips.filter((clip) => {
+						if (clip === fixedBackground || (clip instanceof CustomClip && clip.getAlwaysShow()))
+							return true;
+						if (
+							track === subtitleTrack &&
+							!(
+								clip instanceof SilenceClip ||
+								(clip instanceof SubtitleClip && selectedClipIds.has(clip.id))
+							)
+						)
+							return false;
+						return cropClipToRange(clip, cropStartMs, cropEndMs, video);
+					});
+					if (clips.length !== track.clips.length) track.clips = clips;
+					for (const clip of clips) {
+						if (audio) audioIds.add(clip.id);
+						if (clip.linkId == null) continue;
+						const group = links.get(clip.linkId) ?? [];
+						group.push(clip);
+						links.set(clip.linkId, group);
+					}
+				}
+				for (const track of timeline.tracks) {
+					for (const clip of track.clips) {
+						if (clip.audioClipId != null && !audioIds.has(clip.audioClipId))
+							clip.audioClipId = null;
+					}
+				}
+				for (const group of links.values()) {
+					if (group.length !== 1) continue;
+					const [clip] = group;
+					clip.linkId = null;
+					if (clip instanceof AssetClip) clip.streamPair = false;
+				}
+				timeline.markers = timeline.markers
+					.filter(({ time }) => time >= cropStartMs && time <= cropEndMs)
+					.map((marker) => ({ ...marker, time: marker.time - cropStartMs }));
+
+				const retainedQuranClips = subtitleTrack.clips.filter(
+					(clip): clip is SubtitleClip => clip instanceof SubtitleClip
+				);
+				clearPartialVisualMerges(quranClips, retainedQuranClips);
+
+				const keptSubtitleIds = new Set(retainedQuranClips.map((clip) => clip.id));
+				const context = project.content.segmentationContext;
+				project.content.segmentationContext = {
+					...context,
+					alignedSegments: context.alignedSegments
+						.filter((segment) => keptSubtitleIds.has(segment.clipId))
+						.map((segment) => ({
+							...segment,
+							startMs: segment.startMs - cropStartMs,
+							endMs: segment.endMs - cropStartMs
+						}))
+				};
+
+				const exportState = project.projectEditorState.export;
+				exportState.videoStartTime = 0;
+				exportState.videoEndTime = croppedDurationMs;
+				exportState.skipRanges = [];
+
+				project.detail.updateVideoDetailAttributes(timeline);
+			});
+		} catch (error) {
+			console.error('Ayah range crop failed:', error);
+			toast.error($touchTimeline.blocked());
+			return;
 		}
 
-		ProjectHistoryManager.track('crop project to ayah range', () => {
-			const audioTrack = globalState.getAudioTrack;
-			const videoTrack = globalState.getVideoTrack;
-			const subtitleTrack = globalState.getSubtitleTrack;
-			const customTrack = globalState.getCustomClipTrack;
-			const backgroundClipId =
-				videoTrack.clips.length === 1 &&
-				videoTrack.clips[0] instanceof AssetClip &&
-				videoTrack.clips[0].endTime === 0
-					? videoTrack.clips[0].id
-					: null;
-
-			audioTrack.clips = audioTrack.clips.filter(
-				(clip) => clip instanceof AssetClip && cropClipToRange(clip, cropStartMs, cropEndMs)
-			);
-			videoTrack.clips = videoTrack.clips.filter(
-				(clip) =>
-					clip.id === backgroundClipId ||
-					(clip instanceof AssetClip && cropClipToRange(clip, cropStartMs, cropEndMs))
-			);
-
-			subtitleTrack.clips = subtitleTrack.clips.filter((clip) => {
-				if (clip instanceof SubtitleClip) {
-					return selectedClipIds.has(clip.id) && cropClipToRange(clip, cropStartMs, cropEndMs);
-				}
-				return clip instanceof SilenceClip && cropClipToRange(clip, cropStartMs, cropEndMs);
-			});
-
-			const retainedQuranClips = subtitleTrack.clips.filter(
-				(clip): clip is SubtitleClip => clip instanceof SubtitleClip
-			);
-			clearPartialVisualMerges(quranClips, retainedQuranClips);
-
-			customTrack.clips = customTrack.clips.filter((clip) => {
-				if (!(clip instanceof CustomClip)) return false;
-				return clip.getAlwaysShow() || cropClipToRange(clip, cropStartMs, cropEndMs);
-			});
-
-			const keptSubtitleIds = new Set(retainedQuranClips.map((clip) => clip.id));
-			const subtitlesState = globalState.getSubtitlesEditorState;
-			const context = project.content.segmentationContext;
-			project.content.segmentationContext = {
-				...context,
-				alignedSegments: context.alignedSegments
-					.filter((segment) => keptSubtitleIds.has(segment.clipId))
-					.map((segment) => ({
-						...segment,
-						startMs: segment.startMs - cropStartMs,
-						endMs: segment.endMs - cropStartMs
-					}))
-			};
-
-			const exportState = globalState.getExportState;
-			exportState.videoStartTime = 0;
-			exportState.videoEndTime = croppedDurationMs;
-			exportState.skipRanges = [];
-
-			globalState.getStylesState.clearSelection();
-			subtitlesState.pendingSplitEditNextId = null;
-			globalState.getTimelineState.cursorPosition = 0;
-			globalState.getTimelineState.movePreviewTo = 0;
-			project.detail.updateVideoDetailAttributesForTracks(audioTrack, subtitleTrack);
-			globalState.updateVideoPreviewUI();
-		});
-
+		if (globalState.getVideoPreviewState.isPlaying)
+			globalState.getVideoPreviewState.togglePlayPause();
+		globalState.getStylesState.clearSelection();
+		globalState.getSubtitlesEditorState.pendingSplitEditNextId = null;
+		globalState.getTimelineState.cursorPosition = 0;
+		globalState.getTimelineState.movePreviewTo = 0;
+		projectChanged(project, 'replaced');
 		toast.success(get(LL).tools.ayahRangeCropSuccess());
 		close();
 	}

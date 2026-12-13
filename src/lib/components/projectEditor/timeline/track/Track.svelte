@@ -1,16 +1,14 @@
 <script lang="ts">
+	import { closeTimelineGap } from '$lib/editor/timelineEdits';
+	import { touchTimeline as labels } from '$lib/i18n/touchTimeline';
+	import { addFreeText } from '../timelineLanes';
 	import type { TimedSubtitle } from '$lib/classes/tracks/subtitles/SubtitleVisualMergeService';
 	import { isTimedSubtitle, SpeechClip } from '$lib/classes/SpeechClip.svelte';
 	import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
 	import type { SubtitleVisualMergeTrack } from '$lib/classes/tracks/SubtitleVisualMergeTrack.svelte';
 
 	import { timeToPixels, pixelsToTime } from '$lib/editor/timelineGeometry';
-	import {
-		TrackType,
-		PredefinedSubtitleClip,
-		SubtitleClip as SubtitleClipModel,
-		type Track
-	} from '$lib/classes';
+	import { TrackType, SubtitleClip as SubtitleClipModel, type Track } from '$lib/classes';
 	import type { VisualMergeMode } from '$lib/classes/Clip.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import ClipComponent from './Clip.svelte';
@@ -18,7 +16,11 @@
 	import WbwSubtitleClipEditor from './WbwSubtitleClipEditor.svelte';
 	import CustomClipComponent from './CustomClip.svelte';
 	import { SubtitleTrack } from '$lib/classes/Track.svelte';
-	import { getTimelineCustomClipLayout, getTimelineCustomClips } from './timelineCustomClip';
+	import {
+		getTimelineCustomClipLayout,
+		getTimelineCustomClips,
+		GlobalTimedOverlayTimelineClip
+	} from './timelineCustomClip';
 	import ContextMenu, { Item } from 'svelte-contextmenu';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { getTimelineClipLayout } from '../../../../core/timelineClipLayout';
@@ -27,40 +29,25 @@
 	let {
 		track = $bindable(),
 		compact = false,
+		replacedClipIds,
 		visibleRangeStartMs = 0,
 		visibleRangeEndMs = Number.POSITIVE_INFINITY,
 		thumbnailRangeStartMs = 0,
-		thumbnailRangeEndMs = Number.POSITIVE_INFINITY,
-		canMoveUp = false,
-		canMoveDown = false,
-		onMoveUp = () => {},
-		onMoveDown = () => {}
+		thumbnailRangeEndMs = Number.POSITIVE_INFINITY
 	}: {
 		track: Track;
 		compact?: boolean;
+		replacedClipIds?: ReadonlySet<number>;
 		visibleRangeStartMs: number;
 		visibleRangeEndMs: number;
 		thumbnailRangeStartMs: number;
 		thumbnailRangeEndMs: number;
-		canMoveUp?: boolean;
-		canMoveDown?: boolean;
-		onMoveUp?: () => void;
-		onMoveDown?: () => void;
 	} = $props();
 
-	const visibleClips = $derived(track.getClipsInRange(visibleRangeStartMs, visibleRangeEndMs));
-	const showImageIconOnAllSubtitleClips = $derived(
-		track.clips.some(
-			(clip) =>
-				(isTimedSubtitle(clip) || clip instanceof PredefinedSubtitleClip) &&
-				clip.hasAssociatedImage()
-		)
-	);
-	let videoPreviewCopy = $derived(
-		$LL.editor as unknown as {
-			showVideoPreview: () => string;
-			videoPreviewHelp: () => string;
-		}
+	const visibleClips = $derived(
+		track
+			.getClipsInRange(visibleRangeStartMs, visibleRangeEndMs)
+			.filter(({ clip }) => !replacedClipIds?.has(clip.id))
 	);
 	// Les sous-pistes ne dépendent pas du défilement. Indexer une fois par changement de clips.
 	const audioClipLayout = $derived.by(() => {
@@ -82,16 +69,26 @@
 	});
 	const visibleAudioClips = $derived(
 		audioClipLayout.clips.filter(
-			({ clip }) => clip.endTime >= visibleRangeStartMs && clip.startTime <= visibleRangeEndMs
+			({ clip }) =>
+				!replacedClipIds?.has(clip.id) &&
+				clip.endTime >= visibleRangeStartMs &&
+				clip.startTime <= visibleRangeEndMs
 		)
 	);
-	const customClipLayout = $derived(getTimelineCustomClipLayout(getTimelineCustomClips()));
-	const visibleCustomClips = $derived(
-		customClipLayout.clips.filter(
-			({ clip }) =>
-				clip.getAlwaysShow?.() === true ||
-				(clip.endTime >= visibleRangeStartMs && clip.startTime <= visibleRangeEndMs)
+	const customClipLayout = $derived(
+		getTimelineCustomClipLayout(
+			track.type === TrackType.CustomClip ? getTimelineCustomClips(track) : []
 		)
+	);
+	const visibleCustomClips = $derived(
+		customClipLayout.clips.filter(({ clip }) => {
+			const id = clip instanceof GlobalTimedOverlayTimelineClip ? clip.getSourceClipId() : clip.id;
+			return (
+				(id == null || !replacedClipIds?.has(id)) &&
+				(clip.getAlwaysShow?.() === true ||
+					(clip.endTime >= visibleRangeStartMs && clip.startTime <= visibleRangeEndMs))
+			);
+		})
 	);
 
 	type QuickMergeButtonCandidate = {
@@ -243,25 +240,6 @@
 		quickMergeContextTarget = null;
 	}
 
-	/**
-	 * Déplace la piste vers le haut sans propager le clic à la timeline.
-	 * @param {MouseEvent} event Evenement du bouton.
-	 * @returns {void}
-	 */
-	function handleMoveUp(event: MouseEvent): void {
-		event.stopPropagation();
-		onMoveUp();
-	}
-
-	/**
-	 * Déplace la piste vers le bas sans propager le clic à la timeline.
-	 * @param {MouseEvent} event Evenement du bouton.
-	 * @returns {void}
-	 */
-	function handleMoveDown(event: MouseEvent): void {
-		event.stopPropagation();
-		onMoveDown();
-	}
 	/** Réunit les segments contigus dans la piste de discours. @returns {void} */
 	function applyPermanentQuickMerge(): void {
 		if (!quickMergeContextTarget || !(track instanceof SpeechTrack)) return;
@@ -272,90 +250,12 @@
 	}
 </script>
 
-<div
-	class:compact
-	class="flex-1 min-h-[75px] border-b border-[var(--timeline-track-border)] relative select-none"
-	style="background: linear-gradient(90deg, var(--timeline-bg-accent) 0%, transparent 200px);"
->
+<div class:compact class="absolute inset-0">
 	<div
-		class="left-0 top-0 bottom-0 w-[var(--timeline-header)] h-full border-r border-[var(--timeline-track-border)] flex items-center px-3 gap-2 z-20 track-left-part sticky"
-		style="background: linear-gradient(135deg, var(--timeline-bg-accent) 0%, var(--timeline-bg-secondary) 100%);"
-	>
-		<span class="material-icons text-base opacity-80" title={track.getName()}
-			>{track.getIcon()}</span
-		>
-		{#if !compact}<span class="text-[var(--text-secondary)] text-xs font-medium truncate"
-				>{track.getName()}</span
-			>{/if}
-		<div
-			class="track-order-buttons ml-auto flex flex-col gap-0.5 opacity-0 [@media(any-pointer:coarse)]:opacity-100 transition-opacity"
-		>
-			{#if canMoveUp}
-				<button
-					class="track-order-button"
-					type="button"
-					title={$LL.editor.moveTrackUp()}
-					aria-label={$LL.editor.moveTrackUp()}
-					onclick={handleMoveUp}
-				>
-					<span class="material-icons-outlined text-[15px]! leading-none">keyboard_arrow_up</span>
-				</button>
-			{/if}
-			{#if canMoveDown}
-				<button
-					class="track-order-button"
-					type="button"
-					title={$LL.editor.moveTrackDown()}
-					aria-label={$LL.editor.moveTrackDown()}
-					onclick={handleMoveDown}
-				>
-					<span class="material-icons-outlined text-[15px]! leading-none">keyboard_arrow_down</span>
-				</button>
-			{/if}
-		</div>
-
-		{#if track.type === TrackType.Audio}
-			<div class="absolute bottom-0 right-0.5 opacity-45 hover:opacity-100 transition-opacity">
-				<section class="flex items-center gap-1">
-					<input
-						type="checkbox"
-						bind:checked={globalState.settings!.persistentUiState.showWaveforms}
-						class="cursor-pointer scale-75"
-						aria-label={$LL.editor.showWaveformsLabel()}
-						title={$LL.editor.showWaveformsLabel()}
-						id="show-waveforms-checkbox"
-					/>
-					<label
-						class="text-xs text-[var(--text-secondary)] cursor-pointer pt-1"
-						for="show-waveforms-checkbox"
-					>
-						<span class="material-icons text-sm! -ml-1">graphic_eq</span>
-					</label>
-				</section>
-			</div>
-		{/if}
-		{#if track.type === TrackType.Video}
-			<div class="absolute bottom-0 right-0.5 flex items-center gap-1 opacity-60 hover:opacity-100">
-				<input
-					type="checkbox"
-					bind:checked={globalState.uiState.showVideoPreview}
-					class="cursor-pointer scale-75"
-					aria-label={videoPreviewCopy.showVideoPreview()}
-					title={videoPreviewCopy.showVideoPreview()}
-				/>
-				<span
-					class="material-icons text-sm! cursor-help"
-					title={videoPreviewCopy.videoPreviewHelp()}
-					aria-label={videoPreviewCopy.videoPreviewHelp()}>info_outline</span
-				>
-			</div>
-		{/if}
-	</div>
-	<div
-		data-timeline-menu={canPasteTimelineAsset(track.type) ? '' : undefined}
+		data-timeline-menu
 		class="absolute left-[var(--timeline-header)] top-0 bottom-0 right-0 z-[5]"
 		oncontextmenu={(event) => {
-			if (event.defaultPrevented || !canPasteTimelineAsset(track.type)) return;
+			if (event.defaultPrevented || track.locked) return;
 			event.preventDefault();
 			pasteTime = pixelsToTime(
 				event.clientX - event.currentTarget.getBoundingClientRect().left,
@@ -422,7 +322,6 @@
 								{track}
 								{nextIsSameVerse}
 								{previousIsSameVerse}
-								{showImageIconOnAllSubtitleClips}
 							/>
 						{/if}
 					{:else}
@@ -439,37 +338,39 @@
 		{/if}
 	</div>
 
-	{#if track.type === TrackType.Subtitle}
+	{#if track.type === TrackType.Subtitle && !track.locked}
 		<div
 			class="absolute left-[var(--timeline-header)] top-0 bottom-0 right-0 z-10 pointer-events-none"
 		>
 			{#each quickMergeButtons as button (button.key)}
-				<button
-					data-timeline-menu
-					class="timeline-quick-merge-button"
-					class:timeline-quick-split-button={button.action === 'split'}
-					data-timeline-position-ms={button.leftClip.endTime}
-					data-left-clip-id={button.leftClip.id}
-					data-right-clip-id={button.rightClip.id}
-					style="left: {button.leftPx}px;"
-					title={button.action === 'split'
-						? $LL.editor.splitVisualMergeHere()
-						: $LL.editor.quickMergeTooltip()}
-					aria-label={button.action === 'split'
-						? $LL.editor.splitVisualMergeHere()
-						: $LL.editor.quickMergeTooltip()}
-					onclick={(event) =>
-						button.action === 'split'
-							? splitQuickMerge(button.leftClip, button.rightClip, event)
-							: compact && track instanceof SpeechTrack && event.detail > 0
-								? openQuickMergeContextMenu(event, button)
-								: applyQuickMerge(button.subtitlesToMerge, event)}
-					oncontextmenu={(event) => openQuickMergeContextMenu(event, button)}
-				>
-					<span class="material-icons-outlined text-[12px]! leading-none"
-						>{button.action === 'split' ? 'call_split' : 'merge_type'}</span
+				{#if !replacedClipIds?.has(button.leftClip.id) && !replacedClipIds?.has(button.rightClip.id)}
+					<button
+						data-timeline-menu
+						class="timeline-quick-merge-button"
+						class:timeline-quick-split-button={button.action === 'split'}
+						data-timeline-position-ms={button.leftClip.endTime}
+						data-left-clip-id={button.leftClip.id}
+						data-right-clip-id={button.rightClip.id}
+						style="left: {button.leftPx}px;"
+						title={button.action === 'split'
+							? $LL.editor.splitVisualMergeHere()
+							: $LL.editor.quickMergeTooltip()}
+						aria-label={button.action === 'split'
+							? $LL.editor.splitVisualMergeHere()
+							: $LL.editor.quickMergeTooltip()}
+						onclick={(event) =>
+							button.action === 'split'
+								? splitQuickMerge(button.leftClip, button.rightClip, event)
+								: compact && track instanceof SpeechTrack && event.detail > 0
+									? openQuickMergeContextMenu(event, button)
+									: applyQuickMerge(button.subtitlesToMerge, event)}
+						oncontextmenu={(event) => openQuickMergeContextMenu(event, button)}
 					>
-				</button>
+						<span class="material-icons-outlined text-[12px]! leading-none"
+							>{button.action === 'split' ? 'call_split' : 'merge_type'}</span
+						>
+					</button>
+				{/if}
 			{/each}
 		</div>
 	{/if}
@@ -493,74 +394,26 @@
 </ContextMenu>
 
 <ContextMenu bind:this={pasteMenu}>
-	<Item on:click={() => pasteTimelineAsset(pasteTime)}>
-		<div class="btn-icon">
-			<span class="material-icons-outlined text-sm mr-1">content_paste</span>{Reflect.get(
-				$LL.common,
-				'paste'
-			)()}
-		</div>
-	</Item>
+	{#if track.freeSubtitle}<Item
+			on:click={() => void addFreeText(globalState.currentProject!, track, pasteTime)}
+			><div class="btn-icon">{$LL.editor.customText()}</div></Item
+		>{/if}
+	<Item on:click={() => void closeTimelineGap(globalState.currentProject!, track, pasteTime)}
+		><div class="btn-icon">{$labels.closeGap()}</div></Item
+	>
+	{#if canPasteTimelineAsset(track.type)}<Item
+			on:click={() => pasteTimelineAsset(pasteTime, track)}
+		>
+			<div class="btn-icon">
+				<span class="material-icons-outlined text-sm mr-1">content_paste</span>{Reflect.get(
+					$LL.common,
+					'paste'
+				)()}
+			</div>
+		</Item>{/if}
 </ContextMenu>
 
 <style>
-	.compact {
-		min-height: 62px;
-	}
-	.compact .track-left-part {
-		padding: 2px 4px;
-		gap: 2px;
-	}
-	.compact .track-order-buttons {
-		opacity: 1;
-		margin: 0;
-		order: -1;
-	}
-	.compact .track-order-button {
-		height: 28px;
-		width: 30px;
-	}
-	.compact .track-left-part > span {
-		align-self: flex-start;
-		margin: 4px auto;
-	}
-	.compact .track-left-part > div.absolute {
-		opacity: 1;
-		bottom: 3px;
-		right: 3px;
-	}
-	.compact input {
-		min-width: 24px;
-		min-height: 24px;
-	}
-	.compact .track-left-part :is(label, .cursor-help) {
-		display: none;
-	}
-
-	.flex-1:hover {
-		background: linear-gradient(90deg, rgba(88, 166, 255, 0.05) 0%, transparent 200px);
-	}
-
-	.track-left-part:hover .track-order-buttons {
-		opacity: 1;
-	}
-
-	.track-order-button {
-		display: flex;
-		height: 18px;
-		width: 18px;
-		align-items: center;
-		justify-content: center;
-		border-radius: 4px;
-		color: var(--text-secondary);
-		background: color-mix(in srgb, var(--bg-primary) 80%, transparent);
-	}
-
-	.track-order-button:hover {
-		color: var(--text-primary);
-		background: var(--bg-primary);
-	}
-
 	.compact .timeline-quick-merge-button {
 		width: 28px;
 		height: 24px;

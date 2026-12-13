@@ -6,13 +6,12 @@
 	 * de la prévisualisation vidéo. Il orchestre plusieurs couches :
 	 *
 	 * 1. Grille d'alignement (onglet Style uniquement).
-	 * 2. Image associée au sous-titre courant.
-	 * 3. Overlay d'effet (flou, couleur, dégradé configurable).
-	 * 4. Fond des sous-titres (visible en continu).
-	 * 5. Sous-titre arabe (avec highlight mot-à-mot, crochets décoratifs).
-	 * 6. Traductions (une par édition configurée).
-	 * 7. Décorations fixes (nom de sourate, récitateur, numéro de verset).
-	 * 8. Clips custom (texte et images).
+	 * 2. Overlay d'effet (flou, couleur, dégradé configurable).
+	 * 3. Fond des sous-titres (visible en continu).
+	 * 4. Sous-titre arabe (avec highlight mot-à-mot, crochets décoratifs).
+	 * 5. Traductions (une par édition configurée).
+	 * 6. Décorations fixes (nom de sourate, récitateur, numéro de verset).
+	 * 7. Clips custom (texte et images).
 	 *
 	 * La logique métier complexe est extraite dans :
 	 * - `ArabicSubtitle.svelte` : rendu du texte arabe.
@@ -25,6 +24,7 @@
 
 	import {
 		CustomTextClip,
+		TrackType,
 		PredefinedSubtitleClip,
 		ProjectEditorTabs,
 		SubtitleClip
@@ -110,12 +110,17 @@
 	});
 
 	/** Clip vidéo courant (basé sur la position du curseur). */
+	const timeline = $derived(globalState.currentProject!.content.timeline);
+	const timedOverlaysHidden = $derived(timeline.getCustomClipTrack()?.hidden);
 	let currentVideoClip = $derived(() => {
 		const _ = getTimelineSettings().cursorPosition;
 		const _refresh = getTimelineSettings().previewRefreshToken;
-		return untrack(() =>
-			globalState.getVideoTrack.getCurrentClip(getTimelineSettings().cursorPosition)
-		);
+		for (const track of timeline.tracks) {
+			if (track.type !== TrackType.Video || track.hidden) continue;
+			const clip = track.getCurrentVisualClip(getTimelineSettings().cursorPosition);
+			if (clip) return clip;
+		}
+		return null;
 	});
 
 	/** Sous-titre actuellement affiché. */
@@ -201,9 +206,7 @@
 	 * du premier clip du groupe. Sinon, on utilise celles du sous-titre courant.
 	 */
 	let visibleTranslationTargets = $derived(() => {
-		const editionNames = globalState.getProjectTranslation.addedTranslationEditions.map(
-			(edition) => edition.name
-		);
+		const editionNames = projectTranslationEditionNames();
 		const mergedGroup = currentVisualMergeGroup();
 		if (mergedGroup && (mergedGroup.mode === 'translation' || mergedGroup.mode === 'both')) {
 			return editionNames.filter((edition) => mergedGroup.firstClip.translations[edition]);
@@ -246,11 +249,9 @@
 	let currentCustomClips = $derived(() => {
 		const _ = getTimelineSettings().cursorPosition;
 		const _refresh = getTimelineSettings().previewRefreshToken;
-		return untrack(() => {
-			return globalState.getCustomClipTrack.getCurrentClips(
-				globalState.getTimelineState.cursorPosition
-			);
-		});
+		return timeline.tracks
+			.filter((t) => t.type === TrackType.CustomClip && !t.hidden)
+			.flatMap((t) => t.getCurrentClips(globalState.getTimelineState.cursorPosition));
 	});
 
 	// =========================================================================
@@ -606,7 +607,9 @@
 	 * @returns {string[]} Cibles visibles dans le preview.
 	 */
 	function getLayoutTargets(): string[] {
-		return ['arabic', ...visibleTranslationTargets()];
+		return globalState.getSubtitleTrack.hidden
+			? visibleTranslationTargets()
+			: ['arabic', ...visibleTranslationTargets()];
 	}
 
 	/**
@@ -809,7 +812,9 @@
 
 	/** Noms de toutes les éditions de traduction configurées dans le projet. */
 	let projectTranslationEditionNames = $derived(() => {
-		return globalState.getProjectTranslation.addedTranslationEditions.map((e) => e.name);
+		return globalState.getProjectTranslation.addedTranslationEditions
+			.map((e) => e.name)
+			.filter((name) => !timeline.translations[name]?.hidden);
 	});
 
 	// =========================================================================
@@ -1083,7 +1088,8 @@
 	{/if}
 
 	<!-- Couche 3.5 : Ayah Container (au-dessus de l'overlay, en-dessous des sous-titres) -->
-	{#if globalState.currentProject?.kind !== 'speech'}<AyahContainer />{/if}
+	{#if globalState.currentProject?.kind !== 'speech' && (!timedOverlaysHidden || globalState.getStyle('global', 'always-show')?.value)}<AyahContainer
+		/>{/if}
 
 	<!-- Couche 4 : Fonds des sous-titres -->
 	<div
@@ -1091,18 +1097,19 @@
 		class="absolute inset-0 z-1 flex flex-col items-center justify-center"
 	>
 		<!-- Fond arabe -->
-		<div
-			class={'arabic absolute subtitle select-none' +
-				getTailwind('arabic') +
-				helperStyles('arabic')}
-			style="{getCss('arabic', getBackgroundClipIdForTarget('arabic'))}; {getRuntimeLayoutCss(
-				'arabic'
-			)} opacity: {backgroundOpacity('arabic')};"
-		></div>
-
+		{#if !globalState.getSubtitleTrack.hidden && (!timedOverlaysHidden || globalState.getStyle('arabic', 'always-show')?.value)}
+			<div
+				class={'arabic absolute subtitle select-none' +
+					getTailwind('arabic') +
+					helperStyles('arabic')}
+				style="{getCss('arabic', getBackgroundClipIdForTarget('arabic'))}; {getRuntimeLayoutCss(
+					'arabic'
+				)} opacity: {backgroundOpacity('arabic')};"
+			></div>
+		{/if}
 		<!-- Fonds des traductions -->
 		{#each projectTranslationEditionNames() as edition (edition)}
-			{#if globalState.getVideoStyle.doesTargetStyleExist(edition)}
+			{#if globalState.getVideoStyle.doesTargetStyleExist(edition) && (!timedOverlaysHidden || globalState.getStyle(edition, 'always-show')?.value)}
 				<div
 					class={'translation absolute subtitle select-none ' +
 						edition +
@@ -1128,7 +1135,7 @@
 					{antiCollisionStyleEnabledCopy}
 				</div>
 				<!-- Couche 5 : Sous-titre arabe -->
-				{#if currentSubtitle() && currentSubtitle()!.id}
+				{#if !globalState.getSubtitleTrack.hidden && currentSubtitle() && currentSubtitle()!.id}
 					{@const arabicRefClip = getReferenceClipForTarget('arabic')}
 					<ArabicSubtitle
 						subtitleOpacity={subtitleOpacity('arabic')}
@@ -1157,8 +1164,10 @@
 		{/if}
 
 		<!-- Couche 7 : Décorations fixes -->
-		{#if globalState.currentProject?.kind !== 'speech'}<SurahName />{/if}
-		<ReciterName />
+		{#if globalState.currentProject?.kind !== 'speech' && (!timedOverlaysHidden || globalState.getStyle('global', 'surah-name-always-show')?.value)}<SurahName
+			/>{/if}
+		{#if !timedOverlaysHidden || globalState.getStyle('global', 'reciter-name-always-show')?.value}<ReciterName
+			/>{/if}
 
 		{#if globalState.currentProject?.kind !== 'speech'}<VerseNumber />{/if}
 

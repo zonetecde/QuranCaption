@@ -1,6 +1,7 @@
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { page } from '@vitest/browser/context';
+import { tick } from 'svelte';
+import { page, userEvent } from '@vitest/browser/context';
 import {
 	Asset,
 	AssetClip,
@@ -62,6 +63,89 @@ afterEach(() => {
 	timelineAssetSelection.current = null;
 	globalState.currentProject = originalProject;
 	ProjectHistoryManager.resetForCurrentProject();
+});
+
+it('toggles Tracks on the first repeated click and handles keyboard and outside dismissal', async () => {
+	await page.viewport(1120, 800);
+	globalState.settings = new Settings();
+	const { container, unmount } = render(TimelineView);
+	container.style.height = '600px';
+	const trigger = container.querySelector<HTMLButtonElement>(
+		'.timeline-toolbar button[aria-haspopup=menu]'
+	)!;
+	const button = page.elementLocator(trigger);
+	await button.click();
+	expect(trigger.getAttribute('aria-expanded')).toBe('true');
+	await button.click();
+	expect(document.querySelector('[role=menu]')).toBeNull();
+
+	trigger.focus();
+	await userEvent.keyboard('{Enter}');
+	const items = document.querySelectorAll<HTMLElement>('[role=menuitem]');
+	expect(items.length).toBe(3);
+	expect(document.activeElement).toBe(items[0]);
+	expect(items[0].offsetHeight).toBeLessThan(36);
+	await userEvent.keyboard('{ArrowUp}');
+	expect(document.activeElement).toBe(items[2]);
+	await userEvent.keyboard('{Home}{ArrowDown}');
+	expect(document.activeElement).toBe(items[1]);
+	await userEvent.keyboard('{Escape}');
+	expect(document.activeElement).toBe(trigger);
+	expect(document.querySelector('[role=menu]')).toBeNull();
+
+	const count = globalState.currentProject!.content.timeline.tracks.length;
+	await userEvent.keyboard('{Enter}{ArrowDown}{Enter}');
+	expect(globalState.currentProject!.content.timeline.tracks).toHaveLength(count + 1);
+	expect(document.querySelector('[role=menu]')).toBeNull();
+
+	await button.click();
+	container.addEventListener('pointerdown', (event) => event.stopPropagation(), { once: true });
+	container.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+	await tick();
+	expect(document.querySelector('[role=menu]')).toBeNull();
+	await button.click();
+	window.dispatchEvent(new Event('blur'));
+	await tick();
+	expect(document.querySelector('[role=menu]')).toBeNull();
+	await button.click();
+	expect(document.querySelectorAll('[role=menu]')).toHaveLength(1);
+	await unmount();
+	expect(document.querySelector('[role=menu]')).toBeNull();
+});
+
+it('keeps the subtitle menu on screen and reflects configured and cleared shortcuts', async () => {
+	await page.viewport(1120, 800);
+	globalState.settings = new Settings();
+	const shortcut = globalState.settings.shortcuts.SUBTITLES_EDITOR.REMOVE_SUBTITLE_AT_CURSOR;
+	shortcut.keys = ['q', 'arrowleft'];
+	globalState.getTimelineState.zoom = 60;
+	const subtitle = new PredefinedSubtitleClip(0, 1600, 'Sadaqa', '', false, null, null);
+	globalState.getSubtitleTrack.clips = [subtitle];
+	const { container } = render(TimelineView);
+	container.style.height = '600px';
+	const element = container.querySelector('[data-edit-clip="' + subtitle.id + '"]')!;
+	element.dispatchEvent(
+		new MouseEvent('contextmenu', {
+			bubbles: true,
+			cancelable: true,
+			button: 2,
+			clientX: 1119,
+			clientY: 799
+		})
+	);
+	await tick();
+	const menu = document.querySelector<HTMLElement>('[role=menu]')!;
+	expect(menu.getBoundingClientRect().right).toBeLessThan(window.innerWidth);
+	expect(menu.getBoundingClientRect().bottom).toBeLessThan(window.innerHeight);
+	expect(menu.textContent).toContain('Q / ArrowLeft');
+	element.dispatchEvent(new PointerEvent('contextmenu', { bubbles: true, pointerType: 'touch' }));
+	await tick();
+	expect(menu.isConnected).toBe(true);
+	const next = globalState.settings.clone();
+	next.shortcuts.SUBTITLES_EDITOR.REMOVE_SUBTITLE_AT_CURSOR.keys = [];
+	globalState.settings = next;
+	await tick();
+	expect(menu.textContent).not.toContain('Q / ArrowLeft');
 });
 
 it.each([TrackType.Video, TrackType.Audio])(
@@ -162,7 +246,7 @@ it.each([TrackType.Video, TrackType.Audio])(
 			thumbnailRangeEndMs: 0
 		});
 		const element = component.container.querySelector('[data-timeline-selectable-clip]')!;
-		const action = page.getByRole('button', { name: 'Move as far left as possible' });
+		const action = page.getByRole('menuitem', { name: 'Move as far left as possible' });
 		const contextMenu = { bubbles: true, cancelable: true, button: 2, clientX: 100, clientY: 100 };
 
 		element.dispatchEvent(new MouseEvent('contextmenu', contextMenu));
@@ -339,9 +423,7 @@ it.each([TrackType.Video, TrackType.Audio])(
 			})
 		);
 		const slider = await vi.waitFor(() => {
-			const control = document.querySelector<HTMLInputElement>(
-				'#context-menu-portal .show input[type=range]'
-			);
+			const control = document.querySelector<HTMLInputElement>('[role=menu] input[type=range]');
 			expect(control).not.toBeNull();
 			return control!;
 		});

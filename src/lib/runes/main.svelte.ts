@@ -12,7 +12,7 @@ import type {
 	PredefinedSubtitleClip,
 	ProjectTranslation
 } from '$lib/classes';
-import { currentMenu } from 'svelte-contextmenu/stores';
+import { currentMenu } from '$lib/services/contextMenu';
 import type Exportation from '$lib/classes/Exportation.svelte';
 import type Settings from '$lib/classes/Settings.svelte';
 import { Status } from '$lib/classes/Status';
@@ -375,9 +375,7 @@ class GlobalState {
 
 		if (mode === 'subtitle' || mode === 'wbwTimestamp') {
 			subtitlesEditorState.editSubtitle = this.getSubtitleTrack.getClipById(clipId) as
-				| SubtitleClip
-				| PredefinedSubtitleClip
-				| null;
+				SubtitleClip | PredefinedSubtitleClip | null;
 			subtitlesEditorState.pendingSplitEditNextId = null;
 		}
 	}

@@ -1,5 +1,6 @@
 <script lang="ts">
-	import ContextMenu, { Item } from 'svelte-contextmenu';
+	import ContextMenu from '$lib/components/ContextMenu.svelte';
+	import Item from '$lib/components/MenuItem.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { touchTimeline as labels } from '$lib/i18n/touchTimeline';
 	import { TrackType } from '$lib/classes';
@@ -67,7 +68,7 @@
 	);
 	const lock = $derived(flags.locked ? $labels.unlock() : $labels.lock());
 	const fold = $derived(flags.collapsed ? $labels.expand() : $labels.collapse());
-	let menu: ContextMenu | undefined = $state();
+	let menu: ReturnType<typeof ContextMenu> | undefined = $state();
 	const drag = createTimelineDrag();
 
 	/** Enregistre uniquement les préférences d’une traduction, sans copier sa source.
@@ -230,6 +231,7 @@
 		class="material-icons-outlined"
 		aria-label={$labels.tracks()}
 		title={$labels.tracks()}
+		aria-haspopup="menu"
 		onclick={open}>more_vert</button
 	>
 	<button
@@ -240,24 +242,24 @@
 	></button>
 </div>
 <ContextMenu bind:this={menu}>
-	<Item on:click={() => change({ hidden: !flags.hidden })}
+	<Item shortcut="H" onclick={() => change({ hidden: !flags.hidden })}
 		><div class="btn-icon">
-			<span class="material-icons-outlined">{icon}</span>{visibility} · H
+			<span class="material-icons-outlined">{icon}</span>{visibility}
 		</div></Item
 	>
-	<Item on:click={() => change({ locked: !flags.locked })}><div class="btn-icon">{lock}</div></Item>
-	<Item on:click={() => change({ collapsed: !flags.collapsed })}
+	<Item onclick={() => change({ locked: !flags.locked })}><div class="btn-icon">{lock}</div></Item>
+	<Item onclick={() => change({ collapsed: !flags.collapsed })}
 		><div class="btn-icon">{fold}</div></Item
 	>
-	<Item on:click={rename}><div class="btn-icon">{$labels.rename()} · F2</div></Item>
+	<Item shortcut="F2" onclick={rename}><div class="btn-icon">{$labels.rename()}</div></Item>
 	{#if audio || video}
-		<Item on:click={choose}
+		<Item onclick={choose}
 			><div class="btn-icon">{primary ? '✓ ' : ''}{$labels.analysis()}</div></Item
 		>
 	{/if}
 	{#if audio}
 		<Item
-			on:click={() =>
+			onclick={() =>
 				(globalState.settings!.persistentUiState.showWaveforms =
 					!globalState.settings!.persistentUiState.showWaveforms)}
 			><div class="btn-icon">
@@ -268,8 +270,7 @@
 		>
 	{:else if video}
 		<Item
-			on:click={() =>
-				(globalState.uiState.showVideoPreview = !globalState.uiState.showVideoPreview)}
+			onclick={() => (globalState.uiState.showVideoPreview = !globalState.uiState.showVideoPreview)}
 			><div class="btn-icon">
 				{globalState.uiState.showVideoPreview ? '✓ ' : ''}{Reflect.get(
 					$LL.editor,
@@ -278,18 +279,20 @@
 			</div></Item
 		>
 	{:else if track.freeSubtitle && !flags.locked}
-		<Item on:click={() => addFreeText(project, track, globalState.getTimelineState.cursorPosition)}
+		<Item onclick={() => addFreeText(project, track, globalState.getTimelineState.cursorPosition)}
 			><div class="btn-icon">+ {$LL.editor.customText()}</div></Item
 		>
 	{/if}
 	{#if !flags.locked}
-		{#if index > 0 && !group[index - 1].flags.locked}<Item on:click={() => move(-1)}
-				><div class="btn-icon">↑ {$LL.editor.moveTrackUp()}</div></Item
+		{#if index > 0 && !group[index - 1].flags.locked}<Item shortcut="↑" onclick={() => move(-1)}
+				><div class="btn-icon">{$LL.editor.moveTrackUp()}</div></Item
 			>{/if}
-		{#if index < group.length - 1 && !group[index + 1].flags.locked}<Item on:click={() => move(1)}
-				><div class="btn-icon">↓ {$LL.editor.moveTrackDown()}</div></Item
+		{#if index < group.length - 1 && !group[index + 1].flags.locked}<Item
+				shortcut="↓"
+				onclick={() => move(1)}><div class="btn-icon">{$LL.editor.moveTrackDown()}</div></Item
 			>{/if}
-		{#if removable}<Item on:click={remove}><div class="btn-icon">{$labels.deleteTrack()}</div></Item
+		{#if removable}<Item shortcut={['delete', 'backspace']} onclick={remove}
+				><div class="btn-icon">{$labels.deleteTrack()}</div></Item
 			>{/if}
 	{/if}
 </ContextMenu>

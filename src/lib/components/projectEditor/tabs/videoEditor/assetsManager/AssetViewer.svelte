@@ -9,7 +9,7 @@
 	import { AssetType, SourceType, type Asset } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { convertFileSrc, invoke } from '@tauri-apps/api/core';
-	import { onDestroy, onMount } from 'svelte';
+	import { onMount } from 'svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { join } from '@tauri-apps/api/path';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -17,8 +17,8 @@
 	import toast from 'svelte-5-french-toast';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import { ProjectService } from '$lib/services/ProjectService';
-	import ContextMenu, { Divider, Item } from 'svelte-contextmenu';
-	import { currentMenu } from 'svelte-contextmenu/stores';
+	import ContextMenu from '$lib/components/ContextMenu.svelte';
+	import Item from '$lib/components/MenuItem.svelte';
 
 	let {
 		asset = $bindable(),
@@ -30,12 +30,8 @@
 		onToggleSelection: () => void;
 	} = $props();
 
-	let contextMenu: ContextMenu | undefined = $state(undefined);
-	let timelineContextMenu: ContextMenu | undefined = $state(undefined);
-	let contextMenuElement: HTMLElement | null = null;
-	let timelineContextMenuElement: HTMLElement | null = null;
-	let wasContextMenuOpenOnPointerDown = false;
-	let wasTimelineContextMenuOpenOnPointerDown = false;
+	let contextMenu: ReturnType<typeof ContextMenu> | undefined = $state(undefined);
+	let timelineContextMenu: ReturnType<typeof ContextMenu> | undefined = $state(undefined);
 	let isPreviewOpen = $state(false);
 	let isRedownloading = $state(false);
 	let mediaKey = $state(0);
@@ -52,10 +48,6 @@
 		await asset.checkExistence();
 		if (asset.exists && asset.type === AssetType.Video && asset.durationLoadState !== 'loading')
 			void asset.loadTimelineStreams().catch(console.error);
-	});
-
-	onDestroy(() => {
-		currentMenu.set(null);
 	});
 
 	/**
@@ -79,16 +71,7 @@
 	function openContextMenu(event: MouseEvent): void {
 		event.preventDefault();
 		event.stopPropagation();
-		const shouldClose =
-			wasContextMenuOpenOnPointerDown ||
-			(contextMenuElement !== null && get(currentMenu) === contextMenuElement);
-		wasContextMenuOpenOnPointerDown = false;
-		if (shouldClose) {
-			currentMenu.set(null);
-			return;
-		}
 		contextMenu?.show(event);
-		contextMenuElement = get(currentMenu) as HTMLElement | null;
 	}
 
 	/**
@@ -99,17 +82,8 @@
 	function openTimelineContextMenu(event: MouseEvent): void {
 		event.preventDefault();
 		event.stopPropagation();
-		const shouldClose =
-			wasTimelineContextMenuOpenOnPointerDown ||
-			(timelineContextMenuElement !== null && get(currentMenu) === timelineContextMenuElement);
-		wasTimelineContextMenuOpenOnPointerDown = false;
-		if (shouldClose) {
-			currentMenu.set(null);
-			return;
-		}
 		atCursor = false;
 		timelineContextMenu?.show(event);
-		timelineContextMenuElement = get(currentMenu) as HTMLElement | null;
 	}
 
 	/**
@@ -354,9 +328,7 @@
 				type="button"
 				aria-label={get(LL).editor.addToTimelineLabel()}
 				disabled={!asset.exists}
-				onpointerdown={() =>
-					(wasTimelineContextMenuOpenOnPointerDown =
-						timelineContextMenuElement !== null && get(currentMenu) === timelineContextMenuElement)}
+				aria-haspopup={asset.type !== AssetType.Audio || display.touchControls ? 'menu' : undefined}
 				onclick={(event) =>
 					asset.type === AssetType.Audio && !display.touchControls
 						? addInTheTimelineButtonClick(false, true, event)
@@ -370,9 +342,7 @@
 			type="button"
 			title={get(LL).common.actions()}
 			aria-label={get(LL).common.actions()}
-			onpointerdown={() =>
-				(wasContextMenuOpenOnPointerDown =
-					contextMenuElement !== null && get(currentMenu) === contextMenuElement)}
+			aria-haspopup="menu"
 			onclick={openContextMenu}
 		>
 			<span class="material-icons text-lg!">more_horiz</span>
@@ -418,7 +388,7 @@
 
 <ContextMenu bind:this={timelineContextMenu}>
 	{#if display.touchControls}
-		<li data-autoclose="false">
+		<li role="presentation">
 			<label class="flex gap-2 items-center px-3 py-3 text-sm text-primary">
 				<input
 					type="checkbox"
@@ -433,21 +403,21 @@
 	</li>
 	{#if asset.type === AssetType.Video}
 		{#if asset.hasTimelineAudio()}<Item
-				on:click={(event) => addInTheTimelineButtonClick(true, true, event)}
+				onclick={(event) => addInTheTimelineButtonClick(true, true, event)}
 			>
 				<div class="btn-icon">
 					<span class="material-icons-outlined me-1 text-sm">video_library</span>
 					{get(LL).editor.videoAndAudio()}
 				</div>
 			</Item>{/if}
-		<Item on:click={(event) => addInTheTimelineButtonClick(true, false, event)}>
+		<Item onclick={(event) => addInTheTimelineButtonClick(true, false, event)}>
 			<div class="btn-icon">
 				<span class="material-icons-outlined me-1 text-sm">videocam</span>
 				{get(LL).editor.videoOnly()}
 			</div>
 		</Item>
 		{#if asset.hasTimelineAudio()}<Item
-				on:click={(event) => addInTheTimelineButtonClick(false, true, event)}
+				onclick={(event) => addInTheTimelineButtonClick(false, true, event)}
 			>
 				<div class="btn-icon">
 					<span class="material-icons-outlined me-1 text-sm">music_note</span>
@@ -455,14 +425,14 @@
 				</div>
 			</Item>{/if}
 	{:else if asset.type === AssetType.Audio}
-		<Item on:click={(event) => addInTheTimelineButtonClick(false, true, event)}>
+		<Item onclick={(event) => addInTheTimelineButtonClick(false, true, event)}>
 			<div class="btn-icon">
 				<span class="material-icons-outlined me-1 text-sm">music_note</span>
 				{get(LL).editor.audioOnly()}
 			</div>
 		</Item>
 	{:else}
-		<Item on:click={(event) => addInTheTimelineButtonClick(true, false, event)}>
+		<Item onclick={(event) => addInTheTimelineButtonClick(true, false, event)}>
 			<div class="btn-icon">
 				<span class="material-icons-outlined me-1 text-sm">image</span>
 				{!atCursor && globalState.getVideoTrack.clips.length === 0
@@ -472,7 +442,7 @@
 		</Item>
 	{/if}
 	{#if !display.touchControls}
-		<Divider />
+		<hr />
 		<li
 			class="pointer-events-none max-w-64 px-2 py-1 text-xs whitespace-normal text-thirdly"
 			role="presentation"
@@ -484,14 +454,14 @@
 
 <ContextMenu bind:this={contextMenu}>
 	{#if asset.exists}
-		{#if capabilities.desktopFileManager}<Item on:click={() => asset.openParentDirectory()}>
+		{#if capabilities.desktopFileManager}<Item onclick={() => asset.openParentDirectory()}>
 				<div class="btn-icon">
 					<span class="material-icons-outlined me-1 text-sm">folder_open</span>
 					{get(LL).editor.openDirectoryLabel()}
 				</div>
 			</Item>
 		{:else if isAndroid}
-			<Item on:click={shareMedia}
+			<Item onclick={shareMedia}
 				><div class="btn-icon">
 					<span class="material-icons-outlined me-1">share</span>{(
 						Reflect.get($LL.exporterMonitor, 'shareFile') as () => string
@@ -500,7 +470,7 @@
 			>
 		{/if}
 		{#if asset.type !== AssetType.Image}
-			<Item on:click={trimAsset}>
+			<Item onclick={trimAsset}>
 				<div class="btn-icon">
 					<span class="material-icons-outlined me-1 text-sm">content_cut</span>
 					{get(LL).editor.trimLabel()}
@@ -508,14 +478,14 @@
 			</Item>
 		{/if}
 	{:else}
-		<Item on:click={relocateAsset}>
+		<Item onclick={relocateAsset}>
 			<div class="btn-icon">
 				<span class="material-icons-outlined me-1 text-sm">folder_open</span>
 				{get(LL).editor.relocateLabel()}
 			</div>
 		</Item>
 		{#if asset.sourceUrl && ((capabilities.youtubeDownload && asset.sourceType === SourceType.YouTube) || asset.sourceType === SourceType.Mp3Quran || asset.sourceType === SourceType.QuranFoundation)}
-			<Item on:click={redownloadAsset}>
+			<Item onclick={redownloadAsset}>
 				<div class="btn-icon">
 					<span class="material-icons-outlined me-1 text-sm">cloud_download</span>
 					{isRedownloading ? get(LL).editor.downloadingLabel() : get(LL).editor.redownloadLabel()}
@@ -523,8 +493,8 @@
 			</Item>
 		{/if}
 	{/if}
-	<Divider />
-	<Item on:click={removeAsset}>
+	<hr />
+	<Item onclick={removeAsset}>
 		<div class="btn-icon danger-color">
 			<span class="material-icons-outlined me-1 text-sm">delete</span>
 			{get(LL).common.remove()}

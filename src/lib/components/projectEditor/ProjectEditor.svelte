@@ -66,6 +66,7 @@
 
 	function isTypingTarget(target: EventTarget | null): boolean {
 		return (
+			(target instanceof Element && !!target.closest('[role=menu]')) ||
 			target instanceof HTMLInputElement ||
 			target instanceof HTMLTextAreaElement ||
 			target instanceof HTMLSelectElement ||
@@ -326,12 +327,8 @@
 		// Sauvegarde automatique espacée et différée hors lecture.
 		saveInterval = setInterval(markDirty, AUTOSAVE_CHECK_INTERVAL_MS);
 
-		// Fermer les menus contextuels lors d'un clic en dehors
+		// Désélectionner les clips lors d'un clic dans une zone vide.
 		const handleGlobalClick = (e: MouseEvent) => {
-			const portal = document.getElementById('context-menu-portal');
-			if (portal && portal.contains(e.target as Node)) {
-				return;
-			}
 			if (
 				e.button === 0 &&
 				e.target instanceof Element &&
@@ -339,7 +336,6 @@
 				!e.target.closest('[data-timeline-selectable-clip], .track-left-part')
 			)
 				timelineAssetSelection.current = null;
-			globalState.closeAllMenus();
 		};
 		window.addEventListener('mousedown', handleGlobalClick, true);
 		window.addEventListener('keydown', handleProjectSearchShortcut, true);

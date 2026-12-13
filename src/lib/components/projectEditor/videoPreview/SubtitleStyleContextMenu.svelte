@@ -7,7 +7,7 @@
 	import { globalState } from '$lib/runes/main.svelte';
 	import { get } from 'svelte/store';
 	import { tick } from 'svelte';
-	import ContextMenu from 'svelte-contextmenu';
+	import ContextMenu from '$lib/components/ContextMenu.svelte';
 	import OverlayLayerActions from './OverlayLayerActions.svelte';
 
 	type StyleMenuEntry = {
@@ -34,16 +34,14 @@
 	];
 
 	let { target }: { target: string } = $props();
-	let contextMenu: ContextMenu | undefined = $state();
-	let hasOpened = $state(false);
+	let contextMenu: ReturnType<typeof ContextMenu> | undefined = $state();
 	let activeEntryId: string | null = $state(null);
 	let menuElement: HTMLLIElement | undefined = $state();
 	let controlElement: HTMLDivElement | undefined = $state();
-	let openControlToLeft = $state(false);
+	let controlLeft = $state(0);
 	let controlTop = $state(0);
 
 	const entries = $derived.by((): StyleMenuEntry[] => {
-		if (!hasOpened) return [];
 		const targetStyles = globalState.getVideoStyle.getStylesOfTarget(target);
 		const wbwStyles = wbwStyleIds.flatMap((styleId) => {
 			const style = targetStyles.findStyle(styleId);
@@ -118,20 +116,22 @@
 			triggerRect.top,
 			window.innerHeight - controlElement.offsetHeight - 8
 		);
-		controlTop = Math.max(8, viewportTop) - menuRect.top;
-		openControlToLeft = menuRect.right + controlElement.offsetWidth > window.innerWidth;
+		controlTop = Math.max(8, viewportTop);
+		const width = controlElement.offsetWidth;
+		controlLeft =
+			menuRect.right + width > window.innerWidth - 6
+				? Math.max(6, menuRect.left - width)
+				: menuRect.right;
 	}
 
 	/**
 	 * Ouvre les réglages essentiels du texte à la position du clic droit.
 	 * @param {MouseEvent} event Clic droit effectué sur le sous-titre.
-	 * @returns {Promise<void>} Promesse résolue après le rendu du menu.
+	 * @returns {void}
 	 */
-	export async function show(event: MouseEvent): Promise<void> {
+	export function show(event: MouseEvent): void {
 		event.preventDefault();
-		hasOpened = true;
 		activeEntryId = null;
-		await tick();
 		contextMenu?.show(event);
 	}
 </script>
@@ -140,9 +140,9 @@
 	<OverlayLayerActions layerId={target} />
 	<li
 		bind:this={menuElement}
-		data-autoclose="false"
-		class="relative whitespace-normal p-1"
-		class:w-64={!display.touchControls}
+		role="presentation"
+		class="whitespace-normal"
+		class:w-56={!display.touchControls}
 		onmouseleave={() => {
 			if (!display.touchControls) activeEntryId = null;
 		}}
@@ -150,17 +150,25 @@
 		{#each entries as entry (entry.id)}
 			<button
 				type="button"
-				class="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-sm text-primary transition-colors hover:bg-[var(--bg-accent)] focus:bg-[var(--bg-accent)] focus:outline-none"
-				class:bg-[var(--bg-accent)]={activeEntryId === entry.id}
+				class="context-menu-item"
+				role="menuitem"
+				tabindex="-1"
+				aria-expanded={activeEntryId === entry.id}
+				onkeydown={async (event) => {
+					if (event.key !== 'ArrowRight') return;
+					event.preventDefault();
+					await activateEntry(entry.id, event.currentTarget);
+					controlElement?.querySelector<HTMLElement>('input, select, button, textarea')?.focus();
+				}}
 				onmouseenter={(event) =>
 					!display.touchControls && void activateEntry(entry.id, event.currentTarget)}
 				onfocus={(event) =>
 					!display.touchControls && void activateEntry(entry.id, event.currentTarget)}
 				onclick={(event) => void activateEntry(entry.id, event.currentTarget)}
 			>
-				<span class="material-icons-outlined text-[18px]! text-secondary">{entry.icon}</span>
+				<span class="material-icons-outlined text-secondary">{entry.icon}</span>
 				<span class="min-w-0 flex-1 truncate">{getStyleName(entry.labelId, get(LL))}</span>
-				<span class="material-icons-outlined text-[18px]! text-secondary">chevron_right</span>
+				<span class="material-icons-outlined text-secondary">chevron_right</span>
 			</button>
 		{/each}
 
@@ -168,11 +176,12 @@
 			<div
 				bind:this={controlElement}
 				class="z-1 rounded-md border border-color bg-[var(--ctx-menu-background)] px-3 py-1 shadow-xl"
-				class:absolute={!display.touchControls}
+				class:fixed={!display.touchControls}
+				class:overflow-y-auto={!display.touchControls}
+				style:max-height={display.touchControls ? undefined : 'calc(100dvh - 16px)'}
 				class:w-88={!display.touchControls}
 				style:top={display.touchControls ? undefined : `${controlTop}px`}
-				class:left-full={!display.touchControls && !openControlToLeft}
-				class:right-full={!display.touchControls && openControlToLeft}
+				style:left={display.touchControls ? undefined : `${controlLeft}px`}
 			>
 				{#each activeEntry.styles as style (style.id)}
 					<StyleComponent

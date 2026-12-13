@@ -26,10 +26,10 @@
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { globalState, type QuickTimelineEditorMode } from '$lib/runes/main.svelte';
 	import { quranAuthService } from '$lib/services/QuranAuthService.svelte';
-	import ContextMenu, { Divider, Item } from 'svelte-contextmenu';
-	import { currentMenu } from 'svelte-contextmenu/stores';
+	import ContextMenu from '$lib/components/ContextMenu.svelte';
+	import Item from '$lib/components/MenuItem.svelte';
 	import { SubtitleTrack } from '$lib/classes/Track.svelte';
-	import { flushSync, onDestroy, tick } from 'svelte';
+	import { flushSync, tick } from 'svelte';
 	import toast from 'svelte-5-french-toast';
 	import {
 		computeWbwTimestampsForClips,
@@ -64,7 +64,7 @@
 		previousIsSameVerse?: boolean;
 	} = $props();
 
-	let contextMenu: ContextMenu | undefined = $state(undefined);
+	let contextMenu: ReturnType<typeof ContextMenu> | undefined = $state(undefined);
 	let menuRequested = $state(false);
 
 	// Vrai si ce sous-titre Quran n'a pas encore de timestamps mot à mot.
@@ -358,8 +358,6 @@
 	): Promise<void> {
 		if (!isTimedSubtitle(clip)) return;
 
-		// Ferme le menu avant d'afficher l'overlay pour éviter de garder le context menu ouvert.
-		currentMenu.set(null);
 		await tick();
 
 		// Le mode "translation" force la saisie classique, le mode "wbw" active le word styling.
@@ -399,7 +397,6 @@
 	async function generateWbwTimestampsFromContextMenu(): Promise<void> {
 		if (!isWbwTimestampClip(clip)) return;
 
-		currentMenu.set(null);
 		await tick();
 
 		const loadingToast = toast.loading('Computing WBW timestamps…');
@@ -432,7 +429,6 @@
 		if (!canBookmarkWithQuran()) return;
 		if (!(clip instanceof SubtitleClip)) return;
 
-		currentMenu.set(null);
 		await tick();
 		await ModalManager.bookmarkVerseModal(clip.surah, clip.verse);
 	}
@@ -444,7 +440,6 @@
 	async function unmergeVisualGroupFromContextMenu(): Promise<void> {
 		if (!isTimedSubtitle(clip) || !clip.visualMergeGroupId) return;
 
-		currentMenu.set(null);
 		await tick();
 		(track as SubtitleTrack).unmergeVisualGroup(clip.visualMergeGroupId);
 		globalState.updateVideoPreviewUI();
@@ -463,10 +458,6 @@
 
 		await splitSubtitle(clip, { forceExactCursor: event.ctrlKey || event.metaKey });
 	}
-
-	onDestroy(() => {
-		currentMenu.set(null);
-	});
 </script>
 
 {#snippet transcriptParts(parts: TranscriptReferenceRenderPart[], original = false)}
@@ -646,17 +637,20 @@
 
 {#if menuRequested}
 	<ContextMenu bind:this={contextMenu}>
+		{@const keys = globalState.settings?.shortcuts.SUBTITLES_EDITOR}
+		{@const tab = globalState.currentProject!.projectEditorState.currentTab}
+		{@const quickEdit = tab === ProjectEditorTabs.Translations ? undefined : keys}
 		<ClipCommands {track} id={clip.id} />
-		{#if globalState.currentProject!.projectEditorState.currentTab === 'Style' && (clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle')}
-			<Item on:click={editStyle}
+		{#if tab === ProjectEditorTabs.Style && (clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle')}
+			<Item onclick={editStyle}
 				><div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">auto_fix_high</span
 					>{$LL.editor.editStyleContext()}
 				</div></Item
 			>
 		{/if}
-		{#if globalState.currentProject!.projectEditorState.currentTab === 'Subtitles editor' && clip.type !== 'Subtitle'}
-			<Item on:click={editSubtitle}
+		{#if tab === ProjectEditorTabs.SubtitlesEditor && clip.type !== 'Subtitle'}
+			<Item shortcut={keys?.EDIT_LAST_SUBTITLE?.keys} onclick={editSubtitle}
 				><div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">edit</span
 					>{$LL.editor.editSubtitleContext()}
@@ -664,10 +658,7 @@
 			>
 		{/if}
 		{#if clip.type === 'Subtitle'}
-			<Item
-				on:click={(event) => {
-					void splitSubtitleFromContextMenu(event as MouseEvent);
-				}}
+			<Item shortcut={keys?.SPLIT_SUBTITLE?.keys} onclick={splitSubtitleFromContextMenu}
 				><div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">call_split</span
 					>{$LL.editor.splitSubtitleContext()}
@@ -675,23 +666,23 @@
 			>
 		{/if}
 		{#if clip.type === 'Subtitle' && visualMergeGroup}
-			<Item on:click={unmergeVisualGroupFromContextMenu}
+			<Item onclick={unmergeVisualGroupFromContextMenu}
 				><div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">link_off</span
 					>{$LL.editor.unmergeGroup()}
 				</div></Item
 			>
 		{/if}
-		<Item on:click={removeSubtitle}
+		<Item shortcut={keys?.REMOVE_SUBTITLE_AT_CURSOR?.keys} onclick={removeSubtitle}
 			><div class="btn-icon">
 				<span class="material-icons-outlined text-sm mr-1">remove</span
 				>{$LL.editor.removeSubtitleContext()}
 			</div></Item
 		>
 		{#if clip instanceof SubtitleClip && canBookmarkWithQuran()}
-			<Divider />
+			<hr />
 			<Item
-				on:click={bookmarkVerseFromContextMenu}
+				onclick={bookmarkVerseFromContextMenu}
 				disabled={!canBookmarkWithQuran()}
 				title={!canBookmarkWithQuran()
 					? $LL.editor.connectQuranComFirst()
@@ -703,35 +694,50 @@
 			>
 		{/if}
 		{#if isMissingWbwTimestamps}
-			<Divider />
-			<Item on:click={generateWbwTimestampsFromContextMenu}
+			<hr />
+			<Item
+				shortcut={keys?.REFETCH_WBW_TIMESTAMPS?.keys}
+				onclick={generateWbwTimestampsFromContextMenu}
 				><div class="btn-icon">
-					<span class="material-icons-outlined text-sm mr-1">auto_awesome</span>Generate WBW
-					timestamps
+					<span class="material-icons-outlined text-sm mr-1">auto_awesome</span
+					>{$LL.settings.shortcutAction.REFETCH_WBW_TIMESTAMPS()}
 				</div></Item
 			>
 		{/if}
 		{#if clip.type === 'Subtitle'}
-			<Divider />
-			<Item on:click={editSubtitleFromQuickEditorContextMenu}
+			<hr />
+			<Item
+				shortcut={[
+					...(quickEdit?.EDIT_SUBTITLE_AT_CURSOR?.keys ?? []),
+					...(tab === ProjectEditorTabs.SubtitlesEditor
+						? []
+						: (quickEdit?.EDIT_LAST_SUBTITLE?.keys ?? []))
+				]}
+				onclick={editSubtitleFromQuickEditorContextMenu}
 				><div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">subtitles</span
 					>{$LL.editor.editSubtitleContext()}
 				</div></Item
 			>
-			<Item on:click={editTranslationFromContextMenu}
+			<Item
+				shortcut={quickEdit?.EDIT_TRANSLATION_AT_CURSOR?.keys}
+				onclick={editTranslationFromContextMenu}
 				><div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">translate</span
 					>{$LL.editor.editTranslationContext()}
 				</div></Item
 			>
-			<Item on:click={editWbwTimestampFromContextMenu}
+			<Item
+				shortcut={quickEdit?.EDIT_WBW_TIMESTAMP_AT_CURSOR?.keys}
+				onclick={editWbwTimestampFromContextMenu}
 				><div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">timeline</span
 					>{$LL.editor.editWbwTimestampContext()}
 				</div></Item
 			>
-			<Item on:click={editWbwStyleFromContextMenu}
+			<Item
+				shortcut={quickEdit?.EDIT_WBW_STYLE_AT_CURSOR?.keys}
+				onclick={editWbwStyleFromContextMenu}
 				><div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">format_color_text</span
 					>{$LL.editor.editWbwStyleContext()}

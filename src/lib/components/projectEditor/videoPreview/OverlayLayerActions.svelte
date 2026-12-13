@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { globalState } from '$lib/runes/main.svelte';
-	import { Item } from 'svelte-contextmenu';
+	import Item from '$lib/components/MenuItem.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 	import { moveOverlayLayer } from '$lib/services/OverlayLayerService';

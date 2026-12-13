@@ -5,14 +5,14 @@
 	import { BatchService } from '$lib/services/batch/BatchService';
 	import Exporter from '$lib/classes/Exporter';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import ContextMenu, { Item } from 'svelte-contextmenu';
-	import { currentMenu } from 'svelte-contextmenu/stores';
+	import ContextMenu from '$lib/components/ContextMenu.svelte';
+	import Item from '$lib/components/MenuItem.svelte';
 	import { get } from 'svelte/store';
 	import { Status } from '$lib/classes/Status';
 	import { getStatusLabel } from '$lib/i18n/statusMapper';
 
 	let { batchDetail }: { batchDetail: BatchDetail } = $props();
-	let contextMenu: ContextMenu | undefined = $state(undefined);
+	let contextMenu: ReturnType<typeof ContextMenu> | undefined = $state(undefined);
 	let showStatusMenu = $state(false);
 	const statuses = Status.getAllStatuses();
 	let isListView = $derived(
@@ -66,8 +66,7 @@
 	 */
 	function batchMessage(key: string, params: Record<string, string | number> = {}): string {
 		const translator = Reflect.get(get(LL).batch, key) as
-			| ((values?: Record<string, string | number>) => string)
-			| undefined;
+			((values?: Record<string, string | number>) => string) | undefined;
 		return translator?.(params) ?? key;
 	}
 
@@ -78,7 +77,7 @@
 	 */
 	function openActionsMenu(event: MouseEvent): void {
 		event.stopPropagation();
-		contextMenu?.createHandler()(event);
+		contextMenu?.show(event);
 	}
 
 	/**
@@ -105,7 +104,6 @@
 			})
 		);
 		if (confirmed) await BatchService.dissolve(batchDetail.id);
-		else currentMenu.set(null);
 	}
 
 	/**
@@ -122,7 +120,6 @@
 			})
 		);
 		if (confirmed) await BatchService.delete(batchDetail.id);
-		else currentMenu.set(null);
 	}
 </script>
 
@@ -240,6 +237,7 @@
 				type="button"
 				data-batch-actions
 				aria-label={batchMessage('batchActions')}
+				aria-haspopup="menu"
 				onclick={openActionsMenu}
 			>
 				<span class="material-icons-outlined text-sm">more_horiz</span>
@@ -249,21 +247,21 @@
 </div>
 
 <ContextMenu bind:this={contextMenu}>
-	<Item on:click={exportBatch}
+	<Item onclick={exportBatch}
 		><div class="btn-icon">
 			<span class="material-icons-outlined me-1 text-sm">file_download</span>{batchMessage(
 				'exportBatch'
 			)}
 		</div></Item
 	>
-	<Item on:click={dissolveBatch}
+	<Item onclick={dissolveBatch}
 		><div class="btn-icon">
 			<span class="material-icons-outlined me-1 text-sm">call_split</span>{batchMessage(
 				'dissolveBatch'
 			)}
 		</div></Item
 	>
-	<Item on:click={deleteBatch}
+	<Item onclick={deleteBatch}
 		><div class="btn-icon danger-color">
 			<span class="material-icons-outlined me-1 text-sm">delete</span>{batchMessage('deleteBatch')}
 		</div></Item

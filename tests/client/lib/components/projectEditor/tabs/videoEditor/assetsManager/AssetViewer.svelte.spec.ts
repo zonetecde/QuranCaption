@@ -3,7 +3,8 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
-import { currentMenu } from 'svelte-contextmenu/stores';
+import '../../../../../../../../src/app.css';
+import { currentMenu } from '$lib/services/contextMenu';
 import AssetViewer from '$lib/components/projectEditor/tabs/videoEditor/assetsManager/AssetViewer.svelte';
 import { Asset, AssetType, Duration, Project, ProjectDetail } from '$lib/classes';
 import { globalState } from '$lib/runes/main.svelte';
@@ -22,13 +23,13 @@ describe('asset timeline menu', () => {
 		asset = new Asset();
 		asset.type = AssetType.Video;
 		asset.duration = new Duration(2000);
+		vi.spyOn(asset, 'loadTimelineStreams').mockResolvedValue(undefined);
 		vi.spyOn(asset, 'checkExistence').mockResolvedValue(undefined);
 		vi.spyOn(asset, 'addToTimeline').mockResolvedValue(undefined);
 	});
 
 	afterEach(() => {
 		cleanup();
-		document.getElementById('context-menu-portal')?.replaceChildren();
 		globalState.currentProject = originalProject;
 		vi.restoreAllMocks();
 	});
@@ -38,7 +39,7 @@ describe('asset timeline menu', () => {
 		const component = render(AssetViewer, { asset, onToggleSelection: vi.fn() });
 		await component.getByRole('button', { name: 'Add to Timeline', exact: true }).click();
 		await tick();
-		const menu = get(currentMenu) as HTMLElement | null;
+		const menu = get(currentMenu);
 		if (!menu) throw new Error('Timeline menu did not open');
 		const option = Array.from(menu.querySelectorAll<HTMLButtonElement>('.context-menu-item')).find(
 			(button) => button.textContent?.includes('Video Only')
@@ -65,8 +66,11 @@ describe('asset timeline menu', () => {
 		await component.getByRole('button', { name: 'Select media' }).click();
 		expect(toggle).toHaveBeenCalledOnce();
 		await component.getByRole('button', { name: 'Add to Timeline', exact: true }).click();
-		const menu = get(currentMenu) as HTMLElement | null;
+		const menu = get(currentMenu);
 		if (!menu) throw new Error('Timeline menu did not open');
+		expect(menu.querySelector<HTMLElement>('[role=menuitem]')!.offsetHeight).toBeGreaterThanOrEqual(
+			44
+		);
 		menu.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
 		await tick();
 		expect(get(currentMenu)).toBe(menu);

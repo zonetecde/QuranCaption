@@ -17,16 +17,14 @@
 	import { getProjectSession } from '$lib/editor/projectSession';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import toast from 'svelte-5-french-toast';
-	import ContextMenu, { Item } from 'svelte-contextmenu';
-	import { currentMenu } from 'svelte-contextmenu/stores';
+	import ContextMenu from '$lib/components/ContextMenu.svelte';
+	import Item from '$lib/components/MenuItem.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { invoke } from '@tauri-apps/api/core';
 
 	let unlisten: () => void;
 	let dropZone: HTMLDivElement;
-	let selectedTimelineContextMenu: ContextMenu | undefined = $state(undefined);
-	let selectedTimelineContextMenuElement: HTMLElement | null = null;
-	let wasSelectedTimelineContextMenuOpenOnPointerDown = false;
+	let selectedTimelineContextMenu: ReturnType<typeof ContextMenu> | undefined = $state(undefined);
 	let selectedAssetIds: number[] = $state([]);
 	const compactSelection = $derived(display.compact && selectedAssetIds.length > 0);
 	let selectedAssets = $derived(
@@ -99,7 +97,6 @@
 
 	onDestroy(() => {
 		if (unlisten) unlisten();
-		currentMenu.set(null);
 	});
 
 	async function addAssetButtonClick() {
@@ -185,15 +182,6 @@
 		}
 	}
 
-	/** Mémorise le menu avant que le clic global ne le ferme.
-	 * @returns {void}
-	 */
-	function rememberSelectionMenu(): void {
-		wasSelectedTimelineContextMenuOpenOnPointerDown =
-			selectedTimelineContextMenuElement !== null &&
-			get(currentMenu) === selectedTimelineContextMenuElement;
-	}
-
 	/**
 	 * Ouvre ou ferme les modes d'ajout à la timeline pour la sélection courante.
 	 * @param {MouseEvent} event Événement utilisé pour positionner le menu.
@@ -202,17 +190,7 @@
 	function openSelectedTimelineContextMenu(event: MouseEvent): void {
 		event.preventDefault();
 		event.stopPropagation();
-		const shouldClose =
-			wasSelectedTimelineContextMenuOpenOnPointerDown ||
-			(selectedTimelineContextMenuElement !== null &&
-				get(currentMenu) === selectedTimelineContextMenuElement);
-		wasSelectedTimelineContextMenuOpenOnPointerDown = false;
-		if (shouldClose) {
-			currentMenu.set(null);
-			return;
-		}
 		selectedTimelineContextMenu?.show(event);
-		selectedTimelineContextMenuElement = get(currentMenu) as HTMLElement | null;
 	}
 
 	/**
@@ -282,7 +260,7 @@
 						class="btn-accent flex flex-1 items-center justify-center gap-1 min-w-0 rounded-md px-2 text-sm"
 						type="button"
 						aria-label={$LL.editor.addToTimelineLabel()}
-						onpointerdown={rememberSelectionMenu}
+						aria-haspopup="menu"
 						onclick={openSelectedTimelineContextMenu}
 					>
 						<span class="material-icons text-lg!">add_to_queue</span>
@@ -346,7 +324,7 @@
 					<button
 						class="btn mt-2 flex h-8 w-full items-center justify-center gap-1.5 rounded-md px-2 text-xs font-medium"
 						type="button"
-						onpointerdown={rememberSelectionMenu}
+						aria-haspopup="menu"
 						onclick={openSelectedTimelineContextMenu}
 					>
 						<span class="material-icons text-lg!">add_to_queue</span>
@@ -372,14 +350,14 @@
 	<li class="pointer-events-none px-2 py-1 text-xs font-medium text-thirdly" role="presentation">
 		{get(LL).editor.addToTimelineLabel()}
 	</li>
-	<Item on:click={() => addSelectedAssets(true, true)}>
+	<Item onclick={() => addSelectedAssets(true, true)}>
 		<div class="btn-icon">
 			<span class="material-icons-outlined me-1 text-sm">video_library</span>
 			{get(LL).editor.videoAndAudio()}
 		</div>
 	</Item>
 	{#if hasVideoCompatibleSelection}
-		<Item on:click={() => addSelectedAssets(true, false)}>
+		<Item onclick={() => addSelectedAssets(true, false)}>
 			<div class="btn-icon">
 				<span class="material-icons-outlined me-1 text-sm">videocam</span>
 				{get(LL).editor.videoOnly()}
@@ -387,7 +365,7 @@
 		</Item>
 	{/if}
 	{#if hasAudioCompatibleSelection}
-		<Item on:click={() => addSelectedAssets(false, true)}>
+		<Item onclick={() => addSelectedAssets(false, true)}>
 			<div class="btn-icon">
 				<span class="material-icons-outlined me-1 text-sm">music_note</span>
 				{get(LL).editor.audioOnly()}

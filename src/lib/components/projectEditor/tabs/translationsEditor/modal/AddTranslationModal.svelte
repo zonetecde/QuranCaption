@@ -23,6 +23,7 @@
 	const project = globalState.currentProject!;
 	const isCurrent = projectTask(project);
 	let selectedTranslations: Edition[] = $state([]);
+	let inspectedEdition = $state<string>();
 	let searchQuery: string = $state('');
 	let translationPreviews: Record<string, Record<string, string>> = $state({});
 	let isLoadingPreview = $state(0);
@@ -321,6 +322,72 @@
 	});
 </script>
 
+{#snippet editionCard(edition: Edition)}
+	{@const selected = isTranslationSelected(edition)}
+	{@const author = edition.author || edition.title}
+	{@const provenance = [
+		edition.provider,
+		edition.version && $LL.common.version() + ' ' + edition.version
+	]
+		.filter(Boolean)
+		.join(' · ')}
+	{@const showDetails = inspectedEdition === edition.key}
+	<div
+		class="rounded-lg border border-color bg-secondary transition-colors hover:border-accent-primary {selected
+			? 'border-accent-primary bg-[rgba(88,166,255,0.1)]'
+			: ''}"
+	>
+		<div class="relative px-3 pt-3 pb-2">
+			<button
+				type="button"
+				class="absolute inset-0 w-full cursor-pointer rounded-lg hover:transform-none! hover:bg-[rgba(88,166,255,0.05)]"
+				aria-label={author}
+				aria-pressed={selected}
+				onclick={() => toggleTranslationSelection(edition)}
+			></button>
+			<div class="pointer-events-none relative flex items-start gap-1">
+				<span class="min-w-0 break-words text-sm font-semibold text-primary">{author}</span>
+				<button
+					type="button"
+					class="pointer-events-auto -my-1 grid size-7 shrink-0 cursor-pointer place-items-center rounded text-thirdly hover:bg-accent hover:text-primary"
+					title={provenance}
+					aria-label={$LL.common.details() + ' · ' + author}
+					aria-expanded={showDetails}
+					onclick={() => (inspectedEdition = showDetails ? undefined : edition.key)}
+				>
+					<span class="material-icons text-[15px]!" aria-hidden="true">info_outline</span>
+				</button>
+				<span
+					class="material-icons ms-auto shrink-0 text-[18px]! {selected
+						? 'text-accent-primary'
+						: 'text-thirdly'}"
+					aria-hidden="true">{selected ? 'check_circle' : 'radio_button_unchecked'}</span
+				>
+			</div>
+			<span
+				class="pointer-events-none relative mt-1 block text-end text-[11px] leading-5 text-thirdly"
+			>
+				{library.progress[edition.key] !== undefined
+					? library.progress[edition.key] + '%'
+					: library.installed[edition.key]?.item
+						? $LL.settings.mediaDependencies.state.installed()
+						: $LL.settings.mediaDependencies.install()}
+			</span>
+		</div>
+		{#if showDetails}
+			<div class="space-y-1 border-t border-color px-3 py-2 text-xs text-thirdly">
+				<p>{provenance}</p>
+				{#if edition.title && edition.title !== author}
+					<p class="text-secondary">{edition.title}</p>
+				{/if}
+				{#if edition.source}
+					<p class="break-words">{edition.source}</p>
+				{/if}
+			</div>
+		{/if}
+	</div>
+{/snippet}
+
 <div
 	use:androidBackButton={() => {
 		if (!isImportingTxt) close();
@@ -403,9 +470,6 @@
 								>
 							{/if}
 							<span class="text-primary font-medium">{translation.author}</span>
-							<span class="text-[10px] uppercase tracking-wide text-thirdly">
-								({translation.provider})
-							</span>
 						</button>
 					{/each}
 					{#if recentTranslations.length > 8}
@@ -519,42 +583,7 @@
 								<!-- Translations -->
 								<div class="p-3 space-y-2">
 									{#each translations as translationDetail (translationDetail.key)}
-										{@const isSelected = isTranslationSelected(translationDetail)}
-										<button
-											class="w-full p-3 bg-secondary border border-color rounded-lg hover:border-accent-primary transition-all duration-200 text-start
-											       {isSelected ? 'border-accent-primary bg-[rgba(88,166,255,0.1)]' : ''}"
-											onclick={() => toggleTranslationSelection(translationDetail)}
-										>
-											<div class="flex items-center justify-between">
-												<div class="flex items-center gap-2">
-													<span class="font-medium text-primary text-sm"
-														><span class="block text-start break-words"
-															>{translationDetail.author}
-															<span class="block text-xs font-normal text-secondary"
-																>{translationDetail.title}</span
-															>
-															<span class="block text-xs text-thirdly"
-																>{translationDetail.provider} · v{translationDetail.version} · {library
-																	.progress[translationDetail.key] !== undefined
-																	? library.progress[translationDetail.key] + '%'
-																	: library.installed[translationDetail.key]?.item
-																		? $LL.settings.mediaDependencies.state.installed()
-																		: $LL.settings.mediaDependencies.install()}</span
-															></span
-														></span
-													>
-												</div>
-												{#if isSelected}
-													<span class="material-icons text-accent-primary text-sm"
-														>check_circle</span
-													>
-												{:else}
-													<span class="material-icons text-thirdly text-sm opacity-50"
-														>radio_button_unchecked</span
-													>
-												{/if}
-											</div>
-										</button>
+										{@render editionCard(translationDetail)}
 									{/each}
 								</div>
 							</div>
@@ -835,51 +864,7 @@
 							<div class="p-4">
 								<div class="grid grid-cols-1 md:grid-cols-2 gap-3">
 									{#each translations as translationDetail (translationDetail.key)}
-										{@const isSelected = isTranslationSelected(translationDetail)}
-										<button
-											class="group relative p-4 bg-secondary border border-color rounded-lg hover:border-accent-primary hover:bg-[rgba(88,166,255,0.05)] transition-all duration-200 text-start cursor-pointer
-											       {isSelected ? 'border-accent-primary bg-[rgba(88,166,255,0.1)]' : ''}"
-											onclick={() => toggleTranslationSelection(translationDetail)}
-										>
-											<!-- Selection indicator -->
-											<div
-												class="absolute top-2 end-2 w-5 h-5 rounded-full border-2 border-accent-primary flex items-center justify-center transition-all duration-200
-												       {isSelected
-													? 'bg-accent-primary'
-													: 'group-hover:bg-accent-primary group-hover:bg-opacity-20'}"
-											>
-												{#if isSelected}
-													<span class="material-icons text-black text-xs">check</span>
-												{/if}
-											</div>
-
-											<!-- Content -->
-											<div class="pe-8 cursor-pointer">
-												<h4
-													class="font-semibold text-primary group-hover:text-accent-primary transition-colors duration-200 flex items-center"
-												>
-													<span class="block text-start break-words"
-														>{translationDetail.author}
-														<span class="block text-xs font-normal text-secondary"
-															>{translationDetail.title}</span
-														>
-														<span class="block text-xs text-thirdly"
-															>{translationDetail.provider} · v{translationDetail.version} · {library
-																.progress[translationDetail.key] !== undefined
-																? library.progress[translationDetail.key] + '%'
-																: library.installed[translationDetail.key]?.item
-																	? $LL.settings.mediaDependencies.state.installed()
-																	: $LL.settings.mediaDependencies.install()}</span
-														></span
-													>
-												</h4>
-											</div>
-
-											<!-- Hover effect -->
-											<div
-												class="absolute inset-0 rounded-lg bg-gradient-to-r from-transparent to-accent-primary opacity-0 group-hover:opacity-5 transition-opacity duration-200 cursor-pointer"
-											></div>
-										</button>
+										{@render editionCard(translationDetail)}
 									{/each}
 								</div>
 							</div>
@@ -1013,21 +998,6 @@
 
 	img[alt]:hover {
 		transform: scale(1.1);
-	}
-
-	/* Selection indicator animation */
-	.group:hover .absolute.top-2.end-2 {
-		animation: pulse 2s infinite;
-	}
-
-	@keyframes pulse {
-		0%,
-		100% {
-			opacity: 1;
-		}
-		50% {
-			opacity: 0.7;
-		}
 	}
 
 	/* Enhanced focus states */

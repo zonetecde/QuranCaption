@@ -46,7 +46,6 @@
 		"prettier-plugin-tailwindcss": "^0.6.11",
 		"svelte": "^5.0.0",
 		"svelte-check": "^4.0.0",
-		"svelte-contextmenu": "^1.0.2",
 		"tailwindcss": "^4.0.0",
 		"typesafe-i18n": "^5.27.1",
 		"typescript": "^5.0.0",

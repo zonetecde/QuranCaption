@@ -7,6 +7,7 @@
 	} from '$lib/types/settings-shortcuts';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { onMount } from 'svelte';
+	import { formatKey } from '$lib/i18n/shortcutKey';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 
@@ -90,25 +91,6 @@
 	function normalizeKey(k: string): string {
 		if (k === ' ') return ' ';
 		return k.toLowerCase();
-	}
-	function formatKey(k: string | undefined): string {
-		if (!k) return get(LL).common.none();
-		if (k === 'control') return get(LL).settings.ctrl();
-		if (k === 'control+shift') return get(LL).settings.ctrlShift();
-		if (k === 'scroll') return get(LL).settings.scroll();
-		if (k === ' ') return get(LL).settings.space();
-		const specials: Record<string, string> = {
-			arrowleft: 'ArrowLeft',
-			arrowright: 'ArrowRight',
-			arrowup: 'ArrowUp',
-			arrowdown: 'ArrowDown',
-			pageup: 'PageUp',
-			pagedown: 'PageDown',
-			escape: get(LL).settings.esc(),
-			enter: get(LL).settings.enter(),
-			backspace: get(LL).settings.backspace()
-		};
-		return specials[k] ?? (k.length === 1 ? k.toUpperCase() : k[0].toUpperCase() + k.slice(1));
 	}
 
 	/**

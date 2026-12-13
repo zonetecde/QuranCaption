@@ -5,8 +5,8 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 	import { getStatusLabel } from '$lib/i18n/statusMapper';
-	import ContextMenu, { Item } from 'svelte-contextmenu';
-	import { currentMenu } from 'svelte-contextmenu/stores';
+	import ContextMenu from '$lib/components/ContextMenu.svelte';
+	import Item from '$lib/components/MenuItem.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import EditableText from '../misc/EditableText.svelte';
 	import ModalManager from '../modals/ModalManager';
@@ -21,7 +21,7 @@
 	import { Project, Utilities } from '$lib/classes';
 	import { AnalyticsService } from '$lib/services/AnalyticsService';
 
-	let contextMenu: ContextMenu | undefined = $state(undefined); // Initialize context menu state
+	let contextMenu: ReturnType<typeof ContextMenu> | undefined = $state(undefined);
 
 	let {
 		projectDetail = $bindable(),
@@ -60,8 +60,6 @@
 			)
 		) {
 			await ProjectService.delete(projectDetail.id); // Supprime le projet
-		} else {
-			currentMenu.set(null);
 		}
 	}
 
@@ -104,7 +102,6 @@
 		if (typeof window !== 'undefined') {
 			window.removeEventListener('click', handleWindowClick);
 		}
-		currentMenu.set(null);
 	});
 
 	async function openProjectButtonClick() {
@@ -408,7 +405,9 @@
 			</button>
 			<button
 				class="btn btn-secondary btn-sm p-1.5 flex items-center"
-				onclick={contextMenu!.createHandler()}
+				aria-label={$LL.common.actions()}
+				aria-haspopup="menu"
+				onclick={(event) => contextMenu?.show(event)}
 			>
 				<span class="material-icons-outlined text-sm">more_horiz</span>
 			</button>
@@ -417,25 +416,25 @@
 </div>
 
 <ContextMenu bind:this={contextMenu}>
-	<Item on:click={exportProjectButtonClick}
+	<Item onclick={exportProjectButtonClick}
 		><div class="btn-icon">
 			<span class="material-icons-outlined text-sm me-1">file_download</span
 			>{$LL.home.exportProject()}
 		</div></Item
 	>
-	<Item on:click={exportProjectPackageButtonClick}
+	<Item onclick={exportProjectPackageButtonClick}
 		><div class="btn-icon">
 			<span class="material-icons-outlined text-sm me-1">archive</span
 			>{$LL.home.exportProjectWithAsset()}
 		</div></Item
 	>
-	<Item on:click={duplicateProjectButtonClick}
+	<Item onclick={duplicateProjectButtonClick}
 		><div class="btn-icon">
 			<span class="material-icons-outlined text-sm me-1">content_copy</span
 			>{$LL.home.duplicateProject()}
 		</div></Item
 	>
-	<Item on:click={deleteProjectButtonClick}
+	<Item onclick={deleteProjectButtonClick}
 		><div class="btn-icon danger-color">
 			<span class="material-icons-outlined text-sm me-1">delete</span>{$LL.home.deleteProject()}
 		</div></Item

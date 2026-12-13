@@ -59,10 +59,10 @@ test('uses the catalogue RTL direction when adding a translation and restores it
 		'Tafsir Al-Saadi',
 		'Arabic',
 		'rtl',
+		'https://quranenc.com/en/browse/arabic_saadi',
 		'',
-		'',
-		'',
-		''
+		'Arabic Tafsir - Al-Saadi',
+		'1'
 	);
 	edition.provider = 'Quran Caption';
 	edition.version = '1';
@@ -74,7 +74,23 @@ test('uses the catalogue RTL direction when adding a translation and restores it
 	const close = vi.fn();
 	const modal = render(AddTranslationModal, { close });
 
-	await modal.getByRole('button', { name: /Tafsir Al-Saadi/ }).click();
+	const card = modal.getByRole('button', { name: /^Tafsir Al-Saadi/ });
+	const details = modal.getByRole('button', { name: /^Details · Tafsir Al-Saadi/ });
+	expect(modal.container.textContent).not.toContain(edition.title);
+	await expect.element(modal.getByText('Installed', { exact: true })).toBeVisible();
+	const authorBounds = modal
+		.getByText(edition.author, { exact: true })
+		.element()
+		.getBoundingClientRect();
+	const detailsBounds = details.element().getBoundingClientRect();
+	expect(detailsBounds.left).toBeGreaterThanOrEqual(authorBounds.right);
+	expect(detailsBounds.top).toBeLessThan(authorBounds.bottom);
+	await expect.element(details).toHaveAttribute('title', 'Quran Caption · Version 1');
+	await details.click();
+	await expect.element(modal.getByText(edition.source, { exact: true })).toBeVisible();
+	await expect.element(card).toHaveAttribute('aria-pressed', 'false');
+	await details.click();
+	await card.click();
 	await expect.element(modal.getByText(/ولهذا قال/)).toBeVisible();
 	await modal.getByRole('button', { name: /Add Translation/i }).click();
 	await expect.poll(() => close.mock.calls.length).toBe(1);

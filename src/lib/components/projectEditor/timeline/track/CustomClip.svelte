@@ -9,9 +9,9 @@
 	import { timeToPixels, pixelsToTime } from '$lib/editor/timelineGeometry';
 	import type { Track } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
-	import ContextMenu, { Item } from 'svelte-contextmenu';
-	import { currentMenu } from 'svelte-contextmenu/stores';
-	import { flushSync, onDestroy } from 'svelte';
+	import ContextMenu from '$lib/components/ContextMenu.svelte';
+	import Item from '$lib/components/MenuItem.svelte';
+	import { flushSync } from 'svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import {
 		getSnappedTimelineCustomClipTime,
@@ -21,6 +21,7 @@
 	} from './timelineCustomClip';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 	import {
+		selectedClipIds,
 		canPasteTimelineAsset,
 		editTimelineAsset,
 		isTimelineClipSelected,
@@ -36,10 +37,6 @@
 		track: Track;
 	} = $props();
 
-	onDestroy(() => {
-		currentMenu.set(null);
-	});
-
 	let positionLeft = $derived(() => {
 		// Si le custom text est visible sur toute la vidéo, on force le début à 0.
 		return clip.getAlwaysShow()
@@ -47,7 +44,7 @@
 			: timeToPixels(clip.startTime, globalState.getTimelineState.zoom);
 	});
 
-	let contextMenu: ContextMenu | null = $state(null);
+	let contextMenu: ReturnType<typeof ContextMenu> | null = $state(null);
 	let menuRequested = $state(false);
 	let contextTime = 0;
 	const sourceId = $derived(
@@ -215,19 +212,19 @@
 	<ContextMenu bind:this={contextMenu}>
 		{#if sourceId !== null}<ClipCommands {track} id={sourceId} />{/if}
 		{#if clip.type === 'Custom Text'}
-			<Item on:click={editText}>
+			<Item onclick={editText}>
 				<div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">edit</span>{$LL.common.edit()}
 				</div>
 			</Item>
 		{/if}
 		{#if sourceId !== null}
-			<Item on:click={() => editTimelineAsset('copy', track, sourceId!)}>
+			<Item shortcut="Ctrl+C" onclick={() => editTimelineAsset('copy', track, sourceId!)}>
 				<div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">content_copy</span>{$LL.common.copy()}
 				</div>
 			</Item>
-			<Item on:click={() => editTimelineAsset('cut', track, sourceId!)}>
+			<Item shortcut="Ctrl+X" onclick={() => editTimelineAsset('cut', track, sourceId!)}>
 				<div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">content_cut</span>{Reflect.get(
 						$LL.common,
@@ -237,7 +234,7 @@
 			</Item>
 		{/if}
 		{#if canPasteTimelineAsset(track.type)}
-			<Item on:click={() => pasteTimelineAsset(contextTime, track)}>
+			<Item shortcut="Ctrl+V" onclick={() => pasteTimelineAsset(contextTime, track)}>
 				<div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">content_paste</span>{Reflect.get(
 						$LL.common,
@@ -246,8 +243,8 @@
 				</div>
 			</Item>
 		{/if}
-		{#if !(clip instanceof GlobalTimedOverlayTimelineClip) || clip.canRemove}
-			<Item on:click={removeClip}
+		{#if (sourceId === null || (!track.freeSubtitle && selectedClipIds().length <= 1)) && (!(clip instanceof GlobalTimedOverlayTimelineClip) || clip.canRemove)}
+			<Item shortcut={sourceId === null ? undefined : ['delete', 'backspace']} onclick={removeClip}
 				><div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">remove</span>{clip.type ===
 					'Custom Image'
@@ -258,7 +255,7 @@
 				</div></Item
 			>
 		{/if}
-		{#if !track.freeSubtitle}<Item on:click={toggleAlwaysShow}
+		{#if !track.freeSubtitle}<Item onclick={toggleAlwaysShow}
 				><div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">
 						{clip.getAlwaysShow() ? 'visibility' : 'visibility_off'}

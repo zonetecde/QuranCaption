@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import ContextMenu, { Item } from 'svelte-contextmenu';
+	import ContextMenu from '$lib/components/ContextMenu.svelte';
+	import Item from '$lib/components/MenuItem.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { TrackType, ProjectEditorTabs, Duration } from '$lib/classes';
 	import { AssetTrack, CustomTextTrack } from '$lib/classes/Track.svelte';
@@ -29,8 +30,8 @@
 	const current = $derived(timeline.markers.find((m) => m.time === view.cursorPosition));
 	const selection = $derived(selectedClipIds().length > 0);
 	const link = $derived(linkAction());
-	let menu: ContextMenu | undefined = $state();
-	let markers: ContextMenu | undefined = $state();
+	let menu: ReturnType<typeof ContextMenu> | undefined = $state();
+	let markers: ReturnType<typeof ContextMenu> | undefined = $state();
 	let nav: HTMLElement;
 
 	/** @param {TrackType} type Groupe de destination. @returns {void} */
@@ -125,7 +126,7 @@
 			globalState.shared.quickTimelineEditor.active ||
 			document.querySelector('.modal-wrapper,[role="dialog"]') ||
 			(event.target instanceof Element &&
-				event.target.closest('input,textarea,select,[contenteditable=true]'))
+				event.target.closest('input,textarea,select,[contenteditable=true],[role=menu]'))
 		)
 			return;
 		const key = event.key.toLowerCase();
@@ -163,7 +164,7 @@
 </script>
 
 <nav class="timeline-toolbar" bind:this={nav} aria-label={$labels.tracks()}>
-	<button title={$labels.tracks()} onclick={(e) => menu?.show(e)}
+	<button aria-haspopup="menu" title={$labels.tracks()} onclick={(e) => menu?.show(e)}
 		><span class="material-icons-outlined">add</span>{$labels.tracks()}</button
 	>
 	<button
@@ -196,6 +197,7 @@
 		<button
 			class="material-icons-outlined"
 			title={$labels.marker()}
+			aria-haspopup="menu"
 			onclick={(e) => markers?.show(e)}>bookmarks</button
 		>
 	{/if}
@@ -225,22 +227,29 @@
 	{/if}
 </nav>
 <ContextMenu bind:this={menu}>
-	<Item on:click={() => add(TrackType.Video)}
-		><div class="btn-icon">{$labels.videoTrack()}</div></Item
+	<Item onclick={() => add(TrackType.Video)}
+		><div class="btn-icon">
+			<span class="material-icons-outlined" aria-hidden="true">videocam</span>{$labels.videoTrack()}
+		</div></Item
 	>
-	<Item on:click={() => add(TrackType.Audio)}
-		><div class="btn-icon">{$labels.audioTrack()}</div></Item
+	<Item onclick={() => add(TrackType.Audio)}
+		><div class="btn-icon">
+			<span class="material-icons-outlined" aria-hidden="true">audiotrack</span
+			>{$labels.audioTrack()}
+		</div></Item
 	>
-	<Item on:click={() => add(TrackType.CustomClip)}
-		><div class="btn-icon">{$labels.freeTrack()}</div></Item
+	<Item onclick={() => add(TrackType.CustomClip)}
+		><div class="btn-icon">
+			<span class="material-icons-outlined" aria-hidden="true">title</span>{$labels.freeTrack()}
+		</div></Item
 	>
 </ContextMenu>
 <ContextMenu bind:this={markers}>
-	{#if current}<Item on:click={() => mark(true)}
+	{#if current}<Item onclick={() => mark(true)}
 			><div class="btn-icon">{$LL.common.delete()} · {current.name}</div></Item
 		>{/if}
 	{#each timeline.markers as marker (marker.time)}
-		<Item on:click={() => seek(marker.time)}
+		<Item onclick={() => seek(marker.time)}
 			><div class="btn-icon">
 				{new Duration(marker.time).getFormattedTime(false, true)} · {marker.name}
 			</div></Item

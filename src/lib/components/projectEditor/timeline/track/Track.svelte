@@ -21,7 +21,8 @@
 		getTimelineCustomClips,
 		GlobalTimedOverlayTimelineClip
 	} from './timelineCustomClip';
-	import ContextMenu, { Item } from 'svelte-contextmenu';
+	import ContextMenu from '$lib/components/ContextMenu.svelte';
+	import Item from '$lib/components/MenuItem.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { getTimelineClipLayout } from '../../../../core/timelineClipLayout';
 	import { canPasteTimelineAsset, pasteTimelineAsset } from '../timelineAssetClipboard.svelte';
@@ -100,8 +101,8 @@
 		subtitlesToMerge: TimedSubtitle[];
 	};
 
-	let quickMergeContextMenu: ContextMenu | undefined = $state(undefined);
-	let pasteMenu: ContextMenu | undefined = $state(undefined);
+	let quickMergeContextMenu: ReturnType<typeof ContextMenu> | undefined = $state(undefined);
+	let pasteMenu: ReturnType<typeof ContextMenu> | undefined = $state(undefined);
 	let pasteTime = 0;
 	let quickMergeContextTarget: QuickMergeButtonCandidate | null = $state(null);
 
@@ -385,17 +386,19 @@
 </div>
 
 <ContextMenu bind:this={quickMergeContextMenu}>
-	<Item on:click={() => applyQuickMergeWithMode('arabic')}
+	<Item onclick={() => applyQuickMergeWithMode('arabic')}
 		><div class="btn-icon">{$LL.editor.mergeArabic()}</div></Item
 	>
-	<Item on:click={() => applyQuickMergeWithMode('translation')}
+	<Item onclick={() => applyQuickMergeWithMode('translation')}
 		><div class="btn-icon">{$LL.editor.mergeTranslation()}</div></Item
 	>
-	<Item on:click={() => applyQuickMergeWithMode('both')}
+	<Item
+		shortcut={globalState.settings?.shortcuts.TIMELINE.QUICK_MERGE_AT_CURSOR?.keys}
+		onclick={() => applyQuickMergeWithMode('both')}
 		><div class="btn-icon">{$LL.editor.mergeBoth()}</div></Item
 	>
 	{#if track instanceof SpeechTrack}
-		<Item on:click={applyPermanentQuickMerge}
+		<Item onclick={applyPermanentQuickMerge}
 			><div class="btn-icon">{$LL.editor.mergePermanently()}</div></Item
 		>
 	{/if}
@@ -403,14 +406,15 @@
 
 <ContextMenu bind:this={pasteMenu}>
 	{#if track.freeSubtitle}<Item
-			on:click={() => void addFreeText(globalState.currentProject!, track, pasteTime)}
+			onclick={() => void addFreeText(globalState.currentProject!, track, pasteTime)}
 			><div class="btn-icon">{$LL.editor.customText()}</div></Item
 		>{/if}
-	<Item on:click={() => void closeTimelineGap(globalState.currentProject!, track, pasteTime)}
+	<Item onclick={() => void closeTimelineGap(globalState.currentProject!, track, pasteTime)}
 		><div class="btn-icon">{$labels.closeGap()}</div></Item
 	>
 	{#if canPasteTimelineAsset(track.type)}<Item
-			on:click={() => pasteTimelineAsset(pasteTime, track)}
+			shortcut="Ctrl+V"
+			onclick={() => pasteTimelineAsset(pasteTime, track)}
 		>
 			<div class="btn-icon">
 				<span class="material-icons-outlined text-sm mr-1">content_paste</span>{Reflect.get(

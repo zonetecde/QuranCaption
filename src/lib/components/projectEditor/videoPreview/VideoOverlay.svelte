@@ -36,7 +36,7 @@
 	import { globalState } from '$lib/runes/main.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { onDestroy, tick, untrack } from 'svelte';
-	import ContextMenu from 'svelte-contextmenu';
+	import ContextMenu from '$lib/components/ContextMenu.svelte';
 	import OverlayLayerActions from './OverlayLayerActions.svelte';
 
 	import ReciterName from '../tabs/styleEditor/ReciterName.svelte';
@@ -69,7 +69,7 @@
 	import { applyReactiveFontSize } from './helpers/reactiveFontSize';
 	import { resolveSubtitleCollisions } from './helpers/antiCollision';
 
-	let layerMenu: ContextMenu | undefined = $state();
+	let layerMenu: ReturnType<typeof ContextMenu> | undefined = $state();
 	let selectedLayerId = $state('');
 
 	/**
@@ -189,13 +189,11 @@
 	let currentSubtitleTranslations = $derived(() => {
 		const subtitle = currentSubtitle();
 		if (!subtitle) return {} as Record<string, Translation>;
-		if (
-			!(
-				subtitle instanceof SpeechClip ||
-				subtitle instanceof SubtitleClip ||
-				subtitle instanceof PredefinedSubtitleClip
-			)
-		)
+		if (!(
+			subtitle instanceof SpeechClip ||
+			subtitle instanceof SubtitleClip ||
+			subtitle instanceof PredefinedSubtitleClip
+		))
 			return {} as Record<string, Translation>;
 		return subtitle.translations;
 	});
@@ -275,8 +273,7 @@
 		const isStyleTab =
 			globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.Style;
 		const dimensions = globalState.getStyle('global', 'video-dimension')?.value as
-			| { width?: number; height?: number }
-			| undefined;
+			{ width?: number; height?: number } | undefined;
 		const isPortrait = Number(dimensions?.width) < Number(dimensions?.height);
 
 		return isStyleTab && isPortrait && globalState.getVideoPreviewState.showTikTokOverlay;

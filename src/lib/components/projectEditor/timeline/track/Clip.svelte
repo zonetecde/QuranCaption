@@ -4,7 +4,6 @@
 	import { inputHistory } from '../../inputHistory';
 	import ClipCommands from '../ClipCommands.svelte';
 	import { closeTimelineGap } from '$lib/editor/timelineEdits';
-	import { splitSelection } from '../timelineAssetClipboard.svelte';
 	import { timelineTools } from '../timelineDrag';
 	const tools = timelineTools();
 	import { timeToPixels, pixelsToTime } from '$lib/editor/timelineGeometry';
@@ -18,17 +17,19 @@
 	} from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { convertFileSrc } from '@tauri-apps/api/core';
-	import { flushSync, onDestroy, onMount, untrack } from 'svelte';
+	import { flushSync, onMount, untrack } from 'svelte';
 	import WaveSurfer from 'wavesurfer.js';
-	import ContextMenu, { Item, Divider } from 'svelte-contextmenu';
+	import ContextMenu from '$lib/components/ContextMenu.svelte';
+	import Item from '$lib/components/MenuItem.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
-	import { currentMenu } from 'svelte-contextmenu/stores';
 	import { WaveformService } from '$lib/services/WaveformService.svelte.js';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 	import { handleNormalizeAudio } from '$lib/components/projectEditor/timeline/timelineActions';
 	import {
+		selectedClipIds,
+		splitSelection,
 		canPasteTimelineAsset,
 		editTimelineAsset,
 		isTimelineClipSelected,
@@ -57,11 +58,7 @@
 		thumbnailRangeEndMs: number;
 	} = $props();
 
-	onDestroy(() => {
-		currentMenu.set(null);
-	});
-
-	let contextMenu: ContextMenu | undefined = $state(undefined); // Initialize context menu state
+	let contextMenu: ReturnType<typeof ContextMenu> | undefined = $state(undefined);
 	let menuRequested = $state(false);
 	let contextTime = 0;
 	let canMoveLeft = $state(false);
@@ -302,7 +299,6 @@
 	 * @returns {void}
 	 */
 	function openAudioEffectFromContextMenu(effect: AudioEffectId): void {
-		currentMenu.set(null);
 		void ModalManager.audioEffectsModal(clip.id, effect);
 	}
 
@@ -504,7 +500,7 @@
 	<ContextMenu bind:this={contextMenu}>
 		<ClipCommands {track} id={clip.id} />
 		{#if track.type === TrackType.Video && clip instanceof AssetClip && asset.type === AssetType.Image}
-			<Item autoclose={false} on:click={toggleImageZoom}>
+			<Item autoclose={false} onclick={toggleImageZoom}>
 				<div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">
 						{clip.animateImageZoom ? 'check_box' : 'check_box_outline_blank'}
@@ -513,7 +509,7 @@
 				</div>
 			</Item>
 			{#if clip.animateImageZoom}
-				<li data-autoclose="false" class="px-2 py-1.5 text-sm text-[var(--text-primary)]">
+				<li role="presentation" class="px-2 py-1.5 text-sm text-[var(--text-primary)]">
 					<div class="mb-1 flex items-center justify-between gap-4">
 						<label for={`image-zoom-end-${clip.id}`}>
 							{(Reflect.get(get(LL).editor, 'imageZoomEnd') as () => string)()}
@@ -533,10 +529,10 @@
 					/>
 				</li>
 			{/if}
-			<Divider />
+			<hr />
 		{/if}
 		{#if track.type === TrackType.Audio && clip instanceof AssetClip}
-			<li data-autoclose="false" class="px-2 py-1.5 text-sm text-[var(--text-primary)]">
+			<li role="presentation" class="px-2 py-1.5 text-sm text-[var(--text-primary)]">
 				<div class="mb-1 flex items-center justify-between gap-4">
 					<span>{get(LL).editor.volumeLabel()}</span>
 					<span>{clip.volumePercent}%</span>
@@ -553,10 +549,9 @@
 					oninput={setClipAudioVolume}
 				/>
 			</li>
-			<Divider />
+			<hr />
 			<Item
-				on:click={() => {
-					currentMenu.set(null);
+				onclick={() => {
 					void handleNormalizeAudio(track.id);
 				}}
 			>
@@ -565,36 +560,35 @@
 					{Reflect.get($LL.tools, 'normalizeAudio')()}
 				</div>
 			</Item>
-			<Item on:click={() => openAudioEffectFromContextMenu('denoise')}>
+			<Item onclick={() => openAudioEffectFromContextMenu('denoise')}>
 				<div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">hearing</span>
 					{get(LL).tools.denoise()}
 				</div>
 			</Item>
-			<Item on:click={() => openAudioEffectFromContextMenu('clarity')}>
+			<Item onclick={() => openAudioEffectFromContextMenu('clarity')}>
 				<div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">record_voice_over</span>
 					{get(LL).tools.clarity()}
 				</div>
 			</Item>
-			<Item on:click={() => openAudioEffectFromContextMenu('echo')}>
+			<Item onclick={() => openAudioEffectFromContextMenu('echo')}>
 				<div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">graphic_eq</span>
 					{get(LL).tools.echo()}
 				</div>
 			</Item>
-			<Item on:click={() => openAudioEffectFromContextMenu('reverb')}>
+			<Item onclick={() => openAudioEffectFromContextMenu('reverb')}>
 				<div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">surround_sound</span>
 					{get(LL).tools.reverb()}
 				</div>
 			</Item>
-			<Divider />
+			<hr />
 		{/if}
 		{#if clip instanceof AssetClip && (asset.type === AssetType.Audio || asset.type === AssetType.Video)}
 			<Item
-				on:click={() => {
-					currentMenu.set(null);
+				onclick={() => {
 					void ModalManager.mediaSpeedModal(clip.id);
 				}}
 			>
@@ -603,10 +597,10 @@
 					{(Reflect.get(get(LL).tools, 'mediaSpeed') as () => string)()}
 				</div>
 			</Item>
-			<Divider />
+			<hr />
 		{/if}
 		{#if track.type === TrackType.Video && clip instanceof AssetClip && asset.type === AssetType.Video}
-			<Item on:click={loopUntilTheEndClicked}>
+			<Item onclick={loopUntilTheEndClicked}>
 				<div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">
 						{(clip as AssetClip).loopUntilAudioEnd ? 'check_box' : 'check_box_outline_blank'}
@@ -614,10 +608,15 @@
 					{get(LL).editor.loopUntilTheEnd()}
 				</div>
 			</Item>
-			<Divider />
+			<hr />
 		{/if}
-		{#if canTrim}
-			<Item on:click={() => void splitSelection()}
+		{#if canTrim && selectedClipIds().length <= 1}
+			<Item
+				shortcut={globalState.currentProject?.projectEditorState.currentTab ===
+				ProjectEditorTabs.VideoEditor
+					? 'Ctrl+K'
+					: undefined}
+				onclick={() => void splitSelection()}
 				><div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">call_split</span>{get(
 						LL
@@ -628,9 +627,7 @@
 		{#if clip.type === 'Asset'}
 			<Item
 				disabled={!canMoveLeft}
-				class="disabled:cursor-not-allowed disabled:opacity-50"
-				on:click={() =>
-					closeTimelineGap(globalState.currentProject!, track, clip.startTime - 0.001)}
+				onclick={() => closeTimelineGap(globalState.currentProject!, track, clip.startTime - 0.001)}
 			>
 				<div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1" aria-hidden="true">
@@ -639,12 +636,12 @@
 					{Reflect.get(get(LL).editor, 'moveClipLeft')()}
 				</div>
 			</Item>
-			<Item on:click={() => editTimelineAsset('copy', track, clip.id)}>
+			<Item shortcut="Ctrl+C" onclick={() => editTimelineAsset('copy', track, clip.id)}>
 				<div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">content_copy</span>{$LL.common.copy()}
 				</div>
 			</Item>
-			<Item on:click={() => editTimelineAsset('cut', track, clip.id)}>
+			<Item shortcut="Ctrl+X" onclick={() => editTimelineAsset('cut', track, clip.id)}>
 				<div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">content_cut</span>{Reflect.get(
 						$LL.common,
@@ -653,7 +650,7 @@
 				</div>
 			</Item>
 			{#if canPasteTimelineAsset(track.type)}
-				<Item on:click={() => pasteTimelineAsset(contextTime, track)}>
+				<Item shortcut="Ctrl+V" onclick={() => pasteTimelineAsset(contextTime, track)}>
 					<div class="btn-icon">
 						<span class="material-icons-outlined text-sm mr-1">content_paste</span>{Reflect.get(
 							$LL.common,
@@ -663,13 +660,17 @@
 				</Item>
 			{/if}
 		{/if}
-		<Item on:click={() => editTimelineAsset('delete', track, clip.id)}
-			><div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">remove</span>{get(
-					LL
-				).editor.removeClip()}
-			</div></Item
-		>
+		{#if selectedClipIds().length <= 1}
+			<Item
+				shortcut={['delete', 'backspace']}
+				onclick={() => editTimelineAsset('delete', track, clip.id)}
+				><div class="btn-icon">
+					<span class="material-icons-outlined text-sm mr-1">remove</span>{get(
+						LL
+					).editor.removeClip()}
+				</div></Item
+			>
+		{/if}
 	</ContextMenu>
 {/if}
 

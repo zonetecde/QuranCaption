@@ -26,8 +26,8 @@
 	} from '$lib/services/WbwHelper';
 	import ShortcutService from '$lib/services/ShortcutService';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-	import ContextMenu, { Item } from 'svelte-contextmenu';
-	import { currentMenu } from 'svelte-contextmenu/stores';
+	import ContextMenu from '$lib/components/ContextMenu.svelte';
+	import Item from '$lib/components/MenuItem.svelte';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
@@ -58,7 +58,7 @@
 	let didWordDrag = $state(false);
 	let dragStartWordIndex = $state(-1);
 	let suppressNextWordClick = $state(false);
-	let wordContextMenu: ContextMenu | undefined = $state(undefined);
+	let wordContextMenu: ReturnType<typeof ContextMenu> | undefined = $state(undefined);
 	let contextMenuWordIndex: number | null = $state(null);
 	let editShortcutLongPressTimer: ReturnType<typeof setTimeout> | null = $state(null);
 	let didTriggerManualWbwEdit = $state(false);
@@ -243,7 +243,6 @@
 
 	onDestroy(() => {
 		document.removeEventListener('mouseup', handleGlobalWordMouseUp);
-		currentMenu.set(null);
 		if (editShortcutLongPressTimer) {
 			clearTimeout(editShortcutLongPressTimer);
 			editShortcutLongPressTimer = null;
@@ -279,9 +278,7 @@
 				clip = clipUnderCursor as SubtitleClip | PredefinedSubtitleClip;
 			} else {
 				clip = (subtitleTrack.clips.findLast((item) => item.endTime <= cursorPosition) ?? null) as
-					| SubtitleClip
-					| PredefinedSubtitleClip
-					| null;
+					SubtitleClip | PredefinedSubtitleClip | null;
 			}
 
 			if (!clip) return;
@@ -578,7 +575,7 @@
 		const editSubtitle = subtitlesEditorState().editSubtitle;
 		const segmentationContext = globalState.currentProject!.content.segmentationContext;
 		contextMenuWordIndex = null;
-		currentMenu.set(null);
+		wordContextMenu?.close();
 		await tick();
 
 		if (!(editSubtitle instanceof SubtitleClip)) return;
@@ -745,7 +742,7 @@
 
 <ContextMenu bind:this={wordContextMenu}>
 	{#if contextMenuWordIndex !== null}
-		<Item on:click={() => splitAtWord(contextMenuWordIndex)}
+		<Item onclick={() => splitAtWord(contextMenuWordIndex)}
 			><div class="btn-icon">
 				<span class="material-icons-outlined text-sm me-1">call_split</span
 				>{$LL.editor.splitAutomaticallyAtWord()}

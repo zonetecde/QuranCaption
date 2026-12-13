@@ -1,4 +1,6 @@
 import VideoEditor from '$lib/components/projectEditor/tabs/videoEditor/VideoEditor.svelte';
+import ColorControl from '$lib/components/projectEditor/tabs/styleEditor/controls/ColorControl.svelte';
+import { PredefinedSubtitleClip } from '$lib/classes/Clip.svelte';
 import { CustomTextTrack } from '$lib/classes/Track.svelte';
 import '../../../../../../src/app.css';
 import { page } from '@vitest/browser/context';
@@ -37,10 +39,18 @@ vi.mock(
 );
 
 const captionLayers = vi.hoisted(() => [] as string[]);
-vi.mock('$lib/render/nativeCaptions', () => ({
-	nativeCaptions: () =>
-		captionLayers.length ? [{ rows: captionLayers.map((id) => ({ id })) }] : []
-}));
+const useRealCaptions = vi.hoisted(() => ({ enabled: false }));
+vi.mock('$lib/render/nativeCaptions', async (importOriginal) => {
+	const { nativeCaptions } = await importOriginal<typeof import('$lib/render/nativeCaptions')>();
+	return {
+		nativeCaptions: (...args: Parameters<typeof nativeCaptions>) =>
+			useRealCaptions.enabled
+				? nativeCaptions(...args)
+				: captionLayers.length
+					? [{ rows: captionLayers.map((id) => ({ id })) }]
+					: []
+	};
+});
 vi.mock('@tauri-apps/api/core', () => ({
 	invoke: vi.fn(),
 	convertFileSrc: (path: string) => path
@@ -54,6 +64,15 @@ vi.mock('$lib/components/projectEditor/videoPreview/VideoOverlay.svelte', async 
 }));
 
 const originalSettings = globalState.settings;
+const originalShowVideoPreview = globalState.uiState.showVideoPreview;
+
+/** @returns {{action: string}[]} Commandes transmises au moteur depuis le montage. */
+function previewRequests() {
+	return vi
+		.mocked(invoke)
+		.mock.calls.filter(([command]) => command === 'native_preview')
+		.map(([, args]) => (args as { request: { action: string } }).request);
+}
 
 /** Prépare un projet avec un MKV sur la piste audio, sans charger de fichier. @returns {Project} Projet testé. */
 function createProject(): Project {
@@ -97,6 +116,8 @@ beforeEach(() => {
 
 afterEach(() => {
 	cleanup();
+	useRealCaptions.enabled = false;
+	globalState.uiState.showVideoPreview = originalShowVideoPreview;
 	vi.restoreAllMocks();
 	globalState.currentProject = null;
 	globalState.settings = originalSettings;
@@ -157,6 +178,157 @@ test('passes clip gain above 100% on load and on changes', async () => {
 				}
 			]);
 	}
+});
+
+test('coalesces rapid framing, chroma key and text picker updates without reloading playback', async () => {
+	useRealCaptions.enabled = true;
+	const project = createProject();
+	const { timeline, videoStyle } = project.content;
+	const clip = new AssetClip(0, 2000, 1);
+	timeline.getFirstTrack(TrackType.Video).clips = [clip];
+	timeline.getSubtitleTrack().clips = [new PredefinedSubtitleClip(0, 2000, 'Other', 'نص')];
+	const framing = videoStyle.getStylesOfTarget('global');
+	framing.categories[0].styles.push(new Style({ id: 'media-position-x', value: 0 }));
+	const textColor = new Style({ id: 'text-color', value: '#ffffff' });
+	videoStyle.styles.push(
+		new StylesData('arabic', [new Category({ id: 'text', styles: [textColor] })])
+	);
+	globalState.uiState.showVideoPreview = true;
+	const previewStatus = { duration: 2, time: 0, playing: false, error: '' };
+	render(VideoPreviewWorkspace, { showControls: false });
+	const picker = render(ColorControl, {
+		value: textColor.value,
+		onChange: (value) => {
+			textColor.value = value;
+		}
+	}).container.querySelector<HTMLInputElement>('input[type="color"]')!;
+
+	await expect
+		.poll(() => previewRequests())
+		.toContainEqual(expect.objectContaining({ action: 'load' }));
+
+	let releasePaint: () => void = () => undefined;
+	vi.mocked(invoke).mockImplementation(async (command, args) => {
+		if (
+			command === 'native_preview' &&
+			(args as { request: { action: string } }).request.action === 'paint'
+		) {
+			await new Promise<void>((resolve) => {
+				releasePaint = resolve;
+			});
+		}
+		return previewStatus as never;
+	});
+	try {
+		picker.value = '#ff0000';
+		picker.dispatchEvent(new Event('input', { bubbles: true }));
+		await expect
+			.poll(() => previewRequests().filter(({ action }) => action === 'paint'))
+			.toEqual([
+				expect.objectContaining({
+					captions: expect.arrayContaining([
+						expect.objectContaining({
+							rows: expect.arrayContaining([
+								expect.objectContaining({
+									id: 'arabic',
+									styles: expect.objectContaining({ 'text-color': '#ff0000' })
+								})
+							])
+						})
+					])
+				})
+			]);
+
+		for (const position of [-100, 100, -90, 90, 50]) {
+			framing.setStyle('media-position-x', position);
+			clip.composition = {
+				enabled: true,
+				color: '#00ff00',
+				values: [Math.abs(position) / 100, 0, 0, 1, 1, 0, 0]
+			};
+			picker.value = position === 50 ? '#00c0ff' : '#00ff00';
+			picker.dispatchEvent(new Event('input', { bubbles: true }));
+			await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+		}
+		picker.dispatchEvent(new Event('change', { bubbles: true }));
+		expect(previewRequests().filter(({ action }) => action === 'paint')).toHaveLength(1);
+	} finally {
+		vi.mocked(invoke).mockResolvedValue(previewStatus);
+		releasePaint();
+	}
+
+	await expect
+		.poll(() => previewRequests().filter(({ action }) => action === 'paint'))
+		.toHaveLength(2);
+	expect(previewRequests().findLast(({ action }) => action === 'paint')).toMatchObject({
+		composition: {
+			clips: {
+				[clip.id]: {
+					settings: {
+						enabled: true,
+						values: [
+							[0, 1, 0, 0.5],
+							[0, 0, 1, 1],
+							[0, 0, 0, 0]
+						]
+					},
+					transforms: [
+						expect.objectContaining({
+							values: [
+								[1, 0, 0.75, 0.5],
+								[1, 0, 0, 0]
+							]
+						})
+					]
+				}
+			}
+		},
+		captions: expect.arrayContaining([
+			expect.objectContaining({
+				rows: expect.arrayContaining([
+					expect.objectContaining({
+						id: 'arabic',
+						styles: expect.objectContaining({ 'text-color': '#00c0ff' })
+					})
+				])
+			})
+		])
+	});
+	expect(previewRequests().filter(({ action }) => action === 'load')).toHaveLength(1);
+});
+
+test('loads only the settled media schedule when changing a transition duration', async () => {
+	const { videoStyle, timeline } = createProject().content;
+	timeline.getFirstTrack(TrackType.Video).clips = [
+		new AssetClip(0, 1000, 1),
+		new AssetClip(1000, 2000, 1)
+	];
+	const styles = videoStyle.getStylesOfTarget('global');
+	styles.categories[0].styles.push(
+		new Style({ id: 'video-clip-transition', value: 'crossfade' }),
+		new Style({ id: 'video-clip-transition-duration', value: 100 })
+	);
+	render(VideoPreviewWorkspace, { showControls: false });
+	await expect
+		.poll(() => previewRequests())
+		.toContainEqual(
+			expect.objectContaining({
+				action: 'load',
+				media: expect.objectContaining({ transitionMs: 100 })
+			})
+		);
+
+	for (const duration of [250, 50, 400, 200]) {
+		styles.setStyle('video-clip-transition-duration', duration);
+		await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+	}
+	expect(previewRequests().filter(({ action }) => action === 'load')).toHaveLength(1);
+	await expect
+		.poll(() => previewRequests().filter(({ action }) => action === 'load'))
+		.toEqual([
+			expect.objectContaining({ media: expect.objectContaining({ transitionMs: 100 }) }),
+			expect.objectContaining({ media: expect.objectContaining({ transitionMs: 200 }) })
+		]);
 });
 
 test('keeps the editor and reloads the cursor and captions when Android replaces its surface', async () => {
@@ -298,7 +470,7 @@ test('includes only requested custom layers while capturing a preset and restore
 				'native_preview',
 				{
 					request: expect.objectContaining({
-						action: 'captions',
+						action: 'paint',
 						captions: [{ rows: captionLayers.map((id) => ({ id })) }]
 					})
 				}

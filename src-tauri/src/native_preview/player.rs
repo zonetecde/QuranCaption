@@ -111,6 +111,7 @@ pub fn run(
         if platform::RETIRED.load(std::sync::atomic::Ordering::Acquire) {
             return Ok(());
         }
+        let mut restyle = false;
         match rx.recv_timeout(Duration::from_millis(if playing || dirty {
             5
         } else {
@@ -120,6 +121,9 @@ pub fn run(
             Err(mpsc::RecvTimeoutError::Timeout) if !playing && !dirty => continue,
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Ok(r) => {
+                if let Some(received) = r.received {
+                    let _ = received.try_send(());
+                }
                 if let Some(v) = r.view {
                     if v.size != view.size {
                         gpu.resize(v.size)
@@ -160,6 +164,11 @@ pub fn run(
                     }
                     status.lock().unwrap().duration = playback_duration;
                     sources = Some(media);
+                    dirty = true;
+                }
+                if let (Some(media), Some(composition)) = (&mut sources, r.composition) {
+                    media.set_composition(composition);
+                    restyle = true;
                     dirty = true;
                 }
                 if let Some(id) = r.revision {
@@ -221,6 +230,8 @@ pub fn run(
                 p.layers.upload(&gpu, media, sample, frame, media.rate)?;
                 p.frame = Some(frame);
                 dirty = true;
+            } else if restyle {
+                p.layers.restyle(media, sample);
             }
             if dirty {
                 dirty = !gpu.present(

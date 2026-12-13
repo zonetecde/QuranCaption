@@ -21,6 +21,7 @@ import {
 	DEFAULT_PROJECT_EDITOR_LAYOUT,
 	type ProjectEditorLayout
 } from '$lib/constants/projectEditor';
+import type { ShortcutActionsMap } from '$lib/types/settings-shortcuts';
 import { PROJECT_TYPE_OPTIONS } from '$lib/types/projectType';
 
 export type AutoSegmentationSettings = {
@@ -577,8 +578,7 @@ export default class Settings extends SerializableBase {
 		}
 
 		const projectEditorLayout = settings.persistentUiState.projectEditorLayout as
-			| Partial<ProjectEditorLayout>
-			| undefined;
+			Partial<ProjectEditorLayout> | undefined;
 		if (
 			!projectEditorLayout ||
 			typeof projectEditorLayout !== 'object' ||
@@ -633,6 +633,23 @@ export default class Settings extends SerializableBase {
 		// Évite une pause asynchrone entre la publication des paramètres et la migration des raccourcis.
 		const latestVersion = await VersionService.getAppVersion();
 		globalState.settings = settings;
+
+		// Complète les commandes du sélecteur avant toute ouverture de l'éditeur.
+		const defaults = new Settings();
+		const shortcuts: ShortcutActionsMap = (settings.shortcuts ??= defaults.shortcuts);
+		for (const category of ['SUBTITLES_EDITOR', 'PREDEFINED_SUBTITLES'] as const) {
+			const actions = (shortcuts[category] ??= {});
+			for (const [action, fallback] of Object.entries(defaults.shortcuts[category])) {
+				const keys = actions[action]?.keys;
+				if (Array.isArray(keys) && keys.every((key) => typeof key === 'string')) continue;
+				actions[action] = fallback;
+				shouldSave = true;
+			}
+		}
+		if ('ADD_SILENCE' in shortcuts.SUBTITLES_EDITOR) {
+			delete shortcuts.SUBTITLES_EDITOR.ADD_SILENCE;
+			shouldSave = true;
+		}
 
 		// Migrations ================
 		if (!settings.exportSettings || typeof settings.exportSettings !== 'object') {
@@ -744,7 +761,7 @@ export default class Settings extends SerializableBase {
 			settings.persistentUiState.language = 'en';
 			shouldSave = true;
 		}
-		const speechDefaults = new Settings().speechToTextSettings;
+		const speechDefaults = defaults.speechToTextSettings;
 		settings.speechToTextSettings = { ...speechDefaults, ...settings.speechToTextSettings };
 		for (const key of ['paddingBeforeMs', 'paddingAfterMs'] as const) {
 			if (

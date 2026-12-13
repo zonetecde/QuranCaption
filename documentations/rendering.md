@@ -196,10 +196,13 @@ l'origine en microsecondes. L'encodeur et le filtre de décodage FFmpeg reçoive
    calques résolus et sert au diagnostic de l'éditeur. `size` désigne le repère logique des styles
    et `output` la résolution des images produites.
 3. `NativePreview.svelte` transmet la zone visible en pixels physiques (`devicePixelRatio`), puis
-   les actions `view`, `load`, `captions`, `toggle`, `seek`, `status` et `stop` à `native_preview`.
-   `mod.rs` gère le lecteur et `player.rs` pilote décodage, horloge audio, pause et position. Le
-   retour d'état déplace le curseur. L'interface transparente conserve clics, sélection, poignées et
-   grille. Le texte visible de la vidéo est rendu en Rust.
+   les actions `view`, `load`, `paint`, `toggle`, `seek`, `status` et `stop` à `native_preview`.
+   `paint` actualise les réglages visuels et les calques de l’aperçu avec les décodeurs actifs.
+   L’interface attend la prise en charge par le lecteur avant de publier une nouvelle scène. Elle
+   regroupe les changements rapides et diffère les rechargements dus au minutage. `mod.rs` gère le
+   lecteur et `player.rs` pilote décodage, horloge audio, pause et position. Le retour d'état
+   déplace le curseur. L'interface transparente conserve clics, sélection, poignées et grille. Le
+   texte visible de la vidéo est rendu en Rust.
 4. `media.rs` cherche les intervalles actifs dans chaque piste et décode leurs sources en RGBA via
    FFmpeg. Les coupes, boucles et transitions utilisent les mêmes intervalles pour l'aperçu et
    l'export. Le fondu enchaîné mélange les deux clips de sa piste. `gpu.rs` et `media.wgsl`

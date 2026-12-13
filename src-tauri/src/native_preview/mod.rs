@@ -51,6 +51,9 @@ pub struct Request {
     time: Option<f64>,
     view: Option<View>,
     captions: Option<Vec<text::Caption>>,
+    composition: Option<media::Composition>,
+    #[serde(skip)]
+    received: Option<tauri::async_runtime::Sender<()>>,
 }
 #[derive(Serialize, Clone, Default)]
 pub struct Status {
@@ -131,7 +134,6 @@ pub async fn native_preview(
         platform::position(None)?;
         return Ok(Status::default());
     }
-    #[cfg(target_os = "android")]
     let mut request = request;
     #[cfg(target_os = "android")]
     if request.view.is_some() {
@@ -142,39 +144,51 @@ pub async fn native_preview(
     }
     #[cfg(target_os = "android")]
     let window = 0;
-    let mut slot = ACTIVE.lock().unwrap();
-    if slot
-        .get(&label)
-        .is_some_and(|worker| worker.thread.is_finished())
-        && request.view.is_some()
-    {
-        slot.remove(&label);
+    // La WebView attend que le lecteur prenne la scène avant d'en publier une autre.
+    let mut received = matches!(request.action.as_str(), "view" | "load" | "paint").then(|| {
+        let (sender, receiver) = tauri::async_runtime::channel(1);
+        request.received = Some(sender);
+        receiver
+    });
+    let result = {
+        let mut slot = ACTIVE.lock().unwrap();
+        if slot
+            .get(&label)
+            .is_some_and(|worker| worker.thread.is_finished())
+            && request.view.is_some()
+        {
+            slot.remove(&label);
+        }
+        if !slot.contains_key(&label) {
+            let view = request.view.ok_or("viewport")?;
+            let status = Shared::default();
+            let data = status.clone();
+            let (tx, rx) = mpsc::channel();
+            let thread = thread::spawn(move || {
+                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    player::run(window, view, rx, &data)
+                }));
+                if let Err(e) = result.unwrap_or_else(|_| Err("wgpu panic".into())) {
+                    #[cfg(windows)]
+                    eprintln!("wgpu: {e}");
+                    log::error!("preview init: {e}");
+                    data.lock().unwrap().error = e;
+                }
+            });
+            slot.insert(label.clone(), Worker { tx, thread, status });
+        }
+        let worker = &slot[&label];
+        if request.action != "status" {
+            worker
+                .tx
+                .send(request)
+                .map_err(|_| worker.status.lock().unwrap().error.clone())?;
+        }
+        let result = worker.status.lock().unwrap().clone();
+        result
+    };
+    if let Some(received) = &mut received {
+        received.recv().await.ok_or("preview")?;
     }
-    if !slot.contains_key(&label) {
-        let view = request.view.ok_or("viewport")?;
-        let status = Shared::default();
-        let data = status.clone();
-        let (tx, rx) = mpsc::channel();
-        let thread = thread::spawn(move || {
-            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                player::run(window, view, rx, &data)
-            }));
-            if let Err(e) = result.unwrap_or_else(|_| Err("wgpu panic".into())) {
-                #[cfg(windows)]
-                eprintln!("wgpu: {e}");
-                log::error!("preview init: {e}");
-                data.lock().unwrap().error = e;
-            }
-        });
-        slot.insert(label.clone(), Worker { tx, thread, status });
-    }
-    let worker = &slot[&label];
-    if request.action != "status" {
-        worker
-            .tx
-            .send(request)
-            .map_err(|_| worker.status.lock().unwrap().error.clone())?;
-    }
-    let result = worker.status.lock().unwrap().clone();
     Ok(result)
 }

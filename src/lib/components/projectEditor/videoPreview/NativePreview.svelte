@@ -3,6 +3,7 @@
 	let pending = Promise.resolve();
 	let nextRevision = 0;
 	const PAGE_MS = 10_000;
+	const MEDIA_SETTLE_MS = 90;
 </script>
 
 <script lang="ts">
@@ -22,6 +23,11 @@
 	let revision = 0;
 	let page = $state<number>();
 	let submitted = '';
+	let submittedSources = '';
+	let submittedComposition = '';
+	let unstableSources = '';
+	let lastSourceChange = 0;
+	let sceneBusy = false;
 	$effect(() => {
 		if (globalState.currentProject?.kind !== 'speech') return;
 		const parts = globalState.getSpeechClips.map((clip) => clip.parts);
@@ -56,31 +62,62 @@
 		}
 		return JSON.stringify(captions);
 	});
-	let projectMedia = $derived.by(() => {
+	const sceneMedia = $derived.by(() => {
 		const media = nativeMedia(globalState.currentProject!, fps);
 		if (!globalState.uiState.showVideoPreview) media.videos = [];
-		return JSON.stringify(media);
+		const { fade, videos, ...sources } = media;
+		const clips = Object.fromEntries(
+			videos.map(({ id, zoom, settings, transforms }) => [id, { zoom, settings, transforms }])
+		);
+		return {
+			media,
+			sources: JSON.stringify({
+				...sources,
+				videos: videos.map(({ zoom, settings, transforms, ...video }) => video)
+			}),
+			composition: JSON.stringify({ clips, fade })
+		};
 	});
 
-	$effect(() => {
-		const media = JSON.parse(projectMedia);
-		if (mounted) {
-			untrack(() => {
-				void positionPlayer(
-					'load',
-					timelineMsToSeconds(globalState.getTimelineState.cursorPosition),
-					{ media }
-				);
-			});
+	/**
+	 * Publie la dernière scène au rythme de l'affichage, sans accumuler de commandes.
+	 * @param {number} now Temps du navigateur en millisecondes.
+	 * @returns {void}
+	 */
+	function syncScene(now: number): void {
+		if (!mounted || sceneBusy) return;
+		const { media, sources, composition } = sceneMedia;
+		const first = submittedSources === '';
+		if (sources !== unstableSources) {
+			unstableSources = sources;
+			lastSourceChange = now;
 		}
-	});
-	$effect(() => {
-		const snapshot = captionData;
-		if (mounted && snapshot && snapshot !== submitted) {
+		let update: Promise<void>;
+		if (sources !== submittedSources) {
+			// Les transitions peuvent modifier le placement des médias et nécessiter un décodage.
+			if (!first && now - lastSourceChange < MEDIA_SETTLE_MS) return;
+			submittedSources = sources;
+			submittedComposition = composition;
+			update = positionPlayer(
+				'load',
+				timelineMsToSeconds(globalState.getTimelineState.cursorPosition),
+				first ? { media, speed } : { media }
+			);
+		} else {
+			const snapshot = captionData;
+			const captions = snapshot && snapshot !== submitted ? JSON.parse(snapshot) : undefined;
+			const appearance = composition !== submittedComposition ? JSON.parse(composition) : undefined;
+			if (!captions && !appearance) return;
 			submitted = snapshot;
-			void send('captions', { captions: JSON.parse(snapshot) });
+			submittedComposition = composition;
+			update = send('paint', { composition: appearance, captions });
 		}
-	});
+		sceneBusy = true;
+		void update.finally(() => {
+			sceneBusy = false;
+		});
+	}
+
 	$effect(() => {
 		const value = speed;
 		if (mounted) void send('speed', { speed: value });
@@ -190,7 +227,8 @@
 		let previous = '',
 			raf = 0,
 			next = 0,
-			busy = false;
+			busy = false,
+			viewBusy = false;
 		/** Suit aussi les transformations CSS sans reboucler sur les notifications du ResizeObserver. @returns {void} */
 		function update(): void {
 			const d = window.devicePixelRatio;
@@ -217,6 +255,7 @@
 				mounted = false;
 				ready = false;
 				submitted = '';
+				submittedSources = '';
 				previous = '';
 				return;
 			}
@@ -226,25 +265,19 @@
 				clip
 			};
 			const key = JSON.stringify(view);
-			if (key !== previous) {
+			if (key !== previous && !viewBusy) {
 				previous = key;
-				const first = !mounted;
 				mounted = true;
-				void send('view', { view });
-				if (first)
-					void positionPlayer(
-						'load',
-						timelineMsToSeconds(globalState.getTimelineState.cursorPosition),
-						{
-							speed,
-							media: JSON.parse(projectMedia)
-						}
-					);
+				viewBusy = true;
+				void send('view', { view }).finally(() => {
+					viewBusy = false;
+				});
 			}
 		}
 		/** Regroupe les mesures par trame et borne les requêtes simultanées. @param {number} now Temps navigateur. @returns {void} */
 		function tick(now: number): void {
 			update();
+			syncScene(now);
 			if (mounted && !busy && now >= next) {
 				busy = true;
 				next = now + (!ready || status.playing ? 28 : 120);
@@ -261,6 +294,7 @@
 			mounted = false;
 			ready = false;
 			submitted = '';
+			submittedSources = '';
 			previous = '';
 			update();
 		}

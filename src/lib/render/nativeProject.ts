@@ -158,6 +158,7 @@ export function nativeMedia(project: Project, fps = 30) {
 		const full = clip.loopUntilAudioEnd || (video && image && single && clip.endTime === 0);
 		const stop = full ? duration : timelineMsToSeconds(end);
 		return {
+			id: clip.id,
 			track,
 			path: asset.filePath,
 			start: timelineMsToSeconds(start),

@@ -4,6 +4,8 @@ use std::{io::Read, ops::Range};
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct Clip {
+    #[serde(default)]
+    id: i64,
     pub path: String,
     pub start: f64,
     pub end: f64,
@@ -11,13 +13,25 @@ pub struct Clip {
     image: bool,
     repeat: bool,
     pub volume: f32,
-    zoom: f32,
     #[serde(default)]
     track: u32,
+    #[serde(flatten)]
+    appearance: ClipAppearance,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+struct ClipAppearance {
+    zoom: f32,
     #[serde(default)]
     settings: Settings,
     #[serde(default)]
     transforms: Vec<Transform>,
+}
+
+#[derive(Deserialize)]
+pub(super) struct Composition {
+    clips: HashMap<i64, ClipAppearance>,
+    fade: Fade,
 }
 const DEFAULT_TRANSFORM: [[f32; 4]; 2] = [[1., 0., 0.5, 0.5], [1., 0., 0., 0.]];
 
@@ -124,6 +138,16 @@ impl Fade {
     }
 }
 impl ProjectMedia {
+    /// Met à jour les réglages visuels sans refaire la résolution des fichiers ou des pistes.
+    pub(super) fn set_composition(&mut self, mut composition: Composition) {
+        self.fade = composition.fade;
+        for clip in &mut self.videos {
+            if let Some(appearance) = composition.clips.remove(&clip.id) {
+                clip.appearance = appearance;
+            }
+        }
+    }
+
     /// Résout une seule fois les URI de la médiathèque, y compris les médias réutilisés.
     pub fn resolve(&mut self, preview: bool) -> Result<(), String> {
         if !self.rate.valid() {
@@ -387,15 +411,18 @@ impl LayerClip {
     /// Échantillonne le cadrage et le zoom du clip à l'instant de composition.
     fn at(id: usize, clip: &Clip, time: f64) -> Self {
         let progress = ((time - clip.start) / (clip.end - clip.start)) as f32;
-        let at = clip.transforms.partition_point(|frame| frame.start <= time);
-        let transform = at
-            .checked_sub(1)
-            .map_or(DEFAULT_TRANSFORM, |index| clip.transforms[index].values);
+        let appearance = &clip.appearance;
+        let at = appearance
+            .transforms
+            .partition_point(|frame| frame.start <= time);
+        let transform = at.checked_sub(1).map_or(DEFAULT_TRANSFORM, |index| {
+            appearance.transforms[index].values
+        });
         Self {
             id,
-            settings: clip.settings,
+            settings: appearance.settings,
             transform,
-            zoom: 1. + (clip.zoom.clamp(1., 3.) - 1.) * progress,
+            zoom: 1. + (appearance.zoom.clamp(1., 3.) - 1.) * progress,
         }
     }
 }
@@ -414,6 +441,18 @@ pub struct Layers {
     pub(super) picture: Vec<Layer>,
 }
 impl Layers {
+    /// Recompose l'image déjà décodée sans demander de trame aux lecteurs.
+    pub(super) fn restyle(&mut self, media: &ProjectMedia, time: f64) {
+        for layer in &mut self.picture {
+            let id = layer.main.id;
+            layer.main = LayerClip::at(id, &media.videos[id], time);
+            if let Some(incoming) = &mut layer.incoming {
+                let id = incoming.id;
+                *incoming = LayerClip::at(id, &media.videos[id], time);
+            }
+        }
+    }
+
     /// Renvoie la texture RGBA native du clip déjà échantillonné.
     pub(super) fn texture(&self, id: usize) -> &wgpu::Texture {
         self.current[&id].texture.as_ref().unwrap()
@@ -525,9 +564,9 @@ fn picture_keeps_track_depth_and_transition_pairs() {
 #[cfg(test)]
 #[test]
 fn picture_keeps_both_keyframed_transforms_in_a_crossfade() {
-    let source = |path, track, start, end, transforms| {
+    let source = |id, path, track, start, end, transforms| {
         serde_json::json!({
-            "path": path, "track": track, "start": start, "end": end, "offset": 0.,
+            "id": id, "path": path, "track": track, "start": start, "end": end, "offset": 0.,
             "image": false, "repeat": false, "volume": 1., "zoom": 1., "transforms": transforms
         })
     };
@@ -544,9 +583,9 @@ fn picture_keeps_both_keyframed_transforms_in_a_crossfade() {
     let mut media: ProjectMedia = serde_json::from_value(serde_json::json!({
         "fps": 30000, "fpsDenominator": 1001, "duration": 1.25, "audios": [],
         "videos": [
-            source("V1", 0, 0., 1., base),
-            source("V2a", 1, 0.2, 0.8, first),
-            source("V2b", 1, 0.6, 1.25, second)
+            source(10, "V1", 0, 0., 1., base),
+            source(20, "V2a", 1, 0.2, 0.8, first),
+            source(30, "V2b", 1, 0.6, 1.25, second)
         ],
         "transition": "crossfade", "transitionMs": 200., "fade": {}
     }))
@@ -562,6 +601,28 @@ fn picture_keeps_both_keyframed_transforms_in_a_crossfade() {
         at[1].incoming.as_ref().unwrap().transform,
         [[1.5, 0., 0.25, 0.75], [-1., 0., 1., 0.]]
     );
+
+    let mut layers = Layers {
+        picture: at,
+        ..Layers::default()
+    };
+    let weight = layers.picture[1].weight;
+    let composition = serde_json::from_value(serde_json::json!({
+        "clips": {"30": {
+            "zoom": 1.0,
+            "settings": {"enabled": true, "values": [[0., 1., 0., 0.5], [0., 0., 1., 1.], [0., 0., 0., 0.]]},
+            "transforms": [{"start": 0.6, "values": [[2., 1., 0.25, 0.75], [1., 0., 0., 0.]]}]
+        }},
+        "fade": {}
+    })).unwrap();
+    media.set_composition(composition);
+    layers.restyle(&media, 0.65);
+    let crossfade = &layers.picture[1];
+    let incoming = crossfade.incoming.as_ref().unwrap();
+    assert_eq!(crossfade.weight, weight);
+    assert_eq!(crossfade.main.transform[0], [2.5, 1., 0.5, 0.5]);
+    assert_eq!(incoming.transform[0], [2., 1., 0.25, 0.75]);
+    assert!(incoming.settings.enabled);
 }
 
 /// Une coupe au milieu de l'unique image blanche doit la garder avant l'image noire suivante.
@@ -597,10 +658,13 @@ fn seek_between_fractional_frames() {
         image: false,
         repeat: false,
         volume: 1.,
-        zoom: 1.,
+        id: 0,
         track: 0,
-        settings: Settings::default(),
-        transforms: Vec::new(),
+        appearance: ClipAppearance {
+            zoom: 1.,
+            settings: Settings::default(),
+            transforms: Vec::new(),
+        },
     };
     let rate = serde_json::from_str(r#"{"fps":30000,"fpsDenominator":1001}"#).unwrap();
     let mut decoder =
@@ -624,10 +688,13 @@ fn macos_media() {
             image: false,
             repeat: false,
             volume: 1.,
-            zoom: 1.,
+            id: 0,
             track: 0,
-            settings: Settings::default(),
-            transforms: Vec::new(),
+            appearance: ClipAppearance {
+                zoom: 1.,
+                settings: Settings::default(),
+                transforms: Vec::new(),
+            },
         };
         let mut decoder = Decoder::new(
             &clip,

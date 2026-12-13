@@ -180,10 +180,12 @@ describe('loading legacy editor layout settings', () => {
 		const settings = new Settings();
 		settings.appVersion = '3.7.80';
 		settings.shortcuts.SUBTITLES_EDITOR.EDIT_LAST_SUBTITLE.keys = ['q'];
+		settings.shortcuts.SUBTITLES_EDITOR.SELECT_ALL_WORDS.keys = [];
 		const legacyShortcuts: Partial<Settings['shortcuts']['SUBTITLES_EDITOR']> = {
 			...settings.shortcuts.SUBTITLES_EDITOR
 		};
 		const actions = [
+			'MARK_SUBTITLE_START',
 			'EDIT_SUBTITLE_AT_CURSOR',
 			'EDIT_TRANSLATION_AT_CURSOR',
 			'EDIT_WBW_TIMESTAMP_AT_CURSOR',
@@ -193,7 +195,10 @@ describe('loading legacy editor layout settings', () => {
 		vi.mocked(readTextFile).mockResolvedValue(
 			JSON.stringify({
 				...settings.toJSON(),
-				shortcuts: { ...settings.shortcuts, SUBTITLES_EDITOR: legacyShortcuts }
+				shortcuts: {
+					...settings.shortcuts,
+					SUBTITLES_EDITOR: { ...legacyShortcuts, ADD_SILENCE: { keys: ['s'] } }
+				}
 			})
 		);
 		vi.mocked(VersionService.getAppVersion).mockImplementationOnce(async () => {
@@ -208,7 +213,9 @@ describe('loading legacy editor layout settings', () => {
 				settings.shortcuts.SUBTITLES_EDITOR[action]
 			);
 		}
-		expect(globalState.settings!.shortcuts.SUBTITLES_EDITOR.EDIT_LAST_SUBTITLE.keys).toEqual(['q']);
+		expect(globalState.settings!.shortcuts.SUBTITLES_EDITOR).toEqual(
+			settings.shortcuts.SUBTITLES_EDITOR
+		);
 	});
 
 	it.each([undefined, {}])(

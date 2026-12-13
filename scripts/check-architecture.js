@@ -75,7 +75,7 @@ for (const file of files) {
 		file === 'src/lib/editor/translationEdits.ts';
 	if ((core || render || command) && /\bglobalState\b/.test(text))
 		failures.push(file + ' reads globalState');
-	if (command && /\b(ProjectHistoryManager|projectEditorState)\b/.test(text))
+	if ((command || render) && /\b(ProjectHistoryManager|projectEditorState)\b/.test(text))
 		failures.push(file + ' depends on the active editor');
 	if (core && /\b(window|document\.createElement|HTMLElement|localStorage|navigator)\b/.test(text))
 		failures.push(file + ' requires a browser');

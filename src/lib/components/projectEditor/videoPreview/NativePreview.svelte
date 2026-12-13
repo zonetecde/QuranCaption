@@ -30,13 +30,18 @@
 		);
 	});
 	// Prépare la suite avant la fin du passage pour garder une lecture continue.
+	let fps = $derived(playbackFps(globalState.getExportState.fps));
 	let captionData = $derived.by(() => {
 		if (page === undefined) return '';
 		void globalState.getTimelineState.previewRefreshToken;
 		const captions = nativeCaptions(
 			globalState.currentProject!,
-			playbackFps(globalState.getExportState.fps),
-			[page - 3000, page + PAGE_MS + 3000]
+			fps,
+			[page - 3000, page + PAGE_MS + 3000],
+			{
+				startTime: globalState.getExportState.videoStartTime,
+				endTime: globalState.getExportState.videoEndTime
+			}
 		);
 		// Les éléments personnalisés sont rendus dans la surface, hors du DOM.
 		const library = globalState.presetLibrary;
@@ -50,7 +55,7 @@
 		}
 		return JSON.stringify(captions);
 	});
-	let projectMedia = $derived(JSON.stringify(nativeMedia(globalState.currentProject!)));
+	let projectMedia = $derived(JSON.stringify(nativeMedia(globalState.currentProject!, fps)));
 	let settings = $derived(nativeSettings(globalState.currentProject!));
 
 	$effect(() => {

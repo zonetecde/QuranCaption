@@ -635,6 +635,8 @@ export default class Exporter {
 			: `qurancaption_subtitles_${projectName}.${extension}`;
 		return { fileName, fileContent, settings, count: subtitles.length };
 	}
+
+	/** @param {Project} projectData Document à encoder. @returns {Promise<void>} Fin de l'export JSON. */
 	static async exportProjectData(projectData: Project) {
 		if (!projectData) {
 			console.error('No project data available for export.');

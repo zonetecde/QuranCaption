@@ -73,12 +73,14 @@ export class Clip extends SerializableBase {
 		super();
 
 		this.id = Utilities.randomId();
-		this.startTime = startTime;
-		this.endTime = endTime;
-		this.duration = endTime - startTime;
+		// Le registre peut construire le clip vide avant d'hydrater ses champs.
+		this.startTime = normalizeTimeMs(startTime ?? 0);
+		this.endTime = normalizeTimeMs(endTime ?? 0);
+		this.duration = durationBetweenMs(this.startTime, this.endTime);
 		this.type = type;
 	}
 
+	/** @param {number} timelineZoom Pixels par seconde. @returns {number} Largeur affichée du clip. */
 	getWidth(timelineZoom: number): number {
 		if (this.duration === 0) {
 			// C'est dans le cas où l'asset est une image. C'est alors l'image de fond de la vidéo.
@@ -1168,6 +1170,7 @@ export class CustomClip extends Clip {
 		return this.category?.getStyle('always-show')!.value as boolean;
 	}
 
+	/** @param {number} timelineZoom Pixels par seconde. @returns {number} Largeur affichée du clip. */
 	override getWidth(timelineZoom: number): number {
 		// Si le custom text s'affiche sur toute la durée de la vidéo, alors retourne le temps
 		// total de la vidéo

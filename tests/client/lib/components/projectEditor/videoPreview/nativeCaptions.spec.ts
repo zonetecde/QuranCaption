@@ -105,9 +105,14 @@ test.each([
 test('shares the exact NTSC clock across playback, caption windows and full export', () => {
 	setup('uniform');
 	const project = globalState.currentProject!;
-	project.projectEditorState.export.fps = 29.97;
+	globalState.currentProject = null;
+	Object.defineProperty(project, 'projectEditorState', {
+		get() {
+			throw new Error('Scene preparation must not consult the editor');
+		}
+	});
 	const rate = { fps: 30000, fpsDenominator: 1001 };
-	expect(nativeMedia(project)).toMatchObject(rate);
+	expect(nativeMedia(project, 29.97)).toMatchObject(rate);
 	const [scene] = nativeCaptions(project, 29.97, [100, 120]);
 	expect(scene).toMatchObject(rate);
 	expect(scene).toEqual(nativeCaptions(project, 29.97)[0]);

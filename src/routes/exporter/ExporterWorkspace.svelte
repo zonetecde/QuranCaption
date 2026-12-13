@@ -123,7 +123,8 @@
 			}
 
 			if (isAndroid) await notifications.start(exportId, exportData.finalFileName);
-			const media = nativeMedia(project);
+			const fps = exportData.fps || 30;
+			const media = nativeMedia(project, fps);
 			const exportStart = normalizeTimeMs(exportData.videoStartTime || 0);
 			const exportEnd =
 				exportData.videoEndTime > exportStart
@@ -153,10 +154,12 @@
 				throw new Error(exportCopy.noContentAfterSkips());
 			}
 			let totalDuration = toMs(rangesDuration(exportRanges));
-			const fps = exportData.fps || 30;
 			const preferences = exportData.preferences;
 			const settings = nativeSettings(project);
-			const captions = nativeCaptions(project, fps);
+			const captions = nativeCaptions(project, fps, undefined, {
+				startTime: exportStart,
+				endTime: exportEnd
+			});
 			const images =
 				params.get('mode') === 'images'
 					? getSubtitleImageCaptureTimings(

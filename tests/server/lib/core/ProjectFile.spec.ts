@@ -243,6 +243,8 @@ it('refuses late saves from deleted sessions even if the same identifier is reus
 it('derives saved durations from both bounds and validates them on read', () => {
 	const project = decodeProject(tutorial);
 	const clip = project.content.timeline.tracks[1].clips[1];
+	const mediaClip = new AssetClip(86_400_000.1234, 86_400_000.1246, 1);
+	expect(mediaClip.duration).toBe(0.002);
 	clip.endTime += 42;
 	const data = encodeProject(project);
 	const saved = data.content.timeline.tracks[1].clips[1];

@@ -12,6 +12,7 @@ export default class ExportFileService {
 		return value.replace(/[/\\:*?"<>|]/g, '_').trim() || 'export';
 	}
 
+	/** @param {Project | null} project Source de l'export. @returns {string} Nom de fichier compatible. */
 	static getProjectNameForFile(project: Project | null): string {
 		const projectName = project?.detail.name ?? 'project';
 		return this.sanitizeFileName(projectName);

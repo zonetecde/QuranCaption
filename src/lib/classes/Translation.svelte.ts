@@ -792,6 +792,11 @@ export class Translation extends TranslationProgress {
 		this.status = status;
 	}
 
+	/**
+	 * @param {string} [_edition] Édition utilisée par la spécialisation de verset.
+	 * @param {SubtitleClip} [_subtitle] Contexte de récitation éventuel.
+	 * @returns {string} Texte sans espace de sélection après un tiret long.
+	 */
 	getText(_edition?: string, _subtitle?: SubtitleClip): string {
 		return this.text.replaceAll('— ', '—'); // Enlève l'espace après le tiret long qu'on a ajouté pour pouvoir sélectionner les mots avant et après le tiret
 	}

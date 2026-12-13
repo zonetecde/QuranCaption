@@ -109,6 +109,7 @@ export class ProjectContent extends SerializableBase {
 		return asset;
 	}
 
+	/** @param {Asset} asset Média à retirer de ce projet. @returns {boolean} Média présent et retiré. */
 	removeAsset(asset: Asset): boolean {
 		return editDocument(this, 'remove asset', () => {
 			const index = this.assets.indexOf(asset);

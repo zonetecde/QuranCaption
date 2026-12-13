@@ -1,3 +1,4 @@
+import type { Interval } from '$lib/core/tracks';
 import {
 	firstFrameAtOrAfter,
 	frameRate,
@@ -361,9 +362,15 @@ function layers(
  * @param {Project} project Révision à afficher.
  * @param {number} fps Cadence d’échantillonnage des animations.
  * @param {[number, number]} [range] Fenêtre de prévisualisation en millisecondes.
+ * @param {Interval} [bounds] Plage du montage utilisée pour les références affichées.
  * @returns {object[]} Intervalles et valeurs des propriétés animées à la cadence du moteur.
  */
-export function nativeCaptions(project: Project, fps = 30, range?: [number, number]) {
+export function nativeCaptions(
+	project: Project,
+	fps = 30,
+	range?: [number, number],
+	bounds?: Interval
+) {
 	const rate = frameRate(fps);
 	const { videoStyle: video, timeline, projectTranslation } = project.content;
 	const schedule = videoSchedule(project);
@@ -394,7 +401,6 @@ export function nativeCaptions(project: Project, fps = 30, range?: [number, numb
 		.flatMap((t) => t.clips.filter((c): c is CustomClip => c instanceof CustomClip));
 	const fade = Number(global.findStyle('fade-duration')?.value ?? 0);
 	const order = getOverlayLayerOrder(project.content);
-	const { videoStartTime, videoEndTime } = project.projectEditorState.export;
 	const source: CaptionSource = {
 		project,
 		references:
@@ -407,8 +413,8 @@ export function nativeCaptions(project: Project, fps = 30, range?: [number, numb
 		fade,
 		bounds: VerseRange.getVerseRangeFromClips(
 			subs.filter((c): c is SubtitleClip => c instanceof SubtitleClip),
-			videoStartTime,
-			videoEndTime || Infinity
+			bounds?.startTime ?? 0,
+			bounds?.endTime || Infinity
 		),
 		/** Résout la profondeur du calque dans cette scène.
 		 * @param {string} id Identifiant du calque.

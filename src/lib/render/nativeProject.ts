@@ -2,7 +2,6 @@ import {
 	durationMs,
 	frameRate,
 	frameTime,
-	playbackFps,
 	sourceMs,
 	timelineMsToSeconds,
 	toSeconds
@@ -59,11 +58,12 @@ export function nativeSettings(project: Project) {
 
 /** Décrit les médias dans le repère absolu de la timeline. Les chemins restent locaux.
  * @param {Project} project Révision à afficher.
+ * @param {number} fps Cadence demandée pour la scène.
  * @returns {object} Clips ordonnés et durées en secondes.
  */
-export function nativeMedia(project: Project) {
+export function nativeMedia(project: Project, fps = 30) {
 	const content = project.content;
-	const rate = frameRate(playbackFps(project.projectEditorState?.export?.fps));
+	const rate = frameRate(fps);
 	const duration = Math.max(
 		toSeconds(frameTime(1, rate)),
 		toSeconds(durationMs(content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms))

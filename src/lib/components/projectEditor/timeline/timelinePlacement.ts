@@ -127,9 +127,7 @@ export function timelinePlacement(
 			: undefined;
 		if (!asset && !clip) return;
 		const handle = down.target.closest<HTMLElement>('[data-trim]')?.dataset.trim as
-			| 'start'
-			| 'end'
-			| undefined;
+			'start' | 'end' | undefined;
 		const additive = down.ctrlKey || down.metaKey || read().multiple;
 		if (clip && lane) {
 			node?.closest<HTMLElement>('.tracks-content')?.focus({ preventScroll: true });
@@ -166,6 +164,7 @@ export function timelinePlacement(
 		const session = new AbortController();
 		const listeners = { signal: session.signal, capture: true };
 		let active = false;
+		let mediaPreview: HTMLElement | undefined;
 		let current: Draft | null = null;
 		let point = down;
 		let timer: ReturnType<typeof setInterval> | undefined;
@@ -175,6 +174,7 @@ export function timelinePlacement(
 		/** @returns {void} Efface la projection sans modifier le document. */
 		function clear(): void {
 			clearInterval(timer);
+			mediaPreview?.remove();
 			session.abort();
 			cancel = undefined;
 			if (active) read().draft(null);
@@ -282,6 +282,10 @@ export function timelinePlacement(
 				!plan.clips.get(plan.targetTrack!)?.some((c) => c.id === clip.id && c.startTime === snap)
 			)
 				snap = null;
+			if (mediaPreview) {
+				mediaPreview.style.display = plan ? 'none' : '';
+				mediaPreview.style.transform = `translate(${x + 12}px, ${y + 12}px)`;
+			}
 			current = { plan, snap: plan ? snap : null, types, edge };
 			read().draft(current);
 		}
@@ -308,6 +312,14 @@ export function timelinePlacement(
 					)
 						return;
 					active = true;
+					if (bin && asset) {
+						mediaPreview = bin.cloneNode(true) as HTMLElement;
+						mediaPreview.removeAttribute('data-bin-asset');
+						mediaPreview.inert = true;
+						mediaPreview.classList.add('timeline-media-preview');
+						mediaPreview.style.width = `${bin.offsetWidth}px`;
+						document.body.append(mediaPreview);
+					}
 					boundaries = timelineSnapPoints(project, clip?.id, ids);
 					timer = setInterval(scroll, 20);
 				}

@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Read};
+use std::io::{self, Cursor, Read};
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
@@ -509,8 +509,11 @@ fn extract(
             copy_entry(&mut entry, directory, &payload.files[0])
         }
         Package::Media => {
+            // BCJ2 alterne les lectures par octet entre plusieurs flux. Charger l'archive
+            // déjà vérifiée en mémoire évite de repositionner le fichier à chaque lecture.
+            let source = Cursor::new(fs::read(archive)?);
             let mut archive =
-                sevenz_rust2::ArchiveReader::open(archive, sevenz_rust2::Password::empty())
+                sevenz_rust2::ArchiveReader::new(source, sevenz_rust2::Password::empty())
                     .map_err(io::Error::other)?;
             archive
                 .for_each_entries(|entry, reader| {

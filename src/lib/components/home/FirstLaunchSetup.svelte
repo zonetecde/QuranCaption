@@ -90,7 +90,7 @@
 {/if}
 <div
 	class="fixed inset-0 overflow-auto bg-primary text-primary pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
-	class:hidden={chooseLanguage}
+	class:hidden={chooseLanguage || !visible}
 >
 	{#if !native}
 		<div data-tauri-drag-region class="flex justify-end p-2">
@@ -104,12 +104,8 @@
 		</div>
 	{/if}
 	<div class="mx-auto flex min-h-[85dvh] max-w-xl flex-col justify-center p-4">
-		{#if !visible}<p role="status" class="text-center text-secondary">
-				{$LL.settings.mediaDependencies.checking()}
-			</p>{/if}
 		<section
 			class="space-y-5 rounded-2xl border border-color bg-secondary p-5 shadow-xl sm:p-7"
-			class:hidden={!visible}
 			aria-labelledby="welcome-title"
 		>
 			<header class="flex items-center justify-between gap-3">

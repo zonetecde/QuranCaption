@@ -20,12 +20,7 @@
 		total: number;
 	};
 	type ErrorKey =
-		| 'unavailable'
-		| 'busy'
-		| 'catalogue_changed'
-		| 'network'
-		| 'verification'
-		| 'installation';
+		'unavailable' | 'busy' | 'catalogue_changed' | 'network' | 'verification' | 'installation';
 
 	const names = { media: 'FFmpeg · FFprobe', 'yt-dlp': 'yt-dlp', deno: 'Deno' };
 	let tools = $state<Tool[]>([]);
@@ -124,7 +119,7 @@
 		{#if !onRequiredState}<p class="text-sm text-secondary">{copy.description()}</p>{/if}
 	</header>
 
-	{#if checking && tools.length === 0}
+	{#if !onRequiredState && checking && tools.length === 0}
 		<p class="text-sm text-secondary" role="status">{copy.checking()}</p>
 	{/if}
 
@@ -143,15 +138,18 @@
 			</div>
 
 			{#if active === tool.package && progress}
+				{@const downloading = progress.phase === 'downloading'}
 				<div class="space-y-1">
 					<div class="flex justify-between gap-2 text-xs text-secondary" aria-live="polite">
 						<span>{copy.phase[progress.phase]()}</span>
-						<span>{Math.round((progress.received / progress.total) * 100)} %</span>
+						{#if downloading}
+							<span>{Math.round((progress.received / progress.total) * 100)} %</span>
+						{/if}
 					</div>
 					<progress
 						class="block h-2 w-full accent-accent-primary"
 						aria-label={copy.phase[progress.phase]()}
-						value={progress.received}
+						value={downloading ? progress.received : undefined}
 						max={progress.total}
 					></progress>
 				</div>

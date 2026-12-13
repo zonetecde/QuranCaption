@@ -33,6 +33,25 @@ afterEach(() => {
 	vi.resetAllMocks();
 });
 
+test('keeps startup hidden while detecting media tools on an existing profile', async () => {
+	platform.mediaTools = 'managed';
+	library.catalogs.packs = { synced: 1, items: [] };
+	const detection = Promise.withResolvers<unknown>();
+	vi.mocked(invoke).mockReturnValueOnce(detection.promise);
+	const complete = vi.fn();
+	const screen = render(FirstLaunchSetup, { complete });
+
+	await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith('media_dependencies_status'));
+	expect(document.body.textContent).not.toContain('Checking media tools…');
+	await expect
+		.element(screen.getByText('Welcome to Quran Caption', { exact: true }))
+		.not.toBeVisible();
+	expect(complete).not.toHaveBeenCalled();
+
+	detection.resolve([{ package: 'media', state: 'detected' }]);
+	await expect.poll(() => complete.mock.calls.length).toBe(1);
+});
+
 test('blocks Windows until installation succeeds without requiring the optional download tools', async () => {
 	platform.mediaTools = 'managed';
 	const tool = { package: 'media', state: 'missing', size: 75000000, revision: 1 };

@@ -111,7 +111,8 @@ export function createTimelineDrag() {
 			},
 			options
 		);
-		window.addEventListener('blur', finish, options);
+		// Un transfert de focus entre contrôles ne termine pas le glissement.
+		window.addEventListener('blur', finish, { signal: listeners.signal });
 	};
 }
 

@@ -631,6 +631,32 @@ it('targets one edition of the same language from the source formula in portrait
 	}
 });
 
+it('resizes the panes on the first drag after clicking to seek the timeline', async () => {
+	await page.viewport(1120, 800);
+	globalState.settings = new Settings();
+	const state = globalState.getTimelineState;
+	state.cursorPosition = 1300;
+	const { container } = render(TimelineView);
+	container.style.height = '600px';
+	const picture = container.querySelector<HTMLElement>('[data-pane=picture]')!;
+	const audio = container.querySelector<HTMLElement>('[data-pane=audio]')!;
+	const divider = container.querySelector<HTMLButtonElement>('.divider')!;
+	await vi.waitFor(() => expect(picture.clientHeight).toBeGreaterThan(50));
+	const initialHeight = audio.clientHeight;
+	const bounds = divider.getBoundingClientRect();
+	expect(document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top - 2)).toBe(divider);
+
+	await page.elementLocator(picture).click();
+	const seekPosition = state.cursorPosition;
+	expect(seekPosition).not.toBe(1300);
+	expect(document.activeElement).toBe(picture.querySelector('.tracks-content'));
+
+	await page.elementLocator(divider).dropTo(page.elementLocator(picture));
+
+	await vi.waitFor(() => expect(audio.clientHeight).toBeGreaterThan(initialHeight));
+	expect(state.cursorPosition).toBe(seekPosition);
+});
+
 it('keeps a provisional video track stable, cancels cleanly and snaps on release', async () => {
 	await page.viewport(1180, 800);
 	globalState.settings = new Settings();
@@ -649,6 +675,7 @@ it('keeps a provisional video track stable, cancels cleanly and snaps on release
 	container.style.height = '800px';
 	const bin = document.createElement('button');
 	bin.dataset.binAsset = String(asset.id);
+	bin.textContent = 'Overlay.png';
 	container.append(bin);
 	const row = container.querySelector<HTMLElement>('[data-kind=Video]')!;
 	await vi.waitFor(() => expect(row.offsetHeight).toBeGreaterThan(32));
@@ -661,9 +688,17 @@ it('keeps a provisional video track stable, cancels cleanly and snaps on release
 	const move = { ...pointer, clientX: x, clientY: y };
 	ProjectHistoryManager.resetForCurrentProject();
 	bin.dispatchEvent(new PointerEvent('pointerdown', pointer));
+	expect(document.querySelector('.timeline-media-preview')).toBeNull();
+	document.dispatchEvent(new PointerEvent('pointermove', { ...pointer, clientX: 30, clientY: 10 }));
+	const preview = document.querySelector<HTMLElement>('.timeline-media-preview')!;
+	expect(preview.textContent).toBe('Overlay.png');
+	expect(preview.getBoundingClientRect().left).toBe(42);
+	expect(getComputedStyle(preview).pointerEvents).toBe('none');
 	document.dispatchEvent(new PointerEvent('pointermove', move));
 	await vi.waitFor(() => expect(container.querySelector('[data-provisional]')).toBeTruthy());
+	expect(getComputedStyle(preview).display).toBe('none');
 	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+	expect(preview.isConnected).toBe(false);
 	expect(timeline.tracks).toHaveLength(original);
 	expect(ProjectHistoryManager.undo()).toBe(false);
 	await vi.waitFor(() => expect(container.querySelector('[data-provisional]')).toBeNull());
@@ -677,6 +712,7 @@ it('keeps a provisional video track stable, cancels cleanly and snaps on release
 		expect(container.querySelector('.target')?.getAttribute('data-lane')).toBe(provisional)
 	);
 	document.dispatchEvent(new PointerEvent('pointerup', release));
+	expect(document.querySelector('.timeline-media-preview')).toBeNull();
 	await vi.waitFor(() => expect(timeline.tracks).toHaveLength(original + 1));
 	expect(
 		timeline.tracks.find((track) => track.id === Number(provisional))?.clips[0]?.startTime

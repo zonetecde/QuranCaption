@@ -679,6 +679,8 @@
 							aria-label={$labels.tracks()}
 							ondblclick={() => (audioShare = undefined)}
 							onpointerdown={(e) => {
+								if (e.button !== 0 || !e.isPrimary) return;
+								e.currentTarget.setPointerCapture(e.pointerId);
 								const initial = audioHeight;
 								divider(e, {
 									keepCursor: true,
@@ -807,8 +809,7 @@
 															<CustomClipComponent clip={placement.clip} {track} />
 														{:else if track.type === TrackType.Subtitle}
 															{@const clip = placement.clip as
-																| TimedSubtitle
-																| PredefinedSubtitleClip}
+																TimedSubtitle | PredefinedSubtitleClip}
 															<SubtitleClipComponent {clip} {track} {placement} />
 														{/if}
 													</div>
@@ -945,6 +946,16 @@
 		border-radius: 4px;
 		background: rgb(255 255 255 / 55%);
 		box-shadow: 0 0 2px #0008;
+	}
+	:global(.timeline-media-preview) {
+		position: fixed;
+		inset: 0 auto auto 0;
+		z-index: 1201;
+		pointer-events: none;
+		background: var(--bg-secondary);
+		border: 1px solid var(--border-color);
+		border-radius: 6px;
+		box-shadow: 0 4px 14px #0006;
 	}
 	.invalid .pane,
 	.invalid .tracks-content {
@@ -1143,6 +1154,12 @@
 		background: var(--timeline-track-border);
 		cursor: ns-resize;
 		position: relative;
+		z-index: 26;
+	}
+	.divider::before {
+		content: '';
+		position: absolute;
+		inset: -4px 0;
 	}
 	.divider:after {
 		content: '';

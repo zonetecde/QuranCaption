@@ -20,7 +20,8 @@ pub const SIDE: u32 = 2048;
 /// Intervalles disjoints, en millisecondes absolues. La résolution logique est celle du plan de travail V3.
 #[derive(Deserialize)]
 pub struct Caption {
-    fps: f64,
+    #[serde(flatten)]
+    rate: super::FrameRate,
     start: f64,
     end: f64,
     size: Point,
@@ -51,9 +52,9 @@ struct Row {
     subtitle: bool,
     styles: Styles,
     runs: Vec<Run>,
-    ranges: Vec<Point>,
-    background: Option<Vec<Point>>,
-    times: Vec<Point>,
+    ranges: Vec<[f64; 2]>,
+    background: Option<Vec<[f64; 2]>>,
+    times: Vec<[f64; 2]>,
     changes: HashMap<String, Vec<Value>>,
     geometry: u64,
 }
@@ -67,7 +68,8 @@ impl Atlas {
     /// Valide le projet, puis prépare une signature indépendante des couleurs et du temps de lecture.
     pub fn prepare(&self, mut captions: Vec<Caption>) -> Result<Self, String> {
         for c in &mut captions {
-            if c.output.iter().any(|&v| !(2..=8192).contains(&v))
+            if !c.rate.valid()
+                || c.output.iter().any(|&v| !(2..=8192).contains(&v))
                 || c.size.iter().any(|&v| !(1.0..=1920.).contains(&v))
                 || c.output[0] * c.output[1] > 16_777_216
             {
@@ -211,11 +213,11 @@ fn mix(a: Color, b: Color, t: f32) -> Color {
     std::array::from_fn(|i| a[i] + (b[i] - a[i]) * t)
 }
 /// Borne une progression unitaire.
-fn unit(t: f32) -> f32 {
-    t.clamp(0., 1.)
+fn unit(t: f64) -> f32 {
+    t.clamp(0., 1.) as f32
 }
 /// Les fonds ont un fondu entier et les sous-titres un demi-fondu, prioritaire en sortie.
-fn fade(ranges: &[Point], time: f32, duration: f32, subtitle: bool) -> f32 {
+fn fade(ranges: &[[f64; 2]], time: f64, duration: f64, subtitle: bool) -> f32 {
     if ranges.is_empty() {
         return 1.;
     }
@@ -267,13 +269,13 @@ struct State<'a> {
     part: &'a str,
     r: &'a Row,
     n: usize,
-    time: f32,
-    fade: f32,
+    time: f64,
+    fade: f64,
     active: usize,
 }
 impl<'a> State<'a> {
     /// Index temporel du mot actif, y compris les intervalles non récités.
-    fn new(r: &'a Row, n: usize, time: f32, fade: f32) -> Self {
+    fn new(r: &'a Row, n: usize, time: f64, fade: f64) -> Self {
         let active = r
             .times
             .iter()
@@ -1545,7 +1547,7 @@ impl PaintRow<'_, '_> {
         if s.on("background-enable") {
             let mut ink = s.ink("background-color");
             if s.string("background-color").starts_with('#') {
-                ink[3] = unit(s.num("background-opacity", 1.));
+                ink[3] = unit(s.num("background-opacity", 1.) as f64);
             }
             self.rect(out, area, alpha(ink, a), radius, 0.);
         }
@@ -1874,14 +1876,17 @@ impl Cache {
         let Some(c) = atlas.at(time_ms) else {
             return Ok(([[0.; 4]; 7], [1920., 1080.], Vec::new()));
         };
-        let t = time_ms as f32;
-        let index = ((time_ms * c.fps / 1000.).floor() as u64)
-            .saturating_sub((c.start * c.fps / 1000.).ceil() as u64) as usize;
+        let t = time_ms;
+        let index = c
+            .rate
+            .frame(super::time::from_ms(t))
+            .saturating_sub(c.rate.first_at_or_after(super::time::from_ms(c.start)))
+            as usize;
         let Some(g) = c.rows.iter().find(|r| r.id == "global") else {
             return Err("global".into());
         };
         let global = State::new(g, index, t, 0.);
-        let fade_ms = global.num("fade-duration", 0.);
+        let fade_ms = global.num("fade-duration", 0.) as f64;
         let mut promotion = Row::default();
         if card > 0. {
             promotion.id = "qc-promotion".into();

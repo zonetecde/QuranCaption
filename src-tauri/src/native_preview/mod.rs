@@ -10,6 +10,8 @@ mod media;
 mod platform;
 mod player;
 mod text;
+mod time;
+use time::FrameRate;
 
 /// Convertit les diagnostics des bibliothèques en erreur IPC.
 fn err(e: impl std::fmt::Display) -> String {

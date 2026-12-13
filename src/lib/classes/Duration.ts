@@ -1,3 +1,4 @@
+import { durationMs, toSeconds } from '$lib/core/time';
 import { SerializableBase } from './misc/SerializableBase';
 
 export class Duration extends SerializableBase {
@@ -41,7 +42,7 @@ export class Duration extends SerializableBase {
 	}
 
 	toSeconds(): number {
-		return Math.floor(this.ms / 1000);
+		return toSeconds(durationMs(this.ms));
 	}
 
 	isNull() {

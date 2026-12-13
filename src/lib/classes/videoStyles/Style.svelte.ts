@@ -1,3 +1,4 @@
+import { normalizeTimeMs } from '$lib/core/time';
 import { SerializableBase } from '../misc/SerializableBase';
 import type { TimedOverlayRange } from '$lib/services/TimedOverlayRanges';
 import { resolveKeyframeVisibilityOpacity, resolvePreviewKeyframeValue } from './styleRuntime';
@@ -49,7 +50,7 @@ export class Style extends SerializableBase {
 	 * @returns {void}
 	 */
 	setKeyframe(time: number, value: Style['value']): void {
-		const normalizedTime = Math.max(0, Math.floor(time));
+		const normalizedTime = Math.max(0, normalizeTimeMs(time));
 		const existing = this.keyframes.find((keyframe) => keyframe.time === normalizedTime);
 		if (existing) existing.value = value;
 		else this.keyframes.push({ time: normalizedTime, value });
@@ -82,7 +83,7 @@ export class Style extends SerializableBase {
 	 * @returns {boolean} `true` si le temps contient une image clé.
 	 */
 	hasKeyframeAt(time: number): boolean {
-		const normalizedTime = Math.max(0, Math.floor(time));
+		const normalizedTime = Math.max(0, normalizeTimeMs(time));
 		return this.keyframes.some((keyframe) => keyframe.time === normalizedTime);
 	}
 
@@ -92,7 +93,7 @@ export class Style extends SerializableBase {
 	 * @returns {void}
 	 */
 	removeKeyframe(time: number): void {
-		const normalizedTime = Math.max(0, Math.floor(time));
+		const normalizedTime = Math.max(0, normalizeTimeMs(time));
 		this.keyframes = this.keyframes.filter((keyframe) => keyframe.time !== normalizedTime);
 	}
 

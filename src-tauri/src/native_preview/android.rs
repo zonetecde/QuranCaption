@@ -137,7 +137,7 @@ pub fn encoder(
     profile: &str,
     width: u32,
     height: u32,
-    fps: u32,
+    fps: FrameRate,
 ) -> Result<Vec<String>, String> {
     let mut failures = String::new();
     let choices = if kind == "h265" {
@@ -146,7 +146,7 @@ pub fn encoder(
         vec!["h264_mediacodec", "libopenh264", "libx264"]
     };
     let rate = format!("color=size={width}x{height}:rate={fps}");
-    let bitrate = ((width as u64 * height as u64 * fps as u64)
+    let bitrate = ((width as u64 * height as u64 * fps.rounded() as u64)
         / (if profile == "max_quality" { 3 } else { 5 }))
     .clamp(1500000, 60000000)
     .to_string();

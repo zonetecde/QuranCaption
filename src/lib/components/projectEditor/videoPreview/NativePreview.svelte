@@ -6,6 +6,7 @@
 </script>
 
 <script lang="ts">
+	import { playbackFps, timelineMsToSeconds, timelineSecondsToMs } from '$lib/core/time';
 	import { invoke } from '@tauri-apps/api/core';
 	import { prefetchTranscriptReferences } from '$lib/services/TranscriptReferenceService';
 	import { nativeCaptions } from '$lib/render/nativeCaptions';
@@ -32,10 +33,11 @@
 	let captionData = $derived.by(() => {
 		if (page === undefined) return '';
 		void globalState.getTimelineState.previewRefreshToken;
-		const captions = nativeCaptions(globalState.currentProject!, 30, [
-			page - 3000,
-			page + PAGE_MS + 3000
-		]);
+		const captions = nativeCaptions(
+			globalState.currentProject!,
+			playbackFps(globalState.getExportState.fps),
+			[page - 3000, page + PAGE_MS + 3000]
+		);
 		// Les éléments personnalisés sont rendus dans la surface, hors du DOM.
 		const library = globalState.presetLibrary;
 		if (library?.isGeneratingPreview) {
@@ -55,7 +57,11 @@
 		const media = JSON.parse(projectMedia);
 		if (mounted) {
 			untrack(() => {
-				void positionPlayer('load', globalState.getTimelineState.cursorPosition / 1000, { media });
+				void positionPlayer(
+					'load',
+					timelineMsToSeconds(globalState.getTimelineState.cursorPosition),
+					{ media }
+				);
 			});
 		}
 	});
@@ -82,7 +88,7 @@
 		time: number,
 		extra: object = {}
 	): Promise<void> {
-		page = Math.floor((time * 1000) / PAGE_MS) * PAGE_MS;
+		page = Math.floor(timelineSecondsToMs(time) / PAGE_MS) * PAGE_MS;
 		revision = ++nextRevision;
 		const captions = captionData === submitted ? undefined : JSON.parse(captionData);
 		submitted = captionData;
@@ -107,7 +113,7 @@
 
 	$effect(() => {
 		const position = globalState.getTimelineState.movePreviewTo;
-		if (position !== undefined) seek(position / 1000);
+		if (position !== undefined) seek(timelineMsToSeconds(position));
 	});
 
 	$effect(() => {
@@ -131,7 +137,7 @@
 					if (status.presented !== revision) return;
 					ready = true;
 					if (!seeking && status.duration) {
-						const position = Math.max(1, Math.round(status.time * 1000));
+						const position = Math.max(1, timelineSecondsToMs(status.time));
 						globalState.getTimelineState.cursorPosition = position;
 						page = Math.floor(position / PAGE_MS) * PAGE_MS;
 					}
@@ -146,7 +152,7 @@
 
 	/** Durée commune des deux sources. @returns {number} Durée en millisecondes. */
 	export function durationMs(): number {
-		return Math.round(status.duration * 1000);
+		return timelineSecondsToMs(status.duration);
 	}
 
 	/**
@@ -158,7 +164,7 @@
 		if (!mounted) return;
 		clearTimeout(queued);
 		seeking = false;
-		void positionPlayer('seek', positionMs / 1000);
+		void positionPlayer('seek', timelineMsToSeconds(positionMs));
 		if (!globalState.getVideoPreviewState.isPlaying) void send('toggle');
 	}
 
@@ -168,7 +174,7 @@
 		if (seeking) {
 			clearTimeout(queued);
 			seeking = false;
-			void positionPlayer('seek', globalState.getTimelineState.cursorPosition / 1000);
+			void positionPlayer('seek', timelineMsToSeconds(globalState.getTimelineState.cursorPosition));
 		} else if (!status.playing && status.duration && status.time >= status.duration - 0.001) {
 			void positionPlayer('seek', 0);
 		}
@@ -222,10 +228,14 @@
 				mounted = true;
 				void send('view', { view, settings: $state.snapshot(settings) });
 				if (first)
-					void positionPlayer('load', globalState.getTimelineState.cursorPosition / 1000, {
-						speed,
-						media: JSON.parse(projectMedia)
-					});
+					void positionPlayer(
+						'load',
+						timelineMsToSeconds(globalState.getTimelineState.cursorPosition),
+						{
+							speed,
+							media: JSON.parse(projectMedia)
+						}
+					);
 			}
 		}
 		/** Regroupe les mesures par trame et borne les requêtes simultanées. @param {number} now Temps navigateur. @returns {void} */

@@ -1,4 +1,11 @@
 <script lang="ts">
+	import {
+		frameRate,
+		normalizeTimeMs,
+		rangesDuration,
+		timelineSecondsToMs,
+		toMs
+	} from '$lib/core/time';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import * as notifications from '$lib/platform/android/exportNotifications';
 	import { onMount } from 'svelte';
@@ -117,10 +124,11 @@
 
 			if (isAndroid) await notifications.start(exportId, exportData.finalFileName);
 			const media = nativeMedia(project);
-			const exportStart = Math.round(exportData.videoStartTime || 0);
-			const exportEnd = Math.round(
-				exportData.videoEndTime > exportStart ? exportData.videoEndTime : media.duration * 1000
-			);
+			const exportStart = normalizeTimeMs(exportData.videoStartTime || 0);
+			const exportEnd =
+				exportData.videoEndTime > exportStart
+					? normalizeTimeMs(exportData.videoEndTime)
+					: timelineSecondsToMs(media.duration);
 			const recitationRanges = state.exportOnlyRecitation
 				? getRecitationRangesForExport(
 						subtitles.clips,
@@ -144,12 +152,8 @@
 				const exportCopy = get(LL).export as unknown as { noContentAfterSkips: () => string };
 				throw new Error(exportCopy.noContentAfterSkips());
 			}
-			let totalDuration = exportRanges.reduce(
-				(duration, range) => duration + range.end - range.start,
-				0
-			);
-
-			const fps = Math.round(exportData.fps || 30);
+			let totalDuration = toMs(rangesDuration(exportRanges));
+			const fps = exportData.fps || 30;
 			const preferences = exportData.preferences;
 			const settings = nativeSettings(project);
 			const captions = nativeCaptions(project, fps);
@@ -170,7 +174,7 @@
 
 			const output = {
 				path: isAndroid ? exportData.finalFileName : exportData.finalFilePath,
-				fps,
+				...frameRate(fps),
 				ranges: exportRanges,
 				images,
 				alpha: !images && state.exportWithoutBackground,

@@ -95,7 +95,12 @@ impl Drop for Pipe {
 
 /// Vérifie que le Mac peut ouvrir une session VideoToolbox pour ce format réel.
 #[cfg(target_os = "macos")]
-fn videotoolbox_available(name: &str, width: u32, height: u32, fps: u32) -> Result<bool, String> {
+fn videotoolbox_available(
+    name: &str,
+    width: u32,
+    height: u32,
+    fps: FrameRate,
+) -> Result<bool, String> {
     let source = format!("color=size={width}x{height}:rate={fps}");
     let test = command("ffmpeg")?
         .args([
@@ -135,7 +140,7 @@ pub fn encoder(
     profile: &str,
     width: u32,
     height: u32,
-    fps: u32,
+    fps: FrameRate,
 ) -> Result<Vec<String>, String> {
     use crate::exporter::{codec, types::ExportPerformanceProfile};
     let profile = if profile == "max_quality" {
@@ -169,7 +174,7 @@ pub fn encoder(
     if let Some(cap) = codec::compute_ffmpeg_thread_cap(profile) {
         args.extend(["-threads".into(), cap.to_string()]);
     }
-    args.extend(["-g".into(), (fps * 2).to_string()]);
+    args.extend(["-g".into(), (fps.rounded() * 2).to_string()]);
     Ok(args)
 }
 

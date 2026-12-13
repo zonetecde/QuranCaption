@@ -1,5 +1,6 @@
-﻿<script lang="ts">
+<script lang="ts">
 	import { invoke } from '@tauri-apps/api/core';
+	import { normalizeTimeMs } from '$lib/core/time';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import Exporter from '$lib/classes/Exporter';
 	import { getProjectSession } from '$lib/editor/projectSession';
@@ -499,7 +500,7 @@
 	 * @returns {void}
 	 */
 	function addSkipRange(): void {
-		const startTime = Math.max(0, Math.round(globalState.getTimelineState.cursorPosition));
+		const startTime = Math.max(0, normalizeTimeMs(globalState.getTimelineState.cursorPosition));
 		ProjectHistoryManager.track('add export skip range', () => {
 			globalState.getExportState.skipRanges.push({ startTime, endTime: startTime + 1000 });
 		});
@@ -512,7 +513,7 @@
 	 * @returns {void}
 	 */
 	function setSkipBoundary(range: ExportSkipRange, boundary: 'start' | 'end'): void {
-		const cursorTime = Math.max(0, Math.round(globalState.getTimelineState.cursorPosition));
+		const cursorTime = Math.max(0, normalizeTimeMs(globalState.getTimelineState.cursorPosition));
 		ProjectHistoryManager.track(`set export skip ${boundary}`, () => {
 			if (boundary === 'start') {
 				range.startTime = cursorTime;
@@ -1044,7 +1045,7 @@
 						type="number"
 						min="5"
 						max="60"
-						step="1"
+						step="any"
 						class="input w-full h-10"
 						bind:value={globalState.getExportState.fps}
 					/>

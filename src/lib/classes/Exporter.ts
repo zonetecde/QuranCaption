@@ -1,3 +1,4 @@
+import { relativeSeconds, timelineMsToSeconds, timelineSecondsToMs, toMs, wordTimeMs } from '$lib/core/time';
 import { SpeechClip, isTimedSubtitle } from './SpeechClip.svelte';
 import {
 	formatTranscriptReferencesForExport,
@@ -31,7 +32,7 @@ import IndopakQuranProvider from '$lib/services/IndopakQuranProvider';
 import Exportation, { ExportKind, ExportState } from './Exportation.svelte';
 import type { Project } from './Project';
 import { encodeProject } from '$lib/editor/projectFile';
-import { VerseTranslation } from './Translation.svelte';
+import { SpeechTranslation, VerseTranslation } from './Translation.svelte';
 import { ProjectService } from '$lib/services/ProjectService';
 import ModalManager from '$lib/components/modals/ModalManager';
 import { BatchService } from '$lib/services/batch/BatchService';
@@ -552,7 +553,7 @@ export default class Exporter {
 							: subtitle.getText(startTime, arabicStyles, 0);
 				} else {
 					const translation = subtitle.getTranslation(target);
-					if (subtitle instanceof SpeechClip && translation instanceof VerseTranslation) {
+					if (subtitle instanceof SpeechClip && translation instanceof SpeechTranslation) {
 						const language = projectTranslation.addedTranslationEditions.find(
 							(entry) => entry.name === target
 						)!;
@@ -580,7 +581,7 @@ export default class Exporter {
 							Boolean(settings.exportVerseNumbers[target])
 						);
 						text += prefix + translated + suffix;
-					} else text += translation?.getText() ?? '';
+					} else if (translation && 'getText' in translation) text += translation.getText();
 				}
 
 				text += '\n';
@@ -678,7 +679,7 @@ export default class Exporter {
 			.clips.filter(isTimedSubtitle)
 			.map((clip, index) => {
 				const verse = clip instanceof SubtitleClip ? clip : null;
-				const alignmentBaseTimeS = clip.alignmentMetadata?.timeFrom ?? clip.startTime / 1000;
+				const alignmentBaseTimeS = clip.alignmentMetadata?.timeFrom ?? timelineMsToSeconds(clip.startTime);
 				const speech =
 					clip instanceof SpeechClip
 						? getTranscriptReferenceRenderParts(clip.parts, 'Uthmani', 'Hafs', false)
@@ -740,8 +741,8 @@ export default class Exporter {
 								refTo: clip.alignmentMetadata.refTo,
 								matchedText: clip.alignmentMetadata.matchedText,
 								specialType: clip.alignmentMetadata.specialType ?? null,
-								timeFromMs: Math.round(clip.alignmentMetadata.timeFrom * 1000),
-								timeToMs: Math.round(clip.alignmentMetadata.timeTo * 1000)
+								timeFromMs: timelineSecondsToMs(clip.alignmentMetadata.timeFrom),
+								timeToMs: timelineSecondsToMs(clip.alignmentMetadata.timeTo)
 							}
 						: null,
 					words:
@@ -749,14 +750,14 @@ export default class Exporter {
 							location: word.location,
 							word: word.word ?? arabicWords[wordIndex] ?? null,
 							translation: verse?.wbwTranslation[wordIndex] ?? null,
-							relativeStartMs: Math.round(word.start * 1000),
-							relativeEndMs: Math.round(word.end * 1000),
-							startTimeMs: Math.round((alignmentBaseTimeS + word.start) * 1000),
-							endTimeMs: Math.round((alignmentBaseTimeS + word.end) * 1000)
+							relativeStartMs: toMs(relativeSeconds(word.start)),
+							relativeEndMs: toMs(relativeSeconds(word.end)),
+							startTimeMs: wordTimeMs(alignmentBaseTimeS, word.start),
+							endTimeMs: wordTimeMs(alignmentBaseTimeS, word.end)
 						})) ?? fallbackWords,
 					translations: Object.fromEntries(
 						Object.entries(clip.translations).map(([editionName, translation]) => {
-							if (clip instanceof SpeechClip && translation instanceof VerseTranslation) {
+							if (clip instanceof SpeechClip && translation instanceof SpeechTranslation) {
 								const rendered = translatedParts(
 									projectData.content.projectTranslation,
 									clip,
@@ -769,15 +770,12 @@ export default class Exporter {
 										text: rendered.map((part) => part.text).join(''),
 										type: translation.type,
 										status: translation.status,
-										partTexts: translation.partTexts,
-										partStyles: translation.partStyles,
-										partWbwRanges: translation.partWbwRanges,
-										quranSegments: translation.quranSegments
+										parts: translation.parts
 									}
 								];
 							}
 							const translationData =
-								translation && typeof translation === 'object' ? translation : null;
+								translation && 'text' in translation ? translation : null;
 
 							return [
 								editionName,

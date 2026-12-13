@@ -1,3 +1,4 @@
+import { normalizeTimeMs } from '$lib/core/time';
 import { globalState } from '$lib/runes/main.svelte';
 import { SerializableBase } from '../misc/SerializableBase';
 import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
@@ -156,7 +157,7 @@ export class StylesData extends SerializableBase {
 
 	/** Vérifie la présence d'une image clé. @param {StyleName} styleId Style inspecté. @param {number} time Position. @param {number[]} clipIds Clips ciblés. @returns {boolean} Résultat du contrôle. */
 	hasKeyframeAt(styleId: StyleName, time: number, clipIds: number[] = []): boolean {
-		return this.getKeyframeTimes(styleId, clipIds).includes(Math.max(0, Math.floor(time)));
+		return this.getKeyframeTimes(styleId, clipIds).includes(Math.max(0, normalizeTimeMs(time)));
 	}
 
 	/** Supprime une image clé. @param {StyleName} styleId Style modifié. @param {number} time Position. @param {number[]} clipIds Clips ciblés. @returns {void} */

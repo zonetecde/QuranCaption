@@ -1,3 +1,12 @@
+import {
+	durationMs,
+	frameRate,
+	frameTime,
+	playbackFps,
+	sourceMs,
+	timelineMsToSeconds,
+	toSeconds
+} from '$lib/core/time';
 import { AssetClip, AssetType, TrackType, type Project } from '$lib/classes';
 import { VideoTrackTiming } from '$lib/core/VideoTrackTiming';
 import { assertRenderableTracks, renderTrack } from '$lib/core/tracks';
@@ -54,9 +63,10 @@ export function nativeSettings(project: Project) {
  */
 export function nativeMedia(project: Project) {
 	const content = project.content;
+	const rate = frameRate(playbackFps(project.projectEditorState?.export?.fps));
 	const duration = Math.max(
-		1 / 30,
-		content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms / 1000
+		toSeconds(frameTime(1, rate)),
+		toSeconds(durationMs(content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms))
 	);
 	const styles = content.videoStyle.getStylesOfTarget('global');
 	const schedule = videoSchedule(project);
@@ -81,9 +91,9 @@ export function nativeMedia(project: Project) {
 					clip.loopUntilAudioEnd || (video && image && clips.length === 1 && clip.endTime === 0);
 				return {
 					path: asset.filePath,
-					start: start / 1000,
-					end: full ? duration : end / 1000,
-					offset: (clip.sourceStartTime ?? 0) / 1000,
+					start: timelineMsToSeconds(start),
+					end: full ? duration : timelineMsToSeconds(end),
+					offset: toSeconds(sourceMs(clip.sourceStartTime ?? 0)),
 					image,
 					repeat: clip.loopUntilAudioEnd ?? false,
 					volume: (clip.volumePercent ?? 100) / 100,
@@ -96,6 +106,7 @@ export function nativeMedia(project: Project) {
 	}
 	const front = content.assets.find((asset) => asset.id === content.foreground?.assetId);
 	return {
+		...rate,
 		duration,
 		videos: sources(
 			schedule.map(({ clip }) => clip),

@@ -27,11 +27,18 @@ struct Range {
     start: f64,
     end: f64,
 }
+impl Range {
+    /// Durée de la coupe dans le même repère que les trames vidéo et les retards audio.
+    fn duration_us(&self) -> u64 {
+        time::from_ms(self.end).saturating_sub(time::from_ms(self.start))
+    }
+}
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Output {
     path: String,
-    fps: u32,
+    #[serde(flatten)]
+    rate: FrameRate,
     ranges: Vec<Range>,
     codec: String,
     profile: String,
@@ -82,7 +89,7 @@ pub async fn render_project(
     let started = Instant::now();
     log::info!(
         "export: {} fps, codec={}, profile={}, ranges={}, captions={}",
-        output.fps,
+        output.rate,
         output.codec,
         output.profile,
         output.ranges.len(),
@@ -118,11 +125,11 @@ fn audio(
     transition: f64,
 ) {
     let mut parts = Vec::new();
-    let mut elapsed = 0.;
+    let mut elapsed = 0_u64;
     let mut labels = String::new();
     for r in &out.ranges {
-        let start = r.start / 1000.;
-        let end = r.end / 1000.;
+        let start = time::seconds(time::from_ms(r.start));
+        let end = time::seconds(time::from_ms(r.end));
         for c in &media.audios {
             let a = start.max(c.start);
             let b = end.min(c.end);
@@ -138,11 +145,12 @@ fn audio(
                 c.path.clone(),
             ]);
             let idx = parts.len() + 1;
-            let delay = ((elapsed + a - start) * 48000.).round() as u64;
+            let offset_us = elapsed + time::from_seconds(a - start);
+            let delay = (offset_us * 48 + 500) / 1000;
             parts.push(format!("[{idx}:a:0]aresample=48000,asetpts=PTS-STARTPTS,atrim=duration={:.8},volume={},adelay={delay}S:all=1[a{idx}]",b-a,c.volume));
             labels.push_str(&format!("[a{idx}]"));
         }
-        elapsed += end - start;
+        elapsed += r.duration_us();
     }
     if parts.is_empty() {
         args.extend(["-map", "0:v:0", "-an"].map(String::from));
@@ -206,15 +214,26 @@ fn run(
     out: Output,
     job: &Job,
 ) -> Result<String, String> {
-    let fps = out.fps;
-    if !(1..=120).contains(&fps) || out.ranges.iter().any(|r| r.start < 0. || r.start >= r.end) {
+    let fps = out.rate;
+    if !fps.valid()
+        || out.ranges.is_empty()
+        || out
+            .ranges
+            .iter()
+            .any(|r| r.start < 0. || r.duration_us() == 0)
+    {
         return Err("fps / range".into());
     }
-    let total = out
+    let total_us = out
         .ranges
         .iter()
-        .map(|r| (r.end - r.start) / 1000.)
-        .sum::<f64>();
+        .map(|r| r.duration_us() as u128)
+        .sum::<u128>();
+    if total_us > (1 << 53) {
+        return Err("range".into());
+    }
+    let total_us = total_us as u64;
+    let total = time::seconds(total_us);
     let transition = 0.4f64.min(total / 2.);
     let extra = if out.promotion.is_some() && !out.alpha && out.images.is_none() {
         3.5 - transition
@@ -228,7 +247,7 @@ fn run(
     };
     let duration = total + extra;
     let count = out.images.as_ref().map_or_else(
-        || (duration * fps as f64 - 1e-8).ceil() as u64,
+        || fps.first_at_or_after(total_us + time::from_seconds(extra)),
         |v| v.len() as u64,
     );
     if count == 0 {
@@ -484,12 +503,13 @@ fn run(
     };
     let mut layers = media::Layers::default();
     let mut segment = 0;
-    let mut elapsed = 0.;
+    let mut elapsed = 0_u64;
     for n in 0..count {
         if job.cancel.load(Ordering::Acquire) {
             return Err("EXPORT_CANCELLED".into());
         }
-        let t = n as f64 / fps as f64 - lead;
+        let frame_us = fps.time_us(n);
+        let t = time::seconds(frame_us) - lead;
         let card = if extra == 0. {
             0.
         } else if lead > 0. {
@@ -502,18 +522,26 @@ fn run(
             layers = media::Layers::default();
             times[n as usize]
         } else {
-            let time = t.clamp(0., (total - 0.00001).max(0.)) * 1000.;
+            let time = frame_us
+                .saturating_sub(time::from_seconds(lead))
+                .min(total_us - 1);
             while segment + 1 < out.ranges.len()
-                && time >= elapsed + out.ranges[segment].end - out.ranges[segment].start
+                && time >= elapsed + out.ranges[segment].duration_us()
             {
-                elapsed += out.ranges[segment].end - out.ranges[segment].start;
+                elapsed += out.ranges[segment].duration_us();
                 segment += 1;
                 layers = media::Layers::default();
             }
-            out.ranges[segment].start + time - elapsed
+            (time::from_ms(out.ranges[segment].start) + (time - elapsed)) as f64 / 1000.
         };
         if !out.alpha && card < 1. {
-            layers.upload(&mut gpu, &media, time_ms / 1000., n, fps)?;
+            layers.upload(
+                &mut gpu,
+                &media,
+                time::seconds(time::from_ms(time_ms)),
+                n,
+                fps,
+            )?;
         }
         let fade = if out.images.is_some() {
             1.

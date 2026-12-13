@@ -30,6 +30,7 @@ describe('Style keyframes', () => {
 
 		style.setKeyframe(2000.75, 80);
 
+		expect(style.getValueAt(2000.749)).toBe(10);
 		expect(style.getValueAt(2000.75)).toBe(80);
 	});
 

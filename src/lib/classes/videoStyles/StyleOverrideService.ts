@@ -1,3 +1,4 @@
+import { normalizeTimeMs } from '$lib/core/time';
 import type { Category } from './Category.svelte.js';
 import type { Style } from './Style.svelte.js';
 import {
@@ -46,7 +47,7 @@ export class StyleOverrideService {
 			return;
 		}
 		if (context.target === 'global' && !isGlobalClipStyleId(styleId)) return;
-		const normalizedTime = Math.max(0, Math.floor(time));
+		const normalizedTime = Math.max(0, normalizeTimeMs(time));
 		for (const clipId of clipIds) {
 			context.overrideKeyframes[clipId] ??= {};
 			// Relire le tableau réactif après affectation pour conserver la première image clé.
@@ -115,7 +116,7 @@ export class StyleOverrideService {
 			context.findStyle(styleId)?.removeKeyframe(time);
 			return;
 		}
-		const normalizedTime = Math.max(0, Math.floor(time));
+		const normalizedTime = Math.max(0, normalizeTimeMs(time));
 		for (const clipId of clipIds) {
 			const byStyle = context.overrideKeyframes[clipId];
 			if (!byStyle?.[styleId]) continue;

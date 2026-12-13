@@ -1,3 +1,14 @@
+import {
+	durationBetween,
+	relativeSeconds,
+	relativeTo,
+	shiftWord,
+	timelineMs,
+	timelineSeconds,
+	toSeconds,
+	wordTimeMs
+} from './time';
+
 type WordRange = {
 	startWordIndex: number;
 	endWordIndex: number;
@@ -45,11 +56,11 @@ export class WordTiming {
 			const candidates = [
 				{
 					leftEndWordIndex: wordIndex - 1,
-					splitTimeMs: Math.round((metadata.timeFrom + word.start) * 1000)
+					splitTimeMs: wordTimeMs(metadata.timeFrom, word.start)
 				},
 				{
 					leftEndWordIndex: wordIndex,
-					splitTimeMs: Math.round((metadata.timeFrom + word.end) * 1000)
+					splitTimeMs: wordTimeMs(metadata.timeFrom, word.end)
 				}
 			];
 			for (const candidate of candidates) {
@@ -78,21 +89,23 @@ export class WordTiming {
 		const metadata = clip.alignmentMetadata;
 		if (!metadata?.words.length) return null;
 
-		const splitOffsetS = splitTimeMs / 1000 - metadata.timeFrom;
+		const split = relativeTo(timelineMs(splitTimeMs), timelineSeconds(metadata.timeFrom));
 		let leftEndWordIndex: number | null = null;
 		for (const word of metadata.words) {
 			const wordIndex = this.getWordIndexFromLocation(word.location);
 			if (wordIndex === null) continue;
-			if (splitOffsetS <= word.start) {
+			const start = relativeSeconds(word.start);
+			const end = relativeSeconds(word.end);
+			if (split <= start) {
 				leftEndWordIndex = wordIndex - 1;
 				break;
 			}
-			if (splitOffsetS >= word.end) {
+			if (split >= end) {
 				leftEndWordIndex = wordIndex;
 				continue;
 			}
-			const leftDuration = splitOffsetS - word.start;
-			const rightDuration = word.end - splitOffsetS;
+			const leftDuration = split - start;
+			const rightDuration = end - split;
 			leftEndWordIndex = leftDuration >= rightDuration ? wordIndex : wordIndex - 1;
 			break;
 		}
@@ -125,7 +138,10 @@ export class WordTiming {
 		timeFromS: number,
 		timeToS: number
 	): M {
-		const clipDurationS = Math.max(0, timeToS - timeFromS);
+		const clipDurationS = toSeconds(
+			durationBetween(timelineSeconds(timeFromS), timelineSeconds(timeToS))
+		);
+		const offset = relativeSeconds(-offsetS);
 		let previousEnd = 0;
 		const words = metadata.words
 			.filter((word) => {
@@ -133,8 +149,8 @@ export class WordTiming {
 				return index !== null && index >= startWordIndex && index <= endWordIndex;
 			})
 			.map((word) => {
-				const start = Math.max(previousEnd, Math.min(clipDurationS, word.start - offsetS));
-				const end = Math.max(start, Math.min(clipDurationS, word.end - offsetS));
+				const start = Math.max(previousEnd, Math.min(clipDurationS, shiftWord(word.start, offset)));
+				const end = Math.max(start, Math.min(clipDurationS, shiftWord(word.end, offset)));
 				previousEnd = end;
 				return { ...word, start, end };
 			});

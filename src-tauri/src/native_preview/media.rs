@@ -31,6 +31,8 @@ pub struct Fade {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectMedia {
+    #[serde(flatten)]
+    pub rate: FrameRate,
     pub videos: Vec<Clip>,
     pub audios: Vec<Clip>,
     pub(super) front: Option<Clip>,
@@ -64,6 +66,9 @@ impl Fade {
 impl ProjectMedia {
     /// Résout une seule fois les URI de la médiathèque, y compris les médias réutilisés.
     pub fn resolve(&mut self, preview: bool) -> Result<(), String> {
+        if !self.rate.valid() {
+            return Err("fps".into());
+        }
         let mut files = std::collections::HashMap::new();
         for clip in self
             .videos
@@ -149,7 +154,13 @@ pub struct Decoder {
 
 impl Decoder {
     /// File bornée à trois images. Le recyclage évite de réallouer 8 Mo à chaque trame.
-    fn new(clip: &Clip, index: usize, time: f64, frame: u64, fps: u32) -> Result<Self, String> {
+    fn new(
+        clip: &Clip,
+        index: usize,
+        time: f64,
+        frame: u64,
+        fps: FrameRate,
+    ) -> Result<Self, String> {
         let source = Source::open(clip)?;
         let (recycle, pool) = mpsc::channel();
         let mut decoder = Self {
@@ -270,7 +281,7 @@ impl Layers {
         media: &ProjectMedia,
         time: f64,
         frame: u64,
-        fps: u32,
+        fps: FrameRate,
     ) -> Result<(), String> {
         let mut active = media
             .videos
@@ -361,7 +372,14 @@ fn macos_media() {
             volume: 1.,
             zoom: 1.,
         };
-        let mut decoder = Decoder::new(&clip, 0, 0.25, 0, 24).unwrap();
+        let mut decoder = Decoder::new(
+            &clip,
+            0,
+            0.25,
+            0,
+            serde_json::from_str(r#"{"fps":24}"#).unwrap(),
+        )
+        .unwrap();
         let rgba = decoder.at(0).unwrap();
         assert_eq!(rgba.len(), 640 * 360 * 4);
         assert!(rgba[channel] > 170);

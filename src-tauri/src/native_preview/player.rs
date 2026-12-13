@@ -186,16 +186,18 @@ pub fn run(
             p.started = None;
             p.base = media.duration;
         }
-        let frame = ((now * 30.).floor() as u64)
-            .min(((media.duration * 30.).ceil() as u64).saturating_sub(1));
-        let sample = if playing {
-            frame as f64 / 30.
+        let us = time::from_seconds(now).min(time::from_seconds(media.duration).saturating_sub(1));
+        let frame = media.rate.frame(us);
+        let sample_us = if playing {
+            media.rate.time_us(frame)
         } else {
-            now.min((media.duration - 0.00001).max(0.))
+            us
         };
+        let sample = time::seconds(sample_us);
         let result = (|| -> Result<(), String> {
             if p.frame != Some(frame) {
-                p.layers.upload(&mut gpu, media, sample, frame, 30)?;
+                p.layers
+                    .upload(&mut gpu, media, sample, frame, media.rate)?;
                 p.frame = Some(frame);
                 dirty = true;
             }
@@ -204,8 +206,8 @@ pub fn run(
                     &view,
                     &settings,
                     p.layers.mix,
-                    sample * 1000.,
-                    media.fade.level(now, media.duration, false),
+                    sample_us as f64 / 1000.,
+                    media.fade.level(sample, media.duration, false),
                 )?;
             }
             if playing {

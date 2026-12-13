@@ -1,3 +1,4 @@
+import { relativeMs, relativeSeconds, toMs, toSeconds } from '$lib/core/time';
 /**
  * Convertit une position ou une durée de la timeline en pixels CSS.
  * @param {number} ms Temps en millisecondes.
@@ -6,7 +7,7 @@
  * @returns {number} Abscisse ou distance.
  */
 export function timeToPixels(ms: number, zoom: number, origin = 0): number {
-	return origin + (ms / 1000) * zoom;
+	return origin + toSeconds(relativeMs(ms)) * zoom;
 }
 
 /**
@@ -14,10 +15,10 @@ export function timeToPixels(ms: number, zoom: number, origin = 0): number {
  * @param {number} px Position ou delta en pixels CSS.
  * @param {number} zoom Pixels par seconde.
  * @param {number} [origin] Origine de la piste en pixels.
- * @returns {number} Temps signé, sans arrondi intermédiaire.
+ * @returns {number} Temps signé, à la microseconde.
  */
 export function pixelsToTime(px: number, zoom: number, origin = 0): number {
-	return ((px - origin) / Math.max(zoom, 0.0001)) * 1000;
+	return toMs(relativeSeconds((px - origin) / Math.max(zoom, 0.0001)));
 }
 
 /**

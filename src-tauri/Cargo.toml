@@ -118,7 +118,11 @@ objc2-app-kit = { version = "0.3", default-features = false, features = ["NSGrap
 naga = { version = "26", features = ["wgsl-in", "msl-out"] }
 
 [target.'cfg(windows)'.dependencies]
+minisign-verify = "0.2.5"
+sevenz-rust2 = { version = "0.20.2", default-features = false }
+tempfile = "3"
 windows-sys = { version = "0.61", optional = true, features = ["Win32_UI_WindowsAndMessaging", "Win32_Graphics_Gdi"] }
+zip = { version = "2.2", default-features = false, features = ["deflate"] }
 
 [profile.dev.package.tiny-skia]
 opt-level = 3

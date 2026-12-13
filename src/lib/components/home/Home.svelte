@@ -1,6 +1,7 @@
 ﻿<script lang="ts">
 	import { display } from '$lib/runes/display.svelte';
-	import { isAndroid } from '$lib/platform/capabilities';
+	import { isAndroid, isWindows } from '$lib/platform/capabilities';
+	import { invoke } from '@tauri-apps/api/core';
 	import { withSelectedFile } from '$lib/platform/files';
 	import { fade } from 'svelte/transition';
 	import { onMount } from 'svelte';
@@ -487,6 +488,7 @@
 	});
 
 	onMount(async () => {
+		const mediaSetup = offerMediaSetup();
 		await VersionService.init();
 
 		// Verifie les mises a jour
@@ -535,6 +537,10 @@
 		}
 
 		if (promise) await promise;
+		if (await mediaSetup) {
+			tourAfterMediaSetup = !globalState.settings?.persistentUiState.hasSeenTour;
+			return;
+		}
 		if (globalState.settings && !globalState.settings.persistentUiState.hasSeenTour) {
 			if (isAndroid && !globalState.settings.persistentUiState.hasSelectedLanguage) {
 				firstLaunchLanguageModalVisible = true;
@@ -543,6 +549,41 @@
 			setTimeout(() => TourManager.start(), 600);
 		}
 	});
+
+	let tourAfterMediaSetup = $state(false);
+	$effect(() => {
+		if (tourAfterMediaSetup && !globalState.uiState.isSettingsOpen) {
+			tourAfterMediaSetup = false;
+			setTimeout(() => TourManager.start(), 200);
+		}
+	});
+
+	/**
+	 * Propose les outils manquants au démarrage sans lancer de téléchargement.
+	 * @returns {Promise<boolean>} Vrai si le panneau a été ouvert.
+	 */
+	async function offerMediaSetup(): Promise<boolean> {
+		const settings = globalState.settings;
+		const ui = globalState.uiState;
+		if (!isWindows || ui.mediaDependenciesChecked || !settings) return false;
+		ui.mediaDependenciesChecked = true;
+		try {
+			const tools = await invoke<{ package: string; state: string }[]>('media_dependencies_status');
+			const missing = tools.some(
+				(tool) =>
+					(tool.state === 'missing' || tool.state === 'incompatible') &&
+					(tool.package === 'media' || !settings.persistentUiState.hasSeenMediaDependencySetup)
+			);
+			if (!missing || globalState.currentProject || ui.isSettingsOpen) return false;
+			await ModalManager.mediaDependenciesSettings();
+			settings.persistentUiState.hasSeenMediaDependencySetup = true;
+			void Settings.save().catch(console.error);
+			return true;
+		} catch (error) {
+			console.error(error);
+			return false;
+		}
+	}
 
 	async function importProject() {
 		// Open a dialog

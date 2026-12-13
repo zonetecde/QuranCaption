@@ -136,6 +136,7 @@ class GlobalState {
 		activeExportId: null as string | null,
 		showReflectionPrompt: false,
 		isSettingsOpen: false,
+		mediaDependenciesChecked: false,
 		selectedStatuses: Status.getAllStatuses(),
 		showProjects: true,
 		showBatches: true,
@@ -153,6 +154,7 @@ class GlobalState {
 			| 'quran-foundation'
 			| 'default-values'
 			| 'backup'
+			| 'media-dependencies'
 			| 'support'
 			| 'contact'
 			| 'about',

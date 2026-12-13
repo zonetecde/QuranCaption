@@ -40,9 +40,9 @@ pub fn format_ffprobe_exec_failed(details: &str) -> String {
 }
 
 /// Extrait la première ligne de sortie de version d'un binaire.
-fn get_binary_version_line(binary_path: &str) -> Option<String> {
+fn get_binary_version_line(binary_path: &str, name: &str) -> Option<String> {
     let mut cmd = Command::new(binary_path);
-    cmd.arg("-version");
+    cmd.arg(if name == "yt-dlp" { "--version" } else { "-version" });
     configure_command_no_window(&mut cmd);
     match cmd.output() {
         Ok(output) if output.status.success() => {
@@ -72,7 +72,7 @@ pub fn diagnose_media_binaries() -> Vec<BinaryDiagnosticResult> {
             let version_output = debug
                 .resolved_path
                 .as_deref()
-                .and_then(get_binary_version_line);
+                .and_then(|path| get_binary_version_line(path, name));
             BinaryDiagnosticResult {
                 name: debug.name,
                 resolved_path: debug.resolved_path,

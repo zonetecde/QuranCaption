@@ -159,10 +159,16 @@ pub async fn download_from_youtube(
         return Err(format!("Unable to create directory: {}", e));
     }
 
-    let yt_dlp_path =
-        binaries::resolve_binary("yt-dlp").ok_or_else(|| "yt-dlp binary not found".to_string())?;
-    let ffmpeg_path =
-        binaries::resolve_binary("ffmpeg").ok_or_else(|| "ffmpeg binary not found".to_string())?;
+    let yt_dlp_path = binaries::resolve_binary("yt-dlp").ok_or(if cfg!(windows) {
+        "media_dependencies_missing"
+    } else {
+        "yt-dlp binary not found"
+    })?;
+    let ffmpeg_path = binaries::resolve_binary("ffmpeg").ok_or(if cfg!(windows) {
+        "media_dependencies_missing"
+    } else {
+        "ffmpeg binary not found"
+    })?;
     let ffmpeg_dir = Path::new(&ffmpeg_path)
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -173,14 +179,23 @@ pub async fn download_from_youtube(
         "--restrict-filenames",
         "--trim-filenames",
         "120",
+        "--no-colors",
+    ];
+    #[cfg(not(windows))]
+    args.extend_from_slice(&[
         "--js-runtimes",
         "node",
         "--js-runtimes",
         "bun",
         "--js-runtimes",
         "deno",
-        "--no-colors",
-    ];
+    ]);
+    #[cfg(windows)]
+    let runtime = binaries::managed::js_runtime().ok_or("media_dependencies_missing")?;
+    #[cfg(windows)]
+    args.extend_from_slice(&[
+        "--ignore-config", "--no-update", "--no-js-runtimes", "--js-runtimes", &runtime,
+    ]);
     let ffmpeg_dir_str;
     if let Some(dir) = ffmpeg_dir {
         ffmpeg_dir_str = dir;
@@ -275,7 +290,7 @@ pub async fn download_from_youtube(
     if has_playlist && has_explicit_video {
         args.push("--no-playlist");
     }
-    args.push(&url);
+    args.extend_from_slice(&["--", &url]);
 
     let mut cmd = Command::new(&yt_dlp_path);
     cmd.args(&args);

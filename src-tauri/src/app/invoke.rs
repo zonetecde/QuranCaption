@@ -125,6 +125,12 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         commands::screenshot::capture_screen_for_color_picker,
         commands::waveform::get_audio_waveform,
         commands::diagnostics::diagnose_media_binaries,
+        #[cfg(windows)]
+        crate::binaries::managed::media_dependencies_status,
+        #[cfg(windows)]
+        crate::binaries::managed::media_dependencies_check_updates,
+        #[cfg(windows)]
+        crate::binaries::managed::install_media_dependency,
         #[cfg(desktop)]
         commands::youtube::youtube_auth_status,
         #[cfg(desktop)]

@@ -2863,6 +2863,41 @@ const zh = {
 		groupTransitions: '过渡'
 	},
 	settings: {
+		mediaDependencies: {
+			title: '媒体工具',
+			description: '安装所需的工具。更新 Quran Caption 后，这些工具仍可使用。',
+			media: '用于预览、导入、音频处理和导出视频。',
+			youtube: '可选。用于从受支持的网站下载音频和视频。',
+			runtime: '可选。下载 YouTube 媒体需要 Deno 或兼容的 Node.js。',
+			checking: '正在检测媒体工具…',
+			install: '安装',
+			repair: '修复',
+			update: '更新',
+			recheck: '重新检测',
+			checkUpdates: '检查更新',
+			noUpdates: '已安装的媒体工具均为最新版本。',
+			requiredForYouTube: '请安装媒体工具和 YouTube 组件，以便从此网站下载。',
+			state: {
+				installed: '已安装',
+				detected: '在此设备上检测到',
+				missing: '缺失',
+				incompatible: '不兼容或已损坏'
+			},
+			phase: {
+				downloading: '正在下载…',
+				verifying: '正在验证完整性…',
+				extracting: '正在解压…',
+				testing: '正在测试安装…'
+			},
+			error: {
+				unavailable: '此设备无法安装媒体工具。',
+				busy: '此组件正在安装。',
+				catalogue_changed: '目录已更新。请核对版本后重试。',
+				network: '下载未能完成。请检查网络连接后重试。',
+				verification: '完整性验证失败。请重新下载。',
+				installation: '无法安装此组件。请检查可用磁盘空间后重试。'
+			}
+		},
 		quickPresets: '快速预设',
 		loadsEndpointModel: '仅加载端点和模型',
 		providerApiKeyPlaceholder: '提供商 API 密钥',

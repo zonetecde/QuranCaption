@@ -1,5 +1,9 @@
 mod diagnostics;
+#[cfg(windows)]
+pub mod managed;
 mod resolver;
+#[cfg(windows)]
+mod windows_probe;
 
 pub use diagnostics::{BinaryResolutionAttempt, BinaryResolveError};
 pub use resolver::{

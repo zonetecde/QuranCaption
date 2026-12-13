@@ -3208,6 +3208,45 @@ const fr = {
 		groupTransitions: 'Transitions'
 	},
 	settings: {
+		mediaDependencies: {
+			title: 'Outils multimédias',
+			description:
+				'Installez les outils dont vous avez besoin. Ils restent disponibles après les mises à jour de Quran Caption.',
+			media: 'Nécessaires pour l’aperçu, l’import, le traitement audio et l’export vidéo.',
+			youtube: 'Facultatif. Télécharge l’audio et la vidéo depuis les sites pris en charge.',
+			runtime:
+				'Facultatif. Les téléchargements YouTube utilisent Deno ou une version compatible de Node.js.',
+			checking: 'Détection des outils multimédias…',
+			install: 'Installer',
+			repair: 'Réparer',
+			update: 'Mettre à jour',
+			recheck: 'Relancer la détection',
+			checkUpdates: 'Rechercher des mises à jour',
+			noUpdates: 'Les outils multimédias installés sont à jour.',
+			requiredForYouTube:
+				'Installez les outils multimédias et les composants YouTube pour télécharger depuis ce site.',
+			state: {
+				installed: 'Installé',
+				detected: 'Détecté sur cet appareil',
+				missing: 'Manquant',
+				incompatible: 'Incompatible ou endommagé'
+			},
+			phase: {
+				downloading: 'Téléchargement…',
+				verifying: 'Vérification de l’intégrité…',
+				extracting: 'Extraction…',
+				testing: 'Test de l’installation…'
+			},
+			error: {
+				unavailable: 'L’installation des outils multimédias est indisponible sur cet appareil.',
+				busy: 'L’installation de ce composant est déjà en cours.',
+				catalogue_changed: 'Le catalogue a changé. Vérifiez la version et réessayez.',
+				network: 'Le téléchargement a échoué. Vérifiez votre connexion et réessayez.',
+				verification: 'La vérification de l’intégrité a échoué. Relancez le téléchargement.',
+				installation:
+					'Le composant n’a pas pu être installé. Vérifiez l’espace disque disponible et réessayez.'
+			}
+		},
 		quickPresets: 'Préréglages rapides',
 		loadsEndpointModel: "Charge l'endpoint et le modèle uniquement",
 		providerApiKeyPlaceholder: 'Clé API du fournisseur',

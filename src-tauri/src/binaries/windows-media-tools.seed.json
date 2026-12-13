@@ -1,0 +1,49 @@
+{
+	"revision": 1,
+	"packages": {
+		"media": {
+			"version": "9.1",
+			"url": "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-full_build.7z",
+			"size": 75452955,
+			"sha256": "1a86f2c8b51b4990ae9a0b0f8bd4f345f5c79389d293ac3fda128a58ec507b16",
+			"files": [
+				{
+					"name": "ffmpeg.exe",
+					"size": 231078400,
+					"sha256": "3ab4a9c404504ebff6662d6a48661db952f88ee7fb7d5949a711cad7a763b2cf"
+				},
+				{
+					"name": "ffprobe.exe",
+					"size": 230862848,
+					"sha256": "ff181a5b52664aae7a9f673c3a718440706b33511e8a3e38064ff4f21f1a7bed"
+				}
+			]
+		},
+		"yt-dlp": {
+			"version": "2026.12.06",
+			"url": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.06/yt-dlp.exe",
+			"size": 23634477,
+			"sha256": "ac8abef21e2c2a6a341cff7969b05497aad40390b22beb5ab1bd1cdcf8792df5",
+			"files": [
+				{
+					"name": "yt-dlp.exe",
+					"size": 23634477,
+					"sha256": "ac8abef21e2c2a6a341cff7969b05497aad40390b22beb5ab1bd1cdcf8792df5"
+				}
+			]
+		},
+		"deno": {
+			"version": "2.9.9",
+			"url": "https://github.com/denoland/deno/releases/download/v2.9.9/deno-x86_64-pc-windows-msvc.zip",
+			"size": 44360302,
+			"sha256": "efdeb5d780faba02b4af2dddaaae6b360c188f97f0e43774df56e0240b7aeade",
+			"files": [
+				{
+					"name": "deno.exe",
+					"size": 101419296,
+					"sha256": "0c4af03c7512cd49fb3133539a75d4df13359ea4dc60fbf0029c8303ec061b88"
+				}
+			]
+		}
+	}
+}

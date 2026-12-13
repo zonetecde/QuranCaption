@@ -3,7 +3,7 @@
 	import TranscriptKeySettings from './TranscriptKeySettings.svelte';
 	import { modalSheet } from '$lib/services/modalSheet.svelte';
 	import { display } from '$lib/runes/display.svelte';
-	import { isAndroid } from '$lib/platform/capabilities';
+	import { isAndroid, isWindows } from '$lib/platform/capabilities';
 	import Settings, { SettingsTab } from '$lib/classes/Settings.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { slide } from 'svelte/transition';
@@ -13,6 +13,7 @@
 	import AiKeySettings from './AiKeySettings.svelte';
 	import QuranIntegrationSettings from './QuranIntegrationSettings.svelte';
 	import DefaultValuesSettings from './DefaultValuesSettings.svelte';
+	import MediaDependencies from './MediaDependencies.svelte';
 	import ThemeButton, { type ThemeConfig } from './ThemeButton.svelte';
 	import { DONATION_WALLETS } from '$lib/constants/donation';
 
@@ -195,11 +196,17 @@
 			},
 			{ name: defaultValuesCopy.defaultValues(), tab: SettingsTab.DEFAULT_VALUES, icon: 'tune' },
 			{ name: $LL.settings.backup(), tab: SettingsTab.BACKUP, icon: 'archive' },
+			{
+				name: $LL.settings.mediaDependencies.title(),
+				tab: SettingsTab.MEDIA_DEPENDENCIES,
+				icon: 'extension'
+			},
 			{ name: $LL.settings.contact(), tab: SettingsTab.CONTACT, icon: 'mail' },
 			{ name: $LL.settings.about(), tab: SettingsTab.ABOUT, icon: 'info' }
 		].filter(({ tab }) => {
 			if (tab === SettingsTab.USER_INTERFACE) return compact;
 			if (isAndroid && tab === SettingsTab.NOTIFICATIONS) return false;
+			if (tab === SettingsTab.MEDIA_DEPENDENCIES) return isWindows;
 			return true;
 		})
 	);
@@ -519,6 +526,8 @@
 						</button>
 					</div>
 				</div>
+			{:else if isWindows && globalState.uiState.settingsTab === SettingsTab.MEDIA_DEPENDENCIES}
+				<MediaDependencies />
 			{:else if globalState.uiState.settingsTab === SettingsTab.ABOUT}
 				<About />
 			{/if}

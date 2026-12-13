@@ -1,5 +1,6 @@
 import toast from 'svelte-5-french-toast';
 import { projectTask } from '$lib/services/providers/projectTask';
+import { isWindows } from '$lib/platform/capabilities';
 import { invoke } from '@tauri-apps/api/core';
 import { AssetType, SourceType, TrackType } from './enums.js';
 import { SerializableBase } from './misc/SerializableBase.js';
@@ -323,6 +324,13 @@ export class Asset extends SerializableBase {
 
 			const ffprobeError = this.parseFfprobeError(error);
 			if (ffprobeError) {
+				if (isWindows && ffprobeError.code !== 'FFPROBE_EXEC_FAILED') {
+					this.durationLoadError = get(LL).editor.ffmpegRequired();
+					if (this.metadata.suppressUiEffects !== true) {
+						await ModalManager.mediaDependenciesSettings();
+					}
+					return;
+				}
 				const message = this.getFfmpegErrorMessage(ffprobeError.code, ffprobeError.details);
 				this.durationLoadError = message;
 				if (this.metadata.suppressUiEffects !== true) {

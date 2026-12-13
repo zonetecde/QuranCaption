@@ -6,21 +6,7 @@ use std::process::Command;
 /// Cherche d'abord dans les binaires embarqués (`binaries::resolve_binary`),
 /// puis tente le PATH système.
 pub fn resolve_ffmpeg_binary() -> Option<String> {
-    if let Some(path) = binaries::resolve_binary("ffmpeg") {
-        return Some(path);
-    }
-
-    // En dernier recours, utiliser ffmpeg du PATH système
-    println!("[ffmpeg] Tentative d'utilisation de ffmpeg du système (PATH)");
-    let mut cmd = std::process::Command::new("ffmpeg");
-    cmd.arg("-version");
-    configure_command_no_window(&mut cmd);
-    if cmd.output().is_ok() {
-        println!("[ffmpeg] ✓ FFmpeg trouvé dans le PATH système");
-        return Some("ffmpeg".to_string());
-    }
-
-    None
+    binaries::resolve_binary("ffmpeg")
 }
 
 /// Configure une `Command` pour ne pas afficher de fenêtre console sur Windows.

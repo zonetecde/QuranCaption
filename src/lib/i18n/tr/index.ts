@@ -2824,6 +2824,42 @@ const tr = {
 		groupTransitions: 'Geçişler'
 	},
 	settings: {
+		mediaDependencies: {
+			title: 'Medya araçları',
+			description:
+				'İhtiyacınız olan araçları kurun. Quran Caption güncellendiğinde araçlar kullanılabilir kalır.',
+			media: 'Önizleme, içe aktarma, ses işleme ve video dışa aktarma için gereklidir.',
+			youtube: 'İsteğe bağlı. Desteklenen sitelerden ses ve video indirir.',
+			runtime: 'İsteğe bağlı. YouTube indirmeleri Deno veya uyumlu bir Node.js kurulumu kullanır.',
+			checking: 'Medya araçları denetleniyor…',
+			install: 'Kur',
+			repair: 'Onar',
+			update: 'Güncelle',
+			recheck: 'Yeniden algıla',
+			checkUpdates: 'Güncellemeleri denetle',
+			noUpdates: 'Kurulu medya araçları güncel.',
+			requiredForYouTube: 'Bu siteden indirmek için medya ve YouTube araçlarını kurun.',
+			state: {
+				installed: 'Kurulu',
+				detected: 'Bu cihazda bulundu',
+				missing: 'Eksik',
+				incompatible: 'Uyumsuz veya bozuk'
+			},
+			phase: {
+				downloading: 'İndiriliyor…',
+				verifying: 'Bütünlük doğrulanıyor…',
+				extracting: 'Arşiv açılıyor…',
+				testing: 'Kurulum sınanıyor…'
+			},
+			error: {
+				unavailable: 'Bu cihazda medya araçları kurulumu kullanılamıyor.',
+				busy: 'Bu bileşenin kurulumu zaten devam ediyor.',
+				catalogue_changed: 'Katalog değişti. Sürümü denetleyip yeniden deneyin.',
+				network: 'İndirme tamamlanamadı. Bağlantınızı denetleyip yeniden deneyin.',
+				verification: 'Bütünlük doğrulaması başarısız oldu. İndirmeyi yeniden başlatın.',
+				installation: 'Bileşen kurulamadı. Boş disk alanını denetleyip yeniden deneyin.'
+			}
+		},
 		quickPresets: 'Hızlı ön ayarlar',
 		loadsEndpointModel: 'Yalnızca uç nokta + modeli yükler',
 		providerApiKeyPlaceholder: 'Sağlayıcı API anahtarı',

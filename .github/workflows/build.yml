@@ -124,55 +124,6 @@ jobs:
           filters="$(src-tauri/binaries/ffmpeg -hide_banner -filters)"
           grep -qw afftdn <<< "$filters"
 
-      # ─── Windows binary setup ───
-      - name: Download yt-dlp (Windows)
-        if: matrix.os == 'windows-latest'
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Path src-tauri/binaries -Force | Out-Null
-          curl -L -o yt-dlp.exe https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe
-          Move-Item yt-dlp.exe src-tauri/binaries/yt-dlp.exe
-
-      - name: Download and extract ffmpeg and ffprobe (Windows)
-        if: matrix.os == 'windows-latest'
-        shell: pwsh
-        run: |
-          $binDir = "src-tauri/binaries"
-          New-Item -ItemType Directory -Path $binDir -Force | Out-Null
-
-          # Full build is required for Vulkan/OpenCL filters such as xfade_vulkan.
-          $ffmpegArchive = "ffmpeg.7z"
-          curl.exe -L -o $ffmpegArchive "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-full.7z"
-
-          $extractDir = "ffmpeg-extracted"
-          if (Test-Path $extractDir) { Remove-Item -Recurse -Force $extractDir }
-          New-Item -ItemType Directory -Path $extractDir -Force | Out-Null
-
-          $sevenZip = (Get-Command 7z -ErrorAction SilentlyContinue).Source
-          if (-not $sevenZip) {
-            curl.exe -L -o 7zr.exe "https://www.7-zip.org/a/7zr.exe"
-            $sevenZip = (Resolve-Path ".\7zr.exe").Path
-          }
-          & $sevenZip x $ffmpegArchive "-o$extractDir" -y
-
-          # Find extracted root (contains bin/ffmpeg.exe & bin/ffprobe.exe)
-          $rootDir = Get-ChildItem -Directory -Path $extractDir | Select-Object -First 1
-          Copy-Item -Path (Join-Path $rootDir.FullName "bin/ffmpeg.exe") -Destination $binDir -Force
-          Copy-Item -Path (Join-Path $rootDir.FullName "bin/ffprobe.exe") -Destination $binDir -Force
-
-          $filters = & (Join-Path $binDir "ffmpeg.exe") -hide_banner -filters
-          $filtersText = $filters -join "`n"
-          if ($filtersText -notmatch "\bafftdn\b") {
-            throw "afftdn unavailable in Windows FFmpeg build"
-          }
-          $xfadeFilters = $filters | Select-String -Pattern "xfade" -CaseSensitive:$false
-          if ($xfadeFilters) {
-            $xfadeFilters | ForEach-Object { Write-Host $_.Line }
-          }
-          if ($filtersText -notmatch "xfade_vulkan") {
-            Write-Host "xfade_vulkan unavailable in Windows FFmpeg build; OpenCL/CPU fallback will be used"
-          }
-
       # ─── Linux binary setup ───
       - name: Install Linux build dependencies
         if: matrix.os == 'ubuntu-latest'

@@ -3191,6 +3191,47 @@ const de = {
 		groupTransitions: 'Übergänge'
 	},
 	settings: {
+		mediaDependencies: {
+			title: 'Medienwerkzeuge',
+			description:
+				'Installieren Sie die benötigten Werkzeuge. Sie bleiben nach Updates von Quran Caption verfügbar.',
+			media: 'Für Vorschau, Import, Audiobearbeitung und Videoexport erforderlich.',
+			youtube: 'Optional. Lädt Audio und Video von unterstützten Websites herunter.',
+			runtime:
+				'Optional. Downloads von YouTube verwenden Deno oder eine kompatible Node.js-Installation.',
+			checking: 'Medienwerkzeuge werden geprüft…',
+			install: 'Installieren',
+			repair: 'Reparieren',
+			update: 'Aktualisieren',
+			recheck: 'Erneut erkennen',
+			checkUpdates: 'Nach Updates suchen',
+			noUpdates: 'Die installierten Medienwerkzeuge sind auf dem neuesten Stand.',
+			requiredForYouTube:
+				'Installieren Sie die Medien- und YouTube-Werkzeuge, um von dieser Website herunterzuladen.',
+			state: {
+				installed: 'Installiert',
+				detected: 'Auf diesem Gerät erkannt',
+				missing: 'Fehlt',
+				incompatible: 'Inkompatibel oder beschädigt'
+			},
+			phase: {
+				downloading: 'Wird heruntergeladen…',
+				verifying: 'Integrität wird geprüft…',
+				extracting: 'Wird entpackt…',
+				testing: 'Installation wird getestet…'
+			},
+			error: {
+				unavailable: 'Die Installation von Medienwerkzeugen ist auf diesem Gerät nicht verfügbar.',
+				busy: 'Diese Komponente wird bereits installiert.',
+				catalogue_changed:
+					'Der Katalog wurde geändert. Prüfen Sie die Version und versuchen Sie es erneut.',
+				network:
+					'Der Download konnte nicht abgeschlossen werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.',
+				verification: 'Die Integritätsprüfung ist fehlgeschlagen. Starten Sie den Download erneut.',
+				installation:
+					'Die Komponente konnte nicht installiert werden. Prüfen Sie den freien Speicherplatz und versuchen Sie es erneut.'
+			}
+		},
 		quickPresets: 'Schnellvoreinstellungen',
 		loadsEndpointModel: 'Lädt nur den Endpunkt und das Modell',
 		providerApiKeyPlaceholder: 'API-Schlüssel des Anbieters',

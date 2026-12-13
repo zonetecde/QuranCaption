@@ -3,10 +3,9 @@ In this folder, install `ffprobe`, `ffmpeg` and `yt-dlp` in binaries.
 #### 🔧 Download Links (per OS) for FFMPEG, FFPROBE and YT-DLP
 
 **For Windows**  
-Download the `.exe` files and place them in binaries:
-
-- [ffprobe.exe and ffmpeg.exe (ZIP archive)](https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip)
-- [yt-dlp.exe](https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe)
+Use Settings → Media tools or put compatible tools on your PATH. Windows installers
+exclude this directory. See the [Windows distribution guide](../../documentations/windows-distribution.md)
+for the pinned sources and the independent release procedure.
 
 **For Linux**  
 Download the files **without extensions** and place them in binaries:

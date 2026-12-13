@@ -3176,6 +3176,47 @@ const es = {
 		groupTransitions: 'Transiciones'
 	},
 	settings: {
+		mediaDependencies: {
+			title: 'Herramientas multimedia',
+			description:
+				'Instala las herramientas que necesites. Seguirán disponibles tras actualizar Quran Caption.',
+			media:
+				'Necesarias para la vista previa, la importación, el procesamiento de audio y la exportación de vídeo.',
+			youtube: 'Opcional. Descarga audio y vídeo de sitios compatibles.',
+			runtime:
+				'Opcional. Las descargas de YouTube usan Deno o una instalación compatible de Node.js.',
+			checking: 'Comprobando las herramientas multimedia…',
+			install: 'Instalar',
+			repair: 'Reparar',
+			update: 'Actualizar',
+			recheck: 'Volver a detectar',
+			checkUpdates: 'Buscar actualizaciones',
+			noUpdates: 'Las herramientas multimedia instaladas están al día.',
+			requiredForYouTube:
+				'Instala las herramientas multimedia y los componentes de YouTube para descargar desde este sitio.',
+			state: {
+				installed: 'Instalado',
+				detected: 'Detectado en este dispositivo',
+				missing: 'Falta',
+				incompatible: 'Incompatible o dañado'
+			},
+			phase: {
+				downloading: 'Descargando…',
+				verifying: 'Verificando la integridad…',
+				extracting: 'Extrayendo…',
+				testing: 'Probando la instalación…'
+			},
+			error: {
+				unavailable:
+					'La instalación de herramientas multimedia no está disponible en este dispositivo.',
+				busy: 'Este componente ya se está instalando.',
+				catalogue_changed: 'El catálogo ha cambiado. Comprueba la versión e inténtalo de nuevo.',
+				network: 'No se pudo completar la descarga. Comprueba tu conexión e inténtalo de nuevo.',
+				verification: 'Falló la verificación de integridad. Vuelve a descargar el componente.',
+				installation:
+					'No se pudo instalar el componente. Comprueba el espacio disponible e inténtalo de nuevo.'
+			}
+		},
 		quickPresets: 'Preajustes rápidos',
 		loadsEndpointModel: 'Carga solo el endpoint y el modelo',
 		providerApiKeyPlaceholder: 'Clave API del proveedor',

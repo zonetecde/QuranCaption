@@ -10077,6 +10077,122 @@ type RootTranslation = {
 		groupTransitions: string;
 	};
 	settings: {
+		mediaDependencies: {
+			/**
+			 * M​e​d​i​a​ ​t​o​o​l​s
+			 */
+			title: string;
+			/**
+			 * I​n​s​t​a​l​l​ ​t​h​e​ ​t​o​o​l​s​ ​y​o​u​ ​n​e​e​d​.​ ​T​h​e​y​ ​s​t​a​y​ ​a​v​a​i​l​a​b​l​e​ ​w​h​e​n​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​i​s​ ​u​p​d​a​t​e​d​.
+			 */
+			description: string;
+			/**
+			 * R​e​q​u​i​r​e​d​ ​f​o​r​ ​p​r​e​v​i​e​w​,​ ​i​m​p​o​r​t​,​ ​a​u​d​i​o​ ​p​r​o​c​e​s​s​i​n​g​ ​a​n​d​ ​v​i​d​e​o​ ​e​x​p​o​r​t​.
+			 */
+			media: string;
+			/**
+			 * O​p​t​i​o​n​a​l​.​ ​D​o​w​n​l​o​a​d​s​ ​a​u​d​i​o​ ​a​n​d​ ​v​i​d​e​o​ ​f​r​o​m​ ​s​u​p​p​o​r​t​e​d​ ​s​i​t​e​s​.
+			 */
+			youtube: string;
+			/**
+			 * O​p​t​i​o​n​a​l​.​ ​Y​o​u​T​u​b​e​ ​d​o​w​n​l​o​a​d​s​ ​u​s​e​ ​D​e​n​o​ ​o​r​ ​a​ ​c​o​m​p​a​t​i​b​l​e​ ​N​o​d​e​.​j​s​ ​i​n​s​t​a​l​l​a​t​i​o​n​.
+			 */
+			runtime: string;
+			/**
+			 * C​h​e​c​k​i​n​g​ ​m​e​d​i​a​ ​t​o​o​l​s​…
+			 */
+			checking: string;
+			/**
+			 * I​n​s​t​a​l​l
+			 */
+			install: string;
+			/**
+			 * R​e​p​a​i​r
+			 */
+			repair: string;
+			/**
+			 * U​p​d​a​t​e
+			 */
+			update: string;
+			/**
+			 * D​e​t​e​c​t​ ​a​g​a​i​n
+			 */
+			recheck: string;
+			/**
+			 * C​h​e​c​k​ ​f​o​r​ ​u​p​d​a​t​e​s
+			 */
+			checkUpdates: string;
+			/**
+			 * Y​o​u​r​ ​i​n​s​t​a​l​l​e​d​ ​m​e​d​i​a​ ​t​o​o​l​s​ ​a​r​e​ ​u​p​ ​t​o​ ​d​a​t​e​.
+			 */
+			noUpdates: string;
+			/**
+			 * I​n​s​t​a​l​l​ ​t​h​e​ ​m​e​d​i​a​ ​a​n​d​ ​Y​o​u​T​u​b​e​ ​t​o​o​l​s​ ​t​o​ ​d​o​w​n​l​o​a​d​ ​f​r​o​m​ ​t​h​i​s​ ​s​i​t​e​.
+			 */
+			requiredForYouTube: string;
+			state: {
+				/**
+				 * I​n​s​t​a​l​l​e​d
+				 */
+				installed: string;
+				/**
+				 * D​e​t​e​c​t​e​d​ ​o​n​ ​t​h​i​s​ ​d​e​v​i​c​e
+				 */
+				detected: string;
+				/**
+				 * M​i​s​s​i​n​g
+				 */
+				missing: string;
+				/**
+				 * I​n​c​o​m​p​a​t​i​b​l​e​ ​o​r​ ​d​a​m​a​g​e​d
+				 */
+				incompatible: string;
+			};
+			phase: {
+				/**
+				 * D​o​w​n​l​o​a​d​i​n​g​…
+				 */
+				downloading: string;
+				/**
+				 * V​e​r​i​f​y​i​n​g​ ​i​n​t​e​g​r​i​t​y​…
+				 */
+				verifying: string;
+				/**
+				 * E​x​t​r​a​c​t​i​n​g​…
+				 */
+				extracting: string;
+				/**
+				 * T​e​s​t​i​n​g​ ​t​h​e​ ​i​n​s​t​a​l​l​a​t​i​o​n​…
+				 */
+				testing: string;
+			};
+			error: {
+				/**
+				 * M​e​d​i​a​ ​t​o​o​l​ ​i​n​s​t​a​l​l​a​t​i​o​n​ ​i​s​ ​u​n​a​v​a​i​l​a​b​l​e​ ​o​n​ ​t​h​i​s​ ​d​e​v​i​c​e​.
+				 */
+				unavailable: string;
+				/**
+				 * T​h​i​s​ ​c​o​m​p​o​n​e​n​t​ ​i​s​ ​a​l​r​e​a​d​y​ ​b​e​i​n​g​ ​i​n​s​t​a​l​l​e​d​.
+				 */
+				busy: string;
+				/**
+				 * T​h​e​ ​c​a​t​a​l​o​g​u​e​ ​c​h​a​n​g​e​d​.​ ​C​h​e​c​k​ ​t​h​e​ ​v​e​r​s​i​o​n​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​.
+				 */
+				catalogue_changed: string;
+				/**
+				 * T​h​e​ ​d​o​w​n​l​o​a​d​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​c​o​m​p​l​e​t​e​d​.​ ​C​h​e​c​k​ ​y​o​u​r​ ​c​o​n​n​e​c​t​i​o​n​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​.
+				 */
+				network: string;
+				/**
+				 * T​h​e​ ​i​n​t​e​g​r​i​t​y​ ​c​h​e​c​k​ ​f​a​i​l​e​d​.​ ​T​r​y​ ​t​h​e​ ​d​o​w​n​l​o​a​d​ ​a​g​a​i​n​.
+				 */
+				verification: string;
+				/**
+				 * T​h​e​ ​c​o​m​p​o​n​e​n​t​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​i​n​s​t​a​l​l​e​d​.​ ​C​h​e​c​k​ ​t​h​e​ ​a​v​a​i​l​a​b​l​e​ ​d​i​s​k​ ​s​p​a​c​e​ ​a​n​d​ ​t​r​y​ ​a​g​a​i​n​.
+				 */
+				installation: string;
+			};
+		};
 		/**
 		 * Q​u​i​c​k​ ​p​r​e​s​e​t​s
 		 */
@@ -23944,6 +24060,122 @@ export type TranslationFunctions = {
 		groupTransitions: () => LocalizedString;
 	};
 	settings: {
+		mediaDependencies: {
+			/**
+			 * Media tools
+			 */
+			title: () => LocalizedString;
+			/**
+			 * Install the tools you need. They stay available when Quran Caption is updated.
+			 */
+			description: () => LocalizedString;
+			/**
+			 * Required for preview, import, audio processing and video export.
+			 */
+			media: () => LocalizedString;
+			/**
+			 * Optional. Downloads audio and video from supported sites.
+			 */
+			youtube: () => LocalizedString;
+			/**
+			 * Optional. YouTube downloads use Deno or a compatible Node.js installation.
+			 */
+			runtime: () => LocalizedString;
+			/**
+			 * Checking media tools…
+			 */
+			checking: () => LocalizedString;
+			/**
+			 * Install
+			 */
+			install: () => LocalizedString;
+			/**
+			 * Repair
+			 */
+			repair: () => LocalizedString;
+			/**
+			 * Update
+			 */
+			update: () => LocalizedString;
+			/**
+			 * Detect again
+			 */
+			recheck: () => LocalizedString;
+			/**
+			 * Check for updates
+			 */
+			checkUpdates: () => LocalizedString;
+			/**
+			 * Your installed media tools are up to date.
+			 */
+			noUpdates: () => LocalizedString;
+			/**
+			 * Install the media and YouTube tools to download from this site.
+			 */
+			requiredForYouTube: () => LocalizedString;
+			state: {
+				/**
+				 * Installed
+				 */
+				installed: () => LocalizedString;
+				/**
+				 * Detected on this device
+				 */
+				detected: () => LocalizedString;
+				/**
+				 * Missing
+				 */
+				missing: () => LocalizedString;
+				/**
+				 * Incompatible or damaged
+				 */
+				incompatible: () => LocalizedString;
+			};
+			phase: {
+				/**
+				 * Downloading…
+				 */
+				downloading: () => LocalizedString;
+				/**
+				 * Verifying integrity…
+				 */
+				verifying: () => LocalizedString;
+				/**
+				 * Extracting…
+				 */
+				extracting: () => LocalizedString;
+				/**
+				 * Testing the installation…
+				 */
+				testing: () => LocalizedString;
+			};
+			error: {
+				/**
+				 * Media tool installation is unavailable on this device.
+				 */
+				unavailable: () => LocalizedString;
+				/**
+				 * This component is already being installed.
+				 */
+				busy: () => LocalizedString;
+				/**
+				 * The catalogue changed. Check the version and try again.
+				 */
+				catalogue_changed: () => LocalizedString;
+				/**
+				 * The download could not be completed. Check your connection and try again.
+				 */
+				network: () => LocalizedString;
+				/**
+				 * The integrity check failed. Try the download again.
+				 */
+				verification: () => LocalizedString;
+				/**
+				 * The component could not be installed. Check the available disk space and try again.
+				 */
+				installation: () => LocalizedString;
+			};
+		};
 		/**
 		 * Quick presets
 		 */

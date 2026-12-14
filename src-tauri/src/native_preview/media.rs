@@ -15,6 +15,49 @@ pub struct Clip {
     #[serde(default)]
     track: u32,
     appearance: ClipAppearance,
+    #[serde(rename = "editStart")]
+    edit_start: Option<f64>,
+    #[serde(rename = "editEnd")]
+    edit_end: Option<f64>,
+    #[serde(default, rename = "audioTransitions")]
+    audio_transitions: Vec<AudioTransition>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+enum AudioTransitionEffect {
+    #[serde(rename = "cross-fade-0db")]
+    Linear,
+    #[serde(rename = "cross-fade-plus-3db")]
+    ConstantPower,
+    #[serde(rename = "cross-fade-minus-3db")]
+    Attenuating,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AudioTransition {
+    start_ms: f64,
+    end_ms: f64,
+    effect: AudioTransitionEffect,
+    curve: [f32; 2],
+    incoming: bool,
+}
+
+impl AudioTransition {
+    /// Returns the share of the outgoing or incoming source at this timeline time.
+    fn gain(&self, ms: f64) -> f32 {
+        let progress = transition_progress(self.start_ms, self.end_ms, self.curve, ms);
+        let level = if self.incoming {
+            progress
+        } else {
+            1. - progress
+        };
+        match self.effect {
+            AudioTransitionEffect::Linear => level,
+            AudioTransitionEffect::ConstantPower => (level * std::f32::consts::FRAC_PI_2).sin(),
+            AudioTransitionEffect::Attenuating => level * level.sqrt(),
+        }
+    }
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -92,9 +135,14 @@ impl Clip {
         self.start <= t && t < self.end
     }
 
+    /// Returns the original edit duration in seconds, excluding source handles.
+    fn edit_duration(&self) -> f64 {
+        self.edit_end.unwrap_or(self.end) - self.edit_start.unwrap_or(self.start)
+    }
+
     /// Enveloppe bornée par les deux bords du clip, même en export partiel.
     fn fade(&self, ms: f64) -> f32 {
-        let duration = (self.end - self.start) * 1000.;
+        let duration = self.edit_duration() * 1000.;
         let mut gain = 1.0_f64;
         if self.appearance.fade_in > 0. {
             gain = gain.min(ms / self.appearance.fade_in.min(duration));
@@ -107,10 +155,28 @@ impl Clip {
 
     /// Gains gauche et droit avant mixage, communs à la lecture et à l'export.
     pub fn gains(&self, local_seconds: f64) -> [f32; 2] {
-        let ms = local_seconds * 1000.;
-        let volume = self.appearance.volume.at(ms) * 0.01 * self.fade(ms);
-        let pan = self.appearance.balance.at(ms) * 0.01;
+        let edit_offset = self.start - self.edit_start.unwrap_or(self.start);
+        let ms = (local_seconds + edit_offset) * 1000.;
+        let time_ms = (self.start + local_seconds) * 1000.;
+        let transition: f32 = self
+            .audio_transitions
+            .iter()
+            .map(|fade| fade.gain(time_ms))
+            .product();
+        let automation_ms = if self.edit_start.is_some() {
+            ms.clamp(0., (self.edit_duration() * 1000.).max(0.))
+        } else {
+            ms
+        };
+        let volume = self.appearance.volume.at(automation_ms) * 0.01 * self.fade(ms) * transition;
+        let pan = self.appearance.balance.at(automation_ms) * 0.01;
         [volume * (1. - pan.max(0.)), volume * (1. + pan.min(0.))]
+    }
+
+    /// Reports whether desktop preview must evaluate gains at each PCM frame.
+    #[cfg(desktop)]
+    pub fn has_audio_transition(&self) -> bool {
+        !self.audio_transitions.is_empty()
     }
 
     /// Un zéro ponctuel d'une courbe ne doit pas supprimer le décodeur.
@@ -118,6 +184,62 @@ impl Clip {
         matches!(self.appearance.volume, Curve::Constant(0.))
     }
 }
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+#[repr(u8)]
+enum TransitionEffect {
+    CrossDissolve = 1,
+    AdditiveDissolve,
+    NonAdditiveDissolve,
+    BlurDissolve,
+    DipToColor,
+    Push,
+    Slide,
+    ZoomIn,
+    ZoomOut,
+    EdgeWipe,
+    ClockWipe,
+    BarnDoor,
+    CircleIris,
+    DiamondIris,
+    RectangleIris,
+}
+
+#[derive(Default, Deserialize)]
+struct TransitionSettings {
+    angle: Option<f32>,
+    softness: Option<f32>,
+    strength: Option<f32>,
+    color: Option<[f32; 3]>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct VideoTransition {
+    outgoing_id: i64,
+    incoming_id: i64,
+    start_ms: f64,
+    end_ms: f64,
+    effect: TransitionEffect,
+    curve: [f32; 2],
+    #[serde(default)]
+    settings: TransitionSettings,
+    #[serde(skip)]
+    clips: [usize; 2],
+}
+
+/// Evaluates the transition's Bézier ordinates at the given timeline time.
+pub(super) fn transition_progress(
+    start_ms: f64,
+    end_ms: f64,
+    curve: [f32; 2],
+    time_ms: f64,
+) -> f32 {
+    let t = ((time_ms - start_ms) / (end_ms - start_ms)).clamp(0., 1.) as f32;
+    let s = 1. - t;
+    (t * (3. * s * (s * curve[0] + t * curve[1]) + t * t)).clamp(0., 1.)
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectMedia {
@@ -127,8 +249,10 @@ pub struct ProjectMedia {
     pub audios: Vec<Clip>,
     pub duration: f64,
     pub playback_duration: Option<f64>,
-    transition: String,
-    transition_ms: f64,
+    #[serde(default)]
+    transitions: Vec<VideoTransition>,
+    #[serde(skip)]
+    transition_tracks: HashMap<u32, Vec<usize>>,
     #[serde(skip)]
     video_index: ClipIndex,
     #[serde(skip)]
@@ -209,7 +333,7 @@ impl ProjectMedia {
         }
         self.videos.retain(|c| !c.path.is_empty());
         self.audios.retain(|c| !c.path.is_empty());
-        self.video_index = ClipIndex::prepare(&mut self.videos);
+        self.prepare_video();
         self.audio_index = ClipIndex::prepare(&mut self.audios);
         Ok(())
     }
@@ -222,48 +346,86 @@ impl ProjectMedia {
             .flat_map(move |track| self.audio_index.active(&self.audios, track, t))
     }
 
-    /// Calcule le mélange de chaque piste vidéo dans l'ordre de composition.
-    fn picture(&self, time: f64) -> Vec<Layer> {
-        let mut layers = Vec::new();
-        for track in &self.video_index.tracks {
-            let mut active = self.video_index.active(&self.videos, track, time);
-            let Some((id, clip)) = active.next() else {
+    /// Resolves transition pairs once so frame sampling can look them up by track and time.
+    fn prepare_video(&mut self) {
+        self.video_index = ClipIndex::prepare(&mut self.videos);
+        let positions: HashMap<_, _> = self
+            .videos
+            .iter()
+            .enumerate()
+            .map(|(i, c)| (c.id, i))
+            .collect();
+        self.transition_tracks.clear();
+        self.transitions
+            .sort_by(|a, b| a.start_ms.total_cmp(&b.start_ms));
+        for (i, transition) in self.transitions.iter_mut().enumerate() {
+            let (Some(&outgoing), Some(&incoming)) = (
+                positions.get(&transition.outgoing_id),
+                positions.get(&transition.incoming_id),
+            ) else {
                 continue;
             };
-            let current = LayerClip::at(id, clip, time);
-            if let Some((prev_id, prev)) = active.next().filter(|_| self.transition == "crossfade")
+            let track = self.videos[outgoing].track;
+            if outgoing != incoming
+                && track == self.videos[incoming].track
+                && transition.start_ms < transition.end_ms
             {
+                transition.clips = [outgoing, incoming];
+                self.transition_tracks.entry(track).or_default().push(i);
+            }
+        }
+    }
+
+    /// Selects the explicit pair on each transitioning track, including its out-of-trim handles.
+    fn picture(&self, time: f64) -> Vec<Layer> {
+        let ms = time * 1000.;
+        let mut layers = Vec::new();
+        for track in &self.video_index.tracks {
+            if let Some(indices) = self.transition_tracks.get(&self.videos[track.start].track) {
+                let i = indices.partition_point(|&i| self.transitions[i].start_ms <= ms);
+                if let Some(t) = i
+                    .checked_sub(1)
+                    .map(|i| &self.transitions[indices[i]])
+                    .filter(|t| ms < t.end_ms)
+                {
+                    let [outgoing, incoming] = t.clips;
+                    let (sin, cos) = t.settings.angle.unwrap_or(0.).to_radians().sin_cos();
+                    let [r, g, b] = t.settings.color.unwrap_or([0.; 3]).map(|v| v.clamp(0., 1.));
+                    layers.push(Layer {
+                        main: LayerClip::at(outgoing, &self.videos[outgoing], time),
+                        incoming: Some(LayerClip::at(incoming, &self.videos[incoming], time)),
+                        weight: transition_progress(t.start_ms, t.end_ms, t.curve, ms),
+                        effect: t.effect as u8 as f32,
+                        settings: [
+                            cos,
+                            sin,
+                            t.settings.softness.unwrap_or(0.1).clamp(0., 1.),
+                            t.settings.strength.unwrap_or(0.5).clamp(0., 1.),
+                        ],
+                        color: [r, g, b, 0.],
+                    });
+                    continue;
+                }
+            }
+            if let Some((id, clip)) = self.video_index.active(&self.videos, track, time).next() {
                 layers.push(Layer {
-                    main: LayerClip::at(prev_id, prev, time),
-                    incoming: Some(current),
-                    weight: ((time - clip.start) / (prev.end - clip.start)).clamp(0., 1.) as f32,
-                    light: 1.,
+                    main: LayerClip::at(id, clip, time),
+                    incoming: None,
+                    weight: 0.,
+                    effect: 0.,
+                    settings: [0.; 4],
+                    color: [0.; 4],
                 });
-                continue;
             }
-            let mut light: f64 = 1.;
-            if self.transition == "fade-through-black" && self.transition_ms > 0. {
-                let half = (self.transition_ms / 2000.).min((clip.end - clip.start) / 2.);
-                if id > track.start {
-                    light = light.min((time - clip.start) / half);
-                }
-                if id + 1 < track.end {
-                    light = light.min((clip.end - time) / half);
-                }
-            }
-            layers.push(Layer {
-                main: current,
-                incoming: None,
-                weight: 0.,
-                light: light as f32,
-            });
         }
         layers
     }
 }
+#[derive(Clone, Copy)]
 struct Source {
     size: [u32; 2],
-    duration: f64,
+    start: f64,
+    end: Option<f64>,
 }
 impl Source {
     /// Détermine le format réel après rotation automatique de la vidéo par FFmpeg.
@@ -272,10 +434,8 @@ impl Source {
             [
                 "-v",
                 "error",
-                "-select_streams",
-                "v:0",
                 "-show_entries",
-                "stream=width,height,duration:stream_side_data=rotation:format=duration",
+                "stream=codec_type,width,height,start_time,duration:stream_side_data=rotation:format=start_time,duration",
                 "-of",
                 "json",
                 &clip.path,
@@ -284,7 +444,11 @@ impl Source {
             .to_vec(),
         )?)
         .map_err(err)?;
-        let stream = &data["streams"][0];
+        let streams = data["streams"].as_array().ok_or(&clip.path)?;
+        let stream = streams
+            .iter()
+            .find(|stream| stream["codec_type"] == "video")
+            .ok_or(&clip.path)?;
         let mut size = ["width", "height"].map(|k| stream[k].as_u64().unwrap_or_default() as u32);
         if stream["side_data_list"][0]["rotation"]
             .as_i64()
@@ -297,12 +461,39 @@ impl Source {
         if size.iter().any(|v| *v == 0 || *v > 8192) || size[0] * size[1] > 33554432 {
             return Err(format!("{} {size:?}", clip.path));
         }
-        let duration = stream["duration"]
-            .as_str()
-            .or(data["format"]["duration"].as_str())
-            .and_then(|v| v.parse().ok())
-            .unwrap_or_default();
-        Ok(Self { size, duration })
+        let seconds = |value: &serde_json::Value| {
+            value
+                .as_str()
+                .and_then(|value| value.parse::<f64>().ok())
+                .filter(|value| value.is_finite())
+        };
+        let origin = seconds(&data["format"]["start_time"]).unwrap_or_else(|| {
+            streams
+                .iter()
+                .filter(|stream| stream["codec_type"] == "video" || stream["codec_type"] == "audio")
+                .map(|stream| seconds(&stream["start_time"]).unwrap_or_default())
+                .min_by(f64::total_cmp)
+                .unwrap_or_default()
+        });
+        let start = (seconds(&stream["start_time"]).unwrap_or_default() - origin).max(0.);
+        let end = seconds(&stream["duration"])
+            .filter(|duration| *duration > 0.)
+            .map(|duration| start + duration)
+            .or_else(|| seconds(&data["format"]["duration"]).filter(|end| *end > start));
+        Ok(Self { size, start, end })
+    }
+
+    /// Maps the timeline to a container-relative seek and an optional delayed-stream loop cycle.
+    fn position(&self, clip: &Clip, time: f64) -> (f64, Option<f64>) {
+        let offset = clip.offset + time - clip.start;
+        if let Some(end) = self.end.filter(|_| clip.repeat) {
+            let duration = end - self.start;
+            let local = (offset - self.start).max(0.);
+            let cycle = ((local + 1e-8) / duration).floor();
+            let seek = self.start + (local - cycle * duration).max(0.);
+            return (seek, (self.start > 0.).then_some(cycle));
+        }
+        (offset.max(0.), None)
     }
 }
 pub struct Decoder {
@@ -312,7 +503,8 @@ pub struct Decoder {
     worker: Option<thread::JoinHandle<()>>,
     next: u64,
     texture: Option<wgpu::Texture>,
-    size: [u32; 2],
+    source: Source,
+    cycle: Option<f64>,
     still: bool,
     uploaded: bool,
     bytes: usize,
@@ -327,6 +519,7 @@ impl Decoder {
         frame: u64,
         fps: FrameRate,
     ) -> Result<Self, String> {
+        let (position, cycle) = source.position(clip, time);
         let (recycle, pool) = mpsc::channel();
         let mut decoder = Self {
             pipe: None,
@@ -335,7 +528,8 @@ impl Decoder {
             worker: None,
             next: frame,
             texture: None,
-            size: source.size,
+            source,
+            cycle,
             still: clip.image,
             uploaded: false,
             bytes: (source.size[0] * source.size[1] * 4) as usize,
@@ -348,17 +542,13 @@ impl Decoder {
         let filter =
             format!("fps={fps}:start_time=0:round=up,tpad=stop_mode=clone:stop_duration=0.25");
         if !clip.image {
-            let mut time = clip.offset + (time - clip.start).max(0.);
-            if clip.repeat {
-                if source.duration > 0. {
-                    time %= source.duration;
-                }
+            if clip.repeat && cycle.is_none() {
                 args.extend(["-stream_loop", "-1"].map(String::from));
             }
             args.extend([
                 "-noaccurate_seek".into(),
                 "-ss".into(),
-                format!("{time:.8}"),
+                format!("{position:.8}"),
             ]);
         }
         args.extend(
@@ -453,8 +643,9 @@ impl LayerClip {
                 values: [[0.; 4]; 6],
             };
         };
-        let ms = (time - clip.start) * 1000.;
-        let progress = ((time - clip.start) / (clip.end - clip.start)) as f32;
+        let duration = clip.edit_duration() * 1000.;
+        let ms = ((time - clip.edit_start.unwrap_or(clip.start)) * 1000.).clamp(0., duration);
+        let progress = (ms / duration) as f32;
         let zoom = (1. + (p.zoom.clamp(1., 3.) - 1.) * progress) * 0.01;
         let (sin, cos) = p.rotation.at(ms).to_radians().sin_cos();
         Self {
@@ -500,7 +691,9 @@ pub(super) struct Layer {
     pub main: LayerClip,
     pub incoming: Option<LayerClip>,
     pub weight: f32,
-    pub light: f32,
+    pub effect: f32,
+    pub settings: [f32; 4],
+    pub color: [f32; 4],
 }
 
 /// Ne maintient de décodeurs et textures que pour les clips vidéo actifs.
@@ -538,9 +731,11 @@ impl Layers {
     ) -> Result<(), String> {
         self.picture = media.picture(time);
         let choices = self.picture.iter().flat_map(|layer| {
-            std::iter::once(layer.main.id).chain(layer.incoming.as_ref().map(|clip| clip.id))
+            std::iter::once(layer.main.id)
+                .chain(layer.incoming.as_ref().map(|clip| clip.id))
+                .map(|id| (id, layer.incoming.is_some()))
         });
-        let active: std::collections::HashSet<_> = choices.clone().collect();
+        let active: std::collections::HashSet<_> = choices.clone().map(|(id, _)| id).collect();
         self.current.retain(|id, _| active.contains(id));
 
         // Chaque décodeur vidéo conserve trois images en file et une image en cours de lecture.
@@ -556,9 +751,9 @@ impl Layers {
             .values()
             .map(|decoder| decoder.bytes * if decoder.still { 2 } else { 6 })
             .sum();
-        for id in choices {
+        for (id, transitioning) in choices {
+            let clip = &media.videos[id];
             if let std::collections::hash_map::Entry::Vacant(slot) = self.current.entry(id) {
-                let clip = &media.videos[id];
                 let source = Source::open(clip)?;
                 let [width, height] = source.size;
                 bytes += width as usize * height as usize * 4 * if clip.image { 2 } else { 6 };
@@ -572,8 +767,27 @@ impl Layers {
                 slot.insert(decoder);
             }
             let decoder = self.current.get_mut(&id).unwrap();
+            let source_time = clip.offset + time - clip.start;
+            // Decoder padding can represent the last real frame, but cannot supply a missing handle.
+            if transitioning
+                && !decoder.still
+                && (source_time < decoder.source.start - 0.0005
+                    || !clip.repeat && decoder.source.end.is_some_and(|end| source_time >= end))
+            {
+                log::error!(
+                    "Missing video transition frame for clip {} at {time:.6}s",
+                    clip.id
+                );
+                return Err("VIDEO_TRANSITION_HANDLE".into());
+            }
             if decoder.still && decoder.uploaded {
                 continue;
+            }
+            // FFmpeg loops the container, including the gap before a delayed stream.
+            if decoder.cycle.is_some() && decoder.cycle != decoder.source.position(clip, time).1 {
+                let mut wrapped = Decoder::new(clip, decoder.source, time, frame, fps)?;
+                wrapped.texture = decoder.texture.take();
+                *decoder = wrapped;
             }
             let bytes = decoder.at(frame)?;
             gpu.upload(decoder.texture.as_ref().unwrap(), &bytes);
@@ -591,30 +805,33 @@ impl Layers {
 #[cfg(test)]
 #[test]
 fn picture_keeps_track_depth_and_transition_pairs() {
-    let source = |path, track, start, end| {
+    let source = |id, path, track, start, end| {
         serde_json::json!({
-            "path": path, "track": track, "start": start, "end": end, "offset": 0.,
+            "id": id, "path": path, "track": track, "start": start, "end": end, "offset": 1.,
             "image": false, "repeat": false, "appearance":{"volume":100,"balance":0,"fadeIn":0,"fadeOut":0}
         })
     };
     let mut media: ProjectMedia = serde_json::from_value(serde_json::json!({
         "fps": 30000, "fpsDenominator": 1001, "duration": 9.,
-        "videos": [source("V2", 5, 2., 4.), source("V1b", 0, 1., 3.), source("V1a", 0, 0., 2.)],
-        "audios": [source("A2", 3, 0.5, 3.), source("A1", 0, 0., 2.)],
-        "transition": "crossfade", "transitionMs": 1000.
+        "videos": [source(30, "V2", 5, 2., 4.), source(20, "V1b", 0, 1.5, 3.), source(10, "V1a", 0, 0., 1.5)],
+        "audios": [source(40, "A2", 3, 0.5, 3.), source(50, "A1", 0, 0., 2.)],
+        "transitions": [{"outgoingId":10,"incomingId":20,"startMs":1000.,"endMs":2000.,
+            "effect":"cross-dissolve","curve":[1./3., 2./3.]}]
     }))
     .unwrap();
-    media.video_index = ClipIndex::prepare(&mut media.videos);
+    media.prepare_video();
     media.audio_index = ClipIndex::prepare(&mut media.audios);
 
-    let picture = media.picture(1.5);
-    assert_eq!(picture.len(), 1);
-    assert_eq!(media.videos[picture[0].main.id].path, "V1a");
-    assert_eq!(
-        media.videos[picture[0].incoming.as_ref().unwrap().id].path,
-        "V1b"
-    );
-    assert_eq!(picture[0].weight, 0.5);
+    for (time, weight) in [(1.25, 0.25), (1.75, 0.75)] {
+        let picture = media.picture(time);
+        assert_eq!(picture.len(), 1);
+        assert_eq!(media.videos[picture[0].main.id].path, "V1a");
+        assert_eq!(
+            media.videos[picture[0].incoming.as_ref().unwrap().id].path,
+            "V1b"
+        );
+        assert!((picture[0].weight - weight).abs() < 0.0001);
+    }
     let sound: Vec<_> = media
         .active_audio(1.5)
         .map(|(_, clip)| clip.path.as_str())
@@ -647,16 +864,29 @@ fn picture_keeps_both_keyframed_transforms_in_a_crossfade() {
             "image": false, "repeat": false, "appearance": {"volume":100,"balance":0,"fadeIn":100,"fadeOut":0,"settings":settings}
         })
     };
+    let mut incoming = source(
+        30,
+        1,
+        0.599,
+        1.25,
+        visual(
+            125,
+            serde_json::json!([{"time":0,"value":0},{"time":100,"value":180}]),
+        ),
+    );
+    incoming["editStart"] = serde_json::json!(0.6);
     let mut media: ProjectMedia = serde_json::from_value(serde_json::json!({
         "fps": 30000, "fpsDenominator": 1001, "duration": 1.25, "audios": [],
         "videos": [
             source(10, 0, 0., 1., visual(150, serde_json::json!(0))),
             source(20, 1, 0.2, 0.8, visual(250, serde_json::json!(90))),
-            source(30, 1, 0.6, 1.25, visual(125, serde_json::json!([{"time":0,"value":0},{"time":100,"value":180}])))
+            incoming
         ],
-        "transition": "crossfade", "transitionMs": 200.
-    })).unwrap();
-    media.video_index = ClipIndex::prepare(&mut media.videos);
+        "transitions": [{"outgoingId":20,"incomingId":30,"startMs":600.,"endMs":800.,
+            "effect":"cross-dissolve","curve":[1./3., 2./3.]}]
+    }))
+    .unwrap();
+    media.prepare_video();
     let at = media.picture(0.65);
     assert_eq!(at[0].main.values[4][0], 1.5);
     assert_eq!(at[1].main.values[4][0], 2.5);
@@ -698,6 +928,45 @@ fn stereo_envelopes_use_local_time() {
     assert_eq!(clip.gains(2.), [0., 0.]);
 }
 
+/// Keeps audio automation anchored to the edit while weighting the real source handles.
+#[cfg(test)]
+#[test]
+fn audio_crossfade_preserves_edit_time_and_gain_curves() {
+    let source = |effect, curve, fade_in| {
+        serde_json::from_value::<Clip>(serde_json::json!({
+            "path": "clip", "start": 2., "end": 6., "offset": 1., "image": false, "repeat": false,
+            "editStart": 3.5, "editEnd": 5.5,
+            "audioTransitions": [
+                {"startMs": 2500, "endMs": 4500, "effect": effect, "curve": curve, "incoming": true}
+            ],
+            "appearance": {"volume": [{"time": 0, "value": 50}, {"time": 1000, "value": 100}],
+                "balance": -50, "fadeIn": fade_in, "fadeOut": 500}
+        }))
+        .unwrap()
+    };
+    let linear = [1. / 3., 2. / 3.];
+    let clip = source("cross-fade-0db", linear, 0.);
+    assert_eq!(clip.gains(0.25), [0., 0.]);
+    assert_eq!(clip.gains(1.5), [0.25, 0.125]);
+    assert_eq!(clip.gains(2.), [0.5625, 0.28125]);
+    assert_eq!(clip.gains(3.25), [0.5, 0.25]);
+    assert_eq!(clip.gains(3.75), [0., 0.]);
+
+    let clip = source("cross-fade-0db", linear, 1000.);
+    assert_eq!(clip.gains(1.25), [0., 0.]);
+    assert_eq!(clip.gains(2.), [0.28125, 0.140625]);
+
+    for (effect, expected) in [
+        ("cross-fade-plus-3db", 0.35355338),
+        ("cross-fade-minus-3db", 0.17677669),
+    ] {
+        let clip = source(effect, linear, 0.);
+        assert!((clip.gains(1.5)[0] - expected).abs() < 0.00001);
+    }
+    let eased = source("cross-fade-0db", [0., 0.], 0.);
+    assert_eq!(eased.gains(1.5), [0.0625, 0.03125]);
+}
+
 /// Une coupe au milieu de l'unique image blanche doit la garder avant l'image noire suivante.
 #[cfg(all(test, desktop))]
 #[test]
@@ -725,13 +994,16 @@ fn seek_between_fractional_frames() {
     encoder.finish().unwrap();
     let clip = Clip {
         path: path.into(),
-        start: 5.,
+        start: 5.1,
         end: 5.2,
-        offset: 0.05,
+        offset: 0.15,
         image: false,
         repeat: false,
         id: 0,
         track: 0,
+        edit_start: None,
+        edit_end: None,
+        audio_transitions: Vec::new(),
         appearance: ClipAppearance {
             volume: Curve::Constant(100.),
             balance: Curve::Constant(0.),
@@ -745,6 +1017,95 @@ fn seek_between_fractional_frames() {
         Decoder::new(&clip, Source::open(&clip).unwrap(), 5.033417, 150, rate).unwrap();
     assert!(decoder.at(150).unwrap()[0] > 230);
     assert!(decoder.at(151).unwrap()[0] < 20);
+}
+
+/// Decodes a transition and a loop wrap from a stream starting inside its container.
+#[cfg(all(test, desktop))]
+#[test]
+#[ignore = "Requires local FFmpeg, FFprobe, and wgpu"]
+fn delayed_video_stream_decodes_handles_and_wraps_at_its_boundaries() {
+    use serde_json::json;
+
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("delayed.mp4");
+    let (mut encoder, _) = Pipe::reader(
+        [
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "anullsrc=r=48000:cl=stereo:d=6",
+            "-itsoffset",
+            "2",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=red:s=64x64:r=10:d=4,drawbox=c=lime:t=fill:enable='gte(n,20)'",
+            "-map",
+            "1:v:0",
+            "-map",
+            "0:a:0",
+            "-c:v",
+            "mpeg4",
+            "-c:a",
+            "aac",
+            path.to_str().unwrap(),
+        ]
+        .map(String::from)
+        .to_vec(),
+    )
+    .unwrap();
+    encoder.finish().unwrap();
+
+    let appearance = json!({"volume":100,"balance":0,"fadeIn":0,"fadeOut":0});
+    let clip = |id, start, end, offset, repeat| {
+        json!({"id":id,"path":path,"start":start,"end":end,"offset":offset,
+            "image":false,"repeat":repeat,"appearance":appearance})
+    };
+    let mut media: ProjectMedia = serde_json::from_value(json!({
+        "fps":10,"duration":4,"audios":[],
+        "videos":[clip(1,0.,3.,2.,false),clip(2,3.,4.,3.,false)],
+        "transitions":[{"outgoingId":1,"incomingId":2,"startMs":2800,"endMs":3200,
+            "effect":"cross-dissolve","curve":[1./3., 2./3.]}]
+    }))
+    .unwrap();
+    media.resolve(false).unwrap();
+    let gpu = gpu::Gpu::new(
+        None,
+        &View {
+            size: [64, 64],
+            rect: [0., 0., 64., 64.],
+            clip: [0., 0., 64., 64.],
+        },
+    )
+    .unwrap();
+    let mut layers = Layers::default();
+    layers.upload(&gpu, &media, 3.1, 31, media.rate).unwrap();
+
+    let repeating: Clip = serde_json::from_value(clip(1, 0., 8., 2., true)).unwrap();
+    let mut seek = Decoder::new(
+        &repeating,
+        Source::open(&repeating).unwrap(),
+        6.4,
+        64,
+        media.rate,
+    )
+    .unwrap();
+    let frame = seek.at(64).unwrap();
+    assert!(
+        frame[1] > 230 && frame[0] < 20,
+        "Expected the green part of the wrapped video, got {:?}",
+        &frame[..4]
+    );
+
+    media.videos = vec![repeating];
+    media.prepare_video();
+    let mut layers = Layers::default();
+    layers.upload(&gpu, &media, 3.9, 39, media.rate).unwrap();
+    assert_eq!(layers.current[&0].cycle, Some(0.));
+    layers.upload(&gpu, &media, 4., 40, media.rate).unwrap();
+    assert_eq!(layers.current[&0].cycle, Some(1.));
 }
 
 /// Contrôle le décodage V4 des deux sources même sans périphérique Metal.
@@ -763,6 +1124,9 @@ fn macos_media() {
             repeat: false,
             id: 0,
             track: 0,
+            edit_start: None,
+            edit_end: None,
+            audio_transitions: Vec::new(),
             appearance: ClipAppearance {
                 volume: Curve::Constant(100.),
                 balance: Curve::Constant(0.),
@@ -784,7 +1148,7 @@ fn macos_media() {
         assert!(rgba[channel] > 170);
         if channel == 2 && std::env::var("QC_AUDIO").as_deref() == Ok("1") {
             let mut mixer = platform::AudioMixer::default();
-            let sound = platform::Audio::new(&mut mixer, &clip.path, 0.25).unwrap();
+            let sound = platform::Audio::new(&mut mixer, &clip, 0.25).unwrap();
             sound.play(true).unwrap();
             for _ in 0..50 {
                 if sound.time().unwrap() > 0.35 {

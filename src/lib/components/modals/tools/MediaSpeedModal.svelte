@@ -10,7 +10,8 @@
 	} from '$lib/classes';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { getProjectSession } from '$lib/editor/projectSession';
+	import { revalidateTrackTransitions } from '$lib/editor/timelineTransitions';
 	import { refreshSegmentationContextFromTrack } from '$lib/services/autoSegmentation/context';
 	import { invoke } from '@tauri-apps/api/core';
 	import { exists } from '@tauri-apps/plugin-fs';
@@ -107,10 +108,11 @@
 			const newAsset = new Asset(outputPath);
 			await newAsset.ensureDurationLoaded();
 			if (globalState.currentProject !== project) return;
-			if (clip && !project.content.timeline.tracks.some((track) => track.clips.includes(clip)))
-				return;
+			const track =
+				clip && project.content.timeline.tracks.find((candidate) => candidate.clips.includes(clip));
+			if (clip && (!track || track.locked)) return;
 
-			ProjectHistoryManager.track(copy.mediaSpeed(), () => {
+			getProjectSession(project).history.track(copy.mediaSpeed(), () => {
 				project.content.assets.unshift(newAsset);
 				if (clip) {
 					const previousEndTime = clip.endTime;
@@ -119,6 +121,7 @@
 					clip.retimeKeys(0, speedRate);
 					clip.duration = Math.max(1, Math.round((clip.endTime - clip.startTime) / speedRate));
 					clip.endTime = clip.startTime + clip.duration;
+					if (track) revalidateTrackTransitions(project, track);
 					if (shouldAdaptSubtitles) {
 						/**
 						 * Recale un instant autour de la portion audio modifiée.

@@ -3,12 +3,7 @@ import {
 	type StyleSchema
 } from '$lib/classes/videoStyles/VideoStyleSchemaService';
 import type { ProjectContent } from '$lib/classes/ProjectContent.svelte';
-import type {
-	StyleName,
-	StylesData,
-	VideoStyle,
-	VideoStyleFileData
-} from '$lib/classes/VideoStyle.svelte';
+import type { StylesData, VideoStyle, VideoStyleFileData } from '$lib/classes/VideoStyle.svelte';
 import { getCustomStyleClips, importCustomStyleClips } from './ProjectStyleContentService';
 import { getOverlayLayerOrder } from './OverlayLayerService';
 
@@ -45,11 +40,6 @@ export function getPresetTranslationTargets(data: VideoStyleFileData): string[] 
  */
 export function applyStylePresetToProject(options: ApplyStylePresetOptions): void {
 	const { videoStyle } = options.projectContent;
-	const preservedStyleIds: StyleName[] = [
-		'video-clip-transition',
-		'video-clip-transition-duration'
-	];
-	const previousGlobalStyles = videoStyle.styles.find((styles) => styles.target === 'global');
 	const videoStyleConstructor = videoStyle.constructor as unknown as {
 		fromJSON(data: Record<string, unknown>): VideoStyle;
 	};
@@ -129,28 +119,6 @@ export function applyStylePresetToProject(options: ApplyStylePresetOptions): voi
 		options.projectContent,
 		presetOrder
 	);
-	const globalStyles = videoStyle.styles.find((styles) => styles.target === 'global');
-	if (previousGlobalStyles && globalStyles) {
-		for (const id of preservedStyleIds) {
-			const previous = previousGlobalStyles.findStyle(id);
-			const current = globalStyles.findStyle(id);
-			if (previous && current) {
-				current.value = previous.value;
-				current.keyframes = previous.keyframes;
-			}
-			for (const key of ['overrides', 'overrideKeyframes'] as const) {
-				const clipIds = new Set([
-					...Object.keys(previousGlobalStyles[key]),
-					...Object.keys(globalStyles[key])
-				]);
-				for (const clipId of clipIds) {
-					const value = previousGlobalStyles[key][Number(clipId)]?.[id];
-					if (value === undefined) delete globalStyles[key][Number(clipId)]?.[id];
-					else (globalStyles[key][Number(clipId)] ??= {})[id] = value;
-				}
-			}
-		}
-	}
 }
 
 /**

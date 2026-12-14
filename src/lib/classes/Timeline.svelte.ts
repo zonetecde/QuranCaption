@@ -90,7 +90,13 @@ export class Timeline extends SerializableBase {
 		for (const { clip } of clear) clip.linkId = null;
 		for (const track of this.tracks) {
 			const clips = track.clips.filter((clip) => !removed.has(clip.id));
-			if (clips.length !== track.clips.length) track.clips = clips;
+			if (clips.length !== track.clips.length) {
+				track.clips = clips;
+				if (track.transitions.length)
+					track.transitions = track.transitions.filter(
+						({ outgoingId, incomingId }) => !removed.has(outgoingId) && !removed.has(incomingId)
+					);
+			}
 		}
 		return true;
 	}

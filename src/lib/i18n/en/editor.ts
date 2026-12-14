@@ -1,9 +1,11 @@
+import { transitionMessages } from '../transitionMessages';
 const editor = {
 	alignmentModels: {
 		Base: 'Balances speed and alignment accuracy.',
 		Large: 'More reliable for noisy or non-studio recordings.'
 	},
 	skipLegacyProjects: 'Skip QC1 projects',
+	transitions: transitionMessages.en,
 	touchTimeline: {
 		resourceLimit:
 			'This device cannot process all active layers at this resolution. Reduce the number of overlapping media clips or lower the video resolution.',

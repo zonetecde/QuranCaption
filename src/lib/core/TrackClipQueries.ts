@@ -6,9 +6,6 @@ export type TrackRangeQuery<C extends Interval> = {
 	startMs: number;
 	endMs: number;
 	isBackgroundImageClip: (clip: C | undefined) => boolean;
-	useVisualTiming: boolean;
-	getVisualStartTime: (clipIndex: number) => number;
-	getVisualEndTime: (clipIndex: number) => number;
 };
 
 const clipIndexCache = new WeakMap<ClipOwner, Map<number, number>>();
@@ -88,14 +85,12 @@ export class TrackClipQueries {
 		if (!Number.isFinite(query.startMs) || !Number.isFinite(query.endMs)) {
 			return clips.map((clip, clipIndex) => ({ clip, clipIndex }));
 		}
-		const visual = query.useVisualTiming && this.areSortedByStartTime(clips);
 		const visible: Array<{ clip: C; clipIndex: number }> = [];
 		// Des débuts triés ne garantissent pas des fins triées, notamment en cas de superposition.
 		for (const [clipIndex, clip] of clips.entries()) {
 			if (
 				query.isBackgroundImageClip(clip) ||
-				((visual ? query.getVisualEndTime(clipIndex) : clip.endTime) >= query.startMs &&
-					(visual ? query.getVisualStartTime(clipIndex) : clip.startTime) <= query.endMs)
+				(clip.endTime >= query.startMs && clip.startTime <= query.endMs)
 			)
 				visible.push({ clip, clipIndex });
 		}

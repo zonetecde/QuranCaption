@@ -64,6 +64,7 @@ function toProjectFile(project: Project): ProjectFile {
 		])
 	) as ProjectFile['content'];
 	for (const track of content.timeline.tracks) {
+		if (!track.transitions?.length) delete track.transitions;
 		for (const clip of track.clips) {
 			clip.duration = durationBetweenMs(clip.startTime, clip.endTime);
 			if (clip.type !== 'Subtitle') continue;

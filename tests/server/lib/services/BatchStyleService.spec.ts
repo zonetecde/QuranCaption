@@ -12,7 +12,8 @@ import {
 	ProjectContent,
 	Timeline,
 	TrackType,
-	AssetType
+	AssetType,
+	AssetClip
 } from '$lib/classes';
 import type { SavedVideoStylePreset } from '$lib/classes/Settings.svelte';
 import { globalState } from '$lib/runes/main.svelte';
@@ -80,6 +81,34 @@ describe('BatchStyleService', () => {
 		expect(track.clips).toHaveLength(0);
 		expect(project.content.assets).toHaveLength(0);
 		expect(history.undo()).toBe(false);
+	});
+	it('replaces a background lane and restores its transitions on undo', async () => {
+		const track = new AssetTrack(TrackType.Video);
+		const first = new AssetClip(0, 1000, 1);
+		const second = new AssetClip(1000, 2000, 1);
+		track.clips = [first, second];
+		track.transitions = [
+			{
+				outgoingId: first.id,
+				incomingId: second.id,
+				effect: 'cross-dissolve',
+				duration: 500,
+				alignment: 'center',
+				curve: [1 / 3, 2 / 3],
+				settings: {}
+			}
+		];
+		const project = new Project(
+			new ProjectDetail('Background', ''),
+			new ProjectContent(new Timeline([track]))
+		);
+		const { history } = getProjectSession(project);
+		expect(await setBatchBackground(project, 'picture.png', AssetType.Image)).toBe(true);
+		expect(track.transitions).toEqual([]);
+		expect(history.undo()).toBe(true);
+		expect(track.transitions).toMatchObject([
+			{ outgoingId: first.id, incomingId: second.id, duration: 500 }
+		]);
 	});
 	it('passes the loaded project to the existing preset importer', async () => {
 		const item = createItem(1);

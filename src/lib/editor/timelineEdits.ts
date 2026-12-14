@@ -21,10 +21,12 @@ import { SubtitleTrack } from '$lib/classes/tracks/SubtitleTrack.svelte';
 import type { Track } from '$lib/classes/tracks/Track.svelte';
 import { Utilities } from '$lib/classes/misc/Utilities';
 import { normalizeTimeMs, timelineMsToSeconds } from '$lib/core/time';
+import type { TrackTransition } from '$lib/core/transitions';
 import { projectTask } from '$lib/services/providers/projectTask';
 import { refreshSegmentationContextFromTrack } from '$lib/services/autoSegmentation/context';
 import { getProjectSession, projectChanged } from './projectSession';
 import { identifyClipCopy, moveClipTo, sliceTimelineClip } from './timelineClipSlices';
+import { planTransition } from './timelineTransitions';
 
 const MINIMUM_CLIP_MS = 100;
 const MAXIMUM_TIME_MS = Math.floor(Number.MAX_SAFE_INTEGER / 1000);
@@ -72,6 +74,7 @@ const previews = new WeakMap<Project, { mutation: number; ids: Map<string, numbe
 
 export type TimelineClipboard = {
 	projectId: number;
+	transitions?: TrackTransition[];
 	clips: {
 		track: Track;
 		trackIndex: number;
@@ -92,28 +95,9 @@ function timelineEdit(project: Project): Edit {
 	const tracks = [...timeline.tracks];
 	const originals = new Map<number, LocatedClip>();
 	const contentEnd = timeline.getLongestTrackDurationIgnoringLoopedVideo().ms;
-	const fade = Math.max(
-		0,
-		Number(
-			project.content.videoStyle
-				.getStylesOfTarget('global')
-				.findStyle('video-clip-transition-duration')?.value ?? 0
-		)
-	);
 	for (const track of tracks) {
-		const implicit =
-			track.shouldUseVideoCrossfadeVisualTiming() && !track.hasExplicitVideoClipTiming();
-		let offset = 0;
-		let sequenceDuration = Math.max(1, track.clips[0]?.duration ?? 1);
-		track.clips.forEach((clip, index) => {
-			const startTime = clip.startTime - offset;
-			const endTime = clip.endTime - offset;
-			if (implicit && index + 1 < track.clips.length) {
-				const nextDuration = Math.max(1, track.clips[index + 1].duration);
-				const overlap = Math.min(fade, sequenceDuration, nextDuration);
-				offset += overlap;
-				sequenceDuration += nextDuration - overlap;
-			}
+		for (const clip of track.clips) {
+			const { startTime, endTime } = clip;
 			const full =
 				(clip instanceof AssetClip &&
 					(clip.loopUntilAudioEnd || (track.type === TrackType.Video && clip.endTime === 0))) ||
@@ -122,7 +106,7 @@ function timelineEdit(project: Project): Edit {
 				? Math.max(endTime, contentEnd, startTime + DEFAULT_IMAGE_CLIP_DURATION_MS)
 				: endTime;
 			originals.set(clip.id, { track, clip, startTime, endTime, effectiveEnd });
-		});
+		}
 	}
 
 	const mutation = getProjectSession(project).history.mutation;
@@ -885,13 +869,15 @@ function retimeRawSpeech(plan: TimelineEditPlan): void {
  * @param {TimelineEditPlan} plan Plan prévisualisé et encore valide.
  * @param {ReadonlyMap<TimelinePlacement, Clip>} [prepared] Fragments déjà préparés.
  * @param {string} [label] Libellé de la commande.
+ * @param {readonly TrackTransition[]} [pastedTransitions] Transitions déjà réindexées après collage.
  * @returns {boolean} Plan effectivement publié.
  */
 function commitPlan(
 	project: Project,
 	plan: TimelineEditPlan,
 	prepared: ReadonlyMap<TimelinePlacement, Clip> = new Map(),
-	label = 'edit timeline'
+	label = 'edit timeline',
+	pastedTransitions: readonly TrackTransition[] = []
 ): boolean {
 	if (plan.project !== project || !plan.current()) return false;
 	const { history } = getProjectSession(project);
@@ -903,6 +889,18 @@ function commitPlan(
 			track.clips.filter((clip) => !retained.has(clip.id)).map((clip) => clip.id)
 		)
 	);
+	const editedTracks = [...plan.clips.keys()];
+	const oldTransitions = editedTracks.flatMap((track) => [...track.transitions]);
+	const transitions = [...oldTransitions, ...pastedTransitions];
+	const byOriginal = new Map<number, TimelinePlacement[]>();
+	if (transitions.length) {
+		for (const item of placements) {
+			const key = item.clip.id;
+			const fragments = byOriginal.get(key) ?? [];
+			fragments.push(item);
+			byOriginal.set(key, fragments);
+		}
+	}
 	const subtitleTrack = timeline.tracks.find((track) => track.type === TrackType.Subtitle);
 	const touchesSubtitles = !!subtitleTrack && plan.clips.has(subtitleTrack);
 	const styles = placements.flatMap((item) => {
@@ -952,6 +950,25 @@ function commitPlan(
 			timeline.analysisTrackId = null;
 		if (!timeline.tracks.some((track) => track.id === timeline.videoTrackId))
 			timeline.videoTrackId = null;
+
+		if (transitions.length) {
+			for (const track of editedTracks) if (track.transitions.length) track.transitions = [];
+			for (const transition of transitions) {
+				const outgoing = byOriginal.get(transition.outgoingId)?.at(-1);
+				const incoming = byOriginal.get(transition.incomingId)?.[0];
+				if (!outgoing || !incoming || outgoing.track !== incoming.track) continue;
+				const cut = { outgoingId: outgoing.id, incomingId: incoming.id };
+				const next = planTransition(
+					project,
+					outgoing.track,
+					cut,
+					transition,
+					transition.duration,
+					transition.alignment
+				);
+				if (next) outgoing.track.transitions.push(next.transition);
+			}
+		}
 
 		if (touchesSubtitles && subtitleTrack instanceof SubtitleTrack && project.kind === 'recitation')
 			refreshSegmentationContextFromTrack(true, project);
@@ -1142,8 +1159,20 @@ export function copyTimelineClips(
 	const edit = timelineEdit(project);
 	const entries = selectedClips(edit, ids, true);
 	if (!entries.length) return null;
+	const copied = new Set(entries.map(({ clip }) => clip.id));
 	return {
 		projectId: project.detail.id,
+		transitions: edit.tracks.flatMap(({ transitions }) =>
+			transitions
+				.filter(({ outgoingId, incomingId }) => copied.has(outgoingId) && copied.has(incomingId))
+				.map(
+					(transition): TrackTransition => ({
+						...transition,
+						curve: [...transition.curve],
+						settings: { ...transition.settings }
+					})
+				)
+		),
 		clips: entries.map(({ track, clip, startTime, endTime }) => ({
 			track,
 			trackIndex: edit.tracks.filter((candidate) => compatible(candidate, track)).indexOf(track),
@@ -1293,7 +1322,14 @@ export function pasteTimelineClips(
 	}
 	const inserted = [...ids.values()];
 	const plan = finishPlan(edit, inserted, target);
-	return plan && commitPlan(project, plan, new Map(), 'paste timeline clips') ? inserted : null;
+	const transitions = (clipboard.transitions ?? []).map((transition) => ({
+		...transition,
+		outgoingId: ids.get(transition.outgoingId)!,
+		incomingId: ids.get(transition.incomingId)!
+	}));
+	return plan && commitPlan(project, plan, new Map(), 'paste timeline clips', transitions)
+		? inserted
+		: null;
 }
 
 /**

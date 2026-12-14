@@ -41,7 +41,9 @@ export class VideoStyle extends SerializableBase {
 			'media-rotation',
 			'media-position-x',
 			'media-position-y',
-			'video-and-audio-fade'
+			'video-and-audio-fade',
+			'video-clip-transition',
+			'video-clip-transition-duration'
 		]);
 		for (const category of global.categories) {
 			if (category.id === 'general')
@@ -158,7 +160,8 @@ export class VideoStyle extends SerializableBase {
 	/** @returns {boolean} Orientation des styles à créer. */
 	private isPortrait(): boolean {
 		const dimensions = this.getStylesOfTarget('global').findStyle('video-dimension')?.value as
-			{ width?: unknown; height?: unknown } | undefined;
+			| { width?: unknown; height?: unknown }
+			| undefined;
 		return (
 			typeof dimensions?.width === 'number' &&
 			typeof dimensions.height === 'number' &&

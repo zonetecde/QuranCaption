@@ -1,3 +1,4 @@
+import { transitionMessages } from '../transitionMessages';
 import type { Translation } from '../i18n-types';
 
 const fr = {
@@ -615,6 +616,7 @@ const fr = {
 			Large: 'Plus fiable pour les récitations enregistrées dans le bruit ou hors studio.'
 		},
 		skipLegacyProjects: 'Ignorer les projets QC1',
+		transitions: transitionMessages.fr,
 		touchTimeline: {
 			resourceLimit:
 				'Cet appareil ne peut pas traiter toutes les pistes actives à cette résolution. Réduisez le nombre de clips simultanés ou la résolution vidéo.',

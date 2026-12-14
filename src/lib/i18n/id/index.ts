@@ -1,3 +1,4 @@
+import { transitionMessages } from '../transitionMessages';
 import type { Translation } from '../i18n-types';
 import en from '../en/index.js';
 
@@ -940,6 +941,7 @@ const id = {
 			Large: 'Lebih andal untuk rekaman dengan derau atau di luar studio.'
 		},
 		skipLegacyProjects: 'Lewati proyek QC1',
+		transitions: transitionMessages.id,
 		touchTimeline: {
 			resourceLimit:
 				'Perangkat ini tidak dapat memproses semua lapisan aktif pada resolusi ini. Kurangi jumlah klip yang diputar bersamaan atau turunkan resolusi video.',

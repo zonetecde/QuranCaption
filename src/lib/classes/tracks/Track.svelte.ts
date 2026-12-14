@@ -6,7 +6,7 @@ import { AssetClip, Clip } from '../Clip.svelte.js';
 import { SerializableBase } from '../misc/SerializableBase.js';
 import { Duration } from '../Duration.js';
 import { TrackClipQueries } from '$lib/core/TrackClipQueries';
-import { VideoTrackTiming } from '$lib/core/VideoTrackTiming';
+import type { TrackTransition } from '$lib/core/transitions';
 
 /**
  * Retourne l'index d'un clip par identifiant.
@@ -23,6 +23,7 @@ export class Track extends SerializableBase {
 	id = Utilities.randomId();
 	type: TrackType = $state(TrackType.Unknown);
 	clips: Clip[] = $state([]);
+	transitions: TrackTransition[] = $state([]);
 	name = $state('');
 	height = $state(0);
 	locked = $state(false);
@@ -48,7 +49,17 @@ export class Track extends SerializableBase {
 	removeClip(id: number): void {
 		return editDocument(this, 'remove clip', () => {
 			const index = this.clips.findIndex((clip) => clip.id === id);
-			if (index !== -1) this.clips.splice(index, 1);
+			if (index !== -1) {
+				this.clips.splice(index, 1);
+				if (
+					this.transitions.some(
+						({ outgoingId, incomingId }) => outgoingId === id || incomingId === id
+					)
+				)
+					this.transitions = this.transitions.filter(
+						({ outgoingId, incomingId }) => outgoingId !== id && incomingId !== id
+					);
+			}
 		});
 	}
 
@@ -115,75 +126,14 @@ export class Track extends SerializableBase {
 			.sort((left, right) => left.startTime - right.startTime);
 	}
 
-	/**
-	 * Retourne le clip actif selon le timing visuel des crossfades.
-	 * @param {number} time Position en millisecondes.
-	 * @returns {Clip | null} Clip visuel actif ou `null`.
-	 */
+	/** @param {number} time Timeline time in milliseconds. @returns {Clip | null} Active clip. */
 	getCurrentVisualClip(time: number): Clip | null {
-		if (!this.shouldUseVideoCrossfadeVisualTiming()) return this.getCurrentClip(time);
-		for (let index = this.clips.length - 1; index >= 0; index--) {
-			if (time >= this.getVisualClipStartTime(index) && time <= this.getVisualClipEndTime(index)) {
-				return this.clips[index];
-			}
-		}
-		return null;
+		return this.getCurrentClip(time);
 	}
 
-	/** Retourne le début visuel d'un clip. @param {number} clipIndex Index du clip. @returns {number} Début en millisecondes. */
+	/** @param {number} clipIndex Clip index. @returns {number} Start in milliseconds. */
 	getVisualClipStartTime(clipIndex: number): number {
-		const clip = this.clips[clipIndex];
-		if (!clip) return 0;
-		return this.hasExplicitVideoClipTiming()
-			? clip.startTime
-			: clip.startTime - this.getVideoCrossfadeOffsetBeforeClip(clipIndex);
-	}
-
-	/** Retourne la fin visuelle d'un clip. @param {number} clipIndex Index du clip. @returns {number} Fin en millisecondes. */
-	getVisualClipEndTime(clipIndex: number): number {
-		return this.clips[clipIndex]
-			? this.getVisualClipStartTime(clipIndex) + this.clips[clipIndex].duration
-			: 0;
-	}
-
-	/** Retourne le décalage cumulé avant un clip. @param {number} clipIndex Index du clip. @returns {number} Décalage en millisecondes. */
-	getVideoCrossfadeOffsetBeforeClip(clipIndex: number): number {
-		return VideoTrackTiming.getCrossfadeOffsetBeforeClip(
-			this.clips,
-			clipIndex,
-			this.shouldUseVideoCrossfadeVisualTiming(),
-			this.hasExplicitVideoClipTiming(),
-			this.getVideoCrossfadeDurationMs()
-		);
-	}
-
-	/** Indique si les timings vidéo sont explicites. @returns {boolean} Résultat du contrôle. */
-	hasExplicitVideoClipTiming(): boolean {
-		return VideoTrackTiming.hasExplicitTiming(this.clips, this.type);
-	}
-
-	/** Retourne le crossfade précédant un clip. @param {number} clipIndex Index du clip. @returns {number} Durée en millisecondes. */
-	getVideoCrossfadeDurationBeforeClip(clipIndex: number): number {
-		return VideoTrackTiming.getCrossfadeDurationBeforeClip(
-			this.clips,
-			clipIndex,
-			this.hasExplicitVideoClipTiming(),
-			this.getVideoCrossfadeDurationMs()
-		);
-	}
-
-	/** Indique si le timing visuel du crossfade est actif. @returns {boolean} Résultat du contrôle. */
-	shouldUseVideoCrossfadeVisualTiming(): boolean {
-		return VideoTrackTiming.shouldUseCrossfade(
-			this.clips,
-			this.type,
-			String(
-				projectOf(this)
-					?.content.videoStyle.getStylesOfTarget('global')
-					?.findStyle('video-clip-transition')?.value ?? 'none'
-			),
-			this.getVideoCrossfadeDurationMs()
-		);
+		return this.clips[clipIndex]?.startTime ?? 0;
 	}
 
 	/** Retourne le clip précédent. @param {number} id Identifiant de référence. @returns {Clip | null} Clip précédent. */
@@ -231,10 +181,7 @@ export class Track extends SerializableBase {
 		return TrackClipQueries.getClipsInRange(this.clips, {
 			startMs,
 			endMs,
-			isBackgroundImageClip: this.isBackgroundImageClip.bind(this),
-			useVisualTiming: this.shouldUseVideoCrossfadeVisualTiming(),
-			getVisualStartTime: this.getVisualClipStartTime.bind(this),
-			getVisualEndTime: this.getVisualClipEndTime.bind(this)
+			isBackgroundImageClip: this.isBackgroundImageClip.bind(this)
 		});
 	}
 
@@ -274,6 +221,14 @@ export class Track extends SerializableBase {
 			clip.startTime = startTime;
 			clip.endTime = startTime + clip.duration;
 			this.clips.sort((left, right) => left.startTime - right.startTime);
+			if (
+				this.transitions.some(
+					({ outgoingId, incomingId }) => outgoingId === clipId || incomingId === clipId
+				)
+			)
+				this.transitions = this.transitions.filter(
+					({ outgoingId, incomingId }) => outgoingId !== clipId && incomingId !== clipId
+				);
 		});
 		return true;
 	}
@@ -314,20 +269,12 @@ export class Track extends SerializableBase {
 			newClip.curves = copy.curves;
 			newClip.retimeKeys(splitTime - originalStartTime);
 			this.clips.splice(clipIndex + 1, 0, newClip);
+			if (this.transitions.some(({ outgoingId }) => outgoingId === clipId))
+				this.transitions = this.transitions.map((transition) =>
+					transition.outgoingId === clipId ? { ...transition, outgoingId: newClip.id } : transition
+				);
 			return true;
 		});
-	}
-
-	/** Retourne la durée configurée du crossfade. @returns {number} Durée en millisecondes. */
-	private getVideoCrossfadeDurationMs(): number {
-		return Math.max(
-			0,
-			Number(
-				projectOf(this)
-					?.content.videoStyle.getStylesOfTarget('global')
-					?.findStyle('video-clip-transition-duration')?.value ?? 0
-			)
-		);
 	}
 
 	/** Indique si le clip est l'image de fond globale. @param {Clip | undefined} clip Clip à tester. @returns {boolean} Résultat du contrôle. */

@@ -815,6 +815,74 @@ fn audio_spans_keep_offsets_across_discontinuous_ranges() {
     );
 }
 
+/// Mixes the genuine audio before and after each trimmed source edge.
+#[cfg(all(test, desktop))]
+#[test]
+#[ignore = "Requires local FFmpeg"]
+fn audio_crossfade_exports_both_source_handles() {
+    use serde_json::{from_value, json};
+    let dir = tempfile::tempdir().unwrap();
+    let source = |name, edge, before, after| {
+        let path = dir.path().join(name);
+        let sample = format!(r"if(lt(t\,{edge})\,{before}\,{after})");
+        let (mut pipe, _) = platform::Pipe::reader(
+            [
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                &format!("aevalsrc={sample}|{sample}:s=48000:d=3"),
+                "-c:a",
+                "pcm_f32le",
+                path.to_str().unwrap(),
+            ]
+            .map(String::from)
+            .to_vec(),
+        )
+        .unwrap();
+        pipe.finish().unwrap();
+        path
+    };
+    let clip = |path, start, end, offset, edit_start, edit_end, incoming| {
+        json!({
+            "path": path, "start": start, "end": end, "offset": offset, "image": false,
+            "repeat": false, "editStart": edit_start, "editEnd": edit_end,
+            "audioTransitions": [{"startMs": 1500, "endMs": 2500, "effect": "cross-fade-0db",
+                "curve": [1. / 3., 2. / 3.], "incoming": incoming}],
+            "appearance": {"volume": 100, "balance": 0, "fadeIn": 0, "fadeOut": 0}
+        })
+    };
+    let media = from_value(json!({
+        "fps": 24, "duration": 4, "videos": [], "transition": "none", "transitionMs": 0,
+        "audios": [
+            clip(source("out.wav", 2.25, 0.2, 0.6), 0., 2.5, 0.25, 0., 2., false),
+            clip(source("in.wav", 1., 0.4, 0.8), 1.5, 4., 0.5, 2., 4., true)
+        ]
+    }))
+    .unwrap();
+    let out = from_value(json!({
+        "path": "", "fps": 24, "ranges": [{"start": 1000, "end": 3000}],
+        "codec": "h264", "profile": "balanced", "alpha": false, "overwrite": false
+    }))
+    .unwrap();
+    let pcm = mix_audio(
+        dir.path().join("mix.f32le"),
+        &media,
+        &out,
+        2_000_000,
+        &Job::default(),
+    )
+    .unwrap()
+    .unwrap();
+    let samples = std::fs::read(&pcm.0).unwrap();
+    for (frame, expected) in [(0, 0.2), (36_000, 0.25), (60_000, 0.75), (84_000, 0.8)] {
+        let at = frame * 8;
+        let sample = f32::from_le_bytes(samples[at..at + 4].try_into().unwrap());
+        assert!((sample - expected).abs() < 0.0001, "{frame}: {sample}");
+    }
+}
+
 /// Relit l'export encodé pour contrôler le fondu, le déplacement animé et la balance.
 #[cfg(all(test, desktop))]
 #[test]

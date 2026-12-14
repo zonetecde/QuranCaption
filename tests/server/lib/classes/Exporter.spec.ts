@@ -38,6 +38,7 @@ import { ExportMediaInputBuilder } from '../../../fixtures/v3/ExportMediaInputBu
 import { AssetTrack, SubtitleTrack, CustomTextTrack } from '$lib/classes/Track.svelte';
 import { clipValue, setClipValue } from '$lib/core/clipParameters';
 import { nativeMedia } from '$lib/render/nativeProject';
+import { Duration } from '$lib/classes/Duration';
 import { globalState } from '$lib/runes/main.svelte';
 import ExportService from '$lib/services/ExportService';
 import Exportation, { ExportKind, ExportState } from '$lib/classes/Exportation.svelte';
@@ -272,7 +273,8 @@ describe('Native project rendering', () => {
 	it('keeps animated media framing independent across tracks and a crossfade', () => {
 		const background = new AssetClip(0, 1000, 1);
 		const outgoing = new AssetClip(200, 800, 2);
-		const incoming = new AssetClip(600, 1250, 3);
+		const incoming = new AssetClip(800, 1250, 3);
+		incoming.sourceStartTime = 500;
 		const bottom = new AssetTrack(TrackType.Video);
 		const top = new AssetTrack(TrackType.Video);
 		bottom.clips = [background];
@@ -284,26 +286,35 @@ describe('Native project rendering', () => {
 		project.content.assets = [1, 2, 3].map((id) => ({
 			id,
 			filePath: String(id),
-			type: AssetType.Video
+			type: AssetType.Video,
+			metadata: {},
+			duration: new Duration(2_000)
 		})) as typeof project.content.assets;
-		const styles = new StylesData('global', [
-			new Category({
-				id: 'general',
-				styles: [new Style({ id: 'video-clip-transition', value: 'crossfade' })]
-			})
-		]);
-		project.content.videoStyle.styles.push(styles);
+		top.transitions = [
+			{
+				outgoingId: outgoing.id,
+				incomingId: incoming.id,
+				effect: 'cross-dissolve',
+				duration: 400,
+				alignment: 'center',
+				curve: [1 / 3, 2 / 3],
+				settings: {}
+			}
+		];
 		background.adjustments.zoomX = 150;
 		outgoing.adjustments = { rotation: 90, fill: true, left: 5, opacity: 70, flipX: true };
 		setClipValue(outgoing, 'zoomX', 0, 225, 'toggle');
 		setClipValue(outgoing, 'zoomX', 300, 250);
 		incoming.adjustments = { x: -50, fadeIn: 200, fadeOut: 100 };
 		setClipValue(incoming, 'y', 50, 50, 'toggle');
-		const { videos } = nativeMedia(project, 29.97);
+		const { videos, transitions } = nativeMedia(project, 29.97);
+		expect(transitions).toMatchObject([
+			{ outgoingId: outgoing.id, incomingId: incoming.id, startMs: 600, endMs: 1_000 }
+		]);
 		expect(videos.map(({ track, start }) => [track, start])).toEqual([
 			[0, 0],
 			[1, 0.2],
-			[1, 0.6]
+			[1, 0.8]
 		]);
 		expect(videos.map((v) => v.appearance)).toMatchObject([
 			{ settings: { zoomX: 150, zoomY: 100 } },
@@ -371,7 +382,7 @@ describe('Native project rendering', () => {
 	});
 
 	it.each([true, false])(
-		'keeps offsets, clip gain, chroma settings and the V3 visual schedule (still %s)',
+		'keeps offsets, clip gain, chroma settings and explicit timeline positions (still %s)',
 		(still) => {
 			const prior = globalState.currentProject;
 			const video = new AssetTrack(TrackType.Video);
@@ -383,15 +394,6 @@ describe('Native project rendering', () => {
 			video.clips = still
 				? [new AssetClip(0, 0, 2)]
 				: [new AssetClip(0, 3000, 1), new AssetClip(3001, 6000, 1)];
-			const styles = new StylesData('global', [
-				new Category({
-					id: 'general',
-					styles: [
-						new Style({ id: 'video-clip-transition', value: 'crossfade' }),
-						new Style({ id: 'video-clip-transition-duration', value: 500 })
-					]
-				})
-			]);
 			const assets = [
 				{ id: 1, filePath: 'clip.mp4', type: AssetType.Video },
 				{ id: 2, filePath: 'image.png', type: AssetType.Image }
@@ -400,8 +402,7 @@ describe('Native project rendering', () => {
 				content: {
 					timeline: new Timeline([video, audio]),
 					assets,
-					getAssetById: (id: number) => assets[id - 1],
-					videoStyle: { getStylesOfTarget: () => styles }
+					getAssetById: (id: number) => assets[id - 1]
 				}
 			} as unknown as Project;
 			try {
@@ -422,7 +423,7 @@ describe('Native project rendering', () => {
 					tolerance: 33
 				});
 				if (still) expect(data.videos[0]).toMatchObject({ start: 0, end: 6, image: true });
-				else expect(data.videos[1].start).toBe(2.501);
+				else expect(data.videos[1].start).toBe(3.001);
 			} finally {
 				globalState.currentProject = prior;
 			}

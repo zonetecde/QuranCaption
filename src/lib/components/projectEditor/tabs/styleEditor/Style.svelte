@@ -4,7 +4,6 @@
 </script>
 
 <script lang="ts">
-	import { TrackType } from '$lib/classes/enums';
 	import QPCFontProvider from '$lib/services/FontProvider';
 	import RiwayahProvider, {
 		getRiwayahForFontFamily,
@@ -48,8 +47,6 @@
 	const NON_ANIMATABLE_STYLE_IDS = new Set([
 		'video-dimension',
 		'fade-duration',
-		'video-clip-transition',
-		'video-clip-transition-duration',
 		'overlay-blur',
 		'riwayah',
 		'mushaf-style',
@@ -224,7 +221,8 @@
 	 * @returns {ReturnType<typeof globalState.getVideoStyle.getStylesOfTarget> | undefined} Portée gérée, si disponible.
 	 */
 	function getManagedStylesData():
-		ReturnType<typeof globalState.getVideoStyle.getStylesOfTarget> | undefined {
+		| ReturnType<typeof globalState.getVideoStyle.getStylesOfTarget>
+		| undefined {
 		const videoStyle = globalState.currentProject?.content?.videoStyle;
 		if (!target || !videoStyle) return undefined;
 		const styles = videoStyle.getStylesOfTarget(target);
@@ -365,44 +363,7 @@
 		inputValue = eff.value as StyleValue;
 	});
 
-	/**
-	 * Supprime les chevauchements vidéo en décalant les clips suivants sans perdre leurs espaces.
-	 * @returns {boolean} `true` si au moins un clip a été déplacé.
-	 */
-	function removeVideoClipOverlaps(): boolean {
-		let changed = false;
-		for (const track of globalState.currentProject!.content.timeline.tracks) {
-			// Les séquences liées conservent leurs positions explicites pour ne pas décaler le son.
-			if (
-				track.type !== TrackType.Video ||
-				track.locked ||
-				track.clips.some((c) => c.linkId != null)
-			)
-				continue;
-			let cumulativeOffset = 0;
-			let previousEndTime = -1;
-			for (const clip of track.clips) {
-				const shiftedStartTime = clip.startTime + cumulativeOffset;
-				if (shiftedStartTime <= previousEndTime) {
-					cumulativeOffset += previousEndTime + 1 - shiftedStartTime;
-				}
-				if (cumulativeOffset > 0) {
-					clip.startTime += cumulativeOffset;
-					clip.endTime += cumulativeOffset;
-					changed = true;
-				}
-				previousEndTime = clip.endTime;
-			}
-		}
-		return changed;
-	}
-
 	function applyValue(v: unknown) {
-		const shouldRemoveVideoOverlaps =
-			style.id === 'video-clip-transition' &&
-			String(style.value) === 'crossfade' &&
-			String(v) === 'fade-through-black';
-		let removedVideoOverlaps = false;
 		const result = ProjectHistoryManager.track('set style value', () => {
 			const mutationResult = applyStyleMutation({
 				videoStyle: globalState.getVideoStyle,
@@ -413,10 +374,9 @@
 				value: v,
 				applyBaseValue: applyValueSimple
 			});
-			if (shouldRemoveVideoOverlaps) removedVideoOverlaps = removeVideoClipOverlaps();
 			return mutationResult;
 		});
-		if (result.refreshPreview || removedVideoOverlaps) globalState.updateVideoPreviewUI();
+		if (result.refreshPreview) globalState.updateVideoPreviewUI();
 		if (result.showTajweedWarning) toast(get(LL).editor.tajweedFontWarning());
 	}
 
@@ -876,7 +836,7 @@
 
 		{#if (extended || showControl) && style.valueType !== 'boolean'}
 			<div class={showControl ? 'style-control-direct-body' : 'my-2 px-2'} transition:slide>
-				{#if !showControl || ['dimension', 'composite', 'ayah-image', 'file', 'reciter', 'time-ranges'].includes(style.valueType) || style.id === 'video-clip-transition-duration'}
+				{#if !showControl || ['dimension', 'composite', 'ayah-image', 'file', 'reciter', 'time-ranges'].includes(style.valueType)}
 					<p class="text-xs text-secondary mb-2 flex items-center gap-1">
 						<span class="material-icons-outlined text-[12px]">info</span>
 						{getStyleDescription(

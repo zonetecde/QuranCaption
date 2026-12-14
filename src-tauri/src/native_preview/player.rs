@@ -49,7 +49,7 @@ impl Playback {
             if c.silent() || self.audio.iter().any(|(id, _)| *id == i) {
                 continue;
             }
-            let sound = platform::Audio::new(&mut self.mixer, &c.path, c.offset + time - c.start)?;
+            let sound = platform::Audio::new(&mut self.mixer, c, time)?;
             sound.settings(speed as f32, c.gains(time - c.start))?;
             self.audio.push((i, sound));
         }
@@ -106,12 +106,14 @@ pub fn run(
     let mut playing = false;
     let mut speed = 1.;
     let mut playback_duration = 0.;
+    let mut audition_end: Option<f64> = None;
     loop {
         #[cfg(target_os = "android")]
         if platform::RETIRED.load(std::sync::atomic::Ordering::Acquire) {
             return Ok(());
         }
         let mut restyle = false;
+        let mut scrub_done = None;
         match rx.recv_timeout(Duration::from_millis(if playing || dirty {
             5
         } else {
@@ -122,7 +124,12 @@ pub fn run(
             Err(mpsc::RecvTimeoutError::Timeout) => {}
             Ok(r) => {
                 if let Some(received) = r.received {
-                    let _ = received.try_send(());
+                    // Keep only the newest pointer position in the WebView while decoding.
+                    if r.scrub {
+                        scrub_done = Some(received);
+                    } else {
+                        let _ = received.try_send(());
+                    }
                 }
                 if let Some(v) = r.view {
                     if v.size != view.size {
@@ -168,6 +175,10 @@ pub fn run(
                 }
                 if let (Some(media), Some(composition)) = (&mut sources, r.composition) {
                     media.set_composition(composition);
+                    #[cfg(desktop)]
+                    for (id, sound) in &p.audio {
+                        sound.restyle(&media.audios[*id]);
+                    }
                     restyle = true;
                     dirty = true;
                 }
@@ -186,8 +197,25 @@ pub fn run(
                 if let Some(media) = &sources {
                     match r.action.as_str() {
                         "seek" => {
-                            p.seek(r.time.unwrap_or(0.).clamp(0., playback_duration));
+                            let target = r.time.unwrap_or(0.).clamp(0., playback_duration);
+                            // The decoder reads forward. Restart for reverse or distant jumps.
+                            if r.scrub && !playing && (0.0..=0.25).contains(&(target - p.base)) {
+                                p.base = target;
+                            } else {
+                                p.seek(target);
+                            }
                             dirty = true;
+                        }
+                        "pause-audition" if audition_end.take().is_some() => {
+                            let time = p.time(media, speed);
+                            p.seek(time);
+                            playing = false;
+                            dirty = true;
+                        }
+                        "play" => {
+                            audition_end = None;
+                            p.seek(r.time.unwrap_or(p.base).clamp(0., playback_duration));
+                            playing = true;
                         }
                         "toggle" => {
                             if playing {
@@ -202,6 +230,18 @@ pub fn run(
                         }
                         _ => {}
                     }
+                    if matches!(r.action.as_str(), "load" | "seek") {
+                        if let Some(end) = r
+                            .audition_end
+                            .map(|end| end.min(playback_duration))
+                            .filter(|end| *end > p.base)
+                        {
+                            audition_end = Some(end);
+                            playing = true;
+                        } else if audition_end.take().is_some() {
+                            playing = false;
+                        }
+                    }
                 }
             }
         }
@@ -209,12 +249,14 @@ pub fn run(
             dirty = false;
             continue;
         };
-        let now = p.time(media, speed).min(playback_duration);
-        if now >= playback_duration {
+        let end = audition_end.unwrap_or(playback_duration);
+        let now = p.time(media, speed).min(end);
+        if now >= end {
+            audition_end = None;
             playing = false;
             p.audio.clear();
             p.started = None;
-            p.base = playback_duration;
+            p.base = end;
         }
         let us =
             time::from_seconds(now).min(time::from_seconds(playback_duration).saturating_sub(1));
@@ -260,5 +302,8 @@ pub fn run(
         }
         s.playing = playing;
         s.time = now;
+        if let Some(done) = scrub_done {
+            let _ = done.try_send(());
+        }
     }
 }

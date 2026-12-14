@@ -12,7 +12,6 @@ import {
 	VideoStyle
 } from '$lib/classes';
 import type { Edition } from '$lib/classes/Edition';
-import type { StyleName } from '$lib/classes/VideoStyle.svelte';
 import { CustomTextTrack } from '$lib/classes/Track.svelte';
 import {
 	applyStylePresetToProject,
@@ -32,9 +31,9 @@ const schema = {
 describe('StylePresetApplicationService', () => {
 	beforeEach(() => initializeClassRegistry());
 	it.each([true, false])(
-		'preserves transitions and discards obsolete media styles when preset settings are present: %s',
+		'discards obsolete media and transition styles when preset settings are present: %s',
 		(includePreservedStyles) => {
-			const values: Partial<Record<StyleName, string | number>> = {
+			const values = {
 				'video-clip-transition': 'crossfade',
 				'video-clip-transition-duration': 1200
 			};
@@ -79,8 +78,8 @@ describe('StylePresetApplicationService', () => {
 				data: { videoStyle: JSON.parse(JSON.stringify(source)), customClips: [] }
 			});
 			const actual = target.getStylesOfTarget('global');
-			for (const [id, value] of Object.entries(values)) {
-				expect(actual.findStyle(id as StyleName)?.value).toBe(value);
+			for (const id of Object.keys(values)) {
+				expect(actual.categories[0].styles.some((style) => style.id === id)).toBe(false);
 			}
 			expect(actual.categories[0].styles.some((s) => s.id === 'media-scale')).toBe(false);
 			expect(actual.overrides[7]).toEqual({ 'overlay-opacity': 0.4 });

@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => {
 		endTime = 8000;
 		duration = 6000;
 		sourceStartTime = 3000;
+		retimeKeys = vi.fn();
 	}
 	class Asset {
 		id = 2;
@@ -62,7 +63,8 @@ const mocks = vi.hoisted(() => {
 		updateVideoPreviewUI: vi.fn(),
 		success: vi.fn(),
 		error: vi.fn(),
-		refreshSegmentationContext: vi.fn()
+		refreshSegmentationContext: vi.fn(),
+		revalidateTransitions: vi.fn()
 	};
 });
 
@@ -80,13 +82,19 @@ vi.mock('$lib/runes/main.svelte', () => ({
 		updateVideoPreviewUI: mocks.updateVideoPreviewUI
 	}
 }));
-vi.mock('$lib/services/undoRedo/ProjectHistoryManager', () => ({
-	ProjectHistoryManager: { track: mocks.track }
+vi.mock('$lib/editor/projectSession', () => ({
+	getProjectSession: () => ({ history: { track: mocks.track } })
+}));
+vi.mock('$lib/editor/timelineTransitions', () => ({
+	revalidateTrackTransitions: mocks.revalidateTransitions
 }));
 vi.mock('$lib/services/autoSegmentation/context', () => ({
 	refreshSegmentationContextFromTrack: mocks.refreshSegmentationContext
 }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: mocks.invoke }));
+vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
+	...(await importOriginal<typeof import('@tauri-apps/api/core')>()),
+	invoke: mocks.invoke
+}));
 vi.mock('@tauri-apps/plugin-fs', () => ({ exists: mocks.exists }));
 vi.mock('svelte-5-french-toast', () => ({
 	default: { success: mocks.success, error: mocks.error }

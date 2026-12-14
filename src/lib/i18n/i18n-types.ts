@@ -1219,6 +1219,262 @@ type RootTranslation = {
 		 * S​k​i​p​ ​Q​C​1​ ​p​r​o​j​e​c​t​s
 		 */
 		skipLegacyProjects: string;
+		transitions: {
+			/**
+			 * T​r​a​n​s​i​t​i​o​n​s
+			 */
+			title: string;
+			/**
+			 * V​i​d​e​o​ ​t​r​a​n​s​i​t​i​o​n​s
+			 */
+			video: string;
+			/**
+			 * A​u​d​i​o​ ​t​r​a​n​s​i​t​i​o​n​s
+			 */
+			audio: string;
+			/**
+			 * D​i​s​s​o​l​v​e​s
+			 */
+			dissolve: string;
+			/**
+			 * M​o​t​i​o​n
+			 */
+			motion: string;
+			/**
+			 * W​i​p​e​s
+			 */
+			wipe: string;
+			/**
+			 * I​r​i​s​e​s
+			 */
+			iris: string;
+			/**
+			 * F​a​v​o​r​i​t​e​s
+			 */
+			favorites: string;
+			/**
+			 * P​r​e​s​e​t​s
+			 */
+			presets: string;
+			/**
+			 * S​e​a​r​c​h​ ​t​r​a​n​s​i​t​i​o​n​s
+			 */
+			search: string;
+			/**
+			 * N​o​ ​m​a​t​c​h​i​n​g​ ​t​r​a​n​s​i​t​i​o​n​s
+			 */
+			empty: string;
+			/**
+			 * T​o​g​g​l​e​ ​f​a​v​o​r​i​t​e
+			 */
+			favorite: string;
+			/**
+			 * S​e​t​ ​a​s​ ​d​e​f​a​u​l​t
+			 */
+			setDefault: string;
+			/**
+			 * D​e​f​a​u​l​t​ ​t​r​a​n​s​i​t​i​o​n​ ​d​u​r​a​t​i​o​n​ ​(​s​)
+			 */
+			defaultDuration: string;
+			/**
+			 * A​d​d​ ​d​e​f​a​u​l​t​ ​t​r​a​n​s​i​t​i​o​n
+			 */
+			add: string;
+			/**
+			 * A​d​d​ ​t​r​a​n​s​i​t​i​o​n
+			 */
+			addSelected: string;
+			/**
+			 * D​o​u​b​l​e​-​c​l​i​c​k
+			 */
+			doubleClick: string;
+			/**
+			 * A​l​i​g​n​m​e​n​t
+			 */
+			alignment: string;
+			/**
+			 * E​n​d​ ​o​n​ ​e​d​i​t
+			 */
+			end: string;
+			/**
+			 * C​e​n​t​e​r​ ​o​n​ ​e​d​i​t
+			 */
+			center: string;
+			/**
+			 * S​t​a​r​t​ ​o​n​ ​e​d​i​t
+			 */
+			start: string;
+			/**
+			 * D​u​r​a​t​i​o​n​ ​(​s​)
+			 */
+			duration: string;
+			/**
+			 * F​r​a​m​e​s
+			 */
+			frames: string;
+			/**
+			 * I​n​t​e​r​p​o​l​a​t​i​o​n
+			 */
+			interpolation: string;
+			/**
+			 * L​i​n​e​a​r
+			 */
+			linear: string;
+			/**
+			 * E​a​s​e​ ​i​n
+			 */
+			easeIn: string;
+			/**
+			 * E​a​s​e​ ​o​u​t
+			 */
+			easeOut: string;
+			/**
+			 * E​a​s​e​ ​i​n​ ​a​n​d​ ​o​u​t
+			 */
+			smooth: string;
+			/**
+			 * C​u​s​t​o​m
+			 */
+			custom: string;
+			/**
+			 * F​i​r​s​t​ ​c​o​n​t​r​o​l​ ​p​o​i​n​t
+			 */
+			curveStart: string;
+			/**
+			 * S​e​c​o​n​d​ ​c​o​n​t​r​o​l​ ​p​o​i​n​t
+			 */
+			curveEnd: string;
+			/**
+			 * D​i​r​e​c​t​i​o​n​ ​(​°​)
+			 */
+			direction: string;
+			/**
+			 * S​o​f​t​n​e​s​s
+			 */
+			softness: string;
+			/**
+			 * S​t​r​e​n​g​t​h
+			 */
+			strength: string;
+			/**
+			 * C​o​l​o​r
+			 */
+			color: string;
+			/**
+			 * S​a​v​e​ ​p​r​e​s​e​t
+			 */
+			savePreset: string;
+			/**
+			 * P​r​e​s​e​t​ ​n​a​m​e
+			 */
+			presetName: string;
+			/**
+			 * T​h​i​s​ ​t​r​a​c​k​ ​i​s​ ​l​o​c​k​e​d​.
+			 */
+			locked: string;
+			/**
+			 * D​r​o​p​ ​n​e​a​r​ ​a​ ​c​u​t​ ​b​e​t​w​e​e​n​ ​a​d​j​a​c​e​n​t​ ​c​l​i​p​s​ ​o​f​ ​t​h​e​ ​s​a​m​e​ ​t​y​p​e​.
+			 */
+			noCut: string;
+			/**
+			 * T​h​i​s​ ​c​u​t​ ​h​a​s​ ​n​o​ ​a​v​a​i​l​a​b​l​e​ ​s​o​u​r​c​e​ ​h​a​n​d​l​e​s​.
+			 */
+			noHandles: string;
+			/**
+			 * R​e​s​i​z​e​ ​s​t​a​r​t
+			 */
+			resizeStart: string;
+			/**
+			 * R​e​s​i​z​e​ ​e​n​d
+			 */
+			resizeEnd: string;
+			/**
+			 * D​u​p​l​i​c​a​t​e​ ​a​t​ ​p​l​a​y​h​e​a​d
+			 */
+			duplicate: string;
+			/**
+			 * S​c​r​u​b​ ​p​r​e​v​i​e​w​ ​o​n​ ​h​o​v​e​r
+			 */
+			hoverPreview: string;
+			/**
+			 * M​a​x​i​m​u​m​ ​d​u​r​a​t​i​o​n
+			 */
+			maxDuration: string;
+			effects: {
+				/**
+				 * C​r​o​s​s​ ​D​i​s​s​o​l​v​e
+				 */
+				'cross-dissolve': string;
+				/**
+				 * A​d​d​i​t​i​v​e​ ​D​i​s​s​o​l​v​e
+				 */
+				'additive-dissolve': string;
+				/**
+				 * N​o​n​-​A​d​d​i​t​i​v​e​ ​D​i​s​s​o​l​v​e
+				 */
+				'non-additive-dissolve': string;
+				/**
+				 * B​l​u​r​ ​D​i​s​s​o​l​v​e
+				 */
+				'blur-dissolve': string;
+				/**
+				 * D​i​p​ ​t​o​ ​C​o​l​o​r
+				 */
+				'dip-to-color': string;
+				/**
+				 * P​u​s​h
+				 */
+				push: string;
+				/**
+				 * S​l​i​d​e
+				 */
+				slide: string;
+				/**
+				 * Z​o​o​m​ ​I​n
+				 */
+				'zoom-in': string;
+				/**
+				 * Z​o​o​m​ ​O​u​t
+				 */
+				'zoom-out': string;
+				/**
+				 * E​d​g​e​ ​W​i​p​e
+				 */
+				'edge-wipe': string;
+				/**
+				 * C​l​o​c​k​ ​W​i​p​e
+				 */
+				'clock-wipe': string;
+				/**
+				 * B​a​r​n​ ​D​o​o​r
+				 */
+				'barn-door': string;
+				/**
+				 * C​i​r​c​l​e​ ​I​r​i​s
+				 */
+				'circle-iris': string;
+				/**
+				 * D​i​a​m​o​n​d​ ​I​r​i​s
+				 */
+				'diamond-iris': string;
+				/**
+				 * R​e​c​t​a​n​g​l​e​ ​I​r​i​s
+				 */
+				'rectangle-iris': string;
+				/**
+				 * C​r​o​s​s​ ​F​a​d​e​ ​0​ ​d​B
+				 */
+				'cross-fade-0db': string;
+				/**
+				 * C​r​o​s​s​ ​F​a​d​e​ ​+​3​ ​d​B
+				 */
+				'cross-fade-plus-3db': string;
+				/**
+				 * C​r​o​s​s​ ​F​a​d​e​ ​−​3​ ​d​B
+				 */
+				'cross-fade-minus-3db': string;
+			};
+		};
 		touchTimeline: {
 			/**
 			 * T​h​i​s​ ​d​e​v​i​c​e​ ​c​a​n​n​o​t​ ​p​r​o​c​e​s​s​ ​a​l​l​ ​a​c​t​i​v​e​ ​l​a​y​e​r​s​ ​a​t​ ​t​h​i​s​ ​r​e​s​o​l​u​t​i​o​n​.​ ​R​e​d​u​c​e​ ​t​h​e​ ​n​u​m​b​e​r​ ​o​f​ ​o​v​e​r​l​a​p​p​i​n​g​ ​m​e​d​i​a​ ​c​l​i​p​s​ ​o​r​ ​l​o​w​e​r​ ​t​h​e​ ​v​i​d​e​o​ ​r​e​s​o​l​u​t​i​o​n​.
@@ -15553,6 +15809,262 @@ export type TranslationFunctions = {
 		 * Skip QC1 projects
 		 */
 		skipLegacyProjects: () => LocalizedString;
+		transitions: {
+			/**
+			 * Transitions
+			 */
+			title: () => LocalizedString;
+			/**
+			 * Video transitions
+			 */
+			video: () => LocalizedString;
+			/**
+			 * Audio transitions
+			 */
+			audio: () => LocalizedString;
+			/**
+			 * Dissolves
+			 */
+			dissolve: () => LocalizedString;
+			/**
+			 * Motion
+			 */
+			motion: () => LocalizedString;
+			/**
+			 * Wipes
+			 */
+			wipe: () => LocalizedString;
+			/**
+			 * Irises
+			 */
+			iris: () => LocalizedString;
+			/**
+			 * Favorites
+			 */
+			favorites: () => LocalizedString;
+			/**
+			 * Presets
+			 */
+			presets: () => LocalizedString;
+			/**
+			 * Search transitions
+			 */
+			search: () => LocalizedString;
+			/**
+			 * No matching transitions
+			 */
+			empty: () => LocalizedString;
+			/**
+			 * Toggle favorite
+			 */
+			favorite: () => LocalizedString;
+			/**
+			 * Set as default
+			 */
+			setDefault: () => LocalizedString;
+			/**
+			 * Default transition duration (s)
+			 */
+			defaultDuration: () => LocalizedString;
+			/**
+			 * Add default transition
+			 */
+			add: () => LocalizedString;
+			/**
+			 * Add transition
+			 */
+			addSelected: () => LocalizedString;
+			/**
+			 * Double-click
+			 */
+			doubleClick: () => LocalizedString;
+			/**
+			 * Alignment
+			 */
+			alignment: () => LocalizedString;
+			/**
+			 * End on edit
+			 */
+			end: () => LocalizedString;
+			/**
+			 * Center on edit
+			 */
+			center: () => LocalizedString;
+			/**
+			 * Start on edit
+			 */
+			start: () => LocalizedString;
+			/**
+			 * Duration (s)
+			 */
+			duration: () => LocalizedString;
+			/**
+			 * Frames
+			 */
+			frames: () => LocalizedString;
+			/**
+			 * Interpolation
+			 */
+			interpolation: () => LocalizedString;
+			/**
+			 * Linear
+			 */
+			linear: () => LocalizedString;
+			/**
+			 * Ease in
+			 */
+			easeIn: () => LocalizedString;
+			/**
+			 * Ease out
+			 */
+			easeOut: () => LocalizedString;
+			/**
+			 * Ease in and out
+			 */
+			smooth: () => LocalizedString;
+			/**
+			 * Custom
+			 */
+			custom: () => LocalizedString;
+			/**
+			 * First control point
+			 */
+			curveStart: () => LocalizedString;
+			/**
+			 * Second control point
+			 */
+			curveEnd: () => LocalizedString;
+			/**
+			 * Direction (°)
+			 */
+			direction: () => LocalizedString;
+			/**
+			 * Softness
+			 */
+			softness: () => LocalizedString;
+			/**
+			 * Strength
+			 */
+			strength: () => LocalizedString;
+			/**
+			 * Color
+			 */
+			color: () => LocalizedString;
+			/**
+			 * Save preset
+			 */
+			savePreset: () => LocalizedString;
+			/**
+			 * Preset name
+			 */
+			presetName: () => LocalizedString;
+			/**
+			 * This track is locked.
+			 */
+			locked: () => LocalizedString;
+			/**
+			 * Drop near a cut between adjacent clips of the same type.
+			 */
+			noCut: () => LocalizedString;
+			/**
+			 * This cut has no available source handles.
+			 */
+			noHandles: () => LocalizedString;
+			/**
+			 * Resize start
+			 */
+			resizeStart: () => LocalizedString;
+			/**
+			 * Resize end
+			 */
+			resizeEnd: () => LocalizedString;
+			/**
+			 * Duplicate at playhead
+			 */
+			duplicate: () => LocalizedString;
+			/**
+			 * Scrub preview on hover
+			 */
+			hoverPreview: () => LocalizedString;
+			/**
+			 * Maximum duration
+			 */
+			maxDuration: () => LocalizedString;
+			effects: {
+				/**
+				 * Cross Dissolve
+				 */
+				'cross-dissolve': () => LocalizedString;
+				/**
+				 * Additive Dissolve
+				 */
+				'additive-dissolve': () => LocalizedString;
+				/**
+				 * Non-Additive Dissolve
+				 */
+				'non-additive-dissolve': () => LocalizedString;
+				/**
+				 * Blur Dissolve
+				 */
+				'blur-dissolve': () => LocalizedString;
+				/**
+				 * Dip to Color
+				 */
+				'dip-to-color': () => LocalizedString;
+				/**
+				 * Push
+				 */
+				push: () => LocalizedString;
+				/**
+				 * Slide
+				 */
+				slide: () => LocalizedString;
+				/**
+				 * Zoom In
+				 */
+				'zoom-in': () => LocalizedString;
+				/**
+				 * Zoom Out
+				 */
+				'zoom-out': () => LocalizedString;
+				/**
+				 * Edge Wipe
+				 */
+				'edge-wipe': () => LocalizedString;
+				/**
+				 * Clock Wipe
+				 */
+				'clock-wipe': () => LocalizedString;
+				/**
+				 * Barn Door
+				 */
+				'barn-door': () => LocalizedString;
+				/**
+				 * Circle Iris
+				 */
+				'circle-iris': () => LocalizedString;
+				/**
+				 * Diamond Iris
+				 */
+				'diamond-iris': () => LocalizedString;
+				/**
+				 * Rectangle Iris
+				 */
+				'rectangle-iris': () => LocalizedString;
+				/**
+				 * Cross Fade 0 dB
+				 */
+				'cross-fade-0db': () => LocalizedString;
+				/**
+				 * Cross Fade +3 dB
+				 */
+				'cross-fade-plus-3db': () => LocalizedString;
+				/**
+				 * Cross Fade −3 dB
+				 */
+				'cross-fade-minus-3db': () => LocalizedString;
+			};
+		};
 		touchTimeline: {
 			/**
 			 * This device cannot process all active layers at this resolution. Reduce the number of overlapping media clips or lower the video resolution.

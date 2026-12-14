@@ -32,7 +32,7 @@ export function getTimelineClipLayout<T>(
 	const positionedClips = orderedClips.map(({ clip }) => {
 		const startTime = getStartTime(clip);
 		const endTime = getEndTime(clip);
-		let laneIndex = laneEndTimes.findIndex((laneEndTime) => startTime > laneEndTime);
+		let laneIndex = laneEndTimes.findIndex((laneEndTime) => startTime >= laneEndTime);
 
 		if (laneIndex === -1) {
 			laneIndex = laneEndTimes.length;

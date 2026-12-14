@@ -69,6 +69,7 @@ export async function setBatchBackground(
 	getProjectSession(project).history.track('set batch background', () => {
 		content.addAssetHeadless(asset);
 		videoTrack.clips = [clip];
+		if (videoTrack.transitions.length) videoTrack.transitions = [];
 	});
 	return true;
 }

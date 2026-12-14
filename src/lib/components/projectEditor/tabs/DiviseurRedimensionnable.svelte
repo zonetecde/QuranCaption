@@ -14,6 +14,7 @@
 		unit?: DividerUnit;
 		step?: number;
 		reverse?: boolean;
+		persist?: boolean;
 		displayedValue?: number;
 		class?: string;
 		dataTestId?: string;
@@ -27,6 +28,7 @@
 		unit = 'pixels',
 		step,
 		reverse = false,
+		persist = true,
 		displayedValue,
 		class: className = '',
 		dataTestId
@@ -75,6 +77,7 @@
 	 */
 	function setKeyboardValue(nextValue: number): void {
 		value = clampValue(nextValue);
+		if (!persist) return;
 		void Settings.save();
 		if (orientation === 'horizontal') WaveformService.clearAllCache();
 	}
@@ -129,6 +132,7 @@
 		document.removeEventListener('pointermove', resize);
 		document.removeEventListener('pointerup', stopResize);
 		document.removeEventListener('pointercancel', stopResize);
+		if (!persist) return;
 		void Settings.save();
 		if (orientation === 'horizontal') WaveformService.clearAllCache();
 	}

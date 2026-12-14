@@ -35,6 +35,15 @@ import {
 	unbindTimelineSubtitles
 } from '$lib/editor/timelineEdits';
 
+import type { TransitionLook } from '$lib/core/transitions';
+import { planTransition, setTransition, transitionCuts } from '$lib/editor/timelineTransitions';
+
+const videoTransition: TransitionLook = {
+	effect: 'cross-dissolve',
+	curve: [1 / 3, 2 / 3],
+	settings: {}
+};
+
 beforeEach(initializeClassRegistry);
 afterEach(() => vi.restoreAllMocks());
 
@@ -359,8 +368,8 @@ describe('timeline multipiste', () => {
 		v1.clips.push(second);
 		const duplicated = duplicateTimelineClips(project, [first.id, second.id], 12_000)!;
 		expect(duplicated).toHaveLength(2);
-		const [upper, lower] = duplicated.map((id) =>
-			timeline.tracks.find((track) => track.clips.some((clip) => clip.id === id))!
+		const [upper, lower] = duplicated.map(
+			(id) => timeline.tracks.find((track) => track.clips.some((clip) => clip.id === id))!
 		);
 		expect(timeline.tracks.indexOf(lower) - timeline.tracks.indexOf(upper)).toBe(2);
 		expect(
@@ -517,5 +526,222 @@ describe('timeline multipiste', () => {
 				.filter((clip) => copies.includes(clip.id))
 				.map(({ audioClipId }) => audioClipId)
 		).toEqual([copies[0], copies[0]]);
+	});
+});
+
+describe('editor transitions', () => {
+	it('finishes at a legacy cut before outgoing EOF and immediately plays incoming preroll', () => {
+		const { project, v1, movie } = fixture();
+		movie.duration = new Duration(1_000);
+		const outgoing = new AssetClip(0, 1_000, movie.id);
+		const incoming = new AssetClip(1_001, 1_501, movie.id);
+		incoming.sourceStartTime = 500;
+		v1.clips = [outgoing, incoming];
+		const [cut] = transitionCuts(project, v1);
+		const plan = planTransition(project, v1, cut, videoTransition, 2_000, 'center', true)!;
+		expect(plan).toMatchObject({
+			start: 501,
+			end: 1_000,
+			maximum: 499,
+			transition: { alignment: 'end', duration: 499 }
+		});
+		expect(setTransition(project, v1, plan.transition)).toBe(true);
+		const { videos, transitions } = nativeMedia(project);
+		expect(transitions).toMatchObject([{ startMs: 501, endMs: 1_000 }]);
+		expect(videos).toMatchObject([
+			{ start: 0, end: 1 },
+			{ start: 1, end: 1.501, offset: 0.499, editStart: 1.001, editEnd: 1.501 }
+		]);
+		expect([outgoing.endTime, incoming.startTime]).toEqual([1_000, 1_001]);
+	});
+
+	it('lands at the incoming start of a legacy cut when it has no preroll', () => {
+		const { project, v1, movie } = fixture();
+		const outgoing = new AssetClip(0, 1_000, movie.id);
+		const incoming = new AssetClip(1_001, 1_501, movie.id);
+		v1.clips = [outgoing, incoming];
+		const [cut] = transitionCuts(project, v1);
+		const plan = planTransition(project, v1, cut, videoTransition, 2_000, 'center', true);
+		expect(plan).toMatchObject({
+			start: 1_001,
+			end: 1_501,
+			maximum: 500,
+			transition: { alignment: 'start', duration: 500 }
+		});
+		movie.duration = new Duration(1_000);
+		expect(
+			planTransition(project, v1, cut, videoTransition, 2_000, 'center', true)
+		).toBeUndefined();
+	});
+
+	it('rejects a crossfade when explicit media metadata has no audio stream', () => {
+		const { project, a1, movie } = fixture();
+		movie.metadata.timelineStreams = [{ type: 'video', startMs: 0, durationMs: 8_000 }];
+		const outgoing = new AssetClip(0, 1_000, movie.id);
+		const incoming = new AssetClip(1_000, 2_000, movie.id);
+		incoming.sourceStartTime = 2_000;
+		a1.clips = [outgoing, incoming];
+		const [cut] = transitionCuts(project, a1);
+		const look = { ...videoTransition, effect: 'cross-fade-0db' } as const;
+		expect(planTransition(project, a1, cut, look, 2_000, 'center', true)).toBeUndefined();
+	});
+
+	it('uses real source handles and only falls back when the requested alignment cannot fit', () => {
+		const { project, v1, movie } = fixture();
+		const left = new AssetClip(0, 4_000, movie.id);
+		const right = new AssetClip(4_000, 6_000, movie.id);
+		v1.clips = [left, right];
+		const [cut] = transitionCuts(project, v1);
+
+		expect(planTransition(project, v1, cut, videoTransition, 2_000, 'center')).toBeUndefined();
+		expect(planTransition(project, v1, cut, videoTransition, 3_000, 'center', true)).toMatchObject({
+			start: 4_000,
+			end: 6_000,
+			maximum: 2_000,
+			transition: { alignment: 'start', duration: 2_000 }
+		});
+
+		left.sourceStartTime = 4_000;
+		expect(
+			planTransition(project, v1, cut, videoTransition, 2_000, 'center', true)
+		).toBeUndefined();
+	});
+
+	it('preserves clip timing and projects one audio envelope per side of a cut', () => {
+		const { project, a1, sound } = fixture();
+		const outgoing = new AssetClip(0, 3_000, sound.id);
+		const incoming = new AssetClip(3_000, 5_000, sound.id);
+		incoming.sourceStartTime = 2_000;
+		a1.clips = [outgoing, incoming];
+		const [cut] = transitionCuts(project, a1);
+		const look = { ...videoTransition, effect: 'cross-fade-0db' } as const;
+		const plan = planTransition(project, a1, cut, look, 2_000, 'center')!;
+		expect(setTransition(project, a1, plan.transition)).toBe(true);
+		expect(nativeMedia(project).audios).toMatchObject([
+			{
+				start: 0,
+				end: 4,
+				offset: 0,
+				editStart: 0,
+				editEnd: 3,
+				audioTransitions: [{ startMs: 2000, endMs: 4000, incoming: false }]
+			},
+			{
+				start: 2,
+				end: 5,
+				offset: 1,
+				editStart: 3,
+				editEnd: 5,
+				audioTransitions: [{ startMs: 2000, endMs: 4000, incoming: true }]
+			}
+		]);
+		expect([outgoing.endTime, incoming.startTime]).toEqual([3_000, 3_000]);
+		expect(
+			decodeProject(encodeProject(project)).content.timeline.tracks.find(({ id }) => id === a1.id)
+				?.transitions
+		).toEqual([plan.transition]);
+		expect(getProjectSession(project).history.undo()).toBe(true);
+		expect(a1.transitions).toHaveLength(0);
+		expect(getProjectSession(project).history.redo()).toBe(true);
+		expect(a1.transitions).toHaveLength(1);
+	});
+
+	it('moves and duplicates only a complete pair and keeps a hover preview out of history', async () => {
+		const { project, v1, v2 } = fixture();
+		const still = asset(103, AssetType.Image, 0);
+		project.content.assets.push(still);
+		const outgoing = new AssetClip(0, 3_000, still.id);
+		const incoming = new AssetClip(3_001, 6_000, still.id);
+		v1.clips = [outgoing, incoming];
+		const [cut] = transitionCuts(project, v1);
+		const preview = planTransition(project, v1, cut, videoTransition, 2_000, 'center')!;
+		expect(
+			nativeMedia(project, 30, { trackId: v1.id, transition: preview.transition }).transitions
+		).toMatchObject([{ startMs: 2_000, endMs: 4_000 }]);
+		expect(nativeMedia(project).transitions).toEqual([]);
+
+		expect(
+			setTransition(project, v1, {
+				...preview.transition,
+				...{ name: 'Temporary preset description' }
+			})
+		).toBe(true);
+		expect(v1.transitions[0]).toEqual(preview.transition);
+		const { history } = getProjectSession(project);
+		const revision = history.revision;
+		expect(setTransition(project, v1, preview.transition)).toBe(true);
+		expect(history.revision).toBe(revision);
+
+		const ids = [outgoing.id, incoming.id];
+		expect(
+			await applyTimelineEdit(project, planTimelineMove(project, outgoing.id, ids, 4_000, v2))
+		).toBe(true);
+		expect(v1.transitions).toHaveLength(0);
+		expect(v2.transitions).toEqual([preview.transition]);
+		expect(nativeMedia(project).transitions).toMatchObject([{ startMs: 6_000, endMs: 8_000 }]);
+		const [copyOut, copyIn] = duplicateTimelineClips(project, ids, 12_000)!;
+		expect(v2.transitions).toMatchObject([
+			{ outgoingId: outgoing.id, incomingId: incoming.id },
+			{ outgoingId: copyOut, incomingId: copyIn }
+		]);
+		expect(history.undo()).toBe(true);
+		expect(v2.transitions).toEqual([preview.transition]);
+		expect(history.undo()).toBe(true);
+		expect(v2.transitions).toHaveLength(0);
+		expect(v1.transitions).toEqual([preview.transition]);
+	});
+
+	it('rejects invalid V4 transitions and accepts projects without transitions', () => {
+		const { project, v1, movie } = fixture();
+		const outgoing = new AssetClip(0, 3_000, movie.id);
+		const incoming = new AssetClip(3_000, 6_000, movie.id);
+		v1.clips = [outgoing, incoming];
+		const file = encodeProject(project);
+		const track = file.content.timeline.tracks.find(({ id }) => id === v1.id)!;
+		expect(track.transitions).toBeUndefined();
+		expect(
+			decodeProject(file).content.timeline.tracks.find(({ id }) => id === v1.id)?.transitions
+		).toEqual([]);
+		track.transitions = [
+			{
+				...videoTransition,
+				outgoingId: incoming.id,
+				incomingId: outgoing.id,
+				duration: 2_000,
+				alignment: 'center'
+			}
+		];
+		expect(() => decodeProject(file)).toThrow('Invalid transition cut');
+	});
+
+	it('caps neighboring transitions and reconciles the surviving cut on split and delete', async () => {
+		const { project, v1, movie } = fixture();
+		const first = new AssetClip(0, 2_000, movie.id);
+		const middle = new AssetClip(2_000, 3_000, movie.id);
+		const last = new AssetClip(3_000, 5_000, movie.id);
+		middle.sourceStartTime = 2_000;
+		last.sourceStartTime = 2_000;
+		v1.clips = [first, middle, last];
+		const [left, right] = transitionCuts(project, v1);
+		expect(
+			setTransition(
+				project,
+				v1,
+				planTransition(project, v1, left, videoTransition, 1_500, 'center')!.transition
+			)
+		).toBe(true);
+		expect(planTransition(project, v1, right, videoTransition, 2_000, 'center')).toMatchObject({
+			start: 2_750,
+			end: 3_250,
+			maximum: 500
+		});
+		expect(await splitTimelineClips(project, [first.id], 1_500)).toBe(true);
+		expect(v1.transitions).toMatchObject([
+			{ outgoingId: v1.clips[1].id, incomingId: middle.id, duration: 1_000 }
+		]);
+		expect(deleteTimelineClips(project, [middle.id])).toBe(true);
+		expect(v1.transitions).toHaveLength(0);
+		expect(getProjectSession(project).history.undo()).toBe(true);
+		expect(v1.transitions).toHaveLength(1);
 	});
 });

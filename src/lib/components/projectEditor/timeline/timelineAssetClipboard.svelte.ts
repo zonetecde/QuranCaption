@@ -1,4 +1,6 @@
 import { AssetClip, TrackType, type Project, type Track } from '$lib/classes';
+import type { TrackTransition } from '$lib/core/transitions';
+import { removeTransition } from '$lib/editor/timelineTransitions';
 import { globalState } from '$lib/runes/main.svelte';
 import {
 	copyTimelineClips,
@@ -19,6 +21,50 @@ type Selection = {
 };
 export const timelineAssetSelection = $state<{ current: Selection | null }>({ current: null });
 export const inspector = $state<{ open?: boolean }>({});
+
+type TransitionSelection = {
+	project: Project;
+	trackId: number;
+	outgoingId: number;
+	incomingId: number;
+};
+let selectedTransition = $state.raw<TransitionSelection>();
+
+/** @returns {{track:Track,transition:TrackTransition}|undefined} Transition selected in the visible project. */
+export function inspectedTransition(): { track: Track; transition: TrackTransition } | undefined {
+	const selection = selectedTransition;
+	const project = globalState.currentProject;
+	if (!selection || selection.project !== project) return;
+	const track = project.content.timeline.tracks.find(({ id }) => id === selection.trackId);
+	const transition = track?.transitions.find(
+		(item) => item.outgoingId === selection.outgoingId && item.incomingId === selection.incomingId
+	);
+	if (track && transition) return { track, transition };
+}
+
+/**
+ * Selects a cut independently of clip and linked-clip selections.
+ * @param {Track} track Transition owner.
+ * @param {TrackTransition} transition Stored transition.
+ * @returns {void}
+ */
+export function selectTimelineTransition(track: Track, transition: TrackTransition): void {
+	const project = globalState.currentProject;
+	if (!project) return;
+	timelineAssetSelection.current = null;
+	selectedTransition = {
+		project,
+		trackId: track.id,
+		outgoingId: transition.outgoingId,
+		incomingId: transition.incomingId
+	};
+	inspector.open = true;
+}
+
+/** @returns {void} Clears the transition selection. */
+export function clearTransitionSelection(): void {
+	selectedTransition = undefined;
+}
 
 /** @returns {{track: Track, clip: AssetClip} | undefined} Dernier média pointé, y compris dans une paire liée. */
 export function inspectedMedia(): { track: Track; clip: AssetClip } | undefined {
@@ -73,6 +119,7 @@ export function selectTimelineClip(
 	preserve = false
 ): void {
 	const project = globalState.currentProject;
+	clearTransitionSelection();
 	if (!project || clipId === null) {
 		timelineAssetSelection.current = null;
 		return;
@@ -124,6 +171,9 @@ export function editTimelineAsset(
 	id?: number
 ): boolean {
 	const project = globalState.currentProject;
+	const transition = !track && id === undefined ? inspectedTransition() : undefined;
+	if (project && transition && action === 'delete')
+		return removeTransition(project, transition.track, transition.transition);
 	const ids = id !== undefined && !highlighted.has(id) ? [id] : selectedClipIds();
 	if (!project || !ids.length) return false;
 	const owner =

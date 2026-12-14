@@ -9,6 +9,12 @@ import {
 } from './quran';
 import { validReference, validSpeechPartId, type SpeechPart, type QuranPart } from './speechParts';
 import { validateTracks, type Interval, type Track } from './tracks';
+import {
+	transitionCatalog,
+	transitionCutTime,
+	validTrackTransition,
+	type TrackTransition
+} from './transitions';
 
 type Data = Record<string, unknown>;
 type TrackPresentation = {
@@ -30,7 +36,8 @@ export type ProjectDocument = {
 	detail: Data & { id: number; name: string };
 	content: Data & {
 		timeline: {
-			tracks: (Track<ClipData> & TrackPresentation & { freeSubtitle?: boolean })[];
+			tracks: (Track<ClipData> &
+				TrackPresentation & { freeSubtitle?: boolean; transitions?: TrackTransition[] })[];
 			analysisTrackId?: number | null;
 			videoTrackId?: number | null;
 			translations?: Record<string, TrackPresentation>;
@@ -380,6 +387,26 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 					(track.freeSubtitle && track.type !== 'CustomClip')))
 		)
 			throw new TypeError('Invalid track presentation');
+		if (track.transitions !== undefined) {
+			if (!['Audio', 'Video'].includes(track.type) || !Array.isArray(track.transitions))
+				throw new TypeError('Invalid track transitions');
+			const clips = [...track.clips].sort((a, b) => a.startTime - b.startTime);
+			const indexes = new Map(clips.map(({ id }, index) => [id, index]));
+			const outgoingIds = new Set<number>();
+			for (const transition of track.transitions) {
+				if (!validTrackTransition(transition)) throw new TypeError('Invalid transition');
+				const index = indexes.get(transition.outgoingId);
+				if (
+					index === undefined ||
+					clips[index + 1]?.id !== transition.incomingId ||
+					transitionCutTime(clips[index], clips[index + 1]) === undefined ||
+					outgoingIds.has(transition.outgoingId) ||
+					transitionCatalog[transition.effect].kind !== track.type.toLowerCase()
+				)
+					throw new TypeError('Invalid transition cut');
+				outgoingIds.add(transition.outgoingId);
+			}
+		}
 		if (kind === 'speech' && track.type === 'Subtitle' && 'completedAiSteps' in track) {
 			const steps = track.completedAiSteps;
 			if (

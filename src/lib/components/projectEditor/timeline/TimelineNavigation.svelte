@@ -11,19 +11,29 @@
 	import { touchTimeline as labels } from '$lib/i18n/touchTimeline';
 	import LL from '$lib/i18n/i18n-svelte';
 	import ShortcutService from '$lib/services/ShortcutService';
+	import { addTransitionAtCursor } from './timelineTransitions.svelte';
 	import {
 		linkAction,
 		selectedClipIds,
 		pasteTimelineAsset,
 		splitSelection,
-		toggleMediaLink
+		toggleMediaLink,
+		clearTransitionSelection,
+		inspectedMedia,
+		inspectedTransition
 	} from './timelineAssetClipboard.svelte';
 
 	let {
 		snap = $bindable(),
 		select,
-		center
-	}: { snap: boolean; select: (key: string) => void; center: () => void } = $props();
+		center,
+		transitionsEnabled = false
+	}: {
+		snap: boolean;
+		select: (key: string) => void;
+		center: () => void;
+		transitionsEnabled?: boolean;
+	} = $props();
 	const project = $derived(globalState.currentProject!);
 	const timeline = $derived(project.content.timeline);
 	const view = $derived(project.projectEditorState.timeline);
@@ -130,9 +140,23 @@
 		)
 			return;
 		const key = event.key.toLowerCase();
+		const effect = transitionsEnabled ? inspectedTransition() : undefined;
+		if (key === 'escape' && effect && !event.defaultPrevented) {
+			clearTransitionSelection();
+			return;
+		}
 		if (event.ctrlKey || event.metaKey) {
 			if (event.altKey) return;
-			if (event.shiftKey && key === 'x') range('clear');
+			if (transitionsEnabled && !event.shiftKey && key === 't')
+				addTransitionAtCursor(undefined, effect?.track ?? inspectedMedia()?.track);
+			else if (effect && !event.shiftKey && key === 'd')
+				addTransitionAtCursor(
+					{ ...effect.transition, id: effect.transition.effect },
+					effect.track,
+					view.cursorPosition,
+					true
+				);
+			else if (event.shiftKey && key === 'x') range('clear');
 			else if (!event.shiftKey && key === 'k' && selection) void splitSelection();
 			else if (!event.shiftKey && key === 'd' && selection)
 				pasteTimelineAsset(undefined, undefined, true);

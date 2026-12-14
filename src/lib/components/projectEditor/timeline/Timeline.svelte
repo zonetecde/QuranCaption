@@ -17,7 +17,11 @@
 	import { getProjectSession } from '$lib/editor/projectSession';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { timelinePlacement, type Draft } from './timelinePlacement';
-	import { timelineAssetSelection } from './timelineAssetClipboard.svelte';
+	import {
+		clearTransitionSelection,
+		selectTimelineTransition,
+		timelineAssetSelection
+	} from './timelineAssetClipboard.svelte';
 	import { touchTimeline as labels } from '$lib/i18n/touchTimeline';
 	import { onMount, setContext, tick } from 'svelte';
 	import TrackComponent from './track/Track.svelte';
@@ -42,6 +46,27 @@
 	import QuickTimelineEditorOverlay from './QuickTimelineEditorOverlay.svelte';
 	import TimelineKeyframeMarkers from './TimelineKeyframeMarkers.svelte';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { transitionCatalog } from '$lib/core/transitions';
+	import {
+		planTransition,
+		sameTransitionCut,
+		setTransition,
+		transitionCuts,
+		type TransitionPlan
+	} from '$lib/editor/timelineTransitions';
+	import { transitionLabels } from '$lib/i18n/touchTimeline';
+	import TimelineTransitionLane from './TimelineTransitionLane.svelte';
+	import {
+		type TransitionDrag,
+		nearestTransitionCut,
+		transitionDefaultDuration,
+		transitionTrackKind,
+		transitionUi
+	} from './timelineTransitions.svelte';
+
+	let { transitionsEnabled = false }: { transitionsEnabled?: boolean } = $props();
+	let transitionDraft = $state.raw<{ track: Track; plan: TransitionPlan }>();
+	let transitionDropError = $state<'locked' | 'noCut' | 'noHandles'>();
 
 	const tools = $state<TimelineTools>({ multiple: false, transferWords: false });
 	setContext('timeline-tools', tools);
@@ -105,6 +130,113 @@
 	const timeline = $derived(project.content.timeline);
 	let draft = $state.raw<Draft | null>(null);
 	let selectedLane = $state('');
+
+	const dragTransition = createTimelineDrag();
+	let dragPoint = $state.raw<PointerEvent>();
+
+	/** @returns {void} Clears the preview on cancellation or release. */
+	function clearTransitionDrag(): void {
+		transitionUi.drag = undefined;
+		dragPoint = undefined;
+		transitionDraft = undefined;
+		transitionDropError = undefined;
+	}
+
+	/**
+	 * Uses timeline pointer gestures so WebView file drops cannot intercept internal drags.
+	 * @param {PointerEvent} down Initial press.
+	 * @param {TransitionDrag} item Library effect or existing transition.
+	 * @returns {void}
+	 */
+	export function beginTransitionDrag(down: PointerEvent, item: TransitionDrag): void {
+		if (!transitionsEnabled) return;
+		dragTransition(down, {
+			start: () => {
+				transitionUi.hover = undefined;
+				transitionUi.drag = item;
+			},
+			move: dropTransition,
+			cancel: clearTransitionDrag,
+			end: (up) => {
+				if (up) dropTransition(up);
+				clearTransitionDrag();
+			}
+		});
+	}
+
+	/** @param {PointerEvent} event Current pointer. @returns {void} Previews or commits the cut. */
+	function dropTransition(event: PointerEvent): void {
+		const item = transitionUi.drag;
+		dragPoint = event;
+		transitionDraft = undefined;
+		transitionDropError = undefined;
+		const target = document.elementFromPoint(event.clientX, event.clientY);
+		if (
+			!transitionsEnabled ||
+			!item ||
+			!target ||
+			!tracksViewport?.contains(target) ||
+			!timelineTracksDiv
+		)
+			return;
+		const row = target.closest<HTMLElement>('[data-lane]:not([data-provisional])');
+		const track = timeline.tracks.find(({ id }) => id === Number(row?.dataset.lane));
+		const rect = timelineTracksDiv.getBoundingClientRect();
+		const left = event.clientX - rect.left - headerWidth + timelineTracksDiv.scrollLeft;
+		const kind = track && transitionTrackKind(track);
+		const typeMatches = track && kind === transitionCatalog[item.effect].kind;
+		const overClip = event.clientX >= rect.left + headerWidth;
+		const time = pixelsToTime(left, timelineState().zoom);
+		const overlay = target.closest<HTMLElement>('[data-transition-outgoing]');
+		const existing = track?.transitions.find(
+			(entry) => entry.outgoingId === Number(overlay?.dataset.transitionOutgoing)
+		);
+		const cut =
+			track && overClip && typeMatches
+				? existing
+					? transitionCuts(project, track).find((candidate) =>
+							sameTransitionCut(candidate, existing)
+						)
+					: nearestTransitionCut(project, track, time)
+				: undefined;
+		const distance = cut ? timeToPixels(time - cut.time, timelineState().zoom) : Infinity;
+		const near = cut && (existing || Math.abs(distance) <= 24);
+		const alignment =
+			existing?.alignment ?? (distance < -5 ? 'end' : distance > 5 ? 'start' : 'center');
+		const duplicate = !!item.source && (event.altKey || event.ctrlKey || event.metaKey);
+		const ignore = !duplicate && item.source?.track === track ? item.source?.transition : undefined;
+		const planned =
+			track && !track.locked && cut && near
+				? planTransition(
+						project,
+						track,
+						cut,
+						item,
+						existing?.duration ?? item.duration ?? transitionDefaultDuration(),
+						alignment,
+						true,
+						ignore
+					)
+				: undefined;
+		if (event.type === 'pointermove') {
+			transitionDraft = !!track && !!planned ? { track, plan: planned } : undefined;
+			transitionDropError = planned
+				? undefined
+				: track?.locked
+					? 'locked'
+					: near
+						? 'noHandles'
+						: 'noCut';
+			return;
+		}
+		if (
+			track &&
+			planned &&
+			setTransition(project, track, planned.transition, item.source, duplicate)
+		)
+			selectTimelineTransition(track, planned.transition);
+	}
+
 	let editionName = $state<string>();
 	let snap = $state(true);
 	const outside = $state<Record<string, boolean>>({});
@@ -208,6 +340,7 @@
 	/** @param {string} key En-tête choisi. @returns {void} */
 	function select(key: string): void {
 		selectedLane = key;
+		clearTransitionSelection();
 		timelineAssetSelection.current = null;
 		if (key) void reveal(key);
 	}
@@ -247,6 +380,7 @@
 
 	$effect(() => {
 		void project.projectEditorState.currentTab;
+		clearTransitionSelection();
 		selectedLane = '';
 		timelineAssetSelection.current = null;
 	});
@@ -423,11 +557,12 @@
 		if (draft || !timelineTracksDiv || !(event.target instanceof Element)) return;
 		if (
 			event.target.closest(
-				'.track-left-part, .ruler-header-spacer, button, input, .material-icons, [data-timeline-selectable-clip], .timeline-grip'
+				'.track-left-part, .ruler-header-spacer, button, input, .material-icons, [data-timeline-selectable-clip], .timeline-grip, [data-transition-outgoing]'
 			)
 		)
 			return;
 		selectedLane = '';
+		clearTransitionSelection();
 		const x = event.clientX - timelineTracksDiv.getBoundingClientRect().left;
 		if (x < headerWidth) return;
 		const state = timelineState();
@@ -529,10 +664,27 @@
 
 <section
 	dir="ltr"
-	class="overflow-hidden min-w-0 timeline-section flex-1 min-h-0"
+	class="relative overflow-hidden min-w-0 timeline-section flex-1 min-h-0"
 	style="height: {100 -
 		globalState.settings!.persistentUiState.projectEditorLayout.upperSectionHeight}%;"
 >
+	{#if dragPoint && transitionUi.drag && !transitionDraft}
+		<div
+			class="pointer-events-none fixed z-[1300] rounded-md border border-color bg-primary px-2 py-1 text-xs text-primary"
+			style:left={dragPoint.clientX + 12 + 'px'}
+			style:top={dragPoint.clientY + 12 + 'px'}
+		>
+			{transitionUi.drag.name ?? $transitionLabels.effects[transitionUi.drag.effect]()}
+		</div>
+	{/if}
+	{#if transitionUi.drag && transitionDropError}
+		<div
+			class="pointer-events-none absolute start-2 top-10 z-30 rounded-md border border-color bg-primary px-2 py-1 text-xs text-primary"
+			role="status"
+		>
+			{$transitionLabels[transitionDropError]()}
+		</div>
+	{/if}
 	<div
 		use:timelinePlacement={() => ({
 			header: headerWidth,
@@ -557,7 +709,7 @@
 		{#if display.touchControls}
 			<TimelineToolbar tracks={timelineTracksDiv} {tools} />
 		{/if}
-		<TimelineNavigation bind:snap {select} center={scrollTimelineToCursor} />
+		<TimelineNavigation bind:snap {select} center={scrollTimelineToCursor} {transitionsEnabled} />
 		<!-- Timeline Header -->
 		<div class="timeline-ruler" bind:this={timelineDiv} style:width={tracksViewportWidth + 'px'}>
 			<div
@@ -763,6 +915,17 @@
 										selected={selectedLane === lane.key}
 									/>
 									<div class="lane-body">
+										{#if transitionsEnabled && !lane.edition && !provisional && !outside[lane.key] && transitionTrackKind(track)}
+											<TimelineTransitionLane
+												{beginTransitionDrag}
+												{track}
+												first={visibleRangeStartMs}
+												last={visibleRangeEndMs}
+												preview={transitionUi.drag && transitionDraft?.track === track
+													? transitionDraft.plan
+													: undefined}
+											/>
+										{/if}
 										{#if lane.edition}
 											{#if !outside[lane.key]}<TranslationLane
 													{track}
@@ -809,7 +972,8 @@
 															<CustomClipComponent clip={placement.clip} {track} />
 														{:else if track.type === TrackType.Subtitle}
 															{@const clip = placement.clip as
-																TimedSubtitle | PredefinedSubtitleClip}
+																| TimedSubtitle
+																| PredefinedSubtitleClip}
 															<SubtitleClipComponent {clip} {track} {placement} />
 														{/if}
 													</div>

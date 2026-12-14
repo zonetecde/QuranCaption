@@ -275,36 +275,53 @@ test('coalesces rapid framing, chroma key and text picker updates without reload
 });
 
 test('loads only the settled media schedule when changing a transition duration', async () => {
-	const { videoStyle, timeline } = createProject().content;
-	timeline.getFirstTrack(TrackType.Video).clips = [
-		new AssetClip(0, 1000, 1),
-		new AssetClip(1000, 2000, 1)
+	const { timeline } = createProject().content;
+	const track = timeline.getFirstTrack(TrackType.Video);
+	const outgoing = new AssetClip(0, 1000, 1);
+	const incoming = new AssetClip(1000, 2000, 1);
+	incoming.sourceStartTime = 500;
+	track.clips = [outgoing, incoming];
+	track.transitions = [
+		{
+			effect: 'cross-dissolve',
+			outgoingId: outgoing.id,
+			incomingId: incoming.id,
+			duration: 100,
+			alignment: 'center',
+			curve: [1 / 3, 2 / 3],
+			settings: {}
+		}
 	];
-	const styles = videoStyle.getStylesOfTarget('global');
-	styles.categories[0].styles.push(
-		new Style({ id: 'video-clip-transition', value: 'crossfade' }),
-		new Style({ id: 'video-clip-transition-duration', value: 100 })
-	);
 	render(VideoPreviewWorkspace, { showControls: false });
 	await expect
 		.poll(() => previewRequests())
 		.toContainEqual(
 			expect.objectContaining({
 				action: 'load',
-				media: expect.objectContaining({ transitionMs: 100 })
+				media: expect.objectContaining({
+					transitions: [expect.objectContaining({ startMs: 950, endMs: 1050 })]
+				})
 			})
 		);
 
 	for (const duration of [250, 50, 400, 200]) {
-		styles.setStyle('video-clip-transition-duration', duration);
+		track.transitions[0].duration = duration;
 		await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 	}
 	expect(previewRequests().filter(({ action }) => action === 'load')).toHaveLength(1);
 	await expect
 		.poll(() => previewRequests().filter(({ action }) => action === 'load'))
 		.toEqual([
-			expect.objectContaining({ media: expect.objectContaining({ transitionMs: 100 }) }),
-			expect.objectContaining({ media: expect.objectContaining({ transitionMs: 200 }) })
+			expect.objectContaining({
+				media: expect.objectContaining({
+					transitions: [expect.objectContaining({ startMs: 950, endMs: 1050 })]
+				})
+			}),
+			expect.objectContaining({
+				media: expect.objectContaining({
+					transitions: [expect.objectContaining({ startMs: 900, endMs: 1100 })]
+				})
+			})
 		]);
 });
 
@@ -319,6 +336,7 @@ test('keeps the editor and reloads the cursor and captions when Android replaces
 		project.content.timeline.tracks.unshift(new CustomTextTrack());
 		vi.spyOn(project.content.assets[0], 'checkExistence').mockResolvedValue(undefined);
 		const component = render(VideoEditor);
+		component.container.style.cssText = 'width:100%;height:90vh';
 		const tracks = component.container.querySelector('#timeline');
 		const preview = component.container.querySelector('#preview');
 		expect(tracks).toBeTruthy();
@@ -456,6 +474,201 @@ test('includes only requested custom layers while capturing a preset and restore
 		captionLayers.length = 0;
 		library.isGeneratingPreview = false;
 		library.includedCustomClipIds = originalSelection;
+	}
+});
+
+test('drops a transition at a cut, keeps the clips in place and undoes the change', async () => {
+	const initial = [window.innerWidth, window.innerHeight] as const;
+	try {
+		await page.viewport(1440, 900);
+		const project = createProject();
+		globalState.uiState.showVideoPreview = true;
+		vi.spyOn(project.content.assets[0], 'checkExistence').mockResolvedValue(undefined);
+		const track = project.content.timeline.getFirstTrack(TrackType.Video);
+		const outgoing = new AssetClip(0, 600, 1);
+		const incoming = new AssetClip(600, 1300, 1);
+		incoming.sourceStartTime = 500;
+		track.clips = [outgoing, incoming];
+		ProjectHistoryManager.resetForCurrentProject();
+		const { container } = render(VideoEditor);
+		container.style.cssText = 'width:100%;height:90vh';
+		const item = container.querySelector<HTMLElement>('[data-transition-effect="cross-dissolve"]');
+		expect(item).not.toBeNull();
+		const clip = container.querySelector('[data-edit-clip="' + incoming.id + '"]')!;
+		const point = clip.getBoundingClientRect();
+		item!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+		const drag = {
+			bubbles: true,
+			cancelable: true,
+			clientX: point.left + 1,
+			clientY: point.top + point.height / 2
+		};
+		document.dispatchEvent(new PointerEvent('pointermove', drag));
+		await tick();
+		expect(container.querySelector('[data-transition-draft]')).not.toBeNull();
+		document.dispatchEvent(new PointerEvent('pointerup', drag));
+		await tick();
+		expect(track.transitions).toMatchObject([
+			{ effect: 'cross-dissolve', outgoingId: outgoing.id, incomingId: incoming.id, duration: 1000 }
+		]);
+		expect([outgoing.startTime, outgoing.endTime, incoming.startTime, incoming.endTime]).toEqual([
+			0, 600, 600, 1300
+		]);
+		expect(container.querySelector('[data-transition-outgoing]')).not.toBeNull();
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		await tick();
+		expect(track.transitions).toEqual([]);
+		expect(container.querySelector('[data-transition-outgoing]')).toBeNull();
+	} finally {
+		await page.viewport(initial[0], initial[1]);
+	}
+});
+
+test('keeps only the latest video hover position while a frame is being rendered', async () => {
+	const initial = [window.innerWidth, window.innerHeight] as const;
+	let release: () => void = () => {};
+	const rendering = new Promise<void>((resolve) => (release = resolve));
+	try {
+		await page.viewport(1440, 900);
+		const project = createProject();
+		globalState.uiState.showVideoPreview = true;
+		vi.spyOn(project.content.assets[0], 'checkExistence').mockResolvedValue(undefined);
+		const track = project.content.timeline.getFirstTrack(TrackType.Video);
+		const incoming = new AssetClip(600, 1300, 1);
+		incoming.sourceStartTime = 500;
+		track.clips = [new AssetClip(0, 600, 1), incoming];
+		project.projectEditorState.timeline.cursorPosition = 600;
+		const { container } = render(VideoEditor);
+		container.style.cssText = 'width:100%;height:90vh';
+		await expect.poll(() => previewRequests().some(({ action }) => action === 'load')).toBe(true);
+		const item = container.querySelector('[data-transition-effect="cross-dissolve"]')!;
+		const rect = item.getBoundingClientRect();
+		vi.mocked(invoke).mockImplementation(async (_, args) => {
+			if ((args as { request?: { scrub?: boolean } })?.request?.scrub) await rendering;
+			return { duration: 2, time: 0, playing: false, error: '' };
+		});
+		for (const fraction of [0.1, 0.3, 0.5, 0.8]) {
+			item.dispatchEvent(
+				new PointerEvent('pointermove', {
+					bubbles: true,
+					pointerType: 'mouse',
+					clientX: rect.left + rect.width * fraction
+				})
+			);
+			if (fraction === 0.1)
+				await expect
+					.poll(() => previewRequests())
+					.toContainEqual(expect.objectContaining({ action: 'load', scrub: true }));
+			await new Promise(requestAnimationFrame);
+		}
+		expect(previewRequests().filter(({ action }) => action === 'seek')).toHaveLength(0);
+		release();
+		await expect
+			.poll(() => previewRequests().filter(({ action }) => action === 'seek'))
+			.toEqual([expect.objectContaining({ scrub: true, time: expect.closeTo(0.9, 2) })]);
+		item.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+		await expect
+			.poll(() =>
+				previewRequests()
+					.filter(({ action }) => action === 'load')
+					.at(-1)
+			)
+			.toMatchObject({ time: 0.6, scrub: false });
+		expect(track.transitions).toEqual([]);
+		expect(project.projectEditorState.timeline.cursorPosition).toBe(600);
+	} finally {
+		release();
+		await page.viewport(initial[0], initial[1]);
+	}
+});
+
+test('auditions an audio transition on hover without editing the project or moving the cursor', async () => {
+	const initial = [window.innerWidth, window.innerHeight] as const;
+	try {
+		await page.viewport(1440, 900);
+		const project = createProject();
+		globalState.uiState.showVideoPreview = true;
+		project.content.assets[0].type = AssetType.Audio;
+		vi.spyOn(project.content.assets[0], 'checkExistence').mockResolvedValue(undefined);
+		const track = project.content.timeline.getFirstTrack(TrackType.Audio);
+		const incoming = new AssetClip(600, 1300, 1);
+		incoming.sourceStartTime = 500;
+		track.clips = [new AssetClip(0, 600, 1), incoming];
+		project.projectEditorState.timeline.cursorPosition = 600;
+		const { container } = render(VideoEditor);
+		container.style.cssText = 'width:100%;height:90vh';
+		await expect.poll(() => previewRequests().some(({ action }) => action === 'load')).toBe(true);
+		const item = container.querySelector('[data-transition-effect="cross-fade-plus-3db"]')!;
+		item.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }));
+		await expect
+			.poll(() => previewRequests())
+			.toContainEqual(expect.objectContaining({ action: 'load', time: 0.1, auditionEnd: 1.1 }));
+		expect(track.transitions).toEqual([]);
+		expect(project.projectEditorState.timeline.cursorPosition).toBe(600);
+		item.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+		await expect
+			.poll(() => previewRequests())
+			.toContainEqual(expect.objectContaining({ action: 'pause-audition' }));
+		await expect
+			.poll(() =>
+				previewRequests()
+					.filter(({ action }) => action === 'load')
+					.at(-1)
+			)
+			.toMatchObject({ time: 0.6, auditionEnd: undefined });
+		vi.mocked(invoke).mockClear();
+		item.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' }));
+		await expect
+			.poll(() => previewRequests())
+			.toContainEqual(expect.objectContaining({ action: 'load', auditionEnd: 1.1 }));
+		container.querySelector<HTMLButtonElement>('[aria-label="Play/Pause"]')!.click();
+		await expect
+			.poll(() =>
+				previewRequests()
+					.filter(({ action }) => action === 'load' || action === 'play')
+					.slice(-2)
+			)
+			.toEqual([
+				expect.objectContaining({ action: 'load', time: 0.6, auditionEnd: undefined }),
+				expect.objectContaining({ action: 'play', time: 0.6 })
+			]);
+	} finally {
+		await page.viewport(initial[0], initial[1]);
+	}
+});
+
+test('aligns the lower sidebar with the timeline on opening and resizes it independently', async () => {
+	const initial = [window.innerWidth, window.innerHeight] as const;
+	try {
+		await page.viewport(1440, 900);
+		const project = createProject();
+		vi.spyOn(project.content.assets[0], 'checkExistence').mockResolvedValue(undefined);
+		const layout = globalState.settings!.persistentUiState.projectEditorLayout;
+		layout.upperSectionHeight = 60;
+		const { container } = render(VideoEditor);
+		container.style.cssText = 'width:100%;height:90vh';
+
+		const panel = container.querySelector('#video-lower-panel')!;
+		const timeline = container.querySelector('.timeline-section')!;
+		const divider = container.querySelector('[data-testid="video-panel-height-resizer"]')!;
+		const initialHeight = timeline.getBoundingClientRect().height;
+		expect(panel.getBoundingClientRect().height).toBeCloseTo(initialHeight, 0);
+		expect(panel.getBoundingClientRect().top).toBeCloseTo(timeline.getBoundingClientRect().top, 0);
+
+		const start = divider.getBoundingClientRect().top;
+		divider.dispatchEvent(
+			new PointerEvent('pointerdown', { button: 0, clientY: start, bubbles: true })
+		);
+		document.dispatchEvent(new PointerEvent('pointermove', { clientY: start - 80 }));
+		document.dispatchEvent(new PointerEvent('pointerup'));
+		await tick();
+		expect(panel.getBoundingClientRect().height).toBeCloseTo(initialHeight + 80, 0);
+		expect(timeline.getBoundingClientRect().height).toBeCloseTo(initialHeight, 0);
+
+		await page.viewport(390, 844);
+		await expect.poll(() => container.querySelector('#video-lower-panel')).toBeNull();
+	} finally {
+		await page.viewport(initial[0], initial[1]);
 	}
 });
 

@@ -1,3 +1,4 @@
+import { transitionMessages } from '../transitionMessages';
 import type { Translation } from '../i18n-types';
 
 const zh = {
@@ -582,6 +583,7 @@ const zh = {
 			Large: '更适合有背景噪声或非录音室环境的录音。'
 		},
 		skipLegacyProjects: '跳过 QC1 项目',
+		transitions: transitionMessages.zh,
 		touchTimeline: {
 			resourceLimit:
 				'此设备无法以当前分辨率处理所有活动图层。请减少同时播放的媒体片段，或降低视频分辨率。',

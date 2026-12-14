@@ -177,16 +177,14 @@ l'origine en microsecondes. L'encodeur et le filtre de décodage FFmpeg reçoive
 
 1. Dans `src/lib/render/`, `nativeProject.ts` transforme la timeline en `ProjectMedia`. Les clips
    utilisent les **secondes** pour `start`, `end` et `offset`. Leur champ `track` indique la
-   profondeur de composition, à partir de zéro pour le fond. Le flux vidéo transmet aussi des
-   réglages par occurrence issus de `AssetClip.composition`. La couleur, le seuil, la douceur et la
-   réduction du vert s'appliquent quand l'incrustation est active. L'opacité, l'échelle et les
-   décalages X/Y s'appliquent à chaque plan dans tous les cas. Chaque clip transmet aussi son propre
-   cadrage, avec remplissage, zoom, position et rotation. Le résolveur fixe ces valeurs au début de
-   la plage visible et aux images clés qui changent le résultat. Il applique les paliers existants
-   des styles numériques et booléens en temps absolu dans la timeline. Lors d'un fondu, le clip
-   sortant et le clip entrant gardent chacun leur cadrage. Les dégradés, teintes et flous restent
-   des effets appliqués à la scène composée. Les pistes dont la sortie est coupée sont filtrées à la
-   préparation de scène.
+   profondeur de composition, à partir de zéro pour le fond. Chaque occurrence conserve ses réglages
+   de cadrage, d'incrustation et de fondu, ainsi que ses courbes en temps local. Les pistes masquées
+   sont filtrées à la préparation de scène. Une transition est enregistrée sur sa piste avec la
+   paire de clips, l'alignement, la durée, la courbe et les paramètres de l'effet.
+   `editor/timelineTransitions.ts` calcule sa plage à partir des réserves des sources, des limites
+   des clips et des transitions voisines. Les bornes de montage et la durée du projet restent fixes.
+   Le contrat natif transmet la plage vidéo et étend la lecture audio aux seuls échantillons utiles,
+   en conservant les bornes d'origine pour les réglages de chaque clip.
 2. `nativeCaptions.ts` et `nativeDecorations.ts` résolvent les cibles, surcharges, segments,
    traductions, WBW, éléments personnalisés et images clés en `Caption`, `Row` et `Run`. Leurs
    temps, les plages d'export et les durées des transitions sont en **millisecondes**. Chaque page
@@ -205,9 +203,12 @@ l'origine en microsecondes. L'encodeur et le filtre de décodage FFmpeg reçoive
    texte visible de la vidéo est rendu en Rust.
 4. `media.rs` cherche les intervalles actifs dans chaque piste et décode leurs sources en RGBA via
    FFmpeg. Les coupes, boucles et transitions utilisent les mêmes intervalles pour l'aperçu et
-   l'export. Le fondu enchaîné mélange les deux clips de sa piste. `gpu.rs` et `media.wgsl`
-   composent ensuite les pistes du fond vers le premier plan en alpha prémultiplié. `scene.wgsl`
-   applique les effets globaux à la composition. `fonts.rs`, `text.rs` et `text.wgsl` assurent le
+   l'export. Pendant une transition, les deux médias sont décodés à leur position source réelle.
+   `gpu.rs` et `media.wgsl` appliquent l'effet aux deux plans de la piste avant d'empiler les pistes
+   en alpha prémultiplié. Le lecteur desktop et l'export partagent aussi l'enveloppe audio par
+   échantillon. L'aperçu au survol projette la transition dans une scène temporaire. Il restitue la
+   tête de lecture du projet à la sortie du survol. `scene.wgsl` applique les effets globaux à la
+   composition. `fonts.rs`, `text.rs` et `text.wgsl` assurent le
    [rendu des textes](system-font-export.md). La prévisualisation présente la surface.
    L'[export](video-export.md) réutilise le dessin sur une texture hors écran, avec sa propre
    cadence et sa propre résolution.

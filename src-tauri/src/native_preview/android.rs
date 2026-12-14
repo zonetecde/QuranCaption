@@ -379,12 +379,13 @@ pub struct AudioMixer;
 pub struct Audio(AndroidAudioPlayer, std::cell::Cell<(f32, [f32; 2])>);
 impl Audio {
     /// Charge le son du clip dans une session dédiée du mixeur Android.
-    pub fn new(_: &mut AudioMixer, path: &str, offset: f64) -> Result<Self, String> {
+    pub fn new(_: &mut AudioMixer, clip: &media::Clip, time: f64) -> Result<Self, String> {
+        let offset = clip.offset + (time - clip.start);
         let player = AndroidAudioPlayer::new()?;
         let sound = Self(player, std::cell::Cell::new((1., [1.; 2])));
         sound
             .0
-            .load(path, (offset * 1000.).round() as i64, 1., 1.)?;
+            .load(&clip.path, (offset * 1000.).round() as i64, 1., 1.)?;
         Ok(sound)
     }
     /// Interroge la position du lecteur Android en secondes.

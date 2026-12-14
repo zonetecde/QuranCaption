@@ -8,6 +8,8 @@ struct Clip {
 }
 struct VideoTrack {
     frame: vec4f,
+    transition: vec4f,
+    color: vec4f,
     main: Clip,
     incoming: Clip,
 }
@@ -55,11 +57,116 @@ fn sample_clip(image: texture_2d<f32>, uv: vec2f, clip: Clip) -> vec4f {
     return vec4f(rgb * alpha, alpha);
 }
 
-/// Mélange deux clips d'une même piste avant de poser le résultat sur les pistes inférieures.
-@fragment fn fs(v: Vertex) -> @location(0) vec4f {
-    var rgba = sample_clip(current_picture, v.uv, track.main);
-    if track.frame.z > 0.0 {
-        rgba = mix(rgba, sample_clip(incoming_picture, v.uv, track.incoming), track.frame.z);
+/// Samples the existing project-space clip without revealing content beyond its frame.
+fn sample_in_frame(image: texture_2d<f32>, uv: vec2f, clip: Clip) -> vec4f {
+    if any(uv < vec2f(0.0)) || any(uv >= vec2f(1.0)) { return vec4f(0.0); }
+    return sample_clip(image, uv, clip);
+}
+
+/// Blurs in project space so differently sized sources have the same apparent blur.
+fn blurred_clip(image: texture_2d<f32>, uv: vec2f, clip: Clip, radius: vec2f) -> vec4f {
+    var rgba = vec4f(0.0);
+    for (var y = -1; y <= 1; y++) {
+        for (var x = -1; x <= 1; x++) {
+            let weight = f32((2 - abs(x)) * (2 - abs(y))) / 16.0;
+            let pos = clamp(uv + vec2f(f32(x), f32(y)) * radius, vec2f(0.0), vec2f(1.0) - 0.00001);
+            rgba += sample_clip(image, pos, clip) * weight;
+        }
     }
-    return vec4f(rgba.rgb * track.frame.w, rgba.a);
+    return rgba;
+}
+
+/// Feathers a normalized reveal front while keeping both endpoints fully covered.
+fn reveal(distance: f32, progress: f32) -> f32 {
+    let feather = track.transition.z * 0.2;
+    let edge = mix(-feather, 1.0 + feather, progress);
+    if feather <= 0.0 { return step(distance, edge); }
+    return 1.0 - smoothstep(edge - feather, edge + feather, distance);
+}
+
+/// Composites a track's chosen pair before drawing any higher tracks or captions.
+@fragment fn fs(v: Vertex) -> @location(0) vec4f {
+    let effect = u32(track.frame.w);
+    let p = track.frame.z;
+    if effect == 0u || p <= 0.0 { return sample_clip(current_picture, v.uv, track.main); }
+    if p >= 1.0 { return sample_clip(incoming_picture, v.uv, track.incoming); }
+
+    let direction = track.transition.xy;
+    let strength = track.transition.w;
+    let frame = track.frame.xy;
+    if effect == 4u && strength > 0.0 {
+        let radius = 0.05 * strength * (4.0 * p * (1.0 - p)) * min(frame.x, frame.y) / frame;
+        return mix(blurred_clip(current_picture, v.uv, track.main, radius),
+            blurred_clip(incoming_picture, v.uv, track.incoming, radius), p);
+    }
+    if effect == 6u || effect == 7u {
+        let project_direction = direction / frame;
+        let travel = project_direction / max(abs(project_direction.x), abs(project_direction.y));
+        let incoming_uv = v.uv + travel * (1.0 - p);
+        let b = sample_in_frame(incoming_picture, incoming_uv, track.incoming);
+        if effect == 6u {
+            return sample_in_frame(current_picture, v.uv - travel * p, track.main) + b;
+        }
+        if all(incoming_uv >= vec2f(0.0)) && all(incoming_uv < vec2f(1.0)) { return b; }
+        return sample_clip(current_picture, v.uv, track.main);
+    }
+    if effect == 8u || effect == 9u {
+        let center = v.uv - 0.5;
+        let growth = 3.0 * strength;
+        var outgoing_scale = 1.0 + growth * p;
+        var incoming_scale = 1.0 + growth * (1.0 - p);
+        if effect == 8u { incoming_scale = 1.0 / incoming_scale; }
+        else { outgoing_scale = 1.0 / outgoing_scale; }
+        return mix(sample_in_frame(current_picture, 0.5 + center / outgoing_scale, track.main),
+            sample_in_frame(incoming_picture, 0.5 + center / incoming_scale, track.incoming), p);
+    }
+
+    let a = sample_clip(current_picture, v.uv, track.main);
+    let b = sample_clip(incoming_picture, v.uv, track.incoming);
+    let coverage = mix(a.a, b.a, p);
+    switch effect {
+        case 2u: {
+            let boost = 1.0 + 4.0 * p * (1.0 - p);
+            return vec4f(min(mix(a.rgb, b.rgb, p) * boost, vec3f(coverage)), coverage);
+        }
+        case 3u: {
+            return vec4f(max(a.rgb * (1.0 - p), b.rgb * p), coverage);
+        }
+        case 5u: {
+            let dip = vec4f(track.color.rgb * coverage, coverage);
+            if p < 0.5 { return mix(a, dip, 2.0 * p); }
+            return mix(dip, b, 2.0 * p - 1.0);
+        }
+        default: {}
+    }
+
+    let extent = 0.5 * frame / max(frame.x, frame.y);
+    let point = (v.uv * 2.0 - 1.0) * extent;
+    let axis = dot(direction, point);
+    let reach = dot(abs(direction), extent);
+    var progress = p;
+    switch effect {
+        case 10u: { progress = reveal(0.5 + 0.5 * axis / reach, p); }
+        case 11u: {
+            let angle = atan2(point.x, -point.y + 0.000001) - atan2(direction.y, direction.x);
+            progress = reveal(fract(1.0 + angle / 6.28318530718), p);
+        }
+        case 12u: { progress = reveal(abs(axis) / reach, p); }
+        case 13u: { progress = reveal(length(point) / length(extent), p); }
+        case 14u: {
+            let perpendicular = vec2f(-direction.y, direction.x);
+            let rotation = mat2x2f(direction.x, perpendicular.x, direction.y, perpendicular.y);
+            let first_corner = abs(rotation * extent);
+            let second_corner = abs(rotation * vec2f(extent.x, -extent.y));
+            let radius = max(first_corner.x + first_corner.y, second_corner.x + second_corner.y);
+            progress = reveal((abs(axis) + abs(dot(perpendicular, point))) / radius, p);
+        }
+        case 15u: {
+            let perpendicular = vec2f(-direction.y, direction.x);
+            progress = reveal(max(abs(axis) / reach,
+                abs(dot(perpendicular, point)) / dot(abs(perpendicular), extent)), p);
+        }
+        default: {}
+    }
+    return mix(a, b, progress);
 }

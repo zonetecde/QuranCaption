@@ -5,7 +5,13 @@
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import ClipInspector from './ClipInspector.svelte';
-	import { inspector, inspectedMedia } from '../../timeline/timelineAssetClipboard.svelte';
+	import TransitionLibrary from './TransitionLibrary.svelte';
+	import TransitionInspector from './TransitionInspector.svelte';
+	import {
+		inspector,
+		inspectedMedia,
+		inspectedTransition
+	} from '../../timeline/timelineAssetClipboard.svelte';
 	import Timeline from '../../timeline/Timeline.svelte';
 	import VideoPreview from '../../videoPreview/VideoPreview.svelte';
 	import DiviseurRedimensionnable from '../DiviseurRedimensionnable.svelte';
@@ -21,10 +27,13 @@
 	const landscape = $derived(compact && display.orientation === 'landscape');
 	const project = $derived(globalState.currentProject!);
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
+	let timeline: ReturnType<typeof Timeline>;
+	let mediaPanelHeight = $state(untrack(() => layout.upperSectionHeight));
 	const splitKey = $derived(landscape ? 'videoPreviewWidthPercent' : 'videoPreviewHeightPercent');
 	const split = $derived(Math.min(65, Math.max(30, layout[splitKey] ?? 46)));
 	let mediaOpen = $state(untrack(() => globalState.currentProject?.content.assets.length === 0));
 	const selected = $derived(inspectedMedia());
+	const selectedTransition = $derived(compact ? undefined : inspectedTransition());
 	let workWidth = $state(0);
 	const narrow = $derived(compact || workWidth < 630);
 	const open = $derived(inspector.open ?? !narrow);
@@ -63,7 +72,8 @@
 	style:--split={split / 100}
 >
 	<section
-		class="assets flex-shrink-0 divide-y-2 divide-color h-full min-h-0 overflow-hidden flex flex-col transition-[width] duration-200"
+		class="assets flex-shrink-0 divide-color h-full min-h-0 overflow-hidden flex flex-col transition-[width] duration-200"
+		class:divide-y-2={compact}
 		class:expanded={compact && mediaOpen}
 		style:width={compact ? undefined : displayedVideoPanelWidth + 'px'}
 	>
@@ -101,9 +111,33 @@
 				</button>
 			</div>
 		{/if}
-		<div id="video-assets" class="min-h-0 flex-1" hidden={compact && !mediaOpen}>
+		<div
+			id="video-assets"
+			class="min-h-0 flex-1"
+			hidden={compact && !mediaOpen}
+			style:flex={compact ? undefined : `0 0 ${mediaPanelHeight}%`}
+		>
 			<AssetsManager {stockMediaOpen} />
 		</div>
+		{#if !compact}
+			<DiviseurRedimensionnable
+				orientation="horizontal"
+				bind:value={mediaPanelHeight}
+				min={PROJECT_EDITOR_TIMELINE_HEIGHT.min}
+				max={PROJECT_EDITOR_TIMELINE_HEIGHT.max}
+				unit="percent"
+				persist={false}
+				dataTestId="video-panel-height-resizer"
+			/>
+			<div
+				id="video-lower-panel"
+				class="min-h-0 flex-1 overflow-hidden rounded-lg border border-color bg-secondary"
+			>
+				<TransitionLibrary
+					beginTransitionDrag={(event, item) => timeline.beginTransitionDrag(event, item)}
+				/>
+			</div>
+		{/if}
 	</section>
 	{#if !compact}
 		<DiviseurRedimensionnable
@@ -137,7 +171,8 @@
 					dataTestId="inspector-resizer"
 				/>
 				<div class="shrink-0 min-h-0" style:width={inspectorWidth + 'px'}>
-					<ClipInspector {selected} />
+					{#if selectedTransition}<TransitionInspector selected={selectedTransition} />
+					{:else}<ClipInspector {selected} />{/if}
 				</div>
 			{:else if !compact}
 				<button
@@ -170,14 +205,15 @@
 				unit="percent"
 			/>
 		{/if}
-		<Timeline />
+		<Timeline bind:this={timeline} transitionsEnabled={!compact} />
 		{#if open && narrow}
 			<div
 				class="drawer"
 				use:androidBackButton={() => (inspector.open = false)}
 				style:--top={compact ? split + '%' : layout.upperSectionHeight + '%'}
 			>
-				<ClipInspector {selected} />
+				{#if selectedTransition}<TransitionInspector selected={selectedTransition} />
+				{:else}<ClipInspector {selected} />{/if}
 			</div>
 		{/if}
 	</section>

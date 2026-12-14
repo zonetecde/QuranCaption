@@ -32,9 +32,13 @@ pub struct View {
 pub struct Request {
     action: String,
     revision: Option<u32>,
+    #[serde(default)]
+    scrub: bool,
     media: Option<media::ProjectMedia>,
     speed: Option<f64>,
     time: Option<f64>,
+    #[serde(rename = "auditionEnd")]
+    audition_end: Option<f64>,
     view: Option<View>,
     captions: Option<Vec<text::Caption>>,
     composition: Option<media::Composition>,
@@ -131,7 +135,9 @@ pub async fn native_preview(
     #[cfg(target_os = "android")]
     let window = 0;
     // La WebView attend que le lecteur prenne la scène avant d'en publier une autre.
-    let mut received = matches!(request.action.as_str(), "view" | "load" | "paint").then(|| {
+    let mut received = (request.scrub
+        || matches!(request.action.as_str(), "view" | "load" | "paint"))
+    .then(|| {
         let (sender, receiver) = tauri::async_runtime::channel(1);
         request.received = Some(sender);
         receiver

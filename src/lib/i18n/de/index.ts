@@ -1,3 +1,4 @@
+import { transitionMessages } from '../transitionMessages';
 import type { Translation } from '../i18n-types';
 
 const de = {
@@ -617,6 +618,7 @@ const de = {
 			Large: 'Zuverlässiger bei Aufnahmen mit Hintergrundgeräuschen oder außerhalb des Studios.'
 		},
 		skipLegacyProjects: 'QC1-Projekte überspringen',
+		transitions: transitionMessages.de,
 		touchTimeline: {
 			resourceLimit:
 				'Dieses Gerät kann bei dieser Auflösung nicht alle aktiven Ebenen verarbeiten. Verringere die Anzahl überlappender Medienclips oder die Videoauflösung.',

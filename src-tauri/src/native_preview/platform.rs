@@ -196,14 +196,37 @@ struct Pcm {
     input: BufReader<ChildStdout>,
     gains: Arc<[AtomicU32; 2]>,
     channel: usize,
+    envelope: Option<PcmEnvelope>,
 }
+
+struct PcmEnvelope {
+    clip: Arc<Mutex<media::Clip>>,
+    local_start: f64,
+    frame: u64,
+    gains: [f32; 2],
+}
+
 impl Iterator for Pcm {
     type Item = f32;
     /// Lit un échantillon stéréo entrelacé.
     fn next(&mut self) -> Option<f32> {
         let mut bytes = [0; 4];
         self.input.read_exact(&mut bytes).ok()?;
-        let gain = f32::from_bits(self.gains[self.channel].load(Ordering::Relaxed));
+        let gain = if let Some(envelope) = &mut self.envelope {
+            if self.channel == 0 {
+                let local = envelope.local_start + envelope.frame as f64 / 48_000.;
+                let clip = envelope.clip.lock().unwrap();
+                envelope.gains = if local < clip.end - clip.start {
+                    clip.gains(local)
+                } else {
+                    [0.; 2]
+                };
+                envelope.frame += 1;
+            }
+            envelope.gains[self.channel]
+        } else {
+            f32::from_bits(self.gains[self.channel].load(Ordering::Relaxed))
+        };
         self.channel ^= 1;
         Some(f32::from_le_bytes(bytes) * gain)
     }
@@ -233,12 +256,15 @@ pub struct AudioMixer(Option<(OutputStream, OutputStreamHandle)>);
 pub struct Audio {
     sink: Sink,
     gains: Arc<[AtomicU32; 2]>,
+    clip: Option<Arc<Mutex<media::Clip>>>,
     _pipe: Pipe,
     offset: f64,
 }
 impl Audio {
     /// Prépare un clip sur la même sortie audio que les autres clips actifs.
-    pub fn new(mixer: &mut AudioMixer, path: &str, offset: f64) -> Result<Self, String> {
+    pub fn new(mixer: &mut AudioMixer, clip: &media::Clip, time: f64) -> Result<Self, String> {
+        let local_start = time - clip.start;
+        let offset = clip.offset + local_start;
         if mixer.0.is_none() {
             mixer.0 = Some(OutputStream::try_default().map_err(|e| format!("audio output: {e}"))?);
         }
@@ -253,7 +279,7 @@ impl Audio {
                 "-ss",
                 &offset.to_string(),
                 "-i",
-                path,
+                &clip.path,
                 "-map",
                 "0:a:0",
                 "-vn",
@@ -271,15 +297,25 @@ impl Audio {
             .to_vec(),
         )?;
         let gains = Arc::new([1.0f32; 2].map(|v| AtomicU32::new(v.to_bits())));
+        let clip = clip
+            .has_audio_transition()
+            .then(|| Arc::new(Mutex::new(clip.clone())));
         sink.append(Pcm {
             input: BufReader::new(input),
             gains: gains.clone(),
             channel: 0,
+            envelope: clip.as_ref().map(|clip| PcmEnvelope {
+                clip: clip.clone(),
+                local_start,
+                frame: 0,
+                gains: [0.; 2],
+            }),
         });
         log::info!("audio ready: 48000 Hz, stereo, offset={offset:.3}s");
         Ok(Self {
             sink,
             gains,
+            clip,
             _pipe: pipe,
             offset,
         })
@@ -301,6 +337,13 @@ impl Audio {
         }
         Ok(())
     }
+    /// Refreshes the properties used by the PCM envelope during playback.
+    pub fn restyle(&self, clip: &media::Clip) {
+        if let Some(active) = &self.clip {
+            *active.lock().unwrap() = clip.clone();
+        }
+    }
+
     /// Démarre ou suspend le clip dans la sortie commune.
     pub fn play(&self, active: bool) -> Result<(), String> {
         if active {

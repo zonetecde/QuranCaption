@@ -1,3 +1,4 @@
+import { transitionMessages } from '../transitionMessages';
 import type { Translation } from '../i18n-types';
 
 // Turkish omits the English plural suffix while keeping the existing argument contracts.
@@ -312,6 +313,7 @@ const tr = {
 			Large: 'Gürültülü ortamlarda veya stüdyo dışında yapılan kayıtlar için daha güvenilir.'
 		},
 		skipLegacyProjects: 'QC1 projelerini atla',
+		transitions: transitionMessages.tr,
 		touchTimeline: {
 			resourceLimit:
 				'Bu cihaz, tüm etkin katmanları bu çözünürlükte işleyemiyor. Aynı anda oynatılan klip sayısını veya video çözünürlüğünü azaltın.',

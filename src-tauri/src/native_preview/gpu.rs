@@ -420,7 +420,7 @@ impl Gpu {
                 &self.filter,
             );
         }
-        const BYTES: usize = 13 * 16;
+        const BYTES: usize = 15 * 16;
         let limits = self.device.limits();
         let stride = BYTES.next_multiple_of(limits.min_uniform_buffer_offset_alignment as usize);
         let count = if self.alpha { 0 } else { layers.picture.len() };
@@ -442,12 +442,14 @@ impl Gpu {
             let next = layers.texture(next_clip.id);
             let a = main.create_view(&Default::default());
             let b = next.create_view(&Default::default());
-            let mut values = [[0.; 4]; 13];
-            values[0] = [view.rect[2], view.rect[3], layer.weight, layer.light];
-            values[1..7].copy_from_slice(&layer.main.values);
-            values[4][0] = main.width() as f32 / main.height() as f32;
-            values[7..13].copy_from_slice(&next_clip.values);
-            values[10][0] = next.width() as f32 / next.height() as f32;
+            let mut values = [[0.; 4]; 15];
+            values[0] = [view.rect[2], view.rect[3], layer.weight, layer.effect];
+            values[1] = layer.settings;
+            values[2] = layer.color;
+            values[3..9].copy_from_slice(&layer.main.values);
+            values[6][0] = main.width() as f32 / main.height() as f32;
+            values[9..15].copy_from_slice(&next_clip.values);
+            values[12][0] = next.width() as f32 / next.height() as f32;
             let offset = i * stride;
             params[offset..offset + BYTES].copy_from_slice(bytemuck::cast_slice(&values));
             groups.push(self.device.create_bind_group(&BindGroupDescriptor {

@@ -13,6 +13,7 @@
 	import { prefetchTranscriptReferences } from '$lib/services/TranscriptReferenceService';
 	import { nativeCaptions } from '$lib/render/nativeCaptions';
 	import { nativeMedia } from '$lib/render/nativeProject';
+	import { transitionUi } from '../timeline/timelineTransitions.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	let { speed }: { speed: number } = $props();
@@ -25,6 +26,12 @@
 	let submitted = '';
 	let submittedSources = '';
 	let submittedComposition = '';
+	let submittedHoverTime: number | undefined;
+	let submittedAuditionEnd: number | undefined;
+	let playAfterHover: number | undefined;
+	const hover = $derived(
+		transitionUi.hover?.project === globalState.currentProject ? transitionUi.hover : undefined
+	);
 	let unstableSources = '';
 	let lastSourceChange = 0;
 	let sceneBusy = false;
@@ -63,7 +70,7 @@
 		return JSON.stringify(captions);
 	});
 	const sceneMedia = $derived.by(() => {
-		const media = nativeMedia(globalState.currentProject!, fps);
+		const media = nativeMedia(globalState.currentProject!, fps, hover);
 		if (!globalState.uiState.showVideoPreview) media.videos = [];
 		const { videos, audios, ...sources } = media;
 		const clips = Object.fromEntries(
@@ -93,17 +100,38 @@
 			unstableSources = sources;
 			lastSourceChange = now;
 		}
+		const hoverTime = hover?.time;
+		const auditionEnd =
+			hover?.auditionEnd === undefined ? undefined : timelineMsToSeconds(hover.auditionEnd);
+		if (submittedAuditionEnd !== undefined && auditionEnd === undefined) {
+			submittedAuditionEnd = undefined;
+			void send('pause-audition');
+		}
+		const playAt = playAfterHover;
+		const scrub = hoverTime !== undefined && auditionEnd === undefined && playAt === undefined;
+		const cursor = playAt ?? hoverTime ?? globalState.getTimelineState.cursorPosition;
 		let update: Promise<void>;
 		if (sources !== submittedSources) {
 			// Les transitions peuvent modifier le placement des médias et nécessiter un décodage.
-			if (!first && now - lastSourceChange < MEDIA_SETTLE_MS) return;
+			if (!first && playAt === undefined && now - lastSourceChange < MEDIA_SETTLE_MS) return;
 			submittedSources = sources;
 			submittedComposition = composition;
-			update = positionPlayer(
-				'load',
-				timelineMsToSeconds(globalState.getTimelineState.cursorPosition),
-				first ? { media, speed } : { media }
-			);
+			submittedHoverTime = hoverTime;
+			submittedAuditionEnd = auditionEnd;
+			update = positionPlayer('load', timelineMsToSeconds(cursor), {
+				media,
+				speed: first ? speed : undefined,
+				auditionEnd,
+				scrub
+			});
+		} else if (
+			playAt !== undefined ||
+			hoverTime !== submittedHoverTime ||
+			auditionEnd !== submittedAuditionEnd
+		) {
+			submittedHoverTime = hoverTime;
+			submittedAuditionEnd = auditionEnd;
+			update = positionPlayer('seek', timelineMsToSeconds(cursor), { auditionEnd, scrub });
 		} else {
 			const snapshot = captionData;
 			const captions = snapshot && snapshot !== submitted ? JSON.parse(snapshot) : undefined;
@@ -112,6 +140,10 @@
 			submitted = snapshot;
 			submittedComposition = composition;
 			update = send('paint', { composition: appearance, captions });
+		}
+		if (playAt !== undefined) {
+			playAfterHover = undefined;
+			update = update.then(() => send('play', { time: timelineMsToSeconds(playAt) }));
 		}
 		sceneBusy = true;
 		void update.finally(() => {
@@ -178,12 +210,13 @@
 					// Le lecteur traite les commandes en différé. Ne jamais réutiliser son ancien curseur.
 					if (status.presented !== revision) return;
 					ready = true;
-					if (!seeking && status.duration) {
+					if (!seeking && !hover && submittedHoverTime === undefined && status.duration) {
 						const position = Math.max(1, timelineSecondsToMs(status.time));
 						globalState.getTimelineState.cursorPosition = position;
 						page = Math.floor(position / PAGE_MS) * PAGE_MS;
 					}
-					globalState.getVideoPreviewState.isPlaying = status.playing;
+					if (!hover && submittedHoverTime === undefined)
+						globalState.getVideoPreviewState.isPlaying = status.playing;
 				}
 			} catch (e) {
 				error = String(e);
@@ -198,12 +231,27 @@
 	}
 
 	/**
+	 * Starts normal playback only after discarding the temporary transition scene.
+	 * @param {number} position Starting point in project milliseconds.
+	 * @returns {boolean} Whether playback was queued behind scene restoration.
+	 */
+	function restoreBeforePlaying(position: number): boolean {
+		if (!hover && submittedHoverTime === undefined) return false;
+		transitionUi.hover = undefined;
+		clearTimeout(queued);
+		seeking = false;
+		playAfterHover = position;
+		globalState.getVideoPreviewState.isPlaying = true;
+		return true;
+	}
+
+	/**
 	 * Démarre un passage sans attendre le délai de regroupement des gestes de défilement.
 	 * @param {number} positionMs Début du passage en millisecondes.
 	 * @returns {void}
 	 */
 	export function playFrom(positionMs: number): void {
-		if (!mounted) return;
+		if (!mounted || restoreBeforePlaying(positionMs)) return;
 		clearTimeout(queued);
 		seeking = false;
 		void positionPlayer('seek', timelineMsToSeconds(positionMs));
@@ -212,7 +260,7 @@
 
 	/** Bascule la lecture depuis la barre V3. @returns {void} */
 	export function toggle(): void {
-		if (!mounted) return;
+		if (!mounted || restoreBeforePlaying(globalState.getTimelineState.cursorPosition)) return;
 		if (seeking) {
 			clearTimeout(queued);
 			seeking = false;

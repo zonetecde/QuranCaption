@@ -3,6 +3,7 @@
 	import { Utilities } from '$lib/classes';
 	import { DEFAULT_EXPORT_FILE_NAME_FORMAT } from '$lib/constants/export';
 	import LL from '$lib/i18n/i18n-svelte';
+	import { transitionLabels } from '$lib/i18n/touchTimeline';
 	import { globalState } from '$lib/runes/main.svelte';
 	import toast from 'svelte-5-french-toast';
 
@@ -127,6 +128,28 @@
 			class="h-5 w-5 shrink-0 accent-accent-primary"
 			bind:checked={globalState.settings!.defaultValuesSettings.showTimelineVideoThumbnails}
 			onchange={() => Settings.save()}
+		/>
+	</label>
+
+	<label
+		class="flex items-center justify-between gap-4 rounded-xl border border-color bg-primary p-4"
+	>
+		<span class="text-sm font-medium text-primary">{$transitionLabels.defaultDuration()}</span>
+		<input
+			type="number"
+			class="input w-24"
+			min={0.001}
+			step="any"
+			value={globalState.settings!.transitionSettings.durationSeconds}
+			onchange={({ currentTarget }) => {
+				const settings = globalState.settings!.transitionSettings;
+				const duration = currentTarget.valueAsNumber;
+				if (Number.isFinite(duration) && duration > 0) {
+					settings.durationSeconds = duration;
+					void Settings.save();
+				}
+				currentTarget.value = String(settings.durationSeconds);
+			}}
 		/>
 	</label>
 

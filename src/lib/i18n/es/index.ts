@@ -1,3 +1,4 @@
+import { transitionMessages } from '../transitionMessages';
 import type { Translation } from '../i18n-types';
 
 const es = {
@@ -609,6 +610,7 @@ const es = {
 			Large: 'Más fiable para grabaciones con ruido o fuera del estudio.'
 		},
 		skipLegacyProjects: 'Omitir proyectos QC1',
+		transitions: transitionMessages.es,
 		touchTimeline: {
 			resourceLimit:
 				'Este dispositivo no puede procesar todas las capas activas con esta resolución. Reduce el número de clips simultáneos o la resolución del vídeo.',

@@ -7,7 +7,6 @@ import { Style } from '$lib/classes/videoStyles/Style.svelte';
 import { StylesData } from '$lib/classes/videoStyles/StylesData.svelte';
 import { SubtitleVisualMergeService } from '$lib/classes/tracks/subtitles/SubtitleVisualMergeService';
 import { TrackClipQueries } from '$lib/core/TrackClipQueries';
-import { VideoTrackTiming } from '$lib/core/VideoTrackTiming';
 import { VideoStyleSchemaService } from '$lib/classes/videoStyles/VideoStyleSchemaService';
 import subtitleDefaults from '../../../../static/styles/styles.json';
 import compositeDefaults from '../../../../static/styles/compositeStyles.json';
@@ -121,15 +120,6 @@ describe('refactored architecture services', () => {
 		const early = new Clip(0, 1_000, 'Asset');
 
 		expect(TrackClipQueries.findClipIndexAtTime([late, early], 500)).toBe(1);
-	});
-
-	it('caps a configured crossfade to both adjacent clip durations', () => {
-		const first = new Clip(0, 299, 'Asset');
-		const second = new Clip(300, 499, 'Asset');
-
-		expect(VideoTrackTiming.getCrossfadeDurationBeforeClip([first, second], 1, false, 500)).toBe(
-			199
-		);
 	});
 
 	it('merges missing style definitions without overwriting existing values', () => {

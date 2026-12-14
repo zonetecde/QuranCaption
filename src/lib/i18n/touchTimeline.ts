@@ -1,4 +1,4 @@
-import { derived } from 'svelte/store';
+import { derived, get } from 'svelte/store';
 import LL from './i18n-svelte';
 import type editor from './en/editor';
 
@@ -19,5 +19,19 @@ export function formatTimelineError(
 	error: string,
 	labels: Pick<TimelineLabels, 'resourceLimit'>
 ): string {
+	if (error.includes('VIDEO_TRANSITION_HANDLE')) return get(transitionLabels).noHandles();
 	return error.includes('MULTITRACK_RESOURCE_LIMIT') ? labels.resourceLimit() : error;
 }
+
+export const transitionLabels = derived(
+	LL,
+	({ editor }) =>
+		Reflect.get(editor, 'transitions') as {
+			[K in keyof typeof import('./transitionMessages').transitionMessages.en]: K extends 'effects'
+				? Record<
+						keyof typeof import('./transitionMessages').transitionMessages.en.effects,
+						() => string
+					>
+				: () => string;
+		}
+);

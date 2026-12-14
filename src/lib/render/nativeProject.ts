@@ -8,7 +8,11 @@ import {
 } from '$lib/core/time';
 import { AssetClip, AssetType, TrackType, type Project } from '$lib/classes';
 import { clipValue, type ClipKey, type ClipParameter } from '$lib/core/clipParameters';
-import { VideoTrackTiming } from '$lib/core/VideoTrackTiming';
+import type { Track } from '$lib/classes/tracks/Track.svelte';
+import type { TrackTransition } from '$lib/core/transitions';
+import { planTransition, sameTransitionCut } from '$lib/editor/timelineTransitions';
+
+type PreviewTransition = { trackId: number; transition: TrackTransition };
 
 /**
  * Résout le même calendrier visuel pour les médias et les calques du projet.
@@ -16,33 +20,55 @@ import { VideoTrackTiming } from '$lib/core/VideoTrackTiming';
  * @returns {Array<{clip:AssetClip,start:number,end:number}>} Plans en millisecondes.
  */
 export function videoSchedule(project: Project) {
-	const { timeline, videoStyle } = project.content;
-	const styles = videoStyle.getStylesOfTarget('global');
-	const transition = String(styles.findStyle('video-clip-transition')?.value ?? 'none');
-	const fade = Math.max(0, Number(styles.findStyle('video-clip-transition-duration')?.value ?? 0));
-	return timeline.tracks
+	return project.content.timeline.tracks
 		.filter((t) => t.type === TrackType.Video && !t.hidden)
 		.reverse()
-		.flatMap((lane, track) => {
-			const clips = lane.clips.filter((clip): clip is AssetClip => clip instanceof AssetClip);
-			const crossfade = VideoTrackTiming.shouldUseCrossfade(
-				clips,
-				TrackType.Video,
-				transition,
-				fade
-			);
-			const explicit = VideoTrackTiming.hasExplicitTiming(clips, TrackType.Video);
-			return clips.map((clip, i) => {
-				const offset = VideoTrackTiming.getCrossfadeOffsetBeforeClip(
-					clips,
-					i,
-					crossfade,
-					explicit,
-					fade
-				);
-				return { clip, track, start: clip.startTime - offset, end: clip.endTime - offset };
-			});
-		});
+		.flatMap((lane, track) =>
+			lane.clips
+				.filter((clip): clip is AssetClip => clip instanceof AssetClip)
+				.map((clip) => ({ clip, track, start: clip.startTime, end: clip.endTime }))
+		);
+}
+
+/**
+ * Resolves the cuts that the native scene can render with the current source media.
+ * @param {Project} project Project owning the media.
+ * @param {Track} track Track whose transitions are projected.
+ * @param {PreviewTransition} [preview] Temporary appearance on the hovered cut.
+ * @returns {Array} Valid transition geometry and settings.
+ */
+function projectedTransitions(project: Project, track: Track, preview?: PreviewTransition) {
+	const entries =
+		preview?.trackId === track.id
+			? [
+					...track.transitions.filter((item) => !sameTransitionCut(item, preview.transition)),
+					preview.transition
+				]
+			: track.transitions;
+	return entries.flatMap((transition) => {
+		const plan = planTransition(
+			project,
+			track,
+			transition,
+			transition,
+			transition.duration,
+			transition.alignment
+		);
+		if (!plan) return [];
+		const { outgoingId, incomingId, effect, curve, settings } = transition;
+		return [
+			{
+				outgoingId,
+				incomingId,
+				effect,
+				curve,
+				settings,
+				cutTime: plan.cutTime,
+				startMs: plan.start,
+				endMs: plan.end
+			}
+		];
+	});
 }
 
 /**
@@ -94,17 +120,33 @@ function appearance(clip: AssetClip, video: boolean, image: boolean) {
 /** Décrit les médias dans le repère absolu de la timeline. Les chemins restent locaux.
  * @param {Project} project Révision à afficher.
  * @param {number} fps Cadence demandée pour la scène.
+ * @param {PreviewTransition} [preview] Temporary transition used for hover preview.
  * @returns {object} Clips ordonnés et durées en secondes.
  */
-export function nativeMedia(project: Project, fps = 30) {
+export function nativeMedia(project: Project, fps = 30, preview?: PreviewTransition) {
 	const content = project.content;
 	const rate = frameRate(fps);
 	const duration = Math.max(
 		toSeconds(frameTime(1, rate)),
 		toSeconds(durationMs(content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms))
 	);
-	const styles = content.videoStyle.getStylesOfTarget('global');
 	const schedule = videoSchedule(project);
+	const videoCuts = content.timeline.tracks
+		.filter((lane) => lane.type === TrackType.Video && !lane.hidden)
+		.flatMap((lane) => projectedTransitions(project, lane, preview));
+	const videoStarts = new Map(videoCuts.map(({ incomingId, cutTime }) => [incomingId, cutTime]));
+	const videoEnds = new Map(videoCuts.map(({ outgoingId, cutTime }) => [outgoingId, cutTime]));
+	const transitions = videoCuts.map(
+		({ cutTime: _cutTime, settings: { color, ...settings }, ...transition }) => ({
+			...transition,
+			settings: {
+				...settings,
+				...(color && {
+					color: [1, 3, 5].map((index) => parseInt(color.slice(index, index + 2), 16) / 255)
+				})
+			}
+		})
+	);
 	/** Extrait les bornes, le flux et les paramètres de chaque occurrence.
 	 * @param {AssetClip} clip Occurrence à décoder.
 	 * @param {number} track Profondeur ou indice audio.
@@ -112,6 +154,7 @@ export function nativeMedia(project: Project, fps = 30) {
 	 * @param {boolean} video Flux vidéo ou audio.
 	 * @param {boolean} single Plan fixe unique de sa piste.
 	 * @param {AssetClip} [next] Occurrence suivante de la même piste.
+	 * @param {number} [cutTime] Normalized outgoing transition boundary in milliseconds.
 	 * @returns {object} Source native.
 	 */
 	function source(
@@ -120,11 +163,13 @@ export function nativeMedia(project: Project, fps = 30) {
 		start: number,
 		video: boolean,
 		single: boolean,
-		next?: AssetClip
+		next?: AssetClip,
+		cutTime?: number
 	) {
 		const asset = content.getAssetById(clip.assetId);
 		const image = asset.type === AssetType.Image;
 		const end =
+			cutTime ??
 			start + (clip.endTime - clip.startTime) + (next?.startTime === clip.endTime + 1 ? 1 : 0);
 		const full = clip.loopUntilAudioEnd || (video && image && single && clip.endTime === 0);
 		const stop = full ? duration : timelineMsToSeconds(end);
@@ -143,15 +188,63 @@ export function nativeMedia(project: Project, fps = 30) {
 	}
 	const videos = schedule.map(({ clip, track, start }, index) => {
 		const next = schedule[index + 1]?.track === track ? schedule[index + 1].clip : undefined;
-		return source(clip, track, start, true, !next && schedule[index - 1]?.track !== track, next);
+		const video = source(
+			clip,
+			track,
+			start,
+			true,
+			!next && schedule[index - 1]?.track !== track,
+			next,
+			videoEnds.get(clip.id)
+		);
+		const head = videoStarts.get(clip.id);
+		if (head === undefined || head >= start) return video;
+		return {
+			...video,
+			start: timelineMsToSeconds(head),
+			offset: toSeconds(sourceMs(clip.sourceStartTime + (head - start))),
+			editStart: video.start,
+			editEnd: clip.loopUntilAudioEnd ? video.end : timelineMsToSeconds(clip.endTime)
+		};
 	});
 	const audios = content.timeline.tracks
 		.filter((t) => t.type === TrackType.Audio && !t.hidden)
 		.flatMap((lane, track) => {
 			const clips = lane.clips.filter((clip): clip is AssetClip => clip instanceof AssetClip);
-			return clips.map((clip, i) =>
-				source(clip, track, clip.startTime, false, false, clips[i + 1])
-			);
+			const crossfades = projectedTransitions(project, lane, preview);
+			const audioEnds = new Map(crossfades.map(({ outgoingId, cutTime }) => [outgoingId, cutTime]));
+			return clips.map((clip, i) => {
+				const audio = source(
+					clip,
+					track,
+					clip.startTime,
+					false,
+					false,
+					clips[i + 1],
+					audioEnds.get(clip.id)
+				);
+				const audioTransitions = crossfades.flatMap(
+					({ outgoingId, incomingId, effect, curve, startMs, endMs }) =>
+						clip.id === outgoingId || clip.id === incomingId
+							? [{ startMs, endMs, effect, curve, incoming: clip.id === incomingId }]
+							: []
+				);
+				if (!audioTransitions.length) return audio;
+				const start = Math.min(
+					audio.start,
+					...audioTransitions.map(({ startMs }) => startMs / 1000)
+				);
+				const end = Math.max(audio.end, ...audioTransitions.map(({ endMs }) => endMs / 1000));
+				return {
+					...audio,
+					start,
+					end,
+					offset: Math.max(0, audio.offset + start - audio.start),
+					editStart: audio.start,
+					editEnd: clip.loopUntilAudioEnd ? audio.end : timelineMsToSeconds(clip.endTime),
+					audioTransitions
+				};
+			});
 		});
 	return {
 		...rate,
@@ -159,7 +252,6 @@ export function nativeMedia(project: Project, fps = 30) {
 		playbackDuration: timelineMsToSeconds(content.timeline.getPlaybackDuration().ms),
 		videos: videos.filter((c) => c.end > c.start),
 		audios: audios.filter((c) => c.end > c.start).sort((a, b) => a.start - b.start),
-		transition: styles.findStyle('video-clip-transition')?.value ?? 'none',
-		transitionMs: Number(styles.findStyle('video-clip-transition-duration')?.value ?? 0)
+		transitions
 	};
 }

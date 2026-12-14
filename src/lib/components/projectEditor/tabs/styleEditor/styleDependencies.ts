@@ -36,15 +36,7 @@ export function isStyleInactive(
 	)
 		return true;
 
-	if (category === 'general') {
-		if (id === 'video-clip-transition-duration') {
-			return (
-				!isFeatureEnabled('video-clip-transition') ||
-				values('video-clip-transition').every((value) => value === 'none')
-			);
-		}
-		if (id === 'spacing') return !isFeatureEnabled('anti-collision');
-	}
+	if (category === 'general' && id === 'spacing') return !isFeatureEnabled('anti-collision');
 
 	if (category === 'overlay') {
 		if (

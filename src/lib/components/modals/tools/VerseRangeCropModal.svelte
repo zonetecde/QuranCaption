@@ -6,6 +6,7 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { getProjectSession, projectChanged } from '$lib/editor/projectSession';
+	import { revalidateTrackTransitions } from '$lib/editor/timelineTransitions';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import { syncTimedOverlayLegacyRange } from '$lib/services/TimedOverlayRanges';
@@ -298,6 +299,7 @@
 					}
 				}
 				for (const track of timeline.tracks) {
+					revalidateTrackTransitions(project, track);
 					for (const clip of track.clips) {
 						if (clip.audioClipId != null && !audioIds.has(clip.audioClipId))
 							clip.audioClipId = null;

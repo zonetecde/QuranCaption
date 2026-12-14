@@ -24,6 +24,23 @@ import {
 import type { ShortcutActionsMap } from '$lib/types/settings-shortcuts';
 import { PROJECT_TYPE_OPTIONS } from '$lib/types/projectType';
 
+import type { TransitionAlignment, TransitionLook } from '$lib/core/transitions';
+
+export type TransitionPreset = TransitionLook & {
+	id: string;
+	name: string;
+	duration: number;
+	alignment: TransitionAlignment;
+};
+
+type TransitionSettings = {
+	durationSeconds: number;
+	video: string;
+	audio: string;
+	favorites: string[];
+	presets: TransitionPreset[];
+};
+
 export type AutoSegmentationSettings = {
 	mode: 'api' | 'local';
 	localAsrMode: 'legacy_whisper' | 'multi_aligner' | 'quran_word_timing';
@@ -232,6 +249,14 @@ export default class Settings extends SerializableBase {
 	});
 
 	exportSettings = $state<ExportSettings>({ ...Settings.DEFAULT_EXPORT_SETTINGS });
+	transitionSettings = $state<TransitionSettings>({
+		durationSeconds: 2,
+		video: 'cross-dissolve',
+		audio: 'cross-fade-0db',
+		favorites: [],
+		presets: []
+	});
+
 	defaultValuesSettings = $state<DefaultValuesSettings>({
 		exportFileNameFormat: DEFAULT_EXPORT_FILE_NAME_FORMAT,
 		youtubeVideoTitle: '',

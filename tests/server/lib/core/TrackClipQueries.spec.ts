@@ -17,10 +17,7 @@ it('keeps longer clips visible after a nested interval ends and handles gaps', (
 		TrackClipQueries.getClipsInRange(clips, {
 			startMs: 500,
 			endMs: 820,
-			useVisualTiming: false,
-			isBackgroundImageClip: () => false,
-			getVisualStartTime: () => 0,
-			getVisualEndTime: () => 0
+			isBackgroundImageClip: () => false
 		})
 	).toEqual([
 		{ clip: clips[0], clipIndex: 0 },

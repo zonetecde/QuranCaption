@@ -21,7 +21,7 @@ type Drag = {
 	keepCursor?: boolean;
 	start?: () => void;
 	move: (event: PointerEvent) => void;
-	end?: () => void;
+	end?: (up?: PointerEvent) => void;
 };
 
 /**
@@ -42,16 +42,17 @@ export function createTimelineDrag() {
 		let active = false;
 		let cancelled = false;
 		const state = globalState.getTimelineState;
-		/** Termine le geste une seule fois, même si le clip disparaît.
+		/** Finishes once, even if the clip disappears.
+		 * @param {PointerEvent} [up] Present only for an actual release.
 		 * @returns {void}
 		 */
-		function finish(): void {
+		function finish(up?: PointerEvent): void {
 			listeners.abort();
 			release = undefined;
 			if (!active) return;
 			try {
 				if (cancelled && drag.cancel) drag.cancel();
-				else drag.end?.();
+				else drag.end?.(up);
 			} finally {
 				state.showCursor = true;
 				if (drag.label) {
@@ -89,7 +90,7 @@ export function createTimelineDrag() {
 			// Le clic synthétique qui suit un glissement ne doit ni sélectionner ni déplacer le curseur.
 			if (drag.cancel && event.type === 'pointercancel') cancelled = true;
 			if (active && event.type === 'pointerup') suppressTimelineClick();
-			finish();
+			finish(event.type === 'pointerup' ? event : undefined);
 		}
 		document.addEventListener('pointerup', up, options);
 		document.addEventListener('pointercancel', up, options);
@@ -112,7 +113,7 @@ export function createTimelineDrag() {
 			options
 		);
 		// Un transfert de focus entre contrôles ne termine pas le glissement.
-		window.addEventListener('blur', finish, { signal: listeners.signal });
+		window.addEventListener('blur', () => finish(), { signal: listeners.signal });
 	};
 }
 

@@ -136,7 +136,10 @@ describe('quick timeline editor subtitle navigation', () => {
 
 			window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
 
-			expect(mocks.goToSubtitleClip).toHaveBeenCalledWith(mocks.clips[2]);
+			expect(mocks.goToSubtitleClip).toHaveBeenCalledWith(
+				mocks.globalState.currentProject,
+				mocks.clips[2]
+			);
 			expect(mocks.openQuickTimelineEditor).toHaveBeenCalledWith(3, mode);
 		}
 	);
@@ -165,7 +168,10 @@ describe('quick timeline editor subtitle navigation', () => {
 
 		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' }));
 
-		expect(mocks.goToSubtitleClip).toHaveBeenCalledWith(mocks.clips[0]);
+		expect(mocks.goToSubtitleClip).toHaveBeenCalledWith(
+			mocks.globalState.currentProject,
+			mocks.clips[0]
+		);
 		expect(mocks.openQuickTimelineEditor).toHaveBeenCalledWith(1, 'translation');
 	});
 

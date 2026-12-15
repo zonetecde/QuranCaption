@@ -9,13 +9,13 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 
-	import { SourceType } from '$lib/classes';
+	import { SourceType } from '$lib/classes/enums';
 	import { Quran, type Surah } from '$lib/classes/Quran';
 	import Section from '$lib/components/projectEditor/Section.svelte';
 	import SearchableSelect from '$lib/components/misc/SearchableSelect.svelte';
 	import DownloadButton from './DownloadButton.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
-	import type { Project } from '$lib/classes';
+	import type { Project } from '$lib/classes/Project';
 	import {
 		applyPreloadSegmentsToProject,
 		normalizeSegmentationRiwayah,
@@ -213,7 +213,7 @@
 			throw new Error(get(LL).editor.addAudioFailed());
 		}
 		await asset.ensureDurationLoaded();
-		await addToEditorTimeline(project, [{ asset: asset, asAudio: true, asVideo: false }]);
+		await addToEditorTimeline(project, [{ asset, asAudio: true, asVideo: false }]);
 
 		return { bytes, fromCache };
 	}

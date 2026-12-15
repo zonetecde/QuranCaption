@@ -2,7 +2,6 @@ import { editorSignal } from '$lib/editor/projectSession';
 import { insertMedia, planMediaInsertion, type MediaItem } from '$lib/editor/mediaInsertion';
 import { projectTask } from '$lib/services/providers/projectTask';
 import type { Project } from '$lib/classes/Project';
-
 import { AssetType } from '$lib/classes/enums';
 import toast from 'svelte-5-french-toast';
 import ModalManager from '$lib/components/modals/ModalManager';
@@ -21,7 +20,6 @@ import { get } from 'svelte/store';
 export async function addToEditorTimeline(
 	project: Project,
 	items: MediaItem[],
-
 	startTime?: number
 ): Promise<void> {
 	if (!items.length || !editorSignal(project)) return;

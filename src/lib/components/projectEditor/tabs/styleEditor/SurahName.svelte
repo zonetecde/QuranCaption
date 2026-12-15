@@ -7,7 +7,6 @@
 	import { onMount } from 'svelte';
 	import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
 	import CompositeText from './CompositeText.svelte';
-	import { VerseRange } from '$lib/classes';
 	import { getTimedOverlayOpacity } from '$lib/services/TimedOverlayVisibility';
 	import { getTimedOverlayRanges } from '$lib/services/TimedOverlayRanges';
 	import { resolveStyleVisibilityOpacity } from '$lib/services/StyleVisualResolver';

@@ -1,15 +1,16 @@
 import SpeakersManager from '$lib/classes/Speaker';
 import type { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 import type { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
-import { CustomImageClip, type CustomClip } from '$lib/classes/Clip.svelte';
 import {
+	CustomImageClip,
+	type CustomClip,
 	CustomTextClip,
 	type PredefinedSubtitleClip,
 	SubtitleClip
 } from '$lib/classes/Clip.svelte';
-import { type Style } from '$lib/classes/videoStyles/Style.svelte';
-import { type VerseRange } from '$lib/classes/VerseRange.svelte';
-import { type Project } from '$lib/classes/Project';
+import type { Style } from '$lib/classes/videoStyles/Style.svelte';
+import type { VerseRange } from '$lib/classes/VerseRange.svelte';
+import type { Project } from '$lib/classes/Project';
 import type { StyleName } from '$lib/classes/videoStyles/types';
 import { Quran } from '$lib/classes/Quran';
 import RecitersManager from '$lib/classes/Reciter';

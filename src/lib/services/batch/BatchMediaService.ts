@@ -9,7 +9,6 @@ import {
 	type BatchMediaMode,
 	type BatchProjectItem
 } from '$lib/classes';
-import type { AssetTrack } from '$lib/classes/Track.svelte';
 import { basename, join } from '@tauri-apps/api/path';
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';

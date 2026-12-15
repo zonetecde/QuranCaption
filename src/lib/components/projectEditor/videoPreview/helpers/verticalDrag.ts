@@ -144,9 +144,7 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 			collisionFrameId = null;
 			clearSubtitleCollisionPreview();
 			if (
-				!Boolean(
-					project.content.videoStyle.getStylesOfTarget('global').getEffectiveValue('anti-collision')
-				)
+				!project.content.videoStyle.getStylesOfTarget('global').getEffectiveValue('anti-collision')
 			)
 				return;
 

@@ -4,7 +4,7 @@
 	import { globalState } from '$lib/runes/main.svelte';
 	import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
 	import CompositeText from './CompositeText.svelte';
-	import { type Clip, SubtitleClip, VerseRange } from '$lib/classes';
+	import { type Clip, SubtitleClip } from '$lib/classes/Clip.svelte';
 	import { resolveQuranTextTags } from '$lib/services/QuranTextTagResolver.svelte';
 	import { resolveStyleVisibilityOpacity } from '$lib/services/StyleVisualResolver';
 	import { getDisplayedVerseNumber } from '$lib/services/VerseNumberTimeline';

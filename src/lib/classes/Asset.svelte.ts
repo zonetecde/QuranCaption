@@ -29,7 +29,6 @@ export class Asset extends SerializableBase {
 
 	private probeFailure: 'settings' | 'error' | undefined;
 	/** Promesse résolue quand la durée est chargée (null si pas de chargement nécessaire). */
-
 	private durationPromise: Promise<void> | null = null;
 
 	constructor(

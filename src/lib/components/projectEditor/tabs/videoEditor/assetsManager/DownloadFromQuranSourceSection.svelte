@@ -8,8 +8,8 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 
-	import { SourceType } from '$lib/classes';
-	import type { Project } from '$lib/classes';
+	import { SourceType } from '$lib/classes/enums';
+	import type { Project } from '$lib/classes/Project';
 	import { Quran } from '$lib/classes/Quran';
 	import Section from '$lib/components/projectEditor/Section.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
@@ -161,7 +161,7 @@
 
 	// Quand on change d'onglet source, on repart sur une sélection propre.
 	$effect(() => {
-		selectedSource;
+		void selectedSource;
 		selectedOptionIndex = -1;
 		selectedSurahId = -1;
 	});

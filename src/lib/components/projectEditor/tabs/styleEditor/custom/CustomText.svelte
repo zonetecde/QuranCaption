@@ -3,7 +3,6 @@
 	import type { Category } from '$lib/classes/VideoStyle.svelte';
 	import { SubtitleClip } from '$lib/classes/Clip.svelte';
 	import { Quran } from '$lib/classes/Quran';
-	import { VerseRange } from '$lib/classes/VerseRange.svelte';
 	import SpeakersManager from '$lib/classes/Speaker';
 	import RecitersManager from '$lib/classes/Reciter';
 	import { globalState } from '$lib/runes/main.svelte';

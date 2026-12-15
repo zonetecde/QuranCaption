@@ -1,5 +1,4 @@
 import { translationCatalog } from '$lib/services/translationCatalog.svelte';
-import { ensureOverlayLayerOrder } from './OverlayLayerService';
 import {
 	Asset,
 	Duration,
@@ -7,17 +6,11 @@ import {
 	Project,
 	ProjectContent,
 	ProjectDetail,
-	SourceType,
 	SubtitleClip,
-	Timeline,
 	TrackType,
 	Translation
 } from '$lib/classes';
-import {
-	AssetClip,
-	getPredefinedArabicText,
-	type PredefinedSubtitleType
-} from '$lib/classes/Clip.svelte';
+import { AssetClip } from '$lib/classes/Clip.svelte';
 import { Quran } from '$lib/classes/Quran';
 import Settings from '$lib/classes/Settings.svelte';
 import type { AssetTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
@@ -42,12 +35,6 @@ type MutableSettingsForMigration = {
 		batchSizeMode?: 'auto' | 'fixed';
 		batchSize?: number;
 	};
-};
-type LegacyAssetFields = {
-	fromMp3Quran?: boolean;
-	fromYoutube?: boolean;
-	youtubeUrl?: string;
-	mp3QuranUrl?: string;
 };
 type V2TrackClip = {
 	start: number;
@@ -211,16 +198,6 @@ export default class MigrationService {
 	}
 
 	/**
-	 * Recharge les métadonnées UI non persistées des styles à l'ouverture d'un projet.
-	 * @param {Project} project Projet chargé avant son affichage.
-	 * @returns {Promise<void>}
-	 */
-	static async HydrateStyleEditorUiMetadata(project: Project): Promise<void> {
-		ensureOverlayLayerOrder(project.content);
-		await project.content.videoStyle.hydrateStyleEditorUiMetadata();
-	}
-
-	/**
 	 * Nettoie l'ancien flag auto-segmentation includeWordByWord retiré.
 	 */
 	static FromQC332ToQC333() {
@@ -327,149 +304,6 @@ export default class MigrationService {
 		if (hasChanges) {
 			Settings.save();
 		}
-	}
-
-	/**
-	 * Migre les donnees de Quran Caption 3.1.3 a Quran Caption 3.1.4
-	 * > Renommage des tracks "CustomText" a "CustomClip"
-	 */
-	static FromQC313ToQC314() {
-		if (globalState.currentProject) {
-			const timeline: Timeline = globalState.currentProject.content.timeline;
-
-			let hasChanges = false;
-
-			timeline.tracks.forEach((track) => {
-				if (track.type.toString() === 'CustomText') {
-					track.type = TrackType.CustomClip;
-					hasChanges = true;
-				}
-			});
-
-			if (hasChanges) {
-				ProjectService.saveAndIndex(globalState.currentProject);
-			}
-		}
-	}
-
-	/**
-	 * Migre les donnees de Quran Caption 3.2.6 a Quran Caption 3.2.7
-	 * > Conversion des anciens champs fromYoutube/youtubeUrl/fromMp3Quran/mp3QuranUrl
-	 *   vers le nouveau format sourceUrl/sourceType
-	 */
-	static FromQC326ToQC327() {
-		if (globalState.currentProject) {
-			const assets = globalState.currentProject.content.assets;
-			let hasChanges = false;
-
-			for (const asset of assets) {
-				const assetAny = asset as Asset & LegacyAssetFields;
-
-				// Vérifie si l'asset a les anciens champs
-				if (
-					assetAny.fromMp3Quran !== undefined ||
-					assetAny.fromYoutube !== undefined ||
-					assetAny.youtubeUrl !== undefined ||
-					assetAny.mp3QuranUrl !== undefined
-				) {
-					// Migre vers le nouveau format
-					if (assetAny.fromMp3Quran) {
-						asset.sourceType = SourceType.Mp3Quran;
-						asset.sourceUrl = assetAny.mp3QuranUrl;
-					} else if (assetAny.fromYoutube) {
-						asset.sourceType = SourceType.YouTube;
-						asset.sourceUrl = assetAny.youtubeUrl;
-					} else {
-						asset.sourceType = SourceType.Local;
-					}
-
-					// Supprime les anciens champs
-					delete assetAny.fromMp3Quran;
-					delete assetAny.fromYoutube;
-					delete assetAny.youtubeUrl;
-					delete assetAny.mp3QuranUrl;
-
-					hasChanges = true;
-				}
-			}
-
-			if (hasChanges) {
-				ProjectService.saveAndIndex(globalState.currentProject);
-			}
-		}
-	}
-
-	/**
-	 * Migre les anciens noms de pre-defined subtitles vers les noms canoniques.
-	 * - Istiadhah -> Isti'adha
-	 * - Sadaqallahul Azim -> Sadaqa
-	 */
-	static FromQC334ToQC335_2() {
-		if (!globalState.currentProject) return;
-
-		let hasChanges = false;
-		const legacyTypeMap: Record<string, PredefinedSubtitleType> = {
-			Istiadhah: "Isti'adha",
-			"Isti'adha+Basmala": "Isti'adha",
-			'Sadaqallahul Azim': 'Sadaqa'
-		};
-
-		for (const track of globalState.currentProject.content.timeline.tracks) {
-			for (const clip of track.clips) {
-				if (!(clip instanceof PredefinedSubtitleClip)) continue;
-
-				const rawType = clip.predefinedSubtitleType as string;
-				const migratedType = legacyTypeMap[rawType];
-				if (!migratedType) continue;
-
-				clip.predefinedSubtitleType = migratedType;
-				clip.text = getPredefinedArabicText(migratedType);
-				hasChanges = true;
-			}
-		}
-
-		if (hasChanges) {
-			ProjectService.saveAndIndex(globalState.currentProject);
-		}
-	}
-
-	/**
-	 * Migre la limite du style de taille de la calligraphie de la sourate de 10 à 40.
-	 * @returns {Promise<void>}
-	 */
-	static async FromQC3710ToQC3711(): Promise<void> {
-		const project = globalState.currentProject;
-		if (!project) return;
-
-		const surahSize = project.content.videoStyle
-			.getStylesOfTarget('global')
-			.findStyle('surah-size');
-		if (!surahSize || surahSize.valueMax === 40) return;
-
-		surahSize.valueMax = 40;
-		await ProjectService.saveAndIndex(project, false);
-	}
-
-	/**
-	 * Étend à -30 les minimums d'espacement des lettres et des mots des sous-titres existants.
-	 * @returns {Promise<void>}
-	 */
-	static async FromQC3750ToQC3751(): Promise<void> {
-		const project = globalState.currentProject;
-		if (!project) return;
-
-		let hasChanges = false;
-		for (const targetStyles of project.content.videoStyle.styles) {
-			if (targetStyles.target === 'global') continue;
-			for (const styleId of ['letter-spacing', 'word-spacing'] as const) {
-				const style = targetStyles.findStyle(styleId);
-				if (!style || (style.valueMin !== undefined && style.valueMin <= -30)) continue;
-				style.valueMin = -30;
-				hasChanges = true;
-			}
-		}
-
-		if (hasChanges) await ProjectService.saveAndIndex(project, false);
 	}
 
 	/**

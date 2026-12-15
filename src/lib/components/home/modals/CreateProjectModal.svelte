@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { openProject } from '$lib/editor/openProject';
 	import { display } from '$lib/runes/display.svelte';
 	import { modalSheet } from '$lib/services/modalSheet.svelte';
 	import { ProjectDetail, Utilities } from '$lib/classes';
@@ -124,7 +125,7 @@
 			return;
 		}
 
-		const project = await ProjectService.createEmptyProject({
+		const project = ProjectService.createEmptyProject({
 			name,
 			kind,
 			speaker,
@@ -132,13 +133,11 @@
 			projectType,
 			videoDimensions
 		});
+		if (!(await openProject(project))) return;
 		AnalyticsService.trackProjectCreated(
 			projectType,
 			(kind === 'speech' ? speaker : reciter).trim().length > 0
 		);
-
-		// Ouvre le projet
-		globalState.currentProject = project;
 
 		// Discord Rich Presence
 		discordService.setEditingState();

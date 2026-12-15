@@ -14,13 +14,9 @@ const projectMocks = vi.hoisted(() => ({
 	saveAndIndex: vi.fn(async (_project: Project) => undefined)
 }));
 const reviewMocks = vi.hoisted(() => ({ reconcile: vi.fn() }));
-const migrationMocks = vi.hoisted(() => ({ hydrate: vi.fn(async () => undefined) }));
 
 vi.mock('$lib/services/batch/BatchService', () => ({ BatchService: batchMocks }));
 vi.mock('$lib/services/ProjectService', () => ({ ProjectService: projectMocks }));
-vi.mock('$lib/services/MigrationService', () => ({
-	default: { HydrateStyleEditorUiMetadata: migrationMocks.hydrate }
-}));
 vi.mock('$lib/services/batch/BatchSegmentationService', () => ({
 	reconcileBatchProjectSegmentation: reviewMocks.reconcile
 }));
@@ -48,6 +44,15 @@ import {
 	type BatchProjectItem,
 	type Project
 } from '$lib/classes';
+import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
+import { decodeProject, encodeProject } from '$lib/editor/projectFile';
+import { getProjectSession } from '$lib/editor/projectSession';
+import tutorial from '../../../../static/tutorial/1774428451900961.json';
+import globalStyles from '../../../../static/styles/globalStyles.json';
+import subtitles from '../../../../static/styles/styles.json';
+import customText from '../../../../static/styles/customText.json';
+import composite from '../../../../static/styles/compositeStyles.json';
+import { openProject } from '$lib/editor/openProject';
 import { globalState } from '$lib/runes/main.svelte';
 import { VerseTranslation } from '$lib/classes/Translation.svelte';
 
@@ -91,6 +96,10 @@ function createProject(id: number, batchId: number): Project {
 	return {
 		kind: 'recitation',
 		detail: { id, batchId, name: `Project ${id}` },
+		content: {
+			videoStyle: { ensureStylesSchemaUpToDate: vi.fn(), hydrateStyleEditorUiMetadata: vi.fn() },
+			projectTranslation: { addedTranslationEditions: [] }
+		},
 		projectEditorState: { currentTab: ProjectEditorTabs.VideoEditor },
 		save: vi.fn(async () => undefined)
 	} as unknown as Project;
@@ -103,7 +112,91 @@ describe('Batch review navigation', () => {
 		globalState.currentProject = null;
 		globalState.currentPage = 'home';
 		vi.clearAllMocks();
+		vi.unstubAllGlobals();
 	});
+
+	it('opens the same partial document from home, batch and review without saving or creating undo entries', async () => {
+		initializeClassRegistry();
+		const catalogs: Record<string, unknown> = {
+			'./styles/globalStyles.json': globalStyles,
+			'./styles/styles.json': subtitles,
+			'./styles/customText.json': customText,
+			'./styles/compositeStyles.json': composite
+		};
+		vi.stubGlobal('fetch', async (path: string) => ({ json: async () => catalogs[path] }));
+		const initial = decodeProject(tutorial);
+		initial.detail.batchId = 10;
+		initial.content.overlayLayerOrder = [];
+		initial.content.videoStyle.getStylesOfTarget('global').categories = [];
+		const file = encodeProject(initial);
+		const id = initial.detail.id;
+		batchMocks.load.mockResolvedValue(new Batch('Batch', [createItem(id, 1)], 10));
+		projectMocks.load.mockImplementation(async () => decodeProject(structuredClone(file)));
+		const documents = [];
+		for (const source of ['home', 'batch', 'review']) {
+			globalState.currentProject = null;
+			globalState.currentPage = source === 'home' ? 'home' : 'batch-workspace';
+			globalState.currentBatchId = source === 'home' ? null : 10;
+			expect(await (source === 'review' ? openBatchReviewProject(10, id) : openProject(id))).toBe(
+				true
+			);
+			const opened = globalState.currentProject as Project | null;
+			if (!opened) throw new Error('Missing opened project');
+			expect(
+				opened.content.videoStyle.getStylesOfTarget('global').findStyle('surah-size')?.valueMax
+			).toBe(40);
+			expect(opened.content.overlayLayerOrder).toContain('arabic');
+			const { history } = getProjectSession(opened);
+			expect(history.dirty).toBe(false);
+			expect(history.undo()).toBe(false);
+			documents.push(encodeProject(opened).content);
+		}
+		expect(documents[1]).toEqual(documents[0]);
+		expect(documents[2]).toEqual(documents[0]);
+		expect(projectMocks.saveAndIndex).not.toHaveBeenCalled();
+	});
+
+	it('discards a delayed hydration when a newer opening fails', async () => {
+		const first = createProject(1, 10);
+		let finish!: () => void;
+		const pending = new Promise<void>((resolve) => {
+			finish = resolve;
+		});
+		vi.mocked(first.content.videoStyle.hydrateStyleEditorUiMetadata).mockReturnValueOnce(pending);
+		projectMocks.load.mockResolvedValueOnce(first).mockRejectedValueOnce(new Error('read failure'));
+		const opening = openProject(1);
+		await vi.waitFor(() =>
+			expect(first.content.videoStyle.hydrateStyleEditorUiMetadata).toHaveBeenCalled()
+		);
+		expect(await openProject(2)).toBe(false);
+		finish();
+		expect(await opening).toBe(false);
+		expect(globalState.currentProject).toBeNull();
+		expect(projectMocks.saveAndIndex).not.toHaveBeenCalled();
+	});
+
+	it.each(['resolve', 'reject'])(
+		'keeps the newest opening when an earlier batch lookup finishes late (%s)',
+		async (mode) => {
+			const batch = new Batch('Batch', [createItem(1, 1), createItem(2, 2)], 10);
+			let finish!: () => void;
+			batchMocks.load
+				.mockReturnValueOnce(
+					new Promise<Batch>((resolve, reject) => {
+						finish = () =>
+							mode === 'resolve' ? resolve(batch) : reject(new Error('read failure'));
+					})
+				)
+				.mockResolvedValue(batch);
+			projectMocks.load.mockImplementation(async (id: number) => createProject(id, 10));
+			const first = openBatchReviewProject(10, 1);
+			expect(await openBatchReviewProject(10, 2)).toBe(true);
+			finish();
+			expect(await first).toBe(false);
+			expect(globalState.currentProject?.detail.id).toBe(2);
+			expect(globalState.shared.batchReview.currentProjectId).toBe(2);
+		}
+	);
 
 	it('starts on the requested flagged project and forces the subtitles editor', async () => {
 		const item = createItem(4, 2);
@@ -122,7 +215,10 @@ describe('Batch review navigation', () => {
 		});
 		expect(globalState.currentBatchId).toBe(10);
 		expect(globalState.currentProject).toBe(project);
-		expect(migrationMocks.hydrate).toHaveBeenCalledWith(project);
+		expect(project.content.videoStyle.ensureStylesSchemaUpToDate).toHaveBeenCalledWith(
+			project.content
+		);
+		expect(project.content.videoStyle.hydrateStyleEditorUiMetadata).toHaveBeenCalledOnce();
 		expect(project.projectEditorState.currentTab).toBe(ProjectEditorTabs.SubtitlesEditor);
 	});
 
@@ -143,7 +239,7 @@ describe('Batch review navigation', () => {
 			project as unknown as {
 				content: { timeline: { getRecitationTrack: () => { clips: SubtitleClip[] } } };
 			}
-		).content = { timeline: { getRecitationTrack: () => ({ clips: [clip] }) } };
+		).content = { ...project.content, timeline: { getRecitationTrack: () => ({ clips: [clip] }) } };
 		project.projectEditorState.translationsEditor = {
 			checkOnlyFilters: vi.fn(),
 			searchQuery: 'old',
@@ -181,7 +277,7 @@ describe('Batch review navigation', () => {
 			project as unknown as {
 				content: { timeline: { getRecitationTrack: () => { clips: SubtitleClip[] } } };
 			}
-		).content = { timeline: { getRecitationTrack: () => ({ clips: [clip] }) } };
+		).content = { ...project.content, timeline: { getRecitationTrack: () => ({ clips: [clip] }) } };
 		const batch = new Batch('Batch', [item], 10);
 		batchMocks.load.mockResolvedValue(batch);
 		globalState.currentBatchId = 10;
@@ -303,7 +399,10 @@ describe('Batch review navigation', () => {
 				project as unknown as {
 					content: { timeline: { getRecitationTrack: () => { clips: SubtitleClip[] } } };
 				}
-			).content = { timeline: { getRecitationTrack: () => ({ clips: [clip] }) } };
+			).content = {
+				...project.content,
+				timeline: { getRecitationTrack: () => ({ clips: [clip] }) }
+			};
 			project.projectEditorState.translationsEditor = {
 				checkOnlyFilters: vi.fn(),
 				searchQuery: '',

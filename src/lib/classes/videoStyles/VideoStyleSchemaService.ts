@@ -170,7 +170,17 @@ export class VideoStyleSchemaService {
 				existingStyle.css = defaultStyle.css;
 				hasChanges = true;
 			}
-			if (defaultStyle.id === 'text-outline' && existingStyle.valueMax !== defaultStyle.valueMax) {
+			if (
+				(defaultStyle.id === 'letter-spacing' || defaultStyle.id === 'word-spacing') &&
+				existingStyle.valueMin !== defaultStyle.valueMin
+			) {
+				existingStyle.valueMin = defaultStyle.valueMin;
+				hasChanges = true;
+			}
+			if (
+				(defaultStyle.id === 'text-outline' || defaultStyle.id === 'surah-size') &&
+				existingStyle.valueMax !== defaultStyle.valueMax
+			) {
 				existingStyle.valueMax = defaultStyle.valueMax;
 				hasChanges = true;
 			}

@@ -13,12 +13,11 @@
 	import ProjectTypeSelector from './ProjectTypeSelector.svelte';
 	import { Status } from '$lib/classes/Status';
 	import { slide } from 'svelte/transition';
-	import MigrationService from '$lib/services/MigrationService';
+	import { openProject } from '$lib/editor/openProject';
 	import { discordService } from '$lib/services/DiscordService';
 	import { onDestroy } from 'svelte';
 	import Exporter from '$lib/classes/Exporter';
 	import toast from 'svelte-5-french-toast';
-	import { Project, Utilities } from '$lib/classes';
 	import { AnalyticsService } from '$lib/services/AnalyticsService';
 
 	let contextMenu: ReturnType<typeof ContextMenu> | undefined = $state(undefined);
@@ -105,21 +104,7 @@
 	});
 
 	async function openProjectButtonClick() {
-		// Ouvre le projet
-		const project = await ProjectService.load(projectDetail.id);
-		await project.content.videoStyle.ensureStylesSchemaUpToDate(project.content);
-		await MigrationService.HydrateStyleEditorUiMetadata(project);
-		globalState.currentProject = project;
-
-		// Migration si besoin
-		MigrationService.FromQC313ToQC314();
-		MigrationService.FromQC326ToQC327();
-		MigrationService.FromQC334ToQC335_2();
-		await MigrationService.FromQC3710ToQC3711();
-		await MigrationService.FromQC3750ToQC3751();
-
-		// Discord Rich Presence
-		discordService.setEditingState();
+		if (await openProject(projectDetail.id)) discordService.setEditingState();
 	}
 
 	// Gestion du menu de statut

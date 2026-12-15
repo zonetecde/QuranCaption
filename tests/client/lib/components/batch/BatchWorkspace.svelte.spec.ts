@@ -34,9 +34,6 @@ const globalActionMocks = vi.hoisted(() => ({
 
 vi.mock('$lib/services/batch/BatchService', () => ({ BatchService: serviceMocks }));
 vi.mock('$lib/services/ProjectService', () => ({ ProjectService: projectServiceMocks }));
-vi.mock('$lib/services/MigrationService', () => ({
-	default: { HydrateStyleEditorUiMetadata: vi.fn(async () => undefined) }
-}));
 vi.mock('$lib/services/batch/BatchSegmentationService', () => ({
 	BatchSegmentationService: class {
 		/**
@@ -489,7 +486,13 @@ describe('BatchWorkspace media import', () => {
 		first.segmentation.status = 'manually_verified';
 		second.segmentation.status = 'auto_verified';
 		serviceMocks.load.mockResolvedValue(new Batch('Batch', [first, second], 210));
-		projectServiceMocks.load.mockResolvedValue({ detail: { id: 1, batchId: 210 } });
+		projectServiceMocks.load.mockResolvedValue({
+			detail: { id: 1, batchId: 210 },
+			content: {
+				videoStyle: { ensureStylesSchemaUpToDate: vi.fn(), hydrateStyleEditorUiMetadata: vi.fn() },
+				projectTranslation: { addedTranslationEditions: [] }
+			}
+		});
 		globalState.currentBatchId = 210;
 
 		const component = render(BatchWorkspace);

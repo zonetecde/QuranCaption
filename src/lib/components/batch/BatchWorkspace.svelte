@@ -65,7 +65,7 @@
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import BatchProgressCard from './BatchProgressCard.svelte';
 	import BatchProjectTable from './BatchProjectTable.svelte';
-	import MigrationService from '$lib/services/MigrationService';
+	import { openProject as openEditorProject } from '$lib/editor/openProject';
 	import { BatchWorkspaceWorkflow } from '$lib/services/batch/BatchWorkspaceWorkflow.svelte';
 	import { openBatchWorkspace } from '$lib/services/batch/BatchWorkspaceOpeningService';
 	import { batchMessage, getBatchSegmentationError } from './batchProjectPresentation';
@@ -1277,8 +1277,7 @@
 		if (translationQueueActive) return;
 		const item = projects.find((project) => project.projectId === projectId);
 		if (item?.media.status === 'processing' || item?.segmentation.status === 'processing') return;
-		const project = await ProjectService.load(projectId);
-		await MigrationService.HydrateStyleEditorUiMetadata(project);
+		if (!(await openEditorProject(projectId))) return;
 		if (batch && activeProjectStage === 'segmentation' && allSegmentationsVerified) {
 			startBatchReview(batch.id, projectId, 'segmentation', null, 'batch');
 		} else if (
@@ -1289,7 +1288,6 @@
 		) {
 			startBatchReview(batch.id, projectId, 'translation', activeTranslationEditionName, 'batch');
 		}
-		globalState.currentProject = project;
 		discordService.setEditingState();
 	}
 

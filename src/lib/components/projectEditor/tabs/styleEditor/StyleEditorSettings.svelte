@@ -2,7 +2,7 @@
 	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { onMount, tick, untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import PresetLibrary from './presets/components/PresetLibrary.svelte';
 	import { CustomTextClip, PredefinedSubtitleClip } from '$lib/classes';
 	import { ClipWithTranslation } from '$lib/classes/Clip.svelte';
@@ -82,18 +82,6 @@
 		}
 
 		return stylePanels().filter((panel) => panelHasSearchResult(panel));
-	});
-
-	onMount(async () => {
-		const project = globalState.currentProject;
-		if (!project) return;
-		const { videoStyle, projectTranslation } = project.content;
-		await videoStyle.ensureStylesSchemaUpToDate(project.content);
-		for (const translation of projectTranslation.addedTranslationEditions) {
-			if (globalState.currentProject !== project) return;
-			if (!videoStyle.doesTargetStyleExist(translation.name))
-				await videoStyle.addStylesForEdition(translation);
-		}
 	});
 
 	/**

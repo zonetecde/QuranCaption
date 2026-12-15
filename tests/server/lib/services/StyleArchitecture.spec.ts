@@ -1,5 +1,4 @@
 import { getProjectSession } from '$lib/editor/projectSession';
-import { ProjectService } from '$lib/services/ProjectService';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Category, Style, StylesData, VideoStyle } from '$lib/classes/VideoStyle.svelte';
@@ -19,7 +18,6 @@ import {
 import { applyStyleMutation, coerceStyleValue } from '$lib/services/StyleMutationService';
 import { applySegmentationRiwayahToProject } from '$lib/services/autoSegmentation/riwayah';
 import type { Project } from '$lib/classes/Project';
-import MigrationService from '$lib/services/MigrationService';
 import {
 	isWordByWordVisualEnabled,
 	resolveOverlayVisualState,
@@ -139,24 +137,21 @@ describe('style architecture modules', () => {
 				})
 			]);
 		videoStyle.styles = [createSpacingStyles('arabic'), createSpacingStyles('translation')];
-		const save = vi.spyOn(ProjectService, 'saveAndIndex').mockResolvedValue();
-		const originalProject = globalState.currentProject;
-		globalState.currentProject = { content: { videoStyle } } as never;
-
-		try {
-			await MigrationService.FromQC3750ToQC3751();
-			await MigrationService.FromQC3750ToQC3751();
-
-			for (const target of ['arabic', 'translation']) {
-				const styles = videoStyle.getStylesOfTarget(target);
-				expect(styles.findStyle('letter-spacing')).toMatchObject({ value: -8, valueMin: -30 });
-				expect(styles.findStyle('word-spacing')).toMatchObject({ value: 4, valueMin: -30 });
-			}
-			expect(save).toHaveBeenCalledOnce();
-			expect(save).toHaveBeenCalledWith(globalState.currentProject, false);
-		} finally {
-			save.mockRestore();
-			globalState.currentProject = originalProject;
+		const catalogs: Record<string, unknown> = {
+			'./styles/globalStyles.json': globalDefinitions,
+			'./styles/styles.json': subtitleDefinitions,
+			'./styles/compositeStyles.json': compositeDefinitions
+		};
+		vi.stubGlobal(
+			'fetch',
+			vi.fn(async (path: string) => ({ json: async () => catalogs[path] }))
+		);
+		expect(await videoStyle.ensureStylesSchemaUpToDate()).toBe(true);
+		expect(await videoStyle.ensureStylesSchemaUpToDate()).toBe(false);
+		for (const target of ['arabic', 'translation']) {
+			const styles = videoStyle.getStylesOfTarget(target);
+			expect(styles.findStyle('letter-spacing')).toMatchObject({ value: -8, valueMin: -30 });
+			expect(styles.findStyle('word-spacing')).toMatchObject({ value: 4, valueMin: -30 });
 		}
 	});
 

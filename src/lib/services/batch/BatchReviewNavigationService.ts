@@ -7,13 +7,12 @@ import { get } from 'svelte/store';
 import toast from 'svelte-5-french-toast';
 import { BatchService } from './BatchService';
 import { reconcileBatchProjectSegmentation } from './BatchSegmentationService';
-import { ProjectService } from '../ProjectService';
+import { beginProjectOpening, loadEditorProject } from '$lib/editor/openProject';
 import {
 	getProjectSubtitleClips,
 	getProjectTranslationReviewCounts
 } from '../TranslationFetchService';
 import type { VerseTranslation } from '$lib/classes/Translation.svelte';
-import MigrationService from '../MigrationService';
 
 export type BatchReviewDirection = 'previous' | 'next';
 
@@ -78,23 +77,22 @@ export function isBatchReviewActive(): boolean {
 }
 
 /**
- * Charge un projet signalé et force l'onglet adapté à la revue.
- * @param {number} projectId Identifiant du projet cible.
+ * Publie le projet et les filtres de revue après validation de la demande.
+ * @param {Project} project Projet prêt à afficher.
  * @param {number} batchId Identifiant du Batch attendu.
  * @param {'segmentation' | 'translation'} kind Étape métier en cours de revue.
  * @param {string | null} editionName Édition ciblée pour une revue de traduction.
  * @param {'flagged' | 'batch'} scope Projets signalés ou batch complet.
- * @returns {Promise<Project>} Projet chargé et préparé.
+ * @returns {void}
  */
-async function loadReviewProject(
-	projectId: number,
+function showReviewProject(
+	project: Project,
 	batchId: number,
 	kind: 'segmentation' | 'translation' = 'segmentation',
 	editionName: string | null = null,
 	scope: 'flagged' | 'batch' = 'flagged'
-): Promise<Project> {
-	const project = await ProjectService.load(projectId);
-	await MigrationService.HydrateStyleEditorUiMetadata(project);
+): void {
+	let scrollTarget: number | null = null;
 	if (project.detail.batchId !== batchId) throw new Error('INVALID_BATCH_REVIEW_PROJECT');
 	project.projectEditorState.currentTab =
 		kind === 'translation' ? ProjectEditorTabs.Translations : ProjectEditorTabs.SubtitlesEditor;
@@ -110,10 +108,11 @@ async function loadReviewProject(
 				const translation = clip.translations[editionName] as VerseTranslation | undefined;
 				return !!translation && !translation.isStatusComplete();
 			});
-			globalState.shared.translationScrollTargetClipId = firstPending?.id ?? null;
+			scrollTarget = firstPending?.id ?? null;
 		}
 	}
-	return project;
+	globalState.currentProject = project;
+	globalState.shared.translationScrollTargetClipId = scrollTarget;
 }
 
 /**
@@ -123,19 +122,22 @@ async function loadReviewProject(
  * @returns {Promise<boolean>} `true` lorsque le projet a été ouvert.
  */
 export async function openBatchReviewProject(batchId: number, projectId: number): Promise<boolean> {
+	const current = beginProjectOpening();
 	try {
 		const batch = await BatchService.load(batchId);
 		const item = batch.projects.find(
 			(project) => project.projectId === projectId && project.segmentation.status === 'needs_review'
 		);
 		if (!item) throw new Error('INVALID_BATCH_REVIEW_PROJECT');
-		const project = await loadReviewProject(projectId, batchId);
+		if (!current()) return false;
+		const project = await loadEditorProject(projectId);
+		if (!current()) return false;
+		showReviewProject(project, batchId);
 		startBatchReview(batchId, projectId);
 		globalState.currentBatchId = batchId;
-		globalState.currentProject = project;
 		return true;
 	} catch {
-		await abortInvalidSession(batchId, reviewMessage('reviewSessionInvalid'));
+		if (current()) await abortInvalidSession(batchId, reviewMessage('reviewSessionInvalid'));
 		return false;
 	}
 }
@@ -152,6 +154,7 @@ export async function openBatchTranslationReviewProject(
 	projectId: number,
 	editionName: string
 ): Promise<boolean> {
+	const current = beginProjectOpening();
 	try {
 		const batch = await BatchService.load(batchId);
 		const item = batch.projects.find(
@@ -160,14 +163,16 @@ export async function openBatchTranslationReviewProject(
 				project.translations[editionName]?.status === 'needs_review'
 		);
 		if (!item) throw new Error('INVALID_BATCH_REVIEW_PROJECT');
-		const project = await loadReviewProject(projectId, batchId, 'translation', editionName);
+		if (!current()) return false;
+		const project = await loadEditorProject(projectId);
+		if (!current()) return false;
+		showReviewProject(project, batchId, 'translation', editionName);
 		startBatchReview(batchId, projectId, 'translation', editionName);
 		globalState.shared.batchTranslationEditionName = editionName;
 		globalState.currentBatchId = batchId;
-		globalState.currentProject = project;
 		return true;
 	} catch {
-		await abortInvalidSession(batchId, reviewMessage('reviewSessionInvalid'));
+		if (current()) await abortInvalidSession(batchId, reviewMessage('reviewSessionInvalid'));
 		return false;
 	}
 }
@@ -223,9 +228,11 @@ async function saveAndReconcileCurrent(): Promise<{
 async function abortInvalidSession(batchId: number | null, message: string): Promise<void> {
 	stopBatchReview();
 	globalState.currentProject = null;
+	const current = beginProjectOpening();
 	if (batchId !== null) {
 		try {
 			await BatchService.load(batchId);
+			if (!current()) return;
 			globalState.currentBatchId = batchId;
 			globalState.currentPage = 'batch-workspace';
 			toast.error(message);
@@ -234,6 +241,7 @@ async function abortInvalidSession(batchId: number | null, message: string): Pro
 			// Le Batch n'existe plus : retour homepage ci-dessous.
 		}
 	}
+	if (!current()) return;
 	globalState.currentBatchId = null;
 	globalState.currentPage = 'home';
 	toast.error(message);
@@ -249,11 +257,12 @@ export async function navigateBatchReview(direction: BatchReviewDirection): Prom
 	if (!isBatchReviewActive() || session.isNavigating) return;
 	const batchId = session.batchId;
 	if (batchId === null) return;
+	const current = beginProjectOpening();
 	const currentTab = globalState.currentProject?.projectEditorState.currentTab;
 	session.isNavigating = true;
 	try {
 		const saved = await saveAndReconcileCurrent();
-		if (!saved) return;
+		if (!saved || !current()) return;
 		const { batch, item, isCurrent } = saved;
 		const remaining = batch.projects.filter((project) =>
 			session.kind === 'translation' && session.editionName
@@ -288,19 +297,19 @@ export async function navigateBatchReview(direction: BatchReviewDirection): Prom
 							: project.segmentation.status === 'needs_review'
 					);
 		if (!target) return;
-		const project = await loadReviewProject(
-			target.projectId,
+		const project = await loadEditorProject(target.projectId);
+		if (!current() || !isCurrent()) return;
+		showReviewProject(
+			project,
 			batch.id,
 			session.kind ?? 'segmentation',
 			session.editionName,
 			session.scope
 		);
-		if (!isCurrent()) return;
 		if (currentTab) project.projectEditorState.currentTab = currentTab;
-		globalState.currentProject = project;
 		session.currentProjectId = target.projectId;
 	} catch {
-		await abortInvalidSession(batchId, reviewMessage('reviewUnableToLoadProject'));
+		if (current()) await abortInvalidSession(batchId, reviewMessage('reviewUnableToLoadProject'));
 	} finally {
 		globalState.shared.batchReview.isNavigating = false;
 	}
@@ -322,9 +331,11 @@ export async function deleteCurrentBatchReviewProject(): Promise<void> {
 		project.detail.batchId !== batchId
 	)
 		return;
+	let current = beginProjectOpening();
 	session.isNavigating = true;
 	try {
 		const batch = await BatchService.load(batchId);
+		if (!current()) return;
 		const currentIndex = batch.projects.findIndex(
 			(candidate) => candidate.projectId === project.detail.id
 		);
@@ -342,6 +353,7 @@ export async function deleteCurrentBatchReviewProject(): Promise<void> {
 		const kind = session.kind ?? 'segmentation';
 		const editionName = session.editionName;
 		await BatchService.deleteProjects(batch, [project.detail.id]);
+		if (!current()) return;
 		globalState.currentProject = null;
 		if (!target) {
 			stopBatchReview();
@@ -349,15 +361,13 @@ export async function deleteCurrentBatchReviewProject(): Promise<void> {
 			globalState.currentPage = 'batch-workspace';
 			return;
 		}
-		globalState.currentProject = await loadReviewProject(
-			target.projectId,
-			batch.id,
-			kind,
-			editionName,
-			session.scope
-		);
+		current = beginProjectOpening();
+		const next = await loadEditorProject(target.projectId);
+		if (!current()) return;
+		showReviewProject(next, batch.id, kind, editionName, session.scope);
 		session.currentProjectId = target.projectId;
 	} catch {
+		if (!current()) return;
 		if (globalState.currentProject) {
 			toast.error(reviewMessage('reviewUnableToDeleteProject'));
 		} else {

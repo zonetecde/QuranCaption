@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $originalPath = $env:Path
 $temporaryConfig = $null
 $tools = 'ffmpeg.exe', 'ffprobe.exe', 'yt-dlp.exe', 'deno.exe'
-Push-Location (Split-Path -Parent $PSScriptRoot)
+Push-Location (Join-Path $PSScriptRoot '..\..')
 try {
     # Masquer tous les dossiers des outils, y compris les liens WinGet et les doublons.
     $excluded = @(Get-Command -Name $tools -All -CommandType Application -ErrorAction SilentlyContinue |

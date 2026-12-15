@@ -6,7 +6,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 // Lire le fichier /reciters/reciters.json
-const reciterPath = path.join(__dirname, '..', 'static', '/reciters/reciters.json');
+const reciterPath = path.join(__dirname, '../..', 'static', 'reciters', 'reciters.json');
 const reciters = JSON.parse(fs.readFileSync(reciterPath, 'utf8'));
 
 console.log(`Nombre total de récitateurs avant tri: ${reciters.length}`);

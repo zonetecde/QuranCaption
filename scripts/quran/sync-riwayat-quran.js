@@ -1,5 +1,8 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT_DIR = fileURLToPath(new URL('../../', import.meta.url));
 
 const REPOSITORY_URL = 'https://raw.githubusercontent.com/thetruetruth/quran-data-kfgqpc/main';
 const CDN_URL = 'https://cdn.jsdelivr.net/gh/thetruetruth/quran-data-kfgqpc@main';
@@ -483,7 +486,7 @@ async function syncRiwayah(hafsSource, config) {
 	const dataUrl = `${REPOSITORY_URL}/${config.data}`;
 	const riwayahSource = JSON.parse((await download(dataUrl)).toString('utf8'));
 	const mapping = buildAyahMapping(hafsSource, riwayahSource, config);
-	const outputDirectory = path.resolve(`resources/riwayat/${config.slug}`);
+	const outputDirectory = path.resolve(ROOT_DIR, `resources/riwayat/${config.slug}`);
 	await mkdir(outputDirectory, { recursive: true });
 	await writeFile(path.join(outputDirectory, 'ayah-map.json'), JSON.stringify(mapping));
 	if (mappingsOnly) {
@@ -497,7 +500,7 @@ async function syncRiwayah(hafsSource, config) {
 
 	for (let surah = 1; surah <= 114; surah++) {
 		const hafsSurah = JSON.parse(
-			await readFile(path.resolve(`static/quran/${surah}.json`), 'utf8')
+			await readFile(path.resolve(ROOT_DIR, `static/quran/${surah}.json`), 'utf8')
 		);
 		const surahMapping = mapping.hafs_to_riwayah[String(surah)];
 		for (const verse of Object.keys(surahMapping)) verses[`${surah}:${verse}`] = { words: [] };

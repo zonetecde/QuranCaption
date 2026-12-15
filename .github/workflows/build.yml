@@ -82,7 +82,7 @@ jobs:
       # ─── macOS binary setup ───
       - name: Install standalone media tools
         if: startsWith(matrix.os, 'macos')
-        run: bash scripts/macos-media.sh "${{ matrix.target }}"
+        run: bash scripts/distribution/macos-media.sh "${{ matrix.target }}"
 
       # ─── Linux binary setup ───
       - name: Install Linux build dependencies

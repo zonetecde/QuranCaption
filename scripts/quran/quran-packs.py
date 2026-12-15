@@ -14,7 +14,7 @@ catalog = json.loads(manifest.read_text(encoding="utf-8"))
 if key not in ("qpc1", "qpc2", "qpc4", "riwayat", "wbw") or version <= catalog[key]["version"]:
     raise ValueError("Pack inconnu ou version déjà publiée")
 
-source = Path(__file__).resolve().parents[1] / "resources" / key
+source = Path(__file__).resolve().parents[2] / "resources" / key
 files = [p for p in sorted(source.rglob("*")) if p.suffix in (".json", ".ttf")]
 if not files and key != "qpc4":
     raise ValueError(f"Sources manquantes pour {key}")

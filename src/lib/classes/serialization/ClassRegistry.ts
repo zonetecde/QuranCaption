@@ -1,7 +1,10 @@
 import { SpeechClip } from '../timeline/clips/SpeechClip.svelte';
 import { SpeechTrack } from '../timeline/tracks/SpeechTrack.svelte';
 import { SerializableBase } from './SerializableBase';
-import { Asset, Batch, Category, Style, StylesData, VerseRange, VideoStyle } from '..';
+import { Asset } from '$lib/classes/media/Asset.svelte';
+import { Batch } from '$lib/classes/project/Batch';
+import { Category, Style, StylesData, VideoStyle } from '$lib/classes/styles';
+import { VerseRange } from '$lib/classes/quran/VerseRange.svelte';
 import {
 	Clip,
 	SubtitleClip,

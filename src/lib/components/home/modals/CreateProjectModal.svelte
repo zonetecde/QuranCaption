@@ -2,7 +2,8 @@
 	import { openProject } from '$lib/editor/session/openProject';
 	import { display } from '$lib/runes/display.svelte';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
-	import { ProjectDetail, Utilities } from '$lib/classes';
+	import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+	import { Utilities } from '$lib/core/Utilities';
 	import {
 		getProjectVideoDimensions,
 		ProjectService,

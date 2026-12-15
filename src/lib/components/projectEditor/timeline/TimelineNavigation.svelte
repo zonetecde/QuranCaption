@@ -4,7 +4,8 @@
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
 	import Item from '$lib/components/shared/MenuItem.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { TrackType, ProjectEditorTabs, Duration } from '$lib/classes';
+	import { TrackType, ProjectEditorTabs } from '$lib/classes/enums';
+	import { Duration } from '$lib/classes/timeline/Duration';
 	import { AssetTrack, CustomTextTrack } from '$lib/classes/timeline/tracks';
 	import { getProjectSession, projectChanged } from '$lib/editor/session/projectSession';
 	import { projectTask } from '$lib/services/providers/projectTask';

@@ -1,14 +1,14 @@
 import { projectTask } from '$lib/services/providers/projectTask';
 import { getProjectSession } from '$lib/editor/session/projectSession';
+import { Edition } from '$lib/classes/translations/Edition';
 import {
-	Edition,
 	createDefaultBatchTranslationState,
 	isBatchProjectSegmentationVerified,
 	type Batch,
 	type BatchProjectItem,
-	type BatchProjectTranslationState,
-	type Project
-} from '$lib/classes';
+	type BatchProjectTranslationState
+} from '$lib/classes/project/Batch';
+import { type Project } from '$lib/classes/project/Project';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { BatchService } from './BatchService';
 import { ProjectService } from '../project/ProjectService';

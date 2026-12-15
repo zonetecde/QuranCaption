@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { compareVerseRefs, parseVerseRef } from '$lib/services/segmentation/AutoSegmentation';
+import { compareVerseRefs, parseVerseRef } from '$lib/services/segmentation/verse-ref';
 
 // ---------------------------------------------------------------------------
 // parseVerseRef

@@ -7,7 +7,7 @@ import { getProjectSession, projectChanged } from '$lib/editor/session/projectSe
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { Quran } from '$lib/classes/quran/Quran';
-import { AssetClip, SubtitleClip } from '$lib/classes';
+import { AssetClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import type { Project } from '$lib/classes/project/Project';
 import { VerseRange } from '$lib/classes/quran/VerseRange.svelte';
 import { Mp3QuranService } from '$lib/services/quran/Mp3QuranService';

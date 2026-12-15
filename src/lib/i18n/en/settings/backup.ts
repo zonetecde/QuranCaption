@@ -2,8 +2,6 @@ export default {
 	backup: 'Backup',
 	errorImportingStyles: 'Error importing styles',
 	stylesFileInvalid: 'Your styles file is either invalid or corrupted.',
-	migrationUpdateMessage:
-		'This update introduces a new project folder structure. Your projects will be organized into subcategories automatically.',
 	projectsOrganized: 'The projects have been organized into sub-categories.',
 	organizingProjects: 'Organizing Projects...',
 	organizeProjectFolders: 'Organize Project Folders',

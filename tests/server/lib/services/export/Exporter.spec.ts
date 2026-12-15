@@ -12,21 +12,15 @@ import Exporter, {
 	resolveProjectVideoExportRange,
 	selectRandomBackgroundCandidate
 } from '$lib/services/export/Exporter';
-import {
-	AssetClip,
-	AssetType,
-	Batch,
-	Category,
-	Edition,
-	Style,
-	StylesData,
-	SubtitleClip,
-	TrackType,
-	Project,
-	ProjectDetail,
-	ProjectContent,
-	Timeline
-} from '$lib/classes';
+import { AssetClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { AssetType, TrackType } from '$lib/classes/enums';
+import { Batch } from '$lib/classes/project/Batch';
+import { Category, Style, StylesData } from '$lib/classes/styles';
+import { Edition } from '$lib/classes/translations/Edition';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import ExportQueue, { mediaPaths } from '$lib/services/export/ExportQueue';
 import * as core from '@tauri-apps/api/core';
 import * as fs from '@tauri-apps/plugin-fs';

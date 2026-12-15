@@ -1,17 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-import {
-	Category,
-	Edition,
-	Project,
-	ProjectContent,
-	ProjectDetail,
-	Style,
-	StylesData,
-	Timeline,
-	TrackType,
-	VideoStyle
-} from '$lib/classes';
+import { Category, Style, StylesData, VideoStyle } from '$lib/classes/styles';
+import { Edition } from '$lib/classes/translations/Edition';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
+import { TrackType } from '$lib/classes/enums';
 import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { SpeechTranslation } from '$lib/classes/translations/Translation.svelte';

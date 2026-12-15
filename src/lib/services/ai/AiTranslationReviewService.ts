@@ -1,7 +1,9 @@
 import { nativeAi, type AiInput } from '../providers/ai';
 import { request, type Provider, type RequestOptions } from '../providers/request';
 
-import type { SubtitleClip, Edition, Project } from '$lib/classes';
+import type { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import type { Edition } from '$lib/classes/translations/Edition';
+import type { Project } from '$lib/classes/project/Project';
 import {
 	getTranslationTrimUnits,
 	type VerseTranslation

@@ -7,7 +7,11 @@ import {
 } from '$lib/core/speechParts';
 import { Edition } from '$lib/classes/translations/Edition';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Project, ProjectContent, ProjectDetail, Timeline, TrackType } from '$lib/classes';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
+import { TrackType } from '$lib/classes/enums';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import { AssetTrack } from '$lib/classes/timeline/tracks';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';

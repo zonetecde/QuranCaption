@@ -9,8 +9,12 @@
 	import type { SubtitleVisualMergeTrack } from '$lib/classes/timeline/tracks/SubtitleVisualMergeTrack.svelte';
 
 	import { timeToPixels, pixelsToTime } from '$lib/editor/timeline/timelineGeometry';
-	import { TrackType, SubtitleClip as SubtitleClipModel, type Track } from '$lib/classes';
-	import type { VisualMergeMode } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { TrackType } from '$lib/classes/enums';
+	import {
+		SubtitleClip as SubtitleClipModel,
+		type VisualMergeMode
+	} from '$lib/classes/timeline/clips/Clip.svelte';
+	import { type Track } from '$lib/classes/timeline/tracks';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import ClipComponent from './Clip.svelte';
 	import SubtitleClipComponent from './SubtitleClip.svelte';

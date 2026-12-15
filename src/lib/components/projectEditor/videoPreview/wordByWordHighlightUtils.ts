@@ -1,7 +1,7 @@
 import { durationMs, relativeTo, timelineSeconds, toSeconds } from '$lib/core/time';
 import type { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { Utilities } from '$lib/core/Utilities';
-import type { SegmentationWordTimestamp } from '$lib/services/segmentation/AutoSegmentation';
+import type { SegmentationWordTimestamp } from '$lib/services/segmentation/types';
 import { getWordGlowCss } from '$lib/services/styles/TextEffects';
 import {
 	isWordByWordVisualEnabled,

@@ -12,7 +12,7 @@
 	import toast from 'svelte-5-french-toast';
 	import TimeInput from './TimeInput.svelte';
 	import Style from '../styleEditor/Style.svelte';
-	import { VerseRange } from '$lib/classes';
+	import { VerseRange } from '$lib/classes/quran/VerseRange.svelte';
 	import ExportFolderPicker from './ExportFolderPicker.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';

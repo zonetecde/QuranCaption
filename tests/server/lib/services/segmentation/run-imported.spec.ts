@@ -1,19 +1,13 @@
 import * as audioSources from '$lib/services/segmentation/audio';
 import { runAutoSegmentationForProject } from '$lib/services/segmentation/run-segmentation';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-	AssetClip,
-	Category,
-	Project,
-	ProjectContent,
-	ProjectDetail,
-	Style,
-	StylesData,
-	SubtitleClip,
-	Timeline,
-	TrackType,
-	VideoStyle
-} from '$lib/classes';
+import { AssetClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { Category, Style, StylesData, VideoStyle } from '$lib/classes/styles';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
+import { TrackType } from '$lib/classes/enums';
 import { AssetTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import { Quran, Surah, Verse, Word } from '$lib/classes/quran/Quran';

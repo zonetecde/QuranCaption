@@ -3,7 +3,9 @@ import { get } from 'svelte/store';
 import { nativeAi, type AiInput } from '../providers/ai';
 import { request, type Provider, type RequestOptions } from '../providers/request';
 
-import type { Edition, SubtitleClip, Project } from '$lib/classes';
+import type { Edition } from '$lib/classes/translations/Edition';
+import type { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import type { Project } from '$lib/classes/project/Project';
 import {
 	getTranslationWordCount,
 	replaceBoldWordIndexesInInlineStyleRuns,

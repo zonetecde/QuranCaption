@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { BatchProjectItem } from '$lib/classes';
+import type { BatchProjectItem } from '$lib/classes/project/Batch';
 import { BatchWorkspaceWorkflow } from '$lib/services/batch/BatchWorkspaceWorkflow.svelte';
 
 describe('BatchWorkspaceWorkflow', () => {

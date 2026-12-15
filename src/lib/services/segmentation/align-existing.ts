@@ -7,7 +7,7 @@ import {
 	toSeconds,
 	wordTimeMs
 } from '$lib/core/time';
-import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes';
+import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import type { ProjectTranslation } from '$lib/classes/translations/ProjectTranslation.svelte';
 import type { SubtitleTrack } from '$lib/classes/timeline/tracks';
 import { buildStoredAlignedSegment, getSegmentWords } from './context';

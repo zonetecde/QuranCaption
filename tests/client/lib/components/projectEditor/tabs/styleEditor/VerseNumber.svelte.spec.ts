@@ -1,6 +1,8 @@
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { Category, Style, StylesData, SubtitleClip, VerseRange, VideoStyle } from '$lib/classes';
+import { Category, Style, StylesData, VideoStyle } from '$lib/classes/styles';
+import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { VerseRange } from '$lib/classes/quran/VerseRange.svelte';
 import { ProjectEditorState } from '$lib/classes/project/ProjectEditorState.svelte';
 import { SubtitleTrack } from '$lib/classes/timeline/tracks';
 import { Timeline } from '$lib/classes/timeline/Timeline.svelte';

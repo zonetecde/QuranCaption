@@ -2,20 +2,19 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
 import { page, userEvent } from '@vitest/browser/context';
+import { Asset } from '$lib/classes/media/Asset.svelte';
 import {
-	Asset,
 	AssetClip,
-	AssetType,
-	Duration,
-	Project,
-	ProjectContent,
-	ProjectDetail,
-	ProjectEditorTabs,
-	Timeline,
-	TrackType
-} from '$lib/classes';
+	CustomTextClip,
+	PredefinedSubtitleClip
+} from '$lib/classes/timeline/clips/Clip.svelte';
+import { AssetType, ProjectEditorTabs, TrackType } from '$lib/classes/enums';
+import { Duration } from '$lib/classes/timeline/Duration';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import { addFreeText } from '$lib/components/projectEditor/timeline/timelineLanes';
-import { CustomTextClip, PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { PredefinedSubtitleTranslation } from '$lib/classes/translations/Translation.svelte';
 import { Edition } from '$lib/classes/translations/Edition';
 import ModalManager from '$lib/components/modals/ModalManager';

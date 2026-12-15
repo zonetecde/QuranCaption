@@ -8,7 +8,8 @@
 	import { onDestroy } from 'svelte';
 	import StockMediaCard from './StockMediaCard.svelte';
 	import type { StockMediaResult, StockMediaSource } from './stockMediaTypes';
-	import { Asset, SourceType } from '$lib/classes';
+	import { Asset } from '$lib/classes/media/Asset.svelte';
+	import { SourceType } from '$lib/classes/enums';
 	import toast from 'svelte-5-french-toast';
 	import {
 		downloadFileWithProgress,

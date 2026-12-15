@@ -1,14 +1,9 @@
 import { importStylePreset } from '$lib/services/styles/StylePresetApplicationService';
-import {
-	Asset,
-	AssetClip,
-	AssetType,
-	SourceType,
-	TrackType,
-	type Batch,
-	type BatchProjectItem,
-	type Project
-} from '$lib/classes';
+import { Asset } from '$lib/classes/media/Asset.svelte';
+import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { AssetType, SourceType, TrackType } from '$lib/classes/enums';
+import { type Batch, type BatchProjectItem } from '$lib/classes/project/Batch';
+import { type Project } from '$lib/classes/project/Project';
 import { getProjectSession } from '$lib/editor/session/projectSession';
 import { projectTask } from '$lib/services/providers/projectTask';
 import type { SavedVideoStylePreset } from '$lib/classes/settings/Settings.svelte';

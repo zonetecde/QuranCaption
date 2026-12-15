@@ -1,14 +1,8 @@
 import { insertMedia, planMediaInsertion } from '$lib/editor/media/mediaInsertion';
 import { projectTask } from '$lib/services/providers/projectTask';
 import { capabilities } from '$lib/platform/capabilities';
-import {
-	AssetType,
-	SourceType,
-	TrackType,
-	type Batch,
-	type BatchMediaMode,
-	type BatchProjectItem
-} from '$lib/classes';
+import { AssetType, SourceType, TrackType } from '$lib/classes/enums';
+import { type Batch, type BatchMediaMode, type BatchProjectItem } from '$lib/classes/project/Batch';
 import { basename, join } from '@tauri-apps/api/path';
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';

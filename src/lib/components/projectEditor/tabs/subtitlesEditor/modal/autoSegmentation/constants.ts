@@ -1,7 +1,4 @@
-import type {
-	LegacyWhisperModelSize,
-	MultiAlignerModel
-} from '$lib/services/segmentation/AutoSegmentation';
+import type { LegacyWhisperModelSize, MultiAlignerModel } from '$lib/services/segmentation/types';
 import type {
 	AiVersion,
 	ModelOption,

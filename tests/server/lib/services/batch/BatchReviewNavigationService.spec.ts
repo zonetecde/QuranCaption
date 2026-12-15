@@ -35,15 +35,15 @@ import {
 } from '$lib/services/batch/BatchReviewNavigationService';
 import {
 	Batch,
-	ProjectEditorTabs,
 	createDefaultBatchSegmentationState,
 	createDefaultBatchExportState,
 	createDefaultBatchStyleState,
 	createDefaultBatchTranslationState,
-	SubtitleClip,
-	type BatchProjectItem,
-	type Project
-} from '$lib/classes';
+	type BatchProjectItem
+} from '$lib/classes/project/Batch';
+import { ProjectEditorTabs } from '$lib/classes/enums';
+import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { type Project } from '$lib/classes/project/Project';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
 import { getProjectSession } from '$lib/editor/session/projectSession';

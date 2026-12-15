@@ -6510,10 +6510,6 @@ type RootTranslation = {
 		 */
 		stylesFileInvalid: string;
 		/**
-		 * T​h​i​s​ ​u​p​d​a​t​e​ ​i​n​t​r​o​d​u​c​e​s​ ​a​ ​n​e​w​ ​p​r​o​j​e​c​t​ ​f​o​l​d​e​r​ ​s​t​r​u​c​t​u​r​e​.​ ​Y​o​u​r​ ​p​r​o​j​e​c​t​s​ ​w​i​l​l​ ​b​e​ ​o​r​g​a​n​i​z​e​d​ ​i​n​t​o​ ​s​u​b​c​a​t​e​g​o​r​i​e​s​ ​a​u​t​o​m​a​t​i​c​a​l​l​y​.
-		 */
-		migrationUpdateMessage: string;
-		/**
 		 * T​h​e​ ​p​r​o​j​e​c​t​s​ ​h​a​v​e​ ​b​e​e​n​ ​o​r​g​a​n​i​z​e​d​ ​i​n​t​o​ ​s​u​b​-​c​a​t​e​g​o​r​i​e​s​.
 		 */
 		projectsOrganized: string;
@@ -19946,10 +19942,6 @@ export type TranslationFunctions = {
 		 * Your styles file is either invalid or corrupted.
 		 */
 		stylesFileInvalid: () => LocalizedString;
-		/**
-		 * This update introduces a new project folder structure. Your projects will be organized into subcategories automatically.
-		 */
-		migrationUpdateMessage: () => LocalizedString;
 		/**
 		 * The projects have been organized into sub-categories.
 		 */

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { Asset } from '$lib/classes';
+	import { Asset } from '$lib/classes/media/Asset.svelte';
 	import { AssetType } from '$lib/classes/enums';
 	import { invoke } from '@tauri-apps/api/core';
 	import { exists } from '@tauri-apps/plugin-fs';

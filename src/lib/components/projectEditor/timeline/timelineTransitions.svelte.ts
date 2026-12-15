@@ -1,5 +1,6 @@
-import type { Project, Track } from '$lib/classes';
-import { TrackType } from '$lib/classes';
+import type { Project } from '$lib/classes/project/Project';
+import type { Track } from '$lib/classes/timeline/tracks';
+import { TrackType } from '$lib/classes/enums';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import {
 	transitionCatalog,

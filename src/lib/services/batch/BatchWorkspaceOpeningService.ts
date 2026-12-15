@@ -1,4 +1,4 @@
-import type { Batch } from '$lib/classes';
+import type { Batch } from '$lib/classes/project/Batch';
 import { BatchService } from './BatchService';
 import { reconcileBatchSegmentations } from './BatchSegmentationService';
 import { reconcileBatchTranslations } from './BatchTranslationService';

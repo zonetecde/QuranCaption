@@ -1,7 +1,10 @@
 import { textPart } from '$lib/core/speechParts';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
-import { Project, ProjectContent, ProjectDetail, Timeline } from '$lib/classes';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';

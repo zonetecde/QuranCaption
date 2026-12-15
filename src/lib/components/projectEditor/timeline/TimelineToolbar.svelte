@@ -2,7 +2,7 @@
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import LL, { locale } from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { ProjectEditorTabs } from '$lib/classes';
+	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import { goToAdjacentSubtitleFromCursor } from '$lib/services/subtitles/SubtitleNavigation';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import {

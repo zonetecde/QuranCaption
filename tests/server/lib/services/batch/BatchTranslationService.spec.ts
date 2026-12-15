@@ -55,13 +55,13 @@ vi.mock('$lib/services/ai/AdvancedAITrimming', () => ({
 
 import {
 	Batch,
-	Edition,
 	createDefaultBatchSegmentationState,
 	createDefaultBatchExportState,
 	createDefaultBatchStyleState,
-	type BatchProjectItem,
-	type Project
-} from '$lib/classes';
+	type BatchProjectItem
+} from '$lib/classes/project/Batch';
+import { Edition } from '$lib/classes/translations/Edition';
+import { type Project } from '$lib/classes/project/Project';
 import { globalState } from '$lib/runes/globalState.svelte';
 import {
 	BATCH_TRANSLATION_CONCURRENCY,

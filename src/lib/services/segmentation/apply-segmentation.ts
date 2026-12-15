@@ -16,7 +16,12 @@ import { getVerseWordCount, validQuranAlignment } from '$lib/core/quran';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { Quran } from '$lib/classes/quran/Quran';
-import { AssetClip, PredefinedSubtitleClip, SubtitleClip, type Translation } from '$lib/classes';
+import {
+	AssetClip,
+	PredefinedSubtitleClip,
+	SubtitleClip
+} from '$lib/classes/timeline/clips/Clip.svelte';
+import { type Translation } from '$lib/classes/translations/Translation.svelte';
 import { VerseRange } from '$lib/classes/quran/VerseRange.svelte';
 import type {
 	ApplySegmentationResponseParams,

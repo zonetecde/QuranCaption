@@ -25,7 +25,7 @@
 		isBatchReviewActive,
 		leaveBatchReview
 	} from '$lib/services/batch/BatchReviewNavigationService';
-	import { ProjectDetail } from '$lib/classes';
+	import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 
 	let showHelpPopover = $state(false);
 

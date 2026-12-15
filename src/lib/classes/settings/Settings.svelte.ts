@@ -430,7 +430,54 @@ export default class Settings extends SerializableBase {
 			settings.shortcuts = shortcuts;
 		}
 
-		// Migrations ================
+		// Complète les paramètres sans importer les outils de classement et d'import V2.
+		if (!settings.aiTranslationSettings || typeof settings.aiTranslationSettings !== 'object') {
+			settings.aiTranslationSettings = defaults.aiTranslationSettings;
+			shouldSave = true;
+		}
+		if (
+			!settings.autoSegmentationSettings ||
+			typeof settings.autoSegmentationSettings !== 'object'
+		) {
+			settings.autoSegmentationSettings = defaults.autoSegmentationSettings;
+			shouldSave = true;
+		}
+		const segmentation = settings.autoSegmentationSettings;
+		if (
+			'whisperModel' in segmentation &&
+			typeof segmentation.whisperModel === 'string' &&
+			!segmentation.legacyWhisperModel
+		) {
+			segmentation.legacyWhisperModel =
+				segmentation.whisperModel as AutoSegmentationSettings['legacyWhisperModel'];
+		}
+		for (const key of ['includeWordByWord', 'whisperModel', 'surahSplitterSurah'] as const) {
+			if (key in segmentation) {
+				Reflect.deleteProperty(segmentation, key);
+				shouldSave = true;
+			}
+		}
+		if (
+			[
+				'open_multi_aligner',
+				'legacy_whisper',
+				'muaalem_local',
+				'surah_splitter',
+				'quran_word_timing_old'
+			].includes(segmentation.localAsrMode)
+		) {
+			segmentation.localAsrMode = 'quran_word_timing';
+			segmentation.multiAlignerModel = 'Base';
+			segmentation.includeWbwTimestamps = true;
+			shouldSave = true;
+		}
+		for (const [key, value] of Object.entries(defaults.autoSegmentationSettings)) {
+			const stored = segmentation[key as keyof AutoSegmentationSettings];
+			if (typeof stored !== typeof value || (typeof stored === 'string' && !stored && value)) {
+				Object.assign(segmentation, { [key]: value });
+				shouldSave = true;
+			}
+		}
 		if (!settings.exportSettings || typeof settings.exportSettings !== 'object') {
 			settings.exportSettings = {} as ExportSettings;
 			shouldSave = true;
@@ -616,14 +663,18 @@ export default class Settings extends SerializableBase {
 			shouldSave = true;
 		}
 
-		// Migration des paramètres si besoin
-		const { default: MigrationService } = await import('$lib/services/project/MigrationService');
-		MigrationService.FromQC332ToQC333();
-		MigrationService.FromQC333ToQC334();
-		MigrationService.FromQC339ToQC340();
-		MigrationService.FromQC343ToQC344();
-		MigrationService.FromQC348ToQC349();
-		if (MigrationService.FromQC3614ToQC3615(previousVersion)) shouldSave = true;
+		if (
+			previousVersion === '3.6.14' &&
+			settings.persistentUiState.projectEditorLayout.videoEditorPanelWidth === 300
+		) {
+			settings.persistentUiState.projectEditorLayout.videoEditorPanelWidth =
+				DEFAULT_PROJECT_EDITOR_LAYOUT.videoEditorPanelWidth;
+			shouldSave = true;
+		}
+		if ('chunkSize' in settings.exportSettings) {
+			delete settings.exportSettings.chunkSize;
+			shouldSave = true;
+		}
 
 		if (
 			typeof settings.exportSettings.batchSize !== 'number' ||

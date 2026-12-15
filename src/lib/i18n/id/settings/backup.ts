@@ -2,8 +2,6 @@ export default {
 	backup: 'Cadangan',
 	errorImportingStyles: 'Kesalahan saat impor gaya',
 	stylesFileInvalid: 'File gaya Anda tidak valid atau rusak.',
-	migrationUpdateMessage:
-		'Pembaruan ini menghadirkan struktur folder proyek baru. Proyek Anda akan dikelompokkan ke dalam subkategori secara otomatis.',
 	projectsOrganized: 'Proyek telah dikelompokkan ke dalam subkategori.',
 	organizingProjects: 'Sedang merapikan proyek...',
 	organizeProjectFolders: 'Rapikan folder proyek',

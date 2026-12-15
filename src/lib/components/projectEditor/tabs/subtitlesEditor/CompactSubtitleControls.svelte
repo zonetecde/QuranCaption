@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { SUBTITLE_PLAYBACK_SPEEDS } from '$lib/constants/projectEditor';
-	import { Duration, SubtitleClip } from '$lib/classes';
+	import { Duration } from '$lib/classes/timeline/Duration';
+	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import { globalState } from '$lib/runes/globalState.svelte';

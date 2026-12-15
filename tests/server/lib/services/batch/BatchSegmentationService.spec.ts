@@ -9,9 +9,9 @@ import {
 	createDefaultBatchSegmentationState,
 	createDefaultBatchExportState,
 	createDefaultBatchStyleState,
-	VerseRange,
 	type BatchProjectItem
-} from '$lib/classes';
+} from '$lib/classes/project/Batch';
+import { VerseRange } from '$lib/classes/quran/VerseRange.svelte';
 import type { Project } from '$lib/classes/project/Project';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { AutoSegmentationExecutionCoordinator } from '$lib/services/segmentation/AutoSegmentationExecutionCoordinator';

@@ -1,5 +1,10 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { Edition, Project, ProjectContent, ProjectDetail, Timeline, TrackType } from '$lib/classes';
+import { Edition } from '$lib/classes/translations/Edition';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
+import { TrackType } from '$lib/classes/enums';
 import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
 import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { Category, Style, StylesData } from '$lib/classes/styles';

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { projectTask } from '$lib/services/providers/projectTask';
-	import type { Edition, Project } from '$lib/classes';
+	import type { Edition } from '$lib/classes/translations/Edition';
+	import type { Project } from '$lib/classes/project/Project';
 	import AiActivityLogCard from './shared/AiActivityLogCard.svelte';
 	import AiBatchOverviewCard from './shared/AiBatchOverviewCard.svelte';
 	import AiRunStatusCard from './shared/AiRunStatusCard.svelte';

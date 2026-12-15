@@ -11,19 +11,19 @@ import { getSpeechTrack } from '$lib/editor/subtitles/speech';
 import { TrackType } from '$lib/classes/enums';
 import type {
 	SubtitleClip,
-	Project,
-	ProjectDetail,
-	BatchDetail,
 	PredefinedSubtitleClip,
-	ProjectTranslation
-} from '$lib/classes';
+	CustomClip
+} from '$lib/classes/timeline/clips/Clip.svelte';
+import type { Project } from '$lib/classes/project/Project';
+import type { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import type { BatchDetail } from '$lib/classes/project/Batch';
+import type { ProjectTranslation } from '$lib/classes/translations/ProjectTranslation.svelte';
 import { currentMenu } from '$lib/components/shared/contextMenu';
 import type Exportation from '$lib/classes/export/Exportation.svelte';
 import type Settings from '$lib/classes/settings/Settings.svelte';
 import { Status } from '$lib/classes/project/Status';
 import type { Style, StyleName } from '$lib/classes/styles';
 import { reconcileSelection } from '$lib/editor/selection/selection';
-import type { CustomClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import type { ManualWordByWordDraftWord } from '$lib/services/translations/WbwHelper';
 import type { PresetLibraryState } from '$lib/components/projectEditor/tabs/styleEditor/presets/types';
 import type { StockMediaLibraryState } from '$lib/components/projectEditor/tabs/videoEditor/assetsManager/stockMediaTypes';

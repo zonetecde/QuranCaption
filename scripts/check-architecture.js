@@ -19,11 +19,14 @@ let firstTracks = 0;
  * @returns {string | undefined} Module local connu.
  */
 function resolve(file, spec) {
-	const target = spec.startsWith('$lib')
+	if (!spec.startsWith('.') && !spec.startsWith('$lib/')) return;
+	const target = spec.startsWith('$lib/')
 		? spec.replace('$lib', 'src/lib')
 		: path.join(path.dirname(file), spec);
-	const base = target.replace(/\.js$/, '');
-	return [target, base + '.ts', base + '/index.ts', base + '.js'].find((name) => sources.has(name));
+	const base = target.split('?')[0].replace(/\.js$/, '');
+	return [target, base, base + '.ts', base + '/index.ts', base + '.js'].find((name) =>
+		sources.has(name)
+	);
 }
 
 /**
@@ -75,9 +78,7 @@ for (const file of files) {
 		) ||
 		/^src\/lib\/editor\/(timeline|media|translations)\//.test(file);
 	const isolated =
-		/^src\/lib\/classes\/(media\/|export\/|project\/(ProjectEditorState|Speaker)\.|quran\/Reciter\.)/.test(
-			file
-		) ||
+		(file.startsWith('src/lib/classes/') && !file.startsWith('src/lib/classes/settings/')) ||
 		/^src\/lib\/services\/(subtitles\/SubtitleNavigation|export\/(prepareRender|subtitleContent|youtubeChapters))\.ts$/.test(
 			file
 		) ||
@@ -97,6 +98,10 @@ for (const file of files) {
 		: text;
 	for (const { fileName: spec } of ts.preProcessFile(scripts, true, true).importedFiles) {
 		const target = resolve(file, spec);
+		if (spec === '$lib/classes' || spec === '$lib/classes/index')
+			failures.push(file + ' imports the model barrel');
+		if (spec.startsWith('$lib/') && !target && !/\.(json|css|svg|png)(\?|$)/.test(spec))
+			failures.push(file + ' unresolved import ' + spec);
 		if (core && !target?.startsWith('src/lib/core/')) failures.push(file + ' imports ' + spec);
 		if (render && target?.match(/^src\/(routes|lib\/(components|runes))\//))
 			failures.push(file + ' imports ' + spec);
@@ -166,32 +171,45 @@ function components(dependencies) {
 	return cycles;
 }
 // Le rendu ne doit pas réintroduire l'éditeur par un réexport de classes.
+const codec = 'src/lib/editor/session/projectFile.ts';
+const models = files.filter(
+	(file) =>
+		file.startsWith('src/lib/classes/') &&
+		!file.startsWith('src/lib/classes/settings/') &&
+		!file.startsWith('src/lib/classes/serialization/')
+);
+if (sources.has('src/lib/classes/index.ts'))
+	failures.push('Use domain imports instead of src/lib/classes/index.ts');
+for (const required of [
+	codec,
+	'src/lib/editor/timeline/transitionPlan.ts',
+	'src/lib/runes/globalState.svelte.ts',
+	'src/lib/classes/styles/index.ts',
+	'src/lib/classes/timeline/tracks/index.ts',
+	'src/lib/classes/serialization/ClassRegistry.ts'
+]) {
+	if (!sources.has(required)) failures.push('Missing architecture entry: ' + required);
+}
 const scene = new Map(
 	files.filter((file) => file.startsWith('src/lib/render/')).map((file) => [file, [file]])
 );
-for (const roots of [
-	scene,
-	new Map(
-		['src/lib/editor/session/projectFile.ts', 'src/lib/classes/index.ts'].map((file) => [
-			file,
-			[file]
-		])
-	)
-]) {
+for (const roots of [scene, new Map([codec, ...models].map((file) => [file, [file]]))]) {
 	for (const [file, chain] of roots) {
-		for (const child of runtime.get(file)) {
+		for (const child of runtime.get(file) ?? []) {
 			if (roots.has(child)) continue;
 			const route = [...chain, child];
 			roots.set(child, route);
 			if (
 				child === 'src/lib/classes/index.ts' ||
 				child.startsWith('src/lib/components/') ||
-				child === 'src/lib/runes/globalState.svelte.ts'
+				child.startsWith('src/lib/runes/') ||
+				child.startsWith('src/routes/')
 			)
 				failures.push(route.join(' -> '));
 		}
 	}
 }
+if (!scene.size || !models.length) failures.push('Missing render or model sources');
 console.log({
 	files: files.length,
 	renderModules: scene.size,

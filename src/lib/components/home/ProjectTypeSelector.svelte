@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy, onMount } from 'svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import type { ProjectDetail } from '$lib/classes';
+	import type { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 	import { ProjectService } from '$lib/services/project/ProjectService';
 	import { PROJECT_TYPE_OPTIONS, type ProjectType } from '$lib/classes/project/projectType';
 	import { globalState } from '$lib/runes/globalState.svelte';

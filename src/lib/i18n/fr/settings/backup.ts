@@ -2,8 +2,6 @@ export default {
 	backup: 'Sauvegarde',
 	errorImportingStyles: 'Erreur lors de l’importation des styles',
 	stylesFileInvalid: 'Votre fichier de styles est invalide ou corrompu.',
-	migrationUpdateMessage:
-		'Cette mise à jour introduit une nouvelle structure de dossiers de projets. Vos projets seront organisés automatiquement en sous-catégories.',
 	projectsOrganized: 'Les projets ont été organisés en sous-catégories.',
 	organizingProjects: 'Organisation des projets...',
 	organizeProjectFolders: 'Organiser les dossiers de projets',

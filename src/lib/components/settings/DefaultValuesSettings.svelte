@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Settings from '$lib/classes/settings/Settings.svelte';
-	import { Utilities } from '$lib/classes';
+	import { Utilities } from '$lib/core/Utilities';
 	import { DEFAULT_EXPORT_FILE_NAME_FORMAT } from '$lib/constants/export';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { transitionLabels } from '$lib/i18n/touchTimeline';

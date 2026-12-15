@@ -1,5 +1,8 @@
 <script lang="ts">
-	import { AssetType, TrackType, Duration, type Track, type AssetClip } from '$lib/classes';
+	import { AssetType, TrackType } from '$lib/classes/enums';
+	import { Duration } from '$lib/classes/timeline/Duration';
+	import { type Track } from '$lib/classes/timeline/tracks';
+	import { type AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import {
 		clipParameters,
 		clipValue,

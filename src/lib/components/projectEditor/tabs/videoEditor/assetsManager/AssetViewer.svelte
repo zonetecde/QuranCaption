@@ -10,7 +10,8 @@
 	import { openPath } from '@tauri-apps/plugin-opener';
 	import { playableLocalVideo } from '$lib/platform/android/PlayableLocalVideo';
 	import { materializeSelectedFile } from '$lib/platform/files';
-	import { AssetType, SourceType, type Asset } from '$lib/classes';
+	import { AssetType, SourceType } from '$lib/classes/enums';
+	import { type Asset } from '$lib/classes/media/Asset.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 	import { onMount } from 'svelte';

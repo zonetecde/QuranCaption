@@ -24,13 +24,13 @@ vi.mock('$lib/services/batch/BatchSegmentationReview', () => ({
 
 import {
 	Batch,
-	ProjectEditorTabs,
 	createDefaultBatchSegmentationState,
 	createDefaultBatchExportState,
 	createDefaultBatchStyleState,
-	type BatchProjectItem,
-	type Project
-} from '$lib/classes';
+	type BatchProjectItem
+} from '$lib/classes/project/Batch';
+import { ProjectEditorTabs } from '$lib/classes/enums';
+import { type Project } from '$lib/classes/project/Project';
 import BatchReviewNavigation from '$lib/components/batch/BatchReviewNavigation.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';

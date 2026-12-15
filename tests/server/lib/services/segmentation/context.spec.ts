@@ -6,10 +6,12 @@ import {
 	createEmptySegmentationContext,
 	filterWordsForVerse,
 	getSegmentWords,
-	splitWordsAtReferenceReset,
+	splitWordsAtReferenceReset
+} from '$lib/services/segmentation/context';
+import {
 	type SegmentationSegment,
 	type SegmentationWordTimestamp
-} from '$lib/services/segmentation/AutoSegmentation';
+} from '$lib/services/segmentation/types';
 
 // ---------------------------------------------------------------------------
 // createEmptySegmentationContext

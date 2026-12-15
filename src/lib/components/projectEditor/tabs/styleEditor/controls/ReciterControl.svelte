@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { ProjectDetail } from '$lib/classes';
+	import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 	import SpeakersManager from '$lib/classes/project/Speaker';
 	import RecitersManager from '$lib/classes/quran/Reciter';
 	import EditableText from '$lib/components/shared/EditableText.svelte';

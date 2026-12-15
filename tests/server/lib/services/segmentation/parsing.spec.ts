@@ -8,9 +8,9 @@ import {
 	normalizeMfaSegments,
 	normalizeSegmentWords,
 	normalizeWordTimestamps,
-	parseSegmentationResponseFromThrownError,
-	type SegmentationSegment
-} from '$lib/services/segmentation/AutoSegmentation';
+	parseSegmentationResponseFromThrownError
+} from '$lib/services/segmentation/parsing';
+import { type SegmentationSegment } from '$lib/services/segmentation/types';
 
 // ---------------------------------------------------------------------------
 // asNonEmptyString

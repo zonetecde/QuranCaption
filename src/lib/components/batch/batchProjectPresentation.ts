@@ -4,7 +4,7 @@ import type {
 	BatchProjectItem,
 	BatchSegmentationStatus,
 	BatchTranslationStatus
-} from '$lib/classes';
+} from '$lib/classes/project/Batch';
 import LL from '$lib/i18n/i18n-svelte';
 import type { BatchMediaActivity } from '$lib/services/batch/BatchMediaService';
 import type {

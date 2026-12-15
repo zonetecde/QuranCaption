@@ -1,5 +1,7 @@
 import { capabilities } from '$lib/platform/capabilities';
-import { Batch, ProjectDetail, Utilities, type BatchSource } from '$lib/classes';
+import { Batch, type BatchSource } from '$lib/classes/project/Batch';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { Utilities } from '$lib/core/Utilities';
 import { parseImportedSegmentationJson } from '$lib/services/segmentation/parsing';
 import { exists, readTextFile } from '@tauri-apps/plugin-fs';
 

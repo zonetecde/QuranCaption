@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
-	import { Asset, AssetClip, AssetType, TrackType } from '$lib/classes';
+	import { Asset } from '$lib/classes/media/Asset.svelte';
+	import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { AssetType, TrackType } from '$lib/classes/enums';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { getProjectSession, projectChanged } from '$lib/editor/session/projectSession';

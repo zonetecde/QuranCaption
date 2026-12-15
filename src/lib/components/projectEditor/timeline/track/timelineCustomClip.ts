@@ -1,8 +1,11 @@
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { timeToPixels, pixelsToTime } from '$lib/editor/timeline/timelineGeometry';
-import type { CustomClip, CustomImageClip } from '$lib/classes/timeline/clips/Clip.svelte';
-import { CustomTextClip } from '$lib/classes';
+import {
+	type CustomClip,
+	type CustomImageClip,
+	CustomTextClip
+} from '$lib/classes/timeline/clips/Clip.svelte';
 import type { Category, StyleName } from '$lib/classes/styles';
 import { globalState } from '$lib/runes/globalState.svelte';
 import {
@@ -315,7 +318,7 @@ function createCustomTimelineClips(clip: CustomClip): TimelineCustomClipLike[] {
  * @returns {TimelineCustomClipLike[]} Calques de cette piste.
  */
 export function getTimelineCustomClips(
-	track: import('$lib/classes').Track = globalState.getCustomClipTrack
+	track: import('$lib/classes/timeline/tracks').Track = globalState.getCustomClipTrack
 ): TimelineCustomClipLike[] {
 	// Base: les clips custom reels existants (text/image).
 	const clips: TimelineCustomClipLike[] = ((track?.clips || []) as CustomClip[]).flatMap(

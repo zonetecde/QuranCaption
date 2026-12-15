@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { clearSelection } from '$lib/editor/selection/selection';
-	import { ProjectEditorTabs, TrackType } from '$lib/classes';
+	import { ProjectEditorTabs, TrackType } from '$lib/classes/enums';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import LL from '$lib/i18n/i18n-svelte';

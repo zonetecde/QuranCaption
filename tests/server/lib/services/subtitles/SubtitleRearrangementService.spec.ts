@@ -2,17 +2,14 @@ import { getSpeechTrack } from '$lib/editor/subtitles/speech';
 import { citationPart, quranPart, textPart } from '$lib/core/speechParts';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
-import {
-	Asset,
-	AssetClip,
-	AssetType,
-	Duration,
-	Project,
-	ProjectContent,
-	ProjectDetail,
-	Timeline,
-	TrackType
-} from '$lib/classes';
+import { Asset } from '$lib/classes/media/Asset.svelte';
+import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { AssetType, TrackType } from '$lib/classes/enums';
+import { Duration } from '$lib/classes/timeline/Duration';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import { AssetTrack } from '$lib/classes/timeline/tracks';
 import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';

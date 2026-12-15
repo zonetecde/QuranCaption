@@ -12,7 +12,8 @@ vi.mock('svelte-5-french-toast', () => ({ default: { success: mocks.success } })
 
 import RecitationIntroModal from '$lib/components/projectEditor/tabs/subtitlesEditor/modal/RecitationIntroModal.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
-import { Project, ProjectDetail } from '$lib/classes';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import { locales } from '$lib/i18n/i18n-util';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';

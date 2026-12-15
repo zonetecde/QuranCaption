@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Batch } from '$lib/classes';
+import { Batch } from '$lib/classes/project/Batch';
 import { openBatchWorkspace } from '$lib/services/batch/BatchWorkspaceOpeningService';
 
 describe('openBatchWorkspace', () => {

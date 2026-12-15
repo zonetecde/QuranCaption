@@ -12,17 +12,20 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { rename, writeTextFile } from '@tauri-apps/plugin-fs';
 import { invoke } from '@tauri-apps/api/core';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
-import { Project, ProjectDetail, ProjectEditorTabs, SubtitleClip, TrackType } from '$lib/classes';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { ProjectEditorTabs, TrackType } from '$lib/classes/enums';
+import {
+	SubtitleClip,
+	AssetClip,
+	CustomTextClip,
+	PredefinedSubtitleClip
+} from '$lib/classes/timeline/clips/Clip.svelte';
 import { Quran, Verse, Word } from '$lib/classes/quran/Quran';
 import {
 	PredefinedSubtitleTranslation,
 	VerseTranslation
 } from '$lib/classes/translations/Translation.svelte';
-import {
-	AssetClip,
-	CustomTextClip,
-	PredefinedSubtitleClip
-} from '$lib/classes/timeline/clips/Clip.svelte';
 import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
 import { getProjectSession } from '$lib/editor/session/projectSession';
 import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';

@@ -4,15 +4,13 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
-import {
-	Asset,
-	AssetClip,
-	Project,
-	ProjectContent,
-	ProjectDetail,
-	Timeline,
-	TrackType
-} from '$lib/classes';
+import { Asset } from '$lib/classes/media/Asset.svelte';
+import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
+import { TrackType } from '$lib/classes/enums';
 import { AssetTrack } from '$lib/classes/timeline/tracks';
 import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';

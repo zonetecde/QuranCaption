@@ -9,14 +9,12 @@ import {
 	type AdvancedTrimVerseCandidate,
 	validateAdvancedTrimBatchResult
 } from '$lib/services/ai/AdvancedAITrimming';
-import {
-	Edition,
-	SubtitleClip,
-	Project,
-	ProjectContent,
-	ProjectDetail,
-	Timeline
-} from '$lib/classes';
+import { Edition } from '$lib/classes/translations/Edition';
+import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import { SubtitleTrack } from '$lib/classes/timeline/tracks';
 import { getProjectSession } from '$lib/editor/session/projectSession';
 import { globalState } from '$lib/runes/globalState.svelte';

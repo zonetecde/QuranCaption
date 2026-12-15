@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { CustomTextClip } from '$lib/classes';
-	import { CustomImageClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { CustomTextClip, CustomImageClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import type { Category, Style } from '$lib/classes/styles';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';

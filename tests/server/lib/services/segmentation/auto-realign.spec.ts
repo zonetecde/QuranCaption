@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { computeRealignWindow } from '$lib/services/segmentation/AutoSegmentation';
-import type { SubtitleClip } from '$lib/classes';
+import { computeRealignWindow } from '$lib/services/segmentation/review';
+import type { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 
 /**
  * Construit un clip minimal pour tester le calcul de fenêtre (seuls les champs lus comptent).

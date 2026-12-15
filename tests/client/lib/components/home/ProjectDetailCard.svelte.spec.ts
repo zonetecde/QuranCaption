@@ -1,7 +1,7 @@
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, test } from 'vitest';
 
-import { ProjectDetail } from '$lib/classes';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import ProjectDetailCard from '$lib/components/home/ProjectDetailCard.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';

@@ -4,16 +4,13 @@ import { page } from '@vitest/browser/context';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import '../../../../../src/app.css';
 import 'material-icons/iconfont/material-icons.css';
-import {
-	Asset,
-	AssetClip,
-	AssetType,
-	Project,
-	ProjectContent,
-	ProjectDetail,
-	Timeline,
-	TrackType
-} from '$lib/classes';
+import { Asset } from '$lib/classes/media/Asset.svelte';
+import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { AssetType, TrackType } from '$lib/classes/enums';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import { AssetTrack } from '$lib/classes/timeline/tracks';
 import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';

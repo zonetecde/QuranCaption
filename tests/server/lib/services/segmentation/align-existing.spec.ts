@@ -1,16 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import {
-	Category,
-	PredefinedSubtitleClip,
-	Project,
-	ProjectContent,
-	ProjectDetail,
-	Style,
-	StylesData,
-	SubtitleClip,
-	Timeline,
-	VideoStyle
-} from '$lib/classes';
+import { Category, Style, StylesData, VideoStyle } from '$lib/classes/styles';
+import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import { SubtitleTrack } from '$lib/classes/timeline/tracks';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import { globalState } from '$lib/runes/globalState.svelte';

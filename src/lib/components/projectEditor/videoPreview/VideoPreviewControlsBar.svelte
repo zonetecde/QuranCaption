@@ -5,7 +5,8 @@
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import { matchesKey } from '$lib/services/shortcuts/shortcutKeys';
 	import { display } from '$lib/runes/display.svelte';
-	import { Duration, ProjectEditorTabs } from '$lib/classes';
+	import { Duration } from '$lib/classes/timeline/Duration';
+	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';

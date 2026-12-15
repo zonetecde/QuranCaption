@@ -10,7 +10,7 @@
 	} from '$lib/core/time';
 	import NativeTextEffects from './NativeTextEffects.svelte';
 	import { getOverlayLayerZIndex } from '$lib/services/styles/OverlayLayerService';
-	import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes';
+	import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import {
 		EMPTY_INLINE_STYLE_FLAGS,
 		getInlineStyleCss,
@@ -31,7 +31,7 @@
 		type OverlayTextSegment
 	} from '$lib/render/visualMergeOverlayUtils';
 	import { getBackgroundHorizontalPaddingCss } from './helpers/overlayCss';
-	import type { SegmentationWordTimestamp } from '$lib/services/segmentation/AutoSegmentation';
+	import type { SegmentationWordTimestamp } from '$lib/services/segmentation/types';
 	import {
 		type WordByWordHighlightState,
 		getWordByWordLineBackgroundClass,

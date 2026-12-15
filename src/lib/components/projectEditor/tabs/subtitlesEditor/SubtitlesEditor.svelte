@@ -22,7 +22,7 @@
 		PROJECT_EDITOR_TIMELINE_HEIGHT
 	} from '$lib/constants/projectEditor';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { runAutoSegmentationFromImportedJson } from '$lib/services/segmentation/AutoSegmentation';
+	import { runAutoSegmentationFromImportedJson } from '$lib/services/segmentation/run-imported';
 	import AutoSegmentationModal from './modal/AutoSegmentationModal.svelte';
 	import { fade } from 'svelte/transition';
 

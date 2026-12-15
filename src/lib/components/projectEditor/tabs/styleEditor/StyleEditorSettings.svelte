@@ -4,8 +4,11 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { tick, untrack } from 'svelte';
 	import PresetLibrary from './presets/components/PresetLibrary.svelte';
-	import { CustomTextClip, PredefinedSubtitleClip } from '$lib/classes';
-	import { ClipWithTranslation } from '$lib/classes/timeline/clips/Clip.svelte';
+	import {
+		CustomTextClip,
+		PredefinedSubtitleClip,
+		ClipWithTranslation
+	} from '$lib/classes/timeline/clips/Clip.svelte';
 	import type { Category, Style, StyleName } from '$lib/classes/styles';
 	import {
 		SpeechTranslation,

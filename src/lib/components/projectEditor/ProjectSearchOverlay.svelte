@@ -5,7 +5,7 @@
 	import { tick } from 'svelte';
 
 	const LL_ = get(LL);
-	import { ProjectEditorTabs } from '$lib/classes';
+	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import type { TimedSubtitle } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
 
 	import { globalState } from '$lib/runes/globalState.svelte';

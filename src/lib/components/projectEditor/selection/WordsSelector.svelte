@@ -9,14 +9,14 @@
 		removeSubtitles
 	} from '$lib/services/subtitles/SubtitleActions';
 	import { touchWordSelection } from '$lib/components/projectEditor/selection/touchWordSelection';
-	import { SubtitleClip } from '$lib/classes';
 	import {
+		SubtitleClip,
 		PredefinedSubtitleClip,
 		type PredefinedSubtitleType
 	} from '$lib/classes/timeline/clips/Clip.svelte';
 	import { Quran } from '$lib/classes/quran/Quran';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { automaticSplitSubtitleAtWord } from '$lib/services/segmentation/AutoSegmentation';
+	import { automaticSplitSubtitleAtWord } from '$lib/services/segmentation/split';
 	import {
 		ensureManualWordByWordEditStateIsValid,
 		exitManualWordByWordEdit,

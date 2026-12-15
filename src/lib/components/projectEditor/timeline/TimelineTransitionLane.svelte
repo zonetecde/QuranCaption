@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import type { ProjectedTransition } from '$lib/editor/timeline/timelineEdits';
-	import type { Track } from '$lib/classes';
+	import type { Track } from '$lib/classes/timeline/tracks';
 	import { transitionRange, type TrackTransition } from '$lib/core/transitions';
 	import {
 		planTransition,

@@ -1,7 +1,9 @@
 <script lang="ts">
 	import AiBatchSummary from '$lib/components/ai/AiBatchSummary.svelte';
 	import { onDestroy, onMount, tick, untrack } from 'svelte';
-	import { AssetClip, AssetType, Duration, TrackType } from '$lib/classes';
+	import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { AssetType, TrackType } from '$lib/classes/enums';
+	import { Duration } from '$lib/classes/timeline/Duration';
 	import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 	import { SettingsTab } from '$lib/classes/settings/Settings.svelte';
 	import LL, { locale } from '$lib/i18n/i18n-svelte';

@@ -7,7 +7,7 @@
 	const drag = createTimelineDrag();
 	const tools = timelineTools();
 	import { timeToPixels, pixelsToTime } from '$lib/editor/timeline/timelineGeometry';
-	import type { Track } from '$lib/classes';
+	import type { Track } from '$lib/classes/timeline/tracks';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
 	import Item from '$lib/components/shared/MenuItem.svelte';

@@ -4,7 +4,7 @@ import Confirm from './Confirm.svelte';
 import Input from './Input.svelte';
 import Error from './Error.svelte';
 import DeleteConfirmation from './DeleteConfirmation.svelte';
-import type { Edition } from '$lib/classes';
+import type { Edition } from '$lib/classes/translations/Edition';
 import { type UpdateInfo } from '$lib/services/app/VersionService.svelte';
 import LL from '$lib/i18n/i18n-svelte';
 import type Exportation from '$lib/classes/export/Exportation.svelte';

@@ -16,11 +16,9 @@
 	import DownloadButton from './DownloadButton.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import type { Project } from '$lib/classes/project/Project';
-	import {
-		applyPreloadSegmentsToProject,
-		normalizeSegmentationRiwayah,
-		type SegmentationRiwayah
-	} from '$lib/services/segmentation/AutoSegmentation';
+	import { applyPreloadSegmentsToProject } from '$lib/services/segmentation/run-preload';
+	import { normalizeSegmentationRiwayah } from '$lib/services/segmentation/riwayah';
+	import { type SegmentationRiwayah } from '$lib/services/segmentation/types';
 	import { bytesToMb, downloadFileWithProgress } from '$lib/services/media/DownloadWithProgress';
 	import {
 		getAudioDownload,

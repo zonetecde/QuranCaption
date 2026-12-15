@@ -2,7 +2,8 @@
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { onDestroy, untrack } from 'svelte';
-	import { AssetClip, TrackType } from '$lib/classes';
+	import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { TrackType } from '$lib/classes/enums';
 	import Settings, { SettingsTab } from '$lib/classes/settings/Settings.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';

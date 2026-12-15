@@ -1,6 +1,6 @@
 import { wordTimeMs, timelineMsToSeconds } from '$lib/core/time';
 import type { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
-import type { SegmentationWordTimestamp } from '$lib/services/segmentation/AutoSegmentation';
+import type { SegmentationWordTimestamp } from '$lib/services/segmentation/types';
 import { getTimedOverlayRanges, type TimedOverlayRange } from '../styles/TimedOverlayRanges';
 
 /**

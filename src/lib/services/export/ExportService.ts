@@ -1,6 +1,8 @@
 import { durationMs, toSeconds } from '$lib/core/time';
 import { isAndroid } from '$lib/platform/capabilities';
-import { SubtitleClip, VerseRange, type Project } from '$lib/classes';
+import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { VerseRange } from '$lib/classes/quran/VerseRange.svelte';
+import { type Project } from '$lib/classes/project/Project';
 import { exists, writeTextFile } from '@tauri-apps/plugin-fs';
 import { appDataDir, join } from '@tauri-apps/api/path';
 import { invoke } from '@tauri-apps/api/core';

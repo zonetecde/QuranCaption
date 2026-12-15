@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { confirmTranslationEdit } from '../../confirmTranslationEdit';
 	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
-	import type { Edition } from '$lib/classes';
+	import type { Edition } from '$lib/classes/translations/Edition';
 	import Section from '$lib/components/projectEditor/Section.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';

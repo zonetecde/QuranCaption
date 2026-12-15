@@ -37,15 +37,15 @@
 	import SubtitleClipComponent from './track/SubtitleClip.svelte';
 	import { projectedTransitions, type TimelinePlacement } from '$lib/editor/timeline/timelineEdits';
 	import type { TimedSubtitle } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
+	import { Duration } from '$lib/classes/timeline/Duration';
+	import { TrackType, ProjectEditorTabs } from '$lib/classes/enums';
 	import {
-		Duration,
-		TrackType,
-		ProjectEditorTabs,
 		AssetClip,
 		PredefinedSubtitleClip,
-		type Track
-	} from '$lib/classes';
-	import { CustomClip, markClipAsVerified } from '$lib/classes/timeline/clips/Clip.svelte';
+		CustomClip,
+		markClipAsVerified
+	} from '$lib/classes/timeline/clips/Clip.svelte';
+	import { type Track } from '$lib/classes/timeline/tracks';
 	import { registerTimelineShortcuts } from './timelineShortcuts';
 	import { moveCursorByFrame } from './timelineActions';
 	import { getTimelineCustomClips } from './track/timelineCustomClip';

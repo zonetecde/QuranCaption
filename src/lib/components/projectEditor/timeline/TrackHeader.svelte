@@ -6,7 +6,7 @@
 	import Item from '$lib/components/shared/MenuItem.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { touchTimeline as labels } from '$lib/i18n/touchTimeline';
-	import { TrackType } from '$lib/classes';
+	import { TrackType } from '$lib/classes/enums';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { getProjectSession, projectChanged } from '$lib/editor/session/projectSession';
 	import { deleteTimelineTrack } from '$lib/editor/timeline/timelineEdits';

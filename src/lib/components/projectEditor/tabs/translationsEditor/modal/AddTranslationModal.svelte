@@ -8,7 +8,7 @@
 	} from '$lib/services/translations/translationCatalog.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { withSelectedFile } from '$lib/platform/files';
-	import { Edition } from '$lib/classes';
+	import { Edition } from '$lib/classes/translations/Edition';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import { projectTask } from '$lib/services/providers/projectTask';

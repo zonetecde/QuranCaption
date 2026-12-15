@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 	import { materializeSelectedFile } from '$lib/platform/files';
+	import { AssetType } from '$lib/classes/enums';
 	import {
-		AssetType,
 		isBatchProjectSegmentationVerified,
-		SubtitleClip,
 		type Batch,
 		type BatchMediaMode,
 		type BatchProjectItem
-	} from '$lib/classes';
+	} from '$lib/classes/project/Batch';
+	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import {

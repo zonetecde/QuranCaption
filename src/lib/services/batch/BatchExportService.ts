@@ -1,11 +1,7 @@
-import {
-	AssetClip,
-	SubtitleClip,
-	TrackType,
-	type Batch,
-	type BatchProjectItem,
-	type Project
-} from '$lib/classes';
+import { AssetClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { TrackType } from '$lib/classes/enums';
+import { type Batch, type BatchProjectItem } from '$lib/classes/project/Batch';
+import { type Project } from '$lib/classes/project/Project';
 import { ExportState } from '$lib/classes/export/Exportation.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { join } from '@tauri-apps/api/path';

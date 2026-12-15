@@ -3,8 +3,12 @@
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import { SUBTITLE_PLAYBACK_SPEEDS } from '$lib/constants/projectEditor';
 	import { applySubtitlePreset } from '$lib/services/subtitles/SubtitleActions';
-	import { AssetClip, PredefinedSubtitleClip, SubtitleClip } from '$lib/classes';
-	import { canonicalizePredefinedSubtitleType } from '$lib/classes/timeline/clips/Clip.svelte';
+	import {
+		AssetClip,
+		PredefinedSubtitleClip,
+		SubtitleClip,
+		canonicalizePredefinedSubtitleType
+	} from '$lib/classes/timeline/clips/Clip.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import {

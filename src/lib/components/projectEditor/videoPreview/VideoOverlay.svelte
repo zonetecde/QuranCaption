@@ -24,13 +24,12 @@
 
 	import {
 		CustomTextClip,
-		TrackType,
 		PredefinedSubtitleClip,
-		ProjectEditorTabs,
-		SubtitleClip
-	} from '$lib/classes';
+		SubtitleClip,
+		CustomImageClip
+	} from '$lib/classes/timeline/clips/Clip.svelte';
+	import { TrackType, ProjectEditorTabs } from '$lib/classes/enums';
 	import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
-	import { CustomImageClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { Translation, VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 	import type { StyleName } from '$lib/classes/styles';
 	import { globalState } from '$lib/runes/globalState.svelte';

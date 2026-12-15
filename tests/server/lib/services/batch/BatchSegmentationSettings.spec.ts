@@ -1,7 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import Settings, { type AutoSegmentationSettings } from '$lib/classes/settings/Settings.svelte';
-import { globalState } from '$lib/runes/globalState.svelte';
-import MigrationService from '$lib/services/project/MigrationService';
+import { describe, expect, it } from 'vitest';
+import type { AutoSegmentationSettings } from '$lib/classes/settings/Settings.svelte';
 import {
 	buildBatchSegmentationRunConfiguration,
 	validateBatchSegmentationRuntime
@@ -46,41 +44,6 @@ describe('Batch segmentation settings', () => {
 		expect(JSON.stringify(configuration.snapshot)).not.toContain('Token');
 		expect(configuration.options.hfToken).toBe('hf_secret');
 	});
-
-	it.each(['surah_splitter', 'quran_word_timing_old'])(
-		'migrates removed engine %s to the current offline aligner',
-		(localAsrMode) => {
-			const previousSettings = globalState.settings;
-			const save = vi.spyOn(Settings, 'save').mockResolvedValue(undefined);
-			try {
-				globalState.settings = new Settings();
-				Object.assign(globalState.settings.autoSegmentationSettings, {
-					mode: 'local',
-					localAsrMode,
-					multiAlignerModel: 'SurahSplitter-Base-Quran',
-					surahSplitterSurah: 2
-				});
-				MigrationService.FromQC348ToQC349();
-				expect(globalState.settings.autoSegmentationSettings).toMatchObject({
-					mode: 'local',
-					localAsrMode: 'quran_word_timing',
-					multiAlignerModel: 'Base',
-					includeWbwTimestamps: true
-				});
-				expect(globalState.settings.autoSegmentationSettings).not.toHaveProperty(
-					'surahSplitterSurah'
-				);
-				MigrationService.FromQC348ToQC349();
-				expect(globalState.settings.autoSegmentationSettings.localAsrMode).toBe(
-					'quran_word_timing'
-				);
-				expect(save).toHaveBeenCalledOnce();
-			} finally {
-				globalState.settings = previousSettings;
-				save.mockRestore();
-			}
-		}
-	);
 
 	it('rejects HF JSON and unavailable local engines', async () => {
 		const settings = createSettings();

@@ -9,12 +9,12 @@ import {
 	createDefaultBatchExportState,
 	createDefaultBatchSegmentationState,
 	createDefaultBatchStyleState,
-	ProjectDetail,
-	SubtitleClip,
-	TrackType,
-	type BatchProjectItem,
-	type Project
-} from '$lib/classes';
+	type BatchProjectItem
+} from '$lib/classes/project/Batch';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { SubtitleClip, AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { TrackType } from '$lib/classes/enums';
+import { type Project } from '$lib/classes/project/Project';
 import {
 	BATCH_EXPORT_CONCURRENCY,
 	BatchExportService,
@@ -25,7 +25,6 @@ import {
 import * as subtitles from '$lib/services/export/subtitleContent';
 import * as chapters from '$lib/services/export/youtubeChapters';
 import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
-import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { AssetTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
 import { Quran } from '$lib/classes/quran/Quran';
 import ExportService from '$lib/services/export/ExportService';

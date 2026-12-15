@@ -9,7 +9,7 @@
 	import Navigator from './Navigator.svelte';
 	import ProjectSearchOverlay from './ProjectSearchOverlay.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { ProjectEditorTabs } from '$lib/classes';
+	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import { goToAdjacentSubtitleFromCursor } from '$lib/services/subtitles/SubtitleNavigation';
 	import VideoEditor from './tabs/videoEditor/VideoEditor.svelte';
 	import SpeechSubtitlesEditor from './tabs/speechSubtitles/SubtitlesEditor.svelte';

@@ -10,7 +10,7 @@
 	import DiviseurRedimensionnable from '../../ResizableDivider.svelte';
 	import StyleEditorSettings from './StyleEditorSettings.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { ProjectEditorTabs } from '$lib/classes';
+	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import {
 		DEFAULT_STYLE_PANEL_WIDTH,
 		PROJECT_EDITOR_STYLE_SECTION_HEIGHTS,

@@ -1,11 +1,14 @@
 import { withMediaRemoval } from '$lib/platform/mediaRemoval';
-import type { ProjectKind } from '$lib/classes/project/Project';
+import { type ProjectKind, Project } from '$lib/classes/project/Project';
 import { getProjectSession, projectOf } from '$lib/editor/session/projectSession';
 import { readProjectFile } from '$lib/core/document';
 import { decodeProject, encodeProject, editorCodec } from '$lib/editor/session/projectFile';
 import { ProjectStore } from '$lib/core/ProjectStore';
 import { projectFiles } from '$lib/platform/atomicWrite';
-import { Project, ProjectContent, ProjectDetail, Utilities, VideoStyle } from '$lib/classes';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { Utilities } from '$lib/core/Utilities';
+import { VideoStyle } from '$lib/classes/styles';
 import { CustomImageClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { readDir, remove, copyFile, exists, mkdir } from '@tauri-apps/plugin-fs';
 import { appDataDir, join } from '@tauri-apps/api/path';

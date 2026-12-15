@@ -1,21 +1,18 @@
 import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
+import { Asset } from '$lib/classes/media/Asset.svelte';
+import { Duration } from '$lib/classes/timeline/Duration';
 import {
-	Asset,
-	Duration,
 	PredefinedSubtitleClip,
-	Project,
-	ProjectContent,
-	ProjectDetail,
 	SubtitleClip,
-	TrackType,
-	Translation
-} from '$lib/classes';
-import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	AssetClip
+} from '$lib/classes/timeline/clips/Clip.svelte';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { TrackType } from '$lib/classes/enums';
+import { Translation, VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 import { Quran } from '$lib/classes/quran/Quran';
-import Settings from '$lib/classes/settings/Settings.svelte';
 import type { AssetTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
-import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
-import ModalManager from '$lib/components/modals/ModalManager';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { ProjectService } from '$lib/services/project/ProjectService';
 import type { ProjectType } from '$lib/classes/project/projectType';
@@ -25,17 +22,6 @@ import toast from 'svelte-5-french-toast';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 
-type MutableSettingsForMigration = {
-	persistentUiState: {
-		lastClosedDonationPromptModal?: string | Date;
-		donationPromptImpressions?: number;
-	};
-	aiTranslationSettings?: unknown;
-	exportSettings?: {
-		batchSizeMode?: 'auto' | 'fixed';
-		batchSize?: number;
-	};
-};
 type V2TrackClip = {
 	start: number;
 	end: number;
@@ -179,230 +165,6 @@ function inferProjectTypeFromTitle(title: string): ProjectType {
 }
 
 export default class MigrationService {
-	/**
-	 * Élargit le panneau vidéo pour les utilisateurs qui gardaient la largeur par défaut de 3.6.14.
-	 * @param {string} previousVersion Version enregistrée avant la mise à jour.
-	 * @returns {boolean} Vrai si la largeur a été migrée.
-	 */
-	static FromQC3614ToQC3615(previousVersion: string): boolean {
-		if (
-			previousVersion !== '3.6.14' ||
-			!globalState.settings ||
-			globalState.settings.persistentUiState.projectEditorLayout.videoEditorPanelWidth !== 300
-		) {
-			return false;
-		}
-
-		globalState.settings.persistentUiState.projectEditorLayout.videoEditorPanelWidth = 360;
-		return true;
-	}
-
-	/**
-	 * Nettoie l'ancien flag auto-segmentation includeWordByWord retiré.
-	 */
-	static FromQC332ToQC333() {
-		if (!globalState.settings) return;
-
-		const autoSegmentationSettings = globalState.settings.autoSegmentationSettings as {
-			includeWordByWord?: boolean;
-		};
-
-		if ('includeWordByWord' in autoSegmentationSettings) {
-			delete autoSegmentationSettings.includeWordByWord;
-			Settings.save();
-		}
-	}
-
-	/**
-	 * Migre les settings auto-segmentation vers le schéma cloud-v2 + moteurs locaux.
-	 */
-	static FromQC333ToQC334() {
-		if (!globalState.settings) return;
-
-		const autoSegmentationSettings = globalState.settings.autoSegmentationSettings as {
-			mode?: 'api' | 'local';
-			minSilenceMs?: number;
-			minSpeechMs?: number;
-			padMs?: number;
-			whisperModel?: 'tiny' | 'base' | 'medium' | 'large';
-			legacyWhisperModel?: 'tiny' | 'base' | 'medium' | 'large';
-			localAsrMode?: 'legacy_whisper' | 'multi_aligner' | 'open_multi_aligner';
-			multiAlignerModel?:
-				| 'Base'
-				| 'Large'
-				| 'Open-Tadabur-Small'
-				| 'Open-DeepDML-Small-Mix'
-				| 'Open-DeepDML-Medium-Mix'
-				| 'Open-IJyad-Large-V3'
-				| 'Open-Naazim-Large-V3-Turbo'
-				| 'Open-Legacy-Tiny'
-				| 'Open-Legacy-Base'
-				| 'Open-Legacy-Medium'
-				| 'Open-Legacy-Large';
-			cloudModel?: 'Base' | 'Large';
-			device?: 'GPU' | 'CPU';
-			riwayah?: 'hafs' | 'warsh' | 'qalun' | 'shuba';
-			hfToken?: string;
-			includeWbwTimestamps?: boolean;
-		};
-
-		let hasChanges = false;
-
-		if (!autoSegmentationSettings.mode) {
-			autoSegmentationSettings.mode = 'api';
-			hasChanges = true;
-		}
-		if (!autoSegmentationSettings.localAsrMode) {
-			autoSegmentationSettings.localAsrMode = 'legacy_whisper';
-			hasChanges = true;
-		}
-		if (!autoSegmentationSettings.legacyWhisperModel) {
-			autoSegmentationSettings.legacyWhisperModel = autoSegmentationSettings.whisperModel || 'base';
-			hasChanges = true;
-		}
-		if (!autoSegmentationSettings.multiAlignerModel) {
-			autoSegmentationSettings.multiAlignerModel = 'Base';
-			hasChanges = true;
-		}
-		if (!autoSegmentationSettings.cloudModel) {
-			autoSegmentationSettings.cloudModel = 'Base';
-			hasChanges = true;
-		}
-		if (!autoSegmentationSettings.device) {
-			autoSegmentationSettings.device = 'GPU';
-			hasChanges = true;
-		}
-		if (!autoSegmentationSettings.riwayah) {
-			autoSegmentationSettings.riwayah = 'hafs';
-			hasChanges = true;
-		}
-		if (typeof autoSegmentationSettings.hfToken !== 'string') {
-			autoSegmentationSettings.hfToken = '';
-			hasChanges = true;
-		}
-		if (typeof autoSegmentationSettings.includeWbwTimestamps !== 'boolean') {
-			autoSegmentationSettings.includeWbwTimestamps = false;
-			hasChanges = true;
-		}
-		if (typeof autoSegmentationSettings.minSilenceMs !== 'number') {
-			autoSegmentationSettings.minSilenceMs = 200;
-			hasChanges = true;
-		}
-		if (typeof autoSegmentationSettings.minSpeechMs !== 'number') {
-			autoSegmentationSettings.minSpeechMs = 1000;
-			hasChanges = true;
-		}
-		if (typeof autoSegmentationSettings.padMs !== 'number') {
-			autoSegmentationSettings.padMs = 100;
-			hasChanges = true;
-		}
-		if ('whisperModel' in autoSegmentationSettings) {
-			delete autoSegmentationSettings.whisperModel;
-			hasChanges = true;
-		}
-
-		if (hasChanges) {
-			Settings.save();
-		}
-	}
-
-	/**
-	 * Ajoute les nouveaux paramètres pour la nouvelle pipeline
-	 * de trimmage de traduction assistée par IA
-	 */
-	static FromQC339ToQC340() {
-		if (!globalState.settings) return;
-
-		const settingsAny = globalState.settings as unknown as MutableSettingsForMigration;
-		if (settingsAny.aiTranslationSettings === undefined) {
-			settingsAny.aiTranslationSettings = { ...new Settings().aiTranslationSettings };
-			Settings.save();
-		}
-	}
-
-	/*
-	 * Si la version actuelle est 3.4.4 et "batch size" est undefined (pas encore fait cette migration),
-	 * initialise batch size et supprime l'ancien chunk size s'il est encore présent.
-	 */
-	static async FromQC343ToQC344() {
-		if (!globalState.settings) return;
-
-		const settingsAny = globalState.settings as unknown as MutableSettingsForMigration;
-		const defaultExportSettings = new Settings().exportSettings;
-		let hasChanges = false;
-
-		settingsAny.exportSettings = settingsAny.exportSettings || {};
-
-		// Si on a pas encore le paramètre batchSize
-		if (typeof settingsAny.exportSettings.batchSize !== 'number') {
-			settingsAny.exportSettings.batchSize = defaultExportSettings.batchSize;
-			hasChanges = true;
-		}
-
-		const exportSettingsRecord = settingsAny.exportSettings as Record<string, unknown>;
-		if ('chunkSize' in exportSettingsRecord) {
-			delete exportSettingsRecord.chunkSize;
-			hasChanges = true;
-		}
-
-		if (hasChanges) {
-			Settings.save();
-
-			// Deuxième migration : on a désormais une arborescence de projets
-			// Du coup on demande si on veut pas avoir un premier tri intelligent sur ces projets
-			const confirmed = await ModalManager.confirmModal(get(LL).settings.migrationUpdateMessage());
-			if (confirmed) {
-				this.organizeExistingProjectsIntoSubCategories();
-			}
-		}
-	}
-
-	/**
-	 * Migre les anciens moteurs locaux retirés vers Quran Word Timing.
-	 */
-	static FromQC348ToQC349(): void {
-		if (!globalState.settings) return;
-
-		const autoSegmentationSettings = globalState.settings.autoSegmentationSettings as {
-			localAsrMode?:
-				| 'legacy_whisper'
-				| 'multi_aligner'
-				| 'open_multi_aligner'
-				| 'muaalem_local'
-				| 'surah_splitter'
-				| 'quran_word_timing_old'
-				| 'quran_word_timing';
-			multiAlignerModel?: string;
-			includeWbwTimestamps?: boolean;
-			surahSplitterSurah?: number | null;
-		};
-
-		let hasChanges = false;
-		if ('surahSplitterSurah' in autoSegmentationSettings) {
-			delete autoSegmentationSettings.surahSplitterSurah;
-			hasChanges = true;
-		}
-
-		if (
-			[
-				'open_multi_aligner',
-				'legacy_whisper',
-				'muaalem_local',
-				'surah_splitter',
-				'quran_word_timing_old'
-			].includes(autoSegmentationSettings.localAsrMode ?? '')
-		) {
-			autoSegmentationSettings.localAsrMode = 'quran_word_timing';
-			autoSegmentationSettings.multiAlignerModel = 'Base';
-			autoSegmentationSettings.includeWbwTimestamps = true;
-			hasChanges = true;
-		}
-
-		if (hasChanges) {
-			Settings.save();
-		}
-	}
-
 	/**
 	 * Applies a first-pass classification to existing projects from their title only.
 	 * Priority order:

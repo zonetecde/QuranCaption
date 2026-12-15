@@ -1,14 +1,11 @@
 import { expect, it, vi } from 'vitest';
-import {
-	Asset,
-	AssetClip,
-	Project,
-	ProjectContent,
-	ProjectDetail,
-	SubtitleClip,
-	Timeline,
-	TrackType
-} from '$lib/classes';
+import { Asset } from '$lib/classes/media/Asset.svelte';
+import { AssetClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
+import { TrackType } from '$lib/classes/enums';
 import { Quran, Verse, Word } from '$lib/classes/quran/Quran';
 import { AssetTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
 import { Mp3QuranService } from '$lib/services/quran/Mp3QuranService';

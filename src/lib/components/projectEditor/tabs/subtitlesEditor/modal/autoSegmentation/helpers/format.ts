@@ -7,7 +7,7 @@ import type {
 	MultiAlignerModel,
 	SegmentationDevice,
 	SegmentationMode
-} from '$lib/services/segmentation/AutoSegmentation';
+} from '$lib/services/segmentation/types';
 import { LEGACY_MODEL_OPTIONS, MULTI_MODEL_OPTIONS } from '../constants';
 import type { AiVersion } from '../types';
 

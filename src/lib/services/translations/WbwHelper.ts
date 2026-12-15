@@ -1,10 +1,10 @@
 import { wordOffsetSeconds, toSeconds, durationBetween, timelineMs } from '$lib/core/time';
 import { SpeechClip, isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { formatTranscriptReferencesForExport } from '../speech/TranscriptReferenceService';
-import { SubtitleClip, type PredefinedSubtitleClip } from '$lib/classes';
+import { SubtitleClip, type PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { Quran } from '$lib/classes/quran/Quran';
 import { globalState } from '$lib/runes/globalState.svelte';
-import { type SegmentationWordTimestamp } from '$lib/services/segmentation/AutoSegmentation';
+import { type SegmentationWordTimestamp } from '$lib/services/segmentation/types';
 import toast from 'svelte-5-french-toast';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';

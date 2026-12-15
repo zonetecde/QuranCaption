@@ -7,7 +7,7 @@
 		clearLongSegmentsReview,
 		getLongSubtitleClips,
 		markLongSegmentsForReview
-	} from '$lib/services/segmentation/AutoSegmentation';
+	} from '$lib/services/segmentation/review';
 
 	let longSegmentsMatchingThreshold = $derived(
 		getLongSubtitleClips(

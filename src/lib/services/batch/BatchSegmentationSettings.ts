@@ -1,12 +1,12 @@
-import type { BatchSegmentationSettingsSnapshot } from '$lib/classes';
+import type { BatchSegmentationSettingsSnapshot } from '$lib/classes/project/Batch';
 import type { AutoSegmentationSettings } from '$lib/classes/settings/Settings.svelte';
+import { checkLocalSegmentationStatus } from '$lib/services/segmentation/audio';
 import {
-	checkLocalSegmentationStatus,
 	type AutoSegmentationOptions,
 	type LocalEngineStatus,
 	type LocalSegmentationStatus,
 	type SegmentationMode
-} from '../segmentation/AutoSegmentation';
+} from '$lib/services/segmentation/types';
 
 export interface BatchSegmentationRunConfiguration {
 	snapshot: Readonly<BatchSegmentationSettingsSnapshot>;

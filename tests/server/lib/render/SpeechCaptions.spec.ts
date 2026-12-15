@@ -6,7 +6,12 @@ import {
 } from '$lib/services/styles/StylePresetApplicationService';
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { Edition, Project, ProjectContent, ProjectDetail, Timeline, TrackType } from '$lib/classes';
+import { Edition } from '$lib/classes/translations/Edition';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
+import { TrackType } from '$lib/classes/enums';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import { AssetTrack, CustomTextTrack } from '$lib/classes/timeline/tracks';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';

@@ -3,7 +3,8 @@ import { nativeAi, type AiInput } from '../providers/ai';
 import { request, type Provider, type RequestOptions } from '../providers/request';
 
 import { Quran } from '$lib/classes/quran/Quran';
-import type { SubtitleClip, Project } from '$lib/classes';
+import type { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import type { Project } from '$lib/classes/project/Project';
 import { getProjectSubtitleClips } from '$lib/editor/translations/translationEdits';
 import { getSubtitleClipWordCount } from '../segmentation/review';
 import { subdivideSubtitleClips } from '../segmentation/split';

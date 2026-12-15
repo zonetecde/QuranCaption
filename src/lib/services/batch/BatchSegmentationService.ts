@@ -1,13 +1,15 @@
-import type { Batch, BatchProjectItem, BatchSegmentationReviewCounts } from '$lib/classes';
+import type {
+	Batch,
+	BatchProjectItem,
+	BatchSegmentationReviewCounts
+} from '$lib/classes/project/Batch';
 import type { Project } from '$lib/classes/project/Project';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { exists } from '@tauri-apps/plugin-fs';
 import { invoke } from '@tauri-apps/api/core';
 import { AutoSegmentationExecutionCoordinator } from '../segmentation/AutoSegmentationExecutionCoordinator';
-import {
-	getAutoSegmentationAudioClips,
-	type AutoSegmentationResult
-} from '../segmentation/AutoSegmentation';
+import { getAutoSegmentationAudioClips } from '$lib/services/segmentation/audio';
+import { type AutoSegmentationResult } from '$lib/services/segmentation/types';
 import { runAutoSegmentationForProject } from '../segmentation/run-segmentation';
 import { BatchService } from './BatchService';
 import { ProjectService } from '../project/ProjectService';

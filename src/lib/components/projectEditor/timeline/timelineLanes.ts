@@ -1,5 +1,6 @@
-import { TrackType, type Project, type Track } from '$lib/classes';
-import { CustomTextTrack } from '$lib/classes/timeline/tracks';
+import { TrackType } from '$lib/classes/enums';
+import { type Project } from '$lib/classes/project/Project';
+import { type Track, CustomTextTrack } from '$lib/classes/timeline/tracks';
 import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
 import { getProjectSession, projectChanged } from '$lib/editor/session/projectSession';
 import { projectTask } from '$lib/services/providers/projectTask';

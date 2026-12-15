@@ -2,8 +2,9 @@
 	import { shortcutLabel } from '$lib/i18n/shortcutKey';
 	import type Settings from '$lib/classes/settings/Settings.svelte';
 	import { addSubtitlePreset, applySubtitlePreset } from '$lib/services/subtitles/SubtitleActions';
-	import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes';
 	import {
+		PredefinedSubtitleClip,
+		SubtitleClip,
 		canonicalizePredefinedSubtitleType,
 		type PredefinedSubtitleType
 	} from '$lib/classes/timeline/clips/Clip.svelte';

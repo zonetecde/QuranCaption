@@ -1,4 +1,4 @@
-import type { BatchProjectItem } from '$lib/classes';
+import type { BatchProjectItem } from '$lib/classes/project/Batch';
 
 export type BatchWorkspaceOperation =
 	| 'media'

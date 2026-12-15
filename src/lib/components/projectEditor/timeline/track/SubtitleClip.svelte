@@ -17,29 +17,28 @@
 	import {
 		PredefinedSubtitleClip,
 		SubtitleClip,
-		ProjectEditorTabs,
-		type Track
-	} from '$lib/classes';
-	import {
 		canonicalizePredefinedSubtitleType,
 		getClipPrimaryReviewIssueCategory,
 		markClipAsVerified
 	} from '$lib/classes/timeline/clips/Clip.svelte';
+	import { ProjectEditorTabs } from '$lib/classes/enums';
+	import { type Track, SubtitleTrack } from '$lib/classes/timeline/tracks';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { globalState, type QuickTimelineEditorMode } from '$lib/runes/globalState.svelte';
 	import { quranAuthService } from '$lib/services/quran/QuranAuthService.svelte';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
 	import Item from '$lib/components/shared/MenuItem.svelte';
-	import { SubtitleTrack } from '$lib/classes/timeline/tracks';
 	import { flushSync, tick } from 'svelte';
 	import toast from 'svelte-5-french-toast';
 	import {
 		computeWbwTimestampsForClips,
-		isWbwTimestampClip,
+		isWbwTimestampClip
+	} from '$lib/services/segmentation/review';
+	import {
 		scheduleWbwRealign,
-		getAutoRealignStatus,
-		AUTO_REALIGN_DRAG_THRESHOLD_MS
-	} from '$lib/services/segmentation/AutoSegmentation';
+		getAutoRealignStatus
+	} from '$lib/services/segmentation/auto-realign.svelte';
+	import { AUTO_REALIGN_DRAG_THRESHOLD_MS } from '$lib/services/segmentation/types';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { getTimelineWbwWordLabel } from '$lib/services/translations/WbwHelper';
 	import {

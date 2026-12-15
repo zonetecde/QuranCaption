@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { ProjectService } from '$lib/services/project/ProjectService';
 	import { onDestroy, untrack } from 'svelte';
-	import type { Edition, Project, SubtitleClip } from '$lib/classes';
+	import type { Edition } from '$lib/classes/translations/Edition';
+	import type { Project } from '$lib/classes/project/Project';
+	import type { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import AiAccessTabs from '$lib/components/ai/AiAccessTabs.svelte';
 	import ManualAiWorkflow from '$lib/components/ai/ManualAiWorkflow.svelte';

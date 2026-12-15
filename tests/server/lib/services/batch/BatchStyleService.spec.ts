@@ -7,15 +7,14 @@ import {
 	createDefaultBatchExportState,
 	createDefaultBatchSegmentationState,
 	createDefaultBatchStyleState,
-	type BatchProjectItem,
-	Project,
-	ProjectDetail,
-	ProjectContent,
-	Timeline,
-	TrackType,
-	AssetType,
-	AssetClip
-} from '$lib/classes';
+	type BatchProjectItem
+} from '$lib/classes/project/Batch';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
+import { TrackType, AssetType } from '$lib/classes/enums';
+import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import type { SavedVideoStylePreset } from '$lib/classes/settings/Settings.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 import {

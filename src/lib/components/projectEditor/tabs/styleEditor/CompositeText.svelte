@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import type { Style } from '$lib/classes';
+	import type { Style } from '$lib/classes/styles';
 	import type { Snippet } from 'svelte';
 	import NativeTextEffects from '../../videoPreview/NativeTextEffects.svelte';
 

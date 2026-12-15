@@ -136,9 +136,9 @@ import {
 	createDefaultBatchExportState,
 	createDefaultBatchStyleState,
 	createDefaultBatchTranslationState,
-	SubtitleClip,
 	type BatchProjectItem
-} from '$lib/classes';
+} from '$lib/classes/project/Batch';
+import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import BatchWorkspace from '$lib/components/batch/BatchWorkspace.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';

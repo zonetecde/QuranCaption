@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { BatchDetail } from '$lib/classes';
+	import type { BatchDetail } from '$lib/classes/project/Batch';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { BatchService } from '$lib/services/batch/BatchService';

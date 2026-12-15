@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { getPredefinedType } from '$lib/services/segmentation/AutoSegmentation';
+import { getPredefinedType } from '$lib/services/segmentation/predefined';
 
 describe('getPredefinedType', () => {
 	it('returns Basmala when ref contains "basmala"', () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ProjectDetail } from '$lib/classes';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { PROJECT_TYPE_OPTIONS } from '$lib/classes/project/projectType';
 import {
 	ALL_PROJECTS_SELECTION,

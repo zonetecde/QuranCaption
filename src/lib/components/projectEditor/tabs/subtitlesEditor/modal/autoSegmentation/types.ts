@@ -6,7 +6,7 @@ import type {
 	SegmentationRiwayah,
 	SegmentationMode,
 	SubtitleApplicationMode
-} from '$lib/services/segmentation/AutoSegmentation';
+} from '$lib/services/segmentation/types';
 
 /** Defines the high-level AI family shown in the wizard. */
 export type AiVersion = 'legacy_v1' | 'multi_v2' | 'multi_v2_local' | 'quran_word_timing';

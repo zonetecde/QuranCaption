@@ -1,14 +1,11 @@
 import { getProjectSession } from '$lib/editor/session/projectSession';
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-	Edition,
-	PredefinedSubtitleClip,
-	ProjectTranslation,
-	SubtitleClip,
-	Timeline,
-	type Project
-} from '$lib/classes';
+import { Edition } from '$lib/classes/translations/Edition';
+import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { ProjectTranslation } from '$lib/classes/translations/ProjectTranslation.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
+import { type Project } from '$lib/classes/project/Project';
 import { SubtitleTrack } from '$lib/classes/timeline/tracks';
 import { Translation } from '$lib/classes/translations/Translation.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';

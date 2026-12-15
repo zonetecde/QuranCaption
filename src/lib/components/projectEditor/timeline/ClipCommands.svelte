@@ -21,7 +21,8 @@
 		editTimelineAsset,
 		splitSelection
 	} from './timelineAssetClipboard.svelte';
-	import { ProjectEditorTabs, TrackType, type Track } from '$lib/classes';
+	import { ProjectEditorTabs, TrackType } from '$lib/classes/enums';
+	import { type Track } from '$lib/classes/timeline/tracks';
 
 	let { track, id }: { track: Track; id: number } = $props();
 	const project = $derived(globalState.currentProject!);

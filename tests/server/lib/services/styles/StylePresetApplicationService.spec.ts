@@ -1,16 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 
-import {
-	Category,
-	CustomTextClip,
-	ProjectContent,
-	ProjectTranslation,
-	Style,
-	StylesData,
-	Timeline,
-	VideoStyle
-} from '$lib/classes';
+import { Category, Style, StylesData, VideoStyle } from '$lib/classes/styles';
+import { CustomTextClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectTranslation } from '$lib/classes/translations/ProjectTranslation.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import type { Edition } from '$lib/classes/translations/Edition';
 import { CustomTextTrack } from '$lib/classes/timeline/tracks';
 import {

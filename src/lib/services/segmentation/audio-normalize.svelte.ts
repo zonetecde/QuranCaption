@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { getProjectSession } from '$lib/editor/session/projectSession';
 import { Duration } from '$lib/classes/timeline/Duration';
-import type { Asset } from '$lib/classes';
+import type { Asset } from '$lib/classes/media/Asset.svelte';
 import type { Project } from '$lib/classes/project/Project';
 import { TrackType } from '$lib/classes/enums';
 import { WaveformService } from '$lib/services/media/WaveformService.svelte';

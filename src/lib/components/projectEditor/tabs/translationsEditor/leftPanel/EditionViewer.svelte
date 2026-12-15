@@ -2,7 +2,7 @@
 	import { confirmTranslationEdit } from '../../confirmTranslationEdit';
 	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 	import { display } from '$lib/runes/display.svelte';
-	import type { Edition } from '$lib/classes';
+	import type { Edition } from '$lib/classes/translations/Edition';
 	import Section from '$lib/components/projectEditor/Section.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { fetchTranslationsFromOtherProjects } from '$lib/services/translations/TranslationFetchService';

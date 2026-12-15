@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-	detectCoverageGapIndices,
-	parseImportedSegmentationJson
-} from '$lib/services/segmentation/AutoSegmentation';
+import { detectCoverageGapIndices } from '$lib/services/segmentation/verse-ref';
+import { parseImportedSegmentationJson } from '$lib/services/segmentation/parsing';
 
 type Segment = {
 	ref_from?: string;

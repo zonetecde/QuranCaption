@@ -4,14 +4,12 @@ import { get } from 'svelte/store';
 import StepExistingSubtitles from '$lib/components/projectEditor/tabs/subtitlesEditor/modal/autoSegmentation/steps/StepExistingSubtitles.svelte';
 import { useAutoSegmentationWizard } from '$lib/components/projectEditor/tabs/subtitlesEditor/modal/autoSegmentation/useAutoSegmentationWizard.svelte';
 import { setSharedWizard } from '$lib/components/projectEditor/tabs/subtitlesEditor/modal/autoSegmentation/sharedWizard';
-import {
-	Project,
-	ProjectContent,
-	ProjectDetail,
-	SubtitleClip,
-	Timeline,
-	TrackType
-} from '$lib/classes';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
+import { TrackType } from '$lib/classes/enums';
 import { AssetTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
 import { globalState } from '$lib/runes/globalState.svelte';
 import LL, { setLocale } from '$lib/i18n/i18n-svelte';

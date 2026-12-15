@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ProjectDetail, VerseRange } from '$lib/classes';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { VerseRange } from '$lib/classes/quran/VerseRange.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import { Quran } from '$lib/classes/quran/Quran';
 import { globalState } from '$lib/runes/globalState.svelte';

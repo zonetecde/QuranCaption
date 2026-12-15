@@ -3,13 +3,11 @@ import { translationTracks } from '$lib/core/tracks';
 import { getProjectSession } from '$lib/editor/session/projectSession';
 import { checkRequest } from '../providers/request';
 import { projectTask } from '../providers/projectTask';
-import {
-	type SubtitleClip,
-	type BatchTranslationReviewCounts,
-	type Edition,
-	type Project,
-	type ProjectDetail
-} from '$lib/classes';
+import { type SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { type BatchTranslationReviewCounts } from '$lib/classes/project/Batch';
+import { type Edition } from '$lib/classes/translations/Edition';
+import { type Project } from '$lib/classes/project/Project';
+import { type ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import {
 	sliceTranslationTrimUnits,
 	type TranslationStatus,

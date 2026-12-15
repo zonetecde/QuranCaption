@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
-import { Project, ProjectDetail } from '$lib/classes';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
 import { getProjectSession } from '$lib/editor/session/projectSession';

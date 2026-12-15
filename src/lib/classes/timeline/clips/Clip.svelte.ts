@@ -33,7 +33,7 @@ import RiwayahProvider, {
 	getRiwayahFontFamily,
 	isNonHafsRiwayah
 } from '$lib/services/quran/RiwayahProvider';
-import type { SubtitleAlignmentMetadata } from '$lib/services/segmentation/AutoSegmentation';
+import type { SubtitleAlignmentMetadata } from '$lib/services/segmentation/types';
 import type { ProjectTranslation } from '../../translations/ProjectTranslation.svelte';
 import {
 	getTimedOverlayRanges,

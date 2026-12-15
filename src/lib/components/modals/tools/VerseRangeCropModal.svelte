@@ -1,8 +1,13 @@
 <script lang="ts">
 	import { clearSelection } from '$lib/editor/selection/selection';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
-	import { AssetClip, AssetType, Clip, SubtitleClip, TrackType } from '$lib/classes';
-	import { CustomClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import {
+		AssetClip,
+		Clip,
+		SubtitleClip,
+		CustomClip
+	} from '$lib/classes/timeline/clips/Clip.svelte';
+	import { AssetType, TrackType } from '$lib/classes/enums';
 	import VerseRangeSlider from '$lib/components/projectEditor/tabs/export/VerseRangeSlider.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';

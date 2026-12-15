@@ -1,4 +1,4 @@
-import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes';
+import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 
 /**
  * Ajuste les collisions produites par la segmentation en conservant les intervalles non sous-titrés.

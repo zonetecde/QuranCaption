@@ -2,7 +2,8 @@ import { durationMs, toSeconds, wordTimeMs } from '$lib/core/time';
 import { canSplit } from '$lib/core/tracks';
 import { Quran } from '$lib/classes/quran/Quran';
 import { projectChanged, projectOf } from '$lib/editor/session/projectSession';
-import { SubtitleClip, type Project } from '$lib/classes';
+import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { type Project } from '$lib/classes/project/Project';
 import type { SubtitlePropertiesResolver } from '$lib/classes/timeline/tracks/subtitles/SubtitleContentFactory';
 import {
 	SubtitleSplitService,

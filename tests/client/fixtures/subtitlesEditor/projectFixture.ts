@@ -1,7 +1,8 @@
 import { vi, type MockInstance } from 'vitest';
 
 import { globalState } from '$lib/runes/globalState.svelte';
-import { ProjectEditorState, Timeline } from '$lib/classes';
+import { ProjectEditorState } from '$lib/classes/project/ProjectEditorState.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import {
 	PredefinedSubtitleClip,

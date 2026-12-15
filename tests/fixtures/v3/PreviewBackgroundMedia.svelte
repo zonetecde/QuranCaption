@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Asset } from '$lib/classes';
+	import type { Asset } from '$lib/classes/media/Asset.svelte';
 	import { convertFileSrc } from '@tauri-apps/api/core';
 
 	let {

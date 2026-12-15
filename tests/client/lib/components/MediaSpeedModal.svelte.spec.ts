@@ -68,11 +68,13 @@ const mocks = vi.hoisted(() => {
 	};
 });
 
-vi.mock('$lib/classes', () => ({
-	Asset: mocks.Asset,
+vi.mock('$lib/classes/media/Asset.svelte', () => ({ Asset: mocks.Asset }));
+vi.mock('$lib/classes/timeline/clips/Clip.svelte', () => ({
 	AssetClip: mocks.AssetClip,
 	SubtitleClip: mocks.SubtitleClip,
-	PredefinedSubtitleClip: mocks.SubtitleClip,
+	PredefinedSubtitleClip: mocks.SubtitleClip
+}));
+vi.mock('$lib/classes/enums', () => ({
 	AssetType: { Audio: 'Audio', Video: 'Video' },
 	TrackType: { Audio: 'Audio', Video: 'Video', Subtitle: 'Subtitle' }
 }));

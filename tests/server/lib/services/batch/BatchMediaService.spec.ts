@@ -6,19 +6,18 @@ vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn() }));
 vi.mock('@tauri-apps/api/path', () => ({ basename: vi.fn(), join: vi.fn() }));
 vi.mock('@tauri-apps/plugin-fs', () => ({ exists: vi.fn(), remove: vi.fn() }));
 
+import { Asset } from '$lib/classes/media/Asset.svelte';
+import { AssetType, TrackType } from '$lib/classes/enums';
 import {
-	Asset,
-	AssetType,
 	Batch,
 	createDefaultBatchSegmentationState,
 	createDefaultBatchExportState,
 	createDefaultBatchStyleState,
-	Duration,
-	Project,
-	ProjectDetail,
-	TrackType,
 	type BatchProjectItem
-} from '$lib/classes';
+} from '$lib/classes/project/Batch';
+import { Duration } from '$lib/classes/timeline/Duration';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { AssetTrack } from '$lib/classes/timeline/tracks';
 import { DEFAULT_IMAGE_CLIP_DURATION_MS } from '$lib/classes/timeline/tracks/AssetTrack.svelte';
 import ModalManager from '$lib/components/modals/ModalManager';

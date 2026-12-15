@@ -2,16 +2,13 @@ import { normalizeAudioForProject } from '$lib/services/segmentation/audio-norma
 import { getProjectSession } from '$lib/editor/session/projectSession';
 import { invoke } from '@tauri-apps/api/core';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import {
-	Asset,
-	AssetClip,
-	Clip,
-	Project,
-	ProjectContent,
-	ProjectDetail,
-	Timeline,
-	TrackType
-} from '$lib/classes';
+import { Asset } from '$lib/classes/media/Asset.svelte';
+import { AssetClip, Clip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
+import { TrackType } from '$lib/classes/enums';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import { AssetTrack } from '$lib/classes/timeline/tracks';
 import { setLocale } from '$lib/i18n/i18n-svelte';

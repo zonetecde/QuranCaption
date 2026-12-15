@@ -1,4 +1,5 @@
-import { AssetClip, AssetType } from '$lib/classes';
+import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { AssetType } from '$lib/classes/enums';
 import { globalState } from '$lib/runes/globalState.svelte';
 
 export type ExportVideoInput = {

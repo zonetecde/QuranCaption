@@ -1,6 +1,6 @@
 import type { ProjectKind } from './Project';
 import { SpeechTrack } from '../timeline/tracks/SpeechTrack.svelte';
-import type { StoredSegmentationContext } from '$lib/services/segmentation/AutoSegmentation';
+import type { StoredSegmentationContext } from '$lib/services/segmentation/types';
 import { Timeline } from '../timeline/Timeline.svelte.js';
 import { Asset } from '../media/Asset.svelte.js';
 import { AssetTrack, CustomTextTrack, SubtitleTrack } from '../timeline/tracks';

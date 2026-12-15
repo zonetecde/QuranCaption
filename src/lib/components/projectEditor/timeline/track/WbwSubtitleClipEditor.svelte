@@ -2,7 +2,7 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { timeToPixels } from '$lib/editor/timeline/timelineGeometry';
 	import type { TimedSubtitle } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
-	import type { Track } from '$lib/classes';
+	import type { Track } from '$lib/classes/timeline/tracks';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		getSubtitleClipDurationSeconds,

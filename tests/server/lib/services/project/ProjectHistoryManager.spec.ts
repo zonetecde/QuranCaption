@@ -30,29 +30,22 @@ import {
 	timelineAssetSelection
 } from '$lib/components/projectEditor/timeline/timelineAssetClipboard.svelte';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
+import { Asset } from '$lib/classes/media/Asset.svelte';
 import {
-	Asset,
 	AssetClip,
-	AssetType,
-	Category,
-	Duration,
-	Project,
-	ProjectContent,
-	ProjectDetail,
-	ProjectEditorTabs,
-	Style,
-	StylesData,
 	SubtitleClip,
-	Timeline,
-	TrackType,
-	VideoStyle
-} from '$lib/classes';
-import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
-import {
 	CustomImageClip,
 	CustomTextClip,
 	PredefinedSubtitleClip
 } from '$lib/classes/timeline/clips/Clip.svelte';
+import { AssetType, ProjectEditorTabs, TrackType } from '$lib/classes/enums';
+import { Category, Style, StylesData, VideoStyle } from '$lib/classes/styles';
+import { Duration } from '$lib/classes/timeline/Duration';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
+import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
 import { Quran, Verse, Word } from '$lib/classes/quran/Quran';
 import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 import * as segmentationAudio from '$lib/services/segmentation/audio';

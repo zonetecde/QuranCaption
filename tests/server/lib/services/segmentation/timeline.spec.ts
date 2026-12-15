@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { PredefinedSubtitleClip } from '$lib/classes';
+import { PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { resolveSubtitleOverlaps } from '$lib/services/segmentation/timeline';
 
 it('keeps introductory gaps, short gaps between cues and contiguous boundaries', () => {

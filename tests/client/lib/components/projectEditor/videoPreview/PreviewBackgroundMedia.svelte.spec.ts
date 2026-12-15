@@ -1,6 +1,6 @@
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import type { Asset } from '$lib/classes';
+import type { Asset } from '$lib/classes/media/Asset.svelte';
 import PreviewBackgroundMedia from '../../../../../fixtures/v3/PreviewBackgroundMedia.svelte';
 
 vi.mock('@tauri-apps/api/core', () => ({ convertFileSrc: (path: string) => path }));

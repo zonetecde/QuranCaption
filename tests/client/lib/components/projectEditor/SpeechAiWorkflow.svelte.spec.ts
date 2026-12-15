@@ -5,16 +5,14 @@ import MeaningExportModal from '$lib/components/modals/tools/MeaningExportModal.
 import { cleanup, render } from 'vitest-browser-svelte';
 import { beforeEach, afterEach, test, expect, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
-import {
-	Asset,
-	AssetClip,
-	Edition,
-	Project,
-	ProjectContent,
-	ProjectDetail,
-	Timeline,
-	TrackType
-} from '$lib/classes';
+import { Asset } from '$lib/classes/media/Asset.svelte';
+import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { Edition } from '$lib/classes/translations/Edition';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
+import { TrackType } from '$lib/classes/enums';
 import { AssetTrack } from '$lib/classes/timeline/tracks';
 import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';

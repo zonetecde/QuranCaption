@@ -9,14 +9,9 @@
 	import { timelineTools } from '../timelineDrag';
 	const tools = timelineTools();
 	import { timeToPixels, pixelsToTime } from '$lib/editor/timeline/timelineGeometry';
-	import {
-		AssetType,
-		TrackType,
-		AssetClip,
-		ProjectEditorTabs,
-		type Clip,
-		type Track
-	} from '$lib/classes';
+	import { AssetType, TrackType, ProjectEditorTabs } from '$lib/classes/enums';
+	import { AssetClip, type Clip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { type Track } from '$lib/classes/timeline/tracks';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { convertFileSrc } from '@tauri-apps/api/core';
 	import { flushSync, onMount, untrack } from 'svelte';

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { BatchProjectItem, BatchProjectTranslationState } from '$lib/classes';
+	import type { BatchProjectItem, BatchProjectTranslationState } from '$lib/classes/project/Batch';
 	import type { BatchMediaActivity } from '$lib/services/batch/BatchMediaService';
 	import type {
 		BatchSegmentationActivity,

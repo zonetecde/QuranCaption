@@ -1,4 +1,7 @@
-import type { BatchSegmentationReviewCounts, BatchSegmentationStatus } from '$lib/classes';
+import type {
+	BatchSegmentationReviewCounts,
+	BatchSegmentationStatus
+} from '$lib/classes/project/Batch';
 import type { Project } from '$lib/classes/project/Project';
 import {
 	type ClipWithTranslation,

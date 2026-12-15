@@ -1,6 +1,9 @@
-import type { ProjectDetail } from '$lib/classes';
-import type { ProjectType } from '$lib/classes/project/projectType';
-import { DEFAULT_PROJECT_TYPE, PROJECT_TYPE_OPTIONS } from '$lib/classes/project/projectType';
+import type { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import {
+	type ProjectType,
+	DEFAULT_PROJECT_TYPE,
+	PROJECT_TYPE_OPTIONS
+} from '$lib/classes/project/projectType';
 
 export type ExplorerSelection =
 	| { kind: 'all' }

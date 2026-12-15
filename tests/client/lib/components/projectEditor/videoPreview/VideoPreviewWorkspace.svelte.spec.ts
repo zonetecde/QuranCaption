@@ -7,24 +7,20 @@ import {
 import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 import VideoEditor from '$lib/components/projectEditor/tabs/videoEditor/VideoEditor.svelte';
 import ColorControl from '$lib/components/projectEditor/tabs/styleEditor/controls/ColorControl.svelte';
-import { PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { PredefinedSubtitleClip, AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import '../../../../../../src/app.css';
 import { page } from '@vitest/browser/context';
 import { display } from '$lib/runes/display.svelte';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
-import {
-	Asset,
-	AssetClip,
-	AssetType,
-	Duration,
-	Project,
-	ProjectContent,
-	ProjectDetail,
-	Timeline,
-	TrackType
-} from '$lib/classes';
+import { Asset } from '$lib/classes/media/Asset.svelte';
+import { AssetType, TrackType } from '$lib/classes/enums';
+import { Duration } from '$lib/classes/timeline/Duration';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import { Category, Style, StylesData } from '$lib/classes/styles';

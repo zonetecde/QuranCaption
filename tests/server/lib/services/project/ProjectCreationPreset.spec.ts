@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Category, Style, StylesData, VideoStyle } from '$lib/classes';
-import type { ProjectContent } from '$lib/classes';
+import { Category, Style, StylesData, VideoStyle } from '$lib/classes/styles';
+import type { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
 import {
 	applyProjectCreationPreset,

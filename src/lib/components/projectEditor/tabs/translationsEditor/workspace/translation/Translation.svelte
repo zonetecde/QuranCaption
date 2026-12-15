@@ -2,7 +2,8 @@
 	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 	import { tick } from 'svelte';
 	import { touchWordSelection } from '$lib/components/projectEditor/selection/touchWordSelection';
-	import { SubtitleClip, type Edition } from '$lib/classes';
+	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { type Edition } from '$lib/classes/translations/Edition';
 	import {
 		getInlineStyleCss,
 		getInlineStyleFlagsForWordIndex,

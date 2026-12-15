@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import toast from 'svelte-5-french-toast';
-	import { subdivideLongSubtitleSegments } from '$lib/services/segmentation/AutoSegmentation';
+	import { subdivideLongSubtitleSegments } from '$lib/services/segmentation/split';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 	import ModalManager from '$lib/components/modals/ModalManager';

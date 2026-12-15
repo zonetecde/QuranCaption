@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
-import { Project, ProjectContent, ProjectDetail, Timeline, TrackType } from '$lib/classes';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
+import { TrackType } from '$lib/classes/enums';
 import { AssetTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
 import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 import { getMergedClipsWithoutWordOverlap } from '$lib/render/visualMergeOverlayUtils';

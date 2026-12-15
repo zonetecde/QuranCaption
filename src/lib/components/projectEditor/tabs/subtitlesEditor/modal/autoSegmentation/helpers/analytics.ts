@@ -7,7 +7,7 @@ import type {
 	AutoSegmentationResult,
 	LocalSegmentationStatus,
 	SegmentationMode
-} from '$lib/services/segmentation/AutoSegmentation';
+} from '$lib/services/segmentation/types';
 import type { UnknownRecord } from '$lib/types/common';
 import type { AiVersion, WizardRuntime } from '../types';
 

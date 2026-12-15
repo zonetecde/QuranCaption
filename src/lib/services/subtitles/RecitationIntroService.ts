@@ -2,15 +2,14 @@ import { projectTask } from '../providers/projectTask';
 import { join } from '@tauri-apps/api/path';
 import { exists } from '@tauri-apps/plugin-fs';
 import { get } from 'svelte/store';
+import { Asset } from '$lib/classes/media/Asset.svelte';
 import {
-	Asset,
 	AssetClip,
 	PredefinedSubtitleClip,
-	SourceType,
 	SubtitleClip,
-	TrackType
-} from '$lib/classes';
-import { CustomClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	CustomClip
+} from '$lib/classes/timeline/clips/Clip.svelte';
+import { SourceType, TrackType } from '$lib/classes/enums';
 import type { Style } from '$lib/classes/styles';
 import LL from '$lib/i18n/i18n-svelte';
 import type editor from '$lib/i18n/en/editor';

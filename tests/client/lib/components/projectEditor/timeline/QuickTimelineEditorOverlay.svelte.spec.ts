@@ -60,7 +60,7 @@ vi.mock('$lib/components/projectEditor/timeline/timelineActions', () => ({
 	moveCursorByFrame: vi.fn(),
 	setSubtitleBoundary: vi.fn()
 }));
-vi.mock('$lib/classes', () => ({ SubtitleClip: mocks.SubtitleClip }));
+vi.mock('$lib/classes/timeline/clips/Clip.svelte', () => ({ SubtitleClip: mocks.SubtitleClip }));
 vi.mock('$lib/runes/globalState.svelte', () => ({ globalState: mocks.globalState }));
 vi.mock('$lib/services/subtitles/SubtitleNavigation', () => ({
 	goToSubtitleClip: mocks.goToSubtitleClip

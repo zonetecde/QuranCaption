@@ -1,5 +1,5 @@
 import { globalState, type QuickTimelineEditorMode } from '$lib/runes/globalState.svelte';
-import { ProjectEditorTabs } from '$lib/classes';
+import { ProjectEditorTabs } from '$lib/classes/enums';
 import { desktopShortcuts } from '$lib/platform/capabilities';
 import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 import {

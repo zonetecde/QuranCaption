@@ -5,7 +5,7 @@
 	import { movePlayhead } from '../timeline/timelineActions';
 	import { invoke } from '@tauri-apps/api/core';
 	import { desktopShortcuts, isAndroid } from '$lib/platform/capabilities';
-	import { ProjectEditorTabs } from '$lib/classes';
+	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import toast from 'svelte-5-french-toast';

@@ -10,7 +10,7 @@
 	import TranscriptComposer from '../tabs/speechSubtitles/TranscriptComposer.svelte';
 	import SpeechArabicText from '../tabs/speechTranslations/workspace/ArabicText.svelte';
 	import SpeechTranslation from '../tabs/speechTranslations/workspace/translation/Translation.svelte';
-	import { SubtitleClip } from '$lib/classes';
+	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		enterManualWordByWordEdit,

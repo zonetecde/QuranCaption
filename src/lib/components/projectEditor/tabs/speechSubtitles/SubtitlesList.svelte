@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
-	import { Clip, Duration } from '$lib/classes';
+	import { Clip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { Duration } from '$lib/classes/timeline/Duration';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { untrack } from 'svelte';

@@ -4,25 +4,22 @@ import { invoke } from '@tauri-apps/api/core';
 import { join } from '@tauri-apps/api/path';
 import { mkdir } from '@tauri-apps/plugin-fs';
 
+import { Asset } from '$lib/classes/media/Asset.svelte';
 import {
-	Asset,
 	AssetClip,
-	Duration,
 	PredefinedSubtitleClip,
-	SourceType,
 	SubtitleClip,
-	type Project,
-	TrackType,
-	type Translation
-} from '$lib/classes';
-import type { VisualMergeMode } from '$lib/classes/timeline/clips/Clip.svelte';
+	type VisualMergeMode
+} from '$lib/classes/timeline/clips/Clip.svelte';
+import { Duration } from '$lib/classes/timeline/Duration';
+import { SourceType, TrackType } from '$lib/classes/enums';
+import { type Project } from '$lib/classes/project/Project';
+import { type Translation } from '$lib/classes/translations/Translation.svelte';
 import { ProjectService } from '$lib/services/project/ProjectService';
 import { getProjectSession, projectChanged } from '$lib/editor/session/projectSession';
-import {
-	createEmptySegmentationContext,
-	getAutoSegmentationAudioClips,
-	type AutoSegmentationAudioClip
-} from '$lib/services/segmentation/AutoSegmentation';
+import { createEmptySegmentationContext } from '$lib/services/segmentation/context';
+import { getAutoSegmentationAudioClips } from '$lib/services/segmentation/audio';
+import { type AutoSegmentationAudioClip } from '$lib/services/segmentation/types';
 
 export type HifzRepeatTarget = 'verse' | 'subtitle';
 

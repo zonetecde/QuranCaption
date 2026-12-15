@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { clearSelection } from '$lib/editor/selection/selection';
-	import { ProjectEditorTabs } from '$lib/classes';
+	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { onMount } from 'svelte';

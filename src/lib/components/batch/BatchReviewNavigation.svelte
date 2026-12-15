@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
-	import type { Batch } from '$lib/classes';
+	import type { Batch } from '$lib/classes/project/Batch';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';

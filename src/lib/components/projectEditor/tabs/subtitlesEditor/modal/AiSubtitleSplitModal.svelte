@@ -18,7 +18,7 @@
 	} from '$lib/services/ai/AiSubtitleSplittingService';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
-	import { getSubtitleClipWordCount } from '$lib/services/segmentation/AutoSegmentation';
+	import { getSubtitleClipWordCount } from '$lib/services/segmentation/review';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 

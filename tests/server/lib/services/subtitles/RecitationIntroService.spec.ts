@@ -1,24 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import { exists } from '@tauri-apps/plugin-fs';
+import { Asset } from '$lib/classes/media/Asset.svelte';
 import {
-	Asset,
 	AssetClip,
-	Category,
-	Duration,
-	Edition,
 	PredefinedSubtitleClip,
-	Project,
-	ProjectContent,
-	ProjectDetail,
-	Style,
-	StylesData,
 	SubtitleClip,
-	Timeline,
-	TrackType,
-	VideoStyle
-} from '$lib/classes';
-import { CustomClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	CustomClip
+} from '$lib/classes/timeline/clips/Clip.svelte';
+import { Category, Style, StylesData, VideoStyle } from '$lib/classes/styles';
+import { Duration } from '$lib/classes/timeline/Duration';
+import { Edition } from '$lib/classes/translations/Edition';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
+import { TrackType } from '$lib/classes/enums';
 import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import { globalState } from '$lib/runes/globalState.svelte';

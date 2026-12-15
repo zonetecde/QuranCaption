@@ -5,7 +5,7 @@
 	import { ProjectService } from '$lib/services/project/ProjectService';
 	import { editorSignal } from '$lib/editor/session/projectSession';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { SourceType } from '$lib/classes';
+	import { SourceType } from '$lib/classes/enums';
 	import Section from '$lib/components/projectEditor/Section.svelte';
 	import { onMount } from 'svelte';
 	import LL from '$lib/i18n/i18n-svelte';

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseImportedSegmentationJson } from '$lib/services/segmentation/AutoSegmentation';
+import { parseImportedSegmentationJson } from '$lib/services/segmentation/parsing';
 
 /**
  * The "Quranic Universal Audio" feature feeds the aligner Preload API's

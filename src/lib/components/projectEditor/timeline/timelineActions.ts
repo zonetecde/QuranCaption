@@ -15,9 +15,10 @@ import {
 import type { TimedSubtitle } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
 import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { globalState, type QuickTimelineEditorMode } from '$lib/runes/globalState.svelte';
-import { ProjectEditorTabs, SubtitleClip } from '$lib/classes';
+import { ProjectEditorTabs } from '$lib/classes/enums';
+import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { removeSubtitles, splitSubtitle } from '$lib/services/subtitles/SubtitleActions';
-import { scheduleWbwRealign } from '$lib/services/segmentation/AutoSegmentation';
+import { scheduleWbwRealign } from '$lib/services/segmentation/auto-realign.svelte';
 
 export { setSubtitleBoundary } from '$lib/services/subtitles/SubtitleActions';
 

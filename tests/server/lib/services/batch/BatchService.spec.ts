@@ -38,7 +38,7 @@ import {
 	createDefaultBatchSegmentationState,
 	createDefaultBatchStyleState,
 	createDefaultBatchTranslationState
-} from '$lib/classes';
+} from '$lib/classes/project/Batch';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { BatchService } from '$lib/services/batch/BatchService';

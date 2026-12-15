@@ -1,6 +1,8 @@
 import { saveBeforeLeave } from '$lib/editor/session/saveBeforeLeave';
 import { projectTask } from '../providers/projectTask';
-import { ProjectEditorTabs, type Batch, type BatchProjectItem, type Project } from '$lib/classes';
+import { ProjectEditorTabs } from '$lib/classes/enums';
+import { type Batch, type BatchProjectItem } from '$lib/classes/project/Batch';
+import { type Project } from '$lib/classes/project/Project';
 import LL from '$lib/i18n/i18n-svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { get } from 'svelte/store';

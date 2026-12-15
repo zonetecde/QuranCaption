@@ -15,7 +15,8 @@
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
-	import { AssetType, SourceType, Asset } from '$lib/classes';
+	import { AssetType, SourceType } from '$lib/classes/enums';
+	import { Asset } from '$lib/classes/media/Asset.svelte';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import toast from 'svelte-5-french-toast';

@@ -8,7 +8,7 @@
 		computeMissingWbwTimestamps,
 		getSubtitleClipsWithoutWbwTimestamps,
 		markSubtitlesWithoutWbwTimestampsForReview
-	} from '$lib/services/segmentation/AutoSegmentation';
+	} from '$lib/services/segmentation/review';
 	import {
 		isWbwComputeBusy,
 		runWbwCompute

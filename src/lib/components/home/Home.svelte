@@ -9,7 +9,7 @@
 	import { readTextFile } from '@tauri-apps/plugin-fs';
 
 	import type { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
-	import type { BatchDetail } from '$lib/classes';
+	import type { BatchDetail } from '$lib/classes/project/Batch';
 	import type { DurationWithMs } from '$lib/types/common';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';

@@ -2,8 +2,6 @@ export default {
 	backup: 'النسخ الاحتياطي',
 	errorImportingStyles: 'حدث خطأ أثناء استيراد الأنماط',
 	stylesFileInvalid: 'ملف الأنماط الخاص بك إما غير صالح أو تالف.',
-	migrationUpdateMessage:
-		'يقدم هذا التحديث بنية مجلد المشروع الجديد. سيتم تنظيم مشاريعك في فئات فرعية تلقائيًا.',
 	projectsOrganized: 'وقد تم تنظيم المشاريع في فئات فرعية.',
 	organizingProjects: 'تنظيم المشاريع...',
 	organizeProjectFolders: 'تنظيم مجلدات المشروع',

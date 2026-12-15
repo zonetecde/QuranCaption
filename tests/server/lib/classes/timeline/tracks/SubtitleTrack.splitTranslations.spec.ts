@@ -8,7 +8,10 @@ import {
 } from '$lib/classes/translations/Translation.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { splitSubtitleClipLocally } from '$lib/services/segmentation/split';
-import { Project, ProjectContent, ProjectDetail, Timeline } from '$lib/classes';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import { getProjectSession } from '$lib/editor/session/projectSession';
 
 describe('translations inherited when splitting subtitles', () => {

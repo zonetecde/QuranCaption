@@ -1,4 +1,4 @@
-import type { SubtitleClip } from '$lib/classes';
+import type { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import type { TranslationWbwRange } from '$lib/classes/translations/Translation.svelte';
 import type { AdvancedTrimUsage } from './AdvancedAITrimming';
 

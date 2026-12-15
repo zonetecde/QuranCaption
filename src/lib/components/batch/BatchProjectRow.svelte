@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { BatchProjectItem } from '$lib/classes';
+	import type { BatchProjectItem } from '$lib/classes/project/Batch';
 	import LL from '$lib/i18n/i18n-svelte';
 	import type { BatchMediaActivity } from '$lib/services/batch/BatchMediaService';
 	import type {

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import CompactSubtitleControls from './CompactSubtitleControls.svelte';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
-	import { SubtitleClip } from '$lib/classes';
+	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';

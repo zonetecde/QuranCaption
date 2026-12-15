@@ -6,7 +6,10 @@ vi.mock('$lib/services/ai/AdvancedAITrimming', () => ({
 	markInvalidAdvancedTrimTranslations: vi.fn()
 }));
 
-import { Edition, SubtitleClip, type Project, type ProjectDetail } from '$lib/classes';
+import { Edition } from '$lib/classes/translations/Edition';
+import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { type Project } from '$lib/classes/project/Project';
+import { type ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 import {
 	fetchTranslationsFromOtherProjects,

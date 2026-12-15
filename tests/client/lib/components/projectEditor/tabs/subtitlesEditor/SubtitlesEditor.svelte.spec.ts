@@ -9,7 +9,8 @@ import SubtitlesWorkspace from '$lib/components/projectEditor/tabs/subtitlesEdit
 import QuickTimelineEditorOverlay from '$lib/components/projectEditor/timeline/QuickTimelineEditorOverlay.svelte';
 
 import { Quran } from '$lib/classes/quran/Quran';
-import { ProjectEditorTabs, SubtitleClip } from '$lib/classes';
+import { ProjectEditorTabs } from '$lib/classes/enums';
+import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import Settings from '$lib/classes/settings/Settings.svelte';
 import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 import { setLocale } from '$lib/i18n/i18n-svelte';

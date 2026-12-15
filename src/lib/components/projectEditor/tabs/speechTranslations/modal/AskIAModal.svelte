@@ -3,7 +3,7 @@
 	import { onDestroy, untrack } from 'svelte';
 	import { ProjectService } from '$lib/services/project/ProjectService';
 	import { projectTask } from '$lib/services/providers/projectTask';
-	import type { Edition } from '$lib/classes';
+	import type { Edition } from '$lib/classes/translations/Edition';
 
 	import AiAccessTabs from '$lib/components/ai/AiAccessTabs.svelte';
 	import ManualAiWorkflow from '$lib/components/ai/ManualAiWorkflow.svelte';

@@ -4,7 +4,7 @@
 		library,
 		type TranslationLanguageData
 	} from '$lib/services/translations/translationCatalog.svelte';
-	import type { Edition } from '$lib/classes';
+	import type { Edition } from '$lib/classes/translations/Edition';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { ProjectService } from '$lib/services/project/ProjectService';

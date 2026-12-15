@@ -1,13 +1,13 @@
 import { atomicWrite } from '$lib/platform/atomicWrite';
 import {
 	Batch,
-	Utilities,
 	createDefaultBatchExportState,
 	createDefaultBatchSegmentationState,
 	createDefaultBatchStyleState,
 	type BatchDetail,
 	type BatchProjectItem
-} from '$lib/classes';
+} from '$lib/classes/project/Batch';
+import { Utilities } from '$lib/core/Utilities';
 import type { ValidatedBatchRow } from '$lib/services/batch/batchCsv';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { ProjectService } from '$lib/services/project/ProjectService';

@@ -7,17 +7,12 @@ import { highlightCategory } from '$lib/editor/styles/styleNavigation';
 import { getProjectSession } from '$lib/editor/session/projectSession';
 import { VideoStyleSchemaService } from '$lib/classes/styles/VideoStyleSchemaService';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-	Category,
-	CustomTextClip,
-	Project,
-	ProjectContent,
-	ProjectDetail,
-	Style,
-	StylesData,
-	Timeline,
-	VideoStyle
-} from '$lib/classes';
+import { Category, Style, StylesData, VideoStyle } from '$lib/classes/styles';
+import { CustomTextClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import { CustomTextTrack } from '$lib/classes/timeline/tracks';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import Settings, { type SavedVideoStylePreset } from '$lib/classes/settings/Settings.svelte';

@@ -3,7 +3,7 @@
 	import { matchesKey } from '$lib/services/shortcuts/shortcutKeys';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
-	import type { Edition } from '$lib/classes';
+	import type { Edition } from '$lib/classes/translations/Edition';
 	import type { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 	import {
 		getInlineStyleCss,

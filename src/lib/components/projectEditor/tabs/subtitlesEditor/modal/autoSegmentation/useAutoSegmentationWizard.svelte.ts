@@ -9,10 +9,12 @@ import {
 	checkLocalSegmentationStatus,
 	getAutoSegmentationAudioInfo,
 	getAutoSegmentationAudioLaneCount,
-	installLocalSegmentationDeps,
-	parseImportedSegmentationJson,
-	runAutoSegmentation,
-	runAutoSegmentationFromImportedJson,
+	installLocalSegmentationDeps
+} from '$lib/services/segmentation/audio';
+import { parseImportedSegmentationJson } from '$lib/services/segmentation/parsing';
+import { runAutoSegmentation } from '$lib/services/segmentation/run-segmentation';
+import { runAutoSegmentationFromImportedJson } from '$lib/services/segmentation/run-imported';
+import {
 	type AutoSegmentationResult,
 	type LegacyWhisperModelSize,
 	type LocalSegmentationStatus,
@@ -20,7 +22,7 @@ import {
 	type SegmentationDevice,
 	type SegmentationRiwayah,
 	type SegmentationMode
-} from '$lib/services/segmentation/AutoSegmentation';
+} from '$lib/services/segmentation/types';
 import { notifyLongTaskCompletion } from '$lib/services/app/UserAttentionService';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
@@ -39,7 +41,8 @@ import {
 } from './helpers/format';
 import { deriveSelectionState, persistSettingsPatch } from './helpers/persist';
 import { getWizardSteps } from './constants';
-import { PredefinedSubtitleClip, SubtitleClip, TrackType } from '$lib/classes';
+import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { TrackType } from '$lib/classes/enums';
 import type {
 	AiVersion,
 	SegmentationPreset,

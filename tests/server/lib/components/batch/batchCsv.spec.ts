@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { ProjectDetail } from '$lib/classes';
+import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { parseBatchCsv, validateBatchRows } from '$lib/services/batch/batchCsv';
 
 describe('batch CSV parsing', () => {

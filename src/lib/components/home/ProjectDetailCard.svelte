@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { getSpeakerDisplayName } from '$lib/services/speech/SpeakerLibrary';
-	import { ProjectDetail } from '$lib/classes';
+	import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 	import { ProjectService } from '$lib/services/project/ProjectService';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';

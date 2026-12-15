@@ -1,5 +1,8 @@
 import type { TimelineClipboard } from '$lib/editor/timeline/timelineClipboard';
-import { AssetClip, TrackType, type Project, type Track } from '$lib/classes';
+import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { TrackType } from '$lib/classes/enums';
+import { type Project } from '$lib/classes/project/Project';
+import { type Track } from '$lib/classes/timeline/tracks';
 import type { TrackTransition } from '$lib/core/transitions';
 import { removeTransition } from '$lib/editor/timeline/timelineTransitions';
 import { globalState } from '$lib/runes/globalState.svelte';

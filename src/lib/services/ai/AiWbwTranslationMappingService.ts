@@ -3,7 +3,8 @@ import { get } from 'svelte/store';
 import { nativeAi, type AiInput } from '../providers/ai';
 import { request, type Provider, type RequestOptions } from '../providers/request';
 
-import type { Edition, Project } from '$lib/classes';
+import type { Edition } from '$lib/classes/translations/Edition';
+import type { Project } from '$lib/classes/project/Project';
 import {
 	tokenizeTranslationText,
 	type TranslationWbwRange,

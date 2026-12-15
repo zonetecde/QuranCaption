@@ -186,6 +186,35 @@ describe('loading legacy editor layout settings', () => {
 		await Settings.load();
 	});
 
+	it.each(['surah_splitter', 'quran_word_timing_old'])(
+		'repairs removed engine %s once on load',
+		async (localAsrMode) => {
+			const settings = new Settings();
+			settings.appVersion = '3.7.80';
+			Object.assign(settings.autoSegmentationSettings, {
+				mode: 'local',
+				localAsrMode,
+				multiAlignerModel: 'SurahSplitter-Base-Quran',
+				surahSplitterSurah: 2
+			});
+			vi.mocked(readTextFile).mockResolvedValue(JSON.stringify(settings.toJSON()));
+			await Settings.load();
+			expect(globalState.settings!.autoSegmentationSettings).toMatchObject({
+				mode: 'local',
+				localAsrMode: 'quran_word_timing',
+				multiAlignerModel: 'Base',
+				includeWbwTimestamps: true
+			});
+			expect(globalState.settings!.autoSegmentationSettings).not.toHaveProperty(
+				'surahSplitterSurah'
+			);
+			vi.mocked(readTextFile).mockResolvedValue(String(vi.mocked(writeTextFile).mock.calls[0][1]));
+			await Settings.load();
+			expect(globalState.settings!.autoSegmentationSettings.localAsrMode).toBe('quran_word_timing');
+			expect(writeTextFile).toHaveBeenCalledOnce();
+		}
+	);
+
 	it('keeps complete custom settings without rewriting the file', async () => {
 		const settings = new Settings();
 		settings.appVersion = '3.7.80';

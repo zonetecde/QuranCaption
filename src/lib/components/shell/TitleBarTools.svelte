@@ -6,7 +6,7 @@
 	import { slide } from 'svelte/transition';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import { readTextFile } from '@tauri-apps/plugin-fs';
-	import { Edition } from '$lib/classes';
+	import { Edition } from '$lib/classes/translations/Edition';
 	import type { VisualMergeMode } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';

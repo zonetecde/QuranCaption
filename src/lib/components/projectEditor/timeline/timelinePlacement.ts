@@ -1,7 +1,8 @@
 import { editorSignal } from '$lib/editor/session/projectSession';
 import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 import { desktopShortcuts } from '$lib/platform/capabilities';
-import { AssetType, TrackType, type Asset } from '$lib/classes';
+import { AssetType, TrackType } from '$lib/classes/enums';
+import { type Asset } from '$lib/classes/media/Asset.svelte';
 import { timelineStreams } from '$lib/classes/timeline/tracks/AssetTrack.svelte';
 import { pixelsToTime } from '$lib/editor/timeline/timelineGeometry';
 import {

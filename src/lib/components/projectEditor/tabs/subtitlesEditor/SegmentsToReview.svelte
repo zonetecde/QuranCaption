@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes';
 	import {
+		PredefinedSubtitleClip,
+		SubtitleClip,
 		hasClipReviewIssue,
 		isClipPendingVerification
 	} from '$lib/classes/timeline/clips/Clip.svelte';

@@ -133,6 +133,7 @@ test('drags a translation from its presented position before moving Arabic', asy
 	};
 	let revision = 0,
 		viewRevision = 0;
+	let presented: number | undefined;
 	let rows: Layer[] = [];
 	vi.mocked(invoke).mockImplementation(async (_, args) => {
 		const request = (
@@ -145,14 +146,14 @@ test('drags a translation from its presented position before moving Arabic', asy
 		if (request?.captions) rows = request.captions[0].rows;
 		return {
 			error: '',
-			time: 0.5,
+			time: presented && presented < revision ? 0.8 : 0.5,
 			duration: 2,
 			playing: false,
 			viewRevision,
-			presented: revision,
-			presentation: revision,
-			geometryId: revision,
-			geometry,
+			presented: presented ?? revision,
+			presentation: presented ?? revision,
+			geometryId: presented ?? revision,
+			geometry: structuredClone(geometry),
 			sampleUs: 500000
 		} as never;
 	});
@@ -188,8 +189,22 @@ test('drags a translation from its presented position before moving Arabic', asy
 	expect(global.getEffectiveValue('anti-collision')).toBe(true);
 	await expect.poll(() => overlay.querySelectorAll('.position-drag-collision').length).toBe(2);
 	expect(overlay.querySelector('.anti-collision-drag-notice')).toBeTruthy();
-	geometry.collisions = [];
+	// Rust présente le mouvement précédent alors que le suivant est déjà en vol.
+	presented = revision;
+	pointer('pointermove', 10.25);
+	await expect.poll(() => revision).toBeGreaterThan(presented);
+	const intermediate = revision;
 	pointer('pointermove', 20.25);
+	await expect.poll(() => revision).toBeGreaterThan(intermediate);
+	geometry.collisions = [];
+	geometry.layers[1].transform[5] = 659;
+	presented = intermediate;
+	await expect
+		.poll(() => overlay.querySelector<HTMLElement>('[data-preview-handle="fr"]')?.style.transform)
+		.toContain('960, 659)');
+	expect(overlay.querySelector('.anti-collision-drag-notice')).toBeNull();
+	expect(project.projectEditorState.timeline.cursorPosition).toBe(500);
+	presented = undefined;
 	expect(fr.getEffectiveValue('horizontal-position')).toBe(17);
 	expect(fr.getEffectiveValue('vertical-position')).toBe(129);
 	geometry.layers[1].collisionY = 0;

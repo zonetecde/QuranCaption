@@ -46,12 +46,15 @@
 	let sampleUs = $state(0);
 	let current = $state(false);
 	let subtitleDrag = $state.raw<SubtitleDrag>();
+	let dragStartRevision = 0;
 
 	/** Fige les décalages de la trame saisie uniquement dans l'aperçu.
 	 * @param {SubtitleDrag} [drag] Décalages des autres sous-titres pendant le geste.
 	 * @returns {void}
 	 */
 	function setSubtitleDrag(drag?: SubtitleDrag): void {
+		dragStartRevision = revision;
+		if (!drag && status?.presented !== revision) current = false;
 		subtitleDrag = drag;
 	}
 
@@ -243,6 +246,7 @@
 	): Promise<void> {
 		page = Math.floor(timelineSecondsToMs(time) / PAGE_MS) * PAGE_MS;
 		revision = ++nextRevision;
+		dragStartRevision = revision;
 		current = false;
 		const captions = captionData === submitted ? undefined : JSON.parse(captionData);
 		submitted = captionData;
@@ -312,14 +316,18 @@
 				}
 				if (globalState.currentProject && action === 'status') {
 					// Le lecteur traite les commandes en différé. Ne jamais réutiliser son ancien curseur.
-					if (
-						error ||
-						!revision ||
-						!viewRevision ||
-						response.presented !== revision ||
-						response.viewRevision !== viewRevision
-					)
+					if (error || !revision || !viewRevision || response.viewRevision !== viewRevision) return;
+					if (response.presented !== revision) {
+						// Pendant le glisser, le cadre suit aussi les positions intermédiaires déjà visibles.
+						if (
+							subtitleDrag &&
+							response.presented > dragStartRevision &&
+							response.presented < revision &&
+							response.sampleUs === Math.round(subtitleDrag.timeMs * 1000)
+						)
+							acceptFrame(response);
 						return;
+					}
 					status = response;
 					acceptFrame(response);
 					ready = true;
@@ -459,7 +467,8 @@
 			update();
 			syncScene(now);
 			const interval = !ready || status?.playing || (!current && !error) ? 28 : 120;
-			if (mounted && viewRevision && !busy && now - lastPoll >= interval) {
+			const dragging = subtitleDrag && status?.presented !== revision;
+			if (mounted && viewRevision && !busy && (dragging || now - lastPoll >= interval)) {
 				busy = true;
 				lastPoll = now;
 				void send('status').finally(() => {

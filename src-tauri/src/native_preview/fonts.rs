@@ -256,7 +256,7 @@ fn system(name: &str, weight: u16, italic: bool) -> Result<(Vec<u8>, u32), Strin
 /// Indexe une fois les métadonnées des polices Android via les commandes V3.
 #[cfg(target_os = "android")]
 fn system(name: &str, weight: u16, italic: bool) -> Result<(Vec<u8>, u32), String> {
-    use crate::commands::media::{get_system_font_sources, get_system_fonts, SystemFontSource};
+    use crate::commands::system_fonts::{get_system_font_sources, get_system_fonts, SystemFontSource};
     static SOURCES: OnceLock<Result<Vec<SystemFontSource>, String>> = OnceLock::new();
     let sources = SOURCES
         .get_or_init(|| get_system_font_sources(get_system_fonts()?))
@@ -437,12 +437,31 @@ mod tests {
         assert!(load("QPC2_p605", 400, false).is_err());
     }
 
-    /// Vérifie la présence de glyphes réellement multicolores sur la première page en ligne.
+    /// La face COLR synthétique distingue currentColor du noir opaque, dans l'ordre de peinture.
     #[test]
-    #[ignore = "CDN QPC"]
     fn tajweed_palette() {
-        let font = load("p1-v4", 400, false).unwrap();
-        let face = font.face();
+        let bytes = include_bytes!("../../tests/fixtures/palette.ttc");
+        let plain = Face::from_slice(bytes, 0).unwrap();
+        let face = Face::from_slice(bytes, 1).unwrap();
+        let glyph = face.glyph_index('A').unwrap();
+        assert_eq!(layers(&plain, glyph), vec![(glyph, None)]);
+        assert_eq!(
+            layers(&face, glyph),
+            vec![
+                (GlyphId(2), None),
+                (GlyphId(3), Some([0, 0, 0, 255])),
+                (GlyphId(4), Some([255, 0, 0, 255])),
+            ]
+        );
+    }
+
+    /// Vérifie une page QPC4 réelle sans application Tauri ni cache global.
+    #[test]
+    #[ignore = "QC_QPC4_PAGE doit pointer vers la première page TTF du pack QPC4"]
+    fn tajweed_palette_qpc4() {
+        let path = std::env::var_os("QC_QPC4_PAGE").expect("QC_QPC4_PAGE");
+        let bytes = fs::read(path).unwrap();
+        let face = Face::from_slice(&bytes, 0).expect("QPC4");
         assert!((0..face.number_of_glyphs()).any(|i| layers(&face, GlyphId(i)).len() > 1));
     }
 }

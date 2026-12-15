@@ -90,7 +90,7 @@ print(status == 0 && device != 0 ? 1 : 0)
     # Les clips proviennent exclusivement des binaires présents dans le DMG.
     subprocess.run(["cargo", "test", "--manifest-path", "src-tauri/Cargo.toml",
                     "--release", "--target", os.environ["TARGET"], "--locked", "--lib",
-                    "native_preview::media::macos_media", "--", "--ignored", "--nocapture"],
+                    "native_preview::media::video::macos_media", "--", "--ignored", "--nocapture"],
                    env=env, check=True, timeout=300)
     app_log = OUT / "app.log"
     with app_log.open("wb") as stream:

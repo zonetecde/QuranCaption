@@ -14,12 +14,20 @@ pub mod discord;
 /// Commandes de téléchargement externes.
 #[cfg(desktop)]
 pub mod downloads;
+/// Cache des rendus et des captures.
+pub mod export_cache;
 /// Réservations des médias en cours d'export.
 pub mod export_media;
 /// Commandes de persistance du moniteur d'exports.
 pub mod export_persistence;
 /// Commandes de gestion de fichiers.
 pub mod files;
+/// Validation, emballage et extraction des projets.
+pub mod project_archive;
+/// Familles de polices et résolution des fichiers par plateforme.
+pub mod system_fonts;
+/// Extraction et cache des vignettes de la timeline.
+pub mod timeline_thumbnails;
 /// Commandes multimédia et utilitaires ffmpeg/ffprobe.
 pub mod media;
 /// Commandes de capture d'écran.

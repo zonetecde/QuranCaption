@@ -5,6 +5,12 @@
 
 #[cfg(all(feature = "native-preview", any(windows, target_os = "macos", target_os = "android")))]
 mod native_preview;
+// Tauri ne lie son manifeste Common Controls v6 qu'aux binaires applicatifs.
+// Le lanceur de tests de la bibliothèque est lui aussi un exécutable MSVC.
+#[cfg(all(test, windows, target_env = "msvc"))]
+#[link(name = "resource.lib", kind = "static", modifiers = "-bundle,+verbatim")]
+extern "C" {}
+
 mod app;
 mod binaries;
 mod commands;

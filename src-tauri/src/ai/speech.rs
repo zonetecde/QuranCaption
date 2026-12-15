@@ -9,7 +9,7 @@ use super::{
     AiStreamRequest,
 };
 use crate::{
-    path_utils,
+    utils::path,
     utils::temp_file::{unique_temp_path, TempFileGuard},
 };
 
@@ -328,7 +328,7 @@ pub async fn transcribe_audio_chunk(request: SpeechRequest) -> Result<Value, Str
     {
         return Err("STT_AUDIO".into());
     }
-    let source = path_utils::normalize_existing_path(&request.source_path);
+    let source = path::normalize_existing_path(&request.source_path);
     let audio_path = unique_temp_path("qurancaption-speech", "flac").map_err(|_| "STT_AUDIO")?;
     let audio_path = TempFileGuard(audio_path);
     let arguments = vec![
@@ -355,7 +355,7 @@ pub async fn transcribe_audio_chunk(request: SpeechRequest) -> Result<Value, Str
     // La garde reste dans le travail bloquant jusqu'à la fin de FFmpegKit, même après expiration.
     let audio = tokio::time::timeout(
         Duration::from_secs(120),
-        tokio::task::spawn_blocking(move || match crate::media::processing::run_media_ffmpeg(&arguments) {
+        tokio::task::spawn_blocking(move || match crate::media::ffmpeg::run_media_ffmpeg(&arguments) {
             Ok((true, _)) => Ok(audio_path),
             _ => Err("STT_AUDIO"),
         }),

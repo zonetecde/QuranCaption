@@ -24,7 +24,7 @@ fn command(name: &str) -> Result<Command, String> {
     Ok(cmd)
 }
 
-/// Sonde la source locale avec le résolveur de la V3.
+/// Sonde la source locale avec le résolveur de binaires.
 pub fn probe(args: Vec<String>) -> Result<String, String> {
     let out = command("ffprobe")?.args(args).output().map_err(err)?;
     if !out.status.success() {

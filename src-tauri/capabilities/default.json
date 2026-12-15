@@ -55,7 +55,6 @@
 		"dialog:default",
 		"deep-link:default",
 		"notification:default",
-		"store:default",
 		"core:window:allow-set-fullscreen",
 		"core:window:allow-request-user-attention" 
 	]

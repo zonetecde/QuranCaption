@@ -420,6 +420,8 @@ where
     Ok(())
 }
 
+/// Installe les dépendances Python d'un moteur local (`legacy` ou `multi`).
+#[tauri::command]
 pub async fn install_local_segmentation_deps(
     app_handle: tauri::AppHandle,
     engine: String,

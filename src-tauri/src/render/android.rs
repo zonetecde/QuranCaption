@@ -74,7 +74,7 @@ pub fn surface(
     .map_err(err)
 }
 
-/// Réutilise l'instance persistante initialisée par la V3.
+/// Réutilise l'instance persistante initialisée au démarrage de l’application.
 fn plugin() -> &'static tauri_plugin_android_media::AndroidMedia<tauri::Wry> {
     ANDROID_APP_HANDLE
         .get()

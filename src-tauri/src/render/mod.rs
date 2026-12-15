@@ -79,7 +79,7 @@ fn surface(instance: &wgpu::Instance, window: &Window) -> Result<wgpu::Surface<'
         .map_err(|e| e.to_string())
 }
 
-/// Rend la WebView transparente pour présenter la vidéo sous les contrôles V3.
+/// Rend la WebView transparente pour présenter la vidéo sous les contrôles de l’éditeur.
 #[cfg(desktop)]
 pub fn prepare(window: &Window) -> tauri::Result<()> {
     window.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)))?;

@@ -3,9 +3,11 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+#[cfg(target_os = "android")]
 use tauri::Manager;
 
 /// Retourne le dossier de cache privé et inscriptible de l'application.
+#[cfg(target_os = "android")]
 pub(crate) fn app_temp_dir(app_handle: &tauri::AppHandle) -> Result<PathBuf, String> {
     let path = app_handle
         .path()

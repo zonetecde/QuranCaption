@@ -4465,7 +4465,6 @@ dependencies = [
  "tauri-plugin-opener",
  "tauri-plugin-process",
  "tauri-plugin-single-instance",
- "tauri-plugin-store",
  "tauri-plugin-updater",
  "tempfile",
  "tiny-skia",
@@ -6272,22 +6271,6 @@ dependencies = [
  "tracing",
  "windows-sys 0.60.2",
  "zbus 5.14.0",
-]
-
-[[package]]
-name = "tauri-plugin-store"
-version = "2.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5916c609664a56c82aeaefffca9851fd072d4d41f73d63f22ee3ee451508194f"
-dependencies = [
- "dunce",
- "serde",
- "serde_json",
- "tauri",
- "tauri-plugin",
- "thiserror 2.0.12",
- "tokio",
- "tracing",
 ]
 
 [[package]]

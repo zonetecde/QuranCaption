@@ -1,0 +1,506 @@
+//! Ordre bidirectionnel, césure et mise en page des mots dans le repère du projet.
+use super::{key, Cache, Layout, Line, Run, State, Upload, Word, INLINE_GEOMETRY};
+use std::sync::Arc;
+use unicode_bidi::{BidiInfo, Level};
+
+impl Line {
+    /// Réordonne les mots et les espaces après la césure. Les indices restent ceux des timings.
+    fn reorder(&mut self, start: f32) {
+        let mut levels = Vec::new();
+        let mut widths = Vec::new();
+        let mut previous = 0.;
+        for (i, word) in self.words.iter().enumerate() {
+            if i > 0 {
+                levels.push(word.gap_level);
+                widths.push(word.x - previous);
+            }
+            levels.push(word.level);
+            widths.push(word.width);
+            previous = word.x + word.width;
+        }
+        let mut x = start;
+        for i in BidiInfo::reorder_visual(&levels) {
+            if i % 2 == 0 {
+                self.words[i / 2].x = x;
+            }
+            x += widths[i];
+        }
+        self.words.sort_by(|a, b| a.x.total_cmp(&b.x));
+    }
+}
+
+/// Résout les niveaux sur le paragraphe entier. Les glyphes QPC privés ont la direction de l'arabe.
+fn speech_levels(runs: &[Run], rtl: bool) -> (Vec<usize>, Vec<Level>) {
+    let mut text = String::new();
+    let mut offsets = Vec::new();
+    let mut byte_map = Vec::new();
+    for run in runs {
+        offsets.push(byte_map.len());
+        // Les codes ASCII QPC1 et les crochets ne sont pas du texte latin.
+        // On préserve la longueur UTF-8 pour retrouver le niveau de chaque octet après résolution.
+        let qpc = run
+            .font
+            .as_deref()
+            .is_some_and(|name| name.starts_with("QPC"));
+        for c in run.text.chars() {
+            byte_map.extend(std::iter::repeat_n(text.len(), c.len_utf8()));
+            if (qpc && !c.is_whitespace()) || matches!(c, '\u{e000}'..='\u{f8ff}') {
+                text.push('ا');
+            } else {
+                text.push(c);
+            }
+        }
+        if run.line_break {
+            text.push('\n');
+        }
+    }
+    let bidi = BidiInfo::new(&text, Some(if rtl { Level::rtl() } else { Level::ltr() }));
+    (
+        offsets,
+        byte_map.into_iter().map(|i| bidi.levels[i]).collect(),
+    )
+}
+
+impl Cache {
+    /// La largeur d'une ligne dépend des avances typographiques, jamais du nombre de pixels peints.
+    pub(super) fn layout(
+        &mut self,
+        gpu: &Upload<'_>,
+        s: &State<'_>,
+        width: f32,
+    ) -> Result<Arc<Layout>, String> {
+        let only = !s.r.times.is_empty() && s.on("wbw-show-current-word-only");
+        let varying = only || s.on("wbw-reveal-specific-word-style");
+        let reveal = if varying {
+            s.r.runs
+                .iter()
+                .filter(|r| r.bold || r.italic)
+                .map(|r| {
+                    let (i, p) = s.highlight(r);
+                    s.reveal(r, i, p) > 0.
+                })
+                .collect::<Vec<_>>()
+        } else {
+            vec![]
+        };
+        // Les calligraphies réduites restent nettes en rastérisant directement à leur taille finale.
+        let small = s.r.runs.len() == 1
+            && matches!(
+                s.r.runs[0].font.as_deref(),
+                Some("Elgharib-istieadha" | "Basmalah")
+            )
+            && s.num("scale", 100.) < 100.;
+        let factor = if small {
+            (s.num("scale", 100.) / 100.).max(0.01)
+        } else {
+            1.
+        };
+        let speech = s.on("speech");
+        let dynamic = speech
+            && s.r
+                .changes
+                .keys()
+                .any(|k| INLINE_GEOMETRY.iter().any(|name| k.ends_with(name)));
+        let id = key((
+            s.r.geometry,
+            if dynamic {
+                Some(INLINE_GEOMETRY.map(|k| {
+                    s.r.runs
+                        .iter()
+                        .map(|r| s.inline(r).get(k).clone())
+                        .collect::<Vec<_>>()
+                }))
+            } else {
+                None
+            },
+            factor.to_bits(),
+            reveal,
+            if varying { s.active + 1 } else { 0 },
+            s.r.id == "arabic",
+        ));
+        if let Some(prev) = self.layouts.get(&id) {
+            return Ok(prev.clone());
+        }
+        let rtl = s.on("text-direction") || s.r.id == "arabic" && !speech;
+        let levels = speech.then(|| speech_levels(&s.r.runs, rtl));
+        let base_level = if rtl { Level::rtl() } else { Level::ltr() };
+        let mut gap_level = base_level;
+        let font_size = s.num("font-size", 60.).clamp(1., 1200.);
+        let mut leading = s.num("line-height", 1.2).max(0.01);
+        let mut parts = Vec::new();
+        let mut space = false;
+        let mut trailing = None;
+        let mut hyphen = false;
+        let mut newline = false;
+        let mut has_break = false;
+        for (i, r) in s.r.runs.iter().enumerate() {
+            let ornament = s.on("show-decorative-brackets") && (i == 0 || i + 1 == s.r.runs.len());
+            if only && !ornament && !r.words.contains(&s.active) {
+                if r.text.chars().all(char::is_whitespace) {
+                    space = true;
+                }
+                continue;
+            }
+            let (index, progress) = s.highlight(r);
+            let show = s.reveal(r, index, progress) > 0.;
+            let inline = s.inline(r);
+            let run_size = inline.num("font-size", font_size).clamp(1., 1200.);
+            let ratio = run_size / font_size;
+            let extra = inline.num("letter-spacing", 0.);
+            let gap = inline.num("word-spacing", 0.);
+            let weight = match inline.string("font-weight") {
+                "bold" | "bolder" => 700,
+                "lighter" => 100,
+                _ => inline.num("font-weight", 400.) as u16,
+            };
+            let weight = if r.bold && show { 700 } else { weight };
+            let italic = inline.on("enable-italic") || r.italic && show;
+            let name = r
+                .font
+                .as_deref()
+                .unwrap_or_else(|| inline.string("font-family"));
+            // Une adresse ou un nombre peut changer de direction au milieu d'un mot.
+            let mut cursor = 0;
+            while cursor < r.text.len() {
+                let mut end = r.text.len();
+                let mut level = base_level;
+                if let Some((offsets, levels)) = &levels {
+                    let bytes = &levels[offsets[i]..offsets[i] + end];
+                    level = bytes[cursor];
+                    if let Some(change) = bytes[cursor..].iter().position(|v| *v != level) {
+                        end = cursor + change;
+                    }
+                }
+                let slice = &r.text[cursor..end];
+                cursor = end;
+                let text = match inline.string("text-transform") {
+                    "uppercase" => slice.to_uppercase(),
+                    "lowercase" => slice.to_lowercase(),
+                    "capitalize" => slice
+                        .split_inclusive(|c: char| {
+                            c.is_whitespace()
+                                || matches!(c, '-' | '–' | '—' | '«' | '“' | '"' | '(' | '[' | '/')
+                        })
+                        .map(|w| {
+                            let mut chars = w.chars();
+                            chars
+                                .next()
+                                .map(|c| c.to_uppercase().collect::<String>() + chars.as_str())
+                                .unwrap_or_default()
+                        })
+                        .collect(),
+                    _ => slice.to_owned(),
+                };
+                for part in text.split_inclusive(|c| {
+                    matches!(c, ' ' | '\n' | '\t') || (!level.is_rtl() && c == '-')
+                }) {
+                    let t = part.trim_end_matches([' ', '\n', '\t', '\r']);
+                    if !t.is_empty() {
+                        let (id, shaped) =
+                            self.shape(t, name, weight, italic, level.is_rtl(), extra / run_size)?;
+                        leading = leading.max(s.num("line-height", 1.2) * ratio);
+                        has_break |= newline;
+                        // Les crochets sont deux spans inline séparés du flux par une espace HTML.
+                        let bracket =
+                            s.on("show-decorative-brackets") && (i == 1 || i + 1 == s.r.runs.len());
+                        parts.push((
+                            i,
+                            id,
+                            shaped,
+                            space || bracket,
+                            newline,
+                            trailing.take(),
+                            hyphen,
+                            ratio,
+                            gap + extra,
+                            level,
+                            if space { gap_level } else { level },
+                        ));
+                        hyphen = t.ends_with('-');
+                        space = false;
+                        newline = false;
+                    }
+                    if part.ends_with('\n') {
+                        newline = true;
+                    }
+                    if part.ends_with([' ', '\t']) {
+                        if !t.is_empty() {
+                            trailing = parts.last().map(|p| p.2.space);
+                        }
+                        space = true;
+                        gap_level = level;
+                    }
+                }
+            }
+            newline |= r.line_break;
+        }
+        let w = width * s.num("width", 100.) / 100.;
+        // La boîte de fond est indépendante du paragraphe. Seul le padding du CSS
+        // explicite réduit la largeur du texte dans le paragraphe de prévisualisation.
+        let pad = if s.on("background-enable")
+            && (!s.r.subtitle || s.string("custom-css").contains("padding"))
+        {
+            s.num("background-horizontal-padding", 0.)
+        } else {
+            0.
+        };
+        let bar = if s.on("line-background-enable") {
+            s.num("line-background-height", 0.)
+        } else {
+            0.
+        };
+        let max_width = (w - 2. * pad - bar).max(1.);
+        let height = s.num("max-height", 0.);
+        let max_lines = if has_break {
+            0
+        } else {
+            s.num("max-line", 0.) as usize
+        };
+        // La recherche dichotomique utilise les mêmes huit étapes que reactiveFontSize.ts.
+        // Hors limite de lignes, on masque le fond de ligne pendant la mesure.
+        let measure_width = if max_lines == 0 && height > 0. {
+            (w - 2. * pad).max(1.)
+        } else {
+            max_width
+        };
+        let wrap = |size: f32, limit: f32| {
+            let mut lines = vec![Line::default()];
+            for (
+                index,
+                (_, _, v, sp, nl, trailing, after_hyphen, ratio, spacing, level, gap_level),
+            ) in parts.iter().enumerate()
+            {
+                let mut line = lines.last_mut().unwrap();
+                let size = size * ratio;
+                let width = v.advance * size;
+                let gap = if *sp {
+                    {
+                        let r = &s.r.runs[parts[index].0];
+                        // Les espaces des crochets prennent la police du verset et non celle des ornements.
+                        let em = if s.on("show-decorative-brackets")
+                            && r.font.as_deref() == Some("QPC2BSML")
+                        {
+                            parts.get(1).map_or(v.space, |item| item.2.space)
+                        } else if r.verse && s.string("mushaf-style") == "Indopak" {
+                            // Le signe d'arrêt déborde du dernier mot devant le suffixe en Hafs.
+                            let prev = index.checked_sub(1).and_then(|i| parts.get(i));
+                            prev.map_or(v.space, |item| {
+                                let stop = s.r.runs[item.0]
+                                    .text
+                                    .trim_end()
+                                    .ends_with(|c| matches!(c, '\u{06d6}'..='\u{06dc}'));
+                                item.2.space
+                                    + if stop {
+                                        0.5 * (item.2.space + v.space)
+                                    } else {
+                                        0.
+                                    }
+                            })
+                        } else {
+                            trailing.unwrap_or(v.space)
+                        };
+                        em * size + spacing
+                    }
+                } else {
+                    0.
+                };
+                if !line.words.is_empty()
+                    && (*nl || (*sp || *after_hyphen) && line.width + gap + width > limit + 0.01)
+                {
+                    lines.push(Line::default());
+                    line = lines.last_mut().unwrap();
+                }
+                if !line.words.is_empty() {
+                    line.width += gap;
+                }
+                line.words.push(Word {
+                    tiles: vec![],
+                    level: *level,
+                    gap_level: *gap_level,
+                    index,
+                    height: (v.height * size).round(),
+                    x: line.width,
+                    width,
+                });
+                line.width += width;
+            }
+            lines
+        };
+        let fits = |lines: &[Line], size: f32| {
+            let count = lines.len();
+            if max_lines > 0 && count > max_lines {
+                return false;
+            }
+            if height <= 0. {
+                return true;
+            }
+            // La boîte de ligne centrée peut laisser dépasser les descendantes du dernier
+            // rang. Chromium arrondit la demi-interligne avant de mesurer scrollHeight.
+            let line = leading * size;
+            let glyph = lines
+                .last()
+                .unwrap()
+                .words
+                .iter()
+                .map(|w| w.height)
+                .fold(0., f32::max);
+            let extra = ((line - glyph) * 0.5).floor() + glyph - line;
+            ((height + line * count as f32) * 0.5 + extra.max(0.)).round() <= height
+        };
+        let mut size = font_size;
+        let mut lines = wrap(size, measure_width);
+        if !fits(&lines, size) {
+            let mut lo = 1.;
+            let mut hi = size;
+            for _ in 0..8 {
+                let m = (lo + hi) * 0.5;
+                if fits(&wrap(m, measure_width), m) {
+                    lo = m;
+                } else {
+                    hi = m;
+                }
+            }
+            size = lo;
+        }
+        if size != font_size || measure_width != max_width {
+            lines = wrap(size, max_width);
+        }
+        let line_h = leading * size;
+        let text_h = line_h * lines.len() as f32;
+        let box_h = if height > 0. { height } else { text_h };
+        // Le fond rétabli après la mesure peut ajouter une ligne. Le débordement
+        // reste alors sous le paragraphe, sans remonter le premier rang.
+        let aligned_h = text_h.min(box_h);
+        let y = match s.string("vertical-text-alignment") {
+            "top" => -box_h * 0.5,
+            "bottom" => box_h * 0.5 - aligned_h,
+            _ => -aligned_h * 0.5,
+        };
+        let stroke = if s.on("outline-enable") {
+            s.num("text-outline", 0.).clamp(0., 60.)
+        } else {
+            0.
+        };
+        let count = lines.len();
+        for (i, line) in lines.iter_mut().enumerate() {
+            let align = s.string("horizontal-text-alignment");
+            // Justifier les espaces, sans écarter les spans contigus d'un même mot.
+            let gaps = if align == "justify"
+                && i + 1 < count
+                && !parts[line.words.last().unwrap().index + 1].4
+            {
+                line.words
+                    .iter()
+                    .skip(1)
+                    .filter(|word| parts[word.index].3)
+                    .count()
+            } else {
+                0
+            };
+            let space = if gaps > 0 {
+                (max_width - line.width).max(0.) / gaps as f32
+            } else {
+                0.
+            };
+            if gaps > 0 {
+                line.width = line.width.max(max_width);
+            }
+            let x = match align {
+                "left" => -max_width * 0.5,
+                "right" => max_width * 0.5 - line.width,
+                "justify" if rtl => max_width * 0.5 - line.width,
+                "justify" => -max_width * 0.5,
+                _ => -line.width * 0.5,
+            };
+            // Chromium aligne la ligne de base sur la grille logique avant la mise à l'échelle.
+            let mid = y + line_h * (i as f32 + 0.5);
+            line.y = if has_break && !rtl {
+                mid.floor()
+            } else {
+                (mid + 0.5).floor()
+            };
+            let mut offset = 0.;
+            for (j, word) in line.words.iter_mut().enumerate() {
+                let (run, k, shaped, separated, _, _, _, ratio, ..) = &parts[word.index];
+                let size = size * ratio;
+                if j > 0 && *separated {
+                    offset += space;
+                }
+                word.tiles = self.raster(
+                    gpu,
+                    *k,
+                    shaped,
+                    (size * factor).ceil().min(size),
+                    stroke * factor,
+                )?;
+                if small {
+                    for tile in &mut word.tiles {
+                        tile.origin = tile.origin.map(|v| v / factor);
+                    }
+                }
+                if let Some(source) = s.r.runs[*run].font.as_deref() {
+                    if source.starts_with("QPC1_p") || source == "qaloon10" {
+                        // La ligne de ces familles s'aligne sur la métrique inférieure de la fonte.
+                        let dy =
+                            (shaped.baseline * size).floor() - (shaped.baseline * size).round();
+                        for tile in &mut word.tiles {
+                            tile.origin[1] += dy;
+                        }
+                    } else if source.starts_with("QPC2_p") {
+                        // La substitution de U+0020 élargit la boîte de ligne en mode QPC V2.
+                        let dy = (size / 32.).round();
+                        for tile in &mut word.tiles {
+                            tile.origin[1] += dy;
+                        }
+                    } else if s.r.runs[*run].verse && s.string("mushaf-style") == "Indopak" {
+                        if let Some(main) = parts.first() {
+                            for tile in &mut word.tiles {
+                                tile.origin[1] = (tile.origin[1]
+                                    - (shaped.baseline * size).round())
+                                    + (main.2.baseline * size).round();
+                            }
+                        }
+                    }
+                }
+                word.index = *run;
+                word.x += offset;
+                if !speech {
+                    word.x = x + if rtl {
+                        line.width - word.x - word.width
+                    } else {
+                        word.x
+                    };
+                }
+            }
+            if speech {
+                line.reorder(x);
+            }
+        }
+        let result = Arc::new(Layout {
+            mask_scale: factor,
+            lines,
+            size,
+            width: w,
+            height: box_h,
+        });
+        if self.layouts.len() >= 256 {
+            self.layouts.clear();
+        }
+        self.layouts.insert(id, result.clone());
+        Ok(result)
+    }
+}
+
+/// Les mots arabes et les glyphes QPC changent d’ordre au milieu d’une phrase latine.
+#[test]
+fn speech_bidi_levels_and_order() {
+    let runs = ["Hello ", "ﺍ ", "\u{e00f}", " world"].map(|v| Run {
+        text: v.into(),
+        ..Run::default()
+    });
+    let (offsets, levels) = speech_levels(&runs, false);
+    assert_eq!(
+        BidiInfo::reorder_visual(&offsets.iter().map(|&i| levels[i]).collect::<Vec<_>>()),
+        vec![0, 2, 1, 3]
+    );
+}

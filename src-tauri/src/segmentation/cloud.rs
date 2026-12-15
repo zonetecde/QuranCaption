@@ -7,8 +7,8 @@ use super::{
 };
 use crate::{
     auth::hugging_face_cloud_token,
-    media::processing::run_media_ffmpeg,
-    path_utils,
+    media::ffmpeg::run_media_ffmpeg,
+    utils::path,
     utils::temp_file::{unique_temp_path, TempFileGuard},
 };
 use bytes::Bytes;
@@ -20,9 +20,6 @@ use reqwest::{
 use std::{cmp::min, fs, time::Duration};
 use tauri::Emitter;
 
-fn emit_status(app: &tauri::AppHandle, step: &str, progress: Option<f64>) {
-    emit_status_for_item(app, step, progress, None, None);
-}
 fn emit_status_for_item(
     app: &tauri::AppHandle,
     step: &str,
@@ -225,7 +222,7 @@ fn prepared_alignment_part(
         _merged_guard = Some(guard);
         path
     } else if let Some(path) = audio_path.as_ref() {
-        path_utils::normalize_existing_path(path)
+        path::normalize_existing_path(path)
     } else {
         return Err("Audio file not found: missing audioPath/audioClips".into());
     };
@@ -329,7 +326,7 @@ fn prepared_audio(
         merged_guard = Some(guard);
         path
     } else if let Some(path) = audio_path.as_ref() {
-        path_utils::normalize_existing_path(path)
+        path::normalize_existing_path(path)
     } else {
         return Err("Audio file not found: missing audioPath/audioClips".into());
     };
@@ -373,7 +370,9 @@ fn prepared_audio(
     Ok((output_path, guard, merged_guard))
 }
 
-pub async fn mfa_timestamps_session(
+/// Récupère les timestamps MFA en réutilisant une session cloud existante.
+#[tauri::command]
+pub async fn get_segmentation_mfa_timestamps_session(
     audio_id: String,
     segments: serde_json::Value,
     granularity: Option<String>,
@@ -390,6 +389,8 @@ pub async fn mfa_timestamps_session(
         .map_err(|e| format!("Session timestamps request failed: {}", e))?;
     json(response, "session timestamps").await
 }
+/// Liste les récitations Preload disponibles (catalogue + chapitres) côté cloud.
+#[tauri::command]
 pub async fn preload_recitations() -> Result<serde_json::Value, String> {
     let response = client(Duration::from_secs(60))?
         .get(url("/recitations"))
@@ -398,12 +399,14 @@ pub async fn preload_recitations() -> Result<serde_json::Value, String> {
         .map_err(|e| e.to_string())?;
     json(response, "recitations catalog").await
 }
+/// Récupère les segments pré-alignés (+ timestamps mot à mot) d'une récitation/chapitre Preload.
+#[tauri::command]
 pub async fn preload_segments(
     recitation: String,
     chapter: i64,
     verse_from: i64,
     verse_to: i64,
-    include_timestamps: bool,
+    include_timestamps: Option<bool>,
 ) -> Result<serde_json::Value, String> {
     let response = client(Duration::from_secs(120))?
         .get(url(&format!(
@@ -413,13 +416,15 @@ pub async fn preload_segments(
         .query(&[
             ("verse_from", verse_from.to_string()),
             ("verse_to", verse_to.to_string()),
-            ("include_timestamps", include_timestamps.to_string()),
+            ("include_timestamps", include_timestamps.unwrap_or(true).to_string()),
         ])
         .send()
         .await
         .map_err(|e| e.to_string())?;
     json(response, "preload segments").await
 }
+/// Liste les récitations audio-only (non publiées, audio seul) côté cloud.
+#[tauri::command]
 pub async fn preload_audio_recitations() -> Result<serde_json::Value, String> {
     let response = client(Duration::from_secs(60))?
         .get(url("/audio-recitations"))
@@ -428,6 +433,8 @@ pub async fn preload_audio_recitations() -> Result<serde_json::Value, String> {
         .map_err(|e| e.to_string())?;
     json(response, "audio recitations catalog").await
 }
+/// Récupère l'URL audio directe d'un chapitre audio-only (sans segments).
+#[tauri::command]
 pub async fn preload_audio(recitation: String, chapter: i64) -> Result<serde_json::Value, String> {
     let response = client(Duration::from_secs(60))?
         .get(url(&format!(
@@ -439,7 +446,9 @@ pub async fn preload_audio(recitation: String, chapter: i64) -> Result<serde_jso
         .map_err(|e| e.to_string())?;
     json(response, "preload audio").await
 }
-pub async fn mfa_timestamps_direct(
+/// Récupère les timestamps MFA directement depuis l'audio courant du projet.
+#[tauri::command]
+pub async fn get_segmentation_mfa_timestamps_direct(
     audio_path: Option<String>,
     audio_clips: Option<Vec<SegmentationAudioClip>>,
     segments: serde_json::Value,
@@ -474,8 +483,10 @@ pub async fn mfa_timestamps_direct(
     json(response, "direct timestamps").await
 }
 
+/// Lance une segmentation Quran cloud via l'API Multi-Aligner.
+#[tauri::command]
 pub async fn segment_quran_audio(
-    app: tauri::AppHandle,
+    app_handle: tauri::AppHandle,
     audio_path: Option<String>,
     audio_clips: Option<Vec<SegmentationAudioClip>>,
     model_name: Option<String>,
@@ -492,7 +503,7 @@ pub async fn segment_quran_audio(
     let selected_riwayah = validate_riwayah(riwayah)?;
     let pad_left_ms = pad_left_ms.unwrap_or(100).min(1000);
     let pad_right_ms = pad_right_ms.unwrap_or(200).min(1000);
-    let part = prepared_alignment_part(&app, audio_path, audio_clips, None, None)?;
+    let part = prepared_alignment_part(&app_handle, audio_path, audio_clips, None, None)?;
     let form = Form::new()
         .part("audio", part)
         .text("pad_left_ms", pad_left_ms.to_string())
@@ -510,9 +521,11 @@ pub async fn segment_quran_audio(
     if !response.status().is_success() {
         return Err(error_text(response, "alignment request").await);
     }
-    read_sse(response, &app).await
+    read_sse(response, &app_handle).await
 }
 
+/// Register settings shared by every chapter in one cloud alignment batch.
+#[tauri::command]
 pub async fn create_quran_alignment_batch(
     model_name: Option<String>,
     device: Option<String>,
@@ -539,8 +552,10 @@ pub async fn create_quran_alignment_batch(
     json(response, "batch creation").await
 }
 
+/// Process one chapter using a previously registered native cloud batch.
+#[tauri::command]
 pub async fn segment_quran_audio_batch(
-    app: tauri::AppHandle,
+    app_handle: tauri::AppHandle,
     audio_path: Option<String>,
     audio_clips: Option<Vec<SegmentationAudioClip>>,
     batch_id: String,
@@ -558,7 +573,7 @@ pub async fn segment_quran_audio_batch(
         return Err("Invalid batch item_id".into());
     }
     let part = prepared_alignment_part(
-        &app,
+        &app_handle,
         audio_path,
         audio_clips,
         Some(&batch_id),
@@ -580,7 +595,7 @@ pub async fn segment_quran_audio_batch(
     if !response.status().is_success() {
         return Err(error_text(response, "batch item request").await);
     }
-    read_sse(response, &app).await
+    read_sse(response, &app_handle).await
 }
 
 #[cfg(test)]

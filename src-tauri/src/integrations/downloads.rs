@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 
 use crate::binaries;
-use crate::path_utils;
+use crate::utils::path;
 use crate::utils::process::configure_command_no_window;
 use tauri::Emitter;
 
@@ -153,7 +153,7 @@ pub async fn download_from_youtube(
         return Err("invalid_download_options".to_string());
     }
 
-    let download_path_buf = path_utils::normalize_input_path(&download_path);
+    let download_path_buf = path::normalize_input_path(&download_path);
     let download_path_str = download_path_buf.to_string_lossy().to_string();
     if let Err(e) = fs::create_dir_all(&download_path_buf) {
         return Err(format!("Unable to create directory: {}", e));

@@ -127,6 +127,7 @@ except Exception as e:
 }
 
 /// Vérifie l'état de préparation des moteurs de segmentation locale.
+#[tauri::command]
 pub async fn check_local_segmentation_ready(
     app_handle: tauri::AppHandle,
     hf_token: Option<String>,

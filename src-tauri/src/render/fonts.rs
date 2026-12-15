@@ -15,7 +15,7 @@ use tauri::Manager;
 static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 const LIMIT: usize = 64 * 1024 * 1024;
 
-/// Donne au lecteur et à l'encodeur accès aux mêmes ressources que la V3.
+/// Donne au lecteur et à l'encodeur accès aux ressources de l’application.
 pub fn init(app: &tauri::AppHandle) {
     APP.get_or_init(|| app.clone());
 }
@@ -114,7 +114,7 @@ pub(super) fn asset(path: &str) -> Result<Vec<u8>, String> {
     Err(format!("asset: {path}"))
 }
 
-/// Lit exclusivement une entrée de la bibliothèque de polices importées de la V3.
+/// Lit exclusivement une entrée de la bibliothèque de polices importées.
 fn imported(id: &str) -> Result<Vec<u8>, String> {
     let dir = APP
         .get()
@@ -144,7 +144,7 @@ fn page_number(value: &str) -> Result<u16, String> {
         .ok_or_else(|| format!("QPC: {value}"))
 }
 
-/// Reprend les familles déclarées dans app.css et les noms de pages du fournisseur V3.
+/// Reprend les familles déclarées dans app.css et les noms de pages des packs QPC.
 fn resolve(name: &str, weight: u16, italic: bool) -> Result<Font, String> {
     let lower = name.to_ascii_lowercase();
     let mut index = 0;
@@ -253,7 +253,7 @@ fn system(name: &str, weight: u16, italic: bool) -> Result<(Vec<u8>, u32), Strin
     }
 }
 
-/// Indexe une fois les métadonnées des polices Android via les commandes V3.
+/// Indexe une fois les métadonnées des polices Android via les commandes de polices système.
 #[cfg(target_os = "android")]
 fn system(name: &str, weight: u16, italic: bool) -> Result<(Vec<u8>, u32), String> {
     use crate::media::system_fonts::{get_system_font_sources, get_system_fonts, SystemFontSource};

@@ -1,4 +1,4 @@
-use crate::media::processing::run_media_ffmpeg;
+use crate::media::ffmpeg::run_media_ffmpeg;
 use std::fs;
 #[cfg(not(target_os = "android"))]
 use std::io::{BufRead, BufReader};
@@ -11,7 +11,7 @@ use tauri::{AppHandle, Emitter};
 
 #[cfg(not(target_os = "android"))]
 use crate::binaries;
-use crate::path_utils;
+use crate::utils::path;
 #[cfg(not(target_os = "android"))]
 use crate::utils::process::configure_command_no_window;
 use crate::utils::temp_file::TempFileGuard;
@@ -157,7 +157,7 @@ fn resolve_source_audio_path(
     }
 
     let raw_audio_path = audio_path.ok_or_else(|| "No audio source was provided".to_string())?;
-    let normalized = path_utils::normalize_existing_path(&raw_audio_path);
+    let normalized = path::normalize_existing_path(&raw_audio_path);
     if !normalized.exists() {
         return Err(format!(
             "Audio file not found: {}",
@@ -201,6 +201,8 @@ fn create_silent_source_audio(duration_s: f64) -> Result<(PathBuf, TempFileGuard
     Ok((path, guard))
 }
 
+/// Genere une nouvelle piste audio Hifz en repetant chaque segment fourni.
+#[tauri::command]
 pub async fn generate_hifz_audio(
     app_handle: AppHandle,
     audio_path: Option<String>,

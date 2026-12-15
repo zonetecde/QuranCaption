@@ -18,7 +18,6 @@ mod binaries;
 mod exports;
 mod integrations;
 mod media;
-mod path_utils;
 mod quran_resources;
 #[cfg(all(feature = "native-preview", any(windows, target_os = "macos", target_os = "android")))]
 mod render;

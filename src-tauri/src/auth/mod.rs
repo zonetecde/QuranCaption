@@ -1,10 +1,9 @@
 #[cfg(desktop)]
 #[path = "desktop.rs"]
-mod storage;
+pub mod storage;
 #[cfg(target_os = "android")]
 #[path = "android.rs"]
-mod storage;
-pub use storage::*;
+pub mod storage;
 
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]

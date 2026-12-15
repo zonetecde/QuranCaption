@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use zip::write::SimpleFileOptions;
 use zip::{ZipArchive, ZipWriter};
 
-use crate::path_utils;
+use crate::utils::path;
 
 const PROJECT_PACKAGE_VERSION: u32 = 1;
 const PROJECT_PACKAGE_MANIFEST: &str = "manifest.json";
@@ -212,7 +212,7 @@ pub fn pack_project_archive(
             return Err("Project package contains duplicate asset names".to_string());
         }
 
-        let source_path = path_utils::normalize_existing_path(&asset.source_path);
+        let source_path = path::normalize_existing_path(&asset.source_path);
         let metadata = fs::metadata(&source_path)
             .map_err(|error| format!("Unable to read project asset: {}", error))?;
         if !metadata.is_file() {
@@ -239,7 +239,7 @@ pub fn pack_project_archive(
             return Err("Project package contains duplicate asset names".to_string());
         }
 
-        let source_path = path_utils::normalize_existing_path(&custom_image.source_path);
+        let source_path = path::normalize_existing_path(&custom_image.source_path);
         let metadata = fs::metadata(&source_path)
             .map_err(|error| format!("Unable to read project custom image: {}", error))?;
         if !metadata.is_file() {
@@ -266,7 +266,7 @@ pub fn pack_project_archive(
             return Err("Project package contains duplicate asset names".to_string());
         }
 
-        let source_path = path_utils::normalize_existing_path(&style_image.source_path);
+        let source_path = path::normalize_existing_path(&style_image.source_path);
         let metadata = fs::metadata(&source_path)
             .map_err(|error| format!("Unable to read project style image: {}", error))?;
         if !metadata.is_file() {
@@ -294,7 +294,7 @@ pub fn pack_project_archive(
             return Err("Project package contains duplicate asset names".to_string());
         }
 
-        let source_path = path_utils::normalize_existing_path(&font.source_path);
+        let source_path = path::normalize_existing_path(&font.source_path);
         let metadata = fs::metadata(&source_path)
             .map_err(|error| format!("Unable to read project font: {}", error))?;
         if !metadata.is_file() {
@@ -338,7 +338,7 @@ pub fn pack_project_archive(
         return Err("Project package manifest is too large".to_string());
     }
 
-    let output_path = path_utils::normalize_output_path(&destination);
+    let output_path = path::normalize_output_path(&destination);
     if let Some(parent) = output_path.parent() {
         fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     }
@@ -451,12 +451,12 @@ pub fn unpack_project_archive(
     source: String,
     destination: String,
 ) -> Result<ProjectPackageManifest, String> {
-    let source_path = path_utils::normalize_existing_path(&source);
+    let source_path = path::normalize_existing_path(&source);
     if !source_path.is_file() {
         return Err("Project package file was not found".to_string());
     }
 
-    let destination_path = path_utils::normalize_output_path(&destination);
+    let destination_path = path::normalize_output_path(&destination);
     if destination_path.exists() {
         return Err("Project package destination already exists".to_string());
     }

@@ -188,7 +188,7 @@ impl Gpu {
     fn text(d: &Device, format: TextureFormat) -> Text {
         let shader = d.create_shader_module(include_wgsl!("shaders/text.wgsl"));
         let pipeline=d.create_render_pipeline(&RenderPipelineDescriptor{
-            label:Some("V3 text"),layout:None,vertex:VertexState{
+            label:Some("Caption text"),layout:None,vertex:VertexState{
                 module:&shader,entry_point:Some("vertex"),compilation_options:Default::default(),
                 buffers:&[VertexBufferLayout{array_stride:std::mem::size_of::<text::Instance>()as u64,step_mode:VertexStepMode::Instance,attributes:&vertex_attr_array![0=>Float32x4,1=>Float32x4,2=>Float32x4,3=>Float32x4,4=>Float32x4,5=>Float32x4]}],
             },
@@ -198,7 +198,7 @@ impl Gpu {
             depth_stencil:None,multisample:Default::default(),multiview:None,cache:None
         });
         let mask = d.create_texture(&TextureDescriptor {
-            label: Some("V3 glyphs"),
+            label: Some("Caption glyphs"),
             size: Extent3d {
                 width: text::SIDE,
                 height: text::SIDE,

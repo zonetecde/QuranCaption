@@ -1,9 +1,9 @@
-use crate::path_utils;
+use crate::utils::path;
 
 /// Extrait une forme d'onde simplifiée (pics normalisés) d'un fichier audio.
 #[tauri::command]
 pub async fn get_audio_waveform(file_path: String) -> Result<Vec<f32>, String> {
-    let path_buf = path_utils::normalize_existing_path(&file_path);
+    let path_buf = path::normalize_existing_path(&file_path);
     if !path_buf.exists() {
         return Err(format!("File not found: {}", path_buf.to_string_lossy()));
     }

@@ -7,8 +7,8 @@ use std::time::UNIX_EPOCH;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
-use crate::media::processing::run_media_ffmpeg;
-use crate::path_utils;
+use crate::media::ffmpeg::run_media_ffmpeg;
+use crate::utils::path;
 
 const TIMELINE_THUMBNAIL_CACHE_VERSION: &str = "v1";
 const MAX_TIMELINE_THUMBNAILS_PER_REQUEST: usize = 32;
@@ -237,7 +237,7 @@ pub async fn get_video_timeline_thumbnails(
     if !(48..=320).contains(&width) || !(32..=180).contains(&height) {
         return Err("Invalid timeline thumbnail dimensions".to_string());
     }
-    let source_path = path_utils::normalize_existing_path(&file_path);
+    let source_path = path::normalize_existing_path(&file_path);
     if !source_path.is_file() {
         return Err(format!("Source file not found: {}", source_path.display()));
     }

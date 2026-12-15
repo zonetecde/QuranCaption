@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
-use crate::media::processing::run_media_ffmpeg;
-use crate::path_utils;
+use crate::media::ffmpeg::run_media_ffmpeg;
+use crate::utils::path;
 use crate::utils::temp_file::{unique_temp_path, TempFileGuard};
 
 use super::types::SegmentationAudioClip;
@@ -17,7 +17,7 @@ pub(crate) fn merge_audio_clips_for_segmentation(
     // Normalisation des clips: chemins canoniques et bornes de temps valides.
     let mut normalized: Vec<(PathBuf, i64, i64, i64)> = Vec::new();
     for clip in clips {
-        let path = path_utils::normalize_existing_path(&clip.path);
+        let path = path::normalize_existing_path(&clip.path);
         if !path.exists() {
             return Err(format!("Audio file not found: {}", path.to_string_lossy()));
         }

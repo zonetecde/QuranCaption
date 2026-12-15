@@ -3,7 +3,9 @@ use std::process::Command;
 use crate::binaries;
 use crate::utils::process::configure_command_no_window;
 
+#[cfg(not(target_os = "android"))]
 const FFPROBE_NOT_FOUND_ERROR: &str = "FFPROBE_NOT_FOUND";
+#[cfg(not(target_os = "android"))]
 const FFPROBE_NOT_EXECUTABLE_ERROR: &str = "FFPROBE_NOT_EXECUTABLE";
 const FFPROBE_EXEC_FAILED_ERROR_PREFIX: &str = "FFPROBE_EXEC_FAILED:";
 
@@ -25,6 +27,7 @@ pub struct BinaryDiagnosticResult {
 }
 
 /// Convertit une erreur de résolution ffprobe en message attendu côté frontend.
+#[cfg(not(target_os = "android"))]
 pub fn map_ffprobe_resolve_error(err: binaries::BinaryResolveError) -> String {
     match err.code.as_str() {
         "BINARY_NOT_FOUND" => FFPROBE_NOT_FOUND_ERROR.to_string(),

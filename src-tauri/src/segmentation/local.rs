@@ -7,7 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::Emitter;
 
 use crate::binaries;
-use crate::path_utils;
+use crate::utils::path;
 use crate::utils::process::configure_command_no_window;
 use crate::utils::temp_file::TempFileGuard;
 
@@ -61,7 +61,7 @@ fn run_local_segmentation_script(
             );
         }
         if matches!(engine, LocalSegmentationEngine::QuranWordTiming) {
-            path_utils::normalize_existing_path(&clips[0].path)
+            path::normalize_existing_path(&clips[0].path)
         } else {
             let (merged_path, guard) = merge_audio_clips_for_segmentation(clips)?;
             _merged_guard = Some(guard);
@@ -72,7 +72,7 @@ fn run_local_segmentation_script(
             merged_path
         }
     } else if let Some(path) = audio_path.as_ref() {
-        path_utils::normalize_existing_path(path)
+        path::normalize_existing_path(path)
     } else {
         return Err("Audio file not found: missing audioPath/audioClips".to_string());
     };
@@ -379,6 +379,7 @@ fn run_local_segmentation_script(
     }
 }
 /// ExÃ©cute la segmentation locale via moteur legacy Whisper.
+#[tauri::command]
 pub async fn segment_quran_audio_local(
     app_handle: tauri::AppHandle,
     audio_path: Option<String>,
@@ -407,6 +408,7 @@ pub async fn segment_quran_audio_local(
     )
 }
 /// ExÃ©cute la segmentation locale via moteur Multi-Aligner avec token HF obligatoire.
+#[tauri::command]
 pub async fn segment_quran_audio_local_multi(
     app_handle: tauri::AppHandle,
     audio_path: Option<String>,
@@ -465,6 +467,7 @@ pub async fn segment_quran_audio_local_multi(
     )
 }
 /// Exécute la segmentation locale via le moteur hors-ligne WordTiming.
+#[tauri::command]
 pub async fn segment_quran_audio_local_word_timing(
     app_handle: tauri::AppHandle,
     audio_path: Option<String>,

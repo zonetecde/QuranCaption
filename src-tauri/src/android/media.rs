@@ -8,7 +8,6 @@ use jni::JavaVM;
 use tauri_plugin_android_media::AndroidMediaExt;
 
 const METADATA_KEY_DURATION: i32 = 9;
-const METADATA_KEY_HAS_AUDIO: i32 = 16;
 const METADATA_KEY_VIDEO_WIDTH: i32 = 18;
 const METADATA_KEY_VIDEO_HEIGHT: i32 = 19;
 pub(crate) static ANDROID_APP_HANDLE: OnceLock<tauri::AppHandle> = OnceLock::new();
@@ -328,18 +327,6 @@ pub fn get_duration_ms(file_path: &Path) -> Result<i64, String> {
         duration
             .parse::<i64>()
             .map_err(|e| format!("Android media duration metadata is invalid: {}", e))
-    })
-}
-
-/// Indique si un média expose une piste audio via MediaMetadataRetriever Android.
-///
-/// @param file_path Chemin du fichier média à analyser.
-/// @returns `true` lorsque la métadonnée Android confirme une piste audio.
-pub fn has_audio(file_path: &Path) -> Result<bool, String> {
-    with_retriever(file_path, |env, retriever| {
-        Ok(extract_metadata(env, retriever, METADATA_KEY_HAS_AUDIO)?
-            .map(|value| value.eq_ignore_ascii_case("yes") || value == "1")
-            .unwrap_or(false))
     })
 }
 

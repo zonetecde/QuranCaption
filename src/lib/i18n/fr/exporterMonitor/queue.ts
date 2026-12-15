@@ -1,4 +1,8 @@
 export default {
+	indexError:
+		'Impossible de lire ou d’enregistrer l’historique des exports. Vérifiez l’accès au dossier des données et l’espace disque disponible.',
+	indexRecovered:
+		'L’historique des exports a été récupéré à partir d’une copie valide. Les éventuelles données endommagées ont été conservées.',
 	downloadsHint: 'Tous les exports sont enregistrés dans Téléchargements.',
 	exportNotificationChannel: 'Exports vidéo',
 	exportKeepOpenCapturing: 'Gardez Quran Caption ouvert pendant la capture des frames.',

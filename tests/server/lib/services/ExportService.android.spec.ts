@@ -3,6 +3,10 @@ import Exportation, { ExportState } from '$lib/classes/Exportation.svelte';
 import { globalState } from '$lib/runes/main.svelte';
 import ExportService, { applyExportProgress } from '$lib/services/ExportService';
 
+vi.mock('@tauri-apps/api/core', async (original) => ({
+	...(await original<typeof import('@tauri-apps/api/core')>()),
+	invoke: vi.fn(async () => null)
+}));
 vi.mock('$lib/platform/capabilities', async (original) => ({
 	...(await original<typeof import('$lib/platform/capabilities')>()),
 	isAndroid: true

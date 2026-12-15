@@ -1,4 +1,8 @@
 export default {
+	indexError:
+		'Unable to read or save the export history. Check access to the data folder and available disk space.',
+	indexRecovered:
+		'The export history was recovered from a valid copy. Any damaged data was kept for inspection.',
 	downloadsHint: 'All exports are saved in the Downloads folder.',
 	exportNotificationChannel: 'Video exports',
 	exportKeepOpenCapturing: 'Keep Quran Caption open while frames are being captured.',

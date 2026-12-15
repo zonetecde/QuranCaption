@@ -1,7 +1,7 @@
 import { durationMs, toSeconds } from '$lib/core/time';
 import { isAndroid } from '$lib/platform/capabilities';
 import { SubtitleClip, VerseRange, type Project } from '$lib/classes';
-import { exists, readTextFile, remove, writeTextFile } from '@tauri-apps/plugin-fs';
+import { exists, remove, writeTextFile } from '@tauri-apps/plugin-fs';
 import { appDataDir, join } from '@tauri-apps/api/path';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -21,6 +21,8 @@ import { Quran } from '$lib/classes/Quran';
 import { notifyLongTaskCompletion } from './UserAttentionService';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
+import ModalManager from '$lib/components/modals/ModalManager';
+import { i18nObject, isLocale } from '$lib/i18n/i18n-util';
 
 /**
  * Parse une date ISO en timestamp millisecondes.
@@ -62,7 +64,35 @@ export interface AddExportOptions {
 	preferences?: Exportation['preferences'];
 }
 
+let indexErrorVisible = false;
+
+/**
+ * Signale les erreurs même au démarrage, avant le montage de la page principale.
+ * @param {unknown} error Diagnostic du stockage natif.
+ * @param {boolean} recovered Indique que la copie valide a été récupérée.
+ * @returns {void}
+ */
+function reportIndexError(error: unknown, recovered = false): void {
+	if (indexErrorVisible) {
+		console.error(error);
+		return;
+	}
+	const language = globalState.settings?.persistentUiState?.language;
+	const L = i18nObject(language && isLocale(language) ? language : 'en');
+	indexErrorVisible = true;
+	void ModalManager.errorModal(
+		L.exporterMonitor.exportsMonitor(),
+		recovered ? L.exporterMonitor.indexRecovered() : L.exporterMonitor.indexError(),
+		String(error)
+	)
+		.catch(console.error)
+		.finally(() => {
+			indexErrorVisible = false;
+		});
+}
+
 export default class ExportService {
+	private static indexWrite: Promise<void> = Promise.resolve();
 	private static progressSaveTimer: ReturnType<typeof setTimeout> | null = null;
 	static exportFolder: string = 'v4/exports/';
 	private static loadedExportIds = new Set<number>();
@@ -244,13 +274,21 @@ export default class ExportService {
 	 * Sauvegarde uniquement les entrées modifiées par cette fenêtre sans écraser celles des autres.
 	 * @returns {Promise<void>} Promesse résolue après la fusion côté Rust.
 	 */
-	static async saveExports(): Promise<void> {
+	static saveExports(): Promise<void> {
+		const write = this.indexWrite.then(() => this.persistExports());
+		this.indexWrite = write.catch((error) => reportIndexError(error));
+		return write;
+	}
+
+	/**
+	 * Fusionne la dernière version de la fenêtre après les écritures déjà demandées.
+	 * @returns {Promise<void>} Fin de la publication native.
+	 */
+	private static async persistExports(): Promise<void> {
 		if (this.progressSaveTimer !== null) {
 			clearTimeout(this.progressSaveTimer);
 			this.progressSaveTimer = null;
 		}
-		await ProjectService.ensureFolder(this.exportFolder);
-
 		const currentIds = new Set(globalState.exportations.map((exp) => exp.exportId));
 		const changedExportIds = new Set(this.ownedExportIds);
 
@@ -263,12 +301,14 @@ export default class ExportService {
 
 		if (changedExportIds.size === 0) return;
 
-		await invoke('merge_export_entries', {
+		const warning = await invoke<string | null>('merge_export_entries', {
 			ownedExportIds: Array.from(changedExportIds),
 			exports: globalState.exportations
 				.filter((exp) => changedExportIds.has(exp.exportId))
 				.map((exp) => exp.toJSON())
 		});
+		if (warning) reportIndexError(warning, true);
+		this.loadedExportIds = currentIds;
 	}
 
 	/**
@@ -276,33 +316,17 @@ export default class ExportService {
 	 * @returns {Promise<void>} Promesse résolue lorsque l'état local est hydraté.
 	 */
 	static async loadExports(): Promise<void> {
-		const filePath = await join(await appDataDir(), 'v4', 'exports.json');
-
-		if ((await exists(filePath)) === false) {
-			// Aucun export trouvé
-			globalState.exportations = [];
-			this.loadedExportIds = new Set();
-			return;
-		}
-
-		let data: unknown[];
 		try {
-			const parsedData: unknown = JSON.parse(await readTextFile(filePath));
-			if (!Array.isArray(parsedData)) throw new Error('Invalid exports data');
-			data = parsedData;
-		} catch {
-			globalState.exportations = [];
-			this.loadedExportIds = new Set();
-			await invoke('merge_export_entries', {
-				ownedExportIds: [],
-				exports: []
-			});
-			return;
+			const [entries, warning] =
+				await invoke<[Record<string, unknown>[], string | null]>('load_export_entries');
+			const exports = entries.map((entry) => Exportation.fromJSON(entry) as Exportation);
+			globalState.exportations = exports;
+			this.loadedExportIds = new Set(exports.map((exp) => exp.exportId));
+			if (warning) reportIndexError(warning, true);
+		} catch (error) {
+			reportIndexError(error);
+			throw error;
 		}
-		globalState.exportations = data.map(
-			(exp) => Exportation.fromJSON(exp as Record<string, unknown>) as Exportation
-		);
-		this.loadedExportIds = new Set(globalState.exportations.map((exp) => exp.exportId));
 
 		// Seule la fenêtre initiale correspond à un vrai redémarrage du processus.
 		if (isAndroid ? window.parent !== window : getCurrentWindow().label !== 'main') return;
@@ -316,13 +340,9 @@ export default class ExportService {
 		});
 
 		if (interruptedExportIds.length > 0) {
-			const interruptedIds = new Set(interruptedExportIds);
-			await invoke('merge_export_entries', {
-				ownedExportIds: interruptedExportIds,
-				exports: globalState.exportations
-					.filter((exp) => interruptedIds.has(exp.exportId))
-					.map((exp) => exp.toJSON())
-			});
+			for (const id of interruptedExportIds) this.ownedExportIds.add(id);
+			await this.saveExports();
+			for (const id of interruptedExportIds) this.ownedExportIds.delete(id);
 		}
 	}
 

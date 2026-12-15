@@ -1,4 +1,8 @@
 export default {
+	indexError:
+		'Riwayat ekspor tidak dapat dibaca atau disimpan. Periksa akses ke folder data dan ruang penyimpanan yang tersedia.',
+	indexRecovered:
+		'Riwayat ekspor dipulihkan dari salinan yang valid. Data yang rusak tetap disimpan untuk diperiksa.',
 	downloadsHint: 'Semua ekspor disimpan di folder Download.',
 	exportNotificationChannel: 'Ekspor video',
 	exportKeepOpenCapturing: 'Biarkan Quran Caption tetap terbuka saat frame sedang diambil.',

@@ -18,6 +18,7 @@ export const ssr = false;
 
 initializeClassRegistry();
 
+let exportsLoaded = false;
 const embedded = typeof window !== 'undefined' && window.parent !== window;
 
 // Initialize PostHog on the main application surface
@@ -33,6 +34,10 @@ export const load = async () => {
 		SpeakersManager.loadSpeakers(),
 		loadSurahNameTranslations()
 	]);
+	if (!embedded && location.pathname !== '/exporter' && !exportsLoaded) {
+		exportsLoaded = true;
+		await ExportService.loadExports().catch(console.error);
+	}
 };
 
 // Load all i18n locales at startup
@@ -42,9 +47,6 @@ loadAllLocales();
 Quran.load();
 
 QPCFontProvider.loadImportedFonts();
-
-// Charge les exports
-if (!embedded) ExportService.loadExports();
 
 // La première synchronisation est gérée par l’écran d’accueil.
 if (!embedded && location.pathname !== '/exporter')

@@ -12873,6 +12873,14 @@ type RootTranslation = {
 	};
 	exporterMonitor: {
 		/**
+		 * U​n​a​b​l​e​ ​t​o​ ​r​e​a​d​ ​o​r​ ​s​a​v​e​ ​t​h​e​ ​e​x​p​o​r​t​ ​h​i​s​t​o​r​y​.​ ​C​h​e​c​k​ ​a​c​c​e​s​s​ ​t​o​ ​t​h​e​ ​d​a​t​a​ ​f​o​l​d​e​r​ ​a​n​d​ ​a​v​a​i​l​a​b​l​e​ ​d​i​s​k​ ​s​p​a​c​e​.
+		 */
+		indexError: string;
+		/**
+		 * T​h​e​ ​e​x​p​o​r​t​ ​h​i​s​t​o​r​y​ ​w​a​s​ ​r​e​c​o​v​e​r​e​d​ ​f​r​o​m​ ​a​ ​v​a​l​i​d​ ​c​o​p​y​.​ ​A​n​y​ ​d​a​m​a​g​e​d​ ​d​a​t​a​ ​w​a​s​ ​k​e​p​t​ ​f​o​r​ ​i​n​s​p​e​c​t​i​o​n​.
+		 */
+		indexRecovered: string;
+		/**
 		 * A​l​l​ ​e​x​p​o​r​t​s​ ​a​r​e​ ​s​a​v​e​d​ ​i​n​ ​t​h​e​ ​D​o​w​n​l​o​a​d​s​ ​f​o​l​d​e​r​.
 		 */
 		downloadsHint: string;
@@ -26103,6 +26111,14 @@ export type TranslationFunctions = {
 		continue: () => LocalizedString;
 	};
 	exporterMonitor: {
+		/**
+		 * Unable to read or save the export history. Check access to the data folder and available disk space.
+		 */
+		indexError: () => LocalizedString;
+		/**
+		 * The export history was recovered from a valid copy. Any damaged data was kept for inspection.
+		 */
+		indexRecovered: () => LocalizedString;
 		/**
 		 * All exports are saved in the Downloads folder.
 		 */

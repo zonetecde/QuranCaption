@@ -1,4 +1,5 @@
 //! Stockage commun aux deux éditeurs et au moteur natif. Aucun chemin ou URL fourni par le projet.
+use crate::utils::temp_file::atomic_write as save;
 use futures_util::{stream, StreamExt, TryStreamExt};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -55,15 +56,6 @@ async fn lock(key: &str) -> tokio::sync::OwnedMutexGuard<()> {
         .or_default()
         .clone();
     mutex.lock_owned().await
-}
-
-/// Remplace le fichier seulement après écriture complète dans le même dossier.
-fn save(path: &Path, bytes: &[u8]) -> Result<()> {
-    let mut tmp = NamedTempFile::new_in(path.parent().ok_or("path")?).map_err(err)?;
-    tmp.write_all(bytes).map_err(err)?;
-    tmp.as_file().sync_all().map_err(err)?;
-    tmp.persist(path).map_err(err)?;
-    Ok(())
 }
 
 /// Empreinte du contenu exact reçu, y compris les notes et les fins de ligne.

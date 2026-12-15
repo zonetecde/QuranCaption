@@ -27,7 +27,8 @@ it('isolates providers, refreshes after seven days and shares an immutable editi
 	};
 	const enc = { ...row, id: 'enc-a' };
 	let qc = { ...row, id: 'qc-a', sha256: 'old' };
-	const installed: Record<string, unknown> = {};
+	const qpc = { ...row, id: 'qpc2', language: '', sha256: 'cached' };
+	const installed: Record<string, unknown> = { qpc2: { bytes: 10, item: qpc } };
 	let downloads = 0;
 	let refreshes = 0;
 	let lastVersion = '1';
@@ -51,10 +52,14 @@ it('isolates providers, refreshes after seven days and shares an immutable editi
 			return {
 				synced: Date.now(),
 				items:
-					provider === 'enc' ? [{ ...enc, version: lastVersion }] : provider === 'qc' ? [qc] : []
+					provider === 'enc' ? [{ ...enc, version: lastVersion }] : provider === 'qc' ? [qc] : [qpc]
 			};
 		}
 		if (command === 'resource_install') {
+			if (id === 'qpc2') {
+				expect(library.progress.qpc2).toBeUndefined();
+				return qpc;
+			}
 			downloads++;
 			if (id === 'qc-a') {
 				if (qc.sha256 === 'old') {
@@ -79,6 +84,8 @@ it('isolates providers, refreshes after seven days and shares an immutable editi
 		throw Error(command);
 	});
 	await localLibrary();
+	await packBytes('qpc2', 'verse-mapping.json');
+	expect(library.progress.qpc2).toBeUndefined();
 	await syncLibrary();
 	expect(refreshes).toBe(0);
 	const editions = translationCatalog.availableTranslations.English.translations;

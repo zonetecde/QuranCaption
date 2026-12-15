@@ -577,6 +577,32 @@ async fn backup_pages(
     Ok(())
 }
 
+/// Le reçu est écrit après validation des 604 polices. Une modification déclenche le contrôle complet.
+fn pages_unchanged(dir: &Path, receipt: &Path) -> bool {
+    let Ok(stamp) = fs::metadata(receipt).and_then(|m| m.modified()) else {
+        return false;
+    };
+    let Ok(files) = fs::read_dir(dir) else {
+        return false;
+    };
+    let mut found = [false; 604];
+    for file in files.flatten() {
+        let name = file.file_name();
+        let Some(n @ 1..=604) = name.to_str().and_then(|s| s.parse::<usize>().ok()) else {
+            continue;
+        };
+        if name != std::ffi::OsStr::new(&n.to_string())
+            || !file.metadata().is_ok_and(|m| {
+                m.is_file() && m.len() > 0 && m.modified().is_ok_and(|date| date < stamp)
+            })
+        {
+            return false;
+        }
+        found[n - 1] = true;
+    }
+    found.into_iter().all(|present| present)
+}
+
 /// Vérifie les pages déjà reçues et reprend uniquement les fichiers manquants ou altérés.
 async fn pages(dir: &Path, item: &Item, progress: &Channel<usize>) -> Result<()> {
     let list: Vec<(usize, String)> =
@@ -593,7 +619,7 @@ async fn pages(dir: &Path, item: &Item, progress: &Channel<usize>) -> Result<()>
             let n = index + 1;
             let path = dir.join(n.to_string());
             if fs::read(&path).is_ok_and(|bytes| valid_page(&bytes, &sha, n, item)) {
-                return Ok(size);
+                return Ok((size, false));
             }
             let relative = if item.id == "qpc4" {
                 format!("v4/colrv1/ttf/p{n}.ttf")
@@ -613,12 +639,12 @@ async fn pages(dir: &Path, item: &Item, progress: &Channel<usize>) -> Result<()>
                 return Err("cdn".into());
             }
             save(&path, &bytes)?;
-            Ok::<usize, String>(size)
+            Ok::<_, String>((size, true))
         })
         .buffer_unordered(5);
     let mut pending = Box::pin(pending);
     loop {
-        let size = match pending.try_next().await {
+        let (size, downloaded) = match pending.try_next().await {
             Ok(Some(size)) => size,
             Ok(None) => break,
             Err(error) if error == "cdn" && item.id == "qpc2" && item.fallback.is_some() => {
@@ -628,7 +654,9 @@ async fn pages(dir: &Path, item: &Item, progress: &Channel<usize>) -> Result<()>
             Err(error) => return Err(error),
         };
         done += size;
-        let _ = progress.send(done);
+        if downloaded {
+            let _ = progress.send(done);
+        }
     }
     Ok(())
 }
@@ -697,6 +725,13 @@ pub async fn resource_install(
     let cached = pack
         && !force
         && fs::read(folder.join(&item.sha256).join("data")).is_ok_and(|b| hash(&b) == item.sha256);
+    if cached && id.starts_with("qpc") {
+        if let Some((old, path)) = &previous {
+            if old.sha256 == item.sha256 && pages_unchanged(path, &folder.join("current.json")) {
+                return Ok(old.clone());
+            }
+        }
+    }
     if !cached {
         let bytes = get(&url, item.size.min(64 * 1024 * 1024), |n| {
             let _ = progress.send(n);
@@ -740,6 +775,35 @@ pub async fn resource_install(
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Le démarrage réutilise un pack complet et détecte une suppression ou une réécriture.
+    #[test]
+    fn cached_pages_follow_receipt() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path();
+        let receipt = path.join("current.json");
+        for n in 1..=604 {
+            fs::write(path.join(n.to_string()), b"font").unwrap();
+        }
+        assert!(!pages_unchanged(path, &receipt));
+        let stamp = SystemTime::now() + Duration::from_secs(60);
+        fs::File::create(&receipt)
+            .unwrap()
+            .set_modified(stamp)
+            .unwrap();
+        assert!(pages_unchanged(path, &receipt));
+        let page = path.join("42");
+        fs::write(&page, b"oops").unwrap();
+        fs::File::options()
+            .write(true)
+            .open(&page)
+            .unwrap()
+            .set_modified(stamp)
+            .unwrap();
+        assert!(!pages_unchanged(path, &receipt));
+        fs::remove_file(page).unwrap();
+        assert!(!pages_unchanged(path, &receipt));
+    }
+
     /// Vérifie une vraie édition en local lorsque le fichier d'audit est fourni.
     #[test]
     fn original_csv() {

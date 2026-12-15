@@ -200,7 +200,7 @@ export function installResource(id: string, force = false): Promise<void> {
 		const item = resourceInfo(id);
 		if (!item && !force && library.installed[id]?.item) return;
 		if (!item) throw new Error(id);
-		library.progress[id] = 0;
+		if (!library.installed[id]?.item || force) library.progress[id] = 0;
 		delete library.failures[id];
 		const progress = new Channel<number>();
 		progress.onmessage = (bytes) => {

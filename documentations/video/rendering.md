@@ -320,6 +320,89 @@ statut complet. Les tableaux indiquent, dans cet ordre, les tailles JSON réenco
 couples médiane / 95e centile en millisecondes sur 200 mesures après 20 tours de chauffe. Le témoin
 reprend le format historique. Ces mesures excluent le traitement Svelte.
 
+### Retrait du rendu HTML de la prévisualisation (Windows)
+
+Comparaison locale des interfaces de `9e3147c31` et `5393d83ae` sur un Core i7-13620H. Même instance
+de Tauri et même moteur final pour les deux séries, compilé avec
+`cargo build --release --offline --bin qurancaption`, client Vite de production servi sur la boucle
+locale, WebView2 de 1024 × 768 et GPU Intel UHD en DirectX 12. Le client de mesure donne accès aux
+modules du projet depuis Playwright. Le test utilise l'exécutable local hors installateur.
+
+Les deux projets de test synthétiques durent 20 s et comprennent 40 clips de 500 ms, deux images
+fixes avec un fondu de 1,2 s à 10 s, une rotation de −7°, deux images clés et deux éléments
+personnalisés (texte et image). La récitation en 960 × 540 associe la police Hafs et une traduction
+française. Le discours en 540 × 960 mêle français et arabe. Les clips répètent le même texte. La vue
+Style garde la grille active. Les noms de sourate et de récitant sont désactivés dans cette série
+pour isoler la couche Svelte du changement de centrage de ces libellés. Il n'y a ni décodage vidéo
+continu ni audio dans ces projets.
+
+Après échauffement, trois cycles par projet et par version sur batterie. L'ancienne interface passe
+d'abord la récitation puis le discours. La nouvelle les passe en ordre inverse. Chaque cycle
+enchaîne 5,5 s de lecture de 7 à 12,5 s, 20 demandes espacées de 35 ms (positions
+`300 + (3509 × i) % 18500` en ms), 12 alternances de corps 115 et 100 à 3,4 s, puis 24 mouvements de
+2 px suivis d'un `pointercancel`. Pour chaque changement de style, la mesure attend la prochaine
+présentation avec un sondage IPC toutes les 5 ms. La mesure du geste va de la distribution de
+l'événement synthétique au prochain rappel d'animation. Les coordonnées présentées par Rust servent
+à contrôler le déplacement puis le retour à l'origine.
+
+| Mesure                                  | Récitation avant | Récitation après | Discours avant | Discours après |
+| --------------------------------------- | ---------------: | ---------------: | -------------: | -------------: |
+| Descendants de la surface au repos      |               17 |                2 |             16 |              2 |
+| Éléments de composition HTML            |                6 |                0 |              4 |              0 |
+| CPU moyen en % d'un cœur                |            120,6 |            123,1 |          121,6 |          109,6 |
+| Mémoire privée en Mio                   |            1 013 |              935 |          1 016 |            917 |
+| Durée du scénario en s                  |             57,5 |             52,7 |           50,3 |           48,4 |
+| Présentations par seconde               |            26,21 |            24,33 |          26,72 |          23,59 |
+| Intervalle rAF au 95e centile en ms     |             52,7 |             18,7 |           31,7 |           20,6 |
+| Dernière recherche en ms                |              784 |              406 |            899 |            789 |
+| Style, médiane en ms                    |              452 |              500 |            180 |            200 |
+| Geste, médiane en ms                    |             23,7 |              8,0 |           24,5 |            8,1 |
+| Geste, 95e centile en ms                |              215 |              198 |            199 |            128 |
+| Présentations pendant les 24 mouvements |                4 |                3 |              5 |              4 |
+
+Médianes des trois cycles, sauf CPU et mémoire. Le débit compte les incréments de `presentation` du
+moteur et la ligne rAF mesure les intervalles entre deux rappels de la WebView. Le délai de
+recherche va de la dernière demande à la confirmation de `sampleUs`. La latence de style est une
+estimation car le statut ne confirme pas individuellement la révision de chaque paramètre. Le CPU
+additionne les secondes processeur de l'application et de ses six descendants WebView2, divisées par
+la durée du scénario complet. 100 % équivaut à un cœur. Les octets privés sont relevés à la fin et
+ne représentent pas un pic. Le cache GPU, les autres processus et l'ordonnancement influencent ces
+mesures.
+
+La WebView répond plus vite et occupe moins de mémoire dans cette série. La fréquence des
+présentations natives baisse et la réponse aux styles ralentit. Le nombre de présentations pendant
+le geste dépend aussi de sa durée puisque le script envoie un mouvement par rappel d'animation. Les
+recherches rapides sont regroupées en une présentation. Leurs latences individuelles varient de 401
+à 1 247 ms. Trois cycles sur batterie ne suffisent pas pour attribuer le ralentissement natif à une
+cause précise. Une première série avec les deux moteurs respectifs et les décorations actives a
+donné 29,4 puis 26,1 présentations/s en récitation et 29,4 puis 26,7 en discours.
+
+La surface ne contient plus de réplique des calques. Aucune lecture de `Range.getClientRects` sous
+cette surface n'a été comptée, y compris avant le changement sur ces contenus. Le gain lié à cette
+API seule ne peut donc pas être chiffré. Le JavaScript de production, instrumentation incluse, passe
+de 3 749 153 à 3 669 359 octets non compressés et les catalogues de styles de 78 340 à 65 520
+octets.
+
+Pour le contrôle visuel, chaque interface a aussi été testée avec son propre moteur et les
+décorations actives. Les deux PNG de référence à 10 s et les deux JPEG produits avec les deux
+éléments personnalisés sélectionnés ont été comparés par SHA-256, format par format, entre les deux
+révisions. La coupe tombe à opacité nulle pour les sous-titres. Pour vérifier le texte visible, la
+série à moteur constant ajoute les PNG à 9,75 et 10,25 s et un JPEG à 9,75 s. Les mesures de
+vignette incluent la copie du projet, la préparation, le rendu et la récupération du JPEG. Les
+médianes de cinq générations à 10 s passent de 3,37 à 3,52 s pour la récitation et de 3,26 à 4,06 s
+pour le discours. Ces mesures sur deux sessions Windows distinctes ne permettent pas d'attribuer
+l'écart à la migration. Avant de mettre en cache un périphérique GPU, mesurer séparément la
+préparation des ressources, la création de la scène, le rendu et l'encodage JPEG.
+
+Lors d'un glissement de la traduction depuis la zone vide du cadre, la position logique Y passe de
+745,5 à 876 et revient à 745,5 après annulation, à 3,4 s. Sur batterie, contrôler le retour à
+l'origine sur une nouvelle présentation. Le premier sondage à 300 ms peut encore voir l'ancienne
+géométrie. Un essai dédié de `pointercancel` sur l'arabe a confirmé le retour à Y = 430 après
+environ 341 ms. Les deux exports H.264 du segment 9,2 à 10,8 s ont produit chacun 48 images.
+
+Les ressources et les compositions de contrôle sont locales. Refaire le test sur les matériels
+cibles avant toute extrapolation à un montage vidéo long ou à un téléphone.
+
 ## Adaptations par système
 
 - **Windows** — `prepare` configure la transparence et la fenêtre native derrière WebView2. wgpu

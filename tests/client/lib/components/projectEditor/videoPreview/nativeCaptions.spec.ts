@@ -342,7 +342,7 @@ test('uses the clip reading and translated verse range without leaking them to t
 	const number = vi.spyOn(RiwayahProvider, 'getTranslationVerseNumber').mockReturnValue('1-2');
 	try {
 		const [a, b] = nativeCaptions(project, 60);
-		expect(a.rows.find((r) => r.id === 'arabic')?.runs).toContainEqual({
+		expect(a.rows.find((r) => r.id === 'arabic')?.runs[1]).toMatchObject({
 			text: 'نص',
 			font: 'warsh10'
 		});
@@ -350,7 +350,7 @@ test('uses the clip reading and translated verse range without leaking them to t
 			text: '1-2. ',
 			verse: true
 		});
-		expect(b.rows.find((r) => r.id === 'arabic')?.runs).toContainEqual({
+		expect(b.rows.find((r) => r.id === 'arabic')?.runs[1]).toMatchObject({
 			text: 'الحمد',
 			font: 'Hafs'
 		});

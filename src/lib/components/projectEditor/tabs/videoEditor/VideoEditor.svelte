@@ -45,6 +45,9 @@
 		const custom = layer.startsWith('custom:') && !isSubtitleLayer(project, layer);
 		return textStyle(project, layer, custom ? 'text' : 'horizontal-position') ? layer : undefined;
 	});
+	$effect(() => {
+		if (textLayer && !compact) inspector.open = true;
+	});
 	const selectedTransition = $derived(compact ? undefined : inspectedTransition());
 	let workWidth = $state(0);
 	const narrow = $derived(compact || workWidth < 630);

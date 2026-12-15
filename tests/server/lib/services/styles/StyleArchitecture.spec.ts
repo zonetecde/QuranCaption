@@ -1,15 +1,12 @@
-import { getProjectSession } from '$lib/editor/session/projectSession';
 import { describe, expect, it } from 'vitest';
 
 import { Category, Style, StylesData, VideoStyle } from '$lib/classes/styles';
 import { CustomTextClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { CustomTextTrack } from '$lib/classes/timeline/tracks';
-import { globalState } from '$lib/runes/globalState.svelte';
 import {
 	loadCustomStyleCategoryDefinition,
-	loadStyleCategoryDefinitions,
-	type RawCategoryDefinition
+	loadStyleCategoryDefinitions
 } from '$lib/services/styles/StyleDefinitionCatalog';
 import { applyStyleMutation, coerceStyleValue } from '$lib/services/styles/StyleMutationService';
 import { applySegmentationRiwayahToProject } from '$lib/services/segmentation/riwayah';

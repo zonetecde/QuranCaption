@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { tick } from 'svelte';
+import { fromStore, writable } from 'svelte/store';
 import type { StyleName } from '$lib/classes/styles';
 import { ProjectEditorTabs } from '$lib/classes/enums';
 import Settings from '$lib/classes/settings/Settings.svelte';
@@ -93,9 +94,10 @@ async function setup(id = 'arabic', fit = true) {
 			2
 		)
 	};
+	const presenting = fromStore(writable(true));
 	const component = render(PreviewInteractions, {
 		target: document.body.appendChild(document.createElement('div')),
-		context: new Map([[previewGeometryKey, () => frame]])
+		context: new Map([[previewGeometryKey, () => (presenting.current ? frame : undefined)]])
 	});
 	const root = component.container.querySelector<HTMLElement>('#overlay')!;
 	/** @param {string} type Événement. @param {number} [dx] Delta X écran. @param {number} [dy] Delta Y écran.
@@ -126,6 +128,7 @@ async function setup(id = 'arabic', fit = true) {
 	const handle = root.querySelector<HTMLElement>('.subtitle-resize-bottom-right')!;
 	return {
 		root,
+		presenting,
 		project,
 		clips,
 		frame,
@@ -282,6 +285,27 @@ test.each(['surah-name', 'reciter-name', 'verse-number', 'ayah'])(
 		expect(y.keyframes).toHaveLength(1);
 	}
 );
+
+test('keeps rapid nudges while waiting for Rust but drops the cached frame on seek', async () => {
+	const { project, styles, root, pointer, presenting, frame } = await setup('arabic', false);
+	project.projectEditorState.timeline.cursorPosition = frame.sampleUs / 1000;
+	pointer('pointerdown');
+	pointer('pointerup');
+	await tick();
+	const x = Number(styles.getEffectiveValue('horizontal-position'));
+	root.dispatchEvent(
+		new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight', shiftKey: true })
+	);
+	presenting.current = false;
+	await tick();
+	for (let i = 0; i < 8; i++)
+		root.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight' }));
+	expect(styles.getEffectiveValue('horizontal-position')).toBe(x + 18);
+	project.projectEditorState.timeline.cursorPosition = 1700;
+	await tick();
+	root.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight' }));
+	expect(styles.getEffectiveValue('horizontal-position')).toBe(x + 18);
+});
 
 test('preserves selection through hover and only nudges with preview focus', async () => {
 	const { project, styles, root, pointer, history } = await setup('arabic', false);

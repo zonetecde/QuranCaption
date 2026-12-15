@@ -751,8 +751,7 @@ export default [
 				label: 'positioning',
 				order: 1,
 				categoryOrder: 0
-			},
-			layerControl: true
+			}
 		},
 		styles: [
 			textDefaults['vertical-position'],

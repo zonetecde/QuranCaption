@@ -553,6 +553,75 @@ describe('timeline multipiste', () => {
 	});
 });
 
+it.each(['recitation', 'speech'] as const)(
+	'freezes the %s multitrack scene across edits and reopening',
+	(kind) => {
+		const video = new AssetTrack(TrackType.Video);
+		const audio = new AssetTrack(TrackType.Audio);
+		const hidden = new AssetTrack(TrackType.Video);
+		hidden.hidden = true;
+		const source = kind === 'speech' ? new SpeechTrack() : new SubtitleTrack();
+		const movie = asset(101, AssetType.Video, 8000);
+		const sound = asset(102, AssetType.Audio, 8000);
+		const timeline = new Timeline([source, new CustomTextTrack(), hidden, video, audio]);
+		const project = new Project(
+			new ProjectDetail('Scene', 'Voice', undefined, undefined, undefined, null, null, kind),
+			new ProjectContent(timeline, [movie, sound])
+		);
+		timeline.analysisTrackId = audio.id;
+		timeline.videoTrackId = video.id;
+		hidden.clips = [new AssetClip(0, 4000, movie.id)];
+		for (const [track, media] of [
+			[video, movie],
+			[audio, sound]
+		] as const) {
+			const left = new AssetClip(0, 2000, media.id);
+			const right = new AssetClip(2000, 4000, media.id);
+			right.sourceStartTime = 1000;
+			track.clips = [left, right];
+			track.transitions = [
+				{
+					...videoTransition,
+					effect: track === audio ? 'cross-fade-0db' : 'cross-dissolve',
+					outgoingId: left.id,
+					incomingId: right.id,
+					duration: 500,
+					alignment: 'center'
+				}
+			];
+		}
+		const preview = nativeMedia(project, 29.97);
+		expect(preview).toMatchObject({
+			fps: 30000,
+			fpsDenominator: 1001,
+			videos: [
+				{ start: 0, end: 2 },
+				{ start: 2, end: 4, offset: 1 }
+			],
+			transitions: [{ startMs: 1750, endMs: 2250, effect: 'cross-dissolve' }],
+			audios: [
+				{ start: 0, end: 2.25, audioTransitions: [{ incoming: false }] },
+				{ start: 1.75, end: 4, offset: 0.75, audioTransitions: [{ incoming: true }] }
+			]
+		});
+		const snapshot = JSON.stringify(encodeProject(project));
+		const { history } = getProjectSession(project);
+		history.track('hide video', () => {
+			video.hidden = true;
+		});
+		expect(nativeMedia(project).transitions).toEqual([]);
+		const reopened = decodeProject(JSON.parse(snapshot));
+		expect(reopened.kind).toBe(kind);
+		expect(reopened.content.timeline).toMatchObject({
+			analysisTrackId: audio.id,
+			videoTrackId: video.id
+		});
+		expect(nativeMedia(reopened, 29.97)).toEqual(preview);
+		expect(history.undo()).toBe(true);
+		expect(nativeMedia(project, 29.97)).toEqual(preview);
+	}
+);
+
 describe('editor transitions', () => {
 	it('finishes at a legacy cut before outgoing EOF and immediately plays incoming preroll', () => {
 		const { project, v1, movie } = fixture();
@@ -777,3 +846,48 @@ describe('editor transitions', () => {
 		expect(v1.transitions).toHaveLength(1);
 	});
 });
+
+it.skipIf(!process.env.QC_BENCH)(
+	'profiles native media projection by transition density',
+	() => {
+		for (const count of [10, 100, 1000]) {
+			const { project, v1, movie } = fixture();
+			v1.clips = Array.from({ length: count }, (_, index) => {
+				const clip = new AssetClip(index * 1000, (index + 1) * 1000, movie.id);
+				clip.id = index + 1;
+				clip.sourceStartTime = 1000;
+				return clip;
+			});
+			const cuts = transitionCuts(project, v1);
+			for (const stride of [0, 10, 1]) {
+				v1.transitions = cuts.flatMap(({ outgoingId, incomingId }, index) =>
+					stride && index % stride === 0
+						? [
+								{
+									...videoTransition,
+									outgoingId,
+									incomingId,
+									duration: 400,
+									alignment: 'center' as const
+								}
+							]
+						: []
+				);
+				for (let i = 0; i < 3; i++)
+					expect(nativeMedia(project).transitions).toHaveLength(v1.transitions.length);
+				const samples = Array.from({ length: 20 }, () => {
+					const start = performance.now();
+					nativeMedia(project);
+					return performance.now() - start;
+				}).sort((a, b) => a - b);
+				console.log({
+					count,
+					transitions: v1.transitions.length,
+					median: (samples[9] + samples[10]) / 2,
+					p95: samples[18]
+				});
+			}
+		}
+	},
+	600_000
+);

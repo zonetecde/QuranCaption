@@ -30,7 +30,7 @@ function loadHarfBuzz(): Promise<HarfBuzz> {
  * @returns {Promise<{ font: Font; unitsPerEm: number }>} Police et échelle de ses glyphes.
  */
 async function loadFont(hb: HarfBuzz, riwayah: NonHafsRiwayah) {
-	const response = await fetch(`/riwayat/${riwayah.toLowerCase()}/font.ttf`);
+	const response = await fetch(`/resources/riwayat/${riwayah.toLowerCase()}/font.ttf`);
 	if (!response.ok)
 		throw new Error(`Could not load the ${riwayah} export font: ${response.status}`);
 	const blob = hb.createBlob(await response.arrayBuffer());

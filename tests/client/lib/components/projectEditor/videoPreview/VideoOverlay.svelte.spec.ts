@@ -285,6 +285,8 @@ function createLastWordsQpcSubtitle(
  * @returns {void}
  */
 function seedQpc2PreviewFixture(): void {
+	// Les scénarios vérifient les noms de familles et les glyphes injectés, sans téléchargement Tauri.
+	vi.spyOn(QPCFontProvider.fontLoadPromises, 'get').mockResolvedValue(undefined);
 	QPCFontProvider.qpc2Glyphs = {
 		'1:1:1': 'ﱁ',
 		'1:1:2': 'ﱂ',
@@ -370,6 +372,8 @@ function setupVideoOverlayFixture(
 			updatePercentageTranslated: vi.fn()
 		}
 	} as never;
+	// Le constructeur de Project rattache normalement les clips à leur session.
+	getProjectSession(globalState.currentProject!);
 
 	return {
 		async setCursor(nextCursorPosition: number) {
@@ -468,6 +472,84 @@ describe('Video overlay subtitle preview', () => {
 		QPCFontProvider.qpc2Glyphs = undefined;
 		QPCFontProvider.verseMappingV2 = undefined;
 	});
+
+	// Mesure volontaire du coût de la couche historique, sans décodage ni IPC.
+	if (import.meta.env.VITE_BENCH_PREVIEW === '1') {
+		test.each(['absent', 'standard', 'constrained'])(
+			'benchmark overlay %s',
+			async (mode) => {
+				const clips = Array.from({ length: 100 }, (_, i) =>
+					createVerseSubtitle(i * 1000, i * 1000 + 999, 'سبحان الله '.repeat(4), 'Translation')
+				);
+				const fixture = setupVideoOverlayFixture(clips, { cursorPosition: 100 });
+				const arabic = fixture.videoStyle.getStylesOfTarget('arabic');
+				const constrained = mode === 'constrained';
+				const size = constrained ? 96 : 42;
+				arabic.setStyle('font-size', size);
+				arabic.generateCSS = () =>
+					`width: 600px; font-size: ${arabic.findStyle('font-size').value}px;`;
+				if (constrained) {
+					arabic.setStyle('max-line', 1);
+					fixture.videoStyle.getStylesOfTarget('global').setStyle('anti-collision', true);
+				}
+				const host = mode === 'absent' ? undefined : render(VideoOverlay).container;
+				if (host) {
+					host.style.cssText = 'position:relative;width:1280px;height:720px';
+					const mask = document.createElement('style');
+					mask.textContent =
+						'#subtitles-backgrounds, #subtitles-container .subtitle > span:not(.subtitle-resize-frame) { opacity: 0 !important }';
+					host.append(mask);
+				}
+				/** @returns {Promise<void>} Fin du calcul asynchrone ou échec de la mesure. */
+				async function ready(): Promise<void> {
+					await tick();
+					const start = performance.now();
+					while (host && getSubtitlesContainer(host)?.style.opacity !== '1') {
+						if (performance.now() - start > 2000) throw new Error('Overlay layout timed out');
+						await new Promise((resolve) => setTimeout(resolve, 2));
+					}
+				}
+				await ready();
+				const ranges = vi.spyOn(Range.prototype, 'getClientRects');
+				for (const action of ['play', 'seek', 'style']) {
+					await fixture.setPlaying(action === 'play');
+					await ready();
+					ranges.mockClear();
+					const ticks: number[] = [];
+					const elapsed: number[] = [];
+					for (let i = 1; i <= (action === 'play' ? 60 : 20); i++) {
+						const start = performance.now();
+						if (action === 'style') {
+							arabic.setStyle('font-size', size + i);
+							globalState.getTimelineState.previewRefreshToken++;
+							await tick();
+						} else {
+							await fixture.setCursor(action === 'play' ? 100 + 30 * i : 2500 + i * 1000);
+						}
+						ticks.push(performance.now() - start);
+						await ready();
+						elapsed.push(performance.now() - start);
+					}
+					/** @param {number[]} samples Temps en ms. @returns {number} Médiane arrondie. */
+					function median(samples: number[]): number {
+						samples.sort((a, b) => a - b);
+						const i = samples.length / 2;
+						return Math.round((samples[i - 1] + samples[i]) * 5) / 10;
+					}
+					console.log(
+						JSON.stringify({
+							mode,
+							action,
+							tickMs: median(ticks),
+							elapsedMs: median(elapsed),
+							ranges: ranges.mock.calls.length
+						})
+					);
+				}
+			},
+			30000
+		);
+	}
 
 	test('keeps the editor hidden until the current layout fits, even after a seek', async () => {
 		vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -1907,13 +1989,9 @@ describe('Translation inline styles', () => {
 		globalState.settings = undefined;
 	});
 
-	test('renders the bundled As-Sa’di tafsir in Arabic reading order without editorial text', async () => {
+	test('renders the As-Sa’di tafsir in Arabic reading order without editorial text', async () => {
 		const edition = 'ara-tafsir-al-saadi';
-		const { chapter } = (await (await fetch(`/translations/${edition}/20.json`)).json()) as {
-			chapter: Array<{ verse: number; text: string }>;
-		};
-		const text3 = chapter.find(({ verse }) => verse === 3)!.text;
-		const text23 = chapter.find(({ verse }) => verse === 23)!.text;
+		const { text3, text23 } = await import('../../../../../fixtures/v3/tafsir-20.json');
 		const clips = [
 			new SubtitleClip(0, 999, 20, 3, 0, 2, 'Arabic', [], false, false, {
 				[edition]: new VerseTranslation(text3, 'completed by default')

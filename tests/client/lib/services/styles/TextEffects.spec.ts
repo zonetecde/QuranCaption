@@ -32,8 +32,8 @@ let compositeDefinitions: RawStyleDefinition[];
 
 beforeAll(async () => {
 	[definitions, compositeDefinitions, qpcText] = await Promise.all(
-		['/styles/styles.json', '/styles/compositeStyles.json', '/QPC2/qpc-v2.json'].map(async (path) =>
-			(await fetch(path)).json()
+		['/styles/styles.json', '/styles/compositeStyles.json', '/resources/qpc2/qpc-v2.json'].map(
+			async (path) => (await fetch(path)).json()
 		)
 	);
 });
@@ -68,9 +68,9 @@ async function createText(font: string, text: string): Promise<HTMLElement> {
 	const fonts = document.createElement('style');
 	fonts.textContent = `
 		@font-face { font-family: EffectsHafs; src: url('/Hafs.ttf'); }
-		@font-face { font-family: EffectsQpc1; src: url('/QPC2/fonts/QPC2_p001.woff2'); }
-		@font-face { font-family: EffectsQpc293; src: url('/QPC2/fonts/QPC2_p293.woff2'); }
-		@font-face { font-family: EffectsQpc604; src: url('/QPC2/fonts/QPC2_p604.woff2'); }
+		@font-face { font-family: EffectsQpc1; src: url('/tests/fixtures/v3/QPC2_p001.woff2'); }
+		@font-face { font-family: EffectsQpc293; src: url('/tests/fixtures/v3/QPC2_p293.woff2'); }
+		@font-face { font-family: EffectsQpc604; src: url('/tests/fixtures/v3/QPC2_p604.woff2'); }
 	`;
 	const root = document.createElement('div');
 	root.style.cssText = 'width:800px;height:220px;position:relative;';
@@ -136,24 +136,33 @@ function mountEffects(paragraph: HTMLElement, css: string): void {
  * @returns {number} Nombre de pixels rouges trop éloignés du remplissage.
  */
 function countOutlineSpikes(reference: ImageData, actual: ImageData, radius: number): number {
+	const { width, height, data } = actual;
+	// Sur chaque ligne, mémoriser le dernier pixel rempli (+1, zéro si absent).
+	const lastFill = new Uint32Array(width * height);
+	for (let y = 0; y < height; y++) {
+		let last = 0;
+		for (let x = 0; x < width; x++) {
+			const i = y * width + x;
+			if (reference.data[i * 4 + 3] > 32) last = x + 1;
+			lastFill[i] = last;
+		}
+	}
+	const extent = Math.floor(radius);
+	const spans = Array.from({ length: extent + 1 }, (_, dy) =>
+		Math.floor(Math.sqrt(radius * radius - dy * dy))
+	);
 	let spikes = 0;
-	const extent = Math.ceil(radius);
-	for (let y = 0; y < actual.height; y++) {
-		for (let x = 0; x < actual.width; x++) {
-			const index = (y * actual.width + x) * 4;
-			if (actual.data[index + 3] < 128 || actual.data[index] < actual.data[index + 1] + 100)
-				continue;
+	for (let y = 0; y < height; y++) {
+		for (let x = 0; x < width; x++) {
+			const index = (y * width + x) * 4;
+			if (data[index + 3] < 128 || data[index] < data[index + 1] + 100) continue;
 			let nearFill = false;
-			for (let dy = -extent; dy <= extent && !nearFill; dy++) {
-				for (let dx = -extent; dx <= extent; dx++) {
-					if (dx * dx + dy * dy > radius * radius) continue;
-					const px = x + dx,
-						py = y + dy;
-					if (px < 0 || py < 0 || px >= actual.width || py >= actual.height) continue;
-					if (reference.data[(py * actual.width + px) * 4 + 3] > 32) {
-						nearFill = true;
-						break;
-					}
+			for (let py = Math.max(0, y - extent); py <= Math.min(height - 1, y + extent); py++) {
+				const span = spans[Math.abs(py - y)];
+				const right = Math.min(width - 1, x + span);
+				if (lastFill[py * width + right] > Math.max(0, x - span)) {
+					nearFill = true;
+					break;
 				}
 			}
 			if (!nearFill) spikes++;

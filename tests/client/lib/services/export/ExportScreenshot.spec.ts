@@ -25,7 +25,7 @@ async function createOverlay(): Promise<HTMLElement> {
 	const style = document.createElement('style');
 	style.textContent = `
 		@font-face { font-family: QCExportHafs; src: url('/Hafs.ttf') format('truetype'); }
-		@font-face { font-family: QCExportQpc; src: url('/QPC2/fonts/QPC2_p293.woff2') format('woff2'); }
+		@font-face { font-family: QCExportQpc; src: url('/tests/fixtures/v3/QPC2_p293.woff2') format('woff2'); }
 	`;
 	const root = document.createElement('div');
 	root.style.cssText = 'position:relative;width:320px;height:180px;background:transparent';
@@ -440,7 +440,7 @@ describe('contexte de capture réutilisé par worker', () => {
 			const backgroundBlob = await domToBlob(root);
 			const font = getRiwayahFontFamily(riwayah);
 			const style = document.createElement('style');
-			style.textContent = `@font-face { font-family: ${font}; src: url('/riwayat/${riwayah.toLowerCase()}/font.woff2'); }`;
+			style.textContent = `@font-face { font-family: ${font}; src: url('/resources/riwayat/${riwayah.toLowerCase()}/font.woff2'); }`;
 			document.head.append(style);
 			elements.push(style);
 			await document.fonts.load(`48px ${font}`);

@@ -1,3 +1,5 @@
+import { desktopShortcuts } from '$lib/platform/capabilities';
+import { matchesKey } from '$lib/services/shortcutKeys';
 import { getProjectSession } from '$lib/editor/projectSession';
 import { globalState } from '$lib/runes/main.svelte';
 import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
@@ -39,26 +41,29 @@ export function inputHistory(node: HTMLInputElement, label: string) {
 		node.addEventListener('pointercancel', finish, options);
 		node.addEventListener('lostpointercapture', finish, options);
 	}
-	node.addEventListener(
-		'keydown',
-		(event) => {
-			if (event.defaultPrevented || project !== globalState.currentProject) return;
-			if (editing && event.key === 'Escape') {
+	if (desktopShortcuts)
+		node.addEventListener(
+			'keydown',
+			(event) => {
+				if (event.defaultPrevented || project !== globalState.currentProject) return;
+				const keys = globalState.settings?.shortcuts;
+				if (!keys) return;
+				if (editing && matchesKey(keys.MONTAGE.CANCEL_DRAG.keys, event)) {
+					event.preventDefault();
+					editing = false;
+					history.cancel();
+					return;
+				}
+				// L'éditeur laisse les raccourcis aux champs qui ont le focus.
+				const redo = matchesKey(keys.EDITOR.REDO.keys, event);
+				if (!redo && !matchesKey(keys.EDITOR.UNDO.keys, event)) return;
 				event.preventDefault();
-				editing = false;
-				history.cancel();
-				return;
-			}
-			// L'éditeur laisse les raccourcis aux champs qui ont le focus.
-			const key = event.key.toLowerCase();
-			if (!(event.ctrlKey || event.metaKey) || (key !== 'z' && key !== 'y')) return;
-			event.preventDefault();
-			finish();
-			if (key === 'y' || event.shiftKey) ProjectHistoryManager.redo();
-			else ProjectHistoryManager.undo();
-		},
-		options
-	);
+				finish();
+				if (redo) ProjectHistoryManager.redo();
+				else ProjectHistoryManager.undo();
+			},
+			options
+		);
 	return {
 		/** Libère les écouteurs et clôt le geste interrompu. @returns {void} */
 		destroy() {

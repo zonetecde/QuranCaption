@@ -1,3 +1,4 @@
+import { shortcutMessages } from '../shortcutMessages';
 import { transitionMessages } from '../transitionMessages';
 import type { Translation } from '../i18n-types';
 
@@ -1012,7 +1013,7 @@ const zh = {
 		noSubtitlesToShift: '没有从此时间或之后开始的字幕 \u2014 无需移动。',
 		cannotShiftBackward: '无法向后移动：截断点之前的字幕将变得太短。',
 		nativeTimingsConfirm: '此音频包含官方原生时间信息。是否将其添加到时间轴并立即加载字幕？',
-		makeQuranSubtitleConfirm: '要使此字幕成为古兰经样式，请在选择器中选择词汇并按回车应用。',
+		makeQuranSubtitleConfirm: '选择经文中的词并确认。',
 		atLeastOneWbwRequired: '在分割长字幕之前，时间轴中至少有一个字幕必须具有逐词时间戳。',
 		noWbwTimestampsError:
 			'此字幕生成时没有逐词时间戳。请在分段设置中启用\u300c包含逐词时间戳\u300d，然后重新运行分段。',
@@ -1408,7 +1409,7 @@ const zh = {
 		redownloadButton: '重新下载',
 		editingSubtitle: '编辑字幕',
 		editingActive: '活跃',
-		editingHelpText: '在选择器中选择词汇后按回车调整范围，或应用下方预设之一。',
+		editingHelpText: '选择单词来调整范围，或应用下方的预设。',
 		wordByWordEdit: '逐词编辑',
 		wbwManualDescription: '在时间轴上手动为一个古兰经词汇添加时间戳并调整。',
 		exit: '退出',
@@ -2248,7 +2249,7 @@ const zh = {
 		transcriptionHelpDescription:
 			'为每段语音创建一个带时间的片段。新片段从上一段结束后开始，到当前播放头位置结束。',
 		transcriptionHelpPlayhead: '将播放头移至要转写的语段末尾。',
-		transcriptionHelpText: '准确输入听到的内容，然后按回车键保存片段。',
+		transcriptionHelpText: '输入所说的内容并保存片段。',
 		transcriptionShortcuts: '快捷键',
 		saveTranscriptShortcut: '保存转写片段',
 		newLineShortcut: '插入换行',
@@ -3175,6 +3176,7 @@ const zh = {
 		clientIdMissing: '当前会话中缺少 Quran Foundation 客户端 ID。请重新登录。',
 		collectionNameEmpty: '收藏集名称不能为空。',
 		apiResponseEmpty: 'Quran Foundation API 响应为空。',
+		shortcutUI: shortcutMessages.zh,
 		shortcutCat: {
 			VIDEO_PREVIEW: '视频预览',
 			SUBTITLES_EDITOR: '字幕编辑器',

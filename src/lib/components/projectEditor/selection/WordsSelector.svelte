@@ -3,13 +3,14 @@
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import {
 		addSubtitlePreset,
+		applySubtitlePreset,
 		finishSubtitleEdit,
 		markSubtitleStart,
 		removeSubtitles
 	} from '$lib/services/SubtitleActions';
 	import { touchWordSelection } from '$lib/components/projectEditor/selection/touchWordSelection';
-	import { ProjectEditorTabs, SubtitleClip } from '$lib/classes';
-	import { type PredefinedSubtitleClip } from '$lib/classes/Clip.svelte';
+	import { SubtitleClip } from '$lib/classes';
+	import { PredefinedSubtitleClip, type PredefinedSubtitleType } from '$lib/classes/Clip.svelte';
 	import { Quran } from '$lib/classes/Quran';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { automaticSplitSubtitleAtWord } from '$lib/services/AutoSegmentation';
@@ -28,7 +29,7 @@
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 	import ContextMenu from '$lib/components/ContextMenu.svelte';
 	import Item from '$lib/components/MenuItem.svelte';
-	import { onDestroy, onMount, tick, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
@@ -62,8 +63,6 @@
 	let contextMenuWordIndex: number | null = $state(null);
 	let editShortcutLongPressTimer: ReturnType<typeof setTimeout> | null = $state(null);
 	let didTriggerManualWbwEdit = $state(false);
-	let didRegisterEditLastSubtitleShortcut = false;
-	let didRegisterShortcuts = false;
 
 	const wbwShortcutHandlers = {
 		getTimer: () => editShortcutLongPressTimer,
@@ -180,19 +179,33 @@
 		['REMOVE_LAST_SUBTITLE', removeLastSubtitle]
 	] as const;
 	const wordCommands = [
+		['PREVIOUS_VERSE', goPreviousVerse],
+		['NEXT_VERSE', goNextVerse],
 		['SELECT_NEXT_WORD', selectNextWord],
 		['SELECT_PREVIOUS_WORD', selectPreviousWord],
 		['ADD_SUBTITLE', addSubtitle],
 		...selectionCommands
 	] as const;
+	/**
+	 * Applique le préréglage au segment en cours ou en crée un nouveau.
+	 * @param {Exclude<PredefinedSubtitleType, 'Other'>} preset Type sélectionné.
+	 * @returns {void}
+	 */
+	function usePreset(preset: Exclude<PredefinedSubtitleType, 'Other'>): void {
+		const clip = subtitlesEditorState().editSubtitle;
+		if (clip instanceof SubtitleClip || clip instanceof PredefinedSubtitleClip) {
+			applySubtitlePreset(clip, preset);
+		} else addSubtitlePreset(preset);
+	}
+
 	const predefinedCommands = [
-		['ADD_BASMALA', () => addSubtitlePreset('Basmala')],
-		['ADD_ISTIADHAH', () => addSubtitlePreset("Isti'adha")],
-		['ADD_AMIN', () => addSubtitlePreset('Amin')],
-		['ADD_TAKBIR', () => addSubtitlePreset('Takbir')],
-		['ADD_TAHMEED', () => addSubtitlePreset('Tahmeed')],
-		['ADD_TASLEEM', () => addSubtitlePreset('Tasleem')],
-		['ADD_SADAQA', () => addSubtitlePreset('Sadaqa')]
+		['ADD_BASMALA', () => usePreset('Basmala')],
+		['ADD_ISTIADHAH', () => usePreset("Isti'adha")],
+		['ADD_AMIN', () => usePreset('Amin')],
+		['ADD_TAKBIR', () => usePreset('Takbir')],
+		['ADD_TAHMEED', () => usePreset('Tahmeed')],
+		['ADD_TASLEEM', () => usePreset('Tasleem')],
+		['ADD_SADAQA', () => usePreset('Sadaqa')]
 	] as const;
 	export const quickCommands = [...selectionCommands, ...predefinedCommands];
 
@@ -207,62 +220,55 @@
 
 	onMount(() => {
 		document.addEventListener('mouseup', handleGlobalWordMouseUp);
-		// L'overlay réutilise les raccourcis du sélecteur déjà monté dans l'éditeur.
-		if (
-			globalState.shared.quickTimelineEditor.active &&
-			globalState.currentProject!.projectEditorState.currentTab ===
-				ProjectEditorTabs.SubtitlesEditor
-		)
-			return;
-		didRegisterShortcuts = true;
-
-		const { SUBTITLES_EDITOR, PREDEFINED_SUBTITLES } = globalState.settings!.shortcuts;
+		const { SUBTITLES_EDITOR, PREDEFINED_SUBTITLES, EDITING } = globalState.settings!.shortcuts;
+		const overlay = !!viewport.closest('[data-shortcut-overlay]');
+		const bindings: Parameters<typeof ShortcutService.registerShortcut>[0][] = [];
 		for (const [action, onKeyDown] of wordCommands) {
-			ShortcutService.registerShortcut({ key: SUBTITLES_EDITOR[action], onKeyDown });
+			const move = action === 'SELECT_NEXT_WORD' || action === 'SELECT_PREVIOUS_WORD';
+			bindings.push({
+				key: SUBTITLES_EDITOR[action],
+				onKeyDown,
+				overlay,
+				enabled: () => !globalState.shared.wbwEdit.active || move || action === 'ADD_SUBTITLE',
+				repeat: move
+			});
 		}
 		for (const [action, onKeyDown] of predefinedCommands) {
-			ShortcutService.registerShortcut({ key: PREDEFINED_SUBTITLES[action], onKeyDown });
-		}
-
-		// N'enregistre pas le raccourci E quand WordsSelector est rendu dans l'overlay rapide de la timeline
-		// pour éviter d'écraser le gestionnaire du Timeline.svelte.
-		if (!globalState.shared.quickTimelineEditor.active) {
-			ShortcutService.registerShortcut({
-				key: globalState.settings!.shortcuts.SUBTITLES_EDITOR.EDIT_LAST_SUBTITLE,
-				onKeyDown: (event) => handleManualWordByWordEditShortcutKeyDown(event, wbwShortcutHandlers),
-				onKeyUp: () => handleManualWordByWordEditShortcutKeyUp(wbwShortcutHandlers)
+			bindings.push({
+				key: PREDEFINED_SUBTITLES[action],
+				onKeyDown,
+				overlay,
+				enabled: () => !globalState.shared.wbwEdit.active
 			});
-			didRegisterEditLastSubtitleShortcut = true;
 		}
 
-		ShortcutService.registerShortcut({
-			key: { keys: ['Escape'], description: get(LL).editor.exitSubtitleEditing() },
-			onKeyDown: exitEditing
-		});
-	});
-
-	onDestroy(() => {
-		document.removeEventListener('mouseup', handleGlobalWordMouseUp);
-		if (editShortcutLongPressTimer) {
-			clearTimeout(editShortcutLongPressTimer);
-			editShortcutLongPressTimer = null;
+		// La timeline conserve le raccourci d'édition dans l'overlay rapide.
+		if (!overlay) {
+			bindings.push({
+				key: SUBTITLES_EDITOR.EDIT_LAST_SUBTITLE,
+				onKeyDown: (event) => handleManualWordByWordEditShortcutKeyDown(event, wbwShortcutHandlers),
+				onKeyUp: () => handleManualWordByWordEditShortcutKeyUp(wbwShortcutHandlers),
+				cancel: () => {
+					if (editShortcutLongPressTimer) clearTimeout(editShortcutLongPressTimer);
+					editShortcutLongPressTimer = null;
+				}
+			});
+			bindings.push({
+				key: EDITING.EXIT_SUBTITLE_EDITING,
+				enabled: () =>
+					Boolean(
+						globalState.shared.wbwEdit.active ||
+							subtitlesEditorState().editSubtitle ||
+							subtitlesEditorState().markedSubtitleStart !== null
+					),
+				onKeyDown: exitEditing
+			});
 		}
-		if (!didRegisterShortcuts) return;
-
-		const { SUBTITLES_EDITOR, PREDEFINED_SUBTITLES } = globalState.settings!.shortcuts;
-		for (const [action] of wordCommands)
-			ShortcutService.unregisterShortcut(SUBTITLES_EDITOR[action]);
-		for (const [action] of predefinedCommands)
-			ShortcutService.unregisterShortcut(PREDEFINED_SUBTITLES[action]);
-		if (didRegisterEditLastSubtitleShortcut) {
-			ShortcutService.unregisterShortcut(
-				globalState.settings!.shortcuts.SUBTITLES_EDITOR.EDIT_LAST_SUBTITLE
-			);
-		}
-		ShortcutService.unregisterShortcut({
-			keys: ['Escape'],
-			description: get(LL).editor.exitSubtitleEditing()
-		});
+		const unregister = ShortcutService.registerShortcuts(bindings);
+		return () => {
+			document.removeEventListener('mouseup', handleGlobalWordMouseUp);
+			unregister();
+		};
 	});
 
 	export function editCurrentOrLastSubtitle(): void {
@@ -278,7 +284,9 @@
 				clip = clipUnderCursor as SubtitleClip | PredefinedSubtitleClip;
 			} else {
 				clip = (subtitleTrack.clips.findLast((item) => item.endTime <= cursorPosition) ?? null) as
-					SubtitleClip | PredefinedSubtitleClip | null;
+					| SubtitleClip
+					| PredefinedSubtitleClip
+					| null;
 			}
 
 			if (!clip) return;

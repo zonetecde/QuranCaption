@@ -32,11 +32,7 @@ import toast from 'svelte-5-french-toast';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 
-type ShortcutAction = { keys: string[]; name: string; description: string };
-type ShortcutBucket = Record<string, ShortcutAction>;
 type MutableSettingsForMigration = {
-	shortcutCategories: Record<string, unknown>;
-	shortcuts: Record<string, ShortcutBucket>;
 	persistentUiState: {
 		lastClosedDonationPromptModal?: string | Date;
 		donationPromptImpressions?: number;
@@ -225,92 +221,6 @@ export default class MigrationService {
 	}
 
 	/**
-	 * Migre les donnees de Quran Caption 3.1.0 a Quran Caption 3.1.1
-	 * > Ajout d'un shortcut pour ajouter un custom text clip facilement.
-	 */
-	static FromQC310ToQC311() {
-		if (
-			globalState.settings &&
-			!globalState.settings.shortcuts.SUBTITLES_EDITOR.ADD_CUSTOM_TEXT_CLIP
-		) {
-			globalState.settings.shortcuts.SUBTITLES_EDITOR.ADD_CUSTOM_TEXT_CLIP =
-				new Settings().shortcuts.SUBTITLES_EDITOR.ADD_CUSTOM_TEXT_CLIP;
-			Settings.save();
-		}
-	}
-
-	/**
-	 * Migre les donnees de Quran Caption 3.1.5 a Quran Caption 3.1.6
-	 * > Modification du shortcut "Set Start to Previous Punctuation" en "Set End to Previous Punctuation"
-	 */
-	static FromQC315ToQC316() {
-		const subtitlesEditorShortcuts = globalState.settings?.shortcuts
-			.SUBTITLES_EDITOR as ShortcutBucket & { SET_START_TO_PREVIOUS?: ShortcutAction };
-		if (globalState.settings && subtitlesEditorShortcuts?.SET_START_TO_PREVIOUS) {
-			globalState.settings.shortcuts.SUBTITLES_EDITOR.SET_END_TO_PREVIOUS =
-				subtitlesEditorShortcuts.SET_START_TO_PREVIOUS;
-			delete subtitlesEditorShortcuts.SET_START_TO_PREVIOUS;
-
-			const { name: newName, description: newDescription } = new Settings().shortcuts
-				.SUBTITLES_EDITOR.SET_END_TO_PREVIOUS;
-
-			globalState.settings.shortcuts.SUBTITLES_EDITOR.SET_END_TO_PREVIOUS.description =
-				newDescription;
-			globalState.settings.shortcuts.SUBTITLES_EDITOR.SET_END_TO_PREVIOUS.name = newName;
-
-			Settings.save();
-		}
-	}
-
-	/**
-	 * Assure que les nouveaux shortcuts (Split, Go to Start) existent dans les settings.
-	 */
-	static FromQC327ToQC328() {
-		if (!globalState.settings) return;
-
-		let hasChanges = false;
-		const defaultShortcuts = new Settings().shortcuts;
-
-		// Check Split Subtitle
-		if (!globalState.settings.shortcuts.SUBTITLES_EDITOR.SPLIT_SUBTITLE) {
-			globalState.settings.shortcuts.SUBTITLES_EDITOR.SPLIT_SUBTITLE =
-				defaultShortcuts.SUBTITLES_EDITOR.SPLIT_SUBTITLE;
-			hasChanges = true;
-		}
-
-		// Check Go To Start
-		if (!globalState.settings.shortcuts.VIDEO_PREVIEW.GO_TO_START) {
-			globalState.settings.shortcuts.VIDEO_PREVIEW.GO_TO_START =
-				defaultShortcuts.VIDEO_PREVIEW.GO_TO_START;
-			hasChanges = true;
-		}
-
-		if (hasChanges) {
-			Settings.save();
-		}
-	}
-
-	/**
-	 * Assure que le nouveau shortcut "Set Subtitle Start Time" existe dans les settings.
-	 */
-	static FromQC331ToQC332() {
-		if (!globalState.settings) return;
-
-		let hasChanges = false;
-		const defaultShortcuts = new Settings().shortcuts;
-
-		if (!globalState.settings.shortcuts.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_START) {
-			globalState.settings.shortcuts.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_START =
-				defaultShortcuts.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_START;
-			hasChanges = true;
-		}
-
-		if (hasChanges) {
-			Settings.save();
-		}
-	}
-
-	/**
 	 * Nettoie l'ancien flag auto-segmentation includeWordByWord retiré.
 	 */
 	static FromQC332ToQC333() {
@@ -411,90 +321,6 @@ export default class MigrationService {
 		}
 		if ('whisperModel' in autoSegmentationSettings) {
 			delete autoSegmentationSettings.whisperModel;
-			hasChanges = true;
-		}
-
-		if (hasChanges) {
-			Settings.save();
-		}
-	}
-
-	/**
-	 * Assure que les nouveaux shortcuts de pre-defined subtitles existent (non bindés par défaut).
-	 */
-	static FromQC334ToQC335() {
-		if (!globalState.settings) return;
-
-		let hasChanges = false;
-		const defaults = new Settings();
-		const settingsAny = globalState.settings as unknown as MutableSettingsForMigration;
-		const keyNames = [
-			'ADD_BASMALA',
-			'ADD_ISTIADHAH',
-			'ADD_AMIN',
-			'ADD_TAKBIR',
-			'ADD_TAHMEED',
-			'ADD_TASLEEM',
-			'ADD_SADAQA'
-		];
-
-		settingsAny.shortcutCategories = settingsAny.shortcutCategories || {};
-		settingsAny.shortcuts = settingsAny.shortcuts || {};
-		settingsAny.shortcuts.SUBTITLES_EDITOR = settingsAny.shortcuts.SUBTITLES_EDITOR || {};
-
-		if (!settingsAny.shortcutCategories.PREDEFINED_SUBTITLES) {
-			settingsAny.shortcutCategories.PREDEFINED_SUBTITLES =
-				defaults.shortcutCategories.PREDEFINED_SUBTITLES;
-			hasChanges = true;
-		}
-
-		if (!settingsAny.shortcuts.PREDEFINED_SUBTITLES) {
-			settingsAny.shortcuts.PREDEFINED_SUBTITLES = { ...defaults.shortcuts.PREDEFINED_SUBTITLES };
-			hasChanges = true;
-		}
-
-		for (const key of Object.keys(defaults.shortcuts.PREDEFINED_SUBTITLES)) {
-			if (!settingsAny.shortcuts.PREDEFINED_SUBTITLES[key]) {
-				settingsAny.shortcuts.PREDEFINED_SUBTITLES[key] =
-					defaults.shortcuts.PREDEFINED_SUBTITLES[
-						key as keyof typeof defaults.shortcuts.PREDEFINED_SUBTITLES
-					];
-				hasChanges = true;
-			}
-		}
-
-		for (const keyName of keyNames) {
-			if (!settingsAny.shortcuts.PREDEFINED_SUBTITLES[keyName]) {
-				settingsAny.shortcuts.PREDEFINED_SUBTITLES[keyName] =
-					defaults.shortcuts.PREDEFINED_SUBTITLES[
-						keyName as keyof typeof defaults.shortcuts.PREDEFINED_SUBTITLES
-					];
-				hasChanges = true;
-			}
-
-			const oldAction = settingsAny.shortcuts.SUBTITLES_EDITOR[keyName];
-			const newAction = settingsAny.shortcuts.PREDEFINED_SUBTITLES[keyName];
-
-			if (oldAction) {
-				const oldKeys = Array.isArray(oldAction.keys) ? oldAction.keys : [];
-				const currentNewKeys = Array.isArray(newAction?.keys) ? newAction.keys : [];
-				if (oldKeys.length > 0 && currentNewKeys.length === 0) {
-					settingsAny.shortcuts.PREDEFINED_SUBTITLES[keyName].keys = [...oldKeys];
-					hasChanges = true;
-				}
-
-				delete settingsAny.shortcuts.SUBTITLES_EDITOR[keyName];
-				hasChanges = true;
-			}
-		}
-
-		// Nettoie l'ancien shortcut retiré (Isti'adha+Basmala)
-		if (settingsAny.shortcuts.SUBTITLES_EDITOR?.ADD_ISTIADHA_BASMALA) {
-			delete settingsAny.shortcuts.SUBTITLES_EDITOR.ADD_ISTIADHA_BASMALA;
-			hasChanges = true;
-		}
-		if (settingsAny.shortcuts.PREDEFINED_SUBTITLES?.ADD_ISTIADHA_BASMALA) {
-			delete settingsAny.shortcuts.PREDEFINED_SUBTITLES.ADD_ISTIADHA_BASMALA;
 			hasChanges = true;
 		}
 
@@ -698,38 +524,6 @@ export default class MigrationService {
 	}
 
 	/**
-	 * Assure que les raccourcis timeline configurables existent dans les anciens settings.
-	 */
-	static FromQC347ToQC348(): void {
-		if (!globalState.settings) return;
-
-		const settingsAny = globalState.settings as unknown as MutableSettingsForMigration;
-		const defaults = new Settings();
-		let hasChanges = false;
-
-		settingsAny.shortcutCategories = settingsAny.shortcutCategories || {};
-		settingsAny.shortcuts = settingsAny.shortcuts || {};
-		settingsAny.shortcuts.TIMELINE = settingsAny.shortcuts.TIMELINE || {};
-
-		if (!settingsAny.shortcutCategories.TIMELINE) {
-			settingsAny.shortcutCategories.TIMELINE = defaults.shortcutCategories.TIMELINE;
-			hasChanges = true;
-		}
-
-		for (const key of Object.keys(defaults.shortcuts.TIMELINE)) {
-			if (!settingsAny.shortcuts.TIMELINE[key]) {
-				settingsAny.shortcuts.TIMELINE[key] =
-					defaults.shortcuts.TIMELINE[key as keyof typeof defaults.shortcuts.TIMELINE];
-				hasChanges = true;
-			}
-		}
-
-		if (hasChanges) {
-			Settings.save();
-		}
-	}
-
-	/**
 	 * Migre les anciens moteurs locaux retirés vers Quran Word Timing.
 	 */
 	static FromQC348ToQC349(): void {
@@ -773,39 +567,6 @@ export default class MigrationService {
 		if (hasChanges) {
 			Settings.save();
 		}
-	}
-
-	/**
-	 * Assure que les nouveaux raccourcis de timeline existent dans les anciens settings.
-	 */
-	static FromQC3654ToQC3655(): void {
-		if (!globalState.settings) return;
-
-		const defaults = new Settings().shortcuts.SUBTITLES_EDITOR;
-		let hasChanges = false;
-		if (!globalState.settings.shortcuts.SUBTITLES_EDITOR.REFETCH_WBW_TIMESTAMPS) {
-			globalState.settings.shortcuts.SUBTITLES_EDITOR.REFETCH_WBW_TIMESTAMPS =
-				defaults.REFETCH_WBW_TIMESTAMPS;
-			hasChanges = true;
-		}
-		if (!globalState.settings.shortcuts.SUBTITLES_EDITOR.REMOVE_SUBTITLE_AT_CURSOR) {
-			globalState.settings.shortcuts.SUBTITLES_EDITOR.REMOVE_SUBTITLE_AT_CURSOR =
-				defaults.REMOVE_SUBTITLE_AT_CURSOR;
-			hasChanges = true;
-		}
-		for (const action of [
-			'EDIT_SUBTITLE_AT_CURSOR',
-			'EDIT_TRANSLATION_AT_CURSOR',
-			'EDIT_WBW_TIMESTAMP_AT_CURSOR',
-			'EDIT_WBW_STYLE_AT_CURSOR'
-		] as const) {
-			if (!globalState.settings.shortcuts.SUBTITLES_EDITOR[action]) {
-				globalState.settings.shortcuts.SUBTITLES_EDITOR[action] = defaults[action];
-				hasChanges = true;
-			}
-		}
-
-		if (hasChanges) Settings.save();
 	}
 
 	/**

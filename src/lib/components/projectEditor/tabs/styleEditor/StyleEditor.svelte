@@ -2,7 +2,8 @@
 	import { display } from '$lib/runes/display.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { onDestroy, onMount } from 'svelte';
+	import { onMount } from 'svelte';
+	import ShortcutService from '$lib/services/ShortcutService';
 	import Timeline from '../../timeline/Timeline.svelte';
 	import VideoPreview from '../../videoPreview/VideoPreview.svelte';
 	import DiviseurRedimensionnable from '../DiviseurRedimensionnable.svelte';
@@ -47,37 +48,14 @@
 		globalState.presetLibrary.libraryOpen = false;
 	}
 
-	/**
-	 * Handle the keyboard shortcut for selecting all subtitles.
-	 * @param event The keyboard event
-	 */
-	function handleSelectAllSubtitlesShortcut(event: KeyboardEvent) {
-		if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'a') return;
-		if (globalState.currentProject?.projectEditorState.currentTab !== ProjectEditorTabs.Style)
-			return;
-
-		// Vérifie qu'on ne cible pas un champ de saisie
-		const target = event.target;
-		if (
-			target instanceof HTMLInputElement ||
-			target instanceof HTMLTextAreaElement ||
-			target instanceof HTMLSelectElement ||
-			(target instanceof HTMLElement && target.isContentEditable)
-		) {
-			return;
-		}
-
-		event.preventDefault();
-		globalState.getStylesState.selectAllSubtitles();
-	}
-
-	onMount(() => {
-		document.addEventListener('keydown', handleSelectAllSubtitlesShortcut, true);
-	});
-
-	onDestroy(() => {
-		document.removeEventListener('keydown', handleSelectAllSubtitlesShortcut, true);
-	});
+	onMount(() =>
+		ShortcutService.registerShortcut({
+			key: globalState.settings!.shortcuts.EDITING.SELECT_ALL_SUBTITLES,
+			enabled: () =>
+				globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.Style,
+			onKeyDown: () => globalState.getStylesState.selectAllSubtitles()
+		})
+	);
 </script>
 
 <div

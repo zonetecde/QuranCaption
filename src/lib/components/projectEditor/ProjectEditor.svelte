@@ -1,4 +1,6 @@
 <script lang="ts">
+	import ShortcutService from '$lib/services/ShortcutService';
+	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import { ProjectService } from '$lib/services/ProjectService';
 	import { getProjectSession } from '$lib/editor/projectSession';
 	import { preferences } from '$lib/editor/projectFile';
@@ -19,6 +21,9 @@
 	import { AnalyticsService } from '$lib/services/AnalyticsService';
 	import EditorJourneyGuide from './EditorJourneyGuide.svelte';
 	import {
+		canPasteTimelineAsset,
+		inspectedTransition,
+		selectedClipIds,
 		editTimelineAsset,
 		pasteTimelineAsset,
 		timelineAssetSelection
@@ -60,42 +65,8 @@
 	let isAutosaveScheduled = false;
 	let isAutosaving = false;
 	let searchOverlayVisible = $state(false);
-	const handledMediaDeleteKeys = new Set<string>();
 	let searchOverlay: { focusInput: () => Promise<void>; containsFocus: () => boolean } | null =
 		$state(null);
-
-	function isTypingTarget(target: EventTarget | null): boolean {
-		return (
-			(target instanceof Element && !!target.closest('[role=menu]')) ||
-			target instanceof HTMLInputElement ||
-			target instanceof HTMLTextAreaElement ||
-			target instanceof HTMLSelectElement ||
-			(target instanceof HTMLElement && target.isContentEditable)
-		);
-	}
-
-	/**
-	 * Navigation sous-titres via ArrowUp / ArrowDown
-	 * active seulement dans Video editor, Style et Export.
-	 */
-	function handleSubtitleNavigationShortcut(event: KeyboardEvent): void {
-		const tab = globalState.currentProject?.projectEditorState.currentTab;
-		const isTabAllowed =
-			tab === ProjectEditorTabs.VideoEditor ||
-			tab === ProjectEditorTabs.Style ||
-			tab === ProjectEditorTabs.Export;
-		if (
-			!isTabAllowed ||
-			(event.target instanceof Element && event.target.closest('.track-left-part'))
-		)
-			return;
-		if (isTypingTarget(event.target)) return;
-
-		if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-
-		event.preventDefault();
-		goToAdjacentSubtitleFromCursor(event.key === 'ArrowUp' ? 'next' : 'previous');
-	}
 
 	/**
 	 * Ouvre la recherche projet et focalise son champ.
@@ -123,93 +94,76 @@
 		void openProjectSearch();
 	});
 
-	/**
-	 * Gère le raccourci Ctrl/Cmd+F du projet.
-	 * @param {KeyboardEvent} event Événement clavier.
-	 * @returns {void}
-	 */
-	function handleProjectSearchShortcut(event: KeyboardEvent): void {
-		if (event.key === 'Escape' && searchOverlayVisible) {
-			event.preventDefault();
-			closeProjectSearch();
-			return;
+	$effect(() => {
+		if (!desktopShortcuts || !globalState.settings) return;
+		const { EDITOR: editor, MONTAGE: montage } = globalState.settings.shortcuts;
+		const tab = globalState.currentProject?.projectEditorState.currentTab;
+		const navigate =
+			tab === ProjectEditorTabs.VideoEditor ||
+			tab === ProjectEditorTabs.Style ||
+			tab === ProjectEditorTabs.Export;
+
+		/** @param {KeyboardEvent} event Contexte de la commande. @returns {boolean} Le presse-papiers de la timeline est actif. */
+		function canEdit(event: KeyboardEvent): boolean {
+			return (
+				!(event.target instanceof Element && event.target.closest('.track-left-part')) &&
+				(tab === ProjectEditorTabs.VideoEditor ||
+					timelineAssetSelection.current?.trackType !== 'Subtitle')
+			);
 		}
 
-		if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'f') return;
-
-		if (searchOverlayVisible && searchOverlay?.containsFocus()) {
-			return;
+		/** @param {KeyboardEvent} event Contexte de la commande. @returns {boolean} Aucune sélection de texte ne prime sur les clips. */
+		function canCopy(event: KeyboardEvent): boolean {
+			return (
+				canEdit(event) &&
+				selectedClipIds().length > 0 &&
+				window.getSelection()?.isCollapsed !== false
+			);
 		}
 
-		if (isTypingTarget(event.target)) return;
-
-		event.preventDefault();
-		void openProjectSearch();
-	}
-
-	/**
-	 * Gère les raccourcis undo/redo du projet courant.
-	 * @param {KeyboardEvent} event Événement clavier.
-	 * @returns {void}
-	 */
-	function handleProjectHistoryShortcut(event: KeyboardEvent): void {
-		if (!(event.ctrlKey || event.metaKey)) return;
-		if (isTypingTarget(event.target)) return;
-
-		const key = event.key.toLowerCase();
-		const isUndo = key === 'z' && !event.shiftKey;
-		const isRedo = (key === 'z' && event.shiftKey) || key === 'y';
-		if (!isUndo && !isRedo) return;
-
-		event.preventDefault();
-		if (isUndo) {
-			ProjectHistoryManager.undo();
-			return;
-		}
-
-		ProjectHistoryManager.redo();
-	}
-
-	/**
-	 * Gère les raccourcis de presse-papiers et de suppression des clips multimédias.
-	 * @param {KeyboardEvent} event Événement clavier.
-	 * @returns {void}
-	 */
-	function handleTimelineAssetShortcut(event: KeyboardEvent): void {
-		if (event.target instanceof Element && event.target.closest('.track-left-part')) return;
-		if (
-			globalState.currentProject?.projectEditorState.currentTab !== ProjectEditorTabs.VideoEditor &&
-			timelineAssetSelection.current?.trackType === 'Subtitle'
-		)
-			return;
-		if (
-			!globalState.currentProject ||
-			isTypingTarget(event.target) ||
-			document.querySelector('.modal-wrapper, [role="dialog"]')
-		)
-			return;
-		const key = event.key.toLowerCase();
-		const hasCommand = event.ctrlKey || event.metaKey;
-		if (key === 'delete' || key === 'backspace') {
-			if (!event.repeat) {
-				handledMediaDeleteKeys.delete(key);
-				if (!hasCommand && !event.shiftKey && !event.altKey && editTimelineAsset('delete')) {
-					handledMediaDeleteKeys.add(key);
-				}
+		return ShortcutService.registerShortcuts([
+			{ key: editor.UNDO, onKeyDown: () => ProjectHistoryManager.undo(), repeat: true },
+			{ key: editor.REDO, onKeyDown: () => ProjectHistoryManager.redo(), repeat: true },
+			{
+				key: editor.SEARCH,
+				enabled: () => !searchOverlayVisible || !searchOverlay?.containsFocus(),
+				onKeyDown: openProjectSearch
+			},
+			{
+				key: editor.CLOSE_SEARCH,
+				enabled: () => searchOverlayVisible,
+				allowInInput: true,
+				priority: 30,
+				onKeyDown: closeProjectSearch
+			},
+			{
+				key: editor.NEXT_SUBTITLE,
+				enabled: () => navigate,
+				repeat: true,
+				onKeyDown: () => goToAdjacentSubtitleFromCursor('next')
+			},
+			{
+				key: editor.PREVIOUS_SUBTITLE,
+				enabled: () => navigate,
+				repeat: true,
+				onKeyDown: () => goToAdjacentSubtitleFromCursor('previous')
+			},
+			{ key: montage.COPY, enabled: canCopy, onKeyDown: () => editTimelineAsset('copy') },
+			{ key: montage.CUT, enabled: canCopy, onKeyDown: () => editTimelineAsset('cut') },
+			{
+				key: montage.PASTE,
+				enabled: (event) => canEdit(event) && canPasteTimelineAsset(),
+				onKeyDown: () => pasteTimelineAsset()
+			},
+			{
+				key: montage.DELETE_SELECTION,
+				enabled: (event) =>
+					canEdit(event) && (!!inspectedTransition() || selectedClipIds().length > 0),
+				priority: 20,
+				onKeyDown: () => editTimelineAsset('delete')
 			}
-			if (handledMediaDeleteKeys.has(key)) {
-				event.preventDefault();
-				event.stopPropagation();
-			}
-			return;
-		}
-		if (!hasCommand || event.shiftKey || event.altKey || event.repeat) return;
-		if (key === 'v') {
-			if (pasteTimelineAsset()) event.preventDefault();
-		} else if ((key === 'c' || key === 'x') && window.getSelection()?.isCollapsed !== false) {
-			if (editTimelineAsset(key === 'x' ? 'cut' : 'copy')) event.preventDefault();
-		}
-	}
+		]);
+	});
 
 	/**
 	 * Marque le projet comme potentiellement modifié et planifie une sauvegarde idle.
@@ -338,10 +292,6 @@
 				timelineAssetSelection.current = null;
 		};
 		window.addEventListener('mousedown', handleGlobalClick, true);
-		window.addEventListener('keydown', handleProjectSearchShortcut, true);
-		window.addEventListener('keydown', handleSubtitleNavigationShortcut, true);
-		window.addEventListener('keydown', handleProjectHistoryShortcut, true);
-		window.addEventListener('keydown', handleTimelineAssetShortcut, true);
 		document.addEventListener('visibilitychange', handleEditingSessionVisibilityChange);
 
 		return () => {
@@ -360,10 +310,6 @@
 			}
 			clearScheduledSave();
 			window.removeEventListener('mousedown', handleGlobalClick, true);
-			window.removeEventListener('keydown', handleProjectSearchShortcut, true);
-			window.removeEventListener('keydown', handleSubtitleNavigationShortcut, true);
-			window.removeEventListener('keydown', handleProjectHistoryShortcut, true);
-			window.removeEventListener('keydown', handleTimelineAssetShortcut, true);
 			document.removeEventListener('visibilitychange', handleEditingSessionVisibilityChange);
 		};
 	});

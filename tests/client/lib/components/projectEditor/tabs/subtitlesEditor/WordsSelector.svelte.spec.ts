@@ -14,7 +14,6 @@ import {
 
 const shortcutMock = vi.hoisted(() => {
 	type ShortcutHandler = {
-		description: string;
 		onKeyDown: (event: KeyboardEvent) => unknown;
 		onKeyUp?: (event: KeyboardEvent) => unknown;
 	};
@@ -22,13 +21,12 @@ const shortcutMock = vi.hoisted(() => {
 	const shortcuts = new Map<string, ShortcutHandler>();
 	const registerShortcut = vi.fn(
 		(options: {
-			key: { keys: string[]; description: string };
+			key: { keys: string[] };
 			onKeyDown: (event: KeyboardEvent) => unknown;
 			onKeyUp?: (event: KeyboardEvent) => unknown;
 		}) => {
 			for (const key of options.key.keys) {
 				shortcuts.set(key.toLowerCase(), {
-					description: options.key.description,
 					onKeyDown: options.onKeyDown,
 					onKeyUp: options.onKeyUp
 				});
@@ -36,7 +34,7 @@ const shortcutMock = vi.hoisted(() => {
 		}
 	);
 
-	const unregisterShortcut = vi.fn((key: { keys: string[]; description: string }) => {
+	const unregisterShortcut = vi.fn((key: { keys: string[] }) => {
 		let deleted = false;
 		for (const shortcutKey of key.keys) {
 			deleted = shortcuts.delete(shortcutKey.toLowerCase()) || deleted;
@@ -62,8 +60,10 @@ const toastMock = vi.hoisted(() => ({
 
 vi.mock('$lib/services/ShortcutService', () => ({
 	default: {
-		registerShortcut: shortcutMock.registerShortcut,
-		unregisterShortcut: shortcutMock.unregisterShortcut
+		registerShortcuts: (bindings: Parameters<typeof shortcutMock.registerShortcut>[0][]) => {
+			bindings.forEach(shortcutMock.registerShortcut);
+			return () => bindings.forEach(({ key }) => shortcutMock.unregisterShortcut(key));
+		}
 	}
 }));
 

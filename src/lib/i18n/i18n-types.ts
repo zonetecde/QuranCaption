@@ -3066,7 +3066,7 @@ type RootTranslation = {
 		 */
 		nativeTimingsConfirm: string;
 		/**
-		 * T​o​ ​m​a​k​e​ ​t​h​i​s​ ​s​u​b​t​i​t​l​e​ ​Q​u​r​’​a​n​,​ ​p​l​e​a​s​e​ ​s​e​l​e​c​t​ ​t​h​e​ ​w​o​r​d​s​ ​i​n​ ​t​h​e​ ​s​e​l​e​c​t​o​r​ ​a​n​d​ ​p​r​e​s​s​ ​E​n​t​e​r​ ​t​o​ ​a​p​p​l​y​ ​i​t​.
+		 * S​e​l​e​c​t​ ​t​h​e​ ​w​o​r​d​s​ ​o​f​ ​t​h​e​ ​v​e​r​s​e​ ​a​n​d​ ​c​o​n​f​i​r​m​.
 		 */
 		makeQuranSubtitleConfirm: string;
 		/**
@@ -4679,7 +4679,7 @@ type RootTranslation = {
 		 */
 		editingActive: string;
 		/**
-		 * S​e​l​e​c​t​ ​t​h​e​ ​w​o​r​d​s​ ​i​n​ ​t​h​e​ ​s​e​l​e​c​t​o​r​ ​t​h​e​n​ ​p​r​e​s​s​ ​E​n​t​e​r​ ​t​o​ ​a​d​j​u​s​t​ ​t​h​e​ ​r​a​n​g​e​,​ ​o​r​ ​a​p​p​l​y​ ​o​n​e​ ​o​f​ ​t​h​e​ ​p​r​e​s​e​t​s​ ​b​e​l​o​w​.
+		 * S​e​l​e​c​t​ ​w​o​r​d​s​ ​t​o​ ​a​d​j​u​s​t​ ​t​h​e​ ​r​a​n​g​e​ ​o​r​ ​a​p​p​l​y​ ​a​ ​p​r​e​s​e​t​ ​b​e​l​o​w​.
 		 */
 		editingHelpText: string;
 		/**
@@ -7912,7 +7912,7 @@ type RootTranslation = {
 		 */
 		transcriptionHelpPlayhead: string;
 		/**
-		 * W​r​i​t​e​ ​e​x​a​c​t​l​y​ ​w​h​a​t​ ​w​a​s​ ​s​a​i​d​,​ ​t​h​e​n​ ​p​r​e​s​s​ ​E​n​t​e​r​ ​t​o​ ​s​a​v​e​ ​t​h​e​ ​s​e​g​m​e​n​t​.
+		 * T​r​a​n​s​c​r​i​b​e​ ​t​h​e​ ​s​p​o​k​e​n​ ​w​o​r​d​s​,​ ​t​h​e​n​ ​s​a​v​e​ ​t​h​e​ ​s​e​g​m​e​n​t​.
 		 */
 		transcriptionHelpText: string;
 		/**
@@ -11514,6 +11514,362 @@ type RootTranslation = {
 		 * Q​u​r​a​n​ ​F​o​u​n​d​a​t​i​o​n​ ​A​P​I​ ​r​e​s​p​o​n​s​e​ ​w​a​s​ ​e​m​p​t​y​.
 		 */
 		apiResponseEmpty: string;
+		shortcutUI: {
+			/**
+			 * P​r​e​v​i​o​u​s​ ​v​e​r​s​e
+			 */
+			PREVIOUS_VERSE: string;
+			/**
+			 * N​e​x​t​ ​v​e​r​s​e
+			 */
+			NEXT_VERSE: string;
+			/**
+			 * A​v​a​i​l​a​b​l​e​ ​i​n
+			 */
+			scope: string;
+			/**
+			 * A​l​l​ ​p​r​o​j​e​c​t​ ​t​a​b​s
+			 */
+			allTabs: string;
+			/**
+			 * M​a​i​n​ ​w​i​n​d​o​w
+			 */
+			mainWindow: string;
+			/**
+			 * P​l​a​y​b​a​c​k​ ​p​a​u​s​e​d
+			 */
+			paused: string;
+			/**
+			 * T​r​a​c​k​ ​h​e​a​d​e​r​ ​f​o​c​u​s​e​d
+			 */
+			trackFocus: string;
+			/**
+			 * B​a​t​c​h​ ​r​e​v​i​e​w
+			 */
+			batchReview: string;
+			help: {
+				/**
+				 * R​e​v​e​r​s​e​ ​t​h​e​ ​l​a​s​t​ ​p​r​o​j​e​c​t​ ​e​d​i​t​.
+				 */
+				UNDO: string;
+				/**
+				 * R​e​a​p​p​l​y​ ​t​h​e​ ​l​a​s​t​ ​e​d​i​t​ ​y​o​u​ ​u​n​d​i​d​.
+				 */
+				REDO: string;
+				/**
+				 * O​p​e​n​ ​p​r​o​j​e​c​t​ ​s​e​a​r​c​h​ ​t​o​ ​f​i​n​d​ ​a​ ​v​e​r​s​e​ ​o​r​ ​p​a​s​s​a​g​e​.
+				 */
+				SEARCH: string;
+				/**
+				 * D​i​s​m​i​s​s​ ​t​h​e​ ​s​e​a​r​c​h​ ​p​a​n​e​l​,​ ​e​v​e​n​ ​w​h​i​l​e​ ​t​y​p​i​n​g​.
+				 */
+				CLOSE_SEARCH: string;
+				/**
+				 * M​o​v​e​ ​t​h​e​ ​p​l​a​y​h​e​a​d​ ​t​o​ ​t​h​e​ ​n​e​x​t​ ​s​u​b​t​i​t​l​e​.
+				 */
+				NEXT_SUBTITLE: string;
+				/**
+				 * M​o​v​e​ ​t​h​e​ ​p​l​a​y​h​e​a​d​ ​t​o​ ​t​h​e​ ​p​r​e​v​i​o​u​s​ ​s​u​b​t​i​t​l​e​.
+				 */
+				PREVIOUS_SUBTITLE: string;
+				/**
+				 * O​p​e​n​ ​t​h​e​ ​a​p​p​l​i​c​a​t​i​o​n​ ​p​r​e​f​e​r​e​n​c​e​s​.
+				 */
+				SETTINGS: string;
+				/**
+				 * H​o​l​d​ ​t​o​ ​s​p​e​e​d​ ​u​p​ ​p​l​a​y​b​a​c​k​.​ ​R​e​l​e​a​s​e​ ​t​o​ ​r​e​s​t​o​r​e​ ​t​h​e​ ​p​r​e​v​i​o​u​s​ ​s​p​e​e​d​.
+				 */
+				INCREASE_SPEED: string;
+				/**
+				 * R​e​t​u​r​n​ ​f​r​o​m​ ​f​u​l​l​s​c​r​e​e​n​ ​t​o​ ​t​h​e​ ​e​d​i​t​o​r​.
+				 */
+				EXIT_FULLSCREEN: string;
+				/**
+				 * M​o​v​e​ ​t​h​e​ ​p​l​a​y​h​e​a​d​ ​b​a​c​k​ ​1​0​ ​s​e​c​o​n​d​s​.
+				 */
+				SKIP_BACK: string;
+				/**
+				 * M​o​v​e​ ​t​h​e​ ​p​l​a​y​h​e​a​d​ ​f​o​r​w​a​r​d​ ​1​0​ ​s​e​c​o​n​d​s​.
+				 */
+				SKIP_FORWARD: string;
+				/**
+				 * S​h​o​w​ ​o​r​ ​h​i​d​e​ ​t​h​e​ ​g​r​i​d​ ​i​n​ ​t​h​e​ ​p​r​e​v​i​e​w​ ​t​o​ ​a​l​i​g​n​ ​t​e​x​t​ ​a​n​d​ ​i​m​a​g​e​s​.
+				 */
+				TOGGLE_GRID: string;
+				/**
+				 * C​o​p​y​ ​t​h​e​ ​s​e​l​e​c​t​e​d​ ​c​l​i​p​s​ ​w​i​t​h​o​u​t​ ​m​o​v​i​n​g​ ​t​h​e​m​.
+				 */
+				COPY: string;
+				/**
+				 * C​o​p​y​ ​t​h​e​ ​s​e​l​e​c​t​e​d​ ​c​l​i​p​s​ ​a​n​d​ ​r​e​m​o​v​e​ ​t​h​e​m​ ​f​r​o​m​ ​t​h​e​ ​t​i​m​e​l​i​n​e​.
+				 */
+				CUT: string;
+				/**
+				 * I​n​s​e​r​t​ ​c​o​p​i​e​d​ ​c​l​i​p​s​ ​a​t​ ​t​h​e​ ​p​l​a​y​h​e​a​d​.
+				 */
+				PASTE: string;
+				/**
+				 * R​e​m​o​v​e​ ​t​h​e​ ​s​e​l​e​c​t​e​d​ ​c​l​i​p​s​ ​o​r​ ​t​r​a​n​s​i​t​i​o​n​.
+				 */
+				DELETE_SELECTION: string;
+				/**
+				 * A​d​d​ ​t​h​e​ ​f​o​c​u​s​e​d​ ​m​e​d​i​a​ ​i​t​e​m​ ​a​t​ ​t​h​e​ ​p​l​a​y​h​e​a​d​.
+				 */
+				INSERT_ASSET: string;
+				/**
+				 * C​a​n​c​e​l​ ​t​h​e​ ​c​u​r​r​e​n​t​ ​d​r​a​g​ ​o​r​ ​a​d​j​u​s​t​m​e​n​t​ ​a​n​d​ ​r​e​s​t​o​r​e​ ​t​h​e​ ​o​r​i​g​i​n​a​l​ ​v​a​l​u​e​.
+				 */
+				CANCEL_DRAG: string;
+				/**
+				 * A​p​p​l​y​ ​t​h​e​ ​d​e​f​a​u​l​t​ ​t​r​a​n​s​i​t​i​o​n​ ​a​t​ ​t​h​e​ ​c​u​t​ ​n​e​a​r​e​s​t​ ​t​h​e​ ​p​l​a​y​h​e​a​d​.
+				 */
+				ADD_TRANSITION: string;
+				/**
+				 * D​e​s​e​l​e​c​t​ ​t​h​e​ ​t​r​a​n​s​i​t​i​o​n​ ​w​i​t​h​o​u​t​ ​d​e​l​e​t​i​n​g​ ​i​t​.
+				 */
+				CLEAR_TRANSITION: string;
+				/**
+				 * P​l​a​c​e​ ​a​ ​c​o​p​y​ ​o​f​ ​t​h​e​ ​s​e​l​e​c​t​e​d​ ​c​l​i​p​s​ ​o​r​ ​t​r​a​n​s​i​t​i​o​n​ ​a​t​ ​t​h​e​ ​p​l​a​y​h​e​a​d​.
+				 */
+				DUPLICATE: string;
+				/**
+				 * S​p​l​i​t​ ​t​h​e​ ​s​e​l​e​c​t​e​d​ ​c​l​i​p​s​ ​w​h​e​r​e​ ​t​h​e​ ​p​l​a​y​h​e​a​d​ ​c​r​o​s​s​e​s​ ​t​h​e​m​.
+				 */
+				SPLIT_SELECTION: string;
+				/**
+				 * R​e​s​e​t​ ​t​h​e​ ​e​x​p​o​r​t​ ​r​a​n​g​e​ ​t​o​ ​t​h​e​ ​e​n​t​i​r​e​ ​t​i​m​e​l​i​n​e​.
+				 */
+				CLEAR_RANGE: string;
+				/**
+				 * J​u​m​p​ ​t​o​ ​t​h​e​ ​p​r​e​v​i​o​u​s​ ​c​l​i​p​ ​e​d​g​e​,​ ​m​a​r​k​e​r​ ​o​r​ ​e​x​p​o​r​t​ ​b​o​u​n​d​a​r​y​.
+				 */
+				PREVIOUS_POINT: string;
+				/**
+				 * J​u​m​p​ ​t​o​ ​t​h​e​ ​n​e​x​t​ ​c​l​i​p​ ​e​d​g​e​,​ ​m​a​r​k​e​r​ ​o​r​ ​e​x​p​o​r​t​ ​b​o​u​n​d​a​r​y​.
+				 */
+				NEXT_POINT: string;
+				/**
+				 * T​u​r​n​ ​a​u​t​o​m​a​t​i​c​ ​a​l​i​g​n​m​e​n​t​ ​o​n​ ​o​r​ ​o​f​f​ ​w​h​i​l​e​ ​d​r​a​g​g​i​n​g​ ​c​l​i​p​s​.
+				 */
+				SNAP: string;
+				/**
+				 * L​i​n​k​ ​s​e​l​e​c​t​e​d​ ​m​e​d​i​a​ ​s​o​ ​t​h​e​y​ ​m​o​v​e​ ​t​o​g​e​t​h​e​r​,​ ​o​r​ ​u​n​l​i​n​k​ ​t​h​e​m​.
+				 */
+				LINK: string;
+				/**
+				 * A​d​d​ ​o​r​ ​r​e​n​a​m​e​ ​a​ ​m​a​r​k​e​r​ ​a​t​ ​t​h​e​ ​p​l​a​y​h​e​a​d​.
+				 */
+				MARKER: string;
+				/**
+				 * S​t​a​r​t​ ​t​h​e​ ​e​x​p​o​r​t​ ​r​a​n​g​e​ ​a​t​ ​t​h​e​ ​p​l​a​y​h​e​a​d​.
+				 */
+				MARK_IN: string;
+				/**
+				 * E​n​d​ ​t​h​e​ ​e​x​p​o​r​t​ ​r​a​n​g​e​ ​a​t​ ​t​h​e​ ​p​l​a​y​h​e​a​d​.
+				 */
+				MARK_OUT: string;
+				/**
+				 * E​d​i​t​ ​t​h​e​ ​n​a​m​e​ ​s​h​o​w​n​ ​i​n​ ​t​h​e​ ​t​r​a​c​k​ ​h​e​a​d​e​r​.
+				 */
+				RENAME_TRACK: string;
+				/**
+				 * D​e​l​e​t​e​ ​a​n​ ​u​n​l​o​c​k​e​d​,​ ​r​e​m​o​v​a​b​l​e​ ​t​r​a​c​k​ ​a​n​d​ ​i​t​s​ ​c​l​i​p​s​.
+				 */
+				REMOVE_TRACK: string;
+				/**
+				 * M​o​v​e​ ​t​h​e​ ​t​r​a​c​k​ ​u​p​ ​o​n​e​ ​p​o​s​i​t​i​o​n​ ​i​n​ ​i​t​s​ ​g​r​o​u​p​.
+				 */
+				TRACK_UP: string;
+				/**
+				 * M​o​v​e​ ​t​h​e​ ​t​r​a​c​k​ ​d​o​w​n​ ​o​n​e​ ​p​o​s​i​t​i​o​n​ ​i​n​ ​i​t​s​ ​g​r​o​u​p​.
+				 */
+				TRACK_DOWN: string;
+				/**
+				 * H​i​d​e​ ​t​h​e​ ​t​r​a​c​k​ ​o​r​ ​s​h​o​w​ ​i​t​ ​a​g​a​i​n​.
+				 */
+				HIDE_TRACK: string;
+				/**
+				 * S​c​r​o​l​l​ ​t​h​e​ ​t​i​m​e​l​i​n​e​ ​t​o​ ​c​e​n​t​e​r​ ​t​h​e​ ​p​l​a​y​h​e​a​d​ ​w​i​t​h​o​u​t​ ​c​h​a​n​g​i​n​g​ ​t​h​e​ ​c​u​r​r​e​n​t​ ​t​i​m​e​.
+				 */
+				CENTER_PLAYHEAD: string;
+				/**
+				 * L​o​a​d​ ​t​h​e​ ​p​r​e​v​i​o​u​s​ ​v​e​r​s​e​ ​i​n​ ​t​h​e​ ​w​o​r​d​ ​s​e​l​e​c​t​o​r​.
+				 */
+				PREVIOUS_VERSE: string;
+				/**
+				 * L​o​a​d​ ​t​h​e​ ​n​e​x​t​ ​v​e​r​s​e​ ​i​n​ ​t​h​e​ ​w​o​r​d​ ​s​e​l​e​c​t​o​r​.
+				 */
+				NEXT_VERSE: string;
+				/**
+				 * D​e​l​e​t​e​ ​t​h​e​ ​s​u​b​t​i​t​l​e​ ​b​e​i​n​g​ ​e​d​i​t​e​d​ ​o​r​ ​t​h​e​ ​l​a​s​t​ ​o​n​e​.​ ​I​n​ ​t​h​e​ ​s​t​y​l​e​ ​e​d​i​t​o​r​,​ ​d​e​l​e​t​e​ ​t​h​e​ ​s​e​l​e​c​t​i​o​n​.
+				 */
+				REMOVE_LAST_SUBTITLE: string;
+				/**
+				 * S​p​l​i​t​ ​a​t​ ​t​h​e​ ​e​x​a​c​t​ ​p​l​a​y​h​e​a​d​ ​t​i​m​e​.​ ​I​n​ ​s​p​e​e​c​h​ ​p​r​o​j​e​c​t​s​,​ ​k​e​e​p​ ​t​h​e​ ​t​e​x​t​ ​o​n​ ​b​o​t​h​ ​s​i​d​e​s​.
+				 */
+				SPLIT_SUBTITLE_EXACT: string;
+				/**
+				 * R​e​t​u​r​n​ ​t​o​ ​t​h​e​ ​t​i​m​e​l​i​n​e​ ​w​i​t​h​o​u​t​ ​c​h​a​n​g​i​n​g​ ​t​a​b​s​.
+				 */
+				CLOSE: string;
+				/**
+				 * O​p​e​n​ ​t​h​e​ ​p​r​e​v​i​o​u​s​ ​s​u​b​t​i​t​l​e​ ​i​n​ ​t​h​e​ ​s​a​m​e​ ​e​d​i​t​i​n​g​ ​m​o​d​e​,​ ​o​u​t​s​i​d​e​ ​w​o​r​d​ ​t​i​m​i​n​g​.
+				 */
+				PREVIOUS: string;
+				/**
+				 * O​p​e​n​ ​t​h​e​ ​n​e​x​t​ ​s​u​b​t​i​t​l​e​ ​i​n​ ​t​h​e​ ​s​a​m​e​ ​e​d​i​t​i​n​g​ ​m​o​d​e​,​ ​o​u​t​s​i​d​e​ ​w​o​r​d​ ​t​i​m​i​n​g​.
+				 */
+				NEXT: string;
+				/**
+				 * S​e​l​e​c​t​ ​a​l​l​ ​s​u​b​t​i​t​l​e​s​ ​t​o​ ​c​h​a​n​g​e​ ​t​h​e​i​r​ ​s​t​y​l​e​ ​t​o​g​e​t​h​e​r​.
+				 */
+				SELECT_ALL_SUBTITLES: string;
+				/**
+				 * I​n​s​e​r​t​ ​ﷺ​ ​a​t​ ​t​h​e​ ​t​e​x​t​ ​c​u​r​s​o​r​ ​o​r​ ​r​e​p​l​a​c​e​ ​t​h​e​ ​s​e​l​e​c​t​e​d​ ​t​e​x​t​.
+				 */
+				INSERT_BLESSING: string;
+				/**
+				 * C​o​n​f​i​r​m​ ​t​h​e​ ​c​u​r​r​e​n​t​ ​p​r​e​s​e​t​ ​n​a​m​e​ ​a​n​d​ ​s​e​l​e​c​t​i​o​n​ ​t​o​ ​s​a​v​e​ ​o​r​ ​e​x​p​o​r​t​.
+				 */
+				SAVE_STYLE_PRESET: string;
+				/**
+				 * L​e​a​v​e​ ​t​h​e​ ​c​u​r​r​e​n​t​ ​e​d​i​t​ ​o​r​ ​c​l​e​a​r​ ​a​ ​p​e​n​d​i​n​g​ ​s​t​a​r​t​ ​p​o​i​n​t​.
+				 */
+				EXIT_SUBTITLE_EDITING: string;
+				/**
+				 * S​a​v​e​ ​t​h​e​ ​p​a​s​s​a​g​e​ ​y​o​u​ ​t​y​p​e​d​ ​o​r​ ​u​p​d​a​t​e​ ​t​h​e​ ​s​e​g​m​e​n​t​ ​b​e​i​n​g​ ​e​d​i​t​e​d​.
+				 */
+				SAVE_TRANSCRIPT: string;
+				/**
+				 * S​t​a​r​t​ ​a​ ​n​e​w​ ​l​i​n​e​ ​i​n​ ​t​h​e​ ​s​a​m​e​ ​t​r​a​n​s​c​r​i​p​t​ ​s​e​g​m​e​n​t​.
+				 */
+				TRANSCRIPT_NEW_LINE: string;
+				/**
+				 * D​e​l​e​t​e​ ​t​h​e​ ​s​p​e​e​c​h​ ​s​e​g​m​e​n​t​ ​c​u​r​r​e​n​t​l​y​ ​b​e​i​n​g​ ​e​d​i​t​e​d​.
+				 */
+				REMOVE_TRANSCRIPT: string;
+				/**
+				 * S​e​t​ ​t​h​e​ ​c​u​r​r​e​n​t​ ​w​o​r​d​’​s​ ​e​n​d​ ​t​i​m​e​ ​a​t​ ​t​h​e​ ​p​l​a​y​h​e​a​d​.
+				 */
+				WBW_STAMP: string;
+				/**
+				 * O​p​e​n​ ​t​h​e​ ​p​r​e​v​i​o​u​s​ ​p​r​o​j​e​c​t​ ​i​n​ ​t​h​e​ ​r​e​v​i​e​w​ ​l​i​s​t​.
+				 */
+				PREVIOUS_PROJECT: string;
+				/**
+				 * A​d​v​a​n​c​e​ ​t​o​ ​t​h​e​ ​n​e​x​t​ ​p​r​o​j​e​c​t​ ​i​n​ ​t​h​e​ ​r​e​v​i​e​w​ ​l​i​s​t​.
+				 */
+				NEXT_PROJECT: string;
+			};
+			/**
+			 * S​e​a​r​c​h​ ​a​c​t​i​o​n​s​ ​o​r​ ​s​h​o​r​t​c​u​t​s
+			 */
+			search: string;
+			/**
+			 * R​e​c​o​r​d​ ​a​ ​s​h​o​r​t​c​u​t​ ​t​o​ ​s​e​a​r​c​h
+			 */
+			record: string;
+			/**
+			 * P​r​e​s​s​ ​k​e​y​s​ ​o​r​ ​s​c​r​o​l​l
+			 */
+			listen: string;
+			/**
+			 * A​l​l​ ​c​a​t​e​g​o​r​i​e​s
+			 */
+			contexts: string;
+			/**
+			 * C​u​s​t​o​m​i​z​e​d
+			 */
+			customized: string;
+			/**
+			 * U​n​a​s​s​i​g​n​e​d
+			 */
+			unassigned: string;
+			/**
+			 * C​o​n​f​l​i​c​t​s
+			 */
+			conflicts: string;
+			/**
+			 * A​l​s​o​ ​a​s​s​i​g​n​e​d​ ​t​o
+			 */
+			conflictWith: string;
+			/**
+			 * R​e​s​e​t​ ​a​l​l
+			 */
+			resetAll: string;
+			/**
+			 * R​e​s​e​t​ ​c​a​t​e​g​o​r​y
+			 */
+			resetCategory: string;
+			/**
+			 * A​d​d​ ​s​h​o​r​t​c​u​t
+			 */
+			add: string;
+			/**
+			 * D​i​s​a​b​l​e​ ​a​c​t​i​o​n
+			 */
+			disable: string;
+			/**
+			 * N​o​ ​m​a​t​c​h​i​n​g​ ​s​h​o​r​t​c​u​t​s
+			 */
+			empty: string;
+			/**
+			 * A​s​s​i​g​n​ ​a​n​y​w​a​y​?
+			 */
+			assign: string;
+			/**
+			 * T​e​x​t​ ​a​n​d​ ​s​u​b​t​i​t​l​e​s
+			 */
+			editing: string;
+			/**
+			 * S​e​l​e​c​t​i​o​n
+			 */
+			selection: string;
+			/**
+			 * D​r​a​g​g​i​n​g
+			 */
+			drag: string;
+			/**
+			 * U​n​d​o
+			 */
+			UNDO: string;
+			/**
+			 * R​e​d​o
+			 */
+			REDO: string;
+			/**
+			 * I​n​s​e​r​t​ ​ﷺ
+			 */
+			INSERT_BLESSING: string;
+			/**
+			 * E​x​i​t​ ​s​u​b​t​i​t​l​e​ ​e​d​i​t​i​n​g
+			 */
+			EXIT_SUBTITLE_EDITING: string;
+			/**
+			 * C​a​n​c​e​l​ ​a​d​j​u​s​t​m​e​n​t
+			 */
+			CANCEL_DRAG: string;
+			/**
+			 * D​e​s​e​l​e​c​t​ ​t​r​a​n​s​i​t​i​o​n
+			 */
+			CLEAR_TRANSITION: string;
+			/**
+			 * H​o​l​d​ ​t​o​ ​s​p​e​e​d​ ​u​p​ ​p​l​a​y​b​a​c​k
+			 */
+			INCREASE_SPEED: string;
+			/**
+			 * H​o​l​d​ ​t​o​ ​e​d​i​t​ ​w​o​r​d​ ​t​i​m​i​n​g​.
+			 */
+			hold: string;
+			/**
+			 * S​h​i​f​t
+			 */
+			shift: string;
+			/**
+			 * D​e​l
+			 */
+			deleteKey: string;
+		};
 		shortcutCat: {
 			/**
 			 * V​i​d​e​o​ ​P​r​e​v​i​e​w
@@ -17632,7 +17988,7 @@ export type TranslationFunctions = {
 		 */
 		nativeTimingsConfirm: () => LocalizedString;
 		/**
-		 * To make this subtitle Qur’an, please select the words in the selector and press Enter to apply it.
+		 * Select the words of the verse and confirm.
 		 */
 		makeQuranSubtitleConfirm: () => LocalizedString;
 		/**
@@ -19219,7 +19575,7 @@ export type TranslationFunctions = {
 		 */
 		editingActive: () => LocalizedString;
 		/**
-		 * Select the words in the selector then press Enter to adjust the range, or apply one of the presets below.
+		 * Select words to adjust the range or apply a preset below.
 		 */
 		editingHelpText: () => LocalizedString;
 		/**
@@ -22423,7 +22779,7 @@ export type TranslationFunctions = {
 		 */
 		transcriptionHelpPlayhead: () => LocalizedString;
 		/**
-		 * Write exactly what was said, then press Enter to save the segment.
+		 * Transcribe the spoken words, then save the segment.
 		 */
 		transcriptionHelpText: () => LocalizedString;
 		/**
@@ -25963,6 +26319,362 @@ export type TranslationFunctions = {
 		 * Quran Foundation API response was empty.
 		 */
 		apiResponseEmpty: () => LocalizedString;
+		shortcutUI: {
+			/**
+			 * Previous verse
+			 */
+			PREVIOUS_VERSE: () => LocalizedString;
+			/**
+			 * Next verse
+			 */
+			NEXT_VERSE: () => LocalizedString;
+			/**
+			 * Available in
+			 */
+			scope: () => LocalizedString;
+			/**
+			 * All project tabs
+			 */
+			allTabs: () => LocalizedString;
+			/**
+			 * Main window
+			 */
+			mainWindow: () => LocalizedString;
+			/**
+			 * Playback paused
+			 */
+			paused: () => LocalizedString;
+			/**
+			 * Track header focused
+			 */
+			trackFocus: () => LocalizedString;
+			/**
+			 * Batch review
+			 */
+			batchReview: () => LocalizedString;
+			help: {
+				/**
+				 * Reverse the last project edit.
+				 */
+				UNDO: () => LocalizedString;
+				/**
+				 * Reapply the last edit you undid.
+				 */
+				REDO: () => LocalizedString;
+				/**
+				 * Open project search to find a verse or passage.
+				 */
+				SEARCH: () => LocalizedString;
+				/**
+				 * Dismiss the search panel, even while typing.
+				 */
+				CLOSE_SEARCH: () => LocalizedString;
+				/**
+				 * Move the playhead to the next subtitle.
+				 */
+				NEXT_SUBTITLE: () => LocalizedString;
+				/**
+				 * Move the playhead to the previous subtitle.
+				 */
+				PREVIOUS_SUBTITLE: () => LocalizedString;
+				/**
+				 * Open the application preferences.
+				 */
+				SETTINGS: () => LocalizedString;
+				/**
+				 * Hold to speed up playback. Release to restore the previous speed.
+				 */
+				INCREASE_SPEED: () => LocalizedString;
+				/**
+				 * Return from fullscreen to the editor.
+				 */
+				EXIT_FULLSCREEN: () => LocalizedString;
+				/**
+				 * Move the playhead back 10 seconds.
+				 */
+				SKIP_BACK: () => LocalizedString;
+				/**
+				 * Move the playhead forward 10 seconds.
+				 */
+				SKIP_FORWARD: () => LocalizedString;
+				/**
+				 * Show or hide the grid in the preview to align text and images.
+				 */
+				TOGGLE_GRID: () => LocalizedString;
+				/**
+				 * Copy the selected clips without moving them.
+				 */
+				COPY: () => LocalizedString;
+				/**
+				 * Copy the selected clips and remove them from the timeline.
+				 */
+				CUT: () => LocalizedString;
+				/**
+				 * Insert copied clips at the playhead.
+				 */
+				PASTE: () => LocalizedString;
+				/**
+				 * Remove the selected clips or transition.
+				 */
+				DELETE_SELECTION: () => LocalizedString;
+				/**
+				 * Add the focused media item at the playhead.
+				 */
+				INSERT_ASSET: () => LocalizedString;
+				/**
+				 * Cancel the current drag or adjustment and restore the original value.
+				 */
+				CANCEL_DRAG: () => LocalizedString;
+				/**
+				 * Apply the default transition at the cut nearest the playhead.
+				 */
+				ADD_TRANSITION: () => LocalizedString;
+				/**
+				 * Deselect the transition without deleting it.
+				 */
+				CLEAR_TRANSITION: () => LocalizedString;
+				/**
+				 * Place a copy of the selected clips or transition at the playhead.
+				 */
+				DUPLICATE: () => LocalizedString;
+				/**
+				 * Split the selected clips where the playhead crosses them.
+				 */
+				SPLIT_SELECTION: () => LocalizedString;
+				/**
+				 * Reset the export range to the entire timeline.
+				 */
+				CLEAR_RANGE: () => LocalizedString;
+				/**
+				 * Jump to the previous clip edge, marker or export boundary.
+				 */
+				PREVIOUS_POINT: () => LocalizedString;
+				/**
+				 * Jump to the next clip edge, marker or export boundary.
+				 */
+				NEXT_POINT: () => LocalizedString;
+				/**
+				 * Turn automatic alignment on or off while dragging clips.
+				 */
+				SNAP: () => LocalizedString;
+				/**
+				 * Link selected media so they move together, or unlink them.
+				 */
+				LINK: () => LocalizedString;
+				/**
+				 * Add or rename a marker at the playhead.
+				 */
+				MARKER: () => LocalizedString;
+				/**
+				 * Start the export range at the playhead.
+				 */
+				MARK_IN: () => LocalizedString;
+				/**
+				 * End the export range at the playhead.
+				 */
+				MARK_OUT: () => LocalizedString;
+				/**
+				 * Edit the name shown in the track header.
+				 */
+				RENAME_TRACK: () => LocalizedString;
+				/**
+				 * Delete an unlocked, removable track and its clips.
+				 */
+				REMOVE_TRACK: () => LocalizedString;
+				/**
+				 * Move the track up one position in its group.
+				 */
+				TRACK_UP: () => LocalizedString;
+				/**
+				 * Move the track down one position in its group.
+				 */
+				TRACK_DOWN: () => LocalizedString;
+				/**
+				 * Hide the track or show it again.
+				 */
+				HIDE_TRACK: () => LocalizedString;
+				/**
+				 * Scroll the timeline to center the playhead without changing the current time.
+				 */
+				CENTER_PLAYHEAD: () => LocalizedString;
+				/**
+				 * Load the previous verse in the word selector.
+				 */
+				PREVIOUS_VERSE: () => LocalizedString;
+				/**
+				 * Load the next verse in the word selector.
+				 */
+				NEXT_VERSE: () => LocalizedString;
+				/**
+				 * Delete the subtitle being edited or the last one. In the style editor, delete the selection.
+				 */
+				REMOVE_LAST_SUBTITLE: () => LocalizedString;
+				/**
+				 * Split at the exact playhead time. In speech projects, keep the text on both sides.
+				 */
+				SPLIT_SUBTITLE_EXACT: () => LocalizedString;
+				/**
+				 * Return to the timeline without changing tabs.
+				 */
+				CLOSE: () => LocalizedString;
+				/**
+				 * Open the previous subtitle in the same editing mode, outside word timing.
+				 */
+				PREVIOUS: () => LocalizedString;
+				/**
+				 * Open the next subtitle in the same editing mode, outside word timing.
+				 */
+				NEXT: () => LocalizedString;
+				/**
+				 * Select all subtitles to change their style together.
+				 */
+				SELECT_ALL_SUBTITLES: () => LocalizedString;
+				/**
+				 * Insert ﷺ at the text cursor or replace the selected text.
+				 */
+				INSERT_BLESSING: () => LocalizedString;
+				/**
+				 * Confirm the current preset name and selection to save or export.
+				 */
+				SAVE_STYLE_PRESET: () => LocalizedString;
+				/**
+				 * Leave the current edit or clear a pending start point.
+				 */
+				EXIT_SUBTITLE_EDITING: () => LocalizedString;
+				/**
+				 * Save the passage you typed or update the segment being edited.
+				 */
+				SAVE_TRANSCRIPT: () => LocalizedString;
+				/**
+				 * Start a new line in the same transcript segment.
+				 */
+				TRANSCRIPT_NEW_LINE: () => LocalizedString;
+				/**
+				 * Delete the speech segment currently being edited.
+				 */
+				REMOVE_TRANSCRIPT: () => LocalizedString;
+				/**
+				 * Set the current word’s end time at the playhead.
+				 */
+				WBW_STAMP: () => LocalizedString;
+				/**
+				 * Open the previous project in the review list.
+				 */
+				PREVIOUS_PROJECT: () => LocalizedString;
+				/**
+				 * Advance to the next project in the review list.
+				 */
+				NEXT_PROJECT: () => LocalizedString;
+			};
+			/**
+			 * Search actions or shortcuts
+			 */
+			search: () => LocalizedString;
+			/**
+			 * Record a shortcut to search
+			 */
+			record: () => LocalizedString;
+			/**
+			 * Press keys or scroll
+			 */
+			listen: () => LocalizedString;
+			/**
+			 * All categories
+			 */
+			contexts: () => LocalizedString;
+			/**
+			 * Customized
+			 */
+			customized: () => LocalizedString;
+			/**
+			 * Unassigned
+			 */
+			unassigned: () => LocalizedString;
+			/**
+			 * Conflicts
+			 */
+			conflicts: () => LocalizedString;
+			/**
+			 * Also assigned to
+			 */
+			conflictWith: () => LocalizedString;
+			/**
+			 * Reset all
+			 */
+			resetAll: () => LocalizedString;
+			/**
+			 * Reset category
+			 */
+			resetCategory: () => LocalizedString;
+			/**
+			 * Add shortcut
+			 */
+			add: () => LocalizedString;
+			/**
+			 * Disable action
+			 */
+			disable: () => LocalizedString;
+			/**
+			 * No matching shortcuts
+			 */
+			empty: () => LocalizedString;
+			/**
+			 * Assign anyway?
+			 */
+			assign: () => LocalizedString;
+			/**
+			 * Text and subtitles
+			 */
+			editing: () => LocalizedString;
+			/**
+			 * Selection
+			 */
+			selection: () => LocalizedString;
+			/**
+			 * Dragging
+			 */
+			drag: () => LocalizedString;
+			/**
+			 * Undo
+			 */
+			UNDO: () => LocalizedString;
+			/**
+			 * Redo
+			 */
+			REDO: () => LocalizedString;
+			/**
+			 * Insert ﷺ
+			 */
+			INSERT_BLESSING: () => LocalizedString;
+			/**
+			 * Exit subtitle editing
+			 */
+			EXIT_SUBTITLE_EDITING: () => LocalizedString;
+			/**
+			 * Cancel adjustment
+			 */
+			CANCEL_DRAG: () => LocalizedString;
+			/**
+			 * Deselect transition
+			 */
+			CLEAR_TRANSITION: () => LocalizedString;
+			/**
+			 * Hold to speed up playback
+			 */
+			INCREASE_SPEED: () => LocalizedString;
+			/**
+			 * Hold to edit word timing.
+			 */
+			hold: () => LocalizedString;
+			/**
+			 * Shift
+			 */
+			shift: () => LocalizedString;
+			/**
+			 * Del
+			 */
+			deleteKey: () => LocalizedString;
+		};
 		shortcutCat: {
 			/**
 			 * Video Preview

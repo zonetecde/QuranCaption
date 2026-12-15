@@ -131,6 +131,24 @@ describe('Subtitles editor workflow', () => {
 		);
 	});
 
+	test('uses the remapped preset to replace the edited subtitle instead of inserting one', async () => {
+		const { workspace, clips, subtitleTrack, spies } = createRenderedFixture(1, 1);
+		await waitForEditorReady(workspace, 1);
+		globalState.settings!.shortcuts.PREDEFINED_SUBTITLES.ADD_BASMALA.keys = ['alt+b'];
+		globalState.getSubtitlesEditorState.editSubtitle = clips[0];
+		await tick();
+		document.dispatchEvent(new KeyboardEvent('keydown', { key: 'b', bubbles: true }));
+		expect(globalState.getSubtitlesEditorState.editSubtitle?.id).toBe(clips[0].id);
+		ProjectHistoryManager.ignore(() => {
+			document.dispatchEvent(
+				new KeyboardEvent('keydown', { key: 'b', altKey: true, bubbles: true })
+			);
+		});
+		expect(subtitleTrack.clips[0]).toMatchObject({ predefinedSubtitleType: 'Basmala' });
+		expect(spies.addPredefinedSubtitle).not.toHaveBeenCalled();
+		expect(globalState.getSubtitlesEditorState.editSubtitle).toBeNull();
+	});
+
 	test('applies a preset to the edited half and continues with the next half', async () => {
 		const { clips, subtitleTrack } = setupSubtitlesEditorProjectFixture({ initialSurah: 1 });
 		const workspace = render(SubtitlesWorkspace, { compact: true, showPlaybackControls: true });

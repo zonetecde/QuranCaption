@@ -2,6 +2,13 @@
 	import { Quran } from '$lib/classes/Quran';
 	import { globalState } from '$lib/runes/main.svelte';
 	import AutocompleteInput from '$lib/components/misc/AutocompleteInput.svelte';
+	import {
+		actionDescription,
+		actionLabel,
+		shortcutLabel,
+		shortcutTitle
+	} from '$lib/i18n/shortcutKey';
+	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import LL from '$lib/i18n/i18n-svelte';
 
 	let {
@@ -134,34 +141,27 @@
 						</div>
 					</div>
 
-					<div class="border-t border-color my-3"></div>
-
-					{@html $LL.editor.spaceToPlayPause()}
-					<br />
-					{@html $LL.editor.arrowsToSelectWords()}
-					<br />
-					{@html $LL.editor.enterToAddSubtitleWalkthrough()}
-
-					<div class="border-t border-color my-3"></div>
-
-					<!-- list of shortcuts -->
-					{#each Object.entries(globalState.settings!.shortcuts.SUBTITLES_EDITOR)
-						.concat(Object.entries(globalState.settings!.shortcuts.PREDEFINED_SUBTITLES || {}))
-						.concat(Object.entries(globalState.settings!.shortcuts.VIDEO_PREVIEW)) as [_action, shortcut], index (`${shortcut.name}-${index}`)}
-						<div class="flex items-center justify-between py-1 border-b border-color last:border-0">
-							<div class="flex flex-col">
-								<span class="text-sm font-medium text-secondary"
-									>{($LL.settings.shortcutAction as Record<string, () => string>)[_action]() ||
-										shortcut.name}</span
-								>
-								<span class="text-xs italic font-medium text-secondary"
-									>{($LL.settings.shortcutActionDesc as Record<string, () => string>)[_action]() ||
-										shortcut.description}</span
+					{#if desktopShortcuts}
+						<div class="border-t border-color my-3"></div>
+						<!-- list of shortcuts -->
+						{#each Object.entries(globalState.settings!.shortcuts.SUBTITLES_EDITOR)
+							.concat(Object.entries(globalState.settings!.shortcuts.PREDEFINED_SUBTITLES || {}))
+							.concat(Object.entries(globalState.settings!.shortcuts.VIDEO_PREVIEW)) as [action, shortcut] (action)}
+							<div
+								class="flex items-center justify-between py-1 border-b border-color last:border-0"
+							>
+								<div class="flex flex-col">
+									<span class="text-sm font-medium text-secondary">{actionLabel(action)}</span>
+									<span class="text-xs italic font-medium text-secondary">
+										{actionDescription(action)}
+									</span>
+								</div>
+								<span class="font-mono bg-accent px-1 rounded-sm"
+									>{shortcutLabel(shortcut.keys) || $LL.common.none()}</span
 								>
 							</div>
-							<span class="font-mono bg-accent px-1 rounded-sm">{shortcut.keys.join(', ')}</span>
-						</div>
-					{/each}
+						{/each}
+					{/if}
 				</div>
 			</div>
 		</div>
@@ -199,6 +199,10 @@
 				type="button"
 				class="material-icons rtl-mirror"
 				aria-label={$LL.common.back() + ' · ' + $LL.editor.verseLabel()}
+				title={shortcutTitle(
+					actionLabel('PREVIOUS_VERSE'),
+					globalState.settings?.shortcuts.SUBTITLES_EDITOR.PREVIOUS_VERSE.keys
+				)}
 				onclick={previous}>chevron_left</button
 			>
 		{:else}<span class="text-sm font-medium text-secondary">{$LL.editor.verseLabel()}</span>{/if}
@@ -225,6 +229,10 @@
 				type="button"
 				class="material-icons rtl-mirror"
 				aria-label={$LL.common.next() + ' · ' + $LL.editor.verseLabel()}
+				title={shortcutTitle(
+					actionLabel('NEXT_VERSE'),
+					globalState.settings?.shortcuts.SUBTITLES_EDITOR.NEXT_VERSE.keys
+				)}
 				onclick={next}>chevron_right</button
 			>{/if}
 	</div>

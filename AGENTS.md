@@ -21,10 +21,13 @@ Rules:
 - After the pre-commit hook runs the i18n generation command, assume generated i18n files are
   correct and do not inspect or double-check them unless there is a concrete error to fix.
 - Use the owning ProjectSession.history for document commands. ProjectHistoryManager binds
-  synchronous editor actions to the visible session. Prepare async results separately and check
-  the session before applying them. See documentations/history.md and documentations/providers.md.
+  synchronous editor actions to the visible session. Prepare async results separately and check the
+  session before applying them. See documentations/history.md and documentations/providers.md.
 - Keep src/lib/core independent of the UI and native APIs. Use editor/projectFile.ts at the V4
   storage boundary. Never open legacy files for writing.
+- Make each new desktop action bindable when practical, even without a default key. Follow
+  [the shortcut guide](documentations/shortcuts.md) to register it and show the current binding
+  beside the action in its context menu, dropdown, or tooltip. Keep touch actions independent.
 - Before adding, moving, renaming, or changing a video style or its editor layout, read
   `documentations/style-json.md` and follow its JSON metadata, localization, dependency, undo/redo,
   and migration checklist.

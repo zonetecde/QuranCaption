@@ -1,3 +1,4 @@
+import { shortcutMessages } from '../shortcutMessages';
 import { transitionMessages } from '../transitionMessages';
 import type { Translation } from '../i18n-types';
 import en from '../en/index.js';
@@ -783,6 +784,9 @@ const id = {
 			'Client ID Quran Foundation tidak ada di sesi saat ini. Silakan hubungkan ulang.',
 		collectionNameEmpty: 'Nama koleksi tidak boleh kosong.',
 		apiResponseEmpty: 'Respons API Quran Foundation kosong.',
+		scroll: 'Roda tetikus',
+		space: 'Spasi',
+		shortcutUI: shortcutMessages.id,
 		shortcutCat: {
 			VIDEO_PREVIEW: 'Pratinjau Video',
 			SUBTITLES_EDITOR: 'Editor Subtitle',
@@ -1894,8 +1898,9 @@ const id = {
 			'Buat satu segmen dengan penanda waktu untuk setiap bagian ucapan. Segmen dimulai setelah segmen sebelumnya dan berakhir di posisi kursor pemutaran saat ini.',
 		transcriptionHelpPlayhead:
 			'Geser kursor pemutaran ke akhir bagian yang ingin kamu transkripsikan.',
-		transcriptionHelpText:
-			'Tulis persis apa yang diucapkan, lalu tekan Enter untuk menyimpan segmen.',
+		editingHelpText: 'Pilih kata untuk menyesuaikan rentang atau terapkan prasetel di bawah.',
+		makeQuranSubtitleConfirm: 'Pilih kata dalam ayat dan konfirmasikan.',
+		transcriptionHelpText: 'Ketik ucapan lalu simpan segmen.',
 		transcriptionShortcuts: 'Pintasan',
 		saveTranscriptShortcut: 'Simpan segmen transkrip',
 		newLineShortcut: 'Sisipkan baris baru',

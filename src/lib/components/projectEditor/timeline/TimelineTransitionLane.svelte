@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import type { Track } from '$lib/classes';
 	import { transitionRange, type TrackTransition } from '$lib/core/transitions';
 	import {
@@ -86,6 +87,7 @@
 			}
 		});
 	}
+	const montage = $derived(globalState.settings?.shortcuts.MONTAGE);
 </script>
 
 <div class="transition-layer">
@@ -144,7 +146,7 @@
 				type="button"
 				style:left={timeToPixels(cut.time, zoom) + 'px'}
 				aria-label={$labels.add()}
-				title={$labels.add()}
+				title={shortcutTitle($labels.add(), montage?.ADD_TRANSITION.keys)}
 				onclick={() => addTransitionAtCursor(undefined, track, cut.time)}
 				oncontextmenu={(event) => openMenu(event, cut.time)}>add</button
 			>
@@ -172,20 +174,20 @@
 		{@const { time, transition } = menuCut}
 		{#if transition}
 			<Item
-				shortcut="Ctrl+D"
+				shortcut={montage?.DUPLICATE.keys}
 				disabled={track.locked}
 				onclick={() =>
 					addTransitionAtCursor({ ...transition, id: transition.effect }, track, undefined, true)}
 				>{$labels.duplicate()}</Item
 			>
 			<Item
-				shortcut={['delete', 'backspace']}
+				shortcut={montage?.DELETE_SELECTION.keys}
 				disabled={track.locked}
 				onclick={() => removeTransition(project, track, transition)}>{$LL.common.delete()}</Item
 			>
 		{:else}
 			<Item
-				shortcut="Ctrl+T"
+				shortcut={montage?.ADD_TRANSITION.keys}
 				disabled={track.locked}
 				onclick={() => addTransitionAtCursor(undefined, track, time)}>{$labels.add()}</Item
 			>

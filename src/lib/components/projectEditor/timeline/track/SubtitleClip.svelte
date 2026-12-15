@@ -658,7 +658,12 @@
 			>
 		{/if}
 		{#if clip.type === 'Subtitle'}
-			<Item shortcut={keys?.SPLIT_SUBTITLE?.keys} onclick={splitSubtitleFromContextMenu}
+			<Item
+				shortcut={[
+					...(keys?.SPLIT_SUBTITLE?.keys ?? []),
+					...(keys?.SPLIT_SUBTITLE_EXACT?.keys ?? [])
+				]}
+				onclick={splitSubtitleFromContextMenu}
 				><div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">call_split</span
 					>{$LL.editor.splitSubtitleContext()}

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { shortcutTitle, actionLabel } from '$lib/i18n/shortcutKey';
+	import { matchesKey } from '$lib/services/shortcutKeys';
+	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import { translationCatalog } from '$lib/services/translationCatalog.svelte';
 	import type { Edition } from '$lib/classes';
 	import type { SpeechClip } from '$lib/classes/SpeechClip.svelte';
@@ -104,14 +107,20 @@
 	}
 
 	/**
-	 * Insère la bénédiction prophétique à la position du curseur avec Ctrl+S.
+	 * Insère la bénédiction prophétique à la position du curseur.
 	 * @param {KeyboardEvent} event Événement clavier du textarea.
 	 * @param {(value: string) => void} update Fonction de mise à jour du champ.
 	 * @returns {void}
 	 */
 	function handleBlessingShortcut(event: KeyboardEvent, update: (value: string) => void): void {
-		if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return;
+		if (
+			!desktopShortcuts ||
+			!matchesKey(globalState.settings!.shortcuts.EDITING.INSERT_BLESSING.keys, event)
+		)
+			return;
+		event.stopPropagation();
 		event.preventDefault();
+		if (event.repeat) return;
 		const textarea = event.currentTarget as HTMLTextAreaElement;
 		const start = textarea.selectionStart ?? textarea.value.length;
 		const end = textarea.selectionEnd ?? start;
@@ -503,8 +512,16 @@
 									readonly={locked}
 									value={translation().textPart(anchor.id).text ?? ''}
 									oninput={(event) => updateText(anchor.id, event.currentTarget.value)}
-									onkeydown={(event) =>
-										handleBlessingShortcut(event, (value) => updateText(anchor.id, value))}
+									title={desktopShortcuts
+										? shortcutTitle(
+												actionLabel('INSERT_BLESSING'),
+												globalState.settings?.shortcuts.EDITING.INSERT_BLESSING.keys
+											)
+										: undefined}
+									onkeydown={desktopShortcuts
+										? (event) =>
+												handleBlessingShortcut(event, (value) => updateText(anchor.id, value))
+										: undefined}
 									rows={hasAnchors ? 2 : 4}
 									class="w-full scroll-my-4 resize-y rounded-lg border border-dashed border-color bg-secondary px-3 py-2 text-sm text-primary"
 									placeholder={$LL.translations.enterTranslationHere()}
@@ -545,8 +562,15 @@
 							readonly={locked}
 							value={translation().textPart(anchor.id).text ?? ''}
 							oninput={(event) => updateText(anchor.id, event.currentTarget.value)}
-							onkeydown={(event) =>
-								handleBlessingShortcut(event, (value) => updateText(anchor.id, value))}
+							title={desktopShortcuts
+								? shortcutTitle(
+										actionLabel('INSERT_BLESSING'),
+										globalState.settings?.shortcuts.EDITING.INSERT_BLESSING.keys
+									)
+								: undefined}
+							onkeydown={desktopShortcuts
+								? (event) => handleBlessingShortcut(event, (value) => updateText(anchor.id, value))
+								: undefined}
 							rows="3"
 							class="w-full scroll-my-4 resize-y rounded-lg border border-amber-500/25 bg-secondary px-3 py-2 text-sm text-primary"
 							placeholder={$LL.translations.enterTranslationHere()}
@@ -627,8 +651,16 @@
 								aria-label={copy.manualTranslation()}
 								value={settings.manualText}
 								oninput={(event) => updateQuranManualText(anchor, event.currentTarget.value)}
-								onkeydown={(event) =>
-									handleBlessingShortcut(event, (value) => updateQuranManualText(anchor, value))}
+								title={desktopShortcuts
+									? shortcutTitle(
+											actionLabel('INSERT_BLESSING'),
+											globalState.settings?.shortcuts.EDITING.INSERT_BLESSING.keys
+										)
+									: undefined}
+								onkeydown={desktopShortcuts
+									? (event) =>
+											handleBlessingShortcut(event, (value) => updateQuranManualText(anchor, value))
+									: undefined}
 								rows="3"
 								class="mt-3 w-full resize-y rounded-lg border border-emerald-500/25 bg-secondary px-3 py-2 text-sm text-primary"
 							></textarea>

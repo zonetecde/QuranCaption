@@ -1,5 +1,6 @@
 import { globalState, type QuickTimelineEditorMode } from '$lib/runes/main.svelte';
 import { ProjectEditorTabs } from '$lib/classes';
+import { desktopShortcuts } from '$lib/platform/capabilities';
 import ShortcutService from '$lib/services/ShortcutService';
 import {
 	handleManualWordByWordEditShortcutKeyDown,
@@ -21,34 +22,69 @@ const quickEditorShortcutModes = {
  */
 export function registerTimelineShortcuts(tracks: () => HTMLElement | null) {
 	const settings = globalState.settings;
-	if (!settings) return;
+	if (!desktopShortcuts || !settings) return;
 	const tab = globalState.currentProject?.projectEditorState.currentTab;
 	const { TIMELINE: timeline, SUBTITLES_EDITOR: subtitles } = settings.shortcuts;
+	const timing = {
+		overlay: true,
+		enabled: () =>
+			!globalState.shared.quickTimelineEditor.active ||
+			globalState.shared.quickTimelineEditor.mode === 'wbwTimestamp'
+	};
 	const bindings: Parameters<typeof ShortcutService.registerShortcut>[0][] = [
+		{ key: subtitles.SPLIT_SUBTITLE, onKeyDown: () => void actions.handleSplitSubtitle(false) },
 		{
-			key: subtitles.SPLIT_SUBTITLE,
-			onKeyDown: (e) => void actions.handleSplitSubtitle(e.ctrlKey || e.metaKey)
+			key: subtitles.SPLIT_SUBTITLE_EXACT,
+			onKeyDown: () => void actions.handleSplitSubtitle(true)
 		},
 		{
+			...timing,
 			key: subtitles.SET_LAST_SUBTITLE_END,
-			onKeyDown: (e) => void actions.setSubtitleBoundary('end', e.shiftKey)
+			onKeyDown: () => void actions.setSubtitleBoundary('end')
 		},
 		{
+			...timing,
 			key: subtitles.SET_LAST_SUBTITLE_START,
-			onKeyDown: (e) => void actions.setSubtitleBoundary('start', e.shiftKey)
+			onKeyDown: () => void actions.setSubtitleBoundary('start')
 		},
-		{ key: timeline.FRAME_BACKWARD, onKeyDown: () => actions.moveCursorByFrame(-1) },
-		{ key: timeline.FRAME_FORWARD, onKeyDown: () => actions.moveCursorByFrame(1) },
-		{ key: subtitles.REFETCH_WBW_TIMESTAMPS, onKeyDown: actions.handleRefetchWbwTimestamps },
+		{
+			...timing,
+			key: subtitles.SET_LAST_SUBTITLE_END_TRANSFER,
+			onKeyDown: () => void actions.setSubtitleBoundary('end', true)
+		},
+		{
+			...timing,
+			key: subtitles.SET_LAST_SUBTITLE_START_TRANSFER,
+			onKeyDown: () => void actions.setSubtitleBoundary('start', true)
+		},
+		{
+			...timing,
+			key: timeline.FRAME_BACKWARD,
+			repeat: true,
+			onKeyDown: () => actions.moveCursorByFrame(-1)
+		},
+		{
+			...timing,
+			key: timeline.FRAME_FORWARD,
+			repeat: true,
+			onKeyDown: () => actions.moveCursorByFrame(1)
+		},
+		{
+			key: subtitles.REFETCH_WBW_TIMESTAMPS,
+			enabled: () => globalState.currentProject?.kind !== 'speech',
+			onKeyDown: actions.handleRefetchWbwTimestamps
+		},
 		{ key: subtitles.REMOVE_SUBTITLE_AT_CURSOR, onKeyDown: actions.handleRemoveSubtitleAtCursor },
 		{
 			key: timeline.QUICK_MERGE_AT_CURSOR,
-			onKeyDown: (e) => {
-				if (!e.repeat) actions.handleQuickMergeAtCursor(tracks());
-			}
+			onKeyDown: () => actions.handleQuickMergeAtCursor(tracks())
 		},
-		{ key: timeline.NEXT_MARKED_SEGMENT, onKeyDown: actions.handleNextMarkedSegment },
-		{ key: timeline.PREVIOUS_MARKED_SEGMENT, onKeyDown: actions.handlePreviousMarkedSegment }
+		{ key: timeline.NEXT_MARKED_SEGMENT, repeat: true, onKeyDown: actions.handleNextMarkedSegment },
+		{
+			key: timeline.PREVIOUS_MARKED_SEGMENT,
+			repeat: true,
+			onKeyDown: actions.handlePreviousMarkedSegment
+		}
 	];
 	if (tab === ProjectEditorTabs.Style)
 		bindings.push({
@@ -91,12 +127,12 @@ export function registerTimelineShortcuts(tracks: () => HTMLElement | null) {
 			key: subtitles.EDIT_LAST_SUBTITLE,
 			onKeyDown: (e) =>
 				handleManualWordByWordEditShortcutKeyDown(e, quickSubtitleEditShortcutHandlers),
-			onKeyUp: () => handleManualWordByWordEditShortcutKeyUp(quickSubtitleEditShortcutHandlers)
+			onKeyUp: () => handleManualWordByWordEditShortcutKeyUp(quickSubtitleEditShortcutHandlers),
+			cancel: () => {
+				if (quickEditLongPressTimer !== null) clearTimeout(quickEditLongPressTimer);
+				quickEditLongPressTimer = null;
+			}
 		});
 	}
-	for (const binding of bindings) ShortcutService.registerShortcut(binding);
-	return () => {
-		if (quickEditLongPressTimer !== null) clearTimeout(quickEditLongPressTimer);
-		for (const binding of bindings) ShortcutService.unregisterShortcut(binding.key);
-	};
+	return ShortcutService.registerShortcuts(bindings);
 }

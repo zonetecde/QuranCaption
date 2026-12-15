@@ -3,7 +3,7 @@
 	import TranscriptKeySettings from './TranscriptKeySettings.svelte';
 	import { modalSheet } from '$lib/services/modalSheet.svelte';
 	import { display } from '$lib/runes/display.svelte';
-	import { isAndroid, isWindows } from '$lib/platform/capabilities';
+	import { desktopShortcuts, isAndroid, isWindows } from '$lib/platform/capabilities';
 	import Settings, { SettingsTab } from '$lib/classes/Settings.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { slide } from 'svelte/transition';
@@ -22,7 +22,7 @@
 	import LanguageSwitcher from '$lib/components/misc/LanguageSwitcher.svelte';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import toast from 'svelte-5-french-toast';
-	import LL from '$lib/i18n/i18n-svelte';
+	import LL, { locale } from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 
 	let {
@@ -207,6 +207,7 @@
 			{ name: $LL.settings.about(), tab: SettingsTab.ABOUT, icon: 'info' }
 		].filter(({ tab }) => {
 			if (tab === SettingsTab.USER_INTERFACE) return compact;
+			if (tab === SettingsTab.SHORTCUTS) return desktopShortcuts;
 			if (isAndroid && tab === SettingsTab.NOTIFICATIONS) return false;
 			if (tab === SettingsTab.MEDIA_DEPENDENCIES) return isWindows;
 			return true;
@@ -240,7 +241,9 @@
 				</div>{/if}
 			<div>
 				<h2 class="text-xl font-semibold text-primary">{$LL.settings.settings()}</h2>
-				<p class="hidden lg:block text-sm text-thirdly">{$LL.settings.customizeExperience()}</p>
+				{#if desktopShortcuts}<p class="hidden lg:block text-sm text-thirdly">
+						{$LL.settings.customizeExperience()}
+					</p>{/if}
 			</div>
 		</div>
 
@@ -320,8 +323,10 @@
 						</div>
 					{/if}
 				</div>
-			{:else if globalState.uiState.settingsTab === SettingsTab.SHORTCUTS}
-				<ShortcutsManager />
+			{:else if desktopShortcuts && globalState.uiState.settingsTab === SettingsTab.SHORTCUTS}
+				{#key $locale}
+					<ShortcutsManager />
+				{/key}
 			{:else if globalState.uiState.settingsTab === SettingsTab.THEME}
 				<!-- Theme Selection -->
 				<div class="space-y-4">

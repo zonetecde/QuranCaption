@@ -10,6 +10,7 @@ import {
 	Project,
 	ProjectContent,
 	ProjectDetail,
+	ProjectEditorTabs,
 	Timeline,
 	TrackType
 } from '$lib/classes';
@@ -113,6 +114,42 @@ it('toggles Tracks on the first repeated click and handles keyboard and outside 
 	expect(document.querySelector('[role=menu]')).toBeNull();
 });
 
+it('applies remapped timeline keys immediately and prioritizes focused track commands', async () => {
+	await page.viewport(1120, 800);
+	globalState.settings = new Settings();
+	globalState.currentProject!.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+	const { container } = render(TimelineView);
+	const snap = container.querySelector<HTMLButtonElement>('.timeline-toolbar [aria-pressed]')!;
+	const initial = snap.ariaPressed;
+	const track = container.querySelector<HTMLButtonElement>('.track-left-part .title')!;
+	const keys = globalState.settings.shortcuts.MONTAGE;
+	keys.HIDE_TRACK.keys = ['shift+j'];
+	keys.SNAP.keys = ['shift+j'];
+	await tick();
+	expect(snap.title).toContain('J');
+	await userEvent.keyboard('s');
+	expect(snap.ariaPressed).toBe(initial);
+	track.focus();
+	await userEvent.keyboard('{Shift>}j{/Shift}');
+	expect(snap.ariaPressed).toBe(initial);
+	snap.focus();
+	await userEvent.keyboard('{Shift>}j{/Shift}');
+	expect(snap.ariaPressed).not.toBe(initial);
+});
+
+it('uses only the configured wheel modifiers for zoom', () => {
+	globalState.settings = new Settings();
+	const view = globalState.getTimelineState;
+	view.zoom = 80;
+	const { container } = render(TimelineView);
+	const timeline = container.querySelector('.timeline-container')!;
+	globalState.settings.shortcuts.TIMELINE.ZOOM.keys = ['shift+wheel'];
+	timeline.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 1, ctrlKey: true }));
+	expect(view.zoom).toBe(80);
+	timeline.dispatchEvent(new WheelEvent('wheel', { bubbles: true, deltaY: 1, shiftKey: true }));
+	expect(view.zoom).toBeLessThan(80);
+});
+
 it('keeps the subtitle menu on screen and reflects configured and cleared shortcuts', async () => {
 	await page.viewport(1120, 800);
 	globalState.settings = new Settings();
@@ -137,7 +174,7 @@ it('keeps the subtitle menu on screen and reflects configured and cleared shortc
 	const menu = document.querySelector<HTMLElement>('[role=menu]')!;
 	expect(menu.getBoundingClientRect().right).toBeLessThan(window.innerWidth);
 	expect(menu.getBoundingClientRect().bottom).toBeLessThan(window.innerHeight);
-	expect(menu.textContent).toContain('Q / ArrowLeft');
+	expect(menu.textContent).toContain('Q / ←');
 	element.dispatchEvent(new PointerEvent('contextmenu', { bubbles: true, pointerType: 'touch' }));
 	await tick();
 	expect(menu.isConnected).toBe(true);
@@ -145,7 +182,7 @@ it('keeps the subtitle menu on screen and reflects configured and cleared shortc
 	next.shortcuts.SUBTITLES_EDITOR.REMOVE_SUBTITLE_AT_CURSOR.keys = [];
 	globalState.settings = next;
 	await tick();
-	expect(menu.textContent).not.toContain('Q / ArrowLeft');
+	expect(menu.textContent).not.toContain('Q / ←');
 });
 
 it.each([TrackType.Video, TrackType.Audio])(
@@ -395,6 +432,7 @@ function adjust(control: HTMLInputElement, ...values: string[]): void {
 it.each([TrackType.Video, TrackType.Audio])(
 	'groups %s slider changes by gesture and supports shortcuts without blur',
 	async (type) => {
+		globalState.settings = new Settings();
 		const image = type === TrackType.Video;
 		const asset = new Asset();
 		asset.type = image ? AssetType.Image : AssetType.Audio;
@@ -426,7 +464,7 @@ it.each([TrackType.Video, TrackType.Audio])(
 		slider.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ctrlKey: true, key: 'z' }));
 		expect(clip[key]).toBe(3);
 		slider.dispatchEvent(
-			new KeyboardEvent('keydown', { bubbles: true, metaKey: true, shiftKey: true, key: 'z' })
+			new KeyboardEvent('keydown', { bubbles: true, ctrlKey: true, shiftKey: true, key: 'z' })
 		);
 		expect(clip[key]).toBe(1);
 		adjust(slider, '2');

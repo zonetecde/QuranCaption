@@ -1,3 +1,4 @@
+import { shortcutMessages } from '../shortcutMessages';
 import { transitionMessages } from '../transitionMessages';
 import type { Translation } from '../i18n-types';
 
@@ -1101,8 +1102,7 @@ const fr = {
 			'Impossible de décaler vers l\u2019arrière\u00a0: le sous-titre avant la coupure deviendrait trop court.',
 		nativeTimingsConfirm:
 			'Cet audio inclut des minutages natifs officiels. L\u2019ajouter à la timeline et charger les sous-titres maintenant\u00a0?',
-		makeQuranSubtitleConfirm:
-			'Pour rendre ce sous-titre coranique, veuillez sélectionner les mots dans le sélecteur et appuyez sur Entrée pour l\u2019appliquer.',
+		makeQuranSubtitleConfirm: 'Sélectionnez les mots du verset et validez.',
 		atLeastOneWbwRequired:
 			'Au moins un sous-titre dans la timeline doit avoir des horodatages mot par mot avant de diviser les sous-titres longs.',
 		noWbwTimestampsError:
@@ -1537,7 +1537,7 @@ const fr = {
 		editingSubtitle: 'Édition du sous-titre',
 		editingActive: 'Actif',
 		editingHelpText:
-			'Sélectionnez les mots dans le sélecteur puis appuyez sur Entrée pour ajuster la plage, ou appliquez l\u2019un des presets ci-dessous.',
+			'Sélectionnez les mots pour ajuster la plage ou appliquez un préréglage ci-dessous.',
 		wordByWordEdit: 'Édition mot par mot',
 		wbwManualDescription:
 			'Horodatez et ajustez manuellement un mot coranique à la fois sur la timeline.',
@@ -2481,8 +2481,7 @@ const fr = {
 		transcriptionHelpDescription:
 			'Créez un segment minuté pour chaque passage parlé. Il commence après le précédent et se termine à la position actuelle de la tête de lecture.',
 		transcriptionHelpPlayhead: 'Placez la tête de lecture à la fin du passage à transcrire.',
-		transcriptionHelpText:
-			'Écrivez exactement les paroles prononcées, puis appuyez sur Entrée pour enregistrer le segment.',
+		transcriptionHelpText: 'Transcrivez les paroles, puis enregistrez le segment.',
 		transcriptionShortcuts: 'Raccourcis',
 		saveTranscriptShortcut: 'Enregistrer le segment de transcription',
 		newLineShortcut: 'Insérer une nouvelle ligne',
@@ -3476,11 +3475,11 @@ const fr = {
 		aiModel: 'Modèle IA',
 		ctrl: 'Ctrl',
 		ctrlShift: 'Ctrl + Shift',
-		scroll: 'Scroll',
-		space: 'Space',
-		esc: 'Esc',
-		enter: 'Enter',
-		backspace: 'Backspace',
+		scroll: 'Molette',
+		space: 'Espace',
+		esc: 'Échap',
+		enter: 'Entrée',
+		backspace: 'Retour arrière',
 		ctrlScroll: 'Ctrl + Scroll',
 		shiftScroll: 'Shift + Scroll',
 		ctrlShiftScroll: 'Ctrl + Shift + Scroll',
@@ -3549,6 +3548,7 @@ const fr = {
 			"L'identifiant client Quran Foundation est manquant dans la session actuelle. Veuillez vous reconnecter.",
 		collectionNameEmpty: 'Le nom de la collection ne peut pas être vide.',
 		apiResponseEmpty: "La réponse de l'API Quran Foundation était vide.",
+		shortcutUI: shortcutMessages.fr,
 		shortcutCat: {
 			VIDEO_PREVIEW: 'Aperçu vidéo',
 			SUBTITLES_EDITOR: 'Éditeur de sous-titres',

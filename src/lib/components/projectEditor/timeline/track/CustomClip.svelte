@@ -144,6 +144,7 @@
 			);
 		});
 	}
+	const montage = $derived(globalState.settings?.shortcuts.MONTAGE);
 </script>
 
 <div
@@ -219,12 +220,15 @@
 			</Item>
 		{/if}
 		{#if sourceId !== null}
-			<Item shortcut="Ctrl+C" onclick={() => editTimelineAsset('copy', track, sourceId!)}>
+			<Item
+				shortcut={montage?.COPY.keys}
+				onclick={() => editTimelineAsset('copy', track, sourceId!)}
+			>
 				<div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">content_copy</span>{$LL.common.copy()}
 				</div>
 			</Item>
-			<Item shortcut="Ctrl+X" onclick={() => editTimelineAsset('cut', track, sourceId!)}>
+			<Item shortcut={montage?.CUT.keys} onclick={() => editTimelineAsset('cut', track, sourceId!)}>
 				<div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">content_cut</span>{Reflect.get(
 						$LL.common,
@@ -234,7 +238,7 @@
 			</Item>
 		{/if}
 		{#if canPasteTimelineAsset(track.type)}
-			<Item shortcut="Ctrl+V" onclick={() => pasteTimelineAsset(contextTime, track)}>
+			<Item shortcut={montage?.PASTE.keys} onclick={() => pasteTimelineAsset(contextTime, track)}>
 				<div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">content_paste</span>{Reflect.get(
 						$LL.common,
@@ -244,7 +248,9 @@
 			</Item>
 		{/if}
 		{#if (sourceId === null || (!track.freeSubtitle && selectedClipIds().length <= 1)) && (!(clip instanceof GlobalTimedOverlayTimelineClip) || clip.canRemove)}
-			<Item shortcut={sourceId === null ? undefined : ['delete', 'backspace']} onclick={removeClip}
+			<Item
+				shortcut={sourceId === null ? undefined : montage?.DELETE_SELECTION.keys}
+				onclick={removeClip}
 				><div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">remove</span>{clip.type ===
 					'Custom Image'

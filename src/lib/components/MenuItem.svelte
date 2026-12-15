@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { currentMenu } from '$lib/services/contextMenu';
-	import { formatKey } from '$lib/i18n/shortcutKey';
+	import { shortcutLabel } from '$lib/i18n/shortcutKey';
 
 	let {
 		children,
@@ -19,16 +19,7 @@
 		title?: string;
 	} = $props();
 
-	const label = $derived(
-		Array.isArray(shortcut)
-			? shortcut
-					.filter((key) => key && key !== 'disabled')
-					.map(formatKey)
-					.join(' / ')
-			: import.meta.env.TAURI_ENV_PLATFORM === 'macos'
-				? shortcut?.replace('Ctrl+', '⌘')
-				: shortcut
-	);
+	const label = $derived(shortcutLabel(shortcut));
 </script>
 
 <li role="presentation">

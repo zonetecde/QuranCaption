@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { shortcutTitle } from '$lib/i18n/shortcutKey';
+	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import ContextMenu from '$lib/components/ContextMenu.svelte';
 	import Item from '$lib/components/MenuItem.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
@@ -126,64 +127,70 @@
 		});
 	}
 
-	/** @param {KeyboardEvent} event Commande du montage hors champs de saisie. @returns {void} */
-	function shortcut(event: KeyboardEvent): void {
-		if (
-			event.defaultPrevented ||
-			event.repeat ||
-			event.isComposing ||
-			project.projectEditorState.currentTab !== ProjectEditorTabs.VideoEditor ||
-			globalState.shared.quickTimelineEditor.active ||
-			document.querySelector('.modal-wrapper,[role="dialog"]') ||
-			(event.target instanceof Element &&
-				event.target.closest('input,textarea,select,[contenteditable=true],[role=menu]'))
-		)
-			return;
-		const key = event.key.toLowerCase();
-		const effect = transitionsEnabled ? inspectedTransition() : undefined;
-		if (key === 'escape' && effect && !event.defaultPrevented) {
-			clearTransitionSelection();
-			return;
-		}
-		if (event.ctrlKey || event.metaKey) {
-			if (event.altKey) return;
-			if (transitionsEnabled && !event.shiftKey && key === 't')
-				addTransitionAtCursor(undefined, effect?.track ?? inspectedMedia()?.track);
-			else if (effect && !event.shiftKey && key === 'd')
-				addTransitionAtCursor(
-					{ ...effect.transition, id: effect.transition.effect },
-					effect.track,
-					view.cursorPosition,
-					true
-				);
-			else if (event.shiftKey && key === 'x') range('clear');
-			else if (!event.shiftKey && key === 'k' && selection) void splitSelection();
-			else if (!event.shiftKey && key === 'd' && selection)
-				pasteTimelineAsset(undefined, undefined, true);
-			else return;
-		} else if (event.altKey && !event.shiftKey) {
-			if (key === 'arrowleft' || key === 'arrowright') point(key === 'arrowleft' ? -1 : 1);
-			else return;
-		} else {
-			if (event.altKey || event.shiftKey) return;
-			// Les commandes configurées restent prioritaires hors du montage actif.
-			if (
-				ShortcutService.hasShortcut(key) &&
-				!(event.target instanceof Element && nav.parentElement?.contains(event.target))
-			)
-				return;
-			if (key === 's') snap = !snap;
-			else if (key === 'u' && link) toggleMediaLink();
-			else if (key === 'm') void mark();
-			else if (key === 'i' || key === 'o') range(key);
-			else return;
-		}
-		event.preventDefault();
-		event.stopImmediatePropagation();
+	const centerKey = $derived(globalState.settings?.shortcuts.TIMELINE.CENTER_PLAYHEAD);
+	$effect(() => {
+		if (desktopShortcuts && centerKey)
+			return ShortcutService.registerShortcut({ key: centerKey, onKeyDown: center });
+	});
+	const keys = $derived(
+		project.projectEditorState.currentTab === ProjectEditorTabs.VideoEditor
+			? globalState.settings?.shortcuts.MONTAGE
+			: undefined
+	);
+	const selectedTransition = $derived(transitionsEnabled ? inspectedTransition() : undefined);
+
+	/** @returns {void} Duplique la transition ou les clips sélectionnés au curseur. */
+	function duplicate(): void {
+		if (selectedTransition) {
+			addTransitionAtCursor(
+				{ ...selectedTransition.transition, id: selectedTransition.transition.effect },
+				selectedTransition.track,
+				view.cursorPosition,
+				true
+			);
+		} else pasteTimelineAsset(undefined, undefined, true);
 	}
-	onMount(() => {
-		window.addEventListener('keydown', shortcut, true);
-		return () => window.removeEventListener('keydown', shortcut, true);
+
+	/** @param {KeyboardEvent} event Commande courante. @returns {number} Priorité sur les actions de lecture uniquement dans la timeline. */
+	function priority(event: KeyboardEvent): number {
+		return event.target instanceof Node && nav.parentElement?.contains(event.target) ? 10 : -1;
+	}
+
+	$effect(() => {
+		if (!desktopShortcuts || !keys) return;
+		return ShortcutService.registerShortcuts([
+			{
+				key: keys.CLEAR_TRANSITION,
+				enabled: () => !!selectedTransition,
+				onKeyDown: clearTransitionSelection
+			},
+			{
+				key: keys.ADD_TRANSITION,
+				enabled: () => transitionsEnabled,
+				onKeyDown: () =>
+					addTransitionAtCursor(undefined, selectedTransition?.track ?? inspectedMedia()?.track)
+			},
+			{
+				key: keys.DUPLICATE,
+				enabled: () => !!selectedTransition || selection,
+				priority: 20,
+				onKeyDown: duplicate
+			},
+			{
+				key: keys.SPLIT_SELECTION,
+				enabled: () => selection,
+				priority: 20,
+				onKeyDown: () => void splitSelection()
+			},
+			{ key: keys.CLEAR_RANGE, onKeyDown: () => range('clear') },
+			{ key: keys.PREVIOUS_POINT, onKeyDown: () => point(-1) },
+			{ key: keys.NEXT_POINT, onKeyDown: () => point(1) },
+			{ key: keys.SNAP, priority, onKeyDown: () => (snap = !snap) },
+			{ key: keys.LINK, priority, enabled: () => !!link, onKeyDown: toggleMediaLink },
+			{ key: keys.MARKER, priority, onKeyDown: () => void mark() },
+			{ key: keys.MARK_IN, priority, onKeyDown: () => range('i') },
+			{ key: keys.MARK_OUT, priority, onKeyDown: () => range('o') }
+		]);
 	});
 </script>
 
@@ -192,7 +199,7 @@
 		><span class="material-icons-outlined">add</span>{$labels.tracks()}</button
 	>
 	<button
-		title={$labels.snap() + ' · S'}
+		title={shortcutTitle($labels.snap(), keys?.SNAP.keys)}
 		class:on={snap}
 		aria-pressed={snap}
 		onclick={() => (snap = !snap)}
@@ -200,20 +207,22 @@
 	>
 	<button
 		class="material-icons-outlined"
-		title={$labels.previousPoint() + ' · Alt+←'}
+		title={shortcutTitle($labels.previousPoint(), keys?.PREVIOUS_POINT.keys)}
 		onclick={() => point(-1)}>skip_previous</button
 	>
-	<button class="time" title={$labels.tracks()} onclick={center}
-		>{new Duration(view.cursorPosition).getFormattedTime(false, true)}</button
+	<button
+		class="time"
+		title={shortcutTitle($labels.centerPlayhead(), centerKey?.keys)}
+		onclick={center}>{new Duration(view.cursorPosition).getFormattedTime(false, true)}</button
 	>
 	<button
 		class="material-icons-outlined"
-		title={$labels.nextPoint() + ' · Alt+→'}
+		title={shortcutTitle($labels.nextPoint(), keys?.NEXT_POINT.keys)}
 		onclick={() => point(1)}>skip_next</button
 	>
 	<button
 		class="material-icons-outlined"
-		title={$labels.marker() + ' · M'}
+		title={shortcutTitle($labels.marker(), keys?.MARKER.keys)}
 		class:on={!!current}
 		onclick={() => mark()}>bookmark_add</button
 	>
@@ -225,27 +234,35 @@
 			onclick={(e) => markers?.show(e)}>bookmarks</button
 		>
 	{/if}
-	<button title={$labels.markIn()} onclick={() => range('i')}>[ I</button>
-	<button title={$labels.markOut()} onclick={() => range('o')}>O ]</button>
 	<button
 		class="material-icons-outlined"
-		title={$labels.clearRange() + ' · Ctrl+Shift+X'}
+		title={shortcutTitle($labels.markIn(), keys?.MARK_IN.keys)}
+		onclick={() => range('i')}>first_page</button
+	>
+	<button
+		class="material-icons-outlined"
+		title={shortcutTitle($labels.markOut(), keys?.MARK_OUT.keys)}
+		onclick={() => range('o')}>last_page</button
+	>
+	<button
+		class="material-icons-outlined"
+		title={shortcutTitle($labels.clearRange(), keys?.CLEAR_RANGE.keys)}
 		onclick={() => range('clear')}>deselect</button
 	>
 	{#if selection}
 		<button
 			class="material-icons-outlined"
-			title={$LL.editor.splitAtCursor() + ' · Ctrl+K'}
+			title={shortcutTitle($LL.editor.splitAtCursor(), keys?.SPLIT_SELECTION.keys)}
 			onclick={() => splitSelection()}>content_cut</button
 		>
 		<button
 			class="material-icons-outlined"
-			title={$labels.duplicate() + ' · Ctrl+D'}
-			onclick={() => pasteTimelineAsset(undefined, undefined, true)}>library_add</button
+			title={shortcutTitle($labels.duplicate(), keys?.DUPLICATE.keys)}
+			onclick={duplicate}>library_add</button
 		>
 		{#if link}<button
 				class="material-icons-outlined"
-				title={$labels[link]() + ' · U'}
+				title={shortcutTitle($labels[link](), keys?.LINK.keys)}
 				onclick={toggleMediaLink}>{link === 'link' ? 'link' : 'link_off'}</button
 			>{/if}
 	{/if}

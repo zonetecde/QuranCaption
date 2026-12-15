@@ -9,6 +9,7 @@ import { setLocale } from '$lib/i18n/i18n-svelte';
 
 vi.mock('$lib/platform/capabilities', () => ({
 	isAndroid: true,
+	desktopShortcuts: false,
 	capabilities: { localSegmentation: false, fileDrop: false }
 }));
 vi.mock('@tauri-apps/api/core', async (original) => ({
@@ -24,10 +25,15 @@ test('Android offers cloud with the existing riwayah and never probes or runs a 
 	settings.localAsrMode = 'quran_word_timing';
 	settings.riwayah = 'warsh';
 	expect(deriveSelectionState(settings)).toMatchObject({
-		aiVersion: 'multi_v2', runtime: 'cloud', mode: 'api', riwayah: 'warsh'
+		aiVersion: 'multi_v2',
+		runtime: 'cloud',
+		mode: 'api',
+		riwayah: 'warsh'
 	});
 	expect(settings.mode).toBe('local');
 	expect(await getPreferredSegmentationMode()).toBe('api');
-	expect(await runAutoSegmentationForProject({} as never, {}, 'local')).toMatchObject({ status: 'failed' });
+	expect(await runAutoSegmentationForProject({} as never, {}, 'local')).toMatchObject({
+		status: 'failed'
+	});
 	expect(invoke).not.toHaveBeenCalled();
 });

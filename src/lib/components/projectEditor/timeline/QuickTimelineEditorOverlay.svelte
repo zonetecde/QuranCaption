@@ -1,4 +1,7 @@
 <script lang="ts">
+	import ShortcutService from '$lib/services/ShortcutService';
+	import { desktopShortcuts } from '$lib/platform/capabilities';
+	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { display } from '$lib/runes/display.svelte';
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
@@ -21,7 +24,7 @@
 	import TranslationInlineStylePanel from '../tabs/translationsEditor/TranslationInlineStylePanel.svelte';
 	import ArabicText from '../tabs/translationsEditor/workspace/ArabicText.svelte';
 	import Translation from '../tabs/translationsEditor/workspace/translation/Translation.svelte';
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy } from 'svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
@@ -152,52 +155,6 @@
 		event.stopPropagation();
 	}
 
-	/**
-	 * Ferme l'overlay rapide avec Echap.
-	 * @param {KeyboardEvent} event Evenement clavier courant.
-	 * @returns {void}
-	 */
-	function handleQuickTimelineEditorEscape(event: KeyboardEvent): void {
-		if (
-			event.key !== 'Escape' ||
-			!quickTimelineEditor().active ||
-			document.querySelector('[data-quran-passage-selector]')
-		)
-			return;
-
-		event.preventDefault();
-		event.stopPropagation();
-		closeQuickTimelineEditorOverlay();
-	}
-
-	/**
-	 * Navigue vers le sous-titre adjacent avec les flèches horizontales.
-	 * @param {KeyboardEvent} event Evenement clavier courant.
-	 * @returns {void}
-	 */
-	function handleQuickTimelineEditorNavigation(event: KeyboardEvent): void {
-		const mode = quickTimelineEditor().mode;
-		if (
-			globalState.shared.wbwEdit.active ||
-			document.querySelector('[data-quran-passage-selector]')
-		)
-			return;
-		if (mode !== 'translation' && mode !== 'subtitle' && mode !== 'wbw') return;
-		if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-		if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-		if (
-			event.target instanceof HTMLInputElement ||
-			event.target instanceof HTMLTextAreaElement ||
-			event.target instanceof HTMLSelectElement ||
-			(event.target instanceof HTMLElement && event.target.isContentEditable)
-		)
-			return;
-
-		event.preventDefault();
-		event.stopPropagation();
-		navigate(event.key === 'ArrowLeft');
-	}
-
 	/** Ouvre le sous-titre voisin en conservant l'outil actif.
 	 * @param {boolean} previous Aller vers le sous-titre précédent.
 	 * @returns {void}
@@ -218,14 +175,43 @@
 		globalState.openQuickTimelineEditor(targetClip.id, mode);
 	}
 
-	onMount(() => {
-		window.addEventListener('keydown', handleQuickTimelineEditorEscape, true);
-		window.addEventListener('keydown', handleQuickTimelineEditorNavigation, true);
+	const keys = $derived(globalState.settings?.shortcuts);
+	const quick = $derived(keys?.QUICK);
+	$effect(() => {
+		if (!desktopShortcuts || !quick) return;
+		/** @returns {boolean} La navigation est disponible hors sélection du passage et horodatage. */
+		function canNavigate(): boolean {
+			return (
+				!isWbwTimestampMode() &&
+				!globalState.shared.wbwEdit.active &&
+				!document.querySelector('[data-quran-passage-selector]')
+			);
+		}
 
-		return () => {
-			window.removeEventListener('keydown', handleQuickTimelineEditorEscape, true);
-			window.removeEventListener('keydown', handleQuickTimelineEditorNavigation, true);
-		};
+		return ShortcutService.registerShortcuts([
+			{
+				key: quick.CLOSE,
+				overlay: true,
+				allowInInput: true,
+				priority: 30,
+				enabled: () => !document.querySelector('[data-quran-passage-selector]'),
+				onKeyDown: closeQuickTimelineEditorOverlay
+			},
+			{
+				key: quick.PREVIOUS,
+				overlay: true,
+				repeat: true,
+				enabled: canNavigate,
+				onKeyDown: () => navigate(true)
+			},
+			{
+				key: quick.NEXT,
+				overlay: true,
+				repeat: true,
+				enabled: canNavigate,
+				onKeyDown: () => navigate(false)
+			}
+		]);
 	});
 
 	onDestroy(() => {
@@ -235,12 +221,12 @@
 	});
 </script>
 
-{#snippet tool(icon: string, label: string, action: () => void)}
+{#snippet tool(icon: string, label: string, action: () => void, binding?: string[])}
 	<button
 		type="button"
 		class="material-icons-outlined shrink-0 size-10 text-lg!"
 		aria-label={label}
-		title={label}
+		title={shortcutTitle(label, binding)}
 		onclick={action}>{icon}</button
 	>
 {/snippet}
@@ -251,7 +237,8 @@
 	<div
 		class="absolute inset-0 z-[160] overflow-hidden border-t border-color bg-primary/95 backdrop-blur-sm"
 		data-quick-editor
-		onwheel={stopTimelineWheelPropagation}
+		data-shortcut-overlay
+		onwheel={desktopShortcuts ? stopTimelineWheelPropagation : undefined}
 	>
 		<div class="flex h-full min-h-0 flex-col">
 			{#if display.touchControls}
@@ -260,31 +247,66 @@
 					use:androidBackButton={() =>
 						showCommands ? (showCommands = false) : closeQuickTimelineEditorOverlay()}
 				>
-					{@render tool('close', $LL.editor.closeButton(), closeQuickTimelineEditorOverlay)}
+					{@render tool(
+						'close',
+						$LL.editor.closeButton(),
+						closeQuickTimelineEditorOverlay,
+						quick?.CLOSE.keys
+					)}
 					<div class="flex flex-1 items-center overflow-x-auto justify-between">
 						{#if isWbwTimestampMode()}
-							{@render tool('navigate_before', commands.FRAME_BACKWARD(), () =>
-								moveCursorByFrame(-1)
+							{@render tool(
+								'navigate_before',
+								commands.FRAME_BACKWARD(),
+								() => moveCursorByFrame(-1),
+								keys?.TIMELINE.FRAME_BACKWARD.keys
 							)}
-							{@render tool('navigate_next', commands.FRAME_FORWARD(), () => moveCursorByFrame(1))}
-							{@render tool('first_page', commands.SET_LAST_SUBTITLE_START(), () =>
-								setSubtitleBoundary('start', false)
+							{@render tool(
+								'navigate_next',
+								commands.FRAME_FORWARD(),
+								() => moveCursorByFrame(1),
+								keys?.TIMELINE.FRAME_FORWARD.keys
 							)}
-							{@render tool('last_page', commands.SET_LAST_SUBTITLE_END(), () =>
-								setSubtitleBoundary('end', false)
+							{@render tool(
+								'first_page',
+								commands.SET_LAST_SUBTITLE_START(),
+								() => setSubtitleBoundary('start', false),
+								keys?.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_START.keys
+							)}
+							{@render tool(
+								'last_page',
+								commands.SET_LAST_SUBTITLE_END(),
+								() => setSubtitleBoundary('end', false),
+								keys?.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_END.keys
 							)}
 						{:else}
-							{@render tool('skip_previous', $touchTimeline.previousSubtitle(), () =>
-								navigate(true)
+							{@render tool(
+								'skip_previous',
+								$touchTimeline.previousSubtitle(),
+								() => navigate(true),
+								keys?.QUICK.PREVIOUS.keys
 							)}
-							{@render tool('skip_next', $touchTimeline.nextSubtitle(), () => navigate(false))}
+							{@render tool(
+								'skip_next',
+								$touchTimeline.nextSubtitle(),
+								() => navigate(false),
+								keys?.QUICK.NEXT.keys
+							)}
 						{/if}
 						{#if (!speech && isSubtitleMode()) || isWbwTimestampMode()}
-							{@render tool('chevron_left', commands.SELECT_PREVIOUS_WORD(), () =>
-								speech ? moveManualWordByWordSelection(-1) : words?.selectPreviousWord()
+							{@render tool(
+								'chevron_left',
+								commands.SELECT_PREVIOUS_WORD(),
+								() => (speech ? moveManualWordByWordSelection(-1) : words?.selectPreviousWord()),
+								speech
+									? keys?.EDITING.WBW_PREVIOUS.keys
+									: keys?.SUBTITLES_EDITOR.SELECT_PREVIOUS_WORD.keys
 							)}
-							{@render tool('chevron_right', commands.SELECT_NEXT_WORD(), () =>
-								speech ? moveManualWordByWordSelection(1) : words?.selectNextWord()
+							{@render tool(
+								'chevron_right',
+								commands.SELECT_NEXT_WORD(),
+								() => (speech ? moveManualWordByWordSelection(1) : words?.selectNextWord()),
+								speech ? keys?.EDITING.WBW_NEXT.keys : keys?.SUBTITLES_EDITOR.SELECT_NEXT_WORD.keys
 							)}
 						{/if}
 						{#if !speech && isSubtitleMode()}
@@ -301,6 +323,10 @@
 							class="flex items-center px-2 min-h-10 shrink-0 text-accent text-sm font-bold"
 							onclick={() =>
 								speech ? stampManualWordByWordCurrentWordAtCursor() : words?.addSubtitle()}
+							title={shortcutTitle(
+								isWbwTimestampMode() ? $touchTimeline.stampWord() : $LL.common.apply(),
+								speech ? keys?.EDITING.WBW_STAMP.keys : keys?.SUBTITLES_EDITOR.ADD_SUBTITLE.keys
+							)}
 							disabled={isWbwTimestampMode() && !globalState.shared.wbwEdit.active}
 						>
 							{isWbwTimestampMode() ? $touchTimeline.stampWord() : $LL.common.apply()}
@@ -327,7 +353,7 @@
 					class="absolute top-0 left-0 h-6 w-6 shrink-0 items-center justify-center rounded-br-lg border border-color bg-accent text-secondary transition hover:text-primary"
 					onclick={closeQuickTimelineEditorOverlay}
 					aria-label={$LL.editor.closeButton()}
-					title={$LL.editor.closeButton()}
+					title={shortcutTitle($LL.editor.closeButton(), quick?.CLOSE.keys)}
 				>
 					<span class="material-icons-outlined text-[13px]!">close</span>
 				</button>

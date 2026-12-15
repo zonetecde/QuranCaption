@@ -200,7 +200,7 @@
 <ContextMenu bind:this={menu}>
 	{#if menuItem}
 		{@const item = menuItem}
-		<Item shortcut={['enter', $labels.doubleClick()]} onclick={() => addTransitionAtCursor(item)}
+		<Item shortcut={$labels.doubleClick()} onclick={() => addTransitionAtCursor(item)}
 			>{$labels.addSelected()}</Item
 		>
 		<Item onclick={() => setStandardTransition(item)}>{$labels.setDefault()}</Item>

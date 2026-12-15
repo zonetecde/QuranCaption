@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import { closeTimelineGap } from '$lib/editor/timelineEdits';
 	import { touchTimeline as labels } from '$lib/i18n/touchTimeline';
 	import { addFreeText } from '../timelineLanes';
@@ -15,7 +16,6 @@
 	import SubtitleClipComponent from './SubtitleClip.svelte';
 	import WbwSubtitleClipEditor from './WbwSubtitleClipEditor.svelte';
 	import CustomClipComponent from './CustomClip.svelte';
-	import { SubtitleTrack } from '$lib/classes/Track.svelte';
 	import {
 		getTimelineCustomClipLayout,
 		getTimelineCustomClips,
@@ -361,9 +361,12 @@
 						data-left-clip-id={button.leftClip.id}
 						data-right-clip-id={button.rightClip.id}
 						style="left: {button.leftPx}px;"
-						title={button.action === 'split'
-							? $LL.editor.splitVisualMergeHere()
-							: $LL.editor.quickMergeTooltip()}
+						title={shortcutTitle(
+							button.action === 'split'
+								? $LL.editor.splitVisualMergeHere()
+								: $LL.editor.quickMergeTooltip(),
+							globalState.settings?.shortcuts.TIMELINE.QUICK_MERGE_AT_CURSOR.keys
+						)}
 						aria-label={button.action === 'split'
 							? $LL.editor.splitVisualMergeHere()
 							: $LL.editor.quickMergeTooltip()}
@@ -413,7 +416,7 @@
 		><div class="btn-icon">{$labels.closeGap()}</div></Item
 	>
 	{#if canPasteTimelineAsset(track.type)}<Item
-			shortcut="Ctrl+V"
+			shortcut={globalState.settings?.shortcuts.MONTAGE.PASTE.keys}
 			onclick={() => pasteTimelineAsset(pasteTime, track)}
 		>
 			<div class="btn-icon">

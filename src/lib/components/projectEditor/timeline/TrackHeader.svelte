@@ -1,4 +1,7 @@
 <script lang="ts">
+	import ShortcutService from '$lib/services/ShortcutService';
+	import { desktopShortcuts } from '$lib/platform/capabilities';
+	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import ContextMenu from '$lib/components/ContextMenu.svelte';
 	import Item from '$lib/components/MenuItem.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -172,18 +175,23 @@
 		});
 	}
 
-	/** @param {KeyboardEvent} event Commande de la ligne en surbrillance. @returns {void} */
-	function shortcut(event: KeyboardEvent): void {
-		if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
-		if (event.key === 'F2') void rename();
-		else if (event.key === 'Delete' || event.key === 'Backspace') void remove();
-		else if (event.key === 'ArrowUp' || event.key === 'ArrowDown')
-			move(event.key === 'ArrowUp' ? -1 : 1);
-		else if (event.key.toLowerCase() === 'h') change({ hidden: !flags.hidden });
-		else return;
-		event.preventDefault();
-		event.stopPropagation();
-	}
+	let header: HTMLElement;
+	const keys = $derived(globalState.settings?.shortcuts.MONTAGE);
+	$effect(() => {
+		if (!desktopShortcuts || !keys) return;
+		const trackFocus = {
+			priority: 40,
+			enabled: (event: KeyboardEvent) =>
+				event.target instanceof Node && header.contains(event.target)
+		};
+		return ShortcutService.registerShortcuts([
+			{ ...trackFocus, key: keys.RENAME_TRACK, onKeyDown: rename },
+			{ ...trackFocus, key: keys.REMOVE_TRACK, onKeyDown: remove },
+			{ ...trackFocus, key: keys.TRACK_UP, repeat: true, onKeyDown: () => move(-1) },
+			{ ...trackFocus, key: keys.TRACK_DOWN, repeat: true, onKeyDown: () => move(1) },
+			{ ...trackFocus, key: keys.HIDE_TRACK, onKeyDown: () => change({ hidden: !flags.hidden }) }
+		]);
+	});
 
 	/** @param {MouseEvent} e Menu de la piste. @returns {void} */
 	function open(e: MouseEvent): void {
@@ -203,7 +211,7 @@
 	role="group"
 	aria-label={laneName(lane)}
 	oncontextmenu={open}
-	onkeydown={shortcut}
+	bind:this={header}
 >
 	<button class="title" title={laneName(lane)} onclick={() => select(lane.key)} ondblclick={rename}>
 		<span class="material-icons-outlined">{lane.edition ? 'translate' : track.getIcon()}</span>
@@ -223,7 +231,7 @@
 		<button
 			class="material-icons-outlined"
 			class:on={flags.hidden}
-			title={visibility}
+			title={shortcutTitle(visibility, keys?.HIDE_TRACK.keys)}
 			onclick={() => change({ hidden: !flags.hidden })}>{icon}</button
 		>
 	{/if}
@@ -242,7 +250,7 @@
 	></button>
 </div>
 <ContextMenu bind:this={menu}>
-	<Item shortcut="H" onclick={() => change({ hidden: !flags.hidden })}
+	<Item shortcut={keys?.HIDE_TRACK.keys} onclick={() => change({ hidden: !flags.hidden })}
 		><div class="btn-icon">
 			<span class="material-icons-outlined">{icon}</span>{visibility}
 		</div></Item
@@ -251,7 +259,9 @@
 	<Item onclick={() => change({ collapsed: !flags.collapsed })}
 		><div class="btn-icon">{fold}</div></Item
 	>
-	<Item shortcut="F2" onclick={rename}><div class="btn-icon">{$labels.rename()}</div></Item>
+	<Item shortcut={keys?.RENAME_TRACK.keys} onclick={rename}
+		><div class="btn-icon">{$labels.rename()}</div></Item
+	>
 	{#if audio || video}
 		<Item onclick={choose}
 			><div class="btn-icon">{primary ? '✓ ' : ''}{$labels.analysis()}</div></Item
@@ -284,14 +294,15 @@
 		>
 	{/if}
 	{#if !flags.locked}
-		{#if index > 0 && !group[index - 1].flags.locked}<Item shortcut="↑" onclick={() => move(-1)}
-				><div class="btn-icon">{$LL.editor.moveTrackUp()}</div></Item
+		{#if index > 0 && !group[index - 1].flags.locked}<Item
+				shortcut={keys?.TRACK_UP.keys}
+				onclick={() => move(-1)}><div class="btn-icon">{$LL.editor.moveTrackUp()}</div></Item
 			>{/if}
 		{#if index < group.length - 1 && !group[index + 1].flags.locked}<Item
-				shortcut="↓"
+				shortcut={keys?.TRACK_DOWN.keys}
 				onclick={() => move(1)}><div class="btn-icon">{$LL.editor.moveTrackDown()}</div></Item
 			>{/if}
-		{#if removable}<Item shortcut={['delete', 'backspace']} onclick={remove}
+		{#if removable}<Item shortcut={keys?.REMOVE_TRACK.keys} onclick={remove}
 				><div class="btn-icon">{$labels.deleteTrack()}</div></Item
 			>{/if}
 	{/if}

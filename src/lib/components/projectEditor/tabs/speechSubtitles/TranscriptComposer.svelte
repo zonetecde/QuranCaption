@@ -10,6 +10,7 @@
 	import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 	import { normalizeTranscriptWordTimings } from '$lib/services/TranscriptTiming';
 	import type { TranscriptAlignmentMetadata } from '$lib/types/transcription';
+	import { actionLabel, shortcutTitle } from '$lib/i18n/shortcutKey';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { onDestroy, onMount } from 'svelte';
@@ -19,6 +20,7 @@
 	import TranscriptBand from './TranscriptBand.svelte';
 	import type { TranscriptBandSelection } from '$lib/services/TranscriptBandService';
 	import { finishSubtitleEdit, markSubtitleStart } from '$lib/services/SubtitleActions';
+	import { movePlayhead } from '../../timeline/timelineActions';
 	import { deleteTimelineClips } from '$lib/editor/timelineEdits';
 	import ShortcutService from '$lib/services/ShortcutService';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
@@ -336,127 +338,6 @@
 		transcriptParts = [textPart()];
 	}
 
-	// Les raccourcis de lecture restent au niveau du composeur afin de couvrir tous ses champs.
-	let temporarySpeedShortcutActive = false;
-
-	/** Déclenche les commandes de saisie et de transport hors des sélecteurs. @param {KeyboardEvent} event Touche du composeur. @returns {void} */
-	function handleComposerKeydown(event: KeyboardEvent): void {
-		if (
-			event.defaultPrevented ||
-			event.isComposing ||
-			document.querySelector('[data-quran-passage-selector]')
-		)
-			return;
-		if (
-			event.key === 'Escape' &&
-			(editedTranscript() || gap || editorState().markedSubtitleStart !== null)
-		) {
-			event.preventDefault();
-			cancelEditing();
-			return;
-		}
-
-		const isTypingTarget =
-			event.target instanceof HTMLInputElement ||
-			event.target instanceof HTMLTextAreaElement ||
-			event.target instanceof HTMLSelectElement ||
-			(event.target instanceof HTMLElement && event.target.isContentEditable);
-		if (globalState.shared.wbwEdit.active && !isTypingTarget) {
-			if (event.key === 'Enter') {
-				event.preventDefault();
-				if (!event.repeat) stampManualWordByWordCurrentWordAtCursor();
-				return;
-			}
-			if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-				if (!event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey) {
-					event.preventDefault();
-					moveManualWordByWordSelection(event.key === 'ArrowRight' ? 1 : -1);
-					return;
-				}
-			}
-		}
-		if (
-			(editedTranscript()
-				? event.key.toLowerCase() === 's'
-				: globalState.settings?.shortcuts.SUBTITLES_EDITOR.MARK_SUBTITLE_START.keys.some(
-						(key) => key.toLowerCase() === event.key.toLowerCase()
-					)) &&
-			!event.ctrlKey &&
-			!event.metaKey &&
-			!event.altKey &&
-			!event.shiftKey &&
-			!isTypingTarget
-		) {
-			event.preventDefault();
-			event.stopPropagation();
-			if (editedTranscript()) {
-				removeEditedTranscript();
-			} else if (!event.repeat) {
-				handleMarkTranscriptStart();
-			}
-			return;
-		}
-
-		if (
-			event.key === 'Enter' &&
-			(editedTranscript() || gap) &&
-			!(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) &&
-			!(
-				event.target instanceof Element &&
-				event.target.closest('[data-structured-transcript-editor], [data-quran-passage-selector]')
-			)
-		) {
-			event.preventDefault();
-			void submitTranscript();
-			return;
-		}
-
-		const hasSupportedModifier =
-			(event.ctrlKey || event.shiftKey) && !event.altKey && !event.metaKey;
-		if (!hasSupportedModifier) return;
-
-		const key = event.key.toLowerCase();
-		const isSpace = key === ' ' || event.code === 'Space';
-		const isArrowLeft = key === 'arrowleft';
-		const isArrowRight = key === 'arrowright';
-		const isSpeedKey = key === 'pageup' || key === 'pagedown';
-		if (!isSpace && !isArrowLeft && !isArrowRight && !isSpeedKey) return;
-
-		event.preventDefault();
-		event.stopPropagation();
-
-		if (isSpace) {
-			if (!event.repeat) globalState.getVideoPreviewState.togglePlayPause();
-			return;
-		}
-
-		if (isArrowLeft || isArrowRight) {
-			const offset = isArrowRight ? 2000 : -2000;
-			const currentTime = globalState.getTimelineState.cursorPosition;
-			const nextTime = Math.max(1, currentTime + offset);
-			globalState.getTimelineState.cursorPosition = nextTime;
-			globalState.getTimelineState.movePreviewTo = nextTime;
-			globalState.getVideoPreviewState.scrollTimelineToCursor();
-			return;
-		}
-
-		if (!event.repeat && !temporarySpeedShortcutActive) {
-			temporarySpeedShortcutActive = true;
-			globalState.getVideoPreviewState.setTemporaryPlaybackSpeed(true);
-		}
-	}
-
-	/** Rétablit la vitesse après l'appui temporaire. @param {KeyboardEvent} event Touche du composeur. @returns {void} */
-	function handleComposerKeyup(event: KeyboardEvent): void {
-		const key = event.key.toLowerCase();
-		if ((key !== 'pageup' && key !== 'pagedown') || !temporarySpeedShortcutActive) return;
-
-		event.preventDefault();
-		event.stopPropagation();
-		temporarySpeedShortcutActive = false;
-		globalState.getVideoPreviewState.setTemporaryPlaybackSpeed(false);
-	}
-
 	/**
 	 * Efface le sous-titre en cours et conserve les positions voisines.
 	 * @returns {void}
@@ -469,64 +350,139 @@
 		cancelEditing();
 	}
 
-	/**
-	 * Quitte l'édition avant que les champs internes ne puissent intercepter Échap.
-	 *
-	 * @param {KeyboardEvent} event Événement clavier reçu en phase de capture.
-	 * @returns {void}
-	 */
-	function handleComposerEscape(event: KeyboardEvent): void {
-		if (
-			event.key !== 'Escape' ||
-			event.defaultPrevented ||
-			(!editedTranscript() && !gap && editorState().markedSubtitleStart === null) ||
-			document.querySelector('[data-quran-passage-selector]')
-		)
-			return;
-
-		event.preventDefault();
-		event.stopPropagation();
-		cancelEditing();
-	}
-
 	onMount(() => {
-		const shortcut = globalState.settings?.shortcuts.SUBTITLES_EDITOR.EDIT_LAST_SUBTITLE;
-		window.addEventListener('keydown', handleComposerEscape, true);
-		// Dans l'overlay rapide, la timeline conserve la gestion du raccourci E.
-		if (!shortcut || globalState.shared.quickTimelineEditor.active) {
-			return () => window.removeEventListener('keydown', handleComposerEscape, true);
-		}
-
-		ShortcutService.registerShortcut({
-			key: shortcut,
-			onKeyDown: (event) => handleManualWordByWordEditShortcutKeyDown(event, editShortcutHandlers),
-			onKeyUp: () => handleManualWordByWordEditShortcutKeyUp(editShortcutHandlers)
-		});
-
-		return () => {
-			window.removeEventListener('keydown', handleComposerEscape, true);
-			ShortcutService.unregisterShortcut(shortcut);
-		};
+		const { EDITING: keys, SUBTITLES_EDITOR: subtitles } = globalState.settings!.shortcuts;
+		const quick = globalState.shared.quickTimelineEditor;
+		const video = globalState.getVideoPreviewState;
+		const overlay = quick.active && (quick.mode === 'subtitle' || quick.mode === 'wbwTimestamp');
+		/** @returns {boolean} Le sélecteur de versets conserve ses propres commandes. */
+		const available = () => !document.querySelector('[data-quran-passage-selector]');
+		/** @returns {boolean} Le mot courant peut être déplacé ou horodaté. */
+		const wbw = () => globalState.shared.wbwEdit.active && available();
+		/**
+		 * Limite les commandes de lecture aux champs du transcript pendant la saisie.
+		 * @param {KeyboardEvent} event Touche reçue.
+		 * @returns {boolean} La commande est disponible.
+		 */
+		const playback = (event: KeyboardEvent) =>
+			available() &&
+			(!(event.target instanceof HTMLElement) ||
+				event.target.matches('.transcript-part-input') ||
+				!event.target.closest('input, textarea, select, [contenteditable]'));
+		/** @returns {void} Rétablit la vitesse après relâchement ou perte du focus. */
+		const restoreSpeed = () => video.setTemporaryPlaybackSpeed(false);
+		const transport = { enabled: playback, overlay, allowInInput: true, priority: 10 };
+		return ShortcutService.registerShortcuts([
+			{
+				key: subtitles.EDIT_LAST_SUBTITLE,
+				enabled: available,
+				onKeyDown: (event) =>
+					handleManualWordByWordEditShortcutKeyDown(event, editShortcutHandlers),
+				onKeyUp: () => handleManualWordByWordEditShortcutKeyUp(editShortcutHandlers),
+				cancel: () => {
+					if (editShortcutTimer) clearTimeout(editShortcutTimer);
+					editShortcutTimer = null;
+				}
+			},
+			{
+				key: keys.EXIT_SUBTITLE_EDITING,
+				allowInInput: true,
+				enabled: (event) =>
+					playback(event) &&
+					Boolean(
+						editedTranscript() ||
+							gap ||
+							editorState().markedSubtitleStart !== null ||
+							globalState.shared.wbwEdit.active
+					),
+				onKeyDown: cancelEditing
+			},
+			{
+				key: subtitles.MARK_SUBTITLE_START,
+				enabled: () => available() && !editedTranscript() && !globalState.shared.wbwEdit.active,
+				onKeyDown: handleMarkTranscriptStart
+			},
+			{
+				key: keys.REMOVE_TRANSCRIPT,
+				overlay,
+				enabled: () =>
+					available() && Boolean(editedTranscript()) && !globalState.shared.wbwEdit.active,
+				onKeyDown: removeEditedTranscript
+			},
+			{
+				key: keys.SAVE_TRANSCRIPT,
+				overlay,
+				enabled: () =>
+					available() && Boolean(editedTranscript() || gap) && !globalState.shared.wbwEdit.active,
+				onKeyDown: () => void submitTranscript()
+			},
+			{
+				key: keys.WBW_STAMP,
+				overlay,
+				enabled: wbw,
+				priority: 20,
+				onKeyDown: stampManualWordByWordCurrentWordAtCursor
+			},
+			{
+				key: keys.WBW_PREVIOUS,
+				overlay,
+				enabled: wbw,
+				priority: 20,
+				repeat: true,
+				onKeyDown: () => moveManualWordByWordSelection(-1)
+			},
+			{
+				key: keys.WBW_NEXT,
+				overlay,
+				enabled: wbw,
+				priority: 20,
+				repeat: true,
+				onKeyDown: () => moveManualWordByWordSelection(1)
+			},
+			{
+				...transport,
+				key: keys.TRANSCRIPT_PLAY_PAUSE,
+				onKeyDown: () => video.togglePlayPause()
+			},
+			{
+				...transport,
+				key: keys.TRANSCRIPT_BACKWARD,
+				repeat: true,
+				onKeyDown: () => movePlayhead(-2000)
+			},
+			{
+				...transport,
+				key: keys.TRANSCRIPT_FORWARD,
+				repeat: true,
+				onKeyDown: () => movePlayhead(2000)
+			},
+			{
+				...transport,
+				key: keys.TRANSCRIPT_SPEED,
+				onKeyDown: () => video.setTemporaryPlaybackSpeed(true),
+				onKeyUp: restoreSpeed,
+				cancel: restoreSpeed
+			}
+		]);
 	});
 
 	onDestroy(() => {
-		if (editShortcutTimer) clearTimeout(editShortcutTimer);
 		if (globalState.shared.wbwEdit.active && !globalState.shared.quickTimelineEditor.active) {
 			exitManualWordByWordEdit();
 		}
-		if (temporarySpeedShortcutActive) {
-			globalState.getVideoPreviewState.setTemporaryPlaybackSpeed(false);
-		}
 	});
 </script>
-
-<svelte:window onkeydown={handleComposerKeydown} onkeyup={handleComposerKeyup} />
 
 <div class="flex h-full min-h-0 flex-col gap-2 overflow-y-auto p-2 lg:gap-6 lg:p-8">
 	{#if globalState.shared.wbwEdit.active}
 		<section class="flex flex-col gap-4 rounded-xl border border-yellow-400/30 bg-secondary p-4">
 			<div class="flex items-start justify-between gap-3">
-				<p>{$LL.editor.wbwTimestampGuide()}</p>
+				<p>
+					{shortcutTitle(
+						actionLabel('WBW_STAMP'),
+						globalState.settings!.shortcuts.EDITING.WBW_STAMP.keys
+					)}
+				</p>
 				<button
 					type="button"
 					class="shrink-0 cursor-pointer rounded-lg border border-color p-2 hover:bg-accent"

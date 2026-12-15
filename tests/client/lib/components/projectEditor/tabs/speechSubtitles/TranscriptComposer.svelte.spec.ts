@@ -67,6 +67,32 @@ describe('speech transcript composer', () => {
 		return { root, history, ll };
 	}
 
+	test('uses live transcript bindings only in the composer during text entry', async () => {
+		const { root } = await mountComposer(1280);
+		const keys = globalState.settings!.shortcuts.EDITING;
+		keys.SAVE_TRANSCRIPT.keys = ['alt+enter'];
+		keys.TRANSCRIPT_NEW_LINE.keys = ['alt+n'];
+		keys.TRANSCRIPT_FORWARD.keys = ['alt+j'];
+		const field = root.querySelector<HTMLTextAreaElement>('#transcript-text')!;
+		await page.getByRole('textbox').fill('FirstLast');
+		field.setSelectionRange(5, 5);
+		field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		expect(globalState.getSpeechClips).toHaveLength(0);
+		const options = { bubbles: true, cancelable: true, altKey: true };
+		field.dispatchEvent(new KeyboardEvent('keydown', { ...options, key: 'n' }));
+		await tick();
+		expect(field.value).toBe('First\nLast');
+		const other = root.appendChild(document.createElement('textarea'));
+		other.dispatchEvent(new KeyboardEvent('keydown', { ...options, key: 'j' }));
+		other.remove();
+		expect(globalState.getTimelineState.cursorPosition).toBe(3000);
+		field.dispatchEvent(new KeyboardEvent('keydown', { ...options, key: 'j' }));
+		expect(globalState.getTimelineState.cursorPosition).toBe(5000);
+		field.dispatchEvent(new KeyboardEvent('keydown', { ...options, key: 'Enter' }));
+		await tick();
+		expect(globalState.getSpeechClips[0].text).toBe('First\nLast');
+	});
+
 	test('creates and removes a transcript in a real gap without moving its neighbours', async () => {
 		const { root, history, ll } = await mountComposer(1280);
 		const track = globalState.getSpeechTrack;

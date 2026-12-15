@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { matchesKey } from '$lib/services/shortcutKeys';
+	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import { display } from '$lib/runes/display.svelte';
 	import Settings from '$lib/classes/Settings.svelte';
 	import { Quran } from '$lib/classes/Quran';
@@ -150,43 +152,24 @@
 	}
 
 	/**
-	 * Gère la validation et l'annulation depuis chaque champ éditable.
+	 * Gère la validation et le saut de ligne depuis chaque champ éditable.
 	 * @param {KeyboardEvent} event Événement clavier du champ.
 	 * @returns {void}
 	 */
 	function handleTranscriptKeydown(event: KeyboardEvent): void {
-		if (!event.isComposing && event.key === 'Enter' && !event.shiftKey) {
+		if (!desktopShortcuts || event.isComposing || verseEditor) return;
+		const keys = globalState.settings!.shortcuts.EDITING;
+		if (matchesKey(keys.SAVE_TRANSCRIPT.keys, event)) {
 			event.preventDefault();
 			event.stopPropagation();
-			void onSubmit();
-			return;
-		}
-
-		if (event.key === 'Escape' && isEditing) {
+			if (!event.repeat) void onSubmit();
+		} else if (matchesKey(keys.TRANSCRIPT_NEW_LINE.keys, event)) {
 			event.preventDefault();
-			onCancelEditing();
+			event.stopPropagation();
+			const field = event.currentTarget as HTMLTextAreaElement;
+			field.setRangeText('\n', field.selectionStart, field.selectionEnd, 'end');
+			field.dispatchEvent(new Event('input', { bubbles: true }));
 		}
-	}
-
-	/**
-	 * Valide une modification quand Enter est utilisé dans l'éditeur, hors champ texte ou sélecteur Quran.
-	 * @param {KeyboardEvent} event Événement clavier de l'éditeur.
-	 * @returns {void}
-	 */
-	function handleEditorKeydown(event: KeyboardEvent): void {
-		if (
-			event.key !== 'Enter' ||
-			!isEditing ||
-			event.target instanceof HTMLInputElement ||
-			event.target instanceof HTMLTextAreaElement ||
-			(event.target instanceof Element && event.target.closest('[data-quran-passage-selector]'))
-		) {
-			return;
-		}
-
-		event.preventDefault();
-		event.stopPropagation();
-		void onSubmit();
 	}
 </script>
 
@@ -194,7 +177,6 @@
 	data-structured-transcript-editor
 	class:touch={display.touchControls || display.compact}
 	class="flex grow shrink-0 flex-col gap-3"
-	onkeydown={handleEditorKeydown}
 >
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<div class="flex flex-wrap items-center gap-2">
@@ -347,7 +329,7 @@
 			/>
 		{/if}
 	</div>
-	{#if display.touchControls || display.compact || (isEditing && creatingInGap)}
+	{#if !desktopShortcuts || !globalState.settings!.shortcuts.EDITING.SAVE_TRANSCRIPT.keys.length || display.touchControls || display.compact || (isEditing && creatingInGap)}
 		<button
 			type="button"
 			class={`${INSERT_BUTTON_CLASS} self-end border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20`}

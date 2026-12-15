@@ -1,9 +1,9 @@
 <script lang="ts">
-	import type { TimelinePlacement } from '$lib/editor/timelineEdits';
+	import { shortcutTitle } from '$lib/i18n/shortcutKey';
+	import { closeTimelineGap, type TimelinePlacement } from '$lib/editor/timelineEdits';
 	import { durationMs, toSeconds } from '$lib/core/time';
 	import TimelineKeyframeMarkers from '../TimelineKeyframeMarkers.svelte';
 	import ClipCommands from '../ClipCommands.svelte';
-	import { closeTimelineGap } from '$lib/editor/timelineEdits';
 	import { timelineTools } from '../timelineDrag';
 	const tools = timelineTools();
 	import { timeToPixels, pixelsToTime } from '$lib/editor/timelineGeometry';
@@ -333,6 +333,7 @@
 			ProjectHistoryManager.commit();
 		}
 	}
+	const montage = $derived(globalState.settings?.shortcuts.MONTAGE);
 </script>
 
 <div
@@ -446,6 +447,7 @@
 		<!-- Sur un plan court, la corbeille intercepterait le clic de sélection au centre. -->
 		{#if !track.locked && clipWidth >= 108}
 			<button
+				title={shortcutTitle($LL.common.delete(), montage?.DELETE_SELECTION.keys)}
 				class="text-[var(--text-secondary)] text-sm cursor-pointer opacity-0 group-hover:opacity-100"
 				onclick={(e) => {
 					e.stopPropagation();
@@ -513,7 +515,7 @@
 			<Item
 				shortcut={globalState.currentProject?.projectEditorState.currentTab ===
 				ProjectEditorTabs.VideoEditor
-					? 'Ctrl+K'
+					? montage?.SPLIT_SELECTION.keys
 					: undefined}
 				onclick={() => void splitSelection()}
 				><div class="btn-icon">
@@ -535,12 +537,12 @@
 					{Reflect.get(get(LL).editor, 'moveClipLeft')()}
 				</div>
 			</Item>
-			<Item shortcut="Ctrl+C" onclick={() => editTimelineAsset('copy', track, clip.id)}>
+			<Item shortcut={montage?.COPY.keys} onclick={() => editTimelineAsset('copy', track, clip.id)}>
 				<div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">content_copy</span>{$LL.common.copy()}
 				</div>
 			</Item>
-			<Item shortcut="Ctrl+X" onclick={() => editTimelineAsset('cut', track, clip.id)}>
+			<Item shortcut={montage?.CUT.keys} onclick={() => editTimelineAsset('cut', track, clip.id)}>
 				<div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">content_cut</span>{Reflect.get(
 						$LL.common,
@@ -549,7 +551,7 @@
 				</div>
 			</Item>
 			{#if canPasteTimelineAsset(track.type)}
-				<Item shortcut="Ctrl+V" onclick={() => pasteTimelineAsset(contextTime, track)}>
+				<Item shortcut={montage?.PASTE.keys} onclick={() => pasteTimelineAsset(contextTime, track)}>
 					<div class="btn-icon">
 						<span class="material-icons-outlined text-sm mr-1">content_paste</span>{Reflect.get(
 							$LL.common,
@@ -561,7 +563,7 @@
 		{/if}
 		{#if selectedClipIds().length <= 1}
 			<Item
-				shortcut={['delete', 'backspace']}
+				shortcut={montage?.DELETE_SELECTION.keys}
 				onclick={() => editTimelineAsset('delete', track, clip.id)}
 				><div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">remove</span>{get(

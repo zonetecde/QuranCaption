@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { capabilities, isAndroid } from '$lib/platform/capabilities';
 	import { display } from '$lib/runes/display.svelte';
@@ -279,7 +280,10 @@
 		<button
 			class="flex min-w-0 flex-1 items-center gap-2 rounded-sm px-1.5 py-1 text-start outline-none transition-colors hover:bg-white/5 focus-visible:ring-1 focus-visible:ring-[var(--accent-primary)]"
 			type="button"
-			title={asset.fileName}
+			title={shortcutTitle(
+				asset.fileName,
+				globalState.settings?.shortcuts.MONTAGE.INSERT_ASSET.keys
+			)}
 			class:touch-none={selected}
 			data-bin-asset={asset.id}
 			draggable="false"

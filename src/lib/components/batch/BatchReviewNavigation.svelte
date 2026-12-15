@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { shortcutTitle } from '$lib/i18n/shortcutKey';
+	import ShortcutService from '$lib/services/ShortcutService';
 	import type { Batch } from '$lib/classes';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -92,35 +94,27 @@
 		if (globalState.shared.batchReview.active) await refreshBatch();
 	}
 
-	/**
-	 * Gère les raccourcis Alt + flèche hors saisie et hors modale.
-	 * @param {KeyboardEvent} event Événement clavier global.
-	 * @returns {void}
-	 */
-	function handleKeydown(event: KeyboardEvent): void {
-		if (!event.altKey || globalState.shared.batchReview.isNavigating) return;
-		const target = event.target;
-		if (
-			target instanceof HTMLInputElement ||
-			target instanceof HTMLTextAreaElement ||
-			target instanceof HTMLSelectElement ||
-			(target instanceof HTMLElement && target.isContentEditable) ||
-			document.querySelector('.modal-wrapper, [role="dialog"]')
-		)
-			return;
-		if (event.key === 'ArrowLeft' && hasPrevious) {
-			event.preventDefault();
-			void navigate('previous');
-		} else if (event.key === 'ArrowRight' && canNavigateNext) {
-			event.preventDefault();
-			void navigate('next');
-		}
-	}
+	$effect(() => {
+		const keys = globalState.settings?.shortcuts.BATCH;
+		if (!keys) return;
+		return ShortcutService.registerShortcuts([
+			{
+				key: keys.PREVIOUS_PROJECT,
+				priority: 100,
+				enabled: () => hasPrevious && !globalState.shared.batchReview.isNavigating,
+				onKeyDown: () => void navigate('previous')
+			},
+			{
+				key: keys.NEXT_PROJECT,
+				priority: 100,
+				enabled: () => canNavigateNext && !globalState.shared.batchReview.isNavigating,
+				onKeyDown: () => void navigate('next')
+			}
+		]);
+	});
 
 	onMount(refreshBatch);
 </script>
-
-<svelte:window onkeydown={handleKeydown} />
 
 <div
 	class="absolute start-1/2 flex h-9 max-w-[52vw] -translate-x-1/2 items-center gap-1 rounded-lg border border-color bg-secondary px-1"
@@ -131,7 +125,10 @@
 		disabled={!hasPrevious || globalState.shared.batchReview.isNavigating}
 		onclick={() => navigate('previous')}
 		aria-label={reviewMessage('reviewPreviousProject')}
-		title={reviewMessage('reviewPreviousProject')}
+		title={shortcutTitle(
+			reviewMessage('reviewPreviousProject'),
+			globalState.settings?.shortcuts.BATCH.PREVIOUS_PROJECT.keys
+		)}
 	>
 		<span class="material-icons rtl-mirror text-[20px]!">chevron_left</span>
 	</button>
@@ -155,7 +152,10 @@
 		disabled={!canNavigateNext || globalState.shared.batchReview.isNavigating}
 		onclick={() => navigate('next')}
 		aria-label={reviewMessage('reviewNextProject')}
-		title={reviewMessage('reviewNextProject')}
+		title={shortcutTitle(
+			reviewMessage('reviewNextProject'),
+			globalState.settings?.shortcuts.BATCH.NEXT_PROJECT.keys
+		)}
 	>
 		<span class="material-icons rtl-mirror text-[20px]!">chevron_right</span>
 	</button>

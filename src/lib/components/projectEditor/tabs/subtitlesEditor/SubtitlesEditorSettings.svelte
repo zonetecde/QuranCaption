@@ -17,11 +17,30 @@
 	import SplitLongSubtitles from './SplitLongSubtitles.svelte';
 
 	import { fade } from 'svelte/transition';
-	import { onDestroy, onMount } from 'svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { get } from 'svelte/store';
+	import { shortcutLabel, shortcutTitle } from '$lib/i18n/shortcutKey';
+	import { desktopShortcuts } from '$lib/platform/capabilities';
 
 	let { compact = false, onDone }: { compact?: boolean; onDone?: () => void } = $props();
+	const shortcuts = $derived(globalState.settings!.shortcuts);
+	const subtitleKeys = $derived(shortcuts.SUBTITLES_EDITOR);
+	const presets = $derived(shortcuts.PREDEFINED_SUBTITLES);
+	const wbwInstructions = $derived([
+		shortcutTitle($touchTimeline.stampWord(), subtitleKeys.ADD_SUBTITLE.keys),
+		shortcutTitle(
+			$LL.settings.shortcutAction.SELECT_NEXT_WORD(),
+			subtitleKeys.SELECT_NEXT_WORD.keys
+		),
+		shortcutTitle(
+			$LL.settings.shortcutAction.SELECT_PREVIOUS_WORD(),
+			subtitleKeys.SELECT_PREVIOUS_WORD.keys
+		),
+		shortcutTitle($LL.editor.wbwTutorialBoundaries(), [
+			...subtitleKeys.SET_LAST_SUBTITLE_START.keys,
+			...subtitleKeys.SET_LAST_SUBTITLE_END.keys
+		]),
+		shortcutTitle($LL.editor.exitSubtitleEditing(), shortcuts.EDITING.EXIT_SUBTITLE_EDITING.keys)
+	]);
 	let presetChoice: string = $state('');
 	let autoSegmentationModalVisible = $state(false);
 	let recitationIntroModalVisible = $state(false);
@@ -83,7 +102,9 @@
 		// Si on veut changer le sous-titre en Qur'an
 		if (presetChoice === "Qur'an") {
 			// Alors on explique à l'utilisateur qu'il doit sélectionner les mots
-			await ModalManager.confirmModal($LL.editor.makeQuranSubtitleConfirm());
+			await ModalManager.confirmModal(
+				shortcutTitle($LL.editor.makeQuranSubtitleConfirm(), subtitleKeys.ADD_SUBTITLE.keys)
+			);
 		} else {
 			// Sinon on applique le changement de sous-titre
 			const editSubtitle = globalState.getSubtitlesEditorState.editSubtitle;
@@ -94,38 +115,6 @@
 			onDone?.();
 		}
 	}
-
-	function handleEditModeShortcut(event: KeyboardEvent) {
-		const editSubtitle = globalState.getSubtitlesEditorState.editSubtitle;
-		if (!isEditableSubtitle(editSubtitle)) return;
-
-		if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
-			return;
-		}
-
-		const key = event.key.toLowerCase();
-		let newPreset: string | null = null;
-
-		if (key === 'b') newPreset = 'Basmala';
-		else if (key === 'i') newPreset = "Isti'adha";
-
-		if (!newPreset) return;
-
-		event.preventDefault();
-		event.stopPropagation();
-		event.stopImmediatePropagation();
-
-		presetChoice = newPreset;
-		void applySubtitleChanges();
-	}
-
-	onMount(() => {
-		document.addEventListener('keydown', handleEditModeShortcut, true);
-	});
-
-	onDestroy(() => {
-		document.removeEventListener('keydown', handleEditModeShortcut, true);
-	});
 
 	/**
 	 * Ouvre le mode d'edition WBW manuel pour le sous-titre courant.
@@ -138,29 +127,6 @@
 
 		await openManualWordByWordEdit(editSubtitle);
 		if (globalState.shared.wbwEdit.active) onDone?.();
-	}
-
-	/**
-	 * Retourne le raccourci d'édition configuré par l'utilisateur sous forme lisible.
-	 *
-	 * @returns {string} Raccourci formate pour l'UI.
-	 */
-	function getEditShortcutLabel(): string {
-		const keys = globalState.settings?.shortcuts.SUBTITLES_EDITOR.EDIT_LAST_SUBTITLE.keys ?? [];
-		if (keys.length === 0) return get(LL).editor.editKey();
-		return keys.map((key) => key.toUpperCase()).join(' + ');
-	}
-
-	/**
-	 * Retourne le label lisible d'un raccourci configuré.
-	 *
-	 * @param {string[] | undefined} keys Liste des touches configurées.
-	 * @param {string} fallback Texte de repli si aucune touche n'est définie.
-	 * @returns {string} Raccourci formaté pour l'UI.
-	 */
-	function formatShortcutLabel(keys: string[] | undefined, fallback: string): string {
-		if (!keys || keys.length === 0) return fallback;
-		return keys.map((key) => key.toUpperCase()).join(' / ');
 	}
 </script>
 
@@ -189,7 +155,9 @@
 							>
 						</h3>
 						<p class="text-xs leading-relaxed text-secondary">
-							{compact ? $touchTimeline.wordSelectionHint() : $LL.editor.editingHelpText()}
+							{compact || !desktopShortcuts
+								? $touchTimeline.wordSelectionHint()
+								: shortcutTitle($LL.editor.editingHelpText(), subtitleKeys.ADD_SUBTITLE.keys)}
 						</p>
 					</div>
 				</div>
@@ -227,8 +195,12 @@
 						{/if}
 					</div>
 
-					{#if !compact}<p class="text-[9px] -mt-1 text-secondary">
-							{$LL.editor.wbwShortcutNote({ shortcut: getEditShortcutLabel() })}
+					{#if !compact && desktopShortcuts && subtitleKeys.EDIT_LAST_SUBTITLE.keys.length}<p
+							class="text-[9px] -mt-1 text-secondary"
+						>
+							{$LL.editor.wbwShortcutNote({
+								shortcut: shortcutLabel(subtitleKeys.EDIT_LAST_SUBTITLE.keys)
+							})}
 						</p>{/if}
 
 					{#if globalState.shared.wbwEdit.active}
@@ -244,32 +216,15 @@
 									allowfullscreen
 								></iframe>
 							</div>
-							{#if compact}
+							{#if compact || !desktopShortcuts}
 								<p class="text-sm text-secondary">
 									{$touchTimeline.wbwHint()}
 								</p>
 							{:else}
-								<p class="text-[11px] text-yellow-100/90">
-									<strong>{$LL.editor.wbwTutorialEnter()}</strong>
-								</p>
-								<p class="text-[11px] text-yellow-100/90">
-									<strong>{$LL.editor.wbwTutorialArrows()}</strong>
-								</p>
-								<p class="text-[11px] text-yellow-100/90">
-									<strong
-										>{formatShortcutLabel(
-											globalState.settings?.shortcuts.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_START.keys,
-											'n'
-										)}/{formatShortcutLabel(
-											globalState.settings?.shortcuts.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_END.keys,
-											'm'
-										)}:</strong
-									>
-									{$LL.editor.wbwTutorialBoundaries()}
-								</p>
-								<p class="text-[11px] text-yellow-100/90">
-									<strong>{$LL.editor.wbwTutorialEscape()}</strong>
-								</p>{/if}
+								{#each wbwInstructions as instruction (instruction)}
+									<p class="text-[11px] text-yellow-100/90"><strong>{instruction}</strong></p>
+								{/each}
+							{/if}
 						</div>
 					{/if}
 				</div>
@@ -301,7 +256,7 @@
 				<!-- Presets -->
 				<div class="max-h-[39vh] xl:max-h-none overflow-y-auto pe-1 pt-1">
 					<div class="grid grid-cols-2 gap-3">
-						{#each [{ label: "Qur'an", shortcut: $LL.editor.selectWordsEnter(), icon: 'menu_book', gradient: 'from-amber-600 to-amber-700' }, { label: "Isti'adha", shortcut: 'i', icon: 'self_improvement', gradient: 'from-emerald-600 to-emerald-700' }, { label: 'Basmala', shortcut: 'b', icon: 'spa', gradient: 'from-indigo-600 to-indigo-700' }, { label: 'Amin', shortcut: $LL.common.none(), icon: 'front_hand', gradient: 'from-blue-600 to-blue-700' }, { label: 'Takbir', shortcut: $LL.common.none(), icon: 'campaign', gradient: 'from-violet-600 to-violet-700' }, { label: 'Tahmeed', shortcut: $LL.common.none(), icon: 'record_voice_over', gradient: 'from-rose-600 to-rose-700' }, { label: 'Tasleem', shortcut: $LL.common.none(), icon: 'waving_hand', gradient: 'from-teal-600 to-teal-700' }, { label: 'Sadaqa', shortcut: $LL.common.none(), icon: 'verified', gradient: 'from-orange-600 to-orange-700' }] as preset (preset.label)}
+						{#each [{ label: "Qur'an", shortcut: subtitleKeys.ADD_SUBTITLE, icon: 'menu_book', gradient: 'from-amber-600 to-amber-700' }, { label: "Isti'adha", shortcut: presets.ADD_ISTIADHAH, icon: 'self_improvement', gradient: 'from-emerald-600 to-emerald-700' }, { label: 'Basmala', shortcut: presets.ADD_BASMALA, icon: 'spa', gradient: 'from-indigo-600 to-indigo-700' }, { label: 'Amin', shortcut: presets.ADD_AMIN, icon: 'front_hand', gradient: 'from-blue-600 to-blue-700' }, { label: 'Takbir', shortcut: presets.ADD_TAKBIR, icon: 'campaign', gradient: 'from-violet-600 to-violet-700' }, { label: 'Tahmeed', shortcut: presets.ADD_TAHMEED, icon: 'record_voice_over', gradient: 'from-rose-600 to-rose-700' }, { label: 'Tasleem', shortcut: presets.ADD_TASLEEM, icon: 'waving_hand', gradient: 'from-teal-600 to-teal-700' }, { label: 'Sadaqa', shortcut: presets.ADD_SADAQA, icon: 'verified', gradient: 'from-orange-600 to-orange-700' }] as preset (preset.label)}
 							<button
 								class="group relative overflow-hidden rounded-lg border transition-all duration-300 focus:outline-none cursor-pointer {presetChoice ===
 								preset.label
@@ -334,14 +289,16 @@
 									>
 										{preset.label}
 									</span>
-									<span
-										class="text-[9px] opacity-45 uppercase tracking-wide transition-all duration-300 {presetChoice ===
-										preset.label
-											? 'text-white/90'
-											: 'text-secondary/70 group-hover:text-white/90'}"
-									>
-										{preset.shortcut}
-									</span>
+									{#if desktopShortcuts && preset.shortcut.keys.length}
+										<span
+											class="text-[9px] opacity-45 uppercase tracking-wide transition-all duration-300 {presetChoice ===
+											preset.label
+												? 'text-white/90'
+												: 'text-secondary/70 group-hover:text-white/90'}"
+										>
+											{shortcutLabel(preset.shortcut.keys)}
+										</span>
+									{/if}
 								</div>
 							</button>
 						{/each}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import LL, { locale } from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { ProjectEditorTabs } from '$lib/classes';
@@ -17,6 +18,19 @@
 
 	let { tracks, tools }: { tracks: HTMLElement | null; tools: TimelineTools } = $props();
 
+	const keys = $derived(globalState.settings?.shortcuts);
+	const navigation = $derived(
+		globalState.currentProject?.projectEditorState.currentTab ===
+			ProjectEditorTabs.SubtitlesEditor ||
+			globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.Translations
+			? undefined
+			: keys?.EDITOR
+	);
+	const quickEdit = $derived(
+		globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.Translations
+			? undefined
+			: keys?.SUBTITLES_EDITOR
+	);
 	const shortcuts = $derived($LL.settings.shortcutAction);
 	const style = $derived(
 		globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.Style
@@ -60,45 +74,120 @@
 	}
 
 	const commands = $derived([
-		[shortcuts.GO_TO_START(), () => actions.movePlayhead()],
-		[$labels.centerPlayhead(), () => globalState.getVideoPreviewState.scrollTimelineToCursor()],
-		[shortcuts.MOVE_BACKWARD(), () => actions.movePlayhead(-2000)],
-		[shortcuts.MOVE_FORWARD(), () => actions.movePlayhead(2000)],
-		[shortcuts.PREVIOUS_MARKED_SEGMENT(), actions.handlePreviousMarkedSegment],
-		[shortcuts.NEXT_MARKED_SEGMENT(), actions.handleNextMarkedSegment],
 		[
-			shortcuts.SET_LAST_SUBTITLE_START(),
+			shortcutTitle(shortcuts.GO_TO_START(), keys?.VIDEO_PREVIEW.GO_TO_START.keys),
+			() => actions.movePlayhead()
+		],
+		[
+			shortcutTitle($labels.centerPlayhead(), keys?.TIMELINE.CENTER_PLAYHEAD.keys),
+			() => globalState.getVideoPreviewState.scrollTimelineToCursor()
+		],
+		[
+			shortcutTitle(shortcuts.MOVE_BACKWARD(), keys?.VIDEO_PREVIEW.MOVE_BACKWARD.keys),
+			() => actions.movePlayhead(-2000)
+		],
+		[
+			shortcutTitle(shortcuts.MOVE_FORWARD(), keys?.VIDEO_PREVIEW.MOVE_FORWARD.keys),
+			() => actions.movePlayhead(2000)
+		],
+		[
+			shortcutTitle(
+				shortcuts.PREVIOUS_MARKED_SEGMENT(),
+				keys?.TIMELINE.PREVIOUS_MARKED_SEGMENT.keys
+			),
+			actions.handlePreviousMarkedSegment
+		],
+		[
+			shortcutTitle(shortcuts.NEXT_MARKED_SEGMENT(), keys?.TIMELINE.NEXT_MARKED_SEGMENT.keys),
+			actions.handleNextMarkedSegment
+		],
+		[
+			shortcutTitle(
+				shortcuts.SET_LAST_SUBTITLE_START(),
+				tools.transferWords
+					? keys?.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_START_TRANSFER.keys
+					: keys?.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_START.keys
+			),
 			() => actions.setSubtitleBoundary('start', tools.transferWords)
 		],
 		[
-			shortcuts.SET_LAST_SUBTITLE_END(),
+			shortcutTitle(
+				shortcuts.SET_LAST_SUBTITLE_END(),
+				tools.transferWords
+					? keys?.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_END_TRANSFER.keys
+					: keys?.SUBTITLES_EDITOR.SET_LAST_SUBTITLE_END.keys
+			),
 			() => actions.setSubtitleBoundary('end', tools.transferWords)
 		],
-		[shortcuts.SPLIT_SUBTITLE(), () => actions.handleSplitSubtitle(false)],
-		[$labels.exactSplit(), () => actions.handleSplitSubtitle(true)],
-		[shortcuts.QUICK_MERGE_AT_CURSOR(), () => actions.handleQuickMergeAtCursor(tracks)],
+		[
+			shortcutTitle(shortcuts.SPLIT_SUBTITLE(), keys?.SUBTITLES_EDITOR.SPLIT_SUBTITLE.keys),
+			() => actions.handleSplitSubtitle(false)
+		],
+		[
+			shortcutTitle($labels.exactSplit(), keys?.SUBTITLES_EDITOR.SPLIT_SUBTITLE_EXACT.keys),
+			() => actions.handleSplitSubtitle(true)
+		],
+		[
+			shortcutTitle(shortcuts.QUICK_MERGE_AT_CURSOR(), keys?.TIMELINE.QUICK_MERGE_AT_CURSOR.keys),
+			() => actions.handleQuickMergeAtCursor(tracks)
+		],
 		...(globalState.currentProject?.kind === 'speech'
 			? []
-			: [[shortcuts.REFETCH_WBW_TIMESTAMPS(), actions.handleRefetchWbwTimestamps] as const]),
+			: [
+					[
+						shortcutTitle(
+							shortcuts.REFETCH_WBW_TIMESTAMPS(),
+							keys?.SUBTITLES_EDITOR.REFETCH_WBW_TIMESTAMPS.keys
+						),
+						actions.handleRefetchWbwTimestamps
+					] as const
+				]),
 		[
-			shortcuts.EDIT_SUBTITLE_AT_CURSOR(),
+			shortcutTitle(shortcuts.EDIT_SUBTITLE_AT_CURSOR(), quickEdit?.EDIT_SUBTITLE_AT_CURSOR.keys),
 			() => actions.openQuickEditorForSubtitleAtCursor('subtitle')
 		],
 		[
-			shortcuts.EDIT_TRANSLATION_AT_CURSOR(),
+			shortcutTitle(
+				shortcuts.EDIT_TRANSLATION_AT_CURSOR(),
+				quickEdit?.EDIT_TRANSLATION_AT_CURSOR.keys
+			),
 			() => actions.openQuickEditorForSubtitleAtCursor('translation')
 		],
 		[
-			shortcuts.EDIT_WBW_TIMESTAMP_AT_CURSOR(),
+			shortcutTitle(
+				shortcuts.EDIT_WBW_TIMESTAMP_AT_CURSOR(),
+				quickEdit?.EDIT_WBW_TIMESTAMP_AT_CURSOR.keys
+			),
 			() => actions.openQuickEditorForSubtitleAtCursor('wbwTimestamp')
 		],
-		[shortcuts.EDIT_WBW_STYLE_AT_CURSOR(), () => actions.openQuickEditorForSubtitleAtCursor('wbw')],
-		[shortcuts.REMOVE_SUBTITLE_AT_CURSOR(), actions.handleRemoveSubtitleAtCursor]
+		[
+			shortcutTitle(shortcuts.EDIT_WBW_STYLE_AT_CURSOR(), quickEdit?.EDIT_WBW_STYLE_AT_CURSOR.keys),
+			() => actions.openQuickEditorForSubtitleAtCursor('wbw')
+		],
+		[
+			shortcutTitle(
+				shortcuts.REMOVE_SUBTITLE_AT_CURSOR(),
+				keys?.SUBTITLES_EDITOR.REMOVE_SUBTITLE_AT_CURSOR.keys
+			),
+			actions.handleRemoveSubtitleAtCursor
+		]
 	] as const);
 </script>
 
-{#snippet tool(icon: string, label: string, run: (event: MouseEvent) => void, active = false)}
-	<button type="button" title={label} aria-label={label} class:text-accent={active} onclick={run}>
+{#snippet tool(
+	icon: string,
+	label: string,
+	run: (event: MouseEvent) => void,
+	active = false,
+	binding?: string[]
+)}
+	<button
+		type="button"
+		title={shortcutTitle(label, binding)}
+		aria-label={label}
+		class:text-accent={active}
+		onclick={run}
+	>
 		<span class="material-icons-outlined text-lg!">{icon}</span>
 	</button>
 {/snippet}
@@ -107,18 +196,40 @@
 >
 	{@render tool('tune', $LL.editor.quickActions(), () => (open = true), tools.transferWords)}
 	<div class="flex flex-1 min-w-0 overflow-x-auto">
-		{@render tool('skip_previous', $labels.previousSubtitle(), () =>
-			goToAdjacentSubtitleFromCursor('previous')
+		{@render tool(
+			'skip_previous',
+			$labels.previousSubtitle(),
+			() => goToAdjacentSubtitleFromCursor('previous'),
+			false,
+			navigation?.PREVIOUS_SUBTITLE.keys
 		)}
-		{@render tool('navigate_before', shortcuts.FRAME_BACKWARD(), () =>
-			actions.moveCursorByFrame(-1)
+		{@render tool(
+			'navigate_before',
+			shortcuts.FRAME_BACKWARD(),
+			() => actions.moveCursorByFrame(-1),
+			false,
+			keys?.TIMELINE.FRAME_BACKWARD.keys
 		)}
-		{@render tool('navigate_next', shortcuts.FRAME_FORWARD(), () => actions.moveCursorByFrame(1))}
-		{@render tool('skip_next', $labels.nextSubtitle(), () =>
-			goToAdjacentSubtitleFromCursor('next')
+		{@render tool(
+			'navigate_next',
+			shortcuts.FRAME_FORWARD(),
+			() => actions.moveCursorByFrame(1),
+			false,
+			keys?.TIMELINE.FRAME_FORWARD.keys
 		)}
-		{@render tool('my_location', $labels.centerPlayhead(), () =>
-			globalState.getVideoPreviewState.scrollTimelineToCursor()
+		{@render tool(
+			'skip_next',
+			$labels.nextSubtitle(),
+			() => goToAdjacentSubtitleFromCursor('next'),
+			false,
+			navigation?.NEXT_SUBTITLE.keys
+		)}
+		{@render tool(
+			'my_location',
+			$labels.centerPlayhead(),
+			() => globalState.getVideoPreviewState.scrollTimelineToCursor(),
+			false,
+			keys?.TIMELINE.CENTER_PLAYHEAD.keys
 		)}
 		{@render tool(
 			'checklist',
@@ -127,12 +238,36 @@
 			tools.multiple
 		)}
 		{#if selected}
-			{@render tool('content_copy', $LL.common.copy(), () => editTimelineAsset('copy'))}
-			{@render tool('content_cut', $LL.common.cut(), () => editTimelineAsset('cut'))}
-			{@render tool('delete', $LL.common.delete(), () => editTimelineAsset('delete'))}
+			{@render tool(
+				'content_copy',
+				$LL.common.copy(),
+				() => editTimelineAsset('copy'),
+				false,
+				keys?.MONTAGE.COPY.keys
+			)}
+			{@render tool(
+				'content_cut',
+				$LL.common.cut(),
+				() => editTimelineAsset('cut'),
+				false,
+				keys?.MONTAGE.CUT.keys
+			)}
+			{@render tool(
+				'delete',
+				$LL.common.delete(),
+				() => editTimelineAsset('delete'),
+				false,
+				keys?.MONTAGE.DELETE_SELECTION.keys
+			)}
 		{/if}
 		{#if canPasteTimelineAsset()}
-			{@render tool('content_paste', $LL.common.paste(), () => pasteTimelineAsset())}
+			{@render tool(
+				'content_paste',
+				$LL.common.paste(),
+				() => pasteTimelineAsset(),
+				false,
+				keys?.MONTAGE.PASTE.keys
+			)}
 		{/if}
 	</div>
 	{@render tool('more_horiz', $LL.common.actions(), showClipMenu)}

@@ -1,4 +1,8 @@
 <script lang="ts">
+	import { shortcutTitle } from '$lib/i18n/shortcutKey';
+	import { desktopShortcuts } from '$lib/platform/capabilities';
+	import ShortcutService from '$lib/services/ShortcutService';
+	import { matchesKey } from '$lib/services/shortcutKeys';
 	import { display } from '$lib/runes/display.svelte';
 	import { Duration, ProjectEditorTabs } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
@@ -41,7 +45,8 @@
 
 	let isPortraitVideo = $derived(() => {
 		const dimensions = globalState.getStyle('global', 'video-dimension')?.value as
-			{ width?: number; height?: number } | undefined;
+			| { width?: number; height?: number }
+			| undefined;
 		return Number(dimensions?.width) < Number(dimensions?.height);
 	});
 
@@ -68,17 +73,29 @@
 		seekTo(cursorMs() + offsetMs);
 	}
 
-	/**
-	 * Laisse les boutons traiter Espace une seule fois et conserve ce raccourci sur le curseur.
-	 * @param {KeyboardEvent} event Événement clavier des contrôles.
-	 * @returns {void}
-	 */
+	const keys = $derived(globalState.settings?.shortcuts.VIDEO_PREVIEW);
+	$effect(() => {
+		if (!desktopShortcuts || !keys) return;
+		return ShortcutService.registerShortcuts([
+			{ key: keys.SKIP_BACK, repeat: true, onKeyDown: () => skipBy(-10000) },
+			{ key: keys.SKIP_FORWARD, repeat: true, onKeyDown: () => skipBy(10000) },
+			{
+				key: keys.TOGGLE_GRID,
+				enabled: isStyleTab,
+				onKeyDown: () =>
+					(globalState.getVideoPreviewState.showAlignmentGrid = !isAlignmentGridVisible())
+			}
+		]);
+	});
+
+	/** @param {KeyboardEvent} event Commande du curseur de lecture. @returns {void} */
 	function handleControlKeydown(event: KeyboardEvent): void {
-		if (event.key !== ' ') return;
-		event.stopPropagation();
-		if (event.target instanceof HTMLInputElement) {
+		if (
+			event.target instanceof HTMLInputElement &&
+			matchesKey(keys?.PLAY_PAUSE.keys ?? [], event)
+		) {
 			event.preventDefault();
-			togglePlayPause();
+			if (!event.repeat) togglePlayPause();
 		}
 	}
 </script>
@@ -89,7 +106,7 @@
 	class:touch-controls={display.touchControls}
 	role="group"
 	aria-label={get(LL).editor.playbackControls()}
-	onkeydown={handleControlKeydown}
+	onkeydown={desktopShortcuts ? handleControlKeydown : undefined}
 >
 	<span class="monospaced shrink-0 text-[11px] leading-none">{currentDuration()}</span>
 	<button
@@ -97,7 +114,7 @@
 		class="preview-control-btn flex shrink-0 items-center justify-center w-6 h-7 rounded-full transition-colors cursor-pointer duration-200"
 		onclick={() => skipBy(-10000)}
 		aria-label={previewCopy.skipBackwardTenSeconds()}
-		title={previewCopy.skipBackwardTenSeconds()}
+		title={shortcutTitle(previewCopy.skipBackwardTenSeconds(), keys?.SKIP_BACK.keys)}
 	>
 		<span class="material-icons text-xl">replay_10</span>
 	</button>
@@ -105,6 +122,7 @@
 		type="button"
 		class="preview-control-btn flex shrink-0 items-center justify-center w-6 h-7 rounded-full transition-colors cursor-pointer duration-200"
 		onclick={togglePlayPause}
+		title={shortcutTitle($LL.settings.shortcutAction.PLAY_PAUSE(), keys?.PLAY_PAUSE.keys)}
 		aria-label={get(LL).settings.shortcutAction.PLAY_PAUSE()}
 	>
 		<span class="material-icons text-xl">
@@ -127,7 +145,7 @@
 		class="preview-control-btn flex shrink-0 items-center justify-center w-6 h-7 rounded-full transition-colors cursor-pointer duration-200"
 		onclick={() => skipBy(10000)}
 		aria-label={previewCopy.skipForwardTenSeconds()}
-		title={previewCopy.skipForwardTenSeconds()}
+		title={shortcutTitle(previewCopy.skipForwardTenSeconds(), keys?.SKIP_FORWARD.keys)}
 	>
 		<span class="material-icons text-xl">forward_10</span>
 	</button>
@@ -142,9 +160,12 @@
 						!globalState.getVideoPreviewState.showAlignmentGrid)}
 				class="preview-control-btn preview-control-btn-grid flex items-center justify-center w-6 h-7 rounded-full transition-colors cursor-pointer duration-200"
 				class:active={isAlignmentGridVisible()}
-				title={isAlignmentGridVisible()
-					? $LL.editor.hideAlignmentGrid()
-					: $LL.editor.showAlignmentGrid()}
+				title={shortcutTitle(
+					isAlignmentGridVisible()
+						? $LL.editor.hideAlignmentGrid()
+						: $LL.editor.showAlignmentGrid(),
+					keys?.TOGGLE_GRID.keys
+				)}
 			>
 				<span class="material-icons text-xl pt-0.25">
 					{isAlignmentGridVisible() ? 'grid_off' : 'grid_on'}
@@ -189,6 +210,12 @@
 			type="button"
 			onclick={globalState.getVideoPreviewState.toggleFullScreen}
 			class="preview-control-btn flex items-center justify-center w-6 h-7 rounded-full transition-colors cursor-pointer duration-200"
+			title={shortcutTitle(
+				isFullscreen() ? $LL.editor.exitFullscreen() : $LL.editor.fullscreenMode(),
+				isFullscreen()
+					? [...(keys?.TOGGLE_FULLSCREEN.keys ?? []), ...(keys?.EXIT_FULLSCREEN.keys ?? [])]
+					: keys?.TOGGLE_FULLSCREEN.keys
+			)}
 			aria-label={isFullscreen()
 				? get(LL).editor.exitFullscreen()
 				: get(LL).editor.fullscreenMode()}

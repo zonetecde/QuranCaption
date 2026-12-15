@@ -1,3 +1,4 @@
+import { shortcutMessages } from '../shortcutMessages';
 import { transitionMessages } from '../transitionMessages';
 import type { Translation } from '../i18n-types';
 
@@ -1103,8 +1104,7 @@ const de = {
 			'Rückwärtsverschiebung nicht möglich: Der Untertitel vor dem Schnitt würde zu kurz werden.',
 		nativeTimingsConfirm:
 			'Dieses Audio enthält offizielle native Zeitdaten. Jetzt zur Timeline hinzufügen und Untertitel laden?',
-		makeQuranSubtitleConfirm:
-			'Um diesen koranischen Untertitel zu rendern, wählen Sie bitte die Wörter im Selektor aus und drücken Sie Enter, um ihn anzuwenden.',
+		makeQuranSubtitleConfirm: 'Wörter des Verses auswählen und bestätigen.',
 		atLeastOneWbwRequired:
 			'Mindestens ein Untertitel in der Timeline muss Wort-für-Wort-Zeitstempel haben, bevor lange Untertitel geteilt werden können.',
 		noWbwTimestampsError:
@@ -1539,8 +1539,7 @@ const de = {
 		redownloadButton: 'Erneut herunterladen',
 		editingSubtitle: 'Untertitel bearbeiten',
 		editingActive: 'Aktiv',
-		editingHelpText:
-			'Wählen Sie die Wörter im Selektor aus und drücken Sie dann Enter, um den Bereich anzupassen, oder wenden Sie eine der folgenden Voreinstellungen an.',
+		editingHelpText: 'Wörter auswählen, um den Bereich anzupassen, oder eine Vorlage anwenden.',
 		wordByWordEdit: 'Wort-für-Wort-Bearbeitung',
 		wbwManualDescription:
 			'Erfassen und passen Sie manuell ein koranisches Wort nach dem anderen auf der Timeline an.',
@@ -2486,8 +2485,7 @@ const de = {
 			'Erstelle für jeden gesprochenen Abschnitt ein zeitlich zugeordnetes Segment. Es beginnt nach dem vorherigen und endet an der aktuellen Abspielposition.',
 		transcriptionHelpPlayhead:
 			'Bewege den Abspielkopf ans Ende des zu transkribierenden Abschnitts.',
-		transcriptionHelpText:
-			'Schreibe genau auf, was gesagt wurde, und drücke Enter, um das Segment zu speichern.',
+		transcriptionHelpText: 'Gesprochenen Text eingeben und das Segment speichern.',
 		transcriptionShortcuts: 'Tastenkürzel',
 		saveTranscriptShortcut: 'Transkriptsegment speichern',
 		newLineShortcut: 'Neue Zeile einfügen',
@@ -3460,11 +3458,11 @@ const de = {
 		aiModel: 'KI-Modell',
 		ctrl: 'Strg',
 		ctrlShift: 'Strg + Shift',
-		scroll: 'Scroll',
-		space: 'Space',
+		scroll: 'Mausrad',
+		space: 'Leertaste',
 		esc: 'Esc',
-		enter: 'Enter',
-		backspace: 'Backspace',
+		enter: 'Eingabe',
+		backspace: 'Rücktaste',
 		ctrlScroll: 'Strg + Scroll',
 		shiftScroll: 'Shift + Scroll',
 		ctrlShiftScroll: 'Strg + Shift + Scroll',
@@ -3533,6 +3531,7 @@ const de = {
 			'Die Quran Foundation-Client-ID fehlt in der aktuellen Sitzung. Bitte melden Sie sich erneut an.',
 		collectionNameEmpty: 'Der Name der Sammlung darf nicht leer sein.',
 		apiResponseEmpty: 'Die Antwort der Quran Foundation-API war leer.',
+		shortcutUI: shortcutMessages.de,
 		shortcutCat: {
 			VIDEO_PREVIEW: 'Videovorschau',
 			SUBTITLES_EDITOR: 'Untertitel-Editor',

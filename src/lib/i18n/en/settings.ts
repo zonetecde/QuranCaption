@@ -1,3 +1,4 @@
+import { shortcutMessages } from '../shortcutMessages';
 const settings = {
 	resources: {
 		title: 'Quran resources',
@@ -286,6 +287,7 @@ const settings = {
 		'Quran Foundation client id is missing from the current session. Please reconnect.',
 	collectionNameEmpty: 'Collection name cannot be empty.',
 	apiResponseEmpty: 'Quran Foundation API response was empty.',
+	shortcutUI: shortcutMessages.en,
 	shortcutCat: {
 		VIDEO_PREVIEW: 'Video Preview',
 		SUBTITLES_EDITOR: 'Subtitles Editor',

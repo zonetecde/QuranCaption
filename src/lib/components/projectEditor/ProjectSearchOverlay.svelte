@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 	import { tick } from 'svelte';
@@ -226,6 +227,10 @@
 				class="btn flex h-8 w-8 items-center justify-center p-0"
 				onclick={onClose}
 				aria-label={$LL.editor.closeSearch()}
+				title={shortcutTitle(
+					$LL.editor.closeSearch(),
+					globalState.settings?.shortcuts.EDITOR.CLOSE_SEARCH.keys
+				)}
 			>
 				<span class="material-icons text-base">close</span>
 			</button>
@@ -291,7 +296,7 @@
 				{/if}
 			</div>
 			<button type="submit" class="btn-accent flex items-center gap-1.5 px-3 py-2 text-sm">
-				<span class="material-icons text-base">keyboard_return</span>
+				<span class="material-icons text-base">search</span>
 				{$LL.common.go()}
 			</button>
 		</div>

@@ -3,7 +3,7 @@
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { movePlayhead } from '../timeline/timelineActions';
 	import { invoke } from '@tauri-apps/api/core';
-	import { isAndroid } from '$lib/platform/capabilities';
+	import { desktopShortcuts, isAndroid } from '$lib/platform/capabilities';
 	import { ProjectEditorTabs } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { onDestroy, onMount, untrack } from 'svelte';
@@ -96,45 +96,34 @@
 		});
 		if (section) observer.observe(section);
 		window.addEventListener('resize', resizeVideoToFitScreen); // Écoute le redimensionnement de fenêtre
-		ShortcutService.registerShortcut({
-			key: globalState.settings!.shortcuts.VIDEO_PREVIEW.PLAY_PAUSE,
-			onKeyDown: (_e) => {
-				togglePlayPause();
-			}
-		});
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings!.shortcuts.VIDEO_PREVIEW.MOVE_FORWARD,
-			onKeyDown: () => movePlayhead(2000)
-		});
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings!.shortcuts.VIDEO_PREVIEW.MOVE_BACKWARD,
-			onKeyDown: () => movePlayhead(-2000)
-		});
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings!.shortcuts.VIDEO_PREVIEW.INCREASE_SPEED,
-			onKeyDown: (_e) => {
-				setBoost(true);
-			},
-			onKeyUp: (_e) => {
-				setBoost(false);
-			}
-		});
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings!.shortcuts.VIDEO_PREVIEW.TOGGLE_FULLSCREEN,
-			onKeyDown: (_e) => {
-				globalState.getVideoPreviewState.toggleFullScreen();
-			}
-		});
-
-		ShortcutService.registerShortcut({
-			key: globalState.settings!.shortcuts.VIDEO_PREVIEW.GO_TO_START,
-			onKeyDown: () => movePlayhead()
-		});
 		return () => observer.disconnect();
+	});
+
+	$effect(() => {
+		const keys = globalState.settings?.shortcuts.VIDEO_PREVIEW;
+		if (!desktopShortcuts || !keys) return;
+		return ShortcutService.registerShortcuts([
+			{ key: keys.PLAY_PAUSE, onKeyDown: togglePlayPause },
+			{ key: keys.MOVE_FORWARD, repeat: true, onKeyDown: () => movePlayhead(2000) },
+			{ key: keys.MOVE_BACKWARD, repeat: true, onKeyDown: () => movePlayhead(-2000) },
+			{
+				key: keys.INCREASE_SPEED,
+				onKeyDown: () => setBoost(true),
+				onKeyUp: () => setBoost(false),
+				cancel: () => setBoost(false)
+			},
+			{
+				key: keys.TOGGLE_FULLSCREEN,
+				onKeyDown: () => globalState.getVideoPreviewState.toggleFullScreen()
+			},
+			{
+				key: keys.EXIT_FULLSCREEN,
+				enabled: () => globalState.getVideoPreviewState.isFullscreen,
+				priority: 40,
+				onKeyDown: () => globalState.getVideoPreviewState.toggleFullScreen()
+			},
+			{ key: keys.GO_TO_START, onKeyDown: () => movePlayhead() }
+		]);
 	});
 	/** Renvoie la vitesse du mode d'édition actif. @returns {number} Vitesse relative. */
 	function getSpeed() {
@@ -157,18 +146,6 @@
 		if (backgroundDiv) {
 			backgroundDiv.remove();
 		}
-
-		// Enlève tout les shortcuts enregistrés
-		ShortcutService.unregisterShortcut(globalState.settings!.shortcuts.VIDEO_PREVIEW.PLAY_PAUSE);
-		ShortcutService.unregisterShortcut(globalState.settings!.shortcuts.VIDEO_PREVIEW.MOVE_FORWARD);
-		ShortcutService.unregisterShortcut(globalState.settings!.shortcuts.VIDEO_PREVIEW.MOVE_BACKWARD);
-		ShortcutService.unregisterShortcut(
-			globalState.settings!.shortcuts.VIDEO_PREVIEW.INCREASE_SPEED
-		);
-		ShortcutService.unregisterShortcut(
-			globalState.settings!.shortcuts.VIDEO_PREVIEW.TOGGLE_FULLSCREEN
-		);
-		ShortcutService.unregisterShortcut(globalState.settings!.shortcuts.VIDEO_PREVIEW.GO_TO_START);
 	});
 	let speedOverride = $state<number | undefined>();
 	/** Active l'accélération temporaire au clavier et au toucher.
@@ -348,12 +325,7 @@
 <svelte:window
 	onpointermove={revealFullscreenControls}
 	onpointerdown={revealFullscreenControls}
-	onkeydown={(e) => {
-		revealFullscreenControls();
-		if (e.key === 'Escape' && globalState.getVideoPreviewState.isFullscreen) {
-			globalState.getVideoPreviewState.toggleFullScreen();
-		}
-	}}
+	onkeydown={desktopShortcuts ? revealFullscreenControls : undefined}
 />
 
 <section

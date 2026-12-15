@@ -21,7 +21,8 @@ import {
 	DEFAULT_PROJECT_EDITOR_LAYOUT,
 	type ProjectEditorLayout
 } from '$lib/constants/projectEditor';
-import type { ShortcutActionsMap } from '$lib/types/settings-shortcuts';
+import { restoreShortcuts } from '$lib/services/shortcutKeys';
+import { desktopShortcuts } from '$lib/platform/capabilities';
 import { PROJECT_TYPE_OPTIONS } from '$lib/types/projectType';
 
 import type { TransitionAlignment, TransitionLook } from '$lib/core/transitions';
@@ -140,6 +141,7 @@ const DEFAULT_TEXT_AI_ENDPOINT = 'https://api.openai.com/v1/responses';
 const DEFAULT_HOME_EXPLORER_SELECTION: ExplorerSelection = { kind: 'all' };
 
 export default class Settings extends SerializableBase {
+	private static pendingSave = Promise.resolve();
 	private static settingsFile: string = 'settings.json';
 	private static readonly DEFAULT_EXPORT_SETTINGS: ExportSettings = {
 		batchSizeMode: 'auto',
@@ -275,252 +277,10 @@ export default class Settings extends SerializableBase {
 
 	savedVideoStylePresets = $state<SavedVideoStylePreset[]>([]);
 
-	// Shortcut categories metadata
-	shortcutCategories = {
-		VIDEO_PREVIEW: {
-			name: 'Video Preview',
-			icon: 'play_circle',
-			description: 'Controls for video playback and preview'
-		},
-		SUBTITLES_EDITOR: {
-			name: 'Subtitles Editor',
-			icon: 'subtitles',
-			description: 'Controls for editing and managing subtitles'
-		},
-		PREDEFINED_SUBTITLES: {
-			name: 'Pre-defined Subtitles',
-			icon: 'auto_awesome',
-			description: 'Shortcuts to insert pre-defined subtitle clips'
-		},
-		TIMELINE: {
-			name: 'Timeline',
-			icon: 'timeline',
-			description: 'Controls for timeline navigation and mouse wheel behavior'
-		}
-	};
-
-	// Shortcuts
-	shortcuts = {
-		VIDEO_PREVIEW: {
-			MOVE_FORWARD: {
-				keys: ['arrowright'],
-				name: 'Move Forward',
-				description: 'Move preview forward by 2 seconds'
-			},
-			MOVE_BACKWARD: {
-				keys: ['arrowleft'],
-				name: 'Move Backward',
-				description: 'Move preview backward by 2 seconds'
-			},
-			PLAY_PAUSE: {
-				keys: [' '],
-				name: 'Play/Pause',
-				description: 'Play or pause the video preview'
-			},
-			INCREASE_SPEED: {
-				keys: ['pageup', 'pagedown'],
-				name: 'Toggle Speed',
-				description: 'Toggle video speed between 1x and 2x'
-			},
-			TOGGLE_FULLSCREEN: {
-				keys: ['f11'],
-				name: 'Toggle Fullscreen',
-				description: 'Enter or exit fullscreen mode'
-			},
-			GO_TO_START: {
-				keys: ['i'],
-				name: 'Go to Start',
-				description: 'Stop playback and jump to the beginning of the video'
-			}
-		},
-		SUBTITLES_EDITOR: {
-			SELECT_NEXT_WORD: {
-				keys: ['arrowup'],
-				name: 'Select Next Word',
-				description: 'Move selection to the next word'
-			},
-			SELECT_PREVIOUS_WORD: {
-				keys: ['arrowdown'],
-				name: 'Select Previous Word',
-				description: 'Move selection to the previous word'
-			},
-			RESET_START_CURSOR: {
-				keys: ['r'],
-				name: 'Reset Start Cursor',
-				description: 'Put the start cursor on the end cursor position'
-			},
-			SELECT_ALL_WORDS: {
-				keys: ['v'],
-				name: 'Select All Words',
-				description: 'Select all words in the current verse'
-			},
-			SET_END_TO_LAST: {
-				keys: ['c'],
-				name: 'Set End to Next Punctuation',
-				description: 'Move end cursor to the next punctuation mark'
-			},
-			SET_END_TO_PREVIOUS: {
-				keys: ['x'],
-				name: 'Set End to Previous Punctuation',
-				description: 'Move end cursor to the previous punctuation mark'
-			},
-			ADD_SUBTITLE: {
-				keys: ['enter'],
-				name: 'Add Subtitle',
-				description: 'Create a subtitle with selected words'
-			},
-			REMOVE_LAST_SUBTITLE: {
-				keys: ['backspace'],
-				name: 'Remove Last Subtitle',
-				description: 'Delete the most recent subtitle'
-			},
-			EDIT_LAST_SUBTITLE: {
-				keys: ['e'],
-				name: 'Edit Subtitle at Cursor',
-				description: 'Edit the subtitle under the cursor, or the last one if none'
-			},
-			EDIT_SUBTITLE_AT_CURSOR: {
-				keys: [],
-				name: 'Open Subtitle Editor at Cursor',
-				description: 'Open the subtitle editor for the subtitle under the cursor'
-			},
-			EDIT_TRANSLATION_AT_CURSOR: {
-				keys: [],
-				name: 'Open Translation Editor at Cursor',
-				description: 'Open the translation editor for the subtitle under the cursor'
-			},
-			EDIT_WBW_TIMESTAMP_AT_CURSOR: {
-				keys: [],
-				name: 'Open WBW Timestamp Editor at Cursor',
-				description: 'Open the WBW timestamp editor for the subtitle under the cursor'
-			},
-			EDIT_WBW_STYLE_AT_CURSOR: {
-				keys: [],
-				name: 'Open WBW Style/Translation at Cursor',
-				description: 'Open WBW style and translation editing for the subtitle under the cursor'
-			},
-			MARK_SUBTITLE_START: {
-				keys: ['s'],
-				name: 'Mark subtitle start',
-				description: 'Mark the playhead position as the start of the next subtitle'
-			},
-			SET_LAST_SUBTITLE_END: {
-				keys: ['m'],
-				name: 'Set Subtitle End Time',
-				description: 'Set end time of subtitle at cursor position and adjust next subtitle start'
-			},
-			SET_LAST_SUBTITLE_START: {
-				keys: ['n'],
-				name: 'Set Subtitle Start Time',
-				description:
-					'Set start time of subtitle at cursor position and adjust previous subtitle end'
-			},
-			ADD_CUSTOM_TEXT_CLIP: {
-				keys: ['t'],
-				description: 'Add a custom text clip between the last subtitle and the current position',
-				name: 'Add Custom Text Clip'
-			},
-			SPLIT_SUBTITLE: {
-				keys: ['d'],
-				description: 'Split the subtitle at the cursor position',
-				name: 'Split Subtitle'
-			},
-			REFETCH_WBW_TIMESTAMPS: {
-				keys: ['w'],
-				description: 'Recalculate the word-by-word timestamps for the subtitle under the cursor',
-				name: 'Refetch WBW Timestamps'
-			},
-			REMOVE_SUBTITLE_AT_CURSOR: {
-				keys: ['delete'],
-				description: 'Delete the subtitle under the cursor',
-				name: 'Delete Clip at Cursor'
-			}
-		},
-		PREDEFINED_SUBTITLES: {
-			ADD_BASMALA: {
-				keys: ['b'],
-				description: 'Add a subtitle with the basmala ("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ")',
-				name: 'Add Basmala'
-			},
-			ADD_ISTIADHAH: {
-				keys: ['a'],
-				description: `Add a subtitle with the isti'adhah ("أَعُوذُ بِاللَّهِ مِنَ الشَّيْطَانِ الرَّجِيمِ")`,
-				name: "Add Isti'adhah"
-			},
-			ADD_AMIN: {
-				keys: [],
-				description: 'Add a subtitle with amin ("آمِين")',
-				name: 'Add Amin'
-			},
-			ADD_TAKBIR: {
-				keys: [],
-				description: 'Add a subtitle with takbir ("اللَّهُ أَكْبَر")',
-				name: 'Add Takbir'
-			},
-			ADD_TAHMEED: {
-				keys: [],
-				description: 'Add a subtitle with tahmeed ("سَمِعَ اللَّهُ لِمَنْ حَمِدَه")',
-				name: 'Add Tahmeed'
-			},
-			ADD_TASLEEM: {
-				keys: [],
-				description: 'Add a subtitle with tasleem ("ٱلسَّلَامُ عَلَيْكُمْ وَرَحْمَةُ ٱللَّه")',
-				name: 'Add Tasleem'
-			},
-			ADD_SADAQA: {
-				keys: [],
-				description: 'Add a subtitle with sadaqa ("صَدَقَ ٱللَّهُ ٱلْعَظِيم")',
-				name: 'Add Sadaqa'
-			}
-		},
-		TIMELINE: {
-			ZOOM: {
-				keys: ['control'],
-				name: 'Zoom with Scroll',
-				description: 'Hold this shortcut while scrolling to zoom the timeline'
-			},
-			HORIZONTAL_SCROLL: {
-				keys: ['control+shift'],
-				name: 'Horizontal Scroll',
-				description: 'Hold this shortcut while scrolling to move horizontally'
-			},
-			VERTICAL_SCROLL: {
-				keys: ['scroll'],
-				name: 'Vertical Scroll',
-				description: 'Shortcut used for vertical timeline scrolling'
-			},
-			FRAME_BY_FRAME_SCROLL: {
-				keys: ['alt'],
-				name: 'Frame-by-frame with Scroll',
-				description: 'Hold this shortcut while scrolling to move frame by frame'
-			},
-			FRAME_BACKWARD: {
-				keys: [],
-				name: 'Previous Frame',
-				description: 'Move the cursor backward by one frame'
-			},
-			FRAME_FORWARD: {
-				keys: [],
-				name: 'Next Frame',
-				description: 'Move the cursor forward by one frame'
-			},
-			QUICK_MERGE_AT_CURSOR: {
-				keys: ['y'],
-				name: 'Toggle Quick Merge',
-				description: 'Merge or unmerge subtitles at the closest boundary to the cursor'
-			},
-			PREVIOUS_MARKED_SEGMENT: {
-				keys: [],
-				name: 'Go to Previous Marked Segment',
-				description: 'Move the cursor to the first marked segment to its left'
-			},
-			NEXT_MARKED_SEGMENT: {
-				keys: [],
-				name: 'Go to Next Marked Segment',
-				description: 'Move the cursor to the first marked segment to its right'
-			}
-		}
-	};
+	static override __ignoredProperties = desktopShortcuts
+		? ['shortcutCategories']
+		: ['shortcutCategories', 'shortcuts'];
+	shortcuts = $state(restoreShortcuts());
 
 	// Version du logiciel
 	appVersion: string = $state('0.0.0');
@@ -533,13 +293,14 @@ export default class Settings extends SerializableBase {
 	 * Sauvegarde les paramètres de l'application.
 	 */
 	static async save() {
-		// Construis le chemin d'accès vers le fichier de paramètres
-		const filePath = await join(await appDataDir(), this.settingsFile);
-
-		await writeTextFile(
-			filePath,
-			JSON.stringify((globalState.settings || new Settings()).toJSON(), null, 2)
-		);
+		const contents = JSON.stringify((globalState.settings ?? new Settings()).toJSON(), null, 2);
+		// Empêche une écriture plus lente de rétablir les raccourcis précédents.
+		const save = this.pendingSave.then(async () => {
+			const filePath = await join(await appDataDir(), this.settingsFile);
+			await writeTextFile(filePath, contents);
+		});
+		this.pendingSave = save.catch(() => {});
+		return save;
 	}
 
 	/**
@@ -656,25 +417,16 @@ export default class Settings extends SerializableBase {
 				}
 			}
 		}
-		// Évite une pause asynchrone entre la publication des paramètres et la migration des raccourcis.
+		// Évite une pause asynchrone entre la publication des paramètres et la synchronisation des raccourcis.
 		const latestVersion = await VersionService.getAppVersion();
 		globalState.settings = settings;
 
-		// Complète les commandes du sélecteur avant toute ouverture de l'éditeur.
 		const defaults = new Settings();
-		const shortcuts: ShortcutActionsMap = (settings.shortcuts ??= defaults.shortcuts);
-		for (const category of ['SUBTITLES_EDITOR', 'PREDEFINED_SUBTITLES'] as const) {
-			const actions = (shortcuts[category] ??= {});
-			for (const [action, fallback] of Object.entries(defaults.shortcuts[category])) {
-				const keys = actions[action]?.keys;
-				if (Array.isArray(keys) && keys.every((key) => typeof key === 'string')) continue;
-				actions[action] = fallback;
-				shouldSave = true;
-			}
-		}
-		if ('ADD_SILENCE' in shortcuts.SUBTITLES_EDITOR) {
-			delete shortcuts.SUBTITLES_EDITOR.ADD_SILENCE;
-			shouldSave = true;
+		if (desktopShortcuts) {
+			const shortcuts = restoreShortcuts(settings.shortcuts);
+			// Le constructeur préremplit la section même si elle manque dans le fichier.
+			if (JSON.stringify(shortcuts) !== JSON.stringify(settingsData.shortcuts)) shouldSave = true;
+			settings.shortcuts = shortcuts;
 		}
 
 		// Migrations ================
@@ -865,18 +617,11 @@ export default class Settings extends SerializableBase {
 
 		// Migration des paramètres si besoin
 		const { default: MigrationService } = await import('$lib/services/MigrationService');
-		MigrationService.FromQC310ToQC311();
-		MigrationService.FromQC315ToQC316();
-		MigrationService.FromQC327ToQC328();
-		MigrationService.FromQC331ToQC332();
 		MigrationService.FromQC332ToQC333();
 		MigrationService.FromQC333ToQC334();
-		MigrationService.FromQC334ToQC335();
 		MigrationService.FromQC339ToQC340();
 		MigrationService.FromQC343ToQC344();
-		MigrationService.FromQC347ToQC348();
 		MigrationService.FromQC348ToQC349();
-		MigrationService.FromQC3654ToQC3655();
 		if (MigrationService.FromQC3614ToQC3615(previousVersion)) shouldSave = true;
 
 		if (

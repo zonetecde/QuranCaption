@@ -30,6 +30,7 @@
 	const action = $derived(linkAction());
 	const bound = $derived(canUnbindTimelineSubtitles(project, id));
 	const canBind = $derived(canBindTimelineSubtitles(project, selectedClipIds()));
+	const montage = $derived(globalState.settings?.shortcuts.MONTAGE);
 </script>
 
 {#if track.type === TrackType.Video || track.type === TrackType.Audio}
@@ -56,7 +57,7 @@
 		</div>
 	</Item>
 {/if}
-{#if action}<Item shortcut={videoEditor ? 'U' : undefined} onclick={toggleMediaLink}
+{#if action}<Item shortcut={videoEditor ? montage?.LINK.keys : undefined} onclick={toggleMediaLink}
 		><div class="btn-icon">
 			<span class="material-icons-outlined">{action === 'link' ? 'link' : 'link_off'}</span
 			>{$labels[action]()}
@@ -69,25 +70,29 @@
 		><div class="btn-icon">{$labels.unbindSubtitles()}</div></Item
 	>{/if}
 <Item
-	shortcut={videoEditor ? 'Ctrl+D' : undefined}
+	shortcut={videoEditor ? montage?.DUPLICATE.keys : undefined}
 	onclick={() => pasteTimelineAsset(undefined, undefined, true)}
 	><div class="btn-icon">{$labels.duplicate()}</div></Item
 >
 {#if track.type === TrackType.Subtitle}
-	<Item shortcut={videoEditor ? 'Ctrl+C' : undefined} onclick={() => editTimelineAsset('copy')}
-		><div class="btn-icon">{$LL.common.copy()}</div></Item
+	<Item
+		shortcut={videoEditor ? montage?.COPY.keys : undefined}
+		onclick={() => editTimelineAsset('copy')}><div class="btn-icon">{$LL.common.copy()}</div></Item
 	>
-	<Item shortcut={videoEditor ? 'Ctrl+X' : undefined} onclick={() => editTimelineAsset('cut')}
-		><div class="btn-icon">{$LL.common.cut()}</div></Item
+	<Item
+		shortcut={videoEditor ? montage?.CUT.keys : undefined}
+		onclick={() => editTimelineAsset('cut')}><div class="btn-icon">{$LL.common.cut()}</div></Item
 	>
 {/if}
 {#if track.freeSubtitle || selectedClipIds().length > 1}
-	<Item shortcut={videoEditor ? 'Ctrl+K' : undefined} onclick={() => void splitSelection()}
+	<Item
+		shortcut={videoEditor ? montage?.SPLIT_SELECTION.keys : undefined}
+		onclick={() => void splitSelection()}
 		><div class="btn-icon">{$LL.editor.splitAtCursor()}</div></Item
 	>
 	<Item
 		shortcut={videoEditor || track.type !== TrackType.Subtitle
-			? ['delete', 'backspace']
+			? montage?.DELETE_SELECTION.keys
 			: undefined}
 		onclick={() => editTimelineAsset('delete')}
 		><div class="btn-icon">{$LL.common.delete()}</div></Item

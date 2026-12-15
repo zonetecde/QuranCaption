@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { shortcutTitle, actionLabel } from '$lib/i18n/shortcutKey';
+	import ShortcutService from '$lib/services/ShortcutService';
 	import { saveBeforeLeave } from '$lib/editor/saveBeforeLeave';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
@@ -78,6 +80,15 @@
 			}
 		}
 	}
+	$effect(() => {
+		const key = globalState.settings?.shortcuts.EDITOR.SETTINGS;
+		if (key)
+			return ShortcutService.registerShortcut({
+				key,
+				enabled: () => !globalState.uiState.isTourActive,
+				onKeyDown: () => ModalManager.settingsModal()
+			});
+	});
 </script>
 
 <svelte:window on:click={handleClickOutside} />
@@ -146,6 +157,10 @@
 					class="w-8 h-8 rounded-full duration-100 flex items-center justify-center text-primary hover:bg-accent disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-transparent"
 					type="button"
 					disabled={globalState.uiState.isTourActive || !$projectHistoryAvailability.canUndo}
+					title={shortcutTitle(
+						actionLabel('UNDO'),
+						globalState.settings?.shortcuts.EDITOR.UNDO.keys
+					)}
 					onclick={() => ProjectHistoryManager.undo()}
 				>
 					<span class="material-icons text-[20px]!">undo</span>
@@ -154,6 +169,10 @@
 					class="w-8 h-8 rounded-full duration-100 flex items-center justify-center text-primary hover:bg-accent disabled:opacity-35 disabled:cursor-not-allowed disabled:hover:bg-transparent"
 					type="button"
 					disabled={globalState.uiState.isTourActive || !$projectHistoryAvailability.canRedo}
+					title={shortcutTitle(
+						actionLabel('REDO'),
+						globalState.settings?.shortcuts.EDITOR.REDO.keys
+					)}
 					onclick={() => ProjectHistoryManager.redo()}
 				>
 					<span class="material-icons text-[20px]!">redo</span>
@@ -180,6 +199,10 @@
 			class="w-10 cursor-pointer rounded-full hover:bg-accent"
 			type="button"
 			disabled={globalState.uiState.isTourActive}
+			title={shortcutTitle(
+				actionLabel('SETTINGS'),
+				globalState.settings?.shortcuts.EDITOR.SETTINGS.keys
+			)}
 			onclick={ModalManager.settingsModal}
 			aria-haspopup="dialog"
 			aria-expanded={globalState.uiState.isSettingsOpen}
@@ -196,6 +219,10 @@
 				onclick={() => {
 					globalState.shared.projectSearch.openRequest = Date.now();
 				}}
+				title={shortcutTitle(
+					$LL.home.searchProject(),
+					globalState.settings?.shortcuts.EDITOR.SEARCH.keys
+				)}
 				aria-label={$LL.home.searchProject()}
 			>
 				<span class="material-icons pt-2">search</span>

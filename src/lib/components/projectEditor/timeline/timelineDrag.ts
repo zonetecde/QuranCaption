@@ -1,3 +1,5 @@
+import ShortcutService from '$lib/services/ShortcutService';
+import { desktopShortcuts } from '$lib/platform/capabilities';
 import { getContext, onDestroy } from 'svelte';
 import { globalState } from '$lib/runes/main.svelte';
 import { getProjectSession } from '$lib/editor/projectSession';
@@ -101,17 +103,18 @@ export function createTimelineDrag() {
 			},
 			options
 		);
-		window.addEventListener(
-			'keydown',
-			(event) => {
-				if (event.key !== 'Escape' || !active || (!drag.label && !drag.cancel)) return;
-				event.preventDefault();
-				event.stopPropagation();
-				cancelled = true;
-				finish();
-			},
-			options
-		);
+		if (desktopShortcuts && globalState.settings && (drag.label || drag.cancel)) {
+			const unregister = ShortcutService.registerShortcut({
+				key: globalState.settings.shortcuts.MONTAGE.CANCEL_DRAG,
+				priority: 50,
+				enabled: () => active,
+				onKeyDown: () => {
+					cancelled = true;
+					finish();
+				}
+			});
+			listeners.signal.addEventListener('abort', unregister);
+		}
 		// Un transfert de focus entre contrôles ne termine pas le glissement.
 		window.addEventListener('blur', () => finish(), { signal: listeners.signal });
 	};

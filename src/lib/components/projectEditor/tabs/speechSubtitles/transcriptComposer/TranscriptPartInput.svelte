@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { desktopShortcuts } from '$lib/platform/capabilities';
 	type InputVariant = 'free' | 'quotation';
 
 	type Props = {
@@ -52,7 +53,7 @@
 		class:transcript-empty={variant === 'quotation' && !value}
 		{placeholder}
 		oninput={(event) => onInput(event.currentTarget.value)}
-		onkeydown={onKeydown}
+		onkeydown={desktopShortcuts ? onKeydown : undefined}
 	></textarea>
 {/snippet}
 

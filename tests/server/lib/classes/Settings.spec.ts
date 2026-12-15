@@ -176,6 +176,50 @@ describe('loading legacy editor layout settings', () => {
 		expect(writeTextFile).not.toHaveBeenCalled();
 	});
 
+	it.each(['missing', 'partial', 'mixed legacy and current'])(
+		'syncs %s shortcut settings once without an app version change',
+		async (scenario) => {
+			const settings = new Settings();
+			settings.appVersion = '3.7.80';
+			const expected = settings.shortcuts;
+			if (scenario !== 'missing') {
+				expected.EDITOR.SEARCH.keys = ['ctrl+g', 'f3'];
+				expected.PREDEFINED_SUBTITLES.ADD_BASMALA.keys = [];
+				expected.SUBTITLES_EDITOR.SET_END_TO_PREVIOUS.keys = ['j'];
+			}
+			const shortcuts =
+				scenario === 'missing'
+					? undefined
+					: {
+							EDITOR: { SEARCH: expected.EDITOR.SEARCH },
+							PREDEFINED_SUBTITLES: { ADD_BASMALA: expected.PREDEFINED_SUBTITLES.ADD_BASMALA },
+							SUBTITLES_EDITOR: {
+								SET_END_TO_PREVIOUS: expected.SUBTITLES_EDITOR.SET_END_TO_PREVIOUS,
+								...(scenario === 'mixed legacy and current' && {
+									ADD_BASMALA: { keys: ['b'] },
+									SET_START_TO_PREVIOUS: { keys: ['x'] }
+								})
+							}
+						};
+			vi.mocked(readTextFile).mockResolvedValue(
+				JSON.stringify({ ...settings.toJSON(), shortcuts })
+			);
+
+			await Settings.load();
+
+			expect(globalState.settings!.shortcuts).toEqual(expected);
+			expect(writeTextFile).toHaveBeenCalledTimes(1);
+			const saved = vi.mocked(writeTextFile).mock.calls[0][1];
+			expect(JSON.parse(saved).shortcuts).toEqual(expected);
+
+			globalState.settings = undefined;
+			vi.mocked(readTextFile).mockResolvedValue(saved);
+			await Settings.load();
+			expect(globalState.settings!.shortcuts).toEqual(expected);
+			expect(writeTextFile).toHaveBeenCalledTimes(1);
+		}
+	);
+
 	it('keeps legacy shortcuts hidden while awaiting the app version, then migrates them', async () => {
 		const settings = new Settings();
 		settings.appVersion = '3.7.80';
@@ -225,14 +269,10 @@ describe('loading legacy editor layout settings', () => {
 			settings.appVersion = '3.7.80';
 			settings.persistentUiState.language = 'ar';
 			settings.shortcuts.SUBTITLES_EDITOR.EDIT_LAST_SUBTITLE.keys = ['q'];
-			const categories: Partial<Settings['shortcutCategories']> = {
-				...settings.shortcutCategories
-			};
-			delete categories.TIMELINE;
 			vi.mocked(readTextFile).mockResolvedValue(
 				JSON.stringify({
 					...settings.toJSON(),
-					shortcutCategories: categories,
+					shortcutCategories: {},
 					shortcuts: { ...settings.shortcuts, TIMELINE: timeline }
 				})
 			);
@@ -240,9 +280,7 @@ describe('loading legacy editor layout settings', () => {
 			await Settings.load();
 
 			expect(globalState.settings!.shortcuts.TIMELINE).toEqual(settings.shortcuts.TIMELINE);
-			expect(globalState.settings!.shortcutCategories.TIMELINE).toEqual(
-				settings.shortcutCategories.TIMELINE
-			);
+			expect(globalState.settings!.toJSON()).not.toHaveProperty('shortcutCategories');
 			expect(globalState.settings!.persistentUiState.language).toBe('ar');
 			expect(globalState.settings!.shortcuts.SUBTITLES_EDITOR.EDIT_LAST_SUBTITLE.keys).toEqual([
 				'q'
@@ -257,8 +295,9 @@ describe('loading legacy editor layout settings', () => {
 	it('adds missing marked-segment shortcuts without changing custom timeline bindings', async () => {
 		const settings = new Settings();
 		settings.appVersion = '3.7.80';
-		settings.shortcuts.TIMELINE.ZOOM.keys = ['shift'];
+		settings.shortcuts.TIMELINE.ZOOM.keys = ['shift+wheel'];
 		const timeline: Partial<Settings['shortcuts']['TIMELINE']> = { ...settings.shortcuts.TIMELINE };
+		timeline.ZOOM = { keys: ['shift'] };
 		delete timeline.NEXT_MARKED_SEGMENT;
 		delete timeline.PREVIOUS_MARKED_SEGMENT;
 		vi.mocked(readTextFile).mockResolvedValue(

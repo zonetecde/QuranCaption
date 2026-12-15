@@ -1,3 +1,4 @@
+import { shortcutMessages } from '../shortcutMessages';
 import { transitionMessages } from '../transitionMessages';
 import type { Translation } from '../i18n-types';
 
@@ -763,8 +764,7 @@ const tr = {
 		cannotShiftBackward: 'Geriye kaydırılamıyor: kesmeden önceki altyazı çok kısa olur.',
 		nativeTimingsConfirm:
 			'Bu ses resmi yerel zamanlamaları içerir. Bunu zaman çizelgesine ekleyip altyazılar şimdi yüklensin mi?',
-		makeQuranSubtitleConfirm:
-			'Bu altyazıyı Kuran yapmak için lütfen seçicide kelimeleri seçin ve uygulamak için Enter tuşuna basın.',
+		makeQuranSubtitleConfirm: 'Ayetin kelimelerini seçip onaylayın.',
 		atLeastOneWbwRequired:
 			'Uzun altyazıları bölmeden önce, zaman çizelgesindeki en az bir altyazının kelime kelime zaman damgaları olması gerekir.',
 		noWbwTimestampsError:
@@ -1210,7 +1210,7 @@ const tr = {
 		editingSubtitle: 'Altyazıyı Düzenleme',
 		editingActive: 'Aktif',
 		editingHelpText:
-			'Seçicideki kelimeleri seçin ve aralığı ayarlamak için Enter tuşuna basın veya aşağıdaki ön ayarlardan birini uygulayın.',
+			'Aralığı ayarlamak için kelimeleri seçin veya aşağıdaki ön ayarlardan birini uygulayın.',
 		wordByWordEdit: 'Kelime kelime düzenleme',
 		wbwManualDescription:
 			'Zaman çizelgesinde bir seferde bir Kuran kelimesini manuel olarak damgalayın ve ayarlayın.',
@@ -2135,7 +2135,7 @@ const tr = {
 			'Konuşmanın her bölümü için zamanlanmış bir altyazı oluşturun. Her bölüm bir öncekinden sonra başlar ve oynatma imlecinin bulunduğu konumda biter.',
 		transcriptionHelpPlayhead:
 			'Oynatma imlecini metne dönüştürmek istediğiniz bölümün sonuna götürün.',
-		transcriptionHelpText: 'Söylenenleri aynen yazıp bölümü kaydetmek için Enter tuşuna basın.',
+		transcriptionHelpText: 'Söylenenleri yazıp bölümü kaydedin.',
 		transcriptionShortcuts: 'Kısayollar',
 		saveTranscriptShortcut: 'Konuşma bölümünü kaydet',
 		newLineShortcut: 'Yeni satır ekle',
@@ -3085,7 +3085,7 @@ const tr = {
 		aiModel: 'Yapay Zeka Modeli',
 		ctrl: 'Ctrl',
 		ctrlShift: 'Ctrl + Shift',
-		scroll: 'Kaydırma',
+		scroll: 'Tekerlek',
 		space: 'Boşluk',
 		esc: 'Esc',
 		enter: 'Enter',
@@ -3157,6 +3157,7 @@ const tr = {
 			'Geçerli oturumda Quran Foundation istemci kimliği eksik. Lütfen yeniden bağlanın.',
 		collectionNameEmpty: 'Koleksiyon adı boş olamaz.',
 		apiResponseEmpty: 'Quran Foundation API yanıtı boştu.',
+		shortcutUI: shortcutMessages.tr,
 		shortcutCat: {
 			VIDEO_PREVIEW: 'Video Önizlemesi',
 			SUBTITLES_EDITOR: 'Altyazı Düzenleyici',

@@ -145,9 +145,6 @@
 	});
 
 	onMount(async () => {
-		// Init le gestionnaire de shortcuts
-		ShortcutService.init();
-
 		void loadHomepageMessage();
 		await quranAuthService.init();
 
@@ -166,6 +163,7 @@
 	});
 
 	onDestroy(() => {
+		ShortcutService.cleanup();
 		unlistenCloseRequest?.();
 	});
 </script>

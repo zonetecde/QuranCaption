@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { shortcutTitle } from '$lib/i18n/shortcutKey';
+	import { desktopShortcuts } from '$lib/platform/capabilities';
+	import { matchesKey } from '$lib/services/shortcutKeys';
 	import { timelineMsToSeconds, timelineSecondsToMs } from '$lib/core/time';
 	import { isTimedSubtitle } from '$lib/classes/SpeechClip.svelte';
 
@@ -22,7 +25,7 @@
 		selectTimelineTransition,
 		timelineAssetSelection
 	} from './timelineAssetClipboard.svelte';
-	import { touchTimeline as labels } from '$lib/i18n/touchTimeline';
+	import { touchTimeline as labels, transitionLabels } from '$lib/i18n/touchTimeline';
 	import { onMount, setContext, tick } from 'svelte';
 	import TrackComponent from './track/Track.svelte';
 	import ClipComponent from './track/Clip.svelte';
@@ -54,7 +57,6 @@
 		transitionCuts,
 		type TransitionPlan
 	} from '$lib/editor/timelineTransitions';
-	import { transitionLabels } from '$lib/i18n/touchTimeline';
 	import TimelineTransitionLane from './TimelineTransitionLane.svelte';
 	import {
 		type TransitionDrag,
@@ -590,21 +592,6 @@
 	}
 
 	/**
-	 * Vérifie si une option de raccourci timeline correspond à l'événement de molette.
-	 * @param {string} shortcut Option de raccourci enregistrée.
-	 * @param {WheelEvent} event Événement de molette courant.
-	 * @returns {boolean} `true` si l'option correspond aux touches maintenues.
-	 */
-	function matchesTimelineWheelShortcut(shortcut: string, event: WheelEvent): boolean {
-		if (shortcut === 'scroll') return !event.ctrlKey && !event.shiftKey && !event.altKey;
-		if (shortcut === 'control') return event.ctrlKey && !event.shiftKey && !event.altKey;
-		if (shortcut === 'shift') return !event.ctrlKey && event.shiftKey && !event.altKey;
-		if (shortcut === 'control+shift') return event.ctrlKey && event.shiftKey && !event.altKey;
-		if (shortcut === 'alt') return !event.ctrlKey && !event.shiftKey && event.altKey;
-		return false;
-	}
-
-	/**
 	 * Vérifie si une action timeline est déclenchée par l'événement de molette.
 	 * @param {keyof Settings['shortcuts']['TIMELINE']} action Action timeline à tester.
 	 * @param {WheelEvent} event Événement de molette courant.
@@ -615,12 +602,18 @@
 		event: WheelEvent
 	): boolean {
 		const shortcuts = globalState.settings?.shortcuts.TIMELINE[action].keys ?? [];
-		return shortcuts.some((shortcut) => matchesTimelineWheelShortcut(shortcut, event));
+		return matchesKey(shortcuts, event);
 	}
 
 	function handleMouseWheelWheeling(event: WheelEvent) {
+		if (event.defaultPrevented || (!event.deltaX && !event.deltaY)) return;
+		const delta = event.deltaY || event.deltaX;
 		if (
-			(event.deltaX !== 0 && Math.abs(event.deltaX) > Math.abs(event.deltaY)) ||
+			(!event.ctrlKey &&
+				!event.altKey &&
+				!event.metaKey &&
+				!event.shiftKey &&
+				Math.abs(event.deltaX) > Math.abs(event.deltaY)) ||
 			isTimelineWheelAction('HORIZONTAL_SCROLL', event)
 		) {
 			if (!timelineTracksDiv) return;
@@ -632,7 +625,7 @@
 
 		if (isTimelineWheelAction('ZOOM', event)) {
 			event.preventDefault();
-			adjustTimelineZoom(event.deltaY > 0 ? -1 : 1, event.clientX);
+			adjustTimelineZoom(delta > 0 ? -1 : 1, event.clientX);
 
 			return;
 		}
@@ -642,7 +635,7 @@
 			!globalState.getVideoPreviewState.isPlaying
 		) {
 			event.preventDefault();
-			const direction = event.deltaY > 0 ? 1 : -1;
+			const direction = delta > 0 ? 1 : -1;
 			moveCursorByFrame(direction);
 
 			return;
@@ -652,8 +645,14 @@
 
 		event.preventDefault();
 		const pane = event.target instanceof Element ? event.target.closest('[data-pane]') : null;
-		if (pane) pane.scrollTop += event.deltaY;
+		if (pane) pane.scrollTop += delta;
 	}
+
+	const wheelHints = $derived(
+		(['ZOOM', 'HORIZONTAL_SCROLL', 'VERTICAL_SCROLL', 'FRAME_BY_FRAME_SCROLL'] as const).filter(
+			(action) => desktopShortcuts && globalState.settings?.shortcuts.TIMELINE[action].keys.length
+		)
+	);
 
 	async function dismissTimelineWheelHints(): Promise<void> {
 		if (!globalState.settings) return;
@@ -704,7 +703,7 @@
 		class:compact
 		class:touch={display.touchControls}
 		style:--timeline-header={headerWidth + 'px'}
-		onwheel={handleMouseWheelWheeling}
+		onwheel={desktopShortcuts ? handleMouseWheelWheeling : undefined}
 	>
 		{#if display.touchControls}
 			<TimelineToolbar tracks={timelineTracksDiv} {tools} />
@@ -1039,15 +1038,17 @@
 		{#if globalState.shared.quickTimelineEditor.active}
 			<QuickTimelineEditorOverlay {editionName} />
 		{/if}
-		<div
-			class="subtitle-resize-hint hidden absolute bottom-5 left-[calc(var(--timeline-header)+8px)] right-2 z-50 w-fit max-w-[calc(100%-var(--timeline-header)-16px)] rounded-md bg-white px-3 py-2 text-xs text-black shadow-md pointer-events-none"
-		>
-			{Reflect.get($LL.editor, 'subtitleResizeShiftHint')()}
-		</div>
+		{#if desktopShortcuts}
+			<div
+				class="subtitle-resize-hint hidden absolute bottom-5 left-[calc(var(--timeline-header)+8px)] right-2 z-50 w-fit max-w-[calc(100%-var(--timeline-header)-16px)] rounded-md bg-white px-3 py-2 text-xs text-black shadow-md pointer-events-none"
+			>
+				{Reflect.get($LL.editor, 'subtitleResizeShiftHint')()}
+			</div>
+		{/if}
 	</div>
 </section>
 
-{#if !compact && !display.touchControls && (globalState.settings?.persistentUiState.showTimelineWheelHints ?? true)}
+{#if wheelHints.length && !compact && !display.touchControls && globalState.settings?.persistentUiState.showTimelineWheelHints}
 	<div
 		class="fixed right-0 bottom-0 z-[1200] text-[10px] leading-[1.2] text-thirdly bg-secondary opacity-40 border border-color rounded-tl-md px-2 pb-2 pt-1 pointer-events-auto select-none backdrop-blur-[4px] hover:opacity-100 transition-opacity duration-150"
 		aria-hidden="true"
@@ -1056,14 +1057,18 @@
 			class="absolute right-1 top-0 text-[15px] bg-primary leading-none text-thirdly hover:text-primary pointer-events-auto"
 			type="button"
 			onclick={dismissTimelineWheelHints}
-			aria-label="Dismiss timeline wheel hints"
+			aria-label={$LL.common.close()}
 		>
 			×
 		</button>
-		<div>Ctrl + Scroll = Zoom</div>
-		<div>Ctrl + Shift + Scroll = Horizontal Scroll</div>
-		<div>Scroll = Vertical Scroll</div>
-		<div>Alt + Scroll = Frame-by-frame Cursor</div>
+		{#each wheelHints as action (action)}
+			<div>
+				{shortcutTitle(
+					$LL.settings.shortcutAction[action](),
+					globalState.settings?.shortcuts.TIMELINE[action].keys
+				)}
+			</div>
+		{/each}
 	</div>
 {/if}
 

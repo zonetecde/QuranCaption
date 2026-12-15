@@ -1,8 +1,9 @@
+import Settings from '$lib/classes/Settings.svelte';
 import { page } from '@vitest/browser/context';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import { cleanup, render } from 'vitest-browser-svelte';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => {
 	class SubtitleClip {
@@ -27,6 +28,7 @@ const mocks = vi.hoisted(() => {
 		openQuickTimelineEditor,
 		goToSubtitleClip: vi.fn(),
 		globalState: {
+			settings: undefined as Settings | undefined,
 			shared: {
 				quickTimelineEditor,
 				wbwEdit: { active: false }
@@ -114,6 +116,10 @@ vi.mock(
 import QuickTimelineEditorOverlay from '$lib/components/projectEditor/timeline/QuickTimelineEditorOverlay.svelte';
 
 describe('quick timeline editor subtitle navigation', () => {
+	beforeEach(() => {
+		mocks.globalState.settings = new Settings();
+	});
+
 	afterEach(() => {
 		cleanup();
 		vi.clearAllMocks();
@@ -142,6 +148,15 @@ describe('quick timeline editor subtitle navigation', () => {
 		const component = render(QuickTimelineEditorOverlay);
 		await page.viewport(844, 390);
 		await component.getByRole('button', { name: 'Next subtitle' }).click();
+		expect(mocks.openQuickTimelineEditor).toHaveBeenCalledWith(3, 'translation');
+	});
+
+	test('uses the updated key for navigation and ignores the former binding', () => {
+		render(QuickTimelineEditorOverlay);
+		mocks.globalState.settings!.shortcuts.QUICK.NEXT.keys = ['shift+j'];
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+		expect(mocks.openQuickTimelineEditor).not.toHaveBeenCalled();
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'J', shiftKey: true }));
 		expect(mocks.openQuickTimelineEditor).toHaveBeenCalledWith(3, 'translation');
 	});
 

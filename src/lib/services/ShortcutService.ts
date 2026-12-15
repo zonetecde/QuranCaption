@@ -1,149 +1,137 @@
-/**
- * Interface représentant un raccourci clavier
- */
+import { desktopShortcuts } from '$lib/platform/capabilities';
+import { captureKey } from './shortcutKeys';
+
 interface Shortcut {
-	keys: string[];
+	key: { keys: string[] };
 	onKeyDown: (event: KeyboardEvent) => void;
 	onKeyUp?: (event: KeyboardEvent) => void;
+	cancel?: () => void;
+	enabled?: (event: KeyboardEvent) => boolean;
+	priority?: number | ((event: KeyboardEvent) => number);
+	repeat?: boolean;
+	allowInInput?: boolean;
+	overlay?: boolean;
+	modal?: boolean;
 }
 
-/**
- * Service de gestion des raccourcis clavier
- * Fournit une interface propre pour enregistrer, gérer et exécuter des raccourcis clavier
- */
+/** Routage des commandes montées. Chaque inscription garde sa propre durée de vie. */
 class ShortcutService {
-	private static shortcuts = new Map<string, Shortcut>();
-	private static keydownListener: ((event: KeyboardEvent) => void) | null = null;
-	private static keyupListener: ((event: KeyboardEvent) => void) | null = null;
-	private static isInitialized = false;
+	private static bindings = new Set<Shortcut>();
+	private static held = new Map<string, Shortcut>();
+	private static listeners?: AbortController;
 
-	/**
-	 * Indique si l'événement vient d'un champ editable.
-	 */
-	private static isTypingTarget(target: EventTarget | null): boolean {
-		return (
-			target instanceof HTMLInputElement ||
-			target instanceof HTMLTextAreaElement ||
-			target instanceof HTMLSelectElement ||
-			(target instanceof HTMLElement && target.isContentEditable)
+	/** @returns {void} Installe un seul jeu d'écouteurs desktop après les contrôles locaux. */
+	static init(): void {
+		if (!desktopShortcuts || this.listeners || typeof window === 'undefined') return;
+		this.listeners = new AbortController();
+		const { signal } = this.listeners;
+		window.addEventListener('keydown', (event) => this.handleKeyDown(event), { signal });
+		window.addEventListener('keyup', (event) => this.handleKeyUp(event), { capture: true, signal });
+		window.addEventListener('blur', () => this.cancelHeld(), { signal });
+		document.addEventListener(
+			'visibilitychange',
+			() => {
+				if (document.hidden) this.cancelHeld();
+			},
+			{ signal }
 		);
 	}
 
-	/**
-	 * Initialise le service de raccourcis
-	 * Nettoie les anciens listeners et configure les nouveaux
-	 */
-	static init(): void {
-		if (this.isInitialized) {
-			this.cleanup();
-		}
-
-		this.keydownListener = this.handleKeyDown.bind(this);
-		this.keyupListener = this.handleKeyUp.bind(this);
-
-		document.addEventListener('keydown', this.keydownListener);
-		document.addEventListener('keyup', this.keyupListener);
-
-		this.isInitialized = true;
-	}
-
-	/**
-	 * Nettoie les listeners d'événements
-	 */
+	/** @returns {void} Annule les appuis et retire les écouteurs. */
 	static cleanup(): void {
-		if (this.keydownListener) {
-			document.removeEventListener('keydown', this.keydownListener);
-			this.keydownListener = null;
-		}
-		if (this.keyupListener) {
-			document.removeEventListener('keyup', this.keyupListener);
-			this.keyupListener = null;
-		}
-		this.isInitialized = false;
+		this.listeners?.abort();
+		this.listeners = undefined;
+		this.cancelHeld();
+		this.bindings.clear();
 	}
 
-	/**
-	 * Gère les événements keydown
-	 */
+	/** @param {Shortcut} [binding] Inscription retirée, ou toutes lors d'une interruption. @returns {void} */
+	private static cancelHeld(binding?: Shortcut): void {
+		for (const [code, active] of this.held) {
+			if (binding && binding !== active) continue;
+			this.held.delete(code);
+			if (![...this.held.values()].includes(active)) active.cancel?.();
+		}
+	}
+
+	/** @param {KeyboardEvent} event Appui natif. @returns {void} Exécute la commande active la plus spécifique. */
 	private static handleKeyDown(event: KeyboardEvent): void {
-		const key = event.key.toLowerCase();
-		const shortcut = this.shortcuts.get(key);
-
-		if (!shortcut || this.isTypingTarget(event.target)) return;
-
-		event.preventDefault();
-		shortcut.onKeyDown(event);
-	}
-
-	/**
-	 * Gère les événements keyup
-	 */
-	private static handleKeyUp(event: KeyboardEvent): void {
-		if (typeof event.key !== 'string') return;
-		const key = event.key.toLowerCase();
-		const shortcut = this.shortcuts.get(key);
-
-		if (!shortcut?.onKeyUp || this.isTypingTarget(event.target)) return;
-
-		event.preventDefault();
-		shortcut.onKeyUp(event);
-	}
-
-	/**
-	 * Normalise les clés pour une comparaison cohérente
-	 */
-	private static normalizeKeys(keys: string | string[]): string[] {
-		const keyArray = Array.isArray(keys) ? keys : [keys];
-		return keyArray.map((key) => key.toLowerCase());
-	}
-
-	/**
-	 * Enregistre un nouveau raccourci
-	 */
-	static registerShortcut(options: {
-		key: { keys: string[]; description: string };
-		onKeyDown: (event: KeyboardEvent) => void;
-		onKeyUp?: (event: KeyboardEvent) => void;
-		preventDefault?: boolean;
-	}): void {
-		const normalizedKeys = this.normalizeKeys(options.key.keys);
-
-		const shortcut: Shortcut = {
-			keys: normalizedKeys,
-			onKeyDown: options.onKeyDown,
-			onKeyUp: options.onKeyUp
-		};
-
-		// Enregistre le raccourci pour chaque clé
-		normalizedKeys.forEach((key) => {
-			this.shortcuts.set(key, shortcut);
-		});
-	}
-
-	/**
-	 * Supprime un raccourci
-	 */
-	static unregisterShortcut(key: { keys: string[]; description: string }): boolean {
-		if (!key) return false;
-
-		const normalizedKeys = this.normalizeKeys(key.keys);
-		let hasDeleted = false;
-
-		normalizedKeys.forEach((normalizedKey) => {
-			if (this.shortcuts.delete(normalizedKey)) {
-				hasDeleted = true;
+		if (event.defaultPrevented || !this.bindings.size) return;
+		const key = captureKey(event);
+		if (!key) return;
+		if (
+			event.target instanceof Element &&
+			event.target.closest('button,[role=button]') &&
+			(key === 'space' || key === 'enter') &&
+			!event.target.closest('[data-bin-asset]')
+		)
+			return;
+		const node = event.target instanceof Element ? event.target : null;
+		if (
+			node?.closest('[data-shortcut-capture], [role="menu"], [role="listbox"]') ||
+			document.querySelector('[role="menu"]:not([hidden]),[data-shortcut-capture]')
+		)
+			return;
+		const modal = !!document.querySelector('.modal-wrapper,[role="dialog"],dialog[open]');
+		const overlay = !!document.querySelector('[data-shortcut-overlay]');
+		const input = !!node?.closest(
+			'input,textarea,select,[contenteditable]:not([contenteditable=false]),[role="textbox"],[role="combobox"]'
+		);
+		let winner: Shortcut | undefined;
+		let best = -Infinity;
+		for (const binding of this.bindings) {
+			if (!binding.key.keys.some((value) => value.toLowerCase() === key)) continue;
+			if (
+				modal !== !!binding.modal ||
+				(overlay && !binding.overlay && !modal) ||
+				(input && !binding.allowInInput) ||
+				(binding.enabled && !binding.enabled(event))
+			)
+				continue;
+			const priority =
+				typeof binding.priority === 'function' ? binding.priority(event) : (binding.priority ?? 0);
+			if (priority > best) {
+				winner = binding;
+				best = priority;
 			}
-		});
-
-		return hasDeleted;
+		}
+		if (!winner) return;
+		event.preventDefault();
+		if (event.repeat && !winner.repeat) return;
+		if (winner.onKeyUp || winner.cancel) {
+			const code = event.code || event.key.toLowerCase();
+			if (this.held.has(code)) return;
+			const active = [...this.held.values()].includes(winner);
+			this.held.set(code, winner);
+			if (active) return;
+		}
+		winner.onKeyDown(event);
 	}
 
-	/**
-	 * Vérifie si un raccourci existe
-	 */
-	static hasShortcut(key: string): boolean {
-		const normalizedKey = key.toLowerCase();
-		return this.shortcuts.has(normalizedKey);
+	/** @param {KeyboardEvent} event Relâchement, même après changement de focus ou de modificateurs. @returns {void} */
+	private static handleKeyUp(event: KeyboardEvent): void {
+		const code = event.code || event.key?.toLowerCase();
+		const binding = this.held.get(code);
+		if (!binding) return;
+		this.held.delete(code);
+		if (![...this.held.values()].includes(binding)) binding.onKeyUp?.(event);
+	}
+
+	/** @param {Shortcut} binding Action et gardes locales. @returns {() => void} Désinscription ciblée. */
+	static registerShortcut(binding: Shortcut): () => void {
+		if (!desktopShortcuts) return () => {};
+		this.init();
+		this.bindings.add(binding);
+		return () => {
+			this.bindings.delete(binding);
+			this.cancelHeld(binding);
+		};
+	}
+
+	/** @param {Shortcut[]} bindings Commandes d'un composant. @returns {() => void} Nettoyage au démontage. */
+	static registerShortcuts(bindings: Shortcut[]): () => void {
+		const remove = bindings.map((binding) => this.registerShortcut(binding));
+		return () => remove.forEach((dispose) => dispose());
 	}
 }
 

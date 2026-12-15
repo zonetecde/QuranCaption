@@ -1,4 +1,7 @@
 <script lang="ts">
+	import { shortcutTitle } from '$lib/i18n/shortcutKey';
+	import { matchesKey } from '$lib/services/shortcutKeys';
+	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { onMount } from 'svelte';
@@ -79,11 +82,11 @@
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape') {
-			close();
-		} else if (event.key === 'Enter' && event.ctrlKey) {
-			void submit(mode);
-		}
+		if (matchesKey(globalState.settings!.shortcuts.EDITING.SAVE_STYLE_PRESET.keys, event)) {
+			event.preventDefault();
+			event.stopPropagation();
+			if (!event.repeat) void submit(mode);
+		} else if (event.key === 'Escape') close();
 	}
 </script>
 
@@ -96,7 +99,7 @@
 	role="dialog"
 	aria-modal="true"
 	tabindex="-1"
-	onkeydown={handleKeydown}
+	onkeydown={desktopShortcuts ? handleKeydown : undefined}
 >
 	<div class="flex items-center justify-between gap-4 border-b border-color bg-primary px-5 py-4">
 		<div class="flex min-w-0 items-center gap-3">
@@ -191,6 +194,10 @@
 			<button
 				class="btn-accent px-4 py-2 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
 				type="button"
+				title={shortcutTitle(
+					primaryLabel() === 'save' ? $LL.style.savePresetAction() : $LL.style.exportJsonAction(),
+					globalState.settings?.shortcuts.EDITING.SAVE_STYLE_PRESET.keys
+				)}
 				onclick={() => submit(mode)}
 				disabled={!canSubmit()}
 			>

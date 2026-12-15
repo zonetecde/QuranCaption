@@ -19,7 +19,6 @@ import {
 import { SerializableBase } from './misc/SerializableBase';
 import {
 	getTranslationTrimUnits,
-	getTranslationTrimUnitCount,
 	sliceTranslationTrimUnits,
 	PredefinedSubtitleTranslation,
 	SpeechTranslation,
@@ -309,10 +308,11 @@ export class ProjectTranslation extends SerializableBase {
 			total++;
 			if (translation.isStatusComplete() || translation.status === 'ai translated') completed++;
 		}
-		project.detail.translations[edition.name] = {
-			label: edition.title || edition.author,
-			percentage: Math.floor(total > 0 ? (completed / total) * 100 : 0)
-		};
+		const label = edition.title || edition.author;
+		const percentage = Math.floor(total > 0 ? (completed / total) * 100 : 0);
+		const current = project.detail.translations[edition.name];
+		if (current?.label === label && current?.percentage === percentage) return;
+		project.detail.translations[edition.name] = { label, percentage };
 	}
 
 	getPredefinedSubtitleTranslation(edition: Edition, type: string): PredefinedSubtitleTranslation {

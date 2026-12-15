@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { shortcutLabel } from '$lib/i18n/shortcutKey';
+	import type Settings from '$lib/classes/Settings.svelte';
 	import { addSubtitlePreset, applySubtitlePreset } from '$lib/services/SubtitleActions';
 	import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes';
 	import {
@@ -24,7 +26,11 @@
 	);
 
 	const actions = $derived($LL.settings.shortcutAction);
-	const presets: Array<{ label: SpecialPreset; icon: string; action: keyof typeof actions }> = [
+	const presets: Array<{
+		label: SpecialPreset;
+		icon: string;
+		action: keyof Settings['shortcuts']['PREDEFINED_SUBTITLES'];
+	}> = [
 		{ label: "Isti'adha", icon: 'self_improvement', action: 'ADD_ISTIADHAH' },
 		{ label: 'Basmala', icon: 'spa', action: 'ADD_BASMALA' },
 		{ label: 'Amin', icon: 'front_hand', action: 'ADD_AMIN' },
@@ -141,6 +147,9 @@
 			<button
 				class="preset-button"
 				class:selected={selectedPreset === preset.label}
+				title={shortcutLabel(
+					globalState.settings?.shortcuts.PREDEFINED_SUBTITLES[preset.action].keys
+				) || undefined}
 				type="button"
 				onclick={() => (selectedPreset = preset.label)}
 			>

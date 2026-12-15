@@ -5,7 +5,6 @@ import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryMana
 import VideoEditor from '$lib/components/projectEditor/tabs/videoEditor/VideoEditor.svelte';
 import ColorControl from '$lib/components/projectEditor/tabs/styleEditor/controls/ColorControl.svelte';
 import { PredefinedSubtitleClip } from '$lib/classes/Clip.svelte';
-import { CustomTextTrack } from '$lib/classes/Track.svelte';
 import '../../../../../../src/app.css';
 import { page } from '@vitest/browser/context';
 import { display } from '$lib/runes/display.svelte';
@@ -23,7 +22,7 @@ import {
 	Timeline,
 	TrackType
 } from '$lib/classes';
-import { AssetTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
+import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
 import Settings from '$lib/classes/Settings.svelte';
 import { Category, Style, StylesData } from '$lib/classes/VideoStyle.svelte';
 import { globalState } from '$lib/runes/main.svelte';
@@ -61,9 +60,6 @@ vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
 	convertFileSrc: (path: string) => path
 }));
 
-vi.mock('$lib/services/ShortcutService', () => ({
-	default: { registerShortcut: vi.fn(), unregisterShortcut: vi.fn() }
-}));
 vi.mock('$lib/components/projectEditor/videoPreview/VideoOverlay.svelte', async () => ({
 	default: (await import('../../../../stubs/EmptyComponent.svelte')).default
 }));

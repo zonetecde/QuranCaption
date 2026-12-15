@@ -454,8 +454,7 @@ const editor = {
 		'Cannot shift backward: the subtitle before the cutoff would become too short.',
 	nativeTimingsConfirm:
 		'This audio includes official native timings. Add it to the timeline and load the subtitles now?',
-	makeQuranSubtitleConfirm:
-		'To make this subtitle Qur\u2019an, please select the words in the selector and press Enter to apply it.',
+	makeQuranSubtitleConfirm: 'Select the words of the verse and confirm.',
 	atLeastOneWbwRequired:
 		'At least one subtitle in the timeline must have word-by-word timestamps before splitting long subtitles.',
 	noWbwTimestampsError:
@@ -888,8 +887,7 @@ const editor = {
 	redownloadButton: 'Re-download',
 	editingSubtitle: 'Editing Subtitle',
 	editingActive: 'Active',
-	editingHelpText:
-		'Select the words in the selector then press Enter to adjust the range, or apply one of the presets below.',
+	editingHelpText: 'Select words to adjust the range or apply a preset below.',
 	wordByWordEdit: 'Word-by-word edit',
 	wbwManualDescription: 'Manually stamp and adjust one Quran word at a time on the timeline.',
 	exit: 'Exit',
@@ -1784,7 +1782,7 @@ const editor = {
 	transcriptionHelpDescription:
 		'Create one timed segment for each spoken passage. The segment starts after the previous one and ends at the current playhead position.',
 	transcriptionHelpPlayhead: 'Move the playhead to the end of the passage you want to transcribe.',
-	transcriptionHelpText: 'Write exactly what was said, then press Enter to save the segment.',
+	transcriptionHelpText: 'Transcribe the spoken words, then save the segment.',
 	transcriptionShortcuts: 'Shortcuts',
 	saveTranscriptShortcut: 'Save the transcript segment',
 	newLineShortcut: 'Insert a new line',

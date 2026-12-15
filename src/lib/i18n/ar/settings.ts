@@ -1,3 +1,4 @@
+import { shortcutMessages } from '../shortcutMessages';
 const settings = {
 	resources: {
 		title: 'الموارد القرآنية',
@@ -209,13 +210,13 @@ const settings = {
 	providerApiKey: 'مفتاح واجهة برمجة التطبيقات للموفر',
 	aiApiEndpoint: 'نقطة نهاية واجهة برمجة تطبيقات الذكاء الاصطناعي',
 	aiModel: 'نموذج الذكاء الاصطناعي',
-	ctrl: 'السيطرة',
+	ctrl: 'Ctrl',
 	ctrlShift: 'السيطرة + التحول',
-	scroll: 'قم بالتمرير',
-	space: 'الفضاء',
-	esc: 'خروج',
-	enter: 'أدخل',
-	backspace: 'مسافة للخلف',
+	scroll: 'عجلة الفأرة',
+	space: 'مسافة',
+	esc: 'Esc',
+	enter: 'إدخال',
+	backspace: 'حذف للخلف',
 	ctrlScroll: 'السيطرة + التمرير',
 	shiftScroll: 'التحول + التمرير',
 	ctrlShiftScroll: 'Ctrl + Shift + التمرير',
@@ -281,6 +282,7 @@ const settings = {
 	clientIdMissing: 'معرف عميل مؤسسة القرآن مفقود من الجلسة الحالية. يرجى إعادة الاتصال.',
 	collectionNameEmpty: 'لا يمكن أن يكون اسم المجموعة فارغًا.',
 	apiResponseEmpty: 'استجابة API لمؤسسة القرآن كانت فارغة.',
+	shortcutUI: shortcutMessages.ar,
 	shortcutCat: {
 		VIDEO_PREVIEW: 'معاينة الفيديو',
 		SUBTITLES_EDITOR: 'محرر الترجمة',

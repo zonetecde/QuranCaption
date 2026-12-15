@@ -1,3 +1,4 @@
+import { shortcutMessages } from '../shortcutMessages';
 import { transitionMessages } from '../transitionMessages';
 import type { Translation } from '../i18n-types';
 
@@ -1093,8 +1094,7 @@ const es = {
 			'No se puede desplazar hacia atrás\u00a0: el subtítulo antes del corte se volvería demasiado corto.',
 		nativeTimingsConfirm:
 			'Este audio incluye temporizaciones nativas oficiales. \u00bfAgregarlo a la línea de tiempo y cargar los subtítulos ahora?',
-		makeQuranSubtitleConfirm:
-			'Para hacer coránico este subtítulo, seleccione las palabras en el selector y presione Enter para aplicarlo.',
+		makeQuranSubtitleConfirm: 'Selecciona las palabras del versículo y confirma.',
 		atLeastOneWbwRequired:
 			'Al menos un subtítulo en la línea de tiempo debe tener marcas de tiempo palabra por palabra antes de dividir subtítulos largos.',
 		noWbwTimestampsError:
@@ -1532,8 +1532,7 @@ const es = {
 		redownloadButton: 'Redescargar',
 		editingSubtitle: 'Edición de subtítulo',
 		editingActive: 'Activo',
-		editingHelpText:
-			'Seleccione las palabras en el selector y presione Enter para ajustar el rango, o aplique uno de los presets a continuación.',
+		editingHelpText: 'Selecciona las palabras para ajustar el intervalo o aplica un preajuste.',
 		wordByWordEdit: 'Edición palabra por palabra',
 		wbwManualDescription:
 			'Temporice y ajuste manualmente una palabra coránica a la vez en la línea de tiempo.',
@@ -2466,8 +2465,7 @@ const es = {
 		transcriptionHelpDescription:
 			'Crea un segmento con tiempos para cada pasaje hablado. Comienza después del anterior y termina en la posición actual del cabezal.',
 		transcriptionHelpPlayhead: 'Coloca el cabezal al final del pasaje que quieras transcribir.',
-		transcriptionHelpText:
-			'Escribe exactamente lo que se dijo y pulsa Intro para guardar el segmento.',
+		transcriptionHelpText: 'Transcribe lo que se dijo y guarda el segmento.',
 		transcriptionShortcuts: 'Atajos',
 		saveTranscriptShortcut: 'Guardar segmento de transcripción',
 		newLineShortcut: 'Insertar una nueva línea',
@@ -3445,11 +3443,11 @@ const es = {
 		aiModel: 'Modelo IA',
 		ctrl: 'Ctrl',
 		ctrlShift: 'Ctrl + Shift',
-		scroll: 'Scroll',
-		space: 'Space',
+		scroll: 'Rueda',
+		space: 'Espacio',
 		esc: 'Esc',
-		enter: 'Enter',
-		backspace: 'Backspace',
+		enter: 'Intro',
+		backspace: 'Retroceso',
 		ctrlScroll: 'Ctrl + Scroll',
 		shiftScroll: 'Shift + Scroll',
 		ctrlShiftScroll: 'Ctrl + Shift + Scroll',
@@ -3517,6 +3515,7 @@ const es = {
 			'Falta el ID de cliente de Quran Foundation en la sesión actual. Por favor, vuelva a conectarse.',
 		collectionNameEmpty: 'El nombre de la colección no puede estar vacío.',
 		apiResponseEmpty: 'La respuesta de la API de Quran Foundation estaba vacía.',
+		shortcutUI: shortcutMessages.es,
 		shortcutCat: {
 			VIDEO_PREVIEW: 'Vista previa de video',
 			SUBTITLES_EDITOR: 'Editor de subtítulos',

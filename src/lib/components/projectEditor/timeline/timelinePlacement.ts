@@ -1,4 +1,6 @@
-import { AssetType, TrackType, type Track, type Asset } from '$lib/classes';
+import ShortcutService from '$lib/services/ShortcutService';
+import { desktopShortcuts } from '$lib/platform/capabilities';
+import { AssetType, TrackType, type Asset } from '$lib/classes';
 import { timelineStreams } from '$lib/classes/tracks/AssetTrack.svelte';
 import { pixelsToTime } from '$lib/editor/timelineGeometry';
 import {
@@ -127,7 +129,9 @@ export function timelinePlacement(
 			: undefined;
 		if (!asset && !clip) return;
 		const handle = down.target.closest<HTMLElement>('[data-trim]')?.dataset.trim as
-			'start' | 'end' | undefined;
+			| 'start'
+			| 'end'
+			| undefined;
 		const additive = down.ctrlKey || down.metaKey || read().multiple;
 		if (clip && lane) {
 			node?.closest<HTMLElement>('.tracks-content')?.focus({ preventScroll: true });
@@ -348,29 +352,36 @@ export function timelinePlacement(
 			},
 			listeners
 		);
-		window.addEventListener(
-			'keydown',
-			(event) => {
-				if (event.key === 'Escape') {
-					clear();
-					event.stopImmediatePropagation();
-				}
-			},
-			listeners
-		);
 		window.addEventListener('blur', clear, listeners);
 		window.addEventListener('pointercancel', clear, listeners);
 		document.addEventListener('contextmenu', clear, listeners);
 	}
 	document.addEventListener('pointerdown', start, options);
 	document.addEventListener('dblclick', insert, options);
-	document.addEventListener(
-		'keydown',
-		(e) => {
-			if (e.key === 'Enter' && !e.repeat) insert(e);
-		},
-		options
-	);
+	if (desktopShortcuts && globalState.settings) {
+		const unregister = ShortcutService.registerShortcuts([
+			{
+				/** @returns {{keys: string[]}} Affectation courante après remplacement des réglages. */
+				get key() {
+					return globalState.settings!.shortcuts.MONTAGE.INSERT_ASSET;
+				},
+				priority: 40,
+				enabled: (event) =>
+					event.target instanceof Element && !!event.target.closest('[data-bin-asset]'),
+				onKeyDown: insert
+			},
+			{
+				/** @returns {{keys: string[]}} Affectation courante après remplacement des réglages. */
+				get key() {
+					return globalState.settings!.shortcuts.MONTAGE.CANCEL_DRAG;
+				},
+				priority: 50,
+				enabled: () => !!cancel,
+				onKeyDown: () => cancel?.()
+			}
+		]);
+		controller.signal.addEventListener('abort', unregister);
+	}
 	return {
 		/** @returns {void} Annule le geste et détache les écouteurs de la session. */
 		destroy() {

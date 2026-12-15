@@ -11,7 +11,7 @@
 		setSubtitleBoundary,
 		splitSubtitle
 	} from '$lib/services/SubtitleActions';
-	import { get } from 'svelte/store';
+	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import { fade } from 'svelte/transition';
 	import AutoSegmentationModal from './modal/AutoSegmentationModal.svelte';
 	import SubtitlePresetPicker from '../../selection/SubtitlePresetPicker.svelte';
@@ -83,19 +83,7 @@
 	 * @returns {string} Texte affiché dans l'infobulle.
 	 */
 	function getControlHelp(label: string, description: string, keys: string[] = []): string {
-		const specialKeys: Record<string, string> = {
-			' ': get(LL).settings.space(),
-			arrowleft: '←',
-			arrowright: '→',
-			arrowup: '↑',
-			arrowdown: '↓',
-			enter: get(LL).settings.enter(),
-			backspace: get(LL).settings.backspace()
-		};
-		const shortcut = keys
-			.map((key) => specialKeys[key.toLowerCase()] ?? key.toUpperCase())
-			.join(' / ');
-		const title = shortcut ? `${label} · ${shortcut}` : label;
+		const title = shortcutTitle(label, keys);
 		return description ? `${title}\n${description}` : title;
 	}
 
@@ -254,7 +242,11 @@
 									type="button"
 									disabled={isWbwEditActive}
 									aria-label={$LL.common.back()}
-									data-help={getControlHelp($LL.common.back(), $LL.editor.verseLabel())}
+									data-help={getControlHelp(
+										$LL.common.back(),
+										$LL.editor.verseLabel(),
+										globalState.settings?.shortcuts.SUBTITLES_EDITOR.PREVIOUS_VERSE.keys
+									)}
 									onclick={() => void wordsSelector?.goPreviousVerse()}
 								>
 									−
@@ -278,7 +270,11 @@
 									type="button"
 									disabled={isWbwEditActive}
 									aria-label={$LL.common.next()}
-									data-help={getControlHelp($LL.common.next(), $LL.editor.verseLabel())}
+									data-help={getControlHelp(
+										$LL.common.next(),
+										$LL.editor.verseLabel(),
+										globalState.settings?.shortcuts.SUBTITLES_EDITOR.NEXT_VERSE.keys
+									)}
 									onclick={() => wordsSelector?.goNextVerse()}
 								>
 									+

@@ -443,8 +443,7 @@ const editor = {
 	cannotShiftBackward: 'لا يمكن التحول إلى الخلف: سيصبح العنوان الفرعي قبل الاقتطاع قصيرًا جدًا.',
 	nativeTimingsConfirm:
 		'يتضمن هذا الصوت التوقيتات الأصلية الرسمية. إضافته إلى الجدول الزمني وتحميل الترجمات الآن؟',
-	makeQuranSubtitleConfirm:
-		'لجعل هذه الترجمة القرآنية، يرجى تحديد الكلمات في المحدد ثم اضغط على Enter لتطبيقها.',
+	makeQuranSubtitleConfirm: 'حدّد كلمات الآية ثم أكّد الاختيار.',
 	atLeastOneWbwRequired:
 		'يجب أن يحتوي عنوان فرعي واحد على الأقل في المخطط الزمني على طوابع زمنية كلمة بكلمة قبل تقسيم الترجمات الطويلة.',
 	noWbwTimestampsError:
@@ -878,8 +877,7 @@ const editor = {
 	redownloadButton: 'إعادة التحميل',
 	editingSubtitle: 'تحرير العنوان الفرعي',
 	editingActive: 'نشط',
-	editingHelpText:
-		'حدد الكلمات في المحدد ثم اضغط على Enter لضبط النطاق، أو قم بتطبيق أحد الإعدادات المسبقة أدناه.',
+	editingHelpText: 'حدد الكلمات لضبط النطاق أو طبّق إعدادًا مسبقًا أدناه.',
 	wordByWordEdit: 'تحرير كلمة بكلمة',
 	wbwManualDescription: 'ختم وضبط كلمة قرآنية واحدة يدويًا في كل مرة على المخطط الزمني.',
 	exit: 'خروج',
@@ -1750,7 +1748,7 @@ const editor = {
 	transcriptionHelpDescription:
 		'أنشئ مقطعًا موقّتًا لكل عبارة منطوقة. يبدأ المقطع بعد السابق وينتهي عند موضع مؤشر التشغيل الحالي.',
 	transcriptionHelpPlayhead: 'انقل مؤشر التشغيل إلى نهاية المقطع الذي تريد تفريغه.',
-	transcriptionHelpText: 'اكتب ما قيل بالضبط ثم اضغط Enter لحفظ المقطع.',
+	transcriptionHelpText: 'اكتب ما قيل ثم احفظ المقطع.',
 	transcriptionShortcuts: 'الاختصارات',
 	saveTranscriptShortcut: 'حفظ مقطع التفريغ',
 	newLineShortcut: 'إدراج سطر جديد',

@@ -1,16 +1,7 @@
 export default {
 	styleDescription: {
 		'video-dimension': 'Quality and orientation of the video',
-		'media-fill': 'Crop background videos and images to fill the entire frame',
-		'media-scale': 'Zoom the background media',
-		'media-rotation': 'Rotate the background media in degrees',
-		'media-position-x': 'Move the background media horizontally relative to the center',
-		'media-position-y': 'Move the background media vertically relative to the center',
 		'fade-duration': 'Duration of fade in/out effect in milliseconds',
-		'video-and-audio-fade': 'Configure export fade in/out for video and audio.',
-		'video-clip-transition': 'Transition between timeline video clips.',
-		'video-clip-transition-duration':
-			'Default duration of video clip transitions in milliseconds. In Crossfade mode, adjust each crossfade individually by moving the clips in the timeline. It may not display accurately in the video preview, but the exported video will be correct.',
 		'anti-collision': 'Prevent subtitle overlap',
 		spacing: 'Minimum spacing between subtitles (in pixels)',
 		overlay: 'Add a color overlay on top of the video',

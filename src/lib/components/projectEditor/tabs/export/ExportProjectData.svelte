@@ -145,9 +145,7 @@
 					? Exporter.exportProjectPackage(globalState.currentProject!)
 					: Exporter.exportProjectData(globalState.currentProject!)}
 		>
-			{includeProjectAssets
-				? $LL.export.exportProjectPackage()
-				: $LL.export.exportProjectDataButton()}
+			{includeProjectAssets ? $LL.export.exportProjectPackage() : $LL.export.exportProjectData()}
 		</button>
 		<p class="text-thirdly text-xs mt-2 text-center">
 			{includeProjectAssets

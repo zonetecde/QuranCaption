@@ -42,7 +42,7 @@ export default {
 	noAudioFoundSilentHifz: 'Aucun audio trouvé. Une piste Hifz silencieuse sera générée.',
 	addSubtitlesBeforeHifz: 'Ajoutez des sous-titres avant de générer une piste Hifz.',
 	generateHifz: 'Générer le Hifz',
-	hifzTrackGenerated: 'Piste Hifz générée avec {count} sous-titres.',
+	hifzTrackGenerated: 'Piste Hifz générée avec {count} {{count:sous-titre|sous-titres}}.',
 	hifzConfirmationMessage:
 		'Cela créera une nouvelle piste avec des sous-titres répétés. Les sous-titres existants ne seront pas modifiés.',
 	keepVisualMergesHint:

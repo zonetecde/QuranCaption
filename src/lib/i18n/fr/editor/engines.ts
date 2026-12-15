@@ -25,7 +25,7 @@ export default {
 	privateLocalQuranicAlignerDetail:
 		'S’exécute sur votre machine avec la pile privée locale Quranic Universal Aligner. Nécessite une installation Python et un token Hugging Face.',
 	quranwordtimingLabel: 'Alignement mot à mot Quran Karim',
-	quranwordtimingDesc: 'Aligneur d’Ayahs - Aucune connexion internet requise',
+	quranwordtimingDesc: 'Alignement des versets hors connexion',
 	quranwordtimingDetail: 'Reconnaissance vocale coranique hors ligne et alignement mot par mot.',
 	quranwordtimingDownloadSizeHint:
 		'Téléchargement unique : ~150 Mo (~75 Mo de paquets + ~74 Mo de modèles). Fonctionne ensuite entièrement hors ligne.',

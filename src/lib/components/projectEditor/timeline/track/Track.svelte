@@ -420,10 +420,7 @@
 			onclick={() => pasteTimelineAsset(pasteTime, track)}
 		>
 			<div class="btn-icon">
-				<span class="material-icons-outlined text-sm mr-1">content_paste</span>{Reflect.get(
-					$LL.common,
-					'paste'
-				)()}
+				<span class="material-icons-outlined text-sm mr-1">content_paste</span>{$LL.common.paste()}
 			</div>
 		</Item>{/if}
 </ContextMenu>

@@ -16,10 +16,10 @@
 	import LL from '$lib/i18n/i18n-svelte';
 
 	let { update, resolve }: { update: UpdateInfo; resolve: () => void } = $props();
-	let html = `<p>${get(LL).home.loadingUpdate()}</p>`;
-	let sanitized = $state(`<p>${get(LL).home.loadingUpdate()}</p>`);
+	let html = `<p>${get(LL).common.loading()}</p>`;
+	let sanitized = $state(`<p>${get(LL).common.loading()}</p>`);
 	let changelogSrcdoc = $state(
-		`<!doctype html><html><body>${get(LL).home.loadingUpdate()}</body></html>`
+		`<!doctype html><html><body>${get(LL).common.loading()}</body></html>`
 	);
 	type DomPurifyLike = { sanitize: (dirty: string) => string };
 	let DOMPurify: DomPurifyLike | undefined;

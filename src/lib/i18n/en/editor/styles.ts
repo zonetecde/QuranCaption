@@ -13,8 +13,6 @@ export default {
 	unmergeGroup: 'Unmerge Group',
 	videoClipsSelected:
 		'{count:number} media {{count:clip|clips}} selected. Overlay and video frame styles apply only to the selection.',
-	clickToSelect:
-		'Click a subtitle or media clip to select it. Ctrl/Cmd+click selects additional items.',
 	cannotEditGlobalWithSelection:
 		'You cannot edit global styles when subtitle clips are selected. Clear the selection to edit global styles.',
 	backgroundVisibilityHint: 'Background is visible only when Max Height style is set.',
@@ -40,6 +38,5 @@ export default {
 	styleOverlaysToInclude: 'Style overlays to include',
 	likePreset: 'Like preset',
 	downloadAndApply: 'Download and apply',
-	minimalQuran: 'Minimal Quran',
-	global: 'Global'
+	minimalQuran: 'Minimal Quran'
 } as const;

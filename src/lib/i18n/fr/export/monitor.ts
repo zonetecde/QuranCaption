@@ -22,7 +22,6 @@ export default {
 	copyExportError: 'Copier les détails de l’erreur d’export',
 	copyErrorButton: 'Copier l’erreur',
 	exportCompleted: 'Export terminé avec succès',
-	exportLogs: 'Logs d’export',
 	noOngoingExports: 'Vous n’avez aucun export en cours.',
 	inProgressCount: '{count} en cours',
 	clearCompleted: 'Effacer les terminés',

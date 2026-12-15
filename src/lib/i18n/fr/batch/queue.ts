@@ -7,14 +7,14 @@ export default {
 	failed: 'Échec',
 	openProject: 'Ouvrir le projet',
 	selectProject: 'Sélectionner le projet',
-	selectedProjects: '{count} sélectionné(s)',
+	selectedProjects: '{count} {{count:sélectionné|sélectionnés}}',
 	deleteSelectedProjects: 'Supprimer la sélection',
 	deleteSelectedProjectsConfirm:
-		'Êtes-vous sûr de vouloir supprimer définitivement les {count} projet(s) sélectionné(s) ?',
+		'Supprimer définitivement la sélection ({count} {{count:projet|projets}}) ?',
 	importMedia: 'Importer les médias',
 	importMediaTitle: 'Importer les médias de ce batch',
-	selectedForImport: '{count} projet(s) sélectionné(s) pour l’import.',
-	completedIgnored: '{count} projet(s) terminé(s) seront ignorés.',
+	selectedForImport: '{count} {{count:projet sélectionné|projets sélectionnés}} pour l’import.',
+	completedIgnored: '{count} {{count:projet terminé sera ignoré|projets terminés seront ignorés}}.',
 	audioOnly: 'Audio uniquement',
 	audioOnlyDescription: 'Télécharger ou importer l’audio et l’ajouter à la piste audio.',
 	audioVideo: 'Audio et vidéo',
@@ -49,8 +49,8 @@ export default {
 	exportBatch: 'Exporter le batch',
 	dissolveBatch: 'Dissoudre le batch',
 	dissolveBatchConfirm:
-		'Êtes-vous sûr de vouloir dissoudre le batch « {name} » ? Le batch sera supprimé et ses {count} projet(s) resteront disponibles comme projets séparés.',
+		'Dissoudre le lot « {name} » ? Les projets resteront disponibles séparément ({count}).',
 	deleteBatch: 'Supprimer le batch',
 	deleteBatchConfirm:
-		'Êtes-vous sûr de vouloir supprimer le batch « {name} » ? Ses {count} projet(s) seront également supprimés définitivement.'
+		'Supprimer le lot « {name} » et tous les projets qu’il contient ({count}) ? Cette action est irréversible.'
 } as const;

@@ -151,7 +151,7 @@
 				}))
 			);
 			if (exportRanges.length === 0) {
-				const exportCopy = get(LL).export as unknown as { noContentAfterSkips: () => string };
+				const exportCopy = get(LL).export;
 				throw new Error(exportCopy.noContentAfterSkips());
 			}
 			let totalDuration = toMs(rangesDuration(exportRanges));

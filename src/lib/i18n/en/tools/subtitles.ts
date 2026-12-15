@@ -6,7 +6,8 @@ export default {
 	mergeAcrossVerses: 'Across verses',
 	importSrtTranslation: 'Import SRT translation',
 	srtFileFilter: 'SRT subtitle files',
-	srtImportSuccess: 'Imported "{fileName}" and matched {count} project subtitles.',
+	srtImportSuccess:
+		'Imported "{fileName}" and matched {count:number} project {{count:subtitle|subtitles}}.',
 	srtImportError: 'Could not import the SRT translation.',
 	srtNoSubtitles: 'This project has no Quran subtitles to translate.',
 	srtNoMatches: 'No SRT subtitles could be matched to this project.',

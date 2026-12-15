@@ -1,5 +1,5 @@
 export default {
-	segmentationSegments: '{count} segment(s)',
+	segmentationSegments: '{count:number} {{count:segment|segments}}',
 	aiSegmentation: 'AI Segmentation',
 	segmentationNotStarted: 'Not started',
 	segmentationQueued: 'Queued',
@@ -18,14 +18,14 @@ export default {
 	segmentationCompletedTitle: 'Batch segmentation completed',
 	segmentationCompletedBody:
 		'{completed} automatically verified · {needsReview} need review · {failed} failed',
-	segmentationIssues: '{count} issue(s)',
+	segmentationIssues: '{count:number} {{count:issue|issues}}',
 	segmentationCoverageCount: '{count} coverage',
 	segmentationLowConfidenceCount: '{count} low confidence',
 	segmentationReviewTooltip:
 		'{coverage} coverage · {lowConfidence} low confidence · {long} long · {wbw} WBW timestamps',
 	segmentationInspecting: 'Checking selected projects and segmentation engine...',
-	segmentationSelectedCount: '{count} selected project(s)',
-	segmentationEligibleCount: '{count} eligible project(s)',
+	segmentationSelectedCount: '{count:number} selected {{count:project|projects}}',
+	segmentationEligibleCount: '{count:number} eligible {{count:project|projects}}',
 	segmentationRuntime: 'Runtime: {value}',
 	segmentationRuntimeLocal: 'Local',
 	segmentationRuntimeCloud: 'Cloud',
@@ -67,7 +67,8 @@ export default {
 	segmentationErrorHF_TOKEN_REQUIRED:
 		'The selected engine requires a Hugging Face token. Configure it in the normal AI Segmentation window.',
 	segmentationErrorSETTINGS_UNAVAILABLE: 'Segmentation settings are unavailable.',
-	segmentationExistingCount: '{count} selected project(s) already contain subtitles.',
+	segmentationExistingCount:
+		'{count:number} selected {{count:project already contains|projects already contain}} subtitles.',
 	segmentationReplaceExisting: 'Replace existing subtitles in these projects',
 	segmentationIgnoredProjects: 'Ignored projects',
 	segmentationReasonPROJECT_MISSING: 'Project not found',

@@ -27,7 +27,7 @@ export default {
 	runAiTranslationReview: 'مراجعة كافة الترجمات',
 	runningAiTranslationReview: 'مراجعة الترجمات...',
 	aiTranslationReviewComplete:
-		'قامت منظمة العفو الدولية بمراجعة ترجمات {checked} ووضعت علامة على {marked} للمراجعة.',
+		'عدد الترجمات التي راجعها الذكاء الاصطناعي: {checked}، والمحددة للمراجعة: {marked}.',
 	aiTranslationReviewFailed: 'فشلت مراجعة ترجمة الذكاء الاصطناعي: {error}',
 	aiTranslationReviewNoTranslations: 'لا توجد ترجمات للمشروع متاحة للمراجعة.',
 	filterNoResultsTitle: 'لا توجد آيات مطابقة',

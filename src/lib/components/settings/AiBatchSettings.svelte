@@ -5,11 +5,10 @@
 	import {
 		ANALYSIS_BATCH_SIZES,
 		TRANSLATION_BATCH_SIZES,
-		getAiBatchLimits,
-		type AiBatchCopy
+		getAiBatchLimits
 	} from '$lib/services/AiBatchSettings';
 
-	const copy = $derived(($LL.settings as unknown as { aiBatches: AiBatchCopy }).aiBatches);
+	const copy = $derived($LL.settings.aiBatches);
 	const settings = $derived(globalState.settings!.aiTranslationSettings);
 	const controls = $derived([
 		{

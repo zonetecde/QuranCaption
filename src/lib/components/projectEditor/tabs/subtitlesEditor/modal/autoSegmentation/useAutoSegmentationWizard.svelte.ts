@@ -458,7 +458,7 @@ export function useAutoSegmentationWizard() {
 
 		await notifyLongTaskCompletion({
 			title: get(LL).editor.aiSegmentationFinished(),
-			body: `Applied ${response.segmentsApplied} subtitle(s).`,
+			body: get(LL).editor.segmentationApplied({ count: response.segmentsApplied }),
 			level: 'success'
 		});
 	}

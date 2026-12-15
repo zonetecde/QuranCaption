@@ -19,21 +19,12 @@
 	import toast from 'svelte-5-french-toast';
 
 	type Props = { close: () => void; initialClipId?: number };
-	type MediaSpeedCopy = {
-		mediaSpeed: () => string;
-		mediaSpeedDescription: () => string;
-		mediaSpeedScale: () => string;
-		mediaSpeedHint: () => string;
-		mediaSpeedAdaptSubtitles: () => string;
-		mediaSpeedSuccess: () => string;
-		mediaSpeedFailed: (args: { error: string }) => string;
-	};
 	let { close, initialClipId = 0 }: Props = $props();
 	let selection = $state('');
 	let speed = $state(0);
 	let isProcessing = $state(false);
 	let adaptSubtitles = $state(false);
-	let copy = $derived(get(LL).tools as unknown as MediaSpeedCopy);
+	let copy = $derived(get(LL).tools);
 	let rate = $derived(3 ** (speed / 3));
 	let assets = $derived(
 		globalState.currentProject?.content.assets.filter(

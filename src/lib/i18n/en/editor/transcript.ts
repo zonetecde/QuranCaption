@@ -40,6 +40,5 @@ export default {
 	selectArabicContent: 'Select Arabic content',
 	normalText: 'Normal text',
 	quranPassages: 'Quran',
-	citations: 'Citations',
-	speakerLabel: 'Speaker'
+	citations: 'Citations'
 } as const;

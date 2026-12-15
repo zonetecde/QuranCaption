@@ -9,9 +9,7 @@
 	let { layerId }: { layerId: string } = $props();
 	const order = $derived(getOverlayLayerOrder(globalState.currentProject!.content));
 	const position = $derived(order.indexOf(layerId) + 1);
-	const label = $derived(
-		(get(LL).editor as unknown as Record<string, () => string>).overlayLayerOrder()
-	);
+	const label = $derived(get(LL).editor.overlayLayerOrder());
 	const sliderStyle = $derived(new Style({ valueMin: 1, valueMax: order.length, step: 1 }));
 </script>
 

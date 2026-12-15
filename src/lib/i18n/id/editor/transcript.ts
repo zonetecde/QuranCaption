@@ -41,6 +41,5 @@ export default {
 	selectArabicContent: 'Pilih konten bahasa Arab',
 	normalText: 'Teks biasa',
 	quranPassages: 'Al-Qur’an',
-	citations: 'Kutipan',
-	speakerLabel: 'Pembicara'
+	citations: 'Kutipan'
 } as const;

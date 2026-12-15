@@ -1,9 +1,9 @@
 import { expect, it } from 'vitest';
+import { translationPaths, reportUsage, styleGroupKeys } from './usage';
 import { experimentalParseMessage } from 'typesafe-i18n/parser';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { i18nObject, locales } from '$lib/i18n/i18n-util';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync } from 'node:fs';
 
 const languages = ['ar', 'en', 'fr', 'id'];
 const modules = import.meta.glob<Record<string, unknown>>('/src/lib/i18n/*/**/*.ts', {
@@ -104,29 +104,91 @@ it.each(locales)('formats counts without leaking suffixes or interpolation in %s
 	}
 });
 
+it('matches translated style groups to active JSON metadata', () => {
+	const groups = new Set(['style.groupAdvanced']);
+	for (const file of ['styles', 'globalStyles']) {
+		for (const key of styleGroupKeys(readFileSync('static/styles/' + file + '.json', 'utf8')))
+			groups.add(key);
+	}
+	const english = messages(modules['/src/lib/i18n/en/index.ts']);
+	expect(
+		Object.keys(english)
+			.filter((key) => key.startsWith('style.group'))
+			.sort()
+	).toEqual([...groups].sort());
+});
+
+it('resolves full paths across aliases, helper returns and component expressions', () => {
+	const paths = translationPaths(
+		'Sample.svelte',
+		`\uFEFF<script lang="ts">
+ import LL from './i18n-svelte';
+ import { touchTimeline as timeline } from './touchTimeline';
+ const copy = $derived($LL.home);
+ const { search: find } = get(LL).editor;
+ function text(){return get(LL).common;}
+ </script>
+ <!-- {$LL.editor.title()} -->
+ {@const group = $LL.settings}
+ {group.search()} {copy.title()} {find()} {text().description()}
+ {$timeline.snap()} {Reflect.get($LL.style,'title')()}
+ {$LL.editor[\`\${source}Source\`]()}
+ `
+	);
+	for (const path of [
+		'home.title',
+		'editor.search',
+		'settings.search',
+		'common.description',
+		'editor.touchTimeline.snap',
+		'style.title',
+		'editor.*Source'
+	])
+		expect(paths.has(path), path).toBe(true);
+	expect(paths.has('editor.title')).toBe(false);
+	expect(paths.has('home.search')).toBe(false);
+});
+
+it.each(locales)('formats independent AI counts in %s', (locale) => {
+	loadLocale(locale);
+	const t = i18nObject(locale);
+	for (const count of [0, 1, 2, 3, 11, 100]) {
+		const notification = t.editor.segmentationApplied({ count });
+		expect(notification).toContain(String(count));
+		if (locale === 'fr') {
+			expect(t.editor.detectedSingleAyah({ surah: 'Al-Fatiha', verse: 1 })).toBe(
+				'Al-Fatiha, verset 1'
+			);
+			expect(t.editor.detectedAyahRange({ surah: 'Al-Fatiha', from: 1, to: 7 })).toBe(
+				'Al-Fatiha, versets 1–7'
+			);
+		}
+		const segments = t.translations.aiBoldStarting({ segments: count, batches: 1 });
+		const verses = t.translations.trimBatchQueued({ label: 'A', verses: 1, words: count });
+		for (const label of [
+			segments,
+			verses,
+			t.translations.cleanVersesHint({ count }),
+			t.editor.aiSemanticSplitApplied({ count })
+		]) {
+			expect(label).toContain(String(count));
+			expect(label).not.toMatch(/[{}]|\(e?s\)|العفو الدولية/);
+		}
+		if (locale === 'en') {
+			expect(segments).toContain(
+				count === 1 ? '1 segment across 1 batch.' : count + ' segments across 1 batch.'
+			);
+			expect(verses).toContain(count === 1 ? '1 verse, 1 word.' : '1 verse, ' + count + ' words.');
+		}
+		if (locale === 'fr') {
+			expect(segments).toContain(count + ' ' + (count > 1 ? 'segments' : 'segment') + ' en 1 lot.');
+			expect(verses).toContain('1 verset, ' + count + ' ' + (count > 1 ? 'mots' : 'mot') + '.');
+		}
+	}
+});
+
 if (process.env.npm_lifecycle_event === 'i18n:audit') {
 	it('reports possible unused messages for manual review', () => {
-		const tokens = new Set<string>();
-		for (const root of ['src', 'static/styles', 'src-tauri/src']) {
-			for (const file of readdirSync(root, { recursive: true, encoding: 'utf8' })) {
-				const path = join(root, file).replaceAll('\\', '/');
-				if (
-					!(root === 'static/styles'
-						? path.endsWith('.json')
-						: /\.(svelte|ts|js|rs)$/.test(path)) ||
-					/\/i18n\/(?:[^/]+\/|i18n-)/.test(path)
-				)
-					continue;
-				for (const token of readFileSync(path, 'utf8').match(/[\w-]+/g) ?? []) tokens.add(token);
-			}
-		}
-		const keys = Object.keys(messages(modules['/src/lib/i18n/en/index.ts']));
-		const candidates = keys.filter((key) => !tokens.has(key.split('.').at(-1)!));
-		console.info(
-			'Review dynamic lookups before removal (' +
-				candidates.length +
-				' candidates):\n' +
-				candidates.join('\n')
-		);
-	}, 30000);
+		reportUsage(Object.keys(messages(modules['/src/lib/i18n/en/index.ts'])));
+	}, 60000);
 }

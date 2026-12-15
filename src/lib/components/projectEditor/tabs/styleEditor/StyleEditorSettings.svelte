@@ -62,13 +62,7 @@
 		if (container) container.scrollTop = untrack(() => globalState.getStylesState.scrollPosition);
 	});
 
-	let styleGuideCopy = $derived(
-		$LL.editor as unknown as {
-			styleGuideTitle: () => string;
-			styleGuideDescription: () => string;
-			customizeStyles: () => string;
-		}
-	);
+	let styleGuideCopy = $derived($LL.editor);
 
 	const currentStyleTarget = $derived(() => globalState.getStylesState.getCurrentSelection());
 	const styleSearchQuery = $derived(() =>
@@ -247,12 +241,12 @@
 	}
 
 	/**
-	 * Lit une microcopie ajoutée au dictionnaire de style en attendant la génération i18n du hook.
+	 * Résout le libellé de style dans la langue active.
 	 * @param {StyleUiCopyKey} key Clé de microcopie à résoudre.
 	 * @returns {string} Texte localisé.
 	 */
 	function getStyleUiCopy(key: StyleUiCopyKey): string {
-		return (get(LL).style as unknown as Record<StyleUiCopyKey, () => string>)[key]();
+		return get(LL).style[key]();
 	}
 
 	/**

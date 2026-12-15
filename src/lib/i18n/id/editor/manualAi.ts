@@ -30,7 +30,6 @@ export default {
 		copyRetry: 'Salin prompt percobaan ulang',
 		ready: 'Semua jawaban telah diperiksa',
 		reviewHint: 'Tinjau hasilnya sebelum menerapkan. Perubahan dapat dibatalkan setelahnya.',
-		applyTranslations: 'Terapkan terjemahan',
 		invalidJson:
 			'Jawaban tidak lengkap atau formatnya tidak dapat dibaca. Salin jawaban lengkap atau buat ulang.',
 		wrongPrompt:

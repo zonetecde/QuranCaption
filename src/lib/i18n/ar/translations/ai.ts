@@ -23,7 +23,7 @@ export default {
 	aiTranslatedStatus: 'مترجم بالذكاء الاصطناعي',
 	manuallyTranslatedStatus: 'مترجم يدويًا',
 	percentageTranslated: 'النسبة المترجمة:',
-	aiTranslationEligibleCount: '{count} مقطعًا جاهزًا للترجمة',
+	aiTranslationEligibleCount: 'عدد المقاطع الجاهزة للترجمة: {count}',
 	aiTranslationIslamicTerms: 'المصطلحات الإسلامية العربية',
 	aiTranslationIslamicTermsDescription:
 		'اختر كيفية عرض المصطلحات العربية التخصصية في الترجمة كلها.',
@@ -35,8 +35,8 @@ export default {
 	aiTranslationStart: 'ترجمة الفيديو',
 	aiTranslationPreparing: 'جارٍ إعداد الدفعات المنظمة…',
 	aiTranslationBatchProgress: 'جارٍ ترجمة الدفعة {current} من {total}…',
-	aiTranslationCompleted: 'تُرجم {count} مقطعًا بنجاح.',
-	aiTranslationFailed: 'تعذّرت ترجمة {count} مقطعًا.',
+	aiTranslationCompleted: 'عدد المقاطع التي تُرجمت بنجاح: {count}.',
+	aiTranslationFailed: 'عدد المقاطع التي تعذّرت ترجمتها: {count}.',
 	aiTranslationProviderMissing:
 		'اضبط أولًا نقطة اتصال الذكاء الاصطناعي النصي والنموذج ومفتاح API في الإعدادات.',
 	aiTranslationNeedsReview:

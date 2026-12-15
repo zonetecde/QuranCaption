@@ -13,15 +13,17 @@ export default {
 	aiSemanticSplitInProgress: 'AI split in progress',
 	latestAiSemanticSplitRun: 'Latest AI split run',
 	aiSemanticSplitStarting:
-		'Starting AI split for {segments} segment(s) across {batches} batch(es).',
-	aiSemanticSplitBatchQueued: '{label}: {segments} segment(s), {words} words.',
-	aiSemanticSplitAppliedSegments: 'Applied meaningful splits to {applied}/{total} segment(s).',
+		'Starting AI split for {segments:number} {{segments:segment|segments}} across {batches:number} {{batches:batch|batches}}.',
+	aiSemanticSplitBatchQueued:
+		'{label}: {segments:number} {{segments:segment|segments}}, {words:number} {{words:word|words}}.',
+	aiSemanticSplitAppliedSegments:
+		'Applied meaningful splits to {applied}/{total:number} {{total:segment|segments}}.',
 	aiSemanticSplitRunSummary:
-		'{successful}/{total} segment(s) processed, {splits} split(s) applied, {failed} segment(s) had issues.',
+		'{successful}/{total:number} {{total:segment|segments}} processed, {splits:number} {{splits:split|splits}} applied, {failed:number} {{failed:segment|segments}} had issues.',
 	aiSemanticSplitCompletedWithIssues: 'AI split completed with issues. See the activity log.',
-	aiSemanticSplitApplied: '{count} meaning-aware split(s) applied.',
+	aiSemanticSplitApplied: '{count:number} meaning-aware {{count:split|splits}} applied.',
 	aiSemanticSplitMissingWbw:
-		'{count} subtitle(s) will not be split because their word-by-word timestamps are missing.',
+		'{count:number} {{count:subtitle|subtitles}} will not be split because their word-by-word timestamps are missing.',
 	splitWbwRequired: 'This will only work with subtitles that have word-by-word timestamps.',
 	waqfDescription:
 		'Segments without a waqf mark stay as-is, even if they exceed word/duration limits.'

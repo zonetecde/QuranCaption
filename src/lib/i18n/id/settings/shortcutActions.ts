@@ -6,10 +6,7 @@ export default {
 		TIMELINE: 'Linimasa'
 	},
 	shortcutCatDesc: {
-		VIDEO_PREVIEW: 'Kontrol untuk playback dan pratinjau video',
-		SUBTITLES_EDITOR: 'Kontrol untuk mengedit dan mengelola takarir',
-		PREDEFINED_SUBTITLES: 'Pintasan untuk menyisipkan klip takarir siap pakai',
-		TIMELINE: 'Kontrol untuk navigasi linimasa dan perilaku scroll mouse'
+		PREDEFINED_SUBTITLES: 'Pintasan untuk menyisipkan klip takarir siap pakai'
 	},
 	shortcutAction: {
 		MOVE_FORWARD: 'Maju',
@@ -61,7 +58,7 @@ export default {
 		PLAY_PAUSE: 'Putar atau jeda pratinjau video',
 		INCREASE_SPEED: 'Ubah kecepatan video antara 1x dan 2x',
 		TOGGLE_FULLSCREEN: 'Masuk atau keluar dari mode fullscreen',
-		GO_TO_START: 'Hentikan playback dan lompat ke awal video',
+		GO_TO_START: 'Hentikan pemutaran dan lompat ke awal video',
 		SELECT_NEXT_WORD: 'Pindahkan pilihan ke kata berikutnya',
 		SELECT_PREVIOUS_WORD: 'Pindahkan pilihan ke kata sebelumnya',
 		RESET_START_CURSOR: 'Pindahkan kursor awal ke posisi kursor akhir',

@@ -500,7 +500,7 @@
 			>
 				<div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">equalizer</span>
-					{Reflect.get($LL.tools, 'normalizeAudio')()}
+					{$LL.tools.normalizeAudio()}
 				</div>
 			</Item>
 			<hr />
@@ -513,7 +513,7 @@
 			>
 				<div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">speed</span>
-					{(Reflect.get(get(LL).tools, 'mediaSpeed') as () => string)()}
+					{get(LL).tools.mediaSpeed()}
 				</div>
 			</Item>
 			<hr />
@@ -552,7 +552,7 @@
 					<span class="material-icons-outlined text-sm mr-1" aria-hidden="true">
 						align_horizontal_left
 					</span>
-					{Reflect.get(get(LL).editor, 'moveClipLeft')()}
+					{get(LL).editor.moveClipLeft()}
 				</div>
 			</Item>
 			<Item shortcut={montage?.COPY.keys} onclick={() => editTimelineAsset('copy', track, clip.id)}>
@@ -562,19 +562,14 @@
 			</Item>
 			<Item shortcut={montage?.CUT.keys} onclick={() => editTimelineAsset('cut', track, clip.id)}>
 				<div class="btn-icon">
-					<span class="material-icons-outlined text-sm mr-1">content_cut</span>{Reflect.get(
-						$LL.common,
-						'cut'
-					)()}
+					<span class="material-icons-outlined text-sm mr-1">content_cut</span>{$LL.common.cut()}
 				</div>
 			</Item>
 			{#if canPasteTimelineAsset(track.type)}
 				<Item shortcut={montage?.PASTE.keys} onclick={() => pasteTimelineAsset(contextTime, track)}>
 					<div class="btn-icon">
-						<span class="material-icons-outlined text-sm mr-1">content_paste</span>{Reflect.get(
-							$LL.common,
-							'paste'
-						)()}
+						<span class="material-icons-outlined text-sm mr-1">content_paste</span
+						>{$LL.common.paste()}
 					</div>
 				</Item>
 			{/if}

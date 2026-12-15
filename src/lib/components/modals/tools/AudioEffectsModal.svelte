@@ -20,41 +20,6 @@
 		initialClipId?: number;
 		initialEffectId?: AudioEffectId;
 	};
-	type AudioEffectsCopy = {
-		audioEffects: () => string;
-		audioEffectsDescription: () => string;
-		audioEffectsSegmentationRecommendation: () => string;
-		selectTimelineAudio: () => string;
-		chooseTimelineAudio: () => string;
-		noTimelineAudio: () => string;
-		chooseAudioEffect: () => string;
-		denoise: () => string;
-		denoiseDescription: () => string;
-		clarity: () => string;
-		clarityDescription: () => string;
-		echo: () => string;
-		echoDescription: () => string;
-		reverb: () => string;
-		reverbDescription: () => string;
-		effectParameters: () => string;
-		denoiseStrength: () => string;
-		noiseFloor: () => string;
-		lowCut: () => string;
-		presenceGain: () => string;
-		echoDelay: () => string;
-		echoAmount: () => string;
-		roomSize: () => string;
-		reverbAmount: () => string;
-		previewTenSeconds: () => string;
-		preparingPreview: () => string;
-		stopPreview: () => string;
-		audioEffectResultHint: () => string;
-		applyAudioEffect: () => string;
-		pleaseSelectTimelineAudio: () => string;
-		audioEffectSuccess: (args: { effect: string }) => string;
-		audioEffectFailed: (args: { error: string }) => string;
-		audioEffectPreviewFailed: (args: { error: string }) => string;
-	};
 
 	let { close, initialClipId = 0, initialEffectId = 'denoise' }: Props = $props();
 	const project = globalState.currentProject;
@@ -72,7 +37,7 @@
 		echo: { primary: 70, secondary: 25 },
 		reverb: { primary: 35, secondary: 22 }
 	});
-	let toolsCopy = $derived(get(LL).tools as unknown as AudioEffectsCopy);
+	let toolsCopy = $derived(get(LL).tools);
 	let commonCopy = $derived(get(LL).common);
 	let effects = $derived([
 		{

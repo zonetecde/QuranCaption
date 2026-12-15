@@ -13,8 +13,6 @@ export default {
 	unmergeGroup: 'Dissocier le groupe',
 	videoClipsSelected:
 		'{count} {{count:clip sélectionné|clips sélectionnés}}. Les styles de superposition et de cadre vidéo s’appliquent uniquement à la sélection.',
-	clickToSelect:
-		'Cliquez sur un sous-titre ou un clip média pour le sélectionner. Ctrl/Cmd+clic sélectionne des éléments supplémentaires.',
 	cannotEditGlobalWithSelection:
 		'Vous ne pouvez pas modifier les styles globaux lorsque des clips de sous-titres sont sélectionnés. Effacez la sélection pour modifier les styles globaux.',
 	backgroundVisibilityHint:
@@ -41,6 +39,5 @@ export default {
 	styleOverlaysToInclude: 'Superpositions de style à inclure',
 	likePreset: 'Aimer le preset',
 	downloadAndApply: 'Télécharger et appliquer',
-	minimalQuran: 'Coran minimal',
-	global: 'Global'
+	minimalQuran: 'Coran minimal'
 } as const;

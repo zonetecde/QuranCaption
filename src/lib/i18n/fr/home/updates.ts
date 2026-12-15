@@ -1,5 +1,4 @@
 export default {
-	loadingUpdate: 'Chargement...',
 	installing: 'Installation...',
 	downloadingUpdate: 'Téléchargement de la mise à jour...',
 	updateFailed: 'Échec de la mise à jour',
@@ -23,8 +22,8 @@ export default {
 	later: 'Plus tard',
 	updateNow: 'Mettre à jour',
 	migrationCompleteTitle: 'Migration terminée !',
-	projectsImportedSuccess: '{count} projets importés avec succès !',
-	projectsFailedToImport: '{count} projets n’ont pas pu être importés',
+	projectsImportedSuccess: '{count} {{count:projet importé|projets importés}} avec succès !',
+	projectsFailedToImport: 'Échec de l’import de {count} {{count:projet|projets}}',
 	projectsImportedV3: 'Vos projets ont été importés avec succès dans Quran Caption V3',
 	importResults: 'Résultats de l’importation',
 	successfullyImported: 'Importés avec succès',

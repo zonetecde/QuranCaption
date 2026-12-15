@@ -5,7 +5,8 @@ export default {
 	aiTrimTranslations: 'AI Trim Translations',
 	aiSplitMaxWordsPrompt: 'Maximum words per subtitle for AI splitting (1–30)',
 	aiSplitMaxWordsInvalid: 'Enter a whole number between 1 and 30.',
-	aiBatchOperationSummary: '{completed} project(s) completed · {skipped} skipped · {failed} failed',
+	aiBatchOperationSummary:
+		'{completed:number} {{completed:project|projects}} completed · {skipped} skipped · {failed} failed',
 	translationEdition: 'Translation edition:',
 	translations: 'Translations',
 	translationNotAdded: 'Not added',
@@ -16,7 +17,7 @@ export default {
 	translationNeedsReview: 'Translations need review',
 	translationManuallyVerified: 'Manually verified',
 	translationFailed: 'Failed',
-	translationQueueSummary: '{completed} / {total} project(s) processed',
+	translationQueueSummary: '{completed} / {total:number} {{total:project|projects}} processed',
 	translationCounts: '{complete}/{total} complete · {pending} remaining · {fetched} fetched',
 	translationSelectedProjects: 'Selected projects: {count}',
 	translationEligibleProjects: 'Eligible projects: {count}',
@@ -26,7 +27,8 @@ export default {
 	translationReasonSubtitles: 'The subtitle track is empty',
 	translationReasonProject: 'Project not found or unreadable',
 	translationSearchEditions: 'Search by language or author…',
-	translationAlreadyAddedCount: 'Edition already added in {count} selected project(s).',
+	translationAlreadyAddedCount:
+		'Edition already added in {count:number} selected {{count:project|projects}}.',
 	translationSkipExisting: 'Skip projects that already contain this edition',
 	translationReplaceWarning: 'Existing translations will be replaced in the affected projects.',
 	translationAdd: 'Add',

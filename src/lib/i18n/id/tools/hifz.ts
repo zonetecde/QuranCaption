@@ -41,7 +41,7 @@ export default {
 	noAudioFoundSilentHifz: 'Tidak ada audio ditemukan. Trek Hifz tanpa suara akan dibuat.',
 	addSubtitlesBeforeHifz: 'Tambahkan takarir sebelum membuat trek Hifz.',
 	generateHifz: 'Buat latihan hafalan',
-	hifzTrackGenerated: 'Trek Hifz berhasil dibuat dengan {count} subtitle.',
+	hifzTrackGenerated: 'Trek Hifz berhasil dibuat dengan {count} takarir.',
 	hifzConfirmationMessage:
 		'Ini akan membuat trek baru dengan takarir berulang. Takarir yang sudah ada tidak akan diubah.',
 	keepVisualMergesHint:

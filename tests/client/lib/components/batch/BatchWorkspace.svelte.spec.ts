@@ -272,7 +272,7 @@ describe('BatchWorkspace media import', () => {
 		expect(
 			globalGroup.querySelector('[aria-label="Apply style to selected projects"]')
 		).not.toBeNull();
-		expect(globalGroup.querySelector('[aria-label="Export 1 project(s)"]')).not.toBeNull();
+		expect(globalGroup.querySelector('[aria-label="Export 1 project"]')).not.toBeNull();
 
 		cleanup();
 		project.media.status = 'completed';
@@ -385,7 +385,7 @@ describe('BatchWorkspace media import', () => {
 			.querySelectorAll<HTMLInputElement>('tbody input[type="checkbox"]')[1]
 			.click();
 		await component.container
-			.querySelector<HTMLButtonElement>('[aria-label="Export 1 project(s)"]')!
+			.querySelector<HTMLButtonElement>('[aria-label="Export 1 project"]')!
 			.click();
 		await vi.waitFor(() => {
 			const modal = component.container.querySelector('[role="dialog"]')!;

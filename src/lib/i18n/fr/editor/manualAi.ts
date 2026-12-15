@@ -31,7 +31,6 @@ export default {
 		ready: 'Toutes les réponses ont été vérifiées',
 		reviewHint:
 			'Vérifiez les résultats avant de les appliquer. Vous pourrez ensuite annuler les modifications.',
-		applyTranslations: 'Appliquer les traductions',
 		invalidJson:
 			'La réponse est incomplète ou son format est illisible. Copiez la réponse entière ou régénérez-la.',
 		wrongPrompt:

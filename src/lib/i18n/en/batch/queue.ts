@@ -10,11 +10,11 @@ export default {
 	selectedProjects: '{count} selected',
 	deleteSelectedProjects: 'Delete selected',
 	deleteSelectedProjectsConfirm:
-		'Are you sure you want to permanently delete the {count} selected project(s)?',
+		'Are you sure you want to permanently delete the {count:number} selected {{count:project|projects}}?',
 	importMedia: 'Import media',
 	importMediaTitle: 'Import media for this batch',
-	selectedForImport: '{count} project(s) selected for import.',
-	completedIgnored: '{count} completed project(s) will be ignored.',
+	selectedForImport: '{count:number} {{count:project|projects}} selected for import.',
+	completedIgnored: '{count:number} completed {{count:project|projects}} will be ignored.',
 	audioOnly: 'Audio only',
 	audioOnlyDescription: 'Download or import the audio and add it to the audio track.',
 	audioVideo: 'Audio & video',
@@ -48,8 +48,8 @@ export default {
 	exportBatch: 'Export batch',
 	dissolveBatch: 'Dissolve batch',
 	dissolveBatchConfirm:
-		'Are you sure you want to dissolve the batch "{name}"? The batch will be removed and its {count} project(s) will remain available as separate projects.',
+		'Dissolve the batch “{name}”? Its {count:number} {{count:project|projects}} will remain available separately.',
 	deleteBatch: 'Delete batch',
 	deleteBatchConfirm:
-		'Are you sure you want to delete the batch "{name}"? Its {count} project(s) will also be permanently deleted.'
+		'Are you sure you want to delete the batch "{name}"? Its {count:number} {{count:project|projects}} will also be permanently deleted.'
 } as const;

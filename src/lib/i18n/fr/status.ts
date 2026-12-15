@@ -13,17 +13,9 @@ export default {
 	others: 'Autres',
 	video: 'Vidéo',
 	audio: 'Audio',
-	subtitle: 'Sous-titre',
-	customClip: 'CustomClip',
-	unknown: 'Inconnu',
-	local: 'local',
-	youtube: 'youtube',
-	mp3quran: 'mp3quran',
-	quranfoundation: 'quranfoundation',
 	videoEditor: 'Éditeur vidéo',
 	subtitlesEditor: 'Éditeur de sous-titres',
 	translations: 'Traductions',
 	style: 'Style',
-	export: 'Export',
-	transcription: 'Transcription'
+	export: 'Export'
 } as const;

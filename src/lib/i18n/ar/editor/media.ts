@@ -44,6 +44,5 @@ export default {
 	projectAssetsLabel: 'أصول المشروع',
 	addAssetLabel: 'أضف الأصول',
 	dropFilesHere: 'قم بإسقاط ملفاتك هنا',
-	supportMediaTypes: 'دعم ملفات الصوت والفيديو والصور',
-	audioAsset: 'الأصول الصوتية'
+	supportMediaTypes: 'دعم ملفات الصوت والفيديو والصور'
 } as const;

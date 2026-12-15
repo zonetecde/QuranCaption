@@ -6,10 +6,7 @@ export default {
 		TIMELINE: 'Timeline'
 	},
 	shortcutCatDesc: {
-		VIDEO_PREVIEW: "Contrôles pour la lecture et l'aperçu vidéo",
-		SUBTITLES_EDITOR: "Contrôles pour l'édition et la gestion des sous-titres",
-		PREDEFINED_SUBTITLES: 'Raccourcis pour insérer des clips de sous-titres prédéfinis',
-		TIMELINE: 'Contrôles pour la navigation dans la timeline et le comportement de la molette'
+		PREDEFINED_SUBTITLES: 'Raccourcis pour insérer des clips de sous-titres prédéfinis'
 	},
 	shortcutAction: {
 		MOVE_FORWARD: 'Avancer',

@@ -49,7 +49,7 @@
 	let projectTypeOptions: readonly ProjectType[] = $derived(
 		globalState.settings?.defaultValuesSettings.projectCategories ?? PROJECT_TYPE_OPTIONS
 	);
-	let homeCopy = $derived($LL.home as unknown as { addCategoryOption: () => string });
+	let homeCopy = $derived($LL.home);
 	let videoFormats = $derived([
 		{
 			value: 'landscape' as const,

@@ -230,20 +230,15 @@
 			</Item>
 			<Item shortcut={montage?.CUT.keys} onclick={() => editTimelineAsset('cut', track, sourceId!)}>
 				<div class="btn-icon">
-					<span class="material-icons-outlined text-sm mr-1">content_cut</span>{Reflect.get(
-						$LL.common,
-						'cut'
-					)()}
+					<span class="material-icons-outlined text-sm mr-1">content_cut</span>{$LL.common.cut()}
 				</div>
 			</Item>
 		{/if}
 		{#if canPasteTimelineAsset(track.type)}
 			<Item shortcut={montage?.PASTE.keys} onclick={() => pasteTimelineAsset(contextTime, track)}>
 				<div class="btn-icon">
-					<span class="material-icons-outlined text-sm mr-1">content_paste</span>{Reflect.get(
-						$LL.common,
-						'paste'
-					)()}
+					<span class="material-icons-outlined text-sm mr-1">content_paste</span
+					>{$LL.common.paste()}
 				</div>
 			</Item>
 		{/if}

@@ -4,7 +4,7 @@ export default {
 		'Keep current subtitles and add the imported subtitles after them, shifting their timings automatically.',
 	removeAllSubtitles: 'Remove All Subtitles',
 	removeAllSubtitlesConfirm:
-		'This will permanently remove all {count} subtitles from the current project. Continue?',
+		'This will permanently delete {count:number} {{count:subtitle|subtitles}} from this project. Continue?',
 	noSubtitlesToRemove: 'No subtitles',
 	noSubtitlesError: 'There are no subtitles to remove.',
 	subtitleUpdated: 'Subtitle updated successfully!',
@@ -21,7 +21,7 @@ export default {
 		'Keep current content and styling, and update timing from the new audio.',
 	subtitlesAlreadyExistNative:
 		'There are already subtitles in this project. This process will replace them with native timing. Continue?',
-	longSegmentsMarked: '{count} long segment(s) was/were marked.',
+	longSegmentsMarked: '{count:number} long {{count:segment was|segments were}} marked.',
 	surahLabel: 'Surah:',
 	searchSurah: 'Search surah',
 	verseLabel: 'Verse:',
@@ -59,9 +59,8 @@ export default {
 	unableToSplitSubtitle: 'Unable to split this subtitle automatically.',
 	subtitles: 'Subtitles',
 	minWordsLabel: 'Min words',
-	marked: 'marked',
 	markedCount: '{count} marked',
-	segmentsMatchRange: '{count} segment(s) match the current range.',
+	segmentsMatchRange: '{count:number} {{count:segment matches|segments match}} the current range.',
 	mark: 'Mark',
 	splitLongSubtitlesLabel: 'Split long subtitles',
 	split: 'Split',

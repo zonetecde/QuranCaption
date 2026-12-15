@@ -2047,7 +2047,7 @@
 							!exportOutputFolder}
 						onclick={exportSelectedFormat}
 					>
-						{$LL.export.exportYoutubeChaptersButton()}
+						{$LL.export.exportYoutubeChapters()}
 					</button>
 				{:else}
 					<button

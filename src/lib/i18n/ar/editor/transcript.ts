@@ -39,6 +39,5 @@ export default {
 	selectArabicContent: 'اختيار المحتوى العربي',
 	normalText: 'نص عادي',
 	quranPassages: 'القرآن',
-	citations: 'اقتباسات',
-	speakerLabel: 'المتحدث'
+	citations: 'اقتباسات'
 } as const;

@@ -4,7 +4,7 @@ export default {
 	removeSelectedAssetsConfirm: 'Yakin ingin menghapus {count} aset yang dipilih dari proyek?',
 	alsoDeleteFile: 'Sekalian hapus file dari komputer',
 	actionCannotBeUndone: 'Peringatan: aksi ini tidak bisa dibatalkan.',
-	regenerateWaveforms: 'Buat ulang waveform',
+	regenerateWaveforms: 'Buat ulang bentuk gelombang',
 	fileFormatNotSupported: 'Format file ini tidak didukung.',
 	downloadSuccessful: 'Unduhan berhasil!',
 	redownloadSuccessful: 'Unduhan ulang berhasil!',
@@ -20,7 +20,7 @@ export default {
 	redownloading: 'Sedang mengunduh ulang dari sumber...',
 	downloadingSurah: 'Sedang mengunduh {surah} oleh {reciter}...',
 	downloadAudio: 'Unduh audio',
-	waitForAssetLoad: 'Tunggu sampai aset selesai dimuat sebelum menambahkannya ke timeline.',
+	waitForAssetLoad: 'Tunggu sampai aset selesai dimuat sebelum menambahkannya ke linimasa.',
 	usePlayheadTitle: 'Gunakan posisi playhead saat ini',
 	unableToAnalyzeMedia:
 		'Berkas media ini tidak dapat dianalisis. Periksa konfigurasi FFmpeg/FFprobe.',
@@ -45,6 +45,5 @@ export default {
 	projectAssetsLabel: 'Aset Proyek',
 	addAssetLabel: 'Tambah Aset',
 	dropFilesHere: 'Lepas berkas di sini',
-	supportMediaTypes: 'Mendukung berkas audio, video, dan gambar',
-	audioAsset: 'Aset Audio'
+	supportMediaTypes: 'Mendukung berkas audio, video, dan gambar'
 } as const;

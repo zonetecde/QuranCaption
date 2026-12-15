@@ -26,11 +26,11 @@ export default {
 	startExportDescription:
 		'Lancer le processus d’export vidéo avec la plage temporelle sélectionnée',
 	exportLowConfidenceReviewWarning:
-		'Attention : votre projet contient {count} sous-titre(s) à faible confiance.',
+		'Attention : votre projet contient {count} {{count:sous-titre|sous-titres}} à faible confiance.',
 	exportMissingWordsReviewWarning:
-		'Attention : votre projet contient {count} sous-titre(s) avec des mots manquants.',
+		'Attention : votre projet contient {count} {{count:sous-titre|sous-titres}} avec des mots manquants.',
 	exportTranslationReviewWarning:
-		'Attention : votre projet contient {count} traduction(s) qui demandent une vérification.',
+		'Attention : votre projet contient {count} {{count:traduction à vérifier|traductions à vérifier}}.',
 	exportReviewAcknowledgement:
 		'Je comprends que ma vidéo peut contenir des erreurs si je ne vérifie pas ces problèmes.',
 	advancedSettings: 'Paramètres avancés',

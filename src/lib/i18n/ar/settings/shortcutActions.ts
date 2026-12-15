@@ -6,10 +6,7 @@ export default {
 		TIMELINE: 'الجدول الزمني'
 	},
 	shortcutCatDesc: {
-		VIDEO_PREVIEW: 'ضوابط لتشغيل الفيديو ومعاينته',
-		SUBTITLES_EDITOR: 'ضوابط لتحرير وإدارة الترجمة',
-		PREDEFINED_SUBTITLES: 'اختصارات لإدراج مقاطع الترجمة المحددة مسبقًا',
-		TIMELINE: 'عناصر التحكم في التنقل عبر المخطط الزمني وسلوك عجلة الماوس'
+		PREDEFINED_SUBTITLES: 'اختصارات لإدراج مقاطع الترجمة المحددة مسبقًا'
 	},
 	shortcutAction: {
 		MOVE_FORWARD: 'المضي قدما',

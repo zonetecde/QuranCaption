@@ -635,7 +635,7 @@ test('selects every verse by default and counts the chosen verses when their tim
 		.getByRole('slider', { name: 'From Ayah', exact: true })
 		.element()
 		.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
-	await expect.element(component.getByText('1 items selected', { exact: true })).toBeVisible();
+	await expect.element(component.getByText('1 item selected', { exact: true })).toBeVisible();
 	await component.getByRole('button', { name: 'Prepare prompts', exact: true }).click();
 	await expect.poll(() => vi.mocked(invoke).mock.calls.length).toBe(1);
 	expect(vi.mocked(invoke).mock.calls[0][1]).toMatchObject({

@@ -11,28 +11,25 @@ export default {
 	configureTextAiFirst: 'Configurez d’abord votre endpoint IA de texte dans Paramètres > Clé IA.',
 	noEligibleVerseBatch: 'Aucun lot de versets éligible trouvé pour la plage sélectionnée.',
 	liveResponseCopied: 'Réponse en direct copiée.',
-	checkedSegmentsNoErrors: '{count} segment(s) de traduction vérifié(s). Aucune erreur trouvée.',
+	checkedSegmentsNoErrors:
+		'{count} {{count:segment de traduction vérifié|segments de traduction vérifiés}}. Aucune erreur détectée.',
 	enterTranslationHere: 'Saisissez votre traduction ici... (utilisez \\n pour un saut de ligne)',
 	streamingResponsePlaceholder: 'La réponse en streaming apparaîtra ici...',
-	translationText: 'Texte de la traduction',
 	searchTranslations: 'Rechercher des traductions...',
-	resetTranslation: 'Réinitialiser la traduction',
 	resetInlineStylesConfirm:
 		'Êtes-vous sûr de vouloir réinitialiser tous les styles en ligne ? Cela supprimera toute la mise en forme personnalisée.',
-	aiTrimmedSegments: '{count} segments de traduction rognés par l’IA.',
-	translation: 'Traduction',
+	aiTrimmedSegments:
+		'{count} {{count:segment de traduction découpé|segments de traduction découpés}} par l’IA.',
 	resetAllStylesConfirm:
 		'Êtes-vous sûr de vouloir réinitialiser tous les styles à leurs valeurs par défaut ?',
-	txtImportSuccess: 'Traduction TXT importée avec succès ({count} versets de la sourate {surah}).',
+	txtImportSuccess:
+		'Traduction TXT importée avec succès ({count} {{count:verset|versets}} de la sourate {surah}).',
 	failedToAddTranslations: 'Échec de l’ajout des traductions au projet',
 	failedToImportTxt: 'Échec de l’importation de la traduction depuis le fichier txt.',
 	addTranslation: 'Ajouter une traduction',
-	addTranslationHeading: 'Ajouter une traduction',
 	searchLanguagesOrAuthors: 'Rechercher des langues ou des auteurs...',
 	surahAndVerse: 'Sourate {surah}, Verset {verse}',
 	pleaseSelectTranslations: 'Veuillez sélectionner une ou plusieurs traductions pour continuer',
 	add: 'Ajouter',
-	availableTranslations: 'Traductions disponibles',
-	statusLabel: 'Statut :',
-	searchVerse: 'Rechercher un verset...'
+	availableTranslations: 'Traductions disponibles'
 } as const;

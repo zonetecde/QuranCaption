@@ -1,12 +1,12 @@
 export default {
-	wbwMissingInfo: 'Gaya word-by-word butuh timestamp WBW pada minimal satu subtitle.',
+	wbwMissingInfo: 'Gaya word-by-word butuh timestamp WBW pada minimal satu takarir.',
 	unsupportedCss: 'Beberapa gaya CSS tidak didukung di kolom ini.',
 	translationWbwMissingMappingInfo:
 		'Gaya word-by-word terjemahan butuh minimal satu mapping terjemahan WBW di editor terjemahan.',
 	wbwStep1:
 		'1. Tambahkan lewat AI-Segmentation dan pastikan Include word-by-word timestamps aktif.',
 	wbwStep2:
-		'2. Atau tambahkan manual di Subtitles Editor dengan menahan E saat cursor berada di atas subtitle.',
+		'2. Atau tambahkan manual di Subtitles Editor dengan menahan E saat cursor berada di atas takarir.',
 	onScreenElements: 'Elemen di layar',
 	customElements: 'Elemen kustom',
 	noCustomElements: 'Belum ada elemen kustom. Tambahkan teks atau gambar untuk memulai.',
@@ -29,13 +29,11 @@ export default {
 	groupSpacing: 'Jarak',
 	groupLayout: 'Tata letak',
 	groupTiming: 'Waktu',
-	groupEffects: 'Efek',
 	groupFade: 'Pudar',
 	groupVideoFrame: 'Bingkai video',
 	groupAdvanced: 'Lanjutan',
 	groupVerseNumber: 'Nomor ayat',
 	groupDecorations: 'Dekorasi',
-	groupTransitions: 'Transisi',
 	pickImage: 'Pilih gambar',
 	bannerCredit: 'Spanduk baru dibuat oleh @isaglace di Discord.'
 } as const;

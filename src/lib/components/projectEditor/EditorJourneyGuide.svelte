@@ -6,21 +6,7 @@
 	import { globalState } from '$lib/runes/main.svelte';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 
-	type GuideCopy = {
-		firstVideoGuide: () => string;
-		guideStep: (args: { current: number; total: number }) => string;
-		guideMedia: () => string;
-		guideSubtitles: () => string;
-		guideTranslations: () => string;
-		guideStyle: () => string;
-		guideExport: () => string;
-		optional: () => string;
-		hideGuide: () => string;
-		showGuideAgainQuestion: () => string;
-		nextStep: (args: { step: string }) => string;
-	};
-
-	const copy = $derived($LL.editor as unknown as GuideCopy);
+	const copy = $derived($LL.editor);
 	const steps = $derived([
 		{
 			tab: ProjectEditorTabs.VideoEditor,

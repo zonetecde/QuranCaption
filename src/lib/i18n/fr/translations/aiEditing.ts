@@ -1,6 +1,7 @@
 export default {
-	aiBoldStarting: 'Début de la mise en gras par IA pour {segments} segments en {batches} lots.',
-	aiBoldSegments: 'Mise en gras par IA appliquée à {applied}/{total} segments.',
+	aiBoldStarting:
+		'Début de la mise en gras par IA pour {segments} {{segments:segment|segments}} en {batches} {{batches:lot|lots}}.',
+	aiBoldSegments: 'Mise en gras par IA appliquée à {applied}/{total} {{total:segment|segments}}.',
 	aiBoldDescription:
 		'La mise en gras par IA remplace le gras uniquement dans les segments traités. L’italique et le soulignement sont conservés.',
 	aiBoldRunHint:
@@ -16,15 +17,16 @@ export default {
 	includeBoldSegments: 'Inclure les segments contenant déjà du gras',
 	includeBoldSegmentsHint:
 		'Si cette option est activée, l’IA peut remplacer le gras dans les segments qui en contiennent déjà.',
-	trimStarting: 'Début du découpage avancé pour {verses} versets en {batches} lots.',
-	trimBatchQueued: '{label} : {verses} versets, {words} mots.',
+	trimStarting:
+		'Début du découpage avancé pour {verses} {{verses:verset|versets}} en {batches} {{batches:lot|lots}}.',
+	trimBatchQueued: '{label} : {verses} {{verses:verset|versets}}, {words} {{words:mot|mots}}.',
 	trimAligned:
-		'Alignement appliqué à {applied}/{total} versets complets, soit {segments} segments alignés.',
+		'Alignement appliqué à {applied}/{total} {{total:verset complet|versets complets}}, soit {segments} {{segments:segment aligné|segments alignés}}.',
 	trimBatchRejected: 'Aucun verset de ce lot n’a passé la validation.',
 	trimRemappingFailed:
-		'{count} segments conservés et marqués « Erreur IA » suite à l’échec de la réattribution des plages de mots.',
+		'Échec du réalignement des mots. {count} {{count:segment conservé et marqué|segments conservés et marqués}} « Erreur IA ».',
 	trimSummary:
-		'{successful}/{total} lots entièrement réussis. L’IA a défini {segments} segments. {errors} segments marqués « Erreur IA » sont à vérifier. Au total, {failed} versets ont rencontré des problèmes.',
+		'Lots réussis : {successful}/{total}. Segments définis par l’IA : {segments}. Segments marqués « Erreur IA » à vérifier : {errors}. Versets concernés par une erreur : {failed}.',
 	noEligibleVersesTitle: 'Aucun verset admissible',
 	trimAlreadyComplete: 'Le découpage avancé de l’édition sélectionnée semble déjà terminé.',
 	latestRunRecap: 'Résumé de la dernière exécution',
@@ -32,9 +34,9 @@ export default {
 	aiSetSegments: 'Segments définis par l’IA',
 	aiErrorSegments: 'Segments avec erreur IA à vérifier',
 	rejectedVerses: 'Versets rejetés à la validation',
-	cleanVersesHint: 'versets découpés avec succès par l’IA.',
+	cleanVersesHint: '{count} {{count:verset découpé|versets découpés}} avec succès par l’IA.',
 	problemVersesHint:
-		'versets ont rencontré des problèmes de validation ou de réattribution. Consultez le journal d’activité ci-dessous pour en connaître la cause exacte.',
+		'Échec de la validation ou du réalignement pour {count} {{count:verset|versets}}. Consultez le journal d’activité pour en connaître la cause.',
 	running: 'En cours...',
 	runAdvancedAiTrimming: 'Lancer le découpage avancé par IA',
 	promptEstimate: 'Estimation basée uniquement sur la taille de la requête et de la réponse.',

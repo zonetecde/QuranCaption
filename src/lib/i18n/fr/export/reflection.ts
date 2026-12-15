@@ -17,7 +17,7 @@ export default {
 		'Impossible de charger les réflexions liées. Veuillez réessayer dans un instant.',
 	reflectionNoExamples: 'Aucune réflexion liée n’est encore disponible pour cette sélection.',
 	reflectionContributor: 'Contributeur QuranReflect',
-	reflectionLikes: '{count} mentions J’aime',
+	reflectionLikes: '{count} {{count:mention J’aime|mentions J’aime}}',
 	reflectionReadMore: 'Lire la suite',
 	reflectionComposerLabel: 'Que signifie ce passage pour vous ?',
 	reflectionWholePlaceholder: 'Cette sourate, {surah}, compte pour moi parce que…',

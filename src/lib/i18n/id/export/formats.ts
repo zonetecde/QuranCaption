@@ -1,5 +1,5 @@
 export default {
-	exportType: 'Tipe export',
+	exportType: 'Tipe ekspor',
 	exportHeading: 'Ekspor',
 	videoExportOption: 'Video',
 	videoExportDescription: 'Ekspor video hasil render penuh',

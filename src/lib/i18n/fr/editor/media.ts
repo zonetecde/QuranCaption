@@ -2,7 +2,7 @@ export default {
 	removeAsset: 'Supprimer l’élément',
 	removeAssetConfirm: 'Êtes-vous sûr de vouloir retirer cet élément du projet ?',
 	removeSelectedAssetsConfirm:
-		'Êtes-vous sûr de vouloir retirer les {count} éléments sélectionnés du projet ?',
+		'Retirer {{count:l’élément sélectionné|les éléments sélectionnés}} du projet ({count}) ?',
 	alsoDeleteFile: 'Supprimer également le fichier du disque',
 	actionCannotBeUndone: 'Attention : cette action est irréversible.',
 	regenerateWaveforms: 'Régénérer les formes d’onde',
@@ -46,6 +46,5 @@ export default {
 	projectAssetsLabel: 'Éléments du projet',
 	addAssetLabel: 'Ajouter un élément',
 	dropFilesHere: 'Déposez vos fichiers ici',
-	supportMediaTypes: 'Prise en charge des fichiers audio, vidéo et image',
-	audioAsset: 'Élément audio'
+	supportMediaTypes: 'Prise en charge des fichiers audio, vidéo et image'
 } as const;

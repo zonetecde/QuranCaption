@@ -3,9 +3,7 @@
 	import LL from '$lib/i18n/i18n-svelte';
 
 	const wizard = getSharedWizard();
-	const audioLaneLabel = $derived(
-		($LL.editor as unknown as { audioLaneLabel: () => string }).audioLaneLabel()
-	);
+	const audioLaneLabel = $derived($LL.editor.audioLaneLabel());
 	const versionLabel = $derived(() =>
 		wizard.selection.aiVersion === 'legacy_v1'
 			? 'Legacy V1'

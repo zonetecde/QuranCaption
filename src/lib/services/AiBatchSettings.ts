@@ -1,9 +1,7 @@
 import type { AITranslationSettings } from '$lib/classes/Settings.svelte';
-import type settingsCopy from '$lib/i18n/en/settings';
 
 export const ANALYSIS_BATCH_SIZES = [2000, 500, 250, 100, 50, 25];
 export const TRANSLATION_BATCH_SIZES = [8000, 3000, 1500, 650, 300, 150];
-export type AiBatchCopy = { [K in keyof typeof settingsCopy.aiBatches]: () => string };
 type BatchSettings = Partial<
 	Pick<AITranslationSettings, 'analysisBatchSize' | 'projectTranslationBatchWords'>
 >;

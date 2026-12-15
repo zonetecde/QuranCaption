@@ -16,7 +16,6 @@ export default {
 		'Ce preset utilise des polices qui ne sont pas installées sur votre système. Certains sous-titres risquent de ne pas s’afficher correctement.',
 	inputText: 'Entrée',
 	loadingShortcuts: 'Chargement des raccourcis...',
-	openOnlineDocumentation: 'Ouvrir la documentation en ligne',
 	autoSegmentButton: 'Segmentation automatique de l’audio en versets coraniques',
 	subtitlesEditorWalkthrough: 'Visite guidée de l’éditeur de sous-titres',
 	latestChangelog: 'Dernier journal des modifications',

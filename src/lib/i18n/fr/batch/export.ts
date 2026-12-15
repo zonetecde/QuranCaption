@@ -1,8 +1,6 @@
 export default {
 	allEligibleProjectsExported: 'Tous les projets éligibles ont été exportés.',
 	someProjectsCouldNotBeExported: 'Certains projets n’ont pas pu être exportés.',
-	exportAll: 'Tout exporter',
-	exportAllProjects: 'Exporter tous les projets',
 	anotherBatchOperationActive: 'Une autre opération Batch modifie les projets.',
 	exportCurrentlyRunning: 'Un export est actuellement en cours.',
 	usingEachProjectSavedSettings: 'Utilisation des réglages d’export sauvegardés de chaque projet.',
@@ -10,8 +8,8 @@ export default {
 	readyToExport: 'Prêts à exporter : {count}',
 	notReadyToExport: 'Non prêts à exporter : {count}',
 	selectOutputFolder: 'Sélectionner le dossier de sortie',
-	exportReadyProjects: 'Exporter les {count} projet(s) prêts',
-	exportSelectedProjects: 'Exporter {count} projet(s)',
+	exportReadyProjects: 'Exporter {{count:le projet prêt|les projets prêts}} ({count})',
+	exportSelectedProjects: 'Exporter {count} {{count:projet|projets}}',
 	exportNonReadyProjects: 'Inclure les projets non prêts',
 	exportNonReadyWarning:
 		'Ils seront tout de même mis en file d’attente et pourront échouer. Les projets introuvables ou déjà en cours d’export restent exclus.',

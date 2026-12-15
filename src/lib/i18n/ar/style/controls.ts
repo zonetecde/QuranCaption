@@ -28,13 +28,11 @@ export default {
 	groupSpacing: 'تباعد',
 	groupLayout: 'التخطيط',
 	groupTiming: 'التوقيت',
-	groupEffects: 'التأثيرات',
 	groupFade: 'تتلاشى',
 	groupVideoFrame: 'إطار الفيديو',
 	groupAdvanced: 'متقدم',
 	groupVerseNumber: 'رقم الآية',
 	groupDecorations: 'الأوسمة',
-	groupTransitions: 'التحولات',
 	pickImage: 'اختر صورة',
 	bannerCredit: 'صمّم اللافتات الجديدة @isaglace على ديسكورد.'
 } as const;

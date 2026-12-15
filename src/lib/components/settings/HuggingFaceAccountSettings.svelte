@@ -10,24 +10,8 @@
 		username: string | null;
 	};
 
-	type Copy = {
-		huggingFaceAccount: () => string;
-		huggingFaceQuotaDescription: () => string;
-		huggingFaceTokenPlaceholder: () => string;
-		huggingFaceConfigured: () => string;
-		huggingFaceNotConfigured: () => string;
-		huggingFaceConnectedBadge: () => string;
-		huggingFaceConfigureBadge: () => string;
-		huggingFaceInvalidToken: () => string;
-		huggingFaceConnect: () => string;
-		huggingFaceDisconnect: () => string;
-		huggingFaceCreateToken: () => string;
-		huggingFaceTokenGuide: () => string;
-		huggingFaceValidationFailed: () => string;
-	};
-
 	let { badge = false }: { badge?: boolean } = $props();
-	let copy = $derived($LL.settings as unknown as Copy);
+	let copy = $derived($LL.settings);
 	let token = $state('');
 	let status = $state<AccountStatus | null>(null);
 	let isLoading = $state(true);

@@ -282,10 +282,7 @@
 		<Item
 			onclick={() => (globalState.uiState.showVideoPreview = !globalState.uiState.showVideoPreview)}
 			><div class="btn-icon">
-				{globalState.uiState.showVideoPreview ? '✓ ' : ''}{Reflect.get(
-					$LL.editor,
-					'showVideoPreview'
-				)()}
+				{globalState.uiState.showVideoPreview ? '✓ ' : ''}{$LL.editor.showVideoPreview()}
 			</div></Item
 		>
 	{:else if track.freeSubtitle && !flags.locked}

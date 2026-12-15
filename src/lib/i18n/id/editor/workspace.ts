@@ -16,7 +16,6 @@ export default {
 		'Prasetel ini memakai font yang belum terpasang di sistem Anda. Beberapa takarir mungkin tidak tampil dengan benar.',
 	inputText: 'Masukan',
 	loadingShortcuts: 'Memuat pintasan...',
-	openOnlineDocumentation: 'Buka dokumentasi online',
 	autoSegmentButton: 'Segmentasikan audio otomatis menjadi ayat Quran',
 	subtitlesEditorWalkthrough: 'Panduan editor takarir',
 	latestChangelog: 'Catatan perubahan terbaru',

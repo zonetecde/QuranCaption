@@ -1,5 +1,5 @@
 export default {
-	noNativeTimingAudio: 'Audio dengan native timing tidak ditemukan di timeline.',
+	noNativeTimingAudio: 'Audio dengan penanda waktu bawaan tidak ditemukan di linimasa.',
 	noTimingDataFound: 'Data timing untuk Qari/surah ini tidak ditemukan.',
 	appliedSubtitlesFromMp3Quran: 'Berhasil menerapkan {count} takarir dari Mp3Quran!',
 	redownloadingFromQuranCom: 'Mengunduh ulang dari Quran.com...',

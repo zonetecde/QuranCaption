@@ -1,5 +1,5 @@
 export default {
-	segmentationSegments: '{count} segment(s)',
+	segmentationSegments: '{count} {{count:segment|segments}}',
 	aiSegmentation: 'Segmentation IA',
 	segmentationNotStarted: 'Non démarrée',
 	segmentationQueued: 'En attente',
@@ -18,14 +18,14 @@ export default {
 	segmentationCompletedTitle: 'Segmentation Batch terminée',
 	segmentationCompletedBody:
 		'{completed} vérifiés automatiquement · {needsReview} à vérifier · {failed} en échec',
-	segmentationIssues: '{count} problème(s)',
+	segmentationIssues: '{count} {{count:problème|problèmes}}',
 	segmentationCoverageCount: '{count} couverture',
 	segmentationLowConfidenceCount: '{count} faible confiance',
 	segmentationReviewTooltip:
 		'{coverage} couverture · {lowConfidence} faible confiance · {long} longs · {wbw} timestamps WBW',
 	segmentationInspecting: 'Vérification des projets et du moteur de segmentation…',
-	segmentationSelectedCount: '{count} projet(s) sélectionné(s)',
-	segmentationEligibleCount: '{count} projet(s) éligible(s)',
+	segmentationSelectedCount: '{count} {{count:projet sélectionné|projets sélectionnés}}',
+	segmentationEligibleCount: '{count} {{count:projet éligible|projets éligibles}}',
 	segmentationRuntime: 'Moteur : {value}',
 	segmentationRuntimeLocal: 'Local',
 	segmentationRuntimeCloud: 'Cloud',
@@ -69,7 +69,8 @@ export default {
 	segmentationErrorHF_TOKEN_REQUIRED:
 		'Le moteur choisi exige un token Hugging Face. Configurez-le dans la fenêtre Segmentation IA normale.',
 	segmentationErrorSETTINGS_UNAVAILABLE: 'Les réglages de segmentation sont indisponibles.',
-	segmentationExistingCount: '{count} projet(s) sélectionné(s) contiennent déjà des sous-titres.',
+	segmentationExistingCount:
+		'{count} {{count:projet sélectionné contient|projets sélectionnés contiennent}} déjà des sous-titres.',
 	segmentationReplaceExisting: 'Remplacer les sous-titres existants dans ces projets',
 	segmentationIgnoredProjects: 'Projets ignorés',
 	segmentationReasonPROJECT_MISSING: 'Projet introuvable',

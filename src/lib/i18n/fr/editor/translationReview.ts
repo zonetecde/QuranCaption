@@ -4,9 +4,9 @@ export default {
 	translationPreview: 'Aperçu de la traduction',
 	selectTranslationsForPreview: 'Sélectionnez des traductions pour l’aperçu',
 	noVersesForTranslation: 'Aucun verset trouvé pour cette traduction',
-	versesCount: '{count} versets',
+	versesCount: '{count} {{count:verset|versets}}',
 	loadingPreview: 'Chargement de l’aperçu...',
-	moreVersesCount: '...+{count} versets de plus',
+	moreVersesCount: '...+{count} {{count:verset|versets}} de plus',
 	noTranslationsFoundModal: 'Aucune traduction trouvée',
 	noTranslationsMatchSearch: 'Aucune traduction ne correspond à votre recherche.',
 	addNewTranslation: 'Ajouter une nouvelle traduction',
@@ -27,7 +27,7 @@ export default {
 	runAiTranslationReview: 'Réviser toutes les traductions',
 	runningAiTranslationReview: 'Révision des traductions...',
 	aiTranslationReviewComplete:
-		'L’IA a vérifié {checked} traductions et en a marqué {marked} à réviser.',
+		'L’IA a vérifié {checked} {{checked:traduction|traductions}} et en a marqué {marked} à réviser.',
 	aiTranslationReviewFailed: 'Échec de la révision IA des traductions : {error}',
 	aiTranslationReviewNoTranslations: 'Aucune traduction du projet n’est disponible à réviser.',
 	filterNoResultsTitle: 'Aucun verset correspondant',
@@ -47,5 +47,5 @@ export default {
 	showInEditor: 'Afficher dans l’éditeur',
 	fetchButton: 'Récupérer',
 	askAi: 'Demander à l’IA',
-	selectedCount: '{count} sélectionné(s)'
+	selectedCount: '{count} {{count:sélectionné|sélectionnés}}'
 } as const;

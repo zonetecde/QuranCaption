@@ -1,7 +1,7 @@
 <script lang="ts">
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
-	import { getAiBatchEnd, getAiBatchLimits, type AiBatchCopy } from '$lib/services/AiBatchSettings';
+	import { getAiBatchEnd, getAiBatchLimits } from '$lib/services/AiBatchSettings';
 
 	let {
 		subtitles,
@@ -12,7 +12,7 @@
 		feature: 'correction' | 'references' | 'rearrangement' | 'translation';
 		total?: number | null;
 	} = $props();
-	const copy = $derived(($LL.settings as unknown as { aiBatches: AiBatchCopy }).aiBatches);
+	const copy = $derived($LL.settings.aiBatches);
 	const count = $derived.by(() => {
 		const limits = getAiBatchLimits(
 			globalState.settings?.aiTranslationSettings,

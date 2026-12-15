@@ -26,7 +26,7 @@
 	let busy = $state(false);
 	let errorMessage = $state('');
 	let previewError = $state(false);
-	const copy = $derived(Reflect.get($LL.editor, 'recitationIntro') as RecitationIntroTranslations);
+	const copy = $derived($LL.editor.recitationIntro as RecitationIntroTranslations);
 	const formulas: IntroFormula[] = $derived(
 		selection === 'both'
 			? ["Isti'adha", 'Basmala']
@@ -90,10 +90,7 @@
 			dialog.close();
 		} catch (error) {
 			console.error('Recitation introduction failed:', error);
-			const messages = Reflect.get(
-				get(LL).editor,
-				'recitationIntro'
-			) as RecitationIntroTranslations;
+			const messages = get(LL).editor.recitationIntro as RecitationIntroTranslations;
 			errorMessage =
 				error instanceof Error &&
 				[messages.invalidSettings(), messages.projectChanged()].includes(error.message)

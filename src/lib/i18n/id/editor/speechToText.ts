@@ -26,7 +26,7 @@ export default {
 		rearrangePreviewDescription:
 			'Bandingkan takarir yang terdampak sebelum dan sesudah penyusunan ulang yang diusulkan.',
 		rearrangeApplyAll: 'Terapkan semua usulan perubahan',
-		rearrangeNoChanges: 'Tidak ada usulan perubahan subtitle.',
+		rearrangeNoChanges: 'Tidak ada usulan perubahan takarir.',
 		rearrangeAction: 'Susun ulang takarir',
 		rearranging: 'Menyusun ulang takarir berdasarkan makna',
 		rearrangeSkipped:
@@ -42,7 +42,7 @@ export default {
 		rearrangeNotice:
 			'Jeda kosong dipertahankan. Jeda terukur selama satu detik atau lebih harus menjadi batas pemisah. Periksa terjemahan setelah penataan ulang.',
 		rearrangeKeyRequired:
-			'Tambahkan kunci API di pengaturan AI teks untuk mengaktifkan penyusunan ulang subtitle.',
+			'Tambahkan kunci API di pengaturan AI teks untuk mengaktifkan penyusunan ulang takarir.',
 		additionalPreferences: 'Preferensi tambahan',
 		additionalPreferencesHint:
 			'Misalnya, pertahankan tiap baris puisi sebagai satu kesatuan atau utamakan kalimat pendek.',
@@ -60,7 +60,7 @@ export default {
 		transcriptKeySettings: 'Pengaturan kunci transkripsi',
 		keyRequired: 'Tambahkan kunci API penyedia yang dipilih di Pengaturan > Kunci transkripsi.',
 		overwriteConfirm:
-			'Linimasa ini sudah berisi subtitle. Ganti semua takarir yang ada dengan transkripsi baru? Jika transkripsi gagal, takarir yang ada tetap dipertahankan. Kamu bisa membatalkan penggantian ini.',
+			'Linimasa ini sudah berisi takarir. Ganti semua takarir yang ada dengan transkripsi baru? Jika transkripsi gagal, takarir yang ada tetap dipertahankan. Kamu bisa membatalkan penggantian ini.',
 		openKeysPage: 'Buka halaman kunci API',
 		containsArabicTerms: 'Audio mungkin juga berisi istilah bahasa Arab',
 		languageHint:
@@ -82,7 +82,7 @@ export default {
 		sourceChanged:
 			'Proyek, klip audio, atau takarir berubah selama pemrosesan. Transkripsi tidak diterapkan.',
 		overlap:
-			'Rentang audio ini sudah berisi subtitle. Pilih klip yang tidak bertumpang tindih dengan takarir yang ada.',
+			'Rentang audio ini sudah berisi takarir. Pilih klip yang tidak bertumpang tindih dengan takarir yang ada.',
 		noAudio: 'Tambahkan klip audio ke linimasa terlebih dahulu.',
 		selectAudio: 'Klip audio di linimasa',
 		saved: 'Pengaturan disimpan.',

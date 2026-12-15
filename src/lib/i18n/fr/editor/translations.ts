@@ -15,14 +15,14 @@ export default {
 	verseSearchPlaceholder: 'Format SS:VV ou doit contenir... (Appuyez sur Entrée pour rechercher)',
 	recentTranslations: 'Traductions récentes',
 	markedTranslationErrors:
-		'{marked}/{checked} segment(s) de traduction marqué(s) comme Erreur sur {verses} verset(s).',
+		'Segments de traduction signalés comme erronés : {marked}/{checked}. Versets concernés : {verses}.',
 	failedToMarkErrors: 'Échec du marquage des erreurs de traduction : {error}',
 	completedByDefault: 'Complété par défaut',
 	automaticallyTrimmed: 'Rogné automatiquement',
 	fetched: 'Récupéré',
 	toReview: 'À réviser',
 	reviewed: 'Révisé',
-	aiTrimmed: 'Rogné par l’IA',
+	aiTrimmed: 'Découpé par l’IA',
 	aiError: 'Erreur IA',
 	errorStatus: 'Erreur',
 	undefinedStatus: 'Inconnu',
@@ -31,7 +31,7 @@ export default {
 	noTranslationsAvailable: 'Aucune traduction disponible',
 	chooseLanguageAndTranslation: 'Choisissez une langue et une traduction',
 	moreCount: '+{count} de plus',
-	translationsSelected: '{count} traductions sélectionnées',
+	translationsSelected: '{count} {{count:traduction sélectionnée|traductions sélectionnées}}',
 	importFromTxt: 'Importer depuis TXT',
 	loadCustomTranslation: 'Charger une traduction personnalisée',
 	importingTxt: 'Importation TXT en cours...',
@@ -41,5 +41,5 @@ export default {
 	txtSampleLine1: '1|1|Au nom d’Allah, le Tout Miséricordieux, le Très Miséricordieux.',
 	txtSampleLine2: '1|2|Louange à Allah, Seigneur de l’univers.',
 	txtSampleLine3: '1|3|Le Tout Miséricordieux, le Très Miséricordieux,',
-	availableCount: '{count} disponible(s)'
+	availableCount: '{count} {{count:disponible|disponibles}}'
 } as const;

@@ -79,7 +79,8 @@
 		target?: ExplorerSelection;
 	};
 	type HomeCard =
-		{ kind: 'project'; detail: ProjectDetail } | { kind: 'batch'; detail: BatchDetail };
+		| { kind: 'project'; detail: ProjectDetail }
+		| { kind: 'batch'; detail: BatchDetail };
 
 	/**
 	 * Affiche le popup pour créer un nouveau projet.
@@ -247,12 +248,12 @@
 				return [{ label: get(LL).home.allProjects() }];
 			case 'reciter':
 				return [
-					{ label: get(LL).home.all(), target: ALL_PROJECTS_SELECTION },
+					{ label: get(LL).common.all(), target: ALL_PROJECTS_SELECTION },
 					{ label: selection.reciter }
 				];
 			case 'type':
 				return [
-					{ label: get(LL).home.all(), target: ALL_PROJECTS_SELECTION },
+					{ label: get(LL).common.all(), target: ALL_PROJECTS_SELECTION },
 					{
 						label: selection.reciter,
 						target: { kind: 'reciter', reciter: selection.reciter }
@@ -261,7 +262,7 @@
 				];
 			case 'year':
 				return [
-					{ label: get(LL).home.all(), target: ALL_PROJECTS_SELECTION },
+					{ label: get(LL).common.all(), target: ALL_PROJECTS_SELECTION },
 					{
 						label: selection.reciter,
 						target: { kind: 'reciter', reciter: selection.reciter }
@@ -584,7 +585,7 @@
 
 <div class="compact-scale flex min-h-full flex-col overflow-auto overflow-x-hidden">
 	<div class="my-5 lg:my-8 flex-grow px-4 xl:px-12 xl:mt-14">
-		<div placeholder="Upper section" class="flex gap-4 flex-wrap items-center">
+		<div class="flex gap-4 flex-wrap items-center">
 			<section>
 				<h2 class="text-3xl sm:text-4xl font-bold">{$LL.home.welcomeBack()}</h2>
 				<h4 class="text-secondary">{$LL.home.letsCreate()}</h4>
@@ -638,10 +639,7 @@
 			{/if}
 
 			<section class="min-w-0">
-				<div
-					placeholder="Recent projects"
-					class="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between"
-				>
+				<div class="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
 					<div>
 						<h3 class="flex flex-wrap items-center gap-2 text-2xl font-semibold text-primary">
 							{#each selectionBreadcrumb as item, index (item.label + index)}
@@ -805,7 +803,6 @@
 					{/if}
 				{:else}
 					<div
-						placeholder="Project cards"
 						class={'mt-4 ' +
 							((globalState.settings?.persistentUiState.projectCardView ?? 'grid') === 'list'
 								? 'grid grid-cols-1 gap-3'

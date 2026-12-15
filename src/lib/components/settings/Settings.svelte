@@ -56,17 +56,15 @@
 		'settings_support'
 	);
 	let isSupportModalOpen = $state(false);
-	let defaultValuesCopy = $derived($LL.settings as unknown as { defaultValues: () => string });
-	let apiKeysCopy = $derived($LL.settings as unknown as { apiKeys: () => string });
+	let defaultValuesCopy = $derived($LL.settings);
+	let apiKeysCopy = $derived($LL.settings);
 	let modalBackdropCopy = $derived(
 		$LL.settings as unknown as {
 			dimmedModalBackdrop: () => string;
 			dimmedModalBackdropDescription: () => string;
 		}
 	);
-	let quranFoundationCopy = $derived(
-		$LL.settings as unknown as { quranFoundationIntegration: () => string }
-	);
+	let quranFoundationCopy = $derived($LL.settings);
 
 	/**
 	 * Copie une adresse de portefeuille dans le presse-papiers.
@@ -77,10 +75,10 @@
 	async function copyWalletAddress(address: string, label: string): Promise<void> {
 		try {
 			await navigator.clipboard.writeText(address);
-			toast.success(get(LL).settings.copiedToClipboard({ label }));
+			toast.success(get(LL).donation.walletAddressCopied({ label }));
 		} catch (error) {
 			console.error(`Failed to copy ${label} address:`, error);
-			toast.error(get(LL).settings.unableToCopyWallet());
+			toast.error(get(LL).donation.unableToCopyWallet());
 		}
 	}
 
@@ -480,7 +478,7 @@
 					<h2 class="text-lg font-medium text-primary">{$LL.settings.cryptocurrencyWallets()}</h2>
 
 					<div class="space-y-2">
-						<p class="text-xs text-thirdly">{$LL.settings.tapWalletToCopy()}</p>
+						<p class="text-xs text-thirdly">{$LL.donation.tapWalletToCopy()}</p>
 						{#each DONATION_WALLETS as wallet (wallet.label)}
 							<button
 								class="wallet-card w-full rounded-lg border border-color bg-secondary/70 px-3 py-2 text-start flex items-center justify-between gap-3"

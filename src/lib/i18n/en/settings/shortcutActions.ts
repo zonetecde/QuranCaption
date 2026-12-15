@@ -6,10 +6,7 @@ export default {
 		TIMELINE: 'Timeline'
 	},
 	shortcutCatDesc: {
-		VIDEO_PREVIEW: 'Controls for video playback and preview',
-		SUBTITLES_EDITOR: 'Controls for editing and managing subtitles',
-		PREDEFINED_SUBTITLES: 'Shortcuts to insert pre-defined subtitle clips',
-		TIMELINE: 'Controls for timeline navigation and mouse wheel behavior'
+		PREDEFINED_SUBTITLES: 'Shortcuts to insert pre-defined subtitle clips'
 	},
 	shortcutAction: {
 		MOVE_FORWARD: 'Move Forward',

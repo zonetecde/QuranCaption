@@ -21,14 +21,6 @@
 		onToggle: () => void;
 		onNext: () => void;
 	} = $props();
-
-	const copy = $derived(
-		() =>
-			get(LL).style as unknown as Record<
-				'previousKeyframe' | 'addKeyframe' | 'removeKeyframe' | 'nextKeyframe',
-				() => string
-			>
-	);
 </script>
 
 <div
@@ -41,7 +33,7 @@
 			type="button"
 			class="keyframe-nav"
 			{disabled}
-			title={copy().previousKeyframe()}
+			title={get(LL).style.previousKeyframe()}
 			onclick={(event) => {
 				event.stopPropagation();
 				onPrevious();
@@ -56,7 +48,7 @@
 		class:keyframe-toggle-active={active}
 		disabled={disabled || toggleDisabled}
 		aria-pressed={active}
-		title={active ? copy().removeKeyframe() : copy().addKeyframe()}
+		title={active ? get(LL).style.removeKeyframe() : get(LL).style.addKeyframe()}
 		onclick={(event) => {
 			event.stopPropagation();
 			onToggle();
@@ -69,7 +61,7 @@
 			type="button"
 			class="keyframe-nav"
 			{disabled}
-			title={copy().nextKeyframe()}
+			title={get(LL).style.nextKeyframe()}
 			onclick={(event) => {
 				event.stopPropagation();
 				onNext();

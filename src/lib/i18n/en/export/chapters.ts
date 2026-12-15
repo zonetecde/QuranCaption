@@ -22,7 +22,6 @@ export default {
 	youtubeIntegration: 'YouTube Integration',
 	youtubeIntegrationDescription:
 		'Paste the generated chapter timestamps into your YouTube video description to add chapters.',
-	exportYoutubeChaptersButton: 'Export YouTube Chapters',
 	exportYoutubeChaptersButtonDescription:
 		'Generate chapter timestamps for your YouTube video description'
 } as const;

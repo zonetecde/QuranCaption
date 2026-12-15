@@ -1,7 +1,6 @@
 export default {
 	exportFolder: 'Export Folder',
 	exportFolderDescription: 'Choose where your exported files will be saved.',
-	exportSubtitlesButton: 'Export Subtitles',
 	exportSubtitlesButtonDescription: 'Generate subtitle files with your selected configuration',
 	exportProjectData: 'Export Project Data',
 	exportProjectDataDescription:
@@ -27,7 +26,6 @@ export default {
 	projectAssetsIncluded: 'Project Assets Included',
 	projectAssetsIncludedDescription:
 		'The .qc package contains your project configuration and its local assets.',
-	exportProjectDataButton: 'Export Project Data',
 	exportProjectDataButtonDescription:
 		'Generate a JSON file containing your entire project configuration',
 	exportProjectPackageButtonDescription:

@@ -290,7 +290,7 @@
 			class="btn-accent px-6 py-3 font-medium"
 			onclick={() => Exporter.exportYtbChapters(globalState.currentProject!)}
 		>
-			{$LL.export.exportYoutubeChaptersButton()}
+			{$LL.export.exportYoutubeChapters()}
 		</button>
 		<p class="text-thirdly text-xs mt-2 text-center">
 			{$LL.export.exportYoutubeChaptersButtonDescription()}

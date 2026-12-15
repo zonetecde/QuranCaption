@@ -5,7 +5,6 @@
 	import Exporter from '$lib/classes/Exporter';
 	import { getProjectSession } from '$lib/editor/projectSession';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import type { ManualAiCopy } from '$lib/services/ManualAiSession.svelte';
 	import Settings, { type PerformanceProfile } from '$lib/classes/Settings.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { slide } from 'svelte/transition';
@@ -288,7 +287,7 @@
 		}
 
 		const exportCopy = get(LL).export as unknown as MeaningExportCopy;
-		const manualCopy = (get(LL).editor as unknown as { manualAi: ManualAiCopy }).manualAi;
+		const manualCopy = get(LL).editor.manualAi;
 		const aiSettings = globalState.settings?.aiTranslationSettings;
 		const sourceProject = globalState.currentProject;
 		if (!sourceProject) return;

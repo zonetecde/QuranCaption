@@ -1,6 +1,6 @@
 export default {
-	exportYoutubeChapters: 'Ekspor Chapter YouTube',
-	exportYoutubeChaptersDescription: 'Buat timestamp chapter untuk deskripsi video YouTube Anda.',
+	exportYoutubeChapters: 'Ekspor Bab YouTube',
+	exportYoutubeChaptersDescription: 'Buat penanda waktu bab untuk deskripsi video YouTube Anda.',
 	chapterGeneration: 'Pembuatan chapter',
 	chapterGenerationDescription: 'Pilih cara mengatur chapter video Anda:',
 	chapterPerSurah: 'Satu chapter per surah',
@@ -20,8 +20,7 @@ export default {
 	howToUse: 'Cara pakai',
 	youtubeIntegration: 'Integrasi YouTube',
 	youtubeIntegrationDescription:
-		'Tempel timestamp chapter yang dihasilkan ke deskripsi video YouTube Anda untuk menambahkan chapter.',
-	exportYoutubeChaptersButton: 'Ekspor Chapter YouTube',
+		'Tempel penanda waktu bab yang dihasilkan ke deskripsi video YouTube Anda untuk menambahkan chapter.',
 	exportYoutubeChaptersButtonDescription:
-		'Buat timestamp chapter untuk deskripsi video YouTube Anda'
+		'Buat penanda waktu bab untuk deskripsi video YouTube Anda'
 } as const;

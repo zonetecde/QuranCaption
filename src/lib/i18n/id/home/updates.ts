@@ -1,5 +1,4 @@
 export default {
-	loadingUpdate: 'Memuat...',
 	installing: 'Menginstal...',
 	downloadingUpdate: 'Sedang unduh update...',
 	updateFailed: 'Update gagal',

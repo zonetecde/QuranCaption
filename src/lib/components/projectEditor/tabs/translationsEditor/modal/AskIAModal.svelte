@@ -17,13 +17,13 @@
 		type AdvancedTrimVerseCandidate,
 		type AdvancedTrimValidationSuccess
 	} from '$lib/services/AdvancedAITrimming';
-	import { ManualAiSession, type ManualAiCopy } from '$lib/services/ManualAiSession.svelte';
+	import { ManualAiSession } from '$lib/services/ManualAiSession.svelte';
 	import toast from 'svelte-5-french-toast';
 	import AdvancedAITrimmingTab from './AdvancedAITrimmingTab.svelte';
 	import TranslationsEditorModalShell from './shared/TranslationsEditorModalShell.svelte';
 
 	let { close, edition }: { close: () => void; edition: Edition } = $props();
-	const copy = $derived(($LL.editor as unknown as { manualAi: ManualAiCopy }).manualAi);
+	const copy = $derived($LL.editor.manualAi);
 	let manualMode = $state(globalState.settings?.aiTranslationSettings.activeModalTab === 'manual');
 	let apiRunning = $state(false);
 	let preparing = $state(false);

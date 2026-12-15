@@ -1,7 +1,7 @@
 export default {
 	firstVideoGuide: 'Video pertama Anda',
 	guideStep: 'Langkah {current} dari {total}',
-	guideMedia: 'Tambahkan tilawah dan tempatkan media di timeline.',
+	guideMedia: 'Tambahkan tilawah dan tempatkan media di linimasa.',
 	guideSubtitles: 'Buat dan selaraskan takarir Al-Qur’an dengan tilawah.',
 	guideTranslations: 'Tambahkan dan sesuaikan terjemahan untuk setiap bagian bila diperlukan.',
 	guideStyle: 'Pilih prasetel, lalu sesuaikan tampilan bila perlu.',

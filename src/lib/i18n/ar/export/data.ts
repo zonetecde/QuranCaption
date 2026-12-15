@@ -1,7 +1,6 @@
 export default {
 	exportFolder: 'مجلد التصدير',
 	exportFolderDescription: 'اختر المكان الذي سيتم حفظ الملفات المصدرة فيه.',
-	exportSubtitlesButton: 'تصدير ترجمات',
 	exportSubtitlesButtonDescription: 'قم بإنشاء ملفات الترجمة بالتكوين الذي حددته',
 	exportProjectData: 'تصدير بيانات المشروع',
 	exportProjectDataDescription:
@@ -27,7 +26,6 @@ export default {
 		'لا يتم تضمين الصوت والفيديو والصورة والملفات الأخرى التي قمت باستيرادها من جهازك. يتم تخزين أسماء الملفات وعناوين URL المصدر فقط.',
 	projectAssetsIncluded: 'وشملت أصول المشروع',
 	projectAssetsIncludedDescription: 'تحتوي الحزمة .qc على تكوين مشروعك وأصوله المحلية.',
-	exportProjectDataButton: 'تصدير بيانات المشروع',
 	exportProjectDataButtonDescription: 'قم بإنشاء ملف JSON يحتوي على تكوين مشروعك بالكامل',
 	exportProjectPackageButtonDescription: 'قم بإنشاء ملف .qc يحتوي على مشروعك بالكامل وأصوله',
 	exportSubtitlesJsonButton: 'تصدير ترجمات JSON',

@@ -3,12 +3,7 @@
 	import Settings from '$lib/classes/Settings.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 
-	type JourneyCopy = {
-		firstVideoGuide: () => string;
-		guideMedia: () => string;
-	};
-
-	const journeyCopy = $derived($LL.editor as unknown as JourneyCopy);
+	const journeyCopy = $derived($LL.editor);
 
 	const PAD = 10;
 	const TOOLTIP_W = 340;

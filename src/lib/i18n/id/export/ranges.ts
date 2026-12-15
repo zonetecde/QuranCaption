@@ -1,12 +1,13 @@
 export default {
 	exportVideo: 'Ekspor Video',
-	configureExportSettings: 'Atur settings export video Anda dan pilih bagian yang ingin di-export.',
+	configureExportSettings:
+		'Atur pengaturan ekspor video Anda dan pilih bagian yang ingin diekspor.',
 	chapterFormat: 'Format bab',
 	textFormat: 'Format teks',
 	placeholders: 'Placeholder',
 	noTranslation: 'Tanpa terjemahan',
 	translationForVerse: 'Terjemahan untuk <verse-translation>',
-	exportRange: 'Rentang export',
+	exportRange: 'Rentang ekspor',
 	timeRangeMode: 'Berdasarkan waktu',
 	verseRangeMode: 'Berdasarkan ayat',
 	meaningRangeMode: 'Berdasarkan makna',
@@ -30,7 +31,7 @@ export default {
 	exportAll: 'Ekspor semua',
 	selectVerseRange: 'Pilih ayat pertama dan terakhir yang ingin diekspor:',
 	selectedVerseRange: '{start} sampai {end}',
-	selectTimeRange: 'Pilih rentang waktu video yang ingin di-export:',
+	selectTimeRange: 'Pilih rentang waktu video yang ingin diekspor:',
 	startTime: 'Waktu mulai',
 	endTime: 'Waktu selesai',
 	addSkip: 'Tambah potongan',
@@ -38,8 +39,8 @@ export default {
 	setSkipStartToCursor: 'Awal di kursor',
 	setSkipEndToCursor: 'Akhir di kursor',
 	removeSkip: 'Hapus potongan',
-	exportDuration: 'Durasi export:',
-	exportVerseRange: 'Rentang ayat export:',
+	exportDuration: 'Durasi ekspor:',
+	exportVerseRange: 'Rentang ayat ekspor:',
 	orientation: 'Orientasi',
 	quality: 'Kualitas'
 } as const;

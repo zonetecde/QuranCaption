@@ -11,8 +11,6 @@ export default {
 	noStockMediaResultsMessage: 'Try different keywords or change the source.',
 	downloadingMediaAsset: 'Downloading...',
 	stockMediaDownloadError: 'Failed to download media: {error}',
-	stockMediaDisclaimer:
-		'You are responsible for crediting the author and providing a link to the original content on {source} as required by their terms of service.',
 	configureApiKeys: 'Configure API keys in Settings > API Keys > Stock Media',
 	pexelsSource: 'Pexels',
 	pinterestSource: 'Pinterest',

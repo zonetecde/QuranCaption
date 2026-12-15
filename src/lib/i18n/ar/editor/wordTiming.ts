@@ -1,7 +1,7 @@
 export default {
 	wbwTimestampGuide:
 		'قم بتشغيل الصوت باستخدام المسافة، ثم اضغط على زر الإدخال في كل مرة تنتهي فيها قراءة الكلمة. انتقل إلى محرر الترجمة لمزيد من الخيارات.',
-	wbwTimestampsMissing: '{count} الترجمة (العناوين) الفرعية تفتقد الطوابع الزمنية لكل كلمة.',
+	wbwTimestampsMissing: 'عدد المقاطع التي ينقصها توقيت الكلمات: {count}.',
 	computeTimestamps: 'حساب الطوابع الزمنية',
 	wbwTimestampsComputed: 'حُسب توقيت الكلمات في {enriched} من أصل {total} من المقاطع النصية.',
 	noWbwTimestampsComputed: 'لا يمكن حساب أي طوابع زمنية WBW. يرجى المحاولة مرة أخرى.',

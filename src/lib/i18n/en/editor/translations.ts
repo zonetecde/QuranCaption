@@ -15,7 +15,7 @@ export default {
 	verseSearchPlaceholder: 'SS:VV format or must contain... (Press Enter to search)',
 	recentTranslations: 'Recent Translations',
 	markedTranslationErrors:
-		'Marked {marked}/{checked} translation segment(s) as Error across {verses} verse(s).',
+		'Marked {marked}/{checked:number} translation {{checked:segment|segments}} as Error across {verses:number} {{verses:verse|verses}}.',
 	failedToMarkErrors: 'Failed to mark translation errors: {error}',
 	completedByDefault: 'Completed by default',
 	automaticallyTrimmed: 'Automatically trimmed',
@@ -31,7 +31,7 @@ export default {
 	noTranslationsAvailable: 'No translations available',
 	chooseLanguageAndTranslation: 'Choose a language and translation',
 	moreCount: '+{count} more',
-	translationsSelected: '{count} translations selected',
+	translationsSelected: '{count:number} {{count:translation|translations}} selected',
 	importFromTxt: 'Import from TXT',
 	loadCustomTranslation: 'Load custom translation',
 	importingTxt: 'Importing TXT...',

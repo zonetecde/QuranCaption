@@ -2,7 +2,7 @@ export default {
 	removeAsset: 'Remove Asset',
 	removeAssetConfirm: 'Are you sure you want to remove this asset from the project?',
 	removeSelectedAssetsConfirm:
-		'Are you sure you want to remove the {count} selected assets from the project?',
+		'Are you sure you want to remove the {count:number} selected {{count:asset|assets}} from the project?',
 	alsoDeleteFile: 'Also delete file from computer',
 	actionCannotBeUndone: 'Warning: This action cannot be undone.',
 	regenerateWaveforms: 'Regenerate Waveforms',
@@ -44,6 +44,5 @@ export default {
 	projectAssetsLabel: 'Project Assets',
 	addAssetLabel: 'Add Asset',
 	dropFilesHere: 'Drop your files here',
-	supportMediaTypes: 'Support for audio, video and image files',
-	audioAsset: 'Audio Asset'
+	supportMediaTypes: 'Support for audio, video and image files'
 } as const;

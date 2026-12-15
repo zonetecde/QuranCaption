@@ -142,7 +142,7 @@
 			onclick={() => onSelectionChange(ALL_PROJECTS_SELECTION)}
 		>
 			<span class="material-icons-outlined tree-icon">folder</span>
-			<span class="tree-name">{$LL.home.all()}</span>
+			<span class="tree-name">{$LL.common.all()}</span>
 			<span class="tree-count">{tree.totalCount}</span>
 		</button>
 

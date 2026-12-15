@@ -12,8 +12,6 @@ export default {
 	unmergeGroup: 'Pisahkan grup',
 	videoClipsSelected:
 		'{count} klip media dipilih. Gaya lapisan dan bingkai video hanya diterapkan pada pilihan ini.',
-	clickToSelect:
-		'Klik takarir atau klip media untuk memilihnya. Ctrl/Cmd+klik memilih item tambahan.',
 	cannotEditGlobalWithSelection:
 		'Gaya global tidak dapat diedit saat klip takarir dipilih. Hapus pilihan untuk mengedit gaya global.',
 	backgroundVisibilityHint: 'Latar belakang hanya terlihat jika gaya Tinggi maksimum diatur.',
@@ -39,6 +37,5 @@ export default {
 	styleOverlaysToInclude: 'Lapisan gaya yang akan disertakan',
 	likePreset: 'Sukai prasetel',
 	downloadAndApply: 'Unduh dan terapkan',
-	minimalQuran: "Al-Qur'an Minimal",
-	global: 'Global'
+	minimalQuran: "Al-Qur'an Minimal"
 } as const;

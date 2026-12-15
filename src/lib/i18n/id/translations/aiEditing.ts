@@ -33,9 +33,9 @@ export default {
 	aiSetSegments: 'Segmen yang ditetapkan AI',
 	aiErrorSegments: 'Segmen dengan kesalahan AI yang perlu ditinjau',
 	rejectedVerses: 'Ayat yang ditolak saat validasi',
-	cleanVersesHint: 'ayat berhasil dipangkas oleh AI.',
+	cleanVersesHint: '{count} ayat berhasil dipotong oleh AI.',
 	problemVersesHint:
-		'ayat bermasalah saat validasi atau pemetaan ulang. Lihat log aktivitas di bawah untuk mengetahui penyebabnya.',
+		'Validasi atau pemetaan ulang gagal untuk {count} ayat. Lihat log aktivitas untuk mengetahui penyebabnya.',
 	running: 'Sedang berjalan...',
 	runAdvancedAiTrimming: 'Jalankan pemangkasan lanjutan dengan AI',
 	promptEstimate: 'Perkiraan hanya berdasarkan ukuran perintah dan keluaran.',

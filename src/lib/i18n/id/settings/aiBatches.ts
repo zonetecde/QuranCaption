@@ -6,7 +6,7 @@ export default {
 			'Pilih jumlah teks yang dikirim per permintaan. Pengaturan ini berlaku untuk semua proyek, dengan atau tanpa kunci API. Perubahan disimpan secara otomatis.',
 		analysisTitle: 'Koreksi, referensi, dan penyusunan ulang',
 		analysisDescription:
-			'Ukuran yang sama digunakan untuk koreksi transkrip, deteksi referensi, dan penyusunan ulang subtitle. Tahap yang berbasis kata menggunakan batas jumlah kata yang setara.',
+			'Ukuran yang sama digunakan untuk koreksi transkrip, deteksi referensi, dan penyusunan ulang takarir. Tahap yang berbasis kata menggunakan batas jumlah kata yang setara.',
 		translationTitle: 'Terjemahan',
 		translationDescription:
 			'Ukuran diatur terpisah karena terjemahan menghasilkan lebih banyak teks.',

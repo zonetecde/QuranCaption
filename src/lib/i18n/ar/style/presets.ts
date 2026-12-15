@@ -14,8 +14,6 @@ export default {
 	enableHifzMode: 'تمكين وضع حفظ',
 	createMemorizationVideos: 'إنشاء مقاطع فيديو بآيات مكررة للمساعدة على الحفظ.',
 	savePreset: 'حفظ الإعداد المسبق',
-	presets: 'الإعدادات المسبقة',
-	communityPresets: 'الإعدادات المسبقة للمجتمع',
 	localPresets: 'الإعدادات المسبقة المحفوظة',
 	publishPreset: 'نشر الإعداد المسبق',
 	communityPresetsHeading: 'الإعدادات المسبقة للمجتمع',
@@ -27,7 +25,5 @@ export default {
 	noCommunityPresetsMessage: 'حاول إجراء بحث أو علامة أو اتجاه آخر.',
 	communitySectionError: 'غير قادر على تحميل الإعدادات المسبقة للمجتمع',
 	presetAuthor: 'بواسطة {author}',
-	applyPreset: 'تطبيق الإعداد المسبق',
-	presetNameLabel: 'الاسم المحدد مسبقًا',
 	chooseFile: 'اختر الملف'
 } as const;

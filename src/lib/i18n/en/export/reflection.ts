@@ -16,7 +16,7 @@ export default {
 	reflectionExamplesError: 'Related reflections could not be loaded. Please try again shortly.',
 	reflectionNoExamples: 'No related reflections are available for this selection yet.',
 	reflectionContributor: 'QuranReflect contributor',
-	reflectionLikes: '{count} likes',
+	reflectionLikes: '{count:number} {{count:like|likes}}',
 	reflectionReadMore: 'Read more',
 	reflectionComposerLabel: 'What does this passage mean to you?',
 	reflectionWholePlaceholder: 'This surah, {surah}, matters to me because…',

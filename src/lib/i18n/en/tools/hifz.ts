@@ -41,7 +41,7 @@ export default {
 	noAudioFoundSilentHifz: 'No audio found. A silent Hifz track will be generated.',
 	addSubtitlesBeforeHifz: 'Add subtitles before generating a Hifz track.',
 	generateHifz: 'Generate Hifz',
-	hifzTrackGenerated: 'Hifz track generated with {count} subtitles.',
+	hifzTrackGenerated: 'Hifz track generated with {count:number} {{count:subtitle|subtitles}}.',
 	hifzConfirmationMessage:
 		'This will create a new track with repeated subtitles. Existing subtitles will not be modified.',
 	keepVisualMergesHint:

@@ -1,13 +1,12 @@
 <script lang="ts">
 	import LL from '$lib/i18n/i18n-svelte';
-	import type { ManualAiCopy } from '$lib/services/ManualAiSession.svelte';
 
 	let {
 		manual = $bindable(false),
 		disabled = false,
 		onchange
 	}: { manual?: boolean; disabled?: boolean; onchange?: () => void } = $props();
-	const copy = $derived(($LL.editor as unknown as { manualAi: ManualAiCopy }).manualAi);
+	const copy = $derived($LL.editor.manualAi);
 </script>
 
 <div class="shrink-0 border-b border-color px-5 py-3">

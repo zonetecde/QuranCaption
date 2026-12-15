@@ -16,7 +16,6 @@ export default {
 		'يستخدم هذا الإعداد المسبق الخطوط غير المثبتة على نظامك. قد لا يتم عرض بعض الترجمات بشكل صحيح.',
 	inputText: 'الإدخال',
 	loadingShortcuts: 'جارٍ تحميل الاختصارات...',
-	openOnlineDocumentation: 'افتح الوثائق عبر الإنترنت',
 	autoSegmentButton: 'تقسيم الصوت تلقائيًا إلى آيات قرآنية',
 	subtitlesEditorWalkthrough: 'شرح محرر الترجمة',
 	latestChangelog: 'أحدث سجل التغيير',

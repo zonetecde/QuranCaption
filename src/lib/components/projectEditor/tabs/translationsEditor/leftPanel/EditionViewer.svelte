@@ -17,7 +17,7 @@
 
 	let { edition }: { edition: Edition } = $props();
 	let skipLegacy = $state(false);
-	const skipLabel = $derived(Reflect.get($LL.editor, 'skipLegacyProjects') as () => string);
+	const skipLabel = $derived($LL.editor.skipLegacyProjects);
 	let showInEditorId = $derived(`showInTranslationsEditor-${edition.name}`);
 	const translationMetadata = $derived(() =>
 		translationCatalog.getTranslationMetadata(edition.language)

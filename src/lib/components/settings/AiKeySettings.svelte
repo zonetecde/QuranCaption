@@ -6,9 +6,7 @@
 	import HuggingFaceAccountSettings from './HuggingFaceAccountSettings.svelte';
 
 	let activeTab = $state<'ai' | 'stock' | 'hugging-face'>('ai');
-	let copy = $derived(
-		$LL.settings as unknown as { apiKeys: () => string; huggingFaceAccount: () => string }
-	);
+	let copy = $derived($LL.settings);
 
 	function persistSettings(): void {
 		void Settings.save();

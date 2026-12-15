@@ -1,5 +1,5 @@
 export default {
-	segmentationSegments: 'مقطع (مقاطع) {count}',
+	segmentationSegments: 'عدد المقاطع: {count}',
 	aiSegmentation: 'تجزئة الذكاء الاصطناعي',
 	segmentationNotStarted: 'لم يبدأ',
 	segmentationQueued: 'في قائمة الانتظار',
@@ -18,14 +18,14 @@ export default {
 	segmentationCompletedTitle: 'تم الانتهاء من تجزئة الدفعة',
 	segmentationCompletedBody:
 		'تم التحقق من {completed} تلقائيًا · {needsReview} بحاجة إلى مراجعة · فشل {failed}',
-	segmentationIssues: 'مشكلة (قضايا) {count}',
+	segmentationIssues: 'عدد المشكلات: {count}',
 	segmentationCoverageCount: 'تغطية {count}',
 	segmentationLowConfidenceCount: '{count} ثقة منخفضة',
 	segmentationReviewTooltip:
 		'تغطية {coverage} · ثقة منخفضة {lowConfidence} · {long} طويلة · الطوابع الزمنية {wbw} WBW',
 	segmentationInspecting: 'التحقق من المشاريع المختارة ومحرك التجزئة...',
-	segmentationSelectedCount: '{count} المشروع (المشاريع) المحددة',
-	segmentationEligibleCount: '{count} المشروع (المشاريع) المؤهلة',
+	segmentationSelectedCount: 'عدد المشاريع المحددة: {count}',
+	segmentationEligibleCount: 'عدد المشاريع المؤهلة: {count}',
 	segmentationRuntime: 'وقت التشغيل: {value}',
 	segmentationRuntimeLocal: 'محلي',
 	segmentationRuntimeCloud: 'سحابة',
@@ -66,7 +66,7 @@ export default {
 	segmentationErrorHF_TOKEN_REQUIRED:
 		'يتطلب المحرك المحدد رمز Hugging Face. قم بتكوينه في نافذة تجزئة الذكاء الاصطناعي العادية.',
 	segmentationErrorSETTINGS_UNAVAILABLE: 'إعدادات التجزئة غير متوفرة.',
-	segmentationExistingCount: '{count} المشروع (المشاريع) المحددة تحتوي بالفعل على ترجمات.',
+	segmentationExistingCount: 'عدد المشاريع المحددة التي تحتوي بالفعل على مقاطع نصية: {count}.',
 	segmentationReplaceExisting: 'استبدال الترجمات الموجودة في هذه المشاريع',
 	segmentationIgnoredProjects: 'مشاريع تم تجاهلها',
 	segmentationReasonPROJECT_MISSING: 'لم يتم العثور على المشروع',

@@ -66,19 +66,14 @@
 	]);
 
 	/**
-	 * Lit une microcopie ajoutée au dictionnaire de style en attendant la génération i18n du hook.
-	 * @param {'mixedValue' | 'localOverride'} key Clé de microcopie à résoudre.
+	 * Résout le libellé de style dans la langue active.
+	 * @param {'mixedValue' | 'localOverride' | 'keyframeInterpolationNotice'} key Clé de microcopie à résoudre.
 	 * @returns {string} Texte localisé.
 	 */
 	function getStyleUiCopy(
 		key: 'mixedValue' | 'localOverride' | 'keyframeInterpolationNotice'
 	): string {
-		return (
-			get(LL).style as unknown as Record<
-				'mixedValue' | 'localOverride' | 'keyframeInterpolationNotice',
-				() => string
-			>
-		)[key]();
+		return get(LL).style[key]();
 	}
 
 	let {
@@ -878,7 +873,7 @@
 						)}
 						{#if ignored.length}
 							<p class="mt-1 text-xs text-red-400 break-words" role="status">
-								{($LL.style as unknown as { unsupportedCss: () => string }).unsupportedCss()}
+								{$LL.style.unsupportedCss()}
 								<bdi dir="ltr" class="font-mono">{ignored.join(', ')}</bdi>
 							</p>
 						{/if}

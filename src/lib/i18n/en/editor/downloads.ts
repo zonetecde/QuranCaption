@@ -1,7 +1,8 @@
 export default {
 	noNativeTimingAudio: 'No native-timing audio found on timeline.',
 	noTimingDataFound: 'No timing data found for this reciter/surah.',
-	appliedSubtitlesFromMp3Quran: 'Applied {count} subtitles from Mp3Quran!',
+	appliedSubtitlesFromMp3Quran:
+		'Applied {count:number} {{count:subtitle|subtitles}} from Mp3Quran!',
 	redownloadingFromQuranCom: 'Re-downloading from Quran.com...',
 	redownloadingFromMp3Quran: 'Re-downloading from MP3Quran...',
 	fetchingTimingQuranCom: 'Fetching timing data from Quran.com...',

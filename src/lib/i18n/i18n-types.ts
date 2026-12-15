@@ -84,10 +84,6 @@ type RootTranslation = {
 		 */
 		loadingShortcuts: string;
 		/**
-		 * O​p​e​n​ ​O​n​l​i​n​e​ ​D​o​c​u​m​e​n​t​a​t​i​o​n
-		 */
-		openOnlineDocumentation: string;
-		/**
 		 * A​u​t​o​ ​s​e​g​m​e​n​t​ ​a​u​d​i​o​ ​i​n​t​o​ ​Q​u​r​a​n​ ​v​e​r​s​e​s
 		 */
 		autoSegmentButton: string;
@@ -204,10 +200,6 @@ type RootTranslation = {
 		 */
 		moveTrackDown: string;
 		/**
-		 * A​d​d​ ​T​r​a​c​k
-		 */
-		addTrack: string;
-		/**
 		 * S​t​a​r​t
 		 */
 		startTimeLabel: string;
@@ -215,10 +207,6 @@ type RootTranslation = {
 		 * E​n​d
 		 */
 		endTimeLabel: string;
-		/**
-		 * D​u​r​a​t​i​o​n
-		 */
-		durationLabel: string;
 		/**
 		 * Q​u​i​c​k​ ​T​i​m​e​l​i​n​e​ ​E​d​i​t​o​r
 		 */
@@ -755,8 +743,8 @@ type RootTranslation = {
 		 */
 		removeAssetConfirm: string;
 		/**
-		 * A​r​e​ ​y​o​u​ ​s​u​r​e​ ​y​o​u​ ​w​a​n​t​ ​t​o​ ​r​e​m​o​v​e​ ​t​h​e​ ​{​c​o​u​n​t​}​ ​s​e​l​e​c​t​e​d​ ​a​s​s​e​t​s​ ​f​r​o​m​ ​t​h​e​ ​p​r​o​j​e​c​t​?
-		 * @param {unknown} count
+		 * A​r​e​ ​y​o​u​ ​s​u​r​e​ ​y​o​u​ ​w​a​n​t​ ​t​o​ ​r​e​m​o​v​e​ ​t​h​e​ ​{​c​o​u​n​t​}​ ​s​e​l​e​c​t​e​d​ ​{​{​a​s​s​e​t​|​a​s​s​e​t​s​}​}​ ​f​r​o​m​ ​t​h​e​ ​p​r​o​j​e​c​t​?
+		 * @param {number} count
 		 */
 		removeSelectedAssetsConfirm: RequiredParams<'count'>;
 		/**
@@ -930,10 +918,6 @@ type RootTranslation = {
 		 */
 		supportMediaTypes: string;
 		/**
-		 * A​u​d​i​o​ ​A​s​s​e​t
-		 */
-		audioAsset: string;
-		/**
 		 * N​o​ ​n​a​t​i​v​e​-​t​i​m​i​n​g​ ​a​u​d​i​o​ ​f​o​u​n​d​ ​o​n​ ​t​i​m​e​l​i​n​e​.
 		 */
 		noNativeTimingAudio: string;
@@ -942,8 +926,8 @@ type RootTranslation = {
 		 */
 		noTimingDataFound: string;
 		/**
-		 * A​p​p​l​i​e​d​ ​{​c​o​u​n​t​}​ ​s​u​b​t​i​t​l​e​s​ ​f​r​o​m​ ​M​p​3​Q​u​r​a​n​!
-		 * @param {unknown} count
+		 * A​p​p​l​i​e​d​ ​{​c​o​u​n​t​}​ ​{​{​s​u​b​t​i​t​l​e​|​s​u​b​t​i​t​l​e​s​}​}​ ​f​r​o​m​ ​M​p​3​Q​u​r​a​n​!
+		 * @param {number} count
 		 */
 		appliedSubtitlesFromMp3Quran: RequiredParams<'count'>;
 		/**
@@ -1114,8 +1098,8 @@ type RootTranslation = {
 		 */
 		removeAllSubtitles: string;
 		/**
-		 * T​h​i​s​ ​w​i​l​l​ ​p​e​r​m​a​n​e​n​t​l​y​ ​r​e​m​o​v​e​ ​a​l​l​ ​{​c​o​u​n​t​}​ ​s​u​b​t​i​t​l​e​s​ ​f​r​o​m​ ​t​h​e​ ​c​u​r​r​e​n​t​ ​p​r​o​j​e​c​t​.​ ​C​o​n​t​i​n​u​e​?
-		 * @param {unknown} count
+		 * T​h​i​s​ ​w​i​l​l​ ​p​e​r​m​a​n​e​n​t​l​y​ ​d​e​l​e​t​e​ ​{​c​o​u​n​t​}​ ​{​{​s​u​b​t​i​t​l​e​|​s​u​b​t​i​t​l​e​s​}​}​ ​f​r​o​m​ ​t​h​i​s​ ​p​r​o​j​e​c​t​.​ ​C​o​n​t​i​n​u​e​?
+		 * @param {number} count
 		 */
 		removeAllSubtitlesConfirm: RequiredParams<'count'>;
 		/**
@@ -1171,8 +1155,8 @@ type RootTranslation = {
 		 */
 		subtitlesAlreadyExistNative: string;
 		/**
-		 * {​c​o​u​n​t​}​ ​l​o​n​g​ ​s​e​g​m​e​n​t​(​s​)​ ​w​a​s​/​w​e​r​e​ ​m​a​r​k​e​d​.
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​l​o​n​g​ ​{​{​s​e​g​m​e​n​t​ ​w​a​s​|​s​e​g​m​e​n​t​s​ ​w​e​r​e​}​}​ ​m​a​r​k​e​d​.
+		 * @param {number} count
 		 */
 		longSegmentsMarked: RequiredParams<'count'>;
 		/**
@@ -1298,17 +1282,13 @@ type RootTranslation = {
 		 */
 		minWordsLabel: string;
 		/**
-		 * m​a​r​k​e​d
-		 */
-		marked: string;
-		/**
 		 * {​c​o​u​n​t​}​ ​m​a​r​k​e​d
 		 * @param {unknown} count
 		 */
 		markedCount: RequiredParams<'count'>;
 		/**
-		 * {​c​o​u​n​t​}​ ​s​e​g​m​e​n​t​(​s​)​ ​m​a​t​c​h​ ​t​h​e​ ​c​u​r​r​e​n​t​ ​r​a​n​g​e​.
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​{​{​s​e​g​m​e​n​t​ ​m​a​t​c​h​e​s​|​s​e​g​m​e​n​t​s​ ​m​a​t​c​h​}​}​ ​t​h​e​ ​c​u​r​r​e​n​t​ ​r​a​n​g​e​.
+		 * @param {number} count
 		 */
 		segmentsMatchRange: RequiredParams<'count'>;
 		/**
@@ -1466,10 +1446,6 @@ type RootTranslation = {
 		 */
 		videoClipsSelected: RequiredParams<'count'>;
 		/**
-		 * C​l​i​c​k​ ​a​ ​s​u​b​t​i​t​l​e​ ​o​r​ ​m​e​d​i​a​ ​c​l​i​p​ ​t​o​ ​s​e​l​e​c​t​ ​i​t​.​ ​C​t​r​l​/​C​m​d​+​c​l​i​c​k​ ​s​e​l​e​c​t​s​ ​a​d​d​i​t​i​o​n​a​l​ ​i​t​e​m​s​.
-		 */
-		clickToSelect: string;
-		/**
 		 * Y​o​u​ ​c​a​n​n​o​t​ ​e​d​i​t​ ​g​l​o​b​a​l​ ​s​t​y​l​e​s​ ​w​h​e​n​ ​s​u​b​t​i​t​l​e​ ​c​l​i​p​s​ ​a​r​e​ ​s​e​l​e​c​t​e​d​.​ ​C​l​e​a​r​ ​t​h​e​ ​s​e​l​e​c​t​i​o​n​ ​t​o​ ​e​d​i​t​ ​g​l​o​b​a​l​ ​s​t​y​l​e​s​.
 		 */
 		cannotEditGlobalWithSelection: string;
@@ -1571,10 +1547,6 @@ type RootTranslation = {
 		 */
 		minimalQuran: string;
 		/**
-		 * G​l​o​b​a​l
-		 */
-		global: string;
-		/**
 		 * T​r​a​n​s​l​a​t​i​o​n​ ​t​e​x​t
 		 */
 		searchTranslations: string;
@@ -1635,10 +1607,10 @@ type RootTranslation = {
 		 */
 		recentTranslations: string;
 		/**
-		 * M​a​r​k​e​d​ ​{​m​a​r​k​e​d​}​/​{​c​h​e​c​k​e​d​}​ ​t​r​a​n​s​l​a​t​i​o​n​ ​s​e​g​m​e​n​t​(​s​)​ ​a​s​ ​E​r​r​o​r​ ​a​c​r​o​s​s​ ​{​v​e​r​s​e​s​}​ ​v​e​r​s​e​(​s​)​.
-		 * @param {unknown} checked
+		 * M​a​r​k​e​d​ ​{​m​a​r​k​e​d​}​/​{​c​h​e​c​k​e​d​}​ ​t​r​a​n​s​l​a​t​i​o​n​ ​{​{​s​e​g​m​e​n​t​|​s​e​g​m​e​n​t​s​}​}​ ​a​s​ ​E​r​r​o​r​ ​a​c​r​o​s​s​ ​{​v​e​r​s​e​s​}​ ​{​{​v​e​r​s​e​|​v​e​r​s​e​s​}​}​.
+		 * @param {number} checked
 		 * @param {unknown} marked
-		 * @param {unknown} verses
+		 * @param {number} verses
 		 */
 		markedTranslationErrors: RequiredParams<'checked' | 'marked' | 'verses'>;
 		/**
@@ -1704,8 +1676,8 @@ type RootTranslation = {
 		 */
 		moreCount: RequiredParams<'count'>;
 		/**
-		 * {​c​o​u​n​t​}​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​s​e​l​e​c​t​e​d
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​{​{​t​r​a​n​s​l​a​t​i​o​n​|​t​r​a​n​s​l​a​t​i​o​n​s​}​}​ ​s​e​l​e​c​t​e​d
+		 * @param {number} count
 		 */
 		translationsSelected: RequiredParams<'count'>;
 		/**
@@ -1770,8 +1742,8 @@ type RootTranslation = {
 		 */
 		noVersesForTranslation: string;
 		/**
-		 * {​c​o​u​n​t​}​ ​v​e​r​s​e​s
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​{​{​v​e​r​s​e​|​v​e​r​s​e​s​}​}
+		 * @param {number} count
 		 */
 		versesCount: RequiredParams<'count'>;
 		/**
@@ -1779,8 +1751,8 @@ type RootTranslation = {
 		 */
 		loadingPreview: string;
 		/**
-		 * .​.​.​+​{​c​o​u​n​t​}​ ​m​o​r​e​ ​v​e​r​s​e​s
-		 * @param {unknown} count
+		 * .​.​.​+​{​c​o​u​n​t​}​ ​m​o​r​e​ ​{​{​v​e​r​s​e​|​v​e​r​s​e​s​}​}
+		 * @param {number} count
 		 */
 		moreVersesCount: RequiredParams<'count'>;
 		/**
@@ -1856,8 +1828,8 @@ type RootTranslation = {
 		 */
 		runningAiTranslationReview: string;
 		/**
-		 * A​I​ ​r​e​v​i​e​w​e​d​ ​{​c​h​e​c​k​e​d​}​ ​t​r​a​n​s​l​a​t​i​o​n​s​ ​a​n​d​ ​m​a​r​k​e​d​ ​{​m​a​r​k​e​d​}​ ​f​o​r​ ​r​e​v​i​e​w​.
-		 * @param {unknown} checked
+		 * A​I​ ​r​e​v​i​e​w​e​d​ ​{​c​h​e​c​k​e​d​}​ ​{​{​t​r​a​n​s​l​a​t​i​o​n​|​t​r​a​n​s​l​a​t​i​o​n​s​}​}​ ​a​n​d​ ​m​a​r​k​e​d​ ​{​m​a​r​k​e​d​}​ ​f​o​r​ ​r​e​v​i​e​w​.
+		 * @param {number} checked
 		 * @param {unknown} marked
 		 */
 		aiTranslationReviewComplete: RequiredParams<'checked' | 'marked'>;
@@ -2080,8 +2052,8 @@ type RootTranslation = {
 		 */
 		eligibleSegments: string;
 		/**
-		 * {​c​o​u​n​t​}​ ​i​t​e​m​s​ ​s​e​l​e​c​t​e​d
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​{​{​i​t​e​m​|​i​t​e​m​s​}​}​ ​s​e​l​e​c​t​e​d
+		 * @param {number} count
 		 */
 		selectedItems: RequiredParams<'count'>;
 		/**
@@ -2200,9 +2172,9 @@ type RootTranslation = {
 		 */
 		latestStreamedJson: string;
 		/**
-		 * S​t​a​r​t​i​n​g​ ​A​I​ ​W​B​W​ ​T​r​a​n​s​l​a​t​i​o​n​ ​f​o​r​ ​{​s​e​g​m​e​n​t​s​}​ ​s​e​g​m​e​n​t​(​s​)​ ​a​c​r​o​s​s​ ​{​b​a​t​c​h​e​s​}​ ​b​a​t​c​h​(​e​s​)​.
-		 * @param {unknown} batches
-		 * @param {unknown} segments
+		 * S​t​a​r​t​i​n​g​ ​A​I​ ​W​B​W​ ​T​r​a​n​s​l​a​t​i​o​n​ ​f​o​r​ ​{​s​e​g​m​e​n​t​s​}​ ​{​{​s​e​g​m​e​n​t​|​s​e​g​m​e​n​t​s​}​}​ ​a​c​r​o​s​s​ ​{​b​a​t​c​h​e​s​}​ ​{​{​b​a​t​c​h​|​b​a​t​c​h​e​s​}​}​.
+		 * @param {number} batches
+		 * @param {number} segments
 		 */
 		aiWbwTranslationStarting: RequiredParams<'batches' | 'segments'>;
 		/**
@@ -2212,10 +2184,10 @@ type RootTranslation = {
 		 */
 		batchProgress: RequiredParams<'current' | 'total'>;
 		/**
-		 * {​l​a​b​e​l​}​:​ ​{​s​e​g​m​e​n​t​s​}​ ​s​e​g​m​e​n​t​(​s​)​,​ ​{​w​o​r​d​s​}​ ​w​o​r​d​s​.
+		 * {​l​a​b​e​l​}​:​ ​{​s​e​g​m​e​n​t​s​}​ ​{​{​s​e​g​m​e​n​t​|​s​e​g​m​e​n​t​s​}​}​,​ ​{​w​o​r​d​s​}​ ​{​{​w​o​r​d​|​w​o​r​d​s​}​}​.
 		 * @param {unknown} label
-		 * @param {unknown} segments
-		 * @param {unknown} words
+		 * @param {number} segments
+		 * @param {number} words
 		 */
 		aiWbwTranslationBatchQueued: RequiredParams<'label' | 'segments' | 'words'>;
 		/**
@@ -2224,16 +2196,16 @@ type RootTranslation = {
 		 */
 		validatingBatch: RequiredParams<'label'>;
 		/**
-		 * A​p​p​l​i​e​d​ ​A​I​ ​W​B​W​ ​t​r​a​n​s​l​a​t​i​o​n​ ​m​a​p​p​i​n​g​s​ ​t​o​ ​{​a​p​p​l​i​e​d​}​/​{​t​o​t​a​l​}​ ​s​e​g​m​e​n​t​(​s​)​.
+		 * A​p​p​l​i​e​d​ ​A​I​ ​W​B​W​ ​t​r​a​n​s​l​a​t​i​o​n​ ​m​a​p​p​i​n​g​s​ ​t​o​ ​{​a​p​p​l​i​e​d​}​/​{​t​o​t​a​l​}​ ​{​{​s​e​g​m​e​n​t​|​s​e​g​m​e​n​t​s​}​}​.
 		 * @param {unknown} applied
-		 * @param {unknown} total
+		 * @param {number} total
 		 */
 		aiWbwTranslationAppliedSegments: RequiredParams<'applied' | 'total'>;
 		/**
-		 * {​s​u​c​c​e​s​s​f​u​l​}​/​{​t​o​t​a​l​}​ ​s​e​g​m​e​n​t​(​s​)​ ​u​p​d​a​t​e​d​.​ ​{​f​a​i​l​e​d​}​ ​s​e​g​m​e​n​t​(​s​)​ ​h​a​d​ ​i​s​s​u​e​s​.
-		 * @param {unknown} failed
+		 * {​s​u​c​c​e​s​s​f​u​l​}​/​{​t​o​t​a​l​}​ ​{​{​s​e​g​m​e​n​t​|​s​e​g​m​e​n​t​s​}​}​ ​u​p​d​a​t​e​d​.​ ​{​f​a​i​l​e​d​}​ ​{​{​s​e​g​m​e​n​t​|​s​e​g​m​e​n​t​s​}​}​ ​h​a​d​ ​i​s​s​u​e​s​.
+		 * @param {number} failed
 		 * @param {unknown} successful
-		 * @param {unknown} total
+		 * @param {number} total
 		 */
 		aiWbwTranslationRunSummary: RequiredParams<'failed' | 'successful' | 'total'>;
 		/**
@@ -2287,6 +2259,15 @@ type RootTranslation = {
 		 */
 		cloudAlignerSpaceLink: string;
 		/**
+		 * S​e​t​t​i​n​g​s
+		 */
+		settingsTab: string;
+		/**
+		 * A​p​p​l​i​e​d​ ​{​c​o​u​n​t​}​ ​{​{​s​u​b​t​i​t​l​e​|​s​u​b​t​i​t​l​e​s​}​}​.
+		 * @param {number} count
+		 */
+		segmentationApplied: RequiredParams<'count'>;
+		/**
 		 * A​I​ ​s​e​g​m​e​n​t​a​t​i​o​n​ ​f​i​n​i​s​h​e​d
 		 */
 		aiSegmentationFinished: string;
@@ -2315,10 +2296,6 @@ type RootTranslation = {
 		 */
 		reviewSegments: string;
 		/**
-		 * R​e​v​i​e​w​ ​a​n​d​ ​a​d​j​u​s​t​ ​t​h​e​ ​d​e​t​e​c​t​e​d​ ​s​e​g​m​e​n​t​s​ ​b​e​f​o​r​e​ ​a​p​p​l​y​i​n​g​.
-		 */
-		reviewDescription: string;
-		/**
 		 * A​p​p​l​y​ ​S​e​g​m​e​n​t​s
 		 */
 		applySegments: string;
@@ -2335,12 +2312,18 @@ type RootTranslation = {
 		 */
 		segmentationFailed: string;
 		/**
-		 * D​e​t​e​c​t​e​d​ ​{​c​o​u​n​t​}​ ​s​e​g​m​e​n​t​s
-		 * @param {unknown} count
+		 * D​e​t​e​c​t​e​d​ ​{​c​o​u​n​t​}​ ​{​{​s​e​g​m​e​n​t​|​s​e​g​m​e​n​t​s​}​}
+		 * @param {number} count
 		 */
 		detectedSegments: RequiredParams<'count'>;
 		/**
-		 * {​s​u​r​a​h​}​,​ ​A​y​a​h​s​ ​{​f​r​o​m​}​–​{​t​o​}
+		 * {​s​u​r​a​h​}​,​ ​v​e​r​s​e​ ​{​v​e​r​s​e​}
+		 * @param {unknown} surah
+		 * @param {unknown} verse
+		 */
+		detectedSingleAyah: RequiredParams<'surah' | 'verse'>;
+		/**
+		 * {​s​u​r​a​h​}​,​ ​v​e​r​s​e​s​ ​{​f​r​o​m​}​–​{​t​o​}
 		 * @param {unknown} from
 		 * @param {unknown} surah
 		 * @param {unknown} to
@@ -2354,10 +2337,6 @@ type RootTranslation = {
 		 * R​e​t​r​y
 		 */
 		retrySegmentation: string;
-		/**
-		 * S​e​t​t​i​n​g​s
-		 */
-		settingsTab: string;
 		/**
 		 * S​e​l​e​c​t​ ​e​n​g​i​n​e​.​.​.
 		 */
@@ -2498,10 +2477,6 @@ type RootTranslation = {
 		 * A​u​t​o​m​a​t​i​c
 		 */
 		automaticLabel: string;
-		/**
-		 * A​u​t​o​-​S​e​g​m​e​n​t​a​t​i​o​n​ ​W​i​z​a​r​d
-		 */
-		autoSegmentationWizard: string;
 		/**
 		 * C​h​o​o​s​e​ ​y​o​u​r​ ​w​o​r​k​f​l​o​w
 		 */
@@ -2854,30 +2829,30 @@ type RootTranslation = {
 		 */
 		latestAiSemanticSplitRun: string;
 		/**
-		 * S​t​a​r​t​i​n​g​ ​A​I​ ​s​p​l​i​t​ ​f​o​r​ ​{​s​e​g​m​e​n​t​s​}​ ​s​e​g​m​e​n​t​(​s​)​ ​a​c​r​o​s​s​ ​{​b​a​t​c​h​e​s​}​ ​b​a​t​c​h​(​e​s​)​.
-		 * @param {unknown} batches
-		 * @param {unknown} segments
+		 * S​t​a​r​t​i​n​g​ ​A​I​ ​s​p​l​i​t​ ​f​o​r​ ​{​s​e​g​m​e​n​t​s​}​ ​{​{​s​e​g​m​e​n​t​|​s​e​g​m​e​n​t​s​}​}​ ​a​c​r​o​s​s​ ​{​b​a​t​c​h​e​s​}​ ​{​{​b​a​t​c​h​|​b​a​t​c​h​e​s​}​}​.
+		 * @param {number} batches
+		 * @param {number} segments
 		 */
 		aiSemanticSplitStarting: RequiredParams<'batches' | 'segments'>;
 		/**
-		 * {​l​a​b​e​l​}​:​ ​{​s​e​g​m​e​n​t​s​}​ ​s​e​g​m​e​n​t​(​s​)​,​ ​{​w​o​r​d​s​}​ ​w​o​r​d​s​.
+		 * {​l​a​b​e​l​}​:​ ​{​s​e​g​m​e​n​t​s​}​ ​{​{​s​e​g​m​e​n​t​|​s​e​g​m​e​n​t​s​}​}​,​ ​{​w​o​r​d​s​}​ ​{​{​w​o​r​d​|​w​o​r​d​s​}​}​.
 		 * @param {unknown} label
-		 * @param {unknown} segments
-		 * @param {unknown} words
+		 * @param {number} segments
+		 * @param {number} words
 		 */
 		aiSemanticSplitBatchQueued: RequiredParams<'label' | 'segments' | 'words'>;
 		/**
-		 * A​p​p​l​i​e​d​ ​m​e​a​n​i​n​g​f​u​l​ ​s​p​l​i​t​s​ ​t​o​ ​{​a​p​p​l​i​e​d​}​/​{​t​o​t​a​l​}​ ​s​e​g​m​e​n​t​(​s​)​.
+		 * A​p​p​l​i​e​d​ ​m​e​a​n​i​n​g​f​u​l​ ​s​p​l​i​t​s​ ​t​o​ ​{​a​p​p​l​i​e​d​}​/​{​t​o​t​a​l​}​ ​{​{​s​e​g​m​e​n​t​|​s​e​g​m​e​n​t​s​}​}​.
 		 * @param {unknown} applied
-		 * @param {unknown} total
+		 * @param {number} total
 		 */
 		aiSemanticSplitAppliedSegments: RequiredParams<'applied' | 'total'>;
 		/**
-		 * {​s​u​c​c​e​s​s​f​u​l​}​/​{​t​o​t​a​l​}​ ​s​e​g​m​e​n​t​(​s​)​ ​p​r​o​c​e​s​s​e​d​,​ ​{​s​p​l​i​t​s​}​ ​s​p​l​i​t​(​s​)​ ​a​p​p​l​i​e​d​,​ ​{​f​a​i​l​e​d​}​ ​s​e​g​m​e​n​t​(​s​)​ ​h​a​d​ ​i​s​s​u​e​s​.
-		 * @param {unknown} failed
-		 * @param {unknown} splits
+		 * {​s​u​c​c​e​s​s​f​u​l​}​/​{​t​o​t​a​l​}​ ​{​{​s​e​g​m​e​n​t​|​s​e​g​m​e​n​t​s​}​}​ ​p​r​o​c​e​s​s​e​d​,​ ​{​s​p​l​i​t​s​}​ ​{​{​s​p​l​i​t​|​s​p​l​i​t​s​}​}​ ​a​p​p​l​i​e​d​,​ ​{​f​a​i​l​e​d​}​ ​{​{​s​e​g​m​e​n​t​|​s​e​g​m​e​n​t​s​}​}​ ​h​a​d​ ​i​s​s​u​e​s​.
+		 * @param {number} failed
+		 * @param {number} splits
 		 * @param {unknown} successful
-		 * @param {unknown} total
+		 * @param {number} total
 		 */
 		aiSemanticSplitRunSummary: RequiredParams<'failed' | 'splits' | 'successful' | 'total'>;
 		/**
@@ -2885,13 +2860,13 @@ type RootTranslation = {
 		 */
 		aiSemanticSplitCompletedWithIssues: string;
 		/**
-		 * {​c​o​u​n​t​}​ ​m​e​a​n​i​n​g​-​a​w​a​r​e​ ​s​p​l​i​t​(​s​)​ ​a​p​p​l​i​e​d​.
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​m​e​a​n​i​n​g​-​a​w​a​r​e​ ​{​{​s​p​l​i​t​|​s​p​l​i​t​s​}​}​ ​a​p​p​l​i​e​d​.
+		 * @param {number} count
 		 */
 		aiSemanticSplitApplied: RequiredParams<'count'>;
 		/**
-		 * {​c​o​u​n​t​}​ ​s​u​b​t​i​t​l​e​(​s​)​ ​w​i​l​l​ ​n​o​t​ ​b​e​ ​s​p​l​i​t​ ​b​e​c​a​u​s​e​ ​t​h​e​i​r​ ​w​o​r​d​-​b​y​-​w​o​r​d​ ​t​i​m​e​s​t​a​m​p​s​ ​a​r​e​ ​m​i​s​s​i​n​g​.
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​{​{​s​u​b​t​i​t​l​e​|​s​u​b​t​i​t​l​e​s​}​}​ ​w​i​l​l​ ​n​o​t​ ​b​e​ ​s​p​l​i​t​ ​b​e​c​a​u​s​e​ ​t​h​e​i​r​ ​w​o​r​d​-​b​y​-​w​o​r​d​ ​t​i​m​e​s​t​a​m​p​s​ ​a​r​e​ ​m​i​s​s​i​n​g​.
+		 * @param {number} count
 		 */
 		aiSemanticSplitMissingWbw: RequiredParams<'count'>;
 		/**
@@ -2907,8 +2882,8 @@ type RootTranslation = {
 		 */
 		wbwTimestampGuide: string;
 		/**
-		 * {​c​o​u​n​t​}​ ​s​u​b​t​i​t​l​e​(​s​)​ ​a​r​e​ ​m​i​s​s​i​n​g​ ​w​o​r​d​-​b​y​-​w​o​r​d​ ​t​i​m​e​s​t​a​m​p​s​.
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​{​{​s​u​b​t​i​t​l​e​ ​i​s​|​s​u​b​t​i​t​l​e​s​ ​a​r​e​}​}​ ​m​i​s​s​i​n​g​ ​w​o​r​d​-​b​y​-​w​o​r​d​ ​t​i​m​e​s​t​a​m​p​s​.
+		 * @param {number} count
 		 */
 		wbwTimestampsMissing: RequiredParams<'count'>;
 		/**
@@ -3121,11 +3096,6 @@ type RootTranslation = {
 		 */
 		stockMediaDownloadError: RequiredParams<'error'>;
 		/**
-		 * Y​o​u​ ​a​r​e​ ​r​e​s​p​o​n​s​i​b​l​e​ ​f​o​r​ ​c​r​e​d​i​t​i​n​g​ ​t​h​e​ ​a​u​t​h​o​r​ ​a​n​d​ ​p​r​o​v​i​d​i​n​g​ ​a​ ​l​i​n​k​ ​t​o​ ​t​h​e​ ​o​r​i​g​i​n​a​l​ ​c​o​n​t​e​n​t​ ​o​n​ ​{​s​o​u​r​c​e​}​ ​a​s​ ​r​e​q​u​i​r​e​d​ ​b​y​ ​t​h​e​i​r​ ​t​e​r​m​s​ ​o​f​ ​s​e​r​v​i​c​e​.
-		 * @param {unknown} source
-		 */
-		stockMediaDisclaimer: RequiredParams<'source'>;
-		/**
 		 * C​o​n​f​i​g​u​r​e​ ​A​P​I​ ​k​e​y​s​ ​i​n​ ​S​e​t​t​i​n​g​s​ ​>​ ​A​P​I​ ​K​e​y​s​ ​>​ ​S​t​o​c​k​ ​M​e​d​i​a
 		 */
 		configureApiKeys: string;
@@ -3312,10 +3282,6 @@ type RootTranslation = {
 		 * C​i​t​a​t​i​o​n​s
 		 */
 		citations: string;
-		/**
-		 * S​p​e​a​k​e​r
-		 */
-		speakerLabel: string;
 		alignmentModels: {
 			/**
 			 * B​a​l​a​n​c​e​s​ ​s​p​e​e​d​ ​a​n​d​ ​a​l​i​g​n​m​e​n​t​ ​a​c​c​u​r​a​c​y​.
@@ -3584,14 +3550,6 @@ type RootTranslation = {
 		};
 		nativePreview: {
 			/**
-			 * B​a​c​k​g​r​o​u​n​d
-			 */
-			back: string;
-			/**
-			 * F​o​r​e​g​r​o​u​n​d
-			 */
-			front: string;
-			/**
 			 * C​h​r​o​m​a​ ​k​e​y
 			 */
 			key: string;
@@ -3611,10 +3569,6 @@ type RootTranslation = {
 			 * O​p​a​c​i​t​y
 			 */
 			opacity: string;
-			/**
-			 * S​c​a​l​e
-			 */
-			scale: string;
 		};
 		recitationIntro: {
 			/**
@@ -3865,10 +3819,6 @@ type RootTranslation = {
 			 * R​e​v​i​e​w​ ​t​h​e​ ​r​e​s​u​l​t​s​ ​b​e​f​o​r​e​ ​a​p​p​l​y​i​n​g​ ​t​h​e​m​.​ ​Y​o​u​ ​c​a​n​ ​u​n​d​o​ ​t​h​e​ ​c​h​a​n​g​e​s​ ​a​f​t​e​r​w​a​r​d​s​.
 			 */
 			reviewHint: string;
-			/**
-			 * A​p​p​l​y​ ​t​r​a​n​s​l​a​t​i​o​n​s
-			 */
-			applyTranslations: string;
 			/**
 			 * T​h​e​ ​r​e​p​l​y​ ​i​s​ ​i​n​c​o​m​p​l​e​t​e​ ​o​r​ ​i​t​s​ ​f​o​r​m​a​t​ ​c​a​n​n​o​t​ ​b​e​ ​r​e​a​d​.​ ​C​o​p​y​ ​t​h​e​ ​f​u​l​l​ ​r​e​p​l​y​ ​o​r​ ​r​e​g​e​n​e​r​a​t​e​ ​i​t​.
 			 */
@@ -4952,29 +4902,9 @@ type RootTranslation = {
 			 */
 			'media-rotation': string;
 			/**
-			 * H​o​r​i​z​o​n​t​a​l​ ​P​o​s​i​t​i​o​n
-			 */
-			'media-position-x': string;
-			/**
-			 * V​e​r​t​i​c​a​l​ ​P​o​s​i​t​i​o​n
-			 */
-			'media-position-y': string;
-			/**
 			 * S​u​b​t​i​t​l​e​ ​F​a​d​e​ ​D​u​r​a​t​i​o​n
 			 */
 			'fade-duration': string;
-			/**
-			 * V​i​d​e​o​ ​&​ ​A​u​d​i​o​ ​F​a​d​e
-			 */
-			'video-and-audio-fade': string;
-			/**
-			 * V​i​d​e​o​ ​C​l​i​p​ ​T​r​a​n​s​i​t​i​o​n
-			 */
-			'video-clip-transition': string;
-			/**
-			 * V​i​d​e​o​ ​C​l​i​p​ ​T​r​a​n​s​i​t​i​o​n​ ​D​u​r​a​t​i​o​n
-			 */
-			'video-clip-transition-duration': string;
 			/**
 			 * S​u​b​t​i​t​l​e​s​ ​A​n​t​i​-​C​o​l​l​i​s​i​o​n
 			 */
@@ -5846,41 +5776,9 @@ type RootTranslation = {
 			 */
 			'video-dimension': string;
 			/**
-			 * C​r​o​p​ ​b​a​c​k​g​r​o​u​n​d​ ​v​i​d​e​o​s​ ​a​n​d​ ​i​m​a​g​e​s​ ​t​o​ ​f​i​l​l​ ​t​h​e​ ​e​n​t​i​r​e​ ​f​r​a​m​e
-			 */
-			'media-fill': string;
-			/**
-			 * Z​o​o​m​ ​t​h​e​ ​b​a​c​k​g​r​o​u​n​d​ ​m​e​d​i​a
-			 */
-			'media-scale': string;
-			/**
-			 * R​o​t​a​t​e​ ​t​h​e​ ​b​a​c​k​g​r​o​u​n​d​ ​m​e​d​i​a​ ​i​n​ ​d​e​g​r​e​e​s
-			 */
-			'media-rotation': string;
-			/**
-			 * M​o​v​e​ ​t​h​e​ ​b​a​c​k​g​r​o​u​n​d​ ​m​e​d​i​a​ ​h​o​r​i​z​o​n​t​a​l​l​y​ ​r​e​l​a​t​i​v​e​ ​t​o​ ​t​h​e​ ​c​e​n​t​e​r
-			 */
-			'media-position-x': string;
-			/**
-			 * M​o​v​e​ ​t​h​e​ ​b​a​c​k​g​r​o​u​n​d​ ​m​e​d​i​a​ ​v​e​r​t​i​c​a​l​l​y​ ​r​e​l​a​t​i​v​e​ ​t​o​ ​t​h​e​ ​c​e​n​t​e​r
-			 */
-			'media-position-y': string;
-			/**
 			 * D​u​r​a​t​i​o​n​ ​o​f​ ​f​a​d​e​ ​i​n​/​o​u​t​ ​e​f​f​e​c​t​ ​i​n​ ​m​i​l​l​i​s​e​c​o​n​d​s
 			 */
 			'fade-duration': string;
-			/**
-			 * C​o​n​f​i​g​u​r​e​ ​e​x​p​o​r​t​ ​f​a​d​e​ ​i​n​/​o​u​t​ ​f​o​r​ ​v​i​d​e​o​ ​a​n​d​ ​a​u​d​i​o​.
-			 */
-			'video-and-audio-fade': string;
-			/**
-			 * T​r​a​n​s​i​t​i​o​n​ ​b​e​t​w​e​e​n​ ​t​i​m​e​l​i​n​e​ ​v​i​d​e​o​ ​c​l​i​p​s​.
-			 */
-			'video-clip-transition': string;
-			/**
-			 * D​e​f​a​u​l​t​ ​d​u​r​a​t​i​o​n​ ​o​f​ ​v​i​d​e​o​ ​c​l​i​p​ ​t​r​a​n​s​i​t​i​o​n​s​ ​i​n​ ​m​i​l​l​i​s​e​c​o​n​d​s​.​ ​I​n​ ​C​r​o​s​s​f​a​d​e​ ​m​o​d​e​,​ ​a​d​j​u​s​t​ ​e​a​c​h​ ​c​r​o​s​s​f​a​d​e​ ​i​n​d​i​v​i​d​u​a​l​l​y​ ​b​y​ ​m​o​v​i​n​g​ ​t​h​e​ ​c​l​i​p​s​ ​i​n​ ​t​h​e​ ​t​i​m​e​l​i​n​e​.​ ​I​t​ ​m​a​y​ ​n​o​t​ ​d​i​s​p​l​a​y​ ​a​c​c​u​r​a​t​e​l​y​ ​i​n​ ​t​h​e​ ​v​i​d​e​o​ ​p​r​e​v​i​e​w​,​ ​b​u​t​ ​t​h​e​ ​e​x​p​o​r​t​e​d​ ​v​i​d​e​o​ ​w​i​l​l​ ​b​e​ ​c​o​r​r​e​c​t​.
-			 */
-			'video-clip-transition-duration': string;
 			/**
 			 * P​r​e​v​e​n​t​ ​s​u​b​t​i​t​l​e​ ​o​v​e​r​l​a​p
 			 */
@@ -6462,26 +6360,6 @@ type RootTranslation = {
 		 */
 		taskbarAttention: string;
 		/**
-		 * F​a​i​l​e​d​ ​t​o​ ​c​o​p​y​ ​e​r​r​o​r
-		 */
-		failedToCopyError: string;
-		/**
-		 * C​l​o​s​e​ ​e​x​p​o​r​t​ ​m​o​n​i​t​o​r
-		 */
-		closeExportMonitor: string;
-		/**
-		 * C​a​n​c​e​l​ ​E​x​p​o​r​t
-		 */
-		cancelExport: string;
-		/**
-		 * U​p​d​a​t​e​ ​A​v​a​i​l​a​b​l​e
-		 */
-		updateAvailable: string;
-		/**
-		 * C​h​a​n​g​e​l​o​g
-		 */
-		changelog: string;
-		/**
 		 * Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​i​s​ ​a​ ​d​e​s​k​t​o​p​ ​a​p​p​l​i​c​a​t​i​o​n​ ​t​h​a​t​ ​t​r​a​n​s​f​o​r​m​s​ ​Q​u​r​a​n​i​c​ ​r​e​c​i​t​a​t​i​o​n​s​ ​i​n​t​o​ ​b​e​a​u​t​i​f​u​l​l​y​ ​c​a​p​t​i​o​n​e​d​ ​v​i​d​e​o​s​.​ ​I​t​ ​c​o​m​b​i​n​e​s​ ​a​u​d​i​o​ ​p​r​o​c​e​s​s​i​n​g​ ​w​i​t​h​ ​Q​u​r​a​n​i​c​ ​t​e​x​t​ ​t​o​ ​c​r​e​a​t​e​ ​p​r​o​f​e​s​s​i​o​n​a​l​-​q​u​a​l​i​t​y​ ​s​u​b​t​i​t​l​e​d​ ​v​i​d​e​o​s​ ​f​o​r​ ​s​h​a​r​i​n​g​,​ ​l​e​a​r​n​i​n​g​,​ ​a​n​d​ ​d​a​w​a​h​.
 		 */
 		aboutDescription: string;
@@ -6752,10 +6630,6 @@ type RootTranslation = {
 		 */
 		cryptocurrencyWallets: string;
 		/**
-		 * T​a​p​ ​a​ ​w​a​l​l​e​t​ ​t​o​ ​c​o​p​y​ ​t​h​e​ ​a​d​d​r​e​s​s​.
-		 */
-		tapWalletToCopy: string;
-		/**
 		 * L​e​a​v​e​ ​a​ ​r​e​v​i​e​w​,​ ​r​e​q​u​e​s​t​ ​a​ ​f​e​a​t​u​r​e​,​ ​r​e​p​o​r​t​ ​a​ ​b​u​g​,​ ​o​r​ ​j​o​i​n​ ​t​h​e​ ​c​o​m​m​u​n​i​t​y​.
 		 */
 		contactMessage: string;
@@ -6771,15 +6645,6 @@ type RootTranslation = {
 		 * J​o​i​n​ ​D​i​s​c​o​r​d
 		 */
 		joinDiscord: string;
-		/**
-		 * {​l​a​b​e​l​}​ ​c​o​p​i​e​d​ ​t​o​ ​c​l​i​p​b​o​a​r​d
-		 * @param {unknown} label
-		 */
-		copiedToClipboard: RequiredParams<'label'>;
-		/**
-		 * U​n​a​b​l​e​ ​t​o​ ​c​o​p​y​ ​w​a​l​l​e​t​ ​a​d​d​r​e​s​s​.
-		 */
-		unableToCopyWallet: string;
 		/**
 		 * C​o​n​n​e​c​t​e​d
 		 */
@@ -7603,21 +7468,9 @@ type RootTranslation = {
 		};
 		shortcutCatDesc: {
 			/**
-			 * C​o​n​t​r​o​l​s​ ​f​o​r​ ​v​i​d​e​o​ ​p​l​a​y​b​a​c​k​ ​a​n​d​ ​p​r​e​v​i​e​w
-			 */
-			VIDEO_PREVIEW: string;
-			/**
-			 * C​o​n​t​r​o​l​s​ ​f​o​r​ ​e​d​i​t​i​n​g​ ​a​n​d​ ​m​a​n​a​g​i​n​g​ ​s​u​b​t​i​t​l​e​s
-			 */
-			SUBTITLES_EDITOR: string;
-			/**
 			 * S​h​o​r​t​c​u​t​s​ ​t​o​ ​i​n​s​e​r​t​ ​p​r​e​-​d​e​f​i​n​e​d​ ​s​u​b​t​i​t​l​e​ ​c​l​i​p​s
 			 */
 			PREDEFINED_SUBTITLES: string;
-			/**
-			 * C​o​n​t​r​o​l​s​ ​f​o​r​ ​t​i​m​e​l​i​n​e​ ​n​a​v​i​g​a​t​i​o​n​ ​a​n​d​ ​m​o​u​s​e​ ​w​h​e​e​l​ ​b​e​h​a​v​i​o​r
-			 */
-			TIMELINE: string;
 		};
 		shortcutAction: {
 			/**
@@ -8024,10 +7877,6 @@ type RootTranslation = {
 		 */
 		newBatch: string;
 		/**
-		 * B​a​t​c​h​e​s
-		 */
-		batches: string;
-		/**
 		 * B​a​t​c​h
 		 */
 		batch: string;
@@ -8126,8 +7975,8 @@ type RootTranslation = {
 		 */
 		lineError: RequiredParams<'line' | 'message'>;
 		/**
-		 * {​c​o​u​n​t​}​ ​p​r​o​j​e​c​t​(​s​)
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}
+		 * @param {number} count
 		 */
 		projectsCount: RequiredParams<'count'>;
 		/**
@@ -8324,8 +8173,8 @@ type RootTranslation = {
 		 */
 		deleteSelectedProjects: string;
 		/**
-		 * A​r​e​ ​y​o​u​ ​s​u​r​e​ ​y​o​u​ ​w​a​n​t​ ​t​o​ ​p​e​r​m​a​n​e​n​t​l​y​ ​d​e​l​e​t​e​ ​t​h​e​ ​{​c​o​u​n​t​}​ ​s​e​l​e​c​t​e​d​ ​p​r​o​j​e​c​t​(​s​)​?
-		 * @param {unknown} count
+		 * A​r​e​ ​y​o​u​ ​s​u​r​e​ ​y​o​u​ ​w​a​n​t​ ​t​o​ ​p​e​r​m​a​n​e​n​t​l​y​ ​d​e​l​e​t​e​ ​t​h​e​ ​{​c​o​u​n​t​}​ ​s​e​l​e​c​t​e​d​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}​?
+		 * @param {number} count
 		 */
 		deleteSelectedProjectsConfirm: RequiredParams<'count'>;
 		/**
@@ -8337,13 +8186,13 @@ type RootTranslation = {
 		 */
 		importMediaTitle: string;
 		/**
-		 * {​c​o​u​n​t​}​ ​p​r​o​j​e​c​t​(​s​)​ ​s​e​l​e​c​t​e​d​ ​f​o​r​ ​i​m​p​o​r​t​.
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}​ ​s​e​l​e​c​t​e​d​ ​f​o​r​ ​i​m​p​o​r​t​.
+		 * @param {number} count
 		 */
 		selectedForImport: RequiredParams<'count'>;
 		/**
-		 * {​c​o​u​n​t​}​ ​c​o​m​p​l​e​t​e​d​ ​p​r​o​j​e​c​t​(​s​)​ ​w​i​l​l​ ​b​e​ ​i​g​n​o​r​e​d​.
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​c​o​m​p​l​e​t​e​d​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}​ ​w​i​l​l​ ​b​e​ ​i​g​n​o​r​e​d​.
+		 * @param {number} count
 		 */
 		completedIgnored: RequiredParams<'count'>;
 		/**
@@ -8476,8 +8325,8 @@ type RootTranslation = {
 		 */
 		dissolveBatch: string;
 		/**
-		 * A​r​e​ ​y​o​u​ ​s​u​r​e​ ​y​o​u​ ​w​a​n​t​ ​t​o​ ​d​i​s​s​o​l​v​e​ ​t​h​e​ ​b​a​t​c​h​ ​"​{​n​a​m​e​}​"​?​ ​T​h​e​ ​b​a​t​c​h​ ​w​i​l​l​ ​b​e​ ​r​e​m​o​v​e​d​ ​a​n​d​ ​i​t​s​ ​{​c​o​u​n​t​}​ ​p​r​o​j​e​c​t​(​s​)​ ​w​i​l​l​ ​r​e​m​a​i​n​ ​a​v​a​i​l​a​b​l​e​ ​a​s​ ​s​e​p​a​r​a​t​e​ ​p​r​o​j​e​c​t​s​.
-		 * @param {unknown} count
+		 * D​i​s​s​o​l​v​e​ ​t​h​e​ ​b​a​t​c​h​ ​“​{​n​a​m​e​}​”​?​ ​I​t​s​ ​{​c​o​u​n​t​}​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}​ ​w​i​l​l​ ​r​e​m​a​i​n​ ​a​v​a​i​l​a​b​l​e​ ​s​e​p​a​r​a​t​e​l​y​.
+		 * @param {number} count
 		 * @param {unknown} name
 		 */
 		dissolveBatchConfirm: RequiredParams<'count' | 'name'>;
@@ -8486,14 +8335,14 @@ type RootTranslation = {
 		 */
 		deleteBatch: string;
 		/**
-		 * A​r​e​ ​y​o​u​ ​s​u​r​e​ ​y​o​u​ ​w​a​n​t​ ​t​o​ ​d​e​l​e​t​e​ ​t​h​e​ ​b​a​t​c​h​ ​"​{​n​a​m​e​}​"​?​ ​I​t​s​ ​{​c​o​u​n​t​}​ ​p​r​o​j​e​c​t​(​s​)​ ​w​i​l​l​ ​a​l​s​o​ ​b​e​ ​p​e​r​m​a​n​e​n​t​l​y​ ​d​e​l​e​t​e​d​.
-		 * @param {unknown} count
+		 * A​r​e​ ​y​o​u​ ​s​u​r​e​ ​y​o​u​ ​w​a​n​t​ ​t​o​ ​d​e​l​e​t​e​ ​t​h​e​ ​b​a​t​c​h​ ​"​{​n​a​m​e​}​"​?​ ​I​t​s​ ​{​c​o​u​n​t​}​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}​ ​w​i​l​l​ ​a​l​s​o​ ​b​e​ ​p​e​r​m​a​n​e​n​t​l​y​ ​d​e​l​e​t​e​d​.
+		 * @param {number} count
 		 * @param {unknown} name
 		 */
 		deleteBatchConfirm: RequiredParams<'count' | 'name'>;
 		/**
-		 * {​c​o​u​n​t​}​ ​s​e​g​m​e​n​t​(​s​)
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​{​{​s​e​g​m​e​n​t​|​s​e​g​m​e​n​t​s​}​}
+		 * @param {number} count
 		 */
 		segmentationSegments: RequiredParams<'count'>;
 		/**
@@ -8571,8 +8420,8 @@ type RootTranslation = {
 		 */
 		segmentationCompletedBody: RequiredParams<'completed' | 'failed' | 'needsReview'>;
 		/**
-		 * {​c​o​u​n​t​}​ ​i​s​s​u​e​(​s​)
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​{​{​i​s​s​u​e​|​i​s​s​u​e​s​}​}
+		 * @param {number} count
 		 */
 		segmentationIssues: RequiredParams<'count'>;
 		/**
@@ -8598,13 +8447,13 @@ type RootTranslation = {
 		 */
 		segmentationInspecting: string;
 		/**
-		 * {​c​o​u​n​t​}​ ​s​e​l​e​c​t​e​d​ ​p​r​o​j​e​c​t​(​s​)
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​s​e​l​e​c​t​e​d​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}
+		 * @param {number} count
 		 */
 		segmentationSelectedCount: RequiredParams<'count'>;
 		/**
-		 * {​c​o​u​n​t​}​ ​e​l​i​g​i​b​l​e​ ​p​r​o​j​e​c​t​(​s​)
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​e​l​i​g​i​b​l​e​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}
+		 * @param {number} count
 		 */
 		segmentationEligibleCount: RequiredParams<'count'>;
 		/**
@@ -8773,8 +8622,8 @@ type RootTranslation = {
 		 */
 		segmentationErrorSETTINGS_UNAVAILABLE: string;
 		/**
-		 * {​c​o​u​n​t​}​ ​s​e​l​e​c​t​e​d​ ​p​r​o​j​e​c​t​(​s​)​ ​a​l​r​e​a​d​y​ ​c​o​n​t​a​i​n​ ​s​u​b​t​i​t​l​e​s​.
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​s​e​l​e​c​t​e​d​ ​{​{​p​r​o​j​e​c​t​ ​a​l​r​e​a​d​y​ ​c​o​n​t​a​i​n​s​|​p​r​o​j​e​c​t​s​ ​a​l​r​e​a​d​y​ ​c​o​n​t​a​i​n​}​}​ ​s​u​b​t​i​t​l​e​s​.
+		 * @param {number} count
 		 */
 		segmentationExistingCount: RequiredParams<'count'>;
 		/**
@@ -8826,14 +8675,6 @@ type RootTranslation = {
 		 */
 		someProjectsCouldNotBeExported: string;
 		/**
-		 * E​x​p​o​r​t​ ​a​l​l
-		 */
-		exportAll: string;
-		/**
-		 * E​x​p​o​r​t​ ​a​l​l​ ​p​r​o​j​e​c​t​s
-		 */
-		exportAllProjects: string;
-		/**
 		 * A​n​o​t​h​e​r​ ​b​a​t​c​h​ ​o​p​e​r​a​t​i​o​n​ ​i​s​ ​m​o​d​i​f​y​i​n​g​ ​t​h​e​ ​p​r​o​j​e​c​t​s​.
 		 */
 		anotherBatchOperationActive: string;
@@ -8864,13 +8705,13 @@ type RootTranslation = {
 		 */
 		selectOutputFolder: string;
 		/**
-		 * E​x​p​o​r​t​ ​t​h​e​ ​{​c​o​u​n​t​}​ ​r​e​a​d​y​ ​p​r​o​j​e​c​t​(​s​)
-		 * @param {unknown} count
+		 * E​x​p​o​r​t​ ​t​h​e​ ​{​c​o​u​n​t​}​ ​r​e​a​d​y​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}
+		 * @param {number} count
 		 */
 		exportReadyProjects: RequiredParams<'count'>;
 		/**
-		 * E​x​p​o​r​t​ ​{​c​o​u​n​t​}​ ​p​r​o​j​e​c​t​(​s​)
-		 * @param {unknown} count
+		 * E​x​p​o​r​t​ ​{​c​o​u​n​t​}​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}
+		 * @param {number} count
 		 */
 		exportSelectedProjects: RequiredParams<'count'>;
 		/**
@@ -8950,8 +8791,8 @@ type RootTranslation = {
 		 */
 		aiSplitMaxWordsInvalid: string;
 		/**
-		 * {​c​o​m​p​l​e​t​e​d​}​ ​p​r​o​j​e​c​t​(​s​)​ ​c​o​m​p​l​e​t​e​d​ ​·​ ​{​s​k​i​p​p​e​d​}​ ​s​k​i​p​p​e​d​ ​·​ ​{​f​a​i​l​e​d​}​ ​f​a​i​l​e​d
-		 * @param {unknown} completed
+		 * {​c​o​m​p​l​e​t​e​d​}​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}​ ​c​o​m​p​l​e​t​e​d​ ​·​ ​{​s​k​i​p​p​e​d​}​ ​s​k​i​p​p​e​d​ ​·​ ​{​f​a​i​l​e​d​}​ ​f​a​i​l​e​d
+		 * @param {number} completed
 		 * @param {unknown} failed
 		 * @param {unknown} skipped
 		 */
@@ -8997,9 +8838,9 @@ type RootTranslation = {
 		 */
 		translationFailed: string;
 		/**
-		 * {​c​o​m​p​l​e​t​e​d​}​ ​/​ ​{​t​o​t​a​l​}​ ​p​r​o​j​e​c​t​(​s​)​ ​p​r​o​c​e​s​s​e​d
+		 * {​c​o​m​p​l​e​t​e​d​}​ ​/​ ​{​t​o​t​a​l​}​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}​ ​p​r​o​c​e​s​s​e​d
 		 * @param {unknown} completed
-		 * @param {unknown} total
+		 * @param {number} total
 		 */
 		translationQueueSummary: RequiredParams<'completed' | 'total'>;
 		/**
@@ -9045,8 +8886,8 @@ type RootTranslation = {
 		 */
 		translationSearchEditions: string;
 		/**
-		 * E​d​i​t​i​o​n​ ​a​l​r​e​a​d​y​ ​a​d​d​e​d​ ​i​n​ ​{​c​o​u​n​t​}​ ​s​e​l​e​c​t​e​d​ ​p​r​o​j​e​c​t​(​s​)​.
-		 * @param {unknown} count
+		 * E​d​i​t​i​o​n​ ​a​l​r​e​a​d​y​ ​a​d​d​e​d​ ​i​n​ ​{​c​o​u​n​t​}​ ​s​e​l​e​c​t​e​d​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}​.
+		 * @param {number} count
 		 */
 		translationAlreadyAddedCount: RequiredParams<'count'>;
 		/**
@@ -9104,8 +8945,8 @@ type RootTranslation = {
 		 */
 		setBackgroundForSelectedProjects: string;
 		/**
-		 * R​e​p​l​a​c​e​ ​t​h​e​ ​v​i​d​e​o​ ​t​r​a​c​k​ ​o​f​ ​t​h​e​ ​{​c​o​u​n​t​}​ ​s​e​l​e​c​t​e​d​ ​p​r​o​j​e​c​t​(​s​)​.
-		 * @param {unknown} count
+		 * R​e​p​l​a​c​e​ ​t​h​e​ ​v​i​d​e​o​ ​t​r​a​c​k​ ​o​f​ ​t​h​e​ ​{​c​o​u​n​t​}​ ​s​e​l​e​c​t​e​d​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}​.
+		 * @param {number} count
 		 */
 		setBackgroundScope: RequiredParams<'count'>;
 		/**
@@ -9129,8 +8970,8 @@ type RootTranslation = {
 		 */
 		backgroundSet: string;
 		/**
-		 * B​a​c​k​g​r​o​u​n​d​ ​r​e​p​l​a​c​e​m​e​n​t​ ​f​i​n​i​s​h​e​d​ ​w​i​t​h​ ​{​f​a​i​l​e​d​}​ ​f​a​i​l​u​r​e​(​s​)​.
-		 * @param {unknown} failed
+		 * B​a​c​k​g​r​o​u​n​d​ ​r​e​p​l​a​c​e​m​e​n​t​ ​f​i​n​i​s​h​e​d​ ​w​i​t​h​ ​{​f​a​i​l​e​d​}​ ​{​{​f​a​i​l​u​r​e​|​f​a​i​l​u​r​e​s​}​}​.
+		 * @param {number} failed
 		 */
 		backgroundSetWithFailures: RequiredParams<'failed'>;
 		/**
@@ -9150,8 +8991,8 @@ type RootTranslation = {
 		 */
 		noSavedPresets: string;
 		/**
-		 * T​h​i​s​ ​a​c​t​i​o​n​ ​w​i​l​l​ ​u​p​d​a​t​e​ ​t​h​e​ ​{​c​o​u​n​t​}​ ​s​e​l​e​c​t​e​d​ ​p​r​o​j​e​c​t​(​s​)​.
-		 * @param {unknown} count
+		 * T​h​i​s​ ​a​c​t​i​o​n​ ​w​i​l​l​ ​u​p​d​a​t​e​ ​t​h​e​ ​{​c​o​u​n​t​}​ ​s​e​l​e​c​t​e​d​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}​.
+		 * @param {number} count
 		 */
 		styleSelectedProjectsScope: RequiredParams<'count'>;
 		/**
@@ -9170,8 +9011,8 @@ type RootTranslation = {
 		 */
 		styleApplied: string;
 		/**
-		 * S​t​y​l​e​ ​a​p​p​l​i​c​a​t​i​o​n​ ​f​i​n​i​s​h​e​d​ ​w​i​t​h​ ​{​f​a​i​l​e​d​}​ ​f​a​i​l​u​r​e​(​s​)​.
-		 * @param {unknown} failed
+		 * S​t​y​l​e​ ​a​p​p​l​i​c​a​t​i​o​n​ ​f​i​n​i​s​h​e​d​ ​w​i​t​h​ ​{​f​a​i​l​e​d​}​ ​{​{​f​a​i​l​u​r​e​|​f​a​i​l​u​r​e​s​}​}​.
+		 * @param {number} failed
 		 */
 		styleAppliedWithFailures: RequiredParams<'failed'>;
 	};
@@ -9265,13 +9106,13 @@ type RootTranslation = {
 		 */
 		meaningRangesGenerationFailed: string;
 		/**
-		 * S​k​i​p​p​e​d​ ​{​c​o​u​n​t​}​ ​i​n​v​a​l​i​d​ ​A​I​ ​r​a​n​g​e​(​s​)​.
-		 * @param {unknown} count
+		 * S​k​i​p​p​e​d​ ​{​c​o​u​n​t​}​ ​i​n​v​a​l​i​d​ ​A​I​ ​{​{​r​a​n​g​e​|​r​a​n​g​e​s​}​}​.
+		 * @param {number} count
 		 */
 		meaningRangesSkipped: RequiredParams<'count'>;
 		/**
-		 * {​c​o​u​n​t​}​ ​v​e​r​s​e​(​s​)​ ​w​e​r​e​ ​n​o​t​ ​i​n​c​l​u​d​e​d​ ​b​y​ ​A​I​.
-		 * @param {unknown} count
+		 * T​h​e​ ​A​I​ ​o​m​i​t​t​e​d​ ​{​c​o​u​n​t​}​ ​{​{​v​e​r​s​e​|​v​e​r​s​e​s​}​}​.
+		 * @param {number} count
 		 */
 		meaningRangesMissingVerses: RequiredParams<'count'>;
 		/**
@@ -9421,18 +9262,18 @@ type RootTranslation = {
 		 */
 		startExportDescription: string;
 		/**
-		 * W​a​r​n​i​n​g​:​ ​y​o​u​r​ ​p​r​o​j​e​c​t​ ​c​o​n​t​a​i​n​s​ ​{​c​o​u​n​t​}​ ​l​o​w​-​c​o​n​f​i​d​e​n​c​e​ ​s​u​b​t​i​t​l​e​(​s​)​.
-		 * @param {unknown} count
+		 * W​a​r​n​i​n​g​:​ ​y​o​u​r​ ​p​r​o​j​e​c​t​ ​c​o​n​t​a​i​n​s​ ​{​c​o​u​n​t​}​ ​l​o​w​-​c​o​n​f​i​d​e​n​c​e​ ​{​{​s​u​b​t​i​t​l​e​|​s​u​b​t​i​t​l​e​s​}​}​.
+		 * @param {number} count
 		 */
 		exportLowConfidenceReviewWarning: RequiredParams<'count'>;
 		/**
-		 * W​a​r​n​i​n​g​:​ ​y​o​u​r​ ​p​r​o​j​e​c​t​ ​c​o​n​t​a​i​n​s​ ​{​c​o​u​n​t​}​ ​s​u​b​t​i​t​l​e​(​s​)​ ​w​i​t​h​ ​m​i​s​s​i​n​g​ ​w​o​r​d​s​.
-		 * @param {unknown} count
+		 * W​a​r​n​i​n​g​:​ ​y​o​u​r​ ​p​r​o​j​e​c​t​ ​c​o​n​t​a​i​n​s​ ​{​c​o​u​n​t​}​ ​{​{​s​u​b​t​i​t​l​e​|​s​u​b​t​i​t​l​e​s​}​}​ ​w​i​t​h​ ​m​i​s​s​i​n​g​ ​w​o​r​d​s​.
+		 * @param {number} count
 		 */
 		exportMissingWordsReviewWarning: RequiredParams<'count'>;
 		/**
-		 * W​a​r​n​i​n​g​:​ ​y​o​u​r​ ​p​r​o​j​e​c​t​ ​c​o​n​t​a​i​n​s​ ​{​c​o​u​n​t​}​ ​t​r​a​n​s​l​a​t​i​o​n​(​s​)​ ​t​h​a​t​ ​n​e​e​d​ ​r​e​v​i​e​w​.
-		 * @param {unknown} count
+		 * W​a​r​n​i​n​g​:​ ​y​o​u​r​ ​p​r​o​j​e​c​t​ ​c​o​n​t​a​i​n​s​ ​{​c​o​u​n​t​}​ ​{​{​t​r​a​n​s​l​a​t​i​o​n​ ​t​h​a​t​ ​n​e​e​d​s​|​t​r​a​n​s​l​a​t​i​o​n​s​ ​t​h​a​t​ ​n​e​e​d​}​}​ ​r​e​v​i​e​w​.
+		 * @param {number} count
 		 */
 		exportTranslationReviewWarning: RequiredParams<'count'>;
 		/**
@@ -9552,14 +9393,6 @@ type RootTranslation = {
 		 */
 		videoCodecDescription: string;
 		/**
-		 * P​a​r​a​l​l​e​l​ ​c​a​p​t​u​r​e​ ​w​o​r​k​e​r​s
-		 */
-		parallelCaptureWorkers: string;
-		/**
-		 * F​a​s​t​e​s​t
-		 */
-		fastest: string;
-		/**
 		 * B​a​l​a​n​c​e​d
 		 */
 		balanced: string;
@@ -9575,14 +9408,6 @@ type RootTranslation = {
 		 * G​u​a​r​a​n​t​e​e​s​ ​t​h​e​ ​b​e​s​t​ ​q​u​a​l​i​t​y​ ​u​s​i​n​g​ ​C​P​U​-​o​n​l​y​ ​s​o​f​t​w​a​r​e​ ​e​n​c​o​d​i​n​g​,​ ​b​u​t​ ​e​x​p​o​r​t​s​ ​m​o​r​e​ ​s​l​o​w​l​y​.
 		 */
 		lowCpuDescription: string;
-		/**
-		 * F​i​l​e​ ​n​o​t​ ​f​o​u​n​d
-		 */
-		fileNotFound: string;
-		/**
-		 * T​h​e​ ​e​x​p​o​r​t​e​d​ ​f​i​l​e​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​f​o​u​n​d​.​ ​I​t​ ​m​i​g​h​t​ ​h​a​v​e​ ​b​e​e​n​ ​m​o​v​e​d​ ​o​r​ ​d​e​l​e​t​e​d​.
-		 */
-		exportedFileNotFound: string;
 		/**
 		 * A​n​ ​e​x​p​o​r​t​e​d​ ​v​i​d​e​o​ ​w​i​t​h​ ​t​h​e​ ​s​a​m​e​ ​n​a​m​e​ ​a​l​r​e​a​d​y​ ​e​x​i​s​t​s​.​ ​I​t​ ​w​i​l​l​ ​b​e​ ​o​v​e​r​w​r​i​t​t​e​n​.​ ​C​o​n​t​i​n​u​e​?
 		 */
@@ -9762,10 +9587,6 @@ type RootTranslation = {
 		 */
 		exportFolderDescription: string;
 		/**
-		 * E​x​p​o​r​t​ ​S​u​b​t​i​t​l​e​s
-		 */
-		exportSubtitlesButton: string;
-		/**
 		 * G​e​n​e​r​a​t​e​ ​s​u​b​t​i​t​l​e​ ​f​i​l​e​s​ ​w​i​t​h​ ​y​o​u​r​ ​s​e​l​e​c​t​e​d​ ​c​o​n​f​i​g​u​r​a​t​i​o​n
 		 */
 		exportSubtitlesButtonDescription: string;
@@ -9849,10 +9670,6 @@ type RootTranslation = {
 		 * T​h​e​ ​.​q​c​ ​p​a​c​k​a​g​e​ ​c​o​n​t​a​i​n​s​ ​y​o​u​r​ ​p​r​o​j​e​c​t​ ​c​o​n​f​i​g​u​r​a​t​i​o​n​ ​a​n​d​ ​i​t​s​ ​l​o​c​a​l​ ​a​s​s​e​t​s​.
 		 */
 		projectAssetsIncludedDescription: string;
-		/**
-		 * E​x​p​o​r​t​ ​P​r​o​j​e​c​t​ ​D​a​t​a
-		 */
-		exportProjectDataButton: string;
 		/**
 		 * G​e​n​e​r​a​t​e​ ​a​ ​J​S​O​N​ ​f​i​l​e​ ​c​o​n​t​a​i​n​i​n​g​ ​y​o​u​r​ ​e​n​t​i​r​e​ ​p​r​o​j​e​c​t​ ​c​o​n​f​i​g​u​r​a​t​i​o​n
 		 */
@@ -9955,10 +9772,6 @@ type RootTranslation = {
 		 */
 		youtubeIntegrationDescription: string;
 		/**
-		 * E​x​p​o​r​t​ ​Y​o​u​T​u​b​e​ ​C​h​a​p​t​e​r​s
-		 */
-		exportYoutubeChaptersButton: string;
-		/**
 		 * G​e​n​e​r​a​t​e​ ​c​h​a​p​t​e​r​ ​t​i​m​e​s​t​a​m​p​s​ ​f​o​r​ ​y​o​u​r​ ​Y​o​u​T​u​b​e​ ​v​i​d​e​o​ ​d​e​s​c​r​i​p​t​i​o​n
 		 */
 		exportYoutubeChaptersButtonDescription: string;
@@ -10053,10 +9866,6 @@ type RootTranslation = {
 		 */
 		exportCompleted: string;
 		/**
-		 * E​x​p​o​r​t​ ​l​o​g​s
-		 */
-		exportLogs: string;
-		/**
 		 * Y​o​u​ ​h​a​v​e​ ​n​o​ ​o​n​g​o​i​n​g​ ​e​x​p​o​r​t​s​.
 		 */
 		noOngoingExports: string;
@@ -10145,8 +9954,8 @@ type RootTranslation = {
 		 */
 		reflectionContributor: string;
 		/**
-		 * {​c​o​u​n​t​}​ ​l​i​k​e​s
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​{​{​l​i​k​e​|​l​i​k​e​s​}​}
+		 * @param {number} count
 		 */
 		reflectionLikes: RequiredParams<'count'>;
 		/**
@@ -10364,8 +10173,8 @@ type RootTranslation = {
 		 */
 		liveResponseCopied: string;
 		/**
-		 * C​h​e​c​k​e​d​ ​{​c​o​u​n​t​}​ ​t​r​a​n​s​l​a​t​i​o​n​ ​s​e​g​m​e​n​t​(​s​)​.​ ​N​o​ ​e​r​r​o​r​s​ ​f​o​u​n​d​.
-		 * @param {unknown} count
+		 * C​h​e​c​k​e​d​ ​{​c​o​u​n​t​}​ ​t​r​a​n​s​l​a​t​i​o​n​ ​{​{​s​e​g​m​e​n​t​|​s​e​g​m​e​n​t​s​}​}​.​ ​N​o​ ​e​r​r​o​r​s​ ​f​o​u​n​d​.
+		 * @param {number} count
 		 */
 		checkedSegmentsNoErrors: RequiredParams<'count'>;
 		/**
@@ -10377,37 +10186,25 @@ type RootTranslation = {
 		 */
 		streamingResponsePlaceholder: string;
 		/**
-		 * T​r​a​n​s​l​a​t​i​o​n​ ​t​e​x​t
-		 */
-		translationText: string;
-		/**
 		 * S​e​a​r​c​h​ ​t​r​a​n​s​l​a​t​i​o​n​s​.​.​.
 		 */
 		searchTranslations: string;
-		/**
-		 * R​e​s​e​t​ ​T​r​a​n​s​l​a​t​i​o​n
-		 */
-		resetTranslation: string;
 		/**
 		 * A​r​e​ ​y​o​u​ ​s​u​r​e​ ​y​o​u​ ​w​a​n​t​ ​t​o​ ​r​e​s​e​t​ ​a​l​l​ ​i​n​l​i​n​e​ ​s​t​y​l​e​s​?​ ​T​h​i​s​ ​w​i​l​l​ ​r​e​m​o​v​e​ ​a​l​l​ ​c​u​s​t​o​m​ ​t​e​x​t​ ​f​o​r​m​a​t​t​i​n​g​.
 		 */
 		resetInlineStylesConfirm: string;
 		/**
-		 * A​I​ ​t​r​i​m​m​e​d​ ​{​c​o​u​n​t​}​ ​t​r​a​n​s​l​a​t​i​o​n​ ​s​e​g​m​e​n​t​s​.
-		 * @param {unknown} count
+		 * A​I​ ​t​r​i​m​m​e​d​ ​{​c​o​u​n​t​}​ ​t​r​a​n​s​l​a​t​i​o​n​ ​{​{​s​e​g​m​e​n​t​|​s​e​g​m​e​n​t​s​}​}​.
+		 * @param {number} count
 		 */
 		aiTrimmedSegments: RequiredParams<'count'>;
-		/**
-		 * T​r​a​n​s​l​a​t​i​o​n
-		 */
-		translation: string;
 		/**
 		 * A​r​e​ ​y​o​u​ ​s​u​r​e​ ​y​o​u​ ​w​a​n​t​ ​t​o​ ​r​e​s​e​t​ ​a​l​l​ ​s​t​y​l​e​s​ ​t​o​ ​t​h​e​i​r​ ​d​e​f​a​u​l​t​ ​v​a​l​u​e​s​?
 		 */
 		resetAllStylesConfirm: string;
 		/**
-		 * T​X​T​ ​t​r​a​n​s​l​a​t​i​o​n​ ​i​m​p​o​r​t​e​d​ ​s​u​c​c​e​s​s​f​u​l​l​y​ ​(​{​c​o​u​n​t​}​ ​v​e​r​s​e​s​ ​f​r​o​m​ ​s​u​r​a​h​ ​{​s​u​r​a​h​}​)​.
-		 * @param {unknown} count
+		 * T​X​T​ ​t​r​a​n​s​l​a​t​i​o​n​ ​i​m​p​o​r​t​e​d​ ​s​u​c​c​e​s​s​f​u​l​l​y​ ​(​{​c​o​u​n​t​}​ ​{​{​v​e​r​s​e​|​v​e​r​s​e​s​}​}​ ​f​r​o​m​ ​s​u​r​a​h​ ​{​s​u​r​a​h​}​)​.
+		 * @param {number} count
 		 * @param {unknown} surah
 		 */
 		txtImportSuccess: RequiredParams<'count' | 'surah'>;
@@ -10423,10 +10220,6 @@ type RootTranslation = {
 		 * A​d​d​ ​T​r​a​n​s​l​a​t​i​o​n
 		 */
 		addTranslation: string;
-		/**
-		 * A​d​d​ ​T​r​a​n​s​l​a​t​i​o​n
-		 */
-		addTranslationHeading: string;
 		/**
 		 * S​e​a​r​c​h​ ​l​a​n​g​u​a​g​e​s​ ​o​r​ ​a​u​t​h​o​r​s​.​.​.
 		 */
@@ -10449,14 +10242,6 @@ type RootTranslation = {
 		 * A​v​a​i​l​a​b​l​e​ ​T​r​a​n​s​l​a​t​i​o​n​s
 		 */
 		availableTranslations: string;
-		/**
-		 * S​t​a​t​u​s​:
-		 */
-		statusLabel: string;
-		/**
-		 * S​e​a​r​c​h​ ​v​e​r​s​e​.​.​.
-		 */
-		searchVerse: string;
 		/**
 		 * A​d​d​ ​a​ ​t​r​a​n​s​l​a​t​i​o​n​ ​l​a​n​g​u​a​g​e
 		 */
@@ -10629,8 +10414,8 @@ type RootTranslation = {
 		 */
 		percentageTranslated: string;
 		/**
-		 * {​c​o​u​n​t​}​ ​s​u​b​t​i​t​l​e​(​s​)​ ​r​e​a​d​y​ ​t​o​ ​t​r​a​n​s​l​a​t​e
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​{​{​s​u​b​t​i​t​l​e​|​s​u​b​t​i​t​l​e​s​}​}​ ​r​e​a​d​y​ ​t​o​ ​t​r​a​n​s​l​a​t​e
+		 * @param {number} count
 		 */
 		aiTranslationEligibleCount: RequiredParams<'count'>;
 		/**
@@ -10676,13 +10461,13 @@ type RootTranslation = {
 		 */
 		aiTranslationBatchProgress: RequiredParams<'current' | 'total'>;
 		/**
-		 * {​c​o​u​n​t​}​ ​s​u​b​t​i​t​l​e​(​s​)​ ​t​r​a​n​s​l​a​t​e​d​ ​s​u​c​c​e​s​s​f​u​l​l​y​.
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​{​{​s​u​b​t​i​t​l​e​|​s​u​b​t​i​t​l​e​s​}​}​ ​t​r​a​n​s​l​a​t​e​d​ ​s​u​c​c​e​s​s​f​u​l​l​y​.
+		 * @param {number} count
 		 */
 		aiTranslationCompleted: RequiredParams<'count'>;
 		/**
-		 * {​c​o​u​n​t​}​ ​s​u​b​t​i​t​l​e​(​s​)​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​t​r​a​n​s​l​a​t​e​d​.
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​{​{​s​u​b​t​i​t​l​e​|​s​u​b​t​i​t​l​e​s​}​}​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​t​r​a​n​s​l​a​t​e​d​.
+		 * @param {number} count
 		 */
 		aiTranslationFailed: RequiredParams<'count'>;
 		/**
@@ -10915,15 +10700,15 @@ type RootTranslation = {
 			missingSubtitle: RequiredParams<'id'>;
 		};
 		/**
-		 * S​t​a​r​t​i​n​g​ ​A​I​ ​B​o​l​d​ ​f​o​r​ ​{​s​e​g​m​e​n​t​s​}​ ​s​e​g​m​e​n​t​(​s​)​ ​a​c​r​o​s​s​ ​{​b​a​t​c​h​e​s​}​ ​b​a​t​c​h​(​e​s​)​.
-		 * @param {unknown} batches
-		 * @param {unknown} segments
+		 * S​t​a​r​t​i​n​g​ ​A​I​ ​B​o​l​d​ ​f​o​r​ ​{​s​e​g​m​e​n​t​s​}​ ​{​{​s​e​g​m​e​n​t​|​s​e​g​m​e​n​t​s​}​}​ ​a​c​r​o​s​s​ ​{​b​a​t​c​h​e​s​}​ ​{​{​b​a​t​c​h​|​b​a​t​c​h​e​s​}​}​.
+		 * @param {number} batches
+		 * @param {number} segments
 		 */
 		aiBoldStarting: RequiredParams<'batches' | 'segments'>;
 		/**
-		 * A​p​p​l​i​e​d​ ​A​I​ ​b​o​l​d​ ​t​o​ ​{​a​p​p​l​i​e​d​}​/​{​t​o​t​a​l​}​ ​s​e​g​m​e​n​t​(​s​)​.
+		 * A​p​p​l​i​e​d​ ​A​I​ ​b​o​l​d​ ​t​o​ ​{​a​p​p​l​i​e​d​}​/​{​t​o​t​a​l​}​ ​{​{​s​e​g​m​e​n​t​|​s​e​g​m​e​n​t​s​}​}​.
 		 * @param {unknown} applied
-		 * @param {unknown} total
+		 * @param {number} total
 		 */
 		aiBoldSegments: RequiredParams<'applied' | 'total'>;
 		/**
@@ -10967,23 +10752,23 @@ type RootTranslation = {
 		 */
 		includeBoldSegmentsHint: string;
 		/**
-		 * S​t​a​r​t​i​n​g​ ​a​d​v​a​n​c​e​d​ ​t​r​i​m​ ​f​o​r​ ​{​v​e​r​s​e​s​}​ ​v​e​r​s​e​(​s​)​ ​a​c​r​o​s​s​ ​{​b​a​t​c​h​e​s​}​ ​b​a​t​c​h​(​e​s​)​.
-		 * @param {unknown} batches
-		 * @param {unknown} verses
+		 * S​t​a​r​t​i​n​g​ ​a​d​v​a​n​c​e​d​ ​t​r​i​m​ ​f​o​r​ ​{​v​e​r​s​e​s​}​ ​{​{​v​e​r​s​e​|​v​e​r​s​e​s​}​}​ ​a​c​r​o​s​s​ ​{​b​a​t​c​h​e​s​}​ ​{​{​b​a​t​c​h​|​b​a​t​c​h​e​s​}​}​.
+		 * @param {number} batches
+		 * @param {number} verses
 		 */
 		trimStarting: RequiredParams<'batches' | 'verses'>;
 		/**
-		 * {​l​a​b​e​l​}​:​ ​{​v​e​r​s​e​s​}​ ​v​e​r​s​e​(​s​)​,​ ​{​w​o​r​d​s​}​ ​w​o​r​d​s​.
+		 * {​l​a​b​e​l​}​:​ ​{​v​e​r​s​e​s​}​ ​{​{​v​e​r​s​e​|​v​e​r​s​e​s​}​}​,​ ​{​w​o​r​d​s​}​ ​{​{​w​o​r​d​|​w​o​r​d​s​}​}​.
 		 * @param {unknown} label
-		 * @param {unknown} verses
-		 * @param {unknown} words
+		 * @param {number} verses
+		 * @param {number} words
 		 */
 		trimBatchQueued: RequiredParams<'label' | 'verses' | 'words'>;
 		/**
-		 * A​p​p​l​i​e​d​ ​{​a​p​p​l​i​e​d​}​/​{​t​o​t​a​l​}​ ​f​u​l​l​y​ ​a​l​i​g​n​e​d​ ​v​e​r​s​e​(​s​)​,​ ​{​s​e​g​m​e​n​t​s​}​ ​a​l​i​g​n​e​d​ ​s​e​g​m​e​n​t​(​s​)​.
+		 * A​p​p​l​i​e​d​ ​{​a​p​p​l​i​e​d​}​/​{​t​o​t​a​l​}​ ​f​u​l​l​y​ ​a​l​i​g​n​e​d​ ​{​{​v​e​r​s​e​|​v​e​r​s​e​s​}​}​,​ ​{​s​e​g​m​e​n​t​s​}​ ​a​l​i​g​n​e​d​ ​{​{​s​e​g​m​e​n​t​|​s​e​g​m​e​n​t​s​}​}​.
 		 * @param {unknown} applied
-		 * @param {unknown} segments
-		 * @param {unknown} total
+		 * @param {number} segments
+		 * @param {number} total
 		 */
 		trimAligned: RequiredParams<'applied' | 'segments' | 'total'>;
 		/**
@@ -10991,12 +10776,12 @@ type RootTranslation = {
 		 */
 		trimBatchRejected: string;
 		/**
-		 * {​c​o​u​n​t​}​ ​s​e​g​m​e​n​t​(​s​)​ ​w​e​r​e​ ​k​e​p​t​ ​b​u​t​ ​m​a​r​k​e​d​ ​A​I​ ​E​r​r​o​r​ ​b​e​c​a​u​s​e​ ​w​o​r​d​ ​r​a​n​g​e​ ​r​e​m​a​p​p​i​n​g​ ​f​a​i​l​e​d​.
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​{​{​s​e​g​m​e​n​t​ ​w​a​s​|​s​e​g​m​e​n​t​s​ ​w​e​r​e​}​}​ ​k​e​p​t​ ​b​u​t​ ​m​a​r​k​e​d​ ​“​A​I​ ​E​r​r​o​r​”​ ​b​e​c​a​u​s​e​ ​w​o​r​d​ ​r​a​n​g​e​ ​r​e​m​a​p​p​i​n​g​ ​f​a​i​l​e​d​.
+		 * @param {number} count
 		 */
 		trimRemappingFailed: RequiredParams<'count'>;
 		/**
-		 * {​s​u​c​c​e​s​s​f​u​l​}​/​{​t​o​t​a​l​}​ ​b​a​t​c​h​(​e​s​)​ ​w​e​r​e​ ​f​u​l​l​y​ ​s​u​c​c​e​s​s​f​u​l​.​ ​{​s​e​g​m​e​n​t​s​}​ ​s​e​g​m​e​n​t​(​s​)​ ​w​e​r​e​ ​s​e​t​ ​b​y​ ​A​I​,​ ​{​e​r​r​o​r​s​}​ ​s​e​g​m​e​n​t​(​s​)​ ​w​e​r​e​ ​m​a​r​k​e​d​ ​A​I​ ​E​r​r​o​r​ ​a​n​d​ ​n​e​e​d​ ​r​e​v​i​e​w​,​ ​a​n​d​ ​{​f​a​i​l​e​d​}​ ​v​e​r​s​e​(​s​)​ ​h​a​d​ ​i​s​s​u​e​s​ ​o​v​e​r​a​l​l​.
+		 * S​u​c​c​e​s​s​f​u​l​ ​b​a​t​c​h​e​s​:​ ​{​s​u​c​c​e​s​s​f​u​l​}​/​{​t​o​t​a​l​}​.​ ​S​e​g​m​e​n​t​s​ ​s​e​t​ ​b​y​ ​A​I​:​ ​{​s​e​g​m​e​n​t​s​}​.​ ​S​e​g​m​e​n​t​s​ ​m​a​r​k​e​d​ ​“​A​I​ ​E​r​r​o​r​”​ ​t​o​ ​r​e​v​i​e​w​:​ ​{​e​r​r​o​r​s​}​.​ ​V​e​r​s​e​s​ ​w​i​t​h​ ​i​s​s​u​e​s​:​ ​{​f​a​i​l​e​d​}​.
 		 * @param {unknown} errors
 		 * @param {unknown} failed
 		 * @param {unknown} segments
@@ -11033,13 +10818,15 @@ type RootTranslation = {
 		 */
 		rejectedVerses: string;
 		/**
-		 * v​e​r​s​e​(​s​)​ ​w​e​r​e​ ​a​p​p​l​i​e​d​ ​c​l​e​a​n​l​y​ ​a​s​ ​`​A​I​ ​T​r​i​m​m​e​d​`​.
+		 * {​c​o​u​n​t​}​ ​{​{​v​e​r​s​e​ ​w​a​s​|​v​e​r​s​e​s​ ​w​e​r​e​}​}​ ​s​u​c​c​e​s​s​f​u​l​l​y​ ​t​r​i​m​m​e​d​ ​b​y​ ​A​I​.
+		 * @param {number} count
 		 */
-		cleanVersesHint: string;
+		cleanVersesHint: RequiredParams<'count'>;
 		/**
-		 * v​e​r​s​e​(​s​)​ ​h​a​d​ ​v​a​l​i​d​a​t​i​o​n​ ​o​r​ ​r​e​m​a​p​p​i​n​g​ ​i​s​s​u​e​s​.​ ​C​h​e​c​k​ ​t​h​e​ ​a​c​t​i​v​i​t​y​ ​l​o​g​ ​b​e​l​o​w​ ​f​o​r​ ​t​h​e​ ​e​x​a​c​t​ ​r​e​a​s​o​n​.
+		 * {​c​o​u​n​t​}​ ​{​{​v​e​r​s​e​ ​h​a​d​|​v​e​r​s​e​s​ ​h​a​d​}​}​ ​v​a​l​i​d​a​t​i​o​n​ ​o​r​ ​r​e​m​a​p​p​i​n​g​ ​i​s​s​u​e​s​.​ ​S​e​e​ ​t​h​e​ ​a​c​t​i​v​i​t​y​ ​l​o​g​ ​f​o​r​ ​d​e​t​a​i​l​s​.
+		 * @param {number} count
 		 */
-		problemVersesHint: string;
+		problemVersesHint: RequiredParams<'count'>;
 		/**
 		 * R​u​n​n​i​n​g​.​.​.
 		 */
@@ -11232,14 +11019,6 @@ type RootTranslation = {
 		 */
 		edit: string;
 		/**
-		 * R​e​n​a​m​e
-		 */
-		rename: string;
-		/**
-		 * D​u​p​l​i​c​a​t​e
-		 */
-		duplicate: string;
-		/**
 		 * E​x​p​o​r​t
 		 */
 		export: string;
@@ -11248,21 +11027,9 @@ type RootTranslation = {
 		 */
 		import: string;
 		/**
-		 * R​e​f​r​e​s​h
-		 */
-		refresh: string;
-		/**
 		 * D​o​w​n​l​o​a​d
 		 */
 		download: string;
-		/**
-		 * U​p​l​o​a​d
-		 */
-		upload: string;
-		/**
-		 * R​e​p​l​a​c​e
-		 */
-		replace: string;
 		/**
 		 * C​l​e​a​r
 		 */
@@ -11312,14 +11079,6 @@ type RootTranslation = {
 		 */
 		on: string;
 		/**
-		 * A​u​t​o
-		 */
-		auto: string;
-		/**
-		 * F​i​x​e​d
-		 */
-		fixed: string;
-		/**
 		 * C​u​s​t​o​m
 		 */
 		custom: string;
@@ -11327,10 +11086,6 @@ type RootTranslation = {
 		 * D​e​f​a​u​l​t
 		 */
 		default: string;
-		/**
-		 * S​e​l​e​c​t​e​d
-		 */
-		selected: string;
 		/**
 		 * A​l​l
 		 */
@@ -11340,10 +11095,6 @@ type RootTranslation = {
 		 */
 		filter: string;
 		/**
-		 * S​o​r​t
-		 */
-		sort: string;
-		/**
 		 * N​a​m​e
 		 */
 		name: string;
@@ -11352,10 +11103,6 @@ type RootTranslation = {
 		 */
 		type: string;
 		/**
-		 * D​e​s​c​r​i​p​t​i​o​n
-		 */
-		description: string;
-		/**
 		 * D​e​t​a​i​l​s
 		 */
 		details: string;
@@ -11363,14 +11110,6 @@ type RootTranslation = {
 		 * A​c​t​i​o​n​s
 		 */
 		actions: string;
-		/**
-		 * O​p​t​i​o​n​a​l
-		 */
-		optional: string;
-		/**
-		 * R​e​q​u​i​r​e​d
-		 */
-		required: string;
 		/**
 		 * G​o
 		 */
@@ -11669,8 +11408,8 @@ type RootTranslation = {
 		 */
 		addedToCollection: string;
 		/**
-		 * a​d​d​e​d​ ​t​o​ ​{​c​o​u​n​t​}​ ​c​o​l​l​e​c​t​i​o​n​s
-		 * @param {unknown} count
+		 * a​d​d​e​d​ ​t​o​ ​{​c​o​u​n​t​}​ ​{​{​c​o​l​l​e​c​t​i​o​n​|​c​o​l​l​e​c​t​i​o​n​s​}​}
+		 * @param {number} count
 		 */
 		addedToCollections: RequiredParams<'count'>;
 		/**
@@ -11678,8 +11417,8 @@ type RootTranslation = {
 		 */
 		removedFromCollection: string;
 		/**
-		 * r​e​m​o​v​e​d​ ​f​r​o​m​ ​{​c​o​u​n​t​}​ ​c​o​l​l​e​c​t​i​o​n​s
-		 * @param {unknown} count
+		 * r​e​m​o​v​e​d​ ​f​r​o​m​ ​{​c​o​u​n​t​}​ ​{​{​c​o​l​l​e​c​t​i​o​n​|​c​o​l​l​e​c​t​i​o​n​s​}​}
+		 * @param {number} count
 		 */
 		removedFromCollections: RequiredParams<'count'>;
 		/**
@@ -11751,14 +11490,6 @@ type RootTranslation = {
 		 */
 		savePreset: string;
 		/**
-		 * P​r​e​s​e​t​s
-		 */
-		presets: string;
-		/**
-		 * C​o​m​m​u​n​i​t​y​ ​P​r​e​s​e​t​s
-		 */
-		communityPresets: string;
-		/**
 		 * S​a​v​e​d​ ​P​r​e​s​e​t​s
 		 */
 		localPresets: string;
@@ -11803,14 +11534,6 @@ type RootTranslation = {
 		 * @param {unknown} author
 		 */
 		presetAuthor: RequiredParams<'author'>;
-		/**
-		 * A​p​p​l​y​ ​P​r​e​s​e​t
-		 */
-		applyPreset: string;
-		/**
-		 * P​r​e​s​e​t​ ​N​a​m​e
-		 */
-		presetNameLabel: string;
 		/**
 		 * C​h​o​o​s​e​ ​f​i​l​e
 		 */
@@ -12056,10 +11779,6 @@ type RootTranslation = {
 		 */
 		groupTiming: string;
 		/**
-		 * E​f​f​e​c​t​s
-		 */
-		groupEffects: string;
-		/**
 		 * F​a​d​e
 		 */
 		groupFade: string;
@@ -12079,10 +11798,6 @@ type RootTranslation = {
 		 * D​e​c​o​r​a​t​i​o​n​s
 		 */
 		groupDecorations: string;
-		/**
-		 * T​r​a​n​s​i​t​i​o​n​s
-		 */
-		groupTransitions: string;
 		/**
 		 * P​i​c​k​ ​a​n​ ​i​m​a​g​e
 		 */
@@ -12320,8 +12035,8 @@ type RootTranslation = {
 		 */
 		generateHifz: string;
 		/**
-		 * H​i​f​z​ ​t​r​a​c​k​ ​g​e​n​e​r​a​t​e​d​ ​w​i​t​h​ ​{​c​o​u​n​t​}​ ​s​u​b​t​i​t​l​e​s​.
-		 * @param {unknown} count
+		 * H​i​f​z​ ​t​r​a​c​k​ ​g​e​n​e​r​a​t​e​d​ ​w​i​t​h​ ​{​c​o​u​n​t​}​ ​{​{​s​u​b​t​i​t​l​e​|​s​u​b​t​i​t​l​e​s​}​}​.
+		 * @param {number} count
 		 */
 		hifzTrackGenerated: RequiredParams<'count'>;
 		/**
@@ -12369,8 +12084,8 @@ type RootTranslation = {
 		 */
 		srtFileFilter: string;
 		/**
-		 * I​m​p​o​r​t​e​d​ ​"​{​f​i​l​e​N​a​m​e​}​"​ ​a​n​d​ ​m​a​t​c​h​e​d​ ​{​c​o​u​n​t​}​ ​p​r​o​j​e​c​t​ ​s​u​b​t​i​t​l​e​s​.
-		 * @param {unknown} count
+		 * I​m​p​o​r​t​e​d​ ​"​{​f​i​l​e​N​a​m​e​}​"​ ​a​n​d​ ​m​a​t​c​h​e​d​ ​{​c​o​u​n​t​}​ ​p​r​o​j​e​c​t​ ​{​{​s​u​b​t​i​t​l​e​|​s​u​b​t​i​t​l​e​s​}​}​.
+		 * @param {number} count
 		 * @param {unknown} fileName
 		 */
 		srtImportSuccess: RequiredParams<'count' | 'fileName'>;
@@ -12655,10 +12370,6 @@ type RootTranslation = {
 		 */
 		allProjects: string;
 		/**
-		 * A​l​l
-		 */
-		all: string;
-		/**
 		 * S​e​a​r​c​h​ ​p​r​o​j​e​c​t​s​.​.​.
 		 */
 		searchProjects: string;
@@ -12692,29 +12403,29 @@ type RootTranslation = {
 		 */
 		dragHint: string;
 		/**
-		 * {​c​o​u​n​t​}​ ​p​r​o​j​e​c​t​(​s​)​ ​a​c​r​o​s​s​ ​e​v​e​r​y​ ​r​e​c​i​t​e​r​ ​f​o​l​d​e​r
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}​ ​a​c​r​o​s​s​ ​e​v​e​r​y​ ​r​e​c​i​t​e​r​ ​f​o​l​d​e​r
+		 * @param {number} count
 		 */
 		projectsAcrossAll: RequiredParams<'count'>;
 		/**
-		 * {​c​o​u​n​t​}​ ​p​r​o​j​e​c​t​(​s​)​ ​f​o​r​ ​t​h​i​s​ ​r​e​c​i​t​e​r
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}​ ​f​o​r​ ​t​h​i​s​ ​r​e​c​i​t​e​r
+		 * @param {number} count
 		 */
 		projectsForReciter: RequiredParams<'count'>;
 		/**
-		 * {​c​o​u​n​t​}​ ​p​r​o​j​e​c​t​(​s​)​ ​f​o​r​ ​y​e​a​r​ ​{​y​e​a​r​}
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}​ ​f​o​r​ ​y​e​a​r​ ​{​y​e​a​r​}
+		 * @param {number} count
 		 * @param {unknown} year
 		 */
 		projectsForYear: RequiredParams<'count' | 'year'>;
 		/**
-		 * {​c​o​u​n​t​}​ ​p​r​o​j​e​c​t​(​s​)​ ​i​n​ ​t​h​i​s​ ​s​u​b​f​o​l​d​e​r
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}​ ​i​n​ ​t​h​i​s​ ​s​u​b​f​o​l​d​e​r
+		 * @param {number} count
 		 */
 		projectsInSubfolder: RequiredParams<'count'>;
 		/**
-		 * S​h​o​w​i​n​g​ ​{​c​o​u​n​t​}​ ​r​e​s​u​l​t​(​s​)​ ​f​o​r​ ​"​{​q​u​e​r​y​}​"
-		 * @param {unknown} count
+		 * S​h​o​w​i​n​g​ ​{​c​o​u​n​t​}​ ​{​{​r​e​s​u​l​t​|​r​e​s​u​l​t​s​}​}​ ​f​o​r​ ​"​{​q​u​e​r​y​}​"
+		 * @param {number} count
 		 * @param {unknown} query
 		 */
 		showingResultsFor: RequiredParams<'count' | 'query'>;
@@ -12734,10 +12445,6 @@ type RootTranslation = {
 		 * R​e​c​i​t​e​r
 		 */
 		reciter: string;
-		/**
-		 * T​y​p​e
-		 */
-		type: string;
 		/**
 		 * A​d​d​…
 		 */
@@ -12877,9 +12584,9 @@ type RootTranslation = {
 		 */
 		uncheckAll: string;
 		/**
-		 * {​c​o​u​n​t​}​ ​o​f​ ​{​t​o​t​a​l​}​ ​s​t​a​t​u​s​e​s​ ​s​e​l​e​c​t​e​d
+		 * {​c​o​u​n​t​}​ ​o​f​ ​{​t​o​t​a​l​}​ ​{​{​s​t​a​t​u​s​|​s​t​a​t​u​s​e​s​}​}​ ​s​e​l​e​c​t​e​d
 		 * @param {unknown} count
-		 * @param {unknown} total
+		 * @param {number} total
 		 */
 		statusesSelected: RequiredParams<'count' | 'total'>;
 		/**
@@ -12979,8 +12686,8 @@ type RootTranslation = {
 		 */
 		speechExample: string;
 		/**
-		 * {​c​o​u​n​t​}​ ​p​r​o​j​e​c​t​(​s​)​ ​f​o​r​ ​t​h​i​s​ ​s​p​e​a​k​e​r
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}​ ​f​o​r​ ​t​h​i​s​ ​s​p​e​a​k​e​r
+		 * @param {number} count
 		 */
 		projectsForSpeaker: RequiredParams<'count'>;
 		/**
@@ -13020,10 +12727,6 @@ type RootTranslation = {
 		 * @param {unknown} author
 		 */
 		credits: RequiredParams<'author'>;
-		/**
-		 * L​o​a​d​i​n​g​.​.​.
-		 */
-		loadingUpdate: string;
 		/**
 		 * I​n​s​t​a​l​l​i​n​g​.​.​.
 		 */
@@ -13110,13 +12813,13 @@ type RootTranslation = {
 		 */
 		migrationCompleteTitle: string;
 		/**
-		 * {​c​o​u​n​t​}​ ​p​r​o​j​e​c​t​s​ ​i​m​p​o​r​t​e​d​ ​s​u​c​c​e​s​s​f​u​l​l​y​!
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}​ ​i​m​p​o​r​t​e​d​ ​s​u​c​c​e​s​s​f​u​l​l​y​!
+		 * @param {number} count
 		 */
 		projectsImportedSuccess: RequiredParams<'count'>;
 		/**
-		 * {​c​o​u​n​t​}​ ​p​r​o​j​e​c​t​s​ ​f​a​i​l​e​d​ ​t​o​ ​i​m​p​o​r​t
-		 * @param {unknown} count
+		 * {​c​o​u​n​t​}​ ​{​{​p​r​o​j​e​c​t​|​p​r​o​j​e​c​t​s​}​}​ ​f​a​i​l​e​d​ ​t​o​ ​i​m​p​o​r​t
+		 * @param {number} count
 		 */
 		projectsFailedToImport: RequiredParams<'count'>;
 		/**
@@ -13583,34 +13286,6 @@ type RootTranslation = {
 		 */
 		audio: string;
 		/**
-		 * S​u​b​t​i​t​l​e
-		 */
-		subtitle: string;
-		/**
-		 * C​u​s​t​o​m​C​l​i​p
-		 */
-		customClip: string;
-		/**
-		 * U​n​k​n​o​w​n
-		 */
-		unknown: string;
-		/**
-		 * l​o​c​a​l
-		 */
-		local: string;
-		/**
-		 * y​o​u​t​u​b​e
-		 */
-		youtube: string;
-		/**
-		 * m​p​3​q​u​r​a​n
-		 */
-		mp3quran: string;
-		/**
-		 * q​u​r​a​n​f​o​u​n​d​a​t​i​o​n
-		 */
-		quranfoundation: string;
-		/**
 		 * V​i​d​e​o​ ​e​d​i​t​o​r
 		 */
 		videoEditor: string;
@@ -13630,10 +13305,6 @@ type RootTranslation = {
 		 * E​x​p​o​r​t
 		 */
 		export: string;
-		/**
-		 * T​r​a​n​s​c​r​i​p​t​i​o​n
-		 */
-		transcription: string;
 	};
 	migration: {
 		/**
@@ -13905,10 +13576,6 @@ export type TranslationFunctions = {
 		 */
 		loadingShortcuts: () => LocalizedString;
 		/**
-		 * Open Online Documentation
-		 */
-		openOnlineDocumentation: () => LocalizedString;
-		/**
 		 * Auto segment audio into Quran verses
 		 */
 		autoSegmentButton: () => LocalizedString;
@@ -14025,10 +13692,6 @@ export type TranslationFunctions = {
 		 */
 		moveTrackDown: () => LocalizedString;
 		/**
-		 * Add Track
-		 */
-		addTrack: () => LocalizedString;
-		/**
 		 * Start
 		 */
 		startTimeLabel: () => LocalizedString;
@@ -14036,10 +13699,6 @@ export type TranslationFunctions = {
 		 * End
 		 */
 		endTimeLabel: () => LocalizedString;
-		/**
-		 * Duration
-		 */
-		durationLabel: () => LocalizedString;
 		/**
 		 * Quick Timeline Editor
 		 */
@@ -14575,9 +14234,9 @@ export type TranslationFunctions = {
 		 */
 		removeAssetConfirm: () => LocalizedString;
 		/**
-		 * Are you sure you want to remove the {count} selected assets from the project?
+		 * Are you sure you want to remove the {count} selected {{asset|assets}} from the project?
 		 */
-		removeSelectedAssetsConfirm: (arg: { count: unknown }) => LocalizedString;
+		removeSelectedAssetsConfirm: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Also delete file from computer
 		 */
@@ -14743,10 +14402,6 @@ export type TranslationFunctions = {
 		 */
 		supportMediaTypes: () => LocalizedString;
 		/**
-		 * Audio Asset
-		 */
-		audioAsset: () => LocalizedString;
-		/**
 		 * No native-timing audio found on timeline.
 		 */
 		noNativeTimingAudio: () => LocalizedString;
@@ -14755,9 +14410,9 @@ export type TranslationFunctions = {
 		 */
 		noTimingDataFound: () => LocalizedString;
 		/**
-		 * Applied {count} subtitles from Mp3Quran!
+		 * Applied {count} {{subtitle|subtitles}} from Mp3Quran!
 		 */
-		appliedSubtitlesFromMp3Quran: (arg: { count: unknown }) => LocalizedString;
+		appliedSubtitlesFromMp3Quran: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Re-downloading from Quran.com...
 		 */
@@ -14923,9 +14578,9 @@ export type TranslationFunctions = {
 		 */
 		removeAllSubtitles: () => LocalizedString;
 		/**
-		 * This will permanently remove all {count} subtitles from the current project. Continue?
+		 * This will permanently delete {count} {{subtitle|subtitles}} from this project. Continue?
 		 */
-		removeAllSubtitlesConfirm: (arg: { count: unknown }) => LocalizedString;
+		removeAllSubtitlesConfirm: (arg: { count: number }) => LocalizedString;
 		/**
 		 * No subtitles
 		 */
@@ -14979,9 +14634,9 @@ export type TranslationFunctions = {
 		 */
 		subtitlesAlreadyExistNative: () => LocalizedString;
 		/**
-		 * {count} long segment(s) was/were marked.
+		 * {count} long {{segment was|segments were}} marked.
 		 */
-		longSegmentsMarked: (arg: { count: unknown }) => LocalizedString;
+		longSegmentsMarked: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Surah:
 		 */
@@ -15103,17 +14758,13 @@ export type TranslationFunctions = {
 		 */
 		minWordsLabel: () => LocalizedString;
 		/**
-		 * marked
-		 */
-		marked: () => LocalizedString;
-		/**
 		 * {count} marked
 		 */
 		markedCount: (arg: { count: unknown }) => LocalizedString;
 		/**
-		 * {count} segment(s) match the current range.
+		 * {count} {{segment matches|segments match}} the current range.
 		 */
-		segmentsMatchRange: (arg: { count: unknown }) => LocalizedString;
+		segmentsMatchRange: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Mark
 		 */
@@ -15263,10 +14914,6 @@ export type TranslationFunctions = {
 		 */
 		videoClipsSelected: (arg: { count: number }) => LocalizedString;
 		/**
-		 * Click a subtitle or media clip to select it. Ctrl/Cmd+click selects additional items.
-		 */
-		clickToSelect: () => LocalizedString;
-		/**
 		 * You cannot edit global styles when subtitle clips are selected. Clear the selection to edit global styles.
 		 */
 		cannotEditGlobalWithSelection: () => LocalizedString;
@@ -15367,10 +15014,6 @@ export type TranslationFunctions = {
 		 */
 		minimalQuran: () => LocalizedString;
 		/**
-		 * Global
-		 */
-		global: () => LocalizedString;
-		/**
 		 * Translation text
 		 */
 		searchTranslations: () => LocalizedString;
@@ -15431,12 +15074,12 @@ export type TranslationFunctions = {
 		 */
 		recentTranslations: () => LocalizedString;
 		/**
-		 * Marked {marked}/{checked} translation segment(s) as Error across {verses} verse(s).
+		 * Marked {marked}/{checked} translation {{segment|segments}} as Error across {verses} {{verse|verses}}.
 		 */
 		markedTranslationErrors: (arg: {
-			checked: unknown;
+			checked: number;
 			marked: unknown;
-			verses: unknown;
+			verses: number;
 		}) => LocalizedString;
 		/**
 		 * Failed to mark translation errors: {error}
@@ -15499,9 +15142,9 @@ export type TranslationFunctions = {
 		 */
 		moreCount: (arg: { count: unknown }) => LocalizedString;
 		/**
-		 * {count} translations selected
+		 * {count} {{translation|translations}} selected
 		 */
-		translationsSelected: (arg: { count: unknown }) => LocalizedString;
+		translationsSelected: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Import from TXT
 		 */
@@ -15563,17 +15206,17 @@ export type TranslationFunctions = {
 		 */
 		noVersesForTranslation: () => LocalizedString;
 		/**
-		 * {count} verses
+		 * {count} {{verse|verses}}
 		 */
-		versesCount: (arg: { count: unknown }) => LocalizedString;
+		versesCount: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Loading preview...
 		 */
 		loadingPreview: () => LocalizedString;
 		/**
-		 * ...+{count} more verses
+		 * ...+{count} more {{verse|verses}}
 		 */
-		moreVersesCount: (arg: { count: unknown }) => LocalizedString;
+		moreVersesCount: (arg: { count: number }) => LocalizedString;
 		/**
 		 * No translations found
 		 */
@@ -15647,9 +15290,9 @@ export type TranslationFunctions = {
 		 */
 		runningAiTranslationReview: () => LocalizedString;
 		/**
-		 * AI reviewed {checked} translations and marked {marked} for review.
+		 * AI reviewed {checked} {{translation|translations}} and marked {marked} for review.
 		 */
-		aiTranslationReviewComplete: (arg: { checked: unknown; marked: unknown }) => LocalizedString;
+		aiTranslationReviewComplete: (arg: { checked: number; marked: unknown }) => LocalizedString;
 		/**
 		 * AI translation review failed: {error}
 		 */
@@ -15867,9 +15510,9 @@ export type TranslationFunctions = {
 		 */
 		eligibleSegments: () => LocalizedString;
 		/**
-		 * {count} items selected
+		 * {count} {{item|items}} selected
 		 */
-		selectedItems: (arg: { count: unknown }) => LocalizedString;
+		selectedItems: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Word Styles
 		 */
@@ -15983,36 +15626,36 @@ export type TranslationFunctions = {
 		 */
 		latestStreamedJson: () => LocalizedString;
 		/**
-		 * Starting AI WBW Translation for {segments} segment(s) across {batches} batch(es).
+		 * Starting AI WBW Translation for {segments} {{segment|segments}} across {batches} {{batch|batches}}.
 		 */
-		aiWbwTranslationStarting: (arg: { batches: unknown; segments: unknown }) => LocalizedString;
+		aiWbwTranslationStarting: (arg: { batches: number; segments: number }) => LocalizedString;
 		/**
 		 * Batch {current} / {total}
 		 */
 		batchProgress: (arg: { current: unknown; total: unknown }) => LocalizedString;
 		/**
-		 * {label}: {segments} segment(s), {words} words.
+		 * {label}: {segments} {{segment|segments}}, {words} {{word|words}}.
 		 */
 		aiWbwTranslationBatchQueued: (arg: {
 			label: unknown;
-			segments: unknown;
-			words: unknown;
+			segments: number;
+			words: number;
 		}) => LocalizedString;
 		/**
 		 * Validating {label}...
 		 */
 		validatingBatch: (arg: { label: unknown }) => LocalizedString;
 		/**
-		 * Applied AI WBW translation mappings to {applied}/{total} segment(s).
+		 * Applied AI WBW translation mappings to {applied}/{total} {{segment|segments}}.
 		 */
-		aiWbwTranslationAppliedSegments: (arg: { applied: unknown; total: unknown }) => LocalizedString;
+		aiWbwTranslationAppliedSegments: (arg: { applied: unknown; total: number }) => LocalizedString;
 		/**
-		 * {successful}/{total} segment(s) updated. {failed} segment(s) had issues.
+		 * {successful}/{total} {{segment|segments}} updated. {failed} {{segment|segments}} had issues.
 		 */
 		aiWbwTranslationRunSummary: (arg: {
-			failed: unknown;
+			failed: number;
 			successful: unknown;
-			total: unknown;
+			total: number;
 		}) => LocalizedString;
 		/**
 		 * Batch {current} of {total}
@@ -16063,6 +15706,14 @@ export type TranslationFunctions = {
 		 */
 		cloudAlignerSpaceLink: () => LocalizedString;
 		/**
+		 * Settings
+		 */
+		settingsTab: () => LocalizedString;
+		/**
+		 * Applied {count} {{subtitle|subtitles}}.
+		 */
+		segmentationApplied: (arg: { count: number }) => LocalizedString;
+		/**
 		 * AI segmentation finished
 		 */
 		aiSegmentationFinished: () => LocalizedString;
@@ -16091,10 +15742,6 @@ export type TranslationFunctions = {
 		 */
 		reviewSegments: () => LocalizedString;
 		/**
-		 * Review and adjust the detected segments before applying.
-		 */
-		reviewDescription: () => LocalizedString;
-		/**
 		 * Apply Segments
 		 */
 		applySegments: () => LocalizedString;
@@ -16111,11 +15758,15 @@ export type TranslationFunctions = {
 		 */
 		segmentationFailed: () => LocalizedString;
 		/**
-		 * Detected {count} segments
+		 * Detected {count} {{segment|segments}}
 		 */
-		detectedSegments: (arg: { count: unknown }) => LocalizedString;
+		detectedSegments: (arg: { count: number }) => LocalizedString;
 		/**
-		 * {surah}, Ayahs {from}–{to}
+		 * {surah}, verse {verse}
+		 */
+		detectedSingleAyah: (arg: { surah: unknown; verse: unknown }) => LocalizedString;
+		/**
+		 * {surah}, verses {from}–{to}
 		 */
 		detectedAyahRange: (arg: { from: unknown; surah: unknown; to: unknown }) => LocalizedString;
 		/**
@@ -16126,10 +15777,6 @@ export type TranslationFunctions = {
 		 * Retry
 		 */
 		retrySegmentation: () => LocalizedString;
-		/**
-		 * Settings
-		 */
-		settingsTab: () => LocalizedString;
 		/**
 		 * Select engine...
 		 */
@@ -16270,10 +15917,6 @@ export type TranslationFunctions = {
 		 * Automatic
 		 */
 		automaticLabel: () => LocalizedString;
-		/**
-		 * Auto-Segmentation Wizard
-		 */
-		autoSegmentationWizard: () => LocalizedString;
 		/**
 		 * Choose your workflow
 		 */
@@ -16623,42 +16266,42 @@ export type TranslationFunctions = {
 		 */
 		latestAiSemanticSplitRun: () => LocalizedString;
 		/**
-		 * Starting AI split for {segments} segment(s) across {batches} batch(es).
+		 * Starting AI split for {segments} {{segment|segments}} across {batches} {{batch|batches}}.
 		 */
-		aiSemanticSplitStarting: (arg: { batches: unknown; segments: unknown }) => LocalizedString;
+		aiSemanticSplitStarting: (arg: { batches: number; segments: number }) => LocalizedString;
 		/**
-		 * {label}: {segments} segment(s), {words} words.
+		 * {label}: {segments} {{segment|segments}}, {words} {{word|words}}.
 		 */
 		aiSemanticSplitBatchQueued: (arg: {
 			label: unknown;
-			segments: unknown;
-			words: unknown;
+			segments: number;
+			words: number;
 		}) => LocalizedString;
 		/**
-		 * Applied meaningful splits to {applied}/{total} segment(s).
+		 * Applied meaningful splits to {applied}/{total} {{segment|segments}}.
 		 */
-		aiSemanticSplitAppliedSegments: (arg: { applied: unknown; total: unknown }) => LocalizedString;
+		aiSemanticSplitAppliedSegments: (arg: { applied: unknown; total: number }) => LocalizedString;
 		/**
-		 * {successful}/{total} segment(s) processed, {splits} split(s) applied, {failed} segment(s) had issues.
+		 * {successful}/{total} {{segment|segments}} processed, {splits} {{split|splits}} applied, {failed} {{segment|segments}} had issues.
 		 */
 		aiSemanticSplitRunSummary: (arg: {
-			failed: unknown;
-			splits: unknown;
+			failed: number;
+			splits: number;
 			successful: unknown;
-			total: unknown;
+			total: number;
 		}) => LocalizedString;
 		/**
 		 * AI split completed with issues. See the activity log.
 		 */
 		aiSemanticSplitCompletedWithIssues: () => LocalizedString;
 		/**
-		 * {count} meaning-aware split(s) applied.
+		 * {count} meaning-aware {{split|splits}} applied.
 		 */
-		aiSemanticSplitApplied: (arg: { count: unknown }) => LocalizedString;
+		aiSemanticSplitApplied: (arg: { count: number }) => LocalizedString;
 		/**
-		 * {count} subtitle(s) will not be split because their word-by-word timestamps are missing.
+		 * {count} {{subtitle|subtitles}} will not be split because their word-by-word timestamps are missing.
 		 */
-		aiSemanticSplitMissingWbw: (arg: { count: unknown }) => LocalizedString;
+		aiSemanticSplitMissingWbw: (arg: { count: number }) => LocalizedString;
 		/**
 		 * This will only work with subtitles that have word-by-word timestamps.
 		 */
@@ -16672,9 +16315,9 @@ export type TranslationFunctions = {
 		 */
 		wbwTimestampGuide: () => LocalizedString;
 		/**
-		 * {count} subtitle(s) are missing word-by-word timestamps.
+		 * {count} {{subtitle is|subtitles are}} missing word-by-word timestamps.
 		 */
-		wbwTimestampsMissing: (arg: { count: unknown }) => LocalizedString;
+		wbwTimestampsMissing: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Compute timestamps
 		 */
@@ -16880,10 +16523,6 @@ export type TranslationFunctions = {
 		 */
 		stockMediaDownloadError: (arg: { error: unknown }) => LocalizedString;
 		/**
-		 * You are responsible for crediting the author and providing a link to the original content on {source} as required by their terms of service.
-		 */
-		stockMediaDisclaimer: (arg: { source: unknown }) => LocalizedString;
-		/**
 		 * Configure API keys in Settings > API Keys > Stock Media
 		 */
 		configureApiKeys: () => LocalizedString;
@@ -17067,10 +16706,6 @@ export type TranslationFunctions = {
 		 * Citations
 		 */
 		citations: () => LocalizedString;
-		/**
-		 * Speaker
-		 */
-		speakerLabel: () => LocalizedString;
 		alignmentModels: {
 			/**
 			 * Balances speed and alignment accuracy.
@@ -17339,14 +16974,6 @@ export type TranslationFunctions = {
 		};
 		nativePreview: {
 			/**
-			 * Background
-			 */
-			back: () => LocalizedString;
-			/**
-			 * Foreground
-			 */
-			front: () => LocalizedString;
-			/**
 			 * Chroma key
 			 */
 			key: () => LocalizedString;
@@ -17366,10 +16993,6 @@ export type TranslationFunctions = {
 			 * Opacity
 			 */
 			opacity: () => LocalizedString;
-			/**
-			 * Scale
-			 */
-			scale: () => LocalizedString;
 		};
 		recitationIntro: {
 			/**
@@ -17620,10 +17243,6 @@ export type TranslationFunctions = {
 			 * Review the results before applying them. You can undo the changes afterwards.
 			 */
 			reviewHint: () => LocalizedString;
-			/**
-			 * Apply translations
-			 */
-			applyTranslations: () => LocalizedString;
 			/**
 			 * The reply is incomplete or its format cannot be read. Copy the full reply or regenerate it.
 			 */
@@ -18707,29 +18326,9 @@ export type TranslationFunctions = {
 			 */
 			'media-rotation': () => LocalizedString;
 			/**
-			 * Horizontal Position
-			 */
-			'media-position-x': () => LocalizedString;
-			/**
-			 * Vertical Position
-			 */
-			'media-position-y': () => LocalizedString;
-			/**
 			 * Subtitle Fade Duration
 			 */
 			'fade-duration': () => LocalizedString;
-			/**
-			 * Video & Audio Fade
-			 */
-			'video-and-audio-fade': () => LocalizedString;
-			/**
-			 * Video Clip Transition
-			 */
-			'video-clip-transition': () => LocalizedString;
-			/**
-			 * Video Clip Transition Duration
-			 */
-			'video-clip-transition-duration': () => LocalizedString;
 			/**
 			 * Subtitles Anti-Collision
 			 */
@@ -19601,41 +19200,9 @@ export type TranslationFunctions = {
 			 */
 			'video-dimension': () => LocalizedString;
 			/**
-			 * Crop background videos and images to fill the entire frame
-			 */
-			'media-fill': () => LocalizedString;
-			/**
-			 * Zoom the background media
-			 */
-			'media-scale': () => LocalizedString;
-			/**
-			 * Rotate the background media in degrees
-			 */
-			'media-rotation': () => LocalizedString;
-			/**
-			 * Move the background media horizontally relative to the center
-			 */
-			'media-position-x': () => LocalizedString;
-			/**
-			 * Move the background media vertically relative to the center
-			 */
-			'media-position-y': () => LocalizedString;
-			/**
 			 * Duration of fade in/out effect in milliseconds
 			 */
 			'fade-duration': () => LocalizedString;
-			/**
-			 * Configure export fade in/out for video and audio.
-			 */
-			'video-and-audio-fade': () => LocalizedString;
-			/**
-			 * Transition between timeline video clips.
-			 */
-			'video-clip-transition': () => LocalizedString;
-			/**
-			 * Default duration of video clip transitions in milliseconds. In Crossfade mode, adjust each crossfade individually by moving the clips in the timeline. It may not display accurately in the video preview, but the exported video will be correct.
-			 */
-			'video-clip-transition-duration': () => LocalizedString;
 			/**
 			 * Prevent subtitle overlap
 			 */
@@ -20216,26 +19783,6 @@ export type TranslationFunctions = {
 		 */
 		taskbarAttention: () => LocalizedString;
 		/**
-		 * Failed to copy error
-		 */
-		failedToCopyError: () => LocalizedString;
-		/**
-		 * Close export monitor
-		 */
-		closeExportMonitor: () => LocalizedString;
-		/**
-		 * Cancel Export
-		 */
-		cancelExport: () => LocalizedString;
-		/**
-		 * Update Available
-		 */
-		updateAvailable: () => LocalizedString;
-		/**
-		 * Changelog
-		 */
-		changelog: () => LocalizedString;
-		/**
 		 * Quran Caption is a desktop application that transforms Quranic recitations into beautifully captioned videos. It combines audio processing with Quranic text to create professional-quality subtitled videos for sharing, learning, and dawah.
 		 */
 		aboutDescription: () => LocalizedString;
@@ -20504,10 +20051,6 @@ export type TranslationFunctions = {
 		 */
 		cryptocurrencyWallets: () => LocalizedString;
 		/**
-		 * Tap a wallet to copy the address.
-		 */
-		tapWalletToCopy: () => LocalizedString;
-		/**
 		 * Leave a review, request a feature, report a bug, or join the community.
 		 */
 		contactMessage: () => LocalizedString;
@@ -20523,14 +20066,6 @@ export type TranslationFunctions = {
 		 * Join Discord
 		 */
 		joinDiscord: () => LocalizedString;
-		/**
-		 * {label} copied to clipboard
-		 */
-		copiedToClipboard: (arg: { label: unknown }) => LocalizedString;
-		/**
-		 * Unable to copy wallet address.
-		 */
-		unableToCopyWallet: () => LocalizedString;
 		/**
 		 * Connected
 		 */
@@ -21349,21 +20884,9 @@ export type TranslationFunctions = {
 		};
 		shortcutCatDesc: {
 			/**
-			 * Controls for video playback and preview
-			 */
-			VIDEO_PREVIEW: () => LocalizedString;
-			/**
-			 * Controls for editing and managing subtitles
-			 */
-			SUBTITLES_EDITOR: () => LocalizedString;
-			/**
 			 * Shortcuts to insert pre-defined subtitle clips
 			 */
 			PREDEFINED_SUBTITLES: () => LocalizedString;
-			/**
-			 * Controls for timeline navigation and mouse wheel behavior
-			 */
-			TIMELINE: () => LocalizedString;
 		};
 		shortcutAction: {
 			/**
@@ -21770,10 +21293,6 @@ export type TranslationFunctions = {
 		 */
 		newBatch: () => LocalizedString;
 		/**
-		 * Batches
-		 */
-		batches: () => LocalizedString;
-		/**
 		 * Batch
 		 */
 		batch: () => LocalizedString;
@@ -21870,9 +21389,9 @@ export type TranslationFunctions = {
 		 */
 		lineError: (arg: { line: unknown; message: unknown }) => LocalizedString;
 		/**
-		 * {count} project(s)
+		 * {count} {{project|projects}}
 		 */
-		projectsCount: (arg: { count: unknown }) => LocalizedString;
+		projectsCount: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Multiple reciters
 		 */
@@ -22062,9 +21581,9 @@ export type TranslationFunctions = {
 		 */
 		deleteSelectedProjects: () => LocalizedString;
 		/**
-		 * Are you sure you want to permanently delete the {count} selected project(s)?
+		 * Are you sure you want to permanently delete the {count} selected {{project|projects}}?
 		 */
-		deleteSelectedProjectsConfirm: (arg: { count: unknown }) => LocalizedString;
+		deleteSelectedProjectsConfirm: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Import media
 		 */
@@ -22074,13 +21593,13 @@ export type TranslationFunctions = {
 		 */
 		importMediaTitle: () => LocalizedString;
 		/**
-		 * {count} project(s) selected for import.
+		 * {count} {{project|projects}} selected for import.
 		 */
-		selectedForImport: (arg: { count: unknown }) => LocalizedString;
+		selectedForImport: (arg: { count: number }) => LocalizedString;
 		/**
-		 * {count} completed project(s) will be ignored.
+		 * {count} completed {{project|projects}} will be ignored.
 		 */
-		completedIgnored: (arg: { count: unknown }) => LocalizedString;
+		completedIgnored: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Audio only
 		 */
@@ -22207,21 +21726,21 @@ export type TranslationFunctions = {
 		 */
 		dissolveBatch: () => LocalizedString;
 		/**
-		 * Are you sure you want to dissolve the batch "{name}"? The batch will be removed and its {count} project(s) will remain available as separate projects.
+		 * Dissolve the batch “{name}”? Its {count} {{project|projects}} will remain available separately.
 		 */
-		dissolveBatchConfirm: (arg: { count: unknown; name: unknown }) => LocalizedString;
+		dissolveBatchConfirm: (arg: { count: number; name: unknown }) => LocalizedString;
 		/**
 		 * Delete batch
 		 */
 		deleteBatch: () => LocalizedString;
 		/**
-		 * Are you sure you want to delete the batch "{name}"? Its {count} project(s) will also be permanently deleted.
+		 * Are you sure you want to delete the batch "{name}"? Its {count} {{project|projects}} will also be permanently deleted.
 		 */
-		deleteBatchConfirm: (arg: { count: unknown; name: unknown }) => LocalizedString;
+		deleteBatchConfirm: (arg: { count: number; name: unknown }) => LocalizedString;
 		/**
-		 * {count} segment(s)
+		 * {count} {{segment|segments}}
 		 */
-		segmentationSegments: (arg: { count: unknown }) => LocalizedString;
+		segmentationSegments: (arg: { count: number }) => LocalizedString;
 		/**
 		 * AI Segmentation
 		 */
@@ -22297,9 +21816,9 @@ export type TranslationFunctions = {
 			needsReview: unknown;
 		}) => LocalizedString;
 		/**
-		 * {count} issue(s)
+		 * {count} {{issue|issues}}
 		 */
-		segmentationIssues: (arg: { count: unknown }) => LocalizedString;
+		segmentationIssues: (arg: { count: number }) => LocalizedString;
 		/**
 		 * {count} coverage
 		 */
@@ -22322,13 +21841,13 @@ export type TranslationFunctions = {
 		 */
 		segmentationInspecting: () => LocalizedString;
 		/**
-		 * {count} selected project(s)
+		 * {count} selected {{project|projects}}
 		 */
-		segmentationSelectedCount: (arg: { count: unknown }) => LocalizedString;
+		segmentationSelectedCount: (arg: { count: number }) => LocalizedString;
 		/**
-		 * {count} eligible project(s)
+		 * {count} eligible {{project|projects}}
 		 */
-		segmentationEligibleCount: (arg: { count: unknown }) => LocalizedString;
+		segmentationEligibleCount: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Runtime: {value}
 		 */
@@ -22482,9 +22001,9 @@ export type TranslationFunctions = {
 		 */
 		segmentationErrorSETTINGS_UNAVAILABLE: () => LocalizedString;
 		/**
-		 * {count} selected project(s) already contain subtitles.
+		 * {count} selected {{project already contains|projects already contain}} subtitles.
 		 */
-		segmentationExistingCount: (arg: { count: unknown }) => LocalizedString;
+		segmentationExistingCount: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Replace existing subtitles in these projects
 		 */
@@ -22534,14 +22053,6 @@ export type TranslationFunctions = {
 		 */
 		someProjectsCouldNotBeExported: () => LocalizedString;
 		/**
-		 * Export all
-		 */
-		exportAll: () => LocalizedString;
-		/**
-		 * Export all projects
-		 */
-		exportAllProjects: () => LocalizedString;
-		/**
 		 * Another batch operation is modifying the projects.
 		 */
 		anotherBatchOperationActive: () => LocalizedString;
@@ -22570,13 +22081,13 @@ export type TranslationFunctions = {
 		 */
 		selectOutputFolder: () => LocalizedString;
 		/**
-		 * Export the {count} ready project(s)
+		 * Export the {count} ready {{project|projects}}
 		 */
-		exportReadyProjects: (arg: { count: unknown }) => LocalizedString;
+		exportReadyProjects: (arg: { count: number }) => LocalizedString;
 		/**
-		 * Export {count} project(s)
+		 * Export {count} {{project|projects}}
 		 */
-		exportSelectedProjects: (arg: { count: unknown }) => LocalizedString;
+		exportSelectedProjects: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Include non-ready projects
 		 */
@@ -22654,10 +22165,10 @@ export type TranslationFunctions = {
 		 */
 		aiSplitMaxWordsInvalid: () => LocalizedString;
 		/**
-		 * {completed} project(s) completed · {skipped} skipped · {failed} failed
+		 * {completed} {{project|projects}} completed · {skipped} skipped · {failed} failed
 		 */
 		aiBatchOperationSummary: (arg: {
-			completed: unknown;
+			completed: number;
 			failed: unknown;
 			skipped: unknown;
 		}) => LocalizedString;
@@ -22702,9 +22213,9 @@ export type TranslationFunctions = {
 		 */
 		translationFailed: () => LocalizedString;
 		/**
-		 * {completed} / {total} project(s) processed
+		 * {completed} / {total} {{project|projects}} processed
 		 */
-		translationQueueSummary: (arg: { completed: unknown; total: unknown }) => LocalizedString;
+		translationQueueSummary: (arg: { completed: unknown; total: number }) => LocalizedString;
 		/**
 		 * {complete}/{total} complete · {pending} remaining · {fetched} fetched
 		 */
@@ -22747,9 +22258,9 @@ export type TranslationFunctions = {
 		 */
 		translationSearchEditions: () => LocalizedString;
 		/**
-		 * Edition already added in {count} selected project(s).
+		 * Edition already added in {count} selected {{project|projects}}.
 		 */
-		translationAlreadyAddedCount: (arg: { count: unknown }) => LocalizedString;
+		translationAlreadyAddedCount: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Skip projects that already contain this edition
 		 */
@@ -22803,9 +22314,9 @@ export type TranslationFunctions = {
 		 */
 		setBackgroundForSelectedProjects: () => LocalizedString;
 		/**
-		 * Replace the video track of the {count} selected project(s).
+		 * Replace the video track of the {count} selected {{project|projects}}.
 		 */
-		setBackgroundScope: (arg: { count: unknown }) => LocalizedString;
+		setBackgroundScope: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Choose an image
 		 */
@@ -22827,9 +22338,9 @@ export type TranslationFunctions = {
 		 */
 		backgroundSet: () => LocalizedString;
 		/**
-		 * Background replacement finished with {failed} failure(s).
+		 * Background replacement finished with {failed} {{failure|failures}}.
 		 */
-		backgroundSetWithFailures: (arg: { failed: unknown }) => LocalizedString;
+		backgroundSetWithFailures: (arg: { failed: number }) => LocalizedString;
 		/**
 		 * Apply style
 		 */
@@ -22847,9 +22358,9 @@ export type TranslationFunctions = {
 		 */
 		noSavedPresets: () => LocalizedString;
 		/**
-		 * This action will update the {count} selected project(s).
+		 * This action will update the {count} selected {{project|projects}}.
 		 */
-		styleSelectedProjectsScope: (arg: { count: unknown }) => LocalizedString;
+		styleSelectedProjectsScope: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Existing styles will be replaced by the selected preset.
 		 */
@@ -22867,9 +22378,9 @@ export type TranslationFunctions = {
 		 */
 		styleApplied: () => LocalizedString;
 		/**
-		 * Style application finished with {failed} failure(s).
+		 * Style application finished with {failed} {{failure|failures}}.
 		 */
-		styleAppliedWithFailures: (arg: { failed: unknown }) => LocalizedString;
+		styleAppliedWithFailures: (arg: { failed: number }) => LocalizedString;
 	};
 	export: {
 		/**
@@ -22961,13 +22472,13 @@ export type TranslationFunctions = {
 		 */
 		meaningRangesGenerationFailed: () => LocalizedString;
 		/**
-		 * Skipped {count} invalid AI range(s).
+		 * Skipped {count} invalid AI {{range|ranges}}.
 		 */
-		meaningRangesSkipped: (arg: { count: unknown }) => LocalizedString;
+		meaningRangesSkipped: (arg: { count: number }) => LocalizedString;
 		/**
-		 * {count} verse(s) were not included by AI.
+		 * The AI omitted {count} {{verse|verses}}.
 		 */
-		meaningRangesMissingVerses: (arg: { count: unknown }) => LocalizedString;
+		meaningRangesMissingVerses: (arg: { count: number }) => LocalizedString;
 		/**
 		 * This range exceeds the maximum duration.
 		 */
@@ -23113,17 +22624,17 @@ export type TranslationFunctions = {
 		 */
 		startExportDescription: () => LocalizedString;
 		/**
-		 * Warning: your project contains {count} low-confidence subtitle(s).
+		 * Warning: your project contains {count} low-confidence {{subtitle|subtitles}}.
 		 */
-		exportLowConfidenceReviewWarning: (arg: { count: unknown }) => LocalizedString;
+		exportLowConfidenceReviewWarning: (arg: { count: number }) => LocalizedString;
 		/**
-		 * Warning: your project contains {count} subtitle(s) with missing words.
+		 * Warning: your project contains {count} {{subtitle|subtitles}} with missing words.
 		 */
-		exportMissingWordsReviewWarning: (arg: { count: unknown }) => LocalizedString;
+		exportMissingWordsReviewWarning: (arg: { count: number }) => LocalizedString;
 		/**
-		 * Warning: your project contains {count} translation(s) that need review.
+		 * Warning: your project contains {count} {{translation that needs|translations that need}} review.
 		 */
-		exportTranslationReviewWarning: (arg: { count: unknown }) => LocalizedString;
+		exportTranslationReviewWarning: (arg: { count: number }) => LocalizedString;
 		/**
 		 * I understand that my video may contain errors if I do not review these issues.
 		 */
@@ -23241,14 +22752,6 @@ export type TranslationFunctions = {
 		 */
 		videoCodecDescription: () => LocalizedString;
 		/**
-		 * Parallel capture workers
-		 */
-		parallelCaptureWorkers: () => LocalizedString;
-		/**
-		 * Fastest
-		 */
-		fastest: () => LocalizedString;
-		/**
 		 * Balanced
 		 */
 		balanced: () => LocalizedString;
@@ -23264,14 +22767,6 @@ export type TranslationFunctions = {
 		 * Guarantees the best quality using CPU-only software encoding, but exports more slowly.
 		 */
 		lowCpuDescription: () => LocalizedString;
-		/**
-		 * File not found
-		 */
-		fileNotFound: () => LocalizedString;
-		/**
-		 * The exported file could not be found. It might have been moved or deleted.
-		 */
-		exportedFileNotFound: () => LocalizedString;
 		/**
 		 * An exported video with the same name already exists. It will be overwritten. Continue?
 		 */
@@ -23449,10 +22944,6 @@ export type TranslationFunctions = {
 		 */
 		exportFolderDescription: () => LocalizedString;
 		/**
-		 * Export Subtitles
-		 */
-		exportSubtitlesButton: () => LocalizedString;
-		/**
 		 * Generate subtitle files with your selected configuration
 		 */
 		exportSubtitlesButtonDescription: () => LocalizedString;
@@ -23536,10 +23027,6 @@ export type TranslationFunctions = {
 		 * The .qc package contains your project configuration and its local assets.
 		 */
 		projectAssetsIncludedDescription: () => LocalizedString;
-		/**
-		 * Export Project Data
-		 */
-		exportProjectDataButton: () => LocalizedString;
 		/**
 		 * Generate a JSON file containing your entire project configuration
 		 */
@@ -23641,10 +23128,6 @@ export type TranslationFunctions = {
 		 */
 		youtubeIntegrationDescription: () => LocalizedString;
 		/**
-		 * Export YouTube Chapters
-		 */
-		exportYoutubeChaptersButton: () => LocalizedString;
-		/**
 		 * Generate chapter timestamps for your YouTube video description
 		 */
 		exportYoutubeChaptersButtonDescription: () => LocalizedString;
@@ -23737,10 +23220,6 @@ export type TranslationFunctions = {
 		 */
 		exportCompleted: () => LocalizedString;
 		/**
-		 * Export logs
-		 */
-		exportLogs: () => LocalizedString;
-		/**
 		 * You have no ongoing exports.
 		 */
 		noOngoingExports: () => LocalizedString;
@@ -23825,9 +23304,9 @@ export type TranslationFunctions = {
 		 */
 		reflectionContributor: () => LocalizedString;
 		/**
-		 * {count} likes
+		 * {count} {{like|likes}}
 		 */
-		reflectionLikes: (arg: { count: unknown }) => LocalizedString;
+		reflectionLikes: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Read more
 		 */
@@ -24037,9 +23516,9 @@ export type TranslationFunctions = {
 		 */
 		liveResponseCopied: () => LocalizedString;
 		/**
-		 * Checked {count} translation segment(s). No errors found.
+		 * Checked {count} translation {{segment|segments}}. No errors found.
 		 */
-		checkedSegmentsNoErrors: (arg: { count: unknown }) => LocalizedString;
+		checkedSegmentsNoErrors: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Enter your translation here... (use \n for line break)
 		 */
@@ -24049,37 +23528,25 @@ export type TranslationFunctions = {
 		 */
 		streamingResponsePlaceholder: () => LocalizedString;
 		/**
-		 * Translation text
-		 */
-		translationText: () => LocalizedString;
-		/**
 		 * Search translations...
 		 */
 		searchTranslations: () => LocalizedString;
-		/**
-		 * Reset Translation
-		 */
-		resetTranslation: () => LocalizedString;
 		/**
 		 * Are you sure you want to reset all inline styles? This will remove all custom text formatting.
 		 */
 		resetInlineStylesConfirm: () => LocalizedString;
 		/**
-		 * AI trimmed {count} translation segments.
+		 * AI trimmed {count} translation {{segment|segments}}.
 		 */
-		aiTrimmedSegments: (arg: { count: unknown }) => LocalizedString;
-		/**
-		 * Translation
-		 */
-		translation: () => LocalizedString;
+		aiTrimmedSegments: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Are you sure you want to reset all styles to their default values?
 		 */
 		resetAllStylesConfirm: () => LocalizedString;
 		/**
-		 * TXT translation imported successfully ({count} verses from surah {surah}).
+		 * TXT translation imported successfully ({count} {{verse|verses}} from surah {surah}).
 		 */
-		txtImportSuccess: (arg: { count: unknown; surah: unknown }) => LocalizedString;
+		txtImportSuccess: (arg: { count: number; surah: unknown }) => LocalizedString;
 		/**
 		 * Failed to add translations to project
 		 */
@@ -24092,10 +23559,6 @@ export type TranslationFunctions = {
 		 * Add Translation
 		 */
 		addTranslation: () => LocalizedString;
-		/**
-		 * Add Translation
-		 */
-		addTranslationHeading: () => LocalizedString;
 		/**
 		 * Search languages or authors...
 		 */
@@ -24116,14 +23579,6 @@ export type TranslationFunctions = {
 		 * Available Translations
 		 */
 		availableTranslations: () => LocalizedString;
-		/**
-		 * Status:
-		 */
-		statusLabel: () => LocalizedString;
-		/**
-		 * Search verse...
-		 */
-		searchVerse: () => LocalizedString;
 		/**
 		 * Add a translation language
 		 */
@@ -24293,9 +23748,9 @@ export type TranslationFunctions = {
 		 */
 		percentageTranslated: () => LocalizedString;
 		/**
-		 * {count} subtitle(s) ready to translate
+		 * {count} {{subtitle|subtitles}} ready to translate
 		 */
-		aiTranslationEligibleCount: (arg: { count: unknown }) => LocalizedString;
+		aiTranslationEligibleCount: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Arabic Islamic terminology
 		 */
@@ -24337,13 +23792,13 @@ export type TranslationFunctions = {
 		 */
 		aiTranslationBatchProgress: (arg: { current: unknown; total: unknown }) => LocalizedString;
 		/**
-		 * {count} subtitle(s) translated successfully.
+		 * {count} {{subtitle|subtitles}} translated successfully.
 		 */
-		aiTranslationCompleted: (arg: { count: unknown }) => LocalizedString;
+		aiTranslationCompleted: (arg: { count: number }) => LocalizedString;
 		/**
-		 * {count} subtitle(s) could not be translated.
+		 * {count} {{subtitle|subtitles}} could not be translated.
 		 */
-		aiTranslationFailed: (arg: { count: unknown }) => LocalizedString;
+		aiTranslationFailed: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Configure the text AI endpoint, model, and API key in Settings first.
 		 */
@@ -24532,13 +23987,13 @@ export type TranslationFunctions = {
 			missingSubtitle: (arg: { id: unknown }) => LocalizedString;
 		};
 		/**
-		 * Starting AI Bold for {segments} segment(s) across {batches} batch(es).
+		 * Starting AI Bold for {segments} {{segment|segments}} across {batches} {{batch|batches}}.
 		 */
-		aiBoldStarting: (arg: { batches: unknown; segments: unknown }) => LocalizedString;
+		aiBoldStarting: (arg: { batches: number; segments: number }) => LocalizedString;
 		/**
-		 * Applied AI bold to {applied}/{total} segment(s).
+		 * Applied AI bold to {applied}/{total} {{segment|segments}}.
 		 */
-		aiBoldSegments: (arg: { applied: unknown; total: unknown }) => LocalizedString;
+		aiBoldSegments: (arg: { applied: unknown; total: number }) => LocalizedString;
 		/**
 		 * AI Bold replaces existing inline bold for the processed segments only. Italic and underline remain untouched.
 		 */
@@ -24580,27 +24035,27 @@ export type TranslationFunctions = {
 		 */
 		includeBoldSegmentsHint: () => LocalizedString;
 		/**
-		 * Starting advanced trim for {verses} verse(s) across {batches} batch(es).
+		 * Starting advanced trim for {verses} {{verse|verses}} across {batches} {{batch|batches}}.
 		 */
-		trimStarting: (arg: { batches: unknown; verses: unknown }) => LocalizedString;
+		trimStarting: (arg: { batches: number; verses: number }) => LocalizedString;
 		/**
-		 * {label}: {verses} verse(s), {words} words.
+		 * {label}: {verses} {{verse|verses}}, {words} {{word|words}}.
 		 */
-		trimBatchQueued: (arg: { label: unknown; verses: unknown; words: unknown }) => LocalizedString;
+		trimBatchQueued: (arg: { label: unknown; verses: number; words: number }) => LocalizedString;
 		/**
-		 * Applied {applied}/{total} fully aligned verse(s), {segments} aligned segment(s).
+		 * Applied {applied}/{total} fully aligned {{verse|verses}}, {segments} aligned {{segment|segments}}.
 		 */
-		trimAligned: (arg: { applied: unknown; segments: unknown; total: unknown }) => LocalizedString;
+		trimAligned: (arg: { applied: unknown; segments: number; total: number }) => LocalizedString;
 		/**
 		 * No verse from this batch passed validation.
 		 */
 		trimBatchRejected: () => LocalizedString;
 		/**
-		 * {count} segment(s) were kept but marked AI Error because word range remapping failed.
+		 * {count} {{segment was|segments were}} kept but marked “AI Error” because word range remapping failed.
 		 */
-		trimRemappingFailed: (arg: { count: unknown }) => LocalizedString;
+		trimRemappingFailed: (arg: { count: number }) => LocalizedString;
 		/**
-		 * {successful}/{total} batch(es) were fully successful. {segments} segment(s) were set by AI, {errors} segment(s) were marked AI Error and need review, and {failed} verse(s) had issues overall.
+		 * Successful batches: {successful}/{total}. Segments set by AI: {segments}. Segments marked “AI Error” to review: {errors}. Verses with issues: {failed}.
 		 */
 		trimSummary: (arg: {
 			errors: unknown;
@@ -24638,13 +24093,13 @@ export type TranslationFunctions = {
 		 */
 		rejectedVerses: () => LocalizedString;
 		/**
-		 * verse(s) were applied cleanly as `AI Trimmed`.
+		 * {count} {{verse was|verses were}} successfully trimmed by AI.
 		 */
-		cleanVersesHint: () => LocalizedString;
+		cleanVersesHint: (arg: { count: number }) => LocalizedString;
 		/**
-		 * verse(s) had validation or remapping issues. Check the activity log below for the exact reason.
+		 * {count} {{verse had|verses had}} validation or remapping issues. See the activity log for details.
 		 */
-		problemVersesHint: () => LocalizedString;
+		problemVersesHint: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Running...
 		 */
@@ -24836,14 +24291,6 @@ export type TranslationFunctions = {
 		 */
 		edit: () => LocalizedString;
 		/**
-		 * Rename
-		 */
-		rename: () => LocalizedString;
-		/**
-		 * Duplicate
-		 */
-		duplicate: () => LocalizedString;
-		/**
 		 * Export
 		 */
 		export: () => LocalizedString;
@@ -24852,21 +24299,9 @@ export type TranslationFunctions = {
 		 */
 		import: () => LocalizedString;
 		/**
-		 * Refresh
-		 */
-		refresh: () => LocalizedString;
-		/**
 		 * Download
 		 */
 		download: () => LocalizedString;
-		/**
-		 * Upload
-		 */
-		upload: () => LocalizedString;
-		/**
-		 * Replace
-		 */
-		replace: () => LocalizedString;
 		/**
 		 * Clear
 		 */
@@ -24916,14 +24351,6 @@ export type TranslationFunctions = {
 		 */
 		on: () => LocalizedString;
 		/**
-		 * Auto
-		 */
-		auto: () => LocalizedString;
-		/**
-		 * Fixed
-		 */
-		fixed: () => LocalizedString;
-		/**
 		 * Custom
 		 */
 		custom: () => LocalizedString;
@@ -24931,10 +24358,6 @@ export type TranslationFunctions = {
 		 * Default
 		 */
 		default: () => LocalizedString;
-		/**
-		 * Selected
-		 */
-		selected: () => LocalizedString;
 		/**
 		 * All
 		 */
@@ -24944,10 +24367,6 @@ export type TranslationFunctions = {
 		 */
 		filter: () => LocalizedString;
 		/**
-		 * Sort
-		 */
-		sort: () => LocalizedString;
-		/**
 		 * Name
 		 */
 		name: () => LocalizedString;
@@ -24956,10 +24375,6 @@ export type TranslationFunctions = {
 		 */
 		type: () => LocalizedString;
 		/**
-		 * Description
-		 */
-		description: () => LocalizedString;
-		/**
 		 * Details
 		 */
 		details: () => LocalizedString;
@@ -24967,14 +24382,6 @@ export type TranslationFunctions = {
 		 * Actions
 		 */
 		actions: () => LocalizedString;
-		/**
-		 * Optional
-		 */
-		optional: () => LocalizedString;
-		/**
-		 * Required
-		 */
-		required: () => LocalizedString;
 		/**
 		 * Go
 		 */
@@ -25264,17 +24671,17 @@ export type TranslationFunctions = {
 		 */
 		addedToCollection: () => LocalizedString;
 		/**
-		 * added to {count} collections
+		 * added to {count} {{collection|collections}}
 		 */
-		addedToCollections: (arg: { count: unknown }) => LocalizedString;
+		addedToCollections: (arg: { count: number }) => LocalizedString;
 		/**
 		 * removed from 1 collection
 		 */
 		removedFromCollection: () => LocalizedString;
 		/**
-		 * removed from {count} collections
+		 * removed from {count} {{collection|collections}}
 		 */
-		removedFromCollections: (arg: { count: unknown }) => LocalizedString;
+		removedFromCollections: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Verse {verseKey} was {changes}.
 		 */
@@ -25342,14 +24749,6 @@ export type TranslationFunctions = {
 		 */
 		savePreset: () => LocalizedString;
 		/**
-		 * Presets
-		 */
-		presets: () => LocalizedString;
-		/**
-		 * Community Presets
-		 */
-		communityPresets: () => LocalizedString;
-		/**
 		 * Saved Presets
 		 */
 		localPresets: () => LocalizedString;
@@ -25393,14 +24792,6 @@ export type TranslationFunctions = {
 		 * By {author}
 		 */
 		presetAuthor: (arg: { author: unknown }) => LocalizedString;
-		/**
-		 * Apply Preset
-		 */
-		applyPreset: () => LocalizedString;
-		/**
-		 * Preset Name
-		 */
-		presetNameLabel: () => LocalizedString;
 		/**
 		 * Choose file
 		 */
@@ -25646,10 +25037,6 @@ export type TranslationFunctions = {
 		 */
 		groupTiming: () => LocalizedString;
 		/**
-		 * Effects
-		 */
-		groupEffects: () => LocalizedString;
-		/**
 		 * Fade
 		 */
 		groupFade: () => LocalizedString;
@@ -25669,10 +25056,6 @@ export type TranslationFunctions = {
 		 * Decorations
 		 */
 		groupDecorations: () => LocalizedString;
-		/**
-		 * Transitions
-		 */
-		groupTransitions: () => LocalizedString;
 		/**
 		 * Pick an image
 		 */
@@ -25908,9 +25291,9 @@ export type TranslationFunctions = {
 		 */
 		generateHifz: () => LocalizedString;
 		/**
-		 * Hifz track generated with {count} subtitles.
+		 * Hifz track generated with {count} {{subtitle|subtitles}}.
 		 */
-		hifzTrackGenerated: (arg: { count: unknown }) => LocalizedString;
+		hifzTrackGenerated: (arg: { count: number }) => LocalizedString;
 		/**
 		 * This will create a new track with repeated subtitles. Existing subtitles will not be modified.
 		 */
@@ -25956,9 +25339,9 @@ export type TranslationFunctions = {
 		 */
 		srtFileFilter: () => LocalizedString;
 		/**
-		 * Imported "{fileName}" and matched {count} project subtitles.
+		 * Imported "{fileName}" and matched {count} project {{subtitle|subtitles}}.
 		 */
-		srtImportSuccess: (arg: { count: unknown; fileName: unknown }) => LocalizedString;
+		srtImportSuccess: (arg: { count: number; fileName: unknown }) => LocalizedString;
 		/**
 		 * Could not import the SRT translation.
 		 */
@@ -26235,10 +25618,6 @@ export type TranslationFunctions = {
 		 */
 		allProjects: () => LocalizedString;
 		/**
-		 * All
-		 */
-		all: () => LocalizedString;
-		/**
 		 * Search projects...
 		 */
 		searchProjects: () => LocalizedString;
@@ -26271,25 +25650,25 @@ export type TranslationFunctions = {
 		 */
 		dragHint: () => LocalizedString;
 		/**
-		 * {count} project(s) across every reciter folder
+		 * {count} {{project|projects}} across every reciter folder
 		 */
-		projectsAcrossAll: (arg: { count: unknown }) => LocalizedString;
+		projectsAcrossAll: (arg: { count: number }) => LocalizedString;
 		/**
-		 * {count} project(s) for this reciter
+		 * {count} {{project|projects}} for this reciter
 		 */
-		projectsForReciter: (arg: { count: unknown }) => LocalizedString;
+		projectsForReciter: (arg: { count: number }) => LocalizedString;
 		/**
-		 * {count} project(s) for year {year}
+		 * {count} {{project|projects}} for year {year}
 		 */
-		projectsForYear: (arg: { count: unknown; year: unknown }) => LocalizedString;
+		projectsForYear: (arg: { count: number; year: unknown }) => LocalizedString;
 		/**
-		 * {count} project(s) in this subfolder
+		 * {count} {{project|projects}} in this subfolder
 		 */
-		projectsInSubfolder: (arg: { count: unknown }) => LocalizedString;
+		projectsInSubfolder: (arg: { count: number }) => LocalizedString;
 		/**
-		 * Showing {count} result(s) for "{query}"
+		 * Showing {count} {{result|results}} for "{query}"
 		 */
-		showingResultsFor: (arg: { count: unknown; query: unknown }) => LocalizedString;
+		showingResultsFor: (arg: { count: number; query: unknown }) => LocalizedString;
 		/**
 		 * Create New Project
 		 */
@@ -26306,10 +25685,6 @@ export type TranslationFunctions = {
 		 * Reciter
 		 */
 		reciter: () => LocalizedString;
-		/**
-		 * Type
-		 */
-		type: () => LocalizedString;
 		/**
 		 * Add…
 		 */
@@ -26447,9 +25822,9 @@ export type TranslationFunctions = {
 		 */
 		uncheckAll: () => LocalizedString;
 		/**
-		 * {count} of {total} statuses selected
+		 * {count} of {total} {{status|statuses}} selected
 		 */
-		statusesSelected: (arg: { count: unknown; total: unknown }) => LocalizedString;
+		statusesSelected: (arg: { count: unknown; total: number }) => LocalizedString;
 		/**
 		 * Sort by
 		 */
@@ -26547,9 +25922,9 @@ export type TranslationFunctions = {
 		 */
 		speechExample: () => LocalizedString;
 		/**
-		 * {count} project(s) for this speaker
+		 * {count} {{project|projects}} for this speaker
 		 */
-		projectsForSpeaker: (arg: { count: unknown }) => LocalizedString;
+		projectsForSpeaker: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Speaker
 		 */
@@ -26586,10 +25961,6 @@ export type TranslationFunctions = {
 		 * Created by {author}.
 		 */
 		credits: (arg: { author: unknown }) => LocalizedString;
-		/**
-		 * Loading...
-		 */
-		loadingUpdate: () => LocalizedString;
 		/**
 		 * Installing...
 		 */
@@ -26675,13 +26046,13 @@ export type TranslationFunctions = {
 		 */
 		migrationCompleteTitle: () => LocalizedString;
 		/**
-		 * {count} projects imported successfully!
+		 * {count} {{project|projects}} imported successfully!
 		 */
-		projectsImportedSuccess: (arg: { count: unknown }) => LocalizedString;
+		projectsImportedSuccess: (arg: { count: number }) => LocalizedString;
 		/**
-		 * {count} projects failed to import
+		 * {count} {{project|projects}} failed to import
 		 */
-		projectsFailedToImport: (arg: { count: unknown }) => LocalizedString;
+		projectsFailedToImport: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Your projects have been successfully imported to Quran Caption V3
 		 */
@@ -27143,34 +26514,6 @@ export type TranslationFunctions = {
 		 */
 		audio: () => LocalizedString;
 		/**
-		 * Subtitle
-		 */
-		subtitle: () => LocalizedString;
-		/**
-		 * CustomClip
-		 */
-		customClip: () => LocalizedString;
-		/**
-		 * Unknown
-		 */
-		unknown: () => LocalizedString;
-		/**
-		 * local
-		 */
-		local: () => LocalizedString;
-		/**
-		 * youtube
-		 */
-		youtube: () => LocalizedString;
-		/**
-		 * mp3quran
-		 */
-		mp3quran: () => LocalizedString;
-		/**
-		 * quranfoundation
-		 */
-		quranfoundation: () => LocalizedString;
-		/**
 		 * Video editor
 		 */
 		videoEditor: () => LocalizedString;
@@ -27190,10 +26533,6 @@ export type TranslationFunctions = {
 		 * Export
 		 */
 		export: () => LocalizedString;
-		/**
-		 * Transcription
-		 */
-		transcription: () => LocalizedString;
 	};
 	migration: {
 		/**

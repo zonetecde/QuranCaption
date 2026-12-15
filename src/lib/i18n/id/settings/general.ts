@@ -10,7 +10,7 @@ export default {
 	apiKeys: 'Kunci API',
 	showTimelineVideoThumbnails: 'Tampilkan thumbnail video di linimasa',
 	showTimelineVideoThumbnailsDescription:
-		'Ekstrak dan tampilkan frame video di dalam klip timeline. Nonaktifkan opsi ini untuk mengurangi penggunaan CPU dan disk.',
+		'Ekstrak dan tampilkan frame video di dalam klip linimasa. Nonaktifkan opsi ini untuk mengurangi penggunaan CPU dan disk.',
 	projectCategories: 'Kategori proyek',
 	projectCategoriesDescription: 'Pilih kategori yang tersedia saat membuat atau mengedit proyek.',
 	newProjectCategory: 'Kategori baru',
@@ -38,11 +38,6 @@ export default {
 	showOsNotifications:
 		'Tampilkan notifikasi OS saat ekspor video, segmentasi AI, atau pemangkasan AI selesai.',
 	taskbarAttention: 'Sinyal perhatian taskbar tetap aktif meskipun notifikasi desktop dimatikan.',
-	failedToCopyError: 'Gagal menyalin kesalahan',
-	closeExportMonitor: 'Tutup monitor ekspor',
-	cancelExport: 'Batalkan ekspor',
-	updateAvailable: 'Update tersedia',
-	changelog: 'Daftar perubahan',
 	aboutDescription:
 		'Quran Caption adalah aplikasi desktop yang mengubah bacaan Quran menjadi video bercaption yang indah. Aplikasi ini menggabungkan pemrosesan audio dengan teks Quran untuk membuat video takarir berkualitas profesional untuk dibagikan, dipelajari, dan dakwah.',
 	versionLabel: 'Versi {version}',

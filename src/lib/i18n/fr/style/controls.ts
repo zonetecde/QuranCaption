@@ -30,13 +30,11 @@ export default {
 	groupSpacing: 'Espacement',
 	groupLayout: 'Disposition',
 	groupTiming: 'Temps',
-	groupEffects: 'Effets',
 	groupFade: 'Fondu',
 	groupVideoFrame: 'Cadre vidéo',
 	groupAdvanced: 'Avancé',
 	groupVerseNumber: 'Numéro de verset',
 	groupDecorations: 'Décorations',
-	groupTransitions: 'Transitions',
 	pickImage: 'Choisir une image',
 	bannerCredit: 'Nouvelles bannières créées par @isaglace sur Discord.'
 } as const;

@@ -24,8 +24,8 @@ export default {
 	unableToUpdateVerse:
 		'Impossible de mettre à jour le verset {verseKey} dans les collections sélectionnées.',
 	addedToCollection: 'ajouté à 1 collection',
-	addedToCollections: 'ajouté à {count} collections',
+	addedToCollections: 'ajouté à {count} {{count:collection|collections}}',
 	removedFromCollection: 'retiré de 1 collection',
-	removedFromCollections: 'retiré de {count} collections',
+	removedFromCollections: 'retiré de {count} {{count:collection|collections}}',
 	verseWasUpdated: 'Le verset {verseKey} a été {changes}.'
 } as const;

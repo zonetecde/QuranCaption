@@ -21,6 +21,5 @@ export default {
 	youtubeIntegration: 'التكامل يوتيوب',
 	youtubeIntegrationDescription:
 		'الصق الطوابع الزمنية للفصل الذي تم إنشاؤه في وصف فيديو YouTube الخاص بك لإضافة فصول.',
-	exportYoutubeChaptersButton: 'تصدير فصول يوتيوب',
 	exportYoutubeChaptersButtonDescription: 'أنشئ طوابع زمنية للفصل لوصف فيديو YouTube الخاص بك'
 } as const;

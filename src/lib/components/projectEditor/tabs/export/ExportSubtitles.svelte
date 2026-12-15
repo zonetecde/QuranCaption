@@ -264,7 +264,7 @@
 					globalState.settings!.subtitleExportSettings
 				)}
 		>
-			{$LL.export.exportSubtitlesButton()}
+			{$LL.export.exportSubtitlesHeading()}
 		</button>
 		<p class="text-thirdly text-xs mt-2 text-center">
 			{$LL.export.exportSubtitlesButtonDescription()}

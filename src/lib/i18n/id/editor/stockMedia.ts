@@ -11,8 +11,6 @@ export default {
 	noStockMediaResultsMessage: 'Coba kata kunci lain atau ganti sumber.',
 	downloadingMediaAsset: 'Sedang mengunduh...',
 	stockMediaDownloadError: 'Gagal mengunduh media: {error}',
-	stockMediaDisclaimer:
-		'Kamu bertanggung jawab untuk mencantumkan kredit penulis dan memberikan tautan ke konten asli di {source} sesuai syarat layanan mereka.',
 	configureApiKeys: 'Atur API key di Pengaturan > Kunci API > Stok Media',
 	pexelsSource: 'Pexels',
 	pinterestSource: 'Pinterest',

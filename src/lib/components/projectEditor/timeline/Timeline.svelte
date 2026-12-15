@@ -1048,7 +1048,7 @@
 			<div
 				class="subtitle-resize-hint hidden absolute bottom-5 left-[calc(var(--timeline-header)+8px)] right-2 z-50 w-fit max-w-[calc(100%-var(--timeline-header)-16px)] rounded-md bg-white px-3 py-2 text-xs text-black shadow-md pointer-events-none"
 			>
-				{Reflect.get($LL.editor, 'subtitleResizeShiftHint')()}
+				{$LL.editor.subtitleResizeShiftHint()}
 			</div>
 		{/if}
 	</div>

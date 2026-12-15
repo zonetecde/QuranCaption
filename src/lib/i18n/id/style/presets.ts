@@ -5,7 +5,7 @@ export default {
 	searchSavedPresets: 'Cari prasetel tersimpan',
 	presetName: 'Nama prasetel',
 	stylePresetSaved: 'Prasetel gaya disimpan.',
-	styleJsonExported: 'JSON gaya berhasil di-export.',
+	styleJsonExported: 'JSON gaya berhasil diekspor.',
 	stylePresetApplied: 'Prasetel gaya diterapkan.',
 	stylePresetDeleted: 'Prasetel gaya dihapus.',
 	communityPresetSaved: 'Prasetel komunitas disimpan dan diterapkan.',
@@ -14,8 +14,6 @@ export default {
 	enableHifzMode: 'Aktifkan mode Hifz',
 	createMemorizationVideos: 'Buat video dengan ayat berulang untuk membantu hafalan.',
 	savePreset: 'Simpan prasetel',
-	presets: 'Prasetel',
-	communityPresets: 'Prasetel komunitas',
 	localPresets: 'Prasetel tersimpan',
 	publishPreset: 'Publikasikan prasetel',
 	communityPresetsHeading: 'Prasetel komunitas',
@@ -28,7 +26,5 @@ export default {
 	noCommunityPresetsMessage: 'Coba pencarian, tag, atau orientasi lain.',
 	communitySectionError: 'Tidak bisa memuat prasetel komunitas',
 	presetAuthor: 'Oleh {author}',
-	applyPreset: 'Terapkan prasetel',
-	presetNameLabel: 'Nama prasetel',
 	chooseFile: 'Pilih file'
 } as const;

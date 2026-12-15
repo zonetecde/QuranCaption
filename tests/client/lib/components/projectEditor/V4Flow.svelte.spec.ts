@@ -185,7 +185,7 @@ it('edits one V4 project across five tabs, reopens it and exports Arabic and tra
 		(globalState.getSubtitleTrack.getClipById(clip.id) as SubtitleClip).getTranslation(edition).text
 	).toContain('In the Name');
 	await restored
-		.getByRole('button', { name: get(LL).export.exportSubtitlesButton(), exact: true })
+		.getByRole('button', { name: get(LL).export.exportSubtitlesHeading(), exact: true })
 		.click();
 	await expect.poll(() => output.mock.calls.length).toBe(1);
 	const [name, srt] = output.mock.calls[0];

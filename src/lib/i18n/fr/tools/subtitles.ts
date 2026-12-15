@@ -6,7 +6,8 @@ export default {
 	mergeAcrossVerses: 'Entre versets',
 	importSrtTranslation: 'Importer une traduction SRT',
 	srtFileFilter: 'Fichiers de sous-titres SRT',
-	srtImportSuccess: '« {fileName} » importé et associé à {count} sous-titres du projet.',
+	srtImportSuccess:
+		'« {fileName} » importé et associé à {count} {{count:sous-titre|sous-titres}} du projet.',
 	srtImportError: 'Impossible d’importer la traduction SRT.',
 	srtNoSubtitles: 'Ce projet ne contient aucun sous-titre coranique à traduire.',
 	srtNoMatches: 'Aucun sous-titre SRT ne correspond à ce projet.',

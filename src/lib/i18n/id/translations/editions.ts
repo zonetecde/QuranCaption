@@ -15,24 +15,18 @@ export default {
 		'Pemeriksaan {count} segmen terjemahan selesai. Tidak ditemukan kesalahan.',
 	enterTranslationHere: 'Masukkan terjemahan di sini... (gunakan \\n untuk ganti baris)',
 	streamingResponsePlaceholder: 'Respons akan muncul secara bertahap di sini...',
-	translationText: 'Teks terjemahan',
 	searchTranslations: 'Cari terjemahan...',
-	resetTranslation: 'Atur ulang terjemahan',
 	resetInlineStylesConfirm:
 		'Yakin ingin mengatur ulang semua gaya sebaris? Semua pemformatan teks khusus akan dihapus.',
 	aiTrimmedSegments: 'AI memangkas {count} segmen terjemahan.',
-	translation: 'Terjemahan',
 	resetAllStylesConfirm: 'Yakin ingin mengembalikan semua gaya ke pengaturan bawaan?',
 	txtImportSuccess: 'Terjemahan TXT berhasil diimpor ({count} ayat dari surah {surah}).',
 	failedToAddTranslations: 'Gagal menambahkan terjemahan ke proyek',
 	failedToImportTxt: 'Gagal mengimpor terjemahan dari berkas TXT.',
 	addTranslation: 'Tambah terjemahan',
-	addTranslationHeading: 'Tambah terjemahan',
 	searchLanguagesOrAuthors: 'Cari bahasa atau author...',
 	surahAndVerse: 'Surah {surah}, ayat {verse}',
 	pleaseSelectTranslations: 'Pilih satu atau lebih terjemahan untuk lanjut',
 	add: 'Tambah',
-	availableTranslations: 'Terjemahan yang tersedia',
-	statusLabel: 'Status:',
-	searchVerse: 'Cari ayat...'
+	availableTranslations: 'Terjemahan yang tersedia'
 } as const;

@@ -6,7 +6,7 @@ export default {
 	aiSplitMaxWordsPrompt: 'Nombre maximal de mots par sous-titre pour le découpage IA (1–30)',
 	aiSplitMaxWordsInvalid: 'Saisissez un nombre entier compris entre 1 et 30.',
 	aiBatchOperationSummary:
-		'{completed} projet(s) terminé(s) · {skipped} ignoré(s) · {failed} échoué(s)',
+		'Projets terminés : {completed} · Ignorés : {skipped} · En échec : {failed}',
 	translationEdition: 'Édition de traduction :',
 	translations: 'Traductions',
 	translationNotAdded: 'Non ajoutée',
@@ -17,7 +17,7 @@ export default {
 	translationNeedsReview: 'Traductions à vérifier',
 	translationManuallyVerified: 'Vérifiée manuellement',
 	translationFailed: 'Échec',
-	translationQueueSummary: '{completed} / {total} projet(s) traité(s)',
+	translationQueueSummary: '{completed} / {total} {{total:projet traité|projets traités}}',
 	translationCounts: '{complete}/{total} complètes · {pending} restantes · {fetched} récupérées',
 	translationSelectedProjects: 'Projets sélectionnés : {count}',
 	translationEligibleProjects: 'Projets éligibles : {count}',
@@ -27,7 +27,8 @@ export default {
 	translationReasonSubtitles: 'La piste de sous-titres est vide',
 	translationReasonProject: 'Projet introuvable ou illisible',
 	translationSearchEditions: 'Rechercher par langue ou auteur…',
-	translationAlreadyAddedCount: 'Édition déjà ajoutée dans {count} projet(s) sélectionné(s).',
+	translationAlreadyAddedCount:
+		'Édition déjà ajoutée dans {count} {{count:projet sélectionné|projets sélectionnés}}.',
 	translationSkipExisting: 'Ignorer les projets qui contiennent déjà cette édition',
 	translationReplaceWarning:
 		'Les traductions existantes seront remplacées dans les projets concernés.',

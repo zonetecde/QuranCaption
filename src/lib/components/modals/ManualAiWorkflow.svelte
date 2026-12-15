@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { type ManualAiCopy, type ManualAiSession } from '$lib/services/ManualAiSession.svelte';
+	import { type ManualAiSession } from '$lib/services/ManualAiSession.svelte';
 
 	let {
 		session,
@@ -14,7 +14,7 @@
 		parallel?: boolean;
 		total?: number | null;
 	} = $props();
-	const copy = $derived(($LL.editor as unknown as { manualAi: ManualAiCopy }).manualAi);
+	const copy = $derived($LL.editor.manualAi);
 	let selectedIndex = $state(0);
 	let copied = $state('');
 	let clipboardError = $state('');

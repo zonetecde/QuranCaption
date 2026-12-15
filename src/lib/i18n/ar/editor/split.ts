@@ -11,18 +11,17 @@ export default {
 	runAiSemanticSplit: 'قم بتشغيل تقسيم الذكاء الاصطناعي',
 	runningAiSemanticSplit: 'تشغيل تقسيم الذكاء الاصطناعي...',
 	aiSemanticSplitInProgress: 'تقسيم الذكاء الاصطناعي قيد التقدم',
-	latestAiSemanticSplitRun: 'أحدث عملية تقسيم لمنظمة العفو الدولية',
+	latestAiSemanticSplitRun: 'آخر تقسيم دلالي بالذكاء الاصطناعي',
 	aiSemanticSplitStarting:
-		'بدء تقسيم الذكاء الاصطناعي لقطاع (شرائح) {segments} عبر دفعة (دفعات) {batches}.',
-	aiSemanticSplitBatchQueued: '{label}: مقطع (مقاطع) {segments}، كلمات {words}.',
-	aiSemanticSplitAppliedSegments: 'تم تطبيق تقسيمات ذات معنى على مقطع (مقاطع) {applied}/{total}.',
+		'بدء التقسيم الدلالي بالذكاء الاصطناعي. عدد المقاطع: {segments}، عدد الدفعات: {batches}.',
+	aiSemanticSplitBatchQueued: '{label}: عدد المقاطع: {segments}، عدد الكلمات: {words}.',
+	aiSemanticSplitAppliedSegments: 'المقاطع التي قُسّمت حسب المعنى: {applied}/{total}.',
 	aiSemanticSplitRunSummary:
-		'تمت معالجة مقطع (مقاطع) {successful}/{total}، وتم تطبيق تقسيم (تقسيمات) {splits}، وكانت هناك مشكلات في مقطع (مقاطع) {failed}.',
+		'المقاطع المعالجة: {successful}/{total}. عدد التقسيمات: {splits}. المقاطع التي واجهت مشكلات: {failed}.',
 	aiSemanticSplitCompletedWithIssues:
 		'اكتمل تقسيم الذكاء الاصطناعي مع وجود مشكلات. انظر سجل النشاط.',
-	aiSemanticSplitApplied: 'تم تطبيق {count} على تقسيمات مدركة للمعنى.',
-	aiSemanticSplitMissingWbw:
-		'لن يتم تقسيم الترجمة (العناوين) الفرعية {count} نظرًا لأن الطوابع الزمنية لكل كلمة على حدة مفقودة.',
+	aiSemanticSplitApplied: 'عدد التقسيمات الدلالية المطبّقة: {count}.',
+	aiSemanticSplitMissingWbw: 'عدد المقاطع التي لن تُقسّم لعدم توفر توقيت الكلمات: {count}.',
 	splitWbwRequired:
 		'لن يعمل هذا إلا مع الترجمات المصاحبة التي تحتوي على طوابع زمنية لكل كلمة على حدة.',
 	waqfDescription:

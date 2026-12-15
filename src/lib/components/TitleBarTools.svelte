@@ -25,8 +25,8 @@
 	let showToolsPopover = $state(false);
 	let mergeAcrossVerses = $state(false);
 	const mergeModes = ['arabic', 'translation', 'both'] as const;
-	let audioEffectsLabel = $derived((Reflect.get(get(LL).tools, 'audioEffects') as () => string)());
-	let mediaSpeedLabel = $derived((Reflect.get(get(LL).tools, 'mediaSpeed') as () => string)());
+	let audioEffectsLabel = $derived(get(LL).tools.audioEffects());
+	let mediaSpeedLabel = $derived(get(LL).tools.mediaSpeed());
 	let mergeLabels = $derived({
 		arabic: $LL.editor.mergeArabic(),
 		translation: $LL.editor.mergeTranslation(),
@@ -381,7 +381,7 @@
 				}}
 			>
 				<span class="material-icons text-lg text-accent">equalizer</span>
-				{Reflect.get($LL.tools, 'normalizeAudio')()}
+				{$LL.tools.normalizeAudio()}
 			</button>
 
 			{#if globalState.currentProject?.kind === 'recitation'}

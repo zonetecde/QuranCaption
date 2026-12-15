@@ -23,11 +23,9 @@ export default {
 	chooseExportLocation: 'اختر المكان الذي سيتم حفظ مقاطع الفيديو المصدرة الخاصة بك.',
 	exportButton: 'تصدير الفيديو',
 	startExportDescription: 'ابدأ عملية تصدير الفيديو بالنطاق الزمني الذي حددته',
-	exportLowConfidenceReviewWarning:
-		'تحذير: يحتوي مشروعك على ترجمة (عناوين) فرعية منخفضة الثقة {count}.',
-	exportMissingWordsReviewWarning: 'تحذير: يحتوي مشروعك على مقطع نصي {count} مع كلمات مفقودة.',
-	exportTranslationReviewWarning:
-		'تحذير: يحتوي مشروعك على ترجمة (ترجمات) {count} تحتاج إلى مراجعة.',
+	exportLowConfidenceReviewWarning: 'تنبيه: عدد المقاطع ذات الثقة المنخفضة في المشروع: {count}.',
+	exportMissingWordsReviewWarning: 'تنبيه: عدد المقاطع التي تنقصها كلمات في المشروع: {count}.',
+	exportTranslationReviewWarning: 'تنبيه: عدد الترجمات التي تحتاج إلى مراجعة في المشروع: {count}.',
 	exportReviewAcknowledgement:
 		'أدرك أن الفيديو الخاص بي قد يحتوي على أخطاء إذا لم أراجع هذه المشكلات.',
 	advancedSettings: 'الإعدادات المتقدمة',

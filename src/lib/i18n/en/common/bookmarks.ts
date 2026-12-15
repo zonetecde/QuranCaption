@@ -23,8 +23,8 @@ export default {
 	unableToCreateCollection: 'Unable to create this collection.',
 	unableToUpdateVerse: 'Unable to update verse {verseKey} in the selected collections.',
 	addedToCollection: 'added to 1 collection',
-	addedToCollections: 'added to {count} collections',
+	addedToCollections: 'added to {count:number} {{count:collection|collections}}',
 	removedFromCollection: 'removed from 1 collection',
-	removedFromCollections: 'removed from {count} collections',
+	removedFromCollections: 'removed from {count:number} {{count:collection|collections}}',
 	verseWasUpdated: 'Verse {verseKey} was {changes}.'
 } as const;

@@ -12,8 +12,6 @@ export default {
 	unmergeGroup: 'إلغاء دمج المجموعة',
 	videoClipsSelected:
 		'عدد مقاطع الوسائط المحددة: {count}. لن تُطبّق أنماط التراكب وإطار الفيديو إلا على التحديد.',
-	clickToSelect:
-		'انقر فوق مقطع نصي أو مقطع وسائط لتحديده. يؤدي الضغط على Ctrl/Cmd+click إلى تحديد عناصر إضافية.',
 	cannotEditGlobalWithSelection:
 		'لا يمكنك تحرير الأنماط العامة عند تحديد مقاطع الترجمة. امسح التحديد لتحرير الأنماط العامة.',
 	backgroundVisibilityHint: 'تكون الخلفية مرئية فقط عند ضبط نمط الحد الأقصى للارتفاع.',
@@ -39,6 +37,5 @@ export default {
 	styleOverlaysToInclude: 'تراكبات النمط المراد تضمينها',
 	likePreset: 'مثل الإعداد المسبق',
 	downloadAndApply: 'تحميل وتطبيق',
-	minimalQuran: 'الحد الأدنى من القرآن',
-	global: 'عالمي'
+	minimalQuran: 'الحد الأدنى من القرآن'
 } as const;

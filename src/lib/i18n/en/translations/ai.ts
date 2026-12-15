@@ -26,7 +26,7 @@ export default {
 	aiTranslatedStatus: 'AI translated',
 	manuallyTranslatedStatus: 'Manually translated',
 	percentageTranslated: 'Percentage translated:',
-	aiTranslationEligibleCount: '{count} subtitle(s) ready to translate',
+	aiTranslationEligibleCount: '{count:number} {{count:subtitle|subtitles}} ready to translate',
 	aiTranslationIslamicTerms: 'Arabic Islamic terminology',
 	aiTranslationIslamicTermsDescription:
 		'Choose how technical Arabic terms should appear throughout the translation.',
@@ -38,8 +38,8 @@ export default {
 	aiTranslationStart: 'Translate video',
 	aiTranslationPreparing: 'Preparing structured batches...',
 	aiTranslationBatchProgress: 'Translating batch {current} of {total}...',
-	aiTranslationCompleted: '{count} subtitle(s) translated successfully.',
-	aiTranslationFailed: '{count} subtitle(s) could not be translated.',
+	aiTranslationCompleted: '{count:number} {{count:subtitle|subtitles}} translated successfully.',
+	aiTranslationFailed: '{count:number} {{count:subtitle|subtitles}} could not be translated.',
 	aiTranslationProviderMissing:
 		'Configure the text AI endpoint, model, and API key in Settings first.',
 	aiTranslationNeedsReview:

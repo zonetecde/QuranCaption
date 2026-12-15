@@ -451,7 +451,7 @@
 			class="pointer-events-none max-w-64 px-2 py-1 text-xs whitespace-normal text-thirdly"
 			role="presentation"
 		>
-			{(Reflect.get(get(LL).editor, 'addAtCursorHint') as () => string)()}
+			{get(LL).editor.addAtCursorHint()}
 		</li>
 	{/if}
 </ContextMenu>
@@ -467,9 +467,7 @@
 		{:else if isAndroid}
 			<Item onclick={shareMedia}
 				><div class="btn-icon">
-					<span class="material-icons-outlined me-1">share</span>{(
-						Reflect.get($LL.exporterMonitor, 'shareFile') as () => string
-					)()}
+					<span class="material-icons-outlined me-1">share</span>{$LL.exporterMonitor.shareFile()}
 				</div></Item
 			>
 		{/if}

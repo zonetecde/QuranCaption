@@ -1,5 +1,4 @@
 export default {
-	loadingUpdate: 'جار التحميل...',
 	installing: 'جارٍ التثبيت...',
 	downloadingUpdate: 'جارٍ تنزيل التحديث...',
 	updateFailed: 'فشل التحديث',

@@ -1,7 +1,8 @@
 export default {
 	wbwTimestampGuide:
 		'Lancez la lecture audio avec espace, et appuyez sur Entrée à chaque fois qu’un mot finit d’être récité. Allez dans l’éditeur de sous-titres pour plus d’options.',
-	wbwTimestampsMissing: '{count} sous-titre(s) manque(nt) d’horodatages mot par mot.',
+	wbwTimestampsMissing:
+		'Minutage mot à mot manquant pour {count} {{count:sous-titre|sous-titres}}.',
 	computeTimestamps: 'Calculer les horodatages',
 	wbwTimestampsComputed:
 		'Minutage mot à mot calculé pour {enriched} sur {total} {{total:sous-titre|sous-titres}}.',

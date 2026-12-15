@@ -58,9 +58,9 @@ export default {
 	pexelsApiKey: 'API Key Pexels',
 	pixabayApiKey: 'API Key Pixabay',
 	pexelsApiKeyHint:
-		'Dapatkan API key gratis Anda di pexels.com/api. Disimpan sebagai plain text di settings.json.',
+		'Dapatkan API key gratis Anda di pexels.com/api. Disimpan sebagai teks biasa di settings.json.',
 	pixabayApiKeyHint:
-		'Dapatkan API key gratis Anda di pixabay.com/api/docs. Disimpan sebagai plain text di settings.json.',
+		'Dapatkan API key gratis Anda di pixabay.com/api/docs. Disimpan sebagai teks biasa di settings.json.',
 	transcriptKey: 'Kunci transkripsi',
 	transcriptKeyDescription:
 		'Satu kunci API Groq atau ElevenLabs cukup untuk mengubah audio menjadi takarir secara otomatis. Pilih salah satu penyedia dan ikuti langkah-langkahnya di bawah ini. Perubahan disimpan secara otomatis.',

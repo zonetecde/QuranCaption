@@ -1,17 +1,7 @@
 export default {
 	styleDescription: {
 		'video-dimension': 'Qualité et orientation de la vidéo',
-		'media-fill': 'Recadrer les vidéos et images de fond pour remplir tout le cadre',
-		'media-scale': 'Zoomer le média de fond',
-		'media-rotation': 'Faire pivoter le média de fond en degrés',
-		'media-position-x': 'Déplacer le média de fond horizontalement par rapport au centre',
-		'media-position-y': 'Déplacer le média de fond verticalement par rapport au centre',
 		'fade-duration': 'Durée de l’effet de fondu entrée/sortie en millisecondes',
-		'video-and-audio-fade':
-			'Configurer le fondu d’entrée/sortie pour la vidéo et l’audio à l’export.',
-		'video-clip-transition': 'Transition entre les clips vidéo de la timeline.',
-		'video-clip-transition-duration':
-			'Durée par défaut des transitions entre clips vidéo en millisecondes. En mode Crossfade, chaque fondu croisé peut être ajusté individuellement en déplaçant les clips dans la timeline. Le résultat peut ne pas s’afficher correctement dans la prévisualisation vidéo, mais il sera correct dans la vidéo exportée.',
 		'anti-collision': 'Empêcher le chevauchement des sous-titres',
 		spacing: 'Espacement minimum entre les sous-titres (en pixels)',
 		overlay: 'Ajouter une superposition de couleur sur la vidéo',

@@ -18,7 +18,7 @@ export default {
 	srtFormat: 'Format SubRip Text - kompatibel dengan banyak pemutar',
 	vttFormat: 'Format WebVTT - standar web dengan dukungan gaya teks',
 	contentSelection: 'Pilih konten',
-	contentSelectionDescription: 'Pilih konten apa saja yang ingin disertakan di subtitle.',
+	contentSelectionDescription: 'Pilih konten apa saja yang ingin disertakan di takarir.',
 	arabicText: 'Teks Arab',
 	arabicTextDescription: 'Teks Quran asli dalam tulisan Arab',
 	translationByAuthor: 'Terjemahan oleh {author}',

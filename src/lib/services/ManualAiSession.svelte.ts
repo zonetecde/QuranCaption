@@ -1,11 +1,9 @@
 import { invoke } from '@tauri-apps/api/core';
 import { get } from 'svelte/store';
-import type editor from '$lib/i18n/en/editor';
+import type { TranslationFunctions } from '$lib/i18n/i18n-types';
 import LL from '$lib/i18n/i18n-svelte';
 
-export type ManualAiCopy = {
-	[K in keyof typeof editor.manualAi]: () => string;
-};
+type ManualAiCopy = TranslationFunctions['editor']['manualAi'];
 export type ManualAiStep = {
 	prompt: string;
 	response: string;
@@ -23,7 +21,7 @@ type ManualAiRequest<T> = {
  * @returns {ManualAiCopy} Textes localisés.
  */
 function getManualAiCopy(): ManualAiCopy {
-	return (get(LL).editor as unknown as { manualAi: ManualAiCopy }).manualAi;
+	return get(LL).editor.manualAi;
 }
 
 /**

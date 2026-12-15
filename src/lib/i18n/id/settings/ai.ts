@@ -6,7 +6,7 @@ export default {
 	modelLabelSpan: 'Model',
 	reasoningEffort: 'Tingkat reasoning',
 	aiApiKeyLabel: 'Kunci API AI',
-	apiKeyStoredHint: 'Disimpan sebagai plain text di `settings.json`. Nilai saat ini: {value}',
+	apiKeyStoredHint: 'Disimpan sebagai teks biasa di `settings.json`. Nilai saat ini: {value}',
 	textAiEndpointPlaceholder: 'https://api.openai.com/v1/responses',
 	textAiEndpointDescription: 'Endpoint untuk pemangkasan lanjutan dan penebalan teks dengan AI.',
 	modelPlaceholder: 'gpt-5.4',

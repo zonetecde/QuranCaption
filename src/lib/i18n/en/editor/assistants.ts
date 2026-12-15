@@ -40,7 +40,7 @@ export default {
 	progress: 'Progress',
 	eligibleVerses: 'Eligible verses',
 	eligibleSegments: 'eligible segments',
-	selectedItems: '{count} items selected',
+	selectedItems: '{count:number} {{count:item|items}} selected',
 	wordStyles: 'Word Styles',
 	configuration: 'Configuration',
 	segments: 'Segments',
@@ -70,13 +70,14 @@ export default {
 	tokenUsageSummary: '{input} input / {output} output / {total} total tokens',
 	latestStreamedJson: 'Latest streamed JSON',
 	aiWbwTranslationStarting:
-		'Starting AI WBW Translation for {segments} segment(s) across {batches} batch(es).',
+		'Starting AI WBW Translation for {segments:number} {{segments:segment|segments}} across {batches:number} {{batches:batch|batches}}.',
 	batchProgress: 'Batch {current} / {total}',
-	aiWbwTranslationBatchQueued: '{label}: {segments} segment(s), {words} words.',
+	aiWbwTranslationBatchQueued:
+		'{label}: {segments:number} {{segments:segment|segments}}, {words:number} {{words:word|words}}.',
 	validatingBatch: 'Validating {label}...',
 	aiWbwTranslationAppliedSegments:
-		'Applied AI WBW translation mappings to {applied}/{total} segment(s).',
+		'Applied AI WBW translation mappings to {applied}/{total:number} {{total:segment|segments}}.',
 	aiWbwTranslationRunSummary:
-		'{successful}/{total} segment(s) updated. {failed} segment(s) had issues.',
+		'{successful}/{total:number} {{total:segment|segments}} updated. {failed:number} {{failed:segment|segments}} had issues.',
 	streamedBatchLabel: 'Batch {current} of {total}'
 } as const;

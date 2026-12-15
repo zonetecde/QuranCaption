@@ -75,12 +75,12 @@
 	}
 
 	/**
-	 * Lit une microcopie du sélecteur avant la génération i18n du hook pre-commit.
+	 * Résout le libellé du sélecteur de police.
 	 * @param {FontControlCopyKey} key Clé de traduction à lire.
 	 * @returns {string} Texte localisé.
 	 */
 	function getFontControlCopy(key: FontControlCopyKey): string {
-		return (get(LL).editor as unknown as Record<FontControlCopyKey, () => string>)[key]();
+		return get(LL).editor[key]();
 	}
 
 	/**

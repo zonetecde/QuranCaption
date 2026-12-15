@@ -15,8 +15,6 @@ export default {
 	createMemorizationVideos:
 		'Créez des vidéos avec des versets répétés pour faciliter la mémorisation.',
 	savePreset: 'Enregistrer le preset',
-	presets: 'Presets',
-	communityPresets: 'Presets communautaires',
 	localPresets: 'Presets enregistrés',
 	publishPreset: 'Publier le preset',
 	communityPresetsHeading: 'Presets communautaires',
@@ -29,7 +27,5 @@ export default {
 	noCommunityPresetsMessage: 'Essayez une autre recherche, un autre tag ou une autre orientation.',
 	communitySectionError: 'Impossible de charger les presets communautaires',
 	presetAuthor: 'Par {author}',
-	applyPreset: 'Appliquer le preset',
-	presetNameLabel: 'Nom du preset',
 	chooseFile: 'Choisir un fichier'
 } as const;

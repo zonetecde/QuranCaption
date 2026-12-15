@@ -40,11 +40,6 @@ export default {
 		'Afficher les notifications du système lorsque les exports vidéo, la segmentation IA ou le rognage IA sont terminés.',
 	taskbarAttention:
 		'Le signal d’attention de la barre des tâches reste activé même lorsque les notifications de bureau sont désactivées.',
-	failedToCopyError: 'Échec de copie de l’erreur',
-	closeExportMonitor: 'Fermer le moniteur d’exports',
-	cancelExport: 'Annuler l’export',
-	updateAvailable: 'Mise à jour disponible',
-	changelog: 'Journal des modifications',
 	aboutDescription:
 		"Quran Caption est une application de bureau qui transforme les récitations coraniques en vidéos magnifiquement sous-titrées. Elle combine le traitement audio avec le texte coranique pour créer des vidéos sous-titrées de qualité professionnelle pour le partage, l'apprentissage et la dawah.",
 	versionLabel: 'Version {version}',

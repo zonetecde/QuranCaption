@@ -23,8 +23,9 @@ export default {
 	meaningRangesEmpty: 'لم يتم إنشاء نطاقات المعنى حتى الآن.',
 	noMeaningVerses: 'لا توجد آيات قرآنية في هذا الفيديو.',
 	meaningRangesGenerationFailed: 'لا يمكن إنشاء نطاقات المعنى.',
-	meaningRangesSkipped: 'تم تخطي {count} نطاق (نطاقات) AI غير الصالحة.',
-	meaningRangesMissingVerses: 'لم يتم تضمين الآيات {count} بواسطة الذكاء الاصطناعي.',
+	meaningRangesSkipped:
+		'عدد النطاقات غير الصالحة التي اقترحها الذكاء الاصطناعي وتم تخطيها: {count}.',
+	meaningRangesMissingVerses: 'عدد الآيات التي لم يُدرجها الذكاء الاصطناعي: {count}.',
 	meaningRangeOverLimit: 'يتجاوز هذا النطاق الحد الأقصى للمدة.',
 	exportAll: 'تصدير الكل',
 	selectVerseRange: 'حدد الآية الأولى والأخيرة للتصدير:',

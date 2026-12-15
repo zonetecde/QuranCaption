@@ -6,8 +6,8 @@ export default {
 	pleaseWaitImporting: 'Tunggu sebentar sementara kami mengimpor proyek Anda',
 	importV2ToV3: 'Impor proyek V2 Anda ke V3',
 	projectsFound: 'Proyek ditemukan',
-	readyToImport: 'Siap diimport dari Quran Caption V2',
-	whatWillBeImported: 'Yang akan diimport',
+	readyToImport: 'Siap diimpor dari Quran Caption V2',
+	whatWillBeImported: 'Yang akan diimpor',
 	projectAssets: 'Aset proyek dan linimasa',
 	projectAssetsDesc: 'Semua file audio/video Anda dan timing takarir',
 	translations: 'Terjemahan',
@@ -19,9 +19,9 @@ export default {
 	internetRequired: 'Butuh koneksi internet',
 	internetRequiredDesc:
 		'Koneksi internet aktif dibutuhkan untuk unduh data Qari dan teks Quran selama proses migrasi.',
-	importProgress: 'Progres import',
+	importProgress: 'Progres impor',
 	processing: 'Memproses:',
 	couldNotFindV2Data: 'Tidak bisa menemukan folder data Quran Caption V2',
-	failedToImport: 'Gagal import: {name}',
+	failedToImport: 'Gagal impor: {name}',
 	migrationFailed: 'Proses migrasi gagal. Silakan coba lagi.'
 } as const;

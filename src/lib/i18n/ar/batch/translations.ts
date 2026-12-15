@@ -5,7 +5,8 @@ export default {
 	aiTrimTranslations: 'ترجمات AI Trim',
 	aiSplitMaxWordsPrompt: 'الحد الأقصى للكلمات لكل مقطع نصي لتقسيم الذكاء الاصطناعي (1-30)',
 	aiSplitMaxWordsInvalid: 'أدخل رقمًا صحيحًا بين 1 و30.',
-	aiBatchOperationSummary: 'اكتمل مشروع (مشاريع) {completed} · تم تخطي {skipped} · فشل {failed}',
+	aiBatchOperationSummary:
+		'المشاريع المكتملة: {completed} · المتخطاة: {skipped} · التي فشلت: {failed}',
 	translationEdition: 'طبعة الترجمة:',
 	translations: 'ترجمات',
 	translationNotAdded: 'لم تتم إضافته',
@@ -16,7 +17,7 @@ export default {
 	translationNeedsReview: 'الترجمات تحتاج إلى مراجعة',
 	translationManuallyVerified: 'تم التحقق منها يدويًا',
 	translationFailed: 'فشل',
-	translationQueueSummary: 'تمت معالجة المشروع (المشاريع) {completed} / {total}',
+	translationQueueSummary: 'المشاريع التي عولجت: {completed} / {total}',
 	translationCounts: 'اكتمل {complete}/{total} · {pending} المتبقي · تم جلب {fetched}',
 	translationSelectedProjects: 'المشاريع المختارة: {count}',
 	translationEligibleProjects: 'المشاريع المؤهلة: {count}',
@@ -26,7 +27,8 @@ export default {
 	translationReasonSubtitles: 'مسار الترجمة فارغ',
 	translationReasonProject: 'لم يتم العثور على المشروع أو أنه غير قابل للقراءة',
 	translationSearchEditions: 'البحث حسب اللغة أو المؤلف...',
-	translationAlreadyAddedCount: 'تمت إضافة الإصدار بالفعل في المشروع (المشاريع) المحددة {count}.',
+	translationAlreadyAddedCount:
+		'عدد المشاريع المحددة التي أُضيفت إليها هذه الترجمة مسبقًا: {count}.',
 	translationSkipExisting: 'تخطي المشاريع التي تحتوي بالفعل على هذه الطبعة',
 	translationReplaceWarning: 'سيتم استبدال الترجمات الموجودة في المشاريع المتضررة.',
 	translationAdd: 'أضف',

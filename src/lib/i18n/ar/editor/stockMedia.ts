@@ -11,8 +11,6 @@ export default {
 	noStockMediaResultsMessage: 'جرب كلمات رئيسية مختلفة أو قم بتغيير المصدر.',
 	downloadingMediaAsset: 'جارٍ التنزيل...',
 	stockMediaDownloadError: 'فشل تنزيل الوسائط: {error}',
-	stockMediaDisclaimer:
-		'أنت مسؤول عن نسب المؤلف وتوفير رابط للمحتوى الأصلي على {source} كما هو مطلوب بموجب شروط الخدمة الخاصة بهم.',
 	configureApiKeys: 'قم بتكوين مفاتيح API في الإعدادات > مفاتيح API > وسائط المخزون',
 	pexelsSource: 'بيكسلز',
 	pinterestSource: 'بينترست',

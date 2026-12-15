@@ -10,7 +10,7 @@
 	const isCloud = $derived(() => wizard.selection.aiVersion === 'multi_v2');
 	const model = $derived(isCloud() ? wizard.selection.cloudModel : wizard.selection.multiModel);
 	const descriptions = $derived(
-		Reflect.get($LL.editor, 'alignmentModels') as Record<MultiAlignerModel, () => string>
+		$LL.editor.alignmentModels as Record<MultiAlignerModel, () => string>
 	);
 	const riwayat: Array<{ value: SegmentationRiwayah; label: string }> = [
 		{ value: 'hafs', label: 'Hafs' },

@@ -24,11 +24,11 @@ export default {
 	exportButton: 'Export Video',
 	startExportDescription: 'Start the video export process with your selected time range',
 	exportLowConfidenceReviewWarning:
-		'Warning: your project contains {count} low-confidence subtitle(s).',
+		'Warning: your project contains {count:number} low-confidence {{count:subtitle|subtitles}}.',
 	exportMissingWordsReviewWarning:
-		'Warning: your project contains {count} subtitle(s) with missing words.',
+		'Warning: your project contains {count:number} {{count:subtitle|subtitles}} with missing words.',
 	exportTranslationReviewWarning:
-		'Warning: your project contains {count} translation(s) that need review.',
+		'Warning: your project contains {count:number} {{count:translation that needs|translations that need}} review.',
 	exportReviewAcknowledgement:
 		'I understand that my video may contain errors if I do not review these issues.',
 	advancedSettings: 'Advanced Settings',

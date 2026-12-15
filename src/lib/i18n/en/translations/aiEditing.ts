@@ -1,6 +1,7 @@
 export default {
-	aiBoldStarting: 'Starting AI Bold for {segments} segment(s) across {batches} batch(es).',
-	aiBoldSegments: 'Applied AI bold to {applied}/{total} segment(s).',
+	aiBoldStarting:
+		'Starting AI Bold for {segments:number} {{segments:segment|segments}} across {batches:number} {{batches:batch|batches}}.',
+	aiBoldSegments: 'Applied AI bold to {applied}/{total:number} {{total:segment|segments}}.',
 	aiBoldDescription:
 		'AI Bold replaces existing inline bold for the processed segments only. Italic and underline remain untouched.',
 	aiBoldRunHint:
@@ -16,14 +17,17 @@ export default {
 	includeBoldSegments: 'Include already bolded segments',
 	includeBoldSegmentsHint:
 		'When enabled, AI Bold can replace bold styling on segments that already contain bold.',
-	trimStarting: 'Starting advanced trim for {verses} verse(s) across {batches} batch(es).',
-	trimBatchQueued: '{label}: {verses} verse(s), {words} words.',
-	trimAligned: 'Applied {applied}/{total} fully aligned verse(s), {segments} aligned segment(s).',
+	trimStarting:
+		'Starting advanced trim for {verses:number} {{verses:verse|verses}} across {batches:number} {{batches:batch|batches}}.',
+	trimBatchQueued:
+		'{label}: {verses:number} {{verses:verse|verses}}, {words:number} {{words:word|words}}.',
+	trimAligned:
+		'Applied {applied}/{total:number} fully aligned {{total:verse|verses}}, {segments:number} aligned {{segments:segment|segments}}.',
 	trimBatchRejected: 'No verse from this batch passed validation.',
 	trimRemappingFailed:
-		'{count} segment(s) were kept but marked AI Error because word range remapping failed.',
+		'{count:number} {{count:segment was|segments were}} kept but marked “AI Error” because word range remapping failed.',
 	trimSummary:
-		'{successful}/{total} batch(es) were fully successful. {segments} segment(s) were set by AI, {errors} segment(s) were marked AI Error and need review, and {failed} verse(s) had issues overall.',
+		'Successful batches: {successful}/{total}. Segments set by AI: {segments}. Segments marked “AI Error” to review: {errors}. Verses with issues: {failed}.',
 	noEligibleVersesTitle: 'No eligible verses',
 	trimAlreadyComplete: 'The selected edition already looks complete for advanced trimming.',
 	latestRunRecap: 'Latest Run Recap',
@@ -31,9 +35,9 @@ export default {
 	aiSetSegments: 'Segments Set By AI',
 	aiErrorSegments: 'AI Error Segments To Review',
 	rejectedVerses: 'Rejected Verses At Validation',
-	cleanVersesHint: 'verse(s) were applied cleanly as `AI Trimmed`.',
+	cleanVersesHint: '{count:number} {{count:verse was|verses were}} successfully trimmed by AI.',
 	problemVersesHint:
-		'verse(s) had validation or remapping issues. Check the activity log below for the exact reason.',
+		'{count:number} {{count:verse had|verses had}} validation or remapping issues. See the activity log for details.',
 	running: 'Running...',
 	runAdvancedAiTrimming: 'Run Advanced AI Trimming',
 	promptEstimate: 'Approximation based on prompt/output size only.',

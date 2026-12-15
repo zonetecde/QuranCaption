@@ -40,13 +40,7 @@
 		{ value: '1440p', label: '1440p (2K)' },
 		{ value: '2160p', label: '2160p (4K)' }
 	];
-	let dimensionCopy = $derived(
-		$LL.export as unknown as {
-			orientation: () => string;
-			quality: () => string;
-			customDimensions: () => string;
-		}
-	);
+	let dimensionCopy = $derived($LL.export);
 
 	$effect(() => {
 		const dimensions = asDimensionValue(value);

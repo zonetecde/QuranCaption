@@ -1,8 +1,6 @@
 export default {
 	allEligibleProjectsExported: 'All eligible projects were exported.',
 	someProjectsCouldNotBeExported: 'Some projects could not be exported.',
-	exportAll: 'Export all',
-	exportAllProjects: 'Export all projects',
 	anotherBatchOperationActive: 'Another batch operation is modifying the projects.',
 	exportCurrentlyRunning: 'Export is currently running.',
 	usingEachProjectSavedSettings: "Using each project's saved export settings.",
@@ -10,8 +8,8 @@ export default {
 	readyToExport: 'Ready to export: {count}',
 	notReadyToExport: 'Not ready to export: {count}',
 	selectOutputFolder: 'Select output folder',
-	exportReadyProjects: 'Export the {count} ready project(s)',
-	exportSelectedProjects: 'Export {count} project(s)',
+	exportReadyProjects: 'Export the {count:number} ready {{count:project|projects}}',
+	exportSelectedProjects: 'Export {count:number} {{count:project|projects}}',
 	exportNonReadyProjects: 'Include non-ready projects',
 	exportNonReadyWarning:
 		'They will be queued anyway and may fail. Missing projects and projects already exporting remain excluded.',

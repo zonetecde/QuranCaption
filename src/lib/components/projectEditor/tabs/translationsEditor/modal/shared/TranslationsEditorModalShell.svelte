@@ -7,7 +7,7 @@
 	import AiAccessTabs from '$lib/components/modals/AiAccessTabs.svelte';
 	import ManualAiWorkflow from '$lib/components/modals/ManualAiWorkflow.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import type { ManualAiCopy, ManualAiSession } from '$lib/services/ManualAiSession.svelte';
+	import type { ManualAiSession } from '$lib/services/ManualAiSession.svelte';
 
 	type MetricItem = {
 		label: string;
@@ -93,7 +93,7 @@
 		afterStatus?: Snippet;
 		children?: Snippet;
 	} = $props();
-	const copy = $derived(($LL.editor as unknown as { manualAi: ManualAiCopy }).manualAi);
+	const copy = $derived($LL.editor.manualAi);
 
 	/** Annule les réponses lors d'un changement de méthode. @returns {void} */
 	function resetManualSession(): void {
@@ -102,11 +102,15 @@
 </script>
 
 <div
-	use:androidBackButton={() => { if (!(manual && busy && manualSession?.ready)) close(); }}
+	use:androidBackButton={() => {
+		if (!(manual && busy && manualSession?.ready)) close();
+	}}
 	class={`max-lg:max-w-full! max-lg:max-h-full! bg-secondary border-color border rounded-2xl shadow-2xl shadow-black flex flex-col relative overflow-hidden ${manualSession && manual ? 'w-[720px] max-w-[94vw] max-h-[88vh]' : shellClass}`}
 	transition:slide
 >
-	<div class="bg-gradient-to-r from-accent to-bg-accent px-6 py-4 max-lg:px-3 max-lg:py-2 border-b border-color">
+	<div
+		class="bg-gradient-to-r from-accent to-bg-accent px-6 py-4 max-lg:px-3 max-lg:py-2 border-b border-color"
+	>
 		<div class="flex items-center justify-between gap-4">
 			<div class="flex items-center gap-3 min-w-0">
 				<div

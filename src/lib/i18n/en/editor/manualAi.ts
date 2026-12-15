@@ -30,7 +30,6 @@ export default {
 		copyRetry: 'Copy retry prompt',
 		ready: 'All replies have been checked',
 		reviewHint: 'Review the results before applying them. You can undo the changes afterwards.',
-		applyTranslations: 'Apply translations',
 		invalidJson:
 			'The reply is incomplete or its format cannot be read. Copy the full reply or regenerate it.',
 		wrongPrompt:

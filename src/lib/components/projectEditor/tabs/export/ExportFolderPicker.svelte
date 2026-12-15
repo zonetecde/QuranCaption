@@ -63,7 +63,7 @@
 
 {#if isAndroid}
 	<p class="text-thirdly text-sm mb-4">
-		{(get(LL).exporterMonitor as unknown as { downloadsHint: () => string }).downloadsHint()}
+		{get(LL).exporterMonitor.downloadsHint()}
 	</p>
 {:else}
 	{#if description}

@@ -2,7 +2,7 @@ export default {
 	customDimensions: 'Dimensi khusus',
 	videoQualityOrientation: 'Kualitas & Orientasi Video',
 	setResolutionOrientation:
-		'Atur resolusi dan orientasi video hasil export. Resolusi dikunci mengikuti dimensi proyek saat ini.',
+		'Atur resolusi dan orientasi video hasil ekspor. Resolusi dikunci mengikuti dimensi proyek saat ini.',
 	quranCaptionPromotion: 'Promosikan Quran Caption',
 	addQuranCaptionPromotion: 'Tambahkan kartu promosi Quran Caption',
 	quranCaptionPromotionDescription:
@@ -12,18 +12,18 @@ export default {
 	quranCaptionPromotionAtEnd: 'Di akhir',
 	performanceSettings: 'Pengaturan performa',
 	setFpsDescription:
-		'Atur frames per second untuk video hasil export. Nilai lebih tinggi bikin playback lebih halus tapi ukuran file lebih besar.',
+		'Atur laju bingkai (fps) untuk video hasil ekspor. Nilai lebih tinggi membuat pemutaran lebih halus tapi ukuran file lebih besar.',
 	videoFileName: 'Nama File Video & Lokasi Ekspor',
 	enterFileName:
-		'Masukkan nama file video Anda. Nama ini akan dipakai sebagai nama file hasil export.',
+		'Masukkan nama file video Anda. Nama ini akan dipakai sebagai nama file hasil ekspor.',
 	extensionAddedAutomatically: 'Ekstensi (.mp4/.webm/.mov) akan ditambahkan otomatis.',
 	exportFileName: 'Nama berkas',
 	enterExportFileName:
 		'Masukkan nama berkas untuk ekspor ini. Kosongkan untuk menggunakan nama bawaan.',
 	fileExtensionAddedAutomatically: 'Ekstensi berkas akan ditambahkan secara otomatis.',
-	chooseExportLocation: 'Pilih lokasi penyimpanan video hasil export Anda.',
+	chooseExportLocation: 'Pilih lokasi penyimpanan video hasil ekspor Anda.',
 	exportButton: 'Ekspor Video',
-	startExportDescription: 'Mulai proses export video dengan rentang waktu yang Anda pilih',
+	startExportDescription: 'Mulai proses ekspor video dengan rentang waktu yang Anda pilih',
 	exportLowConfidenceReviewWarning:
 		'Perhatian: proyek Anda memiliki {count} takarir dengan kepercayaan rendah.',
 	exportMissingWordsReviewWarning:
@@ -56,7 +56,7 @@ export default {
 		'Gambar dan video yang berada langsung di folder ini dapat dipilih secara acak untuk setiap ekspor.',
 	exportWithoutBackground: 'Ekspor tanpa latar belakang',
 	rendersOnlyOverlay: 'Hanya merender overlay dengan transparansi (alpha).',
-	transparentExportFormat: 'Format export transparan',
+	transparentExportFormat: 'Format ekspor transparan',
 	movQtrleRecommended: 'MOV (QTRLE alpha) — Direkomendasikan',
 	webmVp9: 'WEBM (VP9 alfa)',
 	movQtrleCompatibility:

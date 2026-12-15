@@ -1,8 +1,6 @@
 export default {
 	allEligibleProjectsExported: 'Semua proyek yang memenuhi syarat telah diekspor.',
 	someProjectsCouldNotBeExported: 'Beberapa proyek tidak dapat diekspor.',
-	exportAll: 'Ekspor semua',
-	exportAllProjects: 'Ekspor semua proyek',
 	anotherBatchOperationActive: 'Operasi batch lain sedang mengubah proyek.',
 	exportCurrentlyRunning: 'Ekspor sedang berjalan.',
 	usingEachProjectSavedSettings: 'Menggunakan pengaturan ekspor tersimpan dari setiap proyek.',

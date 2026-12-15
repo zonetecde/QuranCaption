@@ -9,12 +9,11 @@ export default {
 	selectProject: 'حدد المشروع',
 	selectedProjects: 'تم تحديد {count}',
 	deleteSelectedProjects: 'حذف المحدد',
-	deleteSelectedProjectsConfirm:
-		'هل أنت متأكد أنك تريد حذف المشروع (المشاريع) المحدد {count} نهائيًا؟',
+	deleteSelectedProjectsConfirm: 'هل تريد حذف المشاريع المحددة نهائيًا؟ عددها: {count}.',
 	importMedia: 'استيراد الوسائط',
 	importMediaTitle: 'استيراد الوسائط لهذه الدفعة',
-	selectedForImport: 'تم تحديد مشروع (مشاريع) {count} للاستيراد.',
-	completedIgnored: 'سيتم تجاهل المشروع (المشاريع) المكتملة {count}.',
+	selectedForImport: 'عدد المشاريع المحددة للاستيراد: {count}.',
+	completedIgnored: 'عدد المشاريع المكتملة التي سيتم تخطيها: {count}.',
 	audioOnly: 'الصوت فقط',
 	audioOnlyDescription: 'قم بتنزيل الصوت أو استيراده وإضافته إلى المسار الصوتي.',
 	audioVideo: 'الصوت والفيديو',
@@ -47,8 +46,7 @@ export default {
 	exportBatch: 'دفعة التصدير',
 	dissolveBatch: 'حل الدفعة',
 	dissolveBatchConfirm:
-		'هل أنت متأكد أنك تريد حل الدفعة "{name}"؟ ستتم إزالة الدفعة وسيظل مشروع (مشاريع) {count} الخاص بها متاحًا كمشروعات منفصلة.',
+		'هل تريد تفكيك الدفعة «{name}»؟ ستبقى المشاريع متاحة بشكل منفصل. عددها: {count}.',
 	deleteBatch: 'حذف دفعة',
-	deleteBatchConfirm:
-		'هل أنت متأكد أنك تريد حذف الدفعة "{name}"؟ سيتم أيضًا حذف مشروع (مشاريع) {count} نهائيًا.'
+	deleteBatchConfirm: 'هل تريد حذف الدفعة «{name}» وجميع مشاريعها نهائيًا؟ عدد المشاريع: {count}.'
 } as const;

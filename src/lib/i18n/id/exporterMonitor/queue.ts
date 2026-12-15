@@ -23,7 +23,7 @@ export default {
 	failedToOpenExportLogs: 'File log ekspor tidak dapat dibuka. File mungkin belum tersedia.',
 	capturedFrames: 'Frame yang diambil',
 	exportsMonitor: 'Monitor Ekspor',
-	closeExportMonitor: 'Tutup monitor export',
+	closeExportMonitor: 'Tutup monitor ekspor',
 	exportFolderSizeLabel: 'Cache ekspor:',
 	openExportFolder: 'Buka folder cache ekspor',
 	failedToOpenExportFolder: 'Folder cache ekspor tidak dapat dibuka',
@@ -31,10 +31,10 @@ export default {
 	exportCacheCleared: '{size} MB file ekspor sementara telah dihapus.',
 	exportCacheClearIncomplete:
 		'{size} MB file ekspor sementara telah dihapus. Beberapa file tidak dapat dihapus.',
-	cancelExport: 'Batalkan export',
-	cancelExportConfirm: 'Yakin ingin membatalkan export ini? Progres Anda akan hilang.',
+	cancelExport: 'Batalkan ekspor',
+	cancelExportConfirm: 'Yakin ingin membatalkan ekspor ini? Progres Anda akan hilang.',
 	fileNotFound: 'File tidak ditemukan',
-	exportedFileNotFound: 'File hasil export tidak ditemukan. Mungkin sudah dipindah atau dihapus.',
+	exportedFileNotFound: 'File hasil ekspor tidak ditemukan. Mungkin sudah dipindah atau dihapus.',
 	errorCopiedToClipboard: 'Kesalahan disalin ke papan klip',
 	failedToCopyError: 'Gagal menyalin kesalahan',
 	ffmpegUpdateHelp:

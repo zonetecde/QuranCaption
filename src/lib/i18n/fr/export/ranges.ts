@@ -25,8 +25,9 @@ export default {
 	meaningRangesEmpty: 'Aucune plage par sens n’a encore été générée.',
 	noMeaningVerses: 'Aucun verset coranique n’est disponible dans cette vidéo.',
 	meaningRangesGenerationFailed: 'Les plages par sens n’ont pas pu être générées.',
-	meaningRangesSkipped: '{count} plage(s) IA invalide(s) ignorée(s).',
-	meaningRangesMissingVerses: '{count} verset(s) n’ont pas été inclus par l’IA.',
+	meaningRangesSkipped:
+		'{count} {{count:plage invalide ignorée|plages invalides ignorées}} lors de l’analyse par IA.',
+	meaningRangesMissingVerses: 'L’IA a omis {count} {{count:verset|versets}}.',
 	meaningRangeOverLimit: 'Cette plage dépasse la durée maximale.',
 	exportAll: 'Tout exporter',
 	selectVerseRange: 'Sélectionnez le premier et le dernier verset à exporter :',

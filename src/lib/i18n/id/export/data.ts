@@ -1,7 +1,6 @@
 export default {
-	exportFolder: 'Folder export',
-	exportFolderDescription: 'Pilih lokasi penyimpanan file hasil export.',
-	exportSubtitlesButton: 'Ekspor Takarir',
+	exportFolder: 'Folder ekspor',
+	exportFolderDescription: 'Pilih lokasi penyimpanan file hasil ekspor.',
 	exportSubtitlesButtonDescription: 'Buat file takarir dengan konfigurasi yang Anda pilih',
 	exportProjectData: 'Ekspor Data Proyek',
 	exportProjectDataDescription:
@@ -23,10 +22,9 @@ export default {
 	limitations: 'Batasan',
 	mediaFilesNotIncluded: 'File media tidak ikut disertakan',
 	mediaFilesNotIncludedDescription:
-		'File audio, video, gambar, dan file lain yang Anda import dari perangkat tidak ikut disertakan. Hanya nama file dan source URL yang disimpan.',
+		'File audio, video, gambar, dan file lain yang Anda impor dari perangkat tidak ikut disertakan. Hanya nama file dan URL sumber yang disimpan.',
 	projectAssetsIncluded: 'Aset Proyek Disertakan',
 	projectAssetsIncludedDescription: 'Paket .qc berisi konfigurasi proyek Anda dan aset lokalnya.',
-	exportProjectDataButton: 'Ekspor Data Proyek',
 	exportProjectDataButtonDescription: 'Buat file JSON yang berisi seluruh konfigurasi proyek Anda',
 	exportProjectPackageButtonDescription: 'Buat file .qc yang berisi seluruh proyek dan asetnya',
 	exportSubtitlesJsonButton: 'Ekspor Takarir JSON',

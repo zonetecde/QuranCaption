@@ -21,7 +21,6 @@ export default {
 	copyExportError: 'نسخ تفاصيل خطأ التصدير',
 	copyErrorButton: 'خطأ في النسخ',
 	exportCompleted: 'اكتمل التصدير بنجاح',
-	exportLogs: 'سجلات التصدير',
 	noOngoingExports: 'ليس لديك أي صادرات جارية.',
 	inProgressCount: '{count} قيد التقدم',
 	clearCompleted: 'اكتمل المسح',

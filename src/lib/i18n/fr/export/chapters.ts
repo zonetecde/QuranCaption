@@ -22,7 +22,6 @@ export default {
 	youtubeIntegration: 'Intégration YouTube',
 	youtubeIntegrationDescription:
 		'Collez les horodatages de chapitres générés dans la description de votre vidéo YouTube pour ajouter des chapitres.',
-	exportYoutubeChaptersButton: 'Exporter les chapitres YouTube',
 	exportYoutubeChaptersButtonDescription:
 		'Générer des horodatages de chapitres pour votre description vidéo YouTube'
 } as const;

@@ -416,20 +416,6 @@
 			</label>
 		</div>
 
-		<!-- Avertissement droits d'auteur -->
-		<!-- <div
-			class="rounded-lg border border-amber-400/40 bg-amber-500/10 px-3 py-2 text-amber-100 text-xs"
-		>
-			<div class="flex items-start gap-2">
-				<span class="material-icons-outlined text-sm mt-0.5">warning</span>
-				<p>
-					{$LL.editor.stockMediaDisclaimer({
-						source: lib.source === 'pexels' ? 'Pexels' : 'Pixabay'
-					})}
-				</p>
-			</div>
-		</div> -->
-
 		<!-- Message si pas de clé API -->
 		{#if lib.source !== 'pinterest' && !getApiKey()}
 			<div class="rounded-lg border border-red-400/35 bg-red-500/10 px-3 py-3 text-sm text-red-100">

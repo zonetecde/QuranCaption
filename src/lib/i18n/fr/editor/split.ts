@@ -13,17 +13,19 @@ export default {
 	aiSemanticSplitInProgress: 'Découpe IA en cours',
 	latestAiSemanticSplitRun: 'Dernière découpe IA',
 	aiSemanticSplitStarting:
-		'Démarrage de la découpe IA de {segments} segment(s) en {batches} lot(s).',
-	aiSemanticSplitBatchQueued: '{label} : {segments} segment(s), {words} mots.',
+		'Démarrage de la découpe IA de {segments} {{segments:segment|segments}} en {batches} {{batches:lot|lots}}.',
+	aiSemanticSplitBatchQueued:
+		'{label} : {segments} {{segments:segment|segments}}, {words} {{words:mot|mots}}.',
 	aiSemanticSplitAppliedSegments:
-		'Découpes selon le sens appliquées à {applied}/{total} segment(s).',
+		'Découpes selon le sens appliquées à {applied}/{total} {{total:segment|segments}}.',
 	aiSemanticSplitRunSummary:
-		'{successful}/{total} segment(s) traité(s), {splits} découpe(s) appliquée(s), {failed} segment(s) en erreur.',
+		'{successful}/{total} {{total:segment traité|segments traités}}, {splits} {{splits:découpe appliquée|découpes appliquées}}, {failed} {{failed:segment|segments}} en erreur.',
 	aiSemanticSplitCompletedWithIssues:
 		'Découpe IA terminée avec des problèmes. Consultez le journal d’activité.',
-	aiSemanticSplitApplied: '{count} découpe(s) selon le sens appliquée(s).',
+	aiSemanticSplitApplied:
+		'{count} {{count:découpe sémantique appliquée|découpes sémantiques appliquées}}.',
 	aiSemanticSplitMissingWbw:
-		'{count} sous-titre(s) ne seront pas découpé(s), car leurs horodatages mot par mot sont manquants.',
+		'Faute de minutage mot à mot, {count} {{count:sous-titre ne sera pas découpé|sous-titres ne seront pas découpés}}.',
 	splitWbwRequired:
 		'Cela ne fonctionnera qu’avec les sous-titres ayant des horodatages mot par mot.',
 	waqfDescription:

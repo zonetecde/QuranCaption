@@ -58,7 +58,6 @@ export default {
 	unableToSplitSubtitle: 'Takarir ini tidak dapat dipisahkan secara otomatis.',
 	subtitles: 'Takarir',
 	minWordsLabel: 'Jumlah kata minimum',
-	marked: 'ditandai',
 	markedCount: '{count} ditandai',
 	segmentsMatchRange: '{count} segmen cocok dengan rentang saat ini.',
 	mark: 'Tandai',

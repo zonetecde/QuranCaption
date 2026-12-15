@@ -11,8 +11,6 @@ export default {
 	noStockMediaResultsMessage: 'Essayez avec d’autres mots-clés ou changez de source.',
 	downloadingMediaAsset: 'Téléchargement...',
 	stockMediaDownloadError: 'Échec du téléchargement : {error}',
-	stockMediaDisclaimer:
-		'Vous êtes responsable de créditer l’auteur et de fournir un lien vers le contenu original sur {source}, comme l’exigent leurs conditions d’utilisation.',
 	configureApiKeys: 'Configurez vos clés API dans Paramètres > Clés API > Banque de médias',
 	pexelsSource: 'Pexels',
 	pinterestSource: 'Pinterest',

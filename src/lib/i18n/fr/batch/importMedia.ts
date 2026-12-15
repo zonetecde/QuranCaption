@@ -1,6 +1,5 @@
 export default {
 	newBatch: 'Nouveau batch',
-	batches: 'Batches',
 	batch: 'Batch',
 	batchName: 'Nom du batch',
 	batchNamePlaceholder: 'Récitations du Ramadan',
@@ -26,7 +25,7 @@ export default {
 	invalid: 'Invalide',
 	validationErrors: 'Erreurs de validation',
 	lineError: 'Ligne {line} : {message}',
-	projectsCount: '{count} projet(s)',
+	projectsCount: '{count} {{count:projet|projets}}',
 	multipleReciters: 'Plusieurs récitateurs',
 	createBatch: 'Créer le batch',
 	creatingBatch: 'Création du batch...',

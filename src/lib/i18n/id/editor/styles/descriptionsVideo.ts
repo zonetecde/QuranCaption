@@ -1,17 +1,7 @@
 export default {
 	styleDescription: {
 		'video-dimension': 'Kualitas dan orientasi video',
-		'media-fill': 'Pangkas video dan gambar latar agar memenuhi seluruh bingkai',
-		'media-scale': 'Perbesar media latar',
-		'media-rotation': 'Putar media latar dalam derajat',
-		'media-position-x': 'Geser media latar secara horizontal dari posisi tengah',
-		'media-position-y': 'Geser media latar secara vertikal dari posisi tengah',
 		'fade-duration': 'Durasi efek muncul dan menghilang bertahap dalam milidetik',
-		'video-and-audio-fade':
-			'Atur efek muncul dan menghilang bertahap untuk video dan audio saat diekspor.',
-		'video-clip-transition': 'Transisi antarklip video di linimasa.',
-		'video-clip-transition-duration':
-			'Durasi default transisi antar klip video dalam milidetik. Dalam mode Crossfade, setiap crossfade dapat disesuaikan secara terpisah dengan menggeser klip di timeline. Tampilannya mungkin tidak akurat di pratinjau video, tetapi hasil video yang diekspor akan tetap benar.',
 		'anti-collision': 'Cegah takarir tumpang tindih',
 		spacing: 'Jarak minimum antartakarir (dalam piksel)',
 		overlay: 'Tambahkan lapisan warna di atas video',

@@ -104,12 +104,12 @@
 		{#if wizard.result.verseRange.parts.length > 0}
 			<div class="flex flex-wrap gap-2 text-sm text-secondary">
 				{#each wizard.result.verseRange.parts as part (`${part.surah}:${part.verseStart}-${part.verseEnd}`)}
+					{@const surah =
+						Quran.getSurahsNames()[part.surah - 1]?.transliteration ?? String(part.surah)}
 					<div class="rounded-lg border border-color bg-primary/40 px-3 py-2">
-						{$LL.editor.detectedAyahRange({
-							surah: Quran.getSurahsNames()[part.surah - 1]?.transliteration ?? String(part.surah),
-							from: part.verseStart,
-							to: part.verseEnd
-						})}
+						{part.verseStart === part.verseEnd
+							? $LL.editor.detectedSingleAyah({ surah, verse: part.verseStart })
+							: $LL.editor.detectedAyahRange({ surah, from: part.verseStart, to: part.verseEnd })}
 					</div>
 				{/each}
 			</div>
@@ -149,20 +149,20 @@
 			>
 				<div class="flex items-center gap-2 font-bold text-primary">
 					<span class="material-icons text-xl" aria-hidden="true">cloud_off</span>
-					{(Reflect.get($LL.editor, 'cloudAlignerUnavailable') as () => string)()}
+					{$LL.editor.cloudAlignerUnavailable()}
 				</div>
 				<p class="text-secondary">
-					{(Reflect.get($LL.editor, 'cloudAlignerUnavailableDetails') as () => string)()}
+					{$LL.editor.cloudAlignerUnavailableDetails()}
 				</p>
 				<p class="font-semibold text-primary">
-					{(Reflect.get($LL.editor, 'cloudAlignerUnavailableAdvice') as () => string)()}
+					{$LL.editor.cloudAlignerUnavailableAdvice()}
 				</p>
 				<button
 					type="button"
 					class="inline-flex items-center gap-1.5 text-accent-primary underline underline-offset-4 hover:no-underline"
 					onclick={() => openUrl(ALIGNER_SPACE_URL)}
 				>
-					{(Reflect.get($LL.editor, 'cloudAlignerSpaceLink') as () => string)()}
+					{$LL.editor.cloudAlignerSpaceLink()}
 					<span class="material-icons text-base" aria-hidden="true">open_in_new</span>
 				</button>
 			</div>

@@ -1,6 +1,5 @@
 export default {
 	newBatch: 'دفعة جديدة',
-	batches: 'دفعات',
 	batch: 'دفعة',
 	batchName: 'اسم الدفعة',
 	batchNamePlaceholder: 'تلاوات رمضانية',
@@ -25,7 +24,7 @@ export default {
 	invalid: 'غير صالح',
 	validationErrors: 'أخطاء التحقق من الصحة',
 	lineError: 'الخط {line}: {message}',
-	projectsCount: 'المشروع (المشاريع) {count}',
+	projectsCount: 'عدد المشاريع: {count}',
 	multipleReciters: 'تعدد القراء',
 	createBatch: 'إنشاء دفعة',
 	creatingBatch: 'جارٍ إنشاء دفعة...',

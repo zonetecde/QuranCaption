@@ -44,9 +44,7 @@
 	let presetChoice: string = $state('');
 	let autoSegmentationModalVisible = $state(false);
 	let recitationIntroModalVisible = $state(false);
-	const introCopy = $derived(
-		Reflect.get($LL.editor, 'recitationIntro') as RecitationIntroTranslations
-	);
+	const introCopy = $derived($LL.editor.recitationIntro as RecitationIntroTranslations);
 
 	type SpecialPreset =
 		| 'Basmala'

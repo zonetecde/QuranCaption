@@ -29,13 +29,11 @@ export default {
 	groupSpacing: 'Spacing',
 	groupLayout: 'Layout',
 	groupTiming: 'Timing',
-	groupEffects: 'Effects',
 	groupFade: 'Fade',
 	groupVideoFrame: 'Video Frame',
 	groupAdvanced: 'Advanced',
 	groupVerseNumber: 'Verse number',
 	groupDecorations: 'Decorations',
-	groupTransitions: 'Transitions',
 	pickImage: 'Pick an image',
 	bannerCredit: 'New banners by @isaglace on Discord.'
 } as const;

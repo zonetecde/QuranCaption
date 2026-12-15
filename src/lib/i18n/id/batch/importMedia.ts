@@ -1,6 +1,5 @@
 export default {
 	newBatch: 'Batch Baru',
-	batches: 'Batch',
 	batch: 'Pemrosesan massal',
 	batchName: 'Nama batch',
 	batchNamePlaceholder: 'Tilawah Ramadan',

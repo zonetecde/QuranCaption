@@ -14,8 +14,6 @@ export default {
 	enableHifzMode: 'Enable Hifz mode',
 	createMemorizationVideos: 'Create videos with repeated verses to help memorization.',
 	savePreset: 'Save Preset',
-	presets: 'Presets',
-	communityPresets: 'Community Presets',
 	localPresets: 'Saved Presets',
 	publishPreset: 'Publish Preset',
 	communityPresetsHeading: 'Community presets',
@@ -27,7 +25,5 @@ export default {
 	noCommunityPresetsMessage: 'Try another search, tag, or orientation.',
 	communitySectionError: 'Unable to load community presets',
 	presetAuthor: 'By {author}',
-	applyPreset: 'Apply Preset',
-	presetNameLabel: 'Preset Name',
 	chooseFile: 'Choose file'
 } as const;

@@ -16,7 +16,6 @@ export default {
 		'This preset uses fonts that are not installed on your system. Some subtitles may not display correctly.',
 	inputText: 'Input',
 	loadingShortcuts: 'Loading shortcuts...',
-	openOnlineDocumentation: 'Open Online Documentation',
 	autoSegmentButton: 'Auto segment audio into Quran verses',
 	subtitlesEditorWalkthrough: 'Subtitles editor walkthrough',
 	latestChangelog: 'Latest changelog',

@@ -67,7 +67,7 @@ export default {
 	segmentationErrorHF_TOKEN_REQUIRED:
 		'Mesin memerlukan token Hugging Face. Konfigurasikan di jendela Segmentasi AI biasa.',
 	segmentationErrorSETTINGS_UNAVAILABLE: 'Pengaturan segmentasi tidak tersedia.',
-	segmentationExistingCount: '{count} proyek yang dipilih sudah memiliki subtitle.',
+	segmentationExistingCount: '{count} proyek yang dipilih sudah memiliki takarir.',
 	segmentationReplaceExisting: 'Ganti takarir yang ada di proyek ini',
 	segmentationIgnoredProjects: 'Proyek yang diabaikan',
 	segmentationReasonPROJECT_MISSING: 'Proyek tidak ditemukan',

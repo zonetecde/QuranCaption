@@ -23,7 +23,7 @@ export default {
 		reviewDescription: 'Bandingkan setiap saran dan dengarkan rekaman asli sebelum menyetujuinya.',
 		listen: 'Putar audio takarir',
 		pause: 'Jeda audio takarir',
-		listenHint: 'Pemutaran berhenti di akhir subtitle.',
+		listenHint: 'Pemutaran berhenti di akhir takarir.',
 		noAudio: 'Tidak ada audio di linimasa untuk takarir ini.',
 		original: 'Transkripsi asli',
 		corrected: 'Saran koreksi',

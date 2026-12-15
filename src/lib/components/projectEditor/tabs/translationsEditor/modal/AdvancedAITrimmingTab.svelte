@@ -606,12 +606,10 @@
 
 					<div class="mt-3 grid gap-3 md:grid-cols-2">
 						<div class="rounded-lg border border-color bg-secondary p-3 text-sm text-secondary">
-							<span class="font-semibold text-primary">{latestRunStats.cleanVerses}</span>
-							{$LL.translations.cleanVersesHint()}
+							{$LL.translations.cleanVersesHint({ count: latestRunStats.cleanVerses })}
 						</div>
 						<div class="rounded-lg border border-color bg-secondary p-3 text-sm text-secondary">
-							<span class="font-semibold text-primary">{latestRunStats.versesWithIssues}</span>
-							{$LL.translations.problemVersesHint()}
+							{$LL.translations.problemVersesHint({ count: latestRunStats.versesWithIssues })}
 						</div>
 					</div>
 				</div>

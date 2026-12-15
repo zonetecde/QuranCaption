@@ -18,7 +18,7 @@ export default {
 	wbwTutorialTitle: 'Tutorial: cara menambahkan penanda waktu per kata',
 	wbwTutorialIframeTitle: 'Tutorial penanda waktu per kata',
 	wbwTutorialBoundaries: 'geser batas kata saat ini',
-	wbwPlaybackSpeed: 'Kecepatan Playback WBW',
+	wbwPlaybackSpeed: 'Kecepatan pemutaran WBW',
 	displayOptions: 'Opsi Tampilan',
 	showWordTranslation: 'Tampilkan Terjemahan Kata',
 	showWordTransliteration: 'Tampilkan Transliterasi Kata',

@@ -405,7 +405,7 @@
 				</div>
 				<div>
 					<h2 class="text-xl max-lg:text-base font-bold text-primary">
-						{$LL.translations.addTranslationHeading()}
+						{$LL.translations.addTranslation()}
 					</h2>
 					<p class="text-sm text-thirdly max-lg:hidden">
 						{$LL.editor.chooseLanguageAndTranslation()}

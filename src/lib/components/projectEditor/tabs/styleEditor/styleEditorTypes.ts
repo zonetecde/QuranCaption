@@ -1,3 +1,4 @@
+import type { TranslationFunctions } from '$lib/i18n/i18n-types';
 import type { Style } from '$lib/classes/VideoStyle.svelte';
 
 export type StylePanel = {
@@ -10,23 +11,7 @@ export type StylePanel = {
 	customContent?: boolean;
 };
 
-export type StyleGroupCopyKey =
-	| 'groupBasics'
-	| 'groupTypography'
-	| 'groupArabicCalligraphy'
-	| 'groupLatinText'
-	| 'groupSharedAppearance'
-	| 'groupColors'
-	| 'groupSpacing'
-	| 'groupLayout'
-	| 'groupTiming'
-	| 'groupEffects'
-	| 'groupFade'
-	| 'groupVideoFrame'
-	| 'groupAdvanced'
-	| 'groupVerseNumber'
-	| 'groupDecorations'
-	| 'groupTransitions';
+export type StyleGroupCopyKey = Extract<keyof TranslationFunctions['style'], `group${string}`>;
 
 export type StyleControlGroup = {
 	label?: StyleGroupCopyKey;

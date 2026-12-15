@@ -26,7 +26,7 @@ export default {
 	aiTranslatedStatus: 'Traduit par IA',
 	manuallyTranslatedStatus: 'Traduit manuellement',
 	percentageTranslated: 'Pourcentage traduit :',
-	aiTranslationEligibleCount: '{count} sous-titre(s) à traduire',
+	aiTranslationEligibleCount: '{count} {{count:sous-titre|sous-titres}} à traduire',
 	aiTranslationIslamicTerms: 'Terminologie islamique arabe',
 	aiTranslationIslamicTermsDescription:
 		'Choisissez comment afficher les termes techniques arabes dans toute la traduction.',
@@ -38,8 +38,8 @@ export default {
 	aiTranslationStart: 'Traduire la vidéo',
 	aiTranslationPreparing: 'Préparation des lots structurés…',
 	aiTranslationBatchProgress: 'Traduction du lot {current} sur {total}…',
-	aiTranslationCompleted: '{count} sous-titre(s) traduit(s).',
-	aiTranslationFailed: '{count} sous-titre(s) n’ont pas pu être traduits.',
+	aiTranslationCompleted: '{count} {{count:sous-titre traduit|sous-titres traduits}}.',
+	aiTranslationFailed: 'Impossible de traduire {count} {{count:sous-titre|sous-titres}}.',
 	aiTranslationProviderMissing:
 		'Configurez d’abord le point d’accès d’IA textuelle, le modèle et la clé API dans les paramètres.',
 	aiTranslationNeedsReview:

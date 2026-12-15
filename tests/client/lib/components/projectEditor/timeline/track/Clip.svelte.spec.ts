@@ -668,7 +668,12 @@ it('previews and commits linked streams at a shared scroll offset in separately 
 	)!;
 	const y = row.getBoundingClientRect().top + 20;
 	const pointer = { bubbles: true, isPrimary: true, pointerType: 'mouse', pointerId: 5 };
+	const ruler = container.querySelector<HTMLElement>('.ruler-content')!;
+	ruler.focus({ preventScroll: true });
+	expect(document.activeElement).toBe(ruler);
 	bin.dispatchEvent(new PointerEvent('pointerdown', pointer));
+	// Synthetic pointerdown does not transfer focus like a native mouse press.
+	bin.focus({ preventScroll: true });
 	const at = { ...pointer, clientX: x, clientY: y };
 	document.dispatchEvent(new PointerEvent('pointermove', at));
 	await vi.waitFor(() => expect(container.querySelectorAll('.projected.moving')).toHaveLength(2));

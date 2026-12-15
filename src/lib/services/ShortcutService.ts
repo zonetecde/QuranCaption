@@ -59,14 +59,11 @@ class ShortcutService {
 		if (event.defaultPrevented || !this.bindings.size) return;
 		const key = captureKey(event);
 		if (!key) return;
-		if (
-			event.target instanceof Element &&
-			event.target.closest('button,[role=button]') &&
-			(key === 'space' || key === 'enter') &&
-			!event.target.closest('[data-bin-asset]')
-		)
-			return;
 		const node = event.target instanceof Element ? event.target : null;
+		if (key === 'space' || key === 'enter') {
+			const button = node?.closest('button,[role=button]');
+			if (button && !button.matches('[data-bin-asset],[data-shortcut-surface]')) return;
+		}
 		if (
 			node?.closest('[data-shortcut-capture], [role="menu"], [role="listbox"]') ||
 			document.querySelector('[role="menu"]:not([hidden]),[data-shortcut-capture]')

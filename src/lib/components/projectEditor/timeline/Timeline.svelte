@@ -735,6 +735,7 @@
 				onmousemove={(event) =>
 					event.buttons === 1 && timelineState().showCursor && seek(event, true)}
 				role="button"
+				data-shortcut-surface
 				tabindex="0"
 			>
 				<!-- Header spacer for alignment -->
@@ -863,6 +864,7 @@
 							onmousemove={(event) =>
 								event.buttons === 1 && timelineState().showCursor && seek(event, true)}
 							role="button"
+							data-shortcut-surface
 							tabindex="0"
 						>
 							<!-- Background grid -->

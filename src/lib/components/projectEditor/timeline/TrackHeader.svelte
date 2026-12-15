@@ -351,6 +351,12 @@
 	.material-icons-outlined {
 		font-size: 16px !important;
 	}
+	@media (hover: hover) {
+		button.material-icons-outlined {
+			max-height: 22px;
+			border-radius: 4px;
+		}
+	}
 	.compact .title span,
 	.compact b {
 		display: none;

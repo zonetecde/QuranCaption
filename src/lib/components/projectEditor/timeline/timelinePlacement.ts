@@ -352,7 +352,7 @@ export function timelinePlacement(
 			},
 			listeners
 		);
-		window.addEventListener('blur', clear, listeners);
+		window.addEventListener('blur', clear, { signal: session.signal });
 		window.addEventListener('pointercancel', clear, listeners);
 		document.addEventListener('contextmenu', clear, listeners);
 	}

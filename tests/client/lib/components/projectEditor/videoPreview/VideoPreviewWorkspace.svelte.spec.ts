@@ -476,6 +476,44 @@ test('includes only requested custom layers while capturing a preset and restore
 	}
 });
 
+test('routes Space from the timeline ruler and tracks while preserving nested buttons', async () => {
+	const initial = [window.innerWidth, window.innerHeight] as const;
+	try {
+		await page.viewport(1440, 900);
+		const project = createProject();
+		globalState.uiState.showVideoPreview = true;
+		vi.spyOn(project.content.assets[0], 'checkExistence').mockResolvedValue(undefined);
+		const { container } = render(VideoEditor);
+		container.style.cssText = 'width:100%;height:90vh';
+		await expect
+			.poll(() => vi.mocked(invoke).mock.calls)
+			.toContainEqual(['native_preview', { request: expect.objectContaining({ action: 'load' }) }]);
+		for (const selector of ['.ruler-content', '.tracks-content']) {
+			const surface = container.querySelector<HTMLElement>(selector)!;
+			surface.focus();
+			expect(document.activeElement === surface).toBe(true);
+			vi.mocked(invoke).mockClear();
+			const space = new KeyboardEvent('keydown', {
+				key: ' ',
+				code: 'Space',
+				bubbles: true,
+				cancelable: true
+			});
+			surface.dispatchEvent(space);
+			expect(space.defaultPrevented).toBe(true);
+			await expect
+				.poll(() => vi.mocked(invoke).mock.calls)
+				.toContainEqual(['native_preview', { request: { action: 'toggle' } }]);
+		}
+		const button = container.querySelector<HTMLButtonElement>('.ruler-content button')!;
+		const press = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+		button.dispatchEvent(press);
+		expect(press.defaultPrevented).toBe(false);
+	} finally {
+		await page.viewport(initial[0], initial[1]);
+	}
+});
+
 test('drops a transition at a cut, keeps the clips in place and undoes the change', async () => {
 	const initial = [window.innerWidth, window.innerHeight] as const;
 	try {

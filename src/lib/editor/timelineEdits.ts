@@ -21,12 +21,17 @@ import { SubtitleTrack } from '$lib/classes/tracks/SubtitleTrack.svelte';
 import type { Track } from '$lib/classes/tracks/Track.svelte';
 import { Utilities } from '$lib/classes/misc/Utilities';
 import { normalizeTimeMs, timelineMsToSeconds } from '$lib/core/time';
-import type { TrackTransition } from '$lib/core/transitions';
+import { transitionCutTime, type TrackTransition } from '$lib/core/transitions';
 import { projectTask } from '$lib/services/providers/projectTask';
 import { refreshSegmentationContextFromTrack } from '$lib/services/autoSegmentation/context';
 import { getProjectSession, projectChanged } from './projectSession';
 import { identifyClipCopy, moveClipTo, sliceTimelineClip } from './timelineClipSlices';
-import { planTransition } from './timelineTransitions';
+import {
+	planTransition,
+	sameTransitionCut,
+	transitionCuts,
+	type TransitionCut
+} from './timelineTransitions';
 
 const MINIMUM_CLIP_MS = 100;
 const MAXIMUM_TIME_MS = Math.floor(Number.MAX_SAFE_INTEGER / 1000);
@@ -60,6 +65,44 @@ export type TimelineEditPlan = {
 	targetTrack?: Track;
 	current: () => boolean;
 };
+
+export type ProjectedTransition = TransitionCut & { item: TrackTransition };
+
+/**
+ * Projects existing cuts onto the draft lanes without editing the project.
+ * @param {TimelineEditPlan} plan Current clip placements, including provisional tracks.
+ * @returns {Map<Track, ProjectedTransition[]>} Visible transitions per affected track.
+ */
+export function projectedTransitions(plan: TimelineEditPlan): Map<Track, ProjectedTransition[]> {
+	const lanes = new Map<Track, ProjectedTransition[]>();
+	const positions = new Map<number, TimelinePlacement>();
+	for (const [track, placements] of plan.clips) {
+		lanes.set(track, []);
+		for (const placement of placements) positions.set(placement.id, placement);
+	}
+	for (const track of plan.clips.keys()) {
+		if (!track.transitions.length) continue;
+		const cuts = new Map(transitionCuts(plan.project, track).map((cut) => [cut.outgoingId, cut]));
+		for (const item of track.transitions) {
+			const cut = cuts.get(item.outgoingId);
+			const left = positions.get(item.outgoingId);
+			const right = positions.get(item.incomingId);
+			if (
+				!cut ||
+				!sameTransitionCut(cut, item) ||
+				!left ||
+				!right ||
+				left.track !== right.track ||
+				transitionCutTime(left, right) === undefined
+			)
+				continue;
+			// Preserve the boundary chosen by transitionCuts for legacy one-tick gaps.
+			const time = cut.time === right.clip.startTime ? right.startTime : left.endTime;
+			lanes.get(left.track)!.push({ ...cut, time, item });
+		}
+	}
+	return lanes;
+}
 
 type Edit = {
 	project: Project;

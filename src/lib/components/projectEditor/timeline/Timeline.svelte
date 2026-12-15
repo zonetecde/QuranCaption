@@ -31,7 +31,7 @@
 	import ClipComponent from './track/Clip.svelte';
 	import CustomClipComponent from './track/CustomClip.svelte';
 	import SubtitleClipComponent from './track/SubtitleClip.svelte';
-	import type { TimelinePlacement } from '$lib/editor/timelineEdits';
+	import { projectedTransitions, type TimelinePlacement } from '$lib/editor/timelineEdits';
 	import type { TimedSubtitle } from '$lib/classes/tracks/subtitles/SubtitleVisualMergeService';
 	import {
 		Duration,
@@ -131,6 +131,9 @@
 	const project = $derived(globalState.currentProject!);
 	const timeline = $derived(project.content.timeline);
 	let draft = $state.raw<Draft | null>(null);
+	const draftTransitions = $derived(
+		transitionsEnabled && draft?.plan ? projectedTransitions(draft.plan) : undefined
+	);
 	let selectedLane = $state('');
 
 	const dragTransition = createTimelineDrag();
@@ -914,8 +917,9 @@
 										selected={selectedLane === lane.key}
 									/>
 									<div class="lane-body">
-										{#if transitionsEnabled && !lane.edition && !provisional && !outside[lane.key] && transitionTrackKind(track)}
+										{#if transitionsEnabled && !lane.edition && !outside[lane.key] && transitionTrackKind(track)}
 											<TimelineTransitionLane
+												projected={draftTransitions?.get(track)}
 												{beginTransitionDrag}
 												{track}
 												first={visibleRangeStartMs}

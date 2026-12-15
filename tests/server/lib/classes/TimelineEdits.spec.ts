@@ -31,6 +31,7 @@ import {
 	planTimelineDrop,
 	planTimelineMove,
 	planTimelineTrim,
+	projectedTransitions,
 	splitTimelineClips,
 	unbindTimelineSubtitles
 } from '$lib/editor/timelineEdits';
@@ -673,9 +674,17 @@ describe('editor transitions', () => {
 		expect(history.revision).toBe(revision);
 
 		const ids = [outgoing.id, incoming.id];
-		expect(
-			await applyTimelineEdit(project, planTimelineMove(project, outgoing.id, ids, 4_000, v2))
-		).toBe(true);
+		const move = planTimelineMove(project, outgoing.id, ids, 4_000, v2)!;
+		const draft = projectedTransitions(move);
+		expect(draft.get(v1)).toEqual([]);
+		expect(draft.get(v2)).toEqual([{ ...cut, time: 7_000, item: preview.transition }]);
+		const horizontal = planTimelineMove(project, outgoing.id, ids, 2_000)!;
+		expect(projectedTransitions(horizontal).get(v1)).toMatchObject([{ time: 5_000 }]);
+		const single = planTimelineMove(project, incoming.id, [incoming.id], 8_000)!;
+		expect(projectedTransitions(single).get(v1)).toEqual([]);
+		expect(v1.transitions).toEqual([preview.transition]);
+		expect(history.revision).toBe(revision);
+		expect(await applyTimelineEdit(project, move)).toBe(true);
 		expect(v1.transitions).toHaveLength(0);
 		expect(v2.transitions).toEqual([preview.transition]);
 		expect(nativeMedia(project).transitions).toMatchObject([{ startMs: 6_000, endMs: 8_000 }]);

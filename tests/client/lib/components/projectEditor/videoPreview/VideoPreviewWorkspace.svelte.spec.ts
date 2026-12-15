@@ -1,6 +1,9 @@
 import 'material-icons/iconfont/material-icons.css';
 import { tick } from 'svelte';
-import { inspector } from '$lib/components/projectEditor/timeline/timelineAssetClipboard.svelte';
+import {
+	inspector,
+	selectTimelineClip
+} from '$lib/components/projectEditor/timeline/timelineAssetClipboard.svelte';
 import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
 import VideoEditor from '$lib/components/projectEditor/tabs/videoEditor/VideoEditor.svelte';
 import ColorControl from '$lib/components/projectEditor/tabs/styleEditor/controls/ColorControl.svelte';
@@ -511,6 +514,30 @@ test('drops a transition at a cut, keeps the clips in place and undoes the chang
 			0, 600, 600, 1300
 		]);
 		expect(container.querySelector('[data-transition-outgoing]')).not.toBeNull();
+
+		selectTimelineClip(track, outgoing.id);
+		selectTimelineClip(track, incoming.id, true);
+		const original = container.querySelector<HTMLElement>('[data-transition-outgoing]')!.style.left;
+		const down = { ...drag, pointerId: 5, pointerType: 'mouse', clientX: point.left + 10 };
+		clip.dispatchEvent(new PointerEvent('pointerdown', down));
+		document.dispatchEvent(
+			new PointerEvent('pointermove', { ...down, clientX: down.clientX + 100 })
+		);
+		await vi.waitFor(() => {
+			const bands = container.querySelectorAll<HTMLElement>('[data-transition-outgoing]');
+			expect(bands).toHaveLength(1);
+			expect(parseFloat(bands[0].style.left) - parseFloat(original)).toBeCloseTo(100, 0);
+			const moving = container.querySelector('.projected.moving')!;
+			expect(Number(getComputedStyle(bands[0].parentElement!).zIndex)).toBeGreaterThan(
+				Number(getComputedStyle(moving).zIndex)
+			);
+		});
+		expect(outgoing.startTime).toBe(0);
+		document.dispatchEvent(new PointerEvent('pointercancel', down));
+		await tick();
+		expect(container.querySelector<HTMLElement>('[data-transition-outgoing]')!.style.left).toBe(
+			original
+		);
 		expect(ProjectHistoryManager.undo()).toBe(true);
 		await tick();
 		expect(track.transitions).toEqual([]);

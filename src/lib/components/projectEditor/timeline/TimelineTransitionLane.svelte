@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
+	import type { ProjectedTransition } from '$lib/editor/timelineEdits';
 	import type { Track } from '$lib/classes';
 	import { transitionRange, type TrackTransition } from '$lib/core/transitions';
 	import {
@@ -23,19 +24,27 @@
 	let {
 		beginTransitionDrag,
 		track,
+		projected,
 		preview,
 		first,
 		last
 	}: {
 		beginTransitionDrag: (event: PointerEvent, item: TransitionDrag) => void;
 		track: Track;
+		projected?: ProjectedTransition[];
 		preview?: TransitionPlan;
 		first: number;
 		last: number;
 	} = $props();
 	const project = $derived(globalState.currentProject!);
 	const zoom = $derived(project.projectEditorState.timeline.zoom);
-	const cuts = $derived(transitionCuts(project, track));
+	const cuts = $derived(
+		projected ??
+			transitionCuts(project, track).map((cut) => ({
+				...cut,
+				item: track.transitions.find((transition) => sameTransitionCut(cut, transition))
+			}))
+	);
 	const selected = $derived(inspectedTransition());
 	const drag = createTimelineDrag();
 	let menu: ReturnType<typeof ContextMenu> | undefined = $state();
@@ -90,9 +99,9 @@
 	const montage = $derived(globalState.settings?.shortcuts.MONTAGE);
 </script>
 
-<div class="transition-layer">
+<div class="transition-layer" inert={!!projected}>
 	{#each cuts as cut (cut.outgoingId)}
-		{@const item = track.transitions.find((transition) => sameTransitionCut(cut, transition))}
+		{@const item = cut.item}
 		{#if item}
 			{@const range = transitionRange(cut.time, item.duration, item.alignment)}
 			{@const active = selected?.track === track && sameTransitionCut(selected.transition, item)}
@@ -201,6 +210,9 @@
 		inset: 0 0 0 var(--timeline-header);
 		z-index: 8;
 		pointer-events: none;
+	}
+	.transition-layer[inert] {
+		z-index: 12;
 	}
 	.transition-band {
 		position: absolute;

@@ -46,6 +46,45 @@ describe('desktop bindings', () => {
 			matchesKey(shortcuts.TIMELINE.ZOOM.keys, { deltaY: 5, shiftKey: true } as WheelEvent)
 		).toBe(true);
 	});
+	it.each([
+		['ADD_TRANSITION', 'PLAY_PAUSE', true],
+		['ADD_TRANSITION', 'FRAME_FORWARD', true],
+		['CLEAR_TRANSITION', 'DUPLICATE', true],
+		['CLEAR_TRANSITION', 'COPY', false],
+		['CLEAR_TRANSITION', 'SPLIT_SELECTION', false],
+		['CLOSE_SEARCH', 'EXIT_FULLSCREEN', true],
+		['CANCEL_DRAG', 'SNAP', true],
+		['INSERT_ASSET', 'PLAY_PAUSE', true],
+		['TRACK_UP', 'NEXT_SUBTITLE', true],
+		['TRACK_UP', 'COPY', false],
+		['TRACK_UP', 'INSERT_ASSET', false],
+		['NEXT_PROJECT', 'PREVIOUS_POINT', true],
+		['COPY', 'GO_TO_START', true],
+		['SPLIT_SELECTION', 'REFETCH_WBW_TIMESTAMPS', true],
+		['REMOVE_LAST_SUBTITLE', 'TOGGLE_GRID', true],
+		['MARK_SUBTITLE_START', 'TOGGLE_GRID', false],
+		['MARK_SUBTITLE_START', 'REMOVE_TRANSCRIPT', false],
+		['SAVE_TRANSCRIPT', 'REMOVE_TRANSCRIPT', true],
+		['TRANSCRIPT_NEW_LINE', 'SAVE_TRANSCRIPT', true],
+		['TRANSCRIPT_NEW_LINE', 'PLAY_PAUSE', false],
+		['WBW_STAMP', 'SAVE_TRANSCRIPT', false],
+		['WBW_STAMP', 'TRANSCRIPT_SPEED', true],
+		['WBW_STAMP', 'REFETCH_WBW_TIMESTAMPS', false],
+		['NEXT', 'REMOVE_TRANSCRIPT', true],
+		['NEXT', 'WBW_NEXT', false],
+		['CLOSE', 'WBW_NEXT', true],
+		['CLOSE', 'FRAME_FORWARD', true],
+		['NEXT', 'FRAME_FORWARD', false],
+		['CLOSE', 'SPLIT_SUBTITLE', false],
+		['CLOSE', 'EXIT_SUBTITLE_EDITING', false],
+		['SAVE_STYLE_PRESET', 'SELECT_ALL_SUBTITLES', false],
+		['ZOOM', 'VERTICAL_SCROLL', true],
+		['ZOOM', 'PLAY_PAUSE', false]
+	] as const)('checks both directions for %s and %s', (a, b, expected) => {
+		expect(conflicts(a, b)).toBe(expected);
+		expect(conflicts(b, a)).toBe(expected);
+	});
+
 	it('only warns about overlapping keyboard contexts', () => {
 		expect(conflicts('UNDO', 'REDO')).toBe(true);
 		expect(conflicts('NEXT_SUBTITLE', 'SELECT_NEXT_WORD')).toBe(false);

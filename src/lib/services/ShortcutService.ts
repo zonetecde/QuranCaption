@@ -2,7 +2,7 @@ import { desktopShortcuts } from '$lib/platform/capabilities';
 import { captureKey } from './shortcutKeys';
 
 interface Shortcut {
-	key: { keys: string[] };
+	key: { keys: string[]; readonly id?: string };
 	onKeyDown: (event: KeyboardEvent) => void;
 	onKeyUp?: (event: KeyboardEvent) => void;
 	cancel?: () => void;
@@ -79,6 +79,7 @@ class ShortcutService {
 		);
 		let winner: Shortcut | undefined;
 		let best = -Infinity;
+		let ambiguous = false;
 		for (const binding of this.bindings) {
 			if (!binding.key.keys.some((value) => value.toLowerCase() === key)) continue;
 			if (
@@ -90,12 +91,22 @@ class ShortcutService {
 				continue;
 			const priority =
 				typeof binding.priority === 'function' ? binding.priority(event) : (binding.priority ?? 0);
-			if (priority > best) {
+			// À priorité égale, l’identifiant stable prime sur l’ordre de montage des composants.
+			const id = binding.key.id;
+			const current = winner?.key.id;
+			if (
+				priority > best ||
+				(priority === best && id !== undefined && (current === undefined || id < current))
+			) {
 				winner = binding;
 				best = priority;
+				ambiguous = false;
+			} else if (priority === best && id === current) {
+				// Deux inscriptions indiscernables ne doivent pas déclencher une action arbitraire.
+				ambiguous = true;
 			}
 		}
-		if (!winner) return;
+		if (!winner || ambiguous) return;
 		event.preventDefault();
 		if (event.repeat && !winner.repeat) return;
 		if (winner.onKeyUp || winner.cancel) {

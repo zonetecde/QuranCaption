@@ -128,13 +128,14 @@ type Bindings = {
 	-readonly [C in keyof Catalog]: { -readonly [A in keyof Catalog[C]]: { keys: string[] } };
 };
 const shortcutCategories = Object.keys(catalog) as (keyof Catalog)[];
-const contexts = new Map<string, string>();
+type Context = { [C in keyof Catalog]: Catalog[C][keyof Catalog[C]] }[keyof Catalog][0];
+const contexts = new Map<string, Context>();
 if (desktopShortcuts)
 	for (const category of shortcutCategories)
 		for (const [id, [context]] of Object.entries(catalog[category])) contexts.set(id, context);
 
 /** @param {string} id Commande. @returns {string} Contexte de la commande. */
-export function shortcutContext(id: string): string {
+export function shortcutContext(id: string): Context {
 	return contexts.get(id) ?? 'project';
 }
 
@@ -143,48 +144,94 @@ export function isWheelAction(id: string): boolean {
 	return shortcutContext(id) === 'wheel';
 }
 
-// Les contextes de focus exclusif ont priorité sur les commandes de fond.
-const overlap: Record<string, string[]> = {
-	project: [
-		'preview',
-		'timeline',
-		'navigation',
-		'video',
-		'selection',
-		'videoSelection',
-		'subtitles',
-		'recitation',
-		'speech',
-		'style',
-		'batch',
-		'quranTimeline'
-	],
-	preview: [
-		'timeline',
-		'navigation',
-		'subtitles',
-		'recitation',
-		'speech',
-		'style',
-		'batch',
-		'quranTimeline'
-	],
-	timeline: ['navigation', 'subtitles', 'recitation', 'speech', 'style', 'batch', 'quranTimeline'],
-	quranTimeline: ['navigation', 'subtitles', 'recitation', 'style', 'batch'],
-	subtitles: ['recitation', 'speech', 'batch'],
-	navigation: ['style', 'video', 'batch'],
-	video: ['selection', 'videoSelection'],
-	quick: ['recitation', 'speech'],
-	speechEdit: ['speech', 'timeline', 'preview', 'project'],
-	selection: ['videoSelection'],
-	batch: ['style', 'recitation', 'speech']
+// Un mode représente des commandes pouvant recevoir le même événement avant arbitrage.
+// L’éditeur rapide masque les commandes de fond, sauf le calage en mode horodatage.
+const timelineModes = [
+	'video',
+	'style',
+	'export',
+	'recitation',
+	'speech',
+	'speechEdit',
+	'speechWbw'
+];
+const speechModes = ['speech', 'speechEdit', 'speechWbw', 'quickSpeech', 'quickSpeechWbw'];
+const quickModes = ['quickRecitation', 'quickSpeech'];
+const timestampModes = ['quickRecitationWbw', 'quickSpeechWbw'];
+const modes: Record<Context, string[]> = {
+	project: timelineModes,
+	searchPanel: [...timelineModes, 'transcriptInput'],
+	preview: timelineModes,
+	fullscreen: timelineModes,
+	batch: timelineModes,
+	navigation: ['video', 'style', 'export'],
+	timeline: timelineModes,
+	selection: timelineModes,
+	track: timelineModes,
+	drag: timelineModes,
+	video: ['video'],
+	videoSelection: ['video'],
+	transition: ['video'],
+	bin: ['video'],
+	style: ['style'],
+	preset: ['presetModal'],
+	wheel: ['wheel'],
+	quranTimeline: ['video', 'style', 'export', 'recitation'],
+	subtitles: ['recitation', 'speech', 'speechEdit', 'speechWbw', 'transcriptInput'],
+	recitation: ['recitation', 'quickRecitation'],
+	speech: [...speechModes, 'transcriptInput', 'quickInput'],
+	speechEdit: ['speechEdit', 'quickSpeech'],
+	speechTranslation: ['translationInput'],
+	wbw: ['speechWbw', 'quickSpeechWbw'],
+	quick: quickModes
 };
 
-/** @param {string} a Première commande. @param {string} b Autre commande. @returns {boolean} Même niveau de priorité dans au moins un contexte. */
+/** @param {string} id Commande. @returns {string[]} Modes autorisés par les gardes propres à la commande. */
+function activeModes(id: string): string[] {
+	switch (id) {
+		case 'REMOVE_LAST_SUBTITLE':
+			return ['recitation', 'quickRecitation', 'style'];
+		case 'MARK_SUBTITLE_START':
+			return ['recitation', 'quickRecitation', 'speech'];
+		case 'SELECT_NEXT_WORD':
+		case 'SELECT_PREVIOUS_WORD':
+		case 'ADD_SUBTITLE':
+			return ['recitation', 'quickRecitation', 'quickRecitationWbw'];
+		case 'SAVE_TRANSCRIPT':
+			return ['speech', 'speechEdit', 'quickSpeech', 'transcriptInput', 'quickInput'];
+		case 'TRANSCRIPT_NEW_LINE':
+			return ['transcriptInput', 'quickInput'];
+		case 'CLOSE':
+			return [...quickModes, ...timestampModes, 'quickInput'];
+		case 'FRAME_FORWARD':
+		case 'FRAME_BACKWARD':
+		case 'SET_LAST_SUBTITLE_START':
+		case 'SET_LAST_SUBTITLE_END':
+		case 'SET_LAST_SUBTITLE_START_TRANSFER':
+		case 'SET_LAST_SUBTITLE_END_TRANSFER':
+			return [...timelineModes, ...timestampModes];
+		default:
+			return modes[shortcutContext(id)];
+	}
+}
+
+/** @param {string} a Première commande. @param {string} b Autre commande. @returns {boolean} Les deux peuvent recevoir le même événement. */
 export function conflicts(a: string, b: string): boolean {
-	const x = shortcutContext(a),
-		y = shortcutContext(b);
-	return x === y || !!overlap[x]?.includes(y) || !!overlap[y]?.includes(x);
+	const ids = [a, b];
+	// Le focus sur l’en-tête exclut le chutier et les commandes du presse-papiers.
+	if (
+		ids.some((id) => shortcutContext(id) === 'track') &&
+		ids.some((id) => ['selection', 'bin'].includes(shortcutContext(id)) || id === 'PASTE')
+	)
+		return false;
+	// Sélectionner une transition désélectionne les clips. Dupliquer et supprimer restent possibles.
+	if (
+		ids.includes('CLEAR_TRANSITION') &&
+		ids.some((id) => ['COPY', 'CUT', 'SPLIT_SELECTION', 'LINK'].includes(id))
+	)
+		return false;
+	const other = activeModes(b);
+	return activeModes(a).some((mode) => other.includes(mode));
 }
 
 const modifiers = ['control', 'ctrl', 'meta', 'alt', 'shift'];
@@ -287,7 +334,8 @@ export function restoreShortcuts(saved?: unknown): Bindings {
 							.map(normalizeKey)
 							.filter((key) => key && key.endsWith('wheel') === (context === 'wheel'))
 					: ([...defaults] as string[]);
-			group[id] = { keys: [...new Set(bindings)] };
+			// Identifiant de départage interne, absent du JSON des préférences.
+			group[id] = Object.defineProperty({ keys: [...new Set(bindings)] }, 'id', { value: id });
 		}
 	}
 	return result as Bindings;

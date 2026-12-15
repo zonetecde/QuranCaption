@@ -291,6 +291,46 @@ Reprendre sur appareil uniquement les scénarios affectés par une modification 
 natives, des gestes, du clavier ou des performances. Regrouper les changements avant de compiler.
 Prévoir une passe complète à la fin de l'unification.
 
+## Référence de projection des transitions (15 décembre 2026)
+
+La scène commune à l'aperçu et à l'export lit les coupes dans `editor/transitionPlan.ts`. La
+commande dans `editor/timelineTransitions.ts` garde la mutation et l'historique. Les bornes des
+coupes sont recalculées une fois par piste pour chaque projection. Aucun cache ne survit à un
+survol, à une édition ou à une annulation.
+
+Depuis la racine, avec les dépendances npm installées, lancer dans PowerShell
+
+```powershell
+npm.cmd run verify
+$env:QC_BENCH='1'
+npm.cmd exec --offline -- vitest run --project server TimelineEdits -t 'profiles native'
+Remove-Item Env:QC_BENCH
+```
+
+`TimelineEdits.spec.ts` compare les scènes de récitation et de discours avant et après sérialisation
+et annulation. Les tests de légendes et d'aperçu nécessitent aussi Chromium. Le profil mesure
+seulement `nativeMedia` sous Windows, Node 22.22.1, Vitest 3.2.4, Core i7-13620H. Même source vidéo,
+clips de 1 s, fondu centré de 400 ms, trois échauffements puis vingt projections par cas. Valeurs en
+ms, médiane et p95. La référence est le commit `697db066d`. Les charges concurrentes et le JIT font
+varier les petites durées. Ces relevés ne mesurent ni le décodage ni le débit de rendu GPU.
+
+| Clips | Transitions |           Avant |         Après | Après, seconde passe |
+| ----: | ----------: | --------------: | ------------: | -------------------: |
+|    10 |           0 |     0,34 / 0,50 |   0,40 / 0,84 |          0,48 / 0,76 |
+|    10 |           1 |     0,15 / 0,28 |   0,16 / 0,27 |          0,23 / 0,75 |
+|    10 |           9 |     0,68 / 0,74 |   0,27 / 0,54 |          0,52 / 0,66 |
+|   100 |           0 |     0,97 / 2,04 |   2,04 / 2,36 |          2,16 / 2,67 |
+|   100 |          10 |     1,99 / 2,72 |   1,43 / 2,42 |          2,29 / 3,14 |
+|   100 |          99 |   42,32 / 61,66 |   4,54 / 5,69 |          3,48 / 5,28 |
+| 1 000 |           0 |   10,43 / 17,47 | 10,61 / 15,59 |        17,54 / 21,97 |
+| 1 000 |         100 | 386,34 / 578,60 | 13,22 / 21,79 |        17,32 / 27,92 |
+| 1 000 |         999 |    indisponible | 19,85 / 33,32 |        42,76 / 51,88 |
+
+La passe de référence sélective exclut le dernier cas, trop long. Le gain est net sur les pistes
+denses. Sans transition, la planification quitte immédiatement et les mesures ne démontrent aucun
+gain. À 100 clips sans transition, les deux passes sont environ 1 ms plus lentes. Refaire une
+comparaison à charge contrôlée avant de conclure sur ce cas.
+
 ## Limites
 
 Les traductions partagent les limites de leur segment source. Le décodage et le transfert des pixels

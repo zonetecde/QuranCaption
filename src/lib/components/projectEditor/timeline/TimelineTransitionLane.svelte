@@ -5,12 +5,11 @@
 	import { transitionRange, type TrackTransition } from '$lib/core/transitions';
 	import {
 		planTransition,
-		removeTransition,
 		sameTransitionCut,
-		setTransition,
 		transitionCuts,
 		type TransitionPlan
-	} from '$lib/editor/timelineTransitions';
+	} from '$lib/editor/transitionPlan';
+	import { removeTransition, setTransition } from '$lib/editor/timelineTransitions';
 	import { pixelsToTime, timeToPixels } from '$lib/editor/timelineGeometry';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { transitionLabels as labels } from '$lib/i18n/touchTimeline';

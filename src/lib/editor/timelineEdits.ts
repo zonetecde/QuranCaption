@@ -31,7 +31,7 @@ import {
 	sameTransitionCut,
 	transitionCuts,
 	type TransitionCut
-} from './timelineTransitions';
+} from './transitionPlan';
 
 const MINIMUM_CLIP_MS = 100;
 const MAXIMUM_TIME_MS = Math.floor(Number.MAX_SAFE_INTEGER / 1000);

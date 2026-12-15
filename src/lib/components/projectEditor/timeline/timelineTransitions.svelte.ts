@@ -8,7 +8,8 @@ import {
 	type TransitionEffect,
 	type TransitionLook
 } from '$lib/core/transitions';
-import { planTransition, transitionCuts, setTransition } from '$lib/editor/timelineTransitions';
+import { planTransition, transitionCuts } from '$lib/editor/transitionPlan';
+import { setTransition } from '$lib/editor/timelineTransitions';
 import { transitionLabels } from '$lib/i18n/touchTimeline';
 import { globalState } from '$lib/runes/main.svelte';
 import { get } from 'svelte/store';
@@ -72,7 +73,7 @@ export function transitionTrackKind(track: Track): 'audio' | 'video' | undefined
  * @param {Track} track Candidate media track.
  * @param {number} time Probe in milliseconds.
  * @param {boolean} emptyOnly Skip cuts with a transition.
- * @returns {import('$lib/editor/timelineTransitions').TransitionCut|undefined} Nearest cut.
+ * @returns {import('$lib/editor/transitionPlan').TransitionCut|undefined} Nearest cut.
  */
 export function nearestTransitionCut(
 	project: Project,

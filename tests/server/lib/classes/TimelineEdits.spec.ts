@@ -37,7 +37,8 @@ import {
 } from '$lib/editor/timelineEdits';
 
 import type { TransitionLook } from '$lib/core/transitions';
-import { planTransition, setTransition, transitionCuts } from '$lib/editor/timelineTransitions';
+import { planTransition, transitionCuts } from '$lib/editor/transitionPlan';
+import { setTransition } from '$lib/editor/timelineTransitions';
 
 const videoTransition: TransitionLook = {
 	effect: 'cross-dissolve',
@@ -623,6 +624,68 @@ it.each(['recitation', 'speech'] as const)(
 );
 
 describe('editor transitions', () => {
+	it('keeps projected cuts independent of insertion order, hover and muted lanes', () => {
+		const { project, v1, a1, movie, sound } = fixture();
+		for (const [track, media] of [
+			[v1, movie],
+			[a1, sound]
+		] as const) {
+			track.clips = [0, 1000, 2000, 3000].map((start) => {
+				const clip = new AssetClip(start, start + 1000, media.id);
+				clip.sourceStartTime = 2000;
+				return clip;
+			});
+			track.transitions = transitionCuts(project, track)
+				.reverse()
+				.map(({ outgoingId, incomingId }) => ({
+					...videoTransition,
+					effect: track === v1 ? 'cross-dissolve' : 'cross-fade-0db',
+					outgoingId,
+					incomingId,
+					duration: 600,
+					alignment: 'center'
+				}));
+		}
+		const base = nativeMedia(project);
+		expect(base.transitions.map(({ startMs }) => startMs)).toEqual([2700, 1700, 700]);
+		expect(base.audios[1]).toMatchObject({
+			audioTransitions: [
+				{ startMs: 1700, incoming: false },
+				{ startMs: 700, incoming: true }
+			]
+		});
+		const hover = nativeMedia(project, 30, {
+			trackId: v1.id,
+			transition: { ...v1.transitions[1], duration: 3000 }
+		});
+		expect(hover.transitions.at(-1)).toMatchObject({ startMs: 1300, endMs: 2700 });
+		expect(nativeMedia(project)).toEqual(base);
+		v1.hidden = true;
+		a1.hidden = true;
+		expect(nativeMedia(project)).toMatchObject({ transitions: [], audios: [], videos: [] });
+	});
+
+	it('respects a distant transition extending past a trimmed intermediate clip', () => {
+		const { project, v1, movie } = fixture();
+		v1.clips = [0, 1000, 2000, 3000].map((start) => {
+			const clip = new AssetClip(start, start + 1000, movie.id);
+			clip.sourceStartTime = 2000;
+			return clip;
+		});
+		const [first, middle, last] = transitionCuts(project, v1);
+		v1.transitions = [
+			{ ...videoTransition, ...first, alignment: 'start', duration: 1750 },
+			{ ...videoTransition, ...middle, alignment: 'center', duration: 100 },
+			{ ...videoTransition, ...last, alignment: 'center', duration: 800 }
+		];
+		expect(planTransition(project, v1, last, videoTransition, 800, 'center')).toMatchObject({
+			start: 2750,
+			end: 3250,
+			maximum: 500
+		});
+		expect(nativeMedia(project).transitions.at(-1)).toMatchObject({ startMs: 2750, endMs: 3250 });
+	});
+
 	it('finishes at a legacy cut before outgoing EOF and immediately plays incoming preroll', () => {
 		const { project, v1, movie } = fixture();
 		movie.duration = new Duration(1_000);
@@ -847,7 +910,7 @@ describe('editor transitions', () => {
 	});
 });
 
-it.skipIf(!process.env.QC_BENCH)(
+it.runIf(Reflect.get(globalThis, 'process').env.QC_BENCH === '1')(
 	'profiles native media projection by transition density',
 	() => {
 		for (const count of [10, 100, 1000]) {

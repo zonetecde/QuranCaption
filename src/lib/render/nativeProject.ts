@@ -10,7 +10,7 @@ import { AssetClip, AssetType, TrackType, type Project } from '$lib/classes';
 import { clipValue, type ClipKey, type ClipParameter } from '$lib/core/clipParameters';
 import type { Track } from '$lib/classes/tracks/Track.svelte';
 import type { TrackTransition } from '$lib/core/transitions';
-import { planTransition, sameTransitionCut } from '$lib/editor/timelineTransitions';
+import { planTrackTransitions, sameTransitionCut } from '$lib/editor/transitionPlan';
 
 type PreviewTransition = { trackId: number; transition: TrackTransition };
 
@@ -45,30 +45,21 @@ function projectedTransitions(project: Project, track: Track, preview?: PreviewT
 					preview.transition
 				]
 			: track.transitions;
-	return entries.flatMap((transition) => {
-		const plan = planTransition(
-			project,
-			track,
-			transition,
-			transition,
-			transition.duration,
-			transition.alignment
-		);
-		if (!plan) return [];
-		const { outgoingId, incomingId, effect, curve, settings } = transition;
-		return [
-			{
+	return planTrackTransitions(project, track, entries).map(
+		({ transition, cutTime, start, end }) => {
+			const { outgoingId, incomingId, effect, curve, settings } = transition;
+			return {
 				outgoingId,
 				incomingId,
 				effect,
 				curve,
 				settings,
-				cutTime: plan.cutTime,
-				startMs: plan.start,
-				endMs: plan.end
-			}
-		];
-	});
+				cutTime,
+				startMs: start,
+				endMs: end
+			};
+		}
+	);
 }
 
 /**
@@ -215,6 +206,14 @@ export function nativeMedia(project: Project, fps = 30, preview?: PreviewTransit
 			const clips = lane.clips.filter((clip): clip is AssetClip => clip instanceof AssetClip);
 			const crossfades = projectedTransitions(project, lane, preview);
 			const audioEnds = new Map(crossfades.map(({ outgoingId, cutTime }) => [outgoingId, cutTime]));
+			const byClip = new Map<number, typeof crossfades>();
+			for (const item of crossfades) {
+				for (const id of [item.outgoingId, item.incomingId]) {
+					const group = byClip.get(id) ?? [];
+					group.push(item);
+					byClip.set(id, group);
+				}
+			}
 			return clips.map((clip, i) => {
 				const audio = source(
 					clip,
@@ -225,11 +224,14 @@ export function nativeMedia(project: Project, fps = 30, preview?: PreviewTransit
 					clips[i + 1],
 					audioEnds.get(clip.id)
 				);
-				const audioTransitions = crossfades.flatMap(
-					({ outgoingId, incomingId, effect, curve, startMs, endMs }) =>
-						clip.id === outgoingId || clip.id === incomingId
-							? [{ startMs, endMs, effect, curve, incoming: clip.id === incomingId }]
-							: []
+				const audioTransitions = (byClip.get(clip.id) ?? []).map(
+					({ incomingId, effect, curve, startMs, endMs }) => ({
+						startMs,
+						endMs,
+						effect,
+						curve,
+						incoming: clip.id === incomingId
+					})
 				);
 				if (!audioTransitions.length) return audio;
 				const start = Math.min(

@@ -8,7 +8,8 @@
 		type TransitionAlignment,
 		type TransitionEffect
 	} from '$lib/core/transitions';
-	import { planTransition, setTransition, transitionCuts } from '$lib/editor/timelineTransitions';
+	import { planTransition, transitionCuts } from '$lib/editor/transitionPlan';
+	import { setTransition } from '$lib/editor/timelineTransitions';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { transitionLabels as labels } from '$lib/i18n/touchTimeline';
 	import { globalState } from '$lib/runes/main.svelte';

@@ -53,10 +53,10 @@
 	import {
 		planTransition,
 		sameTransitionCut,
-		setTransition,
 		transitionCuts,
 		type TransitionPlan
-	} from '$lib/editor/timelineTransitions';
+	} from '$lib/editor/transitionPlan';
+	import { setTransition } from '$lib/editor/timelineTransitions';
 	import TimelineTransitionLane from './TimelineTransitionLane.svelte';
 	import {
 		type TransitionDrag,

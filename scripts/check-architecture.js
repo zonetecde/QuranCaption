@@ -61,6 +61,7 @@ for (const file of files) {
 	const text = readFileSync(file, 'utf8');
 	const core = file.startsWith('src/lib/core/');
 	const render =
+		file === 'src/lib/editor/transitionPlan.ts' ||
 		file.startsWith('src/lib/render/') ||
 		/videoStyles\/(styleRuntime|StyleOverrideService)\.ts$/.test(file);
 	if (/\bglobalState\b/.test(text)) globals++;
@@ -87,6 +88,12 @@ for (const file of files) {
 		const target = resolve(file, spec);
 		if (core && !target?.startsWith('src/lib/core/')) failures.push(file + ' imports ' + spec);
 		if (render && target?.match(/^src\/(routes|lib\/(components|runes))\//))
+			failures.push(file + ' imports ' + spec);
+		if (
+			render &&
+			((target?.startsWith('src/lib/editor/') && target !== 'src/lib/editor/transitionPlan.ts') ||
+				spec.startsWith('@tauri-apps/'))
+		)
 			failures.push(file + ' imports ' + spec);
 		if (command && (target?.startsWith('src/lib/components/') || spec === 'svelte-5-french-toast'))
 			failures.push(file + ' imports ' + spec);

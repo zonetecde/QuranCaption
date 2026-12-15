@@ -1,3 +1,4 @@
+import { isTextProperty } from '$lib/classes/styles/textProperties';
 import SpeakersManager from '$lib/classes/project/Speaker';
 import type { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import type { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
@@ -342,17 +343,14 @@ export function nativeDecorations(
 			arabic: reciter.arabic
 		});
 		const styles = composite(category.getCompositeStyle(), time, fade);
+		for (const style of category.styles)
+			if (isTextProperty(style.id)) styles[style.id] = style.getValueAt(time, fade);
 		rows.push({
 			id,
 			z: source.z(id),
 			runs: [{ text }],
 			ranges,
-			styles: {
-				...styles,
-				width: category.getStyle('width')?.getValueAt(time, fade) ?? 80,
-				'horizontal-position': category.getStyle('horizontal-position')?.getValueAt(time, fade),
-				'vertical-position': category.getStyle('vertical-position')?.getValueAt(time, fade)
-			}
+			styles
 		});
 	}
 	return rows;

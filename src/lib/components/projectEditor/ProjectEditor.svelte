@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { textSelection } from '$lib/editor/selection/textSelection.svelte';
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import { ProjectService } from '$lib/services/project/ProjectService';
@@ -288,8 +289,10 @@
 				e.target instanceof Element &&
 				e.target.closest('.tracks-content') &&
 				!e.target.closest('[data-timeline-selectable-clip], .track-left-part')
-			)
+			) {
 				timelineAssetSelection.current = null;
+				textSelection(project).layer = undefined;
+			}
 		};
 		window.addEventListener('mousedown', handleGlobalClick, true);
 		document.addEventListener('visibilitychange', handleEditingSessionVisibilityChange);

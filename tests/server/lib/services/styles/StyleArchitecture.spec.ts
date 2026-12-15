@@ -1,14 +1,10 @@
 import { getProjectSession } from '$lib/editor/session/projectSession';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { Category, Style, StylesData, VideoStyle } from '$lib/classes/styles';
 import { CustomTextClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { CustomTextTrack } from '$lib/classes/timeline/tracks';
-import globalDefinitions from '../../../../../static/styles/globalStyles.json';
-import subtitleDefinitions from '../../../../../static/styles/styles.json';
-import customTextDefinitions from '../../../../../static/styles/customText.json';
-import compositeDefinitions from '../../../../../static/styles/compositeStyles.json';
 import { globalState } from '$lib/runes/globalState.svelte';
 import {
 	loadCustomStyleCategoryDefinition,
@@ -21,18 +17,44 @@ import type { Project } from '$lib/classes/project/Project';
 import { isWordByWordVisualEnabled } from '$lib/services/styles/StyleVisualResolver';
 
 describe('style architecture modules', () => {
-	afterEach(() => vi.unstubAllGlobals());
+	it('can pin a local transform to its default while the global value animates', async () => {
+		const video = await VideoStyle.getDefaultVideoStyle([]);
+		const source = video.getStylesOfTarget('arabic');
+		source.setKeyframe('scale', 1000, 150);
+		source.setStyleForClips([11], 'scale', 100);
+		expect(source.getEffectiveValue('scale', 12, 750, 500)).toBe(125);
+		expect(source.getEffectiveValue('scale', 11, 750, 500)).toBe(100);
+		source.clearStyleForClips([11], 'scale');
+		expect(source.getEffectiveValue('scale', 11, 1000, 500)).toBe(150);
+	});
+	it('keeps the previous subtitle fade and fit when completing the inspector schema', async () => {
+		const video = new VideoStyle();
+		const original = new StylesData('arabic', [
+			new Category({
+				id: 'text',
+				styles: [new Style({ id: 'max-height', value: 145 })]
+			})
+		]);
+		video.styles = [
+			new StylesData('global', [
+				new Category({
+					id: 'general',
+					styles: [new Style({ id: 'fade-duration', value: 720 })]
+				})
+			]),
+			original
+		];
+		await video.ensureStylesSchemaUpToDate();
+		expect(original.findStyle('fade-in')?.value).toBe(360);
+		expect(original.findStyle('fade-out')?.value).toBe(360);
+		expect(original.findStyle('fit-text-to-box')?.value).toBe(true);
+		original.setStyleForClips([11], 'fade-out', 0);
+		original.setKeyframe('anchor-x', 120, 25, [11]);
+		expect(await video.ensureStylesSchemaUpToDate()).toBe(false);
+		expect(original.getEffectiveValue('fade-out', 11)).toBe(0);
+		expect(original.getEffectiveValue('anchor-x', 11, 120)).toBe(25);
+	});
 	it('upgrades global and custom text composites together and preserves their saved values', async () => {
-		const catalogs: Record<string, unknown> = {
-			'./styles/globalStyles.json': globalDefinitions,
-			'./styles/styles.json': subtitleDefinitions,
-			'./styles/customText.json': customTextDefinitions,
-			'./styles/compositeStyles.json': compositeDefinitions
-		};
-		vi.stubGlobal(
-			'fetch',
-			vi.fn(async (path: string) => ({ json: async () => catalogs[path] }))
-		);
 		const content = new ProjectContent();
 		const globalComposite = new Style({
 			id: 'surah-latin-text-style',
@@ -64,15 +86,6 @@ describe('style architecture modules', () => {
 	});
 
 	it('refreshes outline maximum without changing values, overrides or keyframes', async () => {
-		const catalogs: Record<string, unknown> = {
-			'./styles/globalStyles.json': globalDefinitions,
-			'./styles/styles.json': subtitleDefinitions,
-			'./styles/compositeStyles.json': compositeDefinitions
-		};
-		vi.stubGlobal(
-			'fetch',
-			vi.fn(async (path: string) => ({ json: async () => catalogs[path] }))
-		);
 		const videoStyle = new VideoStyle();
 		const outline = new Style({
 			id: 'text-outline',
@@ -128,15 +141,6 @@ describe('style architecture modules', () => {
 				})
 			]);
 		videoStyle.styles = [createSpacingStyles('arabic'), createSpacingStyles('translation')];
-		const catalogs: Record<string, unknown> = {
-			'./styles/globalStyles.json': globalDefinitions,
-			'./styles/styles.json': subtitleDefinitions,
-			'./styles/compositeStyles.json': compositeDefinitions
-		};
-		vi.stubGlobal(
-			'fetch',
-			vi.fn(async (path: string) => ({ json: async () => catalogs[path] }))
-		);
 		expect(await videoStyle.ensureStylesSchemaUpToDate()).toBe(true);
 		expect(await videoStyle.ensureStylesSchemaUpToDate()).toBe(false);
 		for (const target of ['arabic', 'translation']) {
@@ -146,19 +150,16 @@ describe('style architecture modules', () => {
 		}
 	});
 
-	it('loads valid catalogs and rejects malformed definitions', async () => {
-		const fetchMock = vi
-			.fn()
-			.mockResolvedValueOnce({ json: async () => [{ id: 'text', styles: [{ id: 'font-size' }] }] })
-			.mockResolvedValueOnce({ json: async () => ({ styles: [] }) });
-		vi.stubGlobal('fetch', fetchMock);
-
-		await expect(loadStyleCategoryDefinitions('subtitle')).resolves.toEqual([
-			{ id: 'text', styles: [{ id: 'font-size' }] }
-		]);
-		await expect(loadCustomStyleCategoryDefinition('text')).rejects.toThrow(
-			'Invalid custom style catalog'
-		);
+	it('keeps independent instances for every loaded catalogue', async () => {
+		const first = await loadStyleCategoryDefinitions('subtitle');
+		const next = await loadStyleCategoryDefinitions('subtitle');
+		expect(first).toEqual(next);
+		expect(first[0].styles).not.toBe(next[0].styles);
+		expect(
+			(await loadCustomStyleCategoryDefinition('text')).styles?.some(
+				(s) => s.id === 'fit-text-to-box'
+			)
+		).toBe(true);
 	});
 
 	it('hydrates an old project without overwriting values or persisting UI metadata', async () => {
@@ -195,56 +196,6 @@ describe('style architecture modules', () => {
 				}
 			]
 		}) as VideoStyle;
-		const fetchMock = vi
-			.fn()
-			.mockResolvedValueOnce({
-				json: async () => [
-					{ id: 'general', styles: [{ id: 'fade-duration', value: 1000 }] },
-					{
-						id: 'overlay',
-						styles: [
-							{
-								id: 'background-overlay-mode',
-								value: 'uniform',
-								valueType: 'select',
-								options: ['uniform', 'fade-up', 'fade-down', 'fade-center', 'fade-four-sides']
-							},
-							{
-								id: 'background-overlay-fade-softness',
-								value: 1,
-								valueType: 'number'
-							}
-						]
-					}
-				]
-			})
-			.mockResolvedValueOnce({
-				json: async () => [
-					{
-						id: 'general',
-						styles: [
-							{ id: 'riwayah', value: 'Hafs', valueType: 'select' },
-							{
-								id: 'mushaf-style',
-								value: 'Uthmani',
-								valueType: 'select',
-								options: ['Uthmani', 'Indopak', 'Tajweed', 'Minimal Quran']
-							}
-						]
-					},
-					{
-						id: 'text',
-						ui: { panel: { id: 'text', icon: 'text', label: 'text', order: 1, categoryOrder: 1 } },
-						styles: [
-							{ id: 'font-size', value: 90, valueType: 'number' },
-							{ id: 'text-color', value: '#ffffff', valueType: 'color' }
-						]
-					}
-				]
-			})
-			.mockResolvedValueOnce({ json: async () => [] });
-		vi.stubGlobal('fetch', fetchMock);
-
 		await legacy.ensureStylesSchemaUpToDate();
 
 		expect(legacy.getStylesOfTarget('arabic').findStyle('font-size')?.value).toBe(77);
@@ -253,7 +204,13 @@ describe('style architecture modules', () => {
 		expect(legacy.getStylesOfTarget('arabic').findStyle('mushaf-style')?.value).toBe('Soosi');
 		expect(legacy.getStylesOfTarget('global').findStyle('background-overlay-mode')).toMatchObject({
 			value: 'fade-up',
-			options: ['uniform', 'fade-up', 'fade-down', 'fade-center', 'fade-four-sides']
+			options: expect.arrayContaining([
+				'uniform',
+				'fade-up',
+				'fade-down',
+				'fade-center',
+				'fade-four-sides'
+			])
 		});
 		expect(
 			legacy.getStylesOfTarget('global').findStyle('background-overlay-fade-softness')?.value
@@ -262,7 +219,7 @@ describe('style architecture modules', () => {
 		expect(
 			legacy.getStylesOfTarget('arabic').categories.find((category) => category.id === 'text')?.ui
 				?.panel.id
-		).toBe('text');
+		).toBe('essentials');
 		expect(JSON.stringify(legacy)).not.toContain('"ui"');
 	});
 

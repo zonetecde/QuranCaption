@@ -1,3 +1,6 @@
+import type { CategoryDefinition } from '$lib/classes/styles/definitions/types';
+import subtitles from '$lib/classes/styles/definitions/styles';
+import globalStyles from '$lib/classes/styles/definitions/globalStyles';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'svelte/compiler';
@@ -184,14 +187,10 @@ export function translationPaths(file: string, source: string): Set<string> {
 
 /**
  * Derive group labels only from UI groups, not panel IDs or descriptions.
- * @param {string} source Style metadata.
  * @returns {string[]} Full translation paths.
  */
-export function styleGroupKeys(source: string): string[] {
-	const categories = JSON.parse(source.replace(/^\uFEFF/, '')) as {
-		ui?: { groups?: { id: string }[] };
-	}[];
-	if (!Array.isArray(categories)) return [];
+export function styleGroupKeys(): string[] {
+	const categories: CategoryDefinition[] = [...globalStyles, ...subtitles];
 	return categories.flatMap((category) =>
 		(category.ui?.groups ?? []).map(
 			({ id }) => 'style.group' + id.charAt(0).toUpperCase() + id.slice(1)
@@ -209,22 +208,21 @@ export function reportUsage(keys: string[]): void {
 		literals = new Set<string>(),
 		styles = new Set<string>(),
 		indirect = new Set<string>();
-	for (const root of ['src', 'static/styles', 'src-tauri/src']) {
+	for (const key of styleGroupKeys()) paths.add(key);
+	for (const root of ['src', 'src-tauri/src']) {
 		for (const file of readdirSync(root, { recursive: true, encoding: 'utf8' })) {
 			const path = join(root, file).replaceAll('\\', '/');
 			if (!/\.(svelte|ts|js|rs|json)$/.test(path) || /\/i18n\/(?:[^/]+\/|i18n-)/.test(path))
 				continue;
 			const source = readFileSync(path, 'utf8');
-			if (root === 'static/styles') {
-				for (const key of styleGroupKeys(source)) paths.add(key);
-			}
+
 			for (const [, name] of source.matchAll(
 				/\b(?:copy|labels|messages|translations|[A-Za-z]+Copy)\.(\w+)\s*\(/g
 			))
 				indirect.add(name);
 			for (const [, value] of source.matchAll(/['"]([\w.-]+)['"]/g)) {
 				literals.add(value);
-				if (root === 'static/styles') {
+				if (path.includes('/classes/styles/definitions/') || path.endsWith('/textProperties.ts')) {
 					styles.add(value);
 				}
 			}

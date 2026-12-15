@@ -96,7 +96,8 @@ impl PaintRow<'_, '_> {
             0.
         };
         let width = self.layout.width.max(2. * (pad + border));
-        let h = if s.on("css-auto-background") {
+        let h = if s.on("css-auto-background") || s.get("fit-text-to-box").as_bool() == Some(false)
+        {
             self.layout.height
         } else {
             s.num("max-height", 0.)
@@ -510,22 +511,19 @@ impl Cache {
                     }
                     Err(e) => return Err(e),
                 };
-                let a = s.num("rotation", 0.).to_radians();
+                let angle = s.num("rotation", 0.).to_radians();
                 let k = s.num("scale", 100.) / 100.;
+                let (a, b) = (angle.cos() * k, angle.sin() * k);
+                // Le pivot du cadre reste fixe après rotation et mise à l'échelle.
+                let x = layout.width * (s.num("anchor-x", 50.) / 100. - 0.5);
+                let y = layout.height * (s.num("anchor-y", 50.) / 100. - 0.5);
                 let transform = [
-                    c.size[0] * 0.5 + s.num("horizontal-position", 0.),
-                    c.size[1] * 0.5 + s.num("vertical-position", 0.),
-                    a.cos() * k,
-                    a.sin() * k,
+                    c.size[0] * 0.5 + s.num("horizontal-position", 0.) + (1. - a) * x + b * y,
+                    c.size[1] * 0.5 + s.num("vertical-position", 0.) + (1. - a) * y - b * x,
+                    a,
+                    b,
                 ];
-                let opacity = s.num("opacity", 1.)
-                    * s.num("show-subtitles", 1.)
-                    * fade(
-                        &s.r.ranges,
-                        t,
-                        fade_ms,
-                        s.r.subtitle || s.r.id == "verse-number",
-                    );
+                let opacity = s.num("opacity", 1.) * s.num("show-subtitles", 1.);
                 items.push(PaintRow {
                     s,
                     layout,
@@ -668,11 +666,18 @@ impl Cache {
                     let item = iter.next().unwrap();
                     let start = out.len();
                     item.draw(&mut out);
+                    // Le style d'un mot peut remplacer son opacité, mais pas le fondu du calque.
+                    let opacity = s.text_fade();
+                    if opacity < 1. {
+                        for quad in &mut out[start..] {
+                            quad[3][3] *= opacity;
+                        }
+                    }
                     if let Some(frame) = geometry.as_deref_mut() {
                         frame.text(
                             &s.r.id,
                             item.transform,
-                            [item.layout.width, item.layout.height],
+                            [item.layout.width, item.layout.height, item.layout.size],
                             item.collision_y,
                             &out[start..],
                             &out[item.background_range.clone()],

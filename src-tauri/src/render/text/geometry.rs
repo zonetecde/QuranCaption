@@ -21,6 +21,8 @@ struct Layer {
     ink: [f32; 4],
     background: Option<[f32; 4]>,
     collision_y: f32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    fitted_font_size: Option<f32>,
     opacity: f32,
 }
 
@@ -93,6 +95,7 @@ impl FrameGeometry {
         ink: Color,
         background: Option<Color>,
         collision_y: f32,
+        fitted_font_size: Option<f32>,
         opacity: f32,
     ) {
         if opacity <= 0.
@@ -108,6 +111,7 @@ impl FrameGeometry {
             ink,
             background,
             collision_y,
+            fitted_font_size,
             opacity: opacity.min(1.),
         });
     }
@@ -116,7 +120,7 @@ impl FrameGeometry {
     pub(super) fn image(&mut self, id: &str, quad: &Instance, [u, v, du, dv]: Color) {
         let [x, y, w, h] = quad[0];
         let ink = [x + w * u, y + h * v, w * du, h * dv];
-        self.push(id, quad[2], quad[0], ink, None, 0., quad[3][3]);
+        self.push(id, quad[2], quad[0], ink, None, 0., None, quad[3][3]);
     }
 
     /// Les fonds permanents ont leur propre fondu et sont peints avant tous les textes.
@@ -124,7 +128,7 @@ impl FrameGeometry {
         &mut self,
         id: &str,
         transform: Color,
-        [width, height]: Point,
+        [width, height, size]: [f32; 3],
         collision_y: f32,
         foreground: &[Instance],
         backgrounds: &[Instance],
@@ -133,7 +137,16 @@ impl FrameGeometry {
         let ink = bounds(foreground, &mut opacity).unwrap_or_default();
         let background = bounds(backgrounds, &mut opacity);
         let frame = [-width * 0.5, -height * 0.5, width, height];
-        self.push(id, transform, frame, ink, background, collision_y, opacity);
+        self.push(
+            id,
+            transform,
+            frame,
+            ink,
+            background,
+            collision_y,
+            Some(size),
+            opacity,
+        );
     }
 }
 
@@ -168,10 +181,24 @@ mod tests {
         ];
         let background = [rect([-80., -30., 160., 60.], 0.5)];
         let transform = [304., 640., 0., 1.5];
-        frame.text("arabic", transform, [130., 40.], 15., &ink, &background);
-        frame.text("translation", transform, [100., 50.], 0., &[], &background);
-        frame.text("hidden", transform, [100., 50.], 0., &ink[1..2], &[]);
-        frame.text("zero-scale", [0.; 4], [130., 40.], 0., &ink, &[]);
+        frame.text(
+            "arabic",
+            transform,
+            [130., 40., 24.],
+            15.,
+            &ink,
+            &background,
+        );
+        frame.text(
+            "translation",
+            transform,
+            [100., 50., 30.],
+            0.,
+            &[],
+            &background,
+        );
+        frame.text("hidden", transform, [100., 50., 30.], 0., &ink[1..2], &[]);
+        frame.text("zero-scale", [0.; 4], [130., 40., 24.], 0., &ink, &[]);
         assert_eq!(frame.layers.len(), 2);
         let first = &frame.layers[0];
         assert_eq!(first.frame, [-65., -20., 130., 40.]);
@@ -179,6 +206,7 @@ mod tests {
         assert_eq!(first.ink, [-2., 4., 15., 16.]);
         assert_eq!(first.background, Some(background[0][0]));
         assert_eq!(first.opacity, 0.7);
+        assert_eq!(serde_json::to_value(first).unwrap()["fittedFontSize"], 24.);
         assert_eq!(serde_json::to_value(first).unwrap()["collisionY"], 15.);
         assert_eq!(frame.layers[1].ink, [0.; 4]);
         assert_eq!(frame.layers[1].opacity, 0.5);
@@ -221,7 +249,7 @@ mod tests {
                     frame.text(
                         id,
                         [960., 540. + i as f32 * 10., 0.8660254, 0.5],
-                        [900., 80.],
+                        [900., 80., 60.],
                         1.5,
                         black_box(&quads),
                         &quads[..1],

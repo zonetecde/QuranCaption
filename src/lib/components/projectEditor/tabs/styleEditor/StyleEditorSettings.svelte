@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isTextProperty } from '$lib/classes/styles/textProperties';
 	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -143,7 +144,7 @@
 		const panels = new Map<string, StylePanel>();
 		for (const category of getCategoriesToDisplay()) {
 			const panelMetadata = category.ui?.panel;
-			if (!panelMetadata) continue;
+			if (!panelMetadata || (!display.compact && category.id === 'positioning')) continue;
 
 			const panel = panels.get(panelMetadata.id) ?? {
 				id: panelMetadata.id,
@@ -330,14 +331,6 @@
 	}
 
 	/**
-	 * Indique si au moins une valeur effective de hauteur maximale est nulle.
-	 * @returns {boolean} `true` lorsque le fond ne peut pas être rendu correctement.
-	 */
-	function isBackgroundMaxHeightMissing(): boolean {
-		return getEffectiveStyleValues('max-height').some((value) => Number(value) === 0);
-	}
-
-	/**
 	 * Vérifie si un style ou sa catégorie correspond à la recherche courante.
 	 * @param {Style} style Style évalué.
 	 * @param {Category} category Catégorie du style.
@@ -396,6 +389,15 @@
 	 * @returns {boolean} `true` si le style ne doit jamais être affiché dans ce contexte.
 	 */
 	function isStyleUnsupported(category: Category, style: Style): boolean {
+		if (style.id === 'fade-duration') return true;
+		if (
+			!display.compact &&
+			(isTextProperty(style.id) ||
+				/^(?:(?:surah-name|reciter-name|verse-number)-(?:horizontal|vertical)-position|(?:reciter|surah)-opacity)$/.test(
+					style.id
+				))
+		)
+			return true;
 		const selection = globalState.getStylesState.currentSelection;
 		const selectedSubtitles = globalState.getStylesState.selectedSubtitles.length > 0;
 		const selectedVideos = globalState.getStylesState.selectedVideos.length > 0;
@@ -609,11 +611,7 @@
 		return styles.filter((style) => {
 			if (style.id === headerStyleId) return false;
 			if (isStyleUnsupported(category, style) || !matchesStyleSearch(style, category)) return false;
-			return (
-				styleSearchQuery() !== '' ||
-				(category.id === 'background' && isBackgroundMaxHeightMissing()) ||
-				!isStyleInactiveByDependency(category, style)
-			);
+			return styleSearchQuery() !== '' || !isStyleInactiveByDependency(category, style);
 		});
 	}
 
@@ -681,9 +679,6 @@
 	function isStyleDisabled(category: Category, style: Style): boolean {
 		return (
 			(style.id === 'font-family' && isMushafFontLocked()) ||
-			(category.id === 'background' &&
-				!['max-height', 'width'].includes(style.id) &&
-				isBackgroundMaxHeightMissing()) ||
 			(category.id === 'word-by-word-highlight' &&
 				['wbw-line-background-position', 'wbw-line-background-height'].includes(style.id) &&
 				isFeatureEnabled('line-background-enable')) ||
@@ -729,9 +724,13 @@
 		if (!categoryId) return;
 		revealSettings?.();
 
-		const panel = stylePanels().find((candidate) => candidate.categoryIds.includes(categoryId));
+		const panel = stylePanels().find((candidate) =>
+			candidate.customContent
+				? categoryId.startsWith('custom:')
+				: candidate.categoryIds.includes(categoryId)
+		);
 		globalState.getStylesState.currentPanel = panel?.id ?? stylePanels()[0]?.id ?? '';
-		if (panel?.categoryNavigation) {
+		if (panel?.categoryNavigation || panel?.customContent) {
 			globalState.getStylesState.activePanelCategoryIds[panel.id] = categoryId;
 		}
 		globalState.getStylesState.searchQuery = '';
@@ -860,8 +859,6 @@
 											target={currentStyleTarget()}
 											searchActive={styleSearchQuery() !== ''}
 											mushafFontLocked={isMushafFontLocked()}
-											backgroundRequiresMaxHeight={category.id === 'background' &&
-												isBackgroundMaxHeightMissing()}
 											wordByWordHint={getWordByWordHintTarget()}
 											{isStyleDisabled}
 											{getStyleUiCopy}

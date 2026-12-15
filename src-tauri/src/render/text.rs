@@ -120,6 +120,7 @@ impl Atlas {
                     "width",
                     "max-line",
                     "max-height",
+                    "fit-text-to-box",
                     "vertical-text-alignment",
                     "horizontal-text-alignment",
                     "outline-enable",
@@ -353,6 +354,33 @@ impl<'a> State<'a> {
     /// Couleur non prémultipliée.
     fn ink(&self, k: &str) -> Color {
         color(self.string(k))
+    }
+    /// Applique les durées du calque aux bornes de la plage fusionnée, indépendamment du WBW.
+    fn text_fade(&self) -> f32 {
+        let subtitle = self.r.subtitle || self.r.id == "verse-number";
+        let durations = ["fade-in", "fade-out"].map(|key| self.num(key, -1.) as f64);
+        if self.r.ranges.is_empty() || durations.iter().all(|d| *d < 0.) {
+            return fade(&self.r.ranges, self.time, self.fade, subtitle);
+        }
+        let fallback = if subtitle { self.fade * 0.5 } else { self.fade };
+        let [enter, exit] = durations.map(|d| if d < 0. { fallback } else { d });
+        self.r
+            .ranges
+            .iter()
+            .map(|&[a, b]| {
+                if self.time < a || self.time > b {
+                    return 0.;
+                }
+                let mut opacity: f32 = 1.;
+                if enter > 0. {
+                    opacity = unit((self.time - a) / enter);
+                }
+                if exit > 0. {
+                    opacity = opacity.min(unit((b - self.time) / exit));
+                }
+                opacity
+            })
+            .fold(0., f32::max)
     }
     /// Renvoie la progression du surlignage du mot dans le temps média.
     fn progress(&self, i: usize) -> f32 {
@@ -785,6 +813,28 @@ mod tests {
         for (t, value) in [(25., 0.5), (100., 1.), (175., 0.5), (225., 0.)] {
             assert_eq!(fade(&ranges[..1], t, 100., true), value);
         }
+    }
+
+    /// Les deux extrémités ont des durées en ms, zéro désactive un seul côté.
+    #[test]
+    fn text_layer_fades() {
+        let mut row: Row = serde_json::from_value(json!({
+            "subtitle": true, "ranges": [[100, 1100]], "times": [[100, 600], [600, 1100]],
+            "styles": {"fade-in": 100, "fade-out": 400}
+        }))
+        .unwrap();
+        for (t, value) in [(50., 0.), (150., 0.5), (600., 1.), (900., 0.5), (1100., 0.)] {
+            assert_eq!(State::new(&row, 0, t, 500.).text_fade(), value);
+        }
+        assert_eq!(State::new(&row, 0, 150., 500.).progress(0), 0.1);
+        row.styles.insert("fade-in".into(), json!(0));
+        row.styles.remove("fade-out");
+        assert_eq!(State::new(&row, 0, 100., 500.).text_fade(), 1.);
+        assert_eq!(State::new(&row, 0, 975., 500.).text_fade(), 0.5);
+        row.subtitle = false;
+        assert_eq!(State::new(&row, 0, 975., 500.).text_fade(), 0.25);
+        row.styles.insert("fade-out".into(), json!(0));
+        assert_eq!(State::new(&row, 0, 1100., 500.).text_fade(), 1.);
     }
 
     /// Une unité traduite peut suivre plusieurs mots et disparaître dans les silences.

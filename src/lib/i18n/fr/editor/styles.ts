@@ -15,8 +15,6 @@ export default {
 		'{count} {{count:clip sélectionné|clips sélectionnés}}. Les styles de superposition et de cadre vidéo s’appliquent uniquement à la sélection.',
 	cannotEditGlobalWithSelection:
 		'Vous ne pouvez pas modifier les styles globaux lorsque des clips de sous-titres sont sélectionnés. Effacez la sélection pour modifier les styles globaux.',
-	backgroundVisibilityHint:
-		'L’arrière-plan est visible uniquement lorsque le style Hauteur max. est défini.',
 	addCustomText: 'Ajouter un texte personnalisé',
 	customText: 'Texte personnalisé',
 	customImage: 'Image personnalisée',

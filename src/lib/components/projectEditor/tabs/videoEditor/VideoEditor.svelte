@@ -5,6 +5,11 @@
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import ClipInspector from './ClipInspector.svelte';
+	import {
+		isSubtitleLayer,
+		textSelection,
+		textStyle
+	} from '$lib/editor/selection/textSelection.svelte';
 	import TransitionLibrary from './TransitionLibrary.svelte';
 	import TransitionInspector from './TransitionInspector.svelte';
 	import {
@@ -33,6 +38,13 @@
 	const split = $derived(Math.min(65, Math.max(30, layout[splitKey] ?? 46)));
 	let mediaOpen = $state(untrack(() => globalState.currentProject?.content.assets.length === 0));
 	const selected = $derived(inspectedMedia());
+	const selectionState = $derived(project && textSelection(project));
+	const textLayer = $derived.by(() => {
+		const layer = selectionState?.layer;
+		if (!layer) return;
+		const custom = layer.startsWith('custom:') && !isSubtitleLayer(project, layer);
+		return textStyle(project, layer, custom ? 'text' : 'horizontal-position') ? layer : undefined;
+	});
 	const selectedTransition = $derived(compact ? undefined : inspectedTransition());
 	let workWidth = $state(0);
 	const narrow = $derived(compact || workWidth < 630);
@@ -172,7 +184,7 @@
 				/>
 				<div class="shrink-0 min-h-0" style:width={inspectorWidth + 'px'}>
 					{#if selectedTransition}<TransitionInspector selected={selectedTransition} />
-					{:else}<ClipInspector {selected} />{/if}
+					{:else}<ClipInspector {selected} {textLayer} />{/if}
 				</div>
 			{:else if !compact}
 				<button
@@ -213,7 +225,7 @@
 				style:--top={compact ? split + '%' : layout.upperSectionHeight + '%'}
 			>
 				{#if selectedTransition}<TransitionInspector selected={selectedTransition} />
-				{:else}<ClipInspector {selected} />{/if}
+				{:else}<ClipInspector {selected} {textLayer} />{/if}
 			</div>
 		{/if}
 	</section>

@@ -761,6 +761,52 @@ fn preview_geometry_matches_export() {
     assert_eq!(frames[2][3]["transform"][5], 460.);
     assert_eq!(frames[3], json!([]));
 
+    // Une transformation autour du coin supérieur gauche conserve la césure et déplace la collision.
+    let mut transformed = input.clone();
+    transformed["rows"][2] = json!({
+        "id":"en","subtitle":true,"ranges":[[0,300]],"background":[],
+        "styles":{"text-color":"#ffffff","width":50,"max-height":50,"font-size":100,
+                  "background-enable":true,"background-color":"#444444","background-opacity":0.2,
+                  "anchor-x":0,"anchor-y":0,"fade-in":20,"fade-out":180},
+        "changes":{"rotation":[0,90,0],"scale":[100,200,100]},
+        "runs":[{"font":"Hafs","text":"الحمد لله الحمد لله"}]
+    });
+    let mut ink = None;
+    for fit in [false, true] {
+        transformed["rows"][2]["styles"]["fit-text-to-box"] = json!(fit);
+        let scene = text::Atlas::default()
+            .prepare(vec![serde_json::from_value(transformed.clone()).unwrap()])
+            .unwrap();
+        for t in [10., 110., 210.] {
+            let visible = preview
+                .frame(&scene, t, 0., Some(&mut geometry), upload())
+                .unwrap();
+            assert_eq!(
+                visible,
+                export.frame(&scene, t, 0., None, upload()).unwrap()
+            );
+            let layer = &serde_json::to_value(&geometry).unwrap()["layers"][2];
+            assert_eq!(layer["frame"], layer["background"]);
+            assert_eq!(layer["opacity"], if t == 110. { 1. } else { 0.5 });
+            if fit {
+                assert_eq!(layer["frame"], json!([-152., -25., 304., 50.]));
+                assert!(layer["fittedFontSize"].as_f64().unwrap() < 50.);
+            } else {
+                assert!(layer["frame"][3].as_f64().unwrap() > 50.);
+                assert_eq!(layer["fittedFontSize"], 100.);
+                assert_eq!(
+                    &layer["ink"],
+                    ink.get_or_insert_with(|| layer["ink"].clone())
+                );
+            }
+            if fit && t == 110. {
+                assert!((layer["transform"][4].as_f64().unwrap() - 102.).abs() < 0.001);
+                assert!((layer["transform"][5].as_f64().unwrap() - 914.).abs() < 0.001);
+                assert!((layer["collisionY"].as_f64().unwrap() - 95.).abs() < 0.001);
+            }
+        }
+    }
+
     // Le centrage de la colonne tient compte des lignes du libellé et de son espacement.
     let names = text::Atlas::default()
         .prepare(vec![serde_json::from_value(json!({

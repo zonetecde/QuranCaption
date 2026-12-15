@@ -15,7 +15,6 @@ export default {
 		'{count:number} media {{count:clip|clips}} selected. Overlay and video frame styles apply only to the selection.',
 	cannotEditGlobalWithSelection:
 		'You cannot edit global styles when subtitle clips are selected. Clear the selection to edit global styles.',
-	backgroundVisibilityHint: 'Background is visible only when Max Height style is set.',
 	addCustomText: 'Add custom text',
 	customText: 'Custom Text',
 	customImage: 'Custom Image',

@@ -16,26 +16,17 @@ import {
 	duplicateTimelineClips
 } from '$lib/editor/timeline/timelineEdits';
 
-type Selection = {
-	project: Project;
-	trackType: TrackType;
-	clipId: number;
-	ids?: number[];
-};
-export const timelineAssetSelection = $state<{ current: Selection | null }>({ current: null });
-export const inspector = $state<{ open?: boolean }>({});
-
-type TransitionSelection = {
-	project: Project;
-	trackId: number;
-	outgoingId: number;
-	incomingId: number;
-};
-let selectedTransition = $state.raw<TransitionSelection>();
+import {
+	textSelection,
+	timelineAssetSelection,
+	transitionSelection,
+	inspector
+} from '$lib/editor/selection/textSelection.svelte';
+export { timelineAssetSelection, inspector };
 
 /** @returns {{track:Track,transition:TrackTransition}|undefined} Transition selected in the visible project. */
 export function inspectedTransition(): { track: Track; transition: TrackTransition } | undefined {
-	const selection = selectedTransition;
+	const selection = transitionSelection.current;
 	const project = globalState.currentProject;
 	if (!selection || selection.project !== project) return;
 	const track = project.content.timeline.tracks.find(({ id }) => id === selection.trackId);
@@ -54,8 +45,9 @@ export function inspectedTransition(): { track: Track; transition: TrackTransiti
 export function selectTimelineTransition(track: Track, transition: TrackTransition): void {
 	const project = globalState.currentProject;
 	if (!project?.content.timeline.tracks.includes(track)) return;
+	textSelection(project).layer = undefined;
 	timelineAssetSelection.current = null;
-	selectedTransition = {
+	transitionSelection.current = {
 		project,
 		trackId: track.id,
 		outgoingId: transition.outgoingId,
@@ -66,7 +58,7 @@ export function selectTimelineTransition(track: Track, transition: TrackTransiti
 
 /** @returns {void} Clears the transition selection. */
 export function clearTransitionSelection(): void {
-	selectedTransition = undefined;
+	transitionSelection.current = undefined;
 }
 
 /** @returns {{track: Track, clip: AssetClip} | undefined} Dernier média pointé, y compris dans une paire liée. */
@@ -89,6 +81,22 @@ export function selectedClipIds(): number[] {
 	const selection = timelineAssetSelection.current;
 	if (!project || !selection || selection.project !== project) return [];
 	return selection.ids ?? [selection.clipId];
+}
+
+/** @param {Project} project Document affiché. @returns {void} Suit le dernier clip explicitement visé. */
+function syncTextLayer(project: Project): void {
+	const selection = timelineAssetSelection.current;
+	const track =
+		selection &&
+		project.content.timeline.tracks.find((track) =>
+			track.clips.some((clip) => clip.id === selection.clipId)
+		);
+	textSelection(project).layer =
+		track?.type === TrackType.Subtitle
+			? 'arabic'
+			: track?.type === TrackType.CustomClip
+				? `custom:${selection!.clipId}`
+				: undefined;
 }
 
 /** @returns {Set<number>} Sélection étendue aux médias liés et aux sous-titres dépendants. */
@@ -117,6 +125,7 @@ export function selectTimelineClip(
 	if (project && !project.content.timeline.tracks.includes(track)) return;
 	clearTransitionSelection();
 	if (!project || clipId === null) {
+		if (project) textSelection(project).layer = undefined;
 		timelineAssetSelection.current = null;
 		return;
 	}
@@ -142,6 +151,7 @@ export function selectTimelineClip(
 				ids: next
 			}
 		: null;
+	syncTextLayer(project);
 }
 
 /** @param {Track} track Piste du clip. @param {number|null} clipId Identifiant. @returns {boolean} Surbrillance du groupe. */
@@ -179,6 +189,7 @@ export function editTimelineAsset(
 	if (action !== 'copy') {
 		if (!deleteTimelineClips(project, ids)) return false;
 		timelineAssetSelection.current = null;
+		syncTextLayer(project);
 		globalState.updateVideoPreviewUI();
 	}
 	if (data) clipboard = { type: owner.type, data };
@@ -207,6 +218,7 @@ export function pasteTimelineAsset(
 		clipId: ids[0],
 		ids
 	};
+	syncTextLayer(project);
 	globalState.updateVideoPreviewUI();
 	return true;
 }

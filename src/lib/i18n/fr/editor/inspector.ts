@@ -2,7 +2,14 @@ export default {
 	touchTimeline: {
 		inspector: 'Inspecteur',
 		composition: 'Composition',
-		inspectHint: 'Sélectionnez une vidéo, une image ou un clip audio dans la timeline.',
+		inspectHint:
+			'Sélectionnez un texte, une vidéo, une image ou un son dans la timeline ou l’aperçu.',
+		global: 'Global',
+		selectedClips: 'Clips sélectionnés ({count})',
+		editTextStyle: 'Modifier le style du texte',
+		center: 'Centre',
+		justify: 'Justifier',
+		unlimited: 'Illimité',
 		transform: 'Transformation',
 		position: 'Position',
 		anchor: 'Ancrage',

@@ -2,6 +2,13 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { tick } from 'svelte';
 import type { StyleName } from '$lib/classes/styles';
+import { ProjectEditorTabs } from '$lib/classes/enums';
+import Settings from '$lib/classes/settings/Settings.svelte';
+import {
+	textSelection,
+	textStyle,
+	timelineAssetSelection
+} from '$lib/editor/selection/textSelection.svelte';
 import { Project } from '$lib/classes/project/Project';
 import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
@@ -16,7 +23,10 @@ import {
 	previewGeometryKey
 } from '$lib/components/projectEditor/videoPreview/helpers/previewGeometry';
 
+const settings = globalState.settings;
 afterEach(() => {
+	globalState.settings = settings;
+	timelineAssetSelection.current = null;
 	vi.useRealTimers();
 	cleanup();
 	globalState.currentProject = null;
@@ -25,9 +35,11 @@ afterEach(() => {
 
 /** Monte les interactions sans aucun support HTML de texte.
  * @param {string} [id] Calque de la trame.
+ * @param {boolean} [fit] Activer les poignées de hauteur.
  * @returns {Promise<object>} Éditeur, commandes et pointeur.
  */
-async function setup(id = 'arabic') {
+async function setup(id = 'arabic', fit = true) {
+	globalState.settings = new Settings();
 	const content = await ProjectContent.getDefaultProjectContent('recitation');
 	const clips = [0, 1, 2].map(
 		(i) => new PredefinedSubtitleClip(i * 1000, (i + 1) * 1000, 'Other', 'سلام')
@@ -38,6 +50,19 @@ async function setup(id = 'arabic') {
 			new Edition(id, id, '', 'fr', 'ltr', '', '', '', '')
 		);
 		content.videoStyle.styles.push(await VideoStyleFactory.createTranslationStyles(id));
+	}
+	if (id === 'custom') {
+		const category = await VideoStyleFactory.createCustomCategory('text');
+		category.getStyle('max-height')!.value = 100;
+		category.getStyle('fit-text-to-box')!.value = fit;
+		const track = content.timeline.getCustomClipTrack()!;
+		track.addCustomClip(category, 'text');
+		id = 'custom:' + track.clips[0].id;
+	}
+	const styles = content.videoStyle.getStylesOfTarget(id);
+	if (fit) {
+		styles.setStyle('max-height', 100);
+		styles.setStyle('fit-text-to-box', true);
 	}
 	const project = new Project(new ProjectDetail('Gesture', ''), content);
 	globalState.currentProject = project;
@@ -99,7 +124,6 @@ async function setup(id = 'arabic') {
 	pointer('pointermove');
 	await tick();
 	const handle = root.querySelector<HTMLElement>('.subtitle-resize-bottom-right')!;
-	const styles = project.content.videoStyle.getStylesOfTarget(id);
 	return {
 		root,
 		project,
@@ -125,7 +149,7 @@ test('resizes a rotated SRT frame at the presented keyframe for only the initial
 	expect(handle.style.cursor).toBe('nesw-resize');
 	const ids = clips.slice(0, 2).map((c) => c.id);
 	styles.setKeyframe('width', 0, 80, ids);
-	styles.setStyle('max-height', 0);
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
 	project.projectEditorState.stylesEditor.selectedSubtitles = clips.slice(0, 2);
 	pointer('pointerdown', 0, 0, handle);
 	project.projectEditorState.stylesEditor.selectedSubtitles = [clips[2]];
@@ -138,11 +162,11 @@ test('resizes a rotated SRT frame at the presented keyframe for only the initial
 		expect(styles.getKeyframeTimes('width', [id])).toEqual([0, 525.125]);
 		expect(styles.getEffectiveValue('max-height', id)).toBe(140);
 	}
-	expect(styles.getEffectiveValue('max-height', clips[2].id)).toBe(0);
+	expect(styles.getEffectiveValue('max-height', clips[2].id)).toBe(100);
 	expect(styles.getEffectiveValue('width', clips[2].id)).toBe(80);
 	expect(history.undo()).toBe(true);
 	expect(styles.getKeyframeTimes('width', ids)).toEqual([0]);
-	expect(styles.getEffectiveValue('max-height', ids[0])).toBe(0);
+	expect(styles.getEffectiveValue('max-height', ids[0])).toBe(100);
 	expect(history.redo()).toBe(true);
 	expect(styles.getEffectiveValue('max-height', ids[1])).toBe(140);
 });
@@ -258,3 +282,130 @@ test.each(['surah-name', 'reciter-name', 'verse-number', 'ayah'])(
 		expect(y.keyframes).toHaveLength(1);
 	}
 );
+
+test('preserves selection through hover and only nudges with preview focus', async () => {
+	const { project, styles, root, pointer, history } = await setup('arabic', false);
+	expect(root.querySelectorAll('.subtitle-resize-handle')).toHaveLength(2);
+	expect(root.querySelector('.subtitle-resize-bottom')).toBeNull();
+	const selected = textSelection(project);
+	pointer('pointerdown');
+	pointer('pointerup');
+	pointer('pointermove', 200, 200);
+	pointer('pointerleave');
+	await tick();
+	expect(selected.layer).toBe('arabic');
+	expect(root.querySelector('.subtitle-resize-frame')).toBeTruthy();
+	const x = Number(styles.getEffectiveValue('horizontal-position'));
+	const y = Number(styles.getEffectiveValue('vertical-position'));
+	root.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight' }));
+	root.dispatchEvent(
+		new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowUp', shiftKey: true })
+	);
+	expect(styles.getEffectiveValue('horizontal-position')).toBe(x + 1);
+	expect(styles.getEffectiveValue('vertical-position')).toBe(y - 10);
+	expect(history.undo()).toBe(true);
+	expect(styles.getEffectiveValue('vertical-position')).toBe(y);
+	const input = root.parentElement!.appendChild(document.createElement('input'));
+	input.focus();
+	input.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'ArrowRight' }));
+	expect(styles.getEffectiveValue('horizontal-position')).toBe(x + 1);
+	root.focus();
+	globalState.settings!.shortcuts.VIDEO_PREVIEW.NUDGE_LEFT.keys = ['h'];
+	root.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'h' }));
+	expect(styles.getEffectiveValue('horizontal-position')).toBe(x);
+	root.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }));
+	expect(selected.layer).toBeUndefined();
+	pointer('pointerdown');
+	pointer('pointerup');
+	pointer('pointerdown', 200, 200);
+	expect(selected.layer).toBeUndefined();
+});
+
+test('applies one delta to distinct local positions and preserves per-clip keyframes', async () => {
+	const { project, clips, styles, pointer, history } = await setup();
+	const [first, second, third] = clips.map((c) => c.id);
+	styles.setKeyframe('vertical-position', 0, 10, [first]);
+	styles.setStyleForClips([second], 'vertical-position', 20);
+	textSelection(project).local = true;
+	pointer('pointerdown');
+	pointer('pointerup');
+	timelineAssetSelection.current!.ids = [first, second];
+	pointer('pointerdown');
+	pointer('pointermove', 0, 10);
+	pointer('pointerup');
+	expect(styles.getEffectiveValue('vertical-position', first, 525.125)).toBe(30);
+	expect(styles.getEffectiveValue('vertical-position', second, 525.125)).toBe(40);
+	expect(styles.getKeyframeTimes('vertical-position', [second])).toEqual([]);
+	expect(styles.getKeyframeTimes('vertical-position', [first])).toEqual([0, 525.125]);
+	expect(styles.getEffectiveValue('vertical-position', third)).toBe(
+		styles.getEffectiveValue('vertical-position')
+	);
+	expect(history.undo()).toBe(true);
+	expect(styles.getEffectiveValue('vertical-position', second)).toBe(20);
+	expect(styles.getKeyframeTimes('vertical-position', [first])).toEqual([0]);
+	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+	expect(styles.getEffectiveValue('vertical-position', first, 525.125)).toBe(11);
+	expect(styles.getEffectiveValue('vertical-position', second, 525.125)).toBe(21);
+	expect(history.undo()).toBe(true);
+	textSelection(project).local = false;
+	const base = Number(styles.getEffectiveValue('vertical-position'));
+	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+	expect(styles.getEffectiveValue('vertical-position')).toBe(base + 1);
+	expect(styles.getEffectiveValue('vertical-position', second)).toBe(20);
+});
+
+test('resizes custom text and reports its fitted size only while selected', async () => {
+	const { project, pointer, frame, handle, history, root } = await setup('custom');
+	const layer = frame.layers[0];
+	layer.native.fittedFontSize = 34.5;
+	const height = textStyle(project, layer.id, 'max-height')!;
+	pointer('pointerdown', 0, 0, handle);
+	pointer('pointermove', -5, 0);
+	pointer('pointerup');
+	await tick();
+	expect(textSelection(project).fittedFontSize).toBe(34.5);
+	expect(height.value).toBe(140);
+	expect(history.undo()).toBe(true);
+	expect(height.value).toBe(100);
+	textStyle(project, layer.id, 'fit-text-to-box')!.value = false;
+	await tick();
+	expect(root.querySelector('.subtitle-resize-bottom')).toBeNull();
+	pointer('pointerdown', 200, 200);
+	await tick();
+	expect(textSelection(project).fittedFontSize).toBeUndefined();
+});
+
+test.each([true, false])(
+	'uses projected composition edges with snapping set to %s',
+	async (enabled) => {
+		const { styles, pointer } = await setup();
+		styles.setStyle('vertical-position', 0);
+		globalState.settings!.persistentUiState.previewSnapping = enabled;
+		pointer('pointerdown');
+		pointer('pointermove', 242, -217);
+		pointer('pointerup');
+		expect(styles.getEffectiveValue('horizontal-position')).toBe(enabled ? 490 : 484);
+		expect(styles.getEffectiveValue('vertical-position')).toBe(enabled ? -440 : -434);
+	}
+);
+
+test('locks the dominant drag axis and bypasses center snapping temporarily with Alt', async () => {
+	const { styles, pointer, root } = await setup();
+	const x = Number(styles.getEffectiveValue('horizontal-position'));
+	const y = Number(styles.getEffectiveValue('vertical-position'));
+	pointer('pointerdown');
+	root.dispatchEvent(
+		new PointerEvent('pointermove', {
+			bubbles: true,
+			pointerId: 1,
+			clientX: 254,
+			clientY: 253,
+			shiftKey: true,
+			altKey: true
+		})
+	);
+	pointer('pointerup');
+	expect(styles.getEffectiveValue('horizontal-position')).toBe(x + 8);
+	expect(styles.getEffectiveValue('vertical-position')).toBe(y);
+	expect(globalState.settings!.persistentUiState.previewSnapping).toBe(true);
+});

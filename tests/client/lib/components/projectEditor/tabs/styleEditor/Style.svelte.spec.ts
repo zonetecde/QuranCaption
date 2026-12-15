@@ -28,7 +28,9 @@ describe('direct style controls', () => {
 	});
 
 	test('renders the shared rotation slider and records its changes in history', async () => {
-		const compositeDefinitions = await (await fetch('/styles/compositeStyles.json')).json();
+		const { default: compositeDefinitions } = await import(
+			'$lib/classes/styles/definitions/compositeStyles'
+		);
 		globalState.currentProject = {
 			projectEditorState: new ProjectEditorState(),
 			content: new ProjectContent()

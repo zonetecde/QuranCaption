@@ -7,6 +7,7 @@ export type Layer = {
 	ink: Box;
 	background: Box | null;
 	collisionY: number;
+	fittedFontSize?: number;
 	opacity: number;
 };
 
@@ -144,6 +145,7 @@ export function projectGeometry(geometry: FrameGeometry, view: PreviewView, dpr:
 		left: rect[0],
 		top: rect[1],
 		width: geometry.width,
+		height: geometry.height,
 		collisions: geometry.collisions ?? []
 	};
 }

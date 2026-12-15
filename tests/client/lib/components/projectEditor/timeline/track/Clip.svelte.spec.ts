@@ -1,3 +1,6 @@
+import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
+import StyleEditorSettings from '$lib/components/projectEditor/tabs/styleEditor/StyleEditorSettings.svelte';
+import { textSelection } from '$lib/editor/selection/textSelection.svelte';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
@@ -885,6 +888,10 @@ it('targets one edition of the same language from the source formula in portrait
 		expect(button.textContent).toBe('english-two translation');
 		button.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
 		button.click();
+		expect(textSelection(project).layer).toBe('english-two');
+		expect(timelineAssetSelection.current?.clipId).toBe(source.id);
+		expect(input).not.toHaveBeenCalled();
+		button.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 		expect(input).toHaveBeenCalledTimes(1);
 		await vi.waitFor(() => expect(source.translations['english-two'].text).toBe('Revised'));
 		expect(source.translations['english-one'].text).toBe('english-one translation');
@@ -894,7 +901,7 @@ it('targets one edition of the same language from the source formula in portrait
 		await vi.waitFor(() =>
 			expect(rows[0].querySelector('button[title="Unlock track"]')).toBeTruthy()
 		);
-		button.click();
+		button.dispatchEvent(new PointerEvent('click', { bubbles: true, pointerType: 'touch' }));
 		expect(input).toHaveBeenCalledTimes(1);
 	} finally {
 		input.mockRestore();
@@ -994,4 +1001,108 @@ it('keeps a provisional video track stable, cancels cleanly and snaps on release
 	expect(
 		timeline.tracks.find((track) => track.id === Number(provisional))?.clips[0]?.startTime
 	).toBe(1300);
+});
+
+it('edits global text layout and local mixed keyframes without changing other clips', async () => {
+	const project = globalState.currentProject!;
+	project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+	const first = new PredefinedSubtitleClip(0, 1000, 'Sadaqa', '', false, null, null);
+	const second = new PredefinedSubtitleClip(1000, 2000, 'Amin', '', false, null, null);
+	globalState.getSubtitleTrack.clips = [first, second];
+	project.content.videoStyle.styles = await VideoStyleFactory.createDefaultCollections();
+	const styles = project.content.videoStyle.getStylesOfTarget('arabic');
+	styles.setStyleForClips([first.id], 'rotation', 17);
+	textSelection(project).layer = 'arabic';
+	timelineAssetSelection.current = {
+		project,
+		trackType: TrackType.Subtitle,
+		clipId: first.id,
+		ids: [first.id, second.id]
+	};
+	ProjectHistoryManager.resetForCurrentProject();
+	const { container } = render(ClipInspector, { textLayer: 'arabic' });
+	await tick();
+	const scope = container.querySelectorAll<HTMLButtonElement>('.scope button');
+	expect(scope[0].getAttribute('aria-pressed')).toBe('true');
+	expect(scope[1].textContent).toContain('(2)');
+	const anchors = container.querySelectorAll<HTMLButtonElement>('.anchor-grid button');
+	expect(anchors).toHaveLength(9);
+	anchors[2].click();
+	await tick();
+	expect(styles.findStyle('anchor-x')!.value).toBe(100);
+	expect(styles.findStyle('anchor-y')!.value).toBe(0);
+	expect(ProjectHistoryManager.undo()).toBe(true);
+	expect(styles.findStyle('anchor-x')!.value).toBe(50);
+	expect(styles.findStyle('anchor-y')!.value).toBe(50);
+	expect(container.querySelector('[data-property=max-height]')).toBeNull();
+	container.querySelector<HTMLInputElement>('[data-property=fit-text-to-box] input')!.click();
+	await tick();
+	expect(styles.findStyle('max-height')!.value).toBeGreaterThan(0);
+	expect(container.querySelector('[data-property=vertical-text-alignment]')).toBeTruthy();
+	expect(ProjectHistoryManager.undo()).toBe(true);
+	const row = container.querySelector('[data-property=rotation]')!;
+	row.querySelector<HTMLButtonElement>('button.local')!.click();
+	await tick();
+	expect(scope[1].getAttribute('aria-pressed')).toBe('true');
+	expect(row.querySelector('.mixed')).toBeTruthy();
+	expect(row.querySelector('.local')).toBeTruthy();
+	row.querySelector<HTMLButtonElement>('.keyframe-toggle')!.click();
+	await tick();
+	expect(styles.overrideKeyframes[first.id].rotation?.[0].value).toBe(17);
+	expect(styles.overrideKeyframes[second.id].rotation?.[0].value).toBe(0);
+	const input = row.querySelector<HTMLInputElement>('input[type=number]')!;
+	input.value = '40';
+	input.dispatchEvent(new Event('input', { bubbles: true }));
+	input.dispatchEvent(new Event('change', { bubbles: true }));
+	await tick();
+	expect(row.querySelector('.mixed')).toBeNull();
+	expect(styles.overrideKeyframes[first.id].rotation?.[0].value).toBe(40);
+	expect(styles.overrideKeyframes[second.id].rotation?.[0].value).toBe(40);
+	expect(styles.findStyle('rotation')!.value).toBe(0);
+	row.querySelector<HTMLButtonElement>('.reset')!.click();
+	await tick();
+	expect(row.querySelector('.local')).toBeNull();
+	expect(styles.getKeyframeTimes('rotation', [first.id, second.id])).toEqual([]);
+	expect(ProjectHistoryManager.undo()).toBe(true);
+	expect(styles.overrideKeyframes[first.id].rotation?.[0].value).toBe(40);
+	expect(styles.overrides[first.id].rotation).toBe(17);
+	container.querySelector<HTMLButtonElement>('.edit-style')!.click();
+	expect(project.projectEditorState.currentTab).toBe(ProjectEditorTabs.Style);
+	expect(project.projectEditorState.stylesEditor.selectedSubtitles).toEqual([first, second]);
+	expect(project.projectEditorState.stylesEditor.scrollAndHighlight).toBe('text');
+});
+
+it('keeps independent fades on custom text and opens the correct item in Styles', async () => {
+	globalState.settings = new Settings();
+	const project = globalState.currentProject!;
+	project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
+	project.content.videoStyle.styles = await VideoStyleFactory.createDefaultCollections();
+	const first = new CustomTextClip(await VideoStyleFactory.createCustomCategory('text'));
+	const second = new CustomTextClip(await VideoStyleFactory.createCustomCategory('text'));
+	globalState.getCustomClipTrack.clips = [first, second];
+	ProjectHistoryManager.resetForCurrentProject();
+	const { container, unmount } = render(ClipInspector, { textLayer: 'custom:' + second.id });
+	await tick();
+	expect(container.querySelector('.scope')).toBeNull();
+	const fade = container.querySelector<HTMLInputElement>(
+		'[data-property=fade-out] input[type=number]'
+	)!;
+	fade.value = '810';
+	fade.dispatchEvent(new Event('input', { bubbles: true }));
+	fade.dispatchEvent(new Event('change', { bubbles: true }));
+	await tick();
+	expect(second.category?.getStyle('fade-out')?.value).toBe(810);
+	expect(second.category?.getStyle('fade-in')?.value).toBe(500);
+	expect(first.category?.getStyle('fade-out')?.value).toBe(500);
+	container.querySelector<HTMLButtonElement>('[data-property=fade-out] .reset')!.click();
+	await tick();
+	expect(second.category?.getStyle('fade-out')?.value).toBe(500);
+	container.querySelector<HTMLButtonElement>('.edit-style')!.click();
+	await unmount();
+	const settings = render(StyleEditorSettings).container;
+	await tick();
+	expect(project.projectEditorState.stylesEditor.currentPanel).toBe('custom-content');
+	expect(settings.querySelector('.style-custom-card')?.getAttribute('data-category')).toBe(
+		second.category?.id
+	);
 });

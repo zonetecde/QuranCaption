@@ -6,7 +6,6 @@ import {
 } from '$lib/services/styles/StyleDefinitionCatalog.js';
 import { Category } from './Category.svelte.js';
 import { StylesData } from './StylesData.svelte.js';
-import { getNonArabicSubtitleCategories } from './styleRuntime.js';
 
 /**
  * Applique le preset de mise en page initial d'un sous-titre selon l'orientation vidéo.
@@ -22,6 +21,7 @@ export function applySubtitleCreationLayout(
 	portrait: boolean,
 	kind: ProjectKind = 'recitation'
 ): void {
+	styles.setStyle('fit-text-to-box', kind === 'speech' || target === 'translation' || portrait);
 	styles.setStyle('font-size', target === 'arabic' ? (portrait ? 60 : 90) : portrait ? 40 : 60);
 	if (kind === 'speech') {
 		const original = target === 'arabic';
@@ -101,9 +101,7 @@ export class VideoStyleFactory {
 	 * @returns {Promise<StylesData>} Collection prête à être ajoutée.
 	 */
 	static async createTranslationStyles(edition: string, portrait = false): Promise<StylesData> {
-		const definitions = getNonArabicSubtitleCategories(
-			await loadStyleCategoryDefinitions('subtitle')
-		);
+		const definitions = await loadStyleCategoryDefinitions('subtitle');
 		const styles = new StylesData(
 			edition,
 			definitions.map((category) => new Category(category))

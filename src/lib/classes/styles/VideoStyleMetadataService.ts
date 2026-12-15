@@ -4,7 +4,7 @@ import type { StylesData } from './StylesData.svelte.js';
 /** Hydrate les métadonnées UI non persistées des styles. */
 export class VideoStyleMetadataService {
 	/**
-	 * Recharge les métadonnées depuis les catalogues JSON.
+	 * Recharge les métadonnées depuis les définitions TypeScript.
 	 * @param {StylesData[]} styles Collections à hydrater.
 	 * @returns {Promise<void>} Promesse résolue après l'hydratation.
 	 */

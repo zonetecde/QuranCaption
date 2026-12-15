@@ -24,7 +24,17 @@ const catalog = {
 		GO_TO_START: ['preview', 'i'],
 		SKIP_BACK: ['preview'],
 		SKIP_FORWARD: ['preview'],
-		TOGGLE_GRID: ['style']
+		TOGGLE_GRID: ['style'],
+		TOGGLE_PREVIEW_SNAP: ['preview', 'shift+s'],
+		CLEAR_PREVIEW_SELECTION: ['previewSelection', 'escape'],
+		NUDGE_LEFT: ['previewSelection', 'arrowleft'],
+		NUDGE_RIGHT: ['previewSelection', 'arrowright'],
+		NUDGE_UP: ['previewSelection', 'arrowup'],
+		NUDGE_DOWN: ['previewSelection', 'arrowdown'],
+		NUDGE_LEFT_10: ['previewSelection', 'shift+arrowleft'],
+		NUDGE_RIGHT_10: ['previewSelection', 'shift+arrowright'],
+		NUDGE_UP_10: ['previewSelection', 'shift+arrowup'],
+		NUDGE_DOWN_10: ['previewSelection', 'shift+arrowdown']
 	},
 	MONTAGE: {
 		COPY: ['selection', 'ctrl+c'],
@@ -162,6 +172,7 @@ const modes: Record<Context, string[]> = {
 	project: timelineModes,
 	searchPanel: [...timelineModes, 'transcriptInput'],
 	preview: timelineModes,
+	previewSelection: ['previewSelection'],
 	fullscreen: timelineModes,
 	batch: timelineModes,
 	navigation: ['video', 'style', 'export'],

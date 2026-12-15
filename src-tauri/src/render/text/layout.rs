@@ -251,13 +251,15 @@ impl Cache {
         };
         let max_width = (w - 2. * pad - bar).max(1.);
         let height = s.num("max-height", 0.);
+        let auto_fit = s.get("fit-text-to-box").as_bool();
+        let fit = auto_fit.unwrap_or(height > 0.);
         let max_lines = if has_break {
             0
         } else {
             s.num("max-line", 0.) as usize
         };
-        // Hors limite de lignes, on masque le fond de ligne pendant la mesure.
-        let measure_width = if max_lines == 0 && height > 0. {
+        // Les anciens projets ignorent le fond de ligne pendant la mesure sans limite de lignes.
+        let measure_width = if max_lines == 0 && height > 0. && auto_fit.is_none() {
             (w - 2. * pad).max(1.)
         } else {
             max_width
@@ -330,7 +332,10 @@ impl Cache {
             if max_lines > 0 && count > max_lines {
                 return false;
             }
-            if height <= 0. {
+            if fit && lines.iter().any(|line| line.width > measure_width + 0.01) {
+                return false;
+            }
+            if !fit || height <= 0. {
                 return true;
             }
             // La boîte de ligne centrée peut laisser dépasser les descendantes du dernier
@@ -366,7 +371,7 @@ impl Cache {
         }
         let line_h = leading * size;
         let text_h = line_h * lines.len() as f32;
-        let box_h = if height > 0. { height } else { text_h };
+        let box_h = if fit && height > 0. { height } else { text_h };
         // Le fond rétabli après la mesure peut ajouter une ligne. Le débordement
         // reste alors sous le paragraphe, sans remonter le premier rang.
         let aligned_h = text_h.min(box_h);

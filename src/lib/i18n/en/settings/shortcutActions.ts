@@ -9,6 +9,16 @@ export default {
 		PREDEFINED_SUBTITLES: 'Shortcuts to insert pre-defined subtitle clips'
 	},
 	shortcutAction: {
+		TOGGLE_PREVIEW_SNAP: 'Preview snapping',
+		CLEAR_PREVIEW_SELECTION: 'Deselect layer',
+		NUDGE_LEFT: 'Move left · 1 px',
+		NUDGE_RIGHT: 'Move right · 1 px',
+		NUDGE_UP: 'Move up · 1 px',
+		NUDGE_DOWN: 'Move down · 1 px',
+		NUDGE_LEFT_10: 'Move left · 10 px',
+		NUDGE_RIGHT_10: 'Move right · 10 px',
+		NUDGE_UP_10: 'Move up · 10 px',
+		NUDGE_DOWN_10: 'Move down · 10 px',
 		MOVE_FORWARD: 'Move Forward',
 		MOVE_BACKWARD: 'Move Backward',
 		PLAY_PAUSE: 'Play/Pause',

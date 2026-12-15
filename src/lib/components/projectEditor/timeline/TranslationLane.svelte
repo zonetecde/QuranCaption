@@ -1,4 +1,11 @@
 <script lang="ts">
+	import { ProjectEditorTabs } from '$lib/classes/enums';
+	import {
+		textSelection,
+		selectedTextClipIds,
+		timelineAssetSelection
+	} from '$lib/editor/selection/textSelection.svelte';
+	import { selectTimelineClip } from './timelineAssetClipboard.svelte';
 	import { translationTracks, type TranslationSource } from '$lib/core/tracks';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
@@ -33,6 +40,9 @@
 		])[0].clips
 	);
 	let active = $state<number>();
+	const project = $derived(globalState.currentProject!);
+	const video = $derived(project.projectEditorState.currentTab === ProjectEditorTabs.VideoEditor);
+	const highlighted = $derived(new Set(video ? selectedTextClipIds(project, edition.name) : []));
 	/** @param {Source} source Segment source. @param {SpeechTranslation|Translation} translation Texte ou portions.
 	 * @returns {string} Contenu résolu dans cette édition. */
 	function caption(source: Source, translation: SpeechTranslation | Translation): string {
@@ -49,12 +59,21 @@
 		{@const text = caption(source, translation)}
 		<button
 			dir="auto"
-			class:active={selected && source.id === active}
+			class:active={video ? highlighted.has(source.id) : selected && source.id === active}
 			title={text + ' · ' + $labels.timingSource()}
 			data-timeline-selectable-clip
 			style:left={timeToPixels(source.startTime, zoom) + 'px'}
 			style:width={timeToPixels(source.endTime - source.startTime, zoom) + 'px'}
-			onclick={() => {
+			ondblclick={() => {
+				if (video) open(source.id);
+			}}
+			onclick={(event) => {
+				if (video && !(event instanceof PointerEvent && event.pointerType === 'touch')) {
+					selectTimelineClip(track, source.id, event.ctrlKey || event.metaKey);
+					if (timelineAssetSelection.current?.trackType === track.type)
+						textSelection(project).layer = edition.name;
+					return;
+				}
 				active = source.id;
 				open(source.id);
 			}}>{text || '…'}</button

@@ -1,4 +1,3 @@
-import { ProjectEditorTabs } from '$lib/classes/enums';
 import '../../../../../../src/app.css';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -14,7 +13,7 @@ import {
 } from '$lib/components/projectEditor/timeline/timelineTransitions.svelte';
 import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
 import { Asset } from '$lib/classes/media/Asset.svelte';
-import { AssetType, TrackType } from '$lib/classes/enums';
+import { AssetType, ProjectEditorTabs, TrackType } from '$lib/classes/enums';
 import { Duration } from '$lib/classes/timeline/Duration';
 import { AssetClip, PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
@@ -95,6 +94,7 @@ async function prepare(kind: 'recitation' | 'speech') {
 
 test('drags a translation from its presented position before moving Arabic', async () => {
 	const project = await prepare('recitation');
+	globalState.settings!.persistentUiState.previewSnapping = false;
 	const { videoStyle, timeline, projectTranslation } = project.content;
 	const clip = timeline.getSubtitleTrack().clips[0] as PredefinedSubtitleClip;
 	clip.translations.fr = new Translation('Louange à Allah', 'completed by default');
@@ -242,6 +242,7 @@ test.each(['move', 'resize'])(
 		const project = await prepare('speech');
 		const styles = project.content.videoStyle.getStylesOfTarget('arabic');
 		const key = gesture === 'move' ? 'vertical-position' : 'max-height';
+		if (gesture === 'resize') styles.setStyle('fit-text-to-box', true);
 		styles.setKeyframe(key, 0, gesture === 'move' ? -20 : 200);
 		let revision = 0,
 			viewRevision = 0;
@@ -305,6 +306,25 @@ test.each(['move', 'resize'])(
 		expect(styles.getKeyframeTimes(key)).toEqual([0]);
 	}
 );
+
+test('remaps preview snapping independently of grid visibility and saves its setting', async () => {
+	const project = await prepare('speech');
+	const save = vi.spyOn(Settings, 'save').mockResolvedValue();
+	const { container } = render(VideoPreviewWorkspace, { showControls: true });
+	const button = container.querySelector<HTMLButtonElement>('[aria-label="Preview snapping"]')!;
+	expect(button.getAttribute('aria-pressed')).toBe('true');
+	button.click();
+	await tick();
+	expect(button.getAttribute('aria-pressed')).toBe('false');
+	expect(globalState.settings!.persistentUiState.previewSnapping).toBe(false);
+	globalState.settings!.shortcuts.VIDEO_PREVIEW.TOGGLE_PREVIEW_SNAP.keys = ['g'];
+	await tick();
+	expect(button.title).toContain('G');
+	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'g' }));
+	expect(globalState.settings!.persistentUiState.previewSnapping).toBe(true);
+	expect(project.projectEditorState.videoPreview.showAlignmentGrid).toBe(false);
+	expect(save).toHaveBeenCalledTimes(2);
+});
 
 test('keeps portrait guides without mounting subtitle, banner or custom image replicas', async () => {
 	const project = await prepare('recitation');

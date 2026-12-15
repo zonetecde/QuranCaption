@@ -48,10 +48,6 @@ import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistr
 import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
 import { getProjectSession } from '$lib/editor/session/projectSession';
 import tutorial from '../../../../../static/tutorial/1774428451900961.json';
-import globalStyles from '../../../../../static/styles/globalStyles.json';
-import subtitles from '../../../../../static/styles/styles.json';
-import customText from '../../../../../static/styles/customText.json';
-import composite from '../../../../../static/styles/compositeStyles.json';
 import { openProject } from '$lib/editor/session/openProject';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
@@ -117,13 +113,6 @@ describe('Batch review navigation', () => {
 
 	it('opens the same partial document from home, batch and review without saving or creating undo entries', async () => {
 		initializeClassRegistry();
-		const catalogs: Record<string, unknown> = {
-			'./styles/globalStyles.json': globalStyles,
-			'./styles/styles.json': subtitles,
-			'./styles/customText.json': customText,
-			'./styles/compositeStyles.json': composite
-		};
-		vi.stubGlobal('fetch', async (path: string) => ({ json: async () => catalogs[path] }));
 		const initial = decodeProject(tutorial);
 		initial.detail.batchId = 10;
 		initial.content.overlayLayerOrder = [];

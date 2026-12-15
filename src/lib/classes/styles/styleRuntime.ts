@@ -1,19 +1,7 @@
 import { Utilities } from '$lib/core/Utilities';
-import type { RawCategoryDefinition } from '$lib/services/styles/StyleDefinitionCatalog';
 import type { Style } from './Style.svelte.js';
 import type { StylesData } from './StylesData.svelte.js';
 import type { StyleKeyframe, StyleName } from './types.js';
-
-/**
- * Retourne les catégories compatibles avec les traductions.
- * @param {RawCategoryDefinition[]} categories Categories source.
- * @returns {RawCategoryDefinition[]} Categories compatibles avec une traduction.
- */
-export function getNonArabicSubtitleCategories(
-	categories: RawCategoryDefinition[]
-): RawCategoryDefinition[] {
-	return categories;
-}
 
 export const GLOBAL_CLIP_STYLE_IDS = new Set<StyleName>([
 	'overlay-enable',
@@ -128,7 +116,7 @@ export function interpolateKeyframeColor(
 }
 
 /**
- * Résout une valeur avec interpolation limitée aux couleurs et aux opacités.
+ * Résout une valeur avec interpolation des couleurs, de l’opacité et des transformations.
  * @param {Style} style Style décrivant la valeur.
  * @param {StyleKeyframe[]} keyframes Images clés à résoudre.
  * @param {number} time Temps courant en millisecondes.
@@ -153,7 +141,9 @@ export function resolvePreviewKeyframeValue(
 		return interpolateKeyframeColor(transition.from, transition.to, transition.progress);
 	}
 	if (
-		style.id.includes('opacity') &&
+		(style.id.includes('opacity') ||
+			style.id.endsWith('-position') ||
+			['scale', 'rotation', 'anchor-x', 'anchor-y'].includes(style.id)) &&
 		typeof transition.from === 'number' &&
 		typeof transition.to === 'number'
 	) {

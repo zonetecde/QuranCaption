@@ -18,7 +18,6 @@
 		target,
 		searchActive,
 		mushafFontLocked,
-		backgroundRequiresMaxHeight,
 		wordByWordHint,
 		isStyleDisabled,
 		getStyleUiCopy
@@ -30,7 +29,6 @@
 		target: string;
 		searchActive: boolean;
 		mushafFontLocked: boolean;
-		backgroundRequiresMaxHeight: boolean;
 		wordByWordHint: 'arabic' | 'translation' | null;
 		isStyleDisabled: (category: Category, style: Style) => boolean;
 		getStyleUiCopy: (key: StyleUiCopyKey) => string;
@@ -62,13 +60,6 @@
 			</div>
 		{/if}
 	</div>
-
-	{#if backgroundRequiresMaxHeight}
-		<div class="style-inline-hint style-inline-hint-warning">
-			<span class="material-icons-outlined text-sm">info</span>
-			<p>{$LL.editor.backgroundVisibilityHint()}</p>
-		</div>
-	{/if}
 
 	{#if category.id === 'text' && mushafFontLocked}
 		<div class="style-inline-hint">

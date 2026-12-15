@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { textSelection } from '$lib/editor/selection/textSelection.svelte';
 	import ClipCommands from '../ClipCommands.svelte';
 	import { normalizeTimeMs } from '$lib/core/time';
 	import ModalManager from '$lib/components/modals/ModalManager';
@@ -108,6 +109,10 @@
 			)
 				return;
 			selectTimelineClip(track, sourceId);
+			if (sourceId === null && typeof clip.id === 'string' && globalState.currentProject) {
+				const layer = clip.id.match(/^global-(surah-name|reciter-name)(?:-\d+)?$/)?.[1];
+				if (layer) textSelection(globalState.currentProject).layer = layer;
+			}
 		}
 		if (clip.getAlwaysShow()) return;
 		const duration = clip.duration;

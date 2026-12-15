@@ -55,6 +55,8 @@ export function contextLabel(id: string): string {
 	switch (shortcutContext(id)) {
 		case 'project':
 			return shortcutText('allTabs');
+		case 'previewSelection':
+			return categoryLabel('VIDEO_PREVIEW') + ' · ' + shortcutText('previewSelection');
 		case 'preview':
 			return categoryLabel('VIDEO_PREVIEW') + ' · ' + shortcutText('allTabs');
 		case 'navigation':
@@ -218,6 +220,7 @@ export function actionDescription(id: string): string {
 	const settings = get(LL).settings;
 	const descriptions = settings.shortcutActionDesc as Record<string, () => string>;
 	const help = settings.shortcutUI.help as Record<string, () => string>;
+	if (id.startsWith('NUDGE_')) return help.NUDGE();
 	switch (id) {
 		case 'ADD_SUBTITLE':
 			return (

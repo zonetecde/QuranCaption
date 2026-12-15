@@ -14,7 +14,7 @@ import {
 } from '$lib/services/styles/StylePresetApplicationService';
 import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
 import { getOverlayLayerOrder } from '$lib/services/styles/OverlayLayerService';
-import globalStyleDefinitions from '../../../../../static/styles/globalStyles.json';
+import globalStyleDefinitions from '$lib/classes/styles/definitions/globalStyles';
 import type { RawCategoryDefinition } from '$lib/services/styles/StyleDefinitionCatalog';
 
 const schema = {

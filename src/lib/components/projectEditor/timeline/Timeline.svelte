@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { textSelection } from '$lib/editor/selection/textSelection.svelte';
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import { matchesKey } from '$lib/services/shortcuts/shortcutKeys';
@@ -321,6 +322,7 @@
 		selectedLane = key;
 		clearTransitionSelection();
 		timelineAssetSelection.current = null;
+		textSelection(project).layer = undefined;
 		if (key) void reveal(key);
 	}
 
@@ -362,6 +364,7 @@
 		clearTransitionSelection();
 		selectedLane = '';
 		timelineAssetSelection.current = null;
+		textSelection(project).layer = undefined;
 	});
 
 	let knownTracks: Set<number> | undefined;

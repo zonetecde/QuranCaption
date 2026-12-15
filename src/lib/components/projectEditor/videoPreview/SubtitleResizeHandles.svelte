@@ -4,8 +4,10 @@
 		layer,
 		touch,
 		controls,
+		vertical,
 		collision
-	}: { layer: Layer; touch: boolean; controls: boolean; collision: boolean } = $props();
+	}: { layer: Layer; touch: boolean; controls: boolean; vertical: boolean; collision: boolean } =
+		$props();
 	const matrix = $derived(
 		'matrix(' +
 			layer.transform.join(',') +
@@ -53,7 +55,7 @@
 	style:height={layer.frame[3] + 'px'}
 >
 	{#if controls}
-		{#each [...resizeEdges, ...resizeHandles] as handle (handle.className)}
+		{#each [...resizeEdges, ...resizeHandles].filter((handle) => vertical || !handle.direction.y) as handle (handle.className)}
 			<span
 				class={handle.className +
 					' ' +

@@ -12,7 +12,9 @@
 
 	const searchQuery = $derived(globalState.getStylesState.searchQuery.toLowerCase().trim());
 	const visibleCustomClips = $derived(() => getVisibleCustomClips());
-	let activeCustomClipId = $state<number | undefined>();
+	let activeCustomClipId = $state(
+		Number(globalState.getStylesState.activePanelCategoryIds['custom-content']?.slice(7))
+	);
 
 	/**
 	 * Applique une valeur tout en synchronisant les bornes temporelles du clip.

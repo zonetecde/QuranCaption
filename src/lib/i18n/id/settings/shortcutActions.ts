@@ -9,6 +9,16 @@ export default {
 		PREDEFINED_SUBTITLES: 'Pintasan untuk menyisipkan klip takarir siap pakai'
 	},
 	shortcutAction: {
+		TOGGLE_PREVIEW_SNAP: 'Penjajaran otomatis di pratinjau',
+		CLEAR_PREVIEW_SELECTION: 'Batalkan pilihan lapisan',
+		NUDGE_LEFT: 'Geser ke kiri · 1 px',
+		NUDGE_RIGHT: 'Geser ke kanan · 1 px',
+		NUDGE_UP: 'Geser ke atas · 1 px',
+		NUDGE_DOWN: 'Geser ke bawah · 1 px',
+		NUDGE_LEFT_10: 'Geser ke kiri · 10 px',
+		NUDGE_RIGHT_10: 'Geser ke kanan · 10 px',
+		NUDGE_UP_10: 'Geser ke atas · 10 px',
+		NUDGE_DOWN_10: 'Geser ke bawah · 10 px',
 		MOVE_FORWARD: 'Maju',
 		MOVE_BACKWARD: 'Mundur',
 		PLAY_PAUSE: 'Putar/Jeda',

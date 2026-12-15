@@ -4,6 +4,8 @@
 </script>
 
 <script lang="ts">
+	import { isTextProperty } from '$lib/classes/styles/textProperties';
+	import { display } from '$lib/runes/display.svelte';
 	import QPCFontProvider from '$lib/services/styles/FontProvider';
 	import RiwayahProvider, {
 		getRiwayahForFontFamily,
@@ -120,6 +122,15 @@
 	 * @returns {boolean} Vrai si le réglage reste utile.
 	 */
 	function isCompositeControlVisible(subStyle: Style): boolean {
+		if (
+			!display.compact &&
+			isTextProperty(subStyle.id) &&
+			!(
+				subStyle.id === 'opacity' &&
+				['surah-latin-text-style', 'reciter-latin-text-style'].includes(style.id)
+			)
+		)
+			return false;
 		const prefix =
 			style.id === 'surah-latin-text-style'
 				? 'surah'

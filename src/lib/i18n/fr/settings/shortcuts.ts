@@ -6,6 +6,7 @@ export default {
 		allTabs: 'Tous les onglets du projet',
 		mainWindow: 'Fenêtre principale',
 		paused: 'Lecture en pause',
+		previewSelection: 'Calque sélectionné et aperçu actif',
 		trackFocus: 'En-tête de piste actif',
 		batchReview: 'Révision par lot',
 		help: {
@@ -21,6 +22,10 @@ export default {
 			EXIT_FULLSCREEN: 'Quitte le plein écran et revient à l’éditeur.',
 			SKIP_BACK: 'Recule la tête de lecture de 10 secondes.',
 			SKIP_FORWARD: 'Avance la tête de lecture de 10 secondes.',
+			NUDGE: 'Déplace le calque en pixels de la vidéo, quel que soit le zoom de l’aperçu.',
+			TOGGLE_PREVIEW_SNAP:
+				'Aligne le calque sur le centre et les bords de la vidéo et des autres calques. Maintenez Alt pour le déplacer librement ou Maj pour verrouiller un axe.',
+			CLEAR_PREVIEW_SELECTION: 'Efface la sélection dans l’aperçu.',
 			TOGGLE_GRID: 'Affiche ou masque la grille de l’aperçu pour aligner les textes et les images.',
 			COPY: 'Copie les clips sélectionnés sans les déplacer.',
 			CUT: 'Copie les clips sélectionnés et les retire de la timeline.',

@@ -141,12 +141,14 @@ export class StyleOverrideService {
 		value: StyleOverrideValue
 	): void {
 		if (context.target === 'global' && !isGlobalClipStyleId(styleId)) return;
-		const baseValue = context.findStyle(styleId)?.value;
+		const style = context.findStyle(styleId);
+		const baseValue = style?.value;
 		const matchesBase =
 			Array.isArray(baseValue) && Array.isArray(value)
 				? JSON.stringify(baseValue) === JSON.stringify(value)
 				: baseValue === value;
-		if (matchesBase) return this.clearStyleForClips(context, clipIds, styleId);
+		if (matchesBase && !style?.keyframes.length)
+			return this.clearStyleForClips(context, clipIds, styleId);
 		for (const clipId of clipIds) {
 			context.overrides[clipId] ??= {};
 			context.overrides[clipId][styleId] = value;

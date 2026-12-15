@@ -164,6 +164,7 @@ export default class Settings extends SerializableBase {
 		homeExplorerSelection: DEFAULT_HOME_EXPLORER_SELECTION as ExplorerSelection,
 		homeExplorerVisible: true,
 		showWaveforms: true,
+		previewSnapping: true,
 		transcriptFontSize: 16,
 		lastClosedUpdateModal: new Date(0).toISOString(),
 		lastClosedDonationPromptModal: new Date(0).toISOString(),
@@ -536,6 +537,10 @@ export default class Settings extends SerializableBase {
 
 		if (typeof settings.persistentUiState.showTimelineWheelHints !== 'boolean') {
 			settings.persistentUiState.showTimelineWheelHints = true;
+			shouldSave = true;
+		}
+		if (typeof settings.persistentUiState.previewSnapping !== 'boolean') {
+			settings.persistentUiState.previewSnapping = true;
 			shouldSave = true;
 		}
 		if (typeof settings.persistentUiState.showAntiCollisionNotice !== 'boolean') {

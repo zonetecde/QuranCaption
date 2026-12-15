@@ -1,3 +1,5 @@
+import { display } from '$lib/runes/display.svelte';
+import { isTextProperty } from '$lib/classes/styles/textProperties';
 import type { Category, Style } from '$lib/classes/styles';
 import LL from '$lib/i18n/i18n-svelte';
 import { getStyleName } from '$lib/i18n/styleMapper';
@@ -60,6 +62,8 @@ export function matchesCustomStyleSearch(style: Style, category: Category, query
 export function getVisibleCustomStyles(category: Category, query: string): Style[] {
 	return category.styles.filter(
 		(style) =>
-			matchesCustomStyleSearch(style, category, query) && !isCustomStyleInactive(category, style)
+			(display.compact || !category.id.startsWith('custom-text') || !isTextProperty(style.id)) &&
+			matchesCustomStyleSearch(style, category, query) &&
+			!isCustomStyleInactive(category, style)
 	);
 }

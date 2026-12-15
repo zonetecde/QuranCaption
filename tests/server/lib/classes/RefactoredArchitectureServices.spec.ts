@@ -8,8 +8,8 @@ import { StylesData } from '$lib/classes/styles/StylesData.svelte';
 import { SubtitleVisualMergeService } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
 import { TrackClipQueries } from '$lib/core/TrackClipQueries';
 import { VideoStyleSchemaService } from '$lib/classes/styles/VideoStyleSchemaService';
-import subtitleDefaults from '../../../../static/styles/styles.json';
-import compositeDefaults from '../../../../static/styles/compositeStyles.json';
+import subtitleDefaults from '$lib/classes/styles/definitions/styles';
+import compositeDefaults from '$lib/classes/styles/definitions/compositeStyles';
 import type {
 	RawCategoryDefinition,
 	RawStyleDefinition

@@ -39,8 +39,12 @@ export default {
 		'letter-spacing': 'Ajuster l’espacement entre les caractères',
 		'word-spacing': 'Ajuster l’espacement entre les mots',
 		'line-height': 'Ajuster l’espacement entre les lignes',
-		'max-height':
-			'Limiter la hauteur du texte et ajuster automatiquement la taille de police. 0 = aucune limite.',
+		'max-height': 'Hauteur du cadre en pixels logiques',
+		'anchor-x': 'Position horizontale du pivot en pourcentage',
+		'anchor-y': 'Position verticale du pivot en pourcentage',
+		'fit-text-to-box': 'Réduire la taille de police pour tenir dans le cadre',
+		'fade-in': 'Durée d’apparition en millisecondes',
+		'fade-out': 'Durée de disparition en millisecondes',
 		'max-line': 'Limiter le texte à un nombre maximum de lignes affichées. Infini = aucune limite.',
 		'word-by-word-highlight':
 			'Appliquer des effets mot par mot quand les horodatages WBW sont disponibles',

@@ -9,6 +9,16 @@ export default {
 		PREDEFINED_SUBTITLES: 'Raccourcis pour insérer des clips de sous-titres prédéfinis'
 	},
 	shortcutAction: {
+		TOGGLE_PREVIEW_SNAP: 'Magnétisme de l’aperçu',
+		CLEAR_PREVIEW_SELECTION: 'Désélectionner le calque',
+		NUDGE_LEFT: 'Déplacer à gauche · 1 px',
+		NUDGE_RIGHT: 'Déplacer à droite · 1 px',
+		NUDGE_UP: 'Déplacer vers le haut · 1 px',
+		NUDGE_DOWN: 'Déplacer vers le bas · 1 px',
+		NUDGE_LEFT_10: 'Déplacer à gauche · 10 px',
+		NUDGE_RIGHT_10: 'Déplacer à droite · 10 px',
+		NUDGE_UP_10: 'Déplacer vers le haut · 10 px',
+		NUDGE_DOWN_10: 'Déplacer vers le bas · 10 px',
 		MOVE_FORWARD: 'Avancer',
 		MOVE_BACKWARD: 'Reculer',
 		PLAY_PAUSE: 'Lecture/Pause',

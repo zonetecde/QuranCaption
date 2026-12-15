@@ -6,6 +6,7 @@ export default {
 		allTabs: 'Semua tab proyek',
 		mainWindow: 'Jendela utama',
 		paused: 'Pemutaran dijeda',
+		previewSelection: 'Lapisan dipilih dan pratinjau aktif',
 		trackFocus: 'Fokus pada kepala trek',
 		batchReview: 'Peninjauan batch',
 		help: {
@@ -20,6 +21,10 @@ export default {
 			EXIT_FULLSCREEN: 'Keluar dari layar penuh dan kembali ke editor.',
 			SKIP_BACK: 'Mundurkan posisi putar 10 detik.',
 			SKIP_FORWARD: 'Majukan posisi putar 10 detik.',
+			NUDGE: 'Geser lapisan terpilih dalam piksel video, terlepas dari tingkat zoom pratinjau.',
+			TOGGLE_PREVIEW_SNAP:
+				'Sejajarkan lapisan ke tengah dan tepi video serta lapisan lain. Tahan Alt untuk menyeret bebas atau Shift untuk mengunci satu sumbu.',
+			CLEAR_PREVIEW_SELECTION: 'Batalkan pilihan lapisan di pratinjau.',
 			TOGGLE_GRID: 'Tampilkan atau sembunyikan kisi pratinjau untuk meratakan teks dan gambar.',
 			COPY: 'Salin klip terpilih tanpa memindahkannya.',
 			CUT: 'Salin klip terpilih lalu hapus dari linimasa.',

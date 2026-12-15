@@ -14,7 +14,7 @@ import { getTimedOverlayRangesFromStyles } from '$lib/services/styles/TimedOverl
 import { Category } from './Category.svelte.js';
 import { Style } from './Style.svelte.js';
 import { StylesData } from './StylesData.svelte.js';
-import { getNonArabicSubtitleCategories } from './styleRuntime.js';
+
 import { ensureOverlayLayerOrder } from '$lib/services/styles/OverlayLayerService';
 
 export type StyleSchema = {
@@ -24,7 +24,7 @@ export type StyleSchema = {
 	compositeDefaults: RawStyleDefinition[];
 };
 
-/** Maintient les styles persistés compatibles avec le schéma JSON courant. */
+/** Maintient les styles persistés compatibles avec le catalogue courant. */
 export class VideoStyleSchemaService {
 	/**
 	 * Charge les définitions sans toucher aux données du projet.
@@ -61,14 +61,37 @@ export class VideoStyleSchemaService {
 		const legacyMushaf = arabicStyles?.findStyle('mushaf-style')?.value;
 
 		hasChanges = this.mergeMissingStylesForTarget(styles, 'global', globalDefaults) || hasChanges;
-		for (const stylesData of styles) {
-			if (stylesData.target === 'global') continue;
-			const defaults =
-				stylesData.target === 'arabic'
-					? subtitleDefaults
-					: getNonArabicSubtitleCategories(subtitleDefaults);
+		const duration = Number(
+			styles.find((s) => s.target === 'global')?.findStyle('fade-duration')?.value ?? 500
+		);
+		for (const target of styles) {
+			if (target.target === 'global') continue;
+			const missingFit = !target.findStyle('fit-text-to-box');
+			const missingFades = (['fade-in', 'fade-out'] as const).filter((id) => !target.findStyle(id));
 			hasChanges =
-				this.mergeMissingStylesForTarget(styles, stylesData.target, defaults) || hasChanges;
+				this.mergeMissingStylesForTarget(styles, target.target, subtitleDefaults) || hasChanges;
+			for (const id of missingFades) target.setStyle(id, duration / 2);
+			if (missingFit) {
+				target.setStyle('fit-text-to-box', Number(target.findStyle('max-height')?.value) > 0);
+				for (const values of Object.values(target.overrides)) {
+					if (values['max-height'] !== undefined)
+						values['fit-text-to-box'] = Number(values['max-height']) > 0;
+				}
+				const height = target.findStyle('max-height');
+				const fit = target.findStyle('fit-text-to-box');
+				if (height && fit)
+					fit.keyframes = height.keyframes.map(({ time, value }) => ({
+						time,
+						value: Number(value) > 0
+					}));
+				for (const keys of Object.values(target.overrideKeyframes)) {
+					if (keys['max-height'])
+						keys['fit-text-to-box'] = keys['max-height'].map(({ time, value }) => ({
+							time,
+							value: Number(value) > 0
+						}));
+				}
+			}
 		}
 
 		if (!hadRiwayah && legacyMushaf === 'Warsh' && arabicStyles) {
@@ -89,7 +112,14 @@ export class VideoStyleSchemaService {
 		hasChanges =
 			ensureCustomStyleSchema(
 				projectContent,
-				customTextDefaults,
+				{
+					...customTextDefaults,
+					styles: customTextDefaults.styles?.map((style) =>
+						style.id === 'fade-in' || style.id === 'fade-out'
+							? { ...style, value: duration }
+							: style
+					)
+				},
 				compositeDefaults,
 				(definition) => new Style(definition)
 			) || hasChanges;

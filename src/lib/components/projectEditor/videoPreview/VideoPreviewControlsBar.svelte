@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { toggleFullScreen } from './toggleFullScreen';
-	import { shortcutTitle } from '$lib/i18n/shortcutKey';
+	import Settings from '$lib/classes/settings/Settings.svelte';
+	import toast from 'svelte-5-french-toast';
+	import { actionLabel, actionDescription, shortcutTitle } from '$lib/i18n/shortcutKey';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import { matchesKey } from '$lib/services/shortcuts/shortcutKeys';
@@ -72,10 +74,27 @@
 		seekTo(cursorMs() + offsetMs);
 	}
 
+	const snapping = $derived(globalState.settings?.persistentUiState.previewSnapping ?? true);
+
+	/** @returns {Promise<void>} Mémorise le magnétisme indépendamment de la grille. */
+	async function toggleSnapping(): Promise<void> {
+		const ui = globalState.settings?.persistentUiState;
+		if (!ui) return;
+		const previous = snapping;
+		ui.previewSnapping = !previous;
+		try {
+			await Settings.save();
+		} catch {
+			ui.previewSnapping = previous;
+			toast.error($LL.common.unexpectedError());
+		}
+	}
+
 	const keys = $derived(globalState.settings?.shortcuts.VIDEO_PREVIEW);
 	$effect(() => {
 		if (!desktopShortcuts || !keys) return;
 		return ShortcutService.registerShortcuts([
+			{ key: keys.TOGGLE_PREVIEW_SNAP, onKeyDown: toggleSnapping },
 			{ key: keys.SKIP_BACK, repeat: true, onKeyDown: () => skipBy(-10000) },
 			{ key: keys.SKIP_FORWARD, repeat: true, onKeyDown: () => skipBy(10000) },
 			{
@@ -151,6 +170,18 @@
 	<span class="monospaced shrink-0 text-[11px] leading-none">{videoDuration()}</span>
 
 	<div class="flex shrink-0 items-center gap-x-1">
+		<button
+			type="button"
+			onclick={toggleSnapping}
+			class="preview-control-btn preview-control-btn-grid flex items-center justify-center w-6 h-7 rounded-full transition-colors cursor-pointer duration-200"
+			class:active={snapping}
+			aria-pressed={snapping}
+			aria-label={actionLabel('TOGGLE_PREVIEW_SNAP')}
+			title={shortcutTitle(actionLabel('TOGGLE_PREVIEW_SNAP'), keys?.TOGGLE_PREVIEW_SNAP.keys) +
+				(desktopShortcuts ? '\n' + actionDescription('TOGGLE_PREVIEW_SNAP') : '')}
+		>
+			<span class="material-icons text-xl pt-0.25">center_focus_strong</span>
+		</button>
 		{#if isStyleTab()}
 			<button
 				type="button"

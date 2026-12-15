@@ -9,6 +9,16 @@ export default {
 		PREDEFINED_SUBTITLES: 'اختصارات لإدراج مقاطع الترجمة المحددة مسبقًا'
 	},
 	shortcutAction: {
+		TOGGLE_PREVIEW_SNAP: 'المحاذاة التلقائية في المعاينة',
+		CLEAR_PREVIEW_SELECTION: 'إلغاء تحديد الطبقة',
+		NUDGE_LEFT: 'تحريك لليسار · 1 بكسل',
+		NUDGE_RIGHT: 'تحريك لليمين · 1 بكسل',
+		NUDGE_UP: 'تحريك للأعلى · 1 بكسل',
+		NUDGE_DOWN: 'تحريك للأسفل · 1 بكسل',
+		NUDGE_LEFT_10: 'تحريك لليسار · 10 بكسل',
+		NUDGE_RIGHT_10: 'تحريك لليمين · 10 بكسل',
+		NUDGE_UP_10: 'تحريك للأعلى · 10 بكسل',
+		NUDGE_DOWN_10: 'تحريك للأسفل · 10 بكسل',
 		MOVE_FORWARD: 'المضي قدما',
 		MOVE_BACKWARD: 'تحرك للخلف',
 		PLAY_PAUSE: 'تشغيل/إيقاف مؤقت',

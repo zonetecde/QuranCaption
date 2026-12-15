@@ -517,9 +517,34 @@ type RootTranslation = {
 			 */
 			composition: string;
 			/**
-			 * S​e​l​e​c​t​ ​a​ ​v​i​d​e​o​,​ ​i​m​a​g​e​ ​o​r​ ​a​u​d​i​o​ ​c​l​i​p​ ​i​n​ ​t​h​e​ ​t​i​m​e​l​i​n​e​.
+			 * S​e​l​e​c​t​ ​t​e​x​t​,​ ​v​i​d​e​o​,​ ​a​n​ ​i​m​a​g​e​ ​o​r​ ​a​u​d​i​o​ ​i​n​ ​t​h​e​ ​t​i​m​e​l​i​n​e​ ​o​r​ ​p​r​e​v​i​e​w​.
 			 */
 			inspectHint: string;
+			/**
+			 * G​l​o​b​a​l
+			 */
+			global: string;
+			/**
+			 * S​e​l​e​c​t​e​d​ ​C​l​i​p​s​ ​(​{​c​o​u​n​t​}​)
+			 * @param {number} count
+			 */
+			selectedClips: RequiredParams<'count'>;
+			/**
+			 * E​d​i​t​ ​T​e​x​t​ ​S​t​y​l​e
+			 */
+			editTextStyle: string;
+			/**
+			 * C​e​n​t​e​r
+			 */
+			center: string;
+			/**
+			 * J​u​s​t​i​f​y
+			 */
+			justify: string;
+			/**
+			 * U​n​l​i​m​i​t​e​d
+			 */
+			unlimited: string;
 			/**
 			 * T​r​a​n​s​f​o​r​m
 			 */
@@ -1449,10 +1474,6 @@ type RootTranslation = {
 		 * Y​o​u​ ​c​a​n​n​o​t​ ​e​d​i​t​ ​g​l​o​b​a​l​ ​s​t​y​l​e​s​ ​w​h​e​n​ ​s​u​b​t​i​t​l​e​ ​c​l​i​p​s​ ​a​r​e​ ​s​e​l​e​c​t​e​d​.​ ​C​l​e​a​r​ ​t​h​e​ ​s​e​l​e​c​t​i​o​n​ ​t​o​ ​e​d​i​t​ ​g​l​o​b​a​l​ ​s​t​y​l​e​s​.
 		 */
 		cannotEditGlobalWithSelection: string;
-		/**
-		 * B​a​c​k​g​r​o​u​n​d​ ​i​s​ ​v​i​s​i​b​l​e​ ​o​n​l​y​ ​w​h​e​n​ ​M​a​x​ ​H​e​i​g​h​t​ ​s​t​y​l​e​ ​i​s​ ​s​e​t​.
-		 */
-		backgroundVisibilityHint: string;
 		/**
 		 * A​d​d​ ​c​u​s​t​o​m​ ​t​e​x​t
 		 */
@@ -4570,9 +4591,29 @@ type RootTranslation = {
 			 */
 			'line-height': string;
 			/**
-			 * M​a​x​ ​H​e​i​g​h​t​ ​(​M​a​k​e​ ​T​e​x​t​ ​F​i​t​)
+			 * H​e​i​g​h​t
 			 */
 			'max-height': string;
+			/**
+			 * A​n​c​h​o​r​ ​X
+			 */
+			'anchor-x': string;
+			/**
+			 * A​n​c​h​o​r​ ​Y
+			 */
+			'anchor-y': string;
+			/**
+			 * F​i​t​ ​t​e​x​t​ ​t​o​ ​b​o​x
+			 */
+			'fit-text-to-box': string;
+			/**
+			 * F​a​d​e​ ​i​n
+			 */
+			'fade-in': string;
+			/**
+			 * F​a​d​e​ ​o​u​t
+			 */
+			'fade-out': string;
 			/**
 			 * M​a​x​ ​L​i​n​e
 			 */
@@ -5448,9 +5489,29 @@ type RootTranslation = {
 			 */
 			'line-height': string;
 			/**
-			 * L​i​m​i​t​ ​t​e​x​t​ ​h​e​i​g​h​t​ ​a​n​d​ ​a​u​t​o​-​a​d​j​u​s​t​ ​f​o​n​t​ ​s​i​z​e​ ​t​o​ ​f​i​t​.​ ​0​ ​=​ ​n​o​ ​l​i​m​i​t​.
+			 * T​e​x​t​ ​f​r​a​m​e​ ​h​e​i​g​h​t​ ​i​n​ ​l​o​g​i​c​a​l​ ​p​i​x​e​l​s
 			 */
 			'max-height': string;
+			/**
+			 * H​o​r​i​z​o​n​t​a​l​ ​p​i​v​o​t​ ​i​n​ ​p​e​r​c​e​n​t
+			 */
+			'anchor-x': string;
+			/**
+			 * V​e​r​t​i​c​a​l​ ​p​i​v​o​t​ ​i​n​ ​p​e​r​c​e​n​t
+			 */
+			'anchor-y': string;
+			/**
+			 * R​e​d​u​c​e​ ​t​h​e​ ​f​o​n​t​ ​s​i​z​e​ ​t​o​ ​f​i​t​ ​t​h​e​ ​f​r​a​m​e
+			 */
+			'fit-text-to-box': string;
+			/**
+			 * E​n​t​r​a​n​c​e​ ​d​u​r​a​t​i​o​n​ ​i​n​ ​m​i​l​l​i​s​e​c​o​n​d​s
+			 */
+			'fade-in': string;
+			/**
+			 * E​x​i​t​ ​d​u​r​a​t​i​o​n​ ​i​n​ ​m​i​l​l​i​s​e​c​o​n​d​s
+			 */
+			'fade-out': string;
 			/**
 			 * L​i​m​i​t​ ​t​e​x​t​ ​t​o​ ​a​ ​m​a​x​i​m​u​m​ ​n​u​m​b​e​r​ ​o​f​ ​r​e​n​d​e​r​e​d​ ​l​i​n​e​s​.​ ​I​n​f​i​n​i​t​e​ ​=​ ​n​o​ ​l​i​m​i​t​.
 			 */
@@ -7098,6 +7159,10 @@ type RootTranslation = {
 			 */
 			paused: string;
 			/**
+			 * L​a​y​e​r​ ​s​e​l​e​c​t​e​d​ ​a​n​d​ ​p​r​e​v​i​e​w​ ​f​o​c​u​s​e​d
+			 */
+			previewSelection: string;
+			/**
 			 * T​r​a​c​k​ ​h​e​a​d​e​r​ ​f​o​c​u​s​e​d
 			 */
 			trackFocus: string;
@@ -7150,6 +7215,18 @@ type RootTranslation = {
 				 * M​o​v​e​ ​t​h​e​ ​p​l​a​y​h​e​a​d​ ​f​o​r​w​a​r​d​ ​1​0​ ​s​e​c​o​n​d​s​.
 				 */
 				SKIP_FORWARD: string;
+				/**
+				 * M​o​v​e​ ​t​h​e​ ​s​e​l​e​c​t​e​d​ ​l​a​y​e​r​ ​i​n​ ​v​i​d​e​o​ ​p​i​x​e​l​s​,​ ​r​e​g​a​r​d​l​e​s​s​ ​o​f​ ​p​r​e​v​i​e​w​ ​z​o​o​m​.
+				 */
+				NUDGE: string;
+				/**
+				 * S​n​a​p​ ​t​o​ ​t​h​e​ ​c​e​n​t​e​r​ ​a​n​d​ ​e​d​g​e​s​ ​o​f​ ​t​h​e​ ​v​i​d​e​o​ ​a​n​d​ ​o​t​h​e​r​ ​l​a​y​e​r​s​.​ ​H​o​l​d​ ​A​l​t​ ​t​o​ ​d​r​a​g​ ​f​r​e​e​l​y​ ​o​r​ ​S​h​i​f​t​ ​t​o​ ​l​o​c​k​ ​a​n​ ​a​x​i​s​.
+				 */
+				TOGGLE_PREVIEW_SNAP: string;
+				/**
+				 * C​l​e​a​r​ ​t​h​e​ ​s​e​l​e​c​t​i​o​n​ ​i​n​ ​t​h​e​ ​p​r​e​v​i​e​w​.
+				 */
+				CLEAR_PREVIEW_SELECTION: string;
 				/**
 				 * S​h​o​w​ ​o​r​ ​h​i​d​e​ ​t​h​e​ ​g​r​i​d​ ​i​n​ ​t​h​e​ ​p​r​e​v​i​e​w​ ​t​o​ ​a​l​i​g​n​ ​t​e​x​t​ ​a​n​d​ ​i​m​a​g​e​s​.
 				 */
@@ -7453,6 +7530,46 @@ type RootTranslation = {
 			PREDEFINED_SUBTITLES: string;
 		};
 		shortcutAction: {
+			/**
+			 * P​r​e​v​i​e​w​ ​s​n​a​p​p​i​n​g
+			 */
+			TOGGLE_PREVIEW_SNAP: string;
+			/**
+			 * D​e​s​e​l​e​c​t​ ​l​a​y​e​r
+			 */
+			CLEAR_PREVIEW_SELECTION: string;
+			/**
+			 * M​o​v​e​ ​l​e​f​t​ ​·​ ​1​ ​p​x
+			 */
+			NUDGE_LEFT: string;
+			/**
+			 * M​o​v​e​ ​r​i​g​h​t​ ​·​ ​1​ ​p​x
+			 */
+			NUDGE_RIGHT: string;
+			/**
+			 * M​o​v​e​ ​u​p​ ​·​ ​1​ ​p​x
+			 */
+			NUDGE_UP: string;
+			/**
+			 * M​o​v​e​ ​d​o​w​n​ ​·​ ​1​ ​p​x
+			 */
+			NUDGE_DOWN: string;
+			/**
+			 * M​o​v​e​ ​l​e​f​t​ ​·​ ​1​0​ ​p​x
+			 */
+			NUDGE_LEFT_10: string;
+			/**
+			 * M​o​v​e​ ​r​i​g​h​t​ ​·​ ​1​0​ ​p​x
+			 */
+			NUDGE_RIGHT_10: string;
+			/**
+			 * M​o​v​e​ ​u​p​ ​·​ ​1​0​ ​p​x
+			 */
+			NUDGE_UP_10: string;
+			/**
+			 * M​o​v​e​ ​d​o​w​n​ ​·​ ​1​0​ ​p​x
+			 */
+			NUDGE_DOWN_10: string;
 			/**
 			 * M​o​v​e​ ​F​o​r​w​a​r​d
 			 */
@@ -14005,9 +14122,33 @@ export type TranslationFunctions = {
 			 */
 			composition: () => LocalizedString;
 			/**
-			 * Select a video, image or audio clip in the timeline.
+			 * Select text, video, an image or audio in the timeline or preview.
 			 */
 			inspectHint: () => LocalizedString;
+			/**
+			 * Global
+			 */
+			global: () => LocalizedString;
+			/**
+			 * Selected Clips ({count})
+			 */
+			selectedClips: (arg: { count: number }) => LocalizedString;
+			/**
+			 * Edit Text Style
+			 */
+			editTextStyle: () => LocalizedString;
+			/**
+			 * Center
+			 */
+			center: () => LocalizedString;
+			/**
+			 * Justify
+			 */
+			justify: () => LocalizedString;
+			/**
+			 * Unlimited
+			 */
+			unlimited: () => LocalizedString;
 			/**
 			 * Transform
 			 */
@@ -14913,10 +15054,6 @@ export type TranslationFunctions = {
 		 * You cannot edit global styles when subtitle clips are selected. Clear the selection to edit global styles.
 		 */
 		cannotEditGlobalWithSelection: () => LocalizedString;
-		/**
-		 * Background is visible only when Max Height style is set.
-		 */
-		backgroundVisibilityHint: () => LocalizedString;
 		/**
 		 * Add custom text
 		 */
@@ -17990,9 +18127,29 @@ export type TranslationFunctions = {
 			 */
 			'line-height': () => LocalizedString;
 			/**
-			 * Max Height (Make Text Fit)
+			 * Height
 			 */
 			'max-height': () => LocalizedString;
+			/**
+			 * Anchor X
+			 */
+			'anchor-x': () => LocalizedString;
+			/**
+			 * Anchor Y
+			 */
+			'anchor-y': () => LocalizedString;
+			/**
+			 * Fit text to box
+			 */
+			'fit-text-to-box': () => LocalizedString;
+			/**
+			 * Fade in
+			 */
+			'fade-in': () => LocalizedString;
+			/**
+			 * Fade out
+			 */
+			'fade-out': () => LocalizedString;
 			/**
 			 * Max Line
 			 */
@@ -18868,9 +19025,29 @@ export type TranslationFunctions = {
 			 */
 			'line-height': () => LocalizedString;
 			/**
-			 * Limit text height and auto-adjust font size to fit. 0 = no limit.
+			 * Text frame height in logical pixels
 			 */
 			'max-height': () => LocalizedString;
+			/**
+			 * Horizontal pivot in percent
+			 */
+			'anchor-x': () => LocalizedString;
+			/**
+			 * Vertical pivot in percent
+			 */
+			'anchor-y': () => LocalizedString;
+			/**
+			 * Reduce the font size to fit the frame
+			 */
+			'fit-text-to-box': () => LocalizedString;
+			/**
+			 * Entrance duration in milliseconds
+			 */
+			'fade-in': () => LocalizedString;
+			/**
+			 * Exit duration in milliseconds
+			 */
+			'fade-out': () => LocalizedString;
 			/**
 			 * Limit text to a maximum number of rendered lines. Infinite = no limit.
 			 */
@@ -20510,6 +20687,10 @@ export type TranslationFunctions = {
 			 */
 			paused: () => LocalizedString;
 			/**
+			 * Layer selected and preview focused
+			 */
+			previewSelection: () => LocalizedString;
+			/**
 			 * Track header focused
 			 */
 			trackFocus: () => LocalizedString;
@@ -20562,6 +20743,18 @@ export type TranslationFunctions = {
 				 * Move the playhead forward 10 seconds.
 				 */
 				SKIP_FORWARD: () => LocalizedString;
+				/**
+				 * Move the selected layer in video pixels, regardless of preview zoom.
+				 */
+				NUDGE: () => LocalizedString;
+				/**
+				 * Snap to the center and edges of the video and other layers. Hold Alt to drag freely or Shift to lock an axis.
+				 */
+				TOGGLE_PREVIEW_SNAP: () => LocalizedString;
+				/**
+				 * Clear the selection in the preview.
+				 */
+				CLEAR_PREVIEW_SELECTION: () => LocalizedString;
 				/**
 				 * Show or hide the grid in the preview to align text and images.
 				 */
@@ -20865,6 +21058,46 @@ export type TranslationFunctions = {
 			PREDEFINED_SUBTITLES: () => LocalizedString;
 		};
 		shortcutAction: {
+			/**
+			 * Preview snapping
+			 */
+			TOGGLE_PREVIEW_SNAP: () => LocalizedString;
+			/**
+			 * Deselect layer
+			 */
+			CLEAR_PREVIEW_SELECTION: () => LocalizedString;
+			/**
+			 * Move left · 1 px
+			 */
+			NUDGE_LEFT: () => LocalizedString;
+			/**
+			 * Move right · 1 px
+			 */
+			NUDGE_RIGHT: () => LocalizedString;
+			/**
+			 * Move up · 1 px
+			 */
+			NUDGE_UP: () => LocalizedString;
+			/**
+			 * Move down · 1 px
+			 */
+			NUDGE_DOWN: () => LocalizedString;
+			/**
+			 * Move left · 10 px
+			 */
+			NUDGE_LEFT_10: () => LocalizedString;
+			/**
+			 * Move right · 10 px
+			 */
+			NUDGE_RIGHT_10: () => LocalizedString;
+			/**
+			 * Move up · 10 px
+			 */
+			NUDGE_UP_10: () => LocalizedString;
+			/**
+			 * Move down · 10 px
+			 */
+			NUDGE_DOWN_10: () => LocalizedString;
 			/**
 			 * Move Forward
 			 */

@@ -230,7 +230,7 @@ test.each([
 	['Basmala', 'basmala', 'Basmalah'],
 	["Isti'adha", 'istiadha', 'Elgharib-istieadha']
 ] as const)(
-	'maps %s glyphs, scale and letter spacing only on the matching clip',
+	'combines %s scale with the block transform only on the matching clip',
 	(kind, prefix, font) => {
 		setup('uniform');
 		const project = globalState.currentProject!;
@@ -247,7 +247,7 @@ test.each([
 			(scene) => scene.rows.find((r) => r.id === 'arabic')!
 		);
 		expect(rows[0].runs).toContainEqual({ text: 'A', font });
-		expect(rows[0].styles).toMatchObject({ scale: 125, 'letter-spacing': 0 });
+		expect(rows[0].styles).toMatchObject({ scale: 80 * 1.25, 'letter-spacing': 0 });
 		expect(rows[1].styles).toMatchObject({ scale: 80, 'letter-spacing': 2 });
 	}
 );

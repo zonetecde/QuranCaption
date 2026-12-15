@@ -81,7 +81,7 @@ function family(clip: Subtitle, s: Values): string {
 		const type = clip.predefinedSubtitleType;
 		const prefix = type === 'Basmala' ? 'basmala' : type === "Isti'adha" ? 'istiadha' : '';
 		if (prefix && s[prefix + '-style'] !== 'current-font') {
-			s['scale'] = s[prefix + '-scale'];
+			s['scale'] = (Number(s.scale ?? 100) * Number(s[prefix + '-scale'] ?? 100)) / 100;
 			s['letter-spacing'] = 0;
 			return prefix === 'basmala' ? 'Basmalah' : 'Elgharib-istieadha';
 		}

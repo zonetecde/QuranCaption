@@ -3,6 +3,15 @@
 	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
+	import { desktopShortcuts } from '$lib/platform/capabilities';
+	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
+	import { display } from '$lib/runes/display.svelte';
+	import {
+		inspector,
+		selectPreviewLayer,
+		textSelection,
+		textStyle
+	} from '$lib/editor/selection/textSelection.svelte';
 	import { editorSignal } from '$lib/editor/session/projectSession';
 	import { highlightCategory } from '$lib/editor/styles/styleNavigation';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
@@ -32,9 +41,24 @@
 	let layerMenu: ReturnType<typeof ContextMenu> | undefined = $state();
 	let selectedLayerId = $state('');
 	let hovered = $state<string>();
-	let selection = $state<{ id: string; touch: boolean }>();
+	const selectionState = $derived(project && textSelection(project));
+	const selection = $derived(selectionState?.layer);
+	let touchLayer = $state<string>();
 	let active = $state<string>();
 	let heldFrame = $state.raw<PreviewFrame>();
+	// Keep the keyboard reference while Rust presents the preceding nudge.
+	let keyboardFrame: PreviewFrame | undefined;
+	$effect(() => {
+		const cursor = project?.projectEditorState.timeline.cursorPosition;
+		if (
+			!selection ||
+			!project ||
+			preview?.isPlaying ||
+			(keyboardFrame && Math.abs(keyboardFrame.sampleUs / 1000 - (cursor ?? 0)) > 1)
+		)
+			keyboardFrame = undefined;
+		if (frame && selection && !preview?.isPlaying) keyboardFrame = frame;
+	});
 	let guides = $state.raw<Guides>({});
 	let press:
 		| {
@@ -44,6 +68,7 @@
 				edit: NonNullable<ReturnType<typeof prepareGesture>>;
 				signal: AbortSignal;
 				resize?: ResizeDirection;
+				axis?: 'x' | 'y';
 		  }
 		| undefined;
 	let hold: ReturnType<typeof setTimeout> | undefined;
@@ -51,19 +76,93 @@
 	let suppressTouchClick = false;
 	let surface: HTMLDivElement;
 	const shown = $derived(active ? heldFrame : frame);
-	const focused = $derived(active ?? selection?.id ?? (preview?.isPlaying ? undefined : hovered));
+	const focused = $derived(active ?? selection ?? (preview?.isPlaying ? undefined : hovered));
 	const collisions = $derived(active ? (shown?.collisions ?? []) : []);
 	const styleTab = $derived(project?.projectEditorState.currentTab === ProjectEditorTabs.Style);
 	const grid = $derived(
 		preview?.showAlignmentGridWhileDragging || (styleTab && preview?.showAlignmentGrid)
 	);
 	$effect(() => {
+		if (selectionState)
+			selectionState.fittedFontSize = shown?.layers.find(
+				(layer) => layer.id === selection
+			)?.native.fittedFontSize;
 		if (active && frame && frame.sampleUs === press?.frame.sampleUs) heldFrame = frame;
 		if (!project) {
 			hovered = undefined;
-			selection = undefined;
+			touchLayer = undefined;
 			lastTap = undefined;
 		}
+	});
+
+	/** @returns {boolean} Le cadre visible impose une hauteur et un ajustement du texte. */
+	function fitsHeight(): boolean {
+		if (!project || !focused || !shown) return false;
+		const time = shown.sampleUs / 1000;
+		const subtitle = subtitles.has(focused);
+		const styles = subtitle ? project.content.videoStyle.getStylesOfTarget(focused) : undefined;
+		const clip = subtitle ? globalState.getSubtitleTrack.getCurrentSubtitleToDisplay(time) : null;
+		/** @param {'fit-text-to-box'|'max-height'} key Propriété du cadre. @returns {unknown} Valeur présentée. */
+		function value(key: 'fit-text-to-box' | 'max-height'): unknown {
+			return styles
+				? styles.getEffectiveValue(key, clip?.id, time)
+				: textStyle(project!, focused!, key)?.getValueAt(time);
+		}
+		return Number(value('max-height')) > 0 && value('fit-text-to-box') !== false;
+	}
+
+	/** @param {number} x Déplacement horizontal logique. @param {number} y Déplacement vertical logique. @returns {void} */
+	function nudge(x: number, y: number): void {
+		const source = frame ?? keyboardFrame;
+		if (!project || !source || !selection) return;
+		const edit = prepareGesture(
+			project,
+			source,
+			selection,
+			subtitles.has(selection),
+			undefined,
+			true
+		);
+		edit?.update(x, y, 0);
+		edit?.finish(false);
+	}
+
+	/** @returns {void} Annule le geste éventuel et efface le cadre sélectionné. */
+	function deselect(): void {
+		cancel();
+		hovered = touchLayer = undefined;
+		lastTap = undefined;
+		if (project) selectPreviewLayer(project, undefined, (frame?.sampleUs ?? 0) / 1000);
+	}
+
+	$effect(() => {
+		const keys = globalState.settings?.shortcuts.VIDEO_PREVIEW;
+		if (!desktopShortcuts || !keys) return;
+		const moves = [
+			[keys.NUDGE_LEFT, -1, 0],
+			[keys.NUDGE_RIGHT, 1, 0],
+			[keys.NUDGE_UP, 0, -1],
+			[keys.NUDGE_DOWN, 0, 1],
+			[keys.NUDGE_LEFT_10, -10, 0],
+			[keys.NUDGE_RIGHT_10, 10, 0],
+			[keys.NUDGE_UP_10, 0, -10],
+			[keys.NUDGE_DOWN_10, 0, 10]
+		] as const;
+		return ShortcutService.registerShortcuts([
+			{
+				key: keys.CLEAR_PREVIEW_SELECTION,
+				priority: 35,
+				enabled: () => !!selection && document.activeElement === surface,
+				onKeyDown: deselect
+			},
+			...moves.map(([key, x, y]) => ({
+				key,
+				repeat: true,
+				priority: 35,
+				enabled: () => !!selection && !press && document.activeElement === surface,
+				onKeyDown: () => nudge(x, y)
+			}))
+		]);
 	});
 
 	/** @param {MouseEvent} e Événement de surface. @param {boolean} [frames] Accepter le cadre vide.
@@ -106,9 +205,20 @@
 		)
 			return;
 		const id = hit(event, true);
-		selection = undefined;
 		const signal = editorSignal(project);
-		if (!id || !frame || !signal) return;
+		if (!frame || !signal) return;
+		if (!id) return deselect();
+		surface.focus({ preventScroll: true });
+		touchLayer = event.pointerType === 'touch' ? id : undefined;
+		selectPreviewLayer(project, id, frame.sampleUs / 1000);
+		if (
+			!display.touchControls &&
+			project.projectEditorState.currentTab === ProjectEditorTabs.VideoEditor &&
+			(subtitles.has(id) ||
+				['surah-name', 'reciter-name', 'verse-number'].includes(id) ||
+				(id.startsWith('custom:') && textStyle(project, id, 'text')))
+		)
+			inspector.open = true;
 		const grip = (event.target as Element).closest<HTMLElement>('[data-resize-x]');
 		const resize = grip
 			? { x: Number(grip.dataset.resizeX), y: Number(grip.dataset.resizeY) }
@@ -136,7 +246,7 @@
 	function move(event: PointerEvent): void {
 		if (!press || event.pointerId !== press.event.pointerId) return;
 		const { event: start, id, edit } = press;
-		const dx = event.clientX - start.clientX,
+		let dx = event.clientX - start.clientX,
 			dy = event.clientY - start.clientY;
 		const threshold = start.pointerType === 'touch' ? 6 : 2;
 		if (!active) {
@@ -147,7 +257,13 @@
 			active = id;
 			heldFrame = press.frame;
 		}
-		guides = edit.update(dx, dy, threshold);
+		if (event.shiftKey && !press.resize) {
+			press.axis ??= Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+			if (press.axis === 'x') dy = 0;
+			else dx = 0;
+		} else press.axis = undefined;
+		const snap = globalState.settings?.persistentUiState.previewSnapping ?? true;
+		guides = edit.update(dx, dy, threshold, snap && !event.altKey);
 	}
 	/** @param {PointerEvent} event Relâchement ou annulation du contact. @returns {void} */
 	function release(event: PointerEvent): void {
@@ -156,9 +272,7 @@
 		const tap = !active && !resize && event.type === 'pointerup';
 		finish(event.type !== 'pointerup');
 		if (tap) {
-			const touch = event.pointerType === 'touch';
-			if (touch || preview?.isPlaying) selection = { id, touch };
-			if (!touch) return;
+			if (event.pointerType !== 'touch') return;
 			if (
 				lastTap?.id === id &&
 				event.timeStamp - lastTap.event.timeStamp < 350 &&
@@ -199,7 +313,6 @@
 <svelte:document
 	onpointerdowncapture={(e) => {
 		if (!surface?.contains(e.target as Node)) {
-			selection = undefined;
 			lastTap = undefined;
 		}
 	}}
@@ -209,6 +322,7 @@
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
 	id="overlay"
+	tabindex="-1"
 	class="absolute inset-0"
 	bind:this={surface}
 	class:cursor-move={!!hovered || !!active}
@@ -216,7 +330,6 @@
 	onpointermove={(e) => {
 		if (!press && e.pointerType !== 'touch') {
 			hovered = hit(e, true);
-			if (!preview?.isPlaying && !selection?.touch) selection = undefined;
 		}
 	}}
 	onpointerleave={() => (hovered = undefined)}
@@ -259,13 +372,26 @@
 	{/if}
 	{#if shown && focused}
 		{#each shown.layers as layer (layer.id)}
-			{#if subtitles.has(layer.id) && (layer.id === focused || collisions.includes(layer.id))}
+			{@const text =
+				subtitles.has(layer.id) ||
+				(project && layer.id.startsWith('custom:') && !!textStyle(project, layer.id, 'text'))}
+			{#if text && (layer.id === focused || collisions.includes(layer.id))}
 				<SubtitleResizeHandles
 					layer={layer.native}
-					touch={selection?.id === layer.id && selection.touch}
+					touch={touchLayer === layer.id}
+					vertical={layer.id === focused && fitsHeight()}
 					collision={collisions.includes(layer.id)}
 					controls={layer.id === focused}
 				/>
+			{:else if layer.id === focused}
+				<span
+					class="preview-layer-frame absolute pointer-events-none"
+					aria-hidden="true"
+					style:left={(layer.rect.left - shown.left) / shown.sx + 'px'}
+					style:top={(layer.rect.top - shown.top) / shown.sy + 'px'}
+					style:width={layer.rect.width / shown.sx + 'px'}
+					style:height={layer.rect.height / shown.sy + 'px'}
+				></span>
 			{/if}
 		{/each}
 		{#if collisions.length}
@@ -277,6 +403,9 @@
 <style>
 	#overlay {
 		touch-action: none;
+	}
+	.preview-layer-frame {
+		outline: 4px solid var(--accent-primary);
 	}
 	.anti-collision-drag-notice {
 		position: absolute;

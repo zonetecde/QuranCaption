@@ -104,12 +104,9 @@ it.each(locales)('formats counts without leaking suffixes or interpolation in %s
 	}
 });
 
-it('matches translated style groups to active JSON metadata', () => {
+it('matches translated style groups to active style metadata', () => {
 	const groups = new Set(['style.groupAdvanced']);
-	for (const file of ['styles', 'globalStyles']) {
-		for (const key of styleGroupKeys(readFileSync('static/styles/' + file + '.json', 'utf8')))
-			groups.add(key);
-	}
+	for (const key of styleGroupKeys()) groups.add(key);
 	const english = messages(modules['/src/lib/i18n/en/index.ts']);
 	expect(
 		Object.keys(english)

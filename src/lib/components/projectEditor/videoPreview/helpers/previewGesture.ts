@@ -1,7 +1,6 @@
 import type { Project } from '$lib/classes/project/Project';
 import type { Style, StyleName } from '$lib/classes/styles';
-import { TrackType } from '$lib/classes/enums';
-import { CustomClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { textClipIds, textStyle } from '$lib/editor/selection/textSelection.svelte';
 import { getProjectSession, projectChanged } from '$lib/editor/session/projectSession';
 import { applyStyleMutation } from '$lib/services/styles/StyleMutationService';
 import { localDelta, type PreviewFrame, type ResizeDirection } from './previewGeometry';
@@ -14,6 +13,7 @@ export type Guides = { x?: number; y?: number };
  * @param {string} id Identifiant du calque natif.
  * @param {boolean} subtitle Sous-titre ou traduction.
  * @param {ResizeDirection} [resize] Poignée locale, absente pour un déplacement.
+ * @param {boolean} [nudge] Pas clavier en pixels logiques, sans magnétisme.
  * @returns {object|undefined} Transaction différée, absente si la cible n'existe plus.
  */
 export function prepareGesture(
@@ -21,86 +21,87 @@ export function prepareGesture(
 	frame: PreviewFrame,
 	id: string,
 	subtitle: boolean,
-	resize?: ResizeDirection
+	resize?: ResizeDirection,
+	nudge = false
 ) {
 	const selected = frame.layers.find((layer) => layer.id === id);
 	if (!selected) return;
 	const { native, rect } = selected;
-	const { videoStyle, timeline } = project.content;
+	const { videoStyle } = project.content;
 	const time = frame.sampleUs / 1000;
 	const custom = id.startsWith('custom:') && !subtitle;
-	const clipId = Number(id.slice(7));
-	const clip = custom
-		? timeline.tracks
-				.filter((track) => track.type === TrackType.CustomClip)
-				.flatMap((track) => track.clips)
-				.find((item) => item.id === clipId)
-		: undefined;
-	const category = clip instanceof CustomClip ? clip.category : undefined;
-	if (custom && !category) return;
 	const target = custom ? undefined : subtitle ? id : 'global';
 	const styles = target ? videoStyle.getStylesOfTarget(target) : undefined;
-	const clipIds = subtitle
-		? project.projectEditorState.stylesEditor.selectedSubtitles.map((clip) => clip.id)
-		: [];
+	const clipIds = textClipIds(project, id);
 	const prefix = subtitle || custom ? '' : (id === 'ayah' ? 'ayah-container' : id) + '-';
 	const fade = Number(
 		videoStyle.getStylesOfTarget('global').findStyle('fade-duration')?.value ?? 0
 	);
 	/** @param {StyleName} name Clé de style. @returns {Style|undefined} Propriété éditée. */
 	function style(name: StyleName): Style | undefined {
-		return category ? category.getStyle(name) : styles?.findStyle(name);
+		return custom ? textStyle(project, id, name) : styles?.findStyle(name);
 	}
 	const horizontal = style(resize ? 'width' : ((prefix + 'horizontal-position') as StyleName));
 	const vertical = style(resize ? 'max-height' : ((prefix + 'vertical-position') as StyleName));
 	if (!horizontal || !vertical) return;
-	/** @param {Style} item Propriété initiale. @returns {number} Valeur animée au temps présenté. */
-	function value(item: Style): number {
+	/** @param {Style} item Propriété initiale. @param {number} [clipId] Portée locale.
+	 * @returns {number} Valeur animée au temps présenté.
+	 */
+	function value(item: Style, clipId?: number): number {
 		return Number(
 			styles
-				? styles.getEffectiveValue(item.id as StyleName, clipIds[0], time, fade)
+				? styles.getEffectiveValue(item.id as StyleName, clipId, time, fade)
 				: item.getValueAt(time, fade)
 		);
 	}
-	const x0 = resize ? (native.frame[2] * 100) / frame.width : value(horizontal);
-	const y0 = resize ? native.frame[3] : value(vertical) + native.collisionY;
 	const { history } = getProjectSession(project);
-	const written = new Map<Style, number>();
-	/** Conserve chaque axe intact sauf la compensation native du sous-titre déplacé.
+	const origins = (clipIds.length ? clipIds : [undefined]).map((clipId) => ({
+		ids: clipId === undefined ? [] : [clipId],
+		x: value(horizontal, clipId),
+		y: value(vertical, clipId) || (resize ? native.frame[3] : 0),
+		written: new Map<Style, number>()
+	}));
+	let started = false;
+	/** Applique le même delta à chaque valeur de départ sans écraser les écarts locaux.
 	 * @param {Style} item Style à modifier.
-	 * @param {number} origin Origine du geste.
 	 * @param {number} delta Variation logique.
 	 * @returns {void}
 	 */
-	function apply(item: Style, origin: number, delta: number): void {
-		const next = Math.round(
-			Math.min(item.valueMax ?? Infinity, Math.max(item.valueMin ?? -Infinity, origin + delta))
-		);
-		const previous = written.get(item);
-		if (previous === next) return;
-		const compensate =
-			item === vertical && !resize && native.collisionY && written.has(horizontal!);
-		if (previous === undefined && !compensate && (Math.abs(delta) < 1e-6 || next === origin))
-			return;
-		if (!written.size) start();
-		written.set(item, next);
-		applyStyleMutation({
-			videoStyle,
-			style: item,
-			target,
-			clipIds,
-			time,
-			value: next,
-			applyBaseValue: (v) => {
-				item.value = v;
-			}
-		});
+	function apply(item: Style, delta: number): void {
+		for (const { ids, x, y, written } of origins) {
+			const compensate = item === vertical && !resize && !nudge && native.collisionY;
+			const origin = item === horizontal ? x : y + (compensate || 0);
+			const min = resize && item === vertical ? 1 : (item.valueMin ?? -Infinity);
+			const next = Math.round(Math.min(item.valueMax ?? Infinity, Math.max(min, origin + delta)));
+			const previous = written.get(item);
+			if (previous === next) continue;
+			if (
+				previous === undefined &&
+				!(compensate && written.has(horizontal!)) &&
+				(Math.abs(delta) < 1e-6 || next === origin)
+			)
+				continue;
+			if (!started) start();
+			written.set(item, next);
+			applyStyleMutation({
+				videoStyle,
+				style: item,
+				target,
+				clipIds: ids,
+				time,
+				value: next,
+				applyBaseValue: (v) => {
+					item.value = v;
+				}
+			});
+		}
 	}
 	/** @returns {void} Arrête la lecture à la première modification effective. */
 	function start(): void {
+		started = true;
 		frame.pauseAt(frame.sampleUs);
 		history.begin(resize ? 'resize subtitle' : 'drag style position');
-		if (!resize) {
+		if (!resize && !nudge) {
 			project.projectEditorState.videoPreview.showAlignmentGridWhileDragging = true;
 			if (subtitle) {
 				const offsets: Record<string, number> = {};
@@ -111,51 +112,72 @@ export function prepareGesture(
 			}
 		}
 	}
-	/** @param {number} dx Écart horizontal en pixels CSS.
-	 * @param {number} dy Écart vertical en pixels CSS.
+	/** @param {'x'|'y'} axis Axe de la vue.
+	 * @param {number} delta Mouvement en pixels CSS.
+	 * @param {Guides} guides Positions des repères retenus.
+	 * @returns {number} Mouvement aligné en pixels CSS.
+	 */
+	function snap(axis: 'x' | 'y', delta: number, guides: Guides): number {
+		if (!delta) return 0;
+		const left = axis === 'x' ? 'left' : 'top';
+		const width = axis === 'x' ? 'width' : 'height';
+		const scale = axis === 'x' ? frame.sx : frame.sy;
+		const start = rect[left] + delta;
+		const size = rect[width];
+		let distance = 6;
+		let correction = 0;
+		/** @param {number} from Repère mobile. @param {number} to Repère fixe. @returns {void} */
+		function match(from: number, to: number): void {
+			if (Math.abs(to - from) >= distance) return;
+			distance = Math.abs(to - from);
+			correction = to - from;
+			guides[axis] = (to - frame[left]) / scale;
+		}
+		const full = frame[width] * scale;
+		match(start + size / 2, frame[left] + full / 2);
+		match(start, frame[left]);
+		match(start + size, frame[left] + full);
+		for (const other of frame.layers) {
+			if (other.id === id) continue;
+			const edge = other.rect[left];
+			const length = other.rect[width];
+			match(start + size / 2, edge + length / 2);
+			for (const target of [edge, edge + length]) {
+				match(start, target);
+				match(start + size, target);
+			}
+		}
+		return delta + correction;
+	}
+
+	/** @param {number} dx Écart horizontal en pixels CSS, ou logiques au clavier.
+	 * @param {number} dy Écart vertical en pixels CSS, ou logiques au clavier.
 	 * @param {number} threshold Tolérance par axe en pixels CSS.
+	 * @param {boolean} [snapping] Magnétisme actif pour ce mouvement.
 	 * @returns {Guides} Guides dans le repère logique de la composition.
 	 */
-	function update(dx: number, dy: number, threshold: number): Guides {
+	function update(dx: number, dy: number, threshold: number, snapping = true): Guides {
 		const guides: Guides = {};
 		if (resize) {
 			const [x, y] = localDelta(native, dx / frame.sx, dy / frame.sy);
-			if (resize.x) apply(horizontal!, x0, (x * 200 * resize.x) / frame.width);
-			if (resize.y) apply(vertical!, y0, Math.max(1 - y0, 2 * y * resize.y));
+			if (resize.x) apply(horizontal!, (x * 200 * resize.x) / frame.width);
+			if (resize.y) apply(vertical!, 2 * y * resize.y);
 			return guides;
 		}
 		if (Math.abs(dx) < threshold) dx = 0;
 		if (Math.abs(dy) < threshold) dy = 0;
-		let x = dx / frame.sx,
-			y = dy / frame.sy;
-		let closestX = 8,
-			closestY = 8;
-		const cx = rect.left + rect.width / 2 + dx,
-			cy = rect.top + rect.height / 2 + dy;
-		for (const other of frame.layers) {
-			if (other.id === id) continue;
-			const tx = other.rect.left + other.rect.width / 2,
-				ty = other.rect.top + other.rect.height / 2;
-			if (dx && Math.abs(tx - cx) < closestX) {
-				closestX = Math.abs(tx - cx);
-				x = (dx + tx - cx) / frame.sx;
-				guides.x = (tx - frame.left) / frame.sx;
-			}
-			if (dy && Math.abs(ty - cy) < closestY) {
-				closestY = Math.abs(ty - cy);
-				y = (dy + ty - cy) / frame.sy;
-				guides.y = (ty - frame.top) / frame.sy;
-			}
+		if (snapping && !nudge) {
+			dx = snap('x', dx, guides);
+			dy = snap('y', dy, guides);
 		}
-		if (dx && guides.x === undefined && Math.abs(x0 + x) <= 50) x = -x0;
-		apply(horizontal!, x0, x);
-		apply(vertical!, y0, y);
+		apply(horizontal!, nudge ? dx : dx / frame.sx);
+		apply(vertical!, nudge ? dy : dy / frame.sy);
 		return guides;
 	}
 	/** @param {boolean} cancel Annuler toute la transaction. @returns {void} */
 	function finish(cancel: boolean): void {
-		if (!written.size) return;
-		if (!resize) {
+		if (!started) return;
+		if (!resize && !nudge) {
 			if (subtitle) frame.setSubtitleDrag();
 			project.projectEditorState.videoPreview.showAlignmentGridWhileDragging = false;
 		}

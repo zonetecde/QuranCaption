@@ -256,7 +256,7 @@
 				></div>{/if}
 		</div>
 	{/if}
-	{#if shown && focused && !globalState.presetLibrary?.isGeneratingPreview}
+	{#if shown && focused}
 		{#each shown.layers as layer (layer.id)}
 			{#if subtitles.has(layer.id) && (layer.id === focused || collisions.includes(layer.id))}
 				<SubtitleResizeHandles

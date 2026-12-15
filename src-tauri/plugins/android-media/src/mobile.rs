@@ -44,19 +44,14 @@ impl<R: Runtime> AndroidMedia<R> {
 
     /// Copie la surface de prévisualisation du projet.
     ///
-    /// @param jpeg Sélectionne le format de la vignette ou le PNG sans perte.
     /// @returns Image encodée par le plugin Android.
-    pub fn capture_preview(&self, jpeg: bool) -> Result<String> {
-        #[derive(serde::Serialize)]
-        struct Request {
-            jpeg: bool,
-        }
+    pub fn capture_preview(&self) -> Result<String> {
         #[derive(serde::Deserialize)]
         struct Capture {
             image: String,
         }
         self.0
-            .run_mobile_plugin::<Capture>("capturePreview", Request { jpeg })
+            .run_mobile_plugin::<Capture>("capturePreview", ())
             .map(|capture| capture.image)
             .map_err(Into::into)
     }

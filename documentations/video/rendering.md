@@ -152,16 +152,25 @@ transaction d'historique en cours.
 
 ### Pipette et vignettes de styles
 
-`platform/styleCapture.ts` garde les commandes desktop existantes. Sur Android,
-`capture_android_preview` demande à `AndroidMediaPlugin` une copie ponctuelle par `PixelCopy` de la
-`SurfaceView` du projet. Elle exclut les panneaux, les barres système et les applications externes.
-Le PNG sert à la pipette et le JPEG au formulaire communautaire. L'encodage se fait hors du fil
-d'interface et ne crée aucun fichier. L'ouverture du formulaire ne publie rien.
+La pipette échantillonne un PNG sans perte. Sur ordinateur, `platform/styleCapture.ts` demande
+`capture_screen_for_color_picker` pour le moniteur contenant la fenêtre. Sur Android,
+`capture_android_preview` appelle `PixelCopy` sur la `SurfaceView` du projet.
 
-Pendant la génération d'une vignette, `NativePreview` filtre les calques personnalisés selon
-l'inclusion dans le préréglage. Masquer un élément HTML ne suffit pas pour un calque rendu par wgpu.
-Cette sélection temporaire ne modifie ni les données du projet ni les légendes envoyées à l'export.
-Le lecteur retrouve ensuite sa position initiale.
+La vignette communautaire suit le chemin des images exportées. L'ouverture du formulaire choisit le
+milieu d'un sous-titre de récitation ou de discours. Régénérer change de sous-titre si possible.
+Modifier les éléments inclus conserve le même sous-titre. `services/styles/renderPresetPreview.ts`
+prépare les ressources sur une copie du projet, projette le segment contenant l'instant choisi et
+filtre ses calques personnalisés. Le lecteur et les éléments de la WebView restent indépendants.
+
+`render_preset_preview` utilise `render/export/offscreen.rs` pour composer et lire les mêmes pixels
+RGBA que l'export PNG. Les dimensions du JPEG restent celles du projet, y compris si elles sont
+impaires. Le moteur encode le JPEG en mémoire à la qualité 92 et renvoie ses octets par IPC. Aucune
+sortie sur disque ni inscription dans la file d'export. Le formulaire ne transmet la vignette à la
+communauté qu'à la demande explicite de publication.
+
+Le formulaire sérialise les rendus et ignore les requêtes remplacées. Un rendu natif déjà envoyé
+peut se terminer. Son résultat est écarté si la sélection, la session ou la révision a changé. La
+fermeture révoque l'URL de l'image et annule les préparations en attente.
 
 ## Du projet aux pixels
 
@@ -272,9 +281,9 @@ temporaire reste hors du document et de l'export.
 
 Dans la console de la WebView de `npm run tauri dev`, avant d'ouvrir le projet, exécuter
 `sessionStorage.setItem('qc.previewGeometry', '1')`. Fermer puis rouvrir l'aperçu si nécessaire. Le
-SVG de diagnostic ignore le pointeur et disparaît pendant la capture d'un préréglage. Le cyan
-pointillé montre le cadre d'édition, le vert l'emprise et l'orange le fond. Inspecter
-`[data-native-layer]` et `data-collision-y` pour identifier les cibles. Désactiver avec
+SVG de diagnostic ignore le pointeur et reste extérieur au rendu des vignettes. Le cyan pointillé
+montre le cadre d'édition, le vert l'emprise et l'orange le fond. Inspecter `[data-native-layer]` et
+`data-collision-y` pour identifier les cibles. Désactiver avec
 `sessionStorage.removeItem('qc.previewGeometry')` puis rouvrir l'aperçu.
 
 Comparer à l'arrêt, en lecture, au survol d'une transition et après plusieurs sauts. Vérifier une
@@ -288,6 +297,7 @@ Depuis `src-tauri`, exécuter séparément les tests optionnels suivants.
 
 ```sh
 cargo test --lib preview_geometry_matches_export -- --ignored --nocapture
+cargo test --lib preset_matches_png -- --ignored --nocapture
 cargo test --release --lib geometry_cost -- --ignored --nocapture
 cargo test --lib preview_ipc_cost -- --ignored --nocapture
 ```

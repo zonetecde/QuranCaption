@@ -25,11 +25,7 @@
 		import.meta.env.DEV &&
 		typeof window !== 'undefined' &&
 		sessionStorage.getItem('qc.previewGeometry') === '1';
-	const frame = $derived(
-		diagnostic && !globalState.presetLibrary?.isGeneratingPreview
-			? nativePlayer?.frameGeometry()
-			: undefined
-	);
+	const frame = $derived(diagnostic ? nativePlayer?.frameGeometry() : undefined);
 	import AntiCollisionNotice from './AntiCollisionNotice.svelte';
 	let {
 		showControls
@@ -385,11 +381,7 @@
 {#if globalState.getVideoPreviewState.isFullscreen}
 	<div
 		class="fullscreen-controls"
-		use:androidBackButton={() => {
-			if (!globalState.presetLibrary.isGeneratingPreview)
-				void toggleFullScreen(globalState.getVideoPreviewState);
-		}}
-		hidden={globalState.presetLibrary.isGeneratingPreview}
+		use:androidBackButton={() => void toggleFullScreen(globalState.getVideoPreviewState)}
 		class:controls-hidden={!fullscreenControlsVisible}
 		inert={!fullscreenControlsVisible}
 		onfocusin={revealFullscreenControls}

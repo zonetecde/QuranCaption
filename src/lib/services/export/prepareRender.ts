@@ -29,18 +29,16 @@ import { SubtitleClip, PredefinedSubtitleClip } from '$lib/classes/timeline/clip
 import type { Project } from '$lib/classes/project/Project';
 import { type default as Exportation, ExportKind } from '$lib/classes/export/Exportation.svelte';
 
-/** Résout les références de la révision et prépare une requête commune aux deux hôtes.
- * @param {Project} project Révision isolée.
- * @param {Exportation} exportData Options enregistrées au moment de la demande.
- * @param {string} destination Chemin desktop ou nom Android.
- * @returns {Promise<object>} Composition et durée de référence de la progression.
+/**
+ * Prépare les ressources de la composition sur une copie du projet.
+ * @param {Project} project Révision isolée de l'éditeur.
+ * @param {AbortSignal} [signal] Interruption d'une génération de vignette.
+ * @returns {Promise<void>} Références, polices et textes prêts à projeter.
  */
-export async function prepareRender(
+export async function prepareRenderResources(
 	project: Project,
-	exportData: Exportation,
-	destination: string
-) {
-	const state = project.projectEditorState.export;
+	signal?: AbortSignal
+): Promise<void> {
 	const speech = project.kind === 'speech';
 	const subtitles = project.content.timeline.getSubtitleTrack();
 	if (speech) {
@@ -51,7 +49,7 @@ export async function prepareRender(
 		await Promise.all([
 			SpeakersManager.loadSpeakers(),
 			prefetchTranscriptReferences(segments),
-			catalog.prepareSpeechReferences(project, catalog.addedTranslationEditions)
+			catalog.prepareSpeechReferences(project, catalog.addedTranslationEditions, { signal })
 		]);
 		// Vérifier les passages avant l'encodage pour éviter un export incomplet.
 		for (const parts of segments) {
@@ -97,7 +95,22 @@ export async function prepareRender(
 	if (mushafs.has('Minimal Quran')) {
 		await MinimalQuranProvider.prefetch();
 	}
+}
 
+/** Résout les références de la révision et prépare une requête commune aux deux hôtes.
+ * @param {Project} project Révision isolée.
+ * @param {Exportation} exportData Options enregistrées au moment de la demande.
+ * @param {string} destination Chemin desktop ou nom Android.
+ * @returns {Promise<object>} Composition et durée de référence de la progression.
+ */
+export async function prepareRender(
+	project: Project,
+	exportData: Exportation,
+	destination: string
+) {
+	const state = project.projectEditorState.export;
+	const subtitles = project.content.timeline.getSubtitleTrack();
+	await prepareRenderResources(project);
 	const fps = exportData.fps || 30;
 	const media = nativeMedia(project, fps);
 	const exportStart = normalizeTimeMs(exportData.videoStartTime || 0);

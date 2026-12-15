@@ -1,4 +1,6 @@
 mod audio;
+pub mod offscreen;
+use offscreen::Offscreen;
 
 use super::*;
 use crate::exports::reservations;
@@ -7,7 +9,7 @@ use std::io::Read;
 use std::io::Write;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
-use wgpu::{BufferUsages, TexelCopyBufferLayout, TextureFormat, TextureUsages};
+use wgpu::BufferUsages;
 
 struct Temp(PathBuf);
 impl Drop for Temp {
@@ -139,6 +141,12 @@ fn run(
     {
         return Err("fps / range".into());
     }
+    if let Some(times) = &out.images {
+        if times.is_empty() {
+            return Err("range".into());
+        }
+        return offscreen::images(&media, atlas, times, &out.path, job);
+    }
     let total_us = out
         .ranges
         .iter()
@@ -150,7 +158,7 @@ fn run(
     let total_us = total_us as u64;
     let total = time::seconds(total_us);
     let transition = 0.4f64.min(total / 2.);
-    let extra = if out.promotion.is_some() && !out.alpha && out.images.is_none() {
+    let extra = if out.promotion.is_some() && !out.alpha {
         3.5 - transition
     } else {
         0.
@@ -160,10 +168,7 @@ fn run(
     } else {
         0.
     };
-    let count = out.images.as_ref().map_or_else(
-        || fps.first_at_or_after(total_us + time::from_seconds(extra)),
-        |v| v.len() as u64,
-    );
+    let count = fps.first_at_or_after(total_us + time::from_seconds(extra));
     if count == 0 {
         return Err("range".into());
     }
@@ -179,66 +184,24 @@ fn run(
     } else {
         "export.mp4"
     });
-    #[cfg(target_os = "android")]
-    let base = if out.images.is_some() {
-        PathBuf::from(&out.path)
-    } else {
-        base
-    };
-    if base.exists() && (out.images.is_some() || !out.overwrite) {
+    if base.exists() && !out.overwrite {
         return Err(format!("EEXIST {}", out.path));
     }
     let ext = base.extension().and_then(|e| e.to_str()).unwrap_or("mp4");
     let temp = Temp(base.with_file_name(format!(".qc-{:016x}.{ext}", rand::random::<u64>())));
-    let sound = if out.images.is_none() {
-        audio::mix(temp.0.with_extension("f32le"), &media, &out, total_us, job)?
-    } else {
-        None
-    };
+    let sound = audio::mix(temp.0.with_extension("f32le"), &media, &out, total_us, job)?;
     let audio_progress = if sound.is_some() { 50 } else { 0 };
     let [width, height] = atlas.output([1920, 1080]);
-    let view = View {
-        size: [width, height],
-        rect: [0., 0., width as f32, height as f32],
-        clip: [0., 0., width as f32, height as f32],
-    };
-    let mut gpu = gpu::Gpu::new(None, &view)?;
-    let limit = gpu.device.limits().max_texture_dimension_2d;
-    if width == 0 || height == 0 || width > limit || height > limit {
-        log::error!("Video compositor: export {width}x{height}, GPU texture limit {limit}");
-        return Err("MULTITRACK_RESOURCE_LIMIT".into());
-    }
-    gpu.captions(atlas);
-    gpu.alpha = out.alpha;
-    // Quatre octets par mot, soit huit pixels par groupe de quatre échantillons de chrominance.
-    let yuv_size = u64::from(width) * u64::from(height) * 3 / 2;
-    let gpu_yuv = cfg!(target_os = "android")
-        && !out.alpha
-        && out.images.is_none()
-        && width % 8 == 0
-        && height >= 8
-        && height % 2 == 0
-        && yuv_size <= u64::from(gpu.device.limits().max_storage_buffer_binding_size);
-    let image = gpu.device.create_texture(&wgpu::TextureDescriptor {
-        label: None,
-        size: wgpu::Extent3d {
-            width,
-            height,
-            depth_or_array_layers: 1,
-        },
-        dimension: wgpu::TextureDimension::D2,
-        format: TextureFormat::Rgba8Unorm,
-        usage: TextureUsages::RENDER_ATTACHMENT
-            | if gpu_yuv {
-                TextureUsages::TEXTURE_BINDING
-            } else {
-                TextureUsages::COPY_SRC
-            },
-        mip_level_count: 1,
-        sample_count: 1,
-        view_formats: &[],
-    });
-    let target = image.create_view(&Default::default());
+    let Offscreen {
+        mut gpu,
+        view,
+        image,
+        target,
+        stride,
+        descriptor,
+        gpu_yuv,
+        yuv_size,
+    } = offscreen::create(atlas, [width, height], out.alpha, true)?;
     // Le GPU convertit la trame suivante pendant que FFmpegKit lit la précédente.
     let converter = gpu_yuv.then(|| {
         let device = &gpu.device;
@@ -272,18 +235,7 @@ fn run(
         });
         (pixels, pipeline, group)
     });
-    let stride = (width * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
-    let descriptor = wgpu::BufferDescriptor {
-        label: None,
-        size: if gpu_yuv {
-            yuv_size
-        } else {
-            u64::from(stride) * u64::from(height)
-        },
-        usage: BufferUsages::COPY_DST | BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    };
-    let depth = if !cfg!(target_os = "android") && out.images.is_none() && count > 1 {
+    let depth = if !cfg!(target_os = "android") && count > 1 {
         2
     } else {
         1
@@ -293,20 +245,7 @@ fn run(
         .collect();
     let input_width = if gpu_yuv { width } else { stride / 4 };
     let mut pending = None;
-    // Les images ne deviennent visibles qu'une fois la série complète.
-    let images = if out.images.is_some() {
-        let parent = base.parent().ok_or("missing output folder")?;
-        std::fs::create_dir_all(parent).map_err(err)?;
-        Some(
-            tempfile::Builder::new()
-                .prefix(".qc-images-")
-                .tempdir_in(parent)
-                .map_err(err)?,
-        )
-    } else {
-        None
-    };
-    let mut pipe = if out.images.is_none() {
+    let (mut encoder, mut input) = {
         let mut args = [
             "-v",
             "error",
@@ -403,46 +342,18 @@ fn run(
         // Le flux brut contient déjà exactement les images de la plage et atrim borne le son.
         // Un second -t arrondirait à l'image la plus proche et pourrait supprimer la dernière.
         args.push(temp.0.to_str().ok_or("UTF-8")?.into());
-        Some(platform::Pipe::writer(args)?)
-    } else {
-        None
+        platform::Pipe::writer(args)?
     };
     let device = gpu.device.clone();
     // L'écriture libère le tampon avant la copie GPU suivante.
     let mut write_frame = |n: u64,
-                           time_ms: f64,
                            buffer: &wgpu::Buffer,
                            submission: wgpu::SubmissionIndex,
                            rx: mpsc::Receiver<Result<(), wgpu::BufferAsyncError>>|
      -> Result<(), String> {
-        device
-            .poll(wgpu::PollType::WaitForSubmissionIndex(submission))
-            .map_err(err)?;
-        rx.recv().map_err(err)?.map_err(err)?;
+        offscreen::wait(&device, submission, rx)?;
         let bytes = buffer.slice(..).get_mapped_range();
-        if let Some((_, input)) = &mut pipe {
-            input.write_all(&bytes).map_err(err)?;
-        } else {
-            // Seule la sortie PNG exige des lignes contiguës sans les octets d'alignement.
-            let mut packed;
-            let pixels: &[u8] = if stride == width * 4 {
-                &bytes
-            } else {
-                let row = (width * 4) as usize;
-                packed = Vec::with_capacity(row * height as usize);
-                for line in bytes.chunks_exact(stride as usize) {
-                    packed.extend_from_slice(&line[..row]);
-                }
-                &packed
-            };
-            let target = images
-                .as_ref()
-                .ok_or("missing image folder")?
-                .path()
-                .join(format!("{:04}_{:.0}ms.png", n + 1, time_ms));
-            image::save_buffer(target, pixels, width, height, image::ColorType::Rgba8)
-                .map_err(err)?;
-        }
+        input.write_all(&bytes).map_err(err)?;
         drop(bytes);
         buffer.unmap();
         job.done.store(
@@ -468,10 +379,7 @@ fn run(
             1. + (t - total) / transition
         }
         .clamp(0., 1.) as f32;
-        let time_ms = if let Some(times) = &out.images {
-            layers = media::Layers::default();
-            times[n as usize]
-        } else {
+        let time_ms = {
             let time = frame_us
                 .saturating_sub(time::from_seconds(lead))
                 .min(total_us - 1);
@@ -497,67 +405,39 @@ fn run(
         let buffer = &buffers[n as usize % depth];
         // Sur Android, lancer le dessin puis libérer l'unique tampon avant sa réutilisation.
         #[cfg(target_os = "android")]
-        if let Some((frame, time, previous, submission, rx)) = pending.take() {
+        if let Some((frame, previous, submission, rx)) = pending.take() {
             gpu.queue.submit([commands.finish()]);
-            write_frame(frame, time, previous, submission, rx)?;
+            write_frame(frame, previous, submission, rx)?;
             commands = gpu.device.create_command_encoder(&Default::default());
         }
         if let Some((pixels, _, _)) = &converter {
             commands.copy_buffer_to_buffer(pixels, 0, buffer, 0, yuv_size);
         } else {
-            commands.copy_texture_to_buffer(
-                image.as_image_copy(),
-                wgpu::TexelCopyBufferInfo {
-                    buffer,
-                    layout: TexelCopyBufferLayout {
-                        offset: 0,
-                        bytes_per_row: Some(stride),
-                        rows_per_image: None,
-                    },
-                },
-                image.size(),
-            );
+            offscreen::copy_rgba(&mut commands, &image, buffer, stride);
         }
-        let submission = gpu.queue.submit([commands.finish()]);
-        let slice = buffer.slice(..);
-        let (tx, rx) = mpsc::channel();
-        slice.map_async(wgpu::MapMode::Read, move |r| {
-            let _ = tx.send(r);
-        });
+        let (submission, rx) = offscreen::submit(&gpu, commands, buffer);
         // Sur desktop, la copie peut déjà être en vol dans l'autre tampon.
         #[cfg(desktop)]
-        if let Some((frame, time, previous, submission, rx)) = pending.take() {
-            write_frame(frame, time, previous, submission, rx)?;
+        if let Some((frame, previous, submission, rx)) = pending.take() {
+            write_frame(frame, previous, submission, rx)?;
         }
-        if n + 1 == count || out.images.is_some() {
-            write_frame(n, time_ms, buffer, submission, rx)?;
+        if n + 1 == count {
+            write_frame(n, buffer, submission, rx)?;
         } else {
-            pending = Some((n, time_ms, buffer, submission, rx));
+            pending = Some((n, buffer, submission, rx));
         }
     }
-    if let Some((mut encoder, input)) = pipe {
-        drop(input);
-        encoder.finish()?;
-        if job.cancel.load(Ordering::Acquire) {
-            return Err("EXPORT_CANCELLED".into());
-        }
-        #[cfg(any(windows, target_os = "macos"))]
-        if out.overwrite {
-            std::fs::rename(&temp.0, &base).map_err(err)?;
-            return Ok(out.path);
-        }
-        return platform::publish(&temp.0, &out.path);
+    drop(input);
+    encoder.finish()?;
+    if job.cancel.load(Ordering::Acquire) {
+        return Err("EXPORT_CANCELLED".into());
     }
-    if let Some(images) = images {
-        if job.cancel.load(Ordering::Acquire) {
-            return Err("EXPORT_CANCELLED".into());
-        }
-        if base.exists() {
-            return Err(format!("EEXIST {}", out.path));
-        }
-        std::fs::rename(images.path(), &base).map_err(err)?;
+    #[cfg(any(windows, target_os = "macos"))]
+    if out.overwrite {
+        std::fs::rename(&temp.0, &base).map_err(err)?;
+        return Ok(out.path);
     }
-    Ok(out.path)
+    platform::publish(&temp.0, &out.path)
 }
 
 /// Relit l'export encodé pour contrôler le fondu, le déplacement animé et la balance.

@@ -6,6 +6,8 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         #[cfg(all(feature = "native-preview", any(windows, target_os = "macos", target_os = "android")))]
         crate::render::export::render_project,
         #[cfg(all(feature = "native-preview", any(windows, target_os = "macos", target_os = "android")))]
+        crate::render::export::offscreen::render_preset_preview,
+        #[cfg(all(feature = "native-preview", any(windows, target_os = "macos", target_os = "android")))]
         crate::render::export::cancel_export,
         #[cfg(all(feature = "native-preview", any(windows, target_os = "macos", target_os = "android")))]
         crate::render::export::render_progress,
@@ -128,8 +130,6 @@ pub fn register_invoke_handler(builder: tauri::Builder<tauri::Wry>) -> tauri::Bu
         crate::integrations::discord::clear_discord_activity,
         #[cfg(desktop)]
         crate::integrations::discord::close_discord_rpc,
-        #[cfg(desktop)]
-        crate::app::screenshot::capture_window_screenshot,
         #[cfg(desktop)]
         crate::app::screenshot::capture_screen_for_color_picker,
         crate::media::waveform::get_audio_waveform,

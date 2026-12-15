@@ -28,7 +28,7 @@ pub struct Caption {
     start: f64,
     end: f64,
     size: Point,
-    output: [u32; 2],
+    pub(super) output: [u32; 2],
     rows: Vec<Row>,
 }
 

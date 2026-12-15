@@ -1,7 +1,6 @@
 import { editorSignal } from '$lib/editor/session/projectSession';
-import { toggleFullScreen } from '$lib/components/projectEditor/videoPreview/toggleFullScreen';
-import { tick } from 'svelte';
-import { captureStyleImage } from '$lib/platform/styleCapture';
+import { projectTask } from '$lib/services/providers/projectTask';
+import { renderPresetPreview } from '$lib/services/styles/renderPresetPreview';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { publishCommunityPreset } from '$lib/services/styles/StylePresetLibraryService';
 import { loadPopularTags } from './communityActions';
@@ -10,12 +9,17 @@ import {
 	getCurrentResolution,
 	getDefaultPresetName,
 	getPublishTags,
-	wait
+	setsEqual
 } from './presetUtils';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import toast from 'svelte-5-french-toast';
 import { AnalyticsService } from '$lib/services/app/AnalyticsService';
+
+let owner: AbortSignal | undefined;
+let generation: AbortController | undefined;
+let pending = Promise.resolve();
+let previewCurrent: (() => boolean) | undefined;
 
 /**
  * Ouvre le formulaire de publication et génère automatiquement une preview.
@@ -24,6 +28,10 @@ import { AnalyticsService } from '$lib/services/app/AnalyticsService';
  */
 export function openPublishForm(): void {
 	const state = globalState.presetLibrary;
+	const project = globalState.currentProject;
+	if (!project) return;
+	owner = editorSignal(project);
+	owner?.addEventListener('abort', closePublishForm, { once: true });
 	state.publishMode = true;
 	state.publishName = getDefaultPresetName();
 	state.publishError = null;
@@ -40,10 +48,13 @@ export function openPublishForm(): void {
  */
 export function closePublishForm(): void {
 	const state = globalState.presetLibrary;
+	owner?.removeEventListener('abort', closePublishForm);
+	owner = undefined;
+	generation?.abort();
+	generation = undefined;
+	state.isGeneratingPreview = false;
 	state.publishMode = false;
-	if (state.publishPreviewUrl) URL.revokeObjectURL(state.publishPreviewUrl);
-	state.publishPreviewUrl = '';
-	state.publishPreviewBlob = null;
+	setPublishPreviewBlob(null);
 	state.publishError = null;
 	state.lastPreviewClipId = null;
 	state.includedCustomClipIds = new Set();
@@ -56,9 +67,10 @@ export function closePublishForm(): void {
  * Évite de réutiliser le même clip que la preview précédente
  * quand plusieurs sous-titres sont disponibles.
  *
+ * @param {boolean} keepClip Conserver le même instant lors du choix des éléments.
  * @returns {number | null} Timing en millisecondes, ou null si aucun sous-titre n'existe.
  */
-export function getRandomSubtitlePreviewTime(): number | null {
+function getRandomSubtitlePreviewTime(keepClip: boolean): number | null {
 	const state = globalState.presetLibrary;
 
 	const clips = globalState.getSubtitleTrack.clips.filter(
@@ -74,10 +86,10 @@ export function getRandomSubtitlePreviewTime(): number | null {
 			? clips.filter((clip) => clip.id !== state.lastPreviewClipId)
 			: clips;
 
-	const clip = candidates[Math.floor(Math.random() * candidates.length)];
+	const previous = keepClip && clips.find((item) => item.id === state.lastPreviewClipId);
+	const clip = previous || candidates[Math.floor(Math.random() * candidates.length)];
 	state.lastPreviewClipId = clip.id;
-	const midTime = clip.startTime + (clip.endTime - clip.startTime) / 2;
-	return Math.round(midTime);
+	return clip.startTime + (clip.endTime - clip.startTime) / 2;
 }
 
 /**
@@ -85,77 +97,62 @@ export function getRandomSubtitlePreviewTime(): number | null {
  *
  * Révoque l'URL objet précédente pour éviter les fuites mémoire.
  *
- * @param {Blob} blob Nouvelle image de preview.
+ * @param {Blob|null} blob Nouvelle image ou retrait de la précédente.
  * @returns {void}
  */
-export function setPublishPreviewBlob(blob: Blob): void {
+function setPublishPreviewBlob(blob: Blob | null): void {
 	const state = globalState.presetLibrary;
 	if (state.publishPreviewUrl) URL.revokeObjectURL(state.publishPreviewUrl);
 	state.publishPreviewBlob = blob;
-	state.publishPreviewUrl = URL.createObjectURL(blob);
+	state.publishPreviewUrl = blob ? URL.createObjectURL(blob) : '';
+	if (!blob) previewCurrent = undefined;
 }
 
 /**
- * Cadre un verset pour le formulaire de publication puis rétablit le lecteur.
- * @returns {Promise<void>} Capture terminée ou erreur signalée dans le formulaire.
+ * Sérialise les rendus GPU et ignore les demandes remplacées avant ou pendant le rendu.
+ * @param {boolean} [keepClip] Conserver le sous-titre si seule la sélection change.
+ * @returns {Promise<void>} Fin de la demande, y compris si elle est devenue obsolète.
  */
-export async function generatePublishPreview(): Promise<void> {
+export function generatePublishPreview(keepClip = false): Promise<void> {
 	const state = globalState.presetLibrary;
-	if (state.isGeneratingPreview) return;
-
+	const project = globalState.currentProject;
+	if (!project || !state.publishMode || state.isPublishing) return Promise.resolve();
+	generation?.abort();
+	generation = new AbortController();
+	const { signal } = generation;
+	const current = projectTask(project);
+	const included = new Set(state.includedCustomClipIds);
+	const timing = getRandomSubtitlePreviewTime(keepClip);
 	state.isGeneratingPreview = true;
 	state.publishError = null;
-
-	try {
-		const timing = getRandomSubtitlePreviewTime();
-		if (timing === null) {
-			state.publishError = get(LL).style.subtitleRequiredForPreview();
-			toast.error(state.publishError);
-			return;
-		}
-
-		const project = globalState.currentProject;
-		if (!project) return;
-		const signal = editorSignal(project);
-		const player = project.projectEditorState.videoPreview;
-		const wasFullscreen = player.isFullscreen;
-		const wasPlaying = player.isPlaying;
-
-		const timeline = globalState.getTimelineState;
-		const initialTime = timeline.cursorPosition;
-		if (wasPlaying) player.togglePlayPause();
-		const included = new Set(state.includedCustomClipIds);
+	setPublishPreviewBlob(null);
+	state.lastCapturedInclusion = null;
+	pending = pending.then(async () => {
+		if (signal.aborted) return;
 		try {
-			timeline.cursorPosition = timing;
-			timeline.movePreviewTo = timing;
-			globalState.updateVideoPreviewUI();
-			await tick();
-			await wait(350);
-			if (signal?.aborted) return;
-			if (!wasFullscreen && state.publishMode) {
-				await toggleFullScreen(player);
-				await wait(500);
+			if (!current()) {
+				state.publishError = get(LL).style.regeneratePreviewWarning();
+				return;
 			}
-			if (signal?.aborted || !state.publishMode || !player.isFullscreen) return;
-			const image = await captureStyleImage('preset');
-			if (signal?.aborted || !state.publishMode) return;
+			if (timing === null) throw new Error(get(LL).style.subtitleRequiredForPreview());
+			const image = await renderPresetPreview(project, timing, included, signal);
+			if (signal.aborted) return;
+			if (!current() || !setsEqual(included, state.includedCustomClipIds)) {
+				state.publishError = get(LL).style.regeneratePreviewWarning();
+				return;
+			}
 			setPublishPreviewBlob(image);
+			previewCurrent = current;
 			state.lastCapturedInclusion = included;
+		} catch (error) {
+			if (signal.aborted) return;
+			state.publishError = error instanceof Error ? error.message : String(error);
+			toast.error(state.publishError);
 		} finally {
-			timeline.cursorPosition = initialTime;
-			timeline.movePreviewTo = initialTime;
-			if (!wasFullscreen && player.isFullscreen) {
-				if (signal?.aborted) player.isFullscreen = false;
-				else await toggleFullScreen(player);
-			}
-			if (!signal?.aborted && wasPlaying) player.playFrom(initialTime);
+			if (!signal.aborted) state.isGeneratingPreview = false;
 		}
-	} catch (error) {
-		state.publishError = error instanceof Error ? error.message : String(error);
-		toast.error(state.publishError);
-	} finally {
-		state.isGeneratingPreview = false;
-	}
+	});
+	return pending;
 }
 
 /**
@@ -165,7 +162,15 @@ export async function generatePublishPreview(): Promise<void> {
  */
 export async function publishPreset(): Promise<void> {
 	const state = globalState.presetLibrary;
-	if (!state.publishPreviewBlob) return;
+	if (!state.publishPreviewBlob || state.isGeneratingPreview || state.isPublishing) return;
+	if (
+		!previewCurrent?.() ||
+		!state.lastCapturedInclusion ||
+		!setsEqual(state.includedCustomClipIds, state.lastCapturedInclusion)
+	) {
+		state.publishError = get(LL).style.regeneratePreviewWarning();
+		return;
+	}
 
 	state.isPublishing = true;
 	state.publishError = null;

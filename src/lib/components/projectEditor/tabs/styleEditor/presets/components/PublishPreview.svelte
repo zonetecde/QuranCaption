@@ -20,22 +20,22 @@
 			<div class="flex h-full flex-col items-center justify-center gap-2 text-center">
 				<span class="material-icons-outlined text-2xl text-thirdly"> add_photo_alternate </span>
 				<p class="px-4 text-xs text-thirdly">
-					{$LL.style.generatePreviewHint()}
+					{isGeneratingPreview ? $LL.common.generating() : $LL.style.generatePreviewHint()}
 				</p>
 			</div>
 		{/if}
 	</div>
 	<div class="flex items-center justify-between gap-3 border-t border-color p-3">
 		<p class="min-w-0 text-xs text-secondary">
-			{publishPreviewBlob ? $LL.style.previewReady() : $LL.style.subtitleRequiredForPreview()}
+			{publishPreviewBlob ? $LL.style.previewReady() : ''}
 		</p>
 		<button
 			class="btn shrink-0 px-3 py-1.5 text-xs"
 			type="button"
-			onclick={generatePublishPreview}
-			disabled={isGeneratingPreview}
+			onclick={() => void generatePublishPreview()}
+			disabled={globalState.presetLibrary.isPublishing}
 		>
-			{isGeneratingPreview ? $LL.common.generating() : $LL.style.regeneratePreview()}
+			{$LL.style.regeneratePreview()}
 		</button>
 	</div>
 </div>

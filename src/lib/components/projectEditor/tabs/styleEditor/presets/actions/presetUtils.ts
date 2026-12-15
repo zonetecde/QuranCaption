@@ -173,16 +173,6 @@ export function setsEqual(a: Set<number>, b: Set<number>): boolean {
 }
 
 /**
- * Attend un délai donné (utile pour laisser le navigateur render après un seek).
- *
- * @param {number} ms Délai en millisecondes.
- * @returns {Promise<void>}
- */
-export function wait(ms: number): Promise<void> {
-	return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/**
  * Retourne la liste des clips customs affichables pour les checkboxes d'inclusion.
  *
  * @returns {Array<{id: number; type: string; category?: object}>} Clips customs.

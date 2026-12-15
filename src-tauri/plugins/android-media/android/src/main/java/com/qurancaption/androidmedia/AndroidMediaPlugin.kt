@@ -154,11 +154,6 @@ class SecureKeyArgs {
     lateinit var key: String
 }
 
-@InvokeArg
-class CapturePreviewArgs {
-    var jpeg: Boolean = false
-}
-
 @TauriPlugin(permissions = [
     Permission(strings = [Manifest.permission.WRITE_EXTERNAL_STORAGE], alias = "downloads")
 ])
@@ -195,11 +190,10 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
 
     /**
      * Copie uniquement la surface vidéo, sans inclure les panneaux ni les autres applications.
-     * @param invoke Demande de capture JPEG pour un preset ou PNG pour la pipette.
+     * @param invoke Demande de capture PNG pour la pipette.
      */
     @Command
     fun capturePreview(invoke: Invoke) {
-        val jpeg = invoke.parseArgs(CapturePreviewArgs::class.java).jpeg
         hostActivity.runOnUiThread {
             try {
                 val view = requireNotNull(previewView)
@@ -212,9 +206,8 @@ class AndroidMediaPlugin(activity: Activity) : Plugin(activity) {
                     } else {
                         kotlin.concurrent.thread(name = "qc-preview-image") {
                             try {
-                                val format = if (jpeg) Bitmap.CompressFormat.JPEG else Bitmap.CompressFormat.PNG
                                 val data = ByteArrayOutputStream()
-                                check(image.compress(format, 92, data))
+                                check(image.compress(Bitmap.CompressFormat.PNG, 100, data))
                                 val encoded = Base64.encodeToString(data.toByteArray(), Base64.NO_WRAP)
                                 invoke.resolve(JSObject().apply { put("image", encoded) })
                             } catch (error: Exception) {

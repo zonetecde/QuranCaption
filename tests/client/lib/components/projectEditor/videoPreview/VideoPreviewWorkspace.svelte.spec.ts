@@ -433,7 +433,7 @@ test('replays the same passage from its first millisecond without pausing anothe
 	]);
 });
 
-test('includes only requested custom layers while capturing a preset and restores the preview', async () => {
+test('keeps all preview layers and avoids repainting while a preset is rendered offscreen', async () => {
 	createProject();
 	const library = globalState.presetLibrary;
 	const originalSelection = library.includedCustomClipIds;
@@ -449,22 +449,16 @@ test('includes only requested custom layers while capturing a preset and restore
 				{
 					request: expect.objectContaining({
 						action: 'load',
-						captions: [{ rows: [{ id: 'arabic' }, { id: 'custom:42' }] }]
-					})
-				}
-			]);
-		library.isGeneratingPreview = false;
-		await expect
-			.poll(() => vi.mocked(invoke).mock.calls)
-			.toContainEqual([
-				'native_preview',
-				{
-					request: expect.objectContaining({
-						action: 'paint',
 						captions: [{ rows: captionLayers.map((id) => ({ id })) }]
 					})
 				}
 			]);
+		library.isGeneratingPreview = false;
+		await new Promise(requestAnimationFrame);
+		expect(vi.mocked(invoke).mock.calls).not.toContainEqual([
+			'native_preview',
+			{ request: expect.objectContaining({ action: 'paint' }) }
+		]);
 	} finally {
 		captionLayers.length = 0;
 		library.isGeneratingPreview = false;

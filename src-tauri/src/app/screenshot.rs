@@ -1,22 +1,5 @@
 use tauri::Manager;
 
-/// Capture l'intégralité du contenu de la fenêtre principale via l'API native du système.
-///
-/// Passe la fenêtre en plein écran au préalable pour que la preview vidéo occupe
-/// tout l'espace, puis capture l'intégralité du moniteur avec DXGI (Windows) / CGDisplay (macOS).
-#[tauri::command]
-pub async fn capture_window_screenshot(app: tauri::AppHandle) -> Result<Vec<u8>, String> {
-    let window = app
-        .get_webview_window("main")
-        .ok_or_else(|| "Main window not found".to_string())?;
-
-    let pos = window.outer_position().map_err(|e| e.to_string())?;
-    let size = window.outer_size().map_err(|e| e.to_string())?;
-    let (x, y) = window_center(pos.x, pos.y, size.width, size.height);
-
-    capture_screen_at(x, y, image::ImageOutputFormat::Jpeg(92))
-}
-
 /// Capture le moniteur contenant Quran Caption en PNG pour préserver les couleurs exactes.
 #[tauri::command]
 pub async fn capture_screen_for_color_picker(app: tauri::AppHandle) -> Result<Vec<u8>, String> {
@@ -28,16 +11,6 @@ pub async fn capture_screen_for_color_picker(app: tauri::AppHandle) -> Result<Ve
     let size = window.outer_size().map_err(|e| e.to_string())?;
     let (x, y) = window_center(pos.x, pos.y, size.width, size.height);
 
-    capture_screen_at(x, y, image::ImageOutputFormat::Png)
-}
-
-/// Calcule un point intérieur à la fenêtre pour identifier son moniteur.
-fn window_center(x: i32, y: i32, width: u32, height: u32) -> (i32, i32) {
-    (x + (width / 2) as i32, y + (height / 2) as i32)
-}
-
-/// Capture le moniteur situé aux coordonnées données dans le format demandé.
-fn capture_screen_at(x: i32, y: i32, format: image::ImageOutputFormat) -> Result<Vec<u8>, String> {
     let screen = screen_for_point(x, y)?;
 
     let image = screen.capture().map_err(|e| e.to_string())?;
@@ -45,10 +18,15 @@ fn capture_screen_at(x: i32, y: i32, format: image::ImageOutputFormat) -> Result
     let mut buffer: Vec<u8> = Vec::new();
     let mut cursor = std::io::Cursor::new(&mut buffer);
     image
-        .write_to(&mut cursor, format)
+        .write_to(&mut cursor, image::ImageOutputFormat::Png)
         .map_err(|e| e.to_string())?;
 
     Ok(buffer)
+}
+
+/// Calcule un point intérieur à la fenêtre pour identifier son moniteur.
+fn window_center(x: i32, y: i32, width: u32, height: u32) -> (i32, i32) {
+    (x + (width / 2) as i32, y + (height / 2) as i32)
 }
 
 /// Sélectionne un moniteur énuméré sans dépendre de `MonitorFromPoint`.

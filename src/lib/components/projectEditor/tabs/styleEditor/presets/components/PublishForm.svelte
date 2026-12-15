@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { closePublishForm, publishPreset } from '../actions/publishActions';
+	import {
+		closePublishForm,
+		generatePublishPreview,
+		publishPreset
+	} from '../actions/publishActions';
 	import { getClipLabel, getCustomClipsForUI, setsEqual } from '../actions/presetUtils';
 	import PublishPreview from './PublishPreview.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -43,6 +47,7 @@
 			next.delete(id);
 		}
 		state.includedCustomClipIds = next;
+		void generatePublishPreview(true);
 	}
 </script>
 
@@ -104,7 +109,7 @@
 						<input
 							type="checkbox"
 							class="mt-0.5 accent-[var(--accent-primary)]"
-							disabled={isGeneratingPreview}
+							disabled={isPublishing}
 							checked={includedCustomClipIds.has(clip.id)}
 							onclick={(e) => toggleCustomClip(clip.id, e.currentTarget.checked)}
 						/>

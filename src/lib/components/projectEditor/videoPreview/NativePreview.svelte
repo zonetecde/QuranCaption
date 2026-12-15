@@ -139,16 +139,6 @@
 			const global = active?.rows.find((row) => row.id === 'global');
 			if (global) global.styles['preview-drag'] = { target, offsets };
 		}
-		// Les éléments personnalisés sont rendus dans la surface, hors du DOM.
-		const library = globalState.presetLibrary;
-		if (library?.isGeneratingPreview) {
-			for (const caption of captions) {
-				caption.rows = caption.rows.filter(
-					({ id }) =>
-						!id.startsWith('custom:') || library.includedCustomClipIds.has(Number(id.slice(7)))
-				);
-			}
-		}
 		return JSON.stringify(captions);
 	});
 	const sceneMedia = $derived.by(() => {

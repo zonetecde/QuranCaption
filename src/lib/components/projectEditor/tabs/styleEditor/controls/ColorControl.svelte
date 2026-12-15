@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { androidBackButton } from '$lib/platform/android/back';
-	import { captureStyleImage } from '$lib/platform/styleCapture';
+	import { captureColorPickerImage } from '$lib/platform/styleCapture';
 	import { onDestroy } from 'svelte';
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
@@ -137,7 +137,7 @@
 		isCapturingScreen = true;
 		const loadingToast = toast.loading(get(LL).common.loading(), { position: 'bottom-left' });
 		try {
-			screenCaptureUrl = URL.createObjectURL(await captureStyleImage('color'));
+			screenCaptureUrl = URL.createObjectURL(await captureColorPickerImage());
 		} catch (error) {
 			console.error('Could not capture the screen for color selection.', error);
 		} finally {

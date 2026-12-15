@@ -6,19 +6,17 @@ use tauri_plugin_android_media::AndroidMediaExt;
 /// Transmet les octets de l'aperçu à la WebView sans fichier ni accès à l'écran système.
 ///
 /// @param app_handle Handle de l'application.
-/// @param jpeg Vignette JPEG ou échantillonnage PNG.
 /// @returns Données binaires de l'image ou erreur native.
 #[cfg(target_os = "android")]
 #[tauri::command]
 pub async fn capture_android_preview(
     app_handle: tauri::AppHandle,
-    jpeg: bool,
 ) -> Result<tauri::ipc::Response, String> {
     use base64::{engine::general_purpose::STANDARD, Engine};
     tokio::task::spawn_blocking(move || {
         let image = app_handle
             .android_media()
-            .capture_preview(jpeg)
+            .capture_preview()
             .map_err(|error| error.to_string())?;
         STANDARD
             .decode(image)

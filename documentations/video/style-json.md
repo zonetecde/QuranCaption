@@ -28,8 +28,7 @@ métadonnées `ui` des JSON.
 
 Les catalogues JSON permettent de partager les valeurs par défaut et les identifiants avec les
 préréglages sans recopier la disposition dans les composants. Les contrôles existants exploitent les
-types de `classes/videoStyles/types.ts`. Un changement d'ordre des groupes ne modifie pas le
-montage.
+types de `classes/styles/types.ts`. Un changement d'ordre des groupes ne modifie pas le montage.
 
 À un temps absolu donné, `StyleOverrideService` lit la valeur de base et ses images clés, puis
 applique la surcharge du clip si la cible l'autorise, puis ses images clés locales. Une valeur
@@ -226,17 +225,16 @@ existant vers une autre catégorie uniquement pour modifier sa position visuelle
 ### 2. Choisir un identifiant stable
 
 L’identifiant ne doit pas entrer en collision avec un autre style de la même cible. Un renommage
-ultérieur exige une migration explicite, car les projets enregistrent les valeurs par identifiant.
+ultérieur modifie le contrat des projets et préréglages qui utilisent cet identifiant.
 
-Ajoutez également l’identifiant à l’union appropriée dans
-`src/lib/classes/videoStyles/styleNames.ts`, puis à l’union globale `StyleName` si une nouvelle
-union est créée.
+Ajoutez également l’identifiant à l’union appropriée dans `src/lib/classes/styles/styleNames.ts`,
+puis à l’union globale `StyleName` si une nouvelle union est créée.
 
 ### 3. Définir le contrôle et le rendu
 
 - Choisissez le bon `valueType`.
-- Réutilisez le composant correspondant dans `styleEditor/controls`. Un nouveau `valueType` exige un
-  composant dédié et son branchement minimal dans `Style.svelte`.
+- Réutilisez le composant correspondant dans `components/projectEditor/tabs/styleEditor/controls`.
+  Un nouveau `valueType` exige un composant dédié et son branchement minimal dans `Style.svelte`.
 - Ajoutez les limites et le `step` pour un nombre.
 - Ajoutez toutes les `options` pour un select.
 - Vérifiez l’unité attendue par le rendu : pixels, millisecondes, ratio de `0` à `1`, etc.
@@ -267,9 +265,10 @@ Ne lancez pas manuellement la génération des types i18n : le hook pre-commit s
 ### 6. Déclarer les dépendances
 
 Le composant `StyleEditorSettings.svelte` résout la sélection et exclut les contrôles impossibles
-avec `isStyleUnsupported()`. La fonction `isStyleInactive()` dans `styleEditor/styleDependencies.ts`
-reçoit les valeurs de cette sélection et applique les prérequis. Une sélection mixte garde
-accessibles les contrôles utiles à au moins un clip.
+avec `isStyleUnsupported()`. La fonction `isStyleInactive()` dans
+`components/projectEditor/tabs/styleEditor/styleDependencies.ts` reçoit les valeurs de cette
+sélection et applique les prérequis. Une sélection mixte garde accessibles les contrôles utiles à au
+moins un clip.
 
 Lorsqu’un style enfant dépend d’un toggle ou d’un mode, ajoutez la règle correspondante. En mode
 recherche, le contrôle peut rester visible mais doit être désactivé si son prérequis est inactif.
@@ -280,11 +279,11 @@ Une modification de valeur doit continuer à passer par `Style.svelte` ou être 
 `ProjectHistoryManager`. Ne modifiez pas directement l’état d’un projet depuis un nouveau contrôle
 sans historique.
 
-### 8. Déterminer si une migration est nécessaire
+### 8. Vérifier le contrat de sauvegarde
 
 Pour un simple ajout :
 
-- `ensureStylesSchemaUpToDate()` ajoute le style manquant aux anciens projets ;
+- `ensureStylesSchemaUpToDate()` ajoute le style manquant aux projets V4 incomplets ;
 - les valeurs existantes ne sont pas écrasées ;
 - les listes `options` des selects peuvent être rafraîchies ;
 - les déclarations `css` des styles et composites sont réactualisées depuis le catalogue sans
@@ -300,8 +299,15 @@ Prévoir une évolution explicite du format V4 et des contrats de préréglages 
 - nettoyer un ancien champ persistant.
 
 Les métadonnées `ui` ne sont pas enregistrées dans les projets. Elles sont non énumérables et sont
-réhydratées depuis les JSON par `MigrationService.HydrateStyleEditorUiMetadata()` avant l’affichage
-d’un projet existant. L’historique conserve les objets touchés et leurs métadonnées.
+réhydratées depuis les JSON par `videoStyle.hydrateStyleEditorUiMetadata()` dans `loadEditorProject`
+avant l’affichage d’un projet existant. L’historique conserve les objets touchés et leurs
+métadonnées.
+
+Pour les préréglages, `components/projectEditor/tabs/styleEditor/presets/actions/importActions.ts`
+traite les fichiers et les confirmations dans l'onglet Styles.
+`services/styles/StylePresetApplicationService.ts` applique les choix au document fourni dans une
+transaction commune à l'éditeur et aux lots. La navigation vers une catégorie utilise
+`editor/styles/styleNavigation.ts`.
 
 Changer uniquement `ui.panel`, `ui.groups` ou `ui.headerStyle` ne nécessite donc aucune migration
 persistante.

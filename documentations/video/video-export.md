@@ -6,10 +6,11 @@ prévisualisation. Le code historique des captures DOM, PNG et plans TGA est dé
 
 ## De l'interface au fichier
 
-1. `src/lib/classes/Exporter.ts` capture la révision demandée avant les attentes asynchrones. Le nom
-   et le chemin validés restent liés à cette demande. Les plages d'un même export partent de la même
-   copie. Le lot appelle `queueProjectVideo` avec le projet et le chemin réservés pour chaque
-   entrée. `ExportService` écrit la copie V4 dans le dossier des exports et conserve les préférences
+1. `src/lib/services/export/Exporter.ts` capture la révision demandée avant les attentes
+   asynchrones. Le nom et le chemin validés restent liés à cette demande. Les plages d'un même
+   export partent de la même copie. Le lot appelle `queueProjectVideo` avec le projet et le chemin
+   réservés pour chaque entrée. `ExportQueue.enqueue` réserve les ressources auprès de Rust.
+   `ExportService` écrit la copie V4 dans le dossier des exports et conserve les préférences
    d'encodage avec le travail. `ExporterWorkspace.svelte` recharge cette copie sans installer de
    projet actif. Il précharge les variantes arabes des valeurs de base, des surcharges et des images
    clés, puis construit `media`, `captions` et `output`. Les fichiers média restent référencés par
@@ -20,19 +21,19 @@ prévisualisation. Le code historique des captures DOM, PNG et plans TGA est dé
    exclusions. Le rendu avance à la cadence de sortie et retrouve, pour chaque image, le temps dans
    le projet. Un saut de plage réinitialise les décodeurs. La durée ajoutée par une carte
    promotionnelle éventuelle est prise en compte séparément.
-3. `src-tauri/src/native_preview/export.rs` reçoit `render_project`, enregistre le travail par
-   `exportId` et lance la composition hors écran. Sur desktop, deux tampons alternent entre
-   `Gpu::draw` et FFmpeg. On attend uniquement la soumission de la trame à écrire, puis on vide la
-   file dans l'ordre en fin de vidéo. Les lignes RGBA sont alignées sur 256 octets. FFmpeg reçoit la
-   largeur `stride / 4` et un `crop` à l'origine avant les autres filtres si nécessaire (1088 → 1080
-   pixels en portrait). Seules les sorties PNG du mode « images » exigent une copie des lignes
-   compactes côté CPU. Une image seule utilise un seul tampon.
-4. `mix_audio` intersecte les clips et les plages, applique leurs offsets et volumes, puis prépare
-   un PCM stéréo flottant à 48 kHz. Des blocs bornés ouvrent uniquement les décodeurs des sources
-   qui se chevauchent. Le rendu signale la limite à 16 sources simultanées sur Android et 64 sur
-   desktop. Le PCM temporaire préserve les plages silencieuses et occupe environ 23 Mo par minute de
-   sortie. FFmpeg applique les fondus de sortie et encode le MP4 avec AAC. L'export est terminé
-   après fermeture du flux, validation de l'encodeur et publication du fichier.
+3. `src-tauri/src/render/export.rs` reçoit `render_project`, enregistre le travail par `exportId` et
+   lance la composition hors écran. Sur desktop, deux tampons alternent entre `Gpu::draw` et FFmpeg.
+   On attend uniquement la soumission de la trame à écrire, puis on vide la file dans l'ordre en fin
+   de vidéo. Les lignes RGBA sont alignées sur 256 octets. FFmpeg reçoit la largeur `stride / 4` et
+   un `crop` à l'origine avant les autres filtres si nécessaire (1088 → 1080 pixels en portrait).
+   Seules les sorties PNG du mode « images » exigent une copie des lignes compactes côté CPU. Une
+   image seule utilise un seul tampon.
+4. `mix` dans `render/export/audio.rs` intersecte les clips et les plages, applique leurs offsets et
+   volumes, puis prépare un PCM stéréo flottant à 48 kHz. Des blocs bornés ouvrent uniquement les
+   décodeurs des sources qui se chevauchent. Le rendu signale la limite à 16 sources simultanées sur
+   Android et 64 sur desktop. Le PCM temporaire préserve les plages silencieuses et occupe environ
+   23 Mo par minute de sortie. FFmpeg applique les fondus de sortie et encode le MP4 avec AAC.
+   L'export est terminé après fermeture du flux, validation de l'encodeur et publication du fichier.
 5. `render_progress` retourne des millièmes, convertis en pourcentage par le coordinateur.
    `cancel_export` pose le drapeau du travail. Le moniteur reçoit le résultat final ou l'erreur. Les
    fichiers temporaires privés de vidéo et de PCM sont supprimés en sortie de portée.
@@ -40,21 +41,21 @@ prévisualisation. Le code historique des captures DOM, PNG et plans TGA est dé
 ## Adaptations natives
 
 **Desktop.** `platform.rs` résout FFmpeg/FFprobe et utilise les pipes du processus.
-`src-tauri/src/exporter/codec.rs` conserve le choix des encodeurs selon le profil et la résolution.
-Sur macOS, une sonde VideoToolbox à la taille et à la cadence demandées impose `-allow_sw 0`. Si
-elle échoue, l'export sélectionne un encodeur logiciel. Pour le diagnostic, lire le dernier
-`encoder:` plutôt que la première sélection candidate. Les modes alpha MOV/ProRes et WebM/VP9
-suivent un chemin distinct. La publication sans écrasement passe par un lien physique.
+`src-tauri/src/render/encoding/codec.rs` conserve le choix des encodeurs selon le profil et la
+résolution. Sur macOS, une sonde VideoToolbox à la taille et à la cadence demandées impose
+`-allow_sw 0`. Si elle échoue, l'export sélectionne un encodeur logiciel. Pour le diagnostic, lire
+le dernier `encoder:` plutôt que la première sélection candidate. Les modes alpha MOV/ProRes et
+WebM/VP9 suivent un chemin distinct. La publication sans écrasement passe par un lien physique.
 
-**Android.** `native_preview/android.rs` teste MediaCodec puis les alternatives FFmpegKit. Les FIFO
+**Android.** `render/android.rs` teste MediaCodec puis les alternatives FFmpegKit. Les FIFO
 remplacent stdin/stdout. Le GPU dessine la trame suivante pendant que la précédente part vers la
 FIFO. La copie GPU attend que `write_frame` ait libéré **l'unique tampon de lecture**. Le stockage
 de calcul YUV est distinct. La dernière image est écrite avant fermeture de l'encodeur, y compris si
 la vidéo ne contient qu'une image.
 
-Après la composition des textes, `yuv.wgsl` produit du YUV420P BT.709 à plage limitée si la vidéo
-est opaque, la largeur multiple de 8, la hauteur paire et au moins égale à 8 et si le stockage tient
-dans la limite du GPU. FFmpegKit reçoit alors la largeur réelle. Sinon le chemin RGBA conserve
+Après la composition des textes, `shaders/yuv.wgsl` produit du YUV420P BT.709 à plage limitée si la
+vidéo est opaque, la largeur multiple de 8, la hauteur paire et au moins égale à 8 et si le stockage
+tient dans la limite du GPU. FFmpegKit reçoit alors la largeur réelle. Sinon le chemin RGBA conserve
 l'alignement et le recadrage desktop. Le shader `blur_single` utilise les 25 décalages précalculés
 de la texture déjà composée pour un masque vertical simple. La passe générale traite les autres
 configurations.
@@ -65,11 +66,11 @@ FFmpegKit. La progression Android évite la transition de largeur de 300 ms.
 
 ### Coordination des exports
 
-Toute vidéo passe par `processExportQueue` après inscription. Ce point d'entrée commun réserve le
-travail avant toute attente et vérifie de nouveau son état après l'écriture du moniteur. Il évite
-que deux demandes concurrentes remplacent le même coordinateur Android. Sur desktop, la fenêtre
-d'export transmet sa progression à la fenêtre propriétaire. Sur Android, `ExportHost.svelte` monte
-une iframe de même origine par travail pour isoler sa copie du projet. Le pont
+Toute vidéo passe par `ExportQueue.processExportQueue` après inscription. Ce point d'entrée commun
+réserve le travail avant toute attente et vérifie de nouveau son état après l'écriture du moniteur.
+Il évite que deux demandes concurrentes remplacent le même coordinateur Android. Sur desktop, la
+fenêtre d'export transmet sa progression à la fenêtre propriétaire. Sur Android, `ExportHost.svelte`
+monte une iframe de même origine par travail pour isoler sa copie du projet. Le pont
 `platform/android/core.ts` utilise le canal Tauri de la WebView principale. L'hôte vérifie l'origine
 et la fenêtre émettrice. Le coordinateur transmet un instantané Svelte à `render_project` et garde
 la file occupée jusqu'au nettoyage du service au premier plan.
@@ -80,6 +81,26 @@ intermédiaires de la liste sont regroupées sur 750 ms. Les états terminaux so
 immédiatement avec l'URI publiée pour l'ouverture et le partage. L'annulation système est vérifiée
 même quand la progression reste fixe. L'export d'images vers un dossier et la publication YouTube
 restent disponibles sur desktop.
+
+### Protection des médias et reprise de l'index
+
+- `services/export/ExportQueue.ts` énumère les sources de la composition figée via `mediaPaths`.
+  Inclure les nouveaux types de médias et les valeurs des images clés. Les chemins réservés par
+  `exports/reservations.rs` couvrent les entrées et la destination, y compris pendant l'attente.
+  Plusieurs travaux peuvent lire la même entrée. Un conflit de destination bloque l'inscription.
+- Modifier le projet ou retirer un clip de la timeline reste possible. Pour supprimer physiquement
+  un média, passer par `platform/mediaRemoval.ts`. Une suppression groupée réserve tous les chemins
+  avant de commencer. Une annulation avant rendu peut libérer la réservation immédiatement. Une fois
+  le moteur lancé, lui seul libère ses ressources à la fin de la lecture. Cette protection est
+  locale au processus et ne bloque pas une modification externe.
+- `exports/persistence.rs` sérialise la lecture et la fusion sous verrou. Chaque fenêtre ne remplace
+  que les identifiants dont elle a la charge. L'écriture atomique de `v4/exports.json` valide la
+  publication. L'échec ultérieur de `exports.backup.json` déclenche un avertissement.
+- Si l'index est absent ou invalide, seule une sauvegarde validée peut le restaurer. Les octets
+  invalides sont préservés dans `exports-corrupt-*.json` avant remplacement. Une restauration est
+  signalée. Si les deux fichiers sont absents, la liste initiale est vide. En cas d'échec de
+  récupération, conserver les originaux et signaler l'erreur. Au redémarrage, la fenêtre principale
+  marque les travaux interrompus comme annulés puis retire leurs copies privées.
 
 ## Vérification de la préparation V4
 

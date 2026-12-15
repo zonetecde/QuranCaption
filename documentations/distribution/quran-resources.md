@@ -55,7 +55,7 @@ catalogue et retente une fois le transfert seulement si l’empreinte a changé.
 [FlagCDN](https://flagcdn.com/) sont embarqués dans `static/flags`. `translationFlags.json` associe
 les langues à ces images. Un globe représente les autres langues.
 
-`src-tauri/src/commands/resources.rs` utilise `app_local_data_dir()/quran-resources`. Une demande
+`src-tauri/src/quran_resources.rs` utilise `app_local_data_dir()/quran-resources`. Une demande
 simultanée pour la même ressource partage son transfert. Les fichiers sont vérifiés avant le
 remplacement atomique de `current.json`. Les ZIP et les éditions complémentaires ont une empreinte
 SHA-256 fournie par leur catalogue HTTPS. Les CSV QuranEnc sont contrôlés par leur taille, leur
@@ -95,6 +95,18 @@ police absente.
 La bibliothèque compte 78 éditions QuranEnc et 13 éditions Quran Caption, dont un tafsir. Voir
 [l’inventaire et les choix par édition](translation-inventory.md).
 
+## Préparer les ressources
+
+Les scripts de `scripts/quran/` s'exécutent depuis la racine du dépôt. `npm run sync:indopak-quran`
+et `npm run sync:riwayat-quran` mettent à jour leurs jeux de données. Examiner les changements de
+textes, tables et polices avant publication. `sort-reciters.js` trie par nom latin le catalogue
+embarqué `static/reciters/reciters.json`.
+
+`quran-packs.py` lit les JSON et TTF de `resources/<pack>/`. Les WOFF2 de référence des riwayat
+restent hors du ZIP. Pour QPC, le script inscrit les tailles et empreintes des 604 pages dans
+`pages.json`. Le cache des pages téléchargées reste dans le répertoire de préparation. Le ZIP de
+secours QPC V2 ci-dessous suit une procédure distincte.
+
 ## Publier une nouvelle version d’un pack
 
 La
@@ -118,7 +130,7 @@ gh release download quran-resources -p catalog.json -D $stage
 Copy-Item "$stage/catalog.json" "$stage/before.json"
 git archive --format=zip -o "$stage/original.zip" d29d4f291 static/QPC2/fonts
 Expand-Archive -LiteralPath "$stage/original.zip" -DestinationPath $stage
-python scripts/quran-packs.py $stage qpc2 2 "$stage/static/QPC2/fonts"
+python scripts/quran/quran-packs.py $stage qpc2 2 "$stage/static/QPC2/fonts"
 Get-FileHash "$stage/qpc2-fonts-2.zip" -Algorithm SHA256
 Get-FileHash "$stage/qpc2-2.zip" -Algorithm SHA256
 git diff --no-index "$stage/before.json" "$stage/catalog.json"
@@ -172,11 +184,11 @@ publication. Aucun push de code ou de données ne déclenche ces compilations.
 
 ## Tester un profil Windows isolé
 
-Depuis la racine, lancer `.\scripts\dev-vierge.ps1` pour retrouver le même profil de test, ou
-ajouter `-Nouveau` pour obtenir un identifiant Tauri inédit. `-Verifier` contrôle les chemins sans
-lancer l’application. Le script masque FFmpeg, FFprobe, yt-dlp et Deno dans le PATH du processus et
-utilise le port 5194. Les données de chaque profil restent sous son identifiant dans les dossiers
-Local et Roaming d’AppData. Le script ne supprime aucun profil.
+Depuis la racine, lancer `.\scripts\distribution\dev-vierge.ps1` pour retrouver le même profil de
+test, ou ajouter `-Nouveau` pour obtenir un identifiant Tauri inédit. `-Verifier` contrôle les
+chemins sans lancer l’application. Le script masque FFmpeg, FFprobe, yt-dlp et Deno dans le PATH du
+processus et utilise le port 5194. Les données de chaque profil restent sous son identifiant dans
+les dossiers Local et Roaming d’AppData. Le script ne supprime aucun profil.
 
 ## Vérifications
 

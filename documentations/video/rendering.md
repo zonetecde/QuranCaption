@@ -30,7 +30,7 @@ Aucun checkout secondaire n'est nécessaire pour compiler.
   demande. La préférence de visibilité desktop est conservée. Les réglages affichent une liste puis
   une rubrique. La taille des panneaux compacts utilise `editorPanelScalePercent`, sans modifier le
   format de la vidéo.
-- L'action `services/modalSheet.svelte.ts` active la feuille et le geste de fermeture selon
+- L'action `components/shared/modalSheet.svelte.ts` active la feuille et le geste de fermeture selon
   `display.mode`. `platform/android/back.ts` reçoit `onBackButtonPress` de Tauri et traite les
   retours par ordre d'ouverture des panneaux. Redimensionner la fenêtre ne détruit ni la modale ni
   son formulaire. La hauteur visible du clavier est partagée avec les modales hors de la page.
@@ -54,19 +54,22 @@ redimensionnement de l'aperçu recalcule son échelle sans recréer le lecteur.
   `platform/capabilities.ts`. Le sélecteur de fichiers accepte plusieurs médias. Sur Android le
   partage remplace l'ouverture du dossier. Le téléchargement YouTube et la récupération via yt-dlp
   restent réservés au desktop. Les fichiers locaux peuvent être importés sur Android.
-- `editor/timelineGeometry.ts` convertit les millisecondes en pixels CSS et calcule les plages de
-  visibilité. La largeur utile vient du conteneur. Les clips sont virtualisés avec une marge
-  glissante et les vignettes suivent la zone affichée. La répartition des clips en lignes ne dépend
-  pas du défilement.
+- `editor/timeline/timelineGeometry.ts` convertit les millisecondes en pixels CSS et calcule les
+  plages de visibilité. La largeur utile vient du conteneur. Les clips sont virtualisés avec une
+  marge glissante et les vignettes suivent la zone affichée. La répartition des clips en lignes ne
+  dépend pas du défilement.
+- `editor/timeline/transitionPlan.ts` projette les coupes, `editor/timeline/timelineTransitions.ts`
+  modifie la piste et `components/projectEditor/timeline/timelineTransitions.svelte.ts` suit les
+  interactions de la vue. Les calculs communs à l'aperçu et à l'export restent dans la projection.
 - `timelineActions.ts` porte les commandes utilisées par `timelineShortcuts.ts` et
   `TimelineToolbar.svelte`. Les pistes et clips gardent les règles métier. Le presse-papiers passe
   par `timelineAssetClipboard.svelte.ts`. Le déplacement et les poignées partagent
   `timelineDrag.ts`, qui suit un pointeur et ferme la transaction d'historique à la fin ou à
   l'interruption du geste. L'ajout simultané des flux audio et vidéo s'annule en une fois.
-- `services/SubtitleActions.ts` relie la timeline, les raccourcis et les éditeurs aux mêmes
-  opérations de coupe, suppression, ajout de préréglages et réglage des bornes. La coupe au curseur
-  du lecteur est exacte. Celle de la timeline préfère une limite de mot si possible, sauf demande de
-  coupe exacte. Une suppression groupée s'annule en une fois.
+- `services/subtitles/SubtitleActions.ts` relie la timeline, les raccourcis et les éditeurs aux
+  mêmes opérations de coupe, suppression, ajout de préréglages et réglage des bornes. La coupe au
+  curseur du lecteur est exacte. Celle de la timeline préfère une limite de mot si possible, sauf
+  demande de coupe exacte. Une suppression groupée s'annule en une fois.
 - `SubtitleTrack.resizeBoundary` recale le voisin à 1 ms et met à jour les temps mot à mot des deux
   clips. Le déplacement au curseur exige plus de 50 ms pour le segment modifié, le glissement au
   moins 100 ms de chaque côté. En dehors de la piste, seules les extensions du début du premier clip
@@ -168,8 +171,8 @@ sélectionne la plage de versets du montage indépendamment du découpage de cet
 utilise le projet de la session et dépend du jeton de rafraîchissement dans `NativePreview.svelte`.
 L'export recharge son propre fichier V4. Les deux utilisent les mêmes résolveurs de styles, le même
 ordre de calques et les mêmes règles pour les transitions vidéo. Les commandes Tauri transportent
-une description de la scène. Les types sérialisés dans `src-tauri/src/native_preview/` font foi à la
-réception. La [grille temporelle](architecture-v4.md#temps-pistes-et-liens) est commune à la
+une description de la scène. Les types sérialisés dans `src-tauri/src/render/` font foi à la
+réception. La [grille temporelle](../architecture-v4.md#temps-pistes-et-liens) est commune à la
 navigation image par image, aux animations et à l'export. `fps` et `fpsDenominator` transportent le
 numérateur et le dénominateur de la cadence, par exemple 30 000 et 1 001. Une requête à cadence
 entière peut omettre le dénominateur. Les deux côtés calculent la date de chaque image depuis
@@ -181,10 +184,10 @@ l'origine en microsecondes. L'encodeur et le filtre de décodage FFmpeg reçoive
    de cadrage, d'incrustation et de fondu, ainsi que ses courbes en temps local. Les pistes masquées
    sont filtrées à la préparation de scène. Une transition est enregistrée sur sa piste avec la
    paire de clips, l'alignement, la durée, la courbe et les paramètres de l'effet.
-   `editor/timelineTransitions.ts` calcule sa plage à partir des réserves des sources, des limites
-   des clips et des transitions voisines. Les bornes de montage et la durée du projet restent fixes.
-   Le contrat natif transmet la plage vidéo et étend la lecture audio aux seuls échantillons utiles,
-   en conservant les bornes d'origine pour les réglages de chaque clip.
+   `editor/timeline/transitionPlan.ts` calcule sa plage à partir des réserves des sources, des
+   limites des clips et des transitions voisines. Les bornes de montage et la durée du projet
+   restent fixes. Le contrat natif transmet la plage vidéo et étend la lecture audio aux seuls
+   échantillons utiles, en conservant les bornes d'origine pour les réglages de chaque clip.
 2. `nativeCaptions.ts` et `nativeDecorations.ts` résolvent les cibles, surcharges, segments,
    traductions, WBW, éléments personnalisés et images clés en `Caption`, `Row` et `Run`. Leurs
    temps, les plages d'export et les durées des transitions sont en **millisecondes**. Chaque page
@@ -201,15 +204,15 @@ l'origine en microsecondes. L'encodeur et le filtre de décodage FFmpeg reçoive
    lecteur et `player.rs` pilote décodage, horloge audio, pause et position. Le retour d'état
    déplace le curseur. L'interface transparente conserve clics, sélection, poignées et grille. Le
    texte visible de la vidéo est rendu en Rust.
-4. `media.rs` cherche les intervalles actifs dans chaque piste et décode leurs sources en RGBA via
-   FFmpeg. Les coupes, boucles et transitions utilisent les mêmes intervalles pour l'aperçu et
-   l'export. Pendant une transition, les deux médias sont décodés à leur position source réelle.
-   `gpu.rs` et `media.wgsl` appliquent l'effet aux deux plans de la piste avant d'empiler les pistes
-   en alpha prémultiplié. Le lecteur desktop et l'export partagent aussi l'enveloppe audio par
-   échantillon. L'aperçu au survol projette la transition dans une scène temporaire. Il restitue la
-   tête de lecture du projet à la sortie du survol. `scene.wgsl` applique les effets globaux à la
-   composition. `fonts.rs`, `text.rs` et `text.wgsl` assurent le
-   [rendu des textes](system-font-export.md). La prévisualisation présente la surface.
+4. `media.rs` cherche les intervalles actifs dans chaque piste. `media/video.rs` décode leurs
+   sources en RGBA via FFmpeg. Les coupes, boucles et transitions utilisent les mêmes intervalles
+   pour l'aperçu et l'export. Pendant une transition, les deux médias sont décodés à leur position
+   source réelle. `gpu.rs` et `shaders/media.wgsl` appliquent l'effet aux deux plans de la piste
+   avant d'empiler les pistes en alpha prémultiplié. Le lecteur desktop et l'export partagent aussi
+   l'enveloppe audio par échantillon. L'aperçu au survol projette la transition dans une scène
+   temporaire. Il restitue la tête de lecture du projet à la sortie du survol. `shaders/scene.wgsl`
+   applique les effets globaux à la composition. `fonts.rs`, `text.rs` et `shaders/text.wgsl`
+   assurent le [rendu des textes](system-font-export.md). La prévisualisation présente la surface.
    L'[export](video-export.md) réutilise le dessin sur une texture hors écran, avec sa propre
    cadence et sa propre résolution.
 
@@ -223,15 +226,15 @@ l'origine en microsecondes. L'encodeur et le filtre de décodage FFmpeg reçoive
   `macOSPrivateApi`). Le décodage et l'audio suivent le chemin desktop.
 - **Android** — `src-tauri/plugins/android-media/` relie `src/mobile.rs` à
   `android/src/main/java/com/qurancaption/androidmedia/AndroidMediaPlugin.kt`. Les callbacks
-  `SurfaceHolder` transmettent la `SurfaceView` à `native_preview/android.rs` par JNI.
-  `ANativeWindow` porte la surface Vulkan. Attendre la fin du travail GPU avant de relâcher la
-  fenêtre. `RETIRED` et l'événement `qc-surface` gèrent sa recréation. Le rectangle est recalé sur
-  la partie visible. `commands/android_media.rs` pilote une session ExoPlayer par clip audio actif
-  dans `src-tauri/gen/android/app/src/main/java/com/qurancaption/MainActivity.kt`. La première
-  source de lecture fournit l'horloge. Les sources secondaires peuvent se recaler sur cette position
-  après leur démarrage. FFmpegKit utilise des FIFO privés non bloquants. Ces flux partagent un
-  exécuteur distinct des conversions ordinaires et sont limités à 24 sessions simultanées pour
-  l'application. Les fichiers choisis via `content://` sont copiés dans le stockage privé du projet.
+  `SurfaceHolder` transmettent la `SurfaceView` à `render/android.rs` par JNI. `ANativeWindow` porte
+  la surface Vulkan. Attendre la fin du travail GPU avant de relâcher la fenêtre. `RETIRED` et
+  l'événement `qc-surface` gèrent sa recréation. Le rectangle est recalé sur la partie visible.
+  `android/media.rs` pilote une session ExoPlayer par clip audio actif dans
+  `src-tauri/gen/android/app/src/main/java/com/qurancaption/MainActivity.kt`. La première source de
+  lecture fournit l'horloge. Les sources secondaires peuvent se recaler sur cette position après
+  leur démarrage. FFmpegKit utilise des FIFO privés non bloquants. Ces flux partagent un exécuteur
+  distinct des conversions ordinaires et sont limités à 24 sessions simultanées pour l'application.
+  Les fichiers choisis via `content://` sont copiés dans le stockage privé du projet.
 
 Le lecteur partage la pagination par tranches de 10 s et attend la révision `presented` avant
 d'actualiser le curseur. Le registre conserve une entrée par fenêtre desktop et une seule pour
@@ -261,10 +264,10 @@ rechargement à chaud concerne l'interface. Après une modification Rust ou Kotl
 partie native. Utiliser l'APK autonome pour les essais sans serveur.
 
 Android utilise Java 17, le SDK 36, `NDK_HOME` (27.2.12479018 sur le poste Xiaomi) et la cible Rust
-`aarch64-linux-android`. Conserver le même suffixe debug `.unified` dans `tauri.android.conf.json`
-et `gen/android/app/build.gradle.kts`. `tauri-utils` 2.9.0 reconnaît ce champ. L'APK
-`com.qurancaption.unified` possède son propre stockage, distinct de `com.qurancaption`,
-`com.qurancaption.v4test` et `com.qurancaption.wgputest`.
+`aarch64-linux-android`. Conserver le même suffixe debug `.unified` dans
+`src-tauri/tauri.android.conf.json` et `src-tauri/gen/android/app/build.gradle.kts`. `tauri-utils`
+2.9.0 reconnaît ce champ. L'APK `com.qurancaption.unified` possède son propre stockage, distinct de
+`com.qurancaption`, `com.qurancaption.v4test` et `com.qurancaption.wgputest`.
 
 ### Première validation sur Xiaomi 12, Android 15
 
@@ -293,10 +296,10 @@ Prévoir une passe complète à la fin de l'unification.
 
 ## Référence de projection des transitions (15 décembre 2026)
 
-La scène commune à l'aperçu et à l'export lit les coupes dans `editor/transitionPlan.ts`. La
-commande dans `editor/timelineTransitions.ts` garde la mutation et l'historique. Les bornes des
-coupes sont recalculées une fois par piste pour chaque projection. Aucun cache ne survit à un
-survol, à une édition ou à une annulation.
+La scène commune à l'aperçu et à l'export lit les coupes dans `editor/timeline/transitionPlan.ts`.
+La commande dans `editor/timeline/timelineTransitions.ts` garde la mutation et l'historique. Les
+bornes des coupes sont recalculées une fois par piste pour chaque projection. Aucun cache ne survit
+à un survol, à une édition ou à une annulation.
 
 Depuis la racine, avec les dépendances npm installées, lancer dans PowerShell
 

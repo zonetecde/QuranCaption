@@ -1,7 +1,11 @@
 # Reconstruction V4
 
+> Journal historique de la reconstruction et du port Minbar. Les chiffres, limites et prochaines
+> étapes décrivent les révisions citées. Voir le [guide de développement](../DEVELOPMENT.md) pour
+> les commandes actuelles.
+
 La suite du travail sur les deux natures de projets figure dans
-[l’inventaire des discours](minbar-v4.md).
+[l’inventaire des discours](speech/minbar-v4.md).
 
 Branche de la première phase `qc/v4-architecture`. Base locale et distante `qc/v4` après
 actualisation du 12 décembre 2026 à `29c6154151614667cd864a844f47e50f6c96abdd`. Jalon de référence
@@ -24,7 +28,7 @@ avant refonte `6905ad89`.
   de fermeture sans sauvegarde ont été traités. Leur origine dans l'unification n'est pas établie.
   Les régressions de rendu arabe, d'annulation et d'export d'images constatées pendant la
   reconstruction ont été corrigées et retestées.
-- Qualification native initiale incomplète. Les [essais antérieurs](video-export.md) incluent
+- Qualification native initiale incomplète. Les [essais antérieurs](video/video-export.md) incluent
   `fa458af0` sur Xiaomi en debug pendant cinq secondes et `39b22205` sur macOS. Les références
   release Al-Jumu'ah à 1080 × 1920 et 30 i/s restent 29,51 s sur RTX 3060 et 74,5 s sur Xiaomi 12
   avant unification. Les essais courts de cette branche sont détaillés plus bas.
@@ -96,8 +100,8 @@ Dernière révision de code vérifiée `97b161c076210ee797ab485e8b356c28defa8ceb
   216 fichiers mentionnent `globalState`, contre 226 au bilan précédent. Sur les 9 occurrences
   restantes de `getFirstTrack(`, 7 appartiennent au lecteur V2, une définit la méthode et une
   choisit la piste personnalisée principale de l'interface. Les détails et les
-  [contrats à étendre](architecture-v4.md#frontière-de-la-prochaine-intégration) distinguent cette
-  convention de la sélection d'une source de rendu.
+  [règles de ciblage](architecture-v4.md#temps-pistes-et-liens) distinguent cette convention de la
+  sélection d'une source de rendu.
 
 ## Contrôles regroupés
 
@@ -108,11 +112,11 @@ Dernière révision de code vérifiée `97b161c076210ee797ab485e8b356c28defa8ceb
   se recouvrent.
 - Dernier code vérifié par TypeScript sans émission, ESLint ciblé, contrôle des dépendances et
   Svelte sans erreur ni avertissement. Aucun appel de fournisseur IA réel.
-- [Essais natifs isolés](video-export.md#essais-isolés-de-la-branche-darchitecture) en release sur
-  Windows et Xiaomi 12. Sauvegarde, remplacement, réouverture, copie des médias, aperçu et export
-  synthétique de cinq secondes réussis. Les changements ultérieurs du contrôle de suppression, des
-  filtres, des traitements IA et du sélecteur de médias ont été vérifiés par les tests automatisés.
-  Les binaires ne représentent pas le dernier SHA complet.
+- [Essais natifs isolés](video/video-export.md#essais-isolés-de-la-branche-darchitecture) en release
+  sur Windows et Xiaomi 12. Sauvegarde, remplacement, réouverture, copie des médias, aperçu et
+  export synthétique de cinq secondes réussis. Les changements ultérieurs du contrôle de
+  suppression, des filtres, des traitements IA et du sélecteur de médias ont été vérifiés par les
+  tests automatisés. Les binaires ne représentent pas le dernier SHA complet.
 
 ## Limites et prochaine action
 

@@ -9,17 +9,17 @@ retrouver les implémentations et les tests.
 
 ## Couverture
 
-| Parcours                 | Traitement dans V4                                                                                                                                                                                                                               | Vérification ou détail                                                |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
-| Création et bibliothèque | Choix entre récitation et discours, intervenant ou réciteur, nom, format et catégorie indépendante. Les recherches, fiches, opérations de copie et sauvegardes partagent le modèle V4.                                                           | `CreateProjectModal`, `ProjectDetailCard`, `ProjectService`, `V4Flow` |
-| Fichier et session       | Le codec conserve `kind` et les métadonnées propres au projet, y compris lors de l'import. Un segment incompatible avec la nature du projet ou privé de sa traduction structurée est refusé.                                                     | `core/document.ts`, `editor/projectFile.ts`, `ProjectFile.spec.ts`    |
-| Média et timeline        | Import, transport, vitesse, décalage, recherche et menu contextuel V4. Le menu dirige la saisie, les transferts de mots, les coupes, les suppressions et les fusions vers la piste concernée.                                                    | [Édition de la parole](minbar-subtitles.md)                           |
-| Sous-titres              | Bande des mots bruts, compositeur, blocs de texte, citations, sélecteur de versets et de mots, transformations, calage, écoute, correction, filtres et raccourcis. Le sélecteur de récitation reste dans son onglet habituel.                    | [Édition de la parole](minbar-subtitles.md)                           |
-| Traductions              | Ajout, visibilité, réinitialisation et suppression par langue. Texte libre, citations, choix d'édition, sélection partielle, remplacement manuel, styles par mot, synchronisation, relecture et filtres.                                         | `speechTranslations`, `core/speechParts.ts`, `SpeechTrack.spec.ts`    |
-| IA                       | Transcription Groq et ElevenLabs, traitement par lots, correction, réorganisation, détection de versets et citations, traduction structurée et proposition d'extraits. Les préférences de transcription et les clés de l'IA texte sont séparées. | [Fournisseurs, modèles, traitements et annulation](minbar-ai.md)      |
-| Styles et scène          | Trois sélecteurs pour la source et chaque langue. Surcharges, préréglages, polices coraniques, effets, nom de l'intervenant et calligraphies. Les groupes de fusion visuelle peuvent viser la source, les traductions ou les deux.               | [Styles et composition native](minbar-styles.md)                      |
-| Sorties                  | MP4 et extraits dans la file native, SRT et VTT avec langues, numéros et ornements, JSON des segments et fichier projet V4. Les outils de chapitrage coranique et de miniature dédiés à la récitation sont masqués pour la parole.               | `Exporter`, `ExporterWorkspace`, `SpeechMeaningExportService`         |
-| Écrans étroits           | Les éditeurs utilisent les panneaux adaptatifs, commandes tactiles, volets de paramètres et de prévisualisation, sélection par glissement et retour Android. Le compositeur garde le brouillon lors d'une rotation.                              | `TranscriptComposer.svelte.spec.ts`, `SpeechAiWorkflow`, `V4Flow`     |
+| Parcours                 | Traitement dans V4                                                                                                                                                                                                                               | Vérification ou détail                                                     |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
+| Création et bibliothèque | Choix entre récitation et discours, intervenant ou réciteur, nom, format et catégorie indépendante. Les recherches, fiches, opérations de copie et sauvegardes partagent le modèle V4.                                                           | `CreateProjectModal`, `ProjectDetailCard`, `ProjectService`, `V4Flow`      |
+| Fichier et session       | Le codec conserve `kind` et les métadonnées propres au projet, y compris lors de l'import. Un segment incompatible avec la nature du projet ou privé de sa traduction structurée est refusé.                                                     | `core/document.ts`, `editor/session/projectFile.ts`, `ProjectFile.spec.ts` |
+| Média et timeline        | Import, transport, vitesse, décalage, recherche et menu contextuel V4. Le menu dirige la saisie, les transferts de mots, les coupes, les suppressions et les fusions vers la piste concernée.                                                    | [Édition de la parole](minbar-subtitles.md)                                |
+| Sous-titres              | Bande des mots bruts, compositeur, blocs de texte, citations, sélecteur de versets et de mots, transformations, calage, écoute, correction, filtres et raccourcis. Le sélecteur de récitation reste dans son onglet habituel.                    | [Édition de la parole](minbar-subtitles.md)                                |
+| Traductions              | Ajout, visibilité, réinitialisation et suppression par langue. Texte libre, citations, choix d'édition, sélection partielle, remplacement manuel, styles par mot, synchronisation, relecture et filtres.                                         | `speechTranslations`, `core/speechParts.ts`, `SpeechTrack.spec.ts`         |
+| IA                       | Transcription Groq et ElevenLabs, traitement par lots, correction, réorganisation, détection de versets et citations, traduction structurée et proposition d'extraits. Les préférences de transcription et les clés de l'IA texte sont séparées. | [Fournisseurs, modèles, traitements et annulation](minbar-ai.md)           |
+| Styles et scène          | Trois sélecteurs pour la source et chaque langue. Surcharges, préréglages, polices coraniques, effets, nom de l'intervenant et calligraphies. Les groupes de fusion visuelle peuvent viser la source, les traductions ou les deux.               | [Styles et composition native](minbar-styles.md)                           |
+| Sorties                  | MP4 et extraits dans la file native, SRT et VTT avec langues, numéros et ornements, JSON des segments et fichier projet V4. Les outils de chapitrage coranique et de miniature dédiés à la récitation sont masqués pour la parole.               | `Exporter`, `ExporterWorkspace`, `SpeechMeaningExportService`              |
+| Écrans étroits           | Les éditeurs utilisent les panneaux adaptatifs, commandes tactiles, volets de paramètres et de prévisualisation, sélection par glissement et retour Android. Le compositeur garde le brouillon lors d'une rotation.                              | `TranscriptComposer.svelte.spec.ts`, `SpeechAiWorkflow`, `V4Flow`          |
 
 ## Contrat d'édition
 
@@ -39,7 +39,7 @@ portion. Chaque langue associe ses textes, sélections, saisies manuelles, style
 des segments sous forme de chaînes à marqueurs ou des traductions de discours sous forme de quatre
 dictionnaires parallèles sont refusés à l'ouverture. Aucune migration automatique n'est effectuée.
 Les traductions de récitation conservent leur format. Voir le
-[modèle par occurrence](architecture-v4.md#traductions-et-lectures). Le détail des coupes et des
+[modèle par occurrence](../architecture-v4.md#traductions-et-lectures). Le détail des coupes et des
 répétitions figure dans [l'inventaire des sous-titres](minbar-subtitles.md).
 
 Les références ajoutées après une langue sont résolues dans l'éditeur et avant les traitements qui
@@ -96,6 +96,6 @@ natifs ci-dessous concernent la version antérieure à ce changement de format.
   corrections de formulaire et de validation de fichier ont été contrôlées dans Chromium et par les
   tests serveur.
 - Le produit garde l'identité, les mises à jour et la distribution de Quran Caption. Les discours
-  utilisent désormais la [timeline multipiste](architecture-v4.md#montage-multipiste) et le mixage
-  natif communs à la récitation. Les portions typées restent sur la piste source. La lecture des
-  anciens formats Minbar ou V3 reste hors périmètre.
+  utilisent désormais la [timeline multipiste](../architecture-v4.md#montage-multipiste) et le
+  mixage natif communs à la récitation. Les portions typées restent sur la piste source. La lecture
+  des anciens formats Minbar ou V3 reste hors périmètre.

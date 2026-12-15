@@ -1,7 +1,10 @@
 # Architecture TypeScript de Quran Caption V4
 
 [Suivi et preuves](v4-suivi.md) · [Historique](history.md) · [Fournisseurs](providers.md) ·
-[Styles](style-json.md) · [Rendu](rendering.md) · [Export](video-export.md)
+[Styles](video/style-json.md) · [Rendu](video/rendering.md) · [Export](video/video-export.md)
+
+Pour démarrer, consulter le [guide de développement](../DEVELOPMENT.md). Les chemins TypeScript
+abrégés ci-dessous partent de `src/lib/`. Les chemins Rust partent de `src-tauri/src/`.
 
 ## Modèle en mémoire
 
@@ -87,17 +90,24 @@ classDiagram
 ```
 
 Le fichier JSON `ProjectFile` porte une nature `kind` qui vaut `recitation` ou `speech`. La
-catégorie éditable `detail.projectType` reste indépendante. L'adaptateur `editor/projectFile.ts`
-traduit les discriminants `quran-verse` et `speech-segment` en clips réactifs sur la piste
-correspondante. Un segment de discours peut contenir plusieurs extraits coraniques. Les noms des
-constructeurs et les clés du registre restent internes. L'[inventaire des discours](minbar-v4.md)
-décrit les ancres et les parcours des deux éditeurs.
+catégorie éditable `detail.projectType` reste indépendante. L'adaptateur
+`editor/session/projectFile.ts` traduit les discriminants `quran-verse` et `speech-segment` en clips
+réactifs sur la piste correspondante. Un segment de discours peut contenir plusieurs extraits
+coraniques. Les noms des constructeurs et les clés du registre restent internes.
+L'[inventaire des discours](speech/minbar-v4.md) décrit les ancres et les parcours des deux
+éditeurs.
 
 Les préférences de réouverture sont sérialisées à part. La sélection, le focus de saisie, les
 renvois vers des clips, les gestes et l'état de lecture ne forment pas le montage. Les commandes de
 plage d'export observent le sous-objet `export`. L'historique conserve aussi certains effets
 explicites, par exemple le choix d'un préréglage. Un changement de zoom ou d'onglet n'ajoute pas
 d'entrée.
+
+Au démarrage, `src/routes/+layout.ts` appelle `initializeClassRegistry`. Le registre de
+`classes/serialization/` associe les noms sérialisés aux constructeurs. Les modules
+`classes/styles/index.ts` et `classes/timeline/tracks/index.ts` enregistrent aussi les enfants des
+collections. Une suppression fondée sur la seule absence d'appels directs peut donc casser la
+réouverture. Tester le décodage à froid, puis les méthodes des instances restaurées.
 
 ## Traductions et lectures
 
@@ -161,13 +171,13 @@ flowchart TD
     G --> A
     UI --> S[Services de projet et de traitement]
     UI --> R[Scène native]
-    H --> A[editor/projectSession]
+    H --> A[editor/session/projectSession]
     S --> A
-    S --> L[editor/translationEdits]
+    S --> L[editor/translations/translationEdits]
     L --> A
     L --> M
     S --> D[core/ProjectStore]
-    S --> F[editor/projectFile]
+    S --> F[editor/session/projectFile]
     S --> P[Adaptateurs de fournisseurs]
     S --> FS[platform/atomicWrite]
     A --> C[core TypeScript]
@@ -196,9 +206,11 @@ piste et les options de l'appelant.
 `switchEditor` détache l'observateur et annule le signal de l'ouverture précédente.
 `projectTask(project)` capture la révision du projet et le signal de sa vue éventuelle.
 `projectTask(project, true)` suit uniquement le document, y compris en cas de navigation. Le projet
-visible reçoit les notifications de changement par `projectChanged`. Les modales, la sélection, la
-restauration du zoom WBW et le rafraîchissement de l'aperçu sont gérés par l'interface. Les
-fournisseurs de texte publient une révision du corpus que l'aperçu observe lorsqu'il est monté.
+visible reçoit les notifications de changement par `projectChanged`. `editor/selection/selection.ts`
+manipule la sélection du projet fourni et rejette les occurrences d'une autre instance.
+`reconcileSelection` rétablit les références valides après modification. La vue prend en charge les
+modales, la restauration du zoom WBW et le plein écran. Les fournisseurs de texte publient une
+révision du corpus que l'aperçu observe lorsqu'il est monté.
 
 `npm run check` lance `scripts/check-architecture.js`. Le premier graphe couvre les imports
 statiques, différés et de types de TS, JS et des scripts Svelte résolus localement. Le second
@@ -212,7 +224,9 @@ sous-titres et de traduction, la segmentation, les commandes IA, la normalisatio
 modifications de style. Il y interdit les dépendances directes à `globalState`,
 `ProjectHistoryManager`, `projectEditorState`, aux composants et aux notifications visuelles.
 
-Cette frontière est vérifiée sur les imports directs. Les classes de document restent réactives. La
+Le contrôle parcourt aussi les dépendances statiques transitives du rendu et du codec V4. Un
+réexport ou un import intermédiaire qui les relie à `globalState` ou aux composants réintroduit le
+couplage et doit être corrigé à sa source. Les classes de document restent réactives. La
 bibliothèque, la navigation de relecture, les raccourcis et les dialogues média utilisent l'état de
 l'application. `ProjectService.save` écrit le document seul. `saveAndIndex` publie aussi son résumé.
 La génération SRT et VTT prend le projet en paramètre. L'encodage vidéo dépend encore du
@@ -230,7 +244,7 @@ processus.
 | Rendu                           | Partager `nativeProject`, `nativeCaptions` et les conversions CSS. Garder le contrat Rust et les coordinateurs adaptés à chaque plateforme.                                                                                             |
 | Interface                       | Regrouper les sélecteurs partagés, les contrôles personnalisés et les modales par usage. Partager le calcul de disposition des clips. Distinguer espace disponible, présence du tactile, commandes tactiles et capacités natives.       |
 | Lots                            | Rassembler services et lecture CSV dans `services/batch`. Sérialiser les modifications d'un même fichier pour éviter qu'un lot remplace la révision ouverte.                                                                            |
-| Compatibilité                   | Conserver les références et les routines historiques existantes. Aucune conversion V3 vers V4. Le tutoriel livré est une donnée exemple V4.                                                                                             |
+| Compatibilité                   | Limiter les parcours historiques aux imports explicites et références de tests. Aucune conversion V3 vers V4. Le tutoriel livré est une donnée exemple V4.                                                                              |
 
 ## Temps, pistes et liens
 
@@ -245,7 +259,7 @@ flowchart LR
     T --> F[Grille rationnelle]
     D --> F
     F --> V[Scène et aperçu]
-    F --> R[native_preview/time.rs]
+    F --> R[render/time.rs]
     R --> W[wgpu]
     R --> E[FFmpeg]
 ```
@@ -306,18 +320,24 @@ lisent les segments de la source Coran ou Minbar. Le document conserve seulement
 options de chaque édition. Un clic sur la traduction ouvre son éditeur rapide. Le réglage temporel
 se fait sur la source.
 
-`timelinePlacement.ts` convertit les coordonnées du pointeur dans le volet visé. Après 6 px de
-mouvement, `timelineEdits.ts` calcule le résultat projeté, y compris les fragments et les nouvelles
-pistes. Les placements sont validés ensemble à la fin du geste. L'écrasement ne concerne que les
-intervalles réellement déposés. L'insertion sans cible et le collage cherchent de la place. Échap
-abandonne la projection.
+`timelinePlacement.ts` convertit les coordonnées du pointeur dans le volet visé. Une fois le seuil
+de déplacement atteint, `timelineEdits.ts` calcule le résultat projeté, y compris les fragments et
+les nouvelles pistes. Les placements sont validés ensemble à la fin du geste. L'écrasement ne
+concerne que les intervalles réellement déposés. L'insertion sans cible et le collage cherchent de
+la place. Échap abandonne la projection.
+
+`editor/media/mediaInsertion.ts` planifie les pistes et applique l'insertion. Le composant d'import
+confie les sondes et décisions utilisateur à `addToEditorTimeline`. La combinaison des flux et
+l'adaptation des dimensions forment une seule opération annulable. Le presse-papiers de la vue garde
+l'identité du projet source. `editor/timeline/timelineClipboard.ts` prépare les données de copie et
+`timelineEdits.ts` valide leur insertion.
 
 `linkId` réunit les médias pour les gestes communs. `audioClipId` identifie séparément l'occurrence
 dont dépend un segment. Les coupes utilisent `timelineClipSlices.ts` avec les règles de découpage du
 type de projet. Le côté droit récupère ses propres références, timings relatifs et indications de
 relecture. Une opération qui toucherait une piste verrouillée échoue avant publication. Le masquage
-affecte la composition, le repli agit uniquement sur la hauteur. Voir aussi [Rendu](rendering.md) et
-[Export](video-export.md).
+affecte la composition, le repli agit uniquement sur la hauteur. Voir aussi
+[Rendu](video/rendering.md) et [Export](video/video-export.md).
 
 Dans l'onglet vidéo, les boutons de montage restent utilisables au toucher. S bascule le magnétisme,
 U lie ou délie les médias, Ctrl+K coupe la sélection, Ctrl+D la duplique. M pose un repère, Alt+← et
@@ -326,6 +346,13 @@ conflit, les raccourcis de montage s'appliquent dans la timeline, les raccourcis
 ailleurs. Le menu de chaque piste regroupe ses autres commandes.
 
 ## Ouverture et sauvegarde
+
+`editor/session/openProject.ts` sépare l'ouverture interactive du chargement sans vue.
+`beginProjectOpening` réserve la demande avant la première attente, y compris pour la relecture d'un
+lot. `loadEditorProject` complète le catalogue des styles, les cibles de traduction et les
+métadonnées d'interface avant publication. Seule la demande la plus récente, encore dans son
+contexte de départ, peut installer le projet. Un traitement de fond utilise `ProjectService.load`
+sans remplacer le projet visible.
 
 ```mermaid
 sequenceDiagram
@@ -398,15 +425,18 @@ différence entre le traitement de l'éditeur et les lots.
 sequenceDiagram
     participant E as Éditeur ou lot
     participant X as Exporter
-    participant Q as ExportService
+    participant Q as ExportQueue
+    participant S as ExportService
     participant W as ExporterWorkspace
     participant R as Scène partagée
     participant N as Rust et wgpu
     E->>X: Demande avec plages et destination
     X->>X: Figer la révision et les réglages
-    X->>Q: Enregistrer la copie V4 et le travail
+    X->>Q: Inscrire le travail
+    Q->>N: Réserver les sources et la destination
+    Q->>S: Publier la copie V4 puis l'index
     Q->>W: Fenêtre desktop ou iframe Android
-    W->>Q: Relire la copie par exportId
+    W->>S: Relire la copie par exportId
     W->>R: Préparer médias, styles et sous-titres
     R-->>W: Données de scène
     W->>N: render_project
@@ -414,11 +444,14 @@ sequenceDiagram
         W->>N: render_progress ou cancel_export
         N-->>W: Avancement
     end
-    W-->>Q: Résultat ou erreur
+    N->>N: Libérer les chemins après le dernier lecteur
+    W-->>S: Résultat ou erreur
 ```
 
-Les médias restent référencés par chemin. L'édition du document source est indépendante, la
-suppression physique d'un fichier source pendant l'encodage reste un risque.
+Le projet source reste modifiable, y compris le retrait d'un clip. L'application protège les
+fichiers nécessaires aux travaux en attente et en cours. Les modifications externes restent
+possibles. Le [guide d'export](video/video-export.md) détaille les réservations, la reprise de
+l'index et les responsabilités de `exports/` et `render/`.
 
 ## Projets réels et type de test
 
@@ -426,18 +459,18 @@ La nature fictive `test-talk` réside entièrement dans `tests/server/lib/core/t
 du texte libre et une citation sur deux pistes distinctes, deux pistes vidéo, deux pistes audio et
 des traductions liées. Elle n'instancie ni `Project`, ni `SubtitleTrack`. `ProjectSession.spec.ts`
 utilise une traduction simulée, une coupe, des sélecteurs, une modification audio et Undo/Redo.
-`ProjectFile.spec.ts` utilise ensuite le vrai adaptateur `platform/atomicWrite` avec les seules
+`ProjectFile.spec.ts` utilise ensuite le vrai adaptateur `platform/atomicWrite.ts` avec les seules
 primitives de fichiers et de chemins simulées, y compris la protection contre une suppression par un
 autre type.
 
 Pour accueillir un nouveau type, définir ses données et sa validation privée dans un `ProjectCodec`
-voisin de `editor/projectFile.ts`. Choisir son répertoire ou partager une instance `ProjectFiles` et
-sélectionner le codec d'après `kind` à l'ouverture. Garder la catégorie utilisateur
-`detail.projectType` indépendante. Les sélecteurs, le stockage et l'historique demeurent communs.
-Les clips libres du test utilisent `CustomClip`. Un nouveau type de piste natif demanderait
+voisin de `editor/session/projectFile.ts`. Choisir son répertoire ou partager une instance
+`ProjectFiles` et sélectionner le codec d'après `kind` à l'ouverture. Garder la catégorie
+utilisateur `detail.projectType` indépendante. Les sélecteurs, le stockage et l'historique demeurent
+communs. Les clips libres du test utilisent `CustomClip`. Un nouveau type de piste natif demanderait
 d'étendre l'union et la validation de `core/tracks.ts`.
 
 Les projets réels partagent le codec de l'éditeur et les services de la bibliothèque. Le module
 `render/speechCaptions.ts` projette les segments de parole vers la même scène native que la
 récitation. Les [contrats de fournisseurs](providers.md) et les
-[tests de bout en bout](minbar-v4.md) documentent la séparation des deux parcours.
+[tests de bout en bout](speech/minbar-v4.md) documentent la séparation des deux parcours.

@@ -1,10 +1,10 @@
-In this folder, install `ffprobe`, `ffmpeg` and `yt-dlp` in binaries.
+# Desktop media tools
 
 #### 🔧 Download Links (per OS) for FFMPEG, FFPROBE and YT-DLP
 
 **For Windows**  
 Use Settings → Media tools or put compatible tools on your PATH. Windows installers
-exclude this directory. See the [Windows distribution guide](../../documentations/windows-distribution.md)
+exclude this directory. See the [Windows distribution guide](../../documentations/distribution/windows-distribution.md)
 for the pinned sources and the independent release procedure.
 
 **For Linux**  

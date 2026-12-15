@@ -26,17 +26,33 @@ Rules:
 - Do not run the i18n type generation command manually. It is executed by the pre-commit hook.
 - After the pre-commit hook runs the i18n generation command, assume generated i18n files are
   correct and do not inspect or double-check them unless there is a concrete error to fix.
-- Use the owning ProjectSession.history for document commands. ProjectHistoryManager binds
-  synchronous editor actions to the visible session. Prepare async results separately and check the
-  session before applying them. See documentations/history.md and documentations/providers.md.
-- Keep src/lib/core independent of the UI and native APIs. Use editor/projectFile.ts at the V4
-  storage boundary. Never open legacy files for writing.
+- Use [DEVELOPMENT.md](DEVELOPMENT.md) to find a feature, add an editing command and choose tests.
+  Read [the V4 diagrams](documentations/architecture-v4.md) when changing a boundary.
+- Keep `src/lib/core/` independent of UI, native APIs and dependencies outside core. Store reactive
+  data in `classes/<domain>`, editing operations in `editor/<domain>`, workflows in
+  `services/<domain>` and gestures/dialogs in `components/`. Resolve OS capabilities in `platform/`.
+  Keep `globalState` in the application and view adapters. Pass the owning project to commands.
+- Use direct `$lib/` imports across domains, relative imports for siblings and `import type` for
+  types. Avoid broad re-exports. Preserve registration effects in
+  `classes/serialization/ClassRegistry.ts`, `classes/styles/index.ts` and
+  `classes/timeline/tracks/index.ts`. Check IPC names, dynamic imports, Vite aliases, resource
+  paths, Python entry points and tracked Android sources before cleanup.
+- Use the owning `ProjectSession.history` for document commands. `ProjectHistoryManager` binds
+  shortcuts to the visible session. Prepare async results separately and recheck `projectTask`
+  before one synchronous transaction. See [history](documentations/history.md) and
+  [providers](documentations/providers.md). Use `editor/session/projectFile.ts` for V4 storage. Keep
+  explicit historical imports isolated. Never open legacy files for writing.
+- Share operations across `recitation` and `speech`, keyboard and touch. Keep scene projection in
+  `render/` shared by preview and export. Preserve media reservations for queued and active jobs.
+- Mirror source domains under `tests/server/lib` or `tests/client/lib`. Run `npm run verify` and
+  targeted browser or Rust tests for affected paths. Check both kinds after serialization changes.
+  For performance work, measure the same workloads before and after the change.
 - Make each new desktop action bindable when practical, even without a default key. Follow
   [the shortcut guide](documentations/shortcuts.md) to register it and show the current binding
   beside the action in its context menu, dropdown, or tooltip. Keep touch actions independent.
 - Before adding, moving, renaming, or changing a video style or its editor layout, read
-  `documentations/style-json.md` and follow its JSON metadata, localization, dependency, undo/redo,
-  and migration checklist.
+  `documentations/video/style-json.md` and follow its JSON metadata, localization, dependency,
+  undo/redo, and persistence checklist.
 - Stop at the requested scope. Do not add extra improvements.
 - Never create a Git commit unless the user explicitly asks for it.
 - When several solutions are possible, choose the most minimal one that is correct and maintainable.

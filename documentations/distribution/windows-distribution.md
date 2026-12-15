@@ -127,10 +127,10 @@ Une modification de ses octets a invalidé la signature.
 ## Autres plateformes
 
 Sur macOS, les deux exécutables sont installés avec l’application. Le script
-`scripts/macos-media.sh` prépare les archives autonomes Tyrrrz pour Apple Silicon et Intel. Il
-contrôle leur SHA-256, l’architecture, les liaisons à Homebrew, la signature locale et l’exécution
-avant le packaging. Au lancement, l’application vérifie FFmpeg et FFprobe. En cas de problème, elle
-indique comment les réinstaller et permet de refaire le contrôle.
+`scripts/distribution/macos-media.sh` prépare les archives autonomes Tyrrrz pour Apple Silicon et
+Intel. Il contrôle leur SHA-256, l’architecture, les liaisons à Homebrew, la signature locale et
+l’exécution avant le packaging. Au lancement, l’application vérifie FFmpeg et FFprobe. En cas de
+problème, elle indique comment les réinstaller et permet de refaire le contrôle.
 
 Les DMG ARM et Intel publiés pour QC-3.8.81 font 247,35 et 297,85 Mo. Leurs archives de mise à jour
 font respectivement 247,42 et 299,08 Mo. Pour séparer les outils du bundle, il faudrait les

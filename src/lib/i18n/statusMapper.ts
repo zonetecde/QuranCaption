@@ -1,4 +1,4 @@
-import type { Status } from '$lib/classes/Status';
+import type { Status } from '$lib/classes/project/Status';
 import type { TranslationFunctions } from './i18n-types';
 
 /**

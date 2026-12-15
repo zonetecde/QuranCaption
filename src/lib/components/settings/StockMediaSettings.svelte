@@ -1,7 +1,7 @@
 <script lang="ts">
-	import Settings from '$lib/classes/Settings.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 
 	function persistSettings(): void {

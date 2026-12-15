@@ -1,5 +1,5 @@
-import type { SpeechClip } from '$lib/classes/SpeechClip.svelte';
-import type { ProjectTranslation } from '$lib/classes/ProjectTranslation.svelte';
+import type { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import type { ProjectTranslation } from '$lib/classes/translations/ProjectTranslation.svelte';
 import {
 	referenceKey,
 	speechSeparator,
@@ -7,9 +7,9 @@ import {
 	type QuranPart,
 	type QuranTranscriptReference
 } from '$lib/core/speechParts';
-import MinimalQuranProvider from '$lib/services/MinimalQuranProvider';
-import type { Verse } from '$lib/classes/Quran';
-import QPCFontProvider from '$lib/services/FontProvider';
+import MinimalQuranProvider from '$lib/services/quran/MinimalQuranProvider';
+import type { Verse } from '$lib/classes/quran/Quran';
+import QPCFontProvider from '$lib/services/styles/FontProvider';
 import {
 	buildTranslationInlineTextSegments,
 	getInlineStyleFlagsForWordIndex,
@@ -19,11 +19,11 @@ import {
 	type SpeechTranslation,
 	type TranslationInlineStyleRun,
 	type TranslationInlineTextSegment
-} from '$lib/classes/Translation.svelte';
+} from '$lib/classes/translations/Translation.svelte';
 import {
 	getCachedTranscriptVerse,
 	getQuranTranscriptReferenceWordCount
-} from '$lib/services/TranscriptReferenceService';
+} from '$lib/services/speech/TranscriptReferenceService';
 
 export type TranscriptReferenceRenderPart = {
 	id: string;

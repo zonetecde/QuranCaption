@@ -3,11 +3,15 @@
 	import { invoke } from '@tauri-apps/api/core';
 	import { getCurrentWindow } from '@tauri-apps/api/window';
 	import { capabilities } from '$lib/platform/capabilities';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import QPCFontProvider from '$lib/services/FontProvider';
-	import { library, localLibrary, syncLibrary } from '$lib/services/translationCatalog.svelte';
-	import LanguageSwitcher from '../misc/LanguageSwitcher.svelte';
+	import QPCFontProvider from '$lib/services/styles/FontProvider';
+	import {
+		library,
+		localLibrary,
+		syncLibrary
+	} from '$lib/services/translations/translationCatalog.svelte';
+	import LanguageSwitcher from '../shared/LanguageSwitcher.svelte';
 	import MediaDependencies from '../settings/MediaDependencies.svelte';
 	import FirstLaunchLanguageModal from './modals/FirstLaunchLanguageModal.svelte';
 

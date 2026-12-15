@@ -1,14 +1,14 @@
 <script lang="ts">
 	import LL from '$lib/i18n/i18n-svelte';
-	import { timeToPixels } from '$lib/editor/timelineGeometry';
-	import type { TimedSubtitle } from '$lib/classes/tracks/subtitles/SubtitleVisualMergeService';
+	import { timeToPixels } from '$lib/editor/timeline/timelineGeometry';
+	import type { TimedSubtitle } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
 	import type { Track } from '$lib/classes';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		getSubtitleClipDurationSeconds,
 		stripWbwDisplayMarkers,
 		updateManualWordByWordBoundary
-	} from '$lib/services/WbwHelper';
+	} from '$lib/services/translations/WbwHelper';
 	import { createTimelineDrag } from '../timelineDrag';
 	const drag = createTimelineDrag();
 

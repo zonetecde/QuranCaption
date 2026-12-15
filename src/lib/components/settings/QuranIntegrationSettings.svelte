@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { quranAuthService } from '$lib/services/QuranAuthService.svelte';
-	import Settings from '$lib/classes/Settings.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { getReflectionSubmissionScopes } from '$lib/services/QuranReflectionService';
+	import { quranAuthService } from '$lib/services/quran/QuranAuthService.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { getReflectionSubmissionScopes } from '$lib/services/quran/QuranReflectionService';
 	import LL from '$lib/i18n/i18n-svelte';
 
 	let { compact = false }: { compact?: boolean } = $props();

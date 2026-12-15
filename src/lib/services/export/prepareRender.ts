@@ -5,29 +5,29 @@ import {
 	timelineSecondsToMs,
 	toMs
 } from '$lib/core/time';
-import IndopakQuranProvider from '$lib/services/IndopakQuranProvider';
+import IndopakQuranProvider from '$lib/services/quran/IndopakQuranProvider';
 import {
 	excludeTimeRanges,
 	getRecitationRangesForExport
-} from '$lib/services/OverlayBlurSegmentation';
-import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
-import SpeakersManager from '$lib/classes/Speaker';
+} from '$lib/services/styles/OverlayBlurSegmentation';
+import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import SpeakersManager from '$lib/classes/project/Speaker';
 import {
 	prefetchTranscriptReferences,
 	validateTranscriptQuranReferences
-} from '$lib/services/TranscriptReferenceService';
+} from '$lib/services/speech/TranscriptReferenceService';
 import { nativeCaptions } from '$lib/render/nativeCaptions';
 import { nativeMedia } from '$lib/render/nativeProject';
-import QPCFontProvider from '$lib/services/FontProvider';
-import { installResource } from '$lib/services/translationCatalog.svelte';
-import RiwayahProvider, { isNonHafsRiwayah } from '$lib/services/RiwayahProvider';
-import MinimalQuranProvider from '$lib/services/MinimalQuranProvider';
+import QPCFontProvider from '$lib/services/styles/FontProvider';
+import { installResource } from '$lib/services/translations/translationCatalog.svelte';
+import RiwayahProvider, { isNonHafsRiwayah } from '$lib/services/quran/RiwayahProvider';
+import MinimalQuranProvider from '$lib/services/quran/MinimalQuranProvider';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
-import { getSubtitleImageCaptureTimings } from '$lib/services/ExportCaptureTiming';
-import { SubtitleClip, PredefinedSubtitleClip } from '$lib/classes/Clip.svelte';
-import type { Project } from '$lib/classes/Project';
-import { type default as Exportation, ExportKind } from '$lib/classes/Exportation.svelte';
+import { getSubtitleImageCaptureTimings } from '$lib/services/export/ExportCaptureTiming';
+import { SubtitleClip, PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import type { Project } from '$lib/classes/project/Project';
+import { type default as Exportation, ExportKind } from '$lib/classes/export/Exportation.svelte';
 
 /** Résout les références de la révision et prépare une requête commune aux deux hôtes.
  * @param {Project} project Révision isolée.

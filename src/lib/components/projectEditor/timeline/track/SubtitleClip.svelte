@@ -1,19 +1,19 @@
 <script lang="ts">
-	import { editorSignal } from '$lib/editor/projectSession';
-	import { selectSubtitle } from '$lib/editor/selection';
-	import type { TimelinePlacement } from '$lib/editor/timelineEdits';
+	import { editorSignal } from '$lib/editor/session/projectSession';
+	import { selectSubtitle } from '$lib/editor/selection/selection';
+	import type { TimelinePlacement } from '$lib/editor/timeline/timelineEdits';
 	import ClipCommands from '../ClipCommands.svelte';
 	import { selectTimelineClip, isTimelineClipSelected } from '../timelineAssetClipboard.svelte';
 	import { normalizeTimeMs, relativeSeconds, toMs } from '$lib/core/time';
-	import type { TimedSubtitle } from '$lib/classes/tracks/subtitles/SubtitleVisualMergeService';
-	import { isTimedSubtitle, SpeechClip } from '$lib/classes/SpeechClip.svelte';
-	import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
+	import type { TimedSubtitle } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
+	import { isTimedSubtitle, SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+	import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
 
-	import { removeSubtitles, splitSubtitle } from '$lib/services/SubtitleActions';
+	import { removeSubtitles, splitSubtitle } from '$lib/services/subtitles/SubtitleActions';
 	import { createTimelineDrag, timelineTools } from '../timelineDrag';
 	const drag = createTimelineDrag();
 	const tools = timelineTools();
-	import { timeToPixels, pixelsToTime } from '$lib/editor/timelineGeometry';
+	import { timeToPixels, pixelsToTime } from '$lib/editor/timeline/timelineGeometry';
 	import {
 		PredefinedSubtitleClip,
 		SubtitleClip,
@@ -24,13 +24,13 @@
 		canonicalizePredefinedSubtitleType,
 		getClipPrimaryReviewIssueCategory,
 		markClipAsVerified
-	} from '$lib/classes/Clip.svelte';
+	} from '$lib/classes/timeline/clips/Clip.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import { globalState, type QuickTimelineEditorMode } from '$lib/runes/main.svelte';
-	import { quranAuthService } from '$lib/services/QuranAuthService.svelte';
-	import ContextMenu from '$lib/components/ContextMenu.svelte';
-	import Item from '$lib/components/MenuItem.svelte';
-	import { SubtitleTrack } from '$lib/classes/Track.svelte';
+	import { globalState, type QuickTimelineEditorMode } from '$lib/runes/globalState.svelte';
+	import { quranAuthService } from '$lib/services/quran/QuranAuthService.svelte';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
+	import { SubtitleTrack } from '$lib/classes/timeline/tracks';
 	import { flushSync, tick } from 'svelte';
 	import toast from 'svelte-5-french-toast';
 	import {
@@ -39,18 +39,18 @@
 		scheduleWbwRealign,
 		getAutoRealignStatus,
 		AUTO_REALIGN_DRAG_THRESHOLD_MS
-	} from '$lib/services/AutoSegmentation';
+	} from '$lib/services/segmentation/AutoSegmentation';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { getTimelineWbwWordLabel } from '$lib/services/WbwHelper';
+	import { getTimelineWbwWordLabel } from '$lib/services/translations/WbwHelper';
 	import {
 		getTranscriptReferenceRenderParts,
 		translatedParts,
 		type TranscriptReferenceRenderPart
 	} from '$lib/render/transcriptReferences';
-	import { prefetchTranscriptReferences } from '$lib/services/TranscriptReferenceService';
-	import { SpeechTranslation } from '$lib/classes/Translation.svelte';
-	import { Quran } from '$lib/classes/Quran';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { prefetchTranscriptReferences } from '$lib/services/speech/TranscriptReferenceService';
+	import { SpeechTranslation } from '$lib/classes/translations/Translation.svelte';
+	import { Quran } from '$lib/classes/quran/Quran';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 
 	let {
 		clip = $bindable(),

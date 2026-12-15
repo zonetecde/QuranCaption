@@ -1,7 +1,10 @@
 <script lang="ts">
 	import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes';
-	import { hasClipReviewIssue, isClipPendingVerification } from '$lib/classes/Clip.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import {
+		hasClipReviewIssue,
+		isClipPendingVerification
+	} from '$lib/classes/timeline/clips/Clip.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 
 	let { onNavigate }: { onNavigate?: () => void } = $props();

@@ -1,14 +1,14 @@
 import { TrackType, type Project, type Track } from '$lib/classes';
-import { CustomTextTrack } from '$lib/classes/Track.svelte';
-import { VideoStyleFactory } from '$lib/classes/videoStyles/VideoStyleFactory';
-import { getProjectSession, projectChanged } from '$lib/editor/projectSession';
+import { CustomTextTrack } from '$lib/classes/timeline/tracks';
+import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
+import { getProjectSession, projectChanged } from '$lib/editor/session/projectSession';
 import { projectTask } from '$lib/services/providers/projectTask';
 import ModalManager from '$lib/components/modals/ModalManager';
 import { get } from 'svelte/store';
 import LL from '$lib/i18n/i18n-svelte';
-import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
+import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
 import type { TimelineLabels } from '$lib/i18n/touchTimeline';
-import type { Edition } from '$lib/classes/Edition';
+import type { Edition } from '$lib/classes/translations/Edition';
 
 export type Lane = {
 	track: Track;

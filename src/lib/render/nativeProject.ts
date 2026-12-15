@@ -6,13 +6,13 @@ import {
 	timelineMsToSeconds,
 	toSeconds
 } from '$lib/core/time';
-import { AssetClip } from '$lib/classes/Clip.svelte';
+import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { AssetType, TrackType } from '$lib/classes/enums';
-import { type Project } from '$lib/classes/Project';
+import { type Project } from '$lib/classes/project/Project';
 import { clipValue, type ClipKey, type ClipParameter } from '$lib/core/clipParameters';
-import type { Track } from '$lib/classes/tracks/Track.svelte';
+import type { Track } from '$lib/classes/timeline/tracks/Track.svelte';
 import type { TrackTransition } from '$lib/core/transitions';
-import { planTrackTransitions, sameTransitionCut } from '$lib/editor/transitionPlan';
+import { planTrackTransitions, sameTransitionCut } from '$lib/editor/timeline/transitionPlan';
 
 type PreviewTransition = { trackId: number; transition: TrackTransition };
 

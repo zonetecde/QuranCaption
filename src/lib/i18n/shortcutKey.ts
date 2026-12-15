@@ -1,7 +1,7 @@
 import { get } from 'svelte/store';
 import LL from './i18n-svelte';
 import { desktopShortcuts } from '$lib/platform/capabilities';
-import { macShortcuts, normalizeKey, shortcutContext } from '$lib/services/shortcutKeys';
+import { macShortcuts, normalizeKey, shortcutContext } from '$lib/services/shortcuts/shortcutKeys';
 import { touchTimeline, transitionLabels } from './touchTimeline';
 import type { TranslationFunctions } from './i18n-types';
 

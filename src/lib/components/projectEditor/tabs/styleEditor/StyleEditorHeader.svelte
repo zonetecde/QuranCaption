@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { clearSelection, selectAllSubtitles } from '$lib/editor/selection';
+	import { clearSelection, selectAllSubtitles } from '$lib/editor/selection/selection';
 	import { display } from '$lib/runes/display.svelte';
-	import type { VisualMergeMode } from '$lib/classes/Clip.svelte';
+	import type { VisualMergeMode } from '$lib/classes/timeline/clips/Clip.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		canMergeArabicVisualModes,
 		getActiveVisualMergeGroupId,

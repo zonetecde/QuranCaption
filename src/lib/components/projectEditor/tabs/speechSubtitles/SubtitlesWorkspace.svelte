@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import TranscriptComposer from './TranscriptComposer.svelte';
 	import TranscriptionToolbar from './TranscriptionToolbar.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { stampManualWordByWordCurrentWordAtCursor } from '$lib/services/WbwHelper';
+	import { stampManualWordByWordCurrentWordAtCursor } from '$lib/services/translations/WbwHelper';
 	let { onPanel }: { onPanel: (value: 'settings' | 'list') => void } = $props();
 	let composer: ReturnType<typeof TranscriptComposer> | undefined = $state();
 	const video = $derived(globalState.getVideoPreviewState);

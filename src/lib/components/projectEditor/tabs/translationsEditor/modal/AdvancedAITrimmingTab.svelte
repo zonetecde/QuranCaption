@@ -7,7 +7,7 @@
 	import AiStreamingWorkerGrid from './shared/AiStreamingWorkerGrid.svelte';
 	import VerseRangeSlider from '$lib/components/projectEditor/tabs/export/VerseRangeSlider.svelte';
 	import { buildVerseRangeSliderOptions } from '$lib/components/projectEditor/tabs/export/VerseRangeSlider';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		applyAdvancedTrimValidationSuccess,
 		buildAdvancedTrimBatches,
@@ -20,16 +20,16 @@
 		type AdvancedTrimUsage,
 		type AdvancedTrimVerseCandidate,
 		validateAdvancedTrimBatchResult
-	} from '$lib/services/AdvancedAITrimming';
+	} from '$lib/services/ai/AdvancedAITrimming';
 
-	import { AnalyticsService } from '$lib/services/AnalyticsService';
-	import { notifyLongTaskCompletion } from '$lib/services/UserAttentionService';
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
+	import { notifyLongTaskCompletion } from '$lib/services/app/UserAttentionService';
 	import {
 		AiStreamChunkBuffer,
 		runAiWorkerPool,
 		type AiStreamChunkUpdate,
 		type AiStreamWorker
-	} from '$lib/services/AiWorkerPool';
+	} from '$lib/services/ai/AiWorkerPool';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 	import { onDestroy, onMount, untrack } from 'svelte';

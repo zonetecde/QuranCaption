@@ -2,7 +2,7 @@
 	import { display } from '$lib/runes/display.svelte';
 	import type { StockMediaResult } from './stockMediaTypes';
 	import { openUrl } from '@tauri-apps/plugin-opener';
-	import type { DownloadProgress } from '$lib/services/DownloadWithProgress';
+	import type { DownloadProgress } from '$lib/services/media/DownloadWithProgress';
 	import LL from '$lib/i18n/i18n-svelte';
 
 	let {

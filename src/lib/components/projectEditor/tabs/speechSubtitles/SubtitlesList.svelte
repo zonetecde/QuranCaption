@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
+	import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 	import { Clip, Duration } from '$lib/classes';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { untrack } from 'svelte';
-	import { SpeechTranslation } from '$lib/classes/Translation.svelte';
+	import { SpeechTranslation } from '$lib/classes/translations/Translation.svelte';
 	import { getTranscriptReferenceRenderParts } from '$lib/render/transcriptReferences';
-	import { prefetchTranscriptReferences } from '$lib/services/TranscriptReferenceService';
+	import { prefetchTranscriptReferences } from '$lib/services/speech/TranscriptReferenceService';
 
 	const TRANSCRIPT_LIST_PAGE_SIZE = 80;
 	const AUTO_SCROLL_THROTTLE_MS = 250;

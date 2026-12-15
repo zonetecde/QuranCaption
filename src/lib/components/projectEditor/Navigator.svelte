@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { clearSelection } from '$lib/editor/selection';
+	import { clearSelection } from '$lib/editor/selection/selection';
 	import { ProjectEditorTabs } from '$lib/classes';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { onMount } from 'svelte';
-	import { AnalyticsService } from '$lib/services/AnalyticsService';
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 
 	const ANALYTICS_SECTION_NAMES: Record<ProjectEditorTabs, string> = {
 		[ProjectEditorTabs.VideoEditor]: 'video',

@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
-	import { matchesKey } from '$lib/services/shortcutKeys';
+	import { matchesKey } from '$lib/services/shortcuts/shortcutKeys';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { onMount } from 'svelte';
 	import { slide } from 'svelte/transition';
-	import { CustomClip } from '$lib/classes/Clip.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { CustomClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 
 	type ModalMode = 'save' | 'export';
 

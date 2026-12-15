@@ -4,9 +4,9 @@
 	import 'material-icons/iconfont/material-icons.css';
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
-	import { getPredefinedArabicText } from '$lib/classes/Clip.svelte';
+	import { getPredefinedArabicText } from '$lib/classes/timeline/clips/Clip.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		INTRO_RECITERS,
 		getIntroAudioUrl,
@@ -14,7 +14,7 @@
 		type IntroFormula,
 		type IntroReciterId,
 		type RecitationIntroTranslations
-	} from '$lib/services/RecitationIntroService';
+	} from '$lib/services/subtitles/RecitationIntroService';
 
 	let { close }: { close: () => void } = $props();
 	let dialog: HTMLDialogElement;

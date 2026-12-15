@@ -1,9 +1,9 @@
-import { editorSignal } from '$lib/editor/projectSession';
+import { editorSignal } from '$lib/editor/session/projectSession';
 import { toggleFullScreen } from '$lib/components/projectEditor/videoPreview/toggleFullScreen';
 import { tick } from 'svelte';
 import { captureStyleImage } from '$lib/platform/styleCapture';
-import { globalState } from '$lib/runes/main.svelte';
-import { publishCommunityPreset } from '$lib/services/StylePresetLibraryService';
+import { globalState } from '$lib/runes/globalState.svelte';
+import { publishCommunityPreset } from '$lib/services/styles/StylePresetLibraryService';
 import { loadPopularTags } from './communityActions';
 import {
 	buildStyleData,
@@ -15,7 +15,7 @@ import {
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import toast from 'svelte-5-french-toast';
-import { AnalyticsService } from '$lib/services/AnalyticsService';
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 
 /**
  * Ouvre le formulaire de publication et génère automatiquement une preview.

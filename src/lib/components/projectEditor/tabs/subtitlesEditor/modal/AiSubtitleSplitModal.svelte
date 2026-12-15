@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { projectTask } from '$lib/services/providers/projectTask';
-	import { ManualAiSession } from '$lib/services/ManualAiSession.svelte';
+	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 	import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import toast from 'svelte-5-french-toast';
 
 	import AiMetricsGrid from '../../translationsEditor/modal/shared/AiMetricsGrid.svelte';
 	import TranslationsEditorModalShell from '../../translationsEditor/modal/shared/TranslationsEditorModalShell.svelte';
-	import type { AdvancedTrimUsage } from '$lib/services/AdvancedAITrimming';
+	import type { AdvancedTrimUsage } from '$lib/services/ai/AdvancedAITrimming';
 	import {
 		applyAiSubtitleSplitValidationSuccess,
 		buildAiSubtitleSplitBatches,
@@ -15,10 +15,10 @@
 		runAiSubtitleSplitBatchStreaming,
 		validateAiSubtitleSplitBatchResult,
 		type AiSubtitleSplitCandidate
-	} from '$lib/services/AiSubtitleSplittingService';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { SubtitleClip } from '$lib/classes/Clip.svelte';
-	import { getSubtitleClipWordCount } from '$lib/services/AutoSegmentation';
+	} from '$lib/services/ai/AiSubtitleSplittingService';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { getSubtitleClipWordCount } from '$lib/services/segmentation/AutoSegmentation';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 

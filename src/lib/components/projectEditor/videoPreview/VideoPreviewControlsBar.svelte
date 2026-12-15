@@ -2,11 +2,11 @@
 	import { toggleFullScreen } from './toggleFullScreen';
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
-	import ShortcutService from '$lib/services/ShortcutService';
-	import { matchesKey } from '$lib/services/shortcutKeys';
+	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
+	import { matchesKey } from '$lib/services/shortcuts/shortcutKeys';
 	import { display } from '$lib/runes/display.svelte';
 	import { Duration, ProjectEditorTabs } from '$lib/classes';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 

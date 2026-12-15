@@ -1,14 +1,14 @@
 <script lang="ts">
-	import { selectVideo } from '$lib/editor/selection';
+	import { selectVideo } from '$lib/editor/selection/selection';
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
-	import { closeTimelineGap, type TimelinePlacement } from '$lib/editor/timelineEdits';
+	import { closeTimelineGap, type TimelinePlacement } from '$lib/editor/timeline/timelineEdits';
 	import { durationMs, toSeconds } from '$lib/core/time';
 	import TimelineKeyframeMarkers from '../TimelineKeyframeMarkers.svelte';
 	import ClipEnvelope from './ClipEnvelope.svelte';
 	import ClipCommands from '../ClipCommands.svelte';
 	import { timelineTools } from '../timelineDrag';
 	const tools = timelineTools();
-	import { timeToPixels, pixelsToTime } from '$lib/editor/timelineGeometry';
+	import { timeToPixels, pixelsToTime } from '$lib/editor/timeline/timelineGeometry';
 	import {
 		AssetType,
 		TrackType,
@@ -17,17 +17,17 @@
 		type Clip,
 		type Track
 	} from '$lib/classes';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { convertFileSrc } from '@tauri-apps/api/core';
 	import { flushSync, onMount, untrack } from 'svelte';
 	import WaveSurfer from 'wavesurfer.js';
-	import ContextMenu from '$lib/components/ContextMenu.svelte';
-	import Item from '$lib/components/MenuItem.svelte';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
-	import { WaveformService } from '$lib/services/WaveformService.svelte.js';
+	import { WaveformService } from '$lib/services/media/WaveformService.svelte.js';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import { handleNormalizeAudio } from '$lib/components/projectEditor/timeline/timelineActions';
 	import {
 		selectedClipIds,

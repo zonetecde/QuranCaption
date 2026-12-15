@@ -1,6 +1,6 @@
 import type { Project, Track } from '$lib/classes';
 import { TrackType } from '$lib/classes';
-import Settings from '$lib/classes/Settings.svelte';
+import Settings from '$lib/classes/settings/Settings.svelte';
 import {
 	transitionCatalog,
 	type TrackTransition,
@@ -8,10 +8,10 @@ import {
 	type TransitionEffect,
 	type TransitionLook
 } from '$lib/core/transitions';
-import { planTransition, transitionCuts } from '$lib/editor/transitionPlan';
-import { setTransition } from '$lib/editor/timelineTransitions';
+import { planTransition, transitionCuts } from '$lib/editor/timeline/transitionPlan';
+import { setTransition } from '$lib/editor/timeline/timelineTransitions';
 import { transitionLabels } from '$lib/i18n/touchTimeline';
-import { globalState } from '$lib/runes/main.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import { get } from 'svelte/store';
 import toast from 'svelte-5-french-toast';
 import { selectTimelineTransition } from './timelineAssetClipboard.svelte';
@@ -73,7 +73,7 @@ export function transitionTrackKind(track: Track): 'audio' | 'video' | undefined
  * @param {Track} track Candidate media track.
  * @param {number} time Probe in milliseconds.
  * @param {boolean} emptyOnly Skip cuts with a transition.
- * @returns {import('$lib/editor/transitionPlan').TransitionCut|undefined} Nearest cut.
+ * @returns {import('$lib/editor/timeline/transitionPlan').TransitionCut|undefined} Nearest cut.
  */
 export function nearestTransitionCut(
 	project: Project,

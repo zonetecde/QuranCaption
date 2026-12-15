@@ -3,11 +3,11 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { get } from 'svelte/store';
 import { Project, ProjectContent, ProjectDetail, Timeline } from '$lib/classes';
-import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
-import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
-import { SpeechTranslation } from '$lib/classes/Translation.svelte';
+import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
+import { SpeechTranslation } from '$lib/classes/translations/Translation.svelte';
 import { citationPart } from '$lib/core/speechParts';
-import { getProjectSession } from '$lib/editor/projectSession';
+import { getProjectSession } from '$lib/editor/session/projectSession';
 import LL, { setLocale } from '$lib/i18n/i18n-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 
@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('$lib/components/modals/ModalManager', () => ({
 	default: { confirmModal: mocks.confirmModal }
 }));
-vi.mock('$lib/runes/main.svelte', () => ({ globalState: mocks.globalState }));
+vi.mock('$lib/runes/globalState.svelte', () => ({ globalState: mocks.globalState }));
 
 import TranslationInlineStylePanel from '$lib/components/projectEditor/tabs/translationsEditor/TranslationInlineStylePanel.svelte';
 

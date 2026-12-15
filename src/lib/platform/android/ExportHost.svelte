@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { installResource } from '$lib/services/translationCatalog.svelte';
+	import { installResource } from '$lib/services/translations/translationCatalog.svelte';
 	import { invoke } from '@tauri-apps/api/core';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { ExportState } from '$lib/classes/Exportation.svelte';
-	import ExportService, { applyExportProgress } from '$lib/services/ExportService';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { ExportState } from '$lib/classes/export/Exportation.svelte';
+	import ExportService, { applyExportProgress } from '$lib/services/export/ExportService';
 	import LL from '$lib/i18n/i18n-svelte';
 
 	let frame: HTMLIFrameElement | undefined = $state();

@@ -1,12 +1,12 @@
 import { timelineMsToSeconds } from '$lib/core/time';
-import { SubtitleClip } from '$lib/classes/Clip.svelte';
-import { Quran } from '$lib/classes/Quran';
-import type { Project } from '$lib/classes/Project';
-import type { Edition } from '$lib/classes/Edition';
+import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { Quran } from '$lib/classes/quran/Quran';
+import type { Project } from '$lib/classes/project/Project';
+import type { Edition } from '$lib/classes/translations/Edition';
 import {
 	getRecitationRangesForExport,
 	mapTimeToExportRanges
-} from '$lib/services/OverlayBlurSegmentation';
+} from '$lib/services/styles/OverlayBlurSegmentation';
 
 export const DEFAULT_YTB_CHAPTERS_FORMAT = '<timestamp> Surah <surah-number>, Verse <verse-number>';
 

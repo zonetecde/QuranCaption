@@ -1,7 +1,7 @@
-import { getExportStateLabels } from '$lib/services/ExportService';
+import { getExportStateLabels } from '$lib/services/export/ExportService';
 // Le coordinateur Android possède une instance isolée de ce module par export.
 import { invoke } from '@tauri-apps/api/core';
-import { ExportState } from '$lib/classes/Exportation.svelte';
+import { ExportState } from '$lib/classes/export/Exportation.svelte';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 export let cancellationRequested = false;

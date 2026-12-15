@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import type { Style } from '$lib/classes/VideoStyle.svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import type { Style } from '$lib/classes/styles';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import type { ApplyStyleControlValue, StyleControlValue } from './types';
 
 	let adjusting = false;

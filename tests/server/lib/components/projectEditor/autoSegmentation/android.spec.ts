@@ -1,8 +1,8 @@
 import { expect, test, vi } from 'vitest';
 import { deriveSelectionState } from '$lib/components/projectEditor/tabs/subtitlesEditor/modal/autoSegmentation/helpers/persist';
-import { getPreferredSegmentationMode } from '$lib/services/autoSegmentation/audio';
-import { runAutoSegmentationForProject } from '$lib/services/autoSegmentation/run-segmentation';
-import Settings from '$lib/classes/Settings.svelte';
+import { getPreferredSegmentationMode } from '$lib/services/segmentation/audio';
+import { runAutoSegmentationForProject } from '$lib/services/segmentation/run-segmentation';
+import Settings from '$lib/classes/settings/Settings.svelte';
 import { invoke } from '@tauri-apps/api/core';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';

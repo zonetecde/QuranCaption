@@ -1,5 +1,5 @@
 import { AssetClip, AssetType } from '$lib/classes';
-import { globalState } from '$lib/runes/main.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 
 export type ExportVideoInput = {
 	path: string;

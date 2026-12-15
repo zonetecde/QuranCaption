@@ -1,15 +1,15 @@
 <script lang="ts">
-	import { clearSelection, selectAllSubtitles } from '$lib/editor/selection';
+	import { clearSelection, selectAllSubtitles } from '$lib/editor/selection/selection';
 	import { display } from '$lib/runes/display.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { onMount } from 'svelte';
-	import ShortcutService from '$lib/services/ShortcutService';
+	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import Timeline from '../../timeline/Timeline.svelte';
 	import VideoPreview from '../../videoPreview/VideoPreview.svelte';
-	import DiviseurRedimensionnable from '../DiviseurRedimensionnable.svelte';
+	import DiviseurRedimensionnable from '../../ResizableDivider.svelte';
 	import StyleEditorSettings from './StyleEditorSettings.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { ProjectEditorTabs } from '$lib/classes';
 	import {
 		DEFAULT_STYLE_PANEL_WIDTH,

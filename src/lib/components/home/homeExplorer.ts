@@ -1,6 +1,6 @@
 import type { ProjectDetail } from '$lib/classes';
-import type { ProjectType } from '$lib/types/projectType';
-import { DEFAULT_PROJECT_TYPE, PROJECT_TYPE_OPTIONS } from '$lib/types/projectType';
+import type { ProjectType } from '$lib/classes/project/projectType';
+import { DEFAULT_PROJECT_TYPE, PROJECT_TYPE_OPTIONS } from '$lib/classes/project/projectType';
 
 export type ExplorerSelection =
 	| { kind: 'all' }

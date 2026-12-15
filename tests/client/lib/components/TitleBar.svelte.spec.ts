@@ -1,7 +1,7 @@
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, test } from 'vitest';
 
-import TitleBar from '$lib/components/TitleBar.svelte';
+import TitleBar from '$lib/components/shell/TitleBar.svelte';
 
 describe('TitleBar direction', () => {
 	afterEach(cleanup);

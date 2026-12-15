@@ -8,13 +8,13 @@
 	import TranslationsEditorSettings from './leftPanel/TranslationsEditorSettings.svelte';
 	import Workspace from './workspace/Workspace.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import DiviseurRedimensionnable from '../DiviseurRedimensionnable.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import DiviseurRedimensionnable from '../../ResizableDivider.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { PROJECT_EDITOR_PANEL_WIDTHS } from '$lib/constants/projectEditor';
 	import VideoPreview from '../../videoPreview/VideoPreview.svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 
-	import type { Edition } from '$lib/classes/Edition';
+	import type { Edition } from '$lib/classes/translations/Edition';
 	import SpeechSettings from '../speechTranslations/leftPanel/TranslationsEditorSettings.svelte';
 	import SpeechWorkspace from '../speechTranslations/workspace/Workspace.svelte';
 	import AddLanguage from '../speechTranslations/modal/AddTranslationModal.svelte';

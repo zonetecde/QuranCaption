@@ -4,10 +4,10 @@ import {
 	inspector,
 	selectTimelineClip
 } from '$lib/components/projectEditor/timeline/timelineAssetClipboard.svelte';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 import VideoEditor from '$lib/components/projectEditor/tabs/videoEditor/VideoEditor.svelte';
 import ColorControl from '$lib/components/projectEditor/tabs/styleEditor/controls/ColorControl.svelte';
-import { PredefinedSubtitleClip } from '$lib/classes/Clip.svelte';
+import { PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import '../../../../../../src/app.css';
 import { page } from '@vitest/browser/context';
 import { display } from '$lib/runes/display.svelte';
@@ -25,10 +25,10 @@ import {
 	Timeline,
 	TrackType
 } from '$lib/classes';
-import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
-import Settings from '$lib/classes/Settings.svelte';
-import { Category, Style, StylesData } from '$lib/classes/VideoStyle.svelte';
-import { globalState } from '$lib/runes/main.svelte';
+import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
+import Settings from '$lib/classes/settings/Settings.svelte';
+import { Category, Style, StylesData } from '$lib/classes/styles';
+import { globalState } from '$lib/runes/globalState.svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import VideoPreviewWorkspace from '$lib/components/projectEditor/videoPreview/VideoPreviewWorkspace.svelte';

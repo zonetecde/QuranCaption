@@ -12,8 +12,8 @@ import {
 	Timeline,
 	TrackType
 } from '$lib/classes';
-import { AssetTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
-import { globalState } from '$lib/runes/main.svelte';
+import { AssetTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
+import { globalState } from '$lib/runes/globalState.svelte';
 import LL, { setLocale } from '$lib/i18n/i18n-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 

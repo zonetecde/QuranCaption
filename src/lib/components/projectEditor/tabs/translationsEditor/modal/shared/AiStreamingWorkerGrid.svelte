@@ -4,7 +4,7 @@
 		formatAiWorkerOutput,
 		scrollTextareaToBottom,
 		type AiStreamWorker
-	} from '$lib/services/AiWorkerPool';
+	} from '$lib/services/ai/AiWorkerPool';
 	import { tick } from 'svelte';
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';

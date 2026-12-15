@@ -1,11 +1,11 @@
-import { globalState, type QuickTimelineEditorMode } from '$lib/runes/main.svelte';
+import { globalState, type QuickTimelineEditorMode } from '$lib/runes/globalState.svelte';
 import { ProjectEditorTabs } from '$lib/classes';
 import { desktopShortcuts } from '$lib/platform/capabilities';
-import ShortcutService from '$lib/services/ShortcutService';
+import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 import {
 	handleManualWordByWordEditShortcutKeyDown,
 	handleManualWordByWordEditShortcutKeyUp
-} from '$lib/services/WbwHelper';
+} from '$lib/services/translations/WbwHelper';
 import * as actions from './timelineActions';
 
 const quickEditorShortcutModes = {

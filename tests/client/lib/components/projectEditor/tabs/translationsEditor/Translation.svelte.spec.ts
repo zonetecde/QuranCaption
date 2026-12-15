@@ -3,13 +3,13 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import Translation from '$lib/components/projectEditor/tabs/translationsEditor/workspace/translation/Translation.svelte';
-import { PredefinedSubtitleClip } from '$lib/classes/Clip.svelte';
-import { Edition } from '$lib/classes/Edition';
-import { Timeline } from '$lib/classes/Timeline.svelte';
-import { SubtitleTrack } from '$lib/classes/Track.svelte';
-import { ProjectEditorState } from '$lib/classes/ProjectEditorState.svelte';
-import { PredefinedSubtitleTranslation } from '$lib/classes/Translation.svelte';
-import { globalState } from '$lib/runes/main.svelte';
+import { PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { Edition } from '$lib/classes/translations/Edition';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
+import { SubtitleTrack } from '$lib/classes/timeline/tracks';
+import { ProjectEditorState } from '$lib/classes/project/ProjectEditorState.svelte';
+import { PredefinedSubtitleTranslation } from '$lib/classes/translations/Translation.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 
 describe('translation editor card', () => {
 	afterEach(() => {

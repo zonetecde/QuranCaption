@@ -10,29 +10,29 @@
 	import { get } from 'svelte/store';
 
 	import { SourceType } from '$lib/classes/enums';
-	import { Quran, type Surah } from '$lib/classes/Quran';
+	import { Quran, type Surah } from '$lib/classes/quran/Quran';
 	import Section from '$lib/components/projectEditor/Section.svelte';
-	import SearchableSelect from '$lib/components/misc/SearchableSelect.svelte';
+	import SearchableSelect from '$lib/components/shared/SearchableSelect.svelte';
 	import DownloadButton from './DownloadButton.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import type { Project } from '$lib/classes/Project';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import type { Project } from '$lib/classes/project/Project';
 	import {
 		applyPreloadSegmentsToProject,
 		normalizeSegmentationRiwayah,
 		type SegmentationRiwayah
-	} from '$lib/services/AutoSegmentation';
-	import { bytesToMb, downloadFileWithProgress } from '$lib/services/DownloadWithProgress';
+	} from '$lib/services/segmentation/AutoSegmentation';
+	import { bytesToMb, downloadFileWithProgress } from '$lib/services/media/DownloadWithProgress';
 	import {
 		getAudioDownload,
 		runAudioDownload,
 		type AudioDownloadContext,
 		type AudioDownloadDone
-	} from '$lib/services/AudioDownloadStore.svelte';
-	import { quaCacheRelKey, resolveQuaCachePath } from '$lib/services/QuaAudioCache';
+	} from '$lib/services/media/AudioDownloadStore.svelte';
+	import { quaCacheRelKey, resolveQuaCachePath } from '$lib/services/quran/QuaAudioCache';
 	import {
 		QuranicUniversalAudioService,
 		type QuaRecitation
-	} from '$lib/services/QuranicUniversalAudioService';
+	} from '$lib/services/quran/QuranicUniversalAudioService';
 
 	const CONTRIBUTE_URL = 'https://huggingface.co/spaces/QUD-Technologies/quranic-universal-audio';
 

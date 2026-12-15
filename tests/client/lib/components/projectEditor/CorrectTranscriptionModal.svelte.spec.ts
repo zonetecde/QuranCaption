@@ -14,11 +14,11 @@ import {
 	Timeline,
 	TrackType
 } from '$lib/classes';
-import { AssetTrack } from '$lib/classes/Track.svelte';
-import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
-import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
-import Settings from '$lib/classes/Settings.svelte';
-import { globalState } from '$lib/runes/main.svelte';
+import { AssetTrack } from '$lib/classes/timeline/tracks';
+import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
+import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import Settings from '$lib/classes/settings/Settings.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import CorrectTranscriptionModal from '$lib/components/modals/tools/CorrectTranscriptionModal.svelte';
@@ -26,10 +26,10 @@ import {
 	detectSubtitleCorrections,
 	applySubtitleCorrections,
 	type SubtitleCorrectionPlan
-} from '$lib/services/SubtitleCorrectionService';
+} from '$lib/services/subtitles/SubtitleCorrectionService';
 
-vi.mock('$lib/services/SubtitleCorrectionService', async (importOriginal) => ({
-	...(await importOriginal<typeof import('$lib/services/SubtitleCorrectionService')>()),
+vi.mock('$lib/services/subtitles/SubtitleCorrectionService', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/services/subtitles/SubtitleCorrectionService')>()),
 	detectSubtitleCorrections: vi.fn(),
 	applySubtitleCorrections: vi.fn()
 }));

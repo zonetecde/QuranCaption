@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { projectTask } from '$lib/services/providers/projectTask';
-	import { ManualAiSession } from '$lib/services/ManualAiSession.svelte';
+	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 	import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-	import Settings from '$lib/classes/Settings.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
 	import type {
 		ActivityTone,
 		AiWbwTranslationCandidate,
@@ -10,7 +10,7 @@
 		WbwTranslationChunkEventPayload,
 		WbwTranslationCompleteEventPayload,
 		WbwTranslationStatusEventPayload
-	} from '$lib/services/AiWbwTranslationMappingTypes';
+	} from '$lib/services/ai/AiWbwTranslationMappingTypes';
 	import AiBatchOverviewCard from './shared/AiBatchOverviewCard.svelte';
 	import AiStreamingWorkerGrid from './shared/AiStreamingWorkerGrid.svelte';
 	import TranslationsEditorModalShell from './shared/TranslationsEditorModalShell.svelte';
@@ -23,10 +23,10 @@
 		estimateAiWbwTranslationCost,
 		runAiWbwTranslationBatchStreaming,
 		validateAiWbwTranslationBatchResult
-	} from '$lib/services/AiWbwTranslationMappingService';
-	import { formatUsd, type AdvancedTrimUsage } from '$lib/services/AdvancedAITrimming';
-	import { AnalyticsService } from '$lib/services/AnalyticsService';
-	import { globalState } from '$lib/runes/main.svelte';
+	} from '$lib/services/ai/AiWbwTranslationMappingService';
+	import { formatUsd, type AdvancedTrimUsage } from '$lib/services/ai/AdvancedAITrimming';
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { onDestroy, onMount } from 'svelte';
 	import toast from 'svelte-5-french-toast';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -36,7 +36,7 @@
 		runAiWorkerPool,
 		type AiStreamChunkUpdate,
 		type AiStreamWorker
-	} from '$lib/services/AiWorkerPool';
+	} from '$lib/services/ai/AiWorkerPool';
 
 	type ActivityEntry = WbwTranslationActivityEntry;
 	type StatusEventPayload = WbwTranslationStatusEventPayload;

@@ -6,12 +6,12 @@
 	import { capabilities, isAndroid } from '$lib/platform/capabilities';
 	import { display } from '$lib/runes/display.svelte';
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
-	import { getProjectSession } from '$lib/editor/projectSession';
+	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import { openPath } from '@tauri-apps/plugin-opener';
 	import { playableLocalVideo } from '$lib/platform/android/PlayableLocalVideo';
 	import { materializeSelectedFile } from '$lib/platform/files';
 	import { AssetType, SourceType, type Asset } from '$lib/classes';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 	import { onMount } from 'svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
@@ -20,9 +20,9 @@
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
 	import { open } from '@tauri-apps/plugin-dialog';
-	import { ProjectService } from '$lib/services/ProjectService';
-	import ContextMenu from '$lib/components/ContextMenu.svelte';
-	import Item from '$lib/components/MenuItem.svelte';
+	import { ProjectService } from '$lib/services/project/ProjectService';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
 
 	let {
 		asset = $bindable(),

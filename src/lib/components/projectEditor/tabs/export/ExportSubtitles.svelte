@@ -1,7 +1,7 @@
 <script lang="ts">
-	import Exporter from '$lib/classes/Exporter';
-	import Settings from '$lib/classes/Settings.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import Exporter from '$lib/services/export/Exporter';
+	import Settings from '$lib/classes/settings/Settings.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { onMount } from 'svelte';
 	import { slide } from 'svelte/transition';
 	import ExportFolderPicker from './ExportFolderPicker.svelte';

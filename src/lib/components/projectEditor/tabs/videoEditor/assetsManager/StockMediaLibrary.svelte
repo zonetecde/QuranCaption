@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { importAsset } from './importAsset';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { invoke } from '@tauri-apps/api/core';
 	import { appDataDir, join } from '@tauri-apps/api/path';
 	import { get } from 'svelte/store';
@@ -13,8 +13,8 @@
 	import {
 		downloadFileWithProgress,
 		type DownloadProgress
-	} from '$lib/services/DownloadWithProgress';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	} from '$lib/services/media/DownloadWithProgress';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 
 	let { onBack }: { onBack: () => void } = $props();
 

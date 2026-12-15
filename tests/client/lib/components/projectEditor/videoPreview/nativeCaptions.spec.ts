@@ -1,14 +1,14 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { Edition, Project, ProjectContent, ProjectDetail, Timeline, TrackType } from '$lib/classes';
-import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
-import { SubtitleClip } from '$lib/classes/Clip.svelte';
-import { Category, Style, StylesData } from '$lib/classes/VideoStyle.svelte';
+import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
+import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { Category, Style, StylesData } from '$lib/classes/styles';
 import { nativeCaptions } from '$lib/render/nativeCaptions';
 import { nativeMedia } from '$lib/render/nativeProject';
-import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
-import { encodeProject, decodeProject } from '$lib/editor/projectFile';
-import { VerseTranslation } from '$lib/classes/Translation.svelte';
-import { globalState } from '$lib/runes/main.svelte';
+import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
+import { encodeProject, decodeProject } from '$lib/editor/session/projectFile';
+import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 
 afterEach(() => {
 	vi.useRealTimers();

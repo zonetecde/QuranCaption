@@ -2,12 +2,12 @@ import {
 	AnalyticsService,
 	type AnalyticsWorkflow,
 	type AnalyticsWorkflowStatus
-} from '$lib/services/AnalyticsService';
+} from '$lib/services/app/AnalyticsService';
 import type {
 	AutoSegmentationResult,
 	LocalSegmentationStatus,
 	SegmentationMode
-} from '$lib/services/AutoSegmentation';
+} from '$lib/services/segmentation/AutoSegmentation';
 import type { UnknownRecord } from '$lib/types/common';
 import type { AiVersion, WizardRuntime } from '../types';
 

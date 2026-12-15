@@ -1,5 +1,5 @@
 import { projectTask } from '$lib/services/providers/projectTask';
-import { getProjectSession } from '$lib/editor/projectSession';
+import { getProjectSession } from '$lib/editor/session/projectSession';
 import {
 	Edition,
 	createDefaultBatchTranslationState,
@@ -9,30 +9,30 @@ import {
 	type BatchProjectTranslationState,
 	type Project
 } from '$lib/classes';
-import { globalState } from '$lib/runes/main.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import { BatchService } from './BatchService';
-import { ProjectService } from '../ProjectService';
+import { ProjectService } from '../project/ProjectService';
 import {
 	fetchTranslationsFromOtherProjects,
 	getProjectSubtitleClips,
 	getProjectTranslationReviewCounts
-} from '../TranslationFetchService';
+} from '../translations/TranslationFetchService';
 import { runBatchWorkerPool } from './BatchWorkerPool';
-import type { AITranslationSettings } from '$lib/classes/Settings.svelte';
+import type { AITranslationSettings } from '$lib/classes/settings/Settings.svelte';
 import {
 	applyAiSubtitleSplitValidationSuccess,
 	buildAiSubtitleSplitBatches,
 	buildAiSubtitleSplitCandidates,
 	runAiSubtitleSplitBatchStreaming,
 	validateAiSubtitleSplitBatchResult
-} from '../AiSubtitleSplittingService';
+} from '../ai/AiSubtitleSplittingService';
 import {
 	applyAdvancedTrimValidationSuccess,
 	buildAdvancedTrimBatches,
 	buildAdvancedTrimVerseCandidates,
 	runAdvancedTrimBatchStreaming,
 	validateAdvancedTrimBatchResult
-} from '../AdvancedAITrimming';
+} from '../ai/AdvancedAITrimming';
 
 export const BATCH_TRANSLATION_CONCURRENCY = 3;
 

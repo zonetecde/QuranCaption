@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { timelineSecondsToMs } from '$lib/core/time';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		appendTimedOverlayRange,
 		getTimedOverlayRanges,
 		updateTimedOverlayRange,
 		type TimedOverlayRange
-	} from '$lib/services/TimedOverlayRanges';
+	} from '$lib/services/styles/TimedOverlayRanges';
 	import type { ApplyStyleControlValue, StyleControlValue } from './types';
 	import { msToTimeValue } from './utils';
 

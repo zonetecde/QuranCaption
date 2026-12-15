@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { globalState } from '$lib/runes/main.svelte';
-	import Item from '$lib/components/MenuItem.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
-	import { moveOverlayLayer } from '$lib/services/OverlayLayerService';
+	import { moveOverlayLayer } from '$lib/services/styles/OverlayLayerService';
 
 	let { layerId }: { layerId: string } = $props();
 

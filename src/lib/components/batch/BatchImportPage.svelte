@@ -2,7 +2,7 @@
 	import { withSelectedFile } from '$lib/platform/files';
 	import { Batch } from '$lib/classes';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { BatchService } from '$lib/services/batch/BatchService';
 	import { open, save } from '@tauri-apps/plugin-dialog';
 	import { readTextFile, writeTextFile } from '@tauri-apps/plugin-fs';
@@ -15,7 +15,7 @@
 		type BatchCsvErrorCode,
 		type ValidatedBatchRow
 	} from '../../services/batch/batchCsv';
-	import { AnalyticsService } from '$lib/services/AnalyticsService';
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 
 	let batchName = $state('');
 	let fileName = $state('');

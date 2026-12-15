@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
+	import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { ProjectService } from '$lib/services/ProjectService';
-	import { getProjectSession } from '$lib/editor/projectSession';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { ProjectService } from '$lib/services/project/ProjectService';
+	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import { onDestroy, onMount } from 'svelte';
 	import ArabicText from './ArabicText.svelte';
 	import NoTranslationsToShow from './NoTranslationsToShow.svelte';

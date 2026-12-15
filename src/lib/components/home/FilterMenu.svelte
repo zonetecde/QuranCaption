@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { Status } from '$lib/classes/Status';
+	import { Status } from '$lib/classes/project/Status';
 	import { slide } from 'svelte/transition';
 	import { getStatusLabel } from '$lib/i18n/statusMapper';
 	import LL from '$lib/i18n/i18n-svelte';

@@ -1,5 +1,5 @@
-import { applyTextTransform, getTextLineRects } from '$lib/services/TextLayout';
-import { getRiwayahForFontFamily, type NonHafsRiwayah } from '$lib/services/RiwayahProvider';
+import { applyTextTransform, getTextLineRects } from '$lib/services/styles/TextLayout';
+import { getRiwayahForFontFamily, type NonHafsRiwayah } from '$lib/services/quran/RiwayahProvider';
 import { captureExportOverlayBlob } from './ExportScreenshot';
 import { getRiwayahWordPath, type RiwayahWordPath } from './RiwayahCanvasText';
 

@@ -2,15 +2,15 @@ import { withSelectedFile } from '$lib/platform/files';
 import { open } from '@tauri-apps/plugin-dialog';
 import { readTextFile } from '@tauri-apps/plugin-fs';
 import { get } from 'svelte/store';
-import type { Project } from '$lib/classes/Project';
-import type { VideoStyleFileData } from '$lib/classes/videoStyles/types';
-import { VideoStyle } from '$lib/classes/videoStyles/VideoStyle.svelte';
-import { editorSignal, getProjectSession } from '$lib/editor/projectSession';
+import type { Project } from '$lib/classes/project/Project';
+import type { VideoStyleFileData } from '$lib/classes/styles/types';
+import { VideoStyle } from '$lib/classes/styles/VideoStyle.svelte';
+import { editorSignal, getProjectSession } from '$lib/editor/session/projectSession';
 import { projectTask } from '$lib/services/providers/projectTask';
 import {
 	getPresetTranslationTargets,
 	importStylePreset
-} from '$lib/services/StylePresetApplicationService';
+} from '$lib/services/styles/StylePresetApplicationService';
 import ModalManager from '$lib/components/modals/ModalManager';
 import LL from '$lib/i18n/i18n-svelte';
 

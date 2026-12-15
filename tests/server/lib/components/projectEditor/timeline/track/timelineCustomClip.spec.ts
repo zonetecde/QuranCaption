@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { globalState } from '$lib/runes/main.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import {
 	getTimelineCustomClipLayout,
 	getSnappedTimelineCustomClipTime,

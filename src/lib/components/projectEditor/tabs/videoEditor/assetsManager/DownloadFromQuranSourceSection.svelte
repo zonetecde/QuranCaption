@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { addToEditorTimeline } from './insertMedia';
 	import { importAsset } from './importAsset';
-	import { insertNativeTimings } from '$lib/editor/nativeSegmentation';
+	import { insertNativeTimings } from '$lib/editor/subtitles/nativeSegmentation';
 	import toast from 'svelte-5-french-toast';
 	import { join } from '@tauri-apps/api/path';
 	import { onMount } from 'svelte';
@@ -9,26 +9,29 @@
 	import { get } from 'svelte/store';
 
 	import { SourceType } from '$lib/classes/enums';
-	import type { Project } from '$lib/classes/Project';
-	import { Quran } from '$lib/classes/Quran';
+	import type { Project } from '$lib/classes/project/Project';
+	import { Quran } from '$lib/classes/quran/Quran';
 	import Section from '$lib/components/projectEditor/Section.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 
-	import { bytesToMb, downloadFileWithProgress } from '$lib/services/DownloadWithProgress';
+	import { bytesToMb, downloadFileWithProgress } from '$lib/services/media/DownloadWithProgress';
 	import {
 		getAudioDownload,
 		runAudioDownload,
 		type AudioDownloadContext,
 		type AudioDownloadDone
-	} from '$lib/services/AudioDownloadStore.svelte';
+	} from '$lib/services/media/AudioDownloadStore.svelte';
 	import {
 		Mp3QuranService,
 		type Mp3QuranReciter,
 		type TimingReciter
-	} from '$lib/services/Mp3QuranService';
-	import { ProjectService } from '$lib/services/ProjectService';
-	import { QdcRecitationService, type QdcRecitation } from '$lib/services/QdcRecitationService';
+	} from '$lib/services/quran/Mp3QuranService';
+	import { ProjectService } from '$lib/services/project/ProjectService';
+	import {
+		QdcRecitationService,
+		type QdcRecitation
+	} from '$lib/services/quran/QdcRecitationService';
 	import QuranSourceTabs from './QuranSourceTabs.svelte';
 	import DownloadButton from './DownloadButton.svelte';
 

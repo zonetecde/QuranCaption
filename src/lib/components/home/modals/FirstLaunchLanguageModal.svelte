@@ -1,8 +1,8 @@
 <script lang="ts">
-	import Settings from '$lib/classes/Settings.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
 	import LL, { locale, setLocale } from '$lib/i18n/i18n-svelte';
 	import { languageOptions } from '$lib/i18n/languageOptions';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 
 	let { confirm }: { confirm: () => void } = $props();
 

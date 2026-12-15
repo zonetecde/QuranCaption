@@ -1,9 +1,9 @@
 import { textPart, citationPart, quranPart } from '$lib/core/speechParts';
 import '../../../../../src/app.css';
-import { Edition } from '$lib/classes/Edition';
-import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
-import { SpeechTranslation } from '$lib/classes/Translation.svelte';
-import Exporter from '$lib/classes/Exporter';
+import { Edition } from '$lib/classes/translations/Edition';
+import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import { SpeechTranslation } from '$lib/classes/translations/Translation.svelte';
+import Exporter from '$lib/services/export/Exporter';
 import { generateSubtitlesJson } from '$lib/services/export/subtitleContent';
 import CreateProjectModal from '$lib/components/home/modals/CreateProjectModal.svelte';
 import { page } from '@vitest/browser/context';
@@ -12,18 +12,18 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import { ProjectEditorTabs, SubtitleClip } from '$lib/classes';
-import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
-import { Quran } from '$lib/classes/Quran';
-import Settings from '$lib/classes/Settings.svelte';
+import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
+import { Quran } from '$lib/classes/quran/Quran';
+import Settings from '$lib/classes/settings/Settings.svelte';
 import ProjectEditor from '$lib/components/projectEditor/ProjectEditor.svelte';
-import { decodeProject, encodeProject } from '$lib/editor/projectFile';
-import { getProjectSession } from '$lib/editor/projectSession';
+import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
+import { getProjectSession } from '$lib/editor/session/projectSession';
 import LL, { setLocale } from '$lib/i18n/i18n-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
-import { globalState } from '$lib/runes/main.svelte';
-import ExportFileService from '$lib/services/ExportFileService';
-import ExportService from '$lib/services/ExportService';
-import { ProjectService } from '$lib/services/ProjectService';
+import { globalState } from '$lib/runes/globalState.svelte';
+import ExportFileService from '$lib/services/export/ExportFileService';
+import ExportService from '$lib/services/export/ExportService';
+import { ProjectService } from '$lib/services/project/ProjectService';
 
 const disk = vi.hoisted(() => new Map<string, string>());
 vi.mock('@tauri-apps/plugin-fs', async (load) => ({
@@ -64,10 +64,10 @@ vi.mock('@tauri-apps/api/webview', async (load) => ({
 	...(await load<typeof import('@tauri-apps/api/webview')>()),
 	getCurrentWebview: () => ({ onDragDropEvent: async () => vi.fn() })
 }));
-vi.mock('$lib/services/DiscordService', () => ({
+vi.mock('$lib/services/app/DiscordService', () => ({
 	discordService: { setEditingState: vi.fn(), setIdleState: vi.fn() }
 }));
-vi.mock('$lib/services/AnalyticsService', () => ({
+vi.mock('$lib/services/app/AnalyticsService', () => ({
 	AnalyticsService: {
 		trackProjectOpened: vi.fn(),
 		trackProjectCreated: vi.fn(),

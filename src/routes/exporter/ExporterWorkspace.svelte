@@ -3,13 +3,13 @@
 	import * as notifications from '$lib/platform/android/exportNotifications';
 	import { onMount } from 'svelte';
 	import { invoke } from '@tauri-apps/api/core';
-	import ExportService, { type ExportProgress } from '$lib/services/ExportService';
+	import ExportService, { type ExportProgress } from '$lib/services/export/ExportService';
 	import {
 		type default as Exportation,
 		ExportKind,
 		ExportState
-	} from '$lib/classes/Exportation.svelte';
-	import { Quran } from '$lib/classes/Quran';
+	} from '$lib/classes/export/Exportation.svelte';
+	import { Quran } from '$lib/classes/quran/Quran';
 	import { prepareRender } from '$lib/services/export/prepareRender';
 	const params = new URLSearchParams(location.search);
 	const exportId = params.get('id') ?? '';

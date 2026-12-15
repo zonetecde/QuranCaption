@@ -1,16 +1,16 @@
 <script lang="ts">
-	import { highlightCategory } from '$lib/editor/styleNavigation';
+	import { highlightCategory } from '$lib/editor/styles/styleNavigation';
 	import NativeTextEffects from '../../videoPreview/NativeTextEffects.svelte';
-	import { getOverlayLayerZIndex } from '$lib/services/OverlayLayerService';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { getOverlayLayerZIndex } from '$lib/services/styles/OverlayLayerService';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
 	import CompositeText from './CompositeText.svelte';
-	import SpeakersManager from '$lib/classes/Speaker';
-	import RecitersManager from '$lib/classes/Reciter';
-	import { getTimedOverlayOpacity } from '$lib/services/TimedOverlayVisibility';
-	import { getTimedOverlayRanges } from '$lib/services/TimedOverlayRanges';
-	import { resolveQuranTextTags } from '$lib/services/QuranTextTagResolver.svelte';
-	import { resolveStyleVisibilityOpacity } from '$lib/services/StyleVisualResolver';
+	import SpeakersManager from '$lib/classes/project/Speaker';
+	import RecitersManager from '$lib/classes/quran/Reciter';
+	import { getTimedOverlayOpacity } from '$lib/services/styles/TimedOverlayVisibility';
+	import { getTimedOverlayRanges } from '$lib/services/styles/TimedOverlayRanges';
+	import { resolveQuranTextTags } from '$lib/services/quran/QuranTextTagResolver.svelte';
+	import { resolveStyleVisibilityOpacity } from '$lib/services/styles/StyleVisualResolver';
 
 	const speech = $derived(globalState.currentProject?.kind === 'speech');
 	const reciter = $derived(() => {

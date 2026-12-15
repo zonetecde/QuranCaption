@@ -1,4 +1,4 @@
-import { normalizeProjectType } from '$lib/types/projectType';
+import { normalizeProjectType } from '$lib/classes/project/projectType';
 import { ALL_PROJECTS_SELECTION, type ExplorerSelection } from './homeExplorer';
 
 export type DragPointer = {

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { androidBackButton } from '$lib/platform/android/back';
-	import { Quran, type Verse } from '$lib/classes/Quran';
-	import AutocompleteInput from '$lib/components/misc/AutocompleteInput.svelte';
+	import { Quran, type Verse } from '$lib/classes/quran/Quran';
+	import AutocompleteInput from '$lib/components/shared/AutocompleteInput.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import type { QuranTranscriptReference } from '$lib/core/speechParts';
 	import { onMount, untrack } from 'svelte';

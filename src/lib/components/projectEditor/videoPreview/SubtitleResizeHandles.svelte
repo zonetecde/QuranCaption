@@ -1,9 +1,9 @@
 <script lang="ts">
-	import type { Style, StyleName } from '$lib/classes/VideoStyle.svelte';
+	import type { Style, StyleName } from '$lib/classes/styles';
 	import { normalizeTimeMs } from '$lib/core/time';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { applyStyleMutation } from '$lib/services/StyleMutationService';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { applyStyleMutation } from '$lib/services/styles/StyleMutationService';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import { onDestroy } from 'svelte';
 
 	type ResizeDirection = { x: -1 | 0 | 1; y: -1 | 0 | 1 };

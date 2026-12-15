@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { projectTask } from '$lib/services/providers/projectTask';
-	import { ManualAiSession } from '$lib/services/ManualAiSession.svelte';
+	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 	import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-	import Settings from '$lib/classes/Settings.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
 	import AiBatchOverviewCard from './shared/AiBatchOverviewCard.svelte';
 	import TranslationsEditorModalShell from './shared/TranslationsEditorModalShell.svelte';
 	import VerseRangeSlider from '$lib/components/projectEditor/tabs/export/VerseRangeSlider.svelte';
@@ -14,10 +14,10 @@
 		runAiBoldBatchStreaming,
 		validateAiBoldBatchResult,
 		applyAiBoldValidationSuccess
-	} from '$lib/services/AiTranslationBoldingService';
-	import { formatUsd, type AdvancedTrimUsage } from '$lib/services/AdvancedAITrimming';
-	import { AnalyticsService } from '$lib/services/AnalyticsService';
-	import { globalState } from '$lib/runes/main.svelte';
+	} from '$lib/services/ai/AiTranslationBoldingService';
+	import { formatUsd, type AdvancedTrimUsage } from '$lib/services/ai/AdvancedAITrimming';
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { onDestroy, onMount } from 'svelte';
 	import toast from 'svelte-5-french-toast';
 	import LL from '$lib/i18n/i18n-svelte';

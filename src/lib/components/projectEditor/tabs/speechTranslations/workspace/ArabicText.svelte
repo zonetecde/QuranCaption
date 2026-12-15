@@ -4,16 +4,16 @@
 		getTranscriptReferenceRenderParts,
 		toggleSpeechInlineStyles
 	} from '$lib/render/transcriptReferences';
-	import type { SpeechClip } from '$lib/classes/SpeechClip.svelte';
+	import type { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 	import {
 		getInlineStyleCss,
 		getInlineStyleFlagsForWordIndex,
 		tokenizeTranslationText
-	} from '$lib/classes/Translation.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	} from '$lib/classes/translations/Translation.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { prefetchTranscriptReferences } from '$lib/services/TranscriptReferenceService';
-	import { getProjectSession } from '$lib/editor/projectSession';
+	import { prefetchTranscriptReferences } from '$lib/services/speech/TranscriptReferenceService';
+	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import TranslationWordSelector from './translation/TranslationWordSelector.svelte';
 
 	let {

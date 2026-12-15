@@ -1,4 +1,4 @@
-import { Utilities } from '$lib/classes/misc/Utilities';
+import { Utilities } from '$lib/core/Utilities';
 
 /**
  * Paramètres de l'overlay d'arrière-plan (flou, couleur, dégradé).

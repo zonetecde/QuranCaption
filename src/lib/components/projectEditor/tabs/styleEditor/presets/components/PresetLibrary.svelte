@@ -2,7 +2,7 @@
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { closePublishForm } from '../actions/publishActions';
 	import { onDestroy, onMount } from 'svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { loadCommunity, loadPopularTags } from '../actions/communityActions';
 	import { getDefaultPresetName } from '../actions/presetUtils';
 	import { savePreset, exportJson } from '../actions/localActions';

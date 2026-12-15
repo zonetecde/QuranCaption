@@ -10,9 +10,9 @@ import { describe, expect, test } from 'vitest';
 const readSource = (path: string) => readFileSync(resolve(path), 'utf8');
 const appCss = readSource('src/app.css');
 const projectCard = readSource('src/lib/components/home/ProjectDetailCard.svelte');
-const editableText = readSource('src/lib/components/misc/EditableText.svelte');
+const editableText = readSource('src/lib/components/shared/EditableText.svelte');
 const navigator = readSource('src/lib/components/projectEditor/Navigator.svelte');
-const exportMonitor = readSource('src/lib/components/ExportMonitor.svelte');
+const exportMonitor = readSource('src/lib/components/export/ExportMonitor.svelte');
 const subtitlesWorkspace = readSource(
 	'src/lib/components/projectEditor/tabs/subtitlesEditor/SubtitlesWorkspace.svelte'
 );

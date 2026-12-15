@@ -1,4 +1,4 @@
-import { Quran } from '$lib/classes/Quran';
+import { Quran } from '$lib/classes/quran/Quran';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import type {
@@ -7,7 +7,7 @@ import type {
 	MultiAlignerModel,
 	SegmentationDevice,
 	SegmentationMode
-} from '$lib/services/AutoSegmentation';
+} from '$lib/services/segmentation/AutoSegmentation';
 import { LEGACY_MODEL_OPTIONS, MULTI_MODEL_OPTIONS } from '../constants';
 import type { AiVersion } from '../types';
 

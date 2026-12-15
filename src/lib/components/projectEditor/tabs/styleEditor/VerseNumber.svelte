@@ -1,13 +1,13 @@
 <script lang="ts">
-	import { highlightCategory } from '$lib/editor/styleNavigation';
-	import { getOverlayLayerZIndex } from '$lib/services/OverlayLayerService';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { highlightCategory } from '$lib/editor/styles/styleNavigation';
+	import { getOverlayLayerZIndex } from '$lib/services/styles/OverlayLayerService';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
 	import CompositeText from './CompositeText.svelte';
-	import { type Clip, SubtitleClip } from '$lib/classes/Clip.svelte';
-	import { resolveQuranTextTags } from '$lib/services/QuranTextTagResolver.svelte';
-	import { resolveStyleVisibilityOpacity } from '$lib/services/StyleVisualResolver';
-	import { getDisplayedVerseNumber } from '$lib/services/VerseNumberTimeline';
+	import { type Clip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { resolveQuranTextTags } from '$lib/services/quran/QuranTextTagResolver.svelte';
+	import { resolveStyleVisibilityOpacity } from '$lib/services/styles/StyleVisualResolver';
+	import { getDisplayedVerseNumber } from '$lib/services/styles/VerseNumberTimeline';
 
 	const fadeDuration = $derived(() => {
 		return globalState.getStyleValue('global', 'fade-duration') as number;

@@ -1,13 +1,13 @@
 <script lang="ts">
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { onMount, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
-	import AutocompleteInput from '../misc/AutocompleteInput.svelte';
-	import SpeakersManager from '$lib/classes/Speaker';
-	import RecitersManager from '$lib/classes/Reciter';
-	import { ProjectDetail } from '$lib/classes/ProjectDetail.svelte';
+	import AutocompleteInput from '../shared/AutocompleteInput.svelte';
+	import SpeakersManager from '$lib/classes/project/Speaker';
+	import RecitersManager from '$lib/classes/quran/Reciter';
+	import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 
 	let input: HTMLInputElement | HTMLTextAreaElement | undefined = $state(undefined);
 

@@ -1,8 +1,8 @@
-import { editorSignal, projectOf } from '$lib/editor/projectSession';
+import { editorSignal, projectOf } from '$lib/editor/session/projectSession';
 import ModalManager from '$lib/components/modals/ModalManager';
-import type { ProjectContent } from '$lib/classes/ProjectContent.svelte';
-import type { Asset } from '$lib/classes/Asset.svelte';
-import { AnalyticsService } from '$lib/services/AnalyticsService';
+import type { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import type { Asset } from '$lib/classes/media/Asset.svelte';
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import toast from 'svelte-5-french-toast';

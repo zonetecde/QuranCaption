@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { display } from '$lib/runes/display.svelte';
-	import type { Style, StyleName } from '$lib/classes/VideoStyle.svelte';
+	import type { Style, StyleName } from '$lib/classes/styles';
 	import StyleComponent from '$lib/components/projectEditor/tabs/styleEditor/Style.svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { get } from 'svelte/store';
 	import { tick } from 'svelte';
-	import ContextMenu from '$lib/components/ContextMenu.svelte';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
 	import OverlayLayerActions from './OverlayLayerActions.svelte';
 
 	type StyleMenuEntry = {

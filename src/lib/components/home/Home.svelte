@@ -8,21 +8,21 @@
 	import { open } from '@tauri-apps/plugin-dialog';
 	import { readTextFile } from '@tauri-apps/plugin-fs';
 
-	import type { ProjectDetail } from '$lib/classes/ProjectDetail.svelte';
+	import type { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 	import type { BatchDetail } from '$lib/classes';
 	import type { DurationWithMs } from '$lib/types/common';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { Status } from '$lib/classes/Status';
-	import Settings from '$lib/classes/Settings.svelte';
+	import { Status } from '$lib/classes/project/Status';
+	import Settings from '$lib/classes/settings/Settings.svelte';
 	import TourManager from '$lib/components/tour/TourManager';
-	import { VersionService } from '$lib/services/VersionService.svelte';
-	import { parseProjectsBackup, ProjectService } from '$lib/services/ProjectService';
-	import MigrationService from '$lib/services/MigrationService';
+	import { VersionService } from '$lib/services/app/VersionService.svelte';
+	import { parseProjectsBackup, ProjectService } from '$lib/services/project/ProjectService';
+	import MigrationService from '$lib/services/project/MigrationService';
 	import { BatchService } from '$lib/services/batch/BatchService';
-	import { AnalyticsService } from '$lib/services/AnalyticsService';
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 
-	import InputWithIcon from '../misc/InputWithIcon.svelte';
+	import InputWithIcon from '../shared/InputWithIcon.svelte';
 	import ModalManager from '../modals/ModalManager';
 	import Footer from './Footer.svelte';
 	import FilterMenu from './FilterMenu.svelte';

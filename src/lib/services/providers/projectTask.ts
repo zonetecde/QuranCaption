@@ -1,5 +1,5 @@
-import type { Project } from '$lib/classes/Project';
-import { getProjectSession, editorSignal } from '$lib/editor/projectSession';
+import type { Project } from '$lib/classes/project/Project';
+import { getProjectSession, editorSignal } from '$lib/editor/session/projectSession';
 
 /**
  * Capture la session destinataire et sa révision avant le premier appel asynchrone.

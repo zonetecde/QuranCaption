@@ -1,9 +1,9 @@
-import { editorSignal } from '$lib/editor/projectSession';
-import ShortcutService from '$lib/services/ShortcutService';
+import { editorSignal } from '$lib/editor/session/projectSession';
+import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 import { desktopShortcuts } from '$lib/platform/capabilities';
 import { AssetType, TrackType, type Asset } from '$lib/classes';
-import { timelineStreams } from '$lib/classes/tracks/AssetTrack.svelte';
-import { pixelsToTime } from '$lib/editor/timelineGeometry';
+import { timelineStreams } from '$lib/classes/timeline/tracks/AssetTrack.svelte';
+import { pixelsToTime } from '$lib/editor/timeline/timelineGeometry';
 import {
 	applyTimelineEdit,
 	planTimelineDrop,
@@ -11,12 +11,12 @@ import {
 	planTimelineTrim,
 	timelineSnapPoints,
 	type TimelineEditPlan
-} from '$lib/editor/timelineEdits';
+} from '$lib/editor/timeline/timelineEdits';
 import toast from 'svelte-5-french-toast';
 import { get } from 'svelte/store';
 import { touchTimeline } from '$lib/i18n/touchTimeline';
 import { projectTask } from '$lib/services/providers/projectTask';
-import { globalState } from '$lib/runes/main.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import { suppressTimelineClick } from './timelineDrag';
 import {
 	selectedClipIds,

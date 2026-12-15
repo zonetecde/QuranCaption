@@ -1,5 +1,5 @@
-import QPCFontProvider from '$lib/services/FontProvider';
-import type { SubtitleExportSettings } from '$lib/classes/Settings.svelte';
+import QPCFontProvider from '$lib/services/styles/FontProvider';
+import type { SubtitleExportSettings } from '$lib/classes/settings/Settings.svelte';
 import {
 	relativeSeconds,
 	timelineMsToSeconds,
@@ -7,19 +7,19 @@ import {
 	toMs,
 	wordTimeMs
 } from '$lib/core/time';
-import { SpeechClip, isTimedSubtitle } from '$lib/classes/SpeechClip.svelte';
-import { formatTranscriptReferencesForExport } from '$lib/services/TranscriptReferenceService';
+import { SpeechClip, isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import { formatTranscriptReferencesForExport } from '$lib/services/speech/TranscriptReferenceService';
 import {
 	getTranscriptReferenceRenderParts,
 	translatedParts
 } from '$lib/render/transcriptReferences';
-import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/Clip.svelte';
-import SubtitleFileContentGenerator from '$lib/classes/misc/SubtitleFileContentGenerator';
-import RiwayahProvider, { isNonHafsRiwayah } from '$lib/services/RiwayahProvider';
-import MinimalQuranProvider from '$lib/services/MinimalQuranProvider';
-import IndopakQuranProvider from '$lib/services/IndopakQuranProvider';
-import type { Project } from '$lib/classes/Project';
-import { SpeechTranslation, VerseTranslation } from '$lib/classes/Translation.svelte';
+import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import SubtitleFileContentGenerator from '$lib/classes/export/SubtitleFileContentGenerator';
+import RiwayahProvider, { isNonHafsRiwayah } from '$lib/services/quran/RiwayahProvider';
+import MinimalQuranProvider from '$lib/services/quran/MinimalQuranProvider';
+import IndopakQuranProvider from '$lib/services/quran/IndopakQuranProvider';
+import type { Project } from '$lib/classes/project/Project';
+import { SpeechTranslation, VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 
 /**
  * Prépare une révision SRT ou VTT sans ouvrir de dialogue ni enregistrer un export.

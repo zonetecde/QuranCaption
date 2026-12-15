@@ -1,9 +1,9 @@
 import { importStyles } from './importActions';
 import { projectTask } from '$lib/services/providers/projectTask';
-import { globalState } from '$lib/runes/main.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import ModalManager from '$lib/components/modals/ModalManager';
-import Settings, { type SavedVideoStylePreset } from '$lib/classes/Settings.svelte';
-import ExportFileService from '$lib/services/ExportFileService';
+import Settings, { type SavedVideoStylePreset } from '$lib/classes/settings/Settings.svelte';
+import ExportFileService from '$lib/services/export/ExportFileService';
 import {
 	buildLocalPreset,
 	buildStyleData,
@@ -13,7 +13,7 @@ import {
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import toast from 'svelte-5-french-toast';
-import { AnalyticsService } from '$lib/services/AnalyticsService';
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 
 /**
  * Insère ou remplace un preset local dans les paramètres.

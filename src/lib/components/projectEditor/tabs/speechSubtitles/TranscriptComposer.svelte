@@ -7,23 +7,23 @@
 		timelineMs
 	} from '$lib/core/time';
 	import { textPart, speechText, withTextSlots, type SpeechPart } from '$lib/core/speechParts';
-	import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
-	import { normalizeTranscriptWordTimings } from '$lib/services/TranscriptTiming';
-	import type { TranscriptAlignmentMetadata } from '$lib/types/transcription';
+	import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+	import { normalizeTranscriptWordTimings } from '$lib/services/speech/TranscriptTiming';
+	import type { TranscriptAlignmentMetadata } from '$lib/services/speech/transcription';
 	import { actionLabel, shortcutTitle } from '$lib/i18n/shortcutKey';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { onDestroy, onMount } from 'svelte';
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
 	import StructuredTranscriptEditor from './transcriptComposer/StructuredTranscriptEditor.svelte';
 	import TranscriptBand from './TranscriptBand.svelte';
-	import type { TranscriptBandSelection } from '$lib/services/TranscriptBandService';
-	import { finishSubtitleEdit, markSubtitleStart } from '$lib/services/SubtitleActions';
+	import type { TranscriptBandSelection } from '$lib/services/speech/TranscriptBandService';
+	import { finishSubtitleEdit, markSubtitleStart } from '$lib/services/subtitles/SubtitleActions';
 	import { movePlayhead } from '../../timeline/timelineActions';
-	import { deleteTimelineClips } from '$lib/editor/timelineEdits';
-	import ShortcutService from '$lib/services/ShortcutService';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { deleteTimelineClips } from '$lib/editor/timeline/timelineEdits';
+	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import {
 		ensureManualWordByWordEditStateIsValid,
 		enterManualWordByWordEdit,
@@ -34,7 +34,7 @@
 		moveManualWordByWordSelection,
 		stampManualWordByWordCurrentWordAtCursor,
 		type ManualWbwShortcutHandlers
-	} from '$lib/services/WbwHelper';
+	} from '$lib/services/translations/WbwHelper';
 
 	// Le compositeur remplace la liste à chaque frappe sans muter le segment avant validation.
 	let transcriptParts = $state.raw<SpeechPart[]>([textPart()]);

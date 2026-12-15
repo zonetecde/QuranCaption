@@ -33,7 +33,7 @@ const globalActionMocks = vi.hoisted(() => ({
 }));
 
 vi.mock('$lib/services/batch/BatchService', () => ({ BatchService: serviceMocks }));
-vi.mock('$lib/services/ProjectService', () => ({ ProjectService: projectServiceMocks }));
+vi.mock('$lib/services/project/ProjectService', () => ({ ProjectService: projectServiceMocks }));
 vi.mock('$lib/services/batch/BatchSegmentationService', () => ({
 	BatchSegmentationService: class {
 		/**
@@ -56,10 +56,10 @@ vi.mock('$lib/services/batch/BatchSegmentationService', () => ({
 	inspectBatchSegmentationEligibility: segmentationMocks.inspect,
 	reconcileBatchSegmentations: segmentationMocks.reconcile
 }));
-vi.mock('$lib/services/DiscordService', () => ({
+vi.mock('$lib/services/app/DiscordService', () => ({
 	discordService: { setEditingState: vi.fn() }
 }));
-vi.mock('$lib/services/UserAttentionService', () => ({
+vi.mock('$lib/services/app/UserAttentionService', () => ({
 	notifyLongTaskCompletion: vi.fn(async () => undefined)
 }));
 vi.mock('$lib/services/batch/BatchReviewNavigationService', () => ({
@@ -93,7 +93,7 @@ vi.mock('$lib/services/batch/BatchTranslationService', () => ({
 vi.mock('$lib/services/QdcTranslationService', () => ({
 	QdcTranslationService: { getAvailableTranslations: vi.fn(async () => ({})) }
 }));
-vi.mock('$lib/services/TranslationFetchService', () => ({
+vi.mock('$lib/services/translations/TranslationFetchService', () => ({
 	getProjectSubtitleClips: vi.fn(() => [])
 }));
 vi.mock('$lib/services/batch/BatchStyleService', () => ({
@@ -140,8 +140,8 @@ import {
 	type BatchProjectItem
 } from '$lib/classes';
 import BatchWorkspace from '$lib/components/batch/BatchWorkspace.svelte';
-import { globalState } from '$lib/runes/main.svelte';
-import Settings from '$lib/classes/Settings.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
+import Settings from '$lib/classes/settings/Settings.svelte';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 

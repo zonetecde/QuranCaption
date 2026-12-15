@@ -1,5 +1,5 @@
 import type { TranslationFunctions } from '$lib/i18n/i18n-types';
-import type { Style } from '$lib/classes/VideoStyle.svelte';
+import type { Style } from '$lib/classes/styles';
 
 export type StylePanel = {
 	id: string;

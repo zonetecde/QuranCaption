@@ -3,8 +3,8 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { get } from 'svelte/store';
 
 import ExportSettings from '$lib/components/projectEditor/tabs/export/ExportSettings.svelte';
-import { ProjectEditorState } from '$lib/classes/ProjectEditorState.svelte';
-import { globalState } from '$lib/runes/main.svelte';
+import { ProjectEditorState } from '$lib/classes/project/ProjectEditorState.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import LL, { setLocale } from '$lib/i18n/i18n-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { openUrl } from '@tauri-apps/plugin-opener';

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { type Track } from '$lib/classes';
-	import Settings from '$lib/classes/Settings.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { frameRate, frameTime, playbackFps, toMs } from '$lib/core/time';
 	import {
 		transitionCatalog,
@@ -8,11 +8,11 @@
 		type TransitionAlignment,
 		type TransitionEffect
 	} from '$lib/core/transitions';
-	import { planTransition, transitionCuts } from '$lib/editor/transitionPlan';
-	import { setTransition } from '$lib/editor/timelineTransitions';
+	import { planTransition, transitionCuts } from '$lib/editor/timeline/transitionPlan';
+	import { setTransition } from '$lib/editor/timeline/timelineTransitions';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { transitionLabels as labels } from '$lib/i18n/touchTimeline';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { inputHistory } from '../../inputHistory';
 	import { inspector } from '../../timeline/timelineAssetClipboard.svelte';
 

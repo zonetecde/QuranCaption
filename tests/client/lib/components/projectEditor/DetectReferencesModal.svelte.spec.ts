@@ -2,10 +2,10 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import '../../../../../src/app.css';
 import { Project, ProjectContent, ProjectDetail, Timeline } from '$lib/classes';
-import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
-import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
-import Settings from '$lib/classes/Settings.svelte';
-import { globalState } from '$lib/runes/main.svelte';
+import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
+import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import Settings from '$lib/classes/settings/Settings.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import DetectReferencesModal from '$lib/components/modals/tools/DetectReferencesModal.svelte';
@@ -13,10 +13,10 @@ import {
 	detectProjectReferences,
 	applyReferenceAnnotations,
 	type ReferenceDetectionPlan
-} from '$lib/services/ReferenceDetectionService';
+} from '$lib/services/speech/ReferenceDetectionService';
 
-vi.mock('$lib/services/ReferenceDetectionService', async (importOriginal) => ({
-	...(await importOriginal<typeof import('$lib/services/ReferenceDetectionService')>()),
+vi.mock('$lib/services/speech/ReferenceDetectionService', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/services/speech/ReferenceDetectionService')>()),
 	detectProjectReferences: vi.fn(),
 	applyReferenceAnnotations: vi.fn()
 }));

@@ -1,26 +1,26 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { invoke } from '@tauri-apps/api/core';
-import Settings from '$lib/classes/Settings.svelte';
+import Settings from '$lib/classes/settings/Settings.svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { get } from 'svelte/store';
-import { globalState } from '$lib/runes/main.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import LL, { locale, setLocale } from '$lib/i18n/i18n-svelte';
-import { library } from '$lib/services/translationCatalog.svelte';
-import QPCFontProvider from '$lib/services/FontProvider';
+import { library } from '$lib/services/translations/translationCatalog.svelte';
+import QPCFontProvider from '$lib/services/styles/FontProvider';
 import FirstLaunchLanguageModal from '$lib/components/home/modals/FirstLaunchLanguageModal.svelte';
-import LanguageSwitcher from '$lib/components/misc/LanguageSwitcher.svelte';
+import LanguageSwitcher from '$lib/components/shared/LanguageSwitcher.svelte';
 import FirstLaunchSetup from '$lib/components/home/FirstLaunchSetup.svelte';
 import '../../../../../src/app.css';
 
 const platform = vi.hoisted(() => ({ mediaTools: 'managed' }));
 vi.mock('$lib/platform/capabilities', () => ({ capabilities: platform }));
-vi.mock('$lib/runes/main.svelte', () => ({
+vi.mock('$lib/runes/globalState.svelte', () => ({
 	globalState: { settings: { persistentUiState: { hasSelectedLanguage: true } } }
 }));
-vi.mock('$lib/classes/Settings.svelte', () => ({ default: { save: vi.fn() } }));
-vi.mock('$lib/services/FontProvider', () => ({ default: { loadLayout: vi.fn() } }));
-vi.mock('$lib/services/translationCatalog.svelte', () => ({
+vi.mock('$lib/classes/settings/Settings.svelte', () => ({ default: { save: vi.fn() } }));
+vi.mock('$lib/services/styles/FontProvider', () => ({ default: { loadLayout: vi.fn() } }));
+vi.mock('$lib/services/translations/translationCatalog.svelte', () => ({
 	library: { catalogs: {}, installed: {}, progress: {} },
 	localLibrary: vi.fn(),
 	syncLibrary: vi.fn()

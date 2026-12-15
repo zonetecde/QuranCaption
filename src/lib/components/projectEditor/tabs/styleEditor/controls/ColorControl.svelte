@@ -5,7 +5,7 @@
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import type { ApplyStyleControlValue, StyleControlValue } from './types';
 
 	let { value, onChange }: { value: StyleControlValue; onChange: ApplyStyleControlValue } =

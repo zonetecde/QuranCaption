@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { highlightCategory } from '$lib/editor/styleNavigation';
+	import { highlightCategory } from '$lib/editor/styles/styleNavigation';
 	import {
 		relativeMs,
 		relativeTo,
@@ -8,20 +8,20 @@
 		timelineMsToSeconds
 	} from '$lib/core/time';
 	import NativeTextEffects from './NativeTextEffects.svelte';
-	import { getOverlayLayerZIndex } from '$lib/services/OverlayLayerService';
+	import { getOverlayLayerZIndex } from '$lib/services/styles/OverlayLayerService';
 	import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes';
-	import { ClipWithTranslation } from '$lib/classes/Clip.svelte';
+	import { ClipWithTranslation } from '$lib/classes/timeline/clips/Clip.svelte';
 	import {
 		EMPTY_INLINE_STYLE_FLAGS,
 		getInlineStyleCss,
 		getInlineStyleFlagsForWordIndex,
 		type TranslationInlineStyleFlags
-	} from '$lib/classes/Translation.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	} from '$lib/classes/translations/Translation.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
-	import QPCFontProvider from '$lib/services/FontProvider';
+	import QPCFontProvider from '$lib/services/styles/FontProvider';
 	import { untrack } from 'svelte';
-	import type { SegmentationWordTimestamp } from '$lib/services/AutoSegmentation';
+	import type { SegmentationWordTimestamp } from '$lib/services/segmentation/AutoSegmentation';
 	import {
 		createPlainOverlaySegment,
 		getVisibleArabicSegments as getVisibleArabicSegmentsUtil,
@@ -45,7 +45,7 @@
 		getBackgroundHorizontalPaddingCss,
 		getExportCaptureLayoutCss
 	} from './helpers/overlayCss';
-	import { resolveStyleVisibilityOpacity } from '$lib/services/StyleVisualResolver';
+	import { resolveStyleVisibilityOpacity } from '$lib/services/styles/StyleVisualResolver';
 	import SubtitleResizeHandles from './SubtitleResizeHandles.svelte';
 	import SubtitleStyleContextMenu from './SubtitleStyleContextMenu.svelte';
 

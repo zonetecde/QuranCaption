@@ -1,11 +1,11 @@
 import type { BatchSegmentationReviewCounts, BatchSegmentationStatus } from '$lib/classes';
-import type { Project } from '$lib/classes/Project';
+import type { Project } from '$lib/classes/project/Project';
 import {
 	type ClipWithTranslation,
 	getClipPrimaryReviewIssueCategory,
 	hasClipReviewIssue,
 	isClipPendingVerification
-} from '$lib/classes/Clip.svelte';
+} from '$lib/classes/timeline/clips/Clip.svelte';
 
 /**
  * Calcule les compteurs de revue depuis les vrais clips du projet.

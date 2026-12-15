@@ -1,18 +1,18 @@
-import { saveBeforeLeave } from '$lib/editor/saveBeforeLeave';
+import { saveBeforeLeave } from '$lib/editor/session/saveBeforeLeave';
 import { projectTask } from '../providers/projectTask';
 import { ProjectEditorTabs, type Batch, type BatchProjectItem, type Project } from '$lib/classes';
 import LL from '$lib/i18n/i18n-svelte';
-import { globalState } from '$lib/runes/main.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import { get } from 'svelte/store';
 import toast from 'svelte-5-french-toast';
 import { BatchService } from './BatchService';
 import { reconcileBatchProjectSegmentation } from './BatchSegmentationService';
-import { beginProjectOpening, loadEditorProject } from '$lib/editor/openProject';
+import { beginProjectOpening, loadEditorProject } from '$lib/editor/session/openProject';
 import {
 	getProjectSubtitleClips,
 	getProjectTranslationReviewCounts
-} from '../TranslationFetchService';
-import type { VerseTranslation } from '$lib/classes/Translation.svelte';
+} from '../translations/TranslationFetchService';
+import type { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 
 export type BatchReviewDirection = 'previous' | 'next';
 

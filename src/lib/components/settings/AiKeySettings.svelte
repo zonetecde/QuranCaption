@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Settings from '$lib/classes/Settings.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
 	import OpenAISettingsFields from '$lib/components/ai/OpenAISettingsFields.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import StockMediaSettings from './StockMediaSettings.svelte';

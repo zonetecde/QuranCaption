@@ -8,31 +8,34 @@ import {
 	toMs,
 	wordTimeMs
 } from '$lib/core/time';
-import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
+import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { speechContent, speechReferences } from './speechCaptions';
 import {
 	CustomClip,
 	PredefinedSubtitleClip,
 	SubtitleClip,
 	getForcedFontForPredefinedSubtitle
-} from '$lib/classes/Clip.svelte';
+} from '$lib/classes/timeline/clips/Clip.svelte';
 import {
 	getInlineStyleFlagsForWordIndex,
 	tokenizeTranslationText,
 	VerseTranslation,
 	type TranslationInlineStyleFlags
-} from '$lib/classes/Translation.svelte';
-import type { StyleName } from '$lib/classes/VideoStyle.svelte';
-import { VerseRange } from '$lib/classes/VerseRange.svelte';
+} from '$lib/classes/translations/Translation.svelte';
+import type { StyleName } from '$lib/classes/styles';
+import { VerseRange } from '$lib/classes/quran/VerseRange.svelte';
 import { TrackType } from '$lib/classes/enums';
-import { type Project } from '$lib/classes/Project';
+import { type Project } from '$lib/classes/project/Project';
 import { applyNativeCss } from './nativeCss';
 import { videoSchedule } from './nativeProject';
-import { getOverlayLayerOrder, getOverlayLayerZIndex } from '$lib/services/OverlayLayerService';
-import { isWordByWordVisualEnabled } from '$lib/services/StyleVisualResolver';
-import { getTimedOverlayRanges } from '$lib/services/TimedOverlayRanges';
-import { getRiwayahFontFamily, isNonHafsRiwayah } from '$lib/services/RiwayahProvider';
-import QPC from '$lib/services/FontProvider';
+import {
+	getOverlayLayerOrder,
+	getOverlayLayerZIndex
+} from '$lib/services/styles/OverlayLayerService';
+import { isWordByWordVisualEnabled } from '$lib/services/styles/StyleVisualResolver';
+import { getTimedOverlayRanges } from '$lib/services/styles/TimedOverlayRanges';
+import { getRiwayahFontFamily, isNonHafsRiwayah } from '$lib/services/quran/RiwayahProvider';
+import QPC from '$lib/services/styles/FontProvider';
 import { getDecorativeBracketGlyphs } from './decorativeBrackets';
 import {
 	getMergedClipsWithoutWordOverlap,
@@ -393,7 +396,7 @@ export function nativeCaptions(
 			.map((e) => e.name)
 			.filter((id) => !timeline.translations[id]?.hidden && video.doesTargetStyleExist(id))
 	];
-	const subs = (subtitles.clips as import('$lib/classes/Clip.svelte').Clip[])
+	const subs = (subtitles.clips as import('$lib/classes/timeline/clips/Clip.svelte').Clip[])
 		.filter(
 			(c): c is Subtitle | SpeechClip =>
 				c instanceof SpeechClip || c instanceof SubtitleClip || c instanceof PredefinedSubtitleClip

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { highlightCategory } from '$lib/editor/styleNavigation';
+	import { highlightCategory } from '$lib/editor/styles/styleNavigation';
 	import {
 		relativeMs,
 		relativeTo,
@@ -9,7 +9,7 @@
 		type RelativeTime
 	} from '$lib/core/time';
 	import NativeTextEffects from './NativeTextEffects.svelte';
-	import { getOverlayLayerZIndex } from '$lib/services/OverlayLayerService';
+	import { getOverlayLayerZIndex } from '$lib/services/styles/OverlayLayerService';
 	import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes';
 	import {
 		EMPTY_INLINE_STYLE_FLAGS,
@@ -18,8 +18,8 @@
 		type TranslationInlineStyleFlags,
 		tokenizeTranslationText,
 		VerseTranslation
-	} from '$lib/classes/Translation.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	} from '$lib/classes/translations/Translation.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
 	import { untrack } from 'svelte';
 	import {
@@ -31,7 +31,7 @@
 		type OverlayTextSegment
 	} from '$lib/render/visualMergeOverlayUtils';
 	import { getBackgroundHorizontalPaddingCss } from './helpers/overlayCss';
-	import type { SegmentationWordTimestamp } from '$lib/services/AutoSegmentation';
+	import type { SegmentationWordTimestamp } from '$lib/services/segmentation/AutoSegmentation';
 	import {
 		type WordByWordHighlightState,
 		getWordByWordLineBackgroundClass,

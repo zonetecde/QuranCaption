@@ -1,16 +1,19 @@
 <script lang="ts">
-	import { insertNativeTimings } from '$lib/editor/nativeSegmentation';
+	import { insertNativeTimings } from '$lib/editor/subtitles/nativeSegmentation';
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import { SUBTITLE_PLAYBACK_SPEEDS } from '$lib/constants/projectEditor';
-	import { applySubtitlePreset } from '$lib/services/SubtitleActions';
+	import { applySubtitlePreset } from '$lib/services/subtitles/SubtitleActions';
 	import { AssetClip, PredefinedSubtitleClip, SubtitleClip } from '$lib/classes';
-	import { canonicalizePredefinedSubtitleType } from '$lib/classes/Clip.svelte';
+	import { canonicalizePredefinedSubtitleType } from '$lib/classes/timeline/clips/Clip.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { openManualWordByWordEdit, exitManualWordByWordEdit } from '$lib/services/WbwHelper';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import {
+		openManualWordByWordEdit,
+		exitManualWordByWordEdit
+	} from '$lib/services/translations/WbwHelper';
 	import AutoSegmentationModal from './modal/AutoSegmentationModal.svelte';
 	import RecitationIntroModal from './modal/RecitationIntroModal.svelte';
-	import type { RecitationIntroTranslations } from '$lib/services/RecitationIntroService';
+	import type { RecitationIntroTranslations } from '$lib/services/subtitles/RecitationIntroService';
 	import SegmentsToReview from './SegmentsToReview.svelte';
 	import MarkLongSubtitles from './MarkLongSubtitles.svelte';
 	import MarkMissingWbwTimestamps from './MarkMissingWbwTimestamps.svelte';

@@ -1,23 +1,23 @@
 <script lang="ts">
-	import { getOverlayLayerZIndex } from '$lib/services/OverlayLayerService';
-	import type { Category } from '$lib/classes/VideoStyle.svelte';
-	import { SubtitleClip } from '$lib/classes/Clip.svelte';
-	import { Quran } from '$lib/classes/Quran';
-	import SpeakersManager from '$lib/classes/Speaker';
-	import RecitersManager from '$lib/classes/Reciter';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { getOverlayLayerZIndex } from '$lib/services/styles/OverlayLayerService';
+	import type { Category } from '$lib/classes/styles';
+	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { Quran } from '$lib/classes/quran/Quran';
+	import SpeakersManager from '$lib/classes/project/Speaker';
+	import RecitersManager from '$lib/classes/quran/Reciter';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { onMount } from 'svelte';
 	import CompositeText from '../CompositeText.svelte';
 	import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
-	import { getTimedOverlayOpacity } from '$lib/services/TimedOverlayVisibility';
-	import { getTimedOverlayRangesFromStyles } from '$lib/services/TimedOverlayRanges';
+	import { getTimedOverlayOpacity } from '$lib/services/styles/TimedOverlayVisibility';
+	import { getTimedOverlayRangesFromStyles } from '$lib/services/styles/TimedOverlayRanges';
 	import {
 		getPreferredSurahTranslationLanguage,
 		getSurahTranslatedName,
 		getSurahTranslationTagValues,
 		loadSurahNameTranslations,
 		resolveQuranTextTags
-	} from '$lib/services/QuranTextTagResolver.svelte';
+	} from '$lib/services/quran/QuranTextTagResolver.svelte';
 
 	let { customText, clipId }: { customText: Category; clipId: number } = $props();
 

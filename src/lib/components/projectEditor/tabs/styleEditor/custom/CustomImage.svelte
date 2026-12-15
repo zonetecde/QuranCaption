@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { getOverlayLayerZIndex } from '$lib/services/OverlayLayerService';
-	import type { Category } from '$lib/classes/VideoStyle.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { getOverlayLayerZIndex } from '$lib/services/styles/OverlayLayerService';
+	import type { Category } from '$lib/classes/styles';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
 	import { convertFileSrc } from '@tauri-apps/api/core';
-	import { getTimedOverlayOpacity } from '$lib/services/TimedOverlayVisibility';
-	import { getTimedOverlayRangesFromStyles } from '$lib/services/TimedOverlayRanges';
+	import { getTimedOverlayOpacity } from '$lib/services/styles/TimedOverlayVisibility';
+	import { getTimedOverlayRangesFromStyles } from '$lib/services/styles/TimedOverlayRanges';
 
 	let { customImage, clipId }: { customImage: Category; clipId: number } = $props();
 

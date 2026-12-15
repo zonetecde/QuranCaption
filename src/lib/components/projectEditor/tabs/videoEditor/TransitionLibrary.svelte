@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import Settings from '$lib/classes/Settings.svelte';
-	import ContextMenu from '$lib/components/ContextMenu.svelte';
-	import Item from '$lib/components/MenuItem.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
 	import { transitionCatalog } from '$lib/core/transitions';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { transitionLabels as labels } from '$lib/i18n/touchTimeline';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		addTransitionAtCursor,
 		type TransitionDrag,

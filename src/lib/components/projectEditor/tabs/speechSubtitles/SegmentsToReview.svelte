@@ -1,8 +1,11 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { hasClipReviewIssue, isClipPendingVerification } from '$lib/classes/Clip.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import {
+		hasClipReviewIssue,
+		isClipPendingVerification
+	} from '$lib/classes/timeline/clips/Clip.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import LL from '$lib/i18n/i18n-svelte';
 
 	let { onPick }: { onPick?: () => void } = $props();

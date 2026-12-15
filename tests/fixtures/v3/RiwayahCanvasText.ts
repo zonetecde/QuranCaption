@@ -1,4 +1,4 @@
-import type { NonHafsRiwayah } from '$lib/services/RiwayahProvider';
+import type { NonHafsRiwayah } from '$lib/services/quran/RiwayahProvider';
 import createHarfBuzz from 'harfbuzzjs/hb.js';
 import wrapHarfBuzz, { type Font, type HarfBuzz } from 'harfbuzzjs/hbjs.js';
 import wasmUrl from 'harfbuzzjs/hb.wasm?url';

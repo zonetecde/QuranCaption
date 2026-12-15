@@ -6,24 +6,24 @@ import {
 	type BatchProjectItem,
 	type Project
 } from '$lib/classes';
-import { ExportState } from '$lib/classes/Exportation.svelte';
-import { globalState } from '$lib/runes/main.svelte';
+import { ExportState } from '$lib/classes/export/Exportation.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import { join } from '@tauri-apps/api/path';
 import { exists } from '@tauri-apps/plugin-fs';
 import Exporter, {
 	captureVideoOptions,
 	resolveProjectVideoExportRange
-} from '$lib/classes/Exporter';
+} from '$lib/services/export/Exporter';
 import { generateYouTubeChapters, type YouTubeChaptersChoice } from '../export/youtubeChapters';
 import { generateSubtitlesJson } from '../export/subtitleContent';
-import ExportService from '../ExportService';
-import ExportFileService from '../ExportFileService';
+import ExportService from '../export/ExportService';
+import ExportFileService from '../export/ExportFileService';
 import { BatchService } from './BatchService';
-import { ProjectService } from '../ProjectService';
+import { ProjectService } from '../project/ProjectService';
 import {
 	DEFAULT_RECITATION_CUT_MARGIN_MS,
 	DEFAULT_RECITATION_MINIMUM_SILENCE_MS
-} from '$lib/classes/ProjectEditorState.svelte';
+} from '$lib/classes/project/ProjectEditorState.svelte';
 
 export const BATCH_EXPORT_CONCURRENCY = 1;
 

@@ -1,19 +1,19 @@
-import { translationCatalog } from '$lib/services/translationCatalog.svelte';
+import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 import { page } from '@vitest/browser/context';
 import TranslationsEditor from '$lib/components/projectEditor/tabs/translationsEditor/TranslationsEditor.svelte';
-import Settings from '$lib/classes/Settings.svelte';
+import Settings from '$lib/classes/settings/Settings.svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
 import '../../../../../../../src/app.css';
 import { Project, ProjectContent, ProjectDetail, SubtitleClip, Timeline } from '$lib/classes';
-import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
-import { SubtitleTrack } from '$lib/classes/Track.svelte';
+import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
+import { SubtitleTrack } from '$lib/classes/timeline/tracks';
 import AddTranslationModal from '$lib/components/projectEditor/tabs/translationsEditor/modal/AddTranslationModal.svelte';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
-import { globalState } from '$lib/runes/main.svelte';
-import { Edition } from '$lib/classes/Edition';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+import { globalState } from '$lib/runes/globalState.svelte';
+import { Edition } from '$lib/classes/translations/Edition';
+import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 
 vi.mock('$lib/components/projectEditor/videoPreview/VideoPreview.svelte', async () => ({
 	default: (await import('../../../../../stubs/EmptyComponent.svelte')).default
@@ -66,7 +66,7 @@ test('uses the catalogue RTL direction when adding a translation and restores it
 	);
 	edition.provider = 'Quran Caption';
 	edition.version = '1';
-	const { localLibrary } = await import('$lib/services/translationCatalog.svelte');
+	const { localLibrary } = await import('$lib/services/translations/translationCatalog.svelte');
 	await localLibrary();
 	translationCatalog.availableTranslations = {
 		Arabic: { ...translationCatalog.getTranslationMetadata('Arabic'), translations: [edition] }

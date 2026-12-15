@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { withSelectedFile } from '$lib/platform/files';
@@ -9,7 +9,7 @@
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
 	import LL from '$lib/i18n/i18n-svelte';
-	import QPCFontProvider, { type ImportedFont } from '$lib/services/FontProvider';
+	import QPCFontProvider, { type ImportedFont } from '$lib/services/styles/FontProvider';
 	import type { StyleControlValue } from './types';
 
 	type FontPreview = 'latin' | 'arabic' | 'qpc1' | 'qpc2' | 'imported';

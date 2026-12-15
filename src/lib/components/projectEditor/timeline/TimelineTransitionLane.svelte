@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
-	import type { ProjectedTransition } from '$lib/editor/timelineEdits';
+	import type { ProjectedTransition } from '$lib/editor/timeline/timelineEdits';
 	import type { Track } from '$lib/classes';
 	import { transitionRange, type TrackTransition } from '$lib/core/transitions';
 	import {
@@ -8,14 +8,14 @@
 		sameTransitionCut,
 		transitionCuts,
 		type TransitionPlan
-	} from '$lib/editor/transitionPlan';
-	import { removeTransition, setTransition } from '$lib/editor/timelineTransitions';
-	import { pixelsToTime, timeToPixels } from '$lib/editor/timelineGeometry';
+	} from '$lib/editor/timeline/transitionPlan';
+	import { removeTransition, setTransition } from '$lib/editor/timeline/timelineTransitions';
+	import { pixelsToTime, timeToPixels } from '$lib/editor/timeline/timelineGeometry';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { transitionLabels as labels } from '$lib/i18n/touchTimeline';
-	import { globalState } from '$lib/runes/main.svelte';
-	import ContextMenu from '$lib/components/ContextMenu.svelte';
-	import Item from '$lib/components/MenuItem.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
 	import { createTimelineDrag } from './timelineDrag';
 	import { addTransitionAtCursor, type TransitionDrag } from './timelineTransitions.svelte';
 	import { inspectedTransition, selectTimelineTransition } from './timelineAssetClipboard.svelte';

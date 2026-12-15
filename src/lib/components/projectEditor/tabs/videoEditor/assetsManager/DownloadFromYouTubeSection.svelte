@@ -2,9 +2,9 @@
 	import { importAsset } from './importAsset';
 	import { invoke } from '@tauri-apps/api/core';
 	import { listen } from '@tauri-apps/api/event';
-	import { ProjectService } from '$lib/services/ProjectService';
-	import { editorSignal } from '$lib/editor/projectSession';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { ProjectService } from '$lib/services/project/ProjectService';
+	import { editorSignal } from '$lib/editor/session/projectSession';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { SourceType } from '$lib/classes';
 	import Section from '$lib/components/projectEditor/Section.svelte';
 	import { onMount } from 'svelte';

@@ -1,19 +1,19 @@
 import { WordTiming } from '$lib/core/WordTiming';
 import { describe, expect, it } from 'vitest';
 
-import { Clip, SubtitleClip } from '$lib/classes/Clip.svelte';
-import { Category } from '$lib/classes/videoStyles/Category.svelte';
-import { Style } from '$lib/classes/videoStyles/Style.svelte';
-import { StylesData } from '$lib/classes/videoStyles/StylesData.svelte';
-import { SubtitleVisualMergeService } from '$lib/classes/tracks/subtitles/SubtitleVisualMergeService';
+import { Clip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { Category } from '$lib/classes/styles/Category.svelte';
+import { Style } from '$lib/classes/styles/Style.svelte';
+import { StylesData } from '$lib/classes/styles/StylesData.svelte';
+import { SubtitleVisualMergeService } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
 import { TrackClipQueries } from '$lib/core/TrackClipQueries';
-import { VideoStyleSchemaService } from '$lib/classes/videoStyles/VideoStyleSchemaService';
+import { VideoStyleSchemaService } from '$lib/classes/styles/VideoStyleSchemaService';
 import subtitleDefaults from '../../../../static/styles/styles.json';
 import compositeDefaults from '../../../../static/styles/compositeStyles.json';
 import type {
 	RawCategoryDefinition,
 	RawStyleDefinition
-} from '$lib/services/StyleDefinitionCatalog';
+} from '$lib/services/styles/StyleDefinitionCatalog';
 
 describe('refactored architecture services', () => {
 	it.each([

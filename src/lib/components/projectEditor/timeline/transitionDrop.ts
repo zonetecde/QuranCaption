@@ -1,7 +1,11 @@
-import type { Project } from '$lib/classes/Project';
+import type { Project } from '$lib/classes/project/Project';
 import { transitionCatalog } from '$lib/core/transitions';
-import { planTransition, sameTransitionCut, transitionCuts } from '$lib/editor/transitionPlan';
-import { pixelsToTime, timeToPixels } from '$lib/editor/timelineGeometry';
+import {
+	planTransition,
+	sameTransitionCut,
+	transitionCuts
+} from '$lib/editor/timeline/transitionPlan';
+import { pixelsToTime, timeToPixels } from '$lib/editor/timeline/timelineGeometry';
 import {
 	nearestTransitionCut,
 	transitionDefaultDuration,

@@ -15,20 +15,20 @@ import {
 	Timeline,
 	TrackType
 } from '$lib/classes';
-import { AssetTrack } from '$lib/classes/Track.svelte';
-import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
-import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
-import { SpeechTranslation } from '$lib/classes/Translation.svelte';
-import { Category, Style, StylesData } from '$lib/classes/VideoStyle.svelte';
-import Settings from '$lib/classes/Settings.svelte';
+import { AssetTrack } from '$lib/classes/timeline/tracks';
+import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
+import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import { SpeechTranslation } from '$lib/classes/translations/Translation.svelte';
+import { Category, Style, StylesData } from '$lib/classes/styles';
+import Settings from '$lib/classes/settings/Settings.svelte';
 import SpeechToTextModal from '$lib/components/modals/tools/SpeechToTextModal.svelte';
 import AskIAModal from '$lib/components/projectEditor/tabs/speechTranslations/modal/AskIAModal.svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
-import { globalState } from '$lib/runes/main.svelte';
-import { MinimalQuranProvider } from '$lib/services/MinimalQuranProvider';
-import { ProjectService } from '$lib/services/ProjectService';
-import { getProjectSession } from '$lib/editor/projectSession';
+import { globalState } from '$lib/runes/globalState.svelte';
+import { MinimalQuranProvider } from '$lib/services/quran/MinimalQuranProvider';
+import { ProjectService } from '$lib/services/project/ProjectService';
+import { getProjectSession } from '$lib/editor/session/projectSession';
 
 vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@tauri-apps/api/core')>()),

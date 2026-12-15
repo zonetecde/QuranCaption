@@ -1,6 +1,6 @@
 import { capabilities } from '$lib/platform/capabilities';
 import { Batch, ProjectDetail, Utilities, type BatchSource } from '$lib/classes';
-import { parseImportedSegmentationJson } from '$lib/services/autoSegmentation/parsing';
+import { parseImportedSegmentationJson } from '$lib/services/segmentation/parsing';
 import { exists, readTextFile } from '@tauri-apps/plugin-fs';
 
 export type BatchCsvErrorCode =

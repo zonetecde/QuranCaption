@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, test } from 'vitest';
-import Settings from '$lib/classes/Settings.svelte';
+import Settings from '$lib/classes/settings/Settings.svelte';
 
 const timeline = ['timelineActions.ts', 'timelineShortcuts.ts']
 	.map((name) => readFileSync(resolve('src/lib/components/projectEditor/timeline', name), 'utf8'))

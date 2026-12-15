@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import Settings from '$lib/classes/Settings.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
 	import Confirm from '$lib/components/modals/Confirm.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import {
@@ -11,15 +11,15 @@
 		formatKey,
 		shortcutText
 	} from '$lib/i18n/shortcutKey';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		captureKey,
 		conflicts,
 		isWheelAction,
 		normalizeKey,
 		restoreShortcuts
-	} from '$lib/services/shortcutKeys';
-	import type { ShortcutActionsMap } from '$lib/types/settings-shortcuts';
+	} from '$lib/services/shortcuts/shortcutKeys';
+	import type { ShortcutActionsMap } from '$lib/services/shortcuts/shortcutTypes';
 
 	const defaults: ShortcutActionsMap = restoreShortcuts();
 	const shortcuts: ShortcutActionsMap = $derived(globalState.settings?.shortcuts ?? {});

@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { importStylesFromFile, resetStyles } from '../actions/importActions';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { getResolutionLabel } from '../actions/presetUtils';
 	import { applyPreset, deletePreset } from '../actions/localActions';
-	import type { SavedVideoStylePreset } from '$lib/classes/Settings.svelte';
+	import type { SavedVideoStylePreset } from '$lib/classes/settings/Settings.svelte';
 
 	let presets = $derived(() => globalState.settings?.savedVideoStylePresets ?? []);
 	let localSearchQuery = $derived(globalState.presetLibrary.localSearchQuery);

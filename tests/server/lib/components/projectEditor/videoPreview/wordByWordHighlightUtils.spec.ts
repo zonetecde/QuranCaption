@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { SubtitleClip } from '$lib/classes/Clip.svelte';
+import type { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import {
 	getDisabledWordByWordHighlightState,
 	getWordByWordHighlightState,

@@ -11,26 +11,26 @@ const mocks = vi.hoisted(() => ({
 	track: vi.fn()
 }));
 
-vi.mock('$lib/services/AnalyticsService', () => ({ AnalyticsService: { track: mocks.track } }));
-vi.mock('$lib/services/QuranAuthService.svelte', () => ({
+vi.mock('$lib/services/app/AnalyticsService', () => ({ AnalyticsService: { track: mocks.track } }));
+vi.mock('$lib/services/quran/QuranAuthService.svelte', () => ({
 	quranAuthService: {
 		status: 'connected',
 		grantedScopes: ['note.create', 'note.publish'],
 		getAccessToken: vi.fn().mockResolvedValue('token')
 	}
 }));
-vi.mock('$lib/services/QuranReflectionService', async (original) => ({
-	...(await original<typeof import('$lib/services/QuranReflectionService')>()),
+vi.mock('$lib/services/quran/QuranReflectionService', async (original) => ({
+	...(await original<typeof import('$lib/services/quran/QuranReflectionService')>()),
 	createPrivateReflectionNote: mocks.createNote,
 	publishReflectionNote: mocks.publishNote,
 	getCuratedReflections: vi.fn().mockResolvedValue([])
 }));
-vi.mock('$lib/classes/Quran', () => ({
+vi.mock('$lib/classes/quran/Quran', () => ({
 	Quran: { surahs: [{ id: 1, name: 'Al-Fatiha' }], getVerseCount: () => 7 }
 }));
-vi.mock('$lib/classes/Settings.svelte', () => ({ default: { save: vi.fn() } }));
-vi.mock('$lib/classes/Exportation.svelte', () => ({ ExportState: {} }));
-vi.mock('$lib/runes/main.svelte', () => ({
+vi.mock('$lib/classes/settings/Settings.svelte', () => ({ default: { save: vi.fn() } }));
+vi.mock('$lib/classes/export/Exportation.svelte', () => ({ ExportState: {} }));
+vi.mock('$lib/runes/globalState.svelte', () => ({
 	globalState: { exportations: [], settings: { persistentUiState: {} }, uiState: {} }
 }));
 

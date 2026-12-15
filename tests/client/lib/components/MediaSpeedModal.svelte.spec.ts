@@ -76,19 +76,19 @@ vi.mock('$lib/classes', () => ({
 	AssetType: { Audio: 'Audio', Video: 'Video' },
 	TrackType: { Audio: 'Audio', Video: 'Video', Subtitle: 'Subtitle' }
 }));
-vi.mock('$lib/runes/main.svelte', () => ({
+vi.mock('$lib/runes/globalState.svelte', () => ({
 	globalState: {
 		currentProject: mocks.project,
 		updateVideoPreviewUI: mocks.updateVideoPreviewUI
 	}
 }));
-vi.mock('$lib/editor/projectSession', () => ({
+vi.mock('$lib/editor/session/projectSession', () => ({
 	getProjectSession: () => ({ history: { track: mocks.track } })
 }));
-vi.mock('$lib/editor/timelineTransitions', () => ({
+vi.mock('$lib/editor/timeline/timelineTransitions', () => ({
 	revalidateTrackTransitions: mocks.revalidateTransitions
 }));
-vi.mock('$lib/services/autoSegmentation/context', () => ({
+vi.mock('$lib/services/segmentation/context', () => ({
 	refreshSegmentationContextFromTrack: mocks.refreshSegmentationContext
 }));
 vi.mock('@tauri-apps/api/core', async (importOriginal) => ({

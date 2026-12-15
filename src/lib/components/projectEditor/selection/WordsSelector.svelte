@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { scheduleWbwRealign } from '$lib/services/autoSegmentation/auto-realign.svelte';
+	import { scheduleWbwRealign } from '$lib/services/segmentation/auto-realign.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import {
 		addSubtitlePreset,
@@ -7,13 +7,16 @@
 		finishSubtitleEdit,
 		markSubtitleStart,
 		removeSubtitles
-	} from '$lib/services/SubtitleActions';
+	} from '$lib/services/subtitles/SubtitleActions';
 	import { touchWordSelection } from '$lib/components/projectEditor/selection/touchWordSelection';
 	import { SubtitleClip } from '$lib/classes';
-	import { PredefinedSubtitleClip, type PredefinedSubtitleType } from '$lib/classes/Clip.svelte';
-	import { Quran } from '$lib/classes/Quran';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { automaticSplitSubtitleAtWord } from '$lib/services/AutoSegmentation';
+	import {
+		PredefinedSubtitleClip,
+		type PredefinedSubtitleType
+	} from '$lib/classes/timeline/clips/Clip.svelte';
+	import { Quran } from '$lib/classes/quran/Quran';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { automaticSplitSubtitleAtWord } from '$lib/services/segmentation/AutoSegmentation';
 	import {
 		ensureManualWordByWordEditStateIsValid,
 		exitManualWordByWordEdit,
@@ -24,11 +27,11 @@
 		stampManualWordByWordCurrentWordAtCursor,
 		syncManualWordByWordSelectionFromVerseWord,
 		syncVerseSelectionWithManualWordByWordIndex
-	} from '$lib/services/WbwHelper';
-	import ShortcutService from '$lib/services/ShortcutService';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-	import ContextMenu from '$lib/components/ContextMenu.svelte';
-	import Item from '$lib/components/MenuItem.svelte';
+	} from '$lib/services/translations/WbwHelper';
+	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
 	import { onMount, tick, untrack } from 'svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';

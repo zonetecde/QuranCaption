@@ -1,13 +1,13 @@
 import { absoluteAt, relativeSeconds, timelineMs, toMs } from '$lib/core/time';
-import type { SpeechClip } from '$lib/classes/SpeechClip.svelte';
+import type { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import {
 	formatVerseNumberNumerals,
 	getInlineStyleFlagsForWordIndex,
 	normalizeTranslationWbwRanges,
 	tokenizeTranslationText
-} from '$lib/classes/Translation.svelte';
+} from '$lib/classes/translations/Translation.svelte';
 import { speechSeparator, type QuranTranscriptReference } from '$lib/core/speechParts';
-import { isWordByWordVisualEnabled } from '$lib/services/StyleVisualResolver';
+import { isWordByWordVisualEnabled } from '$lib/services/styles/StyleVisualResolver';
 import { getDecorativeBracketGlyphs } from './decorativeBrackets';
 import type { Layer, Run, Values } from './nativeCaptions';
 import type { SceneSource } from './nativeDecorations';

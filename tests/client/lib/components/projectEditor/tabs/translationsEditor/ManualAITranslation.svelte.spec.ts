@@ -1,4 +1,4 @@
-import { ProjectService } from '$lib/services/ProjectService';
+import { ProjectService } from '$lib/services/project/ProjectService';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { page } from '@vitest/browser/context';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -17,31 +17,31 @@ import {
 	TrackType,
 	VerseRange
 } from '$lib/classes';
-import { AssetTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
-import { VerseTranslation } from '$lib/classes/Translation.svelte';
-import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
-import Settings from '$lib/classes/Settings.svelte';
-import { globalState } from '$lib/runes/main.svelte';
+import { AssetTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
+import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
+import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
+import Settings from '$lib/classes/settings/Settings.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 import AskIAModal from '$lib/components/projectEditor/tabs/translationsEditor/modal/AskIAModal.svelte';
 import AiBoldModal from '$lib/components/projectEditor/tabs/translationsEditor/modal/AiBoldModal.svelte';
 import AiTranslationReviewModal from '$lib/components/projectEditor/tabs/translationsEditor/modal/AiTranslationReviewModal.svelte';
 import AiWbwTranslationModal from '$lib/components/projectEditor/tabs/translationsEditor/modal/AiWbwTranslationModal.svelte';
 import AiSubtitleSplitModal from '$lib/components/projectEditor/tabs/subtitlesEditor/modal/AiSubtitleSplitModal.svelte';
 import ExportVideo from '$lib/components/projectEditor/tabs/export/ExportVideo.svelte';
-import { buildAiWbwTranslationCandidates } from '$lib/services/AiWbwTranslationMappingService';
+import { buildAiWbwTranslationCandidates } from '$lib/services/ai/AiWbwTranslationMappingService';
 import {
 	applyAiSubtitleSplitValidationSuccess,
 	buildAiSubtitleSplitCandidates,
 	runAiSubtitleSplitBatchStreaming
-} from '$lib/services/AiSubtitleSplittingService';
-import { buildMeaningExportVerses } from '$lib/services/MeaningExportRangeService';
+} from '$lib/services/ai/AiSubtitleSplittingService';
+import { buildMeaningExportVerses } from '$lib/services/export/MeaningExportRangeService';
 
-vi.mock('$lib/services/AiWbwTranslationMappingService', { spy: true });
-vi.mock('$lib/services/AiSubtitleSplittingService', { spy: true });
-vi.mock('$lib/services/MeaningExportRangeService', { spy: true });
+vi.mock('$lib/services/ai/AiWbwTranslationMappingService', { spy: true });
+vi.mock('$lib/services/ai/AiSubtitleSplittingService', { spy: true });
+vi.mock('$lib/services/export/MeaningExportRangeService', { spy: true });
 vi.mock('$lib/components/projectEditor/tabs/styleEditor/Style.svelte', async () => ({
 	default: (await import('../../../../../stubs/EmptyComponent.svelte')).default
 }));

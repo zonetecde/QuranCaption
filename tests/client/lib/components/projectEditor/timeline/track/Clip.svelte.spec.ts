@@ -15,18 +15,18 @@ import {
 	TrackType
 } from '$lib/classes';
 import { addFreeText } from '$lib/components/projectEditor/timeline/timelineLanes';
-import { CustomTextClip, PredefinedSubtitleClip } from '$lib/classes/Clip.svelte';
-import { PredefinedSubtitleTranslation } from '$lib/classes/Translation.svelte';
-import { Edition } from '$lib/classes/Edition';
+import { CustomTextClip, PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { PredefinedSubtitleTranslation } from '$lib/classes/translations/Translation.svelte';
+import { Edition } from '$lib/classes/translations/Edition';
 import ModalManager from '$lib/components/modals/ModalManager';
-import { AssetTrack, SubtitleTrack, CustomTextTrack } from '$lib/classes/Track.svelte';
+import { AssetTrack, SubtitleTrack, CustomTextTrack } from '$lib/classes/timeline/tracks';
 import ClipInspector from '$lib/components/projectEditor/tabs/videoEditor/ClipInspector.svelte';
-import { getProjectSession } from '$lib/editor/projectSession';
+import { getProjectSession } from '$lib/editor/session/projectSession';
 import TimelineClip from '$lib/components/projectEditor/timeline/track/Clip.svelte';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
-import { globalState } from '$lib/runes/main.svelte';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+import { globalState } from '$lib/runes/globalState.svelte';
+import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 
 vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@tauri-apps/api/core')>()),
@@ -34,7 +34,7 @@ vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
 	invoke: vi.fn(async () => [])
 }));
 
-import Settings from '$lib/classes/Settings.svelte';
+import Settings from '$lib/classes/settings/Settings.svelte';
 import TimelineView from '$lib/components/projectEditor/timeline/Timeline.svelte';
 import { timelineAssetSelection } from '$lib/components/projectEditor/timeline/timelineAssetClipboard.svelte';
 import '../../../../../../../src/app.css';

@@ -1,6 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { request, type RequestOptions } from './request';
-import type { AIReasoningEffort } from '../AIReasoning';
+import type { AIReasoningEffort } from '../ai/AIReasoning';
 
 type AudioInput = {
 	sourcePath: string;

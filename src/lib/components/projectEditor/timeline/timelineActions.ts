@@ -1,8 +1,8 @@
 import { get } from 'svelte/store';
 import LL from '$lib/i18n/i18n-svelte';
 import toast from 'svelte-5-french-toast';
-import { editorSignal } from '$lib/editor/projectSession';
-import { normalizeTimelineAudio } from '$lib/services/AudioNormalizationService';
+import { editorSignal } from '$lib/editor/session/projectSession';
+import { normalizeTimelineAudio } from '$lib/services/media/AudioNormalizationService';
 import {
 	firstFrameAtOrAfter,
 	frameRate,
@@ -12,14 +12,14 @@ import {
 	timelineMs,
 	toMs
 } from '$lib/core/time';
-import type { TimedSubtitle } from '$lib/classes/tracks/subtitles/SubtitleVisualMergeService';
-import { isTimedSubtitle } from '$lib/classes/SpeechClip.svelte';
-import { globalState, type QuickTimelineEditorMode } from '$lib/runes/main.svelte';
+import type { TimedSubtitle } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
+import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import { globalState, type QuickTimelineEditorMode } from '$lib/runes/globalState.svelte';
 import { ProjectEditorTabs, SubtitleClip } from '$lib/classes';
-import { removeSubtitles, splitSubtitle } from '$lib/services/SubtitleActions';
-import { scheduleWbwRealign } from '$lib/services/AutoSegmentation';
+import { removeSubtitles, splitSubtitle } from '$lib/services/subtitles/SubtitleActions';
+import { scheduleWbwRealign } from '$lib/services/segmentation/AutoSegmentation';
 
-export { setSubtitleBoundary } from '$lib/services/SubtitleActions';
+export { setSubtitleBoundary } from '$lib/services/subtitles/SubtitleActions';
 
 /** Supprime les sous-titres sélectionnés en une seule opération.
  * @returns {void}

@@ -6,14 +6,14 @@
 
 	const LL_ = get(LL);
 	import { ProjectEditorTabs } from '$lib/classes';
-	import type { TimedSubtitle } from '$lib/classes/tracks/subtitles/SubtitleVisualMergeService';
+	import type { TimedSubtitle } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
 
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		findFirstSubtitleByVerseKey,
 		getSubtitleVerseKeyLabel,
 		goToSubtitleClip
-	} from '$lib/services/SubtitleNavigation';
+	} from '$lib/services/subtitles/SubtitleNavigation';
 
 	let { onClose }: { onClose: () => void } = $props();
 

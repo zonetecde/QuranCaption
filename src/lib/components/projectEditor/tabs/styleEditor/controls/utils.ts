@@ -1,6 +1,6 @@
 import { pickImageFile as pickProjectImage } from '$lib/platform/files';
-import { globalState } from '$lib/runes/main.svelte';
-export { asDimensionValue } from '$lib/services/StyleMutationService';
+import { globalState } from '$lib/runes/globalState.svelte';
+export { asDimensionValue } from '$lib/services/styles/StyleMutationService';
 
 /**
  * Convertit des millisecondes au format d'un input temporel.

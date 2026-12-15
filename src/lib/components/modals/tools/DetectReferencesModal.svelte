@@ -1,19 +1,19 @@
 <script lang="ts">
 	import AiBatchSummary from '$lib/components/ai/AiBatchSummary.svelte';
 	import { onDestroy, untrack } from 'svelte';
-	import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
-	import { SettingsTab } from '$lib/classes/Settings.svelte';
+	import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+	import { SettingsTab } from '$lib/classes/settings/Settings.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import AiAccessTabs from '$lib/components/modals/AiAccessTabs.svelte';
-	import ManualAiWorkflow from '$lib/components/modals/ManualAiWorkflow.svelte';
-	import { ManualAiSession } from '$lib/services/ManualAiSession.svelte';
-	import { getSpeechTrack } from '$lib/editor/speech';
-	import { globalState } from '$lib/runes/main.svelte';
+	import AiAccessTabs from '$lib/components/ai/AiAccessTabs.svelte';
+	import ManualAiWorkflow from '$lib/components/ai/ManualAiWorkflow.svelte';
+	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
+	import { getSpeechTrack } from '$lib/editor/subtitles/speech';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		detectProjectReferences,
 		applyReferenceAnnotations,
 		type ReferenceDetectionPlan
-	} from '$lib/services/ReferenceDetectionService';
+	} from '$lib/services/speech/ReferenceDetectionService';
 	import TranslationsEditorModalShell from '$lib/components/projectEditor/tabs/translationsEditor/modal/shared/TranslationsEditorModalShell.svelte';
 
 	let { close }: { close: () => void } = $props();

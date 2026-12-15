@@ -1,4 +1,4 @@
-import { Edition } from '$lib/classes/Edition';
+import { Edition } from '$lib/classes/translations/Edition';
 import { citationPart, quranPart, textPart } from '$lib/core/speechParts';
 import '../../../../../../../src/app.css';
 import { page } from '@vitest/browser/context';
@@ -8,18 +8,18 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { tick } from 'svelte';
 import { Project, ProjectContent, ProjectDetail, Timeline, TrackType } from '$lib/classes';
-import { AssetTrack } from '$lib/classes/Track.svelte';
-import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
-import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
-import ShortcutService from '$lib/services/ShortcutService';
-import Settings from '$lib/classes/Settings.svelte';
-import { globalState } from '$lib/runes/main.svelte';
+import { AssetTrack } from '$lib/classes/timeline/tracks';
+import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
+import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import ShortcutService from '$lib/services/shortcuts/ShortcutService';
+import Settings from '$lib/classes/settings/Settings.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import {
 	seedSubtitlesEditorQuranFixture,
 	resetSubtitlesEditorProjectFixture
 } from '../../../../../fixtures/subtitlesEditor/projectFixture';
 import SubtitlesEditor from '$lib/components/projectEditor/tabs/speechSubtitles/SubtitlesEditor.svelte';
-import { getProjectSession } from '$lib/editor/projectSession';
+import { getProjectSession } from '$lib/editor/session/projectSession';
 import { get } from 'svelte/store';
 
 vi.mock('$lib/components/projectEditor/timeline/Timeline.svelte', async () => ({

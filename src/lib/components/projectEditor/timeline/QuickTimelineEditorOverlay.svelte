@@ -1,24 +1,24 @@
 <script lang="ts">
-	import ShortcutService from '$lib/services/ShortcutService';
+	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { display } from '$lib/runes/display.svelte';
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import { moveCursorByFrame, setSubtitleBoundary } from './timelineActions';
-	import { isTimedSubtitle, SpeechClip } from '$lib/classes/SpeechClip.svelte';
+	import { isTimedSubtitle, SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 	import TranscriptComposer from '../tabs/speechSubtitles/TranscriptComposer.svelte';
 	import SpeechArabicText from '../tabs/speechTranslations/workspace/ArabicText.svelte';
 	import SpeechTranslation from '../tabs/speechTranslations/workspace/translation/Translation.svelte';
 	import { SubtitleClip } from '$lib/classes';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		enterManualWordByWordEdit,
 		exitManualWordByWordEdit,
 		moveManualWordByWordSelection,
 		stampManualWordByWordCurrentWordAtCursor
-	} from '$lib/services/WbwHelper';
-	import { goToSubtitleClip } from '$lib/services/SubtitleNavigation';
+	} from '$lib/services/translations/WbwHelper';
+	import { goToSubtitleClip } from '$lib/services/subtitles/SubtitleNavigation';
 	import VersePicker from '../selection/VersePicker.svelte';
 	import WordsSelector from '../selection/WordsSelector.svelte';
 	import TranslationInlineStylePanel from '../tabs/translationsEditor/TranslationInlineStylePanel.svelte';

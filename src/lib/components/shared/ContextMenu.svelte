@@ -1,0 +1,174 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import { on } from 'svelte/events';
+	import { get } from 'svelte/store';
+	import LL from '$lib/i18n/i18n-svelte';
+	import { display } from '$lib/runes/display.svelte';
+	import { currentMenu } from '$lib/components/shared/contextMenu';
+
+	let { children }: { children: Snippet } = $props();
+	type Anchor = { trigger: HTMLElement | null; x: number; y: number; keyboard: boolean };
+	let anchor = $state.raw<Anchor | null>(null);
+
+	/**
+	 * Bascule le menu au clic sur son bouton ou le place au point du clic droit.
+	 * @param {MouseEvent} event Événement d'ouverture.
+	 * @returns {void}
+	 */
+	export function show(event: MouseEvent): void {
+		event.preventDefault();
+		const trigger =
+			event.type === 'click' && event.currentTarget instanceof HTMLElement
+				? event.currentTarget
+				: null;
+		anchor =
+			trigger && trigger === anchor?.trigger
+				? null
+				: {
+						trigger,
+						x: event.clientX,
+						y: event.clientY,
+						keyboard: !!trigger && event.detail === 0
+					};
+	}
+
+	/** Ferme ce menu depuis son composant parent.
+	 * @returns {void}
+	 */
+	export function close(): void {
+		anchor = null;
+	}
+
+	/**
+	 * Isole le menu des conteneurs défilants et limite les écouteurs à sa durée de vie.
+	 * @param {HTMLElement} node Liste des actions ouvertes.
+	 * @returns {{ destroy: () => void }} Nettoyage lors de la fermeture ou du démontage.
+	 */
+	function mount(node: HTMLElement): { destroy: () => void } {
+		const origin = anchor!;
+		const { trigger, x, y } = origin;
+		const previous = trigger ?? document.activeElement;
+		const controller = new AbortController();
+		const { signal } = controller;
+		document.body.appendChild(node);
+		trigger?.setAttribute('aria-expanded', 'true');
+		currentMenu.set(node);
+		const unsubscribe = currentMenu.subscribe((active) => {
+			if (active !== node && anchor === origin) anchor = null;
+		});
+
+		/** Ajuste le menu aux bords de la fenêtre, y compris si son contenu change.
+		 * @returns {void}
+		 */
+		function position(): void {
+			if (display.touchControls) return;
+			const rect = trigger?.getBoundingClientRect();
+			const left = rect?.left ?? x;
+			let top = rect ? rect.bottom + 3 : y;
+			if (rect && top + node.offsetHeight > window.innerHeight - 6) {
+				top = rect.top - node.offsetHeight - 3;
+			}
+			node.style.left =
+				Math.max(6, Math.min(left, window.innerWidth - node.offsetWidth - 6)) + 'px';
+			node.style.top =
+				Math.max(6, Math.min(top, window.innerHeight - node.offsetHeight - 6)) + 'px';
+		}
+
+		/** Laisse le bouton gérer lui-même le second clic.
+		 * @param {Event} event Interaction capturée avant les gestionnaires de l'éditeur.
+		 * @returns {void}
+		 */
+		function dismissOutside(event: Event): void {
+			// L'appui long est déjà traité avant le menu natif d'Android.
+			if (
+				event.type === 'contextmenu' &&
+				event instanceof PointerEvent &&
+				event.pointerType === 'touch'
+			)
+				return;
+			const path = event.composedPath();
+			if (path.includes(node)) return;
+			if (trigger && path.includes(trigger) && event.type !== 'contextmenu') return;
+			close();
+		}
+
+		/** Parcourt les actions disponibles sans détourner les touches des champs intégrés.
+		 * @param {KeyboardEvent} event Touche reçue par le menu.
+		 * @returns {void}
+		 */
+		function navigate(event: KeyboardEvent): void {
+			event.stopPropagation();
+			if (event.defaultPrevented || event.isComposing) return;
+			if (
+				event.key === 'Escape' ||
+				(event.key === 'Tab' &&
+					!node.querySelector('input, select, textarea, [contenteditable=true]'))
+			) {
+				if (event.key === 'Escape') event.preventDefault();
+				close();
+				if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
+				return;
+			}
+			if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+			if (
+				event.target !== node &&
+				!(event.target instanceof Element && event.target.matches('[role=menuitem]'))
+			)
+				return;
+			event.preventDefault();
+			const items = Array.from(
+				node.querySelectorAll<HTMLElement>('[role=menuitem]:not(:disabled)')
+			);
+			const index = items.findIndex((item) => item === document.activeElement);
+			if (!items.length) return;
+			const last = items.length - 1;
+			let next = index + 1;
+			if (event.key === 'Home') next = 0;
+			if (event.key === 'End') next = last;
+			if (event.key === 'ArrowUp') next = index <= 0 ? last : index - 1;
+			items[next % items.length].focus();
+		}
+
+		for (const type of ['pointerdown', 'click', 'contextmenu', 'focusin', 'scroll']) {
+			window.addEventListener(type, dismissOutside, { capture: true, signal });
+		}
+		window.addEventListener('blur', close, { signal });
+		window.addEventListener('resize', close, { signal });
+		document.addEventListener('visibilitychange', close, { signal });
+		on(node, 'keydown', navigate, { signal });
+		on(node, 'keyup', (event) => event.stopPropagation(), { signal });
+		const observer = new ResizeObserver(position);
+		observer.observe(node);
+		position();
+		const first =
+			origin.keyboard && node.querySelector<HTMLElement>('[role=menuitem]:not(:disabled)');
+		(first || node).focus({ preventScroll: true });
+
+		return {
+			/** Libère les ressources du menu. @returns {void} */
+			destroy() {
+				controller.abort();
+				observer.disconnect();
+				unsubscribe();
+				if (get(currentMenu) === node) currentMenu.set(null);
+				trigger?.setAttribute('aria-expanded', 'false');
+				node.remove();
+			}
+		};
+	}
+</script>
+
+{#if anchor}
+	{#key anchor}
+		<ul
+			use:mount
+			role="menu"
+			tabindex="-1"
+			aria-label={$LL.common.actions()}
+			class="context-menu"
+			class:touch={display.touchControls}
+		>
+			{@render children()}
+		</ul>
+	{/key}
+{/if}

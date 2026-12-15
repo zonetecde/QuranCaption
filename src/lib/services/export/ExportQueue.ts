@@ -7,17 +7,17 @@ import {
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { invoke } from '@tauri-apps/api/core';
-import { globalState } from '$lib/runes/main.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import { isAndroid } from '$lib/platform/capabilities';
 import {
 	type default as Exportation,
 	ExportKind,
 	ExportState,
 	type ExportCancelSource
-} from '$lib/classes/Exportation.svelte';
-import { AssetClip, CustomImageClip } from '$lib/classes/Clip.svelte';
-import type { Project } from '$lib/classes/Project';
-import ExportService, { type AddExportOptions } from '../ExportService';
+} from '$lib/classes/export/Exportation.svelte';
+import { AssetClip, CustomImageClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import type { Project } from '$lib/classes/project/Project';
+import ExportService, { type AddExportOptions } from './ExportService';
 
 /** Références de la composition figée, hors médias inutilisés de la bibliothèque.
  * @param {Project} project Révision à publier.

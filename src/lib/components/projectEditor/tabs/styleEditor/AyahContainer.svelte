@@ -1,9 +1,9 @@
 <script lang="ts">
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
-	import { getTimedOverlayOpacity } from '$lib/services/TimedOverlayVisibility';
-	import { getTimedOverlayRanges } from '$lib/services/TimedOverlayRanges';
+	import { getTimedOverlayOpacity } from '$lib/services/styles/TimedOverlayVisibility';
+	import { getTimedOverlayRanges } from '$lib/services/styles/TimedOverlayRanges';
 	import { convertFileSrc } from '@tauri-apps/api/core';
 
 	const imagePath = $derived(() => {

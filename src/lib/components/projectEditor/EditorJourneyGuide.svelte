@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { clearSelection } from '$lib/editor/selection';
+	import { clearSelection } from '$lib/editor/selection/selection';
 	import { ProjectEditorTabs, TrackType } from '$lib/classes';
-	import Settings from '$lib/classes/Settings.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 
 	const copy = $derived($LL.editor);
 	const steps = $derived([

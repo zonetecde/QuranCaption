@@ -1,12 +1,12 @@
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, expect, test, vi } from 'vitest';
 import { ProjectDetail } from '$lib/classes';
-import Settings from '$lib/classes/Settings.svelte';
+import Settings from '$lib/classes/settings/Settings.svelte';
 import Home from '$lib/components/home/Home.svelte';
-import { globalState } from '$lib/runes/main.svelte';
-import { ProjectService } from '$lib/services/ProjectService';
+import { globalState } from '$lib/runes/globalState.svelte';
+import { ProjectService } from '$lib/services/project/ProjectService';
 import { BatchService } from '$lib/services/batch/BatchService';
-import { VersionService } from '$lib/services/VersionService.svelte';
+import { VersionService } from '$lib/services/app/VersionService.svelte';
 
 afterEach(() => {
 	cleanup();

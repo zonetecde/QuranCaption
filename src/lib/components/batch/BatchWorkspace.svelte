@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { translationCatalog } from '$lib/services/translationCatalog.svelte';
+	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 	import { materializeSelectedFile } from '$lib/platform/files';
 	import {
 		AssetType,
@@ -10,7 +10,7 @@
 		type BatchProjectItem
 	} from '$lib/classes';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		BatchMediaService,
 		isBatchMediaModeCompatible,
@@ -31,9 +31,9 @@
 		validateBatchSegmentationRuntime,
 		type BatchSegmentationRunConfiguration
 	} from '$lib/services/batch/BatchSegmentationSettings';
-	import { discordService } from '$lib/services/DiscordService';
-	import { ProjectService } from '$lib/services/ProjectService';
-	import { notifyLongTaskCompletion } from '$lib/services/UserAttentionService';
+	import { discordService } from '$lib/services/app/DiscordService';
+	import { ProjectService } from '$lib/services/project/ProjectService';
+	import { notifyLongTaskCompletion } from '$lib/services/app/UserAttentionService';
 	import {
 		openBatchReviewProject,
 		openBatchTranslationReviewProject,
@@ -44,11 +44,11 @@
 		synchronizeBatchTranslationEditorVisibility,
 		type BatchTranslationQueueProgress
 	} from '$lib/services/batch/BatchTranslationService';
-	import { getProjectSubtitleClips } from '$lib/services/TranslationFetchService';
+	import { getProjectSubtitleClips } from '$lib/services/translations/TranslationFetchService';
 	import { get } from 'svelte/store';
 	import { onMount } from 'svelte';
 	import toast from 'svelte-5-french-toast';
-	import type { SavedVideoStylePreset } from '$lib/classes/Settings.svelte';
+	import type { SavedVideoStylePreset } from '$lib/classes/settings/Settings.svelte';
 	import {
 		BatchStyleService,
 		setBatchBackground,
@@ -65,7 +65,7 @@
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import BatchProgressCard from './BatchProgressCard.svelte';
 	import BatchProjectTable from './BatchProjectTable.svelte';
-	import { openProject as openEditorProject } from '$lib/editor/openProject';
+	import { openProject as openEditorProject } from '$lib/editor/session/openProject';
 	import { BatchWorkspaceWorkflow } from '$lib/services/batch/BatchWorkspaceWorkflow.svelte';
 	import { openBatchWorkspace } from '$lib/services/batch/BatchWorkspaceOpeningService';
 	import { batchMessage, getBatchSegmentationError } from './batchProjectPresentation';
@@ -73,7 +73,7 @@
 		AnalyticsService,
 		reconcileBatchStageTerminalCounts,
 		type BatchAnalyticsStage
-	} from '$lib/services/AnalyticsService';
+	} from '$lib/services/app/AnalyticsService';
 
 	let batch = $state<Batch | null>(null);
 	let error = $state('');

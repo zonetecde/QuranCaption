@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { saveBeforeLeave } from '$lib/editor/saveBeforeLeave';
+	import { saveBeforeLeave } from '$lib/editor/session/saveBeforeLeave';
 	import { display } from '$lib/runes/display.svelte';
 	import { isAndroid } from '$lib/platform/capabilities';
 	import { setupAndroidBackGuard } from '$lib/platform/android/back';
@@ -9,28 +9,28 @@
 	import BatchWorkspace from '$lib/components/batch/BatchWorkspace.svelte';
 
 	import ExportQueue from '$lib/services/export/ExportQueue';
-	import ExportService from '$lib/services/ExportService';
-	import DonationFloatingButton from '$lib/components/misc/DonationFloatingButton.svelte';
-	import DonationProgressBar from '$lib/components/misc/DonationProgressBar.svelte';
-	import HomepageMessageBanner from '$lib/components/misc/HomepageMessageBanner.svelte';
+	import ExportService from '$lib/services/export/ExportService';
+	import DonationFloatingButton from '$lib/components/home/DonationFloatingButton.svelte';
+	import DonationProgressBar from '$lib/components/home/DonationProgressBar.svelte';
+	import HomepageMessageBanner from '$lib/components/home/HomepageMessageBanner.svelte';
 	import ProjectEditor from '$lib/components/projectEditor/ProjectEditor.svelte';
-	import TitleBar from '$lib/components/TitleBar.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import ShortcutService from '$lib/services/ShortcutService';
-	import { discordService } from '$lib/services/DiscordService';
+	import TitleBar from '$lib/components/shell/TitleBar.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
+	import { discordService } from '$lib/services/app/DiscordService';
 	import { get } from 'svelte/store';
 	import LL from '$lib/i18n/i18n-svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { getCurrentWindow, type CloseRequestedEvent } from '@tauri-apps/api/window';
 	import { onDestroy, onMount } from 'svelte';
 	import toast, { Toaster } from 'svelte-5-french-toast';
-	import Settings from '$lib/classes/Settings.svelte';
-	import { quranAuthService } from '$lib/services/QuranAuthService.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
+	import { quranAuthService } from '$lib/services/quran/QuranAuthService.svelte';
 	import QuranReflectionPrompt from '$lib/components/reflection/QuranReflectionPrompt.svelte';
 	import {
 		getHomepageMessage,
 		type HomepageMessage
-	} from '$lib/services/StylePresetLibraryService';
+	} from '$lib/services/styles/StylePresetLibraryService';
 
 	let allowWindowClose = false;
 	let isHandlingCloseRequest = false;

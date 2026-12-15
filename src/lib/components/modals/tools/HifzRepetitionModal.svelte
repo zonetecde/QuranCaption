@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { modalSheet } from '$lib/services/modalSheet.svelte';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 	import { slide } from 'svelte/transition';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { editorSignal } from '$lib/editor/projectSession';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { editorSignal } from '$lib/editor/session/projectSession';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import toast from 'svelte-5-french-toast';
 	import ModalManager from '../ModalManager';
@@ -16,7 +16,7 @@
 		normalizeSilenceBetweenRepetitionsMultiplier,
 		type HifzRepeatTarget,
 		type HifzSequenceMode
-	} from '$lib/services/HifzHelper';
+	} from '$lib/services/subtitles/HifzHelper';
 
 	type HifzToolTranslations = TranslationFunctions['tools'] & {
 		standardSequence: () => string;

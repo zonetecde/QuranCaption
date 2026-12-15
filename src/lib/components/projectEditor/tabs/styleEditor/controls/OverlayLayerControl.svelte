@@ -1,9 +1,12 @@
 <script lang="ts">
-	import { Style } from '$lib/classes/VideoStyle.svelte';
+	import { Style } from '$lib/classes/styles';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { getOverlayLayerOrder, setOverlayLayerPosition } from '$lib/services/OverlayLayerService';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import {
+		getOverlayLayerOrder,
+		setOverlayLayerPosition
+	} from '$lib/services/styles/OverlayLayerService';
 	import NumberControl from './NumberControl.svelte';
 
 	let { layerId }: { layerId: string } = $props();

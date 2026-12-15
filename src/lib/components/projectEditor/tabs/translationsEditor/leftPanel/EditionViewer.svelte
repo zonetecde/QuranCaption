@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { confirmTranslationEdit } from '../../confirmTranslationEdit';
-	import { translationCatalog } from '$lib/services/translationCatalog.svelte';
+	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import type { Edition } from '$lib/classes';
 	import Section from '$lib/components/projectEditor/Section.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { fetchTranslationsFromOtherProjects } from '$lib/services/TranslationFetchService';
-	import { getProjectSession } from '$lib/editor/projectSession';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { fetchTranslationsFromOtherProjects } from '$lib/services/translations/TranslationFetchService';
+	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import { synchronizeBatchTranslationEditorVisibility } from '$lib/services/batch/BatchTranslationService';
 	import toast from 'svelte-5-french-toast';
 	import ModalManager from '$lib/components/modals/ModalManager';

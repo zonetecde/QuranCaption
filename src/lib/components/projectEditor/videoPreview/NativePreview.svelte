@@ -10,12 +10,12 @@
 	import { playbackFps, timelineMsToSeconds, timelineSecondsToMs } from '$lib/core/time';
 	import { invoke } from '@tauri-apps/api/core';
 	import { formatTimelineError, touchTimeline } from '$lib/i18n/touchTimeline';
-	import { prefetchTranscriptReferences } from '$lib/services/TranscriptReferenceService';
+	import { prefetchTranscriptReferences } from '$lib/services/speech/TranscriptReferenceService';
 	import { nativeCaptions } from '$lib/render/nativeCaptions';
 	import { nativeMedia } from '$lib/render/nativeProject';
 	import { transitionUi } from '../timeline/timelineTransitions.svelte';
 	import { onMount, untrack } from 'svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	let { speed }: { speed: number } = $props();
 	let status = $state({ error: '', playing: false, duration: 0, time: 0, presented: 0 });
 	let error = $state('');

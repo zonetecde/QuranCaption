@@ -1,11 +1,11 @@
 import { invoke } from '@tauri-apps/api/core';
-import { globalState } from '$lib/runes/main.svelte';
-import ExportFileService from '$lib/services/ExportFileService';
-import type { SavedVideoStylePreset } from '$lib/classes/Settings.svelte';
-import type { VideoStyleFileData } from '$lib/classes/VideoStyle.svelte';
-import type { CommunityStylePreset } from '$lib/services/StylePresetLibraryService';
-import type { DimensionValue } from '$lib/classes/videoStyles/types';
-import { asDimensionValue } from '$lib/services/StyleMutationService';
+import { globalState } from '$lib/runes/globalState.svelte';
+import ExportFileService from '$lib/services/export/ExportFileService';
+import type { SavedVideoStylePreset } from '$lib/classes/settings/Settings.svelte';
+import type { VideoStyleFileData } from '$lib/classes/styles';
+import type { CommunityStylePreset } from '$lib/services/styles/StylePresetLibraryService';
+import type { DimensionValue } from '$lib/classes/styles/types';
+import { asDimensionValue } from '$lib/services/styles/StyleMutationService';
 
 /**
  * Récupère la résolution vidéo du projet courant, ou 1920x1080 par défaut.

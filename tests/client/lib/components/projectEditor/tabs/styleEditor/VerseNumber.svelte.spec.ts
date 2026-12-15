@@ -1,11 +1,11 @@
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { Category, Style, StylesData, SubtitleClip, VerseRange, VideoStyle } from '$lib/classes';
-import { ProjectEditorState } from '$lib/classes/ProjectEditorState.svelte';
-import { SubtitleTrack } from '$lib/classes/Track.svelte';
-import { Timeline } from '$lib/classes/Timeline.svelte';
-import { globalState } from '$lib/runes/main.svelte';
-import { RiwayahProvider } from '$lib/services/RiwayahProvider';
+import { ProjectEditorState } from '$lib/classes/project/ProjectEditorState.svelte';
+import { SubtitleTrack } from '$lib/classes/timeline/tracks';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
+import { RiwayahProvider } from '$lib/services/quran/RiwayahProvider';
 import VerseNumber from '$lib/components/projectEditor/tabs/styleEditor/VerseNumber.svelte';
 
 vi.mock('$lib/components/projectEditor/videoPreview/helpers/verticalDrag', () => ({

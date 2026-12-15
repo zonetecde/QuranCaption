@@ -3,18 +3,18 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import toast from 'svelte-5-french-toast';
 
 import StyleComponent from '$lib/components/projectEditor/tabs/styleEditor/Style.svelte';
-import { ProjectEditorState } from '$lib/classes/ProjectEditorState.svelte';
-import { Style } from '$lib/classes/VideoStyle.svelte';
-import { globalState } from '$lib/runes/main.svelte';
-import { ProjectContent } from '$lib/classes/ProjectContent.svelte';
-import { moveOverlayLayer } from '$lib/services/OverlayLayerService';
+import { ProjectEditorState } from '$lib/classes/project/ProjectEditorState.svelte';
+import { Style } from '$lib/classes/styles';
+import { globalState } from '$lib/runes/globalState.svelte';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
+import { moveOverlayLayer } from '$lib/services/styles/OverlayLayerService';
 import OverlayLayerControl from '$lib/components/projectEditor/tabs/styleEditor/controls/OverlayLayerControl.svelte';
 import { createRawSnippet, tick } from 'svelte';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 import CompositeText from '$lib/components/projectEditor/tabs/styleEditor/CompositeText.svelte';
 
 vi.mock('svelte-5-french-toast', () => ({ default: vi.fn() }));
-vi.mock('$lib/services/undoRedo/ProjectHistoryManager', () => ({
+vi.mock('$lib/services/project/ProjectHistoryManager', () => ({
 	ProjectHistoryManager: {
 		track: (_label: string, action: () => unknown) => action()
 	}

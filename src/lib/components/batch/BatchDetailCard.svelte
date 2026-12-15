@@ -1,14 +1,14 @@
 <script lang="ts">
 	import type { BatchDetail } from '$lib/classes';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { BatchService } from '$lib/services/batch/BatchService';
-	import Exporter from '$lib/classes/Exporter';
+	import Exporter from '$lib/services/export/Exporter';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import ContextMenu from '$lib/components/ContextMenu.svelte';
-	import Item from '$lib/components/MenuItem.svelte';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
 	import { get } from 'svelte/store';
-	import { Status } from '$lib/classes/Status';
+	import { Status } from '$lib/classes/project/Status';
 	import { getStatusLabel } from '$lib/i18n/statusMapper';
 
 	let { batchDetail }: { batchDetail: BatchDetail } = $props();
@@ -66,7 +66,8 @@
 	 */
 	function batchMessage(key: string, params: Record<string, string | number> = {}): string {
 		const translator = Reflect.get(get(LL).batch, key) as
-			((values?: Record<string, string | number>) => string) | undefined;
+			| ((values?: Record<string, string | number>) => string)
+			| undefined;
 		return translator?.(params) ?? key;
 	}
 

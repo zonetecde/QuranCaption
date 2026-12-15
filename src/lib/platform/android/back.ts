@@ -1,6 +1,6 @@
 import { onBackButtonPress } from '@tauri-apps/api/app';
 import { get } from 'svelte/store';
-import { currentMenu } from '$lib/services/contextMenu';
+import { currentMenu } from '$lib/components/shared/contextMenu';
 import { isAndroid } from '$lib/platform/capabilities';
 
 const overlays: Array<() => void> = [];

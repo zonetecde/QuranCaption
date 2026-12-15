@@ -29,14 +29,14 @@
 		ProjectEditorTabs,
 		SubtitleClip
 	} from '$lib/classes';
-	import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
-	import { CustomImageClip } from '$lib/classes/Clip.svelte';
-	import { Translation, VerseTranslation } from '$lib/classes/Translation.svelte';
-	import type { StyleName } from '$lib/classes/VideoStyle.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+	import { CustomImageClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { Translation, VerseTranslation } from '$lib/classes/translations/Translation.svelte';
+	import type { StyleName } from '$lib/classes/styles';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { onDestroy, tick, untrack } from 'svelte';
-	import ContextMenu from '$lib/components/ContextMenu.svelte';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
 	import OverlayLayerActions from './OverlayLayerActions.svelte';
 
 	import ReciterName from '../tabs/styleEditor/ReciterName.svelte';
@@ -46,7 +46,7 @@
 	import CustomText from '../tabs/styleEditor/custom/CustomText.svelte';
 	import CustomImage from '../tabs/styleEditor/custom/CustomImage.svelte';
 
-	import { getTimedOverlayOpacity } from '$lib/services/TimedOverlayVisibility';
+	import { getTimedOverlayOpacity } from '$lib/services/styles/TimedOverlayVisibility';
 
 	import {
 		getBackgroundClipIdForTarget as getBackgroundClipIdForTargetUtil,
@@ -65,7 +65,7 @@
 	import {
 		resolveStyleVisibilityOpacity,
 		resolveTimedVisualState
-	} from '$lib/services/StyleVisualResolver';
+	} from '$lib/services/styles/StyleVisualResolver';
 	import { applyReactiveFontSize } from './helpers/reactiveFontSize';
 	import { resolveSubtitleCollisions } from './helpers/antiCollision';
 
@@ -189,11 +189,13 @@
 	let currentSubtitleTranslations = $derived(() => {
 		const subtitle = currentSubtitle();
 		if (!subtitle) return {} as Record<string, Translation>;
-		if (!(
-			subtitle instanceof SpeechClip ||
-			subtitle instanceof SubtitleClip ||
-			subtitle instanceof PredefinedSubtitleClip
-		))
+		if (
+			!(
+				subtitle instanceof SpeechClip ||
+				subtitle instanceof SubtitleClip ||
+				subtitle instanceof PredefinedSubtitleClip
+			)
+		)
 			return {} as Record<string, Translation>;
 		return subtitle.translations;
 	});
@@ -273,7 +275,8 @@
 		const isStyleTab =
 			globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.Style;
 		const dimensions = globalState.getStyle('global', 'video-dimension')?.value as
-			{ width?: number; height?: number } | undefined;
+			| { width?: number; height?: number }
+			| undefined;
 		const isPortrait = Number(dimensions?.width) < Number(dimensions?.height);
 
 		return isStyleTab && isPortrait && globalState.getVideoPreviewState.showTikTokOverlay;

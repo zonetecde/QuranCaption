@@ -3,7 +3,7 @@ import type {
 	CommunityPresetSort,
 	CommunityPresetTag,
 	CommunityStylePreset
-} from '$lib/services/StylePresetLibraryService';
+} from '$lib/services/styles/StylePresetLibraryService';
 
 export type {
 	CommunityPresetOrientation,

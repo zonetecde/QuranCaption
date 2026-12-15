@@ -1,6 +1,6 @@
 <!-- Représente une section fermable en cliquant sur le bout de flèche -->
 <script lang="ts">
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { onMount, untrack, type Snippet } from 'svelte';
 	import { slide } from 'svelte/transition';
 

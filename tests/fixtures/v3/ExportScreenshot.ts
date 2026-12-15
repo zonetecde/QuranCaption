@@ -5,7 +5,7 @@ import {
 	type Context,
 	type Options
 } from 'modern-screenshot';
-import { refreshRoundedTextOutlines } from '$lib/services/RoundedTextOutline';
+import { refreshRoundedTextOutlines } from '$lib/services/styles/RoundedTextOutline';
 
 let context: Context<HTMLElement> | null = null;
 let contextKey = '';

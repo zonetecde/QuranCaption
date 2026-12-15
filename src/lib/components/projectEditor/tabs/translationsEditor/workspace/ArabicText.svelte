@@ -4,17 +4,17 @@
 		ClipWithTranslation,
 		PredefinedSubtitleClip,
 		SubtitleClip
-	} from '$lib/classes/Clip.svelte';
+	} from '$lib/classes/timeline/clips/Clip.svelte';
 	import {
 		EMPTY_INLINE_STYLE_FLAGS,
 		getInlineStyleCss,
 		getInlineStyleFlagsForWordIndex,
 		VerseTranslation,
 		type TranslationInlineStyleFlags
-	} from '$lib/classes/Translation.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-	import { WbwTranslationService } from '$lib/services/WbwTranslationService';
+	} from '$lib/classes/translations/Translation.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
+	import { WbwTranslationService } from '$lib/services/translations/WbwTranslationService';
 	import { onMount } from 'svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 
@@ -185,7 +185,11 @@
 	<div
 		class="text-3xl max-lg:text-[length:calc(1.75rem*var(--reading-scale,1))] max-lg:leading-[1.85] flex flex-row arabic text-end gap-x-2 flex-wrap gap-y-2"
 		dir="rtl"
-		use:touchWordSelection={{start: handleInlineMouseDown, extend: handleInlineMouseEnter, finish: finishInlineDrag}}
+		use:touchWordSelection={{
+			start: handleInlineMouseDown,
+			extend: handleInlineMouseEnter,
+			finish: finishInlineDrag
+		}}
 		onmouseleave={finishInlineDrag}
 	>
 		{#each words() as word, i (`${subtitle.id}-${i}-${word}`)}

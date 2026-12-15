@@ -1,11 +1,11 @@
 <script lang="ts">
 	import AiBatchSettings from './AiBatchSettings.svelte';
 	import TranscriptKeySettings from './TranscriptKeySettings.svelte';
-	import { modalSheet } from '$lib/services/modalSheet.svelte';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import { desktopShortcuts, isAndroid, isWindows } from '$lib/platform/capabilities';
-	import Settings, { SettingsTab } from '$lib/classes/Settings.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import Settings, { SettingsTab } from '$lib/classes/settings/Settings.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { slide } from 'svelte/transition';
 	import ShortcutsManager from './ShortcutsManager.svelte';
 	import About from './About.svelte';
@@ -19,7 +19,7 @@
 	import { DONATION_WALLETS } from '$lib/constants/donation';
 
 	import SupportFeedbackModal from '$lib/components/home/modals/SupportFeedbackModal.svelte';
-	import LanguageSwitcher from '$lib/components/misc/LanguageSwitcher.svelte';
+	import LanguageSwitcher from '$lib/components/shared/LanguageSwitcher.svelte';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import toast from 'svelte-5-french-toast';
 	import LL, { locale } from '$lib/i18n/i18n-svelte';

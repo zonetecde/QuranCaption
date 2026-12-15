@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { shortcutTitle, actionLabel } from '$lib/i18n/shortcutKey';
-	import { matchesKey } from '$lib/services/shortcutKeys';
+	import { matchesKey } from '$lib/services/shortcuts/shortcutKeys';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
-	import { translationCatalog } from '$lib/services/translationCatalog.svelte';
+	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 	import type { Edition } from '$lib/classes';
-	import type { SpeechClip } from '$lib/classes/SpeechClip.svelte';
+	import type { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 	import {
 		getInlineStyleCss,
 		getInlineStyleFlagsForWordIndex,
@@ -12,17 +12,17 @@
 		tokenizeTranslationText,
 		type QuranTranslationSegment,
 		type TranslationInlineStyleFlags
-	} from '$lib/classes/Translation.svelte';
+	} from '$lib/classes/translations/Translation.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { type QuranPart, referenceKey } from '$lib/core/speechParts';
 	import { translatedParts, toggleSpeechInlineStyles } from '$lib/render/transcriptReferences';
-	import { getProjectSession } from '$lib/editor/projectSession';
+	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import { onDestroy } from 'svelte';
 	import {
 		WbwTranslationService,
 		type WbwTranslationLanguageCode
-	} from '$lib/services/WbwTranslationService';
+	} from '$lib/services/translations/WbwTranslationService';
 	import TranslationWordSelector from './TranslationWordSelector.svelte';
 
 	const project = globalState.currentProject!;

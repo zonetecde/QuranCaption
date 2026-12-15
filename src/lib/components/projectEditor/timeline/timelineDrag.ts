@@ -1,8 +1,8 @@
-import ShortcutService from '$lib/services/ShortcutService';
+import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 import { desktopShortcuts } from '$lib/platform/capabilities';
 import { getContext, onDestroy } from 'svelte';
-import { globalState } from '$lib/runes/main.svelte';
-import { editorSignal, getProjectSession } from '$lib/editor/projectSession';
+import { globalState } from '$lib/runes/globalState.svelte';
+import { editorSignal, getProjectSession } from '$lib/editor/session/projectSession';
 
 export interface TimelineTools {
 	multiple: boolean;

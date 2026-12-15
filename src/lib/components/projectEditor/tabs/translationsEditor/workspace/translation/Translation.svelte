@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { translationCatalog } from '$lib/services/translationCatalog.svelte';
+	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 	import { tick } from 'svelte';
 	import { touchWordSelection } from '$lib/components/projectEditor/selection/touchWordSelection';
 	import { SubtitleClip, type Edition } from '$lib/classes';
@@ -13,10 +13,10 @@
 		type TranslationInlineStyleFlags,
 		type TranslationInlineTextSegment,
 		VerseTranslation
-	} from '$lib/classes/Translation.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-	import { WbwTranslationService } from '$lib/services/WbwTranslationService';
+	} from '$lib/classes/translations/Translation.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
+	import { WbwTranslationService } from '$lib/services/translations/WbwTranslationService';
 	import { onDestroy, onMount } from 'svelte';
 	import { slide } from 'svelte/transition';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -277,7 +277,7 @@
 	/**
 	 * Retourne les ranges WBW valides pour le sous-titre courant.
 	 *
-	 * @returns {import('$lib/classes/Translation.svelte').TranslationWbwRange[]} Ranges normalisées.
+	 * @returns {import('$lib/classes/translations/Translation.svelte').TranslationWbwRange[]} Ranges normalisées.
 	 */
 	function getNormalizedWbwRanges() {
 		return translation().getNormalizedWbwRanges(arabicWordCount());
@@ -300,7 +300,7 @@
 	 * Retourne les mappings WBW d'un mot arabe.
 	 *
 	 * @param {number} arabicWordIndex Index local du mot arabe.
-	 * @returns {import('$lib/classes/Translation.svelte').TranslationWbwRange[]} Ranges trouvées.
+	 * @returns {import('$lib/classes/translations/Translation.svelte').TranslationWbwRange[]} Ranges trouvées.
 	 */
 	function getWbwRangesForArabicWord(arabicWordIndex: number) {
 		return getNormalizedWbwRanges().filter((range) => range.arabicWordIndex === arabicWordIndex);

@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { Quran } from '$lib/classes/Quran';
-	import { globalState } from '$lib/runes/main.svelte';
-	import AutocompleteInput from '$lib/components/misc/AutocompleteInput.svelte';
+	import { Quran } from '$lib/classes/quran/Quran';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import AutocompleteInput from '$lib/components/shared/AutocompleteInput.svelte';
 	import {
 		actionDescription,
 		actionLabel,

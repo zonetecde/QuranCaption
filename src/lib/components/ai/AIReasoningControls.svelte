@@ -5,7 +5,7 @@
 		getSupportedAIReasoningModes,
 		resolveAIReasoning,
 		type AIReasoningMode
-	} from '$lib/services/AIReasoning';
+	} from '$lib/services/ai/AIReasoning';
 
 	let {
 		id,

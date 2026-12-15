@@ -4,11 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
 import { get } from 'svelte/store';
 import '../../../../../../../../src/app.css';
-import { currentMenu } from '$lib/services/contextMenu';
+import { currentMenu } from '$lib/components/shared/contextMenu';
 import AssetViewer from '$lib/components/projectEditor/tabs/videoEditor/assetsManager/AssetViewer.svelte';
-import { AssetTrack } from '$lib/classes/tracks/AssetTrack.svelte';
+import { AssetTrack } from '$lib/classes/timeline/tracks/AssetTrack.svelte';
 import { TrackType, Asset, AssetType, Duration, Project, ProjectDetail } from '$lib/classes';
-import { globalState } from '$lib/runes/main.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 

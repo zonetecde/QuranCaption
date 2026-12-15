@@ -8,10 +8,10 @@
 		type ClipParameter
 	} from '$lib/core/clipParameters';
 	import { normalizeTimeMs } from '$lib/core/time';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { touchTimeline as copy } from '$lib/i18n/touchTimeline';
-	import { ProjectHistoryManager as history } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { ProjectHistoryManager as history } from '$lib/services/project/ProjectHistoryManager';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { inputHistory, scrubNumber } from '../../inputHistory';
 	import { inspector } from '../../timeline/timelineAssetClipboard.svelte';

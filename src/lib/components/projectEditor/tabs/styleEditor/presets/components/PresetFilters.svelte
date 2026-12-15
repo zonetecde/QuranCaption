@@ -1,10 +1,10 @@
 <script lang="ts">
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import type {
 		CommunityPresetOrientation,
 		CommunityPresetSort
-	} from '$lib/services/StylePresetLibraryService';
+	} from '$lib/services/styles/StylePresetLibraryService';
 
 	let communitySearchQuery = $derived(globalState.presetLibrary.communitySearchQuery);
 	let selectedSort = $derived(globalState.presetLibrary.selectedSort);

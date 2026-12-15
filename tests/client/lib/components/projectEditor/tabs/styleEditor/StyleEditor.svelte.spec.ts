@@ -7,12 +7,12 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import StyleEditor from '$lib/components/projectEditor/tabs/styleEditor/StyleEditor.svelte';
-import Settings from '$lib/classes/Settings.svelte';
+import Settings from '$lib/classes/settings/Settings.svelte';
 import {
 	DEFAULT_STYLE_PANEL_WIDTH,
 	PROJECT_EDITOR_PANEL_WIDTHS
 } from '$lib/constants/projectEditor';
-import { globalState } from '$lib/runes/main.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 
 vi.mock('$lib/components/projectEditor/timeline/Timeline.svelte', async () => ({
 	default: (await import('../../../../../stubs/EmptyComponent.svelte')).default

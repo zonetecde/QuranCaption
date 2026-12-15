@@ -1,16 +1,16 @@
 <script lang="ts">
-	import { clearSelection } from '$lib/editor/selection';
+	import { clearSelection } from '$lib/editor/selection/selection';
 	import { tick } from 'svelte';
-	import Item from '$lib/components/MenuItem.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { touchTimeline as labels } from '$lib/i18n/touchTimeline';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		canBindTimelineSubtitles,
 		canUnbindTimelineSubtitles,
 		bindTimelineSubtitles,
 		unbindTimelineSubtitles
-	} from '$lib/editor/timelineEdits';
+	} from '$lib/editor/timeline/timelineEdits';
 	import {
 		inspector,
 		selectTimelineClip,

@@ -1,4 +1,4 @@
-import Settings from '$lib/classes/Settings.svelte';
+import Settings from '$lib/classes/settings/Settings.svelte';
 import { page } from '@vitest/browser/context';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
@@ -61,18 +61,18 @@ vi.mock('$lib/components/projectEditor/timeline/timelineActions', () => ({
 	setSubtitleBoundary: vi.fn()
 }));
 vi.mock('$lib/classes', () => ({ SubtitleClip: mocks.SubtitleClip }));
-vi.mock('$lib/runes/main.svelte', () => ({ globalState: mocks.globalState }));
-vi.mock('$lib/services/SubtitleNavigation', () => ({
+vi.mock('$lib/runes/globalState.svelte', () => ({ globalState: mocks.globalState }));
+vi.mock('$lib/services/subtitles/SubtitleNavigation', () => ({
 	goToSubtitleClip: mocks.goToSubtitleClip
 }));
-vi.mock('$lib/services/WbwHelper', () => ({
+vi.mock('$lib/services/translations/WbwHelper', () => ({
 	moveManualWordByWordSelection: vi.fn(),
 	stampManualWordByWordCurrentWordAtCursor: vi.fn(),
 	enterManualWordByWordEdit: vi.fn(),
 	exitManualWordByWordEdit: vi.fn()
 }));
 
-vi.mock('$lib/classes/SpeechClip.svelte', () => ({
+vi.mock('$lib/classes/timeline/clips/SpeechClip.svelte', () => ({
 	SpeechClip: class {},
 	isTimedSubtitle: (value: unknown) => value instanceof mocks.SubtitleClip
 }));

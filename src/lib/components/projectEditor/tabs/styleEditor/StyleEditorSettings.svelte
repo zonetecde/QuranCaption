@@ -1,22 +1,25 @@
 <script lang="ts">
 	import { display } from '$lib/runes/display.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { tick, untrack } from 'svelte';
 	import PresetLibrary from './presets/components/PresetLibrary.svelte';
 	import { CustomTextClip, PredefinedSubtitleClip } from '$lib/classes';
-	import { ClipWithTranslation } from '$lib/classes/Clip.svelte';
-	import type { Category, Style, StyleName } from '$lib/classes/VideoStyle.svelte';
-	import { SpeechTranslation, VerseTranslation } from '$lib/classes/Translation.svelte';
+	import { ClipWithTranslation } from '$lib/classes/timeline/clips/Clip.svelte';
+	import type { Category, Style, StyleName } from '$lib/classes/styles';
+	import {
+		SpeechTranslation,
+		VerseTranslation
+	} from '$lib/classes/translations/Translation.svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import { get } from 'svelte/store';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import CustomContentPanel from './custom/CustomContentPanel.svelte';
 	import StyleCategoryBlock from './StyleCategoryBlock.svelte';
 	import StyleEditorHeader from './StyleEditorHeader.svelte';
 	import { getVisibleCustomStyles } from './custom/customContentStyleUtils';
 	import { styleLabelId, isStyleInactive } from './styleDependencies';
-	import { isGlobalClipStyleId } from '$lib/classes/videoStyles/styleRuntime';
+	import { isGlobalClipStyleId } from '$lib/classes/styles/styleRuntime';
 	import type {
 		StyleControlGroup,
 		StyleGroupCopyKey,

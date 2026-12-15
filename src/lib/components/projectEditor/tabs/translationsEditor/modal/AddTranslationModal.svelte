@@ -5,12 +5,12 @@
 		library,
 		editionText,
 		type TranslationLanguageData
-	} from '$lib/services/translationCatalog.svelte';
+	} from '$lib/services/translations/translationCatalog.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { withSelectedFile } from '$lib/platform/files';
 	import { Edition } from '$lib/classes';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { AnalyticsService } from '$lib/services/AnalyticsService';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { open } from '@tauri-apps/plugin-dialog';
 	import { readTextFile } from '@tauri-apps/plugin-fs';

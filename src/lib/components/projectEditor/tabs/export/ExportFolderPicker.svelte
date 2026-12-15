@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { isAndroid } from '$lib/platform/capabilities';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { onMount } from 'svelte';
 	import { open } from '@tauri-apps/plugin-dialog';
-	import ExportService from '$lib/services/ExportService';
-	import Settings from '$lib/classes/Settings.svelte';
+	import ExportService from '$lib/services/export/ExportService';
+	import Settings from '$lib/classes/settings/Settings.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 

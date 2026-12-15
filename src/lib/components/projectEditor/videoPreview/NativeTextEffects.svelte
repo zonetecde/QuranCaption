@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { roundedTextOutline } from '$lib/services/RoundedTextOutline';
+	import { roundedTextOutline } from '$lib/services/styles/RoundedTextOutline';
 
 	let { css, children }: { css: string; children: Snippet } = $props();
 	// Séparer les halos du tracé conserve sa couleur et contourne leur incompatibilité dans WebKit.

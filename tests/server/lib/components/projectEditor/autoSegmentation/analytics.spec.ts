@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { AutoSegmentationResult } from '$lib/services/AutoSegmentation';
-import { AnalyticsService, type AnalyticsWorkflow } from '$lib/services/AnalyticsService';
+import type { AutoSegmentationResult } from '$lib/services/segmentation/AutoSegmentation';
+import { AnalyticsService, type AnalyticsWorkflow } from '$lib/services/app/AnalyticsService';
 import {
 	buildSegmentationAnalyticsProperties,
 	getSegmentationAnalyticsModel,

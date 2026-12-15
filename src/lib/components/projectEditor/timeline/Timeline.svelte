@@ -1,23 +1,27 @@
 <script lang="ts">
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
-	import { matchesKey } from '$lib/services/shortcutKeys';
+	import { matchesKey } from '$lib/services/shortcuts/shortcutKeys';
 	import { timelineMsToSeconds, timelineSecondsToMs } from '$lib/core/time';
-	import { isTimedSubtitle } from '$lib/classes/SpeechClip.svelte';
+	import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 
 	import TimelineToolbar from './TimelineToolbar.svelte';
 	import { timelineGestures, zoomAt } from './timelineGestures';
 	import { createTimelineDrag, type TimelineTools } from './timelineDrag';
-	import { timeToPixels, pixelsToTime, timelineRanges } from '$lib/editor/timelineGeometry';
+	import {
+		timeToPixels,
+		pixelsToTime,
+		timelineRanges
+	} from '$lib/editor/timeline/timelineGeometry';
 	import { display } from '$lib/runes/display.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import TimelineNavigation from './TimelineNavigation.svelte';
 	import TrackHeader from './TrackHeader.svelte';
 	import TranslationLane from './TranslationLane.svelte';
 	import { timelineLanes, type Lane } from './timelineLanes';
 	import { projectTask } from '$lib/services/providers/projectTask';
-	import { getProjectSession } from '$lib/editor/projectSession';
+	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { timelinePlacement, type Draft } from './timelinePlacement';
 	import {
@@ -31,8 +35,8 @@
 	import ClipComponent from './track/Clip.svelte';
 	import CustomClipComponent from './track/CustomClip.svelte';
 	import SubtitleClipComponent from './track/SubtitleClip.svelte';
-	import { projectedTransitions, type TimelinePlacement } from '$lib/editor/timelineEdits';
-	import type { TimedSubtitle } from '$lib/classes/tracks/subtitles/SubtitleVisualMergeService';
+	import { projectedTransitions, type TimelinePlacement } from '$lib/editor/timeline/timelineEdits';
+	import type { TimedSubtitle } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
 	import {
 		Duration,
 		TrackType,
@@ -41,17 +45,17 @@
 		PredefinedSubtitleClip,
 		type Track
 	} from '$lib/classes';
-	import { CustomClip, markClipAsVerified } from '$lib/classes/Clip.svelte';
+	import { CustomClip, markClipAsVerified } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { registerTimelineShortcuts } from './timelineShortcuts';
 	import { moveCursorByFrame } from './timelineActions';
 	import { getTimelineCustomClips } from './track/timelineCustomClip';
-	import Settings from '$lib/classes/Settings.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
 	import QuickTimelineEditorOverlay from './QuickTimelineEditorOverlay.svelte';
 	import TimelineKeyframeMarkers from './TimelineKeyframeMarkers.svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import { planTransitionDrop } from './transitionDrop';
-	import type { TransitionPlan } from '$lib/editor/transitionPlan';
-	import { setTransition } from '$lib/editor/timelineTransitions';
+	import type { TransitionPlan } from '$lib/editor/timeline/transitionPlan';
+	import { setTransition } from '$lib/editor/timeline/timelineTransitions';
 	import TimelineTransitionLane from './TimelineTransitionLane.svelte';
 	import {
 		type TransitionDrag,

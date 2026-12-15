@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { loadReferencedVerse } from '$lib/services/TranscriptReferenceService';
+	import { loadReferencedVerse } from '$lib/services/speech/TranscriptReferenceService';
 	import LL from '$lib/i18n/i18n-svelte';
 	import {
 		referenceKey,

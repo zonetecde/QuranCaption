@@ -1,9 +1,9 @@
-import { globalState } from '$lib/runes/main.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import {
 	getBlankImageFileName,
 	getBlankVisualStateKey,
 	type ExportTimedOverlayCaptureClip
-} from '$lib/services/ExportCaptureTiming';
+} from '$lib/services/export/ExportCaptureTiming';
 
 /** Regroupe les décisions liées à la réutilisation visuelle des captures d'overlay. */
 export class ExportOverlayInspector {

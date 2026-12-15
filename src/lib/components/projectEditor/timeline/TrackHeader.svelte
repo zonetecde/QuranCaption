@@ -1,15 +1,15 @@
 <script lang="ts">
-	import ShortcutService from '$lib/services/ShortcutService';
+	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
-	import ContextMenu from '$lib/components/ContextMenu.svelte';
-	import Item from '$lib/components/MenuItem.svelte';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { touchTimeline as labels } from '$lib/i18n/touchTimeline';
 	import { TrackType } from '$lib/classes';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { getProjectSession, projectChanged } from '$lib/editor/projectSession';
-	import { deleteTimelineTrack } from '$lib/editor/timelineEdits';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { getProjectSession, projectChanged } from '$lib/editor/session/projectSession';
+	import { deleteTimelineTrack } from '$lib/editor/timeline/timelineEdits';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { addFreeText, laneName, type Lane } from './timelineLanes';

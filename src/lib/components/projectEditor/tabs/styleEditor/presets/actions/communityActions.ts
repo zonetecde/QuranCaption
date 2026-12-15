@@ -1,6 +1,6 @@
 import { importStyles } from './importActions';
 import { projectTask } from '$lib/services/providers/projectTask';
-import { globalState } from '$lib/runes/main.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import ModalManager from '$lib/components/modals/ModalManager';
 import {
 	getCommunityPresetStyle,
@@ -9,13 +9,13 @@ import {
 	likeCommunityPreset,
 	listCommunityPresets,
 	type CommunityStylePreset
-} from '$lib/services/StylePresetLibraryService';
+} from '$lib/services/styles/StylePresetLibraryService';
 import { storeLocalPreset } from './localActions';
 import { buildCommunityPresetData, checkMissingFonts, getCurrentResolution } from './presetUtils';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import toast from 'svelte-5-french-toast';
-import { AnalyticsService } from '$lib/services/AnalyticsService';
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 
 /**
  * Charge la liste des presets communauté depuis l'API publique.

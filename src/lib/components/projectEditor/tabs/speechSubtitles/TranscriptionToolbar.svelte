@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import { shortcutLabel } from '$lib/i18n/shortcutKey';
 	import LL from '$lib/i18n/i18n-svelte';

@@ -1,6 +1,6 @@
 import { capabilities } from '$lib/platform/capabilities';
-import Settings, { type AutoSegmentationSettings } from '$lib/classes/Settings.svelte';
-import { globalState } from '$lib/runes/main.svelte';
+import Settings, { type AutoSegmentationSettings } from '$lib/classes/settings/Settings.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import type { AiVersion, WizardSelectionState } from '../types';
 
 /** Builds the wizard AI version from persisted settings. */

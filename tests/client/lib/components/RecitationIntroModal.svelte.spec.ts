@@ -4,14 +4,14 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import '../../../../src/app.css';
 
 const mocks = vi.hoisted(() => ({ prepend: vi.fn(), success: vi.fn() }));
-vi.mock('$lib/services/RecitationIntroService', async (original) => ({
-	...(await original<typeof import('$lib/services/RecitationIntroService')>()),
+vi.mock('$lib/services/subtitles/RecitationIntroService', async (original) => ({
+	...(await original<typeof import('$lib/services/subtitles/RecitationIntroService')>()),
 	prependRecitationIntro: mocks.prepend
 }));
 vi.mock('svelte-5-french-toast', () => ({ default: { success: mocks.success } }));
 
 import RecitationIntroModal from '$lib/components/projectEditor/tabs/subtitlesEditor/modal/RecitationIntroModal.svelte';
-import { globalState } from '$lib/runes/main.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import { Project, ProjectDetail } from '$lib/classes';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import { locales } from '$lib/i18n/i18n-util';

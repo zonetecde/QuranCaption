@@ -2,7 +2,10 @@
 	import { MULTI_MODEL_OPTIONS } from '../constants';
 	import { getSharedWizard } from '../sharedWizard';
 	import LL from '$lib/i18n/i18n-svelte';
-	import type { MultiAlignerModel, SegmentationRiwayah } from '$lib/services/AutoSegmentation';
+	import type {
+		MultiAlignerModel,
+		SegmentationRiwayah
+	} from '$lib/services/segmentation/AutoSegmentation';
 	import HuggingFaceAccountSettings from '$lib/components/settings/HuggingFaceAccountSettings.svelte';
 	import StepSettings from './StepSettings.svelte';
 

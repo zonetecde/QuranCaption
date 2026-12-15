@@ -1,17 +1,17 @@
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
-import { timeToPixels, pixelsToTime } from '$lib/editor/timelineGeometry';
-import type { CustomClip, CustomImageClip } from '$lib/classes/Clip.svelte';
+import { timeToPixels, pixelsToTime } from '$lib/editor/timeline/timelineGeometry';
+import type { CustomClip, CustomImageClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { CustomTextClip } from '$lib/classes';
-import type { Category, StyleName } from '$lib/classes/VideoStyle.svelte';
-import { globalState } from '$lib/runes/main.svelte';
+import type { Category, StyleName } from '$lib/classes/styles';
+import { globalState } from '$lib/runes/globalState.svelte';
 import {
 	getTimedOverlayRanges,
 	syncTimedOverlayLegacyRange,
 	updateTimedOverlayRange,
 	type TimedOverlayRange
-} from '$lib/services/TimedOverlayRanges';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+} from '$lib/services/styles/TimedOverlayRanges';
+import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 import { getTimelineClipLayout } from '../../../../core/timelineClipLayout';
 
 const CUSTOM_CLIP_SNAP_DISTANCE_PX = 8;

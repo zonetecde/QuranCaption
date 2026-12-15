@@ -9,15 +9,15 @@
 		type Fade
 	} from '$lib/core/clipParameters';
 	import { normalizeTimeMs } from '$lib/core/time';
-	import { timeToPixels } from '$lib/editor/timelineGeometry';
-	import { getProjectSession } from '$lib/editor/projectSession';
+	import { timeToPixels } from '$lib/editor/timeline/timelineGeometry';
+	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { touchTimeline as copy } from '$lib/i18n/touchTimeline';
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { macShortcuts } from '$lib/services/shortcutKeys';
-	import ShortcutService from '$lib/services/ShortcutService';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { macShortcuts } from '$lib/services/shortcuts/shortcutKeys';
+	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import { selectTimelineClip } from '../timelineAssetClipboard.svelte';
 	import { createTimelineDrag, suppressTimelineClick } from '../timelineDrag';
 

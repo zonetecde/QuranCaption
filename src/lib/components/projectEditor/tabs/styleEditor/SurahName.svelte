@@ -1,22 +1,22 @@
 <script lang="ts">
-	import { highlightCategory } from '$lib/editor/styleNavigation';
+	import { highlightCategory } from '$lib/editor/styles/styleNavigation';
 	import NativeTextEffects from '../../videoPreview/NativeTextEffects.svelte';
-	import { getOverlayLayerZIndex } from '$lib/services/OverlayLayerService';
-	import { Quran } from '$lib/classes/Quran';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { getOverlayLayerZIndex } from '$lib/services/styles/OverlayLayerService';
+	import { Quran } from '$lib/classes/quran/Quran';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { onMount } from 'svelte';
 	import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
 	import CompositeText from './CompositeText.svelte';
-	import { getTimedOverlayOpacity } from '$lib/services/TimedOverlayVisibility';
-	import { getTimedOverlayRanges } from '$lib/services/TimedOverlayRanges';
-	import { resolveStyleVisibilityOpacity } from '$lib/services/StyleVisualResolver';
+	import { getTimedOverlayOpacity } from '$lib/services/styles/TimedOverlayVisibility';
+	import { getTimedOverlayRanges } from '$lib/services/styles/TimedOverlayRanges';
+	import { resolveStyleVisibilityOpacity } from '$lib/services/styles/StyleVisualResolver';
 	import {
 		getPreferredSurahTranslationLanguage,
 		getSurahTranslatedName,
 		getSurahTranslationTagValues,
 		loadSurahNameTranslations,
 		resolveQuranTextTags
-	} from '$lib/services/QuranTextTagResolver.svelte';
+	} from '$lib/services/quran/QuranTextTagResolver.svelte';
 
 	const currentSurah = $derived(() => {
 		return globalState.getRecitationTrack.getCurrentSurah(

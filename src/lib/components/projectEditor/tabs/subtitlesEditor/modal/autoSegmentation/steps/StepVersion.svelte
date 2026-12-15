@@ -8,7 +8,7 @@
 	import {
 		fetchQuranMultiAlignerChangelog,
 		type HuggingFaceChangelogSection
-	} from '$lib/services/HuggingFaceChangelog';
+	} from '$lib/services/app/HuggingFaceChangelog';
 
 	const wizard = getSharedWizard();
 	let changelogSections = $state<HuggingFaceChangelogSection[]>([]);

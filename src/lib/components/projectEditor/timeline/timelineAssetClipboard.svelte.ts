@@ -1,8 +1,8 @@
-import type { TimelineClipboard } from '$lib/editor/timelineClipboard';
+import type { TimelineClipboard } from '$lib/editor/timeline/timelineClipboard';
 import { AssetClip, TrackType, type Project, type Track } from '$lib/classes';
 import type { TrackTransition } from '$lib/core/transitions';
-import { removeTransition } from '$lib/editor/timelineTransitions';
-import { globalState } from '$lib/runes/main.svelte';
+import { removeTransition } from '$lib/editor/timeline/timelineTransitions';
+import { globalState } from '$lib/runes/globalState.svelte';
 import {
 	copyTimelineClips,
 	deleteTimelineClips,
@@ -11,7 +11,7 @@ import {
 	unlinkTimelineClips,
 	splitTimelineClips,
 	duplicateTimelineClips
-} from '$lib/editor/timelineEdits';
+} from '$lib/editor/timeline/timelineEdits';
 
 type Selection = {
 	project: Project;

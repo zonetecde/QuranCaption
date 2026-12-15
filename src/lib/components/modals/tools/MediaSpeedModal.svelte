@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { modalSheet } from '$lib/services/modalSheet.svelte';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import {
 		Asset,
 		AssetClip,
@@ -9,10 +9,10 @@
 		PredefinedSubtitleClip
 	} from '$lib/classes';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { getProjectSession } from '$lib/editor/projectSession';
-	import { revalidateTrackTransitions } from '$lib/editor/timelineTransitions';
-	import { refreshSegmentationContextFromTrack } from '$lib/services/autoSegmentation/context';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { getProjectSession } from '$lib/editor/session/projectSession';
+	import { revalidateTrackTransitions } from '$lib/editor/timeline/timelineTransitions';
+	import { refreshSegmentationContextFromTrack } from '$lib/services/segmentation/context';
 	import { invoke } from '@tauri-apps/api/core';
 	import { exists } from '@tauri-apps/plugin-fs';
 	import { get } from 'svelte/store';

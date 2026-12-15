@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { shortcutLabel } from '$lib/i18n/shortcutKey';
-	import type Settings from '$lib/classes/Settings.svelte';
-	import { addSubtitlePreset, applySubtitlePreset } from '$lib/services/SubtitleActions';
+	import type Settings from '$lib/classes/settings/Settings.svelte';
+	import { addSubtitlePreset, applySubtitlePreset } from '$lib/services/subtitles/SubtitleActions';
 	import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes';
 	import {
 		canonicalizePredefinedSubtitleType,
 		type PredefinedSubtitleType
-	} from '$lib/classes/Clip.svelte';
+	} from '$lib/classes/timeline/clips/Clip.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 
 	type SpecialPreset = Exclude<PredefinedSubtitleType, 'Other'>;
 

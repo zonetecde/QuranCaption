@@ -4,13 +4,13 @@
 	import { capabilities } from '$lib/platform/capabilities';
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
 	import { readTextFile } from '@tauri-apps/plugin-fs';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { mount, onDestroy, onMount } from 'svelte';
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
 	import Timeline from '../../timeline/Timeline.svelte';
 	import VideoPreview from '../../videoPreview/VideoPreview.svelte';
-	import DiviseurRedimensionnable from '../DiviseurRedimensionnable.svelte';
+	import DiviseurRedimensionnable from '../../ResizableDivider.svelte';
 	import DropOverlay from '../videoEditor/assetsManager/DropOverlay.svelte';
 	import SubtitlesEditorSettings from './SubtitlesEditorSettings.svelte';
 	import SubtitlesList from './SubtitlesList.svelte';
@@ -22,7 +22,7 @@
 		PROJECT_EDITOR_TIMELINE_HEIGHT
 	} from '$lib/constants/projectEditor';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { runAutoSegmentationFromImportedJson } from '$lib/services/AutoSegmentation';
+	import { runAutoSegmentationFromImportedJson } from '$lib/services/segmentation/AutoSegmentation';
 	import AutoSegmentationModal from './modal/AutoSegmentationModal.svelte';
 	import { fade } from 'svelte/transition';
 

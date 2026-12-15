@@ -1,7 +1,7 @@
 import { mount, unmount } from 'svelte';
 import OnboardingTour from './OnboardingTour.svelte';
-import { globalState } from '$lib/runes/main.svelte';
-import { AnalyticsService, type AnalyticsWorkflow } from '$lib/services/AnalyticsService';
+import { globalState } from '$lib/runes/globalState.svelte';
+import { AnalyticsService, type AnalyticsWorkflow } from '$lib/services/app/AnalyticsService';
 import { locale } from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { closePublishForm, publishPreset } from '../actions/publishActions';
 	import { getClipLabel, getCustomClipsForUI, setsEqual } from '../actions/presetUtils';
 	import PublishPreview from './PublishPreview.svelte';

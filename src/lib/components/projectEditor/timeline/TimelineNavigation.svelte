@@ -1,17 +1,17 @@
 <script lang="ts">
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
-	import ContextMenu from '$lib/components/ContextMenu.svelte';
-	import Item from '$lib/components/MenuItem.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { TrackType, ProjectEditorTabs, Duration } from '$lib/classes';
-	import { AssetTrack, CustomTextTrack } from '$lib/classes/Track.svelte';
-	import { getProjectSession, projectChanged } from '$lib/editor/projectSession';
+	import { AssetTrack, CustomTextTrack } from '$lib/classes/timeline/tracks';
+	import { getProjectSession, projectChanged } from '$lib/editor/session/projectSession';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { touchTimeline as labels } from '$lib/i18n/touchTimeline';
 	import LL from '$lib/i18n/i18n-svelte';
-	import ShortcutService from '$lib/services/ShortcutService';
+	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import { addTransitionAtCursor } from './timelineTransitions.svelte';
 	import {
 		linkAction,

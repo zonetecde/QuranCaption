@@ -1,9 +1,9 @@
 <script lang="ts">
 	import Timeline from '../../timeline/Timeline.svelte';
 	import VideoPreview from '../../videoPreview/VideoPreview.svelte';
-	import DiviseurRedimensionnable from '../DiviseurRedimensionnable.svelte';
+	import DiviseurRedimensionnable from '../../ResizableDivider.svelte';
 	import ExportSettings from './ExportSettings.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		PROJECT_EDITOR_PANEL_WIDTHS,
 		PROJECT_EDITOR_TIMELINE_HEIGHT

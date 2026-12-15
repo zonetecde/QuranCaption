@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { onDestroy, untrack } from 'svelte';
 	import { Duration } from '$lib/classes';
-	import { SettingsTab } from '$lib/classes/Settings.svelte';
+	import { SettingsTab } from '$lib/classes/settings/Settings.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import AiAccessTabs from '../AiAccessTabs.svelte';
-	import ManualAiWorkflow from '../ManualAiWorkflow.svelte';
-	import { ManualAiSession } from '$lib/services/ManualAiSession.svelte';
-	import { generateMeaningExportRanges } from '$lib/services/SpeechMeaningExportService';
-	import { getProjectSession } from '$lib/editor/projectSession';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import AiAccessTabs from '../../ai/AiAccessTabs.svelte';
+	import ManualAiWorkflow from '../../ai/ManualAiWorkflow.svelte';
+	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
+	import { generateMeaningExportRanges } from '$lib/services/export/SpeechMeaningExportService';
+	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import TranslationsEditorModalShell from '$lib/components/projectEditor/tabs/translationsEditor/modal/shared/TranslationsEditorModalShell.svelte';
 
 	let { close }: { close: () => void } = $props();

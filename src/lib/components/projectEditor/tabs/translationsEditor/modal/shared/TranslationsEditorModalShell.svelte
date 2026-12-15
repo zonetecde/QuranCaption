@@ -4,10 +4,10 @@
 	import { slide } from 'svelte/transition';
 	import AiActivityLogCard from './AiActivityLogCard.svelte';
 	import AiRunStatusCard from './AiRunStatusCard.svelte';
-	import AiAccessTabs from '$lib/components/modals/AiAccessTabs.svelte';
-	import ManualAiWorkflow from '$lib/components/modals/ManualAiWorkflow.svelte';
+	import AiAccessTabs from '$lib/components/ai/AiAccessTabs.svelte';
+	import ManualAiWorkflow from '$lib/components/ai/ManualAiWorkflow.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import type { ManualAiSession } from '$lib/services/ManualAiSession.svelte';
+	import type { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 
 	type MetricItem = {
 		label: string;

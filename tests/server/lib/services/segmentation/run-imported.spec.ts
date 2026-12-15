@@ -1,0 +1,300 @@
+import * as audioSources from '$lib/services/segmentation/audio';
+import { runAutoSegmentationForProject } from '$lib/services/segmentation/run-segmentation';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+	AssetClip,
+	Category,
+	Project,
+	ProjectContent,
+	ProjectDetail,
+	Style,
+	StylesData,
+	SubtitleClip,
+	Timeline,
+	TrackType,
+	VideoStyle
+} from '$lib/classes';
+import { AssetTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
+import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
+import { Quran, Surah, Verse, Word } from '$lib/classes/quran/Quran';
+import { globalState } from '$lib/runes/globalState.svelte';
+import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
+import { refreshSegmentationContextFromTrack } from '$lib/services/segmentation/context';
+import {
+	runAutoSegmentationFromImportedJson,
+	runAutoSegmentationFromImportedJsonForProject
+} from '$lib/services/segmentation/run-imported';
+
+vi.mock('$lib/services/segmentation/audio', () => ({
+	getAutoSegmentationAudioInfo: () => ({
+		filePath: 'audio.mp3',
+		fileName: 'audio.mp3',
+		clipCount: 2
+	}),
+	getAutoSegmentationAudioClips: () => [
+		{ filePath: 'audio.mp3', startMs: 0, endMs: 10_000, sourceStartMs: 0 }
+	]
+}));
+vi.mock('$lib/services/segmentation/audio-normalize.svelte', () => ({
+	normalizeAudioForProject: vi.fn(async () => undefined)
+}));
+
+const payload = {
+	audio_id: 'second-audio',
+	segments: [
+		{
+			segment: 0,
+			time_from: 1,
+			time_to: 3,
+			ref_from: '1:2:1',
+			ref_to: '1:2:2',
+			confidence: 0.99,
+			words: [
+				{ location: '1:2:1', start: 0, end: 1 },
+				{ location: '1:2:2', start: 1, end: 2 }
+			]
+		}
+	]
+};
+
+/**
+ * Construit un projet avec un premier sous-titre aligné et une police personnalisée.
+ * @returns {Project} Projet prêt à recevoir un second JSON.
+ */
+function createProject(): Project {
+	const track = new SubtitleTrack();
+	const clip = new SubtitleClip(0, 4999, 1, 1, 0, 1, 'original', [], true, true);
+	clip.alignmentMetadata = {
+		source: 'import',
+		segment: 0,
+		refFrom: '1:1:1',
+		refTo: '1:1:2',
+		matchedText: 'original',
+		timeFrom: 0,
+		timeTo: 4.999,
+		words: [
+			{ location: '1:1:1', start: 0, end: 2 },
+			{ location: '1:1:2', start: 2, end: 4.999 }
+		]
+	};
+	track.clips = [clip];
+	const videoStyle = new VideoStyle();
+	videoStyle.styles = [
+		new StylesData('arabic', [
+			new Category({
+				id: 'text',
+				styles: [new Style({ id: 'font-family', value: 'QPC2' })]
+			})
+		])
+	];
+	return new Project(
+		new ProjectDetail('JSON import', 'reciter'),
+		new ProjectContent(
+			new Timeline([track, new AssetTrack(TrackType.Audio)]),
+			[],
+			undefined,
+			videoStyle
+		)
+	);
+}
+
+describe('importing consecutive aligner JSON files', () => {
+	const originalProject = globalState.currentProject;
+
+	beforeEach(() => {
+		initializeClassRegistry();
+		const verses = [1, 2].map(
+			(id) => new Verse(id, [new Word('a', 'a', 'a'), new Word('b', 'b', 'b')])
+		);
+		vi.spyOn(Quran, 'load').mockResolvedValue(undefined);
+		vi.spyOn(Quran, 'getVerse').mockImplementation(async (_surah, verse) => verses[verse - 1]);
+		vi.spyOn(Quran, 'getVerseCount').mockReturnValue(2);
+		vi.spyOn(Quran, 'getSurahs').mockReturnValue([new Surah(1, '', '', '', 2, '', '', verses)]);
+		vi.spyOn(console, 'log').mockImplementation(() => undefined);
+		globalState.currentProject = createProject();
+		refreshSegmentationContextFromTrack(false, globalState.currentProject);
+		ProjectHistoryManager.resetForCurrentProject();
+	});
+
+	afterEach(() => {
+		ProjectHistoryManager.clear();
+		globalState.currentProject = originalProject;
+		vi.restoreAllMocks();
+	});
+
+	it.each(['1:200:1', '114:286:1', '1:2:5', '1:1:1'])(
+		'rejects invalid segment end %s without replacing existing subtitles',
+		async (ref_to) => {
+			const original = globalState.getSubtitleTrack.clips[0];
+			const result = await runAutoSegmentationFromImportedJsonForProject(
+				globalState.currentProject!,
+				{
+					segments: [{ ...payload.segments[0], ref_to }]
+				}
+			);
+			expect(result?.status).toBe('failed');
+			expect(globalState.getSubtitleTrack.clips).toEqual([original]);
+		}
+	);
+
+	it('applies a fake local provider without remote enrichment and restores the original on undo', async () => {
+		const project = globalState.currentProject!;
+		const original = globalState.getSubtitleTrack.clips[0];
+		const onProgress = vi.fn();
+		const api = vi.fn();
+		const local = vi.fn(async () => ({ segments: [{ ...payload.segments[0], words: [] }] }));
+		const result = await runAutoSegmentationForProject(
+			project,
+			{ includeWbwTimestamps: true },
+			'local',
+			{
+				providers: { local, api },
+				onProgress
+			}
+		);
+		expect(result?.status).toBe('completed');
+		expect(local).toHaveBeenCalledOnce();
+		expect(api).not.toHaveBeenCalled();
+		expect(onProgress.mock.calls.flat()).toEqual([0, 100]);
+		expect(project.content.segmentationContext.source).toBe('local');
+		expect(globalState.getSubtitleTrack.clips).not.toContain(original);
+		await ProjectHistoryManager.undo();
+		expect(globalState.getSubtitleTrack.clips).toEqual([original]);
+		expect(project.content.segmentationContext.source).not.toBe('local');
+	});
+
+	it.each(['abort', 'edit', 'switch'])(
+		'discards late provider responses after %s',
+		async (action) => {
+			const project = globalState.currentProject!;
+			const track = globalState.getSubtitleTrack;
+			const original = track.clips[0];
+			const controller = new AbortController();
+			const local = vi.fn(async () => {
+				if (action === 'abort') controller.abort();
+				else if (action === 'edit')
+					ProjectHistoryManager.track('edit', () => {
+						original.endTime -= 50;
+					});
+				else globalState.currentProject = createProject();
+				return payload;
+			});
+			const result = await runAutoSegmentationForProject(project, {}, 'local', {
+				providers: { local },
+				signal: controller.signal
+			});
+			expect(local).toHaveBeenCalledOnce();
+			expect(result?.status).toBe('cancelled');
+			expect(track.clips).toEqual([original]);
+			expect(globalState.getSubtitleTrack.clips).toHaveLength(1);
+		}
+	);
+
+	it('binds only the audio occurrences of the selected analysis track', async () => {
+		const project = globalState.currentProject!;
+		const timeline = project.content.timeline;
+		const musicTrack = timeline.getMediaTrack(TrackType.Audio);
+		const music = new AssetClip(0, 10000, 1);
+		musicTrack.clips.push(music);
+		const recitationTrack = new AssetTrack(TrackType.Audio);
+		const recitation = new AssetClip(500, 3000, 2);
+		recitation.sourceStartTime = 5000;
+		recitationTrack.clips.push(recitation);
+		timeline.tracks.push(recitationTrack);
+		const provenance = vi.spyOn(audioSources, 'getAutoSegmentationAudioClips').mockReturnValue([
+			{
+				clipId: recitation.id,
+				filePath: 'recitation.mp3',
+				fileName: 'recitation.mp3',
+				startMs: 500,
+				endMs: 3000,
+				sourceStartMs: 5000
+			}
+		]);
+		const result = await runAutoSegmentationFromImportedJsonForProject(project, payload, {
+			audioTrackId: recitationTrack.id
+		});
+		expect(result?.status).toBe('completed');
+		expect(provenance).toHaveBeenCalledWith(project, 0, recitationTrack.id);
+		const subtitle = globalState.getSubtitleTrack.clips.find(
+			(clip) => clip instanceof SubtitleClip
+		);
+		expect(subtitle?.audioClipId).toBe(recitation.id);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(globalState.getSubtitleTrack.clips[0].audioClipId).toBeNull();
+		expect(ProjectHistoryManager.redo()).toBe(true);
+		expect(subtitle?.audioClipId).toBe(recitation.id);
+	});
+
+	it('keeps existing clips and shifts new cues with WBW while leaving the gap empty', async () => {
+		const project = globalState.currentProject!;
+		const original = globalState.getSubtitleTrack.clips[0];
+		const before = original.toJSON();
+		const result = await runAutoSegmentationFromImportedJsonForProject(project, payload, {
+			subtitleApplicationMode: 'append'
+		});
+		expect(result?.status).toBe('completed');
+		const track = globalState.getSubtitleTrack;
+		expect(track.clips).toHaveLength(2);
+		const [kept, imported] = track.clips;
+		expect(kept).toBe(original);
+		expect(kept.toJSON()).toEqual(before);
+		expect(track.getCurrentClip(5500)).toBeNull();
+		expect(imported).toMatchObject({
+			startTime: 6000,
+			endTime: 8000,
+			alignmentMetadata: { timeFrom: 6, timeTo: 8, words: payload.segments[0].words }
+		});
+		expect(project.content.segmentationContext).toMatchObject({
+			audioId: null,
+			alignedSegments: [
+				expect.objectContaining({ clipId: original.id, startMs: 0, endMs: 4999 }),
+				expect.objectContaining({ clipId: imported.id, startMs: 6000, endMs: 8000 })
+			]
+		});
+		expect(
+			project.content.videoStyle.getStylesOfTarget('arabic').findStyle('font-family')?.value
+		).toBe('QPC2');
+	});
+
+	it('supports undo and redo of an append as one import operation', async () => {
+		const before = globalState.getSubtitleTrack.clips[0].toJSON();
+		await runAutoSegmentationFromImportedJson(globalState.currentProject!, payload, {
+			subtitleApplicationMode: 'append'
+		});
+		expect(globalState.getSubtitleTrack.clips).toHaveLength(2);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(globalState.getSubtitleTrack.clips.map((clip) => clip.toJSON())).toEqual([before]);
+		expect(ProjectHistoryManager.redo()).toBe(true);
+		expect(globalState.getSubtitleTrack.clips).toHaveLength(2);
+		expect(globalState.getSubtitleTrack.clips[1]).toMatchObject({ startTime: 6000, endTime: 8000 });
+	});
+
+	it('continues to replace existing subtitles by default', async () => {
+		await runAutoSegmentationFromImportedJsonForProject(globalState.currentProject!, payload);
+		expect(globalState.getSubtitleTrack.clips).toHaveLength(1);
+		expect(globalState.getSubtitleTrack.getCurrentClip(500)).toBeNull();
+		expect(globalState.getSubtitleTrack.clips[0]).toMatchObject({ startTime: 1000, endTime: 3000 });
+	});
+
+	it('imports onto an empty track without adding an offset', async () => {
+		globalState.getSubtitleTrack.clips = [];
+		await runAutoSegmentationFromImportedJsonForProject(globalState.currentProject!, payload, {
+			subtitleApplicationMode: 'append'
+		});
+		expect(globalState.getSubtitleTrack.clips[0]).toMatchObject({ startTime: 1000, endTime: 3000 });
+	});
+
+	it('keeps existing subtitles when the appended JSON contains no usable segments', async () => {
+		const original = globalState.getSubtitleTrack.clips[0];
+		const result = await runAutoSegmentationFromImportedJsonForProject(
+			globalState.currentProject!,
+			{
+				segments: [{ ...payload.segments[0], error: 'Invalid alignment' }]
+			},
+			{ subtitleApplicationMode: 'append' }
+		);
+		expect(result?.status).toBe('failed');
+		expect(globalState.getSubtitleTrack.clips).toEqual([original]);
+	});
+});

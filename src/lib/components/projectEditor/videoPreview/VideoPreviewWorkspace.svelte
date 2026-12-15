@@ -1,18 +1,18 @@
 <script lang="ts">
 	import { toggleFullScreen } from '$lib/components/projectEditor/videoPreview/toggleFullScreen';
-	import { corpusRevision } from '$lib/classes/Quran';
+	import { corpusRevision } from '$lib/classes/quran/Quran';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { movePlayhead } from '../timeline/timelineActions';
 	import { invoke } from '@tauri-apps/api/core';
 	import { desktopShortcuts, isAndroid } from '$lib/platform/capabilities';
 	import { ProjectEditorTabs } from '$lib/classes';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import toast from 'svelte-5-french-toast';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
-	import ShortcutService from '$lib/services/ShortcutService';
-	import Settings from '$lib/classes/Settings.svelte';
+	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
+	import Settings from '$lib/classes/settings/Settings.svelte';
 	import VideoPreviewControlsBar from './VideoPreviewControlsBar.svelte';
 	import VideoOverlay from './VideoOverlay.svelte';
 	import NativePreview from './NativePreview.svelte';

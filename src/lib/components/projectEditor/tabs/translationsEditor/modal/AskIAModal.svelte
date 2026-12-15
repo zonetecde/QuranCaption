@@ -1,14 +1,14 @@
 <script lang="ts">
-	import { ProjectService } from '$lib/services/ProjectService';
+	import { ProjectService } from '$lib/services/project/ProjectService';
 	import { onDestroy, untrack } from 'svelte';
 	import type { Edition, Project, SubtitleClip } from '$lib/classes';
-	import Settings from '$lib/classes/Settings.svelte';
-	import AiAccessTabs from '$lib/components/modals/AiAccessTabs.svelte';
-	import ManualAiWorkflow from '$lib/components/modals/ManualAiWorkflow.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
+	import AiAccessTabs from '$lib/components/ai/AiAccessTabs.svelte';
+	import ManualAiWorkflow from '$lib/components/ai/ManualAiWorkflow.svelte';
 	import VerseRangeSlider from '$lib/components/projectEditor/tabs/export/VerseRangeSlider.svelte';
 	import { buildVerseRangeSliderOptions } from '$lib/components/projectEditor/tabs/export/VerseRangeSlider';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		applyAdvancedTrimValidationSuccess,
 		buildAdvancedTrimBatches,
@@ -16,8 +16,8 @@
 		validateAdvancedTrimBatchResult,
 		type AdvancedTrimVerseCandidate,
 		type AdvancedTrimValidationSuccess
-	} from '$lib/services/AdvancedAITrimming';
-	import { ManualAiSession } from '$lib/services/ManualAiSession.svelte';
+	} from '$lib/services/ai/AdvancedAITrimming';
+	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 	import toast from 'svelte-5-french-toast';
 	import AdvancedAITrimmingTab from './AdvancedAITrimmingTab.svelte';
 	import TranslationsEditorModalShell from './shared/TranslationsEditorModalShell.svelte';

@@ -32,7 +32,7 @@ import {
 	type Project
 } from '$lib/classes';
 import BatchReviewNavigation from '$lib/components/batch/BatchReviewNavigation.svelte';
-import { globalState } from '$lib/runes/main.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 

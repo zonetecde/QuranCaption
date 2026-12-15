@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { isAndroid } from '$lib/platform/capabilities';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import ExportProjectData from './ExportProjectData.svelte';
 	import ExportSubtitles from './ExportSubtitles.svelte';
 	import ExportVideo from './ExportVideo.svelte';
@@ -8,7 +8,7 @@
 	import ExportYtbChapters from './ExportYtbChapters.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
-	import { Quran } from '$lib/classes/Quran';
+	import { Quran } from '$lib/classes/quran/Quran';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import toast from 'svelte-5-french-toast';
 	import { invoke } from '@tauri-apps/api/core';

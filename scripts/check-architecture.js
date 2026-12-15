@@ -61,26 +61,27 @@ for (const file of files) {
 	const text = readFileSync(file, 'utf8');
 	const core = file.startsWith('src/lib/core/');
 	const render =
-		file === 'src/lib/editor/transitionPlan.ts' ||
+		file === 'src/lib/editor/timeline/transitionPlan.ts' ||
 		file.startsWith('src/lib/render/') ||
-		/videoStyles\/(styleRuntime|StyleOverrideService)\.ts$/.test(file);
+		/styles\/(styleRuntime|StyleOverrideService)\.ts$/.test(file);
 	if (/\bglobalState\b/.test(text)) globals++;
 	firstTracks += text.match(/\bgetFirstTrack\(/g)?.length ?? 0;
 	const command =
-		/^src\/lib\/classes\/(tracks\/.*|Clip|SpeechClip|ProjectContent|Translation|ProjectTranslation|VerseRange)(\.svelte)?\.ts$/.test(
+		/^src\/lib\/classes\/(timeline\/|translations\/|project\/ProjectContent\.|quran\/VerseRange\.)/.test(
 			file
 		) ||
-		/^src\/lib\/services\/(autoSegmentation\/.*|Ai\w+|AdvancedAITrimming|AIProjectTranslationService|SpeechToTextService|ReferenceDetectionService|SubtitleCorrectionService|SubtitleRearrangementService|RecitationIntroService|AudioNormalizationService|HifzHelper|OverlayLayerService|StyleMutationService|providers\/projectTask)\.ts$/.test(
+		/^src\/lib\/services\/(segmentation\/|ai\/|speech\/(SpeechToTextService|ReferenceDetectionService)\.|subtitles\/(SubtitleCorrectionService|SubtitleRearrangementService|RecitationIntroService|HifzHelper)\.|media\/AudioNormalizationService\.|styles\/(OverlayLayerService|StyleMutationService)\.|providers\/projectTask\.)/.test(
 			file
 		) ||
-		file === 'src/lib/editor/timelineEdits.ts' ||
-		file === 'src/lib/editor/timelineClipboard.ts' ||
-		file === 'src/lib/editor/mediaInsertion.ts' ||
-		file === 'src/lib/editor/translationEdits.ts';
+		/^src\/lib\/editor\/(timeline|media|translations)\//.test(file);
 	const isolated =
-		/^src\/lib\/(classes\/(Asset\.svelte|ProjectEditorState\.svelte|Speaker|Reciter|Exportation\.svelte)|services\/(SubtitleNavigation|export\/(prepareRender|subtitleContent|youtubeChapters))|editor\/(selection|styleNavigation))\.ts$/.test(
+		/^src\/lib\/classes\/(media\/|export\/|project\/(ProjectEditorState|Speaker)\.|quran\/Reciter\.)/.test(
 			file
-		);
+		) ||
+		/^src\/lib\/services\/(subtitles\/SubtitleNavigation|export\/(prepareRender|subtitleContent|youtubeChapters))\.ts$/.test(
+			file
+		) ||
+		/^src\/lib\/editor\/(selection|styles)\//.test(file);
 	if (
 		(core || render || command || isolated || file.endsWith('/verticalDrag.ts')) &&
 		/\bglobalState\b/.test(text)
@@ -101,7 +102,8 @@ for (const file of files) {
 			failures.push(file + ' imports ' + spec);
 		if (
 			render &&
-			((target?.startsWith('src/lib/editor/') && target !== 'src/lib/editor/transitionPlan.ts') ||
+			((target?.startsWith('src/lib/editor/') &&
+				target !== 'src/lib/editor/timeline/transitionPlan.ts') ||
 				spec.startsWith('@tauri-apps/'))
 		)
 			failures.push(file + ' imports ' + spec);
@@ -170,7 +172,10 @@ const scene = new Map(
 for (const roots of [
 	scene,
 	new Map(
-		['src/lib/editor/projectFile.ts', 'src/lib/classes/index.ts'].map((file) => [file, [file]])
+		['src/lib/editor/session/projectFile.ts', 'src/lib/classes/index.ts'].map((file) => [
+			file,
+			[file]
+		])
 	)
 ]) {
 	for (const [file, chain] of roots) {
@@ -181,7 +186,7 @@ for (const roots of [
 			if (
 				child === 'src/lib/classes/index.ts' ||
 				child.startsWith('src/lib/components/') ||
-				child === 'src/lib/runes/main.svelte.ts'
+				child === 'src/lib/runes/globalState.svelte.ts'
 			)
 				failures.push(route.join(' -> '));
 		}

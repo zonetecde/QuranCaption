@@ -1,5 +1,5 @@
-import type { Edition } from '$lib/classes/Edition';
-import { editionText } from '../translationCatalog.svelte';
+import type { Edition } from '$lib/classes/translations/Edition';
+import { editionText } from '../translations/translationCatalog.svelte';
 import { checkRequest, type RequestOptions } from './request';
 
 /**

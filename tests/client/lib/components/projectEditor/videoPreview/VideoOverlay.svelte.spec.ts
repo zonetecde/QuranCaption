@@ -4,19 +4,19 @@ import { tick } from 'svelte';
 import { page } from '@vitest/browser/context';
 
 import VideoOverlay from '$lib/components/projectEditor/videoPreview/VideoOverlay.svelte';
-import { globalState } from '$lib/runes/main.svelte';
-import { ProjectEditorState } from '$lib/classes/ProjectEditorState.svelte';
-import { Timeline } from '$lib/classes/Timeline.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
+import { ProjectEditorState } from '$lib/classes/project/ProjectEditorState.svelte';
+import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import { ProjectEditorTabs, TrackType } from '$lib/classes/enums';
-import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/Clip.svelte';
-import { Translation, VerseTranslation } from '$lib/classes/Translation.svelte';
-import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
+import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { Translation, VerseTranslation } from '$lib/classes/translations/Translation.svelte';
+import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
 import { getRenderedLineCount } from '$lib/components/projectEditor/videoPreview/helpers/reactiveFontSize';
-import QPCFontProvider from '$lib/services/FontProvider';
-import MinimalQuranProvider from '$lib/services/MinimalQuranProvider';
-import RiwayahProvider from '$lib/services/RiwayahProvider';
-import { getProjectSession } from '$lib/editor/projectSession';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+import QPCFontProvider from '$lib/services/styles/FontProvider';
+import MinimalQuranProvider from '$lib/services/quran/MinimalQuranProvider';
+import RiwayahProvider from '$lib/services/quran/RiwayahProvider';
+import { getProjectSession } from '$lib/editor/session/projectSession';
+import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 
 vi.mock('$lib/components/projectEditor/tabs/styleEditor/ReciterName.svelte', async () => ({
 	default: (await import('../../../../stubs/EmptyComponent.svelte')).default

@@ -2,14 +2,14 @@ import {
 	ClipWithTranslation,
 	PredefinedSubtitleClip,
 	SubtitleClip
-} from '$lib/classes/Clip.svelte';
+} from '$lib/classes/timeline/clips/Clip.svelte';
 import {
 	hasCjkText,
 	VerseTranslation,
 	type TranslationInlineStyleFlags,
 	type TranslationInlineStyleRun
-} from '$lib/classes/Translation.svelte';
-import type { VisualMergeGroup } from '$lib/classes/Track.svelte';
+} from '$lib/classes/translations/Translation.svelte';
+import type { VisualMergeGroup } from '$lib/classes/timeline/tracks';
 
 export type OverlayTextSegment = {
 	key: string;

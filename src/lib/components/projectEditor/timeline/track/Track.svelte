@@ -1,17 +1,17 @@
 <script lang="ts">
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
-	import { closeTimelineGap } from '$lib/editor/timelineEdits';
+	import { closeTimelineGap } from '$lib/editor/timeline/timelineEdits';
 	import { touchTimeline as labels } from '$lib/i18n/touchTimeline';
 	import { addFreeText } from '../timelineLanes';
-	import type { TimedSubtitle } from '$lib/classes/tracks/subtitles/SubtitleVisualMergeService';
-	import { isTimedSubtitle, SpeechClip } from '$lib/classes/SpeechClip.svelte';
-	import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
-	import type { SubtitleVisualMergeTrack } from '$lib/classes/tracks/SubtitleVisualMergeTrack.svelte';
+	import type { TimedSubtitle } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
+	import { isTimedSubtitle, SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+	import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
+	import type { SubtitleVisualMergeTrack } from '$lib/classes/timeline/tracks/SubtitleVisualMergeTrack.svelte';
 
-	import { timeToPixels, pixelsToTime } from '$lib/editor/timelineGeometry';
+	import { timeToPixels, pixelsToTime } from '$lib/editor/timeline/timelineGeometry';
 	import { TrackType, SubtitleClip as SubtitleClipModel, type Track } from '$lib/classes';
-	import type { VisualMergeMode } from '$lib/classes/Clip.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import type { VisualMergeMode } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import ClipComponent from './Clip.svelte';
 	import SubtitleClipComponent from './SubtitleClip.svelte';
 	import WbwSubtitleClipEditor from './WbwSubtitleClipEditor.svelte';
@@ -21,8 +21,8 @@
 		getTimelineCustomClips,
 		GlobalTimedOverlayTimelineClip
 	} from './timelineCustomClip';
-	import ContextMenu from '$lib/components/ContextMenu.svelte';
-	import Item from '$lib/components/MenuItem.svelte';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { getTimelineClipLayout } from '../../../../core/timelineClipLayout';
 	import { canPasteTimelineAsset, pasteTimelineAsset } from '../timelineAssetClipboard.svelte';

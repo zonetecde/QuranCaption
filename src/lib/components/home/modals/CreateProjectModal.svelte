@@ -1,29 +1,29 @@
 <script lang="ts">
-	import { openProject } from '$lib/editor/openProject';
+	import { openProject } from '$lib/editor/session/openProject';
 	import { display } from '$lib/runes/display.svelte';
-	import { modalSheet } from '$lib/services/modalSheet.svelte';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import { ProjectDetail, Utilities } from '$lib/classes';
 	import {
 		getProjectVideoDimensions,
 		ProjectService,
 		type ProjectVideoQuality
-	} from '$lib/services/ProjectService';
-	import { globalState } from '$lib/runes/main.svelte';
+	} from '$lib/services/project/ProjectService';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import toast from 'svelte-5-french-toast';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
-	import AutocompleteInput from '$lib/components/misc/AutocompleteInput.svelte';
-	import SpeakersManager from '$lib/classes/Speaker';
-	import type { ProjectKind } from '$lib/classes/Project';
-	import RecitersManager from '$lib/classes/Reciter';
-	import { discordService } from '$lib/services/DiscordService';
-	import { AnalyticsService } from '$lib/services/AnalyticsService';
+	import AutocompleteInput from '$lib/components/shared/AutocompleteInput.svelte';
+	import SpeakersManager from '$lib/classes/project/Speaker';
+	import type { ProjectKind } from '$lib/classes/project/Project';
+	import RecitersManager from '$lib/classes/quran/Reciter';
+	import { discordService } from '$lib/services/app/DiscordService';
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import {
 		DEFAULT_PROJECT_TYPE,
 		PROJECT_TYPE_OPTIONS,
 		type ProjectType
-	} from '$lib/types/projectType';
-	import { SettingsTab } from '$lib/classes/Settings.svelte';
+	} from '$lib/classes/project/projectType';
+	import { SettingsTab } from '$lib/classes/settings/Settings.svelte';
 
 	type VideoFormat = 'landscape' | 'portrait' | 'square' | 'custom';
 

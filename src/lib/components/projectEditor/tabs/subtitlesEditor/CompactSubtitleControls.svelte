@@ -3,13 +3,13 @@
 	import { Duration, SubtitleClip } from '$lib/classes';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { modalSheet } from '$lib/services/modalSheet.svelte';
-	import { markSubtitleStart, setSubtitleBoundary } from '$lib/services/SubtitleActions';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
+	import { markSubtitleStart, setSubtitleBoundary } from '$lib/services/subtitles/SubtitleActions';
 	import {
 		openManualWordByWordEdit,
 		resolveManualWordByWordTargetClip
-	} from '$lib/services/WbwHelper';
+	} from '$lib/services/translations/WbwHelper';
 	import { movePlayhead } from '../../timeline/timelineActions';
 	import type WordsSelector from '../../selection/WordsSelector.svelte';
 

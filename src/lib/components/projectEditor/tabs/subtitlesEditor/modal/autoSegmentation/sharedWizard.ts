@@ -1,4 +1,4 @@
-import { globalState } from '$lib/runes/main.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import type { AutoSegmentationWizard } from './useAutoSegmentationWizard.svelte';
 
 /** Returns the shared auto-segmentation wizard instance. */

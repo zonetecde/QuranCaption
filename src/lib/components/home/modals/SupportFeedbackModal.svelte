@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { modalSheet } from '$lib/services/modalSheet.svelte';
-	import { AnalyticsService } from '$lib/services/AnalyticsService';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import { invoke } from '@tauri-apps/api/core';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import toast from 'svelte-5-french-toast';

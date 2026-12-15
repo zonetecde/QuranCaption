@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
+	import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import SegmentsToReview from './SegmentsToReview.svelte';
 

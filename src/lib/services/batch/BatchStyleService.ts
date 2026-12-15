@@ -1,4 +1,4 @@
-import { importStylePreset } from '$lib/services/StylePresetApplicationService';
+import { importStylePreset } from '$lib/services/styles/StylePresetApplicationService';
 import {
 	Asset,
 	AssetClip,
@@ -9,11 +9,11 @@ import {
 	type BatchProjectItem,
 	type Project
 } from '$lib/classes';
-import { getProjectSession } from '$lib/editor/projectSession';
+import { getProjectSession } from '$lib/editor/session/projectSession';
 import { projectTask } from '$lib/services/providers/projectTask';
-import type { SavedVideoStylePreset } from '$lib/classes/Settings.svelte';
+import type { SavedVideoStylePreset } from '$lib/classes/settings/Settings.svelte';
 import { BatchService } from './BatchService';
-import { ProjectService } from '../ProjectService';
+import { ProjectService } from '../project/ProjectService';
 import { runBatchWorkerPool } from './BatchWorkerPool';
 
 export const BATCH_STYLE_CONCURRENCY = 3;

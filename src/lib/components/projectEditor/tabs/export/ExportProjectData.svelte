@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { globalState } from '$lib/runes/main.svelte';
-	import Exporter from '$lib/classes/Exporter';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import Exporter from '$lib/services/export/Exporter';
 	import { slide } from 'svelte/transition';
 	import ExportFolderPicker from './ExportFolderPicker.svelte';
 	import LL from '$lib/i18n/i18n-svelte';

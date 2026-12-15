@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { globalState } from '$lib/runes/main.svelte';
-	import Settings from '$lib/classes/Settings.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
 
 	export type ThemeId =
 		| 'default'

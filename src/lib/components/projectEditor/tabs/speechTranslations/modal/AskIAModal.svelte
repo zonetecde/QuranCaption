@@ -1,19 +1,19 @@
 <script lang="ts">
 	import AiBatchSummary from '$lib/components/ai/AiBatchSummary.svelte';
 	import { onDestroy, untrack } from 'svelte';
-	import { ProjectService } from '$lib/services/ProjectService';
+	import { ProjectService } from '$lib/services/project/ProjectService';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import type { Edition } from '$lib/classes';
 
-	import AiAccessTabs from '$lib/components/modals/AiAccessTabs.svelte';
-	import ManualAiWorkflow from '$lib/components/modals/ManualAiWorkflow.svelte';
-	import { ManualAiSession } from '$lib/services/ManualAiSession.svelte';
+	import AiAccessTabs from '$lib/components/ai/AiAccessTabs.svelte';
+	import ManualAiWorkflow from '$lib/components/ai/ManualAiWorkflow.svelte';
+	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 	import Settings, {
 		SettingsTab,
 		type IslamicTermTranslationMode
-	} from '$lib/classes/Settings.svelte';
+	} from '$lib/classes/settings/Settings.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		applyAIProjectTranslationResults,
 		buildAIProjectTranslationBatches,
@@ -24,8 +24,8 @@
 		type AIProjectTranslationOptions,
 		type AIProjectTranslationCandidate,
 		type AIProjectTranslationSuccess
-	} from '$lib/services/AIProjectTranslationService';
-	import { resolveAIReasoning } from '$lib/services/AIReasoning';
+	} from '$lib/services/ai/AIProjectTranslationService';
+	import { resolveAIReasoning } from '$lib/services/ai/AIReasoning';
 	import TranslationsEditorModalShell from '$lib/components/projectEditor/tabs/translationsEditor/modal/shared/TranslationsEditorModalShell.svelte';
 	const PROJECT_TRANSLATION_CONCURRENCY = 3;
 	let { close, edition }: { close: () => void; edition: Edition } = $props();

@@ -1,5 +1,5 @@
-import type { StylesData } from '$lib/classes/VideoStyle.svelte';
-import { isNonHafsRiwayah } from '$lib/services/RiwayahProvider';
+import type { StylesData } from '$lib/classes/styles';
+import { isNonHafsRiwayah } from '$lib/services/quran/RiwayahProvider';
 import type { Layer, Values } from './nativeCaptions';
 
 /** Accepte une mesure CSS simple, sans évaluer les fonctions du navigateur.

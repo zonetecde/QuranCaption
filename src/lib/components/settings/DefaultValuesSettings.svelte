@@ -1,10 +1,10 @@
 <script lang="ts">
-	import Settings from '$lib/classes/Settings.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { Utilities } from '$lib/classes';
 	import { DEFAULT_EXPORT_FILE_NAME_FORMAT } from '$lib/constants/export';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { transitionLabels } from '$lib/i18n/touchTimeline';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import toast from 'svelte-5-french-toast';
 
 	let copy = $derived(

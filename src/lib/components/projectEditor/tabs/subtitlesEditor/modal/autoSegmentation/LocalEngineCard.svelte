@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { LocalEngineStatus } from '$lib/services/AutoSegmentation';
+	import type { LocalEngineStatus } from '$lib/services/segmentation/AutoSegmentation';
 	import LL from '$lib/i18n/i18n-svelte';
 
 	let {

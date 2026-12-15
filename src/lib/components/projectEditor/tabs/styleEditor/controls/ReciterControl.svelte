@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { ProjectDetail } from '$lib/classes';
-	import SpeakersManager from '$lib/classes/Speaker';
-	import RecitersManager from '$lib/classes/Reciter';
-	import EditableText from '$lib/components/misc/EditableText.svelte';
+	import SpeakersManager from '$lib/classes/project/Speaker';
+	import RecitersManager from '$lib/classes/quran/Reciter';
+	import EditableText from '$lib/components/shared/EditableText.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { ProjectService } from '$lib/services/ProjectService';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { ProjectService } from '$lib/services/project/ProjectService';
 
 	const speech = $derived(globalState.currentProject?.kind === 'speech');
 	const reciter = $derived(

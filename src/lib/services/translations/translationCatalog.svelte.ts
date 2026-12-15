@@ -1,0 +1,301 @@
+import { Channel, invoke } from '@tauri-apps/api/core';
+import { Edition } from '$lib/classes/translations/Edition';
+import { getChineseMetadataLanguage } from './ChineseTranslationHelper';
+import languages from './translationLanguages.json';
+import flags from './translationFlags.json';
+
+export type TranslationLanguageData = (typeof languages)['English'] & {
+	flag: string;
+	translations: Edition[];
+};
+export type Resource = {
+	id: string;
+	version: string;
+	size: number;
+	fonts: number;
+	title: string;
+	author: string;
+	language: string;
+	direction: string;
+	source: string;
+	description: string;
+	sha256: string;
+	file: string;
+};
+type Provider = 'enc' | 'qc' | 'packs';
+type Catalog = { synced: number; items: Resource[] };
+type Inventory = Record<string, { bytes: number; item: Resource | null }>;
+type Verse = { sura: number; aya: number; translation: string; footnotes: string };
+type LocalText = { version: string; verses: Verse[] };
+
+const providers: Provider[] = ['enc', 'qc', 'packs'];
+const week = 7 * 24 * 60 * 60 * 1000;
+const languageNames = new Intl.DisplayNames(['en'], { type: 'language' });
+const country: Record<string, string> = flags;
+const metadata: Record<string, (typeof languages)['English']> = languages;
+const pending = new Map<string, Promise<void>>();
+const checked = new Set<string>();
+const texts = new Map<string, Promise<LocalText>>();
+let loading: Promise<void> | undefined;
+let syncing: Promise<void> | undefined;
+let packCatalog: Promise<void> | undefined;
+let refreshEditions: Promise<void> | undefined;
+
+export const library = $state({
+	catalogs: {} as Partial<Record<Provider, Catalog>>,
+	installed: {} as Inventory,
+	progress: {} as Record<string, number>,
+	failures: {} as Record<string, boolean>,
+	syncing: false,
+	ready: false
+});
+
+/** @param {string} language Langue du projet. @returns {TranslationLanguageData} Expressions associées. */
+function phrases(language: string): TranslationLanguageData {
+	const name = getChineseMetadataLanguage(language);
+	const key = Object.keys(metadata).find((key) => key.toLowerCase() === name.toLowerCase());
+	const code = country[key ?? name];
+	return {
+		...metadata[key ?? 'English'],
+		flag: code ? '/flags/' + code + '.png' : '/flags/language.svg',
+		translations: []
+	};
+}
+
+export const translationCatalog = $state({
+	availableTranslations: {} as Record<string, TranslationLanguageData>,
+	/** @param {string} id Identifiant sauvegardé. @returns {Edition|null} Édition d'un projet récent. */
+	getEdition(id: string): Edition | null {
+		return (
+			Object.values(this.availableTranslations)
+				.flatMap((g) => g.translations)
+				.find((e) => e.name === id) ?? null
+		);
+	},
+	/** @param {string} language Langue du projet. @returns {TranslationLanguageData} Expressions prédéfinies. */
+	getTranslationMetadata(language: string): TranslationLanguageData {
+		return this.availableTranslations[language] ?? phrases(language);
+	}
+});
+
+/** @param {Resource} row Édition vérifiée. @returns {Edition} Métadonnées propres au projet, sans URL de téléchargement. */
+function asEdition(row: Resource): Edition {
+	let language = row.language;
+	try {
+		language = languageNames.of(row.language) ?? language;
+	} catch {
+		/* Code ISO sans correspondance Intl. */
+	}
+	const provider = row.id.startsWith('enc-') ? 'QuranEnc.com' : 'Quran Caption';
+	return Object.assign(
+		new Edition(
+			row.id,
+			row.id,
+			row.author,
+			language,
+			row.direction,
+			row.source,
+			row.description,
+			row.title,
+			row.version
+		),
+		{
+			provider,
+			languageCode: row.language
+		}
+	);
+}
+
+/** @returns {void} Regroupe les deux instantanés locaux reçus indépendamment. */
+function rebuild(): void {
+	const groups: Record<string, TranslationLanguageData> = {};
+	const seen = new Set<string>();
+	for (const provider of providers) {
+		for (const item of library.catalogs[provider]?.items ?? []) {
+			if (!item.language || seen.has(item.id)) continue;
+			seen.add(item.id);
+			const edition = asEdition(library.installed[item.id]?.item ?? item);
+			(groups[edition.language] ??= phrases(edition.language)).translations.push(edition);
+		}
+	}
+	translationCatalog.availableTranslations = Object.fromEntries(
+		Object.entries(groups).sort(([a], [b]) => a.localeCompare(b))
+	);
+}
+
+/** @returns {Promise<void>} Lit les tailles sans contacter les fournisseurs. */
+async function inventory(): Promise<void> {
+	library.installed = await invoke<Inventory>('resource_list');
+}
+
+/** @param {Provider} provider Source indépendante. @param {boolean} refresh Réseau autorisé. @returns {Promise<void>} Dernière copie valide. */
+async function catalog(provider: Provider, refresh: boolean): Promise<void> {
+	try {
+		library.catalogs[provider] = await invoke<Catalog>('resource_catalog', { provider, refresh });
+		delete library.failures[provider];
+		rebuild();
+	} catch (error) {
+		library.failures[provider] = true;
+		console.warn(provider, error);
+	}
+}
+
+/** @returns {Promise<void>} Charge une seule fois les instantanés du disque. */
+export function localLibrary(): Promise<void> {
+	return (loading ??= Promise.all([inventory(), ...providers.map((p) => catalog(p, false))])
+		.then(() => {
+			library.ready = true;
+		})
+		.catch((error) => {
+			loading = undefined;
+			throw error;
+		}));
+}
+
+/** @param {boolean} force Actualisation demandée par l'utilisateur. @returns {Promise<void>} Synchronise sans ouvrir de projet. */
+export function syncLibrary(force = false): Promise<void> {
+	return (syncing ??= (async () => {
+		library.syncing = true;
+		await localLibrary();
+		await Promise.all(
+			providers.map(async (provider) => {
+				if (!force && Date.now() - (library.catalogs[provider]?.synced ?? 0) < week) return;
+				if (provider === 'packs') await (packCatalog = catalog(provider, true));
+				else await catalog(provider, true);
+				if (library.failures[provider]) return;
+				for (const item of library.catalogs[provider]?.items ?? []) {
+					const previous = library.installed[item.id]?.item;
+					if (
+						previous &&
+						(previous.version !== item.version ||
+							previous.file !== item.file ||
+							(item.sha256 && previous.sha256 !== item.sha256))
+					) {
+						checked.delete(item.id);
+						await pending.get(item.id)?.catch(() => {});
+						await installResource(item.id, true).catch(() => {});
+					}
+				}
+			})
+		);
+	})().finally(() => {
+		library.syncing = false;
+		syncing = undefined;
+	}));
+}
+
+/** @param {string} id Ressource demandée. @returns {Resource|undefined} Version proposée. */
+export function resourceInfo(id: string): Resource | undefined {
+	return providers.flatMap((p) => library.catalogs[p]?.items ?? []).find((r) => r.id === id);
+}
+
+/** @param {string} id Identifiant stable. @param {boolean} force Réparation explicite. @returns {Promise<void>} Une seule installation simultanée par ressource. */
+export function installResource(id: string, force = false): Promise<void> {
+	const running = pending.get(id);
+	if (running) return running;
+	if (!force && checked.has(id)) return Promise.resolve();
+	const task = (async () => {
+		await localLibrary();
+		if (!resourceInfo(id) && !library.installed[id]?.item) await packCatalog;
+		const item = resourceInfo(id);
+		if (!item && !force && library.installed[id]?.item) return;
+		if (!item) throw new Error(id);
+		library.progress[id] = 0;
+		delete library.failures[id];
+		const progress = new Channel<number>();
+		progress.onmessage = (bytes) => {
+			library.progress[id] = Math.min(99, Math.floor((bytes * 100) / (item.size + item.fonts)));
+		};
+		try {
+			await invoke('resource_install', { id, force, progress });
+		} catch (error) {
+			// L'API sert la dernière révision à URL stable. Ne jamais ignorer une empreinte périmée.
+			if (!id.startsWith('qc-') || !/^(integrity|size)$|\b404\b/.test(String(error))) throw error;
+			if (resourceInfo(id)?.sha256 === item.sha256)
+				await (refreshEditions ??= catalog('qc', true).finally(() => {
+					refreshEditions = undefined;
+				}));
+			const updated = resourceInfo(id);
+			if (!updated || updated.sha256 === item.sha256) throw error;
+			await invoke('resource_install', { id, force, progress });
+		}
+		if (force) changed(id);
+		else if (id === 'qpc4' && typeof window !== 'undefined')
+			window.dispatchEvent(new Event('qc-surface'));
+		checked.add(id);
+		if (
+			library.installed[id]?.item &&
+			(force || library.installed[id]?.item?.version !== item.version)
+		)
+			texts.delete(id);
+	})()
+		.catch((error) => {
+			library.failures[id] = true;
+			throw error;
+		})
+		.finally(async () => {
+			try {
+				await inventory();
+				if (force || id.startsWith('qc-')) rebuild();
+			} finally {
+				pending.delete(id);
+				delete library.progress[id];
+			}
+		});
+	pending.set(id, task);
+	return task;
+}
+
+/** @param {string} id Identifiant installé. @returns {Promise<void>} Retire les sources sans toucher aux projets. */
+export async function removeResource(id: string): Promise<void> {
+	await pending.get(id);
+	await invoke('resource_remove', { id });
+	checked.delete(id);
+	texts.delete(id);
+	delete library.failures[id];
+	await inventory();
+	rebuild();
+	changed(id);
+}
+
+/** @param {string} id Ressource remplacée ou retirée. @returns {void} Invalide les caches de rendu. */
+function changed(id: string): void {
+	if (typeof window === 'undefined') return;
+	window.dispatchEvent(new CustomEvent('qc-resource', { detail: id }));
+	if (id.startsWith('qpc') || id === 'riwayat') window.dispatchEvent(new Event('qc-surface'));
+}
+
+/** @param {string} id Pack. @param {string} name Entrée. @returns {Promise<ArrayBuffer>} Octets du profil courant. */
+export async function packBytes(id: string, name: string): Promise<ArrayBuffer> {
+	await installResource(id);
+	// Le canal IPC de secours de Tauri sérialise les octets en tableau JSON.
+	const bytes = await invoke<ArrayBuffer | number[]>('resource_read', { id, name });
+	return Array.isArray(bytes) ? Uint8Array.from(bytes).buffer : bytes;
+}
+
+/** @param {string} id Pack. @param {string} name Entrée. @returns {Promise<T>} Données JSON locales. */
+export async function packJson<T>(id: string, name: string): Promise<T> {
+	return JSON.parse(new TextDecoder().decode(await packBytes(id, name)));
+}
+
+/** @param {Edition} edition Source choisie. @returns {Promise<LocalText>} Édition complète partagée entre les projets. */
+export function editionText(edition: Edition): Promise<LocalText> {
+	const id = edition.key;
+	const existing = texts.get(id);
+	if (existing) return existing;
+	const task = (async () => {
+		await localLibrary();
+		if (!library.installed[id]?.item) await installResource(id);
+		try {
+			return await invoke<LocalText>('resource_verses', { id });
+		} catch {
+			await installResource(id, true);
+			return invoke<LocalText>('resource_verses', { id });
+		}
+	})().catch((error) => {
+		texts.delete(id);
+		throw new Error('resource_verses', { cause: error });
+	});
+	texts.set(id, task);
+	return task;
+}

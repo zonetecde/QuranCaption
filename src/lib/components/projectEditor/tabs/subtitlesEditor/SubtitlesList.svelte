@@ -1,8 +1,11 @@
 <script lang="ts">
-	import { exitManualWordByWordEdit } from '$lib/services/WbwHelper';
+	import { exitManualWordByWordEdit } from '$lib/services/translations/WbwHelper';
 	import { Clip, Duration, SubtitleClip } from '$lib/classes';
-	import { ClipWithTranslation, type PredefinedSubtitleClip } from '$lib/classes/Clip.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import {
+		ClipWithTranslation,
+		type PredefinedSubtitleClip
+	} from '$lib/classes/timeline/clips/Clip.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { untrack } from 'svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 

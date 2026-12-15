@@ -1,4 +1,4 @@
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 import { registerTimelineShortcuts } from '$lib/components/projectEditor/timeline/timelineShortcuts';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -8,13 +8,13 @@ import SubtitlesList from '$lib/components/projectEditor/tabs/subtitlesEditor/Su
 import SubtitlesWorkspace from '$lib/components/projectEditor/tabs/subtitlesEditor/SubtitlesWorkspace.svelte';
 import QuickTimelineEditorOverlay from '$lib/components/projectEditor/timeline/QuickTimelineEditorOverlay.svelte';
 
-import { Quran } from '$lib/classes/Quran';
+import { Quran } from '$lib/classes/quran/Quran';
 import { ProjectEditorTabs, SubtitleClip } from '$lib/classes';
-import Settings from '$lib/classes/Settings.svelte';
-import ShortcutService from '$lib/services/ShortcutService';
+import Settings from '$lib/classes/settings/Settings.svelte';
+import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
-import { globalState } from '$lib/runes/main.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import {
 	resetSubtitlesEditorProjectFixture,
 	setupSubtitlesEditorProjectFixture,

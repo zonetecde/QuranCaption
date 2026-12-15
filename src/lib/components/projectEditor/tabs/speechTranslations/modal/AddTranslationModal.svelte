@@ -3,11 +3,11 @@
 		translationCatalog,
 		library,
 		type TranslationLanguageData
-	} from '$lib/services/translationCatalog.svelte';
+	} from '$lib/services/translations/translationCatalog.svelte';
 	import type { Edition } from '$lib/classes';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { ProjectService } from '$lib/services/ProjectService';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { ProjectService } from '$lib/services/project/ProjectService';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { onDestroy } from 'svelte';
 	import { get } from 'svelte/store';

@@ -1,7 +1,7 @@
-import { editorSignal } from '$lib/editor/projectSession';
-import { insertMedia, planMediaInsertion, type MediaItem } from '$lib/editor/mediaInsertion';
+import { editorSignal } from '$lib/editor/session/projectSession';
+import { insertMedia, planMediaInsertion, type MediaItem } from '$lib/editor/media/mediaInsertion';
 import { projectTask } from '$lib/services/providers/projectTask';
-import type { Project } from '$lib/classes/Project';
+import type { Project } from '$lib/classes/project/Project';
 import { AssetType } from '$lib/classes/enums';
 import toast from 'svelte-5-french-toast';
 import ModalManager from '$lib/components/modals/ModalManager';

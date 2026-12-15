@@ -1,13 +1,13 @@
 <script lang="ts">
-	import Exporter from '$lib/classes/Exporter';
+	import Exporter from '$lib/services/export/Exporter';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
 	import TimeInput from './TimeInput.svelte';
 	import ExportFolderPicker from './ExportFolderPicker.svelte';
 	import { onMount } from 'svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 
 	let starting = $state(false);
 	onMount(() => {

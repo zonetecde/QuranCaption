@@ -1,16 +1,16 @@
 <script lang="ts">
 	import CompactSubtitleControls from './CompactSubtitleControls.svelte';
-	import { modalSheet } from '$lib/services/modalSheet.svelte';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import { SubtitleClip } from '$lib/classes';
-	import Settings from '$lib/classes/Settings.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { movePlayhead } from '../../timeline/timelineActions';
 	import {
 		markSubtitleStart,
 		setSubtitleBoundary,
 		splitSubtitle
-	} from '$lib/services/SubtitleActions';
+	} from '$lib/services/subtitles/SubtitleActions';
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import { fade } from 'svelte/transition';
 	import AutoSegmentationModal from './modal/AutoSegmentationModal.svelte';

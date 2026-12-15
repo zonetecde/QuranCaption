@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { translationTracks, type TranslationSource } from '$lib/core/tracks';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
-	import { SpeechTranslation, Translation } from '$lib/classes/Translation.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+	import { SpeechTranslation, Translation } from '$lib/classes/translations/Translation.svelte';
 	import { SubtitleClip, type Track } from '$lib/classes';
-	import type { Edition } from '$lib/classes/Edition';
-	import { timeToPixels } from '$lib/editor/timelineGeometry';
+	import type { Edition } from '$lib/classes/translations/Edition';
+	import { timeToPixels } from '$lib/editor/timeline/timelineGeometry';
 	import { touchTimeline as labels } from '$lib/i18n/touchTimeline';
 
 	let {

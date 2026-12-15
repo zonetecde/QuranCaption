@@ -1,5 +1,5 @@
-import type { Edition } from '$lib/classes/Edition';
-import type { Project } from '$lib/classes/Project';
+import type { Edition } from '$lib/classes/translations/Edition';
+import type { Project } from '$lib/classes/project/Project';
 import ModalManager from '$lib/components/modals/ModalManager';
 import LL from '$lib/i18n/i18n-svelte';
 import { projectTask } from '$lib/services/providers/projectTask';

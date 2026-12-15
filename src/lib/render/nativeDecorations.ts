@@ -1,29 +1,29 @@
-import SpeakersManager from '$lib/classes/Speaker';
-import type { SpeechClip } from '$lib/classes/SpeechClip.svelte';
-import type { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
+import SpeakersManager from '$lib/classes/project/Speaker';
+import type { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import type { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
 import {
 	CustomImageClip,
 	type CustomClip,
 	CustomTextClip,
 	type PredefinedSubtitleClip,
 	SubtitleClip
-} from '$lib/classes/Clip.svelte';
-import type { Style } from '$lib/classes/videoStyles/Style.svelte';
-import type { VerseRange } from '$lib/classes/VerseRange.svelte';
-import type { Project } from '$lib/classes/Project';
-import type { StyleName } from '$lib/classes/videoStyles/types';
-import { Quran } from '$lib/classes/Quran';
-import RecitersManager from '$lib/classes/Reciter';
-import type { SubtitleTrack } from '$lib/classes/Track.svelte';
+} from '$lib/classes/timeline/clips/Clip.svelte';
+import type { Style } from '$lib/classes/styles/Style.svelte';
+import type { VerseRange } from '$lib/classes/quran/VerseRange.svelte';
+import type { Project } from '$lib/classes/project/Project';
+import type { StyleName } from '$lib/classes/styles/types';
+import { Quran } from '$lib/classes/quran/Quran';
+import RecitersManager from '$lib/classes/quran/Reciter';
+import type { SubtitleTrack } from '$lib/classes/timeline/tracks';
 
-import { getTimedOverlayRanges } from '$lib/services/TimedOverlayRanges';
-import { getDisplayedVerseNumber } from '$lib/services/VerseNumberTimeline';
+import { getTimedOverlayRanges } from '$lib/services/styles/TimedOverlayRanges';
+import { getDisplayedVerseNumber } from '$lib/services/styles/VerseNumberTimeline';
 import {
 	getPreferredSurahTranslationLanguage,
 	getSurahTranslatedName,
 	getSurahTranslationTagValues,
 	resolveQuranTextTags
-} from '$lib/services/QuranTextTagResolver.svelte';
+} from '$lib/services/quran/QuranTextTagResolver.svelte';
 
 /** Références de la scène, calculées une fois par page ou par export. */
 export type SceneSource = {

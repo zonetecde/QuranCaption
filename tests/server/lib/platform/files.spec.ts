@@ -66,7 +66,7 @@ it('routes path operations through the same IPC bridge as Android exports', asyn
 it('loads the Android version through the export frame bridge', async () => {
 	vi.stubEnv('TAURI_ENV_PLATFORM', 'android');
 	vi.mocked(invoke).mockResolvedValue('1.2.62');
-	const { VersionService } = await import('$lib/services/VersionService.svelte');
+	const { VersionService } = await import('$lib/services/app/VersionService.svelte');
 	expect(await VersionService.getAppVersion()).toBe('1.2.62');
 	expect(invoke).toHaveBeenCalledWith('plugin:app|version');
 });

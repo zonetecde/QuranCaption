@@ -3,12 +3,12 @@
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import toast from 'svelte-5-french-toast';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { Quran } from '$lib/classes/Quran';
-	import Settings from '$lib/classes/Settings.svelte';
-	import { ExportState } from '$lib/classes/Exportation.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { AnalyticsService } from '$lib/services/AnalyticsService';
-	import { quranAuthService } from '$lib/services/QuranAuthService.svelte';
+	import { Quran } from '$lib/classes/quran/Quran';
+	import Settings from '$lib/classes/settings/Settings.svelte';
+	import { ExportState } from '$lib/classes/export/Exportation.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
+	import { quranAuthService } from '$lib/services/quran/QuranAuthService.svelte';
 	import {
 		createPrivateReflectionNote,
 		getCuratedReflections,
@@ -21,7 +21,7 @@
 		type PendingQuranReflection,
 		type QuranReflectionPreview,
 		type ReflectionSubmissionMode
-	} from '$lib/services/QuranReflectionService';
+	} from '$lib/services/quran/QuranReflectionService';
 
 	type ReflectionMode = ReflectionSubmissionMode;
 	type ReflectionStage = 'composer' | 'auth' | 'success';

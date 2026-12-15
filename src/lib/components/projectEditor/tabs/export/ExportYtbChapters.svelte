@@ -1,10 +1,10 @@
 <script lang="ts">
-	import Exporter from '$lib/classes/Exporter';
+	import Exporter from '$lib/services/export/Exporter';
 	import type { YouTubeChaptersChoice } from '$lib/services/export/youtubeChapters';
-	import { SubtitleClip } from '$lib/classes/Clip.svelte';
-	import Settings from '$lib/classes/Settings.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import { onMount } from 'svelte';
 	import { slide } from 'svelte/transition';
 	import ExportFolderPicker from './ExportFolderPicker.svelte';

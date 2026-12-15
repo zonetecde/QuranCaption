@@ -1,8 +1,8 @@
 <script lang="ts">
 	import '../app.css';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { browser } from '$app/environment';
-	import { library } from '$lib/services/translationCatalog.svelte';
+	import { library } from '$lib/services/translations/translationCatalog.svelte';
 	import LL, { locale, setLocale } from '$lib/i18n/i18n-svelte';
 	import { isLocale } from '$lib/i18n/i18n-util';
 	import { getLocaleDirection } from '$lib/i18n/direction';

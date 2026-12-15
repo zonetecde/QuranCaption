@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { ProjectService } from '$lib/services/ProjectService';
-	import { getProjectSession } from '$lib/editor/projectSession';
-	import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/Clip.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { ProjectService } from '$lib/services/project/ProjectService';
+	import { getProjectSession } from '$lib/editor/session/projectSession';
+	import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import NoTranslationsToShow from './NoTranslationsToShow.svelte';
 	import Translation from './translation/Translation.svelte';

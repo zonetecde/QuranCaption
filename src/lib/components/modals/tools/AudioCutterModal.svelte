@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { modalSheet } from '$lib/services/modalSheet.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { Asset } from '$lib/classes';
 	import { AssetType } from '$lib/classes/enums';
 	import { invoke } from '@tauri-apps/api/core';
@@ -8,7 +8,7 @@
 	import toast from 'svelte-5-french-toast';
 	import { get } from 'svelte/store';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 
 	interface Props {
 		close: () => void;

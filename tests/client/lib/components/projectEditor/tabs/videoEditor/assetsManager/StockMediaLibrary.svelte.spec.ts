@@ -3,8 +3,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { invoke } from '@tauri-apps/api/core';
 import StockMediaLibrary from '$lib/components/projectEditor/tabs/videoEditor/assetsManager/StockMediaLibrary.svelte';
 import type { StockMediaSource } from '$lib/components/projectEditor/tabs/videoEditor/assetsManager/stockMediaTypes';
-import Settings from '$lib/classes/Settings.svelte';
-import { globalState } from '$lib/runes/main.svelte';
+import Settings from '$lib/classes/settings/Settings.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 

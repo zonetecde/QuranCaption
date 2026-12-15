@@ -1,6 +1,6 @@
 <script lang="ts">
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { loadCommunity } from '../actions/communityActions';
 	import PresetFilters from './PresetFilters.svelte';
 	import PresetCard from './PresetCard.svelte';

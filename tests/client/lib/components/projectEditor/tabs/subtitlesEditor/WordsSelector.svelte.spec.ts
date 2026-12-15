@@ -2,8 +2,8 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { tick } from 'svelte';
 
-import { globalState } from '$lib/runes/main.svelte';
-import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/Clip.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
+import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import WordsSelector from '$lib/components/projectEditor/selection/WordsSelector.svelte';
 import {
 	resetSubtitlesEditorProjectFixture,
@@ -58,7 +58,7 @@ const toastMock = vi.hoisted(() => ({
 	warning: vi.fn()
 }));
 
-vi.mock('$lib/services/ShortcutService', () => ({
+vi.mock('$lib/services/shortcuts/ShortcutService', () => ({
 	default: {
 		registerShortcuts: (bindings: Parameters<typeof shortcutMock.registerShortcut>[0][]) => {
 			bindings.forEach(shortcutMock.registerShortcut);

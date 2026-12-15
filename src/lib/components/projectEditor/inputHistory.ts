@@ -1,8 +1,8 @@
 import { desktopShortcuts } from '$lib/platform/capabilities';
-import { matchesKey } from '$lib/services/shortcutKeys';
-import { getProjectSession } from '$lib/editor/projectSession';
-import { globalState } from '$lib/runes/main.svelte';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+import { matchesKey } from '$lib/services/shortcuts/shortcutKeys';
+import { getProjectSession } from '$lib/editor/session/projectSession';
+import { globalState } from '$lib/runes/globalState.svelte';
+import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 
 /**
  * Regroupe les événements input d'un curseur ou d'un sélecteur de couleur natif.

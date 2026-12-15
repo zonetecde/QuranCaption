@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { ProjectService } from '$lib/services/ProjectService';
+	import { ProjectService } from '$lib/services/project/ProjectService';
 	import { projectTask } from '$lib/services/providers/projectTask';
-	import { ManualAiSession } from '$lib/services/ManualAiSession.svelte';
+	import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
 	import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		applyAiTranslationReviewIssues,
 		buildAiTranslationReviewBatches,
@@ -12,15 +12,15 @@
 		runAiTranslationReviewBatch,
 		validateAiTranslationReviewBatchResult,
 		type AiTranslationReviewIssue
-	} from '$lib/services/AiTranslationReviewService';
-	import type { AdvancedTrimUsage } from '$lib/services/AdvancedAITrimming';
+	} from '$lib/services/ai/AiTranslationReviewService';
+	import type { AdvancedTrimUsage } from '$lib/services/ai/AdvancedAITrimming';
 	import {
 		AiStreamChunkBuffer,
 		runAiWorkerPool,
 		type AiStreamChunkKind,
 		type AiStreamChunkUpdate,
 		type AiStreamWorker
-	} from '$lib/services/AiWorkerPool';
+	} from '$lib/services/ai/AiWorkerPool';
 	import { onDestroy, onMount } from 'svelte';
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';

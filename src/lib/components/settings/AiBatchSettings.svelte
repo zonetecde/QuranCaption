@@ -1,12 +1,12 @@
 <script lang="ts">
-	import Settings from '$lib/classes/Settings.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		ANALYSIS_BATCH_SIZES,
 		TRANSLATION_BATCH_SIZES,
 		getAiBatchLimits
-	} from '$lib/services/AiBatchSettings';
+	} from '$lib/services/ai/AiBatchSettings';
 
 	const copy = $derived($LL.settings.aiBatches);
 	const settings = $derived(globalState.settings!.aiTranslationSettings);

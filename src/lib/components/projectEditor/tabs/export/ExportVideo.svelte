@@ -2,11 +2,11 @@
 	import { invoke } from '@tauri-apps/api/core';
 	import { normalizeTimeMs } from '$lib/core/time';
 	import { isAndroid } from '$lib/platform/capabilities';
-	import Exporter from '$lib/classes/Exporter';
-	import { getProjectSession } from '$lib/editor/projectSession';
+	import Exporter from '$lib/services/export/Exporter';
+	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import Settings, { type PerformanceProfile } from '$lib/classes/Settings.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import Settings, { type PerformanceProfile } from '$lib/classes/settings/Settings.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { slide } from 'svelte/transition';
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';
@@ -15,10 +15,10 @@
 	import { VerseRange } from '$lib/classes';
 	import ExportFolderPicker from './ExportFolderPicker.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import { open } from '@tauri-apps/plugin-dialog';
-	import type { ExportSkipRange } from '$lib/classes/ProjectEditorState.svelte';
-	import { ClipWithTranslation } from '$lib/classes/Clip.svelte';
+	import type { ExportSkipRange } from '$lib/classes/project/ProjectEditorState.svelte';
+	import { ClipWithTranslation } from '$lib/classes/timeline/clips/Clip.svelte';
 	import VerseRangeSlider from './VerseRangeSlider.svelte';
 	import {
 		buildMeaningExportPrompts,
@@ -26,12 +26,12 @@
 		validateMeaningExportRanges,
 		type MeaningExportRange,
 		type MeaningExportRangeValidationResult
-	} from '$lib/services/MeaningExportRangeService';
+	} from '$lib/services/export/MeaningExportRangeService';
 	import {
 		buildTextAIRequestBody,
 		extractTextFromResponse,
 		parseAiJsonResponse
-	} from '$lib/services/TextAIRequest';
+	} from '$lib/services/ai/TextAIRequest';
 
 	import { display } from '$lib/runes/display.svelte';
 

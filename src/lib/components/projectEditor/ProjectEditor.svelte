@@ -1,24 +1,24 @@
 <script lang="ts">
-	import ShortcutService from '$lib/services/ShortcutService';
+	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
-	import { ProjectService } from '$lib/services/ProjectService';
-	import { getProjectSession } from '$lib/editor/projectSession';
-	import { preferences } from '$lib/editor/projectFile';
+	import { ProjectService } from '$lib/services/project/ProjectService';
+	import { getProjectSession } from '$lib/editor/session/projectSession';
+	import { preferences } from '$lib/editor/session/projectFile';
 	import { onMount, tick, untrack } from 'svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import Navigator from './Navigator.svelte';
 	import ProjectSearchOverlay from './ProjectSearchOverlay.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { ProjectEditorTabs } from '$lib/classes';
-	import { goToAdjacentSubtitleFromCursor } from '$lib/services/SubtitleNavigation';
+	import { goToAdjacentSubtitleFromCursor } from '$lib/services/subtitles/SubtitleNavigation';
 	import VideoEditor from './tabs/videoEditor/VideoEditor.svelte';
 	import SpeechSubtitlesEditor from './tabs/speechSubtitles/SubtitlesEditor.svelte';
 	import SubtitlesEditor from './tabs/subtitlesEditor/SubtitlesEditor.svelte';
 	import TranslationsEditor from './tabs/translationsEditor/TranslationsEditor.svelte';
 	import StyleEditor from './tabs/styleEditor/StyleEditor.svelte';
 	import Export from './tabs/export/Export.svelte';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-	import { AnalyticsService } from '$lib/services/AnalyticsService';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 	import EditorJourneyGuide from './EditorJourneyGuide.svelte';
 	import {
 		canPasteTimelineAsset,

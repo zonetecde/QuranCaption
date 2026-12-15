@@ -1,24 +1,24 @@
 <script lang="ts">
-	import { getSpeakerDisplayName } from '$lib/services/SpeakerLibrary';
+	import { getSpeakerDisplayName } from '$lib/services/speech/SpeakerLibrary';
 	import { ProjectDetail } from '$lib/classes';
-	import { ProjectService } from '$lib/services/ProjectService';
+	import { ProjectService } from '$lib/services/project/ProjectService';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 	import { getStatusLabel } from '$lib/i18n/statusMapper';
-	import ContextMenu from '$lib/components/ContextMenu.svelte';
-	import Item from '$lib/components/MenuItem.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import EditableText from '../misc/EditableText.svelte';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import EditableText from '../shared/EditableText.svelte';
 	import ModalManager from '../modals/ModalManager';
 	import ProjectTypeSelector from './ProjectTypeSelector.svelte';
-	import { Status } from '$lib/classes/Status';
+	import { Status } from '$lib/classes/project/Status';
 	import { slide } from 'svelte/transition';
-	import { openProject } from '$lib/editor/openProject';
-	import { discordService } from '$lib/services/DiscordService';
+	import { openProject } from '$lib/editor/session/openProject';
+	import { discordService } from '$lib/services/app/DiscordService';
 	import { onDestroy } from 'svelte';
-	import Exporter from '$lib/classes/Exporter';
+	import Exporter from '$lib/services/export/Exporter';
 	import toast from 'svelte-5-french-toast';
-	import { AnalyticsService } from '$lib/services/AnalyticsService';
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 
 	let contextMenu: ReturnType<typeof ContextMenu> | undefined = $state(undefined);
 

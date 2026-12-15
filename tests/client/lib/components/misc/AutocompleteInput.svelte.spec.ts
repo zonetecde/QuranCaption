@@ -2,7 +2,7 @@ import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { tick } from 'svelte';
 
-import AutocompleteInput from '$lib/components/misc/AutocompleteInput.svelte';
+import AutocompleteInput from '$lib/components/shared/AutocompleteInput.svelte';
 
 function renderAutocomplete(
 	props: Partial<{

@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { translationCatalog } from '$lib/services/translationCatalog.svelte';
-	import { ProjectService } from '$lib/services/ProjectService';
-	import Settings from '$lib/classes/Settings.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { markInvalidAdvancedTrimTranslations } from '$lib/services/AdvancedAITrimming';
-	import { WBW_TRANSLATION_LANGUAGES } from '$lib/services/WbwTranslationService';
+	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
+	import { ProjectService } from '$lib/services/project/ProjectService';
+	import Settings from '$lib/classes/settings/Settings.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { markInvalidAdvancedTrimTranslations } from '$lib/services/ai/AdvancedAITrimming';
+	import { WBW_TRANSLATION_LANGUAGES } from '$lib/services/translations/WbwTranslationService';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 	import { onDestroy } from 'svelte';

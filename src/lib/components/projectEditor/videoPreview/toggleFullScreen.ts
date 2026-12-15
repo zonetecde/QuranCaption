@@ -1,6 +1,6 @@
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { get } from 'svelte/store';
-import type { VideoPreviewState } from '$lib/classes/ProjectEditorState.svelte';
+import type { VideoPreviewState } from '$lib/classes/project/ProjectEditorState.svelte';
 import ModalManager from '$lib/components/modals/ModalManager';
 import LL from '$lib/i18n/i18n-svelte';
 import { capabilities } from '$lib/platform/capabilities';

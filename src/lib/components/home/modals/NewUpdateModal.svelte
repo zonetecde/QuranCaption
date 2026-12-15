@@ -1,5 +1,5 @@
 ﻿<script lang="ts">
-	import { modalSheet } from '$lib/services/modalSheet.svelte';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
 	import MarkdownIt from 'markdown-it';
@@ -11,8 +11,8 @@
 		VersionService,
 		releasePrefix,
 		type UpdateInfo
-	} from '$lib/services/VersionService.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	} from '$lib/services/app/VersionService.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 
 	let { update, resolve }: { update: UpdateInfo; resolve: () => void } = $props();

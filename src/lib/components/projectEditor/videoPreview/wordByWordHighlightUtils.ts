@@ -1,13 +1,13 @@
 import { durationMs, relativeTo, timelineSeconds, toSeconds } from '$lib/core/time';
-import type { SubtitleClip } from '$lib/classes/Clip.svelte';
-import { Utilities } from '$lib/classes/misc/Utilities';
-import type { SegmentationWordTimestamp } from '$lib/services/AutoSegmentation';
-import { getWordGlowCss } from '$lib/services/TextEffects';
+import type { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { Utilities } from '$lib/core/Utilities';
+import type { SegmentationWordTimestamp } from '$lib/services/segmentation/AutoSegmentation';
+import { getWordGlowCss } from '$lib/services/styles/TextEffects';
 import {
 	isWordByWordVisualEnabled,
 	type ResolveStyleValue
-} from '$lib/services/StyleVisualResolver';
-export { isWordByWordVisualEnabled as isWordByWordHighlightEnabled } from '$lib/services/StyleVisualResolver';
+} from '$lib/services/styles/StyleVisualResolver';
+export { isWordByWordVisualEnabled as isWordByWordHighlightEnabled } from '$lib/services/styles/StyleVisualResolver';
 
 export type WordByWordHighlightState = {
 	enabled: boolean;

@@ -1,11 +1,11 @@
-import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
-import type { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
+import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import type { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
 import {
 	PredefinedSubtitleClip,
 	SubtitleClip,
 	type VisualMergeMode
-} from '$lib/classes/Clip.svelte';
-import type { SubtitleTrack, VisualMergeSelection } from '$lib/classes/Track.svelte';
+} from '$lib/classes/timeline/clips/Clip.svelte';
+import type { SubtitleTrack, VisualMergeSelection } from '$lib/classes/timeline/tracks';
 
 /**
  * Retourne le mode merge actif si la selection correspond exactement a un groupe.

@@ -1,9 +1,12 @@
 <script lang="ts">
 	import AIReasoningControls from './AIReasoningControls.svelte';
-	import { TEXT_AI_PRESETS as speechPresets, type TextAIPreset } from '$lib/services/AIReasoning';
+	import {
+		TEXT_AI_PRESETS as speechPresets,
+		type TextAIPreset
+	} from '$lib/services/ai/AIReasoning';
 
-	import { globalState } from '$lib/runes/main.svelte';
-	import { maskApiKey } from '$lib/services/AdvancedAITrimming';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { maskApiKey } from '$lib/services/ai/AdvancedAITrimming';
 	import LL from '$lib/i18n/i18n-svelte';
 
 	let {

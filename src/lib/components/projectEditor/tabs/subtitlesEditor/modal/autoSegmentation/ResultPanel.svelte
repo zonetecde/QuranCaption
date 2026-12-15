@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { getSharedWizard } from './sharedWizard';
-	import { Quran } from '$lib/classes/Quran';
-	import { audioNormalizationStatus } from '$lib/services/autoSegmentation/audio-normalize.svelte';
+	import { Quran } from '$lib/classes/quran/Quran';
+	import { audioNormalizationStatus } from '$lib/services/segmentation/audio-normalize.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 	import toast from 'svelte-5-french-toast';

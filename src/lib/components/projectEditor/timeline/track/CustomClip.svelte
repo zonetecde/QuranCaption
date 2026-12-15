@@ -2,15 +2,15 @@
 	import ClipCommands from '../ClipCommands.svelte';
 	import { normalizeTimeMs } from '$lib/core/time';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import { CustomTextClip } from '$lib/classes/Clip.svelte';
+	import { CustomTextClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { createTimelineDrag, timelineTools } from '../timelineDrag';
 	const drag = createTimelineDrag();
 	const tools = timelineTools();
-	import { timeToPixels, pixelsToTime } from '$lib/editor/timelineGeometry';
+	import { timeToPixels, pixelsToTime } from '$lib/editor/timeline/timelineGeometry';
 	import type { Track } from '$lib/classes';
-	import { globalState } from '$lib/runes/main.svelte';
-	import ContextMenu from '$lib/components/ContextMenu.svelte';
-	import Item from '$lib/components/MenuItem.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
 	import { flushSync } from 'svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import {
@@ -19,7 +19,7 @@
 		GlobalTimedOverlayTimelineClip,
 		type TimelineCustomClipLike
 	} from './timelineCustomClip';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import {
 		selectedClipIds,
 		canPasteTimelineAsset,

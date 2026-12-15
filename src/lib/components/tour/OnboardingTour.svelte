@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { globalState } from '$lib/runes/main.svelte';
-	import Settings from '$lib/classes/Settings.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 
 	const journeyCopy = $derived($LL.editor);

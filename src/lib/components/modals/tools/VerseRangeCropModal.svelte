@@ -1,16 +1,16 @@
 <script lang="ts">
-	import { clearSelection } from '$lib/editor/selection';
-	import { modalSheet } from '$lib/services/modalSheet.svelte';
+	import { clearSelection } from '$lib/editor/selection/selection';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import { AssetClip, AssetType, Clip, SubtitleClip, TrackType } from '$lib/classes';
-	import { CustomClip } from '$lib/classes/Clip.svelte';
+	import { CustomClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import VerseRangeSlider from '$lib/components/projectEditor/tabs/export/VerseRangeSlider.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { getProjectSession, projectChanged } from '$lib/editor/projectSession';
-	import { revalidateTrackTransitions } from '$lib/editor/timelineTransitions';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { getProjectSession, projectChanged } from '$lib/editor/session/projectSession';
+	import { revalidateTrackTransitions } from '$lib/editor/timeline/timelineTransitions';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
-	import { syncTimedOverlayLegacyRange } from '$lib/services/TimedOverlayRanges';
+	import { syncTimedOverlayLegacyRange } from '$lib/services/styles/TimedOverlayRanges';
 	import { get } from 'svelte/store';
 	import { slide } from 'svelte/transition';
 	import toast from 'svelte-5-french-toast';

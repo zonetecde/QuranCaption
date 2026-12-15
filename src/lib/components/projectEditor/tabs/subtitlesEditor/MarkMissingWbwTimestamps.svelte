@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import toast from 'svelte-5-french-toast';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
@@ -8,8 +8,11 @@
 		computeMissingWbwTimestamps,
 		getSubtitleClipsWithoutWbwTimestamps,
 		markSubtitlesWithoutWbwTimestampsForReview
-	} from '$lib/services/AutoSegmentation';
-	import { isWbwComputeBusy, runWbwCompute } from '$lib/services/WbwComputeStore.svelte';
+	} from '$lib/services/segmentation/AutoSegmentation';
+	import {
+		isWbwComputeBusy,
+		runWbwCompute
+	} from '$lib/services/translations/WbwComputeStore.svelte';
 
 	let missingWbwSegmentsCount = $derived(
 		getSubtitleClipsWithoutWbwTimestamps(globalState.currentProject!).length

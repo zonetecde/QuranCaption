@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { modalSheet } from '$lib/services/modalSheet.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { slide } from 'svelte/transition';
 	import toast from 'svelte-5-french-toast';
 	import { get } from 'svelte/store';

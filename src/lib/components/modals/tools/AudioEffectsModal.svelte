@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { modalSheet } from '$lib/services/modalSheet.svelte';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
 	import { Asset, AssetClip, AssetType, TrackType } from '$lib/classes';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { getProjectSession, projectChanged } from '$lib/editor/projectSession';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { getProjectSession, projectChanged } from '$lib/editor/session/projectSession';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
 	import { convertFileSrc, invoke } from '@tauri-apps/api/core';

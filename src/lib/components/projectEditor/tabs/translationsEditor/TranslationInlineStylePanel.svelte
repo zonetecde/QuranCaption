@@ -1,11 +1,14 @@
 <script lang="ts">
-	import { getProjectSession } from '$lib/editor/projectSession';
+	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import { projectTask } from '$lib/services/providers/projectTask';
-	import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
+	import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { ClipWithTranslation } from '$lib/classes/Clip.svelte';
-	import { SpeechTranslation, VerseTranslation } from '$lib/classes/Translation.svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { ClipWithTranslation } from '$lib/classes/timeline/clips/Clip.svelte';
+	import {
+		SpeechTranslation,
+		VerseTranslation
+	} from '$lib/classes/translations/Translation.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 
 	const translationsEditorState = $derived(

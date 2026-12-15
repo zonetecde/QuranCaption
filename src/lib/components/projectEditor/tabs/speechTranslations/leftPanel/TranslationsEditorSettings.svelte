@@ -1,9 +1,9 @@
 <script lang="ts">
-	import Settings from '$lib/classes/Settings.svelte';
+	import Settings from '$lib/classes/settings/Settings.svelte';
 	import type { Edition } from '$lib/classes';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { WBW_TRANSLATION_LANGUAGES } from '$lib/services/WbwTranslationService';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { WBW_TRANSLATION_LANGUAGES } from '$lib/services/translations/WbwTranslationService';
 	import { onDestroy } from 'svelte';
 	import EditionViewer from './EditionViewer.svelte';
 

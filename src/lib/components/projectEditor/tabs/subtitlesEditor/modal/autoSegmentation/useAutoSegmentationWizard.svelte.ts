@@ -2,9 +2,9 @@ import toast from 'svelte-5-french-toast';
 import { projectTask } from '$lib/services/providers/projectTask';
 import { capabilities } from '$lib/platform/capabilities';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import type { AutoSegmentationSettings } from '$lib/classes/Settings.svelte';
+import type { AutoSegmentationSettings } from '$lib/classes/settings/Settings.svelte';
 import ModalManager from '$lib/components/modals/ModalManager';
-import { globalState } from '$lib/runes/main.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import {
 	checkLocalSegmentationStatus,
 	getAutoSegmentationAudioInfo,
@@ -20,8 +20,8 @@ import {
 	type SegmentationDevice,
 	type SegmentationRiwayah,
 	type SegmentationMode
-} from '$lib/services/AutoSegmentation';
-import { notifyLongTaskCompletion } from '$lib/services/UserAttentionService';
+} from '$lib/services/segmentation/AutoSegmentation';
+import { notifyLongTaskCompletion } from '$lib/services/app/UserAttentionService';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import {

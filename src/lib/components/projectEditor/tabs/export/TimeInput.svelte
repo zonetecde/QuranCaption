@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { timelineMsToSeconds, timelineSecondsToMs } from '$lib/core/time';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 
 	const LL_ = get(LL);
 

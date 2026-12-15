@@ -5,7 +5,7 @@
 	import { display } from '$lib/runes/display.svelte';
 	import { capabilities } from '$lib/platform/capabilities';
 	import { materializeSelectedFile } from '$lib/platform/files';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { mount, onDestroy, onMount } from 'svelte';
 	import AssetViewer from './AssetViewer.svelte';
 	import { getCurrentWebview } from '@tauri-apps/api/webview';
@@ -16,11 +16,11 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 	import { AssetType, SourceType, Asset } from '$lib/classes';
-	import { getProjectSession } from '$lib/editor/projectSession';
+	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import toast from 'svelte-5-french-toast';
-	import ContextMenu from '$lib/components/ContextMenu.svelte';
-	import Item from '$lib/components/MenuItem.svelte';
+	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import Item from '$lib/components/shared/MenuItem.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 
 	let unlisten: () => void;

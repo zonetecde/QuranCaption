@@ -1,7 +1,7 @@
-import type { Category, Style } from '$lib/classes/VideoStyle.svelte';
+import type { Category, Style } from '$lib/classes/styles';
 import LL from '$lib/i18n/i18n-svelte';
 import { getStyleName } from '$lib/i18n/styleMapper';
-import { globalState } from '$lib/runes/main.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import { get } from 'svelte/store';
 
 /**

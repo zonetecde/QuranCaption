@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { isAndroid } from '$lib/platform/capabilities';
 	import { withSelectedFile } from '$lib/platform/files';
-	import Exporter from '$lib/classes/Exporter';
+	import Exporter from '$lib/services/export/Exporter';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import { ProjectService, parseProjectsBackup } from '$lib/services/ProjectService';
+	import { ProjectService, parseProjectsBackup } from '$lib/services/project/ProjectService';
 	import { BatchService } from '$lib/services/batch/BatchService';
 	import { invoke } from '@tauri-apps/api/core';
 	import { open } from '@tauri-apps/plugin-dialog';

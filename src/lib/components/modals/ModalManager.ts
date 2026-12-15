@@ -5,11 +5,11 @@ import Input from './Input.svelte';
 import Error from './Error.svelte';
 import DeleteConfirmation from './DeleteConfirmation.svelte';
 import type { Edition } from '$lib/classes';
-import { type UpdateInfo } from '$lib/services/VersionService.svelte';
+import { type UpdateInfo } from '$lib/services/app/VersionService.svelte';
 import LL from '$lib/i18n/i18n-svelte';
-import type Exportation from '$lib/classes/Exportation.svelte';
-import { ManualAiSession } from '$lib/services/ManualAiSession.svelte';
-import ManualAiPromptModal from './ManualAiPromptModal.svelte';
+import type Exportation from '$lib/classes/export/Exportation.svelte';
+import { ManualAiSession } from '$lib/services/ai/ManualAiSession.svelte';
+import ManualAiPromptModal from '../ai/ManualAiPromptModal.svelte';
 
 type YouTubePublicationUpdate = {
 	status: 'uploading' | 'published' | 'failed';
@@ -29,7 +29,7 @@ export default class ModalManager {
 	private static async speechTool(
 		load: () => Promise<{ default: Component<{ close: () => void }> }>
 	): Promise<void> {
-		const { globalState } = await import('$lib/runes/main.svelte');
+		const { globalState } = await import('$lib/runes/globalState.svelte');
 		const project = globalState.currentProject;
 		if (project?.kind !== 'speech') return;
 		const tool = await load();
@@ -167,14 +167,14 @@ export default class ModalManager {
 	}
 
 	static async settingsModal(): Promise<void> {
-		const { globalState } = await import('$lib/runes/main.svelte');
+		const { globalState } = await import('$lib/runes/globalState.svelte');
 		globalState.uiState.openSettingsSectionDirectly = false;
 		globalState.uiState.isSettingsOpen = !globalState.uiState.isSettingsOpen;
 	}
 
 	/** Ouvre le panneau de gestion des outils multimédias. @returns {Promise<void>} Ouverture du panneau. */
 	static async mediaDependenciesSettings(): Promise<void> {
-		const { globalState } = await import('$lib/runes/main.svelte');
+		const { globalState } = await import('$lib/runes/globalState.svelte');
 		globalState.uiState.settingsTab = 'media-dependencies';
 		globalState.uiState.openSettingsSectionDirectly = true;
 		globalState.uiState.isSettingsOpen = true;
@@ -424,7 +424,7 @@ export default class ModalManager {
 		exportation: Exportation,
 		onUpdate: (update: YouTubePublicationUpdate) => void
 	): Promise<void> {
-		const { default: YouTubeUploadModal } = await import('../YouTubeUploadModal.svelte');
+		const { default: YouTubeUploadModal } = await import('../export/YouTubeUploadModal.svelte');
 		return new Promise<void>((resolve) => {
 			const container = document.createElement('div');
 			container.classList.add('modal-wrapper');
@@ -581,7 +581,7 @@ export default class ModalManager {
 	 * @returns {Promise<void>} Résolution après fermeture de la modale.
 	 */
 	static async askTranslationModal(edition: Edition): Promise<void> {
-		const { globalState } = await import('$lib/runes/main.svelte');
+		const { globalState } = await import('$lib/runes/globalState.svelte');
 		const project = globalState.currentProject;
 		const { default: AskIAModal } =
 			project?.kind === 'speech'

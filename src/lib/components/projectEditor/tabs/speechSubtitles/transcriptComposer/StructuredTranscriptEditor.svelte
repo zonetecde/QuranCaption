@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { matchesKey } from '$lib/services/shortcutKeys';
+	import { matchesKey } from '$lib/services/shortcuts/shortcutKeys';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import { display } from '$lib/runes/display.svelte';
-	import Settings from '$lib/classes/Settings.svelte';
-	import { Quran } from '$lib/classes/Quran';
+	import Settings from '$lib/classes/settings/Settings.svelte';
+	import { Quran } from '$lib/classes/quran/Quran';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		citationPart,
 		quranPart,

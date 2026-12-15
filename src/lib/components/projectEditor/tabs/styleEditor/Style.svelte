@@ -4,26 +4,26 @@
 </script>
 
 <script lang="ts">
-	import QPCFontProvider from '$lib/services/FontProvider';
+	import QPCFontProvider from '$lib/services/styles/FontProvider';
 	import RiwayahProvider, {
 		getRiwayahForFontFamily,
 		isNonHafsRiwayah
-	} from '$lib/services/RiwayahProvider';
+	} from '$lib/services/quran/RiwayahProvider';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { styleLabelId } from './styleDependencies';
 	import { normalizeTimeMs } from '$lib/core/time';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { slide } from 'svelte/transition';
-	import type { Style, StyleName } from '$lib/classes/VideoStyle.svelte';
-	import type { CustomClip } from '$lib/classes/Clip.svelte';
+	import type { Style, StyleName } from '$lib/classes/styles';
+	import type { CustomClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { default as StyleComponent } from '$lib/components/projectEditor/tabs/styleEditor/Style.svelte';
 	import toast from 'svelte-5-french-toast';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
 	import { getStyleName, getStyleDescription } from '$lib/i18n/styleMapper';
-	import { applyStyleMutation } from '$lib/services/StyleMutationService';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { applyStyleMutation } from '$lib/services/styles/StyleMutationService';
+	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import AyahImageControl from './controls/AyahImageControl.svelte';
 	import BracketsFontControl from './controls/BracketsFontControl.svelte';
 	import BasmalaStyleControl from './controls/BasmalaStyleControl.svelte';
@@ -40,8 +40,8 @@
 	import TimedRangesControl from './controls/TimedRangesControl.svelte';
 	import KeyframeControls from './KeyframeControls.svelte';
 	import { asDimensionValue, msToTimeValue } from './controls/utils';
-	import { getTimedOverlayRanges } from '$lib/services/TimedOverlayRanges';
-	import { isGlobalClipStyleId } from '$lib/classes/videoStyles/styleRuntime';
+	import { getTimedOverlayRanges } from '$lib/services/styles/TimedOverlayRanges';
+	import { isGlobalClipStyleId } from '$lib/classes/styles/styleRuntime';
 
 	const LL_ = get(LL);
 	const NON_ANIMATABLE_STYLE_IDS = new Set([

@@ -3,13 +3,13 @@
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { onDestroy, untrack } from 'svelte';
 	import { AssetClip, TrackType } from '$lib/classes';
-	import Settings, { SettingsTab } from '$lib/classes/Settings.svelte';
+	import Settings, { SettingsTab } from '$lib/classes/settings/Settings.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { transcribeProjectAudio } from '$lib/services/SpeechToTextService';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { transcribeProjectAudio } from '$lib/services/speech/SpeechToTextService';
 	import toast from 'svelte-5-french-toast';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import { getSpeechTrack } from '$lib/editor/speech';
+	import { getSpeechTrack } from '$lib/editor/subtitles/speech';
 
 	let { close }: { close: () => void } = $props();
 	const project = untrack(() => globalState.currentProject!);

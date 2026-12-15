@@ -11,19 +11,19 @@ import {
 	Timeline,
 	TrackType
 } from '$lib/classes';
-import { AssetTrack } from '$lib/classes/Track.svelte';
-import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
-import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
-import Settings from '$lib/classes/Settings.svelte';
-import { globalState } from '$lib/runes/main.svelte';
+import { AssetTrack } from '$lib/classes/timeline/tracks';
+import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
+import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+import Settings from '$lib/classes/settings/Settings.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import SpeechToTextModal from '$lib/components/modals/tools/SpeechToTextModal.svelte';
 import TranscriptKeySettings from '$lib/components/settings/TranscriptKeySettings.svelte';
 
 import SettingsModal from '$lib/components/settings/Settings.svelte';
-import { transcribeProjectAudio } from '$lib/services/SpeechToTextService';
-import { rearrangeProjectSubtitles } from '$lib/services/SubtitleRearrangementService';
+import { transcribeProjectAudio } from '$lib/services/speech/SpeechToTextService';
+import { rearrangeProjectSubtitles } from '$lib/services/subtitles/SubtitleRearrangementService';
 import RearrangeSubtitlesModal from '$lib/components/modals/tools/RearrangeSubtitlesModal.svelte';
 import SubtitlesEditorSettings from '$lib/components/projectEditor/tabs/speechSubtitles/SubtitlesEditorSettings.svelte';
 import ModalManager from '$lib/components/modals/ModalManager';
@@ -34,11 +34,11 @@ vi.mock('@tauri-apps/plugin-opener', async (importOriginal) => ({
 	openUrl: vi.fn(async () => {})
 }));
 
-vi.mock('$lib/services/SpeechToTextService', async (importOriginal) => ({
-	...(await importOriginal<typeof import('$lib/services/SpeechToTextService')>()),
+vi.mock('$lib/services/speech/SpeechToTextService', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/services/speech/SpeechToTextService')>()),
 	transcribeProjectAudio: vi.fn()
 }));
-vi.mock('$lib/services/SubtitleRearrangementService', () => ({
+vi.mock('$lib/services/subtitles/SubtitleRearrangementService', () => ({
 	rearrangeProjectSubtitles: vi.fn()
 }));
 

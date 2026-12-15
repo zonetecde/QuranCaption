@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { modalSheet } from '$lib/services/modalSheet.svelte';
-	import type { QuranCollection } from '$lib/types/quranAuth';
-	import { quranAuthService } from '$lib/services/QuranAuthService.svelte';
+	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
+	import type { QuranCollection } from '$lib/services/quran/quranAuth';
+	import { quranAuthService } from '$lib/services/quran/QuranAuthService.svelte';
 	import toast from 'svelte-5-french-toast';
 	import { onMount } from 'svelte';
 	import { get } from 'svelte/store';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { AnalyticsService } from '$lib/services/AnalyticsService';
+	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 
 	let {
 		surah,

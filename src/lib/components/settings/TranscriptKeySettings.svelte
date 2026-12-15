@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onDestroy } from 'svelte';
-	import Settings, { SettingsTab } from '$lib/classes/Settings.svelte';
+	import Settings, { SettingsTab } from '$lib/classes/settings/Settings.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 
 	import { openUrl } from '@tauri-apps/plugin-opener';
 

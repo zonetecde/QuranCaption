@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
-	import ShortcutService from '$lib/services/ShortcutService';
+	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import type { Batch } from '$lib/classes';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
+	import { globalState } from '$lib/runes/globalState.svelte';
 	import { BatchService } from '$lib/services/batch/BatchService';
 	import { getBatchSegmentationReviewCounts } from '$lib/services/batch/BatchSegmentationReview';
-	import { getProjectTranslationReviewCounts } from '$lib/services/TranslationFetchService';
+	import { getProjectTranslationReviewCounts } from '$lib/services/translations/TranslationFetchService';
 	import {
 		deleteCurrentBatchReviewProject,
 		leaveBatchReview,

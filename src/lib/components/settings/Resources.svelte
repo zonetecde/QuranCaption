@@ -7,8 +7,8 @@
 		removeResource,
 		installResource,
 		resourceInfo
-	} from '$lib/services/translationCatalog.svelte';
-	import QPCFontProvider from '$lib/services/FontProvider';
+	} from '$lib/services/translations/translationCatalog.svelte';
+	import QPCFontProvider from '$lib/services/styles/FontProvider';
 	import toast from 'svelte-5-french-toast';
 
 	const copy = $derived($LL.settings.resources);

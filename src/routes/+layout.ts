@@ -1,17 +1,17 @@
-import SpeakersManager from '$lib/classes/Speaker';
-import { syncLibrary } from '$lib/services/translationCatalog.svelte';
-import { Quran } from '$lib/classes/Quran';
-import RecitersManager from '$lib/classes/Reciter';
-import { loadSurahNameTranslations } from '$lib/services/QuranTextTagResolver.svelte';
-import Settings from '$lib/classes/Settings.svelte';
+import SpeakersManager from '$lib/classes/project/Speaker';
+import { syncLibrary } from '$lib/services/translations/translationCatalog.svelte';
+import { Quran } from '$lib/classes/quran/Quran';
+import RecitersManager from '$lib/classes/quran/Reciter';
+import { loadSurahNameTranslations } from '$lib/services/quran/QuranTextTagResolver.svelte';
+import Settings from '$lib/classes/settings/Settings.svelte';
 import ModalManager from '$lib/components/modals/ModalManager';
-import ExportService from '$lib/services/ExportService';
-import QPCFontProvider from '$lib/services/FontProvider';
+import ExportService from '$lib/services/export/ExportService';
+import QPCFontProvider from '$lib/services/styles/FontProvider';
 import { loadAllLocales } from '$lib/i18n/i18n-util.sync';
 import { i18nObject } from '$lib/i18n/i18n-util';
 
-import { AnalyticsService } from '$lib/services/AnalyticsService';
-import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
+import { AnalyticsService } from '$lib/services/app/AnalyticsService';
+import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 
 export const prerender = true;
 export const ssr = false;

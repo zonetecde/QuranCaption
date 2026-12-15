@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { confirmTranslationEdit } from '../../confirmTranslationEdit';
-	import { translationCatalog } from '$lib/services/translationCatalog.svelte';
+	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
 	import type { Edition } from '$lib/classes';
 	import Section from '$lib/components/projectEditor/Section.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { globalState } from '$lib/runes/main.svelte';
-	import { getProjectSession } from '$lib/editor/projectSession';
+	import { globalState } from '$lib/runes/globalState.svelte';
+	import { getProjectSession } from '$lib/editor/session/projectSession';
 	const project = globalState.currentProject!;
 	const { history } = getProjectSession(project);
 

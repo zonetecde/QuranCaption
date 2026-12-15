@@ -1,4 +1,4 @@
-import { insertMedia, planMediaInsertion } from '$lib/editor/mediaInsertion';
+import { insertMedia, planMediaInsertion } from '$lib/editor/media/mediaInsertion';
 import { projectTask } from '$lib/services/providers/projectTask';
 import { capabilities } from '$lib/platform/capabilities';
 import {
@@ -14,7 +14,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { exists, remove } from '@tauri-apps/plugin-fs';
 import { BatchService } from './BatchService';
-import { ProjectService } from '../ProjectService';
+import { ProjectService } from '../project/ProjectService';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { runBatchWorkerPool } from './BatchWorkerPool';

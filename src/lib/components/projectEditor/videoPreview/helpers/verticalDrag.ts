@@ -1,6 +1,10 @@
-import type { StyleName } from '$lib/classes/VideoStyle.svelte';
-import { editorSignal, getProjectSession, projectChanged } from '$lib/editor/projectSession';
-import type { Project } from '$lib/classes/Project';
+import type { StyleName } from '$lib/classes/styles';
+import {
+	editorSignal,
+	getProjectSession,
+	projectChanged
+} from '$lib/editor/session/projectSession';
+import type { Project } from '$lib/classes/project/Project';
 import { getSubtitleCollisionElements } from './antiCollision';
 
 export interface VerticalDragOptions {

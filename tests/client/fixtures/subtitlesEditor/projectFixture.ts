@@ -1,17 +1,17 @@
 import { vi, type MockInstance } from 'vitest';
 
-import { globalState } from '$lib/runes/main.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import { ProjectEditorState, Timeline } from '$lib/classes';
-import Settings from '$lib/classes/Settings.svelte';
+import Settings from '$lib/classes/settings/Settings.svelte';
 import {
 	PredefinedSubtitleClip,
 	SubtitleClip,
 	type ClipWithTranslation
-} from '$lib/classes/Clip.svelte';
-import type { Project } from '$lib/classes/Project';
-import { Quran, Surah, Verse, Word } from '$lib/classes/Quran';
-import { SubtitleTrack } from '$lib/classes/Track.svelte';
-import type { Style } from '$lib/classes/VideoStyle.svelte';
+} from '$lib/classes/timeline/clips/Clip.svelte';
+import type { Project } from '$lib/classes/project/Project';
+import { Quran, Surah, Verse, Word } from '$lib/classes/quran/Quran';
+import { SubtitleTrack } from '$lib/classes/timeline/tracks';
+import type { Style } from '$lib/classes/styles';
 
 export type TestWordDefinition =
 	| string

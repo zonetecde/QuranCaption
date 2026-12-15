@@ -1,8 +1,8 @@
 import { expect, it, vi } from 'vitest';
 import { Project, ProjectDetail } from '$lib/classes';
-import { globalState } from '$lib/runes/main.svelte';
+import { globalState } from '$lib/runes/globalState.svelte';
 import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
-import { getProjectSession } from '$lib/editor/projectSession';
+import { getProjectSession } from '$lib/editor/session/projectSession';
 
 it('keeps preview taps separate from touch drags and commits only the active gesture', () => {
 	const originalProject = globalState.currentProject;

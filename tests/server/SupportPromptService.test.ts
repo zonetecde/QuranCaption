@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	DONATION_PROMPT_COOLDOWN_MS,
 	shouldShowDonationPrompt
-} from '$lib/services/SupportPromptService';
+} from '$lib/services/app/SupportPromptService';
 
 describe('SupportPromptService donation cooldown', () => {
 	it('shows prompt if never dismissed', () => {

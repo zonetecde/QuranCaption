@@ -1,30 +1,15 @@
-import QPCFontProvider from '$lib/services/FontProvider';
 import type { SubtitleExportSettings } from './Settings.svelte';
 import { getProjectSubtitleClips } from '$lib/editor/translationEdits';
-import {
-	relativeSeconds,
-	timelineMsToSeconds,
-	timelineSecondsToMs,
-	toMs,
-	wordTimeMs
-} from '$lib/core/time';
-import { SpeechClip, isTimedSubtitle } from './SpeechClip.svelte';
-import {
-	formatTranscriptReferencesForExport,
-	validateTranscriptQuranReferences
-} from '$lib/services/TranscriptReferenceService';
-import {
-	getTranscriptReferenceRenderParts,
-	translatedParts
-} from '$lib/render/transcriptReferences';
+import { SpeechClip } from './SpeechClip.svelte';
+import { validateTranscriptQuranReferences } from '$lib/services/TranscriptReferenceService';
+import { generateSubtitles, generateSubtitlesJson } from '$lib/services/export/subtitleContent';
+import { generateYouTubeChapters } from '$lib/services/export/youtubeChapters';
 import { isPermissionGranted, requestPermission } from '@tauri-apps/plugin-notification';
 import { isAndroid } from '$lib/platform/capabilities';
 import { invoke } from '@tauri-apps/api/core';
 import { globalState } from '$lib/runes/main.svelte';
 import ExportQueue from '$lib/services/export/ExportQueue';
-import { AssetClip, PredefinedSubtitleClip, SubtitleClip } from './Clip.svelte';
-import SubtitleFileContentGenerator from './misc/SubtitleFileContentGenerator';
-import { Quran } from './Quran';
+import { AssetClip, SubtitleClip } from './Clip.svelte';
 import { Utilities } from './misc/Utilities';
 import ExportService from '$lib/services/ExportService';
 import LL from '$lib/i18n/i18n-svelte';
@@ -33,43 +18,13 @@ import { join } from '@tauri-apps/api/path';
 import { exists, remove, readDir, type DirEntry } from '@tauri-apps/plugin-fs';
 import { AnalyticsService } from '$lib/services/AnalyticsService';
 import ExportFileService from '$lib/services/ExportFileService';
-import RiwayahProvider, { isNonHafsRiwayah } from '$lib/services/RiwayahProvider';
-import MinimalQuranProvider from '$lib/services/MinimalQuranProvider';
-import IndopakQuranProvider from '$lib/services/IndopakQuranProvider';
 import { type default as Exportation, ExportKind } from './Exportation.svelte';
 import type { Project } from './Project';
 import { encodeProject } from '$lib/editor/projectFile';
-import { SpeechTranslation, VerseTranslation } from './Translation.svelte';
 import { ProjectService } from '$lib/services/ProjectService';
 import ModalManager from '$lib/components/modals/ModalManager';
 import { BatchService } from '$lib/services/batch/BatchService';
-import {
-	getRecitationRangesForExport,
-	mapTimeToExportRanges
-} from '$lib/services/OverlayBlurSegmentation';
-
-import type { Edition } from './Edition';
 import { AssetType, SourceType, TrackType } from './enums';
-
-export const DEFAULT_YTB_CHAPTERS_FORMAT = '<timestamp> Surah <surah-number>, Verse <verse-number>';
-
-export type YouTubeChaptersChoice =
-	| 'Each Surah'
-	| 'Each Verse'
-	| 'Each Hizb'
-	| 'Each Juz'
-	| 'Each Rub';
-
-type QuranDivisionChoice = 'Each Hizb' | 'Each Juz' | 'Each Rub';
-type QuranDivisionMetadata = Record<
-	string,
-	{
-		verse_mapping: Record<string, string>;
-	}
->;
-
-const quranDivisionMapPromises: Partial<Record<QuranDivisionChoice, Promise<Map<string, number>>>> =
-	{};
 
 const RANDOM_BACKGROUND_EXTENSIONS = new Set([
 	'png',
@@ -207,81 +162,6 @@ export async function prepareRandomBackgroundProject(
 }
 
 /**
- * Charge les plages de versets d'une division coranique et les indexe par référence de verset.
- * @param {QuranDivisionChoice} choice Type de division à charger.
- * @returns {Promise<Map<string, number>>} Correspondance `surah:verse` vers numéro de division.
- */
-async function getQuranDivisionMap(choice: QuranDivisionChoice): Promise<Map<string, number>> {
-	const cached = quranDivisionMapPromises[choice];
-	if (cached) return cached;
-
-	const path =
-		choice === 'Each Hizb'
-			? '/quran-metadata/quran-metadata-hizb.json'
-			: choice === 'Each Juz'
-				? '/quran-metadata/quran-metadata-juz.json'
-				: '/quran-metadata/quran-metadata-rub.json';
-	const promise = fetch(path)
-		.then(async (response) => {
-			if (!response.ok)
-				throw new Error(`Unable to load Quran division metadata: ${response.status}`);
-			return (await response.json()) as QuranDivisionMetadata;
-		})
-		.then((metadata) => {
-			const map = new Map<string, number>();
-			for (const [divisionKey, division] of Object.entries(metadata)) {
-				const divisionNumber = Number(divisionKey);
-				for (const [surahKey, range] of Object.entries(division.verse_mapping)) {
-					const [start, end = start] = range.split('-').map(Number);
-					for (let verse = start; verse <= end; verse++) {
-						map.set(`${surahKey}:${verse}`, divisionNumber);
-					}
-				}
-			}
-			return map;
-		});
-	quranDivisionMapPromises[choice] = promise;
-	return promise;
-}
-
-export type YouTubeChapterFormatValues = {
-	timestamp: string;
-	surahNumber: number;
-	surahTranslation: string;
-	surahTransliteration: string;
-	verseArabic: string;
-	verseNumber: number;
-	verseTranslation: string;
-	hizbNumber?: number;
-	juzNumber?: number;
-	rubNumber?: number;
-};
-
-/**
- * Remplace les placeholders connus dans une ligne de chapitres YouTube.
- *
- * @param {string} format Format personnalise saisi par l'utilisateur.
- * @param {YouTubeChapterFormatValues} values Valeurs disponibles pour le chapitre.
- * @returns {string} Ligne formatee avec les placeholders remplaces.
- */
-export function formatYouTubeChapterLine(
-	format: string,
-	values: YouTubeChapterFormatValues
-): string {
-	return format
-		.replaceAll('<timestamp>', values.timestamp)
-		.replaceAll('<surah-number>', values.surahNumber.toString())
-		.replaceAll('<surah-translation>', values.surahTranslation)
-		.replaceAll('<surah-transliteration>', values.surahTransliteration)
-		.replaceAll('<verse-arabic>', values.verseArabic)
-		.replaceAll('<verse-number>', values.verseNumber.toString())
-		.replaceAll('<verse-translation>', values.verseTranslation)
-		.replaceAll('<hizb-number>', values.hizbNumber?.toString() ?? '')
-		.replaceAll('<juz-number>', values.juzNumber?.toString() ?? '')
-		.replaceAll('<rub-number>', values.rubNumber?.toString() ?? '');
-}
-
-/**
  * Conserve la plage d'export d'un projet si elle dure au moins une seconde.
  * @param {number} videoStartTime Début d'export enregistré en millisecondes.
  * @param {number} videoEndTime Fin d'export enregistrée en millisecondes.
@@ -354,10 +234,13 @@ export default class Exporter {
 	 * Exporte le projet sous forme de sous-titres
 	 */
 	static async exportSubtitles(source: Project, options: SubtitleExportSettings) {
-		const { fileName, fileContent, settings, count } = await Exporter.generateSubtitles(
-			source,
-			options
-		);
+		const projectName = ExportFileService.getProjectNameForFile(source);
+		const customFileName = options.customFileName.trim().replace(/[/\\:*?"<>|]/g, '_');
+		const { fileContent, settings, count } = await generateSubtitles(source, options);
+		const extension = settings.format.toLowerCase();
+		const fileName = customFileName
+			? `${customFileName}.${extension}`
+			: `qurancaption_subtitles_${projectName}.${extension}`;
 		await ExportFileService.saveTextFile(fileName, fileContent, 'Subtitles');
 		AnalyticsService.trackSubtitlesExport(
 			settings.format,
@@ -365,155 +248,6 @@ export default class Exporter {
 			settings.exportVerseNumbers,
 			count
 		);
-	}
-
-	/**
-	 * Prépare une révision SRT ou VTT sans ouvrir de dialogue ni enregistrer un export.
-	 * @param {Project} source Projet à exporter.
-	 * @param {SubtitleExportSettings} options Format et langues demandées.
-	 * @returns {Promise<object>} Contenu et nom proposé, avec les paramètres effectivement utilisés.
-	 */
-	static async generateSubtitles(source: Project, options: SubtitleExportSettings) {
-		const project = source.clone();
-		const { videoStyle, timeline, projectTranslation } = project.content;
-		const clips = timeline.getSubtitleTrack().clips;
-		const es = { ...options };
-		const projectTargets = new Set([
-			'arabic',
-			...projectTranslation.addedTranslationEditions.map((edition) => edition.name)
-		]);
-
-		const settings = {
-			format: es.subtitleFormat,
-			includedTargets: Object.entries(es.includedTarget)
-				.filter(([target, included]) => included && projectTargets.has(target))
-				.map(([target]) => target),
-			exportVerseNumbers: { ...es.exportVerseNumbers }
-		};
-
-		await projectTranslation.prepareSpeechReferences(
-			project,
-			projectTranslation.addedTranslationEditions.filter((edition) =>
-				settings.includedTargets.includes(edition.name)
-			)
-		);
-		if (settings.includedTargets.includes('arabic') && es.arabicTextFormat !== 'Plain')
-			await QPCFontProvider.loadLayout(es.arabicTextFormat === 'V1' ? '1' : '2');
-		const mushafStyle = videoStyle.getStylesOfTarget('arabic').findStyle('mushaf-style')?.value;
-		const arabicStyles = videoStyle.getStylesOfTarget('arabic');
-		const riwayat = new Set([
-			arabicStyles.findStyle('riwayah')?.value,
-			...Object.values(arabicStyles.overrides).map((override) => override.riwayah)
-		]);
-		await Promise.all(
-			[...riwayat].filter(isNonHafsRiwayah).map((value) => RiwayahProvider.prefetch(value))
-		);
-		if (project.kind === 'recitation' && settings.includedTargets.includes('arabic')) {
-			if (mushafStyle === 'Minimal Quran') await MinimalQuranProvider.prefetch();
-			if (mushafStyle === 'Indopak') {
-				await IndopakQuranProvider.prefetch(
-					clips
-						.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip)
-						.map((clip) => clip.surah)
-				);
-			}
-		}
-
-		const subtitles: {
-			startTimeMs: number;
-			endTimeMs: number;
-			text: string;
-		}[] = [];
-
-		// Seule la copie exportée reçoit les réglages SRT/VTT.
-		if (project.kind === 'recitation' && settings.includedTargets.includes('arabic')) {
-			const fontStyle = arabicStyles.findStyle('font-family')!;
-			const exportFontFamily =
-				es.arabicTextFormat === 'Plain' &&
-				(fontStyle.value === 'QPC1' || fontStyle.value === 'QPC2')
-					? 'Hafs'
-					: es.arabicTextFormat === 'Plain'
-						? (fontStyle.value as string)
-						: `QPC${es.arabicTextFormat[1]}`;
-			fontStyle.value = exportFontFamily;
-			const showVerseStyle = arabicStyles.findStyle('show-verse-number');
-			if (showVerseStyle) showVerseStyle.value = Boolean(settings.exportVerseNumbers.arabic);
-		}
-
-		for (const subtitle of clips) {
-			if (!(isTimedSubtitle(subtitle) || subtitle instanceof PredefinedSubtitleClip)) continue;
-
-			const startTime = subtitle.startTime;
-			const endTime = subtitle.endTime;
-
-			let text = '';
-
-			for (const target of settings.includedTargets) {
-				if (target === 'arabic') {
-					text +=
-						subtitle instanceof SpeechClip
-							? await formatTranscriptReferencesForExport(
-									subtitle.parts,
-									es.arabicTextFormat,
-									Boolean(settings.exportVerseNumbers.arabic),
-									Boolean(es.exportArabicAyahParentheses)
-								)
-							: subtitle.getText(startTime, arabicStyles, 0);
-				} else {
-					const translation = subtitle.getTranslation(target);
-					if (subtitle instanceof SpeechClip && translation instanceof SpeechTranslation) {
-						const language = projectTranslation.addedTranslationEditions.find(
-							(entry) => entry.name === target
-						)!;
-						text += projectTranslation.resolveStructuredTranslationText(
-							language,
-							subtitle,
-							translation,
-							false,
-							{
-								numbers: Boolean(settings.exportVerseNumbers[target]),
-								brackets: Boolean(es.exportArabicAyahParentheses)
-							}
-						);
-					} else if (subtitle instanceof SubtitleClip && translation instanceof VerseTranslation) {
-						const {
-							prefix,
-							text: translated,
-							suffix
-						} = translation.getFormattedTextParts(
-							target,
-							subtitle,
-							startTime,
-							videoStyle,
-							0,
-							Boolean(settings.exportVerseNumbers[target])
-						);
-						text += prefix + translated + suffix;
-					} else if (translation && 'getText' in translation) text += translation.getText();
-				}
-
-				text += '\n';
-			}
-
-			subtitles.push({
-				startTimeMs: startTime,
-				endTimeMs: endTime,
-				text: text.trim()
-			});
-		}
-
-		const fileContent = SubtitleFileContentGenerator.generateSubtitleFile(
-			subtitles,
-			settings.format
-		);
-
-		const projectName = ExportFileService.getProjectNameForFile(project);
-		const extension = settings.format.toLowerCase();
-		const customFileName = es.customFileName.trim().replace(/[/\\:*?"<>|]/g, '_');
-		const fileName = customFileName
-			? `${customFileName}.${extension}`
-			: `qurancaption_subtitles_${projectName}.${extension}`;
-		return { fileName, fileContent, settings, count: subtitles.length };
 	}
 
 	/** @param {Project} projectData Document à encoder. @returns {Promise<void>} Fin de l'export JSON. */
@@ -571,169 +305,6 @@ export default class Exporter {
 	}
 
 	/**
-	 * Génère le JSON des sous-titres édités d'un projet, avec les identités des portions de parole.
-	 * @param {Project} projectData Projet dont les sous-titres doivent être sérialisés.
-	 * @returns {{ content: string; segmentCount: number }} JSON généré et nombre de segments.
-	 */
-	static generateSubtitlesJson(projectData: Project): { content: string; segmentCount: number } {
-		const segments = projectData.content.timeline
-			.getSubtitleTrack()
-			.clips.filter(isTimedSubtitle)
-			.map((clip, index) => {
-				const verse = clip instanceof SubtitleClip ? clip : null;
-				const alignmentBaseTimeS =
-					clip.alignmentMetadata?.timeFrom ?? timelineMsToSeconds(clip.startTime);
-				const speech =
-					clip instanceof SpeechClip
-						? getTranscriptReferenceRenderParts(clip.parts, 'Uthmani', 'Hafs', false)
-						: null;
-				const arabicWords = speech
-					? speech.flatMap((part) => part.words ?? part.text.trim().split(/\s+/).filter(Boolean))
-					: clip.text.trim().split(/\s+/).filter(Boolean);
-				const wordCount = verse
-					? Math.max(0, verse.endWordIndex - verse.startWordIndex + 1)
-					: clip.alignmentMetadata?.words.length || arabicWords.length;
-				const fallbackWords = Array.from({ length: wordCount }, (_, wordIndex) => ({
-					location: verse
-						? `${verse.surah}:${verse.verse}:${verse.startWordIndex + wordIndex + 1}`
-						: undefined,
-					word: arabicWords[wordIndex] ?? null,
-					translation: verse?.wbwTranslation[wordIndex] ?? null,
-					relativeStartMs: null,
-					relativeEndMs: null,
-					startTimeMs: null,
-					endTimeMs: null
-				}));
-
-				return {
-					index,
-					id: clip.id,
-					startTimeMs: clip.startTime,
-					endTimeMs: clip.endTime,
-					durationMs: clip.duration,
-					surah: verse?.surah,
-					verse: verse?.verse,
-					verseKey: verse?.getVerseKey(),
-					startWordIndex: verse?.startWordIndex,
-					endWordIndex: verse?.endWordIndex,
-					wordCount,
-					...(clip instanceof SpeechClip ? { parts: clip.parts } : {}),
-					arabicText: clip.text,
-					displayText: !verse
-						? (speech?.map((part) => part.text).join('') ?? clip.text)
-						: verse.getText(
-								clip.startTime,
-								projectData.content.videoStyle?.getStylesOfTarget('arabic'),
-								0
-							),
-					isFullVerse: verse?.isFullVerse,
-					isLastWordsOfVerse: verse?.isLastWordsOfVerse,
-					confidence: clip.confidence,
-					review: {
-						hasBeenVerified: clip.hasBeenVerified,
-						needsReview: clip.needsReview,
-						needsCoverageReview: clip.needsCoverageReview,
-						needsLongReview: clip.needsLongReview,
-						needsWbwTimestampReview: clip.needsWbwTimestampReview
-					},
-					alignment: clip.alignmentMetadata
-						? {
-								source: clip.alignmentMetadata.source,
-								segment: clip.alignmentMetadata.segment,
-								refFrom: clip.alignmentMetadata.refFrom,
-								refTo: clip.alignmentMetadata.refTo,
-								matchedText: clip.alignmentMetadata.matchedText,
-								specialType: clip.alignmentMetadata.specialType ?? null,
-								timeFromMs: timelineSecondsToMs(clip.alignmentMetadata.timeFrom),
-								timeToMs: timelineSecondsToMs(clip.alignmentMetadata.timeTo)
-							}
-						: null,
-					words:
-						clip.alignmentMetadata?.words.map((word, wordIndex) => ({
-							location: word.location,
-							word: word.word ?? arabicWords[wordIndex] ?? null,
-							translation: verse?.wbwTranslation[wordIndex] ?? null,
-							relativeStartMs: toMs(relativeSeconds(word.start)),
-							relativeEndMs: toMs(relativeSeconds(word.end)),
-							startTimeMs: wordTimeMs(alignmentBaseTimeS, word.start),
-							endTimeMs: wordTimeMs(alignmentBaseTimeS, word.end)
-						})) ?? fallbackWords,
-					translations: Object.fromEntries(
-						Object.entries(clip.translations).map(([editionName, translation]) => {
-							if (clip instanceof SpeechClip && translation instanceof SpeechTranslation) {
-								const rendered = translatedParts(
-									projectData.content.projectTranslation,
-									clip,
-									editionName,
-									translation
-								);
-								return [
-									editionName,
-									{
-										text: rendered.map((part) => part.text).join(''),
-										type: translation.type,
-										status: translation.status,
-										parts: translation.parts
-									}
-								];
-							}
-							const translationData = translation && 'text' in translation ? translation : null;
-
-							return [
-								editionName,
-								{
-									text: translationData ? translationData.text : String(translation ?? ''),
-									status: translationData?.status ?? null,
-									type: translationData?.type ?? null,
-									startWordIndex:
-										translationData && 'startWordIndex' in translationData
-											? translationData.startWordIndex
-											: null,
-									endWordIndex:
-										translationData && 'endWordIndex' in translationData
-											? translationData.endWordIndex
-											: null,
-									isBruteForce:
-										translationData && 'isBruteForce' in translationData
-											? translationData.isBruteForce
-											: null,
-									inlineStyleRuns:
-										translationData && 'inlineStyleRuns' in translationData
-											? translationData.inlineStyleRuns
-											: []
-								}
-							];
-						})
-					)
-				};
-			});
-
-		return {
-			content: JSON.stringify(
-				{
-					project: {
-						id: projectData.detail.id,
-						name: projectData.detail.name,
-						...(projectData.kind === 'speech'
-							? {
-									kind: projectData.kind,
-									speaker: projectData.detail.speaker,
-									audioLanguage: projectData.detail.audioLanguage
-								}
-							: { reciter: projectData.detail.reciter })
-					},
-					exportedAt: new Date().toISOString(),
-					segmentCount: segments.length,
-					segments
-				},
-				null,
-				2
-			),
-			segmentCount: segments.length
-		};
-	}
-
-	/**
 	 * Exporte les sous-titres édités et les données de chaque mot.
 	 * @returns {Promise<void>}
 	 */
@@ -755,7 +326,7 @@ export default class Exporter {
 				const catalog = projectData.content.projectTranslation;
 				await catalog.prepareSpeechReferences(projectData, catalog.addedTranslationEditions);
 			}
-			const { content } = this.generateSubtitlesJson(projectData);
+			const { content } = generateSubtitlesJson(projectData);
 			const projectName = ExportFileService.getProjectNameForFile(projectData);
 			const fileName = `qurancaption_subtitles_data_${projectName}.json`;
 			await ExportFileService.saveTextFile(fileName, content, 'Subtitle JSON');
@@ -809,134 +380,6 @@ export default class Exporter {
 			get(LL).settings.projectBackup()
 		);
 	}
-	/**
-	 * Génère le contenu des chapitres YouTube d'un projet explicite.
-	 * @param {Project} project Projet source.
-	 * @param {YouTubeChaptersChoice} choice Regroupement par sourate, verset, hizb, juz ou rubʿ.
-	 * @param {boolean} exportOnlyRecitation Force le retrait des silences et passages hors récitation.
-	 * @param {string | null} formatOverride Format imposé à la place du réglage du projet.
-	 * @returns {Promise<{ content: string; chapterCount: number; exportStart: number; exportEnd: number }>} Contenu et métadonnées de l'export.
-	 */
-	static async generateYouTubeChapters(
-		project: Project,
-		choice: YouTubeChaptersChoice,
-		exportOnlyRecitation: boolean = false,
-		formatOverride: string | null = null
-	): Promise<{ content: string; chapterCount: number; exportStart: number; exportEnd: number }> {
-		const exportSettings = project.projectEditorState.export;
-		const subtitleTrack = project.content.timeline.getSubtitleTrack();
-		const subtitlesClips = subtitleTrack.clips.filter(
-			(clip): clip is SubtitleClip => clip instanceof SubtitleClip
-		);
-		const exportStart = exportSettings.videoStartTime || 0;
-		const exportEnd = exportSettings.videoEndTime || 0;
-		const hasEndBound = exportEnd > exportStart;
-		const format =
-			formatOverride?.trim() ||
-			exportSettings.ytbChaptersFormat?.trim() ||
-			DEFAULT_YTB_CHAPTERS_FORMAT;
-		const translationEdition =
-			project.content.projectTranslation.addedTranslationEditions.find(
-				(edition) => edition.name === exportSettings.ytbChaptersTranslationEditionName
-			) ?? null;
-		let [hizbMap, juzMap, rubMap] = [
-			new Map<string, number>(),
-			new Map<string, number>(),
-			new Map<string, number>()
-		];
-		try {
-			[hizbMap, juzMap, rubMap] = await Promise.all([
-				getQuranDivisionMap('Each Hizb'),
-				getQuranDivisionMap('Each Juz'),
-				getQuranDivisionMap('Each Rub')
-			]);
-		} catch (error) {
-			console.error('Unable to load Quran division metadata:', error);
-		}
-
-		/**
-		 * Indique si un clip chevauche la plage d'export enregistrée.
-		 * @param {SubtitleClip} clip Clip à vérifier.
-		 * @returns {boolean} Vrai lorsque le clip appartient à la plage.
-		 */
-		const clipWithinExportRange = (clip: SubtitleClip): boolean => {
-			if (clip.endTime <= exportStart) return false;
-			if (hasEndBound && clip.startTime >= exportEnd) return false;
-			return true;
-		};
-		const recitationRangeEnd = hasEndBound
-			? exportEnd
-			: subtitleTrack.clips.reduce((maxEnd, clip) => Math.max(maxEnd, clip.endTime), exportStart);
-		const recitationRanges =
-			exportOnlyRecitation || exportSettings.exportOnlyRecitation
-				? getRecitationRangesForExport(
-						subtitleTrack.clips,
-						exportStart,
-						recitationRangeEnd,
-						exportSettings.recitationMinimumSilenceMs ?? 3000,
-						exportSettings.recitationCutMarginMs ?? 350
-					)
-				: null;
-
-		/**
-		 * Convertit un temps source vers le temps effectif des chapitres.
-		 * @param {number} timeMs Temps source en millisecondes.
-		 * @returns {string} Timestamp au format YouTube.
-		 */
-		const getTimeFormatted = (timeMs: number): string =>
-			Exporter.formatTimeForYouTube(
-				recitationRanges
-					? mapTimeToExportRanges(timeMs, recitationRanges)
-					: Math.max(0, timeMs - exportStart)
-			);
-
-		const chapters: string[] = [];
-		let lastChapterGroupKey: string | null = null;
-
-		for (const clip of subtitlesClips) {
-			if (!(clip instanceof SubtitleClip)) continue;
-			if (!clipWithinExportRange(clip)) continue;
-
-			const verseKey = `${clip.surah}:${clip.verse}`;
-			const divisionNumber =
-				choice === 'Each Hizb'
-					? hizbMap.get(verseKey)
-					: choice === 'Each Juz'
-						? juzMap.get(verseKey)
-						: choice === 'Each Rub'
-							? rubMap.get(verseKey)
-							: undefined;
-			const chapterGroupKey =
-				choice === 'Each Surah'
-					? `surah:${clip.surah}`
-					: choice === 'Each Verse'
-						? `verse:${clip.surah}:${clip.verse}`
-						: divisionNumber !== undefined
-							? `${choice}:${divisionNumber}`
-							: `verse:${clip.surah}:${clip.verse}`;
-
-			if (chapterGroupKey === lastChapterGroupKey) continue;
-			lastChapterGroupKey = chapterGroupKey;
-			const timeFormatted = chapters.length === 0 ? '0:00' : getTimeFormatted(clip.startTime);
-			const values = await Exporter.getYouTubeChapterFormatValues(
-				clip,
-				timeFormatted,
-				translationEdition,
-				project,
-				hizbMap.get(verseKey) ?? 0,
-				juzMap.get(verseKey) ?? 0,
-				rubMap.get(verseKey) ?? 0
-			);
-			chapters.push(formatYouTubeChapterLine(format, values));
-		}
-
-		// Génère le contenu du fichier
-		let fileContent = 'YouTube Chapters:\n\n';
-		for (const chapter of chapters) {
-			fileContent += `${chapter}\n`;
-		}
-		return { content: fileContent, chapterCount: chapters.length, exportStart, exportEnd };
-	}
 
 	/**
 	 * Exporte les chapitres YouTube du projet courant.
@@ -946,11 +389,7 @@ export default class Exporter {
 		const project = source.clone();
 		const state = project.projectEditorState.export;
 		const choice = state.ytbChaptersChoice;
-		const result = await Exporter.generateYouTubeChapters(
-			project,
-			choice,
-			state.exportOnlyRecitation
-		);
+		const result = await generateYouTubeChapters(project, choice, state.exportOnlyRecitation);
 		if (result.chapterCount === 0) {
 			console.error('No subtitle clips available for export.');
 			return;
@@ -968,71 +407,6 @@ export default class Exporter {
 			result.exportStart,
 			result.exportEnd
 		);
-	}
-
-	/**
-	 * Construit les valeurs disponibles pour une ligne de chapitres YouTube.
-	 *
-	 * @param {SubtitleClip} clip Clip source du chapitre.
-	 * @param {string} timestamp Timestamp YouTube deja normalise.
-	 * @param {Edition | null} translationEdition Edition de traduction selectionnee.
-	 * @param {Project} project Projet contenant les traductions.
-	 * @returns {Promise<YouTubeChapterFormatValues>} Valeurs de remplacement des placeholders.
-	 */
-	private static async getYouTubeChapterFormatValues(
-		clip: SubtitleClip,
-		timestamp: string,
-		translationEdition: Edition | null,
-		project: Project,
-		hizbNumber: number,
-		juzNumber: number,
-		rubNumber: number
-	): Promise<YouTubeChapterFormatValues> {
-		const surah = Quran.surahs[clip.surah - 1];
-		let verseArabic = clip.text;
-		try {
-			const verse = await Quran.getVerse(clip.surah, clip.verse);
-			verseArabic = verse
-				? verse.getArabicTextBetweenTwoIndexes(0, verse.words.length - 1)
-				: clip.text;
-		} catch (error) {
-			console.error('Unable to load full verse text for YouTube chapters:', error);
-		}
-		const verseTranslation = translationEdition
-			? project.content.projectTranslation.getVerseTranslation(
-					translationEdition,
-					clip.getVerseKey()
-				)
-			: '';
-
-		return {
-			timestamp,
-			surahNumber: clip.surah,
-			surahTranslation: surah?.translation ?? '',
-			surahTransliteration: surah?.name ?? '',
-			verseArabic,
-			verseNumber: clip.verse,
-			verseTranslation,
-			hizbNumber,
-			juzNumber,
-			rubNumber
-		};
-	}
-
-	/**
-	 * Convertit le temps en millisecondes au format YouTube (MM:SS ou HH:MM:SS)
-	 */
-	private static formatTimeForYouTube(timeMs: number): string {
-		const totalSeconds = Math.floor(timelineMsToSeconds(timeMs));
-		const hours = Math.floor(totalSeconds / 3600);
-		const minutes = Math.floor((totalSeconds % 3600) / 60);
-		const seconds = totalSeconds % 60;
-
-		if (hours > 0) {
-			return `${hours}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
-		} else {
-			return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-		}
 	}
 
 	/**

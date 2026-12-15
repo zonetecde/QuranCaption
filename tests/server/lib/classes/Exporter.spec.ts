@@ -1,13 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import Exporter, {
+import { generateSubtitlesJson } from '$lib/services/export/subtitleContent';
+import {
 	DEFAULT_YTB_CHAPTERS_FORMAT,
 	formatYouTubeChapterLine,
+	type YouTubeChapterFormatValues
+} from '$lib/services/export/youtubeChapters';
+import Exporter, {
 	getRandomBackgroundCandidates,
 	prepareRandomBackgroundProject,
 	resolveProjectVideoExportRange,
-	selectRandomBackgroundCandidate,
-	type YouTubeChapterFormatValues
+	selectRandomBackgroundCandidate
 } from '$lib/classes/Exporter';
 import {
 	AssetClip,
@@ -1003,7 +1006,7 @@ describe('Subtitle JSON export', () => {
 			content: { timeline: { getSubtitleTrack: () => ({ clips: [clip] }) } }
 		} as unknown as Project;
 
-		const generated = Exporter.generateSubtitlesJson(project);
+		const generated = generateSubtitlesJson(project);
 		const payload = JSON.parse(generated.content);
 
 		expect(generated.segmentCount).toBe(1);

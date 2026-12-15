@@ -1,5 +1,6 @@
 <script lang="ts">
-	import Exporter, { type YouTubeChaptersChoice } from '$lib/classes/Exporter';
+	import Exporter from '$lib/classes/Exporter';
+	import type { YouTubeChaptersChoice } from '$lib/services/export/youtubeChapters';
 	import { SubtitleClip } from '$lib/classes/Clip.svelte';
 	import Settings from '$lib/classes/Settings.svelte';
 	import { globalState } from '$lib/runes/main.svelte';

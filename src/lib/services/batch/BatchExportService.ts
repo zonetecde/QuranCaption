@@ -12,9 +12,10 @@ import { join } from '@tauri-apps/api/path';
 import { exists } from '@tauri-apps/plugin-fs';
 import Exporter, {
 	captureVideoOptions,
-	resolveProjectVideoExportRange,
-	type YouTubeChaptersChoice
+	resolveProjectVideoExportRange
 } from '$lib/classes/Exporter';
+import { generateYouTubeChapters, type YouTubeChaptersChoice } from '../export/youtubeChapters';
+import { generateSubtitlesJson } from '../export/subtitleContent';
 import ExportService from '../ExportService';
 import ExportFileService from '../ExportFileService';
 import { BatchService } from './BatchService';
@@ -254,7 +255,7 @@ export class BatchExportService {
 						.clips.filter((clip): clip is SubtitleClip => clip instanceof SubtitleClip)
 						.map((clip) => clip.surah)
 				).size;
-				const chapters = await Exporter.generateYouTubeChapters(
+				const chapters = await generateYouTubeChapters(
 					project,
 					choice,
 					exportOnlyRecitation,
@@ -319,7 +320,7 @@ export class BatchExportService {
 				inspection.length
 			);
 			try {
-				const subtitles = Exporter.generateSubtitlesJson(project);
+				const subtitles = generateSubtitlesJson(project);
 				if (subtitles.segmentCount === 0) throw new Error('SUBTITLES_MISSING');
 				const outputPath = await this.reserveOutputPath(
 					outputFolder,

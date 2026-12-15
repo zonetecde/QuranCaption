@@ -144,8 +144,8 @@
 		isInsertingChapters = true;
 		error = '';
 		try {
-			const [{ default: Exporter }, { ProjectService }] = await Promise.all([
-				import('$lib/classes/Exporter'),
+			const [{ generateYouTubeChapters }, { ProjectService }] = await Promise.all([
+				import('$lib/services/export/youtubeChapters'),
 				import('$lib/services/ProjectService')
 			]);
 			const currentProject = globalState.currentProject;
@@ -154,7 +154,7 @@
 					? currentProject
 					: await ProjectService.load(sourceProjectId);
 			const exportSettings = project.projectEditorState.export;
-			const generated = await Exporter.generateYouTubeChapters(
+			const generated = await generateYouTubeChapters(
 				project,
 				exportSettings.ytbChaptersChoice,
 				exportSettings.exportOnlyRecitation

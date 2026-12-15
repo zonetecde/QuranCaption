@@ -23,7 +23,7 @@ import ExportService from '$lib/services/ExportService';
 import { ProjectService } from '$lib/services/ProjectService';
 import { globalState } from '$lib/runes/main.svelte';
 import { nativeCaptions } from '$lib/render/nativeCaptions';
-import Exporter from '$lib/classes/Exporter';
+import { generateSubtitles } from '$lib/services/export/subtitleContent';
 import { nativeMedia } from '$lib/render/nativeProject';
 import QPCFontProvider from '$lib/services/FontProvider';
 import tutorial from '../../../../static/tutorial/1774428451900961.json';
@@ -192,7 +192,7 @@ it('keeps animated captions and SRT cues out of leading, internal and trailing g
 		expect(arabic.runs.length).toBeGreaterThan(0);
 		expect(arabic.ranges).toEqual([[clip.startTime, clip.endTime]]);
 	}
-	const exported = await Exporter.generateSubtitles(project, {
+	const exported = await generateSubtitles(project, {
 		subtitleFormat: 'SRT',
 		includedTarget: { [edition]: true },
 		exportVerseNumbers: {},

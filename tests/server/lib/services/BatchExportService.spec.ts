@@ -22,7 +22,8 @@ import {
 	sanitizeBatchExportFileName,
 	type BatchExportEligibility
 } from '$lib/services/batch/BatchExportService';
-import Exporter from '$lib/classes/Exporter';
+import * as subtitles from '$lib/services/export/subtitleContent';
+import * as chapters from '$lib/services/export/youtubeChapters';
 import { Timeline } from '$lib/classes/Timeline.svelte';
 import { AssetClip } from '$lib/classes/Clip.svelte';
 import { AssetTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
@@ -296,7 +297,7 @@ describe('BatchExportService', () => {
 			recitationOnly: boolean;
 			format: string | null;
 		}> = [];
-		vi.spyOn(Exporter, 'generateYouTubeChapters').mockImplementation(
+		vi.spyOn(chapters, 'generateYouTubeChapters').mockImplementation(
 			async (project, choice, recitationOnly, format) => {
 				generated.push({
 					id: project.detail.id,
@@ -360,7 +361,7 @@ describe('BatchExportService', () => {
 			reason: null
 		}));
 		const generated: number[] = [];
-		vi.spyOn(Exporter, 'generateSubtitlesJson').mockImplementation((project) => {
+		vi.spyOn(subtitles, 'generateSubtitlesJson').mockImplementation((project) => {
 			generated.push(project.detail.id);
 			return { content: `subtitles-${project.detail.id}`, segmentCount: 1 };
 		});

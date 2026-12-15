@@ -4,6 +4,7 @@ import { Edition } from '$lib/classes/Edition';
 import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 import { SpeechTranslation } from '$lib/classes/Translation.svelte';
 import Exporter from '$lib/classes/Exporter';
+import { generateSubtitlesJson } from '$lib/services/export/subtitleContent';
 import CreateProjectModal from '$lib/components/home/modals/CreateProjectModal.svelte';
 import { page } from '@vitest/browser/context';
 import { cleanup, render } from 'vitest-browser-svelte';
@@ -351,7 +352,7 @@ it.each([
 		expect(restored.parts).toEqual(source);
 		expect(restored.translations[lang.name]).toBeInstanceOf(SpeechTranslation);
 		expect(restored.translations[lang.name].parts).toEqual(translation.parts);
-		expect(JSON.parse(Exporter.generateSubtitlesJson(copy).content).project.speaker).toBe('Guest');
+		expect(JSON.parse(generateSubtitlesJson(copy).content).project.speaker).toBe('Guest');
 		expect(copy.content.projectTranslation.addedTranslationEditions[0].name).toBe(lang.name);
 		const snap = copy.clone();
 		expect(snap.content.projectTranslation.addedTranslationEditions[0].name).toBe(lang.name);

@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
-	 * Le lecteur natif peint la vidéo. La vue choisit les cibles sur la géométrie
-	 * présentée et garde les supports HTML des gestes et des comparaisons de disposition.
+	 * La composition HTML reste disponible pour la comparaison. Les gestes sont indépendants
+	 * du contenu et de la disposition de cette copie.
 	 */
 
 	import {
@@ -15,13 +15,8 @@
 	import { Translation, VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 	import type { StyleName } from '$lib/classes/styles';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import LL from '$lib/i18n/i18n-svelte';
-	import { highlightCategory } from '$lib/editor/styles/styleNavigation';
-	import { previewGeometryKey, type PreviewGeometry } from './helpers/previewGeometry';
-	import { getContext, onDestroy, tick, untrack } from 'svelte';
-	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
-	import SubtitleStyleContextMenu from './SubtitleStyleContextMenu.svelte';
-	import OverlayLayerActions from './OverlayLayerActions.svelte';
+	import { onDestroy, tick, untrack } from 'svelte';
+	import PreviewInteractions from './PreviewInteractions.svelte';
 
 	import ReciterName from '../tabs/styleEditor/ReciterName.svelte';
 	import SurahName from '../tabs/styleEditor/SurahName.svelte';
@@ -53,104 +48,6 @@
 	import { applyReactiveFontSize } from './helpers/reactiveFontSize';
 	import { resolveSubtitleCollisions } from './helpers/antiCollision';
 
-	let styleMenu: SubtitleStyleContextMenu | undefined = $state();
-	let layerMenu: ReturnType<typeof ContextMenu> | undefined = $state();
-	let selectedLayerId = $state('');
-
-	const geometry = getContext<PreviewGeometry | undefined>(previewGeometryKey);
-	let hovered: HTMLElement | undefined = $state.raw();
-
-	/** @param {HTMLElement} [node] Ancien support du geste. @returns {void} */
-	function setHovered(node?: HTMLElement): void {
-		if (hovered === node) return;
-		if (hovered) delete hovered.dataset.previewHover;
-		hovered = node;
-		if (node) node.dataset.previewHover = 'true';
-	}
-
-	/** Sélectionne sur la trame présentée et confie le geste à l'action existante.
-	 * @param {MouseEvent} event Interaction dans l'aperçu.
-	 * @returns {void}
-	 */
-	function routePointer(event: MouseEvent): void {
-		if (!geometry && event.type !== 'dblclick') return;
-		const frame = geometry?.();
-		const target = event.target as Element;
-		const owner = target.closest<HTMLElement>('[data-overlay-layer]');
-		const moving = event.type === 'pointermove';
-		const down = event.type === 'pointerdown';
-		const handle =
-			owner &&
-			target.closest('.subtitle-resize-frame') &&
-			frame?.layers.some(({ id }) => id === owner.dataset.overlayLayer);
-		if (handle && (moving || (down && !target.closest('.subtitle-move-handle')))) return;
-
-		const id = !geometry
-			? owner?.dataset.overlayLayer
-			: handle
-				? owner.dataset.overlayLayer
-				: frame?.hit(event.clientX, event.clientY, moving || down ? subtitleTargets : undefined);
-		if (moving && hovered && hovered.dataset.overlayLayer === id) return;
-		const node = id
-			? (event.currentTarget as HTMLElement).querySelector<HTMLElement>(
-					'[data-overlay-layer="' + CSS.escape(id) + '"]'
-				)
-			: null;
-		if (moving) return setHovered(node ?? undefined);
-		const editSubtitle = event.type === 'dblclick' && id && subtitleTargets.has(id);
-		if (owner) {
-			if (!down && !editSubtitle && node === owner) return;
-			event.stopPropagation();
-		}
-		if (!id || (geometry && !frame)) return;
-		if (down) {
-			node?.dispatchEvent(new CustomEvent('previewpress', { detail: { event, frame } }));
-			return;
-		}
-		if (editSubtitle) {
-			const subtitle = globalState.getSubtitleTrack.getCurrentSubtitleToDisplay(
-				frame ? frame.sampleUs / 1000 : globalState.getTimelineState.cursorPosition
-			);
-			const arabic = id === 'arabic';
-			highlightCategory(
-				globalState.currentProject!,
-				arabic ? 'arabic' : 'translation',
-				arabic ? 'general' : id
-			);
-			if (subtitle)
-				globalState.openQuickTimelineEditor(subtitle.id, arabic ? 'subtitle' : 'translation');
-			return;
-		}
-		if (!node || id === 'ayah') return;
-		event.preventDefault();
-		node.dispatchEvent(new MouseEvent(event.type, event));
-	}
-
-	$effect(() => {
-		if (hovered && !geometry?.()?.layers.some(({ id }) => id === hovered?.dataset.overlayLayer))
-			setHovered();
-	});
-
-	/**
-	 * Ouvre le menu de la cible peinte, même lorsque son seul fond est visible.
-	 * @param {MouseEvent} event Clic droit dans l'aperçu.
-	 * @returns {void}
-	 */
-	function showLayerMenu(event: MouseEvent): void {
-		if (event.defaultPrevented) return;
-		const id = geometry
-			? geometry()?.hit(event.clientX, event.clientY)
-			: (event.target as Element).closest<HTMLElement>('[data-overlay-layer]')?.dataset
-					.overlayLayer;
-		if (!id || id === 'ayah') return;
-		event.preventDefault();
-		// L'appui long de mouseDrag ouvre déjà le menu tactile.
-		if (event instanceof PointerEvent && event.pointerType === 'touch') return;
-		selectedLayerId = id;
-		if (subtitleTargets.has(id)) styleMenu?.show(event);
-		else layerMenu?.show(event);
-	}
-
 	type RuntimeSubtitleLayout = {
 		fontSize: number | null;
 		yOffset: number;
@@ -158,7 +55,6 @@
 	};
 
 	const MAX_RUNTIME_LAYOUT_CACHE_ENTRIES = 300;
-	let antiCollisionStyleEnabledCopy = $derived($LL.editor.antiCollisionNotice());
 
 	// =========================================================================
 	// Dérivations réactives globales
@@ -322,18 +218,6 @@
 	// =========================================================================
 	// Grille d'alignement
 	// =========================================================================
-
-	/**
-	 * Conditions d'affichage de la grille d'alignement :
-	 * - Toujours visible pendant un drag (showAlignmentGridWhileDragging).
-	 * - Visible dans l'onglet Style si l'option est activée.
-	 */
-	let canShowAlignmentOverlay = $derived(() => {
-		const isStyleTab =
-			globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.Style;
-		if (globalState.getVideoPreviewState.showAlignmentGridWhileDragging) return true;
-		return isStyleTab && globalState.getVideoPreviewState.showAlignmentGrid;
-	});
 
 	/** Indique si la maquette TikTok doit être visible dans la preview portrait. */
 	let canShowTikTokOverlay = $derived(() => {
@@ -881,7 +765,6 @@
 			.map((e) => e.name)
 			.filter((name) => !timeline.translations[name]?.hidden);
 	});
-	const subtitleTargets = $derived(new Set(['arabic', ...projectTranslationEditionNames()]));
 
 	// =========================================================================
 	// Effet principal : ajustement réactif de la taille de police
@@ -948,10 +831,6 @@
 	$effect(() => {
 		(async () => {
 			const subtitlesContainer = document.getElementById('subtitles-container');
-			const resizingTarget = subtitlesContainer?.dataset.resizingTarget;
-			const positionDragTarget = subtitlesContainer?.dataset.positionDragTarget;
-			const isPositionDragCommit = subtitlesContainer?.dataset.positionDragCommit === 'true';
-
 			const subtitle = currentSubtitle();
 			if (!subtitle) {
 				lastSubtitleId = 0;
@@ -962,20 +841,13 @@
 				return;
 			}
 
-			if (positionDragTarget) {
-				currentAbortController?.abort();
-				lastLayoutKey = '';
-				subtitlesContainer.style.opacity = '1';
-				return;
-			}
-
 			const currentVisualMergeGroupId =
 				subtitle instanceof SubtitleClip ? subtitle.visualMergeGroupId : null;
 			const isPlaying = globalState.getVideoPreviewState.isPlaying;
 
 			// Pendant la lecture : évite les recalculs coûteux pour le même clip
 			// ou pour les transitions internes d'un groupe de fusion visuelle.
-			if (isPlaying && !isPositionDragCommit) {
+			if (isPlaying) {
 				if (subtitle.id === lastSubtitleId) return;
 				if (
 					currentVisualMergeGroupId &&
@@ -990,11 +862,9 @@
 			lastSubtitleId = subtitle.id;
 			lastVisualMergeGroupId = currentVisualMergeGroupId;
 
-			const layoutTargets = getLayoutTargets();
-			const isResizing = Boolean(resizingTarget && layoutTargets.includes(resizingTarget));
-			const targets = isResizing ? [resizingTarget!] : layoutTargets;
+			const targets = getLayoutTargets();
 			const layoutKey = getLayoutCacheKey(targets);
-			if (!isPositionDragCommit && layoutKey === lastLayoutKey) {
+			if (layoutKey === lastLayoutKey) {
 				// Une clé identique peut encore être en cours de calcul dans l'effet précédent.
 				if (!currentAbortController && subtitlesContainer) subtitlesContainer.style.opacity = '1';
 				return;
@@ -1012,8 +882,7 @@
 				globalState.getStyleValue('global', 'spacing')
 			);
 
-			const cachedLayout =
-				isResizing || isPositionDragCommit ? null : getCachedRuntimeLayout(layoutKey);
+			const cachedLayout = getCachedRuntimeLayout(layoutKey);
 			currentAbortController?.abort();
 			currentAbortController = new AbortController();
 			const { signal: abortSignal } = currentAbortController;
@@ -1030,7 +899,7 @@
 			}
 
 			// Cache les sous-titres pendant le recalcul
-			if (subtitlesContainer && !isResizing && !isPositionDragCommit) {
+			if (subtitlesContainer) {
 				subtitlesContainer.style.opacity = '0';
 			}
 
@@ -1039,13 +908,13 @@
 			await untrack(async () => {
 				try {
 					// Étape 1 : Réinitialise les positions Y réactives
-					if (!isResizing) resetRuntimeYOffsets(targets);
+					resetRuntimeYOffsets(targets);
 
 					// Laisse le DOM se mettre à jour après la réinitialisation
 					await wait(abortSignal);
 
 					// Étape 2 : Ajustement réactif de la taille de police
-					for (const target of isPositionDragCommit ? [] : targets) {
+					for (const target of targets) {
 						if (abortSignal.aborted) return;
 
 						try {
@@ -1092,7 +961,7 @@
 					await tick();
 					await wait(abortSignal);
 
-					if (!isResizing && globalState.getStyleValue('global', 'anti-collision')) {
+					if (globalState.getStyleValue('global', 'anti-collision')) {
 						const translationKeys = Object.keys(currentSubtitleTranslations() || {});
 						const spacing = globalState.getStyleValue('global', 'spacing') as number;
 
@@ -1122,12 +991,11 @@
 				lastLayoutKey = '';
 				return;
 			}
-			if (!isResizing && !isPositionDragCommit) cacheRuntimeLayout(layoutKey, targets);
+			cacheRuntimeLayout(layoutKey, targets);
 
 			// Réaffiche les sous-titres
 			const currentSubtitlesContainer = document.getElementById('subtitles-container');
 			if (currentSubtitlesContainer instanceof HTMLElement) {
-				if (isPositionDragCommit) delete currentSubtitlesContainer.dataset.positionDragCommit;
 				currentSubtitlesContainer.style.opacity = '1';
 			}
 		})();
@@ -1138,179 +1006,116 @@
 <!-- TEMPLATE                                                              -->
 <!-- ===================================================================== -->
 
-<SubtitleStyleContextMenu bind:this={styleMenu} target={selectedLayerId} />
-<ContextMenu bind:this={layerMenu}>
-	<OverlayLayerActions layerId={selectedLayerId} />
-</ContextMenu>
+<PreviewInteractions>
+	<div class="absolute inset-0 pointer-events-none" inert>
+		<!-- Couche 3.5 : Ayah Container (au-dessus de l'overlay, en-dessous des sous-titres) -->
+		{#if globalState.currentProject?.kind !== 'speech' && (!timedOverlaysHidden || globalState.getStyle('global', 'always-show')?.value)}<AyahContainer
+			/>{/if}
 
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<div
-	class="inset-0 absolute"
-	id="overlay"
-	class:native-targets={!!geometry}
-	class:playing={globalState.getVideoPreviewState.isPlaying}
-	class:cursor-move={!!hovered}
-	onpointerdowncapture={routePointer}
-	onpointermove={routePointer}
-	onpointerleave={() => setHovered()}
-	ondblclickcapture={routePointer}
-	oncontextmenu={showLayerMenu}
->
-	<!-- Couche 1 : Grille d'alignement (onglet Style uniquement) -->
-	{#if canShowAlignmentOverlay()}
-		<div class="alignment-overlay absolute inset-0 pointer-events-none" aria-hidden="true">
-			<div class="alignment-grid"></div>
-			<div class="element-snap-guide element-snap-guide-x" id="preview-element-snap-x"></div>
-			<div class="element-snap-guide element-snap-guide-y" id="preview-element-snap-y"></div>
-		</div>
-	{/if}
-
-	<!-- Couche 3.5 : Ayah Container (au-dessus de l'overlay, en-dessous des sous-titres) -->
-	{#if globalState.currentProject?.kind !== 'speech' && (!timedOverlaysHidden || globalState.getStyle('global', 'always-show')?.value)}<AyahContainer
-		/>{/if}
-
-	<!-- Couche 4 : Fonds des sous-titres -->
-	<div
-		id="subtitles-backgrounds"
-		class="absolute inset-0 z-1 flex flex-col items-center justify-center"
-	>
-		<!-- Fond arabe -->
-		{#if !globalState.getSubtitleTrack.hidden && (!timedOverlaysHidden || globalState.getStyle('arabic', 'always-show')?.value)}
-			<div
-				class={'arabic absolute subtitle select-none' +
-					getTailwind('arabic') +
-					helperStyles('arabic')}
-				style="{getCss('arabic', getBackgroundClipIdForTarget('arabic'))}; {getRuntimeLayoutCss(
-					'arabic'
-				)} opacity: {backgroundOpacity('arabic')};"
-			></div>
-		{/if}
-		<!-- Fonds des traductions -->
-		{#each projectTranslationEditionNames() as edition (edition)}
-			{#if globalState.getVideoStyle.doesTargetStyleExist(edition) && (!timedOverlaysHidden || globalState.getStyle(edition, 'always-show')?.value)}
+		<!-- Couche 4 : Fonds des sous-titres -->
+		<div
+			id="subtitles-backgrounds"
+			class="absolute inset-0 z-1 flex flex-col items-center justify-center"
+		>
+			<!-- Fond arabe -->
+			{#if !globalState.getSubtitleTrack.hidden && (!timedOverlaysHidden || globalState.getStyle('arabic', 'always-show')?.value)}
 				<div
-					class={'translation absolute subtitle select-none ' +
-						edition +
-						getTailwind(edition) +
-						helperStyles(edition)}
-					style="{getCss(edition, getBackgroundClipIdForTarget(edition))}; {getRuntimeLayoutCss(
-						edition
-					)} opacity: {backgroundOpacity(edition)};"
+					class={'arabic absolute subtitle select-none' +
+						getTailwind('arabic') +
+						helperStyles('arabic')}
+					style="{getCss('arabic', getBackgroundClipIdForTarget('arabic'))}; {getRuntimeLayoutCss(
+						'arabic'
+					)} opacity: {backgroundOpacity('arabic')};"
 				></div>
 			{/if}
-		{/each}
-	</div>
-
-	<!-- Couche 5-8 : Sous-titres et décorations -->
-	<div class="w-full h-full absolute inset-0 flex flex-col items-center justify-center">
-		{#if currentSubtitle()}
-			<div
-				id="subtitles-container"
-				class="absolute inset-0 flex flex-col items-center justify-center"
-				style="opacity: 1;"
-			>
-				<div class="anti-collision-drag-notice" role="status">
-					{antiCollisionStyleEnabledCopy}
-				</div>
-				<!-- Couche 5 : Sous-titre arabe -->
-				{#if !globalState.getSubtitleTrack.hidden && currentSubtitle() && currentSubtitle()!.id}
-					{@const arabicRefClip = getReferenceClipForTarget('arabic')}
-					<ArabicSubtitle
-						subtitleOpacity={subtitleOpacity('arabic')}
-						css={getCss('arabic', arabicRefClip?.id, ['background', 'border'])}
-						runtimeLayoutCss={getRuntimeLayoutCss('arabic')}
-						tailwind={getTailwind('arabic')}
-						helperStyles={helperStyles('arabic')}
-					/>
+			<!-- Fonds des traductions -->
+			{#each projectTranslationEditionNames() as edition (edition)}
+				{#if globalState.getVideoStyle.doesTargetStyleExist(edition) && (!timedOverlaysHidden || globalState.getStyle(edition, 'always-show')?.value)}
+					<div
+						class={'translation absolute subtitle select-none ' +
+							edition +
+							getTailwind(edition) +
+							helperStyles(edition)}
+						style="{getCss(edition, getBackgroundClipIdForTarget(edition))}; {getRuntimeLayoutCss(
+							edition
+						)} opacity: {backgroundOpacity(edition)};"
+					></div>
 				{/if}
+			{/each}
+		</div>
 
-				<!-- Couche 6 : Traductions -->
-				{#each visibleTranslationTargets() as edition (edition)}
-					{#if globalState.getVideoStyle.doesTargetStyleExist(edition)}
-						{@const translationRefClip = getReferenceClipForTarget(edition)}
-						<TranslationSubtitle
-							{edition}
-							subtitleOpacity={subtitleOpacity(edition)}
-							css={getCss(edition, translationRefClip?.id, ['background', 'border'])}
-							runtimeLayoutCss={getRuntimeLayoutCss(edition)}
-							tailwind={getTailwind(edition)}
-							helperStyles={helperStyles(edition)}
+		<!-- Couche 5-8 : Sous-titres et décorations -->
+		<div class="w-full h-full absolute inset-0 flex flex-col items-center justify-center">
+			{#if currentSubtitle()}
+				<div
+					id="subtitles-container"
+					class="absolute inset-0 flex flex-col items-center justify-center"
+					style="opacity: 1;"
+				>
+					<!-- Couche 5 : Sous-titre arabe -->
+					{#if !globalState.getSubtitleTrack.hidden && currentSubtitle() && currentSubtitle()!.id}
+						{@const arabicRefClip = getReferenceClipForTarget('arabic')}
+						<ArabicSubtitle
+							subtitleOpacity={subtitleOpacity('arabic')}
+							css={getCss('arabic', arabicRefClip?.id, ['background', 'border'])}
+							runtimeLayoutCss={getRuntimeLayoutCss('arabic')}
+							tailwind={getTailwind('arabic')}
+							helperStyles={helperStyles('arabic')}
 						/>
 					{/if}
-				{/each}
-			</div>
-		{/if}
 
-		<!-- Couche 7 : Décorations fixes -->
-		{#if globalState.currentProject?.kind !== 'speech' && (!timedOverlaysHidden || globalState.getStyle('global', 'surah-name-always-show')?.value)}<SurahName
-			/>{/if}
-		{#if !timedOverlaysHidden || globalState.getStyle('global', 'reciter-name-always-show')?.value}<ReciterName
-			/>{/if}
-
-		{#if globalState.currentProject?.kind !== 'speech'}<VerseNumber />{/if}
-
-		<!-- Couche 8 : Clips custom (texte / images) -->
-		{#each currentCustomClips() as customText (customText.id)}
-			{#if customText.type === 'Custom Text'}
-				<CustomText customText={(customText as CustomTextClip).category!} clipId={customText.id} />
-			{:else if customText.type === 'Custom Image'}
-				<CustomImage
-					customImage={(customText as CustomImageClip).category!}
-					clipId={customText.id}
-				/>
+					<!-- Couche 6 : Traductions -->
+					{#each visibleTranslationTargets() as edition (edition)}
+						{#if globalState.getVideoStyle.doesTargetStyleExist(edition)}
+							{@const translationRefClip = getReferenceClipForTarget(edition)}
+							<TranslationSubtitle
+								{edition}
+								subtitleOpacity={subtitleOpacity(edition)}
+								css={getCss(edition, translationRefClip?.id, ['background', 'border'])}
+								runtimeLayoutCss={getRuntimeLayoutCss(edition)}
+								tailwind={getTailwind(edition)}
+								helperStyles={helperStyles(edition)}
+							/>
+						{/if}
+					{/each}
+				</div>
 			{/if}
-		{/each}
-	</div>
 
+			<!-- Couche 7 : Décorations fixes -->
+			{#if globalState.currentProject?.kind !== 'speech' && (!timedOverlaysHidden || globalState.getStyle('global', 'surah-name-always-show')?.value)}<SurahName
+				/>{/if}
+			{#if !timedOverlaysHidden || globalState.getStyle('global', 'reciter-name-always-show')?.value}<ReciterName
+				/>{/if}
+
+			{#if globalState.currentProject?.kind !== 'speech'}<VerseNumber />{/if}
+
+			<!-- Couche 8 : Clips custom (texte / images) -->
+			{#each currentCustomClips() as customText (customText.id)}
+				{#if customText.type === 'Custom Text'}
+					<CustomText
+						customText={(customText as CustomTextClip).category!}
+						clipId={customText.id}
+					/>
+				{:else if customText.type === 'Custom Image'}
+					<CustomImage
+						customImage={(customText as CustomImageClip).category!}
+						clipId={customText.id}
+					/>
+				{/if}
+			{/each}
+		</div>
+	</div>
 	<!-- Couche 9 : Maquette de l'interface TikTok, uniquement pour la preview portrait -->
 	{#if canShowTikTokOverlay()}
 		<TikTokOverlay />
 	{/if}
-</div>
+</PreviewInteractions>
 
 <!-- ===================================================================== -->
 <!-- STYLES                                                               -->
 <!-- ===================================================================== -->
 
 <style>
-	#overlay.native-targets {
-		touch-action: none;
-	}
-
-	#overlay.native-targets :global([data-overlay-layer]) {
-		pointer-events: none;
-	}
-
-	:global(#subtitles-container .subtitle[data-drag-from-visible-position]) {
-		--reactive-y-position: 0px !important;
-	}
-
-	:global(#subtitles-container .subtitle.position-drag-collision) {
-		outline: 6px solid #ef4444;
-		outline-offset: 4px;
-	}
-
-	.anti-collision-drag-notice {
-		position: absolute;
-		z-index: 30;
-		bottom: 24px;
-		left: 24px;
-		display: none;
-		border: 3px solid #ef4444;
-		border-radius: 10px;
-		background: rgb(15 23 42 / 90%);
-		padding: 10px 16px;
-		color: white;
-		font-size: 24px;
-		font-weight: 600;
-		line-height: 1.2;
-		pointer-events: none;
-	}
-
-	:global(#subtitles-container[data-position-drag-collision='true']) .anti-collision-drag-notice {
-		display: block;
-	}
-
 	/** Clone le décor sur chaque fragment créé par le retour à la ligne automatique. */
 	:global(#subtitles-container .line-background) {
 		--line-background-radius: calc(
@@ -1400,51 +1205,5 @@
 	.arabic-wbw-flow {
 		display: inline;
 		white-space: inherit;
-	}
-
-	/** Couche de grille d'alignement au-dessus des sous-titres. */
-	.alignment-overlay {
-		z-index: 2;
-	}
-
-	/**
-	 * Grille de repère pour le positionnement des éléments.
-	 * Affiche des lignes horizontales et verticales tous les 10%
-	 * de la largeur/hauteur de la vidéo.
-	 */
-	.alignment-grid {
-		position: absolute;
-		inset: 0;
-		background-image:
-			linear-gradient(
-				to right,
-				color-mix(in srgb, var(--text-primary) 28%, transparent) 2px,
-				transparent 2px
-			),
-			linear-gradient(
-				to bottom,
-				color-mix(in srgb, var(--text-primary) 28%, transparent) 2px,
-				transparent 2px
-			);
-		background-size: 10% 10%;
-	}
-
-	.element-snap-guide {
-		position: absolute;
-		display: none;
-		background: var(--accent-primary);
-		box-shadow: 0 0 4px color-mix(in srgb, var(--accent-primary) 75%, transparent);
-	}
-
-	.element-snap-guide-x {
-		top: 0;
-		bottom: 0;
-		width: 2px;
-	}
-
-	.element-snap-guide-y {
-		left: 0;
-		right: 0;
-		height: 2px;
 	}
 </style>

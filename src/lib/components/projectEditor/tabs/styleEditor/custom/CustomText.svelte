@@ -8,7 +8,6 @@
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { onMount } from 'svelte';
 	import CompositeText from '../CompositeText.svelte';
-	import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
 	import { getTimedOverlayOpacity } from '$lib/services/styles/TimedOverlayVisibility';
 	import { getTimedOverlayRangesFromStyles } from '$lib/services/styles/TimedOverlayRanges';
 	import {
@@ -89,31 +88,9 @@
 		const _ = globalState.getTimelineState.cursorPosition;
 		return formatCustomText(customTextSettings().text);
 	});
-
-	const verticalStyle = $derived(customText.getStyle('vertical-position')!);
-	const horizontalStyle = $derived(customText.getStyle('horizontal-position')!);
 </script>
 
 <div
-	use:mouseDrag={{
-		project: globalState.currentProject!,
-		getInitialVertical: () =>
-			Number(verticalStyle.getValueAt(globalState.getTimelineState.cursorPosition)),
-		applyVertical: (v: number) =>
-			verticalStyle.keyframes.length > 0
-				? verticalStyle.setKeyframe(globalState.getTimelineState.cursorPosition, v)
-				: (verticalStyle.value = v),
-		applyHorizontal: (v: number) =>
-			horizontalStyle.keyframes.length > 0
-				? horizontalStyle.setKeyframe(globalState.getTimelineState.cursorPosition, v)
-				: (horizontalStyle.value = v),
-		getInitialHorizontal: () =>
-			Number(horizontalStyle.getValueAt(globalState.getTimelineState.cursorPosition)),
-		verticalMin: verticalStyle.valueMin,
-		verticalMax: verticalStyle.valueMax,
-		horizontalMax: horizontalStyle.valueMax,
-		horizontalMin: horizontalStyle.valueMin
-	}}
 	data-overlay-layer={`custom:${clipId}`}
 	style:z-index={getOverlayLayerZIndex(`custom:${clipId}`, globalState.overlayOrder)}
 	class="absolute customtext cursor-move select-none z-10 text-center"

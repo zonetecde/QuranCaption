@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { tick } from 'svelte';
+import { fromStore, writable } from 'svelte/store';
 import { Project } from '$lib/classes/project/Project';
 import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
@@ -76,34 +77,33 @@ test.each(['recitation', 'speech'] as const)(
 				1
 			)
 		};
-		let ready = true;
+		const ready = fromStore(writable(true));
 		const component = render(VideoOverlay, {
 			target: document.body.appendChild(document.createElement('div')),
-			context: new Map([[previewGeometryKey, () => (ready ? frame : undefined)]])
+			context: new Map([[previewGeometryKey, () => (ready.current ? frame : undefined)]])
 		});
 		await tick();
 		const overlay = component.container.querySelector<HTMLElement>('#overlay')!;
 		const imageLayer = overlay.querySelector<HTMLElement>('[data-overlay-layer^="custom:"]')!;
 		imageLayer.style.opacity = '0';
-		expect(getComputedStyle(imageLayer).pointerEvents).toBe('none');
+		expect(imageLayer.closest('[inert]')).toBeTruthy();
 		const open = vi.spyOn(globalState, 'openQuickTimelineEditor').mockImplementation(() => {});
 		const click = { bubbles: true, cancelable: true, clientX: 110, clientY: 140 };
 		const subtitle = overlay.querySelector<HTMLElement>('[data-overlay-layer="arabic"]')!;
-		const resize = subtitle.querySelector<HTMLElement>('.subtitle-resize-frame')!;
+
 		overlay.dispatchEvent(new PointerEvent('pointermove', click));
 		await tick();
-		expect(getComputedStyle(resize).visibility).toBe('visible');
+		const resize = overlay.querySelector<HTMLElement>('.subtitle-resize-frame')!;
+		expect(resize.style.width).toBe('20px');
 		project.projectEditorState.videoPreview.isPlaying = true;
 		await tick();
-		expect(getComputedStyle(resize).visibility).toBe('hidden');
+		expect(overlay.querySelector('.subtitle-resize-frame')).toBeNull();
 		project.projectEditorState.videoPreview.isPlaying = false;
-		ready = false;
+		ready.current = false;
 		overlay.dispatchEvent(new MouseEvent('dblclick', click));
-		const handle = resize.querySelector<HTMLElement>('.subtitle-resize-handle')!;
-		handle.dispatchEvent(new PointerEvent('pointerdown', click));
-		expect(resize.classList.contains('resizing')).toBe(false);
+		overlay.dispatchEvent(new PointerEvent('pointerdown', click));
 		expect(open).not.toHaveBeenCalled();
-		ready = true;
+		ready.current = true;
 		overlay.dispatchEvent(new MouseEvent('dblclick', click));
 		expect(open).toHaveBeenCalledWith(clips[0].id, 'subtitle');
 		subtitle.dispatchEvent(new MouseEvent('dblclick', click));
@@ -122,6 +122,9 @@ test.each(['recitation', 'speech'] as const)(
 		document.dispatchEvent(
 			new PointerEvent('pointermove', { ...click, clientY: 135, pointerId: 1 })
 		);
+		await tick();
+		expect(overlay.querySelector<HTMLElement>('#preview-element-snap-y')?.style.top).toBe('140px');
+		expect(overlay.querySelector('#preview-element-snap-x')).toBeNull();
 		document.dispatchEvent(new PointerEvent('pointerup', { ...click, clientY: 135, pointerId: 1 }));
 		expect(position.value).toBe(initial + 30);
 		const { history } = getProjectSession(project);

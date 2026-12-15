@@ -43,7 +43,7 @@
 	let knownGeometry: number | undefined;
 	let geometry = $state.raw<FrameGeometry>();
 	let projected = $state.raw<ReturnType<typeof projectGeometry>>();
-	let sampleUs = 0;
+	let sampleUs = $state(0);
 	let current = $state(false);
 	let subtitleDrag = $state.raw<SubtitleDrag>();
 
@@ -62,7 +62,7 @@
 
 	/** @returns {object|undefined} Cibles correspondant au dernier échantillon présenté. */
 	export function interactionGeometry() {
-		return current && projected ? { ...projected, sampleUs, setSubtitleDrag } : undefined;
+		return current && projected ? { ...projected, sampleUs, pauseAt, setSubtitleDrag } : undefined;
 	}
 
 	/** Écarte les réponses en vol et force la prochaine lecture complète. @returns {void} */
@@ -134,21 +134,10 @@
 		);
 		// Pendant le geste, le texte saisi suit le pointeur et les autres restent en place.
 		if (subtitleDrag) {
-			const { timeMs, offsets } = subtitleDrag;
+			const { timeMs, target, offsets } = subtitleDrag;
 			const active = captions.find(({ start, end }) => start <= timeMs && timeMs < end);
-			for (const row of active?.rows ?? []) {
-				if (row.id === 'global') {
-					row.styles['anti-collision'] = false;
-					delete row.changes?.['anti-collision'];
-				}
-				const offset = offsets.get(row.id);
-				if (!row.subtitle || !offset) continue;
-				row.styles['vertical-position'] = Number(row.styles['vertical-position']) + offset;
-				const positions = row.changes?.['vertical-position'];
-				positions?.forEach((value, i) => {
-					if (typeof value === 'number') positions[i] = value + offset;
-				});
-			}
+			const global = active?.rows.find((row) => row.id === 'global');
+			if (global) global.styles['preview-drag'] = { target, offsets };
 		}
 		// Les éléments personnalisés sont rendus dans la surface, hors du DOM.
 		const library = globalState.presetLibrary;
@@ -252,13 +241,13 @@
 	});
 	/**
 	 * Envoie dans la même commande le saut et les sous-titres du nouveau passage.
-	 * @param {'load' | 'seek'} action Commande du lecteur.
+	 * @param {'load' | 'seek' | 'pause-at'} action Commande du lecteur.
 	 * @param {number} time Position en secondes.
 	 * @param {object} extra Paramètres du chargement.
 	 * @returns {Promise<void>} Transmission de la commande.
 	 */
 	function positionPlayer(
-		action: 'load' | 'seek',
+		action: 'load' | 'seek' | 'pause-at',
 		time: number,
 		extra: object = {}
 	): Promise<void> {
@@ -268,6 +257,26 @@
 		const captions = captionData === submitted ? undefined : JSON.parse(captionData);
 		submitted = captionData;
 		return send(action, { ...extra, time, revision, captions });
+	}
+
+	/** Arrête le lecteur sur l'image saisie, indépendamment des statuts encore en vol.
+	 * @param {number} us Instant présenté à l'appui, en microsecondes.
+	 * @returns {void}
+	 */
+	function pauseAt(us: number): void {
+		if (!mounted) return;
+		const time = us / 1000;
+		const preview = globalState.getVideoPreviewState;
+		const reposition = preview.isPlaying || status?.playing || hover || seeking || sampleUs !== us;
+		globalState.getTimelineState.cursorPosition = time;
+		if (!reposition) return;
+		clearTimeout(queued);
+		seekVersion++;
+		seeking = false;
+		playAfterHover = undefined;
+		transitionUi.hover = undefined;
+		preview.isPlaying = false;
+		void positionPlayer('pause-at', timelineMsToSeconds(time));
 	}
 
 	let seeking = false;
@@ -325,7 +334,7 @@
 					acceptFrame(response);
 					ready = true;
 					if (!seeking && !hover && submittedHoverTime === undefined && status.duration) {
-						const position = Math.max(1, timelineSecondsToMs(status.time));
+						const position = timelineSecondsToMs(status.time);
 						globalState.getTimelineState.cursorPosition = position;
 						page = Math.floor(position / PAGE_MS) * PAGE_MS;
 					}
@@ -523,12 +532,7 @@
 				[data-overlay-layer^='custom:']
 			)
 	),
-	:global(
-		#preview-container:has(.native.glyphs)
-			#subtitles-container
-			.subtitle
-			> span:not(.subtitle-resize-frame)
-	) {
+	:global(#preview-container:has(.native.glyphs) #subtitles-container .subtitle > span) {
 		opacity: 0 !important;
 	}
 	:global(#preview-container:has(.native.glyphs) #subtitles-container .subtitle) {

@@ -19,7 +19,6 @@
 		VerseTranslation
 	} from '$lib/classes/translations/Translation.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
 	import { untrack } from 'svelte';
 	import {
 		createPlainOverlaySegment,
@@ -39,7 +38,6 @@
 		getWordByWordWordCss,
 		interpolateCssColor
 	} from './wordByWordHighlightUtils';
-	import SubtitleResizeHandles from './SubtitleResizeHandles.svelte';
 
 	/**
 	 * Propriétés reçues du composant parent VideoOverlay.
@@ -760,19 +758,12 @@
 </script>
 
 <p
-	use:mouseDrag={{
-		project: globalState.currentProject!,
-		target: edition,
-		verticalStyleId: 'vertical-position',
-		horizontalStyleId: 'horizontal-position'
-	}}
 	data-overlay-layer={edition}
 	style:z-index={getOverlayLayerZIndex(edition, globalState.overlayOrder)}
 	class={`translation absolute subtitle select-none z-10 ${edition} ${tailwind} ${helperStyles}`}
 	data-subtitle-target={edition}
 	style={`opacity: ${wbwState().enabled ? 1 : subtitleOpacity}; ${css}; ${runtimeLayoutCss}; ${backgroundHorizontalPaddingCss} white-space: pre-line;`}
 >
-	<SubtitleResizeHandles target={edition} />
 	<!-- Le wrapper externe porte le layout flex, le fond interne reste fragmentable par ligne. -->
 	<NativeTextEffects {css}>
 		<span class="translation-inline-flow">

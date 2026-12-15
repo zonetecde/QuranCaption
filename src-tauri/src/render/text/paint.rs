@@ -559,7 +559,24 @@ impl Cache {
                     items[j - 1].transform[1] -= shift;
                 }
             }
+            if let Some(frame) = geometry.as_deref_mut() {
+                frame.begin(c.size, items.len() + images.len());
+            }
             if global.on("anti-collision") {
+                // Dans l'aperçu seul, conserver les décalages de départ et signaler les contacts
+                // pendant la manipulation libre. La position saisie incorpore déjà son décalage.
+                let drag = geometry
+                    .as_ref()
+                    .and_then(|_| global.get("preview-drag").as_object());
+                let target = drag.and_then(|d| d.get("target")?.as_str());
+                if let Some(offsets) = drag.and_then(|d| d.get("offsets")?.as_object()) {
+                    for item in &mut items {
+                        if let Some(dy) = offsets.get(&item.s.r.id).and_then(|v| v.as_f64()) {
+                            item.collision_y = dy as f32;
+                            item.transform[1] += item.collision_y;
+                        }
+                    }
+                }
                 let space = global.num("spacing", 0.);
                 for _ in 0..4 {
                     let mut moved = false;
@@ -581,6 +598,17 @@ impl Cache {
                             {
                                 continue;
                             }
+                            if let (Some(id), Some(frame)) = (target, geometry.as_deref_mut()) {
+                                let pair = [&items[i].s.r.id, &items[j].s.r.id];
+                                if pair.iter().any(|name| name.as_str() == id) {
+                                    for name in pair {
+                                        if !frame.collisions.contains(name) {
+                                            frame.collisions.push(name.clone());
+                                        }
+                                    }
+                                }
+                                continue;
+                            }
                             let (idx, offset) = if a[1] > b[1] {
                                 (i, b[3] - a[1])
                             } else {
@@ -600,9 +628,6 @@ impl Cache {
                 }
             }
             let mut out = Vec::new();
-            if let Some(frame) = geometry.as_deref_mut() {
-                frame.begin(c.size, items.len() + images.len());
-            }
             for s in &states {
                 if matches!(s.r.id.as_str(), "ayah" | "overlay-svg")
                     || (s.r.id == "video-frame" && s.on("video-frame-content-above"))

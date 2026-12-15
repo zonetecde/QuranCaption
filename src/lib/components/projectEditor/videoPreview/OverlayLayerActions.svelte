@@ -16,11 +16,7 @@
 	 * @returns {void}
 	 */
 	function move(direction: -1 | 1): void {
-		const visibleIds = geometry
-			? (geometry()?.layers.map(({ id }) => id) ?? [])
-			: Array.from(document.querySelectorAll<HTMLElement>('#overlay [data-overlay-layer]'))
-					.filter((element) => Number(getComputedStyle(element).opacity) > 0)
-					.map((element) => element.dataset.overlayLayer!);
+		const visibleIds = geometry?.()?.layers.map(({ id }) => id) ?? [];
 		moveOverlayLayer(globalState.currentProject!.content, layerId, direction, visibleIds);
 	}
 </script>

@@ -3,6 +3,10 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { tick } from 'svelte';
 import { page } from '@vitest/browser/context';
 
+import {
+	previewGeometryKey,
+	projectGeometry
+} from '$lib/components/projectEditor/videoPreview/helpers/previewGeometry';
 import VideoOverlay from '$lib/components/projectEditor/videoPreview/VideoOverlay.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { ProjectEditorState } from '$lib/classes/project/ProjectEditorState.svelte';
@@ -16,7 +20,6 @@ import QPCFontProvider from '$lib/services/styles/FontProvider';
 import MinimalQuranProvider from '$lib/services/quran/MinimalQuranProvider';
 import RiwayahProvider from '$lib/services/quran/RiwayahProvider';
 import { getProjectSession } from '$lib/editor/session/projectSession';
-import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 
 vi.mock('$lib/components/projectEditor/tabs/styleEditor/ReciterName.svelte', async () => ({
 	default: (await import('../../../../stubs/EmptyComponent.svelte')).default
@@ -36,12 +39,6 @@ vi.mock('$lib/components/projectEditor/tabs/styleEditor/custom/CustomText.svelte
 
 vi.mock('$lib/components/projectEditor/tabs/styleEditor/custom/CustomImage.svelte', async () => ({
 	default: (await import('../../../../stubs/EmptyComponent.svelte')).default
-}));
-
-vi.mock('$lib/components/projectEditor/videoPreview/helpers/verticalDrag', () => ({
-	mouseDrag: () => ({
-		destroy() {}
-	})
 }));
 
 vi.mock('@tauri-apps/api/core', async () => {
@@ -583,7 +580,30 @@ describe('Video overlay subtitle preview', () => {
 			cursorPosition: 500
 		});
 		const { history } = getProjectSession(globalState.currentProject!);
-		const component = render(VideoOverlay);
+		const frame = {
+			sampleUs: 500000,
+			...projectGeometry(
+				{
+					width: 200,
+					height: 200,
+					layers: ['arabic', 'english'].map((id, i) => ({
+						id,
+						transform: [1, 0, 0, 1, 100, 100 + i * 50],
+						frame: [-10, -10, 20, 20],
+						ink: [-10, -10, 20, 20],
+						background: null,
+						collisionY: 0,
+						opacity: 1
+					}))
+				},
+				{ rect: [0, 0, 200, 200], size: [200, 200], clip: [0, 0, 200, 200] },
+				1
+			)
+		};
+		const component = render(VideoOverlay, {
+			target: document.body.appendChild(document.createElement('div')),
+			context: new Map([[previewGeometryKey, () => frame]])
+		});
 		await settleOverlay();
 		const arabic = getForegroundArabicNode(component.container)!;
 		const translation = getForegroundTranslationNode(component.container, 'english')!;
@@ -977,221 +997,6 @@ describe('Video overlay subtitle preview', () => {
 		);
 	});
 
-	test('shows a center grip for moving each subtitle', async () => {
-		setupVideoOverlayFixture([createVerseSubtitle(0, 999, 'Arabic', 'Translation')]);
-		const component = render(VideoOverlay);
-		await settleOverlay();
-
-		const moveHandles = component.container.querySelectorAll('.subtitle-move-handle');
-		const startDrag = vi.fn();
-		moveHandles[0]?.closest('.subtitle')?.addEventListener('mousedown', startDrag);
-		moveHandles[0]?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }));
-
-		expect(moveHandles).toHaveLength(2);
-		expect(startDrag).toHaveBeenCalledOnce();
-	});
-
-	test('resizes the arabic subtitle from its preview borders and corner handles', async () => {
-		const fixture = setupVideoOverlayFixture(
-			[createVerseSubtitle(0, 999, 'Arabic', 'Translation')],
-			{ cursorPosition: 500 }
-		);
-		const beginHistory = vi.spyOn(ProjectHistoryManager, 'begin');
-		const commitHistory = vi.spyOn(ProjectHistoryManager, 'commit');
-		const component = render(VideoOverlay);
-		const overlay = component.container.querySelector('#overlay') as HTMLElement;
-		overlay.style.width = '1000px';
-		overlay.style.height = '600px';
-		await settleOverlay();
-
-		const handle = component.container.querySelector(
-			'.arabic.subtitle .subtitle-resize-edge-left'
-		) as HTMLElement;
-		const subtitlesContainer = getSubtitlesContainer(component.container)!;
-		handle.setPointerCapture = vi.fn();
-		handle.hasPointerCapture = vi.fn(() => false);
-		handle.dispatchEvent(
-			new PointerEvent('pointerdown', { bubbles: true, button: 0, clientX: 100, pointerId: 1 })
-		);
-		handle.dispatchEvent(
-			new PointerEvent('pointermove', { bubbles: true, clientX: 50, pointerId: 1 })
-		);
-		expect(subtitlesContainer.dataset.resizingTarget).toBe('arabic');
-		await tick();
-		expect(subtitlesContainer.style.opacity).toBe('1');
-		handle.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 }));
-		expect(subtitlesContainer.dataset.resizingTarget).toBeUndefined();
-
-		expect(fixture.videoStyle.getStylesOfTarget('arabic').findStyle('width').value).toBe(90);
-
-		const arabicNode = getForegroundArabicNode(component.container)!;
-		const initialRenderedHeight = arabicNode.offsetHeight;
-		const heightHandle = component.container.querySelector(
-			'.arabic.subtitle .subtitle-resize-edge-top'
-		) as HTMLElement;
-		heightHandle.setPointerCapture = vi.fn();
-		heightHandle.hasPointerCapture = vi.fn(() => false);
-		heightHandle.dispatchEvent(
-			new PointerEvent('pointerdown', { bubbles: true, button: 0, clientY: 100, pointerId: 2 })
-		);
-		heightHandle.dispatchEvent(
-			new PointerEvent('pointermove', { bubbles: true, clientY: 75, pointerId: 2 })
-		);
-		heightHandle.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 2 }));
-
-		expect(fixture.videoStyle.getStylesOfTarget('arabic').findStyle('max-height').value).toBe(
-			Math.min(800, Math.max(1, initialRenderedHeight + 50))
-		);
-
-		const widthBeforeCorner = Number(
-			fixture.videoStyle.getStylesOfTarget('arabic').findStyle('width').value
-		);
-		const heightBeforeCorner = Number(
-			fixture.videoStyle.getStylesOfTarget('arabic').findStyle('max-height').value
-		);
-		const topLeftHandle = component.container.querySelector(
-			'.arabic.subtitle .subtitle-resize-top-left'
-		) as HTMLElement;
-		topLeftHandle.setPointerCapture = vi.fn();
-		topLeftHandle.hasPointerCapture = vi.fn(() => false);
-		topLeftHandle.dispatchEvent(
-			new PointerEvent('pointerdown', {
-				bubbles: true,
-				button: 0,
-				clientX: 100,
-				clientY: 100,
-				pointerId: 3
-			})
-		);
-		topLeftHandle.dispatchEvent(
-			new PointerEvent('pointermove', {
-				bubbles: true,
-				clientX: 75,
-				clientY: 90,
-				pointerId: 3
-			})
-		);
-		topLeftHandle.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 3 }));
-
-		expect(fixture.videoStyle.getStylesOfTarget('arabic').findStyle('width').value).toBe(
-			widthBeforeCorner + 5
-		);
-		expect(fixture.videoStyle.getStylesOfTarget('arabic').findStyle('max-height').value).toBe(
-			heightBeforeCorner + 20
-		);
-		expect(beginHistory).toHaveBeenCalledTimes(3);
-		expect(beginHistory).toHaveBeenCalledWith('resize subtitle');
-		expect(commitHistory).toHaveBeenCalledTimes(3);
-	});
-
-	test('resizes only the subtitles selected in the style timeline', async () => {
-		const firstClip = createVerseSubtitle(0, 999, 'First Arabic', 'First translation');
-		const secondClip = createVerseSubtitle(1000, 1999, 'Second Arabic', 'Second translation');
-		const unselectedClip = createVerseSubtitle(2000, 2999, 'Third Arabic', 'Third translation');
-		const fixture = setupVideoOverlayFixture([firstClip, secondClip, unselectedClip], {
-			cursorPosition: 500
-		});
-		globalState.currentProject!.projectEditorState.currentTab = ProjectEditorTabs.Style;
-		globalState.getStylesState.selectedSubtitles = [firstClip, secondClip];
-
-		const component = render(VideoOverlay);
-		const overlay = component.container.querySelector('#overlay') as HTMLElement;
-		overlay.style.width = '1000px';
-		overlay.style.height = '600px';
-		await settleOverlay();
-
-		const handle = component.container.querySelector(
-			'.translation.subtitle .subtitle-resize-top-left'
-		) as HTMLElement;
-		handle.setPointerCapture = vi.fn();
-		handle.hasPointerCapture = vi.fn(() => false);
-		handle.dispatchEvent(
-			new PointerEvent('pointerdown', {
-				bubbles: true,
-				button: 0,
-				clientX: 100,
-				clientY: 100,
-				pointerId: 4
-			})
-		);
-		handle.dispatchEvent(
-			new PointerEvent('pointermove', {
-				bubbles: true,
-				clientX: 50,
-				clientY: 75,
-				pointerId: 4
-			})
-		);
-		handle.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 4 }));
-
-		const translationStyles = fixture.videoStyle.getStylesOfTarget('english');
-		expect(translationStyles.findStyle('width').value).toBe(80);
-		expect(translationStyles.findStyle('max-height').value).toBe(0);
-		expect(translationStyles.getEffectiveValue('width', firstClip.id)).toBe(90);
-		expect(translationStyles.getEffectiveValue('width', secondClip.id)).toBe(90);
-		expect(translationStyles.getEffectiveValue('width', unselectedClip.id)).toBe(80);
-		expect(translationStyles.getEffectiveValue('max-height', firstClip.id)).toBeGreaterThan(0);
-		expect(translationStyles.getEffectiveValue('max-height', secondClip.id)).toBe(
-			translationStyles.getEffectiveValue('max-height', firstClip.id)
-		);
-		expect(translationStyles.getEffectiveValue('max-height', unselectedClip.id)).toBe(0);
-	});
-
-	test('keeps the font layout visible and stable during a subtitle position drag', async () => {
-		setupVideoOverlayFixture([createVerseSubtitle(0, 999, 'Arabic', 'Translation')], {
-			cursorPosition: 500
-		});
-		const component = render(VideoOverlay);
-		await settleOverlay();
-		const arabicNode = getForegroundArabicNode(component.container)!;
-		const subtitlesContainer = getSubtitlesContainer(component.container)!;
-		const { mouseDrag } = await vi.importActual<
-			typeof import('$lib/components/projectEditor/videoPreview/helpers/verticalDrag')
-		>('$lib/components/projectEditor/videoPreview/helpers/verticalDrag');
-		const refreshPreview = vi.spyOn(globalState, 'updateVideoPreviewUI');
-		const action = mouseDrag(arabicNode, {
-			project: globalState.currentProject!,
-			target: 'arabic',
-			verticalStyleId: 'vertical-position',
-			horizontalStyleId: 'horizontal-position'
-		});
-
-		arabicNode.dispatchEvent(
-			new PointerEvent('pointerdown', {
-				pointerType: 'mouse',
-				pointerId: 1,
-				bubbles: true,
-				button: 0,
-				clientX: 100,
-				clientY: 100
-			})
-		);
-		document.dispatchEvent(
-			new PointerEvent('pointermove', {
-				pointerType: 'mouse',
-				pointerId: 1,
-				bubbles: true,
-				clientX: 120,
-				clientY: 120
-			})
-		);
-		expect(subtitlesContainer.dataset.positionDragTarget).toBe('arabic');
-		expect(refreshPreview).not.toHaveBeenCalled();
-		globalState.getTimelineState.previewRefreshToken += 1;
-		await tick();
-		expect(subtitlesContainer.style.opacity).toBe('1');
-
-		document.dispatchEvent(
-			new PointerEvent('pointerup', { pointerType: 'mouse', pointerId: 1, bubbles: true })
-		);
-		expect(refreshPreview).toHaveBeenCalledOnce();
-		expect(subtitlesContainer.dataset.positionDragTarget).toBeUndefined();
-		await settleOverlay();
-		expect(subtitlesContainer.dataset.positionDragCommit).toBeUndefined();
-		expect(subtitlesContainer.style.opacity).toBe('1');
-		action.destroy();
-	});
-
 	test('moves an imported SRT translation with spaces in its name below Arabic', async () => {
 		const edition = '_MConverter.eu_ali imran çeviri.srt';
 		const clip = createVerseSubtitle(0, 999, 'Arabic', 'Translation');
@@ -1217,114 +1022,6 @@ describe('Video overlay subtitle preview', () => {
 				arabicNode.getBoundingClientRect().bottom + 9
 			);
 		});
-	});
-
-	test('keeps the anti-collision offset when a subtitle is repositioned', async () => {
-		const fixture = setupVideoOverlayFixture(
-			[createVerseSubtitle(0, 999, 'Arabic', 'Translation')],
-			{ cursorPosition: 500 }
-		);
-		const component = render(VideoOverlay);
-		await settleOverlay();
-		const arabicNode = getForegroundArabicNode(component.container)!;
-		arabicNode.style.setProperty('--reactive-y-position', '30px');
-		const { mouseDrag } = await vi.importActual<
-			typeof import('$lib/components/projectEditor/videoPreview/helpers/verticalDrag')
-		>('$lib/components/projectEditor/videoPreview/helpers/verticalDrag');
-		const action = mouseDrag(arabicNode, {
-			project: globalState.currentProject!,
-			target: 'arabic',
-			verticalStyleId: 'vertical-position',
-			horizontalStyleId: 'horizontal-position'
-		});
-
-		arabicNode.dispatchEvent(
-			new PointerEvent('pointerdown', {
-				pointerType: 'mouse',
-				pointerId: 1,
-				bubbles: true,
-				button: 0,
-				clientX: 100,
-				clientY: 100
-			})
-		);
-		document.dispatchEvent(
-			new PointerEvent('pointermove', {
-				pointerType: 'mouse',
-				pointerId: 1,
-				bubbles: true,
-				clientX: 100,
-				clientY: 120
-			})
-		);
-		document.dispatchEvent(
-			new PointerEvent('pointerup', { pointerType: 'mouse', pointerId: 1, bubbles: true })
-		);
-
-		expect(
-			fixture.videoStyle.getStylesOfTarget('arabic').findStyle('vertical-position').value
-		).toBe(50);
-		action.destroy();
-	});
-
-	test('highlights both subtitle boxes and shows the anti-collision message during a collision', async () => {
-		const fixture = setupVideoOverlayFixture(
-			[createVerseSubtitle(0, 999, 'Arabic', 'Translation')],
-			{ cursorPosition: 500 }
-		);
-		fixture.videoStyle.getStylesOfTarget('global').setStyle('anti-collision', true);
-		const component = render(VideoOverlay);
-		await settleOverlay();
-		const arabicNode = getForegroundArabicNode(component.container)!;
-		const translationNode = getForegroundTranslationNode(component.container, 'english')!;
-		const subtitlesContainer = getSubtitlesContainer(component.container)!;
-		vi.spyOn(arabicNode, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, 50));
-		vi.spyOn(translationNode, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 40, 100, 50));
-		const { mouseDrag } = await vi.importActual<
-			typeof import('$lib/components/projectEditor/videoPreview/helpers/verticalDrag')
-		>('$lib/components/projectEditor/videoPreview/helpers/verticalDrag');
-		const action = mouseDrag(arabicNode, {
-			project: globalState.currentProject!,
-			target: 'arabic',
-			verticalStyleId: 'vertical-position',
-			horizontalStyleId: 'horizontal-position'
-		});
-
-		arabicNode.dispatchEvent(
-			new PointerEvent('pointerdown', {
-				pointerType: 'mouse',
-				pointerId: 1,
-				bubbles: true,
-				button: 0,
-				clientX: 100,
-				clientY: 100
-			})
-		);
-		document.dispatchEvent(
-			new PointerEvent('pointermove', {
-				pointerType: 'mouse',
-				pointerId: 1,
-				bubbles: true,
-				clientX: 120,
-				clientY: 120
-			})
-		);
-		await new Promise(requestAnimationFrame);
-
-		expect(arabicNode.classList.contains('position-drag-collision')).toBe(true);
-		expect(translationNode.classList.contains('position-drag-collision')).toBe(true);
-		expect(subtitlesContainer.dataset.positionDragCollision).toBe('true');
-		const notice = component.container.querySelector('.anti-collision-drag-notice') as HTMLElement;
-		expect(notice.getAttribute('role')).toBe('status');
-		expect(getComputedStyle(notice).display).toBe('block');
-
-		document.dispatchEvent(
-			new PointerEvent('pointerup', { pointerType: 'mouse', pointerId: 1, bubbles: true })
-		);
-		expect(arabicNode.classList.contains('position-drag-collision')).toBe(false);
-		expect(translationNode.classList.contains('position-drag-collision')).toBe(false);
-		expect(subtitlesContainer.dataset.positionDragCollision).toBeUndefined();
-		action.destroy();
 	});
 
 	test('keeps QPC2 verse-number fonts when merged verses stay on the same page', async () => {

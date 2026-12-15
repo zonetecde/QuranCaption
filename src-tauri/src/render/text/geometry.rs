@@ -7,6 +7,8 @@ pub(in crate::render) struct FrameGeometry {
     width: f32,
     height: f32,
     layers: Vec<Layer>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(super) collisions: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -78,6 +80,7 @@ impl FrameGeometry {
         self.width = width;
         self.height = height;
         self.layers.clear();
+        self.collisions.clear();
         self.layers.reserve(count);
     }
 

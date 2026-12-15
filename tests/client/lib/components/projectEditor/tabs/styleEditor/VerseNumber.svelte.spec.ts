@@ -10,10 +10,6 @@ import { globalState } from '$lib/runes/globalState.svelte';
 import { RiwayahProvider } from '$lib/services/quran/RiwayahProvider';
 import VerseNumber from '$lib/components/projectEditor/tabs/styleEditor/VerseNumber.svelte';
 
-vi.mock('$lib/components/projectEditor/videoPreview/helpers/verticalDrag', () => ({
-	mouseDrag: () => ({})
-}));
-
 describe('verse number fades', () => {
 	afterEach(() => {
 		cleanup();

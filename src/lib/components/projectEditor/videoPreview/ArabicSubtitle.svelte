@@ -20,7 +20,6 @@
 		type TranslationInlineStyleFlags
 	} from '$lib/classes/translations/Translation.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
 	import QPCFontProvider from '$lib/services/styles/FontProvider';
 	import { untrack } from 'svelte';
 	import type { SegmentationWordTimestamp } from '$lib/services/segmentation/types';
@@ -48,7 +47,6 @@
 		getExportCaptureLayoutCss
 	} from './helpers/overlayCss';
 	import { resolveStyleVisibilityOpacity } from '$lib/services/styles/StyleVisualResolver';
-	import SubtitleResizeHandles from './SubtitleResizeHandles.svelte';
 
 	/**
 	 * Propriétés reçues du composant parent VideoOverlay.
@@ -755,12 +753,6 @@
 {#if currentSubtitle()}
 	<!-- Le display: block est appliqué partout pour garder la preview normale alignée avec la preview d'export. Sans cela, modern-screenshot peut décaler le dernier mot/numéro de verset. -->
 	<p
-		use:mouseDrag={{
-			project: globalState.currentProject!,
-			target: 'arabic',
-			verticalStyleId: 'vertical-position',
-			horizontalStyleId: 'horizontal-position'
-		}}
 		dir={showDecorativeBrackets() || shouldForceRtlJustify() ? 'rtl' : undefined}
 		data-overlay-layer="arabic"
 		style:z-index={getOverlayLayerZIndex('arabic', globalState.overlayOrder)}
@@ -769,7 +761,6 @@
 			? 1
 			: subtitleOpacity}; {css}; {runtimeLayoutCss}; {backgroundHorizontalPaddingCss} white-space: pre-line; {exportCaptureLayoutCss()}"
 	>
-		<SubtitleResizeHandles target="arabic" />
 		<NativeTextEffects {css}>
 			{#if currentSubtitle() instanceof SubtitleClip || currentSubtitle() instanceof PredefinedSubtitleClip}
 				{@const subtitle = currentSubtitle()}

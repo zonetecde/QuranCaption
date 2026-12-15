@@ -198,7 +198,12 @@ pub fn run(
                 }
                 if let Some(media) = &sources {
                     match r.action.as_str() {
-                        "seek" => {
+                        "seek" | "pause-at" => {
+                            // Le geste vise l'image présentée, même si la lecture a avancé depuis l'appui.
+                            if r.action == "pause-at" {
+                                playing = false;
+                                audition_end = None;
+                            }
                             let target = r.time.unwrap_or(0.).clamp(0., playback_duration);
                             // The decoder reads forward. Restart for reverse or distant jumps.
                             if r.scrub && !playing && (0.0..=0.25).contains(&(target - p.base)) {

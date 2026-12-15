@@ -1,6 +1,6 @@
 /** Boîtes locales en x, y, largeur, hauteur. La matrice inclut déjà l'anticollision. */
 type Box = [number, number, number, number];
-type Layer = {
+export type Layer = {
 	id: string;
 	transform: [number, number, number, number, number, number];
 	frame: Box;
@@ -10,13 +10,21 @@ type Layer = {
 	opacity: number;
 };
 
-export type FrameGeometry = { width: number; height: number; layers: Layer[] };
+export type FrameGeometry = {
+	width: number;
+	height: number;
+	layers: Layer[];
+	collisions?: string[];
+};
 export type PreviewView = { rect: number[]; clip: number[]; size: number[] };
 export const previewGeometryKey = Symbol('previewGeometry');
-export type SubtitleDrag = { timeMs: number; offsets: Map<string, number> };
+export type SubtitleDrag = { timeMs: number; target: string; offsets: Record<string, number> };
+export type PreviewFrame = NonNullable<ReturnType<PreviewGeometry>>;
+export type ResizeDirection = { x: number; y: number };
 export type PreviewGeometry = () =>
 	| (ReturnType<typeof projectGeometry> & {
 			sampleUs: number;
+			pauseAt?: (sampleUs: number) => void;
 			setSubtitleDrag?: (drag?: SubtitleDrag) => void;
 	  })
 	| undefined;
@@ -71,7 +79,7 @@ export function projectGeometry(geometry: FrameGeometry, view: PreviewView, dpr:
 	/** @param {DOMRect} r Enveloppe projetée. @returns {boolean} Intersection avec la surface. */
 	const visible = (r: DOMRect) =>
 		r.left < right && r.right > left && r.top < bottom && r.bottom > top;
-	const grouped = new Map<string, { id: string; rect: DOMRect; collisionY: number }>();
+	const grouped = new Map<string, { id: string; rect: DOMRect; native: Layer }>();
 	const targets: { id: string; layer: Layer }[] = [];
 	for (const layer of geometry.layers) {
 		const [a, b, c, d] = layer.transform;
@@ -97,7 +105,7 @@ export function projectGeometry(geometry: FrameGeometry, view: PreviewView, dpr:
 				Math.max(previous.right, r.right) - x,
 				Math.max(previous.bottom, r.bottom) - y
 			);
-		} else grouped.set(id, { id, rect: r, collisionY: layer.collisionY });
+		} else grouped.set(id, { id, rect: r, native: layer });
 		targets.push({ id, layer });
 	}
 
@@ -117,11 +125,10 @@ export function projectGeometry(geometry: FrameGeometry, view: PreviewView, dpr:
 		let frame: string | undefined;
 		for (let i = targets.length - 1; i >= 0; i--) {
 			const { id, layer } = targets[i];
-			const [a, b, c, d, e, f] = layer.transform;
+			const [, , , , e, f] = layer.transform;
 			const dx = (clientX - rect[0]) / sx - e,
 				dy = (clientY - rect[1]) / sy - f;
-			const x = (d * dx - c * dy) / (a * d - b * c),
-				y = (a * dy - b * dx) / (a * d - b * c);
+			const [x, y] = localDelta(layer, dx, dy);
 			// Les fonds sont peints après le bandeau et avant tous les textes.
 			if (contains(layer.ink, x, y)) return id === 'ayah' ? (background ?? id) : id;
 			if (!background && layer.background && contains(layer.background, x, y)) background = id;
@@ -129,5 +136,25 @@ export function projectGeometry(geometry: FrameGeometry, view: PreviewView, dpr:
 		}
 		return background ?? frame;
 	}
-	return { layers: Array.from(grouped.values()), hit };
+	return {
+		layers: Array.from(grouped.values()),
+		hit,
+		sx,
+		sy,
+		left: rect[0],
+		top: rect[1],
+		width: geometry.width,
+		collisions: geometry.collisions ?? []
+	};
+}
+
+/** Inverse la partie linéaire de la matrice native, sans déplacer le pivot.
+ * @param {Layer} layer Calque saisi.
+ * @param {number} dx Déplacement horizontal logique.
+ * @param {number} dy Déplacement vertical logique.
+ * @returns {number[]} Déplacement dans les axes du calque.
+ */
+export function localDelta({ transform: [a, b, c, d] }: Layer, dx: number, dy: number): number[] {
+	const det = a * d - b * c;
+	return [(d * dx - c * dy) / det, (a * dy - b * dx) / det];
 }

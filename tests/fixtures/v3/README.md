@@ -4,11 +4,14 @@ Ces suites de navigateur comparent des comportements du rendu HTML historique. L
 Rust/wgpu. Un succès de ces tests ne démontre ni la parité avec l'export ni le bon fonctionnement de
 la surface macOS.
 
-- `VideoOverlay.svelte.spec.ts` conserve les gestes, poignées, grilles, menus et l'historique.
-  Transférer les cas de fusion, WBW, RTL, éditions et styles inline aux tests de scène et de
-  géométrie native. Remplacer les observations d'opacité du DOM par la validité de l'image présentée
-  après déplacement temporel. Les glyphes injectés testent la sélection des familles, sans
-  solliciter le catalogue Tauri.
+- `previewDrag.spec.ts` teste les gestes, les poignées et l'historique sans texte HTML.
+  `NativeGeometry.svelte.spec.ts` et `previewInteractions.spec.ts` vérifient le lien avec le
+  lecteur, les cibles et les guides.
+- `VideoOverlay.svelte.spec.ts` garde les références HTML et les menus de la vue. Transférer les cas
+  de fusion, WBW, RTL, éditions et styles inline aux tests de scène et de géométrie native.
+  Remplacer les observations d'opacité du DOM par la validité de l'image présentée après déplacement
+  temporel. Les glyphes injectés testent la sélection des familles, sans solliciter le catalogue
+  Tauri.
 - `ExportScreenshot.spec.ts` conserve temporairement les 29 comparaisons. Neuf scénarios
   d'alignement et de transformation, sept lectures avec voyelles et un changement de contenu servent
   de références pour des tests natifs. Vérifier les trois variantes de casse avec les styles pris en
@@ -35,10 +38,10 @@ Remove-Item Env:VITE_BENCH_PREVIEW
 ```
 
 La fixture emploie 100 clips d'une seconde avec arabe et traduction sur 1 280 × 720. Elle applique
-le masquage des textes et des fonds avec des doublures pour les styles, les décorations et les
-gestes. Les trois variantes sont un témoin sans montage, un cas standard et une contrainte à une
-ligne avec anticollision. Pour chaque série de 60 mises à jour du curseur par pas de 30 ms, 20 sauts
-ou 20 changements de taille, relever les médianes `tickMs` et `elapsedMs`, ainsi que le total des
-lectures `Range.getClientRects`. Le second délai inclut les minuteries jusqu'au retour de l'opacité.
-Le premier mesure le retour de Svelte. Aucun ne mesure le temps CPU, les IPC ou le décodage.
-Comparer plusieurs passes dans le même navigateur et à charge équivalente.
+le masquage des textes et des fonds avec des doublures pour les styles et les décorations. Les trois
+variantes sont un témoin sans montage, un cas standard et une contrainte à une ligne avec
+anticollision. Pour chaque série de 60 mises à jour du curseur par pas de 30 ms, 20 sauts ou 20
+changements de taille, relever les médianes `tickMs` et `elapsedMs`, ainsi que le total des lectures
+`Range.getClientRects`. Le second délai inclut les minuteries jusqu'au retour de l'opacité. Le
+premier mesure le retour de Svelte. Aucun ne mesure le temps CPU, les IPC ou le décodage. Comparer
+plusieurs passes dans le même navigateur et à charge équivalente.

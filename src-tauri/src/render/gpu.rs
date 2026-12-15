@@ -702,7 +702,7 @@ fn preview_geometry_matches_export() {
     image::RgbaImage::from_pixel(120, 40, image::Rgba([255; 4]))
         .save(&image)
         .unwrap();
-    let caption = serde_json::from_value(json!({
+    let mut input = json!({
         "start": 0, "end": 300, "fps": 10,
         "size": [608, 1080], "output": [1080, 1920],
         "rows": [
@@ -722,7 +722,8 @@ fn preview_geometry_matches_export() {
                 "runs":[{"font":"Hafs","text":"١"}]},
             {"id":"overlay-svg","styles":{"stretch":true,"bitmap":"<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'><rect width='8' height='8'/></svg>"}}
         ]
-    })).unwrap();
+    });
+    let caption = serde_json::from_value(input.clone()).unwrap();
     let atlas = text::Atlas::default().prepare(vec![caption]).unwrap();
     let mut preview = text::Cache::default();
     let mut export = text::Cache::default();
@@ -759,4 +760,27 @@ fn preview_geometry_matches_export() {
     assert_eq!(frames[1][3]["transform"][1], 0.5);
     assert_eq!(frames[2][3]["transform"][5], 460.);
     assert_eq!(frames[3], json!([]));
+
+    input["rows"][0]["styles"]["preview-drag"] = json!({"target":"en","offsets":{"arabic":12}});
+    let drag = text::Atlas::default()
+        .prepare(vec![serde_json::from_value(input).unwrap()])
+        .unwrap();
+    preview
+        .frame(&drag, 10., 0., Some(&mut geometry), upload())
+        .unwrap();
+    let data = serde_json::to_value(&geometry).unwrap();
+    assert_eq!(data["collisions"], json!(["arabic", "en"]));
+    assert_eq!(data["layers"][1]["collisionY"], 12.);
+    assert_eq!(data["layers"][2]["transform"][5], 540.);
+    assert_eq!(
+        export.frame(&drag, 10., 0., None, upload()).unwrap(),
+        export.frame(&atlas, 10., 0., None, upload()).unwrap()
+    );
+    preview
+        .frame(&atlas, 10., 0., Some(&mut geometry), upload())
+        .unwrap();
+    assert!(serde_json::to_value(&geometry)
+        .unwrap()
+        .get("collisions")
+        .is_none());
 }

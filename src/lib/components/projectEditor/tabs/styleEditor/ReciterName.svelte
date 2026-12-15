@@ -1,9 +1,7 @@
 <script lang="ts">
-	import { highlightCategory } from '$lib/editor/styles/styleNavigation';
 	import NativeTextEffects from '../../videoPreview/NativeTextEffects.svelte';
 	import { getOverlayLayerZIndex } from '$lib/services/styles/OverlayLayerService';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
 	import CompositeText from './CompositeText.svelte';
 	import SpeakersManager from '$lib/classes/project/Speaker';
 	import RecitersManager from '$lib/classes/quran/Reciter';
@@ -85,15 +83,6 @@
 
 {#if reciterNameSettings().show && reciter().latin !== 'not set' && reciter().latin !== 'Unknown speaker' && timedReciterOpacity() > 0}
 	<div
-		ondblclick={() => {
-			highlightCategory(globalState.currentProject!, 'global', 'reciter-name');
-		}}
-		use:mouseDrag={{
-			project: globalState.currentProject!,
-			target: 'global',
-			verticalStyleId: 'reciter-name-vertical-position',
-			horizontalStyleId: 'reciter-name-horizontal-position'
-		}}
 		data-overlay-layer="reciter-name"
 		style:z-index={getOverlayLayerZIndex('reciter-name', globalState.overlayOrder)}
 		class="w-[100px] absolute flex flex-col items-center cursor-move select-none z-10"

@@ -1,95 +1,234 @@
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
+import { cleanup, render } from 'vitest-browser-svelte';
+import { tick } from 'svelte';
+import type { StyleName } from '$lib/classes/styles';
 import { Project } from '$lib/classes/project/Project';
+import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
+import { PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
+import { Edition } from '$lib/classes/translations/Edition';
 import { globalState } from '$lib/runes/globalState.svelte';
-import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
 import { getProjectSession } from '$lib/editor/session/projectSession';
+import PreviewInteractions from '$lib/components/projectEditor/videoPreview/PreviewInteractions.svelte';
+import {
+	projectGeometry,
+	previewGeometryKey
+} from '$lib/components/projectEditor/videoPreview/helpers/previewGeometry';
 
-it('keeps preview taps separate from touch drags and commits only the active gesture', () => {
-	const originalProject = globalState.currentProject;
-	globalState.currentProject = new Project(new ProjectDetail('Touch', ''));
-	const { history } = getProjectSession(globalState.currentProject);
-	const begin = vi.spyOn(history, 'begin');
-	const commit = vi.spyOn(history, 'commit');
-	const owner = globalState.currentProject;
-	const applyVertical = vi.fn((value: number) => {
-		owner.detail.name = String(value);
-	});
-	const element = document.createElement('div');
-	document.body.append(element);
-	const drag = mouseDrag(element, {
-		project: globalState.currentProject!,
-		applyVertical,
-		getInitialVertical: () => 10
-	});
+afterEach(() => {
+	vi.useRealTimers();
+	cleanup();
+	globalState.currentProject = null;
+	vi.restoreAllMocks();
+});
 
-	/** Envoie un contact au calque de prévisualisation.
-	 * @param {string} type Phase du contact.
-	 * @param {number} y Ordonnée du pointeur.
-	 * @param {number} [id] Identifiant du doigt.
-	 * @returns {void}
-	 */
-	function contact(type: string, y: number, id = 1): void {
-		element.dispatchEvent(
+/** Monte les interactions sans aucun support HTML de texte.
+ * @param {string} [id] Calque de la trame.
+ * @returns {Promise<object>} Éditeur, commandes et pointeur.
+ */
+async function setup(id = 'arabic') {
+	const content = await ProjectContent.getDefaultProjectContent('recitation');
+	const clips = [0, 1, 2].map(
+		(i) => new PredefinedSubtitleClip(i * 1000, (i + 1) * 1000, 'Other', 'سلام')
+	);
+	content.timeline.getSubtitleTrack().clips = clips;
+	if (id.endsWith('.srt')) {
+		content.projectTranslation.addedTranslationEditions.push(
+			new Edition(id, id, '', 'fr', 'ltr', '', '', '', '')
+		);
+		content.videoStyle.styles.push(await VideoStyleFactory.createTranslationStyles(id));
+	}
+	const project = new Project(new ProjectDetail('Gesture', ''), content);
+	globalState.currentProject = project;
+	project.projectEditorState.timeline.cursorPosition = 1700;
+	const pauseAt = vi.fn(),
+		setSubtitleDrag = vi.fn();
+	const frame = {
+		sampleUs: 525125,
+		pauseAt,
+		setSubtitleDrag,
+		...projectGeometry(
+			{
+				width: 1000,
+				height: 1000,
+				layers: [
+					{
+						id,
+						transform: [0, 0.5, -0.5, 0, 500, 500],
+						frame: [-400, -50, 800, 100],
+						ink: [-120, -20, 240, 40],
+						collisionY: 0,
+						opacity: 1,
+						background: null
+					}
+				]
+			},
+			{ rect: [0, 0, 1000, 1000], clip: [0, 0, 1000, 1000], size: [1000, 1000] },
+			2
+		)
+	};
+	const component = render(PreviewInteractions, {
+		target: document.body.appendChild(document.createElement('div')),
+		context: new Map([[previewGeometryKey, () => frame]])
+	});
+	const root = component.container.querySelector<HTMLElement>('#overlay')!;
+	/** @param {string} type Événement. @param {number} [dx] Delta X écran. @param {number} [dy] Delta Y écran.
+	 * @param {Element} [target] Destinataire. @param {string} [pointerType] Périphérique.
+	 * @param {number} [pointerId] Contact. @returns {void} */
+	function pointer(
+		type: string,
+		dx = 0,
+		dy = 0,
+		target: Element = root,
+		pointerType = 'mouse',
+		pointerId = 1
+	): void {
+		target.dispatchEvent(
 			new PointerEvent(type, {
 				bubbles: true,
-				pointerType: 'touch',
-				isPrimary: id === 1,
-				pointerId: id,
-				clientY: y
+				cancelable: true,
+				pointerType,
+				pointerId,
+				isPrimary: pointerId === 1,
+				clientX: 250 + dx,
+				clientY: 250 + dy
 			})
 		);
 	}
+	pointer('pointermove');
+	await tick();
+	const handle = root.querySelector<HTMLElement>('.subtitle-resize-bottom-right')!;
+	const styles = project.content.videoStyle.getStylesOfTarget(id);
+	return {
+		root,
+		project,
+		clips,
+		frame,
+		styles,
+		handle,
+		pointer,
+		pauseAt,
+		setSubtitleDrag,
+		history: getProjectSession(project).history
+	};
+}
 
-	try {
-		contact('pointerdown', 10);
-		contact('pointermove', 12);
-		contact('pointerup', 12);
-		expect(element.dataset.touchSelected).toBe('true');
-		expect(begin).not.toHaveBeenCalled();
-		vi.useFakeTimers();
-		const menu = vi.fn();
-		element.addEventListener('contextmenu', menu);
-		contact('pointerdown', 10);
-		vi.advanceTimersByTime(550);
-		contact('pointerup', 10);
-		expect(menu).toHaveBeenCalledOnce();
-		const release = new TouchEvent('touchend', { cancelable: true });
-		element.dispatchEvent(release);
-		expect(release.defaultPrevented).toBe(true);
-		vi.useRealTimers();
-		contact('pointerdown', 10);
-		contact('pointermove', 70, 2);
-		expect(applyVertical).not.toHaveBeenCalled();
-		contact('pointermove', 30);
-		expect(applyVertical).toHaveBeenLastCalledWith(30);
-		contact('pointercancel', 30);
-		contact('pointermove', 70);
-		expect(applyVertical).toHaveBeenCalledOnce();
-		expect(begin).toHaveBeenCalledOnce();
-		expect(commit).not.toHaveBeenCalled();
-		expect(owner.detail.name).toBe('Touch');
-		expect(history.undo()).toBe(false);
-		contact('pointerdown', 10);
-		contact('pointermove', 30);
-		globalState.currentProject = new Project(new ProjectDetail('Other', ''));
-		contact('pointerup', 30);
-		expect(owner.detail.name).toBe('Touch');
-		expect(globalState.currentProject.detail.name).toBe('Other');
-		expect(history.undo()).toBe(false);
-		globalState.currentProject = owner;
-		contact('pointerdown', 10);
-		contact('pointermove', 40);
-		contact('pointerup', 40);
-		expect(commit).toHaveBeenCalledOnce();
-		expect(history.undo()).toBe(true);
-		expect(owner.detail.name).toBe('Touch');
-		expect(globalState.getVideoPreviewState.showAlignmentGridWhileDragging).toBe(false);
-	} finally {
-		vi.useRealTimers();
-		drag.destroy();
-		element.remove();
-		globalState.currentProject = originalProject;
-		vi.restoreAllMocks();
+test('resizes a rotated SRT frame at the presented keyframe for only the initial selection', async () => {
+	const { project, clips, styles, handle, pointer, pauseAt, history, frame, root } = await setup(
+		'Traduction française.srt'
+	);
+	expect(root.querySelector('.subtitle')).toBeNull();
+	expect(root.querySelectorAll('.subtitle-resize-handle')).toHaveLength(8);
+	expect(root.querySelectorAll('.subtitle-resize-edge')).toHaveLength(4);
+	expect(root.querySelector('.subtitle-move-handle')).toBeTruthy();
+	expect(handle.style.cursor).toBe('nesw-resize');
+	const ids = clips.slice(0, 2).map((c) => c.id);
+	styles.setKeyframe('width', 0, 80, ids);
+	styles.setStyle('max-height', 0);
+	project.projectEditorState.stylesEditor.selectedSubtitles = clips.slice(0, 2);
+	pointer('pointerdown', 0, 0, handle);
+	project.projectEditorState.stylesEditor.selectedSubtitles = [clips[2]];
+	pointer('pointermove', -3, 6);
+	pointer('pointermove', -5, 12.5);
+	pointer('pointerup');
+	expect(pauseAt).toHaveBeenCalledExactlyOnceWith(frame.sampleUs);
+	for (const id of ids) {
+		expect(styles.getEffectiveValue('width', id, 525.125)).toBe(90);
+		expect(styles.getKeyframeTimes('width', [id])).toEqual([0, 525.125]);
+		expect(styles.getEffectiveValue('max-height', id)).toBe(140);
 	}
+	expect(styles.getEffectiveValue('max-height', clips[2].id)).toBe(0);
+	expect(styles.getEffectiveValue('width', clips[2].id)).toBe(80);
+	expect(history.undo()).toBe(true);
+	expect(styles.getKeyframeTimes('width', ids)).toEqual([0]);
+	expect(styles.getEffectiveValue('max-height', ids[0])).toBe(0);
+	expect(history.redo()).toBe(true);
+	expect(styles.getEffectiveValue('max-height', ids[1])).toBe(140);
 });
+test('keeps playing when sliding along a rotated edge without resizing', async () => {
+	const { root, pointer, pauseAt, history } = await setup();
+	const edge = root.querySelector('.subtitle-resize-edge-right')!;
+	const begin = vi.spyOn(history, 'begin');
+	pointer('pointerdown', 0, 0, edge);
+	pointer('pointermove', 12, 0);
+	pointer('pointerup', 12, 0);
+	expect(pauseAt).not.toHaveBeenCalled();
+	expect(begin).not.toHaveBeenCalled();
+});
+test.each(['pointercancel', 'lostpointercapture', 'blur', 'destroy', 'session'])(
+	'rolls back native resize on %s',
+	async (end) => {
+		const { styles, handle, pointer, pauseAt, history } = await setup();
+		const width = styles.findStyle('width')!;
+		const initial = width.value;
+		const commit = vi.spyOn(history, 'commit');
+		pointer('pointerdown', 0, 0, handle);
+		pointer('pointerup');
+		expect(pauseAt).not.toHaveBeenCalled();
+		expect(commit).not.toHaveBeenCalled();
+		pointer('pointerdown', 0, 0, handle);
+		pointer('pointermove', -5, 12.5);
+		expect(width.value).toBe(90);
+		if (end === 'destroy') cleanup();
+		else if (end === 'session') globalState.currentProject = null;
+		else if (end === 'blur') window.dispatchEvent(new Event('blur'));
+		else pointer(end);
+		document.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }));
+		expect(width.value).toBe(initial);
+		expect(history.undo()).toBe(false);
+	}
+);
+test('distinguishes touch taps, hold, secondary contacts and cancelled drags', async () => {
+	const { root, styles, pointer, pauseAt, history, setSubtitleDrag } = await setup();
+	const initial = Number(styles.getEffectiveValue('vertical-position'));
+	const open = vi.spyOn(globalState, 'openQuickTimelineEditor').mockImplementation(() => {});
+	/** @param {string} type Phase tactile. @param {number} [y] Delta Y. @param {number} [id] Contact. @returns {void} */
+	function touch(type: string, y = 0, id = 1): void {
+		pointer(type, 0, y, root, 'touch', id);
+	}
+	touch('pointerdown');
+	touch('pointermove', 2);
+	touch('pointerup', 2);
+	await tick();
+	expect(root.querySelector('.subtitle-resize-frame.touch')).toBeTruthy();
+	touch('pointerdown');
+	touch('pointerup');
+	expect(open).toHaveBeenCalledOnce();
+	vi.useFakeTimers();
+	touch('pointerdown');
+	vi.advanceTimersByTime(550);
+	await tick();
+	expect(document.querySelector('[role=menu]')).toBeTruthy();
+	touch('pointerup');
+	vi.useRealTimers();
+	expect(pauseAt).not.toHaveBeenCalled();
+	touch('pointerdown');
+	touch('pointermove', 15, 2);
+	expect(pauseAt).not.toHaveBeenCalled();
+	touch('pointermove', 15);
+	expect(styles.getEffectiveValue('vertical-position')).toBe(initial + 30);
+	touch('pointercancel');
+	expect(styles.getEffectiveValue('vertical-position')).toBe(initial);
+	expect(setSubtitleDrag).toHaveBeenLastCalledWith();
+	expect(history.undo()).toBe(false);
+});
+test.each(['surah-name', 'reciter-name', 'verse-number', 'ayah'])(
+	'keys %s at the captured sample without snapping the untouched axis',
+	async (id) => {
+		const { pointer, project, history } = await setup(id);
+		const styles = project.content.videoStyle.getStylesOfTarget('global');
+		const prefix = id === 'ayah' ? 'ayah-container' : id;
+		const x = styles.findStyle(`${prefix}-horizontal-position` as StyleName)!;
+		const y = styles.findStyle(`${prefix}-vertical-position` as StyleName)!;
+		x.value = 17;
+		y.setKeyframe(0, 10);
+		pointer('pointerdown');
+		pointer('pointermove', 0, 10);
+		pointer('pointerup');
+		expect(x.value).toBe(17);
+		expect(y.keyframes.at(-1)).toMatchObject({ time: 525.125, value: 30 });
+		expect(history.undo()).toBe(true);
+		expect(y.keyframes).toHaveLength(1);
+	}
+);

@@ -2,7 +2,6 @@
 	import { getOverlayLayerZIndex } from '$lib/services/styles/OverlayLayerService';
 	import type { Category } from '$lib/classes/styles';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
 	import { convertFileSrc } from '@tauri-apps/api/core';
 	import { getTimedOverlayOpacity } from '$lib/services/styles/TimedOverlayVisibility';
 	import { getTimedOverlayRangesFromStyles } from '$lib/services/styles/TimedOverlayRanges';
@@ -30,31 +29,9 @@
 				})
 		};
 	});
-
-	const verticalStyle = $derived(customImage.getStyle('vertical-position')!);
-	const horizontalStyle = $derived(customImage.getStyle('horizontal-position')!);
 </script>
 
 <div
-	use:mouseDrag={{
-		project: globalState.currentProject!,
-		getInitialVertical: () =>
-			Number(verticalStyle.getValueAt(globalState.getTimelineState.cursorPosition)),
-		applyVertical: (v: number) =>
-			verticalStyle.keyframes.length > 0
-				? verticalStyle.setKeyframe(globalState.getTimelineState.cursorPosition, v)
-				: (verticalStyle.value = v),
-		applyHorizontal: (v: number) =>
-			horizontalStyle.keyframes.length > 0
-				? horizontalStyle.setKeyframe(globalState.getTimelineState.cursorPosition, v)
-				: (horizontalStyle.value = v),
-		getInitialHorizontal: () =>
-			Number(horizontalStyle.getValueAt(globalState.getTimelineState.cursorPosition)),
-		verticalMin: verticalStyle.valueMin,
-		verticalMax: verticalStyle.valueMax,
-		horizontalMax: horizontalStyle.valueMax,
-		horizontalMin: horizontalStyle.valueMin
-	}}
 	data-overlay-layer={`custom:${clipId}`}
 	style:z-index={customImage
 		.getStyle('above-overlay')

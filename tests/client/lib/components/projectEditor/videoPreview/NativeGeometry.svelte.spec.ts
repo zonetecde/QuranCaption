@@ -103,6 +103,7 @@ test('drags a translation from its presented position before moving Arabic', asy
 	videoStyle.styles.push(await VideoStyleFactory.createTranslationStyles('fr'));
 	const fr = videoStyle.getStylesOfTarget('fr');
 	fr.setStyle('vertical-position', 46);
+	fr.setStyle('horizontal-position', 17);
 	fr.setStyle('max-height', 245);
 	const arabic = videoStyle.getStylesOfTarget('arabic');
 	arabic.setStyle('vertical-position', -96);
@@ -156,6 +157,9 @@ test('drags a translation from its presented position before moving Arabic', asy
 	});
 	sessionStorage.setItem(diagnostic, '1');
 	const { container } = render(VideoPreviewWorkspace, { showControls: false });
+	// Les deux calques doivent être dans la portion visible, même en viewport mobile.
+	container.querySelector<HTMLElement>('#video-preview-section')!.style.height = '240px';
+	window.dispatchEvent(new Event('resize'));
 	await expect.poll(() => container.querySelector('[data-native-layer="fr"]')).toBeTruthy();
 	const overlay = container.querySelector<HTMLElement>('#overlay')!;
 	const rect = overlay.getBoundingClientRect();
@@ -173,19 +177,26 @@ test('drags a translation from its presented position before moving Arabic', asy
 		);
 	}
 	pointer('pointerdown', 0);
-	pointer('pointermove', -20);
+	geometry.collisions = ['arabic', 'fr'];
+	pointer('pointermove', -19.75);
 	expect(fr.getEffectiveValue('vertical-position')).toBe(89);
 	await expect
-		.poll(() => rows.find((r) => r.id === 'global')?.styles['anti-collision'])
-		.toBe(false);
+		.poll(() => rows.find((r) => r.id === 'global')?.styles['preview-drag'])
+		.toMatchObject({ target: 'fr' });
 	expect(rows.find((r) => r.id === 'fr')?.styles['vertical-position']).toBe(89);
 	expect(global.getEffectiveValue('anti-collision')).toBe(true);
-	pointer('pointermove', 20);
+	await expect.poll(() => overlay.querySelectorAll('.position-drag-collision').length).toBe(2);
+	expect(overlay.querySelector('.anti-collision-drag-notice')).toBeTruthy();
+	geometry.collisions = [];
+	pointer('pointermove', 20.25);
+	expect(fr.getEffectiveValue('horizontal-position')).toBe(17);
 	expect(fr.getEffectiveValue('vertical-position')).toBe(129);
 	geometry.layers[1].collisionY = 0;
 	geometry.layers[1].transform[5] = 669;
 	pointer('pointerup', 20);
-	await expect.poll(() => rows.find((r) => r.id === 'global')?.styles['anti-collision']).toBe(true);
+	await expect
+		.poll(() => rows.find((r) => r.id === 'global')?.styles['preview-drag'])
+		.toBeUndefined();
 	expect(rows.find((r) => r.id === 'fr')?.styles['vertical-position']).toBe(129);
 	expect(arabic.getEffectiveValue('vertical-position')).toBe(-96);
 	await expect
@@ -198,14 +209,86 @@ test('drags a translation from its presented position before moving Arabic', asy
 	pointer('pointermove', 110);
 	expect(fr.getEffectiveValue('vertical-position')).toBe(119);
 	await expect
-		.poll(() => rows.find((r) => r.id === 'global')?.styles['anti-collision'])
-		.toBe(false);
+		.poll(() => rows.find((r) => r.id === 'global')?.styles['preview-drag'])
+		.toMatchObject({ target: 'fr' });
 	pointer('pointercancel', 110);
-	await expect.poll(() => rows.find((r) => r.id === 'global')?.styles['anti-collision']).toBe(true);
+	await expect
+		.poll(() => rows.find((r) => r.id === 'global')?.styles['preview-drag'])
+		.toBeUndefined();
 	expect(fr.getEffectiveValue('vertical-position')).toBe(129);
 	expect(getProjectSession(project).history.undo()).toBe(true);
 	expect(fr.getEffectiveValue('vertical-position')).toBe(46);
 });
+
+test.each(['move', 'resize'])(
+	'pauses only on a real %s and keys the presented sample',
+	async (gesture) => {
+		const project = await prepare('speech');
+		const styles = project.content.videoStyle.getStylesOfTarget('arabic');
+		const key = gesture === 'move' ? 'vertical-position' : 'max-height';
+		styles.setKeyframe(key, 0, gesture === 'move' ? -20 : 200);
+		let revision = 0,
+			viewRevision = 0;
+		let playing = true;
+		const pauses: number[] = [];
+		vi.mocked(invoke).mockImplementation(async (_, args) => {
+			const r = (
+				args as {
+					request?: { action: string; revision?: number; viewRevision?: number; time?: number };
+				}
+			)?.request;
+			if (r?.revision) revision = r.revision;
+			if (r?.viewRevision) viewRevision = r.viewRevision;
+			if (r?.action === 'pause-at') {
+				pauses.push(r.time!);
+				playing = false;
+			}
+			return {
+				error: '',
+				time: playing ? 0.76 : 0.700125,
+				playing,
+				duration: 2,
+				presented: revision,
+				viewRevision,
+				presentation: revision,
+				geometryId: 1,
+				geometry: scene,
+				sampleUs: 700125
+			} as never;
+		});
+		sessionStorage.setItem(diagnostic, '1');
+		const { container } = render(VideoPreviewWorkspace, { showControls: false });
+		const overlay = container.querySelector<HTMLElement>('#overlay')!;
+		await expect.poll(() => container.querySelector('[data-native-layer="arabic"]')).toBeTruthy();
+		const rect = overlay.getBoundingClientRect();
+		const event = {
+			bubbles: true,
+			pointerType: 'mouse',
+			pointerId: 1,
+			clientX: rect.left + rect.width / 2,
+			clientY: rect.top + rect.height / 2
+		};
+		overlay.dispatchEvent(new PointerEvent('pointerdown', event));
+		overlay.dispatchEvent(new PointerEvent('pointerup', event));
+		await tick();
+		expect(project.projectEditorState.videoPreview.isPlaying).toBe(true);
+		expect(pauses).toEqual([]);
+		const target = gesture === 'move' ? overlay : overlay.querySelector('.subtitle-resize-bottom')!;
+		target.dispatchEvent(new PointerEvent('pointerdown', event));
+		expect(pauses).toEqual([]);
+		for (const dy of [10, 20])
+			document.dispatchEvent(
+				new PointerEvent('pointermove', { ...event, clientY: event.clientY + dy })
+			);
+		document.dispatchEvent(new PointerEvent('pointerup', event));
+		await expect.poll(() => pauses).toEqual([0.700125]);
+		expect(styles.getKeyframeTimes(key)).toEqual([0, 700.125]);
+		expect(project.projectEditorState.videoPreview.isPlaying).toBe(false);
+		expect(project.projectEditorState.timeline.cursorPosition).toBe(700.125);
+		expect(getProjectSession(project).history.undo()).toBe(true);
+		expect(styles.getKeyframeTimes(key)).toEqual([0]);
+	}
+);
 
 test('masks actual subtitle, banner and background independently of the editor language', async () => {
 	const project = await prepare('recitation');

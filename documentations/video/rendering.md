@@ -252,9 +252,21 @@ exclues au décodage. Aucun pixel GPU n'est relu. Les plans vidéo restent hors 
 Les commandes et le statut partagent la file de la vue. La lecture interroge le statut au plus
 toutes les 28 ms, la pause stabilisée toutes les 120 ms. Un seul sondage est en vol. L'interface
 peut donc observer un décalage en mouvement. Une révision en attente désactive temporairement les
-cibles. Les gestes de déplacement et de redimensionnement emploient encore les supports HTML et
-leurs transactions historiques. Les [références de tests](../../tests/fixtures/v3/README.md)
-documentent le périmètre restant à transférer.
+cibles. Le texte HTML historique reste monté et inerte. Les
+[références de tests](../../tests/fixtures/v3/README.md) précisent son périmètre.
+
+`PreviewInteractions.svelte` saisit la trame présentée à l'appui. Une zone vide du cadre peut
+déplacer un sous-titre si aucun contenu peint ne la recouvre. Les poignées suivent la matrice
+native. Le redimensionnement inverse cette matrice tandis que le déplacement et les guides utilisent
+les axes de la vidéo. `helpers/previewGesture.ts` conserve la sélection initiale et utilise
+`sampleUs` pour la pause et les images clés. La première modification ouvre une transaction et,
+pendant la lecture, envoie `pause-at`. La perte du pointeur, du focus ou de la session et la
+destruction du composant annulent la transaction.
+
+Pendant un déplacement de sous-titre, la position initiale inclut le décalage d'anticollision. La
+vue transmet `preview-drag` au moteur pour maintenir les autres sous-titres en place. Rust signale
+les conflits dans `collisions` et reprend le placement normal au relâchement. Cette information
+temporaire reste hors du document et de l'export.
 
 ### Contrôle visuel en développement
 
@@ -267,8 +279,8 @@ pointillé montre le cadre d'édition, le vert l'emprise et l'orange le fond. In
 
 Comparer à l'arrêt, en lecture, au survol d'une transition et après plusieurs sauts. Vérifier une
 fusion avec deux éditions, un discours mixte, les effets WBW, les fonds seuls, une image
-transparente, les orientations et le plein écran. L'ancien cadre de poignée peut encore différer du
-cadre cyan, notamment en présence d'anticollision.
+transparente, les orientations et le plein écran. Le cadre bleu des poignées doit suivre le cadre
+cyan, y compris après rotation et décalage d'anticollision.
 
 ### Tests et mesures
 

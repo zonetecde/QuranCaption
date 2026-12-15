@@ -97,9 +97,6 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 	let previewScaleY = 1;
 	let subtitlePositionDragContainer: HTMLElement | null = null;
 	let collisionFrameId: number | null = null;
-	let runtimeVerticalOffset = 0;
-	let lastVerticalValue = 0;
-	let hasMoved = false;
 	let isStuckToZero = false; // Pour le sticky behavior horizontal
 	const HORIZONTAL_STICK_RANGE = 50; // Zone de stick autour de 0 (-50 à +50)
 	const ELEMENT_SNAP_RANGE = 8;
@@ -313,10 +310,10 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 		startY = e.clientY;
 		startX = e.clientX;
 		isStuckToZero = false;
-		hasMoved = false;
+		const layerId = node.dataset.overlayLayer;
+		const layer = frame?.layers.find(({ id }) => id === layerId);
 		if (frame) {
-			const layerId = node.dataset.overlayLayer;
-			dragStartRect = frame.layers.find(({ id }) => id === layerId)?.rect ?? null;
+			dragStartRect = layer?.rect ?? null;
 			snapTargetRects = frame.layers.filter(({ id }) => id !== layerId).map(({ rect }) => rect);
 		} else {
 			dragStartRect = getVisibleContentRect(node);
@@ -349,11 +346,12 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 				originHorizontal = opts.getInitialHorizontal();
 			}
 		}
-		runtimeVerticalOffset =
-			opts.target && opts.verticalStyleId === 'vertical-position'
-				? Number.parseFloat(getComputedStyle(node).getPropertyValue('--reactive-y-position')) || 0
-				: 0;
-		lastVerticalValue = originVertical;
+		if (opts.target && opts.verticalStyleId === 'vertical-position') {
+			// Le décalage natif est déjà en pixels du projet, indépendamment du zoom.
+			originVertical += frame
+				? (layer?.collisionY ?? 0)
+				: Number.parseFloat(getComputedStyle(node).getPropertyValue('--reactive-y-position')) || 0;
+		}
 
 		dragging = true;
 		const isPositionDrag = [opts.verticalStyleId, opts.horizontalStyleId].some(
@@ -434,8 +432,19 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 		}
 
 		if (opts.round !== false) verticalVal = Math.round(verticalVal);
-		lastVerticalValue = verticalVal;
-		hasMoved = true;
+		if (
+			!node.dataset.dragFromVisiblePosition &&
+			subtitlePositionDragContainer &&
+			opts.verticalStyleId === 'vertical-position'
+		) {
+			node.dataset.dragFromVisiblePosition = 'true';
+			if (frame) {
+				const offsets = new Map<string, number>();
+				for (const { id, collisionY } of frame.layers)
+					if (id !== opts.target && collisionY) offsets.set(id, collisionY);
+				frame.setSubtitleDrag?.({ timeMs: frame.sampleUs / 1000, offsets });
+			}
+		}
 
 		// Application du vertical
 		if (opts.target && opts.verticalStyleId) {
@@ -514,6 +523,10 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 		if (!down) return;
 		editorSignal(project)?.removeEventListener('abort', cancel);
 		down = undefined;
+		if (node.dataset.dragFromVisiblePosition) {
+			delete node.dataset.dragFromVisiblePosition;
+			frame?.setSubtitleDrag?.();
+		}
 		frame = undefined;
 		clearTimeout(hold);
 		document.removeEventListener('pointermove', move);
@@ -522,27 +535,6 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 		window.removeEventListener('blur', cancel);
 		if (!dragging) return;
 		dragging = false;
-		if (
-			!cancelled &&
-			hasMoved &&
-			runtimeVerticalOffset !== 0 &&
-			opts.target &&
-			opts.verticalStyleId === 'vertical-position'
-		) {
-			const style = project.content.videoStyle
-				.getStylesOfTarget(opts.target)
-				.findStyle(opts.verticalStyleId)!;
-			let committedVertical = lastVerticalValue + runtimeVerticalOffset;
-			if (typeof style.valueMin === 'number') {
-				committedVertical = Math.max(style.valueMin, committedVertical);
-			}
-			if (typeof style.valueMax === 'number') {
-				committedVertical = Math.min(style.valueMax, committedVertical);
-			}
-			if (opts.round !== false) committedVertical = Math.round(committedVertical);
-			applyPosition(opts.verticalStyleId, committedVertical);
-			node.style.setProperty('--reactive-y-position', '0px');
-		}
 		project.projectEditorState.videoPreview.showAlignmentGridWhileDragging = false;
 		updateSnapGuides(null, null);
 		const cls = opts.classWhileDragging || 'dragging-vertical';

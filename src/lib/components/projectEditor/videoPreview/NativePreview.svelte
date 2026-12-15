@@ -12,7 +12,12 @@
 	import { formatTimelineError, touchTimeline } from '$lib/i18n/touchTimeline';
 	import { prefetchTranscriptReferences } from '$lib/services/speech/TranscriptReferenceService';
 	import { nativeCaptions } from '$lib/render/nativeCaptions';
-	import { projectGeometry, type FrameGeometry, type PreviewView } from './helpers/previewGeometry';
+	import {
+		projectGeometry,
+		type FrameGeometry,
+		type PreviewView,
+		type SubtitleDrag
+	} from './helpers/previewGeometry';
 	import { nativeMedia } from '$lib/render/nativeProject';
 	import { transitionUi } from '../timeline/timelineTransitions.svelte';
 	import { onMount, untrack } from 'svelte';
@@ -40,6 +45,15 @@
 	let projected = $state.raw<ReturnType<typeof projectGeometry>>();
 	let sampleUs = 0;
 	let current = $state(false);
+	let subtitleDrag = $state.raw<SubtitleDrag>();
+
+	/** Fige les décalages de la trame saisie uniquement dans l'aperçu.
+	 * @param {SubtitleDrag} [drag] Décalages des autres sous-titres pendant le geste.
+	 * @returns {void}
+	 */
+	function setSubtitleDrag(drag?: SubtitleDrag): void {
+		subtitleDrag = drag;
+	}
 
 	/** @returns {FrameGeometry|undefined} Boîtes locales de diagnostic. */
 	export function frameGeometry() {
@@ -48,7 +62,7 @@
 
 	/** @returns {object|undefined} Cibles correspondant au dernier échantillon présenté. */
 	export function interactionGeometry() {
-		return current && projected ? { ...projected, sampleUs } : undefined;
+		return current && projected ? { ...projected, sampleUs, setSubtitleDrag } : undefined;
 	}
 
 	/** Écarte les réponses en vol et force la prochaine lecture complète. @returns {void} */
@@ -118,6 +132,24 @@
 				endTime: globalState.getExportState.videoEndTime
 			}
 		);
+		// Pendant le geste, le texte saisi suit le pointeur et les autres restent en place.
+		if (subtitleDrag) {
+			const { timeMs, offsets } = subtitleDrag;
+			const active = captions.find(({ start, end }) => start <= timeMs && timeMs < end);
+			for (const row of active?.rows ?? []) {
+				if (row.id === 'global') {
+					row.styles['anti-collision'] = false;
+					delete row.changes?.['anti-collision'];
+				}
+				const offset = offsets.get(row.id);
+				if (!row.subtitle || !offset) continue;
+				row.styles['vertical-position'] = Number(row.styles['vertical-position']) + offset;
+				const positions = row.changes?.['vertical-position'];
+				positions?.forEach((value, i) => {
+					if (typeof value === 'number') positions[i] = value + offset;
+				});
+			}
+		}
 		// Les éléments personnalisés sont rendus dans la surface, hors du DOM.
 		const library = globalState.presetLibrary;
 		if (library?.isGeneratingPreview) {

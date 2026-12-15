@@ -89,7 +89,7 @@
 			? owner?.dataset.overlayLayer
 			: handle
 				? owner.dataset.overlayLayer
-				: frame?.hit(event.clientX, event.clientY, moving);
+				: frame?.hit(event.clientX, event.clientY, moving || down ? subtitleTargets : undefined);
 		if (moving && hovered && hovered.dataset.overlayLayer === id) return;
 		const node = id
 			? (event.currentTarget as HTMLElement).querySelector<HTMLElement>(
@@ -97,10 +97,7 @@
 				)
 			: null;
 		if (moving) return setHovered(node ?? undefined);
-		const editSubtitle =
-			event.type === 'dblclick' &&
-			id &&
-			(id === 'arabic' || projectTranslationEditionNames().includes(id));
+		const editSubtitle = event.type === 'dblclick' && id && subtitleTargets.has(id);
 		if (owner) {
 			if (!down && !editSubtitle && node === owner) return;
 			event.stopPropagation();
@@ -150,7 +147,7 @@
 		// L'appui long de mouseDrag ouvre déjà le menu tactile.
 		if (event instanceof PointerEvent && event.pointerType === 'touch') return;
 		selectedLayerId = id;
-		if (id === 'arabic' || projectTranslationEditionNames().includes(id)) styleMenu?.show(event);
+		if (subtitleTargets.has(id)) styleMenu?.show(event);
 		else layerMenu?.show(event);
 	}
 
@@ -884,6 +881,7 @@
 			.map((e) => e.name)
 			.filter((name) => !timeline.translations[name]?.hidden);
 	});
+	const subtitleTargets = $derived(new Set(['arabic', ...projectTranslationEditionNames()]));
 
 	// =========================================================================
 	// Effet principal : ajustement réactif de la taille de police
@@ -1281,6 +1279,10 @@
 
 	#overlay.native-targets :global([data-overlay-layer]) {
 		pointer-events: none;
+	}
+
+	:global(#subtitles-container .subtitle[data-drag-from-visible-position]) {
+		--reactive-y-position: 0px !important;
 	}
 
 	:global(#subtitles-container .subtitle.position-drag-collision) {

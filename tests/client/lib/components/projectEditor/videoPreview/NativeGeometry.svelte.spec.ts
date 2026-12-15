@@ -27,6 +27,10 @@ import {
 	projectGeometry,
 	type FrameGeometry
 } from '$lib/components/projectEditor/videoPreview/helpers/previewGeometry';
+import { Edition } from '$lib/classes/translations/Edition';
+import { Translation } from '$lib/classes/translations/Translation.svelte';
+import { getProjectSession } from '$lib/editor/session/projectSession';
+import type { Layer } from '$lib/render/nativeCaptions';
 import { previewSize } from '$lib/render/previewSize';
 
 vi.mock('@tauri-apps/api/event', () => ({ listen: async () => vi.fn() }));
@@ -87,6 +91,121 @@ async function prepare(kind: 'recitation' | 'speech') {
 	globalState.currentProject = project;
 	return project;
 }
+
+test('drags a translation from its presented position before moving Arabic', async () => {
+	const project = await prepare('recitation');
+	const { videoStyle, timeline, projectTranslation } = project.content;
+	const clip = timeline.getSubtitleTrack().clips[0] as PredefinedSubtitleClip;
+	clip.translations.fr = new Translation('Louange à Allah', 'completed by default');
+	projectTranslation.addedTranslationEditions.push(
+		new Edition('fr', 'fr', '', 'fr', 'ltr', '', '', '', '')
+	);
+	videoStyle.styles.push(await VideoStyleFactory.createTranslationStyles('fr'));
+	const fr = videoStyle.getStylesOfTarget('fr');
+	fr.setStyle('vertical-position', 46);
+	fr.setStyle('max-height', 245);
+	const arabic = videoStyle.getStylesOfTarget('arabic');
+	arabic.setStyle('vertical-position', -96);
+	const global = videoStyle.getStylesOfTarget('global');
+	global.setStyle('anti-collision', true);
+	global.setStyle('spacing', 10);
+	const geometry: FrameGeometry = {
+		...scene,
+		layers: [
+			{
+				...scene.layers[0],
+				transform: [1, 0, 0, 1, 960, 444],
+				frame: [-768, -72, 1536, 144],
+				collisionY: 0
+			},
+			{
+				id: 'fr',
+				transform: [1, 0, 0, 1, 960, 648.5],
+				frame: [-768, -122.5, 1536, 245],
+				ink: [-500, -115, 1000, 60],
+				background: null,
+				opacity: 1,
+				collisionY: 62.5
+			}
+		]
+	};
+	let revision = 0,
+		viewRevision = 0;
+	let rows: Layer[] = [];
+	vi.mocked(invoke).mockImplementation(async (_, args) => {
+		const request = (
+			args as {
+				request?: { revision?: number; viewRevision?: number; captions?: { rows: Layer[] }[] };
+			}
+		)?.request;
+		if (request?.revision) revision = request.revision;
+		if (request?.viewRevision) viewRevision = request.viewRevision;
+		if (request?.captions) rows = request.captions[0].rows;
+		return {
+			error: '',
+			time: 0.5,
+			duration: 2,
+			playing: false,
+			viewRevision,
+			presented: revision,
+			presentation: revision,
+			geometryId: revision,
+			geometry,
+			sampleUs: 500000
+		} as never;
+	});
+	sessionStorage.setItem(diagnostic, '1');
+	const { container } = render(VideoPreviewWorkspace, { showControls: false });
+	await expect.poll(() => container.querySelector('[data-native-layer="fr"]')).toBeTruthy();
+	const overlay = container.querySelector<HTMLElement>('#overlay')!;
+	const rect = overlay.getBoundingClientRect();
+	const scale = rect.height / 1080;
+	/** @param {string} type Événement du geste. @param {number} dy Mouvement logique. @returns {void} */
+	function pointer(type: string, dy: number): void {
+		overlay.dispatchEvent(
+			new PointerEvent(type, {
+				bubbles: true,
+				pointerId: 1,
+				pointerType: 'mouse',
+				clientX: rect.left + 800 * scale,
+				clientY: rect.top + (560 + dy) * scale
+			})
+		);
+	}
+	pointer('pointerdown', 0);
+	pointer('pointermove', -20);
+	expect(fr.getEffectiveValue('vertical-position')).toBe(89);
+	await expect
+		.poll(() => rows.find((r) => r.id === 'global')?.styles['anti-collision'])
+		.toBe(false);
+	expect(rows.find((r) => r.id === 'fr')?.styles['vertical-position']).toBe(89);
+	expect(global.getEffectiveValue('anti-collision')).toBe(true);
+	pointer('pointermove', 20);
+	expect(fr.getEffectiveValue('vertical-position')).toBe(129);
+	geometry.layers[1].collisionY = 0;
+	geometry.layers[1].transform[5] = 669;
+	pointer('pointerup', 20);
+	await expect.poll(() => rows.find((r) => r.id === 'global')?.styles['anti-collision']).toBe(true);
+	expect(rows.find((r) => r.id === 'fr')?.styles['vertical-position']).toBe(129);
+	expect(arabic.getEffectiveValue('vertical-position')).toBe(-96);
+	await expect
+		.poll(() =>
+			container.querySelector('[data-native-layer="fr"]')?.getAttribute('data-collision-y')
+		)
+		.toBe('0');
+	// Le deuxième geste part du vide sous le texte, à l'intérieur du cadre bleu.
+	pointer('pointerdown', 120);
+	pointer('pointermove', 110);
+	expect(fr.getEffectiveValue('vertical-position')).toBe(119);
+	await expect
+		.poll(() => rows.find((r) => r.id === 'global')?.styles['anti-collision'])
+		.toBe(false);
+	pointer('pointercancel', 110);
+	await expect.poll(() => rows.find((r) => r.id === 'global')?.styles['anti-collision']).toBe(true);
+	expect(fr.getEffectiveValue('vertical-position')).toBe(129);
+	expect(getProjectSession(project).history.undo()).toBe(true);
+	expect(fr.getEffectiveValue('vertical-position')).toBe(46);
+});
 
 test('masks actual subtitle, banner and background independently of the editor language', async () => {
 	const project = await prepare('recitation');
@@ -326,6 +445,27 @@ test('keeps the cursor independent from the displayed transition and rejects sta
 	presented = revision;
 	await expect.poll(box).toBeTruthy();
 	expect(track.transitions).toEqual([]);
+});
+
+test('uses empty subtitle frames only when no painted layer is hit', () => {
+	const base = scene.layers[0];
+	const view = { size: [1920, 1080], rect: [0, 0, 1920, 1080], clip: [0, 0, 1920, 1080] };
+	const geometry = projectGeometry(
+		{
+			...scene,
+			layers: [
+				{ ...base, id: 'custom:1', background: null, transform: [1, 0, 0, 1, 1120, 540] },
+				{ ...base, background: null }
+			]
+		},
+		view,
+		1
+	);
+	const subtitles = new Set(['arabic']);
+	expect(geometry.hit(800, 540)).toBeUndefined();
+	expect(geometry.hit(800, 540, subtitles)).toBe('arabic');
+	expect(geometry.hit(1120, 540, subtitles)).toBe('custom:1');
+	expect(geometry.hit(1280, 540, subtitles)).toBeUndefined();
 });
 
 test('excludes clipped layers and keeps subtitle backgrounds below ink and above the banner', () => {

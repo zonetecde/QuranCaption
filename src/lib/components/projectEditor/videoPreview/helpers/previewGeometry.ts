@@ -13,8 +13,12 @@ type Layer = {
 export type FrameGeometry = { width: number; height: number; layers: Layer[] };
 export type PreviewView = { rect: number[]; clip: number[]; size: number[] };
 export const previewGeometryKey = Symbol('previewGeometry');
+export type SubtitleDrag = { timeMs: number; offsets: Map<string, number> };
 export type PreviewGeometry = () =>
-	| (ReturnType<typeof projectGeometry> & { sampleUs: number })
+	| (ReturnType<typeof projectGeometry> & {
+			sampleUs: number;
+			setSubtitleDrag?: (drag?: SubtitleDrag) => void;
+	  })
 	| undefined;
 
 /** Vérifie une boîte locale, y compris après rotation.
@@ -67,7 +71,7 @@ export function projectGeometry(geometry: FrameGeometry, view: PreviewView, dpr:
 	/** @param {DOMRect} r Enveloppe projetée. @returns {boolean} Intersection avec la surface. */
 	const visible = (r: DOMRect) =>
 		r.left < right && r.right > left && r.top < bottom && r.bottom > top;
-	const grouped = new Map<string, DOMRect>();
+	const grouped = new Map<string, { id: string; rect: DOMRect; collisionY: number }>();
 	const targets: { id: string; layer: Layer }[] = [];
 	for (const layer of geometry.layers) {
 		const [a, b, c, d] = layer.transform;
@@ -82,30 +86,32 @@ export function projectGeometry(geometry: FrameGeometry, view: PreviewView, dpr:
 			r = bounds(layer, layer.background, rect, sx, sy);
 			if (!visible(r)) continue;
 		}
-		const previous = grouped.get(id);
-		if (previous) {
+		const group = grouped.get(id);
+		if (group) {
+			const previous = group.rect;
 			const x = Math.min(previous.left, r.left),
 				y = Math.min(previous.top, r.top);
-			grouped.set(
-				id,
-				new DOMRect(
-					x,
-					y,
-					Math.max(previous.right, r.right) - x,
-					Math.max(previous.bottom, r.bottom) - y
-				)
+			group.rect = new DOMRect(
+				x,
+				y,
+				Math.max(previous.right, r.right) - x,
+				Math.max(previous.bottom, r.bottom) - y
 			);
-		} else grouped.set(id, r);
+		} else grouped.set(id, { id, rect: r, collisionY: layer.collisionY });
 		targets.push({ id, layer });
 	}
 
 	/** Inverse la transformation sans interroger le DOM ni le lecteur.
 	 * @param {number} clientX Abscisse du pointeur.
 	 * @param {number} clientY Ordonnée du pointeur.
-	 * @param {boolean} [includeFrame] Inclure les cadres pour les contrôles d'édition.
+	 * @param {ReadonlySet<string>} [frameTargets] Cibles déplaçables depuis leur cadre vide.
 	 * @returns {string|undefined} Identifiant de la cible.
 	 */
-	function hit(clientX: number, clientY: number, includeFrame = false): string | undefined {
+	function hit(
+		clientX: number,
+		clientY: number,
+		frameTargets?: ReadonlySet<string>
+	): string | undefined {
 		if (clientX < left || clientY < top || clientX >= right || clientY >= bottom) return;
 		let background: string | undefined;
 		let frame: string | undefined;
@@ -119,9 +125,9 @@ export function projectGeometry(geometry: FrameGeometry, view: PreviewView, dpr:
 			// Les fonds sont peints après le bandeau et avant tous les textes.
 			if (contains(layer.ink, x, y)) return id === 'ayah' ? (background ?? id) : id;
 			if (!background && layer.background && contains(layer.background, x, y)) background = id;
-			if (includeFrame && !frame && contains(layer.frame, x, y)) frame = id;
+			if (!frame && frameTargets?.has(id) && contains(layer.frame, x, y)) frame = id;
 		}
 		return background ?? frame;
 	}
-	return { layers: Array.from(grouped, ([id, rect]) => ({ id, rect })), hit };
+	return { layers: Array.from(grouped.values()), hit };
 }

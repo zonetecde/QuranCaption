@@ -314,22 +314,25 @@ clips de 1 s, fondu centré de 400 ms, trois échauffements puis vingt projectio
 ms, médiane et p95. La référence est le commit `697db066d`. Les charges concurrentes et le JIT font
 varier les petites durées. Ces relevés ne mesurent ni le décodage ni le débit de rendu GPU.
 
-| Clips | Transitions |           Avant |         Après | Après, seconde passe |
-| ----: | ----------: | --------------: | ------------: | -------------------: |
-|    10 |           0 |     0,34 / 0,50 |   0,40 / 0,84 |          0,48 / 0,76 |
-|    10 |           1 |     0,15 / 0,28 |   0,16 / 0,27 |          0,23 / 0,75 |
-|    10 |           9 |     0,68 / 0,74 |   0,27 / 0,54 |          0,52 / 0,66 |
-|   100 |           0 |     0,97 / 2,04 |   2,04 / 2,36 |          2,16 / 2,67 |
-|   100 |          10 |     1,99 / 2,72 |   1,43 / 2,42 |          2,29 / 3,14 |
-|   100 |          99 |   42,32 / 61,66 |   4,54 / 5,69 |          3,48 / 5,28 |
-| 1 000 |           0 |   10,43 / 17,47 | 10,61 / 15,59 |        17,54 / 21,97 |
-| 1 000 |         100 | 386,34 / 578,60 | 13,22 / 21,79 |        17,32 / 27,92 |
-| 1 000 |         999 |    indisponible | 19,85 / 33,32 |        42,76 / 51,88 |
+| Clips | Transitions | Avant, passe courte | Avant, passe complète |         Après | Après, seconde passe |
+| ----: | ----------: | ------------------: | --------------------: | ------------: | -------------------: |
+|    10 |           0 |         0,34 / 0,50 |           0,48 / 0,81 |   0,40 / 0,84 |          0,48 / 0,76 |
+|    10 |           1 |         0,15 / 0,28 |           0,17 / 0,59 |   0,16 / 0,27 |          0,23 / 0,75 |
+|    10 |           9 |         0,68 / 0,74 |           0,50 / 0,63 |   0,27 / 0,54 |          0,52 / 0,66 |
+|   100 |           0 |         0,97 / 2,04 |           2,00 / 2,92 |   2,04 / 2,36 |          2,16 / 2,67 |
+|   100 |          10 |         1,99 / 2,72 |           3,96 / 4,95 |   1,43 / 2,42 |          2,29 / 3,14 |
+|   100 |          99 |       42,32 / 61,66 |         48,62 / 63,07 |   4,54 / 5,69 |          3,48 / 5,28 |
+| 1 000 |           0 |       10,43 / 17,47 |         13,09 / 20,47 | 10,61 / 15,59 |        17,54 / 21,97 |
+| 1 000 |         100 |     386,34 / 578,60 |       397,08 / 537,37 | 13,22 / 21,79 |        17,32 / 27,92 |
+| 1 000 |         999 |        indisponible | 36 010,86 / 50 296,99 | 19,85 / 33,32 |        42,76 / 51,88 |
 
-La passe de référence sélective exclut le dernier cas, trop long. Le gain est net sur les pistes
-denses. Sans transition, la planification quitte immédiatement et les mesures ne démontrent aucun
-gain. À 100 clips sans transition, les deux passes sont environ 1 ms plus lentes. Refaire une
-comparaison à charge contrôlée avant de conclure sur ce cas.
+La passe courte exclut le dernier cas. La passe complète de référence a imprimé les neuf résultats,
+puis Vitest a signalé un dépassement du délai (882 s pour 600 s autorisées). Pour reproduire cette
+passe sur la révision de référence, augmenter localement le délai du test. Les deux passes après
+optimisation ont abouti dans le délai. Le gain est net sur les pistes denses. Sans transition, la
+planification quitte immédiatement et les mesures ne démontrent aucun gain. À 100 clips sans
+transition, les deux passes sont environ 1 ms plus lentes que la passe courte et proches de la passe
+complète. Refaire une comparaison à charge contrôlée avant de conclure sur ce cas.
 
 ## Limites
 

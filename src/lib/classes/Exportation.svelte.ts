@@ -1,9 +1,5 @@
 import type { ExportSettings } from './Settings.svelte';
-import { globalState } from '$lib/runes/main.svelte';
-import { isAndroid } from '$lib/platform/capabilities';
-import { getAllWindows } from '@tauri-apps/api/window';
 import { SerializableBase } from './misc/SerializableBase';
-import { invoke } from '@tauri-apps/api/core';
 import type { QuranReflectionContext } from '$lib/services/QuranReflectionService';
 import { AnalyticsService, type AnalyticsWorkflow } from '$lib/services/AnalyticsService';
 import type { UnknownRecord } from '$lib/types/common';
@@ -235,32 +231,5 @@ export default class Exportation extends SerializableBase {
 			this.currentState === ExportState.CapturingFrames ||
 			this.currentState === ExportState.Initializing
 		);
-	}
-
-	/**
-	 * Annule le rendu et laisse le coordinateur libérer ses ressources dans son bloc final.
-	 * @param {ExportCancelSource} source Origine de l'annulation.
-	 * @returns {Promise<void>} Fin de la demande d'annulation.
-	 */
-	async cancelExport(source: ExportCancelSource = 'export_monitor') {
-		if (!this.isOnGoing()) return;
-		const exportId = this.exportId.toString();
-		const active = await invoke<boolean>('cancel_export', { exportId });
-		if (!this.isOnGoing()) return;
-		this.currentState = ExportState.Canceled;
-		this.trackAnalyticsTerminal(ExportState.Canceled, { cancelSource: source });
-		// Un projet encore en file ou en initialisation n’a pas de rendu à interrompre.
-		if (!active) {
-			if (isAndroid && globalState.uiState.activeExportId === exportId) {
-				// Une iframe encore en chargement ne peut pas exécuter son bloc de nettoyage.
-				globalState.uiState.activeExportId = null;
-				await invoke('stop_android_export_foreground_service', { exportId }).catch(console.warn);
-			} else if (!isAndroid) {
-				const worker = (await getAllWindows()).find((win) => win.label === exportId);
-				await worker?.close();
-			}
-			const { default: ExportService } = await import('$lib/services/ExportService');
-			await ExportService.deleteProjectFile(this.exportId);
-		}
 	}
 }

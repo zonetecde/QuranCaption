@@ -169,13 +169,13 @@ describe('BatchService persistence', () => {
 				}
 			]
 		}) as Batch;
-		const deleteProject = vi.spyOn(ProjectService, 'delete').mockResolvedValue();
+		const deleteProject = vi.spyOn(ProjectService, 'deleteMany').mockResolvedValue();
 		await BatchService.save(batch);
 
 		await BatchService.delete(batch.id);
 
 		expect(deleteProject).toHaveBeenCalledOnce();
-		expect(deleteProject).toHaveBeenCalledWith(456, { sweepQuaCache: false });
+		expect(deleteProject).toHaveBeenCalledWith([456], false);
 		expect(storage.has(`/app-data/batches/${batch.id}.json`)).toBe(false);
 	});
 
@@ -207,7 +207,7 @@ describe('BatchService persistence', () => {
 			.spyOn(ProjectService, 'load')
 			.mockImplementation(async (projectId) => projects.get(projectId) as never);
 		const saveProject = vi.spyOn(ProjectService, 'save').mockResolvedValue();
-		const deleteProject = vi.spyOn(ProjectService, 'delete').mockResolvedValue();
+		const deleteProject = vi.spyOn(ProjectService, 'deleteMany').mockResolvedValue();
 		vi.spyOn(ProjectService, 'loadUserProjectsDetails').mockResolvedValue([]);
 		await BatchService.save(batch);
 
@@ -238,13 +238,13 @@ describe('BatchService persistence', () => {
 				{ order: 2, projectId: 20, projectName: 'Second' }
 			]
 		}) as Batch;
-		const deleteProject = vi.spyOn(ProjectService, 'delete').mockResolvedValue();
+		const deleteProject = vi.spyOn(ProjectService, 'deleteMany').mockResolvedValue();
 		vi.spyOn(ProjectService, 'loadUserProjectsDetails').mockResolvedValue([]);
 		await BatchService.save(batch);
 
 		await BatchService.deleteProjects(batch, [20]);
 
-		expect(deleteProject).toHaveBeenCalledWith(20, { sweepQuaCache: false });
+		expect(deleteProject).toHaveBeenCalledWith([20], false);
 		expect(
 			(await BatchService.load(batch.id)).projects.map((project) => project.projectId)
 		).toEqual([10]);

@@ -21,8 +21,7 @@ import { isPermissionGranted, requestPermission } from '@tauri-apps/plugin-notif
 import { isAndroid } from '$lib/platform/capabilities';
 import { invoke } from '@tauri-apps/api/core';
 import { globalState } from '$lib/runes/main.svelte';
-import { WebviewWindow } from '@tauri-apps/api/webviewWindow';
-import { getCurrentWindow, type BackgroundThrottlingPolicy } from '@tauri-apps/api/window';
+import ExportQueue from '$lib/services/export/ExportQueue';
 import { AssetClip, PredefinedSubtitleClip, SubtitleClip } from './Clip.svelte';
 import SubtitleFileContentGenerator from './misc/SubtitleFileContentGenerator';
 import { Quran } from './Quran';
@@ -37,7 +36,7 @@ import ExportFileService from '$lib/services/ExportFileService';
 import RiwayahProvider, { isNonHafsRiwayah } from '$lib/services/RiwayahProvider';
 import MinimalQuranProvider from '$lib/services/MinimalQuranProvider';
 import IndopakQuranProvider from '$lib/services/IndopakQuranProvider';
-import Exportation, { ExportKind, ExportState } from './Exportation.svelte';
+import { type default as Exportation, ExportKind } from './Exportation.svelte';
 import type { Project } from './Project';
 import { encodeProject } from '$lib/editor/projectFile';
 import { SpeechTranslation, VerseTranslation } from './Translation.svelte';
@@ -349,126 +348,6 @@ export default class Exporter {
 		} catch (error) {
 			console.warn('Unable to request export notification permission:', error);
 		}
-	}
-
-	private static queueIntervalId: number | null = null;
-	private static isQueueTickRunning = false;
-	private static isExportListenerSetup = false;
-	private static readonly QUEUE_POLL_INTERVAL_MS = 750;
-	/** Lance la file de composition partagée par les exports unitaires et par lots. @returns {void} */
-	private static ensureBackgroundWorkersStarted() {
-		if (!Exporter.isExportListenerSetup) {
-			ExportService.setupListener();
-			Exporter.isExportListenerSetup = true;
-		}
-
-		if (Exporter.queueIntervalId !== null) return;
-		Exporter.queueIntervalId = window.setInterval(() => {
-			void Exporter.processExportQueue();
-		}, Exporter.QUEUE_POLL_INTERVAL_MS);
-	}
-
-	/**
-	 * Checks if there is an active video export.
-	 * @returns {boolean}
-	 */
-	private static hasActiveVideoExport(): boolean {
-		if (isAndroid && globalState.uiState.activeExportId) return true;
-		return globalState.exportations.some((exp) => {
-			if (exp.exportKind !== ExportKind.Video) return false;
-			return (
-				exp.currentState === ExportState.CapturingFrames ||
-				exp.currentState === ExportState.Initializing ||
-				exp.currentState === ExportState.ProcessingBackground ||
-				exp.currentState === ExportState.AddingSubtitles ||
-				exp.currentState === ExportState.CreatingVideo ||
-				exp.currentState === ExportState.MergingFiles ||
-				exp.currentState === ExportState.Recording ||
-				exp.currentState === ExportState.AddingAudio
-			);
-		});
-	}
-
-	/**
-	 * Get the next pending video export.
-	 * @returns {Exportation | undefined}
-	 */
-	private static getNextPendingVideoExport(): Exportation | undefined {
-		return globalState.exportations
-			.filter(
-				(exp) =>
-					exp.exportKind === ExportKind.Video && exp.currentState === ExportState.WaitingForRecord
-			)
-			.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())[0];
-	}
-
-	// Queue rule: only one active video export at a time (FIFO for pending exports).
-	private static async processExportQueue() {
-		if (Exporter.isQueueTickRunning) return;
-		Exporter.isQueueTickRunning = true;
-		let nextExport: Exportation | undefined;
-
-		try {
-			if (Exporter.hasActiveVideoExport()) return;
-
-			nextExport = Exporter.getNextPendingVideoExport();
-			if (!nextExport) return;
-
-			nextExport.currentState = ExportState.Initializing;
-			nextExport.percentageProgress = 0;
-			nextExport.currentTreatedTime = 0;
-			nextExport.capturedFrames = 0;
-			nextExport.totalCaptureFrames = null;
-			await ExportService.saveExports();
-
-			if (nextExport.currentState === ExportState.Initializing)
-				await Exporter.openExportWindow(nextExport.exportId.toString());
-		} catch (error) {
-			console.error('Unable to start next pending export:', error);
-			if (nextExport && nextExport.currentState === ExportState.Initializing) {
-				nextExport.currentState = ExportState.Error;
-				nextExport.percentageProgress = 100;
-				nextExport.errorLog = String(error);
-				nextExport.trackAnalyticsTerminal(ExportState.Error, {
-					failureStage: ExportState.Initializing
-				});
-				await ExportService.saveExports();
-			}
-		} finally {
-			Exporter.isQueueTickRunning = false;
-		}
-	}
-
-	private static async openExportWindow(exportId: string, mode?: 'images') {
-		if (isAndroid) {
-			globalState.uiState.activeExportId = exportId;
-			return;
-		}
-		const w = new WebviewWindow(exportId, {
-			visible: false,
-			focus: false,
-			skipTaskbar: true,
-			backgroundThrottling: 'disabled' as BackgroundThrottlingPolicy,
-			alwaysOnTop: false,
-			alwaysOnBottom: true,
-			title: 'QC - ' + exportId,
-			url:
-				'/exporter?' +
-				new URLSearchParams({
-					owner: getCurrentWindow().label,
-					id: exportId,
-					...(mode ? { mode } : {})
-				}) // Met en paramètre l'ID de l'export pour que l'exportateur puisse le récupérer
-		});
-
-		w.once('tauri://error', async (e) => {
-			const item = ExportService.findExportById(Number(exportId));
-			if (item) {
-				item.currentState = ExportState.Error;
-				item.errorLog = String(e.payload);
-				await ExportService.saveExports();
-			}
-		});
 	}
 
 	/**
@@ -1167,8 +1046,7 @@ export default class Exporter {
 		project.detail.id = Number(exportId);
 		const folderName = `${ExportFileService.getProjectNameForFile(project)}_images_${exportId}`;
 		const folderPath = await join(await ExportService.getExportFolder(), folderName);
-		await ExportService.saveProject(project);
-		await ExportService.addExport(project, {
+		await ExportQueue.enqueue(project, {
 			finalFilePath: folderPath,
 			exportKind: ExportKind.Image,
 			exportLabel: (
@@ -1177,9 +1055,6 @@ export default class Exporter {
 			preferences,
 			sourceProjectId: sourceProject.detail.id
 		});
-		globalState.uiState.showExportMonitor = true;
-		Exporter.ensureBackgroundWorkersStarted();
-		await Exporter.openExportWindow(exportId, 'images');
 	}
 
 	/**
@@ -1222,25 +1097,12 @@ export default class Exporter {
 		await prepareRandomBackgroundProject(project, options.randomBackgroundFolder);
 		project.detail.id = Number(exportId); // L'ID du projet est l'ID d'export
 
-		// Créer le fichier du projet dans le dossier Export afin que l'Exporter le récupère
-		await ExportService.saveProject(project);
-
-		// Ajoute à la liste des exports en cours
-		await ExportService.addExport(project, {
+		await ExportQueue.enqueue(project, {
 			finalFilePath: exportFilePath,
 			allowOverwrite,
 			preferences: options.preferences,
 			sourceProjectId: sourceProject.detail.id
 		});
-
-		// Ouvre le popup de monitor d'export
-		globalState.uiState.showExportMonitor = true;
-
-		// Set-up l'écouteur d'évènement pour suivre
-		// le progrès des projets en cours d'exportation
-		Exporter.ensureBackgroundWorkersStarted();
-
-		await Exporter.processExportQueue();
 	}
 
 	/**
@@ -1318,16 +1180,12 @@ export default class Exporter {
 		exportSettings.videoStartTime = videoStartTime;
 		exportSettings.videoEndTime = videoEndTime;
 		project.detail.id = exportId;
-		await ExportService.saveProject(project);
-		await ExportService.addExport(project, {
+		await ExportQueue.enqueue(project, {
 			finalFilePath,
 			exportLabel,
 			preferences: options.preferences,
 			sourceProjectId: sourceProject.detail.id
 		});
-		globalState.uiState.showExportMonitor = true;
-		Exporter.ensureBackgroundWorkersStarted();
-		await Exporter.processExportQueue();
 		return exportId;
 	}
 }

@@ -1,4 +1,7 @@
 export default {
+	backupWarning: 'Riwayat ekspor telah disimpan, tetapi cadangannya tidak dapat diperbarui.',
+	mediaInUse:
+		'Media ini digunakan oleh ekspor yang sedang berjalan atau mengantre. Tunggu hingga ekspor selesai sebelum menghapus berkas.',
 	indexError:
 		'Riwayat ekspor tidak dapat dibaca atau disimpan. Periksa akses ke folder data dan ruang penyimpanan yang tersedia.',
 	indexRecovered:

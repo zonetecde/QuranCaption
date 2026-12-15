@@ -255,12 +255,9 @@ export class BatchService {
 		const filePath = await join(await this.getBatchesFolderPath(), `${batchId}.json`);
 		if (!(await exists(filePath))) return;
 		const batch = await this.load(batchId);
-		// Suppression concurrente : on désactive la purge par projet et on purge le
-		// cache QUA une seule fois après (évite course + rechargements O(n²)).
-		await Promise.all(
-			batch.projects.map((project) =>
-				ProjectService.delete(project.projectId, { sweepQuaCache: false })
-			)
+		await ProjectService.deleteMany(
+			batch.projects.map((project) => project.projectId),
+			false
 		);
 		await pruneOrphanedQuaCache();
 		await remove(filePath);
@@ -307,11 +304,11 @@ export class BatchService {
 	 */
 	static async deleteProjects(batch: Batch, projectIds: number[]): Promise<void> {
 		const selectedIds = new Set(projectIds);
-		// Purge du cache QUA une seule fois après la suppression concurrente.
-		await Promise.all(
+		await ProjectService.deleteMany(
 			batch.projects
 				.filter((project) => selectedIds.has(project.projectId))
-				.map((project) => ProjectService.delete(project.projectId, { sweepQuaCache: false }))
+				.map((project) => project.projectId),
+			false
 		);
 		await pruneOrphanedQuaCache();
 		batch.projects = batch.projects.filter((project) => !selectedIds.has(project.projectId));

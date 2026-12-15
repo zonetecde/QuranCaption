@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { deleteMediaFile } from '$lib/platform/mediaRemoval';
 	import { importAsset } from './importAsset';
 	import { display } from '$lib/runes/display.svelte';
 	import { capabilities } from '$lib/platform/capabilities';
@@ -20,7 +21,6 @@
 	import ContextMenu from '$lib/components/ContextMenu.svelte';
 	import Item from '$lib/components/MenuItem.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import { invoke } from '@tauri-apps/api/core';
 
 	let unlisten: () => void;
 	let dropZone: HTMLDivElement;
@@ -173,7 +173,7 @@
 		if (result.deleteFile) {
 			for (const asset of assets.filter((asset) => asset.sourceType !== SourceType.Local)) {
 				try {
-					await invoke('delete_file', { path: asset.filePath });
+					await deleteMediaFile(asset.filePath);
 				} catch (error) {
 					const errorMessage = error instanceof Error ? error.message : String(error);
 					toast.error(get(LL).editor.failedToDeleteFile({ error: errorMessage }));

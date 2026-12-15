@@ -1,4 +1,8 @@
 export default {
+	backupWarning:
+		'L’historique des exports est enregistré, mais sa copie de secours n’a pas pu être mise à jour.',
+	mediaInUse:
+		'Un export en attente ou en cours utilise ce média. Attendez la fin de l’export avant de supprimer le fichier.',
 	indexError:
 		'Impossible de lire ou d’enregistrer l’historique des exports. Vérifiez l’accès au dossier des données et l’espace disque disponible.',
 	indexRecovered:

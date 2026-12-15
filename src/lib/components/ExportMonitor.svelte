@@ -15,6 +15,7 @@
 	import { get } from 'svelte/store';
 	import { openUrl } from '@tauri-apps/plugin-opener';
 	import { getFfmpegUpdateCommands } from '$lib/services/FfmpegUpdateHelp';
+	import ExportQueue from '$lib/services/export/ExportQueue';
 	import ExportService, { getExportStateLabels } from '$lib/services/ExportService';
 
 	type ExportTimingSnapshot = {
@@ -575,7 +576,7 @@
 									);
 
 									if (resp && exportation.isOnGoing()) {
-										await exportation.cancelExport();
+										await ExportQueue.cancel(exportation);
 										await ExportService.saveExports();
 									}
 								} else {
@@ -583,7 +584,7 @@
 									globalState.exportations = globalState.exportations.filter(
 										(e) => e.exportId !== exportation.exportId
 									);
-									void ExportService.saveExports();
+									void ExportService.saveExports().catch(console.error);
 								}
 							}}
 							title={exportation.isOnGoing()
@@ -961,7 +962,7 @@
 							onclick={() => {
 								// Remove completed/error/canceled exports
 								globalState.exportations = globalState.exportations.filter((e) => e.isOnGoing());
-								void ExportService.saveExports();
+								void ExportService.saveExports().catch(console.error);
 							}}
 						>
 							{$LL.export.clearCompleted()}

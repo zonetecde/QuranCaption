@@ -1,3 +1,4 @@
+import { withMediaRemoval } from '$lib/platform/mediaRemoval';
 import type { ProjectKind } from '$lib/classes/Project';
 import { getProjectSession, projectOf } from '$lib/editor/projectSession';
 import { readProjectFile } from '$lib/core/document';
@@ -346,28 +347,36 @@ export class ProjectService {
 	/**
 	 * Supprime un projet de l'ordinateur.
 	 * @param projectId L'id du projet à supprimer
-	 * @param options `sweepQuaCache` (défaut true) : après suppression, purge les
-	 *   fichiers du cache audio QUA que plus aucun projet ne référence. Les chemins
-	 *   de suppression en lot (BatchService) passent false et purgent une seule fois
-	 *   à la fin pour éviter une course + un rechargement O(n²) des JSON de projet.
+	 * @returns {Promise<void>} Fin de la suppression.
 	 */
-	static async delete(projectId: number, options: { sweepQuaCache?: boolean } = {}): Promise<void> {
-		let referencedQuaCache = false;
-		await this.store.delete(projectId, async (snapshot) => {
-			if (snapshot) referencedQuaCache = projectJsonReferencesQuaCache(snapshot);
-			globalState.userProjectsDetails = globalState.userProjectsDetails.filter(
-				(p) => p.id !== projectId
-			);
-			const assetsPath = await this.getAssetFolderForProject(projectId);
-			if (await exists(assetsPath)) await remove(assetsPath, { recursive: true });
-		});
+	static async delete(projectId: number): Promise<void> {
+		await this.deleteMany([projectId]);
+	}
 
-		// Purge « eager » du cache partagé : l'audio QUA vit hors du dossier par
-		// projet, donc le remove ci-dessus ne le touche pas. On supprime ici tout
-		// fichier de cache devenu orphelin (plus référencé par aucun projet).
-		if ((options.sweepQuaCache ?? true) && referencedQuaCache) {
-			await pruneOrphanedQuaCache();
-		}
+	/**
+	 * Vérifie les dossiers de tout le lot avant de supprimer ses fichiers.
+	 * @param {number[]} ids Projets à supprimer.
+	 * @param {boolean} [sweepQuaCache] Nettoyer le cache après l'ensemble des suppressions.
+	 * @returns {Promise<void>} Fin des suppressions et libération des réservations.
+	 */
+	static async deleteMany(ids: number[], sweepQuaCache = true): Promise<void> {
+		const paths = await Promise.all(ids.map((id) => this.getAssetFolderForProject(id)));
+		let referencedQuaCache = false;
+		await withMediaRemoval(paths, async () => {
+			const results = await Promise.allSettled(
+				ids.map((projectId, i) =>
+					this.store.delete(projectId, async (snapshot) => {
+						if (snapshot) referencedQuaCache ||= projectJsonReferencesQuaCache(snapshot);
+						globalState.userProjectsDetails = globalState.userProjectsDetails.filter(
+							(p) => p.id !== projectId
+						);
+						if (await exists(paths[i])) await remove(paths[i], { recursive: true });
+					})
+				)
+			);
+			for (const result of results) if (result.status === 'rejected') throw result.reason;
+		});
+		if (sweepQuaCache && referencedQuaCache) await pruneOrphanedQuaCache();
 	}
 
 	/**

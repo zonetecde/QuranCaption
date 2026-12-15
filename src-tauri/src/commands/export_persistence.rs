@@ -103,7 +103,17 @@ pub fn load_export_entries(
 }
 
 /// Limite les remplacements et suppressions aux identifiants de la fenêtre appelante.
-fn merge(dir: &Path, owned: Vec<i64>, mut exports: Vec<Value>) -> Result<Option<String>, String> {
+fn merge(dir: &Path, owned: Vec<i64>, exports: Vec<Value>) -> Result<Option<String>, String> {
+    publish(dir, owned, exports, atomic_write)
+}
+
+/// Le remplacement de l'index principal engage la transaction, même si sa copie échoue.
+fn publish(
+    dir: &Path,
+    owned: Vec<i64>,
+    mut exports: Vec<Value>,
+    write_backup: impl FnOnce(&Path, &[u8]) -> Result<(), String>,
+) -> Result<Option<String>, String> {
     validate(&exports)?;
     let owned: HashSet<_> = owned.into_iter().collect();
     if exports
@@ -126,7 +136,10 @@ fn merge(dir: &Path, owned: Vec<i64>, mut exports: Vec<Value>) -> Result<Option<
         }
     }
     atomic_write(&dir.join("exports.json"), &bytes)?;
-    atomic_write(&backup, &bytes)?;
+    if let Err(error) = write_backup(&backup, &bytes) {
+        let detail = warning.map_or_else(String::new, |w| format!("; {w}"));
+        return Ok(Some(format!("BACKUP_WRITE_FAILED: {error}{detail}")));
+    }
     Ok(warning)
 }
 
@@ -211,5 +224,29 @@ mod tests {
         fs::remove_dir(&backup).unwrap();
         merge(root, vec![2], vec![entry(2)]).unwrap();
         assert_eq!(load(root).unwrap().0, vec![entry(2), entry(1)]);
+    }
+
+    /// Une panne de la seconde écriture ne doit pas faire abandonner un export déjà publié.
+    #[test]
+    fn backup_failure_after_commit_is_a_warning() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        merge(root, vec![1], vec![entry(1)]).unwrap();
+        let warning = publish(
+            root,
+            vec![2],
+            vec![entry(2)],
+            |_, _| Err("disk full".into()),
+        )
+        .unwrap();
+        assert_eq!(warning.as_deref(), Some("BACKUP_WRITE_FAILED: disk full"));
+        assert_eq!(load(root).unwrap().0, vec![entry(2), entry(1)]);
+        let backup = root.join("exports.backup.json");
+        assert_eq!(decode(&fs::read(&backup).unwrap()).unwrap(), vec![entry(1)]);
+        merge(root, vec![], vec![]).unwrap();
+        assert_eq!(
+            decode(&fs::read(backup).unwrap()).unwrap(),
+            load(root).unwrap().0
+        );
     }
 }

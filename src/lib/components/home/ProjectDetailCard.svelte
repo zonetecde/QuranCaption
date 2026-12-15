@@ -58,7 +58,11 @@
 				get(LL).home.deleteProjectConfirm({ name: projectDetail.name })
 			)
 		) {
-			await ProjectService.delete(projectDetail.id); // Supprime le projet
+			try {
+				await ProjectService.delete(projectDetail.id);
+			} catch (error) {
+				toast.error(error instanceof Error ? error.message : String(error));
+			}
 		}
 	}
 

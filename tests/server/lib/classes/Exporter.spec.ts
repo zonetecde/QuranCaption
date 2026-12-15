@@ -24,6 +24,8 @@ import {
 	ProjectContent,
 	Timeline
 } from '$lib/classes';
+import ExportQueue, { mediaPaths } from '$lib/services/export/ExportQueue';
+import * as core from '@tauri-apps/api/core';
 import * as fs from '@tauri-apps/plugin-fs';
 import * as path from '@tauri-apps/api/path';
 import { VerseTranslation } from '$lib/classes/Translation.svelte';
@@ -40,9 +42,14 @@ import { clipValue, setClipValue } from '$lib/core/clipParameters';
 import { nativeMedia } from '$lib/render/nativeProject';
 import { Duration } from '$lib/classes/Duration';
 import { globalState } from '$lib/runes/main.svelte';
-import ExportService from '$lib/services/ExportService';
+import ExportService, { applyExportProgress } from '$lib/services/ExportService';
 import Exportation, { ExportKind, ExportState } from '$lib/classes/Exportation.svelte';
 
+vi.mock('@tauri-apps/api/core', { spy: true });
+vi.mock('@tauri-apps/api/window', async (original) => ({
+	...(await original<typeof import('@tauri-apps/api/window')>()),
+	getAllWindows: async () => []
+}));
 vi.mock('@tauri-apps/api/path', { spy: true });
 vi.mock('@tauri-apps/plugin-fs', { spy: true });
 
@@ -162,7 +169,7 @@ describe('Native project rendering', () => {
 		globalState.settings.exportSettings.videoCodec = 'h265';
 		globalState.exportations = [];
 		const monitor = globalState.uiState.showExportMonitor;
-		const worker = Exporter as unknown as {
+		const worker = ExportQueue as unknown as {
 			ensureBackgroundWorkersStarted: () => void;
 			openExportWindow: (id: string) => Promise<void>;
 		};
@@ -171,7 +178,7 @@ describe('Native project rendering', () => {
 		vi.spyOn(ExportService, 'getExportFolder').mockResolvedValue('test');
 		vi.spyOn(ProjectService, 'ensureFolder').mockResolvedValue('test');
 		vi.spyOn(Exportation.prototype, 'startAnalytics').mockImplementation(() => {});
-		vi.spyOn(ExportService, 'saveExports').mockResolvedValue();
+		vi.spyOn(core, 'invoke').mockResolvedValue(null);
 		vi.spyOn(path, 'join').mockImplementation(async (...parts) => parts.join('/'));
 		const files = new Map<string, string>();
 		vi.spyOn(fs, 'exists').mockImplementation(async (path) => files.has(String(path)));
@@ -208,6 +215,134 @@ describe('Native project rendering', () => {
 			globalState.settings = priorSettings;
 			globalState.exportations = priorExports;
 		}
+	});
+
+	it('cleans the snapshot and releases media when queue publication fails', async () => {
+		const project = new Project(
+			new ProjectDetail('Private', ''),
+			new ProjectContent(new Timeline([]))
+		);
+		const ipc = vi.spyOn(core, 'invoke').mockResolvedValue(null);
+		vi.spyOn(
+			ExportQueue as unknown as { ensureBackgroundWorkersStarted: () => Promise<void> },
+			'ensureBackgroundWorkersStarted'
+		).mockResolvedValue();
+		const save = vi.spyOn(ExportService, 'saveProject').mockResolvedValue();
+		const remove = vi.spyOn(ExportService, 'deleteProjectFile').mockResolvedValue();
+		vi.spyOn(ExportService, 'addExport').mockRejectedValue('disk full');
+		await expect(ExportQueue.enqueue(project, { finalFilePath: 'video.mp4' })).rejects.toBe(
+			'disk full'
+		);
+		expect(save).toHaveBeenCalledWith(project);
+		expect(remove).toHaveBeenCalledExactlyOnceWith(project.detail.id);
+		expect(ipc).toHaveBeenLastCalledWith('release_export_media', {
+			exportId: String(project.detail.id)
+		});
+	});
+
+	it('advances in insertion order after a failed launch, ignoring late progress', async () => {
+		const prior = globalState.exportations;
+		const first = new Exportation(
+			61,
+			'a.mp4',
+			'a.mp4',
+			{ width: 10, height: 10 },
+			0,
+			10,
+			'',
+			ExportState.WaitingForRecord,
+			30
+		);
+		const second = new Exportation(
+			62,
+			'b.mp4',
+			'b.mp4',
+			{ width: 10, height: 10 },
+			0,
+			10,
+			'',
+			ExportState.WaitingForRecord,
+			30
+		);
+		try {
+			globalState.exportations = [second, first];
+			vi.spyOn(ExportService, 'currentlyExportingProjects').mockImplementation(() =>
+				globalState.exportations.filter((item) => item.isOnGoing())
+			);
+			const cleanup = vi.spyOn(ExportService, 'cleanup').mockResolvedValue();
+			vi.spyOn(ExportService, 'saveExports').mockResolvedValue();
+			const queue = ExportQueue as unknown as {
+				openExportWindow: (id: string) => Promise<void>;
+				processExportQueue: () => Promise<void>;
+			};
+			const open = vi
+				.spyOn(queue, 'openExportWindow')
+				.mockRejectedValueOnce('denied')
+				.mockResolvedValue();
+			await queue.processExportQueue();
+			expect(first.currentState).toBe(ExportState.Error);
+			expect(cleanup).toHaveBeenCalledExactlyOnceWith(61);
+			applyExportProgress({
+				exportId: 61,
+				currentState: ExportState.CreatingVideo,
+				progress: 80,
+				currentTime: 8
+			});
+			expect(first.currentState).toBe(ExportState.Error);
+			await queue.processExportQueue();
+			expect(open.mock.calls).toEqual([['61'], ['62']]);
+		} finally {
+			globalState.exportations = prior;
+		}
+	});
+
+	it('does not open a worker canceled during the initialization write', async () => {
+		const prior = globalState.exportations;
+		const job = new Exportation(
+			63,
+			'a.mp4',
+			'a.mp4',
+			{ width: 10, height: 10 },
+			0,
+			10,
+			'',
+			ExportState.WaitingForRecord,
+			30
+		);
+		try {
+			globalState.exportations = [job];
+			vi.spyOn(ExportService, 'currentlyExportingProjects').mockReturnValue([job]);
+			const cleanup = vi.spyOn(ExportService, 'cleanup').mockResolvedValue();
+			vi.spyOn(core, 'invoke').mockResolvedValue(false);
+			vi.spyOn(ExportService, 'saveExports').mockImplementationOnce(() => ExportQueue.cancel(job));
+			const queue = ExportQueue as unknown as {
+				openExportWindow: (id: string) => Promise<void>;
+				processExportQueue: () => Promise<void>;
+			};
+			const open = vi.spyOn(queue, 'openExportWindow').mockResolvedValue();
+			await queue.processExportQueue();
+			expect(job.currentState).toBe(ExportState.Canceled);
+			expect(cleanup).toHaveBeenCalledExactlyOnceWith(63);
+			expect(open).not.toHaveBeenCalled();
+		} finally {
+			globalState.exportations = prior;
+		}
+	});
+
+	it('reserves only visible composition sources, once per file', () => {
+		const track = new AssetTrack(TrackType.Video);
+		track.clips = [new AssetClip(0, 100, 1), new AssetClip(101, 200, 1)];
+		const project = new Project(
+			new ProjectDetail('Sources', ''),
+			new ProjectContent(new Timeline([track]))
+		);
+		project.content.assets = [
+			{ id: 1, filePath: 'input.mp4', type: AssetType.Video },
+			{ id: 2, filePath: 'unused.mp4', type: AssetType.Video }
+		] as typeof project.content.assets;
+		expect(mediaPaths(project)).toEqual(['input.mp4']);
+		track.hidden = true;
+		expect(mediaPaths(project)).toEqual([]);
 	});
 
 	it('composes visible video tracks from the background up', () => {
@@ -350,7 +485,12 @@ describe('Native project rendering', () => {
 			globalState.exportations = [
 				{ exportId: 13, exportKind: ExportKind.Video, currentState } as Exportation
 			];
-			expect(Reflect.get(Exporter, 'hasActiveVideoExport')()).toBe(busy);
+			vi.spyOn(ExportService, 'currentlyExportingProjects').mockReturnValue(
+				[ExportState.Canceled, ExportState.Error, ExportState.Exported].includes(currentState)
+					? []
+					: globalState.exportations
+			);
+			expect(Reflect.get(ExportQueue, 'hasActiveVideoExport')()).toBe(busy);
 		} finally {
 			globalState.exportations = prior;
 		}
@@ -365,15 +505,21 @@ describe('Native project rendering', () => {
 		} as Exportation;
 		const open = vi
 			.spyOn(
-				Exporter as unknown as { openExportWindow: (id: string) => Promise<void> },
+				ExportQueue as unknown as { openExportWindow: (id: string) => Promise<void> },
 				'openExportWindow'
 			)
 			.mockResolvedValue();
 		vi.spyOn(ExportService, 'saveExports').mockResolvedValue(undefined);
 		try {
 			globalState.exportations = [item];
-			await Reflect.get(Exporter, 'processExportQueue')();
-			await Reflect.get(Exporter, 'processExportQueue')();
+			vi.spyOn(ExportService, 'currentlyExportingProjects').mockReturnValue(
+				globalState.exportations
+			);
+			await Promise.all([
+				Reflect.get(ExportQueue, 'processExportQueue')(),
+				Reflect.get(ExportQueue, 'processExportQueue')()
+			]);
+			await Reflect.get(ExportQueue, 'processExportQueue')();
 			expect(open).toHaveBeenCalledExactlyOnceWith('17');
 			expect(globalState.exportations[0].currentState).toBe(ExportState.Initializing);
 		} finally {

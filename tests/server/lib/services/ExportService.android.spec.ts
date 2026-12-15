@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import Exportation, { ExportState } from '$lib/classes/Exportation.svelte';
+import ExportQueue from '$lib/services/export/ExportQueue';
+import Exportation, { ExportKind, ExportState } from '$lib/classes/Exportation.svelte';
 import { globalState } from '$lib/runes/main.svelte';
 import ExportService, { applyExportProgress } from '$lib/services/ExportService';
 
@@ -17,11 +18,39 @@ vi.mock('$lib/services/ProjectService', () => ({
 
 afterEach(() => {
 	globalState.exportations = [];
+	globalState.uiState.activeExportId = null;
 	vi.useRealTimers();
 	vi.restoreAllMocks();
 });
 
 describe('Android export coordination', () => {
+	it('queues an image request until the video iframe has finished cleanup', async () => {
+		const item = new Exportation(
+			18,
+			'images',
+			'/temp/images',
+			{ width: 320, height: 180 },
+			0,
+			1000,
+			'',
+			ExportState.WaitingForRecord,
+			30
+		);
+		item.exportKind = ExportKind.Image;
+		globalState.exportations = [item];
+		globalState.uiState.activeExportId = '17';
+		vi.spyOn(ExportService, 'currentlyExportingProjects').mockReturnValue([item]);
+		vi.spyOn(ExportService, 'saveExports').mockResolvedValue();
+		const queue = ExportQueue as unknown as { processExportQueue: () => Promise<void> };
+		await queue.processExportQueue();
+		expect(globalState.uiState.activeExportId).toBe('17');
+		expect(item.currentState).toBe(ExportState.WaitingForRecord);
+		globalState.uiState.activeExportId = null;
+		await queue.processExportQueue();
+		expect(globalState.uiState.activeExportId).toBe('18');
+		expect(item.currentState).toBe(ExportState.Initializing);
+	});
+
 	it('updates live progress, coalesces writes and persists the published URI immediately', async () => {
 		vi.useFakeTimers();
 		const item = new Exportation(

@@ -1,4 +1,7 @@
 export default {
+	backupWarning: 'Export history was saved, but its backup could not be updated.',
+	mediaInUse:
+		'This media is in use by a queued or running export. Wait until it finishes before deleting the file.',
 	indexError:
 		'Unable to read or save the export history. Check access to the data folder and available disk space.',
 	indexRecovered:

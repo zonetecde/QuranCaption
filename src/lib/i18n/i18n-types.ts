@@ -12873,6 +12873,14 @@ type RootTranslation = {
 	};
 	exporterMonitor: {
 		/**
+		 * E​x​p​o​r​t​ ​h​i​s​t​o​r​y​ ​w​a​s​ ​s​a​v​e​d​,​ ​b​u​t​ ​i​t​s​ ​b​a​c​k​u​p​ ​c​o​u​l​d​ ​n​o​t​ ​b​e​ ​u​p​d​a​t​e​d​.
+		 */
+		backupWarning: string;
+		/**
+		 * T​h​i​s​ ​m​e​d​i​a​ ​i​s​ ​i​n​ ​u​s​e​ ​b​y​ ​a​ ​q​u​e​u​e​d​ ​o​r​ ​r​u​n​n​i​n​g​ ​e​x​p​o​r​t​.​ ​W​a​i​t​ ​u​n​t​i​l​ ​i​t​ ​f​i​n​i​s​h​e​s​ ​b​e​f​o​r​e​ ​d​e​l​e​t​i​n​g​ ​t​h​e​ ​f​i​l​e​.
+		 */
+		mediaInUse: string;
+		/**
 		 * U​n​a​b​l​e​ ​t​o​ ​r​e​a​d​ ​o​r​ ​s​a​v​e​ ​t​h​e​ ​e​x​p​o​r​t​ ​h​i​s​t​o​r​y​.​ ​C​h​e​c​k​ ​a​c​c​e​s​s​ ​t​o​ ​t​h​e​ ​d​a​t​a​ ​f​o​l​d​e​r​ ​a​n​d​ ​a​v​a​i​l​a​b​l​e​ ​d​i​s​k​ ​s​p​a​c​e​.
 		 */
 		indexError: string;
@@ -26111,6 +26119,14 @@ export type TranslationFunctions = {
 		continue: () => LocalizedString;
 	};
 	exporterMonitor: {
+		/**
+		 * Export history was saved, but its backup could not be updated.
+		 */
+		backupWarning: () => LocalizedString;
+		/**
+		 * This media is in use by a queued or running export. Wait until it finishes before deleting the file.
+		 */
+		mediaInUse: () => LocalizedString;
 		/**
 		 * Unable to read or save the export history. Check access to the data folder and available disk space.
 		 */

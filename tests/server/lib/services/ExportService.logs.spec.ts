@@ -94,7 +94,7 @@ describe('export log files', () => {
 		'flushes logs received through the event listener immediately on %s',
 		async (currentState) => {
 			vi.spyOn(ExportService, 'saveExports').mockResolvedValue(undefined);
-			ExportService.setupListener();
+			await ExportService.setupListener();
 			const logHandler = vi
 				.mocked(listen)
 				.mock.calls.find(([event]) => event === 'export-log-main')?.[1];

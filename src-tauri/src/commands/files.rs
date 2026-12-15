@@ -977,7 +977,10 @@ pub async fn download_file(
 #[tauri::command]
 pub fn delete_file(path: String) -> Result<(), String> {
     let path_buf = path_utils::normalize_existing_path(&path);
-    fs::remove_file(path_buf).map_err(|e| format!("Failed to delete file: {}", e))
+    let token = super::export_media::begin_media_removal(path)?;
+    let result = fs::remove_file(path_buf).map_err(|e| format!("Failed to delete file: {}", e));
+    super::export_media::end_media_removal(token);
+    result
 }
 
 /// Effectue une requête HTTP GET et renvoie le code de statut.
@@ -1057,7 +1060,32 @@ pub fn move_file(source: String, destination: String) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::copy_progress_percent;
+    use super::{copy_progress_percent, delete_file};
+    use crate::commands::export_media;
+
+    /// Une suppression réelle reste bloquée en file et pendant le rendu, puis réussit.
+    #[test]
+    fn delete_waits_for_export_reader() {
+        let root = tempfile::tempdir().unwrap();
+        let file = root.path().join("voix.wav");
+        let path = file.display().to_string();
+        std::fs::write(&file, b"audio").unwrap();
+        let id = "delete_waits_for_export_reader";
+        export_media::reserve_export_media(
+            id.into(),
+            vec![path.clone()],
+            root.path().join("video.mp4").display().to_string(),
+        )
+        .unwrap();
+        assert_eq!(delete_file(path.clone()).unwrap_err(), "MEDIA_IN_USE");
+        export_media::start(id).unwrap();
+        export_media::release_export_media(id.into());
+        assert_eq!(delete_file(path.clone()).unwrap_err(), "MEDIA_IN_USE");
+        assert_eq!(std::fs::read(&file).unwrap(), b"audio");
+        export_media::finished(id);
+        delete_file(path).unwrap();
+        assert!(!file.exists());
+    }
 
     #[test]
     fn copy_progress_is_bounded() {

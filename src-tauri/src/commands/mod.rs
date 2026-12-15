@@ -14,6 +14,8 @@ pub mod discord;
 /// Commandes de téléchargement externes.
 #[cfg(desktop)]
 pub mod downloads;
+/// Réservations des médias en cours d'export.
+pub mod export_media;
 /// Commandes de persistance du moniteur d'exports.
 pub mod export_persistence;
 /// Commandes de gestion de fichiers.

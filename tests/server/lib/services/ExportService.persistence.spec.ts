@@ -4,7 +4,7 @@ import ModalManager from '$lib/components/modals/ModalManager';
 import { loadAllLocales } from '$lib/i18n/i18n-util.sync';
 import { globalState } from '$lib/runes/main.svelte';
 import ExportService from '$lib/services/ExportService';
-import { ExportState } from '$lib/classes/Exportation.svelte';
+import Exportation, { ExportKind, ExportState } from '$lib/classes/Exportation.svelte';
 
 vi.mock('@tauri-apps/api/core', { spy: true });
 vi.mock('@tauri-apps/api/window', async (original) => ({
@@ -62,4 +62,34 @@ it('retries a failed deletion without replacing entries from another window', as
 		ownedExportIds: [7],
 		exports: []
 	});
+});
+
+it('publishes the queued job only once the primary index commits, even if its backup fails', async () => {
+	const message = vi.spyOn(ModalManager, 'errorModal').mockResolvedValue();
+	const job = new Exportation(
+		71,
+		'a.mp4',
+		'/a.mp4',
+		{ width: 10, height: 10 },
+		0,
+		100,
+		'',
+		ExportState.WaitingForRecord,
+		30
+	);
+	const ipc = vi.mocked(invoke).mockRejectedValueOnce('denied');
+	await expect(ExportService.saveExports(job)).rejects.toBe('denied');
+	expect(globalState.exportations).toEqual([]);
+	expect(ExportService.currentlyExportingProjects()).toEqual([]);
+	ipc.mockResolvedValueOnce('BACKUP_WRITE_FAILED: disk full');
+	const commit = ExportService.saveExports(job);
+	expect(globalState.exportations).toEqual([]);
+	await commit;
+	expect(message).toHaveBeenLastCalledWith(
+		expect.any(String),
+		expect.any(String),
+		'BACKUP_WRITE_FAILED: disk full'
+	);
+	expect(ExportService.currentlyExportingProjects()).toEqual([job]);
+	expect(job.exportKind).toBe(ExportKind.Video);
 });

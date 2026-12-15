@@ -4,7 +4,7 @@ import { userEvent } from '@vitest/browser/context';
 import { get } from 'svelte/store';
 import ExportVideo from '$lib/components/projectEditor/tabs/export/ExportVideo.svelte';
 import ExportImages from '$lib/components/projectEditor/tabs/export/ExportImages.svelte';
-import Exporter from '$lib/classes/Exporter';
+import ExportQueue from '$lib/services/export/ExportQueue';
 import { AssetClip, SubtitleClip } from '$lib/classes/Clip.svelte';
 import { VerseRange } from '$lib/classes/VerseRange.svelte';
 import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
@@ -252,21 +252,13 @@ test('launches image export on an isolated clone with the selected range and bac
 		projectEditorState: { export: { ...source.projectEditorState.export } }
 	} as never;
 	source.clone = vi.fn().mockReturnValue(project);
-	const saveProject = vi.spyOn(ExportService, 'saveProject').mockResolvedValue(undefined);
-	const addExport = vi.spyOn(ExportService, 'addExport').mockResolvedValue(undefined);
+	const enqueue = vi.spyOn(ExportQueue, 'enqueue').mockResolvedValue(undefined);
 	vi.spyOn(ExportService, 'getExportFolder').mockResolvedValue('/images');
-	const internals = Exporter as unknown as {
-		openExportWindow: (id: string, mode?: 'images') => Promise<void>;
-		ensureBackgroundWorkersStarted: () => void;
-	};
-	const openWindow = vi.spyOn(internals, 'openExportWindow').mockResolvedValue(undefined);
-	vi.spyOn(internals, 'ensureBackgroundWorkersStarted').mockImplementation(() => undefined);
 	const component = render(ExportImages);
 	const copy = get(LL).export as unknown as { exportImages: () => string };
 	await component.getByRole('button', { name: copy.exportImages() }).click();
-	await vi.waitFor(() => expect(openWindow).toHaveBeenCalledOnce());
-	expect(saveProject).toHaveBeenCalledWith(project);
-	expect(addExport).toHaveBeenCalledWith(
+	await vi.waitFor(() => expect(enqueue).toHaveBeenCalledOnce());
+	expect(enqueue).toHaveBeenCalledWith(
 		project,
 		expect.objectContaining({
 			exportKind: ExportKind.Image,
@@ -274,7 +266,6 @@ test('launches image export on an isolated clone with the selected range and bac
 			finalFilePath: expect.stringMatching(/^\/images\/Image project_images_\d+$/)
 		})
 	);
-	expect(openWindow.mock.calls[0][1]).toBe('images');
 	expect(globalState.currentProject).toBe(source);
 	expect(source.projectEditorState.export.videoStartTime).toBe(1000);
 	expect(source.projectEditorState.export.videoEndTime).toBe(4000);

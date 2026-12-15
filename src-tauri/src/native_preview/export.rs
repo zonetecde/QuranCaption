@@ -1,4 +1,5 @@
 use super::*;
+use crate::commands::export_media;
 use std::io::{BufWriter, Read, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -48,13 +49,16 @@ pub struct Output {
     overwrite: bool,
 }
 
-/// Annule uniquement le traitement identifié dans le moniteur V3.
+/// Annule uniquement le traitement identifié dans le moniteur.
 #[tauri::command]
 pub fn cancel_export(export_id: String) -> bool {
-    if let Some(job) = JOBS.lock().unwrap().get(&export_id) {
+    let jobs = JOBS.lock().unwrap();
+    if let Some(job) = jobs.get(&export_id) {
         job.cancel.store(true, Ordering::Release);
         return true;
     }
+    // Fermer la réservation sous le verrou du démarrage interdit tout lancement tardif.
+    export_media::release_export_media(export_id);
     false
 }
 
@@ -83,6 +87,7 @@ pub async fn render_project(
         if jobs.contains_key(&export_id) {
             return Err("duplicate export".into());
         }
+        export_media::start(&export_id)?;
         jobs.insert(export_id.clone(), job.clone());
     }
     let started = Instant::now();
@@ -100,6 +105,7 @@ pub async fn render_project(
         run(media, Arc::new(atlas), output, &job)
     })
     .await;
+    export_media::finished(&export_id);
     JOBS.lock().unwrap().remove(&export_id);
     let result = result.map_err(err).and_then(|r| r);
     match &result {

@@ -1,3 +1,4 @@
+import { withMediaRemoval } from '$lib/platform/mediaRemoval';
 import { appDataDir, join } from '@tauri-apps/api/path';
 import { exists, mkdir, readDir, readTextFile, remove } from '@tauri-apps/plugin-fs';
 
@@ -21,10 +22,7 @@ const PROJECTS_FOLDER = 'v4/projects/';
 
 /** Normalise un chemin pour comparaison : `/` uniforme, doublons réduits, minuscule (Windows). */
 function normalizeForCompare(filePath: string): string {
-	return filePath
-		.replace(/\\/g, '/')
-		.replace(/\/+/g, '/')
-		.toLowerCase();
+	return filePath.replace(/\\/g, '/').replace(/\/+/g, '/').toLowerCase();
 }
 
 /** Dossier du cache (`<appData>/qua-audio-cache`), créé si absent. */
@@ -156,13 +154,15 @@ export async function pruneOrphanedQuaCache(): Promise<void> {
 				if (referenced.has(norm)) {
 					remaining++;
 				} else {
-					await remove(abs);
+					await withMediaRemoval([abs], async () => {
+						await remove(abs);
+					});
 				}
 			}
 			// Supprime le sous-dossier du slug s'il ne reste aucun fichier référencé.
 			if (remaining === 0) {
 				try {
-					await remove(slugDir, { recursive: true });
+					await remove(slugDir);
 				} catch {
 					// Non bloquant : dossier non vide (autre contenu) ou déjà supprimé.
 				}

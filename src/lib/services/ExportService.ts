@@ -1,7 +1,7 @@
 import { durationMs, toSeconds } from '$lib/core/time';
 import { isAndroid } from '$lib/platform/capabilities';
 import { SubtitleClip, VerseRange, type Project } from '$lib/classes';
-import { exists, remove, writeTextFile } from '@tauri-apps/plugin-fs';
+import { exists, writeTextFile } from '@tauri-apps/plugin-fs';
 import { appDataDir, join } from '@tauri-apps/api/path';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
@@ -82,7 +82,11 @@ function reportIndexError(error: unknown, recovered = false): void {
 	indexErrorVisible = true;
 	void ModalManager.errorModal(
 		L.exporterMonitor.exportsMonitor(),
-		recovered ? L.exporterMonitor.indexRecovered() : L.exporterMonitor.indexError(),
+		String(error).startsWith('BACKUP_WRITE_FAILED:')
+			? L.exporterMonitor.backupWarning()
+			: recovered
+				? L.exporterMonitor.indexRecovered()
+				: L.exporterMonitor.indexError(),
 		String(error)
 	)
 		.catch(console.error)
@@ -154,7 +158,7 @@ export default class ExportService {
 	 * @returns {Promise<void>} Inscription dans le moniteur.
 	 */
 	static async addExport(project: Project, options: AddExportOptions): Promise<void> {
-		const filePath = await this.constrainFilePathLength(options.finalFilePath);
+		const filePath = options.finalFilePath;
 		const fileName = filePath.split(/[/\\]/).at(-1)!;
 		if (!options.allowOverwrite && (await exists(filePath))) throw new Error('EXPORT_FILE_EXISTS');
 
@@ -193,7 +197,7 @@ export default class ExportService {
 				project.projectEditorState.export.videoStartTime,
 				project.projectEditorState.export.videoEndTime
 			).toString(),
-			video ? ExportState.WaitingForRecord : ExportState.Initializing,
+			video || isAndroid ? ExportState.WaitingForRecord : ExportState.Initializing,
 			project.projectEditorState.export.fps,
 			0,
 			0,
@@ -222,13 +226,16 @@ export default class ExportService {
 			is_batch_export: Boolean(options.exportLabel)
 		});
 
-		this.ownedExportIds.add(exportation.exportId);
 		exportation.allowOverwrite = options.allowOverwrite ?? false;
 		exportation.preferences = options.preferences;
-		globalState.exportations.unshift(exportation);
-
-		// Sauvegarde les exports en cours
-		await this.saveExports();
+		try {
+			await this.saveExports(exportation);
+		} catch (error) {
+			exportation.trackAnalyticsTerminal(ExportState.Error, {
+				failureStage: exportation.currentState
+			});
+			throw error;
+		}
 	}
 
 	/**
@@ -272,24 +279,27 @@ export default class ExportService {
 
 	/**
 	 * Sauvegarde uniquement les entrées modifiées par cette fenêtre sans écraser celles des autres.
+	 * @param {Exportation} [candidate] Nouvelle demande encore invisible.
 	 * @returns {Promise<void>} Promesse résolue après la fusion côté Rust.
 	 */
-	static saveExports(): Promise<void> {
-		const write = this.indexWrite.then(() => this.persistExports());
+	static saveExports(candidate?: Exportation): Promise<void> {
+		const write = this.indexWrite.then(() => this.persistExports(candidate));
 		this.indexWrite = write.catch((error) => reportIndexError(error));
 		return write;
 	}
 
 	/**
 	 * Fusionne la dernière version de la fenêtre après les écritures déjà demandées.
+	 * @param {Exportation} [candidate] Nouvelle demande encore invisible.
 	 * @returns {Promise<void>} Fin de la publication native.
 	 */
-	private static async persistExports(): Promise<void> {
+	private static async persistExports(candidate?: Exportation): Promise<void> {
 		if (this.progressSaveTimer !== null) {
 			clearTimeout(this.progressSaveTimer);
 			this.progressSaveTimer = null;
 		}
-		const currentIds = new Set(globalState.exportations.map((exp) => exp.exportId));
+		const entries = candidate ? [candidate, ...globalState.exportations] : globalState.exportations;
+		const currentIds = new Set(entries.map((exp) => exp.exportId));
 		const changedExportIds = new Set(this.ownedExportIds);
 
 		for (const exportId of currentIds) {
@@ -303,12 +313,17 @@ export default class ExportService {
 
 		const warning = await invoke<string | null>('merge_export_entries', {
 			ownedExportIds: Array.from(changedExportIds),
-			exports: globalState.exportations
+			exports: entries
 				.filter((exp) => changedExportIds.has(exp.exportId))
 				.map((exp) => exp.toJSON())
 		});
-		if (warning) reportIndexError(warning, true);
+		// Seule une entrée publiée est visible pour le moniteur et le prochain tour de file.
+		if (candidate) {
+			this.ownedExportIds.add(candidate.exportId);
+			globalState.exportations.unshift(candidate);
+		}
 		this.loadedExportIds = currentIds;
+		if (warning) reportIndexError(warning, true);
 	}
 
 	/**
@@ -342,20 +357,30 @@ export default class ExportService {
 		if (interruptedExportIds.length > 0) {
 			for (const id of interruptedExportIds) this.ownedExportIds.add(id);
 			await this.saveExports();
-			for (const id of interruptedExportIds) this.ownedExportIds.delete(id);
+			for (const id of interruptedExportIds) {
+				this.ownedExportIds.delete(id);
+				await this.deleteProjectFile(id).catch(console.error);
+			}
 		}
 	}
 
-	static async deleteProjectFile(exportIdId: number) {
-		const exportPath = await join(await appDataDir(), this.exportFolder);
+	/** Supprime la révision privée après son dernier usage.
+	 * @param {number} exportId Identifiant de la révision.
+	 * @returns {Promise<void>} Fin du nettoyage.
+	 */
+	static async deleteProjectFile(exportId: number): Promise<void> {
+		await projectFiles(() => ProjectService.ensureFolder(this.exportFolder)).remove(exportId);
+	}
 
-		try {
-			// Construis le chemin d'accès vers le projet
-			const filePath = await join(exportPath, `${exportIdId}.json`);
-			await remove(filePath);
-		} catch (_e) {
-			// Ignore file removal failures (already deleted or missing access rights).
-		}
+	/** Nettoie indépendamment la réservation native et le fichier de travail.
+	 * @param {number} id Identifiant du rendu.
+	 * @returns {Promise<void>} Fin des tentatives de nettoyage.
+	 */
+	static async cleanup(id: number): Promise<void> {
+		await Promise.all([
+			invoke('release_export_media', { exportId: String(id) }).catch(console.error),
+			this.deleteProjectFile(id).catch(console.error)
+		]);
 	}
 
 	static findExportById(id: number) {
@@ -369,14 +394,21 @@ export default class ExportService {
 		if (this.progressSaveTimer !== null) return;
 		this.progressSaveTimer = setTimeout(() => {
 			this.progressSaveTimer = null;
-			void this.saveExports();
+			void this.saveExports().catch(console.error);
 		}, 750);
 	}
 
-	static setupListener() {
-		// Écoute les événements de progression d'export donné par Rust
-		listen('export-progress-main', exportProgress);
-		listen('export-log-main', exportLog);
+	/** Abonne le propriétaire avant tout lancement et défait un abonnement partiel.
+	 * @returns {Promise<void>} Les deux événements sont prêts.
+	 */
+	static async setupListener(): Promise<void> {
+		const stop = await listen('export-progress-main', exportProgress);
+		try {
+			await listen('export-log-main', exportLog);
+		} catch (error) {
+			stop();
+			throw error;
+		}
 	}
 
 	/**
@@ -466,8 +498,8 @@ export function applyExportProgress(data: ExportProgress): void {
 		const previousState = exportation.currentState;
 		const wasExported = exportation.currentState === ExportState.Exported;
 		const wasErrored = exportation.currentState === ExportState.Error;
-		if (exportation.currentState === ExportState.Canceled) {
-			// Si l'exportation a été annulée, on ignore les mises à jour
+		if (wasExported || wasErrored || previousState === ExportState.Canceled) {
+			// Un événement retardé ne peut pas rouvrir un état terminal.
 			return;
 		}
 
@@ -494,7 +526,7 @@ export function applyExportProgress(data: ExportProgress): void {
 		) {
 			exportation.currentBatchSize = null;
 		}
-		if (!wasExported && data.currentState === ExportState.Exported) {
+		if (data.currentState === ExportState.Exported) {
 			const startMs = parseIsoDateMs(exportation.date);
 			if (startMs !== null) {
 				exportation.totalExportTimeMs = Math.max(0, Date.now() - startMs);
@@ -511,15 +543,13 @@ export function applyExportProgress(data: ExportProgress): void {
 			exportation.trackAnalyticsTerminal(ExportState.Exported);
 		}
 
+		if (data.currentState === ExportState.Canceled)
+			exportation.trackAnalyticsTerminal(ExportState.Canceled);
 		if (data.errorLog) {
 			exportation.errorLog = data.errorLog;
 		}
 
-		if (
-			!wasErrored &&
-			data.currentState === ExportState.Error &&
-			exportation.exportKind === ExportKind.Video
-		) {
+		if (data.currentState === ExportState.Error && exportation.exportKind === ExportKind.Video) {
 			exportation.trackAnalyticsTerminal(ExportState.Error, {
 				failureStage: previousState
 			});
@@ -544,7 +574,7 @@ export function applyExportProgress(data: ExportProgress): void {
 		ExportService.scheduleProgressSave();
 		return;
 	}
-	void ExportService.saveExports();
+	void ExportService.saveExports().catch(console.error);
 }
 
 export interface ExportProgress {

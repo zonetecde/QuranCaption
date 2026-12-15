@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { deleteMediaFile } from '$lib/platform/mediaRemoval';
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { capabilities, isAndroid } from '$lib/platform/capabilities';
@@ -247,7 +248,7 @@
 		}
 		if (result.deleteFile) {
 			try {
-				await invoke('delete_file', { path: target.filePath });
+				await deleteMediaFile(target.filePath);
 			} catch (error) {
 				const errorMessage = error instanceof Error ? error.message : String(error);
 				toast.error(get(LL).editor.failedToDeleteFile({ error: errorMessage }));

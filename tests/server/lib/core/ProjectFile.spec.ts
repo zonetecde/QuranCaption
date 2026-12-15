@@ -330,6 +330,21 @@ it('includes pending edits when saving metadata from the editor', async () => {
 	expect(loaded.content.assets[0].filePath).toBe('edited.mp3');
 });
 
+it('reserves the entire batch before deleting projects and releases acquired folders on conflict', async () => {
+	const project = decodeProject(tutorial);
+	await ProjectService.saveAndIndex(project);
+	const ipc = vi.mocked(invoke);
+	ipc.mockClear();
+	ipc
+		.mockResolvedValueOnce('first')
+		.mockRejectedValueOnce('MEDIA_IN_USE')
+		.mockResolvedValueOnce(undefined);
+	await expect(ProjectService.deleteMany([project.detail.id, 123])).rejects.toThrow();
+	expect(ipc).toHaveBeenLastCalledWith('end_media_removal', { token: 'first' });
+	expect((await ProjectService.load(project.detail.id)).detail.id).toBe(project.detail.id);
+	expect(globalState.userProjectsDetails).toHaveLength(1);
+});
+
 it('refuses late saves from deleted sessions even if the same identifier is reused', async () => {
 	const old = decodeProject(tutorial);
 	await ProjectService.saveAndIndex(old);

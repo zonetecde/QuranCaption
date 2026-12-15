@@ -8,6 +8,7 @@
 	import BatchImportPage from '$lib/components/batch/BatchImportPage.svelte';
 	import BatchWorkspace from '$lib/components/batch/BatchWorkspace.svelte';
 
+	import ExportQueue from '$lib/services/export/ExportQueue';
 	import ExportService from '$lib/services/ExportService';
 	import DonationFloatingButton from '$lib/components/misc/DonationFloatingButton.svelte';
 	import DonationProgressBar from '$lib/components/misc/DonationProgressBar.svelte';
@@ -40,7 +41,9 @@
 
 	async function cancelOngoingExports() {
 		const ongoingExports = ExportService.currentlyExportingProjects();
-		await Promise.all(ongoingExports.map((exportation) => exportation.cancelExport('app_close')));
+		await Promise.all(
+			ongoingExports.map((exportation) => ExportQueue.cancel(exportation, 'app_close'))
+		);
 		await ExportService.saveExports();
 		await ExportService.flushExportLogs().catch((error) =>
 			console.error('Unable to write export logs:', error)

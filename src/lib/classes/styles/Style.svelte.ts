@@ -5,6 +5,7 @@ import { resolveKeyframeVisibilityOpacity, resolvePreviewKeyframeValue } from '.
 import type { StyleKeyframe, StyleName, StyleValueType } from './types';
 
 export class Style extends SerializableBase {
+	static override __ignoredProperties = ['css', 'tailwind', 'tailwindClass'];
 	id: string = $state('');
 	name: string = '';
 	description: string = '';
@@ -20,9 +21,6 @@ export class Style extends SerializableBase {
 	valueMax?: number = $state(540);
 	step?: number;
 	options?: string[];
-	css: string = '';
-	tailwind?: boolean;
-	tailwindClass?: string;
 	icon: string = '';
 	keyframes: StyleKeyframe[] = $state([]);
 
@@ -106,47 +104,6 @@ export class Style extends SerializableBase {
 	 */
 	getNextKeyframeTime(time: number): number | undefined {
 		return this.keyframes.find((keyframe) => keyframe.time > time)?.time;
-	}
-
-	/**
-	 * Méthode utile uniquement si valueType est composite.
-	 * Génère le CSS d'un style composite
-	 * @param {number} [time] Position de la timeline en millisecondes.
-	 * @param {number} fadeDuration Fondu du projet à afficher.
-	 * @returns {string} CSS généré pour ce style composite.
-	 */
-	generateCSSForComposite(time = 0, fadeDuration = 0): string {
-		// Récupère tous les styles composites pour un style donné
-		const compositeStyles = this.value as Style[];
-
-		let css = '';
-		for (let i = 0; i < compositeStyles.length; i++) {
-			const element = compositeStyles[i];
-			const effectiveValue = element.getValueAt(time, fadeDuration);
-
-			if (element.id === 'outline-enable' && !effectiveValue) {
-				// Si on désactive l'outline, alors on skip les 3 styles concernant l'outline
-				// (en comptant celui là)
-				i += 2;
-				continue;
-			}
-
-			if (element.id === 'text-glow-enable' && !effectiveValue) {
-				// Si on désactive le glow, alors on skip les 3 styles concernant le glow
-				// (en comptant celui là)
-				i += 2;
-				continue;
-			}
-
-			if (element.id === 'enable-italic' && !effectiveValue) {
-				continue;
-			}
-
-			if (element.id && element.css)
-				css += element.css.replaceAll('{value}', String(effectiveValue)) + '\n';
-		}
-
-		return css;
 	}
 
 	/**

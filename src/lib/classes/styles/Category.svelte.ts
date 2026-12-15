@@ -104,9 +104,6 @@ export class Category extends SerializableBase {
 					if (!existing) {
 						children.push(new Style(definition));
 						hasChanges = true;
-					} else if (typeof definition.css === 'string' && existing.css !== definition.css) {
-						existing.css = definition.css;
-						hasChanges = true;
 					}
 				}
 			} else {

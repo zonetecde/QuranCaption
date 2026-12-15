@@ -8,8 +8,9 @@ import {
 import IndopakQuranProvider from '$lib/services/quran/IndopakQuranProvider';
 import {
 	excludeTimeRanges,
+	getSubtitleImageCaptureTimings,
 	getRecitationRangesForExport
-} from '$lib/services/styles/OverlayBlurSegmentation';
+} from './exportRanges';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import SpeakersManager from '$lib/classes/project/Speaker';
 import {
@@ -24,7 +25,6 @@ import RiwayahProvider, { isNonHafsRiwayah } from '$lib/services/quran/RiwayahPr
 import MinimalQuranProvider from '$lib/services/quran/MinimalQuranProvider';
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
-import { getSubtitleImageCaptureTimings } from '$lib/services/export/ExportCaptureTiming';
 import { SubtitleClip, PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import type { Project } from '$lib/classes/project/Project';
 import { type default as Exportation, ExportKind } from '$lib/classes/export/Exportation.svelte';

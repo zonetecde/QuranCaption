@@ -33,8 +33,8 @@ describe('refactored architecture services', () => {
 		expect(font.keyframes).toEqual([{ time: 1000, value: 90 }]);
 		rotation.value = -30;
 		rotation.setKeyframe(2000, 45);
-		expect(composite.generateCSSForComposite(0)).toContain('rotate: -30deg;');
-		expect(composite.generateCSSForComposite(3000)).toContain('rotate: 45deg;');
+		expect(rotation.getValueAt(0)).toBe(-30);
+		expect(rotation.getValueAt(3000)).toBe(45);
 		expect(await category.loadCompositeStyle(compositeDefaults as RawStyleDefinition[])).toBe(
 			false
 		);
@@ -69,15 +69,11 @@ describe('refactored architecture services', () => {
 			);
 			expect(styles[0].findStyle('line-background-roundness')?.value).toBe(100);
 			expect(styles[0].findStyle('line-background-height')?.value).toBe(73);
-			expect(styles[0].generateCSS()).toContain('--line-background-roundness: 100;');
-			expect(styles[0].generateCSS(undefined, ['line-background'])).toBe('');
 			styles[0].setStyle('line-background-roundness', 0);
 			expect(VideoStyleSchemaService.mergeMissingStylesForTarget(styles, target, defaults)).toBe(
 				false
 			);
-			expect(styles[0].generateCSS()).toContain('--line-background-roundness: 0;');
-			styles[0].setStyle('line-background-enable', false);
-			expect(styles[0].generateCSS()).not.toContain('--line-background-roundness');
+			expect(styles[0].findStyle('line-background-roundness')?.value).toBe(0);
 		}
 	);
 

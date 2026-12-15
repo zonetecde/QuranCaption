@@ -1,3 +1,4 @@
+import { ProjectEditorTabs } from '$lib/classes/enums';
 import '../../../../../../src/app.css';
 import { tick } from 'svelte';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
@@ -290,7 +291,7 @@ test.each(['move', 'resize'])(
 	}
 );
 
-test('masks actual subtitle, banner and background independently of the editor language', async () => {
+test('keeps portrait guides without mounting subtitle, banner or custom image replicas', async () => {
 	const project = await prepare('recitation');
 	const styles = project.content.videoStyle.getStylesOfTarget('global');
 	styles.setStyle('ayah-container-image', 'banniere_1.png');
@@ -301,26 +302,21 @@ test('masks actual subtitle, banner and background independently of the editor l
 	custom.getStyle('filepath')!.value = '/ayah-container/banniere_1.png';
 	project.content.timeline.getCustomClipTrack()!.addCustomClip(custom, 'image');
 	const { container } = render(VideoPreviewWorkspace, { showControls: false });
-	const image = container.querySelector<HTMLImageElement>('[data-overlay-layer="ayah"] img')!;
-	const customLayer = container.querySelector<HTMLElement>('[data-overlay-layer^="custom:"]')!;
-	expect(customLayer.style.opacity).toBe('1');
-	expect(getComputedStyle(customLayer).opacity).toBe('0');
-	expect(getComputedStyle(customLayer).pointerEvents).toBe('none');
-	const names = new Set();
-	for (const locale of ['en', 'ar', 'fr', 'id'] as const) {
-		loadLocale(locale);
-		setLocale(locale);
-		await tick();
-		names.add(image.alt);
-		expect(getComputedStyle(image).opacity).toBe('0');
-	}
-	expect(names.size).toBeGreaterThan(1);
-	const text = container.querySelector(
-		'#subtitles-container .subtitle > span:not(.subtitle-resize-frame)'
-	)!;
-	expect(text.textContent).toContain('نص');
-	expect(getComputedStyle(text).opacity).toBe('0');
-	expect(getComputedStyle(container.querySelector('#subtitles-backgrounds')!).opacity).toBe('0');
+	styles.setStyle('video-dimension', { width: 540, height: 960 });
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	project.projectEditorState.videoPreview.showTikTokOverlay = true;
+	project.projectEditorState.videoPreview.showAlignmentGrid = true;
+	await tick();
+	expect(container.querySelector('.tiktok-overlay')).toBeTruthy();
+	expect(container.querySelector('.alignment-grid')).toBeTruthy();
+	expect(
+		container.querySelector(
+			'[data-overlay-layer], #subtitles-container, #subtitles-backgrounds, #overlay img, #overlay canvas'
+		)
+	).toBeNull();
+	styles.setStyle('video-dimension', { width: 960, height: 540 });
+	await tick();
+	expect(container.querySelector('.tiktok-overlay')).toBeNull();
 	expect(container.querySelector('[data-preview-geometry]')).toBeNull();
 });
 

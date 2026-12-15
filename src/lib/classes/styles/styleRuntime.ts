@@ -40,11 +40,6 @@ export const GLOBAL_CLIP_STYLE_IDS = new Set<StyleName>([
 	'video-frame-softness'
 ]);
 
-export const RUNTIME_LAYOUT_STYLE_IDS = new Set<StyleName>([
-	'reactive-font-size',
-	'reactive-y-position'
-]);
-
 export const styleLookupCache = new WeakMap<StylesData, Map<StyleName, Style>>();
 
 /**

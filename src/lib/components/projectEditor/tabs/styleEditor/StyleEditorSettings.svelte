@@ -436,7 +436,6 @@
 
 		if (selectedVideos && !isGlobalClipStyleId(style.id as StyleName)) return true;
 
-		if (style.id === 'reactive-font-size' || style.id === 'reactive-y-position') return true;
 		if (
 			LEGACY_TIMED_OVERLAY_STYLE_IDS.has(style.id) &&
 			category.styles.some((candidate) => candidate.id.endsWith('time-ranges'))

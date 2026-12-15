@@ -5,7 +5,6 @@ import type { Edition } from './Edition';
 import type { Project } from '../project/Project';
 import { SerializableBase } from '../serialization/SerializableBase';
 import { resolveQuranTextTags } from '$lib/services/quran/QuranTextTagResolver.svelte';
-import { getWordGlowCss } from '$lib/services/styles/TextEffects';
 
 export type TranslationStatus =
 	| 'completed by default'
@@ -117,7 +116,9 @@ export function getInlineStyleCss(flags: TranslationInlineStyleFlags): string {
 	if (flags.underline) parts.push('text-decoration: underline;');
 	if (flags.color) parts.push(`color: ${flags.color};`);
 	if (flags.glow) {
-		parts.push(getWordGlowCss(flags.glow, 'var(--text-glow-blur, 10px)'));
+		parts.push(
+			`text-shadow: 0 0 5px ${flags.glow}, 0 0 10px ${flags.glow}, 0 0 20px ${flags.glow};`
+		);
 	}
 	return parts.join(' ');
 }

@@ -44,6 +44,9 @@ Rules:
   explicit historical imports isolated. Never open legacy files for writing.
 - Share operations across `recitation` and `speech`, keyboard and touch. Keep scene projection in
   `render/` shared by preview and export. Preserve media reservations for queued and active jobs.
+- Keep video layout, shaping, fitting, collision resolution and painting in Rust for preview,
+  thumbnails and export. Use presented geometry for editor gestures. Never mirror project content in
+  hidden DOM or measure HTML text for video output. Keep editor guides out of the scene.
 - Mirror source domains under `tests/server/lib` or `tests/client/lib`. Run `npm run verify` and
   targeted browser or Rust tests for affected paths. Check both kinds after serialization changes.
   For performance work, measure the same workloads before and after the change.

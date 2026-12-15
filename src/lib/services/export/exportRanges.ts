@@ -10,10 +10,6 @@ export interface TimeRange {
 	end: number;
 }
 
-export interface BlurSegment extends TimeRange {
-	blur: number;
-}
-
 const RETAINED_PREDEFINED_RECITATION_TYPES = new Set<PredefinedSubtitleType>([
 	'Basmala',
 	"Isti'adha",
@@ -139,57 +135,24 @@ export function excludeTimeRanges(ranges: TimeRange[], excludedRanges: TimeRange
 	return remainingRanges;
 }
 
-function normalizeBlur(value: number): number {
-	if (!Number.isFinite(value)) return 0;
-	return value;
-}
-
-export function splitRangeByBoundaries(range: TimeRange, boundaries: number[]): TimeRange[] {
-	const points = new Set<number>([Math.round(range.start), Math.round(range.end)]);
-
-	for (const boundary of boundaries) {
-		const rounded = Math.round(boundary);
-		if (rounded > range.start && rounded < range.end) {
-			points.add(rounded);
-		}
-	}
-
-	const sortedPoints = Array.from(points).sort((a, b) => a - b);
-	const segments: TimeRange[] = [];
-
-	for (let i = 0; i < sortedPoints.length - 1; i++) {
-		const start = sortedPoints[i];
-		const end = sortedPoints[i + 1];
-		if (end > start) {
-			segments.push({ start, end });
-		}
-	}
-
-	return segments;
-}
-
-export function buildBlurSegmentsForRange(
-	range: TimeRange,
-	boundaries: number[],
-	getBlurAt: (time: number) => number
-): BlurSegment[] {
-	const baseSegments = splitRangeByBoundaries(range, boundaries);
-	if (baseSegments.length === 0) return [];
-
-	const withBlur = baseSegments.map((segment) => ({
-		...segment,
-		blur: normalizeBlur(getBlurAt(segment.start))
-	}));
-
-	const merged: BlurSegment[] = [];
-	for (const segment of withBlur) {
-		const previous = merged[merged.length - 1];
-		if (previous && previous.blur === segment.blur && previous.end === segment.start) {
-			previous.end = segment.end;
-			continue;
-		}
-		merged.push({ ...segment });
-	}
-
-	return merged;
+/**
+ * Calcule une capture à la fin de chaque sous-titre intersectant la plage d'images.
+ * @param {readonly { startTime: number; endTime: number }[]} clips Sous-titres à exporter.
+ * @param {number} rangeStart Début inclus de la plage en millisecondes.
+ * @param {number} rangeEnd Fin exclue de la plage en millisecondes.
+ * @returns {number[]} Instants de capture ordonnés, à la fin de chaque sous-titre moins 1 ms.
+ */
+export function getSubtitleImageCaptureTimings(
+	clips: readonly { startTime: number; endTime: number }[],
+	rangeStart: number,
+	rangeEnd: number
+): number[] {
+	if (!(rangeEnd > rangeStart)) return [];
+	return clips
+		.filter(
+			(clip) =>
+				clip.endTime > rangeStart && clip.startTime < rangeEnd && clip.endTime > clip.startTime
+		)
+		.sort((a, b) => a.startTime - b.startTime)
+		.map((clip) => Math.max(clip.startTime, clip.endTime - 1));
 }

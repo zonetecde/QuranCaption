@@ -7,7 +7,6 @@ import {
 	SubtitleClip,
 	type PredefinedSubtitleType
 } from '../clips/Clip.svelte.js';
-import { resolveCurrentSurahFromClips } from '$lib/services/export/ExportCaptureTiming';
 import { SubtitleSplitTrack } from './SubtitleSplitTrack.svelte.js';
 import { Quran } from '../../quran/Quran.js';
 import { refreshSegmentationContextFromTrack } from '$lib/services/segmentation/context';
@@ -185,7 +184,16 @@ export class SubtitleTrack extends SubtitleSplitTrack {
 	 * @returns {number} Numéro de la sourate active.
 	 */
 	getCurrentSurah(cursorPos: number): number {
-		return resolveCurrentSurahFromClips(this.clips, cursorPos);
+		// Dans un silence ou un segment prédéfini, garder la sourate précédente.
+		// Avant la première récitation, montrer celle qui va commencer.
+		let previous = -1;
+		for (const clip of this.clips) {
+			if (clip.startTime > cursorPos && previous !== -1) return previous;
+			if (!(clip instanceof SubtitleClip)) continue;
+			if (cursorPos <= clip.endTime) return clip.surah;
+			previous = clip.surah;
+		}
+		return previous;
 	}
 
 	/**

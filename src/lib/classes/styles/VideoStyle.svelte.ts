@@ -20,13 +20,13 @@ export class VideoStyle extends SerializableBase {
 	lastUpdated: Date = $state(new Date());
 
 	/**
-	 * Exclut du projet et des presets les identifiants retirés du catalogue global.
+	 * Exclut du projet et des presets les identifiants retirés des catalogues.
 	 * @returns {void}
 	 */
-	discardRemovedMediaStyles(): void {
-		const global = this.styles.find(({ target }) => target === 'global');
-		if (!global) return;
+	discardRemovedStyles(): void {
 		const removed = new Set([
+			'reactive-font-size',
+			'reactive-y-position',
 			'media-fill',
 			'media-scale',
 			'media-rotation',
@@ -36,13 +36,15 @@ export class VideoStyle extends SerializableBase {
 			'video-clip-transition',
 			'video-clip-transition-duration'
 		]);
-		for (const category of global.categories) {
-			if (category.id === 'general')
-				category.styles = category.styles.filter((style) => !removed.has(style.id));
-		}
-		for (const entries of [global.overrides, global.overrideKeyframes]) {
-			for (const values of Object.values(entries)) {
-				for (const id of Object.keys(values)) if (removed.has(id)) delete values[id as StyleName];
+		for (const target of this.styles) {
+			for (const category of target.categories) {
+				if (category.styles.some((style) => removed.has(style.id)))
+					category.styles = category.styles.filter((style) => !removed.has(style.id));
+			}
+			for (const entries of [target.overrides, target.overrideKeyframes]) {
+				for (const values of Object.values(entries)) {
+					for (const id of Object.keys(values)) if (removed.has(id)) delete values[id as StyleName];
+				}
 			}
 		}
 	}
@@ -140,8 +142,8 @@ export class VideoStyle extends SerializableBase {
 			if (styles && !this.doesTargetStyleExist(styles.target)) this.styles.push(styles);
 	}
 
-	/** @returns {boolean} Orientation des styles à créer. */
-	private isPortrait(): boolean {
+	/** @returns {boolean} Orientation du projet. */
+	isPortrait(): boolean {
 		const dimensions = this.getStylesOfTarget('global').findStyle('video-dimension')?.value as
 			| { width?: unknown; height?: unknown }
 			| undefined;

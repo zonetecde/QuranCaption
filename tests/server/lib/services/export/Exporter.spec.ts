@@ -33,7 +33,6 @@ import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
 import { BatchService } from '$lib/services/batch/BatchService';
 import { ProjectService } from '$lib/services/project/ProjectService';
 import ExportFileService from '$lib/services/export/ExportFileService';
-import { ExportMediaInputBuilder } from '../../../../fixtures/v3/ExportMediaInputBuilder';
 import { AssetTrack, SubtitleTrack, CustomTextTrack } from '$lib/classes/timeline/tracks';
 import { clipValue, setClipValue } from '$lib/core/clipParameters';
 import { nativeMedia } from '$lib/render/nativeProject';
@@ -814,144 +813,15 @@ describe('Random export backgrounds', () => {
 });
 
 describe('Background media export inputs', () => {
-	it('rounds audio and video timings while preserving gain above 100%', () => {
-		const previousProject = globalState.currentProject;
-		const clip = new AssetClip(1000.25, 8030.75, 10);
-		clip.sourceStartTime = 7.75;
-		clip.volumePercent = 189.5;
-		globalState.currentProject = {
-			content: {
-				timeline: { getMediaTrack: () => ({ clips: [clip] }) },
-				getAssetById: () => ({ filePath: 'media.mp4', type: AssetType.Video })
-			}
-		} as unknown as Project;
-
-		try {
-			expect(ExportMediaInputBuilder.getVideoInputs()).toEqual([
-				{
-					path: 'media.mp4',
-					loop_until_audio_end: false,
-					source_start_ms: 8,
-					timeline_start_ms: 1000,
-					duration_ms: 7031
-				}
-			]);
-			expect(ExportMediaInputBuilder.getAudioInputs()).toEqual({
-				audios: ['media.mp4'],
-				audioClips: [
-					{
-						path: 'media.mp4',
-						source_start_ms: 8,
-						timeline_start_ms: 1000,
-						duration_ms: 7031,
-						volume_percent: 189.5
-					}
-				]
-			});
-		} finally {
-			globalState.currentProject = previousProject;
-		}
-	});
-
-	it.each([
-		[7030.08547008544, 7030],
-		[7030.9, 7031],
-		[0, 7030]
-	])('exports integer image zoom durations for a %s ms clip', (duration, expectedZoomDuration) => {
-		const previousProject = globalState.currentProject;
-		const imageClip = new AssetClip(0, duration, 11);
-		const originalDuration = imageClip.duration;
-		imageClip.animateImageZoom = true;
-		imageClip.imageZoomEnd = 1.75;
-		globalState.currentProject = {
-			content: {
-				timeline: {
-					getMediaTrack: () => ({ clips: [imageClip] }),
-					getLongestTrackDurationIgnoringLoopedVideo: () => ({ ms: 7030.08547008544 })
-				},
-				getAssetById: () => ({ filePath: 'still.png', type: AssetType.Image })
-			}
-		} as unknown as Project;
-
-		try {
-			expect(ExportMediaInputBuilder.getVideoInputs()).toEqual([
-				{
-					path: 'still.png',
-					loop_until_audio_end: false,
-					source_start_ms: 0,
-					timeline_start_ms: 0,
-					duration_ms: Math.round(duration),
-					image_zoom_duration_ms: expectedZoomDuration,
-					image_zoom_end: 1.75
-				}
-			]);
-			expect(imageClip.duration).toBe(originalDuration);
-		} finally {
-			globalState.currentProject = previousProject;
-		}
-	});
-
-	it('exports timed image clips with their timeline duration', () => {
-		const previousProject = globalState.currentProject;
-		const videoClip = new AssetClip(0, 5_000, 10);
-		const imageClip = new AssetClip(5_001, 15_001, 11);
-		imageClip.animateImageZoom = true;
-		imageClip.imageZoomEnd = 2;
-		const assets = new Map([
-			[
-				10,
-				{
-					filePath: 'background.mp4',
-					type: AssetType.Video,
-					duration: { ms: 5_000 }
-				}
-			],
-			[
-				11,
-				{
-					filePath: 'still.png',
-					type: AssetType.Image,
-					duration: { ms: 0 }
-				}
-			]
-		]);
-		globalState.currentProject = {
-			content: {
-				timeline: { getMediaTrack: () => ({ clips: [videoClip, imageClip] }) },
-				getAssetById: (id: number) => assets.get(id)
-			}
-		} as unknown as Project;
-
-		try {
-			expect(ExportMediaInputBuilder.getVideoInputs()).toEqual([
-				{
-					path: 'background.mp4',
-					loop_until_audio_end: false,
-					source_start_ms: 0,
-					timeline_start_ms: 0,
-					duration_ms: 5_000
-				},
-				{
-					path: 'still.png',
-					loop_until_audio_end: false,
-					source_start_ms: 0,
-					timeline_start_ms: 5_001,
-					duration_ms: 10_000,
-					image_zoom_duration_ms: 10_000,
-					image_zoom_end: 2
-				}
-			]);
-		} finally {
-			globalState.currentProject = previousProject;
-		}
-	});
-
 	it('persists independent clip parameters and rejects invalid curves', () => {
 		initializeClassRegistry();
 		const audio = new AssetTrack(TrackType.Audio);
 		const video = new AssetTrack(TrackType.Video);
 		const voice = new AssetClip(0, 2000, 1);
-		const still = new AssetClip(0, 2000, 2);
+		voice.sourceStartTime = 7.75;
+		const still = new AssetClip(100.25, 1970.75, 2);
+		still.animateImageZoom = true;
+		still.imageZoomEnd = 1.75;
 		voice.adjustments = { balance: 30, fadeOut: 200 };
 		setClipValue(voice, 'volumePercent', 0, 0, 'toggle');
 		setClipValue(voice, 'volumePercent', 400, 140);
@@ -977,7 +847,15 @@ describe('Background media export inputs', () => {
 		const file = JSON.parse(JSON.stringify(encodeProject(project)));
 		const restored = decodeProject(file);
 		expect(nativeMedia(restored)).toEqual(nativeMedia(project));
-		expect(nativeMedia(restored).audios[0].appearance).toMatchObject({
+		const media = nativeMedia(restored);
+		expect(media.videos[0]).toMatchObject({
+			path: 'still.png',
+			start: 0.10025,
+			end: 1.97075,
+			appearance: { settings: { zoom: 1.75 } }
+		});
+		expect(media.audios[0].offset).toBeCloseTo(0.00775, 6);
+		expect(media.audios[0].appearance).toMatchObject({
 			balance: 30,
 			volume: [
 				{ time: 0, value: 0 },

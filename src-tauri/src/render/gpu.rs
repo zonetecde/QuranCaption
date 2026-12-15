@@ -761,6 +761,41 @@ fn preview_geometry_matches_export() {
     assert_eq!(frames[2][3]["transform"][5], 460.);
     assert_eq!(frames[3], json!([]));
 
+    // Le centrage de la colonne tient compte des lignes du libellé et de son espacement.
+    let names = text::Atlas::default()
+        .prepare(vec![serde_json::from_value(json!({
+            "start":0, "end":300, "fps":10, "size":[1920,1080], "output":[960,540],
+            "rows":[
+                {"id":"global"},
+                {"id":"surah-name:arabic","runs":[{"font":"Hafs","text":"ا"}],
+                 "styles":{"font-size":60,"label-gap":-10,"text-color":"#ffffff"}},
+                {"id":"surah-name","runs":[{"font":"Hafs","text":"ا\nا"}],
+                 "styles":{"font-size":30,"line-height":1.5,"label-gap":-10,
+                           "calligraphy-size":60,"text-color":"#ffffff"}},
+                {"id":"arabic","subtitle":true,
+                 "runs":[{"font":"Hafs","text":"الحمد لله الحمد لله الحمد لله"}],
+                 "styles":{"font-size":200,"max-height":90,"width":25,"max-line":1,
+                           "text-color":"#ffffff","outline-enable":true,"text-outline":2}}
+            ]
+        }))
+        .unwrap()])
+        .unwrap();
+    let visible = preview
+        .frame(&names, 10., 0., Some(&mut geometry), upload())
+        .unwrap();
+    assert_eq!(
+        visible,
+        export.frame(&names, 10., 0., None, upload()).unwrap()
+    );
+    let data = serde_json::to_value(&geometry).unwrap();
+    let layers = &data["layers"];
+    assert_eq!(layers[0]["transform"][5], 500.);
+    assert_eq!(layers[1]["transform"][5], 580.);
+    assert!((layers[1]["frame"][2].as_f64().unwrap() - 700.).abs() < 0.001);
+    let ink = &layers[2]["ink"];
+    assert!((1.0..=490.).contains(&ink[2].as_f64().unwrap()));
+    assert!((1.0..=100.).contains(&ink[3].as_f64().unwrap()));
+
     input["rows"][0]["styles"]["preview-drag"] = json!({"target":"en","offsets":{"arabic":12}});
     let drag = text::Atlas::default()
         .prepare(vec![serde_json::from_value(input).unwrap()])

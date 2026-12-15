@@ -1,49 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-	buildBlurSegmentsForRange,
+	getSubtitleImageCaptureTimings,
 	excludeTimeRanges,
 	getRecitationRangesForExport,
-	mapTimeToExportRanges,
-	splitRangeByBoundaries
-} from '$lib/services/styles/OverlayBlurSegmentation';
+	mapTimeToExportRanges
+} from '$lib/services/export/exportRanges';
 import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
-
-describe('splitRangeByBoundaries', () => {
-	it('splits a range using internal boundaries only', () => {
-		const result = splitRangeByBoundaries({ start: 0, end: 1000 }, [-50, 0, 200, 500, 1000, 1200]);
-		expect(result).toEqual([
-			{ start: 0, end: 200 },
-			{ start: 200, end: 500 },
-			{ start: 500, end: 1000 }
-		]);
-	});
-});
-
-describe('buildBlurSegmentsForRange', () => {
-	it('merges adjacent segments with identical blur values', () => {
-		const result = buildBlurSegmentsForRange({ start: 0, end: 1000 }, [200, 500, 800], (time) =>
-			time < 500 ? 5 : 10
-		);
-
-		expect(result).toEqual([
-			{ start: 0, end: 500, blur: 5 },
-			{ start: 500, end: 1000, blur: 10 }
-		]);
-	});
-
-	it('returns one segment when there are no effective boundaries', () => {
-		const result = buildBlurSegmentsForRange({ start: 100, end: 300 }, [], () => 2.5);
-		expect(result).toEqual([{ start: 100, end: 300, blur: 2.5 }]);
-	});
-
-	it('normalizes invalid blur values to 0', () => {
-		const result = buildBlurSegmentsForRange({ start: 0, end: 100 }, [50], (time) =>
-			time < 50 ? Number.NaN : Number.POSITIVE_INFINITY
-		);
-		expect(result).toEqual([{ start: 0, end: 100, blur: 0 }]);
-	});
-});
 
 describe('excludeTimeRanges', () => {
 	it('removes multiple overlapping ranges from retained export segments', () => {
@@ -90,5 +53,36 @@ describe('recitation export timeline', () => {
 		expect(getRecitationRangesForExport(clips, 0, 8000, 3000, 350)).toEqual([
 			{ start: 650, end: 7350 }
 		]);
+	});
+});
+
+describe('subtitle image capture range', () => {
+	it('captures overlapping subtitles in timeline order at their actual end minus 1 ms', () => {
+		const clips = [
+			{ startTime: 4000, endTime: 6000 },
+			{ startTime: 0, endTime: 1000 },
+			{ startTime: 900, endTime: 2000 },
+			{ startTime: 2000, endTime: 4000 },
+			{ startTime: 5000, endTime: 7000 }
+		];
+		expect(getSubtitleImageCaptureTimings(clips, 1000, 5000)).toEqual([1999, 3999, 5999]);
+		expect(clips[0].startTime).toBe(4000);
+		expect(getSubtitleImageCaptureTimings(clips, 5000, 1000)).toEqual([]);
+		expect(getSubtitleImageCaptureTimings(clips, 1000, 1000)).toEqual([]);
+	});
+
+	it('ignores empty clips and keeps sub-millisecond captures inside the subtitle', () => {
+		expect(
+			getSubtitleImageCaptureTimings(
+				[
+					{ startTime: 1000, endTime: 1000 },
+					{ startTime: 2000, endTime: 1999 },
+					{ startTime: 3000, endTime: 3000.5 }
+				],
+				0,
+				4000
+			)
+		).toEqual([3000]);
+		expect(getSubtitleImageCaptureTimings([], 0, 4000)).toEqual([]);
 	});
 });

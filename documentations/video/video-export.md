@@ -15,8 +15,8 @@ prévisualisation. Le code historique des captures DOM, PNG et plans TGA est dé
    projet actif. Il précharge les variantes arabes des valeurs de base, des surcharges et des images
    clés, puis construit `media`, `captions` et `output`. Les fichiers média restent référencés par
    chemin. Modifier ou retirer un fichier source sur disque pendant le traitement peut donc affecter
-   le résultat. Vérifier cette entrée aussi pour les lots. Les tests sous `tests/fixtures/v3/`
-   documentent des comportements historiques.
+   le résultat. Vérifier cette entrée aussi pour les lots. Les tests de `nativeCaptions` et de
+   `nativeMedia` vérifient les données transmises au moteur.
 2. `output.ranges` contient les plages retenues après sélection, découpe des récitations et
    exclusions. Le rendu avance à la cadence de sortie et retrouve, pour chaque image, le temps dans
    le projet. Un saut de plage réinitialise les décodeurs. La durée ajoutée par une carte

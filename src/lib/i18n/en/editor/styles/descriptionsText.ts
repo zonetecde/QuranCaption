@@ -35,8 +35,6 @@ export default {
 		'line-height': 'Adjust spacing between lines',
 		'max-height': 'Limit text height and auto-adjust font size to fit. 0 = no limit.',
 		'max-line': 'Limit text to a maximum number of rendered lines. Infinite = no limit.',
-		'reactive-font-size':
-			"Used by the 'Make Text Fit' feature to adjust font size based on container size",
 		'word-by-word-highlight': 'Apply timed word-by-word effects when WBW timestamps are available',
 		'enable-wbw-highlight': 'Enable or disable timed word-by-word highlighting',
 		'wbw-show-current-word-only': 'Show only the word currently being recited',
@@ -67,8 +65,6 @@ export default {
 		'enable-wbw-current-word-opacity': 'Override the opacity of the current WBW word',
 		'wbw-current-word-opacity': 'Opacity applied to the current WBW word',
 		positioning: 'Control the position and spacing of subtitles on screen',
-		'reactive-y-position':
-			"Used if the 'Make Text Fit' feature is not set to adjust Y position based on other subtitles positions so that they do not overlap",
 		'vertical-position': 'Change the vertical position of the text (pixels from center)',
 		'horizontal-position': 'Change the horizontal position of the text (pixels from center)',
 		width: 'Set width of subtitle container',

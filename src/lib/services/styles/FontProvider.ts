@@ -23,7 +23,6 @@ export class QPCFontProvider {
 	static loadedFonts: Set<string> = new Set();
 	static fontLoadPromises: Map<string, Promise<void>> = new Map();
 	static importedFontsPromise: Promise<ImportedFont[]> | null = null;
-	private static readonly FONT_WAIT_TIMEOUT_MS = 1200;
 	private static readonly IMPORTED_FONTS_FOLDER = 'imported-fonts';
 	private static readonly IMPORTED_FONT_FILE_PATTERN =
 		/^(\d+-[a-z0-9]+)__(.+)\.(otf|ttf|woff|woff2)$/i;
@@ -284,15 +283,17 @@ export class QPCFontProvider {
 	}
 
 	/**
-	 * Charge dynamiquement une police QCP si elle n'est pas déjà chargée
+	 * Charge les pages QPC utilisées par un contrôle HTML de l’éditeur.
+	 * @param {string} families Familles du texte, repli Tajweed compris.
+	 * @returns {void}
 	 */
-	static loadFontIfNotLoaded(fontName: string, version: '1' | '2'): Promise<void> {
-		if (fontName.includes('BSML')) return this.waitForFontFamily(fontName);
-		return this.loadPage(
-			fontName,
-			'qpc' + version,
-			String(this.extractPageNumberFromMappedFontName(fontName))
-		);
+	static loadEditorPages(families: string): void {
+		for (const family of families.split(', ')) {
+			const page = /^QPC([12])_p(\d+)$/i.exec(family);
+			const tajweed = /^p(\d+)-v4$/.exec(family);
+			if (page) void this.loadPage(family, 'qpc' + page[1], String(Number(page[2])));
+			if (tajweed && !library.failures.qpc4) void this.loadPage(family, 'qpc4', tajweed[1]);
+		}
 	}
 
 	static getFontNameForVerse(surah: number, verse: number, qpcVersion: '1' | '2'): string {
@@ -304,12 +305,7 @@ export class QPCFontProvider {
 			return 'Hafs';
 		}
 
-		const fontName = verseMapping[verseKey] || (qpcVersion === '1' ? 'QPC1_p0001' : 'QPC2_p0001');
-
-		// Charge dynamiquement la police si elle n'est pas déjà chargée
-		QPCFontProvider.loadFontIfNotLoaded(fontName, qpcVersion);
-
-		return fontName;
+		return verseMapping[verseKey] || (qpcVersion === '1' ? 'QPC1_p0001' : 'QPC2_p0001');
 	}
 
 	static getTajweedFontNameForVerse(surah: number, verse: number): string {
@@ -320,10 +316,7 @@ export class QPCFontProvider {
 		}
 		const mappedFontName = this.verseMappingV2[verseKey] || 'QPC2_p001';
 		const pageNumber = this.extractPageNumberFromMappedFontName(mappedFontName);
-		const fontName = `p${pageNumber}-v4`;
-
-		if (!library.failures.qpc4) void this.loadPage(fontName, 'qpc4', String(pageNumber));
-		return fontName;
+		return `p${pageNumber}-v4`;
 	}
 
 	static getQuranVerseGlyph(
@@ -453,66 +446,8 @@ export class QPCFontProvider {
 		return Number.isFinite(pageNumber) && pageNumber > 0 ? pageNumber : 1;
 	}
 
-	/**
-	 * Attends une police spécifique dans le document.
-	 * @param fontFamily Le nom de la police à attendre.
-	 * @returns Une promesse qui se résout lorsque la police est chargée.
-	 */
-	private static waitForFontFamily(fontFamily: string): Promise<void> {
-		if (typeof document === 'undefined' || !('fonts' in document)) return Promise.resolve();
-		if (this.isGenericFontFamily(fontFamily)) return Promise.resolve();
-
-		const existingPromise = this.fontLoadPromises.get(fontFamily);
-		if (existingPromise) return existingPromise;
-
-		const escapedFontFamily = fontFamily.replace(/(["\\])/g, '\\$1');
-		const fontSpec = `normal 32px "${escapedFontFamily}"`;
-
-		const loadPromise = (async () => {
-			if (document.fonts.check(fontSpec)) return;
-			try {
-				const didLoad = await this.waitWithTimeout(document.fonts.load(fontSpec));
-				if (!didLoad) {
-					console.warn(`Timed out while waiting for font "${fontFamily}".`);
-				}
-			} catch (error) {
-				console.warn(`Could not finish loading font "${fontFamily}".`, error);
-			}
-		})();
-
-		this.fontLoadPromises.set(fontFamily, loadPromise);
-		return loadPromise;
-	}
-
-	private static isGenericFontFamily(fontFamily: string): boolean {
-		return (
-			fontFamily === 'serif' ||
-			fontFamily === 'sans-serif' ||
-			fontFamily === 'monospace' ||
-			fontFamily === 'cursive' ||
-			fontFamily === 'fantasy' ||
-			fontFamily === 'system-ui' ||
-			fontFamily === 'emoji' ||
-			fontFamily === 'math' ||
-			fontFamily === 'fangsong' ||
-			fontFamily === 'ui-serif' ||
-			fontFamily === 'ui-sans-serif' ||
-			fontFamily === 'ui-monospace' ||
-			fontFamily === 'ui-rounded'
-		);
-	}
-
 	private static escapeCssString(value: string): string {
 		return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\A ');
-	}
-
-	private static async waitWithTimeout(promise: Promise<unknown>): Promise<boolean> {
-		const result = await Promise.race([
-			promise.then(() => true).catch(() => false),
-			new Promise<boolean>((resolve) => setTimeout(() => resolve(false), this.FONT_WAIT_TIMEOUT_MS))
-		]);
-
-		return result;
 	}
 }
 

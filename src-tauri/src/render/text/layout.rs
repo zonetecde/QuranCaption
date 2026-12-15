@@ -200,7 +200,7 @@ impl Cache {
                             self.shape(t, name, weight, italic, level.is_rtl(), extra / run_size)?;
                         leading = leading.max(s.num("line-height", 1.2) * ratio);
                         has_break |= newline;
-                        // Les crochets sont deux spans inline séparés du flux par une espace HTML.
+                        // Sépare les deux crochets du texte par une espace.
                         let bracket =
                             s.on("show-decorative-brackets") && (i == 1 || i + 1 == s.r.runs.len());
                         parts.push((
@@ -256,7 +256,6 @@ impl Cache {
         } else {
             s.num("max-line", 0.) as usize
         };
-        // La recherche dichotomique utilise les mêmes huit étapes que reactiveFontSize.ts.
         // Hors limite de lignes, on masque le fond de ligne pendant la mesure.
         let measure_width = if max_lines == 0 && height > 0. {
             (w - 2. * pad).max(1.)

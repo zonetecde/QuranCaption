@@ -34,8 +34,6 @@ export default {
 		'max-height':
 			'Batasi tinggi teks dan sesuaikan ukuran font secara otomatis agar teks muat. 0 = tanpa batas.',
 		'max-line': 'Batasi jumlah baris teks yang ditampilkan. Tak terhingga = tanpa batas.',
-		'reactive-font-size':
-			"Digunakan oleh fitur 'Sesuaikan teks' untuk menyesuaikan ukuran font dengan ukuran wadah",
 		'word-by-word-highlight': 'Terapkan efek kata demi kata saat timestamp WBW tersedia',
 		'enable-wbw-highlight': 'Aktifkan atau nonaktifkan sorotan per kata sesuai penanda waktu',
 		'wbw-show-current-word-only': 'Tampilkan hanya kata yang sedang dibaca',
@@ -65,8 +63,6 @@ export default {
 		'enable-wbw-current-word-opacity': 'Timpa opasitas kata WBW saat ini',
 		'wbw-current-word-opacity': 'Opasitas yang diterapkan ke kata WBW saat ini',
 		positioning: 'Atur posisi dan jarak takarir di layar',
-		'reactive-y-position':
-			"Jika fitur 'Sesuaikan teks' tidak diatur, opsi ini menyesuaikan posisi Y berdasarkan posisi takarir lain agar tidak tumpang tindih",
 		'vertical-position': 'Ubah posisi vertikal teks (piksel dari tengah)',
 		'horizontal-position': 'Ubah posisi horizontal teks (piksel dari tengah)',
 		width: 'Atur lebar wadah takarir',

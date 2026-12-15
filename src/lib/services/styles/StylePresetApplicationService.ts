@@ -47,7 +47,7 @@ export function applyStylePresetToProject(options: ApplyStylePresetOptions): voi
 		fromJSON(data: Record<string, unknown>): VideoStyle;
 	};
 	const imported = videoStyleConstructor.fromJSON(options.data.videoStyle);
-	imported.discardRemovedMediaStyles();
+	imported.discardRemovedStyles();
 	const projectTranslations = options.projectContent.projectTranslation.addedTranslationEditions;
 
 	const speech = videoStyle.styles.some(({ target }) => target === 'arabic-quran');

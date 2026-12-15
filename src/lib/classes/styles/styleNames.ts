@@ -55,8 +55,6 @@ export type TextStyleName =
 	| 'line-height'
 	| 'max-height'
 	| 'max-line'
-	| 'reactive-font-size'
-	| 'reactive-y-position'
 	| 'text-neon-enable'
 	| 'text-neon-color'
 	| 'text-intensity'

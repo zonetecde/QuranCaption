@@ -6,7 +6,6 @@ import { Category } from './Category.svelte';
 import { Style } from './Style.svelte';
 import { styleLookupCache } from './styleRuntime';
 import type { StyleKeyframe, StyleName, StyleOverrideValue } from './types';
-import { StyleCssGenerator } from './StyleCssGenerator';
 import { StyleOverrideService, type StyleOverrideContext } from './StyleOverrideService';
 
 export class StylesData extends SerializableBase {
@@ -47,40 +46,6 @@ export class StylesData extends SerializableBase {
 	private previewFade(): number {
 		const styles = projectOf(this)?.content.videoStyle.getStylesOfTarget('global');
 		return Math.max(0, Number(styles?.findStyle('fade-duration')?.value ?? 0));
-	}
-
-	/**
-	 * Génère le CSS pour tous les styles actifs.
-	 * @param {number} [clipId] Identifiant du clip dont les overrides doivent être appliqués.
-	 * @param {string[]} excludedCategories Catégories à exclure du CSS généré.
-	 * @returns {string} Déclarations CSS actives.
-	 */
-	generateCSS(clipId?: number, excludedCategories: string[] = []): string {
-		const project = projectOf(this);
-		const time = this.previewTime();
-		const fade = this.previewFade();
-		return StyleCssGenerator.generate(
-			{
-				target: this.target,
-				categories: this.categories,
-				clip:
-					clipId === undefined
-						? undefined
-						: project?.content.timeline.getSubtitleTrack().getClipById(clipId),
-				getEffectiveValue: (id, clip) => this.getEffectiveValue(id, clip, time, fade)
-			},
-			clipId,
-			excludedCategories
-		);
-	}
-
-	/**
-	 * Génère les classes Tailwind pour tous les styles actifs.
-	 * @returns {string} Chaîne de classes Tailwind.
-	 */
-	generateTailwind(): string {
-		const currentTime = this.previewTime();
-		return StyleCssGenerator.generateTailwind(this.categories, currentTime);
 	}
 
 	/**

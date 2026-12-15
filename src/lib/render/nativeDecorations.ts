@@ -61,7 +61,7 @@ function composite(style: Style | undefined, time: number, fade: number): Record
 }
 
 /**
- * Regroupe les parties contiguës du même verset, comme VerseNumber.svelte.
+ * Regroupe les parties contiguës du même verset.
  * @param {SceneSource} source Révision de la scène.
  * @param {number} time Temps absolu en millisecondes.
  * @returns {{surah:number,verse:number|string,ranges:number[][]} | undefined} Numéro et plage du fondu.
@@ -105,20 +105,16 @@ function verseRange(source: SceneSource, time: number) {
 }
 
 /**
- * Traduit les décorations V3 en calques natifs dans le repère logique du projet.
+ * Traduit les décorations en calques natifs dans le repère logique du projet.
  * @param {SceneSource} source Révision de la scène.
  * @param {number} time Temps absolu en millisecondes.
  * @param {SubtitleClip | PredefinedSubtitleClip | SpeechClip | undefined} clip Sous-titre affiché.
- * @param {number} width Largeur logique en pixels.
- * @param {number} _height Hauteur logique en pixels. Les ordonnées partent du centre.
- * @returns {Decoration[]} Calques avec leurs plages de visibilité et leur ordre V3.
+ * @returns {Decoration[]} Calques avec leurs plages de visibilité et leur ordre de composition.
  */
 export function nativeDecorations(
 	source: SceneSource,
 	time: number,
-	clip: SubtitleClip | PredefinedSubtitleClip | SpeechClip | undefined,
-	width: number,
-	_height: number
+	clip: SubtitleClip | PredefinedSubtitleClip | SpeechClip | undefined
 ): Decoration[] {
 	const { project, fade } = source;
 	const global = project.content.videoStyle.getStylesOfTarget('global');
@@ -227,8 +223,6 @@ export function nativeDecorations(
 		const gap = -16 * Number(value(`${kind}-latin-spacing`));
 		const size = 16 * Number(value(`${kind}-size`));
 		const fallback = kind === 'reciter' && reciter.number === -1;
-		const arabicHeight = fallback ? 155 : size * 1.5;
-		const latinHeight = text ? Number(styles['font-size']) * 1.5 * text.split('\n').length : 0;
 		const font =
 			kind === 'surah'
 				? value('surah-calligraphy-style') === 'Calligraphy 2'
@@ -256,7 +250,8 @@ export function nativeDecorations(
 					'font-family': font,
 					'font-size': fallback ? size / 2 : size,
 					'horizontal-position': x,
-					'vertical-position': y - (gap + latinHeight) / 2,
+					'vertical-position': y,
+					'label-gap': gap,
 					width: 100,
 					opacity: opacity * visible(`${kind}-show-arabic`)
 				}
@@ -270,8 +265,11 @@ export function nativeDecorations(
 				styles: {
 					...styles,
 					'horizontal-position': x,
-					'vertical-position': y + (arabicHeight + gap) / 2,
-					width: 70000 / width,
+					'vertical-position': y,
+					'label-gap': gap,
+					'calligraphy-size': size,
+					'plain-name': fallback,
+
 					opacity: opacity * visible(`${kind}-show-latin`) * Number(styles.opacity ?? 1)
 				}
 			});
@@ -300,10 +298,10 @@ export function nativeDecorations(
 			ranges: number.ranges,
 			styles: {
 				...styles,
-				width: 70000 / width,
+
 				'horizontal-position': value('verse-number-horizontal-position'),
 				'vertical-position': value('verse-number-vertical-position'),
-				// VerseNumber.svelte applique cette opacité au parent puis au composite.
+				// Le numéro cumule les opacités du groupe et de son texte.
 				opacity: showNumber * Number(styles.opacity ?? 1) ** 2
 			}
 		});

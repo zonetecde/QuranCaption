@@ -6,7 +6,6 @@ import {
 	getTimedOverlayRangesFromStyles,
 	updateTimedOverlayRange
 } from '$lib/services/styles/TimedOverlayRanges';
-import { getTimedOverlayOpacity } from '$lib/services/styles/TimedOverlayVisibility';
 
 describe('TimedOverlayRanges', () => {
 	it('falls back to the legacy start and end values', () => {
@@ -70,42 +69,5 @@ describe('TimedOverlayRanges', () => {
 			{ startTime: 0, endTime: 1_000 },
 			{ startTime: 2_000, endTime: 5_000 }
 		]);
-	});
-});
-
-describe('getTimedOverlayOpacity', () => {
-	it('uses the highest opacity of the active appearance range', () => {
-		const ranges = [
-			{ startTime: 0, endTime: 1_000 },
-			{ startTime: 2_000, endTime: 3_000 }
-		];
-
-		expect(
-			getTimedOverlayOpacity({
-				alwaysShow: false,
-				maxOpacity: 1,
-				currentTime: 500,
-				fadeDuration: 100,
-				ranges
-			})
-		).toBe(1);
-		expect(
-			getTimedOverlayOpacity({
-				alwaysShow: false,
-				maxOpacity: 1,
-				currentTime: 1_500,
-				fadeDuration: 100,
-				ranges
-			})
-		).toBe(0);
-		expect(
-			getTimedOverlayOpacity({
-				alwaysShow: false,
-				maxOpacity: 1,
-				currentTime: 2_050,
-				fadeDuration: 100,
-				ranges
-			})
-		).toBe(0.5);
 	});
 });

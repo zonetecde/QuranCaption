@@ -50,8 +50,6 @@
 		'overlay-blur',
 		'riwayah',
 		'mushaf-style',
-		'reactive-font-size',
-		'reactive-y-position',
 		'always-show',
 		'surah-name-always-show',
 		'reciter-name-always-show'

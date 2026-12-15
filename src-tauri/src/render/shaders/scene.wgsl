@@ -77,7 +77,7 @@ fn fade_mask(uv: vec2f) -> f32 {
     }
 }
 
-/// Applique la couleur avant le filtre de flou, comme les deux éléments de VideoOverlay.
+/// Applique la couleur avant le filtre de flou.
 fn tinted(uv: vec2f) -> vec3f {
     let tint = scene.overlay[0];
     let base = textureSampleLevel(back, linear_filter, uv, 0.0).rgb;

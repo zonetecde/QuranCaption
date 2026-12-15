@@ -1,4 +1,5 @@
 <script lang="ts">
+	import QPCFontProvider from '$lib/services/styles/FontProvider';
 	import {
 		getTranscriptReferenceInlineStyledSegments,
 		getTranscriptReferenceRenderParts,
@@ -35,6 +36,9 @@
 		);
 		const fontFamily = String(globalState.getStyle('arabic-quran', 'font-family')?.value ?? 'QPC2');
 		return getTranscriptReferenceRenderParts(subtitle.parts, mushafStyle, fontFamily);
+	});
+	$effect(() => {
+		for (const part of renderParts) if (part.font) QPCFontProvider.loadEditorPages(part.font);
 	});
 	const styledWords = $derived.by(() => {
 		let wordIndex = 0;

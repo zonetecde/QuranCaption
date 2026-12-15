@@ -172,10 +172,8 @@ Le style référencé doit :
 - avoir `valueType: "boolean"` ;
 - réellement piloter l’utilité ou la visibilité des autres contrôles de la catégorie.
 
-`headerStyle` est une information d’interface. Il ne crée pas à lui seul une dépendance de rendu. La
-génération CSS reconnaît notamment certains toggles grâce à leur identifiant contenant `enable`.
-Vérifiez toujours le comportement dans `VideoStyle.generateCSS()` et dans les règles de dépendances
-de l’éditeur.
+`headerStyle` règle l'interface. Vérifiez séparément le traitement du style dans la scène native et
+ses dépendances dans l'éditeur.
 
 ## Structure d’un style
 
@@ -191,8 +189,6 @@ Exemple numérique :
 	"valueMin": 0,
 	"valueMax": 20,
 	"step": 1,
-	"css": "text-shadow: 0 0 {value}px var(--text-shadow-color);",
-	"tailwind": false,
 	"icon": "blur_on"
 }
 ```
@@ -207,8 +203,6 @@ Champs principaux :
 | `valueType`                    | Type de contrôle : `color`, `number`, `select`, `boolean`, `text`, `time`, etc. |
 | `valueMin`, `valueMax`, `step` | Contraintes d’un contrôle numérique.                                            |
 | `options`                      | Valeurs autorisées pour un `select`.                                            |
-| `css`                          | Déclaration produite ; `{value}` est remplacé par la valeur effective.          |
-| `tailwind` / `tailwindClass`   | Configuration Tailwind historique lorsque le style l’utilise.                   |
 | `icon`                         | Material Icon du contrôle.                                                      |
 
 ## Ajout d’un nouveau style
@@ -218,9 +212,9 @@ Champs principaux :
 Ajoutez le style dans `styles.json` s’il appartient aux sous-titres, ou dans `globalStyles.json`
 s’il appartient à la vidéo ou aux éléments globaux.
 
-La catégorie technique détermine notamment le rendu CSS et le stockage. Ne déplacez pas un style
-existant vers une autre catégorie uniquement pour modifier sa position visuelle : utilisez plutôt
-`ui.groups`.
+La catégorie technique détermine notamment la résolution des valeurs et le stockage. Ne déplacez pas
+un style existant vers une autre catégorie uniquement pour modifier sa position visuelle : utilisez
+plutôt `ui.groups`.
 
 ### 2. Choisir un identifiant stable
 
@@ -238,9 +232,9 @@ puis à l’union globale `StyleName` si une nouvelle union est créée.
 - Ajoutez les limites et le `step` pour un nombre.
 - Ajoutez toutes les `options` pour un select.
 - Vérifiez l’unité attendue par le rendu : pixels, millisecondes, ratio de `0` à `1`, etc.
-- Définissez `css` ou le traitement TypeScript spécifique nécessaire.
-- N’ajoutez pas un CSS générique si le style est consommé directement par le renderer ou
-  l’exporteur.
+- Transmettez la valeur effective depuis `src/lib/render/` et appliquez la règle visuelle une seule
+  fois dans `src-tauri/src/render/`. Testez la scène et le résultat natif. Les champs `custom-css`
+  sont des entrées utilisateur interprétées par `nativeCss.ts`.
 
 ### 4. Placer le contrôle dans l’éditeur
 
@@ -286,8 +280,6 @@ Pour un simple ajout :
 - `ensureStylesSchemaUpToDate()` ajoute le style manquant aux projets V4 incomplets ;
 - les valeurs existantes ne sont pas écrasées ;
 - les listes `options` des selects peuvent être rafraîchies ;
-- les déclarations `css` des styles et composites sont réactualisées depuis le catalogue sans
-  modifier les valeurs, overrides ou images clés enregistrés ;
 - aucune migration dédiée n’est normalement nécessaire.
 
 Prévoir une évolution explicite du format V4 et des contrats de préréglages pour :
@@ -314,29 +306,11 @@ persistante.
 
 ### Contour et halos du texte
 
-Le catalogue transmet la couleur et l'épaisseur avec `-webkit-text-stroke`. Dans
-`NativeTextEffects.svelte`, `RoundedTextOutline.ts` mesure les lignes HTML et dessine leur contour
-en SVG avec des jointures arrondies : cela élimine les pointes du tracé HTML aux grandes épaisseurs.
-Le remplissage HTML reste au-dessus, avec ses polices et sa mise en page d'origine, pour conserver
-les traits fins des glyphes QPC. La largeur du tracé vaut deux fois `text-outline`, afin que le
-contour extérieur conserve la largeur choisie. L'échelle des anciens sous-titres est conservée : une
-valeur de 5 produit toujours un contour extérieur de 5 px (tracé SVG de 10 px, dont la moitié
-intérieure est recouverte par le remplissage). La limite des sous-titres passe de 10 à 20 px et est
-réactualisée à l'ouverture des anciens projets, sans modifier leurs valeurs, overrides ou images
-clés.
-
-Les halos et l'ombre portée définissent chacun leur variable (`--text-glow-shadow`,
-`--text-neon-shadow`, `--text-drop-shadow`). Ils partagent une même liste `text-shadow`, également
-recomposée par les halos inline et WBW via `TextEffects.ts`. N'ajoutez pas un `text-shadow` isolé
-pour un nouvel effet, sinon il masquera les autres. Le glow ne modifie ni `filter` ni la couleur du
-remplissage. Les filtres de flou, luminosité et contraste restent indépendants.
-
-WebKit ne peint pas les ombres du texte lorsque `paint-order` place le tracé avant le remplissage.
-`NativeTextEffects.svelte` sépare donc les fonds et halos du premier calque du tracé et remplissage
-du second calque. Cela conserve aussi la couleur du contour lorsqu'un halo est activé. Ces règles
-concernent l'éditeur Svelte. Dans la vidéo V4, vérifier aussi la conversion des propriétés dans
-`nativeCaptions.ts` et [les masques de texte natifs](system-font-export.md) dans `text.rs`. L'export
-macOS partage ce rendu avec les autres plateformes.
+Le moteur résout les polices et les contours des glyphes, ajuste les lignes dans `text/layout.rs`,
+puis compose les fonds, contours, ombres, halos, effets mot à mot et remplissages dans
+`text/paint.rs`. La prévisualisation, les exports et les miniatures partagent ces règles. Le CSS de
+l'éditeur de traduction sert à mettre en forme le texte modifiable. Voir
+[les polices natives](system-font-export.md) et [le rendu commun](rendering.md).
 
 ## Vérifications avant de terminer
 
@@ -349,7 +323,7 @@ macOS partage ce rendu avec les autres plateformes.
 - Les styles partagés entre plusieurs catégories utilisent explicitement `shared: true`.
 - Le nom et la description existent dans toutes les langues.
 - Le type TypeScript de l’identifiant a été mis à jour.
-- Les dépendances et le rendu CSS/export ont été vérifiés.
+- Les dépendances et le rendu natif en aperçu et en export ont été vérifiés.
 - Les modifications de valeur supportent toujours l’undo/redo.
 - Les identifiants des préréglages restent compatibles. Les fichiers V3 restent isolés.
 - `git diff --check` ne signale aucune erreur.

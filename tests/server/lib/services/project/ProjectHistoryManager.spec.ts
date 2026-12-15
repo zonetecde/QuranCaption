@@ -920,8 +920,7 @@ describe('ProjectHistoryManager', () => {
 		const rotation = new Style({
 			id: 'rotation',
 			value: 0,
-			valueType: 'number',
-			css: 'rotate: {value}deg;'
+			valueType: 'number'
 		});
 		const composite = new Style({
 			id: 'surah-latin-text-style',
@@ -941,15 +940,15 @@ describe('ProjectHistoryManager', () => {
 				rotation.value = value;
 			}
 		});
-		expect(composite.generateCSSForComposite()).toContain('rotate: -45deg;');
+		expect(rotation.value).toBe(-45);
 		expect(ProjectHistoryManager.undo()).toBe(true);
 		expect(
-			globalState.getStyle('global', 'surah-latin-text-style').generateCSSForComposite()
-		).toContain('rotate: 0deg;');
+			globalState.getStyle('global', 'surah-latin-text-style').getCompositeStyle('rotation')?.value
+		).toBe(0);
 		expect(ProjectHistoryManager.redo()).toBe(true);
 		expect(
-			globalState.getStyle('global', 'surah-latin-text-style').generateCSSForComposite()
-		).toContain('rotate: -45deg;');
+			globalState.getStyle('global', 'surah-latin-text-style').getCompositeStyle('rotation')?.value
+		).toBe(-45);
 	});
 
 	it('places Surah names behind Arabic and translations in both new and legacy projects', () => {

@@ -14,7 +14,7 @@
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import VideoPreviewControlsBar from './VideoPreviewControlsBar.svelte';
-	import VideoOverlay from './VideoOverlay.svelte';
+	import PreviewInteractions from './PreviewInteractions.svelte';
 	import NativePreview from './NativePreview.svelte';
 	import { previewGeometryKey, type PreviewGeometry } from './helpers/previewGeometry';
 	import { previewSize } from '$lib/render/previewSize';
@@ -337,7 +337,7 @@
 				/>
 			{/if}
 			<!-- Contient l'affichage des sous-titres et de tout les autres style -->
-			<VideoOverlay />
+			<PreviewInteractions />
 			{#if frame && frame.width > 0 && frame.height > 0}
 				<svg
 					data-preview-geometry

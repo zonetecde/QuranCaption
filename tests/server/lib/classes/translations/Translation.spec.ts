@@ -141,7 +141,7 @@ describe('translation trim units', () => {
 });
 
 describe('translation inline style runs', () => {
-	it('toggles a colored glow and renders the global glow effect around the word', () => {
+	it('toggles a colored glow and renders the glow on the selected word in the editor', () => {
 		const runs = toggleTranslationInlineStyleRuns([], 2, 0, 0, {
 			bold: false,
 			italic: false,
@@ -160,9 +160,7 @@ describe('translation inline style runs', () => {
 				glow: '#00ff88'
 			}
 		]);
-		expect(getInlineStyleCss(runs[0])).toContain('--inline-word-glow-color: #00ff88;');
-		expect(getInlineStyleCss(runs[0])).toContain('text-shadow:');
-		expect(getInlineStyleCss(runs[0])).toContain('var(--text-drop-shadow,');
+		expect(getInlineStyleCss(runs[0])).toContain('text-shadow: 0 0 5px #00ff88');
 		expect(getInlineStyleCss(runs[0])).not.toContain('filter:');
 	});
 

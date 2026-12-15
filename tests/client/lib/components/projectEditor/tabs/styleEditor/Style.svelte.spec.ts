@@ -9,9 +9,8 @@ import { globalState } from '$lib/runes/globalState.svelte';
 import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { moveOverlayLayer } from '$lib/services/styles/OverlayLayerService';
 import OverlayLayerControl from '$lib/components/projectEditor/tabs/styleEditor/controls/OverlayLayerControl.svelte';
-import { createRawSnippet, tick } from 'svelte';
+import { tick } from 'svelte';
 import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
-import CompositeText from '$lib/components/projectEditor/tabs/styleEditor/CompositeText.svelte';
 
 vi.mock('svelte-5-french-toast', () => ({ default: vi.fn() }));
 vi.mock('$lib/services/project/ProjectHistoryManager', () => ({
@@ -38,10 +37,6 @@ describe('direct style controls', () => {
 			(compositeDefinitions as Partial<Style>[]).find((style) => style.id === 'rotation')
 		);
 		const history = vi.spyOn(ProjectHistoryManager, 'track');
-		const preview = render(CompositeText, {
-			compositeStyle: new Style({ valueType: 'composite', value: [rotation] }),
-			children: createRawSnippet(() => ({ render: () => '<span>Reciter name</span>' }))
-		});
 		const component = render(StyleComponent, {
 			style: rotation,
 			disabled: false,
@@ -58,7 +53,6 @@ describe('direct style controls', () => {
 		slider.dispatchEvent(new Event('input', { bubbles: true }));
 		await tick();
 		expect(rotation.value).toBe(-45);
-		expect(getComputedStyle(preview.container.querySelector('p')!).rotate).toBe('-45deg');
 		expect(history).toHaveBeenCalledWith('set style value', expect.any(Function));
 	});
 
@@ -136,8 +130,6 @@ describe('direct style controls', () => {
 		['overlay-blur', 'number'],
 		['riwayah', 'select'],
 		['mushaf-style', 'select'],
-		['reactive-font-size', 'number'],
-		['reactive-y-position', 'number'],
 		['always-show', 'boolean'],
 		['surah-name-always-show', 'boolean'],
 		['reciter-name-always-show', 'boolean'],

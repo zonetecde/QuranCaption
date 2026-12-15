@@ -45,8 +45,6 @@
 				"description": "Toggle the visibility of subtitles",
 				"value": true,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "visibility"
 			},
 			{
@@ -55,8 +53,6 @@
 				"description": "Toggle the visibility of verse numbers",
 				"value": true,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "123"
 			},
 			{
@@ -65,8 +61,6 @@
 				"description": "Always place the verse number on a new line",
 				"value": false,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "keyboard_return"
 			},
 			{
@@ -75,8 +69,6 @@
 				"description": "Display complete Arabic prayers on the Prophet as ﷺ without changing the source text or word timings.",
 				"value": false,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "text_format"
 			},
 			{
@@ -86,8 +78,6 @@
 				"value": "rtl",
 				"valueType": "select",
 				"options": ["ltr", "rtl"],
-				"css": "",
-				"tailwind": false,
 				"icon": "format_textdirection_r_to_l"
 			},
 			{
@@ -96,8 +86,6 @@
 				"description": "Set the text direction to Right-to-Left",
 				"value": false,
 				"valueType": "boolean",
-				"css": "direction: rtl;",
-				"tailwind": false,
 				"icon": "format_align_right"
 			},
 			{
@@ -106,8 +94,6 @@
 				"description": "Wrap Arabic subtitle text with decorative brackets",
 				"value": false,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "format_quote"
 			},
 			{
@@ -127,8 +113,6 @@
 					"Z:",
 					"()"
 				],
-				"css": "",
-				"tailwind": false,
 				"icon": "font_download"
 			},
 			{
@@ -138,8 +122,6 @@
 				"value": "Hafs",
 				"valueType": "select",
 				"options": ["Hafs", "Warsh", "Qaloon", "Shouba", "Doori", "Soosi", "Bazzi", "Qumbul"],
-				"css": "",
-				"tailwind": false,
 				"icon": "menu_book"
 			},
 			{
@@ -149,8 +131,6 @@
 				"value": "Uthmani",
 				"valueType": "select",
 				"options": ["Uthmani", "Indopak", "Tajweed", "Minimal Quran"],
-				"css": "",
-				"tailwind": false,
 				"icon": "menu_book"
 			},
 			{
@@ -175,8 +155,6 @@
 					"111", "112", "113", "114", "115", "116", "117", "118", "119", "120",
 					"121", "122"
 				],
-				"css": "",
-				"tailwind": false,
 				"icon": "auto_awesome"
 			},
 			{
@@ -188,8 +166,6 @@
 				"valueMin": 75,
 				"valueMax": 400,
 				"step": 1,
-				"css": "",
-				"tailwind": false,
 				"icon": "zoom_in"
 			},
 			{
@@ -203,8 +179,6 @@
 					"1", "2", "3", "4", "5", "6", "7", "8", "9", "10",
 					"11", "12", "13", "14", "15", "16"
 				],
-				"css": "",
-				"tailwind": false,
 				"icon": "auto_awesome"
 			},
 			{
@@ -216,8 +190,6 @@
 				"valueMin": 75,
 				"valueMax": 400,
 				"step": 1,
-				"css": "",
-				"tailwind": false,
 				"icon": "zoom_in"
 			},
 			{
@@ -226,8 +198,6 @@
 				"description": "Change the format of verse numbers. Supported tags: <number>, <br>.",
 				"value": "<number>. ",
 				"valueType": "text",
-				"css": "",
-				"tailwind": false,
 				"icon": "text_format"
 			},
 			{
@@ -240,8 +210,6 @@
 					"before",
 					"after"
 				],
-				"css": "",
-				"tailwind": false,
 				"icon": "123"
 			},
 			{
@@ -258,8 +226,6 @@
 					"Bengali",
 					"Hindi"
 				],
-				"css": "",
-				"tailwind": false,
 				"icon": "pin"
 			}
 		]
@@ -307,8 +273,6 @@
 			"description": "Change the color of the text",
 			"value": "#ffffff",
 			"valueType": "color",
-			"css": "color: {value};",
-			"tailwind": false,
 			"icon": "palette"
 		},
 		{
@@ -317,8 +281,6 @@
 			"description": "Change the color of the verse number",
 			"value": "#ffffff",
 			"valueType": "color",
-			"css": "--verse-number-color: {value};",
-			"tailwind": false,
 			"icon": "palette"
 		},
 		{
@@ -329,8 +291,6 @@
 				"valueType": "number",
 				"valueMin": 16,
 				"valueMax": 200,
-				"css": "font-size: {value}px;",
-				"tailwind": false,
 				"icon": "format_size"
 			},
 			{
@@ -340,8 +300,6 @@
 				"value": "Candara",
 				"valueType": "select",
 				"options": [],
-				"css": "font-family: '{value}', sans-serif;",
-				"tailwind": false,
 				"icon": "font_download"
 			},
 			{
@@ -356,8 +314,6 @@
 					"lighter",
 					"bolder"
 				],
-				"css": "font-weight: {value};",
-				"tailwind": false,
 				"icon": "format_bold"
 			},
 			{
@@ -366,8 +322,6 @@
 				"description": "Enable italic styling for the text",
 				"value": false,
 				"valueType": "boolean",
-				"css": "font-style: italic;",
-				"tailwind": false,
 				"icon": "format_italic"
 			},
 			{
@@ -382,8 +336,6 @@
 					"lowercase",
 					"capitalize"
 				],
-				"css": "text-transform: {value};",
-				"tailwind": false,
 				"icon": "text_format"
 			},
 			{
@@ -394,8 +346,6 @@
 				"valueType": "number",
 				"valueMin": -30,
 				"valueMax": 20,
-				"css": "letter-spacing: {value}px;",
-				"tailwind": false,
 				"icon": "horizontal_distribute"
 			},
 			{
@@ -406,8 +356,6 @@
 				"valueType": "number",
 				"valueMin": -30,
 				"valueMax": 60,
-				"css": "word-spacing: {value}px;",
-				"tailwind": false,
 				"icon": "horizontal_distribute"
 			},
 			{
@@ -419,8 +367,6 @@
 				"valueMin": 0.8,
 				"valueMax": 3,
 				"step": 0.1,
-				"css": "line-height: {value};",
-				"tailwind": false,
 				"icon": "format_line_spacing"
 			},
 			{
@@ -431,8 +377,6 @@
 				"valueType": "number",
 				"valueMin": 0,
 				"valueMax": 800,
-				"css": "max-height: {value}px; height: {value}px;",
-				"tailwind": false,
 				"icon": "height"
 			},
 			{
@@ -448,22 +392,7 @@
 					"4",
 					"Infinite"
 				],
-				"css": "",
-				"tailwind": false,
 				"icon": "format_line_spacing"
-			},
-			{
-				"id": "reactive-font-size",
-				"name": "Reactive Font Size",
-				"description": "Used by the 'Make Text Fit' feature to adjust font size based on container size",
-				"value": "none",
-				"valueType": "number",
-				"valueMin": 10,
-				"valueMax": 100,
-				"step": 1,
-				"css": "font-size: {value}px !important;",
-				"tailwind": false,
-				"icon": "height"
 			}
 		]
 	},
@@ -522,8 +451,6 @@
 				"description": "Show only the word currently being recited",
 				"value": false,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "filter_1"
 			},
 			{
@@ -532,8 +459,6 @@
 				"description": "Enable or disable timed word-by-word highlighting",
 				"value": false,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "toggle_on"
 			},
 			{
@@ -542,8 +467,6 @@
 				"description": "Color applied to highlighted words",
 				"value": "#facc15",
 				"valueType": "color",
-				"css": "",
-				"tailwind": false,
 				"icon": "palette"
 			},
 			{
@@ -552,8 +475,6 @@
 				"description": "Keep the active WBW effect on previously recited words",
 				"value": false,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "format_color_fill"
 			},
 			{
@@ -562,8 +483,6 @@
 				"description": "Underline highlighted words",
 				"value": false,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "format_underlined"
 			},
 			{
@@ -575,8 +494,6 @@
 				"valueMin": 1,
 				"valueMax": 12,
 				"step": 1,
-				"css": "",
-				"tailwind": false,
 				"icon": "line_weight"
 			},
 			{
@@ -585,8 +502,6 @@
 				"description": "Add a glow around highlighted words",
 				"value": false,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "flare"
 			},
 			{
@@ -595,8 +510,6 @@
 				"description": "Glow color applied to highlighted words",
 				"value": "#facc15",
 				"valueType": "color",
-				"css": "",
-				"tailwind": false,
 				"icon": "palette"
 			},
 			{
@@ -608,8 +521,6 @@
 				"valueMin": 0,
 				"valueMax": 50,
 				"step": 1,
-				"css": "",
-				"tailwind": false,
 				"icon": "blur_on"
 			},
 			{
@@ -618,8 +529,6 @@
 				"description": "Keep future words hidden until they are recited, then fade them up to the Arabic opacity",
 				"value": false,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "visibility_off"
 			},
 			{
@@ -628,8 +537,6 @@
 				"description": "Keep the verse number visible at all times during word-by-word highlighting. When disabled, the verse number fades in together with the last word of the verse.",
 				"value": false,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "123"
 			},
 			{
@@ -638,8 +545,6 @@
 				"description": "Enable a background color behind highlighted words",
 				"value": false,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "highlight"
 			},
 			{
@@ -648,8 +553,6 @@
 				"description": "Background color applied to highlighted words",
 				"value": "#2d2a14",
 				"valueType": "color",
-				"css": "",
-				"tailwind": false,
 				"icon": "highlight"
 			},
 			{
@@ -658,8 +561,6 @@
 				"description": "Highlight recited words with the rounded line background style",
 				"value": false,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "view_stream"
 			},
 			{
@@ -668,8 +569,6 @@
 				"description": "Color applied to the line background of highlighted words",
 				"value": "#facc15",
 				"valueType": "color",
-				"css": "",
-				"tailwind": false,
 				"icon": "palette"
 			},
 			{
@@ -681,8 +580,6 @@
 				"valueMin": -100,
 				"valueMax": 100,
 				"step": 1,
-				"css": "",
-				"tailwind": false,
 				"icon": "height"
 			},
 			{
@@ -694,8 +591,6 @@
 				"valueMin": 1,
 				"valueMax": 200,
 				"step": 1,
-				"css": "",
-				"tailwind": false,
 				"icon": "line_weight"
 			},
 			{
@@ -707,8 +602,6 @@
 				"valueMin": 0,
 				"valueMax": 100,
 				"step": 1,
-				"css": "",
-				"tailwind": false,
 				"icon": "space_bar"
 			},
 			{
@@ -717,8 +610,6 @@
 				"description": "Override the opacity of the current WBW word",
 				"value": false,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "toggle_on"
 			},
 			{
@@ -730,8 +621,6 @@
 				"valueMin": 0,
 				"valueMax": 1,
 				"step": 0.05,
-				"css": "",
-				"tailwind": false,
 				"icon": "opacity"
 			},
 			{
@@ -740,8 +629,6 @@
 				"description": "Hide custom word styles until their linked word is recited",
 				"value": false,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "format_paint"
 			},
 			{
@@ -750,8 +637,6 @@
 				"description": "Keep custom word styles visible after their linked words are recited",
 				"value": true,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "format_paint"
 			},
 			{
@@ -760,8 +645,6 @@
 				"description": "Custom CSS applied to the current WBW word",
 				"value": "",
 				"valueType": "text",
-				"css": "",
-				"tailwind": false,
 				"icon": "code"
 			}
 		]
@@ -777,19 +660,6 @@
 		},
 		"styles": [
 			{
-				"id": "reactive-y-position",
-				"name": "Reactive Y Position",
-				"description": "Used if the 'Make Text Fit' feature is not set to adjust Y position based on other subtitles positions so that they do not overlap",
-				"value": 0,
-				"valueType": "number",
-				"valueMin": -600,
-				"valueMax": 600,
-				"step": 1,
-				"css": "--reactive-y-position: {value}px;",
-				"tailwind": false,
-				"icon": "height"
-			},
-			{
 				"id": "vertical-position",
 				"name": "Vertical Position",
 				"description": "Change the vertical position of the text (pixels from center)",
@@ -797,8 +667,6 @@
 				"valueType": "number",
 				"valueMin": -540,
 				"valueMax": 540,
-				"css": "--translate-y: calc({value}px + var(--reactive-y-position));",
-				"tailwind": false,
 				"icon": "vertical_align_center"
 			},
 			{
@@ -809,8 +677,6 @@
 				"valueType": "number",
 				"valueMin": -960,
 				"valueMax": 960,
-				"css": "--translate-x: {value}px; transform: translate(var(--translate-x), var(--translate-y)) rotate(var(--rotation)) scale(var(--scale));",
-				"tailwind": false,
 				"icon": "horizontal_rule"
 			},
 			{
@@ -821,8 +687,6 @@
 				"valueType": "number",
 				"valueMin": 10,
 				"valueMax": 100,
-				"css": "width: {value}%;",
-				"tailwind": false,
 				"icon": "width_full"
 			},
 			{
@@ -837,13 +701,6 @@
 					"right",
 					"justify"
 				],
-				"css": {
-					"left": "text-align: left; justify-content: flex-start;",
-					"center": "text-align: center; justify-content: center;",
-					"right": "text-align: right; justify-content: flex-end;",
-					"justify": "text-align: justify; justify-content: space-between;"
-				},
-				"tailwind": false,
 				"icon": "format_align_center"
 			},
 			{
@@ -857,12 +714,6 @@
 					"center",
 					"bottom"
 				],
-				"css": {
-					"top": "display: flex; align-items: flex-start;",
-					"center": "display: flex; align-items: center;",
-					"bottom": "display: flex; align-items: flex-end;"
-				},
-				"tailwind": false,
 				"icon": "vertical_align_center"
 			}
 		]
@@ -903,8 +754,6 @@
 				"description": "Enable or disable background styling",
 				"value": false,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "toggle_on"
 			},
 			{
@@ -913,8 +762,6 @@
 				"description": "Always show the background (ignore timing)",
 				"value": true,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "visibility"
 			},
 			{
@@ -923,8 +770,6 @@
 				"description": "Configure multiple appearance ranges",
 				"value": [{ "startTime": 0, "endTime": 10000 }],
 				"valueType": "time-ranges",
-				"css": "",
-				"tailwind": false,
 				"icon": "access_time"
 			},
 			{
@@ -933,8 +778,6 @@
 				"description": "Change the time where the background appears",
 				"value": 0,
 				"valueType": "time",
-				"css": "",
-				"tailwind": false,
 				"icon": "access_time"
 			},
 			{
@@ -943,8 +786,6 @@
 				"description": "Change the time where the background disappears",
 				"value": 10000,
 				"valueType": "time",
-				"css": "",
-				"tailwind": false,
 				"icon": "access_time"
 			},
 			{
@@ -953,8 +794,6 @@
 				"description": "Add a background color behind the text",
 				"value": "rgba(0,0,0,0.8)",
 				"valueType": "color",
-				"css": "",
-				"tailwind": false,
 				"icon": "format_color_fill"
 			},
 			{
@@ -966,8 +805,6 @@
 				"valueMin": 0,
 				"valueMax": 1,
 				"step": 0.01,
-				"css": "--background-opacity: {value};",
-				"tailwind": false,
 				"icon": "opacity"
 			},
 			{
@@ -978,8 +815,6 @@
 				"valueType": "number",
 				"valueMin": 0,
 				"valueMax": 100,
-				"css": "border-radius: {value}px;",
-				"tailwind": false,
 				"icon": "rounded_corner"
 			},
 			{
@@ -990,8 +825,6 @@
 				"valueType": "number",
 				"valueMin": 0,
 				"valueMax": 200,
-				"css": "padding-left: {value}px; padding-right: {value}px;",
-				"tailwind": false,
 				"icon": "padding"
 			},
 			{
@@ -1000,8 +833,6 @@
 				"description": "Write any CSS for custom Background (gradient, pattern, ...). Use !important if needed. Exemple: background: linear-gradient(to right, #ff0000, #0000ff) !important;",
 				"value": "",
 				"valueType": "text",
-				"css": "{value}",
-				"tailwind": false,
 				"icon": "code"
 			}
 		]
@@ -1022,8 +853,6 @@
 				"description": "Enable or disable container border",
 				"value": false,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "toggle_on"
 			},
 			{
@@ -1035,8 +864,6 @@
 				"valueMin": 0,
 				"valueMax": 20,
 				"step": 0.5,
-				"css": "border: {value}px solid;",
-				"tailwind": false,
 				"icon": "line_weight"
 			},
 			{
@@ -1045,8 +872,6 @@
 				"description": "Set the color of the border",
 				"value": "#ffffff",
 				"valueType": "color",
-				"css": "border-color: {value};",
-				"tailwind": false,
 				"icon": "palette"
 			},
 			{
@@ -1063,8 +888,6 @@
 					"groove",
 					"ridge"
 				],
-				"css": "border-style: {value};",
-				"tailwind": false,
 				"icon": "more_horiz"
 			}
 		]
@@ -1085,8 +908,6 @@
 				"description": "Enable or disable shadow effects",
 				"value": false,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "toggle_on"
 			},
 			{
@@ -1097,8 +918,6 @@
 				"valueType": "number",
 				"valueMin": 0,
 				"valueMax": 20,
-				"css": "--text-drop-shadow: {value}px {value}px 8px var(--text-shadow-color); text-shadow: var(--wbw-word-glow-shadow, 0 0 0 transparent), var(--inline-word-glow-shadow, 0 0 0 transparent), var(--text-neon-shadow, 0 0 0 transparent), var(--text-glow-shadow, 0 0 0 transparent), var(--text-drop-shadow, 0 0 0 transparent);",
-				"tailwind": false,
 				"icon": "text_fields"
 			},
 			{
@@ -1107,8 +926,6 @@
 				"description": "Set the color of the text shadow",
 				"value": "#000000",
 				"valueType": "color",
-				"css": "--text-shadow-color: {value};",
-				"tailwind": false,
 				"icon": "palette"
 			},
 			{
@@ -1119,8 +936,6 @@
 				"valueType": "number",
 				"valueMin": 0,
 				"valueMax": 40,
-				"css": "box-shadow: 0 {value}px {value}px var(--box-shadow-color);",
-				"tailwind": false,
 				"icon": "square"
 			},
 			{
@@ -1129,8 +944,6 @@
 				"description": "Set the color of the container shadow",
 				"value": "#000000",
 				"valueType": "color",
-				"css": "--box-shadow-color: {value};",
-				"tailwind": false,
 				"icon": "palette"
 			}
 		]
@@ -1151,8 +964,6 @@
 				"description": "Enable or disable text outline",
 				"value": false,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "toggle_on"
 			},
 			{
@@ -1164,8 +975,6 @@
 				"valueMin": 0,
 				"valueMax": 20,
 				"step": 0.01,
-				"css": "-webkit-text-stroke: calc({value}px * 2) var(--text-outline-color); paint-order: stroke fill;",
-				"tailwind": false,
 				"icon": "line_weight"
 			},
 			{
@@ -1174,8 +983,6 @@
 				"description": "Set the color of the text outline",
 				"value": "#000000",
 				"valueType": "color",
-				"css": "--text-outline-color: {value};",
-				"tailwind": false,
 				"icon": "palette"
 			}
 		]
@@ -1196,8 +1003,6 @@
 				"description": "Enable or disable the background bar behind each subtitle line",
 				"value": false,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "toggle_on"
 			},
 			{
@@ -1206,8 +1011,6 @@
 				"description": "Set the color of the background bar",
 				"value": "#f5deb3",
 				"valueType": "color",
-				"css": "--line-background-color: {value};",
-				"tailwind": false,
 				"icon": "palette"
 			},
 			{
@@ -1219,8 +1022,6 @@
 				"valueMin": -100,
 				"valueMax": 100,
 				"step": 1,
-				"css": "--line-background-position: {value}px;",
-				"tailwind": false,
 				"icon": "height"
 			},
 			{
@@ -1232,8 +1033,6 @@
 				"valueMin": 1,
 				"valueMax": 200,
 				"step": 1,
-				"css": "--line-background-height: {value}px;",
-				"tailwind": false,
 				"icon": "line_weight"
 			},
 			{
@@ -1245,8 +1044,6 @@
 				"valueMin": 0,
 				"valueMax": 100,
 				"step": 1,
-				"css": "--line-background-roundness: {value};",
-				"tailwind": false,
 				"icon": "rounded_corner"
 			}
 		]
@@ -1267,8 +1064,6 @@
 				"description": "Enable or disable text glow",
 				"value": false,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "toggle_on"
 			},
 			{
@@ -1277,8 +1072,6 @@
 				"description": "Set the color of the text glow",
 				"value": "#ffffff",
 				"valueType": "color",
-				"css": "--text-glow-color: {value}; --text-glow-shadow: 0 0 calc(var(--text-glow-blur) * 0.5) var(--text-glow-color), 0 0 var(--text-glow-blur) var(--text-glow-color), 0 0 calc(var(--text-glow-blur) * 2) var(--text-glow-color); text-shadow: var(--wbw-word-glow-shadow, 0 0 0 transparent), var(--inline-word-glow-shadow, 0 0 0 transparent), var(--text-neon-shadow, 0 0 0 transparent), var(--text-glow-shadow, 0 0 0 transparent), var(--text-drop-shadow, 0 0 0 transparent);",
-				"tailwind": false,
 				"icon": "palette"
 			},
 			{
@@ -1289,8 +1082,6 @@
 				"valueType": "number",
 				"valueMin": 0,
 				"valueMax": 50,
-				"css": "--text-glow-blur: {value}px;",
-				"tailwind": false,
 				"icon": "blur_on"
 			}
 		]
@@ -1311,8 +1102,6 @@
 				"description": "Enable or disable neon effect",
 				"value": false,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "toggle_on"
 			},
 			{
@@ -1321,8 +1110,6 @@
 				"description": "Set the color of the neon effect",
 				"value": "#00ff00",
 				"valueType": "color",
-				"css": "--text-neon-color: {value};",
-				"tailwind": false,
 				"icon": "palette"
 			},
 			{
@@ -1333,8 +1120,6 @@
 				"valueType": "number",
 				"valueMin": 0,
 				"valueMax": 50,
-				"css": "--text-neon-size: {value}px; color: color-mix(in srgb, var(--text-neon-color) 20%, white); --text-neon-shadow: 0 0 calc(var(--text-neon-size) * 0.25) var(--text-neon-color), 0 0 calc(var(--text-neon-size) * 0.75) var(--text-neon-color), 0 0 calc(var(--text-neon-size) * 1.5) var(--text-neon-color), 0 0 calc(var(--text-neon-size) * 3) var(--text-neon-color); text-shadow: var(--wbw-word-glow-shadow, 0 0 0 transparent), var(--inline-word-glow-shadow, 0 0 0 transparent), var(--text-neon-shadow, 0 0 0 transparent), var(--text-glow-shadow, 0 0 0 transparent), var(--text-drop-shadow, 0 0 0 transparent);",
-				"tailwind": false,
 				"icon": "blur_on"
 			}
 		]
@@ -1357,8 +1142,6 @@
 				"valueMin": 0,
 				"valueMax": 1,
 				"step": 0.05,
-				"css": "",
-				"tailwind": false,
 				"icon": "opacity"
 			},
 			{
@@ -1369,8 +1152,6 @@
 				"valueType": "number",
 				"valueMin": 0,
 				"valueMax": 20,
-				"css": "--blur: {value}px; filter: blur(var(--blur, 0px)) brightness(var(--brightness, 100%)) contrast(var(--contrast, 100%));",
-				"tailwind": false,
 				"icon": "blur_on"
 			},
 			{
@@ -1381,8 +1162,6 @@
 				"valueType": "number",
 				"valueMin": 0,
 				"valueMax": 200,
-				"css": "--brightness: {value}%;",
-				"tailwind": false,
 				"icon": "brightness_6"
 			},
 			{
@@ -1393,8 +1172,6 @@
 				"valueType": "number",
 				"valueMin": 0,
 				"valueMax": 200,
-				"css": "--contrast: {value}%;",
-				"tailwind": false,
 				"icon": "contrast"
 			}
 		]
@@ -1416,8 +1193,6 @@
 				"valueType": "number",
 				"valueMin": 25,
 				"valueMax": 300,
-				"css": "--scale: {value}%;",
-				"tailwind": false,
 				"icon": "zoom_in"
 			},
 			{
@@ -1428,8 +1203,6 @@
 				"valueType": "number",
 				"valueMin": -180,
 				"valueMax": 180,
-				"css": "--rotation: {value}deg;",
-				"tailwind": false,
 				"icon": "rotate_right"
 			}
 		]
@@ -1449,8 +1222,6 @@
 				"description": "Write any custom CSS for subtitles. Use !important if needed.",
 				"value": "",
 				"valueType": "text",
-				"css": "{value}",
-				"tailwind": false,
 				"icon": "code"
 			}
 		]

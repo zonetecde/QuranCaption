@@ -59,10 +59,6 @@ vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
 	convertFileSrc: (path: string) => path
 }));
 
-vi.mock('$lib/components/projectEditor/videoPreview/VideoOverlay.svelte', async () => ({
-	default: (await import('../../../../stubs/EmptyComponent.svelte')).default
-}));
-
 const originalSettings = globalState.settings;
 const originalShowVideoPreview = globalState.uiState.showVideoPreview;
 

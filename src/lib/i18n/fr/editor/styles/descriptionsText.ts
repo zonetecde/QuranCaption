@@ -42,8 +42,6 @@ export default {
 		'max-height':
 			'Limiter la hauteur du texte et ajuster automatiquement la taille de police. 0 = aucune limite.',
 		'max-line': 'Limiter le texte à un nombre maximum de lignes affichées. Infini = aucune limite.',
-		'reactive-font-size':
-			'Utilisé par la fonctionnalité « Ajuster le texte » pour ajuster la taille de police en fonction du conteneur',
 		'word-by-word-highlight':
 			'Appliquer des effets mot par mot quand les horodatages WBW sont disponibles',
 		'enable-wbw-highlight': 'Activer ou désactiver le surlignage chronométré mot par mot',
@@ -78,8 +76,6 @@ export default {
 		'enable-wbw-current-word-opacity': 'Remplacer l’opacité du mot WBW actuel',
 		'wbw-current-word-opacity': 'Opacité appliquée au mot WBW actuel',
 		positioning: 'Contrôler la position et l’espacement des sous-titres à l’écran',
-		'reactive-y-position':
-			'Utilisé si « Ajuster le texte » n’est pas défini pour ajuster la position Y selon les autres sous-titres afin d’éviter les chevauchements',
 		'vertical-position': 'Modifier la position verticale du texte (pixels depuis le centre)',
 		'horizontal-position': 'Modifier la position horizontale du texte (pixels depuis le centre)',
 		width: 'Définir la largeur du conteneur de sous-titres',

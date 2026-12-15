@@ -10,7 +10,7 @@ import { PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte'
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { getProjectSession } from '$lib/editor/session/projectSession';
-import VideoOverlay from '$lib/components/projectEditor/videoPreview/VideoOverlay.svelte';
+import PreviewInteractions from '$lib/components/projectEditor/videoPreview/PreviewInteractions.svelte';
 import {
 	previewGeometryKey,
 	projectGeometry
@@ -59,6 +59,8 @@ test.each(['recitation', 'speech'] as const)(
 		project.projectEditorState.timeline.cursorPosition = 1500;
 		const frame = {
 			sampleUs: 500000,
+			pauseAt: vi.fn(),
+			setSubtitleDrag: vi.fn(),
 			...projectGeometry(
 				{
 					width: 500,
@@ -78,18 +80,15 @@ test.each(['recitation', 'speech'] as const)(
 			)
 		};
 		const ready = fromStore(writable(true));
-		const component = render(VideoOverlay, {
+		const component = render(PreviewInteractions, {
 			target: document.body.appendChild(document.createElement('div')),
 			context: new Map([[previewGeometryKey, () => (ready.current ? frame : undefined)]])
 		});
 		await tick();
 		const overlay = component.container.querySelector<HTMLElement>('#overlay')!;
-		const imageLayer = overlay.querySelector<HTMLElement>('[data-overlay-layer^="custom:"]')!;
-		imageLayer.style.opacity = '0';
-		expect(imageLayer.closest('[inert]')).toBeTruthy();
+		expect(overlay.querySelector('[data-overlay-layer]')).toBeNull();
 		const open = vi.spyOn(globalState, 'openQuickTimelineEditor').mockImplementation(() => {});
 		const click = { bubbles: true, cancelable: true, clientX: 110, clientY: 140 };
-		const subtitle = overlay.querySelector<HTMLElement>('[data-overlay-layer="arabic"]')!;
 
 		overlay.dispatchEvent(new PointerEvent('pointermove', click));
 		await tick();
@@ -106,9 +105,7 @@ test.each(['recitation', 'speech'] as const)(
 		ready.current = true;
 		overlay.dispatchEvent(new MouseEvent('dblclick', click));
 		expect(open).toHaveBeenCalledWith(clips[0].id, 'subtitle');
-		subtitle.dispatchEvent(new MouseEvent('dblclick', click));
-		expect(open).toHaveBeenCalledTimes(2);
-		expect(open).toHaveBeenLastCalledWith(clips[0].id, 'subtitle');
+		expect(open).toHaveBeenCalledTimes(1);
 		overlay.dispatchEvent(new MouseEvent('contextmenu', click));
 		await tick();
 		expect(document.querySelector('[role=menu] button[aria-expanded]')).toBeTruthy();

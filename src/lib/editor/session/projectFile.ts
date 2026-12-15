@@ -145,7 +145,7 @@ function hydrateProject(value: ProjectFile): Project {
 		content: file.content,
 		projectEditorState: file.preferences
 	});
-	project.content.videoStyle.discardRemovedMediaStyles();
+	project.content.videoStyle.discardRemovedStyles();
 	getProjectSession(project);
 	return project;
 }

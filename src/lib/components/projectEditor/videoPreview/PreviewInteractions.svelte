@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getContext, onDestroy, type Snippet } from 'svelte';
+	import { getContext, onDestroy } from 'svelte';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -16,8 +16,8 @@
 		type ResizeDirection
 	} from './helpers/previewGeometry';
 	import { prepareGesture, type Guides } from './helpers/previewGesture';
+	import TikTokOverlay from './TikTokOverlay.svelte';
 
-	let { children }: { children?: Snippet } = $props();
 	const geometry = getContext<PreviewGeometry | undefined>(previewGeometryKey);
 	const frame = $derived(geometry?.());
 	const project = $derived(globalState.currentProject);
@@ -53,10 +53,9 @@
 	const shown = $derived(active ? heldFrame : frame);
 	const focused = $derived(active ?? selection?.id ?? (preview?.isPlaying ? undefined : hovered));
 	const collisions = $derived(active ? (shown?.collisions ?? []) : []);
+	const styleTab = $derived(project?.projectEditorState.currentTab === ProjectEditorTabs.Style);
 	const grid = $derived(
-		preview?.showAlignmentGridWhileDragging ||
-			(project?.projectEditorState.currentTab === ProjectEditorTabs.Style &&
-				preview?.showAlignmentGrid)
+		preview?.showAlignmentGridWhileDragging || (styleTab && preview?.showAlignmentGrid)
 	);
 	$effect(() => {
 		if (active && frame && frame.sampleUs === press?.frame.sampleUs) heldFrame = frame;
@@ -240,7 +239,9 @@
 		if (id) menu(e, id);
 	}}
 >
-	{@render children?.()}
+	{#if styleTab && preview?.showTikTokOverlay && project?.content.videoStyle.isPortrait()}
+		<TikTokOverlay />
+	{/if}
 	{#if grid}
 		<div class="alignment-overlay absolute inset-0 pointer-events-none" aria-hidden="true">
 			<div class="alignment-grid"></div>

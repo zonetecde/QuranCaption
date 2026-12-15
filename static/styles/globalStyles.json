@@ -28,8 +28,6 @@
 					"height": 1080
 				},
 				"valueType": "dimension",
-				"css": "",
-				"tailwind": false,
 				"icon": "screen_rotation"
 			},
 			{
@@ -41,8 +39,6 @@
 				"valueMin": 0,
 				"valueMax": 4000,
 				"step": 50,
-				"css": "",
-				"tailwind": false,
 				"icon": "blur_on"
 			},
 			{
@@ -51,8 +47,6 @@
 				"description": "Prevent subtitle overlap",
 				"value": true,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "block"
 			},
 			{
@@ -64,8 +58,6 @@
 				"valueMin": -25,
 				"valueMax": 200,
 				"step": 1,
-				"css": "",
-				"tailwind": false,
 				"icon": "space_bar"
 			}
 		]
@@ -120,8 +112,6 @@
 				"description": "Enable or disable the overlay",
 				"value": true,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "toggle_on"
 			},
 			{
@@ -130,8 +120,6 @@
 				"description": "Color of the overlay",
 				"value": "#000000",
 				"valueType": "color",
-				"css": "--overlay-color: {value};",
-				"tailwind": false,
 				"icon": "palette"
 			},
 			{
@@ -143,8 +131,6 @@
 				"valueMin": 0,
 				"valueMax": 1,
 				"step": 0.01,
-				"css": "--overlay-opacity: {value};",
-				"tailwind": false,
 				"icon": "opacity"
 			},
 			{
@@ -170,8 +156,6 @@
 					"fade-bottom-left",
 					"fade-bottom-right"
 				],
-				"css": "",
-				"tailwind": false,
 				"icon": "gradient"
 			},
 			{
@@ -183,8 +167,6 @@
 				"valueMin": 0,
 				"valueMax": 1,
 				"step": 0.01,
-				"css": "",
-				"tailwind": false,
 				"icon": "tune"
 			},
 			{
@@ -196,8 +178,6 @@
 				"valueMin": 0,
 				"valueMax": 1,
 				"step": 0.01,
-				"css": "",
-				"tailwind": false,
 				"icon": "gradient"
 			},
 			{
@@ -209,8 +189,6 @@
 				"valueMin": 0,
 				"valueMax": 1,
 				"step": 0.01,
-				"css": "",
-				"tailwind": false,
 				"icon": "blur_linear"
 			},
 			{
@@ -220,8 +198,6 @@
 				"value": "linear",
 				"valueType": "select",
 				"options": ["linear", "ease-in", "ease-out", "smooth"],
-				"css": "",
-				"tailwind": false,
 				"icon": "ssid_chart"
 			},
 			{
@@ -230,8 +206,6 @@
 				"description": "Swap the strong and light areas of the fade",
 				"value": false,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "invert_colors"
 			},
 			{
@@ -243,8 +217,6 @@
 				"valueMin": 0,
 				"valueMax": 1,
 				"step": 0.01,
-				"css": "",
-				"tailwind": false,
 				"icon": "swap_horiz"
 			},
 			{
@@ -256,8 +228,6 @@
 				"valueMin": 0,
 				"valueMax": 1,
 				"step": 0.01,
-				"css": "",
-				"tailwind": false,
 				"icon": "swap_vert"
 			},
 			{
@@ -269,8 +239,6 @@
 				"valueMin": 0.1,
 				"valueMax": 2,
 				"step": 0.01,
-				"css": "",
-				"tailwind": false,
 				"icon": "width_normal"
 			},
 			{
@@ -282,8 +250,6 @@
 				"valueMin": 0.1,
 				"valueMax": 2,
 				"step": 0.01,
-				"css": "",
-				"tailwind": false,
 				"icon": "height"
 			},
 			{
@@ -295,8 +261,6 @@
 				"valueMin": 0,
 				"valueMax": 30,
 				"step": 0.1,
-				"css": "--overlay-blur: {value}px;",
-				"tailwind": false,
 				"icon": "blur_on"
 			},
 			{
@@ -305,8 +269,6 @@
 				"description": "Enable or disable a global frame around the video",
 				"value": false,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "crop_16_9"
 			},
 			{
@@ -315,8 +277,6 @@
 				"description": "Display subtitles and visual elements above the frame while keeping the overlay below it",
 				"value": false,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "flip_to_front"
 			},
 			{
@@ -328,8 +288,6 @@
 				"valueMin": 0,
 				"valueMax": 45,
 				"step": 1,
-				"css": "",
-				"tailwind": false,
 				"icon": "height"
 			},
 			{
@@ -338,8 +296,6 @@
 				"description": "Choose the color of the global video frame",
 				"value": "#000000",
 				"valueType": "color",
-				"css": "",
-				"tailwind": false,
 				"icon": "palette"
 			},
 			{
@@ -351,8 +307,6 @@
 				"valueMin": 0,
 				"valueMax": 45,
 				"step": 1,
-				"css": "",
-				"tailwind": false,
 				"icon": "width_normal"
 			},
 			{
@@ -364,8 +318,6 @@
 				"valueMin": 0,
 				"valueMax": 50,
 				"step": 1,
-				"css": "",
-				"tailwind": false,
 				"icon": "rounded_corner"
 			},
 			{
@@ -377,8 +329,6 @@
 				"valueMin": 0,
 				"valueMax": 5,
 				"step": 0.1,
-				"css": "",
-				"tailwind": false,
 				"icon": "blur_on"
 			},
 			{
@@ -387,8 +337,6 @@
 				"description": "Add custom CSS to the overlay (e.g., animations)",
 				"value": "",
 				"valueType": "text",
-				"css": "",
-				"tailwind": false,
 				"icon": "code"
 			}
 		]
@@ -445,8 +393,6 @@
 				"description": "Show or hide the Surah name",
 				"value": true,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 
 				"icon": "visibility"
 			},
@@ -456,8 +402,6 @@
 				"description": "Always show the Surah name (ignore timing)",
 				"value": true,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "visibility"
 			},
 			{
@@ -466,8 +410,6 @@
 				"description": "Change the time where the Surah name appears",
 				"value": 0,
 				"valueType": "time",
-				"css": "",
-				"tailwind": false,
 				"icon": "access_time"
 			},
 			{
@@ -476,8 +418,6 @@
 				"description": "Configure multiple appearance ranges",
 				"value": [{ "startTime": 0, "endTime": 10000 }],
 				"valueType": "time-ranges",
-				"css": "",
-				"tailwind": false,
 				"icon": "access_time"
 			},
 			{
@@ -486,8 +426,6 @@
 				"description": "Change the time where the Surah name disappears",
 				"value": 10000,
 				"valueType": "time",
-				"css": "",
-				"tailwind": false,
 				"icon": "access_time"
 			},
 			{
@@ -498,8 +436,6 @@
 				"valueType": "number",
 				"valueMin": -540,
 				"valueMax": 540,
-				"css": "",
-				"tailwind": false,
 				"icon": "vertical_align_center"
 			},
 			{
@@ -510,8 +446,6 @@
 				"valueType": "number",
 				"valueMin": -960,
 				"valueMax": 960,
-				"css": "",
-				"tailwind": false,
 				"icon": "horizontal_rule"
 			},
 			{
@@ -520,8 +454,6 @@
 				"description": "Format of the Surah name display. Supported tags: <number>, <surah>, <transliteration>, <translation>, <min-range>, <max-range>, <translation-[language-code]>, <br>.",
 				"value": "Surah <transliteration>",
 				"valueType": "text",
-				"css": "",
-				"tailwind": false,
 
 				"icon": "format_quote"
 			},
@@ -531,8 +463,6 @@
 				"description": "Show the Surah name in Arabic",
 				"value": true,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 
 				"icon": "translate"
 			},
@@ -542,8 +472,6 @@
 				"description": "Show additional Latin text (see Latin Text Format)",
 				"value": true,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 
 				"icon": "translate"
 			},
@@ -554,8 +482,6 @@
 				"value": "Calligraphy 1",
 				"valueType": "select",
 				"options": ["Calligraphy 1", "Calligraphy 2"],
-				"css": "",
-				"tailwind": false,
 				"icon": "draw"
 			},
 			{
@@ -567,8 +493,6 @@
 				"valueMin": 1,
 				"valueMax": 40,
 				"step": 0.1,
-				"css": "",
-				"tailwind": false,
 
 				"icon": "zoom_in"
 			},
@@ -581,8 +505,6 @@
 				"valueMin": -10,
 				"valueMax": 25,
 				"step": 0.1,
-				"css": "",
-				"tailwind": false,
 				"icon": "format_line_spacing"
 			},
 			{
@@ -594,8 +516,6 @@
 				"valueMin": 0,
 				"valueMax": 1,
 				"step": 0.01,
-				"css": "",
-				"tailwind": false,
 				"icon": "opacity"
 			},
 			{
@@ -604,8 +524,6 @@
 				"description": "Style for the Latin transliteration of the Surah name",
 				"value": "Click to expand",
 				"valueType": "composite",
-				"css": "",
-				"tailwind": false,
 				"icon": "auto_fix_high"
 			}
 		]
@@ -662,8 +580,6 @@
 				"description": "Show or hide the Reciter name",
 				"value": true,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 
 				"icon": "visibility"
 			},
@@ -673,8 +589,6 @@
 				"description": "Always show the Reciter name (ignore timing)",
 				"value": true,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "visibility"
 			},
 			{
@@ -683,8 +597,6 @@
 				"description": "Change the time where the Reciter name appears",
 				"value": 0,
 				"valueType": "time",
-				"css": "",
-				"tailwind": false,
 				"icon": "access_time"
 			},
 			{
@@ -693,8 +605,6 @@
 				"description": "Configure multiple appearance ranges",
 				"value": [{ "startTime": 0, "endTime": 10000 }],
 				"valueType": "time-ranges",
-				"css": "",
-				"tailwind": false,
 				"icon": "access_time"
 			},
 			{
@@ -703,8 +613,6 @@
 				"description": "Change the time where the Reciter name disappears",
 				"value": 10000,
 				"valueType": "time",
-				"css": "",
-				"tailwind": false,
 				"icon": "access_time"
 			},
 			{
@@ -713,8 +621,6 @@
 				"description": "Change the reciter of the project",
 				"value": "",
 				"valueType": "reciter",
-				"css": "",
-				"tailwind": false,
 				"icon": "format_quote"
 			},
 			{
@@ -725,8 +631,6 @@
 				"valueType": "number",
 				"valueMin": -540,
 				"valueMax": 540,
-				"css": "",
-				"tailwind": false,
 				"icon": "vertical_align_center"
 			},
 			{
@@ -737,8 +641,6 @@
 				"valueType": "number",
 				"valueMin": -960,
 				"valueMax": 960,
-				"css": "",
-				"tailwind": false,
 				"icon": "horizontal_rule"
 			},
 			{
@@ -747,8 +649,6 @@
 				"description": "Format of the Reciter name display. Supported tags: <number>, <transliteration>, <arabic>, <br>.",
 				"value": "<transliteration>",
 				"valueType": "text",
-				"css": "",
-				"tailwind": false,
 
 				"icon": "format_quote"
 			},
@@ -758,8 +658,6 @@
 				"description": "Show the Reciter name in Arabic",
 				"value": true,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 
 				"icon": "translate"
 			},
@@ -769,8 +667,6 @@
 				"description": "Show additional Latin text (see Latin Text Format)",
 				"value": true,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "translate"
 			},
 			{
@@ -782,8 +678,6 @@
 				"valueMin": 1,
 				"valueMax": 16,
 				"step": 0.05,
-				"css": "",
-				"tailwind": false,
 
 				"icon": "zoom_in"
 			},
@@ -796,8 +690,6 @@
 				"valueMin": 0.2,
 				"valueMax": 25,
 				"step": 0.1,
-				"css": "",
-				"tailwind": false,
 				"icon": "format_line_spacing"
 			},
 			{
@@ -809,8 +701,6 @@
 				"valueMin": 0,
 				"valueMax": 1,
 				"step": 0.01,
-				"css": "",
-				"tailwind": false,
 				"icon": "opacity"
 			},
 			{
@@ -819,8 +709,6 @@
 				"description": "Style for the Latin transliteration of the Reciter name",
 				"value": "Click to expand",
 				"valueType": "composite",
-				"css": "",
-				"tailwind": false,
 				"icon": "auto_fix_high"
 			}
 		]
@@ -865,8 +753,6 @@
 				"value": "",
 				"valueType": "ayah-image",
 				"options": [],
-				"css": "",
-				"tailwind": false,
 				"icon": "image"
 			},
 			{
@@ -877,8 +763,6 @@
 				"valueType": "number",
 				"valueMin": -540,
 				"valueMax": 540,
-				"css": "",
-				"tailwind": false,
 				"icon": "vertical_align_center"
 			},
 			{
@@ -889,8 +773,6 @@
 				"valueType": "number",
 				"valueMin": -960,
 				"valueMax": 960,
-				"css": "",
-				"tailwind": false,
 				"icon": "horizontal_rule"
 			},
 			{
@@ -899,8 +781,6 @@
 				"description": "Always show the text (ignore timing)",
 				"value": true,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "visibility"
 			},
 			{
@@ -909,8 +789,6 @@
 				"description": "Configure multiple appearance ranges",
 				"value": [{ "startTime": 0, "endTime": 10000 }],
 				"valueType": "time-ranges",
-				"css": "",
-				"tailwind": false,
 				"icon": "access_time"
 			},
 			{
@@ -919,8 +797,6 @@
 				"description": "Change the time where the text appears",
 				"value": 0,
 				"valueType": "time",
-				"css": "",
-				"tailwind": false,
 				"icon": "access_time"
 			},
 			{
@@ -929,8 +805,6 @@
 				"description": "Change the time where the text disappears",
 				"value": 10000,
 				"valueType": "time",
-				"css": "",
-				"tailwind": false,
 				"icon": "access_time"
 			},
 			{
@@ -942,8 +816,6 @@
 				"valueMin": 1,
 				"valueMax": 100,
 				"step": 1,
-				"css": "",
-				"tailwind": false,
 				"icon": "fit_screen"
 			},
 			{
@@ -955,8 +827,6 @@
 				"valueMin": 1,
 				"valueMax": 100,
 				"step": 1,
-				"css": "",
-				"tailwind": false,
 				"icon": "height"
 			},
 			{
@@ -965,8 +835,6 @@
 				"description": "Stretch the image to fill the container (otherwise it fits inside preserving ratio)",
 				"value": false,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "fit_screen"
 			}
 		]
@@ -999,8 +867,6 @@
 				"description": "Show or hide the Verse number",
 				"value": false,
 				"valueType": "boolean",
-				"css": "",
-				"tailwind": false,
 				"icon": "visibility"
 			},
 			{
@@ -1011,8 +877,6 @@
 				"valueType": "number",
 				"valueMin": -540,
 				"valueMax": 540,
-				"css": "",
-				"tailwind": false,
 				"icon": "vertical_align_center"
 			},
 			{
@@ -1023,8 +887,6 @@
 				"valueType": "number",
 				"valueMin": -960,
 				"valueMax": 960,
-				"css": "",
-				"tailwind": false,
 				"icon": "horizontal_rule"
 			},
 			{
@@ -1033,8 +895,6 @@
 				"description": "Change the format of the Verse number display. Supported tags: <number>, <surah>, <verse>, <min-range>, <max-range>, <br>.",
 				"value": "<surah>:<verse>",
 				"valueType": "text",
-				"css": "",
-				"tailwind": false,
 				"icon": "format_quote"
 			},
 			{
@@ -1043,8 +903,6 @@
 				"description": "Change the style of the Verse number display",
 				"value": "Click to expand",
 				"valueType": "composite",
-				"css": "",
-				"tailwind": false,
 				"icon": "auto_fix_high"
 			}
 		]

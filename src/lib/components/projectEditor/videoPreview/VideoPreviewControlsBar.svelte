@@ -45,12 +45,9 @@
 
 	let isAlignmentGridVisible = $derived(() => globalState.getVideoPreviewState.showAlignmentGrid);
 
-	let isPortraitVideo = $derived(() => {
-		const dimensions = globalState.getStyle('global', 'video-dimension')?.value as
-			| { width?: number; height?: number }
-			| undefined;
-		return Number(dimensions?.width) < Number(dimensions?.height);
-	});
+	const isPortraitVideo = $derived(() =>
+		globalState.currentProject?.content.videoStyle.isPortrait()
+	);
 
 	let isTikTokOverlayVisible = $derived(() => globalState.getVideoPreviewState.showTikTokOverlay);
 

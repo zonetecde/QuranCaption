@@ -6,7 +6,9 @@ import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import { TrackType } from '$lib/classes/enums';
 import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
-import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import RiwayahProvider from '$lib/services/quran/RiwayahProvider';
+import QPC from '$lib/services/styles/FontProvider';
+import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { Category, Style, StylesData } from '$lib/classes/styles';
 import { nativeCaptions } from '$lib/render/nativeCaptions';
 import { nativeMedia } from '$lib/render/nativeProject';
@@ -222,4 +224,139 @@ test('uses the frozen Arabic and translated word timings and interpolates overri
 	expect(original?.times).toEqual([[10, 120]]);
 	expect(original?.styles.opacity).toBe(0.2);
 	expect(original?.changes?.opacity[1]).toBeCloseTo(0.6);
+});
+
+test.each([
+	['Basmala', 'basmala', 'Basmalah'],
+	["Isti'adha", 'istiadha', 'Elgharib-istieadha']
+] as const)(
+	'maps %s glyphs, scale and letter spacing only on the matching clip',
+	(kind, prefix, font) => {
+		setup('uniform');
+		const project = globalState.currentProject!;
+		const clips = project.content.timeline.getSubtitleTrack().clips;
+		clips[0] = new PredefinedSubtitleClip(0, 150, kind);
+		const styles = project.content.videoStyle.getStylesOfTarget('arabic');
+		styles.categories[0].styles.push(
+			new Style({ id: prefix + '-style', value: 'A' }),
+			new Style({ id: prefix + '-scale', value: 125 }),
+			new Style({ id: 'scale', value: 80 }),
+			new Style({ id: 'letter-spacing', value: 2 })
+		);
+		const rows = nativeCaptions(project, 60).map(
+			(scene) => scene.rows.find((r) => r.id === 'arabic')!
+		);
+		expect(rows[0].runs).toContainEqual({ text: 'A', font });
+		expect(rows[0].styles).toMatchObject({ scale: 125, 'letter-spacing': 0 });
+		expect(rows[1].styles).toMatchObject({ scale: 80, 'letter-spacing': 2 });
+	}
+);
+
+test.each(['Uthmani', 'Tajweed'])(
+	'keeps %s verse pages and merge timing independent of the translation without loading browser fonts',
+	(mushaf) => {
+		setup('uniform');
+		const project = globalState.currentProject!;
+		const clips = project.content.timeline.getSubtitleTrack().clips as SubtitleClip[];
+		const styles = project.content.videoStyle.getStylesOfTarget('arabic');
+		styles.setStyle('font-family', 'QPC2');
+		styles.categories[0].styles.push(
+			new Style({ id: 'mushaf-style', value: mushaf }),
+			new Style({ id: 'show-verse-number', value: true }),
+			new Style({ id: 'verse-number-new-line', value: true })
+		);
+		project.content.projectTranslation.addedTranslationEditions.push(
+			new Edition('fr', 'fr', '', 'fr', 'ltr', '', '', '', '')
+		);
+		project.content.videoStyle.styles.push(new StylesData('fr'));
+		for (const [i, clip] of clips.entries()) {
+			clip.visualMergeGroupId = 'test';
+			clip.visualMergeMode = 'arabic';
+			clip.isLastWordsOfVerse = true;
+			clip.translations.fr = new VerseTranslation(['Au nom', 'Louange'][i], 'reviewed');
+		}
+		const { qpc2Glyphs, verseMappingV2 } = QPC;
+		try {
+			QPC.qpc2Glyphs = { '1:1:1': 'a', '1:1:2': 'b', '1:2:1': 'c', '1:2:2': 'd' };
+			QPC.verseMappingV2 = { '1:1': 'QPC2_p001', '1:2': 'QPC2_p002' };
+			const pending = [...QPC.fontLoadPromises.keys()];
+			const scenes = nativeCaptions(project, 60);
+			expect(scenes.map((scene) => scene.start)).toEqual([0, 150, 300]);
+			expect(scenes[2].rows.some((r) => r.id === 'arabic' || r.id === 'fr')).toBe(false);
+			for (const [i, scene] of scenes.slice(0, 2).entries()) {
+				const ar = scene.rows.find((r) => r.id === 'arabic')!;
+				expect(ar.ranges).toEqual([[0, 300]]);
+				expect(ar.runs.filter((run) => run.verse).map((run) => [run.text, run.font])).toEqual(
+					[1, 2].map((n) => [
+						n === 1 ? '\nb' : '\nd',
+						(mushaf === 'Tajweed' ? 'p' + n + '-v4, ' : '') + 'QPC2_p00' + n
+					])
+				);
+				expect(
+					scene.rows
+						.find((r) => r.id === 'fr')
+						?.runs.map((r) => r.text)
+						.join('')
+				).toBe(['Au nom', 'Louange'][i]);
+			}
+			expect([...QPC.fontLoadPromises.keys()]).toEqual(pending);
+		} finally {
+			QPC.qpc2Glyphs = qpc2Glyphs;
+			QPC.verseMappingV2 = verseMappingV2;
+		}
+	}
+);
+
+test('uses the clip reading and translated verse range without leaking them to the next subtitle', () => {
+	setup('uniform');
+	const project = globalState.currentProject!;
+	const first = project.content.timeline.getSubtitleTrack().clips[0] as SubtitleClip;
+	const video = project.content.videoStyle;
+	const arabic = video.getStylesOfTarget('arabic');
+	arabic.categories[0].styles.push(new Style({ id: 'riwayah', value: 'Hafs' }));
+	arabic.overrides[first.id] = { riwayah: 'Warsh' };
+	first.translations.fr = new VerseTranslation('Louange', 'reviewed');
+	project.content.projectTranslation.addedTranslationEditions.push(
+		new Edition('fr', 'fr', '', 'fr', 'ltr', '', '', '', '')
+	);
+	video.styles.push(
+		new StylesData('fr', [
+			new Category({
+				id: 'verse-number',
+				styles: [
+					new Style({ id: 'show-verse-number', value: true }),
+					new Style({ id: 'verse-number-position', value: 'before' }),
+					new Style({ id: 'verse-number-format', value: '<number>. ' })
+				]
+			})
+		])
+	);
+	const slice = vi.spyOn(RiwayahProvider, 'getVerseSlice').mockReturnValue({
+		text: 'نص',
+		words: ['نص'],
+		sourceWordIndexes: [[0]],
+		suffix: '',
+		targetAyahs: [1, 2],
+		relation: 'mapped'
+	});
+	const number = vi.spyOn(RiwayahProvider, 'getTranslationVerseNumber').mockReturnValue('1-2');
+	try {
+		const [a, b] = nativeCaptions(project, 60);
+		expect(a.rows.find((r) => r.id === 'arabic')?.runs).toContainEqual({
+			text: 'نص',
+			font: 'warsh10'
+		});
+		expect(a.rows.find((r) => r.id === 'fr')?.runs[0]).toMatchObject({
+			text: '1-2. ',
+			verse: true
+		});
+		expect(b.rows.find((r) => r.id === 'arabic')?.runs).toContainEqual({
+			text: 'الحمد',
+			font: 'Hafs'
+		});
+		expect(b.rows.some((r) => r.id === 'fr')).toBe(false);
+	} finally {
+		slice.mockRestore();
+		number.mockRestore();
+	}
 });

@@ -261,8 +261,18 @@ exclues au décodage. Aucun pixel GPU n'est relu. Les plans vidéo restent hors 
 Les commandes et le statut partagent la file de la vue. La lecture interroge le statut au plus
 toutes les 28 ms, la pause stabilisée toutes les 120 ms. Un seul sondage est en vol. L'interface
 peut donc observer un décalage en mouvement. Une révision en attente désactive temporairement les
-cibles. Le texte HTML historique reste monté et inerte. Les
-[références de tests](../../tests/fixtures/v3/README.md) précisent son périmètre.
+cibles.
+
+La surface de `VideoPreviewWorkspace.svelte` superpose directement `PreviewInteractions.svelte` au
+rendu natif. Elle contient les aides de l'éditeur (grille, guides, modèle TikTok en portrait,
+poignées et menus). Le diagnostic optionnel lit la même géométrie. Ces éléments ne participent
+jamais à la scène, à l'export ni aux vignettes. Aucune copie HTML, même transparente, des textes ou
+des décors n'est nécessaire. Une vue sans géométrie valide n'a pas de cibles.
+
+Les noms de familles QPC et les correspondances de glyphes sont résolus sans installer de police
+dans la WebView. Seuls les contrôles qui montrent du texte QPC, dont le sélecteur de polices et
+l'éditeur de traductions de discours, demandent explicitement les pages à `loadEditorPages`. Les
+polices importées restent disponibles pour l'interface.
 
 `PreviewInteractions.svelte` saisit la trame présentée à l'appui. Une zone vide du cadre peut
 déplacer un sous-titre si aucun contenu peint ne la recouvre. Les poignées suivent la matrice

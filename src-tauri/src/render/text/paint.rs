@@ -542,22 +542,32 @@ impl Cache {
                 });
             }
 
-            // Le libellé et sa calligraphie sont centrés en colonne. Les sauts explicites
-            // sont inclus dans la position initiale, ceux dus à la largeur sont connus ici.
-            for j in 1..items.len() {
-                let latin = &items[j];
-                if items[j - 1].s.r.id.strip_suffix(":arabic") == Some(latin.s.r.id.as_str()) {
-                    let explicit = latin
-                        .s
-                        .r
-                        .runs
-                        .first()
-                        .map_or(1, |r| r.text.split('\n').count());
-                    let extra = latin.layout.lines.len().saturating_sub(explicit);
-                    let shift =
-                        extra as f32 * latin.layout.size * latin.s.num("line-height", 1.5) * 0.5;
-                    items[j - 1].transform[1] -= shift;
+            // Le libellé et sa calligraphie réservent leur place même à opacité nulle.
+            for j in 0..items.len() {
+                let s = &items[j].s;
+                if s.r.subtitle {
+                    continue;
                 }
+                let gap = s.num("label-gap", 0.);
+                let dy = match s.r.id.as_str() {
+                    "surah-name:arabic" | "reciter-name:arabic" => {
+                        let label = items.get(j + 1).filter(|next| {
+                            s.r.id.strip_suffix(":arabic") == Some(next.s.r.id.as_str())
+                        });
+                        let height = label.map_or(0., |latin| latin.layout.height);
+                        -(height + gap) * 0.5
+                    }
+                    "surah-name" | "reciter-name" => {
+                        let height = if s.on("plain-name") {
+                            155.
+                        } else {
+                            1.5 * s.num("calligraphy-size", 0.)
+                        };
+                        (height + gap) * 0.5
+                    }
+                    _ => continue,
+                };
+                items[j].transform[1] += dy;
             }
             if let Some(frame) = geometry.as_deref_mut() {
                 frame.begin(c.size, items.len() + images.len());

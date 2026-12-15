@@ -24,8 +24,8 @@ export type ResizeDirection = { x: number; y: number };
 export type PreviewGeometry = () =>
 	| (ReturnType<typeof projectGeometry> & {
 			sampleUs: number;
-			pauseAt?: (sampleUs: number) => void;
-			setSubtitleDrag?: (drag?: SubtitleDrag) => void;
+			pauseAt: (sampleUs: number) => void;
+			setSubtitleDrag: (drag?: SubtitleDrag) => void;
 	  })
 	| undefined;
 

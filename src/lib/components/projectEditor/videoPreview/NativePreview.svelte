@@ -507,28 +507,10 @@
 	});
 </script>
 
-<span class="native glyphs" class:ready hidden></span>
+<span class="native" class:ready hidden></span>
 {#if error}<output>{formatTimelineError(error, $touchTimeline)}</output>{/if}
 
 <style>
-	:global(#preview-container:has(.native.glyphs) [data-overlay-layer='ayah'] > img),
-	:global(#preview-container:has(.native.glyphs) #subtitles-backgrounds),
-	:global(
-		#preview-container:has(.native.glyphs)
-			[data-overlay-layer]:is(
-				[data-overlay-layer='surah-name'],
-				[data-overlay-layer='reciter-name'],
-				[data-overlay-layer='verse-number'],
-				[data-overlay-layer^='custom:']
-			)
-	),
-	:global(#preview-container:has(.native.glyphs) #subtitles-container .subtitle > span) {
-		opacity: 0 !important;
-	}
-	:global(#preview-container:has(.native.glyphs) #subtitles-container .subtitle) {
-		box-shadow: none !important;
-		background: transparent !important;
-	}
 	:global(body:has(#fullscreen-background):has(.native)) {
 		visibility: hidden;
 	}

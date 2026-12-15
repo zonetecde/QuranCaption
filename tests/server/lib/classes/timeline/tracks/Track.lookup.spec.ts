@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { AssetClip, Clip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import {
+	AssetClip,
+	Clip,
+	SubtitleClip,
+	PredefinedSubtitleClip
+} from '$lib/classes/timeline/clips/Clip.svelte';
 import { TrackType } from '$lib/classes/enums';
 import { SubtitleTrack, Track } from '$lib/classes/timeline/tracks';
 
@@ -254,5 +259,23 @@ describe('Track lookup helpers', () => {
 
 		expect(track.getVisualMergeGroupForClipId(first.id)).toBeNull();
 		expect(track.getVisualMergeGroupForClipId(second.id)).toBeNull();
+	});
+});
+
+describe('SubtitleTrack.getCurrentSurah', () => {
+	it('retains the previous surah in gaps and predefined clips and falls forward before the first verse', () => {
+		const track = new SubtitleTrack();
+		const intro = new PredefinedSubtitleClip(0, 100, 'Basmala');
+		track.clips = [intro];
+		expect(track.getCurrentSurah(50)).toBe(-1);
+		const first = createSubtitle(110, 307.49, 1);
+		const next = createSubtitle(309.01, 500, 1);
+		next.surah = 4;
+		const last = createSubtitle(1000, 1500, 1);
+		last.surah = 112;
+		track.clips = [intro, first, next, new PredefinedSubtitleClip(550, 750, 'Basmala'), last];
+		expect(
+			[50, 105, 250, 308, 400, 650, 900, 1200, 2000].map((t) => track.getCurrentSurah(t))
+		).toEqual([1, 1, 1, 1, 4, 4, 4, 112, 112]);
 	});
 });

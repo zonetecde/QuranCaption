@@ -4578,10 +4578,6 @@ type RootTranslation = {
 			 */
 			'max-line': string;
 			/**
-			 * R​e​a​c​t​i​v​e​ ​F​o​n​t​ ​S​i​z​e
-			 */
-			'reactive-font-size': string;
-			/**
 			 * W​B​W​ ​E​f​f​e​c​t
 			 */
 			'word-by-word-highlight': string;
@@ -4681,10 +4677,6 @@ type RootTranslation = {
 			 * P​o​s​i​t​i​o​n​ ​&​ ​L​a​y​o​u​t
 			 */
 			positioning: string;
-			/**
-			 * R​e​a​c​t​i​v​e​ ​Y​ ​P​o​s​i​t​i​o​n
-			 */
-			'reactive-y-position': string;
 			/**
 			 * V​e​r​t​i​c​a​l​ ​P​o​s​i​t​i​o​n
 			 */
@@ -5464,10 +5456,6 @@ type RootTranslation = {
 			 */
 			'max-line': string;
 			/**
-			 * U​s​e​d​ ​b​y​ ​t​h​e​ ​'​M​a​k​e​ ​T​e​x​t​ ​F​i​t​'​ ​f​e​a​t​u​r​e​ ​t​o​ ​a​d​j​u​s​t​ ​f​o​n​t​ ​s​i​z​e​ ​b​a​s​e​d​ ​o​n​ ​c​o​n​t​a​i​n​e​r​ ​s​i​z​e
-			 */
-			'reactive-font-size': string;
-			/**
 			 * A​p​p​l​y​ ​t​i​m​e​d​ ​w​o​r​d​-​b​y​-​w​o​r​d​ ​e​f​f​e​c​t​s​ ​w​h​e​n​ ​W​B​W​ ​t​i​m​e​s​t​a​m​p​s​ ​a​r​e​ ​a​v​a​i​l​a​b​l​e
 			 */
 			'word-by-word-highlight': string;
@@ -5567,10 +5555,6 @@ type RootTranslation = {
 			 * C​o​n​t​r​o​l​ ​t​h​e​ ​p​o​s​i​t​i​o​n​ ​a​n​d​ ​s​p​a​c​i​n​g​ ​o​f​ ​s​u​b​t​i​t​l​e​s​ ​o​n​ ​s​c​r​e​e​n
 			 */
 			positioning: string;
-			/**
-			 * U​s​e​d​ ​i​f​ ​t​h​e​ ​'​M​a​k​e​ ​T​e​x​t​ ​F​i​t​'​ ​f​e​a​t​u​r​e​ ​i​s​ ​n​o​t​ ​s​e​t​ ​t​o​ ​a​d​j​u​s​t​ ​Y​ ​p​o​s​i​t​i​o​n​ ​b​a​s​e​d​ ​o​n​ ​o​t​h​e​r​ ​s​u​b​t​i​t​l​e​s​ ​p​o​s​i​t​i​o​n​s​ ​s​o​ ​t​h​a​t​ ​t​h​e​y​ ​d​o​ ​n​o​t​ ​o​v​e​r​l​a​p
-			 */
-			'reactive-y-position': string;
 			/**
 			 * C​h​a​n​g​e​ ​t​h​e​ ​v​e​r​t​i​c​a​l​ ​p​o​s​i​t​i​o​n​ ​o​f​ ​t​h​e​ ​t​e​x​t​ ​(​p​i​x​e​l​s​ ​f​r​o​m​ ​c​e​n​t​e​r​)
 			 */
@@ -18014,10 +17998,6 @@ export type TranslationFunctions = {
 			 */
 			'max-line': () => LocalizedString;
 			/**
-			 * Reactive Font Size
-			 */
-			'reactive-font-size': () => LocalizedString;
-			/**
 			 * WBW Effect
 			 */
 			'word-by-word-highlight': () => LocalizedString;
@@ -18117,10 +18097,6 @@ export type TranslationFunctions = {
 			 * Position & Layout
 			 */
 			positioning: () => LocalizedString;
-			/**
-			 * Reactive Y Position
-			 */
-			'reactive-y-position': () => LocalizedString;
 			/**
 			 * Vertical Position
 			 */
@@ -18900,10 +18876,6 @@ export type TranslationFunctions = {
 			 */
 			'max-line': () => LocalizedString;
 			/**
-			 * Used by the 'Make Text Fit' feature to adjust font size based on container size
-			 */
-			'reactive-font-size': () => LocalizedString;
-			/**
 			 * Apply timed word-by-word effects when WBW timestamps are available
 			 */
 			'word-by-word-highlight': () => LocalizedString;
@@ -19003,10 +18975,6 @@ export type TranslationFunctions = {
 			 * Control the position and spacing of subtitles on screen
 			 */
 			positioning: () => LocalizedString;
-			/**
-			 * Used if the 'Make Text Fit' feature is not set to adjust Y position based on other subtitles positions so that they do not overlap
-			 */
-			'reactive-y-position': () => LocalizedString;
 			/**
 			 * Change the vertical position of the text (pixels from center)
 			 */

@@ -72,7 +72,7 @@ aliases, bundled data and native entry points.
 
 For a new persisted class, update the registry and any child mappings, the V4 document contract and
 `editor/session/projectFile.ts` where needed. Test a fresh registry, encode/decode and reopen. Keep
-explicit legacy imports and V3 fixtures isolated from normal V4 loading.
+explicit legacy imports isolated from normal V4 loading.
 
 ## Native features and assets
 
@@ -115,10 +115,11 @@ ESLint. Run browser and native checks separately.
 | Rust, shaders, packaging      | `cargo test --manifest-path src-tauri/Cargo.toml --lib` on a supported host. Run `npm run build` and check the affected native builds and bundled resources.                                                                                   |
 | Performance                   | With `QC_BENCH=1` run `HistoryBenchmark` and `TimelineEdits` separately. Use the same hardware and datasets. Compare [history](documentations/history.md) and [projection](documentations/video/rendering.md) independently from GPU playback. |
 
-Mirror the affected domain under `tests/server/lib/` or `tests/client/lib/`. Keep V3 comparisons
-under `tests/fixtures/v3/` separate from current V4 acceptance tests. Report missing resources or
-hardware when a check cannot run. Keep established reference outputs unless behavior intentionally
-changes.
+Mirror the affected domain under `tests/server/lib/` or `tests/client/lib/`. Test scene data in
+`nativeCaptions.spec.ts` and visual rules in `src-tauri/src/render/`. Preview controls use the
+presented frame geometry. Keep font measurement, fitting and collision handling in Rust. Report
+missing resources or hardware when a check cannot run. Keep established reference outputs unless
+behavior intentionally changes.
 
 ## Builds and releases
 

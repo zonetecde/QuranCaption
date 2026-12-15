@@ -1,22 +1,7 @@
 import { describe, expect, test } from 'vitest';
-import {
-	getDecorativeBracketCss,
-	getDecorativeBracketGlyphs
-} from '$lib/render/decorativeBrackets';
+import { getDecorativeBracketGlyphs } from '$lib/render/decorativeBrackets';
 
 describe('decorativeBrackets', () => {
-	describe('getDecorativeBracketCss', () => {
-		test('retourne le CSS inline utilisant la police QPC2BSML', () => {
-			const css = getDecorativeBracketCss();
-			expect(css).toContain("font-family: 'QPC2BSML'");
-			expect(css).toContain('display: inline-block');
-		});
-
-		test('retourne toujours la même valeur (fonction pure)', () => {
-			expect(getDecorativeBracketCss()).toBe(getDecorativeBracketCss());
-		});
-	});
-
 	describe('getDecorativeBracketGlyphs', () => {
 		test('retourne LM pour la paire par défaut', () => {
 			const result = getDecorativeBracketGlyphs('LM');

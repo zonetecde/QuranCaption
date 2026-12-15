@@ -1,21 +1,4 @@
 /**
- * Fonctions utilitaires pour les crochets décoratifs qui encadrent
- * le texte arabe dans l'overlay vidéo.
- *
- * Les crochets sont des glyphes issus d'une police dédiée (QPC2BSML)
- * qui propose plusieurs paires décoratives (LM, NO, PQ, RS, TU, VW, XY, etc.).
- */
-
-/**
- * Génère le CSS inline pour les crochets décoratifs.
- * Utilise la police QPC2BSML qui contient les glyphes décoratifs.
- * @returns CSS inline à appliquer aux `<span>` des crochets.
- */
-export function getDecorativeBracketCss(): string {
-	return "font-family: 'QPC2BSML', serif; display: inline-block;";
-}
-
-/**
  * Détermine la paire de glyphes (ouvrant/fermant) à utiliser pour les crochets décoratifs.
  * Parse la chaîne brute du style `decorative-brackets-font-family` (ex: "LM", "N O", "P/Q")
  * et retourne les deux caractères correspondants.

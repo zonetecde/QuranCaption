@@ -98,7 +98,7 @@ export function prepareGesture(
 	}
 	/** @returns {void} Arrête la lecture à la première modification effective. */
 	function start(): void {
-		frame.pauseAt?.(frame.sampleUs);
+		frame.pauseAt(frame.sampleUs);
 		history.begin(resize ? 'resize subtitle' : 'drag style position');
 		if (!resize) {
 			project.projectEditorState.videoPreview.showAlignmentGridWhileDragging = true;
@@ -107,7 +107,7 @@ export function prepareGesture(
 				for (const layer of frame.layers)
 					if (layer.id !== id && layer.native.collisionY)
 						offsets[layer.id] = layer.native.collisionY;
-				frame.setSubtitleDrag?.({ target: id, timeMs: time, offsets });
+				frame.setSubtitleDrag({ target: id, timeMs: time, offsets });
 			}
 		}
 	}
@@ -156,7 +156,7 @@ export function prepareGesture(
 	function finish(cancel: boolean): void {
 		if (!written.size) return;
 		if (!resize) {
-			if (subtitle) frame.setSubtitleDrag?.();
+			if (subtitle) frame.setSubtitleDrag();
 			project.projectEditorState.videoPreview.showAlignmentGridWhileDragging = false;
 		}
 		if (cancel) history.cancel();

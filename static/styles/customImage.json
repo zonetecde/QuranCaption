@@ -10,8 +10,6 @@
 			"description": "Path to the image file",
 			"value": "",
 			"valueType": "file",
-			"css": "",
-			"tailwind": false,
 			"icon": "text_fields"
 		},
 		{
@@ -23,8 +21,6 @@
 			"valueMin": 0.05,
 			"valueMax": 4,
 			"step": 0.05,
-			"css": "",
-			"tailwind": false,
 			"icon": "zoom_in"
 		},
 		{
@@ -35,8 +31,6 @@
 			"valueType": "number",
 			"valueMin": -540,
 			"valueMax": 540,
-			"css": "",
-			"tailwind": false,
 			"icon": "vertical_align_center"
 		},
 		{
@@ -47,8 +41,6 @@
 			"valueType": "number",
 			"valueMin": -960,
 			"valueMax": 960,
-			"css": "",
-			"tailwind": false,
 			"icon": "horizontal_rule"
 		},
 		{
@@ -57,8 +49,6 @@
 			"description": "Always show the text (ignore timing)",
 			"value": true,
 			"valueType": "boolean",
-			"css": "",
-			"tailwind": false,
 			"icon": "visibility"
 		},
 		{
@@ -67,8 +57,6 @@
 			"description": "Configure multiple appearance ranges",
 			"value": [{ "startTime": 0, "endTime": 10000 }],
 			"valueType": "time-ranges",
-			"css": "",
-			"tailwind": false,
 			"icon": "access_time"
 		},
 		{
@@ -77,8 +65,6 @@
 			"description": "Change the time where the text appears",
 			"value": 0,
 			"valueType": "time",
-			"css": "",
-			"tailwind": false,
 			"icon": "access_time"
 		},
 		{
@@ -87,8 +73,6 @@
 			"description": "Change the time where the text disappears",
 			"value": 10000,
 			"valueType": "time",
-			"css": "",
-			"tailwind": false,
 			"icon": "access_time"
 		},
 		{
@@ -97,8 +81,6 @@
 			"description": "Make the image appear above/below the background overlay",
 			"value": true,
 			"valueType": "boolean",
-			"css": "",
-			"tailwind": false,
 			"icon": "layers"
 		},
 		{
@@ -110,8 +92,6 @@
 			"valueMin": 0,
 			"valueMax": 1,
 			"step": 0.05,
-			"css": "",
-			"tailwind": false,
 			"icon": "opacity"
 		}
 	]

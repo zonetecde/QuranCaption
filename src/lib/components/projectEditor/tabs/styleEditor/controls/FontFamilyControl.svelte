@@ -142,7 +142,9 @@
 			(font.preview === 'qpc1' && QPCFontProvider.qpc1Glyphs) ||
 			(font.preview === 'qpc2' && QPCFontProvider.qpc2Glyphs)
 		) {
-			return QPCFontProvider.getFontNameForVerse(1, 1, font.preview === 'qpc1' ? '1' : '2');
+			const family = QPCFontProvider.getFontNameForVerse(1, 1, font.preview === 'qpc1' ? '1' : '2');
+			QPCFontProvider.loadEditorPages(family);
+			return family;
 		}
 		return font.preview.startsWith('qpc') ? 'Hafs' : font.value;
 	}

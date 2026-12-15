@@ -83,15 +83,19 @@ for (const file of files) {
 			file
 		) ||
 		/^src\/lib\/editor\/(selection|styles)\//.test(file);
-	if (
-		(core || render || command || isolated || file.endsWith('/verticalDrag.ts')) &&
-		/\bglobalState\b/.test(text)
-	)
+	if ((core || render || command || isolated) && /\bglobalState\b/.test(text))
 		failures.push(file + ' reads globalState');
 	if ((command || render) && /\b(ProjectHistoryManager|projectEditorState)\b/.test(text))
 		failures.push(file + ' depends on the active editor');
 	if (core && /\b(window|document\.createElement|HTMLElement|localStorage|navigator)\b/.test(text))
 		failures.push(file + ' requires a browser');
+	if (
+		(render || file.includes('/projectEditor/videoPreview/')) &&
+		/\b(?:measureText|getClientRects|createRange|loadEditorPages|generateCSSForComposite|generateTailwind)\s*\(|document\.fonts\b|data-overlay-layer|subtitles-container|subtitles-backgrounds/.test(
+			text
+		)
+	)
+		failures.push(file + ' duplicates native text layout or video composition');
 	const links = [];
 	const scripts = file.endsWith('.svelte')
 		? [...text.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('\n')

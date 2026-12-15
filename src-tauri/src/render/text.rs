@@ -79,6 +79,17 @@ impl Atlas {
                 return Err("video-dimension".into());
             }
             for r in &mut c.rows {
+                // Les libellés ont une largeur fixe de 700 unités logiques, sauf surcharge explicite.
+                if !r.subtitle
+                    && matches!(
+                        r.id.as_str(),
+                        "surah-name" | "reciter-name" | "verse-number"
+                    )
+                {
+                    r.styles
+                        .entry("width".into())
+                        .or_insert_with(|| Value::from(70000. / c.size[0]));
+                }
                 let mut h = DefaultHasher::new();
                 c.size.map(f32::to_bits).hash(&mut h);
                 r.subtitle.hash(&mut h);
@@ -691,7 +702,7 @@ pub struct Upload<'a> {
 }
 
 impl State<'_> {
-    /// Prépare la teinte, son masque et les cinq points de courbe de helpers/overlayCss.ts.
+    /// Prépare la teinte, son masque et les paramètres de la courbe du shader.
     fn overlay(&self) -> Uniforms {
         let visibility = self.num("overlay-enable", 0.).clamp(0., 1.);
         let opacity = (visibility * self.num("overlay-opacity", 1.)).clamp(0., 1.);
@@ -763,6 +774,38 @@ impl State<'_> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// Les apparitions peuvent se chevaucher et les sous-titres utilisent deux demi-fondus.
+    #[test]
+    fn overlapping_decorations_and_subtitle_fades() {
+        let ranges = [[0., 200.], [150., 400.]];
+        assert_eq!(fade(&ranges, 160., 100., false), 0.4);
+        assert_eq!(fade(&ranges, 190., 100., false), 0.4);
+        assert_eq!(fade(&ranges, 450., 100., false), 0.);
+        for (t, value) in [(25., 0.5), (100., 1.), (175., 0.5), (225., 0.)] {
+            assert_eq!(fade(&ranges[..1], t, 100., true), value);
+        }
+    }
+
+    /// Une unité traduite peut suivre plusieurs mots et disparaître dans les silences.
+    #[test]
+    fn translated_unit_tracks_multiple_words() {
+        let mut row: Row = serde_json::from_value(json!({
+            "id": "fr", "times": [[0, 100], [150, 250], [250, 350]],
+            "styles": {"wbw-show-current-word-only": true, "wbw-persist-color": true},
+            "runs": [{"text": "Au nom", "words": [0, 1]}]
+        }))
+        .unwrap();
+        for (t, opacity) in [(50., 0.8), (120., 0.), (160., 0.4), (200., 0.8), (300., 0.)] {
+            let state = State::new(&row, 0, t, 20.);
+            let run = &row.runs[0];
+            let (i, p) = state.highlight(run);
+            assert_eq!(state.opacity(run, i, p, 0.8), opacity);
+        }
+        row.styles
+            .insert("wbw-show-current-word-only".into(), json!(false));
+        assert_eq!(State::new(&row, 0, 300., 20.).highlight(&row.runs[0]).1, 1.);
+    }
 
     /// Contrôle les paramètres réellement envoyés au shader de composition.
     #[test]

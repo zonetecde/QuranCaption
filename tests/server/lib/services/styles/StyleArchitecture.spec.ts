@@ -2,11 +2,7 @@ import { getProjectSession } from '$lib/editor/session/projectSession';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { Category, Style, StylesData, VideoStyle } from '$lib/classes/styles';
-import {
-	CustomTextClip,
-	PredefinedSubtitleClip,
-	SubtitleClip
-} from '$lib/classes/timeline/clips/Clip.svelte';
+import { CustomTextClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { CustomTextTrack } from '$lib/classes/timeline/tracks';
 import globalDefinitions from '../../../../../static/styles/globalStyles.json';
@@ -22,11 +18,7 @@ import {
 import { applyStyleMutation, coerceStyleValue } from '$lib/services/styles/StyleMutationService';
 import { applySegmentationRiwayahToProject } from '$lib/services/segmentation/riwayah';
 import type { Project } from '$lib/classes/project/Project';
-import {
-	isWordByWordVisualEnabled,
-	resolveOverlayVisualState,
-	resolveTimedVisualState
-} from '$lib/services/styles/StyleVisualResolver';
+import { isWordByWordVisualEnabled } from '$lib/services/styles/StyleVisualResolver';
 
 describe('style architecture modules', () => {
 	afterEach(() => vi.unstubAllGlobals());
@@ -68,10 +60,10 @@ describe('style architecture modules', () => {
 		expect(customComposite.getCompositeStyle('rotation')!.value).toBe(0);
 		customComposite.getCompositeStyle('rotation')!.value = 35;
 		expect(await content.videoStyle.ensureStylesSchemaUpToDate(content)).toBe(false);
-		expect(customComposite.generateCSSForComposite()).toContain('rotate: 35deg;');
+		expect(customComposite.getCompositeStyle('rotation')?.value).toBe(35);
 	});
 
-	it('refreshes legacy outline CSS and maximum without changing values, overrides or keyframes', async () => {
+	it('refreshes outline maximum without changing values, overrides or keyframes', async () => {
 		const catalogs: Record<string, unknown> = {
 			'./styles/globalStyles.json': globalDefinitions,
 			'./styles/styles.json': subtitleDefinitions,
@@ -85,8 +77,7 @@ describe('style architecture modules', () => {
 		const outline = new Style({
 			id: 'text-outline',
 			value: 5,
-			valueMax: 10,
-			css: 'text-shadow: old;'
+			valueMax: 10
 		});
 		outline.keyframes = [{ time: 1000, value: 3 }];
 		const subtitles = new StylesData('arabic', [
@@ -94,7 +85,7 @@ describe('style architecture modules', () => {
 		]);
 		subtitles.overrides = { 101: { 'text-outline': 2.5 } };
 		subtitles.overrideKeyframes = { 101: { 'text-outline': [{ time: 2000, value: 4 }] } };
-		const child = new Style({ id: 'text-outline', value: 6, css: 'text-shadow: old !important;' });
+		const child = new Style({ id: 'text-outline', value: 6 });
 		const composite = new Style({
 			id: 'surah-latin-text-style',
 			valueType: 'composite',
@@ -106,10 +97,6 @@ describe('style architecture modules', () => {
 		];
 
 		expect(await videoStyle.ensureStylesSchemaUpToDate()).toBe(true);
-		for (const style of [outline, child]) {
-			expect(style.css).toContain('-webkit-text-stroke:');
-			expect(style.css).not.toContain('text-shadow:');
-		}
 		expect(outline).toMatchObject({ value: 5, valueMax: 20 });
 		expect(child.value).toBe(6);
 		expect(outline.keyframes).toEqual([{ time: 1000, value: 3 }]);
@@ -279,90 +266,6 @@ describe('style architecture modules', () => {
 		expect(JSON.stringify(legacy)).not.toContain('"ui"');
 	});
 
-	it('resolves identical overlay and timing values for every adapter', () => {
-		const styles = new StylesData('global', [
-			new Category({
-				id: 'overlay',
-				styles: [
-					new Style({ id: 'overlay-enable', value: true }),
-					new Style({ id: 'overlay-blur', value: 4 }),
-					new Style({ id: 'overlay-opacity', value: 0.5 }),
-					new Style({ id: 'overlay-color', value: '#112233' }),
-					new Style({ id: 'background-overlay-mode', value: 'uniform' }),
-					new Style({ id: 'background-overlay-fade-intensity', value: 0.8 }),
-					new Style({ id: 'background-overlay-fade-coverage', value: 60 }),
-					new Style({ id: 'background-overlay-fade-softness', value: 0.6 }),
-					new Style({ id: 'background-overlay-fade-curve', value: 'smooth' }),
-					new Style({ id: 'background-overlay-fade-invert', value: true }),
-					new Style({ id: 'background-overlay-fade-position-x', value: 0.4 }),
-					new Style({ id: 'background-overlay-fade-position-y', value: 0.7 }),
-					new Style({ id: 'background-overlay-fade-width', value: 1.2 }),
-					new Style({ id: 'background-overlay-fade-height', value: 0.8 }),
-					new Style({ id: 'overlay-custom-css', value: 'mix-blend-mode: multiply' })
-				]
-			}),
-			new Category({
-				id: 'surah-name',
-				styles: [
-					new Style({ id: 'show-surah-name', value: true }),
-					new Style({ id: 'surah-name-always-show', value: false }),
-					new Style({ id: 'surah-name-time-appearance', value: 500 }),
-					new Style({ id: 'surah-name-time-disappearance', value: 2500 })
-				]
-			})
-		]);
-		styles.setStyleForClips([7], 'overlay-blur', 9);
-		styles.setStyleForClips([7], 'background-overlay-fade-width', 1.7);
-
-		expect(resolveOverlayVisualState(styles, 7)).toMatchObject({
-			enable: true,
-			blur: 9,
-			fadeSoftness: 0.6,
-			fadeCurve: 'smooth',
-			fadeInvert: true,
-			fadePositionX: 0.4,
-			fadePositionY: 0.7,
-			fadeWidth: 1.7,
-			fadeHeight: 0.8
-		});
-		expect(
-			resolveTimedVisualState(styles, {
-				enabled: 'show-surah-name',
-				alwaysShow: 'surah-name-always-show',
-				startTime: 'surah-name-time-appearance',
-				endTime: 'surah-name-time-disappearance'
-			})
-		).toEqual({ enabled: true, alwaysShow: false, startTime: 500, endTime: 2500 });
-	});
-
-	it('ignores stored blur when the overlay is disabled globally or for a clip', () => {
-		const styles = new StylesData('global', [
-			new Category({
-				id: 'overlay',
-				styles: [
-					new Style({ id: 'overlay-enable', value: false }),
-					new Style({ id: 'overlay-blur', value: 5.5 })
-				]
-			})
-		]);
-
-		expect(resolveOverlayVisualState(styles)).toMatchObject({ enable: false, blur: 0 });
-		expect(styles.findStyle('overlay-blur')?.value).toBe(5.5);
-
-		styles.setStyleForClips([7], 'overlay-enable', true);
-		expect(resolveOverlayVisualState(styles, 7)).toMatchObject({ enable: true, blur: 5.5 });
-
-		styles.findStyle('overlay-enable')!.value = true;
-		styles.setStyleForClips([7], 'overlay-enable', false);
-		styles.setStyleForClips([7], 'overlay-blur', 9);
-		expect(resolveOverlayVisualState(styles)).toMatchObject({ enable: true, blur: 5.5 });
-		expect(resolveOverlayVisualState(styles, 7)).toMatchObject({ enable: false, blur: 0 });
-		expect(styles.getEffectiveValue('overlay-blur', 7)).toBe(9);
-
-		styles.setStyleForClips([7], 'overlay-enable', true);
-		expect(resolveOverlayVisualState(styles, 7)).toMatchObject({ enable: true, blur: 9 });
-	});
-
 	it('keeps scope, coercion and Arabic invariants in one mutation', () => {
 		const riwayahStyle = new Style({ id: 'riwayah', value: 'Hafs', valueType: 'select' });
 		const mushafStyle = new Style({ id: 'mushaf-style', value: 'Uthmani', valueType: 'select' });
@@ -503,225 +406,6 @@ describe('style architecture modules', () => {
 			'enable-wbw-current-word-opacity': false
 		};
 		expect(isWordByWordVisualEnabled((id) => values[id] ?? false)).toBe(true);
-	});
-
-	it('renders IndoPak right to left with the saved direction toggle disabled', () => {
-		const clip = new SubtitleClip(0, 1_000, 78, 30, 0, 4, 'text', [], true, true);
-		const arabicStyles = new StylesData('arabic', subtitleDefinitions as RawCategoryDefinition[]);
-		arabicStyles.setStyle('mushaf-style', 'Indopak');
-		arabicStyles.setStyle('text-direction', false);
-		const videoStyle = new VideoStyle();
-		videoStyle.styles = [arabicStyles];
-		const originalProject = globalState.currentProject;
-		globalState.currentProject = {
-			content: { videoStyle, timeline: { getSubtitleTrack: () => ({ getClipById: () => clip }) } }
-		} as never;
-		getProjectSession(globalState.currentProject!).history.observe(clip);
-
-		try {
-			expect(arabicStyles.generateCSS(clip.id)).toContain('direction: rtl;');
-		} finally {
-			globalState.currentProject = originalProject;
-		}
-	});
-
-	it('forces the bundled riwayah font for Quran clips', () => {
-		const clip = new SubtitleClip(0, 1_000, 1, 2, 0, 3, 'text', [], true, true);
-		const arabicStyles = new StylesData('arabic', [
-			new Category({
-				id: 'general',
-				styles: [
-					new Style({ id: 'riwayah', value: 'Warsh', valueType: 'select' }),
-					new Style({ id: 'mushaf-style', value: 'Uthmani', valueType: 'select' })
-				]
-			}),
-			new Category({
-				id: 'text',
-				styles: [
-					new Style({
-						id: 'font-family',
-						value: 'SomeCustomFont',
-						valueType: 'select',
-						css: "font-family: '{value}', sans-serif;"
-					})
-				]
-			})
-		]);
-		const videoStyle = new VideoStyle();
-		videoStyle.styles = [arabicStyles];
-		const originalProject = globalState.currentProject;
-		globalState.currentProject = {
-			content: {
-				videoStyle,
-				timeline: { getSubtitleTrack: () => ({ getClipById: () => clip }) }
-			}
-		} as never;
-		getProjectSession(globalState.currentProject!).history.observe(clip);
-
-		try {
-			expect(arabicStyles.generateCSS(clip.id)).toContain('font-family: warsh10, sans-serif;');
-		} finally {
-			globalState.currentProject = originalProject;
-		}
-	});
-
-	it('forces the individually selected riwayah font for Quran clips', () => {
-		const clip = new SubtitleClip(0, 1_000, 1, 2, 0, 3, 'text', [], true, true);
-		const arabicStyles = new StylesData('arabic', [
-			new Category({
-				id: 'general',
-				styles: [
-					new Style({ id: 'riwayah', value: 'Hafs', valueType: 'select' }),
-					new Style({ id: 'mushaf-style', value: 'Uthmani', valueType: 'select' })
-				]
-			}),
-			new Category({
-				id: 'text',
-				styles: [
-					new Style({
-						id: 'font-family',
-						value: 'Hafs',
-						valueType: 'select',
-						css: "font-family: '{value}', sans-serif;"
-					})
-				]
-			})
-		]);
-		arabicStyles.setStyleForClips([clip.id], 'riwayah', 'Warsh');
-		const videoStyle = new VideoStyle();
-		videoStyle.styles = [arabicStyles];
-		const originalProject = globalState.currentProject;
-		globalState.currentProject = {
-			content: {
-				videoStyle,
-				timeline: { getSubtitleTrack: () => ({ getClipById: () => clip }) }
-			}
-		} as never;
-		getProjectSession(globalState.currentProject!).history.observe(clip);
-
-		try {
-			expect(arabicStyles.generateCSS(clip.id)).toContain('font-family: warsh10, sans-serif;');
-		} finally {
-			globalState.currentProject = originalProject;
-		}
-	});
-
-	it('renders the selected calligraphic basmala with its bundled font', () => {
-		const clip = new PredefinedSubtitleClip(0, 1_000, 'Basmala');
-		const arabicStyles = new StylesData('arabic', [
-			new Category({
-				id: 'general',
-				styles: [
-					new Style({ id: 'riwayah', value: 'Hafs', valueType: 'select' }),
-					new Style({ id: 'mushaf-style', value: 'Uthmani', valueType: 'select' }),
-					new Style({ id: 'basmala-style', value: '122', valueType: 'select' }),
-					new Style({ id: 'basmala-scale', value: 125, valueType: 'number' })
-				]
-			}),
-			new Category({
-				id: 'text',
-				styles: [
-					new Style({
-						id: 'font-family',
-						value: 'QPC2',
-						valueType: 'select',
-						css: "font-family: '{value}', sans-serif;"
-					}),
-					new Style({
-						id: 'letter-spacing',
-						value: 2,
-						valueType: 'number',
-						css: 'letter-spacing: {value}px;'
-					})
-				]
-			}),
-			new Category({
-				id: 'animation',
-				styles: [
-					new Style({ id: 'scale', value: 80, valueType: 'number', css: '--scale: {value}%;' })
-				]
-			})
-		]);
-		const videoStyle = new VideoStyle();
-		videoStyle.styles = [arabicStyles];
-		const originalProject = globalState.currentProject;
-		globalState.currentProject = {
-			content: {
-				videoStyle,
-				timeline: { getSubtitleTrack: () => ({ getClipById: () => clip }) }
-			}
-		} as never;
-		getProjectSession(globalState.currentProject!).history.observe(clip);
-
-		try {
-			expect(clip.getText()).toBe('122');
-			expect(arabicStyles.generateCSS(clip.id)).toContain('font-family: Basmalah;');
-			expect(arabicStyles.generateCSS(clip.id)).toContain('letter-spacing: 0px !important;');
-			expect(arabicStyles.generateCSS(clip.id)).toContain('--scale: 125%;');
-			arabicStyles.findStyle('basmala-style')!.value = 'current-font';
-			expect(arabicStyles.generateCSS(clip.id)).toContain('letter-spacing: 2px;');
-			expect(arabicStyles.generateCSS(clip.id)).not.toContain('letter-spacing: 0px');
-		} finally {
-			globalState.currentProject = originalProject;
-		}
-	});
-
-	it('renders the selected calligraphic istiadha with its bundled font', () => {
-		const clip = new PredefinedSubtitleClip(0, 1_000, "Isti'adha");
-		const arabicStyles = new StylesData('arabic', [
-			new Category({
-				id: 'general',
-				styles: [
-					new Style({ id: 'istiadha-style', value: '16', valueType: 'select' }),
-					new Style({ id: 'istiadha-scale', value: 125, valueType: 'number' })
-				]
-			}),
-			new Category({
-				id: 'text',
-				styles: [
-					new Style({
-						id: 'font-family',
-						value: 'QPC2',
-						valueType: 'select',
-						css: "font-family: '{value}', sans-serif;"
-					}),
-					new Style({
-						id: 'letter-spacing',
-						value: -2,
-						valueType: 'number',
-						css: 'letter-spacing: {value}px;'
-					})
-				]
-			}),
-			new Category({
-				id: 'animation',
-				styles: [
-					new Style({ id: 'scale', value: 80, valueType: 'number', css: '--scale: {value}%;' })
-				]
-			})
-		]);
-		const videoStyle = new VideoStyle();
-		videoStyle.styles = [arabicStyles];
-		const originalProject = globalState.currentProject;
-		globalState.currentProject = {
-			content: {
-				videoStyle,
-				timeline: { getSubtitleTrack: () => ({ getClipById: () => clip }) }
-			}
-		} as never;
-		getProjectSession(globalState.currentProject!).history.observe(clip);
-
-		try {
-			expect(clip.getText()).toBe('16');
-			expect(arabicStyles.generateCSS(clip.id)).toContain('font-family: Elgharib-istieadha;');
-			expect(arabicStyles.generateCSS(clip.id)).toContain('letter-spacing: 0px !important;');
-			expect(arabicStyles.generateCSS(clip.id)).toContain('--scale: 125%;');
-			arabicStyles.findStyle('istiadha-style')!.value = 'current-font';
-			expect(arabicStyles.generateCSS(clip.id)).toContain('letter-spacing: -2px;');
-			expect(arabicStyles.generateCSS(clip.id)).not.toContain('letter-spacing: 0px');
-		} finally {
-			globalState.currentProject = originalProject;
-		}
 	});
 
 	it('preserves Hafs clip data across repeated riwayah style round trips', () => {

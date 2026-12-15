@@ -245,7 +245,7 @@ function values(
 	for (const category of styles.categories)
 		for (const item of category.styles) {
 			const k = item.id as StyleName;
-			if (item.valueType === 'composite' || k.startsWith('reactive-')) continue;
+			if (item.valueType === 'composite') continue;
 			if (
 				target === 'global' &&
 				!/^(overlay-|background-overlay-|fade-duration|anti-collision|spacing|video-frame-)/.test(k)
@@ -277,7 +277,7 @@ function layers(
 		(active instanceof SubtitleClip || active instanceof SpeechClip) && active.visualMergeGroupId
 			? source.subtitles.getVisualMergeGroupForClipId(active.id)
 			: null;
-	const rows: Layer[] = nativeDecorations(source, time, active, size[0], size[1]);
+	const rows: Layer[] = nativeDecorations(source, time, active);
 	for (const id of targets) {
 		const merged = group && isVisualMergeTargetMerged(group, id) ? group : null;
 		const ref = merged?.firstClip ?? active;
@@ -288,7 +288,7 @@ function layers(
 			(s['background-enable'] || s['border-enable']) &&
 			(s['always-show'] || !source.project.content.timeline.getCustomClipTrack()?.hidden)
 		) {
-			// StyleCssGenerator ne produit de règle que pour le sélecteur hexadécimal.
+			// Seul le sélecteur hexadécimal fournit la couleur de base.
 			// Un fond déclaré via CSS est appliqué ensuite, avec son propre canal alpha.
 			if (!String(s['background-color']).startsWith('#')) s['background-color'] = 'transparent';
 			row.background = s['always-show']

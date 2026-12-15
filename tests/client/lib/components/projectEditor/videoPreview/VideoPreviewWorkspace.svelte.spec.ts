@@ -543,6 +543,17 @@ test('drops a transition at a cut, keeps the clips in place and undoes the chang
 		document.dispatchEvent(new PointerEvent('pointermove', drag));
 		await tick();
 		expect(container.querySelector('[data-transition-draft]')).not.toBeNull();
+		for (const event of [new PointerEvent('pointercancel', drag), new Event('blur')]) {
+			if (event.type === 'blur') window.dispatchEvent(event);
+			else document.dispatchEvent(event);
+			await tick();
+			expect(container.querySelector('[data-transition-draft]')).toBeNull();
+			expect(track.transitions).toEqual([]);
+			expect(ProjectHistoryManager.undo()).toBe(false);
+			item!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+			document.dispatchEvent(new PointerEvent('pointermove', drag));
+			await tick();
+		}
 		document.dispatchEvent(new PointerEvent('pointerup', drag));
 		await tick();
 		expect(track.transitions).toMatchObject([

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { clearSelection, selectAllSubtitles } from '$lib/editor/selection';
 	import { display } from '$lib/runes/display.svelte';
 	import type { VisualMergeMode } from '$lib/classes/Clip.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -103,7 +104,7 @@
 			type="button"
 			class="material-icons size-10 text-primary shrink-0"
 			aria-label={$LL.common.selectAll()}
-			onclick={() => globalState.getStylesState.selectAllSubtitles()}>select_all</button
+			onclick={() => selectAllSubtitles(globalState.currentProject!)}>select_all</button
 		>
 	{/if}
 	<div
@@ -256,7 +257,7 @@
 				class="text-secondary hover:text-primary"
 				title={$LL.editor.clearSelection()}
 				aria-label={$LL.editor.clearSelection()}
-				onclick={() => globalState.getStylesState.clearSelection()}
+				onclick={() => clearSelection(globalState.currentProject!)}
 			>
 				<span class="material-icons-outlined text-base">close</span>
 			</button>
@@ -323,7 +324,7 @@
 				class="text-secondary hover:text-primary"
 				title={$LL.editor.clearSelection()}
 				aria-label={$LL.editor.clearSelection()}
-				onclick={() => globalState.getStylesState.clearSelection()}
+				onclick={() => clearSelection(globalState.currentProject!)}
 			>
 				<span class="material-icons-outlined text-base">close</span>
 			</button>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { clearSelection, selectAllSubtitles } from '$lib/editor/selection';
 	import { display } from '$lib/runes/display.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -53,7 +54,7 @@
 			key: globalState.settings!.shortcuts.EDITING.SELECT_ALL_SUBTITLES,
 			enabled: () =>
 				globalState.currentProject?.projectEditorState.currentTab === ProjectEditorTabs.Style,
-			onKeyDown: () => globalState.getStylesState.selectAllSubtitles()
+			onKeyDown: () => selectAllSubtitles(globalState.currentProject!)
 		})
 	);
 </script>
@@ -123,14 +124,14 @@
 						type="button"
 						class="material-icons size-11"
 						aria-label={$LL.common.selectAll()}
-						onclick={() => globalState.getStylesState.selectAllSubtitles()}>select_all</button
+						onclick={() => selectAllSubtitles(globalState.currentProject!)}>select_all</button
 					>
 					<button
 						type="button"
 						class="material-icons size-11"
 						aria-label={$LL.editor.clearSelection()}
 						use:androidBackButton={() => (timelineOpen = false)}
-						onclick={() => globalState.getStylesState.clearSelection()}>deselect</button
+						onclick={() => clearSelection(globalState.currentProject!)}>deselect</button
 					>
 				{/if}
 			</nav>

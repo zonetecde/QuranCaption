@@ -433,10 +433,12 @@
 	 * Supprime le dernier sous-titre de la timeline (shortcut REMOVE_LAST_SUBTITLE).
 	 */
 	export function removeLastSubtitle(): void {
+		const project = globalState.currentProject;
+		if (!project) return;
 		const target =
-			globalState.getSubtitlesEditorState.editSubtitle ??
-			globalState.getRecitationTrack.getLastClip();
-		if (target) removeSubtitles(target.id);
+			project.projectEditorState.subtitlesEditor.editSubtitle ??
+			project.content.timeline.getRecitationTrack().getLastClip();
+		if (target) removeSubtitles(project, target);
 	}
 
 	/**

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { globalState } from '$lib/runes/main.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { onMount, untrack } from 'svelte';
@@ -101,7 +102,9 @@
 				<AutocompleteInput
 					bind:value={inputValue}
 					suggestions={inputType === 'speakers'
-						? SpeakersManager.getSpeakersWithCustomOnes().map((r) => r.label)
+						? SpeakersManager.getSpeakersWithCustomOnes(globalState.userProjectsDetails).map(
+								(r) => r.label
+							)
 						: RecitersManager.reciters.map((r) => r.latin)}
 					placeholder={inputType === 'speakers'
 						? $LL.home.searchSpeakers()

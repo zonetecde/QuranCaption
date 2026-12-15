@@ -1,3 +1,4 @@
+import type { TimelineClipboard } from '$lib/editor/timelineClipboard';
 import { AssetClip, TrackType, type Project, type Track } from '$lib/classes';
 import type { TrackTransition } from '$lib/core/transitions';
 import { removeTransition } from '$lib/editor/timelineTransitions';
@@ -9,12 +10,11 @@ import {
 	linkTimelineClips,
 	unlinkTimelineClips,
 	splitTimelineClips,
-	type TimelineClipboard
+	duplicateTimelineClips
 } from '$lib/editor/timelineEdits';
 
 type Selection = {
-	projectId: number;
-	project?: Project;
+	project: Project;
 	trackType: TrackType;
 	clipId: number;
 	ids?: number[];
@@ -50,7 +50,7 @@ export function inspectedTransition(): { track: Track; transition: TrackTransiti
  */
 export function selectTimelineTransition(track: Track, transition: TrackTransition): void {
 	const project = globalState.currentProject;
-	if (!project) return;
+	if (!project?.content.timeline.tracks.includes(track)) return;
 	timelineAssetSelection.current = null;
 	selectedTransition = {
 		project,
@@ -78,21 +78,13 @@ export function inspectedMedia(): { track: Track; clip: AssetClip } | undefined 
 	}
 }
 
-let clipboard = $state.raw<{ project: Project; type: TrackType; data: TimelineClipboard } | null>(
-	null
-);
+let clipboard = $state.raw<{ type: TrackType; data: TimelineClipboard } | null>(null);
 
 /** @returns {number[]} Occurrences explicitement choisies dans la session visible. */
 export function selectedClipIds(): number[] {
 	const project = globalState.currentProject;
 	const selection = timelineAssetSelection.current;
-	if (
-		!project ||
-		!selection ||
-		selection.projectId !== project.detail.id ||
-		(selection.project && selection.project !== project)
-	)
-		return [];
+	if (!project || !selection || selection.project !== project) return [];
 	return selection.ids ?? [selection.clipId];
 }
 
@@ -119,6 +111,7 @@ export function selectTimelineClip(
 	preserve = false
 ): void {
 	const project = globalState.currentProject;
+	if (project && !project.content.timeline.tracks.includes(track)) return;
 	clearTransitionSelection();
 	if (!project || clipId === null) {
 		timelineAssetSelection.current = null;
@@ -140,7 +133,6 @@ export function selectTimelineClip(
 			: [clipId];
 	timelineAssetSelection.current = next.length
 		? {
-				projectId: project.detail.id,
 				project,
 				trackType: track.type,
 				clipId: additive && already ? next.at(-1)! : clipId,
@@ -158,7 +150,7 @@ export function isTimelineClipSelected(track: Track, clipId: number | null): boo
 export function canPasteTimelineAsset(type?: TrackType): boolean {
 	return (
 		!!clipboard &&
-		clipboard.project === globalState.currentProject &&
+		clipboard.data.project === globalState.currentProject &&
 		(!type || clipboard.type === type)
 	);
 }
@@ -178,19 +170,15 @@ export function editTimelineAsset(
 	if (!project || !ids.length) return false;
 	const owner =
 		track ?? project.content.timeline.tracks.find((t) => t.clips.some((c) => c.id === ids[0]));
-	if (!owner) return false;
+	if (!owner || !project.content.timeline.tracks.includes(owner)) return false;
 	const data = action === 'delete' ? null : copyTimelineClips(project, ids);
 	if (!data && action !== 'delete') return false;
 	if (action !== 'copy') {
-		const removed = [...highlighted];
 		if (!deleteTimelineClips(project, ids)) return false;
-		for (const clipId of removed)
-			if (globalState.getStylesState.isSelectedVideo(clipId))
-				globalState.getStylesState.removeVideoSelection(clipId);
 		timelineAssetSelection.current = null;
 		globalState.updateVideoPreviewUI();
 	}
-	if (data) clipboard = { project, type: owner.type, data };
+	if (data) clipboard = { type: owner.type, data };
 	return true;
 }
 
@@ -203,17 +191,14 @@ export function pasteTimelineAsset(
 ): boolean {
 	const project = globalState.currentProject;
 	if (!project || time === undefined) return false;
-	const data = duplicate
-		? copyTimelineClips(project, selectedClipIds())
-		: canPasteTimelineAsset()
-			? clipboard?.data
+	const ids = duplicate
+		? duplicateTimelineClips(project, selectedClipIds(), time, target)
+		: clipboard && canPasteTimelineAsset()
+			? pasteTimelineClips(project, clipboard.data, time, target)
 			: null;
-	if (!data) return false;
-	const ids = pasteTimelineClips(project, data, time, target);
 	if (!ids?.length) return false;
 	const lane = project.content.timeline.tracks.find((t) => t.clips.some((c) => c.id === ids[0]))!;
 	timelineAssetSelection.current = {
-		projectId: project.detail.id,
 		project,
 		trackType: lane.type,
 		clipId: ids[0],

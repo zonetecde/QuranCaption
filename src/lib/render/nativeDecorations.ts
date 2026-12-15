@@ -5,11 +5,11 @@ import { CustomImageClip, type CustomClip } from '$lib/classes/Clip.svelte';
 import {
 	CustomTextClip,
 	type PredefinedSubtitleClip,
-	type Style,
-	SubtitleClip,
-	type VerseRange,
-	type Project
-} from '$lib/classes';
+	SubtitleClip
+} from '$lib/classes/Clip.svelte';
+import { type Style } from '$lib/classes/videoStyles/Style.svelte';
+import { type VerseRange } from '$lib/classes/VerseRange.svelte';
+import { type Project } from '$lib/classes/Project';
 import type { StyleName } from '$lib/classes/videoStyles/types';
 import { Quran } from '$lib/classes/Quran';
 import RecitersManager from '$lib/classes/Reciter';

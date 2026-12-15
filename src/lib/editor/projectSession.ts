@@ -77,24 +77,24 @@ export function editDocument<T>(instance: object, label: string, mutate: Synchro
 
 /**
  * La fermeture invalide les opérations lancées depuis cette vue, même après réouverture.
- * @param {Project | null} previous Instance quittée.
- * @param {Project | null} next Instance affichée.
- * @param {Editor['onChange']} onChange Observation facultative pour le document affiché.
+ * @param {Project} project Instance quittée.
  * @returns {void}
  */
-export function switchEditor(
-	previous: Project | null,
-	next: Project | null,
-	onChange: Editor['onChange']
-): void {
-	if (previous === next) return;
-	if (previous) {
-		const history = sessions.get(previous)?.history;
-		if (history) history.onChange = undefined;
-		editors.get(previous)?.lifetime.abort();
-		editors.delete(previous);
-	}
-	if (next) editors.set(next, { lifetime: new AbortController(), onChange });
+export function detachEditor(project: Project): void {
+	const history = sessions.get(project)?.history;
+	if (history) history.onChange = undefined;
+	editors.get(project)?.lifetime.abort();
+	editors.delete(project);
+}
+
+/**
+ * Lie la vue à son instance réactive, y compris si Svelte a créé un proxy.
+ * @param {Project} project Instance affichée.
+ * @param {Editor['onChange']} onChange Observation du document affiché.
+ * @returns {void}
+ */
+export function attachEditor(project: Project, onChange: Editor['onChange']): void {
+	editors.set(project, { lifetime: new AbortController(), onChange });
 }
 
 /**

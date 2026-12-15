@@ -38,7 +38,7 @@ vi.mock('$lib/components/projectEditor/tabs/styleEditor/custom/CustomImage.svelt
 	default: (await import('../../../../stubs/EmptyComponent.svelte')).default
 }));
 
-vi.mock('$lib/services/verticalDrag', () => ({
+vi.mock('$lib/components/projectEditor/videoPreview/helpers/verticalDrag', () => ({
 	mouseDrag: () => ({
 		destroy() {}
 	})
@@ -79,7 +79,6 @@ type MockStyleTarget = {
 type MockVideoStyle = {
 	doesTargetStyleExist: (target: string) => boolean;
 	getStylesOfTarget: (target: string) => MockStyleTarget;
-	highlightCategory: () => void;
 };
 
 type VideoOverlayFixture = {
@@ -206,8 +205,7 @@ function createMockVideoStyle(targets: string[]): MockVideoStyle {
 		},
 		getStylesOfTarget(target: string) {
 			return ensureTarget(target);
-		},
-		highlightCategory() {}
+		}
 	};
 }
 
@@ -1065,11 +1063,12 @@ describe('Video overlay subtitle preview', () => {
 		await settleOverlay();
 		const arabicNode = getForegroundArabicNode(component.container)!;
 		const subtitlesContainer = getSubtitlesContainer(component.container)!;
-		const { mouseDrag } = await vi.importActual<typeof import('$lib/services/verticalDrag')>(
-			'$lib/services/verticalDrag'
-		);
+		const { mouseDrag } = await vi.importActual<
+			typeof import('$lib/components/projectEditor/videoPreview/helpers/verticalDrag')
+		>('$lib/components/projectEditor/videoPreview/helpers/verticalDrag');
 		const refreshPreview = vi.spyOn(globalState, 'updateVideoPreviewUI');
 		const action = mouseDrag(arabicNode, {
+			project: globalState.currentProject!,
 			target: 'arabic',
 			verticalStyleId: 'vertical-position',
 			horizontalStyleId: 'horizontal-position'
@@ -1147,10 +1146,11 @@ describe('Video overlay subtitle preview', () => {
 		await settleOverlay();
 		const arabicNode = getForegroundArabicNode(component.container)!;
 		arabicNode.style.setProperty('--reactive-y-position', '30px');
-		const { mouseDrag } = await vi.importActual<typeof import('$lib/services/verticalDrag')>(
-			'$lib/services/verticalDrag'
-		);
+		const { mouseDrag } = await vi.importActual<
+			typeof import('$lib/components/projectEditor/videoPreview/helpers/verticalDrag')
+		>('$lib/components/projectEditor/videoPreview/helpers/verticalDrag');
 		const action = mouseDrag(arabicNode, {
+			project: globalState.currentProject!,
 			target: 'arabic',
 			verticalStyleId: 'vertical-position',
 			horizontalStyleId: 'horizontal-position'
@@ -1198,10 +1198,11 @@ describe('Video overlay subtitle preview', () => {
 		const subtitlesContainer = getSubtitlesContainer(component.container)!;
 		vi.spyOn(arabicNode, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 100, 50));
 		vi.spyOn(translationNode, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 40, 100, 50));
-		const { mouseDrag } = await vi.importActual<typeof import('$lib/services/verticalDrag')>(
-			'$lib/services/verticalDrag'
-		);
+		const { mouseDrag } = await vi.importActual<
+			typeof import('$lib/components/projectEditor/videoPreview/helpers/verticalDrag')
+		>('$lib/components/projectEditor/videoPreview/helpers/verticalDrag');
 		const action = mouseDrag(arabicNode, {
+			project: globalState.currentProject!,
 			target: 'arabic',
 			verticalStyleId: 'vertical-position',
 			horizontalStyleId: 'horizontal-position'

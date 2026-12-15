@@ -1,3 +1,6 @@
+import { importStyles } from '$lib/components/projectEditor/tabs/styleEditor/presets/actions/importActions';
+import { selectSubtitle, selectVideo } from '$lib/editor/selection';
+import { addToEditorTimeline } from '$lib/components/projectEditor/tabs/videoEditor/assetsManager/insertMedia';
 import { VideoStyleSchemaService } from '$lib/classes/videoStyles/VideoStyleSchemaService';
 import {
 	handleRemoveSelectedSubtitles,
@@ -20,6 +23,7 @@ import {
 	editTimelineAsset,
 	pasteTimelineAsset,
 	selectTimelineClip,
+	selectedClipIds,
 	timelineAssetSelection
 } from '$lib/components/projectEditor/timeline/timelineAssetClipboard.svelte';
 import { initializeClassRegistry } from '$lib/classes/ClassRegistry';
@@ -467,7 +471,7 @@ describe('Quran subtitle word boundary resizing', () => {
 		async (exact) => {
 			globalState.currentProject!.projectEditorState.currentTab = ProjectEditorTabs.SubtitlesEditor;
 			left.translations.en = new VerseTranslation('original translation', 'reviewed');
-			globalState.getStylesState.selectOnly(left);
+			selectSubtitle(globalState.currentProject!, left);
 			globalState.getTimelineState.cursorPosition = 2150;
 			await handleSplitSubtitle(exact);
 			const cut = exact ? 2150 : 2000;
@@ -489,6 +493,14 @@ describe('Quran subtitle word boundary resizing', () => {
 		}
 	);
 
+	it('rejects a stale subtitle with the same id when deleting', () => {
+		const copy = new PredefinedSubtitleClip(0, 1000, 'Basmala');
+		copy.id = right.id;
+		removeSubtitles(globalState.currentProject!, copy);
+		expect(track.clips).toEqual([left, right]);
+		expect(ProjectHistoryManager.undo()).toBe(false);
+	});
+
 	it('removes a selection in one transaction while leaving its space empty', () => {
 		const following = new PredefinedSubtitleClip(6000, 6999, 'Basmala');
 		track.clips.push(following);
@@ -507,11 +519,11 @@ describe('Quran subtitle word boundary resizing', () => {
 	});
 
 	it('removing the pending split part clears its reference without closing the other edit', () => {
-		globalState.getStylesState.selectOnly(right);
+		selectSubtitle(globalState.currentProject!, right);
 		const editor = globalState.getSubtitlesEditorState;
 		editor.editSubtitle = left;
 		editor.pendingSplitEditNextId = right.id;
-		removeSubtitles(right.id);
+		removeSubtitles(globalState.currentProject!, right);
 		expect(editor.editSubtitle?.id).toBe(left.id);
 		expect(editor.pendingSplitEditNextId).toBeNull();
 		expect(globalState.getStylesState.selectedSubtitles).toHaveLength(0);
@@ -702,7 +714,11 @@ describe('asset insertion at the cursor', () => {
 	it.each([undefined, 0, 12000])(
 		'adds video and audio at %s with a single undo/redo',
 		async (at) => {
-			await asset.addToTimeline(true, true, false, at);
+			await addToEditorTimeline(
+				globalState.currentProject!,
+				[{ asset, asVideo: true, asAudio: true }],
+				at
+			);
 			const startTime = at ?? 0;
 			for (const track of [globalState.getVideoTrack, globalState.getAudioTrack]) {
 				expect(track.clips).toHaveLength(1);
@@ -719,7 +735,11 @@ describe('asset insertion at the cursor', () => {
 
 	it('inserts into a gap without moving existing clips and keeps chronological order', async () => {
 		globalState.getVideoTrack.clips = [new AssetClip(0, 1000, 1), new AssetClip(9000, 11000, 2)];
-		await asset.addToTimeline(true, false, false, 4000);
+		await addToEditorTimeline(
+			globalState.currentProject!,
+			[{ asset, asVideo: true, asAudio: false }],
+			4000
+		);
 		expect(globalState.getVideoTrack.clips.map((clip) => [clip.startTime, clip.endTime])).toEqual([
 			[0, 1000],
 			[4000, 6000],
@@ -731,7 +751,11 @@ describe('asset insertion at the cursor', () => {
 		'rejects an overlapping insertion at %i without adding either stream',
 		async (startTime) => {
 			globalState.getAudioTrack.clips = [new AssetClip(3000, 4000, 1)];
-			await asset.addToTimeline(true, true, false, startTime);
+			await addToEditorTimeline(
+				globalState.currentProject!,
+				[{ asset, asVideo: true, asAudio: true }],
+				startTime
+			);
 			expect(globalState.getVideoTrack.clips).toHaveLength(0);
 			expect(globalState.getAudioTrack.clips).toHaveLength(1);
 			expect(ModalManager.errorModal).toHaveBeenCalled();
@@ -742,9 +766,49 @@ describe('asset insertion at the cursor', () => {
 		const clip = new AssetClip(0, 1000, 1);
 		clip.loopUntilAudioEnd = true;
 		globalState.getVideoTrack.clips = [clip];
-		await asset.addToTimeline(true, false, false, 4000);
+		await addToEditorTimeline(
+			globalState.currentProject!,
+			[{ asset, asVideo: true, asAudio: false }],
+			4000
+		);
 		expect(globalState.getVideoTrack.clips).toHaveLength(1);
 		expect(ModalManager.errorModal).toHaveBeenCalled();
+	});
+
+	it('does not insert a foreign asset or resume an old probe on reopening the same project', async () => {
+		const project = globalState.currentProject!;
+		const detached = new Asset();
+		detached.id = asset.id;
+		detached.type = AssetType.Video;
+		detached.duration = asset.duration;
+		await addToEditorTimeline(project, [{ asset: detached, asVideo: true, asAudio: false }]);
+		expect(globalState.getVideoTrack.clips).toHaveLength(0);
+		const pending = addToEditorTimeline(project, [{ asset, asVideo: true, asAudio: true }]);
+		globalState.currentProject = null;
+		globalState.currentProject = project;
+		await pending;
+		expect(globalState.getVideoTrack.clips).toHaveLength(0);
+		expect(globalState.getAudioTrack.clips).toHaveLength(0);
+		expect(ProjectHistoryManager.undo()).toBe(false);
+	});
+
+	it('does not overwrite a newer media probe when the old path resolves last', async () => {
+		let finish!: (value: number) => void;
+		vi.mocked(invoke)
+			.mockReturnValueOnce(
+				new Promise<number>((resolve) => {
+					finish = resolve;
+				})
+			)
+			.mockResolvedValueOnce(3200)
+			.mockResolvedValueOnce(0);
+		const audio = new Asset('first.mp3');
+		const old = audio.ensureDurationLoaded();
+		audio.updateFilePath('second.mp3');
+		await audio.ensureDurationLoaded();
+		finish(1000);
+		await old;
+		expect(audio.duration.ms).toBe(3200);
 	});
 
 	it('keeps manual edits while a selected video is being probed and appends the batch in one undo', async () => {
@@ -753,14 +817,14 @@ describe('asset insertion at the cursor', () => {
 			{ asset, asAudio: true, asVideo: true },
 			{ asset, asAudio: true, asVideo: false }
 		];
-		const pending = Asset.addToEditorTimeline(project, selection);
+		const pending = addToEditorTimeline(project, selection);
 		ProjectHistoryManager.track('manual', () => {
 			project.detail.name = 'Manual';
 		});
 		await pending;
 		expect(globalState.getVideoTrack.clips).toHaveLength(0);
 		expect(globalState.getAudioTrack.clips).toHaveLength(0);
-		await Asset.addToEditorTimeline(project, selection);
+		await addToEditorTimeline(project, selection);
 		expect(globalState.getVideoTrack.clips).toHaveLength(1);
 		expect(globalState.getAudioTrack.clips).toHaveLength(2);
 		expect(ProjectHistoryManager.undo()).toBe(true);
@@ -776,7 +840,9 @@ describe('asset insertion at the cursor', () => {
 			{ type: 'video', startMs: 0, durationMs: 2000 },
 			{ type: 'audio', startMs: 80, durationMs: 1920 }
 		];
-		await asset.addToTimeline(true, true);
+		await addToEditorTimeline(globalState.currentProject!, [
+			{ asset, asVideo: true, asAudio: true }
+		]);
 		const sound = globalState.getAudioTrack.clips[0];
 		expect(sound).toMatchObject({
 			startTime: 80,
@@ -786,14 +852,18 @@ describe('asset insertion at the cursor', () => {
 		});
 		expect(sound.linkId).toBe(globalState.getVideoTrack.clips[0].linkId);
 		asset.metadata.timelineStreams = [{ type: 'video', startMs: 0, durationMs: 2000 }];
-		await asset.addToTimeline(true, true);
+		await addToEditorTimeline(globalState.currentProject!, [
+			{ asset, asVideo: true, asAudio: true }
+		]);
 		expect(globalState.getAudioTrack.clips).toHaveLength(1);
 		expect(globalState.getVideoTrack.clips[1].linkId).toBeNull();
 	});
 
 	it('keeps normal additions at the end of the track', async () => {
 		globalState.getVideoTrack.clips = [new AssetClip(0, 1000, 1)];
-		await asset.addToTimeline(true, false);
+		await addToEditorTimeline(globalState.currentProject!, [
+			{ asset, asVideo: true, asAudio: false }
+		]);
 		expect(globalState.getVideoTrack.clips[1]).toMatchObject({ startTime: 1001, endTime: 3001 });
 	});
 });
@@ -968,7 +1038,10 @@ describe('ProjectHistoryManager', () => {
 			.spyOn(VideoStyleSchemaService, 'load')
 			.mockResolvedValue({ globalDefaults: [], subtitleDefaults: [], compositeDefaults: [] });
 		try {
-			await videoStyle.importStyles({ videoStyle: videoStyle.toJSON(), customClips: [] });
+			await importStyles(globalState.currentProject!, {
+				videoStyle: videoStyle.toJSON(),
+				customClips: []
+			});
 		} finally {
 			schema.mockRestore();
 		}
@@ -1220,7 +1293,7 @@ describe('ProjectHistoryManager', () => {
 		globalState.currentProject = project;
 		ProjectHistoryManager.resetForCurrentProject();
 		timelineAssetSelection.current = {
-			projectId: project.detail.id,
+			project,
 			trackType: track.type,
 			clipId: clip.id
 		};
@@ -1279,6 +1352,30 @@ describe('ProjectHistoryManager', () => {
 		});
 	});
 
+	it('rejects selection, clipboard and deferred deletion from a different instance of the same file', () => {
+		const original = new AssetTrack(TrackType.Video);
+		const first = new AssetClip(0, 1000, 42);
+		original.clips = [first];
+		const a = createAssetSplitTestProject(original);
+		const reopened = new AssetTrack(TrackType.Video);
+		const second = new AssetClip(0, 1000, 42);
+		second.id = first.id;
+		reopened.clips = [second];
+		const b = createAssetSplitTestProject(reopened);
+		b.detail.id = a.detail.id;
+		globalState.currentProject = a;
+		selectTimelineClip(original, first.id);
+		expect(selectedClipIds()).toEqual([first.id]);
+		expect(editTimelineAsset('copy')).toBe(true);
+		globalState.currentProject = b;
+		expect(canPasteTimelineAsset()).toBe(false);
+		expect(selectedClipIds()).toEqual([]);
+		selectTimelineClip(original, first.id);
+		expect(selectedClipIds()).toEqual([]);
+		expect(editTimelineAsset('delete', original, first.id)).toBe(false);
+		expect(reopened.clips).toEqual([second]);
+	});
+
 	it('deletes just the selected media clip in Style without replacing the clipboard', () => {
 		const track = new AssetTrack(TrackType.Video);
 		const asset = new Asset();
@@ -1291,9 +1388,9 @@ describe('ProjectHistoryManager', () => {
 		globalState.currentProject = project;
 		ProjectHistoryManager.resetForCurrentProject();
 		const styles = project.projectEditorState.stylesEditor;
-		styles.selectOnlyVideo(second);
+		selectVideo(project, second);
 		timelineAssetSelection.current = {
-			projectId: project.detail.id,
+			project,
 			trackType: track.type,
 			clipId: second.id
 		};

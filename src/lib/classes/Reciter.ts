@@ -1,4 +1,4 @@
-import { globalState } from '$lib/runes/main.svelte';
+import type { ProjectDetail } from './ProjectDetail.svelte';
 
 export class Reciter {
 	arabic: string;
@@ -41,25 +41,25 @@ export default class RecitersManager {
 		}
 	}
 
-	static getRecitersWithCustomOnes() {
+	/**
+	 * @param {readonly ProjectDetail[]} projects Projets de la bibliothèque.
+	 * @returns {{label:string,isCustom:boolean}[]} Récitateurs et noms personnalisés.
+	 */
+	static getRecitersWithCustomOnes(projects: readonly ProjectDetail[]) {
 		const reciters: { label: string; isCustom: boolean }[] = this.reciters.map((r) => ({
 			label: r.latin,
 			isCustom: false
 		}));
 		// Ajoute aussi tout les récitateurs des autres projets qui sont "custom"
-		if (globalState.userProjectsDetails) {
-			globalState.userProjectsDetails.forEach((project) => {
-				if (
-					project.kind !== 'speech' &&
-					project.reciter &&
-					!reciters.find((r) => r.label === project.reciter)
-				) {
-					reciters.push({ label: project.reciter, isCustom: true });
-				}
-			});
-		}
-
-		console.log('nbre reciteur custom :', reciters.filter((r) => r.isCustom).length);
+		projects.forEach((project) => {
+			if (
+				project.kind !== 'speech' &&
+				project.reciter &&
+				!reciters.find((r) => r.label === project.reciter)
+			) {
+				reciters.push({ label: project.reciter, isCustom: true });
+			}
+		});
 
 		return reciters;
 	}

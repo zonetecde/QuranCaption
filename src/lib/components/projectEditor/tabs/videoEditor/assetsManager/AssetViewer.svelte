@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { deleteMediaFile } from '$lib/platform/mediaRemoval';
+	import { addToEditorTimeline } from './insertMedia';
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { capabilities, isAndroid } from '$lib/platform/capabilities';
 	import { display } from '$lib/runes/display.svelte';
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
-	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+	import { getProjectSession } from '$lib/editor/projectSession';
+	import { openPath } from '@tauri-apps/plugin-opener';
 	import { playableLocalVideo } from '$lib/platform/android/PlayableLocalVideo';
 	import { materializeSelectedFile } from '$lib/platform/files';
 	import { AssetType, SourceType, type Asset } from '$lib/classes';
@@ -38,6 +40,19 @@
 	let isRedownloading = $state(false);
 	let mediaKey = $state(0);
 	let atCursor = $state(false);
+
+	/** @returns {Promise<void>} Ouvre le dossier du média. */
+	async function openParentDirectory() {
+		let parentDir = asset.getParentDirectory();
+		const userAgent = navigator?.userAgent?.toLowerCase() ?? '';
+		// Windows Explorer handles paths with forward slashes incorrectly when opening a directory via the opener plugin.
+		// It often defaults to the Documents folder or times out.
+		// We force backslashes for Windows to ensure the correct directory opens immediately.
+		if (userAgent.includes('win')) {
+			parentDir = parentDir.replace(/\//g, '\\');
+		}
+		await openPath(parentDir);
+	}
 
 	function assetTypeLabel(type: string): string {
 		const ll = get(LL);
@@ -114,18 +129,21 @@
 	}
 
 	async function relocateAsset() {
+		const project = globalState.currentProject;
+		if (!project) return;
+		const valid = projectTask(project);
+		const target = asset;
 		// Open a dialog
 		const file = await open({
 			directory: false
 		});
 
-		if (!file) return;
-
-		const project = globalState.currentProject;
-		if (!project) return;
+		if (!file || !valid()) return;
 		const element = await materializeSelectedFile(file, project.detail.id);
-		if (globalState.currentProject === project)
-			ProjectHistoryManager.track('relocate media', () => asset.updateFilePath(element));
+		if (valid() && asset === target)
+			getProjectSession(project).history.track('relocate media', () =>
+				asset.updateFilePath(element)
+			);
 	}
 
 	/**
@@ -157,27 +175,29 @@
 			return;
 		}
 
-		asset.addToTimeline(
-			video,
-			audio,
-			false,
-			event.ctrlKey || event.metaKey || (display.touchControls && atCursor)
-				? globalState.getTimelineState.cursorPosition
-				: undefined
-		);
+		if (globalState.currentProject)
+			void addToEditorTimeline(
+				globalState.currentProject,
+				[{ asset, asVideo: video, asAudio: audio }],
+				event.ctrlKey || event.metaKey || (display.touchControls && atCursor)
+					? globalState.getTimelineState.cursorPosition
+					: undefined
+			);
 	}
 
 	async function redownloadAsset() {
-		if (!asset.sourceUrl) return;
+		const project = globalState.currentProject;
+		if (!asset.sourceUrl || !project) return;
+		const valid = projectTask(project);
+		const target = asset;
 
 		isRedownloading = true;
 		let toastId: string | undefined;
 
 		try {
-			const downloadPath = await ProjectService.getAssetFolderForProject(
-				globalState.currentProject!.detail.id
-			);
+			const downloadPath = await ProjectService.getAssetFolderForProject(project.detail.id);
 
+			if (!valid() || asset !== target) return;
 			if (asset.sourceType === SourceType.YouTube) {
 				// Re-download from an online source using yt-dlp
 				const type = asset.type === AssetType.Video ? 'video' : 'audio';
@@ -191,7 +211,13 @@
 					options: asset.metadata.youtubeDownloadOptions
 				});
 
-				ProjectHistoryManager.track('redownload media', () => asset.updateFilePath(result));
+				if (!valid() || asset !== target) {
+					if (toastId) toast.dismiss(toastId);
+					return;
+				}
+				getProjectSession(project).history.track('redownload media', () =>
+					asset.updateFilePath(result)
+				);
 				mediaKey++; // Force re-render of audio/video element
 				toast.success(get(LL).editor.redownloadSuccessful(), { id: toastId });
 			} else if (
@@ -212,7 +238,13 @@
 					path: fullPath
 				});
 
-				ProjectHistoryManager.track('redownload media', () => asset.updateFilePath(fullPath));
+				if (!valid() || asset !== target) {
+					if (toastId) toast.dismiss(toastId);
+					return;
+				}
+				getProjectSession(project).history.track('redownload media', () =>
+					asset.updateFilePath(fullPath)
+				);
 				mediaKey++; // Force re-render of audio/video element
 				toast.success(get(LL).editor.redownloadSuccessful(), { id: toastId });
 			}
@@ -459,7 +491,7 @@
 
 <ContextMenu bind:this={contextMenu}>
 	{#if asset.exists}
-		{#if capabilities.desktopFileManager}<Item onclick={() => asset.openParentDirectory()}>
+		{#if capabilities.desktopFileManager}<Item onclick={() => openParentDirectory()}>
 				<div class="btn-icon">
 					<span class="material-icons-outlined me-1 text-sm">folder_open</span>
 					{get(LL).editor.openDirectoryLabel()}

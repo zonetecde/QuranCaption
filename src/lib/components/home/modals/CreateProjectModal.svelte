@@ -234,7 +234,7 @@
 				<AutocompleteInput
 					bind:value={speaker}
 					showEverything={display.compact}
-					suggestions={SpeakersManager.getSpeakersWithCustomOnes()}
+					suggestions={SpeakersManager.getSpeakersWithCustomOnes(globalState.userProjectsDetails)}
 					placeholder={$LL.home.searchSpeakers()}
 					maxlength={ProjectDetail.SPEAKER_MAX_LENGTH}
 					icon="person"
@@ -246,7 +246,7 @@
 				<AutocompleteInput
 					bind:value={reciter}
 					showEverything={display.compact}
-					suggestions={RecitersManager.getRecitersWithCustomOnes()}
+					suggestions={RecitersManager.getRecitersWithCustomOnes(globalState.userProjectsDetails)}
 					placeholder={$LL.home.searchReciters()}
 					maxlength={ProjectDetail.RECITER_MAX_LENGTH}
 					icon="person"

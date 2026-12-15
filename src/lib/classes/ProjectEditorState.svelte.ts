@@ -1,7 +1,5 @@
-import { SpeechClip } from './SpeechClip.svelte';
-import { getCurrentWindow } from '@tauri-apps/api/window';
-import { capabilities } from '$lib/platform/capabilities';
-import {
+import type { SpeechClip } from './SpeechClip.svelte';
+import type {
 	AssetClip,
 	ClipWithTranslation,
 	PredefinedSubtitleClip,
@@ -9,10 +7,6 @@ import {
 } from './Clip.svelte';
 import { ProjectEditorTabs } from './enums';
 import { SerializableBase } from './misc/SerializableBase';
-import { globalState } from '$lib/runes/main.svelte';
-import ModalManager from '$lib/components/modals/ModalManager';
-import LL from '$lib/i18n/i18n-svelte';
-import { get } from 'svelte/store';
 import type { MeaningExportRange } from '$lib/services/MeaningExportRangeService';
 
 /**
@@ -112,157 +106,6 @@ export class StylesEditorState extends SerializableBase {
 	isSelectedVideo(id: number) {
 		return this.selectedVideos.some((clip) => clip.id === id);
 	}
-
-	/**
-	 * Retourne l'unite de selection reelle d'un sous-titre.
-	 * Un clip merge visuellement selectionne toujours tout son groupe.
-	 *
-	 * @param {SubtitleClip | PredefinedSubtitleClip | SpeechClip} clip Clip a expandre.
-	 * @returns {Array<SubtitleClip | PredefinedSubtitleClip | SpeechClip>} Clips a selectionner ensemble.
-	 */
-	getSelectionUnitForSubtitle(
-		clip: SubtitleClip | PredefinedSubtitleClip | SpeechClip
-	): Array<SubtitleClip | PredefinedSubtitleClip | SpeechClip> {
-		if (
-			(clip instanceof SubtitleClip || clip instanceof SpeechClip) &&
-			globalState.currentProject
-		) {
-			const mergeGroup = globalState.getSubtitleTrack.getVisualMergeGroupForClipId(clip.id);
-			if (mergeGroup) return mergeGroup.clips;
-		}
-
-		return [clip];
-	}
-
-	/**
-	 * Normalise une selection de sous-titres pour garantir qu'aucun groupe merge
-	 * n'est present partiellement, puis la retrie selon l'ordre de la timeline.
-	 *
-	 * @param {Array<SubtitleClip | PredefinedSubtitleClip | SpeechClip>} selection Selection brute.
-	 * @returns {Array<SubtitleClip | PredefinedSubtitleClip | SpeechClip>} Selection normalisee.
-	 */
-	normalizeSubtitleSelection(
-		selection: Array<SubtitleClip | PredefinedSubtitleClip | SpeechClip>
-	): Array<SubtitleClip | PredefinedSubtitleClip | SpeechClip> {
-		const expandedSelection = selection.flatMap((clip) => this.getSelectionUnitForSubtitle(clip));
-		const uniqueSelection = Array.from(
-			new Map(expandedSelection.map((clip) => [clip.id, clip])).values()
-		);
-
-		if (!globalState.currentProject) return uniqueSelection;
-
-		return uniqueSelection.sort((firstClip, secondClip) => {
-			return (
-				globalState.getSubtitleTrack.clips.findIndex((trackClip) => trackClip.id === firstClip.id) -
-				globalState.getSubtitleTrack.clips.findIndex((trackClip) => trackClip.id === secondClip.id)
-			);
-		});
-	}
-
-	toggleSelection(clip: SubtitleClip | PredefinedSubtitleClip | SpeechClip) {
-		if (
-			!(
-				clip instanceof SubtitleClip ||
-				clip instanceof SpeechClip ||
-				clip instanceof PredefinedSubtitleClip
-			)
-		)
-			return;
-		// Les selections sous-titres/videos sont mutuellement exclusives.
-		this.selectedVideos = [];
-
-		const selectionUnit = this.getSelectionUnitForSubtitle(clip);
-		const selectionUnitIds = new Set(selectionUnit.map((subtitle) => subtitle.id));
-		const isWholeUnitAlreadySelected = selectionUnit.every((subtitle) =>
-			this.isSelected(subtitle.id)
-		);
-
-		if (isWholeUnitAlreadySelected) {
-			this.selectedSubtitles = this.selectedSubtitles.filter(
-				(subtitle) => !selectionUnitIds.has(subtitle.id)
-			);
-		} else {
-			this.selectedSubtitles = this.normalizeSubtitleSelection([
-				...this.selectedSubtitles,
-				...selectionUnit
-			]);
-		}
-	}
-
-	selectOnly(clip: SubtitleClip | PredefinedSubtitleClip | SpeechClip) {
-		if (
-			!(
-				clip instanceof SubtitleClip ||
-				clip instanceof SpeechClip ||
-				clip instanceof PredefinedSubtitleClip
-			)
-		)
-			return;
-		// Les selections sous-titres/videos sont mutuellement exclusives.
-		this.selectedVideos = [];
-		this.selectedSubtitles = this.normalizeSubtitleSelection([clip]);
-	}
-
-	removeSelection(id: number) {
-		const clipToRemove = globalState.currentProject
-			? globalState.getSubtitleTrack.clips.find((clip) => clip.id === id)
-			: null;
-
-		if (
-			clipToRemove instanceof SpeechClip ||
-			clipToRemove instanceof SubtitleClip ||
-			clipToRemove instanceof PredefinedSubtitleClip
-		) {
-			const selectionUnitIds = new Set(
-				this.getSelectionUnitForSubtitle(clipToRemove).map((subtitle) => subtitle.id)
-			);
-			this.selectedSubtitles = this.selectedSubtitles.filter(
-				(subtitle) => !selectionUnitIds.has(subtitle.id)
-			);
-			return;
-		}
-
-		this.selectedSubtitles = this.selectedSubtitles.filter((subtitle) => subtitle.id !== id);
-	}
-
-	toggleVideoSelection(clip: AssetClip) {
-		if (!(clip instanceof AssetClip)) return;
-		// Les sélections sous-titres/vidéos sont mutuellement exclusives.
-		this.selectedSubtitles = [];
-
-		if (this.isSelectedVideo(clip.id)) {
-			this.selectedVideos = this.selectedVideos.filter((videoClip) => videoClip.id !== clip.id);
-		} else {
-			this.selectedVideos.push(clip);
-		}
-	}
-
-	selectOnlyVideo(clip: AssetClip) {
-		if (!(clip instanceof AssetClip)) return;
-		// Les sélections sous-titres/vidéos sont mutuellement exclusives.
-		this.selectedSubtitles = [];
-		this.selectedVideos = [clip];
-	}
-
-	removeVideoSelection(id: number) {
-		this.selectedVideos = this.selectedVideos.filter((videoClip) => videoClip.id !== id);
-	}
-
-	clearSelection() {
-		globalState.getSubtitlesEditorState.editSubtitle = null;
-		this.selectedSubtitles = [];
-		this.selectedVideos = [];
-	}
-
-	selectAllSubtitles() {
-		this.selectedVideos = [];
-		this.selectedSubtitles = globalState.getSubtitleTrack.clips.filter(
-			(clip): clip is SubtitleClip | PredefinedSubtitleClip | SpeechClip =>
-				clip instanceof SubtitleClip ||
-				clip instanceof SpeechClip ||
-				clip instanceof PredefinedSubtitleClip
-		);
-	}
 }
 
 /**
@@ -325,22 +168,6 @@ export class VideoPreviewState extends SerializableBase {
 
 	// Fonction pour scroll la timeline à la position du curseur, sera définie par le composant Timeline
 	scrollTimelineToCursor: () => void = () => {};
-
-	async toggleFullScreen() {
-		const preview = globalState.getVideoPreviewState;
-		preview.isFullscreen = !preview.isFullscreen;
-		if (!capabilities.windowControls) return;
-
-		try {
-			await getCurrentWindow().setFullscreen(preview.isFullscreen);
-		} catch (err: unknown) {
-			ModalManager.errorModal(
-				get(LL).common.error(),
-				get(LL).common.unexpectedError(),
-				JSON.stringify(err)
-			);
-		}
-	}
 }
 
 export class SubtitlesEditorState extends SerializableBase {

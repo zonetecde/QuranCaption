@@ -140,13 +140,13 @@
 				key: editor.NEXT_SUBTITLE,
 				enabled: () => navigate,
 				repeat: true,
-				onKeyDown: () => goToAdjacentSubtitleFromCursor('next')
+				onKeyDown: () => goToAdjacentSubtitleFromCursor(globalState.currentProject!, 'next')
 			},
 			{
 				key: editor.PREVIOUS_SUBTITLE,
 				enabled: () => navigate,
 				repeat: true,
-				onKeyDown: () => goToAdjacentSubtitleFromCursor('previous')
+				onKeyDown: () => goToAdjacentSubtitleFromCursor(globalState.currentProject!, 'previous')
 			},
 			{ key: montage.COPY, enabled: canCopy, onKeyDown: () => editTimelineAsset('copy') },
 			{ key: montage.CUT, enabled: canCopy, onKeyDown: () => editTimelineAsset('cut') },

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { importStylesFromFile, resetStyles } from '../actions/importActions';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { getResolutionLabel } from '../actions/presetUtils';
@@ -21,11 +22,13 @@
 			<h3 class="text-sm font-semibold text-primary">{$LL.style.localPresetsHeading()}</h3>
 			<p class="text-xs text-secondary">{presets().length} {$LL.style.localPresets()}</p>
 		</div>
-		<div class="flex items-center gap-3 text-[11px] max-lg:w-full max-lg:justify-between max-lg:[&>button]:min-h-10 max-lg:text-xs">
+		<div
+			class="flex items-center gap-3 text-[11px] max-lg:w-full max-lg:justify-between max-lg:[&>button]:min-h-10 max-lg:text-xs"
+		>
 			<button
 				class="text-thirdly underline underline-offset-2 transition-colors hover:text-primary"
 				type="button"
-				onclick={() => globalState.getVideoStyle.importStylesFromFile()}
+				onclick={() => importStylesFromFile(globalState.currentProject!)}
 			>
 				{$LL.style.chooseFile()}
 			</button>
@@ -39,7 +42,7 @@
 			<button
 				class="text-thirdly underline underline-offset-2 transition-colors hover:text-primary"
 				type="button"
-				onclick={() => globalState.getVideoStyle.resetStyles()}
+				onclick={() => resetStyles(globalState.currentProject!)}
 			>
 				{$LL.common.reset()}
 			</button>

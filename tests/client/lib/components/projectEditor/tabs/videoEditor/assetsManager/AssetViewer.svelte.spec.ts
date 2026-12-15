@@ -6,7 +6,8 @@ import { get } from 'svelte/store';
 import '../../../../../../../../src/app.css';
 import { currentMenu } from '$lib/services/contextMenu';
 import AssetViewer from '$lib/components/projectEditor/tabs/videoEditor/assetsManager/AssetViewer.svelte';
-import { Asset, AssetType, Duration, Project, ProjectDetail } from '$lib/classes';
+import { AssetTrack } from '$lib/classes/tracks/AssetTrack.svelte';
+import { TrackType, Asset, AssetType, Duration, Project, ProjectDetail } from '$lib/classes';
 import { globalState } from '$lib/runes/main.svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
@@ -25,7 +26,9 @@ describe('asset timeline menu', () => {
 		asset.duration = new Duration(2000);
 		vi.spyOn(asset, 'loadTimelineStreams').mockResolvedValue(undefined);
 		vi.spyOn(asset, 'checkExistence').mockResolvedValue(undefined);
-		vi.spyOn(asset, 'addToTimeline').mockResolvedValue(undefined);
+		globalState.currentProject.content.timeline.tracks.push(new AssetTrack(TrackType.Video));
+		globalState.currentProject.content.assets.push(asset);
+		globalState.currentProject.projectEditorState.hasAnsweredVideoDimensionPrompt = true;
 	});
 
 	afterEach(() => {
@@ -46,11 +49,8 @@ describe('asset timeline menu', () => {
 		)!;
 		expect(option).toBeDefined();
 		option.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0, ctrlKey }));
-		expect(asset.addToTimeline).toHaveBeenCalledWith(
-			true,
-			false,
-			false,
-			ctrlKey ? 12345 : undefined
+		await vi.waitFor(() =>
+			expect(globalState.getVideoTrack.clips[0]?.startTime).toBe(ctrlKey ? 12345 : 0)
 		);
 		const hint = Array.from(menu.querySelectorAll('li')).find((item) =>
 			item.textContent?.includes('Hold Ctrl while clicking')
@@ -77,6 +77,6 @@ describe('asset timeline menu', () => {
 		Array.from(menu.querySelectorAll<HTMLElement>('.context-menu-item'))
 			.find((entry) => entry.textContent?.includes('Video Only'))!
 			.click();
-		expect(asset.addToTimeline).toHaveBeenCalledWith(true, false, false, 12345);
+		await vi.waitFor(() => expect(globalState.getVideoTrack.clips[0]?.startTime).toBe(12345));
 	});
 });

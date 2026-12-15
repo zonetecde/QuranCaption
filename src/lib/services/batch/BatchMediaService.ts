@@ -1,3 +1,5 @@
+import { insertMedia, planMediaInsertion } from '$lib/editor/mediaInsertion';
+import { projectTask } from '$lib/services/providers/projectTask';
 import { capabilities } from '$lib/platform/capabilities';
 import {
 	AssetType,
@@ -303,7 +305,18 @@ export class BatchMediaService {
 			if (asset.durationLoadState !== 'success' || asset.duration.ms <= 0) {
 				throw new Error(asset.durationLoadError ?? this.batchMessage('errorDuration'));
 			}
-			await asset.addToProjectTimeline(project, mode === 'audio_video', true);
+			const valid = projectTask(project, true);
+			const items = [{ asset, asVideo: mode === 'audio_video', asAudio: true }];
+			const dimensions =
+				items[0].asVideo && asset.type === AssetType.Video
+					? await invoke<{ width: number; height: number }>('get_video_dimensions', {
+							filePath: asset.filePath
+						})
+					: undefined;
+			if (!valid()) throw new DOMException('Stale asset import', 'AbortError');
+			const plan = planMediaInsertion(project, items);
+			if ('error' in plan) throw new Error(this.batchMessage(plan.reason ?? 'errorAudioTrack'));
+			insertMedia(project, items, { dimensions });
 			project.detail.updateMediaDetailAttributes(audioTrack);
 			project.detail.updateTimestamp();
 			report(98, 'saving');

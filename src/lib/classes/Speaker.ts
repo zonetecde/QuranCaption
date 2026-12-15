@@ -1,4 +1,4 @@
-import { globalState } from '$lib/runes/main.svelte';
+import type { ProjectDetail } from './ProjectDetail.svelte';
 
 export class Speaker {
 	arabic: string;
@@ -57,26 +57,25 @@ export default class SpeakersManager {
 
 	/**
 	 * Complète le catalogue avec les intervenants saisis dans les projets.
+	 * @param {readonly ProjectDetail[]} projects Projets de la bibliothèque.
 	 * @returns {{ label: string; isCustom: boolean }[]} Suggestions disponibles.
 	 */
-	static getSpeakersWithCustomOnes() {
+	static getSpeakersWithCustomOnes(projects: readonly ProjectDetail[]) {
 		const speakers: { label: string; isCustom: boolean }[] = this.speakers.map((r) => ({
 			label: r.latin,
 			isCustom: false
 		}));
 		// Ajoute aussi tout les intervenants des autres projets qui sont "custom"
-		if (globalState.userProjectsDetails) {
-			globalState.userProjectsDetails.forEach((project) => {
-				if (
-					project.kind === 'speech' &&
-					project.speaker &&
-					project.speaker !== 'Unknown speaker' &&
-					!speakers.find((r) => r.label === project.speaker)
-				) {
-					speakers.push({ label: project.speaker, isCustom: true });
-				}
-			});
-		}
+		projects.forEach((project) => {
+			if (
+				project.kind === 'speech' &&
+				project.speaker &&
+				project.speaker !== 'Unknown speaker' &&
+				!speakers.find((r) => r.label === project.speaker)
+			) {
+				speakers.push({ label: project.speaker, isCustom: true });
+			}
+		});
 
 		return speakers;
 	}

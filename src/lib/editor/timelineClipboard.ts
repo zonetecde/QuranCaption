@@ -1,0 +1,78 @@
+import type { StylesData } from '$lib/classes/VideoStyle.svelte';
+import { AssetClip, type Clip } from '$lib/classes/Clip.svelte';
+import type { Project } from '$lib/classes/Project';
+import type { Track } from '$lib/classes/tracks/Track.svelte';
+import type { TrackTransition } from '$lib/core/transitions';
+import { Utilities } from '$lib/classes/misc/Utilities';
+import { identifyClipCopy } from './timelineClipSlices';
+
+export type ClipStyles = {
+	target: string;
+	overrides?: StylesData['overrides'][number];
+	keyframes?: StylesData['overrideKeyframes'][number];
+};
+
+export type TimelineClipboard = {
+	project: Project;
+	transitions?: TrackTransition[];
+	clips: {
+		track: Track;
+		trackIndex: number;
+		clip: Clip;
+		startTime: number;
+		endTime: number;
+		styles: ClipStyles[];
+	}[];
+};
+
+/**
+ * Capture les styles globaux attachés à un clip pour une copie ou un déplacement.
+ * @param {Project} project Montage d'origine.
+ * @param {number} id Identifiant du clip source.
+ * @returns {ClipStyles[]} Surcharges indépendantes des objets réactifs.
+ */
+export function captureStyles(project: Project, id: number): ClipStyles[] {
+	return project.content.videoStyle.styles
+		.filter((target) => target.overrides[id] || target.overrideKeyframes[id])
+		.map(
+			(style) =>
+				JSON.parse(
+					JSON.stringify({
+						target: style.target,
+						overrides: style.overrides[id],
+						keyframes: style.overrideKeyframes[id]
+					})
+				) as ClipStyles
+		);
+}
+
+/**
+ * Recrée les identifiants, les paires et leurs transitions à chaque collage.
+ * @param {TimelineClipboard} clipboard Sélection figée de la session d'origine.
+ * @returns {object|null} Occurrences indépendantes ou refus si un média a disparu.
+ */
+export function materializeClipboard(clipboard: TimelineClipboard) {
+	const { project } = clipboard;
+	const clips = [];
+	const ids = new Map(clipboard.clips.map(({ clip }) => [clip.id, Utilities.randomId()]));
+	const links = new Map<number, number>();
+	for (const item of clipboard.clips) {
+		const clip = item.clip.clone();
+		if (clip instanceof AssetClip && !project.content.getAssetById(clip.assetId)) return null;
+		const audio = clip.audioClipId;
+		const link = clip.linkId;
+		identifyClipCopy(clip, ids.get(clip.id)!);
+		clip.audioClipId = audio == null ? null : (ids.get(audio) ?? null);
+		if (link != null) {
+			if (!links.has(link)) links.set(link, Utilities.randomId());
+			clip.linkId = links.get(link)!;
+		}
+		clips.push({ item, clip });
+	}
+	const transitions = (clipboard.transitions ?? []).map((transition) => ({
+		...transition,
+		outgoingId: ids.get(transition.outgoingId)!,
+		incomingId: ids.get(transition.incomingId)!
+	}));
+	return { clips, transitions };
+}

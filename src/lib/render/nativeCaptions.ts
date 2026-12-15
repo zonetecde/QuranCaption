@@ -23,7 +23,9 @@ import {
 	type TranslationInlineStyleFlags
 } from '$lib/classes/Translation.svelte';
 import type { StyleName } from '$lib/classes/VideoStyle.svelte';
-import { VerseRange, TrackType, type Project } from '$lib/classes';
+import { VerseRange } from '$lib/classes/VerseRange.svelte';
+import { TrackType } from '$lib/classes/enums';
+import { type Project } from '$lib/classes/Project';
 import { applyNativeCss } from './nativeCss';
 import { videoSchedule } from './nativeProject';
 import { getOverlayLayerOrder, getOverlayLayerZIndex } from '$lib/services/OverlayLayerService';

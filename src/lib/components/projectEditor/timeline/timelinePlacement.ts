@@ -1,3 +1,4 @@
+import { editorSignal } from '$lib/editor/projectSession';
 import ShortcutService from '$lib/services/ShortcutService';
 import { desktopShortcuts } from '$lib/platform/capabilities';
 import { AssetType, TrackType, type Asset } from '$lib/classes';
@@ -47,6 +48,7 @@ export function timelinePlacement(
 	}
 ) {
 	const project = globalState.currentProject!;
+	const lifetime = editorSignal(project);
 	const { timeline } = project.content;
 	const view = project.projectEditorState.timeline;
 	const tracks = root.querySelector<HTMLElement>('#timeline')!;
@@ -57,7 +59,7 @@ export function timelinePlacement(
 	/** @param {TimelineEditPlan} plan Résultat affiché. @returns {Promise<void>} Insère le montage puis révèle la destination. */
 	async function commit(plan: TimelineEditPlan): Promise<void> {
 		const applied = await applyTimelineEdit(project, plan);
-		if (globalState.currentProject !== project) return;
+		if (lifetime?.aborted || globalState.currentProject !== project) return;
 		if (!applied) {
 			toast.error(get(touchTimeline).blocked());
 			return;
@@ -85,7 +87,12 @@ export function timelinePlacement(
 
 	/** @param {Event} event Activation depuis le chutier. @returns {void} Insertion sur une piste libre. */
 	function insert(event: Event): void {
-		if (!(event.target instanceof Element)) return;
+		if (
+			lifetime?.aborted ||
+			globalState.currentProject !== project ||
+			!(event.target instanceof Element)
+		)
+			return;
 		const button = event.target.closest<HTMLElement>('[data-bin-asset]');
 		if (!button) return;
 		const asset = project.content.assets.find((a) => a.id === Number(button.dataset.binAsset));
@@ -353,9 +360,23 @@ export function timelinePlacement(
 			listeners
 		);
 		window.addEventListener('blur', clear, { signal: session.signal });
-		window.addEventListener('pointercancel', clear, listeners);
+		window.addEventListener(
+			'pointercancel',
+			(event) => {
+				if (event.pointerId === down.pointerId) clear();
+			},
+			listeners
+		);
 		document.addEventListener('contextmenu', clear, listeners);
 	}
+	lifetime?.addEventListener(
+		'abort',
+		() => {
+			cancel?.();
+			controller.abort();
+		},
+		{ signal: controller.signal }
+	);
 	document.addEventListener('pointerdown', start, options);
 	document.addEventListener('dblclick', insert, options);
 	if (desktopShortcuts && globalState.settings) {

@@ -57,6 +57,7 @@ function toProjectFile(project: Project): ProjectFile {
 		project.content,
 		new Set([
 			'durationPromise',
+			'probeFailure',
 			'durationLoadState',
 			'durationLoadError',
 			'mediaReloadToken',

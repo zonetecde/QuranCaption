@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { addToEditorTimeline } from './insertMedia';
 	import { importAsset } from './importAsset';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import toast from 'svelte-5-french-toast';
@@ -212,7 +213,7 @@
 			throw new Error(get(LL).editor.addAudioFailed());
 		}
 		await asset.ensureDurationLoaded();
-		await asset.addToTimeline(false, true);
+		await addToEditorTimeline(project, [{ asset: asset, asAudio: true, asVideo: false }]);
 
 		return { bytes, fromCache };
 	}

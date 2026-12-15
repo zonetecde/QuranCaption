@@ -1,3 +1,4 @@
+import { importStyles } from './importActions';
 import { projectTask } from '$lib/services/providers/projectTask';
 import { globalState } from '$lib/runes/main.svelte';
 import ModalManager from '$lib/components/modals/ModalManager';
@@ -83,7 +84,7 @@ export async function downloadAndApply(preset: CommunityStylePreset): Promise<vo
 		const stored = await storeLocalPreset(buildCommunityPresetData(preset, styleData));
 		if (!stored || !current()) return;
 
-		if (!(await project.content.videoStyle.importStyles(styleData))) return;
+		if (!(await importStyles(project, styleData))) return;
 		if (project !== globalState.currentProject) return;
 		AnalyticsService.trackStylePresetApplied({
 			source: 'community',

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { deleteMediaFile } from '$lib/platform/mediaRemoval';
+	import { addToEditorTimeline } from './insertMedia';
 	import { importAsset } from './importAsset';
 	import { display } from '$lib/runes/display.svelte';
 	import { capabilities } from '$lib/platform/capabilities';
@@ -231,7 +232,7 @@
 				items.push({ asset, asVideo, asAudio });
 		}
 		if (items.some(({ asset }) => !project.content.assets.includes(asset))) return;
-		await Asset.addToEditorTimeline(project, items);
+		await addToEditorTimeline(project, items);
 	}
 </script>
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { clearSelection } from '$lib/editor/selection';
 	import { tick } from 'svelte';
 	import Item from '$lib/components/MenuItem.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -38,7 +39,7 @@
 		onclick={async () => {
 			const owner = project;
 			if (!videoEditor) {
-				globalState.getStylesState.clearSelection();
+				clearSelection(owner);
 				if (globalState.shared.quickTimelineEditor.active) globalState.closeQuickTimelineEditor();
 				owner.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
 				await tick();

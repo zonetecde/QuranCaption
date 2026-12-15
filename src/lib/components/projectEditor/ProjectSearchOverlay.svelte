@@ -60,7 +60,7 @@
 	 * @returns {void}
 	 */
 	function jumpToSubtitle(clip: TimedSubtitle): void {
-		goToSubtitleClip(clip);
+		goToSubtitleClip(globalState.currentProject!, clip);
 		sliderIndex = Math.max(
 			0,
 			subtitles().findIndex((candidate) => candidate.id === clip.id)
@@ -137,7 +137,7 @@
 			globalState.getTranslationsState.searchQuery = trimmedQuery;
 			resultMessage = trimmedQuery;
 			if (searchMode === 'verse') {
-				const targetClip = findFirstSubtitleByVerseKey(trimmedQuery);
+				const targetClip = findFirstSubtitleByVerseKey(globalState.currentProject!, trimmedQuery);
 				if (targetClip) {
 					globalState.shared.translationScrollTargetClipId = targetClip.id;
 				}
@@ -149,7 +149,7 @@
 			? subtitles().find((clip) =>
 					clip.text.toLocaleLowerCase().includes(trimmedQuery.toLocaleLowerCase())
 				)
-			: findFirstSubtitleByVerseKey(trimmedQuery);
+			: findFirstSubtitleByVerseKey(globalState.currentProject!, trimmedQuery);
 		if (!targetClip) {
 			resultMessage = LL_.editor.noSubtitleFallback();
 			return;

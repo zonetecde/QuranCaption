@@ -1,6 +1,11 @@
 import { getOverlayLayerOrder } from '$lib/services/OverlayLayerService';
 import { VerseRange } from '$lib/classes/VerseRange.svelte';
-import { getProjectSession, switchEditor, type ProjectChange } from '$lib/editor/projectSession';
+import {
+	getProjectSession,
+	attachEditor,
+	detachEditor,
+	type ProjectChange
+} from '$lib/editor/projectSession';
 import type { SpeechClip } from '$lib/classes/SpeechClip.svelte';
 import { getSpeechTrack } from '$lib/editor/speech';
 import { TrackType } from '$lib/classes/enums';
@@ -17,7 +22,8 @@ import type Exportation from '$lib/classes/Exportation.svelte';
 import type Settings from '$lib/classes/Settings.svelte';
 import { Status } from '$lib/classes/Status';
 import type { Style, StyleName } from '$lib/classes/VideoStyle.svelte';
-import { ClipWithTranslation, type CustomClip } from '$lib/classes/Clip.svelte';
+import { reconcileSelection } from '$lib/editor/selection';
+import type { CustomClip } from '$lib/classes/Clip.svelte';
 import type { ManualWordByWordDraftWord } from '$lib/services/WbwHelper';
 import type { PresetLibraryState } from '$lib/components/projectEditor/tabs/styleEditor/presets/types';
 import type { StockMediaLibraryState } from '$lib/components/projectEditor/tabs/videoEditor/assetsManager/stockMediaTypes';
@@ -67,9 +73,10 @@ class GlobalState {
 			if (zoom !== null) this.getTimelineState.zoom = zoom;
 			this.shared.wbwEdit = emptyWbwEdit();
 			this.shared.translationScrollTargetClipId = null;
+			detachEditor(this.#currentProject);
 		}
-		switchEditor(this.#currentProject, project, reflectChange);
 		this.#currentProject = project;
+		if (this.#currentProject) attachEditor(this.#currentProject, reflectChange);
 	}
 
 	// Current app page (when no project is open)
@@ -375,7 +382,9 @@ class GlobalState {
 
 		if (mode === 'subtitle' || mode === 'wbwTimestamp') {
 			subtitlesEditorState.editSubtitle = this.getSubtitleTrack.getClipById(clipId) as
-				SubtitleClip | PredefinedSubtitleClip | null;
+				| SubtitleClip
+				| PredefinedSubtitleClip
+				| null;
 			subtitlesEditorState.pendingSplitEditNextId = null;
 		}
 	}
@@ -430,27 +439,7 @@ function reflectChange(project: Project, change: ProjectChange): void {
 		history.assign(state, 'searchQuery', '');
 		return;
 	}
-	if (change !== 'style') {
-		const { subtitlesEditor, stylesEditor } = project.projectEditorState;
-		const clips = project.content.timeline.getSubtitleTrack().clips;
-		const live = new Map(clips.map((clip) => [clip.id, clip] as const));
-		if (change === 'replaced') live.clear();
-		if (subtitlesEditor.editSubtitle) {
-			const clip = live.get(subtitlesEditor.editSubtitle.id);
-			subtitlesEditor.editSubtitle = clip instanceof ClipWithTranslation ? clip : null;
-		}
-		if (
-			subtitlesEditor.pendingSplitEditNextId != null &&
-			!live.has(subtitlesEditor.pendingSplitEditNextId)
-		)
-			subtitlesEditor.pendingSplitEditNextId = null;
-		stylesEditor.selectedSubtitles = stylesEditor.selectedSubtitles.flatMap((selected) => {
-			const clip = live.get(selected.id);
-			return clip && (clip.type === 'Subtitle' || clip.type === 'Pre-defined Subtitle')
-				? [clip as typeof selected]
-				: [];
-		});
-	}
+	if (change !== 'style') reconcileSelection(project, change === 'replaced');
 	globalState.updateVideoPreviewUI();
 }
 

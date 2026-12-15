@@ -9,7 +9,12 @@ import {
 import { AssetType, TrackType } from '$lib/classes/enums';
 import type { Project } from '$lib/classes/Project';
 import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
-import type { StylesData } from '$lib/classes/VideoStyle.svelte';
+import {
+	captureStyles,
+	materializeClipboard,
+	type ClipStyles,
+	type TimelineClipboard
+} from './timelineClipboard';
 import {
 	AssetTrack,
 	DEFAULT_IMAGE_CLIP_DURATION_MS,
@@ -25,7 +30,7 @@ import { transitionCutTime, type TrackTransition } from '$lib/core/transitions';
 import { projectTask } from '$lib/services/providers/projectTask';
 import { refreshSegmentationContextFromTrack } from '$lib/services/autoSegmentation/context';
 import { getProjectSession, projectChanged } from './projectSession';
-import { identifyClipCopy, moveClipTo, sliceTimelineClip } from './timelineClipSlices';
+import { moveClipTo, sliceTimelineClip } from './timelineClipSlices';
 import {
 	planTransition,
 	sameTransitionCut,
@@ -40,12 +45,6 @@ type Span = { startTime: number; endTime: number };
 type LocatedClip = Span & { track: Track; clip: Clip; effectiveEnd: number };
 type TrackEdge = { type: TrackType; edge: 'above' | 'below'; track?: Track };
 type DropTarget = Track | TrackEdge;
-type ClipStyles = {
-	target: string;
-	overrides?: StylesData['overrides'][number];
-	keyframes?: StylesData['overrideKeyframes'][number];
-};
-
 export type TimelinePlacement = Span & {
 	clip: Clip;
 	id: number;
@@ -114,19 +113,6 @@ type Edit = {
 };
 
 const previews = new WeakMap<Project, { mutation: number; ids: Map<string, number> }>();
-
-export type TimelineClipboard = {
-	projectId: number;
-	transitions?: TrackTransition[];
-	clips: {
-		track: Track;
-		trackIndex: number;
-		clip: Clip;
-		startTime: number;
-		endTime: number;
-		styles: ClipStyles[];
-	}[];
-};
 
 /**
  * Indexe les instances et les temps visibles sans copier le projet.
@@ -822,27 +808,6 @@ export function planTimelineTrim(
 }
 
 /**
- * Capture les styles globaux attachés à un clip pour une copie ou un déplacement.
- * @param {Project} project Montage d'origine.
- * @param {number} id Identifiant du clip source.
- * @returns {ClipStyles[]} Surcharges indépendantes des objets réactifs.
- */
-function captureStyles(project: Project, id: number): ClipStyles[] {
-	return project.content.videoStyle.styles
-		.filter((target) => target.overrides[id] || target.overrideKeyframes[id])
-		.map(
-			(style) =>
-				JSON.parse(
-					JSON.stringify({
-						target: style.target,
-						overrides: style.overrides[id],
-						keyframes: style.overrideKeyframes[id]
-					})
-				) as ClipStyles
-		);
-}
-
-/**
  * Recale les mots bruts de Minbar lorsqu'une occurrence de leur audio est déplacée ou coupée.
  * @param {TimelineEditPlan} plan Déplacements et fragments audio et sous-titres.
  * @returns {void}
@@ -1204,7 +1169,7 @@ export function copyTimelineClips(
 	if (!entries.length) return null;
 	const copied = new Set(entries.map(({ clip }) => clip.id));
 	return {
-		projectId: project.detail.id,
+		project,
 		transitions: edit.tracks.flatMap(({ transitions }) =>
 			transitions
 				.filter(({ outgoingId, incomingId }) => copied.has(outgoingId) && copied.has(incomingId))
@@ -1319,11 +1284,7 @@ export function pasteTimelineClips(
 	time: number,
 	target?: Track
 ): number[] | null {
-	if (
-		project.detail.id !== clipboard.projectId ||
-		!clipboard.clips.length ||
-		!Number.isFinite(time)
-	)
+	if (project !== clipboard.project || !clipboard.clips.length || !Number.isFinite(time))
 		return null;
 	const edit = timelineEdit(project);
 	const first = Math.min(...clipboard.clips.map(({ startTime }) => startTime));
@@ -1331,21 +1292,11 @@ export function pasteTimelineClips(
 	const delta = normalizeTimeMs(
 		Math.max(0, Math.min(time, MAXIMUM_TIME_MS - (last - first))) - first
 	);
-	const ids = new Map(clipboard.clips.map(({ clip }) => [clip.id, Utilities.randomId()]));
-	const links = new Map<number, number>();
 	const destinations = pasteDestinations(edit, clipboard, delta, target);
 	if (!destinations) return null;
-	for (const item of clipboard.clips) {
-		const clip = item.clip.clone();
-		if (clip instanceof AssetClip && !project.content.getAssetById(clip.assetId)) return null;
-		const audio = clip.audioClipId;
-		const link = clip.linkId;
-		identifyClipCopy(clip, ids.get(clip.id)!);
-		clip.audioClipId = audio == null ? null : (ids.get(audio) ?? null);
-		if (link != null) {
-			if (!links.has(link)) links.set(link, Utilities.randomId());
-			clip.linkId = links.get(link)!;
-		}
+	const copies = materializeClipboard(clipboard);
+	if (!copies) return null;
+	for (const { item, clip } of copies.clips) {
 		const span = {
 			startTime: normalizeTimeMs(item.startTime + delta),
 			endTime: normalizeTimeMs(item.endTime + delta)
@@ -1363,14 +1314,9 @@ export function pasteTimelineClips(
 			styles: JSON.parse(JSON.stringify(item.styles)) as ClipStyles[]
 		});
 	}
-	const inserted = [...ids.values()];
+	const inserted = copies.clips.map(({ clip }) => clip.id);
 	const plan = finishPlan(edit, inserted, target);
-	const transitions = (clipboard.transitions ?? []).map((transition) => ({
-		...transition,
-		outgoingId: ids.get(transition.outgoingId)!,
-		incomingId: ids.get(transition.incomingId)!
-	}));
-	return plan && commitPlan(project, plan, new Map(), 'paste timeline clips', transitions)
+	return plan && commitPlan(project, plan, new Map(), 'paste timeline clips', copies.transitions)
 		? inserted
 		: null;
 }
@@ -1380,17 +1326,18 @@ export function pasteTimelineClips(
  * @param {Project} project Projet à modifier.
  * @param {readonly number[]} ids Clips à dupliquer.
  * @param {number} time Position du premier clip.
+ * @param {Track} [target] Piste de destination.
  * @returns {number[]|null} Copies insérées ou refus.
  */
 export function duplicateTimelineClips(
 	project: Project,
 	ids: readonly number[],
-	time: number
+	time: number,
+	target?: Track
 ): number[] | null {
-	const members = selectedClips(timelineEdit(project), ids, true);
-	if (!members.length || members.some(({ track }) => track.locked)) return null;
 	const clipboard = copyTimelineClips(project, ids);
-	return clipboard ? pasteTimelineClips(project, clipboard, time) : null;
+	if (!clipboard || clipboard.clips.some(({ track }) => track.locked)) return null;
+	return pasteTimelineClips(project, clipboard, time, target);
 }
 
 /**

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { selectVideo } from '$lib/editor/selection';
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import { closeTimelineGap, type TimelinePlacement } from '$lib/editor/timelineEdits';
 	import { durationMs, toSeconds } from '$lib/core/time';
@@ -290,12 +291,7 @@
 			project.projectEditorState.currentTab === ProjectEditorTabs.Style &&
 			clip instanceof AssetClip
 		) {
-			const styles = globalState.getStylesState;
-			if (event.ctrlKey || event.metaKey || tools?.multiple) {
-				styles.toggleVideoSelection(clip);
-			} else {
-				styles.selectOnlyVideo(clip);
-			}
+			selectVideo(project, clip, Boolean(event.ctrlKey || event.metaKey || tools?.multiple));
 		}
 		if (event instanceof PointerEvent && event.pointerType === 'touch')
 			selectTimelineClip(track, clip.id, !!tools?.multiple);

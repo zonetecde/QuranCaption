@@ -73,8 +73,18 @@ for (const file of files) {
 		/^src\/lib\/services\/(autoSegmentation\/.*|Ai\w+|AdvancedAITrimming|AIProjectTranslationService|SpeechToTextService|ReferenceDetectionService|SubtitleCorrectionService|SubtitleRearrangementService|RecitationIntroService|AudioNormalizationService|HifzHelper|OverlayLayerService|StyleMutationService|providers\/projectTask)\.ts$/.test(
 			file
 		) ||
+		file === 'src/lib/editor/timelineEdits.ts' ||
+		file === 'src/lib/editor/timelineClipboard.ts' ||
+		file === 'src/lib/editor/mediaInsertion.ts' ||
 		file === 'src/lib/editor/translationEdits.ts';
-	if ((core || render || command) && /\bglobalState\b/.test(text))
+	const isolated =
+		/^src\/lib\/(classes\/(Asset\.svelte|ProjectEditorState\.svelte|Speaker|Reciter|Exportation\.svelte)|services\/(SubtitleNavigation|export\/(prepareRender|subtitleContent|youtubeChapters))|editor\/(selection|styleNavigation))\.ts$/.test(
+			file
+		);
+	if (
+		(core || render || command || isolated || file.endsWith('/verticalDrag.ts')) &&
+		/\bglobalState\b/.test(text)
+	)
 		failures.push(file + ' reads globalState');
 	if ((command || render) && /\b(ProjectHistoryManager|projectEditorState)\b/.test(text))
 		failures.push(file + ' depends on the active editor');
@@ -95,7 +105,10 @@ for (const file of files) {
 				spec.startsWith('@tauri-apps/'))
 		)
 			failures.push(file + ' imports ' + spec);
-		if (command && (target?.startsWith('src/lib/components/') || spec === 'svelte-5-french-toast'))
+		if (
+			(command || isolated) &&
+			(target?.startsWith('src/lib/components/') || spec === 'svelte-5-french-toast')
+		)
 			failures.push(file + ' imports ' + spec);
 		if (target) links.push(target);
 	}
@@ -150,8 +163,33 @@ function components(dependencies) {
 	for (const file of files) if (!index.has(file)) visit(file);
 	return cycles;
 }
+// Le rendu ne doit pas réintroduire l'éditeur par un réexport de classes.
+const scene = new Map(
+	files.filter((file) => file.startsWith('src/lib/render/')).map((file) => [file, [file]])
+);
+for (const roots of [
+	scene,
+	new Map(
+		['src/lib/editor/projectFile.ts', 'src/lib/classes/index.ts'].map((file) => [file, [file]])
+	)
+]) {
+	for (const [file, chain] of roots) {
+		for (const child of runtime.get(file)) {
+			if (roots.has(child)) continue;
+			const route = [...chain, child];
+			roots.set(child, route);
+			if (
+				child === 'src/lib/classes/index.ts' ||
+				child.startsWith('src/lib/components/') ||
+				child === 'src/lib/runes/main.svelte.ts'
+			)
+				failures.push(route.join(' -> '));
+		}
+	}
+}
 console.log({
 	files: files.length,
+	renderModules: scene.size,
 	globals,
 	firstTracks,
 	cycles: components(graph),

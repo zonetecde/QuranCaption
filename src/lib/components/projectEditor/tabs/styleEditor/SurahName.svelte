@@ -1,10 +1,11 @@
 <script lang="ts">
+	import { highlightCategory } from '$lib/editor/styleNavigation';
 	import NativeTextEffects from '../../videoPreview/NativeTextEffects.svelte';
 	import { getOverlayLayerZIndex } from '$lib/services/OverlayLayerService';
 	import { Quran } from '$lib/classes/Quran';
 	import { globalState } from '$lib/runes/main.svelte';
 	import { onMount } from 'svelte';
-	import { mouseDrag } from '$lib/services/verticalDrag';
+	import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
 	import CompositeText from './CompositeText.svelte';
 	import { VerseRange } from '$lib/classes';
 	import { getTimedOverlayOpacity } from '$lib/services/TimedOverlayVisibility';
@@ -138,9 +139,10 @@
 {#if surahNameSettings().show && currentSurah() >= 1 && currentSurah() <= 114 && timedSurahOpacity() > 0}
 	<div
 		ondblclick={() => {
-			globalState.getVideoStyle.highlightCategory('global', 'surah-name');
+			highlightCategory(globalState.currentProject!, 'global', 'surah-name');
 		}}
 		use:mouseDrag={{
+			project: globalState.currentProject!,
 			target: 'global',
 			verticalStyleId: 'surah-name-vertical-position',
 			horizontalStyleId: 'surah-name-horizontal-position'

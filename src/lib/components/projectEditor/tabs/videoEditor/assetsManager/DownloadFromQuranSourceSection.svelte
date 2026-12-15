@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { addToEditorTimeline } from './insertMedia';
 	import { importAsset } from './importAsset';
 	import { insertNativeTimings } from '$lib/editor/nativeSegmentation';
 	import toast from 'svelte-5-french-toast';
@@ -263,7 +264,9 @@
 				);
 
 				if (confirmTimingLoad) {
-					await addedAsset.addToTimeline(false, true);
+					await addToEditorTimeline(project, [
+						{ asset: addedAsset, asAudio: true, asVideo: false }
+					]);
 					await insertNativeTimings(project, addedAsset.id);
 				}
 			}

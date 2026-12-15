@@ -49,19 +49,12 @@
 	import QuickTimelineEditorOverlay from './QuickTimelineEditorOverlay.svelte';
 	import TimelineKeyframeMarkers from './TimelineKeyframeMarkers.svelte';
 	import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-	import { transitionCatalog } from '$lib/core/transitions';
-	import {
-		planTransition,
-		sameTransitionCut,
-		transitionCuts,
-		type TransitionPlan
-	} from '$lib/editor/transitionPlan';
+	import { planTransitionDrop } from './transitionDrop';
+	import type { TransitionPlan } from '$lib/editor/transitionPlan';
 	import { setTransition } from '$lib/editor/timelineTransitions';
 	import TimelineTransitionLane from './TimelineTransitionLane.svelte';
 	import {
 		type TransitionDrag,
-		nearestTransitionCut,
-		transitionDefaultDuration,
 		transitionTrackKind,
 		transitionUi
 	} from './timelineTransitions.svelte';
@@ -155,16 +148,24 @@
 	 */
 	export function beginTransitionDrag(down: PointerEvent, item: TransitionDrag): void {
 		if (!transitionsEnabled) return;
+		const valid = projectTask(project);
 		dragTransition(down, {
+			bothAxes: true,
 			start: () => {
 				transitionUi.hover = undefined;
 				transitionUi.drag = item;
 			},
-			move: dropTransition,
+			move: (event) => {
+				if (valid()) dropTransition(event);
+				else clearTransitionDrag();
+			},
 			cancel: clearTransitionDrag,
 			end: (up) => {
-				if (up) dropTransition(up);
-				clearTransitionDrag();
+				try {
+					if (up && valid()) dropTransition(up);
+				} finally {
+					clearTransitionDrag();
+				}
 			}
 		});
 	}
@@ -184,45 +185,14 @@
 			!timelineTracksDiv
 		)
 			return;
-		const row = target.closest<HTMLElement>('[data-lane]:not([data-provisional])');
-		const track = timeline.tracks.find(({ id }) => id === Number(row?.dataset.lane));
-		const rect = timelineTracksDiv.getBoundingClientRect();
-		const left = event.clientX - rect.left - headerWidth + timelineTracksDiv.scrollLeft;
-		const kind = track && transitionTrackKind(track);
-		const typeMatches = track && kind === transitionCatalog[item.effect].kind;
-		const overClip = event.clientX >= rect.left + headerWidth;
-		const time = pixelsToTime(left, timelineState().zoom);
-		const overlay = target.closest<HTMLElement>('[data-transition-outgoing]');
-		const existing = track?.transitions.find(
-			(entry) => entry.outgoingId === Number(overlay?.dataset.transitionOutgoing)
+		const { track, planned, near, duplicate } = planTransitionDrop(
+			project,
+			item,
+			event,
+			target,
+			timelineTracksDiv,
+			headerWidth
 		);
-		const cut =
-			track && overClip && typeMatches
-				? existing
-					? transitionCuts(project, track).find((candidate) =>
-							sameTransitionCut(candidate, existing)
-						)
-					: nearestTransitionCut(project, track, time)
-				: undefined;
-		const distance = cut ? timeToPixels(time - cut.time, timelineState().zoom) : Infinity;
-		const near = cut && (existing || Math.abs(distance) <= 24);
-		const alignment =
-			existing?.alignment ?? (distance < -5 ? 'end' : distance > 5 ? 'start' : 'center');
-		const duplicate = !!item.source && (event.altKey || event.ctrlKey || event.metaKey);
-		const ignore = !duplicate && item.source?.track === track ? item.source?.transition : undefined;
-		const planned =
-			track && !track.locked && cut && near
-				? planTransition(
-						project,
-						track,
-						cut,
-						item,
-						existing?.duration ?? item.duration ?? transitionDefaultDuration(),
-						alignment,
-						true,
-						ignore
-					)
-				: undefined;
 		if (event.type === 'pointermove') {
 			transitionDraft = !!track && !!planned ? { track, plan: planned } : undefined;
 			transitionDropError = planned

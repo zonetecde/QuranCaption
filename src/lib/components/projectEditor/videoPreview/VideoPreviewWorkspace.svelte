@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { toggleFullScreen } from '$lib/components/projectEditor/videoPreview/toggleFullScreen';
 	import { corpusRevision } from '$lib/classes/Quran';
 	import { androidBackButton } from '$lib/platform/android/back';
 	import { movePlayhead } from '../timeline/timelineActions';
@@ -114,13 +115,13 @@
 			},
 			{
 				key: keys.TOGGLE_FULLSCREEN,
-				onKeyDown: () => globalState.getVideoPreviewState.toggleFullScreen()
+				onKeyDown: () => toggleFullScreen(globalState.getVideoPreviewState)
 			},
 			{
 				key: keys.EXIT_FULLSCREEN,
 				enabled: () => globalState.getVideoPreviewState.isFullscreen,
 				priority: 40,
-				onKeyDown: () => globalState.getVideoPreviewState.toggleFullScreen()
+				onKeyDown: () => toggleFullScreen(globalState.getVideoPreviewState)
 			},
 			{ key: keys.GO_TO_START, onKeyDown: () => movePlayhead() }
 		]);
@@ -306,7 +307,7 @@
 	onMount(() => {
 		// Si Quran Caption a été quitté en fullscreen, on enlève le fullscreen.
 		if (globalState.getVideoPreviewState.isFullscreen) {
-			globalState.getVideoPreviewState.toggleFullScreen();
+			toggleFullScreen(globalState.getVideoPreviewState);
 		}
 
 		const player = globalState.getVideoPreviewState;
@@ -363,7 +364,7 @@
 		class="fullscreen-controls"
 		use:androidBackButton={() => {
 			if (!globalState.presetLibrary.isGeneratingPreview)
-				void globalState.getVideoPreviewState.toggleFullScreen();
+				void toggleFullScreen(globalState.getVideoPreviewState);
 		}}
 		hidden={globalState.presetLibrary.isGeneratingPreview}
 		class:controls-hidden={!fullscreenControlsVisible}

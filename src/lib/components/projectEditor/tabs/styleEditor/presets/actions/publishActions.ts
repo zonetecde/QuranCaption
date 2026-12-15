@@ -1,3 +1,5 @@
+import { editorSignal } from '$lib/editor/projectSession';
+import { toggleFullScreen } from '$lib/components/projectEditor/videoPreview/toggleFullScreen';
 import { tick } from 'svelte';
 import { captureStyleImage } from '$lib/platform/styleCapture';
 import { globalState } from '$lib/runes/main.svelte';
@@ -112,7 +114,10 @@ export async function generatePublishPreview(): Promise<void> {
 			return;
 		}
 
-		const player = globalState.getVideoPreviewState;
+		const project = globalState.currentProject;
+		if (!project) return;
+		const signal = editorSignal(project);
+		const player = project.projectEditorState.videoPreview;
 		const wasFullscreen = player.isFullscreen;
 		const wasPlaying = player.isPlaying;
 
@@ -126,20 +131,24 @@ export async function generatePublishPreview(): Promise<void> {
 			globalState.updateVideoPreviewUI();
 			await tick();
 			await wait(350);
+			if (signal?.aborted) return;
 			if (!wasFullscreen && state.publishMode) {
-				await player.toggleFullScreen();
+				await toggleFullScreen(player);
 				await wait(500);
 			}
-			if (!state.publishMode || !player.isFullscreen) return;
+			if (signal?.aborted || !state.publishMode || !player.isFullscreen) return;
 			const image = await captureStyleImage('preset');
-			if (!state.publishMode) return;
+			if (signal?.aborted || !state.publishMode) return;
 			setPublishPreviewBlob(image);
 			state.lastCapturedInclusion = included;
 		} finally {
 			timeline.cursorPosition = initialTime;
 			timeline.movePreviewTo = initialTime;
-			if (!wasFullscreen && player.isFullscreen) await player.toggleFullScreen();
-			if (wasPlaying) player.playFrom(initialTime);
+			if (!wasFullscreen && player.isFullscreen) {
+				if (signal?.aborted) player.isFullscreen = false;
+				else await toggleFullScreen(player);
+			}
+			if (!signal?.aborted && wasPlaying) player.playFrom(initialTime);
 		}
 	} catch (error) {
 		state.publishError = error instanceof Error ? error.message : String(error);

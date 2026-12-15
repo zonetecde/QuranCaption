@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { clearSelection } from '$lib/editor/selection';
 	import { ProjectEditorTabs, TrackType } from '$lib/classes';
 	import Settings from '$lib/classes/Settings.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
@@ -68,7 +69,7 @@
 	 * @returns {void}
 	 */
 	function openStep(tab: ProjectEditorTabs): void {
-		globalState.getStylesState.clearSelection();
+		clearSelection(globalState.currentProject!);
 		if (globalState.shared.quickTimelineEditor.active) {
 			globalState.closeQuickTimelineEditor();
 		}

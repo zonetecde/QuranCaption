@@ -1,10 +1,21 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { SubtitleClip } from '$lib/classes/Clip.svelte';
+import { AssetClip, SubtitleClip } from '$lib/classes/Clip.svelte';
 import { ProjectEditorState, StylesEditorState } from '$lib/classes/ProjectEditorState.svelte';
-import { SubtitleTrack } from '$lib/classes/Track.svelte';
+import { AssetTrack, SubtitleTrack } from '$lib/classes/Track.svelte';
 import { Timeline } from '$lib/classes/Timeline.svelte';
-import { globalState } from '$lib/runes/main.svelte';
+import type { Project } from '$lib/classes/Project';
+import { SpeechClip } from '$lib/classes/SpeechClip.svelte';
+import { SpeechTrack } from '$lib/classes/tracks/SpeechTrack.svelte';
+import {
+	clearSelection,
+	selectAllSubtitles,
+	selectSubtitle,
+	removeSubtitleSelection,
+	reconcileSelection,
+	selectVideo
+} from '$lib/editor/selection';
+import { TrackType } from '$lib/classes/enums';
 
 /**
  * Cree un sous-titre Quran minimal pour les tests de selection.
@@ -18,28 +29,66 @@ function createSubtitle(startTime: number, endTime: number, verse: number): Subt
 	return new SubtitleClip(startTime, endTime, 1, verse, 0, 0, `Verse ${verse}`, [], true, true);
 }
 
-/**
- * Construit un projet minimal avec une piste de sous-titres pour les tests d'etat.
- *
- * @param {SubtitleTrack} subtitleTrack Piste a exposer via le global state.
- * @returns {ProjectEditorState} Etat styles utilisable pendant le test.
- */
-function mountProject(subtitleTrack: SubtitleTrack): ProjectEditorState {
-	const projectEditorState = new ProjectEditorState();
-
-	globalState.currentProject = {
-		projectEditorState,
-		content: {
-			timeline: new Timeline([subtitleTrack])
-		}
-	} as never;
-
-	return projectEditorState;
+/** @param {SubtitleTrack | SpeechTrack} track Source track. @returns {Project} Detached editor fixture. */
+function createProject(track: SubtitleTrack | SpeechTrack): Project {
+	return {
+		detail: { id: 1 },
+		projectEditorState: new ProjectEditorState(),
+		content: { timeline: new Timeline([track]) }
+	} as Project;
 }
 
 describe('styles editor merge selection', () => {
-	afterEach(() => {
-		globalState.currentProject = null;
+	it('isolates same-ID documents and excludes stale clips without an active editor', () => {
+		const left = new SpeechClip(0, 1000, 'left');
+		const right = new SpeechClip(1000, 2000, 'right');
+		left.setVisualMerge('speech', 'both');
+		right.setVisualMerge('speech', 'both');
+		const speech = new SpeechTrack();
+		speech.clips = [left, right];
+		const a = createProject(speech);
+		const other = createSubtitle(0, 1000, 1);
+		other.id = left.id;
+		const recitation = new SubtitleTrack();
+		recitation.clips = [other];
+		const b = createProject(recitation);
+		selectAllSubtitles(b);
+		b.projectEditorState.subtitlesEditor.editSubtitle = other;
+		selectSubtitle(a, other);
+		expect(a.projectEditorState.stylesEditor.selectedSubtitles).toEqual([]);
+		selectSubtitle(a, left);
+		expect(a.projectEditorState.stylesEditor.selectedSubtitles).toEqual([left, right]);
+		selectSubtitle(a, right);
+		expect(a.projectEditorState.stylesEditor.selectedSubtitles).toEqual([]);
+		expect(b.projectEditorState.stylesEditor.selectedSubtitles).toEqual([other]);
+		expect(b.projectEditorState.subtitlesEditor.editSubtitle).toBe(other);
+	});
+
+	it('keeps video selection local and drops invalidated references', () => {
+		const subtitle = createSubtitle(0, 1000, 1);
+		const track = new SubtitleTrack();
+		track.clips = [subtitle];
+		const project = createProject(track);
+		const video = new AssetTrack(TrackType.Video);
+		const clip = new AssetClip(0, 1000, 1);
+		const replacement = new AssetClip(0, 900, 1);
+		replacement.id = clip.id;
+		video.clips = [clip];
+		project.content.timeline.tracks.push(video);
+		const { stylesEditor, subtitlesEditor } = project.projectEditorState;
+		selectAllSubtitles(project);
+		selectVideo(project, replacement);
+		expect(stylesEditor.selectedSubtitles).toEqual([subtitle]);
+		selectVideo(project, clip);
+		expect(stylesEditor.selectedSubtitles).toEqual([]);
+		video.clips = [replacement];
+		reconcileSelection(project, false);
+		expect(stylesEditor.selectedVideos[0]).toBe(replacement);
+		reconcileSelection(project, true);
+		expect(stylesEditor.selectedVideos).toEqual([]);
+		subtitlesEditor.pendingSplitEditNextId = subtitle.id;
+		clearSelection(project);
+		expect(subtitlesEditor.pendingSplitEditNextId).toBeNull();
 	});
 
 	it('selects the full merge group when selecting a single merged subtitle', () => {
@@ -51,9 +100,10 @@ describe('styles editor merge selection', () => {
 		const subtitleTrack = new SubtitleTrack();
 		subtitleTrack.clips = [first, second];
 
-		const projectEditorState = mountProject(subtitleTrack);
+		const project = createProject(subtitleTrack);
+		const { projectEditorState } = project;
 
-		projectEditorState.stylesEditor.selectOnly(second);
+		selectSubtitle(project, second);
 
 		expect(projectEditorState.stylesEditor.selectedSubtitles).toEqual([first, second]);
 	});
@@ -68,13 +118,14 @@ describe('styles editor merge selection', () => {
 		const subtitleTrack = new SubtitleTrack();
 		subtitleTrack.clips = [first, second, third];
 
-		const projectEditorState = mountProject(subtitleTrack);
+		const project = createProject(subtitleTrack);
+		const { projectEditorState } = project;
 
-		projectEditorState.stylesEditor.toggleSelection(third);
-		projectEditorState.stylesEditor.toggleSelection(second);
+		selectSubtitle(project, third, true);
+		selectSubtitle(project, second, true);
 		expect(projectEditorState.stylesEditor.selectedSubtitles).toEqual([first, second, third]);
 
-		projectEditorState.stylesEditor.toggleSelection(first);
+		selectSubtitle(project, first, true);
 		expect(projectEditorState.stylesEditor.selectedSubtitles).toEqual([third]);
 	});
 
@@ -87,10 +138,11 @@ describe('styles editor merge selection', () => {
 		const subtitleTrack = new SubtitleTrack();
 		subtitleTrack.clips = [first, second];
 
-		const projectEditorState = mountProject(subtitleTrack);
+		const project = createProject(subtitleTrack);
+		const { projectEditorState } = project;
 		projectEditorState.stylesEditor.selectedSubtitles = [first, second];
 
-		projectEditorState.stylesEditor.removeSelection(first.id);
+		removeSubtitleSelection(project, first.id);
 
 		expect(projectEditorState.stylesEditor.selectedSubtitles).toEqual([]);
 	});

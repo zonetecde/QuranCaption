@@ -126,7 +126,7 @@ export async function listCommunityPresets(
  * Downloads an import-compatible style preset payload.
  *
  * @param {string} id Community preset id.
- * @returns {Promise<VideoStyleFileData>} Style data ready for VideoStyle.importStyles.
+ * @returns {Promise<VideoStyleFileData>} Style data ready for importStylePreset.
  */
 export async function getCommunityPresetStyle(id: string): Promise<VideoStyleFileData> {
 	const response = await fetch(buildApiUrl(`/presets/${encodeURIComponent(id)}/style`));

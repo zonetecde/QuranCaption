@@ -1,3 +1,4 @@
+import * as presets from '$lib/services/StylePresetApplicationService';
 import { getProjectSession } from '$lib/editor/projectSession';
 import { AssetTrack } from '$lib/classes/Track.svelte';
 import { describe, expect, it, vi } from 'vitest';
@@ -112,11 +113,8 @@ describe('BatchStyleService', () => {
 	});
 	it('passes the loaded project to the existing preset importer', async () => {
 		const item = createItem(1);
-		const importStyles = vi.fn(async () => true);
-		const content = {
-			videoStyle: { importStyles }
-		};
-		const project = { detail: { id: 1 }, content } as unknown as Project;
+		const importStyles = vi.spyOn(presets, 'importStylePreset').mockResolvedValue(true);
+		const project = { detail: { id: 1 } } as Project;
 		const saveProject = vi.fn(async () => undefined);
 		const service = new BatchStyleService({
 			loadProject: async () => project,
@@ -125,7 +123,8 @@ describe('BatchStyleService', () => {
 		});
 
 		await service.run(new Batch('Batch', [item]), [item], preset);
-		expect(importStyles).toHaveBeenCalledWith(preset.data, project);
+		expect(importStyles).toHaveBeenCalledWith(project, preset.data);
+		importStyles.mockRestore();
 		expect(saveProject).toHaveBeenCalledWith(project);
 	});
 

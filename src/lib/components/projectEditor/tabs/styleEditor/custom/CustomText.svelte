@@ -9,7 +9,7 @@
 	import { globalState } from '$lib/runes/main.svelte';
 	import { onMount } from 'svelte';
 	import CompositeText from '../CompositeText.svelte';
-	import { mouseDrag } from '$lib/services/verticalDrag';
+	import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
 	import { getTimedOverlayOpacity } from '$lib/services/TimedOverlayVisibility';
 	import { getTimedOverlayRangesFromStyles } from '$lib/services/TimedOverlayRanges';
 	import {
@@ -97,6 +97,7 @@
 
 <div
 	use:mouseDrag={{
+		project: globalState.currentProject!,
 		getInitialVertical: () =>
 			Number(verticalStyle.getValueAt(globalState.getTimelineState.cursorPosition)),
 		applyVertical: (v: number) =>

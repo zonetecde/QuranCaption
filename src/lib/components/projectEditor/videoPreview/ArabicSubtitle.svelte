@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { highlightCategory } from '$lib/editor/styleNavigation';
 	import {
 		relativeMs,
 		relativeTo,
@@ -17,7 +18,7 @@
 		type TranslationInlineStyleFlags
 	} from '$lib/classes/Translation.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
-	import { mouseDrag } from '$lib/services/verticalDrag';
+	import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
 	import QPCFontProvider from '$lib/services/FontProvider';
 	import { untrack } from 'svelte';
 	import type { SegmentationWordTimestamp } from '$lib/services/AutoSegmentation';
@@ -755,12 +756,13 @@
 	<!-- Le display: block est appliqué partout pour garder la preview normale alignée avec la preview d'export. Sans cela, modern-screenshot peut décaler le dernier mot/numéro de verset. -->
 	<p
 		ondblclick={() => {
-			globalState.getVideoStyle.highlightCategory('arabic', 'general');
+			highlightCategory(globalState.currentProject!, 'arabic', 'general');
 			const subtitle = currentSubtitle();
 			if (subtitle) globalState.openQuickTimelineEditor(subtitle.id, 'subtitle');
 		}}
 		oncontextmenu={(event) => void styleContextMenu?.show(event)}
 		use:mouseDrag={{
+			project: globalState.currentProject!,
 			target: 'arabic',
 			verticalStyleId: 'vertical-position',
 			horizontalStyleId: 'horizontal-position'

@@ -6,7 +6,9 @@ import {
 	timelineMsToSeconds,
 	toSeconds
 } from '$lib/core/time';
-import { AssetClip, AssetType, TrackType, type Project } from '$lib/classes';
+import { AssetClip } from '$lib/classes/Clip.svelte';
+import { AssetType, TrackType } from '$lib/classes/enums';
+import { type Project } from '$lib/classes/Project';
 import { clipValue, type ClipKey, type ClipParameter } from '$lib/core/clipParameters';
 import type { Track } from '$lib/classes/tracks/Track.svelte';
 import type { TrackTransition } from '$lib/core/transitions';

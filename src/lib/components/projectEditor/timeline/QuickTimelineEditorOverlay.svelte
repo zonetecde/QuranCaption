@@ -171,7 +171,7 @@
 			: globalState.getSubtitleTrack.getSubtitleAfter(index);
 		if (!targetClip) return;
 
-		goToSubtitleClip(targetClip);
+		goToSubtitleClip(globalState.currentProject!, targetClip);
 		globalState.openQuickTimelineEditor(targetClip.id, mode);
 	}
 

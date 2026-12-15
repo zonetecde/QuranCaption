@@ -38,7 +38,7 @@
 	const selected = $derived.by(() => {
 		const target = timelineAssetSelection.current;
 		const project = globalState.currentProject;
-		if (!project || target?.projectId !== project.detail.id) return;
+		if (!project || target?.project !== project) return;
 		return project.content.timeline.tracks
 			.find((track) => track.clips.some((clip) => clip.id === target.clipId))
 			?.clips.find((clip) => clip.id === target.clipId);
@@ -199,7 +199,7 @@
 		{@render tool(
 			'skip_previous',
 			$labels.previousSubtitle(),
-			() => goToAdjacentSubtitleFromCursor('previous'),
+			() => goToAdjacentSubtitleFromCursor(globalState.currentProject!, 'previous'),
 			false,
 			navigation?.PREVIOUS_SUBTITLE.keys
 		)}
@@ -220,7 +220,7 @@
 		{@render tool(
 			'skip_next',
 			$labels.nextSubtitle(),
-			() => goToAdjacentSubtitleFromCursor('next'),
+			() => goToAdjacentSubtitleFromCursor(globalState.currentProject!, 'next'),
 			false,
 			navigation?.NEXT_SUBTITLE.keys
 		)}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { clearSelection } from '$lib/editor/selection';
 	import { modalSheet } from '$lib/services/modalSheet.svelte';
 	import { AssetClip, AssetType, Clip, SubtitleClip, TrackType } from '$lib/classes';
 	import { CustomClip } from '$lib/classes/Clip.svelte';
@@ -348,8 +349,7 @@
 
 		if (globalState.getVideoPreviewState.isPlaying)
 			globalState.getVideoPreviewState.togglePlayPause();
-		globalState.getStylesState.clearSelection();
-		globalState.getSubtitlesEditorState.pendingSplitEditNextId = null;
+		clearSelection(project);
 		globalState.getTimelineState.cursorPosition = 0;
 		globalState.getTimelineState.movePreviewTo = 0;
 		projectChanged(project, 'replaced');

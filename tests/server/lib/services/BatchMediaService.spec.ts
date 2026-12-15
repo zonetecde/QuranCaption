@@ -1,3 +1,4 @@
+import { addToEditorTimeline } from '$lib/components/projectEditor/tabs/videoEditor/assetsManager/insertMedia';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
@@ -149,7 +150,8 @@ describe('Batch media modes', () => {
 
 		try {
 			const image = new Asset('background.png');
-			await image.addToTimeline(true, false);
+			project.content.assets.push(image);
+			await addToEditorTimeline(project, [{ asset: image, asVideo: true, asAudio: false }]);
 
 			expect(confirm).toHaveBeenCalledOnce();
 			expect(addAsset).toHaveBeenCalledWith(image, false);

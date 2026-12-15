@@ -1,3 +1,4 @@
+import { importStylePreset } from '$lib/services/StylePresetApplicationService';
 import {
 	Asset,
 	AssetClip,
@@ -93,8 +94,7 @@ export class BatchStyleService {
 		this.applyPreset =
 			options.applyPreset ??
 			(async (project, preset) => {
-				if (!(await project.content.videoStyle.importStyles(preset.data, project)))
-					throw new Error('Stale style preset');
+				if (!(await importStylePreset(project, preset.data))) throw new Error('Stale style preset');
 			});
 		this.onUpdate = options.onUpdate;
 	}

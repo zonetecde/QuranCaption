@@ -2,7 +2,7 @@ import ShortcutService from '$lib/services/ShortcutService';
 import { desktopShortcuts } from '$lib/platform/capabilities';
 import { getContext, onDestroy } from 'svelte';
 import { globalState } from '$lib/runes/main.svelte';
-import { getProjectSession } from '$lib/editor/projectSession';
+import { editorSignal, getProjectSession } from '$lib/editor/projectSession';
 
 export interface TimelineTools {
 	multiple: boolean;
@@ -43,13 +43,15 @@ export function createTimelineDrag() {
 		if (!project) return;
 		const { history } = getProjectSession(project);
 		let active = false;
-		let cancelled = false;
+
 		const state = globalState.getTimelineState;
 		/** Finishes once, even if the clip disappears.
 		 * @param {PointerEvent} [up] Present only for an actual release.
 		 * @returns {void}
 		 */
 		function finish(up?: PointerEvent): void {
+			if (listeners.signal.aborted) return;
+			const cancelled = !up;
 			listeners.abort();
 			release = undefined;
 			if (!active) return;
@@ -65,6 +67,7 @@ export function createTimelineDrag() {
 			}
 		}
 		release = finish;
+		editorSignal(project)?.addEventListener('abort', () => finish(), { signal: listeners.signal });
 		document.addEventListener(
 			'pointermove',
 			(event) => {
@@ -90,7 +93,7 @@ export function createTimelineDrag() {
 		function up(event: PointerEvent): void {
 			if (event.pointerId !== down.pointerId) return;
 			// Le clic synthétique qui suit un glissement ne doit ni sélectionner ni déplacer le curseur.
-			if (drag.cancel && event.type === 'pointercancel') cancelled = true;
+
 			if (active && event.type === 'pointerup') suppressTimelineClick();
 			finish(event.type === 'pointerup' ? event : undefined);
 		}
@@ -109,7 +112,6 @@ export function createTimelineDrag() {
 				priority: 50,
 				enabled: () => active,
 				onKeyDown: () => {
-					cancelled = true;
 					finish();
 				}
 			});

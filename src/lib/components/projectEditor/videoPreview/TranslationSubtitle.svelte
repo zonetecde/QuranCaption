@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { highlightCategory } from '$lib/editor/styleNavigation';
 	import {
 		relativeMs,
 		relativeTo,
@@ -18,9 +19,8 @@
 		tokenizeTranslationText,
 		VerseTranslation
 	} from '$lib/classes/Translation.svelte';
-	import type { StyleCategoryName } from '$lib/classes/VideoStyle.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
-	import { mouseDrag } from '$lib/services/verticalDrag';
+	import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
 	import { untrack } from 'svelte';
 	import {
 		createPlainOverlaySegment,
@@ -764,12 +764,13 @@
 
 <p
 	ondblclick={() => {
-		globalState.getVideoStyle.highlightCategory('translation', edition as StyleCategoryName);
+		highlightCategory(globalState.currentProject!, 'translation', edition);
 		const subtitle = currentSubtitle();
 		if (subtitle) globalState.openQuickTimelineEditor(subtitle.id, 'translation');
 	}}
 	oncontextmenu={(event) => void styleContextMenu?.show(event)}
 	use:mouseDrag={{
+		project: globalState.currentProject!,
 		target: edition,
 		verticalStyleId: 'vertical-position',
 		horizontalStyleId: 'horizontal-position'

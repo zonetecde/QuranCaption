@@ -1,18 +1,26 @@
 import { expect, it, vi } from 'vitest';
 import { Project, ProjectDetail } from '$lib/classes';
 import { globalState } from '$lib/runes/main.svelte';
-import { mouseDrag } from '$lib/services/verticalDrag';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
+import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
+import { getProjectSession } from '$lib/editor/projectSession';
 
 it('keeps preview taps separate from touch drags and commits only the active gesture', () => {
 	const originalProject = globalState.currentProject;
 	globalState.currentProject = new Project(new ProjectDetail('Touch', ''));
-	const begin = vi.spyOn(ProjectHistoryManager, 'begin');
-	const commit = vi.spyOn(ProjectHistoryManager, 'commit');
-	const applyVertical = vi.fn();
+	const { history } = getProjectSession(globalState.currentProject);
+	const begin = vi.spyOn(history, 'begin');
+	const commit = vi.spyOn(history, 'commit');
+	const owner = globalState.currentProject;
+	const applyVertical = vi.fn((value: number) => {
+		owner.detail.name = String(value);
+	});
 	const element = document.createElement('div');
 	document.body.append(element);
-	const drag = mouseDrag(element, { applyVertical, getInitialVertical: () => 10 });
+	const drag = mouseDrag(element, {
+		project: globalState.currentProject!,
+		applyVertical,
+		getInitialVertical: () => 10
+	});
 
 	/** Envoie un contact au calque de prévisualisation.
 	 * @param {string} type Phase du contact.
@@ -58,7 +66,23 @@ it('keeps preview taps separate from touch drags and commits only the active ges
 		contact('pointermove', 70);
 		expect(applyVertical).toHaveBeenCalledOnce();
 		expect(begin).toHaveBeenCalledOnce();
+		expect(commit).not.toHaveBeenCalled();
+		expect(owner.detail.name).toBe('Touch');
+		expect(history.undo()).toBe(false);
+		contact('pointerdown', 10);
+		contact('pointermove', 30);
+		globalState.currentProject = new Project(new ProjectDetail('Other', ''));
+		contact('pointerup', 30);
+		expect(owner.detail.name).toBe('Touch');
+		expect(globalState.currentProject.detail.name).toBe('Other');
+		expect(history.undo()).toBe(false);
+		globalState.currentProject = owner;
+		contact('pointerdown', 10);
+		contact('pointermove', 40);
+		contact('pointerup', 40);
 		expect(commit).toHaveBeenCalledOnce();
+		expect(history.undo()).toBe(true);
+		expect(owner.detail.name).toBe('Touch');
 		expect(globalState.getVideoPreviewState.showAlignmentGridWhileDragging).toBe(false);
 	} finally {
 		vi.useRealTimers();

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { toggleFullScreen } from './toggleFullScreen';
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import ShortcutService from '$lib/services/ShortcutService';
@@ -208,7 +209,7 @@
 		{/if}
 		<button
 			type="button"
-			onclick={globalState.getVideoPreviewState.toggleFullScreen}
+			onclick={() => toggleFullScreen(globalState.getVideoPreviewState)}
 			class="preview-control-btn flex items-center justify-center w-6 h-7 rounded-full transition-colors cursor-pointer duration-200"
 			title={shortcutTitle(
 				isFullscreen() ? $LL.editor.exitFullscreen() : $LL.editor.fullscreenMode(),

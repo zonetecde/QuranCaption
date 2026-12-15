@@ -1,3 +1,6 @@
+import type { Project } from '$lib/classes/Project';
+import { editorSignal, getProjectSession } from '$lib/editor/projectSession';
+import { projectTask } from '$lib/services/providers/projectTask';
 import {
 	VideoStyleSchemaService,
 	type StyleSchema
@@ -132,4 +135,40 @@ function replaceTargetStyles(videoStyle: VideoStyle, target: string, styles: Sty
 	const index = videoStyle.styles.findIndex((candidate) => candidate.target === target);
 	if (index === -1) videoStyle.styles.push(styles);
 	else videoStyle.styles[index] = styles;
+}
+
+/**
+ * Load the catalogue before opening one history transaction, including the local preset choice.
+ * @param {Project} project Owning document.
+ * @param {VideoStyleFileData} data Preset contents.
+ * @param {{presetId: number | null, translationAssignments: Record<string, string>}} [editor] Choices made by the active editor. Omitted for batch jobs.
+ * @returns {Promise<boolean>} Whether this document was still current and updated.
+ */
+export async function importStylePreset(
+	project: Project,
+	data: VideoStyleFileData,
+	editor?: { presetId: number | null; translationAssignments: Record<string, string> }
+): Promise<boolean> {
+	if (editor && !editorSignal(project)) return false;
+	const current = projectTask(project, !editor);
+	const { content } = project;
+	const { videoStyle } = content;
+	const schema = await VideoStyleSchemaService.load();
+	if (!current() || project.content.videoStyle !== videoStyle) return false;
+	const { history } = getProjectSession(project);
+	history.track('import styles', () => {
+		applyStylePresetToProject({
+			schema,
+			projectContent: content,
+			data,
+			translationAssignments: editor?.translationAssignments
+		});
+		if (editor)
+			history.assign(
+				project.projectEditorState.stylesEditor,
+				'activeLocalPresetId',
+				editor.presetId
+			);
+	});
+	return true;
 }

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/main.svelte';
-	import { mouseDrag } from '$lib/services/verticalDrag';
+	import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
 	import { getTimedOverlayOpacity } from '$lib/services/TimedOverlayVisibility';
 	import { getTimedOverlayRanges } from '$lib/services/TimedOverlayRanges';
 	import { convertFileSrc } from '@tauri-apps/api/core';
@@ -63,6 +63,7 @@
 {#if imageSrc()}
 	<div
 		use:mouseDrag={{
+			project: globalState.currentProject!,
 			getInitialVertical: () =>
 				Number(verticalStyle.getValueAt(globalState.getTimelineState.cursorPosition)),
 			applyVertical: (v: number) =>

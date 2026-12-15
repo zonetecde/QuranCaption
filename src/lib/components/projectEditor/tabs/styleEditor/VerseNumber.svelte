@@ -1,7 +1,8 @@
 <script lang="ts">
+	import { highlightCategory } from '$lib/editor/styleNavigation';
 	import { getOverlayLayerZIndex } from '$lib/services/OverlayLayerService';
 	import { globalState } from '$lib/runes/main.svelte';
-	import { mouseDrag } from '$lib/services/verticalDrag';
+	import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
 	import CompositeText from './CompositeText.svelte';
 	import { type Clip, SubtitleClip, VerseRange } from '$lib/classes';
 	import { resolveQuranTextTags } from '$lib/services/QuranTextTagResolver.svelte';
@@ -134,9 +135,10 @@
 {#if verseNumberSubtitleOpacity() > 0}
 	<div
 		ondblclick={() => {
-			globalState.getVideoStyle.highlightCategory('global', 'verse-number');
+			highlightCategory(globalState.currentProject!, 'global', 'verse-number');
 		}}
 		use:mouseDrag={{
+			project: globalState.currentProject!,
 			target: 'global',
 			verticalStyleId: 'verse-number-vertical-position',
 			horizontalStyleId: 'verse-number-horizontal-position'

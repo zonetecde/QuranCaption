@@ -8,7 +8,9 @@ import { globalState } from '$lib/runes/main.svelte';
 import { RiwayahProvider } from '$lib/services/RiwayahProvider';
 import VerseNumber from '$lib/components/projectEditor/tabs/styleEditor/VerseNumber.svelte';
 
-vi.mock('$lib/services/verticalDrag', () => ({ mouseDrag: () => ({}) }));
+vi.mock('$lib/components/projectEditor/videoPreview/helpers/verticalDrag', () => ({
+	mouseDrag: () => ({})
+}));
 
 describe('verse number fades', () => {
 	afterEach(() => {

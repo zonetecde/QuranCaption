@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { editorSignal } from '$lib/editor/projectSession';
+	import { selectSubtitle } from '$lib/editor/selection';
 	import type { TimelinePlacement } from '$lib/editor/timelineEdits';
 	import ClipCommands from '../ClipCommands.svelte';
 	import { selectTimelineClip, isTimelineClipSelected } from '../timelineAssetClipboard.svelte';
@@ -256,10 +258,10 @@
 						track.resizeBoundary(clip, edge, time, 'drag');
 				}
 			},
-			end: () => {
+			end: (up) => {
 				isResizing = false;
 				void transfer?.(null);
-				if (track instanceof SpeechTrack) return;
+				if (!up || track instanceof SpeechTrack) return;
 				if (!(clip instanceof SubtitleClip)) {
 					clip.markAsManualEdit();
 					return;
@@ -279,9 +281,12 @@
 	function removeSubtitle(): void {
 		// Laisser le menu contextuel se fermer avant de retirer son élément.
 		const project = globalState.currentProject;
-		const id = clip.id;
+		if (!project) return;
+		const signal = editorSignal(project);
+		const target = clip;
 		setTimeout(() => {
-			if (project === globalState.currentProject) removeSubtitles(id);
+			if (!signal?.aborted && project === globalState.currentProject)
+				removeSubtitles(project, target);
 		}, 0);
 	}
 
@@ -290,30 +295,9 @@
 	}
 
 	function clipClicked(event?: MouseEvent) {
-		// Sélectionne le clip si on est dans la page de style
-		if (globalState.currentProject!.projectEditorState.currentTab !== 'Style') return;
-		if (!(isTimedSubtitle(clip) || clip instanceof PredefinedSubtitleClip)) return;
-
-		ProjectHistoryManager.track('select subtitle style clip', () => {
-			const isMultiSelect = Boolean(event?.ctrlKey || event?.metaKey || tools?.multiple);
-			if (isMultiSelect) {
-				globalState.getStylesState.toggleSelection(clip);
-			} else {
-				const selectionUnit = globalState.getStylesState.getSelectionUnitForSubtitle(clip);
-				const selectedIds = new Set(
-					globalState.getStylesState.selectedSubtitles.map((subtitle) => subtitle.id)
-				);
-				const allUnitSelected = selectionUnit.every((subtitle) => selectedIds.has(subtitle.id));
-				const noExtraSelected =
-					globalState.getStylesState.selectedSubtitles.length === selectionUnit.length;
-				const alreadyOnlySelected = allUnitSelected && noExtraSelected;
-				if (alreadyOnlySelected) {
-					globalState.getStylesState.clearSelection();
-				} else {
-					globalState.getStylesState.selectOnly(clip);
-				}
-			}
-		});
+		const project = globalState.currentProject;
+		if (project?.projectEditorState.currentTab !== ProjectEditorTabs.Style) return;
+		selectSubtitle(project, clip, Boolean(event?.ctrlKey || event?.metaKey || tools?.multiple));
 	}
 
 	// Sur clic gauche, ouvre l'édition si l'on est dans Subtitles Editor sinon gère la sélection Style

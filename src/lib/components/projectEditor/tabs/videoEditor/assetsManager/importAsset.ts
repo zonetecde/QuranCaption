@@ -1,3 +1,5 @@
+import { editorSignal, projectOf } from '$lib/editor/projectSession';
+import ModalManager from '$lib/components/modals/ModalManager';
 import type { ProjectContent } from '$lib/classes/ProjectContent.svelte';
 import type { Asset } from '$lib/classes/Asset.svelte';
 import { AnalyticsService } from '$lib/services/AnalyticsService';
@@ -15,7 +17,20 @@ export function importAsset(
 	...input: Parameters<ProjectContent['addAsset']>
 ): Asset | undefined {
 	const asset = content.addAsset(...input);
-	if (asset) AnalyticsService.trackMediaImported(asset.sourceType, asset.type);
-	else toast.error(get(LL).editor.fileFormatNotSupported());
+	if (asset) {
+		AnalyticsService.trackMediaImported(asset.sourceType, asset.type);
+		const owner = projectOf(content);
+		const signal = owner && editorSignal(owner);
+		if (signal && asset.metadata.suppressUiEffects !== true)
+			void asset.ensureDurationLoaded().then(() => {
+				if (signal.aborted || !content.assets.includes(asset)) return;
+				if (asset.getProbeFailure() === 'settings') void ModalManager.mediaDependenciesSettings();
+				else if (asset.getProbeFailure() === 'error')
+					void ModalManager.errorModal(
+						get(LL).editor.ffmpegRequired(),
+						asset.durationLoadError ?? ''
+					);
+			});
+	} else toast.error(get(LL).editor.fileFormatNotSupported());
 	return asset;
 }

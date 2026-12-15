@@ -1,3 +1,7 @@
+import type { Project } from '$lib/classes/Project';
+import { editorSignal, getProjectSession, projectChanged } from '$lib/editor/projectSession';
+import { getSpeechTrack } from '$lib/editor/speech';
+import { clearSelection, removeSubtitleSelection } from '$lib/editor/selection';
 import LL from '$lib/i18n/i18n-svelte';
 import toast from 'svelte-5-french-toast';
 import { get } from 'svelte/store';
@@ -61,7 +65,7 @@ export async function splitSubtitle(
 	{
 		forceExactCursor,
 		duplicateText,
-		clearSelection,
+		clearSelection: clearAfterSplit,
 		editParts
 	}: {
 		forceExactCursor: boolean;
@@ -72,21 +76,24 @@ export async function splitSubtitle(
 ): Promise<void> {
 	const project = globalState.currentProject;
 	if (!project || !(isTimedSubtitle(clip) || clip instanceof PredefinedSubtitleClip)) return;
-	const track = globalState.getSubtitleTrack;
+	const track = project.content.timeline.getSubtitleTrack();
 	if (!track.clips.includes(clip)) return;
-	const cursor = globalState.getTimelineState.cursorPosition;
+	const cursor = project.projectEditorState.timeline.cursorPosition;
 	if (cursor <= clip.startTime || cursor >= clip.endTime) {
 		toast.error(get(LL).editor.cursorMustBeInsideSubtitle());
 		return;
 	}
+	const signal = editorSignal(project);
 	const success =
 		project.kind === 'speech'
-			? await globalState.getSpeechTrack.splitSubtitle(clip.id, cursor, {
+			? await getSpeechTrack(project).splitSubtitle(clip.id, cursor, {
 					forceExactCursor,
 					duplicateText
 				})
-			: await globalState.getRecitationTrack.splitSubtitle(clip.id, cursor, { forceExactCursor });
-	if (globalState.currentProject !== project) return;
+			: await project.content.timeline
+					.getRecitationTrack()
+					.splitSubtitle(clip.id, cursor, { forceExactCursor });
+	if (signal?.aborted || globalState.currentProject !== project) return;
 	if (!success) {
 		if (cursor - clip.startTime < 100 || clip.endTime - cursor < 100)
 			toast.error(get(LL).editor.clipsTooShort());
@@ -94,9 +101,9 @@ export async function splitSubtitle(
 	}
 
 	project.detail.updateVideoDetailAttributes(project.content.timeline);
-	if (clearSelection) globalState.getStylesState.clearSelection();
+	if (clearAfterSplit) clearSelection(project);
 	if (editParts) {
-		const editor = globalState.getSubtitlesEditorState;
+		const editor = project.projectEditorState.subtitlesEditor;
 		editor.editSubtitle = clip;
 		editor.pendingSplitEditNextId = track.getClipAfter(clip.id)?.id ?? null;
 	}
@@ -105,29 +112,31 @@ export async function splitSubtitle(
 
 /**
  * Supprime les clips ciblés dans une seule transaction et laisse leurs plages vides.
- * @param {number | 'selection'} target Identifiant du segment ou sélection de la timeline.
+ * @param {Project} project Document propriétaire de la piste.
+ * @param {Clip | 'selection'} target Segment ou sélection de la timeline.
  * @returns {void}
  */
-export function removeSubtitles(target: number | 'selection'): void {
-	const project = globalState.currentProject;
-	if (!project) return;
-	const track = globalState.getSubtitleTrack;
-	const styles = globalState.getStylesState;
-	const ids = target === 'selection' ? styles.selectedSubtitles.map((clip) => clip.id) : [target];
-	if (!ids.length || track.locked) return;
-	ProjectHistoryManager.track('remove subtitles', () => {
-		if (target === 'selection') styles.clearSelection();
-		else if (styles.isSelected(target)) styles.removeSelection(target);
+export function removeSubtitles(project: Project, target: Clip | 'selection'): void {
+	const track = project.content.timeline.getSubtitleTrack();
+	const styles = project.projectEditorState.stylesEditor;
+	const clips = target === 'selection' ? styles.selectedSubtitles : [target];
+	if (!clips.length || track.locked) return;
+	const owned = new Set(track.clips);
+	if (clips.some((clip) => !owned.has(clip))) return;
+	const ids = new Set(clips.map((clip) => clip.id));
+	getProjectSession(project).history.track('remove subtitles', () => {
+		if (target === 'selection') clearSelection(project);
+		else removeSubtitleSelection(project, target.id);
 		for (const id of ids) track.removeClip(id);
-		const editor = globalState.getSubtitlesEditorState;
-		if (editor.editSubtitle && ids.includes(editor.editSubtitle.id)) {
+		const editor = project.projectEditorState.subtitlesEditor;
+		if (editor.editSubtitle && ids.has(editor.editSubtitle.id)) {
 			editor.editSubtitle = null;
 			editor.pendingSplitEditNextId = null;
-		} else if (editor.pendingSplitEditNextId != null && ids.includes(editor.pendingSplitEditNextId))
+		} else if (editor.pendingSplitEditNextId != null && ids.has(editor.pendingSplitEditNextId))
 			editor.pendingSplitEditNextId = null;
-		globalState.updateVideoPreviewUI();
 		project.detail.updateVideoDetailAttributes(project.content.timeline);
 	});
+	projectChanged(project, 'clips');
 }
 
 /**

@@ -1,44 +1,63 @@
 import type { TimedSubtitle } from '$lib/classes/tracks/subtitles/SubtitleVisualMergeService';
 import { isTimedSubtitle, SpeechClip } from '$lib/classes/SpeechClip.svelte';
-import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes';
-import { globalState } from '$lib/runes/main.svelte';
+import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/Clip.svelte';
+import type { Project } from '$lib/classes/Project';
 
 export type SubtitleNavigationDirection = 'previous' | 'next';
 
-/** @param {TimedSubtitle | PredefinedSubtitleClip} clip Sous-titre cible. @returns {number} Instant après le fondu, en millisecondes. */
-function getSubtitlePreviewStart(clip: TimedSubtitle | PredefinedSubtitleClip): number {
-	const fadeDuration = globalState.getStyle('global', 'fade-duration').value as number;
+/** @param {Project} project Document cible.
+ * @param {TimedSubtitle | PredefinedSubtitleClip} clip Sous-titre cible. @returns {number} Instant après le fondu, en millisecondes. */
+function getSubtitlePreviewStart(
+	project: Project,
+	clip: TimedSubtitle | PredefinedSubtitleClip
+): number {
+	const fadeDuration = Number(
+		project.content.videoStyle.getStylesOfTarget('global').findStyle('fade-duration')?.value ?? 0
+	);
 	const targetTime = clip.startTime + fadeDuration;
 	return targetTime < clip.endTime ? targetTime : (clip.startTime + clip.endTime) / 2;
 }
 
 /**
  * Déplace le curseur et la preview vers un sous-titre donné.
+ * @param {Project} project Document cible.
  * @param {TimedSubtitle | PredefinedSubtitleClip} clip Sous-titre cible.
  * @returns {void}
  */
-export function goToSubtitleClip(clip: TimedSubtitle | PredefinedSubtitleClip): void {
-	const previewStart = getSubtitlePreviewStart(clip);
-	globalState.getTimelineState.cursorPosition = previewStart;
-	globalState.getTimelineState.movePreviewTo = previewStart;
-	globalState.getVideoPreviewState.scrollTimelineToCursor();
+export function goToSubtitleClip(
+	project: Project,
+	clip: TimedSubtitle | PredefinedSubtitleClip
+): void {
+	if (!project.content.timeline.getSubtitleTrack().clips.some((item) => item === clip)) return;
+	const previewStart = getSubtitlePreviewStart(project, clip);
+	project.projectEditorState.timeline.cursorPosition = previewStart;
+	project.projectEditorState.timeline.movePreviewTo = previewStart;
+	project.projectEditorState.videoPreview.scrollTimelineToCursor();
 }
 
 /**
  * Trouve le premier sous-titre Quran correspondant à une clé `sourate:verset`.
+ * @param {Project} project Document cible.
  * @param {string} verseKey Clé de verset au format `sourate:verset`.
  * @returns {SubtitleClip | null} Premier sous-titre correspondant, ou `null`.
  */
-export function findFirstSubtitleByVerseKey(verseKey: string): SubtitleClip | null {
-	if (globalState.currentProject?.kind === 'speech') return null;
+export function findFirstSubtitleByVerseKey(
+	project: Project,
+	verseKey: string
+): SubtitleClip | null {
+	if (project.kind === 'speech') return null;
 	const [surahRaw, verseRaw] = verseKey.split(':').map((part) => part.trim());
 	const surah = Number(surahRaw);
 	const verse = Number(verseRaw);
 	if (!Number.isInteger(surah) || !Number.isInteger(verse)) return null;
 
 	return (
-		globalState.getSubtitleClips.find((clip) => clip.surah === surah && clip.verse === verse) ??
-		null
+		project.content.timeline
+			.getSubtitleTrack()
+			.clips.find(
+				(clip): clip is SubtitleClip =>
+					clip instanceof SubtitleClip && clip.surah === surah && clip.verse === verse
+			) ?? null
 	);
 }
 
@@ -54,10 +73,16 @@ export function getSubtitleVerseKeyLabel(clip: TimedSubtitle): string {
 
 /**
  * Déplace le curseur vers le sous-titre précédent/suivant
+ * @param {Project} project Document cible.
+ * @param {SubtitleNavigationDirection} direction Sens de navigation.
+ * @returns {void}
  */
-export function goToAdjacentSubtitleFromCursor(direction: SubtitleNavigationDirection): void {
-	const subtitleTrack = globalState.getSubtitleTrack;
-	const cursorPosition = globalState.getTimelineState.cursorPosition;
+export function goToAdjacentSubtitleFromCursor(
+	project: Project,
+	direction: SubtitleNavigationDirection
+): void {
+	const subtitleTrack = project.content.timeline.getSubtitleTrack();
+	const cursorPosition = project.projectEditorState.timeline.cursorPosition;
 	if (!subtitleTrack || subtitleTrack.clips.length === 0) return;
 
 	const clipUnderCursor = subtitleTrack.getCurrentClip(cursorPosition);
@@ -83,5 +108,5 @@ export function goToAdjacentSubtitleFromCursor(direction: SubtitleNavigationDire
 	}
 
 	if (!targetClip) return;
-	goToSubtitleClip(targetClip);
+	goToSubtitleClip(project, targetClip);
 }

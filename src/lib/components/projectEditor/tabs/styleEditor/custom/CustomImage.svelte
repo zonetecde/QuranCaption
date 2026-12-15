@@ -2,7 +2,7 @@
 	import { getOverlayLayerZIndex } from '$lib/services/OverlayLayerService';
 	import type { Category } from '$lib/classes/VideoStyle.svelte';
 	import { globalState } from '$lib/runes/main.svelte';
-	import { mouseDrag } from '$lib/services/verticalDrag';
+	import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
 	import { convertFileSrc } from '@tauri-apps/api/core';
 	import { getTimedOverlayOpacity } from '$lib/services/TimedOverlayVisibility';
 	import { getTimedOverlayRangesFromStyles } from '$lib/services/TimedOverlayRanges';
@@ -37,6 +37,7 @@
 
 <div
 	use:mouseDrag={{
+		project: globalState.currentProject!,
 		getInitialVertical: () =>
 			Number(verticalStyle.getValueAt(globalState.getTimelineState.cursorPosition)),
 		applyVertical: (v: number) =>

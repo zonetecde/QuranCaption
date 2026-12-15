@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { clearSelection } from '$lib/editor/selection';
 	import { ProjectEditorTabs } from '$lib/classes';
 	import { globalState } from '$lib/runes/main.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -42,7 +43,7 @@
 	});
 
 	function setActiveTab(tabValue: ProjectEditorTabs) {
-		globalState.getStylesState.clearSelection();
+		clearSelection(globalState.currentProject!);
 		if (globalState.shared.quickTimelineEditor.active) {
 			globalState.closeQuickTimelineEditor();
 		}

@@ -1,9 +1,10 @@
-import { globalState } from '$lib/runes/main.svelte';
 import type { StyleName } from '$lib/classes/VideoStyle.svelte';
-import { ProjectHistoryManager } from '$lib/services/undoRedo/ProjectHistoryManager';
-import { getSubtitleCollisionElements } from '$lib/components/projectEditor/videoPreview/helpers/antiCollision';
+import { editorSignal, getProjectSession, projectChanged } from '$lib/editor/projectSession';
+import type { Project } from '$lib/classes/Project';
+import { getSubtitleCollisionElements } from './antiCollision';
 
 export interface VerticalDragOptions {
+	project: Project;
 	// Mode simple : fonction manuelle
 	getInitialVertical?: () => number;
 	getInitialHorizontal?: () => number;
@@ -16,7 +17,7 @@ export interface VerticalDragOptions {
 	round?: boolean;
 	classWhileDragging?: string;
 
-	// Mode automatique avec globalState
+	// Mode automatique
 	target?: string;
 	verticalStyleId?: StyleName;
 	horizontalStyleId?: StyleName;
@@ -76,6 +77,9 @@ function getVisibleContentRect(element: HTMLElement): DOMRect {
  * @returns {{update:(options:VerticalDragOptions)=>void,destroy:()=>void}} Cycle de vie de l'action.
  */
 export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
+	let project: Project;
+	let selectedIds: number[] = [];
+	let cursor = 0;
 	let startY = 0;
 	let startX = 0;
 	let originVertical = 0;
@@ -139,9 +143,17 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 		collisionFrameId = requestAnimationFrame(() => {
 			collisionFrameId = null;
 			clearSubtitleCollisionPreview();
-			if (!Boolean(globalState.getStyleValue('global', 'anti-collision'))) return;
+			if (
+				!Boolean(
+					project.content.videoStyle.getStylesOfTarget('global').getEffectiveValue('anti-collision')
+				)
+			)
+				return;
 
-			const spacing = Number(globalState.getStyleValue('global', 'spacing')) || 0;
+			const spacing =
+				Number(
+					project.content.videoStyle.getStylesOfTarget('global').getEffectiveValue('spacing')
+				) || 0;
 			const elements = getSubtitleCollisionElements(subtitlePositionDragContainer!, node, spacing);
 			for (const element of elements) element.classList.add('position-drag-collision');
 			if (elements.length > 0) {
@@ -151,27 +163,17 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 	}
 
 	/**
-	 * Applique une position verticale au style automatique courant.
-	 * @param {number} value Position verticale à enregistrer.
+	 * Applique une valeur au même ensemble de clips pendant tout le geste.
+	 * @param {StyleName} style Identifiant de position.
+	 * @param {number} value Coordonnée dans la vidéo.
 	 * @returns {void}
 	 */
-	function applyAutomaticVertical(value: number): void {
-		if (!opts.target || !opts.verticalStyleId) return;
-		const styles = globalState.getVideoStyle.getStylesOfTarget(opts.target);
-		const selectedIds =
-			globalState.currentProject!.projectEditorState.stylesEditor.selectedSubtitles.map(
-				(s) => s.id
-			);
-		if (styles.getKeyframeTimes(opts.verticalStyleId, selectedIds).length > 0) {
-			styles.setKeyframe(
-				opts.verticalStyleId,
-				globalState.getTimelineState.cursorPosition,
-				value,
-				selectedIds
-			);
-		} else if (selectedIds.length > 0) {
-			styles.setStyleForClips(selectedIds, opts.verticalStyleId, value);
-		} else styles.setStyle(opts.verticalStyleId, value);
+	function applyPosition(style: StyleName, value: number): void {
+		const styles = project.content.videoStyle.getStylesOfTarget(opts.target!);
+		if (styles.getKeyframeTimes(style, selectedIds).length > 0)
+			styles.setKeyframe(style, cursor, value, selectedIds);
+		else if (selectedIds.length) styles.setStyleForClips(selectedIds, style, value);
+		else styles.setStyle(style, value);
 	}
 
 	let down: PointerEvent | undefined;
@@ -193,12 +195,15 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 				event.target.closest('.subtitle-resize-handle, .subtitle-resize-edge'))
 		)
 			return;
+		if (!opts.project || !editorSignal(opts.project)) return;
+		project = opts.project;
+		editorSignal(project)?.addEventListener('abort', cancel, { once: true });
 		down = event;
 		suppressTouchClick = false;
 		document.addEventListener('pointermove', move);
 		document.addEventListener('pointerup', release);
 		document.addEventListener('pointercancel', release);
-		window.addEventListener('blur', finish);
+		window.addEventListener('blur', cancel);
 		if (event.pointerType !== 'touch') {
 			event.preventDefault();
 			begin(event);
@@ -258,7 +263,7 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 				node.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
 			} else lastTap = event;
 		} else lastTap = undefined;
-		finish();
+		finish(event.type === 'pointercancel');
 	}
 
 	/** Garde les poignées visibles jusqu'à un appui hors de la sélection.
@@ -276,7 +281,9 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 	 * @returns {void}
 	 */
 	function begin(e: PointerEvent): void {
-		ProjectHistoryManager.begin('drag style position');
+		getProjectSession(project).history.begin('drag style position');
+		selectedIds = project.projectEditorState.stylesEditor.selectedSubtitles.map((s) => s.id);
+		cursor = project.projectEditorState.timeline.cursorPosition;
 		startY = e.clientY;
 		startX = e.clientX;
 		isStuckToZero = false;
@@ -297,44 +304,12 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 			previewScaleY = overlayRect.height / overlay.offsetHeight || 1;
 		}
 
-		// Mode automatique avec globalState
+		// Mode automatique
 		if (opts.target && opts.verticalStyleId) {
-			const selectedIds =
-				globalState.currentProject!.projectEditorState.stylesEditor.selectedSubtitles.map(
-					(s) => s.id
-				);
-			if (selectedIds.length > 0) {
-				// Si on a des clips sélectionnés, utilise la valeur effective du premier clip
-				originVertical = Number(
-					globalState.getVideoStyle
-						.getStylesOfTarget(opts.target)
-						.getEffectiveValue(opts.verticalStyleId, selectedIds[0])
-				);
-			} else {
-				// Sinon, utilise la valeur du style global
-				originVertical = Number(
-					globalState.getVideoStyle
-						.getStylesOfTarget(opts.target)
-						.getEffectiveValue(opts.verticalStyleId)
-				);
-			}
-
-			// Si le drag horizontal est activé, récupère aussi l'origine horizontale
-			if (opts.horizontalStyleId) {
-				if (selectedIds.length > 0) {
-					originHorizontal = Number(
-						globalState.getVideoStyle
-							.getStylesOfTarget(opts.target)
-							.getEffectiveValue(opts.horizontalStyleId, selectedIds[0])
-					);
-				} else {
-					originHorizontal = Number(
-						globalState.getVideoStyle
-							.getStylesOfTarget(opts.target)
-							.getEffectiveValue(opts.horizontalStyleId)
-					);
-				}
-			}
+			const styles = project.content.videoStyle.getStylesOfTarget(opts.target);
+			originVertical = Number(styles.getEffectiveValue(opts.verticalStyleId, selectedIds[0]));
+			if (opts.horizontalStyleId)
+				originHorizontal = Number(styles.getEffectiveValue(opts.horizontalStyleId, selectedIds[0]));
 		} else {
 			// Mode manuel
 			originVertical = opts.getInitialVertical!();
@@ -358,7 +333,7 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 				subtitlePositionDragContainer.dataset.positionDragTarget = opts.target;
 			}
 		}
-		globalState.getVideoPreviewState.showAlignmentGridWhileDragging = true;
+		project.projectEditorState.videoPreview.showAlignmentGridWhileDragging = true;
 		const cls = opts.classWhileDragging || 'dragging-vertical';
 		node.classList.add(cls);
 	}
@@ -375,7 +350,7 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 			suppressTouchClick = true;
 			begin(down);
 		}
-		globalState.getVideoPreviewState.showAlignmentGridWhileDragging = true;
+		project.projectEditorState.videoPreview.showAlignmentGridWhileDragging = true;
 
 		// Gestion du drag vertical
 		// Le moteur natif reçoit des coordonnées de projet, le pointeur des pixels du viewport.
@@ -411,9 +386,9 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 		updateSnapGuides(snappedGuideX, snappedGuideY);
 		let verticalVal = originVertical + snappedDeltaY;
 
-		// Mode automatique avec globalState pour le vertical
+		// Mode automatique pour le vertical
 		if (opts.target && opts.verticalStyleId) {
-			const style = globalState.getVideoStyle
+			const style = project.content.videoStyle
 				.getStylesOfTarget(opts.target)
 				.findStyle(opts.verticalStyleId)!;
 			if (typeof style.valueMin === 'number') verticalVal = Math.max(style.valueMin, verticalVal);
@@ -432,7 +407,7 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 
 		// Application du vertical
 		if (opts.target && opts.verticalStyleId) {
-			applyAutomaticVertical(verticalVal);
+			applyPosition(opts.verticalStyleId, verticalVal);
 		} else {
 			opts.applyVertical!(verticalVal);
 		}
@@ -454,9 +429,9 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 				isStuckToZero = false;
 			}
 
-			// Mode automatique avec globalState pour l'horizontal
+			// Mode automatique pour l'horizontal
 			if (opts.target && opts.horizontalStyleId) {
-				const style = globalState.getVideoStyle
+				const style = project.content.videoStyle
 					.getStylesOfTarget(opts.target)
 					.findStyle(opts.horizontalStyleId)!;
 				if (typeof style.valueMin === 'number')
@@ -475,21 +450,7 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 
 			// Application de l'horizontal
 			if (opts.target && opts.horizontalStyleId) {
-				const styles = globalState.getVideoStyle.getStylesOfTarget(opts.target);
-				const selectedIds =
-					globalState.currentProject!.projectEditorState.stylesEditor.selectedSubtitles.map(
-						(s) => s.id
-					);
-				if (styles.getKeyframeTimes(opts.horizontalStyleId, selectedIds).length > 0) {
-					styles.setKeyframe(
-						opts.horizontalStyleId,
-						globalState.getTimelineState.cursorPosition,
-						horizontalVal,
-						selectedIds
-					);
-				} else if (selectedIds.length > 0) {
-					styles.setStyleForClips(selectedIds, opts.horizontalStyleId, horizontalVal);
-				} else styles.setStyle(opts.horizontalStyleId, horizontalVal);
+				applyPosition(opts.horizontalStyleId, horizontalVal);
 			} else if (opts.applyHorizontal) {
 				opts.applyHorizontal(horizontalVal);
 			}
@@ -503,7 +464,7 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 				opts.horizontalStyleId === 'vertical-position' ||
 				opts.horizontalStyleId === 'horizontal-position')
 		) {
-			globalState.updateVideoPreviewUI();
+			projectChanged(project, 'style');
 		}
 		scheduleSubtitleCollisionPreview();
 	}
@@ -511,22 +472,31 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 	/** Termine l'édition même en cas de perte du pointeur ou de changement de clip.
 	 * @returns {void}
 	 */
-	function finish(): void {
+	function cancel(): void {
+		finish(true);
+	}
+
+	/** @param {boolean} [cancelled] Annulation système ou fin de session.
+	 * @returns {void} */
+	function finish(cancelled = false): void {
+		if (!down) return;
+		editorSignal(project)?.removeEventListener('abort', cancel);
 		down = undefined;
 		clearTimeout(hold);
 		document.removeEventListener('pointermove', move);
 		document.removeEventListener('pointerup', release);
 		document.removeEventListener('pointercancel', release);
-		window.removeEventListener('blur', finish);
+		window.removeEventListener('blur', cancel);
 		if (!dragging) return;
 		dragging = false;
 		if (
+			!cancelled &&
 			hasMoved &&
 			runtimeVerticalOffset !== 0 &&
 			opts.target &&
 			opts.verticalStyleId === 'vertical-position'
 		) {
-			const style = globalState.getVideoStyle
+			const style = project.content.videoStyle
 				.getStylesOfTarget(opts.target)
 				.findStyle(opts.verticalStyleId)!;
 			let committedVertical = lastVerticalValue + runtimeVerticalOffset;
@@ -537,20 +507,22 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 				committedVertical = Math.min(style.valueMax, committedVertical);
 			}
 			if (opts.round !== false) committedVertical = Math.round(committedVertical);
-			applyAutomaticVertical(committedVertical);
+			applyPosition(opts.verticalStyleId, committedVertical);
 			node.style.setProperty('--reactive-y-position', '0px');
 		}
-		globalState.getVideoPreviewState.showAlignmentGridWhileDragging = false;
+		project.projectEditorState.videoPreview.showAlignmentGridWhileDragging = false;
 		updateSnapGuides(null, null);
 		const cls = opts.classWhileDragging || 'dragging-vertical';
 		node.classList.remove(cls);
 		clearSubtitleCollisionPreview();
-		ProjectHistoryManager.commit();
+		const { history } = getProjectSession(project);
+		if (cancelled) history.cancel();
+		else history.commit();
 		if (subtitlePositionDragContainer) {
 			delete subtitlePositionDragContainer.dataset.positionDragTarget;
-			subtitlePositionDragContainer.dataset.positionDragCommit = 'true';
+			if (!cancelled) subtitlePositionDragContainer.dataset.positionDragCommit = 'true';
 			subtitlePositionDragContainer = null;
-			globalState.updateVideoPreviewUI();
+			projectChanged(project, 'style');
 		}
 	}
 
@@ -563,10 +535,11 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 
 	return {
 		update(newOptions: VerticalDragOptions) {
+			if (down && newOptions.project !== project) cancel();
 			opts = newOptions;
 		},
 		destroy() {
-			finish();
+			cancel();
 			delete node.dataset.previewDraggable;
 			delete node.dataset.touchSelected;
 			node.style.touchAction = originalTouchAction;

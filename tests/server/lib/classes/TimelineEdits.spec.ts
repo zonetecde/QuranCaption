@@ -544,6 +544,10 @@ describe('timeline multipiste', () => {
 			reopened.content.timeline.getSubtitleTrack().clips.map(({ audioClipId }) => audioClipId)
 		).toEqual([leftAudio.id, rightAudio.id, rightAudio.id]);
 		const clipboard = copyTimelineClips(project, [rightAudio.id])!;
+		const other = decodeProject(JSON.parse(JSON.stringify(encodeProject(project))));
+		expect(other.detail.id).toBe(project.detail.id);
+		expect(pasteTimelineClips(other, clipboard, 15_000)).toBeNull();
+		expect(getProjectSession(other).history.undo()).toBe(false);
 		const copies = pasteTimelineClips(project, clipboard, 15_000)!;
 		expect(copies).toHaveLength(3);
 		expect(

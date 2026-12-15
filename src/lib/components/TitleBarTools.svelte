@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { clearSelection } from '$lib/editor/selection';
 	import { translationCatalog } from '$lib/services/translationCatalog.svelte';
 	import { ProjectService } from '$lib/services/ProjectService';
 	import { withSelectedFile } from '$lib/platform/files';
@@ -182,8 +183,7 @@
 				project.detail.translations = {};
 			}
 		});
-		globalState.getStylesState.clearSelection();
-		globalState.getSubtitlesEditorState.editSubtitle = null;
+		clearSelection(project);
 		globalState.updateVideoPreviewUI();
 	}
 </script>

@@ -25,18 +25,20 @@ export { setSubtitleBoundary } from '$lib/services/SubtitleActions';
  * @returns {void}
  */
 export function handleRemoveSelectedSubtitles(): void {
-	removeSubtitles('selection');
+	const project = globalState.currentProject;
+	if (project) removeSubtitles(project, 'selection');
 }
 
 /** Supprime le sous-titre ou le silence sous le curseur.
  * @returns {void}
  */
 export function handleRemoveSubtitleAtCursor(): void {
-	if (!globalState.currentProject) return;
-	const clip = globalState.getSubtitleTrack.getCurrentClip(
-		globalState.getTimelineState.cursorPosition
-	);
-	if (clip) removeSubtitles(clip.id);
+	const project = globalState.currentProject;
+	if (!project) return;
+	const clip = project.content.timeline
+		.getSubtitleTrack()
+		.getCurrentClip(project.projectEditorState.timeline.cursorPosition);
+	if (clip) removeSubtitles(project, clip);
 }
 
 /** Découpe la sélection ou le sous-titre courant.

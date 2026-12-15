@@ -1,8 +1,9 @@
 <script lang="ts">
+	import { highlightCategory } from '$lib/editor/styleNavigation';
 	import NativeTextEffects from '../../videoPreview/NativeTextEffects.svelte';
 	import { getOverlayLayerZIndex } from '$lib/services/OverlayLayerService';
 	import { globalState } from '$lib/runes/main.svelte';
-	import { mouseDrag } from '$lib/services/verticalDrag';
+	import { mouseDrag } from '$lib/components/projectEditor/videoPreview/helpers/verticalDrag';
 	import CompositeText from './CompositeText.svelte';
 	import SpeakersManager from '$lib/classes/Speaker';
 	import RecitersManager from '$lib/classes/Reciter';
@@ -85,9 +86,10 @@
 {#if reciterNameSettings().show && reciter().latin !== 'not set' && reciter().latin !== 'Unknown speaker' && timedReciterOpacity() > 0}
 	<div
 		ondblclick={() => {
-			globalState.getVideoStyle.highlightCategory('global', 'reciter-name');
+			highlightCategory(globalState.currentProject!, 'global', 'reciter-name');
 		}}
 		use:mouseDrag={{
+			project: globalState.currentProject!,
 			target: 'global',
 			verticalStyleId: 'reciter-name-vertical-position',
 			horizontalStyleId: 'reciter-name-horizontal-position'

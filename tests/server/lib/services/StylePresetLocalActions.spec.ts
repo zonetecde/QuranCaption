@@ -1,3 +1,9 @@
+import {
+	importStyles,
+	resetStyles
+} from '$lib/components/projectEditor/tabs/styleEditor/presets/actions/importActions';
+import { importStylePreset } from '$lib/services/StylePresetApplicationService';
+import { highlightCategory } from '$lib/editor/styleNavigation';
 import { getProjectSession } from '$lib/editor/projectSession';
 import { VideoStyleSchemaService } from '$lib/classes/videoStyles/VideoStyleSchemaService';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -123,7 +129,7 @@ describe('local style preset updates', () => {
 		const { history } = getProjectSession(project);
 		const video = project.content.videoStyle;
 		const styles = video.getStylesOfTarget('arabic');
-		const pending = video.importStyles(original.data, undefined, original.id);
+		const pending = importStyles(project, original.data, original.id);
 		expect(history.inTransaction).toBe(false);
 		expect(video.getStylesOfTarget('arabic')).toBe(styles);
 		styles.setStyle('font-size', 120);
@@ -134,10 +140,22 @@ describe('local style preset updates', () => {
 		expect(globalState.getStylesState.activeLocalPresetId).toBeNull();
 	});
 
+	it('targets the original style panel only while its editor is attached', () => {
+		const project = globalState.currentProject!;
+		highlightCategory(project, 'translation', 'en');
+		const styles = project.projectEditorState.stylesEditor;
+		expect(styles.currentSelection).toBe('translation');
+		expect(styles.currentSelectionTranslation).toBe('en');
+		expect(styles.scrollAndHighlight).toBe('en');
+		globalState.currentProject = createProject();
+		highlightCategory(project, 'global', 'verse-number');
+		expect(styles.scrollAndHighlight).toBe('en');
+		expect(globalState.getStylesState.scrollAndHighlight).toBeNull();
+	});
+
 	it('rejects a project switch and leaves the newer editor panel untouched', async () => {
 		const project = globalState.currentProject!;
-		const styles = project.content.videoStyle;
-		const pending = styles.importStyles(original.data);
+		const pending = importStyles(project, original.data);
 		project.projectEditorState.stylesEditor.currentPanel = 'new-panel';
 		globalState.currentProject = createProject();
 		expect(await pending).toBe(false);
@@ -152,7 +170,7 @@ describe('local style preset updates', () => {
 		const previous = styles.styles[0];
 		const active = getProjectSession(globalState.currentProject!).history;
 		const changed = getProjectSession(other).history;
-		expect(await styles.importStyles(original.data, other)).toBe(true);
+		expect(await importStylePreset(other, original.data)).toBe(true);
 		expect(active.canUndo).toBe(false);
 		expect(styles.styles[0]).not.toBe(previous);
 		expect(changed.undo()).toBe(true);
@@ -181,7 +199,7 @@ describe('local style preset updates', () => {
 
 	it('rejects a reset that raced with a style edit during confirmation', async () => {
 		const video = globalState.getVideoStyle;
-		const pending = video.resetStyles();
+		const pending = resetStyles(globalState.currentProject!);
 		video.getStylesOfTarget('arabic').setStyle('font-size', 77);
 		await pending;
 		expect(globalState.getVideoStyle).toBe(video);
@@ -195,7 +213,7 @@ describe('local style preset updates', () => {
 		const video = project.content.videoStyle;
 		const previous = video.styles[0];
 		const preset = { ...original.data, customClips: [new CustomTextClip().toJSON()] };
-		await expect(video.importStyles(preset)).rejects.toThrow('Ambiguous track');
+		await expect(importStyles(project, preset)).rejects.toThrow('Ambiguous track');
 		expect(video.styles[0]).toBe(previous);
 		expect(history.canUndo).toBe(false);
 		expect(history.inTransaction).toBe(false);
@@ -205,7 +223,9 @@ describe('local style preset updates', () => {
 		const video = globalState.getVideoStyle;
 		const previous = video.styles[0];
 		vi.mocked(VideoStyleSchemaService.load).mockRejectedValueOnce(new Error('offline'));
-		await expect(video.importStyles(original.data)).rejects.toThrow('offline');
+		await expect(importStyles(globalState.currentProject!, original.data)).rejects.toThrow(
+			'offline'
+		);
 		expect(video.styles[0]).toBe(previous);
 		expect(ProjectHistoryManager.undo()).toBe(false);
 	});

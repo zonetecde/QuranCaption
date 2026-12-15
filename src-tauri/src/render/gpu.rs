@@ -521,6 +521,19 @@ impl Gpu {
         time_ms: f64,
         card: f32,
     ) -> Result<CommandEncoder, String> {
+        self.encode(out, view, layers, time_ms, card, None)
+    }
+
+    /// L'export ignore la géométrie. L'aperçu la prélève sur les primitives de cette même passe.
+    fn encode(
+        &mut self,
+        out: &TextureView,
+        view: &View,
+        layers: &media::Layers,
+        time_ms: f64,
+        card: f32,
+        geometry: Option<&mut text::FrameGeometry>,
+    ) -> Result<CommandEncoder, String> {
         let uniforms = [
             view.rect,
             view.clip,
@@ -533,6 +546,7 @@ impl Gpu {
                 &self.atlas,
                 time_ms,
                 card,
+                geometry,
                 text::Upload {
                     queue: &self.queue,
                     texture: &self.text.mask,
@@ -621,7 +635,7 @@ impl Gpu {
         view: &View,
         layers: &media::Layers,
         time_ms: f64,
-    ) -> Result<bool, String> {
+    ) -> Result<Option<text::FrameGeometry>, String> {
         let target = self.target.clone();
         let target = target.lock().unwrap();
         let surface = target.as_ref().ok_or("surfaceDestroyed")?;
@@ -629,21 +643,23 @@ impl Gpu {
             Ok(frame) => frame,
             Err(SurfaceError::Lost | SurfaceError::Outdated) => {
                 surface.0.configure(&self.device, &surface.1);
-                return Ok(false);
+                return Ok(None);
             }
-            Err(SurfaceError::Timeout) => return Ok(false),
+            Err(SurfaceError::Timeout) => return Ok(None),
             Err(e) => return Err(e.to_string()),
         };
-        let encoder = self.draw(
+        let mut geometry = text::FrameGeometry::default();
+        let encoder = self.encode(
             &frame.texture.create_view(&Default::default()),
             view,
             layers,
             time_ms,
             0.,
+            Some(&mut geometry),
         )?;
         self.queue.submit([encoder.finish()]);
         frame.present();
-        Ok(true)
+        Ok(Some(geometry))
     }
 }
 
@@ -652,7 +668,10 @@ impl Gpu {
 /// Vérifie les deux passes de composition sans demander de surface graphique.
 fn validate_compositor_shaders() {
     use wgpu::naga;
-    for source in [include_str!("shaders/media.wgsl"), include_str!("shaders/scene.wgsl")] {
+    for source in [
+        include_str!("shaders/media.wgsl"),
+        include_str!("shaders/scene.wgsl"),
+    ] {
         let module = naga::front::wgsl::parse_str(source).unwrap();
         naga::valid::Validator::new(
             naga::valid::ValidationFlags::all(),
@@ -661,4 +680,83 @@ fn validate_compositor_shaders() {
         .validate(&module)
         .unwrap();
     }
+}
+
+/// Vérifie sur le vrai cache wgpu que l'aperçu décrit les mêmes primitives que l'export.
+#[cfg(all(test, desktop))]
+#[test]
+#[ignore = "Nécessite un adaptateur wgpu"]
+fn preview_geometry_matches_export() {
+    use serde_json::json;
+    let gpu = Gpu::new(
+        None,
+        &View {
+            size: [320, 180],
+            rect: [0., 0., 320., 180.],
+            clip: [0., 0., 320., 180.],
+        },
+    )
+    .unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let image = dir.path().join("decoration.png");
+    image::RgbaImage::from_pixel(120, 40, image::Rgba([255; 4]))
+        .save(&image)
+        .unwrap();
+    let caption = serde_json::from_value(json!({
+        "start": 0, "end": 300, "fps": 10,
+        "size": [608, 1080], "output": [1080, 1920],
+        "rows": [
+            {"id":"global", "styles":{"anti-collision":true, "spacing":20}},
+            {"id":"arabic", "subtitle":true,
+                "styles":{"text-color":"#ffffff","max-height":100,"wbw-show-current-word-only":true},
+                "times":[[0,99],[100,299]],
+                "runs":[{"font":"Hafs","text":"ا","words":[0]}, {"font":"Hafs","text":"الْحَمْدُ","words":[1]}]},
+            {"id":"en","subtitle":true, "background":[],
+                "styles":{"text-color":"#ffffff","max-height":100,"background-enable":true,
+                    "background-color":"#444444","speech":true},
+                "runs":[{"font":"Hafs","text":"الحمد 123"}]},
+            {"id":"custom:5","styles":{"bitmap":image,"image-scale":1.5},
+                "changes":{"opacity":[1,0,1],"vertical-position":[0,0,-80]}},
+            {"id":"verse-number","styles":{"text-color":"#ffffff"},
+                "changes":{"rotation":[0,90,0],"scale":[100,50,100]},
+                "runs":[{"font":"Hafs","text":"١"}]},
+            {"id":"overlay-svg","styles":{"stretch":true,"bitmap":"<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'><rect width='8' height='8'/></svg>"}}
+        ]
+    })).unwrap();
+    let atlas = text::Atlas::default().prepare(vec![caption]).unwrap();
+    let mut preview = text::Cache::default();
+    let mut export = text::Cache::default();
+    let mut geometry = text::FrameGeometry::default();
+    let upload = || text::Upload {
+        queue: &gpu.queue,
+        texture: &gpu.text.mask,
+    };
+    let mut frames = vec![];
+    for t in [10., 110., 210., 310.] {
+        let visible = preview
+            .frame(&atlas, t, 0., Some(&mut geometry), upload())
+            .unwrap();
+        let exported = export.frame(&atlas, t, 0., None, upload()).unwrap();
+        assert_eq!(visible, exported);
+        frames.push(serde_json::to_value(&geometry).unwrap()["layers"].clone());
+    }
+    let ids = frames[0]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|layer| layer["id"].as_str().unwrap())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        ids,
+        ["overlay-svg", "arabic", "en", "custom:5", "verse-number"]
+    );
+    assert_eq!(frames[0][2]["collisionY"], 120.);
+    assert_eq!(frames[0][2]["transform"][5], 660.);
+    assert_eq!(frames[0][2]["background"], json!([-304., -50., 608., 100.]));
+    assert_eq!(frames[0][3]["frame"], json!([-90., -30., 180., 60.]));
+    assert_ne!(frames[0][1]["ink"], frames[1][1]["ink"]);
+    assert_eq!(frames[1][3]["id"], "verse-number");
+    assert_eq!(frames[1][3]["transform"][1], 0.5);
+    assert_eq!(frames[2][3]["transform"][5], 460.);
+    assert_eq!(frames[3], json!([]));
 }

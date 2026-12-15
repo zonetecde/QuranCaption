@@ -1,0 +1,240 @@
+//! Emprises logiques de la dernière passe d'aperçu. Tous les rectangles sont en x, y, largeur, hauteur.
+use super::{Color, Instance, Point};
+use serde::Serialize;
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+pub(in crate::render) struct FrameGeometry {
+    width: f32,
+    height: f32,
+    layers: Vec<Layer>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Layer {
+    id: String,
+    /// Matrice affine locale vers le projet, dans l'ordre CSS matrix(a,b,c,d,e,f).
+    transform: [f32; 6],
+    frame: [f32; 4],
+    ink: [f32; 4],
+    background: Option<[f32; 4]>,
+    collision_y: f32,
+    opacity: f32,
+}
+
+/// Exclut les marges transparentes de l'image déjà décodée, une seule fois par entrée de l'atlas.
+pub(super) fn alpha_bounds(width: u32, rgba: &[u8]) -> [f32; 4] {
+    let w = width as usize;
+    let h = rgba.len() / (w * 4);
+    let (mut left, mut top, mut right, mut bottom) = (w, h, 0, 0);
+    for (y, row) in rgba.chunks_exact(w * 4).enumerate() {
+        let mut pixels = row.chunks_exact(4);
+        if let Some(first) = pixels.position(|p| p[3] > 0) {
+            left = left.min(first);
+            right = right.max(
+                pixels
+                    .rev()
+                    .position(|p| p[3] > 0)
+                    .map_or(first + 1, |n| w - n),
+            );
+            top = top.min(y);
+            bottom = y + 1;
+        }
+    }
+    if bottom == 0 {
+        return [0.; 4];
+    }
+    [
+        left as f32 / w as f32,
+        top as f32 / h as f32,
+        (right - left) as f32 / w as f32,
+        (bottom - top) as f32 / h as f32,
+    ]
+}
+
+/// Enveloppe des primitives réellement émises, y compris les ombres et halos, avant rotation.
+/// Le shader étend le flou sur trois sigmas. Les deux pixels de garde du masque ne sont pas de l'encre.
+fn bounds(quads: &[Instance], opacity: &mut f32) -> Option<[f32; 4]> {
+    let mut lo = [f32::MAX; 2];
+    let mut hi = [f32::MIN; 2];
+    for &[rect, _, _, color, style, _] in quads {
+        if color[3] <= 0. {
+            continue;
+        }
+        let guard = if style[0] > 0. { 2. / style[2] } else { 0. };
+        let spread = 3. * style[1] - guard;
+        for i in 0..2 {
+            lo[i] = lo[i].min(rect[i] - spread);
+            hi[i] = hi[i].max(rect[i] + rect[i + 2] + spread);
+        }
+        *opacity = opacity.max(color[3]);
+    }
+    (hi[0] > lo[0] && hi[1] > lo[1]).then(|| [lo[0], lo[1], hi[0] - lo[0], hi[1] - lo[1]])
+}
+
+impl FrameGeometry {
+    /// Réinitialise également les trames vides, sans conserver les cibles de la scène précédente.
+    pub(in crate::render) fn begin(&mut self, [width, height]: Point, count: usize) {
+        self.width = width;
+        self.height = height;
+        self.layers.clear();
+        self.layers.reserve(count);
+    }
+
+    /// Convertit la matrice du vertex shader text.wgsl sans arrondir les coordonnées logiques.
+    fn push(
+        &mut self,
+        id: &str,
+        [x, y, a, b]: Color,
+        frame: Color,
+        ink: Color,
+        background: Option<Color>,
+        collision_y: f32,
+        opacity: f32,
+    ) {
+        if opacity <= 0.
+            || (a == 0. && b == 0.)
+            || (background.is_none() && (ink[2] <= 0. || ink[3] <= 0.))
+        {
+            return;
+        }
+        self.layers.push(Layer {
+            id: id.into(),
+            transform: [a, b, -b, a, x, y],
+            frame,
+            ink,
+            background,
+            collision_y,
+            opacity: opacity.min(1.),
+        });
+    }
+
+    /// Utilise la taille ajustée au format de l'image et le même pivot que la texture.
+    pub(super) fn image(&mut self, id: &str, quad: &Instance, [u, v, du, dv]: Color) {
+        let [x, y, w, h] = quad[0];
+        let ink = [x + w * u, y + h * v, w * du, h * dv];
+        self.push(id, quad[2], quad[0], ink, None, 0., quad[3][3]);
+    }
+
+    /// Les fonds permanents ont leur propre fondu et sont peints avant tous les textes.
+    pub(super) fn text(
+        &mut self,
+        id: &str,
+        transform: Color,
+        [width, height]: Point,
+        collision_y: f32,
+        foreground: &[Instance],
+        backgrounds: &[Instance],
+    ) {
+        let mut opacity = 0.;
+        let ink = bounds(foreground, &mut opacity).unwrap_or_default();
+        let background = bounds(backgrounds, &mut opacity);
+        let frame = [-width * 0.5, -height * 0.5, width, height];
+        self.push(id, transform, frame, ink, background, collision_y, opacity);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{hint::black_box, time::Instant};
+
+    /// Simule une primitive rectangulaire du tampon wgpu dans le repère du calque.
+    fn rect(area: Color, alpha: f32) -> Instance {
+        [
+            area,
+            [0.; 4],
+            [150., 250., 1., 0.],
+            [1., 1., 1., alpha],
+            [0.; 4],
+            [0.; 4],
+        ]
+    }
+
+    /// Les zones restent orientées et les primitives transparentes n'étendent pas la cible.
+    #[test]
+    fn oriented_frame_and_timed_background() {
+        let mut frame = FrameGeometry::default();
+        frame.begin([608., 1080.], 2);
+        let mut glyph = rect([1., 2., 14., 20.], 0.7);
+        glyph[4] = [1., 0., 1., 0.];
+        let ink = [
+            glyph,
+            rect([-60., -20., 20., 20.], 0.),
+            rect([-2., 4., 10., 5.], 0.3),
+        ];
+        let background = [rect([-80., -30., 160., 60.], 0.5)];
+        let transform = [304., 640., 0., 1.5];
+        frame.text("arabic", transform, [130., 40.], 15., &ink, &background);
+        frame.text("translation", transform, [100., 50.], 0., &[], &background);
+        frame.text("hidden", transform, [100., 50.], 0., &ink[1..2], &[]);
+        frame.text("zero-scale", [0.; 4], [130., 40.], 0., &ink, &[]);
+        assert_eq!(frame.layers.len(), 2);
+        let first = &frame.layers[0];
+        assert_eq!(first.frame, [-65., -20., 130., 40.]);
+        assert_eq!(first.transform, [0., 1.5, -1.5, 0., 304., 640.]);
+        assert_eq!(first.ink, [-2., 4., 15., 16.]);
+        assert_eq!(first.background, Some(background[0][0]));
+        assert_eq!(first.opacity, 0.7);
+        assert_eq!(serde_json::to_value(first).unwrap()["collisionY"], 15.);
+        assert_eq!(frame.layers[1].ink, [0.; 4]);
+        assert_eq!(frame.layers[1].opacity, 0.5);
+        frame.begin([1920., 1080.], 0);
+        assert!(frame.layers.is_empty());
+    }
+
+    /// Une texture totalement transparente ne crée aucune cible.
+    #[test]
+    fn transparent_bitmap_and_crop() {
+        let mut bytes = [0; 8 * 4 * 4];
+        let mut frame = FrameGeometry::default();
+        frame.begin([1920., 1080.], 2);
+        let q = rect([-80., -40., 160., 80.], 0.6);
+        frame.image("custom:1", &q, alpha_bounds(8, &bytes));
+        bytes[(8 + 2) * 4 + 3] = 127;
+        bytes[(16 + 5) * 4 + 3] = 255;
+        frame.image("custom:2", &q, alpha_bounds(8, &bytes));
+        assert_eq!(frame.layers.len(), 1);
+        assert_eq!(frame.layers[0].frame, q[0]);
+        assert_eq!(frame.layers[0].ink, [-40., -20., 80., 40.]);
+    }
+
+    /// Mesure séparément le prélèvement des primitives et la sérialisation d'une mise à jour complète.
+    #[test]
+    #[ignore = "Mesure locale avec cargo test --release --lib geometry_cost -- --ignored --nocapture"]
+    fn geometry_cost() {
+        const N: usize = 20_000;
+        for n in [2, 8, 24] {
+            let ids: Vec<_> = (0..n).map(|k| format!("custom:{k}")).collect();
+            let quads: Vec<_> = (0..40)
+                .map(|i| rect([i as f32 * 15.375 - 310., -20.5, 19.5, 40.5], 0.85))
+                .collect();
+            let at = Instant::now();
+            let mut last = FrameGeometry::default();
+            for _ in 0..N {
+                let mut frame = FrameGeometry::default();
+                frame.begin([1920., 1080.], n);
+                for (i, id) in ids.iter().enumerate() {
+                    frame.text(
+                        id,
+                        [960., 540. + i as f32 * 10., 0.8660254, 0.5],
+                        [900., 80.],
+                        1.5,
+                        black_box(&quads),
+                        &quads[..1],
+                    );
+                }
+                black_box(frame == last);
+                last = frame;
+            }
+            let collect = at.elapsed().as_secs_f64() * 1e6 / N as f64;
+            let at = Instant::now();
+            let mut bytes = 0;
+            for _ in 0..N {
+                bytes = black_box(serde_json::to_vec(black_box(&last)).unwrap()).len();
+            }
+            let serialize = at.elapsed().as_secs_f64() * 1e6 / N as f64;
+            println!("{n} layers: {collect:.3} us collection + equality, {serialize:.3} us JSON, {bytes} bytes");
+        }
+    }
+}

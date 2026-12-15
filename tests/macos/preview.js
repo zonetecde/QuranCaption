@@ -6,7 +6,7 @@
 async ({ dir, metal, audio }) => {
 	/** @type {typeof import('@tauri-apps/api/core').invoke} */
 	const invoke = Reflect.get(window, '__TAURI_INTERNALS__').invoke;
-	/** @typedef {{error: string, presented: number, playing: boolean, time: number}} PreviewStatus */
+	/** @typedef {{error: string, presented: number, geometryId: number, sampleUs: number, geometry?: {layers: {id:string}[]}, playing: boolean, time: number}} PreviewStatus */
 	const checks = [];
 	/** Patiente entre deux lectures IPC. @param {number} ms Délai. @returns {Promise<void>} */
 	const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -22,33 +22,58 @@ async ({ dir, metal, audio }) => {
 		}
 		throw new Error('Délai du lecteur dépassé');
 	}
-	/** Décrit une source de la séquence de test. @param {string} name Fichier. @returns {object} Clip. */
-	const clip = (name) => ({
+	/** Décrit une occurrence V4.
+	 * @param {string} name Fichier.
+	 * @param {number} track Piste vidéo, ou -1 pour la piste audio.
+	 * @returns {{path:string} & Record<string, unknown>} Clip avec ses réglages de composition.
+	 */
+	const clip = (name, track) => ({
+		id: track + 2,
+		track: Math.max(0, track),
 		path: dir + '/' + name,
 		start: 0,
 		end: 3,
 		offset: 0,
 		image: false,
 		repeat: false,
-		volume: 0.6,
-		zoom: 1
+		appearance: {
+			volume: 60,
+			balance: 0,
+			fadeIn: 0,
+			fadeOut: 0,
+			settings:
+				track < 0
+					? undefined
+					: {
+							x: 0,
+							y: 0,
+							zoomX: 100,
+							zoomY: 100,
+							anchorX: 50,
+							anchorY: 50,
+							rotation: 0,
+							opacity: 100,
+							top: 0,
+							left: 0,
+							right: 0,
+							bottom: 0,
+							flipX: false,
+							flipY: false,
+							fill: false,
+							zoom: 1,
+							chroma: track === 1,
+							color: [0, 1, 0],
+							tolerance: 24,
+							softness: 8,
+							spill: 80
+						}
+		}
 	});
 	const media = {
-		videos: [clip('fond.mp4')],
-		front: clip('incrustation.mp4'),
-		audios: [clip('fond.mp4')],
-		duration: 3,
-		transition: 'none',
-		transitionMs: 0,
-		fade: {}
-	};
-	const settings = {
-		enabled: true,
-		values: [
-			[0, 1, 0, 0.24],
-			[0.08, 0.8, 1, 1],
-			[0, 0, 0, 0]
-		]
+		fps: 24,
+		videos: [clip('fond.mp4', 0), clip('incrustation.mp4', 1)],
+		audios: [clip('fond.mp4', -1)],
+		duration: 3
 	};
 	/**
 	 * Positionne une ligne de texte dans la vidéo.
@@ -96,14 +121,18 @@ async ({ dir, metal, audio }) => {
 			const d = devicePixelRatio;
 			const size = [innerWidth, innerHeight].map((x) => Math.round(x * d));
 			const rect = [0, 0, 640 * d, 360 * d];
-			await preview('view', { view: { size, rect, clip: rect }, settings });
+			await preview('view', { view: { size, rect, clip: rect }, viewRevision: 1 });
 			await preview('load', {
 				media: { ...media, audios: audio ? media.audios : [] },
 				captions,
 				revision: 1,
 				time: 0
 			});
-			await waitFor((s) => s.presented === 1);
+			const first = await waitFor((s) => s.presented === 1);
+			if (!first.geometry?.layers.some(({ id }) => id === 'arabic') || first.sampleUs !== 0)
+				throw new Error('Géométrie initiale');
+			if ((await preview('status', { knownGeometry: first.geometryId })).geometry)
+				throw new Error('Géométrie renvoyée sans changement');
 			checks.push('Metal/preview');
 			await sleep(500);
 			await invoke('plugin:event|emit', { event: 'qc-macos-frame', payload: null });
@@ -113,7 +142,9 @@ async ({ dir, metal, audio }) => {
 			await waitFor((s) => !s.playing);
 			checks.push(audio ? 'video+audio' : 'video');
 			await preview('seek', { time: 1.75, revision: 2 });
-			await waitFor((s) => s.presented === 2 && Math.abs(s.time - 1.75) < 0.01);
+			const seek = await waitFor((s) => s.presented === 2 && Math.abs(s.time - 1.75) < 0.01);
+			if (seek.sampleUs !== 1_750_000 || seek.geometry?.layers.length !== 0)
+				throw new Error('Géométrie après le saut');
 			checks.push('pause/seek');
 			await preview('stop');
 			// Même témoin que le premier DMG, puis lignes RGBA rembourrées et dernière trame impaire.
@@ -121,10 +152,14 @@ async ({ dir, metal, audio }) => {
 				{ file: 'résultat.mp4', width: 640, height: 360, frames: 48 },
 				{ file: 'padded.mp4', width: 1080, height: 608, frames: 49 }
 			]) {
+				await invoke('reserve_export_media', {
+					exportId: 'mac-test',
+					paths: media.videos.map(({ path }) => path),
+					destination: dir + '/' + file
+				});
 				await invoke('render_project', {
 					media,
 					captions: [{ ...captions[0], output: [width, height] }],
-					settings,
 					exportId: 'mac-test',
 					output: {
 						path: dir + '/' + file,

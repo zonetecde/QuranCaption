@@ -1,9 +1,11 @@
 //! Données des légendes, état des styles et cache partagé par l'aperçu et le rendu final.
+mod geometry;
 mod glyphs;
 mod layout;
 mod paint;
 
 use super::{fonts, Deserialize};
+pub(super) use geometry::FrameGeometry;
 use serde_json::Value;
 use std::collections::{hash_map::DefaultHasher, HashMap};
 use std::hash::{Hash, Hasher};
@@ -489,7 +491,7 @@ struct Layout {
 #[derive(Default)]
 pub struct Cache {
     paths: HashMap<u64, Arc<Shaped>>,
-    images: HashMap<String, (Color, Point)>,
+    images: HashMap<String, (Color, Point, Color)>,
     masks: HashMap<(u64, u32, u32), Vec<Tile>>,
     layouts: HashMap<u64, Arc<Layout>>,
     x: u32,
@@ -575,7 +577,8 @@ impl Cache {
         gpu: &Upload<'_>,
         s: &State,
         size: Point,
-    ) -> Result<Option<Instance>, String> {
+        preview: bool,
+    ) -> Result<Option<(Instance, Color)>, String> {
         let [w, h] = size;
         let filter = [1., 1., 0., 0.];
         if s.r.id == "video-frame" {
@@ -583,14 +586,17 @@ impl Cache {
             let y = h * (0.5 - s.num("video-frame-vertical-size", 8.).clamp(0., 45.) / 100.);
             let radius = x.min(y) * s.num("video-frame-radius", 4.).clamp(0., 50.) / 50.;
             let blur = w.min(h) * s.num("video-frame-softness", 0.).clamp(0., 5.) / 100.;
-            return Ok(Some([
-                [0., 0., w, h],
-                [x, y, radius, blur],
-                [0., 0., 1., 0.],
-                alpha(s.ink("video-frame-color"), s.num("video-frame-enable", 0.)),
-                [-2., 0., 0., 0.],
-                filter,
-            ]));
+            return Ok(Some((
+                [
+                    [0., 0., w, h],
+                    [x, y, radius, blur],
+                    [0., 0., 1., 0.],
+                    alpha(s.ink("video-frame-color"), s.num("video-frame-enable", 0.)),
+                    [-2., 0., 0., 0.],
+                    filter,
+                ],
+                [0., 0., 1., 1.],
+            )));
         }
         let opacity = s.num("opacity", 1.) * fade(&s.r.ranges, s.time, s.fade, false);
         if opacity <= 0. {
@@ -598,15 +604,24 @@ impl Cache {
         }
         let path = s.string("bitmap");
         let svg = s.r.id == "overlay-svg";
-        let (area, [iw, ih]) = if let Some(v) = self.images.get(path) {
+        // Les atlas d'export et d'aperçu vivent sur des périphériques distincts.
+        let crop = |width, bytes: &[u8]| {
+            if preview {
+                geometry::alpha_bounds(width, bytes)
+            } else {
+                [0.; 4]
+            }
+        };
+        let (area, [iw, ih], ink) = if let Some(v) = self.images.get(path) {
             *v
         } else if svg {
             let Some(buf) = Self::overlay_svg(path, size) else {
                 return Ok(None);
             };
             let area = self.store_pixels(gpu, buf.width(), buf.height(), buf.data())?;
-            self.images.insert(path.to_owned(), (area, size));
-            (area, size)
+            let entry = (area, size, crop(buf.width(), buf.data()));
+            self.images.insert(path.to_owned(), entry);
+            entry
         } else {
             let picture = if s.r.id == "qc-promotion" {
                 let bytes: &[u8] = if w >= h {
@@ -629,8 +644,9 @@ impl Cache {
             }
             .into_rgba8();
             let area = self.store_pixels(gpu, buf.width(), buf.height(), buf.as_raw())?;
-            self.images.insert(path.to_owned(), (area, natural));
-            (area, natural)
+            let entry = (area, natural, crop(buf.width(), buf.as_raw()));
+            self.images.insert(path.to_owned(), entry);
+            entry
         };
         let mut width = w * s.num("box-width", 100.) / 100.;
         let mut height = h * s.num("box-height", 100.) / 100.;
@@ -655,16 +671,18 @@ impl Cache {
             1.,
             0.,
         ];
-        Ok(Some([
-            [-width * 0.5, -height * 0.5, width, height],
-            area,
-            tr,
-            [1., 1., 1., opacity],
-            [-1., 0., u8::from(svg) as f32, 0.],
-            filter,
-        ]))
+        Ok(Some((
+            [
+                [-width * 0.5, -height * 0.5, width, height],
+                area,
+                tr,
+                [1., 1., 1., opacity],
+                [-1., 0., u8::from(svg) as f32, 0.],
+                filter,
+            ],
+            ink,
+        )))
     }
-
 }
 
 pub struct Upload<'a> {

@@ -1,0 +1,80 @@
+<!doctype html>
+<meta charset="UTF-8" />
+<script type="module">
+	const { invoke } = window.__TAURI_INTERNALS__;
+	/** @param {string} action Commande. @param {object} [data] Options. @returns {Promise<object>} État du lecteur. */
+	const preview = (action, data = {}) => invoke('native_preview', { request: { action, ...data } });
+	const measurements = [];
+	try {
+		const rect = [0, 0, 640, 360];
+		await preview('view', { viewRevision: 1, view: { rect, clip: rect, size: [640, 360] } });
+		for (const count of [2, 8, 24]) {
+			const rows = Array.from({ length: count }, (_, i) => ({
+				id: 'custom:' + i,
+				styles: {
+					'font-family': 'Hafs',
+					'text-color': '#ffffff',
+					'font-size': 32,
+					'vertical-position': (i - count / 2) * 40
+				},
+				runs: [{ font: 'Hafs', text: 'الحمد 123' }]
+			}));
+			const captions = [
+				{
+					start: 0,
+					end: 5000,
+					fps: 30,
+					size: [1920, 1080],
+					output: [1920, 1080],
+					rows: [{ id: 'global' }, ...rows]
+				}
+			];
+			await preview('load', {
+				time: 0.5,
+				revision: count,
+				media: { videos: [], audios: [], duration: 5 },
+				captions
+			});
+			let current;
+			do {
+				current = await preview('status');
+				if (current.error) throw Error(current.error);
+			} while (current.presented !== count);
+			if (
+				current.geometry.layers.length !== count ||
+				current.sampleUs !== 500000 ||
+				current.viewRevision !== 1
+			)
+				throw Error(JSON.stringify(current));
+			const samples = [[], [], []];
+			const requests = [
+				['clock_only', { action: 'status' }],
+				['native_preview', { action: 'status', knownGeometry: current.geometryId }],
+				['native_preview', { action: 'status' }]
+			];
+			const sizes = [];
+			for (let i = 0; i < 220; i++)
+				for (let j = 0; j < 3; j++) {
+					const k = (i + j) % 3;
+					const [name, request] = requests[k];
+					const start = performance.now();
+					const result = await invoke(name, { request });
+					if (i >= 20) samples[k].push(performance.now() - start);
+					if (!i) sizes[k] = new TextEncoder().encode(JSON.stringify(result)).length;
+					if (Boolean(result.geometry) !== (k === 2)) throw Error('geometry');
+				}
+			measurements.push({
+				count,
+				sizes,
+				ms: samples.map((a) => {
+					a.sort((x, y) => x - y);
+					return [a[100], a[189]];
+				})
+			});
+		}
+		await preview('stop');
+		await invoke('report', { result: JSON.stringify(measurements), success: true });
+	} catch (error) {
+		await invoke('report', { result: String(error), success: false });
+	}
+</script>

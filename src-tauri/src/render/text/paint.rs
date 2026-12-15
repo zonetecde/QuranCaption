@@ -1,7 +1,7 @@
 //! Composition des instances de dessin et résolution des collisions pour une trame.
 use super::{
-    alpha, color, fade, mix, unit, Atlas, Cache, Color, Instance, Layout, Point, Row, State,
-    Uniforms, Upload,
+    alpha, color, fade, mix, unit, Atlas, Cache, Color, FrameGeometry, Instance, Layout, Point,
+    Row, State, Uniforms, Upload,
 };
 use crate::render::time;
 use serde_json::Value;
@@ -15,6 +15,8 @@ struct PaintRow<'a, 'b> {
     transform: Color,
     opacity: f32,
     filter: Color,
+    collision_y: f32,
+    background_range: std::ops::Range<usize>,
 }
 impl PaintRow<'_, '_> {
     /// Rectangle rempli ou bordé, éventuellement arrondi et adouci.
@@ -432,10 +434,15 @@ impl Cache {
         atlas: &Atlas,
         time_ms: f64,
         card: f32,
+        mut geometry: Option<&mut FrameGeometry>,
         gpu: Upload<'_>,
     ) -> Result<(Uniforms, Point, Vec<Instance>), String> {
         let Some(c) = atlas.at(time_ms) else {
-            return Ok(([[0.; 4]; 5], [1920., 1080.], Vec::new()));
+            let size = atlas.captions.first().map_or([1920., 1080.], |c| c.size);
+            if let Some(frame) = geometry {
+                frame.begin(size, 0);
+            }
+            return Ok(([[0.; 4]; 5], size, Vec::new()));
         };
         let t = time_ms;
         let index = c
@@ -479,12 +486,13 @@ impl Cache {
                     continue;
                 }
                 let result = if s.r.id == "video-frame" || !s.string("bitmap").is_empty() {
-                    self.decoration(&gpu, s, c.size).map(|instance| {
-                        if let Some(q) = instance {
-                            images.insert(s.r.id.as_str(), q);
-                        }
-                        None
-                    })
+                    self.decoration(&gpu, s, c.size, geometry.is_some())
+                        .map(|instance| {
+                            if let Some(q) = instance {
+                                images.insert(s.r.id.as_str(), q);
+                            }
+                            None
+                        })
                 } else {
                     self.layout(&gpu, s, c.size[0]).map(Some)
                 };
@@ -523,6 +531,8 @@ impl Cache {
                     layout,
                     transform,
                     opacity,
+                    collision_y: 0.,
+                    background_range: 0..0,
                     filter: [
                         s.num("brightness", 100.) / 100.,
                         s.num("contrast", 100.) / 100.,
@@ -576,7 +586,11 @@ impl Cache {
                             } else {
                                 (j, a[3] - b[1])
                             };
-                            items[idx].transform[1] += (offset + space).max(0.);
+                            let dy = (offset + space).max(0.);
+                            items[idx].transform[1] += dy;
+                            if geometry.is_some() {
+                                items[idx].collision_y += dy;
+                            }
                             moved = true;
                         }
                     }
@@ -586,24 +600,49 @@ impl Cache {
                 }
             }
             let mut out = Vec::new();
+            if let Some(frame) = geometry.as_deref_mut() {
+                frame.begin(c.size, items.len() + images.len());
+            }
             for s in &states {
                 if matches!(s.r.id.as_str(), "ayah" | "overlay-svg")
                     || (s.r.id == "video-frame" && s.on("video-frame-content-above"))
                 {
-                    if let Some(q) = images.remove(s.r.id.as_str()) {
+                    if let Some((q, ink)) = images.remove(s.r.id.as_str()) {
+                        if let Some(frame) = geometry.as_deref_mut() {
+                            frame.image(&s.r.id, &q, ink);
+                        }
                         out.push(q)
                     }
                 }
             }
-            for item in &items {
+            for item in &mut items {
+                let start = out.len();
                 item.background(&mut out);
+                if geometry.is_some() {
+                    item.background_range = start..out.len();
+                }
             }
             let mut iter = items.iter().peekable();
             for s in &states {
-                if let Some(q) = images.remove(s.r.id.as_str()) {
+                if let Some((q, ink)) = images.remove(s.r.id.as_str()) {
+                    if let Some(frame) = geometry.as_deref_mut() {
+                        frame.image(&s.r.id, &q, ink);
+                    }
                     out.push(q)
                 } else if iter.peek().is_some_and(|item| std::ptr::eq(item.s, s)) {
-                    iter.next().unwrap().draw(&mut out);
+                    let item = iter.next().unwrap();
+                    let start = out.len();
+                    item.draw(&mut out);
+                    if let Some(frame) = geometry.as_deref_mut() {
+                        frame.text(
+                            &s.r.id,
+                            item.transform,
+                            [item.layout.width, item.layout.height],
+                            item.collision_y,
+                            &out[start..],
+                            &out[item.background_range.clone()],
+                        );
+                    }
                 }
             }
             return Ok((global.overlay(), c.size, out));

@@ -103,6 +103,7 @@ pub fn run(
     let mut p = Playback::default();
     let mut dirty = false;
     let mut revision = 0;
+    let mut view_revision = 0;
     let mut playing = false;
     let mut speed = 1.;
     let mut playback_duration = 0.;
@@ -136,6 +137,7 @@ pub fn run(
                         gpu.resize(v.size)
                     }
                     view = v;
+                    view_revision = r.view_revision.unwrap_or_default();
                     dirty = true;
                 }
                 if let Some(captions) = r.captions {
@@ -267,6 +269,7 @@ pub fn run(
             us
         };
         let sample = time::seconds(sample_us);
+        let mut presented = None;
         let result = (|| -> Result<(), String> {
             if p.frame != Some(frame) {
                 p.layers.upload(&gpu, media, sample, frame, media.rate)?;
@@ -276,7 +279,8 @@ pub fn run(
                 p.layers.restyle(media, sample);
             }
             if dirty {
-                dirty = !gpu.present(&view, &p.layers, sample_us as f64 / 1000.)?;
+                presented = gpu.present(&view, &p.layers, sample_us as f64 / 1000.)?;
+                dirty = presented.is_none();
             }
             if playing {
                 p.sync_audio(media, now, speed)?;
@@ -285,6 +289,12 @@ pub fn run(
             Ok(())
         })();
         let mut s = status.lock().unwrap();
+        if let Some(geometry) = presented {
+            if s.presentation == 0 {
+                log::info!("first frame presented at {now:.3}s");
+            }
+            s.publish(revision, view_revision, sample_us, geometry);
+        }
         if let Err(e) = result {
             log::error!("playback at {now:.3}s: {e}");
             s.error = e;
@@ -293,12 +303,6 @@ pub fn run(
             p.seek(now);
         } else {
             s.error.clear();
-            if !dirty {
-                if s.presented == 0 && revision != 0 {
-                    log::info!("first frame presented at {now:.3}s");
-                }
-                s.presented = revision;
-            }
         }
         s.playing = playing;
         s.time = now;

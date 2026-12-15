@@ -1,0 +1,5 @@
+{
+	"identifier": "com.qurancaption.preview-test",
+	"build": { "frontendDist": ["web/index.html","../../../static/Hafs.ttf"] },
+	"bundle": { "icon": ["../../icons/icon.ico"] }
+}

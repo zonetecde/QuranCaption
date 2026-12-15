@@ -7,6 +7,9 @@ mod gpu;
 pub(crate) mod macos;
 #[cfg(target_os = "macos")]
 use macos::surface;
+#[cfg(all(test, windows))]
+#[path = "../../tests/preview/ipc.rs"]
+mod ipc;
 mod media;
 #[cfg_attr(target_os = "android", path = "android.rs")]
 mod platform;
@@ -34,6 +37,10 @@ pub struct View {
 pub struct Request {
     action: String,
     revision: Option<u32>,
+    #[serde(rename = "viewRevision")]
+    view_revision: Option<u32>,
+    #[serde(rename = "knownGeometry")]
+    known_geometry: Option<u64>,
     #[serde(default)]
     scrub: bool,
     media: Option<media::ProjectMedia>,
@@ -47,13 +54,60 @@ pub struct Request {
     #[serde(skip)]
     received: Option<tauri::async_runtime::Sender<()>>,
 }
-#[derive(Serialize, Clone, Default)]
+#[derive(Serialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct Status {
     error: String,
     time: f64,
     duration: f64,
     playing: bool,
     presented: u32,
+    view_revision: u32,
+    presentation: u64,
+    sample_us: u64,
+    geometry_id: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    geometry: Option<text::FrameGeometry>,
+}
+
+impl Status {
+    /// Publie en une fois l'échantillon et ses boîtes après présentation de la surface.
+    fn publish(
+        &mut self,
+        revision: u32,
+        view_revision: u32,
+        sample_us: u64,
+        geometry: text::FrameGeometry,
+    ) {
+        self.presented = revision;
+        self.view_revision = view_revision;
+        self.presentation += 1;
+        self.sample_us = sample_us;
+        if self.geometry.as_ref() != Some(&geometry) {
+            self.geometry_id = self.presentation;
+            self.geometry = Some(geometry);
+        }
+    }
+
+    /// Ne copie les calques que pour une lecture explicite d'une géométrie inconnue.
+    fn response(&self, poll: bool, known: Option<u64>) -> Self {
+        Self {
+            error: self.error.clone(),
+            time: self.time,
+            duration: self.duration,
+            playing: self.playing,
+            presented: self.presented,
+            view_revision: self.view_revision,
+            presentation: self.presentation,
+            sample_us: self.sample_us,
+            geometry_id: self.geometry_id,
+            geometry: if poll && known != Some(self.geometry_id) {
+                self.geometry.clone()
+            } else {
+                None
+            },
+        }
+    }
 }
 type Shared = Arc<Mutex<Status>>;
 struct Worker {
@@ -172,17 +226,52 @@ pub async fn native_preview(
             slot.insert(label.clone(), Worker { tx, thread, status });
         }
         let worker = &slot[&label];
-        if request.action != "status" {
+        let poll = request.action == "status";
+        let known = request.known_geometry;
+        if !poll {
             worker
                 .tx
                 .send(request)
                 .map_err(|_| worker.status.lock().unwrap().error.clone())?;
         }
-        let result = worker.status.lock().unwrap().clone();
+        let result = worker.status.lock().unwrap().response(poll, known);
         result
     };
     if let Some(received) = &mut received {
         received.recv().await.ok_or("preview")?;
     }
     Ok(result)
+}
+
+#[cfg(test)]
+mod presentation_tests {
+    use super::*;
+
+    /// Les accusés et les sondages inchangés ne transportent aucune boîte, même après un seek.
+    #[test]
+    fn geometry_is_sent_only_on_change_and_can_be_recovered() {
+        let mut state = Status::default();
+        assert!(state.response(true, None).geometry.is_none());
+        let mut first = text::FrameGeometry::default();
+        first.begin([1920., 1080.], 0);
+        state.publish(7, 2, 123_456, first.clone());
+        assert!(state.response(false, None).geometry.is_none());
+        let response = state.response(true, None);
+        assert_eq!(response.geometry, Some(first.clone()));
+        state.publish(8, 3, 0, first);
+        let next = state.response(true, Some(response.geometry_id));
+        assert_eq!(
+            (next.presented, next.view_revision, next.sample_us),
+            (8, 3, 0)
+        );
+        assert_eq!(next.presentation, 2);
+        let json = serde_json::to_value(next).unwrap();
+        assert_eq!(json["geometryId"], 1);
+        assert!(json.get("geometry").is_none());
+        assert!(state.response(true, None).geometry.is_some());
+        state.publish(8, 3, 33_333, Default::default());
+        let empty = state.response(true, Some(1));
+        assert_eq!(empty.geometry_id, 3);
+        assert_eq!(empty.geometry, Some(text::FrameGeometry::default()));
+    }
 }

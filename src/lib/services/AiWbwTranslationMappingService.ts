@@ -1,3 +1,5 @@
+import LL from '$lib/i18n/i18n-svelte';
+import { get } from 'svelte/store';
 import { nativeAi, type AiInput } from './providers/ai';
 import { request, type Provider, type RequestOptions } from './providers/request';
 
@@ -384,10 +386,10 @@ export function estimateAiWbwTranslationCost(
 		totalEstimatedOutputTokens,
 		totalEstimatedCostUsd,
 		reasoningNote: batches.some((batch) => batch.estimatedCostUsd === 0)
-			? 'Approximation based on prompt/output size only. Cost is unavailable for one or more custom models.'
+			? 'unknownModelCost'
 			: reasoningEffort === 'none'
-				? 'Approximation based on prompt/output size only.'
-				: 'Approximation based on prompt/output size only. Actual cost may increase with reasoning effort.'
+				? 'promptEstimate'
+				: 'reasoningCost'
 	};
 }
 
@@ -408,7 +410,7 @@ function normalizeAiRanges(
 	if (!Array.isArray(value)) {
 		return {
 			ranges: [],
-			error: 'ranges must be an array.'
+			error: get(LL).translations.aiResponseErrors.array({ field: 'ranges' })
 		};
 	}
 
@@ -419,7 +421,7 @@ function normalizeAiRanges(
 		if (!rawRange || typeof rawRange !== 'object') {
 			return {
 				ranges: [],
-				error: 'ranges contains an invalid entry.'
+				error: get(LL).translations.aiResponseErrors.invalidRange()
 			};
 		}
 
@@ -435,14 +437,17 @@ function normalizeAiRanges(
 		) {
 			return {
 				ranges: [],
-				error: 'ranges must contain integer indexes only.'
+				error: get(LL).translations.aiResponseErrors.integers({ field: 'ranges' })
 			};
 		}
 
 		if (arabicWordIndex < 0 || arabicWordIndex >= arabicWordCount) {
 			return {
 				ranges: [],
-				error: `ranges contains out-of-bounds arabicWordIndex ${arabicWordIndex}.`
+				error: get(LL).translations.aiResponseErrors.bounds({
+					field: 'arabicWordIndex',
+					index: String(arabicWordIndex)
+				})
 			};
 		}
 
@@ -455,7 +460,10 @@ function normalizeAiRanges(
 		) {
 			return {
 				ranges: [],
-				error: `ranges contains invalid unit range ${startUnitIndex}-${endUnitIndex}.`
+				error: get(LL).translations.aiResponseErrors.invalidUnits({
+					start: String(startUnitIndex),
+					end: String(endUnitIndex)
+				})
 			};
 		}
 
@@ -476,7 +484,7 @@ function normalizeAiRanges(
 		if (!mappedArabicIndexes.has(index)) {
 			return {
 				ranges: [],
-				error: `ranges is missing arabicWordIndex ${index}.`
+				error: get(LL).translations.aiResponseErrors.missingWord({ index: String(index) })
 			};
 		}
 	}
@@ -509,7 +517,7 @@ export function validateAiWbwTranslationBatchResult(
 	if (!parsed || typeof parsed !== 'object') {
 		return {
 			validSegments,
-			errors: ['AI response is not a JSON object.']
+			errors: [get(LL).translations.aiResponseErrors.notObject()]
 		};
 	}
 
@@ -518,32 +526,36 @@ export function validateAiWbwTranslationBatchResult(
 	if (!Array.isArray(segmentsValue)) {
 		return {
 			validSegments,
-			errors: ['AI response is missing the "s" array.']
+			errors: [get(LL).translations.aiResponseErrors.missingArray({ field: 's' })]
 		};
 	}
 
 	const responseMap = new Map<number, AiWbwTranslationBatchResultSegment>();
 	for (const segmentValue of segmentsValue) {
 		if (!segmentValue || typeof segmentValue !== 'object') {
-			errors.push('AI response contains an invalid segment entry.');
+			errors.push(get(LL).translations.aiResponseErrors.invalidSegment());
 			continue;
 		}
 
 		const segmentRecord = segmentValue as Record<string, unknown>;
 		const segmentIndex = Number(segmentRecord.i ?? segmentRecord.segmentIndex);
 		if (!Number.isInteger(segmentIndex)) {
-			errors.push('AI response contains a segment without a valid i.');
+			errors.push(get(LL).translations.aiResponseErrors.invalidIndex({ field: 'i' }));
 			continue;
 		}
 
 		if (responseMap.has(segmentIndex)) {
-			errors.push(`Segment ${segmentIndex}: duplicate entry in AI response.`);
+			errors.push(
+				get(LL).translations.aiResponseErrors.duplicateSegment({ index: String(segmentIndex) })
+			);
 			continue;
 		}
 
 		const candidate = batch.segments.find((segment) => segment.segmentIndex === segmentIndex);
 		if (!candidate) {
-			errors.push(`Segment ${segmentIndex}: unexpected segment returned by AI.`);
+			errors.push(
+				get(LL).translations.aiResponseErrors.unexpectedSegment({ index: String(segmentIndex) })
+			);
 			continue;
 		}
 
@@ -553,7 +565,12 @@ export function validateAiWbwTranslationBatchResult(
 			candidate.translationUnits
 		);
 		if (normalized.error) {
-			errors.push(`Segment ${segmentIndex}: ${normalized.error}`);
+			errors.push(
+				get(LL).translations.aiResponseErrors.segmentError({
+					index: String(segmentIndex),
+					message: normalized.error
+				})
+			);
 			continue;
 		}
 
@@ -566,7 +583,11 @@ export function validateAiWbwTranslationBatchResult(
 	for (const candidate of batch.segments) {
 		const result = responseMap.get(candidate.segmentIndex);
 		if (!result) {
-			errors.push(`Segment ${candidate.segmentIndex}: missing from AI response.`);
+			errors.push(
+				get(LL).translations.aiResponseErrors.missingSegment({
+					index: String(candidate.segmentIndex)
+				})
+			);
 			continue;
 		}
 
@@ -610,7 +631,11 @@ export function applyAiWbwTranslationValidationSuccess(
 					| VerseTranslation
 					| undefined;
 				if (!translation) {
-					errors.push(`Segment ${success.candidate.segmentIndex}: translation not found.`);
+					errors.push(
+						get(LL).translations.aiResponseErrors.missingTranslation({
+							index: String(success.candidate.segmentIndex)
+						})
+					);
 					erroredSegments++;
 					continue;
 				}
@@ -626,9 +651,10 @@ export function applyAiWbwTranslationValidationSuccess(
 				} catch (error) {
 					erroredSegments++;
 					errors.push(
-						`Segment ${success.candidate.segmentIndex}: ${
-							error instanceof Error ? error.message : String(error)
-						}`
+						get(LL).translations.aiResponseErrors.segmentError({
+							index: String(success.candidate.segmentIndex),
+							message: error instanceof Error ? error.message : String(error)
+						})
 					);
 				}
 			}

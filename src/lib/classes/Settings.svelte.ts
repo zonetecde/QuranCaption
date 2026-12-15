@@ -4,6 +4,7 @@ import {
 	normalizeAiBatchSize
 } from '$lib/services/AiBatchSettings';
 import { isAIReasoningMode, type AIReasoningMode } from '$lib/services/AIReasoning';
+import { baseLocale, isLocale } from '$lib/i18n/i18n-util';
 import { SerializableBase } from './misc/SerializableBase';
 import { writeTextFile, readTextFile, exists, copyFile, mkdir } from '@tauri-apps/plugin-fs';
 import { appDataDir, join } from '@tauri-apps/api/path';
@@ -184,7 +185,7 @@ export default class Settings extends SerializableBase {
 		editorPanelScalePercent: -15,
 		hasSelectedLanguage: false,
 		showFirstVideoGuide: true,
-		language: 'en' as 'ar' | 'en' | 'fr' | 'de' | 'es' | 'zh' | 'id' | 'tr',
+		language: baseLocale,
 		theme: 'default' as
 			| 'default'
 			| 'emerald-forest'
@@ -535,8 +536,8 @@ export default class Settings extends SerializableBase {
 			settings.persistentUiState.editorPanelScalePercent = -15;
 			shouldSave = true;
 		}
-		if (typeof settings.persistentUiState.language !== 'string') {
-			settings.persistentUiState.language = 'en';
+		if (!isLocale(settings.persistentUiState.language)) {
+			settings.persistentUiState.language = baseLocale;
 			shouldSave = true;
 		}
 		const speechDefaults = defaults.speechToTextSettings;

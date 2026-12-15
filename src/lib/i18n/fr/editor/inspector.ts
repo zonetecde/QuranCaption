@@ -1,0 +1,28 @@
+export default {
+	touchTimeline: {
+		inspector: 'Inspecteur',
+		composition: 'Composition',
+		inspectHint: 'Sélectionnez une vidéo, une image ou un clip audio dans la timeline.',
+		transform: 'Transformation',
+		position: 'Position',
+		anchor: 'Ancrage',
+		linkZoom: 'Lier les axes du zoom',
+		flipX: 'Retourner horizontalement',
+		flipY: 'Retourner verticalement',
+		crop: 'Recadrage',
+		left: 'Gauche',
+		right: 'Droite',
+		top: 'Haut',
+		bottom: 'Bas',
+		volumeKeyHint:
+			'Alt + clic pour ajouter une image clé · Maj verrouille un axe · Double-clic pour réinitialiser',
+		fadeIn: 'Fondu entrant',
+		fadeOut: 'Fondu sortant',
+		balance: 'Balance',
+		mix: 'Mixage',
+		effects: 'Effets audio',
+		resetSection: 'Réinitialiser la section',
+		locked: 'Piste verrouillée',
+		animationHint: 'Placez la tête de lecture sur ce clip pour modifier ses images clés.'
+	}
+} as const;

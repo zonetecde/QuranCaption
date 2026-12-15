@@ -25,8 +25,8 @@ git diff --cached --name-only --diff-filter=ACMR -z | (
 	done
 	if (( ${#files[@]} )); then
 		# Évite de réécrire les fichiers CRLF déjà formatés dans le checkout Windows.
-		npx prettier --write --ignore-unknown --end-of-line auto -- "${files[@]}"
-		git --literal-pathspecs -c core.safecrlf="$safecrlf" add -u -- "${files[@]}"
+		printf '%s\0' "${files[@]}" | xargs -0 -n 60 npx prettier --write --ignore-unknown --end-of-line auto --
+		printf '%s\0' "${files[@]}" | git --literal-pathspecs -c core.safecrlf="$safecrlf" add -u --pathspec-from-file=- --pathspec-file-nul
 	fi
 )
 

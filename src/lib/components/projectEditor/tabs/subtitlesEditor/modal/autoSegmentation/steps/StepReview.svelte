@@ -10,9 +10,9 @@
 		wizard.selection.aiVersion === 'legacy_v1'
 			? 'Legacy V1'
 			: wizard.selection.aiVersion === 'multi_v2'
-				? 'Quranic Universal Aligner'
+				? $LL.editor.quranicUniversalAlignerLabel()
 				: wizard.selection.aiVersion === 'multi_v2_local'
-					? 'Private Local Quranic Universal Aligner'
+					? $LL.editor.privateLocalQuranicAlignerLabel()
 					: $LL.editor.quranwordtimingLabel()
 	);
 </script>
@@ -61,19 +61,23 @@
 			{$LL.editor.wbwTimestampsLabel()}:
 			<span class="text-primary font-semibold"
 				>{wizard.subtitleApplicationMode === 'align'
-					? $LL.editor.enabledLabel()
+					? $LL.common.enabled()
 					: !wizard.supportsWbwTimestamps()
 						? $LL.editor.notAvailableLabel()
 						: wizard.includeWbwTimestamps
-							? $LL.editor.enabledLabel()
-							: $LL.editor.disabledLabel()}</span
+							? $LL.common.enabled()
+							: $LL.common.disabled()}</span
 			>
 		</div>
 		{#if wizard.selection.aiVersion !== 'quran_word_timing'}
 			<div class="text-secondary">
 				{$LL.editor.presetTimingSummary()}:
 				<span class="text-primary font-semibold"
-					>{wizard.minSilenceMs}ms silence, {wizard.minSpeechMs}ms speech, {wizard.padMs}ms padding</span
+					>{$LL.editor.timingDetails({
+						silence: wizard.minSilenceMs,
+						speech: wizard.minSpeechMs,
+						padding: wizard.padMs
+					})}</span
 				>
 			</div>
 		{/if}

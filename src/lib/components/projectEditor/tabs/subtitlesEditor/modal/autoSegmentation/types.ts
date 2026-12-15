@@ -14,8 +14,22 @@ export type AiVersion = 'legacy_v1' | 'multi_v2' | 'multi_v2_local' | 'quran_wor
 /** Represents a wizard navigation item. */
 export type WizardStep = {
 	key: WizardStepKey;
-	title: string;
-	subtitle: string;
+	title:
+		| 'methodLabel'
+		| 'wizardSetup'
+		| 'modelLabel'
+		| 'settingsTab'
+		| 'reviewSegments'
+		| 'alignmentSettings'
+		| 'existingSubtitlesStep';
+	subtitle:
+		| 'wizardWorkflow'
+		| 'wizardPrepare'
+		| 'wizardQuality'
+		| 'wizardTiming'
+		| 'wizardReview'
+		| 'wizardRecognition'
+		| 'existingSubtitlesStepDescription';
 	icon: MaterialIconName;
 };
 
@@ -35,8 +49,7 @@ export type WizardRuntime = 'cloud' | 'local' | 'hf_json';
 
 /** Represents one segmentation timing preset. */
 export type SegmentationPreset = {
-	id: string;
-	label: string;
+	id: 'mujawwad' | 'murattal' | 'hadr';
 	minSilenceMs: number;
 	minSpeechMs: number;
 	padMs: number;

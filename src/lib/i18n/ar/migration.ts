@@ -1,4 +1,4 @@
-const migration = {
+export default {
 	migrationComplete: 'الهجرة كاملة!',
 	migratingProjects: 'المشاريع المهاجرة...',
 	v3Migration: 'شرح القرآن V3 الهجرة',
@@ -25,5 +25,3 @@ const migration = {
 	failedToImport: 'فشل الاستيراد: {name}',
 	migrationFailed: 'فشلت عملية الترحيل. يرجى المحاولة مرة أخرى.'
 } as const;
-
-export default migration;

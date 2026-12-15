@@ -1,0 +1,37 @@
+export default {
+	overlayLayerOrder: 'ترتيب الطبقات (Z)',
+	moveLayerUp: 'نقل إلى الأمام',
+	moveLayerDown: 'نقل إلى الخلف',
+	animateImageZoom: 'تكبير تدريجي للصورة',
+	imageZoomEnd: 'التكبير النهائي',
+	setImageAsFullBackgroundConfirm:
+		'مسار الفيديو فارغ. هل تستخدم هذه الصورة كخلفية للفيديو بأكمله؟ اختر لا لإضافته كمقطع زمني عادي.',
+	loopingError: 'خطأ في التكرار',
+	canOnlyEnableLoopIfOnlyClip:
+		'يمكنك فقط تمكين "التكرار حتى النهاية" إذا كان هذا هو المقطع الوحيد في المسار.',
+	antiCollisionNotice: 'تم تفعيل نمط منع التصادم',
+	antiCollisionNoticeHelpEnabled:
+		'تم تمكينه. يمكنه نقل الترجمات تلقائيًا والتداخل مع التخطيط الدقيق الذي تريده. يمكنك تعطيله في اللوحة اليسرى.',
+	antiCollisionNoticeHelpAlternative: 'الحل الآخر لمنع تداخل الترجمة هو استخدام الأنماط',
+	antiCollisionNoticeHelpAnd: 'و',
+	antiCollisionNoticeHelpTargets: 'لكل من اللغة العربية والترجمات.',
+	wordStyleColor: 'لون نمط الكلمة',
+	fullscreenMode: 'ملء الشاشة',
+	skipBackwardTenSeconds: 'الرجوع 10 ثوانٍ',
+	skipForwardTenSeconds: 'التقدم 10 ثوانٍ',
+	seekVideo: 'موضع الفيديو',
+	exitFullscreen: 'الخروج من وضع ملء الشاشة',
+	playbackControls: 'ضوابط التشغيل',
+	volumeLabel: 'الحجم',
+	showAlignmentGrid: 'إظهار شبكة المحاذاة',
+	hideAlignmentGrid: 'إخفاء شبكة المحاذاة',
+	showTikTokOverlay: 'عرض تراكب TikTok',
+	hideTikTokOverlay: 'إخفاء تراكب TikTok',
+	tiktokFollowing: 'متابعة',
+	tiktokForYou: 'لك',
+	tiktokShare: 'شارك',
+	tiktokSampleUsername: '@your_username',
+	tiktokSampleDescription: 'يظهر وصفك هنا #QuranCaption',
+	overlayIndividualApplied: 'تم تطبيق التراكب على هذا المقطع',
+	subtitleIndividualStyles: 'الأنماط الفردية المطبقة على هذا المقطع'
+} as const;

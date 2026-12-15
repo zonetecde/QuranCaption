@@ -4,6 +4,7 @@ import Settings from '$lib/classes/Settings.svelte';
 import AiBatchSettings from '$lib/components/settings/AiBatchSettings.svelte';
 import AiBatchSummary from '$lib/components/ai/AiBatchSummary.svelte';
 import { globalState } from '$lib/runes/main.svelte';
+import { locales } from '$lib/i18n/i18n-util';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 
@@ -48,7 +49,7 @@ test('saves larger batches on the left and smaller batches on the right independ
 		.toHaveAttribute('aria-valuetext', '150 words per request');
 });
 
-test.each(['en', 'fr', 'de', 'es', 'ar'] as const)(
+test.each(locales)(
 	'localizes batch settings and reacts to changed sizes in %s',
 	async (language) => {
 		loadLocale(language);

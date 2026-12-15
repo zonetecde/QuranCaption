@@ -95,7 +95,7 @@ export type AiWbwTranslationCostEstimate = {
 	totalEstimatedInputTokens: number;
 	totalEstimatedOutputTokens: number;
 	totalEstimatedCostUsd: number;
-	reasoningNote: string;
+	reasoningNote: 'unknownModelCost' | 'promptEstimate' | 'reasoningCost';
 };
 
 // ---------------------------------------------------------------------------

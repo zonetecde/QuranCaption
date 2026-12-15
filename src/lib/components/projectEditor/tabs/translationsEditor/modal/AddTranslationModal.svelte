@@ -428,7 +428,7 @@
 			<div class="relative flex-1 min-w-0">
 				<input
 					type="text"
-					placeholder={$LL.editor.searchLanguagesOrAuthors()}
+					placeholder={$LL.translations.searchLanguagesOrAuthors()}
 					bind:value={searchQuery}
 					class="w-full pe-4 py-3 bg-secondary border border-color rounded-xl text-primary focus:border-accent-primary focus:outline-none focus:ring-2 focus:ring-accent-primary focus:ring-opacity-20 transition-all duration-200"
 					style="padding-inline-start: 40px; "
@@ -668,7 +668,7 @@
 											</span>
 											{#if surah && verse}
 												<span class="text-xs text-thirdly"
-													>{$LL.editor.surahAndVerse({
+													>{$LL.translations.surahAndVerse({
 														surah: Number(surah),
 														verse: Number(verse)
 													})}</span
@@ -889,7 +889,7 @@
 					</span>
 				{:else}
 					<span class="material-icons">info</span>
-					<span>{$LL.editor.pleaseSelectTranslations()}</span>
+					<span>{$LL.translations.pleaseSelectTranslations()}</span>
 				{/if}
 			</div>
 

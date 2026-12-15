@@ -228,7 +228,9 @@ export function getTimelineCustomClipLayout(
 
 const GLOBAL_SURAH_NAME_TIMELINE_CONFIG: GlobalTimedOverlayConfig = {
 	id: 'global-surah-name',
-	label: 'Surah Name',
+	get label() {
+		return get(LL).editor.styleName['surah-name']();
+	},
 	alwaysShowStyleId: 'surah-name-always-show',
 	startStyleId: 'surah-name-time-appearance',
 	endStyleId: 'surah-name-time-disappearance',
@@ -237,7 +239,9 @@ const GLOBAL_SURAH_NAME_TIMELINE_CONFIG: GlobalTimedOverlayConfig = {
 
 const GLOBAL_RECITER_NAME_TIMELINE_CONFIG: GlobalTimedOverlayConfig = {
 	id: 'global-reciter-name',
-	label: 'Reciter Name',
+	get label() {
+		return get(LL).editor.styleName['reciter-name']();
+	},
 	alwaysShowStyleId: 'reciter-name-always-show',
 	startStyleId: 'reciter-name-time-appearance',
 	endStyleId: 'reciter-name-time-disappearance',
@@ -246,7 +250,9 @@ const GLOBAL_RECITER_NAME_TIMELINE_CONFIG: GlobalTimedOverlayConfig = {
 
 const GLOBAL_AYAH_CONTAINER_TIMELINE_CONFIG: GlobalTimedOverlayConfig = {
 	id: 'global-ayah-container',
-	label: 'Ayah Container',
+	get label() {
+		return get(LL).editor.styleName['ayah-container']();
+	},
 	alwaysShowStyleId: 'always-show',
 	startStyleId: 'time-appearance',
 	endStyleId: 'time-disappearance',
@@ -361,8 +367,9 @@ export function getTimelineCustomClips(
 		clips.push(
 			...createTimedOverlayTimelineClips({
 				id: `${stylesData.target}-background-container`,
-				label:
-					stylesData.target === 'arabic' ? 'Arabic Background' : `${stylesData.target} Background`,
+				label: get(LL).editor.backgroundFor({
+					name: stylesData.target === 'arabic' ? get(LL).editor.arabic() : stylesData.target
+				}),
 				target: stylesData.target,
 				alwaysShowStyleId: 'always-show',
 				startStyleId: 'time-appearance',
@@ -457,8 +464,8 @@ export function getTimelineCustomClipLabel(clip: TimelineCustomClipLike): string
 	}
 
 	if (clip.type === 'Custom Image') {
-		return (clip as CustomImageClip).getFilePath().split('\\').pop() || 'No Image';
+		return (clip as CustomImageClip).getFilePath().split('\\').pop() || get(LL).common.none();
 	}
 
-	return 'No Image';
+	return get(LL).common.none();
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LL from '$lib/i18n/i18n-svelte';
 	type SearchableSelectOption = {
 		value: string;
 		label: string;
@@ -22,9 +23,9 @@
 		value = $bindable(),
 		options = [],
 		id,
-		placeholder = 'Select an option',
-		searchPlaceholder = 'Search...',
-		emptyMessage = 'No options found',
+		placeholder,
+		searchPlaceholder,
+		emptyMessage,
 		disabled = false,
 		maxHeightClass = 'max-h-60',
 		onChange
@@ -153,7 +154,9 @@
 		{id}
 		type="text"
 		value={isOpen ? search : selectedOption?.label || ''}
-		placeholder={isOpen ? searchPlaceholder : placeholder}
+		placeholder={isOpen
+			? (searchPlaceholder ?? $LL.common.search())
+			: (placeholder ?? $LL.common.selectOption())}
 		autocomplete="off"
 		{disabled}
 		class="w-full rounded-xl border border-color bg-bg-secondary px-4 py-3 text-primary text-sm placeholder:text-thirdly disabled:opacity-50 disabled:cursor-not-allowed"
@@ -172,7 +175,7 @@
 			class="absolute start-0 end-0 top-full mt-1 {maxHeightClass} overflow-auto rounded-xl border border-color bg-primary shadow-xl z-100"
 		>
 			{#if filteredOptions.length === 0}
-				<p class="px-4 py-3 text-sm text-thirdly">{emptyMessage}</p>
+				<p class="px-4 py-3 text-sm text-thirdly">{emptyMessage ?? $LL.common.noOptions()}</p>
 			{:else}
 				{#each filteredOptions as option (option.value)}
 					{@const labelParts = getHighlightedLabelParts(option.label)}

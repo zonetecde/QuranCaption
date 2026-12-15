@@ -52,8 +52,7 @@
 						title: computeLabel,
 						body: get(LL).editor.wbwTimestampsComputed({
 							enriched,
-							total,
-							plural: total > 1 ? 's' : ''
+							total
 						}),
 						level: 'success'
 					};
@@ -79,8 +78,7 @@
 
 		toast.success(
 			get(LL).editor.missingWbwMarked({
-				count: markedCount,
-				plural: markedCount > 1 ? 's were' : ' was'
+				count: markedCount
 			})
 		);
 	}

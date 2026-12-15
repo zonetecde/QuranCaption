@@ -115,7 +115,7 @@
 					<p class="text-sm text-thirdly">{$LL.editor.chooseLanguageAndTranslation()}</p>
 				</div>
 			</div>
-			<button class="btn btn-icon" onclick={close} aria-label={$LL.editor.closeButton()}>
+			<button class="btn btn-icon" onclick={close} aria-label={$LL.common.close()}>
 				<span class="material-icons">close</span>
 			</button>
 		</div>
@@ -234,7 +234,7 @@
 	<footer
 		class="flex justify-end gap-3 border-t border-color bg-primary/60 px-3 py-2 md:px-6 md:py-4"
 	>
-		<button class="btn px-5 py-2" onclick={close}>{$LL.translations.cancel()}</button>
+		<button class="btn px-5 py-2" onclick={close}>{$LL.common.cancel()}</button>
 		<button
 			class="btn-accent px-5 py-2 font-semibold"
 			disabled={!selectedEdition || isAdding || addedLanguages.has(selectedLanguage)}

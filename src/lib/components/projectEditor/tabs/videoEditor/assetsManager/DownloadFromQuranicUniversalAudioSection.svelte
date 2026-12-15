@@ -209,7 +209,7 @@
 			assetMeta
 		);
 		if (!asset) {
-			throw new Error('Unable to add the downloaded audio as a project asset.');
+			throw new Error(get(LL).editor.addAudioFailed());
 		}
 		await asset.ensureDurationLoaded();
 		await asset.addToTimeline(false, true);
@@ -252,10 +252,10 @@
 		);
 		const audioUrl = payload.audio_url ?? '';
 		if (!audioUrl) {
-			throw new Error('No audio is available for this recitation/chapter.');
+			throw new Error(get(LL).editor.audioUnavailable());
 		}
 		if (!payload.segments || payload.segments.length === 0) {
-			throw new Error('No pre-aligned segments are available for this selection.');
+			throw new Error(get(LL).editor.segmentsUnavailable());
 		}
 
 		// Les timestamps Preload sont RELATIFS au début de la fenêtre de clip
@@ -284,7 +284,7 @@
 
 		// Ne pas afficher la confirmation après avoir quitté le document.
 		if (globalState.currentProject === project) {
-			ctx.setLabel('Applying segments to the timeline…');
+			ctx.setLabel(get(LL).editor.applyingSegments());
 			const result = await applyPreloadSegmentsToProject(project, payload, {
 				confirmOverwrite: () =>
 					ModalManager.confirmModal(get(LL).editor.subtitlesAlreadyExistNative(), true),
@@ -355,7 +355,7 @@
 		const payload = await QuranicUniversalAudioService.getAudioUrl(sel.slug, sel.surahId);
 		const audioUrl = payload.audio_url ?? '';
 		if (!audioUrl) {
-			throw new Error('No audio is available for this recitation/chapter.');
+			throw new Error(get(LL).editor.audioUnavailable());
 		}
 
 		const { bytes, fromCache } = await importChapterAudio(
@@ -426,7 +426,7 @@
 				onclick={() => setMode('audio_segments')}
 				disabled={isDownloading}
 			>
-				{get(LL).editor.quaModeAudioSegments()}
+				{$LL.editor.quaModeAudioSegments()}
 			</button>
 			<button
 				type="button"
@@ -437,7 +437,7 @@
 				onclick={() => setMode('audio_only')}
 				disabled={isDownloading}
 			>
-				{get(LL).editor.quaModeAudioOnly()}
+				{$LL.editor.quaModeAudioOnly()}
 			</button>
 		</div>
 
@@ -448,13 +448,13 @@
 			>
 				<span class="material-icons text-base text-blue-500">public</span>
 				<p class="text-[11px] leading-relaxed text-secondary/90">
-					{get(LL).editor.quaCalloutAudioOnly()}
+					{$LL.editor.quaCalloutAudioOnly()}
 					<button
 						type="button"
 						class="font-semibold text-[var(--accent-primary)] underline hover:opacity-80"
 						onclick={() => void openUrl(CONTRIBUTE_URL)}
 					>
-						{get(LL).editor.quaContribute()}
+						{$LL.editor.quaContribute()}
 					</button>
 				</p>
 			</div>
@@ -464,13 +464,13 @@
 			>
 				<span class="material-icons text-base text-green-500">verified</span>
 				<p class="text-[11px] leading-relaxed text-secondary/90">
-					{get(LL).editor.quaCalloutSegments()}
+					{$LL.editor.quaCalloutSegments()}
 					<button
 						type="button"
 						class="font-semibold text-[var(--accent-primary)] underline hover:opacity-80"
 						onclick={() => void openUrl(CONTRIBUTE_URL)}
 					>
-						{get(LL).editor.quaContribute()}
+						{$LL.editor.quaContribute()}
 					</button>
 				</p>
 			</div>
@@ -485,10 +485,10 @@
 				bind:value={selectedSlug}
 				options={recitationOptions}
 				placeholder={isLoadingRecitations
-					? get(LL).editor.loadingReciters()
-					: get(LL).editor.selectReciter()}
-				searchPlaceholder={get(LL).common.searchRecitersPlaceholder()}
-				emptyMessage={get(LL).common.noRecitersFound()}
+					? $LL.editor.loadingReciters()
+					: $LL.editor.selectReciter()}
+				searchPlaceholder={$LL.common.searchRecitersPlaceholder()}
+				emptyMessage={$LL.common.noRecitersFound()}
 				maxHeightClass="max-h-72"
 				disabled={isLoadingRecitations}
 				onChange={onRecitationChange}
@@ -497,15 +497,15 @@
 
 		<div class="space-y-2">
 			<label for="qua-surah-select" class="text-sm font-medium text-secondary">
-				{get(LL).editor.surah()}
+				{$LL.editor.surah()}
 			</label>
 			<SearchableSelect
 				id="qua-surah-select"
 				bind:value={selectedSurahKey}
 				options={surahSelectOptions}
-				placeholder={get(LL).editor.selectSurah()}
-				searchPlaceholder={get(LL).common.searchSurahPlaceholder()}
-				emptyMessage={get(LL).common.noSurahFound()}
+				placeholder={$LL.editor.selectSurah()}
+				searchPlaceholder={$LL.common.searchSurahPlaceholder()}
+				emptyMessage={$LL.common.noSurahFound()}
 				maxHeightClass="max-h-72"
 				disabled={!selectedRecitation}
 				onChange={onSurahChange}
@@ -515,7 +515,9 @@
 		{#if mode === 'audio_segments'}
 			<div class="grid grid-cols-2 gap-2">
 				<div class="space-y-2">
-					<label for="qua-ayah-from" class="text-sm font-medium text-secondary">Ayah from</label>
+					<label for="qua-ayah-from" class="text-sm font-medium text-secondary"
+						>{$LL.common.fromAyah()}</label
+					>
 					<input
 						id="qua-ayah-from"
 						type="number"
@@ -529,7 +531,9 @@
 					/>
 				</div>
 				<div class="space-y-2">
-					<label for="qua-ayah-to" class="text-sm font-medium text-secondary">Ayah to</label>
+					<label for="qua-ayah-to" class="text-sm font-medium text-secondary"
+						>{$LL.common.toAyah()}</label
+					>
 					<input
 						id="qua-ayah-to"
 						type="number"
@@ -546,10 +550,10 @@
 
 			<!-- Options sous-titres (compactes — panneau latéral étroit), comme l'aligneur cloud. -->
 			<div class="space-y-2 rounded-lg border border-color px-3 py-2.5 text-xs">
-				<div class="text-[11px] uppercase text-thirdly">{get(LL).editor.segmentBoundaries()}</div>
+				<div class="text-[11px] uppercase text-thirdly">{$LL.editor.segmentBoundaries()}</div>
 				<div class="grid grid-cols-2 gap-2">
 					<label class="space-y-1 text-thirdly">
-						<span>{get(LL).editor.startEarlier()}</span>
+						<span>{$LL.editor.startEarlier()}</span>
 						<div class="flex items-center gap-1">
 							<input
 								type="number"
@@ -563,7 +567,7 @@
 						</div>
 					</label>
 					<label class="space-y-1 text-thirdly">
-						<span>{get(LL).editor.endLater()}</span>
+						<span>{$LL.editor.endLater()}</span>
 						<div class="flex items-center gap-1">
 							<input
 								type="number"
@@ -581,8 +585,8 @@
 		{/if}
 
 		<DownloadButton
-			idleLabel={get(LL).editor.downloadAudio()}
-			busyLabel={download.label || get(LL).editor.downloadingLabel()}
+			idleLabel={$LL.editor.downloadAudio()}
+			busyLabel={download.label || $LL.editor.downloadingLabel()}
 			busy={isDownloading}
 			disabled={!selectedSlug || selectedSurahId === -1 || isDownloading}
 			progress={download.progress}

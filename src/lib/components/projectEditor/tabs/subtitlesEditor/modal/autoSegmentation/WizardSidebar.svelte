@@ -10,9 +10,9 @@
 		wizard.selection.aiVersion === 'legacy_v1'
 			? 'Legacy V1'
 			: wizard.selection.aiVersion === 'multi_v2'
-				? 'Quranic Universal Aligner'
+				? $LL.editor.quranicUniversalAlignerLabel()
 				: wizard.selection.aiVersion === 'multi_v2_local'
-					? 'Private Local Quranic Universal Aligner'
+					? $LL.editor.privateLocalQuranicAlignerLabel()
 					: $LL.editor.quranwordtimingLabel()
 	);
 </script>
@@ -71,9 +71,9 @@
 			>
 				<div class="flex items-center gap-2">
 					<span class="material-icons text-accent-primary text-[20px]">{step.icon}</span>
-					<div class="text-sm text-primary font-medium">{step.title}</div>
+					<div class="text-sm text-primary font-medium">{$LL.editor[step.title]()}</div>
 				</div>
-				<div class="ps-7 text-[11px] text-thirdly">{step.subtitle}</div>
+				<div class="ps-7 text-[11px] text-thirdly">{$LL.editor[step.subtitle]()}</div>
 			</button>
 		{/each}
 	</nav>

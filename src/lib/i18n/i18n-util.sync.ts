@@ -6,23 +6,15 @@ import type { Locales, Translations } from './i18n-types.js';
 import { loadedFormatters, loadedLocales, locales } from './i18n-util.js';
 
 import ar from './ar/index.js';
-import de from './de/index.js';
 import en from './en/index.js';
-import es from './es/index.js';
 import fr from './fr/index.js';
 import id from './id/index.js';
-import tr from './tr/index.js';
-import zh from './zh/index.js';
 
 const localeTranslations = {
 	ar,
-	de,
 	en,
-	es,
 	fr,
-	id,
-	tr,
-	zh
+	id
 };
 
 export const loadLocale = (locale: Locales): void => {

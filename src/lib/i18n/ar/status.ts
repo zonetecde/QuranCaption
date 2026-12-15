@@ -1,4 +1,4 @@
-const status = {
+export default {
 	notSet: 'غير محدد',
 	toCaption: 'إلى التسمية التوضيحية',
 	toTranslate: 'للترجمة',
@@ -27,5 +27,3 @@ const status = {
 	export: 'تصدير',
 	transcription: 'التفريغ النصي'
 } as const;
-
-export default status;

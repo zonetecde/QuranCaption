@@ -7,7 +7,7 @@ describe('getLocaleDirection', () => {
 		expect(getLocaleDirection('ar')).toBe('rtl');
 	});
 
-	test.each(['de', 'en', 'es', 'fr', 'id', 'zh'] as const)('returns ltr for %s', (locale) => {
+	test.each(['en', 'fr', 'id'] as const)('returns ltr for %s', (locale) => {
 		expect(getLocaleDirection(locale)).toBe('ltr');
 	});
 });

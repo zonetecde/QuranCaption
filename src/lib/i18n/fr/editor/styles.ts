@@ -1,0 +1,46 @@
+export default {
+	saveStylesTooltip: 'Enregistrer les styles et explorer les presets communautaires',
+	presetsLabel: 'Presets',
+	chooseTarget: 'Choisir une cible',
+	subtitlesSelected:
+		'{count} {{count:sous-titre sélectionné|sous-titres sélectionnés}}. Les styles s’appliquent uniquement à la sélection.',
+	clearSelection: 'Effacer la sélection',
+	visualMerge: 'Fusion visuelle',
+	visualMergeDescription: 'Fusionne uniquement le rendu à l’écran.',
+	arabic: 'Arabe',
+	translation: 'Traduction',
+	both: 'Les deux',
+	unmergeGroup: 'Dissocier le groupe',
+	videoClipsSelected:
+		'{count} {{count:clip sélectionné|clips sélectionnés}}. Les styles de superposition et de cadre vidéo s’appliquent uniquement à la sélection.',
+	clickToSelect:
+		'Cliquez sur un sous-titre ou un clip média pour le sélectionner. Ctrl/Cmd+clic sélectionne des éléments supplémentaires.',
+	cannotEditGlobalWithSelection:
+		'Vous ne pouvez pas modifier les styles globaux lorsque des clips de sous-titres sont sélectionnés. Effacez la sélection pour modifier les styles globaux.',
+	backgroundVisibilityHint:
+		'L’arrière-plan est visible uniquement lorsque le style Hauteur max. est défini.',
+	addCustomText: 'Ajouter un texte personnalisé',
+	customText: 'Texte personnalisé',
+	customImage: 'Image personnalisée',
+	resetOverrideSelection: 'Réinitialiser le remplacement pour la sélection',
+	loadingFonts: 'Chargement des polices...',
+	errorLoadingFonts: 'Erreur de chargement des polices : {error}',
+	searchFonts: 'Rechercher une police...',
+	noFontsFound: 'Aucune police trouvée',
+	importFontFromFile: 'Importer depuis un fichier',
+	fontFiles: 'Fichiers de police',
+	fontImportError: 'Ce fichier de police n’a pas pu être importé.',
+	usePreviewCursorTime: 'Utiliser le temps du curseur d’aperçu',
+	arabicCalligraphyUnavailable: 'La calligraphie arabe n’est pas disponible pour ce récitateur.',
+	presetNameLabel: 'Nom',
+	presetNamePlaceholder: 'Style coranique épuré',
+	authorLabel: 'Auteur',
+	authorPlaceholder: 'Votre nom',
+	tagsPlaceholder: 'épuré, sous-titre, gras',
+	descriptionPlaceholder: 'Décrivez brièvement où ce style fonctionne le mieux.',
+	styleOverlaysToInclude: 'Superpositions de style à inclure',
+	likePreset: 'Aimer le preset',
+	downloadAndApply: 'Télécharger et appliquer',
+	minimalQuran: 'Coran minimal',
+	global: 'Global'
+} as const;

@@ -14,7 +14,7 @@ import type { Formatters, Locales, Translations, TranslationFunctions } from './
 
 export const baseLocale: Locales = 'en';
 
-export const locales: Locales[] = ['ar', 'de', 'en', 'es', 'fr', 'id', 'tr', 'zh'];
+export const locales: Locales[] = ['ar', 'en', 'fr', 'id'];
 
 export const isLocale = (locale: string): locale is Locales => locales.includes(locale as Locales);
 

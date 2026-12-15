@@ -13,6 +13,7 @@
 		"format": "prettier --write --ignore-unknown .",
 		"lint": "prettier --check --ignore-unknown . && eslint .",
 		"lint:fix": "prettier --write --ignore-unknown . && eslint . --fix",
+		"i18n:audit": "vitest run --project server tests/server/lib/i18n/catalogue.spec.ts",
 		"test:unit": "vitest --project server",
 		"test:browser": "vitest --project client",
 		"test": "npm run test:unit -- --run",

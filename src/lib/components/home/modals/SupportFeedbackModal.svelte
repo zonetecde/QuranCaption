@@ -199,7 +199,7 @@
 								onmouseenter={() => (hoveredRating = star)}
 								onmouseleave={() => (hoveredRating = 0)}
 								onkeydown={(event) => handleStarKeyDown(event, star)}
-								aria-label={$LL.common.rateStar({ star, plural: star > 1 ? 's' : '' })}
+								aria-label={$LL.common.rateStar({ star })}
 							>
 								<span
 									class="material-icons text-2xl transition-colors {(hoveredRating ||

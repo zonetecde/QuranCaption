@@ -1,0 +1,48 @@
+export default {
+	aiResponseErrors: {
+		array: 'يجب أن يكون {field} مصفوفة.',
+		integers: 'يجب أن يحتوي {field} على أعداد صحيحة فقط.',
+		bounds: 'الفهرس {index} في {field} خارج النطاق.',
+		invalidRange: 'عنصر غير صالح في ranges.',
+		invalidUnits: 'نطاق الوحدات من {start} إلى {end} غير صالح.',
+		missingWord: 'فهرس الكلمة العربية {index} مفقود.',
+		missingArray: 'مصفوفة {field} مفقودة في رد الذكاء الاصطناعي.',
+		invalidSegment: 'يحتوي رد الذكاء الاصطناعي على مقطع غير صالح.',
+		invalidIndex: 'فهرس المقطع في الحقل {field} غير صالح.',
+		duplicateSegment: 'تكرر المقطع {index} في رد الذكاء الاصطناعي.',
+		unexpectedSegment: 'ورد مقطع غير متوقع في رد الذكاء الاصطناعي ({index}).',
+		segmentError: 'المقطع {index}: {message}',
+		missingSegment: 'المقطع {index} مفقود في رد الذكاء الاصطناعي.',
+		missingTranslation: 'لم يُعثر على ترجمة للمقطع {index}.',
+		invalidVerse: 'آية غير صالحة في رد الذكاء الاصطناعي.',
+		invalidVerseKey: 'قيمة verseKey غير صالحة في رد الذكاء الاصطناعي.',
+		duplicateVerse: 'تكررت الآية {verse} في رد الذكاء الاصطناعي.',
+		noSegments: 'مصفوفة segments مفقودة للآية {verse}.',
+		unexpectedVerse: 'وردت آية غير متوقعة في رد الذكاء الاصطناعي ({verse}).',
+		missingVerse: 'الآية {verse} مفقودة في رد الذكاء الاصطناعي.',
+		invalidSegments: 'مقاطع الآية {verse} غير صالحة.',
+		segmentCount: 'عدد مقاطع الآية {verse} المتوقع {expected} والمستلم {actual}.',
+		unexpectedIndex: 'الآية {verse}: فهرس مقطع غير متوقع ({index}).',
+		duplicateIndex: 'الآية {verse}: فهرس المقطع {index} مكرر.',
+		emptyText: 'الآية {verse}، المقطع {index}: النص فارغ.',
+		missingSegments: 'بعض مقاطع الآية {verse} مفقودة في رد الذكاء الاصطناعي.',
+		review: 'وُسم المقطع بالحالة «{label}» للمراجعة.',
+		extraWords:
+			'الآية {verse}، المقطع {index}: كلمات غير واردة في الترجمة الأصلية ({words}).{notice}',
+		disconnected:
+			'الآية {verse}، المقطع {index}: لا يوجد نص متصل مطابق في الترجمة الأصلية.{notice}',
+		overlap: 'الآية {verse}: يتداخل المقطعان العربيان {left} و{right} بينما لا تتداخل ترجمتاهما.',
+		incomplete:
+			'الآية {verse}، المقطع {index}: بعض كلمات الترجمة الأصلية مفقودة بعد جمع المقاطع.{notice}',
+		notObject: 'استجابة الذكاء الاصطناعي ليست كائن JSON.',
+		missingItems: 'مصفوفة items مفقودة من استجابة الذكاء الاصطناعي.',
+		invalidItem: 'تحتوي استجابة الذكاء الاصطناعي على عنصر غير صالح.',
+		unexpectedId: 'تحتوي استجابة الذكاء الاصطناعي على معرّف مقطع غير متوقع أو مكرر {id}.',
+		invalidFreeTexts: 'المقطع {id}: خانات نص حر غير صالحة.',
+		invalidCitation: 'المقطع {id}: محتوى اقتباس غير صالح.',
+		citationMismatch: 'المقطع {id}: مراسي الاقتباس لا تطابق المصدر.',
+		invalidQuranRange: 'المقطع {id}: بيانات نطاق قرآني غير صالحة.',
+		quranRangeMismatch: 'المقطع {id}: النطاقات القرآنية لا تطابق المقاطع الجزئية القابلة للتحرير.',
+		missingSubtitle: 'المقطع {id}: مفقود من استجابة الذكاء الاصطناعي.'
+	}
+} as const;

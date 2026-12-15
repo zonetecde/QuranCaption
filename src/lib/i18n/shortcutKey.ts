@@ -3,13 +3,13 @@ import LL from './i18n-svelte';
 import { desktopShortcuts } from '$lib/platform/capabilities';
 import { macShortcuts, normalizeKey, shortcutContext } from '$lib/services/shortcutKeys';
 import { touchTimeline, transitionLabels } from './touchTimeline';
-import type { shortcutMessages } from './shortcutMessages';
+import type { TranslationFunctions } from './i18n-types';
 
-type Text = Exclude<keyof typeof shortcutMessages.en, 'help'>;
+type Text = Exclude<keyof TranslationFunctions['settings']['shortcutUI'], 'help'>;
 
 /** @param {string} id Libellé de l'éditeur de raccourcis. @returns {string} Texte localisé. */
 export function shortcutText(id: string): string {
-	const labels = Reflect.get(get(LL).settings, 'shortcutUI') as Record<Text, () => string>;
+	const labels = get(LL).settings.shortcutUI;
 	return labels[id as Text]();
 }
 
@@ -217,7 +217,7 @@ export function actionLabel(id: string): string {
 export function actionDescription(id: string): string {
 	const settings = get(LL).settings;
 	const descriptions = settings.shortcutActionDesc as Record<string, () => string>;
-	const help = Reflect.get(settings, 'shortcutUI').help as Record<string, () => string>;
+	const help = settings.shortcutUI.help as Record<string, () => string>;
 	switch (id) {
 		case 'ADD_SUBTITLE':
 			return (

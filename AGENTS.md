@@ -14,7 +14,13 @@ Rules:
 - Preserve current behavior outside the requested feature.
 - Follow the existing code style and architecture of the repository.
 - Always read and write files as UTF-8.
-- Always localize new or changed user-facing text in all supported languages before finishing.
+- Keep UI messages in matching modules under `src/lib/i18n/{en,ar,fr,id}/`. Edit the feature file in
+  all four languages together. Domain files assemble the modules. Never inherit another locale or
+  edit generated files. Business languages (Quran editions, speech, resources) are independent.
+- Preserve named parameters and let typesafe-i18n handle plurals. Use natural RTL Arabic. Check
+  dynamic style IDs, shortcuts, provider names and constructed keys before removing messages.
+- Run `npm run i18n:audit` for coverage and unused candidates. Investigate candidates manually.
+  Verify checks module structure, non-empty messages and parameters via the server tests.
 - Use `$lib/i18n/i18n-svelte` (`LL`) and `get(LL)` to resolve displayed strings — never hardcode
   user-facing text.
 - Do not run the i18n type generation command manually. It is executed by the pre-commit hook.

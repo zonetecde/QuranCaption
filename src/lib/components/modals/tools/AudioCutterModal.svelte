@@ -164,7 +164,9 @@
 		</div>
 
 		{#if selectedAsset}
-			<div class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-8 animate-in slide-in-from-top-4 duration-300">
+			<div
+				class="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-8 animate-in slide-in-from-top-4 duration-300"
+			>
 				<!-- Start Time -->
 				<div class="space-y-4">
 					<span class="text-sm font-semibold text-secondary flex items-center gap-2">
@@ -178,8 +180,8 @@
 								bind:value={startMin}
 								min="0"
 								class="bg-accent border border-color rounded-lg px-2 py-2 text-sm font-mono text-primary outline-none focus:ring-2 focus:ring-accent-primary/50 transition-all w-full text-center"
-								placeholder="Min"
-								aria-label="Start minutes"
+								placeholder={$LL.common.min()}
+								aria-label={$LL.tools.startTime() + ' · ' + $LL.common.min()}
 							/>
 							<span class="text-[10px] text-thirdly block text-center uppercase"
 								>{$LL.common.min()}</span
@@ -193,8 +195,8 @@
 								min="0"
 								max="59"
 								class="bg-accent border border-color rounded-lg px-2 py-2 text-sm font-mono text-primary outline-none focus:ring-2 focus:ring-accent-primary/50 transition-all w-full text-center"
-								placeholder="Sec"
-								aria-label="Start seconds"
+								placeholder={$LL.common.sec()}
+								aria-label={$LL.tools.startTime() + ' · ' + $LL.common.sec()}
 							/>
 							<span class="text-[10px] text-thirdly block text-center uppercase"
 								>{$LL.common.sec()}</span
@@ -208,8 +210,8 @@
 								min="0"
 								max="999"
 								class="bg-accent border border-color rounded-lg px-2 py-2 text-sm font-mono text-primary outline-none focus:ring-2 focus:ring-accent-primary/50 transition-all w-full text-center"
-								placeholder="Ms"
-								aria-label="Start milliseconds"
+								placeholder={$LL.common.ms()}
+								aria-label={$LL.tools.startTime() + ' · ' + $LL.common.ms()}
 							/>
 							<span class="text-[10px] text-thirdly block text-center uppercase"
 								>{$LL.common.ms()}</span
@@ -231,8 +233,8 @@
 								bind:value={endMin}
 								min="0"
 								class="bg-accent border border-color rounded-lg px-2 py-2 text-sm font-mono text-primary outline-none focus:ring-2 focus:ring-accent-primary/50 transition-all w-full text-center"
-								placeholder="Min"
-								aria-label="End minutes"
+								placeholder={$LL.common.min()}
+								aria-label={$LL.tools.endTime() + ' · ' + $LL.common.min()}
 							/>
 							<span class="text-[10px] text-thirdly block text-center uppercase"
 								>{$LL.common.min()}</span
@@ -246,8 +248,8 @@
 								min="0"
 								max="59"
 								class="bg-accent border border-color rounded-lg px-2 py-2 text-sm font-mono text-primary outline-none focus:ring-2 focus:ring-accent-primary/50 transition-all w-full text-center"
-								placeholder="Sec"
-								aria-label="End seconds"
+								placeholder={$LL.common.sec()}
+								aria-label={$LL.tools.endTime() + ' · ' + $LL.common.sec()}
 							/>
 							<span class="text-[10px] text-thirdly block text-center uppercase"
 								>{$LL.common.sec()}</span
@@ -261,8 +263,8 @@
 								min="0"
 								max="999"
 								class="bg-accent border border-color rounded-lg px-2 py-2 text-sm font-mono text-primary outline-none focus:ring-2 focus:ring-accent-primary/50 transition-all w-full text-center"
-								placeholder="Ms"
-								aria-label="End milliseconds"
+								placeholder={$LL.common.ms()}
+								aria-label={$LL.tools.endTime() + ' · ' + $LL.common.ms()}
 							/>
 							<span class="text-[10px] text-thirdly block text-center uppercase"
 								>{$LL.common.ms()}</span
@@ -291,7 +293,9 @@
 	</div>
 
 	<!-- Footer -->
-	<div class="bg-accent/30 p-4 sm:p-6 flex flex-wrap justify-end items-center gap-4 border-t border-color">
+	<div
+		class="bg-accent/30 p-4 sm:p-6 flex flex-wrap justify-end items-center gap-4 border-t border-color"
+	>
 		<button
 			class="btn px-6 py-2.5 text-sm font-medium hover:bg-accent transition-colors"
 			onclick={close}

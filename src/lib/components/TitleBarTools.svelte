@@ -243,7 +243,7 @@
 				}}
 			>
 				<span class="material-icons text-lg text-accent">move_down</span>
-				{$LL.editor.shiftAllSubtitles()}
+				{$LL.tools.shiftAllSubtitles()}
 			</button>
 			{#if globalState.currentProject?.kind === 'speech'}
 				<button
@@ -337,7 +337,7 @@
 					}}
 				>
 					<span class="material-icons text-lg text-accent">repeat</span>
-					{$LL.editor.hifzRepetition()}
+					{$LL.tools.hifzRepetition()}
 				</button>
 			{/if}
 			<button
@@ -348,7 +348,7 @@
 				}}
 			>
 				<span class="material-icons text-lg text-accent">content_cut</span>
-				{$LL.editor.assetTrimmer()}
+				{$LL.tools.assetTrimmer()}
 			</button>
 
 			<button

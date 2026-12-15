@@ -169,10 +169,10 @@ describe('analytics surface and queue', () => {
 	it('captures the current locale on every event', () => {
 		setLocale('fr');
 		AnalyticsService.track('first_event');
-		setLocale('de');
+		setLocale('id');
 		AnalyticsService.track('second_event');
 
-		expect(internals.eventQueue.map((event) => event.properties?.app_locale)).toEqual(['fr', 'de']);
+		expect(internals.eventQueue.map((event) => event.properties?.app_locale)).toEqual(['fr', 'id']);
 	});
 });
 

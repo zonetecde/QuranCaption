@@ -392,8 +392,7 @@
 		<div class="flex items-center justify-between gap-3 border-t border-color px-6 py-4">
 			<p class="text-xs text-thirdly">
 				{$LL.common.collectionsSelected({
-					count: selectedCollectionIds.length,
-					plural: selectedCollectionIds.length === 1 ? '' : 's'
+					count: selectedCollectionIds.length
 				})}
 			</p>
 

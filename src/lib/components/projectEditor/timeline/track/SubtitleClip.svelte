@@ -399,21 +399,21 @@
 
 		await tick();
 
-		const loadingToast = toast.loading('Computing WBW timestamps…');
+		const loadingToast = toast.loading($LL.editor.computingWordTimings());
 		try {
 			const { enriched } = await computeWbwTimestampsForClips([clip]);
 			if (enriched > 0) {
-				toast.success('WBW timestamps generated.', { id: loadingToast });
+				toast.success($LL.editor.wordTimingsReady(), { id: loadingToast });
 				globalState.currentProject?.detail.updateVideoDetailAttributes(
 					globalState.currentProject.content.timeline
 				);
 				globalState.updateVideoPreviewUI();
 			} else {
-				toast.error('Could not generate WBW timestamps.', { id: loadingToast });
+				toast.error($LL.editor.failedToComputeWbwTimestamps(), { id: loadingToast });
 			}
 		} catch (error) {
 			console.error('[WBW] Failed to generate timestamps for clip:', error);
-			toast.error('Failed to generate WBW timestamps.', { id: loadingToast });
+			toast.error($LL.editor.failedToComputeWbwTimestamps(), { id: loadingToast });
 		}
 	}
 

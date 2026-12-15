@@ -102,6 +102,7 @@ vi.mock('svelte-5-french-toast', () => ({
 
 import MediaSpeedModal from '$lib/components/modals/tools/MediaSpeedModal.svelte';
 import { setLocale } from '$lib/i18n/i18n-svelte';
+import { locales } from '$lib/i18n/i18n-util';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 
 describe('media speed tool', () => {
@@ -224,28 +225,25 @@ describe('media speed tool', () => {
 		}
 	);
 
-	test.each(['en', 'fr', 'ar', 'de', 'es', 'id', 'zh'] as const)(
-		'provides localized speed controls in %s',
-		(locale) => {
-			loadLocale(locale);
-			setLocale(locale);
-			Object.assign(mocks.clip, { startTime: 0, endTime: 12000, duration: 12000 });
-			mocks.project.content.timeline.tracks[1].clips = [new mocks.SubtitleClip()];
-			const { container } = render(MediaSpeedModal, { initialClipId: 11, close: vi.fn() });
-			expect(container.querySelector('h2')?.textContent?.trim().length).toBeGreaterThan(0);
-			expect(container.querySelector('input')?.min).toBe('-3');
-			expect(container.querySelector('input')?.max).toBe('3');
-			expect(container.querySelector('input')?.value).toBe('0');
-			expect(container.querySelector('output')?.textContent).toBe('1.00×');
-			expect(
-				container.querySelector('input[type="checkbox"]')?.closest('label')?.textContent?.trim()
-					.length
-			).toBeGreaterThan(0);
-			expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(
-				true
-			);
-		}
-	);
+	test.each(locales)('provides localized speed controls in %s', (locale) => {
+		loadLocale(locale);
+		setLocale(locale);
+		Object.assign(mocks.clip, { startTime: 0, endTime: 12000, duration: 12000 });
+		mocks.project.content.timeline.tracks[1].clips = [new mocks.SubtitleClip()];
+		const { container } = render(MediaSpeedModal, { initialClipId: 11, close: vi.fn() });
+		expect(container.querySelector('h2')?.textContent?.trim().length).toBeGreaterThan(0);
+		expect(container.querySelector('input')?.min).toBe('-3');
+		expect(container.querySelector('input')?.max).toBe('3');
+		expect(container.querySelector('input')?.value).toBe('0');
+		expect(container.querySelector('output')?.textContent).toBe('1.00×');
+		expect(
+			container.querySelector('input[type="checkbox"]')?.closest('label')?.textContent?.trim()
+				.length
+		).toBeGreaterThan(0);
+		expect(container.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(
+			true
+		);
+	});
 
 	test('adds a speed-adjusted audio asset without changing timeline clips', async () => {
 		Object.assign(mocks.source, {

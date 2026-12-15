@@ -92,6 +92,30 @@ describe('loading legacy editor layout settings', () => {
 		expect(globalState.settings!.aiTranslationSettings.activeModalTab).toBe(expectedTab);
 	});
 
+	it.each(['de', 'es', 'tr', 'zh'])(
+		'replaces retired UI language %s with English on disk',
+		async (language) => {
+			const defaults = new Settings();
+			vi.mocked(readTextFile).mockResolvedValue(
+				JSON.stringify({
+					...defaults.toJSON(),
+					appVersion: '3.7.80',
+					persistentUiState: { ...defaults.persistentUiState, language, hasSelectedLanguage: true }
+				})
+			);
+
+			await Settings.load();
+
+			expect(globalState.settings!.persistentUiState.language).toBe('en');
+			expect(
+				JSON.parse(vi.mocked(writeTextFile).mock.calls.at(-1)![1]).persistentUiState
+			).toMatchObject({
+				language: 'en',
+				hasSelectedLanguage: true
+			});
+		}
+	);
+
 	it.each([undefined, null, false, [], 'invalid'])(
 		'restores missing UI defaults when the saved UI state is %j',
 		async (persistentUiState) => {

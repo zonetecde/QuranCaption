@@ -8,7 +8,8 @@
    Aucun changement de version ni ajout dans `MigrationService` n’est nécessaire.
 2. Dans `src/lib/i18n/shortcutKey.ts`, associe l’action à un libellé traduit via `actionLabel`.
    Vérifie que `actionDescription` décrit son effet et que `contextLabel` indique les onglets et
-   conditions d’utilisation. Complète `shortcutMessages.ts` dans les huit langues si nécessaire.
+   conditions d’utilisation. Complète les libellés et les aides dans
+   `src/lib/i18n/{en,ar,fr,id}/settings/shortcuts.ts` et `shortcutActions.ts`.
 3. Dans le composant qui porte l’action, réutilise la fonction du bouton et retourne la
    désinscription depuis `$effect`, comme dans `TimelineNavigation.svelte`.
 

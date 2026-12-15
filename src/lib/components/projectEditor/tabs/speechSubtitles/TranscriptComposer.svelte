@@ -487,7 +487,7 @@
 					type="button"
 					class="shrink-0 cursor-pointer rounded-lg border border-color p-2 hover:bg-accent"
 					onclick={cancelEditing}
-					aria-label={$LL.editor.closeButton()}
+					aria-label={$LL.common.close()}
 				>
 					<span class="material-icons-outlined">close</span>
 				</button>

@@ -1,0 +1,28 @@
+export default {
+	allEligibleProjectsExported: 'تم تصدير جميع المشاريع المؤهلة.',
+	someProjectsCouldNotBeExported: 'لا يمكن تصدير بعض المشاريع.',
+	exportAll: 'تصدير الكل',
+	exportAllProjects: 'تصدير كافة المشاريع',
+	anotherBatchOperationActive: 'عملية دفعية أخرى هي تعديل المشاريع.',
+	exportCurrentlyRunning: 'التصدير قيد التشغيل حاليًا.',
+	usingEachProjectSavedSettings: 'استخدام إعدادات التصدير المحفوظة لكل مشروع.',
+	inspectingExportProjects: 'فحص المشاريع قبل التصدير...',
+	readyToExport: 'جاهز للتصدير: {count}',
+	notReadyToExport: 'غير جاهز للتصدير: {count}',
+	selectOutputFolder: 'حدد مجلد الإخراج',
+	exportReadyProjects: 'تصدير المشروع (المشاريع) الجاهزة {count}',
+	exportSelectedProjects: 'تصدير مشروع (مشاريع) {count}',
+	exportNonReadyProjects: 'تضمين المشاريع غير الجاهزة',
+	exportNonReadyWarning:
+		'سيتم وضعهم في قائمة الانتظار على أي حال وقد يفشلون. وتبقى المشاريع الناقصة والمشاريع المصدرة بالفعل مستبعدة.',
+	exportReasonPROJECT_MISSING: 'لم يتم العثور على المشروع',
+	exportReasonMEDIA_NOT_READY: 'وسائل الإعلام مفقودة',
+	exportReasonAUDIO_TRACK_EMPTY: 'المسار الصوتي فارغ',
+	exportReasonINVALID_DURATION: 'مدة الوسائط غير صالحة',
+	exportReasonSUBTITLES_MISSING: 'الترجمات مفقودة',
+	exportReasonEXPORT_ACTIVE: 'عملية التصدير نشطة بالفعل',
+	exportReasonASSET_MISSING: 'ملف أصول الوسائط مفقود',
+	exportReasonEXPORT_SETTINGS_INVALID: 'إعدادات التصدير المحفوظة غير صالحة',
+	exportingProjectsProgress: 'تصدير المشاريع: اكتمل {completed} / {total} · فشل {failed}',
+	currentExportProject: 'المشروع الحالي: {project}'
+} as const;

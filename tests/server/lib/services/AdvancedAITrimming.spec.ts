@@ -1,4 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { loadLocale } from '$lib/i18n/i18n-util.sync';
+import { setLocale } from '$lib/i18n/i18n-svelte';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
 	applyAdvancedTrimValidationSuccess,
@@ -65,6 +67,11 @@ function createCandidate(index: number, wordCount: number): AdvancedTrimVerseCan
 		isAlreadyReviewed: false
 	};
 }
+
+beforeEach(() => {
+	loadLocale('en');
+	setLocale('en');
+});
 
 describe('AdvancedAITrimming batches', () => {
 	it('edits the supplied session and refuses a mixed batch even when another editor is active', () => {

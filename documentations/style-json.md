@@ -26,22 +26,22 @@ métadonnées `ui` des JSON.
 
 ### Résolution des valeurs
 
-Les catalogues JSON permettent de partager les valeurs par défaut et les identifiants avec
-les préréglages sans recopier la disposition dans les composants. Les contrôles existants
-exploitent les types de `classes/videoStyles/types.ts`. Un changement d'ordre des groupes
-ne modifie pas le montage.
+Les catalogues JSON permettent de partager les valeurs par défaut et les identifiants avec les
+préréglages sans recopier la disposition dans les composants. Les contrôles existants exploitent les
+types de `classes/videoStyles/types.ts`. Un changement d'ordre des groupes ne modifie pas le
+montage.
 
-À un temps absolu donné, `StyleOverrideService` lit la valeur de base et ses images clés,
-puis applique la surcharge du clip si la cible l'autorise, puis ses images clés locales.
-Une valeur locale fausse ou nulle au sens numérique reste une valeur explicite. Revenir
-à la valeur de base retire la surcharge statique. Les styles globaux personnalisables par
-plan sont listés dans `styleRuntime.ts`.
+À un temps absolu donné, `StyleOverrideService` lit la valeur de base et ses images clés, puis
+applique la surcharge du clip si la cible l'autorise, puis ses images clés locales. Une valeur
+locale fausse ou nulle au sens numérique reste une valeur explicite. Revenir à la valeur de base
+retire la surcharge statique. Les styles globaux personnalisables par plan sont listés dans
+`styleRuntime.ts`.
 
-Le même module échantillonne les transitions de couleur et d'opacité. La visibilité animée
-est convertie en opacité et les autres valeurs progressent par paliers. Le rendu fournit
-le temps et le fondu du projet explicitement, même dans la fenêtre d'export. Les segments
-WBW et les styles de mots sont résolus dans `src/lib/render/nativeCaptions.ts`. La conversion
-CSS et son diagnostic partagent `src/lib/render/nativeCss.ts`.
+Le même module échantillonne les transitions de couleur et d'opacité. La visibilité animée est
+convertie en opacité et les autres valeurs progressent par paliers. Le rendu fournit le temps et le
+fondu du projet explicitement, même dans la fenêtre d'export. Les segments WBW et les styles de mots
+sont résolus dans `src/lib/render/nativeCaptions.ts`. La conversion CSS et son diagnostic partagent
+`src/lib/render/nativeCss.ts`.
 
 ## Structure d’une catégorie
 
@@ -228,8 +228,9 @@ existant vers une autre catégorie uniquement pour modifier sa position visuelle
 L’identifiant ne doit pas entrer en collision avec un autre style de la même cible. Un renommage
 ultérieur exige une migration explicite, car les projets enregistrent les valeurs par identifiant.
 
-Ajoutez également l’identifiant à l’union appropriée dans `src/lib/classes/videoStyles/styleNames.ts`,
-puis à l’union globale `StyleName` si une nouvelle union est créée.
+Ajoutez également l’identifiant à l’union appropriée dans
+`src/lib/classes/videoStyles/styleNames.ts`, puis à l’union globale `StyleName` si une nouvelle
+union est créée.
 
 ### 3. Définir le contrôle et le rendu
 
@@ -254,14 +255,9 @@ puis à l’union globale `StyleName` si une nouvelle union est créée.
 
 ### 5. Ajouter les traductions
 
-Ajoutez le nom et la description dans `editor.styleName` et `editor.styleDescription` pour :
-
-- `src/lib/i18n/en/editor.ts`
-- `src/lib/i18n/fr/index.ts`
-- `src/lib/i18n/es/index.ts`
-- `src/lib/i18n/de/index.ts`
-- `src/lib/i18n/id/index.ts`
-- `src/lib/i18n/zh/index.ts`
+Ajoutez les entrées de `editor.styleName` et `editor.styleDescription` dans les fichiers
+`namesText.ts` et `descriptionsText.ts` ou leurs équivalents vidéo sous
+`src/lib/i18n/{en,ar,fr,id}/editor/styles/`. Vérifiez les alias de `styleMapper.ts`.
 
 N’affichez jamais directement `name` ou `description` dans un composant. Utilisez `LL`,
 `getStyleName()` et `getStyleDescription()`.
@@ -270,10 +266,10 @@ Ne lancez pas manuellement la génération des types i18n : le hook pre-commit s
 
 ### 6. Déclarer les dépendances
 
-Le composant `StyleEditorSettings.svelte` résout la sélection et exclut les contrôles
-impossibles avec `isStyleUnsupported()`. La fonction `isStyleInactive()` dans
-`styleEditor/styleDependencies.ts` reçoit les valeurs de cette sélection et applique les
-prérequis. Une sélection mixte garde accessibles les contrôles utiles à au moins un clip.
+Le composant `StyleEditorSettings.svelte` résout la sélection et exclut les contrôles impossibles
+avec `isStyleUnsupported()`. La fonction `isStyleInactive()` dans `styleEditor/styleDependencies.ts`
+reçoit les valeurs de cette sélection et applique les prérequis. Une sélection mixte garde
+accessibles les contrôles utiles à au moins un clip.
 
 Lorsqu’un style enfant dépend d’un toggle ou d’un mode, ajoutez la règle correspondante. En mode
 recherche, le contrôle peut rester visible mais doit être désactivé si son prérequis est inactif.
@@ -317,11 +313,11 @@ Le catalogue transmet la couleur et l'épaisseur avec `-webkit-text-stroke`. Dan
 en SVG avec des jointures arrondies : cela élimine les pointes du tracé HTML aux grandes épaisseurs.
 Le remplissage HTML reste au-dessus, avec ses polices et sa mise en page d'origine, pour conserver
 les traits fins des glyphes QPC. La largeur du tracé vaut deux fois `text-outline`, afin que le
-contour extérieur conserve la largeur choisie.
-L'échelle des anciens sous-titres est conservée : une valeur de 5 produit toujours un contour
-extérieur de 5 px (tracé SVG de 10 px, dont la moitié intérieure est recouverte par le remplissage).
-La limite des sous-titres passe de 10 à 20 px et est réactualisée à l'ouverture des anciens projets,
-sans modifier leurs valeurs, overrides ou images clés.
+contour extérieur conserve la largeur choisie. L'échelle des anciens sous-titres est conservée : une
+valeur de 5 produit toujours un contour extérieur de 5 px (tracé SVG de 10 px, dont la moitié
+intérieure est recouverte par le remplissage). La limite des sous-titres passe de 10 à 20 px et est
+réactualisée à l'ouverture des anciens projets, sans modifier leurs valeurs, overrides ou images
+clés.
 
 Les halos et l'ombre portée définissent chacun leur variable (`--text-glow-shadow`,
 `--text-neon-shadow`, `--text-drop-shadow`). Ils partagent une même liste `text-shadow`, également
@@ -331,10 +327,10 @@ remplissage. Les filtres de flou, luminosité et contraste restent indépendants
 
 WebKit ne peint pas les ombres du texte lorsque `paint-order` place le tracé avant le remplissage.
 `NativeTextEffects.svelte` sépare donc les fonds et halos du premier calque du tracé et remplissage
-du second calque. Cela conserve aussi la couleur du contour lorsqu'un halo est activé. Ces règles concernent
-l'éditeur Svelte. Dans la vidéo V4, vérifier aussi la conversion des propriétés dans
-`nativeCaptions.ts` et [les masques de texte natifs](system-font-export.md) dans `text.rs`.
-L'export macOS partage ce rendu avec les autres plateformes.
+du second calque. Cela conserve aussi la couleur du contour lorsqu'un halo est activé. Ces règles
+concernent l'éditeur Svelte. Dans la vidéo V4, vérifier aussi la conversion des propriétés dans
+`nativeCaptions.ts` et [les masques de texte natifs](system-font-export.md) dans `text.rs`. L'export
+macOS partage ce rendu avec les autres plateformes.
 
 ## Vérifications avant de terminer
 

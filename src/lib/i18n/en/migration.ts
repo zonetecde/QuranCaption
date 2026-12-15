@@ -1,4 +1,4 @@
-const migration = {
+export default {
 	migrationComplete: 'Migration Complete!',
 	migratingProjects: 'Migrating Projects...',
 	v3Migration: 'Quran Caption V3 Migration',
@@ -24,6 +24,4 @@ const migration = {
 	couldNotFindV2Data: 'Could not find Quran Caption V2 data directory',
 	failedToImport: 'Failed to import: {name}',
 	migrationFailed: 'Migration process failed. Please try again.'
-};
-
-export default migration;
+} as const;

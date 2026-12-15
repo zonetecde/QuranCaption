@@ -1,0 +1,26 @@
+export default {
+	wbwTimestampGuide:
+		'قم بتشغيل الصوت باستخدام المسافة، ثم اضغط على زر الإدخال في كل مرة تنتهي فيها قراءة الكلمة. انتقل إلى محرر الترجمة لمزيد من الخيارات.',
+	wbwTimestampsMissing: '{count} الترجمة (العناوين) الفرعية تفتقد الطوابع الزمنية لكل كلمة.',
+	computeTimestamps: 'حساب الطوابع الزمنية',
+	wbwTimestampsComputed: 'حُسب توقيت الكلمات في {enriched} من أصل {total} من المقاطع النصية.',
+	noWbwTimestampsComputed: 'لا يمكن حساب أي طوابع زمنية WBW. يرجى المحاولة مرة أخرى.',
+	failedToComputeWbwTimestamps: 'فشل في حساب الطوابع الزمنية WBW.',
+	editingSubtitle: 'تحرير المقطع النصي',
+	editingActive: 'نشط',
+	editingHelpText: 'حدد الكلمات لضبط النطاق أو طبّق إعدادًا مسبقًا أدناه.',
+	wordByWordEdit: 'تحرير كلمة بكلمة',
+	wbwManualDescription: 'ختم وضبط كلمة قرآنية واحدة يدويًا في كل مرة على المخطط الزمني.',
+	exit: 'خروج',
+	editWbw: 'تحرير WBW',
+	wbwShortcutNote: 'ملحوظة: يمكنك الضغط باستمرار على {shortcut} للدخول إلى هذا الوضع مباشرة.',
+	wbwTutorialTitle: 'البرنامج التعليمي: كيفية إضافة الطوابع الزمنية WBW',
+	wbwTutorialIframeTitle: 'البرنامج التعليمي للطوابع الزمنية WBW',
+	wbwTutorialBoundaries: 'نقل حدود الكلمات الحالية',
+	wbwPlaybackSpeed: 'سرعة تشغيل WBW',
+	displayOptions: 'خيارات العرض',
+	showWordTranslation: 'عرض ترجمة الكلمات',
+	showWordTransliteration: 'إظهار ترجمة الكلمات',
+	computingWordTimings: 'جارٍ حساب توقيت الكلمات…',
+	wordTimingsReady: 'تم تحديد توقيت الكلمات.'
+} as const;

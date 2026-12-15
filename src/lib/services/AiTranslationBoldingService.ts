@@ -1,3 +1,5 @@
+import LL from '$lib/i18n/i18n-svelte';
+import { get } from 'svelte/store';
 import { nativeAi, type AiInput } from './providers/ai';
 import { request, type Provider, type RequestOptions } from './providers/request';
 
@@ -83,7 +85,7 @@ export type AiBoldCostEstimate = {
 	totalEstimatedInputTokens: number;
 	totalEstimatedOutputTokens: number;
 	totalEstimatedCostUsd: number;
-	reasoningNote: string;
+	reasoningNote: 'unknownModelCost' | 'promptEstimate' | 'reasoningCost';
 };
 
 const MAX_BATCH_WORDS = 500;
@@ -302,10 +304,10 @@ export function estimateAiBoldCost(
 		totalEstimatedOutputTokens,
 		totalEstimatedCostUsd,
 		reasoningNote: batches.some((batch) => batch.estimatedCostUsd === 0)
-			? 'Approximation based on prompt/output size only. Cost is unavailable for one or more custom models.'
+			? 'unknownModelCost'
 			: reasoningEffort === 'none'
-				? 'Approximation based on prompt/output size only.'
-				: 'Approximation based on prompt/output size only. Actual cost may increase with reasoning effort.'
+				? 'promptEstimate'
+				: 'reasoningCost'
 	};
 }
 
@@ -316,7 +318,7 @@ function normalizeBoldWordIndexes(
 	if (!Array.isArray(value)) {
 		return {
 			indexes: [],
-			error: 'boldWordIndexes must be an array.'
+			error: get(LL).translations.aiResponseErrors.array({ field: 'boldWordIndexes' })
 		};
 	}
 
@@ -326,13 +328,16 @@ function normalizeBoldWordIndexes(
 		if (!Number.isInteger(index)) {
 			return {
 				indexes: [],
-				error: 'boldWordIndexes must contain integers only.'
+				error: get(LL).translations.aiResponseErrors.integers({ field: 'boldWordIndexes' })
 			};
 		}
 		if (index < 0 || index >= maxWordCount) {
 			return {
 				indexes: [],
-				error: `boldWordIndexes contains out-of-bounds index ${index}.`
+				error: get(LL).translations.aiResponseErrors.bounds({
+					field: 'boldWordIndexes',
+					index: String(index)
+				})
 			};
 		}
 		uniqueIndexes.add(index);
@@ -354,7 +359,7 @@ export function validateAiBoldBatchResult(
 	if (!parsed || typeof parsed !== 'object') {
 		return {
 			validSegments,
-			errors: ['AI response is not a JSON object.']
+			errors: [get(LL).translations.aiResponseErrors.notObject()]
 		};
 	}
 
@@ -362,31 +367,35 @@ export function validateAiBoldBatchResult(
 	if (!Array.isArray(segmentsValue)) {
 		return {
 			validSegments,
-			errors: ['AI response is missing the "segments" array.']
+			errors: [get(LL).translations.aiResponseErrors.missingArray({ field: 'segments' })]
 		};
 	}
 
 	const responseMap = new Map<number, AiBoldBatchResultSegment>();
 	for (const segmentValue of segmentsValue) {
 		if (!segmentValue || typeof segmentValue !== 'object') {
-			errors.push('AI response contains an invalid segment entry.');
+			errors.push(get(LL).translations.aiResponseErrors.invalidSegment());
 			continue;
 		}
 
 		const segmentIndex = Number((segmentValue as Record<string, unknown>).segmentIndex);
 		if (!Number.isInteger(segmentIndex)) {
-			errors.push('AI response contains a segment without a valid segmentIndex.');
+			errors.push(get(LL).translations.aiResponseErrors.invalidIndex({ field: 'segmentIndex' }));
 			continue;
 		}
 
 		if (responseMap.has(segmentIndex)) {
-			errors.push(`Segment ${segmentIndex}: duplicate entry in AI response.`);
+			errors.push(
+				get(LL).translations.aiResponseErrors.duplicateSegment({ index: String(segmentIndex) })
+			);
 			continue;
 		}
 
 		const candidate = batch.segments.find((segment) => segment.segmentIndex === segmentIndex);
 		if (!candidate) {
-			errors.push(`Segment ${segmentIndex}: unexpected segment returned by AI.`);
+			errors.push(
+				get(LL).translations.aiResponseErrors.unexpectedSegment({ index: String(segmentIndex) })
+			);
 			continue;
 		}
 
@@ -395,7 +404,12 @@ export function validateAiBoldBatchResult(
 			candidate.wordCount
 		);
 		if (normalized.error) {
-			errors.push(`Segment ${segmentIndex}: ${normalized.error}`);
+			errors.push(
+				get(LL).translations.aiResponseErrors.segmentError({
+					index: String(segmentIndex),
+					message: normalized.error
+				})
+			);
 			continue;
 		}
 
@@ -408,7 +422,11 @@ export function validateAiBoldBatchResult(
 	for (const candidate of batch.segments) {
 		const result = responseMap.get(candidate.segmentIndex);
 		if (!result) {
-			errors.push(`Segment ${candidate.segmentIndex}: missing from AI response.`);
+			errors.push(
+				get(LL).translations.aiResponseErrors.missingSegment({
+					index: String(candidate.segmentIndex)
+				})
+			);
 			continue;
 		}
 
@@ -450,7 +468,11 @@ export function applyAiBoldValidationSuccess(
 					| VerseTranslation
 					| undefined;
 				if (!translation) {
-					errors.push(`Segment ${success.candidate.segmentIndex}: translation not found.`);
+					errors.push(
+						get(LL).translations.aiResponseErrors.missingTranslation({
+							index: String(success.candidate.segmentIndex)
+						})
+					);
 					erroredSegments++;
 					continue;
 				}
@@ -466,9 +488,10 @@ export function applyAiBoldValidationSuccess(
 				} catch (error) {
 					erroredSegments++;
 					errors.push(
-						`Segment ${success.candidate.segmentIndex}: ${
-							error instanceof Error ? error.message : String(error)
-						}`
+						get(LL).translations.aiResponseErrors.segmentError({
+							index: String(success.candidate.segmentIndex),
+							message: error instanceof Error ? error.message : String(error)
+						})
 					);
 				}
 			}

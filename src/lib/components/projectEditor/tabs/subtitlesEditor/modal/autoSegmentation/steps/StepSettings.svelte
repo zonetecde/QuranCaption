@@ -31,7 +31,7 @@
 					class:border-accent-primary={wizard.isPresetActive(preset)}
 					class:bg-accent={wizard.isPresetActive(preset)}
 					class:border-color={!wizard.isPresetActive(preset)}
-					onclick={() => wizard.applyPreset(preset)}>{preset.label}</button
+					onclick={() => wizard.applyPreset(preset)}>{$LL.editor[preset.id]()}</button
 				>
 			{/each}
 		</div>

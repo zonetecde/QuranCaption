@@ -1,3 +1,5 @@
+import LL from '$lib/i18n/i18n-svelte';
+import { get } from 'svelte/store';
 import { getProjectSession } from '$lib/editor/projectSession';
 import { nativeAi, type AiInput } from './providers/ai';
 import { request, type Provider, type RequestOptions } from './providers/request';
@@ -123,7 +125,7 @@ export type AdvancedTrimCostEstimate = {
 	totalEstimatedInputTokens: number;
 	totalEstimatedOutputTokens: number;
 	totalEstimatedCostUsd: number;
-	reasoningNote: string;
+	reasoningNote: 'unknownModelCost' | 'promptEstimate' | 'reasoningCost';
 };
 
 const MAX_BATCH_WORDS = 500;
@@ -218,7 +220,7 @@ function collectAdvancedTrimRuleErrors(
 	candidate: AdvancedTrimVerseCandidate,
 	verseTranslations: Array<VerseTranslation | null>,
 	checkedIndexes: Set<number>,
-	errorStatusLabel: string | null = 'Error'
+	errorStatusLabel: string | null = get(LL).common.error()
 ): {
 	erroredIndexes: Set<number>;
 	remapFailedIndexes: Set<number>;
@@ -230,7 +232,7 @@ function collectAdvancedTrimRuleErrors(
 	const sourceTokens = tokenizeForCoverage(candidate.sourceTranslation);
 	const sourceTokenSet = new Set(sourceTokens);
 	const markNotice = errorStatusLabel
-		? ` The segment was marked as "${errorStatusLabel}" for review.`
+		? ' ' + get(LL).translations.aiResponseErrors.review({ label: errorStatusLabel })
 		: '';
 
 	for (let index = 0; index < candidate.subtitles.length; index++) {
@@ -246,7 +248,12 @@ function collectAdvancedTrimRuleErrors(
 		if (inventedTokens.length > 0) {
 			erroredIndexes.add(index);
 			verseErrors.push(
-				`Verse ${candidate.verseKey}, segment ${index + 1}: the translation contains token(s) not present in the original translation (${inventedTokens.join(', ')}).${markNotice}`
+				get(LL).translations.aiResponseErrors.extraWords({
+					verse: candidate.verseKey,
+					index: String(index + 1),
+					words: inventedTokens.join(', '),
+					notice: markNotice
+				})
 			);
 		}
 
@@ -254,7 +261,11 @@ function collectAdvancedTrimRuleErrors(
 			erroredIndexes.add(index);
 			remapFailedIndexes.add(index);
 			verseErrors.push(
-				`Verse ${candidate.verseKey}, segment ${index + 1}: failed to map the translation back to a contiguous source range in the original translation.${markNotice}`
+				get(LL).translations.aiResponseErrors.disconnected({
+					verse: candidate.verseKey,
+					index: String(index + 1),
+					notice: markNotice
+				})
 			);
 		}
 	}
@@ -290,7 +301,11 @@ function collectAdvancedTrimRuleErrors(
 				erroredIndexes.add(leftIndex);
 				erroredIndexes.add(rightIndex);
 				verseErrors.push(
-					`Verse ${candidate.verseKey}, segments ${leftIndex + 1} and ${rightIndex + 1}: Arabic segments overlap but mapped translation ranges do not overlap.`
+					get(LL).translations.aiResponseErrors.overlap({
+						verse: candidate.verseKey,
+						left: String(leftIndex + 1),
+						right: String(rightIndex + 1)
+					})
 				);
 			}
 		}
@@ -376,7 +391,11 @@ function collectAdvancedTrimRuleErrors(
 					if (erroredIndexes.has(index)) continue;
 					erroredIndexes.add(index);
 					verseErrors.push(
-						`Verse ${candidate.verseKey}, segment ${index + 1}: the combined trimmed segments do not cover the full original translation.${errorStatusLabel ? ` This segment was marked as "${errorStatusLabel}" because one or more original words are still missing from the verse coverage.` : ''}`
+						get(LL).translations.aiResponseErrors.incomplete({
+							verse: candidate.verseKey,
+							index: String(index + 1),
+							notice: markNotice
+						})
 					);
 				}
 			}
@@ -638,10 +657,10 @@ export function estimateAdvancedTrimCost(
 		totalEstimatedOutputTokens,
 		totalEstimatedCostUsd,
 		reasoningNote: batches.some((batch) => batch.estimatedCostUsd === 0)
-			? 'Approximation based on prompt/output size only. Cost is unavailable for one or more custom models.'
+			? 'unknownModelCost'
 			: reasoningEffort === 'none'
-				? 'Approximation based on prompt/output size only.'
-				: 'Approximation based on prompt/output size only. Actual cost may increase with reasoning effort.'
+				? 'promptEstimate'
+				: 'reasoningCost'
 	};
 }
 
@@ -655,7 +674,7 @@ export function validateAdvancedTrimBatchResult(
 	if (!parsed || typeof parsed !== 'object') {
 		return {
 			validVerses,
-			errors: ['AI response is not a JSON object.']
+			errors: [get(LL).translations.aiResponseErrors.notObject()]
 		};
 	}
 
@@ -663,29 +682,29 @@ export function validateAdvancedTrimBatchResult(
 	if (!Array.isArray(versesValue)) {
 		return {
 			validVerses,
-			errors: ['AI response is missing the "verses" array.']
+			errors: [get(LL).translations.aiResponseErrors.missingArray({ field: 'verses' })]
 		};
 	}
 
 	const responseMap = new Map<string, AdvancedTrimVerseResult>();
 	for (const verseValue of versesValue) {
 		if (!verseValue || typeof verseValue !== 'object') {
-			errors.push('AI response contains an invalid verse entry.');
+			errors.push(get(LL).translations.aiResponseErrors.invalidVerse());
 			continue;
 		}
 
 		const verseKey = (verseValue as Record<string, unknown>).verseKey;
 		const segments = (verseValue as Record<string, unknown>).segments;
 		if (typeof verseKey !== 'string') {
-			errors.push('AI response contains a verse without a valid verseKey.');
+			errors.push(get(LL).translations.aiResponseErrors.invalidVerseKey());
 			continue;
 		}
 		if (responseMap.has(verseKey)) {
-			errors.push(`Verse ${verseKey}: duplicate entry in AI response.`);
+			errors.push(get(LL).translations.aiResponseErrors.duplicateVerse({ verse: verseKey }));
 			continue;
 		}
 		if (!Array.isArray(segments)) {
-			errors.push(`Verse ${verseKey}: missing segments array.`);
+			errors.push(get(LL).translations.aiResponseErrors.noSegments({ verse: verseKey }));
 			continue;
 		}
 
@@ -697,19 +716,23 @@ export function validateAdvancedTrimBatchResult(
 
 	for (const verseKey of responseMap.keys()) {
 		if (!batch.verses.some((candidate) => candidate.verseKey === verseKey)) {
-			errors.push(`Verse ${verseKey}: unexpected verse returned by AI.`);
+			errors.push(get(LL).translations.aiResponseErrors.unexpectedVerse({ verse: verseKey }));
 		}
 	}
 
 	for (const candidate of batch.verses) {
 		const result = responseMap.get(candidate.verseKey);
 		if (!result) {
-			errors.push(`Verse ${candidate.verseKey}: missing from AI response.`);
+			errors.push(
+				get(LL).translations.aiResponseErrors.missingVerse({ verse: candidate.verseKey })
+			);
 			continue;
 		}
 
 		if (!Array.isArray(result.segments)) {
-			errors.push(`Verse ${candidate.verseKey}: segments payload is invalid.`);
+			errors.push(
+				get(LL).translations.aiResponseErrors.invalidSegments({ verse: candidate.verseKey })
+			);
 			continue;
 		}
 
@@ -717,7 +740,11 @@ export function validateAdvancedTrimBatchResult(
 		const aiSegmentIndexes = new Set(aiSegments.map((segment) => segment.i));
 		if (result.segments.length !== aiSegments.length) {
 			errors.push(
-				`Verse ${candidate.verseKey}: expected ${aiSegments.length} AI segments, received ${result.segments.length}.`
+				get(LL).translations.aiResponseErrors.segmentCount({
+					verse: candidate.verseKey,
+					expected: String(aiSegments.length),
+					actual: String(result.segments.length)
+				})
 			);
 			continue;
 		}
@@ -737,21 +764,34 @@ export function validateAdvancedTrimBatchResult(
 
 			if (!Number.isInteger(returnedIndex) || !aiSegmentIndexes.has(returnedIndex)) {
 				errors.push(
-					`Verse ${candidate.verseKey}: received an unexpected AI segment index ${String(segment.i)}.`
+					get(LL).translations.aiResponseErrors.unexpectedIndex({
+						verse: candidate.verseKey,
+						index: String(segment.i)
+					})
 				);
 				isValid = false;
 				break;
 			}
 
 			if (seenIndexes.has(returnedIndex)) {
-				errors.push(`Verse ${candidate.verseKey}: duplicate AI segment index ${returnedIndex}.`);
+				errors.push(
+					get(LL).translations.aiResponseErrors.duplicateIndex({
+						verse: candidate.verseKey,
+						index: String(returnedIndex)
+					})
+				);
 				isValid = false;
 				break;
 			}
 			seenIndexes.add(returnedIndex);
 
 			if (returnedText.length === 0) {
-				errors.push(`Verse ${candidate.verseKey}, segment ${returnedIndex + 1}: empty text.`);
+				errors.push(
+					get(LL).translations.aiResponseErrors.emptyText({
+						verse: candidate.verseKey,
+						index: String(returnedIndex + 1)
+					})
+				);
 				isValid = false;
 				break;
 			}
@@ -759,7 +799,7 @@ export function validateAdvancedTrimBatchResult(
 
 		if (isValid && seenIndexes.size !== aiSegmentIndexes.size) {
 			errors.push(
-				`Verse ${candidate.verseKey}: AI response is missing one or more requested segments.`
+				get(LL).translations.aiResponseErrors.missingSegments({ verse: candidate.verseKey })
 			);
 			isValid = false;
 		}
@@ -979,7 +1019,7 @@ function markInvalidAdvancedTrimTranslationsInternal(
 			candidate,
 			verseTranslations,
 			checkedIndexes,
-			'Error'
+			get(LL).common.error()
 		);
 
 		for (const index of ruleReport.erroredIndexes) {

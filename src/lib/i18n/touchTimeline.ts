@@ -1,13 +1,10 @@
 import { derived, get } from 'svelte/store';
 import LL from './i18n-svelte';
-import type editor from './en/editor';
+import type { TranslationFunctions } from './i18n-types';
 
-export type TimelineLabels = { [K in keyof typeof editor.touchTimeline]: () => string };
+export type TimelineLabels = TranslationFunctions['editor']['touchTimeline'];
 
-export const touchTimeline = derived(
-	LL,
-	({ editor }) => Reflect.get(editor, 'touchTimeline') as unknown as TimelineLabels
-);
+export const touchTimeline = derived(LL, ({ editor }) => editor.touchTimeline);
 
 /**
  * Traduit la limite signalée par le compositeur en conservant les autres diagnostics.
@@ -23,15 +20,4 @@ export function formatTimelineError(
 	return error.includes('MULTITRACK_RESOURCE_LIMIT') ? labels.resourceLimit() : error;
 }
 
-export const transitionLabels = derived(
-	LL,
-	({ editor }) =>
-		Reflect.get(editor, 'transitions') as {
-			[K in keyof typeof import('./transitionMessages').transitionMessages.en]: K extends 'effects'
-				? Record<
-						keyof typeof import('./transitionMessages').transitionMessages.en.effects,
-						() => string
-					>
-				: () => string;
-		}
-);
+export const transitionLabels = derived(LL, ({ editor }) => editor.transitions);

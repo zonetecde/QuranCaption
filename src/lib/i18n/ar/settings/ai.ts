@@ -1,0 +1,26 @@
+export default {
+	quickPresets: 'الإعدادات المسبقة السريعة',
+	loadsEndpointModel: 'يقوم بتحميل نقطة النهاية + النموذج فقط',
+	providerApiKeyPlaceholder: 'مفتاح واجهة برمجة التطبيقات للموفر',
+	textAiEndpoint: 'نقطة نهاية الذكاء الاصطناعي للنص',
+	modelLabelSpan: 'نموذج',
+	reasoningEffort: 'جهد المنطق',
+	aiApiKeyLabel: 'مفتاح واجهة برمجة تطبيقات الذكاء الاصطناعي',
+	apiKeyStoredHint: 'مخزنة بنص عادي في "settings.json". القيمة الحالية: {value}',
+	textAiEndpointPlaceholder: 'https://api.openai.com/v1/responses',
+	textAiEndpointDescription:
+		'نقطة الاتصال المستخدمة للاقتطاع المتقدم وتغليظ النص بالذكاء الاصطناعي.',
+	modelPlaceholder: 'جي بي تي-5.4',
+	alsoAskReviewed: 'اسأل أيضًا عن الآيات التي تمت مراجعتها بالفعل',
+	alsoAskReviewedDescription: 'قم بتضمين الآيات التي تمت مراجعتها بالكامل في اختيار المرشح.',
+	reasoningMode: 'وضع الاستدلال',
+	reasoningAuto: 'تلقائي — موصى به',
+	reasoningOff: 'إيقاف',
+	reasoningMinimal: 'أدنى',
+	reasoningLow: 'منخفض',
+	reasoningMedium: 'متوسط',
+	reasoningHigh: 'مرتفع',
+	reasoningMaximum: 'أقصى',
+	enableThinking: 'تفعيل التفكير',
+	translationReasoning: 'استدلال الترجمة'
+} as const;

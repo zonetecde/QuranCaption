@@ -1,0 +1,76 @@
+export default {
+	connected: 'Connected',
+	connecting: 'Connecting',
+	connectionError: 'Connection error',
+	notConnected: 'Not connected',
+	signedInAs: 'Signed in as {name}',
+	finishLoginBrowser: 'Finish the Quran.com login in your browser to complete the connection.',
+	notConnectedMessage: 'You are currently using Quran Caption without a Quran.com account.',
+	disconnect: 'Disconnect',
+	waitingForLogin: 'Waiting for login...',
+	huggingFaceAccount: 'Hugging Face account',
+	huggingFaceQuotaDescription:
+		'Provide a token from your free Hugging Face account for increased daily GPU quota.',
+	huggingFaceTokenPlaceholder: 'hf_...',
+	huggingFaceConfigured: 'Token configured',
+	huggingFaceNotConfigured: 'Token not configured',
+	huggingFaceConnectedBadge: 'HF connected',
+	huggingFaceConfigureBadge: 'Add HF token',
+	huggingFaceInvalidToken: 'This token is invalid or has been revoked.',
+	huggingFaceInvalidTokenFallback:
+		'Your Hugging Face token is invalid or has been revoked. Regenerate it and update it in settings. Segmentation will continue without this token.',
+	huggingFaceConnect: 'Add token',
+	huggingFaceDisconnect: 'Disconnect',
+	huggingFaceCreateToken: 'Create a free token',
+	huggingFaceTokenGuide: 'How to create a token',
+	huggingFaceValidationFailed: 'Could not check the Hugging Face account.',
+	stockMedia: 'Stock Media',
+	quranFoundationIntegration: 'Quran Foundation Integration',
+	quranFoundationIntegrationDescription:
+		'Connect your Quran Foundation account to bookmark verses on Quran.com from the timeline, save reflections as private notes, and publish them on QuranReflect.',
+	hideReflectionPromptAfterExport: 'Do not show the reflection prompt after export',
+	hideReflectionPromptAfterExportDescription:
+		'Hide the reflection prompt that appears after a successful video export.',
+	connectWithQuranCom: 'Connect with Quran.com',
+	accountLabel: 'Account',
+	subjectLabel: 'Subject: {id}',
+	accessTokenExpires: 'Access token expires: {date}',
+	usingQuranCaption: 'Using Quran Caption',
+	atHomeMenu: 'At the Home Menu',
+	idle: 'Idle',
+	creatingQuranVideo: 'Creating a Quran video',
+	workingOnProject: 'Working on {name} ({reciter})',
+	captioningStatus: 'Captioning',
+	unableToStartSignIn: 'Unable to start Quran.com sign-in.',
+	authDataIncomplete: 'Authentication data is incomplete.',
+	missingVerifier: 'Missing saved verifier for the OAuth handoff.',
+	unableToCompleteSignIn: 'Unable to complete Quran.com sign-in.',
+	sessionExpired: 'Your Quran.com session expired and could not be refreshed.',
+	bridgeResponseEmpty: 'Bridge response was empty.',
+	connectAccountFirst: 'Connect your Quran.com account first.',
+	accessTokenUnavailable: 'Quran.com access token is unavailable. Please reconnect.',
+	clientIdMissing:
+		'Quran Foundation client id is missing from the current session. Please reconnect.',
+	collectionNameEmpty: 'Collection name cannot be empty.',
+	apiResponseEmpty: 'Quran Foundation API response was empty.',
+	stockMediaDescription:
+		'Configure your Pexels and Pixabay API keys to search and import free stock media.',
+	pexelsApiKey: 'Pexels API Key',
+	pixabayApiKey: 'Pixabay API Key',
+	pexelsApiKeyHint:
+		'Get your free API key at pexels.com/api. Stored in plain text in settings.json.',
+	pixabayApiKeyHint:
+		'Get your free API key at pixabay.com/api/docs. Stored in plain text in settings.json.',
+	transcriptKey: 'Transcription keys',
+	transcriptKeyDescription:
+		'One Groq or ElevenLabs API key is enough to turn audio into subtitles automatically. Choose either provider and follow its steps below. Changes are saved automatically.',
+	groqApiKey: 'Groq API key',
+	elevenLabsApiKey: 'ElevenLabs API key',
+	manualWorkflowHint:
+		'You don’t need an API key if you’re willing to add subtitles to your video manually. However, automatic transcription is faster.',
+	optionalTextAiTitle: 'Next: text AI (optional)',
+	optionalTextAiDescription:
+		'A text AI key enables automatic transcript correction, subtitle rearrangement, reference detection and translation. It is separate from audio transcription and is optional.',
+	configureTextAi: 'Set up text AI',
+	connectedToQuranCom: 'Connected to Quran.com.'
+} as const;

@@ -321,7 +321,7 @@
 				class="pointer-events-none absolute bottom-full start-1/2 z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded border border-[var(--text-on-accent)]/40 bg-[var(--accent-primary)] px-2 py-1 text-xs text-[var(--text-on-accent)] opacity-0 shadow-md transition-opacity group-hover:opacity-100 max-lg:hidden [@media(any-pointer:coarse)]:hidden"
 				role="tooltip"
 			>
-				{get(LL).editor.addToTimelineLabel()}
+				{get(LL).editor.addToTimeline()}
 				<span
 					class="absolute -bottom-1 start-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-b border-e border-[var(--text-on-accent)]/40 bg-[var(--accent-primary)]"
 				></span>
@@ -330,7 +330,7 @@
 				data-tour-id="asset-timeline-actions"
 				class="btn-accent flex max-lg:size-10 h-8 w-8 items-center justify-center rounded-md outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-primary)] disabled:cursor-not-allowed disabled:opacity-40"
 				type="button"
-				aria-label={get(LL).editor.addToTimelineLabel()}
+				aria-label={get(LL).editor.addToTimeline()}
 				disabled={!asset.exists}
 				aria-haspopup={asset.type !== AssetType.Audio || display.touchControls ? 'menu' : undefined}
 				onclick={(event) =>
@@ -403,7 +403,7 @@
 		</li>
 	{/if}
 	<li class="pointer-events-none px-2 py-1 text-xs font-medium text-thirdly" role="presentation">
-		{get(LL).editor.addToTimelineLabel()}
+		{get(LL).editor.addToTimeline()}
 	</li>
 	{#if asset.type === AssetType.Video}
 		{#if asset.hasTimelineAudio()}<Item
@@ -441,7 +441,7 @@
 				<span class="material-icons-outlined me-1 text-sm">image</span>
 				{!atCursor && globalState.getVideoTrack.clips.length === 0
 					? get(LL).editor.setAsBackground()
-					: get(LL).editor.addToTimelineLabel()}
+					: get(LL).editor.addToTimeline()}
 			</div>
 		</Item>
 	{/if}

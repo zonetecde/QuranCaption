@@ -289,7 +289,7 @@
 							}
 							searchInput?.focus();
 						}}
-						aria-label="Effacer la recherche"
+						aria-label={$LL.editor.clearSearch()}
 					>
 						<span class="material-icons text-sm">close</span>
 					</button>
@@ -303,7 +303,7 @@
 
 		<div class="rounded-lg border border-color bg-primary px-3 py-2">
 			<div class="mb-1 flex items-center justify-between gap-3 text-xs">
-				<span class="text-thirdly">{$LL.editor.timelineLabel()}</span>
+				<span class="text-thirdly">{$LL.editor.timeline()}</span>
 				<span class="truncate font-medium text-primary">
 					{currentSliderClip()
 						? getSubtitleVerseKeyLabel(currentSliderClip()!)

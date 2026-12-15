@@ -628,8 +628,7 @@
 					{$LL.tools.keepVisualMerges()}
 					<span
 						class="material-icons align-middle text-[16px]! text-thirdly cursor-help"
-						title="Preserves existing visual merge groups when they can be repeated safely. This keeps merged Arabic and translation layouts together instead of splitting them into separate subtitle blocks."
-						>help</span
+						title={$LL.tools.keepVisualMergesHint()}>help</span
 					>
 				</span>
 			</span>
@@ -649,8 +648,7 @@
 						{$LL.tools.keepSubtitlesVisible()}
 						<span
 							class="material-icons align-middle text-[16px]! text-thirdly cursor-help"
-							title="Extends each repeated subtitle so it stays visible during the pause right after it. Disable this if you want real empty gaps between repetitions."
-							>help</span
+							title={$LL.tools.keepSubtitlesVisibleHint()}>help</span
 						>
 					</span>
 				</span>
@@ -672,8 +670,7 @@
 						{$LL.tools.stretchCompleteSubtitles()}
 						<span
 							class="material-icons align-middle text-[16px]! text-thirdly cursor-help"
-							title="When a verse or subtitle is complete and can be merged safely, creates one long subtitle across the repeated cycle instead of recreating a new subtitle for each repetition. This does not apply to partial verses or multi-subtitle verse blocks."
-							>help</span
+							title={$LL.tools.stretchCompleteSubtitlesHint()}>help</span
 						>
 					</span>
 				</span>
@@ -689,7 +686,7 @@
 				{:else if summary.audioClipCount === 0}
 					{$LL.tools.noAudioFoundSilentHifz()}
 				{:else}
-					{$LL.tools.readyToGenerate()}
+					{$LL.common.readyToGenerate()}
 				{/if}
 			</div>
 			<div class="flex gap-3">
@@ -702,7 +699,7 @@
 					disabled={!canApply}
 				>
 					<span class="material-icons text-base">{isRunning ? 'hourglass_empty' : 'done'}</span>
-					{isRunning ? $LL.tools.generating() : $LL.tools.generateHifz()}
+					{isRunning ? $LL.common.generating() : $LL.tools.generateHifz()}
 				</button>
 			</div>
 		</div>

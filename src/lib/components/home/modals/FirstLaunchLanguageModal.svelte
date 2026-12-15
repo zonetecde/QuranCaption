@@ -1,23 +1,10 @@
 <script lang="ts">
 	import Settings from '$lib/classes/Settings.svelte';
 	import LL, { locale, setLocale } from '$lib/i18n/i18n-svelte';
-	import type { Locales } from '$lib/i18n/i18n-types';
+	import { languageOptions } from '$lib/i18n/languageOptions';
 	import { globalState } from '$lib/runes/main.svelte';
-	import { get } from 'svelte/store';
 
 	let { confirm }: { confirm: () => void } = $props();
-	let selectedLanguage = $state<Locales>(get(locale));
-
-	const languageOptions: { value: Locales; label: string; flag: string }[] = $derived([
-		{ value: 'en', label: 'English', flag: '🇬🇧' },
-		{ value: 'fr', label: 'Français', flag: '🇫🇷' },
-		{ value: 'ar', label: $LL.editor.arabic(), flag: '🇸🇦' },
-		{ value: 'de', label: 'Deutsch', flag: '🇩🇪' },
-		{ value: 'es', label: 'Español', flag: '🇪🇸' },
-		{ value: 'id', label: 'Indonesia', flag: '🇮🇩' },
-		{ value: 'tr', label: 'Türkçe', flag: '🇹🇷' },
-		{ value: 'zh', label: '中文', flag: '🇨🇳' }
-	]);
 
 	/** Enregistre la langue initiale et reporte la bannière de soutien de trois jours.
 	 * @returns {Promise<void>} Fin de la sauvegarde.
@@ -26,7 +13,7 @@
 		const settings = globalState.settings;
 		if (!settings) return;
 
-		settings.persistentUiState.language = selectedLanguage;
+		settings.persistentUiState.language = $locale;
 		settings.persistentUiState.hasSelectedLanguage = true;
 		settings.persistentUiState.lastClosedDonationBanner = new Date().toISOString();
 		await Settings.save();
@@ -58,15 +45,12 @@
 					<button
 						type="button"
 						class="flex min-h-28 flex-col items-center justify-center gap-2 rounded-2xl border p-4 transition-colors"
-						class:border-accent-primary={selectedLanguage === option.value}
-						class:bg-accent={selectedLanguage === option.value}
-						class:border-color={selectedLanguage !== option.value}
-						class:bg-primary={selectedLanguage !== option.value}
-						aria-pressed={selectedLanguage === option.value}
-						onclick={() => {
-							selectedLanguage = option.value;
-							setLocale(option.value);
-						}}
+						class:border-accent-primary={$locale === option.value}
+						class:bg-accent={$locale === option.value}
+						class:border-color={$locale !== option.value}
+						class:bg-primary={$locale !== option.value}
+						aria-pressed={$locale === option.value}
+						onclick={() => setLocale(option.value)}
 					>
 						<span class="text-4xl leading-none" aria-hidden="true">{option.flag}</span>
 						<span class="text-base font-semibold text-primary">{option.label}</span>

@@ -25,7 +25,7 @@
 			changelogSections = await fetchQuranMultiAlignerChangelog();
 		} catch (error) {
 			console.error('Failed to load Quran Multi-Aligner changelog:', error);
-			changelogError = 'Unable to load the latest changelog right now.';
+			changelogError = $LL.editor.cannotLoadChangelog();
 		} finally {
 			isLoadingChangelog = false;
 		}
@@ -145,7 +145,8 @@
 			</button>
 		{/if}
 
-		<button type="button"
+		<button
+			type="button"
 			class="min-h-11 text-sm underline text-center text-secondary mt-3 cursor-pointer h-fit xl:col-span-2"
 			onclick={() => (activeView = 'import')}
 		>

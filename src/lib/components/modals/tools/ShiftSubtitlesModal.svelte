@@ -161,7 +161,7 @@
 					type="button"
 					onclick={setFromPlayhead}
 					class="bg-accent border border-color rounded-lg px-3 py-2 text-primary hover:bg-secondary/60 transition-colors cursor-pointer flex items-center gap-2 text-sm"
-					title="Use current playhead position"
+					title={$LL.editor.usePlayheadTitle()}
 				>
 					<span class="material-icons text-base">my_location</span>
 					{$LL.tools.usePlayhead()}
@@ -177,9 +177,10 @@
 		>
 			<span class="material-icons text-sm text-accent-primary mt-0.5">info</span>
 			<p class="leading-relaxed">
-				This action will move <strong class="text-primary">{affectedCount}</strong> of {globalState
-					.getSubtitleTrack.clips.length} subtitles. Please ensure no subtitles will be pushed before
-				0:00.
+				{$LL.tools.shiftPreview({
+					count: affectedCount,
+					total: globalState.getSubtitleTrack.clips.length
+				})}
 			</p>
 		</div>
 	</div>

@@ -275,7 +275,7 @@
 			><div class="btn-icon">
 				{globalState.settings!.persistentUiState.showWaveforms
 					? '✓ '
-					: ''}{$LL.editor.showWaveformsLabel()}
+					: ''}{$LL.editor.showWaveforms()}
 			</div></Item
 		>
 	{:else if video}

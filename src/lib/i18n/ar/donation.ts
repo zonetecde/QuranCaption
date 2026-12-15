@@ -1,4 +1,4 @@
-const donation = {
+export default {
 	supportFuture: 'دعم مستقبل شرح القرآن.',
 	donationsSupport: 'تدعم التبرعات وقت التطوير وإصلاحات الأخطاء والميزات التي يطلبها المجتمع.',
 	makeDonation: 'قم بالتبرع',
@@ -26,5 +26,3 @@ const donation = {
 	donateToHelp: 'تبرع للمساعدة في الوصول إلى الهدف الشهري',
 	monthlyGoal: 'الهدف الشهري'
 } as const;
-
-export default donation;

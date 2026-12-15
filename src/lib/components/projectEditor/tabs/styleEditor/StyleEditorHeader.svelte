@@ -248,8 +248,7 @@
 			<span class="material-icons-outlined text-base">select_all</span>
 			<p class="min-w-0 flex-1 text-xs leading-snug">
 				{$LL.editor.subtitlesSelected({
-					count: globalState.getStylesState.selectedSubtitles.length,
-					plural: globalState.getStylesState.selectedSubtitles.length > 1 ? 's' : ''
+					count: globalState.getStylesState.selectedSubtitles.length
 				})}
 			</p>
 			<button
@@ -316,8 +315,7 @@
 			<span class="material-icons-outlined text-base">perm_media</span>
 			<p class="min-w-0 flex-1 text-xs leading-snug">
 				{$LL.editor.videoClipsSelected({
-					count: globalState.getStylesState.selectedVideos.length,
-					plural: globalState.getStylesState.selectedVideos.length > 1 ? 's' : ''
+					count: globalState.getStylesState.selectedVideos.length
 				})}
 			</p>
 			<button

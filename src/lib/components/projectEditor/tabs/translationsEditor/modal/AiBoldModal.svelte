@@ -242,13 +242,13 @@
 
 	function getActualUsageSummary(): string {
 		const usageList = Object.values(batchUsageById);
-		if (usageList.length === 0) return 'Usage unavailable';
+		if (usageList.length === 0) return get(LL).editor.usageUnavailable();
 
 		const input = usageList.reduce((total, item) => total + (item.inputTokens ?? 0), 0);
 		const output = usageList.reduce((total, item) => total + (item.outputTokens ?? 0), 0);
 		const total = usageList.reduce((sum, item) => sum + (item.totalTokens ?? 0), 0);
 
-		return `${input} input / ${output} output / ${total} total tokens`;
+		return get(LL).editor.tokenUsageSummary({ input, output, total });
 	}
 
 	async function runAiBold(): Promise<void> {
@@ -316,7 +316,10 @@
 		activeBatchIds = new Set<string>(batches.map((batch) => batch.batchId));
 		addActivity(
 			'queued',
-			`Starting AI Bold for ${estimate.totalSegments} segment(s) across ${batches.length} batch(es).`
+			get(LL).translations.aiBoldStarting({
+				segments: estimate.totalSegments,
+				batches: batches.length
+			})
 		);
 
 		const reportLines: string[] = [];
@@ -325,12 +328,19 @@
 			if (!isCurrent()) break;
 			const batch = batches[batchIndex];
 			currentBatchId = batch.batchId;
-			currentBatchLabel = `Batch ${batchIndex + 1} / ${batches.length}`;
+			currentBatchLabel = get(LL).editor.batchProgress({
+				current: batchIndex + 1,
+				total: batches.length
+			});
 			streamedResponse = '';
 
 			addActivity(
 				'queued',
-				`${currentBatchLabel}: ${batch.segments.length} segment(s), ${batch.wordCount} words.`,
+				get(LL).editor.aiWbwTranslationBatchQueued({
+					label: currentBatchLabel,
+					segments: batch.segments.length,
+					words: batch.wordCount
+				}),
 				'info',
 				batch.batchId
 			);
@@ -350,7 +360,12 @@
 					}));
 
 				streamedResponse = response.rawText;
-				addActivity('validating', `Validating ${currentBatchLabel}...`, 'info', batch.batchId);
+				addActivity(
+					'validating',
+					get(LL).editor.validatingBatch({ label: currentBatchLabel }),
+					'info',
+					batch.batchId
+				);
 
 				const validation = validateAiBoldBatchResult(batch, response.parsed);
 				if (!isCurrent()) break;
@@ -374,7 +389,10 @@
 				if (applyReport.appliedSegments > 0) {
 					addActivity(
 						'applied',
-						`Applied AI bold to ${applyReport.appliedSegments}/${batch.segments.length} segment(s).`,
+						get(LL).translations.aiBoldSegments({
+							applied: applyReport.appliedSegments,
+							total: batch.segments.length
+						}),
 						'success',
 						batch.batchId
 					);
@@ -412,7 +430,11 @@
 		isRunning = false;
 		activeBatchIds = new Set<string>();
 		if (!isCurrent()) return;
-		latestSummary = `${successfulSegments}/${estimate.totalSegments} segment(s) updated. ${failedSegments} segment(s) had issues.`;
+		latestSummary = get(LL).editor.aiWbwTranslationRunSummary({
+			successful: successfulSegments,
+			total: estimate.totalSegments,
+			failed: failedSegments
+		});
 
 		AnalyticsService.trackAiBoldUsage(
 			analyticsWorkflow,
@@ -506,55 +528,51 @@
 	bodyClass="flex-1 min-h-0 overflow-hidden grid grid-cols-[minmax(0,1.05fr)_minmax(320px,0.95fr)]"
 	workspace={{
 		configuration: {
-			title: 'Configuration',
-			description:
-				'AI Bold replaces existing inline bold for the processed segments only. Italic and underline remain untouched.',
+			title: $LL.editor.configuration(),
+			description: $LL.translations.aiBoldDescription(),
 			icon: 'auto_fix_high'
 		},
 		provider: {
-			title: 'AI Provider',
-			description:
-				'Configure your API key, text endpoint, model, and reasoning effort in Settings > AI Key before running AI Bold.',
-			currentModelLabel: 'Current model',
+			title: $LL.editor.aiProvider(),
+			description: $LL.editor.aiProviderConfigHint(),
+			currentModelLabel: $LL.editor.currentModel(),
 			model: globalState.settings!.aiTranslationSettings.advancedTrimModel,
-			endpointLabel: 'Endpoint',
+			endpointLabel: $LL.editor.endpoint(),
 			endpoint: globalState.settings!.aiTranslationSettings.textAiApiEndpoint,
-			notSetLabel: 'Not set'
+			notSetLabel: $LL.editor.notSet()
 		},
 		run: {
-			title: 'Run',
-			description:
-				'The AI receives Arabic text plus indexed translation words and must return JSON word indexes only.',
-			buttonLabel: isRunning ? 'Running AI Bold...' : 'Run AI Bold',
+			title: $LL.editor.run(),
+			description: $LL.translations.aiBoldRunHint(),
+			buttonLabel: isRunning ? $LL.translations.runningAiBold() : $LL.translations.runAiBold(),
 			buttonWidthClass: 'w-52',
 			disabled: isRunning || aiBoldBatches().length === 0 || visibleEditions().length === 0,
 			onclick: runAiBold
 		},
 		status: {
-			title: isRunning ? 'AI Bold in progress' : 'Latest AI Bold run',
+			title: isRunning ? $LL.translations.aiBoldInProgress() : $LL.translations.latestAiBoldRun(),
 			subtitle: isRunning
-				? currentBatchLabel || 'Preparing batches...'
-				: latestSummary || 'No summary yet.',
+				? currentBatchLabel || $LL.editor.preparingBatches()
+				: latestSummary || $LL.editor.noSummaryYet(),
 			progressPercent: getProgressPercent(),
 			metrics: [
-				{ label: 'Successful segments', value: successfulSegments },
-				{ label: 'Failed segments', value: failedSegments },
-				{ label: 'Successful batches', value: successfulBatches },
-				{ label: 'Usage', value: getActualUsageSummary() }
+				{ label: $LL.editor.successfulSegments(), value: successfulSegments },
+				{ label: $LL.editor.failedSegments(), value: failedSegments },
+				{ label: $LL.editor.successfulBatches(), value: successfulBatches },
+				{ label: $LL.editor.usage(), value: getActualUsageSummary() }
 			]
 		},
 		activityLog
 	}}
 >
 	{#snippet subtitle()}
-		Choose an edition, a time range, and let your text AI provider return only the word indexes to
-		bold.
+		{$LL.translations.aiBoldSubtitle()}
 	{/snippet}
 
 	{#snippet configurationFields()}
 		{#if visibleEditions().length === 0}
 			<div class="rounded-xl border border-red-400/40 bg-red-500/10 px-4 py-4 text-sm text-red-100">
-				No visible translation edition is available in the editor.
+				{$LL.editor.noVisibleTranslation()}
 			</div>
 		{:else}
 			<label class="block space-y-2">
@@ -579,7 +597,7 @@
 			totalItems={aiBoldCandidates().length}
 			selectedItems={selectedAiBoldSegments()}
 			title={$LL.editor.aiBoldRange()}
-			totalLabel="eligible segments"
+			totalLabel={$LL.editor.eligibleSegments()}
 			selectionLabel={$LL.tools.selectAyahRangeHint()}
 			bind:startTimeMs={aiBoldStartTimeMs}
 			bind:endTimeMs={aiBoldEndTimeMs}
@@ -598,8 +616,7 @@
 				class="w-full resize-y rounded-lg border border-color bg-secondary px-3 py-2 text-sm text-primary"
 			></textarea>
 			<span class="text-xs text-thirdly">
-				This note is saved globally in Settings and appended to the fixed AI instruction. The AI
-				still returns indexes only.
+				{$LL.translations.aiBoldNoteHint()}
 			</span>
 		</label>
 
@@ -616,9 +633,9 @@
 				class="h-4 w-4 rounded"
 			/>
 			<div>
-				<div class="text-sm font-medium text-primary">Include already bolded segments</div>
+				<div class="text-sm font-medium text-primary">{$LL.translations.includeBoldSegments()}</div>
 				<div class="text-xs text-thirdly">
-					When enabled, AI Bold can replace bold styling on segments that already contain bold.
+					{$LL.translations.includeBoldSegmentsHint()}
 				</div>
 			</div>
 		</label>
@@ -629,20 +646,28 @@
 			title={$LL.editor.batchPreview()}
 			icon="analytics"
 			metrics={[
-				{ label: 'Segments', value: aiBoldEstimate().totalSegments },
-				{ label: 'Words', value: aiBoldEstimate().totalWords },
-				{ label: 'Batches', value: aiBoldBatches().length },
-				{ label: 'Estimated Cost', value: formatUsd(aiBoldEstimate().totalEstimatedCostUsd) }
+				{ label: $LL.editor.segments(), value: aiBoldEstimate().totalSegments },
+				{ label: $LL.editor.words(), value: aiBoldEstimate().totalWords },
+				{ label: $LL.editor.batches(), value: aiBoldBatches().length },
+				{
+					label: $LL.editor.estimatedCostShort(),
+					value: formatUsd(aiBoldEstimate().totalEstimatedCostUsd)
+				}
 			]}
 			estimatedCostLabel={formatUsd(aiBoldEstimate().totalEstimatedCostUsd)}
-			tokenSummary={`${aiBoldEstimate().totalEstimatedInputTokens} input tokens estimated, ${aiBoldEstimate().totalEstimatedOutputTokens} output tokens estimated.`}
+			tokenSummary={$LL.editor.estimatedTokenSummary({
+				input: aiBoldEstimate().totalEstimatedInputTokens,
+				output: aiBoldEstimate().totalEstimatedOutputTokens
+			})}
 			reasoningNote={aiBoldEstimate().reasoningNote}
 			columnsClass="grid-cols-2"
 		/>
 
 		<div class="rounded-lg border border-color bg-secondary px-3 py-3 text-xs text-thirdly">
-			Targeting <span class="font-semibold text-primary">{selectedAiBoldEdition()?.author}</span>
-			({selectedAiBoldEdition()?.language}).
+			{$LL.editor.targetingEdition({
+				author: selectedAiBoldEdition()?.author ?? '',
+				language: selectedAiBoldEdition()?.language ?? ''
+			})}
 		</div>
 	{/snippet}
 
@@ -650,7 +675,7 @@
 		{#if streamedResponse}
 			<div class="rounded-xl border border-color bg-secondary p-4">
 				<div class="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-thirdly">
-					Latest streamed JSON
+					{$LL.editor.latestStreamedJson()}
 				</div>
 				<div
 					class="max-h-48 overflow-y-auto rounded-lg border border-color bg-accent px-3 py-2 text-[12px] leading-5 [font-family:Consolas,monospace]"

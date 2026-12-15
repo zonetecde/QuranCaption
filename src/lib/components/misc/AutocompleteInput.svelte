@@ -1,4 +1,5 @@
 <script lang="ts">
+	import LL from '$lib/i18n/i18n-svelte';
 	import { onMount } from 'svelte';
 
 	type Props = {
@@ -21,7 +22,7 @@
 		suggestions: rawSuggestions = [],
 		showEverything = false,
 		clearOnFocus = false,
-		placeholder = 'Start typing to search...',
+		placeholder,
 		maxlength = NaN,
 		label,
 		labelIcon: _labelIcon,
@@ -155,7 +156,7 @@
 			type="text"
 			{maxlength}
 			class="w-full"
-			{placeholder}
+			placeholder={placeholder ?? $LL.common.search()}
 			autocomplete="off"
 			onclick={() => {
 				if (!showSuggestions) {

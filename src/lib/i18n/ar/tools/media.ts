@@ -1,0 +1,22 @@
+export default {
+	mediaSpeed: 'تغيير سرعة الوسائط',
+	mediaSpeedDescription: 'إبطاء أو تسريع ملف صوت أو فيديو أو مقطع في الخط الزمني.',
+	mediaSpeedScale: '−3: أبطأ 3 مرات · 0: عادي · +3: أسرع 3 مرات',
+	mediaSpeedHint: 'يُضاف ملف جديد إلى الأصول. يستخدمه المقطع المحدد في الخط الزمني وتتغير مدته.',
+	mediaSpeedAdaptSubtitles: 'تكييف توقيت الترجمات مع مدة الصوت الجديدة',
+	mediaSpeedSuccess: 'تمت إضافة الوسائط بالسرعة المعدلة إلى المشروع.',
+	mediaSpeedFailed: 'فشل تغيير سرعة الوسائط: {error}',
+	assetTrimmer: 'أداة تشذيب الأصول',
+	trimmerDescription: 'قم بقص أصول الصوت أو الفيديو دون التأثير على الأصل',
+	selectAsset: 'حدد الأصول',
+	chooseAudioOrVideo: 'اختر ملف صوت أو فيديو...',
+	startTime: 'وقت البدء',
+	endTime: 'وقت النهاية',
+	totalDurationToTrim: 'إجمالي مدة القطع:',
+	trimAsset: 'تقليم الأصول',
+	pleaseSelectAsset: 'الرجاء تحديد أحد الأصول',
+	startTimeMustBeLess: 'يجب أن يكون وقت البدء أقل من وقت الانتهاء',
+	endTimeExceedsDuration: 'يتجاوز وقت الانتهاء مدة الأصل',
+	assetTrimmedSuccess: 'تم قطع الأصل بنجاح! تمت إضافة النسخة المشذبة إلى المشروع.',
+	failedToTrim: 'فشل اقتطاع الأصل: {error}'
+} as const;

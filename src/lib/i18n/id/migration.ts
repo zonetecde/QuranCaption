@@ -1,0 +1,27 @@
+export default {
+	migrationComplete: 'Migrasi selesai!',
+	migratingProjects: 'Sedang memigrasikan project...',
+	v3Migration: 'Migrasi Quran Caption V3',
+	projectsImported: 'Proyek Anda sudah diimpor',
+	pleaseWaitImporting: 'Tunggu sebentar sementara kami mengimpor proyek Anda',
+	importV2ToV3: 'Impor proyek V2 Anda ke V3',
+	projectsFound: 'Proyek ditemukan',
+	readyToImport: 'Siap diimport dari Quran Caption V2',
+	whatWillBeImported: 'Yang akan diimport',
+	projectAssets: 'Aset proyek dan linimasa',
+	projectAssetsDesc: 'Semua file audio/video Anda dan timing takarir',
+	translations: 'Terjemahan',
+	translationsDesc: 'Edition terjemahan yang Anda pilih',
+	styleLimitations: 'Batasan gaya',
+	styleLimitationsDesc: 'Gaya video akan direset ke settings default',
+	customTexts: 'Teks kustom',
+	customTextsDesc: 'Teks kustom akan dilewati',
+	internetRequired: 'Butuh koneksi internet',
+	internetRequiredDesc:
+		'Koneksi internet aktif dibutuhkan untuk unduh data Qari dan teks Quran selama proses migrasi.',
+	importProgress: 'Progres import',
+	processing: 'Memproses:',
+	couldNotFindV2Data: 'Tidak bisa menemukan folder data Quran Caption V2',
+	failedToImport: 'Gagal import: {name}',
+	migrationFailed: 'Proses migrasi gagal. Silakan coba lagi.'
+} as const;

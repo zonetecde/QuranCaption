@@ -22,7 +22,7 @@
 		metrics: MetricItem[];
 		estimatedCostLabel: string;
 		tokenSummary: string;
-		reasoningNote: string;
+		reasoningNote: 'unknownModelCost' | 'promptEstimate' | 'reasoningCost';
 		columnsClass?: string;
 	} = $props();
 </script>
@@ -36,8 +36,14 @@
 	<AiMetricsGrid items={metrics} {columnsClass} />
 
 	<div class="mt-4 rounded-lg border border-[var(--accent-primary)]/30 bg-secondary p-4">
-		<div class="mb-1 text-sm font-medium text-primary">{$LL.editor.estimatedCost()} {estimatedCostLabel}</div>
+		<div class="mb-1 text-sm font-medium text-primary">
+			{$LL.editor.estimatedCost()}
+			{estimatedCostLabel}
+		</div>
 		<div class="text-xs text-thirdly">{tokenSummary}</div>
-		<div class="mt-2 text-xs text-thirdly">{reasoningNote}</div>
+		<div class="mt-2 text-xs text-thirdly">
+			{$LL.translations.promptEstimate()}
+			{#if reasoningNote !== 'promptEstimate'}{$LL.translations[reasoningNote]()}{/if}
+		</div>
 	</div>
 </div>

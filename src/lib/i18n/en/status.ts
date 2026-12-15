@@ -1,4 +1,4 @@
-const status = {
+export default {
 	notSet: 'Not Set',
 	toCaption: 'To Caption',
 	toTranslate: 'To Translate',
@@ -26,6 +26,4 @@ const status = {
 	style: 'Style',
 	export: 'Export',
 	transcription: 'Transcription'
-};
-
-export default status;
+} as const;

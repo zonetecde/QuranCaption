@@ -311,13 +311,13 @@
 			class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-secondary transition-colors hover:bg-primary hover:text-primary"
 			type="button"
 			onclick={onBack}
-			aria-label={get(LL).editor.backToAssets()}
+			aria-label={$LL.editor.backToAssets()}
 		>
 			<span class="material-icons-outlined rtl-mirror text-lg">arrow_back</span>
 		</button>
 		<div class="min-w-0 flex-1">
 			<h2 class="truncate text-lg font-semibold text-primary">
-				{get(LL).editor.stockMedia()}
+				{$LL.editor.stockMedia()}
 			</h2>
 		</div>
 	</div>
@@ -338,7 +338,7 @@
 					aria-pressed={lib.source === source}
 					onclick={() => setSource(source)}
 				>
-					{get(LL).editor[`${source}Source`]()}
+					{$LL.editor[`${source}Source`]()}
 				</button>
 			{/each}
 		</div>
@@ -355,7 +355,7 @@
 				onkeydown={handleKeyDown}
 				class="h-9 w-full rounded-md border border-color bg-primary py-1 ps-8 pe-2 text-xs text-primary outline-none transition-colors placeholder:text-thirdly focus:border-[var(--accent-primary)]"
 				type="search"
-				placeholder={get(LL).editor.searchStockMedia()}
+				placeholder={$LL.editor.searchStockMedia()}
 			/>
 		</div>
 
@@ -363,52 +363,52 @@
 			class="grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg border border-color bg-primary/30 p-2.5"
 		>
 			<label class="flex min-w-0 flex-col gap-1 text-xs text-secondary">
-				{get(LL).common.type()}
+				{$LL.common.type()}
 				<select
 					class="btn min-w-0 p-1.5 text-xs"
 					value={lib.mediaType}
 					onchange={(event) => setMediaType(event.currentTarget.value as typeof lib.mediaType)}
 				>
-					<option value="video">{get(LL).editor.videos()}</option>
-					<option value="photo">{get(LL).editor.images()}</option>
-					<option value="all">{get(LL).editor.allMedia()}</option>
+					<option value="video">{$LL.editor.videos()}</option>
+					<option value="photo">{$LL.editor.images()}</option>
+					<option value="all">{$LL.editor.allMedia()}</option>
 				</select>
 			</label>
 			<label class="flex min-w-0 flex-col gap-1 text-xs text-secondary">
-				{get(LL).export.orientation()}
+				{$LL.export.orientation()}
 				<select
 					class="btn min-w-0 p-1.5 text-xs"
 					bind:value={orientation}
 					onchange={() => queueMicrotask(doSearch)}
 				>
-					<option value="all">{get(LL).common.all()}</option>
-					<option value="portrait">{get(LL).style.orientationPortrait()}</option>
-					<option value="landscape">{get(LL).style.orientationLandscape()}</option>
-					<option value="square">{get(LL).style.orientationSquare()}</option>
+					<option value="all">{$LL.common.all()}</option>
+					<option value="portrait">{$LL.style.orientationPortrait()}</option>
+					<option value="landscape">{$LL.style.orientationLandscape()}</option>
+					<option value="square">{$LL.style.orientationSquare()}</option>
 				</select>
 			</label>
 			<label class="flex min-w-0 flex-col gap-1 text-xs text-secondary">
-				{get(LL).home.duration()}
+				{$LL.home.duration()}
 				<select
 					class="btn min-w-0 p-1.5 text-xs"
 					bind:value={duration}
 					onchange={() => queueMicrotask(doSearch)}
 					disabled={lib.mediaType === 'photo'}
 				>
-					<option value="all">{get(LL).common.all()}</option>
+					<option value="all">{$LL.common.all()}</option>
 					<option value="short">&lt; 0:15</option>
 					<option value="medium">0:15 &ndash; &lt; 0:30</option>
 					<option value="long">&ge; 0:30</option>
 				</select>
 			</label>
 			<label class="flex min-w-0 flex-col gap-1 text-xs text-secondary">
-				{get(LL).common.resolutionLabel()}
+				{$LL.common.resolutionLabel()}
 				<select
 					class="btn min-w-0 p-1.5 text-xs"
 					bind:value={resolution}
 					onchange={() => queueMicrotask(doSearch)}
 				>
-					<option value={0}>{get(LL).common.all()}</option>
+					<option value={0}>{$LL.common.all()}</option>
 					<option value={720}>&ge; 720p</option>
 					<option value={1080}>&ge; 1080p</option>
 					<option value={2160}>&ge; 2160p</option>
@@ -423,7 +423,7 @@
 			<div class="flex items-start gap-2">
 				<span class="material-icons-outlined text-sm mt-0.5">warning</span>
 				<p>
-					{get(LL).editor.stockMediaDisclaimer({
+					{$LL.editor.stockMediaDisclaimer({
 						source: lib.source === 'pexels' ? 'Pexels' : 'Pixabay'
 					})}
 				</p>
@@ -438,7 +438,7 @@
 					<div class="min-w-0 flex-1">
 						<p class="font-medium">{$LL.common.warning()}</p>
 						<p class="mt-0.5 text-xs text-red-100/80">
-							{get(LL).editor.configureApiKeys()}
+							{$LL.editor.configureApiKeys()}
 						</p>
 					</div>
 				</div>
@@ -451,7 +451,7 @@
 				<div class="flex items-start gap-2">
 					<span class="material-icons-outlined text-base">error</span>
 					<div class="min-w-0 flex-1">
-						<p class="font-medium">{get(LL).editor.stockMediaError()}</p>
+						<p class="font-medium">{$LL.editor.stockMediaError()}</p>
 						<p class="mt-0.5 text-xs text-red-100/80">{lib.error}</p>
 					</div>
 					<button class="btn px-2 py-1 text-xs" type="button" onclick={loadMore}>
@@ -473,8 +473,8 @@
 				class="flex flex-col items-center justify-center gap-2 rounded-lg border border-color bg-primary/40 px-4 py-10 text-center"
 			>
 				<span class="material-icons-outlined text-2xl text-thirdly">image_not_supported</span>
-				<p class="text-sm font-medium text-primary">{get(LL).editor.noStockMediaResults()}</p>
-				<p class="text-xs text-thirdly">{get(LL).editor.noStockMediaResultsMessage()}</p>
+				<p class="text-sm font-medium text-primary">{$LL.editor.noStockMediaResults()}</p>
+				<p class="text-xs text-thirdly">{$LL.editor.noStockMediaResultsMessage()}</p>
 			</div>
 		{:else}
 			<div class="grid grid-cols-2 gap-3">
@@ -500,7 +500,7 @@
 				</button>
 			{:else if !lib.isLoading && !lib.error && lib.results.length > 0}
 				<p class="border-t border-color py-2 text-center text-xs text-thirdly">
-					{get(LL).editor.stockMediaEndOfResults()}
+					{$LL.editor.stockMediaEndOfResults()}
 				</p>
 			{/if}
 		{/if}

@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import toast from 'svelte-5-french-toast';
 import type { Project } from '$lib/classes/Project';
 import LL, { setLocale } from '$lib/i18n/i18n-svelte';
+import { locales } from '$lib/i18n/i18n-util';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
 import { get } from 'svelte/store';
 import { applySegmentationResponseToProject } from '$lib/services/autoSegmentation/apply-segmentation';
@@ -92,19 +93,16 @@ describe('runAutoSegmentation exports', () => {
 		}
 	});
 
-	it.each(['en', 'fr', 'ar', 'de', 'es', 'id', 'zh'] as const)(
-		'provides the invalid cloud token warning in %s',
-		(locale) => {
-			loadLocale(locale);
-			setLocale(locale);
-			const warning = Reflect.get(
-				get(LL).settings,
-				'huggingFaceInvalidTokenFallback'
-			) as () => string;
-			expect(warning()).toContain('Hugging');
-			setLocale('en');
-		}
-	);
+	it.each(locales)('provides the invalid cloud token warning in %s', (locale) => {
+		loadLocale(locale);
+		setLocale(locale);
+		const warning = Reflect.get(
+			get(LL).settings,
+			'huggingFaceInvalidTokenFallback'
+		) as () => string;
+		expect(warning()).toContain('Hugging');
+		setLocale('en');
+	});
 
 	it.each([
 		{ configured: true, valid: false, warns: true },

@@ -107,7 +107,7 @@ export async function generatePublishPreview(): Promise<void> {
 	try {
 		const timing = getRandomSubtitlePreviewTime();
 		if (timing === null) {
-			state.publishError = 'Add at least one subtitle before generating a preview image.';
+			state.publishError = get(LL).style.subtitleRequiredForPreview();
 			toast.error(state.publishError);
 			return;
 		}

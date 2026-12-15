@@ -1,5 +1,6 @@
 <script lang="ts">
 	import LL, { setLocale, locale } from '$lib/i18n/i18n-svelte';
+	import { languageOptions } from '$lib/i18n/languageOptions';
 	import type { Locales } from '$lib/i18n/i18n-types';
 	import { globalState } from '$lib/runes/main.svelte';
 	import Settings from '$lib/classes/Settings.svelte';
@@ -16,17 +17,6 @@
 			Settings.save();
 		}
 	}
-
-	const languageOptions: { value: Locales; label: string }[] = [
-		{ value: 'ar', label: 'العربية' },
-		{ value: 'en', label: 'English' },
-		{ value: 'fr', label: 'Fran\u00e7ais' },
-		{ value: 'de', label: 'Deutsch' },
-		{ value: 'es', label: 'Espa\u00f1ol' },
-		{ value: 'id', label: 'Indonesia' },
-		{ value: 'tr', label: 'Türkçe' },
-		{ value: 'zh', label: '\u4e2d\u6587' }
-	];
 </script>
 
 <div class="flex flex-col gap-1.5">

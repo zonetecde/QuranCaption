@@ -571,7 +571,7 @@
 
 								if (exportation.isOnGoing()) {
 									const resp = await ModalManager.confirmModal(
-										get(LL).exporterMonitor.cancelExportConfirm()
+										$LL.exporterMonitor.cancelExportConfirm()
 									);
 
 									if (resp && exportation.isOnGoing()) {
@@ -619,7 +619,7 @@
 									</div>
 									{#if exportation.currentState === ExportState.Exported && getStoredTotalExportMs(exportation) !== null}
 										<span class="text-xs text-gray-300 ms-auto whitespace-nowrap">
-											{get(LL).export.totalLabel()}
+											{$LL.export.totalLabel()}
 											<span class="monospaced"
 												>{formatCurrentTime(getExportElapsedMs(exportation, currentTime))}</span
 											>
@@ -633,7 +633,7 @@
 						{#if exportation.isOnGoing()}
 							<div class="mb-2">
 								<div class="flex items-center justify-between text-xs text-gray-400 mb-1">
-									<span>{get(LL).export.progressLabel()}</span>
+									<span>{$LL.export.progressLabel()}</span>
 									<span>{Math.round(clampProgress(exportation.percentageProgress))}%</span>
 								</div>
 								<div class="w-full bg-gray-700 rounded-full h-2 overflow-hidden">
@@ -647,7 +647,7 @@
 									<div class="mt-2">
 										<div class="flex items-center justify-between text-xs text-gray-400 mb-1">
 											<span>
-												{get(LL).export.processingBgVideo()}{getSegmentLabel(
+												{$LL.export.processingBgVideo()}{getSegmentLabel(
 													exportation.processingBackgroundCurrentSegment,
 													exportation.processingBackgroundTotalSegments
 												)}
@@ -669,7 +669,7 @@
 									<div class="mt-2">
 										<div class="flex items-center justify-between text-xs text-gray-400 mb-1">
 											<span>
-												{get(LL).export.mergingFiles()}{getSegmentLabel(
+												{$LL.export.mergingFiles()}{getSegmentLabel(
 													exportation.mergingFilesCurrentSegment,
 													exportation.mergingFilesTotalSegments
 												)}
@@ -688,12 +688,12 @@
 									<div class="flex items-center justify-between text-xs text-gray-500 mt-1">
 										<span>
 											{#if exportation.exportKind !== ExportKind.Image && getStepInfo(exportation.currentState)}
-												{get(LL).export.stepOf({
+												{$LL.export.stepOf({
 													current: getStepInfo(exportation.currentState)?.current ?? 1,
 													total: getStepInfo(exportation.currentState)?.total ?? 1
 												})}
 											{:else}
-												{get(LL).export.progressLabel()}
+												{$LL.export.progressLabel()}
 											{/if}
 										</span>
 									</div>
@@ -709,7 +709,7 @@
 										</div>
 									{:else if exportation.currentTreatedTime > 0}
 										<div>
-											{get(LL).export.processedTime()}
+											{$LL.export.processedTime()}
 											<span class="monospaced"
 												>{formatCurrentTime(exportation.currentTreatedTime)} / {formatDuration(
 													exportation.videoLength
@@ -721,14 +721,14 @@
 										</div>
 									{:else}
 										<div>
-											{get(LL).export.processedTime()}
+											{$LL.export.processedTime()}
 											<span class="monospaced"
 												>0:00 / {formatDuration(exportation.videoLength)}</span
 											>
 										</div>
 									{/if}
 									<div class="ms-auto">
-										{get(LL).export.exportTime()}<span class="monospaced"
+										{$LL.export.exportTime()}<span class="monospaced"
 											>{' '}
 											{formatCurrentTime(getExportElapsedMs(exportation, currentTime))}
 										</span>{#if getEstimatedRemainingMs(exportation, currentTime) !== null}
@@ -736,11 +736,11 @@
 												{' '}({formatCurrentTime(
 													getEstimatedRemainingMs(exportation, currentTime) || 0
 												)}
-												{get(LL).export.estimated()})
+												{$LL.export.estimated()})
 											</span>
 										{:else}
 											<span class="monospaced">
-												{' '}{get(LL).export.emptyEstimated()}
+												{' '}{$LL.export.emptyEstimated()}
 											</span>
 										{/if}
 									</div>
@@ -752,14 +752,14 @@
 						{#if isTextExport(exportation)}
 							<div class="grid grid-cols-2 grid-rows-1 gap-2 text-xs">
 								<div class="bg-gray-800/50 rounded-lg p-1">
-									<div class="text-gray-400 mb-1 text-center">{get(LL).export.typeColumn()}</div>
+									<div class="text-gray-400 mb-1 text-center">{$LL.export.typeColumn()}</div>
 									<div class="text-white font-mono text-center">
-										{exportation.exportLabel || get(LL).export.textExport()}
+										{exportation.exportLabel || $LL.export.textExport()}
 									</div>
 								</div>
 
 								<div class="bg-gray-800/50 rounded-lg p-1">
-									<div class="text-gray-400 mb-1 text-center">{get(LL).export.formatColumn()}</div>
+									<div class="text-gray-400 mb-1 text-center">{$LL.export.formatColumn()}</div>
 									<div class="text-white font-mono text-center">
 										{getFileExtension(exportation.finalFileName)}
 									</div>
@@ -769,7 +769,7 @@
 							<div class="grid grid-cols-4 grid-rows-1 gap-2 text-xs">
 								<div class="bg-gray-800/50 rounded-lg p-1">
 									<div class="text-gray-400 mb-1 text-center">
-										{get(LL).export.dimensionsColumn()}
+										{$LL.export.dimensionsColumn()}
 									</div>
 									<div class="text-white font-mono text-center">
 										{exportation.videoDimensions.width}×{exportation.videoDimensions.height}
@@ -778,7 +778,7 @@
 
 								<div class="bg-gray-800/50 rounded-lg p-1">
 									<div class="text-gray-400 mb-1 text-center">
-										{get(LL).export.durationColumn()}
+										{$LL.export.durationColumn()}
 									</div>
 									<div class="text-white font-mono text-center">
 										{formatDuration(exportation.videoLength)}
@@ -786,7 +786,7 @@
 								</div>
 
 								<div class="bg-gray-800/50 rounded-lg p-1 col-span-2">
-									<div class="text-gray-400 mb-1 text-center">{get(LL).export.versesColumn()}</div>
+									<div class="text-gray-400 mb-1 text-center">{$LL.export.versesColumn()}</div>
 									<div class="text-white truncate text-center" title={exportation.verseRange}>
 										{exportation.verseRange}
 									</div>
@@ -816,31 +816,22 @@
 								<div class="flex items-center justify-between text-red-400 text-sm mb-1">
 									<div class="flex items-center gap-2">
 										<span class="material-icons text-sm">error</span>
-										<span class="font-medium">{get(LL).export.exportErrorTitle()}</span>
+										<span class="font-medium">{$LL.export.exportErrorTitle()}</span>
 									</div>
 									<button
 										class="text-xs px-2 py-0.5 rounded border border-red-600 hover:bg-red-800/30 transition-colors cursor-pointer flex items-center gap-1"
 										onclick={() => copyErrorLog(exportation.errorLog)}
-										title={get(LL).export.copyExportError()}
+										title={$LL.export.copyExportError()}
 									>
 										<span class="material-icons text-[14px]">content_copy</span>
-										{get(LL).export.copyErrorButton()}
+										{$LL.export.copyErrorButton()}
 									</button>
 								</div>
 								<div
 									class="text-red-300 text-xs font-mono bg-red-950/50 p-1 rounded overflow-auto max-h-[100px]"
 								>
 									{#if exportation.errorLog.includes('allocate memory')}
-										<p>
-											It appears your computer cannot allocate enough memory for the export process.
-											Try the following:
-										</p>
-										<ol class="ms-4 list-decimal text-sm">
-											<li>Reduce the batch size.</li>
-											<li>Lower the video resolution.</li>
-											<li>Remove any background video.</li>
-											<li>Close other applications to free up memory for the export.</li>
-										</ol>
+										<p>{$LL.exporterMonitor.memoryHelp()}</p>
 									{/if}
 
 									{#if exportation.errorLog}
@@ -870,7 +861,7 @@
 							<div class="mt-2 p-1 bg-green-900/10 border border-green-600/30 rounded-lg">
 								<div class="flex items-center gap-2 text-green-200 text-sm mb-1">
 									<span class="material-icons text-sm">check_circle</span>
-									<span class="font-medium">{get(LL).export.exportCompleted()}</span>
+									<span class="font-medium">{$LL.export.exportCompleted()}</span>
 									{#if !isAndroid && exportation.exportKind === ExportKind.Video}
 										{#if publication?.status === 'uploading'}
 											<span class="ms-auto text-[11px] text-green-100/60">
@@ -944,7 +935,7 @@
 		{:else}
 			<div class="p-3 text-center flex items-center flex-col py-10 gap-y-2">
 				<span class="material-icons text-[30px]!">info</span>
-				<p>{get(LL).export.noOngoingExports()}</p>
+				<p>{$LL.export.noOngoingExports()}</p>
 			</div>
 		{/if}
 
@@ -952,7 +943,7 @@
 		<div class="p-3 border-t border-gray-700 bg-gray-800/50">
 			<div class="flex items-center justify-between">
 				<div class="text-xs text-gray-400">
-					{get(LL).export.inProgressCount({
+					{$LL.export.inProgressCount({
 						count: globalState.exportations.filter((e) => e.isOnGoing()).length
 					})}
 				</div>
@@ -973,7 +964,7 @@
 								void ExportService.saveExports();
 							}}
 						>
-							{get(LL).export.clearCompleted()}
+							{$LL.export.clearCompleted()}
 						</button>
 					{/if}
 				</div>

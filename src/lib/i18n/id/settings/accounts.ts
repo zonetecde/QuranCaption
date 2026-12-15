@@ -1,0 +1,76 @@
+export default {
+	connected: 'Terhubung',
+	connecting: 'Menghubungkan',
+	connectionError: 'Kesalahan koneksi',
+	notConnected: 'Belum terhubung',
+	signedInAs: 'Login sebagai {name}',
+	finishLoginBrowser: 'Selesaikan login Quran.com di browser Anda untuk menuntaskan koneksi.',
+	notConnectedMessage: 'Kamu sedang memakai Quran Caption tanpa akun Quran.com.',
+	disconnect: 'Putuskan koneksi',
+	waitingForLogin: 'Menunggu login...',
+	huggingFaceAccount: 'Akun Hugging Face',
+	huggingFaceQuotaDescription:
+		'Berikan token dari akun Hugging Face gratis Anda untuk menambah kuota GPU harian.',
+	huggingFaceTokenPlaceholder: 'hf_...',
+	huggingFaceConfigured: 'Token dikonfigurasi',
+	huggingFaceNotConfigured: 'Token belum dikonfigurasi',
+	huggingFaceConnectedBadge: 'HF terhubung',
+	huggingFaceConfigureBadge: 'Tambahkan token HF',
+	huggingFaceInvalidToken: 'Token ini tidak valid atau telah dicabut.',
+	huggingFaceInvalidTokenFallback:
+		'Token Hugging Face Anda tidak valid atau telah dicabut. Buat token baru dan perbarui di pengaturan. Segmentasi akan dilanjutkan tanpa token ini.',
+	huggingFaceConnect: 'Tambahkan token',
+	huggingFaceDisconnect: 'Putuskan koneksi',
+	huggingFaceCreateToken: 'Buat token gratis',
+	huggingFaceTokenGuide: 'Cara membuat token',
+	huggingFaceValidationFailed: 'Akun Hugging Face tidak dapat diperiksa.',
+	stockMedia: 'Stok Media',
+	quranFoundationIntegration: 'Integrasi Quran Foundation',
+	quranFoundationIntegrationDescription:
+		'Hubungkan akun Quran Foundation untuk menyimpan ayat ke bookmark Quran.com dari linimasa, menyimpan refleksi sebagai catatan pribadi, dan memublikasikannya di QuranReflect.',
+	hideReflectionPromptAfterExport: 'Jangan tampilkan prompt refleksi setelah ekspor',
+	hideReflectionPromptAfterExportDescription:
+		'Sembunyikan prompt refleksi yang muncul setelah ekspor video berhasil.',
+	connectWithQuranCom: 'Hubungkan dengan Quran.com',
+	accountLabel: 'Akun',
+	subjectLabel: 'Subjek: {id}',
+	accessTokenExpires: 'Access token berakhir: {date}',
+	usingQuranCaption: 'Sedang memakai Quran Caption',
+	atHomeMenu: 'Di Menu Home',
+	idle: 'Siaga',
+	creatingQuranVideo: 'Sedang membuat video Quran',
+	workingOnProject: 'Sedang mengerjakan {name} ({reciter})',
+	captioningStatus: 'Pembuatan takarir',
+	unableToStartSignIn: 'Tidak bisa memulai login Quran.com.',
+	authDataIncomplete: 'Data autentikasi belum lengkap.',
+	missingVerifier: 'Verifier tersimpan untuk handoff OAuth tidak ditemukan.',
+	unableToCompleteSignIn: 'Tidak bisa menyelesaikan login Quran.com.',
+	sessionExpired: 'Sesi Quran.com Anda sudah habis dan tidak bisa diperbarui.',
+	bridgeResponseEmpty: 'Respons bridge kosong.',
+	connectAccountFirst: 'Hubungkan akun Quran.com Anda terlebih dahulu.',
+	accessTokenUnavailable: 'Access token Quran.com tidak tersedia. Silakan hubungkan ulang.',
+	clientIdMissing:
+		'Client ID Quran Foundation tidak ada di sesi saat ini. Silakan hubungkan ulang.',
+	collectionNameEmpty: 'Nama koleksi tidak boleh kosong.',
+	apiResponseEmpty: 'Respons API Quran Foundation kosong.',
+	stockMediaDescription:
+		'Atur API key Pexels dan Pixabay Anda untuk mencari dan mengimpor stok media gratis.',
+	pexelsApiKey: 'API Key Pexels',
+	pixabayApiKey: 'API Key Pixabay',
+	pexelsApiKeyHint:
+		'Dapatkan API key gratis Anda di pexels.com/api. Disimpan sebagai plain text di settings.json.',
+	pixabayApiKeyHint:
+		'Dapatkan API key gratis Anda di pixabay.com/api/docs. Disimpan sebagai plain text di settings.json.',
+	transcriptKey: 'Kunci transkripsi',
+	transcriptKeyDescription:
+		'Satu kunci API Groq atau ElevenLabs cukup untuk mengubah audio menjadi takarir secara otomatis. Pilih salah satu penyedia dan ikuti langkah-langkahnya di bawah ini. Perubahan disimpan secara otomatis.',
+	groqApiKey: 'Kunci API Groq',
+	elevenLabsApiKey: 'Kunci API ElevenLabs',
+	manualWorkflowHint:
+		'Kamu tidak memerlukan kunci API jika ingin menambahkan takarir ke videomu secara manual. Namun, transkripsi otomatis lebih cepat.',
+	optionalTextAiTitle: 'Berikutnya: AI teks (opsional)',
+	optionalTextAiDescription:
+		'Kunci AI teks memungkinkan koreksi transkrip, penyusunan ulang takarir, deteksi referensi, dan penerjemahan otomatis. Pengaturan ini terpisah dari transkripsi audio dan bersifat opsional.',
+	configureTextAi: 'Atur AI teks',
+	connectedToQuranCom: 'Terhubung ke Quran.com.'
+} as const;

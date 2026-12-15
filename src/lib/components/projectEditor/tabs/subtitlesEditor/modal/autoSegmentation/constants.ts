@@ -6,22 +6,20 @@ import type {
 	WizardRuntime,
 	WizardStep
 } from './types';
-import LL from '$lib/i18n/i18n-svelte';
-import { get } from 'svelte/store';
 
 /** Ordered steps for the landscape wizard navigation rail. */
 export const WIZARD_STEPS_V2: WizardStep[] = [
-	{ key: 'version', title: 'Method', subtitle: 'Choose your workflow', icon: 'auto_awesome' },
-	{ key: 'setup', title: 'Setup', subtitle: 'Install and prepare', icon: 'storage' },
-	{ key: 'models', title: 'Model', subtitle: 'Quality and performance', icon: 'memory' },
-	{ key: 'settings', title: 'Settings', subtitle: 'Timing and behavior', icon: 'tune' },
-	{ key: 'review', title: 'Review', subtitle: 'Check and launch', icon: 'play_arrow' }
+	{ key: 'version', title: 'methodLabel', subtitle: 'wizardWorkflow', icon: 'auto_awesome' },
+	{ key: 'setup', title: 'wizardSetup', subtitle: 'wizardPrepare', icon: 'storage' },
+	{ key: 'models', title: 'modelLabel', subtitle: 'wizardQuality', icon: 'memory' },
+	{ key: 'settings', title: 'settingsTab', subtitle: 'wizardTiming', icon: 'tune' },
+	{ key: 'review', title: 'reviewSegments', subtitle: 'wizardReview', icon: 'play_arrow' }
 ];
 
 /** Ordered steps for the cloud multi-aligner path. */
 export const WIZARD_STEPS_CLOUD_V2: WizardStep[] = [
-	{ key: 'version', title: 'Method', subtitle: 'Choose your workflow', icon: 'auto_awesome' },
-	{ key: 'models', title: 'Alignment', subtitle: 'Recognition and boundaries', icon: 'memory' }
+	{ key: 'version', title: 'methodLabel', subtitle: 'wizardWorkflow', icon: 'auto_awesome' },
+	{ key: 'models', title: 'alignmentSettings', subtitle: 'wizardRecognition', icon: 'memory' }
 ];
 
 /** Public site of the Quranic Universal Aligner. */
@@ -36,9 +34,9 @@ export const ALIGNER_DISCUSSIONS_URL = `${ALIGNER_SPACE_URL}/discussions`;
 
 /** Ordered steps for the offline word-timing path. */
 export const WIZARD_STEPS_quran_word_timing: WizardStep[] = [
-	{ key: 'version', title: 'Method', subtitle: 'Choose your workflow', icon: 'auto_awesome' },
+	{ key: 'version', title: 'methodLabel', subtitle: 'wizardWorkflow', icon: 'auto_awesome' },
 	WIZARD_STEPS_V2[1],
-	{ key: 'review', title: 'Review', subtitle: 'Check and launch', icon: 'play_arrow' }
+	{ key: 'review', title: 'reviewSegments', subtitle: 'wizardReview', icon: 'play_arrow' }
 ];
 
 /**
@@ -76,8 +74,8 @@ export function getWizardSteps(
 		...baseSteps.slice(0, insertIndex),
 		{
 			key: 'existing-subtitles',
-			title: get(LL).editor.existingSubtitlesStep(),
-			subtitle: get(LL).editor.existingSubtitlesStepDescription(),
+			title: 'existingSubtitlesStep',
+			subtitle: 'existingSubtitlesStepDescription',
 			icon: 'subtitles'
 		},
 		...baseSteps.slice(insertIndex)
@@ -86,9 +84,9 @@ export function getWizardSteps(
 
 /** Timing presets shown in the segmentation settings step. */
 export const SEGMENTATION_PRESETS: SegmentationPreset[] = [
-	{ id: 'mujawwad', label: 'Mujawwad (Slow)', minSilenceMs: 600, minSpeechMs: 1500, padMs: 300 },
-	{ id: 'murattal', label: 'Murattal (Normal)', minSilenceMs: 200, minSpeechMs: 1000, padMs: 100 },
-	{ id: 'hadr', label: 'Hadr (Fast)', minSilenceMs: 75, minSpeechMs: 750, padMs: 40 }
+	{ id: 'mujawwad', minSilenceMs: 600, minSpeechMs: 1500, padMs: 300 },
+	{ id: 'murattal', minSilenceMs: 200, minSpeechMs: 1000, padMs: 100 },
+	{ id: 'hadr', minSilenceMs: 75, minSpeechMs: 750, padMs: 40 }
 ];
 
 /** Legacy whisper models available in local V1 mode. */

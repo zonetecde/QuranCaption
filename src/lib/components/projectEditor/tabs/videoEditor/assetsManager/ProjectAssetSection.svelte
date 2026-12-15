@@ -259,7 +259,7 @@
 					<button
 						class="btn-accent flex flex-1 items-center justify-center gap-1 min-w-0 rounded-md px-2 text-sm"
 						type="button"
-						aria-label={$LL.editor.addToTimelineLabel()}
+						aria-label={$LL.editor.addToTimeline()}
 						aria-haspopup="menu"
 						onclick={openSelectedTimelineContextMenu}
 					>
@@ -328,7 +328,7 @@
 						onclick={openSelectedTimelineContextMenu}
 					>
 						<span class="material-icons text-lg!">add_to_queue</span>
-						{get(LL).editor.addToTimelineLabel()}
+						{get(LL).editor.addToTimeline()}
 					</button>
 				</div>
 			{/if}
@@ -348,7 +348,7 @@
 
 <ContextMenu bind:this={selectedTimelineContextMenu}>
 	<li class="pointer-events-none px-2 py-1 text-xs font-medium text-thirdly" role="presentation">
-		{get(LL).editor.addToTimelineLabel()}
+		{get(LL).editor.addToTimeline()}
 	</li>
 	<Item onclick={() => addSelectedAssets(true, true)}>
 		<div class="btn-icon">

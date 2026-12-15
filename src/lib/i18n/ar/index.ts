@@ -1,36 +1,36 @@
 import type { Translation } from '../i18n-types';
-import common from './common';
-import home from './home';
 import editor from './editor';
-import export_ from './export';
-import translations from './translations';
-import style from './style';
 import settings from './settings';
+import batch from './batch';
+import exportMessages from './export';
+import translations from './translations';
+import common from './common';
+import style from './style';
+import tools from './tools';
+import home from './home';
+import exporterMonitor from './exporterMonitor';
 import tour from './tour';
 import modals from './modals';
-import tools from './tools';
 import status from './status';
 import migration from './migration';
 import donation from './donation';
-import exporterMonitor from './exporterMonitor';
-import batch from './batch';
 
 const ar: Translation = {
-	common,
-	home,
 	editor,
-	export: export_,
-	translations,
-	style,
 	settings,
+	batch,
+	export: exportMessages,
+	translations,
+	common,
+	style,
+	tools,
+	home,
+	exporterMonitor,
 	tour,
 	modals,
-	tools,
 	status,
 	migration,
-	donation,
-	exporterMonitor,
-	batch
+	donation
 };
 
 export default ar;

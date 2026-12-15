@@ -1,10 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { loadLocale } from '$lib/i18n/i18n-util.sync';
+import { setLocale } from '$lib/i18n/i18n-svelte';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import {
 	buildIndexedTranslationText,
 	validateAiBoldBatchResult,
 	type AiBoldBatch
 } from '$lib/services/AiTranslationBoldingService';
+
+beforeEach(() => {
+	loadLocale('en');
+	setLocale('en');
+});
 
 describe('AiTranslationBoldingService', () => {
 	it('builds indexed translation text from word tokens only', () => {

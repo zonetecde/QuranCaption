@@ -1,10 +1,15 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { invoke } from '@tauri-apps/api/core';
+import Settings from '$lib/classes/Settings.svelte';
 import { loadLocale } from '$lib/i18n/i18n-util.sync';
-import { setLocale } from '$lib/i18n/i18n-svelte';
+import { get } from 'svelte/store';
+import { globalState } from '$lib/runes/main.svelte';
+import LL, { locale, setLocale } from '$lib/i18n/i18n-svelte';
 import { library } from '$lib/services/translationCatalog.svelte';
 import QPCFontProvider from '$lib/services/FontProvider';
+import FirstLaunchLanguageModal from '$lib/components/home/modals/FirstLaunchLanguageModal.svelte';
+import LanguageSwitcher from '$lib/components/misc/LanguageSwitcher.svelte';
 import FirstLaunchSetup from '$lib/components/home/FirstLaunchSetup.svelte';
 import '../../../../../src/app.css';
 
@@ -31,6 +36,35 @@ beforeEach(() => {
 afterEach(() => {
 	cleanup();
 	vi.resetAllMocks();
+});
+
+test('offers the same four interface languages on first launch and in settings', async () => {
+	loadLocale('ar');
+	const modal = render(FirstLaunchLanguageModal, { confirm: vi.fn() });
+	const choices = modal.container.querySelectorAll('button[aria-pressed]');
+	expect(Array.from(choices, (choice) => choice.lastElementChild?.textContent)).toEqual([
+		'English',
+		'Français',
+		'العربية',
+		'Bahasa Indonesia'
+	]);
+	await modal.getByRole('button', { name: 'العربية' }).click();
+	expect(get(locale)).toBe('ar');
+	await modal.getByRole('button', { name: get(LL).common.confirm() }).click();
+	expect(globalState.settings!.persistentUiState.language).toBe('ar');
+
+	const settings = render(LanguageSwitcher);
+	const select = settings.container.querySelector('select')!;
+	expect(Array.from(select.options, (option) => option.value)).toEqual(['en', 'fr', 'ar', 'id']);
+	expect(select.value).toBe('ar');
+	for (const language of ['fr', 'id', 'ar', 'en'] as const) {
+		loadLocale(language);
+		await settings.getByRole('combobox').selectOptions(language);
+		expect(get(locale)).toBe(language);
+		expect(globalState.settings!.persistentUiState.language).toBe(language);
+		expect(settings.container.querySelector('label')?.textContent).toBe(get(LL).common.language());
+	}
+	expect(Settings.save).toHaveBeenCalledTimes(5);
 });
 
 test('keeps startup hidden while detecting media tools on an existing profile', async () => {

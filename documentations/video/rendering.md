@@ -216,6 +216,78 @@ l'origine en microsecondes. L'encodeur et le filtre de décodage FFmpeg reçoive
    L'[export](video-export.md) réutilise le dessin sur une texture hors écran, avec sa propre
    cadence et sa propre résolution.
 
+## Géométrie de l'aperçu et interactions
+
+Le lecteur conserve une seule géométrie. `render/text/paint.rs` prélève les rectangles des
+primitives de la passe courante après ajustement des tailles, animation et anticollision.
+`Gpu::present` les rend disponibles après `SurfaceTexture::present`. Un échec d'acquisition ou une
+reconfiguration ne valide aucune nouvelle image. Cette frontière correspond à la remise à wgpu. Elle
+ne mesure pas l'instant physique de balayage de l'écran. L'export appelle la même passe avec la
+collecte désactivée.
+
+La réponse `status` livre ensemble les informations suivantes.
+
+- `presented` identifie la dernière commande de scène présentée (`load`, `seek` ou `paint`).
+  `viewRevision` identifie la surface et son cadrage. Le montage est lié à l'instance du projet, y
+  compris lors de la réouverture du même fichier.
+- `presentation` avance pour chaque image présentée. `sampleUs` est le temps de son échantillon en
+  microsecondes. L'horloge `time`, en secondes, continue d'alimenter le curseur.
+- `geometryId` change avec la géométrie. Passer `knownGeometry` évite de transférer une seconde fois
+  les mêmes boîtes. Une liste vide remplace toutes les cibles précédentes. Un champ `geometry`
+  absent réutilise uniquement la version connue. Les accusés de commande ne portent aucune boîte.
+- `geometry.width` et `height` définissent le repère logique. `layers` suit l'ordre de peinture.
+  Chaque calque porte `id`, `opacity`, la matrice affine CSS `transform` et trois rectangles locaux
+  (x, y, largeur, hauteur). `frame` est le cadre d'édition, `ink` l'enveloppe des primitives,
+  `background` le fond indépendant éventuel. Le décalage vertical `collisionY` est déjà appliqué à
+  la matrice. Une fusion garde une cible par édition. Le temps présenté retrouve le clip actif et la
+  projection de scène conserve le choix des styles du groupe.
+
+`helpers/previewGeometry.ts` utilise le rectangle physique arrondi et le découpage envoyés au
+lecteur, avant le recalage local de la surface Android. Il inverse la matrice au pointeur et
+regroupe les deux lignes du nom de sourate ou de récitateur pour le magnétisme. Le fond d'un
+sous-titre passe sous les textes et au-dessus du bandeau. Les halos, espaces internes et trous
+transparents peuvent appartenir à l'enveloppe. Les marges entièrement transparentes des images sont
+exclues au décodage. Aucun pixel GPU n'est relu. Les plans vidéo restent hors de cette sélection.
+
+Les commandes et le statut partagent la file de la vue. La lecture interroge le statut au plus
+toutes les 28 ms, la pause stabilisée toutes les 120 ms. Un seul sondage est en vol. L'interface
+peut donc observer un décalage en mouvement. Une révision en attente désactive temporairement les
+cibles. Les gestes de déplacement et de redimensionnement emploient encore les supports HTML et
+leurs transactions historiques. Les [références de tests](../../tests/fixtures/v3/README.md)
+documentent le périmètre restant à transférer.
+
+### Contrôle visuel en développement
+
+Dans la console de la WebView de `npm run tauri dev`, avant d'ouvrir le projet, exécuter
+`sessionStorage.setItem('qc.previewGeometry', '1')`. Fermer puis rouvrir l'aperçu si nécessaire. Le
+SVG de diagnostic ignore le pointeur et disparaît pendant la capture d'un préréglage. Le cyan
+pointillé montre le cadre d'édition, le vert l'emprise et l'orange le fond. Inspecter
+`[data-native-layer]` et `data-collision-y` pour identifier les cibles. Désactiver avec
+`sessionStorage.removeItem('qc.previewGeometry')` puis rouvrir l'aperçu.
+
+Comparer à l'arrêt, en lecture, au survol d'une transition et après plusieurs sauts. Vérifier une
+fusion avec deux éditions, un discours mixte, les effets WBW, les fonds seuls, une image
+transparente, les orientations et le plein écran. L'ancien cadre de poignée peut encore différer du
+cadre cyan, notamment en présence d'anticollision.
+
+### Tests et mesures
+
+Depuis `src-tauri`, exécuter séparément les tests optionnels suivants.
+
+```sh
+cargo test --lib preview_geometry_matches_export -- --ignored --nocapture
+cargo test --release --lib geometry_cost -- --ignored --nocapture
+cargo test --lib preview_ipc_cost -- --ignored --nocapture
+```
+
+Le premier requiert un adaptateur wgpu desktop. Il compare les primitives et uniformes des deux
+chemins. Le deuxième mesure 20 000 collectes puis sérialisations sur des données synthétiques. Le
+dernier lance WebView2 sous Windows, avec un profil temporaire et un vrai lecteur sans média
+externe. Pour 2, 8 et 24 calques, il alterne un témoin limité à l'horloge, le statut inchangé et le
+statut complet. Les tableaux indiquent, dans cet ordre, les tailles JSON réencodées en octets et les
+couples médiane / 95e centile en millisecondes sur 200 mesures après 20 tours de chauffe. Le témoin
+reprend le format historique. Ces mesures excluent le traitement Svelte.
+
 ## Adaptations par système
 
 - **Windows** — `prepare` configure la transparence et la fenêtre native derrière WebView2. wgpu

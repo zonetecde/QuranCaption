@@ -1,25 +1,7 @@
 <script lang="ts">
 	/**
-	 * VideoOverlay — Orchestrateur de l'affichage superposé à la vidéo.
-	 *
-	 * Ce composant est le point d'entrée de tout le rendu visuel au-dessus
-	 * de la prévisualisation vidéo. Il orchestre plusieurs couches :
-	 *
-	 * 1. Grille d'alignement (onglet Style uniquement).
-	 * 2. Overlay d'effet (flou, couleur, dégradé configurable).
-	 * 3. Fond des sous-titres (visible en continu).
-	 * 4. Sous-titre arabe (avec highlight mot-à-mot, crochets décoratifs).
-	 * 5. Traductions (une par édition configurée).
-	 * 6. Décorations fixes (nom de sourate, récitateur, numéro de verset).
-	 * 7. Clips custom (texte et images).
-	 *
-	 * La logique métier complexe est extraite dans :
-	 * - `ArabicSubtitle.svelte` : rendu du texte arabe.
-	 * - `TranslationSubtitle.svelte` : rendu d'une traduction.
-	 * - `helpers/antiCollision.ts` : résolution des collisions entre sous-titres.
-	 * - `helpers/reactiveFontSize.ts` : ajustement réactif de la taille de police.
-	 * - `helpers/overlayCss.ts` : CSS des effets d'overlay et padding de fond.
-	 * - `$lib/render/decorativeBrackets.ts` : glyphes décoratifs.
+	 * Le lecteur natif peint la vidéo. La vue choisit les cibles sur la géométrie
+	 * présentée et garde les supports HTML des gestes et des comparaisons de disposition.
 	 */
 
 	import {
@@ -34,8 +16,11 @@
 	import type { StyleName } from '$lib/classes/styles';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { onDestroy, tick, untrack } from 'svelte';
+	import { highlightCategory } from '$lib/editor/styles/styleNavigation';
+	import { previewGeometryKey, type PreviewGeometry } from './helpers/previewGeometry';
+	import { getContext, onDestroy, tick, untrack } from 'svelte';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
+	import SubtitleStyleContextMenu from './SubtitleStyleContextMenu.svelte';
 	import OverlayLayerActions from './OverlayLayerActions.svelte';
 
 	import ReciterName from '../tabs/styleEditor/ReciterName.svelte';
@@ -68,21 +53,105 @@
 	import { applyReactiveFontSize } from './helpers/reactiveFontSize';
 	import { resolveSubtitleCollisions } from './helpers/antiCollision';
 
+	let styleMenu: SubtitleStyleContextMenu | undefined = $state();
 	let layerMenu: ReturnType<typeof ContextMenu> | undefined = $state();
 	let selectedLayerId = $state('');
 
+	const geometry = getContext<PreviewGeometry | undefined>(previewGeometryKey);
+	let hovered: HTMLElement | undefined = $state.raw();
+
+	/** @param {HTMLElement} [node] Ancien support du geste. @returns {void} */
+	function setHovered(node?: HTMLElement): void {
+		if (hovered === node) return;
+		if (hovered) delete hovered.dataset.previewHover;
+		hovered = node;
+		if (node) node.dataset.previewHover = 'true';
+	}
+
+	/** Sélectionne sur la trame présentée et confie le geste à l'action existante.
+	 * @param {MouseEvent} event Interaction dans l'aperçu.
+	 * @returns {void}
+	 */
+	function routePointer(event: MouseEvent): void {
+		if (!geometry && event.type !== 'dblclick') return;
+		const frame = geometry?.();
+		const target = event.target as Element;
+		const owner = target.closest<HTMLElement>('[data-overlay-layer]');
+		const moving = event.type === 'pointermove';
+		const down = event.type === 'pointerdown';
+		const handle =
+			owner &&
+			target.closest('.subtitle-resize-frame') &&
+			frame?.layers.some(({ id }) => id === owner.dataset.overlayLayer);
+		if (handle && (moving || (down && !target.closest('.subtitle-move-handle')))) return;
+
+		const id = !geometry
+			? owner?.dataset.overlayLayer
+			: handle
+				? owner.dataset.overlayLayer
+				: frame?.hit(event.clientX, event.clientY, moving);
+		if (moving && hovered && hovered.dataset.overlayLayer === id) return;
+		const node = id
+			? (event.currentTarget as HTMLElement).querySelector<HTMLElement>(
+					'[data-overlay-layer="' + CSS.escape(id) + '"]'
+				)
+			: null;
+		if (moving) return setHovered(node ?? undefined);
+		const editSubtitle =
+			event.type === 'dblclick' &&
+			id &&
+			(id === 'arabic' || projectTranslationEditionNames().includes(id));
+		if (owner) {
+			if (!down && !editSubtitle && node === owner) return;
+			event.stopPropagation();
+		}
+		if (!id || (geometry && !frame)) return;
+		if (down) {
+			node?.dispatchEvent(new CustomEvent('previewpress', { detail: { event, frame } }));
+			return;
+		}
+		if (editSubtitle) {
+			const subtitle = globalState.getSubtitleTrack.getCurrentSubtitleToDisplay(
+				frame ? frame.sampleUs / 1000 : globalState.getTimelineState.cursorPosition
+			);
+			const arabic = id === 'arabic';
+			highlightCategory(
+				globalState.currentProject!,
+				arabic ? 'arabic' : 'translation',
+				arabic ? 'general' : id
+			);
+			if (subtitle)
+				globalState.openQuickTimelineEditor(subtitle.id, arabic ? 'subtitle' : 'translation');
+			return;
+		}
+		if (!node || id === 'ayah') return;
+		event.preventDefault();
+		node.dispatchEvent(new MouseEvent(event.type, event));
+	}
+
+	$effect(() => {
+		if (hovered && !geometry?.()?.layers.some(({ id }) => id === hovered?.dataset.overlayLayer))
+			setHovered();
+	});
+
 	/**
-	 * Ouvre les actions du calque cliqué sans remplacer le menu propre aux sous-titres.
+	 * Ouvre le menu de la cible peinte, même lorsque son seul fond est visible.
 	 * @param {MouseEvent} event Clic droit dans l'aperçu.
 	 * @returns {void}
 	 */
 	function showLayerMenu(event: MouseEvent): void {
 		if (event.defaultPrevented) return;
-		const element = (event.target as Element).closest<HTMLElement>('[data-overlay-layer]');
-		if (!element?.dataset.overlayLayer) return;
-		selectedLayerId = element.dataset.overlayLayer;
+		const id = geometry
+			? geometry()?.hit(event.clientX, event.clientY)
+			: (event.target as Element).closest<HTMLElement>('[data-overlay-layer]')?.dataset
+					.overlayLayer;
+		if (!id || id === 'ayah') return;
 		event.preventDefault();
-		layerMenu?.show(event);
+		// L'appui long de mouseDrag ouvre déjà le menu tactile.
+		if (event instanceof PointerEvent && event.pointerType === 'touch') return;
+		selectedLayerId = id;
+		if (id === 'arabic' || projectTranslationEditionNames().includes(id)) styleMenu?.show(event);
+		else layerMenu?.show(event);
 	}
 
 	type RuntimeSubtitleLayout = {
@@ -1071,12 +1140,24 @@
 <!-- TEMPLATE                                                              -->
 <!-- ===================================================================== -->
 
+<SubtitleStyleContextMenu bind:this={styleMenu} target={selectedLayerId} />
 <ContextMenu bind:this={layerMenu}>
 	<OverlayLayerActions layerId={selectedLayerId} />
 </ContextMenu>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="inset-0 absolute" id="overlay" oncontextmenu={showLayerMenu}>
+<div
+	class="inset-0 absolute"
+	id="overlay"
+	class:native-targets={!!geometry}
+	class:playing={globalState.getVideoPreviewState.isPlaying}
+	class:cursor-move={!!hovered}
+	onpointerdowncapture={routePointer}
+	onpointermove={routePointer}
+	onpointerleave={() => setHovered()}
+	ondblclickcapture={routePointer}
+	oncontextmenu={showLayerMenu}
+>
 	<!-- Couche 1 : Grille d'alignement (onglet Style uniquement) -->
 	{#if canShowAlignmentOverlay()}
 		<div class="alignment-overlay absolute inset-0 pointer-events-none" aria-hidden="true">
@@ -1194,6 +1275,14 @@
 <!-- ===================================================================== -->
 
 <style>
+	#overlay.native-targets {
+		touch-action: none;
+	}
+
+	#overlay.native-targets :global([data-overlay-layer]) {
+		pointer-events: none;
+	}
+
 	:global(#subtitles-container .subtitle.position-drag-collision) {
 		outline: 6px solid #ef4444;
 		outline-offset: 4px;

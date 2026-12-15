@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { highlightCategory } from '$lib/editor/styles/styleNavigation';
 	import {
 		relativeMs,
 		relativeTo,
@@ -41,7 +40,6 @@
 		interpolateCssColor
 	} from './wordByWordHighlightUtils';
 	import SubtitleResizeHandles from './SubtitleResizeHandles.svelte';
-	import SubtitleStyleContextMenu from './SubtitleStyleContextMenu.svelte';
 
 	/**
 	 * Propriétés reçues du composant parent VideoOverlay.
@@ -71,7 +69,6 @@
 		tailwind,
 		helperStyles
 	}: TranslationSubtitleProps = $props();
-	let styleContextMenu: SubtitleStyleContextMenu | undefined = $state();
 
 	type TranslationWbwOverlaySegment = OverlayTextSegment & {
 		wbwWordIndex?: number;
@@ -763,12 +760,6 @@
 </script>
 
 <p
-	ondblclick={() => {
-		highlightCategory(globalState.currentProject!, 'translation', edition);
-		const subtitle = currentSubtitle();
-		if (subtitle) globalState.openQuickTimelineEditor(subtitle.id, 'translation');
-	}}
-	oncontextmenu={(event) => void styleContextMenu?.show(event)}
 	use:mouseDrag={{
 		project: globalState.currentProject!,
 		target: edition,
@@ -782,7 +773,6 @@
 	style={`opacity: ${wbwState().enabled ? 1 : subtitleOpacity}; ${css}; ${runtimeLayoutCss}; ${backgroundHorizontalPaddingCss} white-space: pre-line;`}
 >
 	<SubtitleResizeHandles target={edition} />
-	<SubtitleStyleContextMenu bind:this={styleContextMenu} target={edition} />
 	<!-- Le wrapper externe porte le layout flex, le fond interne reste fragmentable par ligne. -->
 	<NativeTextEffects {css}>
 		<span class="translation-inline-flow">

@@ -5,6 +5,7 @@ import {
 	projectChanged
 } from '$lib/editor/session/projectSession';
 import type { Project } from '$lib/classes/project/Project';
+import type { PreviewGeometry } from './previewGeometry';
 import { getSubtitleCollisionElements } from './antiCollision';
 
 export interface VerticalDragOptions {
@@ -179,6 +180,22 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 	}
 
 	let down: PointerEvent | undefined;
+	let frame: ReturnType<PreviewGeometry>;
+	const touchTarget = node.closest<HTMLElement>('#overlay') ?? node;
+
+	/** Utilise le même instant pour la sélection et les guides du déplacement.
+	 * @param {Event} event Appui transmis par la couche d'interaction.
+	 * @returns {void}
+	 */
+	function previewPress(event: Event): void {
+		const detail = (
+			event as CustomEvent<{ event: PointerEvent; frame: ReturnType<PreviewGeometry> }>
+		).detail;
+		if (down) return;
+		frame = detail.frame;
+		press(detail.event);
+		if (!down) frame = undefined;
+	}
 	let hold: ReturnType<typeof setTimeout> | undefined;
 	let lastTap: PointerEvent | undefined;
 	let suppressTouchClick = false;
@@ -262,7 +279,14 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 			) {
 				lastTap = undefined;
 				suppressTouchClick = true;
-				node.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+				node.dispatchEvent(
+					new MouseEvent('dblclick', {
+						bubbles: true,
+						cancelable: true,
+						clientX: event.clientX,
+						clientY: event.clientY
+					})
+				);
 			} else lastTap = event;
 		} else lastTap = undefined;
 		finish(event.type === 'pointercancel');
@@ -290,15 +314,21 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 		startX = e.clientX;
 		isStuckToZero = false;
 		hasMoved = false;
-		dragStartRect = getVisibleContentRect(node);
-		snapTargetRects = Array.from(
-			node.closest('#overlay')?.querySelectorAll<HTMLElement>('[data-preview-draggable]') ?? []
-		)
-			.filter((element) => {
-				const style = getComputedStyle(element);
-				return element !== node && element.offsetParent !== null && style.opacity !== '0';
-			})
-			.map(getVisibleContentRect);
+		if (frame) {
+			const layerId = node.dataset.overlayLayer;
+			dragStartRect = frame.layers.find(({ id }) => id === layerId)?.rect ?? null;
+			snapTargetRects = frame.layers.filter(({ id }) => id !== layerId).map(({ rect }) => rect);
+		} else {
+			dragStartRect = getVisibleContentRect(node);
+			snapTargetRects = Array.from(
+				node.closest('#overlay')?.querySelectorAll<HTMLElement>('[data-preview-draggable]') ?? []
+			)
+				.filter((element) => {
+					const style = getComputedStyle(element);
+					return element !== node && element.offsetParent !== null && style.opacity !== '0';
+				})
+				.map(getVisibleContentRect);
+		}
 		const overlay = node.closest<HTMLElement>('#overlay');
 		if (overlay) {
 			const overlayRect = overlay.getBoundingClientRect();
@@ -484,6 +514,7 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 		if (!down) return;
 		editorSignal(project)?.removeEventListener('abort', cancel);
 		down = undefined;
+		frame = undefined;
 		clearTimeout(hold);
 		document.removeEventListener('pointermove', move);
 		document.removeEventListener('pointerup', release);
@@ -531,7 +562,8 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 	node.dataset.previewDraggable = 'true';
 	node.style.touchAction = 'none';
 	node.addEventListener('pointerdown', press);
-	node.addEventListener('touchend', endTouch, { passive: false });
+	node.addEventListener('previewpress', previewPress);
+	touchTarget.addEventListener('touchend', endTouch, { passive: false });
 	node.addEventListener('contextmenu', preventNativeHold, true);
 	if (!node.style.cursor) node.style.cursor = 'move';
 
@@ -547,7 +579,8 @@ export function mouseDrag(node: HTMLElement, options: VerticalDragOptions) {
 			node.style.touchAction = originalTouchAction;
 			document.removeEventListener('pointerdown', deselect, true);
 			node.removeEventListener('pointerdown', press);
-			node.removeEventListener('touchend', endTouch);
+			node.removeEventListener('previewpress', previewPress);
+			touchTarget.removeEventListener('touchend', endTouch);
 			node.removeEventListener('contextmenu', preventNativeHold, true);
 		}
 	};

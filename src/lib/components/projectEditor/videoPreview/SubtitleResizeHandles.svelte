@@ -4,7 +4,8 @@
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { applyStyleMutation } from '$lib/services/styles/StyleMutationService';
 	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
-	import { onDestroy } from 'svelte';
+	import { getContext, onDestroy } from 'svelte';
+	import { previewGeometryKey, type PreviewGeometry } from './helpers/previewGeometry';
 
 	type ResizeDirection = { x: -1 | 0 | 1; y: -1 | 0 | 1 };
 
@@ -26,6 +27,8 @@
 	];
 
 	let { target }: { target: string } = $props();
+	const geometry = getContext<PreviewGeometry | undefined>(previewGeometryKey);
+	const visible = $derived(!geometry || geometry()?.layers.some(({ id }) => id === target));
 
 	let pointerId: number | undefined;
 	let resizeDirection: ResizeDirection | null = $state(null);
@@ -149,7 +152,12 @@
 	});
 </script>
 
-<span class:resizing={resizeDirection !== null} class="subtitle-resize-frame" aria-hidden="true">
+<span
+	class:resizing={resizeDirection !== null}
+	class:unavailable={!visible && !resizeDirection}
+	class="subtitle-resize-frame"
+	aria-hidden="true"
+>
 	{#each resizeEdges as edge (edge.className)}
 		<span
 			class="subtitle-resize-edge {edge.className}"
@@ -185,11 +193,14 @@
 	}
 
 	:global(.subtitle[data-touch-selected]) .subtitle-resize-frame,
-	:global(.subtitle:hover) .subtitle-resize-frame,
+	:global(#overlay:not(.native-targets) .subtitle:hover) .subtitle-resize-frame,
+	:global(#overlay:not(.playing) .subtitle[data-preview-hover]) .subtitle-resize-frame,
+	:global(.subtitle.dragging-vertical) .subtitle-resize-frame,
 	.subtitle-resize-frame.resizing {
 		visibility: visible;
 	}
 
+	.subtitle-resize-frame.unavailable,
 	:global(.subtitle.subtitle-layout-measurement) .subtitle-resize-frame {
 		display: none;
 	}

@@ -12,12 +12,73 @@
 	import { formatTimelineError, touchTimeline } from '$lib/i18n/touchTimeline';
 	import { prefetchTranscriptReferences } from '$lib/services/speech/TranscriptReferenceService';
 	import { nativeCaptions } from '$lib/render/nativeCaptions';
+	import { projectGeometry, type FrameGeometry, type PreviewView } from './helpers/previewGeometry';
 	import { nativeMedia } from '$lib/render/nativeProject';
 	import { transitionUi } from '../timeline/timelineTransitions.svelte';
 	import { onMount, untrack } from 'svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	let { speed }: { speed: number } = $props();
-	let status = $state({ error: '', playing: false, duration: 0, time: 0, presented: 0 });
+	type PreviewStatus = {
+		error: string;
+		time: number;
+		duration: number;
+		playing: boolean;
+		presented: number;
+		viewRevision: number;
+		presentation: number;
+		geometryId: number;
+		sampleUs: number;
+		geometry?: FrameGeometry;
+	};
+	let status = $state.raw<PreviewStatus>();
+	let viewRevision = 0;
+	let viewport: PreviewView;
+	let pixelRatio = 1;
+	let lastPresentation = 0;
+	let knownGeometry: number | undefined;
+	let geometry = $state.raw<FrameGeometry>();
+	let projected = $state.raw<ReturnType<typeof projectGeometry>>();
+	let sampleUs = 0;
+	let current = $state(false);
+
+	/** @returns {FrameGeometry|undefined} Boîtes locales de diagnostic. */
+	export function frameGeometry() {
+		return current ? geometry : undefined;
+	}
+
+	/** @returns {object|undefined} Cibles correspondant au dernier échantillon présenté. */
+	export function interactionGeometry() {
+		return current && projected ? { ...projected, sampleUs } : undefined;
+	}
+
+	/** Écarte les réponses en vol et force la prochaine lecture complète. @returns {void} */
+	function invalidateGeometry(): void {
+		current = false;
+		geometry = undefined;
+		projected = undefined;
+		knownGeometry = undefined;
+		lastPresentation = 0;
+	}
+
+	/** Accepte uniquement une présentation de la scène et de la surface attendues.
+	 * @param {PreviewStatus} state État atomique du lecteur.
+	 * @returns {void}
+	 */
+	function acceptFrame(state: PreviewStatus): void {
+		if (seeking || state.presentation < lastPresentation || !state.presentation) return;
+		if (state.presentation === lastPresentation && current) return;
+		if (state.geometry) {
+			geometry = state.geometry;
+			knownGeometry = state.geometryId;
+			projected = projectGeometry(geometry, viewport, pixelRatio);
+		} else if (state.geometryId !== knownGeometry) {
+			invalidateGeometry();
+			return;
+		}
+		current = true;
+		sampleUs = state.sampleUs;
+		lastPresentation = state.presentation;
+	}
 	let error = $state('');
 	let mounted = false;
 	let ready = $state(false);
@@ -139,7 +200,9 @@
 			if (!captions && !appearance) return;
 			submitted = snapshot;
 			submittedComposition = composition;
-			update = send('paint', { composition: appearance, captions });
+			revision = ++nextRevision;
+			current = false;
+			update = send('paint', { composition: appearance, captions, revision });
 		}
 		if (playAt !== undefined) {
 			playAfterHover = undefined;
@@ -169,6 +232,7 @@
 	): Promise<void> {
 		page = Math.floor(timelineSecondsToMs(time) / PAGE_MS) * PAGE_MS;
 		revision = ++nextRevision;
+		current = false;
 		const captions = captionData === submitted ? undefined : JSON.parse(captionData);
 		submitted = captionData;
 		return send(action, { ...extra, time, revision, captions });
@@ -182,6 +246,7 @@
 		if (!mounted) return;
 		clearTimeout(queued);
 		seeking = true;
+		current = false;
 		const version = ++seekVersion;
 		queued = setTimeout(() => {
 			void positionPlayer('seek', time).finally(() => {
@@ -204,11 +269,28 @@
 	function send(action: string, extra: object = {}): Promise<void> {
 		pending = pending.then(async () => {
 			try {
-				status = await invoke<typeof status>('native_preview', { request: { action, ...extra } });
-				error = status.error;
-				if (mounted && globalState.currentProject && action === 'status') {
+				const response = await invoke<PreviewStatus>('native_preview', {
+					request: action === 'status' ? { action, knownGeometry } : { action, ...extra }
+				});
+				if (!mounted) return;
+				error = response.error;
+				if (error) {
+					invalidateGeometry();
+					if (action === 'status' && globalState.currentProject && !hover)
+						globalState.getVideoPreviewState.isPlaying = response.playing;
+				}
+				if (globalState.currentProject && action === 'status') {
 					// Le lecteur traite les commandes en différé. Ne jamais réutiliser son ancien curseur.
-					if (status.presented !== revision) return;
+					if (
+						error ||
+						!revision ||
+						!viewRevision ||
+						response.presented !== revision ||
+						response.viewRevision !== viewRevision
+					)
+						return;
+					status = response;
+					acceptFrame(response);
 					ready = true;
 					if (!seeking && !hover && submittedHoverTime === undefined && status.duration) {
 						const position = Math.max(1, timelineSecondsToMs(status.time));
@@ -220,6 +302,7 @@
 				}
 			} catch (e) {
 				error = String(e);
+				invalidateGeometry();
 			}
 		});
 		return pending;
@@ -227,7 +310,7 @@
 
 	/** @returns {number} Durée navigable de la timeline en millisecondes. */
 	export function durationMs(): number {
-		return timelineSecondsToMs(status.duration);
+		return timelineSecondsToMs(status?.duration ?? 0);
 	}
 
 	/**
@@ -265,7 +348,7 @@
 			clearTimeout(queued);
 			seeking = false;
 			void positionPlayer('seek', timelineMsToSeconds(globalState.getTimelineState.cursorPosition));
-		} else if (!status.playing && status.duration && status.time >= status.duration - 0.001) {
+		} else if (!status?.playing && status?.duration && status.time >= status.duration - 0.001) {
 			void positionPlayer('seek', 0);
 		}
 		void send('toggle');
@@ -276,7 +359,7 @@
 		let emptySince: number | undefined;
 		let previous = '',
 			raf = 0,
-			next = 0,
+			lastPoll = -Infinity,
 			busy = false,
 			viewBusy = false;
 		/** Suit aussi les transformations CSS sans reboucler sur les notifications du ResizeObserver. @returns {void} */
@@ -295,7 +378,10 @@
 			].map((x) => Math.round(x * d));
 
 			if (document.hidden || clip[2] <= clip[0] || clip[3] <= clip[1]) {
+				previous = '';
+				viewRevision = 0;
 				// Le changement de disposition peut annuler la largeur avant le prochain ResizeObserver.
+				invalidateGeometry();
 				emptySince ??= performance.now();
 				if (!document.hidden && mounted && performance.now() - emptySince < MEDIA_SETTLE_MS) return;
 				if (mounted) {
@@ -307,9 +393,9 @@
 				}
 				mounted = false;
 				ready = false;
+				revision = 0;
 				submitted = '';
 				submittedSources = '';
-				previous = '';
 				return;
 			}
 			emptySince = undefined;
@@ -318,12 +404,21 @@
 				rect: [r.left, r.top, r.width, r.height].map((x) => Math.round(x * d)),
 				clip
 			};
-			const key = JSON.stringify(view);
-			if (key !== previous && !viewBusy) {
+			const key = JSON.stringify([view, d]);
+			if (key !== previous) {
+				invalidateGeometry();
+				if (viewBusy) {
+					previous = '';
+					viewRevision = 0;
+					return;
+				}
+				viewport = view;
+				pixelRatio = d;
+				viewRevision = ++nextRevision;
 				previous = key;
 				mounted = true;
 				viewBusy = true;
-				void send('view', { view }).finally(() => {
+				void send('view', { view, viewRevision }).finally(() => {
 					viewBusy = false;
 				});
 			}
@@ -332,9 +427,10 @@
 		function tick(now: number): void {
 			update();
 			syncScene(now);
-			if (mounted && !busy && now >= next) {
+			const interval = !ready || status?.playing || (!current && !error) ? 28 : 120;
+			if (mounted && viewRevision && !busy && now - lastPoll >= interval) {
 				busy = true;
-				next = now + (!ready || status.playing ? 28 : 120);
+				lastPoll = now;
 				void send('status').finally(() => {
 					busy = false;
 				});
@@ -347,6 +443,8 @@
 			seeking = false;
 			mounted = false;
 			ready = false;
+			revision = 0;
+			invalidateGeometry();
 			submitted = '';
 			submittedSources = '';
 			previous = '';
@@ -382,7 +480,7 @@
 {#if error}<output>{formatTimelineError(error, $touchTimeline)}</output>{/if}
 
 <style>
-	:global(#preview-container:has(.native.glyphs) img[alt='Ayah container']),
+	:global(#preview-container:has(.native.glyphs) [data-overlay-layer='ayah'] > img),
 	:global(#preview-container:has(.native.glyphs) #subtitles-backgrounds),
 	:global(
 		#preview-container:has(.native.glyphs)

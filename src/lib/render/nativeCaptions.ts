@@ -1,3 +1,4 @@
+import { previewSize } from './previewSize';
 import type { Interval } from '$lib/core/tracks';
 import {
 	firstFrameAtOrAfter,
@@ -383,13 +384,7 @@ export function nativeCaptions(
 	const subtitles = timeline.getSubtitleTrack();
 	const global = video.getStylesOfTarget('global');
 	const dim = global.findStyle('video-dimension')!.value as { width: number; height: number };
-	const ratio = dim.width / dim.height;
-	const size =
-		Math.abs(ratio - 16 / 9) < 0.01
-			? [1920, 1080]
-			: ratio > 16 / 9
-				? [1920, Math.round(1920 / ratio)]
-				: [Math.round(1080 * ratio), 1080];
+	const size = previewSize(dim);
 	const targets = [
 		...(subtitles.hidden ? [] : ['arabic']),
 		...projectTranslation.addedTranslationEditions

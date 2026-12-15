@@ -7,7 +7,7 @@
 	import { desktopShortcuts, isAndroid } from '$lib/platform/capabilities';
 	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { onDestroy, onMount, untrack } from 'svelte';
+	import { onDestroy, onMount, setContext, untrack } from 'svelte';
 	import toast from 'svelte-5-french-toast';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { get } from 'svelte/store';
@@ -16,8 +16,20 @@
 	import VideoPreviewControlsBar from './VideoPreviewControlsBar.svelte';
 	import VideoOverlay from './VideoOverlay.svelte';
 	import NativePreview from './NativePreview.svelte';
+	import { previewGeometryKey, type PreviewGeometry } from './helpers/previewGeometry';
+	import { previewSize } from '$lib/render/previewSize';
 
 	let nativePlayer = $state<NativePreview>();
+	setContext<PreviewGeometry>(previewGeometryKey, () => nativePlayer?.interactionGeometry());
+	const diagnostic =
+		import.meta.env.DEV &&
+		typeof window !== 'undefined' &&
+		sessionStorage.getItem('qc.previewGeometry') === '1';
+	const frame = $derived(
+		diagnostic && !globalState.presetLibrary?.isGeneratingPreview
+			? nativePlayer?.frameGeometry()
+			: undefined
+	);
 	import AntiCollisionNotice from './AntiCollisionNotice.svelte';
 	let {
 		showControls
@@ -178,29 +190,7 @@
 		};
 
 		if (previewContainer && preview) {
-			// Calcul du ratio de sortie
-			const outputRatio = outputDimension.width / outputDimension.height;
-			const baseRatio = 16 / 9; // Ratio de référence (1920x1080)
-
-			let previewWidth: number;
-			let previewHeight: number;
-
-			if (Math.abs(outputRatio - baseRatio) < 0.01) {
-				// Si le ratio de sortie est 16:9 (ou très proche), utiliser 1920x1080
-				previewWidth = 1920;
-				previewHeight = 1080;
-			} else {
-				// Sinon, adapter 1920x1080 au ratio de sortie
-				if (outputRatio > baseRatio) {
-					// Format plus large que 16:9 (ex: 21:9)
-					previewWidth = 1920;
-					previewHeight = Math.round(1920 / outputRatio);
-				} else {
-					// Format plus haut que 16:9 (ex: 9:16 portrait)
-					previewHeight = 1080;
-					previewWidth = Math.round(1080 * outputRatio);
-				}
-			}
+			const [previewWidth, previewHeight] = previewSize(outputDimension);
 
 			// Configuration initiale avec les dimensions de preview calculées
 			preview.style.width = `${previewWidth}px`;
@@ -352,8 +342,41 @@
 			{/if}
 			<!-- Contient l'affichage des sous-titres et de tout les autres style -->
 			<VideoOverlay />
+			{#if frame && frame.width > 0 && frame.height > 0}
+				<svg
+					data-preview-geometry
+					aria-hidden="true"
+					class="pointer-events-none absolute inset-0 w-full h-full"
+					style="z-index: 9997"
+					viewBox="0 0 {frame.width} {frame.height}"
+					preserveAspectRatio="none"
+					fill="none"
+				>
+					{#each frame.layers as layer}
+						<g
+							data-native-layer={layer.id}
+							data-collision-y={layer.collisionY}
+							transform="matrix({layer.transform.join(' ')})"
+						>
+							{#each [layer.background, layer.frame, layer.ink] as box, i}
+								{#if box}
+									<rect
+										x={box[0]}
+										y={box[1]}
+										width={box[2]}
+										height={box[3]}
+										stroke={['#fdba74', '#22d3ee', '#a3e635'][i]}
+										stroke-dasharray={i === 1 ? '4 3' : undefined}
+										vector-effect="non-scaling-stroke"
+									/>
+								{/if}
+							{/each}
+						</g>
+					{/each}
+				</svg>
+			{/if}
 		</div>
-		{#key globalState.currentProject?.detail.id}
+		{#key globalState.currentProject}
 			<NativePreview bind:this={nativePlayer} speed={speedOverride ?? getSpeed()} />
 		{/key}
 	</div>

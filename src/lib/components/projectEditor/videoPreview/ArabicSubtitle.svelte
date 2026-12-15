@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { highlightCategory } from '$lib/editor/styles/styleNavigation';
 	import {
 		relativeMs,
 		relativeTo,
@@ -50,7 +49,6 @@
 	} from './helpers/overlayCss';
 	import { resolveStyleVisibilityOpacity } from '$lib/services/styles/StyleVisualResolver';
 	import SubtitleResizeHandles from './SubtitleResizeHandles.svelte';
-	import SubtitleStyleContextMenu from './SubtitleStyleContextMenu.svelte';
 
 	/**
 	 * Propriétés reçues du composant parent VideoOverlay.
@@ -73,7 +71,6 @@
 
 	let { subtitleOpacity, css, runtimeLayoutCss, tailwind, helperStyles }: ArabicSubtitleProps =
 		$props();
-	let styleContextMenu: SubtitleStyleContextMenu | undefined = $state();
 
 	// =========================================================================
 	// Dérivations réactives depuis globalState
@@ -758,12 +755,6 @@
 {#if currentSubtitle()}
 	<!-- Le display: block est appliqué partout pour garder la preview normale alignée avec la preview d'export. Sans cela, modern-screenshot peut décaler le dernier mot/numéro de verset. -->
 	<p
-		ondblclick={() => {
-			highlightCategory(globalState.currentProject!, 'arabic', 'general');
-			const subtitle = currentSubtitle();
-			if (subtitle) globalState.openQuickTimelineEditor(subtitle.id, 'subtitle');
-		}}
-		oncontextmenu={(event) => void styleContextMenu?.show(event)}
 		use:mouseDrag={{
 			project: globalState.currentProject!,
 			target: 'arabic',
@@ -779,7 +770,6 @@
 			: subtitleOpacity}; {css}; {runtimeLayoutCss}; {backgroundHorizontalPaddingCss} white-space: pre-line; {exportCaptureLayoutCss()}"
 	>
 		<SubtitleResizeHandles target="arabic" />
-		<SubtitleStyleContextMenu bind:this={styleContextMenu} target="arabic" />
 		<NativeTextEffects {css}>
 			{#if currentSubtitle() instanceof SubtitleClip || currentSubtitle() instanceof PredefinedSubtitleClip}
 				{@const subtitle = currentSubtitle()}

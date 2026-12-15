@@ -62,6 +62,7 @@
 
 {#if imageSrc()}
 	<div
+		data-overlay-layer="ayah"
 		use:mouseDrag={{
 			project: globalState.currentProject!,
 			getInitialVertical: () =>

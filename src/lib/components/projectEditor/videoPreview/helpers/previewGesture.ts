@@ -78,7 +78,8 @@ export function prepareGesture(
 		);
 		const previous = written.get(item);
 		if (previous === next) return;
-		const compensate = item === vertical && !resize && native.collisionY;
+		const compensate =
+			item === vertical && !resize && native.collisionY && written.has(horizontal!);
 		if (previous === undefined && !compensate && (Math.abs(delta) < 1e-6 || next === origin))
 			return;
 		if (!written.size) start();
@@ -112,9 +113,10 @@ export function prepareGesture(
 	}
 	/** @param {number} dx Écart horizontal en pixels CSS.
 	 * @param {number} dy Écart vertical en pixels CSS.
+	 * @param {number} threshold Tolérance par axe en pixels CSS.
 	 * @returns {Guides} Guides dans le repère logique de la composition.
 	 */
-	function update(dx: number, dy: number): Guides {
+	function update(dx: number, dy: number, threshold: number): Guides {
 		const guides: Guides = {};
 		if (resize) {
 			const [x, y] = localDelta(native, dx / frame.sx, dy / frame.sy);
@@ -122,6 +124,8 @@ export function prepareGesture(
 			if (resize.y) apply(vertical!, y0, Math.max(1 - y0, 2 * y * resize.y));
 			return guides;
 		}
+		if (Math.abs(dx) < threshold) dx = 0;
+		if (Math.abs(dy) < threshold) dy = 0;
 		let x = dx / frame.sx,
 			y = dy / frame.sy;
 		let closestX = 8,

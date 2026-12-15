@@ -146,6 +146,32 @@ test('resizes a rotated SRT frame at the presented keyframe for only the initial
 	expect(history.redo()).toBe(true);
 	expect(styles.getEffectiveValue('max-height', ids[1])).toBe(140);
 });
+test('ignores a pixel of horizontal jitter near the center during a vertical drag', async () => {
+	const { styles, pointer } = await setup();
+	styles.setStyle('horizontal-position', 17);
+	const y = Number(styles.getEffectiveValue('vertical-position'));
+	pointer('pointerdown');
+	pointer('pointermove', 1, 20);
+	pointer('pointerup', 1, 20);
+	expect(styles.getEffectiveValue('horizontal-position')).toBe(17);
+	expect(styles.getEffectiveValue('vertical-position')).toBe(y + 40);
+});
+
+test('does not bake in collision offsets when snapping cancels the entire gesture', async () => {
+	const { styles, pointer, frame, history, pauseAt, setSubtitleDrag } = await setup();
+	styles.setStyle('horizontal-position', 0);
+	styles.setStyle('vertical-position', 46);
+	frame.layers[0].native.collisionY = 62.5;
+	const begin = vi.spyOn(history, 'begin');
+	pointer('pointerdown');
+	pointer('pointermove', 3, 0);
+	pointer('pointerup', 3, 0);
+	expect(styles.getEffectiveValue('vertical-position')).toBe(46);
+	expect(pauseAt).not.toHaveBeenCalled();
+	expect(setSubtitleDrag).not.toHaveBeenCalled();
+	expect(begin).not.toHaveBeenCalled();
+});
+
 test('keeps playing when sliding along a rotated edge without resizing', async () => {
 	const { root, pointer, pauseAt, history } = await setup();
 	const edge = root.querySelector('.subtitle-resize-edge-right')!;

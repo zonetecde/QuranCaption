@@ -139,15 +139,16 @@
 		const { event: start, id, edit } = press;
 		const dx = event.clientX - start.clientX,
 			dy = event.clientY - start.clientY;
+		const threshold = start.pointerType === 'touch' ? 6 : 2;
 		if (!active) {
-			if (Math.hypot(dx, dy) < (start.pointerType === 'touch' ? 6 : 2)) return;
+			if (Math.hypot(dx, dy) < threshold) return;
 			clearTimeout(hold);
 			suppressTouchClick = true;
 			lastTap = undefined;
 			active = id;
 			heldFrame = press.frame;
 		}
-		guides = edit.update(dx, dy);
+		guides = edit.update(dx, dy, threshold);
 	}
 	/** @param {PointerEvent} event Relâchement ou annulation du contact. @returns {void} */
 	function release(event: PointerEvent): void {

@@ -91,6 +91,29 @@ function fixture() {
 }
 
 describe('timeline multipiste', () => {
+	it('preserves independent fade shapes and volume points through save and native composition', () => {
+		const { project, v1, a1, movie, sound } = fixture();
+		const audio = new AssetClip(0, 4000, sound.id);
+		const video = new AssetClip(0, 4000, movie.id);
+		video.adjustments = { fadeIn: 1000, fadeInCurve: -50 };
+		audio.adjustments = { fadeOut: 500, fadeOutCurve: 80 };
+		audio.curves.volumePercent = [
+			{ time: 500, value: 100 },
+			{ time: 2000, value: 40 }
+		];
+		v1.clips = [video];
+		a1.clips = [audio];
+		const file = encodeProject(project);
+		const media = nativeMedia(decodeProject(file));
+		expect(media.videos[0].appearance).toMatchObject(video.adjustments);
+		expect(media.audios[0].appearance).toMatchObject({
+			...audio.adjustments,
+			volume: audio.curves.volumePercent
+		});
+		video.adjustments.fadeInCurve = 101;
+		expect(() => decodeProject(encodeProject(project))).toThrow();
+	});
+
 	it('conserve les intervalles vides lors de la suppression d’une occurrence', () => {
 		const { project, v1, movie } = fixture();
 		const left = new AssetClip(1000, 3000, movie.id);

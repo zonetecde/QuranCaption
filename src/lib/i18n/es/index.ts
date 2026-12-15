@@ -653,6 +653,8 @@ const es = {
 			right: 'Derecha',
 			top: 'Arriba',
 			bottom: 'Abajo',
+			volumeKeyHint:
+				'Alt + clic para añadir un fotograma clave · Mayús bloquea un eje · Doble clic para restablecer',
 			fadeIn: 'Fundido de entrada',
 			fadeOut: 'Fundido de salida',
 			balance: 'Balance',

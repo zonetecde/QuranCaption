@@ -626,6 +626,7 @@ const zh = {
 			right: '右',
 			top: '上',
 			bottom: '下',
+			volumeKeyHint: 'Alt + 单击添加关键帧 · Shift 锁定一个轴 · 双击重置',
 			fadeIn: '淡入',
 			fadeOut: '淡出',
 			balance: '声道平衡',

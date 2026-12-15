@@ -987,6 +987,8 @@ const id = {
 			right: 'Kanan',
 			top: 'Atas',
 			bottom: 'Bawah',
+			volumeKeyHint:
+				'Alt + klik untuk menambah bingkai kunci · Shift mengunci satu sumbu · Klik dua kali untuk mengatur ulang',
 			fadeIn: 'Pudar masuk',
 			fadeOut: 'Pudar keluar',
 			balance: 'Keseimbangan',

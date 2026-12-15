@@ -30,7 +30,27 @@ export type Adjustments = Partial<Record<Exclude<ClipParameter, 'volumePercent'>
 	color?: string;
 	fadeIn?: number;
 	fadeOut?: number;
+	fadeInCurve?: number;
+	fadeOutCurve?: number;
 };
+
+export type Fade = 'fadeIn' | 'fadeOut';
+
+/**
+ * Resets the shape with the duration so a new fade starts linear.
+ * @param {Adjustments} settings Clip parameters.
+ * @param {Fade} edge Edited side.
+ * @param {number} duration Milliseconds.
+ * @returns {void}
+ */
+export function setFade(settings: Adjustments, edge: Fade, duration: number): void {
+	if (duration > 0) settings[edge] = duration;
+	else {
+		delete settings[edge];
+		delete settings[`${edge}Curve`];
+	}
+}
+
 type MediaClip = {
 	volumePercent: number;
 	adjustments: Adjustments;
@@ -123,6 +143,8 @@ export function validClipParameters(settings: unknown = {}, curves: unknown = {}
 			if (typeof value !== 'string' || !/^#[0-9a-f]{6}$/i.test(value)) return false;
 		} else if (['fill', 'flipX', 'flipY', 'unlinked', 'chroma'].includes(id)) {
 			if (typeof value !== 'boolean') return false;
+		} else if (id === 'fadeInCurve' || id === 'fadeOutCurve') {
+			if (!Number.isFinite(value) || Math.abs(value) > 100) return false;
 		} else if (id === 'fadeIn' || id === 'fadeOut') {
 			if (!Number.isFinite(value) || value < 0) return false;
 		} else {

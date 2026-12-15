@@ -47,6 +47,7 @@ const editor = {
 		right: 'Right',
 		top: 'Top',
 		bottom: 'Bottom',
+		volumeKeyHint: 'Alt + click to add a keyframe · Shift locks one axis · Double-click to reset',
 		fadeIn: 'Fade in',
 		fadeOut: 'Fade out',
 		balance: 'Balance',

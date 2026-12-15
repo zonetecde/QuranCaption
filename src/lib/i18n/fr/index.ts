@@ -659,6 +659,8 @@ const fr = {
 			right: 'Droite',
 			top: 'Haut',
 			bottom: 'Bas',
+			volumeKeyHint:
+				'Alt + clic pour ajouter une image clé · Maj verrouille un axe · Double-clic pour réinitialiser',
 			fadeIn: 'Fondu entrant',
 			fadeOut: 'Fondu sortant',
 			balance: 'Balance',

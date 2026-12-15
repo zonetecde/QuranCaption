@@ -3,6 +3,7 @@
 	import { closeTimelineGap, type TimelinePlacement } from '$lib/editor/timelineEdits';
 	import { durationMs, toSeconds } from '$lib/core/time';
 	import TimelineKeyframeMarkers from '../TimelineKeyframeMarkers.svelte';
+	import ClipEnvelope from './ClipEnvelope.svelte';
 	import ClipCommands from '../ClipCommands.svelte';
 	import { timelineTools } from '../timelineDrag';
 	const tools = timelineTools();
@@ -383,12 +384,29 @@
 			aria-hidden="true"
 		></div>
 	{/if}
+	{#if clip instanceof AssetClip && clipWidth > 0}
+		<ClipEnvelope
+			{clip}
+			{track}
+			selected={isSelectedAsset}
+			projected={!!placement}
+			duration={clip.loopUntilAudioEnd || !visibleDurationMs
+				? Math.max(
+						0,
+						globalState.currentProject!.content.timeline.getLongestTrackDurationIgnoringLoopedVideo()
+							.ms - visualStartMs
+					)
+				: visibleDurationMs}
+		/>
+	{/if}
 	{#if isSelectedAsset && clip instanceof AssetClip}
 		<TimelineKeyframeMarkers
 			times={[
 				...new Set(
-					Object.values(clip.curves)
-						.flat()
+					Object.entries(clip.curves)
+						.flatMap(([id, keys]) =>
+							track.type === TrackType.Audio && id === 'volumePercent' ? [] : keys
+						)
 						.map((k) => k.time)
 						.filter((t) => t >= 0 && (!visibleDurationMs || t < visibleDurationMs))
 				)

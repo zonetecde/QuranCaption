@@ -661,6 +661,8 @@ const de = {
 			right: 'Rechts',
 			top: 'Oben',
 			bottom: 'Unten',
+			volumeKeyHint:
+				'Alt + Klick für einen Keyframe · Umschalt sperrt eine Achse · Doppelklick zum Zurücksetzen',
 			fadeIn: 'Einblenden',
 			fadeOut: 'Ausblenden',
 			balance: 'Balance',

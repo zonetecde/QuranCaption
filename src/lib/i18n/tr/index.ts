@@ -356,6 +356,8 @@ const tr = {
 			right: 'Sağ',
 			top: 'Üst',
 			bottom: 'Alt',
+			volumeKeyHint:
+				'Alt + tıklama ile anahtar kare ekle · Shift bir ekseni kilitler · Sıfırlamak için çift tıkla',
 			fadeIn: 'Açılma',
 			fadeOut: 'Kapanma',
 			balance: 'Denge',

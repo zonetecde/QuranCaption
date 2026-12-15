@@ -81,12 +81,14 @@ function projectedTransitions(project: Project, track: Track, preview?: PreviewT
 function appearance(clip: AssetClip, video: boolean, image: boolean) {
 	const p = clip.adjustments;
 	/** @param {ClipParameter} id Réglage demandé. @returns {number | ClipKey[]} Courbe ou constante. */
-	function curve(id: ClipParameter) {
+	function curve(id: ClipParameter): number | ClipKey[] {
 		return clip.curves[id] ?? clipValue(clip, id, 0);
 	}
 	return {
 		fadeIn: p.fadeIn ?? 0,
 		fadeOut: p.fadeOut ?? 0,
+		fadeInCurve: p.fadeInCurve ?? 0,
+		fadeOutCurve: p.fadeOutCurve ?? 0,
 		volume: curve('volumePercent'),
 		balance: curve('balance'),
 		settings: video

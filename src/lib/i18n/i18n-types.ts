@@ -1633,6 +1633,10 @@ type RootTranslation = {
 			 */
 			bottom: string;
 			/**
+			 * A​l​t​ ​+​ ​c​l​i​c​k​ ​t​o​ ​a​d​d​ ​a​ ​k​e​y​f​r​a​m​e​ ​·​ ​S​h​i​f​t​ ​l​o​c​k​s​ ​o​n​e​ ​a​x​i​s​ ​·​ ​D​o​u​b​l​e​-​c​l​i​c​k​ ​t​o​ ​r​e​s​e​t
+			 */
+			volumeKeyHint: string;
+			/**
 			 * F​a​d​e​ ​i​n
 			 */
 			fadeIn: string;
@@ -16578,6 +16582,10 @@ export type TranslationFunctions = {
 			 * Bottom
 			 */
 			bottom: () => LocalizedString;
+			/**
+			 * Alt + click to add a keyframe · Shift locks one axis · Double-click to reset
+			 */
+			volumeKeyHint: () => LocalizedString;
 			/**
 			 * Fade in
 			 */

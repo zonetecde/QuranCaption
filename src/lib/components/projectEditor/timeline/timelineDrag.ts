@@ -18,6 +18,7 @@ export function timelineTools(): TimelineTools | undefined {
 
 type Drag = {
 	vertical?: boolean;
+	bothAxes?: boolean;
 	cancel?: () => void;
 	label?: string;
 	keepCursor?: boolean;
@@ -69,11 +70,10 @@ export function createTimelineDrag() {
 			(event) => {
 				if (event.pointerId !== down.pointerId || event.defaultPrevented) return;
 				if (!active) {
-					if (
-						Math.abs(drag.vertical ? event.clientY - down.clientY : event.clientX - down.clientX) <
-						(down.pointerType === 'touch' ? 6 : 1)
-					)
-						return;
+					const dx = Math.abs(event.clientX - down.clientX);
+					const dy = Math.abs(event.clientY - down.clientY);
+					const distance = drag.bothAxes ? Math.max(dx, dy) : drag.vertical ? dy : dx;
+					if (distance < (down.pointerType === 'touch' ? 6 : 1)) return;
 					active = true;
 					if (drag.label) history.begin(drag.label);
 					if (!drag.keepCursor) state.showCursor = false;

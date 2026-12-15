@@ -185,6 +185,173 @@ it('keeps the subtitle menu on screen and reflects configured and cleared shortc
 	expect(menu.textContent).not.toContain('Q / ←');
 });
 
+/**
+ * Mount a visible media clip with the same inspector and session as the timeline.
+ * @param {TrackType} type Media lane.
+ * @param {number} [duration] Clip length in milliseconds.
+ * @returns {Promise<object>} Editable clip and rendered controls.
+ */
+async function mountEnvelope(type: TrackType, duration = 4000) {
+	await page.viewport(1120, 800);
+	globalState.settings = new Settings();
+	globalState.settings.persistentUiState.showWaveforms = false;
+	globalState.getTimelineState.zoom = 100;
+	const asset = new Asset();
+	asset.type = type === TrackType.Video ? AssetType.Video : AssetType.Audio;
+	asset.duration = new Duration(duration);
+	globalState.currentProject!.content.assets.push(asset);
+	const track = type === TrackType.Video ? globalState.getVideoTrack : globalState.getAudioTrack;
+	const clip = new AssetClip(0, duration, asset.id);
+	track.clips = [clip];
+	ProjectHistoryManager.resetForCurrentProject();
+	const { container } = render(TimelineView);
+	container.style.height = '600px';
+	const inspector = render(ClipInspector, { selected: { track, clip } }).container;
+	await tick();
+	const panel = container.querySelector<HTMLElement>('.envelope')!;
+	return { clip, track, panel, inspector };
+}
+
+it('keeps long fades independently accessible and preserves balance markers', async () => {
+	const { clip, panel, inspector } = await mountEnvelope(TrackType.Audio, 12000);
+	clip.adjustments = { fadeIn: 6000, fadeOut: 6000 };
+	clip.curves.balance = [{ time: 500, value: 30 }];
+	clip.curves.volumePercent = [{ time: 1500, value: 85 }];
+	panel.querySelector('button')!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+	document.dispatchEvent(new PointerEvent('pointerup'));
+	await tick();
+	const [left, right] = Array.from(panel.querySelectorAll('[data-fade]'), (el) =>
+		el.getBoundingClientRect()
+	);
+	expect(left.bottom).toBeLessThanOrEqual(right.top);
+	expect(
+		inspector.querySelector<HTMLInputElement>('[data-property=fadeIn] input[type=range]')!
+			.valueAsNumber
+	).toBe(6000);
+	expect(panel.parentElement!.querySelectorAll('[data-keyframe-marker]')).toHaveLength(1);
+	expect(panel.querySelectorAll('[data-volume-key]')).toHaveLength(1);
+});
+
+it.each([TrackType.Video, TrackType.Audio])(
+	'edits %s fades in place and rolls back a cancelled gesture',
+	async (type) => {
+		const { clip, track, panel, inspector } = await mountEnvelope(type);
+		const handle = panel.querySelector<HTMLElement>('[data-fade=fadeIn]')!;
+		const rect = handle.getBoundingClientRect();
+		const down = { bubbles: true, clientX: rect.left + 7, clientY: rect.top + 7 };
+		expect(document.elementFromPoint(down.clientX, down.clientY) === handle).toBe(true);
+		handle.dispatchEvent(new PointerEvent('pointerdown', down));
+		for (const dx of [35, 100])
+			document.dispatchEvent(
+				new PointerEvent('pointermove', { ...down, clientX: down.clientX + dx })
+			);
+		await tick();
+		expect(clip.adjustments.fadeIn).toBe(1000);
+		expect(getComputedStyle(panel).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+		expect(document.querySelector('.gain-hint')?.textContent).toContain(' s');
+		expect(
+			inspector.querySelector<HTMLInputElement>('[data-property=fadeIn] input[type=number]')!
+				.valueAsNumber
+		).toBe(clip.adjustments.fadeIn);
+		document.dispatchEvent(new PointerEvent('pointerup', down));
+		expect(clip.startTime).toBe(0);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(clip.adjustments.fadeIn).toBeUndefined();
+		expect(ProjectHistoryManager.redo()).toBe(true);
+		await tick();
+		const bend = panel.querySelector<HTMLElement>('[data-curve=fadeInCurve]')!;
+		const center = bend.getBoundingClientRect();
+		expect(document.elementFromPoint(center.left + 7, center.top + 7) === bend).toBe(true);
+		bend.dispatchEvent(new PointerEvent('pointerdown', down));
+		document.dispatchEvent(
+			new PointerEvent('pointermove', { ...down, clientY: down.clientY - 12 })
+		);
+		expect(clip.adjustments.fadeInCurve).toBeGreaterThan(0);
+		window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+		expect(clip.adjustments.fadeInCurve).toBeUndefined();
+		handle.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+		expect(clip.adjustments.fadeIn).toBeUndefined();
+		const end = panel.querySelector<HTMLElement>('[data-fade=fadeOut]')!;
+		end.dispatchEvent(new PointerEvent('pointerdown', down));
+		document.dispatchEvent(
+			new PointerEvent('pointermove', { ...down, clientX: down.clientX - 100 })
+		);
+		document.dispatchEvent(new PointerEvent('pointerup', down));
+		expect(clip.adjustments.fadeOut).toBe(1000);
+		await tick();
+		const slider = inspector.querySelector<HTMLInputElement>(
+			'[data-property=fadeOutCurve] input[type=range]'
+		)!;
+		adjust(slider, '-75');
+		slider.dispatchEvent(new Event('change'));
+		await tick();
+		expect(panel.querySelector<HTMLElement>('[data-curve=fadeOutCurve]')!.style.top).toBe('68.75%');
+		track.locked = true;
+		await tick();
+		expect(panel.inert).toBe(true);
+	}
+);
+
+it('edits gain, inserts, moves and deletes volume keys without moving the audio clip', async () => {
+	const { clip, panel, inspector } = await mountEnvelope(TrackType.Audio);
+	const line = panel.querySelector<SVGElement>('.hit')!;
+	const rect = panel.querySelector('.level')!.getBoundingClientRect();
+	const down = { bubbles: true, clientX: rect.left + 100, clientY: rect.top + rect.height / 2 };
+	expect(document.elementFromPoint(down.clientX, down.clientY) === line).toBe(true);
+	line.dispatchEvent(new PointerEvent('pointerdown', down));
+	document.dispatchEvent(new PointerEvent('pointermove', { ...down, clientY: down.clientY + 10 }));
+	await tick();
+	expect(document.querySelector('.gain-hint')?.textContent).toMatch(/^-[\d.]+ dB$/);
+	expect(clip.volumePercent).toBeLessThan(100);
+	expect(getComputedStyle(panel).backgroundColor).toBe('rgba(0, 0, 0, 0)');
+	document.dispatchEvent(new PointerEvent('pointerup', down));
+	const slider = inspector.querySelector<HTMLInputElement>(
+		'[data-property=volumePercent] input[type=range]'
+	)!;
+	expect(slider.valueAsNumber).toBeCloseTo(clip.volumePercent, 0);
+	line.dispatchEvent(new MouseEvent('dblclick', down));
+	expect(clip.volumePercent).toBe(100);
+	for (const x of [100, 300])
+		line.dispatchEvent(new MouseEvent('click', { ...down, altKey: true, clientX: rect.left + x }));
+	await tick();
+	const keys = clip.curves.volumePercent!;
+	expect(keys).toHaveLength(2);
+	const point = panel.querySelector<HTMLButtonElement>('[data-volume-key]')!;
+	point.dispatchEvent(new PointerEvent('pointerdown', down));
+	document.dispatchEvent(
+		new PointerEvent('pointermove', {
+			...down,
+			clientX: down.clientX + 45,
+			clientY: down.clientY + 5,
+			shiftKey: true
+		})
+	);
+	document.dispatchEvent(new PointerEvent('pointerup', down));
+	expect(keys[0].time).toBe(1450);
+	expect(keys[0].value).toBe(100);
+	line.dispatchEvent(new PointerEvent('pointerdown', { ...down, clientX: rect.left + 200 }));
+	document.dispatchEvent(new PointerEvent('pointermove', { ...down, clientY: down.clientY - 6 }));
+	document.dispatchEvent(new PointerEvent('pointerup', down));
+	expect(keys[0].value).toBeGreaterThan(100);
+	expect(keys[1].value).toBe(keys[0].value);
+	point.focus();
+	await tick();
+	point.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: 'Delete' }));
+	expect(clip.curves.volumePercent).toHaveLength(1);
+	expect(clip.startTime).toBe(0);
+	expect(globalState.getAudioTrack.clips).toHaveLength(1);
+	expect(ProjectHistoryManager.undo()).toBe(true);
+	expect(clip.curves.volumePercent).toHaveLength(2);
+	line.dispatchEvent(new PointerEvent('pointerdown', { ...down, altKey: true }));
+	document.dispatchEvent(
+		new PointerEvent('pointermove', { ...down, clientY: down.clientY + 6, altKey: true })
+	);
+	expect(clip.curves.volumePercent).toHaveLength(3);
+	expect(clip.curves.volumePercent![0].value).toBeLessThan(keys[0].value);
+	window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+	expect(clip.curves.volumePercent).toHaveLength(2);
+});
+
 it.each([TrackType.Video, TrackType.Audio])(
 	'keeps both source ranges aligned when trimming a clip on the %s track',
 	async (trackType) => {

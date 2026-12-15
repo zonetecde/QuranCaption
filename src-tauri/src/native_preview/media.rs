@@ -122,6 +122,10 @@ struct ClipAppearance {
     balance: Curve,
     fade_in: f64,
     fade_out: f64,
+    #[serde(default)]
+    fade_in_curve: f64,
+    #[serde(default)]
+    fade_out_curve: f64,
     settings: Option<Box<Visual>>,
 }
 
@@ -143,14 +147,17 @@ impl Clip {
     /// Enveloppe bornée par les deux bords du clip, même en export partiel.
     fn fade(&self, ms: f64) -> f32 {
         let duration = self.edit_duration() * 1000.;
-        let mut gain = 1.0_f64;
-        if self.appearance.fade_in > 0. {
-            gain = gain.min(ms / self.appearance.fade_in.min(duration));
-        }
-        if self.appearance.fade_out > 0. {
-            gain = gain.min((duration - ms) / self.appearance.fade_out.min(duration));
-        }
-        gain.max(0.) as f32
+        // Same quadratic Bézier as the timeline, with the control point at half duration.
+        let ramp = |elapsed: f64, length: f64, curve: f64| {
+            if length <= 0. || elapsed >= length.min(duration) {
+                return 1.;
+            }
+            let t = elapsed.max(0.) / length.min(duration);
+            t + curve.clamp(-100., 100.) * 0.01 * t * (1. - t)
+        };
+        let p = &self.appearance;
+        ramp(ms, p.fade_in, p.fade_in_curve).min(ramp(duration - ms, p.fade_out, p.fade_out_curve))
+            as f32
     }
 
     /// Gains gauche et droit avant mixage, communs à la lecture et à l'export.
@@ -928,6 +935,23 @@ fn stereo_envelopes_use_local_time() {
     assert_eq!(clip.gains(2.), [0., 0.]);
 }
 
+/// Tests independent fade shapes at the same positions as the timeline handles.
+#[cfg(test)]
+#[test]
+fn shaped_clip_fades_match_control_points() {
+    let clip: Clip = serde_json::from_value(serde_json::json!({
+        "path":"clip","start":4.,"end":6.,"offset":1.,"image":false,"repeat":false,
+        "appearance":{"volume":100,"balance":0,"fadeIn":1000,"fadeOut":1000,
+            "fadeInCurve":100,"fadeOutCurve":-100}
+    }))
+    .unwrap();
+    assert_eq!(clip.gains(0.), [0.; 2]);
+    assert_eq!(clip.gains(0.5), [0.75; 2]);
+    assert_eq!(clip.gains(1.), [1.; 2]);
+    assert_eq!(clip.gains(1.5), [0.25; 2]);
+    assert_eq!(clip.gains(2.), [0.; 2]);
+}
+
 /// Keeps audio automation anchored to the edit while weighting the real source handles.
 #[cfg(test)]
 #[test]
@@ -1009,6 +1033,8 @@ fn seek_between_fractional_frames() {
             balance: Curve::Constant(0.),
             fade_in: 0.,
             fade_out: 0.,
+            fade_in_curve: 0.,
+            fade_out_curve: 0.,
             settings: None,
         },
     };
@@ -1132,6 +1158,8 @@ fn macos_media() {
                 balance: Curve::Constant(0.),
                 fade_in: 0.,
                 fade_out: 0.,
+                fade_in_curve: 0.,
+                fade_out_curve: 0.,
                 settings: None,
             },
         };

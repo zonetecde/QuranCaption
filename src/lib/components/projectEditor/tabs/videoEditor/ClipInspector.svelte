@@ -4,6 +4,7 @@
 		clipParameters,
 		clipValue,
 		setClipValue,
+		setFade,
 		type ClipParameter
 	} from '$lib/core/clipParameters';
 	import { normalizeTimeMs } from '$lib/core/time';
@@ -129,8 +130,8 @@
 				delete p.chroma;
 				delete p.color;
 			} else if (ids !== crop) {
-				delete p.fadeIn;
-				delete p.fadeOut;
+				setFade(p, 'fadeIn', 0);
+				setFade(p, 'fadeOut', 0);
 			}
 		});
 	}
@@ -280,7 +281,7 @@
 	>
 		<span class="caption" title={label} ondblclick={() => reset(ids)}>{label}</span>
 		<div class="axes">
-			{#each ids as id, i}
+			{#each ids as id, i (id)}
 				{@const axis = i === 0 ? 'X' : 'Y'}
 				{@const [, min, max] = clipParameters[id]}
 				{@render numberField(
@@ -314,7 +315,7 @@
 {/snippet}
 
 {#snippet fades(target: AssetClip)}
-	{#each ['fadeIn', 'fadeOut'] as const as id}
+	{#each ['fadeIn', 'fadeOut'] as const as id (id)}
 		{@const value = target.adjustments[id] ?? 0}
 		{@const label = $copy[id]()}
 		{@const max = Math.max(1, Math.ceil(duration))}
@@ -323,12 +324,12 @@
 			<input
 				type="range"
 				min="0"
-				max={Math.min(max, 5000)}
+				{max}
 				step="1"
 				{value}
 				aria-label={label}
 				use:inputHistory={id}
-				oninput={(e) => (target.adjustments[id] = e.currentTarget.valueAsNumber)}
+				oninput={(e) => setFade(target.adjustments, id, e.currentTarget.valueAsNumber)}
 			/>
 			{@render numberField(
 				label,
@@ -338,15 +339,49 @@
 				1,
 				$LL.common.ms(),
 				false,
-				(value) => (target.adjustments[id] = Math.round(value)),
+				(value) => setFade(target.adjustments, id, Math.round(value)),
 				10
 			)}
 			{@render resetButton($LL.common.reset() + ' · ' + label, () =>
 				history.track('reset fade', () => {
-					delete target.adjustments[id];
+					setFade(target.adjustments, id, 0);
 				})
 			)}
 		</div>
+		{#if value > 0}
+			{@const curve = id === 'fadeIn' ? 'fadeInCurve' : 'fadeOutCurve'}
+			{@const shape = target.adjustments[curve] ?? 0}
+			{@const name = style['background-overlay-fade-curve']()}
+			{@const title = label + ' · ' + name}
+			<div class="property" class:changed={shape !== 0} data-property={curve}>
+				<span class="caption" {title}>{name}</span>
+				<input
+					type="range"
+					min="-100"
+					max="100"
+					step="1"
+					value={shape}
+					aria-label={title}
+					use:inputHistory={curve}
+					oninput={(e) => (target.adjustments[curve] = e.currentTarget.valueAsNumber)}
+				/>
+				{@render numberField(
+					title,
+					shape,
+					-100,
+					100,
+					1,
+					'%',
+					false,
+					(n) => (target.adjustments[curve] = Math.round(n))
+				)}
+				{@render resetButton($LL.common.reset() + ' · ' + title, () =>
+					history.track('reset fade curve', () => {
+						delete target.adjustments[curve];
+					})
+				)}
+			</div>
+		{/if}
 	{/each}
 {/snippet}
 
@@ -395,7 +430,7 @@
 								>{$copy.effects()}</summary
 							>
 							<div class="effects">
-								{#each Object.keys(effects) as id}
+								{#each Object.keys(effects) as id (id)}
 									{@const effect = id as keyof typeof effects}
 									<button
 										type="button"
@@ -423,7 +458,7 @@
 										onchange={() => toggle('fill')}
 									/>{style['media-fill']()}</label
 								>
-								{#each ['flipX', 'flipY'] as const as axis}
+								{#each ['flipX', 'flipY'] as const as axis (axis)}
 									<button
 										type="button"
 										title={$copy[axis]()}
@@ -445,7 +480,7 @@
 						</details>
 						<details>
 							{@render section('crop', $copy.crop(), crop)}
-							{#each crop as id}{@render property(target, id, $copy[id]())}{/each}
+							{#each crop as id (id)}{@render property(target, id, $copy[id]())}{/each}
 						</details>
 						<details open={!!p.chroma}>
 							{@render section('colorize', chroma.key(), key)}
@@ -470,7 +505,7 @@
 									})
 								)}
 							</div>
-							{#each key as id}{@render property(target, id, chroma[id]())}{/each}
+							{#each key as id (id)}{@render property(target, id, chroma[id]())}{/each}
 						</details>
 						{#if image}
 							<details open={target.animateImageZoom}>

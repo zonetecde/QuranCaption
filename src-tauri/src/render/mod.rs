@@ -1,3 +1,5 @@
+#[cfg(desktop)]
+mod encoding;
 pub mod export;
 mod fonts;
 mod gpu;

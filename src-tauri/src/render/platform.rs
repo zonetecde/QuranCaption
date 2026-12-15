@@ -148,7 +148,7 @@ pub fn encoder(
     height: u32,
     fps: FrameRate,
 ) -> Result<Vec<String>, String> {
-    use crate::exporter::{codec, types::ExportPerformanceProfile};
+    use super::encoding::{codec, types::ExportPerformanceProfile};
     let profile = if profile == "max_quality" {
         ExportPerformanceProfile::MaxQuality
     } else {

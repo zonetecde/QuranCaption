@@ -10,9 +10,9 @@ use crate::utils::process::configure_command_no_window;
 #[cfg(desktop)]
 use crate::utils::temp_file::unique_temp_path;
 
-use super::diagnostics::format_ffprobe_exec_failed;
+use crate::binaries::commands::format_ffprobe_exec_failed;
 #[cfg(not(target_os = "android"))]
-use super::diagnostics::map_ffprobe_resolve_error;
+use crate::binaries::commands::map_ffprobe_resolve_error;
 
 /// Retourne la durée d'un média en millisecondes.
 #[tauri::command]
@@ -35,7 +35,7 @@ fn get_duration_from_path(file_path: &std::path::Path) -> Result<i64, String> {
         "[android-media] probing duration without ffprobe: {}",
         file_path.to_string_lossy()
     );
-    super::android_media::get_duration_ms(file_path)
+    crate::android::media::get_duration_ms(file_path)
 }
 
 /// Retourne la durée d'un média en millisecondes depuis un chemin normalisé.
@@ -91,7 +91,7 @@ fn get_duration_from_path(file_path: &std::path::Path) -> Result<i64, String> {
 pub(crate) fn run_media_ffmpeg(arguments: &[String]) -> Result<(bool, String), String> {
     #[cfg(target_os = "android")]
     {
-        let output = super::android_media::execute_ffmpeg(arguments)?;
+        let output = crate::android::media::execute_ffmpeg(arguments)?;
         return Ok((output.success, output.output));
     }
 
@@ -255,7 +255,7 @@ fn run_media_ffprobe(arguments: &[&str]) -> Result<String, String> {
             .iter()
             .map(|arg| arg.to_string())
             .collect::<Vec<_>>();
-        let output = super::android_media::execute_ffprobe(&args)?;
+        let output = crate::android::media::execute_ffprobe(&args)?;
         if !output.success {
             return Err(format_ffprobe_exec_failed(&output.output));
         }
@@ -310,7 +310,7 @@ pub fn get_video_dimensions(file_path: &str) -> Result<serde_json::Value, String
     }
 
     #[cfg(target_os = "android")]
-    match super::android_media::get_video_dimensions(&file_path) {
+    match crate::android::media::get_video_dimensions(&file_path) {
         Ok((width, height)) => {
             return Ok(serde_json::json!({ "width": width, "height": height }));
         }
@@ -751,7 +751,7 @@ pub fn preview_audio_effect(
     let output_path = unique_temp_path("qurancaption-audio-effect-preview", "wav")?;
     #[cfg(target_os = "android")]
     let output_path = crate::utils::temp_file::app_temp_dir(
-        super::android_media::ANDROID_APP_HANDLE
+        crate::android::media::ANDROID_APP_HANDLE
             .get()
             .ok_or("Android")?,
     )?

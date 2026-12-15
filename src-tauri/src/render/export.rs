@@ -1,7 +1,7 @@
 mod audio;
 
 use super::*;
-use crate::commands::export_media;
+use crate::exports::reservations;
 #[cfg(all(test, desktop))]
 use std::io::Read;
 use std::io::Write;
@@ -62,7 +62,7 @@ pub fn cancel_export(export_id: String) -> bool {
         return true;
     }
     // Fermer la réservation sous le verrou du démarrage interdit tout lancement tardif.
-    export_media::release_export_media(export_id);
+    reservations::release_export_media(export_id);
     false
 }
 
@@ -91,7 +91,7 @@ pub async fn render_project(
         if jobs.contains_key(&export_id) {
             return Err("duplicate export".into());
         }
-        export_media::start(&export_id)?;
+        reservations::start(&export_id)?;
         jobs.insert(export_id.clone(), job.clone());
     }
     let started = Instant::now();
@@ -109,7 +109,7 @@ pub async fn render_project(
         run(media, Arc::new(atlas), output, &job)
     })
     .await;
-    export_media::finished(&export_id);
+    reservations::finished(&export_id);
     JOBS.lock().unwrap().remove(&export_id);
     let result = result.map_err(err).and_then(|r| r);
     match &result {
@@ -251,7 +251,7 @@ fn run(
         let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: None,
             layout: None,
-            module: &device.create_shader_module(wgpu::include_wgsl!("yuv.wgsl")),
+            module: &device.create_shader_module(wgpu::include_wgsl!("shaders/yuv.wgsl")),
             entry_point: None,
             compilation_options: Default::default(),
             cache: None,

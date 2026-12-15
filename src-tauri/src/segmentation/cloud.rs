@@ -6,8 +6,8 @@ use super::{
     },
 };
 use crate::{
-    commands::auth::hugging_face_cloud_token,
-    commands::media::run_media_ffmpeg,
+    auth::hugging_face_cloud_token,
+    media::processing::run_media_ffmpeg,
     path_utils,
     utils::temp_file::{unique_temp_path, TempFileGuard},
 };

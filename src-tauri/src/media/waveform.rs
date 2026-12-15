@@ -27,7 +27,7 @@ pub async fn get_audio_waveform(file_path: String) -> Result<Vec<f32>, String> {
     let raw_data = {
         use crate::utils::temp_file::{app_temp_dir, TempFileGuard};
         // FFmpegKit ne transmet pas les octets PCM dans le journal de session.
-        let app = super::android_media::ANDROID_APP_HANDLE
+        let app = crate::android::media::ANDROID_APP_HANDLE
             .get()
             .ok_or("Android")?;
         let temp = TempFileGuard(
@@ -35,7 +35,7 @@ pub async fn get_audio_waveform(file_path: String) -> Result<Vec<f32>, String> {
         );
         let mut arguments = args.map(String::from).to_vec();
         arguments.push(temp.0.to_string_lossy().into_owned());
-        let output = super::android_media::execute_ffmpeg(&arguments)?;
+        let output = crate::android::media::execute_ffmpeg(&arguments)?;
         if !output.success {
             return Err(format!("ffmpeg error: {}", output.output));
         }

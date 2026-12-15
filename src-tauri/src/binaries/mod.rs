@@ -1,3 +1,4 @@
+pub mod commands;
 mod diagnostics;
 #[cfg(windows)]
 pub mod managed;

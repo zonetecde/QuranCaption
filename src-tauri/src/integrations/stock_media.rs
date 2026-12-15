@@ -699,7 +699,7 @@ pub async fn download_pinterest_hls(
             ]
             .map(str::to_owned);
             let output = tokio::task::spawn_blocking(move || {
-                super::android_media::execute_ffmpeg(&arguments)
+                crate::android::media::execute_ffmpeg(&arguments)
             })
             .await
             .map_err(|error| format!("FFmpeg: {error}"))??;
@@ -747,7 +747,7 @@ pub async fn download_pinterest_hls(
         }
         let probe_path = temp.clone();
         let duration_ms = tokio::task::spawn_blocking(move || {
-            super::media::get_duration(&probe_path.to_string_lossy())
+            crate::media::processing::get_duration(&probe_path.to_string_lossy())
         })
         .await
         .map_err(|error| error.to_string())??;

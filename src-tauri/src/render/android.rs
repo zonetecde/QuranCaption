@@ -1,5 +1,5 @@
 use super::*;
-use crate::commands::android_media::{AndroidAudioPlayer, ANDROID_APP_HANDLE};
+use crate::android::media::{AndroidAudioPlayer, ANDROID_APP_HANDLE};
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Write};
 use std::os::unix::fs::OpenOptionsExt;
@@ -169,7 +169,7 @@ pub fn encoder(
             "-",
         ]
         .map(String::from);
-        let result = crate::commands::android_media::execute_ffmpeg(&args)?;
+        let result = crate::android::media::execute_ffmpeg(&args)?;
         if result.success {
             log::info!("wgpu encoder {codec}");
             // MediaCodec peut annoncer GBR dans le SPS malgré la conversion YUV BT.709.

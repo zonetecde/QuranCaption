@@ -83,7 +83,7 @@ pub async fn get_thumbnail_templates(
     };
     #[cfg(target_os = "android")]
     let data = tauri::async_runtime::spawn_blocking(|| {
-        crate::commands::android_media::load_thumbnail_templates(include_str!(
+        crate::android::media::load_thumbnail_templates(include_str!(
             "thumbnail_templates.js"
         ))
     })

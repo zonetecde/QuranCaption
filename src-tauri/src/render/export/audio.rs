@@ -1,6 +1,6 @@
 //! Mixage PCM selon les gains du lecteur et raccordement à l'encodeur.
 use super::{Job, Output, Range, Temp};
-use crate::native_preview::{err, media, platform, time};
+use crate::render::{err, media, platform, time};
 use std::io::{BufWriter, Read, Write};
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;

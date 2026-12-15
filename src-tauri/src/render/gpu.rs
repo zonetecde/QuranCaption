@@ -110,7 +110,7 @@ impl Gpu {
             } else {
                 None
             };
-            let module = device.create_shader_module(include_wgsl!("scene.wgsl"));
+            let module = device.create_shader_module(include_wgsl!("shaders/scene.wgsl"));
             let mut scene = RenderPipelineDescriptor {
                 label: None,
                 layout: None,
@@ -186,7 +186,7 @@ impl Gpu {
 
     /// Un seul atlas par périphérique et un tampon réutilisé pour tous les rectangles visibles.
     fn text(d: &Device, format: TextureFormat) -> Text {
-        let shader = d.create_shader_module(include_wgsl!("text.wgsl"));
+        let shader = d.create_shader_module(include_wgsl!("shaders/text.wgsl"));
         let pipeline=d.create_render_pipeline(&RenderPipelineDescriptor{
             label:Some("V3 text"),layout:None,vertex:VertexState{
                 module:&shader,entry_point:Some("vertex"),compilation_options:Default::default(),
@@ -302,7 +302,7 @@ impl Gpu {
 
     /// Compose une piste sur la pile existante en alpha prémultiplié.
     fn media_pipeline(d: &Device) -> RenderPipeline {
-        let shader = d.create_shader_module(include_wgsl!("media.wgsl"));
+        let shader = d.create_shader_module(include_wgsl!("shaders/media.wgsl"));
         d.create_render_pipeline(&RenderPipelineDescriptor {
             label: Some("video tracks"),
             layout: None,
@@ -652,7 +652,7 @@ impl Gpu {
 /// Vérifie les deux passes de composition sans demander de surface graphique.
 fn validate_compositor_shaders() {
     use wgpu::naga;
-    for source in [include_str!("media.wgsl"), include_str!("scene.wgsl")] {
+    for source in [include_str!("shaders/media.wgsl"), include_str!("shaders/scene.wgsl")] {
         let module = naga::front::wgsl::parse_str(source).unwrap();
         naga::valid::Validator::new(
             naga::valid::ValidationFlags::all(),

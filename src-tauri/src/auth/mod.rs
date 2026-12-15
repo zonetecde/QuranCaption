@@ -1,8 +1,8 @@
 #[cfg(desktop)]
-#[path = "auth_desktop.rs"]
+#[path = "desktop.rs"]
 mod storage;
 #[cfg(target_os = "android")]
-#[path = "auth_android.rs"]
+#[path = "android.rs"]
 mod storage;
 pub use storage::*;
 

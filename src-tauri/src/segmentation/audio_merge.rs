@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use crate::commands::media::run_media_ffmpeg;
+use crate::media::processing::run_media_ffmpeg;
 use crate::path_utils;
 use crate::utils::temp_file::{unique_temp_path, TempFileGuard};
 

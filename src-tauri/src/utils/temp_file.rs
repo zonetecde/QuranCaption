@@ -27,7 +27,7 @@ pub fn unique_temp_path(prefix: &str, extension: &str) -> Result<PathBuf, String
     let nonce = NEXT_TEMP_FILE_ID.fetch_add(1, Ordering::Relaxed);
     #[cfg(target_os = "android")]
     let directory = app_temp_dir(
-        crate::commands::android_media::ANDROID_APP_HANDLE
+        crate::android::media::ANDROID_APP_HANDLE
             .get()
             .ok_or("Android")?,
     )?;

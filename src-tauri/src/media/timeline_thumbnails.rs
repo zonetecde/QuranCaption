@@ -7,7 +7,7 @@ use std::time::UNIX_EPOCH;
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
 
-use super::media::run_media_ffmpeg;
+use crate::media::processing::run_media_ffmpeg;
 use crate::path_utils;
 
 const TIMELINE_THUMBNAIL_CACHE_VERSION: &str = "v1";

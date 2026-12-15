@@ -283,7 +283,7 @@ pub async fn set_android_export_keep_screen_on(
 pub fn set_android_landscape_allowed(allowed: bool) -> Result<(), String> {
     #[cfg(target_os = "android")]
     {
-        return crate::commands::android_media::set_landscape_allowed(allowed);
+        return crate::android::media::set_landscape_allowed(allowed);
     }
 
     #[cfg(not(target_os = "android"))]

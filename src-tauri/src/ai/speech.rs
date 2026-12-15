@@ -4,7 +4,7 @@ use reqwest::multipart::{Form, Part};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use super::ai_translation::{
+use super::{
     prompts, stream_ai_response, validate_model, validate_reasoning_effort, AiStreamCallbacks,
     AiStreamRequest,
 };
@@ -355,7 +355,7 @@ pub async fn transcribe_audio_chunk(request: SpeechRequest) -> Result<Value, Str
     // La garde reste dans le travail bloquant jusqu'à la fin de FFmpegKit, même après expiration.
     let audio = tokio::time::timeout(
         Duration::from_secs(120),
-        tokio::task::spawn_blocking(move || match super::media::run_media_ffmpeg(&arguments) {
+        tokio::task::spawn_blocking(move || match crate::media::processing::run_media_ffmpeg(&arguments) {
             Ok((true, _)) => Ok(audio_path),
             _ => Err("STT_AUDIO"),
         }),

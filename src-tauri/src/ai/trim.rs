@@ -129,7 +129,7 @@ pub fn prepare_manual_ai_prompt(kind: String, request: Value) -> Result<String, 
         }
         "detect_subtitle_corrections" | "detect_subtitle_references" |
         "rearrange_subtitle_words" | "suggest_meaning_export_ranges" | "project_translation" =>
-            return crate::commands::speech_to_text::prepare_speech_prompt(&kind, &request),
+            return crate::ai::speech::prepare_speech_prompt(&kind, &request),
         _ => return Err("MANUAL_AI_KIND".into()),
     };
     // Le chat manuel doit recevoir le schéma fourni séparément à l'API Responses.

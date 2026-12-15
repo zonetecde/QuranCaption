@@ -1,5 +1,5 @@
 use super::err;
-use crate::commands::resources;
+use crate::quran_resources;
 use rustybuzz::{
     ttf_parser::{colr, GlyphId, RgbaColor, Tag, Transform},
     Face,
@@ -52,7 +52,7 @@ pub fn load(name: &str, weight: u16, italic: bool) -> Result<Arc<Font>, String> 
     static CACHE: Mutex<VecDeque<Entry>> = Mutex::new(VecDeque::new());
     let mut error = String::new();
     for family in name.split(',').map(|s| s.trim().trim_matches(['\'', '"'])) {
-        let generation = resources::GENERATION.load(std::sync::atomic::Ordering::Relaxed);
+        let generation = quran_resources::GENERATION.load(std::sync::atomic::Ordering::Relaxed);
         let matches = |(n, w, i, _, g): &Entry| {
             *g == generation && n.eq_ignore_ascii_case(family) && *w == weight && *i == italic
         };
@@ -162,7 +162,7 @@ fn resolve(name: &str, weight: u16, italic: bool) -> Result<Font, String> {
         "qpc2bsml" => asset("QPC2/fonts/QPC2BSML.ttf")?,
         "warsh10" | "qaloon10" | "shouba8" | "doori9" | "soosi9" | "bazzi7" | "qumbul7" => {
             let riwayah = lower.trim_end_matches(|c: char| c.is_ascii_digit());
-            resources::asset(
+            quran_resources::asset(
                 APP.get().ok_or("app")?,
                 "riwayat",
                 &format!("{riwayah}/font.ttf"),
@@ -182,11 +182,11 @@ fn resolve(name: &str, weight: u16, italic: bool) -> Result<Font, String> {
         q if q.starts_with("qpc1_p") || q.starts_with("qpc2_p") || q == "qpc1" || q == "qpc2" => {
             let version = &q[3..4];
             let page = page_number(q.get(6..).unwrap_or("1"))?;
-            resources::page(APP.get().ok_or("app")?, &format!("qpc{version}"), page)?
+            quran_resources::page(APP.get().ok_or("app")?, &format!("qpc{version}"), page)?
         }
         q if q.starts_with('p') && q.ends_with("-v4") => {
             let page = page_number(&q[1..q.len() - 3])?;
-            resources::page(APP.get().ok_or("app")?, "qpc4", page)?
+            quran_resources::page(APP.get().ok_or("app")?, "qpc4", page)?
         }
         q if q.starts_with("qcimported-") => imported(&name[11..])?,
         _ => {
@@ -256,7 +256,7 @@ fn system(name: &str, weight: u16, italic: bool) -> Result<(Vec<u8>, u32), Strin
 /// Indexe une fois les métadonnées des polices Android via les commandes V3.
 #[cfg(target_os = "android")]
 fn system(name: &str, weight: u16, italic: bool) -> Result<(Vec<u8>, u32), String> {
-    use crate::commands::system_fonts::{get_system_font_sources, get_system_fonts, SystemFontSource};
+    use crate::media::system_fonts::{get_system_font_sources, get_system_fonts, SystemFontSource};
     static SOURCES: OnceLock<Result<Vec<SystemFontSource>, String>> = OnceLock::new();
     let sources = SOURCES
         .get_or_init(|| get_system_font_sources(get_system_fonts()?))

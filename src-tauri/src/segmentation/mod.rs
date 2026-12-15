@@ -3,6 +3,7 @@ pub mod types;
 
 mod audio_merge;
 mod cloud;
+pub mod commands;
 mod data_files;
 mod hifz;
 mod install;

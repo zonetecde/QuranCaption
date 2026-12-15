@@ -48,7 +48,7 @@ pub fn quran_auth_secure_delete(app: AppHandle, key: String) -> Result<(), Strin
 
 /// Retrouve le coffre-fort initialisé par le plugin Android.
 fn app() -> Result<AppHandle, String> {
-    crate::commands::android_media::ANDROID_APP_HANDLE
+    crate::android::media::ANDROID_APP_HANDLE
         .get()
         .cloned()
         .ok_or_else(|| "Android".into())

@@ -1,4 +1,4 @@
-use crate::commands::media::run_media_ffmpeg;
+use crate::media::processing::run_media_ffmpeg;
 use std::fs;
 #[cfg(not(target_os = "android"))]
 use std::io::{BufRead, BufReader};
@@ -288,7 +288,7 @@ pub async fn generate_hifz_audio(
 
     #[cfg(target_os = "android")]
     {
-        let output = crate::commands::android_media::execute_ffmpeg_with_progress(
+        let output = crate::android::media::execute_ffmpeg_with_progress(
             &args,
             |current_time_ms| {
                 let current_time_s = (current_time_ms / 1000.0).min(output_duration_s);

@@ -216,11 +216,11 @@ impl Drop for Decoder {
 #[derive(Default)]
 pub struct Layers {
     current: HashMap<usize, Decoder>,
-    pub(in crate::native_preview) picture: Vec<Layer>,
+    pub(in crate::render) picture: Vec<Layer>,
 }
 impl Layers {
     /// Recompose l'image déjà décodée sans demander de trame aux lecteurs.
-    pub(in crate::native_preview) fn restyle(&mut self, media: &ProjectMedia, time: f64) {
+    pub(in crate::render) fn restyle(&mut self, media: &ProjectMedia, time: f64) {
         for layer in &mut self.picture {
             let id = layer.main.id;
             layer.main = LayerClip::at(id, &media.videos[id], time);
@@ -232,7 +232,7 @@ impl Layers {
     }
 
     /// Renvoie la texture RGBA native du clip déjà échantillonné.
-    pub(in crate::native_preview) fn texture(&self, id: usize) -> &wgpu::Texture {
+    pub(in crate::render) fn texture(&self, id: usize) -> &wgpu::Texture {
         self.current[&id].texture.as_ref().unwrap()
     }
 

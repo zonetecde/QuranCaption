@@ -6,6 +6,10 @@ use tauri::Manager;
 use crate::binaries;
 
 mod invoke;
+#[cfg(desktop)]
+mod screenshot;
+#[cfg(desktop)]
+mod updater;
 
 #[cfg(desktop)]
 static NEXT_WINDOW_ID: AtomicU64 = AtomicU64::new(1);
@@ -31,7 +35,7 @@ fn open_additional_window(app: &tauri::AppHandle) {
         if let Ok(builder) = tauri::WebviewWindowBuilder::from_config(&app, &config) {
             if let Ok(window) = builder.build() {
                 #[cfg(all(feature = "native-preview", any(windows, target_os = "macos")))]
-                let _ = crate::native_preview::prepare(&window);
+                let _ = crate::render::prepare(&window);
             }
         }
     });
@@ -71,31 +75,31 @@ pub fn run() {
             #[cfg(all(target_os = "macos", feature = "macos-ci"))]
             if payload.event() == tauri::webview::PageLoadEvent::Finished && view.label() == "main"
             {
-                crate::native_preview::macos::check_bundle(view);
+                crate::render::macos::check_bundle(view);
             }
             // Un rechargement complet de la WebView peut contourner le démontage Svelte.
             if payload.event() == tauri::webview::PageLoadEvent::Started
                 && view.label().starts_with("main")
             {
                 let label = view.label().to_owned();
-                std::thread::spawn(move || crate::native_preview::stop(&label));
+                std::thread::spawn(move || crate::render::stop(&label));
             }
         })
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed) && window.label().starts_with("main")
             {
                 let label = window.label().to_owned();
-                std::thread::spawn(move || crate::native_preview::stop(&label));
+                std::thread::spawn(move || crate::render::stop(&label));
             }
         });
     builder
         .setup(|app| {
             #[cfg(all(feature = "native-preview", any(windows, target_os = "macos")))]
             if let Some(window) = app.get_webview_window("main") {
-                crate::native_preview::prepare(&window)?;
+                crate::render::prepare(&window)?;
             }
             #[cfg(target_os = "android")]
-            crate::commands::android_media::initialize_ffmpeg(app.handle().clone())
+            crate::android::media::initialize_ffmpeg(app.handle().clone())
                 .map_err(std::io::Error::other)?;
 
             // Initialisation de la résolution des binaires embarqués.

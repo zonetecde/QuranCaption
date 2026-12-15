@@ -4,7 +4,7 @@ use futures_util::StreamExt;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE};
 use serde_json::{json, Value};
 
-use crate::commands::ai_translation::prompts::{
+use crate::ai::prompts::{
     is_deepseek_endpoint, is_openai_endpoint, is_openrouter_endpoint,
 };
 
@@ -17,6 +17,7 @@ use self::sse::{
 pub(crate) mod bold;
 pub(crate) mod prompts;
 pub(crate) mod review;
+pub(crate) mod speech;
 pub(crate) mod sse;
 pub(crate) mod subtitle_split;
 pub(crate) mod trim;

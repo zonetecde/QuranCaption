@@ -14,7 +14,7 @@ try {
 		);
 		const images = {};
 		for (const group of effectGroups)
-			for (const preset of group.presets.slice(1))
+			for (const preset of group.presets)
 				images[preset.name] = await renderThumbnail(preset.values);
 		return images;
 	});

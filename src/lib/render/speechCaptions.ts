@@ -65,6 +65,7 @@ const inlineKeys = [
 	'text-glow-color',
 	'text-glow-blur',
 	'opacity',
+	'effects-enable',
 	'blur',
 	'contrast',
 	'brightness',
@@ -98,6 +99,13 @@ function inlineStyles(
 	const target = source.project.content.videoStyle.getStylesOfTarget(row.id + '-' + category);
 	const values: Values = {};
 	for (const key of inlineKeys) {
+		if (
+			!values['effects-enable'] &&
+			(key === 'blur' || key === 'contrast' || key === 'brightness')
+		) {
+			row.styles[prefix + key] = key === 'blur' ? 0 : 100;
+			continue;
+		}
 		const style = target.findStyle(key);
 		const preview = style && source.preview?.(style, clipId);
 		const value = preview ?? target.getEffectiveValue(key, clipId, time);

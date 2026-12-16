@@ -39,7 +39,8 @@
 	const compact = $derived(display.compact);
 	const media = $derived(project && inspectedMedia());
 	const transition = $derived(project && !compact && inspectedTransition());
-	const layer = $derived(project && textSelection(project).layer);
+	const selection = $derived(project && textSelection(project));
+	const layer = $derived(selection?.layer);
 	const target = $derived(
 		layer === 'ayah' ? 'ayah-container' : (layer ?? (media || transition ? 'global' : 'arabic'))
 	);
@@ -76,7 +77,7 @@
 		presetLibraryOpen ? STYLE_PANEL_WIDTHS.expandedMin : STYLE_PANEL_WIDTHS.min
 	);
 	const libraryMax = $derived(
-		Math.max(stylePanelMinWidth, Math.min(STYLE_PANEL_WIDTHS.max, width - (right ? 760 : 350)))
+		Math.max(stylePanelMinWidth, Math.min(STYLE_PANEL_WIDTHS.max, width - (right ? 710 : 350)))
 	);
 	let displayedStylePanelWidth = $derived(
 		Math.max(stylePanelMinWidth, Math.min(libraryMax, stylePanelWidth))
@@ -348,9 +349,10 @@
 	}
 	.style-editor:not(.compact)
 		:global(
-			.style-control-number:not(.style-control-direct-mixed, .style-control-direct-overridden):not(
-					:has(.keyframe-nav)
-				)
+			:is(.style-control-number, .inspector .inline-field):not(
+					.style-control-direct-mixed,
+					.style-control-direct-overridden
+				):not(:has(.keyframe-nav))
 		) {
 		display: grid;
 		grid-template-columns: minmax(0, 1.1fr) minmax(98px, 1.4fr) auto;
@@ -359,14 +361,16 @@
 	}
 	.style-editor:not(.compact)
 		:global(
-			.style-control-number:not(.style-control-direct-mixed, .style-control-direct-overridden):not(
-					:has(.keyframe-nav)
-				)
+			:is(.style-control-number, .inspector .inline-field):not(
+					.style-control-direct-mixed,
+					.style-control-direct-overridden
+				):not(:has(.keyframe-nav))
 				> .style-heading
 		) {
 		display: contents;
 	}
-	.style-editor:not(.compact) :global(.style-control-number > .style-heading > div:last-child) {
+	.style-editor:not(.compact)
+		:global(:is(.style-control-number, .inline-field) > .style-heading > div:last-child) {
 		order: 1;
 	}
 	.style-editor:not(.compact) :global(.style-control-direct-body .style-color-picker) {
@@ -492,5 +496,79 @@
 	/* Les deux panneaux gardent leur géométrie même pendant la rotation. */
 	.compact .timeline-area :global(.timeline-section) {
 		height: auto !important;
+	}
+
+	.style-editor:not(.compact) :global(.inspector .style-control-list) {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+		padding: 6px 0 16px;
+	}
+	.style-editor:not(.compact) :global(.inspector .style-control-direct-header .text-sm) {
+		font-size: 13px;
+		font-weight: 400;
+		color: var(--text-secondary);
+	}
+	.style-editor:not(.compact) :global(.inspector .style-control-direct) {
+		padding: 0;
+		min-height: 34px;
+	}
+	.style-editor:not(.compact) :global(.inspector .style-control-direct-body) {
+		min-width: 0;
+	}
+	.style-editor:not(.compact)
+		:global(
+			.inspector
+				.style-control-direct-body
+				:is(select, input:not([type='range'], [type='checkbox']))
+		) {
+		height: 33px;
+		font-size: 13px;
+		border-radius: 6px;
+	}
+	.style-editor:not(.compact)
+		:global(.inspector .style-control-direct-header .style-info-trigger:not(:focus-visible)) {
+		position: absolute;
+		opacity: 0;
+		pointer-events: none;
+	}
+	.style-editor:not(.compact)
+		:global(
+			.style-control-direct:not(:hover, :focus-within)
+				.keyframe-controls:not(:has(.keyframe-nav, [aria-pressed='true']))
+		) {
+		opacity: 0.25;
+	}
+	.style-editor:not(.compact) :global(.inspector .property) {
+		min-height: 44px;
+		padding-inline: 16px;
+		font-size: 13px;
+	}
+	.style-editor:not(.compact) :global(.inspector .property:has(.alignment) .caption) {
+		width: 40%;
+	}
+	.style-editor:not(.compact) :global(.inspector summary) {
+		min-height: 46px;
+		font-size: 14px;
+	}
+	.style-editor:not(.compact) :global(.inspector .style-category-block:first-child) {
+		border-top: 0;
+	}
+	.style-editor:not(.compact) :global(.inspector .style-control-direct-body input[type='color']) {
+		border-radius: 50%;
+		width: 30px;
+		flex: none;
+		overflow: hidden;
+		padding: 0;
+	}
+	.style-editor:not(.compact)
+		:global(
+			.inspector .style-control-direct-body input[type='color']::-webkit-color-swatch-wrapper
+		) {
+		padding: 0;
+	}
+	.style-editor:not(.compact)
+		:global(.inspector .style-control-direct-body input[type='color']::-webkit-color-swatch) {
+		border: 0;
 	}
 </style>

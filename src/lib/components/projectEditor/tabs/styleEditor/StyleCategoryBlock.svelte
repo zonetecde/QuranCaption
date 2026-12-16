@@ -22,6 +22,7 @@
 		showHifz,
 		mushafFontLocked,
 		wordByWordHint,
+		quran = false,
 		isStyleDisabled,
 		getStyleUiCopy
 	}: {
@@ -34,6 +35,7 @@
 		searchActive: boolean;
 		showHifz: boolean;
 		mushafFontLocked: boolean;
+		quran?: boolean;
 		wordByWordHint: 'arabic' | 'translation' | null;
 		isStyleDisabled: (category: Category, style: Style) => boolean;
 		getStyleUiCopy: (key: StyleUiCopyKey) => string;
@@ -43,7 +45,7 @@
 			!searchActive &&
 			(category.id === 'text' || (category.id === 'general' && target !== 'global'))
 	);
-	let expanded = $state<Record<string, boolean>>({ groupTypography: true });
+	let expanded = $state<Record<string, boolean>>({ groupTypography: true, groupBasics: true });
 	let folded = $state<boolean>();
 	const collapsible = $derived(!display.compact && !searchActive);
 	const closed = $derived(
@@ -141,10 +143,31 @@
 							><span class="material-icons-outlined text-accent text-[16px]!"
 								>{expanded[key] ? 'expand_more' : 'chevron_right'}</span
 							>{group.label === 'groupBasics'
-								? $studioLabels.reading()
+								? quran
+									? $studioLabels.quranTab()
+									: $studioLabels.reading()
 								: group.label
 									? getStyleUiCopy(group.label)
-									: getStyleName(category.id, $LL)}</summary
+									: getStyleName(
+											category.id,
+											$LL
+										)}{#if !expanded[key] && !globalState.selectedStyleSubtitles.length}<span
+									class="ms-auto truncate text-xs text-secondary font-normal"
+									>{group.styles
+										.filter((style) =>
+											[
+												'font-family',
+												'font-size',
+												'word-spacing',
+												'letter-spacing',
+												'line-height',
+												'riwayah',
+												'mushaf-style'
+											].includes(style.id)
+										)
+										.map((style) => style.value)
+										.join(' · ')}</span
+								>{/if}</summary
 						>{#if expanded[key]}{@render controls()}{/if}
 					</details>{:else}{@render controls()}{/if}
 			{/each}
@@ -185,7 +208,7 @@
 		align-items: center;
 		gap: 6px;
 		cursor: pointer;
-		padding: 9px 3px;
+		padding: 13px 0;
 		font-size: 13px;
 		font-weight: 600;
 	}

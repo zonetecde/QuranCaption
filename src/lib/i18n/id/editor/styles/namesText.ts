@@ -80,6 +80,8 @@ export default {
 		'border-width': 'Ketebalan garis tepi',
 		'border-color': 'Warna garis tepi',
 		'border-style': 'Gaya garis tepi',
+		'wbw-enable': 'Per kata',
+		'effects-enable': 'Filter',
 		'border-outside': 'Di luar',
 		shadow: 'Efek bayangan',
 		'shadow-enable': 'Aktifkan bayangan',

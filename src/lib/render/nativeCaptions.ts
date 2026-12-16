@@ -258,6 +258,15 @@ function values(source: SceneSource, row: Layer, clip: number | undefined, time:
 		for (const item of category.styles) {
 			const k = item.id as StyleName;
 			if (item.valueType === 'composite') continue;
+			if (category.id === 'word-by-word-highlight' && k !== 'wbw-enable' && !result['wbw-enable'])
+				continue;
+			if (
+				category.id === 'effects' &&
+				k !== 'effects-enable' &&
+				k !== 'opacity' &&
+				!result['effects-enable']
+			)
+				continue;
 			if (
 				target === 'global' &&
 				!/^(overlay-|background-overlay-|fade-duration|anti-collision|spacing|video-frame-)/.test(k)

@@ -24,12 +24,8 @@ function group(
 	looks: Record<string, Value[]>
 ) {
 	const definition = catalog.find((c) => c.id === category)!;
-	const toggle = 'headerStyle' in definition.ui ? definition.ui.headerStyle : undefined;
-	const none: Values = toggle
-		? { [toggle]: false }
-		: Object.fromEntries(
-				definition.styles.filter((s) => keys.includes(s.id)).map((s) => [s.id, s.value])
-			);
+	if (!('headerStyle' in definition.ui)) throw new Error(category);
+	const toggle = definition.ui.headerStyle;
 	const presets = Object.entries(looks).map(([name, values]) => ({
 		name,
 		values: {
@@ -42,10 +38,21 @@ function group(
 		icon: definition.icon,
 		toggle,
 		keys: toggle ? [toggle, ...keys] : keys,
-		presets: [{ name: 'none', values: none }, ...presets]
+		presets
 	};
 }
 
+const wordDefaults = catalog
+	.find((c) => c.id === 'word-by-word-highlight')!
+	.styles.filter((item) => item.id !== 'wbw-enable');
+const wordLooks: Record<string, Values> = {
+	highlight: { 'enable-wbw-highlight': true },
+	progressive: { 'enable-wbw-highlight': true, 'wbw-persist-color': true, 'wbw-color': '#65e6ca' },
+	reveal: { 'wbw-reveal-on-recitation': true },
+	only: { 'wbw-show-current-word-only': true },
+	underline: { 'enable-wbw-underline': true, 'wbw-color': '#73ceff' },
+	wordGlow: { 'enable-wbw-glow': true, 'wbw-glow-color': '#ffb341', 'wbw-glow-blur': 22 }
+};
 export const effectGroups = [
 	group(
 		'background',
@@ -101,7 +108,17 @@ export const effectGroups = [
 		mist: [2, 112, 86],
 		crisp: [0, 115, 146],
 		matte: [0, 82, 76]
-	})
+	}),
+	group(
+		'word-by-word-highlight',
+		wordDefaults.map((item) => item.id),
+		Object.fromEntries(
+			Object.entries(wordLooks).map(([name, patch]) => [
+				name,
+				wordDefaults.map((item) => patch[item.id] ?? (item.value as Value))
+			])
+		)
+	)
 ];
 export type EffectGroup = (typeof effectGroups)[number];
 export type EffectScope = {
@@ -144,26 +161,36 @@ export function effectValues(scope: EffectScope, group: EffectGroup): Values | u
 			: ((style.keyframes.length
 					? style.getValueAt(scope.project.projectEditorState.timeline.cursorPosition)
 					: style.value) as Value);
-		if (styles && clips.some((clip) => styles.getEffectiveValue(key, clip) !== value)) return;
+		if (styles && clips.length > 1) {
+			const frames = styles.getEffectiveKeyframes(key, clips[0]);
+			if (
+				clips.slice(1).some((clip) => {
+					const other = styles.getEffectiveKeyframes(key, clip);
+					return frames.length || other.length
+						? JSON.stringify(frames) !== JSON.stringify(other)
+						: styles.getEffectiveValue(key, clip) !== value;
+				})
+			)
+				return;
+		}
 		values[key] = value;
-		if (key === group.toggle && !value) break;
 	}
 	return values;
 }
 
-/** @param {EffectScope} scope Selection. @param {EffectGroup} group Family. @returns {string|undefined} Shared explicit association or inherited preset. */
-export function effectId(scope: EffectScope, group: EffectGroup) {
-	const global = property(scope, group.keys[0])?.effectId;
-	const ids = scope.clips.map((id) => scope.styles?.effectIds[id]?.[group.category] ?? global);
-	return !ids.length ? global : ids.every((id) => id === ids[0]) ? ids[0] : undefined;
+/** @param {EffectScope} scope Selection. @param {EffectGroup} group Category. @returns {Array} Per-clip preset origins and custom settings. */
+export function origins(scope: EffectScope, group: EffectGroup) {
+	const global = property(scope, group.keys[0])?.quickPreset;
+	return scope.clips.length
+		? scope.clips.map((id) => scope.styles?.quickPresets[id]?.[group.category] ?? global)
+		: [global];
 }
-
 /** @param {EffectScope} scope Selection. @param {EffectGroup} group Family. @param {Values} values Preset. @returns {boolean} Compare whole curves independently of playback. */
 export function matchesEffect(scope: EffectScope, group: EffectGroup, values: Values): boolean {
 	return (scope.clips.length ? scope.clips : [undefined]).every((clip) =>
 		group.keys.every((key) => {
 			const expected = values[key];
-			if (expected === undefined) return true;
+			if (expected === undefined || key === group.toggle) return true;
 			const style = property(scope, key)!;
 			const keys = scope.styles?.getEffectiveKeyframes(key, clip) ?? style.keyframes;
 			return keys.length
@@ -188,6 +215,11 @@ export function availableEffects(scope: EffectScope) {
 export function effectPatch(scope: EffectScope, group: EffectGroup, values: Values) {
 	const patch = new Map<Style, Value>();
 	for (const key of group.keys) {
+		if (
+			scope.layer !== 'arabic' &&
+			(key === 'wbw-show-current-word-only' || key === 'wbw-always-show-verse-number')
+		)
+			continue;
 		const style = property(scope, key);
 		const value = values[key];
 		if (style && value !== undefined) patch.set(style, value);
@@ -196,40 +228,51 @@ export function effectPatch(scope: EffectScope, group: EffectGroup, values: Valu
 }
 
 /** @param {EffectScope} scope Active selection. @param {EffectGroup} group Owning category.
- * @param {Values} values Preset values. @param {string} id Preset identity. @param {boolean} restore Reset all existing keys. @returns {void} One undo step for all clips and fields. */
+ * @param {Values} values Preset values. @param {string} id Preset identity. @param {boolean} restore Reset all existing keys. @param {{values:Values}[]} [presets] Check each clip before replacing its custom settings. @returns {void} One undo step for all clips and fields. */
 export function applyEffect(
 	scope: EffectScope,
 	group: EffectGroup,
 	values: Values,
 	id: string,
-	restore = false
+	restore = false,
+	presets?: { values: Values }[]
 ): void {
 	const { project, styles, clips } = scope;
 	const time = Math.max(0, normalizeTimeMs(project.projectEditorState.timeline.cursorPosition));
 	getProjectSession(project).history.track('apply style effect', () => {
-		if (styles && clips.length)
-			for (const clip of clips) {
-				styles.effectIds[clip] ??= {};
-				styles.effectIds[clip][group.category] = id;
-			}
-		else property(scope, group.keys[0])!.effectId = id;
-		for (const [style, value] of effectPatch(scope, group, values)) {
-			if (restore) {
-				const key = style.id as StyleName;
-				if (styles && clips.length) {
-					for (const clip of clips)
+		const previous = origins(scope, group);
+		for (const [index, clip] of (clips.length ? clips : [undefined]).entries()) {
+			const one = clip === undefined ? scope : { ...scope, clips: [clip] };
+			const old = previous[index];
+			const returning = id === 'custom';
+			if (returning && !old?.custom) continue;
+			const custom =
+				presets && !presets.some((item) => matchesEffect(one, group, item.values))
+					? { id: old?.id ?? '', values: effectValues(one, group)! }
+					: old?.custom;
+			const selection = { id: returning ? custom!.id : id, custom };
+			if (styles && clip !== undefined) {
+				styles.quickPresets[clip] ??= {};
+				styles.quickPresets[clip][group.category] = selection;
+			} else property(scope, group.keys[0])!.quickPreset = selection;
+			const next = returning ? { ...custom!.values, [group.toggle]: true } : values;
+			for (const [style, value] of effectPatch(one, group, next)) {
+				if (restore) {
+					const key = style.id as StyleName;
+					if (styles && clip !== undefined) {
 						for (const frame of styles.overrideKeyframes[clip]?.[key] ?? []) frame.value = value;
-				} else for (const frame of style.keyframes) frame.value = value;
+					} else for (const frame of style.keyframes) frame.value = value;
+				}
+				applyStyleMutation({
+					videoStyle: project.content.videoStyle,
+					style,
+					target: styles?.target,
+					clipIds: one.clips,
+					time: restore ? undefined : time,
+					value,
+					applyBaseValue: (next) => (style.value = next)
+				});
 			}
-			applyStyleMutation({
-				videoStyle: project.content.videoStyle,
-				style,
-				target: styles?.target,
-				clipIds: clips,
-				time: restore ? undefined : time,
-				value,
-				applyBaseValue: (next) => (style.value = next)
-			});
 		}
 	});
 }

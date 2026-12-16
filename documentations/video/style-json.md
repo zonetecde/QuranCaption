@@ -79,8 +79,9 @@ déplacement applique le même delta à chaque clip, en conservant les différen
 réinitialisation locale retire les valeurs et les images clés des seuls clips concernés.
 
 Le projet conserve la référence du preset global sur sa première propriété et les références locales
-dans `effectIds`. Le statut modifié compare les courbes entières. Les JPEG personnels sont remplacés
-avec leurs valeurs dans les préférences.
+dans `quickPresets`, avec les derniers réglages personnalisés. La sélection des Quick Presets
+compare les courbes entières et ignore l’interrupteur de la catégorie. Les JPEG personnels sont
+remplacés avec leurs valeurs dans les préférences.
 
 Pour régénérer les vignettes intégrées après un changement de preset ou du moteur, lancer
 l’application de développement Windows avec

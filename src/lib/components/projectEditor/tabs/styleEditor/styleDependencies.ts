@@ -1,3 +1,33 @@
+import { globalState } from '$lib/runes/globalState.svelte';
+import { ClipWithTranslation } from '$lib/classes/timeline/clips/Clip.svelte';
+import { SpeechTranslation, VerseTranslation } from '$lib/classes/translations/Translation.svelte';
+/** @returns {'arabic'|'translation'|null} Missing timing source for this target. */
+export function getWordByWordHintTarget(): 'arabic' | 'translation' | null {
+	const target = globalState.getStylesState.currentSelection;
+	if (target === 'arabic' && !globalState.getSubtitleTrack.hasWordByWordTimestamps())
+		return 'arabic';
+	if (target === 'translation' && !hasTranslationWbwMappings()) {
+		return 'translation';
+	}
+	return null;
+}
+
+/**
+ * Indique si la traduction sélectionnée possède au moins un mapping WBW.
+ * @returns {boolean} `true` si une range WBW existe pour cette édition.
+ */
+function hasTranslationWbwMappings(): boolean {
+	const target = globalState.getStylesState.currentSelectionTranslation;
+
+	return globalState.getSubtitleTrack.clips.some((clip) => {
+		if (!(clip instanceof ClipWithTranslation)) return false;
+		const translation = clip.translations?.[target];
+		if (translation instanceof SpeechTranslation)
+			return Object.values(translation.parts).some((part) => part.wbwRanges?.length);
+		return translation instanceof VerseTranslation && translation.wbwRanges.length > 0;
+	});
+}
+
 /**
  * Évalue les prérequis du contrôle sur toutes les cibles de la sélection.
  * @param {string} target Cible des styles.
@@ -163,7 +193,8 @@ export function isStyleInactive(
 	if (enabler && id !== enabler && !isFeatureEnabled(enabler)) return true;
 
 	if (category === 'word-by-word-highlight') {
-		if (missingWordTimings) return true;
+		if (id === 'wbw-enable') return false;
+		if (missingWordTimings || !isFeatureEnabled('wbw-enable')) return true;
 
 		if (
 			isFeatureEnabled('wbw-show-current-word-only') &&
@@ -185,7 +216,7 @@ export function isStyleInactive(
 			return !isFeatureEnabled('enable-wbw-current-word-opacity');
 		}
 		if (id === 'wbw-color') {
-			return !isFeatureEnabled('enable-wbw-highlight');
+			return !isFeatureEnabled('enable-wbw-highlight') && !isFeatureEnabled('enable-wbw-underline');
 		}
 		if (id === 'wbw-persist-color') {
 			return ![

@@ -631,6 +631,11 @@
 					: isOverridden()
 						? ' border border-amber-400/60'
 						: ' border border-transparent') +
+			(showControl &&
+			['select', 'color'].includes(style.valueType) &&
+			!['basmala-style', 'istiadha-style', 'font-family'].includes(style.id)
+				? ' inline-field '
+				: '') +
 			(showControl && style.valueType === 'number' ? ' style-control-number' : '') +
 			(disabled ? ' opacity-50 pointer-events-none' : '')}
 		onpointerenter={showSizeGuide}
@@ -656,7 +661,12 @@
 					class={'material-icons-outlined text-secondary ' +
 						(showControl ? 'text-[18px]!' : 'text-[20px]!')}>{style.icon}</span
 				>
-				<span class="text-sm text-primary font-medium"
+				<span
+					title={getStyleDescription(
+						styleLabelId(descriptionId ?? style.id, globalState.currentProject?.kind === 'speech'),
+						$LL
+					)}
+					class="text-sm text-primary font-medium"
 					>{getStyleName(
 						styleLabelId(style.id, globalState.currentProject?.kind === 'speech'),
 						$LL

@@ -30,7 +30,6 @@
 	import { textStyle } from '$lib/editor/selection/textSelection.svelte';
 	import TextInspector from './TextInspector.svelte';
 	import StyleEditorSettings from '../styleEditor/StyleEditorSettings.svelte';
-	let searching = $state(false);
 
 	let {
 		selected,
@@ -466,16 +465,7 @@
 	<header>
 		<span class="material-icons-outlined text-accent">tune</span>
 		<strong class="grow">{$copy.inspector()}</strong>
-		{#if studio && !clip}<button
-				type="button"
-				class="material-icons-outlined"
-				aria-label={$LL.style.searchStyles()}
-				aria-expanded={searching}
-				onclick={() => {
-					searching = !searching;
-					if (!searching) globalState.getStylesState.searchQuery = '';
-				}}>search</button
-			>{/if}
+
 		<button
 			class="ms-auto"
 			type="button"
@@ -520,7 +510,6 @@
 	{/snippet}
 	{#if studio && !clip}
 		<StyleEditorSettings
-			{searching}
 			{layout}
 			layoutMatches={showFades || sections.some((section) => section.visible.length)}
 			layer={textLayer ?? 'global'}

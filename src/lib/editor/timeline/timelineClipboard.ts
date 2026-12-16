@@ -8,7 +8,7 @@ import { identifyClipCopy } from './timelineClipSlices';
 
 export type ClipStyles = {
 	target: string;
-	effects?: StylesData['effectIds'][number];
+	effects?: StylesData['quickPresets'][number];
 	overrides?: StylesData['overrides'][number];
 	keyframes?: StylesData['overrideKeyframes'][number];
 };
@@ -35,14 +35,14 @@ export type TimelineClipboard = {
 export function captureStyles(project: Project, id: number): ClipStyles[] {
 	return project.content.videoStyle.styles
 		.filter(
-			(target) => target.effectIds[id] || target.overrides[id] || target.overrideKeyframes[id]
+			(target) => target.quickPresets[id] || target.overrides[id] || target.overrideKeyframes[id]
 		)
 		.map(
 			(style) =>
 				JSON.parse(
 					JSON.stringify({
 						target: style.target,
-						effects: style.effectIds[id],
+						effects: style.quickPresets[id],
 						overrides: style.overrides[id],
 						keyframes: style.overrideKeyframes[id]
 					})

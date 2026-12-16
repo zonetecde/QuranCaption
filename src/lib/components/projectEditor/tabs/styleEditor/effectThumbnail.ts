@@ -3,6 +3,7 @@ import type { SavedEffect } from '$lib/editor/styles/styleEffects';
 
 /** @param {SavedEffect['values']} values Effect properties. @returns {Promise<string>} Native JPEG stored with the personal preset. */
 export async function renderThumbnail(values: SavedEffect['values']): Promise<string> {
+	const words = values['wbw-enable'];
 	const jpeg = await invoke<ArrayBuffer>('render_preset_preview', {
 		media: { duration: 1, videos: [], audios: [] },
 		timeMs: 500,
@@ -21,15 +22,24 @@ export async function renderThumbnail(values: SavedEffect['values']): Promise<st
 					z: 1,
 					styles: {
 						'font-family': 'Georgia',
-						'font-size': 92,
+						'font-size': words ? 66 : 92,
 						'text-color': '#ffffff',
 						'horizontal-text-alignment': 'center',
 						'vertical-position': 0,
-						width: 76,
+						width: words ? 96 : 76,
 						'fit-text-to-box': false,
 						...values
 					},
-					runs: [{ text: 'Aa' }],
+					runs: words
+						? ['One ', 'Two ', 'Go'].map((text, i) => ({ text, words: [i] }))
+						: [{ text: 'Aa' }],
+					times: words
+						? [
+								[0, 300],
+								[300, 700],
+								[700, 1000]
+							]
+						: [],
 					background: [],
 					ranges: [[0, 1000]]
 				}

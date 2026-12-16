@@ -4647,7 +4647,7 @@ type RootTranslation = {
 			 */
 			'word-by-word-highlight': string;
 			/**
-			 * E​n​a​b​l​e​ ​w​b​w​ ​h​i​g​h​l​i​g​h​t
+			 * H​i​g​h​l​i​g​h​t​ ​c​u​r​r​e​n​t​ ​w​o​r​d
 			 */
 			'enable-wbw-highlight': string;
 			/**
@@ -4659,7 +4659,7 @@ type RootTranslation = {
 			 */
 			'wbw-color': string;
 			/**
-			 * P​e​r​s​i​s​t​ ​W​B​W​ ​e​f​f​e​c​t
+			 * K​e​e​p​ ​e​f​f​e​c​t​ ​o​n​ ​p​a​s​t​ ​w​o​r​d​s
 			 */
 			'wbw-persist-color': string;
 			/**
@@ -4679,7 +4679,7 @@ type RootTranslation = {
 			 */
 			'wbw-underline-thickness': string;
 			/**
-			 * E​n​a​b​l​e​ ​w​b​w​ ​g​l​o​w
+			 * W​o​r​d​ ​g​l​o​w
 			 */
 			'enable-wbw-glow': string;
 			/**
@@ -4699,7 +4699,7 @@ type RootTranslation = {
 			 */
 			'wbw-always-show-verse-number': string;
 			/**
-			 * E​n​a​b​l​e​ ​w​b​w​ ​b​a​c​k​g​r​o​u​n​d
+			 * W​o​r​d​ ​b​a​c​k​g​r​o​u​n​d
 			 */
 			'enable-wbw-background': string;
 			/**
@@ -4707,7 +4707,7 @@ type RootTranslation = {
 			 */
 			'wbw-bg-color': string;
 			/**
-			 * E​n​a​b​l​e​ ​W​B​W​ ​l​i​n​e​ ​b​a​c​k​g​r​o​u​n​d
+			 * L​i​n​e​ ​b​a​c​k​g​r​o​u​n​d
 			 */
 			'enable-wbw-line-background': string;
 			/**
@@ -4810,6 +4810,14 @@ type RootTranslation = {
 			 * B​o​r​d​e​r​ ​S​t​y​l​e
 			 */
 			'border-style': string;
+			/**
+			 * W​o​r​d​ ​b​y​ ​W​o​r​d
+			 */
+			'wbw-enable': string;
+			/**
+			 * F​i​l​t​e​r​s
+			 */
+			'effects-enable': string;
 			/**
 			 * O​u​t​s​i​d​e
 			 */
@@ -5684,6 +5692,14 @@ type RootTranslation = {
 			 * C​h​o​o​s​e​ ​t​h​e​ ​s​t​y​l​e​ ​o​f​ ​t​h​e​ ​b​o​r​d​e​r
 			 */
 			'border-style': string;
+			/**
+			 * E​n​a​b​l​e​ ​w​o​r​d​-​b​y​-​w​o​r​d​ ​e​f​f​e​c​t​s
+			 */
+			'wbw-enable': string;
+			/**
+			 * E​n​a​b​l​e​ ​t​e​x​t​ ​f​i​l​t​e​r​s
+			 */
+			'effects-enable': string;
 			/**
 			 * D​r​a​w​ ​t​h​e​ ​b​o​r​d​e​r​ ​o​u​t​s​i​d​e​ ​t​h​e​ ​c​o​n​t​a​i​n​e​r
 			 */
@@ -11657,9 +11673,57 @@ type RootTranslation = {
 			 */
 			reading: string;
 			/**
-			 * M​o​d​i​f​i​e​d
+			 * Q​u​i​c​k​ ​P​r​e​s​e​t​s
 			 */
-			modified: string;
+			quick: string;
+			/**
+			 * W​o​r​d​ ​b​y​ ​W​o​r​d
+			 */
+			'word-by-word-highlight': string;
+			/**
+			 * H​i​g​h​l​i​g​h​t
+			 */
+			highlight: string;
+			/**
+			 * P​r​o​g​r​e​s​s​i​v​e
+			 */
+			progressive: string;
+			/**
+			 * R​e​v​e​a​l
+			 */
+			reveal: string;
+			/**
+			 * C​u​r​r​e​n​t​ ​w​o​r​d
+			 */
+			only: string;
+			/**
+			 * U​n​d​e​r​l​i​n​e
+			 */
+			underline: string;
+			/**
+			 * G​l​o​w
+			 */
+			wordGlow: string;
+			/**
+			 * T​e​x​t
+			 */
+			textTab: string;
+			/**
+			 * L​a​y​o​u​t
+			 */
+			layoutTab: string;
+			/**
+			 * Q​u​r​a​n
+			 */
+			quranTab: string;
+			/**
+			 * S​e​t​t​i​n​g​s
+			 */
+			controls: string;
+			/**
+			 * R​e​s​t​o​r​e​ ​o​r​i​g​i​n​a​l​ ​p​r​e​s​e​t
+			 */
+			restore: string;
 			/**
 			 * A​c​t​i​v​e​ ​e​f​f​e​c​t​s
 			 */
@@ -18250,7 +18314,7 @@ export type TranslationFunctions = {
 			 */
 			'word-by-word-highlight': () => LocalizedString;
 			/**
-			 * Enable wbw highlight
+			 * Highlight current word
 			 */
 			'enable-wbw-highlight': () => LocalizedString;
 			/**
@@ -18262,7 +18326,7 @@ export type TranslationFunctions = {
 			 */
 			'wbw-color': () => LocalizedString;
 			/**
-			 * Persist WBW effect
+			 * Keep effect on past words
 			 */
 			'wbw-persist-color': () => LocalizedString;
 			/**
@@ -18282,7 +18346,7 @@ export type TranslationFunctions = {
 			 */
 			'wbw-underline-thickness': () => LocalizedString;
 			/**
-			 * Enable wbw glow
+			 * Word glow
 			 */
 			'enable-wbw-glow': () => LocalizedString;
 			/**
@@ -18302,7 +18366,7 @@ export type TranslationFunctions = {
 			 */
 			'wbw-always-show-verse-number': () => LocalizedString;
 			/**
-			 * Enable wbw background
+			 * Word background
 			 */
 			'enable-wbw-background': () => LocalizedString;
 			/**
@@ -18310,7 +18374,7 @@ export type TranslationFunctions = {
 			 */
 			'wbw-bg-color': () => LocalizedString;
 			/**
-			 * Enable WBW line background
+			 * Line background
 			 */
 			'enable-wbw-line-background': () => LocalizedString;
 			/**
@@ -18413,6 +18477,14 @@ export type TranslationFunctions = {
 			 * Border Style
 			 */
 			'border-style': () => LocalizedString;
+			/**
+			 * Word by Word
+			 */
+			'wbw-enable': () => LocalizedString;
+			/**
+			 * Filters
+			 */
+			'effects-enable': () => LocalizedString;
 			/**
 			 * Outside
 			 */
@@ -19287,6 +19359,14 @@ export type TranslationFunctions = {
 			 * Choose the style of the border
 			 */
 			'border-style': () => LocalizedString;
+			/**
+			 * Enable word-by-word effects
+			 */
+			'wbw-enable': () => LocalizedString;
+			/**
+			 * Enable text filters
+			 */
+			'effects-enable': () => LocalizedString;
 			/**
 			 * Draw the border outside the container
 			 */
@@ -25094,9 +25174,57 @@ export type TranslationFunctions = {
 			 */
 			reading: () => LocalizedString;
 			/**
-			 * Modified
+			 * Quick Presets
 			 */
-			modified: () => LocalizedString;
+			quick: () => LocalizedString;
+			/**
+			 * Word by Word
+			 */
+			'word-by-word-highlight': () => LocalizedString;
+			/**
+			 * Highlight
+			 */
+			highlight: () => LocalizedString;
+			/**
+			 * Progressive
+			 */
+			progressive: () => LocalizedString;
+			/**
+			 * Reveal
+			 */
+			reveal: () => LocalizedString;
+			/**
+			 * Current word
+			 */
+			only: () => LocalizedString;
+			/**
+			 * Underline
+			 */
+			underline: () => LocalizedString;
+			/**
+			 * Glow
+			 */
+			wordGlow: () => LocalizedString;
+			/**
+			 * Text
+			 */
+			textTab: () => LocalizedString;
+			/**
+			 * Layout
+			 */
+			layoutTab: () => LocalizedString;
+			/**
+			 * Quran
+			 */
+			quranTab: () => LocalizedString;
+			/**
+			 * Settings
+			 */
+			controls: () => LocalizedString;
+			/**
+			 * Restore original preset
+			 */
+			restore: () => LocalizedString;
 			/**
 			 * Active effects
 			 */

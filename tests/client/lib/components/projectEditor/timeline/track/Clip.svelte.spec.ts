@@ -1310,10 +1310,18 @@ it('previews and stacks independent effects, then edits selected clips without l
 	expect(clay.getAttribute('aria-pressed')).toBe('true');
 	styles.setStyle('background-opacity', 0.3);
 	await tick();
-	expect(clay.textContent).toContain('Modified');
+	const custom = container.querySelector<HTMLButtonElement>('.card.custom')!;
+	expect(custom.getAttribute('aria-pressed')).toBe('true');
+	container.querySelector<HTMLButtonElement>('.card')!.click();
+	await tick();
+	expect(clay.getAttribute('aria-pressed')).toBe('false');
+	custom.click();
+	await tick();
+	expect(styles.findStyle('background-opacity')?.value).toBe(0.3);
+	expect(custom.getAttribute('aria-pressed')).toBe('true');
 	container.querySelector<HTMLButtonElement>('[title$="· Terracotta"]')!.click();
 	await tick();
-	expect(clay.textContent).not.toContain('Modified');
+	expect(clay.getAttribute('aria-pressed')).toBe('true');
 	expect(styles.findStyle('background-opacity')?.value).toBe(0.88);
 	container.querySelector<HTMLButtonElement>('[data-family=outline]')!.click();
 	await tick();
@@ -1346,15 +1354,22 @@ it('previews and stacks independent effects, then edits selected clips without l
 	const restored = decodeProject(
 		JSON.parse(JSON.stringify(encodeProject(project)))
 	).content.videoStyle.getStylesOfTarget('arabic');
-	expect(restored.effectIds[first.id].outline).toBe('blue');
-	expect(restored.findStyle('background-enable')?.effectId).toBe('clay');
+	expect(restored.quickPresets[first.id].outline?.id).toBe('blue');
+	expect(restored.quickPresets[first.id].outline?.custom?.values['text-outline']).toBe(7);
+	expect(restored.quickPresets[second.id].outline?.custom).toBeUndefined();
+	expect(restored.findStyle('background-enable')?.quickPreset?.id).toBe('clay');
+	expect(
+		restored.findStyle('background-enable')?.quickPreset?.custom?.values['background-opacity']
+	).toBe(0.3);
 	expect(restored.getEffectiveValue('text-outline', first.id, 300)).toBe(4);
 	expect(restored.getEffectiveValue('background-color', second.id)).toBe('#223344');
 	expect(ProjectHistoryManager.undo()).toBe(true);
 	expect(styles.getEffectiveValue('text-outline', first.id, 300)).toBe(7);
 	expect(styles.getEffectiveValue('text-outline', second.id)).toBe(1.5);
 	await tick();
-	container.querySelector<HTMLButtonElement>('[data-effect-group="outline"] .card')!.click();
+	container
+		.querySelector<HTMLButtonElement>('[data-effect-group="outline"] input[type=checkbox]')!
+		.click();
 	expect(styles.getEffectiveValue('outline-enable', first.id)).toBe(false);
 	expect(styles.getEffectiveValue('outline-enable', second.id)).toBe(false);
 	expect(styles.getEffectiveValue('outline-enable')).toBe(true);

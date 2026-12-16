@@ -95,10 +95,12 @@ it('composes a mixed speech paragraph and a trimmed translation identically afte
 	translations.versesTranslations.English = { '1:1': 'first second third fourth' };
 	const video = await VideoStyle.getDefaultVideoStyle([edition], 'speech');
 	project.content.videoStyle = video;
+	video.getStylesOfTarget('arabic').setStyle('wbw-enable', true);
 	video.getStylesOfTarget('arabic').setStyle('enable-wbw-highlight', true);
 	video.getStylesOfTarget('arabic').setStyle('text-orientation', 'ltr');
 	video.getStylesOfTarget('arabic-citation').setStyleForClips([clip.id], 'text-color', '#452dee');
 	video.getStylesOfTarget('English-citation').setStyle('font-size', 66);
+	video.getStylesOfTarget('English').setStyle('wbw-enable', true);
 	video.getStylesOfTarget('English').setStyle('enable-wbw-highlight', true);
 	const flags = { bold: true, italic: false, underline: false };
 	toggleSpeechInlineStyles(
@@ -221,6 +223,7 @@ it('merges source clips and preserves the times of every word in the salawat sym
 	track.clips = [clip, next];
 	const video = await VideoStyle.getDefaultVideoStyle([], 'speech');
 	project.content.videoStyle = video;
+	video.getStylesOfTarget('arabic').setStyle('wbw-enable', true);
 	video.getStylesOfTarget('arabic').setStyle('enable-wbw-highlight', true);
 	video.getStylesOfTarget('arabic').setStyle('salawat-as-symbol', true);
 	const source = nativeCaptions(project, 30)[0].rows.find((r) => r.id === 'arabic')!;

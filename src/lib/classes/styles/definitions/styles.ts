@@ -35,6 +35,7 @@ export default [
 					id: 'verseNumber',
 					styleIds: [
 						'show-verse-number',
+						'verse-number-color',
 						'verse-number-new-line',
 						'verse-number-format',
 						'verse-number-position',
@@ -365,7 +366,7 @@ export default [
 				},
 				{
 					id: 'colors',
-					styleIds: ['text-color', 'verse-number-color', 'opacity']
+					styleIds: ['text-color', 'opacity']
 				},
 				{
 					id: 'spacing',
@@ -484,6 +485,7 @@ export default [
 		description: 'Apply timed word-by-word effects when WBW timestamps are available',
 		icon: 'lyrics',
 		ui: {
+			headerStyle: 'wbw-enable',
 			panel: {
 				id: 'word-by-word',
 				icon: 'format_paint',
@@ -533,6 +535,14 @@ export default [
 			]
 		},
 		styles: [
+			{
+				id: 'wbw-enable',
+				name: 'Word by Word',
+				description: 'Enable Word by Word',
+				value: false,
+				valueType: 'boolean',
+				icon: 'toggle_on'
+			},
 			{
 				id: 'wbw-show-current-word-only',
 				name: 'Show current word only',
@@ -1214,6 +1224,7 @@ export default [
 		description: 'Add visual effects and filters to enhance subtitle appearance',
 		icon: 'auto_fix_high',
 		ui: {
+			headerStyle: 'effects-enable',
 			panel: {
 				id: 'effects',
 				icon: 'auto_fix_high',
@@ -1224,6 +1235,14 @@ export default [
 		},
 		styles: [
 			textDefaults['opacity'],
+			{
+				id: 'effects-enable',
+				name: 'Filters',
+				description: 'Enable Filters',
+				value: false,
+				valueType: 'boolean',
+				icon: 'toggle_on'
+			},
 			{
 				id: 'blur',
 				name: 'Blur Effect',

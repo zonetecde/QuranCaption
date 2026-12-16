@@ -1,12 +1,12 @@
 <script lang="ts">
 	import StyleControl from './Style.svelte';
-	import { isStyleInactive } from './styleDependencies';
+	import { getWordByWordHintTarget, isStyleInactive } from './styleDependencies';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
 	import {
 		applyEffect,
-		effectId,
+		origins,
 		matchesEffect,
 		property,
 		availableEffects,
@@ -45,27 +45,43 @@
 			const items = [
 				...group.presets.map(({ name, values }) => ({
 					id: name,
-					name: name === 'none' ? $LL.common.none() : $copy[name as keyof typeof $copy](),
+					name: $copy[name as keyof typeof $copy](),
 					values,
 					saved: undefined as SavedEffect | undefined
 				})),
 				...settings.effectPresets
 					.filter((p) => p.category === group.category)
 					.map((saved) => ({ ...saved, saved }))
-			];
-			const source = effectId(scope, group);
-			const original = items.find((i) => i.id === source);
-			const disabled = matchesEffect(scope, group, items[0].values);
-			const active = disabled
-				? items[0]
-				: original?.id !== 'none' && original
+			].filter((item) => layer === 'arabic' || !item.values['wbw-show-current-word-only']);
+			const sources = origins(scope, group);
+			const original = items.find((item) => sources.every((source) => source?.id === item.id));
+			const active =
+				original && matchesEffect(scope, group, original.values)
 					? original
-					: items.slice(1).find((i) => matchesEffect(scope, group, i.values));
-			const modified = !!active && !matchesEffect(scope, group, active.values);
+					: items.find((item) => matchesEffect(scope, group, item.values));
+			const toggle = property(scope, group.toggle)!;
+			const disabled = (scope.clips.length ? scope.clips : [undefined]).every((clip) => {
+				const frames = scope.styles?.getEffectiveKeyframes(group.toggle, clip) ?? toggle.keyframes;
+				return frames.length
+					? frames.every((f) => !f.value)
+					: !(scope.styles?.getEffectiveValue(group.toggle, clip) ?? toggle.value);
+			});
+			const advanced =
+				group.category === 'background'
+					? ['background-horizontal-padding', 'always-show', 'time-ranges', 'background-css']
+					: group.category === 'word-by-word-highlight'
+						? [
+								'wbw-reveal-specific-word-style',
+								'wbw-keep-specific-word-style',
+								'wbw-current-word-custom-css'
+							]
+						: [];
 			return {
 				active,
 				current,
-				modified,
+				original,
+				advanced,
+				canRecall: sources.every((source) => !!source?.custom),
 				disabled,
 				group,
 				title,
@@ -85,6 +101,7 @@
 
 	/** @param {EffectGroup} group Effect family. @returns {string} Localized inspector label. */
 	function label(group: EffectGroup): string {
+		if (group.category === 'word-by-word-highlight') return $copy['word-by-word-highlight']();
 		return group.category === 'effects' ? $copy.filters() : getStyleName(group.category, $LL);
 	}
 
@@ -215,12 +232,12 @@
 		<div class="overflow-y-auto min-h-0 px-3 pb-3" bind:this={list}>
 			{#if chosen}
 				{#key chosen.group.category}
-					{@const { group, visible, active, current, modified } = chosen}
+					{@const { group, visible, active, current, original, advanced } = chosen}
 					{@const toggle = group.toggle && property(scope, group.toggle)}
 					{@const target = scope.styles?.target}
 					<section data-effect-group={group.category}>
 						<div class="flex items-center gap-1 py-2">
-							<strong class="grow">{label(group)}</strong>
+							<strong class="grow truncate" title={label(group)}>{chosen.title}</strong>
 							<button
 								type="button"
 								class="icon"
@@ -236,7 +253,8 @@
 									applyValueSimple={(v) => (toggle.value = v)}
 								/>{/if}
 						</div>
-						<div class="cards">
+						<h5>{$copy.quick()}</h5>
+						<div class="cards" class:many={visible.length > 3}>
 							{#each visible as item (item.id)}
 								{@const saved = item.saved}
 								<div class="relative">
@@ -244,7 +262,7 @@
 										type="button"
 										class="card"
 										title={item.name}
-										aria-pressed={active?.id === item.id}
+										aria-pressed={active?.id === item.id && (!chosen.disabled || !!original)}
 										onpointerenter={(event) => {
 											clear();
 											if (hover && event.pointerType !== 'touch' && !event.buttons)
@@ -254,19 +272,21 @@
 										onpointercancel={clear}
 										onclick={() => {
 											clear();
-											applyEffect(scope, group, item.values, item.id);
+											applyEffect(
+												scope,
+												group,
+												item.values,
+												item.id,
+												false,
+												!active && (!chosen.disabled || !!original) ? chosen.items : undefined
+											);
 										}}
 									>
-										{#if item.id === 'none'}<span class="sample material-icons-outlined">block</span
-											>{:else}<img
-												class="sample"
-												alt=""
-												src={saved?.thumbnail ?? '/effects/' + item.id + '.jpg'}
-											/>{/if}
-										<span class="block truncate px-1 py-1">{item.name}</span>
-										{#if active === item && modified}<small class="block text-accent"
-												>{$copy.modified()}</small
-											>{/if}
+										<img
+											class="sample"
+											alt=""
+											src={saved?.thumbnail ?? '/effects/' + item.id + '.jpg'}
+										/><span class="block truncate px-1 py-1">{item.name}</span>
 									</button>
 									{#if saved}
 										<div class="manage">
@@ -305,43 +325,71 @@
 										</div>
 									{/if}
 								</div>{/each}
-						</div>
-						<div class="flex items-center gap-2 py-2">
-							<strong class="grow truncate"
-								>{active?.name ?? (current ? $LL.common.custom() : $LL.style.mixedValue())}</strong
+							<button
+								type="button"
+								class="card custom"
+								aria-pressed={!active && !!current && (!chosen.disabled || !!original)}
+								onclick={() => {
+									clear();
+									if (chosen.canRecall && (active || chosen.disabled))
+										applyEffect(scope, group, {}, 'custom');
+									else {
+										if (chosen.disabled)
+											applyEffect(scope, group, { [group.toggle]: true }, original?.id ?? '');
+										list
+											?.querySelector<HTMLElement>(
+												'.style-control-list input,.style-control-list select'
+											)
+											?.focus();
+									}
+								}}
+								><span class="sample material-icons-outlined">tune</span><span
+									class="block truncate px-1 py-1">{$LL.common.custom()}</span
+								></button
 							>
-							{#if modified && active}<button
-									type="button"
-									class="icon material-icons-outlined"
-									title={$LL.common.reset() + ' · ' + active.name}
-									onclick={() => applyEffect(scope, group, active.values, active.id, true)}
-									>restart_alt</button
-								>{/if}
 						</div>
-						{#snippet control(key: (typeof group.keys)[number])}
-							{@const style = property(scope, key)}
-							{#if style}<StyleControl
-									{style}
-									{target}
-									showControl
-									disabled={false}
-									applyValueSimple={(v) => (style.value = v)}
-								/>{/if}
-						{/snippet}
-						{#if !chosen.disabled || !toggle}
-							{#each group.keys as key (key)}{#if key !== group.toggle && key !== 'background-horizontal-padding'}{@render control(
-										key
-									)}{/if}{/each}
-							{#if group.category === 'background'}
-								<details>
-									<summary>{$LL.style.groupAdvanced()}</summary>
-									{#each ['background-horizontal-padding', 'always-show', 'time-ranges', 'background-css'] as id (id)}
-										{#if !isStyleInactive(target!, group.category, id, (key) => (scope.clips.length ? scope.clips : [undefined]).map( (clip) => scope.styles!.getEffectiveValue(key as (typeof group.keys)[number], clip) ), false)}{@render control(
-												id as (typeof group.keys)[number]
-											)}{/if}
-									{/each}
-								</details>
-							{/if}
+						{#if !chosen.disabled}<div class="flex items-center gap-2 py-2">
+								<h5 class="grow">{current ? $copy.controls() : $LL.style.mixedValue()}</h5>
+								{#if !active && original}<button
+										type="button"
+										class="icon material-icons-outlined"
+										title={$copy.restore() + ' · ' + original.name}
+										onclick={() => applyEffect(scope, group, original.values, original.id, true)}
+										>restart_alt</button
+									>{/if}
+							</div>
+							{#snippet control(key: (typeof group.keys)[number])}
+								{@const style = property(scope, key)}
+								{#if style && (group.category !== 'word-by-word-highlight' || layer === 'arabic' || !['wbw-show-current-word-only', 'wbw-always-show-verse-number'].includes(key)) && (!scope.styles || !isStyleInactive(target!, group.category, key, (id) => (scope.clips.length ? scope.clips : [undefined]).map( (clip) => scope.styles!.getEffectiveValue(id as typeof key, clip) ), false))}<StyleControl
+										{style}
+										{target}
+										showControl
+										disabled={[
+											'wbw-line-background-height',
+											'wbw-line-background-position'
+										].includes(key) &&
+											!!scope.styles?.getEffectiveValue('line-background-enable', scope.clips[0])}
+										applyValueSimple={(v) => (style.value = v)}
+									/>{/if}
+							{/snippet}
+							{#if group.category === 'word-by-word-highlight' && getWordByWordHintTarget()}<p
+									class="text-xs text-secondary py-2"
+								>
+									{layer === 'arabic'
+										? $LL.style.wbwMissingInfo()
+										: $LL.style.translationWbwMissingMappingInfo()}
+								</p>{/if}
+							<div class="style-control-list">
+								{#each group.keys as key (key)}{#if key !== group.toggle && !advanced.includes(key)}{@render control(
+											key
+										)}{/if}{/each}
+								{#if advanced.length}<details>
+										<summary>{$LL.style.groupAdvanced()}</summary
+										>{#each advanced as key (key)}{@render control(
+												key as typeof group.toggle
+											)}{/each}
+									</details>{/if}
+							</div>
 						{/if}
 					</section>
 				{/key}
@@ -355,7 +403,7 @@
 							onclick={() => {
 								search = '';
 								inspector.category = item.group.category;
-							}}>• {item.active?.name ?? item.title}{item.modified ? ' *' : ''}</button
+							}}>• {item.active?.name ?? item.title}</button
 						>{/each}
 				</div>
 			</div>
@@ -364,6 +412,41 @@
 </aside>
 
 <style>
+	h5 {
+		font-size: 11px;
+		font-weight: 600;
+		letter-spacing: 0.045em;
+		text-transform: uppercase;
+		color: var(--text-secondary);
+		padding: 6px 0;
+	}
+	.custom {
+		border-style: dashed;
+	}
+	.custom .sample {
+		background: transparent;
+		color: inherit;
+	}
+	.card {
+		position: relative;
+	}
+	.card[aria-pressed='true']:after {
+		content: '✓';
+		position: absolute;
+		inset-block-start: 3px;
+		inset-inline-end: 3px;
+		border-radius: 50%;
+		background: var(--accent-primary);
+		color: var(--bg-primary);
+		width: 16px;
+		line-height: 16px;
+	}
+	.style-control-list {
+		display: grid;
+		gap: 8px;
+		grid-template-columns: minmax(0, 1fr);
+	}
+
 	@container (max-width:320px) {
 		.categories.categories {
 			padding: 5px;
@@ -376,7 +459,7 @@
 	}
 	.categories {
 		display: grid;
-		grid-template-columns: repeat(4, minmax(0, 1fr));
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 3px;
 		padding: 8px;
 		border-bottom: 1px solid var(--border-color);
@@ -466,17 +549,42 @@
 		width: 100%;
 		font-size: 12px;
 		min-width: 0;
-		height: 32px;
+		height: 34px;
 	}
 	.cards {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(min(100%, 88px), 1fr));
+		grid-template-columns: repeat(4, minmax(0, 1fr));
 		gap: 7px;
+	}
+	@container (max-width:365px) {
+		.cards {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+	}
+	@container (min-width:440px) {
+		.cards.many {
+			grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
+		}
+	}
+	.card .truncate {
+		white-space: normal;
+		overflow-wrap: anywhere;
+		line-height: 15px;
+		display: grid;
+		place-items: center;
+		min-height: 26px;
+	}
+	.card {
+		height: 100%;
+		display: flex;
+		flex-direction: column;
+	}
+	.card .truncate {
+		flex: 1;
 	}
 	.card {
 		width: 100%;
 		overflow: hidden;
-		display: block;
 		border: 1px solid var(--border-color);
 		border-radius: 6px;
 		background: var(--bg-primary);

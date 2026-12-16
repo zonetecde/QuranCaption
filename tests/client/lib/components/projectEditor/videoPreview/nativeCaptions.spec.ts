@@ -292,9 +292,11 @@ test('uses the frozen Arabic and translated word timings and interpolates overri
 		project.content.projectTranslation.addedTranslationEditions
 	);
 	const styles = project.content.videoStyle;
+	styles.getStylesOfTarget('fr').setStyle('wbw-enable', true);
 	styles.getStylesOfTarget('fr').setStyle('enable-wbw-highlight', true);
 	const arabic = styles.getStylesOfTarget('arabic');
 	arabic.setStyle('font-family', 'Hafs');
+	arabic.setStyle('wbw-enable', true);
 	arabic.setStyle('enable-wbw-highlight', true);
 	arabic.overrides[clip.id] = { opacity: 0.2 };
 	arabic.setKeyframe('opacity', 0, 0.2, [clip.id]);

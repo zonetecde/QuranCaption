@@ -85,6 +85,8 @@ export default {
 		'border-width': 'ضبط عرض الحدود',
 		'border-color': 'ضبط لون الحدود',
 		'border-style': 'اختر نمط الحدود',
+		'wbw-enable': 'تفعيل تأثيرات كلمة بكلمة',
+		'effects-enable': 'تفعيل فلاتر النص',
 		'border-outside': 'رسم الحدود خارج حاوية النص',
 		shadow: 'أضف تأثيرات الظل إلى النص والحاويات',
 		'shadow-enable': 'تمكين أو تعطيل تأثيرات الظل',

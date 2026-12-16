@@ -297,6 +297,20 @@
 				aria-label={label}
 				onchange={(e) => toggleFit(e.currentTarget.checked)}
 			/>
+		{:else if embedded && (id === 'horizontal-text-alignment' || id === 'vertical-text-alignment')}
+			<div class="alignment" dir="ltr">
+				{#each style.options ?? [] as option (option)}
+					<button
+						type="button"
+						class="material-icons-outlined"
+						title={options[option] ?? option}
+						aria-label={options[option] ?? option}
+						aria-pressed={!mixed && value === option}
+						onclick={() => edit(id, option)}
+						>{(id === 'horizontal-text-alignment' ? 'format_align_' : 'vertical_align_') +
+							option}</button
+					>{/each}
+			</div>
 		{:else if style.valueType === 'select'}
 			<select
 				aria-label={label}
@@ -410,7 +424,7 @@
 	{#each sections as section (section.icon)}
 		{#if section.visible.length}
 			<details
-				open={!embedded || !!globalState.getStylesState.searchQuery}
+				open={!embedded || section === sections[0] || !!globalState.getStylesState.searchQuery}
 				ontoggle={(e) => (expanded[section.icon] = e.currentTarget.open)}
 			>
 				<summary>
@@ -438,6 +452,24 @@
 </div>
 
 <style>
+	.alignment {
+		display: flex;
+		background: var(--bg-primary);
+		border-radius: 6px;
+		flex: 1;
+	}
+	.alignment button {
+		flex: 1;
+		padding: 6px 0;
+		font-size: 18px;
+		border-radius: 5px;
+	}
+	.alignment button:hover,
+	.alignment button[aria-pressed='true'] {
+		color: var(--accent-primary);
+		background: var(--bg-accent);
+	}
+
 	.edit-style {
 		gap: 4px;
 		color: var(--accent-primary);

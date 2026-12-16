@@ -11,12 +11,12 @@ import { Utilities } from '$lib/core/Utilities';
 
 type Data = Record<string, unknown>;
 type Values = {
-	effects?: Record<string, string>;
+	effects?: Record<string, NonNullable<Style['quickPreset']>>;
 	values: Data;
 	curves?: Record<string, StyleKeyframe[]>;
 };
 type Stored = Values & {
-	effectIds?: StylesData['effectIds'];
+	quickPresets?: StylesData['quickPresets'];
 	overrides?: StylesData['overrides'];
 	overrideKeyframes?: StylesData['overrideKeyframes'];
 };
@@ -30,7 +30,7 @@ function collect(properties: Style[]): Values {
 			style.valueType === 'composite' && Array.isArray(style.value)
 				? collect(style.value as Style[])
 				: style.value;
-		if (style.effectId) (block.effects ??= {})[id] = style.effectId;
+		if (style.quickPreset) (block.effects ??= {})[id] = style.quickPreset;
 		if (style.keyframes.length) (block.curves ??= {})[id] = style.keyframes;
 	}
 	return block;
@@ -41,10 +41,10 @@ function collect(properties: Style[]): Values {
 export function saveStyles(styles: StylesData[], preset = false): { styles: Data[] } {
 	return JSON.parse(
 		JSON.stringify({
-			styles: styles.map(({ target, categories, overrides, effectIds, overrideKeyframes }) => ({
+			styles: styles.map(({ target, categories, overrides, quickPresets, overrideKeyframes }) => ({
 				target,
 				...collect(categories.flatMap((c) => c.styles)),
-				...(!preset && Object.keys(effectIds).length ? { effectIds } : {}),
+				...(!preset && Object.keys(quickPresets).length ? { quickPresets } : {}),
 				...(!preset && Object.keys(overrides).length ? { overrides } : {}),
 				...(!preset && Object.keys(overrideKeyframes).length ? { overrideKeyframes } : {})
 			}))
@@ -105,7 +105,7 @@ function restore(block: Values, styles: Style[]): void {
 			if (style.valueType === 'composite') restore(value as Values, style.value as Style[]);
 			else style.value = checked(style, value);
 		}
-		style.effectId = block.effects?.[style.id];
+		style.quickPreset = block.effects?.[style.id];
 		const frames = curves?.[style.id];
 		if (frames !== undefined) style.keyframes = curve(style, frames);
 	}
@@ -126,7 +126,7 @@ export function readStyles(data: Data, preset = false): StylesData[] {
 			target.categories.flatMap((c) => c.styles)
 		);
 		if (preset) return target;
-		if (row.effectIds) target.effectIds = row.effectIds;
+		if (row.quickPresets) target.quickPresets = row.quickPresets;
 		for (const [clip, props] of Object.entries(row.overrides ?? {})) {
 			for (const [name, v] of Object.entries(props)) {
 				const id = name as StyleName;

@@ -14,7 +14,7 @@ export class StylesData extends SerializableBase {
 
 	// Overrides spécifiques aux clips sélectionnés
 	overrides: { [clipId: number]: { [styleId in StyleName]?: StyleOverrideValue } } = $state({});
-	effectIds: Record<number, Record<string, string>> = $state({});
+	quickPresets: Record<number, Record<string, NonNullable<Style['quickPreset']>>> = $state({});
 	overrideKeyframes: {
 		[clipId: number]: { [styleId in StyleName]?: StyleKeyframe[] };
 	} = $state({});

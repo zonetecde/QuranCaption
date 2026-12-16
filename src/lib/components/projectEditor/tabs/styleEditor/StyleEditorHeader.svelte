@@ -15,13 +15,12 @@
 		panels,
 		openPresetLibrary,
 		getPanelLabel,
-		selectPanel,
-		searching = false
+		selectPanel
 	}: {
 		panels: StylePanel[];
 		openPresetLibrary: () => void;
 		getPanelLabel: (panel: StylePanel) => string;
-		searching?: boolean;
+
 		selectPanel: (panelId: string) => void;
 	} = $props();
 
@@ -221,32 +220,31 @@
 			</div>
 		{/if}
 	{/if}
-	{#if display.compact || searching || globalState.getStylesState.searchQuery}<div class="relative">
-			<span
-				class="material-icons-outlined absolute top-1/2 start-2.5 -translate-y-1/2 text-sm text-secondary"
-				>search</span
+	<div class="relative">
+		<span
+			class="material-icons-outlined absolute top-1/2 start-2.5 -translate-y-1/2 text-sm text-secondary"
+			>search</span
+		>
+		<input
+			type="text"
+			role="searchbox"
+			placeholder={$LL.style.searchStyles()}
+			aria-label={$LL.style.searchStyles()}
+			class="w-full rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] py-1.5 pe-8 ps-9! text-sm focus:ring-1 focus:ring-white/20"
+			bind:value={globalState.getStylesState.searchQuery}
+		/>
+		{#if globalState.getStylesState.searchQuery}
+			<button
+				type="button"
+				title={$LL.editor.clearSearch()}
+				aria-label={$LL.editor.clearSearch()}
+				onclick={() => (globalState.getStylesState.searchQuery = '')}
+				class="absolute top-1/2 end-2 -translate-y-1/2 text-secondary hover:text-primary"
 			>
-			<input
-				type="text"
-				role="searchbox"
-				placeholder={$LL.style.searchStyles()}
-				aria-label={$LL.style.searchStyles()}
-				class="w-full rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] py-1.5 pe-8 ps-9! text-sm focus:ring-1 focus:ring-white/20"
-				bind:value={globalState.getStylesState.searchQuery}
-			/>
-			{#if globalState.getStylesState.searchQuery}
-				<button
-					type="button"
-					title={$LL.editor.clearSearch()}
-					aria-label={$LL.editor.clearSearch()}
-					onclick={() => (globalState.getStylesState.searchQuery = '')}
-					class="absolute top-1/2 end-2 -translate-y-1/2 text-secondary hover:text-primary"
-				>
-					<span class="material-icons-outlined text-sm">close</span>
-				</button>
-			{/if}
-		</div>
-	{/if}
+				<span class="material-icons-outlined text-sm">close</span>
+			</button>
+		{/if}
+	</div>
 	{#if globalState.selectedStyleSubtitles.length > 0 && (display.compact || visualMergeSelection || activeVisualMergeGroupId)}
 		{#if display.compact}
 			<div class="style-selection-context">
@@ -336,7 +334,7 @@
 		</div>
 	{/if}
 
-	{#if display.compact && !(globalState.getStylesState.getCurrentSelection() === 'global' && globalState.selectedStyleSubtitles.length > 0) && !(globalState.getStylesState.currentSelection === 'translation' && globalState.getProjectTranslation.addedTranslationEditions.length === 0)}
+	{#if (display.compact || panels.length > 1) && !(globalState.getStylesState.getCurrentSelection() === 'global' && globalState.selectedStyleSubtitles.length > 0) && !(globalState.getStylesState.currentSelection === 'translation' && globalState.getProjectTranslation.addedTranslationEditions.length === 0)}
 		<div class="style-panel-tabs" aria-label={$LL.style.styleEditor()}>
 			{#each panels as panel (panel.id)}
 				<button
@@ -358,7 +356,7 @@
 
 <style>
 	.studio {
-		padding: 6px 8px;
+		padding: 6px 14px 0;
 		display: grid;
 		gap: 6px;
 		max-height: 42%;
@@ -369,10 +367,6 @@
 	}
 	.studio:not(:has(> *)) {
 		display: none;
-	}
-	.studio input {
-		font-size: 12px;
-		padding-block: 4px;
 	}
 
 	.style-target-tab {
@@ -475,5 +469,42 @@
 		.style-target-tab {
 			padding-inline: 0.35rem;
 		}
+	}
+	.studio input {
+		height: 36px;
+		font-size: 13px;
+		background: var(--bg-primary);
+	}
+	.studio .style-panel-tabs {
+		display: flex;
+		gap: 6px;
+	}
+	.studio .style-panel-tab {
+		flex: 1;
+		min-width: 0;
+		display: block;
+		text-align: center;
+		font-size: 13px;
+		line-height: 20px;
+		padding: 9px 2px;
+		background: transparent;
+		border: 0;
+		border-bottom: 2px solid transparent;
+		border-radius: 0;
+		color: var(--text-secondary);
+	}
+	.studio .style-panel-tab:hover,
+	.studio .style-panel-tab-active {
+		color: var(--accent-primary);
+		border-color: currentColor;
+	}
+	.studio .style-panel-tab span:first-child {
+		display: none;
+	}
+	.studio .style-panel-tab span:last-child {
+		display: block;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 </style>

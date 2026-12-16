@@ -13,23 +13,15 @@
 	} from '$lib/editor/selection/textSelection.svelte';
 	import { tick, untrack, type Snippet } from 'svelte';
 	import PresetLibrary from './presets/components/PresetLibrary.svelte';
-	import {
-		CustomTextClip,
-		PredefinedSubtitleClip,
-		ClipWithTranslation
-	} from '$lib/classes/timeline/clips/Clip.svelte';
+	import { CustomTextClip, PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import type { Category, Style, StyleName } from '$lib/classes/styles';
-	import {
-		SpeechTranslation,
-		VerseTranslation
-	} from '$lib/classes/translations/Translation.svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import CustomContentPanel from './custom/CustomContentPanel.svelte';
 	import StyleCategoryBlock from './StyleCategoryBlock.svelte';
 	import StyleEditorHeader from './StyleEditorHeader.svelte';
 	import { getVisibleCustomStyles } from './custom/customContentStyleUtils';
-	import { styleLabelId, isStyleInactive } from './styleDependencies';
+	import { getWordByWordHintTarget, styleLabelId, isStyleInactive } from './styleDependencies';
 	import { isGlobalClipStyleId } from '$lib/classes/styles/styleRuntime';
 	import type {
 		StyleControlGroup,
@@ -44,7 +36,7 @@
 		layer,
 		layout,
 		layoutMatches,
-		searching = false,
+
 		presetLibraryOpen,
 		revealSettings,
 		openPresetLibrary,
@@ -53,7 +45,7 @@
 		layer?: string;
 		layout?: Snippet;
 		layoutMatches?: boolean;
-		searching?: boolean;
+
 		presetLibraryOpen: boolean;
 		revealSettings?: () => void;
 		openPresetLibrary: () => void;
@@ -93,9 +85,6 @@
 	const styleSearchQuery = $derived(() =>
 		globalState.getStylesState.searchQuery.toLowerCase().trim()
 	);
-	const hasWordByWordTimestamps = $derived(() =>
-		globalState.getSubtitleTrack.hasWordByWordTimestamps()
-	);
 
 	const showHifz = $derived(
 		project.kind !== 'speech' &&
@@ -107,7 +96,6 @@
 	);
 	const stylePanels = $derived(() => getStylePanels());
 	const visiblePanels = $derived(() => {
-		if (layout && !styleSearchQuery()) return stylePanels();
 		if (styleSearchQuery() === '') {
 			const currentPanel = stylePanels().find(
 				(panel) => panel.id === globalState.getStylesState.currentPanel
@@ -181,8 +169,9 @@
 				continue;
 			if (layout && effectGroups.some((g) => g.category === category.id)) continue;
 
-			const panel = panels.get(panelMetadata.id) ?? {
-				id: panelMetadata.id,
+			const id = layout && panelMetadata.id === 'advanced' ? 'essentials' : panelMetadata.id;
+			const panel = panels.get(id) ?? {
+				id,
 				icon: panelMetadata.icon,
 				label: panelMetadata.label,
 				order: panelMetadata.order,
@@ -217,8 +206,23 @@
 				label: 'groupLayout',
 				categoryIds: []
 			});
-		if (layout)
-			availablePanels.sort((a, b) => Number(a.id === 'advanced') - Number(b.id === 'advanced'));
+		if (
+			layout &&
+			panels.get('essentials')?.categoryIds.includes('general') &&
+			getCategoriesToDisplay().some(
+				(c) =>
+					c.id === 'general' &&
+					getDisplayCategoryStyles(c).some(
+						(style) => isQuran(style) && !isStyleUnsupported(c, style)
+					)
+			)
+		)
+			availablePanels.push({
+				id: 'quran',
+				icon: 'menu_book',
+				label: 'text',
+				categoryIds: ['general']
+			});
 		return availablePanels;
 	}
 
@@ -281,6 +285,11 @@
 	 * @returns {string} Libellé du panneau.
 	 */
 	function getPanelLabel(panel: StylePanel): string {
+		if (layout) {
+			if (panel.id === 'essentials') return $studioLabels.textTab();
+			if (panel.id === 'layout') return $studioLabels.layoutTab();
+			if (panel.id === 'quran') return $studioLabels.quranTab();
+		}
 		if (panel.id === 'appearance' && layout) return $studioLabels.appearance();
 		if (panel.id === 'advanced') return $LL.style.groupAdvanced();
 		const LL_ = $LL;
@@ -417,35 +426,6 @@
 				.toLowerCase()
 				.includes(query)
 		);
-	}
-
-	/**
-	 * Retourne le type d'aide à afficher pour le panneau WBW courant.
-	 * @returns {'arabic' | 'translation' | null} Type d'aide requis.
-	 */
-	function getWordByWordHintTarget(): 'arabic' | 'translation' | null {
-		const target = globalState.getStylesState.currentSelection;
-		if (target === 'arabic' && !hasWordByWordTimestamps()) return 'arabic';
-		if (target === 'translation' && !hasTranslationWbwMappings()) {
-			return 'translation';
-		}
-		return null;
-	}
-
-	/**
-	 * Indique si la traduction sélectionnée possède au moins un mapping WBW.
-	 * @returns {boolean} `true` si une range WBW existe pour cette édition.
-	 */
-	function hasTranslationWbwMappings(): boolean {
-		const target = globalState.getStylesState.currentSelectionTranslation;
-
-		return globalState.getSubtitleTrack.clips.some((clip) => {
-			if (!(clip instanceof ClipWithTranslation)) return false;
-			const translation = clip.translations?.[target];
-			if (translation instanceof SpeechTranslation)
-				return Object.values(translation.parts).some((part) => part.wbwRanges?.length);
-			return translation instanceof VerseTranslation && translation.wbwRanges.length > 0;
-		});
 	}
 
 	/**
@@ -660,16 +640,30 @@
 		];
 	}
 
+	/** @param {Style} style General setting. @returns {boolean} Quran-specific setting. */
+	function isQuran(style: Style): boolean {
+		return /^(riwayah|mushaf-style|basmala-|istiadha-|show-verse-number|verse-number-|show-decorative-brackets|decorative-brackets-font-family)/.test(
+			style.id
+		);
+	}
 	/**
+	 * @param {StylePanel} panel Active tab.
 	 * Retourne les styles pertinents à afficher dans une catégorie.
 	 * @param {Category} category Catégorie à filtrer.
 	 * @returns {Style[]} Styles visibles.
 	 */
-	function getVisibleStyles(category: Category): Style[] {
+	function getVisibleStyles(category: Category, panel: StylePanel): Style[] {
 		const styles = getDisplayCategoryStyles(category);
 		const headerStyleId = category.ui?.headerStyle;
 
 		return styles.filter((style) => {
+			if (
+				layout &&
+				category.id === 'general' &&
+				['essentials', 'quran'].includes(panel.id) &&
+				isQuran(style) !== (panel.id === 'quran')
+			)
+				return false;
 			if (style.id === headerStyleId) return false;
 			if (isStyleUnsupported(category, style) || !matchesStyleSearch(style, category)) return false;
 			return styleSearchQuery() !== '' || !isStyleInactiveByDependency(category, style);
@@ -784,7 +778,7 @@
 		return getPanelCategories(panel).some((category) => {
 			const headerStyle = getCategoryHeaderStyle(category);
 			return (
-				getVisibleStyles(category).length > 0 ||
+				getVisibleStyles(category, panel).length > 0 ||
 				(!!headerStyle && matchesStyleSearch(headerStyle, category))
 			);
 		});
@@ -840,13 +834,7 @@
 		<PresetLibrary onBack={closePresetLibrary} />
 	{:else}
 		<div class="settings-content" bind:this={compactContainer} onscroll={rememberPosition}>
-			<StyleEditorHeader
-				{searching}
-				panels={stylePanels()}
-				{openPresetLibrary}
-				{getPanelLabel}
-				{selectPanel}
-			/>
+			<StyleEditorHeader panels={stylePanels()} {openPresetLibrary} {getPanelLabel} {selectPanel} />
 			<div
 				class="style-settings-scroll flex-1 min-h-0 overflow-y-auto px-3 py-3 max-lg:px-2"
 				bind:this={desktopContainer}
@@ -940,12 +928,13 @@
 								{/if}
 
 								{#each getVisiblePanelCategories(panel) as category (category.id)}
-									{@const visibleStyles = getVisibleStyles(category)}
+									{@const visibleStyles = getVisibleStyles(category, panel)}
 									{@const styleGroups = getStyleControlGroups(category, visibleStyles)}
 									{@const headerStyle = getCategoryHeaderStyle(category)}
 									{#if (showHifz && category.id === 'general') || visibleStyles.length > 0 || (headerStyle && (styleSearchQuery() === '' || matchesStyleSearch(headerStyle, category))) || category.id === 'word-by-word-highlight'}
 										<StyleCategoryBlock
 											compactSections={!!layout}
+											quran={panel.id === 'quran'}
 											{showHifz}
 											{category}
 											{visibleStyles}
@@ -993,7 +982,7 @@
 		border: 0;
 		border-bottom: 1px solid var(--border-color);
 		border-radius: 0;
-		padding: 5px 9px;
+		padding: 6px 16px;
 	}
 	.studio :global(.style-category-heading) {
 		padding: 0;

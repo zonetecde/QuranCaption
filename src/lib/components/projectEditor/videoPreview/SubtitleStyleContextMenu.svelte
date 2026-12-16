@@ -28,6 +28,7 @@
 	];
 	const arabicStyleIds: StyleName[] = ['riwayah', 'mushaf-style', 'show-decorative-brackets'];
 	const wbwStyleIds: StyleName[] = [
+		'wbw-enable',
 		'wbw-show-current-word-only',
 		'wbw-reveal-on-recitation',
 		'enable-wbw-highlight',
@@ -45,6 +46,7 @@
 	const entries = $derived.by((): StyleMenuEntry[] => {
 		const targetStyles = globalState.getVideoStyle.getStylesOfTarget(target);
 		const wbwStyles = wbwStyleIds.flatMap((styleId) => {
+			if (target !== 'arabic' && styleId === 'wbw-show-current-word-only') return [];
 			const style = targetStyles.findStyle(styleId);
 			return style ? [style] : [];
 		});

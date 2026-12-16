@@ -1,8 +1,6 @@
 <script lang="ts">
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { display } from '$lib/runes/display.svelte';
-	import { effectGroups } from '$lib/editor/styles/styleEffects';
-	import { browseEffects } from '$lib/editor/styles/styleNavigation';
 	import { studioLabels } from './studioLabels';
 	import { styleLabelId } from './styleDependencies';
 	import type { Category, Style } from '$lib/classes/styles';
@@ -15,6 +13,7 @@
 
 	let {
 		category,
+		compactSections = false,
 		visibleStyles,
 		styleGroups,
 		headerStyle,
@@ -27,6 +26,7 @@
 		getStyleUiCopy
 	}: {
 		category: Category;
+		compactSections?: boolean;
 		visibleStyles: Style[];
 		styleGroups: StyleControlGroup[];
 		headerStyle?: Style;
@@ -38,10 +38,16 @@
 		isStyleDisabled: (category: Category, style: Style) => boolean;
 		getStyleUiCopy: (key: StyleUiCopyKey) => string;
 	} = $props();
-	let folded = $state(false);
+	const split = $derived(
+		compactSections &&
+			!searchActive &&
+			(category.id === 'text' || (category.id === 'general' && target !== 'global'))
+	);
+	let expanded = $state<Record<string, boolean>>({ groupTypography: true });
+	let folded = $state<boolean>();
 	const collapsible = $derived(!display.compact && !searchActive);
-	const effect = $derived(
-		target !== 'global' && effectGroups.some((g) => g.category === category.id)
+	const closed = $derived(
+		!split && collapsible && (folded ?? (compactSections && category.id !== 'general'))
 	);
 </script>
 
@@ -50,51 +56,40 @@
 	class:style-category-block-collapsed={!!headerStyle && visibleStyles.length === 0}
 	data-category={category.id}
 >
-	<div class="style-category-heading">
-		<button
-			class="section-title"
-			type="button"
-			disabled={!collapsible}
-			aria-expanded={!folded || !collapsible}
-			onclick={() => (folded = !folded)}
-		>
-			<span class="material-icons-outlined text-[16px]! text-accent"
-				>{collapsible ? (folded ? 'chevron_right' : 'expand_more') : category.icon}</span
-			>
-			<h4>
-				{category.id === 'effects'
-					? $studioLabels.filters()
-					: getStyleName(
-							styleLabelId(category.id, globalState.currentProject?.kind === 'speech'),
-							$LL
-						) || category.name}
-			</h4></button
-		>
-		{#if effect && !display.compact}
+	{#if !split}<div class="style-category-heading">
 			<button
+				class="section-title"
 				type="button"
-				class="material-icons-outlined text-secondary hover:text-accent text-[17px]!"
-				title={$studioLabels.seeEffects()}
-				onclick={() => {
-					globalState.presetLibrary.libraryOpen = false;
-					browseEffects(category.id);
-				}}>grid_view</button
+				disabled={!collapsible}
+				aria-expanded={!closed}
+				onclick={() => (folded = !closed)}
 			>
-		{/if}
-		{#if headerStyle}
-			<div class="style-category-header-control">
-				<StyleComponent
-					style={headerStyle}
-					{target}
-					disabled={isStyleDisabled(category, headerStyle)}
-					headerControl
-					applyValueSimple={(value) => (headerStyle.value = value as typeof headerStyle.value)}
-				/>
-			</div>
-		{/if}
-	</div>
+				<span class="material-icons-outlined text-[16px]! text-accent"
+					>{collapsible ? (closed ? 'chevron_right' : 'expand_more') : category.icon}</span
+				>
+				<h4>
+					{category.id === 'effects'
+						? $studioLabels.filters()
+						: getStyleName(
+								styleLabelId(category.id, globalState.currentProject?.kind === 'speech'),
+								$LL
+							) || category.name}
+				</h4></button
+			>
 
-	{#if !folded || !collapsible}
+			{#if headerStyle}
+				<div class="style-category-header-control">
+					<StyleComponent
+						style={headerStyle}
+						{target}
+						disabled={isStyleDisabled(category, headerStyle)}
+						headerControl
+						applyValueSimple={(value) => (headerStyle.value = value as typeof headerStyle.value)}
+					/>
+				</div>
+			{/if}
+		</div>
+	{/if}{#if !closed}
 		{#if category.id === 'text' && mushafFontLocked}
 			<div class="style-inline-hint">
 				<span class="material-icons-outlined text-sm">lock</span>
@@ -119,32 +114,50 @@
 
 		<div class="style-control-groups">
 			{#each styleGroups as group (group.label ?? group.styles.map((style) => style.id).join(':'))}
-				<div class="style-control-group">
-					{#if group.label}
-						<div class="style-control-group-heading">
-							<span>{getStyleUiCopy(group.label)}</span>
-						</div>
-					{/if}
-					<div class="style-control-list">
-						{#each group.styles as style (style.id)}
-							<StyleComponent
-								{style}
-								{target}
-								showControl
-								disabled={isStyleDisabled(category, style)}
-								applyValueSimple={(value) => (style.value = value as typeof style.value)}
-							/>
-						{/each}
-						{#if group.layerControl && !searchActive}
-							<OverlayLayerControl layerId={target === 'global' ? category.id : target} />
+				{#snippet controls()}<div class="style-control-group">
+						{#if group.label && !split && (!compactSections || styleGroups.length > 1)}
+							<div class="style-control-group-heading">
+								<span>{getStyleUiCopy(group.label)}</span>
+							</div>
 						{/if}
-					</div>
-				</div>
+						<div class="style-control-list">
+							{#each group.styles as style (style.id)}
+								<StyleComponent
+									{style}
+									{target}
+									showControl
+									disabled={isStyleDisabled(category, style)}
+									applyValueSimple={(value) => (style.value = value as typeof style.value)}
+								/>
+							{/each}
+							{#if group.layerControl && !searchActive}
+								<OverlayLayerControl layerId={target === 'global' ? category.id : target} />
+							{/if}
+						</div>
+					</div>{/snippet}
+				{#if split}{@const key = group.label ?? category.id}
+					<details bind:open={expanded[key]}>
+						<summary
+							><span class="material-icons-outlined text-accent text-[16px]!"
+								>{expanded[key] ? 'expand_more' : 'chevron_right'}</span
+							>{group.label === 'groupBasics'
+								? $studioLabels.reading()
+								: group.label
+									? getStyleUiCopy(group.label)
+									: getStyleName(category.id, $LL)}</summary
+						>{#if expanded[key]}{@render controls()}{/if}
+					</details>{:else}{@render controls()}{/if}
 			{/each}
 		</div>
 
 		{#if category.ui?.layerControl && !searchActive && (target !== 'global' || visibleStyles.length > 0)}
-			<OverlayLayerControl layerId={target === 'global' ? category.id : target} />
+			{#if split}<details>
+					<summary
+						><span class="material-icons-outlined text-[16px]!">layers</span
+						>{$LL.style.groupAdvanced()}</summary
+					><OverlayLayerControl layerId={target} />
+				</details>{:else}
+				<OverlayLayerControl layerId={target === 'global' ? category.id : target} />{/if}
 		{/if}
 
 		{#if category.id === 'general' && showHifz}
@@ -167,6 +180,18 @@
 </div>
 
 <style>
+	summary {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		cursor: pointer;
+		padding: 9px 3px;
+		font-size: 13px;
+		font-weight: 600;
+	}
+	summary:hover {
+		color: var(--accent-primary);
+	}
 	.style-category-heading .section-title {
 		display: flex;
 		justify-content: flex-start;

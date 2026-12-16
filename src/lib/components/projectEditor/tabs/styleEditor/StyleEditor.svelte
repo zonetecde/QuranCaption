@@ -129,148 +129,299 @@
 	});
 </script>
 
-<div
-	class="style-editor flex-grow w-full max-w-full flex overflow-hidden h-full min-h-0"
-	bind:clientWidth={width}
-	class:compact
-	class:landscape
-	style:--preview-height={layout.stylePreviewHeight + '%'}
->
-	{#if compact || inspector.libraryOpen}
-		<section
-			class="settings flex-shrink-0 h-full min-h-0 min-w-0 overflow-hidden flex flex-col lg:transition-[width] duration-200"
-			style:width={compact ? undefined : displayedStylePanelWidth + 'px'}
-			class:invisible={showingTimeline}
-			inert={showingTimeline}
+<div class={compact ? 'contents' : 'flex flex-col min-h-0 flex-1 h-full w-full'}>
+	{#if !compact && project}<div
+			class="flex items-center px-3 gap-3 bg-secondary border-b border-color text-primary shrink-0 text-xs"
 		>
-			{#if compact}
-				<StyleEditorSettings
-					revealSettings={() => (timelineOpen = false)}
-					{presetLibraryOpen}
-					{openPresetLibrary}
-					{closePresetLibrary}
-				/>{:else if project}<StyleLibrary layer={target} />{/if}
-		</section>
-		{#if !compact}
-			<DiviseurRedimensionnable
-				orientation="vertical"
-				bind:value={layout.stylePanelWidth}
-				displayedValue={displayedStylePanelWidth}
-				min={stylePanelMinWidth}
-				max={libraryMax}
-				dataTestId="style-panel-resizer"
-			/>
-		{:else if !landscape}
-			<DiviseurRedimensionnable
-				orientation="horizontal"
-				bind:value={layout.stylePreviewHeight}
-				min={preview.min}
-				max={preview.max}
-				unit="percent"
-				dataTestId="style-preview-resizer"
-			/>
-		{/if}
-	{:else}
-		<button
-			class="rail"
-			type="button"
-			title={shortcutTitle($studioLabels.library(), shortcuts.TOGGLE_STYLE_LIBRARY.keys)}
-			onclick={() => (inspector.libraryOpen = true)}
-			><span class="material-icons-outlined">grid_view</span><span>{$studioLabels.library()}</span
-			></button
-		>
-	{/if}
-	<section class="work-area flex-1 min-w-0 flex flex-col min-h-0">
-		<div class="preview-area">
-			<VideoPreview showControls />
-		</div>
-		{#if compact}
-			<nav class="style-tools flex items-center bg-secondary text-primary border-y border-color">
-				<button
-					type="button"
-					class="mode"
-					aria-pressed={!timelineOpen}
-					onclick={() => (timelineOpen = false)}
-				>
-					<span class="material-icons text-lg">tune</span>{$LL.editor.style()}
-				</button>
-				<button
-					type="button"
-					class="mode"
-					aria-pressed={timelineOpen}
-					onclick={() => (timelineOpen = true)}
-				>
-					<span class="material-icons text-lg">view_timeline</span>{$LL.editor.timeline()}
-				</button>
-				{#if timelineOpen}
-					<button
-						type="button"
-						class="material-icons size-11"
-						aria-label={$LL.common.selectAll()}
-						onclick={() => selectAllSubtitles(globalState.currentProject!)}>select_all</button
-					>
-					<button
-						type="button"
-						class="material-icons size-11"
-						aria-label={$LL.editor.clearSelection()}
-						use:androidBackButton={() => (timelineOpen = false)}
-						onclick={() => clearSelection(globalState.currentProject!)}>deselect</button
-					>
-				{/if}
-			</nav>
-		{:else}
-			<DiviseurRedimensionnable
-				orientation="horizontal"
-				bind:value={layout.upperSectionHeight}
-				min={PROJECT_EDITOR_TIMELINE_HEIGHT.min}
-				max={PROJECT_EDITOR_TIMELINE_HEIGHT.max}
-				unit="percent"
-			/>
-		{/if}
-		<div
-			class="timeline-area"
-			class:invisible={compact && !timelineOpen}
-			inert={compact && !timelineOpen}
-		>
-			<Timeline transitionsEnabled={!compact} />
-		</div>
-	</section>
-	{#if !compact && project}
-		{#if right}
-			<DiviseurRedimensionnable
-				orientation="vertical"
-				reverse
-				bind:value={layout.inspectorWidth}
-				displayedValue={inspectorWidth}
-				min={300}
-				max={inspectorMax}
-				dataTestId="inspector-resizer"
-			/>
-			<div class="shrink-0 min-h-0" style:width={inspectorWidth + 'px'}>
-				{#if transition}
-					<TransitionInspector selected={transition}
-						><StyleTarget layer="transition" /></TransitionInspector
-					>
-				{:else}<ClipInspector
-						studio
-						textLayer={target}
-						selected={media && !layer ? media : undefined}
-					/>{/if}
-			</div>
+			<StyleTarget layer={transition ? 'transition' : target} />
+		</div>{/if}
+	<div
+		class="style-editor flex-grow w-full max-w-full flex overflow-hidden min-h-0"
+		class:h-full={compact}
+		class:flex-1={!compact}
+		bind:clientWidth={width}
+		class:compact
+		class:landscape
+		style:--preview-height={layout.stylePreviewHeight + '%'}
+	>
+		{#if compact || inspector.libraryOpen}
+			<section
+				class="settings flex-shrink-0 h-full min-h-0 min-w-0 overflow-hidden flex flex-col lg:transition-[width] duration-200"
+				style:width={compact ? undefined : displayedStylePanelWidth + 'px'}
+				class:invisible={showingTimeline}
+				inert={showingTimeline}
+			>
+				{#if compact}
+					<StyleEditorSettings
+						revealSettings={() => (timelineOpen = false)}
+						{presetLibraryOpen}
+						{openPresetLibrary}
+						{closePresetLibrary}
+					/>{:else if project}<StyleLibrary layer={target} />{/if}
+			</section>
+			{#if !compact}
+				<DiviseurRedimensionnable
+					orientation="vertical"
+					bind:value={layout.stylePanelWidth}
+					displayedValue={displayedStylePanelWidth}
+					min={stylePanelMinWidth}
+					max={libraryMax}
+					dataTestId="style-panel-resizer"
+				/>
+			{:else if !landscape}
+				<DiviseurRedimensionnable
+					orientation="horizontal"
+					bind:value={layout.stylePreviewHeight}
+					min={preview.min}
+					max={preview.max}
+					unit="percent"
+					dataTestId="style-preview-resizer"
+				/>
+			{/if}
 		{:else}
 			<button
 				class="rail"
 				type="button"
-				title={shortcutTitle($touchTimeline.inspector(), shortcuts.TOGGLE_STYLE_INSPECTOR.keys)}
-				onclick={() => (inspector.open = true)}
-				><span class="material-icons-outlined">tune</span><span>{$touchTimeline.inspector()}</span
+				title={shortcutTitle(
+					presetLibraryOpen ? $studioLabels.library() : $studioLabels.seeEffects(),
+					shortcuts.TOGGLE_STYLE_LIBRARY.keys
+				)}
+				onclick={() => (inspector.libraryOpen = true)}
+				><span class="material-icons-outlined">grid_view</span><span>{$studioLabels.library()}</span
 				></button
 			>
 		{/if}
-	{/if}
+		<section class="work-area flex-1 min-w-0 flex flex-col min-h-0">
+			<div class="preview-area">
+				<VideoPreview showControls />
+			</div>
+			{#if compact}
+				<nav class="style-tools flex items-center bg-secondary text-primary border-y border-color">
+					<button
+						type="button"
+						class="mode"
+						aria-pressed={!timelineOpen}
+						onclick={() => (timelineOpen = false)}
+					>
+						<span class="material-icons text-lg">tune</span>{$LL.editor.style()}
+					</button>
+					<button
+						type="button"
+						class="mode"
+						aria-pressed={timelineOpen}
+						onclick={() => (timelineOpen = true)}
+					>
+						<span class="material-icons text-lg">view_timeline</span>{$LL.editor.timeline()}
+					</button>
+					{#if timelineOpen}
+						<button
+							type="button"
+							class="material-icons size-11"
+							aria-label={$LL.common.selectAll()}
+							onclick={() => selectAllSubtitles(globalState.currentProject!)}>select_all</button
+						>
+						<button
+							type="button"
+							class="material-icons size-11"
+							aria-label={$LL.editor.clearSelection()}
+							use:androidBackButton={() => (timelineOpen = false)}
+							onclick={() => clearSelection(globalState.currentProject!)}>deselect</button
+						>
+					{/if}
+				</nav>
+			{:else}
+				<DiviseurRedimensionnable
+					orientation="horizontal"
+					bind:value={layout.upperSectionHeight}
+					min={PROJECT_EDITOR_TIMELINE_HEIGHT.min}
+					max={PROJECT_EDITOR_TIMELINE_HEIGHT.max}
+					unit="percent"
+				/>
+			{/if}
+			<div
+				class="timeline-area"
+				class:invisible={compact && !timelineOpen}
+				inert={compact && !timelineOpen}
+			>
+				<Timeline transitionsEnabled={!compact} />
+			</div>
+		</section>
+		{#if !compact && project}
+			{#if right}
+				<DiviseurRedimensionnable
+					orientation="vertical"
+					reverse
+					bind:value={layout.inspectorWidth}
+					displayedValue={inspectorWidth}
+					min={300}
+					max={inspectorMax}
+					dataTestId="inspector-resizer"
+				/>
+				<div class="shrink-0 min-h-0" style:width={inspectorWidth + 'px'}>
+					{#if transition}
+						<TransitionInspector selected={transition} />
+					{:else}<ClipInspector
+							studio
+							textLayer={target}
+							selected={media && !layer ? media : undefined}
+						/>{/if}
+				</div>
+			{:else}
+				<button
+					class="rail"
+					type="button"
+					title={shortcutTitle($touchTimeline.inspector(), shortcuts.TOGGLE_STYLE_INSPECTOR.keys)}
+					onclick={() => (inspector.open = true)}
+					><span class="material-icons-outlined">tune</span><span>{$touchTimeline.inspector()}</span
+					></button
+				>
+			{/if}
+		{/if}
+	</div>
 </div>
 
 <style>
+	.style-editor:not(.compact) .settings {
+		container-type: inline-size;
+	}
+	@container (max-width:320px) {
+		.style-editor:not(.compact)
+			:global(.library .style-control.style-control-number.style-control-direct) {
+			display: flex;
+		}
+		.style-editor:not(.compact)
+			:global(.library .style-control.style-control-number.style-control-direct > .style-heading) {
+			display: flex;
+		}
+	}
+	.style-editor:not(.compact) :global(.style-control-direct) {
+		padding: 4px 0;
+	}
+	.style-editor:not(.compact) :global(.style-control-direct-header) {
+		padding: 0;
+		min-height: 23px;
+	}
+
+	.style-editor:not(.compact) :global(.style-control-direct-header > div) {
+		gap: 3px;
+		min-width: 0;
+	}
+	.style-editor:not(.compact) :global(.style-control-direct-header > div:first-child) {
+		flex: 1;
+	}
+	.style-editor:not(.compact) :global(.style-control-direct-header span) {
+		overflow-wrap: anywhere;
+	}
+	.style-editor:not(.compact) :global(.style-control-direct .style-info-trigger) {
+		min-width: 14px;
+		min-height: 16px;
+		width: 14px;
+		opacity: 0.6;
+	}
+	.style-editor:not(.compact) :global(.style-control-direct input[type='number']) {
+		width: 62px;
+		flex-shrink: 0;
+		border: 1px solid var(--border-color);
+		border-radius: 4px;
+		background: var(--bg-primary);
+		padding-inline: 5px;
+		cursor: text;
+	}
+	.style-editor:not(.compact) :global(button.reset),
+	.style-editor:not(.compact) :global(.keyframe-controls button) {
+		min-width: 18px;
+		min-height: 20px;
+		width: 18px;
+		height: 20px;
+	}
+	.style-editor:not(.compact) :global(.keyframe-controls) {
+		padding: 0;
+		border: 0;
+		background: transparent;
+	}
+	.style-editor:not(.compact) :global(.style-control-direct .style-control-direct-header) {
+		padding: 0;
+		min-height: 24px;
+	}
+	.style-editor:not(.compact) :global(.style-control-number .style-control-direct-body) {
+		padding: 0;
+	}
+	.style-editor:not(.compact)
+		:global(
+			.style-control-number:not(.style-control-direct-mixed, .style-control-direct-overridden):not(
+					:has(.keyframe-nav)
+				)
+		) {
+		display: grid;
+		grid-template-columns: minmax(0, 1.1fr) minmax(98px, 1.4fr) auto;
+		align-items: center;
+		gap: 3px;
+	}
+	.style-editor:not(.compact)
+		:global(
+			.style-control-number:not(.style-control-direct-mixed, .style-control-direct-overridden):not(
+					:has(.keyframe-nav)
+				)
+				> .style-heading
+		) {
+		display: contents;
+	}
+	.style-editor:not(.compact) :global(.style-control-number > .style-heading > div:last-child) {
+		order: 1;
+	}
+	.style-editor:not(.compact) :global(.style-control-direct-body .style-color-picker) {
+		min-width: 0;
+	}
+	.style-editor:not(.compact) :global(.style-control-direct input[data-custom-dimension]) {
+		width: 40%;
+	}
+	.style-editor:not(.compact) :global(.style-control-direct select) {
+		min-width: 0;
+	}
+
+	.style-editor:not(.compact)
+		:global(.style-control-direct-header > div:first-child > span:first-child) {
+		display: none;
+	}
+	.style-editor:not(.compact) :global(.style-control-direct-header .text-sm) {
+		font-size: 12px;
+	}
+	.style-editor:not(.compact) :global(.style-control-direct-body) {
+		padding: 0;
+		margin: 0;
+	}
+	.style-editor:not(.compact)
+		:global(
+			.style-control-direct-body input:not([type='range'], [type='checkbox'], [type='color'])
+		),
+	.style-editor:not(.compact) :global(.style-control-direct-body select) {
+		height: 27px;
+		font-size: 12px;
+		padding-block: 2px;
+	}
+	.style-editor:not(.compact) :global(.style-control-direct-body p) {
+		padding: 3px 0;
+	}
+	.style-editor:not(.compact) :global(.style-control-groups) {
+		gap: 0;
+	}
+	.style-editor:not(.compact) :global(.style-control-group-heading) {
+		padding-top: 5px;
+	}
+
+	.style-editor:not(.compact) :global(.style-control:not(:hover, :focus-within) button.reset),
+	.style-editor:not(.compact)
+		:global(.style-control:not(:hover, :focus-within) .style-info-trigger),
+	.style-editor:not(.compact) :global(.property:not(:hover, :focus-within) .reset),
+	.style-editor:not(.compact) :global(summary:not(:hover, :focus-within) .reset),
+	.style-editor:not(.compact)
+		:global(.library section > div:first-child:not(:hover, :focus-within) .reset) {
+		opacity: 0;
+	}
+	.style-editor:not(.compact) :global(.style-control-direct) {
+		border: 0;
+	}
+
 	.rail {
 		display: flex;
 		flex-direction: column;

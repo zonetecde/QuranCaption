@@ -22,6 +22,7 @@ export class Style extends SerializableBase {
 	step?: number;
 	options?: string[];
 	icon: string = '';
+	effectId = $state<string>();
 	keyframes: StyleKeyframe[] = $state([]);
 
 	/**

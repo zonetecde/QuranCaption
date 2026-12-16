@@ -79,6 +79,8 @@ export function applyLocalKeys(
 export function retimeSubtitleStyles(clip: Clip, delta = 0, right?: Clip): void {
 	for (const target of projectOf(clip)?.content.videoStyle.styles ?? []) {
 		const keys = target.overrideKeyframes[clip.id];
+		if (right && target.effectIds[clip.id])
+			target.effectIds[right.id] = { ...target.effectIds[clip.id] };
 		if (right && target.overrides[clip.id])
 			target.overrides[right.id] = { ...target.overrides[clip.id] };
 		if (!keys) continue;
@@ -115,6 +117,8 @@ export function cropTimelineStyles(project: Project, start: number, end: number)
 	}
 	for (const target of videoStyle.styles) {
 		for (const category of target.categories) retimeStyleKeys(category.styles, bounds, -start);
+		for (const id of Object.keys(target.effectIds).map(Number))
+			if (!kept.has(id)) delete target.effectIds[id];
 		for (const id of Object.keys(target.overrides).map(Number))
 			if (!kept.has(id)) delete target.overrides[id];
 		for (const id of Object.keys(target.overrideKeyframes).map(Number)) {

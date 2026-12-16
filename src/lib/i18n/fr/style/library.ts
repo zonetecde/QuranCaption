@@ -1,5 +1,15 @@
 export default {
 	studio: {
+		background: 'Fond',
+		border: 'Bordure',
+		outline: 'Contour',
+		'line-background': 'Ligne',
+		shadow: 'Ombre',
+		'text-glow': 'Lueur',
+		'text-neon': 'Néon',
+		reading: 'Lecture et alignement',
+		modified: 'Modifié',
+		active: 'Effets actifs',
 		hoverPreview: 'Aperçu au survol',
 		library: 'Bibliothèque',
 		effects: 'Effets',

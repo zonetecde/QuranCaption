@@ -935,6 +935,14 @@ export default [
 				valueType: 'select',
 				options: ['solid', 'dashed', 'dotted', 'double', 'groove', 'ridge'],
 				icon: 'more_horiz'
+			},
+			{
+				id: 'border-outside',
+				name: 'Outside',
+				description: 'Draw the border outside the container',
+				value: true,
+				valueType: 'boolean',
+				icon: 'border_outer'
 			}
 		]
 	},

@@ -88,27 +88,36 @@ impl PaintRow<'_, '_> {
         } else {
             0.
         };
-        // Le fond est une boîte border-box distincte du texte. Le padding impose sa largeur minimale.
+        // The shader strokes inward, so expand only the outer rectangle.
+        let outset = if s.on("border-outside") { border } else { 0. };
+        let inset = border - outset;
         let pad = if s.on("background-enable") {
             s.num("background-horizontal-padding", 0.)
         } else {
             0.
         };
-        let width = self.layout.width.max(2. * (pad + border));
+        let width = self.layout.width.max(2. * (pad + inset));
         let h = if s.on("css-auto-background") || s.get("fit-text-to-box").as_bool() == Some(false)
         {
             self.layout.height
         } else {
             s.num("max-height", 0.)
         }
-        .max(2. * border);
+        .max(2. * inset);
         let area = [-width * 0.5, -h * 0.5, width, h];
         let radius = if s.on("background-enable") {
             s.num("border-radius", 0.)
         } else {
             0.
         };
-        self.box_shadow(out, area, radius, a);
+        let outer = [
+            area[0] - outset,
+            area[1] - outset,
+            width + 2. * outset,
+            h + 2. * outset,
+        ];
+        let outer_radius = if radius > 0. { radius + outset } else { 0. };
+        self.box_shadow(out, outer, outer_radius, a);
         if s.on("background-enable") {
             let mut ink = s.ink("background-color");
             if s.string("background-color").starts_with('#') {
@@ -117,7 +126,13 @@ impl PaintRow<'_, '_> {
             self.rect(out, area, alpha(ink, a), radius, 0.);
         }
         if border > 0. {
-            self.rect(out, area, alpha(s.ink("border-color"), a), radius, border);
+            self.rect(
+                out,
+                outer,
+                alpha(s.ink("border-color"), a),
+                outer_radius,
+                border,
+            );
         }
     }
     /// Dépose ombre, halos, contour et remplissage sans modifier le masque du mot.

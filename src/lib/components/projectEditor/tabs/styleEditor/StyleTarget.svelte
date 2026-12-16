@@ -56,9 +56,9 @@
 	}
 </script>
 
-<div class="px-2 pt-2" data-tour-id="style-subtabs">
+<div class="w-64 max-w-[42%] py-1" data-tour-id="style-subtabs">
 	<select
-		class="w-full text-xs"
+		class="w-full text-xs h-8"
 		aria-label={$LL.editor.chooseTarget()}
 		value={media && !textSelection(project).layer ? 'media' : layer}
 		onchange={(event) => select(event.currentTarget.value)}

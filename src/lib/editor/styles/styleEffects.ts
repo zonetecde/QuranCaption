@@ -8,7 +8,13 @@ import { isSubtitleLayer, textClipIds, textStyle } from '../selection/textSelect
 
 type Value = string | number | boolean;
 type Values = Partial<Record<StyleName, Value>>;
-export type SavedEffect = { id: string; category: string; name: string; values: Values };
+export type SavedEffect = {
+	thumbnail: string;
+	id: string;
+	category: string;
+	name: string;
+	values: Values;
+};
 
 /** @param {string} category Catalogue category. @param {StyleName[]} keys Properties owned by this effect.
  * @param {Record<string,Value[]>} looks Preset values in property order. @returns {object} Patches including the category switch. */
@@ -33,6 +39,7 @@ function group(
 	}));
 	return {
 		category,
+		icon: definition.icon,
 		toggle,
 		keys: toggle ? [toggle, ...keys] : keys,
 		presets: [{ name: 'none', values: none }, ...presets]
@@ -51,10 +58,10 @@ export const effectGroups = [
 			clay: ['#9f4734', 0.88, 8, 36]
 		}
 	),
-	group('border', ['border-width', 'border-color', 'border-style'], {
-		gold: [3, '#f1cb85', 'solid'],
-		porcelain: [6, '#f4fcff', 'solid'],
-		stitch: [2, '#83c8ff', 'solid']
+	group('border', ['border-width', 'border-color', 'border-style', 'border-outside'], {
+		gold: [3, '#f1cb85', 'solid', true],
+		porcelain: [6, '#f4fcff', 'solid', true],
+		stitch: [2, '#83c8ff', 'solid', true]
 	}),
 	group('outline', ['text-outline', 'text-outline-color'], {
 		ink: [1.5, '#08101d'],
@@ -121,7 +128,7 @@ export function effectScope(project: Project, layer: string): EffectScope {
 }
 
 /** @param {EffectScope} scope Layer being edited. @param {StyleName} key Catalogue key. @returns {Style|undefined} Actual editable instance. */
-function property(scope: EffectScope, key: StyleName) {
+export function property(scope: EffectScope, key: StyleName) {
 	return scope.styles ? scope.styles.findStyle(key) : textStyle(scope.project, scope.layer, key);
 }
 
@@ -142,6 +149,29 @@ export function effectValues(scope: EffectScope, group: EffectGroup): Values | u
 		if (key === group.toggle && !value) break;
 	}
 	return values;
+}
+
+/** @param {EffectScope} scope Selection. @param {EffectGroup} group Family. @returns {string|undefined} Shared explicit association or inherited preset. */
+export function effectId(scope: EffectScope, group: EffectGroup) {
+	const global = property(scope, group.keys[0])?.effectId;
+	const ids = scope.clips.map((id) => scope.styles?.effectIds[id]?.[group.category] ?? global);
+	return !ids.length ? global : ids.every((id) => id === ids[0]) ? ids[0] : undefined;
+}
+
+/** @param {EffectScope} scope Selection. @param {EffectGroup} group Family. @param {Values} values Preset. @returns {boolean} Compare whole curves independently of playback. */
+export function matchesEffect(scope: EffectScope, group: EffectGroup, values: Values): boolean {
+	return (scope.clips.length ? scope.clips : [undefined]).every((clip) =>
+		group.keys.every((key) => {
+			const expected = values[key];
+			if (expected === undefined) return true;
+			const style = property(scope, key)!;
+			const keys = scope.styles?.getEffectiveKeyframes(key, clip) ?? style.keyframes;
+			return keys.length
+				? keys.every((frame) => frame.value === expected)
+				: (clip === undefined ? style.value : scope.styles?.getEffectiveValue(key, clip)) ===
+						expected;
+		})
+	);
 }
 
 /** @param {EffectScope} scope Current selection. @returns {EffectGroup[]} Effects supported by the native layer. */
@@ -166,20 +196,40 @@ export function effectPatch(scope: EffectScope, group: EffectGroup, values: Valu
 }
 
 /** @param {EffectScope} scope Active selection. @param {EffectGroup} group Owning category.
- * @param {Values} values Preset values. @returns {void} One undo step for all clips and fields. */
-export function applyEffect(scope: EffectScope, group: EffectGroup, values: Values): void {
+ * @param {Values} values Preset values. @param {string} id Preset identity. @param {boolean} restore Reset all existing keys. @returns {void} One undo step for all clips and fields. */
+export function applyEffect(
+	scope: EffectScope,
+	group: EffectGroup,
+	values: Values,
+	id: string,
+	restore = false
+): void {
 	const { project, styles, clips } = scope;
 	const time = Math.max(0, normalizeTimeMs(project.projectEditorState.timeline.cursorPosition));
 	getProjectSession(project).history.track('apply style effect', () => {
-		for (const [style, value] of effectPatch(scope, group, values))
+		if (styles && clips.length)
+			for (const clip of clips) {
+				styles.effectIds[clip] ??= {};
+				styles.effectIds[clip][group.category] = id;
+			}
+		else property(scope, group.keys[0])!.effectId = id;
+		for (const [style, value] of effectPatch(scope, group, values)) {
+			if (restore) {
+				const key = style.id as StyleName;
+				if (styles && clips.length) {
+					for (const clip of clips)
+						for (const frame of styles.overrideKeyframes[clip]?.[key] ?? []) frame.value = value;
+				} else for (const frame of style.keyframes) frame.value = value;
+			}
 			applyStyleMutation({
 				videoStyle: project.content.videoStyle,
 				style,
 				target: styles?.target,
 				clipIds: clips,
-				time,
+				time: restore ? undefined : time,
 				value,
 				applyBaseValue: (next) => (style.value = next)
 			});
+		}
 	});
 }

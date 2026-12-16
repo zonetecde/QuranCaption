@@ -78,6 +78,16 @@ L’inspecteur et les gestes passent par `StyleMutationService` et l’historiqu
 déplacement applique le même delta à chaque clip, en conservant les différences locales. La
 réinitialisation locale retire les valeurs et les images clés des seuls clips concernés.
 
+Le projet conserve la référence du preset global sur sa première propriété et les références locales
+dans `effectIds`. Le statut modifié compare les courbes entières. Les JPEG personnels sont remplacés
+avec leurs valeurs dans les préférences.
+
+Pour régénérer les vignettes intégrées après un changement de preset ou du moteur, lancer
+l’application de développement Windows avec
+`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9421` dans un terminal temporaire
+puis exécuter `node scripts/effect-thumbnails.mjs` à la racine. Fermer cette instance après la
+génération et versionner les JPEG de `static/effects/`.
+
 ## Rendu
 
 `nativeCaptions.ts` et `nativeDecorations.ts` préparent les données de scène. Rust compose les

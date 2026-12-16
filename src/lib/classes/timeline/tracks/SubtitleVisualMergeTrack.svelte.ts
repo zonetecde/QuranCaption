@@ -52,6 +52,7 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 				this.clearVisualGroup(clip.visualMergeGroupId);
 			for (const target of projectOf(this)?.content.videoStyle.styles ?? []) {
 				delete target.overrides[id];
+				delete target.effectIds[id];
 				delete target.overrideKeyframes[id];
 			}
 			this.clips.splice(index, 1);

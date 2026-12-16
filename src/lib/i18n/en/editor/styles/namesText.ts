@@ -80,6 +80,7 @@ export default {
 		'border-width': 'Border Width',
 		'border-color': 'Border Color',
 		'border-style': 'Border Style',
+		'border-outside': 'Outside',
 		shadow: 'Shadow Effects',
 		'shadow-enable': 'Enable Shadows',
 		'text-shadow': 'Text Shadow',

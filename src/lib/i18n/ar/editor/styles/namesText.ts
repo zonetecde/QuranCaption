@@ -80,6 +80,7 @@ export default {
 		'border-width': 'عرض الحدود',
 		'border-color': 'لون الحدود',
 		'border-style': 'نمط الحدود',
+		'border-outside': 'خارج الإطار',
 		shadow: 'تأثيرات الظل',
 		'shadow-enable': 'تمكين الظلال',
 		'text-shadow': 'ظل النص',

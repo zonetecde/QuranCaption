@@ -94,6 +94,7 @@
 		return id === 'max-height' && !value && fit ? 180 : value;
 	}
 
+	let expanded = $state<Record<string, boolean>>({});
 	const fit = $derived(values('fit-text-to-box').some(Boolean));
 
 	/** @returns {void} Opens the matching typography or overlay panel with the inspector scope. */
@@ -408,25 +409,28 @@
 	{/if}
 	{#each sections as section (section.icon)}
 		{#if section.visible.length}
-			<details open>
+			<details
+				open={!embedded || !!globalState.getStylesState.searchQuery}
+				ontoggle={(e) => (expanded[section.icon] = e.currentTarget.open)}
+			>
 				<summary>
 					<span class="material-icons-outlined arrow">chevron_right</span>
 					<span class="material-icons-outlined">{section.icon}</span>
 					<span class="grow">{section.label}</span>
 					{@render resetButton($copy.resetSection() + ' · ' + section.label, section.ids)}
 				</summary>
-				{#each section.visible as id (id)}
-					{@const style = textStyle(project, layer, id)}
-					{#if style && (fit || (id !== 'max-height' && id !== 'vertical-text-alignment'))}
-						{@render property(id, style)}
-						{#if id === 'max-height' && selection.fittedFontSize}
-							<div class="px-3 text-secondary">
-								{getStyleName('font-size', $LL)} · {Number(selection.fittedFontSize.toFixed(1))} px
-							</div>
+				{#if !embedded || expanded[section.icon] || globalState.getStylesState.searchQuery}{#each section.visible as id (id)}
+						{@const style = textStyle(project, layer, id)}
+						{#if style && (fit || (id !== 'max-height' && id !== 'vertical-text-alignment'))}
+							{@render property(id, style)}
+							{#if id === 'max-height' && selection.fittedFontSize}
+								<div class="px-3 text-secondary">
+									{getStyleName('font-size', $LL)} · {Number(selection.fittedFontSize.toFixed(1))} px
+								</div>
+							{/if}
+							{#if id === 'anchor-y'}{@render picker()}{/if}
 						{/if}
-						{#if id === 'anchor-y'}{@render picker()}{/if}
-					{/if}
-				{/each}
+					{/each}{/if}
 			</details>
 		{/if}
 	{/each}

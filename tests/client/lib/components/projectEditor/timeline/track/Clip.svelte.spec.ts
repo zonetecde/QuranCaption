@@ -1307,10 +1307,22 @@ it('previews and stacks independent effects, then edits selected clips without l
 	expect(effectPreview.value).toBeUndefined();
 	clay.click();
 	await tick();
+	expect(clay.getAttribute('aria-pressed')).toBe('true');
+	styles.setStyle('background-opacity', 0.3);
+	await tick();
+	expect(clay.textContent).toContain('Modified');
+	container.querySelector<HTMLButtonElement>('[title$="· Terracotta"]')!.click();
+	await tick();
+	expect(clay.textContent).not.toContain('Modified');
+	expect(styles.findStyle('background-opacity')?.value).toBe(0.88);
+	container.querySelector<HTMLButtonElement>('[data-family=outline]')!.click();
+	await tick();
 	container.querySelector<HTMLButtonElement>('[title="Fine ink"]')!.click();
+	container.querySelector<HTMLButtonElement>('[data-family=shadow]')!.click();
+	await tick();
 	container.querySelector<HTMLButtonElement>('[title="Soft shadow"]')!.click();
 	await tick();
-	expect(container.querySelectorAll('.card[aria-pressed=true]')).toHaveLength(8);
+	expect(container.querySelectorAll('.categories .enabled')).toHaveLength(3);
 	expect(styles.findStyle('text-shadow')?.value).toBe(6);
 	expect(styles.findStyle('text-outline')?.value).toBe(1.5);
 	expect(styles.getEffectiveValue('background-color', second.id)).toBe('#223344');
@@ -1319,6 +1331,7 @@ it('previews and stacks independent effects, then edits selected clips without l
 	expect(styles.findStyle('shadow-enable')?.value).toBe(false);
 	expect(styles.findStyle('outline-enable')?.value).toBe(true);
 	expect(ProjectHistoryManager.redo()).toBe(true);
+	container.querySelector<HTMLButtonElement>('[data-family=outline]')!.click();
 	selection.local = true;
 	styles.setKeyframe('text-outline', 0, 7, [first.id]);
 	project.projectEditorState.timeline.cursorPosition = 300;
@@ -1333,6 +1346,8 @@ it('previews and stacks independent effects, then edits selected clips without l
 	const restored = decodeProject(
 		JSON.parse(JSON.stringify(encodeProject(project)))
 	).content.videoStyle.getStylesOfTarget('arabic');
+	expect(restored.effectIds[first.id].outline).toBe('blue');
+	expect(restored.findStyle('background-enable')?.effectId).toBe('clay');
 	expect(restored.getEffectiveValue('text-outline', first.id, 300)).toBe(4);
 	expect(restored.getEffectiveValue('background-color', second.id)).toBe('#223344');
 	expect(ProjectHistoryManager.undo()).toBe(true);

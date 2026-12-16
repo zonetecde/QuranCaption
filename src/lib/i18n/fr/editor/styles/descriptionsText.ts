@@ -100,6 +100,7 @@ export default {
 		'border-width': 'Définir la largeur de la bordure',
 		'border-color': 'Définir la couleur de la bordure',
 		'border-style': 'Choisir le style de la bordure',
+		'border-outside': 'Tracer la bordure à l’extérieur du conteneur',
 		shadow: 'Ajouter des effets d’ombre au texte et aux conteneurs',
 		'shadow-enable': 'Activer ou désactiver les effets d’ombre',
 		'text-shadow': 'Ajouter un effet d’ombre au texte',

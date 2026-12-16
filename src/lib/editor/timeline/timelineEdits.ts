@@ -993,11 +993,13 @@ function commitPlan(
 
 		for (const target of videoStyle.styles) {
 			for (const id of removed) {
+				delete target.effectIds[id];
 				delete target.overrides[id];
 				delete target.overrideKeyframes[id];
 			}
 			for (const edit of styles) {
 				const values = edit.styles.find((style) => style.target === target.target);
+				if (values?.effects) target.effectIds[edit.item.id] = values.effects;
 				if (values?.overrides) target.overrides[edit.item.id] = values.overrides;
 				if (values?.keyframes) applyLocalKeys(target, values.keyframes, edit.item, edit.delta);
 			}

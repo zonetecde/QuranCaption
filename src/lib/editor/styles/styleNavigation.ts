@@ -3,12 +3,6 @@ import { ProjectEditorTabs } from '$lib/classes/enums';
 import { textSelection, inspector, transitionSelection } from '../selection/textSelection.svelte';
 import { editorSignal } from '../session/projectSession';
 
-/** @param {string} category Catalogue group to reveal. @returns {void} Opens the effects library. */
-export function browseEffects(category: string): void {
-	inspector.libraryOpen = true;
-	inspector.category = category;
-}
-
 /**
  * Set the destination together. The mounted style panel handles scrolling after its DOM update.
  * @param {Project} project Originating editor.

@@ -15,11 +15,13 @@
 		panels,
 		openPresetLibrary,
 		getPanelLabel,
-		selectPanel
+		selectPanel,
+		searching = false
 	}: {
 		panels: StylePanel[];
 		openPresetLibrary: () => void;
 		getPanelLabel: (panel: StylePanel) => string;
+		searching?: boolean;
 		selectPanel: (panelId: string) => void;
 	} = $props();
 
@@ -219,32 +221,32 @@
 			</div>
 		{/if}
 	{/if}
-	<div class="relative">
-		<span
-			class="material-icons-outlined absolute top-1/2 start-2.5 -translate-y-1/2 text-sm text-secondary"
-			>search</span
-		>
-		<input
-			type="text"
-			role="searchbox"
-			placeholder={$LL.style.searchStyles()}
-			aria-label={$LL.style.searchStyles()}
-			class="w-full rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] py-1.5 pe-8 ps-9! text-sm focus:ring-1 focus:ring-white/20"
-			bind:value={globalState.getStylesState.searchQuery}
-		/>
-		{#if globalState.getStylesState.searchQuery}
-			<button
-				type="button"
-				title={$LL.editor.clearSearch()}
-				aria-label={$LL.editor.clearSearch()}
-				onclick={() => (globalState.getStylesState.searchQuery = '')}
-				class="absolute top-1/2 end-2 -translate-y-1/2 text-secondary hover:text-primary"
+	{#if display.compact || searching || globalState.getStylesState.searchQuery}<div class="relative">
+			<span
+				class="material-icons-outlined absolute top-1/2 start-2.5 -translate-y-1/2 text-sm text-secondary"
+				>search</span
 			>
-				<span class="material-icons-outlined text-sm">close</span>
-			</button>
-		{/if}
-	</div>
-
+			<input
+				type="text"
+				role="searchbox"
+				placeholder={$LL.style.searchStyles()}
+				aria-label={$LL.style.searchStyles()}
+				class="w-full rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] py-1.5 pe-8 ps-9! text-sm focus:ring-1 focus:ring-white/20"
+				bind:value={globalState.getStylesState.searchQuery}
+			/>
+			{#if globalState.getStylesState.searchQuery}
+				<button
+					type="button"
+					title={$LL.editor.clearSearch()}
+					aria-label={$LL.editor.clearSearch()}
+					onclick={() => (globalState.getStylesState.searchQuery = '')}
+					class="absolute top-1/2 end-2 -translate-y-1/2 text-secondary hover:text-primary"
+				>
+					<span class="material-icons-outlined text-sm">close</span>
+				</button>
+			{/if}
+		</div>
+	{/if}
 	{#if globalState.selectedStyleSubtitles.length > 0 && (display.compact || visualMergeSelection || activeVisualMergeGroupId)}
 		{#if display.compact}
 			<div class="style-selection-context">
@@ -334,7 +336,7 @@
 		</div>
 	{/if}
 
-	{#if !display.compact || (!(globalState.getStylesState.getCurrentSelection() === 'global' && globalState.selectedStyleSubtitles.length > 0) && !(globalState.getStylesState.currentSelection === 'translation' && globalState.getProjectTranslation.addedTranslationEditions.length === 0))}
+	{#if display.compact && !(globalState.getStylesState.getCurrentSelection() === 'global' && globalState.selectedStyleSubtitles.length > 0) && !(globalState.getStylesState.currentSelection === 'translation' && globalState.getProjectTranslation.addedTranslationEditions.length === 0)}
 		<div class="style-panel-tabs" aria-label={$LL.style.styleEditor()}>
 			{#each panels as panel (panel.id)}
 				<button
@@ -365,46 +367,9 @@
 	.studio > * {
 		margin: 0;
 	}
-	.studio .style-panel-tabs {
-		display: flex;
-		gap: 2px;
-		flex-wrap: wrap;
-	}
-	.studio .style-panel-tab {
-		padding: 5px 3px;
-		flex: 1 1 auto;
-		width: auto;
-		justify-content: center;
-		border-radius: 4px;
-		gap: 3px;
-		font-size: 12px;
-	}
-	.studio .style-panel-tab:not(.style-panel-tab-active) {
-		background: transparent;
-	}
-	.studio .style-panel-tabs .material-icons-outlined {
+	.studio:not(:has(> *)) {
 		display: none;
 	}
-	.studio .style-panel-tabs {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(45px, 1fr));
-		align-items: stretch;
-	}
-	.studio .style-panel-tabs .style-panel-tab {
-		padding: 5px 1px;
-		font-size: 11px;
-	}
-	.studio .style-panel-tabs .style-panel-tab span {
-		overflow-wrap: normal;
-		hyphens: auto;
-	}
-	.studio .style-panel-tabs:has(button:nth-child(5)) {
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-	}
-	.studio .style-panel-tabs:has(button:nth-child(5)) button:first-child {
-		grid-column: span 2;
-	}
-
 	.studio input {
 		font-size: 12px;
 		padding-block: 4px;

@@ -4811,6 +4811,10 @@ type RootTranslation = {
 			 */
 			'border-style': string;
 			/**
+			 * O​u​t​s​i​d​e
+			 */
+			'border-outside': string;
+			/**
 			 * S​h​a​d​o​w​ ​E​f​f​e​c​t​s
 			 */
 			shadow: string;
@@ -5680,6 +5684,10 @@ type RootTranslation = {
 			 * C​h​o​o​s​e​ ​t​h​e​ ​s​t​y​l​e​ ​o​f​ ​t​h​e​ ​b​o​r​d​e​r
 			 */
 			'border-style': string;
+			/**
+			 * D​r​a​w​ ​t​h​e​ ​b​o​r​d​e​r​ ​o​u​t​s​i​d​e​ ​t​h​e​ ​c​o​n​t​a​i​n​e​r
+			 */
+			'border-outside': string;
 			/**
 			 * A​d​d​ ​s​h​a​d​o​w​ ​e​f​f​e​c​t​s​ ​t​o​ ​t​e​x​t​ ​a​n​d​ ​c​o​n​t​a​i​n​e​r​s
 			 */
@@ -11616,6 +11624,46 @@ type RootTranslation = {
 		 */
 		chooseFile: string;
 		studio: {
+			/**
+			 * B​a​c​k​g​r​o​u​n​d
+			 */
+			background: string;
+			/**
+			 * B​o​r​d​e​r
+			 */
+			border: string;
+			/**
+			 * O​u​t​l​i​n​e
+			 */
+			outline: string;
+			/**
+			 * L​i​n​e
+			 */
+			'line-background': string;
+			/**
+			 * S​h​a​d​o​w
+			 */
+			shadow: string;
+			/**
+			 * G​l​o​w
+			 */
+			'text-glow': string;
+			/**
+			 * N​e​o​n
+			 */
+			'text-neon': string;
+			/**
+			 * R​e​a​d​i​n​g​ ​a​n​d​ ​a​l​i​g​n​m​e​n​t
+			 */
+			reading: string;
+			/**
+			 * M​o​d​i​f​i​e​d
+			 */
+			modified: string;
+			/**
+			 * A​c​t​i​v​e​ ​e​f​f​e​c​t​s
+			 */
+			active: string;
 			/**
 			 * P​r​e​v​i​e​w​ ​o​n​ ​h​o​v​e​r
 			 */
@@ -18366,6 +18414,10 @@ export type TranslationFunctions = {
 			 */
 			'border-style': () => LocalizedString;
 			/**
+			 * Outside
+			 */
+			'border-outside': () => LocalizedString;
+			/**
 			 * Shadow Effects
 			 */
 			shadow: () => LocalizedString;
@@ -19235,6 +19287,10 @@ export type TranslationFunctions = {
 			 * Choose the style of the border
 			 */
 			'border-style': () => LocalizedString;
+			/**
+			 * Draw the border outside the container
+			 */
+			'border-outside': () => LocalizedString;
 			/**
 			 * Add shadow effects to text and containers
 			 */
@@ -25005,6 +25061,46 @@ export type TranslationFunctions = {
 		 */
 		chooseFile: () => LocalizedString;
 		studio: {
+			/**
+			 * Background
+			 */
+			background: () => LocalizedString;
+			/**
+			 * Border
+			 */
+			border: () => LocalizedString;
+			/**
+			 * Outline
+			 */
+			outline: () => LocalizedString;
+			/**
+			 * Line
+			 */
+			'line-background': () => LocalizedString;
+			/**
+			 * Shadow
+			 */
+			shadow: () => LocalizedString;
+			/**
+			 * Glow
+			 */
+			'text-glow': () => LocalizedString;
+			/**
+			 * Neon
+			 */
+			'text-neon': () => LocalizedString;
+			/**
+			 * Reading and alignment
+			 */
+			reading: () => LocalizedString;
+			/**
+			 * Modified
+			 */
+			modified: () => LocalizedString;
+			/**
+			 * Active effects
+			 */
+			active: () => LocalizedString;
 			/**
 			 * Preview on hover
 			 */

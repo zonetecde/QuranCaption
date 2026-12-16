@@ -1,5 +1,15 @@
 export default {
 	studio: {
+		background: 'الخلفية',
+		border: 'الإطار',
+		outline: 'الحدود',
+		'line-background': 'السطر',
+		shadow: 'الظل',
+		'text-glow': 'التوهج',
+		'text-neon': 'النيون',
+		reading: 'القراءة والمحاذاة',
+		modified: 'معدّل',
+		active: 'التأثيرات النشطة',
 		hoverPreview: 'معاينة عند التمرير',
 		library: 'المكتبة',
 		effects: 'التأثيرات',

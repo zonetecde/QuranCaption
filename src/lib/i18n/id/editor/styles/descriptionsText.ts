@@ -86,6 +86,7 @@ export default {
 		'border-width': 'Atur ketebalan garis tepi',
 		'border-color': 'Atur warna garis tepi',
 		'border-style': 'Pilih gaya garis tepi',
+		'border-outside': 'Gambar garis tepi di luar wadah teks',
 		shadow: 'Tambahkan efek bayangan pada teks dan wadah',
 		'shadow-enable': 'Aktifkan atau nonaktifkan efek bayangan',
 		'text-shadow': 'Tambahkan efek bayangan pada teks',

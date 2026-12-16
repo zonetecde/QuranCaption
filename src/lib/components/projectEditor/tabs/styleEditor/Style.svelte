@@ -10,8 +10,7 @@
 		VideoStyleFactory
 	} from '$lib/classes/styles/VideoStyleFactory';
 	import { effectGroups } from '$lib/editor/styles/styleEffects';
-	import { browseEffects } from '$lib/editor/styles/styleNavigation';
-	import { studioLabels } from './studioLabels';
+
 	import { isSubtitleLayer, textClipIds } from '$lib/editor/selection/textSelection.svelte';
 	import { isTextProperty } from '$lib/classes/styles/textProperties';
 	import { display } from '$lib/runes/display.svelte';
@@ -121,6 +120,8 @@
 	 * @returns {boolean} Vrai si le réglage reste utile.
 	 */
 	function isCompositeControlVisible(subStyle: Style): boolean {
+		if (!display.compact && effectGroups.some((g) => g.keys.some((k) => k === subStyle.id)))
+			return false;
 		if (
 			!display.compact &&
 			isTextProperty(subStyle.id) &&
@@ -394,9 +395,6 @@
 		if (result.showTajweedWarning) toast($LL.editor.tajweedFontWarning());
 	}
 
-	const compositeEffect = $derived(
-		!target && effectGroups.find((group) => group.toggle === style.id)
-	);
 	/** @returns {Promise<void>} Restore the factory value and clear its curve without replacing sibling properties. */
 	async function reset(): Promise<void> {
 		if (selectedClipIds.length) return clearOverride();
@@ -730,17 +728,19 @@
 					{:else if selectedClipIds.length > 0}
 						{#if getEffectiveForSelection().mixed}
 							<span
+								title={getStyleUiCopy('mixedValue')}
 								class="px-1.5 py-0.5 rounded bg-fuchsia-500/15 text-fuchsia-200 border border-fuchsia-400/40 flex items-center gap-1"
 							>
 								<span class="material-icons-outlined text-[12px]">scatter_plot</span>
-								{getStyleUiCopy('mixedValue')}
+								<span class:sr-only={!display.compact}>{getStyleUiCopy('mixedValue')}</span>
 							</span>
 						{:else if getEffectiveForSelection().overridden}
 							<span
+								title={getStyleUiCopy('localOverride')}
 								class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-200 border border-amber-400/40 flex items-center gap-1 cursor-auto"
 							>
 								<span class="material-icons-outlined text-[12px]">auto_fix_high</span>
-								{getStyleUiCopy('localOverride')}
+								<span class:sr-only={!display.compact}>{getStyleUiCopy('localOverride')}</span>
 							</span>
 						{:else if !showControl}
 							<span style={getHeaderPreviewStyle()}>{String(inputValue)}</span>
@@ -751,17 +751,6 @@
 						>
 					{/if}
 
-					{#if compositeEffect && !display.compact}
-						<button
-							type="button"
-							class="material-icons-outlined"
-							title={$studioLabels.seeEffects()}
-							onclick={() => {
-								globalState.presetLibrary.libraryOpen = false;
-								browseEffects(compositeEffect.category);
-							}}>grid_view</button
-						>
-					{/if}
 					{@render resetButton()}
 					{#if showKeyframeControls && canAnimate()}
 						<KeyframeControls

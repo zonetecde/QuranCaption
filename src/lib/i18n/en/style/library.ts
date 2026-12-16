@@ -1,5 +1,15 @@
 export default {
 	studio: {
+		background: 'Background',
+		border: 'Border',
+		outline: 'Outline',
+		'line-background': 'Line',
+		shadow: 'Shadow',
+		'text-glow': 'Glow',
+		'text-neon': 'Neon',
+		reading: 'Reading and alignment',
+		modified: 'Modified',
+		active: 'Active effects',
 		hoverPreview: 'Preview on hover',
 		library: 'Library',
 		effects: 'Effects',

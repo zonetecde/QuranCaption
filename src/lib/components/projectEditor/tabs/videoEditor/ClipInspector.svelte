@@ -30,7 +30,7 @@
 	import { textStyle } from '$lib/editor/selection/textSelection.svelte';
 	import TextInspector from './TextInspector.svelte';
 	import StyleEditorSettings from '../styleEditor/StyleEditorSettings.svelte';
-	import StyleTarget from '../styleEditor/StyleTarget.svelte';
+	let searching = $state(false);
 
 	let {
 		selected,
@@ -465,7 +465,17 @@
 <aside class="inspector" aria-label={$copy.inspector()}>
 	<header>
 		<span class="material-icons-outlined text-accent">tune</span>
-		<strong>{$copy.inspector()}</strong>
+		<strong class="grow">{$copy.inspector()}</strong>
+		{#if studio && !clip}<button
+				type="button"
+				class="material-icons-outlined"
+				aria-label={$LL.style.searchStyles()}
+				aria-expanded={searching}
+				onclick={() => {
+					searching = !searching;
+					if (!searching) globalState.getStylesState.searchQuery = '';
+				}}>search</button
+			>{/if}
 		<button
 			class="ms-auto"
 			type="button"
@@ -479,7 +489,7 @@
 			<span class="material-icons-outlined">close</span>
 		</button>
 	</header>
-	{#if studio}<StyleTarget layer={textLayer ?? 'global'} />{/if}
+
 	{#snippet layout()}
 		{#if textLayer}
 			{@const id = Number(textLayer.slice('custom:'.length))}
@@ -510,6 +520,7 @@
 	{/snippet}
 	{#if studio && !clip}
 		<StyleEditorSettings
+			{searching}
 			{layout}
 			layoutMatches={showFades || sections.some((section) => section.visible.length)}
 			layer={textLayer ?? 'global'}

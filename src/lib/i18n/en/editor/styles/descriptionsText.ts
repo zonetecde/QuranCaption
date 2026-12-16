@@ -88,6 +88,7 @@ export default {
 		'border-width': 'Set the width of the border',
 		'border-color': 'Set the color of the border',
 		'border-style': 'Choose the style of the border',
+		'border-outside': 'Draw the border outside the container',
 		shadow: 'Add shadow effects to text and containers',
 		'shadow-enable': 'Enable or disable shadow effects',
 		'text-shadow': 'Add shadow effect to the text',

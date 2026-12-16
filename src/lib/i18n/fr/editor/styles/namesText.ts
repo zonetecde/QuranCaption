@@ -80,6 +80,7 @@ export default {
 		'border-width': 'Largeur de bordure',
 		'border-color': 'Couleur de bordure',
 		'border-style': 'Style de bordure',
+		'border-outside': 'À l’extérieur',
 		shadow: 'Effets d’ombre',
 		'shadow-enable': 'Activer les ombres',
 		'text-shadow': 'Ombre du texte',

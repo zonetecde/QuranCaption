@@ -1,5 +1,15 @@
 export default {
 	studio: {
+		background: 'Latar',
+		border: 'Bingkai',
+		outline: 'Garis luar',
+		'line-background': 'Baris',
+		shadow: 'Bayangan',
+		'text-glow': 'Cahaya',
+		'text-neon': 'Neon',
+		reading: 'Bacaan dan perataan',
+		modified: 'Diubah',
+		active: 'Efek aktif',
 		hoverPreview: 'Pratinjau saat kursor diarahkan',
 		library: 'Pustaka',
 		effects: 'Efek',

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
 	import { isTextProperty } from '$lib/classes/styles/textProperties';
+	import { effectGroups } from '$lib/editor/styles/styleEffects';
 	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -43,6 +44,7 @@
 		layer,
 		layout,
 		layoutMatches,
+		searching = false,
 		presetLibraryOpen,
 		revealSettings,
 		openPresetLibrary,
@@ -51,6 +53,7 @@
 		layer?: string;
 		layout?: Snippet;
 		layoutMatches?: boolean;
+		searching?: boolean;
 		presetLibraryOpen: boolean;
 		revealSettings?: () => void;
 		openPresetLibrary: () => void;
@@ -104,6 +107,7 @@
 	);
 	const stylePanels = $derived(() => getStylePanels());
 	const visiblePanels = $derived(() => {
+		if (layout && !styleSearchQuery()) return stylePanels();
 		if (styleSearchQuery() === '') {
 			const currentPanel = stylePanels().find(
 				(panel) => panel.id === globalState.getStylesState.currentPanel
@@ -169,21 +173,20 @@
 	function getStylePanels(): StylePanel[] {
 		const panels = new Map<string, StylePanel>();
 		for (const category of getCategoriesToDisplay()) {
-			let panelMetadata = category.ui?.panel;
+			const panelMetadata = category.ui?.panel;
 			if (
 				!panelMetadata ||
 				(!display.compact && ['positioning', 'animation'].includes(category.id))
 			)
 				continue;
-			if (layout && panelMetadata.id === 'effects')
-				panelMetadata = { ...panelMetadata, id: 'appearance' };
+			if (layout && effectGroups.some((g) => g.category === category.id)) continue;
 
 			const panel = panels.get(panelMetadata.id) ?? {
 				id: panelMetadata.id,
 				icon: panelMetadata.icon,
 				label: panelMetadata.label,
 				order: panelMetadata.order,
-				categoryNavigation: !overlay && panelMetadata.categoryNavigation,
+				categoryNavigation: !layout && !overlay && panelMetadata.categoryNavigation,
 				categoryIds: []
 			};
 			panel.categoryIds.push(category.id);
@@ -214,6 +217,8 @@
 				label: 'groupLayout',
 				categoryIds: []
 			});
+		if (layout)
+			availablePanels.sort((a, b) => Number(a.id === 'advanced') - Number(b.id === 'advanced'));
 		return availablePanels;
 	}
 
@@ -225,8 +230,10 @@
 	function getPanelCategories(panel: StylePanel): Category[] {
 		return getCategoriesToDisplay()
 			.filter((category) => panel.categoryIds.includes(category.id))
+
 			.sort(
 				(a, b) =>
+					(layout ? Number(b.id === 'text') - Number(a.id === 'text') : 0) ||
 					(a.ui?.panel.order ?? 0) - (b.ui?.panel.order ?? 0) ||
 					(a.ui?.panel.categoryOrder ?? 0) - (b.ui?.panel.categoryOrder ?? 0)
 			);
@@ -696,8 +703,21 @@
 	 */
 	function getStyleControlGroups(category: Category, styles: Style[]): StyleControlGroup[] {
 		if (styleSearchQuery() !== '') return [{ styles }];
-
 		const definitions = category.ui?.groups;
+		if (layout && category.id === 'text') {
+			const spacing = new Set(definitions?.find((group) => group.id === 'spacing')?.styleIds);
+			const groups: StyleControlGroup[] = [
+				{
+					label: 'groupTypography',
+					styles: styles.filter((style) => !spacing.has(style.id as StyleName))
+				},
+				{
+					label: 'groupSpacing',
+					styles: styles.filter((style) => spacing.has(style.id as StyleName))
+				}
+			];
+			return groups.filter((group) => group.styles.length);
+		}
 		if (!definitions) return [{ styles }];
 
 		const stylesById = new Map(styles.map((style) => [style.id, style]));
@@ -721,7 +741,11 @@
 			else groups.push({ label: 'groupAdvanced', styles: remainingStyles });
 		}
 
-		return groups.length > 1 || groups.some((group) => group.layerControl) ? groups : [{ styles }];
+		return (layout && category.id === 'general') ||
+			groups.length > 1 ||
+			groups.some((group) => group.layerControl)
+			? groups
+			: [{ styles }];
 	}
 
 	/**
@@ -816,7 +840,13 @@
 		<PresetLibrary onBack={closePresetLibrary} />
 	{:else}
 		<div class="settings-content" bind:this={compactContainer} onscroll={rememberPosition}>
-			<StyleEditorHeader panels={stylePanels()} {openPresetLibrary} {getPanelLabel} {selectPanel} />
+			<StyleEditorHeader
+				{searching}
+				panels={stylePanels()}
+				{openPresetLibrary}
+				{getPanelLabel}
+				{selectPanel}
+			/>
 			<div
 				class="style-settings-scroll flex-1 min-h-0 overflow-y-auto px-3 py-3 max-lg:px-2"
 				bind:this={desktopContainer}
@@ -915,6 +945,7 @@
 									{@const headerStyle = getCategoryHeaderStyle(category)}
 									{#if (showHifz && category.id === 'general') || visibleStyles.length > 0 || (headerStyle && (styleSearchQuery() === '' || matchesStyleSearch(headerStyle, category))) || category.id === 'word-by-word-highlight'}
 										<StyleCategoryBlock
+											compactSections={!!layout}
 											{showHifz}
 											{category}
 											{visibleStyles}
@@ -974,120 +1005,6 @@
 	.studio :global(.style-category-block-collapsed .style-control-groups) {
 		display: none;
 	}
-	.studio :global(.style-control-direct) {
-		padding: 4px 0;
-	}
-	.studio :global(.style-control-direct-header) {
-		padding: 0;
-		min-height: 23px;
-	}
-
-	.studio :global(.style-control-direct-header > div) {
-		gap: 3px;
-		min-width: 0;
-	}
-	.studio :global(.style-control-direct-header > div:first-child) {
-		flex: 1;
-	}
-	.studio :global(.style-control-direct-header span) {
-		overflow-wrap: anywhere;
-	}
-	.studio :global(.style-control-direct .style-info-trigger) {
-		min-width: 14px;
-		min-height: 16px;
-		width: 14px;
-		opacity: 0.6;
-	}
-	.studio :global(.style-control-direct input[type='number']) {
-		width: 62px;
-		flex-shrink: 0;
-		border: 1px solid var(--border-color);
-		border-radius: 4px;
-		background: var(--bg-primary);
-		padding-inline: 5px;
-		cursor: text;
-	}
-	.studio :global(button.reset),
-	.studio :global(.keyframe-controls button) {
-		min-width: 18px;
-		min-height: 20px;
-		width: 18px;
-		height: 20px;
-	}
-	.studio :global(.keyframe-controls) {
-		padding: 0;
-		border: 0;
-		background: transparent;
-	}
-	.studio :global(.style-control-direct .style-control-direct-header) {
-		padding: 0;
-		min-height: 24px;
-	}
-	.studio :global(.style-control-number .style-control-direct-body) {
-		padding: 0;
-	}
-	.studio
-		:global(
-			.style-control-number:not(.style-control-direct-mixed, .style-control-direct-overridden):not(
-					:has(.keyframe-nav)
-				)
-		) {
-		display: grid;
-		grid-template-columns: minmax(0, 1.1fr) minmax(98px, 1.4fr) auto;
-		align-items: center;
-		gap: 3px;
-	}
-	.studio
-		:global(
-			.style-control-number:not(.style-control-direct-mixed, .style-control-direct-overridden):not(
-					:has(.keyframe-nav)
-				)
-				> .style-heading
-		) {
-		display: contents;
-	}
-	.studio :global(.style-control-number > .style-heading > div:last-child) {
-		order: 1;
-	}
-	.studio :global(.style-control-direct-body .style-color-picker) {
-		min-width: 0;
-	}
-	.studio :global(.style-control-direct input[data-custom-dimension]) {
-		width: 40%;
-	}
-	.studio :global(.style-control-direct select) {
-		min-width: 0;
-	}
-
-	.studio :global(.style-control-direct-header > div:first-child > span:first-child) {
-		display: none;
-	}
-	.studio :global(.style-control-direct-header .text-sm) {
-		font-size: 12px;
-	}
-	.studio :global(.style-control-direct-body) {
-		padding: 0;
-		margin: 0;
-	}
-	.studio
-		:global(
-			.style-control-direct-body input:not([type='range'], [type='checkbox'], [type='color'])
-		),
-	.studio :global(.style-control-direct-body select) {
-		height: 27px;
-		font-size: 12px;
-		padding-block: 2px;
-	}
-	.studio :global(.style-control-direct-body p) {
-		padding: 3px 0;
-	}
-	.studio :global(.style-control-groups) {
-		gap: 0;
-	}
-	.studio :global(.style-control-group-heading) {
-		padding-top: 5px;
-	}
-
 	.settings-content {
 		display: contents;
 	}

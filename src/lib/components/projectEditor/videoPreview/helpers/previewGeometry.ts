@@ -22,14 +22,14 @@ export type FrameGeometry = {
 };
 export type PreviewView = { rect: number[]; clip: number[]; size: number[] };
 export const previewGeometryKey = Symbol('previewGeometry');
-export type SubtitleDrag = { timeMs: number; target: string; offsets: Record<string, number> };
+export type PreviewDrag = { timeMs: number; target: string; offsets?: Record<string, number> };
 export type PreviewFrame = NonNullable<ReturnType<PreviewGeometry>>;
 export type ResizeDirection = { x: number; y: number };
 export type PreviewGeometry = () =>
 	| (ReturnType<typeof projectGeometry> & {
 			sampleUs: number;
 			pauseAt: (sampleUs: number) => void;
-			setSubtitleDrag: (drag?: SubtitleDrag) => void;
+			setPreviewDrag: (drag?: PreviewDrag) => void;
 	  })
 	| undefined;
 
@@ -125,6 +125,7 @@ export function projectGeometry(geometry: FrameGeometry, view: PreviewView, dpr:
 		frameTargets?: ReadonlySet<string>
 	): string | undefined {
 		if (clientX < left || clientY < top || clientX >= right || clientY >= bottom) return;
+		let overflow: string | undefined;
 		let background: string | undefined;
 		let frame: string | undefined;
 		for (let i = targets.length - 1; i >= 0; i--) {
@@ -134,11 +135,16 @@ export function projectGeometry(geometry: FrameGeometry, view: PreviewView, dpr:
 				dy = (clientY - rect[1]) / sy - f;
 			const [x, y] = localDelta(layer, dx, dy);
 			// Les fonds sont peints après le bandeau et avant tous les textes.
-			if (contains(layer.ink, x, y)) return id === 'ayah' ? (background ?? id) : id;
+			if (contains(layer.ink, x, y)) {
+				if (id === 'ayah') return overflow ?? background ?? id;
+				// Un halo hors du cadre ne doit pas intercepter le texte d'un autre calque.
+				if (contains(layer.frame, x, y)) return id;
+				overflow ??= id;
+			}
 			if (!background && layer.background && contains(layer.background, x, y)) background = id;
 			if (!frame && frameTargets?.has(id) && contains(layer.frame, x, y)) frame = id;
 		}
-		return background ?? frame;
+		return overflow ?? background ?? frame;
 	}
 	return {
 		layers: Array.from(grouped.values()),

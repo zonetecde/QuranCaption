@@ -76,6 +76,7 @@ export default {
 		'reciter-opacity': 'العتامة',
 		'reciter-latin-text-style': 'المظهر المشترك',
 		'ayah-container': 'حاوية آية',
+		'show-ayah-container': 'إظهار إطار الآية',
 		'ayah-container-image': 'صورة الحاوية',
 		'ayah-container-vertical-position': 'الوضع العمودي',
 		'ayah-container-horizontal-position': 'الوضع الأفقي',

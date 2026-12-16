@@ -34,7 +34,6 @@ export default {
 	quickMergeTooltip: 'Gabungkan takarir yang berdekatan',
 	loopUntilTheEnd: 'Ulangi hingga akhir',
 	removeClip: 'Hapus klip',
-	removeCustomText: 'Hapus teks khusus',
 	removeCustomImage: 'Hapus gambar khusus',
 	toggleAlwaysShow: 'Aktifkan/nonaktifkan gaya "Selalu tampilkan"',
 	editStyleContext: 'Edit gaya',

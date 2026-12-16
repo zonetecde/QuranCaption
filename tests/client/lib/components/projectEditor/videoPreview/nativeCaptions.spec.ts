@@ -248,6 +248,7 @@ test('clips decoration curves to adjacent keys and keeps explicit CSS overrides'
 	const project = globalState.currentProject!;
 	const global = project.content.videoStyle.getStylesOfTarget('global');
 	global.categories[0].styles.push(
+		new Style({ id: 'show-ayah-container', value: true }),
 		new Style({ id: 'ayah-container-image', value: 'frame.png' }),
 		new Style({ id: 'always-show', value: true }),
 		new Style({ id: 'ayah-container-width', value: 60 }),

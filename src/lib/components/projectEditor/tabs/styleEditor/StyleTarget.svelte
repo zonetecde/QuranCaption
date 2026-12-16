@@ -1,92 +1,82 @@
 <script lang="ts">
-	import { CustomTextClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { TrackType } from '$lib/classes/enums';
 	import {
 		textSelection,
 		isSubtitleLayer,
-		timelineAssetSelection,
-		selectPreviewLayer
+		timelineAssetSelection
 	} from '$lib/editor/selection/textSelection.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
-	import { transitionLabels } from '$lib/i18n/touchTimeline';
 	import {
 		inspectedMedia,
 		clearTransitionSelection
 	} from '../../timeline/timelineAssetClipboard.svelte';
-	import TextScope from '../videoEditor/TextScope.svelte';
 	import { styleLabelId } from './styleDependencies';
 	import { studioLabels as copy } from './studioLabels';
 
 	let { layer }: { layer: string } = $props();
 	const project = $derived(globalState.currentProject!);
 	const speech = $derived(project.kind === 'speech');
-	const state = $derived(project.projectEditorState.stylesEditor);
+	const subtitle = $derived(isSubtitleLayer(project, layer));
 	const media = $derived(inspectedMedia());
-	const overlays = $derived(
-		project.content.videoStyle
-			.getStylesOfTarget('global')
-			.categories.filter(
-				(c) => c.ui?.panel.id === 'on-screen' && (!speech || c.id === 'reciter-name')
-			)
+	const context = $derived(
+		layer === 'global'
+			? $copy.composition()
+			: layer === 'media'
+				? $LL.editor.assets()
+				: layer.startsWith('custom:')
+					? $LL.editor.customText()
+					: getStyleName(styleLabelId(layer, speech), $LL)
 	);
 
-	/** @param {string} id Layer, composition or selected media. @returns {void} Keep the same subtitle occurrences when switching editions. */
+	/** @param {string} id Subtitle track. @returns {void} Keep the selected occurrences across editions. */
 	function select(id: string): void {
 		clearTransitionSelection();
+		const state = project.projectEditorState.stylesEditor;
 		state.searchQuery = '';
 		state.scrollPosition = 0;
-		const selection = textSelection(project);
-		if (id === 'media' || id === 'overlay') {
-			selection.layer = id === 'media' ? undefined : id;
-			return;
-		}
-		if (isSubtitleLayer(project, id)) {
-			if (timelineAssetSelection.current?.trackType !== TrackType.Subtitle)
-				timelineAssetSelection.current = null;
-			selection.layer = id;
-		} else
-			selectPreviewLayer(
-				project,
-				id === 'ayah-container' ? 'ayah' : id,
-				project.projectEditorState.timeline.cursorPosition
-			);
+		if (timelineAssetSelection.current?.trackType !== TrackType.Subtitle)
+			timelineAssetSelection.current = null;
+		textSelection(project).layer = id;
 	}
 </script>
 
-<div class="w-64 max-w-[42%] py-1" data-tour-id="style-subtabs">
+<div class="flex items-center min-w-0 flex-1 gap-2" data-tour-id="style-subtabs">
+	{#if !subtitle}<strong class="truncate min-w-0 flex-1" title={context}>{context}</strong>{/if}
 	<select
-		class="w-full text-xs h-8"
+		class="min-w-0 h-8 text-xs truncate"
+		class:flex-1={subtitle}
+		style:width={subtitle ? '100%' : '46%'}
 		aria-label={$LL.editor.chooseTarget()}
-		value={media && !textSelection(project).layer ? 'media' : layer}
-		onchange={(event) => select(event.currentTarget.value)}
+		value={subtitle ? layer : ''}
+		onchange={(e) => select(e.currentTarget.value)}
 	>
-		{#if layer === 'transition'}<option value="transition">{$transitionLabels.title()}</option>{/if}
-		{#if media}
-			<option value="media">{$LL.editor.assets()}</option>
-			{#if media.track.type === TrackType.Video}<option value="overlay"
-					>{getStyleName('overlay', $LL)} · {$LL.editor.videoClipsSelected({
-						count: globalState.selectedStyleVideos.length || 1
-					})}</option
-				>{/if}
-		{/if}
-		<option value="global">{$copy.composition()}</option>
+		{#if !subtitle}<option hidden disabled value="">{$LL.editor.subtitles()}</option>{/if}
 		<option value="arabic">{speech ? $LL.editor.normalText() : $LL.editor.arabic()}</option>
 		{#each globalState.getProjectTranslation.addedTranslationEditions as translation (translation.name)}
 			<option value={translation.name}
-				>{$LL.editor.translation()} · {translation.author} ({translation.name})</option
+				>{[translation.language, translation.author].filter(Boolean).join(' · ')}</option
 			>
 		{/each}
-		{#each overlays as item (item.id)}
-			<option value={item.id}>{getStyleName(styleLabelId(item.id, speech), $LL)}</option>
-		{/each}
-		{#each getCustomStyleClips(project.content) as clip, index (clip.id)}
-			{#if clip instanceof CustomTextClip}<option value={'custom:' + clip.id}
-					>{$LL.editor.customText()} {index + 1} · {clip.getText().slice(0, 48)}</option
-				>{/if}
-		{/each}
 	</select>
+	{#if media?.track.type === TrackType.Video}
+		<button
+			type="button"
+			class="material-icons-outlined"
+			title={layer === 'overlay' ? $LL.editor.assets() : getStyleName('overlay', $LL)}
+			onclick={() => (textSelection(project).layer = layer === 'overlay' ? undefined : 'overlay')}
+			>{layer === 'overlay' ? 'arrow_back' : 'layers'}</button
+		>
+	{/if}
 </div>
-<TextScope {layer} />
+
+<style>
+	select:is(:hover, :focus) {
+		border-color: var(--border-color);
+		box-shadow: none;
+	}
+	select:focus-visible {
+		border-color: var(--text-secondary);
+	}
+</style>

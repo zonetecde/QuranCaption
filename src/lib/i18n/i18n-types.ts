@@ -236,10 +236,6 @@ type RootTranslation = {
 		 */
 		removeClip: string;
 		/**
-		 * R​e​m​o​v​e​ ​C​u​s​t​o​m​ ​T​e​x​t
-		 */
-		removeCustomText: string;
-		/**
 		 * R​e​m​o​v​e​ ​C​u​s​t​o​m​ ​I​m​a​g​e
 		 */
 		removeCustomImage: string;
@@ -1498,10 +1494,6 @@ type RootTranslation = {
 		 * Y​o​u​ ​c​a​n​n​o​t​ ​e​d​i​t​ ​g​l​o​b​a​l​ ​s​t​y​l​e​s​ ​w​h​e​n​ ​s​u​b​t​i​t​l​e​ ​c​l​i​p​s​ ​a​r​e​ ​s​e​l​e​c​t​e​d​.​ ​C​l​e​a​r​ ​t​h​e​ ​s​e​l​e​c​t​i​o​n​ ​t​o​ ​e​d​i​t​ ​g​l​o​b​a​l​ ​s​t​y​l​e​s​.
 		 */
 		cannotEditGlobalWithSelection: string;
-		/**
-		 * A​d​d​ ​c​u​s​t​o​m​ ​t​e​x​t
-		 */
-		addCustomText: string;
 		/**
 		 * C​u​s​t​o​m​ ​T​e​x​t
 		 */
@@ -5259,6 +5251,10 @@ type RootTranslation = {
 			 */
 			'ayah-container': string;
 			/**
+			 * S​h​o​w​ ​A​y​a​h​ ​C​o​n​t​a​i​n​e​r
+			 */
+			'show-ayah-container': string;
+			/**
 			 * C​o​n​t​a​i​n​e​r​ ​I​m​a​g​e
 			 */
 			'ayah-container-image': string;
@@ -6048,6 +6044,10 @@ type RootTranslation = {
 			 * A​d​d​ ​a​ ​d​e​c​o​r​a​t​i​v​e​ ​b​a​c​k​g​r​o​u​n​d​ ​i​m​a​g​e​ ​b​e​h​i​n​d​ ​t​h​e​ ​a​y​a​h
 			 */
 			'ayah-container': string;
+			/**
+			 * S​h​o​w​ ​t​h​e​ ​d​e​c​o​r​a​t​i​v​e​ ​f​r​a​m​e​ ​b​e​h​i​n​d​ ​t​h​e​ ​v​e​r​s​e
+			 */
+			'show-ayah-container': string;
 			/**
 			 * S​e​l​e​c​t​ ​a​ ​d​e​c​o​r​a​t​i​v​e​ ​c​o​n​t​a​i​n​e​r​ ​i​m​a​g​e​ ​f​o​r​ ​t​h​e​ ​a​y​a​h
 			 */
@@ -11641,6 +11641,10 @@ type RootTranslation = {
 		chooseFile: string;
 		studio: {
 			/**
+			 * E​l​e​m​e​n​t​s
+			 */
+			elements: string;
+			/**
 			 * B​a​c​k​g​r​o​u​n​d
 			 */
 			background: string;
@@ -12039,14 +12043,6 @@ type RootTranslation = {
 		 * O​n​-​s​c​r​e​e​n​ ​e​l​e​m​e​n​t​s
 		 */
 		onScreenElements: string;
-		/**
-		 * C​u​s​t​o​m​ ​e​l​e​m​e​n​t​s
-		 */
-		customElements: string;
-		/**
-		 * N​o​ ​c​u​s​t​o​m​ ​e​l​e​m​e​n​t​s​ ​y​e​t​.​ ​A​d​d​ ​t​e​x​t​ ​o​r​ ​a​n​ ​i​m​a​g​e​ ​t​o​ ​b​e​g​i​n​.
-		 */
-		noCustomElements: string;
 		/**
 		 * N​o​ ​s​t​y​l​e​s​ ​m​a​t​c​h​ ​y​o​u​r​ ​s​e​a​r​c​h​.
 		 */
@@ -13982,10 +13978,6 @@ export type TranslationFunctions = {
 		 */
 		removeClip: () => LocalizedString;
 		/**
-		 * Remove Custom Text
-		 */
-		removeCustomText: () => LocalizedString;
-		/**
 		 * Remove Custom Image
 		 */
 		removeCustomImage: () => LocalizedString;
@@ -15219,10 +15211,6 @@ export type TranslationFunctions = {
 		 * You cannot edit global styles when subtitle clips are selected. Clear the selection to edit global styles.
 		 */
 		cannotEditGlobalWithSelection: () => LocalizedString;
-		/**
-		 * Add custom text
-		 */
-		addCustomText: () => LocalizedString;
 		/**
 		 * Custom Text
 		 */
@@ -18936,6 +18924,10 @@ export type TranslationFunctions = {
 			 */
 			'ayah-container': () => LocalizedString;
 			/**
+			 * Show Ayah Container
+			 */
+			'show-ayah-container': () => LocalizedString;
+			/**
 			 * Container Image
 			 */
 			'ayah-container-image': () => LocalizedString;
@@ -19725,6 +19717,10 @@ export type TranslationFunctions = {
 			 * Add a decorative background image behind the ayah
 			 */
 			'ayah-container': () => LocalizedString;
+			/**
+			 * Show the decorative frame behind the verse
+			 */
+			'show-ayah-container': () => LocalizedString;
 			/**
 			 * Select a decorative container image for the ayah
 			 */
@@ -25152,6 +25148,10 @@ export type TranslationFunctions = {
 		chooseFile: () => LocalizedString;
 		studio: {
 			/**
+			 * Elements
+			 */
+			elements: () => LocalizedString;
+			/**
 			 * Background
 			 */
 			background: () => LocalizedString;
@@ -25548,14 +25548,6 @@ export type TranslationFunctions = {
 		 * On-screen elements
 		 */
 		onScreenElements: () => LocalizedString;
-		/**
-		 * Custom elements
-		 */
-		customElements: () => LocalizedString;
-		/**
-		 * No custom elements yet. Add text or an image to begin.
-		 */
-		noCustomElements: () => LocalizedString;
 		/**
 		 * No styles match your search.
 		 */

@@ -62,6 +62,7 @@
 		'riwayah',
 		'mushaf-style',
 		'always-show',
+		'show-ayah-container',
 		'surah-name-always-show',
 		'reciter-name-always-show'
 	]);

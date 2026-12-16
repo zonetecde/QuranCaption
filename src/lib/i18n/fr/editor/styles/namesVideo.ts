@@ -76,6 +76,7 @@ export default {
 		'reciter-opacity': 'Opacité',
 		'reciter-latin-text-style': 'Apparence commune',
 		'ayah-container': 'Conteneur du verset',
+		'show-ayah-container': 'Afficher le cadre du verset',
 		'ayah-container-image': 'Image du conteneur',
 		'ayah-container-vertical-position': 'Position verticale',
 		'ayah-container-horizontal-position': 'Position horizontale',

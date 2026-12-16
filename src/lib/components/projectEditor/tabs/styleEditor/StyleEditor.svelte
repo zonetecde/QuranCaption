@@ -9,11 +9,12 @@
 	import {
 		inspector,
 		textSelection,
+		textClipIds,
 		isSubtitleLayer,
 		textStyle
 	} from '$lib/editor/selection/textSelection.svelte';
 	import TransitionInspector from '../videoEditor/TransitionInspector.svelte';
-	import StyleTarget from './StyleTarget.svelte';
+
 	import {
 		inspectedMedia,
 		inspectedTransition
@@ -46,11 +47,23 @@
 	);
 	let width = $state(0);
 	const right = $derived(inspector.open ?? true);
+	const hiddenScope = $derived.by(() => {
+		if (!project || right || inspector.libraryOpen || !isSubtitleLayer(project, target))
+			return $touchTimeline.inspector();
+		const count = textClipIds(project, target).length;
+		return count ? $touchTimeline.selectedClips({ count }) : $touchTimeline.global();
+	});
 
 	$effect(() => {
 		if (!project || compact) return;
 		const state = project.projectEditorState.stylesEditor;
 		const subtitle = isSubtitleLayer(project, target);
+		const tab = untrack(() => globalState.presetLibrary.tab);
+		inspector.effectKey = undefined;
+		inspector.effectSearch = '';
+		if (tab !== 'presets' && target !== 'overlay')
+			globalState.presetLibrary.tab =
+				subtitle || target.startsWith('custom:') ? 'effects' : 'elements';
 		if (target.startsWith('custom:') && !textStyle(project, target, 'text')) {
 			textSelection(project).layer = undefined;
 			return;
@@ -68,7 +81,7 @@
 	const STYLE_PANEL_WIDTHS = PROJECT_EDITOR_PANEL_WIDTHS.style;
 
 	/** Ouverture de la librairie de presets (état géré dans globalState). */
-	let presetLibraryOpen = $derived(globalState.presetLibrary.libraryOpen);
+	let presetLibraryOpen = $derived(globalState.presetLibrary.tab === 'presets');
 	let stylePanelWidth = $derived(
 		globalState.settings?.persistentUiState.projectEditorLayout.stylePanelWidth ??
 			DEFAULT_STYLE_PANEL_WIDTH
@@ -93,12 +106,12 @@
 
 	/** Ouvre la librairie de presets. */
 	function openPresetLibrary() {
-		globalState.presetLibrary.libraryOpen = true;
+		globalState.presetLibrary.tab = 'presets';
 	}
 
 	/** Ferme la librairie de presets. */
 	function closePresetLibrary() {
-		globalState.presetLibrary.libraryOpen = false;
+		globalState.presetLibrary.tab = 'effects';
 	}
 
 	const shortcuts = $derived(globalState.settings!.shortcuts.EDITING);
@@ -131,11 +144,6 @@
 </script>
 
 <div class={compact ? 'contents' : 'flex flex-col min-h-0 flex-1 h-full w-full'}>
-	{#if !compact && project}<div
-			class="flex items-center px-3 gap-3 bg-secondary border-b border-color text-primary shrink-0 text-xs"
-		>
-			<StyleTarget layer={transition ? 'transition' : target} />
-		</div>{/if}
 	<div
 		class="style-editor flex-grow w-full max-w-full flex overflow-hidden min-h-0"
 		class:h-full={compact}
@@ -273,8 +281,7 @@
 					type="button"
 					title={shortcutTitle($touchTimeline.inspector(), shortcuts.TOGGLE_STYLE_INSPECTOR.keys)}
 					onclick={() => (inspector.open = true)}
-					><span class="material-icons-outlined">tune</span><span>{$touchTimeline.inspector()}</span
-					></button
+					><span class="material-icons-outlined">tune</span><span>{hiddenScope}</span></button
 				>
 			{/if}
 		{/if}

@@ -98,13 +98,13 @@ export function prepareGesture(
 		history.begin(resize ? 'resize subtitle' : 'drag style position');
 		if (!resize && !nudge) {
 			project.projectEditorState.videoPreview.showAlignmentGridWhileDragging = true;
-			if (subtitle) {
-				const offsets: Record<string, number> = {};
+			const offsets: Record<string, number> | undefined = subtitle ? {} : undefined;
+			if (offsets) {
 				for (const layer of frame.layers)
 					if (layer.id !== id && layer.native.collisionY)
 						offsets[layer.id] = layer.native.collisionY;
-				frame.setSubtitleDrag({ target: id, timeMs: time, offsets });
 			}
+			frame.setPreviewDrag({ target: id, timeMs: time, offsets });
 		}
 	}
 	/** @param {'x'|'y'} axis Axe de la vue.
@@ -173,7 +173,7 @@ export function prepareGesture(
 	function finish(cancel: boolean): void {
 		if (!started) return;
 		if (!resize && !nudge) {
-			if (subtitle) frame.setSubtitleDrag();
+			frame.setPreviewDrag();
 			project.projectEditorState.videoPreview.showAlignmentGridWhileDragging = false;
 		}
 		if (cancel) history.cancel();

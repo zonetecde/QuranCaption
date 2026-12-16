@@ -36,7 +36,6 @@ export default {
 	quickMergeTooltip: 'Fusion rapide de ces sous-titres',
 	loopUntilTheEnd: 'Boucler jusqu’à la fin',
 	removeClip: 'Supprimer le clip',
-	removeCustomText: 'Supprimer le texte personnalisé',
 	removeCustomImage: 'Supprimer l’image personnalisée',
 	toggleAlwaysShow: 'Basculer le style « Toujours afficher »',
 	editStyleContext: 'Modifier le style',

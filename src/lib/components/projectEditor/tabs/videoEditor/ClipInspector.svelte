@@ -27,7 +27,9 @@
 	import KeyframeControls from '../styleEditor/KeyframeControls.svelte';
 	import OverlayLayerControl from '../styleEditor/controls/OverlayLayerControl.svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
-	import { isSubtitleLayer, textStyle } from '$lib/editor/selection/textSelection.svelte';
+	import { textStyle } from '$lib/editor/selection/textSelection.svelte';
+	import StyleTarget from '../styleEditor/StyleTarget.svelte';
+	import TextScope from './TextScope.svelte';
 	import TextInspector from './TextInspector.svelte';
 	import StyleEditorSettings from '../styleEditor/StyleEditorSettings.svelte';
 
@@ -107,7 +109,7 @@
 				studio &&
 				section.icon === 'open_with' &&
 				!!textLayer &&
-				isSubtitleLayer(project, textLayer) &&
+				!['global', 'overlay', 'ayah-container'].includes(textLayer) &&
 				(!query ||
 					$LL.editor.overlayLayerOrder().toLocaleLowerCase().includes(query) ||
 					section.label.toLocaleLowerCase().includes(query)),
@@ -471,8 +473,9 @@
 
 <aside class="inspector" aria-label={$copy.inspector()}>
 	<header>
-		<span class="material-icons-outlined text-accent">tune</span>
-		<strong class="grow">{$copy.inspector()}</strong>
+		{#if studio && textLayer}<StyleTarget layer={clip ? 'media' : textLayer} />{:else}
+			<span class="material-icons-outlined text-accent">tune</span>
+			<strong class="grow">{$copy.inspector()}</strong>{/if}
 
 		<button
 			class="ms-auto"
@@ -487,6 +490,7 @@
 			<span class="material-icons-outlined">close</span>
 		</button>
 	</header>
+	{#if studio && textLayer}<TextScope layer={textLayer} />{/if}
 
 	{#snippet layout()}
 		{#if textLayer}
@@ -525,9 +529,9 @@
 			presetLibraryOpen={false}
 			openPresetLibrary={() => {
 				inspector.libraryOpen = true;
-				globalState.presetLibrary.libraryOpen = true;
+				globalState.presetLibrary.tab = 'presets';
 			}}
-			closePresetLibrary={() => (globalState.presetLibrary.libraryOpen = false)}
+			closePresetLibrary={() => (globalState.presetLibrary.tab = 'effects')}
 		/>
 	{:else if textLayer && !studio}
 		{@render layout()}

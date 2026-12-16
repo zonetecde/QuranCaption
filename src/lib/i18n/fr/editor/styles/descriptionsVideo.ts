@@ -69,6 +69,7 @@ export default {
 		'reciter-latin-text-style':
 			'Apparence commune à la calligraphie arabe et au texte latin ; la police, sa taille et la casse concernent uniquement le texte latin.',
 		'ayah-container': 'Ajouter une image d’arrière-plan décorative derrière le verset',
+		'show-ayah-container': 'Afficher le cadre décoratif derrière le verset',
 		'ayah-container-image': 'Sélectionner une image de conteneur décorative pour le verset',
 		'ayah-container-vertical-position':
 			'Modifier la position verticale du conteneur (pixels depuis le centre)',

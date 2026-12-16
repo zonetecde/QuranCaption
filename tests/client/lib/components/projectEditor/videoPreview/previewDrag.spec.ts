@@ -69,11 +69,11 @@ async function setup(id = 'arabic', fit = true) {
 	globalState.currentProject = project;
 	project.projectEditorState.timeline.cursorPosition = 1700;
 	const pauseAt = vi.fn(),
-		setSubtitleDrag = vi.fn();
+		setPreviewDrag = vi.fn();
 	const frame = {
 		sampleUs: 525125,
 		pauseAt,
-		setSubtitleDrag,
+		setPreviewDrag,
 		...projectGeometry(
 			{
 				width: 1000,
@@ -136,7 +136,7 @@ async function setup(id = 'arabic', fit = true) {
 		handle,
 		pointer,
 		pauseAt,
-		setSubtitleDrag,
+		setPreviewDrag,
 		history: getProjectSession(project).history
 	};
 }
@@ -185,7 +185,7 @@ test('ignores a pixel of horizontal jitter near the center during a vertical dra
 });
 
 test('does not bake in collision offsets when snapping cancels the entire gesture', async () => {
-	const { styles, pointer, frame, history, pauseAt, setSubtitleDrag } = await setup();
+	const { styles, pointer, frame, history, pauseAt, setPreviewDrag } = await setup();
 	styles.setStyle('horizontal-position', 0);
 	styles.setStyle('vertical-position', 46);
 	frame.layers[0].native.collisionY = 62.5;
@@ -195,7 +195,7 @@ test('does not bake in collision offsets when snapping cancels the entire gestur
 	pointer('pointerup', 3, 0);
 	expect(styles.getEffectiveValue('vertical-position')).toBe(46);
 	expect(pauseAt).not.toHaveBeenCalled();
-	expect(setSubtitleDrag).not.toHaveBeenCalled();
+	expect(setPreviewDrag).not.toHaveBeenCalled();
 	expect(begin).not.toHaveBeenCalled();
 });
 
@@ -233,7 +233,7 @@ test.each(['pointercancel', 'lostpointercapture', 'blur', 'destroy', 'session'])
 	}
 );
 test('distinguishes touch taps, hold, secondary contacts and cancelled drags', async () => {
-	const { root, styles, pointer, pauseAt, history, setSubtitleDrag } = await setup();
+	const { root, styles, pointer, pauseAt, history, setPreviewDrag } = await setup();
 	const initial = Number(styles.getEffectiveValue('vertical-position'));
 	const open = vi.spyOn(globalState, 'openQuickTimelineEditor').mockImplementation(() => {});
 	/** @param {string} type Phase tactile. @param {number} [y] Delta Y. @param {number} [id] Contact. @returns {void} */
@@ -263,13 +263,13 @@ test('distinguishes touch taps, hold, secondary contacts and cancelled drags', a
 	expect(styles.getEffectiveValue('vertical-position')).toBe(initial + 30);
 	touch('pointercancel');
 	expect(styles.getEffectiveValue('vertical-position')).toBe(initial);
-	expect(setSubtitleDrag).toHaveBeenLastCalledWith();
+	expect(setPreviewDrag).toHaveBeenLastCalledWith();
 	expect(history.undo()).toBe(false);
 });
 test.each(['surah-name', 'reciter-name', 'verse-number', 'ayah'])(
 	'keys %s at the captured sample without snapping the untouched axis',
 	async (id) => {
-		const { pointer, project, history } = await setup(id);
+		const { pointer, project, history, setPreviewDrag } = await setup(id);
 		const styles = project.content.videoStyle.getStylesOfTarget('global');
 		const prefix = id === 'ayah' ? 'ayah-container' : id;
 		const x = styles.findStyle(`${prefix}-horizontal-position` as StyleName)!;
@@ -278,7 +278,13 @@ test.each(['surah-name', 'reciter-name', 'verse-number', 'ayah'])(
 		y.setKeyframe(0, 10);
 		pointer('pointerdown');
 		pointer('pointermove', 0, 10);
+		expect(setPreviewDrag).toHaveBeenCalledExactlyOnceWith({
+			target: id,
+			timeMs: 525.125,
+			offsets: undefined
+		});
 		pointer('pointerup');
+		expect(setPreviewDrag).toHaveBeenLastCalledWith();
 		expect(x.value).toBe(17);
 		expect(y.keyframes.at(-1)).toMatchObject({ time: 525.125, value: 30 });
 		expect(history.undo()).toBe(true);

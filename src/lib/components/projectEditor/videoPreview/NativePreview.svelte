@@ -17,7 +17,7 @@
 		projectGeometry,
 		type FrameGeometry,
 		type PreviewView,
-		type SubtitleDrag
+		type PreviewDrag
 	} from './helpers/previewGeometry';
 	import { nativeMedia } from '$lib/render/nativeProject';
 	import { transitionUi } from '../timeline/timelineTransitions.svelte';
@@ -46,17 +46,17 @@
 	let projected = $state.raw<ReturnType<typeof projectGeometry>>();
 	let sampleUs = $state(0);
 	let current = $state(false);
-	let subtitleDrag = $state.raw<SubtitleDrag>();
+	let previewDrag = $state.raw<PreviewDrag>();
 	let dragStartRevision = 0;
 
-	/** Fige les décalages de la trame saisie uniquement dans l'aperçu.
-	 * @param {SubtitleDrag} [drag] Décalages des autres sous-titres pendant le geste.
+	/** Suit les trames intermédiaires présentées pendant le déplacement.
+	 * @param {PreviewDrag} [drag] Calque déplacé et décalages éventuels des sous-titres.
 	 * @returns {void}
 	 */
-	function setSubtitleDrag(drag?: SubtitleDrag): void {
+	function setPreviewDrag(drag?: PreviewDrag): void {
 		dragStartRevision = revision;
 		if (!drag && status?.presented !== revision) current = false;
-		subtitleDrag = drag;
+		previewDrag = drag;
 	}
 
 	/** @returns {FrameGeometry|undefined} Boîtes locales de diagnostic. */
@@ -66,7 +66,7 @@
 
 	/** @returns {object|undefined} Cibles correspondant au dernier échantillon présenté. */
 	export function interactionGeometry() {
-		return current && projected ? { ...projected, sampleUs, pauseAt, setSubtitleDrag } : undefined;
+		return current && projected ? { ...projected, sampleUs, pauseAt, setPreviewDrag } : undefined;
 	}
 
 	/** Écarte les réponses en vol et force la prochaine lecture complète. @returns {void} */
@@ -138,8 +138,8 @@
 			effectPreview.value
 		);
 		// Pendant le geste, le texte saisi suit le pointeur et les autres restent en place.
-		if (subtitleDrag) {
-			const { timeMs, target, offsets } = subtitleDrag;
+		if (previewDrag?.offsets) {
+			const { timeMs, target, offsets } = previewDrag;
 			const active = captions.find(({ start, end }) => start <= timeMs && timeMs < end);
 			const global = active?.rows.find((row) => row.id === 'global');
 			if (global) global.styles['preview-drag'] = { target, offsets };
@@ -322,10 +322,10 @@
 					if (response.presented !== revision) {
 						// Pendant le glisser, le cadre suit aussi les positions intermédiaires déjà visibles.
 						if (
-							subtitleDrag &&
+							previewDrag &&
 							response.presented > dragStartRevision &&
 							response.presented < revision &&
-							response.sampleUs === Math.round(subtitleDrag.timeMs * 1000)
+							response.sampleUs === Math.round(previewDrag.timeMs * 1000)
 						)
 							acceptFrame(response);
 						return;
@@ -469,7 +469,7 @@
 			update();
 			syncScene(now);
 			const interval = !ready || status?.playing || (!current && !error) ? 28 : 120;
-			const dragging = subtitleDrag && status?.presented !== revision;
+			const dragging = previewDrag && status?.presented !== revision;
 			if (mounted && viewRevision && !busy && (dragging || now - lastPoll >= interval)) {
 				busy = true;
 				lastPoll = now;

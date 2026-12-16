@@ -1,12 +1,15 @@
 import { nativeCaptions } from '$lib/render/nativeCaptions';
 import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
 import { effectPreview } from '$lib/components/projectEditor/tabs/styleEditor/effectPreview.svelte';
+import StyleElements from '$lib/components/projectEditor/tabs/styleEditor/StyleElements.svelte';
 import StyleLibrary from '$lib/components/projectEditor/tabs/styleEditor/StyleLibrary.svelte';
 import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
 import { Category, Style, StylesData } from '$lib/classes/styles';
 import VerseRangeCropModal from '$lib/components/modals/tools/VerseRangeCropModal.svelte';
-import StyleEditorSettings from '$lib/components/projectEditor/tabs/styleEditor/StyleEditorSettings.svelte';
-import { textSelection } from '$lib/editor/selection/textSelection.svelte';
+import {
+	inspector as styleInspector,
+	textSelection
+} from '$lib/editor/selection/textSelection.svelte';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { tick } from 'svelte';
@@ -70,6 +73,9 @@ beforeEach(() => {
 afterEach(() => {
 	cleanup();
 	globalState.settings = originalSettings;
+	styleInspector.category = '';
+	styleInspector.effectKey = undefined;
+	styleInspector.effectSearch = '';
 	timelineAssetSelection.current = null;
 	globalState.currentProject = originalProject;
 	ProjectHistoryManager.resetForCurrentProject();
@@ -1237,6 +1243,8 @@ it('keeps independent fades on custom text and opens the correct item in Styles'
 	project.content.videoStyle.styles = await VideoStyleFactory.createDefaultCollections();
 	const first = new CustomTextClip(VideoStyleFactory.createCustomCategory());
 	const second = new CustomTextClip(VideoStyleFactory.createCustomCategory());
+	// Project files omit editor-only metadata.
+	second.category!.setUiMetadata(undefined);
 	globalState.getCustomClipTrack.clips = [first, second];
 	ProjectHistoryManager.resetForCurrentProject();
 	const { container, unmount } = render(ClipInspector, { textLayer: 'custom:' + second.id });
@@ -1257,12 +1265,67 @@ it('keeps independent fades on custom text and opens the correct item in Styles'
 	expect(second.adjustments.fadeOut).toBeUndefined();
 	container.querySelector<HTMLButtonElement>('.edit-style')!.click();
 	await unmount();
-	const settings = render(StyleEditorSettings).container;
+	const settings = render(ClipInspector, {
+		studio: true,
+		textLayer: textSelection(project).layer
+	}).container;
 	await tick();
-	expect(project.projectEditorState.stylesEditor.currentPanel).toBe('custom-content');
-	expect(settings.querySelector('.style-custom-card')?.getAttribute('data-category')).toBe(
+	expect(project.projectEditorState.stylesEditor.currentPanel).toBe('essentials');
+	expect(settings.querySelector('.style-category-block')?.getAttribute('data-category')).toBe(
 		second.category?.id
 	);
+	expect(settings.querySelectorAll('.style-category-block')).toHaveLength(1);
+});
+
+it('selects an element only when its switch is turned on', async () => {
+	globalState.settings = new Settings();
+	const project = globalState.currentProject!;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	project.content.videoStyle.styles = await VideoStyleFactory.createDefaultCollections();
+	const selection = textSelection(project);
+	selection.layer = 'surah-name';
+	const { container } = render(StyleElements, { layer: selection.layer });
+	const toggle = container.querySelector<HTMLInputElement>('[data-category="verse-number"] input')!;
+	toggle.click();
+	await tick();
+	expect(selection.layer).toBe('verse-number');
+	selection.layer = 'surah-name';
+	toggle.click();
+	await tick();
+	expect(selection.layer).toBe('surah-name');
+});
+
+it('navigates from either search to inactive effect properties without changing styles', async () => {
+	await page.viewport(1280, 800);
+	globalState.settings = new Settings();
+	const project = globalState.currentProject!;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	project.content.videoStyle.styles = await VideoStyleFactory.createDefaultCollections();
+	textSelection(project).layer = 'arabic';
+	project.projectEditorState.stylesEditor.currentSelection = 'arabic';
+	const library = render(StyleLibrary, { layer: 'arabic' }).container;
+	const panel = render(ClipInspector, { studio: true, textLayer: 'arabic' }).container;
+	await tick();
+	const history = getProjectSession(project).history;
+	const revision = history.mutation;
+	for (const [q, key] of [
+		['Border Width', 'border-width'],
+		['Glow Blur', 'text-glow-blur'],
+		['WBW Underline Thickness', 'wbw-underline-thickness']
+	]) {
+		for (const source of [panel, library]) {
+			const input = source.querySelector<HTMLInputElement>(
+				'input[type=search],input[role=searchbox]'
+			)!;
+			input.value = q;
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			await tick();
+			source.querySelector<HTMLButtonElement>('[data-effect-result="' + key + '"]')!.click();
+			await tick();
+			expect(library.querySelector('[data-effect-property="' + key + '"].focused')).toBeTruthy();
+			expect(history.mutation).toBe(revision);
+		}
+	}
 });
 
 it('previews and stacks independent effects, then edits selected clips without leaking into the global style', async () => {
@@ -1331,6 +1394,14 @@ it('previews and stacks independent effects, then edits selected clips without l
 	await tick();
 	expect(styles.findStyle('background-opacity')?.value).toBe(0.3);
 	expect(custom.getAttribute('aria-pressed')).toBe('true');
+	styles.setStyle('background-opacity', 0.55);
+	await tick();
+	none.click();
+	await tick();
+	custom.click();
+	await tick();
+	expect(styles.findStyle('background-opacity')?.value).toBe(0.55);
+	expect(styles.findStyle('background-enable')?.value).toBe(true);
 	container.querySelector<HTMLButtonElement>('[title$="· Terracotta"]')!.click();
 	await tick();
 	expect(clay.getAttribute('aria-pressed')).toBe('true');

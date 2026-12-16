@@ -59,6 +59,7 @@ export default {
 		'reciter-latin-text-style':
 			'Tampilan bersama untuk kaligrafi Arab dan teks Latin; jenis huruf, ukuran, dan kapitalisasi hanya berlaku untuk teks Latin.',
 		'ayah-container': 'Tambahkan gambar latar dekoratif di balik ayat',
+		'show-ayah-container': 'Tampilkan bingkai dekoratif di belakang ayat',
 		'ayah-container-image': 'Pilih gambar wadah dekoratif untuk ayat',
 		'ayah-container-vertical-position': 'Ubah posisi vertikal wadah (piksel dari tengah)',
 		'ayah-container-horizontal-position': 'Ubah posisi horizontal wadah (piksel dari tengah)',

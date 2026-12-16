@@ -330,6 +330,7 @@ test('remaps preview snapping independently of grid visibility and saves its set
 test('keeps portrait guides without mounting subtitle, banner or custom text replicas', async () => {
 	const project = await prepare('recitation');
 	const styles = project.content.videoStyle.getStylesOfTarget('global');
+	styles.setStyle('show-ayah-container', true);
 	styles.setStyle('ayah-container-image', 'banniere_1.png');
 	styles.setStyle('always-show', true);
 	const custom = VideoStyleFactory.createCustomCategory();
@@ -485,6 +486,31 @@ test('maps rotated ink to clipped screen coordinates once and respects native pa
 	expect(previewSize({ width: 1080, height: 1920 })).toEqual([608, 1080]);
 	expect(previewSize({ width: 3840, height: 2160 })).toEqual([1920, 1080]);
 	expect(previewSize({ width: 2400, height: 1000 })).toEqual([1920, 800]);
+});
+
+test('selects a title through the glow outside another text frame', () => {
+	const base = scene.layers[0];
+	const view = { size: [1920, 1080], rect: [0, 0, 1920, 1080], clip: [0, 0, 1920, 1080] };
+	const projection = projectGeometry(
+		{
+			...scene,
+			layers: [
+				{ ...base, id: 'surah-name', background: null },
+				{
+					...base,
+					id: 'arabic',
+					transform: [1, 0, 0, 1, 960, 640],
+					frame: [-200, -40, 400, 80],
+					ink: [-250, -150, 500, 300]
+				}
+			]
+		},
+		view,
+		1
+	);
+	expect(projection.hit(960, 540)).toBe('surah-name');
+	expect(projection.hit(960, 640)).toBe('arabic');
+	expect(projection.hit(960, 760)).toBe('arabic');
 });
 
 test('keeps calligraphy and title selectable as one layer without filling the gap', () => {

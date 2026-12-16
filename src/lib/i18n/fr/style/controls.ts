@@ -14,8 +14,6 @@ export default {
 	wbwStep2:
 		'2. Ou ajoutez-les manuellement dans l’éditeur de sous-titres en maintenant E avec le curseur sur un sous-titre.',
 	onScreenElements: 'Éléments à l’écran',
-	customElements: 'Éléments personnalisés',
-	noCustomElements: 'Aucun élément personnalisé. Ajoutez un texte ou une image pour commencer.',
 	noMatchingStyles: 'Aucun style ne correspond à votre recherche.',
 	mixedValue: 'Valeurs différentes',
 	localOverride: 'Modification locale',

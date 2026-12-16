@@ -1,3 +1,12 @@
+import type { TranslationFunctions } from '$lib/i18n/i18n-types';
+import { getStyleName } from '$lib/i18n/styleMapper';
+import {
+	availableEffects,
+	property,
+	type EffectScope,
+	type EffectGroup
+} from '$lib/editor/styles/styleEffects';
+import type { StyleName } from '$lib/classes/styles';
 import type { StylesData } from '$lib/classes/styles/StylesData.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { ClipWithTranslation } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -188,6 +197,7 @@ export function isStyleInactive(
 	}
 
 	if (category === 'ayah-container') {
+		if (id !== 'show-ayah-container' && !isFeatureEnabled('show-ayah-container')) return true;
 		if (id !== 'ayah-container-image' && !isFeatureEnabled('ayah-container-image')) return true;
 		if (['ayah-container-time-ranges'].includes(id) && isFeatureEnabled('always-show')) return true;
 	}
@@ -289,4 +299,41 @@ export function isStyleInactive(
 export function styleLabelId(id: string, speech: boolean): string {
 	if (!speech) return id;
 	return id === 'reciter-name-time-ranges' ? 'time-ranges' : id.replace('reciter-', 'speaker-');
+}
+
+/** @param {EffectGroup} group Catégorie. @returns {StyleName[]} Contrôles secondaires. */
+export function advancedEffects(group: EffectGroup): StyleName[] {
+	if (group.category === 'background')
+		return ['background-horizontal-padding', 'always-show', 'time-ranges', 'background-css'];
+	if (group.category === 'word-by-word-highlight')
+		return [
+			'wbw-reveal-specific-word-style',
+			'wbw-keep-specific-word-style',
+			'wbw-current-word-custom-css'
+		];
+	return [];
+}
+
+/** @param {string} layer Cible. @param {string} key Propriété. @returns {boolean} Disponible dans cette langue. */
+export function supportsEffectKey(layer: string, key: string): boolean {
+	return (
+		layer === 'arabic' ||
+		!['wbw-show-current-word-only', 'wbw-always-show-verse-number'].includes(key)
+	);
+}
+
+/** @param {EffectScope} scope Sélection. @param {string} query Recherche normalisée.
+ * @param {TranslationFunctions} labels Libellés. @returns {Array} Propriétés accessibles dans la bibliothèque. */
+export function effectResults(scope: EffectScope, query: string, labels: TranslationFunctions) {
+	if (!query) return [];
+	return availableEffects(scope).flatMap((group) =>
+		[...new Set([...group.keys, ...advancedEffects(group)])].flatMap((key) => {
+			if (!supportsEffectKey(scope.layer, key)) return [];
+			const style = property(scope, key);
+			if (!style) return [];
+			const name = getStyleName(key, labels);
+			const text = [name, style.name, key, key.replaceAll('-', ' ')].join(' ').toLocaleLowerCase();
+			return text.includes(query) ? [{ group, key, name }] : [];
+		})
+	);
 }

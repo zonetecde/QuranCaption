@@ -8,7 +8,6 @@ export type StylePanel = {
 	categoryIds: string[];
 	order?: number;
 	categoryNavigation?: boolean;
-	customContent?: boolean;
 };
 
 export type StyleGroupCopyKey = Extract<keyof TranslationFunctions['style'], `group${string}`>;
@@ -21,8 +20,6 @@ export type StyleControlGroup = {
 
 export type StyleUiCopyKey =
 	| 'onScreenElements'
-	| 'customElements'
-	| 'noCustomElements'
 	| 'noMatchingStyles'
 	| 'fontControlledByMushaf'
 	| StyleGroupCopyKey;

@@ -463,11 +463,6 @@
 						{@const style = textStyle(project, layer, id)}
 						{#if style && (fit || (id !== 'max-height' && id !== 'vertical-text-alignment'))}
 							{@render property(id, style)}
-							{#if id === 'max-height' && selection.fittedFontSize}
-								<div class="px-3 text-secondary">
-									{getStyleName('font-size', $LL)} · {Number(selection.fittedFontSize.toFixed(1))} px
-								</div>
-							{/if}
 							{#if id === 'anchor-y'}{@render picker()}{/if}
 						{/if}
 					{/each}

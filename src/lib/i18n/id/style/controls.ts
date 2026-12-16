@@ -12,8 +12,6 @@ export default {
 	wbwStep2:
 		'2. Atau tambahkan manual di Subtitles Editor dengan menahan E saat cursor berada di atas takarir.',
 	onScreenElements: 'Elemen di layar',
-	customElements: 'Elemen kustom',
-	noCustomElements: 'Belum ada elemen kustom. Tambahkan teks atau gambar untuk memulai.',
 	noMatchingStyles: 'Tidak ada gaya yang cocok dengan pencarianmu.',
 	mixedValue: 'Nilai berbeda',
 	localOverride: 'Perubahan lokal',

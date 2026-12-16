@@ -1,3 +1,4 @@
+import Settings from '$lib/classes/settings/Settings.svelte';
 import { cleanup, render } from 'vitest-browser-svelte';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import toast from 'svelte-5-french-toast';
@@ -20,11 +21,13 @@ vi.mock('$lib/services/project/ProjectHistoryManager', () => ({
 }));
 
 describe('direct style controls', () => {
+	const originalSettings = globalState.settings;
 	afterEach(() => {
 		cleanup();
 		vi.mocked(toast).mockClear();
 		vi.restoreAllMocks();
 		globalState.currentProject = null;
+		globalState.settings = originalSettings;
 	});
 
 	test('renders the shared rotation slider and records its changes in history', async () => {
@@ -84,6 +87,7 @@ describe('direct style controls', () => {
 		});
 		const field = container.querySelector<HTMLInputElement>('input[type=number]')!;
 		const slider = container.querySelector<HTMLInputElement>('input[type=range]')!;
+		globalState.settings = new Settings();
 		const pointer = { pointerId: 1, isPrimary: true, clientX: 150 };
 		field.dispatchEvent(new PointerEvent('pointerdown', pointer));
 		for (const dx of [2, 10, -10, -100, 100]) {
@@ -96,6 +100,14 @@ describe('direct style controls', () => {
 			);
 			expect(field.valueAsNumber).toBe(slider.valueAsNumber);
 		}
+		field.dispatchEvent(
+			new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+		);
+		await tick();
+		const cancelled = field.value;
+		window.dispatchEvent(new PointerEvent('pointermove', { ...pointer, clientX: 120 }));
+		await tick();
+		expect(field.value).toBe(cancelled);
 		window.dispatchEvent(new PointerEvent('pointerup', pointer));
 	});
 

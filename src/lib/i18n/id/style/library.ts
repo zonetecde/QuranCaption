@@ -1,5 +1,6 @@
 export default {
 	studio: {
+		elements: 'Elemen',
 		background: 'Latar',
 		border: 'Bingkai',
 		outline: 'Garis luar',

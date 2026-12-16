@@ -11,8 +11,6 @@ export default {
 	wbwStep2:
 		'2. Or add them manually in the Subtitles Editor by holding E with the cursor over a subtitle.',
 	onScreenElements: 'On-screen elements',
-	customElements: 'Custom elements',
-	noCustomElements: 'No custom elements yet. Add text or an image to begin.',
 	noMatchingStyles: 'No styles match your search.',
 	mixedValue: 'Mixed values',
 	localOverride: 'Local change',

@@ -56,6 +56,7 @@ export function inputHistory(node: HTMLInputElement | HTMLTextAreaElement, label
 				if (editing && matchesKey(keys.MONTAGE.CANCEL_DRAG.keys, event)) {
 					event.preventDefault();
 					editing = false;
+					node.dispatchEvent(new Event('scrubcancel'));
 					history.cancel();
 					return;
 				}
@@ -125,6 +126,14 @@ export function scrubNumber(node: HTMLInputElement, speed: number) {
 		}
 
 		finishDrag = finish;
+		node.addEventListener(
+			'scrubcancel',
+			() => {
+				drag.abort();
+				finishDrag = undefined;
+			},
+			options
+		);
 		window.addEventListener('pointermove', move, options);
 		window.addEventListener('pointerup', stop, options);
 		window.addEventListener('pointercancel', stop, options);

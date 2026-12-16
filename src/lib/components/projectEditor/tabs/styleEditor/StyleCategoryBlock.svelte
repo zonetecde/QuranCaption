@@ -40,6 +40,7 @@
 		isStyleDisabled: (category: Category, style: Style) => boolean;
 		getStyleUiCopy: (key: StyleUiCopyKey) => string;
 	} = $props();
+	const custom = $derived(target.startsWith('custom:'));
 	const split = $derived(
 		compactSections &&
 			!searchActive &&
@@ -51,7 +52,13 @@
 	let folded = $state<boolean>();
 	const collapsible = $derived(!display.compact && !searchActive);
 	const closed = $derived(
-		!split && collapsible && (folded ?? (compactSections && category.id !== 'general'))
+		!split &&
+			collapsible &&
+			(folded ??
+				(compactSections &&
+					category.id !== 'general' &&
+					!custom &&
+					category.ui?.panel.id !== 'on-screen'))
 	);
 </script>
 
@@ -128,7 +135,8 @@
 							{#each group.styles as style (style.id)}
 								<StyleComponent
 									{style}
-									{target}
+									target={custom ? undefined : target}
+									descriptionId={custom && style.id === 'text' ? 'custom-text' : undefined}
 									showControl
 									disabled={isStyleDisabled(category, style)}
 									applyValueSimple={(value) => (style.value = value as typeof style.value)}
@@ -175,7 +183,7 @@
 			{/each}
 		</div>
 
-		{#if !split && category.ui?.layerControl && !searchActive && (target !== 'global' || visibleStyles.length > 0)}
+		{#if !compactSections && category.ui?.layerControl && !searchActive && (target !== 'global' || visibleStyles.length > 0)}
 			<OverlayLayerControl layerId={target === 'global' ? category.id : target} />
 		{/if}
 

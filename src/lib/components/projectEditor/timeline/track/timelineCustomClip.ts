@@ -256,6 +256,7 @@ export function getTimelineCustomClips(
 
 	if (
 		!speech &&
+		globalState.getStyle('global', 'show-ayah-container')?.value === true &&
 		Boolean(globalState.getStyle('global', 'ayah-container-image')?.value) &&
 		globalState.getStyle('global', 'always-show')?.value !== true
 	) {

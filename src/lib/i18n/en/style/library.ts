@@ -1,5 +1,6 @@
 export default {
 	studio: {
+		elements: 'Elements',
 		background: 'Background',
 		border: 'Border',
 		outline: 'Outline',

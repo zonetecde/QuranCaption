@@ -34,7 +34,6 @@ export default {
 	quickMergeTooltip: 'دمج سريع لتلك الترجمات',
 	loopUntilTheEnd: 'حلقة حتى النهاية',
 	removeClip: 'إزالة المقطع',
-	removeCustomText: 'إزالة النص المخصص',
 	removeCustomImage: 'إزالة الصورة المخصصة',
 	toggleAlwaysShow: 'تبديل نمط "العرض دائمًا".',
 	editStyleContext: 'تحرير النمط',

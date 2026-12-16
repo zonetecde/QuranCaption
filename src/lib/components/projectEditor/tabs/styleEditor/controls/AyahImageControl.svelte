@@ -30,7 +30,7 @@
 		{$LL.style.bannerCredit()}
 	</p>
 
-	<div class="grid grid-cols-2 gap-2">
+	<div class="grid gap-2">
 		<button
 			type="button"
 			onclick={selectFile}
@@ -43,18 +43,6 @@
 			{:else}
 				{$LL.common.import()}
 			{/if}
-		</button>
-
-		<button
-			type="button"
-			onclick={() => onChange('')}
-			class={'flex w-full cursor-pointer items-center justify-center rounded-md px-3 py-1.5 text-sm transition-colors duration-200 ' +
-				(value === ''
-					? 'bg-[var(--bg-accent)]/60 ring-1 ring-color'
-					: 'bg-gray-100 dark:bg-gray-800')}
-		>
-			<span class="material-icons me-2 text-base">hide_image</span>
-			{$LL.common.none()}
 		</button>
 	</div>
 

@@ -1,6 +1,16 @@
 <script lang="ts">
+	import TextScope from '../videoEditor/TextScope.svelte';
+	import StyleTarget from './StyleTarget.svelte';
+	import StyleElements from './StyleElements.svelte';
 	import StyleControl from './Style.svelte';
-	import { getWordByWordHintTarget, isStyleInactive } from './styleDependencies';
+	import EffectResults from './EffectResults.svelte';
+	import {
+		getWordByWordHintTarget,
+		isStyleInactive,
+		advancedEffects,
+		supportsEffectKey,
+		effectResults
+	} from './styleDependencies';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import { inspector } from '$lib/editor/selection/textSelection.svelte';
@@ -27,15 +37,16 @@
 	let { layer }: { layer: string } = $props();
 	const project = $derived(globalState.currentProject!);
 	const settings = $derived(globalState.settings!);
-	const presets = $derived(globalState.presetLibrary.libraryOpen);
+	const tab = $derived(globalState.presetLibrary.tab);
 	const scope = $derived(effectScope(project, layer));
 	const groups = $derived(availableEffects(scope));
-	let search = $state('');
+
 	let hover = $state(true);
 	let timer: ReturnType<typeof setTimeout>;
 	let toggleControl = $state<ReturnType<typeof StyleControl>>();
 	let list = $state<HTMLDivElement>();
-	const query = $derived(search.trim().toLocaleLowerCase());
+	const query = $derived(inspector.effectSearch.trim().toLocaleLowerCase());
+	const hits = $derived(effectResults(scope, query, $LL));
 	const sections = $derived(
 		groups.map((group) => {
 			const title =
@@ -67,16 +78,7 @@
 					? frames.every((f) => !f.value)
 					: !(scope.styles?.getEffectiveValue(group.toggle, clip) ?? toggle.value);
 			});
-			const advanced =
-				group.category === 'background'
-					? ['background-horizontal-padding', 'always-show', 'time-ranges', 'background-css']
-					: group.category === 'word-by-word-highlight'
-						? [
-								'wbw-reveal-specific-word-style',
-								'wbw-keep-specific-word-style',
-								'wbw-current-word-custom-css'
-							]
-						: [];
+			const advanced = advancedEffects(group);
 			return {
 				active,
 				current,
@@ -117,13 +119,17 @@
 		void scope.styles?.target;
 		void scope.clips.join(',');
 		void hover;
-		void presets;
-		void search;
+		void tab;
+		void inspector.effectSearch;
 		return clear;
 	});
 	$effect(() => {
 		void inspector.category;
-		list?.scrollTo(0, 0);
+		const key = inspector.effectKey;
+		if (list && tab === 'effects') {
+			list.scrollTo(0, 0);
+			if (key) list.querySelector('.focused')?.scrollIntoView({ block: 'nearest' });
+		}
 	});
 
 	/** @param {SavedEffect} saved Personal preset. @param {SavedEffect['values']} values New appearance. @returns {Promise<void>} Replace the image and values together. */
@@ -163,10 +169,10 @@
 	class="library flex h-full min-h-0 flex-col bg-secondary text-primary border border-color rounded-lg overflow-hidden"
 >
 	<div class="flex items-center px-3 gap-2 h-10 shrink-0">
-		<span class="material-icons-outlined text-accent">grid_view</span><strong class="grow"
-			>{$copy.library()}</strong
-		>
-		{#if !presets}
+		{#if inspector.open === false}<StyleTarget {layer} />{:else}<span
+				class="material-icons-outlined text-accent">grid_view</span
+			><strong class="grow">{$copy.library()}</strong>
+		{/if}{#if tab === 'effects'}
 			<button
 				type="button"
 				class="icon"
@@ -188,22 +194,27 @@
 			><span class="material-icons-outlined">close</span></button
 		>
 	</div>
+	{#if inspector.open === false}<TextScope {layer} />{/if}
 	<nav class="mx-2 flex rounded-md bg-primary p-1 gap-1">
-		<button
-			type="button"
-			aria-pressed={presets}
-			onclick={() => (globalState.presetLibrary.libraryOpen = true)}
-			>{$LL.editor.presetsLabel()}</button
-		>
-		<button
-			type="button"
-			aria-pressed={!presets}
-			onclick={() => (globalState.presetLibrary.libraryOpen = false)}>{$copy.effects()}</button
-		>
+		{#each ['presets', 'effects', 'elements'] as id}
+			<button
+				type="button"
+				aria-pressed={tab === id}
+				onclick={() => (globalState.presetLibrary.tab = id as typeof tab)}
+			>
+				{id === 'presets'
+					? $LL.editor.presetsLabel()
+					: id === 'effects'
+						? $copy.effects()
+						: $copy.elements()}
+			</button>
+		{/each}
 	</nav>
-	{#if presets}
+	{#if tab === 'elements'}
+		<StyleElements {layer} />
+	{:else if tab === 'presets'}
 		<div class="min-h-0 flex-1">
-			<PresetLibrary onBack={() => (globalState.presetLibrary.libraryOpen = false)} />
+			<PresetLibrary onBack={() => (globalState.presetLibrary.tab = 'effects')} />
 		</div>
 	{:else if !groups.length}
 		<p class="p-4 text-secondary">{$copy.chooseText()}</p>
@@ -213,7 +224,8 @@
 				type="search"
 				aria-label={$LL.common.search()}
 				placeholder={$LL.common.search()}
-				bind:value={search}
+				bind:value={inspector.effectSearch}
+				oninput={() => (inspector.effectKey = undefined)}
 			/>
 		</div>
 		<div class="categories">
@@ -225,17 +237,22 @@
 					aria-pressed={section === chosen}
 					title={label(section.group)}
 					disabled={!section.visible.length}
-					onclick={() => (inspector.category = section.group.category)}
+					onclick={() => {
+						inspector.effectKey = undefined;
+						inspector.category = section.group.category;
+					}}
 					><span class="material-icons-outlined">{section.group.icon}</span>{section.title}</button
 				>
 			{/each}
 		</div>
 		<div class="overflow-y-auto min-h-0 px-3 pb-3" bind:this={list}>
+			<EffectResults results={hits} />
 			{#if chosen}
 				{#key chosen.group.category}
 					{@const { group, visible, active, current, original, advanced } = chosen}
 					{@const toggle = group.toggle && property(scope, group.toggle)}
 					{@const target = scope.styles?.target}
+					{@const focus = inspector.category === group.category ? inspector.effectKey : undefined}
 					<section data-effect-group={group.category}>
 						<div class="flex items-center gap-1 py-2">
 							<strong class="grow truncate" title={label(group)}>{chosen.title}</strong>
@@ -346,11 +363,9 @@
 								aria-pressed={!chosen.disabled && !active && !!current}
 								onclick={() => {
 									clear();
-									if (chosen.canRecall && (active || chosen.disabled))
-										applyEffect(scope, group, {}, 'custom');
+									if (chosen.canRecall && active) applyEffect(scope, group, {}, 'custom');
 									else {
-										if (chosen.disabled)
-											applyEffect(scope, group, { [group.toggle]: true }, original?.id ?? '');
+										if (chosen.disabled) toggleControl?.applyValue(true);
 										list
 											?.querySelector<HTMLElement>(
 												'.style-control-list input,.style-control-list select'
@@ -363,7 +378,9 @@
 								></button
 							>
 						</div>
-						{#if !chosen.disabled}<div class="flex items-center gap-2 py-2">
+						{#if !chosen.disabled || (focus && focus !== group.toggle)}<div
+								class="flex items-center gap-2 py-2"
+							>
 								<h5 class="grow">{current ? $copy.controls() : $LL.style.mixedValue()}</h5>
 								{#if !active && original}<button
 										type="button"
@@ -375,17 +392,36 @@
 							</div>
 							{#snippet control(key: (typeof group.keys)[number])}
 								{@const style = property(scope, key)}
-								{#if style && (group.category !== 'word-by-word-highlight' || layer === 'arabic' || !['wbw-show-current-word-only', 'wbw-always-show-verse-number'].includes(key)) && (!scope.styles || !isStyleInactive(target!, group.category, key, (id) => (scope.clips.length ? scope.clips : [undefined]).map( (clip) => scope.styles!.getEffectiveValue(id as typeof key, clip) ), false))}<StyleControl
-										{style}
-										{target}
-										showControl
-										disabled={[
-											'wbw-line-background-height',
-											'wbw-line-background-position'
-										].includes(key) &&
-											!!scope.styles?.getEffectiveValue('line-background-enable', scope.clips[0])}
-										applyValueSimple={(v) => (style.value = v)}
-									/>{/if}
+								{@const inactive =
+									chosen.disabled ||
+									(!!scope.styles &&
+										isStyleInactive(
+											target!,
+											group.category,
+											key,
+											(id) =>
+												(scope.clips.length ? scope.clips : [undefined]).map((clip) =>
+													scope.styles!.getEffectiveValue(id as typeof key, clip)
+												),
+											false
+										))}
+								{#if style && supportsEffectKey(layer, key) && (key === focus || !inactive)}
+									<div data-effect-property={key} class:focused={key === focus} inert={inactive}>
+										<StyleControl
+											{style}
+											{target}
+											showControl
+											disabled={inactive ||
+												(['wbw-line-background-height', 'wbw-line-background-position'].includes(
+													key
+												) &&
+													!!scope.styles?.getEffectiveValue(
+														'line-background-enable',
+														scope.clips[0]
+													))}
+											applyValueSimple={(v) => (style.value = v)}
+										/>
+									</div>{/if}
 							{/snippet}
 							{#if group.category === 'word-by-word-highlight' && getWordByWordHintTarget()}<p
 									class="text-xs text-secondary py-2"
@@ -398,7 +434,9 @@
 								{#each group.keys as key (key)}{#if key !== group.toggle && !advanced.includes(key)}{@render control(
 											key
 										)}{/if}{/each}
-								{#if advanced.length}<details>
+								{#if advanced.length && (!chosen.disabled || (focus && advanced.includes(focus)))}<details
+										open={!!focus && advanced.includes(focus)}
+									>
 										<summary>{$LL.style.groupAdvanced()}</summary
 										>{#each advanced as key (key)}{@render control(
 												key as typeof group.toggle
@@ -408,7 +446,7 @@
 						{/if}
 					</section>
 				{/key}
-			{:else}<p>{$LL.style.noMatchingStyles()}</p>{/if}
+			{:else if !hits.length}<p>{$LL.style.noMatchingStyles()}</p>{/if}
 			<div class="mt-3 pt-3 border-t border-color">
 				<strong class="text-xs text-secondary">{$copy.active()} · {applied.length}</strong>
 				<div class="flex flex-wrap gap-1 mt-2">
@@ -416,7 +454,8 @@
 							class="chip"
 							type="button"
 							onclick={() => {
-								search = '';
+								inspector.effectSearch = '';
+								inspector.effectKey = undefined;
 								inspector.category = item.group.category;
 							}}>• {item.active?.name ?? item.title}</button
 						>{/each}
@@ -525,6 +564,12 @@
 		object-fit: cover;
 	}
 
+	.focused {
+		outline: 1px solid var(--accent-primary);
+		outline-offset: 3px;
+		border-radius: 5px;
+		margin: 5px;
+	}
 	.library {
 		font-size: 13px;
 	}
@@ -548,7 +593,10 @@
 		background: var(--bg-accent);
 	}
 	nav button {
+		min-width: 0;
+		overflow-wrap: anywhere;
 		flex: 1;
+		font-size: clamp(11px, 3.8cqw, 13px);
 		padding: 5px;
 		border-radius: 4px;
 		font-weight: 600;

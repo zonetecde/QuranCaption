@@ -65,6 +65,7 @@ export default {
 		'reciter-latin-text-style':
 			'Appearance shared by Arabic calligraphy and Latin text; font, font size and capitalization apply only to Latin text.',
 		'ayah-container': 'Add a decorative background image behind the ayah',
+		'show-ayah-container': 'Show the decorative frame behind the verse',
 		'ayah-container-image': 'Select a decorative container image for the ayah',
 		'ayah-container-vertical-position':
 			'Change the vertical position of the container (pixels from center)',

@@ -60,7 +60,7 @@ test.each(['recitation', 'speech'] as const)(
 		const frame = {
 			sampleUs: 500000,
 			pauseAt: vi.fn(),
-			setSubtitleDrag: vi.fn(),
+			setPreviewDrag: vi.fn(),
 			...projectGeometry(
 				{
 					width: 500,

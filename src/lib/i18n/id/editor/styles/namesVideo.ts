@@ -76,6 +76,7 @@ export default {
 		'reciter-opacity': 'Opasitas',
 		'reciter-latin-text-style': 'Tampilan bersama',
 		'ayah-container': 'Wadah ayat',
+		'show-ayah-container': 'Tampilkan bingkai ayat',
 		'ayah-container-image': 'Gambar wadah',
 		'ayah-container-vertical-position': 'Posisi vertikal',
 		'ayah-container-horizontal-position': 'Posisi horizontal',

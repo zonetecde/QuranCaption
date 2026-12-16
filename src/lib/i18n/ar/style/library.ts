@@ -1,5 +1,6 @@
 export default {
 	studio: {
+		elements: 'العناصر',
 		background: 'الخلفية',
 		border: 'الإطار',
 		outline: 'الحدود',

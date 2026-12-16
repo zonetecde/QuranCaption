@@ -669,10 +669,11 @@ export default [
 				categoryOrder: 3,
 				categoryNavigation: true
 			},
+			headerStyle: 'show-ayah-container',
 			groups: [
 				{
 					id: 'basics',
-					styleIds: ['ayah-container-image', 'ayah-container-stretch']
+					styleIds: ['show-ayah-container', 'ayah-container-image', 'ayah-container-stretch']
 				},
 				{
 					id: 'layout',
@@ -691,10 +692,18 @@ export default [
 		},
 		styles: [
 			{
+				id: 'show-ayah-container',
+				name: 'Show Ayah Container',
+				description: 'Show the decorative frame behind the verse',
+				value: false,
+				valueType: 'boolean',
+				icon: 'visibility'
+			},
+			{
 				id: 'ayah-container-image',
 				name: 'Container Image',
 				description: 'Select a decorative container image for the ayah',
-				value: '',
+				value: 'banniere_20.png',
 				valueType: 'ayah-image',
 				options: [],
 				icon: 'image'

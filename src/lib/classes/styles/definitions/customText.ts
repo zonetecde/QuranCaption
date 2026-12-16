@@ -6,6 +6,9 @@ export default {
 	name: 'Custom Text',
 	description: 'Add a text on the video',
 	icon: 'text_fields',
+	ui: {
+		panel: { id: 'essentials', icon: 'text_fields', label: 'text', order: 0, categoryOrder: 0 }
+	},
 	styles: [
 		{
 			id: 'text',

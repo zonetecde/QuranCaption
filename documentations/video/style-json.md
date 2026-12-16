@@ -60,8 +60,10 @@ fichiers image par chemin. Pour les transporter, utiliser l'archive de projet.
 ## Sélection et édition
 
 Sur ordinateur, les onglets Vidéo et Style partagent la sélection, la portée, la timeline, le
-lecteur natif et l’inspecteur. Style ajoute les panneaux des catalogues et la bibliothèque. La cible
-Composition regroupe les réglages vidéo, l’anticollision et les éléments à l’écran.
+lecteur natif et l’inspecteur. Style ajoute les panneaux des catalogues et la bibliothèque. Le
+bouton Composition du lecteur ouvre les réglages vidéo et l’anticollision. L’onglet Éléments de la
+bibliothèque donne accès aux habillages indépendants. Le sélecteur de l’inspecteur ne contient que
+les pistes de sous-titres.
 
 Chaque effet de `editor/styles/styleEffects.ts` ne modifie que les propriétés de sa catégorie, en
 une opération d’historique. Les préréglages personnels sont enregistrés dans les préférences. Le

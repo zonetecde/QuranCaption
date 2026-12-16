@@ -131,7 +131,7 @@ export function nativeDecorations(
 	const rows: Layer[] = [];
 	const timedOverlaysHidden = project.content.timeline.getCustomClipTrack()?.hidden;
 	const banner = value('ayah-container-image');
-	if (banner && (!timedOverlaysHidden || value('always-show'))) {
+	if (value('show-ayah-container') && banner && (!timedOverlaysHidden || value('always-show'))) {
 		const ranges = value('always-show')
 			? undefined
 			: normalizeTimedOverlayRanges(value('ayah-container-time-ranges')).map((r) => [

@@ -14,7 +14,6 @@ export default {
 		'{count} klip media dipilih. Gaya lapisan dan bingkai video hanya diterapkan pada pilihan ini.',
 	cannotEditGlobalWithSelection:
 		'Gaya global tidak dapat diedit saat klip takarir dipilih. Hapus pilihan untuk mengedit gaya global.',
-	addCustomText: 'Tambahkan teks khusus',
 	customText: 'Teks khusus',
 	customImage: 'Gambar khusus',
 	resetOverrideSelection: 'Atur ulang penyesuaian untuk pilihan ini',

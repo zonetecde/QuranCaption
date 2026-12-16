@@ -59,6 +59,7 @@ export default {
 		'reciter-latin-text-style':
 			'مظهر مشترك بين الخط العربي والنص اللاتيني؛ نوع الخط وحجمه وحالة الأحرف تخص النص اللاتيني فقط.',
 		'ayah-container': 'إضافة صورة خلفية مزخرفة خلف الآية',
+		'show-ayah-container': 'إظهار الإطار الزخرفي خلف الآية',
 		'ayah-container-image': 'اختيار صورة حاوية زخرفية للآية',
 		'ayah-container-vertical-position': 'تغيير الوضع الرأسي للحاوية (البكسل من المركز)',
 		'ayah-container-horizontal-position': 'تغيير الوضع الأفقي للحاوية (البكسل من المركز)',

@@ -1,26 +1,23 @@
 <script lang="ts">
 	import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
 	import { isTextProperty } from '$lib/classes/styles/textProperties';
-	import { effectGroups } from '$lib/editor/styles/styleEffects';
+	import EffectResults from './EffectResults.svelte';
+	import { effectResults } from './styleDependencies';
+	import { effectGroups, effectScope } from '$lib/editor/styles/styleEffects';
 	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { studioLabels } from './studioLabels';
-	import {
-		textClipIds,
-		textSelection,
-		isSubtitleLayer
-	} from '$lib/editor/selection/textSelection.svelte';
+	import { textClipIds, isSubtitleLayer } from '$lib/editor/selection/textSelection.svelte';
 	import { tick, untrack, type Snippet } from 'svelte';
 	import PresetLibrary from './presets/components/PresetLibrary.svelte';
-	import { CustomTextClip, PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import customText from '$lib/classes/styles/definitions/customText';
 	import type { Category, Style, StyleName } from '$lib/classes/styles';
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
-	import CustomContentPanel from './custom/CustomContentPanel.svelte';
 	import StyleCategoryBlock from './StyleCategoryBlock.svelte';
 	import StyleEditorHeader from './StyleEditorHeader.svelte';
-	import { getVisibleCustomStyles } from './custom/customContentStyleUtils';
 	import { getWordByWordHintTarget, styleLabelId, isStyleInactive } from './styleDependencies';
 	import { isGlobalClipStyleId } from '$lib/classes/styles/styleRuntime';
 	import type {
@@ -86,8 +83,15 @@
 		globalState.getStylesState.searchQuery.toLowerCase().trim()
 	);
 
+	const hits = $derived(
+		layout && layer && styleSearchQuery()
+			? effectResults(effectScope(project, layer), styleSearchQuery(), $LL)
+			: []
+	);
 	const showHifz = $derived(
-		project.kind !== 'speech' &&
+		!overlay &&
+			!custom &&
+			project.kind !== 'speech' &&
 			currentStyleTarget() === 'global' &&
 			(!styleSearchQuery() ||
 				['hifz', $LL.style.hifzMode(), $LL.style.enableHifzMode()].some((label) =>
@@ -127,7 +131,10 @@
 	function getCategoriesToDisplay(): Category[] {
 		const target = currentStyleTarget();
 		const categories = globalState.getVideoStyle.getStylesOfTarget(target).categories;
-		if (custom) return [];
+		if (custom) {
+			const clip = getCustomStyleClips(project.content).find((c) => layer === 'custom:' + c.id);
+			return clip?.category ? [clip.category] : [];
+		}
 		if (layer === 'global') return categories.filter((c) => c.ui?.panel.id !== 'on-screen');
 		if (overlay) return categories.filter((c) => c.id === layer);
 
@@ -161,7 +168,8 @@
 	function getStylePanels(): StylePanel[] {
 		const panels = new Map<string, StylePanel>();
 		for (const category of getCategoriesToDisplay()) {
-			const panelMetadata = category.ui?.panel;
+			const ui: Category['ui'] = custom ? customText.ui : category.ui;
+			const panelMetadata = ui?.panel;
 			if (
 				!panelMetadata ||
 				(!display.compact && ['positioning', 'animation'].includes(category.id))
@@ -183,21 +191,6 @@
 		}
 
 		const availablePanels = [...panels.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-
-		if (
-			currentStyleTarget() === 'global' &&
-			!overlay &&
-			globalState.selectedStyleVideos.length === 0 &&
-			globalState.selectedStyleSubtitles.length === 0
-		) {
-			availablePanels.push({
-				id: 'custom-content',
-				icon: 'add_photo_alternate',
-				label: 'customElements',
-				categoryIds: [],
-				customContent: true
-			});
-		}
 
 		if (canLayout)
 			availablePanels.splice(1, 0, {
@@ -311,12 +304,6 @@
 	 */
 	function selectPanel(panelId: string): void {
 		globalState.getStylesState.currentPanel = panelId;
-		if (layout && panelId === 'custom-content' && !custom) {
-			const first = getCustomStyleClips(project.content).find(
-				(clip) => clip instanceof CustomTextClip
-			);
-			if (first) textSelection(project).layer = 'custom:' + first.id;
-		}
 		globalState.getStylesState.searchQuery = '';
 		stylesContainer?.scrollTo({ top: 0, behavior: 'smooth' });
 	}
@@ -594,7 +581,10 @@
 			currentStyleTarget(),
 			category.id,
 			style.id,
-			(key) => getEffectiveStyleValues(key, category),
+			(key) =>
+				layout && category.ui?.panel.id === 'on-screen' && key === category.ui.headerStyle
+					? [true]
+					: getEffectiveStyleValues(key, category),
 			category.id === 'word-by-word-highlight' && getWordByWordHintTarget() !== null
 		);
 	}
@@ -764,14 +754,6 @@
 	function panelHasSearchResult(panel: StylePanel): boolean {
 		if (panel.id === 'layout') return !!layoutMatches;
 		if (panel.categoryIds.includes('general') && showHifz) return true;
-		if (panel.customContent) {
-			return getCustomStyleClips(globalState.currentProject!.content).some((clip) => {
-				if (!(clip instanceof CustomTextClip) || (custom && layer !== 'custom:' + clip.id))
-					return false;
-				const category = clip.category;
-				return !!category && getVisibleCustomStyles(category, styleSearchQuery()).length > 0;
-			});
-		}
 
 		return getPanelCategories(panel).some((category) => {
 			const headerStyle = getCategoryHeaderStyle(category);
@@ -798,13 +780,9 @@
 		if (!categoryId) return;
 		revealSettings?.();
 
-		const panel = stylePanels().find((candidate) =>
-			candidate.customContent
-				? categoryId.startsWith('custom:')
-				: candidate.categoryIds.includes(categoryId)
-		);
+		const panel = stylePanels().find((candidate) => candidate.categoryIds.includes(categoryId));
 		globalState.getStylesState.currentPanel = panel?.id ?? stylePanels()[0]?.id ?? '';
-		if (panel?.categoryNavigation || panel?.customContent) {
+		if (panel?.categoryNavigation) {
 			globalState.getStylesState.activePanelCategoryIds[panel.id] = categoryId;
 		}
 		globalState.getStylesState.searchQuery = '';
@@ -876,7 +854,7 @@
 						<span class="material-icons-outlined text-xl">translate</span>
 						<p>{$LL.editor.noTranslationsYet()}</p>
 					</div>
-				{:else if styleSearchQuery() !== '' && visiblePanels().length === 0}
+				{:else if styleSearchQuery() !== '' && visiblePanels().length === 0 && !hits.length}
 					<div class="style-empty-state">
 						<span class="material-icons-outlined text-xl">search_off</span>
 						<p>{getStyleUiCopy('noMatchingStyles')}</p>
@@ -885,23 +863,15 @@
 						</button>
 					</div>
 				{:else}
+					<EffectResults results={hits} />
 					{#each visiblePanels() as panel (panel.id)}
 						<div
 							id={'style-panel-' + panel.id}
 							class="style-panel-content"
 							aria-label={getPanelLabel(panel)}
 						>
-							{#if styleSearchQuery() !== '' && panel.customContent}
-								<div class="style-panel-result-heading">
-									<span class="material-icons-outlined text-accent text-[18px]!">{panel.icon}</span>
-									<h3>{getPanelLabel(panel)}</h3>
-								</div>
-							{/if}
-
 							{#if panel.id === 'layout'}
 								{@render layout?.()}
-							{:else if panel.customContent}
-								<CustomContentPanel {layer} />
 							{:else}
 								{#if panel.categoryNavigation && styleSearchQuery() === ''}
 									<div class="style-category-tabs" aria-label={getPanelLabel(panel)}>
@@ -949,7 +919,7 @@
 											{visibleStyles}
 											{styleGroups}
 											{headerStyle}
-											target={currentStyleTarget()}
+											target={custom ? layer! : currentStyleTarget()}
 											searchActive={styleSearchQuery() !== ''}
 											mushafFontLocked={isMushafFontLocked()}
 											wordByWordHint={getWordByWordHintTarget()}
@@ -1024,15 +994,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.75rem;
-	}
-
-	.style-panel-result-heading {
-		display: flex;
-		align-items: center;
-		gap: 0.45rem;
-		font-size: 0.85rem;
-		font-weight: 700;
-		color: var(--text-primary);
 	}
 
 	.style-category-tabs {

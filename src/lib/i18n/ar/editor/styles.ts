@@ -14,7 +14,6 @@ export default {
 		'عدد مقاطع الوسائط المحددة: {count}. لن تُطبّق أنماط التراكب وإطار الفيديو إلا على التحديد.',
 	cannotEditGlobalWithSelection:
 		'لا يمكنك تحرير الأنماط العامة عند تحديد مقاطع الترجمة. امسح التحديد لتحرير الأنماط العامة.',
-	addCustomText: 'إضافة نص مخصص',
 	customText: 'نص مخصص',
 	customImage: 'صورة مخصصة',
 	resetOverrideSelection: 'إعادة تعيين التجاوز للاختيار',

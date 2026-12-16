@@ -76,6 +76,7 @@ export default {
 		'reciter-opacity': 'Opacity',
 		'reciter-latin-text-style': 'Shared appearance',
 		'ayah-container': 'Ayah Container',
+		'show-ayah-container': 'Show Ayah Container',
 		'ayah-container-image': 'Container Image',
 		'ayah-container-vertical-position': 'Vertical Position',
 		'ayah-container-horizontal-position': 'Horizontal Position',

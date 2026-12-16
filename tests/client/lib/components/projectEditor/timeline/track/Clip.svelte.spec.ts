@@ -217,6 +217,54 @@ async function mountEnvelope(type: TrackType, duration = 4000) {
 	return { clip, track, panel, inspector };
 }
 
+it('edits free text fades with the shared timeline handles', async () => {
+	await page.viewport(1120, 800);
+	globalState.getTimelineState.zoom = 100;
+	globalState.settings = new Settings();
+	const clip = new CustomTextClip(VideoStyleFactory.createCustomCategory(), 0, 4000);
+	globalState.getCustomClipTrack.clips = [clip];
+	ProjectHistoryManager.resetForCurrentProject();
+	const { container } = render(TimelineView);
+	container.style.height = '600px';
+	await tick();
+	const panel = container.querySelector('[data-edit-clip="' + clip.id + '"]')!;
+	expect(panel.querySelector<HTMLElement>('.shade:not(.out)')?.style.width).toBe('12.5%');
+	expect(panel.querySelector<HTMLElement>('.shade.out')?.style.width).toBe('12.5%');
+	for (const [selector, dx, dy] of [
+		['[data-fade=fadeIn]', 50, 0],
+		['[data-fade=fadeOut]', -50, 0],
+		['[data-curve=fadeInCurve]', 0, -12]
+	] as const) {
+		const handle = panel.querySelector<HTMLElement>(selector)!;
+		const rect = handle.getBoundingClientRect();
+		const down = { bubbles: true, clientX: rect.left + 7, clientY: rect.top + 7 };
+		expect(document.elementFromPoint(down.clientX, down.clientY) === handle).toBe(true);
+		handle.dispatchEvent(new PointerEvent('pointerdown', down));
+		document.dispatchEvent(
+			new PointerEvent('pointermove', {
+				...down,
+				clientX: down.clientX + dx,
+				clientY: down.clientY + dy
+			})
+		);
+		document.dispatchEvent(new PointerEvent('pointerup', down));
+		await tick();
+	}
+	expect(clip.category?.getStyle('fade-in')?.value).toBe(1000);
+	expect(clip.category?.getStyle('fade-out')?.value).toBe(1000);
+	expect(clip.category?.getStyle('fade-in-curve')?.value).toBeGreaterThan(0);
+	expect(clip.startTime).toBe(0);
+	expect(ProjectHistoryManager.undo()).toBe(true);
+	expect(clip.category?.getStyle('fade-in-curve')?.value).toBe(0);
+	expect(ProjectHistoryManager.redo()).toBe(true);
+	panel
+		.querySelector('[data-fade=fadeIn]')!
+		.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+	await tick();
+	expect(panel.querySelector('.shade:not(.out)')).toBeNull();
+	expect(panel.querySelector<HTMLElement>('.shade.out')?.style.width).toBe('25%');
+});
+
 it('keeps long fades independently accessible and preserves balance markers', async () => {
 	const { clip, panel, inspector } = await mountEnvelope(TrackType.Audio, 12000);
 	clip.adjustments = { fadeIn: 6000, fadeOut: 6000 };

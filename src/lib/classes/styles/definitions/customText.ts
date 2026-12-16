@@ -33,6 +33,8 @@ export default {
 		textDefaults['vertical-text-alignment'],
 		{ ...textDefaults['fade-in'], value: 500 },
 		{ ...textDefaults['fade-out'], value: 500 },
+		textDefaults['fade-in-curve'],
+		textDefaults['fade-out-curve'],
 		textDefaults['fit-text-to-box']
 	]
 } as const satisfies CategoryDefinition;

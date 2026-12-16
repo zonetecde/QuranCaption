@@ -1,5 +1,14 @@
 import type { PropertyDefinition } from './definitions/types';
 
+const fadeCurve = {
+	value: 0,
+	valueType: 'number',
+	valueMin: -100,
+	valueMax: 100,
+	step: 1,
+	icon: 'animation'
+} as const;
+
 /** Propriétés du bloc composé, communes aux sous-titres et aux textes personnalisés. */
 export const textDefaults = {
 	'max-height': {
@@ -143,6 +152,18 @@ export const textDefaults = {
 		icon: 'animation',
 		name: 'Fade Out',
 		description: 'Fade Out'
+	},
+	'fade-in-curve': {
+		...fadeCurve,
+		id: 'fade-in-curve',
+		name: 'Fade-in curve',
+		description: 'Shape of the entrance fade'
+	},
+	'fade-out-curve': {
+		...fadeCurve,
+		id: 'fade-out-curve',
+		name: 'Fade-out curve',
+		description: 'Shape of the exit fade'
 	},
 	'fit-text-to-box': {
 		id: 'fit-text-to-box',

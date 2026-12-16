@@ -35,6 +35,8 @@ export default {
 		'anchor-x': 'نقطة الارتكاز الأفقية',
 		'anchor-y': 'نقطة الارتكاز العمودية',
 		'fit-text-to-box': 'ملاءمة النص للإطار',
+		'fade-in-curve': 'منحنى الظهور',
+		'fade-out-curve': 'منحنى الاختفاء',
 		'fade-in': 'ظهور تدريجي',
 		'fade-out': 'اختفاء تدريجي',
 		'max-line': 'ماكس لاين',

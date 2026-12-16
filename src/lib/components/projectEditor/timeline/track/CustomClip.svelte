@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { textSelection } from '$lib/editor/selection/textSelection.svelte';
+	import ClipEnvelope from './ClipEnvelope.svelte';
 	import ClipCommands from '../ClipCommands.svelte';
 	import { normalizeTimeMs } from '$lib/core/time';
 	import ModalManager from '$lib/components/modals/ModalManager';
@@ -167,6 +168,16 @@
 			</span>
 		</div>
 	</div>
+
+	{#if clip instanceof CustomTextClip}
+		<ClipEnvelope
+			{clip}
+			{track}
+			duration={clip.duration}
+			selected={isTimelineClipSelected(track, clip.id)}
+			projected={false}
+		/>
+	{/if}
 
 	{#if !always}
 		<!-- Poignée gauche -->

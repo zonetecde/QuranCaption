@@ -401,6 +401,7 @@ impl<'a> State<'a> {
             return fade(&self.r.ranges, self.time, self.fade, subtitle);
         }
         let fallback = if subtitle { self.fade * 0.5 } else { self.fade };
+        let [rise, fall] = ["fade-in-curve", "fade-out-curve"].map(|key| self.num(key, 0.) as f64);
         let [enter, exit] = durations.map(|d| if d < 0. { fallback } else { d });
         self.r
             .ranges
@@ -409,14 +410,11 @@ impl<'a> State<'a> {
                 if self.time < a || self.time > b {
                     return 0.;
                 }
-                let mut opacity: f32 = 1.;
-                if enter > 0. {
-                    opacity = unit((self.time - a) / enter);
-                }
-                if exit > 0. {
-                    opacity = opacity.min(unit((b - self.time) / exit));
-                }
-                opacity
+                super::media::fade_ramp(self.time - a, enter, rise).min(super::media::fade_ramp(
+                    b - self.time,
+                    exit,
+                    fall,
+                )) as f32
             })
             .fold(0., f32::max)
     }
@@ -896,6 +894,11 @@ mod tests {
             assert_eq!(State::new(&row, t, 500.).text_fade(), value);
         }
         assert_eq!(State::new(&row, 150., 500.).progress(0), 0.1);
+        row.styles.insert("fade-in-curve".into(), json!(100));
+        row.styles.insert("fade-out-curve".into(), json!(-100));
+        assert_eq!(State::new(&row, 150., 500.).text_fade(), 0.75);
+        assert_eq!(State::new(&row, 900., 500.).text_fade(), 0.25);
+        row.styles.remove("fade-out-curve");
         row.styles.insert("fade-in".into(), json!(0));
         row.styles.remove("fade-out");
         assert_eq!(State::new(&row, 100., 500.).text_fade(), 1.);

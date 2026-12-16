@@ -77,7 +77,11 @@
 				'horizontal-text-alignment'
 			]
 		},
-		{ icon: 'gradient', label: $LL.style.groupFade(), ids: ['fade-in', 'fade-out'] }
+		{
+			icon: 'gradient',
+			label: $LL.style.groupFade(),
+			ids: ['fade-in', 'fade-in-curve', 'fade-out', 'fade-out-curve']
+		}
 	] as const);
 	const options = $derived<Record<string, string>>({
 		left: $copy.left(),
@@ -338,7 +342,7 @@
 			{@const unit =
 				id === 'rotation'
 					? '°'
-					: id.startsWith('fade-')
+					: id === 'fade-in' || id === 'fade-out'
 						? $LL.common.ms()
 						: id.endsWith('position') || id === 'max-height'
 							? 'px'
@@ -363,7 +367,7 @@
 					placeholder="—"
 					aria-label={label}
 					use:inputHistory={label}
-					use:scrubNumber={id.startsWith('fade-') ? 10 : 1}
+					use:scrubNumber={id === 'fade-in' || id === 'fade-out' ? 10 : 1}
 					oninput={(e) =>
 						edit(id, Math.min(max, Math.max(min, e.currentTarget.valueAsNumber)) / factor)}
 					onblur={(e) => (e.currentTarget.value = mixed ? '' : String(number))}

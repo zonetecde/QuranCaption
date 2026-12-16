@@ -4631,6 +4631,14 @@ type RootTranslation = {
 			 */
 			'fit-text-to-box': string;
 			/**
+			 * F​a​d​e​-​i​n​ ​c​u​r​v​e
+			 */
+			'fade-in-curve': string;
+			/**
+			 * F​a​d​e​-​o​u​t​ ​c​u​r​v​e
+			 */
+			'fade-out-curve': string;
+			/**
 			 * F​a​d​e​ ​i​n
 			 */
 			'fade-in': string;
@@ -5500,6 +5508,14 @@ type RootTranslation = {
 			 * R​e​d​u​c​e​ ​t​h​e​ ​f​o​n​t​ ​s​i​z​e​ ​t​o​ ​f​i​t​ ​t​h​e​ ​f​r​a​m​e
 			 */
 			'fit-text-to-box': string;
+			/**
+			 * S​h​a​p​e​ ​o​f​ ​t​h​e​ ​e​n​t​r​a​n​c​e​ ​f​a​d​e
+			 */
+			'fade-in-curve': string;
+			/**
+			 * S​h​a​p​e​ ​o​f​ ​t​h​e​ ​e​x​i​t​ ​f​a​d​e
+			 */
+			'fade-out-curve': string;
 			/**
 			 * E​n​t​r​a​n​c​e​ ​d​u​r​a​t​i​o​n​ ​i​n​ ​m​i​l​l​i​s​e​c​o​n​d​s
 			 */
@@ -18032,6 +18048,14 @@ export type TranslationFunctions = {
 			 */
 			'fit-text-to-box': () => LocalizedString;
 			/**
+			 * Fade-in curve
+			 */
+			'fade-in-curve': () => LocalizedString;
+			/**
+			 * Fade-out curve
+			 */
+			'fade-out-curve': () => LocalizedString;
+			/**
 			 * Fade in
 			 */
 			'fade-in': () => LocalizedString;
@@ -18901,6 +18925,14 @@ export type TranslationFunctions = {
 			 * Reduce the font size to fit the frame
 			 */
 			'fit-text-to-box': () => LocalizedString;
+			/**
+			 * Shape of the entrance fade
+			 */
+			'fade-in-curve': () => LocalizedString;
+			/**
+			 * Shape of the exit fade
+			 */
+			'fade-out-curve': () => LocalizedString;
 			/**
 			 * Entrance duration in milliseconds
 			 */

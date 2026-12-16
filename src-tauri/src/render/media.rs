@@ -138,6 +138,15 @@ struct ClipAppearance {
 pub(super) struct Composition {
     clips: HashMap<i64, ClipAppearance>,
 }
+/// Quadratic Bézier matching the timeline control point at half duration.
+pub(super) fn fade_ramp(elapsed: f64, length: f64, curve: f64) -> f64 {
+    if length <= 0. || elapsed >= length {
+        return 1.;
+    }
+    let t = elapsed.max(0.) / length;
+    t + curve.clamp(-100., 100.) * 0.01 * t * (1. - t)
+}
+
 impl Clip {
     /// Conserve les images de premier plan dans les exports sans arrière-plan.
     pub(super) fn overlay_z(&self) -> Option<i32> {
@@ -157,14 +166,8 @@ impl Clip {
     /// Enveloppe bornée par les deux bords du clip, même en export partiel.
     fn fade(&self, ms: f64) -> f32 {
         let duration = self.edit_duration() * 1000.;
-        // Same quadratic Bézier as the timeline, with the control point at half duration.
-        let ramp = |elapsed: f64, length: f64, curve: f64| {
-            if length <= 0. || elapsed >= length.min(duration) {
-                return 1.;
-            }
-            let t = elapsed.max(0.) / length.min(duration);
-            t + curve.clamp(-100., 100.) * 0.01 * t * (1. - t)
-        };
+        let ramp =
+            |elapsed: f64, length: f64, curve: f64| fade_ramp(elapsed, length.min(duration), curve);
         let p = &self.appearance;
         ramp(ms, p.fade_in, p.fade_in_curve).min(ramp(duration - ms, p.fade_out, p.fade_out_curve))
             as f32

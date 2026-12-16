@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { type AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { CustomTextClip, type AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { type Track } from '$lib/classes/timeline/tracks';
 	import { TrackType } from '$lib/classes/enums';
 	import {
@@ -7,6 +7,7 @@
 		clipValue,
 		setClipValue,
 		setFade,
+		type Adjustments,
 		type ClipKey,
 		type Fade
 	} from '$lib/core/clipParameters';
@@ -30,7 +31,7 @@
 		selected,
 		projected
 	}: {
-		clip: AssetClip;
+		clip: AssetClip | CustomTextClip;
 		track: Track;
 		duration: number;
 		selected: boolean;
@@ -39,10 +40,22 @@
 
 	const drag = createTimelineDrag();
 	const history = $derived(getProjectSession(globalState.currentProject!).history);
-	const audio = $derived(track.type === TrackType.Audio);
+	const text = $derived(clip instanceof CustomTextClip ? clip : undefined);
+	const audio = $derived(
+		track.type === TrackType.Audio && !(clip instanceof CustomTextClip) ? clip : undefined
+	);
 	const editable = $derived(!track.locked && !projected && duration > 0);
-	const settings = $derived(clip.adjustments);
-	const keys = $derived(clip.curves.volumePercent ?? []);
+	const settings = $derived<Adjustments>(
+		clip instanceof CustomTextClip
+			? {
+					fadeIn: Number(clip.category?.getStyle('fade-in')?.value ?? 0),
+					fadeOut: Number(clip.category?.getStyle('fade-out')?.value ?? 0),
+					fadeInCurve: Number(clip.category?.getStyle('fade-in-curve')?.value ?? 0),
+					fadeOutCurve: Number(clip.category?.getStyle('fade-out-curve')?.value ?? 0)
+				}
+			: clip.adjustments
+	);
+	const keys = $derived(audio?.curves.volumePercent ?? []);
 	const crowded = $derived(
 		Math.abs(
 			timeToPixels(
@@ -97,6 +110,21 @@
 		return true;
 	}
 
+	/** @param {Fade} edge Clip boundary. @param {number} value Bend in percent. @returns {void} */
+	function setBend(edge: Fade, value: number): void {
+		if (text) text.setStyle(edge === 'fadeIn' ? 'fade-in-curve' : 'fade-out-curve', value);
+		else if (value) settings[`${edge}Curve`] = value;
+		else delete settings[`${edge}Curve`];
+	}
+
+	/** @param {Fade} edge Clip boundary. @param {number} value Length in milliseconds. @returns {void} */
+	function setLength(edge: Fade, value: number): void {
+		if (text) {
+			text.setStyle(edge === 'fadeIn' ? 'fade-in' : 'fade-out', value);
+			if (!value) setBend(edge, 0);
+		} else setFade(settings, edge, value);
+	}
+
 	/**
 	 * @param {PointerEvent} down Initial press.
 	 * @param {Fade} edge Clip boundary.
@@ -106,7 +134,11 @@
 	function fade(down: PointerEvent, edge: Fade, shape = false): void {
 		if (!begin(down)) return;
 		const curve = edge === 'fadeIn' ? 'fadeInCurve' : 'fadeOutCurve';
-		const initial = Math.min(duration, settings[edge] ?? 0);
+		const limit = Math.min(
+			duration,
+			text?.category?.getStyle(edge === 'fadeIn' ? 'fade-in' : 'fade-out')?.valueMax ?? duration
+		);
+		const initial = Math.min(limit, settings[edge] ?? 0);
 		const bend = settings[curve] ?? 0;
 		const { width, height } = panel.getBoundingClientRect();
 		drag(down, {
@@ -120,16 +152,16 @@
 						-100,
 						Math.min(100, Math.round(bend + ((down.clientY - event.clientY) * 400) / height))
 					);
-					settings[curve] = value;
+					setBend(edge, value);
 					show(event, value + '%');
 				} else {
 					const delta = ((event.clientX - down.clientX) * duration) / width;
 					const value = Math.max(
 						0,
-						Math.min(duration, Math.round(initial + (edge === 'fadeIn' ? delta : -delta)))
+						Math.min(limit, Math.round(initial + (edge === 'fadeIn' ? delta : -delta)))
 					);
-					setFade(settings, edge, value);
-					if (value && bend) settings[curve] = bend;
+					setLength(edge, value);
+					if (value && bend && settings[curve] !== bend) setBend(edge, bend);
 					show(event, seconds(value));
 				}
 			}
@@ -144,12 +176,12 @@
 	// Include interpolated endpoints when trimming has left keys outside the visible clip.
 	const points = $derived.by(() => {
 		if (!audio || !duration) return '';
-		const path = ['0,' + y(clipValue(clip, 'volumePercent', 0))];
+		const path = ['0,' + y(clipValue(audio, 'volumePercent', 0))];
 		for (const key of keys) {
 			if (key.time > 0 && key.time < duration)
 				path.push((100 * key.time) / duration + ',' + y(key.value));
 		}
-		path.push('100,' + y(clipValue(clip, 'volumePercent', duration)));
+		path.push('100,' + y(clipValue(audio, 'volumePercent', duration)));
 		return path.join(' ');
 	});
 
@@ -162,17 +194,19 @@
 	}
 
 	/** @param {number} time Local time. @returns {ClipKey} New or existing volume point. */
-	function addKey(time: number): ClipKey {
+	function addKey(time: number): ClipKey | undefined {
+		if (!audio) return;
 		if (!keys.some((k) => k.time === time))
-			setClipValue(clip, 'volumePercent', time, clipValue(clip, 'volumePercent', time), 'toggle');
-		return clip.curves.volumePercent!.find((k) => k.time === time)!;
+			setClipValue(audio, 'volumePercent', time, clipValue(audio, 'volumePercent', time), 'toggle');
+		return audio.curves.volumePercent!.find((k) => k.time === time)!;
 	}
 
 	/** @param {ClipKey} key Focused volume point. @returns {void} Delete only this point. */
 	function removeKey(key: ClipKey): void {
-		if (!editable || !keys.includes(key)) return;
+		if (!audio || !editable || !keys.includes(key)) return;
+		const target = audio;
 		history.track('remove volume keyframe', () =>
-			setClipValue(clip, 'volumePercent', key.time, key.value, 'toggle')
+			setClipValue(target, 'volumePercent', key.time, key.value, 'toggle')
 		);
 		focused = undefined;
 		panel.closest<HTMLElement>('.tracks-content')?.focus({ preventScroll: true });
@@ -195,10 +229,11 @@
 	 * @returns {void}
 	 */
 	function volume(down: PointerEvent, point?: ClipKey): void {
-		if (!begin(down)) return;
+		if (!audio || !begin(down)) return;
+		const target = audio;
 		if (point) (down.currentTarget as HTMLElement).focus({ preventScroll: true });
 		const time = point?.time ?? localTime(down);
-		const initial = clipValue(clip, 'volumePercent', time);
+		const initial = clipValue(audio, 'volumePercent', time);
 		const { width, height } = level.getBoundingClientRect();
 		const right = keys.findIndex((k) => k.time > time);
 		const segment = right < 0 ? keys.slice(-1) : keys.slice(Math.max(0, right - 1), right + 1);
@@ -237,7 +272,7 @@
 						minimum - Math.min(initial, ...values),
 						Math.min(maximum - Math.max(initial, ...values), delta)
 					);
-					if (!segment.length) setClipValue(clip, 'volumePercent', time, initial + change);
+					if (!segment.length) setClipValue(target, 'volumePercent', time, initial + change);
 					else segment.forEach((key, i) => (key.value = values[i] + change));
 					show(event, decibels(initial + change));
 				}
@@ -285,7 +320,7 @@
 					onpointerdown={(e) => fade(e, edge, true)}
 					ondblclick={() =>
 						history.track('reset fade curve', () => {
-							delete settings[curve];
+							setBend(edge, 0);
 						})}
 				></button>
 			</div>
@@ -300,10 +335,11 @@
 			{title}
 			aria-label={title}
 			onpointerdown={(e) => fade(e, edge)}
-			ondblclick={() => history.track('reset fade', () => setFade(settings, edge, 0))}
+			ondblclick={() => history.track('reset fade', () => setLength(edge, 0))}
 		></button>
 	{/each}
 	{#if audio}
+		{@const asset = audio}
 		<div class="level" bind:this={level}>
 			<button
 				class="line"
@@ -323,7 +359,7 @@
 				ondblclick={(e) => {
 					if (!e.altKey)
 						history.track('reset volume', () =>
-							setClipValue(clip, 'volumePercent', 0, 100, 'reset')
+							setClipValue(asset, 'volumePercent', 0, 100, 'reset')
 						);
 				}}
 			>

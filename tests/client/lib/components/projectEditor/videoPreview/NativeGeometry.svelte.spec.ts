@@ -29,6 +29,7 @@ import {
 } from '$lib/components/projectEditor/videoPreview/helpers/previewGeometry';
 import { Edition } from '$lib/classes/translations/Edition';
 import { Translation } from '$lib/classes/translations/Translation.svelte';
+import { textSelection } from '$lib/editor/selection/textSelection.svelte';
 import { getProjectSession } from '$lib/editor/session/projectSession';
 import type { Layer } from '$lib/render/nativeCaptions';
 import { previewSize } from '$lib/render/previewSize';
@@ -356,6 +357,8 @@ test.each(['recitation', 'speech'] as const)(
 	'uses only presented frames after paint, seek and surface replacement (%s)',
 	async (kind) => {
 		const project = await prepare(kind);
+		const selection = textSelection(project);
+		selection.layer = 'arabic';
 		sessionStorage.setItem(diagnostic, '1');
 		let revision = 0,
 			viewRevision = 0;
@@ -379,7 +382,7 @@ test.each(['recitation', 'speech'] as const)(
 			presentation: 1,
 			sampleUs: 500000,
 			geometryId: 1,
-			geometry: scene
+			geometry: { ...scene, layers: [{ ...scene.layers[0], fontSizeLimit: { lines: 1 } }] }
 		};
 		response = first;
 		await expect.poll(box).toBeTruthy();
@@ -394,6 +397,7 @@ test.each(['recitation', 'speech'] as const)(
 		project.content.videoStyle.getStylesOfTarget('arabic').setStyle('font-size', 68);
 		await expect.poll(() => revision).toBeGreaterThan(first.presented);
 		expect(box()).toBeNull();
+		expect(selection.fontSizeLimit).toEqual({ lines: 1 });
 		// Couleur ou taille modifiée, emprises finales identiques, aucune retransmission nécessaire.
 		response = { ...first, presented: revision, presentation: 3, geometry: undefined };
 		await expect.poll(box).toBeTruthy();
@@ -419,6 +423,7 @@ test.each(['recitation', 'speech'] as const)(
 			geometry: { ...scene, layers: [] }
 		};
 		await expect.poll(box).toBeNull();
+		expect(selection.fontSizeLimit).toBeUndefined();
 		const previousView = viewRevision;
 		globalState.getVideoPreviewState.isFullscreen = true;
 		await expect.poll(() => viewRevision).toBeGreaterThan(previousView);

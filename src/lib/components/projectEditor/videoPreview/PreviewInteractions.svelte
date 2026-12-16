@@ -74,6 +74,7 @@
 	let lastTap: { event: PointerEvent; id: string } | undefined;
 	let suppressTouchClick = false;
 	let surface: HTMLDivElement;
+	let measuredLayer: string | undefined;
 	const shown = $derived(active ? heldFrame : frame);
 	const focused = $derived(active ?? selection ?? (preview?.isPlaying ? undefined : hovered));
 	const collisions = $derived(active ? (shown?.collisions ?? []) : []);
@@ -102,7 +103,9 @@
 				)
 					limit = undefined;
 			}
-			selectionState.fontSizeLimit = limit;
+			// A pending frame has no geometry. Only a presented frame can clear a limit on the same layer.
+			if (shown || id !== measuredLayer) selectionState.fontSizeLimit = limit;
+			measuredLayer = id;
 		}
 		if (active && frame && frame.sampleUs === press?.frame.sampleUs) heldFrame = frame;
 		if (!project) {

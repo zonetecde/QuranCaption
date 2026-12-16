@@ -1,4 +1,5 @@
 export default {
+	incompatibleWith: 'Pengaturan ini tidak kompatibel dengan “{setting}”.',
 	fontSizeBoxLimit:
 		'Teks tidak bisa diperbesar lagi karena opsi Sesuaikan teks dengan kotak aktif.',
 	fontSizeLineLimit: 'Teks tidak bisa diperbesar lagi karena batas jumlah baris diatur ke {count}.',
@@ -20,8 +21,6 @@ export default {
 	addKeyframe: 'Tambahkan keyframe di playhead',
 	removeKeyframe: 'Hapus keyframe di playhead',
 	nextKeyframe: 'Keyframe berikutnya',
-	keyframeInterpolationNotice:
-		'Catatan: pratinjau menganimasikan transisi warna, opasitas, dan visibilitas. Fade gaya lainnya akan dirender dalam video yang diekspor.',
 	fontControlledByMushaf: 'Font ini dikontrol oleh Mushaf yang dipilih.',
 	groupBasics: 'Dasar',
 	groupTypography: 'Tipografi',

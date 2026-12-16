@@ -12002,6 +12002,11 @@ type RootTranslation = {
 		 */
 		deletePresetTitle: string;
 		/**
+		 * T​h​i​s​ ​s​e​t​t​i​n​g​ ​i​s​ ​i​n​c​o​m​p​a​t​i​b​l​e​ ​w​i​t​h​ ​{​s​e​t​t​i​n​g​}​.
+		 * @param {string} setting
+		 */
+		incompatibleWith: RequiredParams<'setting'>;
+		/**
 		 * F​i​t​ ​t​e​x​t​ ​t​o​ ​b​o​x​ ​i​s​ ​o​n​,​ ​s​o​ ​t​h​e​ ​t​e​x​t​ ​c​a​n​’​t​ ​g​r​o​w​ ​a​n​y​ ​l​a​r​g​e​r​.
 		 */
 		fontSizeBoxLimit: string;
@@ -12070,10 +12075,6 @@ type RootTranslation = {
 		 * N​e​x​t​ ​k​e​y​f​r​a​m​e
 		 */
 		nextKeyframe: string;
-		/**
-		 * N​o​t​e​:​ ​T​h​e​ ​p​r​e​v​i​e​w​ ​a​n​i​m​a​t​e​s​ ​c​o​l​o​r​,​ ​o​p​a​c​i​t​y​,​ ​a​n​d​ ​v​i​s​i​b​i​l​i​t​y​ ​t​r​a​n​s​i​t​i​o​n​s​.​ ​O​t​h​e​r​ ​s​t​y​l​e​ ​f​a​d​e​s​ ​w​i​l​l​ ​b​e​ ​r​e​n​d​e​r​e​d​ ​i​n​ ​t​h​e​ ​e​x​p​o​r​t​e​d​ ​v​i​d​e​o​.
-		 */
-		keyframeInterpolationNotice: string;
 		/**
 		 * T​h​i​s​ ​f​o​n​t​ ​i​s​ ​c​o​n​t​r​o​l​l​e​d​ ​b​y​ ​t​h​e​ ​s​e​l​e​c​t​e​d​ ​M​u​s​h​a​f​.
 		 */
@@ -25512,6 +25513,10 @@ export type TranslationFunctions = {
 		 */
 		deletePresetTitle: () => LocalizedString;
 		/**
+		 * This setting is incompatible with {setting}.
+		 */
+		incompatibleWith: (arg: { setting: string }) => LocalizedString;
+		/**
 		 * Fit text to box is on, so the text can’t grow any larger.
 		 */
 		fontSizeBoxLimit: () => LocalizedString;
@@ -25579,10 +25584,6 @@ export type TranslationFunctions = {
 		 * Next keyframe
 		 */
 		nextKeyframe: () => LocalizedString;
-		/**
-		 * Note: The preview animates color, opacity, and visibility transitions. Other style fades will be rendered in the exported video.
-		 */
-		keyframeInterpolationNotice: () => LocalizedString;
 		/**
 		 * This font is controlled by the selected Mushaf.
 		 */

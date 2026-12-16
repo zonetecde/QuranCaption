@@ -139,7 +139,7 @@ describe('direct style controls', () => {
 		expect(Number(slider.value)).toBe(Number(slider.max) - 1);
 	});
 
-	test('shows the interpolation notice only for the first project keyframe', async () => {
+	test('toggles keyframes without showing an interpolation notice', async () => {
 		const projectEditorState = new ProjectEditorState();
 		globalState.currentProject = { projectEditorState } as never;
 		const style = new Style({
@@ -156,15 +156,10 @@ describe('direct style controls', () => {
 		const toggle = component.container.querySelector<HTMLButtonElement>('.keyframe-toggle')!;
 
 		await toggle.click();
+		expect(style.keyframes).toHaveLength(1);
 		await toggle.click();
-		await toggle.click();
-
-		expect(toast).toHaveBeenCalledOnce();
-		expect(toast).toHaveBeenCalledWith(
-			expect.any(String),
-			expect.objectContaining({ position: 'bottom-left' })
-		);
-		expect(projectEditorState.keyframeInterpolationNoticeShown).toBe(true);
+		expect(style.keyframes).toHaveLength(0);
+		expect(toast).not.toHaveBeenCalled();
 	});
 
 	test.each([

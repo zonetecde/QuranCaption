@@ -1,6 +1,30 @@
+import type { StylesData } from '$lib/classes/styles/StylesData.svelte';
 import { globalState } from '$lib/runes/globalState.svelte';
 import { ClipWithTranslation } from '$lib/classes/timeline/clips/Clip.svelte';
 import { SpeechTranslation, VerseTranslation } from '$lib/classes/translations/Translation.svelte';
+
+/**
+ * @param {StylesData} styles Styles de la cible.
+ * @param {number[]} clips Clips sélectionnés, ou liste vide en mode global.
+ * @param {number} time Position de lecture en millisecondes.
+ * @returns {'max-line' | 'verse-number-new-line' | undefined} Réglage prioritaire pour la sélection.
+ */
+export function lineConstraint(styles: StylesData, clips: number[], time: number) {
+	if (styles.target !== 'arabic') return;
+	const scope = clips.length ? clips : [undefined];
+	// Allow clearing the line limit even when a mixed selection contains both settings.
+	if (scope.some((id) => styles.getEffectiveValue('max-line', id, time) !== 'Infinite'))
+		return 'max-line';
+	if (
+		scope.some(
+			(id) =>
+				styles.getEffectiveValue('show-verse-number', id, time) &&
+				styles.getEffectiveValue('verse-number-new-line', id, time)
+		)
+	)
+		return 'verse-number-new-line';
+}
+
 /** @returns {'arabic'|'translation'|null} Missing timing source for this target. */
 export function getWordByWordHintTarget(): 'arabic' | 'translation' | null {
 	const target = globalState.getStylesState.currentSelection;

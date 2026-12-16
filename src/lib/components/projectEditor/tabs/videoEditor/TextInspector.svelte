@@ -1,5 +1,7 @@
 <script lang="ts">
+	import StyleToggle from '../styleEditor/controls/StyleToggle.svelte';
 	import TextScope from './TextScope.svelte';
+	import OverlayLayerControl from '../styleEditor/controls/OverlayLayerControl.svelte';
 	import type { Snippet } from 'svelte';
 	import { subtitleLayout } from '$lib/classes/styles/VideoStyleFactory';
 	import customText from '$lib/classes/styles/definitions/customText';
@@ -23,7 +25,7 @@
 	import { applyStyleMutation } from '$lib/services/styles/StyleMutationService';
 	import { inputHistory, scrubNumber } from '../../inputHistory';
 	import KeyframeControls from '../styleEditor/KeyframeControls.svelte';
-	import { styleLabelId } from '../styleEditor/styleDependencies';
+	import { lineConstraint, styleLabelId } from '../styleEditor/styleDependencies';
 
 	let {
 		layer,
@@ -34,7 +36,13 @@
 		layer: string;
 		children: Snippet;
 		embedded?: boolean;
-		sections: { icon: string; label: string; ids: readonly Property[]; visible: Property[] }[];
+		sections: {
+			icon: string;
+			label: string;
+			ids: readonly Property[];
+			visible: Property[];
+			layerOrder?: boolean;
+		}[];
 	} = $props();
 	const project = $derived(globalState.currentProject!);
 	const history = $derived(getProjectSession(project).history);
@@ -245,6 +253,10 @@
 {/snippet}
 
 {#snippet property(id: Property, style: Style)}
+	{@const blocked =
+		id === 'max-line' &&
+		styles &&
+		lineConstraint(styles, clipIds, time) === 'verse-number-new-line'}
 	{@const current = values(id)}
 	{@const value = current[0]}
 	{@const mixed = current.some((v) => v !== value)}
@@ -269,6 +281,8 @@
 				: label}
 	<div
 		class="property"
+		inert={!!blocked}
+		class:opacity-50={blocked}
 		class:changed={clipIds.length ? local : value !== initial(id, style) || !!times.length}
 		data-property={id}
 	>
@@ -289,7 +303,11 @@
 				>{/if}
 			{#if mixed}<span class="mixed">{$LL.style.mixedValue()}</span>{/if}
 		</span>
-		{#if id === 'fit-text-to-box'}
+		{#if id === 'fit-text-to-box' && embedded}
+			<div class="ms-auto">
+				<StyleToggle {label} checked={!!value} {mixed} onChange={toggleFit} />
+			</div>
+		{:else if id === 'fit-text-to-box'}
 			<input
 				type="checkbox"
 				checked={!!value}
@@ -313,6 +331,7 @@
 			</div>
 		{:else if style.valueType === 'select'}
 			<select
+				disabled={!!blocked}
 				aria-label={label}
 				value={mixed ? '' : String(value)}
 				onchange={(e) => edit(id, e.currentTarget.value)}
@@ -381,6 +400,11 @@
 			)}
 		</div>
 	</div>
+	{#if blocked}
+		<p role="status" class="px-4 text-xs leading-relaxed text-red-400!">
+			{$LL.style.incompatibleWith({ setting: getStyleName('verse-number-new-line', $LL) })}
+		</p>
+	{/if}
 {/snippet}
 
 {#if !embedded}
@@ -393,7 +417,7 @@
 	</div>
 	<TextScope {layer} />
 {/if}
-<div class:scroll={!embedded}>
+<div class:scroll={!embedded} class:embedded>
 	{#if custom && !embedded}
 		{@const content = textStyle(project, layer, 'text')}
 		{#if content}
@@ -422,14 +446,16 @@
 		{/if}
 	{/if}
 	{#each sections as section (section.icon)}
-		{#if section.visible.length}
+		{#if section.visible.length || section.layerOrder}
 			<details
 				open={!embedded || section === sections[0] || !!globalState.getStylesState.searchQuery}
 				ontoggle={(e) => (expanded[section.icon] = e.currentTarget.open)}
 			>
 				<summary>
-					<span class="material-icons-outlined arrow">chevron_right</span>
-					<span class="material-icons-outlined">{section.icon}</span>
+					<span class={'material-icons-outlined arrow' + (embedded ? ' text-[16px]!' : '')}
+						>chevron_right</span
+					>
+					{#if !embedded}<span class="material-icons-outlined">{section.icon}</span>{/if}
 					<span class="grow">{section.label}</span>
 					{@render resetButton($copy.resetSection() + ' · ' + section.label, section.ids)}
 				</summary>
@@ -444,7 +470,9 @@
 							{/if}
 							{#if id === 'anchor-y'}{@render picker()}{/if}
 						{/if}
-					{/each}{/if}
+					{/each}
+					{#if section.layerOrder}<OverlayLayerControl layerId={layer} inspector />{/if}
+				{/if}
 			</details>
 		{/if}
 	{/each}

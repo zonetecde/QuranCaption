@@ -43,7 +43,9 @@
 	const split = $derived(
 		compactSections &&
 			!searchActive &&
-			(category.id === 'text' || (category.id === 'general' && target !== 'global'))
+			(category.id === 'text' ||
+				category.id === 'custom-css' ||
+				(category.id === 'general' && target !== 'global'))
 	);
 	let expanded = $state<Record<string, boolean>>({ groupTypography: true, groupBasics: true });
 	let folded = $state<boolean>();
@@ -173,14 +175,8 @@
 			{/each}
 		</div>
 
-		{#if category.ui?.layerControl && !searchActive && (target !== 'global' || visibleStyles.length > 0)}
-			{#if split}<details>
-					<summary
-						><span class="material-icons-outlined text-[16px]!">layers</span
-						>{$LL.style.groupAdvanced()}</summary
-					><OverlayLayerControl layerId={target} />
-				</details>{:else}
-				<OverlayLayerControl layerId={target === 'global' ? category.id : target} />{/if}
+		{#if !split && category.ui?.layerControl && !searchActive && (target !== 'global' || visibleStyles.length > 0)}
+			<OverlayLayerControl layerId={target === 'global' ? category.id : target} />
 		{/if}
 
 		{#if category.id === 'general' && showHifz}

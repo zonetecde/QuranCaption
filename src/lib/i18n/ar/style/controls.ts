@@ -1,4 +1,5 @@
 export default {
+	incompatibleWith: 'هذا الإعداد غير متوافق مع «{setting}».',
 	fontSizeBoxLimit: 'لا يمكن تكبير النص أكثر لأن خيار ملاءمة النص للإطار مفعّل.',
 	fontSizeLineLimit: 'لا يمكن تكبير النص أكثر لأن الحد الأقصى للأسطر هو {count}.',
 	wbwMissingInfo: 'تحتاج أنماط الكلمة بكلمة إلى طوابع زمنية WBW على مقطع نصي واحد على الأقل.',
@@ -18,8 +19,6 @@ export default {
 	addKeyframe: 'أضف الإطار الرئيسي في رأس التشغيل',
 	removeKeyframe: 'قم بإزالة الإطار الرئيسي في رأس التشغيل',
 	nextKeyframe: 'الإطار الرئيسي التالي',
-	keyframeInterpolationNotice:
-		'ملاحظة: تعمل المعاينة على تنشيط انتقالات اللون والعتامة والرؤية. سيتم عرض تلاشي الأنماط الأخرى في الفيديو المُصدَّر.',
 	fontControlledByMushaf: 'يتم التحكم في هذا الخط من خلال المصحف المحدد.',
 	groupBasics: 'الأساسيات',
 	groupTypography: 'الطباعة',

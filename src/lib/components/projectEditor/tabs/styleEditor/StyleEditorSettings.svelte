@@ -234,10 +234,8 @@
 	function getPanelCategories(panel: StylePanel): Category[] {
 		return getCategoriesToDisplay()
 			.filter((category) => panel.categoryIds.includes(category.id))
-
 			.sort(
 				(a, b) =>
-					(layout ? Number(b.id === 'text') - Number(a.id === 'text') : 0) ||
 					(a.ui?.panel.order ?? 0) - (b.ui?.panel.order ?? 0) ||
 					(a.ui?.panel.categoryOrder ?? 0) - (b.ui?.panel.categoryOrder ?? 0)
 			);
@@ -927,8 +925,19 @@
 									</div>
 								{/if}
 
-								{#each getVisiblePanelCategories(panel) as category (category.id)}
-									{@const visibleStyles = getVisibleStyles(category, panel)}
+								{@const categories = getVisiblePanelCategories(panel)}
+								{@const basics =
+									layout &&
+									panel.id === 'essentials' &&
+									!styleSearchQuery() &&
+									categories.some((c) => c.id === 'text')
+										? categories.find((c) => c.id === 'general')
+										: undefined}
+								{#each categories.filter((c) => c !== basics) as category (category.id)}
+									{@const visibleStyles =
+										basics && category.id === 'text'
+											? [...getVisibleStyles(basics, panel), ...getVisibleStyles(category, panel)]
+											: getVisibleStyles(category, panel)}
 									{@const styleGroups = getStyleControlGroups(category, visibleStyles)}
 									{@const headerStyle = getCategoryHeaderStyle(category)}
 									{#if (showHifz && category.id === 'general') || visibleStyles.length > 0 || (headerStyle && (styleSearchQuery() === '' || matchesStyleSearch(headerStyle, category))) || category.id === 'word-by-word-highlight'}
@@ -980,13 +989,16 @@
 	}
 	.studio :global(.style-category-block) {
 		border: 0;
-		border-bottom: 1px solid var(--border-color);
 		border-radius: 0;
-		padding: 6px 16px;
+		margin-inline: 16px;
+		padding: 0;
+	}
+	.studio :global(.style-category-block + .style-category-block) {
+		border-top: 1px solid var(--border-color);
 	}
 	.studio :global(.style-category-heading) {
 		padding: 0;
-		min-height: 28px;
+		min-height: 46px;
 		border: none;
 		gap: 4px;
 		margin: 0;

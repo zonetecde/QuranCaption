@@ -25,7 +25,7 @@
 		isNonHafsRiwayah
 	} from '$lib/services/quran/RiwayahProvider';
 	import { projectTask } from '$lib/services/providers/projectTask';
-	import { styleLabelId } from './styleDependencies';
+	import { lineConstraint, styleLabelId } from './styleDependencies';
 	import { normalizeTimeMs } from '$lib/core/time';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { onDestroy, onMount, untrack } from 'svelte';
@@ -36,6 +36,7 @@
 	import { getStyleName, getStyleDescription } from '$lib/i18n/styleMapper';
 	import { applyStyleMutation } from '$lib/services/styles/StyleMutationService';
 	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
+	import StyleToggle from './controls/StyleToggle.svelte';
 	import AyahImageControl from './controls/AyahImageControl.svelte';
 	import BracketsFontControl from './controls/BracketsFontControl.svelte';
 	import BasmalaStyleControl from './controls/BasmalaStyleControl.svelte';
@@ -74,12 +75,10 @@
 
 	/**
 	 * Résout le libellé de style dans la langue active.
-	 * @param {'mixedValue' | 'localOverride' | 'keyframeInterpolationNotice'} key Clé de microcopie à résoudre.
+	 * @param {'mixedValue' | 'localOverride'} key Clé de microcopie à résoudre.
 	 * @returns {string} Texte localisé.
 	 */
-	function getStyleUiCopy(
-		key: 'mixedValue' | 'localOverride' | 'keyframeInterpolationNotice'
-	): string {
+	function getStyleUiCopy(key: 'mixedValue' | 'localOverride'): string {
 		return $LL.style[key]();
 	}
 
@@ -88,7 +87,7 @@
 		descriptionId,
 		compositeId,
 		target,
-		disabled,
+		disabled: disabledByParent,
 		showControl = false,
 		headerControl = false,
 		showKeyframeControls = true,
@@ -260,8 +259,6 @@
 	 */
 	function toggleKeyframe(): void {
 		const time = getKeyframeCursorTime();
-		const hadProjectKeyframes = globalState.getAllStyleKeyframeTimes().length > 0;
-		let createdKeyframe = false;
 		ProjectHistoryManager.track('toggle style keyframe', () => {
 			const styles = getManagedStylesData();
 			if (styles?.hasKeyframeAt(style.id as StyleName, time, selectedClipIds)) {
@@ -270,7 +267,6 @@
 				const id = style.id as StyleName;
 				for (const clip of selectedClipIds)
 					styles.setKeyframe(id, time, styles.getEffectiveValue(id, clip, time), [clip]);
-				createdKeyframe = true;
 			} else if (styles) {
 				styles.setKeyframe(
 					style.id as StyleName,
@@ -278,27 +274,11 @@
 					$state.snapshot(inputValue) as StyleValue,
 					selectedClipIds
 				);
-				createdKeyframe = true;
 			} else if (style.hasKeyframeAt(time)) style.removeKeyframe(time);
 			else {
 				style.setKeyframe(time, $state.snapshot(inputValue) as StyleValue);
-				createdKeyframe = true;
 			}
 		});
-		const editorState = globalState.currentProject?.projectEditorState;
-		if (
-			createdKeyframe &&
-			!hadProjectKeyframes &&
-			editorState &&
-			!editorState.keyframeInterpolationNoticeShown
-		) {
-			editorState.keyframeInterpolationNoticeShown = true;
-			toast(getStyleUiCopy('keyframeInterpolationNotice'), {
-				icon: 'ℹ️',
-				duration: 9000,
-				position: 'bottom-left'
-			});
-		}
 		globalState.updateVideoPreviewUI();
 	}
 
@@ -369,6 +349,15 @@
 		return { value: first, mixed, overridden: overridden || getVisibleKeyframeTimes().length > 0 };
 	}
 
+	const conflict = $derived.by(() => {
+		if (style.id !== 'verse-number-new-line' && style.id !== 'max-line') return;
+		const styles = getManagedStylesData();
+		if (!styles) return;
+		const active = lineConstraint(styles, selectedClipIds, getKeyframeCursorTime());
+		return active !== style.id ? active : undefined;
+	});
+	const disabled = $derived(disabledByParent || !!conflict);
+
 	const fontSizeLimit = $derived.by(() => {
 		const project = globalState.currentProject;
 		if (style.id !== 'font-size' || display.compact || !project) return;
@@ -394,7 +383,8 @@
 		inputValue = eff.value as StyleValue;
 	});
 
-	function applyValue(v: unknown) {
+	/** @param {unknown} v Value to apply in the current selection and keyframe scope. @returns {void} */
+	export function applyValue(v: unknown) {
 		const result = ProjectHistoryManager.track('set style value', () => {
 			const mutationResult = applyStyleMutation({
 				videoStyle: globalState.getVideoStyle,
@@ -566,7 +556,7 @@
 	{#if local ? isOverridden() || isMixed() : !display.compact && (headerControl || showControl) && !['composite', 'reciter'].includes(style.valueType)}
 		<button
 			type="button"
-			class="reset text-secondary"
+			class="reset inline-flex items-center justify-center text-secondary"
 			title={(local ? $LL.editor.resetOverrideSelection() : $LL.common.reset()) +
 				' · ' +
 				getStyleName(style.id, $LL)}
@@ -583,37 +573,16 @@
 {#if headerControl}
 	<div class="flex items-center gap-1" class:opacity-50={disabled}>
 		{@render resetButton()}
-		<label
-			class="inline-flex origin-right scale-75 cursor-pointer select-none items-center"
-			title={getStyleName(
+		<StyleToggle
+			label={getStyleName(
 				styleLabelId(style.id, globalState.currentProject?.kind === 'speech'),
 				$LL
 			)}
-		>
-			<input
-				type="checkbox"
-				class="peer sr-only"
-				aria-label={getStyleName(
-					styleLabelId(style.id, globalState.currentProject?.kind === 'speech'),
-					$LL
-				)}
-				checked={Boolean(inputValue)}
-				indeterminate={isMixed()}
-				{disabled}
-				onchange={(event) => applyValue((event.target as HTMLInputElement).checked)}
-			/>
-			<div
-				class="relative h-6 w-11 rounded-full border border-color bg-[var(--bg-accent)]
-					transition-colors duration-150 peer-checked:bg-[var(--accent-primary)]
-					peer-indeterminate:bg-fuchsia-500 peer-checked:[&>span]:translate-x-5
-					peer-indeterminate:[&>span]:translate-x-2.5 rtl:peer-checked:[&>span]:-translate-x-5
-					rtl:peer-indeterminate:[&>span]:-translate-x-2.5"
-			>
-				<span
-					class="absolute start-1 top-0.75 h-4 w-4 rounded-full bg-white shadow transition-transform duration-150"
-				></span>
-			</div>
-		</label>
+			checked={Boolean(inputValue)}
+			mixed={isMixed()}
+			{disabled}
+			onChange={applyValue}
+		/>
 		{#if showKeyframeControls && canAnimate()}
 			<KeyframeControls
 				active={hasKeyframeAtCursor()}
@@ -654,6 +623,7 @@
 				: '') +
 			(showControl && style.valueType === 'number' ? ' style-control-number' : '') +
 			(disabled ? ' opacity-50 pointer-events-none' : '')}
+		inert={!!conflict}
 		onpointerenter={showSizeGuide}
 		onpointerleave={hideSizeGuide}
 		onpointercancel={hideSizeGuide}
@@ -725,32 +695,13 @@
 			{#key selectedClipIds.length + JSON.stringify(inputValue)}
 				<div class="flex items-center gap-2 text-xs text-secondary">
 					{#if style.valueType === 'boolean'}
-						<label
-							class="inline-flex items-center cursor-pointer select-none scale-75 origin-right"
-						>
-							<input
-								aria-label={getStyleName(style.id, $LL)}
-								{disabled}
-								type="checkbox"
-								class="sr-only peer"
-								checked={Boolean(inputValue)}
-								indeterminate={isMixed()}
-								onchange={(e) => applyValue((e.target as HTMLInputElement).checked)}
-							/>
-							<div
-								class="relative w-11 h-6 rounded-full border border-color bg-[var(--bg-accent)]
-			transition-colors duration-150 peer-checked:bg-[var(--accent-primary)]
-			peer-indeterminate:bg-fuchsia-500 peer-checked:[&>span]:translate-x-5
-			peer-indeterminate:[&>span]:translate-x-2.5 rtl:peer-checked:[&>span]:-translate-x-5
-			rtl:peer-indeterminate:[&>span]:-translate-x-2.5"
-							>
-								<span
-									class="absolute start-1 top-0.75 w-4 h-4 bg-white rounded-full shadow
-				transition-transform duration-150"
-								>
-								</span>
-							</div>
-						</label>
+						<StyleToggle
+							label={getStyleName(style.id, $LL)}
+							checked={Boolean(inputValue)}
+							mixed={isMixed()}
+							{disabled}
+							onChange={applyValue}
+						/>
 					{:else if selectedClipIds.length > 0}
 						{#if getEffectiveForSelection().mixed}
 							<span
@@ -869,7 +820,7 @@
 				{/if}
 			</div>
 			{#if fontSizeLimit}
-				<p role="status" class="order-2 col-span-full text-xs leading-relaxed text-secondary pt-1">
+				<p role="status" class="order-2 col-span-full text-xs leading-relaxed text-red-400! pt-1">
 					{fontSizeLimit === 'box'
 						? $LL.style.fontSizeBoxLimit()
 						: $LL.style.fontSizeLineLimit({ count: fontSizeLimit.lines })}
@@ -877,6 +828,11 @@
 			{/if}
 		{/if}
 	</div>
+	{#if conflict}
+		<p role="status" class="text-xs leading-relaxed text-red-400!">
+			{$LL.style.incompatibleWith({ setting: getStyleName(conflict, $LL) })}
+		</p>
+	{/if}
 {/if}
 
 <style>

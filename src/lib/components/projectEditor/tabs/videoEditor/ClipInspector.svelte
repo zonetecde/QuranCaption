@@ -27,7 +27,7 @@
 	import KeyframeControls from '../styleEditor/KeyframeControls.svelte';
 	import OverlayLayerControl from '../styleEditor/controls/OverlayLayerControl.svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
-	import { textStyle } from '$lib/editor/selection/textSelection.svelte';
+	import { isSubtitleLayer, textStyle } from '$lib/editor/selection/textSelection.svelte';
 	import TextInspector from './TextInspector.svelte';
 	import StyleEditorSettings from '../styleEditor/StyleEditorSettings.svelte';
 
@@ -103,6 +103,14 @@
 			] as const
 		).map((section) => ({
 			...section,
+			layerOrder:
+				studio &&
+				section.icon === 'open_with' &&
+				!!textLayer &&
+				isSubtitleLayer(project, textLayer) &&
+				(!query ||
+					$LL.editor.overlayLayerOrder().toLocaleLowerCase().includes(query) ||
+					section.label.toLocaleLowerCase().includes(query)),
 			visible: section.ids.filter(
 				(id) =>
 					textLayer &&
@@ -511,7 +519,8 @@
 	{#if studio && !clip}
 		<StyleEditorSettings
 			{layout}
-			layoutMatches={showFades || sections.some((section) => section.visible.length)}
+			layoutMatches={showFades ||
+				sections.some((section) => section.visible.length || section.layerOrder)}
 			layer={textLayer ?? 'global'}
 			presetLibraryOpen={false}
 			openPresetLibrary={() => {

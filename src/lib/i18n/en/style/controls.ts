@@ -1,4 +1,5 @@
 export default {
+	incompatibleWith: 'This setting is incompatible with {setting:string}.',
 	fontSizeBoxLimit: 'Fit text to box is on, so the text can’t grow any larger.',
 	fontSizeLineLimit: 'The text can’t grow any larger with Max Lines set to {count:number}.',
 	wbwMissingInfo: 'Word-by-word styles need WBW timestamps on at least one subtitle.',
@@ -19,8 +20,6 @@ export default {
 	addKeyframe: 'Add keyframe at the playhead',
 	removeKeyframe: 'Remove keyframe at the playhead',
 	nextKeyframe: 'Next keyframe',
-	keyframeInterpolationNotice:
-		'Note: The preview animates color, opacity, and visibility transitions. Other style fades will be rendered in the exported video.',
 	fontControlledByMushaf: 'This font is controlled by the selected Mushaf.',
 	groupBasics: 'Basics',
 	groupTypography: 'Typography',

@@ -33,6 +33,7 @@
 	let search = $state('');
 	let hover = $state(true);
 	let timer: ReturnType<typeof setTimeout>;
+	let toggleControl = $state<ReturnType<typeof StyleControl>>();
 	let list = $state<HTMLDivElement>();
 	const query = $derived(search.trim().toLocaleLowerCase());
 	const sections = $derived(
@@ -246,6 +247,7 @@
 								onclick={() => save(group)}><span class="material-icons-outlined">add</span></button
 							>
 							{#if toggle}<StyleControl
+									bind:this={toggleControl}
 									style={toggle}
 									{target}
 									headerControl
@@ -255,6 +257,19 @@
 						</div>
 						<h5>{$copy.quick()}</h5>
 						<div class="cards" class:many={visible.length > 3}>
+							<button
+								type="button"
+								class="card none"
+								title={$LL.common.none()}
+								aria-pressed={chosen.disabled}
+								onclick={() => {
+									clear();
+									if (!chosen.disabled) toggleControl?.applyValue(false);
+								}}
+							>
+								<span class="sample material-icons-outlined">block</span>
+								<span class="block truncate px-1 py-1">{$LL.common.none()}</span>
+							</button>
 							{#each visible as item (item.id)}
 								{@const saved = item.saved}
 								<div class="relative">
@@ -262,7 +277,7 @@
 										type="button"
 										class="card"
 										title={item.name}
-										aria-pressed={active?.id === item.id && (!chosen.disabled || !!original)}
+										aria-pressed={!chosen.disabled && active?.id === item.id}
 										onpointerenter={(event) => {
 											clear();
 											if (hover && event.pointerType !== 'touch' && !event.buttons)
@@ -328,7 +343,7 @@
 							<button
 								type="button"
 								class="card custom"
-								aria-pressed={!active && !!current && (!chosen.disabled || !!original)}
+								aria-pressed={!chosen.disabled && !active && !!current}
 								onclick={() => {
 									clear();
 									if (chosen.canRecall && (active || chosen.disabled))
@@ -423,6 +438,7 @@
 	.custom {
 		border-style: dashed;
 	}
+	.none .sample,
 	.custom .sample {
 		background: transparent;
 		color: inherit;
@@ -559,6 +575,11 @@
 	@container (max-width:365px) {
 		.cards {
 			grid-template-columns: repeat(3, minmax(0, 1fr));
+		}
+	}
+	@container (min-width:395px) {
+		.cards:not(.many) {
+			grid-template-columns: repeat(5, minmax(0, 1fr));
 		}
 	}
 	@container (min-width:440px) {

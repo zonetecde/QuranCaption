@@ -319,7 +319,8 @@
 		width: 14px;
 		opacity: 0.6;
 	}
-	.style-editor:not(.compact) :global(.style-control-direct input[type='number']) {
+	.style-editor:not(.compact)
+		:global(:is(.style-control-direct, .layer-order) input[type='number']) {
 		width: 62px;
 		flex-shrink: 0;
 		border: 1px solid var(--border-color);
@@ -327,11 +328,14 @@
 		background: var(--bg-primary);
 		padding-inline: 5px;
 	}
+	.style-editor:not(.compact) {
+		--inspector-action-width: 18px;
+	}
 	.style-editor:not(.compact) :global(button.reset),
 	.style-editor:not(.compact) :global(.keyframe-controls button) {
-		min-width: 18px;
+		min-width: var(--inspector-action-width);
 		min-height: 20px;
-		width: 18px;
+		width: var(--inspector-action-width);
 		height: 20px;
 	}
 	.style-editor:not(.compact) :global(.keyframe-controls) {
@@ -349,9 +353,9 @@
 	.style-editor:not(.compact)
 		:global(
 			:is(.style-control-number, .inspector .inline-field):not(
-					.style-control-direct-mixed,
-					.style-control-direct-overridden
-				):not(:has(.keyframe-nav))
+				.style-control-direct-mixed,
+				.style-control-direct-overridden
+			)
 		) {
 		display: grid;
 		grid-template-columns: minmax(0, 1.1fr) minmax(98px, 1.4fr) auto;
@@ -363,7 +367,7 @@
 			:is(.style-control-number, .inspector .inline-field):not(
 					.style-control-direct-mixed,
 					.style-control-direct-overridden
-				):not(:has(.keyframe-nav))
+				)
 				> .style-heading
 		) {
 		display: contents;
@@ -538,20 +542,45 @@
 		) {
 		opacity: 0.25;
 	}
-	.style-editor:not(.compact) :global(.inspector .property) {
+	.style-editor:not(.compact) :global(.inspector .embedded > details) {
+		margin-inline: 16px;
+	}
+	.style-editor:not(.compact) :global(.inspector .embedded > details:first-child) {
+		border-top: 0;
+	}
+	.style-editor:not(.compact) :global(.inspector .embedded .row-actions) {
+		margin-inline-start: 0;
+	}
+	.style-editor:not(.compact) :global(.inspector .embedded .row-actions:empty) {
+		width: calc(2 * var(--inspector-action-width));
+	}
+	.style-editor:not(.compact) :global(.inspector .embedded .number) {
+		min-height: 33px;
+		width: 62px;
+	}
+	.style-editor:not(.compact) :global(.inspector .embedded .caption) {
+		width: 32%;
+	}
+	.style-editor:not(.compact) :global(.inspector .embedded :is(.property, .options)) {
 		min-height: 44px;
-		padding-inline: 16px;
+		padding-inline: 0;
 		font-size: 13px;
 	}
-	.style-editor:not(.compact) :global(.inspector .property:has(.alignment) .caption) {
+	.style-editor:not(.compact) :global(.inspector .embedded .property:has(.alignment) .caption) {
 		width: 40%;
 	}
 	.style-editor:not(.compact) :global(.inspector summary) {
 		min-height: 46px;
 		font-size: 14px;
 	}
-	.style-editor:not(.compact) :global(.inspector .style-category-block:first-child) {
+	.style-editor:not(.compact) :global(.inspector .style-control-groups > details:first-child) {
 		border-top: 0;
+	}
+	.style-editor:not(.compact)
+		:global(
+			.inspector .style-control-groups > .style-control-group:only-child .style-control-list
+		) {
+		padding-block: 10px;
 	}
 	.style-editor:not(.compact) :global(.inspector .style-control-direct-body input[type='color']) {
 		border-radius: 50%;

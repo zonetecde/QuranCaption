@@ -1,4 +1,5 @@
 export default {
+	incompatibleWith: 'Ce réglage est incompatible avec « {setting} ».',
 	fontSizeBoxLimit:
 		'Le texte ne peut pas grandir davantage car « Ajuster le texte au cadre » est activé.',
 	fontSizeLineLimit:
@@ -22,8 +23,6 @@ export default {
 	addKeyframe: 'Ajouter une image clé au curseur',
 	removeKeyframe: 'Supprimer l’image clé au curseur',
 	nextKeyframe: 'Image clé suivante',
-	keyframeInterpolationNotice:
-		'Note : l’aperçu anime les transitions de couleur, d’opacité et de visibilité. Les autres fondus de style seront bien rendus dans la vidéo exportée.',
 	fontControlledByMushaf: 'Cette police est contrôlée par le Mushaf sélectionné.',
 	groupBasics: 'Essentiel',
 	groupTypography: 'Typographie',

@@ -1,4 +1,6 @@
 export default {
+	fontSizeBoxLimit: 'Fit text to box is on, so the text can’t grow any larger.',
+	fontSizeLineLimit: 'The text can’t grow any larger with Max Lines set to {count:number}.',
 	wbwMissingInfo: 'Word-by-word styles need WBW timestamps on at least one subtitle.',
 	unsupportedCss: 'Some CSS styles are not supported in this field.',
 	translationWbwMissingMappingInfo:

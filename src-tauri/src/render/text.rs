@@ -569,7 +569,15 @@ struct Line {
     y: f32,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+enum FontSizeLimit {
+    Lines(usize),
+    Box,
+}
+
 struct Layout {
+    font_size_limit: Option<FontSizeLimit>,
     mask_scale: f32,
     lines: Vec<Line>,
     size: f32,

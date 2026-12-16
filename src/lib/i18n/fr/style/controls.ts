@@ -1,4 +1,8 @@
 export default {
+	fontSizeBoxLimit:
+		'Le texte ne peut pas grandir davantage car « Ajuster le texte au cadre » est activé.',
+	fontSizeLineLimit:
+		'Le texte ne peut pas grandir davantage car « Lignes max. » est réglé sur {count}.',
 	wbwMissingInfo:
 		'Les styles mot par mot nécessitent des horodatages WBW sur au moins un sous-titre.',
 	unsupportedCss: 'Certains styles CSS ne sont pas pris en charge dans ce champ.',

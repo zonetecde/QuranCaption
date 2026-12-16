@@ -691,6 +691,7 @@ impl Cache {
                             &s.r.id,
                             item.transform,
                             [item.layout.width, item.layout.height, item.layout.size],
+                            item.layout.font_size_limit,
                             item.collision_y,
                             &out[start..],
                             &out[item.background_range.clone()],

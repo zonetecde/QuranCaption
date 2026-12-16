@@ -1,5 +1,5 @@
 //! Emprises logiques de la dernière passe d'aperçu. Tous les rectangles sont en x, y, largeur, hauteur.
-use super::{Color, Instance, Point};
+use super::{Color, FontSizeLimit, Instance, Point};
 use serde::Serialize;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -23,6 +23,8 @@ struct Layer {
     collision_y: f32,
     #[serde(skip_serializing_if = "Option::is_none")]
     fitted_font_size: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    font_size_limit: Option<FontSizeLimit>,
     opacity: f32,
 }
 
@@ -96,6 +98,7 @@ impl FrameGeometry {
         background: Option<Color>,
         collision_y: f32,
         fitted_font_size: Option<f32>,
+        font_size_limit: Option<FontSizeLimit>,
         opacity: f32,
     ) {
         if opacity <= 0.
@@ -112,6 +115,7 @@ impl FrameGeometry {
             background,
             collision_y,
             fitted_font_size,
+            font_size_limit,
             opacity: opacity.min(1.),
         });
     }
@@ -120,7 +124,7 @@ impl FrameGeometry {
     pub(super) fn image(&mut self, id: &str, quad: &Instance, [u, v, du, dv]: Color) {
         let [x, y, w, h] = quad[0];
         let ink = [x + w * u, y + h * v, w * du, h * dv];
-        self.push(id, quad[2], quad[0], ink, None, 0., None, quad[3][3]);
+        self.push(id, quad[2], quad[0], ink, None, 0., None, None, quad[3][3]);
     }
 
     /// Les fonds permanents ont leur propre fondu et sont peints avant tous les textes.
@@ -129,6 +133,7 @@ impl FrameGeometry {
         id: &str,
         transform: Color,
         [width, height, size]: [f32; 3],
+        font_size_limit: Option<FontSizeLimit>,
         collision_y: f32,
         foreground: &[Instance],
         backgrounds: &[Instance],
@@ -145,6 +150,7 @@ impl FrameGeometry {
             background,
             collision_y,
             Some(size),
+            font_size_limit,
             opacity,
         );
     }
@@ -185,6 +191,7 @@ mod tests {
             "arabic",
             transform,
             [130., 40., 24.],
+            None,
             15.,
             &ink,
             &background,
@@ -193,12 +200,21 @@ mod tests {
             "translation",
             transform,
             [100., 50., 30.],
+            None,
             0.,
             &[],
             &background,
         );
-        frame.text("hidden", transform, [100., 50., 30.], 0., &ink[1..2], &[]);
-        frame.text("zero-scale", [0.; 4], [130., 40., 24.], 0., &ink, &[]);
+        frame.text(
+            "hidden",
+            transform,
+            [100., 50., 30.],
+            None,
+            0.,
+            &ink[1..2],
+            &[],
+        );
+        frame.text("zero-scale", [0.; 4], [130., 40., 24.], None, 0., &ink, &[]);
         assert_eq!(frame.layers.len(), 2);
         let first = &frame.layers[0];
         assert_eq!(first.frame, [-65., -20., 130., 40.]);
@@ -250,6 +266,7 @@ mod tests {
                         id,
                         [960., 540. + i as f32 * 10., 0.8660254, 0.5],
                         [900., 80., 60.],
+                        None,
                         1.5,
                         black_box(&quads),
                         &quads[..1],

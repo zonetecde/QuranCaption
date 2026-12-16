@@ -11,7 +11,12 @@
 	} from '$lib/classes/styles/VideoStyleFactory';
 	import { effectGroups } from '$lib/editor/styles/styleEffects';
 
-	import { isSubtitleLayer, textClipIds } from '$lib/editor/selection/textSelection.svelte';
+	import {
+		isSubtitleLayer,
+		textClipIds,
+		textSelection,
+		textStyle
+	} from '$lib/editor/selection/textSelection.svelte';
 	import { isTextProperty } from '$lib/classes/styles/textProperties';
 	import { display } from '$lib/runes/display.svelte';
 	import QPCFontProvider from '$lib/services/styles/FontProvider';
@@ -363,6 +368,17 @@
 			.hasOverrideForAny(selectedClipIds, style.id as StyleName);
 		return { value: first, mixed, overridden: overridden || getVisibleKeyframeTimes().length > 0 };
 	}
+
+	const fontSizeLimit = $derived.by(() => {
+		const project = globalState.currentProject;
+		if (style.id !== 'font-size' || display.compact || !project) return;
+		const selection = textSelection(project);
+		if (
+			selection.fontSizeLimit &&
+			textStyle(project, selection.layer ?? 'arabic', 'font-size') === style
+		)
+			return selection.fontSizeLimit;
+	});
 
 	// Drapeaux visuels
 	const isMixed = $derived(() =>
@@ -852,6 +868,13 @@
 					</div>
 				{/if}
 			</div>
+			{#if fontSizeLimit}
+				<p role="status" class="order-2 col-span-full text-xs leading-relaxed text-secondary pt-1">
+					{fontSizeLimit === 'box'
+						? $LL.style.fontSizeBoxLimit()
+						: $LL.style.fontSizeLineLimit({ count: fontSizeLimit.lines })}
+				</p>
+			{/if}
 		{/if}
 	</div>
 {/if}

@@ -1,5 +1,5 @@
 //! Ordre bidirectionnel, césure et mise en page des mots dans le repère du projet.
-use super::{key, Cache, Layout, Line, Run, State, Upload, Word};
+use super::{key, Cache, FontSizeLimit, Layout, Line, Run, State, Upload, Word};
 use std::sync::Arc;
 use unicode_bidi::{BidiInfo, Level};
 
@@ -312,16 +312,16 @@ impl Cache {
             }
             lines
         };
-        let fits = |lines: &[Line], size: f32| {
+        let limit = |lines: &[Line], size: f32| {
             let count = lines.len();
             if max_lines > 0 && count > max_lines {
-                return false;
+                return Some(FontSizeLimit::Lines(max_lines));
             }
             if fit && lines.iter().any(|line| line.width > measure_width + 0.01) {
-                return false;
+                return Some(FontSizeLimit::Box);
             }
             if !fit || height <= 0. {
-                return true;
+                return None;
             }
             // La boîte de ligne centrée peut laisser dépasser les descendantes du dernier
             // rang. Chromium arrondit la demi-interligne avant de mesurer scrollHeight.
@@ -334,19 +334,23 @@ impl Cache {
                 .map(|w| w.height)
                 .fold(0., f32::max);
             let extra = ((line - glyph) * 0.5).floor() + glyph - line;
-            ((height + line * count as f32) * 0.5 + extra.max(0.)).round() <= height
+            (((height + line * count as f32) * 0.5 + extra.max(0.)).round() > height)
+                .then_some(FontSizeLimit::Box)
         };
         let mut size = font_size;
         let mut lines = wrap(size, measure_width);
-        if !fits(&lines, size) {
+        let mut font_size_limit = limit(&lines, size);
+        if font_size_limit.is_some() {
             let mut lo = 1.;
             let mut hi = size;
             for _ in 0..8 {
                 let m = (lo + hi) * 0.5;
-                if fits(&wrap(m, measure_width), m) {
-                    lo = m;
-                } else {
+                if let Some(reason) = limit(&wrap(m, measure_width), m) {
+                    // The smallest rejected size identifies the binding constraint.
+                    font_size_limit = Some(reason);
                     hi = m;
+                } else {
+                    lo = m;
                 }
             }
             size = lo;
@@ -466,6 +470,7 @@ impl Cache {
             }
         }
         let result = Arc::new(Layout {
+            font_size_limit,
             mask_scale: factor,
             lines,
             size,

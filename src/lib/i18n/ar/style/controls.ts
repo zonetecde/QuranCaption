@@ -1,4 +1,6 @@
 export default {
+	fontSizeBoxLimit: 'لا يمكن تكبير النص أكثر لأن خيار ملاءمة النص للإطار مفعّل.',
+	fontSizeLineLimit: 'لا يمكن تكبير النص أكثر لأن الحد الأقصى للأسطر هو {count}.',
 	wbwMissingInfo: 'تحتاج أنماط الكلمة بكلمة إلى طوابع زمنية WBW على مقطع نصي واحد على الأقل.',
 	unsupportedCss: 'بعض أنماط CSS غير مدعومة في هذا الحقل.',
 	translationWbwMissingMappingInfo:

@@ -12002,6 +12002,15 @@ type RootTranslation = {
 		 */
 		deletePresetTitle: string;
 		/**
+		 * F​i​t​ ​t​e​x​t​ ​t​o​ ​b​o​x​ ​i​s​ ​o​n​,​ ​s​o​ ​t​h​e​ ​t​e​x​t​ ​c​a​n​’​t​ ​g​r​o​w​ ​a​n​y​ ​l​a​r​g​e​r​.
+		 */
+		fontSizeBoxLimit: string;
+		/**
+		 * T​h​e​ ​t​e​x​t​ ​c​a​n​’​t​ ​g​r​o​w​ ​a​n​y​ ​l​a​r​g​e​r​ ​w​i​t​h​ ​M​a​x​ ​L​i​n​e​s​ ​s​e​t​ ​t​o​ ​{​c​o​u​n​t​}​.
+		 * @param {number} count
+		 */
+		fontSizeLineLimit: RequiredParams<'count'>;
+		/**
 		 * W​o​r​d​-​b​y​-​w​o​r​d​ ​s​t​y​l​e​s​ ​n​e​e​d​ ​W​B​W​ ​t​i​m​e​s​t​a​m​p​s​ ​o​n​ ​a​t​ ​l​e​a​s​t​ ​o​n​e​ ​s​u​b​t​i​t​l​e​.
 		 */
 		wbwMissingInfo: string;
@@ -25502,6 +25511,14 @@ export type TranslationFunctions = {
 		 * Delete preset
 		 */
 		deletePresetTitle: () => LocalizedString;
+		/**
+		 * Fit text to box is on, so the text can’t grow any larger.
+		 */
+		fontSizeBoxLimit: () => LocalizedString;
+		/**
+		 * The text can’t grow any larger with Max Lines set to {count}.
+		 */
+		fontSizeLineLimit: (arg: { count: number }) => LocalizedString;
 		/**
 		 * Word-by-word styles need WBW timestamps on at least one subtitle.
 		 */

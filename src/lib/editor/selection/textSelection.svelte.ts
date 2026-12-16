@@ -34,7 +34,13 @@ export function usesTimelineSelection(project: Project): boolean {
 	);
 }
 
-type TextSelection = { layer?: string; local: boolean; fittedFontSize?: number };
+export type FontSizeLimit = 'box' | { lines: number };
+type TextSelection = {
+	layer?: string;
+	local: boolean;
+	fittedFontSize?: number;
+	fontSizeLimit?: FontSizeLimit;
+};
 const selections = new WeakMap<Project, TextSelection>();
 
 /** @param {Project} project Document ouvert. @returns {TextSelection} Portée et calque hors historique. */

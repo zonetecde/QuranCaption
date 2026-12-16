@@ -834,9 +834,11 @@ fn preview_geometry_matches_export() {
             if fit {
                 assert_eq!(layer["frame"], json!([-152., -25., 304., 50.]));
                 assert!(layer["fittedFontSize"].as_f64().unwrap() < 50.);
+                assert_eq!(layer["fontSizeLimit"], "box");
             } else {
                 assert!(layer["frame"][3].as_f64().unwrap() > 50.);
                 assert_eq!(layer["fittedFontSize"], 100.);
+                assert!(layer.get("fontSizeLimit").is_none());
                 assert_eq!(
                     &layer["ink"],
                     ink.get_or_insert_with(|| layer["ink"].clone())
@@ -849,6 +851,24 @@ fn preview_geometry_matches_export() {
             }
         }
     }
+
+    // With ample height, only the line count constrains the same text.
+    transformed["rows"][2]["styles"]["max-height"] = json!(500);
+    transformed["rows"][2]["styles"]["max-line"] = json!("1");
+    let single_line = text::Atlas::default()
+        .prepare(vec![serde_json::from_value(transformed).unwrap()])
+        .unwrap();
+    let visible = preview
+        .frame(&single_line, 110., 0., Some(&mut geometry), upload())
+        .unwrap();
+    assert_eq!(
+        visible,
+        export.frame(&single_line, 110., 0., None, upload()).unwrap()
+    );
+    assert_eq!(
+        serde_json::to_value(&geometry).unwrap()["layers"][2]["fontSizeLimit"],
+        json!({"lines":1})
+    );
 
     // Le centrage de la colonne tient compte des lignes du libellé et de son espacement.
     let names = text::Atlas::default()

@@ -1,3 +1,5 @@
+import type { FontSizeLimit } from '$lib/editor/selection/textSelection.svelte';
+
 /** Boîtes locales en x, y, largeur, hauteur. La matrice inclut déjà l'anticollision. */
 type Box = [number, number, number, number];
 export type Layer = {
@@ -8,6 +10,7 @@ export type Layer = {
 	background: Box | null;
 	collisionY: number;
 	fittedFontSize?: number;
+	fontSizeLimit?: FontSizeLimit;
 	opacity: number;
 };
 

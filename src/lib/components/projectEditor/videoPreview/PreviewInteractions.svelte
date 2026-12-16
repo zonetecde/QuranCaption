@@ -7,6 +7,7 @@
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import {
 		selectPreviewLayer,
+		textClipIds,
 		textSelection,
 		textStyle
 	} from '$lib/editor/selection/textSelection.svelte';
@@ -81,10 +82,28 @@
 		preview?.showAlignmentGridWhileDragging || (styleTab && preview?.showAlignmentGrid)
 	);
 	$effect(() => {
-		if (selectionState)
-			selectionState.fittedFontSize = shown?.layers.find(
-				(layer) => layer.id === selection
-			)?.native.fittedFontSize;
+		if (selectionState && project) {
+			const id = selection ?? (styleTab ? 'arabic' : undefined);
+			const native = shown?.layers.find((layer) => layer.id === id)?.native;
+			selectionState.fittedFontSize = native?.fittedFontSize;
+			let limit = native?.fontSizeLimit;
+			if (limit && shown && id && subtitles.has(id)) {
+				const clip = globalState.getSubtitleTrack.getCurrentSubtitleToDisplay(
+					shown.sampleUs / 1000
+				);
+				const ids = textClipIds(project, id);
+				const styles = project.content.videoStyle.getStylesOfTarget(id);
+				if (
+					!clip ||
+					(ids.length
+						? !ids.includes(clip.id)
+						: styles.hasOverrideForAny([clip.id], 'font-size') ||
+							styles.overrideKeyframes[clip.id]?.['font-size']?.length)
+				)
+					limit = undefined;
+			}
+			selectionState.fontSizeLimit = limit;
+		}
 		if (active && frame && frame.sampleUs === press?.frame.sampleUs) heldFrame = frame;
 		if (!project) {
 			hovered = undefined;

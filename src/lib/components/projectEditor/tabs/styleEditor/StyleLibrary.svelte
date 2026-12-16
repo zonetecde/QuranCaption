@@ -1,4 +1,5 @@
 <script lang="ts">
+	import HoverPreviewToggle from '../../HoverPreviewToggle.svelte';
 	import TextScope from '../videoEditor/TextScope.svelte';
 	import StyleTarget from './StyleTarget.svelte';
 	import StyleElements from './StyleElements.svelte';
@@ -173,15 +174,11 @@
 				class="material-icons-outlined text-accent">grid_view</span
 			><strong class="grow">{$copy.library()}</strong>
 		{/if}{#if tab === 'effects'}
-			<button
-				type="button"
-				class="icon"
-				title={$copy.hoverPreview()}
-				aria-pressed={hover}
+			<HoverPreviewToggle
+				label={$copy.hoverPreview()}
+				enabled={hover}
 				onclick={() => (hover = !hover)}
-				><span class="material-icons-outlined">{hover ? 'visibility' : 'visibility_off'}</span
-				></button
-			>
+			/>
 		{/if}
 		<button
 			type="button"
@@ -599,8 +596,7 @@
 	.icon:disabled {
 		opacity: 0.35;
 	}
-	.icon:hover,
-	.icon[aria-pressed='true'] {
+	.icon:hover {
 		color: var(--accent-primary);
 		background: var(--bg-accent);
 	}

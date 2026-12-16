@@ -1,6 +1,4 @@
 <script lang="ts">
-	import { selectPreviewLayer, textSelection } from '$lib/editor/selection/textSelection.svelte';
-	import { studioLabels } from '../tabs/styleEditor/studioLabels';
 	import { toggleFullScreen } from './toggleFullScreen';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import toast from 'svelte-5-french-toast';
@@ -185,23 +183,6 @@
 			<span class="material-icons text-xl pt-0.25">center_focus_strong</span>
 		</button>
 		{#if isStyleTab()}
-			{#if !display.compact && !isFullscreen()}
-				{@const project = globalState.currentProject!}
-				<button
-					type="button"
-					class="composition"
-					title={$studioLabels.composition()}
-					aria-label={$studioLabels.composition()}
-					aria-pressed={textSelection(project).layer === 'global'}
-					onclick={() => {
-						project.projectEditorState.stylesEditor.searchQuery = '';
-						selectPreviewLayer(project, 'global', cursorMs());
-					}}
-				>
-					<span class="material-icons-outlined text-[18px]!">tune</span>
-					<span class="composition-label">{$studioLabels.composition()}</span>
-				</button>
-			{/if}
 			<button
 				type="button"
 				onclick={() =>
@@ -279,28 +260,6 @@
 <style>
 	.playback {
 		container-type: inline-size;
-	}
-	.composition {
-		display: flex;
-		align-items: center;
-		gap: 5px;
-		border-radius: 6px;
-		padding: 5px;
-		color: var(--accent-primary);
-		background: var(--bg-accent);
-		font-size: 12px;
-		font-weight: 600;
-		cursor: pointer;
-	}
-	.composition:hover,
-	.composition[aria-pressed='true'] {
-		background: var(--accent-primary);
-		color: var(--bg-primary);
-	}
-	@container (width < 560px) {
-		.composition-label {
-			display: none;
-		}
 	}
 	.touch-controls {
 		container-type: inline-size;

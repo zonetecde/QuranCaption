@@ -44,6 +44,7 @@ export function usesTimelineSelection(project: Project): boolean {
 export type FontSizeLimit = 'box' | { lines: number };
 type TextSelection = {
 	layer?: string;
+	beforeComposition?: { layer?: string; clips: Selection | null };
 	local: boolean;
 	fittedFontSize?: number;
 	fontSizeLimit?: FontSizeLimit;

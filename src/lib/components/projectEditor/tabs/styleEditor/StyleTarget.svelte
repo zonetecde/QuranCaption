@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { TrackType } from '$lib/classes/enums';
 	import {
+		inspector,
 		textSelection,
 		isSubtitleLayer,
 		timelineAssetSelection
@@ -19,6 +20,8 @@
 	const project = $derived(globalState.currentProject!);
 	const speech = $derived(project.kind === 'speech');
 	const subtitle = $derived(isSubtitleLayer(project, layer));
+	const composition = $derived(layer === 'global');
+	const fullWidth = $derived(subtitle || composition);
 	const media = $derived(inspectedMedia());
 	const context = $derived(
 		layer === 'global'
@@ -30,36 +33,40 @@
 					: getStyleName(styleLabelId(layer, speech), $LL)
 	);
 
-	/** @param {string} id Subtitle track. @returns {void} Keep the selected occurrences across editions. */
-	function select(id: string): void {
+	/** @param {string | undefined} id Inspector layer. @returns {void} Keep the selected occurrences across editions. */
+	function select(id: string | undefined): void {
 		clearTransitionSelection();
 		const state = project.projectEditorState.stylesEditor;
 		state.searchQuery = '';
 		state.scrollPosition = 0;
 		if (timelineAssetSelection.current?.trackType !== TrackType.Subtitle)
 			timelineAssetSelection.current = null;
-		textSelection(project).layer = id;
+		const selection = textSelection(project);
+		if (id !== 'global') selection.beforeComposition = undefined;
+		selection.layer = id;
+	}
+
+	/** @returns {void} Toggle composition without losing the previous subtitle selection. */
+	function toggleComposition(): void {
+		const selection = textSelection(project);
+		if (composition) {
+			const previous = selection.beforeComposition;
+			select(previous ? previous.layer : 'arabic');
+			if (previous) timelineAssetSelection.current = previous.clips;
+		} else {
+			selection.beforeComposition = {
+				layer: selection.layer ?? (subtitle ? layer : undefined),
+				clips: timelineAssetSelection.current
+			};
+			select('global');
+		}
+		inspector.open = true;
 	}
 </script>
 
-<div class="flex items-center min-w-0 flex-1 gap-2" data-tour-id="style-subtabs">
-	{#if !subtitle}<strong class="truncate min-w-0 flex-1" title={context}>{context}</strong>{/if}
-	<select
-		class="min-w-0 h-8 text-xs truncate"
-		class:flex-1={subtitle}
-		style:width={subtitle ? '100%' : '46%'}
-		aria-label={$LL.editor.chooseTarget()}
-		value={subtitle ? layer : ''}
-		onchange={(e) => select(e.currentTarget.value)}
-	>
-		{#if !subtitle}<option hidden disabled value="">{$LL.editor.subtitles()}</option>{/if}
-		<option value="arabic">{speech ? $LL.editor.normalText() : $LL.editor.arabic()}</option>
-		{#each globalState.getProjectTranslation.addedTranslationEditions as translation (translation.name)}
-			<option value={translation.name}
-				>{[translation.language, translation.author].filter(Boolean).join(' · ')}</option
-			>
-		{/each}
-	</select>
+<div class="targets flex items-center min-w-0 flex-1" data-tour-id="style-subtabs">
+	{#if !fullWidth}<strong class="truncate min-w-0 flex-1 me-2" title={context}>{context}</strong
+		>{/if}
 	{#if media?.track.type === TrackType.Video}
 		<button
 			type="button"
@@ -69,9 +76,72 @@
 			>{layer === 'overlay' ? 'arrow_back' : 'layers'}</button
 		>
 	{/if}
+	<select
+		class="min-w-0 h-8 text-xs truncate"
+		class:flex-1={fullWidth}
+		style:width={fullWidth ? '100%' : '46%'}
+		aria-label={$LL.editor.chooseTarget()}
+		value={subtitle ? layer : ''}
+		onchange={(e) => select(e.currentTarget.value)}
+	>
+		{#if !subtitle}<option hidden disabled value=""
+				>{composition ? context : $LL.editor.subtitles()}</option
+			>{/if}
+		<option value="arabic">{speech ? $LL.editor.normalText() : $LL.editor.arabic()}</option>
+		{#each globalState.getProjectTranslation.addedTranslationEditions as translation (translation.name)}
+			<option value={translation.name}
+				>{[translation.language, translation.author].filter(Boolean).join(' · ')}</option
+			>
+		{/each}
+	</select>
+	<button
+		type="button"
+		class="composition"
+		title={$copy.composition()}
+		aria-label={$copy.composition()}
+		aria-pressed={composition}
+		onclick={toggleComposition}
+	>
+		<span class="material-icons-outlined text-[18px]!">tune</span>
+		{#if fullWidth}<span class="composition-label">{$copy.composition()}</span>{/if}
+	</button>
 </div>
 
 <style>
+	.targets {
+		container-type: inline-size;
+	}
+	select {
+		border-start-end-radius: 0;
+		border-end-end-radius: 0;
+	}
+	.targets .composition {
+		display: flex;
+		flex-shrink: 0;
+		height: 32px;
+		align-items: center;
+		gap: 5px;
+		border: var(--border-w) solid var(--border-color);
+		border-inline-start: 0;
+		border-radius: var(--radius-l);
+		border-start-start-radius: 0;
+		border-end-start-radius: 0;
+		padding: 0 8px;
+		color: var(--text-primary);
+		background: var(--bg-accent);
+		font-size: 12px;
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.targets .composition:is(:hover, [aria-pressed='true']) {
+		background: color-mix(in srgb, var(--accent-primary) 12%, var(--bg-accent));
+		color: var(--accent-primary);
+	}
+	@container (width < 310px) {
+		.composition-label {
+			display: none;
+		}
+	}
 	select:is(:hover, :focus) {
 		border-color: var(--border-color);
 		box-shadow: none;

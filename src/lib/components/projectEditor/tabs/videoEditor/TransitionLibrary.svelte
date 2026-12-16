@@ -1,4 +1,5 @@
 <script lang="ts">
+	import HoverPreviewToggle from '../../HoverPreviewToggle.svelte';
 	import { onDestroy } from 'svelte';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import ContextMenu from '$lib/components/shared/ContextMenu.svelte';
@@ -163,20 +164,14 @@
 		</div>
 		{#if !texts}
 			<div class="flex items-center gap-1">
-				<button
-					type="button"
-					class="row-action"
-					class:favorited={hover}
-					aria-label={$labels.hoverPreview()}
-					title={$labels.hoverPreview()}
-					aria-pressed={hover}
+				<HoverPreviewToggle
+					label={$labels.hoverPreview()}
+					enabled={hover}
 					onclick={() => {
 						hover = !hover;
 						transitionUi.hover = undefined;
 					}}
-				>
-					<span class="material-icons-outlined text-base" aria-hidden="true">visibility</span>
-				</button>
+				/>
 				<button
 					type="button"
 					class="row-action"

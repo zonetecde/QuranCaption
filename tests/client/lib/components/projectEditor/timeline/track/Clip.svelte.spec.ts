@@ -1277,6 +1277,48 @@ it('keeps independent fades on custom text and opens the correct item in Styles'
 	expect(settings.querySelectorAll('.style-category-block')).toHaveLength(1);
 });
 
+it('keeps composition between the subtitle selector and close button', async () => {
+	await page.viewport(1280, 800);
+	globalState.settings = new Settings();
+	const project = globalState.currentProject!;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	project.content.videoStyle.styles = await VideoStyleFactory.createDefaultCollections();
+	project.content.projectTranslation.addedTranslationEditions.push(
+		new Edition('', 'fr', 'Author', 'French', 'ltr', '', '', '', '')
+	);
+	textSelection(project).layer = 'fr';
+	const { container, rerender } = render(ClipInspector, { studio: true, textLayer: 'fr' });
+	const header = container.querySelector<HTMLElement>('.inspector header')!;
+	header.style.width = '360px';
+	const target = header.querySelector('select')!.getBoundingClientRect();
+	const button = header.querySelector<HTMLButtonElement>('.composition')!;
+	const composition = button.getBoundingClientRect();
+	const close = header.querySelector(':scope > button')!.getBoundingClientRect();
+	expect(composition.left).toBeCloseTo(target.right, 0);
+	expect(composition.right).toBeLessThanOrEqual(close.left);
+	expect(composition.top).toBeCloseTo(target.top, 0);
+	button.click();
+	expect(textSelection(project).layer).toBe('global');
+	await rerender({ studio: true, textLayer: 'global' });
+	expect(header.querySelector('select')!.selectedOptions[0].text).toBe(button.title);
+	expect(button.getBoundingClientRect().width).toBe(composition.width);
+	button.click();
+	expect(textSelection(project).layer).toBe('fr');
+	textSelection(project).layer = 'ayah';
+	await rerender({ studio: true, textLayer: 'ayah-container' });
+	button.click();
+	await rerender({ studio: true, textLayer: 'global' });
+	button.click();
+	expect(textSelection(project).layer).toBe('ayah');
+	await rerender({ studio: true, textLayer: 'ayah-container' });
+	button.click();
+	await rerender({ studio: true, textLayer: 'global' });
+	const select = header.querySelector('select')!;
+	select.value = 'arabic';
+	select.dispatchEvent(new Event('change', { bubbles: true }));
+	expect(textSelection(project).layer).toBe('arabic');
+});
+
 it('selects an element only when its switch is turned on', async () => {
 	globalState.settings = new Settings();
 	const project = globalState.currentProject!;

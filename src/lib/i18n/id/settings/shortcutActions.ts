@@ -9,6 +9,8 @@ export default {
 		PREDEFINED_SUBTITLES: 'Pintasan untuk menyisipkan klip takarir siap pakai'
 	},
 	shortcutAction: {
+		TOGGLE_STYLE_LIBRARY: 'Pustaka gaya',
+		TOGGLE_STYLE_INSPECTOR: 'Inspektur gaya',
 		TOGGLE_PREVIEW_SNAP: 'Penjajaran otomatis di pratinjau',
 		CLEAR_PREVIEW_SELECTION: 'Batalkan pilihan lapisan',
 		NUDGE_LEFT: 'Geser ke kiri · 1 px',
@@ -63,6 +65,8 @@ export default {
 		PREVIOUS_MARKED_SEGMENT: 'Ke segmen bertanda sebelumnya'
 	},
 	shortcutActionDesc: {
+		TOGGLE_STYLE_LIBRARY: 'Tampilkan atau sembunyikan pustaka gaya dan efek',
+		TOGGLE_STYLE_INSPECTOR: 'Tampilkan atau sembunyikan inspektur gaya',
 		MOVE_FORWARD: 'Majukan pratinjau 2 detik',
 		MOVE_BACKWARD: 'Mundurkan pratinjau 2 detik',
 		PLAY_PAUSE: 'Putar atau jeda pratinjau video',

@@ -23,7 +23,7 @@ import type Exportation from '$lib/classes/export/Exportation.svelte';
 import type Settings from '$lib/classes/settings/Settings.svelte';
 import { Status } from '$lib/classes/project/Status';
 import type { Style, StyleName } from '$lib/classes/styles';
-import { reconcileSelection } from '$lib/editor/selection/selection';
+import { reconcileSelection, styleSubtitles, styleVideos } from '$lib/editor/selection/selection';
 import type { ManualWordByWordDraftWord } from '$lib/services/translations/WbwHelper';
 import type { PresetLibraryState } from '$lib/components/projectEditor/tabs/styleEditor/presets/types';
 import type { StockMediaLibraryState } from '$lib/components/projectEditor/tabs/videoEditor/assetsManager/stockMediaTypes';
@@ -283,6 +283,15 @@ class GlobalState {
 	get getSectionsState() {
 		if (this.currentProject) return this.currentProject!.projectEditorState.sections;
 		return {}; // Sections des paramètres par exemple alors qu'aucun projet n'est ouvert
+	}
+
+	/** @returns {ReturnType<typeof styleSubtitles>} Active subtitle selection. */
+	get selectedStyleSubtitles() {
+		return styleSubtitles(this.currentProject!);
+	}
+	/** @returns {ReturnType<typeof styleVideos>} Active overlay selection. */
+	get selectedStyleVideos() {
+		return styleVideos(this.currentProject!);
 	}
 
 	get getStylesState() {

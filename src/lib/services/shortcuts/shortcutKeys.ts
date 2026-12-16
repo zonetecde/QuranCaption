@@ -116,6 +116,8 @@ const catalog = {
 	},
 	EDITING: {
 		SELECT_ALL_SUBTITLES: ['style', 'ctrl+a'],
+		TOGGLE_STYLE_LIBRARY: ['style'],
+		TOGGLE_STYLE_INSPECTOR: ['style'],
 		INSERT_BLESSING: ['speechTranslation', 'ctrl+s'],
 		SAVE_STYLE_PRESET: ['preset', 'ctrl+enter'],
 		EXIT_SUBTITLE_EDITING: ['subtitles', 'escape'],

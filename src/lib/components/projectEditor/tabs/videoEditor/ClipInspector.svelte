@@ -17,6 +17,7 @@
 	} from '$lib/core/clipParameters';
 	import { normalizeTimeMs } from '$lib/core/time';
 	import { globalState } from '$lib/runes/globalState.svelte';
+	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { touchTimeline as copy } from '$lib/i18n/touchTimeline';
 	import { ProjectHistoryManager as history } from '$lib/services/project/ProjectHistoryManager';
@@ -25,12 +26,21 @@
 	import { inspector } from '../../timeline/timelineAssetClipboard.svelte';
 	import KeyframeControls from '../styleEditor/KeyframeControls.svelte';
 	import OverlayLayerControl from '../styleEditor/controls/OverlayLayerControl.svelte';
+	import { getStyleName } from '$lib/i18n/styleMapper';
+	import { textStyle } from '$lib/editor/selection/textSelection.svelte';
 	import TextInspector from './TextInspector.svelte';
+	import StyleEditorSettings from '../styleEditor/StyleEditorSettings.svelte';
+	import StyleTarget from '../styleEditor/StyleTarget.svelte';
 
 	let {
 		selected,
+		studio = false,
 		textLayer
-	}: { selected?: { track: Track; clip: AssetClip }; textLayer?: string } = $props();
+	}: {
+		studio?: boolean;
+		selected?: { track: Track; clip: AssetClip };
+		textLayer?: string;
+	} = $props();
 	const project = $derived(globalState.currentProject!);
 	const clip = $derived(selected?.clip);
 	const asset = $derived(clip && project.content.getAssetById(clip.assetId));
@@ -55,6 +65,65 @@
 	const time = $derived(Math.max(0, Math.min(duration, local)));
 	const chroma = $derived($LL.editor.nativePreview);
 	const style = $derived($LL.editor.styleName);
+	const query = $derived(
+		studio ? globalState.getStylesState.searchQuery.toLocaleLowerCase().trim() : ''
+	);
+	const sections = $derived(
+		(
+			[
+				{
+					icon: 'open_with',
+					label: $copy.transform(),
+					ids: [
+						'horizontal-position',
+						'vertical-position',
+						'scale',
+						'rotation',
+						'anchor-x',
+						'anchor-y',
+						'opacity'
+					]
+				},
+				{
+					icon: 'format_shapes',
+					label: $LL.style.groupLayout(),
+					ids: [
+						'width',
+						'fit-text-to-box',
+						'max-height',
+						'vertical-text-alignment',
+						'max-line',
+						'horizontal-text-alignment'
+					]
+				},
+				{
+					icon: 'gradient',
+					label: $LL.style.groupFade(),
+					ids: ['fade-in', 'fade-out']
+				}
+			] as const
+		).map((section) => ({
+			...section,
+			visible: section.ids.filter(
+				(id) =>
+					textLayer &&
+					textStyle(project, textLayer, id) &&
+					(!query ||
+						[id, getStyleName(id, $LL), section.label].some((label) =>
+							label.toLocaleLowerCase().includes(query)
+						))
+			)
+		}))
+	);
+	const showFades = $derived(
+		textLayer?.startsWith('custom:') &&
+			(!query ||
+				[
+					$LL.style.groupFade(),
+					style['background-overlay-fade-curve'](),
+					...fadeEdges.map((id) => $copy[id]())
+				].some((label) => label.toLocaleLowerCase().includes(query)))
+	);
 	const effects = {
 		denoise: 'hearing',
 		clarity: 'record_voice_over',
@@ -401,37 +470,58 @@
 			class="ms-auto"
 			type="button"
 			aria-label={$LL.common.close()}
-			title={$LL.common.close()}
+			title={shortcutTitle(
+				$LL.common.close(),
+				studio ? globalState.settings!.shortcuts.EDITING.TOGGLE_STYLE_INSPECTOR.keys : undefined
+			)}
 			onclick={() => (inspector.open = false)}
 		>
 			<span class="material-icons-outlined">close</span>
 		</button>
 	</header>
-	{#if textLayer}
-		{@const id = Number(textLayer.slice('custom:'.length))}
-		{@const track = textLayer.startsWith('custom:')
-			? project.content.timeline.tracks.find(
-					(t) => t.type === TrackType.CustomClip && t.getClipById(id)
-				)
-			: undefined}
-		{@const text = track?.getClipById(id)}
-		<TextInspector layer={textLayer}>
-			{#if text instanceof CustomTextClip}
-				<fieldset disabled={track?.locked}>
-					<details open>
-						<summary>
-							<span class="material-icons-outlined arrow">chevron_right</span>
-							<span class="material-icons-outlined">gradient</span>
-							<span class="grow">{$LL.style.groupFade()}</span>
-							{@render resetButton($copy.resetSection() + ' · ' + $LL.style.groupFade(), () =>
-								history.track('reset fades', () => resetFades(text.adjustments))
-							)}
-						</summary>
-						{@render fades(text.adjustments, text.duration)}
-					</details>
-				</fieldset>
-			{/if}
-		</TextInspector>
+	{#if studio}<StyleTarget layer={textLayer ?? 'global'} />{/if}
+	{#snippet layout()}
+		{#if textLayer}
+			{@const id = Number(textLayer.slice('custom:'.length))}
+			{@const track = textLayer.startsWith('custom:')
+				? project.content.timeline.tracks.find(
+						(t) => t.type === TrackType.CustomClip && t.getClipById(id)
+					)
+				: undefined}
+			{@const text = track?.getClipById(id)}
+			<TextInspector layer={textLayer} embedded={studio} {sections}>
+				{#if showFades && text instanceof CustomTextClip}
+					<fieldset disabled={track?.locked}>
+						<details open>
+							<summary>
+								<span class="material-icons-outlined arrow">chevron_right</span>
+								<span class="material-icons-outlined">gradient</span>
+								<span class="grow">{$LL.style.groupFade()}</span>
+								{@render resetButton($copy.resetSection() + ' · ' + $LL.style.groupFade(), () =>
+									history.track('reset fades', () => resetFades(text.adjustments))
+								)}
+							</summary>
+							{@render fades(text.adjustments, text.duration)}
+						</details>
+					</fieldset>
+				{/if}
+			</TextInspector>
+		{/if}
+	{/snippet}
+	{#if studio && !clip}
+		<StyleEditorSettings
+			{layout}
+			layoutMatches={showFades || sections.some((section) => section.visible.length)}
+			layer={textLayer ?? 'global'}
+			presetLibraryOpen={false}
+			openPresetLibrary={() => {
+				inspector.libraryOpen = true;
+				globalState.presetLibrary.libraryOpen = true;
+			}}
+			closePresetLibrary={() => (globalState.presetLibrary.libraryOpen = false)}
+		/>
+	{:else if textLayer && !studio}
+		{@render layout()}
 	{:else if clip && asset}
 		{#key clip}
 			{@const target = clip}

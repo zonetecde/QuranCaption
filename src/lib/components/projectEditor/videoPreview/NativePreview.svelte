@@ -11,6 +11,7 @@
 	import { invoke } from '@tauri-apps/api/core';
 	import { formatTimelineError, touchTimeline } from '$lib/i18n/touchTimeline';
 	import { prefetchTranscriptReferences } from '$lib/services/speech/TranscriptReferenceService';
+	import { effectPreview } from '../tabs/styleEditor/effectPreview.svelte';
 	import { nativeCaptions } from '$lib/render/nativeCaptions';
 	import {
 		projectGeometry,
@@ -133,7 +134,8 @@
 			{
 				startTime: globalState.getExportState.videoStartTime,
 				endTime: globalState.getExportState.videoEndTime
-			}
+			},
+			effectPreview.value
 		);
 		// Pendant le geste, le texte saisi suit le pointeur et les autres restent en place.
 		if (subtitleDrag) {
@@ -155,8 +157,8 @@
 			media,
 			sources: JSON.stringify({
 				...sources,
-				videos: videos.map(({ appearance, ...video }) => video),
-				audios: audios.map(({ appearance, ...audio }) => audio)
+				videos: videos.map(({ appearance: _appearance, ...video }) => video),
+				audios: audios.map(({ appearance: _appearance, ...audio }) => audio)
 			}),
 			composition: JSON.stringify({ clips })
 		};

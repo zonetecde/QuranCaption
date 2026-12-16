@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { textClipIds } from '$lib/editor/selection/textSelection.svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import type { Style, StyleName } from '$lib/classes/styles';
 	import StyleComponent from '$lib/components/projectEditor/tabs/styleEditor/Style.svelte';
@@ -58,9 +59,7 @@
 		const styleEntries = styleIds.flatMap((styleId) => {
 			const style = targetStyles.findStyle(styleId);
 			if (!style) return [];
-			const selectedClipIds = globalState.getStylesState.selectedSubtitles.map(
-				(subtitle) => subtitle.id
-			);
+			const selectedClipIds = textClipIds(globalState.currentProject!, target);
 			const decorativeBracketsEnabled =
 				styleId === 'show-decorative-brackets' &&
 				(selectedClipIds.length > 0

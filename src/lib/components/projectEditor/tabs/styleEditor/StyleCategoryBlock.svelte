@@ -1,11 +1,14 @@
 <script lang="ts">
 	import { globalState } from '$lib/runes/globalState.svelte';
+	import { display } from '$lib/runes/display.svelte';
+	import { effectGroups } from '$lib/editor/styles/styleEffects';
+	import { browseEffects } from '$lib/editor/styles/styleNavigation';
+	import { studioLabels } from './studioLabels';
 	import { styleLabelId } from './styleDependencies';
 	import type { Category, Style } from '$lib/classes/styles';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import { get } from 'svelte/store';
 	import StyleComponent from './Style.svelte';
 	import OverlayLayerControl from './controls/OverlayLayerControl.svelte';
 	import type { StyleControlGroup, StyleUiCopyKey } from './styleEditorTypes';
@@ -17,6 +20,7 @@
 		headerStyle,
 		target,
 		searchActive,
+		showHifz,
 		mushafFontLocked,
 		wordByWordHint,
 		isStyleDisabled,
@@ -28,11 +32,17 @@
 		headerStyle?: Style;
 		target: string;
 		searchActive: boolean;
+		showHifz: boolean;
 		mushafFontLocked: boolean;
 		wordByWordHint: 'arabic' | 'translation' | null;
 		isStyleDisabled: (category: Category, style: Style) => boolean;
 		getStyleUiCopy: (key: StyleUiCopyKey) => string;
 	} = $props();
+	let folded = $state(false);
+	const collapsible = $derived(!display.compact && !searchActive);
+	const effect = $derived(
+		target !== 'global' && effectGroups.some((g) => g.category === category.id)
+	);
 </script>
 
 <div
@@ -41,13 +51,36 @@
 	data-category={category.id}
 >
 	<div class="style-category-heading">
-		<span class="material-icons-outlined text-[18px]! text-accent">{category.icon}</span>
-		<h4>
-			{getStyleName(
-				styleLabelId(category.id, globalState.currentProject?.kind === 'speech'),
-				get(LL)
-			) || category.name}
-		</h4>
+		<button
+			class="section-title"
+			type="button"
+			disabled={!collapsible}
+			aria-expanded={!folded || !collapsible}
+			onclick={() => (folded = !folded)}
+		>
+			<span class="material-icons-outlined text-[16px]! text-accent"
+				>{collapsible ? (folded ? 'chevron_right' : 'expand_more') : category.icon}</span
+			>
+			<h4>
+				{category.id === 'effects'
+					? $studioLabels.filters()
+					: getStyleName(
+							styleLabelId(category.id, globalState.currentProject?.kind === 'speech'),
+							$LL
+						) || category.name}
+			</h4></button
+		>
+		{#if effect && !display.compact}
+			<button
+				type="button"
+				class="material-icons-outlined text-secondary hover:text-accent text-[17px]!"
+				title={$studioLabels.seeEffects()}
+				onclick={() => {
+					globalState.presetLibrary.libraryOpen = false;
+					browseEffects(category.id);
+				}}>grid_view</button
+			>
+		{/if}
 		{#if headerStyle}
 			<div class="style-category-header-control">
 				<StyleComponent
@@ -61,76 +94,95 @@
 		{/if}
 	</div>
 
-	{#if category.id === 'text' && mushafFontLocked}
-		<div class="style-inline-hint">
-			<span class="material-icons-outlined text-sm">lock</span>
-			<p>{getStyleUiCopy('fontControlledByMushaf')}</p>
-		</div>
-	{/if}
-
-	{#if category.id === 'word-by-word-highlight' && wordByWordHint}
-		<div class="style-inline-hint style-inline-hint-warning">
-			<span class="material-icons-outlined text-sm">info</span>
-			<div>
-				{#if wordByWordHint === 'translation'}
-					<p>{$LL.style.translationWbwMissingMappingInfo()}</p>
-				{:else}
-					<p>{$LL.style.wbwMissingInfo()}</p>
-					<p class="mt-1">{$LL.style.wbwStep1()}</p>
-					<p class="mt-1">{$LL.style.wbwStep2()}</p>
-				{/if}
+	{#if !folded || !collapsible}
+		{#if category.id === 'text' && mushafFontLocked}
+			<div class="style-inline-hint">
+				<span class="material-icons-outlined text-sm">lock</span>
+				<p>{getStyleUiCopy('fontControlledByMushaf')}</p>
 			</div>
-		</div>
-	{/if}
+		{/if}
 
-	<div class="style-control-groups">
-		{#each styleGroups as group (group.label ?? group.styles.map((style) => style.id).join(':'))}
-			<div class="style-control-group">
-				{#if group.label}
-					<div class="style-control-group-heading"><span>{getStyleUiCopy(group.label)}</span></div>
-				{/if}
-				<div class="style-control-list">
-					{#each group.styles as style (style.id)}
-						<StyleComponent
-							{style}
-							{target}
-							showControl
-							disabled={isStyleDisabled(category, style)}
-							applyValueSimple={(value) => (style.value = value as typeof style.value)}
-						/>
-					{/each}
-					{#if group.layerControl && !searchActive}
-						<OverlayLayerControl layerId={target === 'global' ? category.id : target} />
+		{#if category.id === 'word-by-word-highlight' && wordByWordHint}
+			<div class="style-inline-hint style-inline-hint-warning">
+				<span class="material-icons-outlined text-sm">info</span>
+				<div>
+					{#if wordByWordHint === 'translation'}
+						<p>{$LL.style.translationWbwMissingMappingInfo()}</p>
+					{:else}
+						<p>{$LL.style.wbwMissingInfo()}</p>
+						<p class="mt-1">{$LL.style.wbwStep1()}</p>
+						<p class="mt-1">{$LL.style.wbwStep2()}</p>
 					{/if}
 				</div>
 			</div>
-		{/each}
-	</div>
+		{/if}
 
-	{#if category.ui?.layerControl && !searchActive && (target !== 'global' || visibleStyles.length > 0)}
-		<OverlayLayerControl layerId={target === 'global' ? category.id : target} />
-	{/if}
-
-	{#if category.id === 'general' && target === 'global' && !searchActive}
-		<div class="mt-2 flex items-center justify-between gap-3 border-t border-color pt-2">
-			<div class="min-w-0">
-				<p class="text-sm font-medium text-primary">{$LL.style.hifzMode()}</p>
-				<p class="mt-0.5 text-xs leading-relaxed text-secondary">
-					{$LL.style.createMemorizationVideos()}
-				</p>
-			</div>
-			<button
-				type="button"
-				class="btn shrink-0 px-2 py-1.5 text-xs"
-				onclick={() => void ModalManager.hifzRepetitionModal()}
-			>
-				{$LL.style.enableHifzMode()}
-			</button>
+		<div class="style-control-groups">
+			{#each styleGroups as group (group.label ?? group.styles.map((style) => style.id).join(':'))}
+				<div class="style-control-group">
+					{#if group.label}
+						<div class="style-control-group-heading">
+							<span>{getStyleUiCopy(group.label)}</span>
+						</div>
+					{/if}
+					<div class="style-control-list">
+						{#each group.styles as style (style.id)}
+							<StyleComponent
+								{style}
+								{target}
+								showControl
+								disabled={isStyleDisabled(category, style)}
+								applyValueSimple={(value) => (style.value = value as typeof style.value)}
+							/>
+						{/each}
+						{#if group.layerControl && !searchActive}
+							<OverlayLayerControl layerId={target === 'global' ? category.id : target} />
+						{/if}
+					</div>
+				</div>
+			{/each}
 		</div>
-	{/if}
+
+		{#if category.ui?.layerControl && !searchActive && (target !== 'global' || visibleStyles.length > 0)}
+			<OverlayLayerControl layerId={target === 'global' ? category.id : target} />
+		{/if}
+
+		{#if category.id === 'general' && showHifz}
+			<div class="mt-2 flex items-center justify-between gap-3 border-t border-color pt-2">
+				<div class="min-w-0">
+					<p class="text-sm font-medium text-primary">{$LL.style.hifzMode()}</p>
+					<p class="mt-0.5 text-xs leading-relaxed text-secondary">
+						{$LL.style.createMemorizationVideos()}
+					</p>
+				</div>
+				<button
+					type="button"
+					class="btn shrink-0 px-2 py-1.5 text-xs"
+					onclick={() => void ModalManager.hifzRepetitionModal()}
+				>
+					{$LL.style.enableHifzMode()}
+				</button>
+			</div>
+		{/if}{/if}
 </div>
 
 <style>
+	.style-category-heading .section-title {
+		display: flex;
+		justify-content: flex-start;
+		background: none;
+		padding: 0;
+		color: var(--text-primary);
+		align-items: center;
+		text-align: start;
+		gap: 4px;
+		flex: 1;
+		min-width: 0;
+	}
+	.section-title:disabled {
+		cursor: default;
+	}
+
 	.style-category-block {
 		border: 1px solid color-mix(in srgb, var(--border-color) 78%, transparent);
 		border-radius: 0.75rem;

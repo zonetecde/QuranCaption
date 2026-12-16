@@ -7495,6 +7495,14 @@ type RootTranslation = {
 		};
 		shortcutAction: {
 			/**
+			 * S​t​y​l​e​ ​l​i​b​r​a​r​y
+			 */
+			TOGGLE_STYLE_LIBRARY: string;
+			/**
+			 * S​t​y​l​e​ ​i​n​s​p​e​c​t​o​r
+			 */
+			TOGGLE_STYLE_INSPECTOR: string;
+			/**
 			 * P​r​e​v​i​e​w​ ​s​n​a​p​p​i​n​g
 			 */
 			TOGGLE_PREVIEW_SNAP: string;
@@ -7704,6 +7712,14 @@ type RootTranslation = {
 			PREVIOUS_MARKED_SEGMENT: string;
 		};
 		shortcutActionDesc: {
+			/**
+			 * S​h​o​w​ ​o​r​ ​h​i​d​e​ ​t​h​e​ ​s​t​y​l​e​ ​a​n​d​ ​e​f​f​e​c​t​s​ ​l​i​b​r​a​r​y
+			 */
+			TOGGLE_STYLE_LIBRARY: string;
+			/**
+			 * S​h​o​w​ ​o​r​ ​h​i​d​e​ ​t​h​e​ ​s​t​y​l​e​ ​i​n​s​p​e​c​t​o​r
+			 */
+			TOGGLE_STYLE_INSPECTOR: string;
 			/**
 			 * M​o​v​e​ ​p​r​e​v​i​e​w​ ​f​o​r​w​a​r​d​ ​b​y​ ​2​ ​s​e​c​o​n​d​s
 			 */
@@ -11599,6 +11615,144 @@ type RootTranslation = {
 		 * C​h​o​o​s​e​ ​f​i​l​e
 		 */
 		chooseFile: string;
+		studio: {
+			/**
+			 * P​r​e​v​i​e​w​ ​o​n​ ​h​o​v​e​r
+			 */
+			hoverPreview: string;
+			/**
+			 * L​i​b​r​a​r​y
+			 */
+			library: string;
+			/**
+			 * E​f​f​e​c​t​s
+			 */
+			effects: string;
+			/**
+			 * A​p​p​e​a​r​a​n​c​e
+			 */
+			appearance: string;
+			/**
+			 * C​o​m​p​o​s​i​t​i​o​n
+			 */
+			composition: string;
+			/**
+			 * F​i​l​t​e​r​s
+			 */
+			filters: string;
+			/**
+			 * S​e​l​e​c​t​ ​a​ ​t​e​x​t​ ​l​a​y​e​r​ ​t​o​ ​a​p​p​l​y​ ​e​f​f​e​c​t​s
+			 */
+			chooseText: string;
+			/**
+			 * B​r​o​w​s​e​ ​p​r​e​s​e​t​s
+			 */
+			seeEffects: string;
+			/**
+			 * S​m​o​k​e​d​ ​g​l​a​s​s
+			 */
+			smoke: string;
+			/**
+			 * C​a​p​s​u​l​e
+			 */
+			capsule: string;
+			/**
+			 * M​i​d​n​i​g​h​t​ ​b​l​u​e
+			 */
+			midnight: string;
+			/**
+			 * E​m​e​r​a​l​d
+			 */
+			emerald: string;
+			/**
+			 * T​e​r​r​a​c​o​t​t​a
+			 */
+			clay: string;
+			/**
+			 * G​o​l​d​ ​t​h​r​e​a​d
+			 */
+			gold: string;
+			/**
+			 * P​o​r​c​e​l​a​i​n
+			 */
+			porcelain: string;
+			/**
+			 * I​c​e
+			 */
+			stitch: string;
+			/**
+			 * F​i​n​e​ ​i​n​k
+			 */
+			ink: string;
+			/**
+			 * I​n​d​i​g​o
+			 */
+			blue: string;
+			/**
+			 * C​a​r​b​o​n
+			 */
+			carbon: string;
+			/**
+			 * O​c​h​r​e
+			 */
+			ochre: string;
+			/**
+			 * L​a​g​o​o​n
+			 */
+			lagoon: string;
+			/**
+			 * P​l​u​m
+			 */
+			plum: string;
+			/**
+			 * S​o​f​t​ ​s​h​a​d​o​w
+			 */
+			soft: string;
+			/**
+			 * D​e​p​t​h
+			 */
+			deep: string;
+			/**
+			 * S​u​n​s​e​t
+			 */
+			sunset: string;
+			/**
+			 * M​o​o​n​l​i​g​h​t
+			 */
+			moon: string;
+			/**
+			 * H​o​n​e​y
+			 */
+			honey: string;
+			/**
+			 * A​u​r​o​r​a
+			 */
+			aurora: string;
+			/**
+			 * C​y​a​n
+			 */
+			cyan: string;
+			/**
+			 * O​r​c​h​i​d
+			 */
+			orchid: string;
+			/**
+			 * R​o​s​e
+			 */
+			rose: string;
+			/**
+			 * M​i​s​t
+			 */
+			mist: string;
+			/**
+			 * H​i​g​h​ ​c​o​n​t​r​a​s​t
+			 */
+			crisp: string;
+			/**
+			 * M​a​t​t​e
+			 */
+			matte: string;
+		};
 		/**
 		 * E​x​p​o​r​t​ ​f​i​l​e
 		 */
@@ -20888,6 +21042,14 @@ export type TranslationFunctions = {
 		};
 		shortcutAction: {
 			/**
+			 * Style library
+			 */
+			TOGGLE_STYLE_LIBRARY: () => LocalizedString;
+			/**
+			 * Style inspector
+			 */
+			TOGGLE_STYLE_INSPECTOR: () => LocalizedString;
+			/**
 			 * Preview snapping
 			 */
 			TOGGLE_PREVIEW_SNAP: () => LocalizedString;
@@ -21097,6 +21259,14 @@ export type TranslationFunctions = {
 			PREVIOUS_MARKED_SEGMENT: () => LocalizedString;
 		};
 		shortcutActionDesc: {
+			/**
+			 * Show or hide the style and effects library
+			 */
+			TOGGLE_STYLE_LIBRARY: () => LocalizedString;
+			/**
+			 * Show or hide the style inspector
+			 */
+			TOGGLE_STYLE_INSPECTOR: () => LocalizedString;
 			/**
 			 * Move preview forward by 2 seconds
 			 */
@@ -24834,6 +25004,144 @@ export type TranslationFunctions = {
 		 * Choose file
 		 */
 		chooseFile: () => LocalizedString;
+		studio: {
+			/**
+			 * Preview on hover
+			 */
+			hoverPreview: () => LocalizedString;
+			/**
+			 * Library
+			 */
+			library: () => LocalizedString;
+			/**
+			 * Effects
+			 */
+			effects: () => LocalizedString;
+			/**
+			 * Appearance
+			 */
+			appearance: () => LocalizedString;
+			/**
+			 * Composition
+			 */
+			composition: () => LocalizedString;
+			/**
+			 * Filters
+			 */
+			filters: () => LocalizedString;
+			/**
+			 * Select a text layer to apply effects
+			 */
+			chooseText: () => LocalizedString;
+			/**
+			 * Browse presets
+			 */
+			seeEffects: () => LocalizedString;
+			/**
+			 * Smoked glass
+			 */
+			smoke: () => LocalizedString;
+			/**
+			 * Capsule
+			 */
+			capsule: () => LocalizedString;
+			/**
+			 * Midnight blue
+			 */
+			midnight: () => LocalizedString;
+			/**
+			 * Emerald
+			 */
+			emerald: () => LocalizedString;
+			/**
+			 * Terracotta
+			 */
+			clay: () => LocalizedString;
+			/**
+			 * Gold thread
+			 */
+			gold: () => LocalizedString;
+			/**
+			 * Porcelain
+			 */
+			porcelain: () => LocalizedString;
+			/**
+			 * Ice
+			 */
+			stitch: () => LocalizedString;
+			/**
+			 * Fine ink
+			 */
+			ink: () => LocalizedString;
+			/**
+			 * Indigo
+			 */
+			blue: () => LocalizedString;
+			/**
+			 * Carbon
+			 */
+			carbon: () => LocalizedString;
+			/**
+			 * Ochre
+			 */
+			ochre: () => LocalizedString;
+			/**
+			 * Lagoon
+			 */
+			lagoon: () => LocalizedString;
+			/**
+			 * Plum
+			 */
+			plum: () => LocalizedString;
+			/**
+			 * Soft shadow
+			 */
+			soft: () => LocalizedString;
+			/**
+			 * Depth
+			 */
+			deep: () => LocalizedString;
+			/**
+			 * Sunset
+			 */
+			sunset: () => LocalizedString;
+			/**
+			 * Moonlight
+			 */
+			moon: () => LocalizedString;
+			/**
+			 * Honey
+			 */
+			honey: () => LocalizedString;
+			/**
+			 * Aurora
+			 */
+			aurora: () => LocalizedString;
+			/**
+			 * Cyan
+			 */
+			cyan: () => LocalizedString;
+			/**
+			 * Orchid
+			 */
+			orchid: () => LocalizedString;
+			/**
+			 * Rose
+			 */
+			rose: () => LocalizedString;
+			/**
+			 * Mist
+			 */
+			mist: () => LocalizedString;
+			/**
+			 * High contrast
+			 */
+			crisp: () => LocalizedString;
+			/**
+			 * Matte
+			 */
+			matte: () => LocalizedString;
+		};
 		/**
 		 * Export file
 		 */

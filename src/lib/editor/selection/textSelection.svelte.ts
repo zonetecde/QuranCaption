@@ -1,3 +1,4 @@
+import { display } from '$lib/runes/display.svelte';
 import { ProjectEditorTabs, TrackType } from '$lib/classes/enums';
 import type { Project } from '$lib/classes/project/Project';
 import type { Style, StyleName } from '$lib/classes/styles';
@@ -12,7 +13,10 @@ type Selection = {
 	ids?: number[];
 };
 export const timelineAssetSelection = $state<{ current: Selection | null }>({ current: null });
-export const inspector = $state<{ open?: boolean }>({});
+export const inspector = $state<{ open?: boolean; libraryOpen: boolean; category: string }>({
+	libraryOpen: true,
+	category: ''
+});
 
 type TransitionSelection = {
 	project: Project;
@@ -21,6 +25,14 @@ type TransitionSelection = {
 	incomingId: number;
 };
 export const transitionSelection = $state<{ current?: TransitionSelection }>({});
+
+/** @param {Project} project Active document. @returns {boolean} Whether the timeline owns text selection. */
+export function usesTimelineSelection(project: Project): boolean {
+	const tab = project.projectEditorState.currentTab;
+	return (
+		tab === ProjectEditorTabs.VideoEditor || (tab === ProjectEditorTabs.Style && !display.compact)
+	);
+}
 
 type TextSelection = { layer?: string; local: boolean; fittedFontSize?: number };
 const selections = new WeakMap<Project, TextSelection>();
@@ -52,7 +64,7 @@ export function isSubtitleLayer(project: Project, id: string): boolean {
 export function selectedTextClipIds(project: Project, id: string): number[] {
 	if (!isSubtitleLayer(project, id)) return [];
 	const state = project.projectEditorState;
-	if (state.currentTab !== ProjectEditorTabs.VideoEditor)
+	if (!usesTimelineSelection(project))
 		return state.stylesEditor.selectedSubtitles.map((clip) => clip.id);
 	const selection = timelineAssetSelection.current;
 	if (selection?.project !== project || textSelection(project).layer !== id) return [];
@@ -73,11 +85,7 @@ export function selectedTextClipIds(project: Project, id: string): number[] {
  * @returns {number[]} Cibles locales de la commande, tableau vide en mode global.
  */
 export function textClipIds(project: Project, id: string): number[] {
-	if (
-		project.projectEditorState.currentTab === ProjectEditorTabs.VideoEditor &&
-		!textSelection(project).local
-	)
-		return [];
+	if (usesTimelineSelection(project) && !textSelection(project).local) return [];
 	return selectedTextClipIds(project, id);
 }
 
@@ -87,7 +95,8 @@ export function textClipIds(project: Project, id: string): number[] {
 export function selectPreviewLayer(project: Project, id: string | undefined, timeMs: number): void {
 	const state = textSelection(project);
 	state.layer = id;
-	if (project.projectEditorState.currentTab !== ProjectEditorTabs.VideoEditor) return;
+	if (!usesTimelineSelection(project)) return;
+	if (id && !display.touchControls) inspector.open = true;
 	transitionSelection.current = undefined;
 	const subtitle = id && isSubtitleLayer(project, id);
 	const clipId = subtitle

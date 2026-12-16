@@ -26,6 +26,7 @@ import { restoreShortcuts } from '$lib/services/shortcuts/shortcutKeys';
 import { desktopShortcuts } from '$lib/platform/capabilities';
 import { PROJECT_TYPE_OPTIONS } from '$lib/classes/project/projectType';
 
+import type { SavedEffect } from '$lib/editor/styles/styleEffects';
 import type { TransitionAlignment, TransitionLook } from '$lib/core/transitions';
 
 export type TransitionPreset = TransitionLook & {
@@ -277,6 +278,7 @@ export default class Settings extends SerializableBase {
 		customFileName: ''
 	});
 
+	effectPresets = $state<SavedEffect[]>([]);
 	savedVideoStylePresets = $state<SavedVideoStylePreset[]>([]);
 
 	static override __ignoredProperties = desktopShortcuts

@@ -4,6 +4,15 @@
 </script>
 
 <script lang="ts">
+	import { VideoStyle, type Style, type StyleName } from '$lib/classes/styles';
+	import {
+		applySubtitleCreationLayout,
+		VideoStyleFactory
+	} from '$lib/classes/styles/VideoStyleFactory';
+	import { effectGroups } from '$lib/editor/styles/styleEffects';
+	import { browseEffects } from '$lib/editor/styles/styleNavigation';
+	import { studioLabels } from './studioLabels';
+	import { isSubtitleLayer, textClipIds } from '$lib/editor/selection/textSelection.svelte';
 	import { isTextProperty } from '$lib/classes/styles/textProperties';
 	import { display } from '$lib/runes/display.svelte';
 	import QPCFontProvider from '$lib/services/styles/FontProvider';
@@ -17,11 +26,9 @@
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { slide } from 'svelte/transition';
-	import type { Style, StyleName } from '$lib/classes/styles';
 	import { default as StyleComponent } from '$lib/components/projectEditor/tabs/styleEditor/Style.svelte';
 	import toast from 'svelte-5-french-toast';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { get } from 'svelte/store';
 	import { getStyleName, getStyleDescription } from '$lib/i18n/styleMapper';
 	import { applyStyleMutation } from '$lib/services/styles/StyleMutationService';
 	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
@@ -43,7 +50,6 @@
 	import { normalizeTimedOverlayRanges } from '$lib/services/styles/TimedOverlayRanges';
 	import { isGlobalClipStyleId } from '$lib/classes/styles/styleRuntime';
 
-	const LL_ = get(LL);
 	const NON_ANIMATABLE_STYLE_IDS = new Set([
 		'video-dimension',
 		'fade-duration',
@@ -70,12 +76,13 @@
 	function getStyleUiCopy(
 		key: 'mixedValue' | 'localOverride' | 'keyframeInterpolationNotice'
 	): string {
-		return get(LL).style[key]();
+		return $LL.style[key]();
 	}
 
 	let {
 		style,
 		descriptionId,
+		compositeId,
 		target,
 		disabled,
 		showControl = false,
@@ -85,6 +92,7 @@
 	}: {
 		style: Style;
 		descriptionId?: string;
+		compositeId?: StyleName;
 		target?: string;
 		disabled: boolean;
 		showControl?: boolean;
@@ -190,14 +198,20 @@
 	});
 
 	// Gestion sélection de clips
-	const selectedClipIds = $derived(() => {
+	const selectedClipIds = $derived.by(() => {
 		// Pour les targets de sous-titres/traductions: sélection de sous-titres.
 		if (target && target !== 'global') {
-			return globalState.getStylesState.selectedSubtitles.map((s) => s.id);
+			const project = globalState.currentProject!;
+			return textClipIds(
+				project,
+				project.kind === 'speech' && !isSubtitleLayer(project, target)
+					? target.replace(/-(citation|quran)$/, '')
+					: target
+			);
 		}
 		// Les styles média globaux compatibles ciblent la sélection de clips.
 		if (target === 'global' && isGlobalClipStyleId(style.id as StyleName)) {
-			return globalState.getStylesState.selectedVideos.map((clip) => clip.id);
+			return globalState.selectedStyleVideos.map((clip) => clip.id);
 		}
 		// Les autres styles globaux restent strictement globaux.
 		return [];
@@ -230,7 +244,7 @@
 	 */
 	function getVisibleKeyframeTimes(): number[] {
 		const styles = getManagedStylesData();
-		if (styles) return styles.getKeyframeTimes(style.id as StyleName, selectedClipIds());
+		if (styles) return styles.getKeyframeTimes(style.id as StyleName, selectedClipIds);
 		return style.keyframes.map((keyframe) => keyframe.time);
 	}
 
@@ -244,14 +258,19 @@
 		let createdKeyframe = false;
 		ProjectHistoryManager.track('toggle style keyframe', () => {
 			const styles = getManagedStylesData();
-			if (styles?.hasKeyframeAt(style.id as StyleName, time, selectedClipIds())) {
-				styles.removeKeyframe(style.id as StyleName, time, selectedClipIds());
+			if (styles?.hasKeyframeAt(style.id as StyleName, time, selectedClipIds)) {
+				styles.removeKeyframe(style.id as StyleName, time, selectedClipIds);
+			} else if (styles && selectedClipIds.length) {
+				const id = style.id as StyleName;
+				for (const clip of selectedClipIds)
+					styles.setKeyframe(id, time, styles.getEffectiveValue(id, clip, time), [clip]);
+				createdKeyframe = true;
 			} else if (styles) {
 				styles.setKeyframe(
 					style.id as StyleName,
 					time,
 					$state.snapshot(inputValue) as StyleValue,
-					selectedClipIds()
+					selectedClipIds
 				);
 				createdKeyframe = true;
 			} else if (style.hasKeyframeAt(time)) style.removeKeyframe(time);
@@ -323,7 +342,7 @@
 			};
 		}
 
-		if (selectedClipIds().length === 0) {
+		if (selectedClipIds.length === 0) {
 			return {
 				value: style.getValueAt(getKeyframeCursorTime()),
 				mixed: false,
@@ -331,25 +350,25 @@
 			};
 		}
 
-		const values = selectedClipIds().map((id) =>
+		const values = selectedClipIds.map((id) =>
 			globalState.getVideoStyle
 				.getStylesOfTarget(target)
-				.getEffectiveValue(style.id as StyleName, id)
+				.getEffectiveValue(style.id as StyleName, id, getKeyframeCursorTime())
 		);
 		const first = values[0];
 		const mixed = values.some((v) => JSON.stringify(v) !== JSON.stringify(first));
 		const overridden = globalState.getVideoStyle
 			.getStylesOfTarget(target)
-			.hasOverrideForAny(selectedClipIds(), style.id as StyleName);
-		return { value: mixed ? first : first, mixed, overridden };
+			.hasOverrideForAny(selectedClipIds, style.id as StyleName);
+		return { value: first, mixed, overridden: overridden || getVisibleKeyframeTimes().length > 0 };
 	}
 
 	// Drapeaux visuels
 	const isMixed = $derived(() =>
-		selectedClipIds().length > 0 ? getEffectiveForSelection().mixed : false
+		selectedClipIds.length > 0 ? getEffectiveForSelection().mixed : false
 	);
 	const isOverridden = $derived(() =>
-		selectedClipIds().length > 0 ? getEffectiveForSelection().overridden : false
+		selectedClipIds.length > 0 ? getEffectiveForSelection().overridden : false
 	);
 
 	let inputValue: StyleValue = $state(untrack(() => style.getValueAt(getKeyframeCursorTime())));
@@ -364,7 +383,7 @@
 				videoStyle: globalState.getVideoStyle,
 				style,
 				target,
-				clipIds: selectedClipIds(),
+				clipIds: selectedClipIds,
 				time: getKeyframeCursorTime(),
 				value: v,
 				applyBaseValue: applyValueSimple
@@ -372,9 +391,56 @@
 			return mutationResult;
 		});
 		if (result.refreshPreview) globalState.updateVideoPreviewUI();
-		if (result.showTajweedWarning) toast(get(LL).editor.tajweedFontWarning());
+		if (result.showTajweedWarning) toast($LL.editor.tajweedFontWarning());
 	}
 
+	const compositeEffect = $derived(
+		!target && effectGroups.find((group) => group.toggle === style.id)
+	);
+	/** @returns {Promise<void>} Restore the factory value and clear its curve without replacing sibling properties. */
+	async function reset(): Promise<void> {
+		if (selectedClipIds.length) return clearOverride();
+		const project = globalState.currentProject!;
+		const current = projectTask(project);
+		const owner = style;
+		const id = style.id as StyleName;
+		const video = project.content.videoStyle;
+		let initial: Style | undefined;
+		if (target) {
+			const edition = project.content.projectTranslation.addedTranslationEditions.find(
+				(e) => e.name === target || target === e.name + '-quran' || target === e.name + '-citation'
+			);
+			const defaults = await VideoStyle.getDefaultVideoStyle(
+				edition ? [edition] : [],
+				project.kind
+			);
+			const collection = defaults.getStylesOfTarget(target);
+			if (target !== 'global')
+				applySubtitleCreationLayout(
+					collection,
+					edition ? 'translation' : 'arabic',
+					video.isPortrait(),
+					project.kind
+				);
+			initial = collection.findStyle(id);
+		} else if (compositeId) {
+			const defaults = await VideoStyle.getDefaultVideoStyle([], project.kind);
+			const children = defaults.getStylesOfTarget('global').findStyle(compositeId)?.value;
+			if (Array.isArray(children)) initial = (children as Style[]).find((child) => child.id === id);
+		} else {
+			const custom = VideoStyleFactory.createCustomCategory();
+			initial =
+				custom.getStyle(id) ??
+				(custom.getCompositeStyle()?.value as Style[]).find((child) => child.id === id);
+		}
+		if (!initial || !current() || disposed || owner !== style || selectedClipIds.length) return;
+		const value = initial.value;
+		ProjectHistoryManager.track('reset style', () => {
+			style.keyframes = [];
+			applyValue(value);
+		});
+		globalState.updateVideoPreviewUI();
+	}
 	let disposed = false;
 	onDestroy(() => {
 		disposed = true;
@@ -393,7 +459,7 @@
 		}
 		const choice = ++lastFontChoice;
 		const isCurrent = projectTask(project);
-		const selection = selectedClipIds().join(',');
+		const selection = selectedClipIds.join(',');
 		const previous = inputValue;
 		const owner = style;
 		const reading = style.id === 'riwayah' ? value : getRiwayahForFontFamily(value);
@@ -404,7 +470,7 @@
 		} catch (error) {
 			console.error('Style resource', value, error);
 			if (!disposed && choice === lastFontChoice && isCurrent())
-				toast.error(get(LL).settings.resources.failure());
+				toast.error($LL.settings.resources.failure());
 			return;
 		}
 		if (
@@ -413,7 +479,7 @@
 			isCurrent() &&
 			previous === inputValue &&
 			owner === style &&
-			selection === selectedClipIds().join(',')
+			selection === selectedClipIds.join(',')
 		)
 			applyValue(value);
 	}
@@ -422,16 +488,19 @@
 	 * Efface les styles différents de son parent appliqués aux clips sélectionnés
 	 */
 	function clearOverride() {
-		if (selectedClipIds().length === 0) return;
+		if (selectedClipIds.length === 0) return;
 		const styles = globalState.getVideoStyle.getStylesOfTarget(target!);
-		if (target === 'arabic' && style.id === 'riwayah') {
-			ProjectHistoryManager.track('clear riwayah override', () => {
-				styles.clearStyleForClips(selectedClipIds(), 'riwayah');
-				styles.clearStyleForClips(selectedClipIds(), 'font-family');
-			});
-			return;
-		}
-		styles.clearStyleForClips(selectedClipIds(), style.id as StyleName);
+		ProjectHistoryManager.track('clear style override', () => {
+			const ids = selectedClipIds;
+			const names: StyleName[] = [style.id as StyleName];
+			if (style.id === 'riwayah') names.push('font-family');
+			for (const name of names) {
+				styles.clearStyleForClips(ids, name);
+				for (const time of styles.getKeyframeTimes(name, ids))
+					styles.removeKeyframe(name, time, ids);
+			}
+		});
+		globalState.updateVideoPreviewUI();
 	}
 
 	/**
@@ -460,14 +529,14 @@
 
 	function getStyleValue() {
 		if (style.valueType === 'composite') {
-			return LL_.common.details();
+			return $LL.common.details();
 		} else if (style.valueType === 'reciter') {
-			return globalState.currentProject!.detail.reciter || LL_.common.none();
+			return globalState.currentProject!.detail.reciter || $LL.common.none();
 		} else if (style.valueType === 'dimension') {
 			const dimension = asDimensionValue(inputValue);
 			return dimension.width + 'x' + dimension.height;
 		} else if (style.valueType === 'ayah-image') {
-			return inputValue ? String(inputValue) : LL_.common.none();
+			return inputValue ? String(inputValue) : $LL.common.none();
 		} else if (style.valueType === 'time-ranges') {
 			return String(normalizeTimedOverlayRanges(inputValue).length);
 		} else return String(inputValue);
@@ -478,26 +547,33 @@
 	}
 </script>
 
+{#snippet resetButton()}
+	{@const local = selectedClipIds.length > 0}
+	{#if local ? isOverridden() || isMixed() : !display.compact && (headerControl || showControl) && !['composite', 'reciter'].includes(style.valueType)}
+		<button
+			type="button"
+			class="reset text-secondary"
+			title={(local ? $LL.editor.resetOverrideSelection() : $LL.common.reset()) +
+				' · ' +
+				getStyleName(style.id, $LL)}
+			onclick={(event) => {
+				event.stopPropagation();
+				void reset();
+			}}
+		>
+			<span class="material-icons-outlined text-[15px]!">restart_alt</span>
+		</button>
+	{/if}
+{/snippet}
+
 {#if headerControl}
 	<div class="flex items-center gap-1" class:opacity-50={disabled}>
-		{#if selectedClipIds().length > 0 && (isOverridden() || isMixed())}
-			<button
-				type="button"
-				class="grid size-7 place-items-center rounded-md text-secondary transition-colors hover:bg-[var(--bg-accent)] hover:text-primary"
-				title={$LL.editor.resetOverrideSelection()}
-				onclick={(event) => {
-					event.stopPropagation();
-					clearOverride();
-				}}
-			>
-				<span class="material-icons-outlined text-[16px]!">restart_alt</span>
-			</button>
-		{/if}
+		{@render resetButton()}
 		<label
 			class="inline-flex origin-right scale-75 cursor-pointer select-none items-center"
 			title={getStyleName(
 				styleLabelId(style.id, globalState.currentProject?.kind === 'speech'),
-				get(LL)
+				$LL
 			)}
 		>
 			<input
@@ -505,7 +581,7 @@
 				class="peer sr-only"
 				aria-label={getStyleName(
 					styleLabelId(style.id, globalState.currentProject?.kind === 'speech'),
-					get(LL)
+					$LL
 				)}
 				checked={Boolean(inputValue)}
 				indeterminate={isMixed()}
@@ -538,6 +614,7 @@
 	</div>
 {:else}
 	<div
+		data-style={style.id}
 		class={'style-control flex flex-col duration-150 ' +
 			(showControl
 				? 'style-control-direct '
@@ -584,7 +661,7 @@
 				<span class="text-sm text-primary font-medium"
 					>{getStyleName(
 						styleLabelId(style.id, globalState.currentProject?.kind === 'speech'),
-						get(LL)
+						$LL
 					)}</span
 				>
 				<button
@@ -596,7 +673,7 @@
 					}}
 					aria-label={getStyleDescription(
 						styleLabelId(descriptionId ?? style.id, globalState.currentProject?.kind === 'speech'),
-						get(LL)
+						$LL
 					)}
 					onpointerenter={(event) => {
 						if (event.pointerType === 'mouse') showStyleTooltip(event.currentTarget);
@@ -617,17 +694,19 @@
 				>
 					{getStyleDescription(
 						styleLabelId(descriptionId ?? style.id, globalState.currentProject?.kind === 'speech'),
-						get(LL)
+						$LL
 					)}
 				</div>
 			</div>
-			{#key selectedClipIds().length + JSON.stringify(inputValue)}
+			{#key selectedClipIds.length + JSON.stringify(inputValue)}
 				<div class="flex items-center gap-2 text-xs text-secondary">
 					{#if style.valueType === 'boolean'}
 						<label
 							class="inline-flex items-center cursor-pointer select-none scale-75 origin-right"
 						>
 							<input
+								aria-label={getStyleName(style.id, $LL)}
+								{disabled}
 								type="checkbox"
 								class="sr-only peer"
 								checked={Boolean(inputValue)}
@@ -648,7 +727,7 @@
 								</span>
 							</div>
 						</label>
-					{:else if selectedClipIds().length > 0}
+					{:else if selectedClipIds.length > 0}
 						{#if getEffectiveForSelection().mixed}
 							<span
 								class="px-1.5 py-0.5 rounded bg-fuchsia-500/15 text-fuchsia-200 border border-fuchsia-400/40 flex items-center gap-1"
@@ -661,14 +740,9 @@
 								class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-200 border border-amber-400/40 flex items-center gap-1 cursor-auto"
 							>
 								<span class="material-icons-outlined text-[12px]">auto_fix_high</span>
-								{getStyleUiCopy('localOverride')}:
-								<span style={getHeaderPreviewStyle()}>
-									{style.valueType === 'time-ranges'
-										? normalizeTimedOverlayRanges(getEffectiveForSelection().value).length
-										: getEffectiveForSelection().value}
-								</span>
+								{getStyleUiCopy('localOverride')}
 							</span>
-						{:else}
+						{:else if !showControl}
 							<span style={getHeaderPreviewStyle()}>{String(inputValue)}</span>
 						{/if}
 					{:else if !showControl}
@@ -677,19 +751,18 @@
 						>
 					{/if}
 
-					{#if selectedClipIds().length > 0 && (getEffectiveForSelection().overridden || getEffectiveForSelection().mixed)}
+					{#if compositeEffect && !display.compact}
 						<button
-							class="ms-1 text-[11px] px-2 py-1 rounded border hover:opacity-90 duration-100 flex items-center gap-1 cursor-pointer"
-							title={$LL.editor.resetOverrideSelection()}
-							onclick={(e) => {
-								e.stopPropagation();
-								clearOverride();
-							}}
+							type="button"
+							class="material-icons-outlined"
+							title={$studioLabels.seeEffects()}
+							onclick={() => {
+								globalState.presetLibrary.libraryOpen = false;
+								browseEffects(compositeEffect.category);
+							}}>grid_view</button
 						>
-							<span class="material-icons-outlined text-[12px]">restart_alt</span>
-							{$LL.common.reset()}
-						</button>
 					{/if}
+					{@render resetButton()}
 					{#if showKeyframeControls && canAnimate()}
 						<KeyframeControls
 							active={hasKeyframeAtCursor()}
@@ -715,7 +788,7 @@
 								descriptionId ?? style.id,
 								globalState.currentProject?.kind === 'speech'
 							),
-							get(LL)
+							$LL
 						)}
 					</p>
 				{/if}
@@ -745,7 +818,7 @@
 							style.id,
 							String(inputValue),
 							getManagedStylesData(),
-							selectedClipIds()[0]
+							selectedClipIds[0]
 						)}
 						{#if ignored.length}
 							<p class="mt-1 text-xs text-red-400 break-words" role="status">
@@ -769,7 +842,7 @@
 						{#each (style.value as Style[]).filter(isCompositeControlVisible) as subStyle (subStyle.id)}
 							<StyleComponent
 								style={subStyle}
-								target={style.id}
+								compositeId={target === 'global' ? (style.id as StyleName) : undefined}
 								disabled={false}
 								showControl
 								applyValueSimple={(v) => {

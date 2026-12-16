@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { ProjectEditorTabs } from '$lib/classes/enums';
 	import {
 		textSelection,
 		selectedTextClipIds,
+		usesTimelineSelection,
 		timelineAssetSelection
 	} from '$lib/editor/selection/textSelection.svelte';
 	import { selectTimelineClip } from './timelineAssetClipboard.svelte';
@@ -41,7 +41,7 @@
 	);
 	let active = $state<number>();
 	const project = $derived(globalState.currentProject!);
-	const video = $derived(project.projectEditorState.currentTab === ProjectEditorTabs.VideoEditor);
+	const video = $derived(usesTimelineSelection(project));
 	const highlighted = $derived(new Set(video ? selectedTextClipIds(project, edition.name) : []));
 	/** @param {Source} source Segment source. @param {SpeechTranslation|Translation} translation Texte ou portions.
 	 * @returns {string} Contenu résolu dans cette édition. */

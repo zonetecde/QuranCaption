@@ -49,7 +49,7 @@ export function handleRemoveSubtitleAtCursor(): void {
 export async function handleSplitSubtitle(forceExactCursor: boolean): Promise<void> {
 	const project = globalState.currentProject;
 	if (!project) return;
-	const selected = globalState.getStylesState.selectedSubtitles;
+	const selected = globalState.selectedStyleSubtitles;
 	const clip =
 		selected.length === 1
 			? selected[0]
@@ -123,7 +123,7 @@ export function handleRefetchWbwTimestamps(): void {
 function resolveQuickEditableSubtitleClip(): TimedSubtitle | null {
 	if (!globalState.currentProject) return null;
 
-	const selectedSubtitles = globalState.getStylesState.selectedSubtitles;
+	const selectedSubtitles = globalState.selectedStyleSubtitles;
 	if (selectedSubtitles.length === 1 && isTimedSubtitle(selectedSubtitles[0])) {
 		return selectedSubtitles[0];
 	}

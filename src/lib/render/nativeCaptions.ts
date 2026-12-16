@@ -263,6 +263,11 @@ function values(source: SceneSource, row: Layer, clip: number | undefined, time:
 				!/^(overlay-|background-overlay-|fade-duration|anti-collision|spacing|video-frame-)/.test(k)
 			)
 				continue;
+			const preview = source.preview?.(item, clip);
+			if (preview !== undefined) {
+				result[k] = preview;
+				continue;
+			}
 			source.curve(row, item, styles.getEffectiveKeyframes(k, clip));
 			result[k] =
 				k === 'show-subtitles' || k === 'overlay-enable' || k === 'video-frame-enable'
@@ -399,6 +404,7 @@ function layers(
  * @param {Project} project Révision à afficher.
  * @param {number} fps Cadence de la vidéo.
  * @param {[number, number]} [range] Fenêtre de prévisualisation en millisecondes.
+ * @param {SceneSource['preview']} [preview] Temporary values supplied only by the viewer.
  * @param {Interval} [bounds] Plage du montage utilisée pour les références affichées.
  * @returns {object[]} Intervalles et images clés en temps absolu.
  */
@@ -406,7 +412,8 @@ export function nativeCaptions(
 	project: Project,
 	fps = 30,
 	range?: [number, number],
-	bounds?: Interval
+	bounds?: Interval,
+	preview?: SceneSource['preview']
 ) {
 	const rate = frameRate(fps);
 	const { videoStyle: video, timeline, projectTranslation } = project.content;
@@ -434,6 +441,7 @@ export function nativeCaptions(
 	let startTime = 0,
 		endTime = 0;
 	const source: CaptionSource = {
+		preview,
 		/** Limite la courbe au plan en gardant les deux voisines nécessaires à l'interpolation.
 		 * @param {Pick<Layer,'curves'>} row Calque cible. @param {Style|undefined} style Propriété.
 		 * @param {StyleKeyframe[]} [keys] Courbe locale ou globale. @param {string} [name] Clé native.

@@ -4,10 +4,47 @@ import {
 	PredefinedSubtitleClip,
 	type Clip
 } from '$lib/classes/timeline/clips/Clip.svelte';
-import { TrackType } from '$lib/classes/enums';
+import {
+	isSubtitleLayer,
+	selectedTextClipIds,
+	textSelection,
+	timelineAssetSelection,
+	usesTimelineSelection
+} from './textSelection.svelte';
+import { ProjectEditorTabs, TrackType } from '$lib/classes/enums';
 import type { Project } from '$lib/classes/project/Project';
 import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import type { TimedSubtitle } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
+
+/** @param {Project} project Active project. @returns {Subtitle[]} Live clips used by the merge and subtitle commands. */
+export function styleSubtitles(project: Project): Subtitle[] {
+	if (!usesTimelineSelection(project))
+		return project.projectEditorState.stylesEditor.selectedSubtitles;
+	const layer = textSelection(project).layer;
+	if (!layer) return [];
+	const track = project.content.timeline.getSubtitleTrack();
+	return selectedTextClipIds(project, layer).flatMap((id) => {
+		const clip = track.getClipById(id);
+		return clip && isSubtitle(clip) ? [clip] : [];
+	});
+}
+
+/** @param {Project} project Active project. @returns {AssetClip[]} Video clips that own overlay settings. */
+export function styleVideos(project: Project): AssetClip[] {
+	if (!usesTimelineSelection(project))
+		return project.projectEditorState.stylesEditor.selectedVideos;
+	const selection = timelineAssetSelection.current;
+	if (
+		selection?.project !== project ||
+		(textSelection(project).layer && textSelection(project).layer !== 'overlay') ||
+		selection.trackType !== TrackType.Video
+	)
+		return [];
+	const ids = new Set(selection.ids ?? [selection.clipId]);
+	return project.content.timeline.tracks
+		.filter((t) => t.type === TrackType.Video)
+		.flatMap((t) => t.clips.filter((c): c is AssetClip => c instanceof AssetClip && ids.has(c.id)));
+}
 
 type Subtitle = TimedSubtitle | PredefinedSubtitleClip;
 
@@ -28,8 +65,20 @@ export function clearSelection(project: Project): void {
 /** @param {Project} project Owner of the subtitle track. @returns {void} */
 export function selectAllSubtitles(project: Project): void {
 	const styles = project.projectEditorState.stylesEditor;
+	const clips = project.content.timeline.getSubtitleTrack().clips.filter(isSubtitle);
+	if (
+		project.projectEditorState.currentTab === ProjectEditorTabs.Style &&
+		usesTimelineSelection(project)
+	) {
+		const selection = textSelection(project);
+		if (!selection.layer || !isSubtitleLayer(project, selection.layer)) selection.layer = 'arabic';
+		timelineAssetSelection.current = clips.length
+			? { project, clipId: clips[0].id, trackType: TrackType.Subtitle, ids: clips.map((c) => c.id) }
+			: null;
+		return;
+	}
 	styles.selectedVideos = [];
-	styles.selectedSubtitles = project.content.timeline.getSubtitleTrack().clips.filter(isSubtitle);
+	styles.selectedSubtitles = clips;
 }
 
 /**

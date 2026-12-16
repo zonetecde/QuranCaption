@@ -4,7 +4,13 @@
 	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { tick, untrack } from 'svelte';
+	import { studioLabels } from './studioLabels';
+	import {
+		textClipIds,
+		textSelection,
+		isSubtitleLayer
+	} from '$lib/editor/selection/textSelection.svelte';
+	import { tick, untrack, type Snippet } from 'svelte';
 	import PresetLibrary from './presets/components/PresetLibrary.svelte';
 	import {
 		CustomTextClip,
@@ -17,7 +23,6 @@
 		VerseTranslation
 	} from '$lib/classes/translations/Translation.svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
-	import { get } from 'svelte/store';
 	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import CustomContentPanel from './custom/CustomContentPanel.svelte';
 	import StyleCategoryBlock from './StyleCategoryBlock.svelte';
@@ -35,17 +40,34 @@
 	type FeatureState = 'active' | 'inactive' | 'mixed';
 
 	let {
+		layer,
+		layout,
+		layoutMatches,
 		presetLibraryOpen,
 		revealSettings,
 		openPresetLibrary,
 		closePresetLibrary
 	}: {
+		layer?: string;
+		layout?: Snippet;
+		layoutMatches?: boolean;
 		presetLibraryOpen: boolean;
 		revealSettings?: () => void;
 		openPresetLibrary: () => void;
 		closePresetLibrary: () => void;
 	} = $props();
 
+	const project = $derived(globalState.currentProject!);
+	const custom = $derived(layer?.startsWith('custom:'));
+	const overlay = $derived(
+		layer && !isSubtitleLayer(project, layer) && !custom && layer !== 'global'
+	);
+	const canLayout = $derived(
+		layer &&
+			!['global', 'overlay', 'ayah-container'].includes(layer) &&
+			(!isSubtitleLayer(project, layer) ||
+				globalState.getStylesState.getCurrentSelection() === layer)
+	);
 	let desktopContainer: HTMLDivElement | undefined = $state();
 	let compactContainer: HTMLDivElement | undefined = $state();
 	const stylesContainer = $derived(display.compact ? compactContainer : desktopContainer);
@@ -61,6 +83,7 @@
 		if (container) container.scrollTop = untrack(() => globalState.getStylesState.scrollPosition);
 	});
 
+	const activeClipIds = $derived(getSelectedStyleClipIds());
 	let styleGuideCopy = $derived($LL.editor);
 
 	const currentStyleTarget = $derived(() => globalState.getStylesState.getCurrentSelection());
@@ -71,6 +94,14 @@
 		globalState.getSubtitleTrack.hasWordByWordTimestamps()
 	);
 
+	const showHifz = $derived(
+		project.kind !== 'speech' &&
+			currentStyleTarget() === 'global' &&
+			(!styleSearchQuery() ||
+				['hifz', $LL.style.hifzMode(), $LL.style.enableHifzMode()].some((label) =>
+					label.toLowerCase().includes(styleSearchQuery())
+				))
+	);
 	const stylePanels = $derived(() => getStylePanels());
 	const visiblePanels = $derived(() => {
 		if (styleSearchQuery() === '') {
@@ -104,9 +135,12 @@
 	function getCategoriesToDisplay(): Category[] {
 		const target = currentStyleTarget();
 		const categories = globalState.getVideoStyle.getStylesOfTarget(target).categories;
+		if (custom) return [];
+		if (layer === 'global') return categories.filter((c) => c.ui?.panel.id !== 'on-screen');
+		if (overlay) return categories.filter((c) => c.id === layer);
 
 		if (globalState.currentProject?.kind === 'speech') {
-			if (target === 'global' && !globalState.getStylesState.selectedVideos.length)
+			if (target === 'global' && !globalState.selectedStyleVideos.length)
 				return categories.filter(
 					(category) => !['surah-name', 'verse-number', 'ayah-container'].includes(category.id)
 				);
@@ -119,7 +153,7 @@
 		}
 
 		// Une sélection média expose uniquement les réglages personnalisables par clip.
-		if (target === 'global' && globalState.getStylesState.selectedVideos.length > 0) {
+		if (target === 'global' && globalState.selectedStyleVideos.length > 0) {
 			return categories.filter((category) =>
 				category.styles.some((style) => isGlobalClipStyleId(style.id as StyleName))
 			);
@@ -135,15 +169,21 @@
 	function getStylePanels(): StylePanel[] {
 		const panels = new Map<string, StylePanel>();
 		for (const category of getCategoriesToDisplay()) {
-			const panelMetadata = category.ui?.panel;
-			if (!panelMetadata || (!display.compact && category.id === 'positioning')) continue;
+			let panelMetadata = category.ui?.panel;
+			if (
+				!panelMetadata ||
+				(!display.compact && ['positioning', 'animation'].includes(category.id))
+			)
+				continue;
+			if (layout && panelMetadata.id === 'effects')
+				panelMetadata = { ...panelMetadata, id: 'appearance' };
 
 			const panel = panels.get(panelMetadata.id) ?? {
 				id: panelMetadata.id,
 				icon: panelMetadata.icon,
 				label: panelMetadata.label,
 				order: panelMetadata.order,
-				categoryNavigation: panelMetadata.categoryNavigation,
+				categoryNavigation: !overlay && panelMetadata.categoryNavigation,
 				categoryIds: []
 			};
 			panel.categoryIds.push(category.id);
@@ -154,8 +194,9 @@
 
 		if (
 			currentStyleTarget() === 'global' &&
-			globalState.getStylesState.selectedVideos.length === 0 &&
-			globalState.getStylesState.selectedSubtitles.length === 0
+			!overlay &&
+			globalState.selectedStyleVideos.length === 0 &&
+			globalState.selectedStyleSubtitles.length === 0
 		) {
 			availablePanels.push({
 				id: 'custom-content',
@@ -166,6 +207,13 @@
 			});
 		}
 
+		if (canLayout)
+			availablePanels.splice(1, 0, {
+				id: 'layout',
+				icon: 'open_with',
+				label: 'groupLayout',
+				categoryIds: []
+			});
 		return availablePanels;
 	}
 
@@ -177,7 +225,11 @@
 	function getPanelCategories(panel: StylePanel): Category[] {
 		return getCategoriesToDisplay()
 			.filter((category) => panel.categoryIds.includes(category.id))
-			.sort((a, b) => (a.ui?.panel.categoryOrder ?? 0) - (b.ui?.panel.categoryOrder ?? 0));
+			.sort(
+				(a, b) =>
+					(a.ui?.panel.order ?? 0) - (b.ui?.panel.order ?? 0) ||
+					(a.ui?.panel.categoryOrder ?? 0) - (b.ui?.panel.categoryOrder ?? 0)
+			);
 	}
 
 	/**
@@ -222,7 +274,9 @@
 	 * @returns {string} Libellé du panneau.
 	 */
 	function getPanelLabel(panel: StylePanel): string {
-		const LL_ = get(LL);
+		if (panel.id === 'appearance' && layout) return $studioLabels.appearance();
+		if (panel.id === 'advanced') return $LL.style.groupAdvanced();
+		const LL_ = $LL;
 		const copy = (LL_.style as unknown as Record<string, (() => string) | undefined>)[panel.label];
 		return copy?.() || getStyleName(panel.label, LL_);
 	}
@@ -233,7 +287,7 @@
 	 * @returns {string} Texte localisé.
 	 */
 	function getStyleUiCopy(key: StyleUiCopyKey): string {
-		return get(LL).style[key]();
+		return $LL.style[key]();
 	}
 
 	/**
@@ -243,6 +297,12 @@
 	 */
 	function selectPanel(panelId: string): void {
 		globalState.getStylesState.currentPanel = panelId;
+		if (layout && panelId === 'custom-content' && !custom) {
+			const first = getCustomStyleClips(project.content).find(
+				(clip) => clip instanceof CustomTextClip
+			);
+			if (first) textSelection(project).layer = 'custom:' + first.id;
+		}
 		globalState.getStylesState.searchQuery = '';
 		stylesContainer?.scrollTo({ top: 0, behavior: 'smooth' });
 	}
@@ -271,10 +331,10 @@
 	 */
 	function getSelectedStyleClipIds(): number[] {
 		if (currentStyleTarget() !== 'global') {
-			return globalState.getStylesState.selectedSubtitles.map((subtitle) => subtitle.id);
+			return textClipIds(project, layer ?? currentStyleTarget());
 		}
 
-		return globalState.getStylesState.selectedVideos.map((clip) => clip.id);
+		return globalState.selectedStyleVideos.map((clip) => clip.id);
 	}
 
 	/**
@@ -285,7 +345,7 @@
 	 */
 	function getEffectiveStyleValues(styleId: string, category?: Category): unknown[] {
 		const target = currentStyleTarget();
-		const selectedClipIds = getSelectedStyleClipIds();
+		const selectedClipIds = activeClipIds;
 		const styles = globalState.getVideoStyle.getStylesOfTarget(target);
 
 		if (selectedClipIds.length > 0) {
@@ -296,7 +356,7 @@
 
 		const style =
 			category?.getStyle(styleId as StyleName) ?? styles.findStyle(styleId as StyleName);
-		return [style?.value];
+		return [style?.getValueAt(globalState.getTimelineState.cursorPosition)];
 	}
 
 	/**
@@ -330,9 +390,16 @@
 	 */
 	function matchesStyleSearch(style: Style, category: Category): boolean {
 		const query = styleSearchQuery();
-		if (query === '') return true;
+		if (query === '' || style.id.includes(query)) return true;
+		if (category.id === 'effects' && $studioLabels.filters().toLowerCase().includes(query))
+			return true;
+		if (style.valueType === 'composite' && Array.isArray(style.value))
+			return (
+				(style.value as Style[]).some((child) => matchesStyleSearch(child, category)) ||
+				getStyleName(style.id, $LL).toLocaleLowerCase().includes(query)
+			);
 
-		const LL_ = get(LL);
+		const LL_ = $LL;
 		return (
 			style.name.toLowerCase().includes(query) ||
 			getStyleName(styleLabelId(style.id, globalState.currentProject?.kind === 'speech'), LL_)
@@ -391,8 +458,8 @@
 		)
 			return true;
 		const selection = globalState.getStylesState.currentSelection;
-		const selectedSubtitles = globalState.getStylesState.selectedSubtitles.length > 0;
-		const selectedVideos = globalState.getStylesState.selectedVideos.length > 0;
+		const selectedSubtitles = activeClipIds.length > 0;
+		const selectedVideos = globalState.selectedStyleVideos.length > 0;
 
 		const speech = globalState.currentProject?.kind === 'speech';
 		const target = currentStyleTarget();
@@ -448,7 +515,7 @@
 			if (selection !== 'arabic') return true;
 			const isIstiadha = style.id.startsWith('istiadha-');
 			const subtitleType = isIstiadha ? "Isti'adha" : 'Basmala';
-			const selected = globalState.getStylesState.selectedSubtitles;
+			const selected = selectedSubtitles ? globalState.selectedStyleSubtitles : [];
 			const hasUnsupportedSelection =
 				selected.length > 0
 					? selected.some(
@@ -679,9 +746,13 @@
 	 * @returns {boolean} `true` si le panneau contient un résultat.
 	 */
 	function panelHasSearchResult(panel: StylePanel): boolean {
+		if (panel.id === 'layout') return !!layoutMatches;
+		if (panel.categoryIds.includes('general') && showHifz) return true;
 		if (panel.customContent) {
 			return getCustomStyleClips(globalState.currentProject!.content).some((clip) => {
-				const category = (clip as CustomTextClip).category;
+				if (!(clip instanceof CustomTextClip) || (custom && layer !== 'custom:' + clip.id))
+					return false;
+				const category = clip.category;
 				return !!category && getVisibleCustomStyles(category, styleSearchQuery()).length > 0;
 			});
 		}
@@ -726,9 +797,11 @@
 			const element = stylesContainer?.querySelector(`[data-category="${categoryId}"]`);
 			if (!element) return;
 
+			element.querySelector<HTMLButtonElement>('[aria-expanded=false]')?.click();
 			element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+			stylesContainer?.querySelector('.highlight')?.classList.remove('highlight');
 			element.classList.add('highlight');
-			setTimeout(() => element.classList.remove('highlight'), 2000);
+			setTimeout(() => element.classList.remove('highlight'), 900);
 		});
 
 		globalState.getStylesState.scrollAndHighlight = null;
@@ -736,6 +809,7 @@
 </script>
 
 <div
+	class:studio={!!layout}
 	class="bg-secondary h-full min-h-0 border border-color mx-0.5 rounded-xl relative flex flex-col shadow"
 >
 	{#if presetLibraryOpen}
@@ -748,7 +822,7 @@
 				bind:this={desktopContainer}
 				onscroll={rememberPosition}
 			>
-				{#if globalState.settings?.persistentUiState.showFirstVideoGuide !== false && !globalState.currentProject!.projectEditorState.styleGuideDismissed}
+				{#if !layout && globalState.settings?.persistentUiState.showFirstVideoGuide !== false && !globalState.currentProject!.projectEditorState.styleGuideDismissed}
 					<section class="style-start-guide">
 						<div class="style-guide-icon" aria-hidden="true">
 							<span class="material-icons-outlined">style</span>
@@ -776,7 +850,7 @@
 						</button>
 					</section>
 				{/if}
-				{#if globalState.getStylesState.getCurrentSelection() === 'global' && globalState.getStylesState.selectedSubtitles.length > 0}
+				{#if !layout && globalState.getStylesState.getCurrentSelection() === 'global' && globalState.selectedStyleSubtitles.length > 0}
 					<div class="style-empty-state border-amber-400/40 bg-amber-500/10 text-amber-100">
 						<span class="material-icons-outlined text-xl">info</span>
 						<p>{$LL.editor.cannotEditGlobalWithSelection()}</p>
@@ -808,15 +882,17 @@
 								</div>
 							{/if}
 
-							{#if panel.customContent}
-								<CustomContentPanel />
+							{#if panel.id === 'layout'}
+								{@render layout?.()}
+							{:else if panel.customContent}
+								<CustomContentPanel {layer} />
 							{:else}
 								{#if panel.categoryNavigation && styleSearchQuery() === ''}
 									<div class="style-category-tabs" aria-label={getPanelLabel(panel)}>
 										{#each getPanelCategories(panel) as category (category.id)}
 											{@const categoryLabel = getStyleName(
 												styleLabelId(category.id, globalState.currentProject?.kind === 'speech'),
-												get(LL)
+												$LL
 											)}
 											<button
 												type="button"
@@ -837,8 +913,9 @@
 									{@const visibleStyles = getVisibleStyles(category)}
 									{@const styleGroups = getStyleControlGroups(category, visibleStyles)}
 									{@const headerStyle = getCategoryHeaderStyle(category)}
-									{#if visibleStyles.length > 0 || (headerStyle && (styleSearchQuery() === '' || matchesStyleSearch(headerStyle, category))) || category.id === 'word-by-word-highlight'}
+									{#if (showHifz && category.id === 'general') || visibleStyles.length > 0 || (headerStyle && (styleSearchQuery() === '' || matchesStyleSearch(headerStyle, category))) || category.id === 'word-by-word-highlight'}
 										<StyleCategoryBlock
+											{showHifz}
 											{category}
 											{visibleStyles}
 											{styleGroups}
@@ -862,6 +939,155 @@
 </div>
 
 <style>
+	.studio {
+		border: 0;
+		box-shadow: none;
+		margin: 0;
+		min-height: 0;
+		flex: 1;
+		border-radius: 0;
+	}
+	.studio .style-settings-scroll {
+		padding: 0;
+		scrollbar-width: thin;
+		overflow-x: hidden;
+	}
+	.studio .style-panel-content {
+		gap: 0;
+	}
+	.studio .style-category-tabs {
+		padding: 6px;
+	}
+	.studio :global(.style-category-block) {
+		border: 0;
+		border-bottom: 1px solid var(--border-color);
+		border-radius: 0;
+		padding: 5px 9px;
+	}
+	.studio :global(.style-category-heading) {
+		padding: 0;
+		min-height: 28px;
+		border: none;
+		gap: 4px;
+		margin: 0;
+	}
+	.studio :global(.style-category-block-collapsed .style-control-groups) {
+		display: none;
+	}
+	.studio :global(.style-control-direct) {
+		padding: 4px 0;
+	}
+	.studio :global(.style-control-direct-header) {
+		padding: 0;
+		min-height: 23px;
+	}
+
+	.studio :global(.style-control-direct-header > div) {
+		gap: 3px;
+		min-width: 0;
+	}
+	.studio :global(.style-control-direct-header > div:first-child) {
+		flex: 1;
+	}
+	.studio :global(.style-control-direct-header span) {
+		overflow-wrap: anywhere;
+	}
+	.studio :global(.style-control-direct .style-info-trigger) {
+		min-width: 14px;
+		min-height: 16px;
+		width: 14px;
+		opacity: 0.6;
+	}
+	.studio :global(.style-control-direct input[type='number']) {
+		width: 62px;
+		flex-shrink: 0;
+		border: 1px solid var(--border-color);
+		border-radius: 4px;
+		background: var(--bg-primary);
+		padding-inline: 5px;
+		cursor: text;
+	}
+	.studio :global(button.reset),
+	.studio :global(.keyframe-controls button) {
+		min-width: 18px;
+		min-height: 20px;
+		width: 18px;
+		height: 20px;
+	}
+	.studio :global(.keyframe-controls) {
+		padding: 0;
+		border: 0;
+		background: transparent;
+	}
+	.studio :global(.style-control-direct .style-control-direct-header) {
+		padding: 0;
+		min-height: 24px;
+	}
+	.studio :global(.style-control-number .style-control-direct-body) {
+		padding: 0;
+	}
+	.studio
+		:global(
+			.style-control-number:not(.style-control-direct-mixed, .style-control-direct-overridden):not(
+					:has(.keyframe-nav)
+				)
+		) {
+		display: grid;
+		grid-template-columns: minmax(0, 1.1fr) minmax(98px, 1.4fr) auto;
+		align-items: center;
+		gap: 3px;
+	}
+	.studio
+		:global(
+			.style-control-number:not(.style-control-direct-mixed, .style-control-direct-overridden):not(
+					:has(.keyframe-nav)
+				)
+				> .style-heading
+		) {
+		display: contents;
+	}
+	.studio :global(.style-control-number > .style-heading > div:last-child) {
+		order: 1;
+	}
+	.studio :global(.style-control-direct-body .style-color-picker) {
+		min-width: 0;
+	}
+	.studio :global(.style-control-direct input[data-custom-dimension]) {
+		width: 40%;
+	}
+	.studio :global(.style-control-direct select) {
+		min-width: 0;
+	}
+
+	.studio :global(.style-control-direct-header > div:first-child > span:first-child) {
+		display: none;
+	}
+	.studio :global(.style-control-direct-header .text-sm) {
+		font-size: 12px;
+	}
+	.studio :global(.style-control-direct-body) {
+		padding: 0;
+		margin: 0;
+	}
+	.studio
+		:global(
+			.style-control-direct-body input:not([type='range'], [type='checkbox'], [type='color'])
+		),
+	.studio :global(.style-control-direct-body select) {
+		height: 27px;
+		font-size: 12px;
+		padding-block: 2px;
+	}
+	.studio :global(.style-control-direct-body p) {
+		padding: 3px 0;
+	}
+	.studio :global(.style-control-groups) {
+		gap: 0;
+	}
+	.studio :global(.style-control-group-heading) {
+		padding-top: 5px;
+	}
+
 	.settings-content {
 		display: contents;
 	}
@@ -936,8 +1162,9 @@
 	}
 
 	:global(.style-category-block.highlight) {
-		border-color: #facc15;
-		background: color-mix(in srgb, #facc15 12%, var(--bg-secondary));
+		animation: none;
+		border-color: var(--accent-primary);
+		background: color-mix(in srgb, var(--accent-primary) 12%, var(--bg-secondary));
 	}
 
 	.style-empty-state {

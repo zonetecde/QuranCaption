@@ -1,6 +1,6 @@
 export const PROJECT_EDITOR_PANEL_WIDTHS = {
 	video: { default: 360, min: 240, max: 720, expandedMin: 500 },
-	style: { default: 438, min: 280, max: 720, expandedMin: 600 },
+	style: { default: 316, min: 244, max: 560, expandedMin: 340 },
 	subtitlesLeft: { default: 300, min: 180, max: 520 },
 	subtitlesRight: { default: 300, min: 180, max: 520 },
 	translationsLeft: { default: 310, min: 200, max: 560 },

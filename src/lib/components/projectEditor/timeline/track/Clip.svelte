@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { usesTimelineSelection } from '$lib/editor/selection/textSelection.svelte';
 	import { selectVideo } from '$lib/editor/selection/selection';
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
 	import { closeTimelineGap, type TimelinePlacement } from '$lib/editor/timeline/timelineEdits';
@@ -283,6 +284,7 @@
 			return;
 
 		if (
+			!usesTimelineSelection(project) &&
 			track.type === TrackType.Video &&
 			project.projectEditorState.currentTab === ProjectEditorTabs.Style &&
 			clip instanceof AssetClip

@@ -44,18 +44,13 @@
 		}
 	] as const;
 	const visualMergeSelection = $derived(
-		globalState.getSubtitleTrack.getVisualMergeSelection(
-			globalState.getStylesState.selectedSubtitles
-		)
+		globalState.getSubtitleTrack.getVisualMergeSelection(globalState.selectedStyleSubtitles)
 	);
 	const activeVisualMergeMode = $derived(
-		getActiveVisualMergeMode(
-			globalState.getStylesState.selectedSubtitles,
-			globalState.getSubtitleTrack
-		)
+		getActiveVisualMergeMode(globalState.selectedStyleSubtitles, globalState.getSubtitleTrack)
 	);
 	const activeVisualMergeGroupId = $derived(
-		getActiveVisualMergeGroupId(globalState.getStylesState.selectedSubtitles, activeVisualMergeMode)
+		getActiveVisualMergeGroupId(globalState.selectedStyleSubtitles, activeVisualMergeMode)
 	);
 	const canMergeArabicModes = $derived(
 		canMergeArabicVisualModes(visualMergeSelection, globalState.getSubtitleTrack)
@@ -67,10 +62,7 @@
 	 * @returns {void}
 	 */
 	function applyVisualMerge(mode: VisualMergeMode): void {
-		globalState.getSubtitleTrack.applyVisualMerge(
-			globalState.getStylesState.selectedSubtitles,
-			mode
-		);
+		globalState.getSubtitleTrack.applyVisualMerge(globalState.selectedStyleSubtitles, mode);
 		globalState.updateVideoPreviewUI();
 	}
 
@@ -98,91 +90,100 @@
 	}
 </script>
 
-<header class="flex items-center gap-2 px-3 pt-3 pb-2 max-lg:py-1">
-	{#if display.touchControls}
-		<button
-			type="button"
-			class="material-icons size-10 text-primary shrink-0"
-			aria-label={$LL.common.selectAll()}
-			onclick={() => selectAllSubtitles(globalState.currentProject!)}>select_all</button
-		>
-	{/if}
-	<div
-		class="flex max-lg:hidden size-9 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent"
-	>
-		<span class="material-icons-outlined text-[22px]!">auto_fix_high</span>
-	</div>
-	<div class="min-w-0">
-		<h2 class="text-base font-semibold tracking-wide text-primary">{$LL.style.styleEditor()}</h2>
-		<p class="truncate max-lg:hidden text-[11px] text-secondary">{$LL.editor.chooseTarget()}</p>
-	</div>
-	<button
-		type="button"
-		class="btn-accent ms-auto flex shrink-0 items-center gap-1.5 px-2.5 py-1.5 text-xs"
-		onclick={openPresetLibrary}
-		title={$LL.editor.saveStylesTooltip()}
-	>
-		<span class="material-icons-outlined text-[18px]!">style</span>
-		{$LL.editor.presetsLabel()}
-	</button>
-</header>
-
-<div
-	class="space-y-2.5 max-lg:space-y-1.5 border-b border-color bg-[var(--bg-primary)]/45 px-3 pb-3"
->
-	<div data-tour-id="style-subtabs" class="grid grid-cols-3 gap-1.5 max-lg:[&>button]:min-h-10">
-		{#each ['global', 'arabic', 'translation'] as selection (selection)}
+{#if display.compact}
+	<header class="flex items-center gap-2 px-3 pt-3 pb-2 max-lg:py-1">
+		{#if display.touchControls}
 			<button
 				type="button"
-				aria-pressed={globalState.getStylesState.currentSelection === selection}
-				onclick={() =>
-					(globalState.getStylesState.currentSelection = selection as
-						| 'global'
-						| 'arabic'
-						| 'translation')}
-				class={'style-target-tab ' +
-					(globalState.getStylesState.currentSelection === selection
-						? 'style-target-tab-active'
-						: '')}
-				title={selection === 'arabic'
-					? audioLanguageLabel
-					: selection === 'translation'
-						? $LL.editor.translation()
-						: $LL.status.video()}
+				class="material-icons size-10 text-primary shrink-0"
+				aria-label={$LL.common.selectAll()}
+				onclick={() => selectAllSubtitles(globalState.currentProject!)}>select_all</button
 			>
-				<span class="material-icons-outlined text-[16px]!">
-					{selection === 'global' ? 'movie' : selection === 'arabic' ? 'text_fields' : 'translate'}
-				</span>
-				<span class="truncate">
-					{selection === 'arabic'
+		{/if}
+		<div
+			class="flex max-lg:hidden size-9 shrink-0 items-center justify-center rounded-lg bg-accent/15 text-accent"
+		>
+			<span class="material-icons-outlined text-[22px]!">auto_fix_high</span>
+		</div>
+		<div class="min-w-0">
+			<h2 class="text-base font-semibold tracking-wide text-primary">{$LL.style.styleEditor()}</h2>
+			<p class="truncate max-lg:hidden text-[11px] text-secondary">{$LL.editor.chooseTarget()}</p>
+		</div>
+		<button
+			type="button"
+			class="btn-accent ms-auto flex shrink-0 items-center gap-1.5 px-2.5 py-1.5 text-xs"
+			onclick={openPresetLibrary}
+			title={$LL.editor.saveStylesTooltip()}
+		>
+			<span class="material-icons-outlined text-[18px]!">style</span>
+			{$LL.editor.presetsLabel()}
+		</button>
+	</header>{/if}
+
+<div
+	class:studio={!display.compact}
+	class="space-y-2.5 max-lg:space-y-1.5 border-b border-color bg-[var(--bg-primary)]/45 px-3 pb-3"
+>
+	{#if display.compact}<div
+			data-tour-id="style-subtabs"
+			class="grid grid-cols-3 gap-1.5 max-lg:[&>button]:min-h-10"
+		>
+			{#each ['global', 'arabic', 'translation'] as selection (selection)}
+				<button
+					type="button"
+					aria-pressed={globalState.getStylesState.currentSelection === selection}
+					onclick={() =>
+						(globalState.getStylesState.currentSelection = selection as
+							| 'global'
+							| 'arabic'
+							| 'translation')}
+					class={'style-target-tab ' +
+						(globalState.getStylesState.currentSelection === selection
+							? 'style-target-tab-active'
+							: '')}
+					title={selection === 'arabic'
 						? audioLanguageLabel
 						: selection === 'translation'
 							? $LL.editor.translation()
 							: $LL.status.video()}
-				</span>
-			</button>
-		{/each}
-	</div>
-
-	{#if globalState.getStylesState.currentSelection === 'translation'}
-		{#if globalState.getProjectTranslation.addedTranslationEditions.length > 0}
-			<label class="flex items-center gap-2">
-				<span class="material-icons-outlined text-sm text-secondary">translate</span>
-				<select
-					class="flex-1 text-sm"
-					aria-label={$LL.editor.selectTranslation()}
-					bind:value={globalState.getStylesState.currentSelectionTranslation}
 				>
-					{#each globalState.getProjectTranslation.addedTranslationEditions as translation (translation.name)}
-						<option value={translation.name}>{translation.author}</option>
-					{/each}
-				</select>
-			</label>
-		{:else}
-			<p class="py-1 text-center text-xs text-secondary">{$LL.editor.noTranslationsYet()}</p>
+					<span class="material-icons-outlined text-[16px]!">
+						{selection === 'global'
+							? 'movie'
+							: selection === 'arabic'
+								? 'text_fields'
+								: 'translate'}
+					</span>
+					<span class="truncate">
+						{selection === 'arabic'
+							? audioLanguageLabel
+							: selection === 'translation'
+								? $LL.editor.translation()
+								: $LL.status.video()}
+					</span>
+				</button>
+			{/each}
+		</div>
+
+		{#if globalState.getStylesState.currentSelection === 'translation'}
+			{#if globalState.getProjectTranslation.addedTranslationEditions.length > 0}
+				<label class="flex items-center gap-2">
+					<span class="material-icons-outlined text-sm text-secondary">translate</span>
+					<select
+						class="flex-1 text-sm"
+						aria-label={$LL.editor.selectTranslation()}
+						bind:value={globalState.getStylesState.currentSelectionTranslation}
+					>
+						{#each globalState.getProjectTranslation.addedTranslationEditions as translation (translation.name)}
+							<option value={translation.name}>{translation.author}</option>
+						{/each}
+					</select>
+				</label>
+			{:else}
+				<p class="py-1 text-center text-xs text-secondary">{$LL.editor.noTranslationsYet()}</p>
+			{/if}
 		{/if}
 	{/if}
-
 	{#if speech}
 		{#if globalState.getStylesState.currentSelection === 'arabic' || (globalState.getStylesState.currentSelection === 'translation' && globalState.getProjectTranslation.addedTranslationEditions.length > 0)}
 			<div
@@ -244,37 +245,39 @@
 		{/if}
 	</div>
 
-	{#if globalState.getStylesState.selectedSubtitles.length > 0}
-		<div class="style-selection-context">
-			<span class="material-icons-outlined text-base">select_all</span>
-			<p class="min-w-0 flex-1 text-xs leading-snug">
-				{$LL.editor.subtitlesSelected({
-					count: globalState.getStylesState.selectedSubtitles.length
-				})}
-			</p>
-			<button
-				type="button"
-				class="text-secondary hover:text-primary"
-				title={$LL.editor.clearSelection()}
-				aria-label={$LL.editor.clearSelection()}
-				onclick={() => clearSelection(globalState.currentProject!)}
-			>
-				<span class="material-icons-outlined text-base">close</span>
-			</button>
-		</div>
-
+	{#if globalState.selectedStyleSubtitles.length > 0 && (display.compact || visualMergeSelection || activeVisualMergeGroupId)}
+		{#if display.compact}
+			<div class="style-selection-context">
+				<span class="material-icons-outlined text-base">select_all</span>
+				<p class="min-w-0 flex-1 text-xs leading-snug">
+					{$LL.editor.subtitlesSelected({
+						count: globalState.selectedStyleSubtitles.length
+					})}
+				</p>
+				<button
+					type="button"
+					class="text-secondary hover:text-primary"
+					title={$LL.editor.clearSelection()}
+					aria-label={$LL.editor.clearSelection()}
+					onclick={() => clearSelection(globalState.currentProject!)}
+				>
+					<span class="material-icons-outlined text-base">close</span>
+				</button>
+			</div>
+		{/if}
 		{#if visualMergeSelection && canMergeArabicModes}
 			<div class="rounded-lg border border-emerald-400/30 bg-emerald-500/8 px-2.5 py-2">
-				<div class="flex items-start gap-2 text-xs text-[var(--text-primary)]">
-					<span class="material-icons-outlined mt-0.5 text-base">merge_type</span>
-					<div class="min-w-0">
-						<p class="font-medium">{$LL.editor.visualMerge()}</p>
-						<p class="mt-0.5 leading-relaxed text-secondary">
-							{$LL.editor.visualMergeDescription()}
-						</p>
+				{#if display.compact}<div class="flex items-start gap-2 text-xs text-[var(--text-primary)]">
+						<span class="material-icons-outlined mt-0.5 text-base">merge_type</span>
+						<div class="min-w-0">
+							<p class="font-medium">{$LL.editor.visualMerge()}</p>
+							<p class="mt-0.5 leading-relaxed text-secondary">
+								{$LL.editor.visualMergeDescription()}
+							</p>
+						</div>
 					</div>
-				</div>
-				<div class="mt-2 grid grid-cols-3 gap-1.5">
+				{/if}
+				<div class="grid grid-cols-3 gap-1.5">
 					<button
 						type="button"
 						data-testid="Merge Arabic"
@@ -311,12 +314,12 @@
 				{/if}
 			</div>
 		{/if}
-	{:else if globalState.getStylesState.selectedVideos.length > 0}
+	{:else if display.compact && globalState.selectedStyleVideos.length > 0}
 		<div class="style-selection-context">
 			<span class="material-icons-outlined text-base">perm_media</span>
 			<p class="min-w-0 flex-1 text-xs leading-snug">
 				{$LL.editor.videoClipsSelected({
-					count: globalState.getStylesState.selectedVideos.length
+					count: globalState.selectedStyleVideos.length
 				})}
 			</p>
 			<button
@@ -331,11 +334,13 @@
 		</div>
 	{/if}
 
-	{#if !(globalState.getStylesState.getCurrentSelection() === 'global' && globalState.getStylesState.selectedSubtitles.length > 0) && !(globalState.getStylesState.currentSelection === 'translation' && globalState.getProjectTranslation.addedTranslationEditions.length === 0)}
+	{#if !display.compact || (!(globalState.getStylesState.getCurrentSelection() === 'global' && globalState.selectedStyleSubtitles.length > 0) && !(globalState.getStylesState.currentSelection === 'translation' && globalState.getProjectTranslation.addedTranslationEditions.length === 0))}
 		<div class="style-panel-tabs" aria-label={$LL.style.styleEditor()}>
 			{#each panels as panel (panel.id)}
 				<button
 					type="button"
+					title={getPanelLabel(panel)}
+					aria-label={getPanelLabel(panel)}
 					aria-pressed={globalState.getStylesState.currentPanel === panel.id}
 					class={'style-panel-tab ' +
 						(globalState.getStylesState.currentPanel === panel.id ? 'style-panel-tab-active' : '')}
@@ -350,6 +355,61 @@
 </div>
 
 <style>
+	.studio {
+		padding: 6px 8px;
+		display: grid;
+		gap: 6px;
+		max-height: 42%;
+		overflow-y: auto;
+	}
+	.studio > * {
+		margin: 0;
+	}
+	.studio .style-panel-tabs {
+		display: flex;
+		gap: 2px;
+		flex-wrap: wrap;
+	}
+	.studio .style-panel-tab {
+		padding: 5px 3px;
+		flex: 1 1 auto;
+		width: auto;
+		justify-content: center;
+		border-radius: 4px;
+		gap: 3px;
+		font-size: 12px;
+	}
+	.studio .style-panel-tab:not(.style-panel-tab-active) {
+		background: transparent;
+	}
+	.studio .style-panel-tabs .material-icons-outlined {
+		display: none;
+	}
+	.studio .style-panel-tabs {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(45px, 1fr));
+		align-items: stretch;
+	}
+	.studio .style-panel-tabs .style-panel-tab {
+		padding: 5px 1px;
+		font-size: 11px;
+	}
+	.studio .style-panel-tabs .style-panel-tab span {
+		overflow-wrap: normal;
+		hyphens: auto;
+	}
+	.studio .style-panel-tabs:has(button:nth-child(5)) {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+	.studio .style-panel-tabs:has(button:nth-child(5)) button:first-child {
+		grid-column: span 2;
+	}
+
+	.studio input {
+		font-size: 12px;
+		padding-block: 4px;
+	}
+
 	.style-target-tab {
 		display: flex;
 		align-items: center;

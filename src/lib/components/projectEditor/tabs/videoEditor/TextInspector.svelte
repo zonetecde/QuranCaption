@@ -1,7 +1,6 @@
 <script lang="ts">
+	import TextScope from './TextScope.svelte';
 	import type { Snippet } from 'svelte';
-	import { PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
-	import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 	import { subtitleLayout } from '$lib/classes/styles/VideoStyleFactory';
 	import customText from '$lib/classes/styles/definitions/customText';
 	import globalStyles from '$lib/classes/styles/definitions/globalStyles';
@@ -26,7 +25,17 @@
 	import KeyframeControls from '../styleEditor/KeyframeControls.svelte';
 	import { styleLabelId } from '../styleEditor/styleDependencies';
 
-	let { layer, children }: { layer: string; children: Snippet } = $props();
+	let {
+		layer,
+		children,
+		embedded = false,
+		sections
+	}: {
+		layer: string;
+		children: Snippet;
+		embedded?: boolean;
+		sections: { icon: string; label: string; ids: readonly Property[]; visible: Property[] }[];
+	} = $props();
 	const project = $derived(globalState.currentProject!);
 	const history = $derived(getProjectSession(project).history);
 	const videoStyle = $derived(project.content.videoStyle);
@@ -52,38 +61,7 @@
 						)?.author ?? layer)
 					: getStyleName(styleLabelId(layer, project.kind === 'speech'), $LL)
 	);
-	const sections = $derived([
-		{
-			icon: 'open_with',
-			label: $copy.transform(),
-			ids: [
-				'horizontal-position',
-				'vertical-position',
-				'scale',
-				'rotation',
-				'anchor-x',
-				'anchor-y',
-				'opacity'
-			]
-		},
-		{
-			icon: 'format_shapes',
-			label: $LL.style.groupLayout(),
-			ids: [
-				'width',
-				'fit-text-to-box',
-				'max-height',
-				'vertical-text-alignment',
-				'max-line',
-				'horizontal-text-alignment'
-			]
-		},
-		{
-			icon: 'gradient',
-			label: $LL.style.groupFade(),
-			ids: ['fade-in', 'fade-out']
-		}
-	] as const);
+
 	const options = $derived<Record<string, string>>({
 		left: $copy.left(),
 		right: $copy.right(),
@@ -121,11 +99,6 @@
 	/** @returns {void} Opens the matching typography or overlay panel with the inspector scope. */
 	function editTextStyle(): void {
 		const state = project.projectEditorState.stylesEditor;
-		state.selectedVideos = [];
-		state.selectedSubtitles = clipIds.flatMap((id) => {
-			const clip = project.content.timeline.getSubtitleTrack().getClipById(id);
-			return isTimedSubtitle(clip) || clip instanceof PredefinedSubtitleClip ? [clip] : [];
-		});
 		if (!subtitle) return highlightCategory(project, 'global', layer);
 		state.currentSelectionArabic = 'arabic';
 		state.currentSelectionTranslationContent = 'normal';
@@ -395,29 +368,18 @@
 	</div>
 {/snippet}
 
-<div class="identity">
-	<span class="material-icons-outlined">text_fields</span>
-	<span class="truncate grow" {title}>{title}</span>
-	<button type="button" class="edit-style" onclick={editTextStyle}>
-		<span class="material-icons-outlined">style</span>{$copy.editTextStyle()}
-	</button>
-</div>
-{#if subtitle}
-	<div class="scope">
-		<button type="button" aria-pressed={!clipIds.length} onclick={() => (selection.local = false)}
-			>{$copy.global()}</button
-		>
-		<button
-			type="button"
-			aria-pressed={!!clipIds.length}
-			disabled={!selected.length}
-			onclick={() => (selection.local = true)}
-			>{$copy.selectedClips({ count: selected.length })}</button
-		>
+{#if !embedded}
+	<div class="identity">
+		<span class="material-icons-outlined">text_fields</span>
+		<span class="truncate grow" {title}>{title}</span>
+		<button type="button" class="edit-style" onclick={editTextStyle}>
+			<span class="material-icons-outlined">style</span>{$copy.editTextStyle()}
+		</button>
 	</div>
+	<TextScope {layer} />
 {/if}
-<div class="scroll">
-	{#if custom}
+<div class:scroll={!embedded}>
+	{#if custom && !embedded}
 		{@const content = textStyle(project, layer, 'text')}
 		{#if content}
 			<textarea
@@ -445,7 +407,7 @@
 		{/if}
 	{/if}
 	{#each sections as section (section.icon)}
-		{#if section.ids.some((id) => !!textStyle(project, layer, id))}
+		{#if section.visible.length}
 			<details open>
 				<summary>
 					<span class="material-icons-outlined arrow">chevron_right</span>
@@ -453,7 +415,7 @@
 					<span class="grow">{section.label}</span>
 					{@render resetButton($copy.resetSection() + ' · ' + section.label, section.ids)}
 				</summary>
-				{#each section.ids as id (id)}
+				{#each section.visible as id (id)}
 					{@const style = textStyle(project, layer, id)}
 					{#if style && (fit || (id !== 'max-height' && id !== 'vertical-text-alignment'))}
 						{@render property(id, style)}
@@ -472,27 +434,6 @@
 </div>
 
 <style>
-	.scope {
-		display: flex;
-		margin: 6px;
-		gap: 4px;
-		background: var(--bg-primary);
-		border-radius: 6px;
-		padding: 3px;
-	}
-	.scope button {
-		flex-grow: 1;
-		padding-inline: 6px;
-		font-weight: 600;
-	}
-	.scope button[aria-pressed='true'] {
-		background: var(--accent-primary);
-		color: var(--bg-primary);
-	}
-	.scope button:disabled {
-		opacity: 0.55;
-		cursor: default;
-	}
 	.edit-style {
 		gap: 4px;
 		color: var(--accent-primary);

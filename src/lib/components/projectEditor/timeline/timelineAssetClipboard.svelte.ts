@@ -1,3 +1,4 @@
+import { display } from '$lib/runes/display.svelte';
 import type { TimelineClipboard } from '$lib/editor/timeline/timelineClipboard';
 import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { TrackType } from '$lib/classes/enums';
@@ -17,6 +18,7 @@ import {
 } from '$lib/editor/timeline/timelineEdits';
 
 import {
+	usesTimelineSelection,
 	textSelection,
 	timelineAssetSelection,
 	transitionSelection,
@@ -152,6 +154,8 @@ export function selectTimelineClip(
 			}
 		: null;
 	syncTextLayer(project);
+	if (next.length && !display.touchControls && usesTimelineSelection(project))
+		inspector.open = true;
 }
 
 /** @param {Track} track Piste du clip. @param {number|null} clipId Identifiant. @returns {boolean} Surbrillance du groupe. */

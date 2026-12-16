@@ -9,6 +9,8 @@ export default {
 		PREDEFINED_SUBTITLES: 'اختصارات لإدراج مقاطع الترجمة المحددة مسبقًا'
 	},
 	shortcutAction: {
+		TOGGLE_STYLE_LIBRARY: 'مكتبة الأنماط',
+		TOGGLE_STYLE_INSPECTOR: 'لوحة خصائص النمط',
 		TOGGLE_PREVIEW_SNAP: 'المحاذاة التلقائية في المعاينة',
 		CLEAR_PREVIEW_SELECTION: 'إلغاء تحديد الطبقة',
 		NUDGE_LEFT: 'تحريك لليسار · 1 بكسل',
@@ -63,6 +65,8 @@ export default {
 		PREVIOUS_MARKED_SEGMENT: 'الانتقال إلى المقطع المحدد السابق'
 	},
 	shortcutActionDesc: {
+		TOGGLE_STYLE_LIBRARY: 'إظهار مكتبة الأنماط والتأثيرات أو إخفاؤها',
+		TOGGLE_STYLE_INSPECTOR: 'إظهار لوحة خصائص النمط أو إخفاؤها',
 		MOVE_FORWARD: 'نقل المعاينة للأمام بمقدار ثانيتين',
 		MOVE_BACKWARD: 'نقل المعاينة للخلف بمقدار ثانيتين',
 		PLAY_PAUSE: 'قم بتشغيل معاينة الفيديو أو إيقافها مؤقتًا',

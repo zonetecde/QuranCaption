@@ -9,6 +9,8 @@ export default {
 		PREDEFINED_SUBTITLES: 'Shortcuts to insert pre-defined subtitle clips'
 	},
 	shortcutAction: {
+		TOGGLE_STYLE_LIBRARY: 'Style library',
+		TOGGLE_STYLE_INSPECTOR: 'Style inspector',
 		TOGGLE_PREVIEW_SNAP: 'Preview snapping',
 		CLEAR_PREVIEW_SELECTION: 'Deselect layer',
 		NUDGE_LEFT: 'Move left · 1 px',
@@ -63,6 +65,8 @@ export default {
 		PREVIOUS_MARKED_SEGMENT: 'Go to Previous Marked Segment'
 	},
 	shortcutActionDesc: {
+		TOGGLE_STYLE_LIBRARY: 'Show or hide the style and effects library',
+		TOGGLE_STYLE_INSPECTOR: 'Show or hide the style inspector',
 		MOVE_FORWARD: 'Move preview forward by 2 seconds',
 		MOVE_BACKWARD: 'Move preview backward by 2 seconds',
 		PLAY_PAUSE: 'Play or pause the video preview',

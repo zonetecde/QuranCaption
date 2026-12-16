@@ -1,6 +1,5 @@
 <script lang="ts">
 	import LL from '$lib/i18n/i18n-svelte';
-	import { get } from 'svelte/store';
 
 	let {
 		active,
@@ -33,7 +32,7 @@
 			type="button"
 			class="keyframe-nav"
 			{disabled}
-			title={get(LL).style.previousKeyframe()}
+			title={$LL.style.previousKeyframe()}
 			onclick={(event) => {
 				event.stopPropagation();
 				onPrevious();
@@ -48,7 +47,7 @@
 		class:keyframe-toggle-active={active}
 		disabled={disabled || toggleDisabled}
 		aria-pressed={active}
-		title={active ? get(LL).style.removeKeyframe() : get(LL).style.addKeyframe()}
+		title={active ? $LL.style.removeKeyframe() : $LL.style.addKeyframe()}
 		onclick={(event) => {
 			event.stopPropagation();
 			onToggle();
@@ -61,7 +60,7 @@
 			type="button"
 			class="keyframe-nav"
 			{disabled}
-			title={get(LL).style.nextKeyframe()}
+			title={$LL.style.nextKeyframe()}
 			onclick={(event) => {
 				event.stopPropagation();
 				onNext();

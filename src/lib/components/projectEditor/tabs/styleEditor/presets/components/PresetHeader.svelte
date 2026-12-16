@@ -33,7 +33,7 @@
 	</div>
 	{#if !publishMode}
 		<div
-			class="flex flex-wrap items-center gap-2 max-lg:gap-1 max-lg:w-full max-lg:[&>button]:flex-1 max-lg:[&>button]:px-2 max-lg:[&>button]:text-xs"
+			class="flex flex-wrap items-center gap-2 max-lg:gap-1 w-full max-lg:[&>button]:flex-1 max-lg:[&>button]:px-2 max-lg:[&>button]:text-xs"
 		>
 			<button
 				class="btn-accent flex h-9 items-center gap-2 px-3 text-sm font-medium"

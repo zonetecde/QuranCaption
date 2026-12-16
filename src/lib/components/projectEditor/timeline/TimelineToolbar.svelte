@@ -310,13 +310,13 @@
 						}}>{label}</button
 					>
 				{/each}
-				{#if style && globalState.getStylesState.selectedSubtitles.length}
+				{#if style && globalState.selectedStyleSubtitles.length}
 					<button
 						class="min-h-12 text-start border-t border-color px-4 py-2"
 						onclick={() => {
 							open = false;
 							actions.handleRemoveSelectedSubtitles();
-						}}>{$LL.common.delete()} ({globalState.getStylesState.selectedSubtitles.length})</button
+						}}>{$LL.common.delete()} ({globalState.selectedStyleSubtitles.length})</button
 					>
 				{/if}
 			</div>

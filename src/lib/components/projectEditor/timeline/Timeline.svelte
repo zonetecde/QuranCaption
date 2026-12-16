@@ -444,7 +444,8 @@
 	});
 
 	$effect(() => {
-		void project.projectEditorState.currentTab;
+		const tab = project.projectEditorState.currentTab;
+		if (tab === ProjectEditorTabs.Style || tab === ProjectEditorTabs.VideoEditor) return;
 		clearTransitionSelection();
 		selectedLane = '';
 		timelineAssetSelection.current = null;

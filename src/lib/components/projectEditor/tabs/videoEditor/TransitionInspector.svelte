@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { type Track } from '$lib/classes/timeline/tracks';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { frameRate, frameTime, playbackFps, toMs } from '$lib/core/time';
@@ -16,7 +17,10 @@
 	import { inputHistory } from '../../inputHistory';
 	import { inspector } from '../../timeline/timelineAssetClipboard.svelte';
 
-	let { selected }: { selected: { track: Track; transition: TrackTransition } } = $props();
+	let {
+		selected,
+		children
+	}: { children?: Snippet; selected: { track: Track; transition: TrackTransition } } = $props();
 	const project = $derived(globalState.currentProject!);
 	const track = $derived(selected.track);
 	const transition = $derived(selected.transition);
@@ -140,6 +144,7 @@
 			onclick={() => (inspector.open = false)}>close</button
 		>
 	</header>
+	{@render children?.()}
 	<fieldset
 		disabled={track.locked}
 		class="min-h-0 space-y-3 overflow-y-auto p-3 text-sm"

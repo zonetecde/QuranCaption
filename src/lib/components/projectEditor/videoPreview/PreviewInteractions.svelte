@@ -5,9 +5,7 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
-	import { display } from '$lib/runes/display.svelte';
 	import {
-		inspector,
 		selectPreviewLayer,
 		textSelection,
 		textStyle
@@ -211,14 +209,6 @@
 		surface.focus({ preventScroll: true });
 		touchLayer = event.pointerType === 'touch' ? id : undefined;
 		selectPreviewLayer(project, id, frame.sampleUs / 1000);
-		if (
-			!display.touchControls &&
-			project.projectEditorState.currentTab === ProjectEditorTabs.VideoEditor &&
-			(subtitles.has(id) ||
-				['surah-name', 'reciter-name', 'verse-number'].includes(id) ||
-				(id.startsWith('custom:') && textStyle(project, id, 'text')))
-		)
-			inspector.open = true;
 		const grip = (event.target as Element).closest<HTMLElement>('[data-resize-x]');
 		const resize = grip
 			? { x: Number(grip.dataset.resizeX), y: Number(grip.dataset.resizeY) }

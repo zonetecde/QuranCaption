@@ -29,6 +29,7 @@ import {
 
 /** Références de la scène, calculées une fois par page ou par export. */
 export type SceneSource = {
+	preview?: (style: Style, clip?: number) => string | number | boolean | undefined;
 	project: Project;
 	subtitles: SubtitleTrack | SpeechTrack;
 	custom: CustomClip[];
@@ -63,8 +64,9 @@ function composite(
 	};
 	if (Array.isArray(style?.value)) {
 		for (const child of style.value as Style[]) {
-			row.styles[child.id] = child.getValueAt(time);
-			source.curve(row, child);
+			const preview = source.preview?.(child);
+			row.styles[child.id] = preview ?? child.getValueAt(time);
+			if (preview === undefined) source.curve(row, child);
 		}
 	}
 	return row;

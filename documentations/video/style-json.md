@@ -59,9 +59,14 @@ fichiers image par chemin. Pour les transporter, utiliser l'archive de projet.
 
 ## Sélection et édition
 
-Sur ordinateur, l’inspecteur du montage regroupe transformation, disposition et fondus. L’éditeur de
-styles conserve l’apparence, les options coraniques, le mot à mot, les effets, l’anticollision et
-les presets.
+Sur ordinateur, les onglets Vidéo et Style partagent la sélection, la portée, la timeline, le
+lecteur natif et l’inspecteur. Style ajoute les panneaux des catalogues et la bibliothèque. La cible
+Composition regroupe les réglages vidéo, l’anticollision et les éléments à l’écran.
+
+Chaque effet de `editor/styles/styleEffects.ts` ne modifie que les propriétés de sa catégorie, en
+une opération d’historique. Les préréglages personnels sont enregistrés dans les préférences. Le
+survol fournit des valeurs temporaires au lecteur natif seul. Le projet et les exports utilisent
+toujours les valeurs validées.
 
 `editor/selection/textSelection.svelte.ts` associe la cible de prévisualisation à la sélection de la
 timeline. La portée est propre au projet ouvert et commence en mode global. Une traduction est

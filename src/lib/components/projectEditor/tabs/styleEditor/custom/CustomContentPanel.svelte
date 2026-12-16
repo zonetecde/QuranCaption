@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { selectPreviewLayer } from '$lib/editor/selection/textSelection.svelte';
 	import { CustomTextClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -8,6 +9,7 @@
 	import OverlayLayerControl from '../controls/OverlayLayerControl.svelte';
 	import { getVisibleCustomStyles } from './customContentStyleUtils';
 
+	let { layer }: { layer?: string } = $props();
 	type CustomContentClip = CustomTextClip;
 
 	const searchQuery = $derived(globalState.getStylesState.searchQuery.toLowerCase().trim());
@@ -33,7 +35,11 @@
 	function getVisibleCustomClips(): CustomContentClip[] {
 		const customClips: CustomContentClip[] = [];
 		for (const clip of getCustomStyleClips(globalState.currentProject!.content)) {
-			if (!(clip instanceof CustomTextClip)) continue;
+			if (
+				!(clip instanceof CustomTextClip) ||
+				(layer?.startsWith('custom:') && layer !== 'custom:' + clip.id)
+			)
+				continue;
 
 			const category = clip.category;
 			if (!category || getVisibleCustomStyles(category, searchQuery).length === 0) continue;
@@ -60,6 +66,12 @@
 	 */
 	function selectCustomClip(customClipId: number): void {
 		activeCustomClipId = customClipId;
+		if (layer)
+			selectPreviewLayer(
+				globalState.currentProject!,
+				'custom:' + customClipId,
+				globalState.getTimelineState.cursorPosition
+			);
 	}
 </script>
 
@@ -93,7 +105,14 @@
 	<button
 		type="button"
 		class="btn-accent flex items-center justify-center gap-1 px-2 py-2 text-xs"
-		onclick={() => void globalState.getVideoStyle.addCustomClip()}
+		onclick={() => {
+			const clips = getCustomStyleClips(globalState.currentProject!.content);
+			globalState.getVideoStyle.addCustomClip();
+			const added = getCustomStyleClips(globalState.currentProject!.content).find(
+				(c) => !clips.includes(c)
+			);
+			if (added) selectCustomClip(added.id);
+		}}
 		title={$LL.editor.addCustomText()}
 	>
 		<span class="material-icons-outlined text-sm">add</span>{$LL.editor.customText()}

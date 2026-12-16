@@ -13,7 +13,13 @@ import { get } from 'svelte/store';
  * @returns {boolean} `true` si le style correspond.
  */
 export function matchesCustomStyleSearch(style: Style, category: Category, query: string): boolean {
-	if (query === '') return true;
+	if (query === '' || style.id.includes(query)) return true;
+	if (
+		style.valueType === 'composite' &&
+		Array.isArray(style.value) &&
+		(style.value as Style[]).some((child) => matchesCustomStyleSearch(child, category, query))
+	)
+		return true;
 	const LL_ = get(LL);
 	return (
 		style.name.toLowerCase().includes(query) ||

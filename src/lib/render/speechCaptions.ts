@@ -98,13 +98,11 @@ function inlineStyles(
 	const target = source.project.content.videoStyle.getStylesOfTarget(row.id + '-' + category);
 	const values: Values = {};
 	for (const key of inlineKeys) {
-		const value = target.getEffectiveValue(key, clipId, time);
-		source.curve(
-			row,
-			target.findStyle(key),
-			target.getEffectiveKeyframes(key, clipId),
-			prefix + key
-		);
+		const style = target.findStyle(key);
+		const preview = style && source.preview?.(style, clipId);
+		const value = preview ?? target.getEffectiveValue(key, clipId, time);
+		if (preview === undefined)
+			source.curve(row, style, target.getEffectiveKeyframes(key, clipId), prefix + key);
 		values[key] = value;
 		if (value !== undefined) row.styles[prefix + key] = value;
 	}

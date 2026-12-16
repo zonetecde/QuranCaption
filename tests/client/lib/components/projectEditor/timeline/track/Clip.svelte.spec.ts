@@ -1,3 +1,7 @@
+import { nativeCaptions } from '$lib/render/nativeCaptions';
+import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
+import { effectPreview } from '$lib/components/projectEditor/tabs/styleEditor/effectPreview.svelte';
+import StyleLibrary from '$lib/components/projectEditor/tabs/styleEditor/StyleLibrary.svelte';
 import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
 import { Category, Style, StylesData } from '$lib/classes/styles';
 import VerseRangeCropModal from '$lib/components/modals/tools/VerseRangeCropModal.svelte';
@@ -1153,6 +1157,7 @@ it('keeps a provisional video track stable, cancels cleanly and snaps on release
 });
 
 it('edits global text layout and local mixed keyframes without changing other clips', async () => {
+	await page.viewport(1280, 800);
 	const project = globalState.currentProject!;
 	project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
 	const first = new PredefinedSubtitleClip(0, 1000, 'Sadaqa', '', false, null, null);
@@ -1220,7 +1225,8 @@ it('edits global text layout and local mixed keyframes without changing other cl
 	expect(styles.overrides[first.id].rotation).toBe(17);
 	container.querySelector<HTMLButtonElement>('.edit-style')!.click();
 	expect(project.projectEditorState.currentTab).toBe(ProjectEditorTabs.Style);
-	expect(project.projectEditorState.stylesEditor.selectedSubtitles).toEqual([first, second]);
+	expect(globalState.selectedStyleSubtitles).toEqual([first, second]);
+	expect(textSelection(project).local).toBe(true);
 	expect(project.projectEditorState.stylesEditor.scrollAndHighlight).toBe('text');
 });
 
@@ -1257,4 +1263,87 @@ it('keeps independent fades on custom text and opens the correct item in Styles'
 	expect(settings.querySelector('.style-custom-card')?.getAttribute('data-category')).toBe(
 		second.category?.id
 	);
+});
+
+it('previews and stacks independent effects, then edits selected clips without leaking into the global style', async () => {
+	await page.viewport(1280, 800);
+	globalState.settings = new Settings();
+	const project = globalState.currentProject!;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	const first = new PredefinedSubtitleClip(0, 1000, 'Sadaqa', '', false, null, null);
+	const second = new PredefinedSubtitleClip(1000, 2000, 'Amin', '', false, null, null);
+	globalState.getSubtitleTrack.clips = [first, second];
+	project.content.videoStyle.styles = await VideoStyleFactory.createDefaultCollections();
+	const styles = project.content.videoStyle.getStylesOfTarget('arabic');
+	const selection = textSelection(project);
+	selection.layer = 'arabic';
+	timelineAssetSelection.current = {
+		project,
+		trackType: TrackType.Subtitle,
+		clipId: first.id,
+		ids: [first.id, second.id]
+	};
+	styles.setStyleForClips([first.id], 'font-size', 44);
+	styles.setStyleForClips([second.id], 'background-color', '#223344');
+	ProjectHistoryManager.resetForCurrentProject();
+	const { container } = render(StyleLibrary, { layer: 'arabic' });
+	const history = getProjectSession(project).history;
+	const revision = history.mutation;
+	const clay = container.querySelector<HTMLButtonElement>('[title="Terracotta"]')!;
+	clay.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+	await vi.waitFor(() => expect(effectPreview.value).toBeDefined());
+	const preview = nativeCaptions(project, 30, undefined, undefined, effectPreview.value);
+	expect(preview[0].rows.find((r) => r.id === 'arabic')?.styles['background-color']).toBe(
+		'#9f4734'
+	);
+	expect(preview[1].rows.find((r) => r.id === 'arabic')?.styles['background-color']).toBe(
+		'#223344'
+	);
+	expect(
+		nativeCaptions(project)[0].rows.find((r) => r.id === 'arabic')?.styles['background-enable']
+	).toBe(false);
+	expect(history.mutation).toBe(revision);
+	clay.dispatchEvent(new PointerEvent('pointerleave'));
+	expect(effectPreview.value).toBeUndefined();
+	clay.click();
+	await tick();
+	container.querySelector<HTMLButtonElement>('[title="Fine ink"]')!.click();
+	container.querySelector<HTMLButtonElement>('[title="Soft shadow"]')!.click();
+	await tick();
+	expect(container.querySelectorAll('.card[aria-pressed=true]')).toHaveLength(8);
+	expect(styles.findStyle('text-shadow')?.value).toBe(6);
+	expect(styles.findStyle('text-outline')?.value).toBe(1.5);
+	expect(styles.getEffectiveValue('background-color', second.id)).toBe('#223344');
+	expect(styles.getEffectiveValue('font-size', first.id)).toBe(44);
+	expect(ProjectHistoryManager.undo()).toBe(true);
+	expect(styles.findStyle('shadow-enable')?.value).toBe(false);
+	expect(styles.findStyle('outline-enable')?.value).toBe(true);
+	expect(ProjectHistoryManager.redo()).toBe(true);
+	selection.local = true;
+	styles.setKeyframe('text-outline', 0, 7, [first.id]);
+	project.projectEditorState.timeline.cursorPosition = 300;
+	await tick();
+	container.querySelector<HTMLButtonElement>('[title="Indigo"]')!.click();
+	expect(styles.overrideKeyframes[first.id]['text-outline']?.at(-1)).toEqual({
+		time: 300,
+		value: 4
+	});
+	expect(styles.getEffectiveValue('text-outline', second.id)).toBe(4);
+	expect(styles.findStyle('text-outline')?.value).toBe(1.5);
+	const restored = decodeProject(
+		JSON.parse(JSON.stringify(encodeProject(project)))
+	).content.videoStyle.getStylesOfTarget('arabic');
+	expect(restored.getEffectiveValue('text-outline', first.id, 300)).toBe(4);
+	expect(restored.getEffectiveValue('background-color', second.id)).toBe('#223344');
+	expect(ProjectHistoryManager.undo()).toBe(true);
+	expect(styles.getEffectiveValue('text-outline', first.id, 300)).toBe(7);
+	expect(styles.getEffectiveValue('text-outline', second.id)).toBe(1.5);
+	await tick();
+	container.querySelector<HTMLButtonElement>('[data-effect-group="outline"] .card')!.click();
+	expect(styles.getEffectiveValue('outline-enable', first.id)).toBe(false);
+	expect(styles.getEffectiveValue('outline-enable', second.id)).toBe(false);
+	expect(styles.getEffectiveValue('outline-enable')).toBe(true);
+	expect(styles.getEffectiveValue('text-outline', first.id, 300)).toBe(7);
+	expect(styles.getEffectiveValue('shadow-enable', first.id)).toBe(true);
+	expect(styles.getEffectiveValue('background-color', second.id)).toBe('#223344');
 });

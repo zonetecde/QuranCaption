@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { usesTimelineSelection } from '$lib/editor/selection/textSelection.svelte';
 	import { editorSignal } from '$lib/editor/session/projectSession';
 	import { selectSubtitle } from '$lib/editor/selection/selection';
 	import type { TimelinePlacement } from '$lib/editor/timeline/timelineEdits';
@@ -302,7 +303,11 @@
 
 	function clipClicked(event?: MouseEvent) {
 		const project = globalState.currentProject;
-		if (project?.projectEditorState.currentTab !== ProjectEditorTabs.Style) return;
+		if (
+			project?.projectEditorState.currentTab !== ProjectEditorTabs.Style ||
+			usesTimelineSelection(project)
+		)
+			return;
 		selectSubtitle(project, clip, Boolean(event?.ctrlKey || event?.metaKey || tools?.multiple));
 	}
 

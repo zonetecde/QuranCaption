@@ -1,12 +1,7 @@
 <script lang="ts">
 	import { clearSelection } from '$lib/editor/selection/selection';
 	import { modalSheet } from '$lib/components/shared/modalSheet.svelte';
-	import {
-		AssetClip,
-		Clip,
-		SubtitleClip,
-		CustomClip
-	} from '$lib/classes/timeline/clips/Clip.svelte';
+	import { AssetClip, type Clip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { AssetType, TrackType } from '$lib/classes/enums';
 	import VerseRangeSlider from '$lib/components/projectEditor/tabs/export/VerseRangeSlider.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -15,7 +10,7 @@
 	import { revalidateTrackTransitions } from '$lib/editor/timeline/timelineTransitions';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { touchTimeline } from '$lib/i18n/touchTimeline';
-	import { syncTimedOverlayLegacyRange } from '$lib/services/styles/TimedOverlayRanges';
+	import { cropTimelineStyles } from '$lib/editor/timeline/timelineStyles';
 	import { get } from 'svelte/store';
 	import { slide } from 'svelte/transition';
 	import toast from 'svelte-5-french-toast';
@@ -130,38 +125,6 @@
 		cropEndMs: number,
 		video = false
 	): boolean {
-		if (clip instanceof CustomClip && clip.category?.getStyle('time-ranges')) {
-			const ranges = clip.getTimedOverlayRanges();
-			if (!ranges.some((range) => range.endTime > cropStartMs && range.startTime < cropEndMs)) {
-				return false;
-			}
-
-			const croppedRanges = ranges
-				.map((range) => ({
-					startTime: Math.max(range.startTime, cropStartMs) - cropStartMs,
-					endTime: Math.min(range.endTime, cropEndMs) - cropStartMs
-				}))
-				.filter((range) => range.endTime > range.startTime);
-			const firstRange = croppedRanges[0];
-			if (!firstRange) return false;
-			if (
-				ranges.length === croppedRanges.length &&
-				ranges.every(
-					(range, index) =>
-						range.startTime === croppedRanges[index].startTime &&
-						range.endTime === croppedRanges[index].endTime
-				)
-			)
-				return true;
-
-			clip.category.getStyle('time-ranges')!.value = croppedRanges;
-			syncTimedOverlayLegacyRange(clip.category.styles, firstRange);
-			clip.startTime = firstRange.startTime;
-			clip.endTime = firstRange.endTime;
-			clip.duration = firstRange.endTime - firstRange.startTime;
-			return clip.duration > 0;
-		}
-
 		const looping = video && clip instanceof AssetClip && clip.loopUntilAudioEnd;
 		const endTime = looping ? cropEndMs : clip.endTime;
 		if (endTime <= cropStartMs || clip.startTime >= cropEndMs) return false;
@@ -188,13 +151,6 @@
 				timeFrom: clip.alignmentMetadata.timeFrom - offsetSeconds,
 				timeTo: clip.alignmentMetadata.timeTo - offsetSeconds
 			};
-		}
-
-		if (clip instanceof CustomClip && clip.category) {
-			const appearance = clip.category.getStyle('time-appearance');
-			const disappearance = clip.category.getStyle('time-disappearance');
-			if (appearance) appearance.value = nextStartTime;
-			if (disappearance) disappearance.value = nextEndTime;
 		}
 
 		return clip.duration > 0;
@@ -287,7 +243,6 @@
 							fixedBackground.retimeKeys(cropStartMs);
 							return true;
 						}
-						if (clip instanceof CustomClip && clip.getAlwaysShow()) return true;
 						if (
 							track === subtitleTrack &&
 							!(clip instanceof SubtitleClip && selectedClipIds.has(clip.id))
@@ -317,6 +272,7 @@
 					clip.linkId = null;
 					if (clip instanceof AssetClip) clip.streamPair = false;
 				}
+				cropTimelineStyles(project, cropStartMs, cropEndMs);
 				timeline.markers = timeline.markers
 					.filter(({ time }) => time >= cropStartMs && time <= cropEndMs)
 					.map((marker) => ({ ...marker, time: marker.time - cropStartMs }));

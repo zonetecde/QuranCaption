@@ -509,6 +509,34 @@ type RootTranslation = {
 			 */
 			closeMedia: string;
 			/**
+			 * T​e​x​t
+			 */
+			texts: string;
+			/**
+			 * B​a​s​i​c​ ​T​e​x​t
+			 */
+			basic: string;
+			/**
+			 * T​i​t​l​e
+			 */
+			titleText: string;
+			/**
+			 * S​u​b​t​i​t​l​e
+			 */
+			subtitleText: string;
+			/**
+			 * V​e​r​s​e​ ​r​e​f​e​r​e​n​c​e
+			 */
+			verseRef: string;
+			/**
+			 * S​u​r​a​h​ ​n​a​m​e
+			 */
+			surahText: string;
+			/**
+			 * D​r​a​g​ ​t​o​ ​a​ ​t​e​x​t​ ​t​r​a​c​k​ ​o​r​ ​d​o​u​b​l​e​-​c​l​i​c​k​ ​t​o​ ​i​n​s​e​r​t​ ​a​t​ ​t​h​e​ ​p​l​a​y​h​e​a​d
+			 */
+			insertTextHint: string;
+			/**
 			 * I​n​s​p​e​c​t​o​r
 			 */
 			inspector: string;
@@ -4926,6 +4954,10 @@ type RootTranslation = {
 			 * F​i​l​l​ ​F​r​a​m​e
 			 */
 			'media-fill': string;
+			/**
+			 * L​i​m​i​t​ ​t​o​ ​o​r​i​g​i​n​a​l​ ​s​i​z​e
+			 */
+			'media-natural-size': string;
 			/**
 			 * Z​o​o​m
 			 */
@@ -14114,6 +14146,34 @@ export type TranslationFunctions = {
 			 */
 			closeMedia: () => LocalizedString;
 			/**
+			 * Text
+			 */
+			texts: () => LocalizedString;
+			/**
+			 * Basic Text
+			 */
+			basic: () => LocalizedString;
+			/**
+			 * Title
+			 */
+			titleText: () => LocalizedString;
+			/**
+			 * Subtitle
+			 */
+			subtitleText: () => LocalizedString;
+			/**
+			 * Verse reference
+			 */
+			verseRef: () => LocalizedString;
+			/**
+			 * Surah name
+			 */
+			surahText: () => LocalizedString;
+			/**
+			 * Drag to a text track or double-click to insert at the playhead
+			 */
+			insertTextHint: () => LocalizedString;
+			/**
 			 * Inspector
 			 */
 			inspector: () => LocalizedString;
@@ -18462,6 +18522,10 @@ export type TranslationFunctions = {
 			 * Fill Frame
 			 */
 			'media-fill': () => LocalizedString;
+			/**
+			 * Limit to original size
+			 */
+			'media-natural-size': () => LocalizedString;
 			/**
 			 * Zoom
 			 */

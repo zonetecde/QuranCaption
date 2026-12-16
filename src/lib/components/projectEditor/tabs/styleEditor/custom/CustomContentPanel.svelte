@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { CustomTextClip, CustomImageClip } from '$lib/classes/timeline/clips/Clip.svelte';
-	import type { Category, Style } from '$lib/classes/styles';
+	import { CustomTextClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
 	import LL from '$lib/i18n/i18n-svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { get } from 'svelte/store';
@@ -8,7 +8,7 @@
 	import OverlayLayerControl from '../controls/OverlayLayerControl.svelte';
 	import { getVisibleCustomStyles } from './customContentStyleUtils';
 
-	type CustomContentClip = CustomTextClip | CustomImageClip;
+	type CustomContentClip = CustomTextClip;
 
 	const searchQuery = $derived(globalState.getStylesState.searchQuery.toLowerCase().trim());
 	const visibleCustomClips = $derived(() => getVisibleCustomClips());
@@ -17,65 +17,11 @@
 	);
 
 	/**
-	 * Applique une valeur tout en synchronisant les bornes temporelles du clip.
-	 * @param {Category} category Catégorie du clip personnalisé.
-	 * @param {Style} style Style modifié.
-	 * @param {Style['value']} value Nouvelle valeur.
-	 * @returns {void}
-	 */
-	function applyStyleValue(category: Category, style: Style, value: Style['value']): void {
-		const clip = globalState.getCustomClipTrack.getCustomClipWithId(category.id);
-		if (!clip) {
-			style.value = value;
-			return;
-		}
-
-		if (style.id === 'time-ranges') {
-			clip.setStyle(style.id, value);
-			return;
-		}
-
-		if (style.id === 'time-appearance' && typeof value === 'number') {
-			const endStyle = category.getStyle('time-disappearance');
-			if (value > Number(endStyle?.value ?? 0)) {
-				const endFallback = value + 3000;
-				if (endStyle) endStyle.value = endFallback;
-				clip.setEndTime(endFallback);
-			}
-			clip.setStartTime(value);
-			style.value = value;
-			return;
-		}
-
-		if (style.id === 'time-disappearance' && typeof value === 'number') {
-			const beginStyle = category.getStyle('time-appearance');
-			if (value < Number(beginStyle?.value ?? 0)) {
-				const endFallback = value + 3000;
-				if (beginStyle) beginStyle.value = value;
-				clip.setStartTime(value);
-				clip.setEndTime(endFallback);
-				style.value = endFallback;
-				return;
-			}
-			clip.setEndTime(value);
-			style.value = value;
-			return;
-		}
-
-		style.value = value;
-	}
-
-	/**
 	 * Retourne le libellé affiché à côté de l'icône d'un élément personnalisé.
-	 * @param {CustomTextClip | CustomImageClip} customClip Élément personnalisé à nommer.
+	 * @param {CustomTextClip} customClip Élément personnalisé à nommer.
 	 * @returns {string} Texte saisi ou nom de fichier, avec un libellé de repli localisé.
 	 */
-	function getCustomClipLabel(customClip: CustomTextClip | CustomImageClip): string {
-		if (customClip instanceof CustomImageClip) {
-			const fileName = customClip.getFilePath().trim().split(/[\\/]/).filter(Boolean).at(-1);
-			return fileName || get(LL).editor.customImage();
-		}
-
+	function getCustomClipLabel(customClip: CustomTextClip): string {
 		const text = customClip.getText().trim();
 		return text && text !== 'Insert Text' ? text : get(LL).editor.customText();
 	}
@@ -86,8 +32,8 @@
 	 */
 	function getVisibleCustomClips(): CustomContentClip[] {
 		const customClips: CustomContentClip[] = [];
-		for (const clip of globalState.getCustomClipTrack.clips) {
-			if (!(clip instanceof CustomTextClip || clip instanceof CustomImageClip)) continue;
+		for (const clip of getCustomStyleClips(globalState.currentProject!.content)) {
+			if (!(clip instanceof CustomTextClip)) continue;
 
 			const category = clip.category;
 			if (!category || getVisibleCustomStyles(category, searchQuery).length === 0) continue;
@@ -117,7 +63,7 @@
 	}
 </script>
 
-{#if globalState.getCustomClipTrack.clips.length === 0}
+{#if getCustomStyleClips(globalState.currentProject!.content).length === 0}
 	<div class="style-empty-state mb-3">
 		<span class="material-icons-outlined text-xl">add_photo_alternate</span>
 		<p>{$LL.style.noCustomElements()}</p>
@@ -136,33 +82,21 @@
 				onclick={() => selectCustomClip(customClip.id)}
 				title={customClipLabel}
 			>
-				<span class="material-icons-outlined text-[16px]!">
-					{customClip instanceof CustomImageClip ? 'image' : 'title'}
-				</span>
+				<span class="material-icons-outlined text-[16px]!"> title </span>
 				<span class="truncate">{customClipLabel}</span>
 			</button>
 		{/each}
 	</div>
 {/if}
 
-<div class="mb-3 grid grid-cols-2 gap-2">
+<div class="mb-3 grid gap-2">
 	<button
 		type="button"
 		class="btn-accent flex items-center justify-center gap-1 px-2 py-2 text-xs"
-		onclick={() => void globalState.getVideoStyle.addCustomClip('text')}
+		onclick={() => void globalState.getVideoStyle.addCustomClip()}
 		title={$LL.editor.addCustomText()}
 	>
-		<span class="material-icons-outlined text-sm">add</span>
-		{$LL.editor.customText()}
-	</button>
-	<button
-		type="button"
-		class="btn-accent flex items-center justify-center gap-1 px-2 py-2 text-xs"
-		onclick={() => void globalState.getVideoStyle.addCustomClip('image')}
-		title={$LL.editor.customImage()}
-	>
-		<span class="material-icons-outlined text-sm">add</span>
-		{$LL.editor.customImage()}
+		<span class="material-icons-outlined text-sm">add</span>{$LL.editor.customText()}
 	</button>
 </div>
 
@@ -173,20 +107,17 @@
 		<div class="style-category-block style-custom-card" data-category={category.id}>
 			<div class="style-category-heading">
 				<div class="flex min-w-0 items-center gap-2">
-					<span class="material-icons-outlined text-[18px]! text-accent">
-						{customClip instanceof CustomImageClip ? 'image' : 'title'}
-					</span>
+					<span class="material-icons-outlined text-[18px]! text-accent"> title </span>
 					<h4 class="truncate" title={customClipLabel}>{customClipLabel}</h4>
 				</div>
 				<button
 					type="button"
 					class="text-secondary hover:text-danger-color"
-					title={customClip instanceof CustomImageClip
-						? ((
-								$LL.editor as typeof $LL.editor & { removeCustomImage?: () => string }
-							).removeCustomImage?.() ?? `${$LL.common.remove()} ${$LL.editor.customImage()}`)
-						: $LL.editor.removeCustomText()}
-					onclick={() => globalState.getCustomClipTrack.removeClip(Number(customClip.id))}
+					title={$LL.editor.removeCustomText()}
+					onclick={() =>
+						globalState.currentProject?.content.timeline.tracks
+							.find((track) => track.clips.includes(customClip))
+							?.removeClip(customClip.id)}
 				>
 					<span class="material-icons-outlined text-[18px]!">delete_outline</span>
 				</button>
@@ -200,9 +131,9 @@
 							: undefined}
 						showControl
 						disabled={false}
-						applyValueSimple={(value) => applyStyleValue(category, style, value)}
+						applyValueSimple={(value) => (style.value = value)}
 					/>
-					{#if style.id === 'horizontal-position' && searchQuery === ''}
+					{#if style.id === 'text' && searchQuery === ''}
 						<OverlayLayerControl layerId={`custom:${customClip.id}`} />
 					{/if}
 				{/each}

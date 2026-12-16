@@ -111,7 +111,7 @@ export async function generateSubtitles(source: Project, options: SubtitleExport
 								Boolean(settings.exportVerseNumbers.arabic),
 								Boolean(es.exportArabicAyahParentheses)
 							)
-						: subtitle.getText(startTime, arabicStyles, 0);
+						: subtitle.getText(startTime, arabicStyles);
 			} else {
 				const translation = subtitle.getTranslation(target);
 				if (subtitle instanceof SpeechClip && translation instanceof SpeechTranslation) {
@@ -138,7 +138,6 @@ export async function generateSubtitles(source: Project, options: SubtitleExport
 						subtitle,
 						startTime,
 						videoStyle,
-						0,
 						Boolean(settings.exportVerseNumbers[target])
 					);
 					text += prefix + translated + suffix;
@@ -216,8 +215,7 @@ export function generateSubtitlesJson(projectData: Project): {
 					? (speech?.map((part) => part.text).join('') ?? clip.text)
 					: verse.getText(
 							clip.startTime,
-							projectData.content.videoStyle?.getStylesOfTarget('arabic'),
-							0
+							projectData.content.videoStyle?.getStylesOfTarget('arabic')
 						),
 				isFullVerse: verse?.isFullVerse,
 				isLastWordsOfVerse: verse?.isLastWordsOfVerse,

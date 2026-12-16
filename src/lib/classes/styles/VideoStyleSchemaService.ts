@@ -36,7 +36,7 @@ export class VideoStyleSchemaService {
 			await Promise.all([
 				loadStyleCategoryDefinitions('global'),
 				loadStyleCategoryDefinitions('subtitle'),
-				includeCustom ? loadCustomStyleCategoryDefinition('text') : undefined,
+				includeCustom ? loadCustomStyleCategoryDefinition() : undefined,
 				loadCompositeStyleDefinitions()
 			]);
 		return { globalDefaults, subtitleDefaults, customTextDefaults, compositeDefaults };
@@ -195,28 +195,21 @@ export class VideoStyleSchemaService {
 				hasChanges = true;
 				continue;
 			}
-			if (
-				(defaultStyle.id === 'letter-spacing' || defaultStyle.id === 'word-spacing') &&
-				existingStyle.valueMin !== defaultStyle.valueMin
-			) {
-				existingStyle.valueMin = defaultStyle.valueMin;
-				hasChanges = true;
-			}
-			if (
-				(defaultStyle.id === 'text-outline' || defaultStyle.id === 'surah-size') &&
-				existingStyle.valueMax !== defaultStyle.valueMax
-			) {
-				existingStyle.valueMax = defaultStyle.valueMax;
-				hasChanges = true;
-			}
-			if (
-				defaultStyle.valueType === 'select' &&
-				Array.isArray(defaultStyle.options) &&
-				Array.isArray(existingStyle.options) &&
-				(existingStyle.options.length !== defaultStyle.options.length ||
-					existingStyle.options.some((option, index) => option !== defaultStyle.options![index]))
-			) {
-				existingStyle.options = [...defaultStyle.options];
+			for (const key of [
+				'name',
+				'description',
+				'icon',
+				'valueMin',
+				'valueMax',
+				'step',
+				'options'
+			] as const) {
+				if (
+					defaultStyle[key] === undefined ||
+					JSON.stringify(existingStyle[key]) === JSON.stringify(defaultStyle[key])
+				)
+					continue;
+				Object.assign(existingStyle, { [key]: structuredClone(defaultStyle[key]) });
 				hasChanges = true;
 			}
 		}

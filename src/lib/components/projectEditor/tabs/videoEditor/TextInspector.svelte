@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
+	import { subtitleLayout } from '$lib/classes/styles/VideoStyleFactory';
 	import customText from '$lib/classes/styles/definitions/customText';
 	import globalStyles from '$lib/classes/styles/definitions/globalStyles';
 	import type { Style } from '$lib/classes/styles';
@@ -34,9 +35,6 @@
 	const selection = $derived(textSelection(project));
 	const selected = $derived(selectedTextClipIds(project, layer));
 	const clipIds = $derived(textClipIds(project, layer));
-	const fade = $derived(
-		Number(videoStyle.getStylesOfTarget('global').findStyle('fade-duration')?.value ?? 0)
-	);
 	const time = $derived(
 		Math.max(0, normalizeTimeMs(project.projectEditorState.timeline.cursorPosition))
 	);
@@ -90,6 +88,15 @@
 		bottom: $copy.bottom(),
 		Infinite: $copy.unlimited()
 	});
+	const layout = $derived(
+		subtitle
+			? subtitleLayout(
+					layer === 'arabic' ? 'arabic' : 'translation',
+					videoStyle.isPortrait(),
+					project.kind
+				)
+			: undefined
+	);
 	const defaults = $derived(
 		custom ? customText.styles : globalStyles.find((category) => category.id === layer)?.styles
 	);
@@ -97,7 +104,11 @@
 	 * @returns {Style['value']} Default of the layer, including its prefixed position or opacity.
 	 */
 	function initial(id: Property, style: Style): Style['value'] {
-		return defaults?.find((item) => item.id === style.id)?.value ?? textDefaults[id].value;
+		const value =
+			layout?.[id as keyof typeof layout] ??
+			defaults?.find((item) => item.id === style.id)?.value ??
+			textDefaults[id].value;
+		return id === 'max-height' && !value && fit ? 180 : value;
 	}
 
 	const fit = $derived(values('fit-text-to-box').some(Boolean));
@@ -120,9 +131,9 @@
 	/** @param {Property} id Property to inspect. @returns {Style['value'][]} Values in the active scope. */
 	function values(id: Property): Style['value'][] {
 		if (styles && clipIds.length)
-			return clipIds.map((clip) => styles!.getEffectiveValue(id, clip, time, fade));
+			return clipIds.map((clip) => styles!.getEffectiveValue(id, clip, time));
 		const style = textStyle(project, layer, id);
-		return style ? [style.getValueAt(time, fade)] : [];
+		return style ? [style.getValueAt(time)] : [];
 	}
 
 	/** @param {number} ms Absolute keyframe time. @returns {void} */
@@ -140,9 +151,9 @@
 				if (remove) styles.removeKeyframe(id, time, clipIds);
 				else
 					for (const clip of clipIds)
-						styles.setKeyframe(id, time, styles.getEffectiveValue(id, clip, time, fade), [clip]);
+						styles.setKeyframe(id, time, styles.getEffectiveValue(id, clip, time), [clip]);
 			} else if (remove) style.removeKeyframe(time);
-			else style.setKeyframe(time, style.getValueAt(time, fade));
+			else style.setKeyframe(time, style.getValueAt(time));
 		});
 		globalState.updateVideoPreviewUI();
 	}
@@ -160,6 +171,18 @@
 				} else {
 					style.keyframes = [];
 					style.value = initial(id, style);
+				}
+			}
+			if (ids.includes('max-height') || ids.includes('fit-text-to-box')) {
+				const heights = values('max-height');
+				const fitting = values('fit-text-to-box');
+				// Un cadre hérité sans hauteur ne peut pas conserver un ajustement local actif.
+				if (styles && clipIds.length) {
+					const invalid = clipIds.filter((_, i) => fitting[i] && !Number(heights[i]));
+					if (invalid.length) styles.clearStyleForClips(invalid, 'fit-text-to-box');
+				} else if (fitting[0] && !Number(heights[0])) {
+					const height = textStyle(project, layer, 'max-height');
+					if (height) height.value = layout?.['max-height'] || 180;
 				}
 			}
 		});
@@ -191,8 +214,8 @@
 				const heights = values('max-height');
 				if (clipIds.length) {
 					const unset = clipIds.filter((_, index) => !Number(heights[index]));
-					if (unset.length) edit('max-height', 180, unset);
-				} else if (!Number(heights[0])) edit('max-height', 180);
+					if (unset.length) edit('max-height', layout?.['max-height'] || 180, unset);
+				} else if (!Number(heights[0])) edit('max-height', layout?.['max-height'] || 180);
 			}
 			edit('fit-text-to-box', enabled);
 		});
@@ -389,6 +412,33 @@
 	</div>
 {/if}
 <div class="scroll">
+	{#if custom}
+		{@const content = textStyle(project, layer, 'text')}
+		{#if content}
+			<textarea
+				data-text-content
+				rows="3"
+				dir="auto"
+				aria-label={$LL.editor.customText()}
+				class="block resize-y rounded border border-color bg-primary p-2 text-sm text-primary"
+				style:width="calc(100% - 1.5rem)"
+				style:margin=".5rem .75rem"
+				use:inputHistory={$LL.editor.customText()}
+				value={String(content.getValueAt(time))}
+				oninput={(event) => {
+					applyStyleMutation({
+						videoStyle,
+						style: content,
+						time,
+						clipIds: [],
+						value: event.currentTarget.value,
+						applyBaseValue: (next) => (content.value = next)
+					});
+					globalState.updateVideoPreviewUI();
+				}}
+			></textarea>
+		{/if}
+	{/if}
 	{#each sections as section (section.icon)}
 		{#if section.ids.some((id) => !!textStyle(project, layer, id))}
 			<details open>

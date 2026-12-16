@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Asset } from '$lib/classes/media/Asset.svelte';
-import { AssetClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { AssetClip, CustomTextClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { Category, Style } from '$lib/classes/styles';
 import { Duration } from '$lib/classes/timeline/Duration';
 import { Edition } from '$lib/classes/translations/Edition';
 import { AssetType, TrackType } from '$lib/classes/enums';
@@ -92,6 +93,138 @@ function fixture() {
 }
 
 describe('timeline multipiste', () => {
+	it('keeps animated texts independent across cuts, tracks, copies and undo', async () => {
+		const { project, timeline } = fixture();
+		const track = timeline.getCustomClipTrack()!;
+		const category = new Category({
+			id: 'custom-text-1',
+			styles: [
+				new Style({ id: 'text', value: 'Title' }),
+				new Style({
+					id: 'custom-text-composite-1',
+					valueType: 'composite',
+					value: [
+						new Style({
+							id: 'font-size',
+							valueType: 'number',
+							keyframes: [
+								{ time: 1000, value: 10 },
+								{ time: 3000, value: 30 }
+							]
+						})
+					]
+				})
+			]
+		});
+		const text = track.addCustomClip(category, 1000, 3000);
+		expect(text.duration).toBe(2000);
+		expect(track.getCurrentClips(999)).toEqual([]);
+		expect(track.getCurrentClips(1000)).toEqual([text]);
+		expect(await splitTimelineClips(project, [text.id], 2000)).toBe(true);
+		const [left, right] = track.clips as CustomTextClip[];
+		expect(track.getCurrentClips(2000)).toEqual([right]);
+		expect(left.category?.id).not.toBe(right.category?.id);
+		expect(left.category?.getAllKeyframeTimes()).toEqual([1000, 2000]);
+		expect(right.category?.getAllKeyframeTimes()).toEqual([2000, 3000]);
+		const moved = planTimelineMove(project, right.id, [], 500, {
+			type: TrackType.CustomClip,
+			edge: 'above'
+		});
+		expect(await applyTimelineEdit(project, moved)).toBe(true);
+		const target = moved!.targetTrack!;
+		expect(target.clips).toEqual([right]);
+		expect(right.category?.getAllKeyframeTimes()).toEqual([500, 1500]);
+		expect(
+			await applyTimelineEdit(project, planTimelineTrim(project, right.id, [], 'start', 1000))
+		).toBe(true);
+		const [copyId] = duplicateTimelineClips(project, [right.id], 4000, track)!;
+		const copy = track.getClipById(copyId) as CustomTextClip;
+		expect(copy).toMatchObject({ startTime: 4000, endTime: 4500, duration: 500 });
+		const [size] = copy.category!.getCompositeStyle()!.value as Style[];
+		expect(size.keyframes).toEqual([
+			{ time: 4000, value: 25 },
+			{ time: 4500, value: 30 }
+		]);
+		expect(deleteTimelineClips(project, [copy.id])).toBe(true);
+		const { history } = getProjectSession(project);
+		expect(history.undo()).toBe(true);
+		expect(track.getClipById(copyId)).toBe(copy);
+		expect(history.redo()).toBe(true);
+		expect(track.clips).toEqual([left]);
+	});
+
+	it('moves unbound text across lanes but preserves audio bindings and the decoration track', async () => {
+		const { project, timeline, a1, sound } = fixture();
+		const text = timeline.getCustomClipTrack()!;
+		const free = new CustomTextTrack();
+		free.freeSubtitle = true;
+		timeline.tracks.push(free);
+		const clip = text.addCustomClip(new Category(), 0, 1000);
+		const audio = new AssetClip(0, 5000, sound.id);
+		a1.clips.push(audio);
+		expect(
+			await applyTimelineEdit(project, planTimelineMove(project, clip.id, [], 500, free))
+		).toBe(true);
+		expect(free.clips).toEqual([clip]);
+		expect(bindTimelineSubtitles(project, [clip.id, audio.id])).toBe(true);
+		expect(planTimelineMove(project, clip.id, [], 1000, text)).toBeNull();
+		expect(clip.audioClipId).toBe(audio.id);
+		expect(unbindTimelineSubtitles(project, clip.id)).toBe(true);
+		text.locked = true;
+		expect(planTimelineMove(project, clip.id, [], 1000, text)).toBeNull();
+		text.locked = false;
+		expect(
+			await applyTimelineEdit(project, planTimelineMove(project, clip.id, [], 1000, text))
+		).toBe(true);
+		expect(text.clips).toEqual([clip]);
+		expect(deleteTimelineTrack(project, text)).toBe(false);
+		expect(deleteTimelineTrack(project, free)).toBe(true);
+		expect(timeline.getCustomClipTrack()).toBe(text);
+	});
+
+	it.each(['timeline', 'subtitle'])(
+		'samples local text and translation keys on %s splits',
+		async (command) => {
+			const { project, subtitles } = fixture();
+			const cue = new SpeechClip(1000, 3000, [textPart('Hello')]);
+			subtitles.clips.push(cue);
+			const targets = ['arabic', 'en'].map((target) => {
+				const style = new Style({ id: 'font-size', valueType: 'number', value: 12 });
+				const styles = new StylesData(target, [new Category({ styles: [style] })]);
+				styles.setKeyframe('font-size', 1000, 10, [cue.id]);
+				styles.setKeyframe('font-size', 3000, 30, [cue.id]);
+				return styles;
+			});
+			project.content.videoStyle.styles = targets;
+			const { history } = getProjectSession(project);
+			expect(
+				command === 'timeline'
+					? await splitTimelineClips(project, [cue.id], 2000)
+					: await subtitles.splitSubtitle(cue.id, 2000)
+			).toBe(true);
+			const [left, right] = subtitles.clips;
+			for (const target of targets) {
+				expect(target.overrideKeyframes[left.id]['font-size']).toEqual([
+					{ time: 1000, value: 10 },
+					{ time: 2000, value: 20 }
+				]);
+				expect(target.overrideKeyframes[right.id]['font-size']).toEqual([
+					{ time: 2000, value: 20 },
+					{ time: 3000, value: 30 }
+				]);
+			}
+			expect(subtitles.shiftAllClips(300, 2000)).toBe(true);
+			for (const target of targets)
+				expect(target.getKeyframeTimes('font-size', [right.id])).toEqual([2300, 3300]);
+			expect(history.undo()).toBe(true);
+			expect(history.undo()).toBe(true);
+			for (const target of targets) {
+				expect(target.getKeyframeTimes('font-size', [cue.id])).toEqual([1000, 3000]);
+				expect(target.overrideKeyframes[right.id]).toBeUndefined();
+			}
+		}
+	);
+
 	it('preserves independent fade shapes and volume points through save and native composition', () => {
 		const { project, v1, a1, movie, sound } = fixture();
 		const audio = new AssetClip(0, 4000, sound.id);

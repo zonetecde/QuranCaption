@@ -26,10 +26,7 @@ export type StyleValueType =
 
 export type StyleOverrideValue = string | number | boolean | TimedOverlayRange[];
 
-export type StyleKeyframe = {
-	time: number;
-	value: Style['value'];
-};
+export type StyleKeyframe = import('$lib/core/keyframes').Keyframe<Style['value']>;
 
 export type StyleEditorPanelMetadata = {
 	id: string;
@@ -65,6 +62,7 @@ export type ClipStyleOverrides = {
 };
 
 export interface VideoStyleFileData {
+	imageClips?: Array<Record<string, unknown>>;
 	overlayLayerOrder?: string[];
 	videoStyle: Record<string, unknown>;
 	customClips: Array<Record<string, unknown>>;

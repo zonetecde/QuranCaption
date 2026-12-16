@@ -6,11 +6,11 @@ import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManag
 
 /**
  * Regroupe les événements input d'un curseur ou d'un sélecteur de couleur natif.
- * @param {HTMLInputElement} node Contrôle de la prévisualisation ou du menu de clip.
+ * @param {HTMLInputElement|HTMLTextAreaElement} node Contrôle de la prévisualisation ou du menu de clip.
  * @param {string} label Commande à enregistrer.
  * @returns {{destroy: () => void}} Nettoyage après fermeture du contrôle.
  */
-export function inputHistory(node: HTMLInputElement, label: string) {
+export function inputHistory(node: HTMLInputElement | HTMLTextAreaElement, label: string) {
 	const project = globalState.currentProject!;
 	const { history } = getProjectSession(project);
 	const listeners = new AbortController();
@@ -45,7 +45,12 @@ export function inputHistory(node: HTMLInputElement, label: string) {
 		node.addEventListener(
 			'keydown',
 			(event) => {
-				if (event.defaultPrevented || project !== globalState.currentProject) return;
+				if (
+					!(event instanceof KeyboardEvent) ||
+					event.defaultPrevented ||
+					project !== globalState.currentProject
+				)
+					return;
 				const keys = globalState.settings?.shortcuts;
 				if (!keys) return;
 				if (editing && matchesKey(keys.MONTAGE.CANCEL_DRAG.keys, event)) {

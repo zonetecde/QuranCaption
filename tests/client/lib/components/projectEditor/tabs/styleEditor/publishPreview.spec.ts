@@ -54,10 +54,9 @@ async function setup(kind: 'recitation' | 'speech' = 'recitation'): Promise<Proj
 		.getStylesOfTarget('global')
 		.setStyle('video-dimension', { width: 720, height: 1280 });
 	for (const label of ['First', 'Second']) {
-		const category = await VideoStyleFactory.createCustomCategory('text');
-		category.getStyle('always-show')!.value = true;
+		const category = VideoStyleFactory.createCustomCategory();
 		category.getStyle('text')!.value = label;
-		content.timeline.getCustomClipTrack()!.addCustomClip(category, 'text');
+		content.timeline.getCustomClipTrack()!.addCustomClip(category, 0, 1001);
 	}
 	globalState.currentProject = project;
 	project.projectEditorState.timeline.cursorPosition = 77;

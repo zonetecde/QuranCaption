@@ -1,5 +1,5 @@
 //! Ordre bidirectionnel, césure et mise en page des mots dans le repère du projet.
-use super::{key, Cache, Layout, Line, Run, State, Upload, Word, INLINE_GEOMETRY};
+use super::{key, Cache, Layout, Line, Run, State, Upload, Word};
 use std::sync::Arc;
 use unicode_bidi::{BidiInfo, Level};
 
@@ -89,30 +89,15 @@ impl Cache {
                 s.r.runs[0].font.as_deref(),
                 Some("Elgharib-istieadha" | "Basmalah")
             )
-            && s.num("scale", 100.) < 100.;
-        let factor = if small {
-            (s.num("scale", 100.) / 100.).max(0.01)
-        } else {
-            1.
-        };
+            && s.scale() < 1.;
+        let factor = if small { s.scale().max(0.01) } else { 1. };
         let speech = s.on("speech");
-        let dynamic = speech
-            && s.r
-                .changes
-                .keys()
-                .any(|k| INLINE_GEOMETRY.iter().any(|name| k.ends_with(name)));
         let id = key((
             s.r.geometry,
-            if dynamic {
-                Some(INLINE_GEOMETRY.map(|k| {
-                    s.r.runs
-                        .iter()
-                        .map(|r| s.inline(r).get(k).clone())
-                        .collect::<Vec<_>>()
-                }))
-            } else {
-                None
-            },
+            s.r.animated_layout
+                .iter()
+                .map(|name| (name, s.num(name, 0.).to_bits()))
+                .collect::<Vec<_>>(),
             factor.to_bits(),
             reveal,
             if varying { s.active + 1 } else { 0 },

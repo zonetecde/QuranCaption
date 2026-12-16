@@ -87,10 +87,10 @@
 	);
 	const visibleCustomClips = $derived(
 		customClipLayout.clips.filter(({ clip }) => {
-			const id = clip instanceof GlobalTimedOverlayTimelineClip ? clip.getSourceClipId() : clip.id;
+			const id = clip instanceof GlobalTimedOverlayTimelineClip ? null : clip.id;
 			return (
 				(id == null || !replacedClipIds?.has(id)) &&
-				(clip.getAlwaysShow?.() === true ||
+				((clip instanceof GlobalTimedOverlayTimelineClip && clip.getAlwaysShow()) ||
 					(clip.endTime >= visibleRangeStartMs && clip.startTime <= visibleRangeEndMs))
 			);
 		})

@@ -128,7 +128,7 @@ describe('Subtitles editor workflow', () => {
 		await text.fill('Line one\nLine two');
 		await workspace.getByRole('button', { name: 'Confirm', exact: true }).click();
 		await vi.waitFor(() =>
-			expect(spies.addCustomClip).toHaveBeenCalledWith('text', 2999, 4500, 'Line one\nLine two')
+			expect(spies.addCustomClip).toHaveBeenCalledWith(2999, 4500, 'Line one\nLine two')
 		);
 	});
 

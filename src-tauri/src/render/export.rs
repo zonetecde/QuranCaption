@@ -106,6 +106,9 @@ pub async fn render_project(
         captions.len()
     );
     let result = tauri::async_runtime::spawn_blocking(move || {
+        if output.alpha {
+            media.videos.retain(|clip| clip.overlay_z().is_some());
+        }
         media.resolve(false)?;
         let atlas = text::Atlas::default().prepare(captions)?;
         run(media, Arc::new(atlas), output, &job)
@@ -392,7 +395,7 @@ fn run(
             }
             (time::from_ms(out.ranges[segment].start) + (time - elapsed)) as f64 / 1000.
         };
-        if !out.alpha && card < 1. {
+        if !media.videos.is_empty() && card < 1. {
             layers.upload(&gpu, &media, time::seconds(time::from_ms(time_ms)), n, fps)?;
         }
         let mut commands = gpu.draw(&target, &view, &layers, time_ms, card)?;

@@ -1,11 +1,7 @@
-import {
-	CustomImageClip,
-	CustomTextClip,
-	type CustomClip
-} from '$lib/classes/timeline/clips/Clip.svelte';
+import { CustomTextClip, type CustomClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import type { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { TrackType } from '$lib/classes/enums';
-import { Utilities } from '$lib/core/Utilities';
+import { saveText, readText } from '$lib/classes/styles/styleDocument';
 import { CustomTextTrack } from '$lib/classes/timeline/tracks';
 import type { Style, StyleName } from '$lib/classes/styles';
 import type { RawCategoryDefinition, RawStyleDefinition } from './StyleDefinitionCatalog';
@@ -38,14 +34,8 @@ export function ensureCustomStyleSchema(
 ): boolean {
 	let hasChanges = false;
 	for (const clip of getCustomStyleClips(projectContent)) {
-		if (!(clip instanceof CustomTextClip || clip instanceof CustomImageClip) || !clip.category)
-			continue;
-
-		const stylesToEnsure =
-			clip instanceof CustomImageClip
-				? (defaults.styles ?? []).filter((style) => style.id === 'time-ranges')
-				: (defaults.styles ?? []);
-
+		if (!clip.category) continue;
+		const stylesToEnsure = defaults.styles ?? [];
 		for (const defaultStyle of stylesToEnsure) {
 			if (defaultStyle.id === 'custom-text-composite') {
 				const suffix = clip.category.id.startsWith('custom-text-')
@@ -72,16 +62,7 @@ export function ensureCustomStyleSchema(
 			}
 
 			if (!clip.category.styles.some((style) => style.id === defaultStyle.id)) {
-				const migratedRanges =
-					defaultStyle.id === 'time-ranges'
-						? getTimedOverlayRangesFromStyles(clip.category.styles)
-						: [];
-				clip.category.styles.push(
-					createStyle({
-						...defaultStyle,
-						value: migratedRanges.length > 0 ? migratedRanges : defaultStyle.value
-					})
-				);
+				clip.category.styles.push(createStyle(defaultStyle));
 				hasChanges = true;
 			}
 		}
@@ -119,35 +100,83 @@ export function exportCustomStyleClips(
 ): Array<Record<string, unknown>> {
 	return getCustomStyleClips(projectContent)
 		.filter((clip) => includedClipIds.has(clip.id))
-		.map((clip) => JSON.parse(JSON.stringify(clip)) as Record<string, unknown>);
+		.map((clip) => ({
+			type: 'Custom Text',
+			id: clip.id,
+			startTime: clip.startTime,
+			endTime: clip.endTime,
+			category: saveText(clip.category!)
+		}));
+}
+
+/** @param {Record<string,unknown>} raw Données du clip. @param {number} duration Durée du montage.
+ * @param {number} fade Ancien fondu. @param {boolean} [fresh] Nouvelle instance de preset.
+ * @returns {CustomTextClip[]} Une occurrence indépendante par intervalle historique. */
+export function readTextClips(
+	raw: Record<string, unknown>,
+	duration: number,
+	fade: number,
+	fresh = false
+): CustomTextClip[] {
+	const category = (raw.category ?? {}) as Record<string, unknown>;
+	const legacy = category.styles as { id: string; value: unknown }[] | undefined;
+	const ranges = legacy?.find((s) => s.id === 'always-show')?.value
+		? [{ startTime: 0, endTime: duration || Number(raw.endTime) || 3000 }]
+		: getTimedOverlayRangesFromStyles(legacy ?? []);
+	if (!ranges.length)
+		ranges.push({ startTime: Number(raw.startTime ?? 0), endTime: Number(raw.endTime ?? 3000) });
+	return ranges.map(({ startTime, endTime }, index) => {
+		if (
+			!Number.isFinite(startTime) ||
+			!Number.isFinite(endTime) ||
+			endTime <= startTime ||
+			startTime < 0
+		)
+			throw new TypeError('Invalid text interval');
+		const copy = fresh || index > 0;
+		const clip = new CustomTextClip(readText(category, fade, copy), startTime, endTime);
+		if (!copy && typeof raw.id === 'number') clip.id = raw.id;
+		if (!fresh && typeof raw.audioClipId === 'number') clip.audioClipId = raw.audioClipId;
+		if (!copy && typeof raw.linkId === 'number') clip.linkId = raw.linkId;
+		return clip;
+	});
 }
 
 /**
  * Importe des contenus personnalisés sérialisés dans un projet.
  * @param {ProjectContent} projectContent Projet cible.
  * @param {Array<Record<string, unknown>>} rawClips Clips issus d'un preset existant.
- * @returns {void}
+ * @param {number} fade Ancienne durée de fondu. @returns {Map<string,string[]>} Correspondances de calques.
  */
 export function importCustomStyleClips(
 	projectContent: ProjectContent,
-	rawClips: Array<Record<string, unknown>>
-): void {
-	if (rawClips.length === 0) return;
+	rawClips: Array<Record<string, unknown>>,
+	fade: number
+): Map<string, string[]> {
+	const ids = new Map<string, string[]>();
 	const { timeline } = projectContent;
-	let track = timeline.getCustomClipTrack(true);
-	if (!track) {
-		track = new CustomTextTrack();
-		timeline.addTrack(track);
+	const duration = timeline.getLongestTrackDuration().ms;
+	for (const raw of rawClips) {
+		const clips = readTextClips(raw, duration, fade, true);
+		ids.set(
+			'custom:' + raw.id,
+			clips.map((clip) => 'custom:' + clip.id)
+		);
+		for (const clip of clips) {
+			let track = timeline.tracks.find(
+				(t) =>
+					t instanceof CustomTextTrack &&
+					!t.freeSubtitle &&
+					!t.locked &&
+					!t.clips.some((c) => clip.startTime < c.endTime && clip.endTime > c.startTime)
+			);
+			if (!track) {
+				track = new CustomTextTrack();
+				timeline.addTrack(track);
+			}
+			track.clips.push(clip);
+			track.clips.sort((a, b) => a.startTime - b.startTime);
+		}
 	}
-	if (track.locked) return;
-	for (const rawClip of rawClips) {
-		const clipData = JSON.parse(JSON.stringify(rawClip)) as Record<string, unknown>;
-		clipData.id = Utilities.randomId();
-		delete clipData.audioClipId;
-		const clip =
-			clipData.type === 'Custom Text'
-				? (CustomTextClip.fromJSON(clipData) as CustomTextClip)
-				: (CustomImageClip.fromJSON(clipData) as CustomImageClip);
-		track.clips.push(clip);
-	}
+	return ids;
 }

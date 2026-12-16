@@ -9,6 +9,7 @@ import {
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { VerseTranslation } from '$lib/classes/translations/Translation.svelte';
 import { AssetType } from '$lib/classes/enums';
+import { retimeStyleKeys } from './timelineStyles';
 import type { Project } from '$lib/classes/project/Project';
 import { SubtitleSplitService } from '$lib/classes/timeline/tracks/subtitles/SubtitleSplitService';
 import { SubtitleContentFactory } from '$lib/classes/timeline/tracks/subtitles/SubtitleContentFactory';
@@ -32,34 +33,11 @@ export function moveClipTo(clip: Clip, startTime: number, endTime: number): void
 	const delta = startTime - clip.startTime;
 	if (delta === 0 && clip.endTime === endTime) return;
 
-	if (clip instanceof CustomClip && clip.category?.getStyle('time-ranges')) {
-		clip.setStyle(
-			'time-ranges',
-			clip.getTimedOverlayRanges().map((range) => ({
-				startTime: normalizeTimeMs(range.startTime + delta),
-				endTime: normalizeTimeMs(range.endTime + delta)
-			}))
-		);
-		const composite = clip.category.getCompositeStyle();
-		const styles = [
-			...clip.category.styles,
-			...(Array.isArray(composite?.value)
-				? composite.value.filter(
-						(style) => typeof style === 'object' && style && 'keyframes' in style
-					)
-				: [])
-		];
-		for (const style of styles) {
-			if (!style.keyframes.length) continue;
-			style.keyframes = style.keyframes.map((frame) => ({
-				...frame,
-				time: Math.max(0, normalizeTimeMs(frame.time + delta))
-			}));
-		}
-	}
 	clip.startTime = startTime;
 	clip.endTime = endTime;
 	clip.duration = durationBetweenMs(startTime, endTime);
+	if (clip instanceof CustomClip && clip.category)
+		retimeStyleKeys(clip.category.styles, clip, delta);
 	if (
 		(clip instanceof SpeechClip ||
 			clip instanceof SubtitleClip ||
@@ -86,11 +64,9 @@ export function identifyClipCopy(clip: Clip, id: number): void {
 	clip.id = id;
 	if (clip instanceof SpeechClip) Object.assign(clip, duplicateSpeechContent(clip));
 	if (clip instanceof CustomClip && clip.category) {
-		const prefix = clip.type === 'Custom Text' ? 'custom-text-' : 'custom-image-';
-		clip.category.id = prefix + id;
+		clip.category.id = `custom-text-${id}`;
 		const composite = clip.category.getCompositeStyle();
-		if (composite && clip.type === 'Custom Text')
-			composite.id = `custom-text-composite-${id}` as typeof composite.id;
+		if (composite) composite.id = `custom-text-composite-${id}` as typeof composite.id;
 	}
 	if (clip instanceof SubtitleClip || clip instanceof SpeechClip) clip.clearVisualMerge();
 }
@@ -109,11 +85,6 @@ function retimeClip(clip: Clip, startTime: number, endTime: number, needsReview:
 		if (clip.endTime !== endTime) clip.setEndTimeSilently(endTime);
 		clip.clearVisualMerge();
 		if (needsReview && clip.alignmentMetadata) clip.needsWbwTimestampReview = true;
-	} else if (clip instanceof CustomClip && clip.category?.getStyle('time-ranges')) {
-		clip.setStyle('time-ranges', [
-			{ startTime, endTime },
-			...clip.getTimedOverlayRanges().slice(1)
-		]);
 	} else {
 		clip.startTime = startTime;
 		clip.endTime = endTime;
@@ -289,11 +260,7 @@ export async function sliceTimelineClip(
 	result.id = original.id;
 	identifyClipCopy(result, id);
 	retimeClip(result, startTime, endTime, false);
-	if (
-		result instanceof CustomClip &&
-		id !== original.id &&
-		result.category?.getStyle('time-ranges')
-	)
-		result.setStyle('time-ranges', [{ startTime, endTime }]);
+	if (result instanceof CustomClip && result.category)
+		retimeStyleKeys(result.category.styles, result, 0);
 	return result;
 }

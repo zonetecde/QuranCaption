@@ -1128,7 +1128,6 @@ export class VerseTranslation extends Translation {
 		subtitle: SubtitleClip,
 		time?: number,
 		video = projectOf(subtitle)?.content.videoStyle,
-		fade?: number,
 		showVerseNumber?: boolean
 	): { prefix: string; text: string; suffix: string } {
 		const text = super.getText();
@@ -1141,7 +1140,7 @@ export class VerseTranslation extends Translation {
 		const value = (id: Parameters<typeof styles.getEffectiveValue>[0]) =>
 			time === undefined
 				? styles.findStyle(id)?.value
-				: styles.getEffectiveValue(id, subtitle.id, time, fade);
+				: styles.getEffectiveValue(id, subtitle.id, time);
 		const position = value('verse-number-position');
 
 		if (
@@ -1153,7 +1152,7 @@ export class VerseTranslation extends Translation {
 			const displayVerseNumber = subtitle.getTranslationVerseNumber(
 				position === 'after' ? 'after' : 'before',
 				time,
-				video.getStylesOfTarget('arabic').getEffectiveValue('riwayah', subtitle.id, time, fade)
+				video.getStylesOfTarget('arabic').getEffectiveValue('riwayah', subtitle.id, time)
 			);
 			if (displayVerseNumber === null || displayVerseNumber === undefined) {
 				return { prefix: '', text, suffix: '' };

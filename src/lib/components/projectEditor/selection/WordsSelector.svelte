@@ -658,7 +658,7 @@
 		}
 
 		const style = globalState.getVideoStyle;
-		if (!compact) return style.addCustomClip('text', startTime, endTime);
+		if (!compact) return style.addCustomClip(startTime, endTime);
 
 		const text = await ModalManager.inputModal(
 			get(LL).editor.customText(),
@@ -668,7 +668,7 @@
 			'multiline'
 		);
 		if (text && globalState.currentProject && globalState.getVideoStyle === style)
-			await style.addCustomClip('text', startTime, endTime, text);
+			style.addCustomClip(startTime, endTime, text);
 	}
 </script>
 

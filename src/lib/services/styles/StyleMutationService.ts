@@ -79,6 +79,15 @@ export function applyStyleMutation(options: StyleMutationOptions): StyleMutation
  * @returns {StyleMutationResult} Effets à publier par l'éditeur de la collection.
  */
 function mutateStyle(options: StyleMutationOptions): StyleMutationResult {
+	if (options.clipIds.length > 1) {
+		const result = { refreshPreview: false, showTajweedWarning: false };
+		for (const id of options.clipIds) {
+			const one = mutateStyle({ ...options, clipIds: [id] });
+			result.refreshPreview ||= one.refreshPreview;
+			result.showTajweedWarning ||= one.showTajweedWarning;
+		}
+		return result;
+	}
 	const value = coerceStyleValue(options.style, options.value);
 	const styles = options.target ? options.videoStyle.getStylesOfTarget(options.target) : undefined;
 	const isManagedStyle = styles?.findStyle(options.style.id as StyleName) === options.style;

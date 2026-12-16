@@ -18,7 +18,6 @@
 	import { onDestroy, onMount, untrack } from 'svelte';
 	import { slide } from 'svelte/transition';
 	import type { Style, StyleName } from '$lib/classes/styles';
-	import type { CustomClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { default as StyleComponent } from '$lib/components/projectEditor/tabs/styleEditor/Style.svelte';
 	import toast from 'svelte-5-french-toast';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -326,7 +325,7 @@
 	} {
 		if (!target) {
 			return {
-				value: style.getValueAt(getKeyframeCursorTime(), 0),
+				value: style.getValueAt(getKeyframeCursorTime()),
 				mixed: false,
 				overridden: false
 			};
@@ -334,7 +333,7 @@
 
 		if (selectedClipIds().length === 0) {
 			return {
-				value: style.getValueAt(getKeyframeCursorTime(), 0),
+				value: style.getValueAt(getKeyframeCursorTime()),
 				mixed: false,
 				overridden: false
 			};
@@ -343,7 +342,7 @@
 		const values = selectedClipIds().map((id) =>
 			globalState.getVideoStyle
 				.getStylesOfTarget(target)
-				.getEffectiveValue(style.id as StyleName, id, undefined, 0)
+				.getEffectiveValue(style.id as StyleName, id)
 		);
 		const first = values[0];
 		const mixed = values.some((v) => JSON.stringify(v) !== JSON.stringify(first));
@@ -361,7 +360,7 @@
 		selectedClipIds().length > 0 ? getEffectiveForSelection().overridden : false
 	);
 
-	let inputValue: StyleValue = $state(untrack(() => style.getValueAt(getKeyframeCursorTime(), 0)));
+	let inputValue: StyleValue = $state(untrack(() => style.getValueAt(getKeyframeCursorTime())));
 	$effect(() => {
 		const eff = getEffectiveForSelection();
 		inputValue = eff.value as StyleValue;
@@ -493,13 +492,11 @@
 	 */
 	function syncTimeRangeAfterPreviewCursor(cursorMs: number): void {
 		const beginToEndStyle: Partial<Record<StyleName, StyleName>> = {
-			'time-appearance': 'time-disappearance',
 			'surah-name-time-appearance': 'surah-name-time-disappearance',
 			'reciter-name-time-appearance': 'reciter-name-time-disappearance'
 		};
 
 		const endToBeginStyle: Partial<Record<StyleName, StyleName>> = {
-			'time-disappearance': 'time-appearance',
 			'surah-name-time-disappearance': 'surah-name-time-appearance',
 			'reciter-name-time-disappearance': 'reciter-name-time-appearance'
 		};
@@ -509,30 +506,6 @@
 
 		if (endStyleId) {
 			const endFallback = cursorMs + 3000;
-
-			// Cas custom clip: synchroniser style et clip pour garder timeline/preview coherents.
-			if (currentStyleId === 'time-appearance') {
-				let didSyncCustomClip = false;
-				for (const customClip of (globalState.getCustomClipTrack?.clips || []) as CustomClip[]) {
-					const category = customClip.category;
-					if (!category) continue;
-
-					const isCurrentCategory = category.styles.some((s: Style) => s === style);
-					if (!isCurrentCategory) continue;
-
-					const endStyle = category.styles.find((s: Style) => s.id === endStyleId);
-					if (!endStyle) break;
-
-					const currentEnd = Number(endStyle.value ?? 0);
-					if (cursorMs > currentEnd) {
-						endStyle.value = endFallback;
-						customClip.setEndTime(endFallback);
-					}
-					didSyncCustomClip = true;
-					break;
-				}
-				if (didSyncCustomClip) return;
-			}
 
 			if (target && target !== 'global') {
 				const targetEndStyle = globalState.getVideoStyle
@@ -560,31 +533,6 @@
 		if (!beginStyleId) return;
 
 		const endFallback = cursorMs + 3000;
-
-		if (currentStyleId === 'time-disappearance') {
-			let didSyncCustomClip = false;
-			for (const customClip of (globalState.getCustomClipTrack?.clips || []) as CustomClip[]) {
-				const category = customClip.category;
-				if (!category) continue;
-
-				const isCurrentCategory = category.styles.some((s: Style) => s === style);
-				if (!isCurrentCategory) continue;
-
-				const beginStyle = category.styles.find((s: Style) => s.id === beginStyleId);
-				if (!beginStyle) break;
-
-				const currentBegin = Number(beginStyle.value ?? 0);
-				if (cursorMs < currentBegin) {
-					beginStyle.value = cursorMs;
-					customClip.setStartTime(cursorMs);
-					style.value = endFallback;
-					customClip.setEndTime(endFallback);
-				}
-				didSyncCustomClip = true;
-				break;
-			}
-			if (didSyncCustomClip) return;
-		}
 
 		if (target && target !== 'global') {
 			const targetBeginStyle = globalState.getVideoStyle

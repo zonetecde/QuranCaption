@@ -17,12 +17,13 @@ describe('style architecture modules', () => {
 	it('can pin a local transform to its default while the global value animates', async () => {
 		const video = await VideoStyle.getDefaultVideoStyle([]);
 		const source = video.getStylesOfTarget('arabic');
+		source.setKeyframe('scale', 500, 100);
 		source.setKeyframe('scale', 1000, 150);
 		source.setStyleForClips([11], 'scale', 100);
-		expect(source.getEffectiveValue('scale', 12, 750, 500)).toBe(125);
-		expect(source.getEffectiveValue('scale', 11, 750, 500)).toBe(100);
+		expect(source.getEffectiveValue('scale', 12, 750)).toBe(125);
+		expect(source.getEffectiveValue('scale', 11, 750)).toBe(100);
 		source.clearStyleForClips([11], 'scale');
-		expect(source.getEffectiveValue('scale', 11, 1000, 500)).toBe(150);
+		expect(source.getEffectiveValue('scale', 11, 1000)).toBe(150);
 	});
 	it('keeps the previous subtitle fade and fit when completing the inspector schema', async () => {
 		const video = new VideoStyle();
@@ -153,9 +154,7 @@ describe('style architecture modules', () => {
 		expect(first).toEqual(next);
 		expect(first[0].styles).not.toBe(next[0].styles);
 		expect(
-			(await loadCustomStyleCategoryDefinition('text')).styles?.some(
-				(s) => s.id === 'fit-text-to-box'
-			)
+			(await loadCustomStyleCategoryDefinition()).styles?.some((s) => s.id === 'fit-text-to-box')
 		).toBe(true);
 	});
 

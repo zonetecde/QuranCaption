@@ -2,6 +2,7 @@ export default {
 	styleName: {
 		'video-dimension': 'Kualitas & Orientasi Video',
 		'media-fill': 'Penuhi Bingkai',
+		'media-natural-size': 'Batasi ke ukuran asli',
 		'media-scale': 'Zum',
 		'media-rotation': 'Rotasi',
 		'fade-duration': 'Durasi Fade Takarir',

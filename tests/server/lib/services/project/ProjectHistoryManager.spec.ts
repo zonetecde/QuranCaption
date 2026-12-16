@@ -34,7 +34,6 @@ import { Asset } from '$lib/classes/media/Asset.svelte';
 import {
 	AssetClip,
 	SubtitleClip,
-	CustomImageClip,
 	CustomTextClip,
 	PredefinedSubtitleClip
 } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -1051,16 +1050,15 @@ describe('ProjectHistoryManager', () => {
 		expect(globalState.currentProject!.content.overlayLayerOrder[0]).toBe('surah-name');
 	});
 
-	it('initializes missing project Z data above custom images without changing a saved order', () => {
+	it('initializes missing project Z data above foreground images without changing a saved order', () => {
 		const content = globalState.currentProject!.content;
-		const track = new CustomTextTrack();
-		const image = new CustomImageClip(
-			new Category({ id: 'image', styles: [new Style({ id: 'above-overlay', value: true })] })
-		);
+		const track = new AssetTrack(TrackType.Video);
+		const image = new AssetClip(0, 1000, content.addAssetHeadless('logo.png')!.id);
+		image.adjustments.aboveOverlay = true;
 		track.clips.push(image);
 		content.timeline.tracks.push(track);
 		expect(ensureOverlayLayerOrder(content)).toBe(true);
-		expect(content.overlayLayerOrder.indexOf(`custom:${image.id}`)).toBeLessThan(
+		expect(content.overlayLayerOrder.indexOf(`media:${image.id}`)).toBeLessThan(
 			content.overlayLayerOrder.indexOf('surah-name')
 		);
 		expect(content.overlayLayerOrder.indexOf('surah-name')).toBeLessThan(
@@ -1075,22 +1073,17 @@ describe('ProjectHistoryManager', () => {
 		expect(content.overlayLayerOrder).toEqual(saved);
 	});
 
-	it('keeps background images behind text until a layer move explicitly brings them above it', () => {
-		const track = new CustomTextTrack();
-		const image = new CustomImageClip(
-			new Category({
-				id: 'image',
-				styles: [new Style({ id: 'above-overlay', value: false, valueType: 'boolean' })]
-			})
-		);
+	it('only reorders image clips above the overlay and undoes layer changes', () => {
+		const content = globalState.currentProject!.content;
+		const track = new AssetTrack(TrackType.Video);
+		const image = new AssetClip(0, 1000, content.addAssetHeadless('logo.png')!.id);
 		track.clips.push(image);
-		globalState.currentProject!.content.timeline.tracks.push(track);
-		const imageId = `custom:${image.id}`;
-		expect(getOverlayLayerOrder(globalState.currentProject!.content)[0]).toBe(imageId);
-		moveOverlayLayer(globalState.currentProject!.content, imageId, -1, [imageId, 'arabic']);
-		expect(image.category!.getStyle('above-overlay')!.value).toBe(false);
-		moveOverlayLayer(globalState.currentProject!.content, imageId, 1, [imageId, 'arabic']);
-		expect(image.category!.getStyle('above-overlay')!.value).toBe(true);
+		content.timeline.tracks.push(track);
+		const imageId = `media:${image.id}`;
+		expect(getOverlayLayerOrder(content)).not.toContain(imageId);
+		image.adjustments.aboveOverlay = true;
+		expect(getOverlayLayerOrder(content)[0]).toBe(imageId);
+		moveOverlayLayer(content, imageId, 1, [imageId, 'arabic']);
 		expect(getOverlayLayerZIndex(imageId, globalState.overlayOrder)).toBeGreaterThan(
 			getOverlayLayerZIndex('arabic', globalState.overlayOrder)
 		);
@@ -1404,46 +1397,31 @@ describe('ProjectHistoryManager', () => {
 		expect(globalState.getVideoTrack.clips[2]).toMatchObject({ startTime: 5000, duration: 1000 });
 	});
 
-	it.each([CustomTextClip, CustomImageClip])(
-		'copies and cuts %s with independent styles and relative ranges',
-		(ClipClass) => {
-			const track = new CustomTextTrack();
-			globalState.currentProject!.content.timeline.tracks.push(track);
-			const contentStyle = ClipClass === CustomTextClip ? 'text' : 'filepath';
-			const source = new ClipClass(
-				new Category({
-					id: ClipClass === CustomTextClip ? 'custom-text-10' : 'custom-image-10',
-					styles: [
-						new Style({ id: contentStyle, value: 'content' }),
-						new Style({ id: 'always-show', value: false }),
-						new Style({
-							id: 'time-ranges',
-							value: [
-								{ startTime: 1000, endTime: 2000 },
-								{ startTime: 3000, endTime: 3500 }
-							]
-						})
-					]
-				})
-			);
-			track.clips = [source];
-			selectTimelineClip(track, source.id);
-			expect(editTimelineAsset('copy')).toBe(true);
-			expect(pasteTimelineAsset(5000)).toBe(true);
-			const pasted = track.clips[1] as CustomTextClip | CustomImageClip;
-			expect(pasted).toBeInstanceOf(ClipClass);
-			expect(pasted.category?.id).not.toBe(source.category?.id);
-			expect(pasted.category?.getStyle(contentStyle)?.value).toBe('content');
-			expect(pasted.getTimedOverlayRanges()).toEqual([
-				{ startTime: 5000, endTime: 6000 },
-				{ startTime: 7000, endTime: 7500 }
-			]);
-			expect(editTimelineAsset('cut')).toBe(true);
-			expect(track.clips).toEqual([source]);
-			expect(ProjectHistoryManager.undo()).toBe(true);
-			expect(globalState.getCustomClipTrack.clips).toHaveLength(2);
-		}
-	);
+	it('copies and cuts timed text with independent styles', () => {
+		const track = new CustomTextTrack();
+		globalState.currentProject!.content.timeline.tracks.push(track);
+		const source = new CustomTextClip(
+			new Category({
+				id: 'custom-text-10',
+				styles: [new Style({ id: 'text', value: 'content' })]
+			}),
+			1000,
+			2000
+		);
+		track.clips = [source];
+		selectTimelineClip(track, source.id);
+		expect(editTimelineAsset('copy')).toBe(true);
+		expect(pasteTimelineAsset(5000)).toBe(true);
+		const pasted = track.clips[1] as CustomTextClip;
+		expect(pasted).toBeInstanceOf(CustomTextClip);
+		expect(pasted.category?.id).not.toBe(source.category?.id);
+		expect(pasted.getText()).toBe('content');
+		expect(pasted).toMatchObject({ startTime: 5000, endTime: 6000, duration: 1000 });
+		expect(editTimelineAsset('cut')).toBe(true);
+		expect(track.clips).toEqual([source]);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(globalState.getCustomClipTrack.clips).toHaveLength(2);
+	});
 
 	it('selects a subtitle independently before copying it to the playhead', () => {
 		const project = globalState.currentProject!;

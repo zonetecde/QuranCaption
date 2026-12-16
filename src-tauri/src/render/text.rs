@@ -52,13 +52,16 @@ struct Run {
 #[serde(default)]
 struct Row {
     id: String,
+    z: i32,
     subtitle: bool,
     styles: Styles,
     runs: Vec<Run>,
     ranges: Vec<[f64; 2]>,
     background: Option<Vec<[f64; 2]>>,
     times: Vec<[f64; 2]>,
-    changes: HashMap<String, Vec<Value>>,
+    curves: HashMap<String, Vec<(f64, Value)>>,
+    #[serde(skip)]
+    animated_layout: Vec<String>,
     geometry: u64,
 }
 
@@ -135,6 +138,9 @@ impl Atlas {
                     "wbw-reveal-specific-word-style",
                 ] {
                     r.styles.get(k).hash(&mut h);
+                    if r.curves.contains_key(k) {
+                        r.animated_layout.push(k.to_owned());
+                    }
                 }
                 // Les couleurs des citations changent sans invalider la géométrie des glyphes.
                 let mut parts = r
@@ -147,7 +153,11 @@ impl Atlas {
                 parts.dedup();
                 for part in parts {
                     for k in INLINE_GEOMETRY {
-                        r.styles.get(&format!("{part}{k}")).hash(&mut h);
+                        let name = format!("{part}{k}");
+                        r.styles.get(&name).hash(&mut h);
+                        if r.curves.contains_key(&name) {
+                            r.animated_layout.push(name);
+                        }
                     }
                 }
                 r.styles
@@ -283,14 +293,13 @@ const INLINE_GEOMETRY: [&str; 7] = [
 struct State<'a> {
     part: &'a str,
     r: &'a Row,
-    n: usize,
     time: f64,
     fade: f64,
     active: usize,
 }
 impl<'a> State<'a> {
     /// Index temporel du mot actif, y compris les intervalles non récités.
-    fn new(r: &'a Row, n: usize, time: f64, fade: f64) -> Self {
+    fn new(r: &'a Row, time: f64, fade: f64) -> Self {
         let active = r
             .times
             .iter()
@@ -299,7 +308,6 @@ impl<'a> State<'a> {
         Self {
             part: "",
             r,
-            n,
             time,
             fade,
             active,
@@ -312,26 +320,32 @@ impl<'a> State<'a> {
             ..*self
         }
     }
-    /// Réutilise les valeurs constantes en dehors des transitions échantillonnées.
-    fn get(&self, key: &str) -> &Value {
-        let prefixed;
-        let key = if self.part.is_empty() {
-            key
-        } else {
-            prefixed = format!("{}{key}", self.part);
+    /// Conserve la portée du paragraphe pour les propriétés non redéfinies.
+    fn property<'b>(&self, key: &'b str) -> std::borrow::Cow<'b, str> {
+        if !self.part.is_empty() {
+            let prefixed = format!("{}{key}", self.part);
             if self.r.styles.contains_key(&prefixed) {
-                &prefixed
-            } else {
-                key
+                return prefixed.into();
             }
-        };
+        }
+        key.into()
+    }
+    /// Les propriétés discrètes restent constantes entre deux événements de scène.
+    fn get(&self, key: &str) -> &Value {
         self.r
-            .changes
-            .get(key)
-            .and_then(|v| v.get(self.n))
-            .filter(|v| !v.is_null())
-            .or_else(|| self.r.styles.get(key))
+            .styles
+            .get(self.property(key).as_ref())
             .unwrap_or(&Value::Null)
+    }
+    /// Recherche les images clés voisines au temps média, sans arrondir à la cadence de sortie.
+    fn segment(&self, key: &str) -> Option<(&Value, &Value, f32)> {
+        let keys = self.r.curves.get(key)?;
+        let i = keys.partition_point(|(time, _)| *time <= self.time);
+        let (start, from) = keys.get(i.saturating_sub(1))?;
+        let Some((end, to)) = keys.get(i).filter(|(end, _)| end > start) else {
+            return Some((from, from, 0.));
+        };
+        Some((from, to, unit((self.time - start) / (end - start))))
     }
     /// Valeur textuelle ou sélecteur.
     fn string(&self, k: &str) -> &str {
@@ -339,11 +353,23 @@ impl<'a> State<'a> {
     }
     /// Nombre du projet ou valeur de repli quand le composite n'expose pas cette propriété.
     fn num(&self, k: &str, d: f32) -> f32 {
-        let v = self.get(k);
+        let key = self.property(k);
+        if let Some((a, b, t)) = self.segment(&key) {
+            if let (Some(a), Some(b)) = (a.as_f64(), b.as_f64()) {
+                return (a + (b - a) * t as f64) as f32;
+            }
+        }
+        let Some(v) = self.r.styles.get(key.as_ref()) else {
+            return d;
+        };
         v.as_f64()
             .map(|n| n as f32)
             .or_else(|| v.as_str()?.parse().ok())
             .unwrap_or(d)
+    }
+    /// Conserve les deux courbes indépendantes du bloc et de la calligraphie.
+    fn scale(&self) -> f32 {
+        self.num("scale", 100.) / 100. * (self.num("symbol-scale", 100.) / 100.)
     }
     /// Interrupteur ou poids de visibilité.
     fn on(&self, k: &str) -> bool {
@@ -353,7 +379,19 @@ impl<'a> State<'a> {
     }
     /// Couleur non prémultipliée.
     fn ink(&self, k: &str) -> Color {
-        color(self.string(k))
+        let key = self.property(k);
+        if let Some((a, b, t)) = self.segment(&key) {
+            if let (Some(a), Some(b)) = (a.as_str(), b.as_str()) {
+                return mix(color(a), color(b), t);
+            }
+        }
+        color(
+            self.r
+                .styles
+                .get(key.as_ref())
+                .and_then(Value::as_str)
+                .unwrap_or(""),
+        )
     }
     /// Applique les durées du calque aux bornes de la plage fusionnée, indépendamment du WBW.
     fn text_fade(&self) -> f32 {
@@ -690,14 +728,11 @@ impl Cache {
         let mut width = w * s.num("box-width", 100.) / 100.;
         let mut height = h * s.num("box-height", 100.) / 100.;
         if !s.on("stretch") {
-            let mut k = if s.r.id == "qc-promotion" {
+            let k = if s.r.id == "qc-promotion" {
                 (width / iw).max(height / ih)
             } else {
                 (width / iw).min(height / ih)
             };
-            if s.r.id.starts_with("custom:") {
-                k = k.min(1.) * s.num("image-scale", 1.);
-            }
             width = iw * k;
             height = ih * k;
         }
@@ -803,6 +838,40 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    /// Vérifie un saut hors grille, les extrémités, le canal alpha et le cache de mise en page.
+    #[test]
+    fn sparse_style_curves() {
+        let caption = serde_json::from_value(json!({
+            "start":0, "end":70000, "fps":24, "size":[1920,1080], "output":[960,540],
+            "rows":[{"id":"arabic","runs":[{"part":"5:quran:"}],
+                "styles":{"opacity":1,"font-size":50,"5:quran:font-size":80},
+                "curves":{
+                    "opacity":[[1000,0],[61000,1],[62000,0]],
+                    "5:quran:font-size":[[1000,80],[61000,120]],
+                    "text-color":[[1000,"#ff000000"],[61000,"#0000ff"]]
+                }
+            }]
+        }))
+        .unwrap();
+        let atlas = Atlas::default().prepare(vec![caption]).unwrap();
+        let row = &atlas.at(1000.).unwrap().rows[0];
+        assert_eq!(row.animated_layout, ["5:quran:font-size"]);
+        for (t, value) in [
+            (0., 0.),
+            (1000., 0.),
+            (31000., 0.5),
+            (61000., 1.),
+            (61250., 0.75),
+            (65000., 0.),
+        ] {
+            let s = State::new(row, t, 500.);
+            assert_eq!(s.num("opacity", 1.), value);
+        }
+        let s = State::new(row, 31000., 500.);
+        assert_eq!(s.ink("text-color"), [0.5, 0., 0.5, 0.5]);
+        assert_eq!(s.inline(&row.runs[0]).num("font-size", 0.), 100.);
+    }
+
     /// Les apparitions peuvent se chevaucher et les sous-titres utilisent deux demi-fondus.
     #[test]
     fn overlapping_decorations_and_subtitle_fades() {
@@ -824,17 +893,17 @@ mod tests {
         }))
         .unwrap();
         for (t, value) in [(50., 0.), (150., 0.5), (600., 1.), (900., 0.5), (1100., 0.)] {
-            assert_eq!(State::new(&row, 0, t, 500.).text_fade(), value);
+            assert_eq!(State::new(&row, t, 500.).text_fade(), value);
         }
-        assert_eq!(State::new(&row, 0, 150., 500.).progress(0), 0.1);
+        assert_eq!(State::new(&row, 150., 500.).progress(0), 0.1);
         row.styles.insert("fade-in".into(), json!(0));
         row.styles.remove("fade-out");
-        assert_eq!(State::new(&row, 0, 100., 500.).text_fade(), 1.);
-        assert_eq!(State::new(&row, 0, 975., 500.).text_fade(), 0.5);
+        assert_eq!(State::new(&row, 100., 500.).text_fade(), 1.);
+        assert_eq!(State::new(&row, 975., 500.).text_fade(), 0.5);
         row.subtitle = false;
-        assert_eq!(State::new(&row, 0, 975., 500.).text_fade(), 0.25);
+        assert_eq!(State::new(&row, 975., 500.).text_fade(), 0.25);
         row.styles.insert("fade-out".into(), json!(0));
-        assert_eq!(State::new(&row, 0, 1100., 500.).text_fade(), 1.);
+        assert_eq!(State::new(&row, 1100., 500.).text_fade(), 1.);
     }
 
     /// Une unité traduite peut suivre plusieurs mots et disparaître dans les silences.
@@ -847,14 +916,14 @@ mod tests {
         }))
         .unwrap();
         for (t, opacity) in [(50., 0.8), (120., 0.), (160., 0.4), (200., 0.8), (300., 0.)] {
-            let state = State::new(&row, 0, t, 20.);
+            let state = State::new(&row, t, 20.);
             let run = &row.runs[0];
             let (i, p) = state.highlight(run);
             assert_eq!(state.opacity(run, i, p, 0.8), opacity);
         }
         row.styles
             .insert("wbw-show-current-word-only".into(), json!(false));
-        assert_eq!(State::new(&row, 0, 300., 20.).highlight(&row.runs[0]).1, 1.);
+        assert_eq!(State::new(&row, 300., 20.).highlight(&row.runs[0]).1, 1.);
     }
 
     /// Contrôle les paramètres réellement envoyés au shader de composition.
@@ -879,13 +948,13 @@ mod tests {
                 }
             }))
             .unwrap();
-            let params = State::new(&row, 0, 0., 0.).overlay();
+            let params = State::new(&row, 0., 0.).overlay();
             assert_eq!(params[0], [1., 0., 0., 0.5], "{mode}");
             assert_eq!(params[1], [code, 5., 1., 0.25], "{mode}");
             assert_eq!(params[2][0], 0.625, "{mode}");
 
             row.styles.insert("overlay-enable".into(), json!(0));
-            let off = State::new(&row, 0, 0., 0.).overlay();
+            let off = State::new(&row, 0., 0.).overlay();
             assert_eq!(off[0][3], 0.);
             assert_eq!(off[1][1], 0.);
         }

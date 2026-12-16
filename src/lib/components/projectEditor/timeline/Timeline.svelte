@@ -20,7 +20,7 @@
 	import TimelineNavigation from './TimelineNavigation.svelte';
 	import TrackHeader from './TrackHeader.svelte';
 	import TranslationLane from './TranslationLane.svelte';
-	import { timelineLanes, type Lane } from './timelineLanes';
+	import { timelineLanes, type Lane, type TextTemplate, insertText } from './timelineLanes';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import ModalManager from '$lib/components/modals/ModalManager';
@@ -64,7 +64,10 @@
 		transitionUi
 	} from './timelineTransitions.svelte';
 
-	let { transitionsEnabled = false }: { transitionsEnabled?: boolean } = $props();
+	let {
+		transitionsEnabled = false,
+		showTextTrack = false
+	}: { transitionsEnabled?: boolean; showTextTrack?: boolean } = $props();
 	let transitionDraft = $state.raw<{ track: Track; plan: TransitionPlan }>();
 	let transitionDropError = $state<'locked' | 'noCut' | 'noHandles'>();
 
@@ -135,6 +138,51 @@
 	let selectedLane = $state('');
 
 	const dragTransition = createTimelineDrag();
+	let textDraft = $state.raw<{ track: Track; start: number; template: TextTemplate }>();
+	let draggingText = $state(false);
+	/** @param {PointerEvent} event Position du pointeur. @param {TextTemplate} template Texte proposé.
+	 * @returns {typeof textDraft} Destination compatible et temps dans la scène. */
+	function textDestination(event: PointerEvent, template: TextTemplate) {
+		const row = document
+			.elementFromPoint(event.clientX, event.clientY)
+			?.closest<HTMLElement>('[data-kind=CustomClip]');
+		if (!row || !tracksViewport?.contains(row)) return;
+		const track = timeline.tracks.find((t) => t.id === Number(row.dataset.lane));
+		const left = event.clientX - row.getBoundingClientRect().left - headerWidth;
+		if (!track || track.locked || left < 0) return;
+		return { track, start: Math.round(pixelsToTime(left, timelineState().zoom)), template };
+	}
+	/** @returns {void} Efface le cadre temporaire du dépôt. */
+	function clearTextDrop(): void {
+		draggingText = false;
+		textDraft = undefined;
+	}
+	/** @param {PointerEvent|undefined} down Appui ou activation au clavier. @param {TextTemplate} template Modèle.
+	 * @returns {void} Dépose une occurrence sur une piste texte compatible. */
+	export function beginTextDrag(down: PointerEvent | undefined, template: TextTemplate): void {
+		if (!transitionsEnabled) return;
+		if (!down) {
+			const track = timeline.tracks.find((t) => t.type === TrackType.CustomClip && !t.locked);
+			if (track) insertText(project, track, timelineState().cursorPosition, template);
+			return;
+		}
+		const current = projectTask(project);
+		dragTransition(down, {
+			bothAxes: true,
+			start: () => {
+				draggingText = true;
+			},
+			move: (event) => {
+				textDraft = current() ? textDestination(event, template) : undefined;
+			},
+			cancel: clearTextDrop,
+			end: (up) => {
+				const drop = up && current() ? textDestination(up, template) : undefined;
+				clearTextDrop();
+				if (drop) insertText(project, drop.track, drop.start, template);
+			}
+		});
+	}
 	let dragPoint = $state.raw<PointerEvent>();
 
 	/** @returns {void} Clears the preview on cancellation or release. */
@@ -267,7 +315,7 @@
 		timelineLanes(
 			project,
 			draft?.plan?.tracks ?? timeline.tracks,
-			getTimelineCustomClips().length > 0,
+			showTextTrack || getTimelineCustomClips().length > 0,
 			$labels
 		)
 	);
@@ -872,7 +920,8 @@
 									class:provisional
 									class:compatible={!lane.edition &&
 										!lane.flags.locked &&
-										draft?.types.includes(track.type)}
+										(draft?.types.includes(track.type) ||
+											(draggingText && track.type === TrackType.CustomClip))}
 									class:target={draft?.plan?.targetTrack === track && !lane.edition}
 									class:dim={lane.flags.hidden}
 									style:--lane-color={lane.edition
@@ -896,6 +945,18 @@
 										selected={selectedLane === lane.key}
 									/>
 									<div class="lane-body">
+										{#if textDraft?.track === track}
+											<div
+												data-text-draft
+												class="pointer-events-none absolute inset-y-1 z-40 truncate rounded border px-2 py-1 text-xs"
+												style:left={position(textDraft.start) + 'px'}
+												style:width={timeToPixels(3000, timelineState().zoom) + 'px'}
+												style:background="color-mix(in srgb, var(--lane-color) 45%, transparent)"
+												style:border-color="var(--lane-color)"
+											>
+												{textDraft.template.name}
+											</div>
+										{/if}
 										{#if transitionsEnabled && !lane.edition && !outside[lane.key] && transitionTrackKind(track)}
 											<TimelineTransitionLane
 												projected={draftTransitions?.get(track)}

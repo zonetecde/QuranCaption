@@ -1,7 +1,8 @@
+import { writeKey } from '$lib/core/keyframes';
 import { normalizeTimeMs } from '$lib/core/time';
 import { SerializableBase } from '../serialization/SerializableBase';
 import type { TimedOverlayRange } from '$lib/services/styles/TimedOverlayRanges';
-import { resolveKeyframeVisibilityOpacity, resolvePreviewKeyframeValue } from './styleRuntime';
+import { resolvePreviewKeyframeValue } from './styleRuntime';
 import type { StyleKeyframe, StyleName, StyleValueType } from './types';
 
 export class Style extends SerializableBase {
@@ -42,30 +43,16 @@ export class Style extends SerializableBase {
 	 */
 	setKeyframe(time: number, value: Style['value']): void {
 		const normalizedTime = Math.max(0, normalizeTimeMs(time));
-		const existing = this.keyframes.find((keyframe) => keyframe.time === normalizedTime);
-		if (existing) existing.value = value;
-		else this.keyframes.push({ time: normalizedTime, value });
-		this.keyframes.sort((a, b) => a.time - b.time);
+		writeKey(this.keyframes, normalizedTime, value);
 	}
 
 	/**
 	 * Résout la valeur active à une position de la timeline.
 	 * @param {number} time Position absolue dans la timeline, en millisecondes.
-	 * @param {number} fadeDuration Durée du fondu entre images clés en millisecondes.
-	 * @returns {Style['value']} Valeur de base ou dernière image clé atteinte.
+	 * @returns {Style['value']} Valeur de base ou échantillon de la courbe.
 	 */
-	getValueAt(time: number, fadeDuration = 0): Style['value'] {
-		return resolvePreviewKeyframeValue(this, this.keyframes, time, this.value, fadeDuration);
-	}
-
-	/**
-	 * Résout les images clés booléennes sous forme d'opacité de visibilité.
-	 * @param {number} time Position absolue dans la timeline.
-	 * @param {number} fadeDuration Durée du fondu en millisecondes.
-	 * @returns {number} Opacité entre zéro et un.
-	 */
-	getVisibilityOpacityAt(time: number, fadeDuration = 0): number {
-		return resolveKeyframeVisibilityOpacity(this.keyframes, time, this.value, fadeDuration);
+	getValueAt(time: number): Style['value'] {
+		return resolvePreviewKeyframeValue(this, this.keyframes, time, this.value);
 	}
 
 	/**
@@ -85,7 +72,7 @@ export class Style extends SerializableBase {
 	 */
 	removeKeyframe(time: number): void {
 		const normalizedTime = Math.max(0, normalizeTimeMs(time));
-		this.keyframes = this.keyframes.filter((keyframe) => keyframe.time !== normalizedTime);
+		writeKey(this.keyframes, normalizedTime);
 	}
 
 	/**

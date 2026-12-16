@@ -65,7 +65,7 @@
 				styleId === 'show-decorative-brackets' &&
 				(selectedClipIds.length > 0
 					? selectedClipIds.some((clipId) =>
-							Boolean(targetStyles.getEffectiveValue(styleId, clipId, undefined, 0))
+							Boolean(targetStyles.getEffectiveValue(styleId, clipId))
 						)
 					: Boolean(style.value));
 			const decorativeBracketsStyle = decorativeBracketsEnabled

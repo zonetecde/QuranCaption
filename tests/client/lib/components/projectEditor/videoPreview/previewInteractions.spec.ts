@@ -49,11 +49,11 @@ test.each(['recitation', 'speech'] as const)(
 						new PredefinedSubtitleClip(1000, 2000, 'Other', 'آمين')
 					];
 		content.timeline.getSubtitleTrack().clips = clips;
-		const image = await VideoStyleFactory.createCustomCategory('image');
-		image.getStyle('always-show')!.value = true;
+		const textCategory = VideoStyleFactory.createCustomCategory();
 		const track = content.timeline.getCustomClipTrack()!;
-		track.addCustomClip(image, 'image');
+		track.addCustomClip(textCategory);
 		const id = 'custom:' + track.clips[0].id;
+		content.overlayLayerOrder = [id, 'arabic'];
 		const project = new Project(detail, content);
 		globalState.currentProject = project;
 		project.projectEditorState.timeline.cursorPosition = 1500;
@@ -111,7 +111,7 @@ test.each(['recitation', 'speech'] as const)(
 		expect(document.querySelector('[role=menu] button[aria-expanded]')).toBeTruthy();
 		document.dispatchEvent(new PointerEvent('pointerdown', click));
 		await tick();
-		const position = image.getStyle('vertical-position')!;
+		const position = textCategory.getStyle('vertical-position')!;
 		const initial = Number(position.value);
 		overlay.dispatchEvent(
 			new PointerEvent('pointerdown', { ...click, clientY: 110, pointerId: 1 })

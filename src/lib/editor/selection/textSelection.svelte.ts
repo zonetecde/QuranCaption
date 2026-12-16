@@ -119,10 +119,7 @@ export function textStyle(project: Project, id: string, name: StyleName): Style 
 		const clip = getCustomStyleClips(project.content).find(
 			(clip) => clip.id === Number(id.slice(7))
 		);
-		if (!(clip instanceof CustomTextClip))
-			return name === 'horizontal-position' || name === 'vertical-position'
-				? clip?.category?.getStyle(name)
-				: undefined;
+		if (!(clip instanceof CustomTextClip)) return;
 		const children = clip.category?.getCompositeStyle()?.value;
 		return (
 			clip.category?.getStyle(name) ??

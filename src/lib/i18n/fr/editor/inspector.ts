@@ -1,5 +1,13 @@
 export default {
 	touchTimeline: {
+		texts: 'Textes',
+		basic: 'Texte simple',
+		titleText: 'Titre',
+		subtitleText: 'Sous-titre',
+		verseRef: 'Référence du verset',
+		surahText: 'Nom de la sourate',
+		insertTextHint: 'Glisser sur une piste de texte ou double-cliquer pour insérer au curseur',
+
 		inspector: 'Inspecteur',
 		composition: 'Composition',
 		inspectHint:

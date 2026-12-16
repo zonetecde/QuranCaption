@@ -9,7 +9,6 @@ import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { Utilities } from '$lib/core/Utilities';
 import { VideoStyle } from '$lib/classes/styles';
-import { CustomImageClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { readDir, remove, copyFile, exists, mkdir } from '@tauri-apps/plugin-fs';
 import { appDataDir, join } from '@tauri-apps/api/path';
 import { invoke } from '@tauri-apps/api/core';
@@ -106,12 +105,6 @@ interface ProjectPackageAsset {
 	id: number;
 	fileName: string;
 	size: number;
-}
-
-interface ProjectPackageCustomImageDescriptor {
-	clipId: number;
-	sourcePath: string;
-	fileName: string;
 }
 
 interface ProjectPackageCustomImage {
@@ -557,27 +550,6 @@ export class ProjectService {
 			sourcePath: asset.filePath,
 			fileName: this.getProjectPackageAssetFileName(asset.fileName, asset.id, index)
 		}));
-		const customImages: ProjectPackageCustomImageDescriptor[] = project.content.timeline.tracks
-			.flatMap((track) => track.clips)
-			.filter((clip): clip is CustomImageClip => clip instanceof CustomImageClip)
-			.map((clip, index) => {
-				const sourcePath = clip.getFilePath();
-				if (typeof sourcePath !== 'string' || sourcePath.trim().length === 0) {
-					throw new Error('Custom image does not have a valid file path.');
-				}
-
-				const sourceFileName = sourcePath.split(/[\\/]/).pop() || 'custom-image';
-				return {
-					clipId: clip.id,
-					sourcePath,
-					fileName: this.getProjectPackageAssetFileName(
-						sourceFileName,
-						clip.id,
-						index,
-						'custom-image'
-					)
-				};
-			});
 		const linkedImages: ProjectPackageStyleImageDescriptor[] = [];
 		const bannerPath = project.content.videoStyle
 			.getStylesOfTarget('global')
@@ -613,7 +585,6 @@ export class ProjectService {
 			destination,
 			projectJson: JSON.stringify(projectPayload),
 			assets,
-			customImages,
 			linkedImages,
 			fonts
 		});
@@ -780,6 +751,11 @@ export class ProjectService {
 						typeof group === 'object' &&
 						(group as Record<string, unknown>).target === 'global'
 				);
+				const values = rawGlobalStyleGroup?.values;
+				if (values && typeof values === 'object' && typeof values[image.styleId] === 'string') {
+					values[image.styleId] = await join(assetsPath, image.fileName);
+					continue;
+				}
 				const rawGlobalCategories =
 					rawGlobalStyleGroup &&
 					typeof rawGlobalStyleGroup === 'object' &&

@@ -33,7 +33,7 @@ describe('refactored architecture services', () => {
 		expect(font.keyframes).toEqual([{ time: 1000, value: 90 }]);
 		rotation.value = -30;
 		rotation.setKeyframe(2000, 45);
-		expect(rotation.getValueAt(0)).toBe(-30);
+		expect(rotation.getValueAt(0)).toBe(45);
 		expect(rotation.getValueAt(3000)).toBe(45);
 		expect(await category.loadCompositeStyle(compositeDefaults as RawStyleDefinition[])).toBe(
 			false

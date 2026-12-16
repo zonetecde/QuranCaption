@@ -1,3 +1,4 @@
+import { sampleCurve, writeKey, type Keyframe } from './keyframes';
 /** Bornes et valeurs neutres des réglages animables, en pourcentage ou en degrés. */
 export const clipParameters = {
 	x: [0, -200, 200],
@@ -20,9 +21,11 @@ export const clipParameters = {
 } as const;
 
 export type ClipParameter = keyof typeof clipParameters;
-export type ClipKey = { time: number; value: number };
+export type ClipKey = Keyframe<number>;
 export type Adjustments = Partial<Record<Exclude<ClipParameter, 'volumePercent'>, number>> & {
 	fill?: boolean;
+	naturalSize?: boolean;
+	aboveOverlay?: boolean;
 	flipX?: boolean;
 	flipY?: boolean;
 	unlinked?: boolean;
@@ -70,12 +73,7 @@ export function clipValue(clip: MediaClip, id: ClipParameter, time: number): num
 		return id === 'volumePercent'
 			? clip.volumePercent
 			: (clip.adjustments[id] ?? clipParameters[id][0]);
-	const index = keys.findIndex((key) => key.time >= time);
-	if (index < 0) return keys[keys.length - 1].value;
-	if (!index) return keys[0].value;
-	const a = keys[index - 1],
-		b = keys[index];
-	return a.value + (b.value - a.value) * ((time - a.time) / (b.time - a.time));
+	return sampleCurve(keys, time, keys[0].value);
 }
 
 /**
@@ -102,17 +100,11 @@ export function setClipValue(
 		delete clip.curves[id];
 		value = initial;
 	} else if (keys?.length || action === 'toggle') {
-		const key = keys?.find((key) => key.time === time);
-		if (!key) {
-			clip.curves[id] = [...(keys ?? []), { time, value }].sort((a, b) => a.time - b.time);
-			return;
-		}
-		if (action === 'edit') {
-			key.value = value;
-			return;
-		}
-		if (keys!.length > 1) {
-			clip.curves[id] = keys!.filter((item) => item.time !== time);
+		const curve = keys ? [...keys] : [];
+		const remove = action === 'toggle' && curve.some((k) => k.time === time);
+		writeKey(curve, time, remove ? undefined : value);
+		if (curve.length) {
+			clip.curves[id] = curve;
 			return;
 		}
 		delete clip.curves[id];
@@ -141,7 +133,9 @@ export function validClipParameters(settings: unknown = {}, curves: unknown = {}
 	for (const [id, value] of Object.entries(settings)) {
 		if (id === 'color') {
 			if (typeof value !== 'string' || !/^#[0-9a-f]{6}$/i.test(value)) return false;
-		} else if (['fill', 'flipX', 'flipY', 'unlinked', 'chroma'].includes(id)) {
+		} else if (
+			['fill', 'naturalSize', 'aboveOverlay', 'flipX', 'flipY', 'unlinked', 'chroma'].includes(id)
+		) {
 			if (typeof value !== 'boolean') return false;
 		} else if (id === 'fadeInCurve' || id === 'fadeOutCurve') {
 			if (!Number.isFinite(value) || Math.abs(value) > 100) return false;

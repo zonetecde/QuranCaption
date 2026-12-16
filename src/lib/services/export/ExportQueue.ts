@@ -15,7 +15,7 @@ import {
 	ExportState,
 	type ExportCancelSource
 } from '$lib/classes/export/Exportation.svelte';
-import { AssetClip, CustomImageClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import type { Project } from '$lib/classes/project/Project';
 import ExportService, { type AddExportOptions } from './ExportService';
 
@@ -29,7 +29,6 @@ export function mediaPaths(project: Project): string[] {
 		if (track.hidden) continue;
 		for (const clip of track.clips) {
 			if (clip instanceof AssetClip) paths.add(project.content.getAssetById(clip.assetId).filePath);
-			if (clip instanceof CustomImageClip) paths.add(clip.getFilePath());
 		}
 	}
 	const banner = project.content.videoStyle

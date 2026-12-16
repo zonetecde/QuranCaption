@@ -12,6 +12,7 @@ import { Project } from '$lib/classes/project/Project';
 import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
+import { StylesData } from '$lib/classes/styles/StylesData.svelte';
 import { getProjectSession } from '$lib/editor/session/projectSession';
 
 describe('translations inherited when splitting subtitles', () => {
@@ -62,6 +63,14 @@ describe('translations inherited when splitting subtitles', () => {
 				new ProjectDetail('Split', 'test'),
 				new ProjectContent(new Timeline([track]))
 			);
+			const styles = new StylesData('arabic');
+			styles.overrideKeyframes[clip.id] = {
+				opacity: [
+					{ time: 0, value: 0 },
+					{ time: 4000, value: 100 }
+				]
+			};
+			project.content.videoStyle.styles.push(styles);
 			globalState.currentProject = project;
 			project.projectEditorState.timeline.cursorPosition = 2000;
 			vi.spyOn(globalState, 'updateVideoPreviewUI').mockImplementation(() => undefined);
@@ -89,6 +98,9 @@ describe('translations inherited when splitting subtitles', () => {
 			expect(getProjectSession(project).history.canUndo).toBe(true);
 			expect(track.clips).toHaveLength(2);
 			const right = track.clips[1] as SubtitleClip;
+			const boundary = { time: right.startTime, value: right.startTime / 40 };
+			expect(styles.overrideKeyframes[clip.id].opacity?.at(-1)).toEqual(boundary);
+			expect(styles.overrideKeyframes[right.id].opacity?.[0]).toEqual(boundary);
 			for (const [edition, parent] of parentTranslations) {
 				for (const child of [clip, right]) {
 					expect(child.translations[edition]).toMatchObject({

@@ -1,7 +1,6 @@
 import type subtitles from './definitions/styles';
 import type globalStyles from './definitions/globalStyles';
 import type customText from './definitions/customText';
-import type customImage from './definitions/customImage';
 import type composites from './definitions/compositeStyles';
 /** Valeurs possibles pour les catégories de l'éditeur de styles. */
 export type StyleCategoryName =
@@ -25,8 +24,7 @@ export type StyleCategoryName =
 type CategoryDefinition =
 	| (typeof subtitles)[number]
 	| (typeof globalStyles)[number]
-	| typeof customText
-	| typeof customImage;
+	| typeof customText;
 
 /** Identifiers follow the editable catalog, including nested text properties. */
 export type StyleName =

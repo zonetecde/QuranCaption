@@ -9,7 +9,8 @@ import { AssetTrack, CustomTextTrack, SubtitleTrack } from '$lib/classes/timelin
 import RiwayahProvider from '$lib/services/quran/RiwayahProvider';
 import QPC from '$lib/services/styles/FontProvider';
 import { PredefinedSubtitleClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
-import { Category, Style, StylesData } from '$lib/classes/styles';
+import { Category, Style, StylesData, VideoStyle } from '$lib/classes/styles';
+import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
 import { nativeCaptions } from '$lib/render/nativeCaptions';
 import { nativeMedia } from '$lib/render/nativeProject';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
@@ -170,7 +171,105 @@ test.each([
 	}
 );
 
-test('uses the frozen Arabic and translated word timings and interpolates overrides without an active project', () => {
+test('projects long animations as sparse keys at any frame rate and cuts only on discrete changes', () => {
+	setup('uniform');
+	const project = globalState.currentProject!;
+	const track = project.content.timeline.getSubtitleTrack();
+	track.clips = [new SubtitleClip(0, 62000, 1, 1, 0, 0, 'بسم', [], false, false, {})];
+	const styles = project.content.videoStyle.getStylesOfTarget('arabic');
+	styles.categories[0].styles.push(
+		new Style({ id: 'text-color', value: '#ffffff', valueType: 'color' }),
+		new Style({ id: 'opacity', value: 1 })
+	);
+	styles.setKeyframe('opacity', 1000, 0);
+	styles.setKeyframe('opacity', 61000, 1);
+	styles.setKeyframe('text-color', 1000, '#ff0000');
+	styles.setKeyframe('text-color', 61000, '#0000ff');
+	styles.setKeyframe('show-decorative-brackets', 0, true);
+	styles.setKeyframe('show-decorative-brackets', 30000, false);
+	project.content.videoStyle
+		.getStylesOfTarget('global')
+		.categories[0].styles.push(new Style({ id: 'fade-duration', value: 10000 }));
+	const scenes = nativeCaptions(project, 60);
+	expect(scenes.map((scene) => scene.start)).toEqual([0, 30000, 62000]);
+	const rows = scenes.map((scene) => scene.rows.find((row) => row.id === 'arabic'));
+	expect(rows[0]?.runs).toHaveLength(3);
+	expect(rows[1]?.runs).toHaveLength(1);
+	expect(rows[0]?.curves).toEqual({
+		opacity: [
+			[1000, 0],
+			[61000, 1]
+		],
+		'text-color': [
+			[1000, '#ff0000'],
+			[61000, '#0000ff']
+		]
+	});
+	expect(nativeCaptions(project, 24, [50000, 51000])[0].rows).toEqual(scenes[1].rows);
+});
+
+test('keeps custom text and composite curves scoped to the clip with independent fades', async () => {
+	setup('uniform');
+	const project = globalState.currentProject!;
+	const category = VideoStyleFactory.createCustomCategory();
+	const track = project.content.timeline.getCustomClipTrack()!;
+	const clip = track.addCustomClip(category, 25, 125);
+	const position = category.getStyle('vertical-position')!;
+	position.setKeyframe(25, -50);
+	position.setKeyframe(125, 50);
+	category.getStyle('fade-in')!.value = 15;
+	category.getStyle('fade-out')!.value = 20;
+	const color = (category.getCompositeStyle()!.value as Style[]).find(
+		(s) => s.id === 'text-color'
+	)!;
+	color.setKeyframe(25, '#000000');
+	color.setKeyframe(125, '#ffffff');
+	const rows = nativeCaptions(project).flatMap((scene) =>
+		scene.rows.filter((row) => row.id === 'custom:' + clip.id)
+	);
+	expect(rows).toHaveLength(1);
+	expect(rows[0]).toMatchObject({
+		ranges: [[25, 125]],
+		styles: { 'fade-in': 15, 'fade-out': 20 },
+		curves: {
+			'vertical-position': [
+				[25, -50],
+				[125, 50]
+			],
+			'text-color': [
+				[25, '#000000'],
+				[125, '#ffffff']
+			]
+		}
+	});
+});
+
+test('clips decoration curves to adjacent keys and keeps explicit CSS overrides', () => {
+	setup('uniform');
+	const project = globalState.currentProject!;
+	const global = project.content.videoStyle.getStylesOfTarget('global');
+	global.categories[0].styles.push(
+		new Style({ id: 'ayah-container-image', value: 'frame.png' }),
+		new Style({ id: 'always-show', value: true }),
+		new Style({ id: 'ayah-container-width', value: 60 }),
+		new Style({ id: 'overlay-custom-css', value: 'opacity: 0.25' })
+	);
+	for (const t of [0, 100, 200, 300]) {
+		global.setKeyframe('ayah-container-width', t, 60 + t / 10);
+		global.setKeyframe('overlay-opacity', t, t / 300);
+	}
+	const [scene] = nativeCaptions(project, 30, [175, 180]);
+	expect(scene.rows.find((row) => row.id === 'ayah')?.curves?.['box-width']).toEqual([
+		[100, 70],
+		[200, 80],
+		[300, 90]
+	]);
+	const overlay = scene.rows.find((row) => row.id === 'global')!;
+	expect(overlay.styles['overlay-opacity']).toBe(0.25);
+	expect(overlay.curves?.['overlay-opacity']).toBeUndefined();
+});
+
+test('uses the frozen Arabic and translated word timings and interpolates overrides without an active project', async () => {
 	setup('uniform');
 	const project = globalState.currentProject!;
 	const clip = globalState.getSubtitleTrack.clips[0] as SubtitleClip;
@@ -190,22 +289,18 @@ test('uses the frozen Arabic and translated word timings and interpolates overri
 	project.content.projectTranslation.addedTranslationEditions.push(
 		new Edition('fr', 'fr', '', 'fr', 'ltr', '', '', '', '')
 	);
+	project.content.videoStyle = await VideoStyle.getDefaultVideoStyle(
+		project.content.projectTranslation.addedTranslationEditions
+	);
 	const styles = project.content.videoStyle;
-	styles.styles.push(
-		new StylesData('fr', [
-			new Category({ id: 'text', styles: [new Style({ id: 'enable-wbw-highlight', value: true })] })
-		])
-	);
+	styles.getStylesOfTarget('fr').setStyle('enable-wbw-highlight', true);
 	const arabic = styles.getStylesOfTarget('arabic');
-	arabic.categories[0].styles.push(
-		new Style({ id: 'enable-wbw-highlight', value: true }),
-		new Style({ id: 'opacity', value: 1 })
-	);
+	arabic.setStyle('font-family', 'Hafs');
+	arabic.setStyle('enable-wbw-highlight', true);
 	arabic.overrides[clip.id] = { opacity: 0.2 };
+	arabic.setKeyframe('opacity', 0, 0.2, [clip.id]);
 	arabic.setKeyframe('opacity', 100, 1, [clip.id]);
-	styles
-		.getStylesOfTarget('global')
-		.categories[0].styles.push(new Style({ id: 'fade-duration', value: 100 }));
+	styles.getStylesOfTarget('global').setStyle('fade-duration', 100);
 	initializeClassRegistry();
 	const snapshot = decodeProject(JSON.parse(JSON.stringify(encodeProject(project.clone()))));
 	const [preview] = nativeCaptions(project, 20, [0, 80]);
@@ -223,7 +318,10 @@ test('uses the frozen Arabic and translated word timings and interpolates overri
 	const original = exported.rows.find((row) => row.id === 'arabic');
 	expect(original?.times).toEqual([[10, 120]]);
 	expect(original?.styles.opacity).toBe(0.2);
-	expect(original?.changes?.opacity[1]).toBeCloseTo(0.6);
+	expect(original?.curves?.opacity).toEqual([
+		[0, 0.2],
+		[100, 1]
+	]);
 });
 
 test.each([
@@ -249,6 +347,18 @@ test.each([
 		expect(rows[0].runs).toContainEqual({ text: 'A', font });
 		expect(rows[0].styles).toMatchObject({ scale: 80 * 1.25, 'letter-spacing': 0 });
 		expect(rows[1].styles).toMatchObject({ scale: 80, 'letter-spacing': 2 });
+		styles.setKeyframe('scale', 0, 80);
+		styles.setKeyframe('scale', 150, 100);
+		const [scene] = nativeCaptions(project, 60);
+		expect(scene.rows.find((row) => row.id === 'arabic')).toMatchObject({
+			styles: { 'symbol-scale': 125 },
+			curves: {
+				scale: [
+					[0, 80],
+					[150, 100]
+				]
+			}
+		});
 	}
 );
 

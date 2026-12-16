@@ -2,6 +2,7 @@ export default {
 	styleName: {
 		'video-dimension': 'جودة الفيديو واتجاهه',
 		'media-fill': 'ملء الإطار',
+		'media-natural-size': 'الحد من التكبير إلى الحجم الأصلي',
 		'media-scale': 'تكبير',
 		'media-rotation': 'الدوران',
 		'fade-duration': 'مدة تلاشي الترجمة',

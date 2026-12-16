@@ -24,6 +24,7 @@ pub struct Gpu {
     picture: Texture,
     filter: Sampler,
     media_pipeline: RenderPipeline,
+    overlay_pipeline: RenderPipeline,
     media_params: Buffer,
     group: BindGroup,
     text: Text,
@@ -150,7 +151,8 @@ impl Gpu {
                 min_filter: FilterMode::Linear,
                 ..Default::default()
             });
-            let media_pipeline = Self::media_pipeline(&device);
+            let media_pipeline = Self::media_pipeline(&device, TextureFormat::Rgba8Unorm, "fs");
+            let overlay_pipeline = Self::media_pipeline(&device, format, "overlay");
             let media_params = Self::media_params(&device, 256);
             let (group, blur_group) = Self::bindings(
                 &device,
@@ -174,6 +176,7 @@ impl Gpu {
                 picture,
                 filter,
                 media_pipeline,
+                overlay_pipeline,
                 media_params,
                 group,
                 srgb: format.is_srgb(),
@@ -301,7 +304,7 @@ impl Gpu {
     }
 
     /// Compose une piste sur la pile existante en alpha prémultiplié.
-    fn media_pipeline(d: &Device) -> RenderPipeline {
+    fn media_pipeline(d: &Device, format: TextureFormat, entry: &str) -> RenderPipeline {
         let shader = d.create_shader_module(include_wgsl!("shaders/media.wgsl"));
         d.create_render_pipeline(&RenderPipelineDescriptor {
             label: Some("video tracks"),
@@ -314,10 +317,10 @@ impl Gpu {
             },
             fragment: Some(FragmentState {
                 module: &shader,
-                entry_point: Some("fs"),
+                entry_point: Some(entry),
                 compilation_options: Default::default(),
                 targets: &[Some(ColorTargetState {
-                    format: TextureFormat::Rgba8Unorm,
+                    format,
                     blend: Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING),
                     write_mask: ColorWrites::ALL,
                 })],
@@ -395,13 +398,14 @@ impl Gpu {
         );
     }
 
-    /// Assemble les clips actifs dans une seule texture avant le filtre global et les sous-titres.
+    /// Assemble le fond et réserve les médias à intercaler entre les calques de texte.
     fn compose(
         &mut self,
         encoder: &mut CommandEncoder,
         view: &View,
         layers: &media::Layers,
-    ) -> Result<(), String> {
+        logical: [f32; 2],
+    ) -> Result<Vec<(i32, BindGroup)>, String> {
         let [width, height] = [view.rect[2], view.rect[3]].map(|size| size.ceil().max(1.));
         let limit = self.device.limits().max_texture_dimension_2d as f32;
         let scale = (limit / width.max(height)).min(1.);
@@ -420,10 +424,10 @@ impl Gpu {
                 &self.filter,
             );
         }
-        const BYTES: usize = 15 * 16;
+        const BYTES: usize = 16 * 16;
         let limits = self.device.limits();
         let stride = BYTES.next_multiple_of(limits.min_uniform_buffer_offset_alignment as usize);
-        let count = if self.alpha { 0 } else { layers.picture.len() };
+        let count = layers.picture.len();
         let total = stride * count;
         if total as u64 > limits.max_buffer_size {
             log::error!("Video compositor: GPU parameter buffer limit");
@@ -434,6 +438,8 @@ impl Gpu {
         }
 
         let layout = self.media_pipeline.get_bind_group_layout(0);
+        let overlay_layout = self.overlay_pipeline.get_bind_group_layout(0);
+        let mut overlays = Vec::new();
         let mut groups = Vec::with_capacity(count);
         let mut params = vec![0; total];
         for (i, layer) in layers.picture.iter().take(count).enumerate() {
@@ -442,19 +448,35 @@ impl Gpu {
             let next = layers.texture(next_clip.id);
             let a = main.create_view(&Default::default());
             let b = next.create_view(&Default::default());
-            let mut values = [[0.; 4]; 15];
+            let mut values = [[0.; 4]; 16];
             values[0] = [view.rect[2], view.rect[3], layer.weight, layer.effect];
             values[1] = layer.settings;
             values[2] = layer.color;
-            values[3..9].copy_from_slice(&layer.main.values);
-            values[6][0] = main.width() as f32 / main.height() as f32;
-            values[9..15].copy_from_slice(&next_clip.values);
-            values[12][0] = next.width() as f32 / next.height() as f32;
+            for (base, clip, texture) in [(3, &layer.main, main), (9, next_clip, next)] {
+                let (w, h) = (texture.width() as f32, texture.height() as f32);
+                values[base..base + 6].copy_from_slice(&clip.values);
+                values[base + 3][0] = w / h;
+                if clip.natural_size {
+                    // Au zoom neutre, ne pas agrandir les petits logos jusqu'au bord du cadre.
+                    let scale = (w / logical[0]).max(h / logical[1]).min(1.);
+                    values[base + 4][0] *= scale;
+                    values[base + 4][1] *= scale;
+                }
+            }
+            let z = layer.main.overlay_z.or(next_clip.overlay_z);
+            if z.is_some() {
+                values[7][2..].copy_from_slice(&view.rect[..2]);
+                values[15] = view.clip;
+            }
             let offset = i * stride;
             params[offset..offset + BYTES].copy_from_slice(bytemuck::cast_slice(&values));
-            groups.push(self.device.create_bind_group(&BindGroupDescriptor {
+            let group = self.device.create_bind_group(&BindGroupDescriptor {
                 label: None,
-                layout: &layout,
+                layout: if z.is_some() {
+                    &overlay_layout
+                } else {
+                    &layout
+                },
                 entries: &[
                     BindGroupEntry {
                         binding: 0,
@@ -477,7 +499,12 @@ impl Gpu {
                         resource: BindingResource::Sampler(&self.filter),
                     },
                 ],
-            }));
+            });
+            if let Some(depth) = z {
+                overlays.push((depth, group));
+            } else {
+                groups.push(group);
+            }
         }
         if !params.is_empty() {
             self.queue.write_buffer(&self.media_params, 0, &params);
@@ -500,7 +527,8 @@ impl Gpu {
             pass.set_bind_group(0, group, &[]);
             pass.draw(0..3, 0..1);
         }
-        Ok(())
+        overlays.sort_by_key(|(z, _)| *z);
+        Ok(overlays)
     }
 
     /// Adapte la swapchain sans recréer les textures des vidéos.
@@ -541,7 +569,7 @@ impl Gpu {
         ];
         self.queue
             .write_buffer(&self.params, 0, bytemuck::cast_slice(&uniforms));
-        let (overlay, size, quads) = {
+        let (overlay, size, quads, offsets) = {
             self.text.cache.borrow_mut().frame(
                 &self.atlas,
                 time_ms,
@@ -594,7 +622,7 @@ impl Gpu {
         }
 
         let mut encoder = self.device.create_command_encoder(&Default::default());
-        self.compose(&mut encoder, view, layers)?;
+        let overlays = self.compose(&mut encoder, view, layers, size)?;
         let blur = fast_blur
             .then(|| self.blur.as_ref().zip(self.blur_group.as_ref()))
             .flatten();
@@ -619,11 +647,28 @@ impl Gpu {
                 pass.set_bind_group(0, &self.group, &[]);
             }
             pass.draw(0..3, 0..1);
-            if !quads.is_empty() {
-                pass.set_pipeline(&self.text.pipeline);
-                pass.set_bind_group(0, &self.text.group, &[]);
-                pass.set_vertex_buffer(0, self.text.vertices.slice(..));
-                pass.draw(0..4, 0..quads.len() as u32);
+            let mut start = 0;
+            for (z, image) in overlays
+                .iter()
+                .map(|(z, group)| (*z, Some(group)))
+                .chain([(i32::MAX, None)])
+            {
+                let end = offsets
+                    .iter()
+                    .find(|(depth, _)| *depth > z)
+                    .map_or(quads.len() as u32, |(_, offset)| *offset);
+                if end > start {
+                    pass.set_pipeline(&self.text.pipeline);
+                    pass.set_bind_group(0, &self.text.group, &[]);
+                    pass.set_vertex_buffer(0, self.text.vertices.slice(..));
+                    pass.draw(0..4, start..end);
+                    start = end;
+                }
+                if let Some(group) = image {
+                    pass.set_pipeline(&self.overlay_pipeline);
+                    pass.set_bind_group(0, group, &[]);
+                    pass.draw(0..3, 0..1);
+                }
             }
         }
         Ok(encoder)
@@ -697,11 +742,6 @@ fn preview_geometry_matches_export() {
         },
     )
     .unwrap();
-    let dir = tempfile::tempdir().unwrap();
-    let image = dir.path().join("decoration.png");
-    image::RgbaImage::from_pixel(120, 40, image::Rgba([255; 4]))
-        .save(&image)
-        .unwrap();
     let mut input = json!({
         "start": 0, "end": 300, "fps": 10,
         "size": [608, 1080], "output": [1080, 1920],
@@ -715,10 +755,11 @@ fn preview_geometry_matches_export() {
                 "styles":{"text-color":"#ffffff","max-height":100,"background-enable":true,
                     "background-color":"#444444","speech":true},
                 "runs":[{"font":"Hafs","text":"الحمد 123"}]},
-            {"id":"custom:5","styles":{"bitmap":image,"image-scale":1.5},
-                "changes":{"opacity":[1,0,1],"vertical-position":[0,0,-80]}},
+            {"id":"custom:5","styles":{"font-size":40,"text-color":"#ffffff"},
+                "runs":[{"font":"Hafs","text":"ا"}],
+                "curves":{"font-size":[[10,40],[210,80]],"vertical-position":[[10,0],[210,-80]]}},
             {"id":"verse-number","styles":{"text-color":"#ffffff"},
-                "changes":{"rotation":[0,90,0],"scale":[100,50,100]},
+                "curves":{"rotation":[[10,0],[110,90],[210,0]],"scale":[[10,100],[110,50],[210,100]]},
                 "runs":[{"font":"Hafs","text":"١"}]},
             {"id":"overlay-svg","styles":{"stretch":true,"bitmap":"<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'><rect width='8' height='8'/></svg>"}}
         ]
@@ -754,10 +795,12 @@ fn preview_geometry_matches_export() {
     assert_eq!(frames[0][2]["collisionY"], 120.);
     assert_eq!(frames[0][2]["transform"][5], 660.);
     assert_eq!(frames[0][2]["background"], json!([-304., -50., 608., 100.]));
-    assert_eq!(frames[0][3]["frame"], json!([-90., -30., 180., 60.]));
+    assert_eq!(frames[0][3]["fittedFontSize"], 40.);
+    assert_eq!(frames[1][3]["fittedFontSize"], 60.);
+    assert_eq!(frames[2][3]["fittedFontSize"], 80.);
     assert_ne!(frames[0][1]["ink"], frames[1][1]["ink"]);
-    assert_eq!(frames[1][3]["id"], "verse-number");
-    assert_eq!(frames[1][3]["transform"][1], 0.5);
+    assert_eq!(frames[1][4]["id"], "verse-number");
+    assert_eq!(frames[1][4]["transform"][1], 0.5);
     assert_eq!(frames[2][3]["transform"][5], 460.);
     assert_eq!(frames[3], json!([]));
 
@@ -768,7 +811,7 @@ fn preview_geometry_matches_export() {
         "styles":{"text-color":"#ffffff","width":50,"max-height":50,"font-size":100,
                   "background-enable":true,"background-color":"#444444","background-opacity":0.2,
                   "anchor-x":0,"anchor-y":0,"fade-in":20,"fade-out":180},
-        "changes":{"rotation":[0,90,0],"scale":[100,200,100]},
+        "curves":{"rotation":[[10,0],[110,90],[210,0]],"scale":[[10,100],[110,200],[210,100]]},
         "runs":[{"font":"Hafs","text":"الحمد لله الحمد لله"}]
     });
     let mut ink = None;

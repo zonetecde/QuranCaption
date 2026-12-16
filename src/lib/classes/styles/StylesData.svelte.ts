@@ -4,7 +4,7 @@ import { SerializableBase } from '../serialization/SerializableBase';
 import type { RawCategoryDefinition } from '$lib/services/styles/StyleDefinitionCatalog';
 import { Category } from './Category.svelte';
 import { Style } from './Style.svelte';
-import { styleLookupCache } from './styleRuntime';
+import { styleLookupCache, isGlobalClipStyleId, resolvePreviewKeyframeValue } from './styleRuntime';
 import type { StyleKeyframe, StyleName, StyleOverrideValue } from './types';
 import { StyleOverrideService, type StyleOverrideContext } from './StyleOverrideService';
 
@@ -42,10 +42,15 @@ export class StylesData extends SerializableBase {
 			: 0;
 	}
 
-	/** @returns {number} Fondu du projet affiché ou zéro pour une collection indépendante. */
-	private previewFade(): number {
-		const styles = projectOf(this)?.content.videoStyle.getStylesOfTarget('global');
-		return Math.max(0, Number(styles?.findStyle('fade-duration')?.value ?? 0));
+	/** @param {StyleName} id Propriété. @param {number} [clipId] Clip courant.
+	 * @returns {StyleKeyframe[]} Courbe locale, sinon globale en l'absence de surcharge. */
+	getEffectiveKeyframes(id: StyleName, clipId?: number): StyleKeyframe[] {
+		if (clipId !== undefined && (this.target !== 'global' || isGlobalClipStyleId(id))) {
+			const keys = this.overrideKeyframes[clipId]?.[id];
+			if (keys?.length) return keys;
+			if (this.overrides[clipId]?.[id] !== undefined) return [];
+		}
+		return this.findStyle(id)?.keyframes ?? [];
 	}
 
 	/**
@@ -134,36 +139,28 @@ export class StylesData extends SerializableBase {
 		});
 	}
 
-	/** Résout la valeur effective d'un style. @param {StyleName} styleId Style à résoudre. @param {number} [clipId] Clip courant. @param {number} [time] Position absolue. @param {number} fadeDuration Durée du fondu. @returns {string | number | boolean} Valeur effective. */
-	getEffectiveValue(
-		styleId: StyleName,
-		clipId?: number,
-		time?: number,
-		fadeDuration = this.previewFade()
-	): string | number | boolean {
-		return StyleOverrideService.getEffectiveValue(
-			this.getOverrideContext(),
-			styleId,
-			clipId,
-			time ?? this.previewTime(),
-			fadeDuration
-		);
+	/** @param {StyleName} styleId Propriété. @param {number} [clipId] Clip courant.
+	 * @param {number} [time] Temps absolu. @returns {string|number|boolean} Valeur animée ou statique. */
+	getEffectiveValue(styleId: StyleName, clipId?: number, time?: number): string | number | boolean {
+		const style = this.findStyle(styleId);
+		if (!style) return '';
+		const override =
+			clipId !== undefined && (this.target !== 'global' || isGlobalClipStyleId(styleId))
+				? this.overrides[clipId]?.[styleId]
+				: undefined;
+		const keys = this.getEffectiveKeyframes(styleId, clipId);
+		const base = override ?? style.value;
+		return (
+			keys.length
+				? resolvePreviewKeyframeValue(style, keys, time ?? this.previewTime(), base)
+				: base
+		) as string | number | boolean;
 	}
 
-	/** Résout un style booléen sous forme d'opacité. @param {StyleName} styleId Style à résoudre. @param {number} [clipId] Clip courant. @param {number} [time] Position absolue. @param {number} fadeDuration Durée du fondu. @returns {number} Opacité effective. */
-	getEffectiveVisibilityOpacity(
-		styleId: StyleName,
-		clipId?: number,
-		time?: number,
-		fadeDuration = this.previewFade()
-	): number {
-		return StyleOverrideService.getEffectiveVisibilityOpacity(
-			this.getOverrideContext(),
-			styleId,
-			clipId,
-			time ?? this.previewTime(),
-			fadeDuration
-		);
+	/** @param {StyleName} styleId Visibilité. @param {number} [clipId] Clip courant.
+	 * @param {number} [time] Temps absolu. @returns {number} Opacité discrète. */
+	getEffectiveVisibilityOpacity(styleId: StyleName, clipId?: number, time?: number): number {
+		return this.getEffectiveValue(styleId, clipId, time) ? 1 : 0;
 	}
 
 	/** Vérifie un override sur plusieurs clips. @param {number[]} clipIds Clips ciblés. @param {StyleName} styleId Style recherché. @returns {boolean} Résultat du contrôle. */

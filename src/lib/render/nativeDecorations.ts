@@ -3,7 +3,6 @@ import SpeakersManager from '$lib/classes/project/Speaker';
 import type { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import type { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
 import {
-	CustomImageClip,
 	type CustomClip,
 	CustomTextClip,
 	type PredefinedSubtitleClip,
@@ -12,7 +11,8 @@ import {
 import type { Style } from '$lib/classes/styles/Style.svelte';
 import type { VerseRange } from '$lib/classes/quran/VerseRange.svelte';
 import type { Project } from '$lib/classes/project/Project';
-import type { StyleName } from '$lib/classes/styles/types';
+import type { Layer } from './nativeCaptions';
+import type { StyleKeyframe, StyleName } from '$lib/classes/styles/types';
 import { Quran } from '$lib/classes/quran/Quran';
 import RecitersManager from '$lib/classes/quran/Reciter';
 import type { SubtitleTrack } from '$lib/classes/timeline/tracks';
@@ -32,33 +32,41 @@ export type SceneSource = {
 	subtitles: SubtitleTrack | SpeechTrack;
 	custom: CustomClip[];
 	bounds: VerseRange;
-	fade: number;
 	z: (id: string) => number;
-};
-type Decoration = {
-	id: string;
-	z: number;
-	styles: Record<string, unknown>;
-	runs: { text: string; font?: string }[];
-	ranges?: number[][];
+	curve: (
+		row: Pick<Layer, 'curves'>,
+		style: Style | undefined,
+		keys?: StyleKeyframe[],
+		name?: string,
+		factor?: number
+	) => void;
 };
 
 /**
  * Résout les sous-styles sans lire le curseur de la prévisualisation.
- * @param {number} fade Durée de fondu des images clés.
+ * @param {SceneSource} source Révision de la scène.
  * @param {Style | undefined} style Composite du projet.
  * @param {number} time Temps absolu en millisecondes.
- * @returns {Record<string, unknown>} Valeurs effectives du composite.
+ * @returns {Pick<Layer,'styles'|'curves'>} Valeurs et courbes du composite.
  */
-function composite(style: Style | undefined, time: number, fade: number): Record<string, unknown> {
-	const values: Record<string, unknown> = {
-		'line-height': 1.5,
-		'horizontal-text-alignment': 'center'
+function composite(
+	source: SceneSource,
+	style: Style | undefined,
+	time: number
+): Pick<Layer, 'styles' | 'curves'> {
+	const row: Pick<Layer, 'styles' | 'curves'> = {
+		styles: {
+			'line-height': 1.5,
+			'horizontal-text-alignment': 'center'
+		}
 	};
 	if (Array.isArray(style?.value)) {
-		for (const child of style.value as Style[]) values[child.id] = child.getValueAt(time, fade);
+		for (const child of style.value as Style[]) {
+			row.styles[child.id] = child.getValueAt(time);
+			source.curve(row, child);
+		}
 	}
-	return values;
+	return row;
 }
 
 /**
@@ -72,12 +80,7 @@ function verseRange(source: SceneSource, time: number) {
 	const clips = track.clips;
 	const anchor = track.getCurrentClip(time);
 	if (!(anchor instanceof SubtitleClip) || anchor.surah <= 0 || anchor.verse <= 0) return;
-	const verse = getDisplayedVerseNumber(
-		anchor,
-		time,
-		source.project.content.videoStyle,
-		source.fade
-	);
+	const verse = getDisplayedVerseNumber(anchor, time, source.project.content.videoStyle);
 	if (verse === '') return;
 	const pivot = clips.indexOf(anchor);
 	const ranges = [[anchor.startTime, anchor.endTime]];
@@ -93,8 +96,7 @@ function verseRange(source: SceneSource, time: number) {
 			if (
 				!(candidate instanceof SubtitleClip) ||
 				candidate.surah !== anchor.surah ||
-				getDisplayedVerseNumber(candidate, time, source.project.content.videoStyle, source.fade) !==
-					verse
+				getDisplayedVerseNumber(candidate, time, source.project.content.videoStyle) !== verse
 			)
 				break;
 			if (direction > 0) ranges[0][1] = candidate.endTime;
@@ -110,21 +112,20 @@ function verseRange(source: SceneSource, time: number) {
  * @param {SceneSource} source Révision de la scène.
  * @param {number} time Temps absolu en millisecondes.
  * @param {SubtitleClip | PredefinedSubtitleClip | SpeechClip | undefined} clip Sous-titre affiché.
- * @returns {Decoration[]} Calques avec leurs plages de visibilité et leur ordre de composition.
+ * @returns {Layer[]} Calques avec leurs plages de visibilité et leur ordre de composition.
  */
 export function nativeDecorations(
 	source: SceneSource,
 	time: number,
 	clip: SubtitleClip | PredefinedSubtitleClip | SpeechClip | undefined
-): Decoration[] {
-	const { project, fade } = source;
+): Layer[] {
+	const { project } = source;
 	const global = project.content.videoStyle.getStylesOfTarget('global');
 	/** Lit un réglage global. @param {StyleName} id Identifiant. @returns {string | number | boolean} Valeur au temps demandé. */
-	const value = (id: StyleName) => global.getEffectiveValue(id, undefined, time, fade);
+	const value = (id: StyleName) => global.getEffectiveValue(id, undefined, time);
 	/** Lit une visibilité animée. @param {StyleName} id Identifiant. @returns {number} Opacité de la bascule. */
-	const visible = (id: StyleName) =>
-		global.getEffectiveVisibilityOpacity(id, undefined, time, fade);
-	const rows: Decoration[] = [];
+	const visible = (id: StyleName) => global.getEffectiveVisibilityOpacity(id, undefined, time);
+	const rows: Layer[] = [];
 	const timedOverlaysHidden = project.content.timeline.getCustomClipTrack()?.hidden;
 	const banner = value('ayah-container-image');
 	if (banner && (!timedOverlaysHidden || value('always-show'))) {
@@ -135,8 +136,8 @@ export function nativeDecorations(
 					value('time-appearance'),
 					value('time-disappearance')
 				).map((r) => [r.startTime, r.endTime]);
-		if (ranges?.length !== 0)
-			rows.push({
+		if (ranges?.length !== 0) {
+			const row: Layer = {
 				id: 'ayah',
 				z: 1,
 				runs: [],
@@ -149,7 +150,17 @@ export function nativeDecorations(
 					'horizontal-position': value('ayah-container-horizontal-position'),
 					'vertical-position': value('ayah-container-vertical-position')
 				}
-			});
+			};
+			for (const axis of ['horizontal-position', 'vertical-position', 'width', 'height'] as const) {
+				source.curve(
+					row,
+					global.findStyle(`ayah-container-${axis}`),
+					undefined,
+					axis.endsWith('position') ? axis : 'box-' + axis
+				);
+			}
+			rows.push(row);
+		}
 	}
 
 	const speech = project.kind === 'speech';
@@ -157,8 +168,7 @@ export function nativeDecorations(
 		? SpeakersManager.getSpeakerObject(project.detail.speaker)
 		: RecitersManager.getReciterObject(project.detail.reciter);
 	const custom = source.custom.filter(
-		(c): c is CustomTextClip | CustomImageClip =>
-			c instanceof CustomTextClip || c instanceof CustomImageClip
+		(item) => item instanceof CustomTextClip && time >= item.startTime && time < item.endTime
 	);
 	const needsSurah =
 		custom.length ||
@@ -207,7 +217,11 @@ export function nativeDecorations(
 					value(`${id}-time-disappearance`)
 				).map((r) => [r.startTime, r.endTime]);
 		if (ranges?.length === 0 || (timedOverlaysHidden && ranges)) continue;
-		const styles = composite(global.findStyle(`${kind}-latin-text-style`), time, fade);
+		const label = composite(source, global.findStyle(`${kind}-latin-text-style`), time);
+		const { styles } = label;
+		for (const axis of ['horizontal-position', 'vertical-position'] as const)
+			source.curve(label, global.findStyle(`${id}-${axis}`), undefined, axis);
+		source.curve(label, global.findStyle(`${kind}-latin-spacing`), undefined, 'label-gap', -16);
 		const format = String(value(`${id}-format`));
 		const text =
 			kind === 'surah'
@@ -240,8 +254,9 @@ export function nativeDecorations(
 				: fallback
 					? reciter.arabic
 					: String(reciter.number);
-		if (glyph)
-			rows.push({
+		if (glyph) {
+			const arabic: Layer = {
+				curves: label.curves ? { ...label.curves } : undefined,
 				id: id + ':arabic',
 				z,
 				ranges,
@@ -256,9 +271,38 @@ export function nativeDecorations(
 					width: 100,
 					opacity: opacity * visible(`${kind}-show-arabic`)
 				}
-			});
-		if (text)
+			};
+			if (arabic.curves) {
+				delete arabic.curves.opacity;
+				delete arabic.curves['font-size'];
+			}
+			source.curve(
+				arabic,
+				global.findStyle(`${kind}-size`),
+				undefined,
+				'font-size',
+				fallback ? 8 : 16
+			);
+			source.curve(
+				arabic,
+				global.findStyle(`${kind}-opacity`),
+				undefined,
+				'opacity',
+				show * visible(`${kind}-show-arabic`)
+			);
+			rows.push(arabic);
+		}
+		if (text) {
+			source.curve(label, global.findStyle(`${kind}-size`), undefined, 'calligraphy-size', 16);
+			source.curve(
+				label,
+				global.findStyle(`${kind}-opacity`),
+				undefined,
+				'group-opacity',
+				show * visible(`${kind}-show-latin`)
+			);
 			rows.push({
+				curves: label.curves,
 				id,
 				z,
 				ranges,
@@ -271,9 +315,10 @@ export function nativeDecorations(
 					'calligraphy-size': size,
 					'plain-name': fallback,
 
-					opacity: opacity * visible(`${kind}-show-latin`) * Number(styles.opacity ?? 1)
+					'group-opacity': opacity * visible(`${kind}-show-latin`)
 				}
 			});
+		}
 	}
 	const showNumber = visible('show-verse-number');
 	const number =
@@ -291,19 +336,25 @@ export function nativeDecorations(
 			minRange: bounds.verseStart,
 			maxRange: bounds.verseEnd
 		});
-		const styles = composite(global.findStyle('verse-number-text-style'), time, fade);
+		const label = composite(source, global.findStyle('verse-number-text-style'), time);
+		for (const axis of ['horizontal-position', 'vertical-position'] as const)
+			source.curve(label, global.findStyle(`verse-number-${axis}`), undefined, axis);
+		const { styles, curves } = label;
+		if (curves?.opacity)
+			curves['group-opacity'] = curves.opacity.map(([t, value]) => [t, showNumber * Number(value)]);
 		rows.push({
 			id,
 			z: source.z(id),
 			runs: [{ text }],
 			ranges: number.ranges,
+			curves,
 			styles: {
 				...styles,
 
 				'horizontal-position': value('verse-number-horizontal-position'),
 				'vertical-position': value('verse-number-vertical-position'),
 				// Le numéro cumule les opacités du groupe et de son texte.
-				opacity: showNumber * Number(styles.opacity ?? 1) ** 2
+				'group-opacity': showNumber * Number(styles.opacity ?? 1)
 			}
 		});
 	}
@@ -311,46 +362,26 @@ export function nativeDecorations(
 		const category = item.category;
 		if (!category) continue;
 		const id = `custom:${item.id}`;
-		const ranges = category.getStyle('always-show')?.getValueAt(time, fade)
-			? undefined
-			: item.getTimedOverlayRanges().map((r) => [r.startTime, r.endTime]);
-		if (ranges?.length === 0) continue;
-		if (item instanceof CustomImageClip) {
-			const bitmap = category.getStyle('filepath')?.getValueAt(time, fade);
-			const under = !category.getStyle('above-overlay')?.getValueAt(time, fade);
-			if (bitmap)
-				rows.push({
-					id,
-					z: under ? -2 : source.z(id),
-					ranges,
-					runs: [],
-					styles: {
-						bitmap,
-						under,
-						'image-scale': category.getStyle('scale')?.getValueAt(time, fade) ?? 1,
-						opacity: category.getStyle('opacity')?.getValueAt(time, fade) ?? 1,
-						'horizontal-position': category.getStyle('horizontal-position')?.getValueAt(time, fade),
-						'vertical-position': category.getStyle('vertical-position')?.getValueAt(time, fade)
-					}
-				});
-			continue;
-		}
-		const raw = String(category.getStyle('text')?.getValueAt(time, fade) ?? '');
+		const ranges = [[item.startTime, item.endTime]];
+		const raw = String(category.getStyle('text')?.getValueAt(time) ?? '');
 		const text = resolveQuranTextTags(raw, {
 			...tags,
 			verse: clip instanceof SubtitleClip ? clip.verse : undefined,
 			number: clip instanceof SubtitleClip ? clip.verse : undefined,
 			arabic: reciter.arabic
 		});
-		const styles = composite(category.getCompositeStyle(), time, fade);
+		const label = composite(source, category.getCompositeStyle(), time);
 		for (const style of category.styles)
-			if (isTextProperty(style.id)) styles[style.id] = style.getValueAt(time, fade);
+			if (isTextProperty(style.id)) {
+				label.styles[style.id] = style.getValueAt(time);
+				source.curve(label, style);
+			}
 		rows.push({
 			id,
 			z: source.z(id),
 			runs: [{ text }],
 			ranges,
-			styles
+			...label
 		});
 	}
 	return rows;

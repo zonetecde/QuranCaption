@@ -48,7 +48,7 @@ export class Utilities {
 	static parseColorToRgb(color: string): [number, number, number] {
 		const c = String(color).trim();
 
-		if (/^#[0-9a-fA-F]{6}$/.test(c)) {
+		if (/^#[0-9a-fA-F]{6}(?:[0-9a-fA-F]{2})?$/.test(c)) {
 			return [
 				parseInt(c.slice(1, 3), 16),
 				parseInt(c.slice(3, 5), 16),

@@ -1,12 +1,8 @@
 import LL from '$lib/i18n/i18n-svelte';
 import { get } from 'svelte/store';
 import { timeToPixels, pixelsToTime } from '$lib/editor/timeline/timelineGeometry';
-import {
-	type CustomClip,
-	type CustomImageClip,
-	CustomTextClip
-} from '$lib/classes/timeline/clips/Clip.svelte';
-import type { Category, StyleName } from '$lib/classes/styles';
+import { type CustomClip, CustomTextClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import type { StyleName } from '$lib/classes/styles';
 import { globalState } from '$lib/runes/globalState.svelte';
 import {
 	getTimedOverlayRanges,
@@ -32,7 +28,6 @@ type GlobalTimedOverlayConfig = {
 	endStyleId: StyleName;
 	rangesStyleId?: StyleName;
 	rangeIndex?: number;
-	source?: CustomClip;
 };
 
 /**
@@ -44,7 +39,6 @@ export class GlobalTimedOverlayTimelineClip {
 	readonly id: string;
 	readonly label: string;
 	readonly type: string;
-	readonly canRemove: boolean;
 
 	private readonly target: string;
 	private readonly alwaysShowStyleId: StyleName;
@@ -52,39 +46,18 @@ export class GlobalTimedOverlayTimelineClip {
 	private readonly endStyleId: StyleName;
 	private readonly rangesStyleId?: StyleName;
 	private readonly rangeIndex: number;
-	private readonly source?: CustomClip;
 
 	constructor(config: GlobalTimedOverlayConfig) {
 		const rangeSuffix = (config.rangeIndex ?? 0) > 0 ? `-${config.rangeIndex}` : '';
-		this.id = config.source
-			? `custom-${config.source.id}-${config.rangeIndex ?? 0}`
-			: `${config.id}${rangeSuffix}`;
+		this.id = config.id + rangeSuffix;
 		this.label = config.label;
-		this.type = config.source?.type ?? 'Global Timed Overlay';
-		this.canRemove = Boolean(config.source);
+		this.type = 'Global Timed Overlay';
 		this.target = config.target ?? 'global';
 		this.alwaysShowStyleId = config.alwaysShowStyleId;
 		this.startStyleId = config.startStyleId;
 		this.endStyleId = config.endStyleId;
 		this.rangesStyleId = config.rangesStyleId;
 		this.rangeIndex = config.rangeIndex ?? 0;
-		this.source = config.source;
-	}
-
-	/**
-	 * Retourne la catégorie personnalisée portée par cet adaptateur.
-	 * @returns {Category | undefined} Catégorie de l'élément, si elle existe.
-	 */
-	get category(): Category | undefined {
-		return this.source?.category;
-	}
-
-	/**
-	 * Retourne l'identifiant du clip source pour les actions de suppression.
-	 * @returns {number | null} Identifiant du clip source ou `null` pour un overlay global.
-	 */
-	getSourceClipId(): number | null {
-		return this.source?.id ?? null;
 	}
 
 	/**
@@ -92,8 +65,6 @@ export class GlobalTimedOverlayTimelineClip {
 	 * @returns {TimedOverlayRange[]} Plages temporelles normalisées.
 	 */
 	private getRanges(): TimedOverlayRange[] {
-		if (this.source) return this.source.getTimedOverlayRanges(false);
-
 		const styles = globalState.getVideoStyle.getStylesOfTarget(this.target);
 		return getTimedOverlayRanges(
 			this.rangesStyleId ? styles.findStyle(this.rangesStyleId)?.value : undefined,
@@ -112,19 +83,6 @@ export class GlobalTimedOverlayTimelineClip {
 		ProjectHistoryManager.begin('set timed overlay range');
 		try {
 			const firstRange = ranges[0];
-			if (this.source) {
-				const rangeStyle = this.source.category?.getStyle('time-ranges');
-				if (rangeStyle) rangeStyle.value = ranges;
-				syncTimedOverlayLegacyRange(this.source.category?.styles ?? [], firstRange);
-				if (this.rangeIndex === 0 && firstRange) {
-					this.source.startTime = firstRange.startTime;
-					this.source.endTime = firstRange.endTime;
-					this.source.duration = firstRange.endTime - firstRange.startTime;
-				}
-				globalState.updateVideoPreviewUI();
-				return;
-			}
-
 			const styles = globalState.getVideoStyle.getStylesOfTarget(this.target);
 			const rangeStyle = this.rangesStyleId ? styles.findStyle(this.rangesStyleId) : undefined;
 			if (rangeStyle) rangeStyle.value = ranges;
@@ -153,7 +111,6 @@ export class GlobalTimedOverlayTimelineClip {
 	}
 
 	getAlwaysShow(): boolean {
-		if (this.source) return this.source.getAlwaysShow();
 		return Boolean(
 			globalState.getVideoStyle.getStylesOfTarget(this.target).findStyle(this.alwaysShowStyleId)
 				?.value
@@ -175,10 +132,6 @@ export class GlobalTimedOverlayTimelineClip {
 	setStyle(styleId: StyleName, value: string | number | boolean) {
 		if (styleId === 'always-show') {
 			ProjectHistoryManager.track('set timed overlay visibility', () => {
-				if (this.source) {
-					this.source.setStyle(styleId, value);
-					return;
-				}
 				const style = globalState.getVideoStyle
 					.getStylesOfTarget(this.target)
 					.findStyle(this.alwaysShowStyleId);
@@ -200,7 +153,6 @@ export class GlobalTimedOverlayTimelineClip {
 	}
 
 	getDisplayLabel(): string {
-		if (this.source) return getTimelineCustomClipLabel(this.source);
 		return this.label;
 	}
 }
@@ -224,8 +176,12 @@ export function getTimelineCustomClipLayout(
 ): TimelineCustomClipLayout {
 	return getTimelineClipLayout(
 		clips,
-		(clip) => (clip.getAlwaysShow() ? 0 : clip.startTime),
-		(clip) => (clip.getAlwaysShow() ? Number.POSITIVE_INFINITY : clip.endTime)
+		(clip) =>
+			clip instanceof GlobalTimedOverlayTimelineClip && clip.getAlwaysShow() ? 0 : clip.startTime,
+		(clip) =>
+			clip instanceof GlobalTimedOverlayTimelineClip && clip.getAlwaysShow()
+				? Number.POSITIVE_INFINITY
+				: clip.endTime
 	);
 }
 
@@ -271,42 +227,15 @@ function createTimedOverlayTimelineClips(
 	config: GlobalTimedOverlayConfig
 ): GlobalTimedOverlayTimelineClip[] {
 	const styles = globalState.getVideoStyle.getStylesOfTarget(config.target ?? 'global');
-	const ranges = config.source
-		? config.source.getTimedOverlayRanges(false)
-		: getTimedOverlayRanges(
-				config.rangesStyleId ? styles.findStyle(config.rangesStyleId)?.value : undefined,
-				styles.findStyle(config.startStyleId)?.value,
-				styles.findStyle(config.endStyleId)?.value,
-				false
-			);
+	const ranges = getTimedOverlayRanges(
+		config.rangesStyleId ? styles.findStyle(config.rangesStyleId)?.value : undefined,
+		styles.findStyle(config.startStyleId)?.value,
+		styles.findStyle(config.endStyleId)?.value,
+		false
+	);
 
 	return ranges.map(
 		(_range, rangeIndex) => new GlobalTimedOverlayTimelineClip({ ...config, rangeIndex })
-	);
-}
-
-/**
- * Crée les adaptateurs timeline des apparitions multiples d'un clip personnalisé.
- * @param {CustomClip} clip Clip personnalisé source.
- * @returns {TimelineCustomClipLike[]} Clips à afficher dans la timeline.
- */
-function createCustomTimelineClips(clip: CustomClip): TimelineCustomClipLike[] {
-	const ranges = clip.getTimedOverlayRanges(false);
-	if (clip.getAlwaysShow() || ranges.length <= 1) return [clip];
-
-	return ranges.map(
-		(_range, rangeIndex) =>
-			new GlobalTimedOverlayTimelineClip({
-				id: `custom-${clip.id}`,
-				label: '',
-				target: 'global',
-				alwaysShowStyleId: 'always-show',
-				startStyleId: 'time-appearance',
-				endStyleId: 'time-disappearance',
-				rangesStyleId: 'time-ranges',
-				rangeIndex,
-				source: clip
-			})
 	);
 }
 
@@ -320,11 +249,7 @@ function createCustomTimelineClips(clip: CustomClip): TimelineCustomClipLike[] {
 export function getTimelineCustomClips(
 	track: import('$lib/classes/timeline/tracks').Track = globalState.getCustomClipTrack
 ): TimelineCustomClipLike[] {
-	// Base: les clips custom reels existants (text/image).
-	const clips: TimelineCustomClipLike[] = ((track?.clips || []) as CustomClip[]).flatMap(
-		createCustomTimelineClips
-	);
-
+	const clips: TimelineCustomClipLike[] = [...((track?.clips ?? []) as CustomClip[])];
 	if (track !== globalState.getCustomClipTrack) return clips;
 	const speech = globalState.currentProject?.kind === 'speech';
 	// Surah Name: présent dans la timeline seulement s'il est visible
@@ -405,7 +330,11 @@ function getTimelineCustomClipSnapPoints(currentClipId: string, clipDuration = 0
 	const points: number[] = [];
 
 	for (const clip of getTimelineCustomClips()) {
-		if (String(clip.id) === currentClipId || clip.getAlwaysShow()) continue;
+		if (
+			String(clip.id) === currentClipId ||
+			(clip instanceof GlobalTimedOverlayTimelineClip && clip.getAlwaysShow())
+		)
+			continue;
 
 		// On prend les deux bords des autres clips pour pouvoir aligner début ou fin.
 		points.push(clip.startTime, clip.endTime);
@@ -464,10 +393,6 @@ export function getTimelineCustomClipLabel(clip: TimelineCustomClipLike): string
 
 	if (clip.type === 'Custom Text') {
 		return (clip as CustomTextClip).getText();
-	}
-
-	if (clip.type === 'Custom Image') {
-		return (clip as CustomImageClip).getFilePath().split('\\').pop() || get(LL).common.none();
 	}
 
 	return get(LL).common.none();

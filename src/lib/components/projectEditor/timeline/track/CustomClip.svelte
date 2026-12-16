@@ -22,7 +22,6 @@
 	} from './timelineCustomClip';
 	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import {
-		selectedClipIds,
 		canPasteTimelineAsset,
 		editTimelineAsset,
 		isTimelineClipSelected,
@@ -40,17 +39,13 @@
 
 	let positionLeft = $derived(() => {
 		// Si le custom text est visible sur toute la vidéo, on force le début à 0.
-		return clip.getAlwaysShow()
-			? 0
-			: timeToPixels(clip.startTime, globalState.getTimelineState.zoom);
+		return always ? 0 : timeToPixels(clip.startTime, globalState.getTimelineState.zoom);
 	});
 
 	let contextMenu: ReturnType<typeof ContextMenu> | null = $state(null);
 	let menuRequested = $state(false);
 	let contextTime = 0;
-	const sourceId = $derived(
-		clip instanceof GlobalTimedOverlayTimelineClip ? clip.getSourceClipId() : clip.id
-	);
+	const sourceId = $derived(clip instanceof GlobalTimedOverlayTimelineClip ? null : clip.id);
 
 	/**
 	 * Modifie la source commune à toutes les plages du texte personnalisé.
@@ -74,24 +69,6 @@
 		globalState.updateVideoPreviewUI();
 	}
 
-	function removeClip(_e: MouseEvent): void {
-		if (sourceId !== null) {
-			editTimelineAsset('delete', track, sourceId);
-			return;
-		}
-		if (clip instanceof GlobalTimedOverlayTimelineClip) {
-			const sourceClipId = clip.getSourceClipId();
-			if (sourceClipId === null) return;
-			setTimeout(() => {
-				track.removeClip(sourceClipId);
-			});
-			return;
-		}
-		setTimeout(() => {
-			track.removeClip(Number(clip.id));
-		});
-	}
-
 	/**
 	 * Déplace le clip ou une borne, avec la même accroche quel que soit le pointeur.
 	 * @param {PointerEvent} event Appui initial.
@@ -99,7 +76,8 @@
 	 * @returns {void}
 	 */
 	function startDrag(event: PointerEvent, edge?: 'left' | 'right'): void {
-		if (event.button !== 0 || track.locked || track.freeSubtitle) return;
+		if (event.button !== 0 || track.locked || !(clip instanceof GlobalTimedOverlayTimelineClip))
+			return;
 		event.stopPropagation();
 		if (!edge) {
 			if (
@@ -114,7 +92,7 @@
 				if (layer) textSelection(globalState.currentProject).layer = layer;
 			}
 		}
-		if (clip.getAlwaysShow()) return;
+		if (always) return;
 		const duration = clip.duration;
 		const origin = edge === 'right' ? clip.endTime : clip.startTime;
 		drag(event, {
@@ -141,32 +119,25 @@
 		});
 	}
 
-	function toggleAlwaysShow(_e: MouseEvent): void {
-		// Laisse le clic fermer le menu avant que le changement de style détruise le composant.
-		setTimeout(() => {
-			ProjectHistoryManager.track('toggle custom clip visibility', () =>
-				clip.setStyle('always-show', !clip.getAlwaysShow())
-			);
-		});
-	}
+	const always = $derived(clip instanceof GlobalTimedOverlayTimelineClip && clip.getAlwaysShow());
 	const montage = $derived(globalState.settings?.shortcuts.MONTAGE);
 </script>
 
 <div
-	class="absolute inset-0 z-10 border border-[var(--timeline-customtext-clip-border)] bg-[var(--timeline-customtext-clip-color)] rounded-md group overflow-hidden {clip.getAlwaysShow()
+	class="absolute inset-0 z-10 border border-[var(--timeline-customtext-clip-border)] bg-[var(--timeline-customtext-clip-color)] rounded-md group overflow-hidden {always
 		? ''
 		: 'cursor-move'} {isTimelineClipSelected(track, sourceId)
 		? 'ring-2 ring-inset ring-[var(--accent-primary)]'
 		: ''}"
 	style="width: {clip.getWidth(globalState.getTimelineState.zoom)}px; left: {positionLeft()}px;"
-	data-edit-clip={track.freeSubtitle ? sourceId : undefined}
+	data-edit-clip={sourceId ?? undefined}
 	data-timeline-selectable-clip={sourceId === null ? undefined : ''}
 	oncontextmenu={(e) => {
 		e.preventDefault();
 		if (track.locked) return;
 		selectTimelineClip(track, sourceId, false, true);
 		contextTime =
-			(clip.getAlwaysShow() ? 0 : clip.startTime) +
+			(always ? 0 : clip.startTime) +
 			pixelsToTime(
 				e.clientX - e.currentTarget.getBoundingClientRect().left,
 				globalState.getTimelineState.zoom
@@ -179,8 +150,7 @@
 	}}
 	data-active-item={isTimelineClipSelected(track, sourceId) || undefined}
 	data-timeline-menu
-	class:touch-none={(sourceId === null || isTimelineClipSelected(track, sourceId)) &&
-		!clip.getAlwaysShow()}
+	class:touch-none={(sourceId === null || isTimelineClipSelected(track, sourceId)) && !always}
 	onpointerdown={(event) => startDrag(event)}
 	onclick={(event) => {
 		if (event instanceof PointerEvent && event.pointerType === 'touch')
@@ -198,7 +168,7 @@
 		</div>
 	</div>
 
-	{#if !clip.getAlwaysShow()}
+	{#if !always}
 		<!-- Poignée gauche -->
 		<div
 			class="timeline-grip touch-none h-full w-1 left-0 cursor-w-resize absolute top-0 bottom-0 z-10"
@@ -247,26 +217,14 @@
 				</div>
 			</Item>
 		{/if}
-		{#if (sourceId === null || (!track.freeSubtitle && selectedClipIds().length <= 1)) && (!(clip instanceof GlobalTimedOverlayTimelineClip) || clip.canRemove)}
-			<Item
-				shortcut={sourceId === null ? undefined : montage?.DELETE_SELECTION.keys}
-				onclick={removeClip}
+		{#if sourceId === null}
+			<Item onclick={() => clip.setStyle('always-show', !always)}
 				><div class="btn-icon">
-					<span class="material-icons-outlined text-sm mr-1">remove</span>{clip.type ===
-					'Custom Image'
-						? ((
-								$LL.editor as typeof $LL.editor & { removeCustomImage?: () => string }
-							).removeCustomImage?.() ?? `${$LL.common.remove()} ${$LL.editor.customImage()}`)
-						: $LL.editor.removeCustomText()}
+					<span class="material-icons-outlined text-sm mr-1"
+						>{always ? 'visibility' : 'visibility_off'}</span
+					>{$LL.editor.toggleAlwaysShow()}
 				</div></Item
 			>
 		{/if}
-		{#if !track.freeSubtitle}<Item onclick={toggleAlwaysShow}
-				><div class="btn-icon">
-					<span class="material-icons-outlined text-sm mr-1">
-						{clip.getAlwaysShow() ? 'visibility' : 'visibility_off'}
-					</span>{$LL.editor.toggleAlwaysShow()}
-				</div></Item
-			>{/if}
 	</ContextMenu>
 {/if}

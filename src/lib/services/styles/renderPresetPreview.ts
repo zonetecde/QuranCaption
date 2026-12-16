@@ -34,6 +34,7 @@ export async function renderPresetPreview(
 		({ id }) => !id.startsWith('custom:') || included.has(Number(id.slice(7)))
 	);
 	const media = nativeMedia(project, fps);
+	media.videos = media.videos.filter(({ id, image }) => !image || included.has(id));
 	media.audios = [];
 	const bytes = await invoke<ArrayBuffer>('render_preset_preview', { media, caption, timeMs });
 	checkRequest({ signal });

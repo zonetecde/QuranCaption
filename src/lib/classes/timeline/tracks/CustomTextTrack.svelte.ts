@@ -1,10 +1,10 @@
 import { TrackType } from '../../enums.js';
-import { CustomClip, CustomImageClip, CustomTextClip } from '../clips/Clip.svelte.js';
+import { CustomClip, CustomTextClip } from '../clips/Clip.svelte.js';
 import type { Category } from '../../styles';
 import { Track } from './Track.svelte.js';
 
 export class CustomTextTrack extends Track {
-	/** Initialise une piste de textes et d'images personnalisés. */
+	/** Initialise une piste de textes personnalisés. */
 	constructor() {
 		super(TrackType.CustomClip);
 	}
@@ -12,62 +12,37 @@ export class CustomTextTrack extends Track {
 	/**
 	 * Crée un clip personnalisé associé à une catégorie de style.
 	 * @param {Category} customClipCategory Catégorie qui configure l'apparence du clip.
-	 * @param {'text' | 'image'} clipType Nature du contenu à créer.
-	 * @param {number} [startTime] Début facultatif du clip en millisecondes.
-	 * @param {number} [endTime] Fin facultative du clip en millisecondes.
-	 * @returns {void} Clip ajouté dans la commande appelante.
+	 * @param {number} [startTime] Début du clip en millisecondes.
+	 * @param {number} [endTime] Fin du clip en millisecondes.
+	 * @returns {CustomTextClip} Clip ajouté dans la commande appelante.
 	 */
 	addCustomClip(
 		customClipCategory: Category,
-		clipType: 'text' | 'image',
 		startTime?: number,
 		endTime?: number
-	): void {
-		// Si des durées sont spécifiées, alors on désactive l'option "always show"
-		if (startTime !== undefined && endTime !== undefined) {
-			customClipCategory.getStyle('always-show')!.value = false;
-			const rangesStyle = customClipCategory.getStyle('time-ranges');
-			if (rangesStyle) rangesStyle.value = [{ startTime, endTime }];
-			customClipCategory.getStyle('time-appearance')!.value = startTime;
-			customClipCategory.getStyle('time-disappearance')!.value = endTime;
-		}
-
-		const clip =
-			clipType === 'image'
-				? new CustomImageClip(customClipCategory)
-				: new CustomTextClip(customClipCategory);
-
-		// Set les temps si spécifiés
-		if (startTime !== undefined && endTime !== undefined) {
-			clip.startTime = startTime;
-			clip.endTime = endTime;
-		}
-
+	): CustomTextClip {
+		const clip = new CustomTextClip(customClipCategory, startTime, endTime);
 		this.clips.push(clip);
+		this.clips.sort((a, b) => a.startTime - b.startTime);
+		return clip;
+	}
+
+	/** @param {number} time Position en millisecondes. @returns {CustomTextClip | null} Premier texte actif. */
+	override getCurrentClip(time: number): CustomTextClip | null {
+		return this.getCurrentClips(time)[0] ?? null;
 	}
 
 	/**
-	 * Retourne tous les clips personnalisés visibles à la position courante.
-	 * @param {number} currentTime Position sur la piste en ms.
-	 * @returns {CustomClip[]} Clips visibles dans l'ordre de la piste.
+	 * @param {number} currentTime Position sur la piste en millisecondes.
+	 * @returns {CustomTextClip[]} Textes visibles, sans doubler une coupe à la même position.
 	 */
-	override getCurrentClips(currentTime: number): CustomClip[] {
-		// Retourne tout les clips à afficher
-		const clips: CustomClip[] = [];
-
-		for (let index = 0; index < this.clips.length; index++) {
-			const element = this.clips[index] as CustomClip;
-			if (
-				element.getAlwaysShow() ||
-				element
-					.getTimedOverlayRanges()
-					.some((range) => currentTime >= range.startTime && currentTime <= range.endTime)
-			) {
-				clips.push(element);
-			}
-		}
-
-		return clips;
+	override getCurrentClips(currentTime: number): CustomTextClip[] {
+		return this.clips.filter(
+			(clip): clip is CustomTextClip =>
+				clip instanceof CustomTextClip &&
+				currentTime >= clip.startTime &&
+				currentTime < clip.endTime
+		);
 	}
 
 	/**
@@ -77,7 +52,7 @@ export class CustomTextTrack extends Track {
 	 */
 	getCustomTextWithId(categoryId: string) {
 		return this.clips.find(
-			(clip) => clip instanceof CustomTextClip && clip.category!.id === categoryId
+			(clip) => clip instanceof CustomTextClip && clip.category?.id === categoryId
 		) as CustomTextClip | undefined;
 	}
 

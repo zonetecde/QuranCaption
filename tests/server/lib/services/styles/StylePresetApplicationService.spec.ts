@@ -40,6 +40,8 @@ describe('StylePresetApplicationService', () => {
 			]);
 			const target = new VideoStyle();
 			target.styles = [previous];
+			previous.overrides[8] = { 'overlay-opacity': 0.6 };
+			previous.overrideKeyframes[8] = { 'overlay-opacity': [{ time: 100, value: 0.7 }] };
 			const source = new VideoStyle();
 			source.styles = [
 				new StylesData('global', [
@@ -77,8 +79,10 @@ describe('StylePresetApplicationService', () => {
 				expect(actual.categories[0].styles.some((style) => style.id === id)).toBe(false);
 			}
 			expect(actual.categories[0].styles.some((s) => s.id === 'media-scale')).toBe(false);
-			expect(actual.overrides[7]).toEqual({ 'overlay-opacity': 0.4 });
-			expect(actual.overrideKeyframes[7]).toEqual({});
+			expect(actual.overrides[7]).toBeUndefined();
+			expect(actual.overrides[8]).toEqual(previous.overrides[8]);
+			expect(actual.overrideKeyframes[8]).toEqual(previous.overrideKeyframes[8]);
+			expect(actual.overrideKeyframes[7]).toBeUndefined();
 			expect(actual.findStyle('fade-duration')?.value).toBe(300);
 		}
 	);
@@ -186,7 +190,7 @@ describe('StylePresetApplicationService', () => {
 			projectContent: content,
 			data: exported
 		});
-		const newClipId = getCustomStyleClips(content).at(-1)!.id;
+		const newClipId = getCustomStyleClips(content).find((c) => c.id !== importedClipId)!.id;
 		expect(content.overlayLayerOrder.slice(0, 4)).toEqual([
 			'arabic',
 			`custom:${newClipId}`,

@@ -326,16 +326,13 @@ test('remaps preview snapping independently of grid visibility and saves its set
 	expect(save).toHaveBeenCalledTimes(2);
 });
 
-test('keeps portrait guides without mounting subtitle, banner or custom image replicas', async () => {
+test('keeps portrait guides without mounting subtitle, banner or custom text replicas', async () => {
 	const project = await prepare('recitation');
 	const styles = project.content.videoStyle.getStylesOfTarget('global');
 	styles.setStyle('ayah-container-image', 'banniere_1.png');
 	styles.setStyle('always-show', true);
-	const custom = await VideoStyleFactory.createCustomCategory('image');
-	custom.getStyle('always-show')!.value = true;
-	custom.getStyle('opacity')!.value = 1;
-	custom.getStyle('filepath')!.value = '/ayah-container/banniere_1.png';
-	project.content.timeline.getCustomClipTrack()!.addCustomClip(custom, 'image');
+	const custom = VideoStyleFactory.createCustomCategory();
+	project.content.timeline.getCustomClipTrack()!.addCustomClip(custom);
 	const { container } = render(VideoPreviewWorkspace, { showControls: false });
 	styles.setStyle('video-dimension', { width: 540, height: 960 });
 	project.projectEditorState.currentTab = ProjectEditorTabs.Style;

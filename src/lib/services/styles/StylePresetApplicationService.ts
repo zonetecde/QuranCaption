@@ -1,3 +1,5 @@
+import { readStyles, saveStyles } from '$lib/classes/styles/styleDocument';
+import { importImageClips } from './imageClips';
 import type { Project } from '$lib/classes/project/Project';
 import { editorSignal, getProjectSession } from '$lib/editor/session/projectSession';
 import { projectTask } from '$lib/services/providers/projectTask';
@@ -7,7 +9,7 @@ import {
 } from '$lib/classes/styles/VideoStyleSchemaService';
 import type { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import type { StylesData, VideoStyle, VideoStyleFileData } from '$lib/classes/styles';
-import { getCustomStyleClips, importCustomStyleClips } from './ProjectStyleContentService';
+import { importCustomStyleClips } from './ProjectStyleContentService';
 import { getOverlayLayerOrder } from './OverlayLayerService';
 
 type ApplyStylePresetOptions = {
@@ -43,11 +45,7 @@ export function getPresetTranslationTargets(data: VideoStyleFileData): string[] 
  */
 export function applyStylePresetToProject(options: ApplyStylePresetOptions): void {
 	const { videoStyle } = options.projectContent;
-	const videoStyleConstructor = videoStyle.constructor as unknown as {
-		fromJSON(data: Record<string, unknown>): VideoStyle;
-	};
-	const imported = videoStyleConstructor.fromJSON(options.data.videoStyle);
-	imported.discardRemovedStyles();
+	const imported = readStyles(options.data.videoStyle, true);
 	const projectTranslations = options.projectContent.projectTranslation.addedTranslationEditions;
 
 	const speech = videoStyle.styles.some(({ target }) => target === 'arabic-quran');
@@ -81,12 +79,7 @@ export function applyStylePresetToProject(options: ApplyStylePresetOptions): voi
 			const source = origin + suffix;
 			const sourceStyles = imported.styles.find((styles) => styles.target === source);
 			if (!sourceStyles) continue;
-			const stylesConstructor = sourceStyles.constructor as unknown as {
-				fromJSON(data: Record<string, unknown>): StylesData;
-			};
-			const copied = stylesConstructor.fromJSON(
-				JSON.parse(JSON.stringify(sourceStyles)) as Record<string, unknown>
-			);
+			const [copied] = readStyles(saveStyles([sourceStyles], true)).styles;
 			copied.target = target;
 			replaceTargetStyles(videoStyle, target, copied);
 		}
@@ -95,20 +88,21 @@ export function applyStylePresetToProject(options: ApplyStylePresetOptions): voi
 	const customClips = options.data.customClips?.length
 		? options.data.customClips
 		: (options.data.customTextClips ?? []);
-	const existingCustomCount = getCustomStyleClips(options.projectContent).length;
-	importCustomStyleClips(options.projectContent, customClips);
-	const importedCustomClips = getCustomStyleClips(options.projectContent).slice(
-		existingCustomCount
+	const textIds = importCustomStyleClips(
+		options.projectContent,
+		customClips.filter((c) => c.type !== 'Custom Image'),
+		imported.duration
+	);
+	const imageIds = importImageClips(
+		options.projectContent,
+		[...customClips.filter((c) => c.type === 'Custom Image'), ...(options.data.imageClips ?? [])],
+		imported.duration
 	);
 	VideoStyleSchemaService.ensureUpToDate(options.schema, videoStyle.styles, options.projectContent);
 	const presetOrder = Array.isArray(options.data.overlayLayerOrder)
 		? options.data.overlayLayerOrder.flatMap((id) => {
 				if (typeof id !== 'string') return [];
-				if (id.startsWith('custom:')) {
-					const clip =
-						importedCustomClips[customClips.findIndex((raw) => `custom:${raw.id}` === id)];
-					return clip ? [`custom:${clip.id}`] : [];
-				}
+				if (/^(custom|media):/.test(id)) return textIds.get(id) ?? imageIds.get(id) ?? [];
 				const targets = projectTranslations
 					.filter(
 						(edition) =>
@@ -134,7 +128,13 @@ export function applyStylePresetToProject(options: ApplyStylePresetOptions): voi
 function replaceTargetStyles(videoStyle: VideoStyle, target: string, styles: StylesData): void {
 	const index = videoStyle.styles.findIndex((candidate) => candidate.target === target);
 	if (index === -1) videoStyle.styles.push(styles);
-	else videoStyle.styles[index] = styles;
+	else {
+		// Les identifiants de clips ne sont valides que dans le projet de destination.
+		const previous = videoStyle.styles[index];
+		styles.overrides = previous.overrides;
+		styles.overrideKeyframes = previous.overrideKeyframes;
+		videoStyle.styles[index] = styles;
+	}
 }
 
 /**

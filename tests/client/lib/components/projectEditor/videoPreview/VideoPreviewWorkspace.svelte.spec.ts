@@ -860,3 +860,63 @@ test('inspects the selected stream, edits local keys and keeps the preview mount
 		await page.viewport(...initial);
 	}
 });
+
+test('drops a title on a text lane, edits its content and undoes both changes', async () => {
+	const initial = [window.innerWidth, window.innerHeight] as const;
+	try {
+		await page.viewport(1440, 900);
+		const project = createProject();
+		const track = new CustomTextTrack();
+		project.content.timeline.tracks.unshift(track);
+		globalState.uiState.showVideoPreview = true;
+		vi.spyOn(project.content.assets[0], 'checkExistence').mockResolvedValue(undefined);
+		ProjectHistoryManager.resetForCurrentProject();
+		const { container } = render(VideoEditor);
+		container.style.cssText = 'width:100%;height:90vh';
+		const tab = container.querySelector<HTMLButtonElement>('[data-text-library]');
+		expect(tab).toBeTruthy();
+		tab!.click();
+		await tick();
+		const item = container.querySelector<HTMLElement>('[data-text-template=title]')!;
+		const body = container.querySelector<HTMLElement>('[data-kind=CustomClip] .lane-body')!;
+		const rect = body.getBoundingClientRect();
+		const drag = {
+			bubbles: true,
+			cancelable: true,
+			clientX: rect.left + 230,
+			clientY: rect.top + rect.height / 2
+		};
+		item.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+		document.dispatchEvent(new PointerEvent('pointermove', drag));
+		await tick();
+		expect(container.querySelector('[data-text-draft]')).toBeTruthy();
+		document.dispatchEvent(new PointerEvent('pointerup', drag));
+		await vi.waitFor(() => expect(track.clips.length).toBe(1));
+		const text = container.querySelector<HTMLTextAreaElement>('[data-text-content]')!;
+		expect(text).toBeTruthy();
+		expect(container.querySelector('.scope')).toBeNull();
+		const before = text.value;
+		text.value = 'New title';
+		text.dispatchEvent(new Event('input', { bubbles: true }));
+		text.dispatchEvent(new Event('change', { bubbles: true }));
+		await tick();
+		expect(text.value).toBe('New title');
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		await tick();
+		expect(text.value).toBe(before);
+		expect(ProjectHistoryManager.undo()).toBe(true);
+		expect(track.clips.length).toBe(0);
+		for (const [kind, tag] of [
+			['verse', '<surah>:<verse>'],
+			['surah', '<transliteration>']
+		]) {
+			container.querySelector<HTMLButtonElement>('[data-text-template=' + kind + ']')!.click();
+			await tick();
+			expect(container.querySelector<HTMLTextAreaElement>('[data-text-content]')!.value).toBe(tag);
+			expect(ProjectHistoryManager.undo()).toBe(true);
+			await tick();
+		}
+	} finally {
+		await page.viewport(...initial);
+	}
+});

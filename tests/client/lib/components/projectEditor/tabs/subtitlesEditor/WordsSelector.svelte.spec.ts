@@ -533,16 +533,16 @@ describe('WordsSelector', () => {
 		await tick();
 
 		await triggerShortcut('C');
-		expect(fixture.spies.addCustomClip).toHaveBeenLastCalledWith('text', 2999, 5000);
+		expect(fixture.spies.addCustomClip).toHaveBeenLastCalledWith(2999, 5000);
 
 		globalState.getTimelineState.cursorPosition = 2500;
 		await tick();
 		await triggerShortcut('C');
-		expect(fixture.spies.addCustomClip).toHaveBeenLastCalledWith('text', 0, 2500);
+		expect(fixture.spies.addCustomClip).toHaveBeenLastCalledWith(0, 2500);
 
 		globalState.getTimelineState.cursorPosition = 50;
 		await tick();
 		await triggerShortcut('C');
-		expect(fixture.spies.addCustomClip).toHaveBeenLastCalledWith('text', 0, 50);
+		expect(fixture.spies.addCustomClip).toHaveBeenLastCalledWith(0, 50);
 	});
 });

@@ -30,14 +30,6 @@ pub struct ProjectPackageAsset {
     pub size: u64,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ProjectPackageCustomImageInput {
-    pub clip_id: i64,
-    pub source_path: String,
-    pub file_name: String,
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectPackageCustomImage {
@@ -86,7 +78,7 @@ pub struct ProjectPackageManifest {
     pub version: u32,
     pub project: serde_json::Value,
     pub assets: Vec<ProjectPackageAsset>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub custom_images: Vec<ProjectPackageCustomImage>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub linked_images: Vec<ProjectPackageStyleImage>,
@@ -188,13 +180,11 @@ pub fn pack_project_archive(
     destination: String,
     project_json: String,
     assets: Vec<ProjectPackageAssetInput>,
-    custom_images: Vec<ProjectPackageCustomImageInput>,
     linked_images: Vec<ProjectPackageStyleImageInput>,
     fonts: Vec<ProjectPackageFontInput>,
 ) -> Result<(), String> {
     let package_file_count = assets
         .len()
-        .saturating_add(custom_images.len())
         .saturating_add(linked_images.len())
         .saturating_add(fonts.len());
     if package_file_count > PROJECT_PACKAGE_MAX_ASSETS {
@@ -227,33 +217,6 @@ pub fn pack_project_archive(
             ProjectPackageAsset {
                 id: asset.id,
                 file_name: asset.file_name,
-                size: metadata.len(),
-            },
-        ));
-    }
-
-    let mut prepared_custom_images = Vec::with_capacity(custom_images.len());
-    for custom_image in custom_images {
-        validate_project_package_file_name(&custom_image.file_name)?;
-        if !file_names.insert(custom_image.file_name.clone()) {
-            return Err("Project package contains duplicate asset names".to_string());
-        }
-
-        let source_path = path::normalize_existing_path(&custom_image.source_path);
-        let metadata = fs::metadata(&source_path)
-            .map_err(|error| format!("Unable to read project custom image: {}", error))?;
-        if !metadata.is_file() {
-            return Err(format!(
-                "Project custom image is not a file: {}",
-                custom_image.source_path
-            ));
-        }
-
-        prepared_custom_images.push((
-            source_path,
-            ProjectPackageCustomImage {
-                clip_id: custom_image.clip_id,
-                file_name: custom_image.file_name,
                 size: metadata.len(),
             },
         ));
@@ -318,10 +281,7 @@ pub fn pack_project_archive(
             .iter()
             .map(|(_, asset)| asset.clone())
             .collect(),
-        custom_images: prepared_custom_images
-            .iter()
-            .map(|(_, custom_image)| custom_image.clone())
-            .collect(),
+        custom_images: Vec::new(),
         linked_images: prepared_style_images
             .iter()
             .map(|(_, style_image)| style_image.clone())
@@ -369,22 +329,6 @@ pub fn pack_project_archive(
                 return Err(format!(
                     "Project asset changed while it was being packaged: {}",
                     asset.file_name
-                ));
-            }
-        }
-
-        for (source_path, custom_image) in &prepared_custom_images {
-            archive
-                .start_file(format!("assets/{}", custom_image.file_name), options)
-                .map_err(|error| format!("Unable to add project custom image: {}", error))?;
-            let mut source =
-                BufReader::new(fs::File::open(source_path).map_err(|error| error.to_string())?);
-            let copied =
-                std::io::copy(&mut source, &mut archive).map_err(|error| error.to_string())?;
-            if copied != custom_image.size {
-                return Err(format!(
-                    "Project custom image changed while it was being packaged: {}",
-                    custom_image.file_name
                 ));
             }
         }
@@ -647,7 +591,6 @@ mod tests {
                 source_path: source.to_string_lossy().into_owned(),
                 file_name: "صوت.wav".into(),
             }],
-            vec![],
             vec![],
             vec![],
         )

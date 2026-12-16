@@ -12,6 +12,7 @@
 	import { AssetType, TrackType, ProjectEditorTabs } from '$lib/classes/enums';
 	import { AssetClip, type Clip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { type Track } from '$lib/classes/timeline/tracks';
+	import { DEFAULT_IMAGE_CLIP_DURATION_MS } from '$lib/classes/timeline/tracks/AssetTrack.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { convertFileSrc } from '@tauri-apps/api/core';
 	import { flushSync, onMount, untrack } from 'svelte';
@@ -292,10 +293,11 @@
 			selectTimelineClip(track, clip.id, !!tools?.multiple);
 	}
 	function loopUntilTheEndClicked(): void {
+		if (track.locked) return;
 		ProjectHistoryManager.begin('toggle looped video');
 		try {
 			const assetClip = clip as AssetClip;
-			const willEnable = !assetClip.loopUntilAudioEnd;
+			const willEnable = !assetClip.loopUntilAudioEnd && !isFullVideoBackgroundImage;
 			assetClip.loopUntilAudioEnd = willEnable;
 
 			if (assetClip.loopUntilAudioEnd) {
@@ -318,7 +320,11 @@
 			} else {
 				const asset = globalState.currentProject?.content.getAssetById(assetClip.assetId);
 				if (asset) {
-					assetClip.setEndTime(assetClip.startTime + asset.duration.ms);
+					const duration =
+						asset.type === AssetType.Image
+							? assetClip.duration || DEFAULT_IMAGE_CLIP_DURATION_MS
+							: asset.duration.ms;
+					assetClip.setEndTime(assetClip.startTime + duration);
 				}
 			}
 		} finally {
@@ -509,11 +515,13 @@
 			</Item>
 			<hr />
 		{/if}
-		{#if track.type === TrackType.Video && clip instanceof AssetClip && asset.type === AssetType.Video}
+		{#if track.type === TrackType.Video && clip instanceof AssetClip && (asset.type === AssetType.Video || asset.type === AssetType.Image)}
 			<Item onclick={loopUntilTheEndClicked}>
 				<div class="btn-icon">
 					<span class="material-icons-outlined text-sm mr-1">
-						{(clip as AssetClip).loopUntilAudioEnd ? 'check_box' : 'check_box_outline_blank'}
+						{(clip as AssetClip).loopUntilAudioEnd || isFullVideoBackgroundImage
+							? 'check_box'
+							: 'check_box_outline_blank'}
 					</span>
 					{get(LL).editor.loopUntilTheEnd()}
 				</div>

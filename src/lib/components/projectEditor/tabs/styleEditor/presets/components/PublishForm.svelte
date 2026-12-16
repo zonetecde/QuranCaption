@@ -5,17 +5,12 @@
 		generatePublishPreview,
 		publishPreset
 	} from '../actions/publishActions';
-	import { getClipLabel, getCustomClipsForUI, setsEqual } from '../actions/presetUtils';
+	import { getCustomClipsForUI, setsEqual } from '../actions/presetUtils';
 	import PublishPreview from './PublishPreview.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { get } from 'svelte/store';
-
-	const LL_ = get(LL);
 
 	let publishName = $derived(globalState.presetLibrary.publishName);
 	let publishAuthorName = $derived(globalState.presetLibrary.publishAuthorName);
-	let publishDescription = $derived(globalState.presetLibrary.publishDescription);
-	let publishTags = $derived(globalState.presetLibrary.publishTags);
 	let publishPreviewBlob = $derived(globalState.presetLibrary.publishPreviewBlob);
 	let publishError = $derived(globalState.presetLibrary.publishError);
 	let isGeneratingPreview = $derived(globalState.presetLibrary.isGeneratingPreview);
@@ -104,7 +99,6 @@
 					{$LL.style.customImagesNotBundled()}
 				</p>
 				{#each getCustomClipsForUI() as clip (clip.id)}
-					{@const label = getClipLabel(clip)}
 					<label class="flex items-start gap-2 cursor-pointer select-none">
 						<input
 							type="checkbox"
@@ -113,7 +107,7 @@
 							checked={includedCustomClipIds.has(clip.id)}
 							onclick={(e) => toggleCustomClip(clip.id, e.currentTarget.checked)}
 						/>
-						<span class="text-sm text-primary">{label}</span>
+						<span class="text-sm text-primary">{clip.label}</span>
 					</label>
 				{/each}
 			</div>

@@ -1,6 +1,7 @@
 import { WordTiming } from '$lib/core/WordTiming';
 import { canSplit, splitClip } from '$lib/core/tracks';
 import { getProjectSession, projectOf } from '$lib/editor/session/projectSession';
+import { retimeSubtitleStyles } from '$lib/editor/timeline/timelineStyles';
 import {
 	type Clip,
 	ClipWithTranslation,
@@ -193,6 +194,7 @@ export abstract class SubtitleSplitTrack extends SubtitleVisualMergeTrack<Subtit
 			clip.markAsManualEdit();
 			newClip.markAsManualEdit();
 			splitClip(this.clips, clipIndex, newClip);
+			retimeSubtitleStyles(clip, 0, newClip);
 		});
 	}
 

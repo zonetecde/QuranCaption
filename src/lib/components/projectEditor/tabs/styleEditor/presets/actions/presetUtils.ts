@@ -6,6 +6,8 @@ import type { VideoStyleFileData } from '$lib/classes/styles';
 import type { CommunityStylePreset } from '$lib/services/styles/StylePresetLibraryService';
 import type { DimensionValue } from '$lib/classes/styles/types';
 import { asDimensionValue } from '$lib/services/styles/StyleMutationService';
+import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
+import { getImageClips } from '$lib/services/styles/imageClips';
 
 /**
  * Récupère la résolution vidéo du projet courant, ou 1920x1080 par défaut.
@@ -72,31 +74,6 @@ export function getExportFileName(name: string): string {
 		.replace(/[<>:"/\\|?*]+/g, '-')
 		.replace(/\s+/g, '_');
 	return `exported_styles_${safeName || ExportFileService.getProjectNameForFile(globalState.currentProject)}.json`;
-}
-
-/**
- * Génère un libellé lisible pour un clip custom.
- *
- * @param {object} clip Clip custom (texte ou image).
- * @param {number} clip.id Identifiant du clip.
- * @param {string} clip.type Type du clip ('Custom Text' | 'Custom Image').
- * @param {object} [clip.category] Catégorie associée au clip.
- * @param {string} [clip.category.name] Nom de la catégorie.
- * @param {function} [clip.category.getStyle] Accesseur de style.
- * @returns {string} Libellé affichable.
- */
-export function getClipLabel(clip: {
-	id: number;
-	type: string;
-	category?: { name: string; getStyle: (id: string) => { value: unknown } | undefined };
-}): string {
-	if (clip.type === 'Custom Text') {
-		const text = clip.category?.getStyle('text')?.value as string | undefined;
-		return `Custom Text: ${text || clip.category?.name || 'Unnamed'}`;
-	}
-	const filepath = clip.category?.getStyle('filepath')?.value as string | undefined;
-	const filename = filepath?.split(/[/\\]/).pop() || clip.category?.name || 'Unnamed';
-	return `Custom Image: ${filename}`;
 }
 
 /**
@@ -175,22 +152,22 @@ export function setsEqual(a: Set<number>, b: Set<number>): boolean {
 /**
  * Retourne la liste des clips customs affichables pour les checkboxes d'inclusion.
  *
- * @returns {Array<{id: number; type: string; category?: object}>} Clips customs.
+ * @returns {Array<{id:number; icon:string; label:string}>} Textes et images disponibles.
  */
-export function getCustomClipsForUI(): {
-	id: number;
-	type: string;
-	category?: { name: string; getStyle: (id: string) => { value: unknown } | undefined };
-}[] {
-	return globalState.getCustomClipTrack.clips.map((clip) => ({
-		id: clip.id,
-		type: clip.type,
-		category: (
-			clip as {
-				category?: { name: string; getStyle: (id: string) => { value: unknown } | undefined };
-			}
-		).category
-	}));
+export function getCustomClipsForUI() {
+	const content = globalState.currentProject!.content;
+	return [
+		...getCustomStyleClips(content).map((clip) => ({
+			id: clip.id,
+			icon: 'title',
+			label: String(clip.category?.getStyle('text')?.value || clip.category?.name || clip.id)
+		})),
+		...getImageClips(content).map((clip) => ({
+			id: clip.id,
+			icon: 'image',
+			label: content.getAssetById(clip.assetId).fileName
+		}))
+	];
 }
 
 /**
@@ -205,18 +182,18 @@ export function getCustomClipsForUI(): {
 export async function checkMissingFonts(styleData: VideoStyleFileData): Promise<string[]> {
 	const fonts = new Set<string>();
 
-	// Parcourt récursivement les styles pour extraire les font-family utilisées
-	const videoStyle = styleData.videoStyle as {
-		styles?: { categories?: { styles?: { id: string; value: string }[] }[] }[];
-	};
-	for (const styleGroup of videoStyle.styles ?? []) {
-		for (const category of styleGroup.categories ?? []) {
-			for (const style of category.styles ?? []) {
-				if (style.id === 'font-family' && typeof style.value === 'string') {
-					fonts.add(style.value);
-				}
-			}
-		}
+	// Les composites et les textes utilisent aussi bien les anciens styles que les dictionnaires.
+	const pending: unknown[] = [
+		styleData.videoStyle,
+		styleData.customClips ?? styleData.customTextClips
+	];
+	while (pending.length) {
+		const item = pending.pop();
+		if (!item || typeof item !== 'object') continue;
+		const row = item as Record<string, unknown>;
+		const font = row.id === 'font-family' ? row.value : row['font-family'];
+		if (typeof font === 'string') fonts.add(font);
+		pending.push(...Object.values(row));
 	}
 
 	// Polices toujours disponibles (embarquées dans l'app)

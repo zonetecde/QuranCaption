@@ -93,7 +93,7 @@ function createProject(id: number, batchId: number): Project {
 		kind: 'recitation',
 		detail: { id, batchId, name: `Project ${id}` },
 		content: {
-			videoStyle: { ensureStylesSchemaUpToDate: vi.fn(), hydrateStyleEditorUiMetadata: vi.fn() },
+			videoStyle: { ensureStylesSchemaUpToDate: vi.fn() },
 			projectTranslation: { addedTranslationEditions: [] }
 		},
 		projectEditorState: { currentTab: ProjectEditorTabs.VideoEditor },
@@ -151,11 +151,13 @@ describe('Batch review navigation', () => {
 		const pending = new Promise<void>((resolve) => {
 			finish = resolve;
 		});
-		vi.mocked(first.content.videoStyle.hydrateStyleEditorUiMetadata).mockReturnValueOnce(pending);
+		vi.mocked(first.content.videoStyle.ensureStylesSchemaUpToDate).mockReturnValueOnce(
+			pending.then(() => false)
+		);
 		projectMocks.load.mockResolvedValueOnce(first).mockRejectedValueOnce(new Error('read failure'));
 		const opening = openProject(1);
 		await vi.waitFor(() =>
-			expect(first.content.videoStyle.hydrateStyleEditorUiMetadata).toHaveBeenCalled()
+			expect(first.content.videoStyle.ensureStylesSchemaUpToDate).toHaveBeenCalled()
 		);
 		expect(await openProject(2)).toBe(false);
 		finish();
@@ -207,7 +209,6 @@ describe('Batch review navigation', () => {
 		expect(project.content.videoStyle.ensureStylesSchemaUpToDate).toHaveBeenCalledWith(
 			project.content
 		);
-		expect(project.content.videoStyle.hydrateStyleEditorUiMetadata).toHaveBeenCalledOnce();
 		expect(project.projectEditorState.currentTab).toBe(ProjectEditorTabs.SubtitlesEditor);
 	});
 

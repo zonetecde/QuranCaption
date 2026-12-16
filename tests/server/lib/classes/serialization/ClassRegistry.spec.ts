@@ -25,7 +25,6 @@ it('restores persisted model names from the cold start registry alone', () => {
 		'SubtitleClip',
 		'CustomClip',
 		'CustomTextClip',
-		'CustomImageClip',
 		'Asset',
 		'Track',
 		'Timeline',

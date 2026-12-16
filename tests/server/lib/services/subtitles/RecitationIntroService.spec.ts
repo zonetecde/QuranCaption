@@ -6,7 +6,7 @@ import {
 	AssetClip,
 	PredefinedSubtitleClip,
 	SubtitleClip,
-	CustomClip
+	CustomTextClip
 } from '$lib/classes/timeline/clips/Clip.svelte';
 import { Category, Style, StylesData, VideoStyle } from '$lib/classes/styles';
 import { Duration } from '$lib/classes/timeline/Duration';
@@ -239,14 +239,12 @@ describe('recitation introduction', () => {
 		const category = new Category({
 			id: 'custom-text',
 			styles: [
-				range,
-				appearance,
-				new Style({ id: 'text', valueType: 'composite', value: [animated] })
+				new Style({ id: 'custom-text-composite', valueType: 'composite', value: [animated] })
 			]
 		});
-		const overlay = new CustomClip(100, 300, 'text', category);
+		const overlay = new CustomTextClip(category, 100, 300);
 		globalState.currentProject!.content.timeline.tracks[0].clips.push(overlay);
-		const styles = new StylesData('global', [category]);
+		const styles = new StylesData('global', [new Category({ styles: [range, appearance] })]);
 		styles.overrideKeyframes = { 42: { opacity: [{ time: 400, value: 0.5 }] } };
 		globalState.currentProject!.content.videoStyle.styles = [styles];
 		globalState.getVideoTrack.clips = [new AssetClip(0, 0, 43)];

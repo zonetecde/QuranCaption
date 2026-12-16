@@ -1,5 +1,13 @@
 export default {
 	touchTimeline: {
+		texts: 'النصوص',
+		basic: 'نص بسيط',
+		titleText: 'عنوان',
+		subtitleText: 'عنوان فرعي',
+		verseRef: 'مرجع الآية',
+		surahText: 'اسم السورة',
+		insertTextHint: 'اسحب إلى مسار نص أو انقر مرتين للإدراج عند مؤشر التشغيل',
+
 		inspector: 'خصائص المقطع',
 		composition: 'التركيب',
 		inspectHint: 'حدّد نصًا أو فيديو أو صورة أو صوتًا في الخط الزمني أو المعاينة.',

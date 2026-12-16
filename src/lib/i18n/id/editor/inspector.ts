@@ -1,5 +1,13 @@
 export default {
 	touchTimeline: {
+		texts: 'Teks',
+		basic: 'Teks biasa',
+		titleText: 'Judul',
+		subtitleText: 'Subjudul',
+		verseRef: 'Rujukan ayat',
+		surahText: 'Nama surah',
+		insertTextHint: 'Seret ke trek teks atau klik dua kali untuk menyisipkan di posisi kursor',
+
 		inspector: 'Inspektur',
 		composition: 'Komposisi',
 		inspectHint: 'Pilih teks, video, gambar, atau audio di linimasa atau pratinjau.',

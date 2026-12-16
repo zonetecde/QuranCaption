@@ -349,10 +349,11 @@ ailleurs. Le menu de chaque piste regroupe ses autres commandes.
 
 `editor/session/openProject.ts` sépare l'ouverture interactive du chargement sans vue.
 `beginProjectOpening` réserve la demande avant la première attente, y compris pour la relecture d'un
-lot. `loadEditorProject` complète le catalogue des styles, les cibles de traduction et les
-métadonnées d'interface avant publication. Seule la demande la plus récente, encore dans son
-contexte de départ, peut installer le projet. Un traitement de fond utilise `ProjectService.load`
-sans remplacer le projet visible.
+lot. `projectFile` reconstruit les styles depuis les catalogues TypeScript et les valeurs du
+document avec [le format de styles V4](video/style-json.md). `loadEditorProject` complète les cibles
+de traduction avant publication. Seule la demande la plus récente, encore dans son contexte de
+départ, peut installer le projet. Un traitement de fond utilise `ProjectService.load` sans remplacer
+le projet visible.
 
 ```mermaid
 sequenceDiagram

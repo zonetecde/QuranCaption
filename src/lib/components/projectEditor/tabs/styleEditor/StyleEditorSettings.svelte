@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
 	import { isTextProperty } from '$lib/classes/styles/textProperties';
 	import { display } from '$lib/runes/display.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -693,7 +694,7 @@
 	 */
 	function panelHasSearchResult(panel: StylePanel): boolean {
 		if (panel.customContent) {
-			return globalState.getCustomClipTrack.clips.some((clip) => {
+			return getCustomStyleClips(globalState.currentProject!.content).some((clip) => {
 				const category = (clip as CustomTextClip).category;
 				return !!category && getVisibleCustomStyles(category, styleSearchQuery()).length > 0;
 			});

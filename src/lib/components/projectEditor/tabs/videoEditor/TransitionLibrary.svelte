@@ -5,7 +5,8 @@
 	import Item from '$lib/components/shared/MenuItem.svelte';
 	import { transitionCatalog } from '$lib/core/transitions';
 	import LL from '$lib/i18n/i18n-svelte';
-	import { transitionLabels as labels } from '$lib/i18n/touchTimeline';
+	import type { TextTemplate } from '../../timeline/timelineLanes';
+	import { transitionLabels as labels, touchTimeline as copy } from '$lib/i18n/touchTimeline';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		addTransitionAtCursor,
@@ -19,8 +20,25 @@
 	} from '../../timeline/timelineTransitions.svelte';
 
 	let {
-		beginTransitionDrag
-	}: { beginTransitionDrag: (event: PointerEvent, item: TransitionDrag) => void } = $props();
+		texts = $bindable(false),
+		beginTransitionDrag,
+		beginTextDrag
+	}: {
+		texts?: boolean;
+		beginTransitionDrag: (event: PointerEvent, item: TransitionDrag) => void;
+		beginTextDrag: (event: PointerEvent | undefined, item: TextTemplate) => void;
+	} = $props();
+	const templates = $derived<TextTemplate[]>([
+		{ kind: 'basic', name: $copy.basic(), icon: 'text_fields' },
+		{ kind: 'title', name: $copy.titleText(), icon: 'title' },
+		{ kind: 'subtitle', name: $copy.subtitleText(), icon: 'subtitles' },
+		...(globalState.currentProject?.kind === 'recitation'
+			? [
+					{ kind: 'verse' as const, name: $copy.verseRef(), icon: 'format_list_numbered' },
+					{ kind: 'surah' as const, name: $copy.surahText(), icon: 'auto_stories' }
+				]
+			: [])
+	]);
 	let search = $state('');
 	let favoritesOnly = $state(false);
 	let hover = $state(true);
@@ -123,76 +141,120 @@
 
 <div class="library">
 	<header>
-		<div class="flex items-center gap-2 text-sm font-semibold">
-			<span class="material-icons-outlined text-lg text-accent" aria-hidden="true">gradient</span>
-			{$labels.title()}
-		</div>
-		<div class="flex items-center gap-1">
+		<div class="modes">
 			<button
 				type="button"
-				class="row-action"
-				class:favorited={hover}
-				aria-label={$labels.hoverPreview()}
-				title={$labels.hoverPreview()}
-				aria-pressed={hover}
+				aria-pressed={!texts}
 				onclick={() => {
-					hover = !hover;
-					transitionUi.hover = undefined;
-				}}
+					texts = false;
+					search = '';
+				}}>{$labels.title()}</button
 			>
-				<span class="material-icons-outlined text-base" aria-hidden="true">visibility</span>
-			</button>
 			<button
 				type="button"
-				class="row-action"
-				class:favorited={favoritesOnly}
-				aria-label={$labels.favorites()}
-				title={$labels.favorites()}
-				aria-pressed={favoritesOnly}
-				onclick={() => (favoritesOnly = !favoritesOnly)}
+				data-text-library
+				aria-pressed={texts}
+				onclick={() => {
+					texts = true;
+					search = '';
+					transitionUi.hover = undefined;
+				}}>{$copy.texts()}</button
 			>
-				<span class="material-icons-outlined text-base" aria-hidden="true">star</span>
-			</button>
 		</div>
+		{#if !texts}
+			<div class="flex items-center gap-1">
+				<button
+					type="button"
+					class="row-action"
+					class:favorited={hover}
+					aria-label={$labels.hoverPreview()}
+					title={$labels.hoverPreview()}
+					aria-pressed={hover}
+					onclick={() => {
+						hover = !hover;
+						transitionUi.hover = undefined;
+					}}
+				>
+					<span class="material-icons-outlined text-base" aria-hidden="true">visibility</span>
+				</button>
+				<button
+					type="button"
+					class="row-action"
+					class:favorited={favoritesOnly}
+					aria-label={$labels.favorites()}
+					title={$labels.favorites()}
+					aria-pressed={favoritesOnly}
+					onclick={() => (favoritesOnly = !favoritesOnly)}
+				>
+					<span class="material-icons-outlined text-base" aria-hidden="true">star</span>
+				</button>
+			</div>
+		{/if}
 		<input
 			class="search rounded-md border border-color bg-primary px-2 py-1 text-primary outline-none transition-colors placeholder:text-thirdly focus:border-[var(--accent-primary)]"
 			type="search"
 			bind:value={search}
-			aria-label={$labels.search()}
-			placeholder={$labels.search()}
+			aria-label={texts ? $copy.texts() : $labels.search()}
+			placeholder={texts ? $copy.texts() : $labels.search()}
 		/>
 	</header>
 	<div class="list">
-		{#if !filtered.length}
-			<p class="p-3 text-sm text-secondary">{$labels.empty()}</p>
-		{/if}
-		{#if filtered.some((item) => !item.name && transitionCatalog[item.effect].kind === 'video')}
-			<details open>
-				<summary class="category">{$labels.video()}</summary>
-				{#each groups as group (group)}
-					{@const groupItems = filtered.filter(
-						(item) => !item.name && transitionCatalog[item.effect].group === group
-					)}
-					{#if groupItems.length}
-						<details open={group === 'dissolve' || !!search || favoritesOnly}>
-							<summary class="group">{$labels[group]()}</summary>
-							{@render rows(groupItems)}
-						</details>
-					{/if}
-				{/each}
-			</details>
-		{/if}
-		{#if audio.length}
-			<details open>
-				<summary class="category">{$labels.audio()}</summary>
-				{@render rows(audio)}
-			</details>
-		{/if}
-		{#if presets.length}
-			<details open>
-				<summary class="category">{$labels.presets()}</summary>
-				{@render rows(presets)}
-			</details>
+		{#if texts}
+			{#each templates.filter((t) => t.name
+					.toLocaleLowerCase()
+					.includes(search.trim().toLocaleLowerCase())) as item (item.kind)}
+				<div class="effect-row text-row">
+					<button
+						type="button"
+						class="effect select-none touch-none"
+						data-text-template={item.kind}
+						title={$copy.insertTextHint()}
+						onpointerdown={(event) => beginTextDrag(event, item)}
+						onclick={(event) => {
+							if (event.detail === 0) beginTextDrag(undefined, item);
+						}}
+						ondblclick={() => beginTextDrag(undefined, item)}
+					>
+						<span class="effect-icon material-icons-outlined" aria-hidden="true">{item.icon}</span>
+						<span class="grow truncate">{item.name}</span>
+						<span class="material-icons-outlined text-sm text-secondary" aria-hidden="true"
+							>drag_indicator</span
+						>
+					</button>
+				</div>
+			{:else}<p class="p-3 text-sm text-secondary">{$labels.empty()}</p>{/each}
+		{:else}
+			{#if !filtered.length}
+				<p class="p-3 text-sm text-secondary">{$labels.empty()}</p>
+			{/if}
+			{#if filtered.some((item) => !item.name && transitionCatalog[item.effect].kind === 'video')}
+				<details open>
+					<summary class="category">{$labels.video()}</summary>
+					{#each groups as group (group)}
+						{@const groupItems = filtered.filter(
+							(item) => !item.name && transitionCatalog[item.effect].group === group
+						)}
+						{#if groupItems.length}
+							<details open={group === 'dissolve' || !!search || favoritesOnly}>
+								<summary class="group">{$labels[group]()}</summary>
+								{@render rows(groupItems)}
+							</details>
+						{/if}
+					{/each}
+				</details>
+			{/if}
+			{#if audio.length}
+				<details open>
+					<summary class="category">{$labels.audio()}</summary>
+					{@render rows(audio)}
+				</details>
+			{/if}
+			{#if presets.length}
+				<details open>
+					<summary class="category">{$labels.presets()}</summary>
+					{@render rows(presets)}
+				</details>
+			{/if}
 		{/if}
 	</div>
 </div>
@@ -210,6 +272,28 @@
 </ContextMenu>
 
 <style>
+	.modes {
+		display: flex;
+		gap: 0.2rem;
+		font-size: 0.81rem;
+		font-weight: 600;
+	}
+	.modes button {
+		padding: 0.25rem 0.4rem;
+		color: var(--text-secondary);
+		border-radius: 0.3rem;
+		cursor: pointer;
+	}
+	.modes button[aria-pressed='true'] {
+		color: var(--accent-primary);
+		background: color-mix(in srgb, var(--accent-primary) 13%, transparent);
+	}
+	.text-row.effect-row {
+		margin: 0.25rem 0;
+	}
+	.text-row .effect-icon {
+		font-size: 1rem;
+	}
 	.library {
 		display: flex;
 		flex-direction: column;

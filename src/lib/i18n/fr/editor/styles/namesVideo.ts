@@ -2,6 +2,7 @@ export default {
 	styleName: {
 		'video-dimension': 'Qualité et orientation de la vidéo',
 		'media-fill': 'Remplir le cadre',
+		'media-natural-size': 'Limiter à la taille d’origine',
 		'media-scale': 'Zoom',
 		'media-rotation': 'Rotation',
 		'fade-duration': 'Durée du fondu des sous-titres',

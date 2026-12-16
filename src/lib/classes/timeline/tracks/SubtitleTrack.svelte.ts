@@ -1,6 +1,7 @@
 import { wordIndexInVerse } from '$lib/core/quran';
 import { wordTimeMs, timelineMsToSeconds, durationMs, toSeconds } from '$lib/core/time';
-import { editDocument, projectOf } from '$lib/editor/session/projectSession';
+import { editDocument, getProjectSession, projectOf } from '$lib/editor/session/projectSession';
+import { retimeSubtitleStyles } from '$lib/editor/timeline/timelineStyles';
 import { TrackType } from '../../enums.js';
 import {
 	PredefinedSubtitleClip,
@@ -47,6 +48,7 @@ export class SubtitleTrack extends SubtitleSplitTrack {
 		const project = projectOf(this);
 		if (project?.kind !== 'recitation' || project.content.timeline.getRecitationTrack() !== this)
 			return null;
+		const dragging = getProjectSession(project).history.inTransaction;
 		// Les instantanés permettent de revenir en arrière sans dégrader les timestamps.
 		const originals = [left, right].map((clip) =>
 			clip.cloneWithTimes(clip.startTime, clip.endTime)
@@ -126,6 +128,7 @@ export class SubtitleTrack extends SubtitleSplitTrack {
 				left.setEndTime(candidate.time);
 				right.setStartTime(candidate.offset === 0 ? originals[1].startTime : candidate.time + 1);
 				for (const [side, clip] of [left, right].entries()) {
+					if (!dragging) retimeSubtitleStyles(clip);
 					const [start, end] = ranges[side];
 					clip.startWordIndex = start;
 					clip.endWordIndex = end;

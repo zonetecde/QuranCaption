@@ -7,6 +7,7 @@ import ExportFileService from '$lib/services/export/ExportFileService';
 import {
 	buildLocalPreset,
 	buildStyleData,
+	getCustomClipsForUI,
 	getCurrentResolution,
 	getExportFileName
 } from './presetUtils';
@@ -91,7 +92,7 @@ export async function updatePreset(): Promise<void> {
 	);
 	if (!settings || !preset) return;
 
-	const includedClipIds = new Set(globalState.getCustomClipTrack.clips.map((clip) => clip.id));
+	const includedClipIds = new Set(getCustomClipsForUI().map((clip) => clip.id));
 	const data = buildStyleData(includedClipIds);
 	const resolution = getCurrentResolution();
 	settings.savedVideoStylePresets = settings.savedVideoStylePresets.map((item) =>

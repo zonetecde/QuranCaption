@@ -489,7 +489,7 @@ describe('BatchWorkspace media import', () => {
 		projectServiceMocks.load.mockResolvedValue({
 			detail: { id: 1, batchId: 210 },
 			content: {
-				videoStyle: { ensureStylesSchemaUpToDate: vi.fn(), hydrateStyleEditorUiMetadata: vi.fn() },
+				videoStyle: { ensureStylesSchemaUpToDate: vi.fn() },
 				projectTranslation: { addedTranslationEditions: [] }
 			}
 		});

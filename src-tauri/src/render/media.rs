@@ -1,8 +1,8 @@
 mod video;
 
-pub(super) use video::Layers;
 use super::*;
 use std::ops::Range;
+pub(super) use video::Layers;
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct Clip {
@@ -108,6 +108,9 @@ struct Visual {
     top: Curve,
     bottom: Curve,
     fill: bool,
+    #[serde(default)]
+    natural_size: bool,
+    overlay_z: Option<i32>,
     flip_x: bool,
     flip_y: bool,
     zoom: f32,
@@ -136,6 +139,11 @@ pub(super) struct Composition {
     clips: HashMap<i64, ClipAppearance>,
 }
 impl Clip {
+    /// Conserve les images de premier plan dans les exports sans arrière-plan.
+    pub(super) fn overlay_z(&self) -> Option<i32> {
+        self.appearance.settings.as_ref()?.overlay_z
+    }
+
     /// Les clips sont représentés par des intervalles semi-ouverts.
     pub fn active(&self, t: f64) -> bool {
         self.start <= t && t < self.end
@@ -432,6 +440,8 @@ impl ProjectMedia {
 }
 pub(super) struct LayerClip {
     pub id: usize,
+    pub overlay_z: Option<i32>,
+    pub natural_size: bool,
     pub values: [[f32; 4]; 6],
 }
 impl LayerClip {
@@ -440,6 +450,8 @@ impl LayerClip {
         let Some(p) = &clip.appearance.settings else {
             return Self {
                 id,
+                overlay_z: None,
+                natural_size: false,
                 values: [[0.; 4]; 6],
             };
         };
@@ -450,6 +462,8 @@ impl LayerClip {
         let (sin, cos) = p.rotation.at(ms).to_radians().sin_cos();
         Self {
             id,
+            overlay_z: clip.overlay_z(),
+            natural_size: p.natural_size,
             values: [
                 [
                     p.color[0],

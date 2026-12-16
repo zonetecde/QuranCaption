@@ -204,7 +204,12 @@ l'origine en microsecondes. L'encodeur et le filtre de décodage FFmpeg reçoive
    fois. La mise en forme par mot passe par les indices de mots locaux, avec la même origine
    temporelle que les plages WBW. `nativeCss.ts` traduit les déclarations prises en charge sur les
    calques résolus et sert au diagnostic de l'éditeur. `size` désigne le repère logique des styles
-   et `output` la résolution des images produites.
+   et `output` la résolution des images produites. Les clés discrètes délimitent les scènes. Les
+   courbes numériques et RGBA sont limitées à la plage demandée avec les clés voisines nécessaires.
+   Rust les échantillonne à l'instant de présentation ou d'export avant la mise en page et
+   l'anticollision. La durée d'une interpolation ne détermine donc pas le nombre de scènes à
+   transmettre. Les images placées au-dessus de l'overlay restent des médias vidéo et participent à
+   l'ordre des calques.
 3. `NativePreview.svelte` transmet la zone visible en pixels physiques (`devicePixelRatio`), puis
    les actions `view`, `load`, `paint`, `toggle`, `seek`, `status` et `stop` à `native_preview`.
    `paint` actualise les réglages visuels et les calques de l’aperçu avec les décodeurs actifs.

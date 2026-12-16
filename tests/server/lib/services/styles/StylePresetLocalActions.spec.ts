@@ -1,3 +1,4 @@
+import { readStyles } from '$lib/classes/styles/styleDocument';
 import {
 	importStyles,
 	resetStyles
@@ -14,6 +15,7 @@ import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import { CustomTextTrack } from '$lib/classes/timeline/tracks';
+import { importImageClips } from '$lib/services/styles/imageClips';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import Settings, { type SavedVideoStylePreset } from '$lib/classes/settings/Settings.svelte';
 import ModalManager from '$lib/components/modals/ModalManager';
@@ -95,6 +97,15 @@ describe('local style preset updates', () => {
 		globalState.getVideoStyle.getStylesOfTarget('arabic').findStyle('font-size')!.value = 120;
 		const clip = new CustomTextClip(new Category({ id: 'custom-text-test', styles: [] }));
 		globalState.getCustomClipTrack.clips.push(clip);
+		const another = new CustomTextTrack();
+		another.clips.push(new CustomTextClip(new Category({ id: 'custom-text-test-2', styles: [] })));
+		const content = globalState.currentProject!.content;
+		content.timeline.tracks.push(another);
+		importImageClips(
+			content,
+			[{ type: 'Asset', filePath: 'logo.png', id: 15, startTime: 0, endTime: 500 }],
+			0
+		);
 		await updatePreset();
 
 		const presets = globalState.settings!.savedVideoStylePresets;
@@ -106,8 +117,12 @@ describe('local style preset updates', () => {
 		});
 		expect(presets[0].updatedAt).not.toBe(original.updatedAt);
 		expect(presets[0].data.customClips[0].id).toBe(clip.id);
-		const savedStyle = VideoStyle.fromJSON(presets[0].data.videoStyle) as VideoStyle;
-		expect(savedStyle.getStylesOfTarget('arabic').findStyle('font-size')?.value).toBe(120);
+		expect(presets[0].data.customClips[1].id).toBe(another.clips[0].id);
+		expect(presets[0].data.imageClips?.[0].filePath).toBe('logo.png');
+		const savedStyle = readStyles(presets[0].data.videoStyle);
+		expect(
+			savedStyle.styles.find((t) => t.target === 'arabic')!.findStyle('font-size')?.value
+		).toBe(120);
 		expect(presets[1]).toEqual({ ...original, id: 2, name: 'Azur' });
 		expect(Settings.save).toHaveBeenCalledOnce();
 	});
@@ -181,12 +196,13 @@ describe('local style preset updates', () => {
 			.categories[0].styles.push(new Style({ id: 'fade-duration', value: 1000 }));
 		const detached = other.content.videoStyle.getStylesOfTarget('arabic');
 		const opacity = new Style({ id: 'opacity', value: 0, valueType: 'number' });
+		opacity.setKeyframe(1000, 0);
 		opacity.setKeyframe(2000, 1);
 		detached.categories[0].styles.push(opacity);
 		expect(detached.getEffectiveValue('opacity')).toBe(0);
-		expect(detached.getEffectiveValue('opacity', undefined, 1500)).toBe(0);
-		expect(opacity.getValueAt(1500)).toBe(0);
-		expect(detached.getEffectiveValue('opacity', undefined, 1500, 1000)).toBe(0.5);
+		expect(detached.getEffectiveValue('opacity', undefined, 1500)).toBe(0.5);
+		expect(opacity.getValueAt(1500)).toBe(0.5);
+		expect(detached.getEffectiveValue('opacity', undefined, 1500)).toBe(0.5);
 		const custom = new CustomTextClip(new Category({ id: 'custom-text-test', styles: [] }));
 		globalState.getCustomClipTrack.clips.push(custom);
 		expect(other.content.videoStyle.exportStylesData(new Set([custom.id])).customClips).toEqual([]);
@@ -201,14 +217,17 @@ describe('local style preset updates', () => {
 		expect(video.getStylesOfTarget('arabic').findStyle('font-size')?.value).toBe(77);
 	});
 
-	it('rolls back all preset styles when the custom track destination is ambiguous', async () => {
+	it('rolls back all preset styles when a text interval is invalid', async () => {
 		const project = globalState.currentProject!;
 		const { history } = getProjectSession(project);
 		project.content.timeline.tracks.push(new CustomTextTrack());
 		const video = project.content.videoStyle;
 		const previous = video.styles[0];
-		const preset = { ...original.data, customClips: [new CustomTextClip().toJSON()] };
-		await expect(importStyles(project, preset)).rejects.toThrow('Ambiguous track');
+		const preset = {
+			...original.data,
+			customClips: [{ ...new CustomTextClip().toJSON(), endTime: -1 }]
+		};
+		await expect(importStyles(project, preset)).rejects.toThrow('Invalid text interval');
 		expect(video.styles[0]).toBe(previous);
 		expect(history.canUndo).toBe(false);
 		expect(history.inTransaction).toBe(false);

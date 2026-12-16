@@ -35,21 +35,8 @@ import RiwayahProvider, {
 } from '$lib/services/quran/RiwayahProvider';
 import type { SubtitleAlignmentMetadata } from '$lib/services/segmentation/types';
 import type { ProjectTranslation } from '../../translations/ProjectTranslation.svelte';
-import {
-	getTimedOverlayRanges,
-	getTimedOverlayRangesFromStyles,
-	syncTimedOverlayLegacyRange,
-	updateTimedOverlayRange,
-	type TimedOverlayRange
-} from '$lib/services/styles/TimedOverlayRanges';
 
-type ClipType =
-	| 'Silence'
-	| 'Pre-defined Subtitle'
-	| 'Subtitle'
-	| 'Custom Text'
-	| 'Custom Image'
-	| 'Asset';
+type ClipType = 'Silence' | 'Pre-defined Subtitle' | 'Subtitle' | 'Custom Text' | 'Asset';
 
 type ArabicRenderParts = {
 	text: string;
@@ -576,13 +563,12 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 	getArabicRenderParts(
 		mode: 'editor' | 'preview' = 'editor',
 		time?: number,
-		styles = projectOf(this)?.content.videoStyle.getStylesOfTarget('arabic'),
-		fade?: number
+		styles = projectOf(this)?.content.videoStyle.getStylesOfTarget('arabic')
 	): ArabicRenderParts {
 		const verseNumbersEnabled = Boolean(
 			time === undefined
 				? styles?.findStyle('show-verse-number')?.value
-				: styles?.getEffectiveValue('show-verse-number', this.id, time, fade)
+				: styles?.getEffectiveValue('show-verse-number', this.id, time)
 		);
 		const showVerseNumber = this.isLastWordsOfVerse && verseNumbersEnabled;
 
@@ -594,13 +580,13 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 			};
 		}
 
-		const fontFamily = String(styles?.getEffectiveValue('font-family', this.id, time, fade) ?? '');
+		const fontFamily = String(styles?.getEffectiveValue('font-family', this.id, time) ?? '');
 		const mushafStyle = String(
 			(time === undefined
 				? styles?.findStyle('mushaf-style')?.value
-				: styles?.getEffectiveValue('mushaf-style', this.id, time, fade)) ?? 'Uthmani'
+				: styles?.getEffectiveValue('mushaf-style', this.id, time)) ?? 'Uthmani'
 		);
-		const riwayah = styles?.getEffectiveValue('riwayah', this.id, time, fade);
+		const riwayah = styles?.getEffectiveValue('riwayah', this.id, time);
 		if (isNonHafsRiwayah(riwayah)) {
 			const riwayahSlice = RiwayahProvider.getVerseSlice(
 				riwayah,
@@ -691,12 +677,11 @@ export class SubtitleClip extends ClipWithTranslation<Translation> {
 
 	override getText(
 		time?: number,
-		styles = projectOf(this)?.content.videoStyle.getStylesOfTarget('arabic'),
-		fade?: number
+		styles = projectOf(this)?.content.videoStyle.getStylesOfTarget('arabic')
 	): string {
-		const fontFamily = String(styles?.getEffectiveValue('font-family', this.id, time, fade));
+		const fontFamily = String(styles?.getEffectiveValue('font-family', this.id, time));
 		const mushafStyle = String(styles?.findStyle('mushaf-style')?.value ?? 'Uthmani');
-		const riwayah = styles?.getEffectiveValue('riwayah', this.id, time, fade);
+		const riwayah = styles?.getEffectiveValue('riwayah', this.id, time);
 		if (isNonHafsRiwayah(riwayah)) {
 			const showVerseNumbers = Boolean(styles?.findStyle('show-verse-number')?.value);
 			const riwayahSlice = RiwayahProvider.getVerseSlice(
@@ -1058,23 +1043,20 @@ export class PredefinedSubtitleClip extends ClipWithTranslation<Translation> {
 	 */
 	override getText(
 		time?: number,
-		styles: StylesData | undefined = projectOf(this)?.content.videoStyle.getStylesOfTarget(
-			'arabic'
-		),
-		fade?: number
+		styles: StylesData | undefined = projectOf(this)?.content.videoStyle.getStylesOfTarget('arabic')
 	): string {
 		const canonicalType = this.getCanonicalType();
 		const basmalaStyle = String(
-			styles?.getEffectiveValue('basmala-style', this.id, time, fade) ?? 'current-font'
+			styles?.getEffectiveValue('basmala-style', this.id, time) ?? 'current-font'
 		);
 		if (canonicalType === 'Basmala' && basmalaStyle !== 'current-font') return basmalaStyle;
 
 		const istiadhaStyle = String(
-			styles?.getEffectiveValue('istiadha-style', this.id, time, fade) ?? 'current-font'
+			styles?.getEffectiveValue('istiadha-style', this.id, time) ?? 'current-font'
 		);
 		if (canonicalType === "Isti'adha" && istiadhaStyle !== 'current-font') return istiadhaStyle;
 
-		const fontFamily = String(styles?.getEffectiveValue('font-family', this.id, time, fade) ?? '');
+		const fontFamily = String(styles?.getEffectiveValue('font-family', this.id, time) ?? '');
 		const qpcVersion = fontFamily === 'QPC1' ? '1' : fontFamily === 'QPC2' ? '2' : null;
 
 		if (canonicalType === 'Sadaqa') {
@@ -1097,130 +1079,32 @@ export class PredefinedSubtitleClip extends ClipWithTranslation<Translation> {
 export class CustomClip extends Clip {
 	category: Category | undefined = $state(undefined);
 
-	constructor(startTime: number, endTime: number, type: 'text' | 'image', category?: Category) {
+	/**
+	 * @param {Category} [category] Apparence et contenu du texte.
+	 * @param {number} [startTime] Début en millisecondes.
+	 * @param {number} [endTime] Fin en millisecondes.
+	 */
+	constructor(category?: Category, startTime = 0, endTime = startTime + 3000) {
 		super(startTime, endTime, 'Custom Text');
-		this.type = type === 'text' ? 'Custom Text' : 'Custom Image';
 		this.category = category;
 	}
 
 	/**
-	 * Retourne les apparitions temporelles du contenu personnalisé.
-	 * @param {boolean} [sort=true] Trie les plages par apparition.
-	 * @returns {TimedOverlayRange[]} Plages temporelles normalisées.
-	 */
-	getTimedOverlayRanges(sort = true): TimedOverlayRange[] {
-		return getTimedOverlayRangesFromStyles(this.category?.styles ?? [], sort);
-	}
-
-	/**
-	 * Met à jour le début du clip et sa première plage d'apparition.
-	 * @param {number} newStartTime Nouveau début en millisecondes.
+	 * @param {StyleName} styleId Propriété du texte.
+	 * @param {Style['value']} value Nouvelle valeur.
 	 * @returns {void}
 	 */
-	override setStartTime(newStartTime: number): void {
-		return editDocument(this, 'set custom clip start', () => {
-			const rangesStyle = this.category?.getStyle('time-ranges');
-			const ranges = rangesStyle ? this.getTimedOverlayRanges() : [];
-			const nextRanges = rangesStyle
-				? updateTimedOverlayRange(ranges, 0, 'startTime', newStartTime)
-				: [];
-			super.setStartTime(nextRanges[0]?.startTime ?? newStartTime);
-			if (rangesStyle) {
-				rangesStyle.value = nextRanges;
-				syncTimedOverlayLegacyRange(this.category?.styles ?? [], nextRanges[0]);
-			}
+	setStyle(styleId: StyleName, value: Style['value']): void {
+		editDocument(this, 'set custom clip style', () => {
+			const style = this.category?.getStyle(styleId);
+			if (style) style.value = value;
 		});
-	}
-
-	/**
-	 * Met à jour la fin du clip et sa première plage d'apparition.
-	 * @param {number} newEndTime Nouvelle fin en millisecondes.
-	 * @returns {void}
-	 */
-	override setEndTime(newEndTime: number): void {
-		return editDocument(this, 'set custom clip end', () => {
-			const rangesStyle = this.category?.getStyle('time-ranges');
-			const ranges = rangesStyle ? this.getTimedOverlayRanges() : [];
-			const nextRanges = rangesStyle
-				? updateTimedOverlayRange(ranges, 0, 'endTime', newEndTime)
-				: [];
-			super.setEndTime(nextRanges[0]?.endTime ?? newEndTime);
-			if (rangesStyle) {
-				rangesStyle.value = nextRanges;
-				syncTimedOverlayLegacyRange(this.category?.styles ?? [], nextRanges[0]);
-			}
-		});
-	}
-
-	setStyle(styleId: StyleName, value: Style['value']) {
-		return editDocument(this, 'set custom clip style', () => {
-			if (styleId === 'time-ranges') {
-				const ranges = getTimedOverlayRanges(value);
-				const firstRange = ranges[0];
-				if (firstRange) {
-					this.startTime = firstRange.startTime;
-					this.endTime = firstRange.endTime;
-					this.duration = durationBetweenMs(firstRange.startTime, firstRange.endTime);
-					syncTimedOverlayLegacyRange(this.category!.styles, firstRange);
-				}
-				this.category!.styles.find((style) => style.id === styleId)!.value = ranges;
-			} else if (styleId === 'time-appearance') {
-				if (typeof value === 'number') this.setStartTime(value);
-			} else if (styleId === 'time-disappearance') {
-				if (typeof value === 'number') this.setEndTime(value);
-			}
-
-			if (styleId !== 'time-ranges') {
-				this.category!.styles.find((style) => style.id === styleId)!.value = value;
-			}
-		});
-	}
-
-	getAlwaysShow(): boolean {
-		return this.category?.getStyle('always-show')!.value as boolean;
-	}
-
-	/** @param {number} timelineZoom Pixels par seconde. @returns {number} Largeur affichée du clip. */
-	override getWidth(timelineZoom: number): number {
-		// Si le custom text s'affiche sur toute la durée de la vidéo, alors retourne le temps
-		// total de la vidéo
-		if (this.getAlwaysShow()) {
-			const longestTrackDuration =
-				projectOf(this)?.content.timeline.getLongestTrackDuration().toSeconds() ?? 0;
-			return longestTrackDuration * timelineZoom;
-		} else {
-			// Appel du getWidth du parent
-			return super.getWidth(timelineZoom);
-		}
 	}
 }
 
 export class CustomTextClip extends CustomClip {
-	constructor(category?: Category) {
-		const firstRange = getTimedOverlayRangesFromStyles(category?.styles ?? [])[0];
-		const startTime = firstRange?.startTime ?? 0;
-		const endTime = firstRange?.endTime ?? 0;
-
-		super(startTime, endTime, 'text', category);
-		this.category = category;
-	}
-
-	getText() {
-		return this.category?.getStyle('text')!.value as string;
-	}
-}
-
-export class CustomImageClip extends CustomClip {
-	constructor(category?: Category) {
-		const firstRange = getTimedOverlayRangesFromStyles(category?.styles ?? [])[0];
-		const startTime = firstRange?.startTime ?? 0;
-		const endTime = firstRange?.endTime ?? 0;
-
-		super(startTime, endTime, 'image', category);
-		this.category = category;
-	}
-
-	getFilePath() {
-		return this.category?.getStyle('filepath')!.value as string;
+	/** @returns {string} Contenu du texte personnalisé. */
+	getText(): string {
+		return String(this.category?.getStyle('text')?.value ?? '');
 	}
 }

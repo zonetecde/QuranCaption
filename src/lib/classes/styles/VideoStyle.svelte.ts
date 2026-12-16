@@ -10,7 +10,6 @@ import { StylesData } from './StylesData.svelte';
 import type { StyleCategoryName, StyleName, VideoStyleFileData } from './types';
 import { VideoStyleFactory } from './VideoStyleFactory';
 import { VideoStyleCustomClipService } from './VideoStyleCustomClipService';
-import { VideoStyleMetadataService } from './VideoStyleMetadataService';
 import { VideoStylePresetSerializer } from './VideoStylePresetSerializer';
 import { VideoStyleSchemaService } from './VideoStyleSchemaService';
 
@@ -18,36 +17,6 @@ export class VideoStyle extends SerializableBase {
 	styles: StylesData[] = $state([]);
 
 	lastUpdated: Date = $state(new Date());
-
-	/**
-	 * Exclut du projet et des presets les identifiants retirés des catalogues.
-	 * @returns {void}
-	 */
-	discardRemovedStyles(): void {
-		const removed = new Set([
-			'reactive-font-size',
-			'reactive-y-position',
-			'media-fill',
-			'media-scale',
-			'media-rotation',
-			'media-position-x',
-			'media-position-y',
-			'video-and-audio-fade',
-			'video-clip-transition',
-			'video-clip-transition-duration'
-		]);
-		for (const target of this.styles) {
-			for (const category of target.categories) {
-				if (category.styles.some((style) => removed.has(style.id)))
-					category.styles = category.styles.filter((style) => !removed.has(style.id));
-			}
-			for (const entries of [target.overrides, target.overrideKeyframes]) {
-				for (const values of Object.values(entries)) {
-					for (const id of Object.keys(values)) if (removed.has(id)) delete values[id as StyleName];
-				}
-			}
-		}
-	}
 
 	/** Initialise une collection vide de styles vidéo. */
 	constructor() {
@@ -61,14 +30,6 @@ export class VideoStyle extends SerializableBase {
 	getAllKeyframeTimes(): number[] {
 		const times = this.styles.flatMap((styles) => styles.getAllKeyframeTimes());
 		return Array.from(new Set(times)).sort((a, b) => a - b);
-	}
-
-	/**
-	 * Recharge la configuration visuelle de l'éditeur depuis les JSON statiques.
-	 * @returns {Promise<void>}
-	 */
-	async hydrateStyleEditorUiMetadata(): Promise<void> {
-		await VideoStyleMetadataService.hydrate(this.styles);
 	}
 
 	/**
@@ -199,21 +160,14 @@ export class VideoStyle extends SerializableBase {
 
 	/**
 	 * Ajoute un clip personnalisé au projet dans les styles globaux
-	 * @param {'text' | 'image'} clipType Type du contenu personnalisé.
 	 * @param {number} [startTime] Début facultatif du clip en millisecondes.
 	 * @param {number} [endTime] Fin facultative du clip en millisecondes.
 	 * @param {string} [initialText] Texte saisi avant la création du clip.
-	 * @returns {Promise<void>} Promesse résolue lorsque le clip est ajouté.
+	 * @returns {void}
 	 */
-	async addCustomClip(
-		clipType: 'text' | 'image',
-		startTime?: number,
-		endTime?: number,
-		initialText?: string
-	): Promise<void> {
+	addCustomClip(startTime?: number, endTime?: number, initialText?: string): void {
 		const project = projectOf(this);
-		if (project)
-			await VideoStyleCustomClipService.add(project, clipType, startTime, endTime, initialText);
+		if (project) VideoStyleCustomClipService.add(project, startTime, endTime, initialText);
 	}
 
 	/**

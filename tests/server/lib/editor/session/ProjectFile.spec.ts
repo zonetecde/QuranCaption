@@ -1,3 +1,4 @@
+import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
 import { applyManualWordTimings } from '$lib/services/segmentation/review';
 import { projectTask } from '$lib/services/providers/projectTask';
 import { fixture, talkCodec } from '../../core/talk';
@@ -547,7 +548,7 @@ it('round trips every extra track, selected audio, locked tracks and bindings fo
 	secondAudio.clips.push(source);
 	const secondVideo = new AssetTrack(TrackType.Video);
 	const secondText = new CustomTextTrack();
-	secondText.clips.push(new CustomTextClip());
+	secondText.clips.push(new CustomTextClip(VideoStyleFactory.createCustomCategory()));
 	timeline.tracks.push(secondAudio, secondVideo, secondText);
 	timeline.analysisTrackId = secondAudio.id;
 	secondAudio.name = 'Récitation';

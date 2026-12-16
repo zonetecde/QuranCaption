@@ -1,3 +1,4 @@
+import { selectTimelineClip, inspector } from './timelineAssetClipboard.svelte';
 import { TrackType } from '$lib/classes/enums';
 import { type Project } from '$lib/classes/project/Project';
 import { type Track, CustomTextTrack } from '$lib/classes/timeline/tracks';
@@ -10,6 +11,12 @@ import LL from '$lib/i18n/i18n-svelte';
 import { SpeechTrack } from '$lib/classes/timeline/tracks/SpeechTrack.svelte';
 import type { TimelineLabels } from '$lib/i18n/touchTimeline';
 import type { Edition } from '$lib/classes/translations/Edition';
+
+export type TextTemplate = {
+	kind: 'basic' | 'title' | 'subtitle' | 'verse' | 'surah';
+	name: string;
+	icon: string;
+};
 
 export type Lane = {
 	track: Track;
@@ -45,9 +52,33 @@ export async function addFreeText(project: Project, track: Track, time: number):
 		'multiline'
 	);
 	if (!value?.trim() || !current()) return;
-	const category = await VideoStyleFactory.createCustomCategory('text');
-	if (!current() || track.locked || !project.content.timeline.tracks.includes(track)) return;
-	category.getStyle('text')!.value = value;
+	insertText(project, track, time, { kind: 'basic', name: value, icon: 'title' });
+}
+
+/** @param {Project} project Projet actif. @param {Track} track Destination du dépôt.
+ * @param {number} time Temps en millisecondes. @param {TextTemplate} template Contenu initial.
+ * @returns {void} Insère le texte et sélectionne sa piste dans la session courante. */
+export function insertText(
+	project: Project,
+	track: Track,
+	time: number,
+	template: TextTemplate
+): void {
+	if (
+		!(track instanceof CustomTextTrack) ||
+		track.locked ||
+		!project.content.timeline.tracks.includes(track)
+	)
+		return;
+	const category = VideoStyleFactory.createCustomCategory();
+	const { kind, name } = template;
+	category.getStyle('text')!.value =
+		kind === 'verse' ? '<surah>:<verse>' : kind === 'surah' ? '<transliteration>' : name;
+	const text = category.getCompositeStyle()!;
+	text.setCompositeStyleValue('font-size', kind === 'title' ? 96 : kind === 'subtitle' ? 46 : 60);
+	if (kind === 'title') text.setCompositeStyleValue('font-weight', 'bold');
+	category.getStyle('vertical-position')!.value =
+		kind === 'subtitle' ? 360 : kind === 'verse' ? 420 : 0;
 	const start = Math.max(0, time);
 	const end = Math.min(
 		start + 3000,
@@ -59,14 +90,13 @@ export async function addFreeText(project: Project, track: Track, time: number):
 	getProjectSession(project).history.track('add free subtitle', () => {
 		const lane = occupied ? new CustomTextTrack() : track;
 		if (occupied) {
-			lane.freeSubtitle = true;
+			lane.freeSubtitle = track.freeSubtitle;
 			timeline.tracks.splice(timeline.tracks.indexOf(track), 0, lane);
 		}
-		lane.addCustomClip(category, 'text', start, occupied ? start + 3000 : end);
-		const clip = lane.clips.at(-1)!;
-		clip.duration = clip.endTime - clip.startTime;
-		lane.clips.sort((a, b) => a.startTime - b.startTime);
-		timeline.bindNewSubtitles([clip]);
+		const clip = lane.addCustomClip(category, start, occupied ? start + 3000 : end);
+		if (lane.freeSubtitle) timeline.bindNewSubtitles([clip]);
+		selectTimelineClip(lane, clip.id);
+		inspector.open = true;
 	});
 	projectChanged(project, 'clips');
 }

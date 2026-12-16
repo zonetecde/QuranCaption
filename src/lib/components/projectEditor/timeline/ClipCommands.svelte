@@ -86,7 +86,7 @@
 		onclick={() => editTimelineAsset('cut')}><div class="btn-icon">{$LL.common.cut()}</div></Item
 	>
 {/if}
-{#if track.freeSubtitle || selectedClipIds().length > 1}
+{#if track.type === TrackType.CustomClip || selectedClipIds().length > 1}
 	<Item
 		shortcut={videoEditor ? montage?.SPLIT_SELECTION.keys : undefined}
 		onclick={() => void splitSelection()}

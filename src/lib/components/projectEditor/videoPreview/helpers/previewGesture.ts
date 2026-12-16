@@ -34,9 +34,6 @@ export function prepareGesture(
 	const styles = target ? videoStyle.getStylesOfTarget(target) : undefined;
 	const clipIds = textClipIds(project, id);
 	const prefix = subtitle || custom ? '' : (id === 'ayah' ? 'ayah-container' : id) + '-';
-	const fade = Number(
-		videoStyle.getStylesOfTarget('global').findStyle('fade-duration')?.value ?? 0
-	);
 	/** @param {StyleName} name Clé de style. @returns {Style|undefined} Propriété éditée. */
 	function style(name: StyleName): Style | undefined {
 		return custom ? textStyle(project, id, name) : styles?.findStyle(name);
@@ -49,9 +46,7 @@ export function prepareGesture(
 	 */
 	function value(item: Style, clipId?: number): number {
 		return Number(
-			styles
-				? styles.getEffectiveValue(item.id as StyleName, clipId, time, fade)
-				: item.getValueAt(time, fade)
+			styles ? styles.getEffectiveValue(item.id as StyleName, clipId, time) : item.getValueAt(time)
 		);
 	}
 	const { history } = getProjectSession(project);

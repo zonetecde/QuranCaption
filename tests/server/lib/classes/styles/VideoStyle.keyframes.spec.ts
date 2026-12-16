@@ -12,16 +12,16 @@ describe('Style keyframes', () => {
 		]);
 		styles.overrides[5] = { 'show-surah-name': false };
 		styles.overrideKeyframes[5] = { 'show-surah-name': [{ time: 100, value: false }] };
-		expect(styles.getEffectiveValue('show-surah-name', 5, 200, 0)).toBe(true);
-		expect(styles.getEffectiveVisibilityOpacity('show-surah-name', 5, 200, 0)).toBe(1);
+		expect(styles.getEffectiveValue('show-surah-name', 5, 200)).toBe(true);
+		expect(styles.getEffectiveVisibilityOpacity('show-surah-name', 5, 200)).toBe(1);
 	});
 
-	it('keeps the base value until the first keyframe is reached', () => {
+	it('holds the first and last values outside the curve', () => {
 		const style = new Style({ id: 'vertical-position', value: 10 });
 
 		style.setKeyframe(2000, 80);
 
-		expect(style.getValueAt(1999)).toBe(10);
+		expect(style.getValueAt(1999)).toBe(80);
 		expect(style.getValueAt(2000)).toBe(80);
 	});
 
@@ -30,35 +30,40 @@ describe('Style keyframes', () => {
 
 		style.setKeyframe(2000.75, 80);
 
-		expect(style.getValueAt(2000.749)).toBe(10);
+		expect(style.getValueAt(2000.749)).toBe(80);
 		expect(style.getValueAt(2000.75)).toBe(80);
 	});
 
-	it('previews color and opacity fades ending exactly on the keyframe', () => {
+	it('interpolates numeric and color curves independently of fades', () => {
 		const color = new Style({ id: 'text-color', value: '#000000', valueType: 'color' });
 		const opacity = new Style({ id: 'opacity', value: 0, valueType: 'number' });
 		const fontSize = new Style({ id: 'font-size', value: 40, valueType: 'number' });
+		color.setKeyframe(1000, '#000000');
+		opacity.setKeyframe(1000, 0);
+		fontSize.setKeyframe(1000, 40);
 		color.setKeyframe(2000, '#ffffff');
 		opacity.setKeyframe(2000, 1);
 		fontSize.setKeyframe(2000, 80);
 
-		expect(color.getValueAt(1500, 1000)).toBe('rgba(128, 128, 128, 1)');
-		expect(color.getValueAt(2000, 1000)).toBe('#ffffff');
-		expect(opacity.getValueAt(1500, 1000)).toBe(0.5);
-		expect(opacity.getValueAt(2000, 1000)).toBe(1);
-		expect(fontSize.getValueAt(1500, 1000)).toBe(40);
+		expect(color.getValueAt(1500)).toBe('rgba(128, 128, 128, 1)');
+		expect(color.getValueAt(2000)).toBe('#ffffff');
+		expect(opacity.getValueAt(1500)).toBe(0.5);
+		expect(opacity.getValueAt(2000)).toBe(1);
+		expect(fontSize.getValueAt(1500)).toBe(60);
 	});
 
-	it('previews visibility fades for global and clip keyframes', () => {
+	it('steps visibility for global and clip keyframes', () => {
 		const show = new Style({ id: 'show-subtitles', value: false, valueType: 'boolean' });
 		const styles = new StylesData('arabic', [new Category({ id: 'general', styles: [show] })]);
+		show.setKeyframe(1000, false);
+		styles.setKeyframe('show-subtitles', 3000, true, [101]);
 		show.setKeyframe(2000, true);
 		styles.setKeyframe('show-subtitles', 4000, false, [101]);
 
-		expect(styles.getEffectiveVisibilityOpacity('show-subtitles', undefined, 1500, 1000)).toBe(0.5);
-		expect(styles.getEffectiveVisibilityOpacity('show-subtitles', undefined, 2000, 1000)).toBe(1);
-		expect(styles.getEffectiveVisibilityOpacity('show-subtitles', 101, 3500, 1000)).toBe(0.5);
-		expect(styles.getEffectiveVisibilityOpacity('show-subtitles', 101, 4000, 1000)).toBe(0);
+		expect(styles.getEffectiveVisibilityOpacity('show-subtitles', undefined, 1500)).toBe(0);
+		expect(styles.getEffectiveVisibilityOpacity('show-subtitles', undefined, 2000)).toBe(1);
+		expect(styles.getEffectiveVisibilityOpacity('show-subtitles', 101, 3500)).toBe(1);
+		expect(styles.getEffectiveVisibilityOpacity('show-subtitles', 101, 4000)).toBe(0);
 	});
 
 	it('replaces, removes and navigates keyframes in timeline order', () => {
@@ -84,7 +89,7 @@ describe('Style keyframes', () => {
 
 		styles.setKeyframe('font-size', 1000, 70, [101]);
 
-		expect(styles.getEffectiveValue('font-size', 101, 500)).toBe(50);
+		expect(styles.getEffectiveValue('font-size', 101, 500)).toBe(70);
 		expect(styles.getEffectiveValue('font-size', 101, 1500)).toBe(70);
 		expect(styles.getEffectiveValue('font-size', 102, 2500)).toBe(90);
 		expect(styles.getEffectiveValue('font-size', 101, 2500)).toBe(70);
@@ -122,7 +127,7 @@ describe('Style keyframes', () => {
 		});
 
 		expect(style.value).toBe(50);
-		expect(style.getValueAt(1500)).toBe(60);
+		expect(style.getValueAt(1500)).toBe(70);
 		expect(style.getValueAt(2000)).toBe(80);
 	});
 

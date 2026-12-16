@@ -32,6 +32,7 @@
 	const landscape = $derived(compact && display.orientation === 'landscape');
 	const project = $derived(globalState.currentProject!);
 	const layout = $derived(globalState.settings!.persistentUiState.projectEditorLayout);
+	let texts = $state(false);
 	let timeline: ReturnType<typeof Timeline>;
 	let mediaPanelHeight = $state(untrack(() => layout.upperSectionHeight));
 	const splitKey = $derived(landscape ? 'videoPreviewWidthPercent' : 'videoPreviewHeightPercent');
@@ -149,6 +150,8 @@
 				class="min-h-0 flex-1 overflow-hidden rounded-lg border border-color bg-secondary"
 			>
 				<TransitionLibrary
+					bind:texts
+					beginTextDrag={(event, item) => timeline.beginTextDrag(event, item)}
 					beginTransitionDrag={(event, item) => timeline.beginTransitionDrag(event, item)}
 				/>
 			</div>
@@ -220,7 +223,11 @@
 				unit="percent"
 			/>
 		{/if}
-		<Timeline bind:this={timeline} transitionsEnabled={!compact} />
+		<Timeline
+			bind:this={timeline}
+			showTextTrack={texts && !compact}
+			transitionsEnabled={!compact}
+		/>
 		{#if open && narrow}
 			<div
 				class="drawer"

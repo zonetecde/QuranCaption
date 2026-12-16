@@ -12,6 +12,7 @@ struct VideoTrack {
     color: vec4f,
     main: Clip,
     incoming: Clip,
+    bounds: vec4f,
 }
 @group(0) @binding(0) var<uniform> track: VideoTrack;
 @group(0) @binding(1) var current_picture: texture_2d<f32>;
@@ -85,7 +86,7 @@ fn reveal(distance: f32, progress: f32) -> f32 {
 }
 
 /// Composites a track's chosen pair before drawing any higher tracks or captions.
-@fragment fn fs(v: Vertex) -> @location(0) vec4f {
+fn composite(v: Vertex) -> vec4f {
     let effect = u32(track.frame.w);
     let p = track.frame.z;
     if effect == 0u || p <= 0.0 { return sample_clip(current_picture, v.uv, track.main); }
@@ -169,4 +170,18 @@ fn reveal(distance: f32, progress: f32) -> f32 {
         default: {}
     }
     return mix(a, b, progress);
+}
+
+/// Draws the project-sized background texture.
+@fragment fn fs(v: Vertex) -> @location(0) vec4f {
+    return composite(v);
+}
+
+/// Maps output pixels back to the same media coordinates after background filtering.
+@fragment fn overlay(v: Vertex) -> @location(0) vec4f {
+    let pixel = v.position.xy;
+    let uv = (pixel - track.main.scale.zw) / track.frame.xy;
+    if any(pixel < track.bounds.xy) || any(pixel >= track.bounds.zw)
+        || any(uv < vec2f(0.0)) || any(uv >= vec2f(1.0)) { return vec4f(0.0); }
+    return composite(Vertex(v.position, uv));
 }

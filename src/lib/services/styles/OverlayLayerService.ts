@@ -1,5 +1,5 @@
 import type { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
-import { CustomClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { getImageClips } from './imageClips';
 import { getCustomStyleClips } from './ProjectStyleContentService';
 import { editDocument } from '$lib/editor/session/projectSession';
 
@@ -14,25 +14,18 @@ export function getOverlayLayerOrder(
 	savedOrder: string[] = content.overlayLayerOrder ?? []
 ): string[] {
 	const customClips = getCustomStyleClips(content);
-	const backgroundIds = customClips
-		.filter(
-			(clip) =>
-				clip instanceof CustomClip && clip.category?.getStyle('above-overlay')?.value === false
-		)
-		.map((clip) => `custom:${clip.id}`);
 	const defaults = [
-		...customClips
-			.filter((clip) => clip.type === 'Custom Image')
-			.map((clip) => `custom:${clip.id}`),
+		...getImageClips(content)
+			.filter((clip) => clip.adjustments.aboveOverlay)
+			.map((clip) => `media:${clip.id}`),
 		'surah-name',
 		'arabic',
 		...content.projectTranslation.addedTranslationEditions.map((edition) => edition.name),
 		'reciter-name',
 		'verse-number',
-		...customClips.filter((clip) => clip.type !== 'Custom Image').map((clip) => `custom:${clip.id}`)
+		...customClips.map((clip) => `custom:${clip.id}`)
 	];
-	const order = [...new Set([...savedOrder, ...defaults])].filter((id) => defaults.includes(id));
-	return [...backgroundIds, ...order.filter((id) => !backgroundIds.includes(id))];
+	return [...new Set([...savedOrder, ...defaults])].filter((id) => defaults.includes(id));
 }
 
 /**
@@ -82,12 +75,6 @@ export function moveOverlayLayer(
 		const to = order.indexOf(neighbor);
 		[order[from], order[to]] = [order[to], order[from]];
 		content.overlayLayerOrder = order;
-		for (const layerId of [id, neighbor].filter((layer) => layer.startsWith('custom:'))) {
-			const clip = getCustomStyleClips(content).find((clip) => `custom:${clip.id}` === layerId);
-			const aboveOverlay =
-				clip instanceof CustomClip ? clip.category?.getStyle('above-overlay') : undefined;
-			if (aboveOverlay) aboveOverlay.value = true;
-		}
 	});
 }
 

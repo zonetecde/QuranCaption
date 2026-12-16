@@ -1,6 +1,7 @@
 import { timelineMsToSeconds } from '$lib/core/time';
 import { WordTiming } from '$lib/core/WordTiming';
 import { splitClip } from '$lib/core/tracks';
+import { retimeSubtitleStyles } from '$lib/editor/timeline/timelineStyles';
 import {
 	type Clip,
 	type ClipWithTranslation,
@@ -133,6 +134,7 @@ export class SubtitleSplitService {
 		const { left, right } = split;
 		right.audioClipId = clip.audioClipId;
 		splitClip(clips, clips.indexOf(clip), right);
+		retimeSubtitleStyles(clip, 0, right);
 		SubtitleContentFactory.applyContent(clip, left);
 		clip.alignmentMetadata = left.alignmentMetadata;
 		if (manual) {

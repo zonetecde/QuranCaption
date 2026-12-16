@@ -19,6 +19,7 @@
 	import { inputHistory, scrubNumber } from '../../inputHistory';
 	import { inspector } from '../../timeline/timelineAssetClipboard.svelte';
 	import KeyframeControls from '../styleEditor/KeyframeControls.svelte';
+	import OverlayLayerControl from '../styleEditor/controls/OverlayLayerControl.svelte';
 	import TextInspector from './TextInspector.svelte';
 
 	let {
@@ -130,6 +131,7 @@
 			const p = target.adjustments;
 			if (ids === transform) {
 				delete p.fill;
+				delete p.naturalSize;
 				delete p.flipX;
 				delete p.flipY;
 				delete p.unlinked;
@@ -137,19 +139,23 @@
 				delete p.chroma;
 				delete p.color;
 			} else if (ids !== crop) {
+				delete p.aboveOverlay;
 				setFade(p, 'fadeIn', 0);
 				setFade(p, 'fadeOut', 0);
 			}
 		});
 	}
 
-	/** @param {'fill'|'flipX'|'flipY'|'unlinked'|'chroma'} id Option du plan. @returns {void} */
-	function toggle(id: 'fill' | 'flipX' | 'flipY' | 'unlinked' | 'chroma'): void {
+	type Toggle = 'fill' | 'naturalSize' | 'aboveOverlay' | 'flipX' | 'flipY' | 'unlinked' | 'chroma';
+	/** @param {Toggle} id Option du plan. @returns {void} */
+	function toggle(id: Toggle): void {
 		if (!clip || locked) return;
 		const p = clip.adjustments;
 		history.track('clip ' + id, () => {
 			if (p[id]) delete p[id];
 			else p[id] = true;
+			if (id === 'fill') delete p.naturalSize;
+			if (id === 'naturalSize') delete p.fill;
 		});
 	}
 </script>
@@ -481,9 +487,32 @@
 									</button>
 								{/each}
 							</div>
+							{#if image}
+								<div class="options">
+									<label
+										><input
+											type="checkbox"
+											checked={!!p.naturalSize}
+											onchange={() => toggle('naturalSize')}
+										/>{style['media-natural-size']()}</label
+									>
+								</div>
+							{/if}
 						</details>
 						<details open>
 							{@render section('layers', $copy.composition(), ['opacity'])}
+							{#if image}
+								<div class="options">
+									<label
+										><input
+											type="checkbox"
+											checked={!!p.aboveOverlay}
+											onchange={() => toggle('aboveOverlay')}
+										/>{style['above-overlay']()}</label
+									>
+								</div>
+								{#if p.aboveOverlay}<OverlayLayerControl layerId={`media:${target.id}`} />{/if}
+							{/if}
 							{@render property(target, 'opacity', chroma.opacity())}
 							{@render fades(target)}
 						</details>

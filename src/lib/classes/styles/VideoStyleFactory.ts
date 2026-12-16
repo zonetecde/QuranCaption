@@ -1,9 +1,6 @@
 import type { ProjectKind } from '../project/Project';
-import { Utilities } from '$lib/core/Utilities.js';
-import {
-	loadCustomStyleCategoryDefinition,
-	loadStyleCategoryDefinitions
-} from '$lib/services/styles/StyleDefinitionCatalog.js';
+import { readText } from './styleDocument';
+import { loadStyleCategoryDefinitions } from '$lib/services/styles/StyleDefinitionCatalog.js';
 import { Category } from './Category.svelte.js';
 import { StylesData } from './StylesData.svelte.js';
 
@@ -21,21 +18,57 @@ export function applySubtitleCreationLayout(
 	portrait: boolean,
 	kind: ProjectKind = 'recitation'
 ): void {
-	styles.setStyle('fit-text-to-box', kind === 'speech' || target === 'translation' || portrait);
-	styles.setStyle('font-size', target === 'arabic' ? (portrait ? 60 : 90) : portrait ? 40 : 60);
+	const layout = subtitleLayout(target, portrait, kind);
+	for (const [id, value] of Object.entries(layout))
+		styles.setStyle(id as keyof typeof layout, value);
 	if (kind === 'speech') {
-		const original = target === 'arabic';
-		styles.setStyle('vertical-position', original ? (portrait ? 260 : 231) : portrait ? 403 : 413);
-		styles.setStyle('vertical-text-alignment', original ? 'bottom' : 'top');
-		styles.setStyle('max-height', original ? (portrait ? 135 : 176) : portrait ? 140 : 179);
 		styles.setStyle('outline-enable', true);
 		styles.setStyle('text-outline', 5);
-		return;
 	}
-	styles.setStyle('vertical-position', target === 'arabic' ? -70 : portrait ? 100 : 175);
-	styles.setStyle('vertical-text-alignment', target === 'arabic' ? 'bottom' : 'top');
-	if (target === 'translation') styles.setStyle('max-height', portrait ? 175 : 265);
-	else if (portrait) styles.setStyle('max-height', 145);
+}
+
+/** @param {'arabic'|'translation'} target Rôle. @param {boolean} portrait Orientation.
+ * @param {ProjectKind} kind Nature du projet. @returns {object} Disposition de création et de réinitialisation. */
+export function subtitleLayout(
+	target: 'arabic' | 'translation',
+	portrait: boolean,
+	kind: ProjectKind
+) {
+	const original = target === 'arabic';
+	const speech = kind === 'speech';
+	return {
+		'fit-text-to-box': speech || !original || portrait,
+		'font-size': original ? (portrait ? 60 : 90) : portrait ? 40 : 60,
+		'vertical-position': speech
+			? original
+				? portrait
+					? 260
+					: 231
+				: portrait
+					? 403
+					: 413
+			: original
+				? -70
+				: portrait
+					? 100
+					: 175,
+		'vertical-text-alignment': original ? 'bottom' : 'top',
+		'max-height': speech
+			? original
+				? portrait
+					? 135
+					: 176
+				: portrait
+					? 140
+					: 179
+			: original
+				? portrait
+					? 145
+					: 0
+				: portrait
+					? 175
+					: 265
+	};
 }
 
 /** Construit les collections et catégories de styles par défaut. */
@@ -89,8 +122,7 @@ export class VideoStyleFactory {
 		const arabicStyles = new StylesData('arabic', await loadStyleCategoryDefinitions('subtitle'));
 		arabicStyles.setStyle('font-family', 'QPC2');
 		arabicStyles.setStyle('line-height', 1.6);
-		arabicStyles.setStyle('font-size', 90);
-		arabicStyles.setStyle('vertical-position', -110);
+		applySubtitleCreationLayout(arabicStyles, 'arabic', false);
 		return [globalStyles, arabicStyles];
 	}
 
@@ -113,17 +145,9 @@ export class VideoStyleFactory {
 
 	/**
 	 * Construit une catégorie personnalisée avec des identifiants uniques.
-	 * @param {'text' | 'image'} type Nature de la catégorie.
-	 * @returns {Promise<Category>} Catégorie prête à être ajoutée.
+	 * @returns {Category} Catégorie prête à être ajoutée.
 	 */
-	static async createCustomCategory(type: 'text' | 'image'): Promise<Category> {
-		const category = new Category(await loadCustomStyleCategoryDefinition(type));
-		const suffix = Utilities.randomId();
-		category.id += '-' + suffix;
-		if (type === 'text') {
-			category.getStyle('custom-text-composite')!.id += '-' + suffix;
-			await category.loadCompositeStyle();
-		}
-		return category;
+	static createCustomCategory(): Category {
+		return readText({ values: {} }, 0, true);
 	}
 }

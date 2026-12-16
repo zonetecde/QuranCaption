@@ -1,8 +1,6 @@
 import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
 import { CustomTextTrack } from '../timeline/tracks';
-import { pickImageFile } from '$lib/platform/files';
 import { getProjectSession, projectChanged } from '$lib/editor/session/projectSession';
-import { projectTask } from '$lib/services/providers/projectTask';
 import type { Project } from '../project/Project';
 import type { Style } from './Style.svelte.js';
 import type { StyleCategoryName, StyleName } from './types.js';
@@ -31,29 +29,16 @@ export class VideoStyleCustomClipService {
 	}
 
 	/**
-	 * Ajoute un contenu texte ou image à la piste personnalisée.
+	 * Ajoute un contenu texte à la piste personnalisée.
 	 * @param {Project} project Propriétaire de la piste.
-	 * @param {'text' | 'image'} clipType Nature du contenu.
 	 * @param {number} [startTime] Début facultatif en millisecondes.
 	 * @param {number} [endTime] Fin facultative en millisecondes.
 	 * @param {string} [initialText] Texte saisi avant la création du clip.
-	 * @returns {Promise<void>} Promesse résolue une fois l'ajout déclenché.
+	 * @returns {void}
 	 */
-	static async add(
-		project: Project,
-		clipType: 'text' | 'image',
-		startTime?: number,
-		endTime?: number,
-		initialText?: string
-	): Promise<void> {
-		const current = projectTask(project);
-		const category = await VideoStyleFactory.createCustomCategory(clipType);
-		if (!current()) return;
-		if (clipType === 'image') {
-			const imagePath = await pickImageFile(project.detail.id);
-			if (!imagePath || !current()) return;
-			category.getStyle('filepath')!.value = imagePath;
-		} else if (initialText !== undefined) category.getStyle('text')!.value = initialText;
+	static add(project: Project, startTime?: number, endTime?: number, initialText?: string): void {
+		const category = VideoStyleFactory.createCustomCategory();
+		if (initialText !== undefined) category.getStyle('text')!.value = initialText;
 		getProjectSession(project).history.track('add custom clip', () => {
 			const { timeline } = project.content;
 			let track = timeline.getCustomClipTrack();
@@ -61,10 +46,13 @@ export class VideoStyleCustomClipService {
 				track = new CustomTextTrack();
 				timeline.addTrack(track);
 			}
-			if (!track.locked) track.addCustomClip(category, clipType, startTime, endTime);
+			if (!track.locked)
+				track.addCustomClip(
+					category,
+					startTime ?? project.projectEditorState.timeline.cursorPosition,
+					endTime
+				);
 		});
-		setTimeout(() => {
-			projectChanged(project, 'style');
-		}, 10);
+		projectChanged(project, 'clips');
 	}
 }

@@ -53,11 +53,11 @@ async function setup(id = 'arabic', fit = true) {
 		content.videoStyle.styles.push(await VideoStyleFactory.createTranslationStyles(id));
 	}
 	if (id === 'custom') {
-		const category = await VideoStyleFactory.createCustomCategory('text');
+		const category = VideoStyleFactory.createCustomCategory();
 		category.getStyle('max-height')!.value = 100;
 		category.getStyle('fit-text-to-box')!.value = fit;
 		const track = content.timeline.getCustomClipTrack()!;
-		track.addCustomClip(category, 'text');
+		track.addCustomClip(category);
 		id = 'custom:' + track.clips[0].id;
 	}
 	const styles = content.videoStyle.getStylesOfTarget(id);

@@ -343,6 +343,24 @@ fn preset_matches_png() {
         .iter()
         .zip(actual.iter())
         .all(|(a, b)| a.abs_diff(*b) < 5));
+    // Un logo centré reste à sa taille d'origine et échappe à la teinte du fond.
+    let mut logo = clip(3, [0, 255, 0, 255]);
+    let settings = &mut logo["appearance"]["settings"];
+    settings["fill"] = json!(false);
+    settings["naturalSize"] = json!(true);
+    settings["overlayZ"] = json!(2);
+    let mut tinted = scene.clone();
+    tinted["rows"][0]["styles"] =
+        json!({"overlay-enable":1, "overlay-opacity":1, "overlay-color":"#ff0000"});
+    let logo_frame = preset(
+        from_value(json!({"duration":1,"audios":[],"videos":[logo]})).unwrap(),
+        from_value(tinted).unwrap(),
+        500.,
+    )
+    .unwrap();
+    let logo_frame = image::load_from_memory(&logo_frame).unwrap().to_rgb8();
+    assert!(logo_frame.get_pixel(90, 150)[1] > 245);
+    assert!(logo_frame.get_pixel(8, 150)[0] > 245);
     scene["output"] = json!([181, 301]);
     let odd = preset(
         from_value(sources).unwrap(),

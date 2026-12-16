@@ -6,7 +6,7 @@
 	import LL from '$lib/i18n/i18n-svelte';
 	import { onMount } from 'svelte';
 	import { slide } from 'svelte/transition';
-	import { CustomClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { getCustomClipsForUI } from './actions/presetUtils';
 	import { globalState } from '$lib/runes/globalState.svelte';
 
 	type ModalMode = 'save' | 'export';
@@ -30,11 +30,7 @@
 	let includedClipIds = $state(new Set<number>());
 	let isBusy = $state(false);
 
-	let customClips = $derived(() =>
-		globalState.getCustomClipTrack.clips.filter(
-			(clip): clip is CustomClip => clip instanceof CustomClip
-		)
-	);
+	const customClips = $derived(getCustomClipsForUI());
 	let canSubmit = $derived(() => presetName.trim().length > 0 && !isBusy);
 	let primaryLabel = $derived(() => (mode === 'save' ? 'save' : 'export'));
 	let secondaryLabel = $derived(() => (mode === 'save' ? 'export' : 'save'));
@@ -44,15 +40,6 @@
 		input?.focus();
 		input?.select();
 	});
-
-	function getClipLabel(clip: CustomClip): string {
-		if (clip.type === 'Custom Text') {
-			return String(clip.category?.getStyle('text')?.value || 'Custom text');
-		}
-
-		const filePath = String(clip.category?.getStyle('filepath')?.value || '');
-		return filePath.split(/[\\/]/).pop() || 'Custom image';
-	}
 
 	function toggleClip(clipId: number) {
 		const next = new Set(includedClipIds);
@@ -144,17 +131,17 @@
 				<span class="text-xs font-medium uppercase text-thirdly"
 					>{$LL.style.customClipsLabel()}</span
 				>
-				<span class="text-[11px] text-thirdly">{includedClipIds.size}/{customClips().length}</span>
+				<span class="text-[11px] text-thirdly">{includedClipIds.size}/{customClips.length}</span>
 			</div>
 
 			<div class="max-h-48 overflow-y-auto rounded-lg border border-color bg-primary/40 p-2">
-				{#if customClips().length === 0}
+				{#if customClips.length === 0}
 					<div class="px-2 py-5 text-center text-xs text-thirdly">
 						{$LL.style.noCustomClipsInProject()}
 					</div>
 				{:else}
 					<div class="space-y-1">
-						{#each customClips() as customClip (customClip.id)}
+						{#each customClips as customClip (customClip.id)}
 							<label
 								class="flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm text-secondary transition-colors hover:bg-secondary hover:text-primary"
 							>
@@ -164,9 +151,9 @@
 									onchange={() => toggleClip(customClip.id)}
 								/>
 								<span class="material-icons-outlined text-base">
-									{customClip.type === 'Custom Text' ? 'title' : 'image'}
+									{customClip.icon}
 								</span>
-								<span class="min-w-0 flex-1 truncate">{getClipLabel(customClip)}</span>
+								<span class="min-w-0 flex-1 truncate">{customClip.label}</span>
 							</label>
 						{/each}
 					</div>

@@ -1,11 +1,8 @@
+import { writeKey } from '$lib/core/keyframes';
 import { normalizeTimeMs } from '$lib/core/time';
 import type { Category } from './Category.svelte.js';
 import type { Style } from './Style.svelte.js';
-import {
-	isGlobalClipStyleId,
-	resolveKeyframeVisibilityOpacity,
-	resolvePreviewKeyframeValue
-} from './styleRuntime.js';
+import { isGlobalClipStyleId } from './styleRuntime.js';
 import type { StyleKeyframe, StyleName, StyleOverrideValue } from './types.js';
 
 export type StyleOverrideMap = {
@@ -54,10 +51,7 @@ export class StyleOverrideService {
 			const local = context.overrideKeyframes[clipId];
 			local[styleId] ??= [];
 			const keyframes = local[styleId];
-			const existing = keyframes.find((keyframe) => keyframe.time === normalizedTime);
-			if (existing) existing.value = value;
-			else keyframes.push({ time: normalizedTime, value });
-			keyframes.sort((left, right) => left.time - right.time);
+			writeKey(keyframes, normalizedTime, value);
 		}
 	}
 
@@ -120,7 +114,7 @@ export class StyleOverrideService {
 		for (const clipId of clipIds) {
 			const byStyle = context.overrideKeyframes[clipId];
 			if (!byStyle?.[styleId]) continue;
-			byStyle[styleId] = byStyle[styleId].filter((keyframe) => keyframe.time !== normalizedTime);
+			writeKey(byStyle[styleId], normalizedTime);
 			if (!byStyle[styleId].length) delete byStyle[styleId];
 			if (!Object.keys(byStyle).length) delete context.overrideKeyframes[clipId];
 		}
@@ -174,75 +168,6 @@ export class StyleOverrideService {
 			delete byClip[styleId];
 			if (!Object.keys(byClip).length) delete context.overrides[clipId];
 		}
-	}
-
-	/**
-	 * Résout la valeur effective d'un style.
-	 * @param {StyleOverrideContext} context État des overrides.
-	 * @param {StyleName} styleId Style à résoudre.
-	 * @param {number | undefined} clipId Clip courant.
-	 * @param {number} currentTime Position absolue.
-	 * @param {number} fadeDuration Durée du fondu.
-	 * @returns {string | number | boolean} Valeur effective.
-	 */
-	static getEffectiveValue(
-		context: StyleOverrideContext,
-		styleId: StyleName,
-		clipId: number | undefined,
-		currentTime: number,
-		fadeDuration: number
-	): string | number | boolean {
-		const style = context.findStyle(styleId);
-		const canOverride = context.target !== 'global' || isGlobalClipStyleId(styleId);
-		let value = style ? style.getValueAt(currentTime, fadeDuration) : '';
-		if (canOverride && clipId !== undefined && context.overrides[clipId]?.[styleId] !== undefined) {
-			value = context.overrides[clipId][styleId]!;
-		}
-		const keyframes =
-			!canOverride || clipId === undefined
-				? undefined
-				: context.overrideKeyframes[clipId]?.[styleId];
-		return (
-			keyframes && style
-				? resolvePreviewKeyframeValue(style, keyframes, currentTime, value, fadeDuration)
-				: value
-		) as string | number | boolean;
-	}
-
-	/**
-	 * Résout un style booléen sous forme d'opacité.
-	 * @param {StyleOverrideContext} context État des overrides.
-	 * @param {StyleName} styleId Style à résoudre.
-	 * @param {number | undefined} clipId Clip courant.
-	 * @param {number} currentTime Position absolue.
-	 * @param {number} fadeDuration Durée du fondu.
-	 * @returns {number} Opacité comprise entre zéro et un.
-	 */
-	static getEffectiveVisibilityOpacity(
-		context: StyleOverrideContext,
-		styleId: StyleName,
-		clipId: number | undefined,
-		currentTime: number,
-		fadeDuration: number
-	): number {
-		const style = context.findStyle(styleId);
-		if (!style) return 0;
-		const canOverride = context.target !== 'global' || isGlobalClipStyleId(styleId);
-		const override =
-			!canOverride || clipId === undefined ? undefined : context.overrides[clipId]?.[styleId];
-		const keyframes =
-			!canOverride || clipId === undefined
-				? undefined
-				: context.overrideKeyframes[clipId]?.[styleId];
-		if (!keyframes) {
-			return override === undefined
-				? style.getVisibilityOpacityAt(currentTime, fadeDuration)
-				: override
-					? 1
-					: 0;
-		}
-		const fallback = override ?? style.getValueAt(currentTime, 0);
-		return resolveKeyframeVisibilityOpacity(keyframes, currentTime, fallback, fadeDuration);
 	}
 
 	/**

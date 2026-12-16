@@ -1,5 +1,6 @@
 import { timelineMsToSeconds } from '$lib/core/time';
 import { editDocument, projectOf } from '$lib/editor/session/projectSession';
+import { retimeSubtitleStyles } from '$lib/editor/timeline/timelineStyles';
 import {
 	type Clip,
 	isClipPendingVerification,
@@ -49,6 +50,10 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 			const clip = this.clips[index];
 			if (this.isSegment(clip) && clip.visualMergeGroupId)
 				this.clearVisualGroup(clip.visualMergeGroupId);
+			for (const target of projectOf(this)?.content.videoStyle.styles ?? []) {
+				delete target.overrides[id];
+				delete target.overrideKeyframes[id];
+			}
 			this.clips.splice(index, 1);
 		});
 	}
@@ -317,7 +322,11 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 				if (start) neighbor.setEndTime(adjacent);
 				else neighbor.setStartTime(adjacent);
 			}
-			if (source === 'cursor') project.detail.updateVideoDetailAttributes(project.content.timeline);
+			if (source === 'cursor') {
+				if (moveClip) retimeSubtitleStyles(clip);
+				if (moveNeighbor) retimeSubtitleStyles(neighbor);
+				project.detail.updateVideoDetailAttributes(project.content.timeline);
+			}
 			return true;
 		});
 	}
@@ -511,6 +520,7 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 						return false;
 					}
 					lastNonShiftedClip.setEndTime(newBlockingEndTime);
+					retimeSubtitleStyles(lastNonShiftedClip);
 				}
 			}
 
@@ -520,6 +530,7 @@ export abstract class SubtitleVisualMergeTrack<T extends TimedSubtitle> extends 
 			for (const clip of targets) {
 				clip.startTime += offsetMs;
 				clip.endTime += offsetMs;
+				retimeSubtitleStyles(clip, offsetMs);
 				if (this.isSegment(clip) && clip.alignmentMetadata) {
 					clip.alignmentMetadata.timeFrom = timelineMsToSeconds(clip.startTime);
 					clip.alignmentMetadata.timeTo = timelineMsToSeconds(clip.endTime);

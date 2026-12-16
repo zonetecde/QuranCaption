@@ -13,6 +13,10 @@ import { clipValue, type ClipKey, type ClipParameter } from '$lib/core/clipParam
 import type { Track } from '$lib/classes/timeline/tracks/Track.svelte';
 import type { TrackTransition } from '$lib/core/transitions';
 import { planTrackTransitions, sameTransitionCut } from '$lib/editor/timeline/transitionPlan';
+import {
+	getOverlayLayerOrder,
+	getOverlayLayerZIndex
+} from '$lib/services/styles/OverlayLayerService';
 
 type PreviewTransition = { trackId: number; transition: TrackTransition };
 
@@ -69,9 +73,10 @@ function projectedTransitions(project: Project, track: Track, preview?: PreviewT
  * @param {AssetClip} clip Occurrence à composer.
  * @param {boolean} video Piste visuelle.
  * @param {boolean} image Image fixe.
+ * @param {number} [overlayZ] Profondeur parmi les calques au-dessus du fond.
  * @returns {object} Paramètres modifiables sans rouvrir le média.
  */
-function appearance(clip: AssetClip, video: boolean, image: boolean) {
+function appearance(clip: AssetClip, video: boolean, image: boolean, overlayZ?: number) {
 	const p = clip.adjustments;
 	/** @param {ClipParameter} id Réglage demandé. @returns {number | ClipKey[]} Courbe ou constante. */
 	function curve(id: ClipParameter): number | ClipKey[] {
@@ -99,6 +104,8 @@ function appearance(clip: AssetClip, video: boolean, image: boolean) {
 					top: curve('top'),
 					bottom: curve('bottom'),
 					fill: !!p.fill,
+					naturalSize: image && p.naturalSize,
+					overlayZ,
 					flipX: !!p.flipX,
 					flipY: !!p.flipY,
 					zoom: image && clip.animateImageZoom ? clip.imageZoomEnd : 1,
@@ -126,6 +133,7 @@ export function nativeMedia(project: Project, fps = 30, preview?: PreviewTransit
 		toSeconds(durationMs(content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms))
 	);
 	const schedule = videoSchedule(project);
+	let order: string[] | undefined;
 	const videoCuts = content.timeline.tracks
 		.filter((lane) => lane.type === TrackType.Video && !lane.hidden)
 		.flatMap((lane) => projectedTransitions(project, lane, preview));
@@ -178,7 +186,14 @@ export function nativeMedia(project: Project, fps = 30, preview?: PreviewTransit
 			image,
 			repeat: clip.loopUntilAudioEnd ?? false,
 			reload: asset.mediaReloadToken,
-			appearance: appearance(clip, video, image)
+			appearance: appearance(
+				clip,
+				video,
+				image,
+				image && clip.adjustments.aboveOverlay
+					? getOverlayLayerZIndex(`media:${clip.id}`, (order ??= getOverlayLayerOrder(content)))
+					: undefined
+			)
 		};
 	}
 	const videos = schedule.map(({ clip, track, start }, index) => {

@@ -25,6 +25,7 @@ import {
 } from '$lib/services/subtitles/transcript';
 import { getProjectSession, projectOf, projectChanged } from '$lib/editor/session/projectSession';
 import { getSpeechTrack } from '$lib/editor/subtitles/speech';
+import { retimeSubtitleStyles } from '$lib/editor/timeline/timelineStyles';
 
 /** Piste de transcription. Les versets y sont des portions du texte du segment. */
 export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
@@ -268,6 +269,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 			const right = clip.cloneWithTimes(at, clip.endTime);
 			right.audioClipId = clip.audioClipId;
 			splitClip(this.clips, index, right);
+			retimeSubtitleStyles(clip, 0, right);
 			if (parts && last !== null && metadata) {
 				const cut = last + 1;
 				const offset = timelineMsToSeconds(at) - metadata.timeFrom;
@@ -314,6 +316,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 		const project = this.owningProject();
 		if (!project) return null;
 		const { history } = getProjectSession(project);
+		const dragging = history.inTransaction;
 		const index = this.clips.findIndex((clip) => clip.id === clipId);
 		if (index === -1) return null;
 		const left = this.clips[edge === 'start' ? index - 1 : index];
@@ -409,6 +412,7 @@ export class SpeechTrack extends SubtitleVisualMergeTrack<SpeechClip> {
 					candidate.offset === 0 ? originals[1].startTime : candidate.time
 				);
 				for (const [side, clip] of [left, right].entries()) {
+					if (!dragging) retimeSubtitleStyles(clip);
 					Object.assign(clip, contents[side]);
 					const metadata = originals[side].alignmentMetadata;
 					clip.alignmentMetadata = metadata

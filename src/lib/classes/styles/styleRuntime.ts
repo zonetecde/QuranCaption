@@ -1,3 +1,4 @@
+import { sampleCurve, type Keyframe } from '$lib/core/keyframes';
 import { Utilities } from '$lib/core/Utilities';
 import type { Style } from './Style.svelte.js';
 import type { StylesData } from './StylesData.svelte.js';
@@ -31,55 +32,35 @@ export const GLOBAL_CLIP_STYLE_IDS = new Set<StyleName>([
 export const styleLookupCache = new WeakMap<StylesData, Map<StyleName, Style>>();
 
 /**
- * Résout la dernière image clé atteinte ou conserve la valeur de repli.
- * @param {StyleKeyframe[]} keyframes Images clés ordonnées dans le temps.
- * @param {number} time Position absolue dans la timeline, en millisecondes.
- * @param {Style['value']} fallback Valeur utilisée avant la première image clé.
- * @returns {Style['value']} Valeur active à la position demandée.
+ * Conserve les temps de maintien du format antérieur à la généralisation des courbes.
+ * @param {string} id Propriété. @param {Keyframe<T>[]} keys Clés historiques.
+ * @param {T} base Valeur avant animation. @param {number} duration Ancienne durée en ms.
+ * @returns {Keyframe<T>[]} Courbe explicite, indépendante des futurs réglages de fondu.
  */
-export function resolveKeyframeValue(
-	keyframes: StyleKeyframe[],
-	time: number,
-	fallback: Style['value']
-): Style['value'] {
-	let value = fallback;
-	for (const keyframe of keyframes) {
-		if (keyframe.time > time) break;
-		value = keyframe.value;
+export function legacyCurve<T>(
+	id: string,
+	keys: Keyframe<T>[],
+	base: T,
+	duration: number
+): Keyframe<T>[] {
+	const result: Keyframe<T>[] = [];
+	const smooth =
+		id.includes('opacity') ||
+		id.endsWith('-position') ||
+		id.includes('color') ||
+		['scale', 'rotation', 'anchor-x', 'anchor-y'].includes(id);
+	let value = base;
+	for (const key of keys) {
+		const last = result.at(-1)?.time ?? 0;
+		const start = Math.max(
+			0,
+			key.time - (smooth && duration > 0 ? duration : typeof value === 'number' ? 0.001 : key.time)
+		);
+		if (key.time > 0 && (!result.length || start > last)) result.push({ time: start, value });
+		result.push(key);
+		value = key.value;
 	}
-	return value;
-}
-
-/**
- * Calcule la transition qui se termine sur la prochaine image clé.
- * @param {StyleKeyframe[]} keyframes Images clés ordonnées.
- * @param {number} time Temps courant en millisecondes.
- * @param {Style['value']} fallback Valeur précédant la première image clé.
- * @param {number} fadeDuration Durée du fondu en millisecondes.
- * @returns {{ from: Style['value']; to: Style['value']; progress: number } | null} Transition active.
- */
-export function getActiveKeyframeTransition(
-	keyframes: StyleKeyframe[],
-	time: number,
-	fallback: Style['value'],
-	fadeDuration: number
-): { from: Style['value']; to: Style['value']; progress: number } | null {
-	if (fadeDuration <= 0) return null;
-	let from = fallback;
-	for (const keyframe of keyframes) {
-		if (time > keyframe.time) {
-			from = keyframe.value;
-			continue;
-		}
-		const fadeStart = keyframe.time - fadeDuration;
-		if (time < fadeStart) return null;
-		return {
-			from,
-			to: keyframe.value,
-			progress: Utilities.clamp01((time - fadeStart) / fadeDuration)
-		};
-	}
-	return null;
+	return result;
 }
 
 /**
@@ -116,61 +97,22 @@ export function interpolateKeyframeColor(
 }
 
 /**
- * Résout une valeur avec interpolation des couleurs, de l’opacité et des transformations.
- * @param {Style} style Style décrivant la valeur.
- * @param {StyleKeyframe[]} keyframes Images clés à résoudre.
- * @param {number} time Temps courant en millisecondes.
- * @param {Style['value']} fallback Valeur précédant la première image clé.
- * @param {number} fadeDuration Durée du fondu en millisecondes.
- * @returns {Style['value']} Valeur interpolée ou valeur par paliers.
+ * @param {Style} style Propriété. @param {StyleKeyframe[]} keyframes Courbe active.
+ * @param {number} time Temps absolu. @param {Style['value']} fallback Valeur sans courbe.
+ * @returns {Style['value']} Valeur échantillonnée.
  */
 export function resolvePreviewKeyframeValue(
 	style: Style,
 	keyframes: StyleKeyframe[],
 	time: number,
-	fallback: Style['value'],
-	fadeDuration: number
+	fallback: Style['value']
 ): Style['value'] {
-	const transition = getActiveKeyframeTransition(keyframes, time, fallback, fadeDuration);
-	if (!transition) return resolveKeyframeValue(keyframes, time, fallback);
-	if (
-		style.valueType === 'color' &&
-		typeof transition.from === 'string' &&
-		typeof transition.to === 'string'
-	) {
-		return interpolateKeyframeColor(transition.from, transition.to, transition.progress);
-	}
-	if (
-		(style.id.includes('opacity') ||
-			style.id.endsWith('-position') ||
-			['scale', 'rotation', 'anchor-x', 'anchor-y'].includes(style.id)) &&
-		typeof transition.from === 'number' &&
-		typeof transition.to === 'number'
-	) {
-		return transition.from + (transition.to - transition.from) * transition.progress;
-	}
-	return resolveKeyframeValue(keyframes, time, fallback);
-}
-
-/**
- * Résout un changement de visibilité sous forme d'opacité.
- * @param {StyleKeyframe[]} keyframes Images clés booléennes.
- * @param {number} time Temps courant en millisecondes.
- * @param {Style['value']} fallback Visibilité précédant la première image clé.
- * @param {number} fadeDuration Durée du fondu en millisecondes.
- * @returns {number} Opacité de visibilité entre zéro et un.
- */
-export function resolveKeyframeVisibilityOpacity(
-	keyframes: StyleKeyframe[],
-	time: number,
-	fallback: Style['value'],
-	fadeDuration: number
-): number {
-	const transition = getActiveKeyframeTransition(keyframes, time, fallback, fadeDuration);
-	if (!transition) return resolveKeyframeValue(keyframes, time, fallback) ? 1 : 0;
-	const from = transition.from ? 1 : 0;
-	const to = transition.to ? 1 : 0;
-	return from + (to - from) * transition.progress;
+	return sampleCurve(
+		keyframes,
+		time,
+		fallback,
+		style.valueType === 'color' ? interpolateKeyframeColor : undefined
+	);
 }
 
 /**

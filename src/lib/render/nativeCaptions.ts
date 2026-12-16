@@ -1,14 +1,7 @@
 import { previewSize } from './previewSize';
 import type { Interval } from '$lib/core/tracks';
-import {
-	firstFrameAtOrAfter,
-	frameRate,
-	frameTime,
-	timelineMs,
-	timelineMsToSeconds,
-	toMs,
-	wordTimeMs
-} from '$lib/core/time';
+import { frameRate, timelineMsToSeconds, wordTimeMs } from '$lib/core/time';
+import { upperBound } from '$lib/core/keyframes';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { speechContent, speechReferences } from './speechCaptions';
 import {
@@ -23,7 +16,7 @@ import {
 	VerseTranslation,
 	type TranslationInlineStyleFlags
 } from '$lib/classes/translations/Translation.svelte';
-import type { StyleName } from '$lib/classes/styles';
+import type { Style, StyleKeyframe, StyleName } from '$lib/classes/styles';
 import { VerseRange } from '$lib/classes/quran/VerseRange.svelte';
 import { TrackType } from '$lib/classes/enums';
 import { type Project } from '$lib/classes/project/Project';
@@ -68,20 +61,42 @@ export type Layer = {
 	background?: number[][];
 	times?: number[][];
 	subtitle?: boolean;
-	changes?: Record<string, unknown[]>;
+	curves?: Record<string, [number, number | string][]>;
 };
 
+/** @param {Style|undefined} style Définition du contrôle.
+ * @param {StyleKeyframe[]} keys Clés effectives.
+ * @returns {boolean} Propriété interpolée par le moteur natif. */
+function continuous(style: Style | undefined, keys: StyleKeyframe[]): boolean {
+	return style?.valueType === 'color' || typeof keys[0]?.value === 'number';
+}
+
+/** @param {Style} style Propriété simple ou composite.
+ * @param {StyleKeyframe[]} [keys] Surcharge locale éventuelle.
+ * @returns {number[]} Instants où le contenu ou un sélecteur change de valeur. */
+function discreteTimes(style: Style, keys = style.keyframes): number[] {
+	if (style.valueType === 'composite' && Array.isArray(style.value))
+		return (style.value as Style[]).flatMap((child) => discreteTimes(child));
+	return continuous(style, keys) ? [] : keys.slice(1).map((key) => key.time);
+}
+
 /** Résout les polices par page sans charger les fichiers dans la WebView pour l'export.
- * @param {Subtitle} clip Clip V3. @param {Values} s Valeurs effectives.
+ * @param {Subtitle} clip Clip V3. @param {Layer} row Valeurs effectives et courbes.
  * @returns {string} Nom demandé au cache Rust.
  */
-function family(clip: Subtitle, s: Values): string {
+function family(clip: Subtitle, row: Layer): string {
+	const { styles: s, curves } = row;
 	const name = String(s['font-family']);
 	if (clip instanceof PredefinedSubtitleClip) {
 		const type = clip.predefinedSubtitleType;
 		const prefix = type === 'Basmala' ? 'basmala' : type === "Isti'adha" ? 'istiadha' : '';
 		if (prefix && s[prefix + '-style'] !== 'current-font') {
-			s['scale'] = (Number(s.scale ?? 100) * Number(s[prefix + '-scale'] ?? 100)) / 100;
+			const key = prefix + '-scale';
+			if (curves?.scale || curves?.[key]) {
+				s['symbol-scale'] = s[key] ?? 100;
+				if (curves[key]) curves['symbol-scale'] = curves[key];
+			} else s['scale'] = (Number(s.scale ?? 100) * Number(s[key] ?? 100)) / 100;
+			if (curves) delete curves['letter-spacing'];
 			s['letter-spacing'] = 0;
 			return prefix === 'basmala' ? 'Basmalah' : 'Elgharib-istieadha';
 		}
@@ -118,7 +133,6 @@ function content(
 ): void {
 	const { id, styles: s, runs } = row;
 	const { videoStyle } = sourceRevision.project.content;
-	const { fade } = sourceRevision;
 	const arabicStyles = videoStyle.getStylesOfTarget('arabic');
 	const arabic = id === 'arabic';
 	const timed =
@@ -132,9 +146,9 @@ function content(
 			: null;
 	if (brackets) runs.push({ text: brackets.closing, font: 'QPC2BSML' });
 	for (const [index, c] of clips.entries()) {
-		const font = arabic ? family(c, s) : undefined;
+		const font = arabic ? family(c, row) : undefined;
 		if (c instanceof PredefinedSubtitleClip) {
-			const text = arabic ? c.getText(time, arabicStyles, fade) : c.translations[id]?.getText();
+			const text = arabic ? c.getText(time, arabicStyles) : c.translations[id]?.getText();
 			if (text) runs.push({ text, font });
 			continue;
 		}
@@ -144,7 +158,7 @@ function content(
 		const words = source?.words ?? [];
 		const base = times.length;
 		if (arabic) {
-			const parts = c.getArabicRenderParts('preview', time, arabicStyles, fade);
+			const parts = c.getArabicRenderParts('preview', time, arabicStyles);
 			const visible = parts.words ?? parts.text.split(/\s+/).filter(Boolean);
 			const unique = words.filter(
 				(w, i) => !w.location || words.findIndex((other) => other.location === w.location) === i
@@ -192,7 +206,7 @@ function content(
 				runs.push({ text: tr.getText() });
 				continue;
 			}
-			const { prefix, suffix } = tr.getFormattedTextParts(id, c, time, videoStyle, fade);
+			const { prefix, suffix } = tr.getFormattedTextParts(id, c, time, videoStyle);
 			if (prefix) runs.push({ text: prefix, verse: true });
 			const ranges = timed
 				? tr.getNormalizedWbwRanges(c.text.split(' ').filter(Boolean).length)
@@ -231,17 +245,13 @@ function content(
 
 /** Lit les déclarations simples avec le même service que les contrôles V3.
  * @param {SceneSource} source Révision de la scène.
- * @param {string} target Cible. @param {number|undefined} clip Référence. @param {number} time Temps absolu.
+ * @param {Layer} row Calque cible. @param {number|undefined} clip Référence. @param {number} time Temps absolu.
  * @returns {Values} Déclarations résolues, sans données de l'éditeur.
  */
-function values(
-	source: SceneSource,
-	target: string,
-	clip: number | undefined,
-	time: number
-): Values {
+function values(source: SceneSource, row: Layer, clip: number | undefined, time: number): Values {
+	const target = row.id;
 	const styles = source.project.content.videoStyle.getStylesOfTarget(target);
-	const result: Values = {};
+	const result = row.styles;
 	for (const category of styles.categories)
 		for (const item of category.styles) {
 			const k = item.id as StyleName;
@@ -251,10 +261,11 @@ function values(
 				!/^(overlay-|background-overlay-|fade-duration|anti-collision|spacing|video-frame-)/.test(k)
 			)
 				continue;
+			source.curve(row, item, styles.getEffectiveKeyframes(k, clip));
 			result[k] =
 				k === 'show-subtitles' || k === 'overlay-enable' || k === 'video-frame-enable'
-					? styles.getEffectiveVisibilityOpacity(k, clip, time, source.fade)
-					: styles.getEffectiveValue(k, clip, time, source.fade);
+					? styles.getEffectiveVisibilityOpacity(k, clip, time)
+					: styles.getEffectiveValue(k, clip, time);
 		}
 	return result;
 }
@@ -281,16 +292,16 @@ function layers(
 	for (const id of targets) {
 		const merged = group && isVisualMergeTargetMerged(group, id) ? group : null;
 		const ref = merged?.firstClip ?? active;
-		const s = values(source, id, ref?.id ?? bg?.id, time);
-
-		const row: Layer = { id, styles: s, z: source.z(id), runs: [], subtitle: true };
+		const row: Layer = { id, styles: {}, z: source.z(id), runs: [], subtitle: true };
+		const s = values(source, row, ref?.id ?? bg?.id, time);
 		if (
 			(s['background-enable'] || s['border-enable']) &&
 			(s['always-show'] || !source.project.content.timeline.getCustomClipTrack()?.hidden)
 		) {
 			// Seul le sélecteur hexadécimal fournit la couleur de base.
 			// Un fond déclaré via CSS est appliqué ensuite, avec son propre canal alpha.
-			if (!String(s['background-color']).startsWith('#')) s['background-color'] = 'transparent';
+			if (!row.curves?.['background-color'] && !String(s['background-color']).startsWith('#'))
+				s['background-color'] = 'transparent';
 			row.background = s['always-show']
 				? []
 				: getTimedOverlayRanges(
@@ -330,10 +341,15 @@ function layers(
 	const { schedule } = source;
 
 	const media = schedule.findLast(
-		({ clip, start, end }) => time >= start && (time < end || clip.loopUntilAudioEnd || end === 0)
+		({ clip, start, end }) =>
+			!clip.adjustments.aboveOverlay &&
+			!clip.adjustments.naturalSize &&
+			time >= start &&
+			(time < end || clip.loopUntilAudioEnd || end === 0)
 	)?.clip;
-	const styles = values(source, 'global', media?.id, time);
-	rows.push({ id: 'global', z: -1, runs: [], styles });
+	const global: Layer = { id: 'global', z: -1, runs: [], styles: {} };
+	const styles = values(source, global, media?.id, time);
+	rows.push(global);
 	if (
 		styles['video-frame-enable'] ||
 		source.project.content.videoStyle.getStylesOfTarget('global').findStyle('video-frame-enable')
@@ -341,16 +357,33 @@ function layers(
 	)
 		rows.push({
 			id: 'video-frame',
+			curves: global.curves,
 			z: styles['video-frame-content-above'] ? 0 : source.z('video-frame'),
 			runs: [],
 			styles
 		});
-	for (const row of rows) applyNativeCss(row, size);
+	for (const row of rows) {
+		if (
+			row.curves &&
+			(row.styles['custom-css'] || row.styles['background-css'] || row.styles['overlay-custom-css'])
+		) {
+			// Les déclarations CSS explicites priment sur les réglages animés.
+			const base = row.styles;
+			row.styles = Object.create(base);
+			applyNativeCss(row, size);
+			for (const key of Object.keys(row.styles)) delete row.curves[key];
+			row.styles = Object.assign(base, row.styles);
+		} else applyNativeCss(row, size);
+	}
 	// Le SVG de fond est un décor plein cadre, sous les textes et leurs boîtes.
 	delete styles['overlay-custom-css'];
 	if (styles['overlay-svg']) {
 		rows.push({
 			id: 'overlay-svg',
+			curves:
+				styles['overlay-enable'] && global.curves?.['overlay-opacity']
+					? { opacity: global.curves['overlay-opacity'] }
+					: undefined,
 			z: -2,
 			runs: [],
 			styles: {
@@ -364,13 +397,12 @@ function layers(
 	return rows.sort((a, b) => a.z - b.z);
 }
 
-/** Fige le montage sans lire les éléments HTML. Les changements continus de couleur et
- * d'opacité sont échantillonnés uniquement pendant les transitions par le résolveur de styles.
+/** Fige le montage et les courbes partagées entre l'aperçu et l'export.
  * @param {Project} project Révision à afficher.
- * @param {number} fps Cadence d’échantillonnage des animations.
+ * @param {number} fps Cadence de la vidéo.
  * @param {[number, number]} [range] Fenêtre de prévisualisation en millisecondes.
  * @param {Interval} [bounds] Plage du montage utilisée pour les références affichées.
- * @returns {object[]} Intervalles et valeurs des propriétés animées à la cadence du moteur.
+ * @returns {object[]} Intervalles et images clés en temps absolu.
  */
 export function nativeCaptions(
 	project: Project,
@@ -400,9 +432,33 @@ export function nativeCaptions(
 	const custom = timeline.tracks
 		.filter((t) => t.type === TrackType.CustomClip && !t.hidden)
 		.flatMap((t) => t.clips.filter((c): c is CustomClip => c instanceof CustomClip));
-	const fade = Number(global.findStyle('fade-duration')?.value ?? 0);
 	const order = getOverlayLayerOrder(project.content);
+	let startTime = 0,
+		endTime = 0;
 	const source: CaptionSource = {
+		/** Limite la courbe au plan en gardant les deux voisines nécessaires à l'interpolation.
+		 * @param {Pick<Layer,'curves'>} row Calque cible. @param {Style|undefined} style Propriété.
+		 * @param {StyleKeyframe[]} [keys] Courbe locale ou globale. @param {string} [name] Clé native.
+		 * @param {number} [factor] Conversion d'unité. @returns {void} */
+		curve(row, style, keys = style?.keyframes, name = style?.id, factor = 1) {
+			if (
+				!name ||
+				!keys ||
+				keys.length < 2 ||
+				keys[0].time >= endTime ||
+				keys[keys.length - 1].time <= startTime ||
+				!continuous(style, keys)
+			)
+				return;
+			const first = Math.max(0, upperBound(keys, startTime) - 1);
+			const last = upperBound(keys, endTime);
+			const points = keys.slice(first, last + (keys[last - 1]?.time === endTime ? 0 : 1));
+			row.curves ??= {};
+			row.curves[name] = points.map(({ time, value }) => [
+				time,
+				typeof value === 'number' ? value * factor : String(value)
+			]);
+		},
 		project,
 		references:
 			project.kind === 'speech'
@@ -411,7 +467,6 @@ export function nativeCaptions(
 		subtitles,
 		schedule,
 		custom,
-		fade,
 		bounds: VerseRange.getVerseRangeFromClips(
 			subs.filter((c): c is SubtitleClip => c instanceof SubtitleClip),
 			bounds?.startTime ?? 0,
@@ -425,28 +480,31 @@ export function nativeCaptions(
 			return getOverlayLayerZIndex(id, order);
 		}
 	};
-	const frames = [
-		...new Set(
-			[
-				...(project.kind === 'speech'
-					? targets.flatMap((id) => [id, id + '-quran', id + '-citation'])
-					: targets),
-				'global'
-			]
-				.flatMap((id) => video.getStylesOfTarget(id).getAllKeyframeTimes())
-				.concat(
-					custom.flatMap((c) =>
-						c instanceof CustomClip ? (c.category?.getAllKeyframeTimes() ?? []) : []
-					)
-				)
-		)
-	];
+	const ids =
+		project.kind === 'speech'
+			? targets.flatMap((id) => [id, id + '-quran', id + '-citation'])
+			: targets;
+	const steps = [...ids, 'global'].flatMap((id) => {
+		const styles = video.getStylesOfTarget(id);
+		const base = styles.categories.flatMap((c) =>
+			c.styles.flatMap((style) => discreteTimes(style))
+		);
+		return base.concat(
+			Object.values(styles.overrideKeyframes).flatMap((local) =>
+				Object.entries(local).flatMap(([name, keys]) => {
+					const style = styles.findStyle(name as StyleName);
+					return style ? discreteTimes(style, keys) : [];
+				})
+			)
+		);
+	});
 	const cuts = [
 		...new Set([
 			0,
 			...timeline.tracks.flatMap((t) => t.clips.flatMap((c) => [c.startTime, c.endTime])),
 			...schedule.flatMap(({ start, end }) => [start, end]),
-			...frames.flatMap((t) => [Math.max(0, t - fade), t])
+			...steps,
+			...custom.flatMap((c) => c.category?.styles.flatMap((style) => discreteTimes(style)) ?? [])
 		])
 	].sort((a, b) => a - b);
 	let cursor = 0;
@@ -463,24 +521,9 @@ export function nativeCaptions(
 		while (cursor + 1 < subs.length && subs[cursor + 1].startTime <= start) cursor++;
 		const bg = subs[cursor];
 		const active = bg && start >= bg.startTime && start < bg.endTime ? bg : undefined;
+		startTime = start;
+		endTime = end;
 		const rows = layers(source, start, active, bg, targets, size);
-		if (frames.some((t) => start >= t - fade && start < t)) {
-			const first = firstFrameAtOrAfter(timelineMs(start), rate);
-			const limit = firstFrameAtOrAfter(timelineMs(end), rate);
-			for (let n = first; n < limit; n++) {
-				const next = layers(source, toMs(frameTime(n, rate)), active, bg, targets, size);
-				for (const item of next) {
-					const row = rows.find((r) => r.id === item.id);
-					if (!row) continue;
-					for (const [name, value] of Object.entries(item.styles)) {
-						if (typeof value === 'object' || (value === row.styles[name] && !row.changes?.[name]))
-							continue;
-						row.changes ??= {};
-						(row.changes[name] ??= [])[n - first] = value;
-					}
-				}
-			}
-		}
 		return {
 			start,
 			end,

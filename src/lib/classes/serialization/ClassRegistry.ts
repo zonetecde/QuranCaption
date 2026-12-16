@@ -12,7 +12,6 @@ import {
 	AssetClip,
 	ClipWithTranslation,
 	CustomTextClip,
-	CustomImageClip,
 	CustomClip
 } from '../timeline/clips/Clip.svelte';
 import { AssetTrack, CustomTextTrack, SubtitleTrack, Track } from '../timeline/tracks';
@@ -71,7 +70,6 @@ export function initializeClassRegistry() {
 	SerializableBase.registerClass('SubtitleClip', SubtitleClip);
 	SerializableBase.registerClass('CustomClip', CustomClip);
 	SerializableBase.registerClass('CustomTextClip', CustomTextClip);
-	SerializableBase.registerClass('CustomImageClip', CustomImageClip);
 	SerializableBase.registerClass('Asset', Asset);
 
 	// Classes de projet

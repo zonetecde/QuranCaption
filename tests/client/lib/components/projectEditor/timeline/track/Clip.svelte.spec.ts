@@ -1,4 +1,6 @@
 import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
+import { Category, Style, StylesData } from '$lib/classes/styles';
+import VerseRangeCropModal from '$lib/components/modals/tools/VerseRangeCropModal.svelte';
 import StyleEditorSettings from '$lib/components/projectEditor/tabs/styleEditor/StyleEditorSettings.svelte';
 import { textSelection } from '$lib/editor/selection/textSelection.svelte';
 import { cleanup, render } from 'vitest-browser-svelte';
@@ -9,7 +11,8 @@ import { Asset } from '$lib/classes/media/Asset.svelte';
 import {
 	AssetClip,
 	CustomTextClip,
-	PredefinedSubtitleClip
+	PredefinedSubtitleClip,
+	SubtitleClip
 } from '$lib/classes/timeline/clips/Clip.svelte';
 import { AssetType, ProjectEditorTabs, TrackType } from '$lib/classes/enums';
 import { Duration } from '$lib/classes/timeline/Duration';
@@ -649,6 +652,47 @@ it.each([TrackType.Video, TrackType.Audio])(
 	}
 );
 
+it('crops text and animation keys to the selected verses in the same undo step', async () => {
+	const project = globalState.currentProject!;
+	const { timeline, videoStyle } = project.content;
+	const verse = new SubtitleClip(1000, 3000, 1, 1, 0, 0, 'a', [], true, true);
+	timeline.getRecitationTrack().clips = [verse];
+	const lane = timeline.getCustomClipTrack()!;
+	const size = new Style({
+		id: 'font-size',
+		valueType: 'number',
+		keyframes: [
+			{ time: 0, value: 10 },
+			{ time: 4000, value: 50 }
+		]
+	});
+	const title = lane.addCustomClip(new Category({ styles: [size] }), 0, 4000);
+	const outside = lane.addCustomClip(new Category(), 4000, 6000);
+	const target = new StylesData('arabic');
+	target.overrideKeyframes[verse.id] = { opacity: [{ time: 1500, value: 50 }] };
+	videoStyle.styles.push(target);
+	const confirm = vi.spyOn(ModalManager, 'confirmModal').mockResolvedValue(true);
+	try {
+		const close = vi.fn();
+		render(VerseRangeCropModal, { close });
+		await page.getByRole('button', { name: /Crop to Ayah Range/ }).click();
+		expect(close).toHaveBeenCalledOnce();
+		expect(lane.clips).toEqual([title]);
+		expect(title).toMatchObject({ startTime: 0, endTime: 2000, duration: 2000 });
+		expect(size.keyframes).toEqual([
+			{ time: 0, value: 20 },
+			{ time: 2000, value: 40 }
+		]);
+		expect(target.getKeyframeTimes('opacity', [verse.id])).toEqual([500]);
+		expect(getProjectSession(project).history.undo()).toBe(true);
+		expect(lane.clips).toEqual([title, outside]);
+		expect(size.keyframes[1]).toEqual({ time: 4000, value: 50 });
+		expect(target.getKeyframeTimes('opacity', [verse.id])).toEqual([1500]);
+	} finally {
+		confirm.mockRestore();
+	}
+});
+
 it('adds overlapping free subtitles on independent lanes and undoes the extra lane', async () => {
 	const project = globalState.currentProject!;
 	const { timeline } = project.content;
@@ -674,6 +718,24 @@ it('adds overlapping free subtitles on independent lanes and undoes the extra la
 	} finally {
 		input.mockRestore();
 	}
+});
+
+it('positions a watermark at original size and reverses its layer change', async () => {
+	const asset = globalState.currentProject!.content.addAssetHeadless('logo.png')!;
+	const track = globalState.getVideoTrack;
+	const clip = new AssetClip(0, 1000, asset.id);
+	track.clips = [clip];
+	clip.adjustments.fill = true;
+	ProjectHistoryManager.resetForCurrentProject();
+	render(ClipInspector, { selected: { track, clip } });
+	await page.getByRole('checkbox', { name: 'Limit to original size' }).click();
+	expect(clip.adjustments).toEqual({ naturalSize: true });
+	await page.getByRole('checkbox', { name: 'Above Overlay' }).click();
+	expect(globalState.overlayOrder).toContain(`media:${clip.id}`);
+	expect(ProjectHistoryManager.undo()).toBe(true);
+	expect(globalState.overlayOrder).not.toContain(`media:${clip.id}`);
+	expect(ProjectHistoryManager.undo()).toBe(true);
+	expect(clip.adjustments).toEqual({ fill: true });
 });
 
 it('groups chroma key changes and restores clip settings when undoing media removal', async () => {
@@ -1039,6 +1101,9 @@ it('edits global text layout and local mixed keyframes without changing other cl
 	await tick();
 	expect(styles.findStyle('max-height')!.value).toBeGreaterThan(0);
 	expect(container.querySelector('[data-property=vertical-text-alignment]')).toBeTruthy();
+	container.querySelector<HTMLButtonElement>('[data-property=max-height] .reset')!.click();
+	await tick();
+	expect(styles.findStyle('max-height')!.value).toBeGreaterThan(0);
 	expect(ProjectHistoryManager.undo()).toBe(true);
 	const row = container.querySelector('[data-property=rotation]')!;
 	row.querySelector<HTMLButtonElement>('button.local')!.click();
@@ -1077,8 +1142,8 @@ it('keeps independent fades on custom text and opens the correct item in Styles'
 	const project = globalState.currentProject!;
 	project.projectEditorState.currentTab = ProjectEditorTabs.VideoEditor;
 	project.content.videoStyle.styles = await VideoStyleFactory.createDefaultCollections();
-	const first = new CustomTextClip(await VideoStyleFactory.createCustomCategory('text'));
-	const second = new CustomTextClip(await VideoStyleFactory.createCustomCategory('text'));
+	const first = new CustomTextClip(VideoStyleFactory.createCustomCategory());
+	const second = new CustomTextClip(VideoStyleFactory.createCustomCategory());
 	globalState.getCustomClipTrack.clips = [first, second];
 	ProjectHistoryManager.resetForCurrentProject();
 	const { container, unmount } = render(ClipInspector, { textLayer: 'custom:' + second.id });

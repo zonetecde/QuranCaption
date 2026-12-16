@@ -3,7 +3,6 @@ use super::{
     alpha, color, fade, mix, unit, Atlas, Cache, Color, FrameGeometry, Instance, Layout, Point,
     Row, State, Uniforms, Upload,
 };
-use crate::render::time;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -437,28 +436,24 @@ impl Cache {
         card: f32,
         mut geometry: Option<&mut FrameGeometry>,
         gpu: Upload<'_>,
-    ) -> Result<(Uniforms, Point, Vec<Instance>), String> {
+    ) -> Result<(Uniforms, Point, Vec<Instance>, Vec<(i32, u32)>), String> {
         let Some(c) = atlas.at(time_ms) else {
             let size = atlas.captions.first().map_or([1920., 1080.], |c| c.size);
             if let Some(frame) = geometry {
                 frame.begin(size, 0);
             }
-            return Ok(([[0.; 4]; 5], size, Vec::new()));
+            return Ok(([[0.; 4]; 5], size, Vec::new(), Vec::new()));
         };
         let t = time_ms;
-        let index = c
-            .rate
-            .frame(time::from_ms(t))
-            .saturating_sub(c.rate.first_at_or_after(time::from_ms(c.start)))
-            as usize;
         let Some(g) = c.rows.iter().find(|r| r.id == "global") else {
             return Err("global".into());
         };
-        let global = State::new(g, index, t, 0.);
+        let global = State::new(g, t, 0.);
         let fade_ms = global.num("fade-duration", 0.) as f64;
         let mut promotion = Row::default();
         if card > 0. {
             promotion.id = "qc-promotion".into();
+            promotion.z = i32::MAX;
             promotion
                 .styles
                 .insert("bitmap".into(), Value::from("qc-promotion"));
@@ -469,7 +464,7 @@ impl Cache {
             .iter()
             .filter(|r| r.id != "global" && card < 1.)
             .chain((card > 0.).then_some(&promotion))
-            .map(|r| State::new(r, index, t, fade_ms))
+            .map(|r| State::new(r, t, fade_ms))
             .collect();
         'attempt: for attempt in 0..2 {
             let mut images = HashMap::new();
@@ -512,7 +507,7 @@ impl Cache {
                     Err(e) => return Err(e),
                 };
                 let angle = s.num("rotation", 0.).to_radians();
-                let k = s.num("scale", 100.) / 100.;
+                let k = s.scale();
                 let (a, b) = (angle.cos() * k, angle.sin() * k);
                 // Le pivot du cadre reste fixe après rotation et mise à l'échelle.
                 let x = layout.width * (s.num("anchor-x", 50.) / 100. - 0.5);
@@ -523,7 +518,8 @@ impl Cache {
                     a,
                     b,
                 ];
-                let opacity = s.num("opacity", 1.) * s.num("show-subtitles", 1.);
+                let opacity =
+                    s.num("opacity", 1.) * s.num("group-opacity", 1.) * s.num("show-subtitles", 1.);
                 items.push(PaintRow {
                     s,
                     layout,
@@ -656,7 +652,9 @@ impl Cache {
                 }
             }
             let mut iter = items.iter().peekable();
+            let mut offsets = Vec::new();
             for s in &states {
+                offsets.push((s.r.z, out.len() as u32));
                 if let Some((q, ink)) = images.remove(s.r.id.as_str()) {
                     if let Some(frame) = geometry.as_deref_mut() {
                         frame.image(&s.r.id, &q, ink);
@@ -685,7 +683,7 @@ impl Cache {
                     }
                 }
             }
-            return Ok((global.overlay(), c.size, out));
+            return Ok((global.overlay(), c.size, out, offsets));
         }
         Err("atlas".into())
     }

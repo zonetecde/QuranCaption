@@ -34,7 +34,6 @@ export async function loadEditorProject(source: number | Promise<Project>): Prom
 		if (!videoStyle.doesTargetStyleExist(edition.name))
 			await videoStyle.addStylesForEdition(edition);
 	}
-	await videoStyle.hydrateStyleEditorUiMetadata();
 	return project;
 }
 

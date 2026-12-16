@@ -2,6 +2,7 @@
 	import { editorSignal } from '$lib/editor/session/projectSession';
 	import { selectSubtitle } from '$lib/editor/selection/selection';
 	import type { TimelinePlacement } from '$lib/editor/timeline/timelineEdits';
+	import { retimeSubtitleStyles } from '$lib/editor/timeline/timelineStyles';
 	import ClipCommands from '../ClipCommands.svelte';
 	import { selectTimelineClip, isTimelineClipSelected } from '../timelineAssetClipboard.svelte';
 	import { normalizeTimeMs, relativeSeconds, toMs } from '$lib/core/time';
@@ -260,14 +261,20 @@
 			end: (up) => {
 				isResizing = false;
 				void transfer?.(null);
-				if (!up || track instanceof SpeechTrack) return;
+				if (!up) return;
+				const moved = Math.abs((left ? clip.startTime : clip.endTime) - origin);
+				const neighbor = left ? track.getClipBefore(clip.id) : track.getClipAfter(clip.id);
+				// Ne recadrer les courbes qu'au relâchement pour permettre les allers-retours.
+				if (moved) {
+					retimeSubtitleStyles(clip);
+					if (neighbor) retimeSubtitleStyles(neighbor);
+				}
+				if (track instanceof SpeechTrack) return;
 				if (!(clip instanceof SubtitleClip)) {
 					clip.markAsManualEdit();
 					return;
 				}
-				const moved = Math.abs((left ? clip.startTime : clip.endTime) - origin);
 				if (transfer || moved <= AUTO_REALIGN_DRAG_THRESHOLD_MS) return;
-				const neighbor = left ? track.getClipBefore(clip.id) : track.getClipAfter(clip.id);
 				const pair = left ? [neighbor, clip] : [clip, neighbor];
 				scheduleWbwRealign(
 					pair.filter((item): item is SubtitleClip => item instanceof SubtitleClip),

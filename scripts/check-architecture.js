@@ -63,6 +63,18 @@ function staticImports(file, scripts) {
 for (const file of files) {
 	const text = readFileSync(file, 'utf8');
 	const core = file.startsWith('src/lib/core/');
+	if (file.endsWith('/definitions/customImage.ts') || /\bclass CustomImageClip\b/.test(text))
+		failures.push(file + ' reintroduces an image model outside the media tracks');
+	if (
+		file.endsWith('/definitions/customText.ts') &&
+		/id: '(always-show|time-ranges|time-appearance|time-disappearance)'/.test(text)
+	)
+		failures.push(file + ' duplicates clip timing in text styles');
+	if (
+		(file.endsWith('/styleRuntime.ts') || file.endsWith('/core/keyframes.ts')) &&
+		text.includes('fade-duration')
+	)
+		failures.push(file + ' couples interpolation to subtitle fades');
 	const render =
 		file === 'src/lib/editor/timeline/transitionPlan.ts' ||
 		file.startsWith('src/lib/render/') ||

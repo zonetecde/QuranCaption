@@ -1,5 +1,13 @@
 export default {
 	touchTimeline: {
+		texts: 'Text',
+		basic: 'Basic Text',
+		titleText: 'Title',
+		subtitleText: 'Subtitle',
+		verseRef: 'Verse reference',
+		surahText: 'Surah name',
+		insertTextHint: 'Drag to a text track or double-click to insert at the playhead',
+
 		inspector: 'Inspector',
 		composition: 'Composition',
 		inspectHint: 'Select text, video, an image or audio in the timeline or preview.',

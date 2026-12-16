@@ -1,7 +1,6 @@
 import type { Asset } from '$lib/classes/media/Asset.svelte';
 import {
 	AssetClip,
-	CustomClip,
 	CustomTextClip,
 	SubtitleClip,
 	type Clip
@@ -30,6 +29,7 @@ import { transitionCutTime, type TrackTransition } from '$lib/core/transitions';
 import { projectTask } from '$lib/services/providers/projectTask';
 import { refreshSegmentationContextFromTrack } from '$lib/services/segmentation/context';
 import { getProjectSession, projectChanged } from '../session/projectSession';
+import { applyLocalKeys } from './timelineStyles';
 import { moveClipTo, sliceTimelineClip } from './timelineClipSlices';
 import {
 	planTransition,
@@ -128,9 +128,8 @@ function timelineEdit(project: Project): Edit {
 		for (const clip of track.clips) {
 			const { startTime, endTime } = clip;
 			const full =
-				(clip instanceof AssetClip &&
-					(clip.loopUntilAudioEnd || (track.type === TrackType.Video && clip.endTime === 0))) ||
-				(clip instanceof CustomClip && clip.getAlwaysShow());
+				clip instanceof AssetClip &&
+				(clip.loopUntilAudioEnd || (track.type === TrackType.Video && clip.endTime === 0));
 			const effectiveEnd = full
 				? Math.max(endTime, contentEnd, startTime + DEFAULT_IMAGE_CLIP_DURATION_MS)
 				: endTime;
@@ -623,8 +622,8 @@ export function planTimelineMove(
 	const entries = selectedClips(edit, [clipId, ...ids], true);
 	if (!entries.length || entries.some(({ track }) => track.locked)) return null;
 	const destination = target ? resolveTarget(edit, target, anchor.track) : anchor.track;
-	if (!destination || !compatible(anchor.track, destination)) return null;
-	const peers = edit.tracks.filter((track) => compatible(track, anchor.track));
+	if (!destination || destination.type !== anchor.track.type) return null;
+	const peers = edit.tracks.filter((track) => track.type === anchor.track.type);
 	const trackDelta = peers.indexOf(destination) - peers.indexOf(anchor.track);
 	const delta = normalizeTimeMs(
 		Math.max(
@@ -640,6 +639,12 @@ export function planTimelineMove(
 		const index = peers.indexOf(entry.track);
 		const track = index < 0 ? entry.track : peers[index + trackDelta];
 		if (!track || track.locked) return null;
+		if (
+			track.type === TrackType.CustomClip &&
+			!track.freeSubtitle &&
+			entry.clip.audioClipId != null
+		)
+			return null;
 		if (track === entry.track && delta === 0) continue;
 		const placement = position(entry, track, delta);
 		if (placement.endTime <= placement.startTime && entry.clip instanceof AssetClip)
@@ -912,9 +917,9 @@ function commitPlan(
 	const subtitleTrack = timeline.tracks.find((track) => track.type === TrackType.Subtitle);
 	const touchesSubtitles = !!subtitleTrack && plan.clips.has(subtitleTrack);
 	const styles = placements.flatMap((item) => {
-		const delta = item.slice ? 0 : item.startTime - item.sourceStart;
-		if (!item.styles && item.id === item.clip.id && delta === 0) return [];
-		return [{ id: item.id, delta, styles: item.styles ?? captureStyles(project, item.clip.id) }];
+		const delta = item.startTime - (item.slice?.startTime ?? item.sourceStart);
+		if (!item.styles && !item.slice && item.id === item.clip.id && delta === 0) return [];
+		return [{ item, delta, styles: item.styles ?? captureStyles(project, item.clip.id) }];
 	});
 	history.track(label, () => {
 		if (
@@ -994,18 +999,8 @@ function commitPlan(
 			}
 			for (const edit of styles) {
 				const values = edit.styles.find((style) => style.target === target.target);
-				if (values?.overrides) target.overrides[edit.id] = values.overrides;
-				if (values?.keyframes) {
-					target.overrideKeyframes[edit.id] = Object.fromEntries(
-						Object.entries(values.keyframes).map(([name, frames]) => [
-							name,
-							frames.map((frame) => ({
-								...frame,
-								time: Math.max(0, normalizeTimeMs(frame.time + edit.delta))
-							}))
-						])
-					);
-				}
+				if (values?.overrides) target.overrides[edit.item.id] = values.overrides;
+				if (values?.keyframes) applyLocalKeys(target, values.keyframes, edit.item, edit.delta);
 			}
 		}
 	});
@@ -1110,7 +1105,13 @@ export function deleteTimelineTrack(project: Project, track: Track): boolean {
 	const edit = timelineEdit(project);
 	if (track.locked || track.type === TrackType.Subtitle || !edit.tracks.includes(track))
 		return false;
-	if (edit.tracks.filter((candidate) => candidate.type === track.type).length === 1) return false;
+	if (
+		!edit.tracks.some(
+			(other) =>
+				other !== track && other.type === track.type && (track.freeSubtitle || !other.freeSubtitle)
+		)
+	)
+		return false;
 	for (const clip of track.clips) edit.replacements.set(clip.id, []);
 	edit.tracks = edit.tracks.filter((candidate) => candidate !== track);
 	const plan = finishPlan(edit, []);
@@ -1302,12 +1303,6 @@ export function pasteTimelineClips(
 			endTime: normalizeTimeMs(item.endTime + delta)
 		};
 		const track = destinations.get(item.track)!;
-		if (clip instanceof CustomClip && clip.getAlwaysShow()) {
-			const alwaysShow = clip.category?.getStyle('always-show');
-			if (alwaysShow) alwaysShow.value = false;
-			if (clip.category?.getStyle('time-ranges'))
-				clip.setStyle('time-ranges', [{ startTime: item.startTime, endTime: item.endTime }]);
-		}
 		edit.insertions.push({
 			...position({ ...span, track, clip, effectiveEnd: span.endTime }),
 			sourceStart: item.startTime,

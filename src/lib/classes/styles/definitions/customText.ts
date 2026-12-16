@@ -17,43 +17,6 @@ export default {
 			icon: 'text_fields'
 		},
 		{
-			id: 'always-show',
-			name: 'Always Show',
-			description: 'Always show the text (ignore timing)',
-			value: true,
-			valueType: 'boolean',
-			icon: 'visibility'
-		},
-		{
-			id: 'time-ranges',
-			name: 'Time Ranges',
-			description: 'Configure multiple appearance ranges',
-			value: [
-				{
-					startTime: 0,
-					endTime: 10000
-				}
-			],
-			valueType: 'time-ranges',
-			icon: 'access_time'
-		},
-		{
-			id: 'time-appearance',
-			name: 'Time Appearance',
-			description: 'Change the time where the text appears',
-			value: 0,
-			valueType: 'time',
-			icon: 'access_time'
-		},
-		{
-			id: 'time-disappearance',
-			name: 'Time Disappearance',
-			description: 'Change the time where the text disappears',
-			value: 10000,
-			valueType: 'time',
-			icon: 'access_time'
-		},
-		{
 			id: 'custom-text-composite',
 			name: 'Text Styles',
 			description: 'Customize the text styles',

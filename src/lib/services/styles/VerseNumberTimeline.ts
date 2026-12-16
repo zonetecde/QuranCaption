@@ -11,12 +11,11 @@ import { isNonHafsRiwayah, RiwayahProvider } from '$lib/services/quran/RiwayahPr
 export function getDisplayedVerseNumber(
 	subtitle: SubtitleClip,
 	time?: number,
-	video = projectOf(subtitle)?.content.videoStyle,
-	fade?: number
+	video = projectOf(subtitle)?.content.videoStyle
 ): number | string {
 	const riwayah = video
 		?.getStylesOfTarget('arabic')
-		.getEffectiveValue('riwayah', subtitle.id, time, fade);
+		.getEffectiveValue('riwayah', subtitle.id, time);
 	if (isNonHafsRiwayah(riwayah)) {
 		const slice = RiwayahProvider.getVerseSlice(
 			riwayah,

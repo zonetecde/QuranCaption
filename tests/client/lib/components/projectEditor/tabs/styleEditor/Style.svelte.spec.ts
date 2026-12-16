@@ -58,6 +58,47 @@ describe('direct style controls', () => {
 		expect(history).toHaveBeenCalledWith('set style value', expect.any(Function));
 	});
 
+	test.each([
+		['font-size', 1, 50],
+		['background-opacity', 0.01, 0.5]
+	] as const)('scrubs %s in slider steps and respects its bounds', async (id, step, value) => {
+		globalState.currentProject = {
+			projectEditorState: new ProjectEditorState(),
+			content: new ProjectContent()
+		} as never;
+		const style = new Style({
+			id,
+			value,
+			valueType: 'number',
+			step,
+			valueMin: 0,
+			valueMax: value * 2
+		});
+		const { container } = render(StyleComponent, {
+			style,
+			disabled: false,
+			showControl: true,
+			applyValueSimple: (next: Style['value']) => {
+				style.value = next;
+			}
+		});
+		const field = container.querySelector<HTMLInputElement>('input[type=number]')!;
+		const slider = container.querySelector<HTMLInputElement>('input[type=range]')!;
+		const pointer = { pointerId: 1, isPrimary: true, clientX: 150 };
+		field.dispatchEvent(new PointerEvent('pointerdown', pointer));
+		for (const dx of [2, 10, -10, -100, 100]) {
+			window.dispatchEvent(
+				new PointerEvent('pointermove', { ...pointer, clientX: pointer.clientX + dx })
+			);
+			await tick();
+			expect(slider.valueAsNumber).toBeCloseTo(
+				value + step * (dx === 2 ? 0 : Math.max(-50, Math.min(50, dx)))
+			);
+			expect(field.valueAsNumber).toBe(slider.valueAsNumber);
+		}
+		window.dispatchEvent(new PointerEvent('pointerup', pointer));
+	});
+
 	test('renders a boolean control as one flat row', () => {
 		globalState.currentProject = { projectEditorState: new ProjectEditorState() } as never;
 		const style = new Style({

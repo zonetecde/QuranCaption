@@ -1,31 +1,14 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { inputHistory, scrubNumber } from '../../../inputHistory';
 	import type { Style } from '$lib/classes/styles';
-	import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManager';
 	import type { ApplyStyleControlValue, StyleControlValue } from './types';
-
-	let adjusting = false;
-
-	/** Groupe les valeurs intermédiaires du curseur. @returns {void} */
-	function startAdjustment(): void {
-		if (adjusting) return;
-		adjusting = true;
-		ProjectHistoryManager.begin('adjust style slider');
-	}
-
-	/** Termine une seule transaction, même si Android annule le geste. @returns {void} */
-	function finishAdjustment(): void {
-		if (!adjusting) return;
-		adjusting = false;
-		ProjectHistoryManager.commit();
-	}
 
 	let {
 		style,
 		value,
 		onChange
 	}: { style: Style; value: StyleControlValue; onChange: ApplyStyleControlValue } = $props();
-	onDestroy(finishAdjustment);
+	const step = $derived(style.step || 1);
 </script>
 
 <div class="flex items-center gap-x-2">
@@ -34,22 +17,20 @@
 		type="range"
 		min={style.valueMin}
 		max={style.valueMax}
-		step={style.step || 1}
+		{step}
 		{value}
-		onpointerdown={startAdjustment}
-		onpointerup={finishAdjustment}
-		onpointercancel={finishAdjustment}
-		onlostpointercapture={finishAdjustment}
-		onblur={finishAdjustment}
+		use:inputHistory={'adjust style slider'}
 		oninput={(event) => onChange((event.target as HTMLInputElement).value)}
 	/>
 	<input
 		type="number"
 		min={style.valueMin}
 		max={style.valueMax}
-		step={style.step || 1}
+		{step}
 		{value}
+		use:inputHistory={'adjust style slider'}
+		use:scrubNumber={step}
 		oninput={(event) => onChange((event.target as HTMLInputElement).value)}
-		class="w-20"
+		class="w-20 cursor-ew-resize touch-pan-y"
 	/>
 </div>

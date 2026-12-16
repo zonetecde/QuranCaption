@@ -326,7 +326,6 @@
 		border-radius: 4px;
 		background: var(--bg-primary);
 		padding-inline: 5px;
-		cursor: text;
 	}
 	.style-editor:not(.compact) :global(button.reset),
 	.style-editor:not(.compact) :global(.keyframe-controls button) {

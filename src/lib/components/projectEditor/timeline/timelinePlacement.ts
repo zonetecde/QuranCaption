@@ -32,6 +32,27 @@ export type Draft = {
 	edge?: { type: TrackType; edge: 'above' | 'below' };
 };
 
+/**
+ * @param {HTMLElement} pane Volet survolé.
+ * @param {TrackType} kind Famille de pistes.
+ * @param {number} y Ordonnée du pointeur dans la fenêtre.
+ * @returns {{edge:'above'|'below', id:number}|undefined} Bord extérieur et piste voisine.
+ */
+export function trackBoundary(pane: HTMLElement, kind: TrackType, y: number) {
+	const rows = pane.querySelectorAll<HTMLElement>(
+		'[data-kind="' + kind + '"]:not([data-provisional])'
+	);
+	const first = rows[0];
+	const last = rows[rows.length - 1];
+	if (!first) return;
+	const top = first.getBoundingClientRect().top;
+	const bottom = last.getBoundingClientRect().bottom;
+	if (y < top + 10 && y >= top - 10)
+		return { edge: 'above' as const, id: Number(first.dataset.lane) };
+	if (y > bottom - 10 && y <= bottom + 10)
+		return { edge: 'below' as const, id: Number(last.dataset.lane) };
+}
+
 /** Suit le geste dans le repère horizontal partagé et le volet sous le pointeur.
  * @param {HTMLElement} root Racine de la timeline.
  * @param {() => object} read Options et coordonnées réactives.
@@ -246,19 +267,12 @@ export function timelinePlacement(
 						kind !== TrackType.Subtitle &&
 						(kind === TrackType.Audio) === (pane.dataset.pane === 'audio')
 					) {
-						const rows = Array.from(
-							pane.querySelectorAll<HTMLElement>(
-								'[data-kind="' + kind + '"]:not([data-provisional])'
-							)
-						);
-						const first = rows[0]?.getBoundingClientRect();
-						const last = rows.at(-1)?.getBoundingClientRect();
 						if (previousEdge && row?.hasAttribute('data-provisional') && previousEdge.type === kind)
 							edge = previousEdge;
-						else if (first && y < first.top + 10 && y >= first.top - 10)
-							edge = { type: kind, edge: 'above' };
-						else if (last && y > last.bottom - 10 && y <= last.bottom + 10)
-							edge = { type: kind, edge: 'below' };
+						else {
+							const boundary = trackBoundary(pane, kind, y);
+							if (boundary) edge = { type: kind, edge: boundary.edge };
+						}
 					}
 				}
 				const destination = edge

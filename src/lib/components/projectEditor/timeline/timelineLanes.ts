@@ -55,18 +55,22 @@ export async function addFreeText(project: Project, track: Track, time: number):
 	insertText(project, track, time, { kind: 'basic', name: value, icon: 'title' });
 }
 
+export type TextLaneDraft = { track: CustomTextTrack; index: number };
+
 /** @param {Project} project Projet actif. @param {Track} track Destination du dépôt.
  * @param {number} time Temps en millisecondes. @param {TextTemplate} template Contenu initial.
+ * @param {TextLaneDraft} [draft] Piste prévisualisée au bord de la destination.
  * @returns {void} Insère le texte et sélectionne sa piste dans la session courante. */
 export function insertText(
 	project: Project,
 	track: Track,
 	time: number,
-	template: TextTemplate
+	template: TextTemplate,
+	draft?: TextLaneDraft
 ): void {
 	if (
 		!(track instanceof CustomTextTrack) ||
-		track.locked ||
+		(!draft && track.locked) ||
 		!project.content.timeline.tracks.includes(track)
 	)
 		return;
@@ -80,18 +84,19 @@ export function insertText(
 	category.getStyle('vertical-position')!.value =
 		kind === 'subtitle' ? 360 : kind === 'verse' ? 420 : 0;
 	const start = Math.max(0, time);
+	const clips = (draft?.track ?? track).clips;
 	const end = Math.min(
 		start + 3000,
-		...track.clips.filter((c) => c.startTime > start).map((c) => c.startTime)
+		...clips.filter((c) => c.startTime > start).map((c) => c.startTime)
 	);
 	const occupied =
-		end - start < 100 || track.clips.some((c) => c.startTime <= start && c.endTime > start);
+		end - start < 100 || clips.some((c) => c.startTime <= start && c.endTime > start);
 	const { timeline } = project.content;
 	getProjectSession(project).history.track('add free subtitle', () => {
-		const lane = occupied ? new CustomTextTrack() : track;
-		if (occupied) {
+		const lane = draft?.track ?? (occupied ? new CustomTextTrack() : track);
+		if (lane !== track) {
 			lane.freeSubtitle = track.freeSubtitle;
-			timeline.tracks.splice(timeline.tracks.indexOf(track), 0, lane);
+			timeline.tracks.splice(draft?.index ?? timeline.tracks.indexOf(track), 0, lane);
 		}
 		const clip = lane.addCustomClip(category, start, occupied ? start + 3000 : end);
 		if (lane.freeSubtitle) timeline.bindNewSubtitles([clip]);

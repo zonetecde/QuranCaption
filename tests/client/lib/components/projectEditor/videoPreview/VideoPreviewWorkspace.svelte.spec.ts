@@ -906,6 +906,33 @@ test('drops a title on a text lane, edits its content and undoes both changes', 
 		expect(text.value).toBe(before);
 		expect(ProjectHistoryManager.undo()).toBe(true);
 		expect(track.clips.length).toBe(0);
+		await tick();
+		const basic = container.querySelector<HTMLElement>('[data-text-template=basic]')!;
+		const tracks = project.content.timeline.tracks;
+		const original = tracks.length;
+		for (const cancel of [true, false]) {
+			const lane = container.querySelector<HTMLElement>('[data-kind=CustomClip]')!;
+			const edge = { ...drag, clientY: lane.getBoundingClientRect().top + (cancel ? 3 : -3) };
+			basic.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+			document.dispatchEvent(new PointerEvent('pointermove', edge));
+			await tick();
+			const preview = container.querySelector<HTMLElement>('[data-provisional]')!;
+			expect(preview.querySelector('[data-text-draft]')).toBeTruthy();
+			expect(preview.nextElementSibling).toBe(lane);
+			expect(tracks).toHaveLength(original);
+			document.dispatchEvent(new PointerEvent(cancel ? 'pointercancel' : 'pointerup', edge));
+			await tick();
+			expect(container.querySelector('[data-provisional]')).toBeNull();
+			if (!cancel) {
+				const added = tracks[tracks.indexOf(track) - 1];
+				expect(added.id).toBe(Number(preview.dataset.lane));
+				expect(added.clips).toHaveLength(1);
+				expect(track.clips).toHaveLength(0);
+				expect(ProjectHistoryManager.undo()).toBe(true);
+				await tick();
+			}
+			expect(tracks).toHaveLength(original);
+		}
 		for (const [kind, tag] of [
 			['verse', '<surah>:<verse>'],
 			['surah', '<transliteration>']

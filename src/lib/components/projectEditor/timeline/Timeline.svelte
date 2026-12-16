@@ -20,11 +20,17 @@
 	import TimelineNavigation from './TimelineNavigation.svelte';
 	import TrackHeader from './TrackHeader.svelte';
 	import TranslationLane from './TranslationLane.svelte';
-	import { timelineLanes, type Lane, type TextTemplate, insertText } from './timelineLanes';
+	import {
+		timelineLanes,
+		type Lane,
+		type TextTemplate,
+		type TextLaneDraft,
+		insertText
+	} from './timelineLanes';
 	import { projectTask } from '$lib/services/providers/projectTask';
 	import { getProjectSession } from '$lib/editor/session/projectSession';
 	import ModalManager from '$lib/components/modals/ModalManager';
-	import { timelinePlacement, type Draft } from './timelinePlacement';
+	import { timelinePlacement, trackBoundary, type Draft } from './timelinePlacement';
 	import {
 		clearTransitionSelection,
 		selectTimelineTransition,
@@ -46,7 +52,7 @@
 		CustomClip,
 		markClipAsVerified
 	} from '$lib/classes/timeline/clips/Clip.svelte';
-	import { type Track } from '$lib/classes/timeline/tracks';
+	import { CustomTextTrack, type Track } from '$lib/classes/timeline/tracks';
 	import { registerTimelineShortcuts } from './timelineShortcuts';
 	import { moveCursorByFrame } from './timelineActions';
 	import { getTimelineCustomClips } from './track/timelineCustomClip';
@@ -138,19 +144,42 @@
 	let selectedLane = $state('');
 
 	const dragTransition = createTimelineDrag();
-	let textDraft = $state.raw<{ track: Track; start: number; template: TextTemplate }>();
+	let textDraft = $state.raw<{
+		track: Track;
+		start: number;
+		template: TextTemplate;
+		lane?: TextLaneDraft;
+	}>();
 	let draggingText = $state(false);
 	/** @param {PointerEvent} event Position du pointeur. @param {TextTemplate} template Texte proposé.
 	 * @returns {typeof textDraft} Destination compatible et temps dans la scène. */
-	function textDestination(event: PointerEvent, template: TextTemplate) {
-		const row = document
-			.elementFromPoint(event.clientX, event.clientY)
-			?.closest<HTMLElement>('[data-kind=CustomClip]');
-		if (!row || !tracksViewport?.contains(row)) return;
-		const track = timeline.tracks.find((t) => t.id === Number(row.dataset.lane));
-		const left = event.clientX - row.getBoundingClientRect().left - headerWidth;
-		if (!track || track.locked || left < 0) return;
-		return { track, start: Math.round(pixelsToTime(left, timelineState().zoom)), template };
+	function textDestination(event: PointerEvent, template: TextTemplate): typeof textDraft {
+		const node = document.elementFromPoint(event.clientX, event.clientY);
+		const pane = node?.closest<HTMLElement>('[data-pane=picture]');
+		if (!pane || !tracksViewport?.contains(pane)) return;
+		const left = event.clientX - pane.getBoundingClientRect().left + pane.scrollLeft - headerWidth;
+		if (left < 0) return;
+		const start = Math.round(pixelsToTime(left, timelineState().zoom));
+		const row = node?.closest<HTMLElement>('[data-lane]');
+		if (textDraft?.lane) {
+			const preview = pane
+				.querySelector<HTMLElement>('[data-provisional]')
+				?.getBoundingClientRect();
+			if (preview && event.clientY >= preview.top - 10 && event.clientY <= preview.bottom + 10)
+				return { ...textDraft, start };
+		}
+		const boundary = trackBoundary(pane, TrackType.CustomClip, event.clientY);
+		const id = boundary?.id ?? Number(row?.dataset.lane);
+		const track = timeline.tracks.find((t) => t.id === id);
+		if (!(track instanceof CustomTextTrack)) return;
+		if (!boundary) return track.locked ? undefined : { track, start, template };
+		const index = timeline.tracks.indexOf(track) + (boundary.edge === 'below' ? 1 : 0);
+		if (textDraft?.track === track && textDraft.lane?.index === index)
+			return { ...textDraft, start };
+		const lane = { track: new CustomTextTrack(), index };
+		lane.track.freeSubtitle = track.freeSubtitle;
+		void reveal(String(lane.track.id));
+		return { track, start, template, lane };
 	}
 	/** @returns {void} Efface le cadre temporaire du dépôt. */
 	function clearTextDrop(): void {
@@ -179,7 +208,7 @@
 			end: (up) => {
 				const drop = up && current() ? textDestination(up, template) : undefined;
 				clearTextDrop();
-				if (drop) insertText(project, drop.track, drop.start, template);
+				if (drop) insertText(project, drop.track, drop.start, template, drop.lane);
 			}
 		});
 	}
@@ -311,10 +340,17 @@
 		});
 		return { replaced, changed };
 	}
+	const previewLane = $derived(textDraft?.lane);
+	const textTracks = $derived.by(() => {
+		if (!previewLane) return timeline.tracks;
+		const tracks = [...timeline.tracks];
+		tracks.splice(previewLane.index, 0, previewLane.track);
+		return tracks;
+	});
 	const lanes = $derived(
 		timelineLanes(
 			project,
-			draft?.plan?.tracks ?? timeline.tracks,
+			draft?.plan?.tracks ?? textTracks,
 			showTextTrack || getTimelineCustomClips().length > 0,
 			$labels
 		)
@@ -945,7 +981,7 @@
 										selected={selectedLane === lane.key}
 									/>
 									<div class="lane-body">
-										{#if textDraft?.track === track}
+										{#if textDraft && (previewLane?.track ?? textDraft.track) === track}
 											<div
 												data-text-draft
 												class="pointer-events-none absolute inset-y-1 z-40 truncate rounded border px-2 py-1 text-xs"

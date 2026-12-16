@@ -245,7 +245,7 @@
 				>
 			{/each}
 		</div>
-		<div class="overflow-y-auto min-h-0 px-3 pb-3" bind:this={list}>
+		<div class="flex-1 overflow-y-auto min-h-0 px-3 pb-3" bind:this={list}>
 			<EffectResults results={hits} />
 			{#if chosen}
 				{#key chosen.group.category}
@@ -447,21 +447,27 @@
 					</section>
 				{/key}
 			{:else if !hits.length}<p>{$LL.style.noMatchingStyles()}</p>{/if}
-			<div class="mt-3 pt-3 border-t border-color">
-				<strong class="text-xs text-secondary">{$copy.active()} · {applied.length}</strong>
-				<div class="flex flex-wrap gap-1 mt-2">
-					{#each applied as item (item.group.category)}<button
-							class="chip"
-							type="button"
-							onclick={() => {
-								inspector.effectSearch = '';
-								inspector.effectKey = undefined;
-								inspector.category = item.group.category;
-							}}>• {item.active?.name ?? item.title}</button
-						>{/each}
-				</div>
-			</div>
 		</div>
+		<footer
+			class="flex shrink-0 items-center gap-2 whitespace-nowrap border-t border-color px-3 py-1 text-xs"
+		>
+			<strong class="text-secondary">{$copy.active()}:</strong>
+			<div class="flex gap-1 overflow-x-auto">
+				{#each applied as item (item.group.category)}
+					<button
+						class="chip"
+						type="button"
+						onclick={() => {
+							inspector.effectSearch = '';
+							inspector.effectKey = undefined;
+							inspector.category = item.group.category;
+						}}>{item.active?.name ?? item.title}</button
+					>
+				{:else}
+					<span class="text-secondary">—</span>
+				{/each}
+			</div>
+		</footer>
 	{/if}
 </aside>
 
@@ -526,6 +532,12 @@
 		border-radius: 6px;
 		cursor: pointer;
 		font-size: 12px;
+	}
+	.chip {
+		padding: 3px 6px;
+	}
+	.chip:hover {
+		color: var(--accent-primary);
 	}
 	.categories button {
 		position: relative;

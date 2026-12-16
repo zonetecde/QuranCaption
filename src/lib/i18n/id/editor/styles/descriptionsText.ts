@@ -35,8 +35,6 @@ export default {
 		'anchor-x': 'Posisi horizontal titik putar dalam persen',
 		'anchor-y': 'Posisi vertikal titik putar dalam persen',
 		'fit-text-to-box': 'Perkecil ukuran huruf agar teks muat dalam kotak',
-		'fade-in-curve': 'Bentuk kurva saat teks muncul',
-		'fade-out-curve': 'Bentuk kurva saat teks menghilang',
 		'fade-in': 'Durasi kemunculan dalam milidetik',
 		'fade-out': 'Durasi hilangnya teks dalam milidetik',
 		'max-line': 'Batasi jumlah baris teks yang ditampilkan. Tak terhingga = tanpa batas.',

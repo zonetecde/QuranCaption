@@ -1,6 +1,7 @@
 import { CustomTextClip, type CustomClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import type { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { TrackType } from '$lib/classes/enums';
+import { validTextFades } from '$lib/core/clipParameters';
 import { saveText, readText } from '$lib/classes/styles/styleDocument';
 import { CustomTextTrack } from '$lib/classes/timeline/tracks';
 import type { Style, StyleName } from '$lib/classes/styles';
@@ -51,6 +52,7 @@ export function exportCustomStyleClips(
 			id: clip.id,
 			startTime: clip.startTime,
 			endTime: clip.endTime,
+			adjustments: { ...clip.adjustments },
 			category: saveText(clip.category!)
 		}));
 }
@@ -79,11 +81,13 @@ export function importCustomStyleClips(
 			endTime <= startTime
 		)
 			throw new TypeError('Invalid text interval');
+		if (!validTextFades(raw.adjustments)) throw new TypeError('Invalid text fades');
 		const clip = new CustomTextClip(
 			readText(raw.category as Record<string, unknown>, true),
 			startTime,
 			endTime
 		);
+		clip.adjustments = { ...raw.adjustments };
 		ids.set('custom:' + raw.id, ['custom:' + clip.id]);
 		let track = timeline.tracks.find(
 			(t) =>

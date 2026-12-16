@@ -1,4 +1,4 @@
-import type { Adjustments, ClipKey, ClipParameter } from '$lib/core/clipParameters';
+import type { ClipFades, Adjustments, ClipKey, ClipParameter } from '$lib/core/clipParameters';
 import { editDocument, projectOf } from '$lib/editor/session/projectSession';
 import {
 	durationBetweenMs,
@@ -1038,6 +1038,7 @@ export class PredefinedSubtitleClip extends ClipWithTranslation<Translation> {
 }
 
 export class CustomClip extends Clip {
+	adjustments = $state<ClipFades>({ fadeIn: 500, fadeOut: 500 });
 	category: Category | undefined = $state(undefined);
 
 	/**

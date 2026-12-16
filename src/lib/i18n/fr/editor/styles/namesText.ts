@@ -35,8 +35,6 @@ export default {
 		'anchor-x': 'Ancrage X',
 		'anchor-y': 'Ancrage Y',
 		'fit-text-to-box': 'Ajuster le texte au cadre',
-		'fade-in-curve': 'Courbe d’entrée',
-		'fade-out-curve': 'Courbe de sortie',
 		'fade-in': 'Fondu d’entrée',
 		'fade-out': 'Fondu de sortie',
 		'max-line': 'Lignes max.',

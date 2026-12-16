@@ -43,8 +43,6 @@ export default {
 		'anchor-x': 'Position horizontale du pivot en pourcentage',
 		'anchor-y': 'Position verticale du pivot en pourcentage',
 		'fit-text-to-box': 'Réduire la taille de police pour tenir dans le cadre',
-		'fade-in-curve': 'Forme du fondu d’entrée',
-		'fade-out-curve': 'Forme du fondu de sortie',
 		'fade-in': 'Durée d’apparition en millisecondes',
 		'fade-out': 'Durée de disparition en millisecondes',
 		'max-line': 'Limiter le texte à un nombre maximum de lignes affichées. Infini = aucune limite.',

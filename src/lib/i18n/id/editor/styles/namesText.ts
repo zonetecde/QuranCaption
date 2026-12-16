@@ -35,8 +35,6 @@ export default {
 		'anchor-x': 'Jangkar X',
 		'anchor-y': 'Jangkar Y',
 		'fit-text-to-box': 'Sesuaikan teks dengan kotak',
-		'fade-in-curve': 'Kurva kemunculan',
-		'fade-out-curve': 'Kurva menghilang',
 		'fade-in': 'Muncul perlahan',
 		'fade-out': 'Menghilang perlahan',
 		'max-line': 'Jumlah baris maksimum',

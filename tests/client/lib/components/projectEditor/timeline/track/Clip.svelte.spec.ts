@@ -250,12 +250,12 @@ it('edits free text fades with the shared timeline handles', async () => {
 		document.dispatchEvent(new PointerEvent('pointerup', down));
 		await tick();
 	}
-	expect(clip.category?.getStyle('fade-in')?.value).toBe(1000);
-	expect(clip.category?.getStyle('fade-out')?.value).toBe(1000);
-	expect(clip.category?.getStyle('fade-in-curve')?.value).toBeGreaterThan(0);
+	expect(clip.adjustments.fadeIn).toBe(1000);
+	expect(clip.adjustments.fadeOut).toBe(1000);
+	expect(clip.adjustments.fadeInCurve).toBeGreaterThan(0);
 	expect(clip.startTime).toBe(0);
 	expect(ProjectHistoryManager.undo()).toBe(true);
-	expect(clip.category?.getStyle('fade-in-curve')?.value).toBe(0);
+	expect(clip.adjustments.fadeInCurve).toBeUndefined();
 	expect(ProjectHistoryManager.redo()).toBe(true);
 	panel
 		.querySelector('[data-fade=fadeIn]')!
@@ -263,6 +263,45 @@ it('edits free text fades with the shared timeline handles', async () => {
 	await tick();
 	expect(panel.querySelector('.shade:not(.out)')).toBeNull();
 	expect(panel.querySelector<HTMLElement>('.shade.out')?.style.width).toBe('25%');
+});
+
+it('limits both text fade controls to a short trim and restores the original envelope', async () => {
+	globalState.settings = new Settings();
+	const clip = globalState.getCustomClipTrack.addCustomClip(
+		VideoStyleFactory.createCustomCategory(),
+		0,
+		200
+	);
+	const { container } = render(TimelineView);
+	const inspector = render(ClipInspector, { textLayer: 'custom:' + clip.id }).container;
+	await tick();
+	const fade = inspector.querySelector<HTMLInputElement>(
+		'[data-property=fadeIn] input[type=number]'
+	)!;
+	expect(fade.max).toBe('200');
+	expect(fade.valueAsNumber).toBe(200);
+	expect(clip.adjustments.fadeIn).toBe(500);
+	expect(clip.category?.getStyle('fade-in')).toBeUndefined();
+	expect(inspector.querySelector('[data-property=fadeIn] .keys')).toBeNull();
+	expect(inspector.querySelector('[data-property=opacity] .keys')).toBeTruthy();
+	const ramps = container.querySelectorAll<SVGElement>('.shade svg');
+	expect(ramps).toHaveLength(2);
+	for (const ramp of ramps) expect(ramp.style.clipPath).toContain('50%');
+	const handles = container.querySelectorAll<HTMLElement>('.shade .bend');
+	expect(handles[0].getBoundingClientRect().right).toBeLessThan(
+		handles[1].getBoundingClientRect().left
+	);
+	clip.setEndTime(2000);
+	await tick();
+	expect(fade.valueAsNumber).toBe(500);
+	expect(ramps[0].style.clipPath).toBe('');
+	clip.adjustments.fadeInCurve = 100;
+	inspector
+		.querySelector<HTMLElement>('[data-property=fadeIn] .caption')!
+		.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+	await tick();
+	expect(clip.adjustments.fadeInCurve).toBeUndefined();
+	expect(fade.valueAsNumber).toBe(0);
 });
 
 it('keeps long fades independently accessible and preserves balance markers', async () => {
@@ -1198,18 +1237,18 @@ it('keeps independent fades on custom text and opens the correct item in Styles'
 	await tick();
 	expect(container.querySelector('.scope')).toBeNull();
 	const fade = container.querySelector<HTMLInputElement>(
-		'[data-property=fade-out] input[type=number]'
+		'[data-property=fadeOut] input[type=number]'
 	)!;
 	fade.value = '810';
 	fade.dispatchEvent(new Event('input', { bubbles: true }));
 	fade.dispatchEvent(new Event('change', { bubbles: true }));
 	await tick();
-	expect(second.category?.getStyle('fade-out')?.value).toBe(810);
-	expect(second.category?.getStyle('fade-in')?.value).toBe(500);
-	expect(first.category?.getStyle('fade-out')?.value).toBe(500);
-	container.querySelector<HTMLButtonElement>('[data-property=fade-out] .reset')!.click();
+	expect(second.adjustments.fadeOut).toBe(810);
+	expect(second.adjustments.fadeIn).toBe(500);
+	expect(first.adjustments.fadeOut).toBe(500);
+	container.querySelector<HTMLButtonElement>('[data-property=fadeOut] .reset')!.click();
 	await tick();
-	expect(second.category?.getStyle('fade-out')?.value).toBe(500);
+	expect(second.adjustments.fadeOut).toBeUndefined();
 	container.querySelector<HTMLButtonElement>('.edit-style')!.click();
 	await unmount();
 	const settings = render(StyleEditorSettings).container;

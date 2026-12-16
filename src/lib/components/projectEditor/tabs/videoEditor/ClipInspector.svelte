@@ -2,12 +2,17 @@
 	import { AssetType, TrackType } from '$lib/classes/enums';
 	import { Duration } from '$lib/classes/timeline/Duration';
 	import { type Track } from '$lib/classes/timeline/tracks';
-	import { type AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import { CustomTextClip, type AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import {
 		clipParameters,
 		clipValue,
 		setClipValue,
+		clipFades,
+		fadeEdges,
+		resetFades,
 		setFade,
+		setFadeCurve,
+		type ClipFades,
 		type ClipParameter
 	} from '$lib/core/clipParameters';
 	import { normalizeTimeMs } from '$lib/core/time';
@@ -39,7 +44,10 @@
 	);
 	const duration = $derived(
 		clip && (clip.loopUntilAudioEnd || !clip.duration)
-			? project.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms - start
+			? Math.max(
+					0,
+					project.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms - start
+				)
 			: (clip?.duration ?? 0)
 	);
 	const local = $derived(normalizeTimeMs(globalState.getTimelineState.cursorPosition - start));
@@ -140,8 +148,7 @@
 				delete p.color;
 			} else if (ids !== crop) {
 				delete p.aboveOverlay;
-				setFade(p, 'fadeIn', 0);
-				setFade(p, 'fadeOut', 0);
+				resetFades(p);
 			}
 		});
 	}
@@ -327,13 +334,14 @@
 	</div>
 {/snippet}
 
-{#snippet fades(target: AssetClip)}
-	{#each ['fadeIn', 'fadeOut'] as const as id (id)}
-		{@const value = target.adjustments[id] ?? 0}
+{#snippet fades(settings: ClipFades, max: number)}
+	{@const effective = clipFades(settings, max)}
+	{#each fadeEdges as id (id)}
+		{@const value = effective[id]}
 		{@const label = $copy[id]()}
-		{@const max = Math.max(1, Math.ceil(duration))}
+		{@const clear = () => history.track('reset fade', () => setFade(settings, id, 0, max))}
 		<div class="property" class:changed={value > 0} data-property={id}>
-			<span class="caption">{label}</span>
+			<span class="caption" ondblclick={clear}>{label}</span>
 			<input
 				type="range"
 				min="0"
@@ -342,7 +350,7 @@
 				{value}
 				aria-label={label}
 				use:inputHistory={id}
-				oninput={(e) => setFade(target.adjustments, id, e.currentTarget.valueAsNumber)}
+				oninput={(e) => setFade(settings, id, e.currentTarget.valueAsNumber, max)}
 			/>
 			{@render numberField(
 				label,
@@ -352,22 +360,20 @@
 				1,
 				$LL.common.ms(),
 				false,
-				(value) => setFade(target.adjustments, id, Math.round(value)),
+				(value) => setFade(settings, id, value, max),
 				10
 			)}
-			{@render resetButton($LL.common.reset() + ' · ' + label, () =>
-				history.track('reset fade', () => {
-					setFade(target.adjustments, id, 0);
-				})
-			)}
+			{@render resetButton($LL.common.reset() + ' · ' + label, clear)}
 		</div>
 		{#if value > 0}
-			{@const curve = id === 'fadeIn' ? 'fadeInCurve' : 'fadeOutCurve'}
-			{@const shape = target.adjustments[curve] ?? 0}
+			{@const curve = `${id}Curve` as const}
+			{@const shape = effective[curve]}
+			{@const clearCurve = () =>
+				history.track('reset fade curve', () => setFadeCurve(settings, id, 0))}
 			{@const name = style['background-overlay-fade-curve']()}
 			{@const title = label + ' · ' + name}
 			<div class="property" class:changed={shape !== 0} data-property={curve}>
-				<span class="caption" {title}>{name}</span>
+				<span class="caption" {title} ondblclick={clearCurve}>{name}</span>
 				<input
 					type="range"
 					min="-100"
@@ -376,23 +382,12 @@
 					value={shape}
 					aria-label={title}
 					use:inputHistory={curve}
-					oninput={(e) => (target.adjustments[curve] = e.currentTarget.valueAsNumber)}
+					oninput={(e) => setFadeCurve(settings, id, e.currentTarget.valueAsNumber)}
 				/>
-				{@render numberField(
-					title,
-					shape,
-					-100,
-					100,
-					1,
-					'%',
-					false,
-					(n) => (target.adjustments[curve] = Math.round(n))
+				{@render numberField(title, shape, -100, 100, 1, '%', false, (n) =>
+					setFadeCurve(settings, id, n)
 				)}
-				{@render resetButton($LL.common.reset() + ' · ' + title, () =>
-					history.track('reset fade curve', () => {
-						delete target.adjustments[curve];
-					})
-				)}
+				{@render resetButton($LL.common.reset() + ' · ' + title, clearCurve)}
 			</div>
 		{/if}
 	{/each}
@@ -413,7 +408,30 @@
 		</button>
 	</header>
 	{#if textLayer}
-		<TextInspector layer={textLayer} />
+		{@const id = Number(textLayer.slice('custom:'.length))}
+		{@const track = textLayer.startsWith('custom:')
+			? project.content.timeline.tracks.find(
+					(t) => t.type === TrackType.CustomClip && t.getClipById(id)
+				)
+			: undefined}
+		{@const text = track?.getClipById(id)}
+		<TextInspector layer={textLayer}>
+			{#if text instanceof CustomTextClip}
+				<fieldset disabled={track?.locked}>
+					<details open>
+						<summary>
+							<span class="material-icons-outlined arrow">chevron_right</span>
+							<span class="material-icons-outlined">gradient</span>
+							<span class="grow">{$LL.style.groupFade()}</span>
+							{@render resetButton($copy.resetSection() + ' · ' + $LL.style.groupFade(), () =>
+								history.track('reset fades', () => resetFades(text.adjustments))
+							)}
+						</summary>
+						{@render fades(text.adjustments, text.duration)}
+					</details>
+				</fieldset>
+			{/if}
+		</TextInspector>
 	{:else if clip && asset}
 		{#key clip}
 			{@const target = clip}
@@ -436,7 +454,7 @@
 							{@render section('equalizer', $copy.mix(), ['volumePercent', 'balance'])}
 							{@render property(target, 'volumePercent', $LL.editor.volumeLabel())}
 							{@render property(target, 'balance', $copy.balance())}
-							{@render fades(target)}
+							{@render fades(p, duration)}
 						</details>
 						<details open>
 							<summary
@@ -514,7 +532,7 @@
 								{#if p.aboveOverlay}<OverlayLayerControl layerId={`media:${target.id}`} />{/if}
 							{/if}
 							{@render property(target, 'opacity', chroma.opacity())}
-							{@render fades(target)}
+							{@render fades(p, duration)}
 						</details>
 						<details>
 							{@render section('crop', $copy.crop(), crop)}

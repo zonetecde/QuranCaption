@@ -1,9 +1,13 @@
+import {
+	exportCustomStyleClips,
+	importCustomStyleClips
+} from '$lib/services/styles/ProjectStyleContentService';
 import { describe, it, expect } from 'vitest';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 import { Project } from '$lib/classes/project/Project';
 import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
-import { PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
+import { CustomTextClip, PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 import { SpeechTranslation } from '$lib/classes/translations/Translation.svelte';
 import { textPart } from '$lib/core/speechParts';
@@ -64,6 +68,27 @@ describe('style document', () => {
 		expect(JSON.stringify(file.content.videoStyle)).not.toContain('valueType');
 		expect(JSON.stringify(file.content.timeline.tracks[0])).not.toContain('valueMin');
 		expect(encodeProject(opened).content.videoStyle).toEqual(file.content.videoStyle);
+	});
+	it('round trips fixed text fades independently of the style catalogue and presets', async () => {
+		const project = await fixture('recitation', 2, 0);
+		const clip = project.content.timeline.getCustomClipTrack()!.clips[0] as CustomTextClip;
+		clip.adjustments = { fadeOut: 1800, fadeOutCurve: -100 };
+		const opened = decodeProject(JSON.parse(JSON.stringify(encodeProject(project))));
+		const saved = opened.content.timeline.getCustomClipTrack()!.clips[0] as CustomTextClip;
+		expect(saved.adjustments).toEqual(clip.adjustments);
+		const preset = exportCustomStyleClips(project.content, new Set([clip.id]));
+		expect(JSON.stringify(preset[0].category)).not.toContain('fade-out');
+		const ids = importCustomStyleClips(opened.content, preset);
+		const id = Number(ids.get('custom:' + clip.id)![0].slice(7));
+		const copy = opened.content.timeline.tracks
+			.flatMap((t) => t.clips)
+			.find((c) => c.id === id) as CustomTextClip;
+		expect(copy.adjustments).toEqual(saved.adjustments);
+		expect(() =>
+			importCustomStyleClips(opened.content, [
+				{ ...preset[0], adjustments: { fadeIn: 100, fadeInCurve: 101 } }
+			])
+		).toThrow();
 	});
 	it('edits static and animated clips independently', async () => {
 		const p = await fixture('recitation', 2, 0);

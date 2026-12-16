@@ -1,4 +1,4 @@
-import { validClipParameters } from './clipParameters';
+import { validClipParameters, validTextFades } from './clipParameters';
 import { durationBetweenMs, sourceMs } from './time';
 import {
 	getVerseCount,
@@ -452,7 +452,10 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 					if (alignment != null && (!record(alignment) || !validWordTimings(alignment.words)))
 						throw new TypeError('Invalid speech timing');
 				}
-				if (track.type === 'CustomClip' && clip.type !== 'Custom Text')
+				if (
+					track.type === 'CustomClip' &&
+					(clip.type !== 'Custom Text' || !validTextFades(clip.adjustments))
+				)
 					throw new TypeError('Invalid overlay');
 			}
 			if (

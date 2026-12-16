@@ -1,3 +1,4 @@
+import { clipFades } from '$lib/core/clipParameters';
 import { isTextProperty } from '$lib/classes/styles/textProperties';
 import SpeakersManager from '$lib/classes/project/Speaker';
 import type { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
@@ -379,6 +380,7 @@ export function nativeDecorations(
 			z: source.z(id),
 			runs: [{ text }],
 			ranges,
+			fades: clipFades(item.adjustments),
 			...label
 		});
 	}

@@ -9,7 +9,7 @@ import {
 import { AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { AssetType, TrackType } from '$lib/classes/enums';
 import { type Project } from '$lib/classes/project/Project';
-import { clipValue, type ClipKey, type ClipParameter } from '$lib/core/clipParameters';
+import { clipFades, clipValue, type ClipKey, type ClipParameter } from '$lib/core/clipParameters';
 import type { Track } from '$lib/classes/timeline/tracks/Track.svelte';
 import type { TrackTransition } from '$lib/core/transitions';
 import { planTrackTransitions, sameTransitionCut } from '$lib/editor/timeline/transitionPlan';
@@ -83,10 +83,7 @@ function appearance(clip: AssetClip, video: boolean, image: boolean, overlayZ?: 
 		return clip.curves[id] ?? clipValue(clip, id, 0);
 	}
 	return {
-		fadeIn: p.fadeIn ?? 0,
-		fadeOut: p.fadeOut ?? 0,
-		fadeInCurve: p.fadeInCurve ?? 0,
-		fadeOutCurve: p.fadeOutCurve ?? 0,
+		...clipFades(p),
 		volume: curve('volumePercent'),
 		balance: curve('balance'),
 		settings: video

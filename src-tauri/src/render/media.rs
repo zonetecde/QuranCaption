@@ -125,12 +125,8 @@ struct Visual {
 struct ClipAppearance {
     volume: Curve,
     balance: Curve,
-    fade_in: f64,
-    fade_out: f64,
-    #[serde(default)]
-    fade_in_curve: f64,
-    #[serde(default)]
-    fade_out_curve: f64,
+    #[serde(flatten)]
+    fades: ClipFades,
     settings: Option<Box<Visual>>,
 }
 
@@ -138,13 +134,32 @@ struct ClipAppearance {
 pub(super) struct Composition {
     clips: HashMap<i64, ClipAppearance>,
 }
-/// Quadratic Bézier matching the timeline control point at half duration.
-pub(super) fn fade_ramp(elapsed: f64, length: f64, curve: f64) -> f64 {
-    if length <= 0. || elapsed >= length {
-        return 1.;
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub(super) struct ClipFades {
+    fade_in: f64,
+    fade_out: f64,
+    fade_in_curve: f64,
+    fade_out_curve: f64,
+}
+
+impl ClipFades {
+    /// Evaluate the quieter of the two quadratic ramps within the edited clip, in ms.
+    pub(super) fn at(&self, ms: f64, duration: f64) -> f32 {
+        let ramp = |elapsed: f64, length: f64, curve: f64| {
+            let length = length.min(duration);
+            if length <= 0. || elapsed >= length {
+                return 1.;
+            }
+            let t = elapsed.max(0.) / length;
+            t + curve.clamp(-100., 100.) * 0.01 * t * (1. - t)
+        };
+        ramp(ms, self.fade_in, self.fade_in_curve).min(ramp(
+            duration - ms,
+            self.fade_out,
+            self.fade_out_curve,
+        )) as f32
     }
-    let t = elapsed.max(0.) / length;
-    t + curve.clamp(-100., 100.) * 0.01 * t * (1. - t)
 }
 
 impl Clip {
@@ -165,12 +180,7 @@ impl Clip {
 
     /// Enveloppe bornée par les deux bords du clip, même en export partiel.
     fn fade(&self, ms: f64) -> f32 {
-        let duration = self.edit_duration() * 1000.;
-        let ramp =
-            |elapsed: f64, length: f64, curve: f64| fade_ramp(elapsed, length.min(duration), curve);
-        let p = &self.appearance;
-        ramp(ms, p.fade_in, p.fade_in_curve).min(ramp(duration - ms, p.fade_out, p.fade_out_curve))
-            as f32
+        self.appearance.fades.at(ms, self.edit_duration() * 1000.)
     }
 
     /// Gains gauche et droit avant mixage, communs à la lecture et à l'export.

@@ -422,10 +422,7 @@ fn seek_between_fractional_frames() {
         appearance: ClipAppearance {
             volume: Curve::Constant(100.),
             balance: Curve::Constant(0.),
-            fade_in: 0.,
-            fade_out: 0.,
-            fade_in_curve: 0.,
-            fade_out_curve: 0.,
+            fades: Default::default(),
             settings: None,
         },
     };
@@ -547,10 +544,7 @@ fn macos_media() {
             appearance: ClipAppearance {
                 volume: Curve::Constant(100.),
                 balance: Curve::Constant(0.),
-                fade_in: 0.,
-                fade_out: 0.,
-                fade_in_curve: 0.,
-                fade_out_curve: 0.,
+                fades: Default::default(),
                 settings: None,
             },
         };

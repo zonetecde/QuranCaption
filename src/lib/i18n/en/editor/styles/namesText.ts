@@ -35,8 +35,6 @@ export default {
 		'anchor-x': 'Anchor X',
 		'anchor-y': 'Anchor Y',
 		'fit-text-to-box': 'Fit text to box',
-		'fade-in-curve': 'Fade-in curve',
-		'fade-out-curve': 'Fade-out curve',
 		'fade-in': 'Fade in',
 		'fade-out': 'Fade out',
 		'max-line': 'Max Line',

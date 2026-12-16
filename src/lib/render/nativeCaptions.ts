@@ -1,3 +1,4 @@
+import type { ClipFades } from '$lib/core/clipParameters';
 import { previewSize } from './previewSize';
 import type { Interval } from '$lib/core/tracks';
 import { frameRate, timelineMsToSeconds, wordTimeMs } from '$lib/core/time';
@@ -58,6 +59,7 @@ export type Layer = {
 	styles: Values;
 	runs: Run[];
 	ranges?: number[][];
+	fades?: Required<ClipFades>;
 	background?: number[][];
 	times?: number[][];
 	subtitle?: boolean;

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { CustomTextClip, type AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
+	import type { CustomTextClip, AssetClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { type Track } from '$lib/classes/timeline/tracks';
 	import { TrackType } from '$lib/classes/enums';
 	import {
@@ -7,7 +7,10 @@
 		clipValue,
 		setClipValue,
 		setFade,
-		type Adjustments,
+		clipFades,
+		fadeEdges,
+		fadeCrossing,
+		setFadeCurve,
 		type ClipKey,
 		type Fade
 	} from '$lib/core/clipParameters';
@@ -40,30 +43,15 @@
 
 	const drag = createTimelineDrag();
 	const history = $derived(getProjectSession(globalState.currentProject!).history);
-	const text = $derived(clip instanceof CustomTextClip ? clip : undefined);
-	const audio = $derived(
-		track.type === TrackType.Audio && !(clip instanceof CustomTextClip) ? clip : undefined
-	);
+	const audio = $derived(track.type === TrackType.Audio && 'curves' in clip ? clip : undefined);
 	const editable = $derived(!track.locked && !projected && duration > 0);
-	const settings = $derived<Adjustments>(
-		clip instanceof CustomTextClip
-			? {
-					fadeIn: Number(clip.category?.getStyle('fade-in')?.value ?? 0),
-					fadeOut: Number(clip.category?.getStyle('fade-out')?.value ?? 0),
-					fadeInCurve: Number(clip.category?.getStyle('fade-in-curve')?.value ?? 0),
-					fadeOutCurve: Number(clip.category?.getStyle('fade-out-curve')?.value ?? 0)
-				}
-			: clip.adjustments
-	);
+	const settings = $derived(clip.adjustments);
+	const fades = $derived(clipFades(settings, duration));
+	const crossing = $derived(fadeCrossing(fades, duration));
 	const keys = $derived(audio?.curves.volumePercent ?? []);
 	const crowded = $derived(
 		Math.abs(
-			timeToPixels(
-				duration -
-					Math.min(duration, settings.fadeIn ?? 0) -
-					Math.min(duration, settings.fadeOut ?? 0),
-				globalState.getTimelineState.zoom
-			)
+			timeToPixels(duration - fades.fadeIn - fades.fadeOut, globalState.getTimelineState.zoom)
 		) < 28
 	);
 	const deleteKey = $derived(globalState.settings?.shortcuts.MONTAGE.DELETE_SELECTION);
@@ -110,58 +98,40 @@
 		return true;
 	}
 
-	/** @param {Fade} edge Clip boundary. @param {number} value Bend in percent. @returns {void} */
-	function setBend(edge: Fade, value: number): void {
-		if (text) text.setStyle(edge === 'fadeIn' ? 'fade-in-curve' : 'fade-out-curve', value);
-		else if (value) settings[`${edge}Curve`] = value;
-		else delete settings[`${edge}Curve`];
-	}
-
-	/** @param {Fade} edge Clip boundary. @param {number} value Length in milliseconds. @returns {void} */
-	function setLength(edge: Fade, value: number): void {
-		if (text) {
-			text.setStyle(edge === 'fadeIn' ? 'fade-in' : 'fade-out', value);
-			if (!value) setBend(edge, 0);
-		} else setFade(settings, edge, value);
-	}
-
 	/**
 	 * @param {PointerEvent} down Initial press.
 	 * @param {Fade} edge Clip boundary.
-	 * @param {boolean} shape Adjust the midpoint vertically instead of the duration horizontally.
+	 * @param {number} [phase] Relative position of the bend handle, omitted for a duration drag.
 	 * @returns {void}
 	 */
-	function fade(down: PointerEvent, edge: Fade, shape = false): void {
+	function fade(down: PointerEvent, edge: Fade, phase = 0): void {
 		if (!begin(down)) return;
-		const curve = edge === 'fadeIn' ? 'fadeInCurve' : 'fadeOutCurve';
-		const limit = Math.min(
-			duration,
-			text?.category?.getStyle(edge === 'fadeIn' ? 'fade-in' : 'fade-out')?.valueMax ?? duration
-		);
-		const initial = Math.min(limit, settings[edge] ?? 0);
-		const bend = settings[curve] ?? 0;
+		const curve = `${edge}Curve` as const;
+		const initial = fades[edge];
+		const bend = fades[curve];
 		const { width, height } = panel.getBoundingClientRect();
 		drag(down, {
-			label: shape ? curve : edge,
-			vertical: shape,
+			label: phase ? curve : edge,
+			vertical: !!phase,
 			end: clear,
 			cancel: clear,
 			move: (event) => {
-				if (shape) {
-					const value = Math.max(
-						-100,
-						Math.min(100, Math.round(bend + ((down.clientY - event.clientY) * 400) / height))
+				if (phase) {
+					const value = setFadeCurve(
+						settings,
+						edge,
+						bend + ((down.clientY - event.clientY) * 100) / (height * phase * (1 - phase))
 					);
-					setBend(edge, value);
 					show(event, value + '%');
 				} else {
 					const delta = ((event.clientX - down.clientX) * duration) / width;
-					const value = Math.max(
-						0,
-						Math.min(limit, Math.round(initial + (edge === 'fadeIn' ? delta : -delta)))
+					const value = setFade(
+						settings,
+						edge,
+						initial + (edge === 'fadeIn' ? delta : -delta),
+						duration
 					);
-					setLength(edge, value);
-					if (value && bend && settings[curve] !== bend) setBend(edge, bend);
+					if (value && bend && settings[curve] !== bend) setFadeCurve(settings, edge, bend);
 					show(event, seconds(value));
 				}
 			}
@@ -295,32 +265,41 @@
 	inert={!editable}
 	dir="ltr"
 >
-	{#each ['fadeIn', 'fadeOut'] as const as edge (edge)}
+	{#each fadeEdges as edge (edge)}
 		{@const incoming = edge === 'fadeIn'}
-		{@const value = Math.min(duration, settings[edge] ?? 0)}
-		{@const curve = incoming ? 'fadeInCurve' : 'fadeOutCurve'}
-		{@const bend = settings[curve] ?? 0}
+		{@const value = fades[edge]}
+		{@const curve = `${edge}Curve` as const}
+		{@const bend = fades[curve]}
 		{@const width = duration ? (100 * value) / duration : 0}
 		{@const title = $copy[edge]() + ' · ' + seconds(value)}
 		{@const transition = track.transitions.some(
 			(t) => (incoming ? t.incomingId : t.outgoingId) === clip.id
 		)}
 		{#if value > 0}
+			{@const visible =
+				crossing === undefined ? 1 : (incoming ? crossing : duration - crossing) / value}
+			{@const phase = visible / 2}
 			<div class="shade" class:out={!incoming} style:width={width + '%'}>
-				<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+				<svg
+					viewBox="0 0 100 100"
+					preserveAspectRatio="none"
+					aria-hidden="true"
+					style:clip-path={visible < 1 ? 'inset(0 ' + (100 - 100 * visible) + '% 0 0)' : undefined}
+				>
 					<path d={'M0 0 V100 Q50 ' + (50 - bend / 2) + ' 100 0'} />
 				</svg>
 				<button
 					type="button"
 					class="bend"
 					data-curve={curve}
-					style:top={50 - bend / 4 + '%'}
+					style:left={100 * phase + '%'}
+					style:top={(1 - phase) * (100 - bend * phase) + '%'}
 					title={curveLabel + ' · ' + bend + '%'}
 					aria-label={title + ' · ' + curveLabel}
-					onpointerdown={(e) => fade(e, edge, true)}
+					onpointerdown={(e) => fade(e, edge, phase)}
 					ondblclick={() =>
 						history.track('reset fade curve', () => {
-							setBend(edge, 0);
+							setFadeCurve(settings, edge, 0);
 						})}
 				></button>
 			</div>
@@ -335,7 +314,7 @@
 			{title}
 			aria-label={title}
 			onpointerdown={(e) => fade(e, edge)}
-			ondblclick={() => history.track('reset fade', () => setLength(edge, 0))}
+			ondblclick={() => history.track('reset fade', () => setFade(settings, edge, 0, duration))}
 		></button>
 	{/each}
 	{#if audio}
@@ -467,7 +446,6 @@
 		top: 43px;
 	}
 	.bend {
-		left: 50%;
 		cursor: ns-resize;
 	}
 	.fade::after,

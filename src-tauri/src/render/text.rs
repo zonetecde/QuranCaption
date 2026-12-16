@@ -57,6 +57,7 @@ struct Row {
     styles: Styles,
     runs: Vec<Run>,
     ranges: Vec<[f64; 2]>,
+    fades: Option<super::media::ClipFades>,
     background: Option<Vec<[f64; 2]>>,
     times: Vec<[f64; 2]>,
     curves: HashMap<String, Vec<(f64, Value)>>,
@@ -395,13 +396,20 @@ impl<'a> State<'a> {
     }
     /// Applique les durées du calque aux bornes de la plage fusionnée, indépendamment du WBW.
     fn text_fade(&self) -> f32 {
+        if let Some(fades) = &self.r.fades {
+            return match self.r.ranges.first() {
+                Some(&[start, end]) if (start..end).contains(&self.time) => {
+                    fades.at(self.time - start, end - start)
+                }
+                _ => 0.,
+            };
+        }
         let subtitle = self.r.subtitle || self.r.id == "verse-number";
         let durations = ["fade-in", "fade-out"].map(|key| self.num(key, -1.) as f64);
         if self.r.ranges.is_empty() || durations.iter().all(|d| *d < 0.) {
             return fade(&self.r.ranges, self.time, self.fade, subtitle);
         }
         let fallback = if subtitle { self.fade * 0.5 } else { self.fade };
-        let [rise, fall] = ["fade-in-curve", "fade-out-curve"].map(|key| self.num(key, 0.) as f64);
         let [enter, exit] = durations.map(|d| if d < 0. { fallback } else { d });
         self.r
             .ranges
@@ -410,11 +418,17 @@ impl<'a> State<'a> {
                 if self.time < a || self.time > b {
                     return 0.;
                 }
-                super::media::fade_ramp(self.time - a, enter, rise).min(super::media::fade_ramp(
-                    b - self.time,
-                    exit,
-                    fall,
-                )) as f32
+                let incoming = if enter > 0. {
+                    unit((self.time - a) / enter)
+                } else {
+                    1.
+                };
+                let outgoing = if exit > 0. {
+                    unit((b - self.time) / exit)
+                } else {
+                    1.
+                };
+                incoming.min(outgoing)
             })
             .fold(0., f32::max)
     }
@@ -882,6 +896,32 @@ mod tests {
         }
     }
 
+    /// Free text uses the same clipped envelope as a media clip, independent of subtitle timing.
+    #[test]
+    fn short_text_envelope() {
+        let mut row: Row = serde_json::from_value(json!({
+            "ranges": [[100, 300]], "fades": {"fadeIn": 500, "fadeOut": 500}
+        }))
+        .unwrap();
+        for (t, value) in [
+            (100., 0.),
+            (150., 0.25),
+            (200., 0.5),
+            (250., 0.25),
+            (300., 0.),
+        ] {
+            assert_eq!(State::new(&row, t, 0.).text_fade(), value);
+        }
+        row.fades = Some(
+            serde_json::from_value(json!({
+                "fadeIn": 500, "fadeOut": 500, "fadeInCurve": 100, "fadeOutCurve": -100
+            }))
+            .unwrap(),
+        );
+        assert_eq!(State::new(&row, 200., 0.).text_fade(), 0.25);
+        assert_eq!(State::new(&row, 150., 0.).text_fade(), 0.4375);
+    }
+
     /// Les deux extrémités ont des durées en ms, zéro désactive un seul côté.
     #[test]
     fn text_layer_fades() {
@@ -894,11 +934,6 @@ mod tests {
             assert_eq!(State::new(&row, t, 500.).text_fade(), value);
         }
         assert_eq!(State::new(&row, 150., 500.).progress(0), 0.1);
-        row.styles.insert("fade-in-curve".into(), json!(100));
-        row.styles.insert("fade-out-curve".into(), json!(-100));
-        assert_eq!(State::new(&row, 150., 500.).text_fade(), 0.75);
-        assert_eq!(State::new(&row, 900., 500.).text_fade(), 0.25);
-        row.styles.remove("fade-out-curve");
         row.styles.insert("fade-in".into(), json!(0));
         row.styles.remove("fade-out");
         assert_eq!(State::new(&row, 100., 500.).text_fade(), 1.);

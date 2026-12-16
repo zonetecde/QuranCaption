@@ -37,8 +37,6 @@ export default {
 		'anchor-x': 'Horizontal pivot in percent',
 		'anchor-y': 'Vertical pivot in percent',
 		'fit-text-to-box': 'Reduce the font size to fit the frame',
-		'fade-in-curve': 'Shape of the entrance fade',
-		'fade-out-curve': 'Shape of the exit fade',
 		'fade-in': 'Entrance duration in milliseconds',
 		'fade-out': 'Exit duration in milliseconds',
 		'max-line': 'Limit text to a maximum number of rendered lines. Infinite = no limit.',

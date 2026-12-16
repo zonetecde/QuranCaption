@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { isTimedSubtitle } from '$lib/classes/timeline/clips/SpeechClip.svelte';
 	import { subtitleLayout } from '$lib/classes/styles/VideoStyleFactory';
@@ -25,7 +26,7 @@
 	import KeyframeControls from '../styleEditor/KeyframeControls.svelte';
 	import { styleLabelId } from '../styleEditor/styleDependencies';
 
-	let { layer }: { layer: string } = $props();
+	let { layer, children }: { layer: string; children: Snippet } = $props();
 	const project = $derived(globalState.currentProject!);
 	const history = $derived(getProjectSession(project).history);
 	const videoStyle = $derived(project.content.videoStyle);
@@ -80,7 +81,7 @@
 		{
 			icon: 'gradient',
 			label: $LL.style.groupFade(),
-			ids: ['fade-in', 'fade-in-curve', 'fade-out', 'fade-out-curve']
+			ids: ['fade-in', 'fade-out']
 		}
 	] as const);
 	const options = $derived<Record<string, string>>({
@@ -467,6 +468,7 @@
 			</details>
 		{/if}
 	{/each}
+	{@render children()}
 </div>
 
 <style>

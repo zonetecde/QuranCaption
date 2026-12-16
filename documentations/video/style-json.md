@@ -37,7 +37,11 @@ toujours leurs données en JSON.
 deux clés. Les autres valeurs restent stables jusqu'à la clé suivante. Hors de la courbe, la
 première ou la dernière clé prévaut. La valeur de base sert sans clé. `StylesData` sélectionne la
 courbe locale, puis la valeur locale, puis la propriété globale. Un groupe peut donc mélanger des
-valeurs fixes et des courbes. Les fondus d'entrée et de sortie utilisent les bornes du clip.
+valeurs fixes et des courbes. Les clips vidéo, image, audio et texte libre conservent leurs durées
+et courbures de fondu dans `adjustments`, hors des propriétés animables. Les textes libres démarrent
+avec 500 ms par côté. Réinitialiser un fondu efface aussi sa courbure. Une coupe limite la durée
+effective sans écraser la durée enregistrée. En cas de chevauchement, Rust retient le minimum des
+deux courbes. Les sous-titres gardent leurs fondus de style animables.
 
 Les médias utilisent des temps locaux. Les clés des styles sont exprimées en millisecondes du
 projet. `editor/timeline/timelineStyles.ts` décale les clés individuelles avec leur clip et

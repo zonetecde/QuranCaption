@@ -217,8 +217,7 @@ test('keeps custom text and composite curves scoped to the clip with independent
 	const position = category.getStyle('vertical-position')!;
 	position.setKeyframe(25, -50);
 	position.setKeyframe(125, 50);
-	category.getStyle('fade-in')!.value = 15;
-	category.getStyle('fade-out')!.value = 20;
+	clip.adjustments = { fadeIn: 15, fadeOut: 20, fadeOutCurve: -100 };
 	const color = (category.getCompositeStyle()!.value as Style[]).find(
 		(s) => s.id === 'text-color'
 	)!;
@@ -230,7 +229,7 @@ test('keeps custom text and composite curves scoped to the clip with independent
 	expect(rows).toHaveLength(1);
 	expect(rows[0]).toMatchObject({
 		ranges: [[25, 125]],
-		styles: { 'fade-in': 15, 'fade-out': 20 },
+		fades: { fadeIn: 15, fadeOut: 20, fadeInCurve: 0, fadeOutCurve: -100 },
 		curves: {
 			'vertical-position': [
 				[25, -50],

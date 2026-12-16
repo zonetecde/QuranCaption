@@ -22,36 +22,79 @@ export const clipParameters = {
 
 export type ClipParameter = keyof typeof clipParameters;
 export type ClipKey = Keyframe<number>;
-export type Adjustments = Partial<Record<Exclude<ClipParameter, 'volumePercent'>, number>> & {
-	fill?: boolean;
-	naturalSize?: boolean;
-	aboveOverlay?: boolean;
-	flipX?: boolean;
-	flipY?: boolean;
-	unlinked?: boolean;
-	chroma?: boolean;
-	color?: string;
-	fadeIn?: number;
-	fadeOut?: number;
-	fadeInCurve?: number;
-	fadeOutCurve?: number;
-};
+export const fadeEdges = ['fadeIn', 'fadeOut'] as const;
+export type Fade = (typeof fadeEdges)[number];
+export type ClipFades = Partial<Record<Fade | `${Fade}Curve`, number>>;
+export type Adjustments = ClipFades &
+	Partial<Record<Exclude<ClipParameter, 'volumePercent'>, number>> & {
+		fill?: boolean;
+		naturalSize?: boolean;
+		aboveOverlay?: boolean;
+		flipX?: boolean;
+		flipY?: boolean;
+		unlinked?: boolean;
+		chroma?: boolean;
+		color?: string;
+	};
 
-export type Fade = 'fadeIn' | 'fadeOut';
+/** @param {ClipFades} settings Stored parameters. @param {number} [duration] Visible length in ms.
+ * @returns {Required<ClipFades>} Effective envelope without discarding values beyond a trim. */
+export function clipFades(settings: ClipFades, duration = Infinity): Required<ClipFades> {
+	return {
+		fadeIn: Math.min(duration, settings.fadeIn ?? 0),
+		fadeOut: Math.min(duration, settings.fadeOut ?? 0),
+		fadeInCurve: settings.fadeInCurve ?? 0,
+		fadeOutCurve: settings.fadeOutCurve ?? 0
+	};
+}
 
 /**
- * Resets the shape with the duration so a new fade starts linear.
- * @param {Adjustments} settings Clip parameters.
- * @param {Fade} edge Edited side.
- * @param {number} duration Milliseconds.
- * @returns {void}
+ * @param {Required<ClipFades>} fades Effective ramps.
+ * @param {number} duration Clip length in milliseconds.
+ * @returns {number | undefined} Crossing time of overlapping ramps, matching Rust ClipFades.at.
  */
-export function setFade(settings: Adjustments, edge: Fade, duration: number): void {
-	if (duration > 0) settings[edge] = duration;
+export function fadeCrossing(fades: Required<ClipFades>, duration: number): number | undefined {
+	const { fadeIn, fadeOut, fadeInCurve, fadeOutCurve } = fades;
+	if (!fadeIn || !fadeOut || fadeIn + fadeOut <= duration) return;
+	if (fadeInCurve === fadeOutCurve) return duration * (fadeIn / (fadeIn + fadeOut));
+	let left = duration - fadeOut;
+	let right = fadeIn;
+	// Both quadratics are monotone, so there is exactly one crossing.
+	for (let i = 0; i < 24; i++) {
+		const mid = (left + right) / 2;
+		const a = mid / fadeIn;
+		const b = (duration - mid) / fadeOut;
+		if (a + fadeInCurve * 0.01 * a * (1 - a) < b + fadeOutCurve * 0.01 * b * (1 - b)) left = mid;
+		else right = mid;
+	}
+	return (left + right) / 2;
+}
+
+/** @param {ClipFades} settings Fixed parameters. @param {Fade} edge Edited side.
+ * @param {number} value Bend in percent. @returns {number} Applied bend. */
+export function setFadeCurve(settings: ClipFades, edge: Fade, value: number): number {
+	const bend = Math.max(-100, Math.min(100, Math.round(value)));
+	if (bend && settings[edge]) settings[`${edge}Curve`] = bend;
+	else delete settings[`${edge}Curve`];
+	return settings[`${edge}Curve`] ?? 0;
+}
+
+/** @param {ClipFades} settings Fixed parameters. @param {Fade} edge Edited side.
+ * @param {number} value Requested milliseconds. @param {number} duration Clip length.
+ * @returns {number} Applied duration. Disabling a fade also clears its shape. */
+export function setFade(settings: ClipFades, edge: Fade, value: number, duration: number): number {
+	const length = value >= duration ? duration : Math.min(duration, Math.round(value));
+	if (length > 0) settings[edge] = length;
 	else {
 		delete settings[edge];
-		delete settings[`${edge}Curve`];
+		setFadeCurve(settings, edge, 0);
 	}
+	return settings[edge] ?? 0;
+}
+
+/** @param {ClipFades} settings Fixed parameters. @returns {void} Clear both sides. */
+export function resetFades(settings: ClipFades): void {
+	for (const edge of fadeEdges) setFade(settings, edge, 0, 0);
 }
 
 type MediaClip = {
@@ -138,7 +181,12 @@ export function validClipParameters(settings: unknown = {}, curves: unknown = {}
 		) {
 			if (typeof value !== 'boolean') return false;
 		} else if (id === 'fadeInCurve' || id === 'fadeOutCurve') {
-			if (!Number.isFinite(value) || Math.abs(value) > 100) return false;
+			if (
+				!Number.isFinite(value) ||
+				Math.abs(value) > 100 ||
+				!(settings as ClipFades)[id === 'fadeInCurve' ? 'fadeIn' : 'fadeOut']
+			)
+				return false;
 		} else if (id === 'fadeIn' || id === 'fadeOut') {
 			if (!Number.isFinite(value) || value < 0) return false;
 		} else {
@@ -164,4 +212,15 @@ export function validClipParameters(settings: unknown = {}, curves: unknown = {}
 		}
 	}
 	return true;
+}
+
+/** @param {unknown} value Free text adjustments. @returns {boolean} Only fixed fade parameters are allowed. */
+export function validTextFades(value: unknown): value is ClipFades {
+	return (
+		!!value &&
+		validClipParameters(value) &&
+		Object.keys(value).every((key) =>
+			fadeEdges.some((edge) => key === edge || key === edge + 'Curve')
+		)
+	);
 }

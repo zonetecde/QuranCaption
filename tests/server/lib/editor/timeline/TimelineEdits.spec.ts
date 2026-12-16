@@ -907,13 +907,16 @@ describe('editor transitions', () => {
 		project.content.assets.push(still);
 		const outgoing = new AssetClip(0, 3_000, still.id);
 		const incoming = new AssetClip(3_000, 6_000, still.id);
+		incoming.adjustments = { fadeIn: 500, fadeInCurve: 100 };
 		v1.clips = [outgoing, incoming];
 		const [cut] = transitionCuts(project, v1);
 		const preview = planTransition(project, v1, cut, videoTransition, 2_000, 'center')!;
-		expect(
-			nativeMedia(project, 30, { trackId: v1.id, transition: preview.transition }).transitions
-		).toMatchObject([{ startMs: 2_000, endMs: 4_000 }]);
+		const projected = nativeMedia(project, 30, { trackId: v1.id, transition: preview.transition });
+		expect(projected.transitions).toMatchObject([{ startMs: 2_000, endMs: 4_000 }]);
 		expect(nativeMedia(project).transitions).toEqual([]);
+		expect(projected.videos.find((c) => c.id === incoming.id)?.appearance).toMatchObject(
+			incoming.adjustments
+		);
 
 		expect(
 			setTransition(project, v1, {

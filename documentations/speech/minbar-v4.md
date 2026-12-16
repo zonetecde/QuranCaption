@@ -35,10 +35,6 @@ citation. La référence d'un passage et ses éventuelles bornes de mots figuren
 portion. Chaque langue associe ses textes, sélections, saisies manuelles, styles et liens mot à mot
 à ces identifiants. Le compositeur, les assistants et la scène utilisent les mêmes portions.
 
-**Compatibilité du fichier de développement.** Les premiers fichiers V4 de discours qui stockaient
-des segments sous forme de chaînes à marqueurs ou des traductions de discours sous forme de quatre
-dictionnaires parallèles sont refusés à l'ouverture. Aucune migration automatique n'est effectuée.
-Les traductions de récitation conservent leur format. Voir le
 [modèle par occurrence](../architecture-v4.md#traductions-et-lectures). Le détail des coupes et des
 répétitions figure dans [l'inventaire des sous-titres](minbar-subtitles.md).
 

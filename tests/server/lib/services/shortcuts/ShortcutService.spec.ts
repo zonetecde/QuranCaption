@@ -29,9 +29,10 @@ describe('desktop bindings', () => {
 		expect(normalizeKey(' ')).toBe('space');
 		expect(normalizeKey('control+shift')).toBe('ctrl+shift+wheel');
 	});
-	it('preserves disabled actions and aliases while repairing incomplete preferences', () => {
+	it('preserves disabled actions while repairing incomplete preferences', () => {
 		const shortcuts = restoreShortcuts({
-			SUBTITLES_EDITOR: { ADD_BASMALA: { keys: ['Q'] }, SET_START_TO_PREVIOUS: { keys: [] } },
+			PREDEFINED_SUBTITLES: { ADD_BASMALA: { keys: ['Q'] } },
+			SUBTITLES_EDITOR: { SET_END_TO_PREVIOUS: { keys: [] } },
 			VIDEO_PREVIEW: {
 				PLAY_PAUSE: { keys: ['disabled'] },
 				GO_TO_START: { keys: ['Home', 'home'] }

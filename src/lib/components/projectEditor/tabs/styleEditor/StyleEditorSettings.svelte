@@ -34,15 +34,6 @@
 
 	type FeatureState = 'active' | 'inactive' | 'mixed';
 
-	const LEGACY_TIMED_OVERLAY_STYLE_IDS = new Set([
-		'time-appearance',
-		'time-disappearance',
-		'surah-name-time-appearance',
-		'surah-name-time-disappearance',
-		'reciter-name-time-appearance',
-		'reciter-name-time-disappearance'
-	]);
-
 	let {
 		presetLibraryOpen,
 		revealSettings,
@@ -439,11 +430,6 @@
 
 		if (selectedVideos && !isGlobalClipStyleId(style.id as StyleName)) return true;
 
-		if (
-			LEGACY_TIMED_OVERLAY_STYLE_IDS.has(style.id) &&
-			category.styles.some((candidate) => candidate.id.endsWith('time-ranges'))
-		)
-			return true;
 		if (
 			selection === 'arabic' &&
 			[

@@ -32,8 +32,6 @@ export default {
 		'surah-name': 'Atur tampilan nama surah',
 		'show-surah-name': 'Tampilkan atau sembunyikan nama surah',
 		'surah-name-always-show': 'Selalu tampilkan nama surah (abaikan pengaturan waktu)',
-		'surah-name-time-appearance': 'Ubah waktu munculnya nama surah',
-		'surah-name-time-disappearance': 'Ubah waktu hilangnya nama surah',
 		'surah-name-vertical-position': 'Ubah posisi vertikal nama surah (piksel dari tengah)',
 		'surah-name-horizontal-position': 'Ubah posisi horizontal nama surah (piksel dari tengah)',
 		'surah-name-format':
@@ -49,8 +47,6 @@ export default {
 		'reciter-name': 'Atur tampilan nama qari',
 		'show-reciter-name': 'Tampilkan atau sembunyikan nama qari',
 		'reciter-name-always-show': 'Selalu tampilkan nama qari (abaikan pengaturan waktu)',
-		'reciter-name-time-appearance': 'Ubah waktu munculnya nama qari',
-		'reciter-name-time-disappearance': 'Ubah waktu hilangnya nama qari',
 		'reciter-name-vertical-position': 'Ubah posisi vertikal nama qari (piksel dari tengah)',
 		'reciter-name-horizontal-position': 'Ubah posisi horizontal nama qari (piksel dari tengah)',
 		'reciter-name-format':
@@ -80,8 +76,6 @@ export default {
 		filepath: 'Lokasi berkas gambar',
 		'above-overlay': 'Tampilkan gambar di atas atau di bawah lapisan latar belakang',
 		'always-show': 'Selalu tampilkan (abaikan pengaturan waktu)',
-		'time-appearance': 'Ubah waktu kemunculan',
-		'time-disappearance': 'Ubah waktu hilang',
 		'salawat-as-symbol':
 			'Tampilkan selawat lengkap dalam bahasa Arab sebagai ﷺ tanpa mengubah teks sumber atau waktu per kata. Berlaku untuk teks biasa dan kutipan.',
 		'text-orientation':
@@ -90,8 +84,6 @@ export default {
 		'show-speaker-name': 'Tampilkan atau sembunyikan nama pembicara',
 		'speaker-name-always-show':
 			'Selalu tampilkan nama pembicara tanpa memperhitungkan pengaturan waktu',
-		'speaker-name-time-appearance': 'Ubah waktu munculnya nama pembicara',
-		'speaker-name-time-disappearance': 'Ubah waktu hilangnya nama pembicara',
 		'speaker-name-vertical-position':
 			'Ubah posisi vertikal nama pembicara dalam piksel dari tengah',
 		'speaker-name-horizontal-position':

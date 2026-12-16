@@ -48,11 +48,6 @@ des 158 sources natives.
 | Scène partagée et copie d'export figée                                 | `3b362667`, `8ea86d40`                                     |
 | Regroupements par fonctionnalité et contrôles de dépendances           | `b8151226`                                                 |
 
-Les anciens projets et les données de test personnelles n'ont pas servi de cible d'écriture. La
-référence du tutoriel précédent reste disponible avec
-`git show 29c61541:static/tutorial/1774428451900961.json`. Les utilitaires historiques de
-compatibilité et le dialogue V2 sont conservés. Aucun migrateur V3 vers V4 ajouté.
-
 ## Vérifications du code à `8ea86d407f0ef975619be7072f15ee0ea6761424`
 
 - `tsc --noEmit` et `npm run check` réussis, zéro erreur ou avertissement Svelte. ESLint ciblé sur

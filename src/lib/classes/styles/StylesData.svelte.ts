@@ -185,16 +185,6 @@ export class StylesData extends SerializableBase {
 	}
 
 	/**
-	 * Créer les styles composites s'ils n'existent pas déjà
-	 * @returns {Promise<void>} Promesse résolue lorsque tous les composites sont chargés.
-	 */
-	async loadCompositeStyles() {
-		for (const category of this.categories) {
-			await category.loadCompositeStyle();
-		}
-	}
-
-	/**
 	 * Get - et créer si nécessaire - les styles composites pour un style donné
 	 * @param {StyleName} compositeStyleId L'identifiant du style composite.
 	 * @returns {Style[]} Styles internes du composite.

@@ -2,81 +2,10 @@ import { WordTiming } from '$lib/core/WordTiming';
 import { describe, expect, it } from 'vitest';
 
 import { Clip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
-import { Category } from '$lib/classes/styles/Category.svelte';
-import { Style } from '$lib/classes/styles/Style.svelte';
-import { StylesData } from '$lib/classes/styles/StylesData.svelte';
 import { SubtitleVisualMergeService } from '$lib/classes/timeline/tracks/subtitles/SubtitleVisualMergeService';
 import { TrackClipQueries } from '$lib/core/TrackClipQueries';
-import { VideoStyleSchemaService } from '$lib/classes/styles/VideoStyleSchemaService';
-import subtitleDefaults from '$lib/classes/styles/definitions/styles';
-import compositeDefaults from '$lib/classes/styles/definitions/compositeStyles';
-import type {
-	RawCategoryDefinition,
-	RawStyleDefinition
-} from '$lib/services/styles/StyleDefinitionCatalog';
 
 describe('refactored architecture services', () => {
-	it.each([
-		'surah-latin-text-style',
-		'reciter-latin-text-style',
-		'verse-number-text-style',
-		'custom-text-composite-old'
-	])('adds rotation to old %s composites without overwriting values or keyframes', async (id) => {
-		const font = new Style({ id: 'font-size', value: 77 });
-		font.setKeyframe(1000, 90);
-		const composite = new Style({ id, valueType: 'composite', value: [font] });
-		const category = new Category({ id: 'legacy', styles: [composite] });
-		expect(await category.loadCompositeStyle(compositeDefaults as RawStyleDefinition[])).toBe(true);
-		const rotation = composite.getCompositeStyle('rotation')!;
-		expect(rotation.value).toBe(0);
-		expect(font.value).toBe(77);
-		expect(font.keyframes).toEqual([{ time: 1000, value: 90 }]);
-		rotation.value = -30;
-		rotation.setKeyframe(2000, 45);
-		expect(rotation.getValueAt(0)).toBe(45);
-		expect(rotation.getValueAt(3000)).toBe(45);
-		expect(await category.loadCompositeStyle(compositeDefaults as RawStyleDefinition[])).toBe(
-			false
-		);
-		expect(rotation.value).toBe(-30);
-		expect(rotation.keyframes).toEqual([{ time: 2000, value: 45 }]);
-	});
-	it.each(['arabic', 'english'])(
-		'adds line background roundness to old %s styles and preserves its value',
-		(target) => {
-			const defaults = subtitleDefaults.filter(
-				(category) => category.id === 'line-background'
-			) as RawCategoryDefinition[];
-			const styles = [
-				new StylesData(target, [
-					new Category({
-						id: 'line-background',
-						styles: [
-							new Style({
-								...defaults[0].styles!.find((style) => style.id === 'line-background-enable'),
-								value: true
-							}),
-							new Style({
-								...defaults[0].styles!.find((style) => style.id === 'line-background-height'),
-								value: 73
-							})
-						]
-					})
-				])
-			];
-			expect(VideoStyleSchemaService.mergeMissingStylesForTarget(styles, target, defaults)).toBe(
-				true
-			);
-			expect(styles[0].findStyle('line-background-roundness')?.value).toBe(100);
-			expect(styles[0].findStyle('line-background-height')?.value).toBe(73);
-			styles[0].setStyle('line-background-roundness', 0);
-			expect(VideoStyleSchemaService.mergeMissingStylesForTarget(styles, target, defaults)).toBe(
-				false
-			);
-			expect(styles[0].findStyle('line-background-roundness')?.value).toBe(0);
-		}
-	);
-
 	it('chooses the closest valid word boundary for a subtitle split', () => {
 		const clip = new SubtitleClip(1_000, 3_000, 1, 1, 0, 2, 'text', [], true, true);
 		clip.alignmentMetadata = {
@@ -116,27 +45,5 @@ describe('refactored architecture services', () => {
 		const early = new Clip(0, 1_000, 'Asset');
 
 		expect(TrackClipQueries.findClipIndexAtTime([late, early], 500)).toBe(1);
-	});
-
-	it('merges missing style definitions without overwriting existing values', () => {
-		const styles = [
-			new StylesData('arabic', [
-				new Category({ id: 'text', styles: [new Style({ id: 'font-size', value: 77 })] })
-			])
-		];
-
-		const changed = VideoStyleSchemaService.mergeMissingStylesForTarget(styles, 'arabic', [
-			{
-				id: 'text',
-				styles: [
-					{ id: 'font-size', value: 90 },
-					{ id: 'text-color', value: '#ffffff' }
-				]
-			}
-		]);
-
-		expect(changed).toBe(true);
-		expect(styles[0].findStyle('font-size')?.value).toBe(77);
-		expect(styles[0].findStyle('text-color')?.value).toBe('#ffffff');
 	});
 });

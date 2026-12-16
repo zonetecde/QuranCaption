@@ -1,4 +1,4 @@
-import { sampleCurve, type Keyframe } from '$lib/core/keyframes';
+import { sampleCurve } from '$lib/core/keyframes';
 import { Utilities } from '$lib/core/Utilities';
 import type { Style } from './Style.svelte.js';
 import type { StylesData } from './StylesData.svelte.js';
@@ -30,38 +30,6 @@ export const GLOBAL_CLIP_STYLE_IDS = new Set<StyleName>([
 ]);
 
 export const styleLookupCache = new WeakMap<StylesData, Map<StyleName, Style>>();
-
-/**
- * Conserve les temps de maintien du format antérieur à la généralisation des courbes.
- * @param {string} id Propriété. @param {Keyframe<T>[]} keys Clés historiques.
- * @param {T} base Valeur avant animation. @param {number} duration Ancienne durée en ms.
- * @returns {Keyframe<T>[]} Courbe explicite, indépendante des futurs réglages de fondu.
- */
-export function legacyCurve<T>(
-	id: string,
-	keys: Keyframe<T>[],
-	base: T,
-	duration: number
-): Keyframe<T>[] {
-	const result: Keyframe<T>[] = [];
-	const smooth =
-		id.includes('opacity') ||
-		id.endsWith('-position') ||
-		id.includes('color') ||
-		['scale', 'rotation', 'anchor-x', 'anchor-y'].includes(id);
-	let value = base;
-	for (const key of keys) {
-		const last = result.at(-1)?.time ?? 0;
-		const start = Math.max(
-			0,
-			key.time - (smooth && duration > 0 ? duration : typeof value === 'number' ? 0.001 : key.time)
-		);
-		if (key.time > 0 && (!result.length || start > last)) result.push({ time: start, value });
-		result.push(key);
-		value = key.value;
-	}
-	return result;
-}
 
 /**
  * Lit le canal alpha d'une couleur CSS prise en charge par l'éditeur.

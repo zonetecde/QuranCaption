@@ -27,7 +27,7 @@ import {
 	getOverlayLayerZIndex
 } from '$lib/services/styles/OverlayLayerService';
 import { isWordByWordVisualEnabled } from '$lib/services/styles/StyleVisualResolver';
-import { getTimedOverlayRanges } from '$lib/services/styles/TimedOverlayRanges';
+import { normalizeTimedOverlayRanges } from '$lib/services/styles/TimedOverlayRanges';
 import { getRiwayahFontFamily, isNonHafsRiwayah } from '$lib/services/quran/RiwayahProvider';
 import QPC from '$lib/services/styles/FontProvider';
 import { getDecorativeBracketGlyphs } from './decorativeBrackets';
@@ -304,11 +304,7 @@ function layers(
 				s['background-color'] = 'transparent';
 			row.background = s['always-show']
 				? []
-				: getTimedOverlayRanges(
-						s['time-ranges'],
-						Number(s['time-appearance']),
-						Number(s['time-disappearance'])
-					).map((r) => [r.startTime, r.endTime]);
+				: normalizeTimedOverlayRanges(s['time-ranges']).map((r) => [r.startTime, r.endTime]);
 			// Une liste vide est réservée au fond permanent dans le moteur natif.
 			if (!s['always-show'] && !row.background.length) delete row.background;
 		}

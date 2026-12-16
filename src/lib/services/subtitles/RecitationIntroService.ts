@@ -74,8 +74,6 @@ function shiftStyleTiming(style: Style, offsetMs: number, visited: Set<Style>): 
 			startTime: range.startTime + offsetMs,
 			endTime: range.endTime + offsetMs
 		}));
-	} else if (/time-(appearance|disappearance)$/.test(style.id) && typeof style.value === 'number') {
-		style.value += offsetMs;
 	}
 }
 

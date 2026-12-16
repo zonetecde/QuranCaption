@@ -6,7 +6,7 @@ import {
 	getRiwayahForFontFamily,
 	isNonHafsRiwayah
 } from '../quran/RiwayahProvider';
-import { getTimedOverlayRanges, syncTimedOverlayLegacyRange } from './TimedOverlayRanges';
+import { normalizeTimedOverlayRanges } from './TimedOverlayRanges';
 
 export type StyleMutationResult = {
 	refreshPreview: boolean;
@@ -60,7 +60,7 @@ export function coerceStyleValue(style: Style, value: unknown): Style['value'] {
 	if (style.valueType === 'number') return Number(value);
 	if (style.valueType === 'boolean') return Boolean(value);
 	if (style.valueType === 'dimension') return asDimensionValue(value);
-	if (style.valueType === 'time-ranges') return getTimedOverlayRanges(value);
+	if (style.valueType === 'time-ranges') return normalizeTimedOverlayRanges(value);
 	return value as Style['value'];
 }
 
@@ -134,13 +134,6 @@ function applyScopedValue(options: StyleMutationOptions, value: Style['value']):
 		return;
 	}
 	options.applyBaseValue(value);
-	if (options.style.valueType === 'time-ranges' && options.target) {
-		const styles = options.videoStyle.getStylesOfTarget(options.target);
-		const category = styles.categories.find((candidate) =>
-			candidate.styles.includes(options.style)
-		);
-		syncTimedOverlayLegacyRange(category?.styles ?? [], getTimedOverlayRanges(value)[0]);
-	}
 }
 
 /**

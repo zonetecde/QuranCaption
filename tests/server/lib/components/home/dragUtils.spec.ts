@@ -25,7 +25,7 @@ describe('dragUtils', () => {
 			kind: 'reciter',
 			reciter: 'Yasser Al Dosari'
 		});
-		expect(getExplorerSelectionFromNodeId('type:Yasser Al Dosari:salat')).toEqual({
+		expect(getExplorerSelectionFromNodeId('type:Yasser Al Dosari:Prayer')).toEqual({
 			kind: 'type',
 			reciter: 'Yasser Al Dosari',
 			projectType: 'Prayer'

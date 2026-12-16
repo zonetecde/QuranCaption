@@ -29,7 +29,6 @@ export function beginProjectOpening(): () => boolean {
 export async function loadEditorProject(source: number | Promise<Project>): Promise<Project> {
 	const project = await (typeof source === 'number' ? ProjectService.load(source) : source);
 	const { videoStyle, projectTranslation } = project.content;
-	await videoStyle.ensureStylesSchemaUpToDate(project.content);
 	for (const edition of projectTranslation.addedTranslationEditions) {
 		if (!videoStyle.doesTargetStyleExist(edition.name))
 			await videoStyle.addStylesForEdition(edition);

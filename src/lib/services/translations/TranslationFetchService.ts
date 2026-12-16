@@ -18,7 +18,6 @@ import { ProjectService } from '../project/ProjectService';
 
 export { getProjectSubtitleClips };
 
-const QC1_RELEASE_DATE = new Date('2025-08-29');
 const SOURCE_LOAD_CONCURRENCY = 8;
 const HIGH_PRIORITY_FETCH_STATUSES = new Set<TranslationStatus>([
 	'completed by default',
@@ -31,7 +30,6 @@ export interface FetchTranslationsOptions {
 	targetProject: Project;
 	edition: Edition;
 	sourceProjectDetails: ProjectDetail[];
-	skipQC1Projects?: boolean;
 	editor?: boolean;
 	signal?: AbortSignal;
 	onProgress?: (progress: number) => void;
@@ -94,13 +92,7 @@ export function getProjectTranslationReviewCounts(
 export async function fetchTranslationsFromOtherProjects(
 	options: FetchTranslationsOptions
 ): Promise<FetchTranslationResult> {
-	const {
-		targetProject,
-		edition,
-		sourceProjectDetails,
-		skipQC1Projects = false,
-		onProgress
-	} = options;
+	const { targetProject, edition, sourceProjectDetails, onProgress } = options;
 	const task = { isCurrent: projectTask(targetProject, !options.editor), signal: options.signal };
 	checkRequest(task);
 	const updates: {
@@ -133,8 +125,7 @@ export async function fetchTranslationsFromOtherProjects(
 		.filter(
 			(detail) =>
 				detail.id !== targetProject.detail.id &&
-				(detail.translations[edition.name]?.percentage ?? 0) > 40 &&
-				(!skipQC1Projects || detail.createdAt >= QC1_RELEASE_DATE)
+				(detail.translations[edition.name]?.percentage ?? 0) > 40
 		)
 		.slice()
 		.sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime());

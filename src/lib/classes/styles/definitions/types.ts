@@ -8,7 +8,7 @@ export type PropertyDefinition = {
 	icon: string;
 } & (
 	| {
-			valueType: 'number' | 'time';
+			valueType: 'number';
 			value: number;
 			valueMin?: number;
 			valueMax?: number;
@@ -21,7 +21,7 @@ export type PropertyDefinition = {
 	| {
 			valueType: Exclude<
 				StyleValueType,
-				'number' | 'time' | 'boolean' | 'dimension' | 'time-ranges' | 'select'
+				'number' | 'boolean' | 'dimension' | 'time-ranges' | 'select'
 			>;
 			value: string;
 			options?: string[];

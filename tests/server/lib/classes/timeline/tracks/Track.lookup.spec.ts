@@ -65,9 +65,6 @@ describe('Track lookup helpers', () => {
 		expect(reopened.imageZoomEnd).toBe(2);
 		expect(reopened.getImageZoomScale(15000, 0, 30000)).toBe(1.5);
 		expect(reopened.getImageZoomScale(15000, 0, 0)).toBe(1);
-		const legacy = clip.toJSON();
-		delete legacy.imageZoomEnd;
-		expect((AssetClip.fromJSON(legacy) as AssetClip).imageZoomEnd).toBe(1.5);
 	});
 
 	it('finds the closest marked subtitles on either side of the cursor', () => {
@@ -99,18 +96,6 @@ describe('Track lookup helpers', () => {
 		expect(clip.toJSON()).not.toHaveProperty('isHydratingIndopakText');
 	});
 
-	it('loads legacy IndoPak text without saving it again', () => {
-		const clip = createSubtitle(0, 999, 1);
-		const restored = SubtitleClip.fromJSON({
-			...clip.toJSON(),
-			indopakText: 'Legacy IndoPak text'
-		}) as SubtitleClip;
-
-		expect(restored).not.toHaveProperty('indopakText');
-		expect(restored).not.toHaveProperty('isHydratingIndopakText');
-		expect(restored.toJSON()).not.toHaveProperty('indopakText');
-	});
-
 	it('preserves the source offset of trimmed asset clips', () => {
 		const clip = new AssetClip(500, 1500, 42);
 		clip.sourceStartTime = 750;
@@ -119,16 +104,6 @@ describe('Track lookup helpers', () => {
 
 		expect(restored.sourceStartTime).toBe(750);
 		expect(restored.duration).toBe(1000);
-	});
-
-	it('defaults old asset clips to the start of their source', () => {
-		const clip = new AssetClip(0, 1000, 42);
-		const serialized = clip.toJSON();
-		delete serialized.sourceStartTime;
-
-		const restored = AssetClip.fromJSON(serialized) as AssetClip;
-
-		expect(restored.sourceStartTime).toBe(0);
 	});
 
 	it('finds one clip from the same source at the same timeline and source bounds', () => {
@@ -156,17 +131,13 @@ describe('Track lookup helpers', () => {
 		expect(track.getAlignedAssetClip(video)).toBeNull();
 	});
 
-	it('preserves individual asset clip volume and defaults legacy clips to 100%', () => {
+	it('preserves individual asset clip volume', () => {
 		const clip = new AssetClip(0, 1000, 42);
 		clip.volumePercent = 35;
 
 		const restored = AssetClip.fromJSON(clip.toJSON()) as AssetClip;
-		const legacyData = clip.toJSON();
-		delete legacyData.volumePercent;
-		const legacy = AssetClip.fromJSON(legacyData) as AssetClip;
 
 		expect(restored.volumePercent).toBe(35);
-		expect(legacy.volumePercent).toBe(100);
 	});
 
 	it('finds the current clip at inclusive start and end boundaries', () => {

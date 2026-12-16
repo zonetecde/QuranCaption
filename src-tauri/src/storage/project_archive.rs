@@ -30,14 +30,6 @@ pub struct ProjectPackageAsset {
     pub size: u64,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ProjectPackageCustomImage {
-    pub clip_id: i64,
-    pub file_name: String,
-    pub size: u64,
-}
-
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProjectPackageStyleImageInput {
@@ -79,8 +71,6 @@ pub struct ProjectPackageManifest {
     pub project: serde_json::Value,
     pub assets: Vec<ProjectPackageAsset>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub custom_images: Vec<ProjectPackageCustomImage>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub linked_images: Vec<ProjectPackageStyleImage>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fonts: Vec<ProjectPackageFont>,
@@ -114,7 +104,6 @@ fn validate_project_package_manifest(manifest: &ProjectPackageManifest) -> Resul
     let package_file_count = manifest
         .assets
         .len()
-        .saturating_add(manifest.custom_images.len())
         .saturating_add(manifest.linked_images.len())
         .saturating_add(manifest.fonts.len());
     if package_file_count > PROJECT_PACKAGE_MAX_ASSETS {
@@ -130,16 +119,6 @@ fn validate_project_package_manifest(manifest: &ProjectPackageManifest) -> Resul
         }
         if !asset_ids.insert(asset.id) {
             return Err("Project package contains duplicate asset IDs".to_string());
-        }
-    }
-    let mut custom_image_clip_ids = HashSet::with_capacity(manifest.custom_images.len());
-    for custom_image in &manifest.custom_images {
-        validate_project_package_file_name(&custom_image.file_name)?;
-        if !file_names.insert(custom_image.file_name.as_str()) {
-            return Err("Project package contains duplicate asset names".to_string());
-        }
-        if !custom_image_clip_ids.insert(custom_image.clip_id) {
-            return Err("Project package contains duplicate custom image clip IDs".to_string());
         }
     }
     if manifest.linked_images.len() > 1 {
@@ -281,7 +260,6 @@ pub fn pack_project_archive(
             .iter()
             .map(|(_, asset)| asset.clone())
             .collect(),
-        custom_images: Vec::new(),
         linked_images: prepared_style_images
             .iter()
             .map(|(_, style_image)| style_image.clone())
@@ -455,38 +433,6 @@ pub fn unpack_project_archive(
                 return Err(format!(
                     "Project package asset copy is incomplete: {}",
                     asset.file_name
-                ));
-            }
-            output.flush().map_err(|error| error.to_string())?;
-        }
-
-        for custom_image in &manifest.custom_images {
-            let entry_name = format!("assets/{}", custom_image.file_name);
-            let mut archive_asset = archive.by_name(&entry_name).map_err(|_error| {
-                format!(
-                    "Project package custom image is missing: {}",
-                    custom_image.file_name
-                )
-            })?;
-            if archive_asset.size() != custom_image.size {
-                return Err(format!(
-                    "Project package custom image size is invalid: {}",
-                    custom_image.file_name
-                ));
-            }
-
-            let output_path = destination_path.join(&custom_image.file_name);
-            let mut output = fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(output_path)
-                .map_err(|error| error.to_string())?;
-            let copied = std::io::copy(&mut archive_asset, &mut output)
-                .map_err(|error| error.to_string())?;
-            if copied != custom_image.size {
-                return Err(format!(
-                    "Project package custom image copy is incomplete: {}",
-                    custom_image.file_name
                 ));
             }
             output.flush().map_err(|error| error.to_string())?;

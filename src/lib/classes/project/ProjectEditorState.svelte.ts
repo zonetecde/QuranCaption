@@ -288,12 +288,6 @@ export interface ExportSkipRange {
 }
 
 export class ExportState extends SerializableBase {
-	// Ces anciennes options de projet sont désormais des réglages globaux.
-	static override __ignoredProperties = [
-		'includeQuranCaptionPromotion',
-		'quranCaptionPromotionPosition'
-	] as const;
-
 	// Indique le type d'export choisie
 	selectedChoice: 'video' | 'subtitles' | 'chapters' | 'project' | 'thumbnail' | 'images' =
 		$state('video');

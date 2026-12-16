@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { Category, Style, StylesData, VideoStyle } from '$lib/classes/styles';
-import { CustomTextClip, SubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
-import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
-import { CustomTextTrack } from '$lib/classes/timeline/tracks';
 import {
 	loadCustomStyleCategoryDefinition,
 	loadStyleCategoryDefinitions
@@ -25,129 +23,6 @@ describe('style architecture modules', () => {
 		source.clearStyleForClips([11], 'scale');
 		expect(source.getEffectiveValue('scale', 11, 1000)).toBe(150);
 	});
-	it('keeps the previous subtitle fade and fit when completing the inspector schema', async () => {
-		const video = new VideoStyle();
-		const original = new StylesData('arabic', [
-			new Category({
-				id: 'text',
-				styles: [new Style({ id: 'max-height', value: 145 })]
-			})
-		]);
-		video.styles = [
-			new StylesData('global', [
-				new Category({
-					id: 'general',
-					styles: [new Style({ id: 'fade-duration', value: 720 })]
-				})
-			]),
-			original
-		];
-		await video.ensureStylesSchemaUpToDate();
-		expect(original.findStyle('fade-in')?.value).toBe(360);
-		expect(original.findStyle('fade-out')?.value).toBe(360);
-		expect(original.findStyle('fit-text-to-box')?.value).toBe(true);
-		original.setStyleForClips([11], 'fade-out', 0);
-		original.setKeyframe('anchor-x', 120, 25, [11]);
-		expect(await video.ensureStylesSchemaUpToDate()).toBe(false);
-		expect(original.getEffectiveValue('fade-out', 11)).toBe(0);
-		expect(original.getEffectiveValue('anchor-x', 11, 120)).toBe(25);
-	});
-	it('upgrades global and custom text composites together and preserves their saved values', async () => {
-		const content = new ProjectContent();
-		const globalComposite = new Style({
-			id: 'surah-latin-text-style',
-			valueType: 'composite',
-			value: [new Style({ id: 'font-size', value: 77 })]
-		});
-		const customComposite = new Style({
-			id: 'custom-text-composite-old',
-			valueType: 'composite',
-			value: [new Style({ id: 'font-size', value: 88 })]
-		});
-		content.videoStyle.styles = [
-			new StylesData('global', [new Category({ id: 'surah-name', styles: [globalComposite] })])
-		];
-		const track = new CustomTextTrack();
-		track.clips = [
-			new CustomTextClip(new Category({ id: 'custom-text-old', styles: [customComposite] }))
-		];
-		content.timeline.tracks = [track];
-
-		expect(await content.videoStyle.ensureStylesSchemaUpToDate(content)).toBe(true);
-		expect(globalComposite.getCompositeStyle('font-size')!.value).toBe(77);
-		expect(customComposite.getCompositeStyle('font-size')!.value).toBe(88);
-		expect(globalComposite.getCompositeStyle('rotation')!.value).toBe(0);
-		expect(customComposite.getCompositeStyle('rotation')!.value).toBe(0);
-		customComposite.getCompositeStyle('rotation')!.value = 35;
-		expect(await content.videoStyle.ensureStylesSchemaUpToDate(content)).toBe(false);
-		expect(customComposite.getCompositeStyle('rotation')?.value).toBe(35);
-	});
-
-	it('refreshes outline maximum without changing values, overrides or keyframes', async () => {
-		const videoStyle = new VideoStyle();
-		const outline = new Style({
-			id: 'text-outline',
-			value: 5,
-			valueMax: 10
-		});
-		outline.keyframes = [{ time: 1000, value: 3 }];
-		const subtitles = new StylesData('arabic', [
-			new Category({ id: 'outline', styles: [outline] })
-		]);
-		subtitles.overrides = { 101: { 'text-outline': 2.5 } };
-		subtitles.overrideKeyframes = { 101: { 'text-outline': [{ time: 2000, value: 4 }] } };
-		const child = new Style({ id: 'text-outline', value: 6 });
-		const composite = new Style({
-			id: 'surah-latin-text-style',
-			valueType: 'composite',
-			value: [child]
-		});
-		videoStyle.styles = [
-			subtitles,
-			new StylesData('global', [new Category({ id: 'surah-name', styles: [composite] })])
-		];
-
-		expect(await videoStyle.ensureStylesSchemaUpToDate()).toBe(true);
-		expect(outline).toMatchObject({ value: 5, valueMax: 20 });
-		expect(child.value).toBe(6);
-		expect(outline.keyframes).toEqual([{ time: 1000, value: 3 }]);
-		expect(subtitles.overrides[101]['text-outline']).toBe(2.5);
-		expect(subtitles.overrideKeyframes[101]['text-outline']).toEqual([{ time: 2000, value: 4 }]);
-		expect(await videoStyle.ensureStylesSchemaUpToDate()).toBe(false);
-	});
-
-	it('migrates subtitle spacing minimums without changing existing values', async () => {
-		const videoStyle = new VideoStyle();
-		/**
-		 * Builds one legacy subtitle style collection.
-		 * @param {string} target Style target identifier.
-		 * @returns {StylesData} Legacy collection with the former spacing limits.
-		 */
-		const createSpacingStyles = (target: string) =>
-			new StylesData(target, [
-				new Category({
-					id: 'text',
-					styles: [
-						new Style({
-							id: 'letter-spacing',
-							value: -8,
-							valueType: 'number',
-							valueMin: -10
-						}),
-						new Style({ id: 'word-spacing', value: 4, valueType: 'number', valueMin: 0 })
-					]
-				})
-			]);
-		videoStyle.styles = [createSpacingStyles('arabic'), createSpacingStyles('translation')];
-		expect(await videoStyle.ensureStylesSchemaUpToDate()).toBe(true);
-		expect(await videoStyle.ensureStylesSchemaUpToDate()).toBe(false);
-		for (const target of ['arabic', 'translation']) {
-			const styles = videoStyle.getStylesOfTarget(target);
-			expect(styles.findStyle('letter-spacing')).toMatchObject({ value: -8, valueMin: -30 });
-			expect(styles.findStyle('word-spacing')).toMatchObject({ value: 4, valueMin: -30 });
-		}
-	});
-
 	it('keeps independent instances for every loaded catalogue', async () => {
 		const first = await loadStyleCategoryDefinitions('subtitle');
 		const next = await loadStyleCategoryDefinitions('subtitle');
@@ -156,67 +31,6 @@ describe('style architecture modules', () => {
 		expect(
 			(await loadCustomStyleCategoryDefinition()).styles?.some((s) => s.id === 'fit-text-to-box')
 		).toBe(true);
-	});
-
-	it('hydrates an old project without overwriting values or persisting UI metadata', async () => {
-		const legacy = VideoStyle.fromJSON({
-			styles: [
-				{
-					target: 'global',
-					categories: [
-						{
-							id: 'overlay',
-							styles: [
-								{
-									id: 'background-overlay-mode',
-									value: 'fade-up',
-									valueType: 'select',
-									options: ['uniform', 'fade-up', 'fade-down', 'fade-center']
-								}
-							]
-						}
-					]
-				},
-				{
-					target: 'arabic',
-					categories: [
-						{
-							id: 'general',
-							styles: [{ id: 'mushaf-style', value: 'Soosi', valueType: 'select' }]
-						},
-						{
-							id: 'text',
-							styles: [{ id: 'font-size', value: 77, valueType: 'number' }]
-						}
-					]
-				}
-			]
-		}) as VideoStyle;
-		await legacy.ensureStylesSchemaUpToDate();
-
-		expect(legacy.getStylesOfTarget('arabic').findStyle('font-size')?.value).toBe(77);
-		expect(legacy.getStylesOfTarget('arabic').findStyle('text-color')?.value).toBe('#ffffff');
-		expect(legacy.getStylesOfTarget('arabic').findStyle('riwayah')?.value).toBe('Hafs');
-		expect(legacy.getStylesOfTarget('arabic').findStyle('mushaf-style')?.value).toBe('Soosi');
-		expect(legacy.getStylesOfTarget('global').findStyle('background-overlay-mode')).toMatchObject({
-			value: 'fade-up',
-			options: expect.arrayContaining([
-				'uniform',
-				'fade-up',
-				'fade-down',
-				'fade-center',
-				'fade-four-sides'
-			])
-		});
-		expect(
-			legacy.getStylesOfTarget('global').findStyle('background-overlay-fade-softness')?.value
-		).toBe(1);
-		expect(legacy.doesTargetStyleExist('global')).toBe(true);
-		expect(
-			legacy.getStylesOfTarget('arabic').categories.find((category) => category.id === 'text')?.ui
-				?.panel.id
-		).toBe('essentials');
-		expect(JSON.stringify(legacy)).not.toContain('"ui"');
 	});
 
 	it('keeps scope, coercion and Arabic invariants in one mutation', () => {

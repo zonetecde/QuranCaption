@@ -6,7 +6,6 @@ import {
 import { importStylePreset } from '$lib/services/styles/StylePresetApplicationService';
 import { highlightCategory } from '$lib/editor/styles/styleNavigation';
 import { getProjectSession } from '$lib/editor/session/projectSession';
-import { VideoStyleSchemaService } from '$lib/classes/styles/VideoStyleSchemaService';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Category, Style, StylesData, VideoStyle } from '$lib/classes/styles';
 import { CustomTextClip } from '$lib/classes/timeline/clips/Clip.svelte';
@@ -51,11 +50,6 @@ function createProject(): Project {
 			new Category({ id: 'text', styles: [new Style({ id: 'font-size', value: 90 })] })
 		])
 	];
-	vi.spyOn(VideoStyleSchemaService, 'load').mockResolvedValue({
-		globalDefaults: [],
-		subtitleDefaults: [],
-		compositeDefaults: []
-	});
 	return new Project(
 		new ProjectDetail('Preset test', 'reciter'),
 		new ProjectContent(new Timeline([new CustomTextTrack()]), [], undefined, videoStyle)
@@ -101,11 +95,9 @@ describe('local style preset updates', () => {
 		another.clips.push(new CustomTextClip(new Category({ id: 'custom-text-test-2', styles: [] })));
 		const content = globalState.currentProject!.content;
 		content.timeline.tracks.push(another);
-		importImageClips(
-			content,
-			[{ type: 'Asset', filePath: 'logo.png', id: 15, startTime: 0, endTime: 500 }],
-			0
-		);
+		importImageClips(content, [
+			{ type: 'Asset', filePath: 'logo.png', id: 15, startTime: 0, endTime: 500 }
+		]);
 		await updatePreset();
 
 		const presets = globalState.settings!.savedVideoStylePresets;
@@ -120,9 +112,7 @@ describe('local style preset updates', () => {
 		expect(presets[0].data.customClips[1].id).toBe(another.clips[0].id);
 		expect(presets[0].data.imageClips?.[0].filePath).toBe('logo.png');
 		const savedStyle = readStyles(presets[0].data.videoStyle);
-		expect(
-			savedStyle.styles.find((t) => t.target === 'arabic')!.findStyle('font-size')?.value
-		).toBe(120);
+		expect(savedStyle.find((t) => t.target === 'arabic')!.findStyle('font-size')?.value).toBe(120);
 		expect(presets[1]).toEqual({ ...original, id: 2, name: 'Azur' });
 		expect(Settings.save).toHaveBeenCalledOnce();
 	});
@@ -132,22 +122,6 @@ describe('local style preset updates', () => {
 		globalState.currentProject = createProject();
 		await updatePreset();
 		expect(Settings.save).not.toHaveBeenCalled();
-	});
-
-	it('does not publish a preset over a newer edit, even after undo', async () => {
-		const project = globalState.currentProject!;
-		const { history } = getProjectSession(project);
-		const video = project.content.videoStyle;
-		const styles = video.getStylesOfTarget('arabic');
-		const pending = importStyles(project, original.data, original.id);
-		expect(history.inTransaction).toBe(false);
-		expect(video.getStylesOfTarget('arabic')).toBe(styles);
-		styles.setStyle('font-size', 120);
-		expect(history.undo()).toBe(true);
-		expect(await pending).toBe(false);
-		expect(history.redo()).toBe(true);
-		expect(styles.findStyle('font-size')!.value).toBe(120);
-		expect(globalState.getStylesState.activeLocalPresetId).toBeNull();
 	});
 
 	it('targets the original style panel only while its editor is attached', () => {
@@ -165,9 +139,9 @@ describe('local style preset updates', () => {
 
 	it('rejects a project switch and leaves the newer editor panel untouched', async () => {
 		const project = globalState.currentProject!;
-		const pending = importStyles(project, original.data);
 		project.projectEditorState.stylesEditor.currentPanel = 'new-panel';
 		globalState.currentProject = createProject();
+		const pending = importStyles(project, original.data);
 		expect(await pending).toBe(false);
 		expect(project.projectEditorState.stylesEditor.currentPanel).toBe('new-panel');
 		expect(getProjectSession(project).history.canUndo).toBe(false);
@@ -231,17 +205,6 @@ describe('local style preset updates', () => {
 		expect(video.styles[0]).toBe(previous);
 		expect(history.canUndo).toBe(false);
 		expect(history.inTransaction).toBe(false);
-	});
-
-	it('leaves the document intact when the catalogue cannot be loaded', async () => {
-		const video = globalState.getVideoStyle;
-		const previous = video.styles[0];
-		vi.mocked(VideoStyleSchemaService.load).mockRejectedValueOnce(new Error('offline'));
-		await expect(importStyles(globalState.currentProject!, original.data)).rejects.toThrow(
-			'offline'
-		);
-		expect(video.styles[0]).toBe(previous);
-		expect(ProjectHistoryManager.undo()).toBe(false);
 	});
 
 	it('groups preset application and selection in the same undo step', async () => {

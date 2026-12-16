@@ -2,44 +2,18 @@ import { describe, expect, it } from 'vitest';
 
 import {
 	appendTimedOverlayRange,
-	getTimedOverlayRanges,
-	getTimedOverlayRangesFromStyles,
+	normalizeTimedOverlayRanges,
 	updateTimedOverlayRange
 } from '$lib/services/styles/TimedOverlayRanges';
 
 describe('TimedOverlayRanges', () => {
-	it('falls back to the legacy start and end values', () => {
-		expect(getTimedOverlayRanges(undefined, 250, 750)).toEqual([{ startTime: 250, endTime: 750 }]);
-	});
-
-	it('normalizes ranges from styles with category-specific ids', () => {
-		expect(
-			getTimedOverlayRangesFromStyles([
-				{ id: 'surah-name-time-appearance', value: 500 },
-				{ id: 'surah-name-time-disappearance', value: 1500 },
-				{
-					id: 'surah-name-time-ranges',
-					value: [
-						{ startTime: 2_000, endTime: 3_000 },
-						{ startTime: 0, endTime: 500 }
-					]
-				}
-			])
-		).toEqual([
-			{ startTime: 0, endTime: 500 },
-			{ startTime: 2_000, endTime: 3_000 }
-		]);
-	});
-
 	it('can preserve range order for timeline editing', () => {
 		expect(
-			getTimedOverlayRanges(
+			normalizeTimedOverlayRanges(
 				[
 					{ startTime: 2_000, endTime: 3_000 },
 					{ startTime: 0, endTime: 500 }
 				],
-				undefined,
-				undefined,
 				false
 			)
 		).toEqual([

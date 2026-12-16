@@ -334,11 +334,7 @@ export function restoreShortcuts(saved?: unknown): Bindings {
 		const group: ShortcutActionsMap[string] = {};
 		result[category] = group;
 		for (const [id, [context, ...defaults]] of Object.entries(catalog[category])) {
-			let keys = data?.[category]?.[id]?.keys;
-			// Une liste vide désactive l’action et doit primer sur les anciens identifiants.
-			if (category === 'PREDEFINED_SUBTITLES') keys ??= data?.SUBTITLES_EDITOR?.[id]?.keys;
-			if (id === 'SET_END_TO_PREVIOUS')
-				keys ??= data?.SUBTITLES_EDITOR?.SET_START_TO_PREVIOUS?.keys;
+			const keys = data?.[category]?.[id]?.keys;
 			const bindings: string[] =
 				Array.isArray(keys) && keys.every((key) => typeof key === 'string')
 					? keys

@@ -352,10 +352,9 @@ export default class Settings extends SerializableBase {
 		}
 
 		const settings = Settings.fromJSON(settingsData) as Settings;
-		const previousVersion = settings.appVersion;
 		let shouldSave = false;
 
-		// Répare la mise en page avant de l'exposer aux composants et aux migrations.
+		// Répare la mise en page avant de l'exposer aux composants.
 		if (
 			!settings.persistentUiState ||
 			typeof settings.persistentUiState !== 'object' ||
@@ -376,46 +375,15 @@ export default class Settings extends SerializableBase {
 			settings.persistentUiState.projectEditorLayout = { ...DEFAULT_PROJECT_EDITOR_LAYOUT };
 			shouldSave = true;
 		} else {
-			// Migre les proportions du premier layout mobile vers la zone de styles agrandie.
-			if (
-				projectEditorLayout.stylePreviewHeight === 34 &&
-				projectEditorLayout.styleTimelineHeight === 18
-			) {
-				projectEditorLayout.stylePreviewHeight = DEFAULT_PROJECT_EDITOR_LAYOUT.stylePreviewHeight;
-				projectEditorLayout.styleTimelineHeight = DEFAULT_PROJECT_EDITOR_LAYOUT.styleTimelineHeight;
-				shouldSave = true;
-			} else if (
-				projectEditorLayout.stylePreviewHeight === 28 &&
-				projectEditorLayout.styleTimelineHeight === 11
-			) {
-				projectEditorLayout.styleTimelineHeight = DEFAULT_PROJECT_EDITOR_LAYOUT.styleTimelineHeight;
-				shouldSave = true;
-			}
-
-			const usesPreviousDefaults =
-				projectEditorLayout.upperSectionHeight === 68 &&
-				projectEditorLayout.videoEditorPanelWidth === 300 &&
-				projectEditorLayout.stylePanelWidth === 438 &&
-				projectEditorLayout.subtitlesEditorLeftPanelWidth === 225 &&
-				projectEditorLayout.subtitlesEditorRightPanelWidth === 200 &&
-				projectEditorLayout.translationsEditorLeftPanelWidth === 230 &&
-				projectEditorLayout.translationsEditorRightPanelWidth === 330 &&
-				projectEditorLayout.exportPanelWidth === 350;
-
-			if (usesPreviousDefaults) {
-				settings.persistentUiState.projectEditorLayout = { ...DEFAULT_PROJECT_EDITOR_LAYOUT };
-				shouldSave = true;
-			} else {
-				for (const key of Object.keys(DEFAULT_PROJECT_EDITOR_LAYOUT) as Array<
-					keyof ProjectEditorLayout
-				>) {
-					if (
-						typeof projectEditorLayout[key] !== 'number' ||
-						!Number.isFinite(projectEditorLayout[key])
-					) {
-						projectEditorLayout[key] = DEFAULT_PROJECT_EDITOR_LAYOUT[key];
-						shouldSave = true;
-					}
+			for (const key of Object.keys(DEFAULT_PROJECT_EDITOR_LAYOUT) as Array<
+				keyof ProjectEditorLayout
+			>) {
+				if (
+					typeof projectEditorLayout[key] !== 'number' ||
+					!Number.isFinite(projectEditorLayout[key])
+				) {
+					projectEditorLayout[key] = DEFAULT_PROJECT_EDITOR_LAYOUT[key];
+					shouldSave = true;
 				}
 			}
 		}
@@ -431,7 +399,7 @@ export default class Settings extends SerializableBase {
 			settings.shortcuts = shortcuts;
 		}
 
-		// Complète les paramètres sans importer les outils de classement et d'import V2.
+		// Vérifie les paramètres de traduction et de segmentation.
 		if (!settings.aiTranslationSettings || typeof settings.aiTranslationSettings !== 'object') {
 			settings.aiTranslationSettings = defaults.aiTranslationSettings;
 			shouldSave = true;
@@ -444,32 +412,8 @@ export default class Settings extends SerializableBase {
 			shouldSave = true;
 		}
 		const segmentation = settings.autoSegmentationSettings;
-		if (
-			'whisperModel' in segmentation &&
-			typeof segmentation.whisperModel === 'string' &&
-			!segmentation.legacyWhisperModel
-		) {
-			segmentation.legacyWhisperModel =
-				segmentation.whisperModel as AutoSegmentationSettings['legacyWhisperModel'];
-		}
-		for (const key of ['includeWordByWord', 'whisperModel', 'surahSplitterSurah'] as const) {
-			if (key in segmentation) {
-				Reflect.deleteProperty(segmentation, key);
-				shouldSave = true;
-			}
-		}
-		if (
-			[
-				'open_multi_aligner',
-				'legacy_whisper',
-				'muaalem_local',
-				'surah_splitter',
-				'quran_word_timing_old'
-			].includes(segmentation.localAsrMode)
-		) {
-			segmentation.localAsrMode = 'quran_word_timing';
-			segmentation.multiAlignerModel = 'Base';
-			segmentation.includeWbwTimestamps = true;
+		if (!['quran_word_timing', 'multi_aligner'].includes(segmentation.localAsrMode)) {
+			segmentation.localAsrMode = defaults.autoSegmentationSettings.localAsrMode;
 			shouldSave = true;
 		}
 		for (const [key, value] of Object.entries(defaults.autoSegmentationSettings)) {
@@ -669,19 +613,6 @@ export default class Settings extends SerializableBase {
 		}
 
 		if (
-			previousVersion === '3.6.14' &&
-			settings.persistentUiState.projectEditorLayout.videoEditorPanelWidth === 300
-		) {
-			settings.persistentUiState.projectEditorLayout.videoEditorPanelWidth =
-				DEFAULT_PROJECT_EDITOR_LAYOUT.videoEditorPanelWidth;
-			shouldSave = true;
-		}
-		if ('chunkSize' in settings.exportSettings) {
-			delete settings.exportSettings.chunkSize;
-			shouldSave = true;
-		}
-
-		if (
 			typeof settings.exportSettings.batchSize !== 'number' ||
 			Number.isNaN(settings.exportSettings.batchSize)
 		) {
@@ -761,11 +692,6 @@ export default class Settings extends SerializableBase {
 		) {
 			settings.exportSettings.quranCaptionPromotionPosition =
 				Settings.DEFAULT_EXPORT_SETTINGS.quranCaptionPromotionPosition;
-			shouldSave = true;
-		}
-
-		if ('chunkSize' in (settings.exportSettings as Record<string, unknown>)) {
-			delete (settings.exportSettings as Record<string, unknown>).chunkSize;
 			shouldSave = true;
 		}
 

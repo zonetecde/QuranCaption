@@ -110,7 +110,6 @@ export class VideoStyleFactory {
 	 */
 	static async createDefaultCollections(kind: ProjectKind = 'recitation'): Promise<StylesData[]> {
 		const globalStyles = new StylesData('global', await loadStyleCategoryDefinitions('global'));
-		await globalStyles.loadCompositeStyles();
 		if (kind === 'speech') {
 			globalStyles.setStyle('reciter-name-vertical-position', -425);
 			globalStyles.setStyle('overlay-opacity', 0.86);
@@ -148,6 +147,6 @@ export class VideoStyleFactory {
 	 * @returns {Category} Catégorie prête à être ajoutée.
 	 */
 	static createCustomCategory(): Category {
-		return readText({ values: {} }, 0, true);
+		return readText({ values: {} }, true);
 	}
 }

@@ -38,63 +38,6 @@ export function normalizeTimedOverlayRanges(value: unknown, sort = true): TimedO
 }
 
 /**
- * Retourne les plages modernes ou reconstruit l'ancienne plage `start/end`.
- * @param {unknown} value Valeur du style `time-ranges`.
- * @param {unknown} legacyStartTime Ancienne valeur de début.
- * @param {unknown} legacyEndTime Ancienne valeur de fin.
- * @param {boolean} [sort=true] Trie les plages par apparition.
- * @returns {TimedOverlayRange[]} Plages temporelles normalisées.
- */
-export function getTimedOverlayRanges(
-	value: unknown,
-	legacyStartTime?: unknown,
-	legacyEndTime?: unknown,
-	sort = true
-): TimedOverlayRange[] {
-	const ranges = normalizeTimedOverlayRanges(value, sort);
-	if (ranges.length > 0) return ranges;
-
-	const startTime = toTimedOverlayTime(legacyStartTime);
-	const endTime = toTimedOverlayTime(legacyEndTime);
-	return startTime !== null && endTime !== null && endTime > startTime
-		? [{ startTime, endTime }]
-		: [];
-}
-
-/**
- * Résout les plages d'une collection de styles, avec compatibilité legacy.
- * @param {{id: string; value?: unknown}[]} styles Styles d'une catégorie.
- * @param {boolean} [sort=true] Trie les plages par apparition.
- * @returns {TimedOverlayRange[]} Plages temporelles normalisées.
- */
-export function getTimedOverlayRangesFromStyles(
-	styles: Array<{ id: string; value?: unknown }>,
-	sort = true
-): TimedOverlayRange[] {
-	const rangeStyle = styles.find((style) => style.id.endsWith('time-ranges'));
-	const startStyle = styles.find((style) => style.id.endsWith('time-appearance'));
-	const endStyle = styles.find((style) => style.id.endsWith('time-disappearance'));
-	return getTimedOverlayRanges(rangeStyle?.value, startStyle?.value, endStyle?.value, sort);
-}
-
-/**
- * Maintient la première plage legacy synchronisée avec les plages modernes.
- * @param {{id: string; value?: unknown}[]} styles Styles d'une catégorie ou d'une cible.
- * @param {TimedOverlayRange | undefined} range Première plage à recopier.
- * @returns {void}
- */
-export function syncTimedOverlayLegacyRange(
-	styles: Array<{ id: string; value?: unknown }>,
-	range?: TimedOverlayRange
-): void {
-	if (!range) return;
-	const startStyle = styles.find((style) => style.id.endsWith('time-appearance'));
-	const endStyle = styles.find((style) => style.id.endsWith('time-disappearance'));
-	if (startStyle) startStyle.value = range.startTime;
-	if (endStyle) endStyle.value = range.endTime;
-}
-
-/**
  * Modifie une borne sans invalider la durée minimale de la plage.
  * @param {TimedOverlayRange[]} ranges Plages actuelles.
  * @param {number} index Index de la plage à modifier.

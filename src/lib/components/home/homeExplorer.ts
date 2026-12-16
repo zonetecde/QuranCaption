@@ -229,7 +229,7 @@ export function resolveDropTargetUpdate(
 }
 
 /**
- * Normalizes legacy or missing values when the explorer reads project metadata.
+ * Checks project categories when the explorer reads project metadata.
  */
 export function getProjectType(project: Pick<ProjectDetail, 'projectType'>): ProjectType {
 	return project.projectType ?? DEFAULT_PROJECT_TYPE;

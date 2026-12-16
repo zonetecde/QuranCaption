@@ -1,5 +1,4 @@
 import { VideoStylePresetSerializer } from '$lib/classes/styles/VideoStylePresetSerializer';
-import { VideoStyleSchemaService } from '$lib/classes/styles/VideoStyleSchemaService';
 import {
 	applyStylePresetToProject,
 	getPresetTranslationTargets
@@ -247,8 +246,7 @@ it('assigns the three preset categories to a different edition without inheritin
 	applyStylePresetToProject({
 		data,
 		projectContent: destination,
-		translationAssignments: { Français: 'English' },
-		schema: await VideoStyleSchemaService.load(false)
+		translationAssignments: { Français: 'English' }
 	});
 	expect(
 		destination.videoStyle.getStylesOfTarget('Français-citation').getEffectiveValue('text-color', 1)

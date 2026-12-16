@@ -5,8 +5,7 @@ import { type CustomClip, CustomTextClip } from '$lib/classes/timeline/clips/Cli
 import type { StyleName } from '$lib/classes/styles';
 import { globalState } from '$lib/runes/globalState.svelte';
 import {
-	getTimedOverlayRanges,
-	syncTimedOverlayLegacyRange,
+	normalizeTimedOverlayRanges,
 	updateTimedOverlayRange,
 	type TimedOverlayRange
 } from '$lib/services/styles/TimedOverlayRanges';
@@ -24,8 +23,6 @@ type GlobalTimedOverlayConfig = {
 	label: string;
 	target?: string;
 	alwaysShowStyleId: StyleName;
-	startStyleId: StyleName;
-	endStyleId: StyleName;
 	rangesStyleId?: StyleName;
 	rangeIndex?: number;
 };
@@ -42,8 +39,6 @@ export class GlobalTimedOverlayTimelineClip {
 
 	private readonly target: string;
 	private readonly alwaysShowStyleId: StyleName;
-	private readonly startStyleId: StyleName;
-	private readonly endStyleId: StyleName;
 	private readonly rangesStyleId?: StyleName;
 	private readonly rangeIndex: number;
 
@@ -54,8 +49,6 @@ export class GlobalTimedOverlayTimelineClip {
 		this.type = 'Global Timed Overlay';
 		this.target = config.target ?? 'global';
 		this.alwaysShowStyleId = config.alwaysShowStyleId;
-		this.startStyleId = config.startStyleId;
-		this.endStyleId = config.endStyleId;
 		this.rangesStyleId = config.rangesStyleId;
 		this.rangeIndex = config.rangeIndex ?? 0;
 	}
@@ -66,32 +59,23 @@ export class GlobalTimedOverlayTimelineClip {
 	 */
 	private getRanges(): TimedOverlayRange[] {
 		const styles = globalState.getVideoStyle.getStylesOfTarget(this.target);
-		return getTimedOverlayRanges(
+		return normalizeTimedOverlayRanges(
 			this.rangesStyleId ? styles.findStyle(this.rangesStyleId)?.value : undefined,
-			styles.findStyle(this.startStyleId)?.value,
-			styles.findStyle(this.endStyleId)?.value,
 			false
 		);
 	}
 
 	/**
-	 * Enregistre les plages et maintient le premier intervalle legacy pour les anciens usages.
+	 * Enregistre les plages.
 	 * @param {TimedOverlayRange[]} ranges Plages à enregistrer.
 	 * @returns {void}
 	 */
 	private setRanges(ranges: TimedOverlayRange[]): void {
 		ProjectHistoryManager.begin('set timed overlay range');
 		try {
-			const firstRange = ranges[0];
 			const styles = globalState.getVideoStyle.getStylesOfTarget(this.target);
 			const rangeStyle = this.rangesStyleId ? styles.findStyle(this.rangesStyleId) : undefined;
 			if (rangeStyle) rangeStyle.value = ranges;
-			const timingStyles = styles.categories.find((category) =>
-				category.styles.some(
-					(style) => style.id === this.startStyleId || style.id === this.rangesStyleId
-				)
-			)?.styles;
-			syncTimedOverlayLegacyRange(timingStyles ?? [], firstRange);
 			globalState.updateVideoPreviewUI();
 		} finally {
 			ProjectHistoryManager.commit();
@@ -191,8 +175,6 @@ const GLOBAL_SURAH_NAME_TIMELINE_CONFIG: GlobalTimedOverlayConfig = {
 		return get(LL).editor.styleName['surah-name']();
 	},
 	alwaysShowStyleId: 'surah-name-always-show',
-	startStyleId: 'surah-name-time-appearance',
-	endStyleId: 'surah-name-time-disappearance',
 	rangesStyleId: 'surah-name-time-ranges'
 };
 
@@ -202,8 +184,6 @@ const GLOBAL_RECITER_NAME_TIMELINE_CONFIG: GlobalTimedOverlayConfig = {
 		return get(LL).editor.styleName['reciter-name']();
 	},
 	alwaysShowStyleId: 'reciter-name-always-show',
-	startStyleId: 'reciter-name-time-appearance',
-	endStyleId: 'reciter-name-time-disappearance',
 	rangesStyleId: 'reciter-name-time-ranges'
 };
 
@@ -213,8 +193,6 @@ const GLOBAL_AYAH_CONTAINER_TIMELINE_CONFIG: GlobalTimedOverlayConfig = {
 		return get(LL).editor.styleName['ayah-container']();
 	},
 	alwaysShowStyleId: 'always-show',
-	startStyleId: 'time-appearance',
-	endStyleId: 'time-disappearance',
 	rangesStyleId: 'ayah-container-time-ranges'
 };
 
@@ -227,10 +205,8 @@ function createTimedOverlayTimelineClips(
 	config: GlobalTimedOverlayConfig
 ): GlobalTimedOverlayTimelineClip[] {
 	const styles = globalState.getVideoStyle.getStylesOfTarget(config.target ?? 'global');
-	const ranges = getTimedOverlayRanges(
+	const ranges = normalizeTimedOverlayRanges(
 		config.rangesStyleId ? styles.findStyle(config.rangesStyleId)?.value : undefined,
-		styles.findStyle(config.startStyleId)?.value,
-		styles.findStyle(config.endStyleId)?.value,
 		false
 	);
 
@@ -300,8 +276,6 @@ export function getTimelineCustomClips(
 				}),
 				target: stylesData.target,
 				alwaysShowStyleId: 'always-show',
-				startStyleId: 'time-appearance',
-				endStyleId: 'time-disappearance',
 				rangesStyleId: 'time-ranges'
 			})
 		);

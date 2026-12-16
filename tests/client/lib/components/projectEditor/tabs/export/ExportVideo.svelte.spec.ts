@@ -11,7 +11,7 @@ import { ProjectHistoryManager } from '$lib/services/project/ProjectHistoryManag
 import { ExportKind } from '$lib/classes/export/Exportation.svelte';
 import ExportService from '$lib/services/export/ExportService';
 import Settings from '$lib/classes/settings/Settings.svelte';
-import { ExportState, ProjectEditorState } from '$lib/classes/project/ProjectEditorState.svelte';
+import { ProjectEditorState } from '$lib/classes/project/ProjectEditorState.svelte';
 import { Timeline } from '$lib/classes/timeline/Timeline.svelte';
 import { AssetTrack, SubtitleTrack } from '$lib/classes/timeline/tracks';
 import { TrackType } from '$lib/classes/enums';
@@ -206,39 +206,6 @@ test('persists promotion activation and position across projects and application
 	expect(JSON.parse(vi.mocked(writeTextFile).mock.calls.at(-1)![1]).exportSettings).toMatchObject({
 		includeQuranCaptionPromotion: false,
 		quranCaptionPromotionPosition: 'start'
-	});
-});
-
-test('defaults legacy settings to disabled and ignores old project-specific promotion choices', async () => {
-	const saved = globalState.settings!.toJSON();
-	const exportSettings = saved.exportSettings as Record<string, unknown>;
-	delete exportSettings.includeQuranCaptionPromotion;
-	delete exportSettings.quranCaptionPromotionPosition;
-	vi.mocked(readTextFile).mockResolvedValue(JSON.stringify(saved));
-	globalState.settings = undefined;
-	await Settings.load();
-	expect(globalState.settings!.exportSettings).toMatchObject({
-		includeQuranCaptionPromotion: false,
-		quranCaptionPromotionPosition: 'end'
-	});
-	globalState.currentProject!.projectEditorState.export = ExportState.fromJSON({
-		includeQuranCaptionPromotion: true,
-		quranCaptionPromotionPosition: 'start'
-	}) as ExportState;
-	const component = render(ExportVideo);
-	await expect
-		.element(
-			component.getByRole('checkbox', {
-				name: get(LL).export.addQuranCaptionPromotion(),
-				exact: false
-			})
-		)
-		.not.toBeChecked();
-	expect(globalState.getExportState.toJSON()).not.toHaveProperty('includeQuranCaptionPromotion');
-	expect(globalState.getExportState.toJSON()).not.toHaveProperty('quranCaptionPromotionPosition');
-	expect(JSON.parse(vi.mocked(writeTextFile).mock.calls.at(-1)![1]).exportSettings).toMatchObject({
-		includeQuranCaptionPromotion: false,
-		quranCaptionPromotionPosition: 'end'
 	});
 });
 

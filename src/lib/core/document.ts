@@ -230,7 +230,7 @@ function validTrackPresentation(value: unknown): value is TrackPresentation {
  * Contrôle le contrat commun avant toute hydratation ou écriture.
  * @param {unknown} value Fichier V4 décodé.
  * @param {string | readonly string[]} kinds Natures prises en charge par le consommateur.
- * @returns {ProjectFile} Données validées. Les anciens repères vides sont écartés.
+ * @returns {ProjectFile} Données validées.
  */
 export function readProjectFile(value: unknown, kinds: string | readonly string[]): ProjectFile {
 	const file = value as ProjectFile;
@@ -251,20 +251,8 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 		!record(file.preferences)
 	)
 		throw new TypeError('Invalid V4 project');
-	const storedTimeline = content.timeline;
-	validateTracks(storedTimeline.tracks);
-	// Les anciens repères de silence n'occupent plus de place dans la piste de sous-titres.
-	const subtitleTrack = storedTimeline.tracks.find((track) => track.type === 'Subtitle');
-	const timeline = subtitleTrack?.clips.some((clip) => clip?.type === 'Silence')
-		? {
-				...storedTimeline,
-				tracks: storedTimeline.tracks.map((track) =>
-					track === subtitleTrack
-						? { ...track, clips: track.clips.filter((clip) => clip?.type !== 'Silence') }
-						: track
-				)
-			}
-		: storedTimeline;
+	const timeline = content.timeline;
+	validateTracks(timeline.tracks);
 	for (const [id, type] of [
 		[timeline.analysisTrackId, 'Audio'],
 		[timeline.videoTrackId, 'Video']
@@ -464,7 +452,7 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 					if (alignment != null && (!record(alignment) || !validWordTimings(alignment.words)))
 						throw new TypeError('Invalid speech timing');
 				}
-				if (track.type === 'CustomClip' && !['Custom Text', 'Custom Image'].includes(clip.type))
+				if (track.type === 'CustomClip' && clip.type !== 'Custom Text')
 					throw new TypeError('Invalid overlay');
 			}
 			if (
@@ -506,5 +494,5 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 				throw new TypeError('Invalid verse');
 		}
 	}
-	return timeline === storedTimeline ? file : { ...file, content: { ...content, timeline } };
+	return file;
 }

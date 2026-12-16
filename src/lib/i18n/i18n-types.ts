@@ -18,10 +18,6 @@ export type Translations = RootTranslation;
 type RootTranslation = {
 	editor: {
 		/**
-		 * S​k​i​p​ ​Q​C​1​ ​p​r​o​j​e​c​t​s
-		 */
-		skipLegacyProjects: string;
-		/**
 		 * S​h​o​w​ ​v​i​d​e​o​ ​i​n​ ​p​r​e​v​i​e​w
 		 */
 		showVideoPreview: string;
@@ -5159,14 +5155,6 @@ type RootTranslation = {
 			 */
 			'surah-name-always-show': string;
 			/**
-			 * T​i​m​e​ ​A​p​p​e​a​r​a​n​c​e
-			 */
-			'surah-name-time-appearance': string;
-			/**
-			 * T​i​m​e​ ​D​i​s​a​p​p​e​a​r​a​n​c​e
-			 */
-			'surah-name-time-disappearance': string;
-			/**
 			 * V​e​r​t​i​c​a​l​ ​P​o​s​i​t​i​o​n
 			 */
 			'surah-name-vertical-position': string;
@@ -5218,14 +5206,6 @@ type RootTranslation = {
 			 * A​l​w​a​y​s​ ​S​h​o​w
 			 */
 			'reciter-name-always-show': string;
-			/**
-			 * T​i​m​e​ ​A​p​p​e​a​r​a​n​c​e
-			 */
-			'reciter-name-time-appearance': string;
-			/**
-			 * T​i​m​e​ ​D​i​s​a​p​p​e​a​r​a​n​c​e
-			 */
-			'reciter-name-time-disappearance': string;
 			/**
 			 * V​e​r​t​i​c​a​l​ ​P​o​s​i​t​i​o​n
 			 */
@@ -5319,14 +5299,6 @@ type RootTranslation = {
 			 */
 			'always-show': string;
 			/**
-			 * T​i​m​e​ ​A​p​p​e​a​r​a​n​c​e
-			 */
-			'time-appearance': string;
-			/**
-			 * T​i​m​e​ ​D​i​s​a​p​p​e​a​r​a​n​c​e
-			 */
-			'time-disappearance': string;
-			/**
 			 * D​i​s​p​l​a​y​ ​s​a​l​a​w​a​t​ ​a​s​ ​ﷺ
 			 */
 			'salawat-as-symbol': string;
@@ -5354,14 +5326,6 @@ type RootTranslation = {
 			 * A​l​w​a​y​s​ ​S​h​o​w
 			 */
 			'speaker-name-always-show': string;
-			/**
-			 * T​i​m​e​ ​A​p​p​e​a​r​a​n​c​e
-			 */
-			'speaker-name-time-appearance': string;
-			/**
-			 * T​i​m​e​ ​D​i​s​a​p​p​e​a​r​a​n​c​e
-			 */
-			'speaker-name-time-disappearance': string;
 			/**
 			 * V​e​r​t​i​c​a​l​ ​P​o​s​i​t​i​o​n
 			 */
@@ -5969,14 +5933,6 @@ type RootTranslation = {
 			 */
 			'surah-name-always-show': string;
 			/**
-			 * C​h​a​n​g​e​ ​t​h​e​ ​t​i​m​e​ ​w​h​e​r​e​ ​t​h​e​ ​S​u​r​a​h​ ​n​a​m​e​ ​a​p​p​e​a​r​s
-			 */
-			'surah-name-time-appearance': string;
-			/**
-			 * C​h​a​n​g​e​ ​t​h​e​ ​t​i​m​e​ ​w​h​e​r​e​ ​t​h​e​ ​S​u​r​a​h​ ​n​a​m​e​ ​d​i​s​a​p​p​e​a​r​s
-			 */
-			'surah-name-time-disappearance': string;
-			/**
 			 * C​h​a​n​g​e​ ​t​h​e​ ​v​e​r​t​i​c​a​l​ ​p​o​s​i​t​i​o​n​ ​o​f​ ​t​h​e​ ​s​u​r​a​h​ ​n​a​m​e​ ​(​p​i​x​e​l​s​ ​f​r​o​m​ ​c​e​n​t​e​r​)
 			 */
 			'surah-name-vertical-position': string;
@@ -6028,14 +5984,6 @@ type RootTranslation = {
 			 * A​l​w​a​y​s​ ​s​h​o​w​ ​t​h​e​ ​R​e​c​i​t​e​r​ ​n​a​m​e​ ​(​i​g​n​o​r​e​ ​t​i​m​i​n​g​)
 			 */
 			'reciter-name-always-show': string;
-			/**
-			 * C​h​a​n​g​e​ ​t​h​e​ ​t​i​m​e​ ​w​h​e​r​e​ ​t​h​e​ ​R​e​c​i​t​e​r​ ​n​a​m​e​ ​a​p​p​e​a​r​s
-			 */
-			'reciter-name-time-appearance': string;
-			/**
-			 * C​h​a​n​g​e​ ​t​h​e​ ​t​i​m​e​ ​w​h​e​r​e​ ​t​h​e​ ​R​e​c​i​t​e​r​ ​n​a​m​e​ ​d​i​s​a​p​p​e​a​r​s
-			 */
-			'reciter-name-time-disappearance': string;
 			/**
 			 * C​h​a​n​g​e​ ​t​h​e​ ​v​e​r​t​i​c​a​l​ ​p​o​s​i​t​i​o​n​ ​o​f​ ​t​h​e​ ​r​e​c​i​t​e​r​ ​n​a​m​e​ ​(​p​i​x​e​l​s​ ​f​r​o​m​ ​c​e​n​t​e​r​)
 			 */
@@ -6129,14 +6077,6 @@ type RootTranslation = {
 			 */
 			'always-show': string;
 			/**
-			 * C​h​a​n​g​e​ ​t​h​e​ ​t​i​m​e​ ​w​h​e​r​e​ ​i​t​ ​a​p​p​e​a​r​s
-			 */
-			'time-appearance': string;
-			/**
-			 * C​h​a​n​g​e​ ​t​h​e​ ​t​i​m​e​ ​w​h​e​r​e​ ​i​t​ ​d​i​s​a​p​p​e​a​r​s
-			 */
-			'time-disappearance': string;
-			/**
 			 * D​i​s​p​l​a​y​ ​c​o​m​p​l​e​t​e​ ​A​r​a​b​i​c​ ​p​r​a​y​e​r​s​ ​o​n​ ​t​h​e​ ​P​r​o​p​h​e​t​ ​a​s​ ​ﷺ​ ​w​i​t​h​o​u​t​ ​c​h​a​n​g​i​n​g​ ​t​h​e​ ​s​o​u​r​c​e​ ​t​e​x​t​ ​o​r​ ​w​o​r​d​ ​t​i​m​i​n​g​s​.​ ​A​p​p​l​i​e​s​ ​t​o​ ​n​o​r​m​a​l​ ​t​e​x​t​ ​a​n​d​ ​q​u​o​t​a​t​i​o​n​s​.
 			 */
 			'salawat-as-symbol': string;
@@ -6156,14 +6096,6 @@ type RootTranslation = {
 			 * A​l​w​a​y​s​ ​s​h​o​w​ ​t​h​e​ ​S​p​e​a​k​e​r​ ​n​a​m​e​ ​(​i​g​n​o​r​e​ ​t​i​m​i​n​g​)
 			 */
 			'speaker-name-always-show': string;
-			/**
-			 * C​h​a​n​g​e​ ​t​h​e​ ​t​i​m​e​ ​w​h​e​r​e​ ​t​h​e​ ​S​p​e​a​k​e​r​ ​n​a​m​e​ ​a​p​p​e​a​r​s
-			 */
-			'speaker-name-time-appearance': string;
-			/**
-			 * C​h​a​n​g​e​ ​t​h​e​ ​t​i​m​e​ ​w​h​e​r​e​ ​t​h​e​ ​S​p​e​a​k​e​r​ ​n​a​m​e​ ​d​i​s​a​p​p​e​a​r​s
-			 */
-			'speaker-name-time-disappearance': string;
 			/**
 			 * C​h​a​n​g​e​ ​t​h​e​ ​v​e​r​t​i​c​a​l​ ​p​o​s​i​t​i​o​n​ ​o​f​ ​t​h​e​ ​s​p​e​a​k​e​r​ ​n​a​m​e​ ​(​p​i​x​e​l​s​ ​f​r​o​m​ ​c​e​n​t​e​r​)
 			 */
@@ -13451,105 +13383,6 @@ type RootTranslation = {
 		 */
 		export: string;
 	};
-	migration: {
-		/**
-		 * M​i​g​r​a​t​i​o​n​ ​C​o​m​p​l​e​t​e​!
-		 */
-		migrationComplete: string;
-		/**
-		 * M​i​g​r​a​t​i​n​g​ ​P​r​o​j​e​c​t​s​.​.​.
-		 */
-		migratingProjects: string;
-		/**
-		 * Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​V​3​ ​M​i​g​r​a​t​i​o​n
-		 */
-		v3Migration: string;
-		/**
-		 * Y​o​u​r​ ​p​r​o​j​e​c​t​s​ ​h​a​v​e​ ​b​e​e​n​ ​i​m​p​o​r​t​e​d
-		 */
-		projectsImported: string;
-		/**
-		 * P​l​e​a​s​e​ ​w​a​i​t​ ​w​h​i​l​e​ ​w​e​ ​i​m​p​o​r​t​ ​y​o​u​r​ ​p​r​o​j​e​c​t​s
-		 */
-		pleaseWaitImporting: string;
-		/**
-		 * I​m​p​o​r​t​ ​y​o​u​r​ ​V​2​ ​p​r​o​j​e​c​t​s​ ​t​o​ ​V​3
-		 */
-		importV2ToV3: string;
-		/**
-		 * P​r​o​j​e​c​t​s​ ​F​o​u​n​d
-		 */
-		projectsFound: string;
-		/**
-		 * R​e​a​d​y​ ​t​o​ ​b​e​ ​i​m​p​o​r​t​e​d​ ​f​r​o​m​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​V​2
-		 */
-		readyToImport: string;
-		/**
-		 * W​h​a​t​ ​w​i​l​l​ ​b​e​ ​i​m​p​o​r​t​e​d
-		 */
-		whatWillBeImported: string;
-		/**
-		 * P​r​o​j​e​c​t​ ​a​s​s​e​t​s​ ​a​n​d​ ​t​i​m​e​l​i​n​e
-		 */
-		projectAssets: string;
-		/**
-		 * A​l​l​ ​y​o​u​r​ ​a​u​d​i​o​/​v​i​d​e​o​ ​f​i​l​e​s​ ​a​n​d​ ​s​u​b​t​i​t​l​e​ ​t​i​m​i​n​g
-		 */
-		projectAssetsDesc: string;
-		/**
-		 * T​r​a​n​s​l​a​t​i​o​n​s
-		 */
-		translations: string;
-		/**
-		 * Y​o​u​r​ ​s​e​l​e​c​t​e​d​ ​t​r​a​n​s​l​a​t​i​o​n​ ​e​d​i​t​i​o​n​s
-		 */
-		translationsDesc: string;
-		/**
-		 * S​t​y​l​e​ ​l​i​m​i​t​a​t​i​o​n​s
-		 */
-		styleLimitations: string;
-		/**
-		 * V​i​d​e​o​ ​s​t​y​l​e​s​ ​w​i​l​l​ ​b​e​ ​r​e​s​e​t​ ​t​o​ ​d​e​f​a​u​l​t​ ​s​e​t​t​i​n​g​s
-		 */
-		styleLimitationsDesc: string;
-		/**
-		 * C​u​s​t​o​m​ ​t​e​x​t​s
-		 */
-		customTexts: string;
-		/**
-		 * C​u​s​t​o​m​ ​t​e​x​t​ ​c​l​i​p​s​ ​w​i​l​l​ ​b​e​ ​s​k​i​p​p​e​d
-		 */
-		customTextsDesc: string;
-		/**
-		 * I​n​t​e​r​n​e​t​ ​C​o​n​n​e​c​t​i​o​n​ ​R​e​q​u​i​r​e​d
-		 */
-		internetRequired: string;
-		/**
-		 * A​n​ ​a​c​t​i​v​e​ ​i​n​t​e​r​n​e​t​ ​c​o​n​n​e​c​t​i​o​n​ ​i​s​ ​n​e​e​d​e​d​ ​t​o​ ​d​o​w​n​l​o​a​d​ ​r​e​c​i​t​e​r​ ​d​a​t​a​ ​a​n​d​ ​Q​u​r​a​n​ ​t​e​x​t​ ​d​u​r​i​n​g​ ​m​i​g​r​a​t​i​o​n​.
-		 */
-		internetRequiredDesc: string;
-		/**
-		 * I​m​p​o​r​t​ ​P​r​o​g​r​e​s​s
-		 */
-		importProgress: string;
-		/**
-		 * P​r​o​c​e​s​s​i​n​g​:
-		 */
-		processing: string;
-		/**
-		 * C​o​u​l​d​ ​n​o​t​ ​f​i​n​d​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​ ​V​2​ ​d​a​t​a​ ​d​i​r​e​c​t​o​r​y
-		 */
-		couldNotFindV2Data: string;
-		/**
-		 * F​a​i​l​e​d​ ​t​o​ ​i​m​p​o​r​t​:​ ​{​n​a​m​e​}
-		 * @param {unknown} name
-		 */
-		failedToImport: RequiredParams<'name'>;
-		/**
-		 * M​i​g​r​a​t​i​o​n​ ​p​r​o​c​e​s​s​ ​f​a​i​l​e​d​.​ ​P​l​e​a​s​e​ ​t​r​y​ ​a​g​a​i​n​.
-		 */
-		migrationFailed: string;
-	};
 	donation: {
 		/**
 		 * S​u​p​p​o​r​t​ ​t​h​e​ ​f​u​t​u​r​e​ ​o​f​ ​Q​u​r​a​n​ ​C​a​p​t​i​o​n​.
@@ -13656,10 +13489,6 @@ type RootTranslation = {
 
 export type TranslationFunctions = {
 	editor: {
-		/**
-		 * Skip QC1 projects
-		 */
-		skipLegacyProjects: () => LocalizedString;
 		/**
 		 * Show video in preview
 		 */
@@ -18727,14 +18556,6 @@ export type TranslationFunctions = {
 			 */
 			'surah-name-always-show': () => LocalizedString;
 			/**
-			 * Time Appearance
-			 */
-			'surah-name-time-appearance': () => LocalizedString;
-			/**
-			 * Time Disappearance
-			 */
-			'surah-name-time-disappearance': () => LocalizedString;
-			/**
 			 * Vertical Position
 			 */
 			'surah-name-vertical-position': () => LocalizedString;
@@ -18786,14 +18607,6 @@ export type TranslationFunctions = {
 			 * Always Show
 			 */
 			'reciter-name-always-show': () => LocalizedString;
-			/**
-			 * Time Appearance
-			 */
-			'reciter-name-time-appearance': () => LocalizedString;
-			/**
-			 * Time Disappearance
-			 */
-			'reciter-name-time-disappearance': () => LocalizedString;
 			/**
 			 * Vertical Position
 			 */
@@ -18887,14 +18700,6 @@ export type TranslationFunctions = {
 			 */
 			'always-show': () => LocalizedString;
 			/**
-			 * Time Appearance
-			 */
-			'time-appearance': () => LocalizedString;
-			/**
-			 * Time Disappearance
-			 */
-			'time-disappearance': () => LocalizedString;
-			/**
 			 * Display salawat as ﷺ
 			 */
 			'salawat-as-symbol': () => LocalizedString;
@@ -18922,14 +18727,6 @@ export type TranslationFunctions = {
 			 * Always Show
 			 */
 			'speaker-name-always-show': () => LocalizedString;
-			/**
-			 * Time Appearance
-			 */
-			'speaker-name-time-appearance': () => LocalizedString;
-			/**
-			 * Time Disappearance
-			 */
-			'speaker-name-time-disappearance': () => LocalizedString;
 			/**
 			 * Vertical Position
 			 */
@@ -19537,14 +19334,6 @@ export type TranslationFunctions = {
 			 */
 			'surah-name-always-show': () => LocalizedString;
 			/**
-			 * Change the time where the Surah name appears
-			 */
-			'surah-name-time-appearance': () => LocalizedString;
-			/**
-			 * Change the time where the Surah name disappears
-			 */
-			'surah-name-time-disappearance': () => LocalizedString;
-			/**
 			 * Change the vertical position of the surah name (pixels from center)
 			 */
 			'surah-name-vertical-position': () => LocalizedString;
@@ -19596,14 +19385,6 @@ export type TranslationFunctions = {
 			 * Always show the Reciter name (ignore timing)
 			 */
 			'reciter-name-always-show': () => LocalizedString;
-			/**
-			 * Change the time where the Reciter name appears
-			 */
-			'reciter-name-time-appearance': () => LocalizedString;
-			/**
-			 * Change the time where the Reciter name disappears
-			 */
-			'reciter-name-time-disappearance': () => LocalizedString;
 			/**
 			 * Change the vertical position of the reciter name (pixels from center)
 			 */
@@ -19697,14 +19478,6 @@ export type TranslationFunctions = {
 			 */
 			'always-show': () => LocalizedString;
 			/**
-			 * Change the time where it appears
-			 */
-			'time-appearance': () => LocalizedString;
-			/**
-			 * Change the time where it disappears
-			 */
-			'time-disappearance': () => LocalizedString;
-			/**
 			 * Display complete Arabic prayers on the Prophet as ﷺ without changing the source text or word timings. Applies to normal text and quotations.
 			 */
 			'salawat-as-symbol': () => LocalizedString;
@@ -19724,14 +19497,6 @@ export type TranslationFunctions = {
 			 * Always show the Speaker name (ignore timing)
 			 */
 			'speaker-name-always-show': () => LocalizedString;
-			/**
-			 * Change the time where the Speaker name appears
-			 */
-			'speaker-name-time-appearance': () => LocalizedString;
-			/**
-			 * Change the time where the Speaker name disappears
-			 */
-			'speaker-name-time-disappearance': () => LocalizedString;
 			/**
 			 * Change the vertical position of the speaker name (pixels from center)
 			 */
@@ -26822,104 +26587,6 @@ export type TranslationFunctions = {
 		 * Export
 		 */
 		export: () => LocalizedString;
-	};
-	migration: {
-		/**
-		 * Migration Complete!
-		 */
-		migrationComplete: () => LocalizedString;
-		/**
-		 * Migrating Projects...
-		 */
-		migratingProjects: () => LocalizedString;
-		/**
-		 * Quran Caption V3 Migration
-		 */
-		v3Migration: () => LocalizedString;
-		/**
-		 * Your projects have been imported
-		 */
-		projectsImported: () => LocalizedString;
-		/**
-		 * Please wait while we import your projects
-		 */
-		pleaseWaitImporting: () => LocalizedString;
-		/**
-		 * Import your V2 projects to V3
-		 */
-		importV2ToV3: () => LocalizedString;
-		/**
-		 * Projects Found
-		 */
-		projectsFound: () => LocalizedString;
-		/**
-		 * Ready to be imported from Quran Caption V2
-		 */
-		readyToImport: () => LocalizedString;
-		/**
-		 * What will be imported
-		 */
-		whatWillBeImported: () => LocalizedString;
-		/**
-		 * Project assets and timeline
-		 */
-		projectAssets: () => LocalizedString;
-		/**
-		 * All your audio/video files and subtitle timing
-		 */
-		projectAssetsDesc: () => LocalizedString;
-		/**
-		 * Translations
-		 */
-		translations: () => LocalizedString;
-		/**
-		 * Your selected translation editions
-		 */
-		translationsDesc: () => LocalizedString;
-		/**
-		 * Style limitations
-		 */
-		styleLimitations: () => LocalizedString;
-		/**
-		 * Video styles will be reset to default settings
-		 */
-		styleLimitationsDesc: () => LocalizedString;
-		/**
-		 * Custom texts
-		 */
-		customTexts: () => LocalizedString;
-		/**
-		 * Custom text clips will be skipped
-		 */
-		customTextsDesc: () => LocalizedString;
-		/**
-		 * Internet Connection Required
-		 */
-		internetRequired: () => LocalizedString;
-		/**
-		 * An active internet connection is needed to download reciter data and Quran text during migration.
-		 */
-		internetRequiredDesc: () => LocalizedString;
-		/**
-		 * Import Progress
-		 */
-		importProgress: () => LocalizedString;
-		/**
-		 * Processing:
-		 */
-		processing: () => LocalizedString;
-		/**
-		 * Could not find Quran Caption V2 data directory
-		 */
-		couldNotFindV2Data: () => LocalizedString;
-		/**
-		 * Failed to import: {name}
-		 */
-		failedToImport: (arg: { name: unknown }) => LocalizedString;
-		/**
-		 * Migration process failed. Please try again.
-		 */
-		migrationFailed: () => LocalizedString;
 	};
 	donation: {
 		/**

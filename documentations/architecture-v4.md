@@ -244,7 +244,7 @@ processus.
 | Rendu                           | Partager `nativeProject`, `nativeCaptions` et les conversions CSS. Garder le contrat Rust et les coordinateurs adaptés à chaque plateforme.                                                                                                         |
 | Interface                       | Regrouper les sélecteurs partagés, les contrôles personnalisés et les modales par usage. Partager le calcul de disposition des clips. Distinguer espace disponible, présence du tactile, commandes tactiles et capacités natives.                   |
 | Lots                            | Rassembler services et lecture CSV dans `services/batch`. Sérialiser les modifications d'un même fichier pour éviter qu'un lot remplace la révision ouverte.                                                                                        |
-| Compatibilité                   | Limiter les parcours historiques aux imports explicites et références de tests. Aucune conversion V3 vers V4. Le tutoriel livré est une donnée exemple V4.                                                                                          |
+| Compatibilité                   | Seul le format V4 courant est pris en charge. Actualiser le tutoriel lors des changements de format. La migration V3 attend la stabilisation de la V4.                                                                                              |
 
 ## Temps, pistes et liens
 

@@ -29,17 +29,6 @@ export function getOverlayLayerOrder(
 }
 
 /**
- * Complète les informations Z absentes sans modifier un ordre déjà enregistré.
- * @param {ProjectContent} content Contenu chargé ou créé.
- * @returns {boolean} Vrai si les informations Z ont été initialisées.
- */
-export function ensureOverlayLayerOrder(content: ProjectContent): boolean {
-	if (content.overlayLayerOrder?.length) return false;
-	content.overlayLayerOrder = getOverlayLayerOrder(content, []);
-	return true;
-}
-
-/**
  * Calcule une profondeur au-dessus des fonds et sous le cadre vidéo.
  * @param {string} id Identifiant du calque.
  * @param {string[]} order Ordre des calques de la révision à afficher.

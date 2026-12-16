@@ -30,7 +30,6 @@ function createMockVideoStyle() {
 	};
 
 	return {
-		ensureStylesSchemaUpToDate: vi.fn().mockResolvedValue(undefined),
 		doesTargetStyleExist: vi.fn().mockReturnValue(true),
 		addStylesForEdition: vi.fn().mockResolvedValue(undefined),
 		getStylesOfTarget: vi.fn().mockReturnValue(target)

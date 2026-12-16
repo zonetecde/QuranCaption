@@ -1,5 +1,4 @@
 export default {
-	skipLegacyProjects: 'Lewati proyek QC1',
 	showVideoPreview: 'Tampilkan video dalam pratinjau',
 	videoEditor: 'Editor video',
 	subtitlesEditor: 'Editor takarir',

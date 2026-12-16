@@ -2,35 +2,19 @@ import { Category } from './Category.svelte';
 import { StylesData } from './StylesData.svelte';
 import type { Style } from './Style.svelte';
 import type { StyleName, StyleKeyframe, StyleOverrideValue } from './types';
-import { legacyCurve } from './styleRuntime';
 import {
 	loadStyleCategoryDefinitions,
-	loadCompositeStyleDefinitions,
 	loadCustomStyleCategoryDefinition
 } from '$lib/services/styles/StyleDefinitionCatalog';
-import {
-	getTimedOverlayRangesFromStyles,
-	normalizeTimedOverlayRanges
-} from '$lib/services/styles/TimedOverlayRanges';
+import { normalizeTimedOverlayRanges } from '$lib/services/styles/TimedOverlayRanges';
 import { Utilities } from '$lib/core/Utilities';
 
 type Data = Record<string, unknown>;
 type Values = { values: Data; curves?: Record<string, StyleKeyframe[]> };
-type OldProperty = { id: string; value: Style['value']; keyframes?: StyleKeyframe[] };
-type Stored = Partial<Values> & {
-	categories?: { styles: OldProperty[] }[];
-	styles?: OldProperty[];
+type Stored = Values & {
 	overrides?: StylesData['overrides'];
 	overrideKeyframes?: StylesData['overrideKeyframes'];
 };
-
-// Les identifiants persistants restent stables quand seul le libellé change.
-const renamed: Readonly<Record<string, StyleName>> = {};
-
-/** @param {string} id Identifiant sauvegardé. @returns {string} Identifiant actuel. */
-function currentId(id: string): string {
-	return Object.hasOwn(renamed, id) ? renamed[id] : id;
-}
 
 /** @param {Style[]} properties Propriétés directes. @returns {Values} Valeurs de base et courbes non vides. */
 function collect(properties: Style[]): Values {
@@ -79,12 +63,6 @@ function checked(style: Style, value: unknown): Style['value'] {
 		if (ranges.length === value.length) return ranges;
 	}
 	if (
-		typeof value === 'number' &&
-		typeof style.value === 'string' &&
-		style.options?.includes(String(value))
-	)
-		return String(value);
-	if (
 		style.valueType === 'dimension' &&
 		value &&
 		typeof value === 'object' &&
@@ -98,148 +76,74 @@ function checked(style: Style, value: unknown): Style['value'] {
 }
 
 /** @param {Style} style Propriété courante. @param {StyleKeyframe[]} keys Courbe lue.
- * @param {number|undefined} fade Ancienne durée. @param {Style['value']} base Valeur de départ.
- * @returns {StyleKeyframe[]} Courbe contrôlée dans le repère du projet. */
-function curve(
-	style: Style,
-	keys: StyleKeyframe[],
-	fade: number | undefined,
-	base: Style['value']
-): StyleKeyframe[] {
-	const ordered = keys
-		.map(({ time, value }) => {
-			if (!Number.isFinite(time)) throw new TypeError('Invalid keyframe time');
-			return { time, value: checked(style, value) };
-		})
-		.sort((a, b) => a.time - b.time);
-	return fade === undefined ? ordered : legacyCurve(style.id, ordered, base, fade);
+ * @returns {StyleKeyframe[]} Courbe dans le repère du projet. */
+function curve(style: Style, keys: StyleKeyframe[]): StyleKeyframe[] {
+	let previous = -Infinity;
+	return keys.map(({ time, value }) => {
+		if (!Number.isFinite(time) || time <= previous) throw new TypeError('Invalid keyframe time');
+		previous = time;
+		return { time, value: checked(style, value) };
+	});
 }
 
-/** @param {Stored} block Données anciennes ou compactes. @param {Style[]} styles Catalogue courant.
- * @param {number} fade Ancien fondu par défaut. @returns {void} */
-function restore(block: Stored, styles: Style[], fade: number): void {
-	const legacy = block.styles ?? block.categories?.flatMap((c) => c.styles) ?? [];
-	const values = new Map<string, unknown>();
-	const keys = new Map<string, StyleKeyframe[]>();
-	for (const item of legacy) {
-		const id = item.id.startsWith('custom-text-composite-')
-			? 'custom-text-composite'
-			: currentId(item.id);
-		values.set(id, item.value);
-		if (item.keyframes?.length) keys.set(id, item.keyframes);
-	}
-	for (const [id, value] of Object.entries(block.values ?? {})) values.set(currentId(id), value);
-	for (const [id, frames] of Object.entries(block.curves ?? {})) keys.set(currentId(id), frames);
-	if (!block.values) {
-		if (!values.has('fit-text-to-box')) {
-			values.set('fit-text-to-box', Number(values.get('max-height')) > 0);
-			const height = keys.get('max-height');
-			if (height)
-				keys.set(
-					'fit-text-to-box',
-					height.map(({ time, value }) => ({ time, value: Number(value) > 0 }))
-				);
-		}
-		for (const id of ['fade-in', 'fade-out'])
-			if (!values.has(id)) values.set(id, block.styles ? fade : fade / 2);
-		if (!values.has('riwayah') && values.get('mushaf-style') === 'Warsh') {
-			values.set('riwayah', 'Warsh');
-			values.set('mushaf-style', 'Uthmani');
-			values.set('font-family', 'warsh10');
-		}
-	}
+/** @param {Values} block Valeurs du document. @param {Style[]} styles Catalogue courant.
+ * @returns {void} Applique les valeurs aux propriétés connues. */
+function restore(block: Values, styles: Style[]): void {
+	const { values, curves } = block;
+	if (!values || typeof values !== 'object' || Array.isArray(values))
+		throw new TypeError('Invalid style values');
 	for (const style of styles) {
-		const id = style.id;
-		const value = values.get(id);
-		if (style.valueType === 'composite') {
-			if (value && typeof value === 'object')
-				restore(
-					Array.isArray(value) ? { styles: value } : (value as Stored),
-					style.value as Style[],
-					fade
-				);
-			continue;
+		const value = values[style.id];
+		if (value !== undefined) {
+			if (style.valueType === 'composite') restore(value as Values, style.value as Style[]);
+			else style.value = checked(style, value);
 		}
-		if (value !== undefined) style.value = checked(style, value);
-		else if (!block.values && id.endsWith('time-ranges')) {
-			const ranges = getTimedOverlayRangesFromStyles(
-				legacy.filter((s) => s.id.startsWith(id.replace('time-ranges', '')))
-			);
-			if (ranges.length) style.value = ranges;
-		}
-		const frames = keys.get(id);
-		if (frames?.length)
-			style.keyframes = curve(style, frames, block.values ? undefined : fade, style.value);
+		const frames = curves?.[style.id];
+		if (frames !== undefined) style.keyframes = curve(style, frames);
 	}
 }
 
 /** @param {Data} data Projet ou preset. @param {boolean} [preset] Ignorer les personnalisations locales.
- * @returns {{styles:StylesData[],duration:number}} Collections reconstruites depuis les définitions installées. */
-export function readStyles(data: Data, preset = false): { styles: StylesData[]; duration: number } {
-	const rows = (data.styles ?? []) as (Stored & { target: string })[];
-	const global = rows.find((row) => row.target === 'global');
-	const duration = Number(
-		global?.values?.['fade-duration'] ??
-			global?.categories?.flatMap((c) => c.styles).find((s) => s.id === 'fade-duration')?.value ??
-			500
-	);
-	const styles = rows.map((row) => {
+ * @returns {StylesData[]} Collections reconstruites depuis les définitions installées. */
+export function readStyles(data: Data, preset = false): StylesData[] {
+	const rows = data.styles as (Stored & { target: string })[];
+	return rows.map((row) => {
 		if (typeof row.target !== 'string') throw new TypeError('Invalid style target');
 		const target = new StylesData(
 			row.target,
 			loadStyleCategoryDefinitions(row.target === 'global' ? 'global' : 'subtitle')
 		);
-		for (const category of target.categories)
-			if (category.getCompositeStyle())
-				category.mergeCompositeStyles(loadCompositeStyleDefinitions());
 		restore(
 			row,
-			target.categories.flatMap((c) => c.styles),
-			duration
+			target.categories.flatMap((c) => c.styles)
 		);
 		if (preset) return target;
-		const legacyFit =
-			!row.values && !row.categories?.some((c) => c.styles.some((s) => s.id === 'fit-text-to-box'));
 		for (const [clip, props] of Object.entries(row.overrides ?? {})) {
-			for (const [old, v] of Object.entries(props)) {
-				const id = currentId(old) as StyleName;
+			for (const [name, v] of Object.entries(props)) {
+				const id = name as StyleName;
 				const definition = target.findStyle(id);
 				if (!definition) continue;
 				const local = (target.overrides[Number(clip)] ??= {});
 				local[id] = checked(definition, v) as StyleOverrideValue;
-				if (legacyFit && id === 'max-height' && !('fit-text-to-box' in props))
-					local['fit-text-to-box'] = Number(v) > 0;
 			}
 		}
 		for (const [clip, props] of Object.entries(row.overrideKeyframes ?? {})) {
-			for (const [old, frames] of Object.entries(props)) {
-				const id = currentId(old) as StyleName;
+			for (const [name, frames] of Object.entries(props)) {
+				const id = name as StyleName;
 				const definition = target.findStyle(id);
 				if (!definition || !frames?.length) continue;
-				const base = target.overrides[Number(clip)]?.[id] ?? definition.value;
-				const local = (target.overrideKeyframes[Number(clip)] ??= {});
-				if (legacyFit && id === 'max-height' && !props['fit-text-to-box']) {
-					local['fit-text-to-box'] = legacyCurve(
-						'fit-text-to-box',
-						frames.map(({ time, value }) => ({ time, value: Number(value) > 0 })),
-						Number(base) > 0,
-						duration
-					);
-				}
-				local[id] = curve(definition, frames, row.values ? undefined : duration, base);
+				(target.overrideKeyframes[Number(clip)] ??= {})[id] = curve(definition, frames);
 			}
 		}
 		return target;
 	});
-	return { styles, duration };
 }
 
-/** @param {Data} raw Catégorie sérialisée. @param {number} fade Fondu historique.
+/** @param {Data} raw Catégorie sérialisée.
  * @param {boolean} [fresh] Nouvelle identité pour les copies. @returns {Category} Texte libre éditable. */
-export function readText(raw: Data, fade: number, fresh = false): Category {
+export function readText(raw: Data, fresh = false): Category {
 	const category = new Category(loadCustomStyleCategoryDefinition());
-	category.mergeCompositeStyles(loadCompositeStyleDefinitions());
-	restore(raw, category.styles, fade);
+	restore(raw as Values, category.styles);
 	category.id =
 		!fresh && typeof raw.id === 'string' ? raw.id : 'custom-text-' + Utilities.randomId();
 	category.getCompositeStyle()!.id =

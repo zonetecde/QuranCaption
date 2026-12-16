@@ -796,7 +796,7 @@ export default [
 				},
 				{
 					id: 'timing',
-					styleIds: ['always-show', 'time-ranges', 'time-appearance', 'time-disappearance']
+					styleIds: ['always-show', 'time-ranges']
 				},
 				{
 					id: 'advanced',
@@ -832,22 +832,6 @@ export default [
 					}
 				],
 				valueType: 'time-ranges',
-				icon: 'access_time'
-			},
-			{
-				id: 'time-appearance',
-				name: 'Time Appearance',
-				description: 'Change the time where the background appears',
-				value: 0,
-				valueType: 'time',
-				icon: 'access_time'
-			},
-			{
-				id: 'time-disappearance',
-				name: 'Time Disappearance',
-				description: 'Change the time where the background disappears',
-				value: 10000,
-				valueType: 'time',
 				icon: 'access_time'
 			},
 			{

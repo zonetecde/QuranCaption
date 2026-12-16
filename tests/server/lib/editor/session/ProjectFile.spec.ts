@@ -144,39 +144,6 @@ it('leaves the previous file usable when staging or publication fails', async ()
 	expect((await ProjectService.load(project.detail.id)).detail.name).toBe('changed');
 });
 
-it('opens existing V4 subtitle gaps without shifting real clips or persisting placeholders', () => {
-	const file = encodeProject(decodeProject(tutorial));
-	const source = file.content.timeline.tracks.find(({ type }) => type === TrackType.Subtitle)!;
-	const expected = source.clips.map(({ id, startTime, endTime }) => [id, startTime, endTime]);
-	source.clips.splice(0, 0, {
-		type: 'Silence',
-		id: 501,
-		startTime: 0,
-		endTime: 199,
-		duration: 199
-	});
-	source.clips.splice(2, 0, {
-		type: 'Silence',
-		id: 502,
-		startTime: 3221,
-		endTime: 3359,
-		duration: 138
-	});
-
-	const project = decodeProject(file);
-	const track = project.content.timeline.getRecitationTrack();
-	expect(track.clips.map(({ id, startTime, endTime }) => [id, startTime, endTime])).toEqual(
-		expected
-	);
-	expect(track.getCurrentClip(50)).toBeNull();
-	expect(track.getCurrentClip(3300)).toBeNull();
-	expect(source.clips[0].type).toBe('Silence');
-	project.projectEditorState.subtitlesEditor.markedSubtitleStart = 50;
-	const saved = encodeProject(project);
-	expect(JSON.stringify(saved)).not.toContain('"type":"Silence"');
-	expect(saved.preferences.subtitlesEditor).not.toHaveProperty('markedSubtitleStart');
-});
-
 it('keeps animated captions and SRT cues out of leading, internal and trailing gaps', async () => {
 	const project = decodeProject(tutorial);
 	const { timeline, projectTranslation } = project.content;
@@ -215,19 +182,6 @@ it('keeps animated captions and SRT cues out of leading, internal and trailing g
 	expect(exported.fileContent).toContain('00:00:03,360 --> 00:00:09,100');
 });
 
-it('drops obsolete subtitle image paths when opening and saving a project', () => {
-	const file = encodeProject(decodeProject(tutorial));
-	const source = file.content.timeline.tracks.find(({ type }) => type === TrackType.Subtitle)!;
-	const subtitle = source.clips.find(({ type }) => type === 'quran-verse')!;
-	subtitle.associatedImagePath = '/obsolete/subtitle.png';
-
-	const reopened = decodeProject(file);
-	expect(
-		reopened.content.timeline.getRecitationTrack().getClipById(subtitle.id)
-	).not.toHaveProperty('associatedImagePath');
-	expect(JSON.stringify(encodeProject(reopened))).not.toContain('associatedImagePath');
-});
-
 it('keeps private media and the styled banner in a duplicate and a simulated archive', async () => {
 	const project = decodeProject(tutorial);
 	const folder = await ProjectService.getAssetFolderForProject(project.detail.id);
@@ -264,10 +218,6 @@ it('keeps private media and the styled banner in a duplicate and a simulated arc
 		assets: manifest.assets,
 		linkedImages: manifest.linkedImages
 	});
-	vi.spyOn(
-		copy.content.videoStyle.constructor.prototype,
-		'ensureStylesSchemaUpToDate'
-	).mockResolvedValue(undefined);
 	await ProjectService.importProjectPackage('test.qc');
 	const latest = globalState.userProjectsDetails[0];
 	expect(latest.id).not.toBe(copy.detail.id);

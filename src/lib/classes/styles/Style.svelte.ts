@@ -6,7 +6,6 @@ import { resolvePreviewKeyframeValue } from './styleRuntime';
 import type { StyleKeyframe, StyleName, StyleValueType } from './types';
 
 export class Style extends SerializableBase {
-	static override __ignoredProperties = ['css', 'tailwind', 'tailwindClass'];
 	id: string = $state('');
 	name: string = '';
 	description: string = '';

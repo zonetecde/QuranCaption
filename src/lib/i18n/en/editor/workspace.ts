@@ -1,5 +1,4 @@
 export default {
-	skipLegacyProjects: 'Skip QC1 projects',
 	showVideoPreview: 'Show video in preview',
 	videoEditor: 'Video editor',
 	subtitlesEditor: 'Subtitles editor',

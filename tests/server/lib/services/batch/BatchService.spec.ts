@@ -251,11 +251,11 @@ describe('BatchService persistence', () => {
 		expect((await BatchService.load(batch.id)).selectedProjectIds).toEqual([10]);
 	});
 
-	it('accepts legacy project arrays and version 2 backups', () => {
+	it('validates version 2 backups', () => {
 		const projects = [{ detail: { id: 1 } }];
 		const batches = [{ version: 1, id: 2 }];
 
-		expect(parseProjectsBackup(projects)).toEqual({ projects, batches: [] });
+		expect(() => parseProjectsBackup(projects)).toThrow('Unsupported backup format');
 		expect(parseProjectsBackup({ version: 2, projects, batches })).toEqual({
 			projects,
 			batches

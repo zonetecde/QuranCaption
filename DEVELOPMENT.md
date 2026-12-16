@@ -71,8 +71,8 @@ aliases, bundled data and native entry points.
    translations.
 
 For a new persisted class, update the registry and any child mappings, the V4 document contract and
-`editor/session/projectFile.ts` where needed. Test a fresh registry, encode/decode and reopen. Keep
-explicit legacy imports isolated from normal V4 loading.
+`editor/session/projectFile.ts` where needed. Test a fresh registry, encode/decode and reopen.
+Update the tutorial fixture whenever the current format changes. See the V4 policy in `AGENTS.md`.
 
 ## Native features and assets
 

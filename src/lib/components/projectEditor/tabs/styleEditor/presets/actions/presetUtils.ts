@@ -182,16 +182,13 @@ export function getCustomClipsForUI() {
 export async function checkMissingFonts(styleData: VideoStyleFileData): Promise<string[]> {
 	const fonts = new Set<string>();
 
-	// Les composites et les textes utilisent aussi bien les anciens styles que les dictionnaires.
-	const pending: unknown[] = [
-		styleData.videoStyle,
-		styleData.customClips ?? styleData.customTextClips
-	];
+	// Parcourt également les valeurs des composites.
+	const pending: unknown[] = [styleData.videoStyle, styleData.customClips];
 	while (pending.length) {
 		const item = pending.pop();
 		if (!item || typeof item !== 'object') continue;
 		const row = item as Record<string, unknown>;
-		const font = row.id === 'font-family' ? row.value : row['font-family'];
+		const font = row['font-family'];
 		if (typeof font === 'string') fonts.add(font);
 		pending.push(...Object.values(row));
 	}

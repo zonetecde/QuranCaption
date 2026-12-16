@@ -1,8 +1,7 @@
 import { SerializableBase } from '../serialization/SerializableBase';
 import {
 	loadCompositeStyleDefinitions,
-	type RawCategoryDefinition,
-	type RawStyleDefinition
+	type RawCategoryDefinition
 } from '$lib/services/styles/StyleDefinitionCatalog';
 import { Style } from './Style.svelte';
 import { collectStyleKeyframeTimes } from './styleRuntime';
@@ -31,6 +30,12 @@ export class Category extends SerializableBase {
 		// s'assurer que les styles sont des instances de Style
 		if (Array.isArray(styles)) {
 			this.styles = styles.map((s) => (s instanceof Style ? s : new Style(s)));
+			for (const style of this.styles) {
+				if (style.valueType !== 'composite' || Array.isArray(style.value)) continue;
+				style.value = loadCompositeStyleDefinitions().map((definition) => new Style(definition));
+				if (style.id === 'surah-latin-text-style' || style.id === 'reciter-latin-text-style')
+					style.setCompositeStyleValue('font-size', 30);
+			}
 		}
 	}
 
@@ -76,46 +81,5 @@ export class Category extends SerializableBase {
 	 */
 	getAllKeyframeTimes(): number[] {
 		return this.styles.flatMap(collectStyleKeyframeTimes);
-	}
-
-	/**
-	 * Initialise les composites et complète les anciens sans écraser leurs valeurs.
-	 * @param {RawStyleDefinition[]} [defaults] Définitions déjà chargées du catalogue composite.
-	 * @returns {Promise<boolean>} Vrai si un composite a été initialisé ou complété.
-	 */
-	async loadCompositeStyle(defaults?: RawStyleDefinition[]): Promise<boolean> {
-		if (!this.getCompositeStyle()) return false;
-		return this.mergeCompositeStyles(defaults ?? (await loadCompositeStyleDefinitions()));
-	}
-
-	/**
-	 * Fusionne les composites dans la commande qui applique le catalogue.
-	 * @param {RawStyleDefinition[]} raw Définitions chargées avant la commande.
-	 * @returns {boolean} Présence de changements.
-	 */
-	mergeCompositeStyles(raw: RawStyleDefinition[]): boolean {
-		let hasChanges = false;
-		for (const style of this.styles) {
-			if (style.valueType !== 'composite') continue;
-			if (Array.isArray(style.value)) {
-				const children = style.value as Style[];
-				for (const definition of raw) {
-					const existing = children.find((child) => child.id === definition.id);
-					if (!existing) {
-						children.push(new Style(definition));
-						hasChanges = true;
-					}
-				}
-			} else {
-				// Transforme chaque entrée en véritable instance de Style
-				style.value = raw.map((s) => (s instanceof Style ? s : new Style(s)));
-				hasChanges = true;
-
-				if (style.id === 'surah-latin-text-style' || style.id === 'reciter-latin-text-style') {
-					style.setCompositeStyleValue('font-size', 30);
-				}
-			}
-		}
-		return hasChanges;
 	}
 }

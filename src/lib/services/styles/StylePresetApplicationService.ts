@@ -2,18 +2,12 @@ import { readStyles, saveStyles } from '$lib/classes/styles/styleDocument';
 import { importImageClips } from './imageClips';
 import type { Project } from '$lib/classes/project/Project';
 import { editorSignal, getProjectSession } from '$lib/editor/session/projectSession';
-import { projectTask } from '$lib/services/providers/projectTask';
-import {
-	VideoStyleSchemaService,
-	type StyleSchema
-} from '$lib/classes/styles/VideoStyleSchemaService';
 import type { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import type { StylesData, VideoStyle, VideoStyleFileData } from '$lib/classes/styles';
 import { importCustomStyleClips } from './ProjectStyleContentService';
 import { getOverlayLayerOrder } from './OverlayLayerService';
 
 type ApplyStylePresetOptions = {
-	schema: StyleSchema;
 	projectContent: ProjectContent;
 	data: VideoStyleFileData;
 	translationAssignments?: Record<string, string>;
@@ -49,7 +43,7 @@ export function applyStylePresetToProject(options: ApplyStylePresetOptions): voi
 	const projectTranslations = options.projectContent.projectTranslation.addedTranslationEditions;
 
 	const speech = videoStyle.styles.some(({ target }) => target === 'arabic-quran');
-	for (const importedStyles of imported.styles) {
+	for (const importedStyles of imported) {
 		if (
 			speech &&
 			/-(quran|citation)$/.test(importedStyles.target) &&
@@ -77,28 +71,16 @@ export function applyStylePresetToProject(options: ApplyStylePresetOptions): voi
 		for (const suffix of speech ? ['', '-quran', '-citation'] : ['']) {
 			const target = destination + suffix;
 			const source = origin + suffix;
-			const sourceStyles = imported.styles.find((styles) => styles.target === source);
+			const sourceStyles = imported.find((styles) => styles.target === source);
 			if (!sourceStyles) continue;
-			const [copied] = readStyles(saveStyles([sourceStyles], true)).styles;
+			const [copied] = readStyles(saveStyles([sourceStyles], true));
 			copied.target = target;
 			replaceTargetStyles(videoStyle, target, copied);
 		}
 	}
 
-	const customClips = options.data.customClips?.length
-		? options.data.customClips
-		: (options.data.customTextClips ?? []);
-	const textIds = importCustomStyleClips(
-		options.projectContent,
-		customClips.filter((c) => c.type !== 'Custom Image'),
-		imported.duration
-	);
-	const imageIds = importImageClips(
-		options.projectContent,
-		[...customClips.filter((c) => c.type === 'Custom Image'), ...(options.data.imageClips ?? [])],
-		imported.duration
-	);
-	VideoStyleSchemaService.ensureUpToDate(options.schema, videoStyle.styles, options.projectContent);
+	const textIds = importCustomStyleClips(options.projectContent, options.data.customClips ?? []);
+	const imageIds = importImageClips(options.projectContent, options.data.imageClips ?? []);
 	const presetOrder = Array.isArray(options.data.overlayLayerOrder)
 		? options.data.overlayLayerOrder.flatMap((id) => {
 				if (typeof id !== 'string') return [];
@@ -150,15 +132,10 @@ export async function importStylePreset(
 	editor?: { presetId: number | null; translationAssignments: Record<string, string> }
 ): Promise<boolean> {
 	if (editor && !editorSignal(project)) return false;
-	const current = projectTask(project, !editor);
 	const { content } = project;
-	const { videoStyle } = content;
-	const schema = await VideoStyleSchemaService.load();
-	if (!current() || project.content.videoStyle !== videoStyle) return false;
 	const { history } = getProjectSession(project);
 	history.track('import styles', () => {
 		applyStylePresetToProject({
-			schema,
 			projectContent: content,
 			data,
 			translationAssignments: editor?.translationAssignments

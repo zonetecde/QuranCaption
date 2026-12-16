@@ -17,7 +17,7 @@ vi.mock('@tauri-apps/api/path', () => ({
 	join: vi.fn(async (...parts: string[]) => parts.join('/'))
 }));
 
-describe('loading legacy editor layout settings', () => {
+describe('loading partial editor layout settings', () => {
 	const originalSettings = globalState.settings;
 
 	beforeEach(() => {
@@ -76,7 +76,7 @@ describe('loading legacy editor layout settings', () => {
 	});
 
 	it.each([
-		['legacy', 'advanced'],
+		['partial', 'advanced'],
 		['advanced', 'advanced'],
 		['manual', 'manual']
 	])('loads AI translation tab %s as %s', async (savedTab, expectedTab) => {
@@ -155,14 +155,14 @@ describe('loading legacy editor layout settings', () => {
 		}
 	);
 
-	it('publishes a repaired layout before reading other legacy settings', async () => {
-		const legacy = Settings.fromJSON({ persistentUiState: { language: 'fr' } }) as Settings;
-		legacy.appVersion = '3.7.80';
-		let shortcuts = legacy.shortcuts;
-		Object.defineProperty(legacy, 'shortcuts', {
+	it('publishes a repaired layout before reading other partial settings', async () => {
+		const partial = Settings.fromJSON({ persistentUiState: { language: 'fr' } }) as Settings;
+		partial.appVersion = '3.7.80';
+		let shortcuts = partial.shortcuts;
+		Object.defineProperty(partial, 'shortcuts', {
 			enumerable: true,
 			/**
-			 * Vérifie la mise en page visible lors des migrations de raccourcis.
+			 * Vérifie la mise en page visible lors des contrôles des raccourcis.
 			 * @returns {Settings['shortcuts']} Raccourcis existants.
 			 */
 			get() {
@@ -172,7 +172,7 @@ describe('loading legacy editor layout settings', () => {
 				return shortcuts;
 			},
 			/**
-			 * Conserve les raccourcis mis à jour par les migrations.
+			 * Conserve les raccourcis mis à jour par la validation.
 			 * @param {Settings['shortcuts']} value Nouveaux raccourcis.
 			 * @returns {void}
 			 */
@@ -181,39 +181,10 @@ describe('loading legacy editor layout settings', () => {
 			}
 		});
 		vi.mocked(readTextFile).mockResolvedValue('{}');
-		vi.spyOn(Settings, 'fromJSON').mockReturnValueOnce(legacy);
+		vi.spyOn(Settings, 'fromJSON').mockReturnValueOnce(partial);
 
 		await Settings.load();
 	});
-
-	it.each(['surah_splitter', 'quran_word_timing_old'])(
-		'repairs removed engine %s once on load',
-		async (localAsrMode) => {
-			const settings = new Settings();
-			settings.appVersion = '3.7.80';
-			Object.assign(settings.autoSegmentationSettings, {
-				mode: 'local',
-				localAsrMode,
-				multiAlignerModel: 'SurahSplitter-Base-Quran',
-				surahSplitterSurah: 2
-			});
-			vi.mocked(readTextFile).mockResolvedValue(JSON.stringify(settings.toJSON()));
-			await Settings.load();
-			expect(globalState.settings!.autoSegmentationSettings).toMatchObject({
-				mode: 'local',
-				localAsrMode: 'quran_word_timing',
-				multiAlignerModel: 'Base',
-				includeWbwTimestamps: true
-			});
-			expect(globalState.settings!.autoSegmentationSettings).not.toHaveProperty(
-				'surahSplitterSurah'
-			);
-			vi.mocked(readTextFile).mockResolvedValue(String(vi.mocked(writeTextFile).mock.calls[0][1]));
-			await Settings.load();
-			expect(globalState.settings!.autoSegmentationSettings.localAsrMode).toBe('quran_word_timing');
-			expect(writeTextFile).toHaveBeenCalledOnce();
-		}
-	);
 
 	it('keeps complete custom settings without rewriting the file', async () => {
 		const settings = new Settings();
@@ -229,7 +200,7 @@ describe('loading legacy editor layout settings', () => {
 		expect(writeTextFile).not.toHaveBeenCalled();
 	});
 
-	it.each(['missing', 'partial', 'mixed legacy and current'])(
+	it.each(['missing', 'partial'])(
 		'syncs %s shortcut settings once without an app version change',
 		async (scenario) => {
 			const settings = new Settings();
@@ -247,11 +218,7 @@ describe('loading legacy editor layout settings', () => {
 							EDITOR: { SEARCH: expected.EDITOR.SEARCH },
 							PREDEFINED_SUBTITLES: { ADD_BASMALA: expected.PREDEFINED_SUBTITLES.ADD_BASMALA },
 							SUBTITLES_EDITOR: {
-								SET_END_TO_PREVIOUS: expected.SUBTITLES_EDITOR.SET_END_TO_PREVIOUS,
-								...(scenario === 'mixed legacy and current' && {
-									ADD_BASMALA: { keys: ['b'] },
-									SET_START_TO_PREVIOUS: { keys: ['x'] }
-								})
+								SET_END_TO_PREVIOUS: expected.SUBTITLES_EDITOR.SET_END_TO_PREVIOUS
 							}
 						};
 			vi.mocked(readTextFile).mockResolvedValue(
@@ -270,78 +237,6 @@ describe('loading legacy editor layout settings', () => {
 			await Settings.load();
 			expect(globalState.settings!.shortcuts).toEqual(expected);
 			expect(writeTextFile).toHaveBeenCalledTimes(1);
-		}
-	);
-
-	it('keeps legacy shortcuts hidden while awaiting the app version, then migrates them', async () => {
-		const settings = new Settings();
-		settings.appVersion = '3.7.80';
-		settings.shortcuts.SUBTITLES_EDITOR.EDIT_LAST_SUBTITLE.keys = ['q'];
-		settings.shortcuts.SUBTITLES_EDITOR.SELECT_ALL_WORDS.keys = [];
-		const legacyShortcuts: Partial<Settings['shortcuts']['SUBTITLES_EDITOR']> = {
-			...settings.shortcuts.SUBTITLES_EDITOR
-		};
-		const actions = [
-			'MARK_SUBTITLE_START',
-			'EDIT_SUBTITLE_AT_CURSOR',
-			'EDIT_TRANSLATION_AT_CURSOR',
-			'EDIT_WBW_TIMESTAMP_AT_CURSOR',
-			'EDIT_WBW_STYLE_AT_CURSOR'
-		] as const;
-		for (const action of actions) delete legacyShortcuts[action];
-		vi.mocked(readTextFile).mockResolvedValue(
-			JSON.stringify({
-				...settings.toJSON(),
-				shortcuts: {
-					...settings.shortcuts,
-					SUBTITLES_EDITOR: { ...legacyShortcuts, ADD_SILENCE: { keys: ['s'] } }
-				}
-			})
-		);
-		vi.mocked(VersionService.getAppVersion).mockImplementationOnce(async () => {
-			expect(globalState.settings).toBeUndefined();
-			return '3.7.80';
-		});
-
-		await Settings.load();
-
-		for (const action of actions) {
-			expect(globalState.settings!.shortcuts.SUBTITLES_EDITOR[action]).toEqual(
-				settings.shortcuts.SUBTITLES_EDITOR[action]
-			);
-		}
-		expect(globalState.settings!.shortcuts.SUBTITLES_EDITOR).toEqual(
-			settings.shortcuts.SUBTITLES_EDITOR
-		);
-	});
-
-	it.each([undefined, {}])(
-		'loads legacy settings with timeline shortcuts %j and persists their migration',
-		async (timeline) => {
-			const settings = new Settings();
-			settings.appVersion = '3.7.80';
-			settings.persistentUiState.language = 'ar';
-			settings.shortcuts.SUBTITLES_EDITOR.EDIT_LAST_SUBTITLE.keys = ['q'];
-			vi.mocked(readTextFile).mockResolvedValue(
-				JSON.stringify({
-					...settings.toJSON(),
-					shortcutCategories: {},
-					shortcuts: { ...settings.shortcuts, TIMELINE: timeline }
-				})
-			);
-
-			await Settings.load();
-
-			expect(globalState.settings!.shortcuts.TIMELINE).toEqual(settings.shortcuts.TIMELINE);
-			expect(globalState.settings!.toJSON()).not.toHaveProperty('shortcutCategories');
-			expect(globalState.settings!.persistentUiState.language).toBe('ar');
-			expect(globalState.settings!.shortcuts.SUBTITLES_EDITOR.EDIT_LAST_SUBTITLE.keys).toEqual([
-				'q'
-			]);
-			await vi.waitFor(() => expect(writeTextFile).toHaveBeenCalled());
-			expect(JSON.parse(vi.mocked(writeTextFile).mock.calls.at(-1)![1]).shortcuts.TIMELINE).toEqual(
-				settings.shortcuts.TIMELINE
-			);
 		}
 	);
 
@@ -369,11 +264,7 @@ describe('loading legacy editor layout settings', () => {
 		);
 	});
 
-	it.each([
-		[34, 18, 28, 10],
-		[28, 11, 28, 10],
-		[31, 12, 31, 12]
-	])(
+	it.each([[31, 12, 31, 12]])(
 		'loads compact layout %i/%i without losing desktop settings',
 		async (preview, timeline, expectedPreview, expectedTimeline) => {
 			const saved = new Settings();

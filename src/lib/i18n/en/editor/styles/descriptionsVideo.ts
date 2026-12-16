@@ -33,8 +33,6 @@ export default {
 		'surah-name': 'Control display of the Surah name',
 		'show-surah-name': 'Show or hide the Surah name',
 		'surah-name-always-show': 'Always show the Surah name (ignore timing)',
-		'surah-name-time-appearance': 'Change the time where the Surah name appears',
-		'surah-name-time-disappearance': 'Change the time where the Surah name disappears',
 		'surah-name-vertical-position':
 			'Change the vertical position of the surah name (pixels from center)',
 		'surah-name-horizontal-position':
@@ -52,8 +50,6 @@ export default {
 		'reciter-name': 'Control display of the Reciter name',
 		'show-reciter-name': 'Show or hide the Reciter name',
 		'reciter-name-always-show': 'Always show the Reciter name (ignore timing)',
-		'reciter-name-time-appearance': 'Change the time where the Reciter name appears',
-		'reciter-name-time-disappearance': 'Change the time where the Reciter name disappears',
 		'reciter-name-vertical-position':
 			'Change the vertical position of the reciter name (pixels from center)',
 		'reciter-name-horizontal-position':
@@ -88,16 +84,12 @@ export default {
 		filepath: 'Path to the image file',
 		'above-overlay': 'Make the image appear above/below the background overlay',
 		'always-show': 'Always show (ignore timing)',
-		'time-appearance': 'Change the time where it appears',
-		'time-disappearance': 'Change the time where it disappears',
 		'salawat-as-symbol':
 			'Display complete Arabic prayers on the Prophet as ﷺ without changing the source text or word timings. Applies to normal text and quotations.',
 		'text-orientation': 'Choose left-to-right (LTR) or right-to-left (RTL) subtitle text.',
 		'speaker-name': 'Control display of the Speaker name',
 		'show-speaker-name': 'Show or hide the Speaker name',
 		'speaker-name-always-show': 'Always show the Speaker name (ignore timing)',
-		'speaker-name-time-appearance': 'Change the time where the Speaker name appears',
-		'speaker-name-time-disappearance': 'Change the time where the Speaker name disappears',
 		'speaker-name-vertical-position':
 			'Change the vertical position of the speaker name (pixels from center)',
 		'speaker-name-horizontal-position':

@@ -95,8 +95,7 @@ export function projectedTransitions(plan: TimelineEditPlan): Map<Track, Project
 				transitionCutTime(left, right) === undefined
 			)
 				continue;
-			// Preserve the boundary chosen by transitionCuts for legacy one-tick gaps.
-			const time = cut.time === right.clip.startTime ? right.startTime : left.endTime;
+			const time = right.startTime;
 			lanes.get(left.track)!.push({ ...cut, time, item });
 		}
 	}

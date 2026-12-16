@@ -1,3 +1,11 @@
+## V4 development policy
+
+Until V4 is released, support only the current project, preset and storage formats. Never add
+backward compatibility, migrations or fallback readers for earlier experimental V4 versions unless
+the user explicitly requests them. Breaking changes are expected. Update fixtures and tests to the
+current format. Defer the single V3 to V4 migration until the end of development, once the V4
+architecture and format are final.
+
 # Minimal implementation rules
 
 When implementing a feature, always prefer the smallest correct change.
@@ -40,8 +48,7 @@ Rules:
 - Use the owning `ProjectSession.history` for document commands. `ProjectHistoryManager` binds
   shortcuts to the visible session. Prepare async results separately and recheck `projectTask`
   before one synchronous transaction. See [history](documentations/history.md) and
-  [providers](documentations/providers.md). Use `editor/session/projectFile.ts` for V4 storage. Keep
-  explicit historical imports isolated. Never open legacy files for writing.
+  [providers](documentations/providers.md). Use `editor/session/projectFile.ts` for V4 storage.
 - Share operations across `recitation` and `speech`, keyboard and touch. Keep scene projection in
   `render/` shared by preview and export. Preserve media reservations for queued and active jobs.
 - Keep video layout, shaping, fitting, collision resolution and painting in Rust for preview,

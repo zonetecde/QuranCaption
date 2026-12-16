@@ -1,7 +1,6 @@
 import { importStyles } from '$lib/components/projectEditor/tabs/styleEditor/presets/actions/importActions';
 import { selectSubtitle, selectVideo } from '$lib/editor/selection/selection';
 import { addToEditorTimeline } from '$lib/components/projectEditor/tabs/videoEditor/assetsManager/insertMedia';
-import { VideoStyleSchemaService } from '$lib/classes/styles/VideoStyleSchemaService';
 import {
 	handleRemoveSelectedSubtitles,
 	handleRemoveSubtitleAtCursor,
@@ -61,7 +60,6 @@ import { loadAllLocales } from '$lib/i18n/i18n-util.sync';
 import { setLocale } from '$lib/i18n/i18n-svelte';
 import {
 	getOverlayLayerOrder,
-	ensureOverlayLayerOrder,
 	getOverlayLayerZIndex,
 	moveOverlayLayer,
 	setOverlayLayerPosition
@@ -950,7 +948,7 @@ describe('ProjectHistoryManager', () => {
 		).toBe(-45);
 	});
 
-	it('places Surah names behind Arabic and translations in both new and legacy projects', () => {
+	it('places Surah names behind Arabic and translations', () => {
 		const content = globalState.currentProject!.content;
 		content.projectTranslation.addedTranslationEditions.push({ name: 'english' } as never);
 		expect(content.overlayLayerOrder).toEqual([]);
@@ -965,18 +963,6 @@ describe('ProjectHistoryManager', () => {
 		);
 		expect(getOverlayLayerZIndex('surah-name', globalState.overlayOrder)).toBeLessThan(
 			getOverlayLayerZIndex('english', globalState.overlayOrder)
-		);
-		const legacy = globalState.currentProject!.toJSON();
-		delete (legacy.content as Record<string, unknown>).overlayLayerOrder;
-		globalState.currentProject = Project.fromJSON(legacy) as Project;
-		expect(globalState.currentProject.content.overlayLayerOrder).toEqual([]);
-		expect(ensureOverlayLayerOrder(globalState.currentProject.content)).toBe(true);
-		expect(globalState.currentProject.content.overlayLayerOrder).toContain('surah-name');
-		expect(getOverlayLayerZIndex('surah-name', globalState.overlayOrder)).toBeLessThan(
-			getOverlayLayerZIndex('arabic', globalState.overlayOrder)
-		);
-		expect(getOverlayLayerZIndex('arabic', globalState.overlayOrder)).toBeGreaterThan(
-			getOverlayLayerZIndex('surah-name', globalState.overlayOrder)
 		);
 	});
 
@@ -1029,20 +1015,13 @@ describe('ProjectHistoryManager', () => {
 		]);
 	});
 
-	it('undoes and redoes the default Z initialization when importing a legacy preset', async () => {
+	it('undoes and redoes the default Z initialization when importing a preset', async () => {
 		const videoStyle = globalState.getVideoStyle;
 		globalState.currentProject!.content.overlayLayerOrder = ['arabic', 'surah-name'];
-		const schema = vi
-			.spyOn(VideoStyleSchemaService, 'load')
-			.mockResolvedValue({ globalDefaults: [], subtitleDefaults: [], compositeDefaults: [] });
-		try {
-			await importStyles(globalState.currentProject!, {
-				videoStyle: videoStyle.toJSON(),
-				customClips: []
-			});
-		} finally {
-			schema.mockRestore();
-		}
+		await importStyles(globalState.currentProject!, {
+			...videoStyle.exportStylesData(new Set()),
+			overlayLayerOrder: ['surah-name', 'arabic']
+		});
 		expect(globalState.currentProject!.content.overlayLayerOrder[0]).toBe('surah-name');
 		expect(ProjectHistoryManager.undo()).toBe(true);
 		expect(globalState.currentProject!.content.overlayLayerOrder).toEqual(['arabic', 'surah-name']);
@@ -1057,20 +1036,15 @@ describe('ProjectHistoryManager', () => {
 		image.adjustments.aboveOverlay = true;
 		track.clips.push(image);
 		content.timeline.tracks.push(track);
-		expect(ensureOverlayLayerOrder(content)).toBe(true);
-		expect(content.overlayLayerOrder.indexOf(`media:${image.id}`)).toBeLessThan(
-			content.overlayLayerOrder.indexOf('surah-name')
-		);
-		expect(content.overlayLayerOrder.indexOf('surah-name')).toBeLessThan(
-			content.overlayLayerOrder.indexOf('arabic')
-		);
+		const order = globalState.overlayOrder;
+		expect(order.indexOf(`media:${image.id}`)).toBeLessThan(order.indexOf('surah-name'));
+		expect(order.indexOf('surah-name')).toBeLessThan(order.indexOf('arabic'));
 		moveOverlayLayer(globalState.currentProject!.content, 'surah-name', 1, [
 			'surah-name',
 			'arabic'
 		]);
 		const saved = [...content.overlayLayerOrder];
-		expect(ensureOverlayLayerOrder(content)).toBe(false);
-		expect(content.overlayLayerOrder).toEqual(saved);
+		expect(globalState.overlayOrder).toEqual(saved);
 	});
 
 	it('only reorders image clips above the overlay and undoes layer changes', () => {

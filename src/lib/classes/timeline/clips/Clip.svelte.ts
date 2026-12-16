@@ -117,7 +117,6 @@ export class Clip extends SerializableBase {
 }
 
 export class AssetClip extends Clip {
-	static override __ignoredProperties = ['composition'];
 	assetId: number = $state(0);
 	animateImageZoom: boolean = $state(false);
 	imageZoomEnd: number = $state(1.5);
@@ -170,8 +169,6 @@ export class AssetClip extends Clip {
 export class ClipWithTranslation<
 	T extends Translation | SpeechTranslation = Translation | SpeechTranslation
 > extends Clip {
-	static override __ignoredProperties: readonly string[] = ['associatedImagePath'];
-
 	hasBeenVerified: boolean = $state(false);
 	translations: Record<string, T> = $state({});
 	#text = $state('');
@@ -207,37 +204,6 @@ export class ClipWithTranslation<
 		this.confidence = comeFromIA ? confidence : null;
 		// Le segment est marqué comme besoin de review si c'est un segment IA et qu'il a une confiance inférieure à 75%
 		this.needsReview = comeFromIA && confidence !== null && confidence <= 0.75;
-	}
-
-	/**
-	 * Deserialise un clip en reconstruisant les traductions sauvegardées dans
-	 * l'ancien format où le dictionnaire entier était enregistré comme une traduction.
-	 *
-	 * @param {Record<string, unknown>} data Données sérialisées du clip.
-	 * @returns {ClipWithTranslation} Clip désérialisé avec des traductions réhydratées.
-	 */
-	static override fromJSON<T extends SerializableBase>(data: Record<string, unknown>): T {
-		const clip = super.fromJSON(data) as T & ClipWithTranslation;
-		const translations = clip.translations as unknown as Translation;
-
-		if (
-			translations instanceof Translation &&
-			translations.text === undefined &&
-			translations.status === undefined
-		) {
-			clip.translations = Object.fromEntries(
-				Object.entries(translations)
-					.filter(([, value]) => value && typeof value === 'object')
-					.map(([editionName, translation]) => [
-						editionName,
-						translation instanceof Translation
-							? translation
-							: Translation.fromJSON(translation as Record<string, unknown>)
-					])
-			) as { [key: string]: Translation };
-		}
-
-		return clip as T;
 	}
 
 	markAsManualEdit() {
@@ -401,11 +367,6 @@ export function markClipAsVerified(clip: ClipWithTranslation | null | undefined)
 }
 
 export class SubtitleClip extends ClipWithTranslation<Translation> {
-	static override __ignoredProperties = [
-		...ClipWithTranslation.__ignoredProperties,
-		'indopakText',
-		'isHydratingIndopakText'
-	] as const;
 	surah: number;
 	verse: number;
 	startWordIndex: number;

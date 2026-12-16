@@ -27,11 +27,9 @@ toujours leurs données en JSON.
   excluent les surcharges propres aux sous-titres du projet source. Leur application conserve celles
   de la destination.
 - À la lecture, les définitions installées fournissent les contrôles, contraintes et propriétés
-  nouvelles. Les anciens tableaux de catégories V4 sont lus une fois et disparaissent à la prochaine
-  écriture. Une valeur numérique hors des bornes d'édition reste intacte. Une valeur de type
+  nouvelles. Une valeur numérique hors des bornes d'édition reste intacte. Une valeur de type
   incompatible interrompt la lecture en indiquant la propriété concernée. Conserver les identifiants
-  pour un changement de libellé et déclarer les vrais renommages dans `renamed`. Les identifiants
-  retirés sont ignorés. Toute conversion de type nécessaire se fait à la lecture dans `checked`.
+  pour un changement de libellé. Les identifiants retirés sont ignorés.
 
 ## Animation et montage
 
@@ -40,7 +38,6 @@ deux clés. Les autres valeurs restent stables jusqu'à la clé suivante. Hors d
 première ou la dernière clé prévaut. La valeur de base sert sans clé. `StylesData` sélectionne la
 courbe locale, puis la valeur locale, puis la propriété globale. Un groupe peut donc mélanger des
 valeurs fixes et des courbes. Les fondus d'entrée et de sortie utilisent les bornes du clip.
-`legacyCurve` convertit les anciens temps de maintien en clés explicites à la lecture.
 
 Les médias utilisent des temps locaux. Les clés des styles sont exprimées en millisecondes du
 projet. `editor/timeline/timelineStyles.ts` décale les clés individuelles avec leur clip et
@@ -48,14 +45,13 @@ projet. `editor/timeline/timelineStyles.ts` décale les clés individuelles avec
 montage, sauf lors d'un recadrage de tout le projet.
 
 Les textes de la bibliothèque sont des `CustomTextClip`. Le début et la fin du clip définissent sa
-présence. Les anciennes plages deviennent des clips indépendants. Les balises coraniques restent
-dans le texte et sont résolues dans la scène. Les plages propres aux habillages globaux restent
-gérées par `TimedOverlayRanges`.
+présence. Les balises coraniques restent dans le texte et sont résolues dans la scène. Les plages
+propres aux habillages globaux restent gérées par `TimedOverlayRanges`.
 
-`services/styles/imageClips.ts` transforme les images personnalisées V4 en médias de pistes vidéo.
-Les logos permanents utilisent la durée de l'audio. Le réglage `naturalSize` conserve la taille
-d'origine et `aboveOverlay` permet d'insérer le média parmi les calques de texte. Les presets
-référencent les fichiers image par chemin. Pour les transporter, utiliser l'archive de projet.
+`services/styles/imageClips.ts` gère les images des pistes vidéo incluses dans un preset. Les logos
+permanents utilisent la durée de l'audio. Le réglage `naturalSize` conserve la taille d'origine et
+`aboveOverlay` permet d'insérer le média parmi les calques de texte. Les presets référencent les
+fichiers image par chemin. Pour les transporter, utiliser l'archive de projet.
 
 ## Sélection et édition
 

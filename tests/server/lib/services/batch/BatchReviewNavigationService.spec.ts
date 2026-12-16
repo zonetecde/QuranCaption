@@ -93,7 +93,7 @@ function createProject(id: number, batchId: number): Project {
 		kind: 'recitation',
 		detail: { id, batchId, name: `Project ${id}` },
 		content: {
-			videoStyle: { ensureStylesSchemaUpToDate: vi.fn() },
+			videoStyle: {},
 			projectTranslation: { addedTranslationEditions: [] }
 		},
 		projectEditorState: { currentTab: ProjectEditorTabs.VideoEditor },
@@ -134,7 +134,7 @@ describe('Batch review navigation', () => {
 			expect(
 				opened.content.videoStyle.getStylesOfTarget('global').findStyle('surah-size')?.valueMax
 			).toBe(40);
-			expect(opened.content.overlayLayerOrder).toContain('arabic');
+			expect(opened.content.overlayLayerOrder).toEqual(initial.content.overlayLayerOrder);
 			const { history } = getProjectSession(opened);
 			expect(history.dirty).toBe(false);
 			expect(history.undo()).toBe(false);
@@ -145,20 +145,16 @@ describe('Batch review navigation', () => {
 		expect(projectMocks.saveAndIndex).not.toHaveBeenCalled();
 	});
 
-	it('discards a delayed hydration when a newer opening fails', async () => {
+	it('discards a delayed load when a newer opening fails', async () => {
 		const first = createProject(1, 10);
 		let finish!: () => void;
 		const pending = new Promise<void>((resolve) => {
 			finish = resolve;
 		});
-		vi.mocked(first.content.videoStyle.ensureStylesSchemaUpToDate).mockReturnValueOnce(
-			pending.then(() => false)
-		);
-		projectMocks.load.mockResolvedValueOnce(first).mockRejectedValueOnce(new Error('read failure'));
+		projectMocks.load
+			.mockReturnValueOnce(pending.then(() => first))
+			.mockRejectedValueOnce(new Error('read failure'));
 		const opening = openProject(1);
-		await vi.waitFor(() =>
-			expect(first.content.videoStyle.ensureStylesSchemaUpToDate).toHaveBeenCalled()
-		);
 		expect(await openProject(2)).toBe(false);
 		finish();
 		expect(await opening).toBe(false);
@@ -206,9 +202,6 @@ describe('Batch review navigation', () => {
 		});
 		expect(globalState.currentBatchId).toBe(10);
 		expect(globalState.currentProject).toBe(project);
-		expect(project.content.videoStyle.ensureStylesSchemaUpToDate).toHaveBeenCalledWith(
-			project.content
-		);
 		expect(project.projectEditorState.currentTab).toBe(ProjectEditorTabs.SubtitlesEditor);
 	});
 

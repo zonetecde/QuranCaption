@@ -16,7 +16,6 @@ export type StyleValueType =
 	| 'brackets-font'
 	| 'boolean'
 	| 'text'
-	| 'time'
 	| 'dimension'
 	| 'composite'
 	| 'reciter'
@@ -66,5 +65,4 @@ export interface VideoStyleFileData {
 	overlayLayerOrder?: string[];
 	videoStyle: Record<string, unknown>;
 	customClips: Array<Record<string, unknown>>;
-	customTextClips?: Array<Record<string, unknown>>;
 }

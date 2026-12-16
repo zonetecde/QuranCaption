@@ -1,6 +1,4 @@
-import { readStyles, saveStyles, saveText } from '$lib/classes/styles/styleDocument';
-import { readTextClips } from '$lib/services/styles/ProjectStyleContentService';
-import { importImageClips } from '$lib/services/styles/imageClips';
+import { readText, readStyles, saveStyles, saveText } from '$lib/classes/styles/styleDocument';
 import { CustomTextClip } from '$lib/classes/timeline/clips/Clip.svelte';
 import { durationBetweenMs } from '$lib/core/time';
 import { readProjectFile, type ProjectFile } from '$lib/core/document';
@@ -119,21 +117,8 @@ function prepareData(value: unknown): void {
 function hydrateProject(value: ProjectFile): Project {
 	const file = structuredClone(value);
 	prepareData(file);
-	const { styles, duration } = readStyles(file.content.videoStyle);
+	const styles = readStyles(file.content.videoStyle);
 	file.content.videoStyle = { styles: [] };
-	const images: Record<string, unknown>[] = [];
-	const texts = new Map<number, (typeof file.content.timeline.tracks)[number]['clips']>();
-	for (const track of file.content.timeline.tracks) {
-		if (track.type !== 'CustomClip') continue;
-		for (const clip of track.clips)
-			if (clip.type === 'Custom Image')
-				images.push({ ...clip, hidden: track.hidden, locked: track.locked });
-		texts.set(
-			track.id,
-			track.clips.filter((c) => c.type === 'Custom Text')
-		);
-		track.clips = [];
-	}
 	for (const track of file.content.timeline.tracks) {
 		Object.assign(track, {
 			__className:
@@ -145,6 +130,8 @@ function hydrateProject(value: ProjectFile): Project {
 			const adapter = clipAdapters.get(clip.type);
 			if (!adapter) throw new TypeError('Unknown clip');
 			clip.__className = adapter;
+			if (clip.type === 'Custom Text')
+				clip.category = readText(clip.category as Record<string, unknown>).toJSON();
 			if (clip.type === 'quran-verse' || clip.type === 'speech-segment') clip.type = 'Subtitle';
 			for (const translation of Object.values(clip.translations ?? {})) {
 				translation.__className =
@@ -165,23 +152,6 @@ function hydrateProject(value: ProjectFile): Project {
 	});
 	const content = project.content;
 	content.videoStyle.styles = styles;
-	const end = content.timeline.getLongestTrackDuration().ms;
-	const ids = importImageClips(content, images, duration);
-	for (const track of content.timeline.tracks) {
-		const raw = texts.get(track.id);
-		if (!raw) continue;
-		track.clips = raw
-			.flatMap((item) => {
-				const clips = readTextClips(item, end, duration);
-				ids.set(
-					'custom:' + item.id,
-					clips.map((c) => 'custom:' + c.id)
-				);
-				return clips;
-			})
-			.sort((a, b) => a.startTime - b.startTime);
-	}
-	content.overlayLayerOrder = content.overlayLayerOrder.flatMap((id) => ids.get(id) ?? [id]);
 	getProjectSession(project);
 	return project;
 }

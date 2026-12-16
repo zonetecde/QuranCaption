@@ -37,11 +37,10 @@
 	import SelectControl from './controls/SelectControl.svelte';
 	import TextControl from './controls/TextControl.svelte';
 	import { unsupportedNativeCss } from '$lib/render/nativeCss';
-	import TimeControl from './controls/TimeControl.svelte';
 	import TimedRangesControl from './controls/TimedRangesControl.svelte';
 	import KeyframeControls from './KeyframeControls.svelte';
-	import { asDimensionValue, msToTimeValue } from './controls/utils';
-	import { getTimedOverlayRanges } from '$lib/services/styles/TimedOverlayRanges';
+	import { asDimensionValue } from './controls/utils';
+	import { normalizeTimedOverlayRanges } from '$lib/services/styles/TimedOverlayRanges';
 	import { isGlobalClipStyleId } from '$lib/classes/styles/styleRuntime';
 
 	const LL_ = get(LL);
@@ -60,7 +59,6 @@
 		'reciter',
 		'file',
 		'ayah-image',
-		'time',
 		'time-ranges'
 	]);
 
@@ -97,19 +95,13 @@
 
 	type StyleValue = Style['value'];
 
-	onMount(async () => {
+	onMount(() => {
 		// Par défaut fermé
 		if (!globalState.getSectionsState[style.id])
 			globalState.getSectionsState[style.id] = {
 				extended: false
 			};
 		else extended = globalState.getSectionsState[style.id].extended;
-
-		// Si est un style composite
-		if (style.valueType === 'composite' && target) {
-			// On charge les styles composites
-			await globalState.getVideoStyle.getStylesOfTarget(target).loadCompositeStyles();
-		}
 	});
 
 	let extended = $state(false);
@@ -477,83 +469,12 @@
 		} else if (style.valueType === 'ayah-image') {
 			return inputValue ? String(inputValue) : LL_.common.none();
 		} else if (style.valueType === 'time-ranges') {
-			return String(getTimedOverlayRanges(inputValue, 0, 10000).length);
+			return String(normalizeTimedOverlayRanges(inputValue).length);
 		} else return String(inputValue);
 	}
 
 	function getHeaderPreviewStyle() {
 		return style.id === 'decorative-brackets-font-family' ? "font-family: 'QPC2BSML', serif;" : '';
-	}
-
-	/**
-	 * Harmonise begin/end après clic sur "Use preview cursor time":
-	 * - si on set begin et begin > end, alors end = begin + 3s
-	 * - si on set end et end < begin, alors begin = end et end = end + 3s
-	 */
-	function syncTimeRangeAfterPreviewCursor(cursorMs: number): void {
-		const beginToEndStyle: Partial<Record<StyleName, StyleName>> = {
-			'surah-name-time-appearance': 'surah-name-time-disappearance',
-			'reciter-name-time-appearance': 'reciter-name-time-disappearance'
-		};
-
-		const endToBeginStyle: Partial<Record<StyleName, StyleName>> = {
-			'surah-name-time-disappearance': 'surah-name-time-appearance',
-			'reciter-name-time-disappearance': 'reciter-name-time-appearance'
-		};
-
-		const currentStyleId = style.id as StyleName;
-		const endStyleId = beginToEndStyle[currentStyleId];
-
-		if (endStyleId) {
-			const endFallback = cursorMs + 3000;
-
-			if (target && target !== 'global') {
-				const targetEndStyle = globalState.getVideoStyle
-					.getStylesOfTarget(target)
-					.findStyle(endStyleId);
-				if (targetEndStyle) {
-					const currentEnd = Number(targetEndStyle.value ?? 0);
-					if (cursorMs > currentEnd) {
-						targetEndStyle.value = endFallback;
-					}
-					return;
-				}
-			}
-
-			// Cas style global (surah/reciter): simple mise a jour du style global.
-			const globalEndStyle = globalState.getStyle('global', endStyleId);
-			const currentEnd = Number(globalEndStyle.value ?? 0);
-			if (cursorMs > currentEnd) {
-				globalEndStyle.value = endFallback;
-			}
-			return;
-		}
-
-		const beginStyleId = endToBeginStyle[currentStyleId];
-		if (!beginStyleId) return;
-
-		const endFallback = cursorMs + 3000;
-
-		if (target && target !== 'global') {
-			const targetBeginStyle = globalState.getVideoStyle
-				.getStylesOfTarget(target)
-				.findStyle(beginStyleId);
-			if (targetBeginStyle) {
-				const currentBegin = Number(targetBeginStyle.value ?? 0);
-				if (cursorMs < currentBegin) {
-					targetBeginStyle.value = cursorMs;
-					style.value = endFallback;
-				}
-				return;
-			}
-		}
-
-		const globalBeginStyle = globalState.getStyle('global', beginStyleId);
-		const currentBegin = Number(globalBeginStyle.value ?? 0);
-		if (cursorMs < currentBegin) {
-			globalBeginStyle.value = cursorMs;
-			style.value = endFallback;
-		}
 	}
 </script>
 
@@ -743,15 +664,13 @@
 								{getStyleUiCopy('localOverride')}:
 								<span style={getHeaderPreviewStyle()}>
 									{style.valueType === 'time-ranges'
-										? getTimedOverlayRanges(getEffectiveForSelection().value, 0, 10000).length
+										? normalizeTimedOverlayRanges(getEffectiveForSelection().value).length
 										: getEffectiveForSelection().value}
 								</span>
 							</span>
 						{:else}
 							<span style={getHeaderPreviewStyle()}>{String(inputValue)}</span>
 						{/if}
-					{:else if style.valueType === 'time' && !showControl}
-						<span>{msToTimeValue(Number(inputValue))}</span>
 					{:else if !showControl}
 						<span class="truncate max-w-[140px]" style={getHeaderPreviewStyle()}
 							>{getStyleValue()}</span
@@ -835,12 +754,6 @@
 							</p>
 						{/if}
 					{/if}
-				{:else if style.valueType === 'time'}
-					<TimeControl
-						value={inputValue}
-						onChange={applyValue}
-						onUsePreviewCursor={syncTimeRangeAfterPreviewCursor}
-					/>
 				{:else if style.valueType === 'time-ranges'}
 					<TimedRangesControl value={inputValue} onChange={applyValue} />
 				{:else if style.valueType === 'reciter'}

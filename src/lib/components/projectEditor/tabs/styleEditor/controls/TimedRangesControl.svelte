@@ -4,7 +4,7 @@
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import {
 		appendTimedOverlayRange,
-		getTimedOverlayRanges,
+		normalizeTimedOverlayRanges,
 		updateTimedOverlayRange,
 		type TimedOverlayRange
 	} from '$lib/services/styles/TimedOverlayRanges';
@@ -14,7 +14,7 @@
 	let { value, onChange }: { value: StyleControlValue; onChange: ApplyStyleControlValue } =
 		$props();
 
-	const ranges = $derived(() => getTimedOverlayRanges(value, 0, 10000));
+	const ranges = $derived(() => normalizeTimedOverlayRanges(value));
 
 	/**
 	 * Convertit la valeur d'un input temporel en millisecondes.
@@ -86,7 +86,7 @@
 			</div>
 
 			<div class="grid grid-cols-2 gap-2">
-				{#each [['startTime', $LL.editor.startTimeLabel()], ['endTime', $LL.editor.endTimeLabel()]] as [field, label]}
+				{#each [['startTime', $LL.editor.startTimeLabel()], ['endTime', $LL.editor.endTimeLabel()]] as [field, label] (field)}
 					{@const inputId = `timed-range-${index}-${field}`}
 					<div class="flex min-w-0 flex-col gap-1">
 						<label for={inputId} class="text-[11px] text-secondary">{label}</label>

@@ -36,8 +36,6 @@ export default {
 		'surah-name': 'Contrôler l’affichage du nom de la sourate',
 		'show-surah-name': 'Afficher ou masquer le nom de la sourate',
 		'surah-name-always-show': 'Toujours afficher le nom de la sourate (ignorer le minutage)',
-		'surah-name-time-appearance': 'Modifier l’heure d’apparition du nom de la sourate',
-		'surah-name-time-disappearance': 'Modifier l’heure de disparition du nom de la sourate',
 		'surah-name-vertical-position':
 			'Modifier la position verticale du nom de la sourate (pixels depuis le centre)',
 		'surah-name-horizontal-position':
@@ -56,8 +54,6 @@ export default {
 		'reciter-name': 'Contrôler l’affichage du nom du récitateur',
 		'show-reciter-name': 'Afficher ou masquer le nom du récitateur',
 		'reciter-name-always-show': 'Toujours afficher le nom du récitateur (ignorer le minutage)',
-		'reciter-name-time-appearance': 'Modifier l’heure d’apparition du nom du récitateur',
-		'reciter-name-time-disappearance': 'Modifier l’heure de disparition du nom du récitateur',
 		'reciter-name-vertical-position':
 			'Modifier la position verticale du nom du récitateur (pixels depuis le centre)',
 		'reciter-name-horizontal-position':
@@ -93,8 +89,6 @@ export default {
 		'above-overlay':
 			'Faire apparaître l’image au-dessus/en dessous de la superposition d’arrière-plan',
 		'always-show': 'Toujours afficher (ignorer le minutage)',
-		'time-appearance': 'Modifier l’heure d’apparition',
-		'time-disappearance': 'Modifier l’heure de disparition',
 		'salawat-as-symbol':
 			'Afficher les prières arabes complètes sur le Prophète avec ﷺ sans modifier le texte source ni les temps des mots. S’applique au texte normal et aux citations.',
 		'text-orientation':
@@ -102,8 +96,6 @@ export default {
 		'speaker-name': 'Contrôler l’affichage du nom de l’intervenant',
 		'show-speaker-name': 'Afficher ou masquer le nom de l’intervenant',
 		'speaker-name-always-show': 'Toujours afficher le nom de l’intervenant (ignorer le minutage)',
-		'speaker-name-time-appearance': 'Modifier le moment d’apparition du nom de l’intervenant',
-		'speaker-name-time-disappearance': 'Modifier le moment de disparition du nom de l’intervenant',
 		'speaker-name-vertical-position':
 			'Modifier la position verticale du nom du intervenant (pixels depuis le centre)',
 		'speaker-name-horizontal-position':

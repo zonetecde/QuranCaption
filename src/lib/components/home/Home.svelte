@@ -1,6 +1,5 @@
 ﻿<script lang="ts">
 	import { display } from '$lib/runes/display.svelte';
-	import { isAndroid } from '$lib/platform/capabilities';
 	import { withSelectedFile } from '$lib/platform/files';
 	import { fade } from 'svelte/transition';
 	import { getAbortSignal, onMount } from 'svelte';
@@ -18,7 +17,6 @@
 	import TourManager from '$lib/components/tour/TourManager';
 	import { VersionService } from '$lib/services/app/VersionService.svelte';
 	import { parseProjectsBackup, ProjectService } from '$lib/services/project/ProjectService';
-	import MigrationService from '$lib/services/project/MigrationService';
 	import { BatchService } from '$lib/services/batch/BatchService';
 	import { AnalyticsService } from '$lib/services/app/AnalyticsService';
 
@@ -32,7 +30,6 @@
 	import ProjectExplorerSidebar from './ProjectExplorerSidebar.svelte';
 	import BatchDetailCard from '../batch/BatchDetailCard.svelte';
 	import CreateProjectModal from './modals/CreateProjectModal.svelte';
-	import MigrationFromV2Modal from './modals/MigrationFromV2Modal.svelte';
 	import {
 		ALL_PROJECTS_SELECTION,
 		buildProjectExplorerTree,
@@ -49,7 +46,6 @@
 		type DragPointer
 	} from './dragUtils';
 
-	let migrationFromV2ModalVisibility = $state(false);
 	let createNewProjectModalVisible = $state(false);
 
 	// Etats pour les menus de filtrage et tri
@@ -455,8 +451,8 @@
 
 	$effect(() => {
 		// Toute modification de recherche ou de mode d'affichage repart de la première page.
-		globalState.uiState.searchQuery;
-		globalState.settings?.persistentUiState.projectCardView;
+		void globalState.uiState.searchQuery;
+		void globalState.settings?.persistentUiState.projectCardView;
 		currentPage = 1;
 	});
 
@@ -468,10 +464,10 @@
 	});
 
 	$effect(() => {
-		currentSortProperty;
-		isSortAscending;
-		explorerSelection;
-		isExplorerVisible;
+		void currentSortProperty;
+		void isSortAscending;
+		void explorerSelection;
+		void isExplorerVisible;
 		persistHomePreferences();
 	});
 
@@ -524,12 +520,6 @@
 				]);
 			} finally {
 				loading = false;
-			}
-
-			if (!isAndroid && globalState.userProjectsDetails.length === 0) {
-				void MigrationService.hasQCV2Data().then((exists) => {
-					migrationFromV2ModalVisibility = exists && globalState.userProjectsDetails.length === 0;
-				});
 			}
 		}
 
@@ -849,11 +839,5 @@
 {#if createNewProjectModalVisible}
 	<div class="modal-wrapper" transition:fade>
 		<CreateProjectModal close={() => (createNewProjectModalVisible = false)} />
-	</div>
-{/if}
-
-{#if migrationFromV2ModalVisibility}
-	<div class="modal-wrapper" transition:fade>
-		<MigrationFromV2Modal close={() => (migrationFromV2ModalVisibility = false)} />
 	</div>
 {/if}

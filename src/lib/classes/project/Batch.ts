@@ -163,7 +163,7 @@ export function createDefaultBatchTranslationState(
 }
 
 /**
- * Crée l'état de segmentation rétrocompatible d'un projet Batch.
+ * Crée l'état de segmentation d'un projet Batch.
  * @returns {BatchSegmentationState} État initial indépendant.
  */
 export function createDefaultBatchSegmentationState(): BatchSegmentationState {
@@ -240,7 +240,7 @@ export class Batch extends SerializableBase {
 	 * @param {number} id Identifiant du batch.
 	 * @param {Date} createdAt Date de création.
 	 * @param {Date} updatedAt Date de dernière modification.
-	 * @param {number[] | null} selectedProjectIds Sélection sauvegardée, ou `null` pour un ancien manifeste.
+	 * @param {number[] | null} selectedProjectIds Sélection sauvegardée, ou `null` sans sélection.
 	 */
 	constructor(
 		name: string = '',

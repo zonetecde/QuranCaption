@@ -12,7 +12,6 @@ import exporterMonitor from './exporterMonitor';
 import tour from './tour';
 import modals from './modals';
 import status from './status';
-import migration from './migration';
 import donation from './donation';
 
 const en: BaseTranslation = {
@@ -29,7 +28,6 @@ const en: BaseTranslation = {
 	tour,
 	modals,
 	status,
-	migration,
 	donation
 };
 

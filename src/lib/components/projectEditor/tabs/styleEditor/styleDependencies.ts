@@ -90,14 +90,7 @@ export function isStyleInactive(
 
 	if (category === 'surah-name') {
 		if (id !== 'show-surah-name' && !isFeatureEnabled('show-surah-name')) return true;
-		if (
-			[
-				'surah-name-time-ranges',
-				'surah-name-time-appearance',
-				'surah-name-time-disappearance'
-			].includes(id) &&
-			isFeatureEnabled('surah-name-always-show')
-		)
+		if (['surah-name-time-ranges'].includes(id) && isFeatureEnabled('surah-name-always-show'))
 			return true;
 		if (
 			['surah-calligraphy-style', 'surah-size'].includes(id) &&
@@ -124,14 +117,7 @@ export function isStyleInactive(
 			!isFeatureEnabled('show-reciter-name')
 		)
 			return true;
-		if (
-			[
-				'reciter-name-time-ranges',
-				'reciter-name-time-appearance',
-				'reciter-name-time-disappearance'
-			].includes(id) &&
-			isFeatureEnabled('reciter-name-always-show')
-		)
+		if (['reciter-name-time-ranges'].includes(id) && isFeatureEnabled('reciter-name-always-show'))
 			return true;
 		if (id === 'reciter-size' && !isFeatureEnabled('reciter-show-arabic')) return true;
 		if (
@@ -149,11 +135,7 @@ export function isStyleInactive(
 
 	if (category === 'ayah-container') {
 		if (id !== 'ayah-container-image' && !isFeatureEnabled('ayah-container-image')) return true;
-		if (
-			['ayah-container-time-ranges', 'time-appearance', 'time-disappearance'].includes(id) &&
-			isFeatureEnabled('always-show')
-		)
-			return true;
+		if (['ayah-container-time-ranges'].includes(id) && isFeatureEnabled('always-show')) return true;
 	}
 
 	if (category === 'verse-number') {
@@ -166,11 +148,7 @@ export function isStyleInactive(
 			!isFeatureEnabled('background-enable')
 		)
 			return true;
-		if (
-			['time-ranges', 'time-appearance', 'time-disappearance'].includes(id) &&
-			isFeatureEnabled('always-show')
-		)
-			return true;
+		if (['time-ranges'].includes(id) && isFeatureEnabled('always-show')) return true;
 	}
 
 	const categoryEnablers: Record<string, string> = {

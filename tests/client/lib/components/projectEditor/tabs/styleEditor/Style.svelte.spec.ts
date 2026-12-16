@@ -135,7 +135,6 @@ describe('direct style controls', () => {
 		['always-show', 'boolean'],
 		['surah-name-always-show', 'boolean'],
 		['reciter-name-always-show', 'boolean'],
-		['time-appearance', 'time'],
 		['time-ranges', 'time-ranges'],
 		['filepath', 'file'],
 		['ayah-container-image', 'ayah-image']

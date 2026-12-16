@@ -17,7 +17,7 @@ import { Quran } from '$lib/classes/quran/Quran';
 import RecitersManager from '$lib/classes/quran/Reciter';
 import type { SubtitleTrack } from '$lib/classes/timeline/tracks';
 
-import { getTimedOverlayRanges } from '$lib/services/styles/TimedOverlayRanges';
+import { normalizeTimedOverlayRanges } from '$lib/services/styles/TimedOverlayRanges';
 import { getDisplayedVerseNumber } from '$lib/services/styles/VerseNumberTimeline';
 import {
 	getPreferredSurahTranslationLanguage,
@@ -131,11 +131,10 @@ export function nativeDecorations(
 	if (banner && (!timedOverlaysHidden || value('always-show'))) {
 		const ranges = value('always-show')
 			? undefined
-			: getTimedOverlayRanges(
-					value('ayah-container-time-ranges'),
-					value('time-appearance'),
-					value('time-disappearance')
-				).map((r) => [r.startTime, r.endTime]);
+			: normalizeTimedOverlayRanges(value('ayah-container-time-ranges')).map((r) => [
+					r.startTime,
+					r.endTime
+				]);
 		if (ranges?.length !== 0) {
 			const row: Layer = {
 				id: 'ayah',
@@ -211,11 +210,10 @@ export function nativeDecorations(
 		const z = source.z(id);
 		const ranges = value(`${id}-always-show`)
 			? undefined
-			: getTimedOverlayRanges(
-					value(`${id}-time-ranges`),
-					value(`${id}-time-appearance`),
-					value(`${id}-time-disappearance`)
-				).map((r) => [r.startTime, r.endTime]);
+			: normalizeTimedOverlayRanges(value(`${id}-time-ranges`)).map((r) => [
+					r.startTime,
+					r.endTime
+				]);
 		if (ranges?.length === 0 || (timedOverlaysHidden && ranges)) continue;
 		const label = composite(source, global.findStyle(`${kind}-latin-text-style`), time);
 		const { styles } = label;

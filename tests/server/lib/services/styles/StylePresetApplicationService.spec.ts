@@ -1,3 +1,4 @@
+import { VideoStyleFactory } from '$lib/classes/styles/VideoStyleFactory';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { initializeClassRegistry } from '$lib/classes/serialization/ClassRegistry';
 
@@ -14,78 +15,8 @@ import {
 } from '$lib/services/styles/StylePresetApplicationService';
 import { getCustomStyleClips } from '$lib/services/styles/ProjectStyleContentService';
 import { getOverlayLayerOrder } from '$lib/services/styles/OverlayLayerService';
-import globalStyleDefinitions from '$lib/classes/styles/definitions/globalStyles';
-import type { RawCategoryDefinition } from '$lib/services/styles/StyleDefinitionCatalog';
-
-const schema = {
-	globalDefaults: globalStyleDefinitions as RawCategoryDefinition[],
-	subtitleDefaults: [],
-	compositeDefaults: []
-};
-
 describe('StylePresetApplicationService', () => {
 	beforeEach(() => initializeClassRegistry());
-	it.each([true, false])(
-		'discards obsolete media and transition styles when preset settings are present: %s',
-		(includePreservedStyles) => {
-			const values = {
-				'video-clip-transition': 'crossfade',
-				'video-clip-transition-duration': 1200
-			};
-			const previous = new StylesData('global', [
-				new Category({
-					id: 'general',
-					styles: Object.entries(values).map(([id, value]) => new Style({ id, value }))
-				})
-			]);
-			const target = new VideoStyle();
-			target.styles = [previous];
-			previous.overrides[8] = { 'overlay-opacity': 0.6 };
-			previous.overrideKeyframes[8] = { 'overlay-opacity': [{ time: 100, value: 0.7 }] };
-			const source = new VideoStyle();
-			source.styles = [
-				new StylesData('global', [
-					new Category({
-						id: 'general',
-						styles: [
-							...(includePreservedStyles
-								? Object.keys(values).map((id) => new Style({ id, value: 0 }))
-								: []),
-							new Style({ id: 'fade-duration', value: 300 })
-						]
-					})
-				])
-			];
-			source.styles[0].categories[0].styles.push(new Style({ id: 'media-scale', value: 150 }));
-			Object.assign(source.styles[0].overrides, {
-				7: { 'media-scale': 200, 'overlay-opacity': 0.4 }
-			});
-			Object.assign(source.styles[0].overrideKeyframes, {
-				7: { 'media-position-x': [{ time: 1000, value: 80 }] }
-			});
-			const content = new ProjectContent(
-				new Timeline([new CustomTextTrack()]),
-				[],
-				new ProjectTranslation(),
-				target
-			);
-			applyStylePresetToProject({
-				schema,
-				projectContent: content,
-				data: { videoStyle: JSON.parse(JSON.stringify(source)), customClips: [] }
-			});
-			const actual = target.getStylesOfTarget('global');
-			for (const id of Object.keys(values)) {
-				expect(actual.categories[0].styles.some((style) => style.id === id)).toBe(false);
-			}
-			expect(actual.categories[0].styles.some((s) => s.id === 'media-scale')).toBe(false);
-			expect(actual.overrides[7]).toBeUndefined();
-			expect(actual.overrides[8]).toEqual(previous.overrides[8]);
-			expect(actual.overrideKeyframes[8]).toEqual(previous.overrideKeyframes[8]);
-			expect(actual.overrideKeyframes[7]).toBeUndefined();
-			expect(actual.findStyle('fade-duration')?.value).toBe(300);
-		}
-	);
 
 	it('reads custom clips and their layer order across all custom tracks', () => {
 		const tracks = [new CustomTextTrack(), new CustomTextTrack()];
@@ -101,7 +32,7 @@ describe('StylePresetApplicationService', () => {
 		);
 	});
 
-	it('applies legacy preset data to an explicit project without global state', () => {
+	it('applies preset data to an explicit project without global state', () => {
 		const source = new VideoStyle();
 		source.styles = [
 			new StylesData('global', [
@@ -115,24 +46,14 @@ describe('StylePresetApplicationService', () => {
 				new Category({ id: 'text', styles: [new Style({ id: 'font-size', value: 52 })] })
 			])
 		];
-		const customClip = new CustomTextClip(
-			new Category({
-				id: 'custom-text-old',
-				styles: [
-					new Style({ id: 'text', value: 'Legacy custom text' }),
-					new Style({ id: 'time-appearance', value: 0 }),
-					new Style({ id: 'time-disappearance', value: 3000 })
-				]
-			})
-		);
-		const data = {
-			videoStyle: JSON.parse(JSON.stringify(source)) as Record<string, unknown>,
-			customClips: [],
-			customTextClips: [
-				new Proxy(JSON.parse(JSON.stringify(customClip)) as Record<string, unknown>, {})
-			]
-		};
 
+		const customClip = new CustomTextClip(VideoStyleFactory.createCustomCategory());
+		const sourceTrack = new CustomTextTrack();
+		sourceTrack.clips.push(customClip);
+		const data = source.exportStylesData(
+			new Set([customClip.id]),
+			new ProjectContent(new Timeline([sourceTrack]))
+		);
 		const target = new VideoStyle();
 		target.styles = [
 			new StylesData('global'),
@@ -156,7 +77,6 @@ describe('StylePresetApplicationService', () => {
 		];
 
 		applyStylePresetToProject({
-			schema,
 			projectContent: content,
 			data,
 			translationAssignments: { 'project-edition': 'source-edition' }
@@ -186,7 +106,6 @@ describe('StylePresetApplicationService', () => {
 		const exported = target.exportStylesData(new Set([importedClipId]), content);
 		expect(exported.overlayLayerOrder).toEqual(content.overlayLayerOrder);
 		applyStylePresetToProject({
-			schema,
 			projectContent: content,
 			data: exported
 		});
@@ -198,6 +117,5 @@ describe('StylePresetApplicationService', () => {
 			'project-edition'
 		]);
 		expect(exported.customClips).toHaveLength(1);
-		expect(exported.customTextClips).toBeUndefined();
 	});
 });

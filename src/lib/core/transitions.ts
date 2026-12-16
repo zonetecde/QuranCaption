@@ -36,19 +36,14 @@ export type TrackTransition = TransitionLook & {
 };
 
 /**
- * Finds the boundary between two nonempty, abutting clips, including legacy 1 ms spacing.
+ * Finds the boundary between two nonempty, abutting clips.
  * @param {Interval} outgoing Earlier clip.
  * @param {Interval} incoming Later clip.
  * @returns {number | undefined} Cut time in milliseconds.
  */
 export function transitionCutTime(outgoing: Interval, incoming: Interval): number | undefined {
 	const gap = incoming.startTime - outgoing.endTime;
-	if (
-		gap >= 0 &&
-		gap <= 1 &&
-		outgoing.endTime > outgoing.startTime &&
-		incoming.endTime > incoming.startTime
-	)
+	if (gap === 0 && outgoing.endTime > outgoing.startTime && incoming.endTime > incoming.startTime)
 		return incoming.startTime;
 }
 

@@ -823,48 +823,10 @@ describe('editor transitions', () => {
 		expect(nativeMedia(project).transitions.at(-1)).toMatchObject({ startMs: 2750, endMs: 3250 });
 	});
 
-	it('finishes at a legacy cut before outgoing EOF and immediately plays incoming preroll', () => {
+	it('requires the two clips of a transition to touch', () => {
 		const { project, v1, movie } = fixture();
-		movie.duration = new Duration(1_000);
-		const outgoing = new AssetClip(0, 1_000, movie.id);
-		const incoming = new AssetClip(1_001, 1_501, movie.id);
-		incoming.sourceStartTime = 500;
-		v1.clips = [outgoing, incoming];
-		const [cut] = transitionCuts(project, v1);
-		const plan = planTransition(project, v1, cut, videoTransition, 2_000, 'center', true)!;
-		expect(plan).toMatchObject({
-			start: 501,
-			end: 1_000,
-			maximum: 499,
-			transition: { alignment: 'end', duration: 499 }
-		});
-		expect(setTransition(project, v1, plan.transition)).toBe(true);
-		const { videos, transitions } = nativeMedia(project);
-		expect(transitions).toMatchObject([{ startMs: 501, endMs: 1_000 }]);
-		expect(videos).toMatchObject([
-			{ start: 0, end: 1 },
-			{ start: 1, end: 1.501, offset: 0.499, editStart: 1.001, editEnd: 1.501 }
-		]);
-		expect([outgoing.endTime, incoming.startTime]).toEqual([1_000, 1_001]);
-	});
-
-	it('lands at the incoming start of a legacy cut when it has no preroll', () => {
-		const { project, v1, movie } = fixture();
-		const outgoing = new AssetClip(0, 1_000, movie.id);
-		const incoming = new AssetClip(1_001, 1_501, movie.id);
-		v1.clips = [outgoing, incoming];
-		const [cut] = transitionCuts(project, v1);
-		const plan = planTransition(project, v1, cut, videoTransition, 2_000, 'center', true);
-		expect(plan).toMatchObject({
-			start: 1_001,
-			end: 1_501,
-			maximum: 500,
-			transition: { alignment: 'start', duration: 500 }
-		});
-		movie.duration = new Duration(1_000);
-		expect(
-			planTransition(project, v1, cut, videoTransition, 2_000, 'center', true)
-		).toBeUndefined();
+		v1.clips = [new AssetClip(0, 1000, movie.id), new AssetClip(1001, 1501, movie.id)];
+		expect(transitionCuts(project, v1)).toEqual([]);
 	});
 
 	it('rejects a crossfade when explicit media metadata has no audio stream', () => {
@@ -944,7 +906,7 @@ describe('editor transitions', () => {
 		const still = asset(103, AssetType.Image, 0);
 		project.content.assets.push(still);
 		const outgoing = new AssetClip(0, 3_000, still.id);
-		const incoming = new AssetClip(3_001, 6_000, still.id);
+		const incoming = new AssetClip(3_000, 6_000, still.id);
 		v1.clips = [outgoing, incoming];
 		const [cut] = transitionCuts(project, v1);
 		const preview = planTransition(project, v1, cut, videoTransition, 2_000, 'center')!;

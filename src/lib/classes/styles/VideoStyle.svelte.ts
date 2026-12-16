@@ -11,7 +11,6 @@ import type { StyleCategoryName, StyleName, VideoStyleFileData } from './types';
 import { VideoStyleFactory } from './VideoStyleFactory';
 import { VideoStyleCustomClipService } from './VideoStyleCustomClipService';
 import { VideoStylePresetSerializer } from './VideoStylePresetSerializer';
-import { VideoStyleSchemaService } from './VideoStyleSchemaService';
 
 export class VideoStyle extends SerializableBase {
 	styles: StylesData[] = $state([]);
@@ -141,21 +140,6 @@ export class VideoStyle extends SerializableBase {
 		const styles = await VideoStyleFactory.createTranslationStyles(edition.name, this.isPortrait());
 		if (edition.direction === 'rtl') styles.setStyle('text-direction', true);
 		return styles;
-	}
-
-	/**
-	 * Merge les styles manquants avec les JSON par défaut, sans écraser les valeurs existantes.
-	 * Utile quand de nouveaux styles sont ajoutés dans une update.
-	 * @param {ProjectContent | undefined} projectContent Contenu explicite pour les clips personnalisés.
-	 * @returns {Promise<boolean>} `true` lorsque le schéma a été complété.
-	 */
-	async ensureStylesSchemaUpToDate(projectContent?: ProjectContent): Promise<boolean> {
-		const project = projectOf(this);
-		const content = projectContent ?? project?.content;
-		const current = project && projectTask(project);
-		const schema = await VideoStyleSchemaService.load(!!content);
-		if (current && !current()) return false;
-		return VideoStyleSchemaService.ensureUpToDate(schema, this.styles, content);
 	}
 
 	/**

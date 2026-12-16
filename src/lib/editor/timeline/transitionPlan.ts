@@ -55,14 +55,7 @@ export function transitionCuts(project: Project, track: Track): TransitionCut[] 
 				project.content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms > time)
 		)
 			return [];
-		// Some older clips start one tick after the previous clip ends.
-		// Use the earlier boundary only when the incoming media can actually play there.
-		const head = time > outgoing.endTime && sourceLimits(project, track, incoming);
-		const cutTime =
-			head && head.start <= outgoing.endTime && outgoing.endTime < head.end
-				? outgoing.endTime
-				: time;
-		return [{ outgoingId: outgoing.id, incomingId: incoming.id, time: cutTime }];
+		return [{ outgoingId: outgoing.id, incomingId: incoming.id, time }];
 	});
 }
 

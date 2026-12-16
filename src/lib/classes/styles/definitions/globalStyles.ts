@@ -407,12 +407,7 @@ export default [
 				},
 				{
 					id: 'timing',
-					styleIds: [
-						'surah-name-always-show',
-						'surah-name-time-ranges',
-						'surah-name-time-appearance',
-						'surah-name-time-disappearance'
-					]
+					styleIds: ['surah-name-always-show', 'surah-name-time-ranges']
 				}
 			]
 		},
@@ -434,14 +429,6 @@ export default [
 				icon: 'visibility'
 			},
 			{
-				id: 'surah-name-time-appearance',
-				name: 'Time Appearance',
-				description: 'Change the time where the Surah name appears',
-				value: 0,
-				valueType: 'time',
-				icon: 'access_time'
-			},
-			{
 				id: 'surah-name-time-ranges',
 				name: 'Time Ranges',
 				description: 'Configure multiple appearance ranges',
@@ -452,14 +439,6 @@ export default [
 					}
 				],
 				valueType: 'time-ranges',
-				icon: 'access_time'
-			},
-			{
-				id: 'surah-name-time-disappearance',
-				name: 'Time Disappearance',
-				description: 'Change the time where the Surah name disappears',
-				value: 10000,
-				valueType: 'time',
 				icon: 'access_time'
 			},
 			{ ...textDefaults['vertical-position'], id: 'surah-name-vertical-position', value: -400 },
@@ -574,12 +553,7 @@ export default [
 				},
 				{
 					id: 'timing',
-					styleIds: [
-						'reciter-name-always-show',
-						'reciter-name-time-ranges',
-						'reciter-name-time-appearance',
-						'reciter-name-time-disappearance'
-					]
+					styleIds: ['reciter-name-always-show', 'reciter-name-time-ranges']
 				}
 			]
 		},
@@ -601,14 +575,6 @@ export default [
 				icon: 'visibility'
 			},
 			{
-				id: 'reciter-name-time-appearance',
-				name: 'Time Appearance',
-				description: 'Change the time where the Reciter name appears',
-				value: 0,
-				valueType: 'time',
-				icon: 'access_time'
-			},
-			{
 				id: 'reciter-name-time-ranges',
 				name: 'Time Ranges',
 				description: 'Configure multiple appearance ranges',
@@ -619,14 +585,6 @@ export default [
 					}
 				],
 				valueType: 'time-ranges',
-				icon: 'access_time'
-			},
-			{
-				id: 'reciter-name-time-disappearance',
-				name: 'Time Disappearance',
-				description: 'Change the time where the Reciter name disappears',
-				value: 10000,
-				valueType: 'time',
 				icon: 'access_time'
 			},
 			{
@@ -727,12 +685,7 @@ export default [
 				},
 				{
 					id: 'timing',
-					styleIds: [
-						'always-show',
-						'ayah-container-time-ranges',
-						'time-appearance',
-						'time-disappearance'
-					]
+					styleIds: ['always-show', 'ayah-container-time-ranges']
 				}
 			]
 		},
@@ -785,22 +738,6 @@ export default [
 					}
 				],
 				valueType: 'time-ranges',
-				icon: 'access_time'
-			},
-			{
-				id: 'time-appearance',
-				name: 'Time Appearance',
-				description: 'Change the time where the text appears',
-				value: 0,
-				valueType: 'time',
-				icon: 'access_time'
-			},
-			{
-				id: 'time-disappearance',
-				name: 'Time Disappearance',
-				description: 'Change the time where the text disappears',
-				value: 10000,
-				valueType: 'time',
 				icon: 'access_time'
 			},
 			{

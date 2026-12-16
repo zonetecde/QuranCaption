@@ -27,11 +27,7 @@ import type {
 } from '$lib/services/speech/transcription';
 
 export class SpeechClip extends ClipWithTranslation<SpeechTranslation> {
-	static override __ignoredProperties = [
-		...ClipWithTranslation.__ignoredProperties,
-		'text',
-		'arabicInlineStyleRuns'
-	];
+	static override __ignoredProperties = ['text', 'arabicInlineStyleRuns'];
 	parts = $state<SpeechPart[]>([]);
 
 	/** @returns {string} Projection de lecture, indépendante du format de sauvegarde. */

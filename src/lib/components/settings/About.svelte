@@ -1,12 +1,11 @@
 <script lang="ts">
 	import { saveBeforeLeave } from '$lib/editor/session/saveBeforeLeave';
 	import { VersionService } from '$lib/services/app/VersionService.svelte';
-	import { openUrl } from '@tauri-apps/plugin-opener';
 	import { onMount } from 'svelte';
 	import TourManager from '$lib/components/tour/TourManager';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
-	import MigrationService from '$lib/services/project/MigrationService';
+	import ProjectOrganizer from '$lib/services/project/ProjectOrganizer';
 	import LL from '$lib/i18n/i18n-svelte';
 
 	let version = $state('');
@@ -56,7 +55,7 @@
 				if (isOrganizingProjects) return;
 				isOrganizingProjects = true;
 				try {
-					await MigrationService.organizeExistingProjectsIntoSubCategories();
+					await ProjectOrganizer.organizeExistingProjectsIntoSubCategories();
 				} finally {
 					isOrganizingProjects = false;
 				}

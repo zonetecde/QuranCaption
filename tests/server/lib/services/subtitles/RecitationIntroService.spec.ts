@@ -229,7 +229,6 @@ describe('recitation introduction', () => {
 			valueType: 'time-ranges',
 			value: [{ startTime: 100, endTime: 300 }]
 		});
-		const appearance = new Style({ id: 'time-appearance', valueType: 'number', value: 100 });
 		const animated = new Style({
 			id: 'opacity',
 			valueType: 'number',
@@ -244,14 +243,13 @@ describe('recitation introduction', () => {
 		});
 		const overlay = new CustomTextClip(category, 100, 300);
 		globalState.currentProject!.content.timeline.tracks[0].clips.push(overlay);
-		const styles = new StylesData('global', [new Category({ styles: [range, appearance] })]);
+		const styles = new StylesData('global', [new Category({ styles: [range] })]);
 		styles.overrideKeyframes = { 42: { opacity: [{ time: 400, value: 0.5 }] } };
 		globalState.currentProject!.content.videoStyle.styles = [styles];
 		globalState.getVideoTrack.clips = [new AssetClip(0, 0, 43)];
 		await prependRecitationIntro(globalState.currentProject!, options);
 		expect(overlay).toMatchObject({ startTime: 6352, endTime: 6552, duration: 200 });
 		expect(range.value).toEqual([{ startTime: 6352, endTime: 6552 }]);
-		expect(appearance.value).toBe(6352);
 		expect(animated.keyframes[0].time).toBe(6452);
 		expect(styles.overrideKeyframes[42].opacity![0].time).toBe(6652);
 		expect(globalState.getVideoTrack.clips[0]).toMatchObject({ startTime: 0, endTime: 0 });

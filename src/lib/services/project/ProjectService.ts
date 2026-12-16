@@ -8,7 +8,6 @@ import { projectFiles } from '$lib/platform/atomicWrite';
 import { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import { ProjectDetail } from '$lib/classes/project/ProjectDetail.svelte';
 import { Utilities } from '$lib/core/Utilities';
-import { VideoStyle } from '$lib/classes/styles';
 import { readDir, remove, copyFile, exists, mkdir } from '@tauri-apps/plugin-fs';
 import { appDataDir, join } from '@tauri-apps/api/path';
 import { invoke } from '@tauri-apps/api/core';
@@ -107,12 +106,6 @@ interface ProjectPackageAsset {
 	size: number;
 }
 
-interface ProjectPackageCustomImage {
-	clipId: number;
-	fileName: string;
-	size: number;
-}
-
 interface ProjectPackageStyleImageDescriptor {
 	kind: 'style';
 	styleId: 'ayah-container-image';
@@ -143,18 +136,16 @@ interface ProjectPackageManifest {
 	version: number;
 	project: ImportedProjectPayload;
 	assets: ProjectPackageAsset[];
-	customImages?: ProjectPackageCustomImage[];
 	linkedImages?: ProjectPackageStyleImage[];
 	fonts?: ProjectPackageFont[];
 }
 
 /**
- * Accepte le format historique sous forme de tableau et le format versionné avec batches.
+ * Valide la sauvegarde versionnée des projets et des lots.
  * @param {unknown} payload Contenu JSON brut de la sauvegarde.
  * @returns {ParsedProjectsBackup} Collections de projets et de batches à importer.
  */
 export function parseProjectsBackup(payload: unknown): ParsedProjectsBackup {
-	if (Array.isArray(payload)) return { projects: payload as ImportedProjectPayload[], batches: [] };
 	if (!payload || typeof payload !== 'object') throw new Error('Invalid backup file.');
 	const backup = payload as Record<string, unknown>;
 	if (backup.version !== 2 || !Array.isArray(backup.projects) || !Array.isArray(backup.batches))
@@ -328,19 +319,7 @@ export class ProjectService {
 			: this.store;
 		if (onlyDetail)
 			return new Project(ProjectDetail.fromJSON<ProjectDetail>(await store.detail(projectId)));
-		const project = await store.load(projectId);
-		if (customFolder) return project;
-
-		// Si le projet ne contient pas de styles vidéo, on initialise avec un style par défaut
-		if (Object.keys(project.content.videoStyle.styles).length === 0) {
-			// Si les styles ne sont pas définis, on initialise avec un style par défaut
-			project.content.videoStyle = await VideoStyle.getDefaultVideoStyle(
-				project.content.projectTranslation.addedTranslationEditions,
-				project.kind
-			);
-		}
-
-		return project;
+		return store.load(projectId);
 	}
 
 	/**
@@ -663,66 +642,6 @@ export class ProjectService {
 				throw new Error('Project package asset manifest does not match the project.');
 			}
 
-			const packagedCustomImages = packageData?.customImages;
-			if (packagedCustomImages !== undefined && !Array.isArray(packagedCustomImages)) {
-				throw new Error('Invalid project package custom image manifest.');
-			}
-
-			const rawTracks = (rawContent as { timeline?: { tracks?: unknown } } | undefined)?.timeline
-				?.tracks;
-			const rawClips = (Array.isArray(rawTracks) ? rawTracks : []).flatMap((rawTrack) => {
-				const rawClips = (rawTrack as { clips?: unknown } | null)?.clips;
-				if (!Array.isArray(rawClips)) return [];
-				return rawClips.filter((rawClip): rawClip is Record<string, unknown> => {
-					return !!rawClip && typeof rawClip === 'object';
-				});
-			});
-			const rawCustomImageClips = rawClips.filter((rawClip) => {
-				return (
-					rawClip.type === 'Custom Image' &&
-					typeof rawClip.id === 'number' &&
-					Number.isFinite(rawClip.id)
-				);
-			});
-
-			const customImageClipIds = new Set<number>();
-			for (const packagedCustomImage of packagedCustomImages ?? []) {
-				if (
-					!packagedCustomImage ||
-					typeof packagedCustomImage.clipId !== 'number' ||
-					!Number.isFinite(packagedCustomImage.clipId) ||
-					typeof packagedCustomImage.fileName !== 'string' ||
-					customImageClipIds.has(packagedCustomImage.clipId)
-				) {
-					throw new Error('Invalid project package custom image manifest.');
-				}
-				customImageClipIds.add(packagedCustomImage.clipId);
-
-				const rawCustomImageClip = rawCustomImageClips.find(
-					(rawClip) => rawClip.id === packagedCustomImage.clipId
-				);
-				if (!rawCustomImageClip) {
-					throw new Error('Project package custom image manifest does not match the project.');
-				}
-
-				const rawCategory = rawCustomImageClip.category;
-				const rawStyles =
-					rawCategory && typeof rawCategory === 'object' && 'styles' in rawCategory
-						? (rawCategory as { styles?: unknown }).styles
-						: undefined;
-				const rawFilePathStyle = (Array.isArray(rawStyles) ? rawStyles : []).find((style) => {
-					if (!style || typeof style !== 'object') return false;
-					return (style as Record<string, unknown>).id === 'filepath';
-				});
-				if (!rawFilePathStyle || typeof rawFilePathStyle !== 'object') {
-					throw new Error('Project package custom image is missing its file path style.');
-				}
-				(rawFilePathStyle as Record<string, unknown>).value = await join(
-					assetsPath,
-					packagedCustomImage.fileName
-				);
-			}
-
 			const styleImages = packageData?.linkedImages;
 			if (styleImages !== undefined && (!Array.isArray(styleImages) || styleImages.length > 1)) {
 				throw new Error('Invalid project package style image manifest.');
@@ -756,28 +675,7 @@ export class ProjectService {
 					values[image.styleId] = await join(assetsPath, image.fileName);
 					continue;
 				}
-				const rawGlobalCategories =
-					rawGlobalStyleGroup &&
-					typeof rawGlobalStyleGroup === 'object' &&
-					'categories' in rawGlobalStyleGroup
-						? (rawGlobalStyleGroup as { categories?: unknown }).categories
-						: undefined;
-				const rawBannerStyle = (Array.isArray(rawGlobalCategories) ? rawGlobalCategories : [])
-					.flatMap((category) => {
-						if (!category || typeof category !== 'object' || !('styles' in category)) return [];
-						const styles = (category as { styles?: unknown }).styles;
-						return Array.isArray(styles) ? styles : [];
-					})
-					.find(
-						(style) =>
-							style &&
-							typeof style === 'object' &&
-							(style as Record<string, unknown>).id === image.styleId
-					);
-				if (!rawBannerStyle || typeof rawBannerStyle !== 'object') {
-					throw new Error('Project package style image is missing its style.');
-				}
-				(rawBannerStyle as Record<string, unknown>).value = await join(assetsPath, image.fileName);
+				throw new Error('Project package style image is missing its style.');
 			}
 
 			const packagedFonts = packageData?.fonts;
@@ -816,7 +714,6 @@ export class ProjectService {
 
 			rawProject.detail.id = projectId;
 			const projectObject = decodeProject(rawProject);
-			await projectObject.content.videoStyle.ensureStylesSchemaUpToDate(projectObject.content);
 			await ProjectService.saveAndIndex(projectObject);
 		} catch (error) {
 			if (!assetsPathExisted && (await exists(assetsPath))) {

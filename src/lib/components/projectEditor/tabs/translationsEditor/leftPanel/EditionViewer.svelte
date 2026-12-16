@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { confirmTranslationEdit } from '../../confirmTranslationEdit';
 	import { translationCatalog } from '$lib/services/translations/translationCatalog.svelte';
-	import { display } from '$lib/runes/display.svelte';
 	import type { Edition } from '$lib/classes/translations/Edition';
 	import Section from '$lib/components/projectEditor/Section.svelte';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -16,26 +15,22 @@
 	const LL_ = get(LL);
 
 	let { edition }: { edition: Edition } = $props();
-	let skipLegacy = $state(false);
-	const skipLabel = $derived($LL.editor.skipLegacyProjects);
 	let showInEditorId = $derived(`showInTranslationsEditor-${edition.name}`);
 	const translationMetadata = $derived(() =>
 		translationCatalog.getTranslationMetadata(edition.language)
 	);
 
-	async function fetchFromOtherProjects(event: MouseEvent): Promise<void> {
+	async function fetchFromOtherProjects(): Promise<void> {
 		const project = globalState.currentProject!;
-		const skipQC1Projects = event.ctrlKey || event.metaKey || skipLegacy;
 		const fetchPromise = fetchTranslationsFromOtherProjects({
 			editor: true,
 			targetProject: project,
 			edition,
-			sourceProjectDetails: globalState.userProjectsDetails,
-			skipQC1Projects
+			sourceProjectDetails: globalState.userProjectsDetails
 		});
 
 		toast.promise(fetchPromise, {
-			loading: LL_.editor.fetchingTranslations() + (skipQC1Projects ? ' · ' + skipLabel() : ''),
+			loading: LL_.editor.fetchingTranslations(),
 			success: () => LL_.editor.successfullyFetched(),
 			error: LL_.editor.failedToFetchTranslations()
 		});
@@ -122,9 +117,7 @@
 			<!-- IA -->
 			<button
 				class="btn btn-icon w-full px-4 py-2 text-sm flex-1 flex flex-row justify-center mt-1.5"
-				onclick={(e) => {
-					fetchFromOtherProjects(e);
-				}}
+				onclick={fetchFromOtherProjects}
 				title={$LL.editor.fetchTranslations()}
 			>
 				<span class="material-icons text-base me-2"> cloud_sync </span>
@@ -138,13 +131,6 @@
 				{$LL.editor.askAi()}
 			</button>
 		</div>
-
-		{#if display.touchControls}
-			<label class="flex items-center gap-2 min-h-11 text-xs text-secondary">
-				<input type="checkbox" class="size-5" bind:checked={skipLegacy} />
-				{$LL.editor.fetchButton()} · {skipLabel()}
-			</label>
-		{/if}
 
 		{#if globalState.currentProject!.detail.translations[edition.name]?.percentage}
 			<div class="flex justify-between text-xs text-[var(--text-secondary)] mb-1 mt-3">

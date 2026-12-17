@@ -2,6 +2,7 @@ export default {
 	animationControls: {
 		title: 'Animasi',
 		mix: 'Kombinasi',
+		mixHint: 'Preset ini menggabungkan beberapa animasi yang siap digunakan.',
 		enter: 'Masuk',
 		out: 'Keluar',
 		loop: 'Berulang',

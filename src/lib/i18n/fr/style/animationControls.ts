@@ -2,6 +2,7 @@ export default {
 	animationControls: {
 		title: 'Animations',
 		mix: 'Compositions',
+		mixHint: 'Ces préréglages regroupent plusieurs animations prêtes à l’emploi.',
 		enter: 'Entrée',
 		out: 'Sortie',
 		loop: 'Continu',

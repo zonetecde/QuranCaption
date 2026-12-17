@@ -2,6 +2,7 @@ export default {
 	animationControls: {
 		title: 'الحركات',
 		mix: 'تركيبات',
+		mixHint: 'تجمع هذه الإعدادات المسبقة عدة حركات جاهزة للاستخدام.',
 		enter: 'دخول',
 		out: 'خروج',
 		loop: 'مستمر',

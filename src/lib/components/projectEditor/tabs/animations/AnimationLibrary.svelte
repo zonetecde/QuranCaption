@@ -36,11 +36,11 @@
 	const settings = $derived(globalState.settings!);
 	const scope = $derived(animationScope(globalState.currentProject!, layer));
 	const tabs = $derived([
-		[-1, $labels.mix()],
 		[0, $labels.enter()],
 		[2, $labels.loop()],
 		[1, $labels.out()],
-		[3, $studio.effects()]
+		[3, $studio.effects()],
+		[-1, $labels.mix()]
 	] as const);
 	const family = $derived(ui.family);
 	const effects = $derived(
@@ -178,12 +178,6 @@
 	});
 </script>
 
-{#snippet mode()}
-	<select class="text-xs! w-full" aria-label={$LL.common.apply()} bind:value={full}>
-		<option value={false}>{$labels.only()}</option><option value={true}>{$labels.full()}</option>
-	</select>
-{/snippet}
-
 <svelte:window onblur={() => (effectPreview.value = undefined)} />
 <aside
 	class="library flex flex-col h-full min-h-0 overflow-hidden rounded-lg border border-color bg-secondary text-primary text-xs"
@@ -248,7 +242,7 @@
 			</div>
 		{/if}
 		{#if family === -1}
-			<div class="mx-3 mt-2">{@render mode()}</div>
+			<p class="mx-3 mt-2 text-secondary leading-relaxed">{$labels.mixHint()}</p>
 		{/if}
 		<div class="min-h-0 flex-1 overflow-y-auto p-3" bind:this={list}>
 			{#if family === -1}
@@ -265,9 +259,11 @@
 									family={-1}
 									{hover}
 									{...item}
-									{full}
 									selected={selected === item.id}
-									onselect={() => (selected = item.id)}
+									onselect={() => {
+										full = false;
+										selected = item.id;
+									}}
 								/>
 							{/each}
 						</div>
@@ -307,7 +303,20 @@
 						onclick={() => (selected = undefined)}>close</button
 					>
 				</div>
-				<div class="my-3">{@render mode()}</div>
+				<div
+					class="my-3 flex gap-1 rounded-md bg-primary p-[3px] text-xs"
+					role="group"
+					aria-label={$LL.common.apply()}
+				>
+					{#each [false, true] as look (look)}
+						<button
+							type="button"
+							class="flex-1 rounded px-2 py-2 font-semibold"
+							aria-pressed={full === look}
+							onclick={() => (full = look)}>{look ? $labels.full() : $labels.only()}</button
+						>
+					{/each}
+				</div>
 				<p class="text-secondary overflow-y-auto max-h-48 leading-relaxed">
 					{$labels.replace()} · {changes.join(', ')}
 				</p>
@@ -340,6 +349,14 @@
 </aside>
 
 <style>
+	dialog {
+		color: var(--text-primary);
+	}
+	dialog button[aria-pressed='true'],
+	dialog button[aria-pressed='true']:hover {
+		background: var(--accent-primary);
+		color: var(--bg-primary);
+	}
 	dialog::backdrop {
 		background: rgb(0 0 0 / 55%);
 	}

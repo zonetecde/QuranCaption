@@ -141,7 +141,8 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	await tick();
 	const nav = editor.container.querySelectorAll<HTMLButtonElement>('.library nav button');
 	expect(nav.length).toBe(5);
-	nav[0].click();
+	expect(nav[0].ariaPressed).toBe('true');
+	nav[4].click();
 	await tick();
 	const combos = editor.container.querySelectorAll<HTMLButtonElement>('.library .sample');
 	expect(combos.length).toBeGreaterThanOrEqual(14);
@@ -159,8 +160,14 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	await tick();
 	const confirmation = editor.container.querySelector<HTMLDialogElement>('.library dialog[open]')!;
 	expect(confirmation.matches(':modal')).toBe(true);
+	expect(editor.container.querySelector('.library select')).toBeNull();
+	const modes = confirmation.querySelectorAll<HTMLButtonElement>('button[aria-pressed]');
+	expect(Array.from(modes, (b) => b.ariaPressed)).toEqual(['true', 'false']);
+	modes[1].click();
+	await tick();
+	expect(Array.from(modes, (b) => b.ariaPressed)).toEqual(['false', 'true']);
 	const preview = confirmation.querySelector<HTMLButtonElement>(
-		'div:last-child button:first-child'
+		':scope > div:last-child button:first-child'
 	)!;
 	preview.dispatchEvent(new PointerEvent('pointerenter'));
 	expect(effectPreview.value).toBeUndefined();
@@ -173,6 +180,9 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	hoverToggle.click();
 	combos[0].click();
 	await tick();
+	expect(editor.container.querySelector('.library dialog button[aria-pressed]')?.ariaPressed).toBe(
+		'true'
+	);
 	const scope = animationScope(project, 'arabic');
 	expect(getAnimation(scope, 0)).toBeUndefined();
 	expect(history.canUndo).toBe(false);
@@ -229,11 +239,11 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	expect(getAnimation(scope, 0)).toBeUndefined();
 	expect(getAnimation(scope, 1)).toBeUndefined();
 	history.redo();
-	nav[1].click();
+	nav[0].click();
 	await tick();
 	expect(editor.container.querySelectorAll('.library .sample')).toHaveLength(33);
 	for (const family of [0, 1]) {
-		nav[family ? 3 : 1].click();
+		nav[family ? 2 : 0].click();
 		await tick();
 		const cards = editor.container.querySelectorAll<HTMLButtonElement>('.library .sample');
 		cards[0].click();
@@ -244,7 +254,7 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 		history.undo();
 		await tick();
 	}
-	nav[2].click();
+	nav[1].click();
 	await tick();
 	const loop = editor.container.querySelectorAll<HTMLButtonElement>('.library .sample')[10];
 	loop.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
@@ -285,7 +295,7 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 		await tick();
 		expect(getAnimation(scope, 2)?.reverse).toBe(value === 'auto' ? undefined : value === 'rtl');
 	}
-	nav[1].click();
+	nav[0].click();
 	await tick();
 	editor.container.querySelectorAll<HTMLButtonElement>('.scope button')[1].click();
 	await tick();
@@ -298,7 +308,7 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	tabs[4].click();
 	await tick();
 	expect(getAnimation(animationScope(project, 'arabic'), 0)?.variant).toBe(6);
-	editor.container.querySelectorAll<HTMLButtonElement>('.library nav button')[4].click();
+	editor.container.querySelectorAll<HTMLButtonElement>('.library nav button')[3].click();
 	await tick();
 	editor.container.querySelector<HTMLButtonElement>('.library .sample')!.click();
 	await tick();

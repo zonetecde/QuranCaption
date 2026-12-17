@@ -12191,6 +12191,10 @@ type RootTranslation = {
 			 */
 			mix: string;
 			/**
+			 * T​h​e​s​e​ ​p​r​e​s​e​t​s​ ​c​o​m​b​i​n​e​ ​s​e​v​e​r​a​l​ ​a​n​i​m​a​t​i​o​n​s​ ​i​n​t​o​ ​a​ ​r​e​a​d​y​-​t​o​-​u​s​e​ ​s​e​q​u​e​n​c​e​.
+			 */
+			mixHint: string;
+			/**
 			 * I​n
 			 */
 			enter: string;
@@ -26557,6 +26561,10 @@ export type TranslationFunctions = {
 			 * Combinations
 			 */
 			mix: () => LocalizedString;
+			/**
+			 * These presets combine several animations into a ready-to-use sequence.
+			 */
+			mixHint: () => LocalizedString;
 			/**
 			 * In
 			 */

@@ -2,6 +2,7 @@ export default {
 	animationControls: {
 		title: 'Animations',
 		mix: 'Combinations',
+		mixHint: 'These presets combine several animations into a ready-to-use sequence.',
 		enter: 'In',
 		out: 'Out',
 		loop: 'Loop',

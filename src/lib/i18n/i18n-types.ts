@@ -12243,7 +12243,31 @@ type RootTranslation = {
 			 */
 			inherit: string;
 			/**
+			 * m​s
+			 */
+			ms: string;
+			/**
+			 * C​l​i​p
+			 */
+			clipShort: string;
+			/**
+			 * A​y​a​h
+			 */
+			ayahShort: string;
+			/**
+			 * W​o​r​d
+			 */
+			wordShort: string;
+			/**
 			 * T​i​m​i​n​g
+			 */
+			timing: string;
+			/**
+			 * S​e​a​r​c​h​ ​a​n​i​m​a​t​i​o​n​s​ ​a​n​d​ ​s​e​t​t​i​n​g​s
+			 */
+			search: string;
+			/**
+			 * S​y​n​c
 			 */
 			sync: string;
 			/**
@@ -12267,15 +12291,15 @@ type RootTranslation = {
 			 */
 			wholeAyah: string;
 			/**
-			 * D​u​r​a​t​i​o​n​ ​(​m​s​)
+			 * D​u​r​a​t​i​o​n
 			 */
 			duration: string;
 			/**
-			 * D​e​l​a​y​ ​(​m​s​)
+			 * D​e​l​a​y
 			 */
 			delay: string;
 			/**
-			 * B​e​f​o​r​e​ ​e​n​d​ ​(​m​s​)
+			 * B​e​f​o​r​e​ ​e​n​d
 			 */
 			endDelay: string;
 			/**
@@ -12407,11 +12431,11 @@ type RootTranslation = {
 			 */
 			reverseHelp: string;
 			/**
-			 * A​d​j​u​s​t​ ​t​h​e​ ​s​t​r​e​n​g​t​h​ ​o​f​ ​t​h​e​ ​e​f​f​e​c​t​.​ ​1​ ​i​s​ ​t​h​e​ ​o​r​i​g​i​n​a​l​ ​s​t​r​e​n​g​t​h​.
+			 * A​d​j​u​s​t​ ​t​h​e​ ​s​t​r​e​n​g​t​h​ ​o​f​ ​t​h​e​ ​e​f​f​e​c​t​.​ ​1​0​0​%​ ​i​s​ ​t​h​e​ ​o​r​i​g​i​n​a​l​ ​s​t​r​e​n​g​t​h​.
 			 */
 			intensityHelp: string;
 			/**
-			 * H​o​w​ ​f​a​r​ ​t​h​e​ ​t​e​x​t​ ​t​r​a​v​e​l​s​.​ ​1​ ​u​s​e​s​ ​t​h​e​ ​p​r​e​s​e​t​ ​d​i​s​t​a​n​c​e​ ​a​n​d​ ​0​.​5​ ​h​a​l​v​e​s​ ​i​t​.
+			 * H​o​w​ ​f​a​r​ ​t​h​e​ ​t​e​x​t​ ​t​r​a​v​e​l​s​.​ ​1​0​0​%​ ​u​s​e​s​ ​t​h​e​ ​p​r​e​s​e​t​ ​d​i​s​t​a​n​c​e​ ​a​n​d​ ​5​0​%​ ​h​a​l​v​e​s​ ​i​t​.
 			 */
 			distanceHelp: string;
 			/**
@@ -12423,7 +12447,7 @@ type RootTranslation = {
 			 */
 			unitHelp: string;
 			/**
-			 * O​f​f​s​e​t​ ​t​h​e​ ​l​i​n​e​s​ ​o​r​ ​w​o​r​d​s​ ​w​i​t​h​i​n​ ​t​h​e​ ​a​n​i​m​a​t​i​o​n​.​ ​A​t​ ​0​ ​t​h​e​y​ ​m​o​v​e​ ​t​o​g​e​t​h​e​r​.​ ​A​t​ ​0​.​5​ ​t​h​e​ ​l​a​s​t​ ​i​s​ ​o​f​f​s​e​t​ ​b​y​ ​h​a​l​f​ ​a​ ​c​y​c​l​e​ ​f​r​o​m​ ​t​h​e​ ​f​i​r​s​t​.
+			 * O​f​f​s​e​t​ ​t​h​e​ ​l​i​n​e​s​ ​o​r​ ​w​o​r​d​s​ ​w​i​t​h​i​n​ ​t​h​e​ ​a​n​i​m​a​t​i​o​n​.​ ​A​t​ ​0​%​ ​t​h​e​y​ ​m​o​v​e​ ​t​o​g​e​t​h​e​r​.​ ​A​t​ ​5​0​%​ ​t​h​e​ ​l​a​s​t​ ​i​s​ ​o​f​f​s​e​t​ ​b​y​ ​h​a​l​f​ ​a​ ​c​y​c​l​e​ ​f​r​o​m​ ​t​h​e​ ​f​i​r​s​t​.
 			 */
 			staggerHelp: string;
 			/**
@@ -12439,7 +12463,7 @@ type RootTranslation = {
 			 */
 			secondPointHelp: string;
 			/**
-			 * E​a​c​h​ ​b​a​r​ ​s​h​o​w​s​ ​w​h​e​n​ ​a​n​ ​a​n​i​m​a​t​i​o​n​ ​r​u​n​s​.​ ​D​r​a​g​ ​t​h​e​ ​h​a​n​d​l​e​s​ ​w​h​e​r​e​ ​a​v​a​i​l​a​b​l​e​ ​t​o​ ​a​d​j​u​s​t​ ​i​t​s​ ​s​t​a​r​t​ ​o​r​ ​e​n​d​.
+			 * C​l​i​c​k​ ​o​r​ ​d​r​a​g​ ​o​n​ ​a​ ​t​r​a​c​k​ ​t​o​ ​s​e​e​k​ ​t​h​r​o​u​g​h​ ​t​h​e​ ​v​i​d​e​o​.​ ​D​r​a​g​ ​t​h​e​ ​h​a​n​d​l​e​s​ ​t​o​ ​a​d​j​u​s​t​ ​t​h​e​ ​s​t​a​r​t​ ​o​r​ ​e​n​d​ ​o​f​ ​a​n​ ​a​n​i​m​a​t​i​o​n​.
 			 */
 			scheduleHelp: string;
 			/**
@@ -26586,7 +26610,31 @@ export type TranslationFunctions = {
 			 */
 			inherit: () => LocalizedString;
 			/**
+			 * ms
+			 */
+			ms: () => LocalizedString;
+			/**
+			 * Clip
+			 */
+			clipShort: () => LocalizedString;
+			/**
+			 * Ayah
+			 */
+			ayahShort: () => LocalizedString;
+			/**
+			 * Word
+			 */
+			wordShort: () => LocalizedString;
+			/**
 			 * Timing
+			 */
+			timing: () => LocalizedString;
+			/**
+			 * Search animations and settings
+			 */
+			search: () => LocalizedString;
+			/**
+			 * Sync
 			 */
 			sync: () => LocalizedString;
 			/**
@@ -26610,15 +26658,15 @@ export type TranslationFunctions = {
 			 */
 			wholeAyah: () => LocalizedString;
 			/**
-			 * Duration (ms)
+			 * Duration
 			 */
 			duration: () => LocalizedString;
 			/**
-			 * Delay (ms)
+			 * Delay
 			 */
 			delay: () => LocalizedString;
 			/**
-			 * Before end (ms)
+			 * Before end
 			 */
 			endDelay: () => LocalizedString;
 			/**
@@ -26750,11 +26798,11 @@ export type TranslationFunctions = {
 			 */
 			reverseHelp: () => LocalizedString;
 			/**
-			 * Adjust the strength of the effect. 1 is the original strength.
+			 * Adjust the strength of the effect. 100% is the original strength.
 			 */
 			intensityHelp: () => LocalizedString;
 			/**
-			 * How far the text travels. 1 uses the preset distance and 0.5 halves it.
+			 * How far the text travels. 100% uses the preset distance and 50% halves it.
 			 */
 			distanceHelp: () => LocalizedString;
 			/**
@@ -26766,7 +26814,7 @@ export type TranslationFunctions = {
 			 */
 			unitHelp: () => LocalizedString;
 			/**
-			 * Offset the lines or words within the animation. At 0 they move together. At 0.5 the last is offset by half a cycle from the first.
+			 * Offset the lines or words within the animation. At 0% they move together. At 50% the last is offset by half a cycle from the first.
 			 */
 			staggerHelp: () => LocalizedString;
 			/**
@@ -26782,7 +26830,7 @@ export type TranslationFunctions = {
 			 */
 			secondPointHelp: () => LocalizedString;
 			/**
-			 * Each bar shows when an animation runs. Drag the handles where available to adjust its start or end.
+			 * Click or drag on a track to seek through the video. Drag the handles to adjust the start or end of an animation.
 			 */
 			scheduleHelp: () => LocalizedString;
 			/**

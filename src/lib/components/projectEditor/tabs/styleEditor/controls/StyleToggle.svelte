@@ -1,12 +1,14 @@
 <script lang="ts">
 	let {
 		label,
+		id,
 		checked,
 		mixed,
 		disabled = false,
 		onChange
 	}: {
 		label: string;
+		id?: string;
 		checked: boolean;
 		mixed: boolean;
 		disabled?: boolean;
@@ -20,6 +22,7 @@
 >
 	<input
 		type="checkbox"
+		{id}
 		class="peer sr-only"
 		aria-label={label}
 		{checked}

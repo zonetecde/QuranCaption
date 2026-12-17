@@ -15,15 +15,21 @@ export default {
 		active: 'Animations actives',
 		empty: 'Choisissez un préréglage dans la bibliothèque',
 		inherit: 'Hériter de l’animation globale',
+		ms: 'ms',
+		clipShort: 'Clip',
+		ayahShort: 'Verset',
+		wordShort: 'Mot',
+		timing: 'Minutage',
+		search: 'Rechercher dans les animations',
 		sync: 'Synchronisation',
 		fixed: 'Durée fixe',
 		clip: 'Durée du clip',
 		ayah: 'Durée du verset',
 		word: 'Repères des mots',
 		wholeAyah: 'Une fois par verset',
-		duration: 'Durée (ms)',
-		delay: 'Délai (ms)',
-		endDelay: 'Avant la fin (ms)',
+		duration: 'Durée',
+		delay: 'Délai',
+		endDelay: 'Avant la fin',
 		repeat: 'Cycles',
 		continuous: 'En continu',
 		pingPong: 'Aller-retour',
@@ -64,15 +70,16 @@ export default {
 			'Choisit le sens de l’effet. « Sens du texte » suit la lecture, de droite à gauche pour l’arabe.',
 		reverseHelp:
 			'Inverse le mouvement ou l’ordre d’animation des lignes ou des mots, selon l’effet.',
-		intensityHelp: 'Règle la force de l’effet. La valeur 1 correspond à son intensité d’origine.',
+		intensityHelp:
+			'Règle la force de l’effet. La valeur 100 % correspond à son intensité d’origine.',
 		distanceHelp:
-			'Distance parcourue par le texte. La valeur 1 conserve la distance du modèle et 0,5 la divise par deux.',
+			'Distance parcourue par le texte. La valeur 100 % conserve la distance du modèle et 50 % la divise par deux.',
 		easingHelp:
 			'Règle la vitesse au fil de l’animation. Le mode linéaire garde une vitesse constante. On peut aussi ralentir au début, à la fin ou aux deux.',
 		unitHelp:
 			'Anime le texte en un seul bloc, ligne par ligne ou mot par mot. Le réglage du temps détermine quand ces éléments bougent.',
 		staggerHelp:
-			'Décale les lignes ou les mots dans le temps. À 0, ils bougent ensemble. À 0,5, le dernier est décalé d’un demi-cycle par rapport au premier.',
+			'Décale les lignes ou les mots dans le temps. À 0 %, ils bougent ensemble. À 50 %, le dernier est décalé d’un demi-cycle par rapport au premier.',
 		originHelp:
 			'Point autour duquel le texte tourne ou change de taille. Choisis le centre pour garder le milieu fixe.',
 		firstPointHelp:
@@ -80,7 +87,7 @@ export default {
 		secondPointHelp:
 			'Le second point règle la fin de la courbe. X représente le temps et Y la progression, de 0 à 1.',
 		scheduleHelp:
-			'Chaque barre indique quand une animation se joue. Fais glisser les poignées disponibles pour ajuster le début ou la fin.',
+			'Clique ou fais glisser le curseur sur une piste pour parcourir la vidéo. Déplace les poignées pour ajuster le début ou la fin de l’animation.',
 		schedule: 'Chronologie',
 		custom: 'Mes compositions',
 		animation: 'Animation',

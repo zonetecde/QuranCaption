@@ -184,6 +184,37 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	expect(getAnimation(scope, 0)?.variant).toBe(1);
 	expect(getAnimation(scope, 1)?.variant).toBe(2);
 	expect(editor.container.querySelectorAll('.lane .bar')).toHaveLength(4);
+	const inspector = editor.container.querySelector<HTMLElement>('aside.inspector')!;
+	const search = inspector.querySelector<HTMLInputElement>('[role="searchbox"]')!;
+	const before = history.mutation;
+	search.value = 'duration';
+	search.dispatchEvent(new Event('input', { bubbles: true }));
+	await tick();
+	inspector.querySelector<HTMLButtonElement>('.overflow-y-auto button')!.click();
+	await tick();
+	expect(inspector.querySelector('[data-field="duration"]')?.closest('details')?.open).toBe(true);
+	expect(history.mutation).toBe(before);
+	const bars = inspector.querySelector<HTMLButtonElement>('.bars')!;
+	bars.click();
+	await tick();
+	expect(inspector.querySelector('.bar')).toBeNull();
+	bars.click();
+	await tick();
+	const seek = inspector.querySelector<HTMLButtonElement>('.seek')!;
+	const rect = seek.getBoundingClientRect();
+	vi.spyOn(seek, 'setPointerCapture').mockImplementation(() => {});
+	seek.dispatchEvent(
+		new PointerEvent('pointerdown', { bubbles: true, clientX: rect.left + rect.width / 2 })
+	);
+	seek.dispatchEvent(new PointerEvent('lostpointercapture', { bubbles: true }));
+	await tick();
+	const time = project.projectEditorState.timeline.cursorPosition;
+	expect(project.projectEditorState.timeline.movePreviewTo).toBe(time);
+	expect(parseFloat(inspector.querySelector<HTMLElement>('.playhead')!.style.left)).toBeCloseTo(
+		50,
+		0
+	);
+	expect(history.mutation).toBe(before);
 	const handle = editor.container.querySelector<HTMLButtonElement>('.lane .right')!;
 	vi.spyOn(handle, 'setPointerCapture').mockImplementation(() => {});
 	handle.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: 12 }));
@@ -191,6 +222,7 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	handle.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: 32 }));
 	await tick();
 	expect(getAnimation(scope, 0)?.duration).toBeGreaterThan(500);
+	expect(project.projectEditorState.timeline.cursorPosition).toBe(time);
 	history.undo();
 	expect(getAnimation(scope, 0)?.duration).toBeUndefined();
 	history.undo();
@@ -216,9 +248,9 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	await tick();
 	editor.container.querySelectorAll<HTMLButtonElement>('.library .sample')[10].click();
 	await tick();
-	const direction = editor.container.querySelector<HTMLSelectElement>(
-		'[data-slot="2"] select:has(option[value="rtl"])'
-	)!;
+	const direction = editor.container.querySelectorAll<HTMLButtonElement>(
+		'[data-field="direction"] button[aria-pressed]'
+	);
 	const ping = editor.container.querySelector<HTMLInputElement>(
 		'[data-slot="2"] input[id$="-pingPong"]'
 	)!;
@@ -235,10 +267,9 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	expect(ping.checked).toBe(false);
 	info.blur();
 	expect(tooltip.matches(':popover-open')).toBe(false);
-	expect(direction.value).toBe('auto');
+	expect(direction[0].getAttribute('aria-pressed')).toBe('true');
 	for (const value of ['ltr', 'rtl', 'auto']) {
-		direction.value = value;
-		direction.dispatchEvent(new Event('change', { bubbles: true }));
+		direction[['auto', 'ltr', 'rtl'].indexOf(value)].click();
 		await tick();
 		expect(getAnimation(scope, 2)?.reverse).toBe(value === 'auto' ? undefined : value === 'rtl');
 	}
@@ -265,6 +296,22 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	panel.scrollTop = panel.scrollHeight;
 	expect(panel.scrollTop).toBeGreaterThan(0);
 	expect(window.scrollY).toBe(0);
+	const appearanceSearch = editor.container.querySelector<HTMLInputElement>(
+		'aside.inspector [role="searchbox"]'
+	)!;
+	const beforeSearch = history.mutation;
+	appearanceSearch.value = 'line-background-color';
+	appearanceSearch.dispatchEvent(new Event('input', { bubbles: true }));
+	await tick();
+	editor.container
+		.querySelector<HTMLButtonElement>('aside.inspector .overflow-y-auto button')!
+		.click();
+	await tick();
+	await tick();
+	expect(
+		editor.container.querySelector('[data-effect-property="line-background-color"].focused')
+	).toBeTruthy();
+	expect(history.mutation).toBe(beforeSearch);
 	const color = editor.container.querySelector<HTMLInputElement>(
 		'[data-slot="3"] [data-style="line-background-color"] input[type="text"]'
 	)!;

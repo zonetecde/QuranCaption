@@ -15,15 +15,21 @@ export default {
 		active: 'Animasi aktif',
 		empty: 'Pilih preset dari pustaka',
 		inherit: 'Gunakan animasi global',
+		ms: 'md',
+		clipShort: 'Klip',
+		ayahShort: 'Ayat',
+		wordShort: 'Kata',
+		timing: 'Waktu',
+		search: 'Cari animasi dan pengaturan',
 		sync: 'Sinkronisasi',
 		fixed: 'Durasi tetap',
 		clip: 'Durasi klip',
 		ayah: 'Durasi ayat',
 		word: 'Waktu kata',
 		wholeAyah: 'Sekali per ayat',
-		duration: 'Durasi (md)',
-		delay: 'Jeda (md)',
-		endDelay: 'Sebelum akhir (md)',
+		duration: 'Durasi',
+		delay: 'Jeda',
+		endDelay: 'Sebelum akhir',
 		repeat: 'Siklus',
 		continuous: 'Terus-menerus',
 		pingPong: 'Bolak-balik',
@@ -63,15 +69,15 @@ export default {
 		directionHelp:
 			'Pilih arah gerak efek. Arah teks mengikuti arah baca, dari kanan ke kiri untuk bahasa Arab.',
 		reverseHelp: 'Balik arah gerakan atau urutan animasi baris atau kata, tergantung efeknya.',
-		intensityHelp: 'Atur kekuatan efek. Nilai 1 memakai kekuatan asli.',
+		intensityHelp: 'Atur kekuatan efek. Nilai 100% memakai kekuatan asli.',
 		distanceHelp:
-			'Jarak gerak teks. Nilai 1 memakai jarak bawaan dan 0,5 menguranginya menjadi setengah.',
+			'Jarak gerak teks. Nilai 100% memakai jarak bawaan dan 50% menguranginya menjadi setengah.',
 		easingHelp:
 			'Atur perubahan kecepatan animasi. Linear menjaga kecepatan tetap. Gerakan juga bisa melambat di awal, di akhir, atau keduanya.',
 		unitHelp:
 			'Animasikan seluruh teks sebagai satu blok, per baris, atau per kata. Pengaturan waktu menentukan kapan tiap bagian bergerak.',
 		staggerHelp:
-			'Geser waktu gerak antarbaris atau antarkata. Pada 0 semua bergerak bersama. Pada 0,5 bagian terakhir bergeser setengah siklus dari bagian pertama.',
+			'Geser waktu gerak antarbaris atau antarkata. Pada 0% semua bergerak bersama. Pada 50% bagian terakhir bergeser setengah siklus dari bagian pertama.',
 		originHelp:
 			'Pilih pusat rotasi atau perubahan ukuran teks. Pilih titik tengah agar bagian tengah tetap di tempat.',
 		firstPointHelp:
@@ -79,7 +85,7 @@ export default {
 		secondPointHelp:
 			'Titik kontrol kedua membentuk akhir kurva. X menunjukkan waktu dan Y menunjukkan kemajuan, dari 0 hingga 1.',
 		scheduleHelp:
-			'Setiap batang menunjukkan waktu animasi. Seret pegangan yang tersedia untuk mengubah awal atau akhir.',
+			'Klik atau seret pada trek untuk menelusuri video. Seret pegangan untuk mengatur awal atau akhir animasi.',
 		schedule: 'Ikhtisar waktu',
 		custom: 'Kombinasi saya',
 		animation: 'Animasi',

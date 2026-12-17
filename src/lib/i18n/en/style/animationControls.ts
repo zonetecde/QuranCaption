@@ -15,15 +15,21 @@ export default {
 		active: 'Active animations',
 		empty: 'Select a preset in the library',
 		inherit: 'Use global animation',
-		sync: 'Timing',
+		ms: 'ms',
+		clipShort: 'Clip',
+		ayahShort: 'Ayah',
+		wordShort: 'Word',
+		timing: 'Timing',
+		search: 'Search animations and settings',
+		sync: 'Sync',
 		fixed: 'Fixed duration',
 		clip: 'Clip duration',
 		ayah: 'Ayah duration',
 		word: 'Word timing',
 		wholeAyah: 'Once per ayah',
-		duration: 'Duration (ms)',
-		delay: 'Delay (ms)',
-		endDelay: 'Before end (ms)',
+		duration: 'Duration',
+		delay: 'Delay',
+		endDelay: 'Before end',
 		repeat: 'Cycles',
 		continuous: 'Continuous',
 		pingPong: 'Ping pong',
@@ -64,14 +70,14 @@ export default {
 			'Choose which way the effect moves. Text direction follows the reading direction, right to left for Arabic.',
 		reverseHelp:
 			'Reverse the motion or the order in which the lines or words animate, depending on the effect.',
-		intensityHelp: 'Adjust the strength of the effect. 1 is the original strength.',
-		distanceHelp: 'How far the text travels. 1 uses the preset distance and 0.5 halves it.',
+		intensityHelp: 'Adjust the strength of the effect. 100% is the original strength.',
+		distanceHelp: 'How far the text travels. 100% uses the preset distance and 50% halves it.',
 		easingHelp:
 			'Change the speed during the animation. Linear keeps it constant. Ease in starts slowly, ease out ends slowly, and ease in-out does both.',
 		unitHelp:
 			'Animate the entire text as one block, each line separately, or each word separately. Timing determines when they move.',
 		staggerHelp:
-			'Offset the lines or words within the animation. At 0 they move together. At 0.5 the last is offset by half a cycle from the first.',
+			'Offset the lines or words within the animation. At 0% they move together. At 50% the last is offset by half a cycle from the first.',
 		originHelp:
 			'Pick the point the text rotates or scales around. Choose the center to keep the middle fixed.',
 		firstPointHelp:
@@ -79,7 +85,7 @@ export default {
 		secondPointHelp:
 			'The second control point shapes the end of the curve. X sets time and Y sets progress, from 0 to 1.',
 		scheduleHelp:
-			'Each bar shows when an animation runs. Drag the handles where available to adjust its start or end.',
+			'Click or drag on a track to seek through the video. Drag the handles to adjust the start or end of an animation.',
 		schedule: 'Timing overview',
 		custom: 'My combinations',
 		animation: 'Animation',

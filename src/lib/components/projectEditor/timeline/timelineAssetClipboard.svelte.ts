@@ -18,6 +18,7 @@ import {
 } from '$lib/editor/timeline/timelineEdits';
 
 import {
+	isSubtitleLayer,
 	usesTimelineSelection,
 	textSelection,
 	timelineAssetSelection,
@@ -202,11 +203,13 @@ export function editTimelineAsset(
 }
 
 /** @param {number} [time] Destination. @param {Track} [target] Piste préférée.
- * @param {boolean} [duplicate] Duplique directement la sélection. @returns {boolean} Insertion effectuée. */
+ * @param {boolean} [duplicate] Duplique directement la sélection.
+ * @param {string} [edition] Piste de traduction ciblée. @returns {boolean} Insertion effectuée. */
 export function pasteTimelineAsset(
 	time = globalState.currentProject?.projectEditorState.timeline.cursorPosition,
 	target?: Track,
-	duplicate = false
+	duplicate = false,
+	edition?: string
 ): boolean {
 	const project = globalState.currentProject;
 	if (!project || time === undefined) return false;
@@ -223,7 +226,10 @@ export function pasteTimelineAsset(
 		clipId: ids[0],
 		ids
 	};
+	const layer = edition ?? (duplicate ? textSelection(project).layer : undefined);
 	syncTextLayer(project);
+	if (layer && lane.type === TrackType.Subtitle && isSubtitleLayer(project, layer))
+		textSelection(project).layer = layer;
 	globalState.updateVideoPreviewUI();
 	return true;
 }

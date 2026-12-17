@@ -133,11 +133,14 @@
 		showVerses = $state(true),
 		pinned = $state(false);
 	const ruler = $derived(showVerses && project.kind === 'recitation');
+	let draft = $state.raw<Draft | null>(null);
+	const subtitlePlacements = $derived(draft?.plan?.clips.get(timeline.getSubtitleTrack()));
 	const verses = $derived.by(() => {
-		const spans: { start: number; end: number; ref: string; count: number }[] = [];
+		const spans: { start: number; end: number; ref: string }[] = [];
 		if (!ruler) return spans;
 		let previous: SubtitleClip | undefined;
-		for (const clip of timeline.getSubtitleTrack().clips) {
+		for (const item of subtitlePlacements ?? timeline.getSubtitleTrack().clips) {
+			const clip = 'clip' in item ? item.clip : item;
 			if (!(clip instanceof SubtitleClip)) {
 				previous = undefined;
 				continue;
@@ -147,12 +150,11 @@
 			if (
 				previous &&
 				span?.ref === ref &&
-				clip.startTime <= span.end + 1 &&
+				item.startTime <= span.end + 1 &&
 				clip.startWordIndex > previous.startWordIndex
 			) {
-				span.end = clip.endTime;
-				span.count++;
-			} else spans.push({ start: clip.startTime, end: clip.endTime, ref, count: 1 });
+				span.end = item.endTime;
+			} else spans.push({ start: item.startTime, end: item.endTime, ref });
 			previous = clip;
 		}
 		return spans;
@@ -197,7 +199,6 @@
 		const count = Math.max(0, endSecond - startSecond + 1);
 		return Array.from({ length: count }, (_, index) => startSecond + index);
 	});
-	let draft = $state.raw<Draft | null>(null);
 	const draftTransitions = $derived(
 		transitionsEnabled && draft?.plan ? projectedTransitions(draft.plan) : undefined
 	);
@@ -400,6 +401,15 @@
 		});
 		return { replaced, changed };
 	}
+	// Les éditions partagent le même aperçu, y compris les fragments après écrasement.
+	const subtitlePreview = $derived(
+		subtitlePlacements ? lanePreview(timeline.getSubtitleTrack(), subtitlePlacements) : undefined
+	);
+	const translationPreview = $derived(
+		subtitlePreview?.changed.filter(
+			(p) => p.endTime >= visibleRangeStartMs && p.startTime <= visibleRangeEndMs
+		)
+	);
 	const previewLane = $derived(textDraft?.lane);
 	const textTracks = $derived.by(() => {
 		if (!previewLane) return timeline.tracks;
@@ -471,8 +481,13 @@
 	}
 
 	/** @param {Lane} lane Édition choisie. @param {number} id Segment à éditer.
+	 * @param {'translation'|'wbw'} [mode] Texte ou styles de l’édition.
 	 * @returns {Promise<void>} Édition d'une formule ou ouverture de la carte de traduction. */
-	async function openTranslation(lane: Lane, id: number): Promise<void> {
+	async function openTranslation(
+		lane: Lane,
+		id: number,
+		mode: 'translation' | 'wbw' = 'translation'
+	): Promise<void> {
 		select(lane.key);
 		if (!lane.edition || lane.flags.locked || lane.track.locked) return;
 		const source = lane.track.getClipById(id);
@@ -495,7 +510,7 @@
 		} else if (isTimedSubtitle(source)) {
 			editionName = name;
 			globalState.getTranslationsState.isTranslationWbwMappingMode = false;
-			globalState.openQuickTimelineEditor(id, 'translation');
+			globalState.openQuickTimelineEditor(id, mode);
 		}
 	}
 
@@ -938,7 +953,7 @@
 							timelineState().cursorPosition < span.end}
 						style:left={position(span.start) + 'px'}
 						style:width={width + 'px'}
-						title={span.ref + ' · ' + $LL.editor.segments() + ' ' + span.count}
+						title={span.ref}
 						aria-label={span.ref}
 						onclick={(e) => {
 							e.stopPropagation();
@@ -946,7 +961,6 @@
 						}}
 					>
 						{#if width >= span.ref.length * 6 + 4}{span.ref}{/if}
-						{#if width > 148}<small>{$LL.editor.segments()} {span.count}</small>{/if}
 					</button>
 				{/each}
 				<!-- Time markers -->
@@ -1066,12 +1080,17 @@
 								{@const height = lane.flags.collapsed ? 26 : lane.flags.height || rowHeight}
 								{@const projected = draft?.plan?.clips.get(track)}
 								{@const preview =
-									projected && !lane.edition ? lanePreview(track, projected) : undefined}
+									track.type === TrackType.Subtitle
+										? subtitlePreview
+										: projected
+											? lanePreview(track, projected)
+											: undefined}
 								{@const provisional = !timeline.tracks.includes(track)}
 								<div
 									class="lane"
 									use:observeLane
 									data-lane={lane.key}
+									data-track-id={track.id}
 									data-kind={lane.edition ? 'translation' : track.type}
 									data-provisional={provisional || undefined}
 									class:provisional
@@ -1108,19 +1127,14 @@
 										selected={selectedLane === lane.key}
 									/>
 									<div class="lane-body">
-										{#if track.type === TrackType.Subtitle && !outside[lane.key] && !lane.flags.collapsed}
-											{#each visibleVerses as span (span.start)}
-												<div class="verse-guide" style:left={position(span.start) + 'px'}></div>
-											{/each}
-											{#if !lane.flags.locked && !globalState.shared.wbwEdit.active}
-												<MergeControls
-													track={timeline.getSubtitleTrack()}
-													target={lane.edition?.name ?? 'arabic'}
-													visible={visibleSubtitles}
-													{pinned}
-													replaced={preview?.replaced}
-												/>
-											{/if}
+										{#if track.type === TrackType.Subtitle && !outside[lane.key] && !lane.flags.collapsed && !lane.flags.locked && !globalState.shared.wbwEdit.active}
+											<MergeControls
+												track={timeline.getSubtitleTrack()}
+												target={lane.edition?.name ?? 'arabic'}
+												visible={visibleSubtitles}
+												{pinned}
+												replaced={preview?.replaced}
+											/>
 										{/if}
 										{#if textDraft && (previewLane?.track ?? textDraft.track) === track}
 											<div
@@ -1151,8 +1165,10 @@
 													{track}
 													edition={lane.edition}
 													visible={visibleSubtitles}
+													replaced={preview?.replaced}
+													projected={translationPreview}
 													selected={selectedLane === lane.key}
-													open={(id) => void openTranslation(lane, id)}
+													open={(id, mode) => void openTranslation(lane, id, mode)}
 												/>{/if}
 										{:else if !outside[lane.key] || track.type === TrackType.Subtitle}
 											{#if !provisional}
@@ -1194,7 +1210,7 @@
 															{@const clip = placement.clip as
 																| TimedSubtitle
 																| PredefinedSubtitleClip}
-															<SubtitleClipComponent {clip} {track} {placement} />
+															<SubtitleClipComponent {clip} {track} {placement} {showWords} />
 														{/if}
 													</div>
 												{/if}
@@ -1303,7 +1319,7 @@
 		border-right: 2px solid var(--accent);
 	}
 	.timeline-ruler.expanded {
-		height: 48px;
+		height: 41px;
 	}
 	.expanded .time-marker {
 		height: 23px;
@@ -1311,7 +1327,7 @@
 	.verse {
 		position: absolute;
 		bottom: 1px;
-		height: 23px;
+		height: 16px;
 		overflow: hidden;
 		white-space: nowrap;
 		cursor: pointer;
@@ -1319,24 +1335,13 @@
 		border-radius: 4px;
 		box-shadow: inset 0 0 0 1px #8da7c339;
 		color: var(--text-primary);
-		font-size: 11px;
+		font-size: 10px;
+		line-height: 16px;
 		font-weight: 600;
-	}
-	.verse small {
-		margin-left: 10px;
-		font-weight: 400;
-		opacity: 0.78;
 	}
 	.verse.current,
 	.verse:hover {
 		background: #6198d550;
-	}
-	.verse-guide {
-		pointer-events: none;
-		position: absolute;
-		inset-block: 0;
-		z-index: 11;
-		border-left: 1px dashed #a0c9f79e;
 	}
 	.lane :global(.caption) {
 		inset-block: 2px;

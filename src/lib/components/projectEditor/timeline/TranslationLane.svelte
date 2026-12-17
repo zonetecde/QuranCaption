@@ -5,7 +5,11 @@
 		usesTimelineSelection,
 		timelineAssetSelection
 	} from '$lib/editor/selection/textSelection.svelte';
+	import TrackView from './track/Track.svelte';
+	import SubtitleClipView from './track/SubtitleClip.svelte';
+	import type { PredefinedSubtitleClip } from '$lib/classes/timeline/clips/Clip.svelte';
 	import { selectTimelineClip } from './timelineAssetClipboard.svelte';
+	import type { TimelinePlacement } from '$lib/editor/timeline/timelineEdits';
 	import { translationTracks, type TranslationSource } from '$lib/core/tracks';
 	import { globalState } from '$lib/runes/globalState.svelte';
 	import { SpeechClip } from '$lib/classes/timeline/clips/SpeechClip.svelte';
@@ -20,21 +24,28 @@
 		track,
 		edition,
 		visible,
+		replaced,
+		projected,
 		selected,
 		open
 	}: {
 		track: Track;
 		edition: Edition;
 		visible: ReturnType<SubtitleTrack['getClipsInRange']>;
+		replaced?: ReadonlySet<number>;
+		projected?: readonly TimelinePlacement[];
 		selected: boolean;
-		open: (id: number) => void;
+		open: (id: number, mode?: 'translation' | 'wbw') => void;
 	} = $props();
 	const zoom = $derived(globalState.getTimelineState.zoom);
 	const catalog = $derived(globalState.currentProject!.content.projectTranslation);
 	type Source = TranslationSource<SpeechTranslation | Translation>;
 	const indices = $derived(new Map(visible.map(({ clip, clipIndex }) => [clip.id, clipIndex])));
 	const clips = $derived(
-		translationTracks(visible.map(({ clip }) => clip) as Source[], [edition.name])[0].clips
+		translationTracks(
+			visible.filter(({ clip }) => !replaced?.has(clip.id)).map(({ clip }) => clip) as Source[],
+			[edition.name]
+		)[0].clips
 	);
 	let active = $state<number>();
 	const project = $derived(globalState.currentProject!);
@@ -51,38 +62,74 @@
 	}
 </script>
 
-<div class="absolute inset-y-0 left-[var(--timeline-header)] right-0">
+<TrackView {track} edition={edition.name}>
 	{#each clips as { source, translation } (source.id)}
 		{@const text = caption(source, translation)}
-		<button
-			dir="auto"
-			class="caption"
-			class:joined-left={(track as SubtitleTrack).linked(indices.get(source.id)! - 1, edition.name)}
-			class:joined-right={(track as SubtitleTrack).linked(indices.get(source.id)!, edition.name)}
-			class:active={video ? highlighted.has(source.id) : selected && source.id === active}
-			title={text + ' · ' + $labels.timingSource()}
-			data-timeline-selectable-clip
-			style:left={timeToPixels(source.startTime, zoom) + 'px'}
-			style:width={timeToPixels(source.endTime - source.startTime, zoom) + 'px'}
-			ondblclick={() => {
-				if (video) open(source.id);
-			}}
-			onclick={(event) => {
-				if (video && !(event instanceof PointerEvent && event.pointerType === 'touch')) {
-					selectTimelineClip(track, source.id, event.ctrlKey || event.metaKey);
-					if (timelineAssetSelection.current?.trackType === track.type)
-						textSelection(project).layer = edition.name;
-					return;
-				}
-				active = source.id;
-				open(source.id);
-			}}>{text || '…'}</button
+		<SubtitleClipView
+			{track}
+			clip={source as SubtitleClip | SpeechClip | PredefinedSubtitleClip}
+			clipIndex={indices.get(source.id)}
+			edition={edition.name}
+			openTranslation={open}
 		>
+			{#snippet translation(grips, context, joinedLeft, joinedRight)}
+				<button
+					dir="auto"
+					data-timeline-menu
+					oncontextmenu={context}
+					class="caption"
+					class:joined-left={joinedLeft}
+					class:joined-right={joinedRight}
+					class:active={video ? highlighted.has(source.id) : selected && source.id === active}
+					title={text + ' · ' + $labels.timingSource()}
+					data-timeline-selectable-clip
+					data-edit-clip={source.id}
+					data-edition={edition.name}
+					style:left={timeToPixels(source.startTime, zoom) + 'px'}
+					style:width={timeToPixels(source.endTime - source.startTime, zoom) + 'px'}
+					ondblclick={(event) => {
+						if (event.target instanceof Element && event.target.closest('.timeline-grip')) return;
+						if (video) open(source.id);
+					}}
+					onclick={(event) => {
+						if (event.target instanceof Element && event.target.closest('.timeline-grip')) return;
+						if (video && !(event instanceof PointerEvent && event.pointerType === 'touch')) {
+							selectTimelineClip(track, source.id, event.ctrlKey || event.metaKey);
+							if (timelineAssetSelection.current?.trackType === track.type)
+								textSelection(project).layer = edition.name;
+							return;
+						}
+						active = source.id;
+						open(source.id);
+					}}>{text || '…'}{@render grips()}</button
+				>
+			{/snippet}
+		</SubtitleClipView>
 	{/each}
-</div>
+	{#each projected ?? [] as placement (placement.id)}
+		{@const source = placement.clip as Source}
+		{@const translation = source.translations?.[edition.name]}
+		{#if translation}
+			<div
+				class="caption projected-translation"
+				inert
+				dir="auto"
+				style:left={timeToPixels(placement.startTime, zoom) + 'px'}
+				style:width={timeToPixels(placement.endTime - placement.startTime, zoom) + 'px'}
+			>
+				{caption(source, translation) || '…'}
+			</div>
+		{/if}
+	{/each}
+</TrackView>
 
 <style>
-	button {
+	.projected-translation {
+		align-content: center;
+		pointer-events: none;
+		z-index: 11;
+	}
+	.caption {
 		position: absolute;
 		inset-block: 2px;
 		overflow: hidden;

@@ -1,6 +1,6 @@
 import { animationScope, applyAnimation, getAnimation } from '$lib/editor/styles/animations';
 import { effectPreview } from '$lib/components/projectEditor/tabs/styleEditor/effectPreview.svelte';
-import { selectPreviewLayer } from '$lib/editor/selection/textSelection.svelte';
+import { selectPreviewLayer, textSelection } from '$lib/editor/selection/textSelection.svelte';
 import { textPart, citationPart, quranPart } from '$lib/core/speechParts';
 import '../../../../../src/app.css';
 import { Edition } from '$lib/classes/translations/Edition';
@@ -84,6 +84,7 @@ vi.mock('$lib/services/app/DiscordService', () => ({
 vi.mock('$lib/services/app/AnalyticsService', () => ({
 	AnalyticsService: {
 		trackProjectOpened: vi.fn(),
+		trackQuickTimelineEditorUsed: vi.fn(),
 		trackProjectCreated: vi.fn(),
 		trackEditorSectionViewed: vi.fn(),
 		trackProjectEditingSessionCompleted: vi.fn(),
@@ -894,6 +895,7 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 	a.endTime = b.startTime = 1000;
 	b.endTime = c.startTime = 2000;
 	c.endTime = 3000;
+	a.duration = b.duration = c.duration = 1000;
 	state.timeline.zoom = 100;
 	globalState.settings!.persistentUiState.projectEditorLayout.upperSectionHeight = 55;
 	const { container } = render(ProjectEditor);
@@ -928,6 +930,32 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 	expect(reopened.linked(1, fr)).toBe(true);
 	expect(reopened.linked(0, fr)).toBe(false);
 	expect(reopened.linked(1, en.name)).toBe(false);
+	for (const edition of ['arabic', en.name, fr]) {
+		const selector =
+			edition === 'arabic' ? '[data-subtitle-id]' : '[data-edition="' + edition + '"]';
+		const node = container.querySelector(selector + '[data-edit-clip="' + c.id + '"]')!;
+		node.dispatchEvent(
+			new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 })
+		);
+		await tick();
+		const menu = document.querySelector<HTMLElement>('[role=menu]')!;
+		expect(textSelection(project).layer).toBe(edition);
+		for (const label of ['Copy', 'Cut', 'Duplicate']) expect(menu.textContent).toContain(label);
+		expect(menu.textContent?.includes('Edit translation')).toBe(edition !== 'arabic');
+		expect(menu.textContent?.includes('Edit subtitle')).toBe(edition === 'arabic');
+		expect(menu.textContent?.includes('Unmerge Group')).toBe(edition === fr);
+		if (edition === fr) {
+			const edit = Array.from(menu.querySelectorAll<HTMLElement>('[role=menuitem]')).find((item) =>
+				item.textContent?.includes('Edit translation')
+			)!;
+			edit.click();
+			await tick();
+			expect(globalState.shared.quickTimelineEditor.mode).toBe('translation');
+			expect(globalState.shared.quickTimelineEditor.clipId).toBe(c.id);
+			globalState.closeQuickTimelineEditor();
+			await tick();
+		}
+	}
 	container.querySelectorAll<HTMLButtonElement>('.verse')[1].click();
 	expect(state.timeline.cursorPosition).toBe(1000);
 	await tick();
@@ -947,6 +975,93 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 	expect(track.linked(0, 'arabic')).toBe(false);
 	expect(track.linked(1, fr)).toBe(true);
 	await userEvent.click(toggles[1]);
+	c.alignmentMetadata!.words = [
+		{ word: 'الأول', location: '1:3:1', start: 0, end: 0.4 },
+		{ word: 'الثاني', location: '1:3:2', start: 0.4, end: 1 }
+	];
+	state.timeline.cursorPosition = 2500;
+	await tick();
+	const words = container.querySelectorAll<HTMLElement>(
+		'[data-subtitle-id="' + c.id + '"] .wbw-word-marker'
+	);
+	expect(words).toHaveLength(2);
+	expect(words[1].classList.contains('live')).toBe(true);
+	expect(words[0].offsetHeight).toBe(18);
+	for (const kind of ['translation', 'Subtitle']) {
+		const node = container.querySelector<HTMLElement>(
+			'[data-kind="' + kind + '"] [data-edit-clip="' + c.id + '"]'
+		)!;
+		const box = node.getBoundingClientRect();
+		const down = {
+			bubbles: true,
+			pointerType: 'mouse',
+			isPrimary: true,
+			pointerId: 6,
+			clientX: box.left + 25,
+			clientY: box.top + 20
+		};
+		node.dispatchEvent(new PointerEvent('pointerdown', down));
+		const start = c.startTime;
+		for (const delta of [80, 160]) {
+			document.dispatchEvent(
+				new PointerEvent('pointermove', { ...down, clientX: down.clientX + delta })
+			);
+			await tick();
+			const projected = container.querySelector<HTMLElement>('[data-kind="Subtitle"] .projected')!;
+			const translations = container.querySelectorAll<HTMLElement>('.projected-translation');
+			expect(translations).toHaveLength(2);
+			const verse = container.querySelector<HTMLElement>('.verse[aria-label="1:3"]')!;
+			expect(verse.getBoundingClientRect().left).toBeCloseTo(box.left + delta, 0);
+			expect(verse.offsetWidth).toBe(box.width);
+			expect(container.querySelector('.verse-guide')).toBeNull();
+			for (const translation of translations)
+				expect(translation.getBoundingClientRect().left).toBeCloseTo(
+					projected.getBoundingClientRect().left,
+					0
+				);
+			expect(projected.getBoundingClientRect().left).toBeCloseTo(box.left + delta, 0);
+			expect(c.startTime).toBe(start);
+		}
+		document.dispatchEvent(
+			new PointerEvent(kind === 'translation' ? 'pointerup' : 'pointercancel', {
+				...down,
+				clientX: down.clientX + 160
+			})
+		);
+		await tick();
+		expect(c.startTime).toBe(kind === 'translation' ? start + 1600 : start);
+		expect(container.querySelector('.projected-translation')).toBeNull();
+		expect(
+			container.querySelector('.verse[aria-label="1:3"]')!.getBoundingClientRect().left
+		).toBeCloseTo(box.left + (kind === 'translation' ? 160 : 0), 0);
+	}
+	const captions = container.querySelectorAll<HTMLElement>('[data-edit-clip="' + c.id + '"]');
+	expect(captions).toHaveLength(3);
+	const translated = container.querySelector<HTMLElement>(
+		'[data-edition="' + fr + '"][data-edit-clip="' + c.id + '"]'
+	)!;
+	for (const [index, grip] of translated
+		.querySelectorAll<HTMLElement>('.timeline-grip')
+		.entries()) {
+		const down = {
+			bubbles: true,
+			pointerType: 'mouse',
+			pointerId: 7,
+			clientX: grip.getBoundingClientRect().left + 2
+		};
+		const moved = { ...down, clientX: down.clientX + (index ? -10 : 10) };
+		grip.dispatchEvent(new PointerEvent('pointerdown', down));
+		document.dispatchEvent(new PointerEvent('pointermove', moved));
+		await tick();
+		expect(container.querySelector('.projected-translation')).toBeNull();
+		expect(c.duration).toBe(900 - index * 100);
+		expect(container.querySelector('[data-resizing-without-shift="true"]')).toBeTruthy();
+		for (const caption of captions) expect(caption.offsetWidth).toBe(90 - index * 10);
+		document.dispatchEvent(new PointerEvent('pointerup', moved));
+		await tick();
+	}
+	expect(c.startTime).toBe(3700);
+	expect(c.endTime).toBe(4500);
 	track.clips = [
 		new SubtitleClip(0, 999, 1, 1, 0, 1, 'A', [], false, false),
 		new SubtitleClip(1000, 2000, 1, 1, 2, 3, 'B', [], false, true),
@@ -958,6 +1073,8 @@ it('joins overlapping desktop lanes and reopens their independent boundaries', a
 	const verses = Array.from(container.querySelectorAll<HTMLButtonElement>('.verse'));
 	expect(verses.map((v) => v.ariaLabel)).toEqual(['1:1', '1:1', '1:1', '2:1']);
 	expect(verses[0].offsetWidth).toBe(200);
-	expect(verses[0].title).toContain('2');
+	expect(verses[0].title).toBe('1:1');
+	expect(verses[0].textContent?.trim()).toBe('1:1');
+	expect(verses[0].offsetHeight).toBe(16);
 	expect(verses[2].offsetLeft - verses[1].offsetLeft).toBe(120);
 });

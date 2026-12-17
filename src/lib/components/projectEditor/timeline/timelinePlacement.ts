@@ -1,3 +1,4 @@
+import { textSelection } from '$lib/editor/selection/textSelection.svelte';
 import { editorSignal } from '$lib/editor/session/projectSession';
 import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 import { desktopShortcuts } from '$lib/platform/capabilities';
@@ -78,8 +79,8 @@ export function timelinePlacement(
 	const options = { capture: true, signal: controller.signal };
 	let cancel: (() => void) | undefined;
 
-	/** @param {TimelineEditPlan} plan Résultat affiché. @returns {Promise<void>} Insère le montage puis révèle la destination. */
-	async function commit(plan: TimelineEditPlan): Promise<void> {
+	/** @param {TimelineEditPlan} plan Résultat affiché. @param {string} [edition] Piste saisie. @returns {Promise<void>} Insère le montage puis révèle la destination. */
+	async function commit(plan: TimelineEditPlan, edition?: string): Promise<void> {
 		const applied = await applyTimelineEdit(project, plan);
 		if (lifetime?.aborted || globalState.currentProject !== project) return;
 		if (!applied) {
@@ -102,7 +103,8 @@ export function timelinePlacement(
 					!selectedClipIds().some((id) => plan.movingIds.includes(id)))
 			)
 				selectTimelineClip(lane, selected.id);
-			read().reveal(lane.id);
+			if (edition) textSelection(project).layer = edition;
+			else read().reveal(lane.id);
 		}
 		globalState.updateVideoPreviewUI();
 	}
@@ -142,15 +144,18 @@ export function timelinePlacement(
 			return;
 		const bin = down.target.closest<HTMLElement>('[data-bin-asset]');
 		const node = down.target.closest<HTMLElement>('[data-edit-clip]');
+		const edition = node?.dataset.edition;
+		if (edition && (down.pointerType === 'touch' || timeline.translations[edition]?.locked)) return;
 		if (
 			!bin &&
 			(!node ||
 				!root.contains(node) ||
-				down.target.closest('button,input,[data-subtitle-id] .timeline-grip'))
+				down.target.closest('[data-subtitle-id] .timeline-grip, [data-edition] .timeline-grip') ||
+				(!edition && down.target.closest('button,input')))
 		)
 			return;
 		const lane = timeline.tracks.find(
-			(t) => t.id === Number(node?.closest<HTMLElement>('[data-lane]')?.dataset.lane)
+			(t) => t.id === Number(node?.closest<HTMLElement>('[data-lane]')?.dataset.trackId)
 		);
 		const clip = lane?.clips.find((c) => c.id === Number(node?.dataset.editClip));
 		const asset = bin
@@ -162,7 +167,7 @@ export function timelinePlacement(
 			| 'end'
 			| undefined;
 		const additive = down.ctrlKey || down.metaKey || read().multiple;
-		if (clip && lane) {
+		if (clip && lane && !edition) {
 			node?.closest<HTMLElement>('.tracks-content')?.focus({ preventScroll: true });
 			read().clear();
 			const touch = down.pointerType === 'touch';
@@ -184,7 +189,12 @@ export function timelinePlacement(
 					(asset.type === AssetType.Video && !asset.metadata.timelineStreams)))
 		)
 			return;
-		const ids = selectedClipIds();
+		// Le simple clic sur une traduction reste géré par sa piste.
+		if (edition && (!clip || !lane || lane.locked || additive)) return;
+		const ids =
+			edition && clip && lane && !isTimelineClipSelected(lane, clip.id)
+				? [clip.id]
+				: selectedClipIds();
 
 		const types = asset ? mediaTypes(asset) : [lane!.type];
 		const startScroll = tracks.scrollLeft;
@@ -228,7 +238,7 @@ export function timelinePlacement(
 			const pane = zone?.closest<HTMLElement>('[data-pane]') ?? null;
 			const ruler = asset && zone?.closest('.timeline-ruler') && !overHeader;
 			const row = zone?.closest<HTMLElement>('[data-lane]');
-			const hovered = timeline.tracks.find((t) => t.id === Number(row?.dataset.lane));
+			const hovered = timeline.tracks.find((t) => t.id === Number(row?.dataset.trackId));
 			const target = lane && Math.abs(y - down.clientY) < 6 && !handle ? lane : hovered;
 			const raw = clip
 				? (handle === 'end' ? clip.endTime : clip.startTime) +
@@ -366,7 +376,7 @@ export function timelinePlacement(
 						point = event;
 						paint();
 					}
-					if (current?.plan && valid()) void commit(current.plan);
+					if (current?.plan && valid()) void commit(current.plan, edition);
 					else if (lastPane && valid() && !current?.plan && asset)
 						toast.error(get(touchTimeline).blocked());
 				}

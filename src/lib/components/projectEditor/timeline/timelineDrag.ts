@@ -7,6 +7,7 @@ import { editorSignal, getProjectSession } from '$lib/editor/session/projectSess
 export interface TimelineTools {
 	multiple: boolean;
 	transferWords: boolean;
+	resizingSubtitleId?: number;
 }
 
 /** Lit les modes de sélection et de redimensionnement de cette timeline.

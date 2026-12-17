@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { closeTimelineGap } from '$lib/editor/timeline/timelineEdits';
 	import { touchTimeline as labels } from '$lib/i18n/touchTimeline';
 	import { addFreeText } from '../timelineLanes';
@@ -26,6 +27,8 @@
 
 	let {
 		track = $bindable(),
+		edition,
+		children,
 		showWords = true,
 		visibleSubtitles,
 		replacedClipIds,
@@ -35,13 +38,15 @@
 		thumbnailRangeEndMs = Number.POSITIVE_INFINITY
 	}: {
 		track: Track;
+		edition?: string;
+		children?: Snippet;
 		showWords?: boolean;
 		visibleSubtitles?: ReturnType<Track['getClipsInRange']>;
 		replacedClipIds?: ReadonlySet<number>;
-		visibleRangeStartMs: number;
-		visibleRangeEndMs: number;
-		thumbnailRangeStartMs: number;
-		thumbnailRangeEndMs: number;
+		visibleRangeStartMs?: number;
+		visibleRangeEndMs?: number;
+		thumbnailRangeStartMs?: number;
+		thumbnailRangeEndMs?: number;
 	} = $props();
 
 	const visibleClips = $derived(
@@ -101,7 +106,12 @@
 		data-timeline-menu
 		class="absolute left-[var(--timeline-header)] top-0 bottom-0 right-0 z-[5]"
 		oncontextmenu={(event) => {
-			if (event.defaultPrevented || track.locked) return;
+			if (
+				event.defaultPrevented ||
+				track.locked ||
+				(edition && globalState.currentProject!.content.timeline.translations[edition]?.locked)
+			)
+				return;
 			event.preventDefault();
 			pasteTime = pixelsToTime(
 				event.clientX - event.currentTarget.getBoundingClientRect().left,
@@ -110,7 +120,9 @@
 			pasteMenu?.show(event);
 		}}
 	>
-		{#if track.type === TrackType.CustomClip}
+		{#if children}
+			{@render children()}
+		{:else if track.type === TrackType.CustomClip}
 			{@const total = Math.max(customClipLayout.laneCount, 1)}
 			<!-- Container relatif pour positionner chaque lane -->
 			<div class="absolute inset-0">
@@ -189,7 +201,7 @@
 	>
 	{#if canPasteTimelineAsset(track.type)}<Item
 			shortcut={globalState.settings?.shortcuts.MONTAGE.PASTE.keys}
-			onclick={() => pasteTimelineAsset(pasteTime, track)}
+			onclick={() => pasteTimelineAsset(pasteTime, track, false, edition)}
 		>
 			<div class="btn-icon">
 				<span class="material-icons-outlined text-sm mr-1">content_paste</span>{$LL.common.paste()}

@@ -246,7 +246,19 @@ it('previews without edits, adjusts timing and keeps the selected layer across S
 	}
 	nav[2].click();
 	await tick();
-	editor.container.querySelectorAll<HTMLButtonElement>('.library .sample')[10].click();
+	const loop = editor.container.querySelectorAll<HTMLButtonElement>('.library .sample')[10];
+	loop.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+	await expect.poll(() => !!effectPreview.value).toBe(true);
+	for (const key of ['animation-0', 'animation-1'] as const) {
+		expect(effectPreview.value?.(scope.styles!.findStyle(key)!)).toBe(
+			JSON.stringify({ variant: 0, duration: 0 })
+		);
+	}
+	loop.dispatchEvent(new PointerEvent('pointerleave'));
+	expect(effectPreview.value).toBeUndefined();
+	loop.click();
+	expect(getAnimation(scope, 0)?.variant).toBe(1);
+	expect(getAnimation(scope, 1)?.variant).toBe(2);
 	await tick();
 	const direction = editor.container.querySelectorAll<HTMLButtonElement>(
 		'[data-field="direction"] button[aria-pressed]'

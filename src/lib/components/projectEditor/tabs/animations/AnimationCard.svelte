@@ -13,7 +13,11 @@
 	import { thumbnailSource } from '../styleEditor/effectThumbnail';
 	import type { EffectScope, SavedEffect } from '$lib/editor/styles/styleEffects';
 	import { transitionLabels } from '$lib/i18n/touchTimeline';
-	import { effectPreview, previewCombination } from '../styleEditor/effectPreview.svelte';
+	import {
+		effectPreview,
+		previewAnimation,
+		previewCombination
+	} from '../styleEditor/effectPreview.svelte';
 	import { animationUi } from './animationUi.svelte';
 	let {
 		scope,
@@ -70,11 +74,8 @@
 		clear();
 		if (!hover || event.buttons || event.pointerType === 'touch') return;
 		timer = setTimeout(() => {
-			previewCombination(
-				scope,
-				combo ?? { animations: { [family]: defaultAnimation(family, variant) }, look: {} },
-				full
-			);
+			if (combo) previewCombination(scope, combo, full);
+			else previewAnimation(scope, family, defaultAnimation(family, variant));
 			patch = effectPreview.value;
 		}, 110);
 	}

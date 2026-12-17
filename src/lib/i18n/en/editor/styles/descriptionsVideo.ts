@@ -22,8 +22,6 @@ export default {
 		'background-overlay-fade-height': 'Control the vertical size of radial and corner fades',
 		'overlay-blur': 'Blur level of the overlay',
 		'video-frame-enable': 'Enable or disable a global frame around the video',
-		'video-frame-content-above':
-			'Display subtitles and visual elements above the frame while keeping the overlay below it',
 		'video-frame-color': 'Choose the color of the global video frame',
 		'video-frame-vertical-size': 'Set the top and bottom frame thickness as a percentage',
 		'video-frame-horizontal-size': 'Set the left and right frame thickness as a percentage',
@@ -83,7 +81,6 @@ export default {
 		'custom-text-composite': 'Customize the text styles',
 		'custom-image': 'Add an image on the video',
 		filepath: 'Path to the image file',
-		'above-overlay': 'Make the image appear above/below the background overlay',
 		'always-show': 'Always show (ignore timing)',
 		'salawat-as-symbol':
 			'Display complete Arabic prayers on the Prophet as ﷺ without changing the source text or word timings. Applies to normal text and quotations.',

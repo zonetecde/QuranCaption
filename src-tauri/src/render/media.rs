@@ -110,7 +110,10 @@ struct Visual {
     fill: bool,
     #[serde(default)]
     natural_size: bool,
-    overlay_z: Option<i32>,
+    #[serde(default)]
+    z: i32,
+    #[serde(default)]
+    track_id: i64,
     flip_x: bool,
     flip_y: bool,
     zoom: f32,
@@ -168,8 +171,8 @@ impl ClipFades {
 
 impl Clip {
     /// Conserve les images de premier plan dans les exports sans arrière-plan.
-    pub(super) fn overlay_z(&self) -> Option<i32> {
-        self.appearance.settings.as_ref()?.overlay_z
+    pub(super) fn foreground(&self) -> bool {
+        self.appearance.settings.as_ref().is_some_and(|p| p.z > 0)
     }
 
     /// Les clips sont représentés par des intervalles semi-ouverts.
@@ -457,7 +460,8 @@ impl ProjectMedia {
 }
 pub(super) struct LayerClip {
     pub id: usize,
-    pub overlay_z: Option<i32>,
+    pub z: i32,
+    pub track_id: i64,
     pub natural_size: bool,
     pub values: [[f32; 4]; 6],
 }
@@ -467,7 +471,8 @@ impl LayerClip {
         let Some(p) = &clip.appearance.settings else {
             return Self {
                 id,
-                overlay_z: None,
+                z: 0,
+                track_id: 0,
                 natural_size: false,
                 values: [[0.; 4]; 6],
             };
@@ -479,7 +484,8 @@ impl LayerClip {
         let (sin, cos) = p.rotation.at(ms).to_radians().sin_cos();
         Self {
             id,
-            overlay_z: clip.overlay_z(),
+            z: p.z,
+            track_id: p.track_id,
             natural_size: p.natural_size,
             values: [
                 [

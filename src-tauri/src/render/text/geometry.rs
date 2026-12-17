@@ -19,6 +19,10 @@ struct Layer {
     transform: [f32; 6],
     frame: [f32; 4],
     ink: [f32; 4],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mask: Option<[u32; 32]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    aperture: Option<[f32; 4]>,
     background: Option<[f32; 4]>,
     collision_y: f32,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -109,6 +113,8 @@ impl FrameGeometry {
         }
         self.layers.push(Layer {
             id: id.into(),
+            mask: None,
+            aperture: None,
             transform,
             frame,
             ink,
@@ -120,9 +126,57 @@ impl FrameGeometry {
         });
     }
 
+    /// Le filtre visible couvre le cadre de composition.
+    pub(in crate::render) fn overlay(&mut self) {
+        let area = [0., 0., self.width, self.height];
+        self.push(
+            "overlay",
+            [1., 0., 0., 1., 0., 0.],
+            area,
+            area,
+            None,
+            0.,
+            None,
+            None,
+            1.,
+        );
+    }
+
+    /// Projection directe de media_uv avec les paramètres de la texture réellement présentée.
+    pub(in crate::render) fn media(&mut self, track: i64, p: &[[f32; 4]], mask: Option<[u32; 32]>) {
+        let [w, h] = [self.width, self.height];
+        let [ratio, fill, c, s] = p[3];
+        let k = w / h / ratio;
+        let extent = |v: f32| if fill > 0.5 { v.min(1.) } else { v.max(1.) };
+        let (sw, sh) = (w / extent(k), h / extent(1. / k));
+        let [x, y, ax, ay] = p[2];
+        let (u, v) = (sw * p[4][0], sh * p[4][1]);
+        let (a, b, cc, d) = (c * u, s * u, -s * v, c * v);
+        let tx = (x + 0.5) * w + (ax - 0.5) * sw - a * ax - cc * ay;
+        let ty = (y + 0.5) * h + (ay - 0.5) * sh - b * ax - d * ay;
+        let [l, t, r, bottom] = p[5];
+        let rect = [l, t, r - l, bottom - t];
+        let n = self.layers.len();
+        self.push(
+            &format!("track:{track}"),
+            [a, b, cc, d, tx, ty],
+            rect,
+            rect,
+            None,
+            0.,
+            None,
+            None,
+            p[1][2],
+        );
+        if let Some(layer) = self.layers.get_mut(n) {
+            layer.mask = mask;
+        }
+    }
+
     /// Utilise la taille ajustée au format de l'image et le même pivot que la texture.
     pub(super) fn image(&mut self, id: &str, quad: &Instance, [u, v, du, dv]: Color) {
         let [x, y, w, h] = quad[0];
+        let n = self.layers.len();
         let ink = [x + w * u, y + h * v, w * du, h * dv];
         let [x, y, a, b] = quad[2];
         self.push(
@@ -136,6 +190,11 @@ impl FrameGeometry {
             None,
             quad[3][3],
         );
+        if id == "video-frame" {
+            if let Some(layer) = self.layers.get_mut(n) {
+                layer.aperture = Some(quad[1]);
+            }
+        }
     }
 
     /// Les fonds permanents ont leur propre fondu et sont peints avant tous les textes.

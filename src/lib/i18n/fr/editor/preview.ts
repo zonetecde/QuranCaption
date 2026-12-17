@@ -1,7 +1,14 @@
 export default {
-	overlayLayerOrder: 'Ordre des calques (Z)',
-	moveLayerUp: 'Monter',
-	moveLayerDown: 'Descendre',
+	layersNow: 'Visibles maintenant',
+	layersAll: 'Tous les calques',
+	layersEmpty: 'Aucun calque correspondant',
+	layerLock: 'Verrouiller',
+	layerUnlock: 'Déverrouiller',
+	layerHide: 'Masquer',
+	layerShow: 'Afficher',
+	layerMenu: 'Actions du calque',
+	layerHint: 'Glissez pour réorganiser. Alt + clic dans l’aperçu sélectionne un calque en dessous.',
+
 	animateImageZoom: 'Zoom progressif de l’image',
 	imageZoomEnd: 'Zoom final',
 	setImageAsFullBackgroundConfirm:

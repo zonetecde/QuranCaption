@@ -573,7 +573,13 @@ function finishPlan(
 	if (!applyAudioCuts(edit) || !cleanMediaLinks(edit)) return null;
 	const affected = new Set<Track>();
 	for (const [id, replacement] of edit.replacements) {
-		affected.add(edit.originals.get(id)!.track);
+		const { track } = edit.originals.get(id)!;
+		if (
+			track.type === TrackType.CustomClip &&
+			edit.project.content.layerFlags['custom:' + id]?.locked
+		)
+			return null;
+		affected.add(track);
 		for (const item of replacement) affected.add(item.track);
 	}
 	for (const item of edit.insertions) affected.add(item.track);
@@ -943,6 +949,27 @@ function commitPlan(
 			for (const group of groups) subtitleTrack.clearVisualGroup(group);
 		}
 		retimeRawSpeech(plan);
+		const content = project.content;
+		for (const { clip, id } of placements) {
+			if (
+				clip instanceof CustomTextClip &&
+				id !== clip.id &&
+				content.layerFlags['custom:' + clip.id]?.hidden
+			)
+				content.layerFlags['custom:' + id] = { hidden: true };
+		}
+		for (const id of removed) delete content.layerFlags['custom:' + id];
+		if (
+			content.overlayLayerOrder.length &&
+			(removed.size || timeline.tracks.length !== plan.tracks.length)
+		) {
+			const tracks = new Set(plan.tracks.map((t) => 'track:' + t.id));
+			content.overlayLayerOrder = content.overlayLayerOrder.filter((id) =>
+				id.startsWith('track:')
+					? tracks.has(id)
+					: !id.startsWith('custom:') || !removed.has(Number(id.slice(7)))
+			);
+		}
 		for (const [track, items] of plan.clips) {
 			track.clips = items.map((item) => {
 				const clip = prepared.get(item) ?? item.clip;

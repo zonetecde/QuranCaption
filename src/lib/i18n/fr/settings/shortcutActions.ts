@@ -9,6 +9,14 @@ export default {
 		PREDEFINED_SUBTITLES: 'Raccourcis pour insérer des clips de sous-titres prédéfinis'
 	},
 	shortcutAction: {
+		TOGGLE_LAYERS: 'Calques',
+		LAYER_FRONT: 'Mettre au premier plan',
+		LAYER_FORWARD: 'Avancer',
+		LAYER_BACKWARD: 'Reculer',
+		LAYER_BACK: 'Mettre à l’arrière-plan',
+		LAYER_LOCK: 'Verrouiller / Déverrouiller',
+		LAYER_HIDE: 'Masquer / Afficher',
+		LAYER_REVEAL: 'Afficher dans les calques',
 		TOGGLE_STYLE_LIBRARY: 'Bibliothèque de styles',
 		TOGGLE_STYLE_INSPECTOR: 'Inspecteur de styles',
 		TOGGLE_PREVIEW_SNAP: 'Magnétisme de l’aperçu',

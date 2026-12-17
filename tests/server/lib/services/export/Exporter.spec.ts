@@ -543,6 +543,8 @@ describe('Native project rendering', () => {
 			globalState.currentProject = {
 				content: {
 					timeline: new Timeline([video, audio]),
+					overlayLayerOrder: [],
+					projectTranslation: { addedTranslationEditions: [] },
 					assets,
 					getAssetById: (id: number) => assets[id - 1]
 				}
@@ -560,6 +562,11 @@ describe('Native project rendering', () => {
 					appearance: { volume: 170 }
 				});
 				expect(data.videos[0].appearance.settings?.chroma).toBe(true);
+				expect(
+					data.videos.every(
+						(v) => v.appearance.settings?.trackId === video.id && v.appearance.settings.z === -1
+					)
+				).toBe(true);
 				expect(data.videos[0].appearance.settings).toMatchObject({
 					color: [0, 1, 0],
 					tolerance: 33

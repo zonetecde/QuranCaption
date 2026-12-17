@@ -1,4 +1,5 @@
 <script lang="ts">
+	import InspectorDock from '../../videoPreview/InspectorDock.svelte';
 	import { untrack } from 'svelte';
 	import { display } from '$lib/runes/display.svelte';
 	import LL from '$lib/i18n/i18n-svelte';
@@ -40,14 +41,21 @@
 	let mediaOpen = $state(untrack(() => globalState.currentProject?.content.assets.length === 0));
 	const selected = $derived(inspectedMedia());
 	const selectionState = $derived(project && textSelection(project));
+	const studioLayer = $derived(
+		['ayah-container', 'overlay', 'video-frame'].includes(selectionState?.layer ?? '')
+	);
 	const textLayer = $derived.by(() => {
 		const layer = selectionState?.layer;
 		if (!layer) return;
+		if (studioLayer) return layer;
 		const custom = layer.startsWith('custom:') && !isSubtitleLayer(project, layer);
 		return textStyle(project, layer, custom ? 'text' : 'horizontal-position') ? layer : undefined;
 	});
 	$effect(() => {
-		if (textLayer && !compact) inspector.open = true;
+		if (textLayer && !compact) {
+			inspector.open = true;
+			if (studioLayer) project.projectEditorState.stylesEditor.currentSelection = 'global';
+		}
 	});
 	const selectedTransition = $derived(compact ? undefined : inspectedTransition());
 	let workWidth = $state(0);
@@ -189,8 +197,14 @@
 					dataTestId="inspector-resizer"
 				/>
 				<div class="shrink-0 min-h-0" style:width={inspectorWidth + 'px'}>
-					{#if selectedTransition}<TransitionInspector selected={selectedTransition} />
-					{:else}<ClipInspector {selected} {textLayer} />{/if}
+					<InspectorDock
+						>{#if selectedTransition}<TransitionInspector selected={selectedTransition} />
+						{:else}<ClipInspector
+								{selected}
+								{textLayer}
+								studio={!compact && studioLayer}
+							/>{/if}</InspectorDock
+					>
 				</div>
 			{:else if !compact}
 				<button
@@ -234,8 +248,14 @@
 				use:androidBackButton={() => (inspector.open = false)}
 				style:--top={compact ? split + '%' : layout.upperSectionHeight + '%'}
 			>
-				{#if selectedTransition}<TransitionInspector selected={selectedTransition} />
-				{:else}<ClipInspector {selected} {textLayer} />{/if}
+				<InspectorDock
+					>{#if selectedTransition}<TransitionInspector selected={selectedTransition} />
+					{:else}<ClipInspector
+							{selected}
+							{textLayer}
+							studio={!compact && studioLayer}
+						/>{/if}</InspectorDock
+				>
 			</div>
 		{/if}
 	</section>

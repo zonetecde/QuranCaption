@@ -217,6 +217,7 @@ export function setupSubtitlesEditorProjectFixture(
 				getTranslations: vi.fn().mockResolvedValue({})
 			},
 			videoStyle: {
+				getStylesOfTarget: vi.fn().mockReturnValue({ getEffectiveValue: vi.fn() }),
 				addCustomClip
 			}
 		},

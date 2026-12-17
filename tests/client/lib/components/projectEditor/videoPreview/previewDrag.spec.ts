@@ -266,14 +266,14 @@ test('distinguishes touch taps, hold, secondary contacts and cancelled drags', a
 	expect(setPreviewDrag).toHaveBeenLastCalledWith();
 	expect(history.undo()).toBe(false);
 });
-test.each(['surah-name', 'reciter-name', 'verse-number', 'ayah'])(
+test.each(['surah-name', 'reciter-name', 'verse-number', 'ayah-container'])(
 	'keys %s at the captured sample without snapping the untouched axis',
 	async (id) => {
 		const { pointer, project, history, setPreviewDrag } = await setup(id);
 		const styles = project.content.videoStyle.getStylesOfTarget('global');
-		const prefix = id === 'ayah' ? 'ayah-container' : id;
-		const x = styles.findStyle(`${prefix}-horizontal-position` as StyleName)!;
-		const y = styles.findStyle(`${prefix}-vertical-position` as StyleName)!;
+
+		const x = styles.findStyle(`${id}-horizontal-position` as StyleName)!;
+		const y = styles.findStyle(`${id}-vertical-position` as StyleName)!;
 		x.value = 17;
 		y.setKeyframe(0, 10);
 		pointer('pointerdown');

@@ -11,19 +11,15 @@
 	const speech = $derived(project.kind === 'speech');
 	const styles = $derived(project.content.videoStyle.getStylesOfTarget('global'));
 	const elements = $derived(
-		styles.categories.filter(
-			(c) => c.ui?.panel.id === 'on-screen' && (!speech || c.id === 'reciter-name')
-		)
+		styles.categories
+			.filter((c) => c.ui?.panel.id === 'on-screen' && (!speech || c.id === 'reciter-name'))
+			.concat(styles.categories.filter((c) => c.ui?.panel.id === 'overlay'))
 	);
 
 	/** @param {string} id Element category. @returns {void} */
 	function selectElement(id: string): void {
 		project.projectEditorState.stylesEditor.searchQuery = '';
-		selectPreviewLayer(
-			project,
-			id === 'ayah-container' ? 'ayah' : id,
-			project.projectEditorState.timeline.cursorPosition
-		);
+		selectPreviewLayer(project, id, project.projectEditorState.timeline.cursorPosition);
 	}
 </script>
 
@@ -47,7 +43,11 @@
 				onclick={() => selectElement(item.id)}
 			>
 				<span class="sample" aria-hidden="true">
-					{#if item.id === 'ayah-container'}
+					{#if item.id === 'overlay'}
+						<span class="material-icons-outlined text-4xl">gradient</span>
+					{:else if item.id === 'video-frame'}
+						<span class="material-icons-outlined text-4xl">crop_16_9</span>
+					{:else if item.id === 'ayah-container'}
 						<img alt="" src="/ayah-container/banniere_20.png" />
 					{:else if item.id === 'verse-number'}
 						<span dir="ltr">2:255</span>
@@ -65,7 +65,7 @@
 					target="global"
 					headerControl
 					showKeyframeControls={false}
-					disabled={false}
+					disabled={!!project.content.layerFlags[item.id]?.locked}
 					applyValueSimple={(value) => (toggle.value = value)}
 				/>
 			{/if}

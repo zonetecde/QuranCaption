@@ -43,6 +43,7 @@
 			timelineAssetSelection.current = null;
 		const selection = textSelection(project);
 		if (id !== 'global') selection.beforeComposition = undefined;
+		selection.compositionId = undefined;
 		selection.layer = id;
 	}
 

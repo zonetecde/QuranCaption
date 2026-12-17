@@ -20,13 +20,16 @@ export class VideoStylePresetSerializer {
 		includedExportClips: Set<number>,
 		projectContent?: ProjectContent
 	): VideoStyleFileData {
+		const imageClips = projectContent ? exportImageClips(projectContent, includedExportClips) : [];
+		const tracks = new Set(imageClips.map((c) => 'track:' + c.trackId));
 		return {
 			videoStyle: saveStyles(videoStyle.styles, true),
-			imageClips: projectContent ? exportImageClips(projectContent, includedExportClips) : [],
+			imageClips,
 			overlayLayerOrder: projectContent
-				? getOverlayLayerOrder(projectContent).filter(
-						(id) =>
-							!/^(custom|media):/.test(id) || includedExportClips.has(Number(id.split(':')[1]))
+				? getOverlayLayerOrder(projectContent).filter((id) =>
+						id.startsWith('track:')
+							? tracks.has(id)
+							: !id.startsWith('custom:') || includedExportClips.has(Number(id.split(':')[1]))
 					)
 				: undefined,
 			customClips: projectContent ? exportCustomStyleClips(projectContent, includedExportClips) : []

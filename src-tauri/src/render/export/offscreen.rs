@@ -385,7 +385,7 @@ fn preset_matches_png() {
     let settings = &mut logo["appearance"]["settings"];
     settings["fill"] = json!(false);
     settings["naturalSize"] = json!(true);
-    settings["overlayZ"] = json!(2);
+    settings["z"] = json!(2);
     let mut tinted = scene.clone();
     tinted["rows"][0]["styles"] =
         json!({"overlay-enable":1, "overlay-opacity":1, "overlay-color":"#ff0000"});
@@ -398,6 +398,47 @@ fn preset_matches_png() {
     let logo_frame = image::load_from_memory(&logo_frame).unwrap().to_rgb8();
     assert!(logo_frame.get_pixel(90, 150)[1] > 245);
     assert!(logo_frame.get_pixel(8, 150)[0] > 245);
+    // La transition masque la bannière du dessous. Le filtre atténue les deux plans,
+    // puis le logo passe devant sans subir la teinte.
+    let mut stack = sources.clone();
+    for video in stack["videos"].as_array_mut().unwrap() {
+        video["appearance"]["settings"]["z"] = json!(-2);
+    }
+    let mut logo = clip(4, [0u8, 255, 0, 255]);
+    logo["track"] = json!(1);
+    logo["appearance"]["settings"]["zoomX"] = json!(20);
+    logo["appearance"]["settings"]["zoomY"] = json!(20);
+    logo["appearance"]["settings"]["z"] = json!(3);
+    let banner = logo["path"].clone();
+    stack["videos"].as_array_mut().unwrap().push(logo);
+    let mut mixed = scene.clone();
+    mixed["rows"] = json!([
+        {"id":"global","styles":{"overlay-enable":1,"overlay-opacity":0.5,"overlay-color":"#000000","overlay-blur":2}},
+        {"id":"ayah-container","z":-3,"styles":{"bitmap":banner,"stretch":true}},
+        {"id":"video-frame","z":1,"styles":{"video-frame-enable":1,"video-frame-color":"#ffffff"}}
+    ]);
+    let render = |scene: serde_json::Value| {
+        let bytes = preset(
+            from_value(stack.clone()).unwrap(),
+            from_value(scene).unwrap(),
+            &[500.],
+        )
+        .unwrap();
+        image::load_from_memory(&bytes).unwrap().to_rgb8()
+    };
+    let frame = render(mixed.clone());
+    let p = frame.get_pixel(45, 150);
+    assert!(
+        p[0].abs_diff(64) < 12 && p[1] < 10 && p[2].abs_diff(64) < 12,
+        "{p:?}"
+    );
+    assert!(frame.get_pixel(90, 150)[1] > 245);
+    assert!(frame.get_pixel(4, 150).0.iter().all(|v| *v > 235));
+    mixed["rows"][1]["z"] = json!(-1);
+    let frame = render(mixed.clone());
+    assert!(frame.get_pixel(45, 150)[1].abs_diff(128) < 10);
+    mixed["rows"][1]["z"] = json!(2);
+    assert!(render(mixed).get_pixel(4, 150)[1] > 245);
     scene["output"] = json!([181, 301]);
     let odd = preset(
         from_value(sources).unwrap(),

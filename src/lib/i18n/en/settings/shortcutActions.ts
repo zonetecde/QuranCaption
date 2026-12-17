@@ -9,6 +9,14 @@ export default {
 		PREDEFINED_SUBTITLES: 'Shortcuts to insert pre-defined subtitle clips'
 	},
 	shortcutAction: {
+		TOGGLE_LAYERS: 'Layers',
+		LAYER_FRONT: 'Bring to Front',
+		LAYER_FORWARD: 'Bring Forward',
+		LAYER_BACKWARD: 'Send Backward',
+		LAYER_BACK: 'Send to Back',
+		LAYER_LOCK: 'Lock / Unlock',
+		LAYER_HIDE: 'Hide / Show',
+		LAYER_REVEAL: 'Reveal in Layers',
 		TOGGLE_STYLE_LIBRARY: 'Style library',
 		TOGGLE_STYLE_INSPECTOR: 'Style inspector',
 		TOGGLE_PREVIEW_SNAP: 'Preview snapping',

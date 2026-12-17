@@ -437,6 +437,131 @@ it('keeps the dragged interval and uses the visual merge only on its target', as
 	await tick();
 	expect(inspector.textContent).toContain('3.00');
 });
+it('lets the video frame run independently of the overlay in Elements', async () => {
+	await page.viewport(1200, 780);
+	await prepareEditor();
+	const project = decodeProject(await (await fetch('/tutorial/1774428451900961.json')).json());
+	globalState.currentProject = project;
+	project.projectEditorState.onboardingGuideDismissed = true;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	selectPreviewLayer(project, 'arabic', 1410);
+	const { container } = render(ProjectEditor);
+	await tick();
+	globalState.presetLibrary.tab = 'elements';
+	await tick();
+	const overlay = container.querySelector<HTMLInputElement>(
+		'.elements [data-category="overlay"] input'
+	)!;
+	const frame = container.querySelector<HTMLInputElement>(
+		'.elements [data-category="overlay"] + [data-category="video-frame"] input'
+	)!;
+	if (overlay.checked) overlay.click();
+	frame.click();
+	await tick();
+	await expect
+		.poll(() => container.querySelector('.dock [data-style="video-frame-color"]'))
+		.toBeTruthy();
+	const styles = decodeProject(encodeProject(project)).content.videoStyle.getStylesOfTarget(
+		'global'
+	);
+	expect(styles.getEffectiveValue('video-frame-enable')).toBe(true);
+	expect(styles.getEffectiveValue('overlay-enable')).toBe(false);
+	overlay.click();
+	await tick();
+	expect(frame.checked).toBe(true);
+});
+it('shares the layer stack across desktop workspaces and keeps hidden entries accessible', async () => {
+	await page.viewport(1200, 780);
+	await prepareEditor();
+	await QPCFontProvider.loadLayout('2');
+	const project = decodeProject(await (await fetch('/tutorial/1774428451900961.json')).json());
+	globalState.currentProject = project;
+	project.projectEditorState.onboardingGuideDismissed = true;
+	project.projectEditorState.currentTab = ProjectEditorTabs.Style;
+	selectPreviewLayer(project, 'arabic', 1410);
+	const { container } = render(ProjectEditor);
+	container.style.height = '720px';
+	await tick();
+	const tabs = container.querySelectorAll<HTMLButtonElement>('.tab-button');
+	container.querySelector<HTMLButtonElement>('.dock nav button:last-child')!.click();
+	await tick();
+	const global = project.content.videoStyle.getStylesOfTarget('global');
+	expect(container.querySelector('[data-layer="verse-number"]')).toBeNull();
+	expect(container.querySelector('[data-layer="ayah-container"]')).toBeNull();
+	expect(container.querySelector('[data-layer="overlay-svg"]')).toBeNull();
+	expect(container.querySelector('[data-layer^="track:"]')).toBeNull();
+	global.setStyle('show-ayah-container', true);
+	global.setStyle('ayah-container-image', 'banniere_1.png');
+	global.setStyle('always-show', false);
+	global.setStyle('ayah-container-time-ranges', [{ startTime: 1500, endTime: 2000 }]);
+	global.setKeyframe('video-frame-enable', 0, false);
+	global.setKeyframe('video-frame-enable', 1800, true);
+	global.setKeyframe('video-frame-enable', 1900, false);
+	await tick();
+	expect(container.querySelector('[data-layer="video-frame"]')).toBeTruthy();
+	const modes = container.querySelectorAll<HTMLButtonElement>('.layers .modes button');
+	modes[1].click();
+	await tick();
+	expect(container.querySelector('[data-layer="ayah-container"]')).toBeNull();
+	modes[0].click();
+	await tick();
+	const banner = container.querySelector<HTMLElement>('[data-layer="ayah-container"]')!;
+	const arabic = container.querySelector<HTMLElement>('[data-layer="arabic"]')!;
+	expect(banner).toBeTruthy();
+	const from = banner.getBoundingClientRect();
+	const to = arabic.getBoundingClientRect();
+	const pointer = {
+		bubbles: true,
+		pointerId: 1,
+		button: 0,
+		clientX: to.left + 40,
+		clientY: to.top + 4
+	};
+	banner
+		.querySelector('.name')!
+		.dispatchEvent(
+			new PointerEvent('pointerdown', { ...pointer, clientY: from.top + 12, buttons: 1 })
+		);
+	arabic.dispatchEvent(new PointerEvent('pointermove', { ...pointer, buttons: 1 }));
+	await tick();
+	expect(arabic.classList.contains('before')).toBe(true);
+	arabic.dispatchEvent(new PointerEvent('pointerup', pointer));
+	await tick();
+	expect(globalState.overlayOrder.indexOf('ayah-container')).toBe(
+		globalState.overlayOrder.indexOf('arabic') + 1
+	);
+	const buttons = banner.querySelectorAll('button');
+	buttons[0].click();
+	buttons[1].click();
+	buttons[2].click();
+	await tick();
+	expect(banner.getAttribute('aria-selected')).toBe('true');
+	expect(project.content.layerFlags['ayah-container']).toMatchObject({
+		hidden: true,
+		locked: true
+	});
+	expect(banner.draggable).toBe(false);
+	const search = container.querySelector<HTMLInputElement>('.layers input')!;
+	search.value = buttons[0].title;
+	search.dispatchEvent(new Event('input', { bubbles: true }));
+	await tick();
+	expect(container.querySelectorAll('.stack .row')).toHaveLength(1);
+	buttons[1].click();
+	buttons[2].click();
+	await tick();
+	expect(project.content.layerFlags['ayah-container']).toMatchObject({
+		hidden: false,
+		locked: false
+	});
+	for (const index of [4, 0]) {
+		tabs[index].click();
+		await tick();
+		expect(container.querySelector('.layers')).toBeTruthy();
+	}
+	container.querySelector<HTMLButtonElement>('.dock nav button:first-child')!.click();
+	await tick();
+	expect(container.querySelector('.layers')).toBeNull();
+});
 it('edits one V4 project across six tabs, reopens it and exports Arabic and translated SRT', async () => {
 	await page.viewport(1440, 900);
 	const output = await prepareEditor();

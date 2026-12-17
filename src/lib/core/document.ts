@@ -41,7 +41,7 @@ export type ProjectDocument = {
 			analysisTrackId?: number | null;
 			videoTrackId?: number | null;
 			translations?: Record<string, TrackPresentation>;
-			translationOrder?: string[];
+
 			markers?: { time: number; name: string }[];
 		};
 		assets: (Data & { id: number; filePath: string })[];
@@ -337,7 +337,7 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 			throw new TypeError('Invalid edition');
 		editions.add(name);
 	}
-	const { translations, translationOrder } = timeline;
+	const { translations } = timeline;
 	if (
 		translations !== undefined &&
 		(!record(translations) ||
@@ -347,13 +347,6 @@ export function readProjectFile(value: unknown, kinds: string | readonly string[
 			))
 	)
 		throw new TypeError('Invalid translation track');
-	if (
-		translationOrder !== undefined &&
-		(!Array.isArray(translationOrder) ||
-			new Set(translationOrder).size !== translationOrder.length ||
-			translationOrder.some((id) => !editions.has(id)))
-	)
-		throw new TypeError('Invalid translation track order');
 	const assets = new Set<number>();
 	for (const { id, filePath } of content.assets) {
 		if (!Number.isSafeInteger(id) || assets.has(id) || typeof filePath !== 'string')

@@ -458,7 +458,7 @@ test('maps rotated ink to clipped screen coordinates once and respects native pa
 		{
 			...scene,
 			layers: [
-				{ ...base, id: 'ayah', ink: [-960, -540, 1920, 1080], background: null },
+				{ ...base, id: 'ayah-container', ink: [-960, -540, 1920, 1080], background: null },
 				{ ...base, id: 'English', background: null },
 				{
 					...base,
@@ -475,7 +475,7 @@ test('maps rotated ink to clipped screen coordinates once and respects native pa
 	);
 	expect(projection.hit(190, 235)).toBe('custom:5');
 	expect(projection.hit(210, 235)).toBe('English');
-	expect(projection.hit(1, 235)).toBe('ayah');
+	expect(projection.hit(1, 235)).toBe('ayah-container');
 	expect(projection.hit(-1, 235)).toBeUndefined();
 	expect(projection.layers.at(-1)?.rect.toJSON()).toMatchObject({
 		left: 180,
@@ -522,13 +522,21 @@ test('keeps calligraphy and title selectable as one layer without filling the ga
 			layers: [
 				{ ...base, id: 'reciter-name:arabic', transform: [1, 0, 0, 1, 960, 300], background: null },
 				{ ...base, id: 'reciter-name', background: null },
-				{ ...base, id: 'video-frame' }
+				{
+					...base,
+					id: 'video-frame',
+					frame: [0, 0, 1920, 1080],
+					ink: [0, 0, 1920, 1080],
+					transform: [1, 0, 0, 1, 0, 0],
+					aperture: [950, 530, 4, 0]
+				}
 			]
 		},
 		view,
 		1
 	);
-	expect(projection.layers).toHaveLength(1);
+	expect(projection.layers).toHaveLength(2);
+	expect(projection.hit(3, 540)).toBe('video-frame');
 	expect(projection.layers[0].rect.height).toBe(340);
 	expect(projection.hit(960, 300)).toBe('reciter-name');
 	expect(projection.hit(960, 540)).toBe('reciter-name');
@@ -610,14 +618,14 @@ test('uses empty subtitle frames only when no painted layer is hit', () => {
 	expect(geometry.hit(1280, 540, subtitles)).toBeUndefined();
 });
 
-test('excludes clipped layers and keeps subtitle backgrounds below ink and above the banner', () => {
+test('excludes clipped layers and orders opaque backgrounds with their own text above the banner', () => {
 	const base = scene.layers[0];
 	const view = { size: [1920, 1080], rect: [0, 0, 1920, 1080], clip: [0, 0, 1920, 1080] };
 	const geometry = projectGeometry(
 		{
 			...scene,
 			layers: [
-				{ ...base, id: 'ayah', ink: [-960, -540, 1920, 1080], background: null },
+				{ ...base, id: 'ayah-container', ink: [-960, -540, 1920, 1080], background: null },
 				{ ...base, id: 'custom:1', background: null },
 				{ ...base, id: 'English', ink: [0, 0, 0, 0] },
 				{ ...base, id: 'custom:2', transform: [1, 0, 0, 1, -800, 540] }
@@ -626,8 +634,38 @@ test('excludes clipped layers and keeps subtitle backgrounds below ink and above
 		view,
 		1
 	);
-	expect(geometry.layers.map(({ id }) => id)).toEqual(['ayah', 'custom:1', 'English']);
-	expect(geometry.hit(960, 540)).toBe('custom:1');
+	expect(geometry.layers.map(({ id }) => id)).toEqual(['ayah-container', 'custom:1', 'English']);
+	expect(geometry.hits(960, 540)).toEqual(['English', 'custom:1', 'ayah-container']);
 	expect(geometry.hit(1080, 540)).toBe('English');
-	expect(geometry.hit(1200, 540)).toBe('ayah');
+	expect(geometry.hit(1200, 540)).toBe('ayah-container');
+});
+
+test('selects through keyed video pixels and cycles layers in project order', () => {
+	const base = scene.layers[0];
+	const view = { size: [1920, 1080], rect: [0, 0, 1920, 1080], clip: [0, 0, 1920, 1080] };
+	const geometry = projectGeometry(
+		{
+			...scene,
+			layers: [
+				{
+					...base,
+					id: 'track:7',
+					frame: [0, 0, 1, 1],
+					ink: [0, 0, 1, 1],
+					background: null,
+					transform: [1920, 0, 0, 1080, 0, 0],
+					mask: Array(32).fill(1 << 16)
+				},
+				{ ...base, id: 'arabic' }
+			]
+		},
+		view,
+		1,
+		new Map([
+			['track:7', 1],
+			['arabic', 0]
+		])
+	);
+	expect(geometry.hits(960, 540)).toEqual(['track:7', 'arabic']);
+	expect(geometry.hits(940, 540)).toEqual(['arabic']);
 });

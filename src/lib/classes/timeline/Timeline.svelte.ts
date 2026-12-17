@@ -1,10 +1,9 @@
 import { bindAnalyzedSubtitles } from '$lib/editor/subtitles/subtitleBindings';
-import type { Clip } from './clips/Clip.svelte';
 import type { CustomTextTrack } from './tracks/CustomTextTrack.svelte';
 import type { SpeechTrack } from './tracks/SpeechTrack.svelte';
 import { subtitleTrack, selectTrack, validateTracks } from '$lib/core/tracks';
 import type { Asset } from '../media/Asset.svelte';
-import { AssetClip } from './clips/Clip.svelte';
+import { AssetClip, type Clip } from './clips/Clip.svelte';
 import { Duration } from './Duration';
 import { TrackType } from '../enums';
 import { SerializableBase } from '../serialization/SerializableBase.js';
@@ -20,7 +19,6 @@ export class Timeline extends SerializableBase {
 			{ hidden?: boolean; locked?: boolean; height?: number; name?: string; collapsed?: boolean }
 		>
 	>({});
-	translationOrder = $state<string[]>([]);
 	markers = $state<{ time: number; name: string }[]>([]);
 
 	constructor(tracks: Track[] = []) {

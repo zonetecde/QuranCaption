@@ -25,7 +25,6 @@
 	import { inputHistory, scrubNumber } from '../../inputHistory';
 	import { inspector } from '../../timeline/timelineAssetClipboard.svelte';
 	import KeyframeControls from '../styleEditor/KeyframeControls.svelte';
-	import OverlayLayerControl from '../styleEditor/controls/OverlayLayerControl.svelte';
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import { textStyle } from '$lib/editor/selection/textSelection.svelte';
 	import StyleTarget from '../styleEditor/StyleTarget.svelte';
@@ -100,14 +99,6 @@
 			] as const
 		).map((section) => ({
 			...section,
-			layerOrder:
-				studio &&
-				section.icon === 'open_with' &&
-				!!textLayer &&
-				!['global', 'overlay', 'ayah-container'].includes(textLayer) &&
-				(!query ||
-					$LL.editor.overlayLayerOrder().toLocaleLowerCase().includes(query) ||
-					section.label.toLocaleLowerCase().includes(query)),
 			visible: section.ids.filter(
 				(id) =>
 					textLayer &&
@@ -220,13 +211,12 @@
 				delete p.chroma;
 				delete p.color;
 			} else if (ids !== crop) {
-				delete p.aboveOverlay;
 				resetFades(p);
 			}
 		});
 	}
 
-	type Toggle = 'fill' | 'naturalSize' | 'aboveOverlay' | 'flipX' | 'flipY' | 'unlinked' | 'chroma';
+	type Toggle = 'fill' | 'naturalSize' | 'flipX' | 'flipY' | 'unlinked' | 'chroma';
 	/** @param {Toggle} id Option du plan. @returns {void} */
 	function toggle(id: Toggle): void {
 		if (!clip || locked) return;
@@ -518,8 +508,7 @@
 	{#if studio && !clip}
 		<StyleEditorSettings
 			{layout}
-			layoutMatches={showFades ||
-				sections.some((section) => section.visible.length || section.layerOrder)}
+			layoutMatches={showFades || sections.some((section) => section.visible.length)}
 			layer={textLayer ?? 'global'}
 			presetLibraryOpen={false}
 			openPresetLibrary={() => {
@@ -617,18 +606,6 @@
 						</details>
 						<details open>
 							{@render section('layers', $copy.composition(), ['opacity'])}
-							{#if image}
-								<div class="options">
-									<label
-										><input
-											type="checkbox"
-											checked={!!p.aboveOverlay}
-											onchange={() => toggle('aboveOverlay')}
-										/>{style['above-overlay']()}</label
-									>
-								</div>
-								{#if p.aboveOverlay}<OverlayLayerControl layerId={`media:${target.id}`} />{/if}
-							{/if}
 							{@render property(target, 'opacity', chroma.opacity())}
 							{@render fades(p, duration)}
 						</details>
@@ -915,8 +892,10 @@
 		input {
 			accent-color: var(--accent-primary);
 		}
-		input[type='number'] {
+		.number input[type='number'] {
 			width: 100%;
+		}
+		input[type='number'] {
 			min-width: 0;
 			height: var(--control);
 			padding: 0;

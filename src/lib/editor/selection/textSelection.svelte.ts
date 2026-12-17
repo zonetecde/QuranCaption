@@ -15,6 +15,7 @@ type Selection = {
 export const timelineAssetSelection = $state<{ current: Selection | null }>({ current: null });
 export const inspector = $state<{
 	open?: boolean;
+	layers?: boolean;
 	libraryOpen: boolean;
 	category: string;
 	effectKey?: StyleName;
@@ -41,6 +42,9 @@ export function usesTimelineSelection(project: Project): boolean {
 
 export type FontSizeLimit = 'box' | { lines: number };
 type TextSelection = {
+	compositionId?: string;
+	presented?: string[];
+	reveal?: string;
 	layer?: string;
 	beforeComposition?: { layer?: string; clips: Selection | null };
 	local: boolean;
@@ -106,6 +110,7 @@ export function textClipIds(project: Project, id: string): number[] {
  */
 export function selectPreviewLayer(project: Project, id: string | undefined, timeMs: number): void {
 	const state = textSelection(project);
+	state.compositionId = undefined;
 	state.layer = id;
 	if (!usesTimelineSelection(project)) return;
 	if (id && !display.touchControls) inspector.open = true;

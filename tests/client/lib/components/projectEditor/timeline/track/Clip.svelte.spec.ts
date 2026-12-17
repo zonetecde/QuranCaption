@@ -1,3 +1,4 @@
+import { placeLayer } from '$lib/services/styles/OverlayLayerService';
 import { nativeCaptions } from '$lib/render/nativeCaptions';
 import { decodeProject, encodeProject } from '$lib/editor/session/projectFile';
 import { effectPreview } from '$lib/components/projectEditor/tabs/styleEditor/effectPreview.svelte';
@@ -827,10 +828,15 @@ it('positions a watermark at original size and reverses its layer change', async
 	render(ClipInspector, { selected: { track, clip } });
 	await page.getByRole('checkbox', { name: 'Limit to original size' }).click();
 	expect(clip.adjustments).toEqual({ naturalSize: true });
-	await page.getByRole('checkbox', { name: 'Above Overlay' }).click();
-	expect(globalState.overlayOrder).toContain(`media:${clip.id}`);
+	const id = 'track:' + track.id;
+	placeLayer(globalState.currentProject!.content, id, 'arabic', true);
+	expect(globalState.overlayOrder.indexOf(id)).toBeGreaterThan(
+		globalState.overlayOrder.indexOf('arabic')
+	);
 	expect(ProjectHistoryManager.undo()).toBe(true);
-	expect(globalState.overlayOrder).not.toContain(`media:${clip.id}`);
+	expect(globalState.overlayOrder.indexOf(id)).toBeLessThan(
+		globalState.overlayOrder.indexOf('overlay')
+	);
 	expect(ProjectHistoryManager.undo()).toBe(true);
 	expect(clip.adjustments).toEqual({ fill: true });
 });
@@ -1034,7 +1040,7 @@ it('targets one edition of the same language from the source formula in portrait
 		source.translations[name] = new PredefinedSubtitleTranslation(name + ' translation');
 	}
 	globalState.getSubtitleTrack.clips = [source];
-	timeline.translationOrder = ['english-two', 'english-one'];
+	project.content.overlayLayerOrder = ['english-one', 'english-two'];
 	ProjectHistoryManager.resetForCurrentProject();
 	const input = vi.spyOn(ModalManager, 'inputModal').mockResolvedValue('Revised');
 	try {

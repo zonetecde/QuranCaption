@@ -898,44 +898,7 @@ impl Cache {
                 }
             }
             let mut out = Vec::new();
-            for s in &states {
-                if matches!(s.r.id.as_str(), "ayah" | "overlay-svg")
-                    || (s.r.id == "video-frame" && s.on("video-frame-content-above"))
-                {
-                    if let Some((q, ink)) = images.remove(s.r.id.as_str()) {
-                        if let Some(frame) = geometry.as_deref_mut() {
-                            frame.image(&s.r.id, &q, ink);
-                        }
-                        out.push(q)
-                    }
-                }
-            }
-            for item in &mut items {
-                let start = out.len();
-                let (w, h) = (item.layout.width, item.layout.height);
-                item.pose = Pose::new(item.transform).group(
-                    &item.slots,
-                    "block",
-                    0,
-                    1,
-                    [-w * 0.5, -h * 0.5, w, h],
-                    item.scene,
-                    item.s.rtl(),
-                    None,
-                );
-                item.background(&mut out);
-                item.pose.apply(&mut out[start..]);
-                if item.s.r.motion.has_panel() {
-                    let opacity = item.s.text_fade();
-                    for quad in &mut out[start..] {
-                        quad[3][3] *= opacity;
-                    }
-                }
-                if geometry.is_some() {
-                    item.background_range = start..out.len();
-                }
-            }
-            let mut iter = items.iter().peekable();
+            let mut iter = items.iter_mut().peekable();
             let mut offsets = Vec::new();
             for s in &states {
                 offsets.push((s.r.z, out.len() as u32));
@@ -946,6 +909,30 @@ impl Cache {
                     out.push(q)
                 } else if iter.peek().is_some_and(|item| std::ptr::eq(item.s, s)) {
                     let item = iter.next().unwrap();
+                    let start = out.len();
+                    let (w, h) = (item.layout.width, item.layout.height);
+                    item.pose = Pose::new(item.transform).group(
+                        &item.slots,
+                        "block",
+                        0,
+                        1,
+                        [-w * 0.5, -h * 0.5, w, h],
+                        item.scene,
+                        item.s.rtl(),
+                        None,
+                    );
+                    item.background(&mut out);
+                    item.pose.apply(&mut out[start..]);
+                    if item.s.r.motion.has_panel() {
+                        let opacity = item.s.text_fade();
+                        for quad in &mut out[start..] {
+                            quad[3][3] *= opacity;
+                        }
+                    }
+                    if geometry.is_some() {
+                        item.background_range = start..out.len();
+                    }
+
                     let start = out.len();
                     item.draw(&mut out);
                     // Le style d'un mot peut remplacer son opacité, mais pas le fondu du calque.

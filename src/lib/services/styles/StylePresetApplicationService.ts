@@ -5,7 +5,7 @@ import { editorSignal, getProjectSession } from '$lib/editor/session/projectSess
 import type { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
 import type { StylesData, VideoStyle, VideoStyleFileData } from '$lib/classes/styles';
 import { importCustomStyleClips } from './ProjectStyleContentService';
-import { getOverlayLayerOrder } from './OverlayLayerService';
+import { applyLayerOrder, getOverlayLayerOrder } from './OverlayLayerService';
 
 type ApplyStylePresetOptions = {
 	projectContent: ProjectContent;
@@ -84,7 +84,7 @@ export function applyStylePresetToProject(options: ApplyStylePresetOptions): voi
 	const presetOrder = Array.isArray(options.data.overlayLayerOrder)
 		? options.data.overlayLayerOrder.flatMap((id) => {
 				if (typeof id !== 'string') return [];
-				if (/^(custom|media):/.test(id)) return textIds.get(id) ?? imageIds.get(id) ?? [];
+				if (/^(custom|track):/.test(id)) return textIds.get(id) ?? imageIds.get(id) ?? [];
 				const targets = projectTranslations
 					.filter(
 						(edition) =>
@@ -94,9 +94,9 @@ export function applyStylePresetToProject(options: ApplyStylePresetOptions): voi
 				return targets.length ? targets : [id];
 			})
 		: [];
-	options.projectContent.overlayLayerOrder = getOverlayLayerOrder(
+	applyLayerOrder(
 		options.projectContent,
-		presetOrder
+		getOverlayLayerOrder(options.projectContent, presetOrder)
 	);
 }
 

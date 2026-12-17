@@ -34,11 +34,17 @@ export function getImageClips(content: ProjectContent): AssetClip[] {
 export function exportImageClips(content: ProjectContent, included: Set<number>): ImageData[] {
 	return getImageClips(content)
 		.filter((clip) => included.has(clip.id))
-		.map((clip) => ({
-			...SerializableBase.data(clip, new Set(['assetId', 'linkId', 'audioClipId'])),
-			filePath: content.getAssetById(clip.assetId).filePath,
-			trackId: content.timeline.tracks.find((track) => track.clips.includes(clip))?.id
-		}));
+		.map((clip) => {
+			const track = content.timeline.tracks.find((t) => t.clips.includes(clip))!;
+			return {
+				...SerializableBase.data(clip, new Set(['assetId', 'linkId', 'audioClipId'])),
+				filePath: content.getAssetById(clip.assetId).filePath,
+				trackId: track.id,
+				hidden: track.hidden,
+				locked: track.locked,
+				name: track.name
+			};
+		});
 }
 
 /** @param {ProjectContent} content Projet cible. @param {ImageData[]} images Images du preset.
@@ -51,10 +57,7 @@ export function importImageClips(
 	if (!images.length) return ids;
 	const tracks = new Map<string, AssetTrack>();
 	for (const raw of images) {
-		const id = `media:${raw.id}`;
-		const trackId = raw.trackId == null ? id : `track:${raw.trackId}`;
-		const layers: string[] = [];
-		ids.set(id, layers);
+		const trackId = 'track:' + raw.trackId;
 		const { filePath, startTime, endTime, adjustments, curves } = raw;
 		if (
 			typeof filePath !== 'string' ||
@@ -83,13 +86,14 @@ export function importImageClips(
 		let track = tracks.get(trackId);
 		if (!track) {
 			track = new AssetTrack(TrackType.Video);
+			if (typeof raw.name === 'string') track.name = raw.name;
 			track.hidden = raw.hidden === true;
 			track.locked = raw.locked === true;
 			content.timeline.addTrack(track);
 			tracks.set(trackId, track);
 		}
 		track.clips.push(clip);
-		layers.push(`media:${clip.id}`);
+		ids.set(trackId, ['track:' + track.id]);
 	}
 	return ids;
 }

@@ -1,3 +1,4 @@
+import { getOverlayLayerOrder } from '$lib/services/styles/OverlayLayerService';
 import { selectTimelineClip, inspector } from './timelineAssetClipboard.svelte';
 import { TrackType } from '$lib/classes/enums';
 import { type Project } from '$lib/classes/project/Project';
@@ -127,7 +128,7 @@ export function timelineLanes(
 	const source = tracks.find((t) => t.type === TrackType.Subtitle)!;
 	append(source, source instanceof SpeechTrack ? labels.source() : labels.quran());
 	const editions = projectTranslation.addedTranslationEditions;
-	const ordered = new Set([...timeline.translationOrder, ...editions.map((e) => e.name)]);
+	const ordered = getOverlayLayerOrder(project.content).reverse();
 	for (const name of ordered) {
 		const edition = editions.find((e) => e.name === name);
 		if (edition)

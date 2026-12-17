@@ -21,7 +21,6 @@ export const GLOBAL_CLIP_STYLE_IDS = new Set<StyleName>([
 	'overlay-custom-css',
 	'overlay-blur',
 	'video-frame-enable',
-	'video-frame-content-above',
 	'video-frame-color',
 	'video-frame-vertical-size',
 	'video-frame-horizontal-size',

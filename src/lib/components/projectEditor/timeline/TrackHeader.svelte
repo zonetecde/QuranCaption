@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { placeLayer } from '$lib/services/styles/OverlayLayerService';
 	import ShortcutService from '$lib/services/shortcuts/ShortcutService';
 	import { desktopShortcuts } from '$lib/platform/capabilities';
 	import { shortcutTitle } from '$lib/i18n/shortcutKey';
@@ -90,17 +91,19 @@
 	function move(direction: number): void {
 		const next = group[index + direction];
 		if (!next || flags.locked || next.flags.locked) return;
-		getProjectSession(project).history.track('reorder timeline', () => {
-			if (lane.edition) {
-				const names = group.map((row) => row.edition!.name);
-				names.splice(index + direction, 0, ...names.splice(index, 1));
-				timeline.translationOrder = names;
-			} else {
+		if (video || lane.edition) {
+			placeLayer(
+				project.content,
+				lane.edition?.name ?? 'track:' + track.id,
+				next.edition?.name ?? 'track:' + next.track.id,
+				direction < 0
+			);
+		} else
+			getProjectSession(project).history.track('reorder timeline', () => {
 				const a = timeline.tracks.indexOf(track),
 					b = timeline.tracks.indexOf(next.track);
 				[timeline.tracks[a], timeline.tracks[b]] = [next.track, track];
-			}
-		});
+			});
 		projectChanged(project, 'clips');
 		globalState.updateVideoPreviewUI();
 		select(lane.key);

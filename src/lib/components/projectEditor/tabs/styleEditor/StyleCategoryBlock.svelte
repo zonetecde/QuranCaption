@@ -8,7 +8,6 @@
 	import { getStyleName } from '$lib/i18n/styleMapper';
 	import ModalManager from '$lib/components/modals/ModalManager';
 	import StyleComponent from './Style.svelte';
-	import OverlayLayerControl from './controls/OverlayLayerControl.svelte';
 	import type { StyleControlGroup, StyleUiCopyKey } from './styleEditorTypes';
 
 	let {
@@ -142,9 +141,6 @@
 									applyValueSimple={(value) => (style.value = value as typeof style.value)}
 								/>
 							{/each}
-							{#if group.layerControl && !searchActive}
-								<OverlayLayerControl layerId={target === 'global' ? category.id : target} />
-							{/if}
 						</div>
 					</div>{/snippet}
 				{#if split}{@const key = group.label ?? category.id}
@@ -182,10 +178,6 @@
 					</details>{:else}{@render controls()}{/if}
 			{/each}
 		</div>
-
-		{#if !compactSections && category.ui?.layerControl && !searchActive && (target !== 'global' || visibleStyles.length > 0)}
-			<OverlayLayerControl layerId={target === 'global' ? category.id : target} />
-		{/if}
 
 		{#if category.id === 'general' && showHifz}
 			<div class="mt-2 flex items-center justify-between gap-3 border-t border-color pt-2">

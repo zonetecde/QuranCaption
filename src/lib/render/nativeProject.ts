@@ -32,7 +32,13 @@ export function videoSchedule(project: Project) {
 		.flatMap((lane, track) =>
 			lane.clips
 				.filter((clip): clip is AssetClip => clip instanceof AssetClip)
-				.map((clip) => ({ clip, track, start: clip.startTime, end: clip.endTime }))
+				.map((clip) => ({
+					clip,
+					track,
+					trackId: lane.id,
+					start: clip.startTime,
+					end: clip.endTime
+				}))
 		);
 }
 
@@ -73,10 +79,15 @@ function projectedTransitions(project: Project, track: Track, preview?: PreviewT
  * @param {AssetClip} clip Occurrence à composer.
  * @param {boolean} video Piste visuelle.
  * @param {boolean} image Image fixe.
- * @param {number} [overlayZ] Profondeur parmi les calques au-dessus du fond.
+ * @param {object} [layer] Profondeur de la piste par rapport au filtre.
  * @returns {object} Paramètres modifiables sans rouvrir le média.
  */
-function appearance(clip: AssetClip, video: boolean, image: boolean, overlayZ?: number) {
+function appearance(
+	clip: AssetClip,
+	video: boolean,
+	image: boolean,
+	layer?: { z: number; trackId: number }
+) {
 	const p = clip.adjustments;
 	/** @param {ClipParameter} id Réglage demandé. @returns {number | ClipKey[]} Courbe ou constante. */
 	function curve(id: ClipParameter): number | ClipKey[] {
@@ -102,7 +113,7 @@ function appearance(clip: AssetClip, video: boolean, image: boolean, overlayZ?: 
 					bottom: curve('bottom'),
 					fill: !!p.fill,
 					naturalSize: image && p.naturalSize,
-					overlayZ,
+					...layer,
 					flipX: !!p.flipX,
 					flipY: !!p.flipY,
 					zoom: image && clip.animateImageZoom ? clip.imageZoomEnd : 1,
@@ -130,7 +141,11 @@ export function nativeMedia(project: Project, fps = 30, preview?: PreviewTransit
 		toSeconds(durationMs(content.timeline.getLongestTrackDurationIgnoringLoopedVideo().ms))
 	);
 	const schedule = videoSchedule(project);
-	let order: string[] | undefined;
+	const order = getOverlayLayerOrder(content);
+	const depths = content.timeline.tracks
+		.filter((t) => t.type === TrackType.Video && !t.hidden)
+		.reverse()
+		.map((t) => ({ z: getOverlayLayerZIndex('track:' + t.id, order), trackId: t.id }));
 	const videoCuts = content.timeline.tracks
 		.filter((lane) => lane.type === TrackType.Video && !lane.hidden)
 		.flatMap((lane) => projectedTransitions(project, lane, preview));
@@ -183,14 +198,7 @@ export function nativeMedia(project: Project, fps = 30, preview?: PreviewTransit
 			image,
 			repeat: clip.loopUntilAudioEnd ?? false,
 			reload: asset.mediaReloadToken,
-			appearance: appearance(
-				clip,
-				video,
-				image,
-				image && clip.adjustments.aboveOverlay
-					? getOverlayLayerZIndex(`media:${clip.id}`, (order ??= getOverlayLayerOrder(content)))
-					: undefined
-			)
+			appearance: appearance(clip, video, image, video ? depths[track] : undefined)
 		};
 	}
 	const videos = schedule.map(({ clip, track, start }, index) => {

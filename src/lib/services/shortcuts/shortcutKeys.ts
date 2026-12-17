@@ -15,6 +15,14 @@ const catalog = {
 		SETTINGS: ['project']
 	},
 	VIDEO_PREVIEW: {
+		TOGGLE_LAYERS: ['preview', 'shift+l'],
+		LAYER_FRONT: ['preview'],
+		LAYER_FORWARD: ['preview'],
+		LAYER_BACKWARD: ['preview'],
+		LAYER_BACK: ['preview'],
+		LAYER_LOCK: ['preview'],
+		LAYER_HIDE: ['preview'],
+		LAYER_REVEAL: ['preview'],
 		MOVE_FORWARD: ['preview', 'arrowright'],
 		MOVE_BACKWARD: ['preview', 'arrowleft'],
 		PLAY_PAUSE: ['preview', 'space'],

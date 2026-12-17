@@ -14,7 +14,6 @@ export type StyleGroupCopyKey = Extract<keyof TranslationFunctions['style'], `gr
 
 export type StyleControlGroup = {
 	label?: StyleGroupCopyKey;
-	layerControl?: boolean;
 	styles: Style[];
 };
 

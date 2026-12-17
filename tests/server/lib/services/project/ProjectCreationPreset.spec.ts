@@ -51,6 +51,14 @@ function createContent(): ProjectContent {
 }
 
 describe('applyProjectCreationPreset', () => {
+	it.each(['recitation', 'speech'] as const)(
+		'starts a new %s project without an overlay',
+		async (kind) => {
+			const video = await VideoStyle.getDefaultVideoStyle([], kind);
+			expect(video.getStylesOfTarget('global').findStyle('overlay-enable')?.value).toBe(false);
+		}
+	);
+
 	it('applies the requested landscape subtitle layout', () => {
 		const content = createContent();
 

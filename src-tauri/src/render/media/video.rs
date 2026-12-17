@@ -89,6 +89,7 @@ struct Decoder {
     cycle: Option<f64>,
     still: bool,
     uploaded: bool,
+    samples: Vec<[u8; 4]>,
     bytes: usize,
 }
 
@@ -114,6 +115,7 @@ impl Decoder {
             cycle,
             still: clip.image,
             uploaded: false,
+            samples: Vec::new(),
             bytes: (source.size[0] * source.size[1] * 4) as usize,
         };
         let mut args = ["-v", "error", "-nostdin", "-threads", "3"]
@@ -231,6 +233,27 @@ impl Layers {
         }
     }
 
+    /// Applique le seuil du shader aux échantillons de la preview, même après un changement de clé.
+    pub(in crate::render) fn mask(&self, clip: &LayerClip) -> Option<[u32; 32]> {
+        let [r, g, b, tol] = clip.values[0];
+        let mut mask = [0u32; 32];
+        for (i, &[red, green, blue, a]) in self.current[&clip.id].samples.iter().enumerate() {
+            if a == 0 {
+                continue;
+            }
+            if clip.values[1][3] > 0.5 {
+                let d = (red as f32 / 255. - r).powi(2)
+                    + (green as f32 / 255. - g).powi(2)
+                    + (blue as f32 / 255. - b).powi(2);
+                if d <= tol * tol {
+                    continue;
+                }
+            }
+            mask[i / 32] |= 1 << (i % 32);
+        }
+        (mask != [u32::MAX; 32]).then_some(mask)
+    }
+
     /// Renvoie la texture RGBA native du clip déjà échantillonné.
     pub(in crate::render) fn texture(&self, id: usize) -> &wgpu::Texture {
         self.current[&id].texture.as_ref().unwrap()
@@ -307,6 +330,17 @@ impl Layers {
             }
             let bytes = decoder.at(frame)?;
             gpu.upload(decoder.texture.as_ref().unwrap(), &bytes);
+            if gpu.preview {
+                // Échantillonner les pixels décodés sans relire la texture GPU.
+                let [w, h] = decoder.source.size.map(|v| v as usize);
+                decoder.samples.clear();
+                for y in 0..32 {
+                    for x in 0..32 {
+                        let i = ((y * 2 + 1) * h / 64 * w + (x * 2 + 1) * w / 64) * 4;
+                        decoder.samples.push(bytes[i..i + 4].try_into().unwrap());
+                    }
+                }
+            }
             if decoder.still {
                 decoder.uploaded = true;
             } else {

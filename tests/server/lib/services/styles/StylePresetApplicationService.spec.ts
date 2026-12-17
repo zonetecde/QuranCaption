@@ -104,18 +104,17 @@ describe('StylePresetApplicationService', () => {
 			'verse-number'
 		];
 		const exported = target.exportStylesData(new Set([importedClipId]), content);
-		expect(exported.overlayLayerOrder).toEqual(content.overlayLayerOrder);
+		expect(exported.overlayLayerOrder).toEqual(getOverlayLayerOrder(content));
 		applyStylePresetToProject({
 			projectContent: content,
 			data: exported
 		});
 		const newClipId = getCustomStyleClips(content).find((c) => c.id !== importedClipId)!.id;
-		expect(content.overlayLayerOrder.slice(0, 4)).toEqual([
-			'arabic',
-			`custom:${newClipId}`,
-			'surah-name',
-			'project-edition'
-		]);
+		expect(
+			content.overlayLayerOrder.filter((id) =>
+				['arabic', 'custom:' + newClipId, 'surah-name', 'project-edition'].includes(id)
+			)
+		).toEqual(['arabic', `custom:${newClipId}`, 'surah-name', 'project-edition']);
 		expect(exported.customClips).toHaveLength(1);
 	});
 });

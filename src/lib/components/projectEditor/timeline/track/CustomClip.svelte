@@ -46,6 +46,13 @@
 	let contextMenu: ReturnType<typeof ContextMenu> | null = $state(null);
 	let menuRequested = $state(false);
 	let contextTime = 0;
+	const layerId = $derived(
+		clip instanceof GlobalTimedOverlayTimelineClip
+			? clip.id.replace(/^global-/, '').replace(/(?:-background-container)?(?:-\d+)?$/, '')
+			: 'custom:' + clip.id
+	);
+	const flags = $derived(globalState.currentProject?.content.layerFlags[layerId]);
+	const locked = $derived(track.locked || !!flags?.locked);
 	const sourceId = $derived(clip instanceof GlobalTimedOverlayTimelineClip ? null : clip.id);
 
 	/**
@@ -53,7 +60,7 @@
 	 * @returns {Promise<void>} Fin de la saisie, sans changement si elle est annulée.
 	 */
 	async function editText(): Promise<void> {
-		if (sourceId === null) return;
+		if (locked || sourceId === null) return;
 		const source = track.getClipById(sourceId);
 		if (!(source instanceof CustomTextClip)) return;
 		const original = source.getText();
@@ -65,7 +72,7 @@
 			'multiline'
 		);
 		if (value === original || !value || track.getClipById(source.id) !== source) return;
-		if (track.locked) return;
+		if (locked) return;
 		ProjectHistoryManager.track('edit custom text', () => source.setStyle('text', value));
 		globalState.updateVideoPreviewUI();
 	}
@@ -77,8 +84,7 @@
 	 * @returns {void}
 	 */
 	function startDrag(event: PointerEvent, edge?: 'left' | 'right'): void {
-		if (event.button !== 0 || track.locked || !(clip instanceof GlobalTimedOverlayTimelineClip))
-			return;
+		if (event.button !== 0 || locked || !(clip instanceof GlobalTimedOverlayTimelineClip)) return;
 		event.stopPropagation();
 		if (!edge) {
 			if (
@@ -88,10 +94,8 @@
 			)
 				return;
 			selectTimelineClip(track, sourceId);
-			if (sourceId === null && typeof clip.id === 'string' && globalState.currentProject) {
-				const layer = clip.id.match(/^global-(surah-name|reciter-name)(?:-\d+)?$/)?.[1];
-				if (layer) textSelection(globalState.currentProject).layer = layer;
-			}
+			if (sourceId === null && globalState.currentProject && String(clip.id).startsWith('global-'))
+				textSelection(globalState.currentProject).layer = layerId;
 		}
 		if (always) return;
 		const duration = clip.duration;
@@ -135,7 +139,7 @@
 	data-timeline-selectable-clip={sourceId === null ? undefined : ''}
 	oncontextmenu={(e) => {
 		e.preventDefault();
-		if (track.locked) return;
+		if (locked) return;
 		selectTimelineClip(track, sourceId, false, true);
 		contextTime =
 			(always ? 0 : clip.startTime) +
@@ -149,6 +153,7 @@
 		}
 		contextMenu!.show(e);
 	}}
+	class:opacity-50={flags?.hidden}
 	data-active-item={isTimelineClipSelected(track, sourceId) || undefined}
 	data-timeline-menu
 	class:touch-none={(sourceId === null || isTimelineClipSelected(track, sourceId)) && !always}
@@ -179,7 +184,7 @@
 		/>
 	{/if}
 
-	{#if !always}
+	{#if !always && !locked}
 		<!-- Poignée gauche -->
 		<div
 			class="timeline-grip touch-none h-full w-1 left-0 cursor-w-resize absolute top-0 bottom-0 z-10"

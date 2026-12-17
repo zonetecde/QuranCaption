@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
+	import InspectorDock from '../../videoPreview/InspectorDock.svelte';
 	import { clearSelection, selectAllSubtitles } from '$lib/editor/selection/selection';
 	import { display } from '$lib/runes/display.svelte';
 	import { androidBackButton } from '$lib/platform/android/back';
@@ -47,9 +49,7 @@
 	const transition = $derived(project && !compact && inspectedTransition());
 	const selection = $derived(project && textSelection(project));
 	const layer = $derived(selection?.layer);
-	const target = $derived(
-		layer === 'ayah' ? 'ayah-container' : (layer ?? (media || transition ? 'global' : 'arabic'))
-	);
+	const target = $derived(layer ?? (media || transition ? 'global' : 'arabic'));
 	let width = $state(0);
 	const right = $derived(inspector.open ?? true);
 	const hiddenScope = $derived.by(() => {
@@ -163,7 +163,11 @@
 				class="settings flex-shrink-0 h-full min-h-0 min-w-0 overflow-hidden flex flex-col lg:transition-[width] duration-200"
 				style:width={compact ? undefined : displayedStylePanelWidth + 'px'}
 				class:invisible={showingTimeline}
-				inert={showingTimeline}
+				inert={showingTimeline ||
+					(!compact &&
+						(animations || globalState.presetLibrary.tab !== 'elements') &&
+						!!project &&
+						!!layerFlags(project.content, target).locked)}
 			>
 				{#if compact}
 					<StyleEditorSettings
@@ -274,13 +278,17 @@
 					dataTestId="inspector-resizer"
 				/>
 				<div class="shrink-0 min-h-0" style:width={inspectorWidth + 'px'}>
-					{#if animations}<AnimationInspector layer={target} />{:else if transition}
-						<TransitionInspector selected={transition} />
-					{:else}<ClipInspector
-							studio
-							textLayer={target}
-							selected={media && !layer ? media : undefined}
-						/>{/if}
+					<InspectorDock
+						>{#if animations && !media && target !== 'overlay' && target !== 'video-frame'}<AnimationInspector
+								layer={target}
+							/>{:else if transition}
+							<TransitionInspector selected={transition} />
+						{:else}<ClipInspector
+								studio
+								textLayer={target}
+								selected={media && !layer ? media : undefined}
+							/>{/if}</InspectorDock
+					>
 				</div>
 			{:else}
 				<button
@@ -355,8 +363,7 @@
 		width: 14px;
 		opacity: 0.6;
 	}
-	.style-editor:not(.compact)
-		:global(:is(.style-control-direct, .layer-order) input[type='number']) {
+	.style-editor:not(.compact) :global(.style-control-direct input[type='number']) {
 		width: 62px;
 		flex-shrink: 0;
 		border: 1px solid var(--border-color);

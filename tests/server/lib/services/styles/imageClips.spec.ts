@@ -13,6 +13,7 @@ it('preserves local animation, image dimensions and selective preset inclusion',
 			type: 'Asset',
 			filePath: 'logo.png',
 			id: 21,
+			trackId: 1,
 			startTime: 0,
 			endTime: 1000,
 			adjustments: { naturalSize: true, y: 10, zoomX: 25, zoomY: 25 }
@@ -21,9 +22,10 @@ it('preserves local animation, image dimensions and selective preset inclusion',
 			type: 'Asset',
 			filePath: 'logo.png',
 			id: 22,
+			trackId: 1,
 			startTime: 2000,
 			endTime: 4000,
-			adjustments: { aboveOverlay: true },
+			adjustments: {},
 			curves: {
 				opacity: [
 					{ time: 0, value: 80 },
@@ -33,10 +35,15 @@ it('preserves local animation, image dimensions and selective preset inclusion',
 		}
 	]);
 	const [first, second] = getImageClips(content);
-	expect([...map.values()].flat()).toEqual([`media:${first.id}`, `media:${second.id}`]);
+	const id = map.get('track:1')![0];
+	expect(map.size).toBe(1);
+	expect(content.timeline.tracks.find((t) => 'track:' + t.id === id)?.clips).toEqual([
+		first,
+		second
+	]);
 	expect(first.adjustments).toMatchObject({ y: 10, zoomX: 25, zoomY: 25, naturalSize: true });
 	expect(clipValue(second, 'opacity', 400)).toBeCloseTo(60);
-	content.overlayLayerOrder = ['arabic', `media:${second.id}`];
+	content.overlayLayerOrder = ['arabic', id];
 	const preset = content.videoStyle.exportStylesData(new Set([second.id]), content);
 	expect(preset.imageClips).toHaveLength(1);
 	applyStylePresetToProject({
@@ -48,5 +55,8 @@ it('preserves local animation, image dimensions and selective preset inclusion',
 	expect(copy.id).not.toBe(second.id);
 	expect(copy.curves).toEqual(second.curves);
 	expect(copy.adjustments).toEqual(second.adjustments);
-	expect(content.overlayLayerOrder.slice(0, 2)).toEqual(['arabic', `media:${copy.id}`]);
+	const imported = content.timeline.tracks.find((t) => t.clips.includes(copy))!;
+	expect(content.overlayLayerOrder.indexOf('track:' + imported.id)).toBeGreaterThan(
+		content.overlayLayerOrder.indexOf('arabic')
+	);
 });

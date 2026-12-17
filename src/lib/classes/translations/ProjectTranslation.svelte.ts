@@ -638,7 +638,9 @@ export class ProjectTranslation extends SerializableBase {
 			return;
 		getProjectSession(project).history.track('remove translation', () => {
 			delete timeline.translations[edition.name];
-			timeline.translationOrder = timeline.translationOrder.filter((id) => id !== edition.name);
+			project.content.overlayLayerOrder = project.content.overlayLayerOrder.filter(
+				(id) => id !== edition.name
+			);
 			this.addedTranslationEditions = this.addedTranslationEditions.filter(
 				(e) => e.name !== edition.name
 			);

@@ -93,6 +93,7 @@ function syncTextLayer(project: Project): void {
 		project.content.timeline.tracks.find((track) =>
 			track.clips.some((clip) => clip.id === selection.clipId)
 		);
+	textSelection(project).compositionId = undefined;
 	textSelection(project).layer =
 		track?.type === TrackType.Subtitle
 			? 'arabic'

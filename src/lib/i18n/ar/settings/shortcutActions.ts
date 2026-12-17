@@ -9,6 +9,14 @@ export default {
 		PREDEFINED_SUBTITLES: 'اختصارات لإدراج مقاطع الترجمة المحددة مسبقًا'
 	},
 	shortcutAction: {
+		TOGGLE_LAYERS: 'الطبقات',
+		LAYER_FRONT: 'إحضار إلى المقدمة',
+		LAYER_FORWARD: 'تقديم خطوة',
+		LAYER_BACKWARD: 'إرسال خطوة للخلف',
+		LAYER_BACK: 'إرسال إلى الخلف',
+		LAYER_LOCK: 'قفل أو فتح القفل',
+		LAYER_HIDE: 'إخفاء أو إظهار',
+		LAYER_REVEAL: 'عرض في لوحة الطبقات',
 		TOGGLE_STYLE_LIBRARY: 'مكتبة الأنماط',
 		TOGGLE_STYLE_INSPECTOR: 'لوحة خصائص النمط',
 		TOGGLE_PREVIEW_SNAP: 'المحاذاة التلقائية في المعاينة',

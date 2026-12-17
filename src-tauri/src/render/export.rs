@@ -107,7 +107,7 @@ pub async fn render_project(
     );
     let result = tauri::async_runtime::spawn_blocking(move || {
         if output.alpha {
-            media.videos.retain(|clip| clip.overlay_z().is_some());
+            media.videos.retain(|clip| clip.foreground());
         }
         media.resolve(false)?;
         let atlas = text::Atlas::default().prepare(captions)?;

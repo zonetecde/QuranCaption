@@ -62,7 +62,9 @@ import {
 	getOverlayLayerOrder,
 	getOverlayLayerZIndex,
 	moveOverlayLayer,
-	setOverlayLayerPosition
+	placeLayer,
+	toggleLayer,
+	layerFlags
 } from '$lib/services/styles/OverlayLayerService';
 
 vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
@@ -1008,11 +1010,11 @@ describe('ProjectHistoryManager', () => {
 		expect(getOverlayLayerZIndex('arabic', globalState.overlayOrder)).toBeGreaterThan(
 			getOverlayLayerZIndex('verse-number', globalState.overlayOrder)
 		);
+		expect(getOverlayLayerOrder(content).filter((id) => id !== 'arabic')).toEqual(
+			original.filter((id) => id !== 'arabic')
+		);
 		content.overlayLayerOrder = ['deleted', 'arabic', 'arabic'];
-		expect(getOverlayLayerOrder(content)).toEqual([
-			'arabic',
-			...original.filter((id) => id !== 'arabic')
-		]);
+		expect(getOverlayLayerOrder(content)).toEqual(original);
 	});
 
 	it('undoes and redoes the default Z initialization when importing a preset', async () => {
@@ -1022,73 +1024,62 @@ describe('ProjectHistoryManager', () => {
 			...videoStyle.exportStylesData(new Set()),
 			overlayLayerOrder: ['surah-name', 'arabic']
 		});
-		expect(globalState.currentProject!.content.overlayLayerOrder[0]).toBe('surah-name');
+		expect(globalState.overlayOrder.indexOf('surah-name')).toBeLessThan(
+			globalState.overlayOrder.indexOf('arabic')
+		);
 		expect(ProjectHistoryManager.undo()).toBe(true);
 		expect(globalState.currentProject!.content.overlayLayerOrder).toEqual(['arabic', 'surah-name']);
 		expect(ProjectHistoryManager.redo()).toBe(true);
-		expect(globalState.currentProject!.content.overlayLayerOrder[0]).toBe('surah-name');
-	});
-
-	it('initializes missing project Z data above foreground images without changing a saved order', () => {
-		const content = globalState.currentProject!.content;
-		const track = new AssetTrack(TrackType.Video);
-		const image = new AssetClip(0, 1000, content.addAssetHeadless('logo.png')!.id);
-		image.adjustments.aboveOverlay = true;
-		track.clips.push(image);
-		content.timeline.tracks.push(track);
-		const order = globalState.overlayOrder;
-		expect(order.indexOf(`media:${image.id}`)).toBeLessThan(order.indexOf('surah-name'));
-		expect(order.indexOf('surah-name')).toBeLessThan(order.indexOf('arabic'));
-		moveOverlayLayer(globalState.currentProject!.content, 'surah-name', 1, [
-			'surah-name',
-			'arabic'
-		]);
-		const saved = [...content.overlayLayerOrder];
-		expect(globalState.overlayOrder).toEqual(saved);
-	});
-
-	it('only reorders image clips above the overlay and undoes layer changes', () => {
-		const content = globalState.currentProject!.content;
-		const track = new AssetTrack(TrackType.Video);
-		const image = new AssetClip(0, 1000, content.addAssetHeadless('logo.png')!.id);
-		track.clips.push(image);
-		content.timeline.tracks.push(track);
-		const imageId = `media:${image.id}`;
-		expect(getOverlayLayerOrder(content)).not.toContain(imageId);
-		image.adjustments.aboveOverlay = true;
-		expect(getOverlayLayerOrder(content)[0]).toBe(imageId);
-		moveOverlayLayer(content, imageId, 1, [imageId, 'arabic']);
-		expect(getOverlayLayerZIndex(imageId, globalState.overlayOrder)).toBeGreaterThan(
-			getOverlayLayerZIndex('arabic', globalState.overlayOrder)
+		expect(globalState.overlayOrder.indexOf('surah-name')).toBeLessThan(
+			globalState.overlayOrder.indexOf('arabic')
 		);
-		expect(ProjectHistoryManager.undo()).toBe(true);
-		expect(getOverlayLayerOrder(globalState.currentProject!.content)[0]).toBe(imageId);
 	});
 
-	it('sets a bounded layer position and undoes a multi-layer slider change in one step', () => {
-		setOverlayLayerPosition(globalState.currentProject!.content, 'surah-name', 999);
-		const content = globalState.currentProject!.content;
-		expect(getOverlayLayerOrder(content).at(-1)).toBe('surah-name');
-		const savedOrder = [...content.overlayLayerOrder];
-		for (let attempt = 0; attempt < 5; attempt++) {
-			moveOverlayLayer(globalState.currentProject!.content, 'surah-name', 1, [
-				'reciter-name',
-				'surah-name'
-			]);
-			setOverlayLayerPosition(globalState.currentProject!.content, 'surah-name', 999);
-		}
-		expect(content.overlayLayerOrder).toEqual(savedOrder);
+	it('moves a whole media track through captions without retiming images, including undo and redo', () => {
+		const project = globalState.currentProject!;
+		const { content } = project;
+		const track = new AssetTrack(TrackType.Video);
+		const other = new AssetTrack(TrackType.Video);
+		const image = new AssetClip(100, 1200, content.addAssetHeadless('logo.png')!.id);
+		track.clips.push(image);
+		content.timeline.tracks.push(other, track);
+		ProjectHistoryManager.resetForCurrentProject();
+		const id = 'track:' + track.id;
+		const initial = getOverlayLayerOrder(content);
+		expect(initial.indexOf(id)).toBeLessThan(initial.indexOf('overlay'));
+		placeLayer(content, id, 'arabic', true);
+		expect(content.overlayLayerOrder.indexOf(id)).toBe(
+			content.overlayLayerOrder.indexOf('arabic') + 1
+		);
+		expect(content.timeline.tracks.indexOf(track)).toBeLessThan(
+			content.timeline.tracks.indexOf(other)
+		);
+		expect([image.startTime, image.endTime]).toEqual([100, 1200]);
 		expect(ProjectHistoryManager.undo()).toBe(true);
-		expect(getOverlayLayerOrder(globalState.currentProject!.content)[0]).toBe('surah-name');
-		expect(ProjectHistoryManager.undo()).toBe(false);
-		for (let attempt = 0; attempt < 5; attempt++) {
-			moveOverlayLayer(globalState.currentProject!.content, 'surah-name', -1, [
-				'reciter-name',
-				'surah-name'
-			]);
-			setOverlayLayerPosition(globalState.currentProject!.content, 'surah-name', -999);
-		}
-		expect(ProjectHistoryManager.undo()).toBe(false);
+		expect(globalState.overlayOrder).toEqual(initial);
+		expect(ProjectHistoryManager.redo()).toBe(true);
+		const current = globalState.currentProject!.content;
+		toggleLayer(current, id, 'hidden');
+		toggleLayer(current, 'ayah-container', 'locked');
+		const saved = getOverlayLayerOrder(current);
+		placeLayer(current, 'ayah-container', 'video-frame', true);
+		expect(getOverlayLayerOrder(current)).toEqual(saved);
+		const restored = (Project.fromJSON(globalState.currentProject!.toJSON()) as Project).content;
+		expect(layerFlags(restored, id).hidden).toBe(true);
+		expect(layerFlags(restored, 'ayah-container').locked).toBe(true);
+		expect(getOverlayLayerOrder(restored)).toEqual(saved);
+	});
+	it('uses the same insertion point for new layers before and after explicit ordering', () => {
+		const { content } = globalState.currentProject!;
+		const original = getOverlayLayerOrder(content);
+		content.timeline.tracks.unshift(new AssetTrack(TrackType.Video));
+		content.projectTranslation.addedTranslationEditions.push({ name: 'new' } as never);
+		const natural = getOverlayLayerOrder(content);
+		expect(getOverlayLayerOrder(content, original)).toEqual(natural);
+		moveOverlayLayer(content, 'surah-name', Infinity);
+		expect(getOverlayLayerOrder(content).at(-1)).toBe('surah-name');
+		moveOverlayLayer(content, 'surah-name', -Infinity);
+		expect(getOverlayLayerOrder(content)[0]).toBe('surah-name');
 	});
 
 	it('undoes and redoes a subtitle insertion and removal', () => {

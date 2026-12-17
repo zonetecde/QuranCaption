@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { chooseLayer, selectedLayer, runLayerAction } from './layers';
+	import { layerFlags } from '$lib/services/styles/OverlayLayerService';
 	import { getContext, onDestroy } from 'svelte';
 	import { isStyleWorkspace } from '$lib/classes/enums';
 	import { globalState } from '$lib/runes/globalState.svelte';
@@ -41,7 +43,18 @@
 	let selectedLayerId = $state('');
 	let hovered = $state<string>();
 	const selectionState = $derived(project && textSelection(project));
-	const selection = $derived(selectionState?.layer);
+	const selection = $derived(project && selectedLayer(project));
+	$effect(() => {
+		const state = selectionState;
+		const visible = frame?.layers.map((l) => l.id);
+		if (
+			state &&
+			visible &&
+			(state.presented?.length !== visible.length ||
+				visible.some((id, i) => state.presented?.[i] !== id))
+		)
+			state.presented = visible;
+	});
 	let touchLayer = $state<string>();
 	let active = $state<string>();
 	let heldFrame = $state.raw<PreviewFrame>();
@@ -134,7 +147,7 @@
 	/** @param {number} x Déplacement horizontal logique. @param {number} y Déplacement vertical logique. @returns {void} */
 	function nudge(x: number, y: number): void {
 		const source = frame ?? keyboardFrame;
-		if (!project || !source || !selection) return;
+		if (!project || !source || !selection || layerFlags(project.content, selection).locked) return;
 		const edit = prepareGesture(
 			project,
 			source,
@@ -191,12 +204,34 @@
 	function hit(e: MouseEvent, frames = false): string | undefined {
 		const grip = (e.target as Element).closest<HTMLElement>('[data-preview-handle]')?.dataset
 			.previewHandle;
-		if (grip) return frame?.layers.some((layer) => layer.id === grip) ? grip : undefined;
-		return frame?.hit(e.clientX, e.clientY, frames ? subtitles : undefined);
+		if (!frame || !project) return;
+		const owner = project;
+		const candidates = frame
+			.hits(e.clientX, e.clientY, frames ? subtitles : undefined)
+			.filter(
+				(id) => !layerFlags(owner.content, id).locked && !layerFlags(owner.content, id).hidden
+			);
+		if (e.altKey && candidates.length)
+			return candidates[(candidates.indexOf(selection ?? '') + 1) % candidates.length];
+		if (
+			grip &&
+			(!candidates.length || (e.target as Element).closest('[data-resize-x]')) &&
+			!layerFlags(owner.content, grip).locked &&
+			frame.layers.some((l) => l.id === grip)
+		)
+			return grip;
+		return candidates[0];
 	}
 	/** @param {string} id Calque. @param {PreviewFrame} source Image double-cliquée. @returns {void} */
 	function open(id: string, source: PreviewFrame): void {
 		if (!project) return;
+		if (
+			id.startsWith('track:') ||
+			['overlay', 'overlay-svg', 'video-frame', 'ayah-container'].includes(id)
+		) {
+			runLayerAction(project, id, 'LAYER_REVEAL');
+			return;
+		}
 		if (!subtitles.has(id)) {
 			if (['surah-name', 'reciter-name', 'verse-number'].includes(id))
 				highlightCategory(project, 'global', id);
@@ -209,7 +244,8 @@
 	}
 	/** @param {MouseEvent} e Clic droit ou appui long. @param {string} id Calque. @returns {void} */
 	function menu(e: MouseEvent, id: string): void {
-		if (id === 'ayah') return;
+		if (!project) return;
+		chooseLayer(project, id, (frame?.sampleUs ?? 0) / 1000);
 		e.preventDefault();
 		selectedLayerId = id;
 		if (subtitles.has(id)) styleMenu?.show(e);
@@ -230,7 +266,8 @@
 		if (!id) return deselect();
 		surface.focus({ preventScroll: true });
 		touchLayer = event.pointerType === 'touch' ? id : undefined;
-		selectPreviewLayer(project, id, frame.sampleUs / 1000);
+		chooseLayer(project, id, frame.sampleUs / 1000);
+		if (event.altKey) return;
 		const grip = (event.target as Element).closest<HTMLElement>('[data-resize-x]');
 		const resize = grip
 			? { x: Number(grip.dataset.resizeX), y: Number(grip.dataset.resizeY) }
@@ -337,7 +374,10 @@
 	tabindex="-1"
 	class="absolute inset-0"
 	bind:this={surface}
-	class:cursor-move={!!hovered || !!active}
+	class:cursor-move={!!active ||
+		(!!hovered &&
+			!hovered.startsWith('track:') &&
+			!['overlay', 'overlay-svg', 'video-frame'].includes(hovered))}
 	onpointerdowncapture={down}
 	onpointermove={(e) => {
 		if (!press && e.pointerType !== 'touch') {

@@ -43,6 +43,7 @@
 	let lastPresentation = 0;
 	let knownGeometry: number | undefined;
 	let geometry = $state.raw<FrameGeometry>();
+	const ranks = $derived(new Map(globalState.overlayOrder.map((id, i) => [id, i])));
 	let projected = $state.raw<ReturnType<typeof projectGeometry>>();
 	let sampleUs = $state(0);
 	let current = $state(false);
@@ -88,7 +89,7 @@
 		if (state.geometry) {
 			geometry = state.geometry;
 			knownGeometry = state.geometryId;
-			projected = projectGeometry(geometry, viewport, pixelRatio);
+			projected = projectGeometry(geometry, viewport, pixelRatio, ranks);
 		} else if (state.geometryId !== knownGeometry) {
 			invalidateGeometry();
 			return;

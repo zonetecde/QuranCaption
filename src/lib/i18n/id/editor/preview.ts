@@ -1,7 +1,14 @@
 export default {
-	overlayLayerOrder: 'Urutan lapisan (Z)',
-	moveLayerUp: 'Naikkan',
-	moveLayerDown: 'Turunkan',
+	layersNow: 'Terlihat sekarang',
+	layersAll: 'Semua lapisan',
+	layersEmpty: 'Tidak ada lapisan yang cocok',
+	layerLock: 'Kunci',
+	layerUnlock: 'Buka kunci',
+	layerHide: 'Sembunyikan',
+	layerShow: 'Tampilkan',
+	layerMenu: 'Tindakan lapisan',
+	layerHint: 'Seret untuk mengurutkan. Alt + klik di pratinjau untuk memilih lapisan di bawahnya.',
+
 	animateImageZoom: 'Zoom gambar bertahap',
 	imageZoomEnd: 'Zoom akhir',
 	setImageAsFullBackgroundConfirm:

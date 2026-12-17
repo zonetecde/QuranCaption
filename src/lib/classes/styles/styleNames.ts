@@ -15,6 +15,7 @@ export type StyleCategoryName =
 	| 'word-by-word-highlight'
 	| 'general'
 	| 'overlay'
+	| 'video-frame'
 	| 'surah-name'
 	| 'reciter-name'
 	| 'verse-number'

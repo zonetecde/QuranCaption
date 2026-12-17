@@ -1,92 +1,136 @@
 import type { ProjectContent } from '$lib/classes/project/ProjectContent.svelte';
-import { getImageClips } from './imageClips';
+import { TrackType } from '$lib/classes/enums';
 import { getCustomStyleClips } from './ProjectStyleContentService';
 import { editDocument } from '$lib/editor/session/projectSession';
 
-/**
- * Résout les calques du projet du fond vers le premier plan, y compris les nouveaux éléments.
- * @param {ProjectContent} content Contenu du projet.
- * @param {string[]} [savedOrder] Ordre enregistré ; un tableau vide choisit les valeurs par défaut.
- * @returns {string[]} Identifiants ordonnés sans doublons ni éléments supprimés.
- */
+type Flags = { hidden?: boolean; locked?: boolean };
+
+/** @param {ProjectContent} content Document. @param {string[]} [savedOrder] Ordre personnalisé.
+ * @returns {string[]} Du fond au premier plan. Un ajout rejoint son voisin naturel, même après un tri. */
 export function getOverlayLayerOrder(
 	content: ProjectContent,
-	savedOrder: string[] = content.overlayLayerOrder ?? []
+	savedOrder: string[] = content.overlayLayerOrder
 ): string[] {
-	const customClips = getCustomStyleClips(content);
+	const videos = content.timeline.tracks
+		.filter((t) => t.type === TrackType.Video)
+		.reverse()
+		.map((t) => 'track:' + t.id);
 	const defaults = [
-		...getImageClips(content)
-			.filter((clip) => clip.adjustments.aboveOverlay)
-			.map((clip) => `media:${clip.id}`),
+		...videos,
+		'overlay',
+		'overlay-svg',
+		'ayah-container',
 		'surah-name',
 		'arabic',
-		...content.projectTranslation.addedTranslationEditions.map((edition) => edition.name),
+		...content.projectTranslation.addedTranslationEditions.map((e) => e.name).reverse(),
 		'reciter-name',
 		'verse-number',
-		...customClips.map((clip) => `custom:${clip.id}`)
+		...getCustomStyleClips(content).map((c) => 'custom:' + c.id),
+		'video-frame'
 	];
-	return [...new Set([...savedOrder, ...defaults])].filter((id) => defaults.includes(id));
+	if (!savedOrder.length) return defaults;
+	const available = new Set(defaults);
+	const order = savedOrder.filter((id) => available.delete(id));
+	if (!order.length) return defaults;
+	// Insérer chaque série manquante sans échanger les éléments déjà ordonnés.
+	for (let i = 0; i < defaults.length; ) {
+		if (!available.has(defaults[i])) {
+			i++;
+			continue;
+		}
+		const first = i;
+		while (i < defaults.length && available.has(defaults[i])) i++;
+		const at =
+			first === 0 || (first < videos.length && i < videos.length)
+				? order.indexOf(defaults[i])
+				: order.indexOf(defaults[first - 1]) + 1;
+		order.splice(at, 0, ...defaults.slice(first, i));
+	}
+	return order;
 }
 
-/**
- * Calcule une profondeur au-dessus des fonds et sous le cadre vidéo.
- * @param {string} id Identifiant du calque.
- * @param {string[]} order Ordre des calques de la révision à afficher.
- * @returns {number} Profondeur CSS du calque.
- */
+/** @param {string} id Calque. @param {string[]} order Ordre résolu.
+ * @returns {number} Profondeur relative au filtre de composition. */
 export function getOverlayLayerZIndex(id: string, order: string[]): number {
-	const index = order.indexOf(id);
-	return 2 + (index < 0 ? order.length : index);
+	return order.indexOf(id) - order.indexOf('overlay');
 }
 
-/**
- * Échange un élément avec le calque voisin en conservant l'historique du projet.
- * @param {ProjectContent} content Document propriétaire.
- * @param {string} id Identifiant du calque à déplacer.
- * @param {-1 | 1} direction Déplacement vers le fond ou le premier plan.
- * @param {string[]} [visibleIds] Calques actuellement affichés dans l'aperçu.
- * @returns {void}
- */
+/** @param {ProjectContent} content Document. @param {string} id Cible logique.
+ * @returns {Flags} État partagé avec la timeline pour les pistes et les éditions. */
+export function layerFlags(content: ProjectContent, id: string): Flags {
+	const { timeline } = content;
+	if (id === 'arabic') return timeline.getSubtitleTrack();
+	if (id.startsWith('track:'))
+		return timeline.tracks.find((t) => t.id === Number(id.slice(6))) ?? {};
+	return timeline.translations[id] ?? content.layerFlags[id] ?? {};
+}
+
+/** @param {ProjectContent} content Document. @param {string} id Calque.
+ * @param {'hidden'|'locked'} key État indépendant des styles. @returns {void} */
+export function toggleLayer(content: ProjectContent, id: string, key: keyof Flags): void {
+	const flags = layerFlags(content, id);
+	editDocument(content, 'toggle layer ' + key, () => {
+		if (id === 'arabic' || id.startsWith('track:')) flags[key] = !flags[key];
+		else {
+			const store = content.projectTranslation.addedTranslationEditions.some((e) => e.name === id)
+				? content.timeline.translations
+				: content.layerFlags;
+			store[id] = { ...flags, [key]: !flags[key] };
+		}
+	});
+}
+
+/** @param {ProjectContent} content Document. @param {string[]} order Ordre complet.
+ * @returns {void} Projette les pistes vidéo dans leurs emplacements de montage, sans toucher aux clips. */
+export function applyLayerOrder(content: ProjectContent, order: string[]): void {
+	const tracks = content.timeline.tracks;
+	const videos = tracks.filter((t) => t.type === TrackType.Video);
+	const sorted = videos
+		.slice()
+		.sort((a, b) => order.indexOf('track:' + b.id) - order.indexOf('track:' + a.id));
+	let index = 0;
+	for (let i = 0; i < tracks.length; i++)
+		if (tracks[i].type === TrackType.Video) tracks[i] = sorted[index++];
+	content.overlayLayerOrder = order;
+}
+
+/** @param {ProjectContent} content Document. @param {string} id Calque déplacé.
+ * @param {string} target Destination. @param {boolean} above Vers le premier plan.
+ * @returns {void} Seul le calque déplacé change de place, même dans une liste filtrée. */
+export function placeLayer(
+	content: ProjectContent,
+	id: string,
+	target: string,
+	above: boolean
+): void {
+	if (id === target || layerFlags(content, id).locked) return;
+	const order = getOverlayLayerOrder(content);
+	const from = order.indexOf(id);
+	if (from < 0 || !order.includes(target)) return;
+	order.splice(from, 1);
+	const to = order.indexOf(target) + Number(above);
+	if (from === to) return;
+	order.splice(to, 0, id);
+	editDocument(content, 'move layer', () => applyLayerOrder(content, order));
+}
+
+/** @param {ProjectContent} content Document. @param {string} id Calque.
+ * @param {number} direction Pas ou extrémité. @param {string[]} [visibleIds] Filtre.
+ * @returns {void} */
 export function moveOverlayLayer(
 	content: ProjectContent,
 	id: string,
-	direction: -1 | 1,
+	direction: number,
 	visibleIds?: string[]
 ): void {
-	if (!content) return;
-	const order = getOverlayLayerOrder(content);
-	const visibleOrder = visibleIds ? order.filter((layer) => visibleIds.includes(layer)) : order;
-	const index = visibleOrder.indexOf(id);
-	const neighbor = visibleOrder[index + direction];
-	if (index < 0 || !neighbor) return;
-	editDocument(content, 'move overlay layer', () => {
-		const from = order.indexOf(id);
-		const to = order.indexOf(neighbor);
-		[order[from], order[to]] = [order[to], order[from]];
-		content.overlayLayerOrder = order;
-	});
-}
-
-/**
- * Place un calque à une position bornée en réutilisant les déplacements du menu contextuel.
- * @param {ProjectContent} content Document propriétaire.
- * @param {string} id Identifiant du calque.
- * @param {number} position Position souhaitée, de 1 (fond) au nombre de calques.
- * @returns {void}
- */
-export function setOverlayLayerPosition(
-	content: ProjectContent,
-	id: string,
-	position: number
-): void {
-	if (!content || !Number.isFinite(position)) return;
-	const order = getOverlayLayerOrder(content);
+	const visible = visibleIds && new Set(visibleIds);
+	const order = getOverlayLayerOrder(content).filter((k) => !visible || visible.has(k));
 	const from = order.indexOf(id);
-	const to = Math.max(0, Math.min(order.length - 1, Math.round(position) - 1));
-	if (from < 0 || from === to) return;
-	editDocument(content, 'set overlay layer position', () => {
-		for (let index = from; index !== to; index += to > from ? 1 : -1) {
-			moveOverlayLayer(content, id, to > from ? 1 : -1);
-		}
-	});
+	if (from < 0) return;
+	placeLayer(
+		content,
+		id,
+		order[Math.max(0, Math.min(order.length - 1, from + direction))],
+		direction > 0
+	);
 }

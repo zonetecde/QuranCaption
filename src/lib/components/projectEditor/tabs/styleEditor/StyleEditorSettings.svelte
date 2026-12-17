@@ -60,7 +60,7 @@
 	);
 	const canLayout = $derived(
 		layer &&
-			!['global', 'overlay', 'ayah-container'].includes(layer) &&
+			!['global', 'overlay', 'video-frame', 'ayah-container'].includes(layer) &&
 			(!isSubtitleLayer(project, layer) ||
 				globalState.getStylesState.getCurrentSelection() === layer)
 	);
@@ -140,7 +140,14 @@
 			return clip?.category ? [clip.category] : [];
 		}
 		if (layer === 'global') return categories.filter((c) => c.ui?.panel.id !== 'on-screen');
-		if (overlay) return categories.filter((c) => c.id === layer);
+		if (overlay)
+			return categories.filter(
+				(c) =>
+					c.id === layer ||
+					(layer === 'overlay' &&
+						globalState.selectedStyleVideos.length > 0 &&
+						c.id === 'video-frame')
+			);
 
 		if (globalState.currentProject?.kind === 'speech') {
 			if (target === 'global' && !globalState.selectedStyleVideos.length)
@@ -707,9 +714,8 @@
 
 		const stylesById = new Map(styles.map((style) => [style.id, style]));
 		const groups: StyleControlGroup[] = definitions
-			.map(({ id, styleIds, layerControl }) => ({
+			.map(({ id, styleIds }) => ({
 				label: getStyleGroupCopyKey(id),
-				layerControl,
 				styles: styleIds.flatMap((styleId) => {
 					const style = stylesById.get(styleId);
 					if (!style) return [];
@@ -726,11 +732,7 @@
 			else groups.push({ label: 'groupAdvanced', styles: remainingStyles });
 		}
 
-		return (layout && category.id === 'general') ||
-			groups.length > 1 ||
-			groups.some((group) => group.layerControl)
-			? groups
-			: [{ styles }];
+		return (layout && category.id === 'general') || groups.length > 1 ? groups : [{ styles }];
 	}
 
 	/**
@@ -740,7 +742,9 @@
 	 * @returns {boolean} `true` si le style ne peut pas être modifié dans son contexte actuel.
 	 */
 	function isStyleDisabled(category: Category, style: Style): boolean {
+		const id = style.id === 'overlay-custom-css' ? 'overlay-svg' : category.id;
 		return (
+			!!project.content.layerFlags[id]?.locked ||
 			(style.id === 'font-family' && isMushafFontLocked()) ||
 			(category.id === 'word-by-word-highlight' &&
 				['wbw-line-background-position', 'wbw-line-background-height'].includes(style.id) &&

@@ -356,7 +356,7 @@
 
 <style>
 	.studio {
-		padding: 6px 14px 0;
+		padding: 6px 14px;
 		display: grid;
 		gap: 6px;
 		max-height: 42%;

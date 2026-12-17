@@ -1,7 +1,14 @@
 export default {
-	overlayLayerOrder: 'Layer order (Z)',
-	moveLayerUp: 'Move up',
-	moveLayerDown: 'Move down',
+	layersNow: 'Visible now',
+	layersAll: 'All layers',
+	layersEmpty: 'No matching layers',
+	layerLock: 'Lock',
+	layerUnlock: 'Unlock',
+	layerHide: 'Hide',
+	layerShow: 'Show',
+	layerMenu: 'Layer actions',
+	layerHint: 'Drag to reorder. Alt + click in the preview to select a layer underneath.',
+
 	animateImageZoom: 'Progressive image zoom',
 	imageZoomEnd: 'Final zoom',
 	setImageAsFullBackgroundConfirm:

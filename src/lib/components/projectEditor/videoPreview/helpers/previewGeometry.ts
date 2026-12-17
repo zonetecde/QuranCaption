@@ -12,6 +12,8 @@ export type Layer = {
 	fittedFontSize?: number;
 	fontSizeLimit?: FontSizeLimit;
 	opacity: number;
+	mask?: number[];
+	aperture?: Box;
 };
 
 export type FrameGeometry = {
@@ -73,9 +75,15 @@ function bounds(
  * @param {FrameGeometry} geometry Disposition de l'image présentée.
  * @param {PreviewView} view Vue absolue envoyée avec cette révision.
  * @param {number} dpr Rapport pixels physiques / pixels CSS lors de la mesure.
+ * @param {ReadonlyMap<string, number>} ranks Ordre du projet.
  * @returns {object} Calques visibles et recherche locale du premier plan vers le fond.
  */
-export function projectGeometry(geometry: FrameGeometry, view: PreviewView, dpr: number) {
+export function projectGeometry(
+	geometry: FrameGeometry,
+	view: PreviewView,
+	dpr: number,
+	ranks: ReadonlyMap<string, number> = new Map()
+) {
 	const rect = view.rect.map((v) => v / dpr);
 	const [left, top, right, bottom] = view.clip.map((v) => v / dpr);
 	const sx = rect[2] / geometry.width;
@@ -88,7 +96,7 @@ export function projectGeometry(geometry: FrameGeometry, view: PreviewView, dpr:
 	for (const layer of geometry.layers) {
 		const [a, b, c, d] = layer.transform;
 		if (layer.opacity <= 0 || !Number.isFinite(sx + sy) || !sx || !sy || !(a * d - b * c)) continue;
-		if (['global', 'video-frame', 'overlay-svg'].includes(layer.id)) continue;
+		if (layer.id === 'global') continue;
 		const id = layer.id.replace(/^(surah-name|reciter-name):arabic$/, '$1');
 		const box = layer.ink[2] && layer.ink[3] ? layer.ink : layer.background;
 		if (!box) continue;
@@ -113,42 +121,40 @@ export function projectGeometry(geometry: FrameGeometry, view: PreviewView, dpr:
 		targets.push({ id, layer });
 	}
 
-	/** Inverse la transformation sans interroger le DOM ni le lecteur.
-	 * @param {number} clientX Abscisse du pointeur.
-	 * @param {number} clientY Ordonnée du pointeur.
-	 * @param {ReadonlySet<string>} [frameTargets] Cibles déplaçables depuis leur cadre vide.
-	 * @returns {string|undefined} Identifiant de la cible.
-	 */
-	function hit(
-		clientX: number,
-		clientY: number,
-		frameTargets?: ReadonlySet<string>
-	): string | undefined {
-		if (clientX < left || clientY < top || clientX >= right || clientY >= bottom) return;
-		let overflow: string | undefined;
-		let background: string | undefined;
-		let frame: string | undefined;
+	targets.sort((a, b) => (ranks.get(a.id) ?? 0) - (ranks.get(b.id) ?? 0));
+	/** @param {number} clientX Abscisse. @param {number} clientY Ordonnée.
+	 * @param {ReadonlySet<string>} [frameTargets] Cadres déplaçables.
+	 * @returns {string[]} Calques sous le pointeur, du premier plan au fond. */
+	function hits(clientX: number, clientY: number, frameTargets?: ReadonlySet<string>): string[] {
+		const found = new Set<string>();
+		const overflow = new Set<string>();
+		const empty = new Set<string>();
+		if (clientX < left || clientY < top || clientX >= right || clientY >= bottom) return [];
 		for (let i = targets.length - 1; i >= 0; i--) {
 			const { id, layer } = targets[i];
 			const [, , , , e, f] = layer.transform;
-			const dx = (clientX - rect[0]) / sx - e,
-				dy = (clientY - rect[1]) / sy - f;
-			const [x, y] = localDelta(layer, dx, dy);
-			// Les fonds sont peints après le bandeau et avant tous les textes.
-			if (contains(layer.ink, x, y)) {
-				if (id === 'ayah') return overflow ?? background ?? id;
-				// Un halo hors du cadre ne doit pas intercepter le texte d'un autre calque.
-				if (contains(layer.frame, x, y)) return id;
-				overflow ??= id;
+			const [x, y] = localDelta(layer, (clientX - rect[0]) / sx - e, (clientY - rect[1]) / sy - f);
+			if (layer.aperture) {
+				const [w, h, r] = layer.aperture;
+				const u = Math.abs(x - layer.frame[2] / 2) - w + r,
+					v = Math.abs(y - layer.frame[3] / 2) - h + r;
+				if (Math.hypot(Math.max(0, u), Math.max(0, v)) + Math.min(Math.max(u, v), 0) < r) continue;
 			}
-			if (!background && layer.background && contains(layer.background, x, y)) background = id;
-			if (!frame && frameTargets?.has(id) && contains(layer.frame, x, y)) frame = id;
+			if (layer.mask && !(layer.mask[Math.floor(y * 32)] & (1 << Math.floor(x * 32)))) continue;
+			if (layer.background && contains(layer.background, x, y)) found.add(id);
+			else if (contains(layer.ink, x, y)) {
+				// Un halo hors du cadre laisse sélectionner le texte situé dessous.
+				if (contains(layer.frame, x, y)) found.add(id);
+				else overflow.add(id);
+			} else if (frameTargets?.has(id) && contains(layer.frame, x, y)) empty.add(id);
 		}
-		return overflow ?? background ?? frame;
+		return [...new Set([...found, ...overflow, ...empty])];
 	}
 	return {
 		layers: Array.from(grouped.values()),
-		hit,
+		hits,
+		/** @param {number} x Abscisse. @param {number} y Ordonnée. @param {ReadonlySet<string>} [frames] Cadres actifs. @returns {string|undefined} Premier calque. */
+		hit: (x: number, y: number, frames?: ReadonlySet<string>) => hits(x, y, frames)[0],
 		sx,
 		sy,
 		left: rect[0],

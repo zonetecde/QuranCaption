@@ -95,18 +95,6 @@ export default [
 					]
 				},
 				{
-					id: 'videoFrame',
-					styleIds: [
-						'video-frame-enable',
-						'video-frame-content-above',
-						'video-frame-color',
-						'video-frame-vertical-size',
-						'video-frame-horizontal-size',
-						'video-frame-radius',
-						'video-frame-softness'
-					]
-				},
-				{
 					id: 'advanced',
 					styleIds: ['overlay-custom-css']
 				}
@@ -117,7 +105,7 @@ export default [
 				id: 'overlay-enable',
 				name: 'Enable Overlay',
 				description: 'Enable or disable the overlay',
-				value: true,
+				value: false,
 				valueType: 'boolean',
 				icon: 'toggle_on'
 			},
@@ -272,21 +260,45 @@ export default [
 				icon: 'blur_on'
 			},
 			{
+				id: 'overlay-custom-css',
+				name: 'Custom CSS',
+				description: 'Add custom CSS to the overlay (e.g., animations)',
+				value: '',
+				valueType: 'text',
+				icon: 'code'
+			}
+		]
+	},
+	{
+		id: 'video-frame',
+		name: 'Video Frame',
+		description: 'Frame around the video',
+		icon: 'crop_16_9',
+		ui: {
+			panel: { id: 'overlay', icon: 'layers', label: 'overlay', order: 1, categoryOrder: 1 },
+			headerStyle: 'video-frame-enable',
+			groups: [
+				{
+					id: 'videoFrame',
+					styleIds: [
+						'video-frame-enable',
+						'video-frame-color',
+						'video-frame-vertical-size',
+						'video-frame-horizontal-size',
+						'video-frame-radius',
+						'video-frame-softness'
+					]
+				}
+			]
+		},
+		styles: [
+			{
 				id: 'video-frame-enable',
 				name: 'Video Frame',
 				description: 'Enable or disable a global frame around the video',
 				value: false,
 				valueType: 'boolean',
 				icon: 'crop_16_9'
-			},
-			{
-				id: 'video-frame-content-above',
-				name: 'Content Above Frame',
-				description:
-					'Display subtitles and visual elements above the frame while keeping the overlay below it',
-				value: false,
-				valueType: 'boolean',
-				icon: 'flip_to_front'
 			},
 			{
 				id: 'video-frame-vertical-size',
@@ -339,14 +351,6 @@ export default [
 				valueMax: 5,
 				step: 0.1,
 				icon: 'blur_on'
-			},
-			{
-				id: 'overlay-custom-css',
-				name: 'Custom CSS',
-				description: 'Add custom CSS to the overlay (e.g., animations)',
-				value: '',
-				valueType: 'text',
-				icon: 'code'
 			}
 		]
 	},
@@ -356,7 +360,6 @@ export default [
 		description: 'Control display of the Surah name',
 		icon: 'title',
 		ui: {
-			layerControl: true,
 			panel: {
 				id: 'on-screen',
 				icon: 'branding_watermark',
@@ -502,7 +505,6 @@ export default [
 		description: 'Control display of the Reciter name',
 		icon: 'person',
 		ui: {
-			layerControl: true,
 			panel: {
 				id: 'on-screen',
 				icon: 'branding_watermark',
@@ -777,7 +779,6 @@ export default [
 		description: 'Control display of the Verse number',
 		icon: 'format_list_numbered',
 		ui: {
-			layerControl: true,
 			panel: {
 				id: 'on-screen',
 				icon: 'branding_watermark',

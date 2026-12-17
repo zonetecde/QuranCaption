@@ -173,8 +173,8 @@ export function nativeDecorations(
 		const ranges = decorationRanges(project, 'ayah-container', time);
 		if (ranges?.length !== 0) {
 			const row: Layer = {
-				id: 'ayah',
-				z: 1,
+				id: 'ayah-container',
+				z: source.z('ayah-container'),
 				runs: [],
 				ranges,
 				styles: {

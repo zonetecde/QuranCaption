@@ -21,8 +21,6 @@ export default {
 		'background-overlay-fade-height': 'Atur ukuran vertikal fade radial dan sudut',
 		'overlay-blur': 'Tingkat keburaman lapisan',
 		'video-frame-enable': 'Aktifkan atau nonaktifkan bingkai global di sekitar video',
-		'video-frame-content-above':
-			'Tampilkan takarir dan elemen visual di atas bingkai sambil mempertahankan overlay di bawahnya',
 		'video-frame-color': 'Pilih warna bingkai video global',
 		'video-frame-vertical-size': 'Atur ketebalan bingkai atas dan bawah dalam persentase',
 		'video-frame-horizontal-size': 'Atur ketebalan bingkai kiri dan kanan dalam persentase',
@@ -75,7 +73,6 @@ export default {
 		'custom-text-composite': 'Sesuaikan gaya teks',
 		'custom-image': 'Tambahkan gambar pada video',
 		filepath: 'Lokasi berkas gambar',
-		'above-overlay': 'Tampilkan gambar di atas atau di bawah lapisan latar belakang',
 		'always-show': 'Selalu tampilkan (abaikan pengaturan waktu)',
 		'salawat-as-symbol':
 			'Tampilkan selawat lengkap dalam bahasa Arab sebagai ﷺ tanpa mengubah teks sumber atau waktu per kata. Berlaku untuk teks biasa dan kutipan.',

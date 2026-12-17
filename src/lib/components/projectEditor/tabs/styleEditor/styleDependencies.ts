@@ -118,20 +118,9 @@ export function isStyleInactive(
 
 	if (category === 'general' && id === 'spacing') return !isFeatureEnabled('anti-collision');
 
+	if (category === 'video-frame')
+		return id !== 'video-frame-enable' && !isFeatureEnabled('video-frame-enable');
 	if (category === 'overlay') {
-		if (
-			[
-				'video-frame-enable',
-				'video-frame-content-above',
-				'video-frame-color',
-				'video-frame-vertical-size',
-				'video-frame-horizontal-size',
-				'video-frame-radius',
-				'video-frame-softness'
-			].includes(id)
-		) {
-			return id !== 'video-frame-enable' && !isFeatureEnabled('video-frame-enable');
-		}
 		if (id !== 'overlay-enable' && !isFeatureEnabled('overlay-enable')) return true;
 		const overlayModes = values('background-overlay-mode').map(String);
 		if (
@@ -314,6 +303,7 @@ export function isStyleInactive(
  * @returns {string} Clé du catalogue de langue.
  */
 export function styleLabelId(id: string, speech: boolean): string {
+	if (id === 'video-frame') return 'video-frame-enable';
 	if (!speech) return id;
 	return id === 'reciter-name-time-ranges' ? 'time-ranges' : id.replace('reciter-', 'speaker-');
 }

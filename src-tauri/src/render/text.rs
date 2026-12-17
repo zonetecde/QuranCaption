@@ -92,6 +92,7 @@ impl Atlas {
             {
                 return Err("video-dimension".into());
             }
+            c.rows.sort_by_key(|r| r.z);
             for r in &mut c.rows {
                 hovering |= r.prepare_motion(now, &mut definitions)?;
                 // Les libellés ont une largeur fixe de 700 unités logiques, sauf surcharge explicite.
@@ -756,7 +757,7 @@ impl Cache {
                     include_bytes!("../../resources/quran_caption_intro_phone.png")
                 };
                 image::load_from_memory(bytes)
-            } else if s.r.id == "ayah" && !path.contains(['/', '\\']) && path != ".." {
+            } else if s.r.id == "ayah-container" && !path.contains(['/', '\\']) && path != ".." {
                 image::load_from_memory(&fonts::asset(&format!("ayah-container/{path}"))?)
             } else {
                 image::open(super::platform::local(path.to_owned())?)

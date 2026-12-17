@@ -29,7 +29,6 @@ export type Adjustments = ClipFades &
 	Partial<Record<Exclude<ClipParameter, 'volumePercent'>, number>> & {
 		fill?: boolean;
 		naturalSize?: boolean;
-		aboveOverlay?: boolean;
 		flipX?: boolean;
 		flipY?: boolean;
 		unlinked?: boolean;
@@ -176,9 +175,7 @@ export function validClipParameters(settings: unknown = {}, curves: unknown = {}
 	for (const [id, value] of Object.entries(settings)) {
 		if (id === 'color') {
 			if (typeof value !== 'string' || !/^#[0-9a-f]{6}$/i.test(value)) return false;
-		} else if (
-			['fill', 'naturalSize', 'aboveOverlay', 'flipX', 'flipY', 'unlinked', 'chroma'].includes(id)
-		) {
+		} else if (['fill', 'naturalSize', 'flipX', 'flipY', 'unlinked', 'chroma'].includes(id)) {
 			if (typeof value !== 'boolean') return false;
 		} else if (id === 'fadeInCurve' || id === 'fadeOutCurve') {
 			if (

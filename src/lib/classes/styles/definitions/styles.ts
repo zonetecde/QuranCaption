@@ -352,7 +352,6 @@ export default [
 		description: 'Control the appearance and formatting of subtitle text',
 		icon: 'text_fields',
 		ui: {
-			layerControl: true,
 			panel: {
 				id: 'essentials',
 				icon: 'text_fields',

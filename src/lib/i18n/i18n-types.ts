@@ -652,17 +652,41 @@ type RootTranslation = {
 		 */
 		backgroundFor: RequiredParams<'name'>;
 		/**
-		 * L​a​y​e​r​ ​o​r​d​e​r​ ​(​Z​)
+		 * V​i​s​i​b​l​e​ ​n​o​w
 		 */
-		overlayLayerOrder: string;
+		layersNow: string;
 		/**
-		 * M​o​v​e​ ​u​p
+		 * A​l​l​ ​l​a​y​e​r​s
 		 */
-		moveLayerUp: string;
+		layersAll: string;
 		/**
-		 * M​o​v​e​ ​d​o​w​n
+		 * N​o​ ​m​a​t​c​h​i​n​g​ ​l​a​y​e​r​s
 		 */
-		moveLayerDown: string;
+		layersEmpty: string;
+		/**
+		 * L​o​c​k
+		 */
+		layerLock: string;
+		/**
+		 * U​n​l​o​c​k
+		 */
+		layerUnlock: string;
+		/**
+		 * H​i​d​e
+		 */
+		layerHide: string;
+		/**
+		 * S​h​o​w
+		 */
+		layerShow: string;
+		/**
+		 * L​a​y​e​r​ ​a​c​t​i​o​n​s
+		 */
+		layerMenu: string;
+		/**
+		 * D​r​a​g​ ​t​o​ ​r​e​o​r​d​e​r​.​ ​A​l​t​ ​+​ ​c​l​i​c​k​ ​i​n​ ​t​h​e​ ​p​r​e​v​i​e​w​ ​t​o​ ​s​e​l​e​c​t​ ​a​ ​l​a​y​e​r​ ​u​n​d​e​r​n​e​a​t​h​.
+		 */
+		layerHint: string;
 		/**
 		 * P​r​o​g​r​e​s​s​i​v​e​ ​i​m​a​g​e​ ​z​o​o​m
 		 */
@@ -5119,10 +5143,6 @@ type RootTranslation = {
 			 */
 			'video-frame-enable': string;
 			/**
-			 * C​o​n​t​e​n​t​ ​A​b​o​v​e​ ​F​r​a​m​e
-			 */
-			'video-frame-content-above': string;
-			/**
 			 * F​r​a​m​e​ ​C​o​l​o​r
 			 */
 			'video-frame-color': string;
@@ -5298,10 +5318,6 @@ type RootTranslation = {
 			 * F​i​l​e​ ​P​a​t​h
 			 */
 			filepath: string;
-			/**
-			 * A​b​o​v​e​ ​O​v​e​r​l​a​y
-			 */
-			'above-overlay': string;
 			/**
 			 * A​l​w​a​y​s​ ​S​h​o​w
 			 */
@@ -5913,10 +5929,6 @@ type RootTranslation = {
 			 */
 			'video-frame-enable': string;
 			/**
-			 * D​i​s​p​l​a​y​ ​s​u​b​t​i​t​l​e​s​ ​a​n​d​ ​v​i​s​u​a​l​ ​e​l​e​m​e​n​t​s​ ​a​b​o​v​e​ ​t​h​e​ ​f​r​a​m​e​ ​w​h​i​l​e​ ​k​e​e​p​i​n​g​ ​t​h​e​ ​o​v​e​r​l​a​y​ ​b​e​l​o​w​ ​i​t
-			 */
-			'video-frame-content-above': string;
-			/**
 			 * C​h​o​o​s​e​ ​t​h​e​ ​c​o​l​o​r​ ​o​f​ ​t​h​e​ ​g​l​o​b​a​l​ ​v​i​d​e​o​ ​f​r​a​m​e
 			 */
 			'video-frame-color': string;
@@ -6092,10 +6104,6 @@ type RootTranslation = {
 			 * P​a​t​h​ ​t​o​ ​t​h​e​ ​i​m​a​g​e​ ​f​i​l​e
 			 */
 			filepath: string;
-			/**
-			 * M​a​k​e​ ​t​h​e​ ​i​m​a​g​e​ ​a​p​p​e​a​r​ ​a​b​o​v​e​/​b​e​l​o​w​ ​t​h​e​ ​b​a​c​k​g​r​o​u​n​d​ ​o​v​e​r​l​a​y
-			 */
-			'above-overlay': string;
 			/**
 			 * A​l​w​a​y​s​ ​s​h​o​w​ ​(​i​g​n​o​r​e​ ​t​i​m​i​n​g​)
 			 */
@@ -7160,6 +7168,38 @@ type RootTranslation = {
 			batchReview: string;
 			help: {
 				/**
+				 * S​w​i​t​c​h​ ​b​e​t​w​e​e​n​ ​t​h​e​ ​i​n​s​p​e​c​t​o​r​ ​a​n​d​ ​t​h​e​ ​l​a​y​e​r​ ​s​t​a​c​k​.
+				 */
+				TOGGLE_LAYERS: string;
+				/**
+				 * M​o​v​e​ ​t​h​e​ ​s​e​l​e​c​t​e​d​ ​l​a​y​e​r​ ​t​o​ ​t​h​e​ ​f​r​o​n​t​.
+				 */
+				LAYER_FRONT: string;
+				/**
+				 * M​o​v​e​ ​t​h​e​ ​l​a​y​e​r​ ​f​o​r​w​a​r​d​ ​b​y​ ​o​n​e​ ​p​o​s​i​t​i​o​n​.
+				 */
+				LAYER_FORWARD: string;
+				/**
+				 * M​o​v​e​ ​t​h​e​ ​l​a​y​e​r​ ​b​a​c​k​w​a​r​d​ ​b​y​ ​o​n​e​ ​p​o​s​i​t​i​o​n​.
+				 */
+				LAYER_BACKWARD: string;
+				/**
+				 * M​o​v​e​ ​t​h​e​ ​s​e​l​e​c​t​e​d​ ​l​a​y​e​r​ ​t​o​ ​t​h​e​ ​b​a​c​k​.
+				 */
+				LAYER_BACK: string;
+				/**
+				 * P​r​o​t​e​c​t​ ​t​h​e​ ​l​a​y​e​r​ ​f​r​o​m​ ​e​d​i​t​s​ ​o​r​ ​u​n​l​o​c​k​ ​i​t​.
+				 */
+				LAYER_LOCK: string;
+				/**
+				 * T​o​g​g​l​e​ ​v​i​s​i​b​i​l​i​t​y​ ​i​n​ ​t​h​e​ ​p​r​e​v​i​e​w​ ​a​n​d​ ​e​x​p​o​r​t​.
+				 */
+				LAYER_HIDE: string;
+				/**
+				 * S​h​o​w​ ​t​h​e​ ​s​e​l​e​c​t​e​d​ ​l​a​y​e​r​ ​i​n​ ​t​h​e​ ​f​u​l​l​ ​l​i​s​t​.
+				 */
+				LAYER_REVEAL: string;
+				/**
 				 * R​e​v​e​r​s​e​ ​t​h​e​ ​l​a​s​t​ ​p​r​o​j​e​c​t​ ​e​d​i​t​.
 				 */
 				UNDO: string;
@@ -7518,6 +7558,38 @@ type RootTranslation = {
 			PREDEFINED_SUBTITLES: string;
 		};
 		shortcutAction: {
+			/**
+			 * L​a​y​e​r​s
+			 */
+			TOGGLE_LAYERS: string;
+			/**
+			 * B​r​i​n​g​ ​t​o​ ​F​r​o​n​t
+			 */
+			LAYER_FRONT: string;
+			/**
+			 * B​r​i​n​g​ ​F​o​r​w​a​r​d
+			 */
+			LAYER_FORWARD: string;
+			/**
+			 * S​e​n​d​ ​B​a​c​k​w​a​r​d
+			 */
+			LAYER_BACKWARD: string;
+			/**
+			 * S​e​n​d​ ​t​o​ ​B​a​c​k
+			 */
+			LAYER_BACK: string;
+			/**
+			 * L​o​c​k​ ​/​ ​U​n​l​o​c​k
+			 */
+			LAYER_LOCK: string;
+			/**
+			 * H​i​d​e​ ​/​ ​S​h​o​w
+			 */
+			LAYER_HIDE: string;
+			/**
+			 * R​e​v​e​a​l​ ​i​n​ ​L​a​y​e​r​s
+			 */
+			LAYER_REVEAL: string;
 			/**
 			 * S​t​y​l​e​ ​l​i​b​r​a​r​y
 			 */
@@ -15272,17 +15344,41 @@ export type TranslationFunctions = {
 		 */
 		backgroundFor: (arg: { name: unknown }) => LocalizedString;
 		/**
-		 * Layer order (Z)
+		 * Visible now
 		 */
-		overlayLayerOrder: () => LocalizedString;
+		layersNow: () => LocalizedString;
 		/**
-		 * Move up
+		 * All layers
 		 */
-		moveLayerUp: () => LocalizedString;
+		layersAll: () => LocalizedString;
 		/**
-		 * Move down
+		 * No matching layers
 		 */
-		moveLayerDown: () => LocalizedString;
+		layersEmpty: () => LocalizedString;
+		/**
+		 * Lock
+		 */
+		layerLock: () => LocalizedString;
+		/**
+		 * Unlock
+		 */
+		layerUnlock: () => LocalizedString;
+		/**
+		 * Hide
+		 */
+		layerHide: () => LocalizedString;
+		/**
+		 * Show
+		 */
+		layerShow: () => LocalizedString;
+		/**
+		 * Layer actions
+		 */
+		layerMenu: () => LocalizedString;
+		/**
+		 * Drag to reorder. Alt + click in the preview to select a layer underneath.
+		 */
+		layerHint: () => LocalizedString;
 		/**
 		 * Progressive image zoom
 		 */
@@ -19672,10 +19768,6 @@ export type TranslationFunctions = {
 			 */
 			'video-frame-enable': () => LocalizedString;
 			/**
-			 * Content Above Frame
-			 */
-			'video-frame-content-above': () => LocalizedString;
-			/**
 			 * Frame Color
 			 */
 			'video-frame-color': () => LocalizedString;
@@ -19851,10 +19943,6 @@ export type TranslationFunctions = {
 			 * File Path
 			 */
 			filepath: () => LocalizedString;
-			/**
-			 * Above Overlay
-			 */
-			'above-overlay': () => LocalizedString;
 			/**
 			 * Always Show
 			 */
@@ -20466,10 +20554,6 @@ export type TranslationFunctions = {
 			 */
 			'video-frame-enable': () => LocalizedString;
 			/**
-			 * Display subtitles and visual elements above the frame while keeping the overlay below it
-			 */
-			'video-frame-content-above': () => LocalizedString;
-			/**
 			 * Choose the color of the global video frame
 			 */
 			'video-frame-color': () => LocalizedString;
@@ -20645,10 +20729,6 @@ export type TranslationFunctions = {
 			 * Path to the image file
 			 */
 			filepath: () => LocalizedString;
-			/**
-			 * Make the image appear above/below the background overlay
-			 */
-			'above-overlay': () => LocalizedString;
 			/**
 			 * Always show (ignore timing)
 			 */
@@ -21705,6 +21785,38 @@ export type TranslationFunctions = {
 			batchReview: () => LocalizedString;
 			help: {
 				/**
+				 * Switch between the inspector and the layer stack.
+				 */
+				TOGGLE_LAYERS: () => LocalizedString;
+				/**
+				 * Move the selected layer to the front.
+				 */
+				LAYER_FRONT: () => LocalizedString;
+				/**
+				 * Move the layer forward by one position.
+				 */
+				LAYER_FORWARD: () => LocalizedString;
+				/**
+				 * Move the layer backward by one position.
+				 */
+				LAYER_BACKWARD: () => LocalizedString;
+				/**
+				 * Move the selected layer to the back.
+				 */
+				LAYER_BACK: () => LocalizedString;
+				/**
+				 * Protect the layer from edits or unlock it.
+				 */
+				LAYER_LOCK: () => LocalizedString;
+				/**
+				 * Toggle visibility in the preview and export.
+				 */
+				LAYER_HIDE: () => LocalizedString;
+				/**
+				 * Show the selected layer in the full list.
+				 */
+				LAYER_REVEAL: () => LocalizedString;
+				/**
 				 * Reverse the last project edit.
 				 */
 				UNDO: () => LocalizedString;
@@ -22063,6 +22175,38 @@ export type TranslationFunctions = {
 			PREDEFINED_SUBTITLES: () => LocalizedString;
 		};
 		shortcutAction: {
+			/**
+			 * Layers
+			 */
+			TOGGLE_LAYERS: () => LocalizedString;
+			/**
+			 * Bring to Front
+			 */
+			LAYER_FRONT: () => LocalizedString;
+			/**
+			 * Bring Forward
+			 */
+			LAYER_FORWARD: () => LocalizedString;
+			/**
+			 * Send Backward
+			 */
+			LAYER_BACKWARD: () => LocalizedString;
+			/**
+			 * Send to Back
+			 */
+			LAYER_BACK: () => LocalizedString;
+			/**
+			 * Lock / Unlock
+			 */
+			LAYER_LOCK: () => LocalizedString;
+			/**
+			 * Hide / Show
+			 */
+			LAYER_HIDE: () => LocalizedString;
+			/**
+			 * Reveal in Layers
+			 */
+			LAYER_REVEAL: () => LocalizedString;
 			/**
 			 * Style library
 			 */

@@ -9,6 +9,14 @@ export default {
 		PREDEFINED_SUBTITLES: 'Pintasan untuk menyisipkan klip takarir siap pakai'
 	},
 	shortcutAction: {
+		TOGGLE_LAYERS: 'Lapisan',
+		LAYER_FRONT: 'Bawa ke Paling Depan',
+		LAYER_FORWARD: 'Majukan',
+		LAYER_BACKWARD: 'Mundurkan',
+		LAYER_BACK: 'Kirim ke Paling Belakang',
+		LAYER_LOCK: 'Kunci / Buka kunci',
+		LAYER_HIDE: 'Sembunyikan / Tampilkan',
+		LAYER_REVEAL: 'Tampilkan di Lapisan',
 		TOGGLE_STYLE_LIBRARY: 'Pustaka gaya',
 		TOGGLE_STYLE_INSPECTOR: 'Inspektur gaya',
 		TOGGLE_PREVIEW_SNAP: 'Penjajaran otomatis di pratinjau',

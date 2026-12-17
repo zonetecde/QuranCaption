@@ -6,6 +6,7 @@ use wgpu::*;
 pub type Target =
     std::sync::Arc<std::sync::Mutex<Option<(Surface<'static>, SurfaceConfiguration)>>>;
 struct Text {
+    back: (RenderPipeline, Buffer, BindGroup),
     pipeline: RenderPipeline,
     group: BindGroup,
     mask: Texture,
@@ -32,6 +33,7 @@ pub struct Gpu {
     srgb: bool,
     pub name: String,
     pub alpha: bool,
+    pub preview: bool,
 }
 
 impl Gpu {
@@ -181,6 +183,7 @@ impl Gpu {
                 group,
                 srgb: format.is_srgb(),
                 alpha: false,
+                preview: window.is_some(),
                 name,
             });
         }
@@ -190,7 +193,8 @@ impl Gpu {
     /// Un seul atlas par périphérique et un tampon réutilisé pour tous les rectangles visibles.
     fn text(d: &Device, format: TextureFormat) -> Text {
         let shader = d.create_shader_module(include_wgsl!("shaders/text.wgsl"));
-        let pipeline=d.create_render_pipeline(&RenderPipelineDescriptor{
+        let text_pipeline = |format| {
+            d.create_render_pipeline(&RenderPipelineDescriptor{
             label:Some("Caption text"),layout:None,vertex:VertexState{
                 module:&shader,entry_point:Some("vertex"),compilation_options:Default::default(),
                 buffers:&[VertexBufferLayout{array_stride:std::mem::size_of::<text::Instance>()as u64,step_mode:VertexStepMode::Instance,attributes:&vertex_attr_array![0=>Float32x4,1=>Float32x4,2=>Float32x4,3=>Float32x4,4=>Float32x4,5=>Float32x4,6=>Float32x4,7=>Float32x4,8=>Float32x4]}],
@@ -199,7 +203,8 @@ impl Gpu {
             targets:&[Some(ColorTargetState{format,blend:Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING),write_mask:ColorWrites::ALL})]}),
             primitive:PrimitiveState{topology:PrimitiveTopology::TriangleStrip,..Default::default()},
             depth_stencil:None,multisample:Default::default(),multiview:None,cache:None
-        });
+        })
+        };
         let mask = d.create_texture(&TextureDescriptor {
             label: Some("Caption glyphs"),
             size: Extent3d {
@@ -219,37 +224,45 @@ impl Gpu {
             min_filter: FilterMode::Linear,
             ..Default::default()
         });
-        let view = d.create_buffer(&BufferDescriptor {
-            label: None,
-            size: 48,
-            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
         let vertices = d.create_buffer(&BufferDescriptor {
             label: None,
             size: 1024 * 1536,
             usage: BufferUsages::VERTEX | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let group = d.create_bind_group(&BindGroupDescriptor {
-            label: None,
-            layout: &pipeline.get_bind_group_layout(0),
-            entries: &[
-                BindGroupEntry {
-                    binding: 0,
-                    resource: view.as_entire_binding(),
-                },
-                BindGroupEntry {
-                    binding: 1,
-                    resource: BindingResource::TextureView(&mask.create_view(&Default::default())),
-                },
-                BindGroupEntry {
-                    binding: 2,
-                    resource: BindingResource::Sampler(&sampler),
-                },
-            ],
-        });
+        let bindings = |format| {
+            let pipeline = text_pipeline(format);
+            let view = d.create_buffer(&BufferDescriptor {
+                label: None,
+                size: 48,
+                usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            let group = d.create_bind_group(&BindGroupDescriptor {
+                label: None,
+                layout: &pipeline.get_bind_group_layout(0),
+                entries: &[
+                    BindGroupEntry {
+                        binding: 0,
+                        resource: view.as_entire_binding(),
+                    },
+                    BindGroupEntry {
+                        binding: 1,
+                        resource: BindingResource::TextureView(
+                            &mask.create_view(&Default::default()),
+                        ),
+                    },
+                    BindGroupEntry {
+                        binding: 2,
+                        resource: BindingResource::Sampler(&sampler),
+                    },
+                ],
+            });
+            (pipeline, view, group)
+        };
+        let (pipeline, view, group) = bindings(format);
         Text {
+            back: bindings(TextureFormat::Rgba8Unorm),
             pipeline,
             group,
             mask,
@@ -398,6 +411,52 @@ impl Gpu {
         );
     }
 
+    /// Intercale les médias entre les plages contiguës de glyphes, de part et d’autre du filtre.
+    fn paint_layers(
+        &self,
+        pass: &mut RenderPass<'_>,
+        media: &[(i32, BindGroup)],
+        offsets: &[(i32, u32)],
+        range: std::ops::Range<u32>,
+        back: bool,
+    ) {
+        let (text, group, video) = if back {
+            (&self.text.back.0, &self.text.back.2, &self.media_pipeline)
+        } else {
+            (
+                &self.text.pipeline,
+                &self.text.group,
+                &self.overlay_pipeline,
+            )
+        };
+        let mut start = range.start;
+        let mut rows = offsets.iter().peekable();
+        for (z, image) in media
+            .iter()
+            .map(|(z, g)| (*z, Some(g)))
+            .chain([(i32::MAX, None)])
+        {
+            while rows.peek().is_some_and(|(depth, _)| *depth <= z) {
+                rows.next();
+            }
+            let end = rows
+                .peek()
+                .map_or(range.end, |(_, offset)| (*offset).min(range.end));
+            if end > start {
+                pass.set_pipeline(text);
+                pass.set_bind_group(0, group, &[]);
+                pass.set_vertex_buffer(0, self.text.vertices.slice(..));
+                pass.draw(0..4, start..end);
+                start = end;
+            }
+            if let Some(image) = image {
+                pass.set_pipeline(video);
+                pass.set_bind_group(0, image, &[]);
+                pass.draw(0..3, 0..1);
+            }
+        }
+    }
+
     /// Assemble le fond et réserve les médias à intercaler entre les calques de texte.
     fn compose(
         &mut self,
@@ -405,6 +464,9 @@ impl Gpu {
         view: &View,
         layers: &media::Layers,
         logical: [f32; 2],
+        offsets: &[(i32, u32)],
+        split: u32,
+        mut geometry: Option<&mut text::FrameGeometry>,
     ) -> Result<Vec<(i32, BindGroup)>, String> {
         let [width, height] = [view.rect[2], view.rect[3]].map(|size| size.ceil().max(1.));
         let limit = self.device.limits().max_texture_dimension_2d as f32;
@@ -463,8 +525,14 @@ impl Gpu {
                     values[base + 4][1] *= scale;
                 }
             }
-            let z = layer.main.overlay_z.or(next_clip.overlay_z);
-            if z.is_some() {
+            if let Some(frame) = geometry.as_deref_mut() {
+                frame.media(layer.main.track_id, &values[3..9], layers.mask(&layer.main));
+                if layer.incoming.is_some() && layer.weight > 0. {
+                    frame.media(next_clip.track_id, &values[9..15], layers.mask(next_clip));
+                }
+            }
+            let z = layer.main.z;
+            if z > 0 {
                 values[7][2..].copy_from_slice(&view.rect[..2]);
                 values[15] = view.clip;
             }
@@ -472,11 +540,7 @@ impl Gpu {
             params[offset..offset + BYTES].copy_from_slice(bytemuck::cast_slice(&values));
             let group = self.device.create_bind_group(&BindGroupDescriptor {
                 label: None,
-                layout: if z.is_some() {
-                    &overlay_layout
-                } else {
-                    &layout
-                },
+                layout: if z > 0 { &overlay_layout } else { &layout },
                 entries: &[
                     BindGroupEntry {
                         binding: 0,
@@ -500,10 +564,10 @@ impl Gpu {
                     },
                 ],
             });
-            if let Some(depth) = z {
-                overlays.push((depth, group));
+            if z > 0 {
+                overlays.push((z, group));
             } else {
-                groups.push(group);
+                groups.push((z, group));
             }
         }
         if !params.is_empty() {
@@ -522,11 +586,18 @@ impl Gpu {
             })],
             ..Default::default()
         });
-        pass.set_pipeline(&self.media_pipeline);
-        for group in &groups {
-            pass.set_bind_group(0, group, &[]);
-            pass.draw(0..3, 0..1);
+        if split > 0 {
+            let [w, h] = size.map(|v| v as f32);
+            let params = [
+                [0., 0., w, h],
+                [0., 0., w, h],
+                [logical[0], logical[1], w, h],
+            ];
+            self.queue
+                .write_buffer(&self.text.back.1, 0, bytemuck::cast_slice(&params));
         }
+        groups.sort_by_key(|(z, _)| *z);
+        self.paint_layers(&mut pass, &groups, offsets, 0..split, true);
         overlays.sort_by_key(|(z, _)| *z);
         Ok(overlays)
     }
@@ -560,7 +631,7 @@ impl Gpu {
         layers: &media::Layers,
         time_ms: f64,
         card: f32,
-        geometry: Option<&mut text::FrameGeometry>,
+        mut geometry: Option<&mut text::FrameGeometry>,
     ) -> Result<CommandEncoder, String> {
         let uniforms = [
             view.rect,
@@ -574,7 +645,7 @@ impl Gpu {
                 &self.atlas,
                 time_ms,
                 card,
-                geometry,
+                geometry.as_deref_mut(),
                 text::Upload {
                     queue: &self.queue,
                     texture: &self.text.mask,
@@ -583,6 +654,11 @@ impl Gpu {
         };
         self.queue
             .write_buffer(&self.params, 48, bytemuck::cast_slice(&overlay));
+        if let Some(frame) = geometry.as_deref_mut() {
+            if overlay[0][3] > 0. || overlay[1][1] > 0. {
+                frame.overlay();
+            }
+        }
         let ratio = view.rect[2] / view.rect[3];
         let fast_blur =
             self.blur.is_some() && !self.alpha && overlay[1][0] == 1. && overlay[1][1] > 0.;
@@ -622,7 +698,16 @@ impl Gpu {
         }
 
         let mut encoder = self.device.create_command_encoder(&Default::default());
-        let overlays = self.compose(&mut encoder, view, layers, size)?;
+        // La profondeur zéro est celle du filtre global dans la projection commune.
+        let split = if self.alpha {
+            0
+        } else {
+            offsets
+                .iter()
+                .find(|(z, _)| *z >= 0)
+                .map_or(quads.len() as u32, |(_, n)| *n)
+        };
+        let overlays = self.compose(&mut encoder, view, layers, size, &offsets, split, geometry)?;
         let blur = fast_blur
             .then(|| self.blur.as_ref().zip(self.blur_group.as_ref()))
             .flatten();
@@ -647,29 +732,13 @@ impl Gpu {
                 pass.set_bind_group(0, &self.group, &[]);
             }
             pass.draw(0..3, 0..1);
-            let mut start = 0;
-            for (z, image) in overlays
-                .iter()
-                .map(|(z, group)| (*z, Some(group)))
-                .chain([(i32::MAX, None)])
-            {
-                let end = offsets
-                    .iter()
-                    .find(|(depth, _)| *depth > z)
-                    .map_or(quads.len() as u32, |(_, offset)| *offset);
-                if end > start {
-                    pass.set_pipeline(&self.text.pipeline);
-                    pass.set_bind_group(0, &self.text.group, &[]);
-                    pass.set_vertex_buffer(0, self.text.vertices.slice(..));
-                    pass.draw(0..4, start..end);
-                    start = end;
-                }
-                if let Some(group) = image {
-                    pass.set_pipeline(&self.overlay_pipeline);
-                    pass.set_bind_group(0, group, &[]);
-                    pass.draw(0..3, 0..1);
-                }
-            }
+            self.paint_layers(
+                &mut pass,
+                &overlays,
+                &offsets,
+                split..quads.len() as u32,
+                false,
+            );
         }
         Ok(encoder)
     }
@@ -761,7 +830,7 @@ fn preview_geometry_matches_export() {
             {"id":"verse-number","styles":{"text-color":"#ffffff"},
                 "curves":{"rotation":[[10,0],[110,90],[210,0]],"scale":[[10,100],[110,50],[210,100]]},
                 "runs":[{"font":"Hafs","text":"١"}]},
-            {"id":"overlay-svg","styles":{"stretch":true,"bitmap":"<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'><rect width='8' height='8'/></svg>"}}
+            {"id":"overlay-svg","z":-1,"styles":{"stretch":true,"bitmap":"<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'><rect width='8' height='8'/></svg>"}}
         ]
     });
     let caption = serde_json::from_value(input.clone()).unwrap();

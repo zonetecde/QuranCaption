@@ -1,7 +1,14 @@
 export default {
-	overlayLayerOrder: 'ترتيب الطبقات (Z)',
-	moveLayerUp: 'نقل إلى الأمام',
-	moveLayerDown: 'نقل إلى الخلف',
+	layersNow: 'الظاهرة الآن',
+	layersAll: 'كل الطبقات',
+	layersEmpty: 'لا توجد طبقات مطابقة',
+	layerLock: 'قفل',
+	layerUnlock: 'فتح القفل',
+	layerHide: 'إخفاء',
+	layerShow: 'إظهار',
+	layerMenu: 'خيارات الطبقة',
+	layerHint: 'اسحب لتغيير الترتيب. اضغط على Alt وانقر في المعاينة لتحديد طبقة أسفلها.',
+
 	animateImageZoom: 'تكبير تدريجي للصورة',
 	imageZoomEnd: 'التكبير النهائي',
 	setImageAsFullBackgroundConfirm:

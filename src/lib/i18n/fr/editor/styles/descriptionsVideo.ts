@@ -24,8 +24,6 @@ export default {
 			'Contrôler la taille verticale des fondus radiaux et de coins',
 		'overlay-blur': 'Niveau de flou de la superposition',
 		'video-frame-enable': 'Activer ou désactiver un cadre global autour de la vidéo',
-		'video-frame-content-above':
-			'Afficher les sous-titres et les éléments visuels au-dessus du cadre tout en conservant la superposition en dessous',
 		'video-frame-color': 'Choisir la couleur du cadre global de la vidéo',
 		'video-frame-vertical-size': 'Définir en pourcentage l’épaisseur du cadre en haut et en bas',
 		'video-frame-horizontal-size':
@@ -87,8 +85,6 @@ export default {
 		'custom-text-composite': 'Personnaliser les styles de texte',
 		'custom-image': 'Ajouter une image sur la vidéo',
 		filepath: 'Chemin vers le fichier image',
-		'above-overlay':
-			'Faire apparaître l’image au-dessus/en dessous de la superposition d’arrière-plan',
 		'always-show': 'Toujours afficher (ignorer le minutage)',
 		'salawat-as-symbol':
 			'Afficher les prières arabes complètes sur le Prophète avec ﷺ sans modifier le texte source ni les temps des mots. S’applique au texte normal et aux citations.',

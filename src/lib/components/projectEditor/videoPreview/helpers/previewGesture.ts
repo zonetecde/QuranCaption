@@ -33,7 +33,7 @@ export function prepareGesture(
 	const target = custom ? undefined : subtitle ? id : 'global';
 	const styles = target ? videoStyle.getStylesOfTarget(target) : undefined;
 	const clipIds = textClipIds(project, id);
-	const prefix = subtitle || custom ? '' : (id === 'ayah' ? 'ayah-container' : id) + '-';
+	const prefix = subtitle || custom ? '' : id + '-';
 	/** @param {StyleName} name Clé de style. @returns {Style|undefined} Propriété éditée. */
 	function style(name: StyleName): Style | undefined {
 		return custom ? textStyle(project, id, name) : styles?.findStyle(name);

@@ -1,7 +1,6 @@
 <script lang="ts">
 	import StyleToggle from '../styleEditor/controls/StyleToggle.svelte';
 	import TextScope from './TextScope.svelte';
-	import OverlayLayerControl from '../styleEditor/controls/OverlayLayerControl.svelte';
 	import type { Snippet } from 'svelte';
 	import { subtitleLayout } from '$lib/classes/styles/VideoStyleFactory';
 	import customText from '$lib/classes/styles/definitions/customText';
@@ -41,7 +40,6 @@
 			label: string;
 			ids: readonly Property[];
 			visible: Property[];
-			layerOrder?: boolean;
 		}[];
 	} = $props();
 	const project = $derived(globalState.currentProject!);
@@ -440,7 +438,7 @@
 		{/if}
 	{/if}
 	{#each sections as section (section.icon)}
-		{#if section.visible.length || section.layerOrder}
+		{#if section.visible.length}
 			<details
 				open={!embedded || section === sections[0] || !!globalState.getStylesState.searchQuery}
 				ontoggle={(e) => (expanded[section.icon] = e.currentTarget.open)}
@@ -460,7 +458,6 @@
 							{#if id === 'anchor-y'}{@render picker()}{/if}
 						{/if}
 					{/each}
-					{#if section.layerOrder}<OverlayLayerControl layerId={layer} inspector />{/if}
 				{/if}
 			</details>
 		{/if}

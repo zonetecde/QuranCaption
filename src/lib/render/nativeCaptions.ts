@@ -24,10 +24,7 @@ import { TrackType } from '$lib/classes/enums';
 import { type Project } from '$lib/classes/project/Project';
 import { applyNativeCss } from './nativeCss';
 import { videoSchedule } from './nativeProject';
-import {
-	getOverlayLayerOrder,
-	getOverlayLayerZIndex
-} from '$lib/services/styles/OverlayLayerService';
+import { getOverlayLayerOrder } from '$lib/services/styles/OverlayLayerService';
 import { isWordByWordVisualEnabled } from '$lib/services/styles/StyleVisualResolver';
 import { animationKeys } from '$lib/classes/styles/definitions/animations';
 import { normalizeTimedOverlayRanges } from '$lib/services/styles/TimedOverlayRanges';
@@ -367,13 +364,13 @@ function layers(
 	const { schedule } = source;
 
 	const media = schedule.findLast(
-		({ clip, start, end }) =>
-			!clip.adjustments.aboveOverlay &&
+		({ clip, start, end, trackId }) =>
+			source.z('track:' + trackId) < 0 &&
 			!clip.adjustments.naturalSize &&
 			time >= start &&
 			(time < end || clip.loopUntilAudioEnd || end === 0)
 	)?.clip;
-	const global: Layer = { id: 'global', z: -1, runs: [], styles: {} };
+	const global: Layer = { id: 'global', z: source.z('overlay'), runs: [], styles: {} };
 	const styles = values(source, global, media?.id, time);
 	rows.push(global);
 	if (
@@ -384,7 +381,7 @@ function layers(
 		rows.push({
 			id: 'video-frame',
 			curves: global.curves,
-			z: styles['video-frame-content-above'] ? 0 : source.z('video-frame'),
+			z: source.z('video-frame'),
 			runs: [],
 			styles
 		});
@@ -403,7 +400,7 @@ function layers(
 			row.styles = Object.assign(base, row.styles);
 		} else applyNativeCss(row, size);
 	}
-	// Le SVG de fond est un décor plein cadre, sous les textes et leurs boîtes.
+	// Le SVG et le filtre partagent le style de composition mais restent déplaçables séparément.
 	delete styles['overlay-custom-css'];
 	if (styles['overlay-svg']) {
 		rows.push({
@@ -412,7 +409,7 @@ function layers(
 				styles['overlay-enable'] && global.curves?.['overlay-opacity']
 					? { opacity: global.curves['overlay-opacity'] }
 					: undefined,
-			z: -2,
+			z: source.z('overlay-svg'),
 			runs: [],
 			styles: {
 				bitmap: styles['overlay-svg'],
@@ -422,7 +419,18 @@ function layers(
 		});
 		delete styles['overlay-svg'];
 	}
-	return rows.sort((a, b) => a.z - b.z);
+	const flags = source.project.content.layerFlags;
+	if (flags.overlay?.hidden) {
+		styles['overlay-enable'] = 0;
+		if (global.curves) delete global.curves['overlay-enable'];
+	}
+	return rows
+		.filter(
+			(row) =>
+				row.id === 'global' ||
+				!flags[row.id.replace(/^(surah-name|reciter-name):arabic$/, '$1')]?.hidden
+		)
+		.sort((a, b) => a.z - b.z);
 }
 
 /** @param {Clip} clip Segment affiché. @param {Map<number,[number,number]>} ayahs Plages des occurrences.
@@ -503,6 +511,8 @@ export function nativeCaptions(
 		.filter((t) => t.type === TrackType.CustomClip && !t.hidden)
 		.flatMap((t) => t.clips.filter((c): c is CustomClip => c instanceof CustomClip));
 	const order = getOverlayLayerOrder(project.content);
+	const filter = order.indexOf('overlay');
+	const depth = new Map(order.map((id, i) => [id, i - filter]));
 	let startTime = 0,
 		endTime = 0;
 	const source: CaptionSource = {
@@ -550,7 +560,7 @@ export function nativeCaptions(
 		 * @returns {number} Profondeur native.
 		 */
 		z(id) {
-			return getOverlayLayerZIndex(id, order);
+			return depth.get(id)!;
 		}
 	};
 	const ids =

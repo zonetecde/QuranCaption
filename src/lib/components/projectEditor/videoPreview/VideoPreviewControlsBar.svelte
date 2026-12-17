@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { inspector, textSelection } from '$lib/editor/selection/textSelection.svelte';
+	import { commands, hasLayers, selectedLayer, runLayerAction } from './layers';
 	import { toggleFullScreen } from './toggleFullScreen';
 	import Settings from '$lib/classes/settings/Settings.svelte';
 	import toast from 'svelte-5-french-toast';
@@ -116,6 +118,27 @@
 			if (!event.repeat) togglePlayPause();
 		}
 	}
+	/** @returns {void} Ouvre la pile ou revient aux propriétés du calque. */
+	function toggleLayers(): void {
+		inspector.layers = !(inspector.layers && inspector.open !== false);
+		inspector.open = true;
+	}
+	const owner = $derived(globalState.currentProject);
+	const available = $derived(owner && hasLayers(owner));
+	$effect(() => {
+		const project = owner;
+		const map = keys;
+		if (!desktopShortcuts || !available || !project || !map) return;
+		return ShortcutService.registerShortcuts([
+			{ key: map.TOGGLE_LAYERS, onKeyDown: toggleLayers },
+			...commands.map((action) => ({
+				key: map[action],
+				enabled: () => !!selectedLayer(project),
+				onKeyDown: () =>
+					runLayerAction(project, selectedLayer(project)!, action, textSelection(project).presented)
+			}))
+		]);
+	});
 </script>
 
 <div
@@ -170,6 +193,17 @@
 	<span class="monospaced shrink-0 text-[11px] leading-none">{videoDuration()}</span>
 
 	<div class="flex shrink-0 items-center gap-x-1">
+		{#if available}
+			<button
+				type="button"
+				class="preview-control-btn flex items-center justify-center w-6 h-7 rounded-full"
+				class:active={inspector.layers && inspector.open !== false}
+				aria-pressed={!!inspector.layers && inspector.open !== false}
+				aria-label={actionLabel('TOGGLE_LAYERS')}
+				title={shortcutTitle(actionLabel('TOGGLE_LAYERS'), keys?.TOGGLE_LAYERS.keys)}
+				onclick={toggleLayers}><span class="material-icons-outlined text-xl">layers</span></button
+			>
+		{/if}
 		<button
 			type="button"
 			onclick={toggleSnapping}

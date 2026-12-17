@@ -96,7 +96,7 @@ test.each([
 		nativeCaptions(globalState.currentProject!, 60)
 	]) {
 		expect(scene.rows.find((row) => row.id === 'global')).toMatchObject({
-			z: -1,
+			z: 0,
 			styles: {
 				'overlay-enable': 1,
 				'overlay-color': '#ff0000',
@@ -256,7 +256,7 @@ test('clips decoration curves to adjacent keys and keeps explicit CSS overrides'
 		global.setKeyframe('overlay-opacity', t, t / 300);
 	}
 	const [scene] = nativeCaptions(project, 30, [175, 180]);
-	expect(scene.rows.find((row) => row.id === 'ayah')?.curves?.['box-width']).toEqual([
+	expect(scene.rows.find((row) => row.id === 'ayah-container')?.curves?.['box-width']).toEqual([
 		[100, 70],
 		[200, 80],
 		[300, 90]

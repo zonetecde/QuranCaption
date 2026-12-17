@@ -27,6 +27,7 @@ function createProject(projectTranslation: ProjectTranslation): Project {
 		kind: 'recitation',
 		detail: { translations: {} },
 		content: {
+			overlayLayerOrder: [],
 			timeline: new Timeline([track]),
 			projectTranslation,
 			videoStyle: { prepareStylesForEdition: vi.fn(async () => undefined) }
